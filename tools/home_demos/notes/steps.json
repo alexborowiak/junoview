@@ -1,0 +1,87 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "On the References tab, click Insert footnote and type",
+  "alt": "The Field notes logbook with the References tab open: the Insert footnote button, and footnote mark 1 after the year 1979 in the first paragraph.",
+  "ring": [
+   739,
+   575,
+   124,
+   53
+  ],
+  "zoom": [
+   521,
+   273,
+   560,
+   420
+  ]
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "Scroll to the foot of the page to read footnote 1",
+  "alt": "The foot of page 1 of Field notes: a short rule, then footnote 1, NSIDC Sea Ice Index, version 4: the September monthly mean extent.",
+  "ring": [
+   176,
+   588,
+   782,
+   56
+  ],
+  "zoom": [
+   137,
+   115,
+   860,
+   645
+  ]
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "On the Insert tab, pick 5 by 3 in Table in the text",
+  "alt": "A table of five rows and three columns in the running text: decade, mean September extent and lowest year, for the 1980s to the 2010s.",
+  "ring": [
+   499,
+   457,
+   956,
+   214
+  ],
+  "zoom": [
+   459,
+   101,
+   1036,
+   777
+  ]
+ },
+ {
+  "img": "step-4.webp",
+  "caption": "Click References › Insert citation, then Cite",
+  "alt": "The Citations pane beside the logbook listing the project's references.bib: Stroeve et al. (2012), Notz and Stroeve (2016), Serreze and Stroeve (2015), each with a Cite button.",
+  "ring": [
+   934,
+   933,
+   536,
+   227
+  ],
+  "zoom": [
+   894,
+   738,
+   616,
+   462
+  ]
+ },
+ {
+  "img": "step-5.webp",
+  "caption": "Click References › Bibliography to list the works cited",
+  "alt": "Page 2 of Field notes ending in a References heading and one numbered entry, Stroeve et al. (2012), the work cited in the text.",
+  "ring": [
+   488,
+   700,
+   915,
+   151
+  ],
+  "zoom": [
+   450,
+   134,
+   992,
+   744
+  ]
+ }
+]

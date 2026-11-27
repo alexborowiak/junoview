@@ -1,0 +1,876 @@
+/* 57s-logbook-docx-in.js: a Word file opened as a logbook.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- Opening a Word file ----
+     Read here, in the page, so it works the same in the app, the web build
+     and a rendered export: the .docx is a zip (read by its central
+     directory, its parts inflated by the browser's own DecompressionStream)
+     of XML parts read with DOMParser. It becomes a new logbook:
+       - paragraphs with Word's styles (Title, Subtitle, Heading 1-3 and
+         deeper, Quote, the contents' TOC levels, Bibliography), alignment,
+         spacing and line spacing, page breaks, bullets and numbers at their
+         levels (from numbering.xml), and the words' bold, italic,
+         underline, strikethrough, super/subscript, colour, size, highlight
+         and links;
+       - a section break (next page) is a section;
+       - tables are tables in the text, widths and header rows kept;
+       - pictures come in line with their paragraph, a floating one too, at
+         its paragraph;
+       - footnotes, comments on words (with their author, date and replies),
+         tracked insertions and deletions, and whether changes are tracked;
+       - the header and footer, Word's PAGE and NUMPAGES fields as {n} and
+         {N}, Different first page; the margins and orientation.
+     A floating picture, a shape or text box, a chart and an equation come
+     in too (57u), and a Letter page as Letter. What has no place here (a
+     group of shapes, SmartArt, an old VML drawing, a picture in a format a
+     browser cannot show) is listed in the same question a .pptx import
+     asks before anything changes, and the .docx itself is never
+     changed. */
+  var DXI_W=DX_W;
+  function dxiInflate(data){
+    if(typeof DecompressionStream!=='function')
+      return Promise.reject(new Error('this browser cannot unpack a .docx'));
+    var ds=new DecompressionStream('deflate-raw');
+    var st=new Blob([data]).stream().pipeThrough(ds);
+    return new Response(st).arrayBuffer().then(function(b){return new Uint8Array(b);});
+  }
+  /* the zip's parts, by name: {name: Uint8Array} */
+  function dxiUnzip(buf){
+    var u8=new Uint8Array(buf),dv=new DataView(buf),e=-1;
+    for(var i=u8.length-22;i>=Math.max(0,u8.length-65557);i--)
+      if(dv.getUint32(i,true)===0x06054b50){e=i;break;}
+    if(e<0) return Promise.reject(new Error('that is not a Word file'));
+    var n=dv.getUint16(e+10,true),p=dv.getUint32(e+16,true),out={},jobs=[];
+    var dec=new TextDecoder();
+    for(var k=0;k<n;k++){
+      if(dv.getUint32(p,true)!==0x02014b50) break;
+      var method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true);
+      var nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true);
+      var lho=dv.getUint32(p+42,true);
+      var name=dec.decode(u8.subarray(p+46,p+46+nl));
+      p+=46+nl+xl+cl;
+      var start=lho+30+dv.getUint16(lho+26,true)+dv.getUint16(lho+28,true);
+      var data=u8.subarray(start,start+csize);
+      (function(nm,md,d){
+        if(md===0) out[nm]=d.slice();
+        else if(md===8) jobs.push(dxiInflate(d).then(function(x){out[nm]=x;}));
+      })(name,method,data);
+    }
+    return Promise.all(jobs).then(function(){return out;});
+  }
+  function dxiXml(z,name){
+    var b=z[name];
+    if(!b) return null;
+    var d=new DOMParser().parseFromString(new TextDecoder().decode(b),'application/xml');
+    return d.getElementsByTagName('parsererror').length?null:d;
+  }
+  function dxiKids(el,name){
+    var out=[];
+    if(!el) return out;
+    for(var c=el.firstChild;c;c=c.nextSibling)
+      if(c.nodeType===1&&(!name||c.localName===name)) out.push(c);
+    return out;
+  }
+  function dxiKid(el,name){return dxiKids(el,name)[0]||null;}
+  function dxiA(el,name){
+    if(!el) return null;
+    var v=el.getAttributeNS(DXI_W,name);
+    if(v==null||v==='') v=el.getAttribute('w:'+name);
+    return (v==null||v==='')?null:v;
+  }
+  /* an on/off property (<w:b/>, <w:b w:val="0"/>) */
+  function dxiOn(pr,name){
+    var e=dxiKid(pr,name);
+    if(!e) return false;
+    var v=dxiA(e,'val');
+    return !(v==='0'||v==='false'||v==='none');
+  }
+  function dxiRels(doc){
+    var m={};
+    if(!doc) return m;
+    Array.prototype.forEach.call(doc.getElementsByTagName('Relationship'),function(r){
+      m[r.getAttribute('Id')]={t:r.getAttribute('Target')||'',
+        ext:r.getAttribute('TargetMode')==='External',type:r.getAttribute('Type')||''};
+    });
+    return m;
+  }
+  function dxiB64(u8){
+    var s='',CH=0x8000;
+    for(var i=0;i<u8.length;i+=CH) s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));
+    return btoa(s);
+  }
+  /* an on/off property that says: true, false, or not said (null) */
+  function dxiSays(pr,name){
+    return dxiKid(pr,name)?dxiOn(pr,name):null;
+  }
+  var DXI_BRK=['keepNext','keepLines','widowControl'];
+  function dxiBrk(pr){
+    var o={};
+    DXI_BRK.forEach(function(n){o[n]=dxiSays(pr,n);});
+    return o;
+  }
+  /* ...by a paragraph, its style, the styles it is based on, and the
+     document (Word's order); `sid` the style's id */
+  function dxiBrkOf(ppr,sid,sty,n){
+    var v=ppr?dxiSays(ppr,n):null;
+    for(var g=0;v==null&&sid&&g<8;g++){
+      var s=sty.m[sid];
+      if(!s) break;
+      v=s.brk[n];sid=s.based;
+    }
+    if(v==null&&sty.brk) v=sty.brk[n];
+    return v;
+  }
+  /* the styles: id -> {name, basedOn} */
+  function dxiStyles(doc){
+    var m={},base=11,def='';
+    if(!doc) return {m:m,base:base};
+    Array.prototype.forEach.call(doc.getElementsByTagNameNS(DXI_W,'style'),function(s){
+      var id=dxiA(s,'styleId');
+      if(!id) return;
+      m[id]={name:String(dxiA(dxiKid(s,'name'),'val')||id).toLowerCase(),
+        based:dxiA(dxiKid(s,'basedOn'),'val'),brk:dxiBrk(dxiKid(s,'pPr')),
+        ppr:dxiKid(s,'pPr'),rpr:dxiKid(s,'rPr')};
+      if(dxiA(s,'type')==='paragraph'&&dxiA(s,'default')==='1') def=id;
+    });
+    var pd=doc.getElementsByTagNameNS(DXI_W,'pPrDefault')[0],
+      brk=dxiBrk(pd&&dxiKid(pd,'pPr'));
+    var dd=doc.getElementsByTagNameNS(DXI_W,'rPrDefault')[0];
+    var sz=dd&&dd.getElementsByTagNameNS(DXI_W,'sz')[0];
+    if(sz&&+dxiA(sz,'val')) base=+dxiA(sz,'val')/2;
+    /* the ordinary paragraph's own size, over the document's */
+    for(var ds=def,dg=0;ds&&m[ds]&&dg<8;ds=m[ds].based,dg++){
+      var dz=m[ds].rpr&&+dxiA(dxiKid(m[ds].rpr,'sz'),'val');
+      if(dz){base=dz/2;break;}
+    }
+    var lg=dd&&dd.getElementsByTagNameNS(DXI_W,'lang')[0];
+    return {m:m,base:base,def:def,brk:brk,lang:lg?dxiA(lg,'val'):'',
+      ppr:pd&&dxiKid(pd,'pPr')};
+  }
+  /* a Word style as a logbook paragraph's own (title, h1 ...) */
+  var DXI_ST={'title':'title','subtitle':'subtitle','heading 1':'h1',
+    'heading 2':'h2','heading 3':'h3','heading 4':'h3','heading 5':'h3',
+    'heading 6':'h3','quote':'quote','intense quote':'quote',
+    /* what Word, LibreOffice and pandoc call a line of code */
+    'code block':'pre','code':'pre','source code':'pre','sourcecode':'pre',
+    'html preformatted':'pre','preformatted text':'pre','plain text':'pre',
+    'macro text':'pre',
+    'toc heading':'toch','toc 1':'toc1','toc 2':'toc2','toc 3':'toc3',
+    'bibliography heading':'bibh','bibliography':'bib'};
+  function dxiSt(id,sty){
+    for(var g=0;id&&g<8;g++){
+      var s=sty.m[id];
+      if(!s) break;
+      if(DXI_ST[s.name]) return DXI_ST[s.name];
+      id=s.based;
+    }
+    return '';
+  }
+  /* numbering: numId -> {abstract, starts} ; abstract -> [fmt by level] */
+  function dxiNumbering(doc){
+    var abs={},nums={};
+    if(!doc) return {abs:abs,nums:nums};
+    Array.prototype.forEach.call(doc.getElementsByTagNameNS(DXI_W,'abstractNum'),function(a){
+      var id=dxiA(a,'abstractNumId'),lv=[];
+      dxiKids(a,'lvl').forEach(function(l){
+        lv[+dxiA(l,'ilvl')||0]={fmt:dxiA(dxiKid(l,'numFmt'),'val')||'bullet',
+          start:+dxiA(dxiKid(l,'start'),'val')||1};
+      });
+      abs[id]=lv;
+    });
+    Array.prototype.forEach.call(doc.getElementsByTagNameNS(DXI_W,'num'),function(n){
+      var id=dxiA(n,'numId'),o={abs:dxiA(dxiKid(n,'abstractNumId'),'val'),over:{}};
+      dxiKids(n,'lvlOverride').forEach(function(ov){
+        var so=dxiKid(ov,'startOverride');
+        if(so) o.over[+dxiA(ov,'ilvl')||0]=+dxiA(so,'val')||1;
+      });
+      nums[id]=o;
+    });
+    return {abs:abs,nums:nums};
+  }
+  var DXI_LIST={decimal:'number',lowerLetter:'alpha',upperLetter:'alpha-upper',
+    lowerRoman:'roman',upperRoman:'roman-upper',bullet:'bullet'};
+  /* Word's page number formats, as ours */
+  var DXI_PNF={lowerRoman:'i',upperRoman:'I',lowerLetter:'a',upperLetter:'A'};
+  /* the plain words of an element (a footnote, a comment, a header) */
+  function dxiText(el){
+    var out=[];
+    dxiKids(el,'p').forEach(function(p){
+      var t='';
+      Array.prototype.forEach.call(p.getElementsByTagNameNS(DXI_W,'*'),function(x){
+        if(x.localName==='t') t+=x.textContent;
+        else if(x.localName==='tab') t+=' ';
+      });
+      out.push(t.trim());
+    });
+    return out.filter(Boolean).join(' ');
+  }
+  /* The reading, part by part, into a logbook */
+  function dxiBuild(z,name){
+    var lost={},pics=0;
+    function lose(what){lost[what]=(lost[what]||0)+1;}
+    var doc=dxiXml(z,'word/document.xml');
+    if(!doc) throw new Error('that file has no Word document in it');
+    var rels=dxiRels(dxiXml(z,'word/_rels/document.xml.rels'));
+    var sty=dxiStyles(dxiXml(z,'word/styles.xml'));
+    var num=dxiNumbering(dxiXml(z,'word/numbering.xml'));
+    var base=sty.base||11,lfonts=dxiFonts(z);
+    var norm=dxiNormal(sty,lfonts,base);
+    var fxEnv={theme:dxiFxTheme(z),unit:1};   /* its unit: the page's */
+    var notes={};
+    var fd=dxiXml(z,'word/footnotes.xml');
+    if(fd) Array.prototype.forEach.call(fd.getElementsByTagNameNS(DXI_W,'footnote'),function(f){
+      var id=dxiA(f,'id');
+      if(+id>0) notes[id]=dxiText(f);
+    });
+    var cmts={};
+    var cd=dxiXml(z,'word/comments.xml');
+    if(cd) Array.prototype.forEach.call(cd.getElementsByTagNameNS(DXI_W,'comment'),function(c){
+      cmts[dxiA(c,'id')]={by:dxiA(c,'author')||'',t:Date.parse(dxiA(c,'date')||'')||Date.now(),
+        paras:dxiKids(c,'p').map(function(p){
+          var t='';
+          Array.prototype.forEach.call(p.getElementsByTagNameNS(DXI_W,'t'),function(x){t+=x.textContent;});
+          return t.trim();}).filter(Boolean)};
+    });
+    var stt=dxiXml(z,'word/settings.xml');
+    var tracked=!!(stt&&stt.getElementsByTagNameNS(DXI_W,'trackRevisions').length);
+    var body=doc.getElementsByTagNameNS(DXI_W,'body')[0];
+    var finalSect=dxiKid(body,'sectPr'),allSect=[];
+    /* every section's, in order. A section's own says how it starts, so
+       whether the next one starts on a new page is the next one's to say */
+    Array.prototype.forEach.call(body.getElementsByTagNameNS(DXI_W,'sectPr'),
+      function(s){if(s.parentNode.localName!=='sectPrChange') allSect.push(s);});
+    function runsOn(spr){
+      var nx=allSect[allSect.indexOf(spr)+1];
+      return !!nx&&/^(continuous|nextColumn)$/.test(dxiA(dxiKid(nx,'type'),'val')||'');
+    }
+    /* the page: size, margins, orientation (the last section's, Word's) */
+    var pgSz=dxiKid(finalSect,'pgSz'),pgMar=dxiKid(finalSect,'pgMar');
+    var wmm=pgSz?(+dxiA(pgSz,'w'))/56.6929:210,hmm=pgSz?(+dxiA(pgSz,'h'))/56.6929:297;
+    /* A4 or Letter, either way round; another size as the nearer */
+    var pgp=dxuPage(wmm,hmm);
+    if(pgp.off)
+      lose('page of '+Math.round(wmm)+' × '+Math.round(hmm)+' mm (it comes in as '
+        +pgp.label+')');
+    var lbm=null;
+    if(pgMar){
+      lbm={};
+      [['top','t'],['right','r'],['bottom','b'],['left','l']].forEach(function(e){
+        var v=+dxiA(pgMar,e[0]);
+        lbm[e[1]]=Math.round((isFinite(v)?Math.abs(v)/56.6929:25.4)*100)/100;
+      });
+    }
+    var pw=pgp.w,ph=pgp.h;
+    fxEnv.unit=ph/25.4*72/SW_REF_H;
+    /* what we build */
+    var secs=[{ps:[],imgs:[],cms:[]}],fnStore={},cmMap={},oidN=0;
+    /* what 57u needs to read a drawing, and the floating things' anchors,
+       for after the words are laid out */
+    var pend=[];
+    var cxd={z:z,rels:rels,books:z.__books,pw:pw,ph:ph,lbm:lbm,base:base,lose:lose,pend:pend,
+      nObj:0,n:function(){return oidN++;},sec:function(){return secs.length-1;},
+      pi:function(){return cur().ps.length;},
+      paragraph:function(p){return paragraph(p);}};
+    /* bookmarks, and what links go to */
+    var bmEnv={open:[],seen:{},map:{},hid:{},want:{}},bmIds={},bmPend='';
+    function bmMark(el){
+      var id=dxiA(el,'id')||'';
+      if(el.localName==='bookmarkStart') bmIds[id]=dxiA(el,'name')||'';
+      var n=String(bmIds[id]||'').replace(/[<>&"\u0002]/g,'');
+      return n&&n!=='_GoBack'?'\u0002B'+(el.localName==='bookmarkStart'?'+':'-')+n
+        +'\u0002':'';
+    }
+    function cur(){return secs[secs.length-1];}
+    /* a link's first tag: to an address, or to a place in the file */
+    function linkTag(url,anc){
+      if(url) return '<a href="'+esc(url)+'">';
+      if(!anc) return '';
+      bmEnv.want[anc]=1;
+      return '<a data-wa="'+esc(anc)+'">';
+    }
+    /* a link made with a field: HYPERLINK "address" \\l "place" */
+    function linkField(code){
+      var m=/^\s*HYPERLINK\b(.*)$/i.exec(code||''),l,u;
+      if(!m) return '';
+      l=/\\l\s+(?:"([^"]*)"|(\S+))/i.exec(m[1]);
+      u=/^\s*(?:"([^"]*)"|([^\s\\"]\S*))/.exec(m[1]);
+      u=u?(u[1]||u[2]||''):'';
+      l=l?(l[1]||l[2]||''):'';
+      return linkTag(u&&l?u+'#'+l:u,u?'':l);
+    }
+    /* runs to HTML: `st` the paragraph's state (its pictures, a page break
+       met in it) */
+    function runs(el,st){
+      var h='';
+      dxiKids(el).forEach(function(c){
+        var ln=c.localName;
+        if(ln==='r') h+=run(c,st);
+        else if(ln==='hyperlink'){
+          var rid=c.getAttributeNS(DX_R,'id')||c.getAttribute('r:id');
+          var tgt=rid&&rels[rid]&&rels[rid].ext?rels[rid].t:'';
+          var inner=runs(c,st);
+          var lk=linkTag(tgt,dxiA(c,'anchor')||'');
+          h+=lk?lk+inner+'</a>':inner;
+        }
+        else if(ln==='bookmarkStart'||ln==='bookmarkEnd') h+=bmMark(c);
+        else if(ln==='ins'||ln==='del'){
+          var who=String(dxiA(c,'author')||'').replace(/[^\w .'-]/g,'').slice(0,40);
+          if(who==='Junoview') who='';   /* ours, with no name given */
+          var t=Date.parse(dxiA(c,'date')||'')||Date.now();
+          h+='<'+ln+(who?' data-a="'+esc(who)+'"':'')+' data-t="'+t+'">'
+            +runs(c,st)+'</'+ln+'>';
+        }
+        else if(ln==='commentRangeStart'){
+          var cid=dxiA(c,'id');
+          if(cmts[cid]){
+            var mk='m'+Date.now().toString(36)+'x'+cid;
+            cmMap[cid]=mk;
+            h+='<span data-cm="'+mk+'">';
+            st.open=(st.open||0)+1;
+            st.cms.push(cid);
+          }
+        }
+        else if(ln==='commentRangeEnd'){
+          if(cmMap[dxiA(c,'id')]&&st.open){h+='</span>';st.open--;}
+        }
+        else if(ln==='smartTag'||ln==='customXml'||ln==='fldSimple'||ln==='sdt'
+                ||ln==='sdtContent'||ln==='bdo'||ln==='dir'){
+          var sl=ln==='fldSimple'?linkField(dxiA(c,'instr')):'';
+          var hhC=ln==='sdt'&&hohDocxIs(c);
+          h+=sl+(hhC?'<span data-hh="1">':'')
+            +runs(ln==='sdt'?dxuLabelled(c,st):c,st)
+            +(hhC?'</span>':'')+(sl?'</a>':'');
+        }
+        /* an equation as LaTeX the logbook typesets */
+        else if(ln==='oMath'||ln==='oMathPara'){
+          var eqq={lines:st.eqLines},eq=dxuEquation(c,eqq);
+          st.eqLines=null;
+          if(eq&&eqq.eqn) st.eqn=1;   /* and its number */
+          if(eq) h+=esc(eq); else lose('equation');
+        }
+      });
+      return h;
+    }
+    function run(r,st){
+      var pr=dxiKid(r,'rPr'),o='',cl='',done='';
+      function wrap(a,b){o+=a;cl=b+cl;}
+      /* a tag of a link's: between the words' own, not inside them */
+      function mark(t){done+=(h?o+h+cl:'')+t;h='';}
+      /* its own font, its character style's, its paragraph's */
+      var fw=dxiFontOf(pr,lfonts.theme)
+        ||norm.charFont(pr?dxiA(dxiKid(pr,'rStyle'),'val'):'')||st.pf||'';
+      fw=norm.fontId(fw);
+      if(fw) wrap('<span data-font="'+esc(fw)+'">','</span>');
+      /* its text effects, at the size of its words */
+      var fxSz=(pr&&+dxiA(dxiKid(pr,'sz'),'val')/2)||st.pz||base,
+        fxR=dxiFxRun(pr,sty,fxEnv,fxSz),fxFill=fxR.fill,fxAt;
+      delete fxR.fill;
+      fxAt=tfxAttr(fxR);
+      if(fxAt) wrap('<span data-tfx="'+esc(fxAt).replace(/"/g,'&quot;')+'">',
+        '</span>');
+      if(pr){
+        if(dxiOn(pr,'b')) wrap('<b>','</b>');
+        if(dxiOn(pr,'i')) wrap('<i>','</i>');
+        var u=dxiKid(pr,'u');
+        if(u&&dxiA(u,'val')!=='none') wrap('<u>','</u>');
+        if(dxiOn(pr,'strike')||dxiOn(pr,'dstrike')) wrap('<s>','</s>');
+        var va=dxiA(dxiKid(pr,'vertAlign'),'val');
+        if(va==='superscript') wrap('<sup>','</sup>');
+        else if(va==='subscript') wrap('<sub>','</sub>');
+        var col=dxiA(dxiKid(pr,'color'),'val');
+        var sz=+dxiA(dxiKid(pr,'sz'),'val');
+        var css='';
+        if(col&&/^[0-9a-f]{6}$/i.test(col)&&col.toLowerCase()!=='000000') css+='color:#'+col+';';
+        else if(fxFill) css+='color:'+fxFill+';';
+        if(sz&&Math.abs(sz/2-base)>0.4) css+='font-size:'+(Math.round(sz/2/base*1000)/1000)+'em;';
+        if(css) wrap('<span style="'+css+'">','</span>');
+        var hl=dxiA(dxiKid(pr,'highlight'),'val');
+        var HL={yellow:'#fff59d',green:'#c8e6c9',cyan:'#b2ebf2',magenta:'#f8bbd0',
+          blue:'#bbdefb',red:'#ffcdd2',lightGray:'#e0e0e0',darkYellow:'#fff176'};
+        if(hl&&HL[hl]) wrap('<span data-hl="1" style="background-color:'+HL[hl]+'">','</span>');
+      }
+      var h='';
+      dxiKids(r).forEach(function(c){
+        var ln=c.localName;
+        /* a field: its code read, its result shown -- but a citation of
+           ours (ADDIN JUNOVIEW.CITE) comes back as the citation itself */
+        if(ln==='fldChar'){
+          var ft=dxiA(c,'fldCharType');
+          /* (a field can be inside another's result: the page number of a
+             line of a contents list that is a link) */
+          if(ft==='begin') st.flds.push(st.fld={code:'',res:false});
+          else if(ft==='separate'&&st.fld){
+            st.fld.res=true;
+            var lt=linkField(st.fld.code);
+            if(lt){st.fld.a=1;mark(lt);}
+            /* and a reference of ours (JUNOVIEW.REF) as the token, a label
+               (JUNOVIEW.LABEL) onto its paragraph */
+            var cm2=/ADDIN JUNOVIEW\.(CITE|REF|LABEL)\s+(.+?)\s*$/.exec(st.fld.code);
+            if(cm2&&cm2[1]==='LABEL'){st.lbl=cm2[2];st.fld.skip=true;}
+            else if(cm2){h+=esc(cm2[2]);st.fld.skip=true;}
+          }
+          else if(ft==='end'){
+            var cm3=st.fld&&!st.fld.res
+              ?/ADDIN JUNOVIEW\.LABEL\s+(.+?)\s*$/.exec(st.fld.code):null;
+            if(cm3) st.lbl=cm3[1];
+            if(st.fld&&st.fld.a) mark('</a>');
+            st.flds.pop();
+            st.fld=st.flds[st.flds.length-1]||null;
+          }
+          return;
+        }
+        if(ln==='instrText'){if(st.fld) st.fld.code+=c.textContent;return;}
+        if(st.flds.some(function(f){return !f.res||f.skip;})) return;
+        if(ln==='t'||ln==='delText') h+=esc(c.textContent);
+        else if(ln==='tab'||ln==='ptab') h+='\t';
+        else if(ln==='br'){
+          var bt=dxiA(c,'type');
+          if(bt==='page'){h+='\u0001PB\u0001';}
+          else if(bt!=='column') h+='<br>';
+        }
+        else if(ln==='cr') h+='<br>';
+        else if(ln==='noBreakHyphen') h+='-';
+        else if(ln==='softHyphen') h+='\u00ad';
+        else if(ln==='footnoteReference'){
+          var id=dxiA(c,'id'),fid='n'+Date.now().toString(36)+'f'+id;
+          fnStore[fid]={t:notes[id]||''};
+          h+='<sup data-fn="'+fid+'">​</sup>';
+        }
+        else if(ln==='drawing'||ln==='pict'||ln==='object'){
+          var got=picture(c);
+          if(got) st.pics.push(got);
+        }
+        /* Word writes a shape or text box twice: the drawing it means
+           (Choice) and an old VML one for older readers (Fallback). Use
+           the drawing, or the old one when there is no other. */
+        else if(ln==='AlternateContent'){
+          var ch=dxiKid(c,'Choice'),fb=dxiKid(c,'Fallback');
+          var dr=(ch&&(dxiKid(ch,'drawing')||dxiKid(ch,'pict')))
+            ||(fb&&(dxiKid(fb,'drawing')||dxiKid(fb,'pict')));
+          if(dr){
+            var got2=picture(dr,fb&&dxiKid(fb,'drawing'));
+            if(got2) hohDocxGet(dr,got2);
+            if(got2) st.pics.push(got2);
+          }
+        }
+        else if(ln==='endnoteReference') lose('endnote');
+      });
+      return done+(h?(o+h+cl):'');
+    }
+    /* `alt`: the drawing beside it, for one this cannot read (a newer
+       chart's ordinary one, or its picture) */
+    function picture(el,alt){
+      var blip=el.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main','blip')[0];
+      var gd=el.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main','graphicData')[0];
+      var uri=gd?String(gd.getAttribute('uri')||''):'';
+      /* a floating one is anchored, and lands where Word put it */
+      var anchor=el.getElementsByTagNameNS(DXU_WP,'anchor')[0]||null;
+      var ex0=el.getElementsByTagNameNS(DXU_WP,'extent')[0];
+      var wmm0=ex0?(+ex0.getAttribute('cx')||0)/DX_EMU_MM:80;
+      var hmm0=ex0?(+ex0.getAttribute('cy')||0)/DX_EMU_MM:60;
+      if(!blip){
+        var made=null;
+        if(/chart/.test(uri)){
+          made=dxuChart(gd,wmm0,hmm0,cxd);
+          if(!made&&alt&&alt!==el) return picture(alt);
+          if(made){
+            made.oid='d'+Date.now().toString(36)+(oidN++);
+            if(anchor) dxuPlace(made,anchor,wmm0,hmm0,cxd);
+            else{made.wrap='inline';
+              made.x=((lbm&&lbm.l)||25.4)/pw*100;made.y=((lbm&&lbm.t)||25.4)/ph*100;}
+          } else lose('chart');
+        }
+        else if(/wordprocessingShape/.test(uri)){
+          var wsp=gd.getElementsByTagNameNS(DXU_WPS,'wsp')[0];
+          made=wsp?dxuShape(wsp,anchor,wmm0,hmm0,cxd):null;
+          if(!made) lose('shape or text box');
+        }
+        else if(/wordprocessingGroup/.test(uri)) lose('group of shapes');
+        else if(/diagram/.test(uri)) lose('SmartArt diagram');
+        else if(el.localName==='pict'||el.localName==='object') lose('old-style drawing');
+        else lose('drawing');
+        if(made&&made.wrap!=='inline') made.__float=1;
+        return made;
+      }
+      var rid=blip.getAttributeNS(DX_R,'embed')||blip.getAttribute('r:embed');
+      var rel=rid&&rels[rid];
+      if(!rel){lose('picture');return null;}
+      var path='word/'+rel.t.replace(/^\.\//,'').replace(/^\/word\//,'');
+      if(rel.t.charAt(0)==='/') path=rel.t.slice(1);
+      var bytes=z[path],ext=(path.split('.').pop()||'').toLowerCase();
+      var MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',
+        bmp:'image/bmp',webp:'image/webp',svg:'image/svg+xml'};
+      if(!bytes||!MIME[ext]){lose('picture in .'+ext+' (a format a browser cannot show)');return null;}
+      var ex=el.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing','extent')[0];
+      var cx=ex?+ex.getAttribute('cx'):0,cy=ex?+ex.getAttribute('cy'):0;
+      var wmm2=cx?cx/DX_EMU_MM:80,hmm2=cy?cy/DX_EMU_MM:60;
+      var maxw=pw-((lbm&&lbm.l)||25.4)-((lbm&&lbm.r)||25.4);
+      if(wmm2>maxw){hmm2*=maxw/wmm2;wmm2=maxw;}
+      var docPr=el.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing','docPr')[0];
+      pics++;
+      var im={k:'image',src:'data:'+MIME[ext]+';base64,'+dxiB64(bytes),
+        x:((lbm&&lbm.l)||25.4)/pw*100,y:((lbm&&lbm.t)||25.4)/ph*100,
+        w:Math.round(wmm2/pw*100*1000)/1000,h:Math.round(hmm2/ph*100*1000)/1000,
+        wrap:'inline',oid:'d'+Date.now().toString(36)+(oidN++),
+        alt:docPr?String(docPr.getAttribute('descr')||''):''};
+      /* a floating picture where Word put it, wrapped as Word did */
+      if(anchor){dxuPlace(im,anchor,wmm2,hmm2,cxd);im.__float=1;}
+      return im;
+    }
+    /* one Word paragraph: its words, and the paragraphs it becomes */
+    var capped=null;   /* the letter of the paragraph to come */
+    function paragraph(pe){
+      var ppr=dxiKid(pe,'pPr'),at={};
+      var sid=(ppr&&dxiA(dxiKid(ppr,'pStyle'),'val'))||sty.def;
+      var dcap=ppr?lbDcFromXml(ppr,pe):null;
+      if(dcap&&dcap.t){capped=dcap;return [];}
+      if(ppr){
+        var st=dxiSt(dxiA(dxiKid(ppr,'pStyle'),'val'),sty);
+        if(st) at.st=st;
+        var jc=dxiA(dxiKid(ppr,'jc'),'val');
+        if(jc==='center') at.al='c';
+        else if(jc==='right'||jc==='end') at.al='r';
+        else if(jc==='both'||jc==='distribute') at.al='j';
+        if(dxiOn(ppr,'pageBreakBefore')) at.pb=1;
+        var sp=dxiKid(ppr,'spacing');
+        if(sp){
+          var bf=dxiA(sp,'before'),af=dxiA(sp,'after'),ln=dxiLine(ppr,pe,lfonts);
+          if(bf!=null) at.sb=Math.round(+bf/2)/10;
+          if(af!=null) at.sa=Math.round(+af/2)/10;
+          if(ln) at.lh=ln;
+        }
+        var np=dxiKid(ppr,'numPr');
+        if(np){
+          var nid=dxiA(dxiKid(np,'numId'),'val'),lvl=+dxiA(dxiKid(np,'ilvl'),'val')||0;
+          var n=num.nums[nid],lv=n&&num.abs[n.abs]&&num.abs[n.abs][lvl];
+          if(nid&&nid!=='0'&&lv){
+            at.list=DXI_LIST[lv.fmt]||'bullet';
+            /* the kind at the first level: the levels turn it (paraBaseKind) */
+            if(typeof paraBaseKind==='function') at.list=paraBaseKind(at.list,lvl);
+            at.lvl=Math.min(8,lvl);
+            if(n.over[lvl]&&n.over[lvl]>1) at.start=n.over[lvl];
+            /* the list it is of. Numbered lists made from one definition
+               go on counting through the document, unless one of them says
+               where it starts */
+            at.ln=n.over[lvl]?'w'+nid:'a'+n.abs;
+          }
+        }
+        var ind=dxiKid(ppr,'ind');
+        if(ind&&!at.list&&!at.st){
+          var left=+(dxiA(ind,'left')||dxiA(ind,'start')||0);
+          if(left>300) at.lvl=Math.min(8,Math.round(left/(base*20*1.5)));
+        }
+      }
+      /* what its style says about its lines, the room round it and its
+         font, where that is not what an ordinary paragraph of the file has
+         (a heading, a quotation and the like wear the logbook's own) */
+      if(!at.st) norm.style(at,sid,ppr,pe);
+      /* where a page may end in it (a heading is kept anyway) */
+      if(!LB_KEEP_ST.test(at.st||'')){
+        if(dxiBrkOf(ppr,sid,sty,'keepNext')) at.kn=1;
+        if(at.st!=='pre'&&dxiBrkOf(ppr,sid,sty,'keepLines')) at.kl=1;
+      }
+      if(dxiBrkOf(ppr,sid,sty,'widowControl')===false) at.nw=1;
+      if(dxiOn(ppr,'suppressLineNumbers')) at.nl=1;
+      var state={pics:[],cms:[],open:0,flds:[],fld:null,
+        pf:at.st?'':norm.paraFont(sid),pz:norm.paraSize(sid)};
+      var html=runs(pe,state);
+      while(state.open>0){html+='</span>';state.open--;}
+      state.flds.forEach(function(f){if(f.a) html+='</a>';});
+      if(bmPend){html=bmPend+html;bmPend='';}
+      if(capped){html=esc(capped.t)+html;at.dc=capped.dc;capped=null;}
+      var out=[];
+      if(state.lbl) at.lbl=state.lbl;
+      if(state.eqn) at.eqn=1;
+      String(html).split('\u0001PB\u0001').forEach(function(part,i){
+        var a2={};for(var k in at) a2[k]=at[k];
+        if(i>0){a2.pb=1;delete a2.lbl;delete a2.dc;delete a2.eqn;}
+        if(i>0||part||!state.pics.length||!out.length) out.push(paraNew(a2,part));
+      });
+      /* a paragraph that only held pictures is their lines; words and a
+         picture are the words, then the picture's line */
+      var wordless=out.length===1&&!paraPlain(out[0].h)
+        .replace(/​|\u0002[^\u0002]*\u0002/g,'').trim()
+        &&!/data-fn/.test(out[0].h);
+      /* a floating thing sits on its page, not on a line of its own; a
+         paragraph that held only one stays, as Word keeps it */
+      var inl=state.pics.filter(function(im){return !im.__float;});
+      if(inl.length&&wordless&&inl.length===state.pics.length) out=[];
+      state.pics.forEach(function(im){
+        var fl=im.__float;delete im.__float;
+        cur().imgs.push(im);
+        if(!fl) out.push(paraNew({obj:im.oid,al:at.al||'c'},'​'));
+      });
+      state.cms.forEach(function(cid){cur().cms.push({cid:cid,
+        q:''});});
+      return out;
+    }
+    function table(tb){
+      return lbTblDxIn(tb,{z:z,id:'t'+Date.now().toString(36)+(oidN++),
+        paragraph:paragraph,lose:lose,memo:cxd});
+    }
+    function walk(container){
+      dxiKids(container).forEach(function(el){
+        var ln=el.localName;
+        if(ln==='p'){
+          paragraph(el).forEach(function(p){cur().ps.push(p);});
+          var spr=dxiKid(dxiKid(el,'pPr'),'sectPr');
+          if(spr){
+            /* its page numbers are its own: the first's, where one runs on
+               from another on the same page */
+            cur().pr=cur().pr||spr;
+            if(runsOn(spr)) return;   /* columns' change, not a new page */
+            secs.push({ps:[],imgs:[],cms:[]});
+          }
+        }
+        else if(ln==='tbl') table(el).forEach(function(p){cur().ps.push(p);});
+        else if(ln==='sdt') walk(dxiKid(el,'sdtContent'));
+        else if(ln==='customXml') walk(el);
+        else if(ln==='bookmarkStart'||ln==='bookmarkEnd') bmPend+=bmMark(el);
+      });
+    }
+    walk(body);
+    cur().pr=cur().pr||finalSect;
+    secs=secs.filter(function(s,i){return s.ps.length||i===0;});
+    secs.forEach(function(s){lbBmFromMarks(s.ps,bmEnv);});
+    lbBmLinksIn(secs,bmEnv);
+    /* the header and footer: the last section's, and one it does not say
+       is the one of the section before, as Word reads it. `type` is
+       'default' (every page's, or the odd pages'), 'even', or 'first': the
+       document's first page's, which its first section says */
+    var eo=!!(stt&&dxiOn(stt.documentElement,'evenAndOddHeaders'));
+    function furn(kind,type){
+      var ref=null;
+      (type==='first'?allSect.slice(0,1):allSect.slice().reverse()).some(function(sp){
+        dxiKids(sp,kind+'Reference').forEach(function(r){
+          if((dxiA(r,'type')||'default')===type) ref=r;});
+        return !!ref;
+      });
+      if(!ref) return null;
+      var rid=ref.getAttributeNS(DX_R,'id')||ref.getAttribute('r:id');
+      var rel=rels[rid];
+      if(!rel) return null;
+      var d=dxiXml(z,'word/'+rel.t.replace(/^\//,'').replace(/^word\//,''));
+      if(!d) return null;
+      var root=d.documentElement,text='',al='';
+      dxiKids(root,'p').some(function(p){
+        var t='',inF=0,code='';
+        al=dxiA(dxiKid(dxiKid(p,'pPr'),'jc'),'val')||al;
+        Array.prototype.forEach.call(p.getElementsByTagNameNS(DXI_W,'*'),function(x){
+          var l=x.localName;
+          if(l==='fldSimple'){
+            var ins=String(dxiA(x,'instr')||'');
+            t+=/NUMPAGES/.test(ins)?'{N}':/PAGE/.test(ins)?'{n}':'';
+            x.__skip=1;
+          } else if(l==='fldChar'){
+            var ft=dxiA(x,'fldCharType');
+            if(ft==='begin'){inF=1;code='';}
+            else if(ft==='separate'){
+              t+=/NUMPAGES/.test(code)?'{N}':/PAGE/.test(code)?'{n}':'';inF=2;}
+            else if(ft==='end') inF=0;
+          } else if(l==='instrText'){code+=x.textContent;}
+          else if(l==='t'&&!inF&&!(x.parentNode&&x.parentNode.parentNode
+                  &&x.parentNode.parentNode.__skip)) t+=x.textContent;
+          else if(l==='tab'&&!inF) t+='  ';
+        });
+        text+=(text?' ':'')+t.trim();
+        return false;
+      });
+      text=text.replace(/\s+/g,' ').trim();
+      if(!text) return null;
+      var o={text:text,size:1.15};
+      if(al==='center') o.align='center'; else if(al==='right'||al==='end') o.align='right';
+      return o;
+    }
+    /* the logbook */
+    /* Auto, as a new logbook is: the app's theme, white on paper */
+    var pr={name:name,kind:'logbook',page:pgp.id,slides:[]};
+    if(lbm) pr.lbm=lbm;
+    var hd=furn('header','default'),ft=furn('footer','default');
+    /* the even pages' */
+    if(eo){
+      pr.lbeo=1;
+      [['header',hd,1],['footer',ft]].forEach(function(e){
+        var ev=furn(e[0],'even');
+        if(!ev) return;
+        var o=e[1]||{text:'',size:ev.size};
+        o.even={text:ev.text};
+        if(ev.align) o.even.align=ev.align;
+        if(e[2]) hd=o; else ft=o;
+      });
+    }
+    /* the document's first page is its first section's, and has words of
+       its own, none, or (Word's switch is for both) the same */
+    if(allSect[0]&&dxiOn(allSect[0],'titlePg'))
+      [['header',hd,1],['footer',ft]].forEach(function(e){
+        var fw=furn(e[0],'first'),o=e[1];
+        if(fw&&o&&fw.text===o.text&&(fw.align||'')===(o.align||'')) return;
+        if(!fw&&!o) return;
+        if(!o) o={text:'',size:fw.size};
+        o.skipFirst=1;
+        if(fw){
+          o.first={text:fw.text};
+          if(fw.align) o.first.align=fw.align;
+        }
+        if(e[2]) hd=o; else ft=o;
+      });
+    if(hd) pr.head=hd;
+    if(ft) pr.foot=ft;
+    /* a Word file with no page numbers at all is given them, as it was */
+    else if(!eo) pr.foot={text:'{n}',size:1.15,align:'center'};
+    if(tracked) pr.lbtrack=1;
+    var lnum=lbLnDxIn(allSect);
+    if(lnum) pr.lbln=lnum;
+    /* its words hyphenated, in the language it says */
+    if(stt&&dxiOn(stt.documentElement,'autoHyphenation')){
+      pr.lbhy=1;
+      pr.lblang=lbLangFit(sty.lang||'');
+    }
+    /* the sources the citations name, when this editor wrote the file */
+    if(z['junoview/bib.json']){
+      try{
+        var bib=JSON.parse(new TextDecoder().decode(z['junoview/bib.json']));
+        if(bib&&typeof bib==='object'&&!Array.isArray(bib)) pr.bib=bib;
+      }catch(e){}
+    }
+    if(Object.keys(fnStore).length) pr.lbfn=fnStore;
+    var g=lbMarginsFor(pr,pw,ph);
+    var keyOf=[];
+    secs.forEach(function(s,i){
+      var id=i?('s'+Date.now().toString(36)+'d'+i):'';
+      keyOf[i]=id;
+      var ps=s.ps.length?s.ps:[paraNew({},'')];
+      /* a \label typed in the Word file names its heading or equation, as
+         one typed here does */
+      if(typeof refLiftParas==='function') refLiftParas(ps);
+      var flow={k:'text',text:parasText(ps)};
+      if(!parasPlain(ps)) flow.html=parasHtml(ps);
+      if(id){
+        pr.flows=pr.flows||{};pr.flows[id]=flow;
+        pr.sections=pr.sections||{};
+        var nm='';
+        ps.some(function(p){if(LB_HEADS[p.st]){nm=paraPlain(p.h).replace(/​/g,'').trim();}return !!nm;});
+        pr.sections[id]={name:(nm||('Section '+(i+1))).slice(0,80)};
+      } else pr.flow=flow;
+      var sl={layout:'blank',panes:[],annots:[{k:'text',flow:1,x:g.x,y:g.y,w:g.w,h:0,fh:g.h,
+        size:LB_SIZE,bg:0,lock:'pos',text:'',lh:LB_LH,paft:LB_PAFT,name:'Running text'}]
+        .concat(s.imgs)};
+      norm.box(sl.annots[0],ph);
+      if(id) sl.sec=id;
+      /* the numbers its pages show */
+      var pnt=dxiKid(s.pr,'pgNumType'),pf=DXI_PNF[dxiA(pnt,'fmt')]||'',
+        pst=dxiA(pnt,'start');
+      pst=(pst!=null&&+pst>=0&&+pst<=9999)?Math.floor(+pst):null;
+      if(pst===1&&!i) pst=null;
+      if(pf||pst!=null) lbPnPut(pr,id,pf,pst);
+      /* the comments on this section's words, on its first page */
+      s.cms.forEach(function(e){
+        var c=cmts[e.cid];
+        if(!c||!cmMap[e.cid]) return;
+        var q='';
+        var m=new RegExp('<span data-cm="'+cmMap[e.cid]+'">([\\s\\S]*?)</span>').exec(flow.html||'');
+        if(m) q=paraPlain(m[1]).replace(/\s+/g,' ').trim().slice(0,80);
+        var cm={id:'c'+Date.now().toString(36)+e.cid,text:c.paras[0]||'(no words)',
+          t:c.t,cm:cmMap[e.cid],q:q||'words'};
+        if(c.by&&c.by!=='Junoview') cm.by=c.by.slice(0,60);
+        if(c.paras.length>1) cm.re=c.paras.slice(1).map(function(t){return {text:t,t:c.t};});
+        sl.comments=(sl.comments||[]).concat([cm]);
+      });
+      pr.slides.push(sl);
+    });
+    /* each floating thing's section by its id */
+    pend.forEach(function(e){e.key=keyOf[e.sec]||'';});
+    return {pr:pr,lost:Object.keys(lost).map(function(k){
+      return lost[k]+' '+k+(lost[k]===1||/\(/.test(k)?'':'s');}),pics:pics,
+      secs:secs.length,pend:pend};
+  }
+  /* the margins' box, for a logbook not yet on screen */
+  function lbMarginsFor(pr,pw,ph){
+    var m=pr.lbm||{t:25.4,r:25.4,b:25.4,l:25.4};
+    return {x:m.l/pw*100,y:m.t/ph*100,w:Math.max(5,(pw-m.l-m.r)/pw*100),
+      h:Math.max(5,(ph-m.t-m.b)/ph*100)};
+  }
+  /* Open a word file: read it, say what will not come, open it */
+  function lbDocxImport(file){
+    if(!file) return false;
+    var name=String(file.name||'document.docx').replace(/\.docx$/i,'')||'document';
+    toast('Reading '+(file.name||'the Word file')+'…');
+    file.arrayBuffer().then(dxiUnzip).then(dxcBooks).then(function(z){
+      var got=dxiBuild(z,name);
+      return pptxConfirmImport(name+'.docx',got.lost,true).then(function(go){
+        if(!go) return null;
+        return pptxSettleImages(got.pr).then(function(){return got;});
+      });
+    }).then(function(got){
+      if(!got) return null;
+      return Promise.resolve(importDeckTextAsk(JSON.stringify({presentations:[got.pr]})))
+        .then(function(n){
+          if(!n) return;
+          if(typeof bindFile==='function') bindFile(pres.name,null);
+          if(typeof canPickFile!=='undefined'&&canPickFile&&typeof setTarget==='function')
+            setTarget('file');
+          /* the floating things, put on their pages once laid out */
+          lbDxPend=got.pend&&got.pend.length?{of:pres.name,items:got.pend}:null;
+          setTimeout(lbDocxSettleAll,80);
+          toast('Opened '+(file.name||'the Word file')+' as a logbook'
+            +(got.secs>1?' in '+got.secs+' sections':'')
+            +(got.lost.length?' — '+got.lost.join(', ')+' left out':''),7000);
+        });
+    }).catch(function(e){
+      toast('Could not open '+(file.name||'that file')+': '+((e&&e.message)||e),7000);
+    });
+    return true;
+  }
+  /* each section laid out once, so its pages are as many as its words
+     need and its pictures sit on their lines; then back to the start */
+  function lbDocxSettleAll(){
+    if(!isLogbook()) return;
+    var first=lbSecList()[0];
+    lbSecList().forEach(function(r){
+      if(lbEnterSection(r.id)){
+        var d2=lbLive();
+        if(d2) lbSettle(d2,false);
+        /* a floating thing onto its paragraph's page, and the words laid
+           out again round it, repeated while one placed higher up moves the
+           paragraphs of the ones below it (Word's anchors follow their
+           paragraphs) */
+        for(var round=0;d2&&round<4&&lbDxPlace(r.id);round++){
+          lbRerender();
+          d2=lbLive();
+          if(d2) lbSettle(d2,false);
+        }
+        lbDxDone(r.id);
+      }
+    });
+    if(first) lbEnterSection(first.id);
+    markDirty(true);
+  }
+  function openDocxFile(){
+    if(window.showOpenFilePicker){
+      var accept={};
+      accept['application/vnd.openxmlformats-officedocument.wordprocessingml.document']=['.docx'];
+      window.showOpenFilePicker({types:[{description:'Word document',accept:accept}],
+        multiple:false}).then(function(hs){
+        var h=hs&&hs[0];
+        if(h) return h.getFile().then(lbDocxImport);
+      }).catch(function(){});
+      return;
+    }
+    var fi=document.getElementById('docxfile');
+    if(fi) fi.click();
+  }
+  function lbDocxInBoot(){
+    var fi=document.getElementById('docxfile');
+    if(fi) fi.addEventListener('change',function(){
+      var f=this.files&&this.files[0];
+      this.value='';
+      if(f) lbDocxImport(f);
+    });
+    var mi=$('#mi-docxin');
+    if(mi) mi.addEventListener('click',function(){
+      var m=mi.closest('.dc-menu');if(m&&typeof overlayHide==='function') overlayHide(m);
+      openDocxFile();
+    });
+    window.SemApp.deckImportDocx=lbDocxImport;
+    window.SemApp.deckOpenDocx=openDocxFile;
+  }

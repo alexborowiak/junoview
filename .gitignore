@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Browser profiles and renders left behind by headless-browser runs.
+# `python tools/clean_scratch.py` removes them.
+.browser-check/
+edgeprof*/
+chromeprof*/
+edge-profile*/
+chrome-profile*/
+
+# Local working state, not part of the project
+junoview_project.json
+semantic_project.json
+
+# Scratch renders
+scratch_*.html
+*_spliced.html
+
+# Social-media posts and their demo recordings, kept locally
+social/
+
+# Editor and tool settings
+.vscode/
+.claude/

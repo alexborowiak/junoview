@@ -1,0 +1,241 @@
+/* 57m-logbook-notes.js: a logbook's footnotes.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- Footnotes ----
+     A footnote is a mark in the running text (<sup data-fn="id"> holding a
+     zero-width space, drawn as its number by a CSS counter) and its words
+     in pres.lbfn[id].t. The marks number themselves through the whole
+     logbook (a section's column starts its count where the sections before
+     it ended), so nothing is renumbered by hand and nothing goes stale.
+     The notes go at the foot of the page their mark is on, above the
+     bottom margin, under a short rule, as Word sets them. The settle (57h)
+     puts the notes of each page in a block, measures it, and keeps that
+     much of the page's foot clear of the text (a band like a page break's).
+     A mark pushed onto the next page by its own note takes the note with
+     it, and the settle goes round again until nothing moves. The blocks
+     ride in the column, so every page (the editor's, a picture of another
+     section's, a print) draws its own notes, and what the layout found
+     (`fnp`: each page's notes and their height) is kept with its bands.
+     Insert footnote (References, Ctrl+Alt+F) puts a mark at the caret and
+     opens its note to type in; a click on a note opens it again. A mark
+     deleted takes its note out of the document (the words stay in the file
+     until the next note is made, so Ctrl+Z brings both back). */
+  var LB_FN_SEP_PX=10;            /* the rule above the notes, and its room */
+  function lbFnStore(){
+    if(!pres.lbfn||typeof pres.lbfn!=='object') pres.lbfn={};
+    return pres.lbfn;
+  }
+  function lbFnText(id){
+    var f=(pres.lbfn||{})[id];
+    return f&&typeof f.t==='string'?f.t:'';
+  }
+  /* the marks in the sections before `key`, so its count starts after them */
+  function lbFnOffset(key){
+    var n=0;
+    lbSecList().some(function(r){
+      if(r.id===key) return true;
+      var f=lbFlowOf(r.id);
+      n+=(String(f.html||'').match(/<sup[^>]*data-fn="/g)||[]).length;
+      return false;
+    });
+    return n;
+  }
+  /* the marks of a column, made atoms the caret steps over */
+  function lbFnDecorate(tx){
+    $$('sup[data-fn]',tx).forEach(function(s){
+      if(s.getAttribute('contenteditable')!=='false')
+        s.setAttribute('contenteditable','false');
+      if(!s.classList.contains('lb-fnref')) s.classList.add('lb-fnref');
+      if(!s.firstChild) s.textContent='​';
+    });
+  }
+  /* each page's notes in the column: [{p, ids, nums, h}] for marks laid out
+     in `tx`, numbered from `c.fn0` */
+  function lbFnPlace(d2,tx,c){
+    var refs=$$('sup[data-fn]',tx);
+    if(!refs.length) return {bands:[],fnp:[]};
+    var top=tx.getBoundingClientRect().top,byPage={},order=[];
+    refs.forEach(function(r,i){
+      var rr=r.getBoundingClientRect();
+      var mid=((rr.top+rr.bottom)/2-top)/c.k;
+      var p=Math.max(0,Math.floor(mid/c.pitch));
+      if(!byPage[p]){byPage[p]={p:p,ids:[],nums:[]};order.push(byPage[p]);}
+      byPage[p].ids.push(r.getAttribute('data-fn'));
+      byPage[p].nums.push((c.fn0||0)+i+1);
+    });
+    var bands=[];
+    order.forEach(function(e){
+      e.h=lbFnMeasure(d2,e);
+      bands.push({p:e.p,f:Math.max(0.15,(c.bh-e.h)/c.bh),fn:1});
+    });
+    return {bands:bands,fnp:order};
+  }
+  function lbFnHtml(e){
+    var h='<div class="lb-fnsep"></div>';
+    e.ids.forEach(function(id,i){
+      var t=lbFnText(id);
+      h+='<p class="lb-fn" data-fn="'+esc(id)+'"><span class="lb-fnn">'
+        +e.nums[i]+'</span> '+(t?esc(t):'<span class="lb-fnph">Type the note</span>')
+        +'</p>';
+    });
+    return h;
+  }
+  /* a page's block of notes, measured in the column (paper px) */
+  function lbFnMeasure(d2,e){
+    var wrap=d2.firstElementChild;
+    var m=document.createElement('div');
+    m.className='lb-fnarea lb-fnmeasure';
+    m.innerHTML=lbFnHtml(e);
+    wrap.appendChild(m);
+    var h=m.offsetHeight+LB_FN_SEP_PX;
+    m.remove();
+    return h;
+  }
+  /* the blocks drawn where their pages' feet are */
+  function lbFnPaint(d2,fnp){
+    var wrap=d2&&d2.firstElementChild,c=d2&&d2._lb;
+    if(!wrap||!c) return;
+    /* the note being typed in stays where it is, its block only moved */
+    var keep=(lbFnOpen&&lbFnOpen.ed.isConnected&&wrap.contains(lbFnOpen.ed))
+      ?lbFnOpen.ed.closest('.lb-fnarea'):null;
+    $$('.lb-fnarea',wrap).forEach(function(n){if(n!==keep) n.remove();});
+    (fnp||[]).forEach(function(e){
+      if(e.p>=c.n+LB_EXTRA) return;
+      if(keep&&keep.dataset.p===String(e.p)){
+        keep.style.top=(e.p*c.pitch+c.bh-e.h+LB_FN_SEP_PX/2).toFixed(2)+'px';
+        return;
+      }
+      var a=document.createElement('div');
+      a.className='lb-fnarea';
+      a.dataset.p=String(e.p);
+      a.style.top=(e.p*c.pitch+c.bh-e.h+LB_FN_SEP_PX/2).toFixed(2)+'px';
+      a.innerHTML=lbFnHtml(e);
+      wrap.appendChild(a);
+    });
+  }
+  /* Insert footnote: a mark at the caret, its note open to type in */
+  function lbFnInsert(){
+    var tx=lbEnsureEditor();
+    if(!tx) return;
+    var s=window.getSelection();
+    if(!s||!s.rangeCount||!tx.contains(s.getRangeAt(0).startContainer)) return;
+    if(tx.__jvFlush) tx.__jvFlush();
+    lbFnGc();
+    var id='n'+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36);
+    lbFnStore()[id]={t:''};
+    edOp(tx,function(){
+      var r=s.getRangeAt(0);
+      r.collapse(false);
+      var sup=document.createElement('sup');
+      sup.setAttribute('data-fn',id);
+      sup.setAttribute('contenteditable','false');
+      sup.className='lb-fnref';
+      sup.textContent='​';
+      r.insertNode(sup);
+      var r2=document.createRange();r2.setStartAfter(sup);r2.collapse(true);
+      s.removeAllRanges();s.addRange(r2);
+    });
+    if(tx.__jvFlush) tx.__jvFlush();
+    markDirty();
+    var d2=lbLive();
+    if(d2) lbSettle(d2,false);
+    setTimeout(function(){lbFnEdit(id);},30);
+  }
+  /* notes whose mark is in no section any more */
+  function lbFnGc(){
+    var st=pres.lbfn;
+    if(!st) return;
+    var all=lbSecList().map(function(r){return String(lbFlowOf(r.id).html||'');})
+      .join('');
+    var tx=lbTx();
+    if(tx) all+=tx.innerHTML;
+    Object.keys(st).forEach(function(id){
+      if(all.indexOf('data-fn="'+id+'"')<0) delete st[id];});
+    if(!Object.keys(st).length) delete pres.lbfn;
+  }
+  /* Typing a note: where it is, at its page's foot */
+  var lbFnOpen=null;
+  function lbFnEdit(id){
+    var d2=lbLive();
+    if(!d2) return;
+    var p=d2.querySelector('.lb-fnarea .lb-fn[data-fn="'+id+'"]');
+    if(!p) return;
+    lbFnClose();
+    var ed=document.createElement('span');
+    ed.className='lb-fned';
+    ed.contentEditable='true';
+    ed.spellcheck=true;
+    ed.textContent=lbFnText(id);
+    ed.setAttribute('role','textbox');
+    ed.setAttribute('aria-label','Footnote');
+    var num=p.querySelector('.lb-fnn');
+    p.textContent='';
+    if(num) p.appendChild(num);
+    p.appendChild(document.createTextNode(' '));
+    p.appendChild(ed);
+    p.classList.add('editing');
+    lbFnOpen={id:id,ed:ed};
+    ed.addEventListener('keydown',function(e){
+      e.stopPropagation();
+      if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
+        e.preventDefault();lbFnClose();}
+    });
+    ['mousedown','click','dblclick'].forEach(function(t){
+      ed.addEventListener(t,function(e){e.stopPropagation();});});
+    /* a click somewhere else closes it and leaves the caret there */
+    ed.addEventListener('blur',function(){
+      setTimeout(function(){
+        if(lbFnOpen&&lbFnOpen.ed===ed){lbFnOpen.away=1;lbFnClose();}
+      },0);
+    });
+    try{
+      ed.focus({preventScroll:true});
+      var r=document.createRange();r.selectNodeContents(ed);r.collapse(false);
+      var s=window.getSelection();s.removeAllRanges();s.addRange(r);
+    }catch(e){}
+  }
+  function lbFnClose(){
+    var o=lbFnOpen;
+    if(!o) return;
+    lbFnOpen=null;
+    var t=String(o.ed.textContent||'').replace(/\s+/g,' ').trim();
+    if(t!==lbFnText(o.id)){
+      lbFnStore()[o.id]={t:t};
+      markDirty();
+    }
+    var d2=lbLive();
+    if(d2) lbSettle(d2,false);
+    else if(typeof renderSlide==='function') renderSlide();
+    /* back to the running text, just after the note's mark, as Word goes
+       back to the document */
+    var tx=lbTx(),mk=tx&&tx.querySelector('sup[data-fn="'+o.id+'"]');
+    if(mk&&!o.away){
+      var t2=lbEnsureEditor();
+      if(t2){
+        lbFnDecorate(t2);
+        mk=t2.querySelector('sup[data-fn="'+o.id+'"]');
+        if(mk){
+          try{
+            var r=document.createRange();r.setStartAfter(mk);r.collapse(true);
+            var s=window.getSelection();s.removeAllRanges();s.addRange(r);
+          }catch(e){}
+        }
+      }
+    }
+  }
+  /* a click on a note in the live column opens it */
+  function lbFnClick(e){
+    var p=e.target.closest&&e.target.closest('.lb-fnarea .lb-fn');
+    if(!p||p.classList.contains('editing')) return false;
+    if(!lbLive()||!lbLive().contains(p)) return false;
+    e.preventDefault();e.stopPropagation();
+    lbFnEdit(p.getAttribute('data-fn'));
+    return true;
+  }
+  function lbFnBoot(){
+    var b=$('#lb-fn');
+    if(b){
+      b.addEventListener('mousedown',function(e){e.preventDefault();});
+      b.addEventListener('click',lbFnInsert);
+    }
+  }

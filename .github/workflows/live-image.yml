@@ -1,0 +1,40 @@
+name: Live server image
+
+# The live server as a ready-made image, so anyone using Junoview can run
+# a permanent server of their own without cloning this repository: a host
+# such as Railway runs ghcr.io/alexborowiak/junoview-live as it is
+# (deploy/live/RAILWAY.md).
+#
+# Built on demand (Actions -> Live server image -> Run workflow), from
+# main as it is then. A new package starts private; it has to be made
+# public once, on its page under the maintainer's Packages.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/live/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/alexborowiak/junoview-live:latest
+            ghcr.io/alexborowiak/junoview-live:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}

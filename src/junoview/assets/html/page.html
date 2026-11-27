@@ -1,0 +1,1736 @@
+<!doctype html>
+<html lang="en"{html_attrs}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<!-- a generator tag, not a description: the page's content belongs to
+     whoever exported it, so we name the tool without describing their
+     notebook for them -->
+<meta name="generator" content="Junoview — a new way to present ideas
+ (https://junoview.com)">
+<link rel="icon" href="{favicon}">
+{head_extra}
+<style>{css}</style>
+<style>{app_css}</style>
+<style>{deck_css}</style>
+{mathjax}
+</head>
+<body{body_attrs}>
+<script>{scheme_boot}/* the server paints the open files as tabs on top (render/page.py
+_first_layout); a saved side list is painted as one from the start, not
+moved there by app.js after the first paint */
+try{{if(document.body.classList.contains('files-top')
+&&localStorage.getItem('junoview:openfiles')==='side'){{
+document.body.classList.remove('files-top','tabs-row-on');
+document.body.classList.add('files-side');
+document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</script>
+<div class="scrim" id="scrim"></div>
+<header class="apptop" id="apptop">
+  <!-- One title row, as in PowerPoint: what is open on the left, as tabs,
+       and this notebook's own Info, Reload and Find on the right. File
+       leads the row under it; New, Open and everything the App menu held
+       are rows of File. The editor's top bar takes the same tabs while it
+       is on screen (app.js moves the one #open-tabs-row between the two). -->
+  <!-- File provenance is a thin utility bar above the notebook controls.
+       The active shell's real .railfile node is moved here, so its
+       reload/info handlers stay live instead of being copied. -->
+  <div class="nb-filebar" id="nb-filebar"{bar_hidden}>
+    <!-- The visible file name gives one stable place to answer "what am I
+         looking at?". Its path is the name's tooltip and Info's first
+         rows. While the open files are tabs, the tab answers it (its
+         tooltip is the path) and this steps aside. -->
+    <span class="nb-file-ident" id="nb-file-ident" hidden>
+      <span class="nb-file-name" id="nb-file-name"></span>
+    </span>
+    <!-- One list of what is open: these tabs or the list down the side,
+         never both. Home first, then the open files. While the slide
+         editor is on screen app.js moves this row into the editor's top
+         bar. -->
+    <div class="open-tabs-row" id="open-tabs-row"{bar_hidden}>
+      <button class="toggle ot-home" id="ot-home" type="button"
+        title="Go to Home. Nothing is closed."
+        >{logo}<span class="btxt">Home</span></button>
+      <!-- the live servers' page, beside Home. Shown (by app.js, LIVE
+           SERVERS) only while a server runs here or an online one is
+           connected, unless it is pinned -->
+      <button class="toggle ot-home ot-servers" id="ot-servers" type="button"
+        hidden aria-pressed="false"
+        title="Live servers: start, stop or connect a server, and see what
+ each server is sharing"
+        ><i data-ic="server"></i><span class="btxt">Servers</span></button>
+      <!-- the References page, beside Home. Once opened it stays for the
+           visit until its Close. app.js (REFERENCES) shows it; the editor
+           draws the page. -->
+      <button class="toggle ot-home ot-refs" id="ot-refs" type="button"
+        hidden aria-pressed="false"
+        title="References: every reference in Junoview — the global ones,
+ each project's and each file's own"
+        ><i data-ic="quote"></i><span class="btxt">References</span></button>
+      <div class="top-tabstrip" id="top-tabstrip" role="tablist"
+        aria-label="Open documents"></div>
+      <!-- Open, after the tabs: opens the recents and the open dialog for
+           presentations, repositories and notebooks. A group is made from
+           a tab's right-click, and named and coloured from its label's. -->
+      <button class="toggle ot-plus" id="ot-plus" type="button"
+        aria-haspopup="dialog" aria-expanded="false" aria-controls="open-pop"
+        title="Open a notebook, presentation or repository: new, pinned or
+ recent"
+        ><i data-ic="plus"></i><span class="btxt">Open</span></button>
+      <!-- a quick note, kept in the project's notes page, over whatever is
+           open (the editor's 59g jnQuick; Alt+Shift+N) -->
+      <button class="toggle ot-plus ot-note" id="ot-note" type="button"
+        title="Write a quick note into the project's notes page, without
+ leaving what is open (Alt+Shift+N)"
+        ><i data-ic="newnote"></i><span class="btxt">Quick note</span></button>
+    </div>
+    <!-- Only the tabs are on this row. This notebook's Info is beside File
+         on the ribbon's row, its Reload is inside Info, and Find is beside
+         Full screen. -->
+    <span class="nb-file-spacer" aria-hidden="true"></span>
+    <!-- Where the open files are listed (tabs or side list). It lives on
+         the list itself so it can be reached wherever the list is, at the
+         title row's far right. app.js moves it with the tabs: in the slide
+         editor, to the end of its title row, after undo and redo. -->
+    <button class="toggle ot-files-at jv-files-to" id="ot-files-side"
+      type="button" data-at="side"
+      title="List the open files down the left side instead of as tabs.
+ Tabs on top, at the foot of that list, brings the tabs back"
+      ><i data-ic="dockleft"></i><span class="btxt">Tabs at side</span></button>
+  </div>
+  <!-- The reader's ribbon is tabs, as in the editor. File, the tabs and the
+       verbs are on one strip. Under it is one row of the chosen tab's
+       controls, each group named underneath, never wrapping (fitRibbon
+       tightens it, then it scrolls sideways). The ribbon folds away with
+       Hide ribbon or by clicking the tab you are on; a tab brings it back.
+       Every control keeps its id, its handler and its label. -->
+  <div class="appbar">
+    <div class="ab-tabs" id="ab-tabs">
+      <span class="dc-menuwrap" id="app-filewrap">
+        <button class="toggle" id="app-file" type="button" aria-haspopup="true"
+          aria-expanded="false" aria-controls="app-file-menu"
+          title="New and open; the colour theme, help and
+ support">File &#9662;</button>
+        <div class="dc-menu" id="app-file-menu" hidden>
+          <!-- New presses the real button for each thing it makes. Only
+               Presentation and Poster are listed here. The others have
+               their own entry points: Filters' Save as view, Filters'
+               Collect showing and a cell's Collect, and the presentations
+               library's New folder. The editor's File has all five. -->
+          <div class="dc-mhead">new</div>
+          <button class="dc-mi" type="button" data-for="pr-new"
+            >Presentation</button>
+          <button class="dc-mi" type="button" data-for="pr-newpost"
+            >Poster</button>
+          <!-- a document, and an endless board -->
+          <button class="dc-mi" type="button" data-for="pr-newlog"
+            >Logbook</button>
+          <button class="dc-mi" type="button" data-for="pr-newstar"
+            >Starboard</button>
+          <button class="dc-mi" type="button" data-for="pr-newnotes"
+            >Notes</button>
+          <div class="dc-mhead">open</div>
+          <button class="dc-mi" type="button" id="ot-open"
+            aria-label="Open a presentation"
+            title="The recent ones, everything saved here, or a file from
+ this computer (Ctrl+K)">Presentation</button>
+          <button class="dc-mi" type="button" id="tab-open" hidden
+            aria-label="Open a notebook"
+            title="Open a notebook (.ipynb) from your computer or a
+ URL">Notebook</button>
+          <button class="dc-mi" type="button" id="file-repo" hidden
+            aria-label="Open a repository"
+            title="A whole GitHub repository in a tab of its own, every file
+ in it listed &mdash; nothing loads until you open a file"
+            >Repository</button>
+          <!-- every reference in Junoview, on a page of its own (app.js
+               REFERENCES) -->
+          <button class="dc-mi jv-rf-page" type="button" hidden
+            title="Every reference in Junoview: the global ones every file
+ can cite, each project's .bib files and each file's own"
+            >References</button>
+          <!-- live sharing's server, started and stopped here; the Servers
+               page has the rest (app.js LIVE SERVERS) -->
+          <div class="dc-mhead jv-sv-head">live sharing</div>
+          <button class="dc-mi jv-sv-start" type="button" hidden
+            title="Run a live server inside Junoview on this computer, so
+ presentations can be shared live from it. It stops when Junoview closes"
+            >Start live server</button>
+          <button class="dc-mi jv-sv-page" type="button"
+            title="Live servers: start, stop or connect a server, and see
+ what each server is sharing"
+            >Live servers</button>
+          <div class="dc-mhead">app</div>
+          <button class="dc-mi" id="scheme-btn" aria-haspopup="menu"
+            aria-expanded="false" aria-controls="jv-scheme-menu"
+            title="Choose a colour scheme">Theme</button>
+          <!-- where the open files are listed (app.js .jv-tabsat) -->
+          <button class="dc-mi jv-tabsat" type="button"
+            title="List the open files down the left side instead of as tabs
+ along the top">Tabs at the side</button>
+          <button class="dc-mi" id="help-btn"
+            title="How to use this, and everything it can do (?)"
+            >Help</button>
+          <a class="dc-mi" id="support-btn" href="{kofi}"
+            target="_blank" rel="noopener" title="Support Junoview on Ko-fi"
+            >Support &#9829;</a>
+        </div>
+      </span>
+      <!-- this notebook's Info, beside File (the docked .railfile; its
+           Reload is inside the panel Info opens) -->
+      <span class="fgrp-row" id="file-dock"></span>
+      <span class="ab-tablist" role="tablist" aria-label="Ribbon tabs">
+        <button class="ab-tab" type="button" role="tab" id="ab-tab-filters"
+          data-abtab="filters" aria-selected="true" aria-controls="filters-panel"
+          title="What you see: plots, markdown, code and output, which
+ sections the filters reach, and custom views"
+          ><span class="abt-doc">Filters</span><span class="abt-tree">Tree</span
+          ><span class="abt-repo">Repository</span
+          ><span class="filter-count" id="filters-count" hidden></span></button>
+        <button class="ab-tab" type="button" role="tab" id="ab-tab-view"
+          data-abtab="view" aria-selected="false" aria-controls="filters-panel"
+          title="How you see it: the outline and variables, raw or tree,
+ pages, and the size of figures and text">View</button>
+      </span>
+      <span class="appbar-spring" aria-hidden="true"></span>
+      <!-- View commands belong at the right of the notebook ribbon: how you
+           present what you are looking at, where the editor keeps Present -->
+      <span class="abgrp" id="ab-view"><span class="abgrp-row"><span class="btn-grp" id="view-grp">
+    <!-- These are the same two viewer-level actions as the editor's
+         Full screen / Present pair. The document has no alternate start
+         point, so Present stays a direct button rather than a fake split
+         menu. -->
+    <!-- Find stays direct because it is a document command and not an
+         application preference. It sits beside Full screen, off the tabs'
+         row. -->
+    <span class="vw-stack">
+    <button class="toggle" id="doc-find"
+      title="Find words anywhere in this notebook — titles, prose,
+ code and output, folded cells included (Ctrl+F)"
+      ><i data-ic="find"></i><span class="btxt">Find</span></button>
+    </span>
+    <span class="vw-stack">
+    <button class="toggle" id="doc-full" aria-pressed="false"
+      title="Fill the display with Junoview (Esc to leave)"
+      ><i data-ic="expand"></i><span class="btxt">Full screen</span></button>
+    <button class="toggle primary" id="doc-present"
+      title="Present this document full screen (Narrative or Tree). Esc to
+ exit."><i data-ic="play"></i><span class="btxt">Present</span></button>
+    </span>
+    <!-- Creating a presentation is one deliberate action.  The dialog
+         shows every choice at once, rather than scattering “from this
+         section” shortcuts across the rail and section headers. -->
+    <span class="vw-stack">
+    <button class="toggle" id="doc-autoslides"
+      aria-haspopup="dialog" aria-expanded="false"
+      aria-controls="auto-slides-dialog"
+      title="Make a presentation from this notebook"
+      ><i data-ic="newdeck"></i><span class="btxt">Create slides</span></button>
+    </span>
+    <!-- Export view: a web page of what is showing, or the print dialog
+         for paper or a PDF. It sits with the other ways the document
+         leaves the reader. Keep folds that group into a menu at 1200px. -->
+    <span class="vw-stack">
+    <button class="toggle" id="ab-export" type="button"
+      aria-haspopup="menu" aria-expanded="false"
+      title="Save what is showing -- these filters, hidden cells and
+ sizes -- as a web page anyone can open, or print it or save it as a PDF"
+      ><i data-ic="export"></i><span class="btxt">Export view</span></button>
+    </span>
+    </span></span><span class="abgrp-lab">View</span></span>
+      <button class="toggle ab-fold" id="filters-toggle" type="button"
+        aria-expanded="true" aria-controls="filters-panel"
+        aria-label="Hide or show the ribbon"
+        title="Hide the ribbon and give the notebook the room (Ctrl+F1).
+ Click a tab, or this, to bring it back">&#9652;</button>
+    </div>
+    <span class="filter-wrap" id="filter-wrap">
+      <span class="filter-panel ab-band" id="filters-panel" data-tab="filters"
+        role="tabpanel">
+    <span class="abgrp" id="ab-filters" data-abtab="filters"><span class="abgrp-row"><span class="fgrp" id="pt-grp">
+      <button class="toggle tv" id="tv-plots"
+        title="Plots / figures — the headline of each cell. Click to cycle:
+ On -> Fold -> Off"><i data-ic="plots"></i><span class="tdot"></span><span class="btxt"></span><span class="tvstate"></span></button>
+      <button class="toggle sub" id="pt-filter-btn" aria-label="Which plots"
+        title="Choose which plots you see — matplotlib, plotly, bokeh,
+ vega, folium, and titled or untitled — each with its own
+ On / Fold / Off"><i data-ic="types"></i><span class="btxt">Which plots</span></button>
+    </span>
+    <span class="fgrp" id="md-grp">
+      <button class="toggle tv" id="tv-markdown"
+        title="Markdown / note cards. Click to cycle: On -> Fold -> Off"><i data-ic="markdown"></i><span class="tdot"></span><span class="btxt"></span><span class="tvstate"></span></button>
+    </span>
+    <span class="fgrp" id="ck-grp">
+      <button class="toggle tv" id="tv-code"
+        title="Code — the source in every cell (imports, prints, plotting, …).
+ Click to cycle: On -> Fold -> Off"><i data-ic="code"></i><span class="tdot"></span><span class="btxt"></span><span class="tvstate"></span></button>
+      <button class="toggle sub" id="ck-filter-btn" aria-label="Which code cells"
+        title="Choose which code cells you see — including the ones that
+ produced nothing at all — each with its own On / Fold / Off"
+        ><i data-ic="types"></i><span class="btxt">Which code</span></button>
+    </span>
+    <span class="fgrp" id="ot-grp">
+      <button class="toggle tv" id="tv-output"
+        title="Printed output — the tables, values and text a cell prints.
+ Everything a notebook produces is 'output'; plots are just the one kind
+ pulled out into their own filter (on the left). Clicks cycle
+ On -> Fold -> Off &mdash; the label shows where you are"><i data-ic="output"></i><span class="tdot"></span><span class="btxt"></span><span class="tvstate"></span></button>
+      <button class="toggle sub" id="ot-filter-btn" aria-label="Which output"
+        title="Choose which printed output you see — print, dataset,
+ result, error — each with its own On / Fold / Off"
+        ><i data-ic="types"></i><span class="btxt">Which output</span></button>
+    </span>
+    <!-- Reactions and categories live behind one Labels control here in
+         Filters. It stays out of the sidebar, but a notebook using many
+         labels does not make this already-dense ribbon wider. -->
+    <span class="fgrp" id="marks-grp" hidden>
+      <span class="fgrp-row" id="marks-row"></span>
+    </span></span><span class="abgrp-lab">Show</span></span>
+    <span class="abgrp" id="ab-scope" data-abtab="filters"><span class="abgrp-row"><span class="fgrp" id="sec-scope-grp">
+      <button class="toggle" id="sec-scope-btn"
+        title="Which sections the filters act on"
+        ><i data-ic="scope"></i><span class="btxt">All sections</span></button>
+      <button class="toggle sub" id="filters-reset"
+        title="Put every filter — and every per-section change — in THIS
+ notebook back to the defaults"><i data-ic="reset"></i><span class="btxt">Reset</span></button>
+    </span>
+    <span class="fgrp" id="copy-grp">
+      <button class="toggle sub" id="trace-inherit" hidden
+        data-keep="1"
+        title="This plot trace opened unfiltered, on purpose. Click to give
+ it the same filters as the notebook it came from."
+        ><i data-ic="inherit"></i><span class="btxt">Match document</span></button>
+    </span>
+    </span><span class="abgrp-lab">Apply to</span></span>
+    <!-- Keeps the filters you set: a custom view remembers them with the
+         hidden cells and sizes. The editor's File > New > Custom view is
+         the same thing. Collect showing files every cell left on screen
+         into a collection. -->
+    <span class="abgrp" id="ab-saveview" data-abtab="filters"><span class="abgrp-row">
+      <button class="toggle" id="ab-newview" type="button" data-for="pr-newview"
+        title="Keep these filters, hidden cells and sizes as a custom view
+ you can reopen from File &gt; Open"><i data-ic="newview"></i><span
+        class="btxt">Save as view</span></button>
+      <button class="toggle" id="ab-collect" type="button"
+        aria-haspopup="menu"
+        title="Put every cell showing now into a collection, where it
+ stays without filtering again"><i data-ic="collect"></i><span
+        class="btxt">Collect showing</span></button>
+    </span><span class="abgrp-lab">Keep</span></span>
+    <!-- Tree section: sits where Filters sits in Document view, because it
+         plays the same role of shaping what you see. Only rendered while
+         the tree is on. -->
+    <span class="abgrp" id="ab-tree" data-abtab="filters" hidden><span class="abgrp-row">
+      <span class="fgrp" id="tree-fold-grp">
+        <button class="toggle" id="tree-expand" type="button"
+          title="Expand every cell — show its content in the map"
+          ><i data-ic="expand"></i><span class="btxt">Expand all</span></button>
+        <button class="toggle sub" id="tree-collapse" type="button"
+          title="Collapse every cell back to its title"
+          ><i data-ic="collapse"></i><span class="btxt">Collapse all</span></button>
+      </span>
+      <span class="fgrp" id="tree-width-grp">
+        <button class="toggle" id="tree-width" type="button"
+          title="Cell width — cycles Small / Medium / Large (drag a cell's
+ corner to size just that one)"><i data-ic="width"></i><span class="btxt">Width: M</span></button>
+        <button class="toggle sub" id="tree-unhide" type="button" hidden
+          title="Bring back the cells you hid with their eye"
+          ><i data-ic="eye"></i><span class="btxt">Unhide all</span></button>
+      </span>
+    </span><span class="abgrp-lab">Tree</span></span>
+    <span class="abgrp ab-nav" id="ab-nav" data-abtab="view"><span class="abgrp-row">
+      <button class="menubtn" id="menubtn" aria-label="Outline"
+        title="Show or hide the section sidebar (table of contents)">
+        <span></span> Outline</button>
+      <button class="menubtn vars-menubtn" id="vars-btn"
+        aria-label="Variables" aria-pressed="false"
+        title="Every variable in this notebook — filter by type, and click
+ a name or use-site to jump to it">x&#178; Variables</button>
+      <!-- the repository this notebook is in, every file listed; opens in
+           a tab of its own, grouped with this notebook's -->
+      <button class="menubtn files-menubtn" id="files-btn" hidden
+        aria-label="Repository"
+        title="This notebook&rsquo;s repository, on GitHub or on this
+ computer, in a tab of its own: every file in it listed, and nothing loaded
+ until you open one"><i data-ic="repo"></i> Repository</button>
+    </span><span class="abgrp-lab">Panels</span></span>
+    <span class="abgrp" id="ab-look" data-abtab="view"><span class="abgrp-row">
+    <span class="vw-stack">
+    <button class="toggle" id="view-raw"
+      title="Toggle between the semantic view and the raw notebook
+ (cells in order, directives visible)"><i data-ic="raw"></i><span class="btxt">Raw</span></button>
+    <button class="toggle" id="view-tree"
+      title="Tree view: the analysis as a dependency map you can expand,
+ collapse and hide cell by cell. Toggle back for the narrative document."
+      ><i data-ic="tree"></i><span class="btxt">Tree</span></button>
+    </span>
+    </span><span class="abgrp-lab">Show as</span></span>
+    <!-- Pages: one top-level section at a time, with a way to the page
+         before and after. A way of looking, kept per notebook with the
+         layout; the filters still decide what a page contains. -->
+    <span class="abgrp" id="ab-pages" data-abtab="view"><span class="abgrp-row"><span class="fgrp" id="pages-grp">
+      <button class="toggle" id="sec-pages" aria-pressed="false"
+        title="Split the notebook into pages, one top-level section each"
+        ><i data-ic="pagep"></i><span class="btxt">Pages</span></button>
+      <span class="fgrp-row" id="pages-nav">
+        <button class="toggle sub" id="sec-prevpage" hidden
+          title="The page before"><i data-ic="prev"></i><span class="btxt">Back</span></button>
+        <button class="toggle sub" id="sec-nextpage" hidden
+          title="The page after"><i data-ic="next"></i><span class="btxt">Next</span></button>
+      </span>
+    </span>
+    </span><span class="abgrp-lab">Pages</span></span>
+    <span class="abgrp" id="ab-size" data-abtab="view"><span class="abgrp-row abgrp-stack"><span class="fgrp fgrp-h" id="fig-size-grp">
+      <span class="fgrp-row">
+        <button class="toggle fz-step" id="fig-smaller" aria-label="Smaller figures"
+          title="Make every figure in the feed smaller"><i data-ic="minus"></i></button>
+        <button class="toggle fz-val" id="fig-size-val"
+          aria-label="Figure size 100% (click to reset to 100%)"
+          title="Figure size across the whole feed — click to reset to 100%"
+          >100%</button>
+        <button class="toggle fz-step" id="fig-bigger" aria-label="Bigger figures"
+          title="Make every figure in the feed bigger (each figure also has
+ its own +/- and an expand button on hover)"><i data-ic="plus"></i></button>
+      </span>
+      <span class="fgrp-cap">Figures</span>
+    </span>
+    <span class="fgrp fgrp-h" id="md-size-grp">
+      <span class="fgrp-row">
+        <button class="toggle fz-step" id="md-smaller" aria-label="Smaller text"
+          title="Smaller markdown / prose text"><i data-ic="minus"></i></button>
+        <button class="toggle fz-val" id="md-size-val"
+          aria-label="Text size 100% (click to reset to 100%)"
+          title="Markdown text size — click to reset to 100%"
+          >100%</button>
+        <button class="toggle fz-step" id="md-bigger" aria-label="Bigger text"
+          title="Larger markdown / prose text"><i data-ic="plus"></i></button>
+      </span>
+      <span class="fgrp-cap">Text</span>
+    </span></span><span class="abgrp-lab">Size</span></span>
+    <!-- how sharp figures are drawn: Medium by default, High with a
+         warning. Each figure's bar has its own (app.js, images at the
+         quality you CHOOSE). It sits beside the figures' Size so Keep
+         does not fold into a menu at 1280 px. -->
+    <!-- under it, what happens to the tabs you are not looking at (app.js,
+         a tab you are not looking at can SLEEP) -->
+    <span class="abgrp" id="ab-images" data-abtab="view"><span class="abgrp-row">
+    <span class="vw-stack">
+      <button class="toggle" id="img-quality" type="button"
+        aria-haspopup="menu" aria-expanded="false"
+        title="How sharp figures are drawn. Medium (the default) draws a
+ big figure no wider than the page needs, which is quicker; High draws
+ every figure at its full saved size, which is slower with many large
+ figures"><i data-ic="image"></i><span class="btxt">Quality: Medium</span></button>
+      <button class="toggle" id="tab-unload" type="button"
+        aria-haspopup="menu" aria-expanded="false"
+        title="Tabs you are not looking at: unload them to spare the
+ browser -- large notebooks only (the default), every one, or none. An
+ unloaded tab keeps its place and its filters, and a click opens it again"
+        ><i data-ic="pause"></i><span class="btxt">Unload tabs: Large</span></button>
+    </span>
+    </span><span class="abgrp-lab">Images</span></span>
+      </span>
+    </span>
+  </div>
+  <!-- The top strip and side panel deliberately show the same live tabs:
+       the former is quick navigation; the latter is the library view. -->
+  <!-- Custom view styling bar: lives inside the header so measureChrome()
+       insets the document by it automatically, and so the normal filter
+       ribbon stays available (a custom view saves your filters too) -->
+  <div class="stylebar" id="stylebar" hidden>
+    <span class="sb-name" id="sb-name"></span>
+    <!-- the bar's how-to, behind a "?" -->
+    <button type="button" class="jv-q" aria-expanded="false"
+      aria-label="Help: Custom view" data-q-more="help-custom-views"
+      data-q="Click a markdown cell or a heading to style just that one. All markdown, All headings and Document style the whole view."
+      >?</button>
+    <span class="appbar-div"></span>
+    <button class="toggle" id="sb-md" type="button"
+      title="Style EVERY markdown cell in this view">All markdown</button>
+    <button class="toggle" id="sb-hd" type="button"
+      title="Style EVERY heading in this view">All headings</button>
+    <button class="toggle" id="sb-doc" type="button"
+      title="Page colour, accent colour and spacing">Document</button>
+    <span class="appbar-div"></span>
+    <button class="toggle" id="sb-override" type="button" hidden
+      title="Clear the styles set on individual sections and cells, so
+ they follow the view-wide style again">Clear cell styles</button>
+    <button class="toggle" id="sb-reset" type="button"
+      title="Remove every style in this view (filters and hidden cells
+ are kept)">Reset</button>
+    <span class="sb-spring"></span>
+    <button class="toggle primary" id="sb-done" type="button"
+      title="Stop editing this custom view and go back to your notebooks"
+      >Done</button>
+  </div>
+</header>
+<!-- the style panel is re-parented to <body> when it opens: the header is
+     position:sticky, so a panel inside it would paint behind the page -->
+<div class="stylepanel" id="stylepanel" hidden></div>
+<!-- The one route from a notebook to slides. Scope and animations are
+     shown together, and the only committing control is Create slides.
+     There is one Cancel (the foot's; Escape and the shade close it too),
+     the how-to is behind the title's "?", and a sub-line appears only
+     where the name alone does not say enough. -->
+<div class="auto-slides-dialog" id="auto-slides-dialog" hidden
+  role="dialog" aria-modal="true" aria-labelledby="auto-slides-title">
+  <div class="auto-slides-card">
+    <div class="auto-slides-head">
+      <h2 id="auto-slides-title">Create slides</h2>
+      <button type="button" class="jv-q" aria-expanded="false"
+        aria-label="Help: Create slides"
+        data-q="Each section becomes slides: its heading the title, its markdown and figures beneath, in notebook order. It is always a new presentation.&#10;&#10;Add animations brings each slide&rsquo;s objects in one per click, in that order."
+        >?</button>
+    </div>
+    <fieldset class="auto-slides-scopes">
+      <legend>From</legend>
+      <label class="auto-slide-scope">
+        <input type="radio" name="auto-slides-scope" value="all" checked>
+        <span><b>The whole notebook</b></span>
+      </label>
+      <label class="auto-slide-scope" id="auto-scope-section-wrap">
+        <input type="radio" name="auto-slides-scope" value="section"
+          id="auto-scope-section">
+        <span><b>This section</b><small id="auto-scope-section-label"></small></span>
+      </label>
+      <label class="auto-slide-scope">
+        <input type="radio" name="auto-slides-scope" value="marks">
+        <span><b>Marked cells</b><small>Pinned or labelled</small></span>
+      </label>
+    </fieldset>
+    <!-- tables and code cells, when wanted -->
+    <label class="auto-anim"><input type="checkbox" id="auto-tables">
+      <span><b>Tables</b></span></label>
+    <label class="auto-anim"><input type="checkbox" id="auto-code">
+      <span><b>Code cells</b></span></label>
+    <label class="auto-anim"><input type="checkbox" id="auto-animations">
+      <span><b>Add animations</b></span></label>
+    <!-- a presentation that keeps an animation rule for new slides can
+         lend it; it is named and never taken silently -->
+    <label class="auto-anim-how" id="auto-anim-how-wrap" hidden>
+      <span>Animate by</span>
+      <select id="auto-anim-how" disabled>
+        <option value="">One per click, in notebook order</option>
+      </select></label>
+    <div class="auto-slides-foot">
+      <span class="auto-slides-summary" id="auto-slides-summary"></span>
+      <span class="deck-spring"></span>
+      <button class="toggle" id="auto-slides-cancel" type="button">Cancel</button>
+      <button class="toggle primary" id="auto-slides-create" type="button"
+        ><i data-ic="newdeck"></i><span class="btxt">Create slides</span></button>
+    </div>
+  </div>
+</div>
+<nav class="presrail" id="presrail" aria-label="Open documents">
+  <!-- The wordmark is the Home button. It shows the welcome without
+       closing anything; a tab or the rail goes back. -->
+  <button class="presrail-brand" id="presrail-home" type="button"
+    title="Go to Home. Nothing is closed."
+    >{logo}<span class="prb-full">Junoview</span></button>
+  <!-- One search field for both lists, above both strips. Hidden when the
+       rail is collapsed to icons (the rule .prb-full already follows),
+       since there is no room for a field 46px wide. -->
+  <div class="pr-find" id="pr-find">
+    <span class="pr-find-ic"><i data-ic="find"></i></span>
+    <input type="search" id="rail-find" class="pr-find-in"
+      autocomplete="off" spellcheck="false"
+      placeholder="Find (Ctrl+K)"
+      aria-label="Find a notebook or presentation"
+      title="Filter the open notebooks and the presentations below by
+ name. Ctrl+K puts the caret here; Escape clears it">
+    <button class="pr-find-x" id="rail-find-x" type="button" hidden
+      aria-label="Clear the filter"
+      title="Clear the filter (Esc)"><i data-ic="exit"></i></button>
+  </div>
+  <div class="pr-find-none" id="pr-find-none" hidden>nothing matches</div>
+  <!-- Open notebooks, listed under the button that names them. Same shape
+       as the presentations list below: a label, then the things you can
+       switch to. -->
+  <div class="pr-label pr-nblabel" id="pr-nblabel">Open files</div>
+  <div class="tabstrip" id="tabstrip" role="tablist"
+    aria-label="Open notebooks"></div>
+  <!-- the same Open as the one after the tabs -->
+  <button class="pr-item pr-door pr-plus" id="pr-plus" type="button"
+    aria-haspopup="dialog" aria-expanded="false" aria-controls="open-pop"
+    title="Open a notebook, presentation or repository: new, pinned or
+ recent">
+    <span class="pr-ico"><i data-ic="plus"></i></span>
+    <span class="pr-t">Open</span></button>
+  <!-- the Servers tab, in this list's shape -->
+  <button class="pr-item pr-door" id="pr-servers" type="button" hidden
+    title="Live servers: start, stop or connect a server, and see what each
+ server is sharing">
+    <span class="pr-ico"><i data-ic="server"></i></span>
+    <span class="pr-t">Servers</span></button>
+  <!-- the References tab, in this list's shape -->
+  <button class="pr-item pr-door" id="pr-refs" type="button" hidden
+    title="References: every reference in Junoview — the global ones, each
+ project's and each file's own">
+    <span class="pr-ico"><i data-ic="quote"></i></span>
+    <span class="pr-t">References</span></button>
+  <!-- Open presentations, as the strip above is open notebooks. The
+       library is the door beneath it, called All presentations at every
+       entry point. -->
+  <div class="pr-label">Presentations</div>
+  <div class="pr-list" id="presstrip" role="tablist" aria-label="Presentations"></div>
+  <!-- Recents' button is never shown. It stays only while the editor's
+       50-review-and-overview.js still wires it, and goes with that
+       lookup. -->
+  <button class="pr-item pr-door" id="pr-recent" type="button" hidden
+    tabindex="-1" aria-hidden="true">
+    <span class="pr-t">Recent presentations</span></button>
+  <button class="pr-item pr-door" id="pr-library" type="button"
+    title="Every presentation you have, recent ones first, with its
+ folders and Find">
+    <span class="pr-ico"><i data-ic="open"></i></span>
+    <span class="pr-t">All presentations</span></button>
+  <!-- One way to make things: a single New button that opens a menu. The
+       original "+ New ..." buttons stay, hidden, so every existing
+       handler keeps working; the menu rows click them. -->
+  <div class="pr-newwrap">
+    <button class="pr-btn" id="pr-newbtn" aria-haspopup="true"
+      aria-expanded="false" title="Create something new">
+      <!-- no literal "+ " in the label: the icon beside it is a plus -->
+      <span class="pr-ico"><i data-ic="plus"></i></span>
+      <span class="pr-t">New &#9662;</span></button>
+    <!-- New, here too. A poster is one of New presentation's choices, a
+         folder is made where presentations are listed, a custom view is
+         Filters' Save as view, and a file from this computer or a .pptx
+         comes in through All presentations (its From this computer and
+         Import .pptx). -->
+    <div class="pr-newmenu" id="pr-newmenu" hidden>
+      <button class="pr-mi" data-for="pr-new">Presentation</button>
+      <button class="pr-mi" data-for="pr-newlog">Logbook</button>
+      <button class="pr-mi" data-for="pr-newstar">Starboard</button>
+      <button class="pr-mi" data-for="pr-newnotes">Notes</button>
+      <button class="pr-mi" data-for="pr-newcol">Collection</button>
+    </div>
+  </div>
+  <!-- custom view first: it is the one that acts on the notebook you are
+       already looking at, so it belongs nearest the notebook list -->
+  <!-- a collection: cells from any notebook, with your notes -->
+  <button class="pr-btn" hidden id="pr-newcol"
+    title="New collection &mdash; cells from any of your notebooks kept in
+ one view, in your order, with notes of your own">
+    <span class="pr-ico"><i data-ic="newcol"></i></span>
+    <span class="pr-t">+ New collection</span></button>
+  <button class="pr-btn" hidden id="pr-newview"
+    title="New custom view &mdash; a saved, restyled, filtered view of the
+ notebook itself (not slides). Style all markdown cells, one section or a
+ single cell, and keep your filters and hidden cells with it.">
+    <span class="pr-ico"><i data-ic="newview"></i></span>
+    <span class="pr-t">+ New custom view</span></button>
+  <button class="pr-btn" hidden id="pr-new"
+    title="Create a new presentation">
+    <span class="pr-ico"><i data-ic="newdeck"></i></span>
+    <span class="pr-t">New presentation</span></button>
+  <!-- a logbook, the word processor beside the slides -->
+  <button class="pr-btn" hidden id="pr-newlog"
+    title="Create a new logbook &mdash; a document of running text on A4
+ pages, flowing from page to page and round its pictures">
+    <span class="pr-ico"><i data-ic="logbook"></i></span>
+    <span class="pr-t">New logbook</span></button>
+  <!-- a starboard, one endless board -->
+  <button class="pr-btn" hidden id="pr-newstar"
+    title="Create a new starboard &mdash; one endless board to pan and
+ zoom, with a starting point; good for mind maps">
+    <span class="pr-ico"><i data-ic="starboard"></i></span>
+    <span class="pr-t">New starboard</span></button>
+  <!-- a notes page -->
+  <button class="pr-btn" hidden id="pr-newnotes"
+    title="Create a new notes page &mdash; notes and checklists, to use in
+ presentations and logbooks">
+    <span class="pr-ico"><i data-ic="notes"></i></span>
+    <span class="pr-t">New notes page</span></button>
+  <button class="pr-btn" hidden id="pr-newpost"
+    title="Create a new poster &mdash; an A0 portrait page with a poster
+ template applied (change size via Page, layout via Layouts)">
+    <span class="pr-ico"><i data-ic="newposter"></i></span>
+    <span class="pr-t">New poster</span></button>
+  <button class="pr-btn" hidden id="pr-newfold"
+    title="New folder &#8212; drag presentations into it">
+    <span class="pr-ico"><i data-ic="open"></i></span>
+    <span class="pr-t">+ New folder</span></button>
+  <!-- the two panel controls as a pair: collapse it, or let it hide
+       itself. Neither is "pin" — nothing is being pinned. -->
+  <div class="pr-foot">
+    <!-- back to tabs, from the foot of the list itself -->
+    <button class="pr-collapse jv-files-to" id="pr-files-top" type="button"
+      data-at="top"
+      title="Show the open files as tabs along the top instead of this
+ list. File &rsaquo; Tabs at the side brings this list back"
+      ><i data-ic="docktop"></i> Tabs on top</button>
+    <button class="pr-collapse" id="pr-collapse" aria-label="Collapse the presentations panel"
+      title="Collapse this panel"><i data-ic="collapse"></i> Collapse</button>
+    <button class="pr-collapse" id="pr-auto" aria-label="Auto-hide the presentations panel" aria-pressed="false"
+      title="Auto-hide: the panel slides out of the way and comes back
+ when you move the pointer to the left edge. Off by default."
+      ><i data-ic="autohide"></i> Auto-hide</button>
+  </div>
+</nav>
+<!-- the same panel-and-arrow icon as the collapse button, mirrored in
+     CSS (.presrail-show .bic) so it points back into the page -->
+<button class="presrail-show" id="presrail-show" aria-label="Show presentations"
+  title="Show presentations"><i data-ic="autohide"></i></button>
+<!-- Presenting controls: a docked bar (across the top, or down the right),
+     never a panel floating over the slide. The real app-bar groups are
+     moved into #pb-tools on enter and put back on exit, so the top bar is
+     literally the same controls you were just using. -->
+<div class="present-bar" id="present-bar" hidden>
+  <div class="pb-tools" id="pb-tools"></div>
+  <div class="pb-own">
+    <!-- "Outline" not "Sections": the ribbon already has "Sections: All"
+         for filter SCOPE, and two controls called Sections that do
+         different things is exactly what confused the user. Tree/Raw are
+         not duplicated here either — the whole View section travels in. -->
+    <button class="toggle" id="pb-rail" aria-pressed="false"
+      title="Show or hide the outline (the list of sections) down the left"
+      ><i data-ic="outline"></i><span class="btxt">Outline</span></button>
+    <!-- the dock button names the destination, never where the bar is now -->
+    <button class="toggle" id="pb-move" aria-label="Move these controls to the other edge"
+      title="Move these controls to the other edge"
+      ><i data-ic="dockright"></i></button>
+    <!-- "Auto-hide" names the behaviour; pressed means it is hiding
+         itself. The icon is `autohide`, like the other three Auto-hide
+         controls (the rail pair and the editor ribbon). It is not a pin:
+         this page has a real pin on every card, which means something
+         else. -->
+    <button class="toggle" id="pb-auto" aria-pressed="true"
+      title="Auto-hide: the bar slides away and comes back when you move
+ to its edge. Switch it off to keep the bar where it is."
+      ><i data-ic="autohide"></i><span class="btxt">Auto-hide</span></button>
+    <button class="toggle pb-exit" id="pb-exit"
+      title="End the show and go back to the document (Esc). Nothing is
+ closed or lost."><i data-ic="exit"></i>End show</button>
+  </div>
+</div>
+<!-- One button does both fold and unfold, and it never moves: it is
+     pinned to the same spot whether the bar is in or out -->
+<!-- a chevron, deliberately not the menu icon: syncToggleBtn (app.js)
+     repaints this with a chevron pointing the way the bar will travel,
+     and ☰ is the Outline button's glyph — two controls wearing the same
+     symbol is what made this one look broken. This is only the state
+     before the first sync (hidden bar, top dock). -->
+<button class="pb-toggle" id="present-bar-show" aria-label="Hide or show the presenting controls"
+  title="Hide or show the presenting controls" hidden>&#9660;</button>
+<div class="docs" id="docs">
+{shells}
+</div>
+<div class="welcome" id="welcome"{welcome_hidden}>
+  <!-- A progress bar for every way of opening a file. Opening a notebook
+       is a fetch and a parse that can take seconds on a slow link. Driven
+       by the same busy counter as the dialog's. -->
+  <div class="welcome-load" id="welcome-load" hidden><span></span></div>
+  <div class="welcome-box">
+    <div class="welcome-top">
+      <!-- One identity block: the mark, the name and the tagline. The
+           inner class names are pinned by tests/test_onboarding.py, and
+           the CSS lays them out as a lockup. -->
+      <!-- junoview.com's first screen. The web build's Home is the public
+           landing page: the wordmark and the tagline across the top, the
+           headline and the line under it, then the same two doors and one
+           line of small text. Web build only; there .welcome-id gives way
+           to them (body.jv-site, render/page.py), and the app keeps its
+           own start screen. -->
+      <!-- the wordmark is the page's heading, below (lp-hero) -->
+      <!-- The version stays on Home's first screen, alone in the window's
+           top right corner, out of the wordmark's way. -->
+      <span class="lp-ver"{web_hidden}>{build}</span>
+      <div class="welcome-id">
+        <div class="welcome-hero">{logo}</div>
+        <!-- The build field is the version and build number, with the date
+             the app last changed as its tooltip. Empty in a rendered
+             notebook; see build_info.py. -->
+        <div class="welcome-wordmark">Junoview{build}</div>
+      </div>
+      <!-- Start here, whichever "here" is meant. The front door offers
+           ways to open a notebook and also to make or open a
+           presentation, since the editor runs on its own. -->
+      <!-- One grid of identical cards: an icon and what it does. The drop
+           hint is on the card that accepts a drop and nowhere else. A card
+           gets a second line only where there is a fact the title does not
+           carry, such as what may be dropped on Open or what Paste means
+           on URL. -->
+      <!-- Three cards, and the making one spans the row. Making a
+           presentation is its own thing; the two below it both open a
+           notebook, so they read as a pair. The example is on the links
+           row, since it is a first-visit door. It also has a door on the
+           Notebooks side, beside Open and URL. -->
+      <div class="welcome-links">
+        <a href="#" id="welcome-tour">Tour</a>
+        <!-- Interactive guides, each on an example presentation of its
+             own. app.js GUIDE_MENU fills the menu with the ones this build
+             has; deck 67-interactive-guides.js runs them. -->
+        <span class="wj-exwrap" id="welcome-guides-wrap" hidden><a href="#"
+          id="welcome-guides" role="button" aria-haspopup="menu"
+          aria-expanded="false" aria-controls="welcome-gdmenu"
+          title="Learn a feature by doing it on an example presentation"
+          >Interactive guides <span class="wj-caret"
+          aria-hidden="true">&#9662;</span></a
+          ><span class="wj-exmenu" id="welcome-gdmenu" role="menu"
+          hidden></span></span>
+        <!-- Example and Showcase are on the side they belong to, below. -->
+        <a href="#" id="welcome-help">Help</a>
+        <!-- The ribbon is hidden on this screen (body.welcoming), so the
+             App group's Full screen cannot be reached from here. Going
+             full screen here keeps it that way as you open a notebook. -->
+        <a href="#" id="welcome-full">Full screen</a>
+        <!-- the Servers page's door is a big one, beside the two below -->
+        <a href="{kofi}" target="_blank"
+          rel="noopener">Support &#9829;</a>
+        <!-- web build only. Shown whenever this is the web build and the
+             app is not already running installed; app.js decides. -->
+        <a href="#" id="welcome-install"{web_hidden}>Install app</a>
+      </div>
+      <!-- The stance, before the doors: what this is and who it is for.
+           The wordmark is the heading, with one sentence under it. -->
+      <!-- The wordmark's full stop is the play button: the amber dot, at
+           the full stop's size and place, with a play mark in it. It plays
+           the introduction (app.js Home's INTRODUCTION), which also plays
+           by itself on a first visit. It is an icon-only button by design.
+           The tagline is not on the page; the introduction writes it. -->
+      <div class="lp-hero"{web_hidden}>
+        <h1 class="lp-logo" aria-label="junoview"><span class="lp-word">junoview</span><button
+          class="lp-play" id="welcome-intro" type="button"
+          aria-label="Play the introduction"
+          title="Play the introduction: what Projects, Presentations, Logbooks, Starboards, Notes and Jupyter notebooks are for"><svg
+          viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path
+          d="M7.4 5.2v9.6l7.6-4.8z"/></svg></button></h1>
+      </div>
+      <!-- Two doors, and one side at a time. The door you press shows its
+           side underneath: its buttons, then a Pinned and a Recent column.
+           The other side is not on screen. The choice is remembered (app.js
+           homeSide), and the doors stay as the switch between the two.
+           The start screen is a launch point and not a second copy of the
+           presentation rail: the full library, where folders, posters and
+           every saved deck belong, is File > Presentation. -->
+      <div class="welcome-jump" id="welcome-jump">
+        <!-- "Jupyter notebooks", not "Notebooks": beside Presentations, a
+             bare "Notebooks" reads as somewhere to keep notes. -->
+        <!-- Four doors. A logbook and a starboard are kinds of their own
+             beside a presentation, each with its own New, Open, Pinned and
+             Recent. They share the presentations' side underneath (one set
+             of columns, wj-pres), which shows the kind whose door is
+             pressed (app.js syncHomeSide). -->
+        <!-- Five doors, folders first. A folder keeps separate files
+             together; a file in one is also listed on its own side, with a
+             badge that opens the folder. -->
+        <!-- One list, filtered by kind. The doors are a row of filters,
+             each an icon and its name, All first. All lists every file,
+             pinned first and then the newest, and each kind keeps its own
+             buttons over a list of its own files. -->
+        <div class="wk-pick" role="group"
+          aria-label="All files, or projects, presentations, logbooks, starboards, notes or Jupyter notebooks">
+          <button class="wk-door" id="welcome-side-all" type="button"
+            data-side="all" aria-controls="wj-all" aria-pressed="true"
+            ><span class="wk-ic"><i data-ic="layouts"></i></span
+            ><span class="wk-t">All</span></button>
+          <button class="wk-door" id="welcome-side-folder" type="button"
+            data-side="folder" aria-controls="wj-folder" aria-pressed="false"
+            ><span class="wk-ic">{door_folder}</span
+            ><span class="wk-t">Projects</span></button>
+          <button class="wk-door" id="welcome-side-pres" type="button"
+            data-side="pres" aria-controls="wj-pres" aria-pressed="false"
+            ><span class="wk-ic">{door_pres}</span
+            ><span class="wk-t">Presentations</span></button>
+          <button class="wk-door" id="welcome-side-log" type="button"
+            data-side="log" aria-controls="wj-pres" aria-pressed="false"
+            ><span class="wk-ic">{door_log}</span
+            ><span class="wk-t">Logbooks</span></button>
+          <button class="wk-door" id="welcome-side-star" type="button"
+            data-side="star" aria-controls="wj-pres" aria-pressed="false"
+            ><span class="wk-ic">{door_star}</span
+            ><span class="wk-t">Starboards</span></button>
+          <!-- notes and checklists -->
+          <button class="wk-door" id="welcome-side-notes" type="button"
+            data-side="notes" aria-controls="wj-pres" aria-pressed="false"
+            ><span class="wk-ic">{door_notes}</span
+            ><span class="wk-t">Notes</span></button>
+          <button class="wk-door" id="welcome-side-nb" type="button"
+            data-side="nb" aria-controls="wj-nb" aria-pressed="false"
+            ><span class="wk-ic">{door_nb}</span
+            ><span class="wk-t">Jupyter notebooks</span></button>
+        </div>
+        <!-- All is open as sent, so a first visit's early reveal shows it;
+             app.js shows the side last chosen instead -->
+        <section class="wj-side" id="wj-all" aria-label="All files">
+          <div class="wj-doors">
+            <!-- New and Open for every kind, each a menu of the kinds' own
+                 buttons (app.js homeMenu); a kind's side keeps them on its
+                 row -->
+            <span class="wj-exwrap"><button class="wj-new" id="welcome-allnew"
+              type="button" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="welcome-newmenu"
+              title="Make a new project, presentation, logbook, starboard or notes page"
+              ><i data-ic="plus"></i> New <span class="wj-caret"
+              aria-hidden="true">&#9662;</span></button>
+              <span class="wj-exmenu" id="welcome-newmenu" role="menu" hidden
+              ><button class="wj-exitem" type="button" role="menuitem"
+                data-press="welcome-newfolder"
+                title="Presentations, logbooks, starboards and notes kept together"
+                ><i data-ic="folder"></i> Project</button><button
+                class="wj-exitem" type="button" role="menuitem"
+                data-press="welcome-new" title="Slides and posters"
+                ><i data-ic="present"></i> Presentation</button><button
+                class="wj-exitem" type="button" role="menuitem"
+                data-press="welcome-newlog"
+                title="A document of running text on pages"
+                ><i data-ic="logbook"></i> Logbook</button><button
+                class="wj-exitem" type="button" role="menuitem"
+                data-press="welcome-newstar"
+                title="One endless board to pan and zoom"
+                ><i data-ic="starboard"></i> Starboard</button><button
+                class="wj-exitem" type="button" role="menuitem"
+                data-press="welcome-newnotes" title="Notes and checklists"
+                ><i data-ic="notes"></i> Notes page</button></span></span>
+            <span class="wj-exwrap"><button class="wj-new" id="welcome-allopen"
+              type="button" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="welcome-openmenu"
+              title="Open a project, a presentation, a PowerPoint or Word file, or a Jupyter notebook"
+              ><i data-ic="open"></i> Open <span class="wj-caret"
+              aria-hidden="true">&#9662;</span></button>
+              <span class="wj-exmenu" id="welcome-openmenu" role="menu" hidden
+              ><button class="wj-exitem" type="button" role="menuitem"
+                data-press="welcome-openfolder"
+                title="A project saved as a .junoview folder on this computer"
+                ><i data-ic="folder"></i> Project</button><button
+                class="wj-exitem" type="button" role="menuitem"
+                data-press="welcome-import"
+                title="Choose a folder, then open a presentation in it or import a PowerPoint file from it"
+                ><i data-ic="present"></i> Presentation or PowerPoint file</button><button
+                class="wj-exitem" type="button" role="menuitem"
+                data-press="welcome-opendocx"
+                title="A Word document (.docx), opened as a logbook"
+                ><i data-ic="logbook"></i> Word file</button><button
+                class="wj-exitem" type="button" role="menuitem"
+                data-press="welcome-open"
+                title="A .ipynb, .md, .tex or .csv file from this computer or from a link"
+                ><i data-ic="nb"></i> Jupyter notebook</button></span></span>
+          </div>
+          <div class="wj-list">
+            <div class="wpres" id="welcome-all" hidden></div>
+            <div class="wj-none" id="wj-none-all"{web_hidden}>No files yet</div>
+            <button class="wj-hidden-toggle" id="welcome-all-more"
+              type="button" hidden>Show all files</button>
+          </div>
+        </section>
+        <section class="wj-side" id="wj-pres" aria-label="Presentations"
+          hidden>
+          <p class="wj-intro" id="wj-pres-intro">Build slides and posters
+            from your figures, text and code.</p>
+          <div class="wj-doors">
+            <button class="wj-new" id="welcome-new" type="button"
+              title="New presentation"
+              ><i data-ic="newdeck"></i> New</button>
+            <!-- the other two kinds' New, each on its own side -->
+            <button class="wj-new wj-new2" id="welcome-newlog" type="button"
+              title="New logbook &mdash; a document of running text on A4
+ pages, like a word processor's"
+              ><i data-ic="logbook"></i> New logbook</button>
+            <button class="wj-new wj-new2" id="welcome-opendocx" type="button"
+              title="Open a Word document (.docx) as a logbook"
+              ><i data-ic="open"></i> Open a Word file</button>
+            <button class="wj-new wj-new2" id="welcome-newstar" type="button"
+              title="New starboard &mdash; one endless board to pan and zoom"
+              ><i data-ic="starboard"></i> New starboard</button>
+            <button class="wj-new wj-new2" id="welcome-newnotes" type="button"
+              title="New notes page &mdash; notes and checklists, to use in
+ presentations and logbooks"
+              ><i data-ic="notes"></i> New notes page</button>
+            <button class="wj-new wj-new2" id="welcome-keep" type="button"
+              title="A new notes page of your notes from Google Keep"
+              ><i data-ic="upload"></i> Import from Google Keep</button>
+            <!-- Open/Import opens the folder picker at once; the folder's
+                 presentations and PowerPoint files are then listed with
+                 their previews (deck 50-review-and-overview.js
+                 openImportDoor). File > Presentation and Ctrl+K open the
+                 whole library. -->
+            <button class="wj-new" id="welcome-import" type="button"
+              title="Choose a folder on this computer, then open a
+ presentation in it or import a PowerPoint file from it"
+              ><i data-ic="open"></i> Open/Import</button>
+            <!-- No Folder button here: Open's library has New folder,
+                 beside the folders it sorts. -->
+            <!-- the feature showcase, a presentation the example carries.
+                 app.js shows it when the build's example has one and makes
+                 its href the deck's address (#/pres/...), so the link can
+                 be pasted anywhere. -->
+            <!-- Example presentation is a menu of the examples the notebook
+                 carries, such as the showcase presentation and a code cell
+                 one. Each entry is a link to its deck's address. -->
+            <span class="wj-exwrap" id="welcome-showcase-wrap" hidden
+              ><button class="wj-new" id="welcome-examples" type="button"
+              aria-haspopup="menu" aria-expanded="false"
+              aria-controls="welcome-exmenu"
+              title="Open an example presentation"
+              ><i data-ic="present"></i> Example presentation <span
+              class="wj-caret" aria-hidden="true">&#9662;</span></button>
+              <!-- one entry per presentation the example carries, each
+                   named in data-deck (tools/showcase_deck.py EXAMPLES);
+                   app.js gives each its address and hides one the build's
+                   example does not have -->
+              <span class="wj-exmenu" id="welcome-exmenu" role="menu" hidden
+              ><a class="wj-exitem" role="menuitem" href="#" hidden
+                data-deck="Overview"
+                title="One slide a feature"
+                ><i data-ic="grid"></i> Overview</a><a class="wj-exitem"
+                role="menuitem" href="#" id="welcome-showcase"
+                data-deck="Junoview showcase"
+                title="What the editor can do"
+                ><i data-ic="present"></i> Showcase</a><a class="wj-exitem"
+                role="menuitem" href="#" id="welcome-codedeck" hidden
+                data-deck="Runnable code"
+                title="Code you can run on every slide"
+                ><i data-ic="code"></i> Runnable code</a><a class="wj-exitem"
+                role="menuitem" href="#" hidden data-deck="Animation"
+                title="Things that move"
+                ><i data-ic="bob"></i> Animation</a><a class="wj-exitem"
+                role="menuitem" href="#" hidden
+                data-deck="Typewriter and highlight"
+                title="Points that type themselves out"
+                ><i data-ic="highlighter"></i> Typewriter and highlight</a><a
+                class="wj-exitem" role="menuitem" href="#" hidden
+                data-deck="Projects"
+                title="Files and pictures kept together"
+                ><i data-ic="folder"></i> Projects</a><a class="wj-exitem"
+                role="menuitem" href="#" hidden data-deck="Logbooks"
+                title="Documents, like Word"
+                ><i data-ic="logbook"></i> Logbooks</a><a class="wj-exitem"
+                role="menuitem" href="#" hidden data-deck="Notes"
+                title="Notes, and notes on slides"
+                ><i data-ic="notes"></i> Notes</a><a class="wj-exitem"
+                role="menuitem" href="#" hidden data-deck="Starboards"
+                title="One big board to pan and zoom"
+                ><i data-ic="starboard"></i> Starboards</a><a
+                class="wj-exitem" role="menuitem" href="#" hidden
+                data-deck="Layers"
+                title="Hide, lock and reorder what is on a slide"
+                ><i data-ic="front"></i> Layers</a><a
+                class="wj-exitem" role="menuitem" href="#" hidden
+                data-deck="Refreshing figures"
+                title="Figures that keep up with your notebook"
+                ><i data-ic="reload"></i> Refreshing figures</a></span></span>
+            <!-- The ribbon (and File) is hidden here, so the Servers page
+                 has its own button at Home. It is small, beside New and
+                 Open. It is for sharing a presentation live, so it sits on
+                 the Presentations side. -->
+            <button class="wj-new" id="welcome-servers" type="button"
+              title="Share a presentation live through a live server"
+              ><i data-ic="server"></i> Live servers</button>
+          </div>
+          <div class="wj-list">
+            <div class="wpres" id="welcome-pres-pins" hidden></div>
+            <div class="wpres" id="welcome-pres" hidden></div>
+            <div class="wj-none" id="wj-none-pres"{web_hidden}>No presentations yet</div>
+          </div>
+        </section>
+        <section class="wj-side" id="wj-folder" aria-label="Projects" hidden>
+          <!-- the project's files are listed beside the editor and
+               double-clicking one opens it as a tab -->
+          <p class="wj-intro">A project keeps presentations, logbooks,
+            starboards, notes, pictures and references together, in folders.</p>
+          <div class="wj-doors">
+            <button class="wj-new" id="welcome-newfolder" type="button"
+              title="New project &mdash; presentations, logbooks and
+ starboards kept together, each a file of its own"
+              ><i data-ic="folder"></i> New project</button>
+            <button class="wj-new" id="welcome-openfolder" type="button"
+              title="Open a project saved as a .junoview folder on this computer"
+              ><i data-ic="open"></i> Open a project</button>
+          </div>
+          <!-- one list, the pinned projects first -->
+          <div class="wj-list">
+            <div class="wpres" id="welcome-folders-pins" hidden></div>
+            <div class="wpres" id="welcome-folders" hidden></div>
+            <div class="wj-none" id="wj-none-folder"{web_hidden}>No projects yet</div>
+          </div>
+        </section>
+        <section class="wj-side" id="wj-nb" aria-label="Jupyter notebooks"
+          hidden>
+          <p class="wj-intro">Read a notebook as figures and words, and put
+            the figures on slides.</p>
+          <div class="wj-doors">
+            <!-- No "Reopen N notebooks" button: Recent beside it lists the
+                 same notebooks one by one. -->
+            <!-- The drop hint is on the Open button: what formats parse and
+                 that they may be dropped is a fact about Open. -->
+            <!-- One Open: a link box would open the same dialog, which
+                 takes a pasted link as it is. -->
+            <!-- Open and Repository open Open's Notebooks and Repositories
+                 tabs (app.js opDoor) -->
+            <button class="wj-new" id="welcome-open" type="button"
+              aria-haspopup="dialog" aria-controls="open-pop"
+              title="Open .ipynb, .md, .tex or .csv from this computer or
+ from a link &mdash; or drop files anywhere in this window"
+              ><i data-ic="open"></i> Open</button>
+            <!-- a whole repository, listed; opens in a tab of its own -->
+            <button class="wj-new" id="welcome-repo" type="button" hidden
+              aria-haspopup="dialog" aria-controls="open-pop"
+              title="Open a whole GitHub repository in a tab of its own:
+ every file in it listed, and nothing loaded until you open a file"
+              ><i data-ic="repo"></i> Repository</button>
+            <!-- web build only: the example notebook ships beside the
+                 page. app.js hides it everywhere else. -->
+            <span id="welcome-demo-wrap"{web_hidden}><a class="wj-new"
+              href="#" id="welcome-demo"
+              title="Open the example notebook: a short climate analysis"
+              ><i data-ic="play"></i> Example</a></span>
+          </div>
+          <div class="wj-list">
+            <div class="recent" id="welcome-nb-pins" hidden></div>
+            <div class="recent" id="welcome-recent" hidden></div>
+            <div class="wj-none" id="wj-none-nb"{web_hidden}>No Jupyter notebooks yet</div>
+          </div>
+        </section>
+      </div>
+      <!-- a way down to what the editor does. Its "Free, no sign-up" line
+           is the trail's first (html/home-trail.html) -->
+      <button class="lp-down" type="button"{web_hidden}
+        >See what Junoview does</button>
+    </div>{welcome_reveal}
+    {welcome_more}
+  </div>
+</div>
+<!-- A tab group's own page: a table of the group's open files with their
+     paths and a refresh for each, and the filter screen, which applies to
+     everything in the group (with a tick box to turn group filtering
+     off). Clicking a group's label opens it; the ribbon above it is
+     Filters, for every notebook in the group. app.js (A group's own PAGE)
+     fills it. -->
+<div class="grouppage" id="group-page" role="region" aria-labelledby="gp-name"
+  hidden>
+  <div class="gp-box">
+    <div class="gp-head">
+      <h2 class="gp-chip" id="gp-chip"><span id="gp-name"></span></h2>
+      <span class="gp-count" id="gp-count"></span>
+      <span class="gp-spring"></span>
+      <button class="dbtn" id="gp-edit" type="button"
+        title="Rename, recolour, collapse or ungroup this group"
+        ><i data-ic="group"></i> Name and colour</button>
+      <button class="dbtn" id="gp-refresh-all" type="button"
+        title="Read every notebook and repository in this group again from
+ where it came from"><i data-ic="reload"></i> Refresh all</button>
+      <!-- closes several tabs at once (app.js closing several TABS); more
+           than three ask first -->
+      <button class="dbtn" id="gp-close" type="button"
+        title="Close every tab in this group"
+        ><i data-ic="exit"></i> Close tabs</button>
+    </div>
+    <div class="gp-filt">
+      <label class="gp-solo"><input type="checkbox" id="gp-solo"> Turn off
+        group filtering</label>
+      <span class="gp-filt-says" id="gp-filt-says"></span>
+    </div>
+    <table class="gp-table">
+      <thead><tr><th scope="col">File</th><th scope="col">Path</th>
+        <th scope="col"><span class="gp-sr">Refresh</span></th></tr></thead>
+      <tbody id="gp-rows"></tbody>
+    </table>
+    <div class="gp-empty" id="gp-empty" hidden>Nothing in this group is
+      open</div>
+  </div>
+</div>
+<!-- The Servers page. It sits where Home is, in Home's chrome, and says
+     what a live server is, which one is this computer's, the online ones,
+     and how to get one. app.js (LIVE SERVERS) fills the two cards. -->
+<div class="serverpage" id="server-page" role="region"
+  aria-labelledby="sv-title" hidden>
+  <div class="sv-box">
+    <div class="sv-head">
+      <h2 class="sv-title" id="sv-title"><i data-ic="server"></i> Live
+        servers</h2>
+      <span class="sv-proto">prototype</span>
+      <span class="gp-spring"></span>
+      <button class="dbtn" id="sv-pin" type="button" aria-pressed="false"
+        title="Keep the Servers tab beside Home even while no server is
+ running or connected"><i data-ic="pin"></i> <span id="sv-pin-t">Pin the
+        Servers tab</span></button>
+    </div>
+    <!-- the basics in one line; the rest is folded -->
+    <p class="sv-what">A live server lets several people edit one
+      presentation at the same time.</p>
+    <details class="sv-more">
+      <summary>More</summary>
+      <p class="sv-note">Everyone&rsquo;s edits go to the server, which
+        passes them on to the others within a second or two. It also shows
+        who is on which slide, and keeps a change log and a chat.</p>
+      <p class="sv-note">To share: open a presentation, then <b>File &rarr;
+        Live share</b>, and choose a server. You get a link to send.</p>
+      <p class="sv-note">A prototype, not yet security-reviewed: nothing
+        confidential.</p>
+    </details>
+    <section class="sv-card" id="sv-local" aria-label="This computer"></section>
+    <section class="sv-card" id="sv-online" aria-label="Online servers"></section>
+    <!-- The steps are in words here because the package has no
+         `junoview --live-server` release and the LIVE-SERVER.md document
+         is not available to visitors. The page says what an online server
+         is, how one reaches you, and what running one takes. -->
+  </div>
+</div>
+<!-- The References page. It sits where Home is, in Home's chrome, as the
+     Servers page does. Buttons switch between all references, by project,
+     and by file, where a file shows just its local references. app.js
+     (REFERENCES) shows it; the editor (23b-ref-library.js) draws
+     #rf-body. -->
+<div class="serverpage refspage" id="refs-page" role="region"
+  aria-labelledby="rf-title" hidden>
+  <div class="sv-box rf-box">
+    <div class="sv-head">
+      <h2 class="sv-title" id="rf-title"><i data-ic="quote"></i>
+        References</h2>
+      <span class="gp-spring"></span>
+      <button class="dbtn" id="rf-close" type="button"
+        title="Close the References tab and go back to what was open"
+        ><i data-ic="exit"></i> Close References</button>
+    </div>
+    <div class="rf-body" id="rf-body"></div>
+  </div>
+</div>
+<!-- Open, after the tabs: one place for the three things that open. One
+     tab per kind, with its ways in (a link, this computer) and its Pinned
+     and Recent lists, each row with its pin. The last tab chosen is the
+     next one shown. app.js (OPEN, after the TABS) fills the lists. -->
+<div class="open-pop" id="open-pop" role="dialog" aria-label="Open" hidden>
+  <div class="op-tabs" role="tablist" aria-label="What to open">
+    <button class="op-tab" type="button" role="tab" id="op-tab-nb"
+      data-op="nb" aria-controls="op-p-nb" aria-selected="true"
+      ><i data-ic="nb"></i> Notebooks</button>
+    <button class="op-tab" type="button" role="tab" id="op-tab-project"
+      data-op="project" aria-controls="op-p-pres" aria-selected="false"
+      tabindex="-1"><i data-ic="folder"></i> Projects</button>
+    <button class="op-tab" type="button" role="tab" id="op-tab-pres"
+      data-op="pres" aria-controls="op-p-pres" aria-selected="false"
+      tabindex="-1"><i data-ic="present"></i> Presentations</button>
+    <button class="op-tab" type="button" role="tab" id="op-tab-logbook"
+      data-op="logbook" aria-controls="op-p-pres" aria-selected="false"
+      tabindex="-1"><i data-ic="logbook"></i> Logbooks</button>
+    <button class="op-tab" type="button" role="tab" id="op-tab-starboard"
+      data-op="starboard" aria-controls="op-p-pres" aria-selected="false"
+      tabindex="-1"><i data-ic="starboard"></i> Starboards</button>
+    <button class="op-tab" type="button" role="tab" id="op-tab-notes"
+      data-op="notes" aria-controls="op-p-pres" aria-selected="false"
+      tabindex="-1"><i data-ic="notes"></i> Notes</button>
+    <button class="op-tab" type="button" role="tab" id="op-tab-repo"
+      data-op="repo" aria-controls="op-p-repo" aria-selected="false" hidden
+      tabindex="-1"><i data-ic="repo"></i> Repositories</button>
+  </div>
+  <section class="op-panel" id="op-p-nb" role="tabpanel"
+    aria-labelledby="op-tab-nb">
+    <form class="op-link" id="op-nb-form">
+      <input class="op-in" id="op-nb-in" type="text" spellcheck="false"
+        autocomplete="off" aria-label="A notebook's link">
+      <button class="dbtn primary" type="submit">Open</button>
+    </form>
+    <div class="op-acts">
+      <button class="dbtn" type="button" id="op-show-repos"
+        ><i data-ic="repo"></i> Repositories</button>
+      <!-- or a drop anywhere on the window -->
+      <button class="dbtn" type="button" id="op-nb-file"
+        title="A notebook (.ipynb, .md, .tex or .csv) from this computer. Or
+ drop files anywhere in this window"
+        ><i data-ic="open"></i> From this computer</button>
+    </div>
+    <h3 class="op-h">Pinned</h3>
+    <div class="op-list" id="op-nb-pins"></div>
+    <h3 class="op-h">Recent</h3>
+    <div class="op-list" id="op-nb"></div>
+  </section>
+  <section class="op-panel" id="op-p-pres" role="tabpanel"
+    aria-labelledby="op-tab-pres" hidden>
+    <div class="op-acts">
+      <button class="dbtn primary" type="button" data-for="welcome-newfolder"
+        ><i data-ic="folder"></i> New project</button>
+      <button class="dbtn" type="button" data-for="welcome-openfolder"
+        ><i data-ic="open"></i> Open project</button>
+      <button class="dbtn primary" type="button" data-for="pr-new"
+        title="A new, empty presentation"
+        ><i data-ic="newdeck"></i> New presentation</button>
+      <button class="dbtn" type="button" data-for="pr-newlog"
+        title="A new logbook: running text on pages, like a word processor"
+        ><i data-ic="logbook"></i> New logbook</button>
+      <button class="dbtn" type="button" data-for="pr-newstar"
+        title="A new starboard: one endless board to pan and zoom"
+        ><i data-ic="starboard"></i> New starboard</button>
+      <button class="dbtn" type="button" data-for="pr-newnotes"
+        title="A new notes page: notes and checklists"
+        ><i data-ic="notes"></i> New notes page</button>
+      <button class="dbtn" type="button" data-for="presentation-hub-file"
+        title="A Junoview presentation file from this computer"
+        ><i data-ic="open"></i> From this computer</button>
+      <button class="dbtn" type="button" data-for="presentation-hub-pptx"
+        title="A PowerPoint file, brought in as a new presentation (the .pptx
+ is not changed)"><i data-ic="open"></i> Import .pptx</button>
+      <button class="dbtn" type="button" data-for="presentation-hub-pdf"
+        title="The pages of a PDF, as the slides of a new presentation (the
+ PDF is not changed)"><i data-ic="open"></i> Import a PDF</button>
+      <button class="dbtn" type="button" data-for="presentation-hub-docx"
+        title="A Word document, opened as a new logbook (the .docx is not
+ changed)"><i data-ic="logbook"></i> Open a Word file</button>
+      <button class="dbtn" type="button" data-for="ot-open"
+        title="Every presentation you have, in its folders, with Find"
+        ><i data-ic="present"></i> All presentations</button>
+    </div>
+    <h3 class="op-h">Pinned</h3>
+    <div class="op-list" id="op-pres-pins"></div>
+    <h3 class="op-h">Recent</h3>
+    <div class="op-list" id="op-pres"></div>
+  </section>
+  <section class="op-panel" id="op-p-repo" role="tabpanel"
+    aria-labelledby="op-tab-repo" hidden>
+    <button class="dbtn" type="button" id="op-repo-back"
+      ><i data-ic="back"></i> Notebooks</button>
+    <form class="op-link" id="op-repo-form">
+      <input class="op-in" id="op-repo-in" type="text" spellcheck="false"
+        autocomplete="off" placeholder="owner/name, or a GitHub link"
+        aria-label="A repository's address">
+      <button class="dbtn primary" type="submit">Open</button>
+    </form>
+    <div class="op-err" id="op-repo-err" hidden></div>
+    <div class="op-acts" id="op-repo-here"></div>
+    <h3 class="op-h">Pinned</h3>
+    <div class="op-list" id="op-repo-pins"></div>
+    <h3 class="op-h">Recent</h3>
+    <div class="op-list" id="op-repo"></div>
+  </section>
+</div>
+<!-- A single presentation library is shared by Home and the drawer used
+     while presenting.  Home stays quiet (recent work only); this is the
+     deliberate place for every saved deck, folders, imports and new
+     kinds. -->
+<div class="presentation-hub" id="presentation-hub" hidden
+  role="dialog" aria-modal="true" aria-labelledby="presentation-hub-title">
+  <section class="presentation-hub-card">
+    <header class="presentation-hub-head">
+      <div>
+        <h2 id="presentation-hub-title">All presentations</h2>
+      </div>
+      <button class="dbtn" id="presentation-hub-close" type="button"
+        title="Close"><i data-ic="exit"></i> Close</button>
+    </header>
+    <div class="presentation-hub-actions">
+      <button class="dbtn primary" id="presentation-hub-new" type="button"
+        ><i data-ic="newdeck"></i> New presentation</button>
+      <button class="dbtn" id="presentation-hub-poster" type="button"
+        ><i data-ic="newposter"></i> New poster</button>
+      <button class="dbtn" id="presentation-hub-logbook" type="button"
+        ><i data-ic="logbook"></i> New logbook</button>
+      <button class="dbtn" id="presentation-hub-starboard" type="button"
+        ><i data-ic="starboard"></i> New starboard</button>
+      <button class="dbtn" id="presentation-hub-notes" type="button"
+        ><i data-ic="notes"></i> New notes page</button>
+      <button class="dbtn" id="presentation-hub-folder" type="button"
+        ><i data-ic="open"></i> New folder</button>
+      <button class="dbtn" id="presentation-hub-file" type="button"
+        aria-label="Open a file"><i data-ic="open"></i> File</button>
+      <button class="dbtn" id="presentation-hub-pptx" type="button"
+        ><i data-ic="open"></i> Import .pptx</button>
+      <button class="dbtn" id="presentation-hub-pdf" type="button"
+        ><i data-ic="open"></i> Import a PDF</button>
+      <button class="dbtn" id="presentation-hub-docx" type="button"
+        ><i data-ic="logbook"></i> Open a Word file</button>
+      <!-- the Open dialog Ctrl+K lands in opens a notebook too -->
+      <button class="dbtn" id="presentation-hub-nb" type="button" hidden
+        title="A notebook (.ipynb, .md, .tex or .csv) from this computer
+ or a URL. It opens as a tab (Ctrl+O)"
+        aria-label="Open a notebook"><i data-ic="nb"></i> Notebook</button>
+      <!-- the presentation files in a folder, listed and previewed before
+           any is opened -->
+      <button class="dbtn" id="presentation-hub-dirbtn" type="button" hidden
+        title="List the presentation files in a folder on this computer, and
+ see each one's slides before you open it"
+        ><i data-ic="open"></i> Browse folder</button>
+      <!-- find a presentation by its name or by any text on its slides,
+           without opening each one -->
+      <label class="presentation-hub-find"><i data-ic="find"></i><input
+        type="search" id="presentation-hub-find" autocomplete="off"
+        spellcheck="false" placeholder="Find in names and slides"
+        aria-label="Find a presentation by its name or by words on its
+ slides"></label>
+    </div>
+    <form class="presentation-hub-folderform" id="presentation-hub-folderform"
+      hidden>
+      <input id="presentation-hub-foldername" type="text" maxlength="80"
+        autocomplete="off" placeholder="Folder name" aria-label="Folder name">
+      <button class="dbtn primary" type="submit">Create</button>
+    </form>
+    <!-- When opened by Home's Open/Import (.is-folder) the dialog shows
+         only the folder: its files and the preview. Recent and All are on
+         Home. -->
+    <div class="presentation-hub-columns">
+      <section>
+        <h3 class="presentation-hub-recenthead">Recent</h3>
+        <div class="presentation-hub-list" id="presentation-hub-recent"></div>
+        <h3 class="presentation-hub-dirhead" id="presentation-hub-dirhead"
+          hidden>In the folder</h3>
+        <div class="presentation-hub-list" id="presentation-hub-dir" hidden></div>
+      </section>
+      <section class="presentation-hub-lib">
+        <h3>All</h3>
+        <div class="presentation-hub-list" id="presentation-hub-all"></div>
+      </section>
+      <!-- the slides of the row under the pointer (or the keyboard), as the
+           strip draws them, scrollable -->
+      <section class="presentation-hub-preview" aria-live="polite">
+        <h3>Preview</h3>
+        <div class="pv-host" id="presentation-hub-pv"></div>
+      </section>
+    </div>
+  </section>
+</div>
+<div class="helpdlg" id="helpdlg" hidden>
+  <div class="help-box">
+    <div class="help-head">
+      <span class="help-title">Help</span>
+      <span class="deck-spring"></span>
+      <!-- The same guides as Home lists. -->
+      <span class="wj-exwrap" id="help-guides-wrap" hidden><button
+        class="dbtn" id="help-guides" type="button" aria-haspopup="menu"
+        aria-expanded="false" aria-controls="help-gdmenu"
+        title="Learn a feature by doing it on an example presentation"
+        ><i data-ic="route"></i> Interactive guides <span class="wj-caret"
+        aria-hidden="true">&#9662;</span></button
+        ><span class="wj-exmenu" id="help-gdmenu" role="menu"
+        hidden></span></span>
+      <button class="dbtn" id="help-tour" title="A short tour of where you
+ are: Home, a notebook or the slide editor"
+        ><i data-ic="play"></i> Take a tour</button>
+      <button class="dbtn" id="help-close" aria-label="Close"
+        title="Close"><i data-ic="exit"></i></button>
+    </div>
+    <div class="help-body">
+      {help_html}
+    </div>
+  </div>
+</div>
+<div class="tour" id="tour" hidden>
+  <div class="tour-hole" id="tour-hole"></div>
+  <div class="tour-tip" id="tour-tip">
+    <div class="tour-tip-h">
+      <span class="tour-step" id="tour-step"></span>
+      <span class="tour-title" id="tour-title"></span>
+    </div>
+    <div class="tour-text" id="tour-text"></div>
+    <div class="tour-btns">
+      <button class="tour-skip" id="tour-skip">Skip tour</button>
+      <span class="deck-spring"></span>
+      <button id="tour-back">Back</button>
+      <button class="tour-next" id="tour-next">Next</button>
+    </div>
+  </div>
+</div>
+<div class="opendlg" id="opendlg" hidden>
+  <div class="odlg-box">
+    <div class="odlg-head">
+      <button class="dbtn" id="odlg-up" title="Parent folder">&#8593; Up</button>
+      <span class="odlg-path" id="odlg-path"></span>
+      <button class="dbtn" id="odlg-files" hidden>Choose
+        files</button>
+      <button class="dbtn" id="odlg-close" aria-label="Close"
+        title="Close"><i data-ic="exit"></i></button>
+    </div>
+    <div class="odlg-recent" id="odlg-recent" hidden></div>
+    <div class="odlg-list" id="odlg-list"></div>
+    <div class="odlg-foot">
+      <div class="odlg-inrow">
+        <input id="odlg-input" type="text" spellcheck="false"
+          autocomplete="off"
+          placeholder="Paste a path or link">
+        <button class="dbtn" id="odlg-go"
+          title="Open the path or URL typed on the left">Open</button>
+      </div>
+      <div class="odlg-load" id="odlg-load" hidden><span></span></div>
+    </div>
+  </div>
+</div>
+<!-- Open a repository: an address to paste, the repository of the
+     notebook in front (and, in the app, of its folder), and the ones
+     pinned and opened before. Each opens in a tab of its own; app.js
+     (OPEN A REPOSITORY) fills the lists. -->
+<div class="opendlg repodlg" id="repodlg" hidden>
+  <div class="odlg-box rpd-box" role="dialog" aria-modal="true"
+    aria-labelledby="rpd-h">
+    <div class="odlg-head">
+      <span class="rpd-h" id="rpd-h"><i data-ic="repo"></i> Open a
+        repository</span>
+      <button class="dbtn" id="rpd-close" type="button" aria-label="Close"
+        title="Close (Esc)"><i data-ic="exit"></i></button>
+    </div>
+    <div class="rpd-top">
+      <div class="odlg-inrow">
+        <input id="rpd-input" type="text" spellcheck="false"
+          autocomplete="off" placeholder="github.com/owner/name"
+          aria-label="A GitHub repository&rsquo;s address">
+        <button class="dbtn" id="rpd-go" type="button"
+          title="Open this repository in a tab of its own"
+          ><i data-ic="open"></i> Open</button>
+      </div>
+      <div class="rpd-sub">A public GitHub repository opens in a tab of its
+        own, every file in it listed. Nothing loads until you open a
+        file.</div>
+      <div class="rpd-err" id="rpd-err" role="alert" hidden></div>
+      <div class="rpd-here" id="rpd-here" hidden></div>
+    </div>
+    <div class="odlg-list rpd-list" id="rpd-list"></div>
+  </div>
+</div>
+<div class="drophint" id="drophint" hidden>Drop to open</div>
+<!-- Full screen for looking closely at a plot. The bar has words and
+     icons like every other bar; the wheel and a drag zoom without it. -->
+<div class="figmax" id="figmax" hidden>
+  <div class="figmax-bar" id="figmax-bar">
+    <button class="figmax-b" id="figmax-zout" type="button"
+      title="Zoom out (- or the wheel)" aria-label="Zoom out"
+      ><i data-ic="minus"></i> Smaller</button>
+    <button class="figmax-b figmax-val" id="figmax-zval" type="button"
+      title="Zoom level — click to go back to 100% (0)"
+      aria-label="Zoom 100%">100%</button>
+    <button class="figmax-b" id="figmax-zin" type="button"
+      title="Zoom in (+ or the wheel)" aria-label="Zoom in"
+      ><i data-ic="plus"></i> Bigger</button>
+    <button class="figmax-b figmax-close" id="figmax-close" type="button"
+      title="Close (Esc)"><i data-ic="exit"></i> Close</button>
+  </div>
+  <div class="figmax-box" id="figmax-box">
+    <div class="figmax-scale" id="figmax-scale"></div>
+  </div>
+</div>
+<!-- The find bar. Floated over the document and not in the header, because
+     it belongs to what is being read and the header is measured chrome
+     that every view insets itself by. -->
+<div class="docfind" id="docfind" hidden>
+  <i data-ic="find"></i>
+  <input type="search" id="docfind-in" class="docfind-in"
+    placeholder="Find" aria-label="Find in this notebook"
+    autocomplete="off" spellcheck="false">
+  <span class="docfind-n" id="docfind-n"></span>
+  <button class="docfind-b" id="docfind-prev" type="button"
+    aria-label="Previous match" title="Previous match (Shift+Enter)"
+    >&#9650;</button>
+  <button class="docfind-b" id="docfind-next" type="button"
+    aria-label="Next match" title="Next match (Enter)">&#9660;</button>
+  <button class="docfind-b" id="docfind-x" type="button"
+    aria-label="Close find" title="Close (Esc)"><i data-ic="exit"></i></button>
+</div>
+<div class="ckfilter-menu" id="ck-filter-menu" hidden></div>
+<div class="ckfilter-menu" id="ot-filter-menu" hidden></div>
+<div class="ckfilter-menu" id="pt-filter-menu" hidden></div>
+<div class="ckfilter-menu scope-menu" id="sec-scope-menu" hidden></div>
+<!-- Export view's two ways out -->
+<div class="ckfilter-menu vx-menu" id="ab-export-menu" role="menu" hidden>
+  <button class="vx-item" type="button" role="menuitem" id="vx-html"
+    title="One .html file of this notebook as it shows now: the cells your
+ filters and hides leave, at their sizes, with your styling"
+    ><i data-ic="html"></i><span>Web page (.html)</span></button>
+  <button class="vx-item" type="button" role="menuitem" id="vx-print"
+    title="The print dialog with the same page: choose Save as PDF there
+ for a file"><i data-ic="doc"></i><span>Print or PDF</span></button>
+</div>
+<div class="note-dlg" id="note-dlg" hidden>
+  <div class="note-dlg-box">
+    <div class="note-dlg-h">Add a markdown note</div>
+    <div class="note-dlg-sub" id="note-dlg-sub"></div>
+    <textarea id="note-dlg-src" rows="6" spellcheck="true"
+      placeholder="Markdown"></textarea>
+    <label class="note-dlg-git" id="note-dlg-gitrow" hidden>
+      <input type="checkbox" id="note-dlg-commit">
+      <span id="note-dlg-gitlab">also commit to git</span>
+    </label>
+    <div class="note-dlg-btns">
+      <span class="note-dlg-err" id="note-dlg-err"></span>
+      <button class="dbtn" id="note-dlg-cancel">Cancel</button>
+      <button class="dbtn primary" id="note-dlg-save">Save to
+ notebook</button>
+    </div>
+  </div>
+</div>
+<div class="doc-toast" id="doc-toast" hidden></div>
+<input type="file" id="fileinput"
+  accept=".ipynb,.md,.markdown,.qmd,.tex,.latex,.csv,.tsv,.junoview,.html,.pptx,.pdf"
+  multiple hidden>
+<aside class="selpane varspane" id="varspane" hidden>
+  <div class="selpane-h"><span>Variables</span>
+    <button class="dbtn dc-icon" id="varspane-close" aria-label="Close"
+      title="Close"><i data-ic="exit"></i></button></div>
+  <div class="selpane-list" id="varspane-body"></div>
+</aside>
+<!-- Every presentation, listed and not opened, as a file tree holds every
+     file beside an editor: down the left of the slide editor, which steps
+     aside for it where the window is wide enough. It shows the library's
+     folders, a talk's parts under it, the open ones in bold and the one on
+     screen lit. deck.js (57b-project-list.js) fills the list. A
+     repository is a tab of its own, so this is the editor's alone. -->
+<aside class="filespane" id="filespane" hidden aria-label="Presentations">
+  <div class="fs-head">
+    <span class="fs-title"><span class="fs-title-ic" id="fs-title-ic"
+      ><i data-ic="present"></i></span> <span class="fs-title-w"
+      id="fs-title-w">Presentations</span>
+      <span class="pj-n" id="pj-pres-n"></span></span>
+    <button class="dbtn dc-icon" id="filespane-close" aria-label="Close"
+      title="Close the list of presentations"><i data-ic="exit"></i></button>
+  </div>
+  <section class="fs-view pj-sec" id="pj-pres">
+    <div class="pj-h" id="pj-pres-h" title="Drop a presentation here to
+ take it out of its folder">
+      <button class="dbtn rp-btn" id="pj-new" type="button"
+        title="A new presentation"><i data-ic="newdeck"></i> New</button>
+      <button class="dbtn rp-btn" id="pj-newlog" type="button"
+        title="A new logbook: running text on pages, like a word processor"
+        ><i data-ic="logbook"></i> Logbook</button>
+      <button class="dbtn rp-btn" id="pj-newstar" type="button"
+        title="A new starboard: one endless board to pan and zoom"
+        ><i data-ic="starboard"></i> Starboard</button>
+      <button class="dbtn rp-btn" id="pj-newnotes" type="button"
+        title="A new notes page: notes and checklists"
+        ><i data-ic="notes"></i> Notes</button>
+      <button class="dbtn rp-btn" id="pj-folder" type="button"
+        title="A new folder: drag presentations onto it to file them"
+        ><i data-ic="open"></i> Folder</button>
+      <button class="dbtn rp-btn" id="pj-library" type="button"
+        title="Every presentation, with its slides to look through: recent
+ ones, imports and files on this computer"
+        ><i data-ic="present"></i> All presentations</button>
+      <!-- how to use the list, once, behind a "?", and not in every row's
+           tooltip -->
+      <button type="button" class="jv-q" aria-expanded="false"
+        aria-label="Help: Presentations"
+        data-q="Every presentation you have, in its folders, open or not. A click opens one; Ctrl+click puts it in the tabs and keeps you where you are. Point at one to see its slides.
+
+Drag a presentation onto a folder to file it there, or onto this row of buttons to take it out of its folder. Right-click a presentation for everything else: rename, duplicate, pin, move to a folder, delete.
+
+With the keyboard: the arrows walk the list (Right opens a folder, Left closes it), Enter opens, F2 renames, Delete deletes, the menu key or Shift+F10 opens the menu, Escape goes back to the slide."
+        >?</button>
+    </div>
+    <div class="pj-tools" id="pj-tools">
+      <input class="rp-find" id="pj-find" type="search" spellcheck="false"
+        autocomplete="off" placeholder="Find a presentation"
+        aria-label="Find a presentation">
+    </div>
+    <div class="pj-list" id="pj-pres-list" role="tree"
+      aria-label="Presentations"><div class="selpane-empty"
+      >Listing</div></div>
+  </section>
+  <!-- A project's files, while one of them is on screen: a regular file
+       structure where folders can be created and a double-click opens a
+       file as a tab. deck.js (57w-projects.js) fills the list and swaps it
+       in for the presentations above. -->
+  <section class="fs-view pjt-sec" id="pjt" hidden>
+    <div class="pjt-h">
+      <button class="dbtn rp-btn" id="pjt-new" type="button"
+        aria-haspopup="menu" title="A new presentation, logbook, starboard,
+ notes page, references (.bib) or text file, in the selected folder"
+        ><i data-ic="plus"></i> New &#9662;</button>
+      <button class="dbtn rp-btn" id="pjt-folder" type="button"
+        title="A new folder, in the selected folder"
+        ><i data-ic="folder"></i> Folder</button>
+      <button class="dbtn rp-btn" id="pjt-upload" type="button"
+        title="Pictures, .bib references, text, or .junoview files from this
+ computer, into the selected folder (or drop them, or a whole folder, on the
+ list). Each keeps the file it came from: Refresh from source reads it again"
+        ><i data-ic="upload"></i> Add files</button>
+    </div>
+    <!-- the second row: Add existing, with a notebook's figure as a file of
+         the project beside it. On a third row it wrapped. -->
+    <div class="pjt-h pjt-h2 pjt-hadd">
+      <button class="dbtn rp-btn" id="pjt-add" type="button"
+        title="A presentation you already have: kept outside the project,
+ brought in as a copy, or moved in"
+        ><i data-ic="open"></i> Add existing</button>
+      <button class="dbtn rp-btn" id="pjt-nb" type="button"
+        title="A figure of an open notebook, kept as a file of the project in the
+ selected folder and tied to the notebook: Refresh from notebook reads it again"
+        ><i data-ic="nb"></i> Notebook figure</button>
+    </div>
+    <div class="pjt-h pjt-h2">
+      <button class="dbtn rp-btn" id="pjt-home" type="button"
+        title="Home, where every project is listed"
+        ><i data-ic="prev"></i> All projects</button>
+      <button class="dbtn rp-btn" id="pjt-settings" type="button"
+        title="File control: how each file is kept, read only, the order the
+ files play in, and custom shows across them"
+        ><i data-ic="settings"></i> File control</button>
+      <button type="button" class="jv-q" aria-expanded="false"
+        aria-label="Help: the project's files"
+        data-q="Every file of the project, in its folders. Double-click a file to open it as a tab. A click on a folder opens or folds it.
+
+Drag a file onto a folder to move it there. Drop pictures, .bib or text files -- or a whole folder -- from your computer onto a folder to upload them. Right-click anything to open, rename, move or delete it.
+
+Each upload keeps its source, a file on your computer or a notebook's figure: Refresh from source reads it again wherever it is used, and a dot says the source changed. All images lists every picture, where it is used, and Refresh.
+
+Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
+        >?</button>
+    </div>
+    <div class="pj-tools">
+      <input class="rp-find" id="pjt-find" type="search" spellcheck="false"
+        autocomplete="off" placeholder="Find a file"
+        aria-label="Find a file in the project">
+    </div>
+    <div class="pj-list pjt-list" id="pjt-list" role="tree"
+      aria-label="The project's files"></div>
+    <input type="file" id="pjt-file" multiple hidden>
+  </section>
+  <div class="fs-footer">
+    <button class="dbtn rp-btn" id="filespane-side" type="button"
+      title="Move the file panel to the other side"
+      ><i data-ic="dockright"></i> <span>Move right</span></button>
+    <button class="dbtn rp-btn" id="filespane-auto" type="button"
+      aria-pressed="false" title="Auto-hide the file panel"
+      ><i data-ic="autohide"></i> Auto-hide</button>
+  </div>
+  <!-- the edge you drag, visible before it is hovered, beside the lists'
+       scroll bars and not over them -->
+  <div class="rp-grip" id="rp-grip" role="separator" tabindex="0"
+    aria-orientation="vertical" aria-controls="filespane"
+    aria-label="Panel width"
+    title="Drag to make the panel wider or narrower (or use the arrow
+ keys). Double-click: back to the usual width"><span></span></div>
+</aside>
+<!-- A tab group's own panel: its name, its colour, which of the open tabs
+     are in it, fold and ungroup. Opened by a right-click on a group's
+     label, when a new group is made, and from its page's Name and colour.
+     app.js (TABS in your order, and in GROUPS) fills it. -->
+<div class="tg-panel" id="tg-panel" role="dialog" aria-label="Tab group"
+  hidden>
+  <label class="tg-p-name"><span class="tg-p-h">Name</span>
+    <input type="text" id="tg-name" maxlength="60" autocomplete="off"
+      spellcheck="false" placeholder="Name this group"></label>
+  <div class="tg-p-h" id="tg-cols-h">Colour</div>
+  <div class="tg-p-cols" id="tg-cols" role="radiogroup"
+    aria-labelledby="tg-cols-h"></div>
+  <div class="tg-p-h">Tabs in this group</div>
+  <div class="tg-p-tabs" id="tg-tabs"></div>
+  <div class="tg-p-acts">
+    <button class="dbtn tg-p-btn" id="tg-fold" type="button"
+      title="Collapse the group to its label (its tabs stay open)"
+      ><i data-ic="collapse"></i><span class="tg-fold-t">Collapse</span></button>
+    <button class="dbtn tg-p-btn" id="tg-ungroup" type="button"
+      title="Ungroup: the group goes, its tabs stay open where they are"
+      ><i data-ic="ungroup"></i><span>Ungroup</span></button>
+    <!-- closes every tab of the group (app.js closing several TABS); on a
+         row of its own because the two above fill the panel's width -->
+    <button class="dbtn tg-p-btn tg-p-wide" id="tg-close" type="button"
+      title="Close every tab in this group"
+      ><i data-ic="exit"></i><span>Close tabs</span></button>
+  </div>
+</div>
+<input type="file" id="deckfile" accept=".junoview,.json,.html" multiple hidden>
+<!-- Home's Open/Import where the browser cannot open a folder (Firefox,
+     Safari): presentations and PowerPoint files in one picker -->
+<input type="file" id="openimportfile"
+  accept=".junoview,.json,.html,.pptx,.potx,.ppsx,.pptm,.pdf" multiple hidden>
+<input type="file" id="pptxfile" accept=".pptx,.potx,.ppsx,.pptm" hidden>
+<input type="file" id="docxfile" accept=".docx" hidden>
+<input type="file" id="pdffile" accept=".pdf,application/pdf" hidden>
+{deck_shell}
+<script type="application/json" id="app-data">{app_data}</script>
+<!-- window.SemIcons — the branding.py icon table for DOM built at
+     runtime. Must come before app.js/deck.js so their bic() helpers
+     see it at load (see the icon-set comment in branding.py). -->
+<script>{icons_js}</script>
+<script>{js}</script>
+<script>{pptx_js}</script>
+<!-- what a saved .junoview.html runs when it is opened: inert text here,
+     read by the save and written into the file -->
+<script type="text/plain" id="jv-savedfile-js">{saved_file_js}</script>
+<script>{deck_js}</script>
+</body>
+</html>

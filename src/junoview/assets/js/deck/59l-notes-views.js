@@ -1,0 +1,326 @@
+/* 59l-notes-views.js: saved views of a notes page.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- Saved views ----
+     A board, table, list or grid as it is set (its type, columns, rows,
+     filters and order), kept by a name, listed down the side under Types,
+     opened with one press, renamed and deleted. Kept on the page.
+       On the page: `nviews` [{id, name, view, sort, group, board, rows, dt,
+         f, tbl}]: `view` grid, list, board, dates, table or graph; Dates'
+         `dt` {mode, by, to, zoom}; `sort` the order (My order left out);
+         `group` 'type'; a board's `board` (its columns, as
+         jnPref('board')) and `rows`; `f` what is shown (the side's `view`:
+         arch, label, type, due, days, tpl; `label`, `ntype`, and the
+         filters `tag`, `type`, `color`, `q`); a table's `tbl` {by, dir, f}.
+         jnViewsNorm; notes_page.py note_views is the same. Changed by the
+         `views` op (59 jnOp), one step of Ctrl+Z.
+       Entry points: Home > Filter > Save view; View > Saved views (Save
+         view, Edit views); the side's Views, a press opening one, a
+         right-click offering Open, Rename, Update to what is shown and
+         Delete. */
+  function jnViewKinds(){
+    return [['grid','grid','Grid'],['list','menu','List'],['gallery','image','Gallery'],
+      ['board','kanban','Board'],
+      ['dates','calendar','Dates'],['table','table','Table'],['graph','graph','Graph']];
+  }
+  /* Saved views, checked: forty, each only what a view may keep. Pure. */
+  function jnViewsNorm(list){
+    var seen={},kinds=jnViewKinds().map(function(k){return k[0];});
+    return (Array.isArray(list)?list:[]).filter(function(v){
+      return v&&typeof v==='object'&&!Array.isArray(v)&&jnIdOk(v.id)
+        &&!seen[v.id]&&(seen[v.id]=1);
+    }).slice(0,40).map(function(v){
+      var o={id:v.id,name:jnLabelOf(v.name)||'View',
+        view:kinds.indexOf(v.view)>=0?v.view:'grid'};
+      if(['edited','made','title','due'].indexOf(v.sort)>=0) o.sort=v.sort;
+      if(v.group==='type') o.group='type';
+      if(typeof v.board==='string'
+         &&/^(color|type|f:[A-Za-z0-9_-]{1,40}:[A-Za-z0-9_-]{1,40})$/.test(v.board))
+        o.board=v.board;
+      if(jnIdOk(v.rows)) o.rows=v.rows;
+      /* Dates' month or timeline, its date, its To and its zoom */
+      var dt=v.dt&&typeof v.dt==='object'&&!Array.isArray(v.dt)?v.dt:null;
+      if(dt){
+        var od={};
+        if(dt.mode==='timeline') od.mode='timeline';
+        if(typeof dt.by==='string'
+           &&/^(due|day|made|f:[A-Za-z0-9_-]{1,40}:[A-Za-z0-9_-]{1,40})$/.test(dt.by))
+          od.by=dt.by;
+        if(jnIdOk(dt.to)||dt.to==='-') od.to=dt.to;
+        if(dt.zoom==='day'||dt.zoom==='month') od.zoom=dt.zoom;
+        if(Object.keys(od).length) o.dt=od;
+      }
+      var f=v.f&&typeof v.f==='object'&&!Array.isArray(v.f)?v.f:{},of={};
+      if(['arch','label','type','due','days','tpl'].indexOf(f.view)>=0) of.view=f.view;
+      ['label','tag'].forEach(function(k){
+        var x=typeof f[k]==='string'?jnLabelOf(f[k]):'';
+        if(x) of[k]=x;
+      });
+      if(jnIdOk(f.ntype)) of.ntype=f.ntype;
+      if(['list','pic','link','due','day'].indexOf(f.type)>=0) of.type=f.type;
+      if(f.color==='none'||(typeof f.color==='string'&&f.color
+         &&jnColor(f.color)[0]===f.color)) of.color=f.color;
+      if(typeof f.q==='string'&&f.q.trim()) of.q=f.q.slice(0,200);
+      if(Object.keys(of).length) o.f=of;
+      var t=v.tbl;
+      if(t&&typeof t==='object'&&!Array.isArray(t)){
+        var ot={};
+        if(jnIdOk(t.by)) ot.by=t.by;
+        if(t.dir===-1) ot.dir=-1;
+        if(t.f&&typeof t.f==='object'&&!Array.isArray(t.f)){
+          var tf={},n=0;
+          Object.keys(t.f).forEach(function(k){
+            var x=t.f[k];
+            if(n<30&&jnIdOk(k)&&typeof x==='string'&&x.trim()){
+              tf[k]=x.slice(0,100);n++;}
+          });
+          if(n) ot.f=tf;
+        }
+        if(Object.keys(ot).length) o.tbl=ot;
+      }
+      return o;
+    });
+  }
+  function jnViewsOf(page){
+    var d=page?jnDeckOf(page):null;
+    return jnViewsNorm(d&&d.nviews);
+  }
+  /* what board B shows now, as a view keeps it (no id or name) */
+  function jnViewNow(B){
+    var graph=typeof jnGraphOnFor==='function'&&jnGraphOnFor(B);
+    var v={id:'now',name:'now',view:graph?'graph':jnPref('view','grid'),
+      sort:jnPref('sort','mine'),group:jnPref('group','')},st=B.st,f={};
+    if(v.view==='board'){v.board=jnPref('board','');v.rows=jnPref('board-rows','');}
+    if(v.view==='dates') v.dt={mode:jnPref('dates-mode','month'),
+      by:jnPref('dates-by',''),to:jnPref('dates-to',''),zoom:jnPref('dates-zoom','week')};
+    if(st.view&&st.view!=='notes') f.view=st.view;
+    ['label','ntype','tag','type','color','q'].forEach(function(k){
+      if(st[k]) f[k]=st[k];});
+    v.f=f;
+    var t=v.view==='table'&&st.ntype&&B.tbl?B.tbl[st.ntype]:null;
+    if(t) v.tbl={by:t.by,dir:t.dir,f:t.f};
+    var o=jnViewsNorm([v])[0];
+    delete o.id;delete o.name;
+    return o;
+  }
+  /* whether view v is what is shown: the same but for its id and name */
+  function jnViewSame(v,now){
+    var a=jnViewsNorm([v])[0];
+    if(!a||!now) return false;
+    delete a.id;delete a.name;
+    return JSON.stringify(a)===JSON.stringify(now);
+  }
+  /* a name for what is shown: "Task board", "Book table", "Notes, Work" */
+  function jnViewName(v,page){
+    var f=v.f||{},t=f.ntype&&f.ntype!=='note'?jnTypeOf(page,f.ntype):null;
+    var word={grid:'notes',list:'list',gallery:'gallery',board:'board',table:'table',
+      graph:'graph',dates:(v.dt||{}).mode==='timeline'?'timeline':'dates'}[v.view]
+      ||'notes';
+    var w=t?t.name+' '+word:word.charAt(0).toUpperCase()+word.slice(1);
+    if(f.view==='arch') w+=', archived';
+    else if(f.view==='due') w+=', reminders';
+    else if(f.view==='days') w+=', daily notes';
+    var l=f.label||f.tag;
+    if(l) w+=', '+l;
+    if(f.color) w+=', '+(f.color==='none'?'no colour':jnColor(f.color)[1].toLowerCase());
+    if(f.q) w+=', “'+f.q+'”';
+    return jnLabelOf(w);
+  }
+  /* a view opened on board B: its view, order, grouping, columns and rows
+     (the board's own), what is shown and a table's order and filters */
+  function jnViewOpen(B,v){
+    if(!B||!v) return;
+    jnPrefSet('view',v.view==='graph'?(jnPref('view','grid')==='graph'?'grid'
+      :jnPref('view','grid')):v.view);
+    jnPrefSet('sort',v.sort||'mine');
+    jnPrefSet('group',v.group||'');
+    if(v.view==='board'){jnPrefSet('board',v.board||'');jnPrefSet('board-rows',v.rows||'');}
+    if(v.view==='dates'){
+      var dt=v.dt||{};
+      jnPrefSet('dates-mode',dt.mode||'month');jnPrefSet('dates-by',dt.by||'');
+      jnPrefSet('dates-to',dt.to||'');jnPrefSet('dates-zoom',dt.zoom||'week');
+    }
+    var f=v.f||{};
+    if(v.tbl&&f.ntype){
+      B.tbl=B.tbl||{};
+      B.tbl[f.ntype]={by:v.tbl.by||'',dir:v.tbl.dir===-1?-1:1,
+        f:Object.assign({},v.tbl.f||{})};
+    }
+    B.apply(f);
+    if(typeof jnGraphSet==='function'&&jnGraphOnFor(B)!==(v.view==='graph'))
+      jnGraphSet(B,v.view==='graph');
+    jnBoardsDraw();
+  }
+  function jnViewsPut(page,list){
+    return jnDo(page,[{k:'views',list:list}]);
+  }
+  /* Save view: what is shown, by a name */
+  function jnViewSave(B,page){
+    if(!B||!page||jnRo(page)) return;
+    var v=jnViewNow(B),l=jnViewsOf(page);
+    var same=l.filter(function(x){return jnViewSame(x,v);})[0];
+    askText({title:'Save view',label:'Call this view',
+      what:same?'The view “'+same.name+'” shows the notes like this already: '
+        +'this keeps the same view by another name':'A saved view remembers '
+        +'the layout, filters and order shown now ('+jnViewSay(v)
+        +'), by a name, down the side under Views',
+      value:jnViewName(v,page),ok:'Save view',okIc:'bookmark'},function(t){
+      var name=jnLabelOf(t||'');
+      if(!name) return;
+      v.id=jnPropId();v.name=name;
+      jnViewsPut(page,jnViewsOf(page).concat([v]));
+      toast('Saved the view “'+name+'”, down the side under Views');
+    });
+  }
+  /* what a view shows, in words, for the question that keeps it */
+  function jnViewSay(v){
+    var k=jnViewKinds().filter(function(x){return x[0]===v.view;})[0];
+    var f=v.f||{},bits=[(k?k[2]:'Grid')];
+    if(f.ntype) bits.push('one type');
+    if(f.label||f.tag) bits.push('a label');
+    if(f.type||f.color||f.q) bits.push('filtered');
+    if(v.sort) bits.push('in its own order');
+    return bits.join(', ').toLowerCase();
+  }
+  function jnViewRename(page,id,cb){
+    var v=jnViewsOf(page).filter(function(x){return x.id===id;})[0];
+    if(!v) return;
+    askText({title:'Rename the view',label:'Call this view',value:v.name,
+      ok:'Rename'},function(t){
+      var name=jnLabelOf(t||'');
+      if(!name||name===v.name) return;
+      jnViewsPut(page,jnViewsOf(page).map(function(x){
+        if(x.id===id) x.name=name;
+        return x;}));
+      if(cb) cb();
+    });
+  }
+  function jnViewUpdate(B,page,id){
+    var now=jnViewNow(B);
+    jnViewsPut(page,jnViewsOf(page).map(function(x){
+      return x.id===id?Object.assign({id:x.id,name:x.name},now):x;}));
+  }
+  function jnViewDel(page,id){
+    jnViewsPut(page,jnViewsOf(page).filter(function(x){return x.id!==id;}));
+  }
+  /* a view's own menu (the side's right-click) */
+  function jnViewMenu(btn,B,page,v,ev){
+    var m=jnMenu('jn-viewmenu2');
+    menuHead(m,v.name);
+    pjtMenuRow(m,bic('open'),'Open',function(){jnViewOpen(B,v);});
+    if(!jnRo(page)){
+      pjtMenuRow(m,bic('text'),'Rename',function(){jnViewRename(page,v.id);});
+      pjtMenuRow(m,bic('reload'),'Update to what is shown',function(){
+        jnViewUpdate(B,page,v.id);},'The view keeps what the notes are shown as '
+          +'now: its view, order, columns and filters');
+      pjtMenuRow(m,bic('trash'),'Delete',function(){jnViewDel(page,v.id);},
+        'Delete the view. The notes stay as they are','warn');
+    }
+    jnMenuAt(btn,m,ev);
+  }
+  /* down the side of a notes page, under Types (59b drawSide) */
+  function jnViewNav(side,nav,count,B,page){
+    if(B.o.kind!=='page') return;
+    var l=jnViewsOf(page);
+    if(!l.length) return;
+    if(!jnSideHead(side,'views','Views',B)) return;
+    var now=jnViewNow(B);
+    l.forEach(function(v){
+      var k=jnViewKinds().filter(function(x){return x[0]===v.view;})[0];
+      var f=v.f||{},st={view:f.view||'notes',label:f.label,ntype:f.ntype,
+        tag:f.tag,type:f.type,color:f.color,q:f.q};
+      var b=nav(bic(k?k[1]:'grid'),v.name,count(st),jnViewSame(v,now),
+        function(){jnViewOpen(B,v);},'Open the view “'+v.name+'” ('
+          +jnViewSay(v)+'). Right-click to rename, update or delete the view');
+      b.classList.add('jn-nav-view');
+      b.dataset.view=v.id;
+      b.addEventListener('contextmenu',function(e){
+        e.preventDefault();e.stopPropagation();
+        jnViewMenu(b,B,page,v,e);});
+    });
+  }
+  /* Edit views: each by its name (renamed where it stands), Open, Update to
+     what is shown, Delete; and Save what is shown */
+  function jnEditViews(B,page){
+    if(!page||!B) return;
+    var ro=jnRo(page);
+    var sh=jnEl('div','jn-modal');
+    sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
+    sh.setAttribute('aria-label','Edit views');
+    var box=jnEl('div','jn-labs jn-views');
+    box.appendChild(jnEl('h3','jn-labs-h','Edit views'));
+    var add=jnEl('div','jn-labs-row jn-labs-add');
+    var ai=jnEl('input');ai.type='text';
+    ai.placeholder=jnViewName(jnViewNow(B),page);
+    ai.setAttribute('aria-label','The name of a view of what is shown');
+    function create(){
+      var name=jnLabelOf(ai.value)||jnLabelOf(ai.placeholder);
+      if(!name) return;
+      var v=jnViewNow(B);v.id=jnPropId();v.name=name;
+      jnViewsPut(page,jnViewsOf(page).concat([v]));
+      ai.value='';draw();
+    }
+    ai.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){e.preventDefault();create();}});
+    if(!ro){
+      add.appendChild(ai);
+      add.appendChild(jnBtn(bic('bookmark'),'Save what is shown',
+        'Keep what the notes are shown as now by this name',create,'jn-views-save'));
+      box.appendChild(add);
+    }
+    var list=jnEl('div','jn-labs-list');box.appendChild(list);
+    function draw(){
+      list.innerHTML='';
+      var now=jnViewNow(B);
+      jnViewsOf(page).forEach(function(v){
+        var r=jnEl('div','jn-labs-row jn-views-row');
+        r.dataset.view=v.id;
+        var k=jnViewKinds().filter(function(x){return x[0]===v.view;})[0];
+        var ic=jnEl('span','jn-views-ic');ic.innerHTML=bic(k?k[1]:'grid');
+        r.appendChild(ic);
+        var i=jnEl('input');i.type='text';i.value=v.name;i.disabled=ro;
+        i.setAttribute('aria-label','Rename the view “'+v.name+'”');
+        i.title='Type a new name for this view';
+        i.addEventListener('change',function(){
+          var name=jnLabelOf(i.value);
+          if(!name||name===v.name){i.value=v.name;return;}
+          jnViewsPut(page,jnViewsOf(page).map(function(x){
+            if(x.id===v.id) x.name=name;
+            return x;}));
+          draw();
+        });
+        i.addEventListener('keydown',function(e){
+          if(e.key==='Enter'){e.preventDefault();i.blur();}});
+        r.appendChild(i);
+        r.appendChild(jnBtn(bic('open'),'Open','Show the notes as “'+v.name+'” shows '
+          +'them',function(){jnViewOpen(B,v);shut();},'jn-views-open'));
+        if(!ro){
+          var up=jnBtn(bic('reload'),'Update','“'+v.name+'” keeps what is shown now',
+            function(){jnViewUpdate(B,page,v.id);draw();},'jn-views-up');
+          up.disabled=jnViewSame(v,now);
+          if(up.disabled) up.title='“'+v.name+'” is what is shown';
+          r.appendChild(up);
+          r.appendChild(jnBtn(bic('trash'),'Delete','Delete the view “'+v.name
+            +'”. The notes stay as they are',function(){
+              jnViewDel(page,v.id);draw();},'jn-views-del'));
+        }
+        list.appendChild(r);
+      });
+      if(!list.firstChild) list.appendChild(jnEl('p','jn-none-s','No views yet. '
+        +'Show the notes as you want to see the notes again -- a board, a '
+        +'table, a type, some filters -- and press Save what is shown'));
+    }
+    var foot=jnEl('div','jn-dr-foot');
+    foot.appendChild(jnEl('span','jn-spring'));
+    foot.appendChild(jnBtn(bic('tick'),'Done','Close (Esc)',shut));
+    box.appendChild(foot);
+    function shut(){if(sh.parentNode) sh.parentNode.removeChild(sh);jnBoardsDraw();}
+    sh.addEventListener('keydown',function(e){
+      e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();shut();}});
+    sh.addEventListener('mousedown',function(e){if(e.target===sh) shut();});
+    sh.addEventListener('click',function(e){e.stopPropagation();});
+    sh.appendChild(box);deckEl.appendChild(sh);
+    draw();
+    try{(ro?sh:ai).focus();}catch(e){}
+  }

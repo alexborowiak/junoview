@@ -1,0 +1,624 @@
+/* 57g-kinds.js: three kinds of deck: presentations, logbooks and
+   starboards, and the documents grouped with one.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- A presentation, a logbook, a starboard ----
+     All three are decks: one editor, one ribbon, one file, one save.
+     `pres.kind` says which, and is absent for a presentation.
+       A logbook (57h) is pages of running text: one text for the whole
+         document, laid over its A4 pages as a word processor does,
+         flowing from page to page and round the pictures on them.
+       A starboard (57i) is one endless board: no slides, no animation,
+         a plane you pan and zoom, and a starting point it opens on and
+         presents from.
+     The kind changes the editor's chrome: the slide strip, the Animation
+     tab, transitions, layouts and New slide go away for both (a logbook
+     makes its own pages; a board has one), and each gets the groups its
+     work needs. kindApply runs from applyPage, which every render passes
+     through, so the editor is always dressed for the deck on screen.
+     Kinds also group. Adding a logbook or a starboard to a talk from the
+     Combine tab puts it in the talk's group (`pres.group`, a list of
+     names), and each opens as a tab of its own beside the talk, in its
+     own mode. Presentations still go into a talk as parts; a logbook or a
+     board cannot be slides, so it goes in beside them. */
+  function presKind(p){
+    var k=p&&p.kind;
+    return (k==='logbook'||k==='starboard'||k==='notes')?k:'';
+  }
+  function isLogbook(p){return presKind(arguments.length?p:pres)==='logbook';}
+  function isStarboard(p){return presKind(arguments.length?p:pres)==='starboard';}
+  /* the words a listing says for one: "logbook", "N pages" */
+  function kindWord(k){
+    return k==='logbook'?'logbook':k==='starboard'?'starboard'
+      :k==='notes'?'notes page':'';
+  }
+  /* What goes away. Tagged once at boot onto the groups and every control
+     in them, so a control a ribbon layout (07) moves into a group of its
+     own keeps the tag and still goes. kindHides answers for one element;
+     syncRibbonGroups asks it as it asks `hidden`, so a group with nothing
+     left is taken off the row and an empty tab off the strip. */
+  var KIND_OFF={
+    logbook:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-flipfx','.rbn-build',
+      '.rbn-adv',
+      '#pl-auto',
+      '.rbn-rule','.rbn-order','#anim-timing-group','.rbn-trans','.rbn-transpv',
+      '.rbn-slides','.rbn-this','.rbn-layout','.rbn-version',
+      '#mi-unlinked','#mi-pptx','#mi-pptx-some','#pz-new','#pz-add','#pz-split','#hm-tofile',
+      '#vw-versions','#vw-sorter','#vw-scroll','#vw-scroll-lines',
+      '#vw-scroll-dir','#vw-scroll-rail','#hm-notes',
+      /* Layout's Page has its own Size, beside Margins */
+      '.rbn-pagesize'],
+    starboard:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-flipfx','.rbn-build',
+      '.rbn-adv',
+      '#pr-loopwrap','#pl-auto',
+      '.rbn-rule','.rbn-order','#anim-timing-group','.rbn-trans','.rbn-transpv',
+      '.rbn-slides','.rbn-this','.rbn-layout','.rbn-version',
+      '.rbn-pagesize','#mi-unlinked','#pz-new','#pz-add','#pz-split','#hm-tofile',
+      '#pz-settings',
+      '#vw-versions','#vw-sorter','#vw-scroll','#vw-scroll-lines',
+      '#vw-scroll-dir','#vw-scroll-rail','.rbn-vguides',
+      /* a board has one page and no edge, so nothing about other slides,
+         a page's border, its furniture or its thumbnails */
+      '.rbn-apply','#bg-border-btn','#bg-scope','.rbn-furn','#dsg-layout',
+      '.rbn-vover','#vw-film-side',
+      '#cb-walk','.rbn-cwfx']};   /* there are no clicks */
+  /* A logbook's ribbon follows Word's: Home is Clipboard, Font, Paragraph
+     and Styles; Objects is Insert; Design, Layout, References, Review and
+     View follow, in Word's order. Text, Combine, Present and Code are not
+     there, nor anything about slides, decks, talks, layers or code. */
+  KIND_OFF.logbook=KIND_OFF.logbook.concat([
+    /* Home: the deck's style system, notebook sources, Layers */
+    '.rbn-type','.rbn-static>.rbn-sources','.rbn-show',
+    /* Text: text boxes of named types, Markdown, HTML, code text, deck
+       text styles (Insert has Text box, Equation, Link and Table) */
+    '.rbn-write','.rbn-decktype',
+    /* Insert: what a presentation shows, not a document */
+    '#et-web','#et-flip','#et-runcode',
+    /* Design: the slides' layouts and a talk's furniture (a logbook has
+       its own header and footer, on Layout); the watermark stays */
+    '.rbn-apply','#dc-head','#dc-foot','#dc-nums','#dc-pzlabel',
+    '#dsg-layout',
+    /* View: link lines, overlays, slide checks, Layers and Notes */
+    '.rbn-vlinks','.rbn-vover','.rbn-vcheck','#objects-btn','#notes-btn',
+    '.rbn-vguides #vw-guides','.rbn-vguides #vw-guidebox',
+    /* Combine, Present and Code: none of them */
+    '.rbn-pzadd','.rbn-pzshow','.rbn-pzset','.rbn-pzsec','.rbn-play','.rbn-talk',
+    /* ...nor a project's Present all files and Custom shows */
+    '.rbn-folderplay',
+    /* Object: matching, linked copies and links are a slide's. The room
+       goes to Align and Size & position, which a document does use.
+       Duplicate stays. */
+    '#fmt-matchwrap','#fmt-cmp-addwrap','#fmt-cmp-linkwrap','.rbn-clonelinks',
+    /* a logbook's word styles are in its Styles gallery */
+    '.rbn-wordstyle',
+    /* ...and From, which Object info's pop-up says as well; and Bring to
+       front and Send to back on the row, which are in Arrange's menu */
+    '.rbn-sources[data-tab="object"]','#fmt-front','#fmt-back',
+    '#cb-walk','.rbn-cwfx',
+    '.rbn-cb-cells','.rbn-cb-style','.rbn-cb-vars','.rbn-cb-files','.rbn-cb-opts',
+    /* the Font group is Word's: no box styles, no box fill, no shadow */
+    '#fmt-stylesave','#fmt-styleallwrap','#fmt-fillcolwrap','#fmt-bgquick',
+    '.rbn-appearance',
+    /* ...and Paragraph is Word's: a box's line spacing and its box-wide
+       indent and curve are the running text's Layout tab here */
+    '#fmt-lhwrap','#fmt-parawrap','#fmt-boxwrap',
+    /* ...and a box's named text type is the Styles gallery's work */
+    '#fmt-stylewrap-tx',
+    /* the words of a document are the running text's, not a box's */
+    '#fmt-tfxwrap',
+    /* no show, so no ink; PDF / print is File's */
+    '#pr-handouts','#pr-lecink']);
+  /* A notes page has no slides, so nothing of the ribbon is for it but
+     its own groups (kindHides and deck.css: the groups tagged for it, on
+     Home, which it calls Notes), and File leaves out what needs a
+     slide. */
+  KIND_OFF.notes=['#mi-unlinked','#mi-tocol','#mi-colupd','#mi-pdf','#mi-pptx',
+    '#mi-pptx-some','#mi-html','#mi-pic','#mi-pic-copy',
+    '#mi-review','#mi-crop','#mi-live','#rbn-layouts',
+    /* Home has a logbook's Clipboard, Font and Paragraph for a note's
+       words (JN_TEXT_GRPS), and none of what is a box's: its style, fill,
+       shadow, line spacing, indent and effects, nor Paste in place and
+       Copy look, which are for objects */
+    '#fmt-stylesave','#fmt-styleallwrap','#fmt-fillcolwrap','#fmt-bgquick',
+    '.rbn-appearance','#fmt-lhwrap','#fmt-parawrap','#fmt-boxwrap',
+    '#fmt-stylewrap-tx','#fmt-tfxwrap','#lb-tfxwrap','#hm-copylook',
+    '#hm-paste-place','#hm-paste-look'];
+  /* the groups of the ribbon a notes page shares with a logbook's Home */
+  var JN_TEXT_GRPS='.rbn-clip,.rbn-fontgrp,.rbn-paragrp';
+  /* ...and what moves to another tab on a logbook: the Font and
+     Paragraph groups to Home (Word's Home is the text's look), the
+     Navigation pane to View, a table, a link and the Insert group's own
+     extras to Insert, the page's size to Layout, versions and
+     AutoCorrect to Review. Only in the ribbon as it ships: another
+     layout says where everything goes itself. */
+  var KIND_TABS={logbook:[['.rbn-fontgrp','home'],['.rbn-paragrp','home'],
+    ['.rbn-lbnav','view'],['.rbn-lbtbl','images'],['.rbn-links','images'],
+    ['.rbn-static>.rbn-vers','lbreview'],['.rbn-typing','lbreview'],
+    ['.rbn-handouts','lbreview']]};
+  /* a notes page's Home is a logbook's, with New first */
+  KIND_TABS.notes=[['.rbn-fontgrp','home'],['.rbn-paragrp','home']];
+  /* ...and which of those folds before the groups that were already
+     there: on a logbook's Insert, Links (three buttons) before Text
+     (six) */
+  var KIND_FOLDFIRST={logbook:['.rbn-links']};
+  /* Word's names for two of ours */
+  var KIND_LABELS={logbook:{images:'Insert'}};
+  /* a notes page's tabs are Home, Insert, Organise and View, as a
+     logbook's ribbon has */
+  KIND_LABELS.notes={images:'Insert'};
+  /* what a tab says it holds when pointed at, for a notes page */
+  var KIND_TIPS={notes:{
+    home:'New notes, and selecting and filtering the notes. With a note '
+      +'open: the note’s pin, labels, date and type, and its words',
+    images:'A picture, a drawing, checkboxes or a field in the note, and '
+      +'links to notes, embeds, tags and live lists',
+    view:'The notes in groups or as a table, saved views, the calendar '
+      +'and backlinks'}};
+  function kindTabs(){
+    var bar=$('#edit-tools'); if(!bar) return;
+    /* every group a kind moved goes home first */
+    $$('.rbn-grp[data-tab0]',bar).forEach(function(g){
+      g.setAttribute('data-tab',g.getAttribute('data-tab0'));
+      g.removeAttribute('data-tab0');
+    });
+    $$('.rbn-grp.rbn-kindff',bar).forEach(function(g){
+      g.classList.remove('rbn-kindff','rbn-foldfirst');});
+    var k=presKind(pres);
+    var dflt=(typeof rbnCurrentId!=='function')||rbnCurrentId()==='default';
+    if(dflt) (KIND_TABS[k]||[]).forEach(function(m){
+      $$(m[0],bar).forEach(function(g){
+        if(!g.classList.contains('rbn-grp')) return;
+        g.setAttribute('data-tab0',g.getAttribute('data-tab')||'');
+        g.setAttribute('data-tab',m[1]);
+      });
+    });
+    if(dflt) (KIND_FOLDFIRST[k]||[]).forEach(function(sel){
+      $$(sel,bar).forEach(function(g){
+        if(g.classList.contains('rbn-grp')&&!g.classList.contains('rbn-foldfirst'))
+          g.classList.add('rbn-kindff','rbn-foldfirst');
+      });
+    });
+    var labs=(dflt&&KIND_LABELS[k])||{};
+    $$('#rbn-tabs .rbn-tab[data-tab]').forEach(function(b){
+      var t=b.dataset.tab;
+      if(labs[t]){
+        if(!b.hasAttribute('data-lab0')) b.setAttribute('data-lab0',b.textContent);
+        b.textContent=labs[t];
+      } else if(b.hasAttribute('data-lab0')){
+        b.textContent=b.getAttribute('data-lab0');
+        b.removeAttribute('data-lab0');
+      }
+      var tip=(KIND_TIPS[k]||{})[t];
+      if(tip){
+        if(!b.hasAttribute('data-tip0')) b.setAttribute('data-tip0',b.title);
+        b.title=tip;
+      } else if(b.hasAttribute('data-tip0')){
+        b.title=b.getAttribute('data-tip0');
+        b.removeAttribute('data-tip0');
+      }
+    });
+    /* a tab a kind does not have is not the one you stand on */
+    if(typeof activeTab==='function'&&typeof applyTab==='function'){
+      applyTab();
+      if(typeof tabHasContent==='function'&&!tabHasContent(activeTab())){
+        curTab=(k==='logbook'||k==='notes')?'home':TABS[0];applyTab();}
+    }
+  }
+  /* Insert's own text box and equation on a logbook: they press the same
+     controls as the Text tab's gallery and the Equation tile */
+  function kindInsertBoot(){
+    var tb=$('#lb-textbox');
+    if(tb) tb.addEventListener('click',function(e){
+      e.stopPropagation();
+      var t=$('#tx-strip [data-tool="text"]');
+      if(t) t.click();
+    });
+    var eq=$('#lb-equation');
+    if(eq) eq.addEventListener('click',function(e){
+      e.stopPropagation();
+      var m=$('#dc-maths');
+      if(m) m.click();
+    });
+  }
+  var KIND_CTL='button,input,select,.sh-drop,.fmt-path,.fx-strip,.strip-frame';
+  function kindTagBoot(){
+    Object.keys(KIND_OFF).forEach(function(k){
+      KIND_OFF[k].forEach(function(sel){
+        $$(sel,deckEl).forEach(function(g){
+          [g].concat($$(KIND_CTL,g)).forEach(function(n){
+            var v=(n.getAttribute('data-nokinds')||'').split(' ');
+            if(v.indexOf(k)<0) v.push(k);
+            n.setAttribute('data-nokinds',v.join(' ').trim());
+          });
+        });
+      });
+    });
+    /* the new groups (deck.html) say which kind they are for; their
+       controls carry it too, for the same reason */
+    $$('[data-kinds]',deckEl).forEach(function(g){
+      var v=g.getAttribute('data-kinds');
+      $$(KIND_CTL,g).forEach(function(n){
+        if(!n.hasAttribute('data-kinds')) n.setAttribute('data-kinds',v);});
+    });
+  }
+  /* The File menu says what is on screen: "this presentation" and
+     "Delete presentation" must not show over a logbook, nor the binder's
+     own rows under the file's heading, and a binder's File control is not
+     called "Contents". Applied as File opens. */
+  function kindMenuWords(){
+    if(!pres) return;
+    var w=kindWord(presKind(pres))||'presentation';
+    var bn=(typeof binderOn==='function')?binderOn():'';
+    function say(id,t,attr){
+      var e=document.getElementById(id);
+      if(!e) return;
+      if(attr){if(e.getAttribute(attr)!==t) e.setAttribute(attr,t);}
+      else if(e.textContent!==t) e.textContent=t;
+    }
+    say('mi-this','this '+w);
+    say('mi-del','Delete '+w);
+    say('mi-dl','This '+w+' as one .junoview.html file, to keep, send, or '
+      +'open in Junoview later','title');
+    say('mi-parts',bn?'File control':'Contents');
+    var bh=document.getElementById('mi-binder-head');
+    if(bh&&bh.hidden===!!bn) bh.hidden=!bn;
+    if(bh&&bn) say('mi-binder-head','the project \u201c'+bn+'\u201d');
+    /* File control is the binder's page: under the binder's heading */
+    var mp=document.getElementById('mi-parts');
+    var at=bn?bh:document.getElementById('mi-rename');
+    if(mp&&at&&mp.previousElementSibling!==at) at.after(mp);
+  }
+  function kindHides(n){
+    if(!n||!n.getAttribute) return false;
+    var k=presKind(pres)||'deck';
+    /* On a notes page the ribbon's other groups are put away whole
+       (another ribbon layout's groups hold controls of every kind, so
+       there each control is). */
+    /* File control's own groups are the project's, whatever file is open,
+       so they stay on a notes page */
+    if(k==='notes'&&n.matches
+       &&!n.closest('.rbn-fcnew,.rbn-fcfiles,.rbn-fcfolder')
+       &&!/^(fc-|pz-join$)/.test(n.id||'')){
+      if(n.matches('.rbn-grp'))
+        return !n.classList.contains('rbn-lay')&&!n.matches(JN_TEXT_GRPS)
+          &&(n.getAttribute('data-kinds')||'').split(' ').indexOf('notes')<0;
+      if(n.matches(KIND_CTL)&&n.closest('#edit-tools')
+         &&!n.closest('[data-kinds~="notes"]')&&!n.closest(JN_TEXT_GRPS))
+        return true;
+    }
+    var off=n.getAttribute('data-nokinds');
+    if(off&&off.split(' ').indexOf(k)>=0) return true;
+    var only=n.getAttribute('data-kinds');
+    return !!only&&only.split(' ').indexOf(k)<0;
+  }
+  var kindWas=null;
+  function kindApply(){
+    var k=presKind(pres);
+    if(k===kindWas){
+      if(k==='logbook'&&typeof lbArrive==='function'&&lbArrived!==pres){
+        lbArrive();lbNavSync();}
+      return;
+    }
+    kindWas=k;
+    deckEl.classList.toggle('kind-logbook',k==='logbook');
+    deckEl.classList.toggle('kind-starboard',k==='starboard');
+    deckEl.classList.toggle('kind-notes',k==='notes');
+    deckEl.setAttribute('data-kind',k||'deck');
+    kindStrip(k==='starboard'||k==='notes');
+    kindTabs();
+    if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+    if(typeof syncStripBtn==='function') syncStripBtn();
+    if(typeof lbKindIn==='function') lbKindIn(k==='logbook');
+    if(typeof sbKindIn==='function') sbKindIn(k==='starboard');
+    if(typeof jnKindIn==='function') jnKindIn(k==='notes');
+  }
+  /* markDirty, before the history step: a logbook's pages kept right, a
+     board's new objects brought into view */
+  function kindAfterEdit(quiet){
+    var k=presKind(pres);
+    if(k==='logbook'&&typeof lbAfterEdit==='function') lbAfterEdit();
+    else if(k==='starboard'){
+      if(!quiet&&typeof sbAdopt==='function') sbAdopt();
+      if(typeof sbStarSoon==='function') sbStarSoon();
+    }
+  }
+  /* the slide strip has nothing to show for a board: it has one page. A
+     logbook's strip is its Navigation pane's Pages (57h), shown by that
+     pane's own switch. The strip's own switch is left as it was for the
+     presentations you go back to. */
+  var kindStripHad=null;
+  function kindStrip(on){
+    if(on){
+      if(kindStripHad===null)
+        kindStripHad=deckEl.classList.contains('strip-off');
+      deckEl.classList.add('strip-off');
+    } else if(kindStripHad!==null){
+      deckEl.classList.toggle('strip-off',kindStripHad);
+      kindStripHad=null;
+    }
+  }
+  /* ---- the New doors -------------------------------------------------- */
+  function kindFreeName(stem){
+    var n2=1,name=stem;
+    while(savedByName(name)||loadDraft(name)){n2++;name=stem+'-'+n2;}
+    return name;
+  }
+  function askNewFileName(tpl){
+    var old=pres&&pres.name;
+    if(!old) return;
+    askText({title:'Name this file',value:old,ok:'Continue',
+      /* and what a new logbook starts as */
+      more:isLogbook()?(tpl?function(h){lbTplStrip(h,!deckFresh());}:null)
+        :typeof tplMore==='function'?tplMore():null},
+      function(v){
+      var name=v&&String(v).trim();
+      if(name&&name!==old){
+        if(savedByName(name)||loadDraft(name)){
+          toast('There is already a file called “'+name+'”');
+          askNewFileName(tpl);return;
+        }
+        /* Naming a fresh document is not an edit or a reason to save it. */
+        if(deckFresh()&&!draftGet(old)){
+          pres.name=name;
+          if(typeof renameOpenPresentation==='function')
+            renameOpenPresentation(old,name);
+          if(typeof renameRememberedPresentation==='function')
+            renameRememberedPresentation(old,name);
+          status();renderPresTabs();renderPresRow();renderFilm();
+        } else renamePresByName(old,name);
+      }
+      if(typeof askWhereToSave==='function') askWhereToSave();
+      if(isLogbook()) lbCaretStart();
+    });
+  }
+  /* like a new presentation: nothing persists until the first edit
+     (deckFresh), and the first one asks where it is going to live */
+  function newLogbook(){
+    deckLeaving();
+    /* no page colour of its own: Auto, the app's theme */
+    pres={name:kindFreeName('logbook'),kind:'logbook',page:'a4p',
+      foot:{text:'{n}',size:1.15,align:'center'},
+      flow:{k:'text',text:''},slides:[]};
+    pres.slides.push(lbPageNew());
+    source='auto';cur=0;activePane=-1;
+    openDeck('edit');
+    askNewFileName(true);
+  }
+  function newStarboard(){
+    deckLeaving();
+    var s=emptySlide();
+    tplWas='blank';
+    pres=sbDress({name:kindFreeName('starboard'),kind:'starboard',slides:[s]});
+    source='auto';cur=0;activePane=-1;
+    openDeck('edit');
+    askNewFileName();
+  }
+  /* ---- the listings --------------------------------------------------
+     presentationKind / presentationIcon (50) and the reader's rows
+     (app.js) ask a summary; these answer for the two new kinds first, so
+     an A4 logbook is never called a poster. Literal bic() calls: the
+     icon contract counts only those. */
+  function kindIconOf(k){
+    if(k==='logbook') return bic('logbook');
+    if(k==='starboard') return bic('starboard');
+    if(k==='notes') return bic('notes');
+    return '';
+  }
+  /* "3 pages", "a board" -- what a row says under the name */
+  function kindCount(k,n){
+    if(k==='logbook') return n+' page'+(n===1?'':'s');
+    if(k==='starboard') return 'board';
+    if(k==='notes') return n+' note'+(n===1?'':'s');
+    return '';
+  }
+  /* ---- The group ----
+     A group is the talk (or logbook, or board) it was made from, and the
+     names in its `group`. The binder machinery (57d) already shows
+     separate documents side by side (sheet tabs, Left and Right, its tab
+     lit while a member is on screen), so a group is read as a binder
+     whose first member is the document itself (binderRec asks groupRec).
+     It differs in where it is kept: on the document, not in a record of
+     its own, so it has no name of its own to rename. */
+  function groupOf(name){
+    var d=(pres&&pres.name===name)?pres:(loadDraft(name)||savedByName(name));
+    if(!d||d.kind==='binder'||d.kind==='collection'||d.kind==='view')
+      return null;
+    return Array.isArray(d.group)?d.group.slice():[];
+  }
+  function groupRec(name){
+    var g=groupOf(name);
+    if(!g||!g.length) return null;
+    var members=[{deck:name}];
+    g.forEach(function(d){if(d!==name) members.push({deck:d});});
+    return {name:name,kind:'binder',slides:[],members:members,at:'',
+      play:'one',group:1};
+  }
+  /* a change to a group: on the document on screen, or on one closed */
+  function groupEdit(root,fn){
+    if(pres&&pres.name===root){
+      var g=Array.isArray(pres.group)?pres.group.slice():[];
+      if(fn(g)===false) return false;
+      if(g.length) pres.group=g; else delete pres.group;
+      markDirty();
+      shtWas='';
+      if(typeof renderPresTabs==='function') renderPresTabs();
+      return true;
+    }
+    var hit=closedDeckEdit(root,function(d){
+      var g2=Array.isArray(d.group)?d.group.slice():[];
+      if(fn(g2)===false) return false;
+      if(g2.length) d.group=g2; else delete d.group;
+      return true;
+    });
+    if(hit&&APP.mode==='app'&&typeof scheduleAutosave==='function')
+      scheduleAutosave();
+    shtWas='';
+    return hit;
+  }
+  /* what a group can take: logbooks and starboards for a talk (a
+     presentation goes into a talk as a part); anything that is a deck for
+     a logbook or a board, but never a view, a collection, a binder, the
+     root itself or one it holds */
+  function groupCandidates(root){
+    var have={},rk=presKind((pres&&pres.name===root)?pres
+      :(loadDraft(root)||savedByName(root)));
+    (groupOf(root)||[]).forEach(function(d){have[d]=1;});
+    return libraryRows().filter(function(r){
+      var f=presFacts(r.name)||{};
+      if(have[r.name]||r.name===root||r.view||r.col||f.kind==='binder')
+        return false;
+      if(f.kind==='notes') return false;
+      if(!rk) return f.kind==='logbook'||f.kind==='starboard';
+      return true;
+    });
+  }
+  function groupAdd(root,names){
+    var added=0;
+    groupEdit(root,function(g){
+      names.forEach(function(n){
+        if(n&&n!==root&&g.indexOf(n)<0){g.push(n);added++;}});
+      if(!added) return false;
+    });
+    if(added){
+      binderCtx={name:root};
+      shtWas='';
+      if(typeof renderFilm==='function') renderFilm();
+      toast(added===1?'Added to the group: it has a tab of its own'
+        :added+' added to the group, each with a tab of its own',4000);
+    }
+    return added;
+  }
+  function groupRemove(root,name){
+    return groupEdit(root,function(g){
+      var i=g.indexOf(name);
+      if(i<0) return false;
+      g.splice(i,1);
+    });
+  }
+  /* binderEdit, for a group: the change made to it as a binder, written
+     back as the document's list (its own name always first, never in it) */
+  function groupEditAsBinder(root,fn){
+    var done=false;
+    groupEdit(root,function(g){
+      var b={name:root,kind:'binder',slides:[],group:1,at:'',play:'one',
+        members:[{deck:root}].concat(g.map(function(d){return {deck:d};}))};
+      if(fn(b)===false) return false;
+      g.length=0;
+      b.members.forEach(function(m){
+        if(m&&m.deck&&m.deck!==root&&g.indexOf(m.deck)<0) g.push(m.deck);});
+      done=true;
+    });
+    if(done){
+      if(typeof renderPresTabs==='function') renderPresTabs();
+      if(!deckEl.hidden&&typeof renderFilm==='function') renderFilm();
+    }
+    return done;
+  }
+  /* a document opened on its own that has a group opens as the group */
+  function groupCtxFor(name){
+    var g=groupOf(name);
+    binderCtx=(g&&g.length)?{name:name}:null;
+  }
+  /* The picker: every document the group can take, ticked and added in
+     one go, in the shape of the binder's. Each row has its kind's icon
+     and what it holds. New logbook and New starboard make one and put it
+     in straight away. */
+  function groupAddDialog(root){
+    var old=$('#grp-dlg'); if(old) old.remove();
+    var rk=presKind(pres&&pres.name===root?pres:null);
+    var dlg=document.createElement('div');
+    dlg.id='grp-dlg';dlg.className='deck-dlg grp-dlg';
+    dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');
+    dlg.setAttribute('aria-labelledby','grp-dlg-h');
+    var box=document.createElement('div');box.className='deck-dlg-box';
+    var h=document.createElement('h3');h.id='grp-dlg-h';
+    h.textContent='Add to “'+root+'”';
+    var p=document.createElement('p');p.className='grp-say';
+    p.textContent=rk
+      ?'Presentations, logbooks and starboards each open as a tab of their own beside this one.'
+      :'Logbooks and starboards open as a tab of their own beside this talk. (A presentation goes in as part of the talk: Add a presentation.)';
+    var list=document.createElement('div');list.className='grp-list';
+    var rows=groupCandidates(root);
+    if(!rows.length){
+      var none=document.createElement('p');none.className='grp-none';
+      none.textContent=rk?'Nothing else to add yet.'
+        :'No logbooks or starboards yet: make one below.';
+      list.appendChild(none);
+    }
+    rows.forEach(function(r){
+      var lab=document.createElement('label');lab.className='grp-row';
+      var cb=document.createElement('input');cb.type='checkbox';
+      cb.value=r.name;
+      var ic=document.createElement('span');ic.className='grp-ic';
+      ic.innerHTML=presentationIcon(r);
+      var nm=document.createElement('span');nm.className='grp-nm';
+      nm.textContent=r.name;
+      var wd=document.createElement('span');wd.className='grp-wd';
+      wd.textContent=deckRowWords(r);
+      lab.appendChild(cb);lab.appendChild(ic);lab.appendChild(nm);
+      lab.appendChild(wd);
+      list.appendChild(lab);
+    });
+    var acts=document.createElement('div');acts.className='deck-dlg-acts';
+    function btn(txt,icon,cls,fn){
+      var b=document.createElement('button');b.type='button';
+      b.className='dbtn'+(cls?' '+cls:'');
+      b.innerHTML=icon+' '+esc(txt);
+      b.addEventListener('click',fn);
+      acts.appendChild(b);
+      return b;
+    }
+    function shut(){dlg.remove();document.removeEventListener('keydown',key,true);}
+    function key(e){
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();shut();}
+      else if(!dlg.contains(e.target)) return;
+      e.stopPropagation();
+    }
+    function makeNew(kind){
+      flushTextEdits();
+      var stem=root+' - '+(kind==='logbook'?'logbook':'starboard');
+      var nm=binderFreeName(stem);
+      var d=kind==='logbook'
+        /* no page colour of its own: Auto, the theme's */
+        ?{name:nm,kind:'logbook',page:'a4p',
+          foot:{text:'{n}',size:1.15,align:'center'},
+          flow:{k:'text',text:''},slides:[]}
+        :sbDress({name:nm,kind:'starboard',slides:[emptySlide()]});
+      if(kind==='logbook'){
+        var keep=pres;pres=d;
+        try{d.slides.push(lbPageNew());}finally{pres=keep;}
+      }
+      if(!draftSet(nm,JSON.stringify(d),true)) return;
+      projectKeepNew(d);
+      shut();
+      groupAdd(root,[nm]);
+      binderShow(nm);
+    }
+    btn('New logbook',bic('logbook'),'',function(){makeNew('logbook');});
+    btn('New starboard',bic('starboard'),'',function(){makeNew('starboard');});
+    var sp=document.createElement('span');sp.className='grp-sp';acts.appendChild(sp);
+    btn('Cancel','', '',shut);
+    var add=btn('Add',bic('plus'),'primary',function(){
+      var picked=$$('input:checked',list).map(function(c){return c.value;});
+      shut();
+      if(picked.length) groupAdd(root,picked);
+    });
+    add.disabled=true;
+    list.addEventListener('change',function(){
+      add.disabled=!$$('input:checked',list).length;});
+    box.appendChild(h);box.appendChild(p);box.appendChild(list);
+    box.appendChild(acts);dlg.appendChild(box);
+    dlg.addEventListener('mousedown',function(e){if(e.target===dlg) shut();});
+    document.body.appendChild(dlg);
+    document.addEventListener('keydown',key,true);
+    var first=list.querySelector('input')||add;
+    setTimeout(function(){try{first.focus();}catch(e){}},0);
+  }
+  /* the door: the Combine tab's Add to group, on the document on screen
+     -- or on the group a member of it is showing */
+  function groupAddHere(){
+    var root=(typeof binderOn==='function'&&binderOn())||pres.name;
+    var b=binderRec(root);
+    if(b&&!b.group){binderAddDialog(root);return;}
+    groupAddDialog(root);
+  }

@@ -1,0 +1,43 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "Click Trace above any figure in a notebook",
+  "alt": "A notebook figure, a map of mean 500 hPa height, with a Trace button above the map.",
+  "ring": [
+   1251,
+   51,
+   120,
+   54
+  ],
+  "zoom": [
+   1031,
+   0,
+   560,
+   420
+  ]
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "After the click, a tab lists the cells behind the figure",
+  "alt": "The trace tab for the figure: five boxes in a column, from Imports and plotting style down to the figure.",
+  "ring": [
+   18,
+   164,
+   1564,
+   784
+  ],
+  "zoom": null
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "Scroll down the trace tab; click Show code to read a cell",
+  "alt": "The same tab further down: each cell behind the figure by name, with what each cell uses and a Show code switch.",
+  "ring": [
+   45,
+   313,
+   168,
+   63
+  ],
+  "zoom": null
+ }
+]

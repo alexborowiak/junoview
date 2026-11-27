@@ -1,0 +1,123 @@
+"""Parsing of the ``#| key: value`` lines that open a code cell.
+
+Directives are the notebook author's half of the contract: they say what a cell
+means (``#| display: figure``), what it derives from (``#| depends: load``) and
+how it groups. Everything here is optional -- what an author leaves out is
+inferred later, in :mod:`junoview.notebook.classify`.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+
+_DIRECTIVE_RE = re.compile(r"^\s*#\|\s*([A-Za-z_]+)\s*:\s*(.*?)\s*$")
+
+# the bracket shorthand: `#(t) My title`, a short key in brackets with no
+# colon. Full names work in brackets too (`#(title) ...`), and `#()`
+# continues the previous directive on a wrapped line.
+_SHORT_RE = re.compile(r"^\s*#\(\s*([A-Za-z_]*)\s*\)\s*(.*?)\s*$")
+
+_SHORT_KEYS = {
+    "t": "title", "c": "caption", "s": "section", "ss": "subsection",
+    "i": "id", "d": "depends", "g": "group", "o": "order",
+}
+
+
+def is_directive_line(line: str) -> bool:
+    """True for either directive spelling — ``#| k: v`` or ``#(k) v``."""
+    return bool(_DIRECTIVE_RE.match(line) or _SHORT_RE.match(line))
+
+
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*$")
+
+
+# a raw HTML heading that opens a markdown cell, e.g.
+# `<h1 style="color:cyan">Results</h1>` — attributes and inner markup are
+# allowed and it may span several lines. Notebooks that style their headers
+# with inline HTML are common, and these must register as headings too.
+_HTML_HEADING_RE = re.compile(
+    r"^<h([1-6])\b[^>]*>(.*?)</h\1\s*>", re.IGNORECASE | re.DOTALL)
+
+
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _lead_heading(source: str) -> tuple[int, str, str] | None:
+    """Detect a heading at the very start of a markdown cell — a Markdown ATX
+    heading (`## Title`) or a raw HTML heading (`<h2 ...>Title</h2>`). Returns
+    (level, plain_title, rest_after_heading), or None when the cell does not
+    open with a heading."""
+    stripped = source.strip()
+    if not stripped:
+        return None
+    first = stripped.splitlines()[0]
+    m = HEADING_RE.match(first)
+    if m:
+        rest = "\n".join(stripped.splitlines()[1:]).strip()
+        return len(m.group(1)), m.group(2).strip(), rest
+    m = _HTML_HEADING_RE.match(stripped)
+    if m:
+        text = html.unescape(_TAG_RE.sub("", m.group(2))).strip()
+        if text:
+            return int(m.group(1)), text, stripped[m.end():].strip()
+    return None
+
+
+# display types we understand; anything else falls back to "code"
+_DISPLAY_TYPES = {
+    "figure", "dataset", "transform", "diagnostic",
+    "metric", "text", "code", "hidden",
+}
+
+
+def split_directives(source: str) -> tuple[dict[str, str], str]:
+    """Pull the leading directive block off a code cell.
+
+    Two spellings, freely mixed: ``#| key: value`` and the shorthand
+    ``#(k) value`` (t/c/s/ss/i/d/g/o, or any full name). Returns
+    (directives, remaining_source). Directives may be preceded by blank
+    lines; the block ends at the first non-directive, non-blank line.
+
+    Continuation: ``#()`` extends the previous directive with a space (a
+    wrapped sentence), while repeating ``caption`` / ``title`` joins with
+    a newline / a space (a deliberate new line vs a long title). Other
+    repeated keys keep last-wins.
+    """
+    lines = source.splitlines()
+    directives: dict[str, str] = {}
+    last_key = ""
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not line.strip():
+            i += 1
+            continue
+        key: str | None = None
+        value = ""
+        m = _DIRECTIVE_RE.match(line)
+        if m:
+            key, value = m.group(1).lower(), m.group(2)
+        else:
+            m2 = _SHORT_RE.match(line)
+            if m2:
+                short = m2.group(1).lower()
+                value = m2.group(2)
+                key = _SHORT_KEYS.get(short, short)   # "" stays ""
+        if key is None:
+            break
+        if key == "":                       # `#()` — continue previous
+            if last_key and value:
+                directives[last_key] = (
+                    directives.get(last_key, "") + " " + value).strip()
+            i += 1
+            continue
+        if key in directives and key in ("caption", "title"):
+            joiner = "\n" if key == "caption" else " "
+            directives[key] = directives[key] + joiner + value
+        else:
+            directives[key] = value
+        last_key = key
+        i += 1
+    remaining = "\n".join(lines[i:]).strip("\n")
+    return directives, remaining

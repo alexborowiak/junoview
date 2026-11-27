@@ -1,0 +1,4780 @@
+/* 10-decks.js: every open notebook's cards, saved decks, drafts, undo and redo.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---------- registry: every open notebook's cards ----------
+     Refs are namespaced "stem::anchor" so one deck can mix cards from
+     every open tab; plain legacy anchors still resolve. */
+  var ITEMS={};        /* ns -> item {..., nb, ns} */
+  var SHELLITEMS={};   /* stem -> [ns, ...] in document order */
+  var nbPres=[];       /* presentations embedded in notebooks (namespaced) */
+  function nsKey(stem,anchor){return stem+'::'+anchor;}
+  function splitRef(ref){
+    var i=String(ref).indexOf('::');
+    return i<0?[null,String(ref)]:[String(ref).slice(0,i),String(ref).slice(i+2)];
+  }
+  /* ---------- Embedded snapshots: the deck's own copy of its cards ----
+     Saving writes each placed card's rendered body into the file
+     (`p.emb`, figures already data: URIs), so a deck opens with its
+     figures when the source notebook is not available. This store carries
+     those copies at runtime. The live notebook always wins (resolveRef
+     tries ITEMS first), so an open tab still drives its frames and the
+     embedded copy is the fallback. It is kept out of the pres object on
+     purpose: drafts are written to localStorage on every edit, and
+     megabytes of figures there would hit the quota and silently stop
+     autosave. IndexedDB holds them between sessions. */
+  var EMBED={};          /* ns -> {title,kind,html,code} */
+  var embItems={};       /* ns -> the virtual item resolveRef hands out */
+  var embSaveT=null;
+  /* the prepared-frame caches (see the invalidation note above
+     dropFrameCache). They are declared here, not beside their functions,
+     because embStore, which dropFrameCache serves, already runs during
+     eval via `var projectPres=...map(normPres)` when a saved deck carries
+     inline emb. Declared later they would be hoisted but unassigned, and
+     boot would die on Object.keys(undefined). Same trap 99-boot.js
+     documents. */
+  var frameNodeCache={};
+  var snapNodeCache=new Map();      /* snapshot html -> {part: node} */
+  var verNodeCache=new WeakMap();   /* version card -> {part: node} */
+  /* cardEl's memo, which dropFrameCache empties at once, so a closed or
+     reloaded notebook's cards are never held. Declared here for
+     frameNodeCache's reason: normPres stores copies at eval time through
+     embStore and dropFrameCache, and a hoisted `undefined` has no clear().
+     (What a placed figure shows is counted by deckViewGen, which
+     dropFrameCache bumps too.) */
+  var cardElMemo=new Map();
+  /* while Update runs, the tab it settled on for each notebook open in
+     more than one tab, held for the run: stem -> that tab's key, and what
+     Update says of each choice (updUsed; updFromSet in 35-arranging.js).
+     Empty at every other time, when nbTabOf asks the tabs. Declared here
+     for cardElMemo's reason. */
+  var updFrom={},updUsed=[];
+  /* the tabs whose file the last Update could not read (stem -> the
+     file's name), until a read of that tab succeeds. The Check pane's
+     Source freshness says "not read" for them, never "clear". */
+  var updUnread={};
+  /* the choice Update made for each source whose read then failed: stem ->
+     {to: the tab, u: what Update said of it}, held by nbTabOf while that
+     tab is in updUnread. Without it, once the run ends every other reader
+     (the badge, Source freshness, a figure's Refresh) would rank tabs
+     without the disk times Update used and compare the figures with the
+     tab Update had ranked older. */
+  var updHeld={};
+  /* Where what a figure is drawn from changed. deckViewGen (below) counts
+     every change to what a placed figure is drawn from; this records where
+     each one happened: one notebook (its stem: opened, reloaded, closed, a
+     note added), one card (its ref: a copy stored or put back, a link made
+     or cut) or everything. A slide strip row is redrawn only when one of
+     its figures may have changed (refViewGen, filmRefGens in
+     55-sections-and-strip.js). Declared here for cardElMemo's reason:
+     dropFrameCache runs at eval time. */
+  var viewGens={n:0,all:0,of:Object.create(null)};
+  /* ---- Saved decks' copies arrive after the page ----
+     The app page does not carry every saved deck's `emb` inline in its
+     boot JSON, which would be many megabytes parsed and copied before
+     anything could render. The server boots the decks lean and serves
+     their copies, each once, from /api/emb (server/state.py emb_payload);
+     APP.project.lazyEmb says there is something to fetch.
+
+     Rule: nothing reads or writes a copy before they are here. Every
+     reader goes through embKey, which calls embEnsure(): free once they
+     have arrived, and before that a same-origin synchronous fetch, so a
+     deck opened early renders, captures and saves as if the copies were
+     inline. The ordinary path is the idle fetch (embFetch, from the boot
+     sequence), and nothing waits for it. Only the boot itself is exempt
+     (embBootDone), because normPres runs over the lean decks there and
+     fetching then would defeat the purpose.
+
+     Order: a copy absorbed before they arrive (a notebook's own deck, a
+     file opened at boot) is weak and gives way to the project's, while
+     anything the user did since boot is fresher and stays. IndexedDB's
+     copies come after both. */
+  var embLazy=!!(APP.mode==='app'&&APP.project&&APP.project.lazyEmb);
+  var embLoaded=!embLazy;      /* the project's copies are in EMBED */
+  var embBootDone=false;       /* set by the boot sequence */
+  var embAsync=null,embFailedAt=0,embSyncN=0;
+  var embMissed=false;         /* a reader went without during the boot */
+  /* the clips on the slide on screen that have their bytes to play */
+  function embClipsShown(){
+    var s=(typeof pres!=='undefined'&&pres&&pres.slides)?pres.slides[cur]:null;
+    if(!s||typeof mediaStore!=='function') return 0;
+    var n=0,st=mediaStore();
+    (s.annots||[]).forEach(function(a){
+      if(a&&a.k==='video'&&a.vkey&&st[a.vkey]&&st[a.vkey].src) n++;});
+    if(s.narr&&s.narr.vkey&&st[s.narr.vkey]&&st[s.narr.vkey].src) n++;
+    return n;
+  }
+  var embWeak={};              /* keys absorbed before the project's */
+  /* what the project file is known to hold, per deck: {ref: copy} and
+     {vkey: 1}. Read off /api/emb, kept current by every embedded save,
+     and what the idle consolidation asks before re-sending a deck
+     (embNeedsSend). A name with no entry is one the file holds no
+     copies for -- a project with none, or a deck it has not seen. */
+  var embHeld={},embHeldClips={};
+  var embSettle=null,embSettled=new Promise(function(r){embSettle=r;});
+  if(embLoaded) embSettle(true);
+  /* the IndexedDB copies have been read back (or there were none): the
+     whole-store write in embSaveSoon waits for this, so a write made
+     before the read cannot replace the stored set with a smaller one */
+  var embIdbSettle=null,embIdbDone=new Promise(function(r){embIdbSettle=r;});
+  function embApply(j){
+    if(embLoaded) return;
+    var snaps=(j&&j.snaps)||[],clips=(j&&j.clips)||[];
+    ((j&&j.decks)||[]).forEach(function(d){
+      if(!d||!d.name) return;
+      var p={name:d.name,emb:{},media:{}},held={},heldC={};
+      Object.keys(d.emb||{}).forEach(function(r){
+        var s=snaps[d.emb[r]];
+        if(s&&typeof s.html==='string'&&s.html){p.emb[r]=s;held[r]=s;}
+      });
+      Object.keys(d.media||{}).forEach(function(k){
+        var c=clips[d.media[k]];
+        if(c&&typeof c.src==='string'&&c.src){p.media[k]=c;heldC[k]=1;}
+      });
+      embHeld[d.name]=held;embHeldClips[d.name]=heldC;
+      /* the key the eval-time absorb used: ITEMS was still empty then,
+         so a namespaced ref is itself and a plain one finds its
+         namespace among the copies absorbed before it */
+      Object.keys(p.emb).forEach(function(k){
+        var e=p.emb[k],key=embKeyRaw(k)||k;
+        if(EMBED[key]&&EMBED[key].html&&!embWeak[key]) return;
+        embPut(key,e);
+      });
+      if(typeof mediaAbsorb==='function') mediaAbsorb(p);
+    });
+    embLoaded=true;embWeak={};
+    embSettle(true);
+    embSaveSoon();
+  }
+  function embUrl(){
+    return '/api/emb?t='+encodeURIComponent(APP.token||'');
+  }
+  /* the idle fetch (the boot sequence schedules it) */
+  function embFetch(){
+    if(embLoaded) return Promise.resolve(true);
+    if(embAsync) return embAsync;
+    embAsync=APP.api('/api/emb').then(function(j){
+      var was=embLoaded,clips=embClipsShown();
+      embApply(j);
+      /* whatever was drawn before they came (only the boot itself can
+         draw a figure without asking; a clip's player never asks) is
+         drawn again from the kept copies -- and only that: a redraw
+         throws the caret out of a box being typed in, and the words
+         typed after it went nowhere. A box being typed in redraws
+         itself on its blur. */
+      if(!was&&(embMissed||embClipsShown()>clips)) embRedraw();
+      return true;
+    }).catch(function(){
+      if(embLoaded) return true;
+      embFailedAt=Date.now();embSettle(false);
+      return false;
+    }).then(function(ok){embAsync=null;return ok;});
+    return embAsync;
+  }
+  function embRedraw(){
+    if(typeof deckEl==='undefined'||!deckEl||deckEl.hidden
+       ||typeof refresh!=='function') return;
+    var ae=document.activeElement;
+    if(ae&&ae.isContentEditable&&deckEl.contains(ae)){
+      ae.addEventListener('blur',function(){setTimeout(embRedraw,0);},
+        {once:true});
+      return;
+    }
+    refresh();
+  }
+  /* the synchronous door, for a reader that cannot wait. Never during
+     the boot, and not again within five seconds of a failure. */
+  function embEnsure(){
+    if(embLoaded) return true;
+    if(!embBootDone){embMissed=true;return false;}
+    /* a reader refused here draws without its copies, so the idle
+       arrival has to redraw (embFetch) */
+    if(embFailedAt&&Date.now()-embFailedAt<5000){embMissed=true;return false;}
+    try{
+      var x=new XMLHttpRequest();
+      x.open('GET',embUrl(),false);
+      x.send(null);
+      if(x.status!==200) throw new Error('HTTP '+x.status);
+      embSyncN++;
+      embApply(JSON.parse(x.responseText));
+      return true;
+    }catch(e){
+      embFailedAt=Date.now();embSettle(false);embMissed=true;
+      return false;
+    }
+  }
+  function embKey(ref){
+    if(!embLoaded) embEnsure();
+    return embKeyRaw(ref);
+  }
+  function embKeyRaw(ref){
+    if(!ref) return null;
+    if(EMBED[ref]) return ref;
+    /* plain legacy anchor: find it under any namespace, like resolveRef */
+    if(String(ref).indexOf('::')>=0) return null;
+    var suf='::'+ref,ks=Object.keys(EMBED);
+    for(var i=0;i<ks.length;i++)
+      if(ks[i].slice(-suf.length)===suf) return ks[i];
+    return null;
+  }
+  function embFor(ref){var k=embKey(ref);return k?EMBED[k]:null;}
+  function embItem(ref){
+    var k=embKey(ref); if(!k) return null;
+    if(!embItems[k]){
+      var e=EMBED[k],pr=splitRef(k);
+      embItems[k]={title:e.title||'',kind:e.kind||'note',
+        hasCode:!!e.code,nb:pr[0]||'',anchor:pr[1],ns:k,emb:true};
+    }
+    return embItems[k];
+  }
+  /* ---- A kept copy runs nothing ----
+     A card's kept copy is HTML from a file that may be anybody's: an <img
+     onerror>, a javascript: link or a frame's srcdoc could run in this
+     page. So every kept copy (a frame's body and code, a locked version,
+     the picture before a refresh, a collected cell's caption) is read
+     through here, into a document of its own that runs and fetches
+     nothing, with what would run taken out before any node reaches the
+     page. What goes is what outputs.py _inert takes out of stored HTML:
+     event handlers, javascript: addresses, scripts, embeds (a PDF or a
+     picture held in the copy stays), and form handlers (a form's fields
+     and buttons stay). One thing stays that goes there: a frame, which is
+     how a Folium map or a widget is drawn. A frame that could be this
+     page's own origin (a srcdoc, a page beside this one) is sealed off
+     from it, scripts and all, as an HTML box is (53d). A copy's scripts
+     are never run again on a slide (SemActivate draws Plotly's specs
+     there and nothing else). Every regex is written where it is used,
+     because a copy can be read while the script is still being evaluated
+     (normPres). */
+  function keptAttr(tag,name,v){
+    if(/^(on|shadowroot|form(action)?$)/i.test(name)) return false;
+    if(name==='data-plotly') return true;        /* its spec, read as JSON */
+    /* a picture's bytes, not searched to their end */
+    if(v.length>400&&tag!=='use'&&/^(src|href|xlink:href|poster|data-jvsrc)$/i.test(name)
+       &&/^data:image\//i.test(v)) return true;
+    if(v.indexOf(':')>=0&&/j[\x00-\x20]*a[\x00-\x20]*v[\x00-\x20]*a[\x00-\x20]*s[\x00-\x20]*c[\x00-\x20]*r[\x00-\x20]*i[\x00-\x20]*p[\x00-\x20]*t[\x00-\x20]*:|v[\x00-\x20]*b[\x00-\x20]*s[\x00-\x20]*c[\x00-\x20]*r[\x00-\x20]*i[\x00-\x20]*p[\x00-\x20]*t[\x00-\x20]*:/i
+       .test(v)) return false;
+    return !(tag==='use'&&/(^|:)href$/i.test(name)&&!/^\s*#/.test(v));
+  }
+  /* may an element stay: 1, its content in its place: 0, neither: -1 */
+  function keptTag(tag,attr){
+    if(/^(script|noscript|xmp|noembed|noframes)$/.test(tag)) return -1;
+    if(tag==='meta') return attr('http-equiv')==null?1:0;
+    if(tag==='embed'||tag==='object'){
+      var v=[attr('src'),attr('data')].filter(function(x){return x!=null;});
+      return v.length&&v.every(function(x){
+        return /^data:(application\/pdf|image\/(png|jpe?g|gif|webp))[;,]/i
+          .test(x);})?1:0;
+    }
+    return /^(frame|frameset|applet|portal|fencedframe|base|form|plaintext)$/
+      .test(tag)?0:1;
+  }
+  /* does a frame's page belong to another site (and so not to this one) */
+  function keptFrameAway(src,here){
+    var u=null;
+    try{u=new URL(src,here.href);}catch(e){return false;}
+    return /^https?:$/.test(u.protocol)&&u.origin!==here.origin;
+  }
+  function keptFrame(f){
+    var on=f.getAttribute('onload')||'',h=f.getAttribute('data-html');
+    /* Folium before 0.13 wrote its map into its frame from an onload */
+    if(h&&f.getAttribute('srcdoc')==null&&/contentDocument/.test(on))
+      try{
+        f.setAttribute('srcdoc',/atob/.test(on)?new TextDecoder().decode(
+          Uint8Array.from(atob(h),function(c){return c.charCodeAt(0);}))
+          :decodeURIComponent(h));
+        f.removeAttribute('data-html');
+      }catch(e){}
+    if(f.getAttribute('srcdoc')!=null
+       ||!keptFrameAway(f.getAttribute('src')||'',location))
+      f.setAttribute('sandbox','allow-scripts');
+  }
+  function keptClean(root){
+    /* ask the element itself, not what answers for it: a form with a
+       field called `attributes` (or parentNode, or getAttribute) hands
+       that field over in their place. And a name the page's own document
+       answers to is no name in a copy: <img name=querySelector> would
+       take it from the app */
+    var E=Element.prototype,N=Node.prototype;
+    function getter(o,k){
+      var f=Object.getOwnPropertyDescriptor(o,k).get;
+      return function(n){return f.call(n);};
+    }
+    var localName=getter(E,'localName'),ns=getter(E,'namespaceURI'),
+      parent=getter(N,'parentNode'),first=getter(N,'firstChild'),
+      firstEl=getter(E,'firstElementChild');
+    [].forEach.call(root.querySelectorAll('*'),function(n){
+      var tag=String(localName(n)||'').toLowerCase(),p=parent(n),c;
+      var ok=keptTag(tag,function(k){return E.getAttribute.call(n,k);});
+      if(ok<1&&p){
+        while(!ok&&(c=first(n))) N.insertBefore.call(p,c,n);
+        N.removeChild.call(p,n);
+        return;
+      }
+      if(tag==='iframe') keptFrame(n);
+      E.getAttributeNames.call(n).forEach(function(k){
+        var v=E.getAttribute.call(n,k);
+        /* (a sealed frame's page is its own affair) */
+        if(tag==='iframe'&&/^(srcdoc|data-html)$/.test(k)) return;
+        if(!keptAttr(tag,k,v)||(/^(name|id)$/i.test(k)
+           &&(v in document||v in HTMLFormElement.prototype)))
+          E.removeAttribute.call(n,k);
+      });
+      if(tag==='template'&&n.content) keptClean(n.content);
+      /* text to one reader and markup to another, where the copy is
+         written out again (a saved file, an export): said one way */
+      if(ns(n)!=='http://www.w3.org/1999/xhtml'&&firstEl(n)
+         &&/^(style|title|textarea|iframe)$/.test(tag))
+        n.textContent=n.textContent;
+      if(tag==='style'&&n.textContent.indexOf('<')>=0)
+        n.textContent=n.textContent.replace(/<!-{2}|-->|<!\[CDATA\[|\]\]>/g,'')
+          .replace(/</g,'\\3c ');
+    });
+    return root;
+  }
+  /* a kept copy's HTML as nodes that run nothing, in a <body> of their own */
+  function keptBody(html){
+    return keptClean(new DOMParser().parseFromString(
+      '<!doctype html><body>'+String(html||''),'text/html').body);
+  }
+  /* ...its one element */
+  function keptNode(html){return keptBody(html).firstElementChild;}
+  /* what a copy looks like as it is shown, when that may differ from how
+     it is written: the notebook's card has its scripts, and a copy saved
+     since has not (sameCardHtml) */
+  function keptText(html){
+    if(!/<(script|noscript|xmp|no(embed|frames)|i?frame|object|embed|applet|meta|base|form|style|template)\b|[\s"'\/](on\w+|form(action)?)\s*=|javascript/i
+       .test(html)) return html;
+    var n=keptNode(html);
+    return n?n.outerHTML:'';
+  }
+  /* the parsed body node, cached — cellFacets asks often */
+  function embBody(ref){
+    var e=embFor(ref); if(!e||!e.html) return null;
+    if(!e._node) e._node=keptNode(e.html);
+    return e._node;
+  }
+  /* What the refresh is about to destroy, kept for one step. This store
+     has one slot per ref and no history, and nothing else in the deck can
+     put a figure back: histState (the undo snapshot) does not carry
+     EMBED, so Ctrl+Z cannot recover one. A resync changes nothing inside
+     `pres`, so histPush's `st===histSnap` early return pushes no undo
+     entry, and Ctrl+Z would rewind whatever slide edit came before. The
+     version timeline is refs-only for the same reason. So the copy is
+     kept one step deep, in memory, per ref. It is not a history: it
+     undoes the click just made. */
+  var EMBPREV={};
+  function embStore(key,e){
+    delete embWeak[key];   /* written on purpose: fresher than the file's */
+    /* the same copy again is not a new copy. Every embedded save
+       re-stores what it just read, and a store that discarded the parsed
+       body, the virtual item and every frame built from it would make the
+       first slide change after each save re-parse and re-decode its
+       figures. Same four fields, same entry: keep it. */
+    var was=EMBED[key];
+    if(was&&was.html===String(e.html||'')
+       &&was.code===(typeof e.code==='string'?e.code:'')
+       &&was.title===String(e.title||'')&&was.kind===String(e.kind||''))
+      return;
+    /* a write that changes nothing is not a step to undo: embedAssets
+       re-stores what it just read on every deliberate save, and each of
+       those would otherwise overwrite the one slot that holds the copy
+       a real refresh replaced */
+    if(EMBED[key]&&EMBED[key].html
+       &&!sameCardHtml(EMBED[key].html,String(e.html||'')))
+      EMBPREV[key]={title:EMBED[key].title,kind:EMBED[key].kind,
+        html:EMBED[key].html,code:EMBED[key].code||''};
+    embPut(key,e);
+  }
+  /* the store itself, with no step to undo: what embStore does after its
+     EMBPREV bookkeeping, and how the project's copies take the place of a
+     weak one (embApply) */
+  function embPut(key,e){
+    delete embWeak[key];
+    EMBED[key]={title:String(e.title||''),kind:String(e.kind||''),
+      html:String(e.html||''),code:typeof e.code==='string'?e.code:''};
+    delete embItems[key];
+    /* invalidation point 3 (see frameNodeCache): a frame rendered from
+       the OLD embedded copy of this ref must rebuild from the new one */
+    dropFrameCache(key);
+  }
+  /* the other half: put back what the named refs replaced. Returns
+     {n, unlinked}: how many actually had something to go back to (so a
+     caller can say nothing rather than claim a restore it did not make),
+     and how many stopped being live links on the way.
+
+     The unlinking is deliberate. "Put it back" is a promise about what is
+     seen, and a live link renders from the notebook, so restoring the
+     snapshot under one would change the store and nothing on screen while
+     the toast said it worked. Undo and "always show the notebook's current
+     version" conflict; the click just made is the more explicit, and the
+     caller says so. */
+  function embRestore(keys){
+    var n=0,unlinked=0;
+    (keys||Object.keys(EMBPREV)).forEach(function(k){
+      var p=EMBPREV[k]; if(!p||!p.html) return;
+      delete embWeak[k];
+      EMBED[k]={title:p.title,kind:p.kind,html:p.html,code:p.code||''};
+      delete embItems[k];
+      if(refIsLive(k)){setRefLive(k,0);unlinked++;}
+      dropFrameCache(k);
+      delete EMBPREV[k];
+      n++;
+    });
+    if(n){
+      embSaveSoon();
+      var l=stage.querySelector('.annot-layer');
+      if(l&&pres.slides[cur]) renderAnnots(l,pres.slides[cur]);
+      markDirty();
+    }
+    return {n:n,unlinked:unlinked};
+  }
+  function embSaveSoon(){
+    clearTimeout(embSaveT);
+    embSaveT=setTimeout(function(){
+      /* the whole store replaces the stored one, so it waits until the
+         stored one has been read back into it (embRehydrate) -- and,
+         through that, until the project's copies are in too */
+      embIdbDone.then(function(){
+        /* plain copies only — the cached _node is a DOM element and
+           would make the structured clone throw */
+        var plain={};
+        Object.keys(EMBED).forEach(function(k){
+          var e=EMBED[k];
+          plain[k]={title:e.title,kind:e.kind,html:e.html,code:e.code||''};
+        });
+        idbPut('emb:'+SCOPE,plain).catch(function(){});
+      });
+    },1000);
+  }
+  function resolveRef(ref){
+    if(!ref) return null;
+    if(ITEMS[ref]) return ITEMS[ref];
+    if(String(ref).indexOf('::')>=0) return embItem(ref);
+    for(var s=0;s<APP.order.length;s++){
+      var k=nsKey(APP.order[s],ref);
+      if(ITEMS[k]) return ITEMS[k];
+    }
+    return embItem(ref);
+  }
+  function normRef(ref){
+    if(!ref) return null;
+    var it=resolveRef(ref);
+    return it?it.ns:String(ref);
+  }
+  /* normPres runs while projectPres is initialised, before the style
+     registry fragment's var initialisers. Keep the built-in ids here so
+     a saved deck with custom types can be normalised without reaching an
+     as-yet undefined BUILTIN_STYLE_IDS (and keep one canonical list). */
+  var BUILTIN_STYLE_IDS=[
+    'title','subtitle','h1','h2','h3','body','small','caption'];
+  function normPres(p,stem){
+    /* deep-copy a presentation, namespacing plain anchors (against
+       `stem` when it came from one notebook, else best-effort);
+       folder, title-slide text and free annotations ride along.
+       Legacy grid-pane slides convert to preset cell-frame layouts. */
+    /* A custom view has no slides to normalise — and it must keep kind /
+       nb / style / view or it comes back as a plain deck and clicking its
+       row opens the slide editor instead (that was the bug where a custom
+       view "took you to the presentation below it"). */
+    /* a collection is cells and notes, not slides (64-collections) */
+    if(p&&p.kind==='collection') return colNorm(p,stem);
+    /* a binder names presentations and has no slides of its own
+       (57d-binders.js; typeof because a test lifts this alone) */
+    if(p&&p.kind==='binder'&&typeof binderNorm==='function')
+      return binderNorm(p);
+    if(p&&p.kind==='view'){
+      var v={name:String(p.name||'view'),kind:'view',slides:[],
+        nb:typeof p.nb==='string'?p.nb:'',
+        style:p.style?deep(p.style):{},
+        view:p.view?deep(p.view):{}};
+      if(typeof p.folder==='string'&&p.folder) v.folder=p.folder;
+      return v;
+    }
+    function ns(a){
+      if(!a) return null;
+      if(String(a).indexOf('::')>=0) return a;
+      return stem?nsKey(stem,a):(normRef(a)||a);
+    }
+    /* a length in seconds or minutes: a number above zero, and not the
+       Infinity JSON.parse makes of 1e999 (presentations.py _above_zero).
+       A talk of Infinity minutes is written as null */
+    function len(v){v=+v;return v>0&&isFinite(v)?v:0;}
+    var out={name:String(p.name||'presentation'),
+      slides:(p.slides||[]).map(function(s){
+        var o={layout:s.layout,
+          panes:(s.panes||[]).map(ns)};
+        /* Applying a template turns the old pane skeleton into free
+           annotations (`layout: blank`). `lay` is the template id the
+           gallery needs to keep its applied card selected after reload. */
+        if(typeof s.lay==='string'&&s.lay) o.lay=s.lay;
+        /* the name given to a version. It must be carried here, or it
+           survives until the next load and then becomes "empty slide"
+           again */
+        if(typeof s.label==='string'&&s.label) o.label=s.label;
+        /* the slide's label, the names a \ref finds it by */
+        if(typeof s.lbl==='string'&&s.lbl) o.lbl=s.lbl;
+        /* this slide's own page size */
+        if(typeof s.page==='string'&&s.page) o.page=s.page;
+        /* which section this slide sits in. The order of the sections is
+           not stored: it is read back off the slide list, so reordering
+           slides can never desynchronise it */
+        if(typeof s.sec==='string'&&s.sec) o.sec=s.sec;
+        /* the part this slide was copied from: the section it came in
+           with, whose link names the presentation */
+        if(typeof s.lk==='string'&&s.lk) o.lk=s.lk;
+        /* the collection box this slide shows (an item's id), and what its
+           speaker notes last took from the box's linked items (a hash), so
+           Update can tell the user's own notes from its own */
+        if(typeof s.ci==='string'&&s.ci) o.ci=s.ci;
+        if(typeof s.cs==='string'&&s.cs) o.cs=s.cs;
+        /* ...and the parts of its box it was given ('' for none: that is
+           an answer too), so a part you deleted is not put back */
+        if(typeof s.cp==='string'&&o.ci) o.cp=s.cp;
+        /* optional, and which named cuts this slide is in. Membership
+           lives on the slide so it survives every splice and drag, as
+           s.sec does above. */
+        if(s.opt) o.opt=1;
+        /* hidden: in the deck, never played (PowerPoint's Hide Slide). Not
+           the same as optional, which plays unless running late. */
+        if(s.hide) o.hide=1;
+        /* which version group this slide belongs to: the first of a
+           contiguous run is the main, so nothing else is stored */
+        if(typeof s.alt==='string'&&s.alt) o.alt=s.alt;
+        /* how this slide arrives. Per slide, because a deck-wide setting
+           cannot say "this one flies in from the last". '' is a valid
+           answer: Cut inside a section that fades is stored as '', so a
+           truthiness test would drop it on every reload and the slide
+           would fade again. */
+        if(typeof s.trans==='string') o.trans=s.trans;
+        /* how long it takes, in seconds; absent is its kind's own */
+        if(len(s.tdur)) o.tdur=len(s.tdur);
+        /* adv: seconds before it moves on by itself. advb: seconds
+           between its clicks, which also happen by themselves. A mouse
+           press does not move it on. */
+        if(advSec(s.adv)) o.adv=advSec(s.adv);
+        if(advSec(s.advb)) o.advb=advSec(s.advb);
+        if(s.advc) o.advc=1;
+        if(Array.isArray(s.cuts)&&s.cuts.length)
+          o.cuts=s.cuts.filter(function(c){
+            return typeof c==='string'&&c;});
+        /* per-slide look and pane organisation. A field not listed here
+           is lost on the next load */
+        if(typeof s.bg==='string'&&s.bg) o.bg=s.bg;
+        if(s.bgp&&fpNorm(s.bgp)) o.bgp=fpNorm(s.bgp);
+        /* speaker notes and the per-slide time goal: the user's, never
+           drawn on the page, and lost on every reload unless listed
+           here */
+        if(typeof s.notes==='string'&&s.notes) o.notes=s.notes;
+        /* comments, pinned to the slide or an object: the working deck's,
+           like the notes, and never drawn in the talk */
+        if(Array.isArray(s.comments)){
+          var cms=s.comments.filter(function(c){
+            return c&&typeof c==='object'&&typeof c.text==='string'
+              &&c.text;}).map(deep);
+          if(cms.length) o.comments=cms;
+        }
+        if(typeof s.goal==='number'&&len(s.goal)) o.goal=s.goal;
+        /* the slide's recorded narration: a reference into the media
+           store, the bytes riding in p.media like a clip's */
+        if(s.narr&&typeof s.narr==='object'&&typeof s.narr.vkey==='string'
+           &&s.narr.vkey){
+          o.narr={vkey:s.narr.vkey};
+          if(len(s.narr.dur)) o.narr.dur=len(s.narr.dur);
+          /* the clicks it was recorded with, [seconds, clicks shown] (an
+             empty list is kept, since it still means "moves on when the
+             voice ends"), and the clicks shown at its start */
+          if(Array.isArray(s.narr.clk))
+            o.narr.clk=s.narr.clk.filter(function(c){
+              return Array.isArray(c)&&typeof c[0]==='number'&&c[0]>=0
+                &&isFinite(c[0])&&typeof c[1]==='number'&&c[1]>=0
+                &&isFinite(c[1]);
+            }).map(function(c){return [c[0],Math.floor(c[1])];});
+          if(typeof s.narr.n0==='number'&&s.narr.n0>=1&&len(s.narr.n0))
+            o.narr.n0=Math.floor(s.narr.n0);
+        }
+        /* the slide's durable name. Minted on first rehearsal, it is what
+           lets a run made on Tuesday be compared with one made on Friday
+           after the deck was reordered. The times are not here on
+           purpose: they live beside the deck, because a rehearsal is not
+           a property of the document. */
+        if(typeof s.sid==='string'&&s.sid) o.sid=s.sid;
+        if(s.border) o.border=deep(s.border);
+        if(s.grpmeta) o.grpmeta=deep(s.grpmeta);
+        /* which master this slide wears: a look it inherits live
+           (background and furniture), resolved at render time, never
+           stamped. Absent means none, so decks saved before masters
+           existed need no migration. */
+        if(typeof s.mast==='string'&&s.mast) o.mast=s.mast;
+        /* the authored reading order: oids, first to last. Absent means
+           automatic (top-to-bottom, left-to-right). Unlisted here it is
+           lost on the next load. */
+        if(Array.isArray(s.rord)&&s.rord.length){
+          var ro=s.rord.filter(function(x){
+            return typeof x==='string'&&x;});
+          if(ro.length) o.rord=ro;
+        }
+        if(s.layout==='title'){
+          o.title=String(s.title||'');o.sub=String(s.sub||'');
+          if(s.tprops) o.tprops=deep(s.tprops);
+          if(s.sprops) o.sprops=deep(s.sprops);
+        }
+        if(Array.isArray(s.annots)&&s.annots.length)
+          o.annots=deep(s.annots);
+        (o.annots||[]).forEach(function(a){
+          if(a.k==='cell'&&a.ref) a.ref=ns(a.ref);
+          /* a flip book's frames hold the same kind of ref, one per
+             frame. Missing this line is not a subtle bug: the deck
+             reloads with every frame blank. */
+          if(a.k==='flip'&&Array.isArray(a.frames))
+            a.frames.forEach(function(f){
+              if(f&&f.ref) f.ref=ns(f.ref);});
+          if(a.fp||a.fps) fpTidy(a);
+          if(a.k==='text'&&a.maths) eqTidy(a);
+        });
+        /* steps hidden in the code trace (namespaced refs) */
+        if(Array.isArray(s.hidden)&&s.hidden.length)
+          o.hidden=s.hidden.map(ns).filter(Boolean);
+        /* legacy pane layouts -> cell frames at the preset rects */
+        if(o.layout!=='title'){
+          if(PRESETS[o.layout]){
+            var rects=PRESETS[o.layout];
+            o.annots=o.annots||[];
+            for(var i=0;i<rects.length;i++){
+              o.annots.push({k:'cell',x:rects[i][0],y:rects[i][1],
+                w:rects[i][2],h:rects[i][3],
+                ref:o.panes[i]||null});
+            }
+          }
+          o.layout='blank';
+        }
+        o.panes=[];
+        return o;
+      })};
+    if(typeof p.folder==='string'&&p.folder) out.folder=p.folder;
+    /* the collection this deck was made from, or made into. Each slide
+       names its box (s.ci); the objects showing it (a.ci) ride in the
+       slides' annots. */
+    if(p.col&&typeof p.col==='object'&&typeof p.col.name==='string'
+       &&p.col.name){
+      out.col={name:p.col.name};
+      if(/^(slides|notes|none)$/.test(p.col.under||''))
+        out.col.under=p.col.under;
+      /* ...and what it last took, so a reload can still say "changed",
+         and the boxes it has seen, so one left out is not "new" */
+      if(typeof p.col.sig==='string'&&p.col.sig) out.col.sig=p.col.sig;
+      if(Array.isArray(p.col.known))
+        out.col.known=p.col.known.filter(function(x){
+          return typeof x==='string'&&x;});
+    }
+    if(p.showNums) out.showNums=1;   /* keep the slide-numbers preference */
+    if(p.tapzoom) out.tapzoom=1;     /* tap-to-enlarge, same rule */
+    /* the code trail under the slide, switched off. Same truthy -> 1
+       storage as the two flags above; it is a suppression rather than an
+       opt-in so an old deck keeps the trail it had. */
+    if(p.hideTrace) out.hideTrace=1;
+    /* the code boxes run on their own, sharing no variables; absent, they
+       share them (Code > Share variables) */
+    if(p.cbIso) out.cbIso=1;
+    /* the code boxes can be typed in while presenting */
+    if(p.cbLive) out.cbLive=1;
+    /* runnable code has its Run button in the show */
+    if(p.cbShowRun) out.cbShowRun=1;
+    /* no Run button down the side of runnable code */
+    if(p.cbBtnOff) out.cbBtnOff=1;
+    /* Run on the output's top left instead */
+    if(p.cbBtnOut) out.cbBtnOut=1;
+    /* the folder Python reads: its name and the id the browser keeps the
+       link under, never its files */
+    if(p.cbDir&&typeof p.cbDir==='object'&&typeof p.cbDir.id==='string'
+      &&p.cbDir.id)
+      out.cbDir={id:p.cbDir.id,name:String(p.cbDir.name||'')};
+    /* the presentation's scripts: each a named file and its source, and
+       whether it runs at start; what a run said is never kept */
+    if(Array.isArray(p.scripts)){
+      var scs=p.scripts.filter(function(x){
+        return x&&typeof x==='object'&&typeof x.id==='string'&&x.id
+          &&typeof x.name==='string'&&x.name;}).map(function(x){
+        var o={id:x.id,name:x.name,text:String(x.text||'')};
+        if(x.init) o.init=1;
+        return o;
+      });
+      if(scs.length) out.scripts=scs;
+    }
+    if(typeof p.page==='string'&&p.page) out.page=p.page;  /* page preset */
+    /* A logbook or a starboard is a deck that edits as a document of
+       running text (57h) or as an endless board (57i); 57g-kinds.js says
+       which. Its running text (`flow`, words like a text box's), its
+       margins in mm (`lbm`), a board's starting point (`sbv`, in its
+       frame's percent) and the documents grouped with it (`group`, by
+       name) ride with it. */
+    if(p.kind==='logbook'||p.kind==='starboard') out.kind=p.kind;
+    /* a notes page (59-notes.js): its notes and its labels */
+    if(p.kind==='notes'){
+      out.kind='notes';
+      if(typeof jnNormCards==='function') jnNormCards(p,out);
+      if(!out.slides.length) out.slides.push(emptySlide());
+    }
+    if(p.flow&&typeof p.flow==='object'){
+      var fl={k:'text',text:String(p.flow.text||'')};
+      if(typeof p.flow.html==='string'&&p.flow.html) fl.html=p.flow.html;
+      out.flow=fl;
+    }
+    /* each further section's own running text, by section id */
+    if(p.flows&&typeof p.flows==='object'&&!Array.isArray(p.flows)){
+      var fls={};
+      Object.keys(p.flows).forEach(function(id){
+        var f=p.flows[id];
+        if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)||!f||typeof f!=='object') return;
+        var o={k:'text',text:String(f.text||'')};
+        if(typeof f.html==='string'&&f.html) o.html=f.html;
+        fls[id]=o;
+      });
+      if(Object.keys(fls).length) out.flows=fls;
+    }
+    /* how its equations are numbered */
+    var eqn=typeof eqnoNorm==='function'?eqnoNorm(p.eqno):null;
+    if(eqn) out.eqno=eqn;
+    if(p.lbtrack) out.lbtrack=1;   /* changes are tracked */
+    if(p.lbhn) out.lbhn=1;   /* its headings are numbered */
+    /* its page numbers, by section */
+    var lpn=typeof lbPnNorm==='function'?lbPnNorm(p.lbpn):null;
+    if(lpn) out.lbpn=lpn;
+    if(p.lbeo) out.lbeo=1;   /* odd and even pages' headers */
+    /* its words hyphenated, and its language */
+    if(p.lbhy) out.lbhy=1;
+    /* its line numbers */
+    var lln=typeof lbLnNorm==='function'?lbLnNorm(p.lbln):null;
+    if(lln) out.lbln=lln;
+    var lang=typeof lbLangOk==='function'?lbLangOk(p.lblang):'';
+    if(lang) out.lblang=lang;
+    /* the versions of a logbook's pages, by the group id their paragraphs
+       carry */
+    if(p.lbver&&typeof p.lbver==='object'&&!Array.isArray(p.lbver)){
+      var lv={};
+      Object.keys(p.lbver).forEach(function(id){
+        var g=p.lbver[id];
+        if(!/^[A-Za-z0-9_-]{1,24}$/.test(id)||!g||!Array.isArray(g.v)||g.v.length<2) return;
+        var vs=g.v.filter(function(v){return v&&typeof v==='object';}).map(function(v){
+          return {name:String(v.name||'Version').slice(0,60),html:String(v.html||'')};});
+        if(vs.length<2) return;
+        var on=Math.max(0,Math.min(vs.length-1,(+g.on)|0));
+        lv[id]={on:on,v:vs};
+      });
+      if(Object.keys(lv).length) out.lbver=lv;
+    }
+    /* a logbook's footnotes, by the id their mark names */
+    if(p.lbfn&&typeof p.lbfn==='object'&&!Array.isArray(p.lbfn)){
+      var fns={};
+      Object.keys(p.lbfn).forEach(function(id){
+        var f=p.lbfn[id];
+        if(/^[A-Za-z0-9_-]{1,40}$/.test(id)&&f&&typeof f==='object')
+          fns[id]={t:String(f.t||'')};
+      });
+      if(Object.keys(fns).length) out.lbfn=fns;
+    }
+    if(p.lbm&&typeof p.lbm==='object'){
+      var lm={};
+      ['t','r','b','l'].forEach(function(k){
+        var v=p.lbm[k]==null?NaN:+p.lbm[k];   /* null is not 0 */
+        if(isFinite(v)&&v>=0&&v<=200) lm[k]=Math.round(v*100)/100;});
+      if(Object.keys(lm).length===4) out.lbm=lm;
+    }
+    if(p.sbv&&typeof p.sbv==='object'&&p.sbv.x!=null&&isFinite(+p.sbv.x)
+       &&p.sbv.y!=null&&isFinite(+p.sbv.y)&&len(p.sbv.w))
+      out.sbv={x:+p.sbv.x,y:+p.sbv.y,w:+p.sbv.w};
+    /* its look: the grid and the star (57i) */
+    var sbl=p.sbl&&typeof sbNormLook==='function'?sbNormLook(p.sbl):null;
+    if(sbl) out.sbl=sbl;
+    if(Array.isArray(p.group)){
+      var gp=p.group.filter(function(g,i,a){
+        return typeof g==='string'&&g&&a.indexOf(g)===i;});
+      if(gp.length) out.group=gp;
+    }
+    /* the page background survives every load path: normPres dropping it
+       would turn saved white posters navy again. It survives as
+       tokens.c.page, below, after the tokens object itself has been
+       copied in. */
+    /* trim marks are a print decision and must be carried across loads */
+    if(p.cropMarks) out.cropMarks=1;
+    if(typeof p.talkMins==='number'&&len(p.talkMins)) out.talkMins=p.talkMins;
+    /* the show runs by itself, round and round */
+    if(p.auto&&advAutoNorm(p.auto)) out.auto=advAutoNorm(p.auto);
+    /* the name of a talk's own slides, when not the talk's */
+    if(typeof p.ownName==='string'&&p.ownName) out.ownName=p.ownName;
+    if(typeof p.notes==='string'&&p.notes) out.notes=p.notes;
+    if(Array.isArray(p.pad)&&p.pad.length)
+      out.pad=deep(p.pad);
+    /* the text types this deck invented. Filtered on the way in: an entry
+       with no id is unusable, and one claiming a built-in id would
+       silently redefine Heading 1 for everybody who opened the file.
+       It cannot ride the ['wmark','head','foot','styles'] loop below —
+       that loop takes objects and this is a list. */
+    /* the slide layouts this deck designed. Filtered like types: an entry
+       with no id or no slot list is unusable, and one claiming a built-in
+       id would redefine "Title" for everyone who opened the file. */
+    if(Array.isArray(p.layouts)&&p.layouts.length){
+      var lys=[];
+      p.layouts.forEach(function(l){
+        if(!l||typeof l!=='object'||!l.id) return;
+        if(!Array.isArray(l.items)) return;
+        if(LAYOUTBYID&&LAYOUTBYID[l.id]) return;
+        lys.push(deep(l));
+      });
+      if(lys.length) out.layouts=lys;
+    }
+    if(Array.isArray(p.types)&&p.types.length){
+      var tps=[];
+      p.types.forEach(function(t){
+        if(!t||typeof t!=='object'||!t.id) return;
+        if(BUILTIN_STYLE_IDS.indexOf(t.id)>=0) return;
+        tps.push(deep(t));
+      });
+      if(tps.length) out.types=tps;
+    }
+    /* the section names, filtered to ids a slide actually uses. A blind
+       deep copy (as the wmark/head/foot/styles line does) would hoard
+       entries for sections that no longer have a slide, and the key would
+       never empty again. Dropping it when it does empty keeps a deck that
+       never used sections serialising as before. */
+    if(p.sections&&typeof p.sections==='object'){
+      var used={},keep={},anySec=false;
+      out.slides.forEach(function(s2){if(s2.sec) used[s2.sec]=1;});
+      Object.keys(p.sections).forEach(function(k){
+        if(!used[k]) return;
+        var d=p.sections[k]; if(!d) return;
+        keep[k]={name:String(d.name||'Untitled section')};
+        if(d.fold) keep[k].fold=1;
+        /* a section's default arrival, which makes section transitions
+           real */
+        if(typeof d.trans==='string'&&d.trans) keep[k].trans=d.trans;
+        /* a section's own colour, when the author chose one */
+        if(/^#[0-9a-f]{6}$/i.test(d.color||'')) keep[k].color=d.color;
+        /* the presentation this section shows, when it is a part */
+        if(d.link&&typeof d.link==='object'&&typeof d.link.deck==='string'
+           &&d.link.deck){
+          keep[k].link={deck:d.link.deck,sig:String(d.link.sig||''),
+            at:len(d.link.at)};
+          /* its slides edited here, and written back there */
+          if(d.link.edit) keep[k].link.edit=1;
+        }
+        anySec=true;
+      });
+      if(anySec) out.sections=keep;
+    }
+    /* deck-level furniture, same rule as the page background: if it is
+       forgotten on load, a saved deck loses its footer. `tokens` joins
+       them: an item that references '@accent' in a deck that has
+       forgotten what accent means renders the fallback, a silent
+       failure. */
+    /* `guides` joins them. normPres rebuilds `out` field by field, so a
+       deck-level key it does not name does not survive. Guides were named
+       in histRestore's key list but not here: a guide would survive Ctrl+Z
+       and the localStorage draft, then vanish when the deck was re-opened
+       from the saved copy, the project file or a loaded JSON. */
+    /* `bib` (the deck's own bibliography) and `cite` (how it cites) join
+       the list, and `slot`: which type a layout's slot actually gets, so a
+       variation the user chose survives into the next new slide. Keep this
+       a clean array literal: the schema parity test reads these names
+       straight out of it to learn what normPres keeps, and a comment
+       between the brackets hides them from it. */
+    ['wmark','head','foot','styles','tokens',
+     'components','cuts','guides','masters','bib','bibg','cite','slot','scale']
+      .forEach(function(k){
+      if(p[k]&&typeof p[k]==='object') out[k]=deep(p[k]);
+    });
+    if(typeof lbEvenNorm==='function'){lbEvenNorm(out.head);lbEvenNorm(out.foot);}
+    /* the deck's word and paragraph styles */
+    if(p.tstyles&&typeof p.tstyles==='object') out.tstyles=deep(p.tstyles);
+    /* presenting: the way into each presentation in it */
+    if(p.xfer&&typeof p.xfer==='object'){
+      var xf={};
+      var xt=transCross(p.xfer.tr);           /* its direction too */
+      if(xt) xf.tr=xt;
+      if(p.xfer.card) xf.card=1;
+      if(xf.tr||xf.card) out.xfer=xf;
+    }
+    /* each presentation's name on its slides, and its numbers */
+    if(p.pzMark&&typeof p.pzMark==='object'){
+      var pm={};
+      if(['bl','br','tl','tr'].indexOf(p.pzMark.at)>=0) pm.at=p.pzMark.at;
+      if(p.pzMark.renum) pm.renum=1;
+      if(pm.at||pm.renum) out.pzMark=pm;
+    }
+    /* the animation rule New slide gives the slides it makes */
+    if(p.animRule&&typeof p.animRule==='object') out.animRule=deep(p.animRule);
+    /* the brand kit it uses, whole */
+    var bkit=typeof kitNorm==='function'?kitNorm(p.kit):null;
+    if(bkit) out.kit=bkit;
+    /* the ink kept of its lectures */
+    var lecs=(Array.isArray(p.lecs)&&p.lecs.length
+      &&typeof lecNorm==='function')?lecNorm(p.lecs,stem):[];
+    if(lecs.length) out.lecs=lecs;
+    /* a saved pres.pageBg becomes the page token. It was a second store
+       for one colour and won over the token at render time, so it takes
+       the token's place here: a deck renders as before and there is one
+       answer (deckPageBg). '@page' was a theme's way of saying "the
+       token", which is the default. */
+    if(typeof p.pageBg==='string'&&p.pageBg&&p.pageBg!=='@page'){
+      out.tokens=out.tokens||{};
+      out.tokens.c=out.tokens.c||{};
+      out.tokens.c.page=p.pageBg;
+    }
+    /* a logbook's stamped white page is Auto. Every new logbook, and every
+       .docx opened as one, was given a white page of its own that nobody
+       chose, which kept the page white under every app theme while the
+       ribbon said Auto. A logbook whose tokens are that white page and
+       nothing else follows the app's theme on screen and prints white. A
+       white chosen in Background > Page colour carries tokens.pgSet and
+       stays. */
+    if(out.kind==='logbook'&&out.tokens&&out.tokens.c
+       &&Object.keys(out.tokens).join()==='c'
+       &&Object.keys(out.tokens.c).join()==='page'
+       &&String(out.tokens.c.page).toLowerCase()==='#ffffff')
+      delete out.tokens;
+    /* embedded card snapshots ride the FILE, not the object: they are
+       absorbed into the session store (and IndexedDB) here, so frames
+       still render when the notebook never opens — while drafts written
+       on every edit stay ref-sized. Keys are namespaced like refs are. */
+    /* which figures are live links. Ref-keyed and namespaced as the emb
+       keys below are, so the two agree about what "this figure" means
+       after a notebook is re-registered. Absence means kept: decks written
+       before live links hold snapshots, and rendering those is the point
+       of having them. */
+    out.live={};
+    if(p.live&&typeof p.live==='object')
+      Object.keys(p.live).forEach(function(k){
+        if(p.live[k]) out.live[ns(k)||k]=1;});
+    embAbsorb(p,ns);
+    /* the clips ride the same rule as `emb`: absorbed into the session
+       store and IndexedDB on the way in, never kept on `out` */
+    if(p.media&&typeof p.media==='object'&&typeof mediaAbsorb==='function')
+      mediaAbsorb(p);
+    /* linked sets open as links with a direction */
+    if(typeof lnkFromLoose==='function') lnkFromLoose(out);
+    /* Size and Position links are two links each */
+    if(typeof lnkSplitOld==='function') lnkSplitOld(out);
+    return out;
+  }
+  /* a saved thing's embedded copies into the session store -- a deck's
+     (normPres) and a collection's (colNorm) by the one rule */
+  function embAbsorb(p,ns){
+    if(p.emb&&typeof p.emb==='object'){
+      /* a copy this session already holds is the fresher one. EMBED is
+         session-global and keyed by ref, not per deck, so absorbing
+         without an existence check would silently replace the user's kept
+         pixels with the file's whenever an imported .junoview shares a ref
+         with an open deck, and even for a deck that is not imported (a
+         startup restore of one already held, or one the localStorage
+         budget dropped). The IndexedDB rehydrate, its sibling, follows the
+         same rule. */
+      Object.keys(p.emb).forEach(function(k){
+        var e=p.emb[k];
+        if(!e||typeof e.html!=='string'||!e.html) return;
+        var key=ns(k)||k;
+        if(EMBED[key]&&EMBED[key].html) return;
+        embStore(key,e);
+        /* absorbed ahead of the project's copies, which this order used
+           to put first: theirs wins when they arrive (embApply) */
+        if(!embLoaded) embWeak[key]=1;
+      });
+      embSaveSoon();
+    }
+  }
+  function registerShell(stem,data){
+    deckViewChanged(stem);   /* its cards are what a frame resolves to */
+    Object.keys(ITEMS).forEach(function(k){
+      if(ITEMS[k].nb===stem) delete ITEMS[k];});
+    SHELLITEMS[stem]=[];
+    (data.items||[]).forEach(function(it){
+      var o={};for(var k in it) o[k]=it[k];
+      o.nb=stem;o.ns=nsKey(stem,it.anchor);
+      ITEMS[o.ns]=o;SHELLITEMS[stem].push(o.ns);
+      /* also resolve by the card slug so decks saved before anchors
+         became positional still find their frames (unchanged cards) */
+      if(it.card){
+        var alias=nsKey(stem,it.card);
+        if(alias!==o.ns&&!ITEMS[alias]) ITEMS[alias]=o;
+      }
+    });
+    nbPres=nbPres.filter(function(p){return p.origin!==stem;});
+    (data.presentations||[]).forEach(function(p){
+      var cp=normPres(p,stem);cp.origin=stem;nbPres.push(cp);
+    });
+  }
+  function unregisterShell(stem){
+    deckViewChanged(stem);
+    Object.keys(ITEMS).forEach(function(k){
+      if(ITEMS[k].nb===stem) delete ITEMS[k];});
+    delete SHELLITEMS[stem];
+    nbPres=nbPres.filter(function(p){return p.origin!==stem;});
+  }
+  /* ingest every notebook the page carries. Called from the boot
+     sequence at the end of the file — nothing executes here at load. */
+  function initShellRegistry(){
+    APP.order.forEach(function(stem){
+      registerShell(stem,APP.shells[stem].data||{});});
+  }
+
+  /* ---------- saved presentations: project file + notebook-embedded --- */
+  /* the project revision this page was built from; echoed back on every
+     save so the server can refuse a write that has not seen another
+     window's changes (see the 409 branch in saveToProject) */
+  var projectRev=(APP.project&&typeof APP.project.rev==='number')
+    ?APP.project.rev:0;
+  /* normPres builds every deck afresh and copies each object it keeps, so
+     the boot list needs no deep() of its own first. The boot copy is let
+     go once read: nothing else reads it, and holding it would keep every
+     byte the page arrived with alive for the session. */
+  var projectPres=(APP.project&&Array.isArray(APP.project.presentations))
+    ?APP.project.presentations.map(function(p){return normPres(p);})
+    :[];
+  if(APP.project) APP.project.presentations=null;
+  function allSaved(){
+    var out=[],seen={};
+    projectPres.forEach(function(p){out.push(p);seen[p.name]=1;});
+    nbPres.forEach(function(p){
+      var n=p.name;
+      if(seen[n]) n=p.name+' ('+p.origin+')';
+      if(seen[n]) return;
+      var cp=deep(p);cp.name=n;out.push(cp);seen[n]=1;
+    });
+    return out;
+  }
+  function savedByName(name){
+    return allSaved().filter(function(p){return p.name===name;})[0]||null;
+  }
+
+  /* ---------- draft persistence scope ---------- */
+  var SCOPE=APP.mode==='app'?'proj:'+(APP.root||'')
+    :APP.mode==='web'?'web:'+location.pathname
+    :(APP.order.length>1
+      ?'bundle:'+APP.order.slice().sort().join('+')
+      :(APP.order[0]||document.title));
+  var PFX='sempres:'+SCOPE+':';
+  /* what each window keeps for itself (the file shown last, the file each
+     project showed last, each project's open tabs) is read from this
+     window's sessionStorage first and written there too; the copy in
+     localStorage seeds a new window (57x-windows.js) */
+  function lsWin(k){
+    return k===PFX+'last'||k===PFX+'binder-at'||k===PFX+'proj-tabs';
+  }
+  function lsGet(k){
+    if(lsWin(k)){var s=ssGet(k);if(s!=null) return s;}
+    try{return localStorage.getItem(k);}catch(e){return null;}
+  }
+  /* A silent persistence layer is worse than none. QuotaExceededError must
+     be reported, not swallowed: once a draft outgrows the ~5MB budget
+     every later write is discarded, and the Save button would go on
+     saying "Kept in this browser". In the browser and static builds this
+     store is the presentation, so what is lost is the only copy. lsFull
+     records that it happened so the readout and the Save button can say
+     so. */
+  var lsFull=false;
+  /* `quiet`: the write is a convenience copy (the deck's real home is a
+     file or the project), so a full browser does not mean the edit was
+     not kept and must not say so. The flag is still recorded, so the
+     readout can tell the truth for a deck whose only home is the
+     browser. */
+  function lsSet(k,v,quiet){
+    if(lsWin(k)) ssSet(k,v);
+    try{
+      localStorage.setItem(k,v);
+      if(lsFull){lsFull=false;if(typeof status==='function') status();}
+      return true;
+    }catch(e){
+      /* Firefox reports NS_ERROR_DOM_QUOTA_REACHED, Safari a bare
+         QuotaExceededError with code 22, Chrome code 22 with a name.
+         Anything that threw here failed to store, whatever it is called. */
+      if(!lsFull){
+        lsFull=true;
+        if(typeof status==='function') status();
+        if(!quiet&&typeof toast==='function')
+          toast('Browser full — edit NOT kept. File › Download '
+            +'.junoview',9000);
+      }
+      return false;
+    }
+  }
+  function lsIsFull(){return lsFull;}
+  function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
+  /* ---- The draft store is IndexedDB ----
+     Drafts live in one in-memory map, read synchronously by everything
+     that reads drafts, and written through to IndexedDB, which takes
+     hundreds of megabytes. localStorage held drafts in a ~5 MB budget
+     shared by everything, which a deck with a few pasted pictures
+     exceeds, and "no draft" was then treated as "no deck" (Recents
+     filtered it out, a rename could not write the new key). localStorage
+     now keeps only small things (the last name, the recents list), and
+     any draft older code left there is read once at boot, copied into
+     IndexedDB and dropped. draftSet always succeeds in memory; a refused
+     IndexedDB write (a private window, a full disk) is the only thing
+     that makes the readout say "browser full". */
+  var DRAFTS={},draftsDbFull=false,draftsLoaded=false;
+  var draftsUnsure={},draftsInLs={};   /* draftsLastChance */
+  var DRAFT_META={'last':1,'recent-presentations':1,
+    'pinned-presentations':1,
+    'deck-meta':1};              /* not a draft, a record of them */
+  function draftGet(name){
+    var v=DRAFTS[name]; return (v==null)?null:v;
+  }
+  function draftSet(name,json,quiet){
+    if(!name) return false;
+    DRAFTS[name]=json;
+    /* a deck the store keeps has a home on record. Until the store has
+       answered, the boot's sweep gives every deck its home in one pass
+       (deckHomesBoot) */
+    if(typeof draftsLoaded!=='undefined'&&draftsLoaded
+       &&typeof deckHomeKeep==='function') deckHomeKeep(name);
+    draftsUnsure[name]=json;   /* until IndexedDB says it has it */
+    delete draftsInLs[name];
+    idbPut(PFX+name,json,'drafts').then(function(){
+      if(draftsUnsure[name]===json){
+        delete draftsUnsure[name];
+        /* the last chance's copy of it is not needed now */
+        if(draftsInLs[name]===json){delete draftsInLs[name];lsDel(PFX+name);}
+      }
+      if(draftsDbFull){draftsDbFull=false;if(typeof status==='function') status();}
+    }).catch(function(){
+      if(!draftsDbFull){
+        draftsDbFull=true;
+        if(typeof status==='function') status();
+        if(!quiet&&typeof toast==='function')
+          toast('Browser full \u2014 edit NOT kept. File \u203a Download '
+            +'.junoview',9000);
+      }
+    });
+    lsDel(PFX+name);   /* the legacy copy: one source, and its quota back */
+    /* and the other windows of this browser have it at once */
+    if(typeof winPost==='function') winPost({t:'draft',name:name,json:json});
+    return true;
+  }
+  function draftDel(name){
+    if(!name) return;
+    delete DRAFTS[name];
+    delete draftsUnsure[name];delete draftsInLs[name];
+    lsDel(PFX+name);
+    idbDel(PFX+name,'drafts').catch(function(){});
+    if(typeof winPost==='function') winPost({t:'del',name:name});
+  }
+  function draftsFull(){return draftsDbFull;}
+  /* ---- The page's last chance: keep what is not kept yet ----
+     IndexedDB is asynchronous and a page that is going does not wait for
+     it. The debounced draft write (flushDraftWrite) is flushed into
+     IndexedDB as the page goes, but the page may be gone before it
+     finishes, losing a slide just added or words just typed. So on
+     pagehide or the tab being hidden (20-notes-and-tables.js), every
+     draft IndexedDB has not yet confirmed is also put into localStorage,
+     which is synchronous: the legacy key, which boot already reads first
+     (draftsLoadLocal), opens on, moves into IndexedDB and drops. Nothing
+     here runs per edit: draftSet only notes the string it was handed
+     (draftsUnsure) and drops the note when IndexedDB has it. Any later
+     write of the same draft drops the copy too, so the localStorage copy
+     is never the older of the two. */
+  function draftsLastChance(){
+    Object.keys(draftsUnsure).forEach(function(nm){
+      var json=draftsUnsure[nm];
+      if(draftsInLs[nm]===json) return;   /* hidden twice: there already */
+      /* not lsSet: a copy refused here is not "the browser is full"
+         for the readout -- IndexedDB may yet have it */
+      try{localStorage.setItem(PFX+nm,json);draftsInLs[nm]=json;}
+      catch(e){}
+    });
+  }
+  /* the legacy localStorage drafts, synchronously, so boot can open on
+     one; each is moved into IndexedDB and dropped from localStorage */
+  function draftsLoadLocal(){
+    try{
+      for(var i=0;i<localStorage.length;i++){
+        var k=localStorage.key(i);
+        if(!k||k.indexOf(PFX)!==0) continue;
+        var nm=k.slice(PFX.length);
+        if(!nm||DRAFT_META[nm]) continue;
+        var raw=lsGet(k);
+        if(raw!=null&&DRAFTS[nm]==null) DRAFTS[nm]=raw;
+      }
+    }catch(e){}
+    Object.keys(DRAFTS).forEach(function(nm){
+      if(lsGet(PFX+nm)!=null) draftSet(nm,DRAFTS[nm],true);
+    });
+  }
+  /* ...and the real store, asynchronously. A draft already in memory
+     (legacy, or written since boot) wins over the stored one. Resolves
+     with the names that were only in IndexedDB. */
+  function draftsLoadDb(){
+    return idbAll('drafts').then(function(rows){
+      var fresh=[];
+      (rows||[]).forEach(function(r){
+        if(!r||typeof r.key!=='string'||r.key.indexOf(PFX)!==0) return;
+        var nm=r.key.slice(PFX.length);
+        if(!nm||DRAFT_META[nm]||DRAFTS[nm]!=null) return;
+        if(typeof r.value==='string'){DRAFTS[nm]=r.value;fresh.push(nm);}
+      });
+      draftsLoaded=true;
+      return fresh;
+    }).catch(function(){draftsLoaded=true;return [];});
+  }
+  /* the router asks this before it gives up on a #/pres route: a
+     browser-kept deck is invisible to deckOpen until the store answers */
+  APP.draftsPending=function(){return !draftsLoaded;};
+  /* ---- IndexedDB, one entry point for every store ----
+     The draft store above uses it. Function declarations hoist, `var`
+     initialisers do not, and this runs from initFirstPresentation in the
+     boot sequence. Version 2 adds the 'drafts' store beside 'handles'. */
+  /* One connection is kept. Opening the database afresh for every put,
+     get and delete is the slow part. The promise is kept while the
+     connection is good and dropped when the browser closes it or another
+     tab upgrades it, so the next call opens again; a failed open is not
+     kept either. */
+  var idbConn=null;
+  function idb(){
+    if(idbConn) return idbConn;
+    var p=idbOpen();
+    idbConn=p;
+    p.then(function(db){
+      function drop(){if(idbConn===p) idbConn=null;}
+      db.onclose=drop;
+      db.onversionchange=function(){drop();try{db.close();}catch(e){}};
+    },function(){if(idbConn===p) idbConn=null;});
+    return p;
+  }
+  /* a kept connection the browser has since closed answers its next
+     transaction with InvalidStateError: open a fresh one and try once
+     more, rather than report a refused write that was never refused */
+  function idbDo(fn){
+    return idb().then(fn).catch(function(e){
+      if(!(e&&e.name==='InvalidStateError')) throw e;
+      idbConn=null;
+      return idb().then(fn);
+    });
+  }
+  function idbOpen(){
+    return new Promise(function(res,rej){
+      var r,done=false;
+      function fail(e){if(!done){done=true;rej(e);}}
+      function okd(v){if(!done){done=true;res(v);}}
+      /* a blocked or wedged open must never leave the caller hanging */
+      setTimeout(function(){fail(new Error('indexeddb timeout'));},4000);
+      try{r=indexedDB.open('junoview',2);}catch(e){fail(e);return;}
+      r.onupgradeneeded=function(){
+        var db=r.result;
+        try{if(!db.objectStoreNames.contains('handles'))
+          db.createObjectStore('handles');}catch(e){}
+        try{if(!db.objectStoreNames.contains('drafts'))
+          db.createObjectStore('drafts');}catch(e){}
+      };
+      r.onsuccess=function(){okd(r.result);};
+      r.onerror=function(){fail(r.error);};
+      r.onblocked=function(){fail(new Error('indexeddb blocked'));};
+    });
+  }
+  /* Ask the browser to keep what is stored here. Unasked, a browser may
+     clear a site's storage when space runs short, and Safari clears a
+     site not visited for seven days; for a deck kept "in this browser"
+     that storage is the only copy. Asked once a page, at the first write
+     to the draft store (Firefox may show its own question then, the
+     others decide by themselves). `storeKept` is the answer: null for
+     not asked or no way to ask, true for kept, false for the browser may
+     still clear it, which the Save button's tip says. */
+  var storeKept=null,storeAsked=false;
+  function keepStorage(){
+    if(storeAsked) return;
+    storeAsked=true;
+    var st=navigator.storage;
+    if(!st||typeof st.persist!=='function') return;
+    var was=typeof st.persisted==='function'?st.persisted()
+      :Promise.resolve(false);
+    Promise.resolve(was).then(function(y){return y||st.persist();})
+      .then(function(y){
+        storeKept=!!y;
+        if(typeof renderSaveBtn==='function') renderSaveBtn();
+      },function(){});
+  }
+  function idbPut(k,v,store){
+    store=store||'handles';
+    if(store==='drafts') keepStorage();
+    return idbDo(function(db){
+      return new Promise(function(res,rej){
+        var t=db.transaction(store,'readwrite');
+        /* .put can throw synchronously (DataCloneError) */
+        try{t.objectStore(store).put(v,k);}catch(e){rej(e);return;}
+        t.oncomplete=function(){res();};
+        t.onerror=function(){rej(t.error);};
+        t.onabort=function(){rej(t.error);};
+      });
+    });
+  }
+  function idbDel(k,store){
+    store=store||'handles';
+    return idbDo(function(db){
+      return new Promise(function(res,rej){
+        var t=db.transaction(store,'readwrite');
+        try{t.objectStore(store).delete(k);}catch(e){rej(e);return;}
+        t.oncomplete=function(){res();};
+        t.onerror=function(){rej(t.error);};
+        t.onabort=function(){rej(t.error);};
+      });
+    });
+  }
+  function idbGet(k,store){
+    store=store||'handles';
+    return idbDo(function(db){
+      return new Promise(function(res,rej){
+        var t=db.transaction(store,'readonly');
+        var q=t.objectStore(store).get(k);
+        q.onsuccess=function(){res(q.result);};
+        q.onerror=function(){rej(q.error);};
+      });
+    });
+  }
+  /* every row of a store, as [{key,value}] */
+  function idbAll(store){
+    return idbDo(function(db){
+      return new Promise(function(res,rej){
+        var t=db.transaction(store,'readonly'),os=t.objectStore(store);
+        var out=[],q;
+        try{q=os.openCursor();}catch(e){rej(e);return;}
+        q.onsuccess=function(){
+          var c=q.result;
+          if(c){out.push({key:c.key,value:c.value});c.continue();}
+          else res(out);
+        };
+        q.onerror=function(){rej(q.error);};
+      });
+    });
+  }
+  function loadDraft(name){
+    var raw=draftGet(name); if(!raw) return null;
+    try{var d=JSON.parse(raw);
+      /* a custom view kept by a build with the Save-as-view bug has no
+         `slides` (newCustomView wrote it by hand): normPres gives it
+         its []; refused here, it opened as the automatic deck */
+      return (d&&(Array.isArray(d.slides)||d.kind==='view'))
+        ?normPres(d):null;
+    }catch(e){return null;}
+  }
+  /* whether there is a draft that loads, asked once per draft written, not
+     once per question: loading the whole draft (a parse and a normPres)
+     just to throw it away is costly. Memoised on the stored string
+     itself, which every write replaces. */
+  var draftOkMemo={};
+  function draftOk(name){
+    var raw=draftGet(name);
+    if(!raw){delete draftOkMemo[name];return false;}
+    var m=draftOkMemo[name];
+    if(m&&m.raw===raw) return m.ok;
+    var ok=!!loadDraft(name);
+    draftOkMemo[name]={raw:raw,ok:ok};
+    return ok;
+  }
+  /* The draft write is debounced. markDirty runs on every keystroke and
+     gesture commit, and JSON.stringify(pres) plus a synchronous write per
+     call is the biggest fixed cost of an edit. Only the serialisation
+     waits (~300ms trailing, stringifying the current pres when it fires);
+     status(), scheduleAutosave and histPush stay immediate.
+     flushDraftWrite() runs a pending write now: called wherever a fresh
+     draft matters (pagehide/visibilitychange after the text flush,
+     entering Present, loading another presentation, and a rename, which
+     migrates the draft by key).
+     cancelDraftWrite() drops a pending write instead: called where the
+     draft was just deleted on purpose (project/notebook save success,
+     Discard, Delete). */
+  var draftT=null;
+  function writeDraftNow(){
+    draftT=null;
+    if(!pres) return;
+    /* a file another window is editing is never written from here */
+    if(typeof winReadOnly==='function'&&winReadOnly(pres.name)) return;
+    /* quiet when the browser is not where this deck lives, and only when
+       its home holds a copy: for a deck waiting for its home, or one so
+       new it has none on record yet, this copy is its only one, and a
+       refused write loses the edit */
+    var spare=(typeof saveTarget!=='undefined'&&saveTarget!=='browser'
+      &&/^(file|project|notebook)$/.test(
+        deckWhere(pres.name||'untitled').kind));
+    /* linked slides edited here go back to their presentation first, so
+       the link's record written below says so */
+    if(typeof partsWriteBack==='function') partsWriteBack();
+    /* and the global references it cites go with it, as copies */
+    if(typeof rlCarry==='function') rlCarry();
+    draftSet(pres.name||'untitled',JSON.stringify(pres),spare);
+    lsSet(PFX+'last',pres.name||'untitled',spare);
+    deckMetaSet(pres.name||'untitled',{edited:Date.now(),
+      slides:(pres.slides||[]).length});
+  }
+  function scheduleDraftWrite(){
+    if(draftT) clearTimeout(draftT);
+    draftT=setTimeout(writeDraftNow,300);
+  }
+  function flushDraftWrite(){
+    /* bookkeeping still owed (notes typed a moment ago, editor #12) is
+       counted first, so the write it would have scheduled happens here
+       -- a deck switch by address (Back, a link) blurs nothing, and the
+       switch flushes the outgoing deck's draft with this */
+    if(typeof quietSettle==='function') quietSettle();
+    if(draftT){clearTimeout(draftT);writeDraftNow();}
+  }
+  function cancelDraftWrite(){
+    if(draftT){clearTimeout(draftT);draftT=null;}
+  }
+  function draftNames(){
+    /* the map, not a walk of localStorage */
+    return Object.keys(DRAFTS).filter(function(nm){
+      return nm&&!DRAFT_META[nm];}).sort();
+  }
+  /* A browser session is not the saved library. The drawer used while
+     presenting answers "what do I have open right now?": the presentation
+     on screen plus the open notebooks, read live (pres, APP.order), not a
+     list kept here. What is kept here is the handful recently used across
+     sessions, for Home and the drawer's Recents button. */
+  var PRESENT_RECENT_KEY=PFX+'recent-presentations';
+  function presentationByName(name){
+    if(pres&&pres.name===name) return pres;
+    return loadDraft(name)||savedByName(name)||null;
+  }
+  /* What a list needs to know about a deck is not the deck. Every tab,
+     library and Home row and the drawer would otherwise ask
+     presentationByName for each deck it listed (a whole draft parsed and
+     normalised, or every notebook deck deep-copied) just to read its
+     kind, page, folder and slide count. presFacts reads the same deck
+     presentationByName would return and keeps only those facts: memoised
+     on the stored draft string itself (every write replaces it), and read
+     straight off the saved list, which is never copied for it. Read-only,
+     for listing; presentationByName stays the entry point for anything
+     that uses the deck. */
+  var presFactsMemo={};
+  function presFactsOf(p){
+    var f={name:p.name,page:p.page||'',kind:p.kind||'',
+      slides:(p.slides||[]).length,folder:p.folder||'',
+      items:Array.isArray(p.items)?p.items.length:0};
+    /* the collection it is linked to, which a collection's own Open as
+       slides looks for without opening every deck */
+    f.col=(p.col&&p.col.name)||'';
+    /* the presentations a talk is made of, which the Files pane lists
+       under it (typeof: a test lifts this alone) */
+    f.parts=(typeof partLinksOf==='function')?partLinksOf(p):[];
+    /* a binder's members, and which are its own copies */
+    f.members=[];f.own=[];
+    /* the documents grouped with it */
+    f.group=Array.isArray(p.group)?p.group.slice():[];
+    /* how many notes a notes page shows (not archived, not binned) */
+    if(p.kind==='notes') f.notes=(Array.isArray(p.cards)?p.cards:[])
+      .filter(function(n){return n&&!n.arch&&!n.bin&&!n.tpl;}).length;
+    if(p.kind==='binder'&&Array.isArray(p.members)) p.members.forEach(function(m){
+      if(!m||typeof m.deck!=='string') return;
+      f.members.push(m.deck);
+      if(m.own) f.own.push(m.deck);
+    });
+    /* the files a binder took the place of (folderOneEach, binderTwins):
+       kept, never listed loose, opened as the binder */
+    f.gone=(p.kind==='binder'&&Array.isArray(p.gone))
+      ?p.gone.filter(function(x){return typeof x==='string'&&x;}):[];
+    return f;
+  }
+  /* the saved deck allSaved() would list under this name, uncopied --
+     the project's first, then a notebook's, whose clash with a name
+     already taken is listed as "name (notebook)" exactly as there */
+  function savedRawByName(name){
+    var seen={},i,p,n;
+    for(i=0;i<projectPres.length;i++){
+      p=projectPres[i];
+      if(p.name===name) return p;
+      seen[p.name]=1;
+    }
+    for(i=0;i<nbPres.length;i++){
+      p=nbPres[i];n=p.name;
+      if(seen[n]) n=p.name+' ('+p.origin+')';
+      if(seen[n]) continue;
+      if(n===name) return p;
+      seen[n]=1;
+    }
+    return null;
+  }
+  /* A change to a deck that is not open (a link following a rename or
+     outliving a delete, as parts and collections do) goes into the copy
+     that is the deck's home. Putting it into a browser draft each time
+     would be wrong, because in the app a draft means "changes not yet in
+     junoview_project.json": the deck would read "unsaved, saving..." with
+     no save armed to clear it, and leaving the page would ask about
+     changes the file already held. A deck the project holds with no draft
+     of its own is changed in place, as a folder move is (setPresFolder),
+     and the caller's project write carries it. A deck with a draft
+     (changes not yet saved anyway), or whose home is this browser or a
+     notebook, has its draft changed, and its saved copy is kept in step.
+     fn(d) changes d and returns true if it did; so does this. */
+  function closedDeckEdit(name,fn){
+    var raw=draftGet(name),d=null,hit=false;
+    if(raw){try{d=JSON.parse(raw);}catch(e){d=null;}}
+    var saved=savedRawByName(name);
+    if(d&&fn(d)){draftSet(name,JSON.stringify(d),true);hit=true;}
+    if(saved&&fn(saved)) hit=true;
+    if(!d&&saved&&hit&&!(APP.mode==='app'&&projectPres.indexOf(saved)>=0)){
+      /* under the name it is listed by (a notebook's deck whose name
+         clashes is "name (notebook)", allSaved) */
+      var c=deep(saved);c.name=name;
+      draftSet(name,JSON.stringify(c),true);
+    }
+    /* in the app the saved copy may have been changed in place (no
+       draft), which the reference index would not see as new */
+    if(hit&&typeof refForget==='function') refForget(name);
+    return hit;
+  }
+  /* allSaved()'s names, in its order, with nothing copied */
+  function savedNameList(){
+    var out=[],seen={};
+    projectPres.forEach(function(p){out.push(p.name);seen[p.name]=1;});
+    nbPres.forEach(function(p){
+      var n=p.name;
+      if(seen[n]) n=p.name+' ('+p.origin+')';
+      if(seen[n]) return;
+      out.push(n);seen[n]=1;
+    });
+    return out;
+  }
+  function presFacts(name){
+    if(pres&&pres.name===name) return presFactsOf(pres);
+    var raw=draftGet(name);
+    if(raw){
+      var m=presFactsMemo[name];
+      if(!m||m.raw!==raw){
+        var d=loadDraft(name);
+        m=presFactsMemo[name]={raw:raw,f:d?presFactsOf(d):null};
+      }
+      if(m.f) return m.f;
+    } else delete presFactsMemo[name];
+    var s=savedRawByName(name);
+    if(!s) return null;
+    var f=presFactsOf(s);f.name=name;
+    return f;
+  }
+  function presentationSummary(name){
+    var p=presFacts(name);
+    if(!p) return null;
+    var w=deckWhere(name),m=deckMeta(name);
+    /* what kind of deck; a logbook on A4 is never a poster */
+    var knd=(p.kind==='logbook'||p.kind==='starboard'||p.kind==='notes')
+      ?p.kind:'';
+    return {name:name,slides:knd==='notes'?(p.notes||0):p.slides,kind:knd,group:p.group||[],
+      poster:!knd&&/^a\d/.test(String(p.page||'')),view:isViewPres(p),
+      col:isColPres(p),items:isColPres(p)?p.items:0,
+      /* a deck whose home is this browser is not an "unsaved draft" */
+      /* nor is a deck kept in a file (the browser copy always stays
+         beside it): a browser copy means changes not yet where the deck
+         lives only for the project, a notebook, or a deck its home does
+         not hold yet ('waiting', whose row says so in words and wears no
+         tag on Home) */
+      folder:p.folder||'',
+      draft:draftOk(name)&&w.kind!=='browser'&&w.kind!=='file',
+      where:w.text,whereKind:w.kind,
+      parts:p.parts||[],
+      binder:p.kind==='binder',members:p.members||[],own:p.own||[],
+      at:Math.max(m.edited||0,m.saved||0,m.opened||0)};
+  }
+  /* ---- Where each presentation lives, and when it was touched ----
+     Each deck keeps a small record: its home (file / project / browser),
+     the name of its file, and when it was last edited, saved and opened.
+     It is stored in localStorage beside the recent list (a few hundred
+     bytes a deck), and each deck's file handle is remembered under its
+     own key (60-saving-and-export.js). This lets Recent and the library
+     tell apart two decks with the same name, and lets each deck know its
+     own home instead of one global save target. Nothing here is a copy of
+     the deck. */
+  var DECK_META_KEY=PFX+'deck-meta';
+  /* the line a row prints under a deck's name: how long it is, when it
+     was last touched, where it lives -- "12 slides, 2 h ago,
+     talk.junoview.html". Where it lives comes last: it is the longest, it
+     has commas of its own ("this browser, not yet in a file"), and it is
+     what a narrow row can lose the end of. */
+  function deckRowWords(p){
+    if(!p) return '';
+    var bits=[];
+    /* a binder has no slides of its own, so it must not read "0 slides" */
+    if(p.binder){
+      var nb=(p.members||[]).length;
+      bits.push(nb+' presentation'+(nb===1?'':'s'));
+    } else if(p.kind&&typeof kindCount==='function')
+      bits.push(kindCount(p.kind,p.slides||0));
+    else if(p.slides!=null) bits.push(p.slides+' slide'+(p.slides===1?'':'s'));
+    /* and what is grouped with it */
+    if(p.group&&p.group.length)
+      bits.push('group of '+(p.group.length+1));
+    if(p.at&&typeof histWhen==='function') bits.push(histWhen(p.at));
+    if(p.where) bits.push(p.where);
+    return bits.join(', ');
+  }
+  function deckMetaAll(){
+    var m=null;
+    try{m=JSON.parse(lsGet(DECK_META_KEY)||'{}');}catch(e){m=null;}
+    return (m&&typeof m==='object'&&!Array.isArray(m))?m:{};
+  }
+  function deckMeta(name){return deckMetaAll()[name]||{};}
+  /* write fields; a null deletes one. Quiet: this is bookkeeping, and a
+     full browser has already said so about the draft it came with. */
+  function deckMetaSet(name,patch){
+    if(!name) return;
+    var all=deckMetaAll(),m=all[name]||{};
+    Object.keys(patch||{}).forEach(function(k){
+      if(patch[k]==null) delete m[k]; else m[k]=patch[k];});
+    all[name]=m;
+    lsSet(DECK_META_KEY,JSON.stringify(all),true);
+  }
+  function deckMetaMove(oldName,newName){
+    var all=deckMetaAll();
+    if(!all[oldName]) return;
+    all[newName]=all[oldName];delete all[oldName];
+    lsSet(DECK_META_KEY,JSON.stringify(all),true);
+  }
+  function deckMetaDrop(name){
+    var all=deckMetaAll();
+    if(!all[name]) return;
+    delete all[name];
+    lsSet(DECK_META_KEY,JSON.stringify(all),true);
+  }
+  /* where a deck lives, in words a row can print. `kind` is file,
+     project, notebook, browser, or waiting: kept in this browser, its home
+     (a file, the folder, the project) not holding it yet. */
+  function deckWhere(name){
+    var h=(typeof fileHandles!=='undefined'&&fileHandles)?fileHandles[name]:null;
+    var m=deckMeta(name);
+    if((h&&h.name)||m.file)
+      return {kind:'file',text:(h&&h.name)||m.file};
+    if(projectPres.some(function(p){return p.name===name;}))
+      return {kind:'project',text:'beside the notebooks'};
+    var nb=nbPres.filter(function(p){return p.name===name;})[0];
+    if(nb&&nb.origin) return {kind:'notebook',text:'in '+nb.origin};
+    /* the rest are in this browser, and the row says so. Deciding which
+       were "not saved yet" from the current default would make choosing a
+       folder for one deck (or the folder remembered at the next visit)
+       turn every deck kept here into a draft. A deck's home is on its
+       record (deckHomeKeep); one with none yet is in this browser, which
+       is where its only copy is. */
+    var home=m.home||'browser';
+    if(home==='file')
+      return {kind:'waiting',text:'this browser, not yet in '
+        +((typeof deckDirName!=='undefined'&&deckDirName)
+          ?deckDirName:'a file')};
+    if(home==='project'&&APP.mode==='app')
+      return {kind:'waiting',text:'this browser, not yet beside the notebooks'};
+    return {kind:'browser',text:'this browser'};
+  }
+  /* ---- Every deck has a home from the moment it is kept ----
+     The home a deck is given is the default as it is then, written on its
+     record, so a later change of default changes where new decks go,
+     never where old ones are. A file default with no folder to make files
+     in cannot place a deck without a dialog, which an autosave never
+     opens: that deck is kept in this browser and says so, rather than
+     waiting on a file nobody has picked. */
+  function deckHomeNew(){
+    var t=(typeof defaultSaveTarget==='function')?defaultSaveTarget()
+      :'browser';
+    if(t==='file'&&!(typeof deckDirName!=='undefined'&&deckDirName))
+      t='browser';
+    return t;
+  }
+  /* give a deck the home it is to have, unless it has one: on its
+     record, its own file, or a place in the project's list. A
+     notebook's deck saves where the default is (deckHomeOf) and its
+     notebook may not be open next time to say so: it is given one too.
+     Returns whether a home was written. */
+  function deckHomeKeep(name){
+    if(!name||DRAFT_META[name]) return false;
+    var m=deckMeta(name);
+    if(m.home||m.file) return false;
+    if(typeof fileHandles!=='undefined'&&fileHandles&&fileHandles[name])
+      return false;
+    if(projectPres.some(function(p){return p.name===name;})) return false;
+    deckMetaSet(name,{home:deckHomeNew()});
+    return true;
+  }
+  /* and every deck the store held before this, once it has answered: each
+     is given the home the rule above gives a new one. That is this
+     browser, unless a folder or (in the app) the project takes it without
+     asking anyone, and then it goes there (60-saving deckHomesOwe).
+     Nothing is moved out of the store: its copy stays here. */
+  function deckHomesBoot(){
+    var any=false;
+    Object.keys(DRAFTS).forEach(function(nm){
+      if(deckHomeKeep(nm)) any=true;});
+    if(typeof deckHomesOwe==='function') deckHomesOwe();
+    return any;
+  }
+  /* ---- Pins ----
+     A pinned presentation heads Recent, on Home and in the library, and
+     never falls off the end of the list however many others are opened
+     after it. Kept beside the recent list in localStorage; a rename or a
+     delete follows it. */
+  var PRESENT_PIN_KEY=PFX+'pinned-presentations';
+  function pinnedPresentationNames(){
+    var names=[];
+    try{names=JSON.parse(lsGet(PRESENT_PIN_KEY)||'[]');}catch(e){}
+    return Array.isArray(names)?names:[];
+  }
+  function isPinnedPresentation(name){
+    return pinnedPresentationNames().indexOf(name)>=0;
+  }
+  function setPinnedPresentation(name,on){
+    if(!name) return;
+    var names=pinnedPresentationNames().filter(function(n){return n!==name;});
+    if(on) names.unshift(name);
+    lsSet(PRESENT_PIN_KEY,JSON.stringify(names.slice(0,40)));
+    if(typeof renderPresentationHub==='function') renderPresentationHub();
+    if(typeof renderDeckPresentationDrawer==='function')
+      renderDeckPresentationDrawer();
+    if(APP.refreshChrome) APP.refreshChrome();
+  }
+  function togglePinPresentation(name){
+    setPinnedPresentation(name,!isPinnedPresentation(name));
+    return isPinnedPresentation(name);
+  }
+  function savedRecentPresentationNames(){
+    var names=[];
+    try{names=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
+    if(!Array.isArray(names)) names=[];
+    /* the pinned ones first, then the rest in recent order */
+    var pins=pinnedPresentationNames();
+    names=pins.concat(names.filter(function(n){return pins.indexOf(n)<0;}));
+    return names.filter(function(name){return !!presFacts(name);})
+      .map(function(name){
+        var p=presentationSummary(name);
+        if(p) p.pinned=pins.indexOf(name)>=0;
+        return p;
+      }).filter(Boolean);
+  }
+  function notePresentationOpen(name){
+    if(!name) return;
+    var recent=[];
+    try{recent=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
+    if(!Array.isArray(recent)) recent=[];
+    recent=recent.filter(function(n){return n!==name;});
+    recent.unshift(name);
+    lsSet(PRESENT_RECENT_KEY,JSON.stringify(recent.slice(0,12)));
+    deckMetaSet(name,{opened:Date.now()});
+    noteSessionOpen(name);
+    if(typeof renderDeckPresentationDrawer==='function')
+      renderDeckPresentationDrawer();
+    if(typeof renderPresentationHub==='function') renderPresentationHub();
+  }
+  function renameRememberedPresentation(oldName,newName){
+    function rename(names){
+      return names.map(function(name){
+        return name===oldName?newName:name;
+      }).filter(function(name,index,all){return all.indexOf(name)===index;});
+    }
+    var recent=[];
+    try{recent=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
+    if(!Array.isArray(recent)) recent=[];
+    lsSet(PRESENT_RECENT_KEY,JSON.stringify(rename(recent).slice(0,12)));
+    lsSet(PRESENT_PIN_KEY,JSON.stringify(rename(pinnedPresentationNames())));
+    deckMetaMove(oldName,newName);   /* its home goes with it */
+    colViewMove(oldName,newName);    /* and a canvas's view */
+    renameOpenPresentation(oldName,newName);
+    if(typeof renderDeckPresentationDrawer==='function')
+      renderDeckPresentationDrawer();
+    if(typeof renderPresentationHub==='function') renderPresentationHub();
+  }
+  /* Home's Remove from Recent: takes the presentation off the Recent list
+     and nothing else. The presentation, its pin and its home are
+     untouched, and opening it again puts it back. */
+  function dropRecentPresentation(name){
+    var recent=[];
+    try{recent=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
+    if(!Array.isArray(recent)) recent=[];
+    lsSet(PRESENT_RECENT_KEY,JSON.stringify(
+      recent.filter(function(n){return n!==name;})));
+    if(typeof renderDeckPresentationDrawer==='function')
+      renderDeckPresentationDrawer();
+    if(typeof renderPresentationHub==='function') renderPresentationHub();
+  }
+  function forgetRememberedPresentation(name){
+    var recent=[];
+    try{recent=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
+    if(!Array.isArray(recent)) recent=[];
+    recent=recent.filter(function(n){return n!==name;});
+    lsSet(PRESENT_RECENT_KEY,JSON.stringify(recent));
+    lsSet(PRESENT_PIN_KEY,JSON.stringify(pinnedPresentationNames()
+      .filter(function(n){return n!==name;})));
+    deckMetaDrop(name);
+    colViewForget(name);  /* a canvas's kept view */
+    closeOpenPresentation(name);
+    if(typeof renderDeckPresentationDrawer==='function')
+      renderDeckPresentationDrawer();
+    if(typeof renderPresentationHub==='function') renderPresentationHub();
+  }
+  /* ---- What is open, as distinct from what is recent ----
+     Open is a tab list: the presentations opened in this browser tab, in
+     the order opened, each closable, kept in sessionStorage so a reload
+     keeps them and a new tab starts clean, the same life a notebook tab
+     has. Recent and the whole library are the two ways in under it. The
+     rail lists only what is open, not every saved presentation, draft and
+     deck embedded in an open notebook. */
+  var OPEN_PRES_KEY='sempres-open:'+SCOPE;
+  function ssGet(k){try{return sessionStorage.getItem(k);}catch(e){return null;}}
+  function ssSet(k,v){try{sessionStorage.setItem(k,v);}catch(e){}}
+  function rawOpenNames(){
+    var names=[];
+    try{names=JSON.parse(ssGet(OPEN_PRES_KEY)||'[]');}catch(e){}
+    return Array.isArray(names)?names:[];
+  }
+  function openPresentationNames(){
+    return rawOpenNames().filter(function(n){return !!presFacts(n);});
+  }
+  function noteSessionOpen(name){
+    if(!name) return;
+    var names=rawOpenNames();
+    if(names.indexOf(name)<0){
+      names.push(name);
+      ssSet(OPEN_PRES_KEY,JSON.stringify(names));
+    }
+  }
+  function closeOpenPresentation(name){
+    if(typeof histForget==='function') histForget(name);
+    /* out of the tab order; still in its group for next time (typeof: the
+       test that runs this lifted has no page) */
+    if(typeof APP!=='undefined'&&APP.tabsForget)
+      APP.tabsForget('pres:'+name);
+    /* a binder's tab closed leaves the binder */
+    if(typeof binderCtx!=='undefined'&&binderCtx&&binderCtx.name===name)
+      binderCtx=null;
+    var names=rawOpenNames().filter(function(n){return n!==name;});
+    ssSet(OPEN_PRES_KEY,JSON.stringify(names));
+    var at=openSlideMap();
+    if(Object.prototype.hasOwnProperty.call(at,name)){
+      delete at[name];ssSet(OPEN_SLIDE_KEY,JSON.stringify(at));}
+  }
+  function renameOpenPresentation(oldName,newName){
+    /* the same tab, in the same place and group */
+    if(typeof APP!=='undefined'&&APP.tabsRekey)
+      APP.tabsRekey('pres:'+oldName,'pres:'+newName);
+    if(typeof undoKept!=='undefined') undoKept.forEach(function(k){
+      if(k.name===oldName) k.name=newName;});
+    var names=rawOpenNames().map(function(n){return n===oldName?newName:n;});
+    ssSet(OPEN_PRES_KEY,JSON.stringify(names.filter(function(n,i){
+      return names.indexOf(n)===i;})));
+    var at=openSlideMap();
+    if(Object.prototype.hasOwnProperty.call(at,oldName)){
+      at[newName]=at[oldName];delete at[oldName];
+      ssSet(OPEN_SLIDE_KEY,JSON.stringify(at));}
+  }
+  /* ---- Where you were in each open deck ----
+     Each open deck keeps the slide it was left on, so switching between
+     presentations in tabs returns to it instead of the first slide. It is
+     kept beside the open list and with its life: sessionStorage, so a
+     reload keeps it and a new browser tab starts clean; renamed with the
+     deck; dropped when its tab is closed with the X, which comes back
+     fresh. Clamped on the way back in, so a deck that lost slides
+     meanwhile opens on its last one rather than past its end. */
+  var OPEN_SLIDE_KEY='sempres-at:'+SCOPE;
+  function openSlideMap(){
+    var at=null;
+    try{at=JSON.parse(ssGet(OPEN_SLIDE_KEY)||'{}');}catch(e){}
+    return (at&&typeof at==='object'&&!Array.isArray(at))?at:{};
+  }
+  function noteOpenSlide(name,i){
+    if(!name) return;
+    var at=openSlideMap();
+    at[name]=Math.max(0,Math.floor(+i||0));
+    ssSet(OPEN_SLIDE_KEY,JSON.stringify(at));
+  }
+  /* The zoom and where the page was scrolled to are kept beside the slide,
+     for this visit, and put back when the deck comes back. */
+  var OPEN_VIEW_KEY='sempres-view:'+SCOPE;
+  function deckViewAll(){
+    var o=null;
+    try{o=JSON.parse(ssGet(OPEN_VIEW_KEY)||'{}');}catch(e){}
+    return (o&&typeof o==='object'&&!Array.isArray(o))?o:{};
+  }
+  function deckViewNote(name){
+    if(!name||!stage) return;
+    var o=deckViewAll();
+    o[name]={z:+deckZoom||0,t:Math.round(stage.scrollTop||0),
+      l:Math.round(stage.scrollLeft||0)};
+    ssSet(OPEN_VIEW_KEY,JSON.stringify(o));
+  }
+  function deckViewPut(name){
+    var v=deckViewAll()[name];
+    if(!v||!pres||pres.name!==name) return;
+    if(v.z>0&&v.z!==deckZoom) setZoom(v.z);
+    /* the page laid out at that zoom first, then scrolled */
+    requestAnimationFrame(function(){requestAnimationFrame(function(){
+      if(!pres||pres.name!==name) return;
+      stage.scrollTop=v.t||0;stage.scrollLeft=v.l||0;
+    });});
+  }
+  function openSlideOf(name,n){
+    var at=openSlideMap();
+    if(!Object.prototype.hasOwnProperty.call(at,name)) return 0;
+    var i=Math.floor(+at[name]);
+    if(!(i>0)) return 0;
+    return Math.min(i,Math.max(0,(n||0)-1));
+  }
+  function fullFrame(ref){
+    var r=PRESETS.full[0];
+    return {k:'cell',x:r[0],y:r[1],w:r[2],h:r[3],ref:ref||null};
+  }
+  function emptySlide(){
+    /* empty. A new slide does not carry a full-page notebook frame by
+       default: applyLayout lays its own, the strip's card-click path makes
+       one when a slide has none, and the Object tool draws one where it
+       is wanted. Nothing downstream needs the frame to exist in
+       advance. */
+    return {layout:'blank',panes:[],annots:[]};
+  }
+  function autoSlides(withDocs){
+    var out=[];
+    APP.order.forEach(function(stem){
+      (SHELLITEMS[stem]||[]).forEach(function(ns){
+        var it=ITEMS[ns];
+        var fig=it.kind==='figure'||it.kind==='diagnostic';
+        if(fig||(withDocs&&it.kind==='note'))
+          out.push({layout:'blank',panes:[],
+            annots:[fullFrame(ns)]});
+      });
+    });
+    return out;
+  }
+  /* The deck nobody placed still has to keep its pixels. autoSlides builds
+     one slide per figure straight out of SHELLITEMS, so a first-time
+     user's deck holds N refs and no copies, since the placement paths that
+     capture copies are never used here. Without capture, editing one box
+     writes a refs-only draft, and closing the notebook or opening the
+     page elsewhere leaves every slide blank. Capturing here covers all
+     five callers at once, and the notebook is open by construction, since
+     autoSlides read it to build these refs. */
+  function defaultPres(){
+    var p={name:'presentation',slides:autoSlides(false)};
+    (p.slides||[]).forEach(function(s){
+      (s.annots||[]).forEach(function(a){
+        if(typeof embedIfAbsent==='function') embedIfAbsent(a);});
+    });
+    return p;
+  }
+
+  var pres=null, source='auto', mode='view', cur=0, activePane=0;
+  function loadPresentation(name){
+    flushDraftWrite();   /* the outgoing deck's last edits reach its draft */
+    /* a different deck has a different history: the head and the branch
+       belong to the one being closed, and carrying them across would
+       parent the new deck's first snapshot onto the old deck's tree */
+    histHead=null;histBranch='';
+    /* a deck or collection left with edits its home has not had is
+       written on its own, not stranded in the drafts */
+    if(typeof deckLeaving==='function') deckLeaving();
+    saveStamp=null;saveKind='';saveWhere='';   /* this deck's, not the last one's */
+    deckZoom=0;   /* zoom is per-session, reset per presentation */
+    /* then the new deck's stored head is read back, through the history
+       queue so any snapshot queued after this waits for it. The nulls
+       above stay: they are the safe answer while the read is in flight. */
+    histSeed();
+    var d=loadDraft(name);
+    if(d){pres=d;source='draft';}
+    else {
+      var s=savedByName(name);
+      if(s){pres=normPres(deep(s));source='saved';}
+      else {pres=defaultPres();source='auto';}
+    }
+    histReset();
+    /* the deck's clips into the session cache, so a save made before any
+       of its slides was looked at still carries them */
+    if(typeof mediaWarm==='function') mediaWarm(pres);
+    /* its parts as they are now: the state undo starts from */
+    if(typeof partsOnLoad==='function'&&partsOnLoad()) histReset();
+    histBack();
+    /* one gone back to before its own write went out */
+    if(typeof deckArriving==='function') deckArriving();
+    if(typeof liveArriving==='function') liveArriving();
+    if(typeof winSync==='function') winSync();
+  }
+  /* A deck opened from a file too big for the draft store still opens,
+     from the object in hand, with no browser copy. Its home is the file
+     it came from; the caller points Save at it. The same steps as
+     loadPresentation, minus the read from localStorage. */
+  function loadPresentationObj(np){
+    flushDraftWrite();
+    if(typeof deckLeaving==='function') deckLeaving();
+    histHead=null;histBranch='';
+    deckZoom=0;
+    histSeed();
+    pres=np;source='draft';
+    histReset();
+    if(typeof mediaWarm==='function') mediaWarm(pres);
+    if(typeof partsOnLoad==='function'&&partsOnLoad()) histReset();
+    if(typeof deckArriving==='function') deckArriving();
+    /* pictures it names of its project, put back */
+    if(typeof projHydrateHere==='function') projHydrateHere();
+  }
+  /* which presentation the page opens with. Called from the boot sequence
+     at the end of the file, never from here: loadPresentation ->
+     histReset() -> syncCustomTypes() reaches STYLE_DEFAULTS, which is
+     assigned thousands of lines below this point. */
+  function initFirstPresentation(){
+    /* the legacy localStorage drafts first, synchronously, so the page
+       can open on one of them right now... */
+    draftsLoadLocal();
+    var last=lsGet(PFX+'last');
+    if(last&&(loadDraft(last)||savedByName(last))) loadPresentation(last);
+    else if(allSaved().length) loadPresentation(allSaved()[0].name);
+    /* the other two branches sync via histReset; this one must too —
+       "every path that installs a new pres", as syncCustomTypes says */
+    else {pres=defaultPres();source='auto';syncCustomTypes();}
+    /* ...then the store proper. A deck that was only there -- the big
+       one, which is the one that matters -- takes the screen back from
+       the default deck the lines above had to open on, and every list
+       that names drafts is drawn again. */
+    var bootName=(pres&&pres.name)||'';
+    /* ...and whether that deck came from the store. The default deck is
+       called "presentation", and so is the first deck anyone makes:
+       without this check boot would open the notebook's automatic deck
+       under the saved one's name, the name test below would read "same
+       deck, do nothing", and the saved one would never take the screen
+       back. */
+    var bootStored=(source==='draft');
+    draftsLoadDb().then(function(fresh){
+      if(!fresh.length) draftsDbFull=false;
+      var want=lsGet(PFX+'last')||'';
+      /* the deck you were on, if the lines above had to open on
+         something else and you have not moved since */
+      if(fresh.indexOf(want)>=0&&pres&&pres.name===bootName
+         &&(bootName!==want||!bootStored)){
+        loadPresentation(want);
+        cur=0;activePane=-1;
+        if(typeof status==='function') status();
+        if(typeof refresh==='function'&&!deckEl.hidden) refresh();
+        /* ...and a collection open in its tab is drawn again from the
+           store's copy. Its feed was drawn from the copy opened above, so
+           without this a reordered collection would show its old order
+           after a reload, and the next change would go to the copy on
+           screen. */
+        else if(isColPres(pres)) colRefresh(pres.name);
+      }
+      /* the URL's #/pres route, which the router held back until now
+         because the deck it names could be one of these. It runs before
+         the chrome is painted, so Home is judged with the deck open; when
+         the store does not hold it either, the router stamps the view
+         that is showing. */
+      if(typeof APP.tryRoute==='function') APP.tryRoute();
+      /* the parts of the talk on screen, now they can be found */
+      if(typeof partsAfterDrafts==='function') partsAfterDrafts();
+      /* every deck kept here has a home on record, and one its home lacks
+         goes there when nobody has to be asked */
+      var homed=deckHomesBoot();
+      /* Home's lists said Loading... until now (app.js homeListsWait):
+         painted again even when the store brought nothing new */
+      if(!fresh.length&&!homed){
+        if(APP.homeLists) APP.homeLists();
+        return;
+      }
+      if(typeof renderPresTabs==='function') renderPresTabs();
+      if(typeof renderPresentationHub==='function') renderPresentationHub();
+      if(typeof renderDeckPresentationDrawer==='function')
+        renderDeckPresentationDrawer();
+      /* and Home. It is painted before the store has answered, and the
+         recent list drops every name it cannot find yet, so it must be
+         painted again now that the drafts are here. */
+      if(APP.refreshChrome) APP.refreshChrome();
+    });
+  }
+
+  var saveStamp=null,saveKind='',saveSaid=null;
+  /* where the last write for this deck went ('project', 'browser' or a
+     file's name), not where the next one is set to go. Otherwise File >
+     Save to project with the browser as the target would read "saved to
+     browser", and the stamp would survive a switch to another deck. */
+  var saveWhere='';
+  function fmtT(d){
+    var h=d.getHours(),m=d.getMinutes();
+    return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;
+  }
+  /* the readout is a Save button when saves only live in this browser */
+  function markSaveClickable(el){
+    var toBrowser=(saveTarget!=='file'&&saveTarget!=='project');
+    el.classList.toggle('clickable',toBrowser);
+    /* the readout is ellipsised when the bar is tight, so the sentence it
+       shows has to survive somewhere: the tooltip. The click hint must
+       not replace it wholesale. */
+    var txt=el.textContent?el.textContent+' — ':'';
+    el.title=toBrowser
+      ?txt+'Kept in this browser. Click to save now; Save ▾ › Choose a '
+        +'default folder keeps it as a file on your computer.'
+      :txt;
+  }
+  function whereSaved(){
+    if(saveWhere) return saveWhere;   /* the last write, not the target */
+    if(saveTarget==='project') return 'project';
+    /* which file, and where. An autosave into the default folder writes
+       <name>.junoview.html there, not into a file opened from somewhere
+       else, so the message must say so. */
+    if(saveTarget==='file')
+      return (fileName||'file')
+        +((typeof deckDirName!=='undefined'&&deckDirName&&!fileHandle)
+          ?(' in your '+deckDirName+' folder'):'');
+    return 'browser';
+  }
+  /* where a deck with no file of its own will be written: into the
+     folder, which makes its file the first time it can */
+  function fileInto(){
+    return (typeof deckDirName!=='undefined'&&deckDirName&&!fileHandle)
+      ?('into your '+deckDirName+' folder'):'the file';
+  }
+  /* ---- The name, in the title bar ----
+     The name sits in the middle of the top bar, as a title bar shows a
+     document's name, and is renamed by clicking it. It commits on Enter
+     or blur, never per keystroke. */
+  function syncQatName(){
+    var b=$('#qat-name');
+    if(!b) return;
+    var nm=nameOnScreen();   /* a binder's name, inside a binder */
+    if(b.textContent!==nm){
+      b.textContent=nm;
+      /* a longer name widens the bar and nothing re-judges it, so refit on
+         the next frame (otherwise the Present chevron can clip at
+         1300px) */
+      if(typeof fitQat==='function') requestAnimationFrame(fitQat);
+    }
+    b.title=nm?('“'+nm+'” — click to rename'):'Click to name this';
+  }
+  function startQatRename(){
+    var b=$('#qat-name'),inp=$('#qat-nameedit');
+    if(!b||!inp) return;
+    var was=nameOnScreen();
+    inp.value=was;
+    b.hidden=true;inp.hidden=false;
+    inp.focus();inp.select();
+    var done=false;
+    /* both listeners are removed when the rename ends, or each rename
+       would add the key one again */
+    function onBlur(){commit(true);}
+    function onKey(e){
+      if(e.key==='Enter'){e.preventDefault();commit(true);}
+      else if(e.key==='Escape'){e.preventDefault();commit(false);}
+    }
+    function commit(ok){
+      if(done) return; done=true;
+      inp.removeEventListener('blur',onBlur);
+      inp.removeEventListener('keydown',onKey);
+      inp.hidden=true;b.hidden=false;
+      var v=inp.value.trim();
+      if(ok&&v&&v!==was){renameOnScreen(v);}
+      syncQatName();
+    }
+    inp.addEventListener('blur',onBlur);
+    inp.addEventListener('keydown',onKey);
+  }
+  /* the readout is the Save button's: its words are the button's tooltip,
+     with a dot while something is not written yet. The readout itself
+     shows only when it needs the user (deck.css: .deck-status.unsaved: a
+     full browser, a file waiting on a click) */
+  function status(){
+    try{statusSay();}finally{saveMirror();}
+  }
+  function saveMirror(){
+    var el=$('#deck-status'),b=$('#dc-save'); if(!el||!b) return;
+    var t=el.textContent||'';
+    var dirty=/^(unsaved|NOT saved)/.test(t);
+    if(b.classList.contains('sv-dirty')!==dirty)
+      b.classList.toggle('sv-dirty',dirty);
+    var say=t?t.charAt(0).toUpperCase()+t.slice(1)+'. ':'';
+    var tip=say+'Click to save now (Ctrl+S); \u25be for how often and where';
+    if(b.getAttribute('data-tip')!==tip) b.setAttribute('data-tip',tip);
+    /* an open note says Saving, Saved or why not under it */
+    if(typeof jnSaveSync==='function') jnSaveSync();
+    if(saveKind==='manual'&&saveStamp&&saveStamp!==saveSaid){
+      saveSaid=saveStamp;
+      if(typeof saveFlash==='function') saveFlash();
+    }
+  }
+  function statusSay(){
+    if(typeof fileSync==='function') fileSync();   /* this deck's file */
+    syncQatName();
+    /* the bar names what it belongs to; for a poster this is the only
+       place the name is shown, since the panel that normally carries it
+       is hidden */
+    var ti=$('#deck-title');
+    if(ti) ti.textContent=(mode==='edit'&&pres&&pres.name)?pres.name:'';
+    var el=$('#deck-status');
+    /* every target autosaves, not just the app build's project file, so
+       the "saving…" half of the readout depends only on the setting, not
+       the mode */
+    var auto=(typeof autosaveOn==='undefined'||autosaveOn)
+      &&(typeof autoSecs==='undefined'||autoSecs>0);
+    /* a full browser outranks every other reading. Once localStorage has
+       refused a write, "saved" is false about the only copy there is, so
+       the readout says so until a write succeeds. */
+    /* and for a deck its home does not hold yet, whose only copy is the
+       browser's */
+    if(draftsFull()&&(saveTarget==='browser'
+       ||(pres&&deckWhere(pres.name).kind==='waiting'))){
+      el.textContent='NOT saved — browser full';
+      el.className='deck-status unsaved lsfull';
+      el.title='Browser storage is full, so edits are not being kept. '
+        +'Use File \u203a Download a copy, or Save \u25be \u203a Choose a '
+        +'default folder.';
+      return;
+    }
+    /* the remembered file the browser must be allowed to read again: one
+       click, and the deck in it is back */
+    if(typeof fileWaits!=='undefined'&&fileWaits==='reopen'){
+      var rf=(typeof fileReopen!=='undefined'&&fileReopen&&fileReopen.h
+        &&fileReopen.h.name)||'the file';
+      el.textContent='click to reopen '+rf;
+      /* clickable by its own hand: markSaveClickable only marks a
+         browser-kept deck, and this click is a read, not a save */
+      el.className='deck-status unsaved clickable';
+      el.title='\u201c'+((typeof fileReopen!=='undefined'&&fileReopen
+        &&fileReopen.name&&deckShownName(fileReopen.name))
+        ||'the presentation')+'\u201d lives in '+rf
+        +'. After a reload the browser waits for one click before it '
+        +'lets a page read a file again \u2014 this is that click.';
+      return;
+    }
+    /* a file that is waiting on one click says so, instead of
+       "unsaved — saving…" for the rest of the session */
+    if(saveTarget==='file'&&typeof fileWaits!=='undefined'&&fileWaits
+       &&source==='draft'){
+      el.textContent=fileWaits==='pick'
+        ?'unsaved \u2014 click Save to choose the file'
+        :'unsaved \u2014 click Save to keep writing '+(fileName||fileInto());
+      el.className='deck-status unsaved';
+      el.title=fileWaits==='pick'
+        ?'No file has been chosen yet, and an autosave never opens a '
+          +'file dialog. Press Save once and pick the file; every '
+          +'autosave after that writes to it.'
+        :'After a reload the browser waits for one click before it lets '
+          +'a page write to a file again. Press Save once; every '
+          +'autosave after that writes '
+          +(fileName?('to '+fileName):fileInto())+'.';
+      markSaveClickable(el);
+      return;
+    }
+    /* a collection edited outside its own tab (Back to the collection) is
+       written to the project file on its own; until it lands, the
+       readout does not say everything is saved. The same holds for a deck
+       left for another with an edit its home has not had: the project
+       file or its own file, which may need a click (wait) */
+    var owed=(typeof owedElsewhere==='function')?owedElsewhere():null;
+    if(owed){
+      var going=auto&&!owed.wait;
+      el.textContent=going?'unsaved — saving':'unsaved';
+      el.className='deck-status draft'+(going?' pending':'');
+      markSaveClickable(el);
+      el.title='“'+owed.name+'” has changes not yet in '+owed.where
+        +(owed.wait?' — open it and press Save'
+          :auto?' — they are being written':' — Save writes them');
+      if(el.textContent!==el._lastTxt){
+        el._lastTxt=el.textContent;scheduleQatFit();}
+      return;
+    }
+    if(source==='draft'){
+      /* web/static Save writes to the browser but keeps source='draft';
+         show a plain 'saved' — the Save button tooltip explains where */
+      /* in the app too: a browser Save must not leave the readout saying
+         "unsaved" after toasting "Saved to this browser" */
+      if(saveKind==='manual'&&saveStamp){
+        el.textContent='saved to '+whereSaved()+', '+fmtT(saveStamp);
+        el.className='deck-status saved';
+        markSaveClickable(el);   /* this branch returns before the shared
+                                    tail below would run */
+        return;
+      }
+      /* a deck the store holds, untouched since it was opened, is saved.
+         Reopening a browser-kept deck after a reload (or switching to it)
+         must not read "unsaved — saving…" while unedited: the store is
+         this deck's home, so it says so. "saving…" is only promised once
+         an edit this visit has armed the autosave. */
+      var toBrowser=(saveTarget!=='file'&&saveTarget!=='project');
+      if(!deckEdited()&&toBrowser&&pres&&draftGet(pres.name)!=null){
+        el.textContent='saved to browser';
+        el.className='deck-status saved';
+        markSaveClickable(el);
+        return;
+      }
+      el.textContent=(auto&&deckEdited())?'unsaved — saving':'unsaved';
+    } else if(source==='saved'){
+      /* say where, not just when: a time alone does not say whether the
+         save went to the browser, the project or a file */
+      el.textContent=saveStamp
+        ?((saveKind==='auto'?'autosaved to ':'saved to ')+whereSaved()
+          +', '+fmtT(saveStamp))
+        :'saved to '+whereSaved();
+    } else el.textContent='';
+
+    el.className='deck-status '+source;
+    /* an autosave on its way is not a warning. The warning colour is kept
+       for the states that need something from the user: autosave off, a
+       file waiting on a click, a full browser. */
+    if(source==='draft'&&auto&&deckEdited()) el.classList.add('pending');
+    /* After the className assignment, which would wipe the class */
+    markSaveClickable(el);
+    /* the readout renames itself between fits, and a wider readout after
+       the last fit can end up printed across other controls. Any text
+       change re-judges the bar, which drops the readout whole when the
+       row is tight. */
+    if(el.textContent!==el._lastTxt){
+      el._lastTxt=el.textContent;
+      /* the readout lives in the thin bar now, so a wider text has to
+         re-judge that row too — fitQat drops it whole when tight */
+      scheduleQatFit();
+    }
+    if(!el.classList.contains('clickable')) el.title=el.textContent;
+  }
+  (function(){
+    var el=$('#deck-status');
+    if(el) el.addEventListener('click',function(){
+      if(!el.classList.contains('clickable')) return;
+      /* the reopen click is a read, not a save */
+      if(typeof fileWaits!=='undefined'&&fileWaits==='reopen'
+         &&typeof reopenFile==='function'){reopenFile();return;}
+      var sb=$('#dc-save'); if(sb) sb.click();
+    });
+  })();
+  /* `quiet` persists without recording an undo step. The debounced commit
+     that now runs while you type uses it, so a paragraph still costs one
+     undo entry (taken on blur, as before) instead of one per phrase —
+     which would evict real slide edits from the 50-deep stack. */
+  /* whether anything was edited on this visit: the close guard asks only
+     about work done here, never about a deck merely opened */
+  var editsThisVisit=false;
+  /* ...and which decks, by name, so the readout can tell a deck merely
+     switched to from the one that was worked on */
+  var editedDecks={};
+  /* bumped by every edit: the strip moves only its mark on a slide
+     change while this still says what it said when it was built (see
+     filmMoveMark, 55-sections-and-strip.js) */
+  var filmGen=0;
+  /* ...and bumped by everything else that changes what a slide draws
+     without being an edit: a notebook opened, reloaded or closed (its
+     figures are what the frames show), an embedded copy stored, a
+     version's card arriving (dropFrameCache, registerShell and
+     unregisterShell bump it, and the hidden-deck branches of their
+     callers with them). A deck hidden behind a notebook skips the
+     refresh such a change asks for, so the way back (setUIMode's strip,
+     filmStampKey) reuses what it drew only while this has not moved. */
+  var deckViewGen=0;
+  function deckViewChanged(src){
+    deckViewGen++;
+    /* ...and where (viewGens, beside cardElMemo): a notebook's stem, a
+       card's ref, or -- named by nothing -- everything */
+    var g=viewGens;g.n++;
+    if(src==null) g.all=g.n; else g.of[String(src)]=g.n;
+  }
+  /* Whether the deck has changed since a save was sent is this counter,
+     not a re-serialisation: comparing by deep-copying and stringifying the
+     deck twice per save is costly on a large deck. Both paths that change
+     the deck for keeps bump it: markDirty, and histRestore, which writes
+     without one. A save is "still exact" when the deck on screen is the
+     same object at the same count (60-saving stillSaved). A change that
+     went through neither was missed by the draft write too. embDirtyAt
+     says which deck, for the idle consolidation (embNeedsSend). */
+  var deckGen=0,embDirtyAt={},embSentAt={};
+  function deckChanged(){
+    deckGen++;
+    if(pres&&pres.name) embDirtyAt[pres.name]=deckGen;
+  }
+  function deckEdited(){return !!(pres&&editedDecks[pres.name]);}
+  function markDirty(quiet){
+    /* a file another window is editing is read only here */
+    if(typeof winRefuse==='function'&&winRefuse(quiet)) return;
+    filmGen++;
+    deckChanged();
+    /* a thing made while the Story has a click lit arrives on that click,
+       before the undo step so it is the same step */
+    if(!quiet&&typeof storyAdopt==='function') storyAdopt();
+    /* a committed edit to a clone reaches its clones first, so the
+       history entry and the draft below hold the synced deck */
+    if(!quiet&&typeof cmpFollowSel==='function') cmpFollowSel();
+    /* ...and then along every link arrow from the selection */
+    if(!quiet&&typeof lnkFollowSel==='function') lnkFollowSel();
+    source='draft';editsThisVisit=true;
+    if(pres&&pres.name) editedDecks[pres.name]=1;
+    saveKind='';
+    scheduleDraftWrite();   /* the stringify+localStorage cost, debounced */
+    if(typeof storyInvalidate==='function') storyInvalidate();
+    status();
+    /* an edit Ctrl+Z would undo counts toward "after every n" */
+    if(!quiet&&typeof autoEditCount==='function') autoEditCount();
+    scheduleAutosave();
+    if(typeof liveEdited==='function') liveEdited();
+    /* every logbook page's box kept right; a board's new objects brought
+       to where the user is looking; before the undo step */
+    if(typeof kindAfterEdit==='function') kindAfterEdit(quiet);
+    if(!quiet) histPush();
+    if(!quiet&&typeof lbFileStep==='function') lbFileStep();
+    /* a version at a natural break in the work, which makes a timeline
+       readable (see 46-history.js) */
+    if(!quiet) histIdleTick();
+    renderSelPane();   /* keep the Objects pane in step (no-op if closed) */
+    /* and the numbers, which are the same fact about the same slide. Same
+       no-op-when-closed contract. */
+    if(typeof sizePaneSync==='function') sizePaneSync();
+    /* Object history is derived on demand from undo plus the live model.
+       When its pane is open, a committed edit must redraw that final
+       "now" row; quiet slider/typing previews would otherwise parse 24
+       whole-deck snapshots per input event. */
+    var ohp=$('#objhist');
+    if(!quiet&&ohp&&!ohp.hidden) renderObjHist();
+    /* ...and the full-screen view, if that is the one open */
+    var ohv=$('#oh-ov');
+    if(!quiet&&ohv&&!ohv.hidden) renderObjHistOverview();
+    refreshThumb(cur);
+  }
+  /* A new deck is a change to the project. A deck made and kept (the
+     importer's draft) reached junoview_project.json only if something
+     marked it dirty. Create slides' decks got slide ids minted as they
+     opened, and a deck made with its ids in hand (Make as presentation)
+     never did: it lived in this browser's drafts and the readout said
+     "unsaved" until some other save carried it. So the deck on screen,
+     just made, counts as edited for the readout, the close guard and the
+     autosave, and is written soon, at idle after its first frame
+     (scheduleAutosave's `soon`): lean, its kept copies with the
+     consolidation, as any edit's are. No undo step and no strip rebuild:
+     making the deck is not an edit inside it. Both makers come here
+     (11-autodeck autoDeckImport, 64b cpsMadeOpened). */
+  function deckMadeNew(){
+    if(!pres||!pres.name) return;
+    source='draft';editsThisVisit=true;editedDecks[pres.name]=1;
+    deckChanged();
+    status();
+    scheduleAutosave(2000);
+  }
+  /* A new deck nobody has edited: one the New buttons put on screen
+     (source 'auto') that no saved list holds. It starts saving with its
+     first edit; until then no project write carries it (60-saving
+     mergedPresentations) and opening it is not an edit (55-sections
+     openDeck). The deck made above is not one: it is kept. */
+  function deckFresh(){
+    return source==='auto'&&!!pres&&!savedByName(pres.name);
+  }
+  /* ---- Keep the current slide's thumbnail live ----
+     The strip is rebuilt by refresh() on a slide change, layout or
+     reorder, but editing the current slide would leave its thumbnail
+     stale. So just that one row is redrawn, debounced: renderFilm()
+     rebuilds every row with its drag wiring, which is far too much to do
+     on each edit. */
+  var thumbT=null;
+  function refreshThumb(i){
+    clearTimeout(thumbT);
+    var deck=pres,slide=pres.slides[i];
+    thumbT=setTimeout(function(){
+      if(pres!==deck||pres.slides[i]!==slide) return;
+      var s=pres.slides[i]; if(!s) return;
+      var row=$('#film-list .film-row[data-idx="'+i+'"]');
+      if(!row) return;
+      /* redrawn here, so no longer what the strip filed it under: the next
+         build draws it afresh rather than keeping it (renderFilm), its
+         picture included (_fk) */
+      row._key=null;row._fk=null;row._pj=null;
+      var old=row.querySelector('.mini-diagram');
+      /* the current row in notebook view is the big inline pane editor,
+         not a thumbnail — leave that alone. In headings mode there is no
+         thumbnail at all, and this correctly does nothing. */
+      if(old&&old.parentNode){
+        miniHNow=miniH();
+        filmUnlazy(row);   /* a box still waiting to be drawn is drawn now */
+        old.parentNode.replaceChild(miniOf(s),old);
+      }
+      var tt=row.querySelector('.film-t');
+      /* filmText, not slideTitle: in headings mode the row is named by
+         the slide's heading, and refreshing it with the other function
+         would rename it back on the first edit */
+      if(tt) tt.textContent=filmStripText(s);
+      row.dataset.lvl=headLevel(s);
+      syncFilmBuild(i);
+    },140);
+  }
+  /* ---------- undo / redo (snapshots of the slide content) ---------- */
+  var undoStack=[],redoStack=[],histSnap=null,histHeadMarks=[];
+  var histOf=null,undoKept=[];
+  /* the section names alone, or null when there are none — the same
+     empty-is-null trick pres.styles uses, so a deck with no sections
+     serialises into the snapshot exactly as it did before they existed */
+  function secNames(){
+    var m=pres&&pres.sections,out=null;
+    if(m) Object.keys(m).forEach(function(k){
+      if(!m[k]) return;
+      out=out||{};
+      /* the name and the arrival are content; whether a section is folded
+         is a way of looking at the strip and stays out */
+      if(m[k].trans||m[k].color||m[k].link){
+        out[k]={name:(m[k].name)||'Untitled section'};
+        if(m[k].trans) out[k].trans=m[k].trans;
+        if(m[k].color) out[k].color=m[k].color;
+        /* linking and unlinking a part are edits like any other */
+        if(m[k].link) out[k].link=m[k].link;
+      } else out[k]=(m[k].name)||'Untitled section';
+    });
+    return out;
+  }
+  /* What undo can see. Anything left out of this object is not merely
+     un-undoable: it goes inconsistent, because what is in it is derived
+     from what is not. The type scale is an example: scaleStyles() rewrites
+     pres.styles and then writes the new sizes into every text box. If only
+     the boxes were snapshotted, Ctrl+Z would put the boxes back and leave
+     the style definitions scaled, and scale/undo/scale would drift the
+     type further each time. Page size and page background are another:
+     annots are stored in percentages, so changing either leaves this
+     object identical, histPush's "nothing actually changed" guard fires,
+     and no undo entry is created.
+
+     pres.notes and pres.pad stay out deliberately: they are written on
+     every keystroke, so snapshotting them would fill the 50-entry stack
+     with single characters and evict the slide edits undo is for.
+     Per-slide notes live on the slide and are covered. */
+  /* ---- A picture is named in the snapshot, not copied ----
+     A pasted picture is a data: URL inside the slide, so every snapshot
+     (one per committed edit, fifty deep) would carry every picture in the
+     deck. A string this long is the same picture from one snapshot to the
+     next, so the snapshot carries a short name for it (NUL + "jvpic<n>";
+     a NUL is not something a deck's text holds) and histParse puts the
+     picture back. V8 caches a string's hash, so naming the same string
+     object again is a lookup. Whatever parses a snapshot goes through
+     histParse: histRestore and Object history (00-page.js), and nothing
+     else reads them. The names are forgotten with the stack (histReset)
+     and pruned as the stack moves on. */
+  var HIST_BIG=8192,histBig=new Map(),histBigBack=new Map(),histBigN=0;
+  function histBigRep(k,v){
+    if(typeof v==='string'&&v.length>HIST_BIG){
+      var id=histBig.get(v);
+      if(!id){
+        id='\u0000jvpic'+(++histBigN);histBig.set(v,id);histBigBack.set(id,v);}
+      return id;
+    }
+    return v;
+  }
+  function histParse(snap){
+    if(snap.indexOf('\\u0000jvpic')<0) return JSON.parse(snap);
+    return JSON.parse(snap,function(k,v){
+      return (typeof v==='string'&&v.charCodeAt(0)===0&&histBigBack.has(v))
+        ?histBigBack.get(v):v;});
+  }
+  function histBigForget(){
+    histBig=new Map();histBigBack=new Map();histBigLast=null;}
+  /* A deck of words has nothing to name, and a replacer costs every
+     snapshot V8's fast path. So the snapshot is written plain and kept
+     when no quoted run in it is longer than HIST_BIG: an unescaped quote
+     opens and closes every string, so no such run means no string the
+     replacer would name, and the plain text is what the replacer writes.
+     One that has a run goes through the replacer, and the deck is
+     remembered (histBigLast) so its next snapshot goes straight there.
+     Either way the same deck gives the same text. */
+  var histBigLast=null;
+  function histHasBig(s){
+    if(s.length<=HIST_BIG) return false;
+    var i=-1,j=s.indexOf('"');
+    while(j>=0){
+      var n=0;
+      while(s.charCodeAt(j-1-n)===92) n++;
+      if(!(n&1)){if(i>=0&&j-i>HIST_BIG) return true;i=j;}
+      j=s.indexOf('"',j+1);
+    }
+    return false;
+  }
+  function histJson(o){
+    if(histBigLast!==pres){
+      var s=JSON.stringify(o);
+      if(!histHasBig(s)) return s;
+      histBigLast=pres;
+    }
+    return JSON.stringify(o,histBigRep);
+  }
+  /* names no snapshot still uses are dropped now and then: a picture
+     cropped twenty times leaves nineteen it no longer needs */
+  function histBigPrune(){
+    if(histBigBack.size<=24) return;
+    var used={},re=/\\u0000jvpic\d+/g;
+    undoStack.concat(redoStack,[histSnap]).forEach(function(s){
+      var m=String(s||'').match(re);
+      if(m) m.forEach(function(x){used[x]=1;});
+    });
+    histBigBack.forEach(function(v,id){
+      if(used[JSON.stringify(id).slice(1,-1)]) return;
+      histBigBack.delete(id);histBig.delete(v);
+    });
+  }
+  function histState(){
+    /* every object is named before it is snapshotted. A render names what
+       it draws (ensureOids), and a slide just made (New slide, a layout's
+       slots) is first drawn after the markDirty that took its snapshot, so
+       the step Ctrl+Z went back to would hold those objects with no names
+       and they would come back under new ones: the selection undo finds by
+       name would be dropped, and Object history and a live share's merge
+       would lose track of them. Minting is idempotent and invisible, so it
+       is not an edit. */
+    (pres.slides||[]).forEach(function(s){ensureOids(s);});
+    return histJson({slides:pres.slides||[],
+      layouts:pres.layouts||[],
+      talkMins:pres.talkMins||0,auto:pres.auto||null,
+      showNums:pres.showNums||0,tapzoom:pres.tapzoom||0,
+      pzMark:pres.pzMark||null,
+      hideTrace:pres.hideTrace||0,wmark:pres.wmark||null,
+      cbIso:pres.cbIso||0,
+      cbLive:pres.cbLive||0,
+      cbShowRun:pres.cbShowRun||0,
+      cbBtnOff:pres.cbBtnOff||0,
+      cbBtnOut:pres.cbBtnOut||0,
+      cbDir:pres.cbDir||null,
+      /* none and an empty list are the same deck */
+      scripts:(pres.scripts&&pres.scripts.length)?pres.scripts:null,
+      head:pres.head||null,foot:pres.foot||null,
+      /* an empty styles object and no styles object are the same deck —
+         serialise them the same way or merely reading a style (which
+         lazily creates {}) would record a phantom undo step */
+      styles:(pres.styles&&Object.keys(pres.styles).length)
+        ?pres.styles:null,
+      /* the page's type scale is read under the styles, so it is as
+         undoable as they are (a template applied, then Ctrl+Z) */
+      scale:pres.scale||null,
+      /* the types you invented are as undoable as the boxes wearing
+         them, and for the same reason the styles are: delete a type and
+         Ctrl+Z must bring back both the type and the a.style tags that
+         deleteCustomType stripped. Empty serialises as null on the same
+         argument as styles - merely reading the list lazily creates it,
+         and a phantom undo step for reading is worse than none. */
+      types:(pres.types&&pres.types.length)?pres.types:null,
+      /* a token change repaints every item referencing it, so it is an
+         edit like any other and Ctrl+Z has to reach it. Empty
+         serialises as null on the same argument styles makes: merely
+         reading the registry must not record a phantom step. */
+      tokens:(pres.tokens&&Object.keys(pres.tokens).length)
+        ?pres.tokens:null,
+      tstyles:pres.tstyles||null,
+      kit:pres.kit||null,
+      lecs:(pres.lecs&&pres.lecs.length)?pres.lecs:undefined,
+      /* the definitions are as undoable as the instances wearing them:
+         Ctrl+Z after a push has to put both back, or the deck is left
+         with instances stamped from a definition that no longer says that
+         (the same argument styles and types make above) */
+      components:(pres.components&&Object.keys(pres.components).length)
+        ?pres.components:null,
+      /* a master is a look slides inherit live, and sl.mast points at it,
+         so it is content exactly as components are. histRestore has
+         'masters' in its delete-what-is-absent list, so it must be saved
+         here, or every undo would destroy the whole registry and leave
+         every wearer tagged at nothing. Empty is null like its neighbours,
+         so merely opening the Masters panel (mastStore() creates
+         pres.masters={} lazily) does not record a phantom step. */
+      masters:(pres.masters&&Object.keys(pres.masters).length)
+        ?pres.masters:null,
+      /* which figures are live links is an edit. A change that leaves
+         `pres` untouched makes histPush's `st===histSnap` return early, so
+         no entry is pushed and Ctrl+Z rewinds whatever came before (the
+         same trap noted for EMBED). setRefLive mutates pres.live, so
+         histState must serialise it, or flipping a figure to Live and
+         pressing Ctrl+Z would move back a text box edited earlier while
+         the switch stays flipped. Empty serialises as null like its
+         neighbours, because setRefLive creates pres.live={} lazily and
+         merely turning a link off must not record a phantom step. */
+      live:(pres.live&&Object.keys(pres.live).length)?pres.live:null,
+      /* a logbook's words are content, as a text box's are (they are in
+         `slides`): its running text, its sections' texts, its margins, and
+         a board's starting point. If they were not saved here, Ctrl+Z
+         would bring the pages back and leave the words as they were, and
+         undoing a section break would empty the text. */
+      flow:(pres.flow&&(pres.flow.text||pres.flow.html))?pres.flow:null,
+      flows:(pres.flows&&Object.keys(pres.flows).length)?pres.flows:null,
+      lbm:pres.lbm||null,sbv:pres.sbv||null,sbl:pres.sbl||null,
+      lbfn:(pres.lbfn&&Object.keys(pres.lbfn).length)?pres.lbfn:null,
+      lbver:(pres.lbver&&Object.keys(pres.lbver).length)?pres.lbver:null,
+      /* its page numbers (left out when they are 1, 2, 3) */
+      lbpn:(pres.lbpn&&Object.keys(pres.lbpn).length)?pres.lbpn:undefined,
+      lbeo:pres.lbeo||undefined,
+      lbhy:pres.lbhy||undefined,lblang:pres.lblang||undefined,
+      lbln:pres.lbln||undefined,
+      eqno:pres.eqno||undefined,
+      /* its two switches. If they were left out, a press of one would make
+         no step, and Ctrl+Z after it would take back whatever was done
+         before */
+      lbhn:pres.lbhn||undefined,lbtrack:pres.lbtrack||undefined,
+      /* a notes page's notes are its content (undefined, and so left out,
+         for every other kind: its snapshot is unchanged) */
+      cards:(pres.kind==='notes'&&pres.cards)||undefined,
+      labels:(pres.kind==='notes'&&pres.labels)||undefined,
+      ntypes:(pres.kind==='notes'&&pres.ntypes)||undefined,
+      nboard:(pres.kind==='notes'&&pres.nboard)||undefined,
+      nviews:(pres.kind==='notes'&&pres.nviews)||undefined,
+      /* the cut names are content; which cut is being rehearsed is not,
+         and lives in a session variable */
+      cuts:(pres.cuts&&Object.keys(pres.cuts).length)?pres.cuts:null,
+      /* section names are content and are undoable; whether a section is
+         collapsed is a way of looking at the strip, so it is stripped out:
+         Ctrl+Z must never open or close one. The tags themselves ride
+         inside `slides`. */
+      sections:secNames(),
+      /* the guides drawn are content: they belong to the deck, are saved
+         and re-opened with it, and drawing one is an edit like any other,
+         so a mis-drawn guide box or "Clear every guide" is reachable by
+         Ctrl+Z. Whether they are shown stays out, on the same argument
+         that keeps a section's fold state out: that is a way of looking
+         at the page, and lives in the browser's view state. */
+      guides:pres.guides||null,
+      /* how the deck cites, its library, and which type a slot gets are
+         edits like any other: the Citations pane and the "new slides get"
+         chooser each call markDirty(). As with pres.live above, if
+         pres.cite, pres.bib and pres.slot were not serialised, the
+         snapshot would come out identical, histPush's early return would
+         fire, and Ctrl+Z after "(Smith 2020)" would put back the box that
+         was moved while the style stayed. Deleting a library entry would
+         not be undoable at all. Empty is null like their neighbours:
+         bibOf() creates pres.bib={} lazily, and merely opening the pane
+         must not record a phantom step. */
+      cite:(pres.cite&&Object.keys(pres.cite).length)?pres.cite:null,
+      bib:(pres.bib&&Object.keys(pres.bib).length)?pres.bib:null,
+      slot:(pres.slot&&Object.keys(pres.slot).length)?pres.slot:null,
+      /* a collection's content is its items and its layout (the order, the
+         notes, what is linked, where each box sits and how big), so a
+         collection open as `pres` is undone like a deck. Neither key is
+         written for a deck (undefined is left out), so a deck's snapshot
+         is unchanged. The folds stay out, as a section's do (colHistItems,
+         64-collections.js). */
+      items:isColPres(pres)?colHistItems(pres):undefined,
+      layout:(isColPres(pres)&&pres.layout)||undefined,
+      /* how a canvas plays: if it were not in the snapshot, a change would
+         push no step and Ctrl+Z would take back the one before (the same
+         trap as pres.live) */
+      play:(isColPres(pres)&&pres.play)||undefined,
+      /* the animation rule new slides get is the deck's, and keeping or
+         forgetting it is an edit Ctrl+Z reaches */
+      animRule:pres.animRule||null,
+      page:pres.page||null,
+      /* linking a deck to a collection (Make as collection) is an edit
+         Ctrl+Z takes back, like a part's link */
+      col:pres.col||null,
+      /* the name of the talk's own slides: a rename is a step */
+      ownName:pres.ownName||null,
+      cropMarks:pres.cropMarks||0});
+  }
+  /* the same slide, with the identity renderAnnots mints left out: a box
+     drawn since the last snapshot carries an oid the snapshot does not,
+     and that is not a change to the slide */
+  function histSlideSig(s){
+    return JSON.stringify(s||null,function(k,v){
+      return k==='oid'?undefined:v;});
+  }
+  /* Settle what is being typed before a format lands on it. Bold, a colour
+     swatch and the other keep-the-caret controls mutate the box and push
+     their entry first; the words typed in the previous 900 ms would only
+     be committed afterwards, by the blur renderAnnots' rebuild fires, so
+     the history would read [.., words-less+bold] under [words+bold] and
+     the first Ctrl+Z after Bold would remove the sentence and keep the
+     bold. The flush is quiet, so the push here gives the typing its own
+     entry; it is a no-op when nothing was typed. */
+  function histSettle(){
+    if(typeof flushTextEdits==='function') flushTextEdits();
+    histPush();
+  }
+  function histReset(){
+    /* the one funnel every newly installed `pres` passes through, which
+       makes it the only safe place to graft this deck's own text types
+       into the shared STYLE_DEFAULTS registry. Miss it and deck A's
+       "Quote" is still on the menu after you open deck B. */
+    /* armed Match slide/object state belongs to the deck it was started
+       in. Its captured slide and object indexes must not follow a switch
+       to another presentation, where the same numbers name unrelated
+       things and a thumbnail click would be swallowed as a match. */
+    if(typeof matchDeckLeave==='function') matchDeckLeave();
+    if(typeof lnkPickLeave==='function') lnkPickLeave();
+    syncCustomTypes();
+    histBigForget();
+    /* the notes linked into it are as they are now, before its first
+       snapshot: following them is not an edit */
+    if(typeof jnLinksOnLoad==='function') jnLinksOnLoad();
+    histSnap=histState();undoStack=[];redoStack=[];histHeadMarks=[];
+    histOf=pres;
+    updateUndoBtns();
+  }
+  /* ---- Undo history stays with its file ----
+     A file that is left keeps its undo steps in memory for the rest of the
+     visit and gets them back when it returns with the same content
+     (histBack). If it changed while away (another window, a linked part) it
+     starts a new history, since the old steps would restore a file that no
+     longer exists. The file on screen keeps its steps (histArrive). Closing
+     a file's tab drops them (histForget). UNDO_KEEP is in characters,
+     pictures counted once; the files left longest ago go first. */
+  var UNDO_KEEP=48e6;
+  function histKeep(){
+    if(!pres||!pres.name||histOf!==pres||isColPres(pres)||isViewPres(pres))
+      return;
+    var nm=pres.name,n=0,i;
+    undoKept=undoKept.filter(function(k){return k.name!==nm;});
+    if(!undoStack.length&&!redoStack.length) return;
+    histAdoptIds();histPush();   /* words still to be a step are one now */
+    undoStack.concat(redoStack,[histSnap]).forEach(function(s){n+=s.length;});
+    histBigBack.forEach(function(v){n+=v.length;});
+    undoKept.push({name:nm,undo:undoStack,redo:redoStack,snap:histSnap,
+      marks:histHeadMarks,big:histBig,back:histBigBack,n:n});
+    for(n=0,i=undoKept.length-1;i>=0;i--){
+      n+=undoKept[i].n;
+      if(n>UNDO_KEEP) break;
+    }
+    undoKept=undoKept.slice(i+1);
+  }
+  function histBack(){
+    var k=null,big=histBig,back=histBigBack,st;
+    undoKept=undoKept.filter(function(x){
+      if(!pres||x.name!==pres.name) return true;
+      k=x;return false;});
+    if(!k) return;
+    /* the pictures by the names its steps call them */
+    histBig=k.big;histBigBack=k.back;
+    st=histState();
+    if(!histSame(st,k.snap)){histBig=big;histBigBack=back;return;}
+    histSnap=st;undoStack=k.undo;redoStack=k.redo;histHeadMarks=k.marks;
+    updateUndoBtns();
+  }
+  function histArrive(){
+    if(histOf!==pres||(!undoStack.length&&!redoStack.length)){
+      histReset();return;}
+    if(typeof matchDeckLeave==='function') matchDeckLeave();
+    if(typeof lnkPickLeave==='function') lnkPickLeave();
+    var st=histState();
+    if(histSame(st,histSnap)) histSnap=st; else histPush();
+    updateUndoBtns();
+  }
+  function histForget(name){
+    var f=presFacts(name),of=(f&&f.kind==='binder'&&f.members)||[];
+    function its(n){return n===name||of.indexOf(n)>=0;}
+    undoKept=undoKept.filter(function(k){return !its(k.name);});
+    if(histOf&&its(histOf.name)) histOf=null;
+  }
+  /* the same file: the same content, less the names a drawing gives
+     (oid), the order its keys were written in and what is empty, which
+     reading a file back (normPres) settles */
+  function histSame(a,b){
+    function bare(v){
+      if(Array.isArray(v)) return v.map(bare);
+      if(!v||typeof v!=='object') return v;
+      var o={};
+      Object.keys(v).sort().forEach(function(k){
+        var x=k==='oid'?null:bare(v[k]);
+        if(x&&(typeof x!=='object'||Object.keys(x).length)) o[k]=x;
+      });
+      return o;
+    }
+    if(a===b) return true;
+    try{return JSON.stringify(bare(JSON.parse(a)))
+      ===JSON.stringify(bare(JSON.parse(b)));}
+    catch(e){return false;}
+  }
+  function histPush(){
+    var st=histState();
+    if(st===histSnap) return;         /* nothing actually changed */
+    undoStack.push(histSnap);
+    if(undoStack.length>50){undoStack.shift();histMarksShift();}
+    redoStack.length=0;histSnap=st;updateUndoBtns();
+    /* the stack moved on -- pruned only now, when the snapshot just
+       taken is histSnap: a picture that first appears in it is named
+       nowhere else yet, and pruning before would orphan its name */
+    if(undoStack.length>=50) histBigPrune();
+    /* drops marks for restores that are no longer in the undo stack */
+    histHeadMarks=histHeadMarks.filter(function(m){
+      return m.depth<undoStack.length;});
+  }
+  /* ---- A pause in a logbook's typing is a step ----
+     Typed words are committed quietly as you go, without adding a step to
+     this stack, and become one step when the box is left. For a text box on
+     a slide that is a sentence; for a logbook's running text it would be
+     everything since the caret went in. So a pause in typing is a step, as
+     in Word, and Ctrl+Z from outside the text takes back the last run of
+     words.
+     The text's own Ctrl+Z (its journal, while the caret is in it) is kept
+     in step with this stack rather than pushed onto it: words that go back
+     a step are an undo here too, and words that come forward again a redo.
+     Otherwise leaving the text and pressing Ctrl+Z would bring back what
+     was just undone. */
+  function histTyped(){
+    var st=histState();
+    if(st===histSnap) return;
+    var n=undoStack.length,m=redoStack.length;
+    if(n&&st===undoStack[n-1]){
+      redoStack.push(histSnap);histSnap=undoStack.pop();
+      updateUndoBtns();return;
+    }
+    if(m&&st===redoStack[m-1]){
+      undoStack.push(histSnap);histSnap=redoStack.pop();
+      updateUndoBtns();return;
+    }
+    histPush();
+  }
+  /* ---- Minted ids go into the baseline ----
+     renderAnnots names each object it draws (oid) without counting that as
+     an edit, and undo finds the selection again by those names. When the
+     deck differs from the snapshot by minted names alone, the snapshot
+     becomes the deck and no step is pushed. Anything else pending (a typed
+     word, a held nudge) is a real difference and is left for its own
+     commit. */
+  function histNoIds(snap){
+    return JSON.stringify(JSON.parse(snap),function(k,v){
+      return k==='oid'?undefined:v;});
+  }
+  function histAdoptIds(){
+    if(!pres||histSnap==null) return;
+    var st=histState();
+    if(st===histSnap) return;
+    try{if(histNoIds(st)===histNoIds(histSnap)) histSnap=st;}catch(e){}
+  }
+  /* ---- Slide ids from ensureSids go into the baseline ----
+     A slide is given an id (sid) the first time something needs one (a
+     save, a version, a rehearsal, a slide link, a live share), and that
+     naming must not be an undo step. Unlike an oid, a sid is kept, so it is
+     written into the snapshot the next step starts from, on the slide it
+     was given to (same position in a deck of the same length, with the id
+     it had before), and an undo to that snapshot keeps it. Anything else
+     pending stays pending. `minted` is ensureSids' [{i, was, sid}]. */
+  function histAdoptSids(minted){
+    if(!pres||histSnap==null) return;
+    try{
+      var d=JSON.parse(histSnap),sl=d&&d.slides,hit=0;
+      if(!Array.isArray(sl)||sl.length!==(pres.slides||[]).length) return;
+      minted.forEach(function(m){
+        var s=sl[m.i];
+        if(s&&typeof s==='object'&&s.sid===m.was){s.sid=m.sid;hit++;}
+      });
+      /* parsed and written again it is the text histJson wrote: a
+         picture's short name (histBigRep) stays the string it was */
+      if(hit) histSnap=JSON.stringify(d);
+    }catch(e){}
+  }
+  /* ---- Head position across an undo ----
+     The undo stack survives "Go back to this version": its entries are
+     JSON text, not references into the replaced deck, and histRestore
+     reads every whole-deck key, so the entry markDirty pushes is the
+     previous deck. The entry cannot carry the head pointer, though. A
+     restore moves the head to the restored version, and an undo that put
+     the content back with the head left there would make the next save a
+     child of the wrong version. So a restore leaves a mark at its depth in
+     the stack: undo across it moves the head back, redo moves it on. */
+  function histMarkHead(from,to){
+    histHeadMarks.push({depth:undoStack.length,from:from,to:to});
+  }
+  function histMarkHeadNow(){
+    /* the branch flow takes its own snapshot after the restore, and that
+       is where a redo should land the head */
+    var m=histHeadMarks[histHeadMarks.length-1];
+    if(m&&m.depth===undoStack.length) m.to={h:histHead,br:histBranch};
+  }
+  function histMarksShift(){
+    /* the merge screen's Undo goes back to where the screen opened */
+    if(typeof mgNow!=='undefined'&&mgNow&&mgNow.depth) mgNow.depth--;
+    histHeadMarks=histHeadMarks.map(function(m){
+      return {depth:m.depth-1,from:m.from,to:m.to};
+    }).filter(function(m){return m.depth>0;});
+  }
+  function histHeadTo(p){
+    histHead=p.h||null;histBranch=p.br||'';
+    histPtrSave(pres.name);
+    var chip=$('#deck-history .dh-onbr');
+    if(chip) chip.innerHTML=bic('route')+' on '+esc(histBranch||'main');
+  }
+  function histRestore(snap){
+    var d;try{d=histParse(snap);}catch(e){return;}
+    /* a collection has no slides to land on: its items and layout come
+       back, and it is drawn again (64-collections.js) */
+    if(isColPres(pres)){colHistRestore(d);return;}
+    /* Where the change was, and what was selected. Undo moves `cur` to the
+       first slide that differs between the current deck and the one coming
+       back, as PowerPoint does, so a change on another slide is not undone
+       out of sight. The selected items are remembered by oid and selected
+       again where they survive on the slide we land on, so the ribbon stays
+       on the Object tab and arrow keys keep nudging them. */
+    var was=pres.slides||[],keepOids=[],sWas=was[cur];
+    if(sWas&&sWas.annots) selIdxs().forEach(function(i){
+      var a=sWas.annots[i]; if(a&&a.oid) keepOids.push(a.oid);});
+    var keepTitle=(selAnnot==='t'||selAnnot==='s')?selAnnot:null;
+    pres.slides=d.slides||[];
+    var jump=-1,nSl=Math.max(was.length,pres.slides.length);
+    for(var si=0;si<nSl&&jump<0;si++)
+      if(histSlideSig(was[si])!==histSlideSig(pres.slides[si])) jump=si;
+    if(jump>=0) cur=jump;
+    if(d.showNums) pres.showNums=1; else delete pres.showNums;
+    if(d.pzMark) pres.pzMark=d.pzMark; else delete pres.pzMark;
+    if(d.tapzoom) pres.tapzoom=1; else delete pres.tapzoom;
+    if(d.hideTrace) pres.hideTrace=1; else delete pres.hideTrace;
+    if(d.cbIso) pres.cbIso=1; else delete pres.cbIso;
+    if(d.cbLive) pres.cbLive=1; else delete pres.cbLive;
+    if(d.cbShowRun) pres.cbShowRun=1; else delete pres.cbShowRun;
+    if(d.cbBtnOff) pres.cbBtnOff=1; else delete pres.cbBtnOff;
+    if(d.cbBtnOut) pres.cbBtnOut=1; else delete pres.cbBtnOut;
+    if(d.cbDir) pres.cbDir=d.cbDir; else delete pres.cbDir;
+    if(d.scripts) pres.scripts=d.scripts; else delete pres.scripts;
+    var pageWas=pageOf().id,bgWas=deckPageBg();
+    /* 'layouts' belongs in this list: histState snapshots it, and without
+       reading it back a change to a custom slide layout could not be
+       undone. d.layouts is always emitted and [] is truthy, so this assigns
+       rather than deletes. */
+    /* a logbook's column must not write its old words over the restored
+       ones */
+    if(typeof lbHistIn==='function') lbHistIn();
+    ['wmark','head','foot','styles','tokens','components','cuts',
+     'guides','masters','layouts','page','cropMarks','live',
+     'scale']
+      .forEach(function(k){
+        if(d[k]) pres[k]=d[k]; else delete pres[k];});
+    if(d.tstyles) pres.tstyles=d.tstyles; else delete pres.tstyles;
+    if(d.kit) pres.kit=d.kit; else delete pres.kit;
+    if(d.lecs) pres.lecs=d.lecs; else delete pres.lecs;
+    if(d.eqno) pres.eqno=d.eqno; else delete pres.eqno;
+    ['flows','lbm','sbv','sbl','lbfn','lbver','lbpn','lbeo','lbhy','lblang',
+     'lbln','lbhn','lbtrack'].forEach(function(k){
+      if(d[k]) pres[k]=d[k]; else delete pres[k];});
+    if(typeof lbReviewSync==='function') lbReviewSync();
+    if(pres.kind==='notes'){
+      pres.cards=d.cards||[];
+      if(d.labels) pres.labels=d.labels; else delete pres.labels;
+      if(d.ntypes) pres.ntypes=d.ntypes; else delete pres.ntypes;
+      if(d.nboard) pres.nboard=d.nboard; else delete pres.nboard;
+      if(d.nviews) pres.nviews=d.nviews; else delete pres.nviews;
+      /* a step kept from before a rename may hold old names in links */
+      if(typeof jnNamesSoon==='function') jnNamesSoon();
+    }
+    if(d.flow) pres.flow=d.flow;
+    else if(pres.flow) pres.flow={k:'text',text:''};
+    /* the collection this deck is linked to: Make as collection and an
+       unlink can be undone, like a part's link */
+    if(d.col) pres.col=d.col; else delete pres.col;
+    /* ...through what happened to collections since the step was taken:
+       renamed, the link names the new name; deleted, there is no link */
+    if(typeof cpsHistFix==='function') cpsHistFix();
+    if(d.talkMins) pres.talkMins=d.talkMins; else delete pres.talkMins;
+    if(d.auto) pres.auto=d.auto; else delete pres.auto;
+    if(d.ownName) pres.ownName=d.ownName; else delete pres.ownName;
+    /* types are restored separately because the registry has to be
+       re-grafted as soon as the list changes: every menu, every specimen
+       row and applyStyleTo read STYLE_DEFAULTS, not pres.types, so
+       restoring the list without syncing would leave the deck offering a
+       type that no longer resolves. */
+    if(d.types) pres.types=d.types; else delete pres.types;
+    syncCustomTypes();
+    /* read back what histState saves (see the note there) */
+    ['cite','bib','slot'].forEach(function(k){
+      if(d[k]) pres[k]=d[k]; else delete pres[k];});
+    /* and the animation rule */
+    if(d.animRule) pres.animRule=d.animRule; else delete pres.animRule;
+    /* sections get their own merge rather than joining the list above:
+       that loop deletes what the snapshot lacks, and the snapshot
+       deliberately lacks the fold flags — so it would collapse-or-expand
+       every section on every undo. Names come from the snapshot; whether
+       a section is open stays exactly as you left it. */
+    if(d.sections){
+      var was=pres.sections||{};
+      pres.sections={};
+      Object.keys(d.sections).forEach(function(k){
+        var v=d.sections[k];
+        pres.sections[k]=(v&&typeof v==='object')
+          ?{name:v.name||'Untitled section',trans:v.trans,color:v.color,
+            link:v.link}
+          :{name:v};
+        if(!pres.sections[k].trans) delete pres.sections[k].trans;
+        if(!pres.sections[k].color) delete pres.sections[k].color;
+        if(!pres.sections[k].link) delete pres.sections[k].link;
+        if(was[k]&&was[k].fold) pres.sections[k].fold=1;
+      });
+    } else delete pres.sections;
+    if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
+    activePane=-1;selAnnot=null;selSet=[];
+    /* Select by oid on the slide we land on. Set before refresh() so
+       renderAnnots' paintSel draws it and showFmt at the end sees the same
+       signature: a surviving selection must not read as a fresh one and
+       switch the ribbon tab. */
+    var sNow=pres.slides[cur],back=[];
+    if(sNow&&sNow.annots&&keepOids.length)
+      sNow.annots.forEach(function(a,i){
+        if(a&&a.oid&&keepOids.indexOf(a.oid)>=0) back.push(i);});
+    if(back.length){selSet=back;selAnnot=back[back.length-1];}
+    else if(keepTitle&&sNow&&sNow.layout==='title'){
+      selAnnot=keepTitle;selSet=[keepTitle];}
+    /* the styles come back as definitions only. Every text box already
+       carries the sizes it had in this snapshot (applyStyleTo writes them
+       in), so restyling here would overwrite the restored boxes with the
+       restored definitions — the same round trip we are undoing. */
+    /* a page size or background is not repainted by refresh(): they are
+       applied to the stage, so an undo across one has to re-run the same
+       two calls the picker does, and re-fit a ribbon whose column may
+       have just changed shape */
+    var pageChanged=pageOf().id!==pageWas;
+    if(pageChanged||deckPageBg()!==bgWas) deckZoom=0;
+    /* persist without recording a new history entry */
+    source='draft';
+    deckChanged();    /* a change all the same: see deckGen */
+    draftSet(pres.name||'untitled',JSON.stringify(pres));
+    status();scheduleAutosave();
+    if(pageChanged) applyPage();
+    if(typeof applyPageBg==='function') applyPageBg();
+    refresh();
+    if(pageChanged){
+      if(typeof syncTopBar==='function') syncTopBar();
+      if(typeof applySideRibbon==='function') applySideRibbon();
+    }
+    /* the guide layer is not the annot layer: it hangs off the slide and
+       caches the signature it last drew, so an undo across a guide edit
+       has to ask it again or the restored model is invisible */
+    if(typeof syncGuides==='function') syncGuides();
+    /* the format bar follows the selection, cleared or surviving; the
+       Objects pane reads the same state */
+    if(typeof showFmt==='function') showFmt();
+    if(typeof renderSelPane==='function') renderSelPane();
+    /* a collection made by Make as collection comes and goes with the link
+       to it */
+    if(typeof cpsHistAfter==='function') cpsHistAfter();
+    if(typeof lbFileMark==='function') lbFileMark();
+    /* a linked note shows its current text, whatever step was gone back
+       to */
+    if(typeof jnLinksFollow==='function') jnLinksFollow();
+    /* the Style system, when open, shows what has just come back */
+    if(typeof dgHistSync==='function') dgHistSync();
+  }
+  function undo(){
+    if(typeof nudgeSettle==='function') nudgeSettle();
+    /* a deck's first step can be its creation from a collection */
+    if(!undoStack.length){
+      if(typeof cpsUnmake==='function') cpsUnmake();
+      return;
+    }
+    redoStack.push(histSnap);histSnap=undoStack.pop();
+    /* stepping back over a whole-deck restore moves the head back */
+    histHeadMarks.forEach(function(m){
+      if(m.depth===undoStack.length+1) histHeadTo(m.from);});
+    updateUndoBtns();histRestore(histSnap);
+  }
+  function redo(){
+    if(typeof nudgeSettle==='function') nudgeSettle();
+    if(!redoStack.length) return;
+    undoStack.push(histSnap);histSnap=redoStack.pop();
+    histHeadMarks.forEach(function(m){
+      if(m.depth===undoStack.length) histHeadTo(m.to);});
+    updateUndoBtns();histRestore(histSnap);
+  }
+  function updateUndoBtns(){
+    var u=$('#dc-undo'),r=$('#dc-redo');
+    if(u) u.disabled=!undoStack.length
+      &&!(typeof cpsCanUnmake==='function'&&cpsCanUnmake());
+    if(r) r.disabled=!redoStack.length;
+  }
+
+  /* ---------- DOM cloning from the cards already on the page ---------- */
+  /* Remembers the card found for each figure thumbnail, to avoid a
+     selector match over the whole notebook on every ask. An answer is
+     trusted only while the same shell element is still in the document
+     wearing that anchor, and nothing was remounted, closed or re-copied
+     (dropFrameCache empties the memo; it is declared beside
+     frameNodeCache). Misses are not remembered, since a card may be
+     inserted without a remount. */
+  /* The tab a notebook's figures are read from. A notebook open in more
+     than one tab is read from the tab holding its newest version (app.js
+     nbNewestOf), by every consumer: frame cards, the badge, Source
+     freshness, taking the notebook's version, live links, and Update
+     (which holds its choice for the run: updFrom). The slides' refs keep
+     the notebook's own key: a second key such as "sea_ice-2" is only this
+     session's name for the second tab and would not resolve when the
+     notebook next opens as "sea_ice". The desktop app answers every
+     notebook with its own tab. (typeof: a test lifts cardEl alone.) */
+  function nbTabOf(stem){
+    if(!stem) return stem;
+    if(typeof updFrom!=='undefined'&&updFrom[stem]) return updFrom[stem];
+    /* a choice whose read failed, until it is read */
+    var h=(typeof updHeld!=='undefined')&&updHeld[stem];
+    if(h&&APP.shells[h.to]&&typeof updUnread!=='undefined'&&updUnread[h.to])
+      return h.to;
+    var w=(typeof APP!=='undefined'&&APP&&typeof APP.nbNewest==='function')
+      ?APP.nbNewest(stem):null;
+    return (w&&w.stem&&w.stem!==stem&&APP.shells[w.stem])?w.stem:stem;
+  }
+  /* The file a closed tab's key came from. A figure placed from a second
+     tab of a notebook names that tab's key ("sea_ice-2", which Python
+     gives only while "sea_ice" is taken), but the next session opens the
+     notebook as "sea_ice". The figure keeps the file it was placed from
+     (a.nbfile, noteSource; a link's nbpath), and a key no open tab has is
+     answered through an open tab holding that file (app.js nbTabsOf,
+     through APP.nbNewest). The key itself is not rewritten: one ref has
+     one kept copy. The map is built from the slides and rebuilt after any
+     edit (filmGen) or another presentation. */
+  /* And which notebook the slides' figures of each key came from: its
+     title where the figure kept one (a.nbtitle, noteSource) and the cells
+     the figures name (`seen`, nbSlidesPrint). A key whose tab now holds
+     another notebook with the same file name (app.js nbLink's sh.notOf) is
+     answered by the tab whose title and cells agree */
+  var nbFileMemo=null;
+  function nbFileHint(stem){
+    if(!stem||!pres) return '';
+    if(!nbFileMemo||nbFileMemo.pres!==pres||nbFileMemo.gen!==filmGen){
+      var map={},seen={};
+      var add=function(ref,h){
+        var pr=ref&&h&&splitRef(String(ref)),s=pr&&pr[0];
+        if(!s) return;
+        var w=seen[s]||(seen[s]={title:'',anchors:[]});
+        if(pr[1]!=null&&w.anchors.indexOf(String(pr[1]))<0)
+          w.anchors.push(String(pr[1]));
+        if(!w.title&&h.nbtitle) w.title=String(h.nbtitle);
+        if(map[s]) return;
+        var f=h.nbfile||h.nbpath||'';
+        if(f) map[s]=String(f);
+      };
+      (pres.slides||[]).forEach(function(sl){
+        ((sl&&sl.annots)||[]).forEach(function(a){
+          if(!a) return;
+          if(a.k==='flip'&&Array.isArray(a.frames))
+            a.frames.forEach(function(f){add(f&&f.ref,f);});
+          else if((a.k==='cell'||a.k==='chart')&&a.ref) add(a.ref,a);
+        });
+      });
+      nbFileMemo={pres:pres,gen:filmGen,map:map,seen:seen};
+    }
+    return nbFileMemo.map[stem]||'';
+  }
+  /* the title and cells of the notebook the slides' figures of `stem`
+     came from (nbFileHint's `seen`); null when the slides name none */
+  function nbSlidesPrint(stem){
+    nbFileHint(stem);
+    return (nbFileMemo&&nbFileMemo.seen&&nbFileMemo.seen[stem])||null;
+  }
+  if(typeof APP!=='undefined'&&APP) APP.nbFileHint=nbFileHint;
+  if(typeof APP!=='undefined'&&APP) APP.nbSlidesPrint=nbSlidesPrint;
+  function cardEl(ref){
+    var it=resolveRef(ref),nb,anchor;
+    if(it){nb=it.nb;anchor=String(it.anchor);}
+    else{
+      /* no item and no kept copy: only a notebook's other tab can
+         answer (the tab the slides name is closed) */
+      var pr=splitRef(String(ref||''));
+      if(!pr[0]||pr[1]==null) return null;
+      nb=pr[0];anchor=String(pr[1]);
+    }
+    var tab=(typeof nbTabOf==='function')?nbTabOf(nb):nb;
+    if(!it&&tab===nb) return null;
+    nb=tab;
+    var sh=APP.shells[nb]; if(!sh) return null;
+    var k=nb+'::'+anchor,m=cardElMemo.get(k);
+    if(m&&m.sh===sh.el&&m.el.isConnected
+       &&m.el.getAttribute('data-anchor')===anchor) return m.el;
+    var el=sh.el.querySelector(
+      '.card[data-anchor="'+anchor.replace(/"/g,'\\"')+'"]');
+    if(el) cardElMemo.set(k,{sh:sh.el,el:el}); else cardElMemo.delete(k);
+    return el;
+  }
+  function stripIds(node){
+    if(node.removeAttribute) node.removeAttribute('id');
+    $$('[id]',node).forEach(function(n){n.removeAttribute('id');});
+    /* a figure the notebook draws smaller (View > Images) goes onto a
+       slide, into a kept copy, at its full saved size */
+    if(APP.jvqOriginals) APP.jvqOriginals(node);
+    return node;
+  }
+  /* per-frame figure history: every successful live clone is remembered;
+     on a notebook reload those become the "previous figure" a frame can
+     revert to (session-only — snapshots never enter the saved deck) */
+  var frameSnaps={},frameSnapsPrev={};
+  var frozenFrames=new WeakMap();   /* annot -> snapshot html it shows */
+  /* ---- Frame render caches ----
+     renderAnnots would otherwise re-run cloneBody per cell frame per layer
+     rebuild: a full cloneNode(true) of a card body that may carry multi-MB
+     base64 figures, several stripping passes and an outerHTML
+     serialisation. The prepared node is cached and re-cloned on use.
+     frameNodeCache: normRef+'::'+requestedPart -> ready-to-insert node.
+     A stale frame is a wrong frame, so every event that can change a
+     card's rendered body drops the affected entries with dropFrameCache():
+       1. the 'sem:shell' handler (a notebook opened or reloaded), per stem;
+       2. the 'sem:shellclosed' handler, per stem (frames fall back to the
+          deck's embedded copy);
+       3. embStore(), per ref (a new embedded copy must show).
+     Not invalidation points:
+       - document filter changes (Plots/Code/Outputs menus): cloneBody
+         normalises them away, so the clone is filter-invariant;
+       - the notebook-side figpager's current page: view state, not content;
+       - freeze/unfreeze ("Previous figure"): it switches builders
+         (framePartFromSnap vs framePart), with no shared entries;
+       - version locks: verNodeCache is keyed by the immutable per-commit
+         card object, and locking picks a different code path.
+     snapNodeCache is keyed by the snapshot HTML string itself, so it
+     cannot go stale. */
+  /* the three cache stores are declared far above, beside EMBED: embStore
+     -> dropFrameCache reads frameNodeCache, and normPres runs embStore at
+     eval time through the projectPres initialiser, so a declaration here
+     would come too late when a saved deck arrives carrying inline emb. */
+  /* drop cached frame nodes for one notebook stem, one full ref, or all
+     (both key shapes are prefixes of 'stem::anchor::part') */
+  function dropFrameCache(stemOrRef){
+    /* a frame may draw differently from now on: the frames of this
+       notebook, or of this card, or (null) of every one */
+    deckViewChanged(stemOrRef);
+    cardElMemo.clear();  /* and a card may stand elsewhere: see its
+                            declaration beside frameNodeCache */
+    if(stemOrRef==null){frameNodeCache={};return;}
+    var pfx=stemOrRef+'::';
+    Object.keys(frameNodeCache).forEach(function(k){
+      if(k.indexOf(pfx)===0) delete frameNodeCache[k];});
+  }
+  /* A figure is a kept copy unless a live link is asked for. cloneBody
+     reads the deck's own copy first and the open card only as a fallback,
+     so re-running a notebook does not rewrite finished slides. The
+     notebook is what you go back to deliberately, through Refresh.
+
+     Liveness is per ref rather than per box: two frames showing the same
+     cell cannot sensibly disagree about whether it is live, and the
+     refresh, the provenance and the git pin are all keyed by ref. */
+  function refIsLive(ref){
+    if(!ref||!pres||!pres.live) return false;
+    if(pres.live[ref]) return true;
+    var n=normRef(ref);
+    return !!(n&&pres.live[n]);
+  }
+  function setRefLive(ref,on){
+    if(!ref||!pres) return;
+    if(!pres.live) pres.live={};
+    var k=normRef(ref)||ref;
+    if(on) pres.live[k]=1; else {delete pres.live[k];delete pres.live[ref];}
+    /* invalidation point 4: the frame is cached by ref, and which SOURCE
+       it was built from is exactly what just changed */
+    dropFrameCache(k);
+    if(k!==ref) dropFrameCache(ref);
+  }
+  /* `fromLive` asks the notebook, not the frame. The staleness comparison,
+     the capture it feeds, and a chart re-reading its table need that and
+     only that: answered with the kept copy, nothing would ever be stale
+     and "Update figures" would report every figure as matching. */
+  function cloneBody(ref,fromLive){
+    /* the deck's own copy, already filter-stripped at capture time */
+    if(!fromLive&&!refIsLive(ref)){
+      var kept=embBody(ref);
+      if(kept) return stripIds(kept.cloneNode(true));
+    }
+    var c=cardEl(ref);
+    if(!c){
+      /* no live card either: the copy embedded in the deck is all there
+         is, and for a live link that is still better than a blank */
+      var eb=embBody(ref);
+      return eb?stripIds(eb.cloneNode(true)):null;
+    }
+    /* the notebook typesets its maths as it is read, so a card nobody
+       has scrolled to may still hold raw TeX: set it now, before it is
+       cloned onto a slide, kept, compared or measured -- the same card
+       every one of those always saw once the page had loaded */
+    if(window.jvMath) window.jvMath.settle(c);
+    var b=$('.cardbody',c); if(!b) return null;
+    b=stripIds(b.cloneNode(true));
+    /* the DOCUMENT's filter state (hidden plot types, folded/hidden parts)
+       must not ride into slides — a placed frame shows its part in full */
+    $$('.pt-off,.pt-fold,.ot-off,.ot-fold,.part-off,.part-fold,.code-off',b)
+      .forEach(function(n){
+        ['pt-off','pt-fold','pt-open','ot-off','ot-fold','ot-open',
+         'part-off','part-fold','part-open','code-off']
+          .forEach(function(cl){n.classList.remove(cl);});
+      });
+    /* per-output fold stubs are filter chrome, not content */
+    $$('.ot-stub',b).forEach(function(n){n.remove();});
+    $$('.figpager-nav',b).forEach(function(n){n.style.display='';});
+    /* MathJax's menu numbers each equation in the order this page set
+       it -- the reading order, now -- so a kept copy taken from the same
+       card read differently came out different bytes on every save. The
+       number is the page menu's bookkeeping, not the figure (sameCardHtml) */
+    $$('mjx-container[ctxtmenu_counter]',b).forEach(function(n){
+      n.removeAttribute('ctxtmenu_counter');});
+    /* Only a live clone is a "previous figure". liveCardHtml passes
+       fromLive=1 to answer the staleness question, and that must not take
+       a snapshot: the probe is not a render and must not leave a trail, or
+       Previous figure would show a picture the slide never showed. */
+    var it=resolveRef(ref);
+    if(it&&!fromLive) frameSnaps[it.ns]=b.outerHTML;
+    return b;
+  }
+  /* The code facet prefers the deck's kept copy, as the figure does, so
+     re-running or closing the notebook does not rewrite finished slides.
+     The preference lives here and not in cloneCode because cloneCode has
+     five callers, and two of them (openVFull and the review step box)
+     show a notebook cell's code rather than a deck frame. */
+  function frameCode(ref){
+    if(!refIsLive(ref)){
+      var e=embFor(ref);
+      if(e&&e.code){
+        var n=keptNode(e.code);
+        if(n) return stripIds(n);
+      }
+    }
+    return cloneCode(ref);
+  }
+  function cloneCode(ref){
+    var c=cardEl(ref);
+    if(!c){
+      var e=embFor(ref);
+      if(!e||!e.code) return null;
+      var n=keptNode(e.code);
+      return n?stripIds(n):null;
+    }
+    var inner=$('.codeinner',c); if(!inner) return null;
+    return stripIds(inner.cloneNode(true));
+  }
+  /* a cell can contribute several things to a slide: its CODE, its
+     FIGURE(s) and its printed output. A frame shows one 'part'. */
+  function cellFacets(ref){
+    /* Ask the body the frame will actually render. Reading the live card
+       while cloneBody renders the kept copy could make the frame choose
+       part 'figure' from a snapshot that has no figure in it. */
+    var kept=refIsLive(ref)?null:embBody(ref);
+    var card=kept?null:cardEl(ref);
+    var it=resolveRef(ref);
+    var f={code:!!(it&&it.hasCode),figure:false,output:false};
+    var body=null;
+    if(card){
+      if(!f.code&&card.querySelector('.codeinner')) f.code=true;
+      body=$('.cardbody',card);
+    } else {
+      body=kept||embBody(ref);   /* the deck's own copy is a cardbody too */
+    }
+    if(body){
+      /* live embeds (plotly/bokeh/vega/folium) are figures too */
+      f.figure=!!body.querySelector('.figframe,.figpager,.plotframe');
+      f.output=!!body.querySelector(
+        'pre.result,pre.stream,.rich:not(.plotframe),.jv-xr,.note')
+        ||(!f.figure&&!!(body.textContent||'').trim());
+    }
+    return f;
+  }
+  function autoPart(f){
+    return f.figure?'figure':(f.output?'output':(f.code?'code':'body'));
+  }
+  function hasFacet(f,part){
+    return (part==='code'&&f.code)||(part==='figure'&&f.figure)
+      ||(part==='output'&&f.output);
+  }
+  function partOf(a){
+    var f=cellFacets(a.ref);
+    /* honor the chosen part only if the cell still has it (a refresh may
+       have removed the figure/output) — else fall back to auto */
+    if(a.part&&a.part!=='auto'&&hasFacet(f,a.part)) return a.part;
+    return autoPart(f);
+  }
+  function applyPartFilter(b,part){
+    if(part==='figure'){
+      /* the figure part is just the figure — drop outputs and any markdown
+         note / caption that rides along in the card body (a .plotframe is
+         a live figure, e.g. bokeh/vega/folium — keep it) */
+      $$('.cb-out,.jv-xr,pre.result,pre.stream,.rich:not(.plotframe),'
+        +'.note,.note-src,.htmltoggle,.caption',b)
+        .forEach(function(n){if(n.parentNode) n.parentNode.removeChild(n);});
+    } else if(part==='output'){
+      $$('.cb-fig,.figframe,.figpager,.plotframe',b).forEach(function(n){
+        if(n.parentNode) n.parentNode.removeChild(n);});
+    }
+    return b;
+  }
+  function framePart(ref,part){
+    /* cached per (ref, requested part): cloneBody — and its frameSnaps
+       outerHTML snapshot — now runs only when the cache was dropped,
+       i.e. on first sight or after the source card actually changed.
+       See the invalidation list on frameNodeCache above. */
+    var key=(normRef(ref)||String(ref||''))+'::'+(part||'auto');
+    var hit=frameNodeCache[key];
+    if(hit) return hit.cloneNode(true);
+    var f=cellFacets(ref);
+    if(!part||part==='auto'||!hasFacet(f,part)) part=autoPart(f);
+    var b;
+    if(part==='code') b=frameCode(ref)||cloneBody(ref);
+    else {
+      b=cloneBody(ref);
+      /* a figure/output frame whose kept body is null falls through to
+         the code, and that fallback must obey the same preference */
+      b=b?applyPartFilter(b,part):frameCode(ref);
+    }
+    if(b) frameNodeCache[key]=plotFit(b).cloneNode(true);
+    return b;
+  }
+  /* Makes a Plotly figure scale to its frame instead of being cut off.
+     Every layer of the drawing is given a viewBox and the box holding them
+     keeps its shape. The kept copy is left untouched, because Update
+     compares it with the notebook's. */
+  function plotFit(b){
+    $$('.plotly-embed[data-plotly]',b).forEach(function(d){
+      var box=d.querySelector('.svg-container'),
+        ms=box?$$('svg.main-svg',box):[],
+        w=ms.length?+ms[0].getAttribute('width'):0,
+        h=ms.length?+ms[0].getAttribute('height'):0;
+      if(!(w>0)||!(h>0)) return;
+      ms.forEach(function(m){
+        m.setAttribute('viewBox','0 0 '+(+m.getAttribute('width')||w)+' '
+          +(+m.getAttribute('height')||h));
+        m.style.width='100%';m.style.height='100%';
+      });
+      box.style.width='100%';box.style.height='auto';
+      box.style.aspectRatio=w+' / '+h;
+      d.classList.add('plot-fit');
+      d.style.width=d.style.height='';
+      d.setAttribute('data-pw',w);d.setAttribute('data-ph',h);
+    });
+    return b;
+  }
+  /* ---- figure locks: a frame pinned to a git commit renders that
+     commit's card (fetched once, cached) — refresh never touches it, and
+     the source notebook doesn't even have to be open ---- */
+  var verCards={},verMeta={},verPending={};
+  /* the web build reads the versions of a notebook opened from GitHub from
+     GitHub (app.js ghVersionCards); every other address still needs the
+     app's git */
+  function verGh(path){
+    return APP.mode==='web'&&/^https?:/i.test(String(path||''))
+      &&!!(APP.ghFromUrl&&APP.ghFromUrl(path));
+  }
+  function lockParts(a){
+    var r=normRef(a.ref)||String(a.ref||'');
+    var pr=splitRef(r);
+    if(!pr[0]) return null;
+    var path=nbPathFor(pr[0]);
+    if(!path||(/^https?:/i.test(path)&&!verGh(path))) return null;
+    return {stem:pr[0],anchor:pr[1],path:path,
+      key:path+'@'+a.lockver.commit+'::'+pr[1],
+      pkey:path+'@'+a.lockver.commit};
+  }
+  function fetchVerCards(path,commit,anchors){
+    var pkey=path+'@'+commit;
+    var pend=verPending[pkey]=verPending[pkey]||{};
+    anchors=anchors.filter(function(an){
+      return verCards[pkey+'::'+an]===undefined&&!pend[an];});
+    if(!anchors.length) return Promise.resolve();
+    anchors.forEach(function(an){pend[an]=1;});
+    return (verGh(path)?APP.ghVersionCards(path,commit,anchors)
+      :APP.api('/api/versioncards',
+        {path:path,commit:commit,anchors:anchors}))
+    .then(function(j){
+      verMeta[pkey]={msg:j.msg||'',date:j.date||''};
+      anchors.forEach(function(an){
+        verCards[pkey+'::'+an]=(j.cards||{})[an]||null;
+        delete pend[an];
+      });
+      deckViewChanged();   /* a locked frame can be drawn now */
+      var l=stage.querySelector('.annot-layer');
+      var s=pres.slides[cur];
+      if(l&&s&&!deckEl.hidden){renderAnnots(l,s);paintSel(l);}
+    }).catch(function(){
+      anchors.forEach(function(an){
+        verCards[pkey+'::'+an]=null;delete pend[an];});
+    });
+  }
+  /* undefined = loading, null = unavailable, object = the card.
+     Asked once per locked frame while a slide renders, so the misses of
+     one render are collected and fetched together afterwards: one request
+     per notebook version, not one per frame, since each request costs
+     several git processes on the server. */
+  var verAsk={};
+  function verCardFor(a){
+    if(!(a.lockver&&a.lockver.commit)) return null;
+    var lp=lockParts(a); if(!lp) return null;
+    if(APP.mode!=='app'&&!verGh(lp.path)) return null;
+    var hit=verCards[lp.key];
+    if(hit!==undefined) return hit;
+    var q=verAsk[lp.pkey];
+    if(!q){
+      q=verAsk[lp.pkey]={path:lp.path,commit:a.lockver.commit,anchors:[]};
+      Promise.resolve().then(function(){
+        delete verAsk[lp.pkey];
+        fetchVerCards(q.path,q.commit,q.anchors);
+      });
+    }
+    if(q.anchors.indexOf(lp.anchor)<0) q.anchors.push(lp.anchor);
+    return undefined;
+  }
+  /* resolve the part and filter a snapshot BODY node (snapshots hold no
+     code part) — shared by the string and version-card paths */
+  function snapPart(b,part){
+    var hasFig=!!b.querySelector('.figframe,.figpager,.plotframe');
+    if(!part||part==='auto'||part==='code')
+      part=hasFig?'figure':'output';
+    return applyPartFilter(b,part);
+  }
+  function frameFromVerCard(card,part){
+    /* parsed once per card object (verCards entries are immutable) and
+       cached per part, rather than re-parsed per frame per render */
+    var byPart=verNodeCache.get(card);
+    if(!byPart){byPart={};verNodeCache.set(card,byPart);}
+    var pk=part||'auto';
+    if(pk in byPart)
+      return byPart[pk]?byPart[pk].cloneNode(true):null;
+    var b=keptBody(card.html).querySelector('.cardbody');
+    var out=b?snapPart(stripIds(b),part):null;
+    if(out) plotFit(out);
+    byPart[pk]=out?out.cloneNode(true):null;
+    return out;
+  }
+  function lockChip(c,a,ok){
+    c.classList.add('an-locked-ver');
+    var lp=lockParts(a);
+    var meta=(lp&&verMeta[lp.pkey])||{};
+    var msg=a.lockver.msg||meta.msg||'';
+    var date=a.lockver.date||meta.date||'';
+    /* shown in Object info (objLockWords), never on the frame */
+    c.classList.toggle('an-lock-miss',!ok);
+    c.setAttribute('data-lockwords',(ok?'Locked to commit ':'Locked to commit '
+      +'(its content is not to be had: showing the live figure) ')
+      +String(a.lockver.commit).slice(0,10)+(msg?' “'+msg+'”':'')
+      +(date?', '+date:''));
+  }
+  /* render a frame from a remembered body (the pre-refresh figure). Parsed
+     once per (html, part) and re-cloned; keyed by the string itself, so the
+     cache is content-addressed and cannot go stale. */
+  function framePartFromSnap(html,part){
+    var byPart=snapNodeCache.get(html);
+    if(!byPart){byPart={};snapNodeCache.set(html,byPart);}
+    var pk=part||'auto';
+    if(pk in byPart)
+      return byPart[pk]?byPart[pk].cloneNode(true):null;
+    var b=keptNode(html);
+    b=b?snapPart(b,part):null;
+    if(b) plotFit(b);
+    byPart[pk]=b?b.cloneNode(true):null;
+    return b;
+  }
+  function facetList(ref){
+    var f=cellFacets(ref),out=[];
+    if(f.figure) out.push('figure');
+    if(f.output) out.push('output');
+    if(f.code) out.push('code');
+    return out;
+  }
+  /* split a frame into two adjacent frames — one per part (e.g. the
+     figure beside its code), each labelled */
+  function splitFrame(ai){
+    var s=pres.slides[cur]; if(!s) return;
+    var a=(s.annots||[])[ai]; if(!a||a.k!=='cell'||!a.ref) return;
+    var facs=facetList(a.ref); if(facs.length<2) return;
+    var cur0=partOf(a);
+    var other=facs.filter(function(x){return x!==cur0;})[0];
+    a.part=cur0;
+    var w=a.w||46,h=a.h||56,x=a.x||6,y=a.y||6;
+    /* split within the frame's own bounds so the two never overflow or
+       overlap: side by side if wide enough, otherwise stacked */
+    var half=(w-2)/2;
+    if(half>=16){
+      a.w=half;
+      s.annots.push({k:'cell',ref:a.ref,part:other,
+        x:x+half+2,y:y,w:w-half-2,h:h});
+    } else {
+      var hh=Math.max(16,(h-2)/2);
+      a.h=hh;
+      s.annots.push({k:'cell',ref:a.ref,part:other,
+        x:x,y:y+hh+2,w:w,h:h-hh-2>=16?h-hh-2:hh});
+    }
+    markDirty();refresh();
+  }
+  /* the code/figure/output picker shown on a filled frame (+ split) */
+  function buildPartChooser(s,ai){
+    var a=(s.annots||[])[ai]; if(!a||!a.ref) return null;
+    var facs=facetList(a.ref); if(facs.length<2) return null;
+    var curp=partOf(a);
+    var box=document.createElement('div');box.className='cellparts';
+    /* let draw tools (edit mode) still start a shape over the button;
+       in the builder (create) or select tool the button always acts */
+    function guardDown(e){if(mode!=='edit'||tool==='select') e.stopPropagation();}
+    function armed(){return mode!=='edit'||tool==='select';}
+    /* words and icons, like every other button */
+    var PART_IC={figure:'plots',code:'code',output:'output'};
+    facs.forEach(function(fp){
+      var b=document.createElement('button');
+      b.className='cellpartbtn'+(fp===curp?' on':'');
+      b.innerHTML=(PART_IC[fp]?bic(PART_IC[fp])+' ':'')
+        +esc(fp.charAt(0).toUpperCase()+fp.slice(1));
+      b.title='Show the '+fp+' in this frame';
+      b.addEventListener('mousedown',guardDown);
+      b.addEventListener('click',function(e){
+        if(!armed()) return;
+        e.stopPropagation();
+        if(partOf(a)===fp&&a.part) return;
+        a.part=fp;markDirty();refresh();});
+      box.appendChild(b);
+    });
+    var sp=document.createElement('button');
+    sp.className='cellpartbtn split';sp.innerHTML=bic('outline')+' Split in two';
+    sp.title='Split into two frames — one for each part';
+    sp.addEventListener('mousedown',guardDown);
+    sp.addEventListener('click',function(e){
+      if(!armed()) return;
+      e.stopPropagation();splitFrame(ai);});
+    box.appendChild(sp);
+    return box;
+  }
+  /* through the page's one typesetter (app.js jvMath): synchronous
+     whenever MathJax is there -- callers re-fit and measure right after
+     -- loaded on first need, a no-op when nothing reads as TeX, and
+     serialised with every other MathJax call on the page */
+  function typeset(el){
+    if(window.jvMath) return window.jvMath.typeset(el);
+    if(window.MathJax&&MathJax.typesetPromise)
+      return MathJax.typesetPromise([el]).catch(function(){});
+  }
+  /* MathJax there -- loading it if this page has not needed it yet --
+     then ok(); no() when it cannot be had (offline, a blocked CDN) */
+  function mathsThen(ok,no){
+    var M=window.jvMath;
+    (M?M.ensure():Promise.resolve()).then(function(){
+      if(window.MathJax&&MathJax.typesetPromise) ok(); else no();
+    },no);
+  }
+  /* A <style>'s rules, as text. MathJax adds most of its glyph rules
+     through the CSSOM (insertRule), which textContent never shows, so
+     copies of the page's CSS (the HTML export, the presenter window) read
+     its sheet rule by rule. */
+  function styleText(st){
+    /* a sheet written rule by rule with no text of its own (Plotly's,
+       without which a figure's layers stack on one another) */
+    if(st&&st.sheet&&(st.id==='MJX-CHTML-styles'
+       ||!String(st.textContent||'').trim())){
+      try{
+        return [].map.call(st.sheet.cssRules,function(r){
+          return r.cssText;}).join('\n');
+      }catch(e){}
+    }
+    return st.textContent;
+  }
+  /* the same figure, whatever MathJax did to it: its markup records the
+     ORDER this page typeset equations in (ctxtmenu_counter) and the font
+     scale it measured at that moment, neither of which is the figure.
+     The page typesets as it is read now, so that order follows your
+     scrolling -- and a kept copy must not read as "out of date" for it */
+  function sameCardHtml(a,b){
+    if(a===b) return true;
+    a=String(a||'');b=String(b||'');
+    /* nor whether the page has measured a note for its Show more yet
+       (data-mdclamp, .mdclamp, .mdopen on the body): a notebook re-read
+       under the slide editor is not on screen to be measured, and its
+       unchanged notes would be offered as figure updates */
+    var unclamp=function(h){
+      return h.replace(/^<div\b[^>]*>/,function(t){
+        return t.replace(/\sdata-mdclamp="[^"]*"/,'')
+          .replace(/\s(?:mdclamp|mdopen)(?=[\s"])/g,'');
+      });
+    };
+    function same(){
+      if(a===b) return true;
+      if(a.indexOf('<mjx-container')<0||b.indexOf('<mjx-container')<0)
+        return false;
+      return mjxNeutral(a)===mjxNeutral(b);
+    }
+    a=unclamp(a);b=unclamp(b);
+    if(same()) return true;
+    /* nor what a kept copy is shown without: a save writes the copy as it
+       is shown, and the notebook's card has its scripts */
+    if(typeof DOMParser!=='function') return false;
+    var a2=keptText(a),b2=keptText(b);
+    if(a2===a&&b2===b) return false;
+    a=a2;b=b2;
+    return same();
+  }
+  function mjxNeutral(h){
+    return h.replace(/<mjx-container\b[^>]*>/g,function(t){
+      return t.replace(/\sctxtmenu_counter="\d+"/,'')
+        .replace(/font-size:\s*[\d.]+%;?\s*/,'');
+    });
+  }
+  /* fn calls MathJax itself: run once it is there, never overlapping the
+     page's own typesetting. Rejects when there is no MathJax to be had. */
+  function mathsRun(fn){
+    var M=window.jvMath;
+    if(M) return M.run(fn);
+    if(window.MathJax&&MathJax.typesetPromise)
+      return Promise.resolve().then(fn);
+    return Promise.reject(new Error('No maths renderer'));
+  }
+  function multiNb(){return APP.order.length>1;}
+  function nbChip(cls,stem){
+    var c=document.createElement('span');c.className=cls;
+    c.textContent=stem;return c;
+  }
+  /* ---------- view mode: slide rendering + vertical code trail ------
+     Horizontal = the story; vertical = how each slide was made. Every
+     framed card contributes its full upstream chain (open data ->
+     transforms -> plot), deduped, in execution order — one cell per
+     screen below the slide. */
+  var vGroups=[];
+  var traceSel=0;          /* which plot's trace shows (thumbnail pick) */
+  var traceView='cells';   /* 'cells' list or 'tree' (docs tree, reused) */
+  var TRACE_COLORS=['#39a9c0','#ff6b57','#f0a848','#46a892',
+    '#c98fd0','#5b8dd6'];
+  function hiddenSet(s){
+    var h={};(s&&s.hidden||[]).forEach(function(r){h[r]=1;});return h;
+  }
+  function toggleHidden(s,ns){
+    if(!s) return;
+    s.hidden=s.hidden||[];
+    var i=s.hidden.indexOf(ns);
+    if(i>=0) s.hidden.splice(i,1); else s.hidden.push(ns);
+    markDirty();
+  }
+  /* ---- reusable code trace used by the presentation's slide code-trail
+     (the docs "Plot trace" instead opens a tab of cloned docs cards) ----
+     spec = { groups:[{it,steps,color}], list:()=>[ns hidden],
+              toggle:(ns)=>void (persist), showHiddenRef:{v:bool} } */
+  function renderTrace(spec){
+    spec.showHiddenRef=spec.showHiddenRef||{v:false};
+    function rebuild(oldNode){
+      var fresh=traceNode(spec,rebuild);
+      if(oldNode&&oldNode.parentNode)
+        oldNode.parentNode.replaceChild(fresh,oldNode);
+      return fresh;
+    }
+    return rebuild(null);
+  }
+  /* the presentation wrapper: groups come from the slide's framed plots */
+  function buildTrace(s){
+    return renderTrace({
+      groups:vGroups,
+      list:function(){return (s&&s.hidden)||[];},
+      toggle:function(ns){toggleHidden(s,ns);}
+    });
+  }
+  /* one lineage group for a SINGLE plot/item (the docs popup) */
+  function lineageForItem(ns){
+    var it=ITEMS[ns]; if(!it) return null;
+    var steps=[],seen={};
+    (it.chain||[]).forEach(function(anchor){
+      var up=ITEMS[nsKey(it.nb,anchor)];
+      /* markdown notes that name a lineage variable ride along in the trace */
+      if(up&&(up.hasCode||up.kind==='note')&&!seen[up.ns]){
+        seen[up.ns]=1;steps.push(up);}
+    });
+    if(it.hasCode&&!seen[it.ns]) steps.push(it);
+    return {it:it,steps:steps,color:TRACE_COLORS[0]};
+  }
+  /* ---- per-plot dependency graph (the docs popup) ---- */
+  /* the code-kind palette: app.js owns the table (window.SemView.kindFill
+     — app.js is spliced before this file in page.html). The literal here
+     is only the fallback for a page carrying the deck without app.js. */
+  var NODE_FILL=(window.SemView&&window.SemView.kindFill)
+    ||{figure:'#39a9c0',diagnostic:'#39a9c0',dataset:'#4d90c0',
+    transform:'#5b7589',metric:'#46a892',note:'#cf9a4e',text:'#8ba0b2',
+    imports:'#a3855c','function':'#46a892',data:'#4d90c0',constant:'#9a7cc0',
+    settings:'#5b7589',plotting:'#39a9c0',print:'#cf9a4e',code:'#8ba0b2'};
+  function nodeColor(st){
+    if(st.kind==='figure'||st.kind==='diagnostic') return NODE_FILL.figure;
+    if(st.kind==='note') return NODE_FILL.note;
+    var cks=st.codeKinds||[st.codeKind||'code'];
+    return NODE_FILL[cks[0]]||NODE_FILL[st.kind]||'#8ba0b2';
+  }
+  var SVGNS='http://www.w3.org/2000/svg';
+  /* ---- shapes for the "+ Shapes" tool. Geometric ones are SVG <path>s in a
+     0..100 box (stretched to the frame, non-scaling stroke); !/? are glyphs.
+     'rect' + 'ellipse' stay CSS-drawn (see the an-rect renderer). ---- */
+  var SHAPE_PATHS={
+    triangle:'M50 6 L95 92 L5 92 Z',
+    diamond:'M50 4 L96 50 L50 96 L4 50 Z',
+    pentagon:'M50 5 L95 39 L77 93 L23 93 L5 39 Z',
+    hexagon:'M27 6 H73 L97 50 L73 94 H27 L3 50 Z',
+    star:'M50 3 L61 37 H97 L68 59 L79 95 L50 73 L21 95 L32 59 L3 37 H39 Z',
+    cross:'M37 5 H63 V37 H95 V63 H63 V95 H37 V63 H5 V37 H37 Z',
+    arrow:'M5 36 H60 V18 L96 50 L60 82 V64 H5 Z',
+    heart:'M50 90 C6 56 12 16 50 40 C88 16 94 56 50 90 Z',
+    cloud:'M30 82 C12 82 6 58 24 52 C20 30 52 22 58 38 '
+      +'C72 26 92 40 84 56 C98 58 96 82 78 82 Z',
+    bubble:'M8 8 H92 V66 H44 L24 90 V66 H8 Z',
+    lightning:'M58 4 L20 56 H46 L38 96 L82 40 H54 Z',
+    /* Brackets and braces: open strokes, not outlines. No Z, and
+       SHAPE_OPEN keeps the fill off them. Drawn tall and thin, and the box
+       stretches them like every other path. */
+    langle:'M88 4 L12 50 L88 96',
+    rangle:'M12 4 L88 50 L12 96',
+    lbracket:'M82 4 H24 V96 H82',
+    rbracket:'M18 4 H76 V96 H18',
+    lbrace:'M80 4 C56 4 62 22 62 32 C62 44 60 48 30 50 '
+      +'C60 52 62 56 62 68 C62 78 56 96 80 96',
+    rbrace:'M20 4 C44 4 38 22 38 32 C38 44 40 48 70 50 '
+      +'C40 52 38 56 38 68 C38 78 44 96 20 96'
+  };
+  /* a shape that is a line, not a region: nothing to fill, ends round */
+  var SHAPE_OPEN={langle:1,rangle:1,lbracket:1,rbracket:1,lbrace:1,rbrace:1};
+  var SHAPE_GLYPH={exclaim:'!',question:'?'};
+
+  /* ---- line styles, arrow heads, gradients ---------------------------
+     One table per thing, each carrying both how it draws on the canvas
+     (SVG) and what it becomes in PowerPoint (OOXML) — the two cannot
+     drift, which is the only way "the poster and the .pptx look the
+     same" stays true as this list grows. */
+  var LINE_STYLES=[
+    {id:'solid',label:'Solid',dash:'',ppt:'solid'},
+    {id:'dash',label:'Dashed',dash:'9 7',ppt:'dash'},
+    {id:'dot',label:'Dotted',dash:'1 6',ppt:'sysDot'},
+    {id:'dashdot',label:'Dash-dot',dash:'12 5 2 5',ppt:'dashDot'},
+    {id:'lgdash',label:'Long dash',dash:'20 8',ppt:'lgDash'}];
+  var LINE_DASH={},LINE_PPT={};
+  LINE_STYLES.forEach(function(s){
+    LINE_DASH[s.id]=s.dash;LINE_PPT[s.id]=s.ppt;});
+  /* an older poster stored a boolean `dash`; read it as the dashed style */
+  function lineStyle(a){
+    /* a shape with words in it is a text box, whose `style` is the name of
+       its text style, so its outline's dash is `bds` */
+    if(isShapeText(a)) return a.bds||'solid';
+    return a.style||(a.dash?'dash':'solid');
+  }
+  function dashFor(a){return LINE_DASH[lineStyle(a)]||'';}
+
+  /* ---- Line weight ----
+     Every dimension on a page is page-relative: x/y/w/h are percentages
+     and text is a percentage of page height resolved at render time
+     (fontPx). `a.sw` means pixels on a page 720px tall, so line weight
+     scales with the page like everything else. 720 is the height the 16:9
+     print page is built at, within 0.3% of 191mm at 96dpi, so existing
+     numbers keep their weight on a slide and mean something sensible on a
+     poster. */
+  var SW_REF_H=720;
+  var SW_DEFAULT=3;
+  function swOf(a){
+    if(isShapeText(a)) return a.bw>0?a.bw:SW_DEFAULT;
+    return (a&&a.sw!=null)?a.sw:SW_DEFAULT;
+  }
+  /* the layer's height, measured once per render while renderAnnots is
+     drawing it (see the note on measuring the page there), and live at any
+     other time */
+  function layerH(layer){
+    var p=layer._hPass;
+    if(p&&p.h) return p.h;
+    /* Every page of an export is the same page. buildPrintRoot lays out
+       one .print-page per slide, all the size of the deck's page, so the
+       first page measured answers for the rest of that build (printPageH,
+       set and cleared by buildPrintRoot, and emptied at each page when the
+       slides differ). */
+    var h;
+    if(printPageH&&printPageH.root.contains(layer)){
+      if(!printPageH.h) printPageH.h=layer.getBoundingClientRect().height||0;
+      h=printPageH.h;
+    } else h=layer.getBoundingClientRect().height||0;
+    if(p) p.h=h;
+    return h;
+  }
+  var printPageH=null;
+  function pageScale(layer){
+    var h=layer?layerH(layer):0;
+    return (h||SW_REF_H)/SW_REF_H;
+  }
+  function strokePx(a,layer){
+    /* the same 0.5px guard fontPx uses: it only stops a collapse to zero,
+       it is not a legibility floor */
+    return Math.max(0.5,swOf(a)*pageScale(layer));
+  }
+  /* a dash pattern is measured in the same units as the stroke it dashes,
+     so it has to scale with it. Left unscaled, a 9px gap on a stroke that
+     had shrunk to 0.5px read as a row of dots, and a different pattern at
+     every zoom level. */
+  function dashPx(a,layer){
+    var d=dashFor(a); if(!d) return '';
+    var k=pageScale(layer);
+    return d.split(' ').map(function(n){
+      return (parseFloat(n)*k).toFixed(2);}).join(' ');
+  }
+  /* what this weight will actually print, for the controls and preflight */
+  function swMm(a,pg){
+    return swOf(a)/SW_REF_H*((pg||pageOf()).mm[1]||191);
+  }
+
+  /* Head shapes are drawn in a 10x10 marker box. `ppt` is the OOXML
+     head type; PowerPoint has no "bar", so it degrades to none there and
+     the shape says so in its tooltip. */
+  var HEADS=[
+    {id:'none',label:'None',ppt:'none'},
+    {id:'triangle',label:'Triangle',ppt:'triangle',
+     path:'M0 0 L10 5 L0 10 z'},
+    {id:'stealth',label:'Stealth',ppt:'stealth',
+     path:'M0 0 L10 5 L0 10 L3 5 z'},
+    {id:'open',label:'Open',ppt:'arrow',
+     path:'M0 0 L10 5 L0 10',open:1},
+    {id:'diamond',label:'Diamond',ppt:'diamond',
+     path:'M0 5 L5 0 L10 5 L5 10 z'},
+    {id:'oval',label:'Round',ppt:'oval',
+     path:'M5 0 A5 5 0 1 1 4.99 0 z'},
+    {id:'bar',label:'Bar',ppt:'none',
+     path:'M9 0 L9 10',open:1}];
+  var HEAD_BY={};HEADS.forEach(function(h){HEAD_BY[h.id]=h;});
+  var HEAD_SIZES=[
+    {id:'sm',label:'Small',mul:4.5,ppt:'sm'},
+    {id:'md',label:'Medium',mul:6.5,ppt:'med'},
+    {id:'lg',label:'Large',mul:9.5,ppt:'lg'},
+    {id:'xl',label:'Huge',mul:13,ppt:'lg'}];
+  var HEADSZ_BY={};HEAD_SIZES.forEach(function(s){HEADSZ_BY[s.id]=s;});
+  /* the end head: older posters used `nohead` to mean "this is a line" */
+  function headEnd(a){
+    if(a.head!=null) return a.head;
+    return a.nohead?'none':'triangle';
+  }
+  function headStart(a){return a.tail||'none';}
+  function headSize(a){return HEADSZ_BY[a.hsz]||HEADSZ_BY.md;}
+
+  /* ---- attached endpoints --------------------------------------------
+     An endpoint can be pinned to an item (`a.c1`/`a.c2` = {i:index}).
+     Its coordinates are then derived at render time from where that item
+     currently is, which is what makes the arrow follow it around. The
+     stored x/y stay as a fallback for when the target goes away. */
+  function edgePoint(r,tox,toy){
+    /* where a line from the rect's centre towards (tox,toy) leaves it —
+       so the arrow stops at the border instead of burying its head in
+       the middle of the figure */
+    var cx=(r.l+r.r)/2,cy=(r.t+r.b)/2;
+    var dx=tox-cx,dy=toy-cy;
+    if(!dx&&!dy) return {x:cx,y:cy};
+    var hw=(r.r-r.l)/2,hh=(r.b-r.t)/2;
+    var sx=dx?hw/Math.abs(dx):Infinity,sy=dy?hh/Math.abs(dy):Infinity;
+    var t=Math.min(sx,sy);
+    return {x:cx+dx*t,y:cy+dy*t};
+  }
+  /* Where a line meets a shape: its outline as drawn (a star's point, an
+     ellipse's curve), not its box. Returns the crossing nearest the other
+     end along the line from the shape's middle, or null where there is no
+     drawn outline to read (the box is used). */
+  function outlinePoint(layer,s,c,r,far){
+    var t=c&&(s.annots||[])[c.i];
+    if(!t||(t.k!=='rect'&&!(typeof isShapeText==='function'&&isShapeText(t))))
+      return null;
+    var id=t.shape||'rect';
+    if(id==='rect'||id==='square') return null;
+    /* an ellipse is drawn by its box's rounded corners: its curve, worked
+       out (one turned keeps its box) */
+    if(id==='ellipse'||id==='circle'||id==='oval'){
+      if(+t.rot) return null;
+      var ex0=(r.l+r.r)/2,ey0=(r.t+r.b)/2,hw=(r.r-r.l)/2,hh=(r.b-r.t)/2,
+        ddx=far.x-ex0,ddy=far.y-ey0;
+      if((!ddx&&!ddy)||!hw||!hh) return null;
+      var tk=1/Math.sqrt((ddx/hw)*(ddx/hw)+(ddy/hh)*(ddy/hh));
+      return {x:ex0+ddx*tk,y:ey0+ddy*tk};
+    }
+    if(!layer||!layer.querySelector) return null;
+    var el=layer.querySelector('.an-item[data-idx="'+c.i+'"]');
+    var p=el&&el.querySelector('svg path,svg ellipse,svg circle,svg polygon,'
+      +'svg polyline');
+    if(!p||typeof p.getTotalLength!=='function') return null;
+    var lr=layer.getBoundingClientRect(),m=p.getScreenCTM&&p.getScreenCTM();
+    if(!m||!lr.width||!lr.height) return null;
+    var L=0;
+    try{L=p.getTotalLength();}catch(e){return null;}
+    if(!(L>0)) return null;
+    var N=120,pts=[],k;
+    for(k=0;k<=N;k++){
+      var q=p.getPointAtLength(L*k/N);
+      pts.push([(m.a*q.x+m.c*q.y+m.e-lr.left)/lr.width*100,
+        (m.b*q.x+m.d*q.y+m.f-lr.top)/lr.height*100]);
+    }
+    var cx=(r.l+r.r)/2,cy=(r.t+r.b)/2,dx=far.x-cx,dy=far.y-cy,best=-1,hit=null;
+    if(!dx&&!dy) return null;
+    for(k=0;k<N;k++){
+      var a=pts[k],b=pts[k+1],ex=b[0]-a[0],ey=b[1]-a[1];
+      var den=dx*ey-dy*ex;
+      if(Math.abs(den)<1e-12) continue;
+      var tt=((a[0]-cx)*ey-(a[1]-cy)*ex)/den,
+        uu=((a[0]-cx)*dy-(a[1]-cy)*dx)/den;
+      if(uu<0||uu>1||tt<0||tt>1) continue;
+      if(tt>best){best=tt;hit={x:cx+dx*tt,y:cy+dy*tt};}
+    }
+    return hit;
+  }
+  function tiedRect(layer,s,c){
+    if(!c||typeof c.i!=='number') return null;
+    var t=(s.annots||[])[c.i];
+    if(!t||t.hide||t.k==='arrow') return null;
+    var r=annotRectPct(layer,s,c.i);
+    /* where a motion path has taken it */
+    return typeof mopRect==='function'?mopRect(layer,s,c.i,r):r;
+  }
+  /* An elbow leaves and enters a box at the middle of the side facing the
+     other end, as an org chart is drawn and as the diagram dialog's
+     preview draws it. Returns null when the other end is not clear of the
+     box on that axis. */
+  function elbowPoint(r,bend,far){
+    var cx=(r.l+r.r)/2,cy=(r.t+r.b)/2;
+    if(bend==='v'){
+      if(far.y>=r.b) return {x:cx,y:r.b};
+      if(far.y<=r.t) return {x:cx,y:r.t};
+    } else {
+      if(far.x>=r.r) return {x:r.r,y:cy};
+      if(far.x<=r.l) return {x:r.l,y:cy};
+    }
+    return null;
+  }
+  /* An end can be joined to another line's end: {i: its index, end: '1' or
+     '2'}. The join is written through to the stored x and y, so whatever
+     reads them (the Angle field, a move, a box round the selection) sees
+     where the line is drawn. A chain of joins is walked a few ends at
+     most, and a ring of them stops at a stored place. */
+  function joinedEnd(s,c,depth){
+    if(!c||!c.end) return null;
+    var t=(s.annots||[])[c.i];
+    if(!t||t.k!=='arrow'||t.hide) return null;
+    var next=t['c'+c.end];
+    if(next&&next.end&&(depth||0)<4){
+      var q=joinedEnd(s,next,(depth||0)+1);
+      if(q) return q;
+    }
+    return {x:t['x'+c.end],y:t['y'+c.end]};
+  }
+  function arrowEnds(layer,s,a,idx){
+    var j1=joinedEnd(s,a.c1),j2=joinedEnd(s,a.c2);
+    if(j1){a.x1=j1.x;a.y1=j1.y;}
+    if(j2){a.x2=j2.x;a.y2=j2.y;}
+    var e={x1:a.x1,y1:a.y1,x2:a.x2,y2:a.y2};
+    var r1=tiedRect(layer,s,a.c1),r2=tiedRect(layer,s,a.c2);
+    /* aim each attached end at the other end, so both slide around their
+       item's border as either one moves */
+    var far1=r2?{x:(r2.l+r2.r)/2,y:(r2.t+r2.b)/2}:{x:a.x2,y:a.y2};
+    var far2=r1?{x:(r1.l+r1.r)/2,y:(r1.t+r1.b)/2}:{x:a.x1,y:a.y1};
+    /* corners dragged in by hand win over the canned route (arrowPath) */
+    var bd=((a.bend==='v'||a.bend==='h')&&!arrowMids(a).length)?a.bend:'';
+    if(r1){var p1=(bd&&elbowPoint(r1,bd,far1))
+      ||(!bd&&outlinePoint(layer,s,a.c1,r1,far1))||edgePoint(r1,far1.x,far1.y);
+      e.x1=p1.x;e.y1=p1.y;}
+    if(r2){var p2=(bd&&elbowPoint(r2,bd,far2))
+      ||(!bd&&outlinePoint(layer,s,a.c2,r2,far2))||edgePoint(r2,far2.x,far2.y);
+      e.x2=p2.x;e.y2=p2.y;}
+    return e;
+  }
+  /* straight, curved (quadratic through an offset midpoint) or elbowed.
+     Coordinates are percentages of the page and are converted to pixels
+     here, because path data has no units ("M20 50" means 20px,50px).
+     Scaling here rather than with a viewBox keeps stroke width and
+     arrowheads circular instead of stretched. */
+  /* the corners a line is dragged through, if any, as percentages of the
+     page in the order they are walked. An arrow without them has just two
+     endpoints, and code that ignores corners is unaffected. */
+  function arrowMids(a){
+    return (a&&Array.isArray(a.mid))?a.mid:[];
+  }
+  function arrowPath(e,a,W,H){
+    W=W||100;H=H||100;
+    var x1=e.x1/100*W,y1=e.y1/100*H,x2=e.x2/100*W,y2=e.y2/100*H;
+    /* Corners win over every canned route: once one has been dragged in,
+       "curved" and "elbowed" no longer describe the line. Smoothed with
+       the same Catmull-Rom as the freehand tool so a corner reads as a
+       bend, unless a.sharp says the kink is wanted. */
+    var mids=arrowMids(a);
+    if(mids.length){
+      var pts=[[x1,y1]].concat(mids.map(function(m){
+        return [m[0]/100*W,m[1]/100*H];}),[[x2,y2]]);
+      if(a.sharp)
+        return 'M'+pts.map(function(q){return q[0]+' '+q[1];}).join(' L');
+      var f=function(n){return Math.round(n*100)/100;};
+      var d2='M'+f(pts[0][0])+' '+f(pts[0][1]);
+      for(var k=0;k<pts.length-1;k++){
+        var q0=pts[k-1]||pts[k],q1=pts[k],q2=pts[k+1],q3=pts[k+2]||pts[k+1];
+        d2+='C'+f(q1[0]+(q2[0]-q0[0])/6)+' '+f(q1[1]+(q2[1]-q0[1])/6)
+          +','+f(q2[0]-(q3[0]-q1[0])/6)+' '+f(q2[1]-(q3[1]-q1[1])/6)
+          +','+f(q2[0])+' '+f(q2[1]);
+      }
+      return d2;
+    }
+    var bend=a.bend||'none';
+    if(bend==='h')      /* out sideways first, then down/up */
+      return 'M'+x1+' '+y1+' L'+((x1+x2)/2)+' '+y1
+        +' L'+((x1+x2)/2)+' '+y2+' L'+x2+' '+y2;
+    if(bend==='v')
+      return 'M'+x1+' '+y1+' L'+x1+' '+((y1+y2)/2)
+        +' L'+x2+' '+((y1+y2)/2)+' L'+x2+' '+y2;
+    var cv=+a.curve||0;
+    if(!cv) return 'M'+x1+' '+y1+' L'+x2+' '+y2;
+    /* bow the line out perpendicular to itself; `curve` is a percentage of
+       the page, so it scales to pixels like the endpoints do */
+    var mx=(x1+x2)/2,my=(y1+y2)/2;
+    var dx=x2-x1,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy)||1;
+    var nx=-dy/len,ny=dx/len;
+    var bow=cv/100*Math.min(W,H);
+    return 'M'+x1+' '+y1+' Q'+(mx+nx*bow)+' '+(my+ny*bow)+' '+x2+' '+y2;
+  }
+  /* menu order + short labels */
+  var SHAPE_LIST=[
+    ['rect','Rectangle'],['ellipse','Ellipse'],['triangle','Triangle'],
+    ['diamond','Diamond'],['pentagon','Pentagon'],['hexagon','Hexagon'],
+    ['star','Star'],['cross','Plus'],['arrow','Arrow'],['heart','Heart'],
+    ['cloud','Cloud'],['bubble','Speech'],['lightning','Bolt'],
+    ['exclaim','Exclaim'],['question','Question'],
+    ['langle','Angle \u2039'],['rangle','Angle \u203a'],
+    ['lbrace','Brace {'],['rbrace','Brace }'],
+    ['lbracket','Bracket ['],['rbracket','Bracket ]']];
+  /* the fill a shape actually paints: none, a tint of its own line
+     colour (the original behaviour, kept for existing posters), a solid
+     colour, or a gradient — linear at an angle, or radiating from the
+     centre */
+  /* ---- Gradients ----
+     A gradient is a list of stops: [{o:0..1, c:'#rrggbb'}, ...].
+     `a`/`b` (two colours) are still read on the way in so older decks keep
+     their gradient, and every paint boundary projects the resolved
+     first/last stops back onto them so the two-colour PowerPoint writer
+     need not understand multi-stop gradients. */
+  function gradStops(g){
+    if(!g) return [];
+    if(Array.isArray(g.stops)&&g.stops.length>=2) return g.stops;
+    return [{o:0,c:g.a||'#39a9c0'},{o:1,c:g.b||'transparent'}];
+  }
+  /* Resolve a gradient at a paint boundary without baking its token
+     references back into the deck. Keeping the legacy a/b projection in
+     step with the resolved stop list matters to PowerPoint, whose writer
+     deliberately supports two stops while the canvas supports any number. */
+  function tokenGradient(g,col){
+    if(!g) return g;
+    var out=deep(g),fallback=tokVal(col)||'#39a9c0';
+    out.stops=gradStops(g).map(function(st){
+      var cp=deep(st);
+      cp.c=tokVal(st.c)||fallback;
+      return cp;
+    });
+    out.a=out.stops[0].c;
+    out.b=out.stops[out.stops.length-1].c;
+    return out;
+  }
+  function gradCss(g,col){
+    var st=tokenGradient(g,col).stops.map(function(s2){
+      return s2.c+' '+Math.round((s2.o||0)*100)+'%';
+    }).join(', ');
+    if(g.type==='radial')
+      return 'radial-gradient(circle at '
+        +(g.cx==null?50:g.cx)+'% '+(g.cy==null?50:g.cy)+'%, '+st+')';
+    /* CSS measures its angle from "up" and clockwise; the model keeps the
+       maths convention the SVG paint server uses, so the two differ by 90 */
+    return 'linear-gradient('+((+g.ang||0)+90)+'deg, '+st+')';
+  }
+  function cssFill(a,col){
+    if(!a.fill&&!a.grad) return 'transparent';
+    /* Opacity > Background (bgop) for a shape */
+    var k=(a.bgop!=null&&+a.bgop<1)?Math.max(0,+a.bgop||0):1;
+    if(a.grad){
+      if(k===1) return gradCss(a.grad,col);
+      var g=tokenGradient(a.grad,col);
+      g.stops=g.stops.map(function(st){
+        return {o:st.o,c:colFade(st.c,k)};});
+      return gradCss(g,col);
+    }
+    if(a.fillc) return k===1?tokVal(a.fillc):colFade(tokVal(a.fillc),k);
+    return shapeFill(col,0x26/255*k);
+  }
+  /* a colour, so many times as solid */
+  function colFade(col,k){
+    var c=parseColor(tokVal(col));
+    return c?('rgba('+clamp255(c.r)+', '+clamp255(c.g)+', '+clamp255(c.b)
+      +', '+(Math.round(c.a*k*1000)/1000)+')'):String(col);
+  }
+  /* `sw` arrives already resolved to screen pixels by strokePx, and the
+     dash has to be resolved against the same page so the two agree */
+  /* ---- Freehand ------------------------------------------------------
+     A drawn stroke is stored the way a shape is — a box in page
+     percentages — with its points normalised to 0..1 inside that box. So
+     moving, resizing, rotating, opacity, lock, hide, the Objects pane and
+     the selection handles all work on it without knowing it exists: they
+     only ever touch x/y/w/h. Keeping raw page coordinates instead would
+     have meant a special case in every one of those.
+     Catmull-Rom through the points, converted to cubics: a hand-drawn
+     line has to read as a curve, not as the polygon the mouse reported. */
+  function drawRound(n){return Math.round(n*100)/100;}
+  /* one cubic of the Catmull-Rom through P (points 0..100), from point i
+     to point i+1, as the C command that draws it */
+  function drawSegC(P,i){
+    var f=drawRound;
+    var p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||P[i+1];
+    return 'C'+f(p1[0]+(p2[0]-p0[0])/6)+' '+f(p1[1]+(p2[1]-p0[1])/6)
+      +','+f(p2[0]-(p3[0]-p1[0])/6)+' '+f(p2[1]-(p3[1]-p1[1])/6)
+      +','+f(p2[0])+' '+f(p2[1]);
+  }
+  function drawPathD(pts){
+    if(!pts||!pts.length) return '';
+    var P=pts.map(function(q){return [q[0]*100,q[1]*100];});
+    var f=drawRound;
+    if(P.length===1) return 'M'+f(P[0][0])+' '+f(P[0][1])+'l0 0';
+    var d='M'+f(P[0][0])+' '+f(P[0][1]);
+    for(var i=0;i<P.length-1;i++) d+=drawSegC(P,i);
+    return d;
+  }
+  /* ---- The paintbrush ----
+     Three keys carry it. `brush` says how a stroke is drawn (absent is the
+     pen). `pw` is a stylus's pressure at each point: the stroke is drawn a
+     piece at a time, each as thick as the pressure there, with a
+     non-scaling stroke so resizing never fattens it. `more` holds the other
+     strokes of a drawing joined from several, in the same box. Smoothing
+     happens as a stroke is kept (25-selecting.js) and only changes the
+     points. The three functions below are pure; tests/test_paintbrush.py
+     runs them. */
+  var BRUSHES={pen:1,pencil:1,marker:1,hl:1};
+  function brushOf(a){return (a&&BRUSHES[a.brush])?a.brush:'pen';}
+  /* how a brush looks: its width beside the pen's, how solid, its ends */
+  function brushLook(b){
+    return b==='hl'?{k:3,op:0.38,cap:'butt'}
+      :b==='marker'?{k:1.35,op:0.92,cap:'round'}
+      :b==='pencil'?{k:0.6,op:0.85,cap:'round',grain:1}
+      :{k:1,op:1,cap:'round'};
+  }
+  /* pressure to width: a light touch a third, a firm one half as much
+     again as the pen; half-way (what a mouse reports) is the pen itself */
+  function pressK(p){
+    p=+p;
+    if(!(p>=0)) p=0.5;
+    return 0.35+1.3*Math.min(1,p);
+  }
+  /* every stroke of a drawing: its own, then the ones joined to it */
+  function drawStrokes(a){
+    var out=[{pts:(a&&a.pts)||[],pw:a&&a.pw}];
+    ((a&&Array.isArray(a.more))?a.more:[]).forEach(function(m){
+      if(m&&Array.isArray(m.pts)&&m.pts.length) out.push({pts:m.pts,pw:m.pw});});
+    return out;
+  }
+  var drawGrainN=0;
+  function drawFreeSvg(a,layer,s){
+    var svg=document.createElementNS(SVGNS,'svg');
+    svg.setAttribute('class','an-shape-svg');
+    svg.setAttribute('viewBox','0 0 100 100');
+    /* stretched to the box like a shape, so the stroke needs the same
+       non-scaling-stroke or it would thicken as you widen the drawing */
+    svg.setAttribute('preserveAspectRatio','none');
+    var look=brushLook(brushOf(a));
+    /* a colourless drawing follows the deck (defaultLine) */
+    var col=strokeCol(a,s),base=strokePx(a,layer)*look.k;
+    var dsh=dashPx(a,layer);
+    /* one group, see-through as a whole, so where a highlighter's pieces
+       overlap it is not darker */
+    var g=document.createElementNS(SVGNS,'g');
+    if(look.op<1) g.setAttribute('opacity',String(look.op));
+    if(look.grain){
+      /* a pencil's grain: the stroke's own alpha, speckled */
+      var id='jv-grain-'+(++drawGrainN);
+      var defs=document.createElementNS(SVGNS,'defs');
+      defs.innerHTML='<filter id="'+id+'"><feTurbulence type="fractalNoise" '
+        +'baseFrequency="0.9" numOctaves="1" result="n"/><feColorMatrix '
+        +'in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 '
+        +'-2.4 1.7" result="m"/><feComposite in="SourceGraphic" in2="m" '
+        +'operator="in"/></filter>';
+      svg.appendChild(defs);
+      g.setAttribute('filter','url(#'+id+')');
+    }
+    function stroke(d,sw){
+      var p=document.createElementNS(SVGNS,'path');
+      p.setAttribute('d',d);
+      p.setAttribute('fill','none');
+      p.setAttribute('stroke',col);
+      p.setAttribute('stroke-width',Math.max(0.5,sw));
+      p.setAttribute('vector-effect','non-scaling-stroke');
+      p.setAttribute('stroke-linecap',look.cap);
+      p.setAttribute('stroke-linejoin','round');
+      if(dsh) p.setAttribute('stroke-dasharray',dsh);
+      g.appendChild(p);
+    }
+    drawStrokes(a).forEach(function(st){
+      var pts=st.pts,pw=st.pw;
+      if(Array.isArray(pw)&&pw.length===pts.length&&pts.length>1&&!dsh){
+        /* pressed: a piece at a time, each as thick as the pen was
+           pressed there (round ends make the joins) */
+        var P=pts.map(function(q){return [q[0]*100,q[1]*100];});
+        for(var i=0;i<P.length-1;i++)
+          stroke('M'+drawRound(P[i][0])+' '+drawRound(P[i][1])+drawSegC(P,i),
+            base*pressK((+pw[i]+(+pw[i+1]))/2));
+      } else stroke(drawPathD(pts),base);
+    });
+    svg.appendChild(g);
+    return svg;
+  }
+  /* A linear gradient's line on a box whose width over height is ar, in
+     the 0..100 units of a viewBox stretched over that box. The colour
+     runs through the middle at `ang` on the screen, corner to corner, as
+     CSS and PowerPoint draw it. SVG draws bands square to the line in the
+     viewBox's units and the stretch leans them, so the line is drawn at
+     the angle whose bands, once stretched, are square to `ang`: along
+     (cos*ar, sin), scaled so the box's corners are the two ends. */
+  function gradLine(ang,ar){
+    var r=(+ang||0)*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    ar=ar>0?ar:1;
+    var k=50*(Math.abs(c)*ar+Math.abs(s))/(c*c*ar*ar+s*s);
+    return {x1:50-k*c*ar,y1:50-k*s,x2:50+k*c*ar,y2:50+k*s};
+  }
+  /* ...and in a viewBox that is the box's own shape, where nothing is
+     stretched */
+  function gradLineIn(ang,W,H){
+    var r=(+ang||0)*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    var k=(Math.abs(c)*W+Math.abs(s)*H)/2;
+    return {x1:W/2-k*c,y1:H/2-k*s,x2:W/2+k*c,y2:H/2+k*s};
+  }
+  /* every paint server its own id. The print root, the PDF, the
+     HTML export and the presenter view draw several slides into one
+     document, and two path shapes at the same index on two slides shared
+     an id -- url(#...) found the first slide's gradient for both. */
+  var gradIdSeq=0;
+  function drawShapeSvg(shp,col,sw,a,idx,layer){
+    col=tokVal(col)||defaultLine(a);
+    var dash=dashPx(a,layer);
+    var svg=document.createElementNS(SVGNS,'svg');
+    svg.setAttribute('class','an-shape-svg');
+    svg.setAttribute('viewBox','0 0 100 100');
+    var licon=(typeof lineIcon==='function')?lineIcon(shp):null;
+    if(licon){
+      /* an icon, on its 24-unit grid, kept in proportion, its lines the
+         shape's own colour and weight */
+      svg.setAttribute('viewBox','0 0 24 24');
+      svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+      var ip=document.createElementNS(SVGNS,'path');
+      ip.setAttribute('d',lineIconD(licon[3]));
+      ip.setAttribute('fill',a.fill?(tokVal(a.fillc)||shapeFill(col,0x2b/255))
+        :'none');
+      ip.setAttribute('stroke',col);
+      ip.setAttribute('stroke-width',sw);
+      ip.setAttribute('vector-effect','non-scaling-stroke');
+      ip.setAttribute('stroke-linecap','round');
+      ip.setAttribute('stroke-linejoin','round');
+      if(dash) ip.setAttribute('stroke-dasharray',dash);
+      svg.appendChild(ip);
+      return svg;
+    }
+    if(SHAPE_GLYPH[shp]){
+      svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+      var tx=document.createElementNS(SVGNS,'text');
+      tx.setAttribute('x','50');tx.setAttribute('y','54');
+      tx.setAttribute('text-anchor','middle');
+      tx.setAttribute('dominant-baseline','central');
+      tx.setAttribute('font-size','104');tx.setAttribute('font-weight','800');
+      tx.setAttribute('fill',col);   /* font comes from CSS (.an-shape-svg text) */
+      tx.textContent=SHAPE_GLYPH[shp];
+      svg.appendChild(tx);
+    } else {
+      svg.setAttribute('preserveAspectRatio','none');
+      /* one of PowerPoint's shapes, worked out for this box rather than
+         stretched over it: a corner stays round and a head keeps its
+         angle */
+      var geo=shpHas(shp)&&shp!=='rect'&&shp!=='ellipse'
+        ?shpGeoOf(shp,a):null;
+      var p=document.createElementNS(SVGNS,'path');
+      /* The canvas draws a rectangle and an ellipse as a CSS box, so
+         neither is in SHAPE_PATHS. Thumbnails draw every shape through
+         here, so their outlines are supplied for callers that need a
+         path. */
+      p.setAttribute('d',SHAPE_PATHS[shp]||(shp==='ellipse'
+        ?'M1 50 A49 49 0 1 0 99 50 A49 49 0 1 0 1 50 Z'
+        :shp==='rect'?'M1 1 H99 V99 H1 Z':''));
+      var fillVal='none';
+      if(SHAPE_OPEN[shp]){
+        /* a bracket is a stroke; a fill would paint between its arms */
+        p.setAttribute('stroke-linecap','round');
+      } else if(a.grad){
+        /* SVG cannot take a CSS gradient string, so the same gradient is
+           declared as a paint server and referenced */
+        var gid='an-grad-'+(idx==null?'x':idx)+'-'+(gradIdSeq++);
+        var gd=document.createElementNS(SVGNS,'defs');
+        var g=tokenGradient(a.grad,col);
+        var gel=document.createElementNS(SVGNS,
+          g.type==='radial'?'radialGradient':'linearGradient');
+        gel.setAttribute('id',gid);
+        if(g.type!=='radial'){
+          /* in the viewBox's own units (it is stretched over the
+             box, preserveAspectRatio none), along gradLine for the box's
+             shape on the page -- so the angle on the screen is the angle
+             a CSS box and PowerPoint draw */
+          var pg=pageOf(paintSlide),aH=a.h>0?a.h:a.fh,
+            ar=(a.w>0&&aH>0&&pg&&pg.mm)
+            ?(a.w*pg.mm[0])/(aH*pg.mm[1]):1;
+          var gl=geo?gradLineIn(g.ang,geo.W,geo.H):gradLine(g.ang,ar);
+          gel.setAttribute('gradientUnits','userSpaceOnUse');
+          ['x1','y1','x2','y2'].forEach(function(k){
+            gel.setAttribute(k,String(Math.round(gl[k]*1000)/1000));});
+        } else {
+          gel.setAttribute('cx',(g.cx==null?50:g.cx)+'%');
+          gel.setAttribute('cy',(g.cy==null?50:g.cy)+'%');
+          gel.setAttribute('r','62%');
+        }
+        g.stops.forEach(function(st){
+          var s2=document.createElementNS(SVGNS,'stop');
+          s2.setAttribute('offset',st.o==null?0:st.o);
+          s2.setAttribute('stop-color',st.c);
+          gel.appendChild(s2);
+        });
+        gd.appendChild(gel);svg.appendChild(gd);
+        fillVal='url(#'+gid+')';
+      } else if(fpOf(a)){   /* a picture, or a pattern */
+        fillVal=fpSvg(svg,fpOf(a),a,geo?geo.W:100,geo?geo.H:100,!layer);
+      } else if(a.fill){
+        fillVal=tokVal(a.fillc)||shapeFill(col,0x2b/255);
+      }
+      p.setAttribute('fill',fillVal);
+      p.setAttribute('stroke',col);
+      p.setAttribute('stroke-width',sw);
+      /* the shape SVG is preserveAspectRatio="none", so without this the
+         outline would stretch with the box instead of staying round */
+      p.setAttribute('vector-effect','non-scaling-stroke');
+      p.setAttribute('stroke-linejoin','round');
+      if(dash) p.setAttribute('stroke-dasharray',dash);
+      if(geo) shpPaths(svg,geo,p,fillVal,a,shp);
+      else {
+        if(a.bgop!=null&&+a.bgop<1) p.setAttribute('fill-opacity',a.bgop);
+        svg.appendChild(p);
+      }
+    }
+    return svg;
+  }
+  /* ---- text on a curved baseline -------------------------------------
+     `a.arc` bows the baseline: positive arches up, negative sags down,
+     and the magnitude is how far in percent of the box's width. The flat
+     span stays in the DOM (hidden) because it is what carries selection,
+     editing and the stored text — the SVG is a rendering of it. */
+  function applyTextArc(box,span,a,idx){
+    var r=box.getBoundingClientRect();
+    var w=r.width,h=r.height;
+    if(!w||!h) return;
+    var txt=String(a.text||'');
+    if(!txt.trim()) return;
+    var cs=window.getComputedStyle(span);
+    var fs=parseFloat(cs.fontSize)||16;
+    var arc=Math.max(-95,Math.min(95,+a.arc||0));
+    /* The bow is bounded by the box's own height, not its width: scaled
+       off the width, an arch on a wide title peaked hundreds of px above
+       a one-line box and drew itself off the page. The box is given room
+       to hold the arch (see the min-height set before measuring), so a
+       deeper curve makes the box taller rather than escaping it. */
+    var pad=fs*0.3;
+    var avail=Math.max(0,h-fs-2*pad);
+    var bow=avail*Math.min(1,Math.abs(arc)/55)*(arc>=0?1:-1);
+    var baseY=(arc>=0)?(h-pad):(pad+fs*0.85);
+    var svg=document.createElementNS(SVGNS,'svg');
+    svg.setAttribute('class','an-arcsvg');
+    svg.setAttribute('viewBox','0 0 '+w+' '+h);
+    svg.setAttribute('width',w);svg.setAttribute('height',h);
+    var defs=document.createElementNS(SVGNS,'defs');
+    var pid='an-arcp-'+idx;
+    var p=document.createElementNS(SVGNS,'path');
+    p.setAttribute('id',pid);
+    p.setAttribute('fill','none');
+    p.setAttribute('d','M '+pad+' '+baseY+' Q '+(w/2)+' '+(baseY-2*bow)
+      +' '+(w-pad)+' '+baseY);
+    defs.appendChild(p);svg.appendChild(defs);
+    var t=document.createElementNS(SVGNS,'text');
+    t.setAttribute('font-size',fs);
+    t.setAttribute('font-family',cs.fontFamily);
+    t.setAttribute('font-weight',cs.fontWeight);
+    t.setAttribute('font-style',cs.fontStyle);
+    t.setAttribute('fill',cs.color);
+    var tp=document.createElementNS(SVGNS,'textPath');
+    tp.setAttribute('href','#'+pid);
+    tp.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href','#'+pid);
+    tp.setAttribute('startOffset','50%');
+    tp.setAttribute('text-anchor','middle');
+    tp.textContent=txt.replace(/\n+/g,' ');
+    tfxArc(t,a,pageScale(box.closest('.annot-layer')));
+    t.appendChild(tp);svg.appendChild(t);
+    box.classList.add('an-arced');
+    box.appendChild(svg);
+  }
+  function plotGraph(group,onNode){
+    if(!group) return null;
+    /* the dependency graph is CODE lineage — linked markdown notes ride along
+       in the trace's card list but are not graph nodes (they aren't
+       computational deps, and mixing them in creates note<->definer cycles
+       that the transitive reduction can't lay out) */
+    var steps=group.steps.filter(function(s){return s.kind!=='note';});
+    if(steps.length<2) return null;                 /* nothing to draw */
+    var n=steps.length,idx={},i;
+    for(i=0;i<n;i++) idx[steps[i].ns]=i;
+    /* each step's ancestors that are also in this plot's set (from chain) */
+    var anc=steps.map(function(s){
+      var set={};
+      (s.chain||[]).forEach(function(a){
+        var ns=nsKey(s.nb,a); if(idx[ns]!==undefined) set[ns]=1;});
+      return set;
+    });
+    /* direct parents = transitive reduction (drop ancestors reachable
+       through another ancestor) */
+    var parents=steps.map(function(s,i2){
+      var a=Object.keys(anc[i2]);
+      return a.filter(function(p){
+        return !a.some(function(q){
+          return q!==p&&anc[idx[q]]&&anc[idx[q]][p];});
+      });
+    });
+    var depth=[]; for(i=0;i<n;i++) depth.push(-1);
+    function dep(i2){
+      if(depth[i2]>=0) return depth[i2];
+      depth[i2]=0;   /* cycle guard */
+      var m=0; parents[i2].forEach(function(p){
+        m=Math.max(m,dep(idx[p])+1);});
+      depth[i2]=m; return m;
+    }
+    for(i=0;i<n;i++) dep(i);
+    var maxD=0; depth.forEach(function(v){if(v>maxD)maxD=v;});
+    var layers=[],L; for(L=0;L<=maxD;L++) layers.push([]);
+    for(i=0;i<n;i++) layers[depth[i]].push(i);
+    /* a layer wider than MAXC nodes wraps onto rows of its own: ten or more
+       nodes on one row would scale every label down to about 5 px */
+    var NW=152,NH=30,GX=20,GY=52,GW=12,PADX=14,PADY=14,MAXC=4,maxCols=0;
+    var HALF=(NW+GX)/2,wraps=false;
+    var rows=[];          /* {L: its layer, k: its row in the layer, nodes} */
+    layers.forEach(function(l,Ld){
+      for(var s0=0,k=0;s0<l.length;s0+=MAXC,k++)
+        rows.push({L:Ld,k:k,wide:l.length>MAXC,nodes:l.slice(s0,s0+MAXC)});
+      if(l.length>MAXC) wraps=true;
+    });
+    rows.forEach(function(r){if(r.nodes.length>maxCols)maxCols=r.nodes.length;});
+    /* a wrapped layer's rows are staggered by half a node, so an edge
+       from its first row runs down between the nodes of the next */
+    var W=PADX*2+maxCols*NW+(maxCols-1)*GX+(wraps?HALF:0),pos={},y=PADY;
+    rows.forEach(function(r,ri){
+      /* rows of one layer sit close; a new layer is a step down */
+      if(ri) y+=NH+(r.L===rows[ri-1].L?GW:GY);
+      var x0;
+      if(r.wide) x0=(W-(MAXC*NW+(MAXC-1)*GX+HALF))/2+(r.k%2?HALF:0);
+      else x0=(W-(r.nodes.length*NW+(r.nodes.length-1)*GX))/2;
+      r.nodes.forEach(function(i2,k){pos[i2]={x:x0+k*(NW+GX),y:y};});
+    });
+    var H=y+NH+PADY;
+    var svg=document.createElementNS(SVGNS,'svg');
+    svg.setAttribute('class','plotgraph');
+    svg.setAttribute('viewBox','0 0 '+W+' '+H);
+    svg.setAttribute('preserveAspectRatio','xMidYMin meet');
+    svg.style.maxHeight=Math.min(H,560)+'px';
+    steps.forEach(function(s,i2){
+      parents[i2].forEach(function(p){
+        var a=pos[idx[p]],b=pos[i2];
+        var x1=a.x+NW/2,y1=a.y+NH,x2=b.x+NW/2,y2=b.y,mid=(y1+y2)/2;
+        var path=document.createElementNS(SVGNS,'path');
+        path.setAttribute('class','pg-edge');
+        path.setAttribute('d','M'+x1+' '+y1+' C'+x1+' '+mid+' '
+          +x2+' '+mid+' '+x2+' '+y2);
+        svg.appendChild(path);
+      });
+    });
+    steps.forEach(function(s,i2){
+      var p=pos[i2];
+      var g=document.createElementNS(SVGNS,'g');
+      /* a file of the repository that the cells bring in (app.js
+         rtAugment) is drawn with a dashed edge and named in full */
+      g.setAttribute('class','pg-node'+(s.repo?' pg-repo':''));
+      if(s.repo){
+        var tip=document.createElementNS(SVGNS,'title');
+        tip.textContent=s.repo+' (a file of the repository)';
+        g.appendChild(tip);
+      }
+      g.setAttribute('transform','translate('+p.x+','+p.y+')');
+      g.setAttribute('tabindex','0');g.setAttribute('role','button');
+      var r=document.createElementNS(SVGNS,'rect');
+      r.setAttribute('width',NW);r.setAttribute('height',NH);
+      r.setAttribute('rx',7);r.setAttribute('fill',nodeColor(s));
+      g.appendChild(r);
+      var t=document.createElementNS(SVGNS,'text');
+      t.setAttribute('x',NW/2);t.setAttribute('y',NH/2+4);
+      t.setAttribute('text-anchor','middle');
+      var label=s.title||splitRef(s.ns)[1];
+      if(label.length>22) label=label.slice(0,21)+'…';
+      t.textContent=label;g.appendChild(t);
+      var open=function(){onNode?onNode(s):openVFull(s);};
+      g.addEventListener('click',open);
+      g.addEventListener('keydown',function(e){
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
+      svg.appendChild(g);
+    });
+    var wrap=document.createElement('div');wrap.className='plotgraph-wrap';
+    var lbl=document.createElement('div');lbl.className='pg-eyebrow';
+    lbl.textContent='dependency graph';
+    wrap.appendChild(lbl);wrap.appendChild(svg);
+    return wrap;
+  }
+  function traceItemFor(stem,anchor){
+    return resolveRef(stem?nsKey(stem,anchor):anchor)||resolveRef(anchor);
+  }
+  function lineageFor(s){
+    /* one group per framed card, ordered like the frames sit on the
+       slide (row by row, left to right); each group = that card's full
+       chain + its own code */
+    var frames=[],seen={};
+    (s.annots||[]).forEach(function(a){
+      if(a.k!=='cell'||!a.ref) return;
+      var it=resolveRef(a.ref);
+      if(it&&!seen[it.ns]){seen[it.ns]=1;frames.push({a:a,it:it});}
+    });
+    frames.sort(function(p,q){
+      var ry=Math.round((p.a.y||0)/12)-Math.round((q.a.y||0)/12);
+      return ry!==0?ry:((p.a.x||0)-(q.a.x||0));
+    });
+    var groups=[];
+    frames.forEach(function(f){
+      /* a framed markdown note carries no code trail of its own — its chain
+         now names its variables' cards (docs feature), but the presentation
+         must stay note-free */
+      if(f.it.kind==='note') return;
+      var steps=[],seen2={};
+      (f.it.chain||[]).forEach(function(anchor){
+        var ns=nsKey(f.it.nb,anchor);
+        var up=ITEMS[ns];
+        if(up&&up.hasCode&&!seen2[ns]){seen2[ns]=1;steps.push(up);}
+      });
+      if(f.it.hasCode&&!seen2[f.it.ns]) steps.push(f.it);
+      if(steps.length)
+        groups.push({it:f.it,steps:steps,
+          color:TRACE_COLORS[groups.length%TRACE_COLORS.length]});
+    });
+    var flat=[];
+    groups.forEach(function(g){
+      g.steps.forEach(function(st,k){
+        flat.push({it:st,g:g,num:k+1});
+      });
+    });
+    return {groups:groups,flat:flat};
+  }
+  /* the SELECTED plot's lineage as the docs dependency tree: a pseudo-
+     shell (hidden card clones + a .treeview) fed to the docs builder, so
+     zoom / width / expand / resize all behave exactly like the Tree view */
+  function traceTreeNode(g){
+    var wrap=document.createElement('div');
+    wrap.className='deck-tracetree';
+    var store=document.createElement('div');store.hidden=true;
+    var items=[];
+    (g.steps||[]).forEach(function(st){
+      items.push(st);
+      var c=cardEl(st.ns);
+      if(c&&window.jvMath) window.jvMath.settle(c);
+      if(c) store.appendChild(c.cloneNode(true));  /* ids kept: the tree
+        builder looks nodes up by card id within this wrapper */
+    });
+    var tv=document.createElement('div');tv.className='treeview';
+    wrap.appendChild(store);wrap.appendChild(tv);
+    if(window.SemView&&window.SemView.buildTree)
+      window.SemView.buildTree({el:wrap,
+        data:{stem:g.it.nb,items:items}});
+    /* and the repository files the cells bring in, as the plot trace's own
+       Tree has them: drawn again once app.js has followed the imports
+       (SemApp.repoTrace, asked once for the trail's list and this) */
+    var A=window.SemApp;
+    if(A&&A.repoTrace&&A.rtAugment&&A.rtCard&&g.it)
+      A.repoTrace(g.it.nb,items.map(function(s){return s.card;}))
+        .then(function(o){
+          var res=o.res||{};
+          if(!res.repo||!((res.files||[]).length||(res.runs||[]).length))
+            return;
+          var src=A.shells&&A.shells[g.it.nb];
+          var all=(src&&src.data&&src.data.items)||[];
+          (res.runs||[]).forEach(function(id){
+            var it=itemByCard(g.it.nb,id),c=it&&cardEl(it.ns);
+            if(c) store.appendChild(c.cloneNode(true));
+          });
+          var label=A.rtRepoName(o);
+          (res.files||[]).forEach(function(f,n){
+            store.appendChild(A.rtCard(f,n,label));});
+          tv.textContent='';delete tv.dataset.built;
+          if(window.SemView&&window.SemView.buildTree)
+            window.SemView.buildTree({el:wrap,data:{stem:g.it.nb,
+              items:A.rtAugment(items,res,g.it.nb,all)}});
+        },function(){});
+    return wrap;
+  }
+  /* a notebook's item by its card id (the trace's %run cells) */
+  function itemByCard(nb,card){
+    for(var k in ITEMS){
+      if(ITEMS[k].nb===nb&&ITEMS[k].card===card) return ITEMS[k];
+    }
+    return null;
+  }
+  function plotThumb(g,glow){
+    var w=document.createElement('div');w.className='vo-plot';
+    if(glow){
+      w.style.borderColor=g.color;
+      w.style.boxShadow='0 0 16px '+g.color+'66';
+    }
+    var src=paneImgSrc(g.it.ns);
+    if(src){
+      var im=document.createElement('img');
+      /* a thumbnail is a picture of something already named beside it, so
+         it is decorative: aria-hidden says so instead of leaving a screen
+         reader to guess from an empty alt */
+      im.src=src;im.alt='';im.setAttribute('aria-hidden','true');
+      w.appendChild(im);
+    }
+    var tl=document.createElement('span');tl.className='vo-plot-t';
+    tl.textContent=g.it.title;w.appendChild(tl);
+    return w;
+  }
+  function openVFull(st){
+    var vf=$('#vfull'); if(!vf) return;
+    var b=$('#vfull-badge'); if(b) b.textContent=st.kind;
+    var t=$('#vfull-t'); if(t) t.textContent=st.title;
+    var body=$('#vfull-body');
+    if(body){
+      body.innerHTML='';
+      var c=cloneCode(st.ns);
+      if(c) body.appendChild(c);
+    }
+    vf.hidden=false;
+  }
+  function closeVFull(){
+    var vf=$('#vfull'); if(vf) vf.hidden=true;
+    closeSpot();
+  }

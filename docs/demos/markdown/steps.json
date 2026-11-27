@@ -1,0 +1,53 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "On the Text tab, click Markdown and type the Markdown",
+  "alt": "The Markdown editor over a slide: a heading and a sentence in Markdown, with a preview beside the Markdown.",
+  "ring": [
+   170,
+   197,
+   671,
+   300
+  ],
+  "zoom": [
+   130,
+   133,
+   751,
+   427
+  ]
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "Start lines with - for a list; the preview shows the list",
+  "alt": "The preview pane showing the heading, the sentence with bold words, and a three-item list.",
+  "ring": [
+   844,
+   200,
+   586,
+   412
+  ],
+  "zoom": [
+   704,
+   160,
+   865,
+   492
+  ]
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "Click Insert to put the text on the slide",
+  "alt": "The heading, the sentence and the list on the slide, above a bar chart.",
+  "ring": [
+   228,
+   163,
+   830,
+   213
+  ],
+  "zoom": [
+   188,
+   11,
+   910,
+   518
+  ]
+ }
+]

@@ -1,0 +1,121 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "Text tab: click Code text, click slide, type Python",
+  "alt": "The ribbon's Text tab with the Code text button; on the slide, a new display-only box with two coloured lines of Python.",
+  "ring": [
+   1210,
+   53,
+   78,
+   88
+  ],
+  "zoom": [
+   483,
+   0,
+   846,
+   529
+  ]
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "Code tab: pick R in Language, double-click, type R code",
+  "alt": "The ribbon's Code tab with R picked in the Language menu; the code box holds the same two lines written in R, coloured as R.",
+  "ring": [
+   581,
+   49,
+   316,
+   46
+  ],
+  "zoom": [
+   483,
+   0,
+   778,
+   486
+  ]
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "Pick Julia in Language, double-click, type Julia code",
+  "alt": "The Code tab with Julia picked in the Language menu; the code box holds the same two lines written in Julia, coloured as Julia.",
+  "ring": [
+   581,
+   49,
+   316,
+   46
+  ],
+  "zoom": [
+   483,
+   0,
+   778,
+   486
+  ]
+ },
+ {
+  "img": "step-4.webp",
+  "caption": "Pick MATLAB in Language, double-click, type MATLAB code",
+  "alt": "The Code tab with MATLAB picked in the Language menu; the code box holds the same two lines written in MATLAB, coloured as MATLAB.",
+  "ring": [
+   581,
+   49,
+   316,
+   46
+  ],
+  "zoom": [
+   483,
+   0,
+   778,
+   486
+  ]
+ },
+ {
+  "img": "step-5.webp",
+  "caption": "Pick JavaScript in Language, double-click, type the code",
+  "alt": "The Code tab with JavaScript picked in the Language menu and a Run button at the left; the code box holds the same two lines written in JavaScript.",
+  "ring": [
+   699,
+   49,
+   316,
+   46
+  ],
+  "zoom": [
+   483,
+   0,
+   778,
+   486
+  ]
+ },
+ {
+  "img": "step-6.webp",
+  "caption": "Code tab: pick Jupyter light in Theme",
+  "alt": "Jupyter light picked as the code box's theme; the JavaScript code box now has dark, coloured code on a near-white box.",
+  "ring": [
+   699,
+   99,
+   316,
+   46
+  ],
+  "zoom": [
+   483,
+   0,
+   778,
+   486
+  ]
+ },
+ {
+  "img": "step-7.webp",
+  "caption": "Click off the code box to see what the audience sees",
+  "alt": "The JavaScript code box in the Jupyter light colours with no label, handles or dashed outline, as the box looks to the audience in the show.",
+  "ring": [
+   504,
+   300,
+   1027,
+   145
+  ],
+  "zoom": [
+   476,
+   0,
+   1084,
+   678
+  ]
+ }
+]

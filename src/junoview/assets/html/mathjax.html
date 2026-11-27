@@ -1,0 +1,53 @@
+<script>
+/* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
+   or what is between them reads as TeX (a command, a power or a
+   subscript), and never when a digit follows its closing $: "$5 and $10"
+   is money. The editor and every export apply the same rule
+   (15-annotations.js texInline); MathJax is given it below. */
+window.jvTexInline = function (body, after) {
+  return !/[0-9]/.test(after || '') &&
+    (!/^\s|\s$/.test(body) || /\\[A-Za-z]|[\^_]/.test(body));
+};
+window.MathJax = {
+  tex: {inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]},
+  options: {skipHtmlTags: ['script','noscript','style','textarea','pre','code'],
+            ignoreHtmlClass: 'mathjax_ignore|rawview',
+            /* ui/safe's own answers but for what notes and papers use: the
+               name \label gives a line and what \eqref is, the sizes \Tiny
+               to \Huge, a \bbox with room, a mailto: link */
+            safeOptions: {idPattern: /^mjx-\S+$/, lengthMax: 20,
+                          classPattern: /^(mjx-[-a-zA-Z0-9_.]+|MathJax_ref)$/,
+                          safeProtocols: {mailto: true},
+                          styleLengths: {fontSize: [0.1, 10]}}},
+  /* TeX from a note or an output must not produce a javascript: link
+     (\href, \mmlToken) or a class, id or style of the page's own, so
+     ui/safe is required. If it is missing MathJax does not start and
+     jvMath reports that it could not be loaded. */
+  loader: {load: ['ui/safe']},
+  startup: {typeset: false, ready: function () {
+    /* ui/safe 3.2.2 looks for the scheme in an address as it is written;
+       a browser first drops the tabs and line breaks in it and the spaces
+       and controls before it, and java<tab>script: came through */
+    MathJax._.ui.safe.SafeMethods.SafeMethods.filterURL = function (safe, u) {
+      u = String(u).replace(/[\x00-\x20\x7f-\xa0]+/g, '');
+      var p = /^([^\/?#:]*):/.exec(u);
+      return !p || safe.options.safeProtocols[p[1].toLowerCase()] === true
+        ? u : null;
+    };
+    /* a $ that closes something failing the rule closes nothing, and the
+       search continues after the $ that opened */
+    var FT = ((((MathJax._ || {}).input || {}).tex || {}).FindTeX || {}).FindTeX;
+    if (FT) {
+      var end0 = FT.prototype.findEnd;
+      FT.prototype.findEnd = function (text, n, start, end) {
+        var m = end0.call(this, text, n, start, end);
+        return m && start[0] === '$' && end[0] === '$' &&
+          !window.jvTexInline(m.math, text.charAt(m.end.n)) ? null : m;
+      };
+    }
+    MathJax.startup.defaultReady();
+  }}
+};
+</script>
+<script async id="jv-mathjax" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>

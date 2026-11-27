@@ -1,0 +1,896 @@
+<!-- junoview.com's feature trail, the lower half of the web build's
+     Home. render/page.py (home_trail) puts it in page.html's welcome_more
+     field in the web build only, so a rendered notebook, the local app's
+     page and every export carry none of it. Each player's <li>s are the
+     steps.json beside its stills in tools/home_demos/<key>/ (written by
+     python tools/home_players.py; tests/test_home_page.py checks the two
+     agree). Its fields are the Support link's address, kofi, and the one
+     sentence on what it costs, free. -->
+    <div class="welcome-more">
+      <!-- What it costs, in one sentence under each part's first line.
+           The site counts visits with Cloudflare Web Analytics, so the
+           line does not say "No tracking". The sentence is {free}, filled
+           in render/page.py home_trail. -->
+      <!-- The feature trail. Each feature is a heading naming it, the
+           problem it answers and what Junoview does, plus one click-through
+           player of stills from the live build: Back, Play or Pause, Next,
+           a caption per step and a ring on what the step is about. The
+           stills are tools/home_demos/, which build_web copies to demos/
+           (web.demos). Their URLs wait in data-src until a player nears the
+           screen. Each list below is the steps.json beside its stills
+           (test_home_page.py).
+           Only one part shows at a time, the one for the door pressed
+           above. data-side is the door's; app.js syncHomeSide hides the
+           other part, and before either door is pressed the presentations
+           part shows. -->
+      <section class="lp-part" data-side="pres" aria-labelledby="lp-h-pres">
+        <div class="lp-part-head">
+          <h2 class="lp-h2" id="lp-h-pres">For presentations</h2>
+          <p class="lp-lede">A modern presentation editor that fills the gaps the others leave. Made for today&rsquo;s professionals, with everything you need and nothing held back.</p>
+          <p class="lp-free">{free}</p>
+        </div>
+        <article class="lp-feat" id="lp-history">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Git-style version history</h3>
+            <p>You change a slide, save, and an hour later want the earlier draft back. Undo has run out, and the saved file holds only the latest draft.</p>
+            <p>Junoview keeps recent saves in your browser, and <b>Home &rsaquo; Checkpoint</b> keeps a save for good. Click <b>Home &rsaquo; History</b> to compare two versions, branch from an old version, or put back a deleted slide.</p>
+          </div>
+          <figure class="hp" data-demo="history"
+            aria-label="Git-style version history, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/842;--ar-n:728/546">
+              <img class="hp-img" data-src="demos/history/step-1.webp"
+                width="1600" height="842" decoding="async"
+                alt="The History panel of a talk called Sea ice talk: a timeline of saves and checkpoints, the newest marked you are here.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Click Home › History to see recent saves and checkpoints</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/history/step-1.webp" data-w="1600" data-h="842" data-ring="11,258,517,486" data-zoom="0,228,728,546"
+                data-alt="The History panel of a talk called Sea ice talk: a timeline of saves and checkpoints, the newest marked you are here.">Click Home › History to see recent saves and checkpoints</li>
+              <li data-img="demos/history/step-2.webp" data-w="1600" data-h="842" data-ring="578,467,1011,172" data-zoom="512,26,1088,816"
+                data-alt="History comparing the First draft checkpoint with now: a chart added on slide 2 and a new slide 4.">Click First draft: By slide lists the changes since then</li>
+              <li data-img="demos/history/step-3.webp" data-w="1600" data-h="842" data-ring="22,163,492,209" data-zoom="0,53,572,429"
+                data-alt="A branch called Short version in the History timeline, starting from an older save.">Click Branch from here and name the branch: Short version</li>
+              <li data-img="demos/history/step-4.webp" data-w="1600" data-h="842" data-ring="1365,457,212,51" data-zoom="1040,272,560,420"
+                data-alt="History in the Pictures view, showing slide 3 removed in the newer version, with a Put it back button beside the removed slide.">Click Pictures, then Put it back beside the deleted slide</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-layers">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Layers for busy slides</h3>
+            <p>On a busy slide things hide: a label slips under a chart, or a to-do note you meant to delete is still on the slide.</p>
+            <p>Click <b>Home &rsaquo; Layers</b> to list every object on the slide, front to back. On an object&rsquo;s row, click the eye to hide the object, or the lock to keep the object in place.</p>
+          </div>
+          <figure class="hp" data-demo="layers"
+            aria-label="Layers for busy slides, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/681;--ar-n:900/675">
+              <img class="hp-img" data-src="demos/layers/step-1.webp"
+                width="1600" height="681" decoding="async"
+                alt="A slide with a sea ice chart and labels, and the Layers panel listing the slide&#x27;s seven objects; a red label is cut off under the chart.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Click Home › Layers: the red label is under the chart</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/layers/step-1.webp" data-w="1600" data-h="681" data-ring="1191,179,395,322" data-zoom="700,3,900,675"
+                data-alt="A slide with a sea ice chart and labels, and the Layers panel listing the slide&#x27;s seven objects; a red label is cut off under the chart.">Click Home › Layers: the red label is under the chart</li>
+              <li data-img="demos/layers/step-2.webp" data-w="1600" data-h="681" data-ring="1191,179,395,60" data-zoom="700,3,900,675"
+                data-alt="The to-do note is gone from the slide and shown struck through in the Layers list, the note&#x27;s eye lit.">Click the eye on the to-do note&#x27;s row to hide the note</li>
+              <li data-img="demos/layers/step-3.webp" data-w="1600" data-h="681" data-ring="1191,352,395,60" data-zoom="1040,172,560,420"
+                data-alt="The chart&#x27;s row in the Layers list with the chart&#x27;s lock switched on.">Click the lock on the chart&#x27;s row to lock the chart</li>
+              <li data-img="demos/layers/step-4.webp" data-w="1600" data-h="681" data-ring="1191,179,395,60" data-zoom="700,3,900,675"
+                data-alt="The red label now sits at the top of the Layers list and in front of the chart.">Click the red label&#x27;s row, then Object › Bring to front</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-code">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Code boxes in 27 languages</h3>
+            <p>Code on a slide is usually a screenshot nobody can edit, or plain text that has lost its colours and its indents.</p>
+            <p>Click <b>Text &rsaquo; Code text</b> and click the slide where the box goes, or drag its width. Display-only; <b>Objects &rsaquo; Runnable code</b> executes. Pick 27 languages on <b>Code</b> and 13 colour themes on <b>Style</b>.</p>
+          </div>
+          <figure class="hp" data-demo="code"
+            aria-label="Code boxes in 27 languages, in 7 steps">
+            <div class="hp-frame" style="--ar:1600/800;--ar-n:846/529">
+              <img class="hp-img" data-src="demos/code/step-1.webp"
+                width="1600" height="800" decoding="async"
+                alt="The ribbon&#x27;s Text tab with the Code text button; on the slide, a new display-only box with two coloured lines of Python.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 7</span>
+              <span class="hp-t">Text tab: click Code text, click slide, type Python</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/code/step-1.webp" data-w="1600" data-h="800" data-ring="1210,53,78,88" data-zoom="483,0,846,529"
+                data-alt="The ribbon&#x27;s Text tab with the Code text button; on the slide, a new display-only box with two coloured lines of Python.">Text tab: click Code text, click slide, type Python</li>
+              <li data-img="demos/code/step-2.webp" data-w="1600" data-h="800" data-ring="581,49,316,46" data-zoom="483,0,778,486"
+                data-alt="The ribbon&#x27;s Code tab with R picked in the Language menu; the code box holds the same two lines written in R, coloured as R.">Code tab: pick R in Language, double-click, type R code</li>
+              <li data-img="demos/code/step-3.webp" data-w="1600" data-h="800" data-ring="581,49,316,46" data-zoom="483,0,778,486"
+                data-alt="The Code tab with Julia picked in the Language menu; the code box holds the same two lines written in Julia, coloured as Julia.">Pick Julia in Language, double-click, type Julia code</li>
+              <li data-img="demos/code/step-4.webp" data-w="1600" data-h="800" data-ring="581,49,316,46" data-zoom="483,0,778,486"
+                data-alt="The Code tab with MATLAB picked in the Language menu; the code box holds the same two lines written in MATLAB, coloured as MATLAB.">Pick MATLAB in Language, double-click, type MATLAB code</li>
+              <li data-img="demos/code/step-5.webp" data-w="1600" data-h="800" data-ring="699,49,316,46" data-zoom="483,0,778,486"
+                data-alt="The Code tab with JavaScript picked in the Language menu and a Run button at the left; the code box holds the same two lines written in JavaScript.">Pick JavaScript in Language, double-click, type the code</li>
+              <li data-img="demos/code/step-6.webp" data-w="1600" data-h="800" data-ring="699,99,316,46" data-zoom="483,0,778,486"
+                data-alt="Jupyter light picked as the code box&#x27;s theme; the JavaScript code box now has dark, coloured code on a near-white box.">Code tab: pick Jupyter light in Theme</li>
+              <li data-img="demos/code/step-7.webp" data-w="1600" data-h="800" data-ring="504,300,1027,145" data-zoom="476,0,1084,678"
+                data-alt="The JavaScript code box in the Jupyter light colours with no label, handles or dashed outline, as the box looks to the audience in the show.">Click off the code box to see what the audience sees</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-run">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Run code on the slide</h3>
+            <p>Showing a result in a talk usually means leaving the slides for a notebook or a terminal while the audience waits.</p>
+            <p>Place <b>Objects &rsaquo; Runnable code</b>, type Python, R or JavaScript and click <b>Run</b> beside it: the output and any plot appear under the code. <b>Code &rsaquo; Run as animation</b> runs it in the show.</p>
+          </div>
+          <figure class="hp" data-demo="run"
+            aria-label="Run code on the slide, in 6 steps">
+            <div class="hp-frame" style="--ar:1600/800;--ar-n:846/529">
+              <img class="hp-img" data-src="demos/run/step-1.webp"
+                width="1600" height="800" decoding="async"
+                alt="Runnable Python code that sets a name and prints a sentence, selected, with the Code tab open; the Run button sits down the left side of the code, and under the code the printed line reads Junoview is the best.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 6</span>
+              <span class="hp-t">Click Run on Python code to see the printed output</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/run/step-1.webp" data-w="1600" data-h="800" data-ring="541,256,71,72" data-zoom="530,0,846,529"
+                data-alt="Runnable Python code that sets a name and prints a sentence, selected, with the Code tab open; the Run button sits down the left side of the code, and under the code the printed line reads Junoview is the best.">Click Run on Python code to see the printed output</li>
+              <li data-img="demos/run/step-2.webp" data-w="1600" data-h="800" data-ring="648,441,880,272" data-zoom="530,150,1040,650"
+                data-alt="Runnable Python code with four lines of matplotlib and, under the code, the line chart the code drew: y equals x squared for x from 0 to 5.">Click Run on matplotlib code: the plot appears below</li>
+              <li data-img="demos/run/step-3.webp" data-w="1600" data-h="800" data-ring="1086,46,261,42" data-zoom="560,0,846,529"
+                data-alt="The Code tab with Run as animation pressed for the selected runnable code, which holds the matplotlib code and the line chart.">Code tab: click Run as animation to run code in the show</li>
+              <li data-img="demos/run/step-4.webp" data-w="1600" data-h="800" data-ring="200,111,867,229" data-zoom="88,40,1000,625"
+                data-alt="The slide in the show: the matplotlib code on a dark slide, with no chart yet, waiting for a click.">Click Present: the code waits for a click to run</li>
+              <li data-img="demos/run/step-5.webp" data-w="1600" data-h="800" data-ring="202,337,862,268" data-zoom="88,40,1000,625"
+                data-alt="The same slide after one click in the show: the code ran, and the line chart now sits under the code.">Click once in the show: the code runs and draws the plot</li>
+              <li data-img="demos/run/step-6.webp" data-w="1600" data-h="800" data-ring="90,111,99,100" data-zoom="88,40,1000,625"
+                data-alt="In the show with Edit during presentation on, the code gained a seventh number, 36, and Run beside the code ran the code again: the chart now runs to 6.">Click Edit during presentation, then change the code</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-move">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Objects that move between slides</h3>
+            <p>When a chart jumps to a new place on the next slide, the audience has to find the chart again before they can follow you.</p>
+            <p>Duplicate the slide, then move or resize the chart on the copy. On the copy, click <b>Present &rsaquo; Slide transition &rsaquo; Move</b>: in the talk, the chart travels to the new place and size.</p>
+          </div>
+          <figure class="hp" data-demo="move"
+            aria-label="Objects that move between slides, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/900;--ar-n:974/548">
+              <img class="hp-img" data-src="demos/move/step-1.webp"
+                width="1600" height="900" decoding="async"
+                alt="Slide 1 of a talk, titled Sea ice is shrinking, with a small line chart under the title and two lines of text.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Duplicate slide 1, then make the chart large on the copy</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/move/step-1.webp" data-w="1600" data-h="900" data-ring="87,279,562,468" data-zoom="0,239,974,548"
+                data-alt="Slide 1 of a talk, titled Sea ice is shrinking, with a small line chart under the title and two lines of text.">Duplicate slide 1, then make the chart large on the copy</li>
+              <li data-img="demos/move/step-2.webp" data-w="1600" data-h="900" data-ring="655,125,118,61" data-zoom="434,0,560,315"
+                data-alt="The editor&#x27;s Present tab with the Slide transition row open and Move pressed for slide 2, where the chart is large on the right.">On slide 2, click Present › Slide transition › Move</li>
+              <li data-img="demos/move/step-3.webp" data-w="1600" data-h="900" data-ring="397,187,745,619" data-zoom=""
+                data-alt="The talk caught between slide 1 and slide 2: the chart part-way between the small place and the large place.">Click Present: the chart slides and grows into place</li>
+              <li data-img="demos/move/step-4.webp" data-w="1600" data-h="900" data-ring="631,117,882,732" data-zoom=""
+                data-alt="Slide 2: the chart large on the right, and on the left in big type: 38% less September ice in 2024 than in 1979.">Slide 2 arrives with the same chart, large on the right</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-match">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Match layout between slides</h3>
+            <p>Slides made on different days never quite line up: the title drifts a little, and the chart sits higher on one slide than the next.</p>
+            <p>On the slide to change, click <b>Design &rsaquo; Match slide</b>, then Match this to another. Click the thumbnail of the slide whose layout you want: the title, chart and text move to the same places.</p>
+          </div>
+          <figure class="hp" data-demo="match"
+            aria-label="Match layout between slides, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/928">
+              <img class="hp-img" data-src="demos/match/step-1.webp"
+                width="1600" height="928" decoding="async"
+                alt="Two slides side by side: on slide 1 the title is top left, on slide 2 the title is at the bottom and the chart is on the right.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Go to slide 2, the slide whose layout should change</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/match/step-1.webp" data-w="1600" data-h="928" data-ring="" data-zoom=""
+                data-alt="Two slides side by side: on slide 1 the title is top left, on slide 2 the title is at the bottom and the chart is on the right.">Go to slide 2, the slide whose layout should change</li>
+              <li data-img="demos/match/step-2.webp" data-w="1600" data-h="928" data-ring="837,171,344,62" data-zoom="729,40,560,325"
+                data-alt="The Design tab&#x27;s Match slide menu open on slide 2, with Match this to another picked.">Design tab: click Match slide, then Match this to another</li>
+              <li data-img="demos/match/step-3.webp" data-w="1600" data-h="928" data-ring="12,221,267,139" data-zoom="0,128,560,325"
+                data-alt="A bar across the top asks which thumbnail&#x27;s layout slide 2 should take; slide 1&#x27;s thumbnail is outlined.">Click the slide whose layout slide 2 should take</li>
+              <li data-img="demos/match/step-4.webp" data-w="1600" data-h="928" data-ring="402,274,1077,568" data-zoom=""
+                data-alt="Slide 2 rearranged: title top left, chart large at left, note at right, as on slide 1.">After the click, slide 2 is laid out like slide 1</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-linkedpic">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Pictures linked to their file</h3>
+            <p>You redraw a chart for the talk, then delete the old picture, insert the new file, and move and resize the new picture to match.</p>
+            <p>Place the chart with <b>Objects &rsaquo; Image</b>: the picture stays linked to the file. Save the chart again, select the picture, and click <b>Object &rsaquo; Refresh from file</b> (on the web, Chrome and Edge only).</p>
+          </div>
+          <figure class="hp" data-demo="linkedpic"
+            aria-label="Pictures linked to their file, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/981;--ar-n:560/343">
+              <img class="hp-img" data-src="demos/linkedpic/step-1.webp"
+                width="1600" height="981" decoding="async"
+                alt="A chart picture selected on a slide after Objects › Image; the Object tab above the chart says From sea-ice-september.png.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Click Objects › Image and pick the chart&#x27;s file</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/linkedpic/step-1.webp" data-w="1600" data-h="981" data-ring="6,47,237,67" data-zoom="0,0,560,343"
+                data-alt="A chart picture selected on a slide after Objects › Image; the Object tab above the chart says From sea-ice-september.png.">Click Objects › Image and pick the chart&#x27;s file</li>
+              <li data-img="demos/linkedpic/step-2.webp" data-w="1600" data-h="981" data-ring="" data-zoom=""
+                data-alt="The file sea-ice-september.png, saved again with data to 2024 and a trend line.">Redraw the chart and save the chart over the same file</li>
+              <li data-img="demos/linkedpic/step-1.webp" data-w="1600" data-h="981" data-ring="6,101,237,64" data-zoom="0,0,560,343"
+                data-alt="The Object tab&#x27;s Refresh from file button, under the From sea-ice-september.png label.">Select the picture, then click Object › Refresh from file</li>
+              <li data-img="demos/linkedpic/step-4.webp" data-w="1600" data-h="981" data-ring="231,363,1178,526" data-zoom=""
+                data-alt="The slide&#x27;s chart now runs to 2024 and has the trend line.">After Refresh from file: the new chart, same place and size</li>
+            </ol>
+          </figure>
+        </article>
+      </section>
+      <section class="lp-part" data-side="nb" aria-labelledby="lp-h-nb" hidden>
+        <div class="lp-part-head">
+          <h2 class="lp-h2" id="lp-h-nb">For Jupyter notebooks</h2>
+          <p class="lp-lede">Open the Jupyter notebooks you already have and read each notebook as figures and words, not cells. Notebooks open in your browser and are never uploaded.</p>
+          <p class="lp-free">{free}</p>
+        </div>
+        <article class="lp-feat" id="lp-filters">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Just your figures and your words</h3>
+            <p>A notebook that made sense while you wrote the code looks like a wall of code and warnings to everyone else.</p>
+            <p>On the <b>Filters</b> tab, click Code, Output, Markdown or Plots to step that button through On, Fold and Off for the whole notebook. Only the view changes: the notebook file never does.</p>
+          </div>
+          <figure class="hp" data-demo="filters"
+            aria-label="Just your figures and your words, in 3 steps">
+            <div class="hp-frame" style="--ar:1600/1081">
+              <img class="hp-img" data-src="demos/filters/step-1.webp"
+                width="1600" height="1081" decoding="async"
+                alt="A notebook figure, a bar chart of Tasman blocking frequency, with the figure&#x27;s plotting code open under the figure.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 3</span>
+              <span class="hp-t">On the Filters tab, Code On shows the code under the figure</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/filters/step-1.webp" data-w="1600" data-h="1081" data-ring="339,800,1202,279" data-zoom=""
+                data-alt="A notebook figure, a bar chart of Tasman blocking frequency, with the figure&#x27;s plotting code open under the figure.">On the Filters tab, Code On shows the code under the figure</li>
+              <li data-img="demos/filters/step-2.webp" data-w="1600" data-h="1081" data-ring="459,2,149,52" data-zoom=""
+                data-alt="The same figure with the Code button reading Off and no code under the figure; printed statistics and two Python FutureWarning lines follow.">Click Code until the button reads Off: the code is hidden</li>
+              <li data-img="demos/filters/step-3.webp" data-w="1600" data-h="1081" data-ring="726,2,163,52" data-zoom=""
+                data-alt="Output reads Off too: the statistics and the warnings are gone, and the next figure follows straight after the first.">Click Output until Off to hide printed results and warnings</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-update">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Update slides from your notebook</h3>
+            <p>You re-run the analysis with new data, and now every figure in the talk is out of date.</p>
+            <p>Figures on slides stay linked to their notebook. After a re-run, click <b>Info &rsaquo; Reload</b> in the notebook, click <b>Home &rsaquo; Update</b>, compare each old figure with the new figure, then click Use new version.</p>
+          </div>
+          <figure class="hp" data-demo="update"
+            aria-label="Update slides from your notebook, in 5 steps">
+            <div class="hp-frame" style="--ar:1600/900">
+              <img class="hp-img" data-src="demos/update/step-1.webp"
+                width="1600" height="900" decoding="async"
+                alt="A slide with a chart of September Arctic sea ice from 1979 to 2019.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 5</span>
+              <span class="hp-t">Click Create slides in a notebook: the figures stay linked</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/update/step-1.webp" data-w="1600" data-h="900" data-ring="229,168,1142,668" data-zoom=""
+                data-alt="A slide with a chart of September Arctic sea ice from 1979 to 2019.">Click Create slides in a notebook: the figures stay linked</li>
+              <li data-img="demos/update/step-2.webp" data-w="1600" data-h="900" data-ring="532,159,164,72" data-zoom=""
+                data-alt="The notebook&#x27;s Info panel open: sea_ice.ipynb, from a file on this computer, and the Reload button.">After a re-run, click Info › Reload in the notebook&#x27;s tab</li>
+              <li data-img="demos/update/step-3.webp" data-w="1600" data-h="900" data-ring="202,91,1199,711" data-zoom=""
+                data-alt="The notebook&#x27;s figure after Info › Reload: now 1979 to 2024 with a trend line.">After Reload, the notebook&#x27;s figure now runs to 2024</li>
+              <li data-img="demos/update/step-4.webp" data-w="1600" data-h="900" data-ring="799,327,746,421" data-zoom=""
+                data-alt="The Review figure update dialog: the figure saved in the deck on the left, the notebook&#x27;s new figure on the right.">Click Home › Update › The whole presentation to compare</li>
+              <li data-img="demos/update/step-5.webp" data-w="1600" data-h="900" data-ring="229,168,1142,668" data-zoom=""
+                data-alt="The slide now shows the chart to 2024 with the trend line.">Click Use new version to put the new figure on the slide</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-trace">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Trace any figure</h3>
+            <p>Someone asks how a figure was made, and the answer is spread over forty cells you wrote months ago.</p>
+            <p>Click <b>Trace</b> above any notebook figure. A new tab opens with only the notebook&rsquo;s cells behind that figure, in the order the cells run, and what each cell uses.</p>
+          </div>
+          <figure class="hp" data-demo="trace"
+            aria-label="Trace any figure, in 3 steps">
+            <div class="hp-frame" style="--ar:1600/1202;--ar-n:560/420">
+              <img class="hp-img" data-src="demos/trace/step-1.webp"
+                width="1600" height="1202" decoding="async"
+                alt="A notebook figure, a map of mean 500 hPa height, with a Trace button above the map.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 3</span>
+              <span class="hp-t">Click Trace above any figure in a notebook</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/trace/step-1.webp" data-w="1600" data-h="1202" data-ring="1251,51,120,54" data-zoom="1031,0,560,420"
+                data-alt="A notebook figure, a map of mean 500 hPa height, with a Trace button above the map.">Click Trace above any figure in a notebook</li>
+              <li data-img="demos/trace/step-2.webp" data-w="1600" data-h="1211" data-ring="18,164,1564,784" data-zoom=""
+                data-alt="The trace tab for the figure: five boxes in a column, from Imports and plotting style down to the figure.">After the click, a tab lists the cells behind the figure</li>
+              <li data-img="demos/trace/step-3.webp" data-w="1600" data-h="1241" data-ring="45,313,168,63" data-zoom=""
+                data-alt="The same tab further down: each cell behind the figure by name, with what each cell uses and a Show code switch.">Scroll down the trace tab; click Show code to read a cell</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-markdown">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Write in Markdown</h3>
+            <p>You already write notebook text in Markdown. Formatting slide text by hand, one bold word and one bullet at a time, is slow by comparison.</p>
+            <p>Click <b>Text &rsaquo; Markdown</b> to open a Markdown editor with a preview of the slide text. Type headings, bold and lists as in a notebook cell, then click Insert.</p>
+          </div>
+          <figure class="hp" data-demo="markdown"
+            aria-label="Write in Markdown, in 3 steps">
+            <div class="hp-frame" style="--ar:1600/910;--ar-n:751/427">
+              <img class="hp-img" data-src="demos/markdown/step-1.webp"
+                width="1600" height="910" decoding="async"
+                alt="The Markdown editor over a slide: a heading and a sentence in Markdown, with a preview beside the Markdown.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 3</span>
+              <span class="hp-t">On the Text tab, click Markdown and type the Markdown</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/markdown/step-1.webp" data-w="1600" data-h="910" data-ring="170,197,671,300" data-zoom="130,133,751,427"
+                data-alt="The Markdown editor over a slide: a heading and a sentence in Markdown, with a preview beside the Markdown.">On the Text tab, click Markdown and type the Markdown</li>
+              <li data-img="demos/markdown/step-2.webp" data-w="1600" data-h="910" data-ring="844,200,586,412" data-zoom="704,160,865,492"
+                data-alt="The preview pane showing the heading, the sentence with bold words, and a three-item list.">Start lines with - for a list; the preview shows the list</li>
+              <li data-img="demos/markdown/step-3.webp" data-w="1600" data-h="910" data-ring="228,163,830,213" data-zoom="188,11,910,518"
+                data-alt="The heading, the sentence and the list on the slide, above a bar chart.">Click Insert to put the text on the slide</li>
+            </ol>
+          </figure>
+        </article>
+      </section>
+      <!-- The parts for the other three doors. Each is the part for the
+           door with the same data-side; app.js syncHomeSide shows the one
+           pressed. -->
+      <section class="lp-part" data-side="folder" aria-labelledby="lp-h-folder" hidden>
+        <div class="lp-part-head">
+          <h2 class="lp-h2" id="lp-h-folder">For projects</h2>
+          <p class="lp-lede">One project keeps the talk, the write-up, the pictures and the references of a piece of work together, in folders. Every file of the project opens as a tab.</p>
+          <p class="lp-free">{free}</p>
+        </div>
+        <article class="lp-feat" id="lp-tree">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Every file of a project, together</h3>
+            <p>The talk, the report behind the talk and the pictures both use end up as loose files in different folders, and nobody knows which copy is the newest.</p>
+            <p>Click <b>Projects</b> on Home, then <b>New project</b>. Click <b>New</b> beside the project&rsquo;s files to add a presentation, logbook, starboard or .bib file; double-click a file to open the file as a tab.</p>
+          </div>
+          <figure class="hp" data-demo="tree"
+            aria-label="Every file of a project, together, in 3 steps">
+            <div class="hp-frame" style="--ar:1600/667;--ar-n:560/420">
+              <img class="hp-img" data-src="demos/tree/step-1.webp"
+                width="1600" height="667" decoding="async"
+                alt="Home with Projects chosen: the New project and Open a project buttons, and the Sea ice study project in the list.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 3</span>
+              <span class="hp-t">Click Projects on Home, then New project</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/tree/step-1.webp" data-w="1600" data-h="667" data-ring="6,210,227,82" data-zoom="0,41,560,420"
+                data-alt="Home with Projects chosen: the New project and Open a project buttons, and the Sea ice study project in the list.">Click Projects on Home, then New project</li>
+              <li data-img="demos/tree/step-2.webp" data-w="1280" data-h="960" data-ring="12,102,516,400" data-zoom="0,72,612,459"
+                data-alt="The Sea ice study project&#x27;s files beside the editor, in the folders images, notes and talks, with the New menu open: Presentation, Logbook, Starboard, References (.bib) and Text file.">Click New to add a presentation, logbook or starboard</li>
+              <li data-img="demos/tree/step-3.webp" data-w="1600" data-h="933" data-ring="2,547,498,55" data-zoom="0,358,576,432"
+                data-alt="Field notes, a logbook in the notes folder, open as a tab beside the Sea ice talk tab, with the logbook&#x27;s first page of headings and paragraphs.">Double-click Field notes to open the logbook as a tab</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-reuse">
+          <div class="lp-copy">
+            <h3 class="lp-h3">One picture shared by every file</h3>
+            <p>The same chart sits in the talk, the report and the poster. When the chart changes, you hunt down every copy and replace each copy by hand.</p>
+            <p>Click <b>Objects &rsaquo; Project image</b> (<b>Insert</b> in a logbook) to place a picture from the project&rsquo;s images folder. Double-click <b>All images</b> to see where each picture is used; <b>Refresh</b> updates every use.</p>
+          </div>
+          <figure class="hp" data-demo="reuse"
+            aria-label="One picture shared by every file, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/833;--ar-n:560/420">
+              <img class="hp-img" data-src="demos/reuse/step-1.webp"
+                width="1600" height="833" decoding="async"
+                alt="The Field notes logbook with the Insert tab open and the Project image button, beside the project&#x27;s files: three pictures in the images folder.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">On the Insert tab, click Project image</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/reuse/step-1.webp" data-w="1600" data-h="833" data-ring="908,93,100,97" data-zoom="678,0,560,420"
+                data-alt="The Field notes logbook with the Insert tab open and the Project image button, beside the project&#x27;s files: three pictures in the images folder.">On the Insert tab, click Project image</li>
+              <li data-img="demos/reuse/step-2.webp" data-w="1400" data-h="580" data-ring="758,120,360,334" data-zoom="658,77,560,420"
+                data-alt="A picture from the project Sea ice study: decade-means.png, extent-anomaly.png and september-extent.png, each with a Copy button.">Click september-extent.png among the project&#x27;s pictures</li>
+              <li data-img="demos/reuse/step-3.webp" data-w="1600" data-h="891" data-ring="742,382,221,103" data-zoom="572,224,560,420"
+                data-alt="All images: september-extent.png used in Sea ice talk, slide 2, and in Field notes, page 1, with each picture&#x27;s size, path and Refresh button.">Double-click All images to see where each picture is used</li>
+              <li data-img="demos/reuse/step-3.webp" data-w="1600" data-h="891" data-ring="1382,377,151,60" data-zoom="1040,197,560,420"
+                data-alt="The Refresh button beside september-extent.png in All images, which puts the newest copy of the picture file into every slide and page that uses the picture.">Click Refresh to update every use of september-extent.png</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-refs">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Citations and references across files</h3>
+            <p>The report says Figure 3, but the talk gained a slide and the chart is Figure 4 now. Citations typed by hand drift out of step the same way.</p>
+            <p>Double-click <b>references.bib</b> and click <b>Cite</b> beside a reference to cite the work on the slide. In a logbook, <b>References &rsaquo; Cross-reference</b> points at any numbered figure of the project, renumbered when slides move.</p>
+          </div>
+          <figure class="hp" data-demo="refs"
+            aria-label="Citations and references across files, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/737;--ar-n:732/549">
+              <img class="hp-img" data-src="demos/refs/step-1.webp"
+                width="1600" height="737" decoding="async"
+                alt="The references.bib page: the file&#x27;s BibTeX on the left and three references on the right, notz2016, serreze2015 and stroeve2012, each with a Cite button.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Double-click references.bib in the project&#x27;s files</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/refs/step-1.webp" data-w="1600" data-h="737" data-ring="893,188,653,449" data-zoom="854,138,732,549"
+                data-alt="The references.bib page: the file&#x27;s BibTeX on the left and three references on the right, notz2016, serreze2015 and stroeve2012, each with a Cite button.">Double-click references.bib in the project&#x27;s files</li>
+              <li data-img="demos/refs/step-2.webp" data-w="1504" data-h="872" data-ring="130,284,68,62" data-zoom="0,105,560,420"
+                data-alt="Slide 4 of Sea ice talk, What comes next, where the selected sentence about CO2 and September sea ice now ends in the citation [1].">Click Cite beside notz2016: the slide reads [1]</li>
+              <li data-img="demos/refs/step-3.webp" data-w="1400" data-h="1000" data-ring="44,812,776,92" data-zoom="4,358,856,642"
+                data-alt="Insert a reference in the Field notes logbook: the logbook&#x27;s sections, then the slides and the two numbered figures of Sea ice talk, Figure 1 labelled fig:extent.">Click References › Cross-reference, then Figure 1</li>
+              <li data-img="demos/refs/step-4.webp" data-w="1480" data-h="640" data-ring="264,308,304,56" data-zoom="136,126,560,420"
+                data-alt="A paragraph of Field notes ending See Figure 1 in Sea ice talk, a reference to the chart on slide 2 of the presentation.">See Figure 1 in Sea ice talk: renumbered if slides move</li>
+            </ol>
+          </figure>
+        </article>
+      </section>
+      <section class="lp-part" data-side="log" aria-labelledby="lp-h-log" hidden>
+        <div class="lp-part-head">
+          <h2 class="lp-h2" id="lp-h-log">For logbooks</h2>
+          <p class="lp-lede">Write the report beside the talk: running text on pages, with headings, footnotes, tables and citations, the way a word processor keeps a document. Word files open as logbooks.</p>
+          <p class="lp-free">{free}</p>
+        </div>
+        <article class="lp-feat" id="lp-pages">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Pages that fill as you write</h3>
+            <p>Slides are the wrong shape for a report: the words never run on, and every new paragraph needs a new box on a new slide.</p>
+            <p>Click <b>Logbooks</b> on Home, then <b>New logbook</b>, and type. Click <b>Title</b> or <b>Heading 1</b> on the <b>Home</b> tab for a heading; the words run on to the next page by themselves.</p>
+          </div>
+          <figure class="hp" data-demo="pages"
+            aria-label="Pages that fill as you write, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/667;--ar-n:560/420">
+              <img class="hp-img" data-src="demos/pages/step-1.webp"
+                width="1600" height="667" decoding="async"
+                alt="Home with Logbooks chosen: the New logbook, Open a Word file and Open/Import buttons above the list of logbooks.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Click Logbooks on Home, then New logbook</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/pages/step-1.webp" data-w="1600" data-h="667" data-ring="6,210,240,82" data-zoom="0,41,560,420"
+                data-alt="Home with Logbooks chosen: the New logbook, Open a Word file and Open/Import buttons above the list of logbooks.">Click Logbooks on Home, then New logbook</li>
+              <li data-img="demos/pages/step-2.webp" data-w="1600" data-h="661" data-ring="514,5,291,103" data-zoom="380,0,560,420"
+                data-alt="A new logbook called Field notes: a title, a subtitle, the heading Why September and a paragraph, under the Home tab&#x27;s styles Normal, Title, Heading 1 and Heading 2.">Click Title or Heading 1 on the Home tab, then type</li>
+              <li data-img="demos/pages/step-3.webp" data-w="1600" data-h="860" data-ring="548,271,492,302" data-zoom="508,208,572,429"
+                data-alt="A chart of September sea ice extent placed in the running text of the logbook, between a paragraph and the heading What drives the loss.">Paste a chart into the text: the words below move down</li>
+              <li data-img="demos/pages/step-4.webp" data-w="1600" data-h="856" data-ring="601,723,185,57" data-zoom="414,436,560,420"
+                data-alt="The foot of page 1, numbered 1, and the top of page 2 with the heading Next steps, beside the Pages list showing both pages.">Write past the foot of a page and the next page begins</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-notes">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Footnotes, tables and citations</h3>
+            <p>A write-up needs the parts of a paper: a source in a footnote, the numbers in a table and a reference list that keeps up with the text.</p>
+            <p>On the <b>References</b> tab, click <b>Insert footnote</b>, <b>Insert citation</b> or <b>Bibliography</b>; the citations come from the project&rsquo;s .bib file. On the <b>Insert</b> tab, click <b>Table in the text</b>.</p>
+          </div>
+          <figure class="hp" data-demo="notes"
+            aria-label="Footnotes, tables and citations, in 5 steps">
+            <div class="hp-frame" style="--ar:1600/693;--ar-n:560/420">
+              <img class="hp-img" data-src="demos/notes/step-1.webp"
+                width="1600" height="693" decoding="async"
+                alt="The Field notes logbook with the References tab open: the Insert footnote button, and footnote mark 1 after the year 1979 in the first paragraph.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 5</span>
+              <span class="hp-t">On the References tab, click Insert footnote and type</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/notes/step-1.webp" data-w="1600" data-h="693" data-ring="739,575,124,53" data-zoom="521,273,560,420"
+                data-alt="The Field notes logbook with the References tab open: the Insert footnote button, and footnote mark 1 after the year 1979 in the first paragraph.">On the References tab, click Insert footnote and type</li>
+              <li data-img="demos/notes/step-2.webp" data-w="1556" data-h="760" data-ring="176,588,782,56" data-zoom="137,115,860,645"
+                data-alt="The foot of page 1 of Field notes: a short rule, then footnote 1, NSIDC Sea Ice Index, version 4: the September monthly mean extent.">Scroll to the foot of the page to read footnote 1</li>
+              <li data-img="demos/notes/step-3.webp" data-w="1600" data-h="878" data-ring="499,457,956,214" data-zoom="459,101,1036,777"
+                data-alt="A table of five rows and three columns in the running text: decade, mean September extent and lowest year, for the 1980s to the 2010s.">On the Insert tab, pick 5 by 3 in Table in the text</li>
+              <li data-img="demos/notes/step-4.webp" data-w="1520" data-h="1200" data-ring="934,933,536,227" data-zoom="894,738,616,462"
+                data-alt="The Citations pane beside the logbook listing the project&#x27;s references.bib: Stroeve et al. (2012), Notz and Stroeve (2016), Serreze and Stroeve (2015), each with a Cite button.">Click References › Insert citation, then Cite</li>
+              <li data-img="demos/notes/step-5.webp" data-w="1600" data-h="878" data-ring="488,700,915,151" data-zoom="450,134,992,744"
+                data-alt="Page 2 of Field notes ending in a References heading and one numbered entry, Stroeve et al. (2012), the work cited in the text.">Click References › Bibliography to list the works cited</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-docx">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Word files in and out</h3>
+            <p>A colleague sends a Word file with comments and tracked changes and expects one back. Copying the text out loses the footnotes, the table and the comments.</p>
+            <p>Click <b>Logbooks</b> on Home, then <b>Open a Word file</b>: the styles, footnotes, tables, comments and tracked changes come in. Click <b>File &rsaquo; Word (.docx)</b> to send the logbook back.</p>
+          </div>
+          <figure class="hp" data-demo="docx"
+            aria-label="Word files in and out, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/667;--ar-n:560/420">
+              <img class="hp-img" data-src="demos/docx/step-1.webp"
+                width="1600" height="667" decoding="async"
+                alt="Home with Logbooks chosen: the New logbook, Open a Word file and Open/Import buttons above the list of logbooks.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Click Logbooks on Home, then Open a Word file</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/docx/step-1.webp" data-w="1600" data-h="667" data-ring="234,210,275,82" data-zoom="92,41,560,420"
+                data-alt="Home with Logbooks chosen: the New logbook, Open a Word file and Open/Import buttons above the list of logbooks.">Click Logbooks on Home, then Open a Word file</li>
+              <li data-img="demos/docx/step-2.webp" data-w="1600" data-h="1060" data-ring="201,691,1197,355" data-zoom="162,103,1276,957"
+                data-alt="The Word file opened as a logbook: the title Melt season report, a heading, a sentence with footnote 1, and a table of September sea ice extent by decade.">Pick Melt season report.docx to open the file as a logbook</li>
+              <li data-img="demos/docx/step-3.webp" data-w="1600" data-h="690" data-ring="1140,346,420,140" data-zoom="1040,206,560,420"
+                data-alt="The Comments pane beside the logbook, holding Sam&#x27;s comment from the Word file on the words the last fifteen years, which are highlighted on the page under the comment mark.">Click the comment mark to read Sam&#x27;s comment</li>
+              <li data-img="demos/docx/step-4.webp" data-w="1280" data-h="660" data-ring="660,188,190,72" data-zoom="475,14,560,420"
+                data-alt="The File menu of the logbook, with Word (.docx) under Export beside PDF / print, Open a Word file and Standalone HTML.">Click File › Word (.docx) to save the logbook for Word</li>
+            </ol>
+          </figure>
+        </article>
+      </section>
+      <section class="lp-part" data-side="star" aria-labelledby="lp-h-star" hidden>
+        <div class="lp-part-head">
+          <h2 class="lp-h2" id="lp-h-star">For starboards</h2>
+          <p class="lp-lede">Map out ideas on one endless board: notes, pictures and charts placed anywhere, then presented as a talk that pans and zooms across the board.</p>
+          <p class="lp-free">{free}</p>
+        </div>
+        <article class="lp-feat" id="lp-board">
+          <div class="lp-copy">
+            <h3 class="lp-h3">An endless board for ideas</h3>
+            <p>A slide runs out of room as soon as the ideas start to connect, and a photo of a whiteboard cannot be edited afterwards.</p>
+            <p>Click <b>Starboards</b> on Home, then <b>New starboard</b>, and place notes anywhere. On the <b>Home</b> tab, click <b>See everything</b> to zoom out, or <b>Starting point</b> to go back.</p>
+          </div>
+          <figure class="hp" data-demo="board"
+            aria-label="An endless board for ideas, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/667;--ar-n:560/420">
+              <img class="hp-img" data-src="demos/board/step-1.webp"
+                width="1600" height="667" decoding="async"
+                alt="Home with Starboards chosen: the New starboard and Open/Import buttons above the list of starboards.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Click Starboards on Home, then New starboard</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/board/step-1.webp" data-w="1600" data-h="667" data-ring="6,210,253,82" data-zoom="0,41,560,420"
+                data-alt="Home with Starboards chosen: the New starboard and Open/Import buttons above the list of starboards.">Click Starboards on Home, then New starboard</li>
+              <li data-img="demos/board/step-2.webp" data-w="1600" data-h="941" data-ring="415,28,92,74" data-zoom="181,0,560,420"
+                data-alt="The Ideas board starboard zoomed out: a chart, coloured notes and a reading list, with the starting star between the chart and the notes.">On the Home tab, click See everything to zoom out</li>
+              <li data-img="demos/board/step-3.webp" data-w="1600" data-h="838" data-ring="405,179,919,395" data-zoom="364,1,1000,750"
+                data-alt="The same board zoomed in on four coloured notes about why September sea ice is shrinking, beside the chart of the difference from the 1981 to 2010 mean.">Scroll to move across the board; Ctrl+scroll zooms in</li>
+              <li data-img="demos/board/step-4.webp" data-w="1600" data-h="941" data-ring="245,28,92,74" data-zoom="11,0,560,420"
+                data-alt="The board back at the starting point: the question Why is September ice shrinking?, the chart and the notes, with the star in the middle of the view.">Click Starting point to go back to where the board opens</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-show">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Present the board itself</h3>
+            <p>Turning a mind map into slides means cutting the map into pieces, and the audience never sees how the pieces connect.</p>
+            <p>Go to the part to show first and click <b>Home &rsaquo; Set starting point</b>. Click <b>Present</b>: the show opens on that view, and Ctrl+scroll zooms out over the whole board.</p>
+          </div>
+          <figure class="hp" data-demo="show"
+            aria-label="Present the board itself, in 3 steps">
+            <div class="hp-frame" style="--ar:1600/941;--ar-n:560/420">
+              <img class="hp-img" data-src="demos/show/step-1.webp"
+                width="1600" height="941" decoding="async"
+                alt="The board zoomed in on the four coloured notes, with the starting star now in the middle of the notes and the Set starting point button on the Home tab.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 3</span>
+              <span class="hp-t">Go to the four notes, then click Set starting point</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/show/step-1.webp" data-w="1600" data-h="941" data-ring="330,28,92,74" data-zoom="96,0,560,420"
+                data-alt="The board zoomed in on the four coloured notes, with the starting star now in the middle of the notes and the Set starting point button on the Home tab.">Go to the four notes, then click Set starting point</li>
+              <li data-img="demos/show/step-2.webp" data-w="1600" data-h="982" data-ring="333,280,1037,444" data-zoom="301,89,1100,825"
+                data-alt="The starboard presented full screen, opening on the four coloured notes: warmer summers, thinner ice, open water and the first ice-free September.">Click Present: the show opens on the starting point</li>
+              <li data-img="demos/show/step-3.webp" data-w="1600" data-h="982" data-ring="" data-zoom=""
+                data-alt="The same show zoomed out: the question, the chart, the four notes and the notes for next steps, the whole board on one screen.">Scroll with Ctrl held to zoom out over the whole board</li>
+            </ol>
+          </figure>
+        </article>
+      </section>
+      <section class="lp-part" data-side="notes" aria-labelledby="lp-h-notes" hidden>
+        <div class="lp-part-head">
+          <h2 class="lp-h2" id="lp-h-notes">For notes</h2>
+          <p class="lp-lede">Keep notes and checklists beside the work the notes are for, and put a note in a presentation or a logbook with one press.</p>
+          <p class="lp-free">{free}</p>
+        </div>
+        <article class="lp-feat" id="lp-jot">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Notes and checklists on one page</h3>
+            <p>Ideas for a talk end up in a phone, an email and three text files, and none of those is open when the slides are being made.</p>
+            <p>Click <b>Notes</b> on Home, then <b>New notes page</b>, and <b>Take a note</b>. Colour, label and pin notes, tick off checklists, add pictures, drawings and reminders, and bring in your notes from Google Keep.</p>
+          </div>
+          <figure class="hp" data-demo="jot"
+            aria-label="Notes and checklists on one page, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/942;--ar-n:760/570">
+              <img class="hp-img" data-src="demos/jot/step-1.webp"
+                width="1600" height="942" decoding="async"
+                alt="Home with Notes chosen: the New notes page, Import from Google Keep and Open/Import buttons above the list of notes pages.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Click Notes on Home, then New notes page</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/jot/step-1.webp" data-w="1600" data-h="942" data-ring="6,527,267,82" data-zoom="0,283,760,570"
+                data-alt="Home with Notes chosen: the New notes page, Import from Google Keep and Open/Import buttons above the list of notes pages.">Click Notes on Home, then New notes page</li>
+              <li data-img="demos/jot/step-2.webp" data-w="1600" data-h="942" data-ring="411,283,1049,354" data-zoom="381,44,1109,832"
+                data-alt="The Sea ice notes page with a new note being typed at the top, and the other notes in colours under the new note.">Click Take a note and type</li>
+              <li data-img="demos/jot/step-3.webp" data-w="1600" data-h="942" data-ring="231,461,432,203" data-zoom="67,278,760,570"
+                data-alt="The note Opening line open over the page, with the Colour menu under the note showing twelve colours.">Click Colour to sort notes by colour</li>
+              <li data-img="demos/jot/step-4.webp" data-w="1600" data-h="942" data-ring="325,200,514,72" data-zoom="202,0,760,570"
+                data-alt="The notes page searched for september: three notes match, with chips under the search field for checklists, reminders, labels and colours.">Search notes by word, label or colour</li>
+            </ol>
+          </figure>
+        </article>
+        <article class="lp-feat" id="lp-notein">
+          <div class="lp-copy">
+            <h3 class="lp-h3">Notes in slides and logbooks</h3>
+            <p>A note copied into a slide is out of date from the day the note changes.</p>
+            <p>Click <b>Objects &rsaquo; From notes</b>. <b>Paste in</b> puts a copy on the slide; <b>Link in</b> keeps the note linked, so the slide changes with the note. Logbooks have both buttons too.</p>
+          </div>
+          <figure class="hp" data-demo="notein"
+            aria-label="Notes in slides and logbooks, in 4 steps">
+            <div class="hp-frame" style="--ar:1600/942;--ar-n:760/570">
+              <img class="hp-img" data-src="demos/notein/step-1.webp"
+                width="1600" height="942" decoding="async"
+                alt="The Sea ice talk with the Notes pane beside the slide: each note has a Paste in and a Link in button.">
+              <span class="hp-ring" aria-hidden="true" hidden></span>
+            </div>
+            <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
+              <span class="hp-t">Objects tab: click From notes</span></figcaption>
+            <div class="hp-bar">
+              <button class="hp-b hp-back" type="button"
+                ><i data-ic="prev"></i> Back</button>
+              <button class="hp-b hp-play" type="button"
+                ><span class="hp-on" hidden><i data-ic="pause"></i> Pause</span
+                ><span class="hp-off"><i data-ic="play"></i> Play</span></button>
+              <button class="hp-b hp-next" type="button"
+                >Next <i data-ic="next"></i></button>
+            </div>
+            <span class="hp-say" aria-live="polite"></span>
+            <ol class="hp-steps" hidden>
+              <li data-img="demos/notein/step-1.webp" data-w="1600" data-h="942" data-ring="215,92,112,99" data-zoom="0,0,760,570"
+                data-alt="The Sea ice talk with the Notes pane beside the slide: each note has a Paste in and a Link in button.">Objects tab: click From notes</li>
+              <li data-img="demos/notein/step-2.webp" data-w="1600" data-h="942" data-ring="1300,677,242,50" data-zoom="840,372,760,570"
+                data-alt="The note Opening line on the slide in a pale yellow box, and the Link in button pressed under the same note in the Notes pane.">Click Link in under the note</li>
+              <li data-img="demos/notein/step-3.webp" data-w="1600" data-h="942" data-ring="212,76,1149,389" data-zoom="182,0,1209,907"
+                data-alt="The note Opening line open over the slide, with new words typed in the note.">Double-click the note on the slide and type</li>
+              <li data-img="demos/notein/step-4.webp" data-w="1600" data-h="942" data-ring="309,392,383,91" data-zoom="120,152,760,570"
+                data-alt="The slide and the Notes pane both showing the new words of the note Opening line.">The slide changes with the note</li>
+            </ol>
+          </figure>
+        </article>
+      </section>
+      <section class="lp-more" aria-labelledby="lp-h-more">
+        <h2 class="lp-h2" id="lp-h-more">And much more</h2>
+        <ul class="lp-list">
+          <li><b>Linked copies</b> copies of an object that keep the same look, the same place on every slide, or both: Object &rsaquo; Add linked copy</li>
+          <li><b>Sections</b> Home &rsaquo; Split by size divides one long talk into sections</li>
+          <li><b>Equations</b> LaTeX in any text box, or Text &rsaquo; Equation</li>
+          <li><b>Citations</b> journal articles, books and web pages, filled in from a DOI, in APA, Nature or IEEE style: References &rsaquo; Insert citation</li>
+          <li><b>Presenter view</b> notes, the next slide, and Running late to skip optional slides: Present &rsaquo; Presenter view</li>
+          <li><b>Posters</b> layouts up to A0: Design &rsaquo; Page size</li>
+          <li><b>.pptx</b> opens .pptx files, and the File menu saves one</li>
+          <li><b>Export</b> to PDF or to a web page, from the File menu</li>
+          <li><b>File size</b> what a file weighs, each picture saved once, and Make pictures smaller: Save &#9662; &rsaquo; File size</li>
+          <li><b>Works offline</b> after the first visit</li>
+          <li><b>Installs as an app</b> with Install app at the top of this page</li>
+        </ul>
+      </section>
+      <footer class="lp-foot">
+        <span class="lp-mark lp-mark-sm">junoview<span class="lp-dot"
+          >.</span></span>
+        <span class="lp-foot-tag">A new way to present ideas.</span>
+        <a href="{kofi}" target="_blank" rel="noopener">Support
+          &#9829;</a>
+      </footer>
+    </div>

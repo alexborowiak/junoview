@@ -1,0 +1,55 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "Click Objects › Image and pick the chart's file",
+  "alt": "A chart picture selected on a slide after Objects › Image; the Object tab above the chart says From sea-ice-september.png.",
+  "ring": [
+   6,
+   47,
+   237,
+   67
+  ],
+  "zoom": [
+   0,
+   0,
+   560,
+   343
+  ]
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "Redraw the chart and save the chart over the same file",
+  "alt": "The file sea-ice-september.png, saved again with data to 2024 and a trend line.",
+  "ring": null,
+  "zoom": null
+ },
+ {
+  "img": "step-1.webp",
+  "caption": "Select the picture, then click Object › Refresh from file",
+  "alt": "The Object tab's Refresh from file button, under the From sea-ice-september.png label.",
+  "ring": [
+   6,
+   101,
+   237,
+   64
+  ],
+  "zoom": [
+   0,
+   0,
+   560,
+   343
+  ]
+ },
+ {
+  "img": "step-4.webp",
+  "caption": "After Refresh from file: the new chart, same place and size",
+  "alt": "The slide's chart now runs to 2024 and has the trend line.",
+  "ring": [
+   231,
+   363,
+   1178,
+   526
+  ],
+  "zoom": null
+ }
+]

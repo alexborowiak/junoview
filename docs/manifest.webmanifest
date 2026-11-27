@@ -1,0 +1,18 @@
+{
+  "background_color": "#15130f",
+  "description": "A new way to present ideas: a free presentation editor for people who work with data \u2014 git-style version history, layers, code boxes and figures from your Jupyter notebooks. No sign-up.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "name": "Junoview",
+  "scope": "./",
+  "short_name": "Junoview",
+  "start_url": "./",
+  "theme_color": "#15130f"
+}

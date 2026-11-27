@@ -1,0 +1,130 @@
+"""The animation surface: tabs, panel and names.
+
+These pin the shape of the Animation tab and its panel. What it does was
+driven in a browser.
+
+The animation options are in the Animation tab, adding an appear animation
+takes few clicks, there is no pop-up in the Animation tab, and the "Click
+things in order" options sit after a divider on the ribbon. The reading
+order is named plainly.
+"""
+
+from __future__ import annotations
+
+import re
+
+
+def test_an_entrance_is_the_animation_tabs_job(out):
+    """The Object tab has no copy of the effect buttons or the by-bullet
+    trio: a selection is animated from the Animation tab. The Object tab is
+    the more crowded of the two, and a second copy would crowd it further,
+    for example hiding the text size."""
+    assert 'class="rbn-grp rbn-fx" data-tab="object"' not in out
+    for cid in ("none", "appear", "fade", "rise", "zoom"):
+        assert f'id="fmt-fx-{cid}"' not in out, cid
+    for gone in ("var OBJ_FX=", "var OBJ_BY=", "#fmt-fx-none #fmt-fx-appear",
+                 'id="tx-run-by"', 'id="fmt-by-all"'):
+        assert gone not in out, gone
+    # what animRibbonSync is left holding is the Animation tab's own
+    assert ("      if(typeof galSync==='function'&&$('#anim-strip')) galSync();") in out
+    # the gallery and the timing group are untouched
+    assert 'id="anim-strip"' in out and 'id="anim-by-all"' in out
+    # Source and Picture stay on Object. Typography is a focused Style tab.
+    # Clones share while a clone is selected
+    assert len(re.findall(
+        r'class="rbn-grp[^\"]*" data-tab="object"', out
+    )) == 10  # includes Shape and a compact contextual Flip book section
+    assert 'class="rbn-grp rbn-fontgrp" data-tab="style"' in out
+    assert 'class="rbn-grp rbn-paragrp" data-tab="style"' in out
+
+
+def test_setting_the_order_happens_in_the_panel(out):
+    """The pointing mode's controls are not on a bar across the top of the
+    window or on the ribbon. Arming the mode opens the Animation panel, and
+    cfgSeq draws the count, the chooser and the three verbs there, where
+    there is room for all of them."""
+    assert 'id="seqbar"' not in out
+    assert 'class="rbn-grp rbn-seq"' not in out
+    for gone in ("seq-what", "seq-fx", "seq-btns"):
+        assert f'id="{gone}"' not in out, gone
+    assert "    if(on&&typeof animPaneOpen==='function') animPaneOpen();" in out
+    assert "    if(typeof animCfgSync==='function') animCfgSync();" in out
+    assert "if(typeof syncRibbonGroups==='function') syncRibbonGroups();" in out
+    # arming lands you on the tab the door is on
+    assert "if(typeof setTab==='function') setTab('animation');" in out
+    # the same three verbs, the same keys on the same chooser
+    assert "  function cfgSeq(host){" in out
+    assert "    u.addEventListener('click',function(){seqUndoOne();});" in out
+    assert "    d.addEventListener('click',function(){seqEnd(true);});" in out
+    assert "    c.addEventListener('click',function(){seqEnd(false);});" in out
+    # a plain name for the button: a verb, not a sentence
+    # ...then "Quick animate" for the pointing mode
+    assert re.search(r"Quick\s+animate</button>", out)
+    assert "Set order</button>" not in out
+    assert "things in order</button>" not in out
+
+
+def test_the_order_you_point_is_the_order_of_the_slide(out):
+    """Builds and the reading order are one order. Finish writes the clicked
+    sequence as `rord` too, so figure numbers, One by one and the outline
+    follow the same order, and with None it writes only the order, which is
+    how you number things without animating them. The panel keeps its
+    arrows for a nudge and says what it is."""
+    assert "var hitList=seqArm.hits.slice();" in out
+    assert "if(ro.length) s.rord=ro;" in out
+    # the ribbon door for the panel is gone; the pane and the
+    # right-click keep theirs, under a name that says what it is
+    assert 'id="anim-order"' not in out
+    assert "menuHead(p,'order on this slide');" in out
+    assert "Quick animate on the Animation tab sets it as you click things " in out
+    assert "?'Set by you \\u2014 anything added later comes last'" in out
+
+
+def test_the_timeline_has_a_door_on_the_animation_tab(out):
+    """The Layers pane is the timeline, and the Animation tab has a button
+    for it. Two buttons, one pane: this one drives Home's."""
+    assert 'id="anim-layers"' in out
+    assert "var ob=$('#objects-btn'); if(ob) ob.click();});" in out
+
+
+def test_the_names_say_what_the_buttons_do(out):
+    """The names say what the buttons do. One per click and All on one click
+    say what happens to the whole slide; Animation order names the pane that
+    lists the sequence; Quick animate names the pointing mode; the Effect
+    label says when it is waiting."""
+    assert "One per click</button>" in out
+    # the other two are short and the group is named for whose builds they
+    # are
+    assert "All together</button>" in out
+    assert "Remove all</button>" in out
+    assert "Animation panel</button>" in out
+    assert '<div class="selpane-h"><span>Animation</span>' in out
+    assert ">Whole slide</span>" in out
+    for gone in ("One by one</button>", "All at once</button>",
+                 "Set order</button>", "Animations</button>"):
+        assert gone not in out, gone
+
+
+def test_the_layers_pane_has_a_small_organising_strip(out):
+    """The two view tools keep words; the common Layers verbs are five
+    titled icons rather than five full-width menu rows. More contains only
+    the less frequent reuse and inspection actions. A handle down the left
+    edge resizes the pane, because a docked pane grows to the left and the
+    native corner grip is invisible."""
+    assert "function openSpActions(btn,acts){" in out
+    assert "quickTool('frame','New folder'" in out
+    assert "quickTool('copy','Duplicate'" in out
+    assert "act(bic('swap')+' Match \u25be'" in out
+    assert "tool(bic('menu')+' More ▾'" in out
+    assert ".sp-quick-b{width:29px;height:27px;" in out
+    assert "tool3(" not in out and "var dp2=" not in out
+    assert "grip.className='selpane-grip'" in out
+    assert ".selpane-grip{position:absolute;left:0;top:0;bottom:0;width:7px;" in out
+    assert ".deck{--pane-w:272px;}" in out
+
+
+def test_the_order_panel_opens_on_the_right(out):
+    """.sh-menu's left:0 must not win the over-constrained box, which would
+    open the panel on the left over the slide. Pop-ups belong on the right,
+    over nothing."""
+    assert ".rd-order{position:fixed;left:auto;right:16px;top:110px;" in out

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The title leads with what the tool does and not the product name,
+     because searching "junoview" collides with an unrelated product. The
+     description names what sets it apart: a presentation tool for people
+     who work with data. The same words are on the preview card, the
+     install manifest, Help and the package
+     (tests/test_one_pitch_everywhere.py). -->
+<title>Junoview</title>
+<meta name="description" content="A free presentation editor for people who
+ work with data: git-style version history, layers, code boxes and figures
+ from your Jupyter notebooks. No sign-up.">
+<meta name="keywords" content="presentation editor, presentations for data
+ scientists, jupyter notebook to slides, jupyter presentation, code slides,
+ version history, conference poster, pptx, matplotlib, reproducible
+ research">
+<link rel="canonical" href="https://junoview.com/">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15130f">
+<meta property="og:title" content="Junoview &mdash; a new way to present
+ ideas">
+<meta property="og:description" content="A free presentation editor for
+ people who work with data: git-style version history, layers, code boxes
+ and figures from your Jupyter notebooks. No sign-up.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://junoview.com/">
+<meta property="og:site_name" content="Junoview">
+<!-- The picture Reddit, Slack, X and LinkedIn show for a shared link;
+     without it a post is a bare line of text. Absolute, because a
+     crawler reads it with no page to resolve against. build_web copies
+     the file from the repo root (tools/social_card.py draws it). -->
+<meta property="og:image" content="https://junoview.com/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="junoview. A new way to present
+ ideas. From notebooks to something worth looking at. A free presentation
+ editor for people who work with data.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Junoview &mdash; a new way to present
+ ideas">
+<meta name="twitter:description" content="A free presentation editor for
+ people who work with data: git-style version history, layers, code boxes
+ and figures from your Jupyter notebooks. No sign-up.">
+<!-- Visit counts for junoview.com (Cloudflare Web Analytics). Only the web
+     build reads this head, so a local app or an exported file never
+     carries it. A module script is deferred, so it never holds up the
+     page; sw.js passes the host straight through, and offline it just
+     fails quietly. -->
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "962cc68bf5484c128e62126ca3555140"}'></script><!-- End Cloudflare Web Analytics -->
+</head>
+</html>

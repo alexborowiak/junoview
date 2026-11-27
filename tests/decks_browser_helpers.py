@@ -1,0 +1,300 @@
+"""Shared pieces for the multi-presentation browser suites.
+
+These suites use the features the way a person would: a library of
+thirty-odd presentations opened from a file, a real mouse (moves, presses,
+drags, never a synthetic DragEvent), the keyboard, narrow windows. Opt-in
+like every browser suite here (JUNOVIEW_BROWSER_TESTS=1); through
+tests/pwshim where Playwright is not installed.
+"""
+
+from __future__ import annotations
+
+import functools
+import http.server
+import json
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# File control hides each file's size, storage and editing until Show details
+# is pressed; the suites that work those controls start with the details
+# shown (tests/test_projects_in_a_browser.py checks the default)
+INIT = ("try{localStorage.setItem('plotline-tour','1');"
+        "localStorage.setItem('plotline-tour-editor','1');localStorage.setItem('jv-mini-pin','1');"
+        "localStorage.setItem('junoview:fdp-details','1');}catch(e){}")
+INIT_LIGHT = INIT.replace("}catch", "localStorage.setItem('plotline-theme',"
+                                    "'light');}catch")
+
+FOLDERS = ["Teaching"] * 10 + ["Conferences"] * 6 + ["Lab meetings"] * 8 \
+    + [""] * 6
+NAMES = [f"Week {i} lecture" for i in range(1, 11)] + [
+    "EGU poster talk", "AGU 2026", "Seminar: ocean heat", "Viva practice",
+    "Keynote draft", "Workshop intro"] + [
+    f"Lab meeting {i}" for i in range(1, 9)] + [
+    "Methods", "Results", "Discussion", "Backup slides", "Scratch",
+    "Thesis defence"]
+
+
+class _Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):   # noqa: D401 -- keep pytest output clean
+        pass
+
+
+def serve(directory: Path):
+    """A static server for a web build; (url, shutdown)."""
+    handler = functools.partial(_Quiet, directory=str(directory))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return (f"http://127.0.0.1:{server.server_address[1]}/",
+            server.shutdown)
+
+
+def deck(name: str, n: int, folder: str = "") -> dict:
+    slides = [{"layout": "blank", "panes": [], "annots": [
+        {"k": "text", "x": 8, "y": 28, "w": 84, "h": 16, "text": name,
+         "size": 6.4},
+        {"k": "text", "x": 8, "y": 52, "w": 84, "h": 8,
+         "text": f"Slide {i + 1} of {n}", "size": 3.4}]}
+        for i in range(n)]
+    d: dict = {"name": name, "slides": slides}
+    if folder:
+        d["folder"] = folder
+    return d
+
+
+def library_file(path: Path, extra: list | None = None) -> Path:
+    """Thirty presentations in three folders and six loose, and one long
+    deck of twelve sections ("Course overview"), in one file opened the way a
+    person opens one. `extra`: more records, after them."""
+    decks = [deck(n, 3 + (i % 6), FOLDERS[i]) for i, n in enumerate(NAMES)]
+    long_deck = deck("Course overview", 24, "Teaching")
+    topics = ["Heat", "Salinity", "Currents", "Ice", "Models", "Data",
+              "Error", "Trends", "Extremes", "Policy", "Outlook", "Summary"]
+    for i, s in enumerate(long_deck["slides"]):
+        s["sec"] = f"s{i // 2}"
+    long_deck["sections"] = {f"s{k}": {"name": f"Topic {k + 1}: {t}"}
+                             for k, t in enumerate(topics)}
+    decks.append(long_deck)
+    decks.extend(extra or [])
+    path.write_text(json.dumps({"junoview": 1, "presentations": decks}),
+                    encoding="utf-8")
+    return path
+
+
+def launch(pw):
+    for kw in ({"channel": "chromium"}, {}):
+        try:
+            return pw.chromium.launch(**kw)
+        except Exception:           # noqa: BLE001 -- try the next one
+            continue
+    return None
+
+
+def open_page(browser, url: str, light: bool = False, w: int = 1366,
+              h: int = 768):
+    ctx = browser.new_context(viewport={"width": w, "height": h},
+                              accept_downloads=True)
+    ctx.add_init_script(INIT_LIGHT if light else INIT)
+    page = ctx.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(url)
+    page.wait_for_function("window.SemApp && SemApp.deckLoad", timeout=60000)
+    page.evaluate("SemApp.deckLoad()")
+    page.wait_for_function("typeof SemApp.deckState==='function'",
+                           timeout=60000)
+    time.sleep(0.8)
+    return ctx, page, errors
+
+
+def import_library(page, path: Path) -> None:
+    """Open the library file through the deck file door, as File > Open
+    a .junoview... does."""
+    with page.expect_file_chooser() as fc:
+        page.evaluate("document.getElementById('deckfile').click()")
+    fc.value.set_files(str(path))
+    page.wait_for_function("SemApp.deckNames().length>=31", timeout=30000)
+    time.sleep(1.5)
+
+
+def answer_new_project(page) -> None:
+    """A file in no project put in one (+ Add, Make it a new presentation in
+    the project): the project is named, and its folder made where the folder
+    picker says. Here that is the page's own private file system, whose
+    directories are the handles a picker gives; a headless browser cannot
+    answer a real one."""
+    page.evaluate("window.showDirectoryPicker="
+                  "()=>navigator.storage.getDirectory()")
+    page.wait_for_function("""()=>!document.getElementById('ask-dlg').hidden
+      &&document.getElementById('ask-t').textContent==='New project'""",
+                           timeout=5000)
+    page.keyboard.press("Enter")
+    page.wait_for_function("!!SemApp.projOn()", timeout=10000)
+
+
+def answer_name(page, name: str | None = None) -> None:
+    """A file made in a project asks its name: `name`, or the one offered."""
+    page.wait_for_function("""()=>!document.getElementById('ask-dlg').hidden
+      &&document.getElementById('ask-t').textContent.startsWith('Rename')""",
+                           timeout=5000)
+    if name is not None:
+        page.fill("#ask-in", name)
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.getElementById('ask-dlg').hidden",
+                           timeout=5000)
+
+
+def open_from_file_control(page, deck: str | None = None) -> str:
+    """A project opens with nothing open, on File control. A test that
+    starts from a file opens it from its row there, as a person does; by
+    default the presentation loaded under the page. Returns its name."""
+    page.wait_for_function("!!document.getElementById('deck-folder')"
+                           "&&SemApp.projPage&&SemApp.projPage()==='empty'",
+                           timeout=15000)
+    if deck is None:
+        deck = page.evaluate("SemApp.deckState().name")
+    click(page, f'#deck-folder .fdp-row[data-deck="{deck}"] .ct-go')
+    page.wait_for_function("SemApp.projPage()===''"
+                           "&&!document.getElementById('deck-folder')",
+                           timeout=15000)
+    time.sleep(0.5)
+    return deck
+
+
+def center(page, sel: str, idx: int = 0, text: str | None = None):
+    """The middle of the idx-th element matching sel (and holding text),
+    scrolled into view first; None when there is none."""
+    return page.evaluate("""([sel,idx,text]) => {
+      let els=[...document.querySelectorAll(sel)];
+      if(text!==null) els=els.filter(e=>e.textContent.indexOf(text)>=0);
+      const e=els[idx]; if(!e) return null;
+      e.scrollIntoView({block:'nearest',inline:'nearest'});
+      const r=e.getBoundingClientRect();
+      return [r.left+r.width/2, r.top+r.height/2, r.width, r.height];}""",
+                         [sel, idx, text])
+
+
+def click(page, sel: str, idx: int = 0, text: str | None = None,
+          button: str = "left") -> None:
+    """A real click: the pointer moves there, then presses."""
+    c = center(page, sel, idx, text)
+    assert c, f"nothing at {sel} {text!r}"
+    page.mouse.move(c[0], c[1], steps=4)
+    time.sleep(0.1)
+    page.mouse.click(c[0], c[1], button=button)
+    time.sleep(0.45)
+
+
+def ribbon_click(page, sel: str) -> None:
+    """A ribbon control clicked the way a person reaches it: on the row, or,
+    where the window has folded its group into a single control (Home's
+    Sections at 1366, rbn-foldfirst), through that control first. A plain
+    click() on a folded control finds a 0x0 box and presses (0, 0). A
+    control on a tab not on screen (a notes page's ribbon is in tabs) is
+    reached by its tab first."""
+    tab = page.evaluate("""(sel) => {const e=document.querySelector(sel);
+      const g=e&&e.closest('#edit-tools .rbn-grp[data-tab]');
+      if(!g||e.getClientRects().length) return null;
+      const t=document.querySelector('#rbn-tabs .rbn-tab[data-tab="'
+        +g.dataset.tab+'"]');
+      return t&&t.getClientRects().length&&t.getAttribute('aria-selected')
+        !=='true'?'#'+t.id:null;}""", sel)
+    if tab:
+        click(page, tab)
+        time.sleep(.3)
+    door = page.evaluate("""(sel) => {const e=document.querySelector(sel);
+      if(!e||e.getClientRects().length) return null;
+      const g=e.closest('.rbn-grp.rbn-folded');
+      return g?'.'+[...g.classList].find(c=>c!=='rbn-grp'
+        &&document.querySelectorAll('.rbn-grp.'+c).length===1):null;}""",
+                         sel)
+    if door:
+        click(page, f"{door} .rbn-foldbtn")
+        page.wait_for_function(
+            "(s) => document.querySelector(s).getClientRects().length>0",
+            arg=sel, timeout=5000)
+    click(page, sel)
+
+
+def drag(page, a, b, steps: int = 14, release: bool = True) -> None:
+    """A real drag: press, move in steps, let go."""
+    page.mouse.move(a[0], a[1], steps=3)
+    page.mouse.down()
+    time.sleep(0.08)
+    for k in range(1, steps + 1):
+        page.mouse.move(a[0] + (b[0] - a[0]) * k / steps,
+                        a[1] + (b[1] - a[1]) * k / steps)
+        time.sleep(0.025)
+    if release:
+        page.mouse.up()
+    time.sleep(0.5)
+
+
+def open_link_picker(page) -> None:
+    """Contents, then its Link a presentation in: the picker of
+    presentations to link in as parts. Contents keeps its own link picker."""
+    # (File control already up stays up: the press would shut it)
+    page.evaluate("document.getElementById('deck-folder')"
+                  "||document.getElementById('film-contents').click()")
+    # in a binder the Contents is File control, whose Open brings one in
+    page.wait_for_function("!!(document.getElementById('prt-add')"
+                           "||document.getElementById('fc-open'))",
+                           timeout=8000)
+    page.evaluate("(document.getElementById('prt-add')"
+                  "||document.getElementById('fc-open')).click()")
+    time.sleep(0.4)
+
+
+def make_talk(page, talk: str = "Thesis defence",
+              parts: tuple = ("Methods", "Results", "Discussion")) -> None:
+    """A talk of parts, made the way a person makes one: the sheet bar's Add,
+    "Link a presentation in", and a row of the picker for each. In the
+    library: the talk's own slides 0-7, Methods 8-10, Results 11-14,
+    Discussion 15-19."""
+    page.evaluate("(n) => SemApp.deckChoose(n)", talk)
+    page.wait_for_function("document.querySelector('#sht-tabs .sht-tab.on')",
+                           timeout=20000)
+    time.sleep(0.6)
+    # the sheet bar's Add makes files in a folder; linking a presentation in
+    # as a part is the Combine tab's Link one in
+    open_link_picker(page)
+    page.wait_for_function("!!document.getElementById('deck-parts')",
+                           timeout=5000)
+    for i, name in enumerate(parts):
+        if i:
+            click(page, "#prt-add")
+        click(page, "#deck-parts .prt-row", 0, name)
+        # a live copy is added only once its question is answered
+        page.wait_for_function("!document.getElementById('ask-dlg').hidden",
+                               timeout=10000)
+        click(page, "#ask-ok")
+    page.keyboard.press("Escape")
+    page.wait_for_function("!document.getElementById('deck-parts')",
+                           timeout=10000)
+    time.sleep(0.5)
+
+
+def contents_up(page) -> None:
+    """The linked row on the open Contents page, one up its list, from the
+    row's own menu. The row's ⠿ handle is a native drag, which the stand-in
+    cannot drive, and the menu's move is the same shtMoveTab."""
+    click(page, "#deck-parts .ct-row.linked .ct-chip")
+    click(page, ".sht-menu .vw-opt", 0, "Move up the list")
+
+
+def stage_click(page) -> None:
+    """A click on the slide's empty corner: the keyboard is the editor's."""
+    st = page.evaluate("""() => {const r=document.getElementById(
+      'deck-stage').getBoundingClientRect();return [r.left+8,r.top+8];}""")
+    page.mouse.click(st[0], st[1])
+    time.sleep(0.3)
+
+
+def focused(page) -> str:
+    """What holds the keyboard: an element's data-key, id or text."""
+    return page.evaluate("""() => {const a=document.activeElement;
+      if(!a||a===document.body) return 'BODY';
+      return a.dataset&&a.dataset.key?a.dataset.key
+        :a.id||a.textContent.trim().slice(0,40);}""")

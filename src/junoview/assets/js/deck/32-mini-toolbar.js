@@ -1,0 +1,615 @@
+/* 32-mini-toolbar.js: the everyday formatting, beside the words you
+   highlighted. Part of the deck editor's single IIFE (see 00-page.js); it
+   does not parse on its own. */
+  /* ---- The mini toolbar ----
+     PowerPoint floats bold, italic, size and colour beside a highlighted
+     run, because the ribbon is a long way up from the words.
+
+     1. Nothing is a second copy. Every button here presses the ribbon's
+        own control (as the keyboard does) and reads its pressed state back
+        from it, so the two cannot disagree about what bold is or whether
+        it is on. The swatches call the ribbon swatches' own
+        applyTextColor.
+     2. Words, not only icons. B, I, U and S are the ribbon's own faces;
+        the swatch run is the ribbon's run. A- and A+ size the highlighted
+        words, in points (sizeSelection), not the whole box.
+     3. Text colour is a button. It opens the ribbon's colour menu beside
+        this bar, and a swatch under the pointer previews on the words, as
+        the ribbon's do.
+     4. Two rows, each run named. The letters and the size are on the first
+        row, Text colour and Highlight on the second, each with its name in
+        front.
+     5. It appears for a highlighted run in a box being typed in, and for
+        nothing else: not a caret alone, a table cell or the notes, and not
+        a text box that is merely selected, where it would sit over the
+        slide. It stays until the words are no longer selected (a press on
+        it and a scroll leave it there). Escape, typing, or a click
+        elsewhere put it away.
+     6. It keeps the selection. Every control swallows its mousedown, as
+        the ribbon's do (onBtn), or the click would take the focus and the
+        run with it before the command could ask what was selected.
+     MINI_BTNS lists the buttons; each entry is one ribbon control, never a
+     new behaviour. */
+  var MINI_BTNS=[
+    ['#fmt-bold','B','Bold (Ctrl+B)','mini-b'],
+    ['#fmt-ital','I','Italic (Ctrl+I)','mini-i'],
+    ['#fmt-under','U','Underline (Ctrl+U)','mini-u'],
+    ['#fmt-strike','S','Strikethrough','mini-s'],
+    ['#fmt-sup','x\u00b2','Superscript (Ctrl+Shift+=)',''],
+    ['#fmt-sub','x\u2082','Subscript (Ctrl+=)',''],
+    ['#tx-link','Link','Link the highlighted words (Ctrl+K)','mini-link'],
+    ['#fmt-clear','Clear','Clear the highlighted words’ formatting '
+      +'(Ctrl+Space)','mini-clear']
+  ];
+  var miniEl=null,miniPend=false;
+  function miniLab(host,txt){
+    var l=document.createElement('span');
+    l.className='mini-lab';l.textContent=txt;host.appendChild(l);
+  }
+  function miniBuild(){
+    if(miniEl) return miniEl;
+    var m=document.createElement('div');
+    m.className='mini-tb';m.id='mini-tb';m.hidden=true;
+    m.setAttribute('role','toolbar');
+    m.setAttribute('aria-label','Format the highlighted words');
+    m.addEventListener('mousedown',function(e){
+      /* the size box takes the keys; everything else keeps the run */
+      if(e.target&&e.target.classList
+         &&e.target.classList.contains('mini-szin')){
+        e.stopPropagation();return;}
+      e.preventDefault();e.stopPropagation();});
+    var r1=document.createElement('div');r1.className='mini-row';
+    var r2=document.createElement('div');r2.className='mini-row';
+    m.appendChild(r1);m.appendChild(r2);
+    function btn(p,host){
+      var b=document.createElement('button');
+      b.type='button';b.className='dbtn mini-btn '+(p[3]||'');
+      b.textContent=p[1];b.title=p[2];b.dataset.for=p[0];
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        var real=$(p[0]); if(!real||real.disabled) return;
+        real.click();
+        miniSync();
+      });
+      host.appendChild(b);
+    }
+    MINI_BTNS.slice(0,6).forEach(function(p){btn(p,r1);});
+    /* the highlighted words' size, in points */
+    var sz=document.createElement('span');sz.className='mini-size';
+    var dn=document.createElement('button');
+    dn.type='button';dn.className='dbtn mini-szb';dn.textContent='A\u2212';
+    dn.title='Smaller highlighted words';
+    var inp=document.createElement('input');
+    inp.type='number';inp.min='0.2';inp.max='999';inp.step='any';
+    inp.className='mini-szin';inp.setAttribute('aria-label',
+      'Size of the highlighted words, in points');
+    inp.title='Size of the highlighted words, in points';
+    var un=document.createElement('span');un.className='mini-unit';
+    un.textContent='pt';
+    var up=document.createElement('button');
+    up.type='button';up.className='dbtn mini-szb';up.textContent='A+';
+    up.title='Bigger highlighted words';
+    /* as the ribbon has them: the size, then A- and A+ side by side */
+    sz.appendChild(inp);sz.appendChild(un);
+    sz.appendChild(dn);sz.appendChild(up);
+    r1.appendChild(sz);
+    /* The typed size. Typing takes the focus from the box, and a box that
+       loses it is closed and drawn again, so the run is kept as character
+       offsets and put back when Enter is pressed: the box is opened again,
+       the same words highlighted, then sized. */
+    var keep=null;
+    inp.addEventListener('mousedown',function(){
+      var el=activeTextEditable(),sel=window.getSelection();
+      var it=el&&el.closest?el.closest('.an-item[data-idx]'):null;
+      keep=(el&&it&&sel&&sel.rangeCount)
+        ?{idx:it.getAttribute('data-idx'),o:runOffsets(el,sel.getRangeAt(0))}
+        :null;
+    });
+    function typed(){
+      var pt=parseFloat(inp.value);
+      if(!(pt>0)) return;
+      /* the whole box: the ribbon's size box does it */
+      if(!keep){
+        var rb=$('#fmt-size');
+        if(rb){
+          rb.value=String(pt);
+          rb.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        return;
+      }
+      var layer=stage.querySelector('.annot-layer');
+      var nt=layer&&layer.querySelector('.an-item[data-idx="'+keep.idx
+        +'"] .an-tx');
+      if(!nt) return;
+      if(nt._beginEdit) nt._beginEdit();
+      nt.focus();
+      if(!runRestore(nt,keep.o)) return;
+      if(sizeSelection(pt)) miniSize();
+    }
+    inp.addEventListener('keydown',function(e){
+      e.stopPropagation();
+      if(e.key==='Enter'){e.preventDefault();typed();}
+      if(e.key==='Escape'){e.preventDefault();miniHide();}
+    });
+    [[dn,-1],[up,1]].forEach(function(p){
+      p[0].addEventListener('click',function(e){
+        e.stopPropagation();
+        /* the whole box: the ribbon's A- and A+ */
+        if(!activeTextEditable()){
+          var rb=$(p[1]>0?'#fmt-bigger':'#fmt-smaller');
+          if(rb) rb.click();
+          miniSize();
+          return;
+        }
+        var now=selRunPt(); if(!(now>0)) return;
+        if(sizeSelection(ptStep(now,p[1]))) miniSize();
+      });
+    });
+    MINI_BTNS.slice(6).forEach(function(p){btn(p,r1);});
+    /* Pin: this bar at once, without the bubble, from now on */
+    var pin=document.createElement('button');
+    pin.type='button';pin.className='dbtn mini-pin';
+    pin.innerHTML=bic('pin')+' Pin';
+    pin.title='Open this bar at once whenever words are highlighted, '
+      +'instead of the Format bubble first';
+    pin.setAttribute('aria-pressed',String(miniPinned()));
+    pin.addEventListener('click',function(e){
+      e.stopPropagation();miniPinSet(!miniPinned());});
+    r1.appendChild(pin);
+    /* the typeface, first on the second row */
+    var fw=document.createElement('span');fw.className='mini-grp';
+    miniLab(fw,'Typeface');
+    var fsel=document.createElement('select');
+    fsel.className='mini-font';
+    fsel.setAttribute('aria-label','Typeface of the highlighted words');
+    fsel.title='Typeface of the highlighted words';
+    var fKeep=null;
+    fsel.addEventListener('mousedown',function(){fKeep=fontRunKeep();});
+    fsel.addEventListener('keydown',function(e){e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();miniHide();}});
+    fsel.addEventListener('change',function(){
+      var v=fsel.value,k=fKeep;fKeep=null;
+      if(typeof pushRecentFont==='function') pushRecentFont(v);
+      if(k&&fontRunPut(k)&&fontSelection(v)){miniFontSync();return;}
+      var rb=$('#fmt-font');   /* no words kept: the whole box, as Font */
+      if(rb){rb.value=v;rb.dispatchEvent(new Event('change',{bubbles:true}));}
+    });
+    fw.appendChild(fsel);r2.appendChild(fw);
+    [['Outdent',true,'Ctrl+Alt+['],['Indent',false,'Ctrl+Alt+]']]
+      .forEach(function(x){
+        /* not mini-btn: miniSync greys a mini-btn with no ribbon control to
+           mirror, and these have none */
+        var b=document.createElement('button');
+        b.type='button';b.className='dbtn mini-ind';
+        b.innerHTML=bic(x[1]?'outdent':'indent')+' '+x[0];
+        b.title=x[0]+' paragraph ('+x[2]+')';
+        b.addEventListener('click',function(e){
+          e.stopPropagation();listIndent(x[1]);});
+        r2.appendChild(b);
+      });
+    /* the colours get a row of their own: each named, its recent colours,
+       then More for every other */
+    var rc=document.createElement('div');rc.className='mini-row mini-cols';
+    m.insertBefore(rc,r2.nextSibling);
+    var cw=document.createElement('span');cw.className='mini-grp';
+    miniLab(cw,'Text colour');
+    var sw=document.createElement('span');
+    sw.className='mini-sw';cw.appendChild(sw);
+    var door=document.createElement('button');
+    door.type='button';door.className='dbtn mini-door';door.id='mini-txcol';
+    door.textContent='More \u25be';
+    door.title='All the text colours, the colour picker and the eye dropper';
+    door.setAttribute('aria-haspopup','true');
+    door.setAttribute('aria-expanded','false');
+    door.addEventListener('click',function(e){
+      e.stopPropagation();
+      var rr=miniRange(),box=(rr&&rr!=='keep')
+        ?rr.getBoundingClientRect():null;
+      var menu=cpDoorFromBar(door,'text');
+      if(menu) miniBeside(menu,box);
+    });
+    cw.appendChild(door);
+    rc.appendChild(cw);
+    /* the markers, where the highlighted words are */
+    var hw=document.createElement('span');hw.className='mini-grp';
+    miniLab(hw,'Highlight');
+    var hsw=document.createElement('span');
+    hsw.className='mini-sw mini-hlsw';hw.appendChild(hsw);
+    var hl=document.createElement('button');
+    hl.type='button';hl.className='dbtn mini-door';hl.id='mini-highlight';
+    hl.textContent='More \u25be';
+    hl.title='Highlight colours and opacity';
+    hl.setAttribute('aria-haspopup','true');
+    hl.addEventListener('click',function(e){
+      e.stopPropagation();
+      var rr=miniRange(),box=(rr&&rr!=='keep')
+        ?rr.getBoundingClientRect():null;
+      var menu=cpDoorFromBar(hl,'highlight');
+      if(menu) miniBeside(menu,box);
+    });
+    hw.appendChild(hl);
+    rc.appendChild(hw);
+    /* the third row, the deck's word styles: a name the words wear, so
+       changing the style changes every word wearing it */
+    var r3=document.createElement('div');r3.className='mini-row';
+    m.appendChild(r3);
+    var ww=document.createElement('span');ww.className='mini-grp';
+    miniLab(ww,'Word style');
+    Object.keys(TSTYLE_WORD).forEach(function(id){
+      var lab=TSTYLE_WORD[id].label;
+      var b=document.createElement('button');
+      b.type='button';b.className='dbtn mini-cs';b.dataset.cs=id;
+      b.textContent=lab;
+      b.title=lab+' on the highlighted words. Change how '+lab
+        +' looks once and every word wearing it changes. Press again to '
+        +'take it off.';
+      b.setAttribute('aria-pressed','false');
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        if(wordStyleSelection(id)) miniCsSync();
+      });
+      ww.appendChild(b);
+    });
+    var chg=document.createElement('button');
+    chg.type='button';chg.className='dbtn mini-door';
+    chg.innerHTML=bic('styles')+' Change styles';
+    chg.title='Change how Emphasis, Term, Code and the paragraph styles '
+      +'look, everywhere in this deck';
+    chg.addEventListener('click',function(e){
+      e.stopPropagation();
+      var cs=selRunWordStyle();
+      miniHide();
+      openDesignAt('ws:'+(cs||'em'));
+    });
+    ww.appendChild(chg);
+    r3.appendChild(ww);
+    /* in a logbook, the paragraph's style (Heading 1 and so on), on a row
+       of its own there and nowhere else */
+    var r4=document.createElement('div');r4.className='mini-row mini-lbrow';
+    r4.hidden=true;m.appendChild(r4);
+    var pw=document.createElement('span');pw.className='mini-grp';
+    miniLab(pw,'Paragraph');
+    LB_STYLES.forEach(function(p){
+      var b=document.createElement('button');
+      b.type='button';b.className='dbtn mini-pst';b.dataset.st=p[0];
+      b.textContent=p[1];
+      b.title=p[0]?'Make the paragraph '+p[1]:'An ordinary paragraph';
+      b.setAttribute('aria-pressed','false');
+      b.addEventListener('click',function(e){
+        e.stopPropagation();lbStyle(p[0]);miniSync();});
+      pw.appendChild(b);
+    });
+    r4.appendChild(pw);
+    deckEl.appendChild(m);
+    miniEl=m;
+    return m;
+  }
+  /* the colour menu beside the bar, starting level with it and running
+     down, on whichever side leaves the words in sight: a preview under the
+     menu is no preview. With no room at either side it stays where
+     floatMenu put it. */
+  function miniBeside(menu,words){
+    var b=miniEl.getBoundingClientRect();
+    var mw=menu.offsetWidth,mh=menu.offsetHeight;
+    var top=Math.max(8,Math.min(b.top,window.innerHeight-mh-8));
+    function covers(left){
+      if(!words) return 0;
+      return Math.max(0,Math.min(left+mw,words.right)
+        -Math.max(left,words.left))
+        *Math.max(0,Math.min(top+mh,words.bottom)
+        -Math.max(top,words.top));
+    }
+    var best=null;
+    [b.right+6,b.left-6-mw].forEach(function(left){
+      if(left<8||left+mw>window.innerWidth-8) return;
+      if(best===null||covers(left)<covers(best)) best=left;
+    });
+    if(best===null) return;
+    menu.style.left=Math.round(best)+'px';
+    menu.style.top=Math.round(top)+'px';
+  }
+  /* a run as character offsets into its box, and back (the typed size) */
+  function runOffsets(el,r){
+    var pre=document.createRange();pre.selectNodeContents(el);
+    pre.setEnd(r.startContainer,r.startOffset);
+    var s=pre.toString().length;
+    return {s:s,e:s+r.toString().length};
+  }
+  function runRange(el,o){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null);
+    var n,pos=0,r=document.createRange(),gotS=false;
+    while((n=w.nextNode())){
+      var len=n.nodeValue.length;
+      if(!gotS&&o.s<=pos+len){r.setStart(n,o.s-pos);gotS=true;}
+      if(gotS&&o.e<=pos+len){r.setEnd(n,o.e-pos);break;}
+      pos+=len;
+    }
+    return gotS?r:null;
+  }
+  function runRestore(el,o){
+    var r=runRange(el,o);
+    if(!r) return false;
+    var sel=window.getSelection();
+    sel.removeAllRanges();sel.addRange(r);
+    return true;
+  }
+  /* the highlighted words, kept across a press on a list (which takes the
+     focus and closes the box), and put back */
+  function fontRunKeep(){
+    var el=activeTextEditable(),sel=window.getSelection();
+    var it=el&&el.closest?el.closest('.an-item[data-idx]'):null;
+    if(!el||!it||!sel||!sel.rangeCount||sel.isCollapsed) return null;
+    var r=sel.getRangeAt(0);
+    if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
+    return {idx:it.getAttribute('data-idx'),o:runOffsets(el,r)};
+  }
+  function fontRunPut(k){
+    if(!k) return false;
+    var layer=stage.querySelector('.annot-layer');
+    var nt=layer&&layer.querySelector('.an-item[data-idx="'+k.idx+'"] .an-tx');
+    if(!nt) return false;
+    if(nt._beginEdit) nt._beginEdit();
+    nt.focus();
+    return runRestore(nt,k.o);
+  }
+  /* the mini toolbar's typeface list, the ribbon's own faces */
+  function miniFontSync(){
+    var fs=miniEl&&miniEl.querySelector('.mini-font');
+    if(!fs||document.activeElement===fs) return;
+    var src=$('#fmt-font');
+    if(src&&fs._from!==src.innerHTML){
+      fs.innerHTML=src.innerHTML;fs._from=src.innerHTML;
+      var cu=fs.querySelector('option[value="__custom"]'); if(cu) cu.remove();
+    }
+    var f=selRunFont();
+    if(!fs.querySelector('option[value="'+String(f).replace(/"/g,'')+'"]')){
+      var o=document.createElement('option');o.value=f;o.textContent=f;
+      fs.appendChild(o);
+    }
+    fs.value=f;
+  }
+  /* the size box reads the highlighted words' size */
+  function miniSize(){
+    var inp=miniEl&&miniEl.querySelector('.mini-szin');
+    if(!inp||document.activeElement===inp) return;
+    var a=annotByIdx(pres.slides[cur],selAnnot);
+    var pt=activeTextEditable()?selRunPt():(a?sizePt(a.size||2.6):0);
+    inp.value=pt>0?String(ptShow(pt)):'';
+  }
+  /* the deck's quick colours, rebuilt each time the bar shows: the row
+     is the deck's and changes with it */
+  function miniSwatches(){
+    var hh=miniEl&&miniEl.querySelector('.mini-hlsw');
+    if(hh){
+      hh.innerHTML='';
+      (typeof quickRow==='function'?quickRow():[]).forEach(function(ref){
+        var b=document.createElement('button');
+        b.type='button';b.className='qk-sw mini-swb';
+        b.style.background=tokVal(ref);
+        b.title=colorLabel(ref)+', behind the words';
+        b.setAttribute('aria-label',b.title);
+        b.addEventListener('click',function(e){
+          e.stopPropagation();pvEnd(false);
+          applyHighlightColor(tokVal(ref));miniSync();});
+        b.addEventListener('mouseenter',function(){pvMark(tokVal(ref));});
+        b.addEventListener('mouseleave',function(){pvEnd(false);cpPreview();});
+        hh.appendChild(b);
+      });
+    }
+    var host=miniEl&&miniEl.querySelector('.mini-sw:not(.mini-hlsw)');
+    if(!host) return;
+    host.innerHTML='';
+    (typeof quickRow==='function'?quickRow():[]).forEach(function(ref){
+      var b=document.createElement('button');
+      b.type='button';b.className='qk-sw mini-swb';
+      b.style.background=tokVal(ref);
+      b.title=colorLabel(ref)+', on the words';
+      b.setAttribute('aria-label',b.title);
+      b.addEventListener('click',function(e){
+        e.stopPropagation();pvEnd(false);applyTextColor(ref);miniSync();});
+      b.addEventListener('mouseenter',function(){pvColour('text',ref);});
+      b.addEventListener('mouseleave',function(){pvEnd(false);cpPreview();});
+      host.appendChild(b);
+    });
+  }
+  function miniSync(){
+    if(!miniEl) return;
+    miniFontSync();
+    miniCsSync();
+    $$('.mini-btn',miniEl).forEach(function(b){
+      var real=$(b.dataset.for);
+      b.disabled=!real||real.disabled;
+      b.setAttribute('aria-pressed',
+        (real&&real.getAttribute('aria-pressed')==='true')?'true':'false');
+    });
+  }
+  /* Word style on the ribbon, beside Font: the bar's own verbs. A press
+     keeps the highlighted words (no focus taken) */
+  function wordStyleRowBoot(){
+    $$('.rbn-cs',deckEl).forEach(function(b){
+      b.addEventListener('mousedown',function(e){e.preventDefault();});
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        if(!wordStyleSelection(b.dataset.cs))
+          toast('Highlight some words in a text box first',4000);
+        miniCsSync();
+      });
+    });
+    var ch=$('#ws-change');
+    if(ch) ch.addEventListener('click',function(e){
+      e.stopPropagation();
+      var cs=selRunWordStyle();
+      openDesignAt('ws:'+(cs||'em'));
+    });
+    document.addEventListener('selectionchange',function(){
+      var cs=activeTextEditable()?selRunWordStyle():'';
+      $$('.rbn-cs',deckEl).forEach(function(b){
+        var on=String(b.dataset.cs===cs);
+        if(b.getAttribute('aria-pressed')!==on) b.setAttribute('aria-pressed',on);
+      });
+    });
+  }
+  function miniCsSync(){
+    if(!miniEl) return;
+    var cs=selRunWordStyle();
+    $$('.mini-cs',miniEl).forEach(function(b){
+      b.setAttribute('aria-pressed',String(b.dataset.cs===cs));});
+    /* a logbook's paragraph styles, the paragraph's pressed */
+    var r4=miniEl.querySelector('.mini-lbrow');
+    var lb=typeof isLogbook==='function'&&isLogbook();
+    if(r4) r4.hidden=!lb;
+    if(!lb) return;
+    var tx=lbEditor(),st=null;
+    if(tx){
+      var ps=paraTouched(tx,true);
+      if(ps.length){
+        st=ps[0].getAttribute('data-st')||'';
+        if(!ps.every(function(p){return (p.getAttribute('data-st')||'')===st;}))
+          st=null;
+      }
+    }
+    $$('.mini-pst',miniEl).forEach(function(b){
+      b.setAttribute('aria-pressed',String(st!==null&&b.dataset.st===st));});
+  }
+  /* ---- A bubble first ----
+     Highlighted words bring up a small Format bubble at their end; the bar
+     opens from it and stays open while the words stay highlighted. Pin on
+     the bar has it open at once instead, kept in this browser. */
+  var MINI_PIN_KEY='jv-mini-pin',miniOpen=false,miniBub=null;
+  function miniPinned(){
+    try{return localStorage.getItem(MINI_PIN_KEY)==='1';}catch(e){return false;}
+  }
+  function miniPinSet(on){
+    try{
+      if(on) localStorage.setItem(MINI_PIN_KEY,'1');
+      else localStorage.removeItem(MINI_PIN_KEY);
+    }catch(e){}
+    var pb=miniEl&&miniEl.querySelector('.mini-pin');
+    if(pb) pb.setAttribute('aria-pressed',String(!!on));
+  }
+  function miniBubble(){
+    if(miniBub) return miniBub;
+    var b=document.createElement('button');
+    b.type='button';b.className='dbtn mini-bubble';b.id='mini-bubble';
+    b.hidden=true;
+    b.innerHTML=bic('styles')+' Format';
+    b.title='Format the highlighted words: bold, size, colour, styles';
+    b.setAttribute('aria-label','Format the highlighted words');
+    /* the press keeps the words highlighted */
+    b.addEventListener('mousedown',function(e){
+      e.preventDefault();e.stopPropagation();});
+    b.addEventListener('click',function(e){
+      e.stopPropagation();
+      miniOpen=true;b.hidden=true;miniPlace();
+    });
+    deckEl.appendChild(b);
+    miniBub=b;
+    return b;
+  }
+  function miniHide(){
+    if(miniEl&&!miniEl.hidden) miniEl.hidden=true;
+    if(miniBub&&!miniBub.hidden) miniBub.hidden=true;
+    miniOpen=false;
+  }
+  function miniRange(){
+    if(mode!=='edit'||deckEl.hidden) return null;
+    /* while its own size box is being typed in, it stays where it is */
+    if(miniEl&&!miniEl.hidden&&miniEl.contains(document.activeElement))
+      return 'keep';
+    /* and while the colour menu is open: its Hex box takes the focus,
+       which closes the box the bar sits over */
+    if(miniEl&&!miniEl.hidden&&cpEl&&!cpEl.hidden) return 'keep';
+    var el=activeTextEditable(); if(!el) return null;
+    var sel=window.getSelection();
+    if(!sel||!sel.rangeCount||sel.isCollapsed) return null;
+    var r=sel.getRangeAt(0);
+    if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
+    if(!String(r.toString()).trim()) return null;
+    return r;
+  }
+  function miniPlace(){
+    miniPend=false;
+    var r=miniRange();
+    if(r==='keep') return;
+    if(!r){miniHide();return;}
+    var rr=r.getBoundingClientRect();
+    if(!rr.width&&!rr.height){miniHide();return;}
+    var bub=!miniOpen&&!miniPinned();
+    /* With all the text selected, words running past the view would put
+       the bar over the tabs. It goes by the visible line nearest the end
+       the selection was made towards (the end, for Select all). */
+    var view=stage.getBoundingClientRect();
+    if(rr.top<view.top||rr.bottom>view.bottom){
+      var vis=[].slice.call(r.getClientRects()).filter(function(x){
+        return x.width&&x.bottom>view.top&&x.top<view.bottom;});
+      if(vis.length){
+        var sel=window.getSelection();
+        var fwd=!sel||(sel.focusNode===r.endContainer
+          &&sel.focusOffset===r.endOffset);
+        rr=fwd?vis[vis.length-1]:vis[0];
+      }
+    }
+    var bar=$('#edit-tools');
+    var floor=bar?bar.getBoundingClientRect().bottom+4:0;
+    if(bub){
+      /* the bubble, at the end of the highlighted words: above the line,
+         or below it with no room above */
+      if(miniEl&&!miniEl.hidden) miniEl.hidden=true;
+      var bb=miniBubble();
+      bb.hidden=false;
+      var sel2=window.getSelection();
+      var atEnd=!sel2||(sel2.focusNode===r.endContainer
+        &&sel2.focusOffset===r.endOffset);
+      var lines=[].slice.call(r.getClientRects()).filter(function(x){
+        return x.width;});
+      var ln=lines.length?(atEnd?lines[lines.length-1]:lines[0]):rr;
+      if(ln.bottom<rr.top||ln.top>rr.bottom) ln=rr;
+      var bw=bb.offsetWidth,bh=bb.offsetHeight;
+      var bt=ln.top-bh-6;
+      if(bt<floor) bt=ln.bottom+6;
+      var bl=(atEnd?ln.right:ln.left)-bw/2;
+      var edge0=stage.getBoundingClientRect().left+4;
+      bl=Math.max(Math.max(8,edge0),Math.min(bl,window.innerWidth-bw-8));
+      bt=Math.max(Math.max(8,floor),Math.min(bt,window.innerHeight-bh-8));
+      bb.style.left=Math.round(bl)+'px';bb.style.top=Math.round(bt)+'px';
+      return;
+    }
+    if(miniBub&&!miniBub.hidden) miniBub.hidden=true;
+    var m=miniBuild();
+    var wasHidden=m.hidden;
+    if(wasHidden) miniSwatches();
+    m.hidden=false;
+    miniSync();miniSize();
+    var w=m.offsetWidth,h=m.offsetHeight;
+    var top=rr.top-h-10;
+    if(top<floor) top=rr.bottom+10;   /* no room above: below */
+    var left=rr.left+rr.width/2-w/2;
+    /* within the stage: over the thumbnails its left end would be under
+       their resize handle, and a button there could not be pressed */
+    var edge=stage.getBoundingClientRect().left+4;
+    left=Math.max(Math.max(8,edge),Math.min(left,window.innerWidth-w-8));
+    /* never over the ribbon or the tabs above it */
+    top=Math.max(Math.max(8,floor),Math.min(top,window.innerHeight-h-8));
+    m.style.left=Math.round(left)+'px';m.style.top=Math.round(top)+'px';
+  }
+  function miniSoon(){
+    if(miniPend) return;
+    miniPend=true;
+    requestAnimationFrame(miniPlace);
+  }
+  function miniBoot(){
+    document.addEventListener('selectionchange',miniSoon);
+    /* anything that moves the words out from under it: it follows them,
+       for as long as they are selected */
+    stage.addEventListener('scroll',miniSoon,true);
+    window.addEventListener('resize',miniSoon);
+    /* (an open menu takes Escape first: the words are still selected) */
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&!overlayStack.length&&!e.defaultPrevented)
+        miniHide();},true);
+    document.addEventListener('mousedown',function(e){
+      var t=e.target;
+      if(!t||!t.closest||!t.closest('.annot-layer')) return;
+      if(!activeTextEditable()) miniHide();
+    },true);
+  }

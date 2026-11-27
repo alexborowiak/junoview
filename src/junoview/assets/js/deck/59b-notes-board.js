@@ -1,0 +1,3049 @@
+/* 59b-notes-board.js: the notes as cards, and a note being written.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- Small pieces ---------------------------------------------------- */
+  function jnEl(tag,cls,words){
+    var e=document.createElement(tag);
+    if(cls) e.className=cls;
+    if(words!=null) e.textContent=words;
+    return e;
+  }
+  /* What a card says to a screen reader: its title, and also what the eye
+     sees: pinned, its type and key, a checklist's ticks, its labels and its
+     reminder. */
+  var jnSecN=0;
+  function jnCardSay(page,n){
+    var w=[jnName(n)];
+    if(n.pin&&!n.bin) w.push('pinned');
+    var t=n.type&&typeof jnTypeOf==='function'?jnTypeOf(page,n.type):null;
+    if(t){
+      var k=typeof jnKeyOf==='function'?jnKeyOf(n,page):'';
+      w.push(t.name+(k?' '+k:''));
+    }
+    if(n.items&&n.items.length) w.push(n.items.filter(function(i){
+      return i.c;}).length+' of '+n.items.length+' ticked');
+    var ls=n.labels||[];
+    if(ls.length) w.push('labelled '+(ls.length>1?ls.slice(0,-1).join(', ')
+      +' and '+ls[ls.length-1]:ls[0]));
+    if(n.due&&typeof jnDueSay==='function') w.push('reminder '+jnDueSay(n.due));
+    if(n.arch&&!n.bin) w.push('archived');
+    if(n.bin) w.push(jnBinWhen(n.bin).toLowerCase());
+    if(n.fold) w.push('collapsed to its heading');
+    return w.join(', ');
+  }
+  /* (design pass 42: the words searched for, marked in the notes found --
+     each card had to be read for them) */
+  function jnMarkHits(root,q){
+    q=String(q||'').trim();
+    if(!q) return;
+    var lq=q.toLowerCase();
+    $$('.jn-card .jn-words',root).forEach(function(w){
+      var tw=document.createTreeWalker(w,NodeFilter.SHOW_TEXT,null),ts=[],t;
+      while((t=tw.nextNode())){
+        var pe=t.parentNode;
+        if(t.nodeValue.toLowerCase().indexOf(lq)>=0
+           &&!(pe&&pe.closest&&pe.closest('input,textarea,select,button,mark')))
+          ts.push(t);
+      }
+      ts.forEach(function(t){
+        var s=t.nodeValue,ls=s.toLowerCase(),i=0,j,
+          f=document.createDocumentFragment();
+        while((j=ls.indexOf(lq,i))>=0){
+          if(j>i) f.appendChild(document.createTextNode(s.slice(i,j)));
+          f.appendChild(jnEl('mark','jn-hit',s.slice(j,j+q.length)));
+          i=j+q.length;
+        }
+        if(i<s.length) f.appendChild(document.createTextNode(s.slice(i)));
+        t.parentNode.replaceChild(f,t);
+      });
+    });
+  }
+  /* when a note put in the bin at `at` is deleted (59c deletes a note 30
+     days on) */
+  function jnBinWhen(at){
+    var d=Math.ceil((at+30*86400000-Date.now())/86400000);
+    return d<=0?'Deleted today':d===1?'Deleted tomorrow':'Deleted in '+d+' days';
+  }
+  function jnBtn(icon,label,title,fn,cls){
+    var b=jnEl('button','dbtn rbn-sm jn-btn'+(cls?' '+cls:''));
+    b.type='button';
+    b.innerHTML=icon;
+    if(label) b.appendChild(jnEl('span','',label));
+    if(title) b.title=title;
+    if(!label) b.setAttribute('aria-label',title);
+    /* a press here counts as a press off any menu open elsewhere, though it
+       stops its click: the menus' owner hears every press that stops its
+       click (45-images pressLate) */
+    b.addEventListener('click',function(e){e.stopPropagation();fn(b,e);});
+    return b;
+  }
+  function jnPref(k,d){
+    try{return localStorage.getItem('junoview:notes-'+k)||d||'';}
+    catch(e){return d||'';}
+  }
+  function jnPrefSet(k,v){
+    try{localStorage.setItem('junoview:notes-'+k,v);}catch(e){}
+  }
+  function jnPaint(e,color){
+    var c=jnColor(color);
+    e.classList.toggle('jn-col',!!c[2]);
+    if(c[2]) e.style.setProperty('--jn',c[2]);
+    else e.style.removeProperty('--jn');
+  }
+  /* Does anything in a row (the board's bar, the take-a-note row, the
+     selection's bar) reach past its end? Its end is inside its padding:
+     the bar's padding is the board's margin, and what is drawn there is
+     cut off by the board's edge, which scrollWidth does not see. */
+  function jnRowOver(row){
+    var r=row.getBoundingClientRect(),cs=getComputedStyle(row),
+      end=r.right-(parseFloat(cs.paddingRight)||0)
+        -(parseFloat(cs.borderRightWidth)||0)+1;
+    return [].some.call(row.children,function(k){
+      return k.offsetParent!==null&&k.getBoundingClientRect().right>end;});
+  }
+  function jnMenu(cls){
+    var m=jnEl('div','sh-menu sht-menu jn-menu'+(cls?' '+cls:''));
+    m.addEventListener('keydown',function(e){e.stopPropagation();});
+    return m;
+  }
+  function jnMenuAt(btn,m,ev){
+    /* a tick later: an overlay shown from a click is otherwise closed by
+       that same click reaching the document */
+    setTimeout(function(){
+      if(btn&&!btn.isConnected&&!ev) return;
+      pjtMenuAt(m,ev||null,ev?null:btn);
+      /* A long menu is shown whole where the window has room: a note's
+         right-click menu has nineteen rows, and holding it to 72% of the
+         window height would scroll it with Delete under the fold. Measured
+         once drawn. */
+      /* (only a menu opened at the pointer: one hanging from its button
+         moved up over the button, and a second press on the button -- the
+         calendar's, to shut it -- landed on the menu) */
+      if(ev) requestAnimationFrame(function(){
+        if(!m.isConnected||m.hidden||m.style.position!=='fixed') return;
+        if(m.scrollHeight>m.clientHeight+1) m.style.maxHeight=(innerHeight-16)+'px';
+        var r=m.getBoundingClientRect();
+        if(r.bottom>innerHeight-8)
+          m.style.top=Math.max(8,innerHeight-8-r.height)+'px';
+      });
+    },0);
+  }
+  /* words on a card with their web addresses made links */
+  function jnLinkify(el){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n,todo=[];
+    while((n=w.nextNode())){
+      if(n.parentNode.closest&&n.parentNode.closest('a')) continue;
+      if(/\b(https?:\/\/|www\.)/i.test(n.nodeValue)) todo.push(n);
+    }
+    todo.forEach(function(t){
+      var re=/\b(?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]]/gi;
+      var s=t.nodeValue,at=0,m,f=document.createDocumentFragment();
+      while((m=re.exec(s))){
+        if(m.index>at) f.appendChild(document.createTextNode(s.slice(at,m.index)));
+        var a=jnEl('a','',m[0]);
+        a.href=/^www\./i.test(m[0])?'https://'+m[0]:m[0];
+        f.appendChild(a);
+        at=m.index+m[0].length;
+      }
+      if(at<s.length) f.appendChild(document.createTextNode(s.slice(at)));
+      t.parentNode.replaceChild(f,t);
+    });
+    $$('a[href]',el).forEach(function(a){
+      a.target='_blank';a.rel='noopener noreferrer';
+      a.addEventListener('click',function(e){e.stopPropagation();});
+    });
+    if(typeof jnNlDress==='function') jnNlDress(el,false);
+    if(typeof jnTagDress==='function') jnTagDress(el);
+    if(typeof jnEmbDress==='function') jnEmbDress(el,null,false);
+    if(typeof jnNqDress==='function') jnNqDress(el,null,false);
+  }
+  /* A press is let finish before anything is drawn again: a card taken
+     away between a press and its release never hears the click. */
+  var jnDown=false,jnAfter=[];
+  function jnPressBoot(){
+    document.addEventListener('pointerdown',function(){jnDown=true;},true);
+    function up(){
+      if(!jnDown) return;
+      jnDown=false;
+      setTimeout(function(){
+        var l=jnAfter;jnAfter=[];
+        l.forEach(function(fn){fn();});
+      },0);
+    }
+    ['pointerup','pointercancel','dragend','drop'].forEach(function(k){
+      document.addEventListener(k,up,true);});
+    window.addEventListener('blur',up);
+  }
+  function jnAfterPress(fn){
+    if(!jnDown) return false;
+    if(jnAfter.indexOf(fn)<0) jnAfter.push(fn);
+    return true;
+  }
+  function jnWhen(ms){
+    if(!ms) return '';
+    var d=new Date(ms),now=new Date();
+    var o=jnDayOf(ms)===jnDayOf(+now)?{hour:'2-digit',minute:'2-digit'}
+      :d.getFullYear()===now.getFullYear()
+        ?{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}
+        :{day:'numeric',month:'short',year:'numeric'};
+    return d.toLocaleString([],o);
+  }
+
+  /* ---- The pop-ups: colour, labels, reminder ----------------------------- */
+  function jnColorMenu(btn,cur0,fn){
+    var m=jnMenu('jn-colors');
+    menuHead(m,'Colour');
+    var g=jnEl('div','jn-sws');
+    jnColors().forEach(function(c){
+      var b=jnEl('button','jn-sw'+(c[0]===(cur0||'')?' on':'')+(c[2]?'':' none'));
+      b.type='button';b.title=c[1];b.setAttribute('aria-label',c[1]);
+      b.setAttribute('aria-pressed',String(c[0]===(cur0||'')));
+      if(c[2]) b.style.setProperty('--jn',c[2]);
+      b.addEventListener('click',function(e){
+        e.stopPropagation();overlayDrop(m);fn(c[0]);});
+      g.appendChild(b);
+    });
+    m.appendChild(g);
+    jnMenuAt(btn,m);
+  }
+  /* `have`: the labels worn now (a label only some of a selection wear is
+     not ticked); fn(label, on) */
+  function jnLabelMenu(btn,pages,have,fn){
+    var m=jnMenu('jn-labels');
+    menuHead(m,'Labels');
+    var q=jnEl('input','jn-lab-q');
+    q.type='text';q.placeholder='Find or create a label';
+    q.setAttribute('aria-label','Find or create a label');
+    q.spellcheck=false;
+    m.appendChild(q);
+    var list=jnEl('div','jn-lab-list');
+    m.appendChild(list);
+    function all(){
+      var out=[];
+      pages.forEach(function(p){jnLabelsOf(p).forEach(function(l){
+        if(out.indexOf(l)<0) out.push(l);});});
+      have.forEach(function(l){if(out.indexOf(l)<0) out.push(l);});
+      return out;
+    }
+    function put(l,on){
+      var i=have.indexOf(l);
+      if(on&&i<0) have.push(l); else if(!on&&i>=0) have.splice(i,1);
+      fn(l,on);
+    }
+    function draw(){
+      var v=jnLabelOf(q.value),lv=v.toLowerCase(),exact=false;
+      list.innerHTML='';
+      all().forEach(function(l){
+        if(lv&&l.toLowerCase().indexOf(lv)<0) return;
+        if(l.toLowerCase()===lv) exact=true;
+        var lab=jnEl('label','jn-lab-row');
+        var cb=jnEl('input');cb.type='checkbox';cb.checked=have.indexOf(l)>=0;
+        cb.addEventListener('change',function(){put(l,cb.checked);});
+        lab.appendChild(cb);lab.appendChild(jnEl('span','',l));
+        list.appendChild(lab);
+      });
+      if(v&&!exact){
+        var b=jnEl('button','dbtn vw-opt jn-lab-new');
+        b.type='button';b.innerHTML=bic('plus')+' ';
+        b.appendChild(document.createTextNode('Create the label “'+v+'”'));
+        b.addEventListener('click',function(e){
+          e.stopPropagation();put(v,true);q.value='';draw();
+          try{q.focus();}catch(x){}
+        });
+        list.appendChild(b);
+      } else if(!list.firstChild)
+        list.appendChild(jnEl('p','jn-none-s','No labels yet. Type a name to create a label.'));
+    }
+    q.addEventListener('input',draw);
+    q.addEventListener('keydown',function(e){
+      e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();overlayDrop(m);return;}
+      if(e.key!=='Enter') return;
+      e.preventDefault();
+      var v=jnLabelOf(q.value);
+      if(!v) return;
+      var hit=all().filter(function(l){return l.toLowerCase()===v.toLowerCase();})[0]||v;
+      put(hit,have.indexOf(hit)<0);q.value='';draw();
+    });
+    draw();
+    jnMenuAt(btn,m);
+    setTimeout(function(){try{q.focus();}catch(e){}},30);
+  }
+  function jnDueMenu(btn,cur0,fn){
+    var m=jnMenu('jn-due');
+    menuHead(m,'Date');
+    var now=Date.now(),d0=jnDayOf(now),day=86400000;
+    function at(ms,h){return jnDayOf(ms)+h*3600000;}
+    var mon=d0+((8-new Date(d0).getDay())%7||7)*day;
+    var opts=[];
+    if(at(now,18)>now+1800000) opts.push(['Later today',at(now,18)]);
+    opts.push(['Tomorrow morning',at(d0+day+7200000,9)]);
+    opts.push(['Next Monday',at(mon+7200000,9)]);
+    opts.forEach(function(o){
+      var s=jnDueStr(o[1],true);
+      var b=pjtMenuRow(m,bic('clock'),o[0],function(){fn(s);});
+      b.appendChild(jnEl('span','jn-due-s',jnDueSay(s)));
+    });
+    var row=jnEl('div','jn-due-pick');
+    var di=jnEl('input');di.type='date';di.setAttribute('aria-label','Date');
+    var ti=jnEl('input');ti.type='time';ti.setAttribute('aria-label','Time');
+    di.value=cur0?cur0.slice(0,10):jnDueStr(d0+day+7200000,false);
+    ti.value=cur0&&cur0.length>10?cur0.slice(11):cur0?'':'09:00';
+    row.appendChild(di);row.appendChild(ti);
+    row.appendChild(jnBtn(bic('tick'),'Set','Set the reminder to this date and time',
+      function(){
+        if(!di.value) return;
+        overlayDrop(m);fn(di.value+(ti.value?'T'+ti.value:''));
+      }));
+    m.appendChild(row);
+    if(cur0) pjtMenuRow(m,bic('exit'),'Remove the reminder',function(){fn('');});
+    m.appendChild(jnEl('p','jn-none-s','Junoview reminds you while it is open.'));
+    [di,ti].forEach(function(i){
+      i.addEventListener('keydown',function(e){
+        e.stopPropagation();
+        if(e.key==='Escape'){e.preventDefault();overlayDrop(m);}
+      });
+    });
+    jnMenuAt(btn,m);
+  }
+
+  /* ---- A note's text, typed as a logbook's ----
+     A note's text is the deck's own editor (20 editableText) with
+     paragraphs drawn as a text box's. Enter, Tab and list levels, "- " and
+     "1. ", the editor's own Ctrl+Z, AutoCorrect, a paste of several lines,
+     and the ribbon's Clipboard, Font, Paragraph and Styles (on a notes
+     page's Home, as on a logbook's) all behave as in a logbook. Its text
+     is its own (20 txOwnA): JN_TX_A stands for the box that the size and
+     face controls measure against (a note's text is drawn at 14.5 px,
+     which the size box calls 11 pt), and what a control changes is kept by
+     the note, never by a box on the slide. */
+  /* (its size in the page's own measure: 11 pt on whatever file is open) */
+  var JN_TX_A=Object.defineProperty({k:'text',font:'sans'},'size',{
+    enumerable:true,get:function(){
+      return typeof ptSize==='function'?ptSize(11):2.6;}});
+  var jnTxNow=null;
+  /* the note's words being typed in, or null */
+  function jnTxEl(){
+    var el=jnTxNow;
+    return (el&&el.isConnected&&el.isContentEditable
+      &&document.activeElement===el)?el:null;
+  }
+  /* o: {root, getVal, getHtml, getParas, setVal, dress} */
+  function jnTxWire(el,o){
+    el.__jvA=JN_TX_A;
+    editableText(o.root,el,o.getVal,o.setVal,undefined,true,o.getHtml,
+      o.getParas);
+    el._redress=o.dress;
+    /* open for typing at a press, the caret where it fell (a text box opens
+       on a double-click; a note's words, as a logbook's, on one) */
+    el.addEventListener('mousedown',function(e){
+      if(e.button!==0||el.isContentEditable) return;
+      el._beginEdit();
+    },true);
+    /* ...and to a focus from code: the ribbon's Insert, a dialog closing.
+       The editor's blur ends the edit and shuts the words (a box on a
+       slide is opened again by a double-click); a note's stay open, and the
+       editor begins again as they are come back to */
+    el.addEventListener('focus',function(){
+      if(!el.__jvJ&&el._beginEdit) el._beginEdit();
+      jnTxNow=el;jnTxSync();
+    });
+    el.addEventListener('blur',function(){
+      if(el.isConnected&&!el.__jvGone) el.contentEditable='true';
+      setTimeout(jnTxSync,0);
+    });
+    /* An embed or a list that Ctrl+Y (or Ctrl+Z) brings back is the box it
+       was; its note may have changed while it was out of the text. */
+    el.addEventListener('jvhistory',function(){
+      if(typeof jnEmbRefresh==='function') jnEmbRefresh();
+      if(typeof jnNqRefresh==='function') jnNqRefresh();
+    });
+  }
+  /* The ribbon's controls for a note's words, while they are typed in
+     (showFmt, with nothing selected on the slide, asks): the ones a text
+     box's words have -- face, size, B I U S, raised and lowered, case,
+     clear, colour, highlight, lists, levels, alignment -- and none of the
+     box's own (its fill, line spacing, indent and style) */
+  var JN_TX_CTL=['#fmt-font','#fmt-font-btn','#fmt-szwrap','#fmt-sizecell',
+    '#fmt-smaller','#fmt-bigger','#fmt-bold','#fmt-ital','#fmt-under',
+    '#fmt-strike','#fmt-sup','#fmt-sub','#fmt-casewrap','#fmt-case-btn',
+    '#fmt-clear','#fmt-caseclear','#fmt-txlab','#fmt-txcol-btn','#fmt-txquick',
+    '#fmt-highlightwrap','#fmt-hlquick','#fmt-bulletswrap','#fmt-numberswrap',
+    '#fmt-bullets','#fmt-numbers','#fmt-indent','#fmt-outdent',
+    '#tx-run-align','#fmt-al-btn','#fmt-al-left','#fmt-al-center',
+    '#fmt-al-right','#fmt-al-justify'];
+  function jnTxFmt(){
+    /* (and while a press on the ribbon -- the face's list, the size -- has
+       the focus for a moment: the words come back to the note) */
+    var el=jnTxNow,ae=document.activeElement,et=$('#edit-tools');
+    /* (design pass 8: and while the keys are elsewhere in the open note --
+       its title, a field, its own menus -- so the ribbon does not jump as
+       the caret goes from the title to the words) */
+    var root=el&&el.closest&&el.closest('.jn-ed');
+    if(!el||!el.isConnected||!(ae===el||(et&&et.contains(ae)&&ae!==document.body)
+       ||(root&&root.contains(ae))||(ae&&ae.closest
+       &&ae.closest('.sh-menu,.dc-menu,#color-pop'))))
+      return false;
+    JN_TX_CTL.forEach(function(id){var c=$(id);if(c) c.hidden=false;});
+    function press(id,on){var c=$(id);if(c) c.setAttribute('aria-pressed',String(!!on));}
+    var q=function(c){try{return document.queryCommandState(c);}catch(e){return false;}};
+    press('#fmt-bold',q('bold'));press('#fmt-ital',q('italic'));
+    press('#fmt-under',q('underline'));press('#fmt-strike',q('strikeThrough'));
+    if(typeof listButtonsSync==='function') listButtonsSync(el);
+    /* the face and the size where the caret is */
+    var fs=$('#fmt-font');
+    if(fs&&typeof selRunFont==='function'){
+      var fv=selRunFont()||'sans';
+      if([].some.call(fs.options,function(op){return op.value===fv;})) fs.value=fv;
+      fs.style.fontFamily=(typeof fontCss==='function'&&fontCss(fv))||'';
+    }
+    var sz=$('#fmt-size');
+    if(sz&&document.activeElement!==sz&&typeof ptShow==='function'){
+      var rp=typeof selRunPt==='function'?selRunPt():0;
+      sz.value=ptShow(rp||11);
+    }
+    /* alignment: the caret's paragraph's */
+    var ps=typeof paraTouched==='function'?paraTouched(el,true):[];
+    var al=ps.length?({c:'center',r:'right',j:'justify'}[ps[0].getAttribute('data-al')]
+      ||'left'):'left';
+    ['left','center','right','justify'].forEach(function(k){
+      press('#fmt-al-'+k,al===k);});
+    var alb=$('#fmt-al-btn');
+    if(alb){
+      var w={left:['alignleft','Left'],center:['aligncentre','Centre'],
+        right:['alignright','Right'],justify:['alignjustify','Justify']}[al];
+      var i=alb.querySelector('i[data-ic],svg.bic');
+      if(i&&i.getAttribute&&i.getAttribute('data-ic')!==w[0]&&typeof bic==='function'){
+        var t=document.createElement('span');t.innerHTML=bic(w[0]);
+        if(t.firstChild) alb.replaceChild(t.firstChild,i);
+      }
+    }
+    return true;
+  }
+  /* the ribbon says what the note's words are, or that none are typed in */
+  var jnTxT=0;
+  function jnTxSync(){
+    clearTimeout(jnTxT);
+    jnTxT=setTimeout(function(){
+      if(typeof jnHomeSync==='function') jnHomeSync();
+      if(typeof showFmt==='function') showFmt();
+      if(typeof lbStyleSync==='function') lbStyleSync();
+      if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+    },0);
+  }
+  /* what the Save button's readout says, for an open note: [words, a state
+     for the look, the readout in full]. `pending`: words typed and not yet
+     in the page */
+  function jnSaveSay(pending){
+    var el=document.getElementById('deck-status'),t=el?el.textContent||'':'';
+    var full=t?t.charAt(0).toUpperCase()+t.slice(1):'';
+    if(/^NOT saved/.test(t)) return ['Not saved: the browser is full','bad',full];
+    if(/^click to reopen/.test(t)) return ['','',''];
+    if(pending||/^unsaved — saving/.test(t))
+      return ['Saving…','busy',full||'On their way'];
+    if(/^unsaved/.test(t)) return ['Not saved yet','wait',full];
+    if(/^(saved|autosaved)/.test(t)) return ['Saved','ok',full];
+    return ['','',''];
+  }
+  /* the readout changed (10-decks saveMirror): every open note says so */
+  function jnSaveSync(){
+    $$('.jn-ed').forEach(function(e){if(e._jnSave) e._jnSave();});
+  }
+  /* ---- A note being written ----
+     The same box on the page (Take a note) and over it (a note opened).
+     What you type is kept as you pause, and is one undo step when the note
+     is closed; a new note with nothing in it is never made, and a note
+     emptied is taken away. With no `page` (a project with no notes page
+     yet), `makePage` makes one as the first note is kept. */
+  function jnEditor(o){
+    var note=deep(o.note),page=o.page,wrote=!o.fresh,timer=null,done=false,
+      changed=false,tickShut=false,ro=!!page&&jnRo(page);
+    var root=jnEl('div','jn-ed'+(ro?' is-ro':'')
+      +(o.layout==='page'?' jn-ed-pg':''));   /* a note as a page */
+    jnPaint(root,note.color);
+    var scroll=jnEl('div','jn-ed-in');root.appendChild(scroll);
+    var pics=jnEl('div','jn-ed-pics');scroll.appendChild(pics);
+    var ti=jnEl('textarea','jn-ed-title');
+    ti.rows=1;ti.placeholder='Title';ti.value=note.title||'';
+    ti.setAttribute('aria-label','Title');
+    scroll.appendChild(ti);
+    /* the note's other names, a line under its title, which [[, Go to note
+       and Mentioned in find it by too */
+    var alias=jnEl('input','jn-ed-alias');alias.type='text';
+    alias.placeholder='Other names, with commas between them';
+    alias.setAttribute('aria-label','Other names for this note');
+    alias.spellcheck=false;alias.autocomplete='off';
+    scroll.appendChild(alias);
+    var aliasAsked=false;
+    root.setAttribute('data-note',note.id);   /* (a heading linked to: 59e) */
+    var main=jnEl('div','jn-ed-main');scroll.appendChild(main);
+    var chips=jnEl('div','jn-chips');scroll.appendChild(chips);
+    /* what links to this note, under it (59e) */
+    var refs=!o.fresh&&typeof jnRefsMount==='function'?jnRefsMount(scroll,{
+      page:function(){return page;},note:function(){return note;}}):null;
+    /* One row under the note: what can be done with it (the Note menu),
+       when it was written, and Close. The text's look is the ribbon's, as
+       a logbook's is. */
+    var when=jnEl('span','jn-ed-when');
+    var acts=jnEl('div','jn-ed-acts');root.appendChild(acts);
+    var moreActs=[];
+    var bodyEl=null;
+    /* the tags its text had as it was opened (59e) */
+    var tagsWas=typeof jnTagsIn==='function'?jnTagsIn(note):[];
+    /* a daily note's Previous day and Next day (59g); a typed note's
+       properties and Type (59h) */
+    var ext=jnEdExtra(root,scroll,{note:function(){return note;},
+      page:function(){return page;},close:close,set:field,soon:soon,
+      makePage:o.makePage,ro:ro,
+      /* the note as a template has it, written in from here on */
+      load:function(n2){note=deep(n2);drawAll();commit(true);}});
+    function sigOf(){
+      var c=jnNorm(deep(note));delete c.at;delete c.made;delete c.told;
+      return JSON.stringify(c);
+    }
+    var sig=sigOf();
+    function grow(t){
+      t.style.height='auto';
+      t.style.height=Math.max(t.scrollHeight,20)+'px';
+    }
+    function read(){
+      note.title=ti.value;
+      var al=jnAliasesOf(alias.value.split(','));
+      if(al.length) note.aliases=al; else delete note.aliases;
+      if(!note.items&&bodyEl){
+        /* embeds and formulas as the note keeps them, 59f2 */
+        var r=jnReadBody(typeof jnBodyOut==='function'?jnBodyOut(bodyEl):bodyEl);
+        note.text=r.text;
+        if(r.html) note.html=r.html; else delete note.html;
+      }
+    }
+    function commit(quiet){
+      clearTimeout(timer);timer=null;
+      if(ro) return;
+      read();
+      /* #tags in the text are its labels (59e) */
+      if(typeof jnTagsSync==='function'){
+        var lw=JSON.stringify(note.labels||[]);
+        tagsWas=jnTagsSync(note,tagsWas);
+        if(JSON.stringify(note.labels||[])!==lw) drawChips();
+      }
+      if(!wrote){
+        /* o.unsaid: a day's note only looked at is not kept */
+        if(jnEmpty(note)||(o.unsaid&&sigOf()===sig)) return;
+        if(!page) page=(o.makePage&&o.makePage())||'';
+        if(!page) return;
+        wrote=true;changed=true;
+        note.made=note.at=Date.now();sig=sigOf();
+        jnPut(page,note,quiet,0);
+        return;
+      }
+      var s=sigOf();
+      if(s===sig) return;
+      sig=s;changed=true;
+      note.at=Date.now();
+      jnPut(page,note,quiet);
+      /* what the words now are, for those beside them (a page's Outline):
+         a ribbon command changes them without a key */
+      root.dispatchEvent(new CustomEvent('jnwords'));
+    }
+    function soon(){
+      clearTimeout(timer);
+      timer=setTimeout(function(){commit(true);saveSay();},500);
+      saveSay();
+    }
+    function field(f,v){
+      if(v===null||v===''||v===0) delete note[f]; else note[f]=v;
+      commit(true);drawChips();drawActs();
+    }
+    /* pictures */
+    function drawPics(){
+      pics.innerHTML='';
+      pics.hidden=!(note.pics||[]).length;
+      /* (design pass 32: two pictures or more are tiles, three to a row, so
+         the note's title and words are still in sight under them) */
+      var pn=(note.pics||[]).length;
+      pics.classList.toggle('is-tiles',pn>1);
+      pics.classList.toggle('is-row3',pn>2);
+      (note.pics||[]).forEach(function(p){
+        var f=jnEl('div','jn-ed-pic');
+        var im=jnEl('img');im.src=p.src;im.alt=p.alt||'';
+        f.appendChild(im);
+        var x=jnEl('button','jn-x','×');x.type='button';
+        x.title='Remove this picture';x.setAttribute('aria-label',x.title);
+        x.addEventListener('click',function(e){
+          e.stopPropagation();
+          note.pics=note.pics.filter(function(q){return q!==p;});
+          if(!note.pics.length) delete note.pics;
+          drawPics();commit(true);
+        });
+        f.appendChild(x);
+        pics.appendChild(f);
+      });
+    }
+    function addPics(list){
+      Promise.all(list).then(function(got){
+        got=got.filter(Boolean);
+        if(!got.length){toast('That picture could not be read');return;}
+        note.pics=(note.pics||[]).concat(got);
+        drawPics();commit(true);
+      },function(){toast('That picture could not be read');});
+    }
+    function addFiles(files){
+      var l=[].filter.call(files||[],function(f){
+        return /^image\//.test(f.type||'');});
+      if(l.length) addPics(l.map(jnPicFromFile));
+      return l.length;
+    }
+    /* words */
+    function drawBody(){
+      if(bodyEl&&bodyEl.isContentEditable) bodyEl.__jvGone=1;   /* (no blur commit) */
+      main.innerHTML='';
+      main.classList.toggle('is-list',!!note.items);
+      if(note.items) drawItems(); else drawText();
+    }
+    function drawText(){
+      /* The text is a logbook's: the deck's own editor (20 editableText),
+         its paragraphs drawn as a text box's (parasDraw), with the
+         ribbon's Font, Paragraph and Styles reaching them (jnTxWire). */
+      bodyEl=jnEl('div','jn-ed-body an-tx');
+      bodyEl.setAttribute('role','textbox');
+      bodyEl.setAttribute('aria-multiline','true');
+      bodyEl.setAttribute('aria-label','Note');
+      bodyEl.setAttribute('data-ph',o.fresh?'Take a note':'Note');
+      bodyEl.spellcheck=true;
+      parasDraw(bodyEl,jnBodyParas(note));
+      blank();
+      /* pictures pasted are the note's pictures, before the words' paste */
+      bodyEl.addEventListener('paste',function(e){
+        var cd=e.clipboardData;
+        if(cd&&addFiles(cd.files)){e.preventDefault();e.stopImmediatePropagation();}
+      });
+      main.appendChild(bodyEl);
+      /* [[ links another note (59e); first, so the list's Enter and arrows
+         are its own */
+      if(typeof jnEdLinks==='function') jnEdLinks(bodyEl,{root:root,
+        page:function(){return page;},self:function(){return note.id;},
+        ro:function(){return ro;},layout:o.layout,
+        from:function(){return wrote?{page:page,id:note.id}:null;}});
+      if(!ro) jnTxWire(bodyEl,{root:root,
+        getVal:function(){return note.text||'';},
+        getHtml:function(){return note.html||'';},
+        getParas:function(){return jnBodyParas(note);},
+        setVal:function(){if(!done) commit(true);},
+        dress:function(){jnLinkify(bodyEl);}});
+      bodyEl.addEventListener('input',function(){blank();soon();});
+    }
+    function blank(){
+      if(!bodyEl) return;
+      var empty=!bodyEl.textContent.trim()
+        &&!bodyEl.querySelector('img,.jn-emb,.jn-nq,[data-list]');
+      bodyEl.classList.toggle('is-blank',empty);
+    }
+    /* a checklist */
+    function itemAt(id){
+      return (note.items||[]).map(function(i){return i.id;}).indexOf(id);
+    }
+    function focusItem(id,end){
+      var r=main.querySelector('.jn-it[data-id="'+id+'"] .jn-it-t');
+      if(!r) return;
+      try{r.focus({preventScroll:false});jnCaretSet(r,end==='start'?0:1e9);}
+      catch(e){}
+    }
+    /* an item's text, {t, h} (59e), written onto the item */
+    function itemSet(x,w){
+      x.t=w.t;
+      if(w.h) x.h=w.h; else delete x.h;
+    }
+    function itemW(x){return {t:x.t||'',h:x.h||''};}
+    /* an item ticked or not, and the ones under it with it */
+    function tick(id,on){
+      var i=itemAt(id);if(i<0) return;
+      var l=note.items;
+      function set(x){if(on) x.c=1; else delete x.c;}
+      set(l[i]);
+      if(!l[i].l) for(var k=i+1;k<l.length&&l[k].l;k++) set(l[k]);
+      drawBody();commit(true);
+    }
+    function drawItems(){
+      bodyEl=null;
+      var openN=jnEl('div','jn-its'),doneN=jnEl('div','jn-its jn-its-done');
+      var nd=0;
+      note.items.forEach(function(it){
+        var r=row(it);
+        if(it.c){nd++;doneN.appendChild(r);} else openN.appendChild(r);
+      });
+      main.appendChild(openN);
+      var add=jnEl('button','jn-it-add');add.type='button';
+      add.innerHTML=bic('plus');add.appendChild(jnEl('span','','List item'));
+      add.addEventListener('click',function(e){
+        e.stopPropagation();
+        var n={id:jnId(),t:''};note.items.push(n);drawBody();focusItem(n.id);});
+      main.appendChild(add);
+      if(nd){
+        var h=jnEl('button','jn-done-h',(tickShut?'▸ ':'▾ ')+nd+' ticked item'
+          +(nd===1?'':'s'));
+        h.type='button';h.setAttribute('aria-expanded',String(!tickShut));
+        h.addEventListener('click',function(e){
+          e.stopPropagation();tickShut=!tickShut;drawBody();});
+        main.appendChild(h);
+        if(!tickShut) main.appendChild(doneN);
+      }
+    }
+    function row(it){
+      var r=jnEl('div','jn-it'+(it.l?' sub':'')+(it.c?' on':''));
+      r.dataset.id=it.id;
+      var g=jnEl('span','jn-it-grip','⠿');
+      g.title='Drag to move this item';g.setAttribute('aria-hidden','true');
+      if(!it.c) r.appendChild(g);
+      var ck=jnEl('button','jn-ck'+(it.c?' on':''));ck.type='button';
+      ck.setAttribute('role','checkbox');
+      ck.setAttribute('aria-checked',String(!!it.c));
+      ck.setAttribute('aria-label',it.t||'List item');
+      ck.innerHTML=bic('tick');
+      ck.addEventListener('click',function(e){e.stopPropagation();tick(it.id,!it.c);});
+      r.appendChild(ck);
+      /* The item's text is written in place, not in a textarea, so a link
+         to a note is one unit in it, drawn and followed as in a note's
+         text, and [[ links one there too. */
+      var t=jnEl('div','jn-it-t');
+      t.contentEditable=ro?'false':'true';
+      t.setAttribute('role','textbox');t.setAttribute('aria-label','List item');
+      t.spellcheck=true;
+      t.innerHTML=jnItemMarkup(it);
+      /* (the [[ list first: its Enter, arrows and Escape are its own) */
+      if(!ro) jnEdLinks(t,{root:root,item:true,
+        page:function(){return page;},self:function(){return note.id;},
+        ro:function(){return ro;},
+        from:function(){return wrote?{page:page,id:note.id}:null;}});
+      else jnNlDress(t,false,{page:page,id:note.id});
+      /* Text dropped on an item goes in as text (and its links to notes)
+         where it falls. What the browser moves within the item with its own
+         formatting (or anything else that arrives formatted) is made plain
+         text where it stands, as the item keeps it. */
+      jnDropWords(t,jnItemDrop);
+      t.addEventListener('input',function(){
+        jnItemPlain(t);itemSet(it,jnItemFrom(t));soon();});
+      t.addEventListener('paste',function(e){
+        var cd=e.clipboardData,s='';
+        if(cd&&addFiles(cd.files)){e.preventDefault();e.stopPropagation();return;}
+        try{s=cd.getData('text/plain')||'';}catch(x){}
+        var lines=s.replace(/\r/g,'').split('\n').filter(function(l){return l.trim();});
+        e.preventDefault();e.stopPropagation();
+        /* words only: what was copied with its look is not an item's */
+        if(lines.length<2){
+          document.execCommand('insertText',false,s.replace(/[\r\n]+/g,' '));return;}
+        var sp=jnItemSplit(t),at=itemAt(it.id),last=it.id;
+        lines=lines.map(function(l){return l.replace(/^\s*(?:[-*•☐☑]|\[[ x]\])\s*/i,'');});
+        itemSet(it,jnItemJoin(sp.a,{t:lines.shift(),h:''}));
+        lines.forEach(function(l,k){
+          var n={id:jnId(),t:l};
+          if(k===lines.length-1) itemSet(n,jnItemJoin({t:l,h:''},sp.z));
+          if(it.l) n.l=1;
+          note.items.splice(++at,0,n);last=n.id;
+        });
+        drawBody();focusItem(last);commit(true);
+      });
+      t.addEventListener('keydown',function(e){
+        if(e.defaultPrevented) return;        /* the [[ list's */
+        /* an item's words have no look of their own (as in a textarea) */
+        if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[biu]$/i.test(e.key)){
+          e.preventDefault();return;}
+        var i=itemAt(it.id),sel=getSelection();
+        if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey){
+          e.preventDefault();e.stopPropagation();
+          if(e.shiftKey) return;              /* an item is one line */
+          /* an empty indented item comes out to the edge first */
+          if(!it.t&&it.l){delete it.l;drawBody();focusItem(it.id);soon();return;}
+          var sp=jnItemSplit(t);
+          itemSet(it,sp.a);
+          var n={id:jnId(),t:''};itemSet(n,sp.z);
+          if(it.l) n.l=1;
+          note.items.splice(i+1,0,n);
+          drawBody();focusItem(n.id,'start');soon();
+        } else if(e.key==='Backspace'&&sel.isCollapsed&&jnCaretAt(t)===0){
+          if(it.l){e.preventDefault();delete it.l;drawBody();
+            focusItem(it.id,'start');soon();return;}
+          var p=-1;
+          for(var k=i-1;k>=0;k--) if(!!note.items[k].c===!!it.c){p=k;break;}
+          if(p<0&&it.t) return;
+          if(note.items.length<2) return;
+          e.preventDefault();
+          if(p>=0){
+            var pr=note.items[p],len=pr.t.length;
+            itemSet(pr,jnItemJoin(itemW(pr),itemW(it)));
+            note.items.splice(i,1);drawBody();
+            var pe=main.querySelector('.jn-it[data-id="'+pr.id+'"] .jn-it-t');
+            if(pe) try{pe.focus();jnCaretSet(pe,len);}catch(x){}
+          } else {
+            note.items.splice(i,1);drawBody();
+            var nx=note.items.filter(function(q){return !q.c;})[0];
+            if(nx) focusItem(nx.id,'start');
+          }
+          soon();
+        } else if(e.key==='Tab'){
+          /* under the item above it, or out from under it */
+          var firstOpen=note.items.filter(function(q){return !!q.c===!!it.c;})[0];
+          if(e.shiftKey?!it.l:(it.l||firstOpen===it)) return;
+          e.preventDefault();e.stopPropagation();
+          if(e.shiftKey) delete it.l; else it.l=1;
+          drawBody();focusItem(it.id);soon();
+        } else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+          var all=$$('.jn-it .jn-it-t',main),x=all.indexOf(t);
+          var to=all[x+(e.key==='ArrowUp'?-1:1)];
+          /* (a long item's other lines first) */
+          if(!to||!jnCaretEdge(t,e.key==='ArrowUp')) return;
+          e.preventDefault();
+          var c=jnCaretAt(t);
+          try{to.focus();jnCaretSet(to,Math.max(0,c));}catch(y){}
+        }
+      });
+      r.appendChild(t);
+      var x=jnEl('button','jn-x','×');x.type='button';
+      x.title='Delete this item';x.setAttribute('aria-label',x.title);
+      x.addEventListener('click',function(e){
+        e.stopPropagation();
+        note.items.splice(itemAt(it.id),1);
+        if(!note.items.length) note.items.push({id:jnId(),t:''});
+        drawBody();commit(true);
+      });
+      r.appendChild(x);
+      g.addEventListener('pointerdown',function(e){
+        if(e.button!==0) return;
+        e.preventDefault();e.stopPropagation();
+        dragItem(it,r,e);
+      });
+      return r;
+    }
+    /* an item dragged among the unticked ones, the ones under it with it */
+    function dragItem(it,r,e0){
+      var moved=false,host=r.parentNode;
+      r.classList.add('lift');
+      try{r.setPointerCapture(e0.pointerId);}catch(x){}
+      function move(e){
+        moved=true;
+        var rows=$$('.jn-it',host).filter(function(q){return q!==r;}),at=null;
+        rows.forEach(function(q){
+          var b=q.getBoundingClientRect();
+          if(!at&&e.clientY<b.top+b.height/2) at=q;});
+        if(at) host.insertBefore(r,at); else host.appendChild(r);
+      }
+      function up(){
+        r.removeEventListener('pointermove',move);
+        r.removeEventListener('pointerup',up);
+        r.removeEventListener('pointercancel',up);
+        r.classList.remove('lift');
+        if(!moved) return;
+        var ids=$$('.jn-it',host).map(function(q){return q.dataset.id;});
+        var kids=[],was=note.items,at=itemAt(it.id);
+        if(!it.l) for(var k=at+1;k<was.length&&was[k].l;k++) kids.push(was[k]);
+        var by={};was.forEach(function(q){by[q.id]=q;});
+        var order=[];
+        ids.forEach(function(id){
+          if(kids.some(function(q){return q.id===id;})) return;
+          order.push(by[id]);
+          if(id===it.id) order=order.concat(kids);
+        });
+        /* the ticked ones keep their place after the item they followed */
+        was.forEach(function(q,i){
+          if(order.indexOf(q)>=0) return;
+          var p=i>0?order.indexOf(was[i-1]):-1;
+          order.splice(p+1,0,q);
+        });
+        if(order[0]) delete order[0].l;
+        note.items=order;
+        drawBody();commit(true);
+      }
+      r.addEventListener('pointermove',move);
+      r.addEventListener('pointerup',up);
+      r.addEventListener('pointercancel',up);
+    }
+    /* chips: the reminder and the labels */
+    function drawChips(){
+      chips.innerHTML='';
+      if(note.due){
+        var c=jnEl('button','jn-chip jn-chip-due'+(jnDueGone(note.due)?' gone':''));
+        c.type='button';c.innerHTML=bic('clock');
+        c.appendChild(jnEl('span','',jnDueSay(note.due)));
+        c.title='Change or remove the reminder';
+        c.addEventListener('click',function(e){
+          e.stopPropagation();jnDueMenu(c,note.due,dueSet);});
+        chips.appendChild(c);
+      }
+      (note.labels||[]).forEach(function(l){
+        var c=jnEl('span','jn-chip');
+        c.innerHTML=bic('tag');
+        c.appendChild(jnEl('span','',l));
+        var x=jnEl('button','jn-chip-x','×');x.type='button';
+        x.title='Take off the label “'+l+'”';
+        x.setAttribute('aria-label',x.title);
+        x.addEventListener('click',function(e){
+          e.stopPropagation();labelSet(l,false);drawChips();});
+        c.appendChild(x);
+        chips.appendChild(c);
+      });
+      chips.hidden=!chips.firstChild;
+    }
+    function dueSet(v){
+      delete note.told;
+      field('due',v||null);
+    }
+    function labelSet(l,on){
+      var ls=(note.labels||[]).filter(function(x){return x!==l;});
+      if(on) ls.push(l);
+      if(ls.length) note.labels=ls; else delete note.labels;
+      commit(true);drawChips();
+    }
+    function togglePin(){
+      if(note.pin) delete note.pin; else {note.pin=1;delete note.arch;}
+      commit(true);
+    }
+    function toggleItems(){
+      read();
+      if(note.items) jnToText(note); else jnToItems(note);
+      drawBody();drawActs();commit(true);
+      focusWords();
+    }
+    function toggleArch(){
+      if(note.arch) delete note.arch; else {note.arch=1;delete note.pin;}
+      close();
+    }
+    /* What can be done with the note, by name: the Note menu's rows and, on
+       a notes page, the ribbon's Note tab (59c jnNoteTab) */
+    function act(k,b){
+      if(ro) return;
+      /* what was just typed is read first: a type chosen from the ribbon
+         just after typing found the note empty and put the type's template
+         over the text */
+      read();
+      b=b||acts.querySelector('.jn-ed-menu')||root;
+      if(k==='color') jnColorMenu(b,note.color,function(c){
+        field('color',c||null);jnPaint(root,c);});
+      else if(k==='labels') jnLabelMenu(b,page?[page]:[],
+        (note.labels||[]).slice(),labelSet);
+      else if(k==='due') jnDueMenu(b,note.due,dueSet);
+      else if(k==='type'){if(ext.typeMenu) ext.typeMenu(b);}
+      else if(k==='field'){if(ext.addField) ext.addField(b);}
+      else if(k==='pic') jnAskPics(function(fs){addFiles(fs);});
+      else if(k==='draw') jnDraw(function(u){addPics([jnPicFromSrc(u)]);});
+      else if(k==='items') toggleItems();
+      else if(k==='pin') togglePin();
+      else if(k==='fold') field('fold',note.fold?null:1);
+      else if(k==='arch') toggleArch();
+      else if(k==='more') moreMenu(b);
+      else if(k==='link'){
+        if(bodyEl&&typeof jnLinkStart==='function'){
+          if(!bodyEl.isContentEditable&&bodyEl._beginEdit) bodyEl._beginEdit();
+          jnLinkStart(bodyEl);
+        }
+      }
+      else if(k==='names'){
+        aliasAsked=true;alias.hidden=false;
+        setTimeout(function(){try{alias.focus();}catch(e){}},0);
+      }
+    }
+    function moreMenu(b){
+      commit(true);
+      jnNoteMenu(b,page,note.id,{inEditor:true,close:close,
+        redraw:function(){
+          var g=jnFind(note.id,page);
+          if(g){note=deep(g.note);sig=sigOf();drawAll();} else {done=true;
+            if(o.onDone) o.onDone();}
+        }});
+    }
+    /* the Note menu: the note's own things first, then More's */
+    function noteMenu(b){
+      commit(true);
+      var m=jnMenu();
+      menuHead(m,'This note');
+      /* (design pass 14: in the order of Home's Notes) */
+      pjtMenuRow(m,bic('pin'),note.pin?'Unpin':'Pin to the top',function(){act('pin');});
+      pjtMenuRow(m,bic('palette'),'Colour',function(){act('color',b);});
+      pjtMenuRow(m,bic('tag'),'Labels',function(){act('labels',b);});
+      /* (design pass 8: Date, as the ribbon's Date says it) */
+      pjtMenuRow(m,bic('calendar'),'Date',function(){act('due',b);},
+        'A date for this note, and a reminder then');
+      if(ext.typeMenu) pjtMenuRow(m,bic('types'),'Type',function(){act('type',b);});
+      pjtMenuRow(m,bic(note.fold?'expand':'collapse'),note.fold?'Show the whole '
+        +'note on the board':'Collapse the note to its heading on the board',
+        function(){act('fold');},note.fold?'The board shows all of this note '
+          +'again':'The board shows only the heading of this note');
+      pjtMenuRow(m,bic('textcase'),'Other names',function(){act('names');},
+        'Other names for this note, which [[, Go to note and Mentioned in '
+        +'find the note by too');
+      menuHead(m,'Add');
+      /* a link to a note, by its name, from the note itself, as well as by
+         [[, Ctrl+K and the button on Insert */
+      if(!note.items) pjtMenuRow(m,bic('link'),'Link to note',function(){
+        act('link');},'Link to another note where the caret is: type the '
+        +'note’s name ([[ or Ctrl+K)');
+      pjtMenuRow(m,bic('plus'),'Field',function(){act('field',b);},
+        'A field on this note: words, a number, a date, a tick, a choice or a '
+        +'link to a note');
+      pjtMenuRow(m,bic('image'),'Picture',function(){act('pic');},
+        'A picture from this computer (or paste one)');
+      pjtMenuRow(m,bic('pen'),'Drawing',function(){act('draw');});
+      pjtMenuRow(m,bic('checklist'),note.items?'Hide checkboxes':'Checkboxes',
+        function(){act('items');},note.items?'Turn this checklist back into text'
+          :'Turn the lines of this note into a checklist');
+      menuHead(m,'Keep');
+      pjtMenuRow(m,bic('archive'),note.arch?'Unarchive':'Archive',
+        function(){act('arch');},note.arch?'Put this note back among your notes'
+          :'Put this note away, without deleting it');
+      if(wrote||(!jnEmpty(note)&&!o.unsaid))
+        /* labelled for what it holds, not "More..." */
+        pjtMenuRow(m,bic('menu'),'Copy, move or delete',function(){moreMenu(b);},
+          'Copy, move, link to and delete this note');
+      jnMenuAt(b,m);
+    }
+    function drawActs(){
+      acts.innerHTML='';
+      if(ro) acts.appendChild(jnEl('span','jn-ro','Read only in this project'));
+      else if(note.bin){
+        acts.appendChild(jnBtn(bic('undo'),'Restore','Put this note back',function(){
+          field('bin',null);close();}));
+        acts.appendChild(jnBtn(bic('trash'),'Delete for good',
+          'Delete this note. This cannot be undone after the page is closed',function(){
+            changed=false;done=true;
+            jnDo(page,[{k:'del',ids:[note.id]}]);
+            if(o.onDone) o.onDone();
+          }));
+      } else acts.appendChild(jnBtn(bic('menu'),'Note options ▾','This note: its '
+        +'colour, labels, a reminder, pictures, checkboxes, archive and more',
+        function(b){noteMenu(b);},'jn-ed-menu'));
+      /* (design pass 57: Open as page beside the Note menu -- over the
+         note it stood alone in a row of its own, the title pushed down) */
+      if(!note.bin) moreActs.forEach(function(x){acts.appendChild(x);});
+      acts.appendChild(jnEl('span','jn-spring'));
+      acts.appendChild(when);
+      /* a note open as a page has Back to notes instead of Close */
+      if(o.layout!=='page') acts.appendChild(jnBtn(bic('tick'),'Close',
+        'Close this note (Esc). What you wrote is kept',close,'jn-close'));
+      saveSay();
+    }
+    /* Whether the note's text is saved, where its last edit was: Saving…
+       while it is on its way, Saved once the file or the browser has it,
+       and the reason when it has not. It mirrors the Save button's own
+       readout (10-decks statusSay), never ahead of it. When it was edited
+       is the hover. A note of a page that is not on screen keeps its Edited
+       time, because that page's save is its own. */
+    function saveSay(){
+      var ed=o.fresh&&!wrote?'':'Edited '+jnWhen(note.at);
+      var s=!ro&&ed&&pres&&pres.name===page?jnSaveSay(!!timer):null;
+      when.textContent=s&&s[0]?s[0]:ed;
+      when.title=s&&s[0]?ed+'. '+s[2]:'';
+      when.setAttribute('data-save',s&&s[0]?s[1]:'');
+    }
+    root._jnSave=saveSay;
+    function drawAll(){
+      ti.value=note.title||'';grow(ti);ti.readOnly=ro;
+      alias.value=(note.aliases||[]).join(', ');alias.readOnly=ro;
+      /* (a note being begun, and a read-only one, show it only when it
+         has other names) */
+      /* and every other note too: the line is hidden unless asked for
+         through the Note menu's Other names, since it would stand under
+         every title */
+      alias.hidden=!aliasAsked&&!(note.aliases||[]).length;
+      jnPaint(root,note.color);
+      drawPics();drawBody();drawChips();drawActs();ext.draw();
+      if(refs) refs.draw();
+      saveSay();
+    }
+    function focusWords(){
+      if(note.items){
+        var f=note.items.filter(function(i){return !i.c;})[0];
+        if(f) focusItem(f.id);
+      } else if(bodyEl){
+        try{
+          if(!bodyEl.isContentEditable&&bodyEl._beginEdit) bodyEl._beginEdit();
+          bodyEl.focus();
+          var s=getSelection();s.selectAllChildren(bodyEl);s.collapseToEnd();
+        }catch(e){}
+      }
+    }
+    function close(){
+      if(done) return;
+      if(ro){done=true;if(o.onDone) o.onDone();jnTxSync();return;}
+      /* the words' editor lets go first (its blur keeps what it holds) */
+      if(bodyEl&&bodyEl.isContentEditable) try{bodyEl.blur();}catch(e){}
+      if(jnTxNow===bodyEl) jnTxNow=null;
+      jnTxSync();                    /* (Home's notes again: 59c jnHomeSync) */
+      read();
+      /* the empty items of a checklist are not items */
+      if(note.items&&note.items.some(function(i){return i.t.trim();}))
+        note.items=note.items.filter(function(i){return i.t.trim();});
+      commit(true);
+      done=true;
+      if(wrote&&jnEmpty(note)) jnDo(page,[{k:'del',ids:[note.id]}]);
+      else if(changed&&pres&&pres.name===page) markDirty();
+      if(o.onDone) o.onDone(wrote&&!jnEmpty(note)?note:null);
+    }
+    ti.addEventListener('input',function(){
+      if(ti.value.indexOf('\n')>=0) ti.value=ti.value.replace(/\n/g,' ');
+      grow(ti);soon();});
+    ti.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){e.preventDefault();focusWords();}});
+    alias.addEventListener('input',soon);
+    alias.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){e.preventDefault();focusWords();}});
+    root.addEventListener('keydown',function(e){
+      if((e.ctrlKey||e.metaKey)&&!e.altKey){
+        var k=e.key.toLowerCase();
+        if(k==='s'){commit(true);return;}        /* the file's own save */
+        if(k==='enter'){e.preventDefault();e.stopPropagation();close();return;}
+      }
+      if(e.key==='Escape'&&!e.defaultPrevented){
+        e.preventDefault();e.stopPropagation();close();return;}
+      e.stopPropagation();
+    });
+    root.addEventListener('paste',function(e){
+      if(e.defaultPrevented) return;
+      var cd=e.clipboardData;
+      if(cd&&addFiles(cd.files)){e.preventDefault();}
+      e.stopPropagation();
+    });
+    root.addEventListener('dragover',function(e){
+      if([].indexOf.call((e.dataTransfer||{}).types||[],'Files')>=0){
+        e.preventDefault();e.stopPropagation();}});
+    root.addEventListener('drop',function(e){
+      var fs=(e.dataTransfer||{}).files;
+      if(addFiles(fs)){e.preventDefault();e.stopPropagation();}
+    });
+    /* A note linked to is renamed while this one is open: the links here
+       say the new name (jnNamesFollow). With nothing of this note's waiting
+       to be kept, that is not an edit of it: the note as kept says the new
+       names too, written by the same follow. */
+    root.__jnRelink=function(){
+      if(ro||done) return;
+      read();
+      var clean=!timer&&sigOf()===sig,any=false;
+      (note.items?$$('.jn-it-t',main):bodyEl?[bodyEl]:[]).forEach(function(el){
+        if(!jnLinkTextsNow(el)) return;
+        any=true;
+        var r=el.closest('.jn-it'),i=note.items&&r?itemAt(r.dataset.id):-1;
+        if(i>=0) itemSet(note.items[i],jnItemFrom(el));
+      });
+      if(!any) return;
+      read();
+      if(clean) sig=sigOf();
+    };
+    drawAll();
+    jnTxSync();                      /* (Home's words now: 59c jnHomeSync) */
+    return {el:root,close:close,commit:commit,act:act,
+      addAct:function(x){moreActs.push(x);drawActs();},
+      note:function(){return note;},focus:function(where){
+      setTimeout(function(){
+        if(where==='title') try{ti.focus();}catch(e){}
+        else focusWords();
+        grow(ti);
+      },0);
+    },id:note.id,
+    /* kept on another page from here on (Keep in), still being written */
+    setPage:function(to){
+      if(!to||to===page) return;
+      commit(true);
+      if(wrote) jnMoveTo(page,[note.id],to,true);
+      page=to;
+    }};
+  }
+  /* what is being written is kept at once when the window is left or shut,
+     or the last half second of typing is lost */
+  function jnFlush(){
+    if(jnOpenNow) jnOpenNow.commit(true);
+    if(jnQuickNow) jnQuickNow.commit(true);
+    jnBoards.forEach(function(b){if(b.take) b.take.commit(true);});
+  }
+  function jnAskPics(fn){
+    var i=jnEl('input');i.type='file';i.accept='image/*';i.multiple=true;
+    i.style.display='none';
+    document.body.appendChild(i);
+    i.addEventListener('change',function(){fn(i.files);i.remove();});
+    i.click();
+  }
+
+  /* ---- A note opened, over whatever is on screen ------------------------- */
+  var jnOpenNow=null;
+  function jnOpen(page,id,o){
+    if(jnOpenNow) jnOpenNow.close();
+    o=o||{};
+    var got=o.note?{page:page,note:o.note}:jnFind(id,page);
+    if(!got){toast('That note is not in this browser');return;}
+    /* what Go to note offers first */
+    if(!o.fresh&&typeof jnRecentAdd==='function') jnRecentAdd(got.note.id);
+    var back=document.activeElement;
+    var sh=jnEl('div','jn-modal');
+    sh.id='jn-modal';
+    sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
+    sh.setAttribute('aria-label','Note');
+    var ed=jnEditor({page:got.page,note:got.note,fresh:!!o.fresh,
+      unsaid:!!o.unsaid,makePage:o.makePage,onDone:function(n){
+      sh.remove();
+      if(jnOpenNow===me) jnOpenNow=null;
+      if(o.onDone) o.onDone(n);
+      jnBoardsDraw();
+      if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
+    }});
+    var me={close:ed.close,commit:ed.commit,el:sh,ed:ed};
+    jnOpenNow=me;
+    sh.appendChild(ed.el);
+    sh.addEventListener('mousedown',function(e){
+      if(e.target===sh){e.preventDefault();ed.close();}});
+    sh.addEventListener('click',function(e){e.stopPropagation();});
+    /* Under the ribbon, whose Font, Paragraph and Styles are the note text's
+       (a logbook's are): otherwise the shade over the page would begin at
+       the top of the window and a press on the ribbon would close the
+       note. */
+    var et=$('#edit-tools');
+    if(et&&et.offsetParent){
+      var eb=et.getBoundingClientRect().bottom;
+      if(eb>0) sh.style.top=Math.round(eb)+'px';
+    }
+    /* (design pass 4: over the notes, not half over a project's files down
+       the side -- the shade still covers them, so a press there is not a
+       file opened under the note) */
+    var dr=deckEl.getBoundingClientRect();
+    if(dr.width>200){
+      sh.style.paddingLeft=Math.round(Math.max(0,dr.left)+16)+'px';
+      sh.style.paddingRight=Math.round(Math.max(0,innerWidth-dr.right)+16)+'px';
+    }
+    deckEl.appendChild(sh);
+    ed.focus(o.focus);
+    return me;
+  }
+
+  /* ---- A drawing --------------------------------------------------------- */
+  function jnDraw(fn){
+    var sh=jnEl('div','jn-modal jn-drawing');
+    sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
+    sh.setAttribute('aria-label','Drawing');
+    var box=jnEl('div','jn-dr');
+    var bar=jnEl('div','jn-dr-bar');
+    var cv=jnEl('canvas','jn-dr-cv');
+    cv.width=1200;cv.height=800;
+    var cx=cv.getContext('2d');
+    var st={tool:'pen',color:'#1f2328',w:4},strokes=[],undone=[],now=null;
+    function paint(){
+      cx.globalAlpha=1;
+      cx.fillStyle='#ffffff';cx.fillRect(0,0,cv.width,cv.height);
+      strokes.concat(now?[now]:[]).forEach(function(s){
+        cx.globalAlpha=s.tool==='mark'?.38:1;
+        cx.strokeStyle=s.tool==='rub'?'#ffffff':s.color;
+        cx.lineWidth=s.w;cx.lineCap='round';cx.lineJoin='round';
+        cx.beginPath();
+        s.p.forEach(function(q,i){
+          if(!i) cx.moveTo(q[0],q[1]);
+          else {
+            var l=s.p[i-1];
+            cx.quadraticCurveTo(l[0],l[1],(l[0]+q[0])/2,(l[1]+q[1])/2);
+          }
+        });
+        var z=s.p[s.p.length-1];
+        cx.lineTo(z[0]+(s.p.length<2?.1:0),z[1]);
+        cx.stroke();
+      });
+      cx.globalAlpha=1;
+      un.disabled=!strokes.length;re.disabled=!undone.length;
+      add.disabled=!strokes.length;
+    }
+    function at(e){
+      var r=cv.getBoundingClientRect();
+      return [(e.clientX-r.left)/r.width*cv.width,(e.clientY-r.top)/r.height*cv.height];
+    }
+    cv.addEventListener('pointerdown',function(e){
+      if(e.button!==0) return;
+      e.preventDefault();
+      try{cv.setPointerCapture(e.pointerId);}catch(x){}
+      now={tool:st.tool,color:st.color,
+        w:st.tool==='rub'?st.w*6:st.tool==='mark'?st.w*5:st.w,p:[at(e)]};
+      paint();
+    });
+    cv.addEventListener('pointermove',function(e){
+      if(!now) return;
+      now.p.push(at(e));paint();
+    });
+    function lift(){
+      if(!now) return;
+      strokes.push(now);undone=[];now=null;paint();
+    }
+    cv.addEventListener('pointerup',lift);
+    cv.addEventListener('pointercancel',lift);
+    var tools={};
+    function tool(k,ic,lab,tip){
+      var b=jnBtn(ic,lab,tip,function(){st.tool=k;sync();});
+      tools[k]=b;bar.appendChild(b);
+    }
+    tool('pen',bic('pen'),'Pen','Draw a line');
+    tool('mark',bic('highlighter'),'Highlighter','Draw a see-through band');
+    tool('rub',bic('eraser'),'Eraser','Rub lines out');
+    var cs=jnEl('div','jn-sws jn-dr-cols');
+    ['#1f2328','#e5534b','#e8833a','#dfb02e','#4fa85a','#4a90d9','#9a6dd7']
+      .forEach(function(c){
+        var b=jnEl('button','jn-sw jn-sw-solid');b.type='button';
+        b.style.setProperty('--jn',c);
+        b.title='Draw in this colour';b.setAttribute('aria-label','Colour '+c);
+        b.addEventListener('click',function(e){
+          e.stopPropagation();st.color=c;if(st.tool==='rub') st.tool='pen';sync();});
+        b.dataset.c=c;cs.appendChild(b);
+      });
+    bar.appendChild(cs);
+    var ws=jnEl('label','jn-dr-w','Thickness');
+    var wi=jnEl('input');wi.type='range';wi.min='2';wi.max='20';wi.value='4';
+    wi.addEventListener('input',function(){st.w=+wi.value;});
+    ws.appendChild(wi);bar.appendChild(ws);
+    var un=jnBtn(bic('undo'),'Undo','Undo the last line (Ctrl+Z)',function(){
+      if(strokes.length) undone.push(strokes.pop());paint();});
+    var re=jnBtn(bic('redo'),'Redo','Draw the line again (Ctrl+Y)',function(){
+      if(undone.length) strokes.push(undone.pop());paint();});
+    bar.appendChild(un);bar.appendChild(re);
+    function sync(){
+      Object.keys(tools).forEach(function(k){
+        tools[k].setAttribute('aria-pressed',String(k===st.tool));});
+      $$('.jn-sw',cs).forEach(function(b){
+        b.classList.toggle('on',b.dataset.c===st.color&&st.tool!=='rub');});
+    }
+    var foot=jnEl('div','jn-dr-foot');
+    foot.appendChild(jnEl('span','jn-spring'));
+    foot.appendChild(jnBtn('','Cancel','Close without adding the drawing (Esc)',shut));
+    var add=jnBtn(bic('plus'),'Add drawing','Add the drawing to the note',function(){
+      /* the part drawn on, with a margin, not the whole sheet */
+      var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+      strokes.forEach(function(s){if(s.tool!=='rub') s.p.forEach(function(q){
+        x0=Math.min(x0,q[0]-s.w);y0=Math.min(y0,q[1]-s.w);
+        x1=Math.max(x1,q[0]+s.w);y1=Math.max(y1,q[1]+s.w);});});
+      x0=Math.max(0,x0-24);y0=Math.max(0,y0-24);
+      x1=Math.min(cv.width,x1+24);y1=Math.min(cv.height,y1+24);
+      var out=cv;
+      if(x1>x0&&y1>y0){
+        out=document.createElement('canvas');
+        out.width=Math.round(x1-x0);out.height=Math.round(y1-y0);
+        out.getContext('2d').drawImage(cv,x0,y0,x1-x0,y1-y0,0,0,out.width,out.height);
+      }
+      var u=out.toDataURL('image/png');
+      shut();fn(u);
+    },'primary');
+    foot.appendChild(add);
+    function shut(){sh.remove();}
+    sh.addEventListener('keydown',function(e){
+      e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();shut();}
+      var k=e.key.toLowerCase();
+      if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();un.click();}
+      if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();re.click();}
+    });
+    sh.addEventListener('click',function(e){e.stopPropagation();});
+    box.appendChild(bar);box.appendChild(cv);box.appendChild(foot);
+    sh.appendChild(box);deckEl.appendChild(sh);
+    sync();paint();
+    sh.tabIndex=-1;
+    try{sh.focus();}catch(e){}
+  }
+
+  /* ---- What can be done with a note -------------------------------------- */
+  /* some notes' fields set, with a way back in the toast when `say` */
+  function jnSet(items,f,say){
+    var by={},was=[];
+    items.forEach(function(x){
+      (by[x.page]=by[x.page]||[]).push(x.id);
+      var g=jnFind(x.id,x.page);
+      if(g) was.push({page:g.page,note:deep(g.note)});
+    });
+    var hit=false;
+    Object.keys(by).forEach(function(p){
+      if(jnDo(p,[{k:'set',ids:by[p],f:f}])) hit=true;});
+    if(say&&hit) toastActs(say,[['Undo',function(){
+      was.forEach(function(w){jnDo(w.page,[{k:'put',note:w.note}]);});
+    }]],7000);
+  }
+  function jnBin(items){
+    var n=items.length;
+    jnSet(items,{bin:Date.now(),pin:null},n===1?'Note moved to the bin'
+      :n+' notes moved to the bin');
+  }
+  function jnArch(items,on){
+    var n=items.length;
+    jnSet(items,on?{arch:1,pin:null}:{arch:null},
+      (n===1?'Note ':n+' notes ')+(on?'archived':'back among your notes'));
+  }
+  function jnCopyOf(page,id){
+    var g=jnFind(id,page);
+    if(!g) return '';
+    var c=deep(g.note);
+    c.id=jnId();c.made=c.at=Date.now();delete c.pin;delete c.told;
+    var l=jnNotesOf(g.page),at=0;
+    l.forEach(function(n,i){if(n.id===id) at=i+1;});
+    jnPut(g.page,c,false,at);
+    return c.id;
+  }
+  function jnMoveTo(page,ids,to,quiet){
+    var ns=ids.map(function(id){return jnFind(id,page);}).filter(Boolean);
+    if(!ns.length||to===page) return;
+    /* put there first: a note is never in neither */
+    if(!jnDo(to,ns.slice().reverse().map(function(g){
+      return {k:'put',note:deep(g.note)};}))) return;
+    jnDo(page,[{k:'del',ids:ids}]);
+    if(!quiet) toast((ids.length===1?'Note':ids.length+' notes')+' moved to “'
+      +jnPageName(to)+'”',4000);
+  }
+  function jnCopyWords(items){
+    var t=items.map(function(x){
+      var g=jnFind(x.id,x.page);if(!g) return '';
+      var ti=String(g.note.title||'').trim();
+      return (ti?ti+'\n':'')+jnWords(g.note);
+    }).join('\n\n');
+    try{
+      navigator.clipboard.writeText(t).then(function(){
+        toast('Copied the words of '+(items.length===1?'the note':items.length+' notes'));
+      },function(){toast('The browser did not allow the copy');});
+    }catch(e){toast('The browser did not allow the copy');}
+  }
+  /* the More menu: on a card, in a note being written, at a right-click */
+  function jnNoteMenu(btn,page,id,o,ev){
+    var g=jnFind(id,page);if(!g) return;
+    o=o||{};
+    var n=g.note,m=jnMenu(),one=[{page:g.page,id:id}];
+    function after(){if(o.redraw) o.redraw();}
+    function sep(h){menuHead(m,h);}
+    if(n.bin){
+      pjtMenuRow(m,bic('undo'),'Restore',function(){
+        jnSet(one,{bin:null});after();});
+      pjtMenuRow(m,bic('trash'),'Delete for good',function(){
+        jnDo(g.page,[{k:'del',ids:[id]}]);after();},'','warn');
+      jnMenuAt(btn,m,ev);return;
+    }
+    if(!o.inEditor){
+      pjtMenuRow(m,bic('text'),'Open',function(){jnOpen(g.page,id);});
+      /* (design pass 14: Pin, Colour, Labels, Date, Type -- the order of
+         Home's Notes, the selection's bar and the Note menu) */
+      pjtMenuRow(m,bic('pin'),n.pin?'Unpin':'Pin to the top',function(){
+        jnSet(one,n.pin?{pin:null}:{pin:1,arch:null});after();});
+      pjtMenuRow(m,bic('palette'),'Colour',function(){
+        jnColorMenu(btn||document.body,n.color,function(c){
+          jnSet(one,{color:c||null});after();});});
+      pjtMenuRow(m,bic('tag'),'Labels',function(){
+        jnLabelMenu(btn||document.body,[g.page],(n.labels||[]).slice(),
+          function(l,on){jnLabelOn(one,l,on);});});
+      pjtMenuRow(m,bic('calendar'),'Date',function(){
+        jnDueMenu(btn||document.body,n.due,function(v){
+          jnSet(one,{due:v||null,told:null});after();});});
+      pjtMenuRow(m,bic('types'),'Type',function(){
+        jnTypeMenu(btn||document.body,g.page,n.type||'',function(id){
+          jnSet(one,{type:id||null});after();});});
+      pjtMenuRow(m,bic(n.fold?'expand':'collapse'),n.fold?'Show the whole note'
+        :'Collapse the note to its heading',function(){
+          jnSet(one,{fold:n.fold?null:1});after();},
+        n.fold?'Show all of this note on the board again'
+          :'Show only the heading of this note on the board');
+      pjtMenuRow(m,bic('plus'),'Add field',function(){
+        jnOpen(g.page,id);
+        setTimeout(function(){
+          if(jnOpenNow&&jnOpenNow.ed) jnOpenNow.ed.act('field');},60);
+      },'A field on this note: words, a number, a date, a tick, a choice or '
+        +'a link to a note');
+      pjtMenuRow(m,bic('checklist'),n.items?'Hide checkboxes':'Show checkboxes',
+        function(){
+          var c=deep(n);
+          if(c.items) jnToText(c); else jnToItems(c);
+          c.at=Date.now();jnPut(g.page,c);after();
+        });
+      pjtMenuRow(m,bic('archive'),n.arch?'Unarchive':'Archive',function(){
+        jnArch(one,!n.arch);after();});
+    }
+    if(n.items&&n.items.some(function(i){return i.c;})){
+      sep('Checklist');
+      pjtMenuRow(m,bic('undo'),'Untick every item',function(){
+        var c=deep(n);c.items.forEach(function(i){delete i.c;});
+        c.at=Date.now();jnPut(g.page,c);after();});
+      pjtMenuRow(m,bic('trash'),'Delete the ticked items',function(){
+        var c=deep(n);c.items=c.items.filter(function(i){return !i.c;});
+        if(!c.items.length) c.items=[{id:jnId(),t:''}];
+        c.at=Date.now();jnPut(g.page,c);after();});
+    }
+    sep('Copy and move');
+    pjtMenuRow(m,bic('copy'),'Make a copy',function(){
+      jnCopyOf(g.page,id);if(o.close) o.close();else after();});
+    pjtMenuRow(m,bic('paste'),'Copy the words',function(){jnCopyWords(one);});
+    if(typeof jnLinkRows==='function') jnLinkRows(m,g);
+    var others=jnPages().filter(function(p){return p!==g.page;});
+    if(others.length) pjtMenuRow(m,bic('export'),'Move to another notes page',
+      function(){jnPageMenu(btn,others,'Move to',function(p){
+        if(o.close) o.close();
+        jnMoveTo(g.page,[id],p);
+      });});
+    if(o.uses!==false&&typeof jnUseRows==='function') jnUseRows(m,one,o);
+    sep('Delete');
+    pjtMenuRow(m,bic('trash'),'Delete',function(){
+      if(o.close) o.close();
+      jnBin(one);
+    },'Move this note to the bin','warn');
+    jnMenuAt(btn,m,ev);
+  }
+  function jnPageMenu(btn,pages,head,fn){
+    var m=jnMenu();
+    menuHead(m,head);
+    pages.forEach(function(p){
+      pjtMenuRow(m,bic('notes'),jnPageName(p),function(){fn(p);});});
+    jnMenuAt(btn,m);
+  }
+  function jnLabelOn(items,l,on){
+    var by={};
+    items.forEach(function(x){
+      var g=jnFind(x.id,x.page);if(!g) return;
+      var ls=(g.note.labels||[]).filter(function(y){return y!==l;});
+      if(on) ls.push(l);
+      (by[g.page]=by[g.page]||[]).push({k:'set',ids:[x.id],
+        f:{labels:ls.length?ls:null}});
+    });
+    Object.keys(by).forEach(function(p){jnDo(p,by[p]);});
+  }
+
+  /* ---- A CARD ------------------------------------------------------------ */
+  var JN_CARD_ITEMS=12;
+  function jnCard(B,page,n){
+    var c=jnEl('article','jn-card'+(n.pin?' is-pin':''));
+    c.dataset.id=n.id;c.dataset.page=page;
+    c.tabIndex=0;
+    c.setAttribute('role','listitem');
+    c.setAttribute('aria-label',jnCardSay(page,n));
+    jnPaint(c,n.color);
+    var sel=B.isSel(n.id);
+    if(sel) c.classList.add('is-sel');
+    if(B.o.kind!=='pane'){
+      var tk=jnEl('button','jn-tick');tk.type='button';
+      tk.innerHTML=bic('tick');
+      tk.title=sel?'Unselect this note':'Select this note';
+      tk.setAttribute('aria-label',tk.title);
+      tk.setAttribute('aria-pressed',String(sel));
+      tk.addEventListener('click',function(e){
+        e.stopPropagation();B.toggle(page,n.id,e.shiftKey);});
+      c.appendChild(tk);
+    }
+    /* a pinned note says so with a mark; Pin is in its right-click menu,
+       the Note menu and the Note tab, so there is no button on every
+       card */
+    if(n.pin&&!n.bin){
+      var pin=jnEl('span','jn-pinned');pin.innerHTML=bic('pin');
+      pin.title='Pinned to the top';
+      pin.setAttribute('aria-hidden','true');   /* (the card's name says so) */
+      c.appendChild(pin);
+    }
+    var inn=jnEl('div','jn-card-in');
+    c.appendChild(inn);
+    /* a note collapsed to its heading: Collapse on Home, or its right-click
+       menu or Note menu */
+    var fold=!!n.fold;
+    if(fold){
+      c.classList.add('is-fold');
+    }
+    if(n.pics&&n.pics.length&&!fold){
+      var ps=jnEl('div','jn-pics n'+Math.min(3,n.pics.length));
+      n.pics.slice(0,6).forEach(function(p){
+        var im=jnEl('img');im.alt=p.alt||'';im.loading='lazy';im.draggable=false;
+        if(p.w&&p.h){
+          im.style.aspectRatio=p.w+'/'+p.h;
+          if(n.pics.length>1) im.style.flexGrow=String(Math.max(.4,p.w/p.h));
+        }
+        im.addEventListener('load',function(){B.laySoon();},{once:true});
+        im.src=p.src;
+        ps.appendChild(im);
+      });
+      inn.appendChild(ps);
+    }
+    var words=jnEl('div','jn-words');
+    inn.appendChild(words);
+    var t=String(n.title||'').trim();
+    if(fold) words.appendChild(jnEl('h3','jn-title',jnName(n)));
+    else if(t) words.appendChild(jnEl('h3','jn-title',t));
+    /* (design pass 34: an untitled daily note is headed by its day, as a
+       page of a journal is -- the day was a chip at the foot) */
+    else if(n.day&&typeof jnDayTitle==='function')
+      words.appendChild(jnEl('h3','jn-title jn-title-day',jnDayTitle(n.day)));
+    if(fold){}
+    else if(n.items){
+      var open=n.items.filter(function(i){return !i.c;}),
+        tick=n.items.filter(function(i){return i.c;});
+      var ul=jnEl('ul','jn-cl');
+      open.concat(tick).slice(0,JN_CARD_ITEMS).forEach(function(i){
+        var li=jnEl('li','jn-ci'+(i.l?' sub':'')+(i.c?' on':''));
+        var ck=jnEl('button','jn-ck'+(i.c?' on':''));ck.type='button';
+        ck.setAttribute('role','checkbox');
+        ck.setAttribute('aria-checked',String(!!i.c));
+        ck.setAttribute('aria-label',i.t||'List item');
+        ck.innerHTML=bic('tick');
+        ck.disabled=!!n.bin;
+        ck.addEventListener('click',function(e){
+          e.stopPropagation();jnTickItem(page,n.id,i.id,!i.c);});
+        li.appendChild(ck);
+        var sp=jnEl('span','jn-ci-t');
+        /* an item's links, said and followed as a note's text's */
+        if(i.h){sp.innerHTML=jnItemMarkup(i);jnNlDress(sp,false,{page:page,id:n.id});}
+        else sp.textContent=i.t;
+        li.appendChild(sp);ul.appendChild(li);
+      });
+      words.appendChild(ul);
+      if(n.items.length>JN_CARD_ITEMS)
+        words.appendChild(jnEl('div','jn-more','+ '+(n.items.length-JN_CARD_ITEMS)
+          +' more item'+(n.items.length-JN_CARD_ITEMS===1?'':'s')));
+      jnLinkify(ul);
+    } else if(String(n.text||'').trim()){
+      var b=jnEl('div','jn-body');
+      b.innerHTML=jnParasMarkup(jnBodyParas(n));
+      jnLinkify(b);
+      words.appendChild(b);
+      if(/\$|\\\(|\\\[/.test(n.text)&&typeof typeset==='function'){
+        try{typeset(b);}catch(e){}
+        setTimeout(function(){B.laySoon();},400);
+      }
+    } else if(!t&&!(n.pics||[]).length&&!n.type&&!(n.fields||[]).length)
+      words.appendChild(jnEl('div','jn-body jn-blank','Empty note'));
+    if(!fold){
+      jnCardProps(words,page,n);     /* its type and properties */
+      jnTplCardLine(words,n);        /* a template says so */
+    }
+    if(!words.firstChild) words.hidden=true;
+    var chips=jnEl('div','jn-chips');
+    /* (design pass 17: a daily note's day, unless its title says it -- an
+       untitled one in Daily notes said nothing of its day) */
+    if(n.day&&typeof jnDayTitle==='function'&&t&&t!==jnDayTitle(n.day)){
+      var dd=jnEl('span','jn-chip jn-chip-day');
+      dd.innerHTML=bic('calendar');dd.appendChild(jnEl('span','',jnDayTitle(n.day)));
+      dd.title='The daily note of '+jnDayTitle(n.day);
+      chips.appendChild(dd);
+    }
+    if(n.due){
+      var d=jnEl('span','jn-chip jn-chip-due'+(jnDueGone(n.due)?' gone':''));
+      d.innerHTML=bic('clock');d.appendChild(jnEl('span','',jnDueSay(n.due)));
+      chips.appendChild(d);
+    }
+    (n.labels||[]).forEach(function(l){
+      var x=jnEl('button','jn-chip');x.type='button';x.innerHTML=bic('tag');
+      x.appendChild(jnEl('span','',l));
+      x.title='Show the notes labelled “'+l+'”';
+      x.addEventListener('click',function(e){e.stopPropagation();B.showLabel(l);});
+      chips.appendChild(x);
+    });
+    if(n.arch&&B.st.view!=='arch'){
+      var ac=jnEl('span','jn-chip');ac.innerHTML=bic('archive');
+      ac.appendChild(jnEl('span','','Archived'));chips.appendChild(ac);
+    }
+    jnCardKey(chips,page,n);         /* its key and progress */
+    if(chips.firstChild&&!fold) inn.appendChild(chips);
+    /* (design pass 38: a note in the bin says when it goes -- the bin said
+       30 days, of a note with three of them left) */
+    if(n.bin&&!fold) inn.appendChild(jnEl('div','jn-binwhen',jnBinWhen(n.bin)));
+    if(B.o.foot) B.o.foot(c,page,n);
+    else {
+      var acts=jnEl('div','jn-acts');
+      if(n.bin){
+        acts.appendChild(jnBtn(bic('undo'),'Restore','Put this note back',
+          function(){jnSet([{page:page,id:n.id}],{bin:null});}));
+        acts.appendChild(jnBtn(bic('trash'),'Delete for good',
+          'Delete this note for good',function(){
+            jnDo(page,[{k:'del',ids:[n.id]}]);}));
+      }
+      /* a note's Colour, Archive and More come up on a right-click, as a
+         file's do in File control, so there is no row of buttons under
+         every card */
+      if(acts.firstChild) c.appendChild(acts);
+    }
+    c.addEventListener('click',function(e){
+      if(e.target.closest('a,button')) return;
+      if(B.dragged){B.dragged=false;return;}
+      if(getSelection&&String(getSelection())&&c.contains(getSelection().anchorNode)
+         &&B.o.kind==='pane') return;
+      if(B.sel.length||e.ctrlKey||e.metaKey){B.toggle(page,n.id,e.shiftKey);return;}
+      /* a long note opens as a page (59f2) */
+      if(typeof jnOpenBest==='function') jnOpenBest(page,n.id); else jnOpen(page,n.id);
+    });
+    c.addEventListener('contextmenu',function(e){
+      e.preventDefault();e.stopPropagation();
+      jnNoteMenu(c,page,n.id,{},e);});
+    c.addEventListener('keydown',function(e){
+      if(e.target!==c||e.ctrlKey||e.metaKey||e.altKey) return;
+      var one=[{page:page,id:n.id}],k=e.key,got=true;
+      if(k==='Enter'){
+        if(typeof jnOpenBest==='function') jnOpenBest(page,n.id); else jnOpen(page,n.id);}
+      else if(k===' '||k==='x') B.toggle(page,n.id,e.shiftKey);
+      else if(k==='f'&&!n.bin) jnSet(one,n.pin?{pin:null}:{pin:1,arch:null});
+      else if(k==='e'&&!n.bin) jnArch(one,!n.arch);
+      else if(k==='Delete'||k==='#'){
+        if(n.bin) jnDo(page,[{k:'del',ids:[n.id]}]); else jnBin(one);}
+      else if(k==='ArrowRight'||k==='ArrowLeft'||k==='ArrowUp'||k==='ArrowDown')
+        B.step(c,k);
+      else got=false;
+      if(got){e.preventDefault();e.stopPropagation();}
+    });
+    B.dragArm(c,page,n);
+    return c;
+  }
+  function jnTickItem(page,id,item,on){
+    var g=jnFind(id,page);if(!g) return;
+    var c=deep(g.note),i=(c.items||[]).map(function(x){return x.id;}).indexOf(item);
+    if(i<0) return;
+    function set(x){if(on) x.c=1; else delete x.c;}
+    set(c.items[i]);
+    if(!c.items[i].l)
+      for(var k=i+1;k<c.items.length&&c.items[k].l;k++) set(c.items[k]);
+    c.at=Date.now();
+    jnPut(g.page,c);
+  }
+
+  /* ---- The board ----------------------------------------------------------
+     o.kind   'page' (the notes page), 'control' (File control's Notes) or
+              'pane' (beside a slide or a logbook)
+     o.pages  fn: the notes pages shown
+     o.lazy   fn: makes a notes page, as the first note is kept (a project
+              with none), and names it
+     o.drawn  fn: called as the cards have been drawn
+     o.foot   fn(card, page, note): the pane's Paste in and Link in */
+  var jnBoards=[];
+  function jnBoardsDraw(){
+    jnBoards=jnBoards.filter(function(b){return b.host.isConnected;});
+    jnBoards.forEach(function(b){b.drawSoon();});
+  }
+  /* Take a note's words: on a board of a type's field, the column a note
+     taken goes into (design pass 60, 59k jnKanban) */
+  /* A note longer than its card shows says so under its text, so the faded
+     foot does not hide that there is more or that a press opens the
+     note. */
+  function jnCutSay(c){
+    var b=c.querySelector('.jn-body');
+    if(!b||b.classList.contains('jn-blank')) return;
+    var cut=b.scrollHeight>b.clientHeight+2,s=c.querySelector('.jn-cut');
+    if(cut&&!s){
+      s=jnEl('span','jn-cut','Open the note to read the rest');
+      b.parentNode.insertBefore(s,b.nextSibling);
+    } else if(!cut&&s) s.remove();
+  }
+  function jnTakeWords(B){
+    return B&&B.kbTake&&B.host&&B.host.classList.contains('is-board')
+      ?'Take a note in \u201c'+B.kbTake.words+'\u201d':'Take a note';
+  }
+  function jnBoard(host,o){
+    var B={host:host,o:o,sel:[],dragged:false,take:null,tbl:{},
+      st:{view:'notes',label:'',q:'',type:'',color:'',tag:'',page:'',ntype:''}};
+    host.innerHTML='';
+    host.classList.add('jn','jn-k-'+o.kind);
+    var side=null,main=jnEl('div','jn-main');
+    if(o.kind==='page'){
+      side=jnEl('nav','jn-side');side.setAttribute('aria-label','Notes');
+      host.appendChild(side);
+    }
+    host.appendChild(main);
+    B.main=main;
+    B.cal=jnCalMount(B);             /* the calendar, on a page's right */
+    /* the bar */
+    var bar=jnEl('div','jn-bar');main.appendChild(bar);
+    var qw=jnEl('label','jn-q');
+    qw.innerHTML=bic('find');
+    var q=jnEl('input');q.type='search';q.placeholder='Search notes';
+    q.spellcheck=false;q.autocomplete='off';
+    q.setAttribute('aria-label','Search notes');
+    qw.appendChild(q);bar.appendChild(qw);
+    q.addEventListener('input',function(){B.st.q=q.value;draw();});
+    q.addEventListener('keydown',function(e){
+      if(e.key==='Escape'){
+        e.preventDefault();e.stopPropagation();
+        if(q.value||B.st.type||B.st.color||B.st.tag||B.st.ntype){
+          q.value='';B.st.q='';B.st.type='';B.st.color='';B.st.tag='';
+          if(B.st.view!=='type') B.st.ntype='';
+          draw();}
+        else {
+          q.blur();
+          /* (design pass 7: the board keeps the keys -- C, J, / -- not the
+             page under it) */
+          try{host.focus({preventScroll:true});}catch(x){}
+        }
+      } else if(e.key!=='Tab') e.stopPropagation();
+    });
+    var pageSel=null;
+    if(o.kind==='pane'){
+      pageSel=jnEl('select','rbn-sel jn-pagesel');
+      pageSel.setAttribute('aria-label','The notes page shown');
+      pageSel.addEventListener('change',function(){
+        B.st.page=pageSel.value;draw();});
+      bar.appendChild(pageSel);
+    }
+    var sortSel=null,seg=null,groupSel=null;
+    if(o.kind!=='pane'){
+      bar.appendChild(jnEl('span','jn-spring'));
+      /* the word is in its own span so the narrow bar can leave it out and
+         the list keeps its name */
+      var sl=jnEl('label','jn-sort');sl.appendChild(jnEl('span','jn-sort-t','Order'));
+      sortSel=jnEl('select','rbn-sel');
+      sortSel.setAttribute('aria-label','Order');
+      sortSel.title='The order of the notes';
+      [['mine','Custom order'],['edited','Last edited'],['made','Newest first'],
+       ['title','Title, A to Z'],['due','Reminder, soonest first']].forEach(function(s){
+        var op=jnEl('option','',s[1]);op.value=s[0];sortSel.appendChild(op);});
+      sortSel.value=jnPref('sort','mine');
+      sortSel.addEventListener('change',function(){
+        jnPrefSet('sort',sortSel.value);jnBoardsDraw();});
+      sl.appendChild(sortSel);bar.appendChild(sl);
+      /* the notes in groups, by type (a notes page's is Group by type on
+         its ribbon, since its bar has no room for it at 1100 px) */
+      if(o.kind==='control'){
+        var gl=jnEl('label','jn-sort');gl.appendChild(jnEl('span','jn-sort-t','Group'));
+        groupSel=jnEl('select','rbn-sel');
+        groupSel.setAttribute('aria-label','Group');
+        groupSel.title='The notes in groups, or not';
+        [['','None'],['type','By type']].forEach(function(s){
+          var op=jnEl('option','',s[1]);op.value=s[0];groupSel.appendChild(op);});
+        groupSel.value=jnPref('group','');
+        groupSel.addEventListener('change',function(){
+          jnPrefSet('group',groupSel.value);jnBoardsDraw();});
+        gl.appendChild(groupSel);bar.appendChild(gl);
+      }
+      seg=jnEl('div','fdp-viewseg jn-seg');
+      seg.setAttribute('role','group');seg.setAttribute('aria-label','View');
+      [['grid',bic('grid'),'Grid','The notes side by side (Ctrl+G)'],
+       ['list',bic('menu'),'List','The notes one under another (Ctrl+G)'],
+       /* each note a tile, its first picture its cover */
+       ['gallery',bic('image'),'Gallery','The notes as tiles: each note’s '
+         +'first picture large, or the note’s first words'],
+       /* the notes in columns, a kanban board (59k) */
+       ['board',bic('kanban'),'Board','The notes in columns, one for each '
+         +'choice of a field (a task’s Status), colour or type: drag a note '
+         +'to another column, or Alt+Left and Alt+Right, to change the note'],
+       /* the notes on their dates, a month or a timeline (59m) */
+       ['dates',bic('calendar'),'Dates','The notes on their dates: a month, '
+         +'or a timeline from a start to an end, dragged to change the dates'],
+       ['table',bic('table'),'Table','The notes of this type as a table: the '
+         +'type’s fields as columns, sorted and filtered there']]
+        .forEach(function(v){
+          var b=jnBtn(v[1],v[2],v[3],function(){B.view(v[0]);});
+          b.classList.add('fdp-viewb');b.dataset.view=v[0];seg.appendChild(b);
+        });
+      bar.appendChild(seg);
+    }
+    /* Graph beside Grid and List (59f) */
+    if(typeof jnGraphSeg==='function') jnGraphSeg(B,seg,bar);
+    /* In File control's Notes and the Notes pane, the calendar comes from a
+       button (59g jnCalPop; a page has it as a column), and in the pane a
+       type's notes can be a table, which scrolls sideways in its own
+       box. */
+    var calB=null,tblB=null;
+    calB=jnBtn(bic('calendar'),'Calendar ▾','The month: the days with '
+      +'their daily note and with notes due, a press on one opening its '
+      +'note',function(b){jnCalPop(B,b);},'jn-calb');
+    calB.setAttribute('aria-haspopup','true');
+    calB.setAttribute('aria-expanded','false');
+    bar.appendChild(calB);
+    B.calB=calB;
+    /* On a notes page, shown only while the calendar steps aside (59g
+       jnCalFits): asked for, with no room for its column beside the
+       notes. */
+    calB.hidden=o.kind==='page';
+    B.calAside=function(on){
+      if(calB.hidden===!on) return;
+      calB.hidden=!on;
+      if(!on&&B.calPop&&B.calPop.el.isConnected) overlayHide(B.calPop.menu);
+      barFit(true);
+    };
+    if(o.kind==='pane'){
+      tblB=jnBtn(bic('table'),'Table','The notes of this type as a table: the '
+        +'type’s fields as columns, sorted and filtered there',function(){
+          jnPrefSet('pane-view',jnPref('pane-view','')==='table'?'':'table');
+          jnBoardsDraw();},'jn-tblb');
+      tblB.hidden=true;bar.appendChild(tblB);
+    }
+    /* ---- The bar on one row, as the ribbon is ----
+       Never a second row. As the board narrows (a project's files down the
+       side, the calendar on its right, a window of 1100 px) the bar steps
+       down a step at a time until it fits with room to type a search:
+       1. the words Order and Group go (their lists say what they are, and
+          keep the names for a screen reader);
+       2. Grid, List, Graph and Table fold into a View menu;
+       3. the order (and File control's grouping) go into that menu too. */
+    var viewDoor=null,barStep=0,barW=0;
+    var VIEW_IC={grid:'grid',list:'menu',gallery:'image',board:'kanban',
+      dates:'calendar',table:'table',graph:'graph'};
+    if(seg){
+      viewDoor=jnBtn(bic('grid'),'Grid ▾','How the notes are shown: Grid, List, '
+        +'Board or Graph',function(b){viewMenu(b);},'jn-viewdoor');
+      viewDoor.hidden=true;bar.appendChild(viewDoor);
+      viewDoor.setAttribute('aria-haspopup','true');
+    }
+    function viewOn(){
+      if(B.graphB&&B.graphB.getAttribute('aria-pressed')==='true') return B.graphB;
+      return $$('.fdp-viewb',seg).filter(function(x){
+        return x.getAttribute('aria-pressed')==='true';})[0]||null;
+    }
+    function viewMenu(b){
+      var m=jnMenu('jn-viewmenu'),on=viewOn();
+      menuHead(m,'View');
+      $$('.fdp-viewb',seg).forEach(function(x){
+        if(x.hidden) return;
+        var r=pjtMenuRow(m,bic(VIEW_IC[x.dataset.view]||'grid'),x.textContent.trim(),
+          function(){x.click();},x.title);
+        if(x===on){r.classList.add('on');r.setAttribute('aria-current','true');}
+      });
+      if(barStep>=3) [[sortSel,'Order'],[groupSel,'Group']].forEach(function(s){
+        if(!s[0]) return;
+        menuHead(m,s[1]);
+        [].forEach.call(s[0].options,function(op){
+          var r=pjtMenuRow(m,'',op.textContent,function(){
+            s[0].value=op.value;s[0].dispatchEvent(new Event('change'));});
+          if(op.value===s[0].value){r.classList.add('on');r.setAttribute('aria-current','true');}
+        });
+      });
+      jnMenuAt(b,m);
+    }
+    function barSet(s){
+      barStep=s;
+      bar.classList.toggle('jn-bar-s1',s>=1);
+      bar.classList.toggle('jn-bar-s3',s>=3);
+      if(seg){seg.hidden=s>=2;viewDoor.hidden=s<2;}
+    }
+    function barFit(force){
+      if(!seg||bar.hidden||!bar.isConnected) return;
+      var W=bar.clientWidth;
+      if(W<60||(!force&&Math.abs(W-barW)<1)) return;
+      barW=W;
+      var on=viewOn(),s=0;
+      /* the menu button says the view now showing (Grid, List, Board), and
+         its name for a screen reader says what it is */
+      var onW=on?on.textContent.trim():'Grid';
+      viewDoor.innerHTML=bic(VIEW_IC[on?on.dataset.view:'grid']||'grid');
+      viewDoor.appendChild(jnEl('span','',onW+' ▾'));
+      for(;s<3;s++){
+        barSet(s);
+        /* fits: nothing past the bar's end, and the search 150 px wide */
+        if(!jnRowOver(bar)&&qw.getBoundingClientRect().width>=150) break;
+      }
+      if(s===3) barSet(3);
+      viewDoor.title='How the notes are shown ('+onW
+        +' now)'+(s===3?', and their order':'');
+      viewDoor.setAttribute('aria-label','View: '+onW+'. Change the view'
+        +(s===3?' or the order':''));
+    }
+    B.barFit=barFit;
+    var selbar=jnEl('div','jn-selbar');selbar.hidden=true;main.appendChild(selbar);
+    var filt=jnEl('div','jn-filt');main.appendChild(filt);
+    var takeH=jnEl('div','jn-take');main.appendChild(takeH);
+    var list=jnEl('div','jn-list');main.appendChild(list);
+    /* ---- what is on it ---- */
+    function pages(){return (o.pages()||[]).filter(function(p){
+      return (presFacts(p)||{}).kind==='notes';});}
+    function shownPages(){
+      var p=pages();
+      if(o.kind!=='pane') return p;
+      return B.st.page&&p.indexOf(B.st.page)>=0?[B.st.page]:p;
+    }
+    function notesIn(p){
+      var by=o.kind==='pane'?'mine':jnPref('sort','mine');
+      if(B.st.view==='due') by='due';
+      if(B.st.view==='days') by='day';
+      /* (the note being written above is not a card as well: it is kept
+         as you pause) */
+      var l=jnPick(jnNotesOf(p),B.st).filter(function(n){
+        return !B.take||n.id!==B.take.id;});
+      if(B.st.view==='bin') return l.sort(function(a,b){return b.bin-a.bin;});
+      return jnSorted(l,by);
+    }
+    function labelsAll(){
+      var out=[];
+      pages().forEach(function(p){jnLabelsOf(p).forEach(function(l){
+        if(out.indexOf(l)<0) out.push(l);});});
+      return out;
+    }
+    /* ---- the pieces, drawn ---- */
+    function drawSide(){
+      if(!side) return;
+      var p=pages()[0],all=p?jnNotesOf(p):[];
+      side.innerHTML='';
+      function nav(ic,lab,n,on,fn,title){
+        var b=jnEl('button','jn-nav'+(on?' on':''));b.type='button';
+        b.innerHTML=ic;b.appendChild(jnEl('span','jn-nav-t',lab));
+        if(n) b.appendChild(jnEl('span','jn-nav-n',String(n)));
+        if(title) b.title=title;
+        b.setAttribute('aria-pressed',String(!!on));
+        b.addEventListener('click',fn);
+        side.appendChild(b);
+        return b;
+      }
+      function count(st){return jnPick(all,st).length;}
+      nav(bic('notes'),'Notes',count({view:'notes'}),B.st.view==='notes',
+        function(){B.go('notes');},'Every note that is not archived');
+      nav(bic('clock'),'Reminders',count({view:'due'}),B.st.view==='due',
+        function(){B.go('due');},'The notes with a reminder');
+      nav(bic('calendar'),'Daily notes',count({view:'days'}),B.st.view==='days',
+        function(){B.go('days');},'The note of each day, the newest first');
+      var labs=labelsAll();
+      if(labs.length&&!jnSideHead(side,'labels','Labels',B)) labs=[];
+      /* a tag under another (#project/alpha) is listed under it (59e) */
+      (typeof jnLabelTree==='function'?jnLabelTree(labs):labs.map(function(l){
+        return {l:l,name:l,d:0};})).forEach(function(t){
+        var b=nav(bic('tag'),t.name,count({view:'label',label:t.l}),
+          B.st.view==='label'&&B.st.label===t.l,function(){B.showLabel(t.l);},
+          t.d?t.l:'');
+        b.dataset.label=t.l;
+        if(t.d){b.classList.add('jn-nav-sub');b.style.setProperty('--jn-d',t.d);}
+      });
+      /* (on a notes page Edit labels is on the ribbon, Organise) */
+      if(B.o.kind!=='page') nav(bic('settings'),'Edit labels',0,false,
+        function(){jnEditLabels(p);},'Add, rename and delete labels');
+      jnTypeNav(side,nav,count,B,p);
+      nav(bic('template'),'Templates',count({view:'tpl'}),B.st.view==='tpl',
+        function(){B.go('tpl');},'Templates: starting points you can reuse for '
+          +'new notes');
+      /* after Templates, which would otherwise read as one of the views */
+      if(typeof jnViewNav==='function') jnViewNav(side,nav,count,B,p);
+      side.appendChild(jnEl('div','jn-side-h'));
+      nav(bic('archive'),'Archive',count({view:'arch'}),B.st.view==='arch',
+        function(){B.go('arch');},'The notes you have put away');
+      nav(bic('trash'),'Bin',count({view:'bin'}),B.st.view==='bin',
+        function(){B.go('bin');},'Deleted notes, kept for 30 days');
+      /* In a narrow window the side is a row across the top with more places
+         than it can show. All places, at its end, lists every one (by mouse
+         there is otherwise only a scroll bar across the row), and the place
+         being looked at is kept in view. */
+      var rows=$$('.jn-nav',side);
+      var more=jnBtn(bic('menu'),'All places ▾','Every place on this notes '
+        +'page: Notes, Reminders, the labels, the types, Archive and Bin',
+        function(b){
+          var m=jnMenu('jn-navmenu');
+          menuHead(m,'Go to');
+          [].forEach.call(side.children,function(k){
+            if(k===b) return;
+            if(k.classList.contains('jn-side-h')){
+              var w=k.textContent.replace(/[▾▸]/g,'').trim();
+              if(w) menuHead(m,w);
+              return;}
+            if(!k.classList.contains('jn-nav')) return;
+            var t=k.querySelector('.jn-nav-t'),n=k.querySelector('.jn-nav-n'),
+              ic=k.querySelector('.bic');
+            var r=pjtMenuRow(m,ic?ic.outerHTML:'',(t?t.textContent:k.textContent)
+              +(n?'  ('+n.textContent+')':''),function(){k.click();},k.title);
+            if(k.classList.contains('on')){
+              r.classList.add('on');r.setAttribute('aria-current','true');}
+          });
+          jnMenuAt(b,m);
+        },'jn-nav-more');
+      more.setAttribute('aria-haspopup','true');
+      side.appendChild(more);
+      var cur=rows.filter(function(x){return x.classList.contains('on');})[0];
+      if(cur&&side.scrollWidth>side.clientWidth+1) try{
+        var cr=cur.getBoundingClientRect(),sr=side.getBoundingClientRect(),
+          mw=more.getBoundingClientRect().width;
+        if(cr.left<sr.left) side.scrollLeft-=sr.left-cr.left+8;
+        else if(cr.right>sr.right-mw) side.scrollLeft+=cr.right-(sr.right-mw)+8;
+      }catch(e){}
+    }
+    function drawFilt(){
+      filt.innerHTML='';
+      var any=B.st.q||B.st.type||B.st.color||B.st.tag
+        ||(B.st.ntype&&B.st.view!=='type');
+      /* what there is to filter by, and only that */
+      var all=[];
+      shownPages().forEach(function(p){all=all.concat(jnNotesOf(p).filter(function(n){
+        return !n.bin;}));});
+      var want=document.activeElement===q||any;
+      if(!want||B.st.view==='bin'||!all.length){filt.hidden=true;return;}
+      function chip(ic,lab,on,fn,title){
+        var b=jnEl('button','jn-fchip'+(on?' on':''));b.type='button';
+        b.innerHTML=ic;b.appendChild(jnEl('span','',lab));
+        b.setAttribute('aria-pressed',String(!!on));
+        if(title) b.title=title;
+        /* the field keeps the caret: the chips go when it is left */
+        b.addEventListener('mousedown',function(e){e.preventDefault();});
+        b.addEventListener('click',fn);
+        filt.appendChild(b);
+      }
+      function has(f){return all.some(f);}
+      /* With a search typed, the notes found come first: chips would take
+         two and a half rows above them. The chips are for a search not yet
+         typed, or a chip chosen; with a search typed, the row says how many
+         notes were found, and the field's x clears it. */
+      if(B.st.q&&!B.st.type&&!B.st.color&&!B.st.tag
+         &&!(B.st.ntype&&B.st.view!=='type')){
+        var hits=0;
+        shownPages().forEach(function(p){hits+=jnPick(jnNotesOf(p),B.st).length;});
+        filt.appendChild(jnEl('span','jn-fsay',(hits===1?'1 note':hits+' notes')
+          +' with “'+String(B.st.q).trim()+'”'));
+        filt.hidden=false;
+        return;
+      }
+      [['list',bic('checklist'),'Checklists',function(n){return n.items;}],
+       ['pic',bic('image'),'Pictures',function(n){return (n.pics||[]).length;}],
+       ['link',bic('link'),'Web links',jnHasLink],
+       ['due',bic('clock'),'Reminders',function(n){return n.due;}],
+       ['day',bic('calendar'),'Daily notes',function(n){return n.day;}]].forEach(function(t){
+        if(!has(t[3])&&B.st.type!==t[0]) return;
+        chip(t[1],t[2],B.st.type===t[0],function(){
+          B.st.type=B.st.type===t[0]?'':t[0];draw();});
+      });
+      if(o.kind!=='page'||B.st.q||B.st.type||B.st.color||B.st.tag) labelsAll().forEach(function(l){
+        if(!has(function(n){return (n.labels||[]).indexOf(l)>=0;})) return;
+        chip(bic('tag'),l,B.st.tag===l,function(){
+          B.st.tag=B.st.tag===l?'':l;draw();},'Only the notes labelled “'+l+'”');
+      });
+      if((o.kind!=='page'||any)&&B.st.view!=='type')
+        jnTypeChips(chip,has,B,draw,shownPages()[0]);
+      var cols=jnColors().filter(function(c){
+        return c[0]&&has(function(n){return n.color===c[0];});});
+      if(cols.length){
+        var g=jnEl('span','jn-sws jn-fcols');
+        cols.forEach(function(c){
+          var b=jnEl('button','jn-sw'+(B.st.color===c[0]?' on':''));b.type='button';
+          b.style.setProperty('--jn',c[2]);
+          b.title='Only the '+c[1].toLowerCase()+' notes';
+          b.setAttribute('aria-label',b.title);
+          b.setAttribute('aria-pressed',String(B.st.color===c[0]));
+          b.addEventListener('mousedown',function(e){e.preventDefault();});
+          b.addEventListener('click',function(){
+            B.st.color=B.st.color===c[0]?'':c[0];draw();});
+          g.appendChild(b);
+        });
+        filt.appendChild(g);
+      }
+      if(any) chip(bic('exit'),'Clear',false,function(){
+        q.value='';B.st.q='';B.st.type='';B.st.color='';B.st.tag='';
+        if(B.st.view!=='type') B.st.ntype='';
+        draw();});
+      filt.hidden=!filt.firstChild;
+    }
+    q.addEventListener('focus',function(){drawFilt();});
+    q.addEventListener('blur',function(){setTimeout(drawFilt,0);});
+    function jnFew(){
+      if(B.st.q||B.st.type||B.st.color||B.st.tag
+         ||document.activeElement===q) return false;
+      var n=0;
+      shownPages().forEach(function(p){
+        n+=jnPick(jnNotesOf(p),{view:'notes'}).length;});
+      return n<7;
+    }
+    function drawSel(){
+      /* only notes still here are selected */
+      B.sel=B.sel.filter(function(x){return jnNotesOf(x.page).some(function(n){
+        return n.id===x.id;});});
+      selbar.hidden=!B.sel.length;
+      /* File control's: a search is for when there are notes to search */
+      bar.hidden=!!B.sel.length||(o.kind==='control'&&jnFew());
+      selbar.innerHTML='';selFolds=[];
+      if(!B.sel.length) return;
+      var n=B.sel.length,ns=B.sel.map(function(x){
+        return (jnFind(x.id,x.page)||{}).note;}).filter(Boolean);
+      selbar.appendChild(jnBtn(bic('exit'),n+' selected','Unselect every note (Esc)',
+        function(){B.unsel();},'jn-seln'));
+      var ps=[];
+      B.sel.forEach(function(x){if(ps.indexOf(x.page)<0) ps.push(x.page);});
+      function keep(){return B.sel.slice();}
+      if(B.st.view==='bin'){
+        selbar.appendChild(jnBtn(bic('undo'),'Restore','Put the selected notes back',function(){
+          jnSet(keep(),{bin:null});B.unsel();}));
+        selbar.appendChild(jnBtn(bic('trash'),'Delete for good',
+          'Delete the selected notes for good',function(){
+            var l=keep();B.unsel();
+            ps.forEach(function(p){jnDo(p,[{k:'del',ids:l.filter(function(x){
+              return x.page===p;}).map(function(x){return x.id;})}]);});
+          }));
+        return;
+      }
+      /* the selection's bar is on one row too: what does not fit (Copy
+         first, then Archive, Type, Labels, Colour and Pin) moves to the top
+         of More */
+      function act(ic,lab,title,fn){
+        var b=jnBtn(ic,lab,title,fn);selbar.appendChild(b);
+        selFolds.unshift({b:b,ic:ic,lab:lab.replace(' ▾',''),title:title,fn:fn});
+      }
+      var pinned=ns.every(function(x){return x.pin;});
+      act(bic('pin'),pinned?'Unpin':'Pin',
+        pinned?'Unpin the selected notes':'Pin the selected notes to the top',function(){
+          jnSet(keep(),pinned?{pin:null}:{pin:1,arch:null});});
+      /* (design pass 58: a ▾ on Colour and Labels, which open lists, as
+         Date's and Type's have) */
+      act(bic('palette'),'Colour ▾','The colour of the selected notes',
+        function(b){jnColorMenu(b,ns.length===1?ns[0].color:null,function(c){
+          jnSet(keep(),{color:c||null});});});
+      act(bic('tag'),'Labels ▾','Label the selected notes',function(b){
+        var l=keep(),have=labelsAll().filter(function(x){
+          return ns.every(function(y){return (y.labels||[]).indexOf(x)>=0;});});
+        jnLabelMenu(b,ps,have,function(x,on){jnLabelOn(l,x,on);});});
+      /* (design pass 14: Date, as Home's Notes has it) */
+      act(bic('calendar'),'Date ▾','A date for the selected notes, and a reminder '
+        +'then',function(b){
+          var l=keep();
+          jnDueMenu(b,ns.length===1?ns[0].due:null,function(v){
+            jnSet(l,{due:v||null,told:null});});});
+      act(bic('types'),'Type ▾','The type of the selected notes',
+        function(b){
+          var l=keep(),one=ns.length===1?ns[0].type||'':'-';
+          jnTypeMenu(b,ps[0],one,function(id){jnSet(l,{type:id||null});});});
+      var arch=ns.every(function(x){return x.arch;});
+      act(bic('archive'),arch?'Unarchive':'Archive',
+        arch?'Put the selected notes back':'Put the selected notes away, without deleting the notes',
+        function(){var l=keep();B.unsel();jnArch(l,!arch);});
+      act(bic('copy'),'Copy','Make a copy of the selected notes',function(){
+        keep().forEach(function(x){jnCopyOf(x.page,x.id);});B.unsel();});
+      selbar.appendChild(jnBtn(bic('menu'),'More ▾','Move, copy the words, use in a document',
+        function(b){
+          var l=keep(),m=jnMenu(),fold=selFolds.filter(function(f){
+            return f.b.hidden;}).reverse();
+          fold.forEach(function(f){
+            pjtMenuRow(m,f.ic,f.lab,function(){f.fn(b);},f.title);});
+          if(fold.length) menuHead(m,'');
+          pjtMenuRow(m,bic('paste'),'Copy the words',function(){jnCopyWords(l);});
+          var others=jnPages().filter(function(p){return ps.indexOf(p)<0||ps.length>1;});
+          if(others.length) pjtMenuRow(m,bic('export'),'Move to another notes page',
+            function(){jnPageMenu(b,others,'Move to',function(to){
+              B.unsel();
+              ps.forEach(function(p){if(p!==to) jnMoveTo(p,l.filter(function(x){
+                return x.page===p;}).map(function(x){return x.id;}),to);});
+            });});
+          if(typeof jnUseRows==='function') jnUseRows(m,l,{});
+          jnMenuAt(b,m);
+        }));
+      selbar.appendChild(jnBtn(bic('trash'),'Delete','Move the selected notes to the bin',
+        function(){var l=keep();B.unsel();jnBin(l);}));
+      selFit(true);
+    }
+    var selFolds=[],selW=0;
+    function selFit(force){
+      var W=selbar.clientWidth;
+      if(selbar.hidden||!selbar.isConnected||W<60||(!force&&Math.abs(W-selW)<1)) return;
+      selW=W;
+      selFolds.forEach(function(f){f.b.hidden=false;});
+      for(var i=0;i<selFolds.length&&jnRowOver(selbar);i++)
+        selFolds[i].b.hidden=true;
+    }
+    /* ---- take a note ---- */
+    function drawTake(){
+      if(B.take) return;             /* being written in: left as it is */
+      takeH.innerHTML='';takeFolds=[];takeMore=null;
+      var ps=shownPages();
+      takeH.hidden=B.st.view==='bin'||B.st.view==='arch'
+        ||(!ps.length?!o.lazy:ps.every(jnRo));
+      if(takeH.hidden) return;
+      var b=jnEl('button','jn-take-in',jnTakeWords(B));b.type='button';
+      b.title=o.kind==='page'?'A new note (C)':'A new note';
+      b.addEventListener('click',function(){B.takeOpen('text');});
+      takeH.appendChild(b);
+      [['list',bic('checklist'),'Checklist','A new checklist'+(o.kind==='page'?' (L)':'')],
+       ['pic',bic('image'),'Picture','A new note with a picture'],
+       ['draw',bic('pen'),'Drawing','A new note with a drawing'],
+       ['day',bic('today'),'Today','The note for today'+(o.kind==='page'?' (T)':'')]
+      ].forEach(function(k){
+        /* on a notes page these are the ribbon's (New, and Organise's
+           Today) and the row is its text */
+        if(o.kind==='page') return;
+        if(o.kind==='pane'&&k[0]!=='list'&&k[0]!=='day') return;
+        var x=jnBtn(k[1],k[2],k[3],function(){B.takeOpen(k[0]);});
+        takeH.appendChild(x);takeFolds.push({b:x,ic:k[1],lab:k[2],title:k[3]});
+      });
+      takeMore=jnBtn(bic('menu'),'More ▾','',function(m0){
+        var m=jnMenu();
+        takeFolds.forEach(function(f){
+          if(f.b.hidden) pjtMenuRow(m,f.ic,f.lab,function(){f.b.click();},f.title);});
+        jnMenuAt(m0,m);
+      },'jn-take-more');
+      takeMore.hidden=true;takeH.appendChild(takeMore);
+      takeFit(true);
+    }
+    /* the row stays on one line too, its text at least 110 px wide: from
+       Today back to Checklist, what does not fit goes under More at its
+       end */
+    var takeFolds=[],takeMore=null,takeW=0;
+    function takeFit(force){
+      var W=takeH.clientWidth;
+      if(B.take||takeH.hidden||!takeMore||!takeMore.isConnected||W<60
+         ||(!force&&Math.abs(W-takeW)<1)) return;
+      takeW=W;
+      var tin=takeH.querySelector('.jn-take-in');
+      function fits(){
+        return !jnRowOver(takeH)&&(!tin||tin.getBoundingClientRect().width>=110);
+      }
+      takeFolds.forEach(function(f){f.b.hidden=false;});
+      takeMore.hidden=true;
+      for(var i=takeFolds.length-1;i>=0&&!fits();i--){
+        takeFolds[i].b.hidden=true;takeMore.hidden=false;}
+      takeMore.title='More kinds of note: '+takeFolds.filter(function(f){
+        return f.b.hidden;}).map(function(f){return f.lab;}).join(', ');
+    }
+    B.takeOpen=function(kind,seed){
+      var ps=shownPages().filter(function(x){return !jnRo(x);});
+      if(!ps.length&&(!o.lazy||shownPages().length)) return;
+      if(kind==='day'){              /* today's note, over the board */
+        jnDayOpen(shownPages(),(B.st.page&&ps.indexOf(B.st.page)>=0?B.st.page
+          :ps[0])||'',jnDayToday(),{makePage:o.lazy,onDone:o.taken});
+        return;
+      }
+      if(B.take) B.take.close();
+      if(B.st.view==='bin'||B.st.view==='arch') B.go('notes');
+      var n={id:jnId(),title:'',text:'',made:Date.now(),at:Date.now()};
+      if(kind==='list'){n.items=[{id:jnId(),t:''}];delete n.text;}
+      if(B.st.view==='label') n.labels=[B.st.label];
+      else if(B.st.tag) n.labels=[B.st.tag];
+      if(B.st.ntype&&B.st.ntype!=='note') n.type=B.st.ntype;
+      if(B.st.view==='tpl') n.tpl='New template';
+      /* (design pass 60: on a board of a type's field, its first column's) */
+      if(!seed&&B.kbTake&&host.classList.contains('is-board')) seed=B.kbTake.seed;
+      Object.keys(seed||{}).forEach(function(k){n[k]=seed[k];});
+      var page=(B.st.page&&ps.indexOf(B.st.page)>=0?B.st.page:ps[0])||'';
+      function start(){
+        takeH.innerHTML='';takeH.hidden=false;takeH.classList.add('is-on');
+        if(ps.length>1&&o.kind!=='page'){
+          var lab=jnEl('label','jn-take-page','Keep in');
+          var s=jnEl('select','rbn-sel');
+          ps.forEach(function(p){var op=jnEl('option','',jnPageName(p));
+            op.value=p;s.appendChild(op);});
+          s.value=page;
+          s.addEventListener('change',function(){
+            /* a note already kept goes with it, and is written on */
+            if(B.take) B.take.setPage(s.value);
+          });
+          lab.appendChild(s);takeH.appendChild(lab);
+        }
+        B.take=jnEditor({page:page,note:n,fresh:true,makePage:o.lazy,
+          onDone:function(){
+            B.take=null;
+            document.removeEventListener('mousedown',pressed,true);
+            document.removeEventListener('click',outside,true);
+            /* after what was pressed has heard of it */
+            setTimeout(function(){draw();if(o.taken) o.taken();},0);
+          }});
+        B.take.el.classList.add('jn-ed-take');
+        takeH.appendChild(B.take.el);
+        B.take.focus();
+        document.addEventListener('mousedown',pressed,true);
+        document.addEventListener('click',outside,true);
+        host.classList.add('jn-taking');
+      }
+      /* A press that starts and ends off the note closes it, and also counts
+         as a press on whatever it was on; one that only closed the note
+         would have to be made twice. A drag across text that ends off the
+         note is not one. */
+      var out=false;
+      function off(t){
+        return !!t&&!!t.closest&&!takeH.contains(t)
+          &&!t.closest('.sh-menu,.jn-modal,#ask-dlg,#deck-toast,.jn-keep,'
+            +'#edit-tools,#rbn-tabs,.dc-menu,#color-pop,.mini-tb');
+      }
+      function pressed(e){out=off(e.target);}
+      function outside(e){
+        if(B.take&&out&&off(e.target)) B.take.close();
+      }
+      if(kind==='pic') jnAskPics(function(fs){
+        Promise.all([].slice.call(fs||[]).filter(function(f){
+          return /^image\//.test(f.type||'');}).map(jnPicFromFile))
+          .then(function(l){
+            l=l.filter(Boolean);
+            if(!l.length) return;
+            n.pics=l;start();B.take.commit(true);
+          });
+      });
+      else if(kind==='draw') jnDraw(function(u){
+        jnPicFromSrc(u).then(function(p){
+          if(!p) return;
+          n.pics=[p];start();B.take.commit(true);
+        });
+      });
+      else start();
+    };
+    /* pictures or words dropped or pasted on the board: a note each */
+    B.addFiles=function(files){
+      var ps=shownPages();
+      var l=[].filter.call(files||[],function(f){return /^image\//.test(f.type||'');});
+      if(!l.length||!ps.length) return 0;
+      Promise.all(l.map(jnPicFromFile)).then(function(got){
+        got=got.filter(Boolean);
+        if(!got.length){toast('That picture could not be read');return;}
+        jnDo(ps[0],got.map(function(p){
+          return {k:'put',note:{id:jnId(),title:'',text:'',pics:[p],
+            made:Date.now(),at:Date.now()}};}));
+        toast(got.length===1?'Added a note with the picture'
+          :'Added '+got.length+' notes, a picture each');
+      });
+      return l.length;
+    };
+    B.addText=function(t){
+      var ps=shownPages();
+      if(!ps.length||!String(t||'').trim()) return;
+      jnPut(ps[0],{id:jnId(),title:'',text:String(t).replace(/\r/g,'').trim(),
+        made:Date.now(),at:Date.now()},false,0);
+      toast('Pasted as a new note');
+    };
+    /* ---- the cards ---- */
+    function sect(head,page,notes,drag,extra){
+      var s=jnEl('section','jn-sec');
+      if(head||extra){
+        var h=jnEl('div','jn-sec-h');
+        if(head) h.appendChild(jnEl('h2','jn-sec-t',head));
+        if(extra) extra(h);
+        s.appendChild(h);
+      }
+      var g=jnEl('div','jn-grid');g.setAttribute('role','list');
+      /* (design pass 46: the list named by its heading -- Pinned, Others) */
+      var hh=s.querySelector('.jn-sec-t');
+      if(hh){hh.id='jn-sec-'+(++jnSecN);g.setAttribute('aria-labelledby',hh.id);}
+      g.dataset.page=page||'';
+      if(drag) g.dataset.drag='1';
+      notes.forEach(function(x){g.appendChild(jnCard(B,x.page,x.note));});
+      s.appendChild(g);
+      list.appendChild(s);
+    }
+    function pair(p){return function(n){return {page:p,note:n};};}
+    var drawnOnce=false,drawT=0;
+    function draw(){
+      if(!host.isConnected) return;
+      cancelAnimationFrame(drawT);drawT=0;
+      var was=drawnOnce?places():null,ae=document.activeElement,
+        fid=ae&&ae.classList&&ae.classList.contains('jn-card')&&list.contains(ae)
+          ?ae.dataset.id:'';
+      var ps=shownPages(),tf=jnTableFocus(list);
+      host.classList.toggle('jn-taking',!!B.take);
+      takeH.classList.toggle('is-on',!!B.take);
+      /* the pane keeps its own: its cards, or a type's table */
+      var v=o.kind==='pane'?(jnPref('pane-view','')==='table'?'table':'grid')
+        :jnPref('view','grid');
+      /* (design pass 34: Daily notes is a journal -- one day under another,
+         newest first, unless Grid is chosen there; in Grid the days were out
+         of their order across the columns) */
+      if(o.kind==='page'&&B.st.view==='days'&&(v==='grid'||v==='list'))
+        v=jnPref('days-view','list');
+      /* a table while the board shows one type, cards otherwise */
+      var tt=jnBoardType(B,ps[0]);
+      if(v==='table'&&!tt) v='grid';
+      /* (a board is a notes page's, of the notes, not the bin's or the
+         reminders') */
+      if(v==='board'&&(o.kind!=='page'||/^(bin|due|tpl)$/.test(B.st.view))) v='grid';
+      if(v==='dates'&&(o.kind!=='page'||/^(bin|tpl)$/.test(B.st.view))) v='grid';
+      if(v==='gallery'&&o.kind!=='page') v='grid';
+      host.classList.toggle('is-gallery',v==='gallery');
+      /* Gallery while a note shown has a picture */
+      var galAny=o.kind==='page'&&(v==='gallery'||ps.some(function(p){
+        return jnPick(jnNotesOf(p),B.st).some(function(n){
+          return (n.pics||[]).length;});}));
+      host.classList.toggle('is-board',v==='board');
+      if(v!=='board'&&B.kbTake){
+        B.kbTake=null;
+        var tk=takeH.querySelector('.jn-take-in');
+        if(tk) tk.textContent=jnTakeWords(B);
+      }
+      host.classList.toggle('is-dates',v==='dates');
+      /* Dates while a note shown has a date to show */
+      var dtAny=o.kind==='page'&&typeof jnDtAny==='function'&&(v==='dates'
+        ||jnDtAny(ps[0],[].concat.apply([],ps.map(function(p){
+          return jnPick(jnNotesOf(p),B.st).map(function(n){
+            return {page:p,note:n};});}))));
+      if(tblB){tblB.hidden=!tt;tblB.setAttribute('aria-pressed',String(v==='table'));}
+      host.classList.toggle('is-list',v==='list'&&o.kind!=='pane');
+      host.classList.toggle('is-table',v==='table');
+      if(seg) $$('.fdp-viewb',seg).forEach(function(b){
+        b.setAttribute('aria-pressed',String(b.dataset.view===v));
+        if(b.dataset.view==='table') b.hidden=!tt;
+        /* (design pass 37: not where a Board cannot be -- the bin,
+           Reminders, Templates -- where Board pressed did nothing) */
+        if(b.dataset.view==='board') b.hidden=o.kind!=='page'
+          ||/^(bin|due|tpl)$/.test(B.st.view);
+        if(b.dataset.view==='dates') b.hidden=!dtAny;
+        if(b.dataset.view==='gallery') b.hidden=!galAny;});
+      if(sortSel&&sortSel.value!==jnPref('sort','mine'))
+        sortSel.value=jnPref('sort','mine');
+      if(groupSel&&groupSel.value!==jnPref('group',''))
+        groupSel.value=jnPref('group','');
+      var gb=o.kind==='page'&&$('#jn-types-group');
+      if(gb) gb.setAttribute('aria-pressed',String(jnPref('group','')==='type'));
+      if(pageSel){
+        var all=pages();
+        pageSel.hidden=all.length<2;
+        var sig=all.join('\n');
+        if(pageSel.dataset.sig!==sig){
+          pageSel.dataset.sig=sig;pageSel.innerHTML='';
+          var op0=jnEl('option','','Every notes page');op0.value='';
+          pageSel.appendChild(op0);
+          all.forEach(function(p){var op=jnEl('option','',jnPageName(p));
+            op.value=p;pageSel.appendChild(op);});
+        }
+        if(B.st.page&&all.indexOf(B.st.page)<0) B.st.page='';
+        pageSel.value=B.st.page;
+      }
+      drawSide();drawSel();drawFilt();drawTake();
+      if(B.cal) B.cal.draw();
+      if(B.calPop&&B.calPop.el.isConnected) B.calPop.draw();
+      list.innerHTML='';
+      /* the notes as a graph, in the cards' place (59f) */
+      if(typeof jnGraphBoard==='function'&&jnGraphBoard(B,list)){
+        barFit(true);drawnOnce=true;if(o.drawn) o.drawn();return;}
+      /* (design pass 16: a type's notes, or a label's, say whose they are
+         over them, as a type's table does -- its name, how many, New and
+         Edit) */
+      if(o.kind==='page'&&ps[0]&&v!=='table'&&v!=='board'&&v!=='dates'
+         &&(B.st.view==='type'||B.st.view==='label')) list.appendChild(viewHead(ps[0]));
+      /* Reminders, Daily notes, Templates, Archive and the Bin say where
+         this is over their notes: in a narrow window the side is a row that
+         scrolls, and nothing on the page would say which place it was.
+         Notes itself has no heading, one row fewer. */
+      if(o.kind==='page'&&ps[0]&&v!=='table'&&v!=='board'&&v!=='dates'){
+        var pl={due:['clock','Reminders'],days:['calendar','Daily notes'],
+          tpl:['template','Templates'],arch:['archive','Archive'],
+          bin:['trash','Bin']}[B.st.view];
+        if(pl){
+          var pt=jnEl('div','jn-tbl-top jn-view-top jn-place-top'),
+            ph=jnEl('h2','jn-tbl-h');
+          ph.innerHTML=bic(pl[0]);ph.appendChild(jnEl('span','',pl[1]));
+          pt.appendChild(ph);
+          var pn=jnPick(jnNotesOf(ps[0]),B.st).length;
+          if(pn) pt.appendChild(jnEl('span','jn-sec-n',pn+' note'+(pn===1?'':'s')));
+          list.appendChild(pt);
+        }
+      }
+      var searching=B.st.q||B.st.type||B.st.color||B.st.tag;
+      var mine=jnPref('sort','mine')==='mine'&&!searching&&B.st.view==='notes';
+      var n=0;
+      if(B.st.view==='bin'&&ps[0]){
+        var note=jnEl('div','jn-binbar');
+        note.appendChild(jnEl('span','','Notes in the bin are deleted after 30 days.'));
+        var binned=jnNotesOf(ps[0]).filter(function(x){return x.bin;});
+        if(binned.length) note.appendChild(jnBtn(bic('trash'),'Empty the bin',
+          'Delete every note in the bin for good',function(){
+            askYes({title:'Empty the bin?',what:'The '+(binned.length===1?'note'
+              :binned.length+' notes')+' in the bin will be deleted.',
+              ok:'Empty the bin',cancel:'Keep the notes',danger:true},function(y){
+              if(y===true) jnDo(ps[0],[{k:'del',ids:binned.map(function(x){return x.id;})}]);
+            });
+          }));
+        list.appendChild(note);
+      }
+      /* (design pass 38: Archive says what it is, as the bin does) */
+      if(B.st.view==='arch'&&ps[0]&&o.kind==='page'
+         &&jnNotesOf(ps[0]).some(function(x){return x.arch&&!x.bin;})){
+        var an=jnEl('div','jn-binbar');
+        an.appendChild(jnEl('span','','Archived notes are kept out of Notes, as '
+          +'they are. Unarchive, on a note’s Note menu or on Home with notes '
+          +'selected, puts a note back in Notes.'));
+        list.appendChild(an);
+      }
+      if(v==='board'){
+        var kb=[];
+        ps.forEach(function(p){notesIn(p).forEach(function(x){
+          kb.push({page:p,note:x});});});
+        jnKanban(list,B,kb,ps[0],mine);
+        n=-1;                        /* (its columns say what is in them) */
+      } else if(v==='dates'){
+        var dt=[];
+        ps.forEach(function(p){notesIn(p).forEach(function(x){
+          dt.push({page:p,note:x});});});
+        jnDates(list,B,dt,ps[0]);
+        n=-1;
+      } else if(v==='table'){
+        var rows=[];
+        ps.forEach(function(p){notesIn(p).forEach(function(x){
+          rows.push({page:p,note:x});});});
+        jnTable(list,B,tt,rows,ps[0],tf);
+        n=-1;                        /* (the table says when it is empty) */
+      } else if(o.kind==='control'&&ps.length>1){
+        ps.forEach(function(p){
+          var l=notesIn(p);n+=l.length;
+          if(searching&&!l.length) return;
+          var pin=l.filter(function(x){return x.pin;}),
+            rest=l.filter(function(x){return !x.pin;});
+          sect(jnPageName(p),p,pin.concat(rest).map(pair(p)),false,function(h){
+            h.appendChild(jnEl('span','jn-sec-n',l.length+' note'+(l.length===1?'':'s')));
+            h.appendChild(jnEl('span','jn-spring'));
+            h.appendChild(jnBtn(bic('notes'),'Open','Open the notes page “'
+              +jnPageName(p)+'”',function(){if(o.open) o.open(p);}));
+          });
+          if(!l.length) list.lastChild.appendChild(jnEl('p','jn-none-s','No notes yet'));
+        });
+      } else {
+        var pins=[],others=[],arch=[];
+        ps.forEach(function(p){
+          notesIn(p).forEach(function(x){
+            n++;
+            if(B.st.view==='bin'||B.st.view==='due'){others.push({page:p,note:x});return;}
+            if(x.arch&&B.st.view!=='arch') arch.push({page:p,note:x});
+            else if(x.pin&&B.st.view!=='arch') pins.push({page:p,note:x});
+            else others.push({page:p,note:x});
+          });
+        });
+        if(B.st.view==='due'){
+          var now=Date.now(),d0=jnDayOf(now);
+          var gone=[],today=[],next=[];
+          others.forEach(function(x){
+            var at=jnDueAt(x.note.due);
+            if(jnDueGone(x.note.due,now)) gone.push(x);
+            else if(jnDayOf(at)===d0) today.push(x);
+            else next.push(x);
+          });
+          if(gone.length) sect('Past',ps[0],gone);
+          if(today.length) sect('Today',ps[0],today);
+          if(next.length) sect('Coming up',ps[0],next);
+        } else if(jnPref('group','')==='type'&&B.st.view!=='type'
+            &&B.st.view!=='bin'&&B.st.view!=='days'){
+          /* a section per type, plain notes last; pinned first in each */
+          jnTypeGroups(pins.concat(others),jnTypesOf(ps[0])).forEach(function(g){
+            sect(g.type?g.type.name:'Note',ps[0],g.items,mine,function(h){
+              var ic=jnEl('span','jn-sec-ic');
+              ic.innerHTML=bic(g.type?(g.type.ic||'notes'):'notes');
+              if(g.type) jnPaint(ic,g.type.color);
+              h.insertBefore(ic,h.firstChild);
+              h.appendChild(jnEl('span','jn-sec-n',String(g.items.length)));
+            });
+          });
+          if(arch.length) sect('Archive',ps[0],arch);
+        } else {
+          if(pins.length) sect('Pinned',ps[0],pins,mine);
+          if(others.length) sect(pins.length?(B.st.view==='bin'?'':'Others'):'',
+            ps[0],others,mine);
+          if(arch.length) sect('Archive',ps[0],arch);
+        }
+      }
+      if(!n&&!(o.kind==='control'&&!searching)) list.appendChild(empty(searching,ps));
+      if(B.st.q) jnMarkHits(list,B.st.q);   /* (design pass 42) */
+      if(B.st.view==='tpl'&&ps[0]&&!searching) jnTplStrip(list,ps[0]);
+      barFit(true);
+      lay(was);
+      drawnOnce=true;
+      if(o.drawn) o.drawn();
+      if(fid){
+        var fc=list.querySelector('.jn-card[data-id="'+fid+'"]');
+        if(fc) try{fc.focus({preventScroll:true});}catch(e){}
+      }
+    }
+    function viewHead(page){
+      var top=jnEl('div','jn-tbl-top jn-view-top');
+      var head=jnEl('h2','jn-tbl-h');
+      var n=jnPick(jnNotesOf(page),B.st).length;
+      var say=n+' note'+(n===1?'':'s');
+      if(B.st.view==='type'){
+        var t=jnTypeOf(page,B.st.ntype);
+        if(!t) return top;
+        jnPaint(head,t.color);
+        head.innerHTML=bic(t.ic||'notes');
+        head.appendChild(jnEl('span','',t.name));
+        top.appendChild(head);
+        top.appendChild(jnEl('span','jn-sec-n',say));
+        top.appendChild(jnEl('span','jn-spring'));
+        if(!jnRo(page)) top.appendChild(jnBtn(bic('plus'),'New '+t.name.toLowerCase(),
+          'A new note of the type '+t.name,function(){jnTypeNew(page,t.id);},
+          'jn-tbl-new'));
+        top.appendChild(jnBtn(bic('settings'),'Edit '+t.name.toLowerCase(),
+          'Change the fields of '+t.name,function(){jnTypesEdit(page,t.id);}));
+      } else {
+        head.innerHTML=bic('tag');
+        head.appendChild(jnEl('span','',B.st.label));
+        top.appendChild(head);
+        top.appendChild(jnEl('span','jn-sec-n',say));
+        top.appendChild(jnEl('span','jn-spring'));
+        if(!jnRo(page)) top.appendChild(jnBtn(bic('plus'),'New note',
+          'A new note labelled \u201c'+B.st.label+'\u201d',function(){
+            B.takeOpen('text');},'jn-tbl-new'));
+        top.appendChild(jnBtn(bic('settings'),'Edit labels',
+          'Add, rename and delete this page\u2019s labels',function(){
+            jnEditLabels(page);}));
+      }
+      return top;
+    }
+    function empty(searching,ps){
+      var e=jnEl('div','jn-empty');
+      var ic=jnEl('span','jn-empty-ic');
+      var v=B.st.view;
+      ic.innerHTML=v==='bin'?bic('trash'):v==='arch'?bic('archive')
+        :v==='due'?bic('clock'):v==='label'?bic('tag'):v==='days'?bic('calendar')
+        :v==='tpl'?bic('template'):bic('notes');
+      e.appendChild(ic);
+      e.appendChild(jnEl('p','',!ps.length?(o.none||'No notes pages yet')
+        :searching?'No notes match':v==='bin'?'The bin is empty'
+        :v==='arch'?'No archived notes':v==='due'?'No reminders'
+        :v==='days'?'No daily notes yet. Today begins the note for today'
+        :v==='type'?'No notes of this type yet'
+        :v==='tpl'?'No templates yet'
+        :v==='label'?'No notes with the label “'+B.st.label+'”'
+        :'The notes you take appear here'));
+      /* (design pass 5: how to begin, where the page is empty) */
+      var how=!ps.length||searching?'':v==='bin'?''
+        :v==='arch'?'Archive, on Home with notes selected or in a note’s Note '
+          +'menu, puts a note away without deleting it'
+        :v==='due'?'A note’s Date, on Home with the note open, gives it a '
+          +'reminder'
+        /* what a template is, where there is none */
+        :v==='tpl'?'A template is a starting point you can reuse for new '
+          +'notes. Add a starting template below, or take a note above to '
+          +'make your own'
+        :v==='label'||v==='type'||v==='days'?''
+        :'Take a note above (C), or a checklist (L); a picture dropped here '
+          +'is a note too';
+      if(how) e.appendChild(jnEl('p','jn-empty-how',how));
+      /* (design pass 23: a page with no notes yet -- one just made to import
+         into, whose import was cancelled, say -- has the imports on it) */
+      if(o.kind==='page'&&v==='notes'&&!searching&&ps.length===1
+         &&!jnNotesOf(ps[0]).some(function(x){return !x.bin;})){
+        var imp=jnEl('div','jn-empty-in');
+        imp.appendChild(jnBtn(bic('download'),'Notes from Google Keep',
+          'Bring in your notes from Google Keep (its Takeout .zip, or its .json '
+          +'files)',function(){jnImportKeep();}));
+        imp.appendChild(jnBtn(bic('download'),'Notes from text files',
+          'Text and Markdown files, a note for each',function(){jnImportText();}));
+        e.appendChild(imp);
+      }
+      if(!ps.length&&o.make) e.appendChild(jnBtn(bic('notes'),'New notes page',
+        'A new notes page',function(){o.make();}));
+      return e;
+    }
+    /* ---- the cards in columns, each under the shortest ---- */
+    function places(){
+      var out={};
+      $$('.jn-card',list).forEach(function(c){
+        var r=c.getBoundingClientRect();
+        out[c.dataset.id]={x:r.left,y:r.top};});
+      return out;
+    }
+    function lay(was){
+      var gap=o.kind==='pane'?8:12,
+        min=o.kind==='pane'?180:host.classList.contains('is-gallery')?250:224,
+        one=host.classList.contains('is-list');
+      $$('.jn-grid',list).forEach(function(g){
+        var W=g.clientWidth;
+        if(W<10) return;
+        var cols=one?1:Math.max(1,Math.floor((W+gap)/(min+gap)));
+        var w=one?Math.min(W,680):(W-gap*(cols-1))/cols;
+        var cards=[].filter.call(g.children,function(c){
+          return c.classList.contains('jn-card');});
+        cards.forEach(function(c){c.style.width=w+'px';jnCutSay(c);});
+        var hs=cards.map(function(c){return c.offsetHeight;});
+        var tops=[];
+        for(var i=0;i<cols;i++) tops.push(0);
+        cards.forEach(function(c,k){
+          var at=0;
+          for(var j=1;j<cols;j++) if(tops[j]<tops[at]-1) at=j;
+          c.style.left=Math.round(at*(w+gap))+'px';
+          c.style.top=Math.round(tops[at])+'px';
+          tops[at]+=hs[k]+gap;
+        });
+        g.style.height=Math.max(0,Math.max.apply(null,tops)-gap)+'px';
+        g._cols=cols;g._w=w;g._n=cards.length;g._W=W;
+      });
+      /* A few notes are a block in the middle, under Take a note, since one
+         note at the left edge under a box in the middle of the page looks
+         wrong. The notes keep their size; with a row filled in any section
+         the columns start at the left as usual. */
+      var gs=$$('.jn-grid',list).filter(function(g){return g._W;}),off=0;
+      if(o.kind==='page'&&!one&&gs.length){
+        var used=Math.max.apply(null,gs.map(function(g){
+          return Math.min(g._n,g._cols);}));
+        var g0=gs[0];
+        if(used&&used<g0._cols) off=Math.round((g0._W-(used*g0._w+(used-1)*gap))/2);
+      }
+      $$('.jn-sec',list).forEach(function(s){
+        s.style.transform=off?'translateX('+off+'px)':'';});
+      if(!was) return;
+      /* Where less motion is asked for, a note that moved fades in where it
+         is now rather than jumping there; a note or two new to the board
+         fade in either way. */
+      var still=jnStill(),cs=$$('.jn-card',list),fresh=cs.filter(function(c){
+        return !was[c.dataset.id];});
+      if(fresh.length>3) fresh=[];
+      cs.forEach(function(c){
+        var a=was[c.dataset.id];
+        if(!c.animate||c.classList.contains('drag')) return;
+        if(!a){
+          if(fresh.indexOf(c)>=0) c.animate([{opacity:0},{opacity:1}],
+            {duration:180,easing:'ease-out'});
+          return;
+        }
+        var r=c.getBoundingClientRect(),dx=a.x-r.left,dy=a.y-r.top;
+        if(Math.abs(dx)<1&&Math.abs(dy)<1) return;
+        if(still) c.animate([{opacity:.3},{opacity:1}],
+          {duration:200,easing:'ease-out'});
+        else c.animate([{transform:'translate('+dx+'px,'+dy+'px)'},
+          {transform:'none'}],{duration:190,easing:'cubic-bezier(.2,.7,.3,1)'});
+      });
+    }
+    function jnStill(){
+      try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}
+      catch(e){return false;}
+    }
+    var layT=0;
+    B.laySoon=function(){
+      if(layT) return;
+      layT=requestAnimationFrame(function(){layT=0;if(host.isConnected) lay();});
+    };
+    var ro=null,roW=0;
+    if(typeof ResizeObserver==='function'){
+      ro=new ResizeObserver(function(){
+        if(!host.isConnected){ro.disconnect();return;}
+        barFit();selFit();takeFit();  /* each on one row */
+        var w=list.clientWidth;
+        if(Math.abs(w-roW)<1) return;
+        roW=w;B.laySoon();
+      });
+      ro.observe(list);ro.observe(bar);ro.observe(selbar);ro.observe(takeH);
+    }
+    /* ---- dragged into another place (My order, the notes view) ---- */
+    B.dragArm=function(c,page,n){
+      c.addEventListener('pointerdown',function(e){
+        if(e.button!==0||e.target.closest('a,button,textarea,input')) return;
+        var g=c.parentNode,can=g&&g.dataset.drag==='1',
+          out=typeof o.dropOut==='function';
+        if(!can&&!out) return;
+        var x0=e.clientX,y0=e.clientY,on=false,ghost=null,before=null,moved=false;
+        function start(){
+          on=true;B.dragged=true;
+          var r=c.getBoundingClientRect();
+          ghost=c.cloneNode(true);
+          ghost.className+=' ghost';
+          ghost.style.cssText+=';position:fixed;width:'+r.width+'px;left:'+r.left
+            +'px;top:'+r.top+'px;margin:0;';
+          host.appendChild(ghost);
+          c.classList.add('drag');
+          host.classList.add('jn-dragging');
+          before={dx:x0-r.left,dy:y0-r.top};
+        }
+        function move(ev){
+          if(!on){
+            if(Math.abs(ev.clientX-x0)+Math.abs(ev.clientY-y0)<6) return;
+            start();
+          }
+          ev.preventDefault();
+          ghost.style.left=(ev.clientX-before.dx)+'px';
+          ghost.style.top=(ev.clientY-before.dy)+'px';
+          if(out&&o.dropOut('over',ev)){host.classList.add('jn-out');return;}
+          host.classList.remove('jn-out');
+          if(!can) return;
+          var cards=[].filter.call(g.children,function(q){
+            return q!==c&&q.classList.contains('jn-card');});
+          var hit=null;
+          cards.forEach(function(q){
+            var r=q.getBoundingClientRect();
+            if(ev.clientX>=r.left&&ev.clientX<=r.right
+               &&ev.clientY>=r.top&&ev.clientY<=r.bottom) hit=q;});
+          if(!hit) return;
+          var kids=[].slice.call(g.children),i=kids.indexOf(c),j=kids.indexOf(hit);
+          var r2=hit.getBoundingClientRect(),
+            late=ev.clientY>r2.top+r2.height/2;
+          var ref=j>i?(late?hit.nextSibling:hit):(late?hit.nextSibling:hit);
+          if(ref===c||ref===c.nextSibling) return;
+          var was=places();
+          g.insertBefore(c,ref);moved=true;
+          lay(was);
+        }
+        function up(ev){
+          document.removeEventListener('pointermove',move,true);
+          document.removeEventListener('pointerup',up,true);
+          document.removeEventListener('pointercancel',up,true);
+          document.removeEventListener('keydown',esc,true);
+          if(!on) return;
+          if(ghost) ghost.remove();
+          c.classList.remove('drag');
+          host.classList.remove('jn-dragging','jn-out');
+          setTimeout(function(){B.dragged=false;},0);
+          if(ev&&ev.type==='pointerup'&&out&&o.dropOut('drop',ev,page,n)) return;
+          if(ev&&ev.type==='pointerup'&&moved){
+            jnDo(page,[{k:'order',ids:[].filter.call(g.children,function(q){
+              return q.classList.contains('jn-card');}).map(function(q){
+              return q.dataset.id;})}]);
+          } else if(moved) draw();
+        }
+        function esc(ev){
+          if(ev.key!=='Escape'||!on) return;
+          ev.preventDefault();ev.stopPropagation();up(null);
+        }
+        document.addEventListener('pointermove',move,true);
+        document.addEventListener('pointerup',up,true);
+        document.addEventListener('pointercancel',up,true);
+        document.addEventListener('keydown',esc,true);
+      });
+      c.addEventListener('dragstart',function(e){e.preventDefault();});
+    };
+    /* ---- the doors others use ---- */
+    B.draw=draw;
+    B.drawSoon=function(){
+      if(drawT||jnAfterPress(B.drawSoon)) return;
+      drawT=requestAnimationFrame(function(){
+        drawT=0;
+        if(!jnAfterPress(B.drawSoon)) draw();
+      });
+    };
+    B.isSel=function(id){return B.sel.some(function(x){return x.id===id;});};
+    B.toggle=function(page,id,range){
+      var cards=$$('.jn-card',list);
+      if(range&&B.sel.length){
+        var ids=cards.map(function(c){return c.dataset.id;});
+        var a=ids.indexOf(B.sel[B.sel.length-1].id),z=ids.indexOf(id);
+        if(a>=0&&z>=0){
+          cards.slice(Math.min(a,z),Math.max(a,z)+1).forEach(function(c){
+            if(!B.isSel(c.dataset.id)) B.sel.push({page:c.dataset.page,id:c.dataset.id});});
+          draw();return;
+        }
+      }
+      if(B.isSel(id)) B.sel=B.sel.filter(function(x){return x.id!==id;});
+      else B.sel.push({page:page,id:id});
+      draw();
+    };
+    B.unsel=function(){if(B.sel.length){B.sel=[];draw();}};
+    /* Home's Filter (59c): one of the search's filters, set or cleared */
+    B.filt=function(k,v){
+      if(k==='clear'){
+        q.value='';B.st.q='';B.st.type='';B.st.color='';B.st.tag='';
+        if(B.st.view!=='type') B.st.ntype='';
+      } else B.st[k]=v||'';
+      B.sel=[];draw();main.scrollTop=0;
+    };
+    B.labels=function(){return labelsAll();};
+    /* what a saved view shows (59l jnViewOpen) */
+    B.apply=function(f){
+      f=f||{};
+      B.st.view=f.view||'notes';B.st.label=f.label||'';B.st.ntype=f.ntype||'';
+      B.st.tag=f.tag||'';B.st.type=f.type||'';B.st.color=f.color||'';
+      q.value=B.st.q=f.q||'';
+      B.sel=[];draw();main.scrollTop=0;
+    };
+    B.selAll=function(){
+      B.sel=$$('.jn-card',list).map(function(c){
+        return {page:c.dataset.page,id:c.dataset.id};});
+      draw();
+    };
+    B.go=function(v){
+      B.st.view=v;B.st.label='';B.sel=[];B.st.ntype='';
+      B.st.q='';B.st.type='';B.st.color='';B.st.tag='';q.value='';
+      draw();main.scrollTop=0;
+    };
+    B.showType=function(id){         /* a type's notes */
+      if(o.kind!=='page'){B.st.ntype=B.st.ntype===id?'':id;draw();return;}
+      B.go('type');B.st.ntype=id;draw();
+    };
+    B.showLabel=function(l){
+      if(o.kind!=='page'){B.st.tag=B.st.tag===l?'':l;draw();return;}
+      B.go('label');B.st.label=l;draw();
+    };
+    B.view=function(v){
+      /* (design pass 34: Daily notes keeps a Grid or List of its own) */
+      var g=jnPref('view','grid'),gl=g==='grid'||g==='list',
+        days=o.kind==='page'&&B.st.view==='days',
+        now=days&&gl?jnPref('days-view','list'):g;
+      v=v||(now==='grid'?'list':'grid');
+      if(days&&(v==='grid'||v==='list')){
+        if(!gl) jnPrefSet('view',v);
+        jnPrefSet('days-view',v);jnBoardsDraw();return;
+      }
+      jnPrefSet('view',v);jnBoardsDraw();
+    };
+    B.find=function(words){
+      if(B.sel.length) B.unsel();
+      if(words){q.value=words;B.st.q=words;draw();}
+      try{q.focus();q.select();}catch(e){}};
+    B.step=function(c,k){
+      var cards=$$('.jn-card',list),i=cards.indexOf(c),to=null;
+      if(k==='ArrowRight') to=cards[i+1];
+      else if(k==='ArrowLeft') to=cards[i-1];
+      else {
+        var r=c.getBoundingClientRect(),best=1e9;
+        cards.forEach(function(x){
+          if(x===c) return;
+          var b=x.getBoundingClientRect(),
+            d=k==='ArrowDown'?b.top-r.bottom:r.top-b.bottom;
+          if(d<-4) return;
+          var s=d+Math.abs(b.left-r.left)*2;
+          if(s<best){best=s;to=x;}
+        });
+      }
+      if(to) try{to.focus();to.scrollIntoView({block:'nearest'});}catch(e){}
+    };
+    B.first=function(){return list.querySelector('.jn-card');};
+    B.shown=function(){return $$('.jn-card',list).map(function(c){
+      return {page:c.dataset.page,id:c.dataset.id};});};
+    main.addEventListener('dragover',function(e){
+      if([].indexOf.call((e.dataTransfer||{}).types||[],'Files')>=0){
+        e.preventDefault();e.stopPropagation();host.classList.add('jn-drop');}});
+    main.addEventListener('dragleave',function(e){
+      if(!main.contains(e.relatedTarget)) host.classList.remove('jn-drop');});
+    main.addEventListener('drop',function(e){
+      host.classList.remove('jn-drop');
+      if(B.addFiles((e.dataTransfer||{}).files)){
+        e.preventDefault();e.stopPropagation();}
+    });
+    jnBoards.push(B);
+    draw();
+    return B;
+  }
+  /* The side list's Labels, Types and Views are each under a heading that
+     is a button, which collapses its section and expands it again. The
+     state is kept in this browser per section (open at first: nothing is
+     put away unasked), because many labels would otherwise push Types,
+     Views, Archive and the Bin under the fold. True when the section is
+     open. */
+  function jnSideHead(side,key,words,B){
+    var shut=jnPref('side-'+key,'')==='shut';
+    var h=jnEl('button','jn-side-h jn-side-hb');h.type='button';
+    h.appendChild(jnEl('span','',words));
+    h.appendChild(jnEl('span','jn-side-car',shut?'\u25b8':'\u25be'));
+    h.setAttribute('aria-expanded',String(!shut));
+    /* what the section holds, where it is first met */
+    var what={labels:'Labels group notes. ',types:'Types give notes a shared '
+      +'kind and fields. ',views:'Saved views remember a combination of '
+      +'layout, filters and order. '}[key]||'';
+    h.title=what+(shut?'Show the ':'Collapse the ')+words.toLowerCase()
+      +' in this list';
+    h.addEventListener('click',function(){
+      jnPrefSet('side-'+key,shut?'':'shut');
+      if(B&&B.draw) B.draw();
+    });
+    side.appendChild(h);
+    return !shut;
+  }
+  /* ---- the page's labels: added, renamed, deleted ---- */
+  function jnEditLabels(page){
+    if(!page) return;
+    var sh=jnEl('div','jn-modal');
+    sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
+    sh.setAttribute('aria-label','Edit labels');
+    var box=jnEl('div','jn-labs');
+    box.appendChild(jnEl('h3','jn-labs-h','Edit labels'));
+    box.appendChild(jnEl('p','jn-sh-what','Labels group notes: a note can '
+      +'have several.'));
+    var add=jnEl('div','jn-labs-row jn-labs-add');
+    var ai=jnEl('input');ai.type='text';ai.placeholder='New label';
+    ai.setAttribute('aria-label','New label');
+    function create(){
+      var v=jnLabelOf(ai.value);
+      if(!v) return;
+      var l=jnLabelsOf(page);
+      if(l.indexOf(v)>=0){toast('There is already a label “'+v+'”');return;}
+      jnDo(page,[{k:'labels',list:l.concat([v])}]);
+      ai.value='';draw();
+    }
+    ai.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){e.preventDefault();create();}});
+    add.appendChild(ai);
+    add.appendChild(jnBtn(bic('plus'),'Add','Add this label',create));
+    box.appendChild(add);
+    var list=jnEl('div','jn-labs-list');box.appendChild(list);
+    function draw(){
+      list.innerHTML='';
+      jnLabelsOf(page).forEach(function(l){
+        var r=jnEl('div','jn-labs-row');
+        var i=jnEl('input');i.type='text';i.value=l;
+        i.setAttribute('aria-label','Rename the label “'+l+'”');
+        i.title='Type a new name for this label';
+        function ren(){
+          var v=jnLabelOf(i.value);
+          if(!v||v===l){i.value=l;return;}
+          jnDo(page,[{k:'relabel',from:l,to:v}]);draw();
+        }
+        i.addEventListener('change',ren);
+        i.addEventListener('keydown',function(e){
+          if(e.key==='Enter'){e.preventDefault();i.blur();}});
+        r.appendChild(i);
+        var n=jnNotesOf(page).filter(function(x){
+          return !x.bin&&(x.labels||[]).indexOf(l)>=0;}).length;
+        r.appendChild(jnEl('span','jn-labs-n',n+' note'+(n===1?'':'s')));
+        r.appendChild(jnBtn(bic('trash'),'Delete','Delete the label “'+l
+          +'”. The notes keep their words',function(){
+            jnDo(page,[{k:'relabel',from:l,to:''}]);draw();}));
+        list.appendChild(r);
+      });
+      if(!list.firstChild) list.appendChild(jnEl('p','jn-none-s','No labels yet'));
+    }
+    var foot=jnEl('div','jn-dr-foot');
+    foot.appendChild(jnEl('span','jn-spring'));
+    foot.appendChild(jnBtn(bic('tick'),'Done','Close (Esc)',shut));
+    box.appendChild(foot);
+    function shut(){sh.remove();jnBoardsDraw();}
+    sh.addEventListener('keydown',function(e){
+      e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();shut();}});
+    sh.addEventListener('mousedown',function(e){if(e.target===sh) shut();});
+    sh.addEventListener('click',function(e){e.stopPropagation();});
+    sh.appendChild(box);deckEl.appendChild(sh);
+    draw();
+    try{ai.focus();}catch(e){}
+  }

@@ -1,0 +1,70 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "On the Insert tab, click Project image",
+  "alt": "The Field notes logbook with the Insert tab open and the Project image button, beside the project's files: three pictures in the images folder.",
+  "ring": [
+   908,
+   93,
+   100,
+   97
+  ],
+  "zoom": [
+   678,
+   0,
+   560,
+   420
+  ]
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "Click september-extent.png among the project's pictures",
+  "alt": "A picture from the project Sea ice study: decade-means.png, extent-anomaly.png and september-extent.png, each with a Copy button.",
+  "ring": [
+   758,
+   120,
+   360,
+   334
+  ],
+  "zoom": [
+   658,
+   77,
+   560,
+   420
+  ]
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "Double-click All images to see where each picture is used",
+  "alt": "All images: september-extent.png used in Sea ice talk, slide 2, and in Field notes, page 1, with each picture's size, path and Refresh button.",
+  "ring": [
+   742,
+   382,
+   221,
+   103
+  ],
+  "zoom": [
+   572,
+   224,
+   560,
+   420
+  ]
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "Click Refresh to update every use of september-extent.png",
+  "alt": "The Refresh button beside september-extent.png in All images, which puts the newest copy of the picture file into every slide and page that uses the picture.",
+  "ring": [
+   1382,
+   377,
+   151,
+   60
+  ],
+  "zoom": [
+   1040,
+   197,
+   560,
+   420
+  ]
+ }
+]

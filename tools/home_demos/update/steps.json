@@ -1,0 +1,62 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "Click Create slides in a notebook: the figures stay linked",
+  "alt": "A slide with a chart of September Arctic sea ice from 1979 to 2019.",
+  "ring": [
+   229,
+   168,
+   1142,
+   668
+  ],
+  "zoom": null
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "After a re-run, click Info › Reload in the notebook's tab",
+  "alt": "The notebook's Info panel open: sea_ice.ipynb, from a file on this computer, and the Reload button.",
+  "ring": [
+   532,
+   159,
+   164,
+   72
+  ],
+  "zoom": null
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "After Reload, the notebook's figure now runs to 2024",
+  "alt": "The notebook's figure after Info › Reload: now 1979 to 2024 with a trend line.",
+  "ring": [
+   202,
+   91,
+   1199,
+   711
+  ],
+  "zoom": null
+ },
+ {
+  "img": "step-4.webp",
+  "caption": "Click Home › Update › The whole presentation to compare",
+  "alt": "The Review figure update dialog: the figure saved in the deck on the left, the notebook's new figure on the right.",
+  "ring": [
+   799,
+   327,
+   746,
+   421
+  ],
+  "zoom": null
+ },
+ {
+  "img": "step-5.webp",
+  "caption": "Click Use new version to put the new figure on the slide",
+  "alt": "The slide now shows the chart to 2024 with the trend line.",
+  "ring": [
+   229,
+   168,
+   1142,
+   668
+  ],
+  "zoom": null
+ }
+]

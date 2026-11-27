@@ -1,0 +1,3250 @@
+/* 57w-projects.js: projects, a file tree with tabs for what is open.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- A project is a file tree ----
+     A project is the record binders always were (kind 'binder', its
+     members the presentations, logbooks and starboards in it, 57d/57v)
+     with three additions:
+       - each member's `loc`, the folder of the project it sits in;
+       - `dirs`, the project's folders, so an empty one is kept;
+       - `files`, what is not a presentation: pictures, a references (.bib)
+         file, plain text. A picture's bytes are kept in this browser's
+         store under its id, never in the record, which is parsed every
+         time a tab is drawn; a text file's text is kept in the record.
+     While a project's file is on screen the side pane (#filespane) is the
+     project's tree. A double-click (or Enter) opens a file as a tab. The
+     tabs along the top are the project's open files only (the notebooks'
+     tabs return at Home), and the bar under the slide holds the file's
+     own parts. A picture, a references file and the generated list of
+     every picture open as pages in the slide's place, each a tab like a
+     presentation. Nothing here runs at load time: projectsBoot() is
+     called from the boot sequence. */
+
+  /* ---- Paths and files, as data (pure) -------------------------------- */
+  /* A name Windows reserves for a device (con, nul.md, COM1.csv: any case,
+     anything after the first dot) cannot be a file, and a browser will not
+     create one in a picked folder on any system. `_` is put before it, as
+     a browser names such a download (Python's device_safe is the same
+     rule). */
+  function deviceSafe(s){
+    return /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³]) *(\.|$)/i
+      .test(s)?'_'+s:s;
+  }
+  function projPathNorm(p){
+    if(typeof p!=='string') return '';
+    var out=[];
+    p.replace(/\\/g,'/').split('/').forEach(function(seg){
+      var s=seg.replace(/[\u0000-\u001f<>:"|?*]/g,'').trim();
+      if(!s||s==='.'||s==='..') return;
+      out.push(deviceSafe(s.slice(0,80)).slice(0,80));
+    });
+    return out.slice(0,12).join('/');
+  }
+  function projBase(p){var i=p.lastIndexOf('/');return i<0?p:p.slice(i+1);}
+  function projParent(p){var i=p.lastIndexOf('/');return i<0?'':p.slice(0,i);}
+  function projJoin(dir,name){return dir?dir+'/'+name:name;}
+  function projExt(p){
+    var m=/\.([A-Za-z0-9]{1,8})$/.exec(projBase(String(p||'')));
+    return m?m[1].toLowerCase():'';
+  }
+  var PROJ_TYPES={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',
+    gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',bmp:'image/bmp',
+    bib:'text/x-bibtex',ref:'text/x-bibtex',txt:'text/plain',
+    md:'text/markdown',csv:'text/csv',json:'application/json'};
+  /* what a file is, by its name first (a .bib is references whatever
+     type the browser guessed) */
+  function projKindOf(f){
+    var e=projExt(f&&f.path);
+    if(e==='bib'||e==='ref') return 'bib';
+    if(/^image\//.test(String(f&&f.type||''))||/^(png|jpe?g|gif|webp|svg|bmp)$/.test(e))
+      return 'image';
+    return 'text';
+  }
+  function projDirsNorm(raw){
+    var seen={},out=[];
+    (Array.isArray(raw)?raw:[]).forEach(function(d){
+      var p=projPathNorm(d);
+      if(p&&!seen[p]){seen[p]=1;out.push(p);}
+    });
+    return out.sort();
+  }
+  function projFilesNorm(raw){
+    var ids={},paths={},out=[];
+    (Array.isArray(raw)?raw:[]).forEach(function(f){
+      if(!f||typeof f!=='object') return;
+      var id=(typeof f.id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(f.id))?f.id:'';
+      var path=projPathNorm(f.path);
+      if(!id||!path||ids[id]||paths[path.toLowerCase()]) return;
+      ids[id]=1;paths[path.toLowerCase()]=1;
+      var o={id:id,path:path,
+        type:(typeof f.type==='string'&&f.type.length<80)?f.type
+          :(PROJ_TYPES[projExt(path)]||'application/octet-stream')};
+      /* floor(v+0.5): Python's project_files rounds the same way */
+      ['size','w','h'].forEach(function(k){
+        if(typeof f[k]==='number'&&isFinite(f[k])&&f[k]>=0) o[k]=Math.floor(f[k]+0.5);});
+      if(typeof f.text==='string') o.text=f.text;
+      /* where the file was taken from */
+      var fr=projFromNorm(f.from);
+      if(fr) o.from=fr;
+      /* a picture's label, for references before it is placed; names as a
+         label's are (refNames), the one in use first */
+      if(typeof f.lbl==='string'){
+        var ln=f.lbl.split(/\s+/).filter(function(n,i,a){
+          return /^[A-Za-z0-9:._\/+-]{1,64}$/.test(n)&&a.indexOf(n)===i;}).slice(0,8);
+        if(ln.length) o.lbl=ln.join(' ');
+      }
+      /* a picture's bytes in transit (a downloaded project, a project read
+         from disk): taken into the store as the project opens
+         (projAbsorb) and dropped from the record */
+      if(typeof f.data==='string'&&/^data:/.test(f.data)) o.data=f.data;
+      out.push(o);
+    });
+    return out;
+  }
+  /* Where a file was taken from, kept on its record as `from`: a file of
+     this computer {k:'file', name, mod, size} (name, last-modified time
+     and size when taken), or a notebook's figure {k:'nb', ref, page,
+     title, nbpath, nbtitle, mod, sig}, where `page` is the figure's place
+     in a pager and `sig` a short hash of the figure as it was. Pure;
+     Python's project_file_from keeps the same. A string over 300 units
+     drops that one field (never cut short); a `from` without what it
+     needs is dropped whole. */
+  function projFromNorm(raw){
+    if(!raw||typeof raw!=='object'||Array.isArray(raw)) return null;
+    var k=raw.k;
+    if(k!=='file'&&k!=='nb') return null;
+    var o={k:k};
+    (k==='file'?['name']:['ref','title','nbpath','nbtitle']).forEach(function(x){
+      var v=raw[x];
+      if(typeof v==='string'&&v.length>0&&v.length<=300) o[x]=v;
+    });
+    if(k==='file'&&!o.name) return null;
+    if(k==='nb'&&!(o.ref&&o.ref.indexOf('::')>=0)) return null;
+    (k==='file'?['mod','size']:['mod']).forEach(function(x){
+      var v=raw[x];
+      if(typeof v==='number'&&isFinite(v)&&v>=0) o[x]=Math.floor(v+0.5);
+    });
+    if(k==='nb'){
+      var p=raw.page;
+      if(typeof p==='number'&&isFinite(p)&&Math.floor(p)===p&&p>=0&&p<=99) o.page=p;
+      if(typeof raw.sig==='string'&&/^[a-z0-9]{1,16}$/.test(raw.sig)) o.sig=raw.sig;
+    }
+    return o;
+  }
+  /* The tree as data, pure so a test can run what ships. `b` is the
+     project's record; o.kindOf(deck) gives a member's kind, o.here(deck)
+     whether it is in this browser, o.shut {path:1} the folded folders,
+     o.open {key:1} the open tabs, o.cur the key on screen, o.q a
+     lower-case filter. Folders come first by name, then files by name;
+     the generated list of pictures heads the tree. */
+  function projTreeModel(b,o){
+    o=o||{};
+    var shut=o.shut||{},open=o.open||{},q=o.q||'';
+    var kids={},dirs={'':1};
+    function ensure(p){
+      while(p&&!dirs[p]){dirs[p]=1;p=projParent(p);}
+    }
+    (b.dirs||[]).forEach(ensure);
+    function put(dir,item){ensure(dir);(kids[dir]||(kids[dir]=[])).push(item);}
+    (b.members||[]).forEach(function(m){
+      var kind=o.kindOf?o.kindOf(m.deck):'';
+      put(m.loc||'',{k:'deck',key:'d:'+m.deck,deck:m.deck,
+        name:binderShort(b.name,m),kind:kind||'',own:!!m.own,ro:!!m.ro,
+        missing:o.here?!o.here(m.deck):false});
+    });
+    /* `src`: the kind of source a file is tied to ('file', 'nb'), so a row
+       can show it without reading the record again */
+    (b.files||[]).forEach(function(f){
+      put(projParent(f.path),{k:'file',key:'f:'+f.id,id:f.id,path:f.path,
+        name:projBase(f.path),kind:projKindOf(f),src:(f.from&&f.from.k)||''});
+    });
+    function cmp(a,c){
+      a=String(a).toLowerCase();c=String(c).toLowerCase();
+      return a<c?-1:a>c?1:0;
+    }
+    function match(it){return !q||it.name.toLowerCase().indexOf(q)>=0;}
+    /* does anything under `p` match the filter? */
+    function any(p){
+      if((kids[p]||[]).some(match)) return true;
+      return Object.keys(dirs).some(function(d){
+        return d&&projParent(d)===p&&(match({name:projBase(d)})||any(d));});
+    }
+    var rows=[{k:'gen',key:'g:images',name:'All images',depth:0,
+      open:!!open['g:images'],cur:o.cur==='g:images'},
+      /* opens the References tab for this project */
+      {k:'gen',key:'g:refs',name:'All references',depth:0,open:false,cur:false}];
+    function walk(p,depth){
+      var sub=Object.keys(dirs).filter(function(d){
+        return d&&projParent(d)===p;}).sort(cmp);
+      sub.forEach(function(d){
+        if(q&&!match({name:projBase(d)})&&!any(d)) return;
+        var n=(kids[d]||[]).length+Object.keys(dirs).filter(function(x){
+          return x&&projParent(x)===d;}).length;
+        var isShut=!q&&!!shut[d];
+        rows.push({k:'dir',key:'p:'+d,path:d,name:projBase(d),depth:depth,
+          shut:isShut,n:n});
+        if(!isShut) walk(d,depth+1);
+      });
+      (kids[p]||[]).slice().sort(function(a,c){return cmp(a.name,c.name);})
+        .forEach(function(it){
+          if(!match(it)) return;
+          var r=Object.assign({},it);
+          r.depth=depth;r.open=!!open[it.key];r.cur=o.cur===it.key;
+          rows.push(r);
+        });
+    }
+    walk('',0);
+    return rows;
+  }
+  /* a name not taken in that folder: "map.png", "map 2.png", ... */
+  function projFreePath(b,path,except){
+    var taken={};
+    (b.files||[]).forEach(function(f){
+      if(f.id!==except) taken[f.path.toLowerCase()]=1;});
+    (b.dirs||[]).forEach(function(d){taken[d.toLowerCase()]=1;});
+    if(!taken[path.toLowerCase()]) return path;
+    var dir=projParent(path),base=projBase(path),e=projExt(base),
+      stem=e?base.slice(0,-(e.length+1)):base,k=2,nm;
+    do{nm=projJoin(dir,stem+' '+k+(e?'.'+e:''));k++;}
+    while(taken[nm.toLowerCase()]);
+    return nm;
+  }
+  function projNewId(){
+    return 'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  }
+  function projSizeWords(n){
+    n=+n||0;
+    return n>=1048576?(n/1048576).toFixed(1)+' MB'
+      :n>=1024?Math.round(n/1024)+' KB':n+' bytes';
+  }
+
+  /* ---- The project on screen, and its record --------------------------- */
+  function projOn(){
+    return (typeof binderOn==='function')?binderOn():'';
+  }
+  function projRec(bn){return bn?binderRec(bn):null;}
+  function projFile(bn,id){
+    var b=projRec(bn);
+    return b?((b.files||[]).filter(function(f){return f.id===id;})[0]||null):null;
+  }
+  /* a change to the project's own folders and files -- the record's one
+     writer (binderEdit) does the rest: the tree, the page, the disk */
+  function projEdit(bn,fn){
+    if(typeof folderOweFiles==='function') folderOweFiles(bn);
+    return binderEdit(bn,function(b){
+      b.files=b.files||[];b.dirs=b.dirs||[];
+      return fn(b);
+    });
+  }
+  /* A file whose bytes or place changed here, which a project kept on disk
+     writes next time (folderWriteFiles writes only these, never over a
+     file changed outside since it was read). */
+  function projDirty(bn,id){
+    if(!bn||!id||typeof folderFilesDirty==='undefined') return;
+    (folderFilesDirty[bn]||(folderFilesDirty[bn]={}))[id]=1;
+  }
+
+  /* ---- A picture's bytes, kept in this browser's store by its id -------- */
+  var projBlobs={};
+  function projBlobKey(id){return 'pfile:'+SCOPE+':'+id;}
+  /* `o.noCache`: an upload of many pictures is not held in memory as well
+     as in the store */
+  function projBlobPut(id,data,o){
+    if(o&&o.noCache) delete projBlobs[id]; else projBlobs[id]=data;
+    return idbPut(projBlobKey(id),data).then(function(){
+      /* another window drawing it reads it again */
+      if(typeof winPost==='function') winPost({t:'blob',id:id});
+    },function(e){
+      toast('This browser would not keep the picture: '+((e&&e.message)||e),8000);
+      throw e;
+    });
+  }
+  function projBlobGet(id){
+    if(projBlobs[id]) return Promise.resolve(projBlobs[id]);
+    return idbGet(projBlobKey(id)).then(function(v){
+      if(typeof v==='string') projBlobs[id]=v;
+      return typeof v==='string'?v:'';
+    }).catch(function(){return '';});
+  }
+  /* bytes that came in with the record (a download, a folder on disk)
+     go into the store, and out of the record */
+  function projAbsorb(bn){
+    var b=projRec(bn);
+    if(!b) return Promise.resolve();
+    var carry=(b.files||[]).filter(function(f){return f.data;});
+    if(!carry.length) return Promise.resolve();
+    return Promise.all(carry.map(function(f){
+      return projBlobPut(f.id,f.data).catch(function(){});
+    })).then(function(){
+      projEdit(bn,function(r){
+        r.files.forEach(function(f){delete f.data;});});
+      /* the files that name those pictures get them back */
+      return projHydrate(bn);
+    });
+  }
+
+  /* ---- A project's files, carried and on disk ---------------------------
+     In one downloaded file a picture rides as `data` (projAbsorb takes it
+     back into the store); in the project's folder on disk every file is
+     a real file at its path (images/map.png beside group.junoview.html),
+     so the folder is the project, as Overleaf's download is. */
+  function projFilesCarry(b){
+    var fs=(b&&b.files)||[];
+    return Promise.all(fs.map(function(f){
+      var o={id:f.id,path:f.path,type:f.type};
+      ['size','w','h','text'].forEach(function(k){if(f[k]!=null) o[k]=f[k];});
+      if(f.from) o.from=deep(f.from);
+      if(projKindOf(f)!=='image') return Promise.resolve(o);
+      return projBlobGet(f.id).then(function(d){if(d) o.data=d;return o;});
+    }));
+  }
+  function projDataBlob(data){
+    var m=/^data:([^;,]*)(;base64)?,(.*)$/.exec(String(data||''));
+    if(!m) return new Blob([]);
+    if(!m[2]) return new Blob([decodeURIComponent(m[3])],{type:m[1]});
+    var bin=atob(m[3]),u=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+    return new Blob([u],{type:m[1]});
+  }
+  /* the directory at `path` under `dh`, made as needed */
+  function projDirAt(dh,path,make){
+    var segs=path?path.split('/'):[];
+    return segs.reduce(function(p,seg){
+      return p.then(function(h){return h.getDirectoryHandle(seg,{create:!!make});});
+    },Promise.resolve(dh));
+  }
+  /* Only what changed here is written. A file is written when it changed
+     here (folderFilesDirty, 57w projDirty) or is not on disk at its path
+     yet. A file changed both here and on disk since it was last read or
+     written (its time:size against folderStampsAll) keeps the disk copy,
+     which is read in instead. A picture whose bytes are not in this
+     browser is skipped and reported, and its old file is left where it
+     was. Every file written is stamped again. `out`: {skip:{id:1},
+     stamps:{path:stamp}, moved:{id:path}} for folderWriteAll. Resolves to
+     the number written.
+     A file renamed or moved here onto a name that a file the project does
+     not know already has on disk is saved under a free name instead
+     (out.moved, and the record follows); otherwise the group file would
+     name the other file as the project's and the sweep would delete it.
+     Changed files come off the list only once written: a failed write
+     puts back what it did not reach. */
+  function folderWriteFiles(b,dh,before,nm,out){
+    out=out||{};out.skip=out.skip||{};out.stamps=out.stamps||{};
+    out.moved=out.moved||{};
+    var n=0,dirty=(nm&&folderFilesDirty[nm])||{},tracked={},oldPath={},done={};
+    /* taken off now, so a change made while this write runs is marked
+       afresh; what this write does not get to goes back if it fails */
+    if(nm) delete folderFilesDirty[nm];
+    var stamps=(nm&&typeof folderStampsAll==='function'&&folderStampsAll()[nm])||{};
+    ((before&&before.files)||[]).forEach(function(o){
+      if(!o||!o.path) return;
+      tracked[o.path]=1;
+      if(o.id) oldPath[o.id]=o.path;
+    });
+    var taken={files:((b&&b.files)||[]).map(function(f){return {id:f.id,path:f.path};}),
+      dirs:((b&&b.dirs)||[]).slice()};
+    var said=[];
+    function again(id){
+      if(!nm) return;
+      (folderFilesDirty[nm]||(folderFilesDirty[nm]={}))[id]=1;
+    }
+    function stampOf(fh){
+      return fh.getFile().then(function(file){
+        return (+file.lastModified||0)+':'+(+file.size||0);
+      },function(){return '';});
+    }
+    /* a picture's bytes: the store's, else its file before a move */
+    function bytes(f){
+      if(projKindOf(f)!=='image') return Promise.resolve(f.text||'');
+      return projBlobGet(f.id).then(function(d){
+        if(d) return projDataBlob(d);
+        var was=oldPath[f.id];
+        if(!was||was===f.path) return null;
+        return projDiskEntry(dh,was).then(function(fh){
+          return fh?fh.getFile():null;});
+      });
+    }
+    /* file `f` written at `path` (`fh`: what is there now) */
+    function put(f,path,fh){
+      var go=fh&&stamps[path]?stampOf(fh).then(function(st){
+        if(!st||st===stamps[path]) return true;
+        /* changed on disk since: the disk copy is kept */
+        out.stamps[path]=st;done[f.id]=1;
+        return fh.getFile().then(function(file){
+          return folderDiskWins(nm,f,file);}).then(function(){return false;});
+      }):Promise.resolve(true);
+      return go.then(function(write){
+        if(!write) return;
+        return bytes(f).then(function(x){
+          if(x==null){
+            out.skip[f.id]=1;again(f.id);done[f.id]=1;
+            said.push(f.path+' was not saved: its picture is not in this '
+              +'browser yet');
+            return;
+          }
+          return folderWriteTracked(dh,path,x,tracked[path]||!!fh)
+            .then(function(wh){
+              n++;done[f.id]=1;
+              return wh?stampOf(wh).then(function(st){
+                if(st) out.stamps[path]=st;}):null;
+            });
+        });
+      });
+    }
+    return ((b&&b.files)||[]).reduce(function(p,f){
+      return p.then(function(){
+        return projDiskEntry(dh,f.path).then(function(fh){
+          if(fh&&!dirty[f.id]) return;
+          if(fh&&!tracked[f.path]){
+            /* a file the project does not know has that name on disk: a
+               name free on disk and in the record */
+            return projDiskFree(taken,f.path,dh,null).then(function(at){
+              var to=at&&at.path;
+              if(!to||to.toLowerCase()===f.path.toLowerCase()){
+                out.skip[f.id]=1;again(f.id);done[f.id]=1;
+                said.push(f.path+' is already in the project’s folder on '
+                  +'disk and was not written over');
+                return;
+              }
+              taken.files.push({id:f.id,path:to});
+              out.moved[f.id]=to;
+              said.push(f.path+' is already in the project’s folder on disk, '
+                +'a file the project does not list: the project’s file was '
+                +'saved as '+to);
+              return put(f,to,null);
+            });
+          }
+          return put(f,f.path,fh);
+        });
+      });
+    },Promise.resolve()).then(function(){
+      follow();
+      /* the folders, even empty ones, are folders on disk too */
+      return ((b&&b.dirs)||[]).reduce(function(p,d){
+        return p.then(function(){
+          return projDirAt(dh,d,true);});
+      },Promise.resolve());
+    }).then(function(){
+      if(said.length) toast(said.slice(0,3).join('. ')
+        +(said.length>3?' (and '+(said.length-3)+' more)':''),9000);
+      return n;
+    },function(e){
+      follow();
+      /* what this write did not get to is still owed */
+      Object.keys(dirty).forEach(function(id){if(!done[id]) again(id);});
+      throw e;
+    });
+    /* the record names the free names taken (once) */
+    function follow(){
+      var mv=out.moved,ids=Object.keys(mv).filter(function(id){return done[id];});
+      if(!nm||!ids.length||out.followed) return;
+      out.followed=1;
+      projEdit(nm,function(r){
+        r.files.forEach(function(x){if(ids.indexOf(x.id)>=0) x.path=mv[x.id];});});
+    }
+  }
+  /* a file changed on disk outside Junoview while it was changed here
+     too: the disk's is kept -- read into the project, and every use of a
+     picture takes it */
+  function folderDiskWins(nm,f,file){
+    toast(f.path+' changed on disk; the disk copy was kept',8000);
+    if(projKindOf(f)!=='image'&&file.size>PROJ_TEXT_MAX) return Promise.resolve();
+    if(projKindOf(f)!=='image'){
+      return file.text().then(function(t){
+        projEdit(nm,function(r){
+          r.files.forEach(function(x){if(x.id===f.id){x.text=t;x.size=t.length;}});});
+        projBibMemo=null;
+        if(projPageKey==='f:'+f.id){projPageNoKeep=true;projPageDraw();}
+      }).catch(function(){});
+    }
+    return projReadData(file).then(function(d){
+      return projBlobPut(f.id,d).then(function(){
+        return projImageDims(d);
+      }).then(function(wh){
+        projEdit(nm,function(r){
+          r.files.forEach(function(x){
+            if(x.id!==f.id) return;
+            x.size=file.size||x.size;
+            if(wh.w){x.w=wh.w;x.h=wh.h;}
+          });
+        });
+        return projRefreshUses(nm,f.id,true);
+      });
+    }).catch(function(){});
+  }
+  /* each file the group file names, read from its path, all at once: a
+     text file's words as `text`; a picture only its size -- its bytes
+     come after the project is on screen (folderImagesSoon) */
+  function folderReadFiles(rec,dh){
+    var fs=Array.isArray(rec.files)?rec.files:[];
+    return Promise.all(fs.map(function(f){
+      var path=projPathNorm(f&&f.path);
+      if(!path) return null;
+      return projDirAt(dh,projParent(path),false).then(function(sd){
+        return sd.getFileHandle(projBase(path));
+      }).then(function(fh){return fh.getFile();}).then(function(file){
+        if(projKindOf(f)==='image'){f.size=file.size;return null;}
+        return file.text().then(function(t){f.text=t;f.size=t.length;});
+      }).catch(function(){});
+    }));
+  }
+  /* A project's pictures are read from its folder after the project is on
+     screen: those not in the store yet, and those whose file changed
+     (`changed`, paths). Then it is redrawn. */
+  /* resolves to the ids it read in ([] for none) */
+  function folderImagesSoon(bn,dh,changed){
+    var b=projRec(bn);
+    var imgs=((b&&b.files)||[]).filter(function(f){
+      return projKindOf(f)==='image';});
+    if(!imgs.length||!dh) return Promise.resolve([]);
+    return Promise.all(imgs.map(function(f){
+      return projBlobGet(f.id).then(function(have){
+        if(have&&!(changed&&changed[f.path])) return 0;
+        var path=projPathNorm(f.path);
+        if(!path) return 0;
+        return projDirAt(dh,projParent(path),false).then(function(sd){
+          return sd.getFileHandle(projBase(path));
+        }).then(function(fh){return fh.getFile();}).then(projReadData)
+          .then(function(d){
+            if(!d||d===have) return 0;
+            return projBlobPut(f.id,d).then(function(){return f.id;});
+          });
+      }).catch(function(){return 0;});
+    })).then(function(ns){
+      var ids=ns.filter(Boolean);
+      if(!ids.length) return ids;
+      if($('#deck-folder')) folderPageDraw();
+      var ae=document.activeElement;
+      if(pres&&!deckEl.hidden&&!(ae&&ae.isContentEditable)) renderSlide();
+      return ids;
+    });
+  }
+
+  /* ---- The open tabs of each project -----------------------------------
+     Kept per project in this browser: 'd:'+a member, 'f:'+a file's id,
+     'g:images' the list. */
+  var PROJ_TABS_KEY=PFX+'proj-tabs';
+  function projTabsAll(){
+    var o=null;
+    try{o=JSON.parse(lsGet(PROJ_TABS_KEY)||'null');}catch(e){o=null;}
+    return (o&&typeof o==='object'&&!Array.isArray(o))?o:{};
+  }
+  function projTabKeyOk(b,k){
+    if(k==='g:images') return true;
+    if(k.indexOf('d:')===0) return b.members.some(function(m){
+      return m.deck===k.slice(2)&&binderMemberHere(m.deck)
+        &&!(typeof folderIsOne==='function'&&folderIsOne(m.deck));});
+    if(k.indexOf('f:')===0) return (b.files||[]).some(function(f){
+      return f.id===k.slice(2);});
+    return false;
+  }
+  /* the list as kept: a file made a moment ago may not be saved yet,
+     so adding or closing a tab never drops a key the record cannot
+     vouch for at this instant */
+  function projTabsRaw(bn,b){
+    var raw=projTabsAll()[bn];
+    if(!Array.isArray(raw)){
+      /* the first time: the file shown last */
+      var at=binderAt(bn)||(b&&b.at);
+      raw=at?['d:'+at]:[];
+    }
+    var seen={};
+    return raw.filter(function(k){
+      if(typeof k!=='string'||seen[k]) return false;
+      seen[k]=1;return true;
+    });
+  }
+  function projTabs(bn){
+    var b=projRec(bn);
+    if(!b) return [];
+    return projTabsRaw(bn,b).filter(function(k){return projTabKeyOk(b,k);});
+  }
+  function projTabsSet(bn,list){
+    var o=projTabsAll();
+    o[bn]=list;
+    lsSet(PROJ_TABS_KEY,JSON.stringify(o),true);
+    if(typeof shtRender==='function') setTimeout(function(){
+      shtWas='';shtRender();},0);
+  }
+  function projTabAdd(bn,key){
+    var t=projTabsRaw(bn,projRec(bn));
+    /* the first list is made from the file shown last, which changes
+       with the next file opened: it is kept as soon as there is one */
+    var kept=Array.isArray(projTabsAll()[bn]);
+    if(t.indexOf(key)>=0&&kept) return false;
+    if(t.indexOf(key)<0) t.push(key);
+    projTabsSet(bn,t);
+    return true;
+  }
+  /* a file or a project renamed (binderRenamed): the tabs open for it,
+     and a renamed project's folded folders, follow the new name */
+  function projRenamed(old,nm){
+    if(!old||!nm||old===nm) return;
+    if(projPageBn===old) projPageBn=nm;
+    var colors={};
+    try{colors=JSON.parse(lsGet('junoview:tab-colors')||'{}');}catch(e){}
+    if(colors&&typeof colors==='object'){
+      Object.keys(colors).forEach(function(k){
+        var parts=k.split('\u0001');
+        if(parts.length!==2) return;
+        if(parts[0]===old) parts[0]=nm;
+        if(parts[1]==='d:'+old) parts[1]='d:'+nm;
+        var next=parts.join('\u0001');
+        if(next!==k){colors[next]=colors[k];delete colors[k];}
+      });
+      lsSet('junoview:tab-colors',JSON.stringify(colors),true);
+    }
+    var o=projTabsAll(),hit=false;
+    if(o[old]){o[nm]=o[old];delete o[old];hit=true;}
+    Object.keys(o).forEach(function(bn){
+      if(!Array.isArray(o[bn])) return;
+      o[bn]=o[bn].map(function(k){
+        if(k==='d:'+old){hit=true;return 'd:'+nm;}
+        return k;
+      });
+    });
+    if(hit) lsSet(PROJ_TABS_KEY,JSON.stringify(o),true);
+    var sh=null;
+    try{sh=JSON.parse(lsGet(PJT_SHUT_KEY)||'{}');}catch(e){sh=null;}
+    if(sh&&typeof sh==='object'&&sh[old]){
+      sh[nm]=sh[old];delete sh[old];
+      lsSet(PJT_SHUT_KEY,JSON.stringify(sh),true);
+    }
+    if(pjtSel==='d:'+old) pjtSel='d:'+nm;
+  }
+  function projTabsSig(){
+    return projOn()?(lsGet(PROJ_TABS_KEY)||'')+'\u0001'+projPageKey:'';
+  }
+  /* the deck names of the open tabs, for the strip (presentationTabNames) */
+  function projTabDecks(bn){
+    var out=projTabs(bn).filter(function(k){return k.indexOf('d:')===0;})
+      .map(function(k){return k.slice(2);});
+    /* the file on screen is a tab -- but not the one under a page that
+       stands for no file (every tab closed) */
+    if(pres&&pres.name&&out.indexOf(pres.name)<0&&projPageKey!=='empty')
+      out.push(pres.name);
+    return out;
+  }
+  /* the key on screen */
+  function projCurKey(){
+    return projPageKey||(pres&&pres.name?'d:'+pres.name:'');
+  }
+  /* a tab brought forward: a file to the editor, a page into the slide's
+     place */
+  function projTabShow(bn,key){
+    if(!bn||!key) return;
+    if(projFileDoor(bn,key)) return;
+    projTabAdd(bn,key);
+    if(key.indexOf('d:')===0){
+      var deck=key.slice(2);
+      if(projPageKey) projPageClose(true);
+      if(typeof folderPageClose==='function'&&$('#deck-folder')) folderPageClose();
+      if(binderCtx&&binderCtx.name===bn&&!deckEl.hidden) binderShow(deck);
+      else binderOpen(bn,deck);
+      renderPresTabs();
+      return;
+    }
+    projPageOpen(bn,key);
+  }
+  /* a tab closed: the one beside it comes forward, or -- the last one
+     gone -- the page that says how to open one */
+  /* `stay`: File control's eye -- the tab goes, the page stays up */
+  function projTabClose(bn,key,stay){
+    var t=projTabs(bn),i=t.indexOf(key);
+    if(i<0) return;
+    var onScreen=!stay&&projCurKey()===key;
+    t.splice(i,1);
+    projTabsSet(bn,projTabsRaw(bn,projRec(bn)).filter(function(k){
+      return k!==key;}));
+    if(typeof APP!=='undefined'&&APP.tabsForget)
+      APP.tabsForget('pres:'+projTabPres(bn,key));
+    if(!onScreen) renderPresTabs();
+    else {
+      var next=t[Math.min(i,t.length-1)];
+      if(next) projTabShow(bn,next);
+      else projPageOpen(bn,'empty');
+    }
+    /* after the file beside it has come forward, which keeps them */
+    if(key.indexOf('d:')===0) histForget(key.slice(2));
+  }
+  /* what an asset tab is called in the strip's order (tabKeyOf reads
+     data-pres); a member's tab is its deck's name, as everywhere */
+  function projTabPres(bn,key){
+    return key.indexOf('d:')===0?key.slice(2):'⁣'+bn+'⁣'+key;
+  }
+  function projTabWords(bn,key){
+    if(key==='g:images') return {name:'All images',icon:bic('image'),
+      tip:'Every picture in the project, where each is used, and Refresh'};
+    if(key==='empty') return {name:'',icon:bic('folder'),tip:''};
+    var f=projFile(bn,key.slice(2));
+    if(!f) return {name:'(gone)',icon:bic('image'),tip:''};
+    var k=projKindOf(f);
+    return {name:projBase(f.path),icon:k==='image'?bic('image'):k==='bib'?bic('quote'):bic('text'),
+      tip:f.path+' — in the project “'+bn+'”'};
+  }
+  /* the strip's tabs for the project's open pictures, references and
+     the list -- the same two skins presItem draws, beside them */
+  function projAssetTabs(host,top){
+    var bn=projOn();
+    if(!bn||!host) return;
+    /* Keep the project group reachable after its last file is closed. */
+    if(top&&projPageKey==='empty'){
+      var lead=document.createElement('div');
+      lead.className='tab top-pres-tab project-empty-lead';
+      lead.dataset.pres=projTabPres(bn,'empty');host.appendChild(lead);
+    }
+    projTabs(bn).forEach(function(key){
+      if(key.indexOf('d:')===0) return;
+      var w=projTabWords(bn,key),isCur=projPageKey===key;
+      var t=document.createElement(top?'div':'button');
+      if(!top) t.type='button';
+      t.className=(top?'tab top-pres-tab':'pr-item ptab')+' pjt-tab'
+        +(isCur?' current editing':'');
+      t.dataset.pres=projTabPres(bn,key);
+      t.dataset.pfile=key;
+      var action=top?document.createElement('button'):t;
+      if(top){
+        action.type='button';action.className='top-pres-main';
+        action.setAttribute('role','tab');
+        action.setAttribute('aria-selected',isCur?'true':'false');
+      } else t.setAttribute('role','tab');
+      action.title=w.tip;
+      var ic=document.createElement('span');
+      ic.className=top?'tab-ico':'pr-ico';
+      ic.innerHTML=w.icon;
+      action.appendChild(ic);
+      var lbl=document.createElement('span');lbl.className=top?'tab-t':'pr-t';
+      lbl.textContent=w.name;
+      action.appendChild(lbl);
+      var del=document.createElement('button');
+      del.type='button';del.className=top?'tab-b':'pr-del';
+      del.title='Close “'+w.name+'” (it stays in the project)';
+      del.setAttribute('aria-label','Close “'+w.name+'”');
+      del.innerHTML=bic('exit')||'&#10005;';
+      del.addEventListener('click',function(e){
+        e.stopPropagation();e.preventDefault();projTabClose(bn,key);});
+      if(top) t.appendChild(action);
+      t.appendChild(del);
+      action.addEventListener('click',function(){
+        if(!isCur) projTabShow(bn,key);});
+      host.appendChild(t);
+    });
+  }
+
+  /* ---- Entering and leaving a project ----------------------------------
+     Asked from the top of every tab build (renderPresTabs): whether a
+     project's file is on screen. The body's class tells the CSS (the
+     notebooks' tabs rest, the bar under the slide is the file's).
+     Anything shown in a project is one of its tabs, however it was opened
+     (its tab, Left and Right between files, Present all). */
+  var projWas='',projPaneAuto=false,projPaneOpened=false,projPrevDeck='';
+  var PROJ_PANE_KEY='junoview:project-pane';
+  var PROJ_TOP_KEY='junoview:project-top-tabs';
+  function projTopTabsOn(){return lsGet(PROJ_TOP_KEY)!=='0';}
+  function projTopTabsSet(on){
+    lsSet(PROJ_TOP_KEY,on?'1':'0',true);
+    document.body.classList.toggle('proj-hide-top-tabs',!on);
+    if(on&&APP.tgProjectUnfold) APP.tgProjectUnfold();
+    if(APP.refreshOpenTabsRow) APP.refreshOpenTabsRow();
+    /* File control's tick follows the chip's arrow */
+    if($('#deck-folder')&&typeof folderPageDraw==='function') folderPageDraw();
+  }
+  APP.projTopTabsOn=projTopTabsOn;   /* the chip's arrow, app.js */
+  APP.projTopTabsSet=projTopTabsSet;
+
+  function projSync(){
+    var bn=projOn();
+    var cl=document.body.classList;
+    cl.toggle('proj-hide-top-tabs',!!bn&&!projTopTabsOn());
+    if(cl.contains('proj-on')!==!!bn){
+      cl.toggle('proj-on',!!bn);
+      /* the ribbon gains or loses Project image: it fits itself again */
+      setTimeout(function(){
+        try{window.dispatchEvent(new Event('resize'));}catch(e){}},0);
+    }
+    if(bn!==projWas){
+      var was=projWas;
+      projWas=bn;
+      if(!bn&&projPageKey) projPageClose(true);
+      var A=window.SemApp||{},pane=$('#filespane');
+      if(bn){
+        projAbsorb(bn);
+        /* a project made from the file on screen (+ Add under the slide
+           makes one): that file keeps its tab, before the new one */
+        var rb=projRec(bn);
+        if(!was&&projPrevDeck&&projPrevDeck!==(pres&&pres.name)&&rb
+          &&rb.members.some(function(m){return m.deck===projPrevDeck;}))
+          projTabAdd(bn,'d:'+projPrevDeck);
+        /* the tree is there on the way in, unless it was shut in a
+           project (and then it stays shut until opened again) */
+        if(lsGet(PROJ_PANE_KEY)!=='shut'&&A.filesPaneSet&&pane&&pane.hidden){
+          projPaneAuto=true;A.filesPaneSet(true);projPaneAuto=false;
+          projPaneOpened=true;
+        }
+        if(was!==bn) pjtSel='';
+      } else if(projPaneOpened){
+        /* ...and goes with the project it came with: a presentation of
+           no project opens as it did before */
+        projPaneOpened=false;
+        if(A.filesPaneSet&&pane&&!pane.hidden) A.filesPaneSet(false);
+      }
+    }
+    if(bn&&pres&&pres.name&&!projPageKey) projTabAdd(bn,'d:'+pres.name);
+    projPrevDeck=(pres&&!deckEl.hidden&&pres.name)||'';
+    pjtPaneSync();
+  }
+  /* the side pane: the project's files while one is on screen, every
+     presentation otherwise (57b) */
+  function pjtPaneSync(){
+    var bn=projOn();
+    var lib=$('#pj-pres'),tree=$('#pjt');
+    if(lib) lib.hidden=!!bn;
+    if(tree) tree.hidden=!bn;
+    var t=$('#fs-title-w'),ic=$('#fs-title-ic');
+    if(t){
+      t.textContent=bn||'Presentations';
+      t.title=bn?'The project “'+bn+'”. Double-click to rename it':'';
+    }
+    if(ic) ic.innerHTML=bic(bn?'folder':'present');
+    var pane=$('#filespane');
+    if(pane) pane.setAttribute('aria-label',bn?('Project “'+bn+'”'):'Presentations');
+    var n=$('#pj-pres-n');
+    if(n) n.hidden=!!bn;
+    /* a group of documents keeps no files */
+    var grp=!!(bn&&(projRec(bn)||{}).group);
+    ['#pjt-upload','#pjt-nb'].forEach(function(id){
+      var e=$(id);if(e&&e.hidden!==grp) e.hidden=grp;});
+    var close=$('#filespane-close');
+    if(close) close.title=bn?'Close the project’s files (View › Files opens them again)'
+      :'Close the list of presentations';
+    var door=$('#vw-files');
+    if(door&&door.lastChild&&door.lastChild.nodeType===3)
+      door.lastChild.nodeValue=bn?' Project files':' Presentations';
+    if(bn) pjtRender();
+  }
+
+  /* ---- The tree ---------------------------------------------------------- */
+  var PJT_SHUT_KEY='junoview:project-shut';
+  var pjtQ='',pjtSel='',pjtWas='',pjtDrag=null;
+  function pjtShut(bn){
+    var o=null;
+    try{o=JSON.parse(lsGet(PJT_SHUT_KEY)||'{}');}catch(e){o=null;}
+    o=(o&&typeof o==='object')?o:{};
+    return (o[bn]&&typeof o[bn]==='object')?o[bn]:{};
+  }
+  function pjtShutSet(bn,path,on){
+    var o=null;
+    try{o=JSON.parse(lsGet(PJT_SHUT_KEY)||'{}');}catch(e){o=null;}
+    o=(o&&typeof o==='object')?o:{};
+    var m=(o[bn]&&typeof o[bn]==='object')?o[bn]:{};
+    if(on) m[path]=1; else delete m[path];
+    o[bn]=m;
+    lsSet(PJT_SHUT_KEY,JSON.stringify(o),true);
+  }
+  function pjtRows(bn,all){
+    var b=projRec(bn);
+    if(!b) return [];
+    var open={};
+    projTabs(bn).forEach(function(k){open[k]=1;});
+    return projTreeModel(b,{
+      kindOf:function(d){var f=presFacts(d);return f?presKind(f):'';},
+      here:binderMemberHere,shut:pjtShut(bn),open:open,cur:projCurKey(),
+      q:all?'':pjtQ});
+  }
+  function pjtIcon(it){
+    if(it.k==='dir') return bic(it.shut?'folder':'open')||bic('folder');
+    if(it.k==='gen') return it.key==='g:refs'?bic('quote'):bic('image');
+    if(it.k==='file') return it.kind==='image'?bic('image')
+      :it.kind==='bib'?bic('quote'):kitIsFile(it)?bic('brandkit')
+      :tplIsFile(it)?bic('template'):bic('text');
+    return it.kind?kindIconOf(it.kind):bic('newdeck');
+  }
+  function pjtRow(it){
+    var b=document.createElement('div');
+    b.className='rp-row pjt-row pjt-'+it.k+(it.open?' is-open':'')
+      +(it.cur?' is-cur':'')+(it.missing?' rp-dim':'')
+      +(pjtSel===it.key?' is-sel':'');
+    b.setAttribute('role','treeitem');
+    b.tabIndex=-1;
+    b.dataset.key=it.key;
+    if(it.path!=null) b.dataset.path=it.path;
+    if(it.deck) b.dataset.deck=it.deck;
+    b.setAttribute('aria-level',String(it.depth+1));
+    b.style.paddingLeft=(8+it.depth*14)+'px';
+    var chev=document.createElement('span');chev.className='rp-chev';
+    if(it.k==='dir'){
+      chev.textContent=it.shut?'▸':'▾';
+      b.setAttribute('aria-expanded',String(!it.shut));
+    }
+    b.appendChild(chev);
+    var ic=document.createElement('span');ic.className='rp-ic';
+    ic.innerHTML=pjtIcon(it);
+    b.appendChild(ic);
+    var nm=document.createElement('span');nm.className='nm';
+    nm.textContent=it.name||'(unnamed)';
+    b.appendChild(nm);
+    if(it.k==='gen'&&it.key==='g:refs'){
+      b.title='The References pane: this project’s references, the global '
+        +'ones and this file’s own. Double-click to open';
+    } else if(it.k==='gen'){
+      b.title='Every picture in the project: its size, where it is used, '
+        +'its path, and Refresh. Double-click to open';
+    } else if(it.k==='deck'){
+      if(it.ro){
+        var r=document.createElement('span');r.className='pj-tag';
+        r.textContent='read only';b.appendChild(r);}
+      if(!it.own){
+        var l=document.createElement('span');l.className='pj-tag pjt-out';
+        l.innerHTML=bic('link');
+        l.title='Kept outside the project, among your presentations';
+        b.appendChild(l);}
+      b.title=(it.missing?'Not in this browser — ':'')
+        +(it.own?'In the project':'Kept outside the project')
+        +'. Double-click to open';
+    } else if(it.k==='file'){
+      b.title=it.path+'. Double-click to open';
+      /* changed at its source since it was taken (the row holds the kind
+         of source, so there is no read of the record per row) */
+      if(typeof projSrcState==='function'&&projSrcState(it.id)==='changed'){
+        var st=document.createElement('span');st.className='pjt-stale';
+        st.title=it.src==='nb'?'Changed in the notebook since the picture was '
+          +'taken':'Changed on your computer since '+it.name+' was taken';
+        st.setAttribute('aria-label',st.title);
+        b.appendChild(st);
+      }
+    } else {
+      var n=document.createElement('span');n.className='rp-n';
+      n.textContent=it.n?String(it.n):'';
+      b.appendChild(n);
+      b.title='The folder '+it.path+'. Drop files here to move them in';
+    }
+    return b;
+  }
+  function pjtRender(){
+    var host=$('#pjt-list'),bn=projOn();
+    if(!host||!bn) return;
+    var pane=$('#filespane');
+    if(!pane||pane.hidden) return;
+    var rows=pjtRows(bn);
+    var sig=JSON.stringify([bn,rows,pjtSel,
+      typeof projSrcSig==='function'?projSrcSig():'']);
+    if(sig===pjtWas&&host.firstChild) return;
+    pjtWas=sig;
+    var ae=document.activeElement,had=(ae&&host.contains(ae)&&ae.dataset)
+      ?ae.dataset.key:'';
+    var top=host.scrollTop;
+    host.innerHTML='';
+    rows.forEach(function(it){host.appendChild(pjtRow(it));});
+    if(rows.length<2&&!pjtQ){
+      var e=document.createElement('div');e.className='selpane-empty';
+      e.textContent='Nothing in the project yet. New makes a file; Add files '
+        +'brings pictures and .bib files in.';
+      host.appendChild(e);
+    } else if(pjtQ&&rows.length<2){
+      var e2=document.createElement('div');e2.className='selpane-empty';
+      e2.textContent='No file is called anything like “'+pjtQ+'”.';
+      host.appendChild(e2);
+    }
+    host.scrollTop=top;
+    var focusOn=had?pjtRowFor(had):null;
+    var stop=focusOn||host.querySelector('.pjt-row.is-sel')
+      ||host.querySelector('.pjt-row.is-cur')||host.querySelector('.pjt-row');
+    if(stop) stop.tabIndex=0;
+    if(focusOn) try{focusOn.focus({preventScroll:true});}catch(err){}
+  }
+  function pjtRowFor(key){
+    var host=$('#pjt-list');
+    return host?[].filter.call(host.querySelectorAll('.pjt-row'),function(r){
+      return r.dataset.key===key;})[0]||null:null;
+  }
+  function pjtSelect(row,focus){
+    var host=$('#pjt-list');
+    if(!row||!host) return;
+    pjtSel=row.dataset.key;
+    $$('.pjt-row',host).forEach(function(r){
+      r.classList.toggle('is-sel',r===row);r.tabIndex=r===row?0:-1;});
+    if(focus) try{row.focus({preventScroll:false});}catch(e){}
+  }
+  /* a row double-clicked, or Enter: a file opens as a tab; a folder folds */
+  function pjtOpen(row){
+    var bn=projOn(),key=row&&row.dataset.key;
+    if(!bn||!key) return;
+    if(key.indexOf('p:')===0){pjtFold(row);return;}
+    /* All references and a .bib open in the References pane beside the
+       file on screen, with its Open as a tab; with no file on screen they
+       open as a page, as other files do. */
+    var side=!deckEl.classList.contains('pfp-open')&&!!stage.querySelector('.slide');
+    if(side&&(key==='g:refs'||(key.indexOf('f:')===0
+       &&projKindOf(projFile(bn,key.slice(2))||{})==='bib'))){
+      refPaneOpen(key==='g:refs'?{view:'all',in:''}:{view:'all',in:'p:'+key.slice(2)});
+      return;
+    }
+    /* the References tab belongs to Junoview, not to the project's tabs */
+    if(key==='g:refs'){
+      if(APP&&typeof APP.refsShow==='function')
+        APP.refsShow({view:'proj',proj:bn});
+      return;
+    }
+    if(row.classList.contains('rp-dim')){
+      toast('“'+row.textContent+'” is not in this browser. File control '
+        +'can find it',6000);
+      return;
+    }
+    projTabShow(bn,key);
+  }
+  function pjtFold(row,want){
+    var bn=projOn(),path=row.dataset.path;
+    if(!bn||path==null) return;
+    var shut=row.getAttribute('aria-expanded')!=='false';
+    if(typeof want==='boolean') shut=!want;
+    pjtShutSet(bn,path,shut);
+    pjtRender();
+  }
+  /* the folder a new thing goes into: the selected folder, or the folder
+     of the selected file, or the top */
+  function pjtHereDir(){
+    var k=pjtSel||'';
+    if(k.indexOf('p:')===0) return k.slice(2);
+    var row=k?pjtRowFor(k):null;
+    if(!row) return '';
+    var bn=projOn(),b=projRec(bn);
+    if(k.indexOf('f:')===0){
+      var f=projFile(bn,k.slice(2));return f?projParent(f.path):'';}
+    if(k.indexOf('d:')===0&&b){
+      var m=b.members.filter(function(x){return x.deck===k.slice(2);})[0];
+      return (m&&m.loc)||'';
+    }
+    return '';
+  }
+
+  /* ---- Making, moving, renaming, deleting ------------------------------ */
+  /* a new presentation, logbook or starboard in folder `dir`: the makers
+     of 57d/57v, then the new member put in its folder */
+  function projNewIn(bn,dir,kind,tpl){
+    var b=projRec(bn);
+    if(!b) return;
+    var before={};
+    b.members.forEach(function(m){before[m.deck]=1;});
+    if(projPageKey) projPageClose(true);
+    if(dir) pjtShutSet(bn,dir,false);
+    if(kind==='bib'){projNewText(bn,dir,'references.bib');return;}
+    if(kind==='logbook'||kind==='starboard'||kind==='notes') folderNewKind(bn,kind);
+    else binderNewMember(bn);
+    if(dir) projEdit(bn,function(r){
+      r.members.forEach(function(m){if(!before[m.deck]) m.loc=dir;});});
+    var after=projRec(bn),created=after&&after.members.filter(function(m){
+      return !before[m.deck];})[0];
+    /* made from one of the project's templates */
+    if(tpl&&created&&pres&&pres.name===created.deck){
+      if(kind==='logbook') lbTplApply(tpl,true);
+      else {tplApply(tpl,tpl.kind,kitOfProject(bn),true);tplWas=tpl.id;}
+    }
+    if(created) setTimeout(function(){
+      /* The question takes the caret a new logbook opened with. It goes
+         back once the logbook is named (or on Cancel), as File > New
+         logbook does; left on nothing, the first words typed would be
+         lost. */
+      if(projOn()===bn) projRename(bn,'d:'+created.deck,
+        kind==='logbook'?lbCaretStart:null,
+        /* what it starts as, kept as it becomes */
+        kind==='logbook'?function(h){lbTplStrip(h,true,true);}
+          :tplMore()&&function(h){tplStrip(h,true);});
+    },150);
+  }
+  var PROJ_BIB_START='% References for this project, in BibTeX. Cite one '
+    +'as [@key] in any text, or press Cite beside it.\n\n';
+  function projNewText(bn,dir,name){
+    var b=projRec(bn);
+    if(!b) return;
+    var id=projNewId(),path=projFreePath(b,projJoin(dir,name));
+    var text=projExt(path)==='bib'?PROJ_BIB_START:'';
+    projEdit(bn,function(r){
+      r.files.push({id:id,path:path,type:PROJ_TYPES[projExt(path)]||'text/plain',
+        size:text.length,text:text});});
+    projDirty(bn,id);
+    pjtSel='f:'+id;
+    projTabShow(bn,'f:'+id);
+  }
+  function projNewFolder(bn,parent){
+    askText({title:parent?('New folder in “'+parent+'”'):'New folder',
+      value:'',ok:'Make the folder',placeholder:'images'},function(v){
+      var nm=projPathNorm(v||'');
+      if(!nm) return;
+      var b=projRec(bn),path=projJoin(parent,nm);
+      if((b.dirs||[]).indexOf(path)>=0){
+        toast('There is a folder “'+path+'” already');return;}
+      projEdit(bn,function(r){r.dirs=projDirsNorm(r.dirs.concat([path]));});
+      if(parent) pjtShutSet(bn,parent,false);
+      pjtSel='p:'+path;
+      pjtRender();
+      var row=pjtRowFor('p:'+path);
+      if(row) pjtSelect(row,true);
+    });
+  }
+  /* what is in a folder, everything under it: members, files, folders */
+  function projUnder(b,path){
+    var pre=path+'/';
+    function inIt(p){return p===path||p.indexOf(pre)===0;}
+    return {
+      members:b.members.filter(function(m){return inIt(m.loc||'');}),
+      files:(b.files||[]).filter(function(f){return inIt(projParent(f.path));}),
+      dirs:(b.dirs||[]).filter(function(d){return d!==path&&inIt(d);})};
+  }
+  /* a folder renamed or moved: everything under it follows */
+  function projMoveDir(bn,from,to){
+    if(!to||from===to) return false;
+    if(to.indexOf(from+'/')===0){
+      toast('A folder cannot go inside itself');return false;}
+    var pre=from+'/';
+    function re(p){return p===from?to:p.indexOf(pre)===0?to+p.slice(from.length):p;}
+    var b=projRec(bn);
+    if((b.dirs||[]).indexOf(to)>=0||(b.files||[]).some(function(f){
+      return f.path.toLowerCase()===to.toLowerCase();})){
+      toast('There is something called “'+to+'” there already');return false;}
+    projEdit(bn,function(r){
+      r.dirs=projDirsNorm(r.dirs.map(re).concat([to]).filter(function(d){
+        return d!==from;}));
+      r.files.forEach(function(f){
+        var to=re(f.path);
+        if(to!==f.path){f.path=to;projDirty(bn,f.id);}
+      });
+      r.members.forEach(function(m){if(m.loc) m.loc=re(m.loc);});
+    });
+    var sh=pjtShut(bn);
+    if(sh[from]){pjtShutSet(bn,from,false);pjtShutSet(bn,to,true);}
+    if(pjtSel==='p:'+from) pjtSel='p:'+to;
+    return true;
+  }
+  /* a file or member to folder `dir` ('' the top) */
+  function projMoveTo(bn,key,dir){
+    if(key.indexOf('p:')===0){
+      var from=key.slice(2);
+      return projMoveDir(bn,from,projJoin(dir,projBase(from)));
+    }
+    if(key.indexOf('d:')===0){
+      var deck=key.slice(2);
+      return !!projEdit(bn,function(r){
+        var hit=false;
+        r.members.forEach(function(m){
+          if(m.deck!==deck||(m.loc||'')===dir) return;
+          if(dir) m.loc=dir; else delete m.loc;
+          hit=true;
+        });
+        if(!hit) return false;
+        if(dir&&r.dirs.indexOf(dir)<0) r.dirs=projDirsNorm(r.dirs.concat([dir]));
+      });
+    }
+    if(key.indexOf('f:')===0){
+      var id=key.slice(2),b=projRec(bn),f=projFile(bn,id);
+      if(!f||projParent(f.path)===dir) return false;
+      var to=projFreePath(b,projJoin(dir,projBase(f.path)),id);
+      projDirty(bn,id);
+      return !!projEdit(bn,function(r){
+        r.files.forEach(function(x){if(x.id===id) x.path=to;});
+        if(dir&&r.dirs.indexOf(dir)<0) r.dirs=projDirsNorm(r.dirs.concat([dir]));
+      });
+    }
+    return false;
+  }
+  function projRename(bn,key,then,more){
+    var b=projRec(bn);
+    if(!b) return;
+    if(key.indexOf('d:')===0){
+      var m=b.members.filter(function(x){return x.deck===key.slice(2);})[0];
+      if(m) fdpRename(bn,m,then,more);
+      return;
+    }
+    if(key.indexOf('p:')===0){
+      var from=key.slice(2);
+      askText({title:'Rename the folder “'+projBase(from)+'”',
+        value:projBase(from),ok:'Rename'},function(v){
+        var nm=projPathNorm(v||'');
+        if(!nm||nm===projBase(from)) return;
+        if(nm.indexOf('/')>=0){toast('A name, without a slash');return;}
+        projMoveDir(bn,from,projJoin(projParent(from),nm));
+      });
+      return;
+    }
+    var id=key.slice(2),f=projFile(bn,id);
+    if(!f) return;
+    askText({title:'Rename “'+projBase(f.path)+'”',value:projBase(f.path),
+      ok:'Rename'},function(v){
+      var nm=projPathNorm(v||'');
+      if(!nm||nm===projBase(f.path)) return;
+      if(nm.indexOf('/')>=0){toast('A name, without a slash');return;}
+      var to=projJoin(projParent(f.path),nm);
+      if(projFreePath(projRec(bn),to,id)!==to){
+        toast('There is a file called “'+nm+'” there already');return;}
+      /* nor a file the project does not know, on disk (a name differing
+         only in case is the same file there) */
+      var same=nm.toLowerCase()===projBase(f.path).toLowerCase();
+      (same?Promise.resolve(null):projDiskOf(bn).then(function(dh){
+        return dh?projDiskEntry(dh,to):null;})).then(function(fh){
+        if(fh){
+          toast('There is a file called “'+nm+'” in the project’s folder on '
+            +'disk already',7000);
+          return;
+        }
+        projDirty(bn,id);
+        projEdit(bn,function(r){
+          r.files.forEach(function(x){if(x.id===id) x.path=to;});});
+        renderPresTabs();
+        if(projPageKey==='f:'+id) projPageDraw();
+      });
+    });
+  }
+  function projDeleteFile(bn,id,quiet){
+    var f=projFile(bn,id);
+    if(!f) return;
+    function go(){
+      projEdit(bn,function(r){
+        r.files=r.files.filter(function(x){return x.id!==id;});});
+      delete projBlobs[id];
+      idbDel(projBlobKey(id)).catch(function(){});
+      projSrcHandleDel(id);   /* and where it was taken from */
+      if(projTabs(bn).indexOf('f:'+id)>=0) projTabClose(bn,'f:'+id);
+      if(!quiet) toast('Deleted “'+f.path+'”');
+      if(projPageKey==='g:images') projPageDraw();
+    }
+    if(quiet){go();return;}
+    var uses=projKindOf(f)==='image'?projUsesOf(bn,id).length:0;
+    askYes({title:'Delete “'+projBase(f.path)+'”?',
+      what:(uses?('It is used in '+uses+' place'+(uses===1?'':'s')
+        +'; those pictures stay where they are, no longer tied to the file. ')
+        :'')+'This cannot be undone.',
+      ok:'Delete it',cancel:'Keep it',danger:true},function(y){
+      if(y===true) go();});
+  }
+  /* a member taken out of the project: 57d's own question (a file kept
+     in it is deleted with it, asked first) */
+  function projDeleteDeck(bn,deck){
+    if(typeof binderRemove==='function') binderRemove(bn,deck);
+  }
+  function projDeleteDir(bn,path){
+    var b=projRec(bn),u=projUnder(b,path);
+    function go(){
+      u.files.forEach(function(f){projDeleteFile(bn,f.id,true);});
+      projEdit(bn,function(r){
+        var pre=path+'/';
+        r.dirs=r.dirs.filter(function(d){return d!==path&&d.indexOf(pre)!==0;});
+        /* presentations are never deleted with a folder: they move up */
+        r.members.forEach(function(m){
+          if(m.loc&&(m.loc===path||m.loc.indexOf(pre)===0)){
+            var up=projParent(path);
+            if(up) m.loc=up; else delete m.loc;
+          }
+        });
+      });
+      pjtSel='';
+      toast('Deleted the folder “'+path+'”'+(u.members.length?(' — '
+        +u.members.length+' presentation'+(u.members.length===1?'':'s')
+        +' moved up a folder'):''),6000);
+    }
+    if(!u.files.length&&!u.members.length&&!u.dirs.length){go();return;}
+    askYes({title:'Delete the folder “'+projBase(path)+'”?',
+      what:(u.files.length?('The '+u.files.length+' file'
+        +(u.files.length===1?'':'s')+' in it (pictures, references) are '
+        +'deleted. '):'')+(u.members.length?('The '+u.members.length
+        +' presentation'+(u.members.length===1?'':'s')+', logbooks or '
+        +'starboards in it are kept and move up a folder. '):'')
+        +'This cannot be undone.',
+      ok:'Delete the folder',cancel:'Keep it',danger:true},function(y){
+      if(y===true) go();});
+  }
+
+  /* ---- Upload: pictures, references, text, and .junoview files --------- */
+  function projImageDims(data){
+    return new Promise(function(res){
+      var im=new Image();
+      im.onload=function(){res({w:im.naturalWidth||0,h:im.naturalHeight||0});};
+      im.onerror=function(){res({w:0,h:0});};
+      im.src=data;
+    });
+  }
+  /* The type comes from the name's extension: a file read from a folder
+     on disk often reports none (application/octet-stream), and a picture
+     whose data URL says so is not a picture. */
+  function projReadData(file){
+    var t=PROJ_TYPES[projExt(file&&file.name)]||'';
+    return new Promise(function(res,rej){
+      var r=new FileReader();
+      r.onload=function(){
+        var s=String(r.result||'');
+        if(t&&/^image\//.test(t)) s=s.replace(/^data:[^;,]*/,'data:'+t);
+        res(s);
+      };
+      r.onerror=function(){rej(r.error);};
+      r.readAsDataURL(file);
+    });
+  }
+  /* a .junoview file from this computer: the presentation in it becomes
+     a file of the project, in folder `dir`; resolves to its key, '' for
+     nothing. (Pictures, references and text: projUploadMany, 57y.) */
+  function projUploadDeck(bn,dir,file){
+    var name=projPathNorm(file.name||'file');
+    return file.text().then(function(t){
+      var d=null;
+      try{d=folderFirstDeck(t);}catch(e){d=null;}
+      if(!d){toast('“'+name+'” holds no presentation',6000);return '';}
+      var nm=binderFreeName(bn+' - '+(String(d.name||'').trim()
+        ||name.replace(/\.junoview(\.html)?$/i,'')));
+      var np=normPres(deep(d));np.name=nm;delete np.origin;
+      if(!draftSet(nm,JSON.stringify(np),true)){
+        toast('This browser had no room for “'+name+'”',8000);return '';}
+      projectKeepNew(np);
+      binderEdit(bn,function(r){
+        var m={deck:nm,own:1};if(dir) m.loc=dir;r.members.push(m);});
+      return 'd:'+nm;
+    });
+  }
+  /* files from this computer (a file field's list) into folder `dir` */
+  function projUpload(bn,dir,files,then){
+    var list=[].slice.call(files||[]);
+    if(!list.length) return Promise.resolve([]);
+    return projUploadMany(bn,dir,list.map(function(f){return {file:f};}))
+      .then(function(keys){
+        if(keys&&keys.length&&then) then(keys);
+        return keys;
+      });
+  }
+
+  /* ---- The tree's menus ------------------------------------------------- */
+  function pjtMenuRow(m,icon,label,fn,title,cls){
+    var x=document.createElement('button');
+    x.type='button';x.className='dbtn vw-opt'+(cls?' '+cls:'');
+    x.innerHTML=icon+' ';
+    x.appendChild(document.createTextNode(label));
+    if(title) x.title=title;
+    x.addEventListener('click',function(e){
+      e.stopPropagation();overlayDrop(m);fn();});
+    m.appendChild(x);
+    return x;
+  }
+  function pjtMenuAt(m,ev,btn){
+    overlayMount(btn||null,m);
+    if(ev){
+      m.style.position='fixed';m.style.zIndex='240';
+      var mw=m.offsetWidth||220,mh=m.offsetHeight||0;
+      m.style.left=Math.max(8,Math.min(ev.clientX,innerWidth-mw-8))+'px';
+      m.style.top=Math.max(8,(ev.clientY+mh+8>innerHeight)
+        ?innerHeight-mh-8:ev.clientY)+'px';
+    }
+    var first=m.querySelector('.vw-opt');
+    if(first) try{first.focus();}catch(e){}
+  }
+  /* New, the four kinds of file -- into the selected folder */
+  function pjtNewMenu(bt,dir){
+    var bn=projOn();
+    if(!bn) return;
+    if(typeof dir!=='string') dir=pjtHereDir();
+    var m=document.createElement('div');m.className='sh-menu sht-menu pj-menu';
+    m.id='pjt-new-menu';
+    if(dir) menuHead(m,'in '+dir);
+    pjtMenuRow(m,bic('newdeck'),'Presentation',function(){projNewIn(bn,dir,'pres');},
+      'A new, empty presentation in the project').id='pjt-new-pres';
+    pjtMenuRow(m,bic('logbook'),'Logbook',function(){projNewIn(bn,dir,'logbook');},
+      'A new logbook: running text on pages').id='pjt-new-log';
+    pjtMenuRow(m,bic('starboard'),'Starboard',function(){projNewIn(bn,dir,'starboard');},
+      'A new starboard: one endless board to pan and zoom').id='pjt-new-star';
+    pjtMenuRow(m,bic('notes'),'Notes',function(){projNewIn(bn,dir,'notes');},
+      'A new notes page: notes and checklists').id='pjt-new-notes';
+    pjtMenuRow(m,bic('quote'),'References (.bib)',function(){projNewIn(bn,dir,'bib');},
+      'A BibTeX file of references: paste entries in, then cite them as '
+      +'[@key] in any presentation of the project').id='pjt-new-bib';
+    pjtMenuRow(m,bic('text'),'Text file',function(){
+      askText({title:'New text file',value:'notes.txt',ok:'Make it'},function(v){
+        var nm=projPathNorm(v||'');
+        if(nm&&nm.indexOf('/')<0) projNewText(bn,dir,nm);});
+    },'Plain text, Markdown or CSV, kept in the project').id='pjt-new-text';
+    pjtMenuAt(m,null,bt);
+  }
+  function pjtMenu(row,ev){
+    var bn=projOn(),key=row.dataset.key;
+    if(!bn||!key) return;
+    var m=document.createElement('div');m.className='sh-menu sht-menu pj-menu';
+    m.id='pjt-menu';
+    var b=projRec(bn);
+    if(key==='g:images'){
+      menuHead(m,'All images');
+      pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
+      pjtWinRow(m,bn,key,'All images');
+    } else if(key==='g:refs'){
+      menuHead(m,'All references');
+      /* in the References pane beside the file, or on a tab */
+      if(!deckEl.classList.contains('pfp-open')&&stage.querySelector('.slide'))
+        pjtMenuRow(m,bic('quote'),'Open in the References pane',function(){
+          refPaneOpen({view:'all',in:''});});
+      pjtMenuRow(m,bic('window'),'Open as a tab',function(){
+        if(APP&&typeof APP.refsShow==='function')
+          APP.refsShow({view:'proj',proj:bn});});
+    } else if(key.indexOf('p:')===0){
+      var path=key.slice(2);
+      menuHead(m,'the folder “'+projBase(path)+'”');
+      pjtMenuRow(m,bic('plus'),'New file here…',function(){pjtNewMenu(null,path);});
+      pjtMenuRow(m,bic('folder'),'New folder here',function(){projNewFolder(bn,path);});
+      pjtMenuRow(m,bic('upload'),'Add files here…',function(){projUploadAsk(bn,path);},
+        'Pictures, .bib references or text from this computer, into this folder');
+      if(!b.group){
+        pjtMenuRow(m,bic('folder'),'Add a folder here…',function(){
+          projUploadDirAsk(bn,path);},
+          'A folder of this computer, with the pictures, .bib and text files '
+          +'in the folder, as a folder inside “'+projBase(path)+'”').id='pjt-up-dir';
+        pjtMenuRow(m,bic('nb'),'Notebook figure here…',function(){
+          projNbPick(bn,path);},
+          'A figure of an open notebook, kept in this folder and tied to the '
+          +'notebook').id='pjt-nb-here';
+      }
+      pjtMenuRow(m,bic('open'),'Add an existing presentation here…',function(){
+        projAddExisting(bn,path);});
+      pjtMenuRow(m,bic('pen'),'Rename',function(){projRename(bn,key);});
+      pjtMoveRows(m,bn,key);
+      pjtMenuRow(m,bic('trash'),'Delete the folder',function(){projDeleteDir(bn,path);},
+        'Pictures and references in it are deleted; presentations move up',
+        'warn');
+    } else if(key.indexOf('d:')===0){
+      var deck=key.slice(2);
+      var mm=b.members.filter(function(x){return x.deck===deck;})[0]||{};
+      menuHead(m,'“'+binderShort(bn,mm)+'”');
+      pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
+      pjtWinRow(m,bn,key,binderShort(bn,mm));
+      pjtMenuRow(m,bic('pen'),'Rename',function(){projRename(bn,key);});
+      if(mm.own){
+        pjtMenuRow(m,bic('copy'),'Duplicate here',function(){
+          projDupDeck(bn,deck);},
+          'A copy in the project, beside “'+binderShort(bn,mm)+'”');
+        if(typeof svSaveAlone==='function'&&window.showSaveFilePicker)
+          pjtMenuRow(m,bic('download'),'Save a copy elsewhere…',function(){
+            svSaveAlone(deck);},
+            'A copy as a file of its own, where you choose. The project '
+            +'keeps its own');
+      }
+      if(!mm.own) pjtMenuRow(m,bic('copy'),'Bring into the project',function(){
+        folderCopyIn(bn,[deck]);},
+        'Keep everything in it in the project itself; the presentation '
+        +'outside is not changed');
+      pjtMoveRows(m,bn,key);
+      pjtMenuRow(m,bic('trash'),mm.own?'Delete':'Take out of the project',
+        function(){projDeleteDeck(bn,deck);},
+        mm.own?'Asks first':'It stays among your presentations','warn');
+    } else {
+      var f=projFile(bn,key.slice(2));
+      if(!f) return;
+      menuHead(m,'“'+projBase(f.path)+'”');
+      pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
+      pjtWinRow(m,bn,key,projBase(f.path));
+      if(projKindOf(f)==='image'&&pres&&!deckEl.hidden)
+        pjtMenuRow(m,bic('image'),'Put on the slide',function(){
+          projPlaceImage(bn,f.id);});
+      /* Copy, to paste into any file of the project */
+      if(projKindOf(f)==='image')
+        pjtMenuRow(m,bic('copy'),'Copy',function(){projPicCopy(bn,f.id);},
+          'Ctrl+V puts the picture on a slide of any file of the project, '
+          +'tied to '+f.path).id='pjt-copy';
+      /* its source, read again or let go */
+      if(projKindOf(f)==='image'||f.from)
+        pjtMenuRow(m,bic('upload'),'Replace…',function(){projReplaceAsk(bn,f.id);},
+          'Another file from your computer in place of '+projBase(f.path)
+          +'; the new file becomes the source').id='pjt-replace';
+      if(f.from){
+        pjtMenuRow(m,bic('reload'),'Refresh from source',function(){
+          projSrcRefresh(bn,f.id);},'Read '+projSrcWhat(f)+' again'
+          +(projKindOf(f)==='image'?'; every use of '+projBase(f.path)
+            +' takes the new picture':'')).id='pjt-refresh-src';
+        pjtMenuRow(m,bic('unlink'),'Untie from source',function(){
+          projSrcUntie(bn,f.id);},'Keep '+projBase(f.path)+' unchanged, no '
+          +'longer tied to '+projSrcWhat(f)).id='pjt-untie';
+      }
+      pjtMenuRow(m,bic('pen'),'Rename',function(){projRename(bn,key);});
+      pjtMenuRow(m,bic('copy'),'Duplicate here',function(){
+        projDupFile(bn,f.id);},'A copy in the same folder, beside “'
+        +projBase(f.path)+'”');
+      pjtMenuRow(m,bic('download'),'Save a copy elsewhere…',function(){
+        projSaveFileAs(bn,f.id);},
+        'A copy as a file of its own, where you choose. The project keeps '
+        +'its own');
+      pjtMoveRows(m,bn,key);
+      pjtMenuRow(m,bic('trash'),'Delete',function(){projDeleteFile(bn,f.id);},
+        'Asks first','warn');
+    }
+    pjtMenuAt(m,ev);
+  }
+  /* ---- Duplicate ------------------------------------------------------- */
+  /* a presentation, logbook or starboard copied into the project, under
+     the original, in the same folder: "Talk copy" */
+  function projDupDeck(bn,deck){
+    var b=projRec(bn);
+    var mm=b&&b.members.filter(function(x){return x.deck===deck;})[0];
+    if(!mm) return '';
+    if(pres&&pres.name===deck) flushTextEdits();
+    var src=(pres&&pres.name===deck)?pres:folderDeck(deck);
+    if(!src){toast('“'+binderShort(bn,mm)+'” is not in this '
+      +'browser to copy',6000);return '';}
+    var nm=binderFreeName(deck+' copy');
+    var copy=deep(src);copy.name=nm;delete copy.origin;
+    if(!draftSet(nm,JSON.stringify(copy),true)){
+      toast('This browser had no room for the copy',8000);return '';}
+    projectKeepNew(copy);
+    binderEdit(bn,function(r){
+      var at=-1;
+      r.members.forEach(function(x,i){if(x.deck===deck) at=i;});
+      var o={deck:nm,own:1};if(mm.loc) o.loc=mm.loc;
+      r.members.splice(at+1,0,o);
+    });
+    toast('Duplicated: “'+binderShort(bn,{deck:nm})+'” is beside '
+      +'the original',5000);
+    projAfterDup();
+    return nm;
+  }
+  /* a picture, references or text file copied beside itself: "map 2.png" */
+  function projDupFile(bn,id){
+    var f=projFile(bn,id);
+    if(!f) return Promise.resolve('');
+    var nid=projNewId();
+    var bytes=projKindOf(f)==='image'?projBlobGet(id):Promise.resolve(null);
+    return bytes.then(function(d){
+      if(projKindOf(f)==='image'&&!d){
+        toast('The picture’s bytes are not in this browser',6000);
+        return '';
+      }
+      return Promise.resolve(d?projBlobPut(nid,d):null).then(function(){
+        /* the copy keeps the same source */
+        return f.from?projSrcHandle(id).then(function(h){
+          return projSrcHandlePut(nid,h);}):null;
+      }).then(function(){
+        var path='';
+        projEdit(bn,function(r){
+          var o=deep(f);o.id=nid;delete o.data;
+          o.path=path=projFreePath(r,f.path);
+          r.files.push(o);
+        });
+        projDirty(bn,nid);
+        toast('Duplicated as '+path,5000);
+        projAfterDup();
+        return nid;
+      });
+    });
+  }
+  function projAfterDup(){
+    if(typeof pjtRender==='function') pjtRender();
+    if($('#deck-folder')&&typeof folderPageDraw==='function') folderPageDraw();
+  }
+  /* a file of the project saved as a file of its own, where you choose */
+  function projSaveFileAs(bn,id){
+    var f=projFile(bn,id);
+    if(!f) return;
+    if(!window.showSaveFilePicker){projDownloadFile(bn,id);return;}
+    var get=projKindOf(f)==='image'?projBlobGet(id).then(projDataBlob)
+      :Promise.resolve(new Blob([f.text||''],{type:f.type||'text/plain'}));
+    window.showSaveFilePicker({suggestedName:projBase(f.path)}).then(function(h){
+      return get.then(function(blob){
+        return h.createWritable().then(function(w){
+          return Promise.resolve(w.write(blob)).then(function(){return w.close();});
+        });
+      }).then(function(){
+        toast('Saved a copy of '+projBase(f.path)+' as '+(h.name||'a file')
+          +'. The project keeps its own',6000);
+      });
+    }).catch(function(e){
+      if(e&&e.name!=='AbortError')
+        toast('Could not save it: '+((e&&e.message)||e),7000);
+    });
+  }
+  /* a file in a window of its own, beside this one (57x-windows.js) */
+  function pjtWinRow(m,bn,key,name){
+    if(typeof winOpenNew!=='function') return;
+    pjtMenuRow(m,bic('window'),'Open in a new window',function(){
+      winOpenNew(bn,key);},
+      'Opens “'+name+'” in a window of its own, to see beside this one. '
+      +'A file open in both windows is changed in one of them at a time')
+      .classList.add('pjt-win');
+  }
+  /* "Move to": every folder of the project, the one it is in ticked */
+  function pjtMoveRows(m,bn,key){
+    var b=projRec(bn),here='',self=key.indexOf('p:')===0?key.slice(2):null;
+    if(key.indexOf('d:')===0){
+      var mm=b.members.filter(function(x){return x.deck===key.slice(2);})[0];
+      here=(mm&&mm.loc)||'';
+    } else if(key.indexOf('f:')===0){
+      var f=projFile(bn,key.slice(2));here=f?projParent(f.path):'';
+    } else if(self!=null) here=projParent(self);
+    var all={};
+    projTreeModel(b,{}).forEach(function(r){if(r.k==='dir') all[r.path]=1;});
+    var list=Object.keys(all).filter(function(d){
+      return self==null||(d!==self&&d.indexOf(self+'/')!==0);}).sort();
+    menuHead(m,'move to');
+    var top=pjtMenuRow(m,bic('folder'),'The top of the project',function(){
+      projMoveTo(bn,key,'');});
+    if(!here) top.classList.add('on');
+    list.forEach(function(d){
+      var r=pjtMenuRow(m,bic('folder'),d,function(){projMoveTo(bn,key,d);});
+      if(d===here) r.classList.add('on');
+    });
+  }
+
+  /* ---- Dragging rows onto folders (pointer events) --------------------- */
+  function pjtDropDirAt(x,y){
+    var el=document.elementFromPoint(x,y),host=$('#pjt-list');
+    if(!el||!host||!host.contains(el)) return null;
+    var row=el.closest&&el.closest('.pjt-row');
+    if(!row) return '';
+    var k=row.dataset.key||'';
+    if(k.indexOf('p:')===0) return k.slice(2);
+    /* All images is the images folder (a picture dropped there) */
+    if(k==='g:images') return 'images';
+    /* onto a file: into the folder it is in */
+    var bn=projOn(),b=projRec(bn);
+    if(k.indexOf('f:')===0){var f=projFile(bn,k.slice(2));return f?projParent(f.path):'';}
+    if(k.indexOf('d:')===0&&b){
+      var m=b.members.filter(function(x){return x.deck===k.slice(2);})[0];
+      return (m&&m.loc)||'';
+    }
+    return '';
+  }
+  function pjtDown(e){
+    if(e.button!==0) return;
+    var row=e.target.closest&&e.target.closest('.pjt-row');
+    if(!row||row.dataset.key==='g:images'||row.dataset.key==='g:refs') return;
+    pjtDrag={row:row,x:e.clientX,y:e.clientY,on:false,to:null};
+    document.addEventListener('pointermove',pjtMove,true);
+    document.addEventListener('pointerup',pjtUp,true);
+    document.addEventListener('keydown',pjtDragKey,true);
+  }
+  function pjtMark(dir){
+    var host=$('#pjt-list');
+    if(!host) return;
+    $$('.dropping',host).forEach(function(r){r.classList.remove('dropping');});
+    host.classList.toggle('dropping-top',dir==='');
+    if(dir){var r=pjtRowFor('p:'+dir);if(r) r.classList.add('dropping');}
+  }
+  function pjtMove(e){
+    if(!pjtDrag) return;
+    if(!pjtDrag.on){
+      if(Math.abs(e.clientX-pjtDrag.x)+Math.abs(e.clientY-pjtDrag.y)<6) return;
+      pjtDrag.on=true;
+      pjtDrag.row.classList.add('pj-dragging');
+      document.body.classList.add('pj-drag-on');
+    }
+    e.preventDefault();
+    var to=pjtDropDirAt(e.clientX,e.clientY);
+    pjtDrag.to=to;
+    pjtMark(to);
+  }
+  function pjtEnd(){
+    document.removeEventListener('pointermove',pjtMove,true);
+    document.removeEventListener('pointerup',pjtUp,true);
+    document.removeEventListener('keydown',pjtDragKey,true);
+    if(pjtDrag&&pjtDrag.row) pjtDrag.row.classList.remove('pj-dragging');
+    document.body.classList.remove('pj-drag-on');
+    pjtMark(null);
+    var host=$('#pjt-list');
+    if(host) host.classList.remove('dropping-top');
+  }
+  function pjtUp(e){
+    var d=pjtDrag;
+    pjtEnd();
+    pjtDrag=null;
+    if(!d||!d.on) return;
+    e.preventDefault();e.stopPropagation();
+    /* the click this release makes is the drop's, not a click */
+    var eat=function(ev){ev.stopPropagation();ev.preventDefault();
+      document.removeEventListener('click',eat,true);};
+    document.addEventListener('click',eat,true);
+    setTimeout(function(){document.removeEventListener('click',eat,true);},0);
+    if(d.to==null) return;
+    var bn=projOn();
+    if(bn&&projMoveTo(bn,d.row.dataset.key,d.to)){
+      if(d.to) pjtShutSet(bn,d.to,false);
+      pjtSel=d.row.dataset.key.indexOf('p:')===0
+        ?'p:'+projJoin(d.to,projBase(d.row.dataset.key.slice(2)))
+        :d.row.dataset.key;
+      pjtRender();
+    }
+  }
+  function pjtDragKey(e){
+    if(e.key!=='Escape') return;
+    e.preventDefault();e.stopPropagation();
+    pjtEnd();pjtDrag=null;
+  }
+
+  /* ---- The tree's keys: a tree, as the keyboard expects one ------------- */
+  function pjtKey(e){
+    var host=$('#pjt-list');
+    var row=e.target.closest&&e.target.closest('.pjt-row');
+    if(!row||!host) return;
+    var rows=$$('.pjt-row',host),i=rows.indexOf(row);
+    function go(j){
+      var r=rows[Math.max(0,Math.min(rows.length-1,j))];
+      if(r){e.preventDefault();pjtSelect(r,true);}
+    }
+    var dir=row.dataset.key.indexOf('p:')===0;
+    switch(e.key){
+      case 'ArrowDown':go(i+1);break;
+      case 'ArrowUp':go(i-1);break;
+      case 'Home':go(0);break;
+      case 'End':go(rows.length-1);break;
+      case 'ArrowRight':
+        if(dir&&row.getAttribute('aria-expanded')==='false'){
+          e.preventDefault();pjtFold(row,true);}
+        else go(i+1);
+        break;
+      case 'ArrowLeft':
+        if(dir&&row.getAttribute('aria-expanded')==='true'){
+          e.preventDefault();pjtFold(row,false);}
+        break;
+      case 'Enter':e.preventDefault();pjtOpen(row);break;
+      case 'F2':e.preventDefault();projRename(projOn(),row.dataset.key);break;
+      case 'Delete':
+        e.preventDefault();
+        var bn=projOn(),k=row.dataset.key;
+        if(k.indexOf('f:')===0) projDeleteFile(bn,k.slice(2));
+        else if(k.indexOf('p:')===0) projDeleteDir(bn,k.slice(2));
+        else if(k.indexOf('d:')===0) projDeleteDeck(bn,k.slice(2));
+        break;
+      case 'ContextMenu':
+        e.preventDefault();
+        var r=row.getBoundingClientRect();
+        pjtMenu(row,{clientX:r.left+24,clientY:r.bottom});
+        break;
+      default:
+        if(e.key==='F10'&&e.shiftKey){
+          e.preventDefault();
+          var rr=row.getBoundingClientRect();
+          pjtMenu(row,{clientX:rr.left+24,clientY:rr.bottom});
+          return;
+        }
+        if(e.key==='Escape'){
+          e.preventDefault();
+          try{(stage||document.body).focus();}catch(err){}
+          return;
+        }
+        return;
+    }
+    /* the editor never hears a key meant for the tree */
+    e.stopPropagation();
+  }
+
+  /* ---- A file opened as a page, in the slide's place --------------------
+     A picture, a references file, a text file and the list of every
+     picture are pages, not decks: each opens over the editor (the ribbon
+     rests, as it does under File control) and is a tab of its own. */
+  var projPageKey='',projPageBn='',projPageNoKeep=false;
+  /* No file open means File control. The state is still `empty` (the
+     presentation loaded under it is no tab and shows no slides), but the
+     page over the editor is File control. It stays up until a file or a
+     page is opened: a press outside, Escape or its own button does not
+     close it, since nothing is behind it. */
+  function projEmptyOpen(bn){
+    projPageClose(true);
+    if(typeof overviewClose==='function') overviewClose();
+    projPageKey='empty';projPageBn=bn;
+    deckEl.classList.add('pfp-empty');
+    if($('#deck-folder')&&fdpFor!==bn) folderPageClose();
+    if(!$('#deck-folder')) folderPage(bn);
+    renderPresTabs();
+    shtWas='';shtRender();
+  }
+  /* A project opened from Home, the library, a file or Open opens with
+     nothing open, on File control. */
+  function projOpenBare(bn){
+    if(!bn||!projRec(bn)) return;
+    projTabsSet(bn,[]);
+    projEmptyOpen(bn);
+  }
+  function projPageOpen(bn,key){
+    if(!bn) return;
+    if(key==='empty'){projEmptyOpen(bn);return;}
+    if(typeof folderPageClose==='function'&&$('#deck-folder')) folderPageClose();
+    if(typeof overviewClose==='function') overviewClose();
+    var ov=$('#deck-pfile');
+    if(!ov){
+      ov=document.createElement('div');
+      ov.className='deck-parts deck-pfile';ov.id='deck-pfile';
+      ov.setAttribute('role','region');
+      ov.hidden=true;
+      ov.addEventListener('keydown',function(e){e.stopPropagation();});
+      deckEl.appendChild(ov);
+      document.addEventListener('keydown',projPageKeyCap,true);
+      window.addEventListener('resize',projPageFit);
+    }
+    projPageKey=key;projPageBn=bn;
+    projTabAdd(bn,key);
+    deckEl.classList.add('pfp-open');
+    deckEl.classList.toggle('pfp-images-open',key==='g:images');
+    ov.hidden=false;
+    projPageFit();
+    projPageDraw();
+    renderPresTabs();
+    shtWas='';shtRender();
+  }
+  function projPageClose(quiet){
+    var ov=$('#deck-pfile');
+    if(ov) ov.remove();
+    document.removeEventListener('keydown',projPageKeyCap,true);
+    window.removeEventListener('resize',projPageFit);
+    deckEl.classList.remove('pfp-open','pfp-images-open','pfp-empty');
+    var was=projPageKey;
+    projPageKey='';projPageBn='';
+    if(was){shtWas='';shtRender();}
+    if(was&&!quiet) renderPresTabs();
+  }
+  function projPageFit(){
+    var ov=$('#deck-pfile'),st=$('#deck-stage');
+    if(!ov||!st) return;
+    var rs=st.getBoundingClientRect(),left=rs.left,top=rs.top,
+      bottom=rs.bottom,right=rs.right;
+    /* Keep the project tabs and thumbnails accessible beside asset pages. */
+    ov.style.position='fixed';
+    ov.style.left=left+'px';ov.style.width=Math.max(200,right-left)+'px';
+    ov.style.top=top+'px';ov.style.height=Math.max(160,bottom-top)+'px';
+  }
+  /* a key from outside the page never reaches the slide under it (Delete
+     took the picture you could not see); typing in the tree, the tabs
+     and any field still works, and Ctrl+S still saves */
+  function projPageKeyCap(e){
+    var ov=$('#deck-pfile');
+    if(!ov||ov.hidden){document.removeEventListener('keydown',projPageKeyCap,true);return;}
+    if(ov.contains(e.target)) return;
+    var t=e.target;
+    if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"],'
+      +'#filespane,#top-tabstrip,#deck-sheets,.presrail,#ask-dlg,.sh-menu,.deck-overview,'
+      +'#rbn-tabs,#deck-top-bar')) return;
+    if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='s') return;
+    e.stopPropagation();
+  }
+  function pfEl(tag,cls,words){
+    var e=document.createElement(tag);
+    if(cls) e.className=cls;
+    if(words!=null) e.textContent=words;
+    return e;
+  }
+  function pfBtn(icon,label,title,fn,cls){
+    var b=document.createElement('button');
+    b.type='button';b.className='dbtn prt-b'+(cls?' '+cls:'');
+    b.innerHTML=icon+' ';
+    b.appendChild(document.createTextNode(label));
+    b.title=title;
+    b.addEventListener('click',function(e){e.stopPropagation();fn(b);});
+    return b;
+  }
+  function projPageDraw(){
+    var ov=$('#deck-pfile'),bn=projPageBn,key=projPageKey;
+    if(!ov||!bn) return;
+    var keepTop=ov.scrollTop,keepFocus=document.activeElement;
+    var col=pfEl('div','ct-col pfp-col');
+    col.id='pfp-col';
+    /* with every file closed the last file's slides would stay down the
+       side; with no file open there are no slides */
+    deckEl.classList.toggle('pfp-empty',key==='empty'
+      ||(key!=='g:images'&&!projFile(bn,key.slice(2))));
+    if(key==='empty'){
+      if($('#deck-folder')&&fdpFor===bn){folderPageDraw();return;}
+      projEmptyOpen(bn);return;
+    }
+    else if(key==='g:images') projImagesPage(col,bn);
+    else {
+      var f=projFile(bn,key.slice(2));
+      /* a file gone from the project: nothing to show, so File control */
+      if(!f){projEmptyOpen(bn);return;}
+      else {
+        var k=projKindOf(f);
+        ov.setAttribute('aria-label',projBase(f.path));
+        if(k==='image') projImagePage(col,bn,f);
+        else if(k==='bib') projBibPage(col,bn,f);
+        else projTextPage(col,bn,f);
+      }
+    }
+    /* The references page keeps its field (and the caret in it) while the
+       list beside it is redrawn, but not text that Refresh from source
+       has just replaced. */
+    var keep=projPageNoKeep?null:$('#pfp-src');
+    projPageNoKeep=false;
+    ov.innerHTML='';
+    ov.appendChild(col);
+    if(keep&&$('#pfp-src')&&keep!==$('#pfp-src')&&keepFocus===keep
+       &&!$('#pfp-src').readOnly){
+      $('#pfp-src').replaceWith(keep);
+      try{keep.focus({preventScroll:true});}catch(e){}
+    }
+    ov.scrollTop=keepTop;
+  }
+  function projPageHead(col,icon,title,sub){
+    var head=pfEl('div','prt-head pfp-head');
+    var ic=pfEl('span','pfp-ic');ic.innerHTML=icon;
+    head.appendChild(ic);
+    var tt=pfEl('div','pfp-tt');
+    tt.appendChild(pfEl('span','ovw-t',title));
+    if(sub) tt.appendChild(pfEl('span','pfp-sub',sub));
+    head.appendChild(tt);
+    head.appendChild(pfEl('span','deck-spring'));
+    col.appendChild(head);
+    return head;
+  }
+
+  /* ---- A picture's page ---------------------------------------------- */
+  function projImagePage(col,bn,f){
+    var uses=projUsesOf(bn,f.id);
+    projPageHead(col,bic('image'),projBase(f.path),f.path
+      +(f.w?(', '+f.w+' × '+f.h+' px'):'')+(f.size?(', '+projSizeWords(f.size)):''));
+    var acts=pfEl('div','pfp-acts');
+    if(pres&&pres.name) acts.appendChild(pfBtn(bic('image'),'Put on the slide',
+      'Add the picture to the slide of “'+binderShort(bn,{deck:pres.name})
+      +'” you were on, tied to this file',function(){projPlaceImage(bn,f.id);}));
+    /* (a file taken from your computer has Replace… on its source's line) */
+    if(!f.from||f.from.k!=='file')
+      acts.appendChild(pfBtn(bic('upload'),'Replace…','Put another picture '
+        +'from your computer in place of '+projBase(f.path)+'; the new file '
+        +'becomes the source, and every use of '+projBase(f.path)
+        +' can then be refreshed',
+        function(){projReplaceAsk(bn,f.id);}));
+    acts.appendChild(pfBtn(bic('download'),'Download','Save the picture to this '
+      +'computer',function(){projDownloadFile(bn,f.id);}));
+    /* a label to refer to it by before it is placed */
+    if(typeof refPfLabelAsk==='function')
+      acts.appendChild(pfBtn(bic('tag'),f.lbl?'Label: '+f.lbl.split(' ')[0]:'Label…',
+        'A label to refer to this picture by in any file of the project -- '
+        +'before it is placed too: the reference says it is not placed yet, '
+        +'and becomes “Figure 3” once it is, with a numbered caption',
+        function(){refPfLabelAsk(bn,f.id);}));
+    acts.appendChild(pfBtn(bic('pen'),'Rename','Rename the file',function(){
+      projRename(bn,'f:'+f.id);}));
+    acts.appendChild(pfBtn(bic('trash'),'Delete','Delete the file from the project',
+      function(){projDeleteFile(bn,f.id);},'warn'));
+    col.appendChild(acts);
+    /* where it was taken from, and whether that changed since */
+    if(f.from) projSrcLine(col,bn,f);
+    var fig=pfEl('div','pfp-pic');
+    var im=document.createElement('img');
+    im.alt=projBase(f.path);
+    fig.appendChild(im);
+    col.appendChild(fig);
+    projBlobGet(f.id).then(function(d){
+      if(d) im.src=d; else fig.appendChild(pfEl('p','pfp-hint',
+        'The picture’s bytes are not in this browser.'));
+    });
+    col.appendChild(pfEl('div','np-lab','Used in'));
+    col.appendChild(projUsesList(bn,uses,'Not used on any slide yet.'));
+  }
+  function projUsesList(bn,uses,none){
+    var ul=pfEl('div','pfp-uses');
+    if(!uses.length){ul.appendChild(pfEl('span','pfp-hint',none));return ul;}
+    var by={};
+    uses.forEach(function(u){(by[u.deck]||(by[u.deck]=[])).push(u.slide);});
+    Object.keys(by).forEach(function(d){
+      var sl=by[d].filter(function(x,i,a){return a.indexOf(x)===i;})
+        .sort(function(a,c){return a-c;});
+      sl.forEach(function(s){
+        var b=document.createElement('button');
+        b.type='button';b.className='pfp-use';
+        b.textContent=binderShort(bn,{deck:d})+' › slide '+(s+1);
+        b.title='Go to slide '+(s+1)+' of “'+binderShort(bn,{deck:d})+'”';
+        b.addEventListener('click',function(e){
+          e.stopPropagation();projGoTo(bn,d,s);});
+        ul.appendChild(b);
+      });
+    });
+    return ul;
+  }
+  function projGoTo(bn,deck,slide){
+    if(projPageKey) projPageClose(true);
+    projTabAdd(bn,'d:'+deck);
+    if(binderCtx&&binderCtx.name===bn&&!deckEl.hidden) binderShow(deck,slide);
+    else binderOpen(bn,deck,slide);
+    renderPresTabs();
+  }
+  function projDownloadFile(bn,id){
+    var f=projFile(bn,id);
+    if(!f) return;
+    var get=projKindOf(f)==='image'?projBlobGet(id)
+      :Promise.resolve('data:'+(f.type||'text/plain')+';charset=utf-8,'
+        +encodeURIComponent(f.text||''));
+    get.then(function(href){
+      if(!href){toast('The file’s bytes are not in this browser');return;}
+      var a=document.createElement('a');
+      a.href=href;a.download=projBase(f.path);
+      document.body.appendChild(a);a.click();a.remove();
+    });
+  }
+  /* ---- Pictures on slides, tied to a file of the project ----
+     A picture put on a slide from the project is an ordinary picture (its
+     bytes in the deck, so the deck opens anywhere) with `pf`, the file it
+     came from. All images uses `pf` to show where each file is used, and
+     Refresh uses it to put a replaced file's new bytes back. */
+  function projEachImage(d,fn){
+    (d&&d.slides||[]).forEach(function(s,si){
+      (function walk(v){
+        if(!v||typeof v!=='object') return;
+        if(Array.isArray(v)){v.forEach(walk);return;}
+        if(v.k==='image'&&typeof v.src==='string') fn(v,si);
+        Object.keys(v).forEach(function(k){
+          var x=v[k];
+          if(x&&typeof x==='object') walk(x);
+        });
+      })(s);
+    });
+  }
+  function projDeckOf(name){
+    return (pres&&pres.name===name)?pres:(loadDraft(name)||savedByName(name));
+  }
+  function projUsesOf(bn,id){
+    var b=projRec(bn),out=[];
+    (b?b.members:[]).forEach(function(m){
+      var d=projDeckOf(m.deck);
+      projEachImage(d,function(a,si){
+        if(a.pf===id) out.push({deck:m.deck,slide:si,a:a});});
+    });
+    return out;
+  }
+  /* every use of file `id` takes its bytes as they are now, in every file
+     of the project except those kept read only in it. A file another
+     window is editing is changed by that window (winOpSend), or its next
+     save would overwrite the change; a closed file is also written to its
+     own file on disk. Resolves to the number of uses changed. */
+  function projRefreshUses(bn,id,quiet){
+    var b=projRec(bn);
+    return projBlobGet(id).then(function(data){
+      if(!data){if(!quiet) toast('The file’s bytes are not in this browser');return 0;}
+      var n=0,drew=false;
+      function swap(d){
+        var k=0;
+        projEachImage(d,function(a){
+          if(a.pf!==id||a.src===data) return;
+          /* The original kept beside a smaller copy named the old picture,
+             which is no longer this one's. Its bytes stay in the store: a
+             copy of the picture (a flip book's frame, a duplicate) shares
+             the key and keeps its original by it, and undoing this puts
+             the key back. */
+          a.src=data;delete a.okey;k++;
+        });
+        return k;
+      }
+      function count(d){
+        var k=0;
+        projEachImage(d,function(a){if(a.pf===id&&a.src!==data) k++;});
+        return k;
+      }
+      function closed(deck){
+        var k2=0;
+        var hit=closedDeckEdit(deck,function(d){
+          var k=swap(d);k2=Math.max(k2,k);return k>0;});
+        if(hit&&typeof folderOweDeck==='function') folderOweDeck(deck);
+        return hit?k2:0;
+      }
+      (b?b.members:[]).forEach(function(m){
+        if(m.ro) return;
+        var here=!!(pres&&pres.name===m.deck);
+        var ro=here&&typeof winReadOnly==='function'&&winReadOnly(m.deck);
+        if(here&&!ro){
+          var k=swap(pres);
+          if(k){n+=k;markDirty();drew=true;}
+          return;
+        }
+        var held=typeof winHolderOf==='function'&&winHolderOf(m.deck);
+        if(ro||held){
+          var k3=count(here?pres:projDeckOf(m.deck));
+          if(!k3) return;
+          n+=k3;
+          winOpSend(m.deck,'pfuses',{bn:bn,id:id},function(){closed(m.deck);});
+          return;
+        }
+        n+=closed(m.deck);
+      });
+      var ae=document.activeElement;
+      if(drew&&!deckEl.hidden&&!(ae&&ae.isContentEditable)) renderSlide();
+      if(!quiet) toast(n?('Refreshed '+n+' picture'+(n===1?'':'s'))
+        :'Every use already shows the file as it is',4000);
+      if(projPageKey==='g:images') projPageDraw();
+      return n;
+    });
+  }
+  /* the picture onto the slide of the file under the page. `said`: what
+     the toast says instead (a paste says what became of it) */
+  function projPlaceImage(bn,id,said){
+    var f=projFile(bn,id);
+    if(!f) return;
+    projBlobGet(id).then(function(data){
+      if(!data){toast('The picture’s bytes are not in this browser');return;}
+      if(projPageKey) projPageClose(true);
+      renderPresTabs();
+      var ar=(f.w&&f.h)?f.h/f.w:0.75;
+      placeImage(data,ar,{pf:id,name:projBase(f.path)});
+      toast(said||('Added “'+projBase(f.path)+'” — tied to '+f.path),
+        said?6000:4000);
+    });
+  }
+
+  /* ---- A picture of the project, used again ----
+     * Image (Insert, the Objects tab) in a project opens the project's
+       pictures (From files in 45b-insert-picture.js, beside From
+       computer, From notebook and From web).
+     * Copy on a picture of the project puts it on the clipboard as a
+       picture copied off a slide is (30 clipPutPicture). Ctrl+V in any
+       file of the project pastes it tied to the file (`pf`), and a
+       picture copied off a slide keeps its tie the same way. Pasted
+       outside the project, the tie goes (projPicTieHere).
+     * A picture going into the project that it already has (the same
+       picture under any name, or another at the same place) is asked
+       about (projDupAsk).
+     * A picture pasted or dropped from this computer into a project
+       becomes a file of the project's images folder under the file's name
+       (projPasteTakes); a screenshot, which has none, is named for when it
+       was pasted. A browser never says which folder a file was in, so the
+       path a picture gets is its place in the project. File size has the
+       switch. */
+  /* the project of the file on screen, '' outside one (a group of
+     documents keeps no files) */
+  function projPicProject(){
+    var bn=projOn(),b=bn&&projRec(bn);
+    return (b&&!b.group)?bn:'';
+  }
+  /* is `id` a file of the project of the file on screen? */
+  function projPicTieHere(id){
+    var bn=projPicProject();
+    return !!(bn&&projFile(bn,id));
+  }
+  /* COPY: the picture of the project onto the clipboard */
+  function projPicCopy(bn,id){
+    var f=projFile(bn,id);
+    if(!f) return;
+    projBlobGet(id).then(function(data){
+      if(!data){toast('The picture’s bytes are not in this browser');return;}
+      clipPutPicture({k:'image',src:data,pf:id},
+        (f.w&&f.h)?f.h/f.w:0.75);
+      toast('Copied “'+projBase(f.path)+'” — Ctrl+V puts the picture on a '
+        +'slide of any file of the project, tied to '+f.path,7000);
+    });
+  }
+  /* Which picture of the project is this one? Each picture's length and
+     last characters are kept once read (projSigs, by file id and size),
+     and only a picture that matches those is read whole and compared.
+     Pictures in the store are read straight from it, never all held in
+     memory. Returns the project's file, or null. */
+  var projSigs={};
+  function projSigOf(s){return s.length+':'+s.slice(-64);}
+  function projDupFind(bn,data){
+    var b=projRec(bn),sig=projSigOf(data);
+    var list=(b&&b.files||[]).filter(function(f){
+      return projKindOf(f)==='image';});
+    return list.reduce(function(p,f){
+      return p.then(function(hit){
+        if(hit) return hit;
+        var k=projSigs[f.id];
+        var known=(k&&k.size===f.size)?Promise.resolve(k.sig)
+          :(projBlobs[f.id]?Promise.resolve(projBlobs[f.id])
+            :idbGet(projBlobKey(f.id)).catch(function(){return '';}))
+            .then(function(d){
+              if(typeof d!=='string'||!d) return '';
+              projSigs[f.id]={size:f.size,sig:projSigOf(d)};
+              return projSigs[f.id].sig;
+            });
+        return known.then(function(s){
+          if(s!==sig) return null;
+          return projBlobGet(f.id).then(function(d){return d===data?f:null;});
+        });
+      });
+    },Promise.resolve(null));
+  }
+  /* A picture going into the project at `want` that the project already
+     has: the same picture anywhere in the project, or another picture at
+     `want`. Returns {use: id} (the project's picture, kept once),
+     {replace: id} (the new picture in place of the project's), {add: 1}
+     or {skip: 1}; {} for a picture the project does not have. In an upload
+     of several, one answer of each kind applies to the rest (`taken`,
+     57y). */
+  function projDupAsk(bn,want,file,taken){
+    taken=taken||{};
+    return projReadData(file).then(function(data){
+      return projDupFind(bn,data).then(function(same){
+        var b=projRec(bn),lw=want.toLowerCase();
+        var at=(b&&b.files||[]).filter(function(f){
+          return projKindOf(f)==='image'&&f.path.toLowerCase()===lw;})[0]||null;
+        if(!same&&!at) return {};
+        var kind=same?'same':'path',memo=taken.dupAns||(taken.dupAns={});
+        if(memo[kind]) return memo[kind](same,at);
+        var note=taken.many?'The same answer goes for every other picture '
+          +'of these that the project has already.':'';
+        return new Promise(function(res){
+          function done(f){if(taken.many) memo[kind]=f;res(f(same,at));}
+          if(same) askYes({title:'The project has this picture already',
+            what:'“'+projBase(want)+'” is the same picture as '+same.path
+              +' in the project “'+bn+'”. Used again, the picture is kept '
+              +'once in the project, and every use is tied to '+same.path+'.',
+            note:note,ok:'Use '+projBase(same.path)+' again',
+            alt:'Add a second copy',
+            cancel:taken.paste?'Do not paste':'Do not add'},function(y){
+            done(y===true?function(s){return {use:s.id};}
+              :y==='alt'?function(){return {add:1};}
+              :function(){return {skip:1};});
+          });
+          else askYes({title:'“'+at.path+'” is in the project already',
+            what:'The project “'+bn+'” has a different picture at '+at.path
+              +'. Put in place of the project’s picture, the new picture is '
+              +'what every use of '+projBase(at.path)+' shows. With both '
+              +'kept, the new picture gets a new name.',
+            note:note,ok:'Put the new picture in place',alt:'Keep both',
+            cancel:'Use the project’s picture'},function(y){
+            done(y===true?function(s,a){return {replace:a.id};}
+              :y==='alt'?function(){return {add:1};}
+              :function(s,a){return {use:a.id};});
+          });
+        });
+      });
+    });
+  }
+  /* ---- A project picture is kept once on disk ----
+     A project kept as a folder writes each picture as a real file
+     (images/plot.png), and each presentation's file would otherwise hold
+     the picture again. So a presentation's file names a picture of the
+     project instead of holding it, when the picture on the slide is
+     exactly the project's file: the file's one entry for the picture (the
+     File size table, covering every use on the slides and in the
+     versions) is a small reference picture. The reference is a real SVG
+     that says in words which project picture it stands for and where the
+     project keeps it, and it carries the file's id (`jvpf=`), so a file
+     opened alone shows what is missing.
+     Opening the project puts the pictures back from this browser's store,
+     which the folder's picture files fill (projHydrate, after the
+     folder's pictures are read; projAbsorb after a download or the desktop
+     app's reading; and when a presentation is shown). Only that file is
+     written this way: a copy saved elsewhere, a download and a file saved
+     by Save as each hold every picture (60 junoviewFileHtml's `member`,
+     57v folderMemberOf). File size has the switch (on). */
+  function projRefPic(id,path){
+    function esc(t){return String(t).replace(/[&<>"]/g,function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">'
+      +'<rect x="-4000" y="-4000" width="8320" height="8180" fill="#eef2f5"/>'
+      +'<rect x="5" y="5" width="310" height="170" rx="6" fill="none" '
+      +'stroke="#7d8fa1" stroke-width="2" stroke-dasharray="9 7"/>'
+      +'<g font-family="system-ui,Segoe UI,Arial,sans-serif" font-size="15" '
+      +'fill="#2f4254" text-anchor="middle">'
+      +'<text x="160" y="70">A picture of the project, kept as</text>'
+      +'<text x="160" y="96" font-family="monospace">'+esc(path)+'</text>'
+      +'<text x="160" y="122">Open the project to see the picture</text>'
+      +'</g></svg>';
+    return 'data:image/svg+xml;jvpf='+id+';base64,'
+      +btoa(unescape(encodeURIComponent(svg)));
+  }
+  /* the id of the project's file a reference stands for, '' for none */
+  function projRefId(src){
+    if(typeof src!=='string'||src.lastIndexOf('data:image/svg+xml;jvpf=',0)!==0)
+      return '';
+    var m=/^data:image\/svg\+xml;jvpf=([A-Za-z0-9_.-]{1,80});base64,/.exec(src);
+    return m?m[1]:'';
+  }
+  /* What a file of project `bn` writes in place of a picture: for each
+     picture of `d` tied to a file of the project whose bytes it is exactly
+     (the bytes held here: placed, pasted or put back from the project),
+     the file's reference. Returns a function from a string to its
+     reference (or undefined), or null when there is nothing to name or
+     File size says no. */
+  function projMemberSwap(bn,d){
+    if(typeof fszProjOnce==='function'&&!fszProjOnce()) return null;
+    var b=projRec(bn);
+    if(!b||b.group) return null;
+    var refs=[];   /* [bytes, reference]: few, so a list */
+    (Array.isArray(d)?d:[d]).forEach(function(x){
+      projEachImage(x,function(a){
+        var bytes=a.pf&&projBlobs[a.pf];
+        if(!bytes||a.src!==bytes) return;
+        a.src=bytes;   /* the same characters: the one string, held once */
+        if(refs.some(function(r){return r[0]===bytes;})) return;
+        var f=projFile(bn,a.pf);
+        if(f) refs.push([bytes,projRefPic(f.id,f.path)]);
+      });
+    });
+    if(!refs.length) return null;
+    return function(s){
+      for(var i=0;i<refs.length;i++)
+        if(refs[i][0].length===s.length&&refs[i][0]===s) return refs[i][1];
+      return undefined;
+    };
+  }
+  /* the bytes of each picture of project `bn` that the presentations
+     `names` use, read into memory for projMemberSwap to compare with */
+  function projPrefetch(bn,names){
+    var ids={};
+    (names||[]).forEach(function(nm){
+      projEachImage(projDeckOf(nm),function(a){
+        if(a.pf&&!projBlobs[a.pf]&&projFile(bn,a.pf)) ids[a.pf]=1;});
+    });
+    return Promise.all(Object.keys(ids).map(function(id){
+      return projBlobGet(id);}));
+  }
+  /* the ids every reference in a presentation stands for */
+  function projRefsIn(d,ids){
+    (function walk(v){
+      if(typeof v==='string'){var id=projRefId(v);if(id) ids[id]=1;return;}
+      if(!v||typeof v!=='object') return;
+      if(Array.isArray(v)){for(var i=0;i<v.length;i++) walk(v[i]);return;}
+      Object.keys(v).forEach(function(k){walk(v[k]);});
+    })(d&&d.slides);
+    return ids;
+  }
+  /* each reference in a presentation made the picture again; the number */
+  function projRefsSwap(d,got){
+    var n=0;
+    (function walk(o){
+      if(!o||typeof o!=='object') return;
+      var ks=Array.isArray(o)?null:Object.keys(o),len=ks?ks.length:o.length,
+        i,k,v,id;
+      for(i=0;i<len;i++){
+        k=ks?ks[i]:i;v=o[k];
+        if(typeof v==='string'){
+          id=projRefId(v);
+          if(id&&got[id]){o[k]=got[id];n++;}
+        } else if(v&&typeof v==='object') walk(v);
+      }
+    })(d&&d.slides);
+    return n;
+  }
+  /* Every file of project `bn` with its pictures back. Not an edit: the
+     file on disk already names those pictures, so nothing is owed to it
+     and no undo step is made. Returns how many presentations changed. */
+  function projHydrate(bn){
+    var b=projRec(bn);
+    if(!b||b.group) return Promise.resolve(0);
+    var names=(typeof folderFlat==='function'?folderFlat(bn):b.members)
+      .map(function(m){return m.deck;}).filter(Boolean);
+    var want={};
+    names.forEach(function(nm){projRefsIn(projDeckOf(nm),want);});
+    var ids=Object.keys(want);
+    if(!ids.length) return Promise.resolve(0);
+    var got={};
+    return Promise.all(ids.map(function(id){
+      return projBlobGet(id).then(function(s){if(s) got[id]=s;});
+    })).then(function(){
+      var n=0,drew=false;
+      names.forEach(function(nm){
+        if(pres&&pres.name===nm){
+          if(projRefsSwap(pres,got)){n++;drew=true;}
+          return;
+        }
+        if(typeof closedDeckEdit==='function'&&closedDeckEdit(nm,function(d){
+          return projRefsSwap(d,got)>0;})) n++;
+      });
+      if(drew){
+        if(typeof scheduleDraftWrite==='function') scheduleDraftWrite();
+        var ae=document.activeElement;
+        if(!deckEl.hidden&&!(ae&&ae.isContentEditable)) renderSlide();
+      }
+      return n;
+    });
+  }
+  /* the presentation shown, when it names pictures of its project (a
+     version gone back to, a file opened from the folder before the
+     folder's pictures were read) */
+  function projHydrateHere(){
+    var bn=projPicProject();
+    if(!bn||!pres) return;
+    var ids=projRefsIn(pres,{});
+    if(Object.keys(ids).length) projHydrate(bn);
+  }
+  /* the name a screenshot is given, which has none of its own */
+  function projPasteName(file){
+    var t=String((file&&file.type)||'image/png').toLowerCase();
+    var ext={'image/jpeg':'jpg','image/svg+xml':'svg','image/gif':'gif',
+      'image/webp':'webp','image/bmp':'bmp','image/avif':'avif'}[t]||'png';
+    var d=new Date();
+    function two(n){return (n<10?'0':'')+n;}
+    return 'pasted '+d.getFullYear()+'-'+two(d.getMonth()+1)+'-'
+      +two(d.getDate())+' '+two(d.getHours())+'.'+two(d.getMinutes())+'.'
+      +two(d.getSeconds())+'.'+ext;
+  }
+  /* A picture pasted or dropped from this computer into a project: a file
+     of the project's images folder, then placed on the slide tied to the
+     file. Returns true when it is taken (the paste is then this
+     function's). */
+  function projPasteTakes(file,said){
+    if(!file||!/^image\//i.test(file.type||'')) return false;
+    if(typeof fszProjPics==='function'&&!fszProjPics()) return false;
+    if(objInto>=0) return false;        /* a frame asked: the frame's */
+    var bn=projPicProject();
+    if(!bn||deckEl.hidden||mode!=='edit') return false;
+    var nm=pasteNameOf(file)||projPasteName(file),f2=file;
+    if(nm!==file.name){
+      try{f2=new File([file],nm,{type:file.type,
+        lastModified:file.lastModified||Date.now()});}catch(e){f2=file;}
+    }
+    var deck=pres&&pres.name;
+    projUploadMany(bn,'images',[{file:f2}],{paste:true}).then(function(keys){
+      var k=(keys||[]).filter(function(x){return x.indexOf('f:')===0;})[0];
+      if(!k) return;
+      /* the file on screen is still the one pasted into */
+      if(!pres||pres.name!==deck||deckEl.hidden) return;
+      var f=projFile(bn,k.slice(2));
+      projPlaceImage(bn,k.slice(2),f?('Pasted as '+f.path+', a picture of '
+        +'the project'):'');
+      if(said) said();
+    });
+    return true;
+  }
+
+  /* ---- All images: every picture in the project ----
+     A generated page: a table with the image, its size, where it is used,
+     its file path and a refresh button. There are two kinds of row: each
+     picture file of the project, with every slide using it; and each
+     picture that is only inside a presentation (pasted, or added from
+     this computer), the same picture used twice listed once. Refresh: a
+     file's uses take the file as it is now; a picture added from a file on
+     this computer is read from that file again. */
+  function projImageRows(bn){
+    var b=projRec(bn),rows=[],bySrc={};
+    var have=Object.create(null),uses=Object.create(null);
+    if(!b) return rows;
+    (b.files||[]).forEach(function(f){
+      have[f.id]=1;
+      if(projKindOf(f)!=='image') return;
+      uses[f.id]=[];
+      rows.push({k:'file',f:f,uses:uses[f.id]});
+    });
+    /* each presentation is read once, for the files' uses and the pictures
+       only inside it, rather than once per file */
+    b.members.forEach(function(m){
+      var d=projDeckOf(m.deck);
+      projEachImage(d,function(a,si){
+        if(a.pf&&uses[a.pf]) uses[a.pf].push({deck:m.deck,slide:si,a:a});
+        if(a.pf&&have[a.pf]) return;
+        var key=a.src.length+':'+a.src.slice(-64);
+        var r=bySrc[key];
+        if(!r){
+          r=bySrc[key]={k:'inside',src:a.src,uses:[],fname:a.fname||'',
+            linked:!!a.fkey,bytes:Math.round(a.src.length*0.75)};
+          rows.push(r);
+        }
+        r.uses.push({deck:m.deck,slide:si,a:a});
+        if(a.fkey) r.linked=true;
+        if(a.fname&&!r.fname) r.fname=a.fname;
+      });
+    });
+    return rows;
+  }
+  function projImagesPage(col,bn){
+    var rows=projImageRows(bn);
+    var nFile=rows.filter(function(r){return r.k==='file';}).length;
+    projPageHead(col,bic('image'),'All images','In “'
+      +bn+'”: '+nFile+' picture file'+(nFile===1?'':'s')+' and '
+      +(rows.length-nFile)+' picture'+(rows.length-nFile===1?'':'s')
+      +' inside its presentations');
+    var ov=$('#deck-pfile');
+    if(ov) ov.setAttribute('aria-label','All images');
+    var acts=pfEl('div','pfp-acts');
+    /* every picture held only inside a presentation becomes a file of the
+       images folder, kept once in the project's folder with every use tied
+       to the file */
+    var inside=projImageRows(bn).filter(function(r){return r.k==='inside'
+      &&/^data:image\//.test(r.src);});
+    var every=pfBtn(bic('folder'),'Every picture as a file','Each picture '
+      +'that is only inside a presentation becomes a file of the project’s '
+      +'images folder, every use tied to the file: kept once in the '
+      +'project’s folder',function(){projInsideAll(bn);});
+    every.id='pfp-every-file';
+    every.disabled=!inside.length;
+    if(!inside.length) every.title='Every picture of the project is a file '
+      +'of the project already';
+    acts.appendChild(every);
+    acts.appendChild(pfBtn(bic('reload'),'Refresh all','Each picture taken from '
+      +'your computer or a notebook is read again wherever no permission is '
+      +'needed (pictures that need permission are named), and every picture '
+      +'tied to a file takes the file’s current contents',
+      function(){projRefreshAll(bn);}));
+    /* "Upload into [folder]": the folder is shown and can be changed here */
+    var dsel=projDirSelect(bn,'images');dsel.id='pfp-images-dir';
+    var up=pfBtn(bic('upload'),'Upload into','Add pictures from this computer to '
+      +'the folder chosen in the list beside the button',function(){
+        projUploadAsk(bn,dsel.value,function(){projPageDraw();},'image/*');});
+    up.id='pfp-images-up';
+    acts.appendChild(up);
+    acts.appendChild(dsel);
+    acts.appendChild(pfBtn(bic('nb'),'Notebook figure…','A figure of an open '
+      +'notebook, as a file of the project tied to the notebook',function(){
+        projNbPick(bn,dsel.value);}));
+    col.appendChild(acts);
+    projSrcCheckAll(bn);
+    if(!rows.length){
+      col.appendChild(pfEl('p','pfp-hint','No pictures in the project yet.'));
+      return;
+    }
+    /* image size preference (data-isz) */
+    var pref=projImgPrefs();
+    col.setAttribute('data-isz',pref.size);
+    var vw=pfEl('div','pfp-acts pfp-imgview');
+    /* found by name, narrowed to one file (45b picAllBar) */
+    var pairs=[],picApply=null;
+    function choice(lab,words,key,val,icon){
+      var b=pfBtn(icon?bic(icon):'',words,lab+': '+words,function(){
+        projImgPrefsSet(key,val);projPageDraw();});
+      b.setAttribute('aria-pressed',String(pref[key]===val));
+      return b;
+    }
+    vw.appendChild(pfEl('span','pfp-vlab','View'));
+    vw.appendChild(choice('View','List','view','list','outline'));
+    vw.appendChild(choice('View','Pictures','view','grid','image'));
+    vw.appendChild(pfEl('span','pfp-vlab','Picture size'));
+    [['s','Small'],['m','Medium'],['l','Large']].forEach(function(p){
+      vw.appendChild(choice('Picture size',p[1],'size',p[0]));});
+    col.appendChild(vw);
+    picApply=picAllBar(bn,col,pairs);
+    if(pref.view==='grid'){
+      var grid=pfEl('div','pfp-grid');grid.id='pfp-images';
+      rows.forEach(function(r){
+        var t=document.createElement('button');
+        t.type='button';t.className='pfp-tile pfp-'+r.k;
+        var im=document.createElement('img');im.alt='';
+        if(r.k==='file'){
+          t.dataset.id=r.f.id;
+          projBlobGet(r.f.id).then(function(d){if(d) im.src=d;});
+        } else im.src=r.src;
+        t.appendChild(im);
+        var nm=r.k==='file'?projBase(r.f.path)
+          :('Inside “'+binderShort(bn,{deck:r.uses[0].deck})+'”');
+        t.appendChild(pfEl('span','pfp-tile-nm',nm));
+        t.title=nm+' — click for its details';
+        t.addEventListener('click',function(e){
+          e.stopPropagation();projImgPop(bn,r);});
+        grid.appendChild(t);
+        pairs.push([t,r]);
+      });
+      col.appendChild(grid);
+      picApply();
+      return;
+    }
+    var tb=document.createElement('table');tb.className='pfp-table';
+    tb.id='pfp-images';
+    var th=document.createElement('thead');
+    var hr=document.createElement('tr');
+    ['Image','Size','Used in','Path',''].forEach(function(h){
+      hr.appendChild(pfEl('th','',h));});
+    th.appendChild(hr);tb.appendChild(th);
+    var body=document.createElement('tbody');
+    rows.forEach(function(r){
+      var tr=document.createElement('tr');
+      tr.className='pfp-img-row pfp-'+r.k;
+      pairs.push([tr,r]);
+      var c1=pfEl('td','pfp-thumb-c');
+      var im=document.createElement('img');im.alt='';im.className='pfp-thumb';
+      c1.appendChild(im);tr.appendChild(c1);
+      var c2=pfEl('td','pfp-size');
+      tr.appendChild(c2);
+      var c3=pfEl('td','pfp-used');
+      c3.appendChild(projUsesList(bn,r.uses,'Not used yet'));
+      tr.appendChild(c3);
+      var c4=pfEl('td','pfp-path');
+      var c5=pfEl('td','pfp-act');
+      if(r.k==='file'){
+        var f=r.f;
+        tr.dataset.id=f.id;
+        var pb=document.createElement('button');
+        pb.type='button';pb.className='pfp-pathb';pb.textContent=f.path;
+        pb.title='Open '+f.path;
+        pb.addEventListener('click',function(e){
+          e.stopPropagation();projTabShow(bn,'f:'+f.id);});
+        c4.appendChild(pb);
+        if(f.from){
+          var fw=pfEl('span','pfp-from-cell',' from '+(f.from.k==='nb'
+            ?('the notebook “'+(f.from.nbtitle||splitRef(f.from.ref)[0])+'”')
+            :(f.from.name||projBase(f.path))));
+          var bdg=projSrcBadge(f.id);
+          if(bdg&&projSrcState(f.id)!=='same'){
+            fw.appendChild(document.createTextNode(' '));fw.appendChild(bdg);}
+          /* Refresh from source sits here, beside where the file came from;
+             in the last column it pushed every row's buttons past the
+             page's edge at 1320 px. */
+          var sb=pfBtn(bic('reload'),f.from.k==='nb'?'Refresh from notebook'
+            :'Refresh from source','Read '+projSrcWhat(f)+' again; every use '
+            +'of '+projBase(f.path)+' takes the new picture',function(){
+              projSrcRefresh(bn,f.id);});
+          sb.classList.add('pfp-src-b');
+          fw.appendChild(sb);
+          c4.appendChild(fw);
+        }
+        c2.textContent=(f.w?(f.w+' × '+f.h+' px\n'):'')+projSizeWords(f.size||0);
+        projBlobGet(f.id).then(function(d){if(d) im.src=d;});
+        /* the size the picture is, once it is loaded */
+        im.addEventListener('load',function(){
+          c2.textContent=im.naturalWidth+' × '+im.naturalHeight+' px\n'
+            +projSizeWords(f.size||Math.round(im.src.length*0.75));
+        });
+        var rb=pfBtn(bic('reload'),'Refresh','Every use of '+f.path+' takes the '
+          +'file as it is now',function(){projRefreshUses(bn,f.id);});
+        rb.disabled=!r.uses.length;
+        if(!r.uses.length) rb.title='Not used on any slide, so nothing to refresh';
+        c5.appendChild(rb);
+        /* Copy, to paste into any file of the project */
+        c5.appendChild(pfBtn(bic('copy'),'Copy','Copy '+f.path+': Ctrl+V puts '
+          +'the picture on a slide of any file of the project, tied to the '
+          +'file',function(){projPicCopy(bn,f.id);}));
+      } else {
+        im.src=r.src;
+        c2.textContent=projSizeWords(r.bytes);
+        im.addEventListener('load',function(){
+          c2.textContent=im.naturalWidth+' × '+im.naturalHeight+' px\n'
+            +projSizeWords(r.bytes);
+        });
+        var first=r.uses[0];
+        c4.appendChild(pfEl('span','pfp-in','Inside “'
+          +binderShort(bn,{deck:first.deck})+'”'
+          +(r.fname?(', from '+r.fname):'')));
+        var rb2=pfBtn(bic('reload'),'Refresh',r.linked?('Read '+(r.fname||'the file')
+          +' from this computer again'):'This picture was pasted or added '
+          +'without a file to read again; put it in the images folder to keep '
+          +'its uses together',function(){projRefreshInside(bn,r);});
+        rb2.disabled=!r.linked;
+        c5.appendChild(rb2);
+        c5.appendChild(pfBtn(bic('folder'),'Save as file','Keep this picture as a '
+          +'file in the project’s images folder, every use of it tied to the '
+          +'file',function(){projInsideToFile(bn,r);}));
+      }
+      tr.appendChild(c4);tr.appendChild(c5);
+      body.appendChild(tr);
+    });
+    tb.appendChild(body);
+    var wrap=pfEl('div','pfp-table-wrap');
+    wrap.appendChild(tb);
+    col.appendChild(wrap);
+    picApply();
+  }
+  /* All images' view and picture size, this browser's (a convenience) */
+  var PFP_IMG_KEY=PFX+'pfp-images';
+  function projImgPrefs(){
+    var o=null;
+    try{o=JSON.parse(lsGet(PFP_IMG_KEY)||'null');}catch(e){o=null;}
+    o=(o&&typeof o==='object')?o:{};
+    return {view:o.view==='grid'?'grid':'list',
+      size:['s','m','l'].indexOf(o.size)>=0?o.size:'s'};
+  }
+  function projImgPrefsSet(k,v){
+    var p=projImgPrefs();p[k]=v;
+    lsSet(PFP_IMG_KEY,JSON.stringify(p),true);
+  }
+  /* one picture of All images, in a pop-up: the picture large, its size,
+     where it is used, where it is kept, and what can be done with it */
+  function projImgPop(bn,r){
+    var ov=$('#deck-pfile'); if(!ov) return;
+    var old=$('#pfp-pop'); if(old) old.remove();
+    var file=r.k==='file';
+    var name=file?projBase(r.f.path)
+      :('Inside “'+binderShort(bn,{deck:r.uses[0].deck})+'”');
+    var bg=pfEl('div','pfp-pop');bg.id='pfp-pop';
+    var card=pfEl('div','pfp-pop-card');
+    card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
+    card.setAttribute('aria-label',name);
+    function close(){bg.remove();}
+    var hd=pfEl('div','pfp-pop-head');
+    hd.appendChild(pfEl('span','pfp-pop-t',name));
+    hd.appendChild(pfEl('span','deck-spring'));
+    var x=pfBtn(bic('exit'),'Close','Close (Esc)',close);
+    hd.appendChild(x);
+    card.appendChild(hd);
+    var body=pfEl('div','pfp-pop-body');
+    var pic=pfEl('div','pfp-pop-pic');
+    var im=document.createElement('img');im.alt=name;pic.appendChild(im);
+    body.appendChild(pic);
+    var info=pfEl('dl','pfp-pop-info');
+    function item(k,v){
+      info.appendChild(pfEl('dt','',k));
+      var dd=pfEl('dd','');
+      if(typeof v==='string') dd.textContent=v; else dd.appendChild(v);
+      info.appendChild(dd);return dd;
+    }
+    var bytes=file?(r.f.size||0):r.bytes;
+    var sz=item('Size',projSizeWords(bytes));
+    im.addEventListener('load',function(){
+      sz.textContent=im.naturalWidth+' × '+im.naturalHeight+' px, '
+        +projSizeWords(bytes||Math.round(im.src.length*0.75));
+    });
+    if(file) projBlobGet(r.f.id).then(function(d){if(d) im.src=d;});
+    else im.src=r.src;
+    item('Used in',projUsesList(bn,r.uses,'Not used yet'));
+    if(file) item('File',r.f.path);
+    else item('Kept','Inside the presentation'+(r.fname?(', from '+r.fname):'')
+      +': no file of its own');
+    body.appendChild(info);
+    card.appendChild(body);
+    var acts=pfEl('div','pfp-acts pfp-pop-acts');
+    if(file){
+      acts.appendChild(pfBtn(bic('open'),'Open its page','The picture’s own '
+        +'page: replace, download, rename, delete',function(){
+          close();projTabShow(bn,'f:'+r.f.id);}));
+      var rb=pfBtn(bic('reload'),'Refresh','Every use of '+r.f.path
+        +' takes the file as it is now',function(){
+          close();projRefreshUses(bn,r.f.id);});
+      rb.disabled=!r.uses.length;
+      if(r.f.from) acts.appendChild(pfBtn(bic('reload'),'Refresh from source',
+        'Read '+projSrcWhat(r.f)+' again; every use of '+projBase(r.f.path)
+          +' takes the new picture',function(){
+          close();projSrcRefresh(bn,r.f.id);}));
+      acts.appendChild(rb);
+    } else {
+      var rb2=pfBtn(bic('reload'),'Refresh','Read '+(r.fname||'the file')
+        +' from this computer again',function(){
+          close();projRefreshInside(bn,r);});
+      rb2.disabled=!r.linked;
+      acts.appendChild(rb2);
+      acts.appendChild(pfBtn(bic('folder'),'Save as file','Keep this picture '
+        +'as a file in the project’s images folder, every use of it '
+        +'tied to the file',function(){close();projInsideToFile(bn,r);}));
+    }
+    card.appendChild(acts);
+    bg.appendChild(card);
+    bg.addEventListener('click',function(e){if(e.target===bg) close();});
+    bg.addEventListener('keydown',function(e){
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}});
+    ov.appendChild(bg);
+    try{x.focus({preventScroll:true});}catch(e){}
+  }
+  function projRefreshAll(bn){
+    var linked=projImageRows(bn).filter(function(r){
+      return r.k==='inside'&&r.linked;});
+    /* each file with a source is read again (projSrcRefreshAll says which
+       need a click), then the pictures added from this computer inside the
+       presentations */
+    return projSrcRefreshAll(bn).then(function(){
+      return linked.reduce(function(p,r){
+        return p.then(function(){return projRefreshInside(bn,r,true);});
+      },Promise.resolve());
+    }).then(function(){
+      if(projPageKey==='g:images') projPageDraw();
+    });
+  }
+  /* a picture added from a file on this computer, read again where it is
+     on screen -- the deck's own Refresh (refreshLinkedImages) for the
+     file on screen; another file of the project is opened first */
+  function projRefreshInside(bn,r,quiet){
+    var onScreen=r.uses.filter(function(u){
+      return pres&&u.deck===pres.name&&u.a.fkey;});
+    var others=r.uses.filter(function(u){
+      return !(pres&&u.deck===pres.name);});
+    if(!onScreen.length){
+      if(!quiet) toast('Open “'+binderShort(bn,{deck:(others[0]||r.uses[0]).deck})
+        +'” to read its picture from this computer again',6000);
+      return Promise.resolve(0);
+    }
+    var list=[];
+    (pres.slides||[]).forEach(function(sl,si){
+      (sl.annots||[]).forEach(function(a,ai){
+        if(onScreen.some(function(u){return u.a===a;}))
+          list.push({si:si,ai:ai,a:a});});
+    });
+    return refreshLinkedImages(list).then(function(res){
+      var ok=(res&&res.ok)||0;
+      if(ok){markDirty();renderSlide();}
+      if(!quiet) toast(ok?('Read '+ok+' picture'+(ok===1?'':'s')+' again')
+        :'The file could not be read again',5000);
+      if(projPageKey==='g:images'&&!quiet) projPageDraw();
+      return ok;
+    });
+  }
+  /* a picture inside the presentations made a file of the project: every
+     use of it tied to the new file */
+  /* Every picture as a file: each picture only inside a presentation of
+     the project, one after another, as the slides show it. The same
+     picture in several presentations is one row of All images, so one
+     file. Asked first, because it changes every presentation using a
+     picture. */
+  function projInsideAll(bn){
+    var rows=projImageRows(bn).filter(function(r){
+      return r.k==='inside'&&/^data:image\//.test(r.src);});
+    if(!rows.length) return;
+    var uses=rows.reduce(function(n,r){return n+r.uses.length;},0);
+    askYes({title:'Make '+rows.length+' picture'+(rows.length===1?'':'s')
+      +' files of the project?',
+      what:'Each picture that is only inside a presentation of “'+bn+'” ('
+        +uses+' use'+(uses===1?'':'s')+') becomes a file of the project’s '
+        +'images folder, and every use is tied to the file. In the '
+        +'project’s folder each picture is then kept once.',
+      ok:'Make the files',cancel:'Not now'},function(y){
+      if(y!==true) return;
+      var made=0;
+      rows.reduce(function(p,r){
+        return p.then(function(){return projInsideToFile(bn,r,true);})
+          .then(function(path){if(path) made++;},function(){});
+      },Promise.resolve()).then(function(){
+        toast(made+' picture'+(made===1?'':'s')+' kept as files of the '
+          +'project, in its images folder',6000);
+        if(projPageKey==='g:images') projPageDraw();
+      });
+    });
+  }
+  /* `shown` (Every picture as a file): the picture as the slides show it,
+     not the full-size original, so the file is the slides' own picture,
+     kept once in the folder in place of each copy */
+  function projInsideToFile(bn,r,shown){
+    var b=projRec(bn),ext=(/^data:image\/(png|jpeg|gif|webp|svg\+xml)/i
+      .exec(r.src)||[])[1]||'png';
+    ext=ext.toLowerCase()==='jpeg'?'jpg':ext.toLowerCase()==='svg+xml'?'svg'
+      :ext.toLowerCase();
+    var base=(r.fname||'').replace(/\.[^.]+$/,'')||'picture';
+    var path=projFreePath(b,projJoin('images',projPathNorm(base)+'.'+ext));
+    var id=projNewId();
+    /* the full-size original (not the smaller copy on the slide), and the
+       file of this computer it was added from, which becomes its source */
+    var fk=(r.uses.filter(function(u){return u.a.fkey;})[0]||{}).a;
+    var full=shown?Promise.resolve(r.src)
+      :originalOf(r.uses[0]&&r.uses[0].a).then(function(d){return d||r.src;});
+    var hand=fk?idbGet(fk.fkey).catch(function(){return null;}):Promise.resolve(null);
+    /* ...with its time and size as it is now, read without asking (the
+       check called a source with neither "changed since") */
+    var meta=hand.then(function(h){
+      if(!h||!h.getFile) return null;
+      return permReadOK(h).then(function(ok){
+        return ok?h.getFile().then(function(file){
+          return {mod:file.lastModified,size:file.size};}):null;
+      }).catch(function(){return null;});
+    });
+    return Promise.all([full,hand,meta]).then(function(got){
+      var data=got[0],h=got[1],mt=got[2]||{};
+      return projImageDims(data).then(function(wh){
+      return projBlobPut(id,data).then(function(){
+        if(h) projSrcHandlePut(id,h);
+        projEdit(bn,function(x){
+          var o={id:id,path:path,type:PROJ_TYPES[ext]||'image/png',
+            size:Math.round((data.length-data.indexOf(',')-1)*0.75)||r.bytes};
+          if(wh.w){o.w=wh.w;o.h=wh.h;}
+          var fr=fk&&r.fname?projFromNorm({k:'file',name:r.fname,mod:mt.mod,
+            size:mt.size}):null;
+          if(fr) o.from=fr;
+          x.files.push(o);
+          if(x.dirs.indexOf('images')<0) x.dirs=projDirsNorm(x.dirs.concat(['images']));
+        });
+        projDirty(bn,id);
+        var decks={};
+        r.uses.forEach(function(u){decks[u.deck]=1;});
+        Object.keys(decks).forEach(function(dn){
+          function tie(d){
+            var k=0;
+            projEachImage(d,function(a){
+              if(a.src===r.src&&!a.pf){a.pf=id;delete a.fkey;k++;}});
+            return k;
+          }
+          if(pres&&pres.name===dn){if(tie(pres)) markDirty();}
+          else closedDeckEdit(dn,function(d){return tie(d)>0;});
+        });
+        if(!shown) toast('Kept as '+path+' — '+r.uses.length+' use'
+          +(r.uses.length===1?'':'s')+' tied to it',5000);
+        if(projPageKey==='g:images'&&!shown) projPageDraw();
+        return path;
+      });
+      });
+    });
+  }
+
+  /* ---- A references (.bib) file's page ----
+     The project's .bib files are its library: every presentation of the
+     project cites from them (bibAll, 23-citations.js) and the Citations
+     pane lists them. This page is the file itself: its BibTeX to edit,
+     and each entry with Cite, which puts [@key] where you were in the file
+     you came from. */
+  var projBibT=0;
+  function projBibPage(col,bn,f){
+    var got=bibParse(f.text||''),keys=Object.keys(got.entries);
+    /* its folder only when it is in one: the name is the title above */
+    projPageHead(col,bic('quote'),projBase(f.path),
+      (f.path!==projBase(f.path)?f.path+', ':'')+keys.length
+      +' source'+(keys.length===1?'':'s')
+      +(got.bad?(', '+got.bad+' could not be read'):''));
+    var back=projBackDeck(bn);
+    var acts=pfEl('div','pfp-acts');
+    acts.appendChild(pfBtn(bic('plus'),'Add source','A journal article, '
+      +'book, chapter, thesis, report or web page: typed in, or filled in '
+      +'from its DOI',function(){
+        projBibTarget=f.id;citeEditEntry(null);}));
+    acts.appendChild(pfBtn(bic('link'),'Add by DOI','Look the DOI up on '
+      +'doi.org and add what it returns',function(){
+        projBibTarget=f.id;citeAddByDoi();}));
+    acts.appendChild(pfBtn(bic('upload'),'Import .bib','Read the sources of a '
+      +'BibTeX file (.bib) from your computer into '+projBase(f.path),function(){
+        projBibTarget=f.id;citeFilePick(null);}));
+    acts.appendChild(pfBtn(bic('download'),'Download','Save the file to this '
+      +'computer',function(){projDownloadFile(bn,f.id);}));
+    acts.appendChild(pfBtn(bic('pen'),'Rename','Rename the file',function(){
+      projRename(bn,'f:'+f.id);}));
+    acts.appendChild(pfBtn(bic('trash'),'Delete','Delete the file from the project',
+      function(){projDeleteFile(bn,f.id);},'warn'));
+    /* opens every reference in Junoview, with this project's picked */
+    acts.appendChild(pfBtn(bic('quote'),'All references','Every source in '
+      +'Junoview: Global, each project’s and each file’s own. Add one to '
+      +'this project from there',function(){
+        if(APP&&typeof APP.refsShow==='function')
+          APP.refsShow({view:'proj',proj:bn});}));
+    col.appendChild(acts);
+    var two=pfEl('div','pfp-bib');
+    var left=pfEl('div','pfp-bib-src');
+    left.appendChild(pfEl('div','np-lab','BibTeX'));
+    var ta=document.createElement('textarea');
+    ta.id='pfp-src';ta.className='pfp-src';ta.spellcheck=false;
+    ta.value=f.text||'';
+    ta.setAttribute('aria-label','The BibTeX of '+projBase(f.path));
+    /* A file kept in step with a file on your computer stays so until it
+       is changed here, which unties it. Refresh from source drops an edit
+       still waiting. */
+    ta.addEventListener('input',function(){
+      clearTimeout(projBibT);
+      projBibT=setTimeout(function(){
+        var now=projFile(bn,f.id);
+        if(!now) return;
+        projTextSet(bn,f.id,ta.value);
+        if(now.from) projSrcUntie(bn,f.id,true);
+        projPageDraw();
+        if(!deckEl.hidden) renderSlide();
+      },450);
+    });
+    if(f.from) projSrcTextLine(left,bn,f);
+    left.appendChild(ta);
+    two.appendChild(left);
+    var right=pfEl('div','pfp-bib-list');
+    right.appendChild(pfEl('div','np-lab','Its sources'
+      +(back?(' — Cite puts [@key] in “'+binderShort(bn,{deck:back})+'”'):'')));
+    if(!keys.length) right.appendChild(pfEl('p','pfp-hint','No sources yet. '
+      +'Paste BibTeX on the left, or press Add source, Add by DOI or Import .bib.'));
+    var used=(typeof citeOrder==='function'&&back===(pres&&pres.name))?citeOrder():{};
+    keys.sort().forEach(function(k){
+      var e=got.entries[k];
+      var r=pfEl('div','pfp-ref');
+      var tt=pfEl('div','pfp-ref-t');
+      tt.appendChild(pfEl('span','pfp-key','[@'+k+']'));
+      if(used[k]) tt.appendChild(pfEl('span','pfp-cited','cited'));
+      tt.appendChild(pfEl('span','pfp-ref-w',bibFormat(e)));
+      r.appendChild(tt);
+      var cb=pfBtn(bic('quote'),'Cite',back?('Put [@'+k+'] in “'
+        +binderShort(bn,{deck:back})+'”, where you were'):'Open a presentation '
+        +'of the project to cite in',function(){projCite(bn,k);});
+      cb.disabled=!back;
+      r.appendChild(cb);
+      right.appendChild(r);
+    });
+    two.appendChild(right);
+    col.appendChild(two);
+  }
+  /* the file the page was opened over -- the one Cite cites in */
+  function projBackDeck(bn){
+    var b=projRec(bn);
+    return (b&&pres&&pres.name&&b.members.some(function(m){
+      return m.deck===pres.name;}))?pres.name:'';
+  }
+  /* a selected text box (or a logbook's caret) takes the citation; with
+     neither, the slide gets a small text box holding it, selected -- a
+     Cite never ends in "select something first" */
+  function projCite(bn,key){
+    var deck=projBackDeck(bn);
+    if(!deck) return;
+    projPageClose(true);
+    renderPresTabs();
+    setTimeout(function(){
+      var s=pres.slides[cur];
+      var a=(s&&typeof selAnnot==='number')?(s.annots||[])[selAnnot]:null;
+      var lb=typeof isLogbook==='function'&&isLogbook();
+      if(lb||(a&&a.k==='text')){citeInsert(key);return;}
+      if(!s) return;
+      s.annots=s.annots||[];
+      s.annots.push({k:'text',x:8,y:82,w:50,h:8,size:2.6,text:'[@'+key+']'});
+      markDirty();
+      setTool('select');
+      var l=stage.querySelector('.annot-layer');
+      if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
+      toast('Cited in a new text box on slide '+(cur+1)+' — drag it where it '
+        +'belongs',5000);
+    },40);
+  }
+  /* a text file's words, kept */
+  function projTextSet(bn,id,text){
+    projDirty(bn,id);
+    projEdit(bn,function(r){
+      r.files.forEach(function(x){if(x.id===id){x.text=text;x.size=text.length;}});
+    });
+    projBibMemo=null;
+  }
+  function projTextPage(col,bn,f){
+    projPageHead(col,bic('text'),projBase(f.path),f.path+', '
+      +projSizeWords((f.text||'').length));
+    var acts=pfEl('div','pfp-acts');
+    acts.appendChild(pfBtn(bic('download'),'Download','Save the file to this '
+      +'computer',function(){projDownloadFile(bn,f.id);}));
+    acts.appendChild(pfBtn(bic('pen'),'Rename','Rename the file',function(){
+      projRename(bn,'f:'+f.id);}));
+    acts.appendChild(pfBtn(bic('trash'),'Delete','Delete the file from the project',
+      function(){projDeleteFile(bn,f.id);},'warn'));
+    col.appendChild(acts);
+    var ta=document.createElement('textarea');
+    ta.id='pfp-src';ta.className='pfp-src pfp-text';ta.spellcheck=true;
+    ta.value=f.text||'';
+    ta.setAttribute('aria-label','The words of '+projBase(f.path));
+    if(f.from) projSrcTextLine(col,bn,f);
+    ta.addEventListener('input',function(){
+      clearTimeout(projBibT);
+      projBibT=setTimeout(function(){
+        var now=projFile(bn,f.id);
+        if(!now) return;
+        projTextSet(bn,f.id,ta.value);
+        if(now.from) projSrcUntie(bn,f.id,true);
+      },450);
+    });
+    col.appendChild(ta);
+  }
+
+  /* ---- The project's references, for citing ----
+     Every .bib file of the project on screen, read once per change of its
+     text. A deck's own library (pres.bib) still counts, and wins for a key
+     both have because it is more specific. */
+  var projBibMemo=null,projBibTarget='';
+  function projBibFiles(){
+    var bn=projOn(),b=projRec(bn);
+    return b?(b.files||[]).filter(function(f){return projKindOf(f)==='bib';}):[];
+  }
+  function projBibEntries(){
+    var fs=projBibFiles();
+    var sig=fs.map(function(f){return f.id+':'+(f.text||'').length+':'
+      +(f.text||'').slice(-40)+(f.from?':s':'');}).join('|');
+    if(projBibMemo&&projBibMemo.sig===sig) return projBibMemo;
+    var all={},src={};
+    /* a key in a file kept in step with your computer and in one of the
+       project's own: the project's own wins, since it is where a change to
+       the entry is written */
+    fs.filter(function(f){return !f.from;}).concat(fs.filter(function(f){
+      return f.from;})).forEach(function(f){
+      var e=bibParse(f.text||'').entries;
+      Object.keys(e).forEach(function(k){
+        if(!all[k]){all[k]=e[k];src[k]=f;}});
+    });
+    projBibMemo={sig:sig,all:all,src:src};
+    return projBibMemo;
+  }
+  /* The .bib a new reference goes into: the one whose page asked, else the
+     project's first not kept in step with a file on your computer, else
+     its first, else none (the deck keeps it). Every upload is kept in
+     step, so a change made with the page's buttons lands in the file and
+     unties it, as typing does (projSrcUntie). */
+  function projBibInto(){
+    var all=projBibFiles();
+    if(!all.length) return null;
+    var t=projBibTarget&&all.filter(function(f){return f.id===projBibTarget;})[0];
+    return t||all.filter(function(f){return !f.from;})[0]||all[0];
+  }
+  /* one entry as BibTeX (the same shape citeBibText writes) */
+  function projBibEntryText(k,e){
+    var fs=Object.keys(e||{}).filter(function(x){
+      return x!=='type'&&e[x]!=null&&String(e[x]).trim();});
+    return '@'+((e&&e.type)||'misc')+BIB_OPEN+k+',\n'
+      +fs.map(function(x){return '  '+x+' = '+bibValue(e[x]);}).join(',\n')
+      +'\n'+BIB_CLOSE;
+  }
+  /* where each entry's text is in a .bib: [{key, a, b}] */
+  function projBibSpans(text){
+    var src=String(text||''),out=[],i=0;
+    while(i<src.length){
+      var at=src.indexOf('@',i);
+      if(at<0) break;
+      var open=src.indexOf(BIB_OPEN,at);
+      if(open<0) break;
+      var depth=0,end=-1;
+      for(var j=open;j<src.length;j++){
+        if(src[j]===BIB_OPEN) depth++;
+        else if(src[j]===BIB_CLOSE){depth--;if(!depth){end=j;break;}}
+      }
+      if(end<0) break;
+      var body=src.slice(open+1,end),comma=body.indexOf(',');
+      var key=(comma<0?body:body.slice(0,comma)).trim();
+      out.push({key:key,a:at,b:end+1});
+      i=end+1;
+    }
+    return out;
+  }
+  /* a reference written into a .bib file of the project: in its place
+     when the key is there (in whichever file has it), else at the end.
+     True when written. A file kept in step with your computer is untied
+     by the change, as typing on its page unties it. */
+  function projBibPut(key,ent){
+    var bn=projOn(),f=projBibInto();
+    if(!bn||!f) return false;
+    var cur=projBibEntries().src[key];
+    if(cur) f=cur;
+    var text=f.text||'',sp=projBibSpans(text).filter(function(s){
+      return s.key===key;})[0];
+    var one=projBibEntryText(key,ent);
+    text=sp?text.slice(0,sp.a)+one+text.slice(sp.b)
+      :text.replace(/\s*$/,'')+(text.trim()?'\n\n':'')+one+'\n';
+    projBibWrote(bn,f,text);
+    return true;
+  }
+  function projBibDrop(key){
+    var bn=projOn(),f=projBibEntries().src[key];
+    if(!bn||!f) return false;
+    var text=f.text||'',sp=projBibSpans(text).filter(function(s){
+      return s.key===key;})[0];
+    if(!sp) return false;
+    projBibWrote(bn,f,(text.slice(0,sp.a)+text.slice(sp.b))
+      .replace(/\n{3,}/g,'\n\n'));
+    return true;
+  }
+  /* the .bib's new words kept; tied to a file, it is untied (which draws
+     the page again), else its page shows the words */
+  function projBibWrote(bn,f,text){
+    projTextSet(bn,f.id,text);
+    if(f.from&&typeof projSrcUntie==='function'){
+      var nm=projBase(f.path),was=projSrcWhat(f);
+      /* the field shows the file's words now, not what was in it */
+      if(projPageKey==='f:'+f.id) projPageNoKeep=true;
+      projSrcUntie(bn,f.id,true);
+      /* Add by hand, Add by DOI and Add a .bib say what was added at once,
+         over the untie message: the untie is added to the button's
+         words */
+      var t0=$('#deck-toast'),said=t0?t0.textContent:'';
+      setTimeout(function(){
+        var t=$('#deck-toast');
+        if(!t||t.hidden||t.textContent===said
+          ||t.textContent.indexOf('no longer kept in step')>=0) return;
+        toast(t.textContent+' — “'+nm+'” is no longer kept in step with '
+          +was,6000);
+      },0);
+    } else if(projPageKey==='f:'+f.id) projPageDraw();
+  }
+  /* The library a citation is drawn from: the file's own first, then its
+     project's .bib files, then the global references every file cites
+     from, then the copies the file carries of global references
+     (23b-ref-library.js), which matter only where Global lacks them. */
+  function bibAll(){
+    var own=bibOf();
+    var gN=(typeof rlCount==='function')?rlCount():0;
+    var carried=(pres&&pres.bibg&&typeof pres.bibg==='object')?pres.bibg:null;
+    var p=projOn()?projBibEntries().all:null;
+    if(!(p&&Object.keys(p).length)&&!gN&&!carried) return own;
+    return Object.assign({},carried||{},gN?rlEntries():{},p||{},own);
+  }
+  /* which .bib a key comes from ('' the deck's own); 'Global', or
+     'carried' for a copy of a global reference this computer lacks */
+  function bibSrcName(key){
+    if(pres&&pres.bib&&pres.bib[key]) return '';
+    if(projOn()){
+      var f=projBibEntries().src[key];
+      if(f) return projBase(f.path);
+    }
+    if(typeof rlEntries==='function'&&rlEntries()[key]) return 'Global';
+    if(pres&&pres.bibg&&pres.bibg[key]) return 'carried';
+    return '';
+  }
+
+  /* ---- Add an existing presentation: link, bring in, or move in ------- */
+  var projAddDir='';
+  function projAddExisting(bn,dir){
+    projAddDir=dir||'';
+    binderAddDialog(bn,'open');
+  }
+  /* Move into the project: the copy is made as Bring in makes it, then
+     every other project that linked the original links the copy, and the
+     original is deleted (its tab closed, its draft gone). A file of it on
+     this computer is left where it is, since nothing here deletes a file
+     on disk. */
+  function projMoveIn(bn,src,copy){
+    savedNameList().concat(draftNames()).forEach(function(other){
+      if(other===bn) return;
+      var f=presFacts(other);
+      if(!f||f.kind!=='binder') return;
+      if((f.members||[]).indexOf(src)<0) return;
+      binderEdit(other,function(r){
+        var hit=false;
+        r.members.forEach(function(m){
+          if(m.deck===src&&!m.own){m.deck=copy;hit=true;}});
+        return hit?undefined:false;
+      });
+    });
+    if(rawOpenNames().indexOf(src)>=0) closeOpenPresentation(src);
+    deletePresByName(src,src);
+  }
+
+  /* ---- Boot --------------------------------------------------------------- */
+  function projectsBoot(){
+    var host=$('#pjt-list');
+    if(host){
+      host.addEventListener('click',function(e){
+        var row=e.target.closest&&e.target.closest('.pjt-row');
+        if(!row) return;
+        pjtSelect(row,false);
+        if(row.dataset.key.indexOf('p:')===0
+           &&(e.target.closest('.rp-chev')||e.detail===1)){
+          /* a folder folds on one click, as Overleaf's do */
+          pjtFold(row);
+        }
+      });
+      host.addEventListener('dblclick',function(e){
+        var row=e.target.closest&&e.target.closest('.pjt-row');
+        if(!row||row.dataset.key.indexOf('p:')===0) return;
+        e.preventDefault();
+        pjtOpen(row);
+      });
+      host.addEventListener('keydown',pjtKey);
+      host.addEventListener('pointerdown',pjtDown);
+      host.addEventListener('contextmenu',function(e){
+        var row=e.target.closest&&e.target.closest('.pjt-row');
+        if(!row) return;
+        e.preventDefault();
+        pjtSelect(row,false);
+        pjtMenu(row,e);
+      });
+      /* (files dropped from the desktop: the window's drop, 57y
+         projDropTake, into the folder under the pointer) */
+    }
+    var nb=$('#pjt-new');
+    if(nb) nb.addEventListener('click',function(e){
+      e.stopPropagation();pjtNewMenu(nb);});
+    var fb=$('#pjt-folder');
+    if(fb) fb.addEventListener('click',function(){
+      var bn=projOn();if(bn) projNewFolder(bn,pjtHereDir());});
+    var ub=$('#pjt-upload');
+    if(ub) ub.addEventListener('click',function(){
+      var bn=projOn();if(bn) projUploadAsk(bn,pjtHereDir());});
+    var ab=$('#pjt-add');
+    if(ab) ab.addEventListener('click',function(){
+      var bn=projOn();if(bn) projAddExisting(bn,pjtHereDir());});
+    var sb=$('#pjt-settings');
+    if(sb) sb.addEventListener('click',function(){
+      var bn=projOn();
+      if(!bn) return;
+      if(projPageKey) projPageClose(true);
+      if(typeof folderPage==='function'&&!$('#deck-folder')) folderPage(bn);
+    });
+    var hb=$('#pjt-home');
+    if(hb) hb.addEventListener('click',function(){
+      var A=window.SemApp||{};
+      if(A.goHomeSide) A.goHomeSide('folder');
+      else if(A.goHome) A.goHome(true);
+    });
+    var fi=$('#pjt-find');
+    if(fi){
+      fi.addEventListener('input',function(){
+        pjtQ=fi.value.trim().toLowerCase();pjtRender();});
+      fi.addEventListener('keydown',function(e){
+        if(e.key==='Escape'&&fi.value){
+          e.stopPropagation();fi.value='';pjtQ='';pjtRender();}
+        else if(e.key==='ArrowDown'){
+          var row=host&&host.querySelector('.pjt-row');
+          if(row){e.preventDefault();pjtSelect(row,true);}
+        } else if(e.key==='Enter'){
+          var r2=host&&host.querySelector('.pjt-row:not(.pjt-dir):not(.pjt-gen)');
+          if(r2){e.preventDefault();pjtOpen(r2);}
+        }
+      });
+    }
+    /* Project image is From files (45b-insert-picture.js picBoot) */
+    /* the project's name over its list renames it, as File control's
+       does: a double-click */
+    var tw=$('#fs-title-w');
+    if(tw) tw.addEventListener('dblclick',function(e){
+      var bn=projOn(),A=window.SemApp||{};
+      if(!bn||!A.deckFolderRename) return;
+      e.preventDefault();
+      A.deckFolderRename(bn,function(){renderPresTabs();pjtPaneSync();});
+    });
+    window.addEventListener('resize',function(){if(projPageKey) projPageFit();});
+    var A=window.SemApp;
+    if(!A) return;
+    /* for the tests and the shell */
+    A.projOn=projOn;
+    A.projTabs=projTabs;
+    A.projTabShow=function(key){var bn=projOn();if(bn) projTabShow(bn,key);};
+    A.projFiles=function(){var b=projRec(projOn());return b?(b.files||[]):[];};
+    A.projDirs=function(){var b=projRec(projOn());return b?(b.dirs||[]):[];};
+    A.projPage=function(){return projPageKey;};
+    A.projUpload=function(dir,files){var bn=projOn();
+      return bn?projUpload(bn,dir,files):Promise.resolve([]);};
+    A.projUses=function(id){return projUsesOf(projOn(),id).length;};
+    A.projPaneWhy=function(){return projPaneAuto;};
+  }

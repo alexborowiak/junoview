@@ -1,0 +1,6 @@
+# setuptools puts tests/test*.py in the sdist by default, but without
+# conftest.py, helpers.py, the fixtures and examples/ they cannot run from
+# it, so the sdist carries the package and its licence files only. The
+# wheel's contents are pyproject.toml's package-data alone; nothing here
+# adds to it.
+prune tests

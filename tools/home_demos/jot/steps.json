@@ -1,0 +1,70 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "Click Notes on Home, then New notes page",
+  "alt": "Home with Notes chosen: the New notes page, Import from Google Keep and Open/Import buttons above the list of notes pages.",
+  "ring": [
+   6,
+   527,
+   267,
+   82
+  ],
+  "zoom": [
+   0,
+   283,
+   760,
+   570
+  ]
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "Click Take a note and type",
+  "alt": "The Sea ice notes page with a new note being typed at the top, and the other notes in colours under the new note.",
+  "ring": [
+   411,
+   283,
+   1049,
+   354
+  ],
+  "zoom": [
+   381,
+   44,
+   1109,
+   832
+  ]
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "Click Colour to sort notes by colour",
+  "alt": "The note Opening line open over the page, with the Colour menu under the note showing twelve colours.",
+  "ring": [
+   231,
+   461,
+   432,
+   203
+  ],
+  "zoom": [
+   67,
+   278,
+   760,
+   570
+  ]
+ },
+ {
+  "img": "step-4.webp",
+  "caption": "Search notes by word, label or colour",
+  "alt": "The notes page searched for september: three notes match, with chips under the search field for checklists, reminders, labels and colours.",
+  "ring": [
+   325,
+   200,
+   514,
+   72
+  ],
+  "zoom": [
+   202,
+   0,
+   760,
+   570
+  ]
+ }
+]

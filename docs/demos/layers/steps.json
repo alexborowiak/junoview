@@ -1,0 +1,70 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "Click Home › Layers: the red label is under the chart",
+  "alt": "A slide with a sea ice chart and labels, and the Layers panel listing the slide's seven objects; a red label is cut off under the chart.",
+  "ring": [
+   1191,
+   179,
+   395,
+   322
+  ],
+  "zoom": [
+   700,
+   3,
+   900,
+   675
+  ]
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "Click the eye on the to-do note's row to hide the note",
+  "alt": "The to-do note is gone from the slide and shown struck through in the Layers list, the note's eye lit.",
+  "ring": [
+   1191,
+   179,
+   395,
+   60
+  ],
+  "zoom": [
+   700,
+   3,
+   900,
+   675
+  ]
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "Click the lock on the chart's row to lock the chart",
+  "alt": "The chart's row in the Layers list with the chart's lock switched on.",
+  "ring": [
+   1191,
+   352,
+   395,
+   60
+  ],
+  "zoom": [
+   1040,
+   172,
+   560,
+   420
+  ]
+ },
+ {
+  "img": "step-4.webp",
+  "caption": "Click the red label's row, then Object › Bring to front",
+  "alt": "The red label now sits at the top of the Layers list and in front of the chart.",
+  "ring": [
+   1191,
+   179,
+   395,
+   60
+  ],
+  "zoom": [
+   700,
+   3,
+   900,
+   675
+  ]
+ }
+]

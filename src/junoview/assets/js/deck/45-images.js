@@ -1,0 +1,5315 @@
+/* 45-images.js: placing images, where they came from, and cropping them.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- add an image: read the file as a data URI, embed + place it ---- */
+  /* ---- Images that remember where they came from ----
+     The picture itself stays embedded, because a deck has to survive being
+     sent to somebody and a path on one machine means nothing on another.
+     Kept beside it is a file handle, the browser's own idea of "this exact
+     file on disk": it survives a reload, can be re-read on demand, and asks
+     permission rather than granting the page a filesystem.
+
+     Handles cannot be JSON, so they live in IndexedDB (the same store the
+     project handle and the embedded cards use), keyed by an id on the
+     annot. `a.fname` is kept on the annot too, so the "could not refresh"
+     list can name the files that went missing. */
+  var FHKEY='imgfile:';
+  var fhSeq=0;
+  function newFileKey(){
+    fhSeq++;
+    return FHKEY+Date.now().toString(36)+fhSeq.toString(36);
+  }
+  function readAsDataURL(file){
+    return new Promise(function(res,rej){
+      var rd=new FileReader();
+      rd.onload=function(){res(rd.result);};
+      rd.onerror=function(){rej(rd.error);};
+      rd.readAsDataURL(file);
+    });
+  }
+  /* shrink on the way in, exactly as the insert path does, so a refreshed
+     picture is the same weight as the one it replaces */
+  function shrinkDataUrl(src){
+    return new Promise(function(res){
+      var probe=new Image();
+      /* the same edge the two insert paths and paste pass (IMG_VIEW_EDGE,
+         1600). Omitting it would fall back to IMG_MAX_EDGE (2400) and a
+         refreshed picture would come back heavier than the one it
+         replaced. */
+      probe.onload=function(){res(shrinkImage(probe,src,IMG_VIEW_EDGE));};
+      probe.onerror=function(){res(src);};
+      probe.src=src;
+    });
+  }
+  /* every image on the deck that was put there from a local file */
+  function linkedImages(only){          /* a slide, or the deck */
+    var out=[];
+    (pres.slides||[]).forEach(function(sl,si){
+      if(only>=0&&si!==only) return;
+      (sl.annots||[]).forEach(function(a,ai){
+        /* an address is a source too, and the only one that is re-read on
+           every render. Leaving it out would tell a slide whose only content
+           is a linked picture that it has "nothing with a source to
+           re-read". */
+        if(a&&a.k==='image'&&(a.fkey||picState(a)==='link'))
+          out.push({si:si,ai:ai,a:a});});
+    });
+    return out;
+  }
+  /* re-read every linked picture from disk. Nothing is changed unless its
+     file actually reads: a picture whose file has moved keeps the copy it
+     already had, and is named in the report instead — losing a figure
+     because a folder was renamed would be much worse than a stale one. */
+  function refreshLinkedImages(list){
+    var items=list||linkedImages();
+    if(!items.length) return Promise.resolve({ok:0,lost:[]});
+    var ok=0,lost=[];
+    /* Where the bytes come from, in one place. linkedImages includes
+       address-backed pictures, but an address picture has no fkey, so
+       idbGet(e.a.fkey) would reject and every one would be reported "could
+       not be read" on every refresh. The landing half below (shrink, swap
+       a.src, move the original) is shared. */
+    function picBytes(a){
+      var addr=picAddr(a);
+      if(addr&&!a.fkey){
+        /* a web address reads itself, in every build */
+        if(/^https?:\/\//i.test(addr)) return fetchDataUrl(addr);
+        if(!picCanEmbed())
+          return Promise.reject(new Error('needs the Junoview app'));
+        return APP.api('/api/readimage',{path:addr})
+          .then(function(r){
+            if(!r||!r.src) throw new Error('no picture came back');
+            return r.src;
+          });
+      }
+      return idbGet(a.fkey).then(function(h){
+        if(!h) throw 0;
+        return permAsk(h).then(function(granted){
+          if(!granted) throw 0;
+          return h.getFile();
+        });
+      }).then(function(f){return readAsDataURL(f);});
+    }
+    return items.reduce(function(chain,e){
+      return chain.then(function(){
+        return picBytes(e.a).then(function(src){
+          return shrinkDataUrl(src).then(function(small){
+            return {full:src,small:small};});
+        }).then(function(r){
+          var src=r.small;
+          if(!src||src===e.a.src) {ok++;return;}
+          /* a picture that lived at its address now holds the bytes, and
+             keeps the address beside them to re-read */
+          var wasLink=picState(e.a)==='link',addr0=picAddr(e.a);
+          e.a.src=src;ok++;
+          if(wasLink&&addr0) e.a.psrc=addr0;
+          /* The original moves with the picture. Only a.src was replaced, so
+             a.okey would go on naming the bytes of the file as first
+             inserted, and every export that swaps originals in would put
+             the old picture on the page. */
+          var was=e.a.okey;
+          if(r.full&&r.full!==src) keepOriginal(e.a,r.full);
+          else if(was) delete e.a.okey;
+          if(was&&was!==e.a.okey){try{idbDel(was);}catch(err){}}
+        }).catch(function(){
+          lost.push({si:e.si,name:e.a.fname||'a picture'});
+        });
+      });
+    },Promise.resolve()).then(function(){
+      if(ok){markDirty();refresh();}
+      return {ok:ok,lost:lost};
+    });
+  }
+  /* the user-facing verb: refresh, then SAY what happened — including,
+     by name, anything that could not be found */
+  /* `quiet` hands the reporting to the merged action, which has a figure
+     half to report as well and one #deck-toast to say it in. Reporting from
+     both would race for that element and lose half the answer. It resolves
+     what happened either way, so the merged action can write one
+     sentence. */
+  function refreshImagesReport(list,quiet){
+    var items=list||linkedImages();
+    var n=items.length;
+    if(!n){
+      /* suppressed under the merged verb: on a deck that is all figures
+         this sentence is exactly the wrong thing to say */
+      if(!quiet)
+        toast('No linked pictures to update');
+      return Promise.resolve({ok:0,lost:[],n:0});
+    }
+    if(!quiet) toast('Re-reading '+n+' picture'+(n===1?'':'s')+'…');
+    return refreshLinkedImages(items).then(function(r){
+      r.n=n;
+      if(quiet) return r;
+      if(!r.lost.length){
+        toast(r.ok+' picture'+(r.ok===1?'':'s')+' refreshed from disk');
+        return r;
+      }
+      var names=r.lost.slice(0,4).map(function(l){
+        return l.name+' (slide '+(l.si+1)+')';}).join(', ');
+      if(r.lost.length>4) names+=' and '+(r.lost.length-4)+' more';
+      toast((r.ok?(r.ok+' refreshed. '):'')
+        +r.lost.length+' could not be read and '
+        +(r.lost.length===1?'was':'were')+' left exactly as before: '
+        +names,9000);
+      return r;
+    });
+  }
+  /* ---- One action for both halves ----
+     "Update figures" and "Reload pictures" are two mechanisms (a figure
+     re-reads its notebook through APP.reloadTab; a picture re-reads a file
+     handle out of IndexedDB). What is merged is the question and the
+     answer: one tile, with a scope. Both halves run quiet and this writes
+     the one sentence, because there is one #deck-toast. */
+  function updateFromSources(slideOnly){
+    var only=slideOnly?cur:-1;
+    var where=slideOnly?'this slide':'the presentation';
+    var pics=linkedImages(only);
+    /* "does anything here have a source", which is not the same question
+       as staleFigures' "is anything here out of date" -- asking the
+       second would tell a slide whose figure is perfectly up to date
+       that it has nothing to re-read. provRef is the one predicate that
+       answers it for cells, charts and flip frames alike. */
+    var figs=0;
+    (pres.slides||[]).forEach(function(sl,si){
+      if(only>=0&&si!==only) return;
+      (sl.annots||[]).forEach(function(a){
+        if(a&&!a.hide&&typeof provRef==='function'&&provRef(a)) figs++;});
+    });
+    /* a third half: the project's pictures used here that were taken from a
+       file of your computer or a notebook, read again */
+    var pfs=(typeof projSrcUsedIds==='function')?projSrcUsedIds(only):[];
+    if(!pics.length&&!figs&&!pfs.length){
+      /* say which of the two it looked for, or "nothing to update" reads
+         as "this button is broken" on a deck full of pasted pictures */
+      toast('Nothing here to update');
+      return;
+    }
+    toast('Re-reading '+where+'\u2026');
+    var jobs=[
+      (typeof resyncAllFigures==='function')
+        ? resyncAllFigures(only,true)
+        : Promise.resolve({n:0,reread:0,bad:[],tried:0}),
+      pics.length ? refreshImagesReport(pics,true)
+        : Promise.resolve({ok:0,lost:[],n:0}),
+      pfs.length ? projSrcUpdate(pfs) : Promise.resolve({ok:0,lost:[]})
+    ];
+    Promise.all(jobs).then(function(res){
+      var f=res[0]||{n:0,bad:[]},p=res[1]||{ok:0,lost:[]},q=res[2]||{ok:0,lost:[]};
+      var qa=q.ask||[],qc=q.closed||[];
+      if(q.ok||q.lost.length||qa.length||qc.length)
+        p={ok:(p.ok||0)+q.ok,lost:(p.lost||[]).concat(q.lost),n:(p.n||0)+pfs.length,
+          ask:qa,closed:qc};
+      var msg=updSays(f,p,where),ms=/\. |\u2014/.test(msg)?9000:0;
+      /* the figures it rewrote can be put back from this sentence too, as
+         from the Check pane's */
+      if(f.touched&&f.touched.length&&typeof figsPutBack==='function')
+        toastUndo(msg,'Put the old figures back',function(){
+          figsPutBack(f.touched);},ms?12000:9000);
+      else toast(msg,ms);
+    });
+  }
+  /* The answer Update gives, for the figures (f, from resyncAllFigures) and
+     the pictures (p, refreshImagesReport; null where only the figures were
+     read). One wording for each entry point that runs it: Home > Update and
+     the Check pane's Source freshness. It never says a figure matches what
+     nothing was compared with: a notebook this browser cannot read again
+     matched "as Junoview last read the file", and a notebook that is not
+     open was not compared at all (updNote says how to compare each).
+     It does not open with "Everything" or "Every figure" when some figures
+     were left out (a cell gone, a notebook not open, a source not read): it
+     counts the figures that were compared (f.cmp, updSeen) and claims only
+     those. A source that could not be read is named first and nothing read
+     from it is called a match (resyncMsg's rule). */
+  function updSays(f,p,where){
+    f=f||{n:0,bad:[]};p=p||{ok:0,lost:[]};
+    var bits=[],msg;
+    if(f.n) bits.push(f.n+' figure'+(f.n===1?'':'s'));
+    if(p.ok) bits.push(p.ok+' picture'+(p.ok===1?'':'s'));
+    var asRead=f.asRead||[],bad=f.bad||[],to={};
+    (f.used||[]).forEach(function(u){if(!u.closed) to[u.to]=u;});
+    var short=bad.length||(f.closed||[]).length||(f.gone||[]).length
+      ||(f.sleeping||[]).length;
+    var cmp=+f.cmp||0,one=!short||cmp===1;
+    var subj=!short?'Every figure on '+where
+      :cmp===1?'The one figure on '+where+' that was compared'
+      :'The '+cmp+' figures on '+where+' that were compared';
+    var files=asRead.map(function(x){
+      return (x.file||x.stem)+(to[x.stem]?' in the tab '+x.stem+' ('
+        +updWhyShort(to[x.stem])+')':'');}).join(', ')
+      +' as Junoview last read '
+      +(asRead.length===1?'the file':'the files');
+    /* a source that could not be read again, by its file's name where that
+       is known, in the desktop app too; any other source by its tab */
+    var badAt=f.badAt||[];
+    var badNm=bad.map(function(st,i){
+      var x=badAt[i];
+      return x&&x.stem===st&&x.file?x.file:st;});
+    /* figures taken from such a source are reported one way from both entry
+       points (the Check pane: "updated from the copy last read"; Home >
+       Update: "1 figure (from the copy last read) updated") */
+    var old=Math.min(+f.old||0,+f.n||0),oldFrom='';
+    if(old){
+      var oldNm=badNm.length===1?badNm[0]:badNm.length
+        ?badNm.slice(0,-1).join(', ')+' and '+badNm[badNm.length-1]
+        :'the notebook';
+      oldFrom=' from '+oldNm+' as Junoview last read '
+        +(badNm.length>1?'the files':'the file');
+    }
+    if(f.cancelled) msg=bits.length
+      ?bits.join(' and ')+' updated on '+where
+        +'; figure updates kept as they were'
+      :'Kept the current figure copies';
+    else if(bits.length){
+      msg=bits.join(' and ')+' updated on '+where;
+      if(old) msg+=old===f.n&&bits.length===1?oldFrom
+        :', '+(old===f.n?(f.n===1?'the figure':'the '+f.n+' figures')
+          :old+' of the '+f.n+' figures')+oldFrom;
+    }
+    else if(short&&!cmp)
+      msg='No figure on '+where+' was compared with its notebook';
+    else if(updAsReadAll(f)) msg=subj+(one?' matches ':' match ')+files;
+    else if(asRead.length) msg=subj+' already '
+      +(one?'matches its source':'match their sources')+' ('+files+')';
+    else if(short) msg=subj+' already '
+      +(one?'matches its source':'match their sources');
+    /* a project picture not compared (its file needs the browser's
+       permission again, its notebook is not open) is not said to match */
+    else if((p.ask||[]).length||(p.closed||[]).length)
+      msg='Everything on '+where+' that was compared already matches its source';
+    else msg='Everything on '+where+' already matches its source';
+    if(bad.length) msg='Could not read '+bad.length+' source'
+      +(bad.length===1?'':'s')+': '+badNm.join(', ')+'. '+msg;
+    var trouble=[];
+    if(p.lost&&p.lost.length)
+      trouble.push(p.lost.length+' picture file'
+        +(p.lost.length===1?'':'s')+' could not be found, and '
+        +(p.lost.length===1?'was':'were')+' left as before');
+    var pa=p.ask||[],pc=p.closed||[];
+    if(pa.length)
+      trouble.push(pa.length+' picture'+(pa.length===1?' needs':'s need')
+        +' you to allow reading '+(pa.length===1?'its file':'their files')
+        +' (Refresh from source): '+pa.slice(0,3).join(', ')
+        +(pa.length>3?' and '+(pa.length-3)+' more':''));
+    if(pc.length)
+      trouble.push(pc.length+' picture'+(pc.length===1?'':'s')+' from a '
+        +'notebook that is not open: '+pc.slice(0,3).join(', ')
+        +(pc.length>3?' and '+(pc.length-3)+' more':''));
+    if(trouble.length) msg+=' \u2014 '+trouble.join('; ');
+    var said=(typeof updNote==='function')?updNote(f):'';
+    if(said) msg+='. '+said;
+    return msg;
+  }
+  /* a tab group's page refreshes a presentation by its name: it is opened,
+     and its figures and pictures read again, as Update does */
+  window.SemApp.deckUpdateFigures=function(nm){
+    choosePresentation(nm);
+    if(pres&&pres.name===nm) updateFromSources(false);
+  };
+  /* ---- All images ----
+     Every picture and figure across the deck in one list: the slide, the
+     kind, where it came from (a picture's file, a figure's notebook), and
+     its lock, toggled from the row. Rendered on open and on the reload
+     button, never from markDirty, because the survey walks every slide. */
+  /* one slide's pictures and figures, in slide order */
+  function imgSurvey(si){
+    var s=pres.slides[si],rows=[];
+    if(!s) return rows;
+    (s.annots||[]).forEach(function(a,ai){
+      if(!a) return;
+      if(a.k==='image'){
+        var st=picState(a);
+        rows.push({si:si,ai:ai,a:a,kind:'Picture',pic:st,
+          from:st==='link'?String(a.src)
+            :st==='path'?String(a.psrc)
+            :st==='file'?(a.fname||'a file on this computer')
+            :a.mmd?'drawn from its Mermaid text'   /* a Mermaid diagram */
+            :'pasted or dropped — the deck holds the only copy'});
+      }
+      /* A notebook cell can be prose, code, output or a figure. Only the
+         last is an image; counting auto-generated markdown frames would
+         inflate the image inventory. */
+      else if(a.k==='cell'&&a.ref&&partOf(a)==='figure')
+        rows.push(imgFigRow(si,ai,a,a.ref));
+      /* a flip book is as many figures as it has pages, and a chart has a
+         source too. provRef already says they have one, so they must be
+         listed here or a deck whose figures are all flip books would read
+         "No pictures or figures on this slide". */
+      else if(a.k==='flip'){
+        flipFrames(a).forEach(function(f,fi){
+          if(f&&f.ref) rows.push(imgFigRow(si,ai,a,f.ref,fi));
+        });
+      }
+      else if(a.k==='chart'&&a.ref) rows.push(imgFigRow(si,ai,a,a.ref));
+    });
+    return rows;
+  }
+  /* one figure row, whatever is carrying it. `fi` is the page of a flip
+     book, so the row can name itself and act on its ref rather than on
+     whichever page the book happens to be showing. */
+  function imgFigRow(si,ai,a,ref,fi){
+    var ci=resolveRef(ref);
+    var holder=(a.k==='flip')?(flipFrames(a)[fi|0]||{}):a;
+    /* the notebook's address when the figure remembers one, and the stem
+       only as the fallback for figures placed before it did. Elided in the
+       middle, because a path's useful half is its tail and CSS ellipsis
+       would cut the filename off. */
+    var p=holder&&holder.nbpath;
+    var r={si:si,ai:ai,a:a,ref:ref,kind:'Figure',
+      path:p||'',
+      from:p?midElide(String(p),52):((ci&&(ci.stem||ci.nb))||String(ref))};
+    if(a.k==='flip'){r.fi=fi;r.kind='Page '+((fi|0)+1);}
+    else if(a.k==='chart') r.kind='Chart';
+    return r;
+  }
+  function midElide(s,n){
+    if(s.length<=n) return s;
+    return s.slice(0,Math.max(0,Math.floor(n/3)))+'\u2026'
+      +s.slice(s.length-Math.ceil(n*2/3));
+  }
+  /* What a picture is: one of three states.
+       link  a.src is an address. The browser re-reads it on every render,
+             and it can go missing.
+       file  a.src holds the bytes and a.fkey names the file they came
+             from, so it can be re-read but cannot go missing.
+       kept  a.src holds the bytes and nothing else.
+     The state is read from src itself: everything the app embeds is a
+     data: URI, and the path route (placeImage(p,0) with no link) leaves
+     the address there instead. */
+  function picState(a){
+    if(!a||a.k!=='image') return '';
+    var s=String(a.src||'');
+    if(s&&s.indexOf('data:')!==0) return 'link';
+    /* Embedded and still knows where it came from: once the bytes are in
+       a.src the address is no longer visible there, so it is kept beside
+       them and the picture can be refreshed from it. */
+    if(a.psrc) return 'path';
+    return a.fkey?'file':'kept';
+  }
+  /* the address a picture can be re-read from, whichever way it holds
+     one: typed-and-embedded, or still living at it */
+  function picAddr(a){
+    if(!a||a.k!=='image') return '';
+    if(a.psrc) return String(a.psrc);
+    return picState(a)==='link'?String(a.src||''):'';
+  }
+  /* app mode can read a path off the disk; nothing else can, so nothing
+     else offers to */
+  function picCanEmbed(){return APP.mode==='app';}
+  /* Which figure this is, and what can be done to it. Everything about a
+     picture's source (the number, the commit, the refresh and the
+     live-link switch) is on its row here, as labelled buttons. */
+  var figOrderMemo={};
+  function figOrder(stem){
+    /* An empty array is truthy, so a memoised [] would never be
+       recomputed. With the notebook shut SHELLITEMS[stem] is missing;
+       that case is answered here, before the memo. */
+    if(!SHELLITEMS[stem]) return [];
+    if(figOrderMemo[stem]) return figOrderMemo[stem];
+    var out=[];
+    (SHELLITEMS[stem]||[]).forEach(function(k){
+      try{if(cellFacets(k).figure) out.push(k);}catch(e){}
+    });
+    figOrderMemo[stem]=out;
+    return out;
+  }
+  /* The figure's number among the notebook's figures, not among all its
+     cards. Empty when the notebook is shut, since an ordinal that cannot
+     be checked is worse than none. */
+  function figNumber(ref){
+    var n=normRef(ref)||String(ref||''),pr=splitRef(n);
+    if(!pr[0]) return '';
+    var ord=figOrder(pr[0]),i=ord.indexOf(n);
+    return i<0?'':('figure '+(i+1)+' of '+ord.length);
+  }
+  function imgRefreshRow(r){
+    var s2=pres.slides[r.si],a2=s2&&(s2.annots||[])[r.ai];
+    if(!a2) return;
+    if(a2.k==='image'){
+      /* Only the 'kept' state has no source to re-read. A link can be
+         re-read, and can go missing. */
+      if(picState(a2)==='kept'){
+        if(isMmd(a2)){toast('Drawn from its Mermaid text: double-click to '
+          +'change the text');return;}
+        toast('Pasted \u2014 no source file');
+        return;
+      }
+      if(picState(a2)==='link'&&!picCanEmbed()
+         &&!/^https?:\/\//i.test(picAddr(a2))){
+        toast('Loaded from '+midElide(picAddr(a2),40),7000);
+        return;
+      }
+      refreshImagesReport([{si:r.si,ai:r.ai,a:a2}]);
+      return;
+    }
+    /* The tab the figure was compared with, when another tab holds its
+       notebook too, and why that tab (Home > Update names the same tab in
+       the same words: updWhy). One figure, and the way back out of it,
+       worded as the provenance pane's "Take the notebook's version" is
+       (figOneDone, deck/35). */
+    reviewOneFigure(a2,r.ref).then(function(got){
+      figOneDone(got,a2,r.ref,imgPaneRefresh);
+    });
+  }
+  function imgPaneRefresh(){
+    renderImgPane();
+    var ov=$('#img-ov'); if(ov&&!ov.hidden) renderImgOverview();
+  }
+  function imgActs(r){
+    var acts=document.createElement('div');acts.className='img-acts';
+    function act(label,title,fn,on){
+      var b=document.createElement('button');
+      b.type='button';b.className='img-act'+(on?' on':'');
+      b.textContent=label;b.title=title;
+      b.addEventListener('click',function(e){
+        e.stopPropagation();e.preventDefault();fn();});
+      acts.appendChild(b);return b;
+    }
+    /* The row's ref. A flip book has one per page and a chart keeps its
+       table's, so r.a.ref would be wrong for both. */
+    var ref=r.ref||((r.kind==='Figure')&&r.a.ref);
+    if(ref){
+      var num=figNumber(ref);
+      if(num){
+        var sp=document.createElement('span');
+        sp.className='img-num';sp.textContent=num;
+        acts.appendChild(sp);
+      }
+    }
+    /* one arm per state, since each means something different by
+       refresh */
+    /* link only is a switch on the row */
+    if(r.kind==='Picture'&&(r.pic==='link'||r.pic==='path')){
+      act(r.pic==='link'?'Link only':'Embedded',
+        r.pic==='link'
+          ?('Only the address is kept, so the deck is smaller \u2014 and '
+            +'the picture is missing wherever '+r.from+' cannot be '
+            +'reached. Click to read it into the deck.')
+          :('The bytes are in the deck, so it cannot go missing. Click '
+            +'to keep only the address instead (smaller, but loaded '
+            +'from '+r.from+' every time).'),
+        function(){
+          var s2=pres.slides[r.si],a2=s2&&(s2.annots||[])[r.ai];
+          if(a2) picSetLink(a2,r.pic!=='link');
+        },r.pic==='link');
+    }
+    act('Refresh',ref
+      ?('Re-read this figure from ' + r.from + ' and keep the new copy '
+        + '\u2014 only this one')
+      :r.pic==='path'?('Re-read this picture from '+r.from+' and keep the '
+        +'new copy \u2014 only this one')
+      :r.pic==='link'?('Loaded from '+r.from+' every time the deck opens. '
+        +'Nothing is stored, so there is nothing to refresh \u2014 press '
+        +'to read it into the deck instead.')
+      :r.pic==='file'?('Re-read this picture from '+r.from)
+      :'Pasted or dropped, so the deck holds the only copy',
+      function(){imgRefreshRow(r);});
+    if(ref){
+      var live=(typeof refIsLive==='function')&&refIsLive(ref);
+      act(live?'Live link':'Kept',
+        live
+          ?('Loads from the notebook every time this deck opens. If the '
+            +'notebook moves or changes, so does this figure. Click to '
+            +'keep the copy that is in the deck instead.')
+          :('The copy in the deck is what you see, so it cannot go '
+            +'missing. Click to make it a live link that re-reads from '
+            +'the notebook every time.'),
+        function(){
+          setRefLive(ref,!refIsLive(ref));
+          markDirty();
+          var l=stage.querySelector('.annot-layer');
+          if(l) renderAnnots(l,pres.slides[cur]);
+          imgPaneRefresh();
+        },live);
+      /* the git commit, and the verb that moves it; app mode only,
+         because a pin needs a repository */
+      if(APP.mode==='app'){
+        var lv=r.a.lockver&&r.a.lockver.commit;
+        act(lv?String(lv):'Pin to commit',
+          lv?('Pinned to commit '+lv+(r.a.lockver.msg
+              ?(' \u201c'+r.a.lockver.msg+'\u201d'):'')
+             +' \u2014 click to move it to the notebook\u2019s current '
+             +'commit')
+            :'Record which commit of the notebook this figure came from',
+          function(){
+            var s2=pres.slides[r.si],a2=s2&&(s2.annots||[])[r.ai];
+            if(!a2) return;
+            lockFrame(a2).then(function(ok){
+              if(!ok) return;
+              markDirty();
+              var l=stage.querySelector('.annot-layer');
+              if(l) renderAnnots(l,pres.slides[cur]);
+              imgPaneRefresh();
+            });
+          },!!lv);
+      }
+    }
+    return acts;
+  }
+  /* one row: thumbnail, kind, where from, the pin. `after` runs once
+     the row has taken you to the thing (the full-screen view closes) */
+  function imgRow(r,after){
+    var row=document.createElement('div');row.className='img-row';
+    var th=document.createElement('div');th.className='img-th';
+    if(r.kind==='Picture'&&r.a.src){
+      var im=document.createElement('img');im.src=picSrc(r.a,pres.slides[r.si]);im.alt='';
+      th.appendChild(im);
+    } else th.innerHTML=bic('cellcard');
+    row.appendChild(th);
+    var mid=document.createElement('div');mid.className='img-mid';
+    var t=document.createElement('div');t.className='img-t';
+    t.textContent=r.kind;
+    mid.appendChild(t);
+    var f=document.createElement('div');f.className='img-from';
+    f.textContent=r.from;f.title=r.path||r.from;
+    mid.appendChild(f);
+    mid.appendChild(imgActs(r));
+    row.appendChild(mid);
+    var lm=lockMode(r.a);
+    var lk=document.createElement('button');
+    lk.className='sp-act'+(lm?' on':'')+(lm==='pos'?' half':'');
+    lk.type='button';
+    lk.innerHTML=bic(lm==='pos'?'pin':'lock');
+    lk.title=lm===''?'Not locked. Click to lock its position'
+      :lm==='pos'?'Position locked. Click to unlock'
+      :'Fully locked. Click to unlock';
+    lk.setAttribute('aria-label',lk.title);
+    lk.addEventListener('click',function(e){
+      e.stopPropagation();
+      var s2=pres.slides[r.si],a2=s2&&(s2.annots||[])[r.ai];
+      if(!a2) return;
+      if(lockMode(a2)) delete a2.lock; else a2.lock='pos';
+      markDirty();
+      if(r.si===cur){
+        var l=stage.querySelector('.annot-layer');
+        if(l){renderAnnots(l,s2);paintSel(l);}
+      }
+      renderImgPane();
+      var ov=$('#img-ov'); if(ov&&!ov.hidden) renderImgOverview();
+    });
+    row.appendChild(lk);
+    row.title='Select it';
+    row.addEventListener('click',function(){
+      if(r.si!==cur) go(r.si);
+      var l=stage.querySelector('.annot-layer');
+      if(l) selectAnnot(l,r.ai);
+      if(after) after();
+    });
+    return row;
+  }
+  /* The pane lists this slide's images only. */
+  function renderImgPane(){
+    var list=$('#imgpane-list'); if(!list) return;
+    list.innerHTML='';
+    var rows=imgSurvey(cur);
+    if(!rows.length){
+      list.innerHTML='<div class="selpane-empty">None on this slide.</div>';
+      return;
+    }
+    rows.forEach(function(r){list.appendChild(imgRow(r));});
+  }
+  /* The full-screen view lists every slide's images, under a heading per
+     slide that folds. */
+  function renderImgOverview(){
+    var body=$('#img-ov-body'); if(!body) return;
+    body.innerHTML='';
+    var total=0,withAny=0;
+    (pres.slides||[]).forEach(function(s,si){
+      var rows=imgSurvey(si);
+      if(!rows.length) return;
+      withAny++;total+=rows.length;
+      var d=document.createElement('details');d.className='img-sec';
+      d.open=true;
+      var sm=document.createElement('summary');
+      sm.textContent='Slide '+(si+1)+' — '
+        +(String(slideTitle(s)||'').trim()||'untitled').slice(0,60)
+        +', '+rows.length;
+      d.appendChild(sm);
+      var grid=document.createElement('div');grid.className='img-rows';
+      rows.forEach(function(r){
+        grid.appendChild(imgRow(r,function(){overlayHide($('#img-ov'));}));
+      });
+      d.appendChild(grid);
+      body.appendChild(d);
+    });
+    var sub=$('#img-ov-sub');
+    if(sub) sub.textContent=total?(total+' on '+withAny+' slide'
+      +(withAny===1?'':'s')):'';
+    if(!total)
+      body.innerHTML='<div class="selpane-empty">None in this deck.</div>';
+  }
+  function imgPaneBoot(){
+    var btn=$('#hm-images'),pane=$('#imgpane');
+    if(!btn||!pane) return;
+    function set(open){
+      if(open){paneShow('imgpane');renderImgPane();}
+      else paneHide('imgpane');
+    }
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();set(pane.hidden);});
+    var cl=$('#imgpane-close');
+    if(cl) cl.addEventListener('click',function(){set(false);});
+    var rr=$('#imgpane-rerun');
+    if(rr) rr.addEventListener('click',renderImgPane);
+    /* the full-screen view is an overlay closed with Escape */
+    var all=$('#imgpane-all'),ov=$('#img-ov');
+    if(all&&ov) all.addEventListener('click',function(e){
+      e.stopPropagation();renderImgOverview();overlayShow(all,ov);});
+    var oc=$('#img-ov-close');
+    if(oc) oc.addEventListener('click',function(){overlayHide(ov);});
+    var oo=$('#img-ov-open');
+    if(oo) oo.addEventListener('click',function(){
+      $$('.img-sec',ov).forEach(function(d){d.open=true;});});
+    var of=$('#img-ov-fold');
+    if(of) of.addEventListener('click',function(){
+      $$('.img-sec',ov).forEach(function(d){d.open=false;});});
+  }
+  (function(){
+    /* the Home tab's buttons call the update verb directly */
+    /* One tile with a menu: the scope to update, and the route to the
+       inventory showing which figures have a source. */
+    var hub=$('#hm-update'),hum=$('#hm-upd-menu');
+    if(hub&&hum) hub.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(!hum.hidden){overlayHide(hum);return;}
+      hum.innerHTML='';
+      menuHead(hum,'update from sources');
+      [['Just this slide',true,
+        'Re-read the figures and pictures on the slide you are on'],
+       ['The whole presentation',false,
+        'Re-read every figure and picture in the deck']]
+        .forEach(function(r){
+          var b=document.createElement('button');
+          b.className='dbtn vw-opt';
+          b.innerHTML=bic('reload')+' '+esc(r[0]);
+          b.title=r[2];
+          b.addEventListener('click',function(){
+            overlayHide(hum);updateFromSources(r[1]);});
+          hum.appendChild(b);
+        });
+      /* the house pattern for a second section in a menu is another
+         heading, not a rule (menuHead / .hd-lab) */
+      var inv=document.createElement('button');
+      inv.className='dbtn vw-opt';
+      inv.innerHTML=bic('image')+' Sources';
+      inv.title='The pictures and figures on this slide, what each was '
+        +'made from, and whether it is locked in place';
+      inv.addEventListener('click',function(){
+        overlayHide(hum);
+        var ib=$('#hm-images'); if(ib) ib.click();
+      });
+      hum.appendChild(inv);
+      /* the three lock verbs: a locked figure is one an update leaves
+         alone. App mode only, with the reason in the title. */
+      var appMode=(APP.mode==='app');
+      menuHead(hum,'every figure at once');
+      [['lock','Lock all figures',
+        appMode?('Pin every frame to its notebook’s current git commit '
+          +'— updates stop changing them')
+          :('Needs the Junoview app: locking reads git through the local '
+            +'server, and this page was exported as a standalone file.'),
+        function(){lockAllFrames();}],
+       ['unlock','Unlock all',
+        'Every frame follows notebook updates again',
+        function(){unlockAllFrames();}],
+       ['reload','Load locked versions',
+        'Fetch every locked figure’s content from git — the '
+          +'notebooks don’t need to be open',
+        function(){loadLockedVersions();}]]
+        .forEach(function(r){
+          var b=document.createElement('button');
+          b.className='dbtn vw-opt';
+          b.disabled=!appMode;
+          b.innerHTML=bic(r[0])+' '+esc(r[1]);
+          b.title=r[2];
+          b.addEventListener('click',function(){overlayHide(hum);r[3]();});
+          hum.appendChild(b);
+        });
+      /* a deck made from a collection updates from it here too */
+      cpsUpdMenu(hum);
+      overlayShow(hub,hum);floatMenu(hub,hum);
+    });
+    var one=$('#fmt-imgrefresh');
+    if(one) one.addEventListener('click',function(e){
+      e.stopPropagation();
+      var sl=pres.slides[cur],hits=[];
+      selIdxs().forEach(function(i){
+        var a=(sl&&sl.annots||[])[i];
+        /* a file, a path or an address: anything re-readable */
+        if(a&&a.k==='image'&&(a.fkey||picAddr(a)))
+          hits.push({si:cur,ai:i,a:a});});
+      refreshImagesReport(hits);
+    });
+    /* the Link only switch on the Object tab */
+    var lk=$('#fmt-imglink');
+    if(lk) lk.addEventListener('click',function(e){
+      e.stopPropagation();
+      var sl=pres.slides[cur],a=(sl&&sl.annots||[])[selAnnot];
+      if(!a||a.k!=='image'||!picAddr(a)) return;
+      picSetLink(a,picState(a)!=='link').then(function(){showFmt();});
+    });
+  })();
+  /* A path is read, a URL is linked. A computer path resolves to a file:
+     URL, which an http document cannot load as a subresource. In app mode
+     the server reads it (images only, magic-checked, size-capped) and the
+     bytes are kept with the address beside them. A web address stays a
+     link: it already works, and proxying it would make the server
+     reachable as one. */
+  /* ---- Embedded by default ----
+     Every route reads the picture into the deck and keeps its address
+     beside the bytes. "Link only" is chosen on the picture, as a size
+     saving, and undone by Refresh. */
+  function fetchDataUrl(url){
+    return fetch(url,{mode:'cors'}).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.blob();
+    }).then(function(b){
+      if(b.type&&b.type.indexOf('image/')!==0)
+        throw new Error('not a picture');
+      return readAsDataURL(b);
+    });
+  }
+  /* one picture: hold the bytes (off) or live at its address (on) */
+  function picSetLink(a,on){
+    if(!a||a.k!=='image') return Promise.resolve(false);
+    var addr=picAddr(a);
+    if(!addr) return Promise.resolve(false);
+    if(on){
+      if(picState(a)==='link') return Promise.resolve(true);
+      a.src=addr;delete a.psrc;
+      if(a.okey){try{idbDel(a.okey);}catch(e){}delete a.okey;}
+      markDirty();refresh();imgPaneRefresh();
+      toast('Link only \u2014 missing when '+midElide(addr,40)
+        +' is offline',9000);
+      return Promise.resolve(true);
+    }
+    if(picState(a)!=='link') return Promise.resolve(true);
+    var si=cur,ai=(pres.slides[cur].annots||[]).indexOf(a);
+    return refreshImagesReport([{si:si,ai:ai,a:a}],true).then(function(r){
+      var ok=!!(r&&r.ok);
+      toast(ok?'Kept in the deck \u2014 it remembers '+midElide(addr,40)
+        :('Could not read '+midElide(addr,40)+' \u2014 still a link'),6000);
+      imgPaneRefresh();
+      return ok;
+    });
+  }
+  function placeFromAddress(addr){
+    var isUrl=/^https?:\/\//i.test(addr);
+    if(isUrl){
+      /* read and kept, with the address beside it; only a site that
+         refuses the read leaves a link, and that is reported */
+      toast('Reading '+midElide(addr,40)+'\u2026');
+      fetchDataUrl(addr).then(function(full){
+        return shrinkDataUrl(full).then(function(small){
+          placeImage(small,0,null,full!==small?full:null);
+          var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot];
+          /* the address lands after placeImage selected the picture,
+             so the Object tab is re-judged with it */
+          if(a&&a.k==='image'){a.psrc=addr;markDirty();showFmt();}
+          toast('Kept in the deck, and it remembers '+midElide(addr,40));
+          imgPaneRefresh();
+        });
+      }).catch(function(){
+        placeImage(addr,0);
+        toast('Placed as a link to '+midElide(addr,40),9000);
+      });
+      return;
+    }
+    if(!picCanEmbed()){
+      toast('Choose the file with Objects \u203a Image',7000);
+      placeImage(addr,0);
+      return;
+    }
+    toast('Reading '+addr+'\u2026');
+    APP.api('/api/readimage',{path:addr}).then(function(r){
+      if(!r||!r.src) throw new Error('no picture came back');
+      return shrinkDataUrl(r.src).then(function(small){
+        placeImage(small,0,null,r.src!==small?r.src:null);
+        /* the address rides on the annotation, so the row can show it
+           and Refresh can go back to it */
+        var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot];
+        if(a&&a.k==='image'){
+          a.psrc=addr;
+          if(r.path) a.ppath=r.path;
+          if(r.name) a.fname=r.name;
+          markDirty();showFmt();   /* the tab sees the address */
+        }
+        toast('Kept in the deck, and it remembers '+(r.name||addr));
+        imgPaneRefresh();
+      });
+    }).catch(function(e){
+      toast('Could not read that: '+((e&&e.message)||e),7000);
+    });
+  }
+  /* `full` is the original bytes when `src` is a shrunken copy of them.
+     All three routes that insert a picture (the file picker, the <input>
+     fallback and paste) go through here, so the original is kept aside
+     in one place. */
+  function placeImage(src,ar,link,full){
+    var s=pres.slides[cur]; if(!s) return;
+    var l=stage.querySelector('.annot-layer');
+    var lr=l?l.getBoundingClientRect():null;
+    /* Into a frame, when one asked for this picture: an object frame
+       waiting on a source is filled in place and keeps its rect, rather
+       than the picture landing centred at a size of its own. objInto is
+       cleared by takeObjInto either way. */
+    var into=takeObjInto();
+    if(into){
+      /* a slot for a picture keeps the picture's shape inside it (a
+         background fills it); a plain frame is filled as it is */
+      var want=into.want;delete into.want;
+      var slotRect=want?{k:'cell',want:want,x:into.x,y:into.y,w:into.w,
+        h:into.h}:null;
+      into.k='image';into.src=src;delete into.ref;
+      if(slotRect&&ar>0){
+        var pgi=pageOf(s);
+        into.h=into.w*(pgi.mm[0]/pgi.mm[1])*ar;
+        slotFit(into,slotRect,s);
+      }
+      if(link&&link.key){into.fkey=link.key;into.fname=link.name||'';}
+      /* a picture from the project's files remembers which */
+      if(link&&link.pf){into.pf=link.pf;delete into.fkey;delete into.okey;}
+      if(link&&link.kp){into.kp=link.kp;into.fname=link.name||'';}
+      /* the label given before it was placed comes with it */
+      if(link&&link.pf&&typeof refPfLabelTake==='function') refPfLabelTake(into);
+      if(full&&full!==src) keepOriginal(into,full);
+      markDirty();
+      setTool('select');
+      if(l){renderAnnots(l,s);
+        selectAnnot(l,(s.annots||[]).indexOf(into));}
+      return;
+    }
+    var w=40,h=32;
+    if(ar&&lr&&lr.height){h=w*(lr.width/lr.height)*ar;}
+    h=Math.max(8,Math.min(86,h));
+    s.annots=s.annots||[];
+    var img={k:'image',x:Math.max(2,50-w/2),
+      y:Math.max(2,50-h/2),w:w,h:h,src:src};
+    /* the link, when the browser gave us a real handle to keep */
+    if(link&&link.key){img.fkey=link.key;img.fname=link.name||'';}
+    if(link&&link.pf) img.pf=link.pf;
+    if(link&&link.kp){img.kp=link.kp;img.fname=link.name||'';}
+    /* the label given before it was placed comes with it */
+    if(link&&link.pf&&typeof refPfLabelTake==='function') refPfLabelTake(img);
+    s.annots.push(img);
+    /* only when it really is bigger: otherwise the display copy is the
+       original and a second copy of it would be pure waste */
+    if(full&&full!==src) keepOriginal(img,full);
+    markDirty();
+    setTool('select');
+    if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
+    picSmallNew(img);
+  }
+  /* ---- The frames pane ----
+     A flip book is a little deck inside a slide, so its frames are listed
+     and reordered like the slide strip: one row each, with move,
+     duplicate and remove buttons, and a click to go to it. */
+  var flipPaneIdx=-1,flipDrag=-1; /* pane item, and page being dragged */
+  /* the selected items as indexes, the same rule fmtApply follows: the
+     whole multi-selection when there is one, else the primary. Tying six
+     labels to one figure has to be one gesture, not six. */
+  function selIdxs(){
+    var m=selSet.filter(function(i){return typeof i==='number';});
+    if(m.length) return m;
+    return (typeof selAnnot==='number')?[selAnnot]:[];
+  }
+  function flipPaneItem(){
+    var s=pres.slides[cur];
+    var a=s&&(s.annots||[])[flipPaneIdx];
+    return (a&&a.k==='flip')?a:null;
+  }
+  /* the name a frame goes by: yours, else the card's own title, else its
+     number. A bound caption has to be able to say which figure it belongs
+     to, and "Frame 3" is no help when there are nine of them. */
+  function frameLabel(f,i){
+    if(!f) return 'Frame '+(i+1);
+    if(f.label) return f.label;
+    if(f.own) return 'Page '+(i+1)+' \u2014 its own object';
+    if(f.ref){
+      var it=resolveRef(f.ref);
+      if(it&&it.title) return it.title;
+      return 'Figure '+(i+1)+' (notebook closed)';
+    }
+    return 'Picture '+(i+1);
+  }
+  function showFlipPane(on,idx){
+    var p=$('#flippane'); if(!p) return;
+    if(on){
+      if(typeof idx==='number') flipPaneIdx=idx;
+      /* paneShow un-hides before renderFlipPane runs: it bails on a
+         hidden pane (it is called from showFmt on every canvas click
+         and must not rebuild a list nobody is looking at) */
+      paneShow('flippane');
+      renderFlipPane();
+    } else paneHide('flippane');
+  }
+  function renderFlipPane(){
+    var p=$('#flippane'); if(!p||p.hidden) return;
+    var list=$('#flippane-list'),ttl=$('#flippane-t');
+    var a=flipPaneItem();
+    if(!a){
+      if(ttl) ttl.textContent='Flip book';
+      if(list) list.innerHTML='<div class="selpane-empty">Select a flip '
+        +'book on the slide to see its figures.</div>';
+      var tie0=$('#fp-tie'); if(tie0) tie0.hidden=true;
+      var op0=$('#fp-opt'); if(op0) op0.hidden=true;
+      return;
+    }
+    var fr=flipFrames(a);
+    if(ttl) ttl.textContent='Flip book — '+fr.length+' figure'
+      +(fr.length===1?'':'s');
+    /* how it steps is this book's own property, so the chooser follows
+       the pane's item rather than showing the last thing you picked */
+    var op=$('#fp-opt'); if(op) op.hidden=false;
+    var nav=$('#fp-nav'); if(nav) nav.value=a.fbtn?'btn':'';
+    list.innerHTML='';
+    if(!fr.length){
+      list.innerHTML='<div class="selpane-empty">No figures yet. '
+        +'“+ Figures” lets you click several notebook cards in a row.'
+        +'</div>';
+    }
+    fr.forEach(function(f,i){
+      var row=document.createElement('div');
+      row.className='fp-row'+(i===(a.at||0)?' current':'')
+        +(f&&f.own?' own':'');
+      row.draggable=true;
+      row.dataset.frame=String(i);
+      var n=document.createElement('span');
+      n.className='fp-n';n.textContent=(i+1);
+      if(f&&f.own) n.title='This page is its own object on the slide';
+      row.appendChild(n);
+      var t=document.createElement('input');
+      t.className='fp-t';t.type='text';
+      t.value=f.label||'';
+      t.placeholder=frameLabel(f,i);
+      t.title='What to call this figure — bound captions name it';
+      t.addEventListener('keydown',function(e){e.stopPropagation();});
+      /* committed on blur, not per keystroke: renaming rebuilds this
+         list, and rebuilding it under the caret loses focus */
+      t.addEventListener('blur',function(){
+        var v=t.value.trim();
+        if(v) f.label=v; else delete f.label;
+        markDirty();renderFlipPane();});
+      row.appendChild(t);
+      var ctr=document.createElement('span');ctr.className='fp-ctr';
+      /* out of the book as its own object, and back in */
+      var ownRow=(f&&f.own)
+        ?[bic('link')+' Put back',function(){flipRelink(a,i);},
+          'Put the picture back in the book\u2019s box, as an ordinary '
+          +'page','fp-own']
+        :[bic('width')+' Resize page',function(){flipUnlink(a,i);},
+          'Take this page out as an ordinary object \u2014 drag its width '
+          +'and height independently. It still shows with '
+          +'this page','fp-own'];
+      [ownRow,
+       ['\u2191',function(){flipMove(i,-1);},'Move this figure earlier'],
+       ['↓',function(){flipMove(i,1);},'Move this figure later'],
+       [bic('exit'),function(){flipDrop(i);},'Remove this figure']]
+        .forEach(function(pr){
+          var b=document.createElement('button');
+          b.className='film-mini'+(pr[3]?' '+pr[3]:'');
+          b.innerHTML=pr[0];b.title=pr[2];
+          b.setAttribute('aria-label',pr[2]);
+          b.addEventListener('click',function(ev){
+            ev.stopPropagation();pr[1]();});
+          ctr.appendChild(b);
+        });
+      row.appendChild(ctr);
+      row.addEventListener('click',function(){
+        a.at=i;markDirty(true);renderSlide();renderFlipPane();});
+      row.addEventListener('dragstart',function(e){
+        if(e.target&&e.target.closest&&e.target.closest('input,button')){
+          e.preventDefault();return;
+        }
+        flipDrag=i;row.classList.add('dragging');
+        if(e.dataTransfer){e.dataTransfer.effectAllowed='move';
+          e.dataTransfer.setData('text/plain',String(i));}
+      });
+      row.addEventListener('dragover',function(e){
+        if(flipDrag<0) return;
+        e.preventDefault();
+        var r=row.getBoundingClientRect(),after=e.clientY>(r.top+r.bottom)/2;
+        row.classList.toggle('drop-before',!after);
+        row.classList.toggle('drop-after',after);
+      });
+      row.addEventListener('dragleave',function(){
+        row.classList.remove('drop-before','drop-after');});
+      row.addEventListener('drop',function(e){
+        if(flipDrag<0) return;
+        e.preventDefault();e.stopPropagation();
+        var r=row.getBoundingClientRect(),slot=i
+          +(e.clientY>(r.top+r.bottom)/2?1:0),from=flipDrag;
+        flipDrag=-1;flipMoveTo(from,slot);
+      });
+      row.addEventListener('dragend',function(){
+        flipDrag=-1;
+        $$('.fp-row',list).forEach(function(x){
+          x.classList.remove('dragging','drop-before','drop-after');});
+      });
+      list.appendChild(row);
+    });
+    renderTiePanel(a);
+  }
+  /* moving a frame must carry its bindings with it, or captions tied to
+     figure 4 silently start belonging to whatever slid into slot 4 */
+  function flipRemap(a,map){
+    var s=pres.slides[cur];
+    (s.annots||[]).forEach(function(x){
+      if(!x||x.fb!==a.fid) return;
+      var to=map[x.fbf||0];
+      if(to==null) delete x.fb, delete x.fbf, delete x.fbm;
+      else x.fbf=to;
+    });
+  }
+  function flipMove(i,d){
+    var a=flipPaneItem(); if(!a) return;
+    var fr=flipFrames(a).slice(),j=i+d;
+    if(j<0||j>=fr.length) return;
+    var t=fr[i];fr[i]=fr[j];fr[j]=t;
+    a.frames=fr;
+    var map={};fr.forEach(function(_,k){map[k]=k;});
+    map[i]=j;map[j]=i;
+    flipRemap(a,map);
+    if((a.at||0)===i) a.at=j; else if((a.at||0)===j) a.at=i;
+    markDirty();renderSlide();renderFlipPane();
+  }
+  /* A drop names an insertion slot, including the two ends. Tags carry
+     each old index through the reorder so every page binding follows the
+     page rather than silently attaching itself to its former position. */
+  function flipMoveTo(from,slot){
+    var a=flipPaneItem(); if(!a) return;
+    var tagged=flipFrames(a).map(function(f,i){return {f:f,old:i};});
+    if(from<0||from>=tagged.length) return;
+    var take=tagged.splice(from,1)[0];
+    if(slot>from) slot--;
+    slot=Math.max(0,Math.min(tagged.length,slot));
+    tagged.splice(slot,0,take);
+    if(slot===from) return;
+    var map={};tagged.forEach(function(o,i){map[o.old]=i;});
+    a.frames=tagged.map(function(o){return o.f;});
+    flipRemap(a,map);a.at=map[a.at||0];
+    markDirty();renderSlide();renderFlipPane();
+  }
+  function flipDrop(i){
+    var a=flipPaneItem(); if(!a) return;
+    var fr=flipFrames(a).slice();
+    if(i<0||i>=fr.length) return;
+    fr.splice(i,1);
+    a.frames=fr;
+    /* a caption tied to the frame that just went loses its binding rather
+       than pointing at a stranger — and it stays visible, because an item
+       that silently disappears forever is the worst thing here */
+    var map={};
+    for(var k=0;k<=fr.length;k++) map[k]=(k<i)?k:(k===i?null:k-1);
+    flipRemap(a,map);
+    a.at=Math.max(0,Math.min(fr.length-1,a.at||0));
+    markDirty();renderSlide();renderFlipPane();
+  }
+  /* ---- A page as its own object ----
+     A book's pages share one box. A page that needs its own place is
+     taken out of the box and tied to it: the picture (or notebook
+     figure) becomes an ordinary object on the slide, shown with this page
+     only (a.fb/a.fbf, the tie captions use). The page stays in the book
+     as a blank leaf ({own:1}), so the book's click stops, numbering and
+     other ties are unchanged. "Put back" reverses it. */
+  function flipOwnObj(s,a,i){
+    var hit=null;
+    ((s&&s.annots)||[]).forEach(function(x){
+      if(hit||!x||!a.fid||x.fb!==a.fid||(x.fbf|0)!==i) return;
+      if(x.k==='image'||x.k==='cell') hit=x;
+    });
+    return hit;
+  }
+  function flipUnlink(a,i){
+    var s=pres.slides[cur]; if(!s||!a) return null;
+    var fr=flipFrames(a).slice(),f=fr[i];
+    if(!f||f.own) return null;
+    if(!a.fid) a.fid=flipId();
+    var o={x:a.x,y:a.y,w:a.w||40,h:a.h||32,fb:a.fid,fbf:i,fbm:'only'};
+    if(f.src){o.k='image';o.src=f.src;if(f.okey) o.okey=f.okey;}
+    else if(f.ref){
+      o.k='cell';o.ref=f.ref;
+      if(f.part) o.part=f.part;
+      if(f.nbpath) o.nbpath=f.nbpath;
+      if(f.lockver) o.lockver=deep(f.lockver);
+      if(a.ts) o.ts=a.ts;
+    } else return null;
+    if(a.op!=null) o.op=a.op;
+    if(a.rot) o.rot=a.rot;
+    var leaf={own:1};
+    if(f.label) leaf.label=f.label;
+    fr[i]=leaf;a.frames=fr;a.at=i;
+    s.annots=s.annots||[];
+    s.annots.push(o);
+    var idx=s.annots.length-1;
+    markDirty();
+    /* the picture's own shape: the frame was letterboxed into the
+       book's box, so the object takes the box the picture filled */
+    if(o.k==='image') fitObjToPicture(o,s);
+    renderSlide();renderFlipPane();
+    var l=stage.querySelector('.annot-layer');
+    if(l) selectAnnot(l,idx);
+    return idx;
+  }
+  function fitObjToPicture(o,s){
+    if(!o||!o.src) return;
+    var im=new Image();
+    im.onload=function(){
+      var nw=im.naturalWidth,nh=im.naturalHeight;
+      if(!nw||!nh||(s.annots||[]).indexOf(o)<0) return;
+      var pg=pageOf(),pw=pg.mm[0],ph=pg.mm[1];
+      var bw=o.w*pw/100,bh=o.h*ph/100,ar=nw/nh;   /* the box, in mm */
+      var fw=bw,fh=bh;
+      if(bw/bh>ar) fw=bh*ar; else fh=bw/ar;
+      o.x=Math.round((o.x+(bw-fw)/2/pw*100)*100)/100;
+      o.y=Math.round((o.y+(bh-fh)/2/ph*100)*100)/100;
+      o.w=Math.round(fw/pw*100*100)/100;
+      o.h=Math.round(fh/ph*100*100)/100;
+      markDirty(true);renderSlide();
+    };
+    im.src=o.src;
+  }
+  function flipRelink(a,i){
+    var s=pres.slides[cur]; if(!s||!a) return false;
+    var fr=flipFrames(a).slice(),f=fr[i];
+    if(!f||!f.own) return false;
+    var o=flipOwnObj(s,a,i);
+    if(!o){toast('Its object is no longer on this slide');return false;}
+    var back={};
+    if(o.k==='image'){back.src=o.src;if(o.okey) back.okey=o.okey;}
+    else {
+      back.ref=o.ref;
+      if(o.part) back.part=o.part;
+      if(o.nbpath) back.nbpath=o.nbpath;
+      if(o.lockver) back.lockver=deep(o.lockver);
+    }
+    if(f.label) back.label=f.label;
+    fr[i]=back;a.frames=fr;a.at=i;
+    var at=s.annots.indexOf(o);
+    if(at>=0){
+      var was=s.annots.slice(),ends=tiedEnds(s);
+      s.annots.splice(at,1);retieAfter(s,was,ends);
+    }
+    markDirty();renderSlide();renderFlipPane();
+    var l=stage.querySelector('.annot-layer');
+    var bi=s.annots.indexOf(a);
+    if(l&&bi>=0) selectAnnot(l,bi);
+    return true;
+  }
+  /* ---- Tying an item to a figure ----
+     Lives in the frames pane because it needs the frame list to be
+     visible. Acts on the whole selection, so several labels can be tied
+     to one figure at once. */
+  function tieSel(a,frame,mode){
+    var s=pres.slides[cur],hits=selIdxs();
+    var n=0;
+    hits.forEach(function(i){
+      var x=(s.annots||[])[i];
+      if(!x||x.k==='flip') return;    /* a flip book cannot bind to itself */
+      if(frame==null){delete x.fb;delete x.fbf;delete x.fbm;}
+      else {x.fb=a.fid;x.fbf=frame;x.fbm=mode||'only';}
+      n++;
+    });
+    if(n){markDirty();renderSlide();renderFlipPane();}
+    return n;
+  }
+  function renderTiePanel(a){
+    var host=$('#fp-tie'); if(!host) return;
+    var s=pres.slides[cur],hits=selIdxs().filter(function(i){
+      var x=(s.annots||[])[i];return x&&x.k!=='flip';});
+    host.innerHTML='';
+    if(!flipFrames(a).length){
+      host.hidden=true;
+      return;
+    }
+    /* When nothing is selected the pane says what it is for, so the tie
+       can be found. */
+    if(!hits.length){
+      host.hidden=false;
+      var hint=document.createElement('div');
+      hint.className='fp-tielab';
+      hint.textContent='Select any text or object on the slide to tie it '
+        +'to one of these figures — it can show with that figure only, '
+        +'from it onwards, or up to it.';
+      host.appendChild(hint);
+      return;
+    }
+    host.hidden=false;
+    var lab=document.createElement('div');
+    lab.className='fp-tielab';
+    lab.textContent=hits.length===1
+      ?('Tie “'+annotLabel((s.annots||[])[hits[0]]).slice(0,28)+'” to')
+      :('Tie these '+hits.length+' items to');
+    host.appendChild(lab);
+    var cur0=(s.annots||[])[hits[0]]||{};
+    var sel=document.createElement('select');
+    sel.className='fp-tiesel';
+    var o0=document.createElement('option');
+    o0.value='';o0.textContent='(not tied — always shown)';
+    sel.appendChild(o0);
+    flipFrames(a).forEach(function(f,i){
+      var o=document.createElement('option');
+      o.value=String(i);o.textContent=(i+1)+'. '+frameLabel(f,i);
+      sel.appendChild(o);
+    });
+    sel.value=(cur0.fb===a.fid&&cur0.fbf!=null)?String(cur0.fbf):'';
+    host.appendChild(sel);
+    var mode=document.createElement('select');
+    mode.className='fp-tiesel';
+    FLIP_MODES.forEach(function(m){
+      var o=document.createElement('option');
+      o.value=m[0];o.textContent=m[1];
+      mode.appendChild(o);
+    });
+    mode.value=cur0.fbm||'only';
+    mode.disabled=sel.value==='';
+    host.appendChild(mode);
+    function commit(){
+      mode.disabled=sel.value==='';
+      tieSel(a,sel.value===''?null:+sel.value,mode.value);
+    }
+    sel.addEventListener('change',commit);
+    mode.addEventListener('change',commit);
+  }
+  /* ---- Flip book buttons ----
+     What can be done to a book's contents is shown as four buttons, not
+     a menu: Figures (a notebook route), Pictures, Pages, and the page
+     shown as its own object or back in the book. The pane keeps its own
+     two buttons. */
+  function flipSelIdx(){
+    var s=pres.slides[cur],idx=null;
+    selIdxs().forEach(function(i){
+      var x=(s&&s.annots||[])[i];
+      if(idx===null&&x&&x.k==='flip') idx=i;});
+    return idx;
+  }
+  (function(){
+    function door(id,fn){
+      var b=$(id);
+      if(b) b.addEventListener('click',function(e){
+        e.stopPropagation();
+        var idx=flipSelIdx();
+        if(idx===null) return;
+        fn(idx);
+      });
+    }
+    door('#fmt-figures',function(idx){startPick(idx,true);});
+    door('#fmt-flip-imgs',function(idx){
+      flipPaneIdx=idx;
+      var fi=$('#fp-img-file');
+      if(fi){fi.value='';fi.click();}
+    });
+    door('#fmt-flip-pages',function(idx){showFlipPane(true,idx);});
+    /* the page showing, as its own object (unlink this frame) */
+    door('#fmt-flip-own',function(idx){
+      var bk=(pres.slides[cur].annots||[])[idx];
+      var pgAt=bk?(bk.at||0):0,pgF=bk?flipFrames(bk)[pgAt]:null;
+      if(!pgF) return;
+      if(pgF.own) flipRelink(bk,pgAt); else flipUnlink(bk,pgAt);
+      showFmt();
+    });
+    var cl=$('#flippane-close');
+    if(cl) cl.addEventListener('click',function(){showFlipPane(false);});
+    var nav=$('#fp-nav');
+    if(nav) nav.addEventListener('change',function(){
+      var a=flipPaneItem(); if(!a) return;
+      if(nav.value==='btn') a.fbtn=1; else delete a.fbtn;
+      markDirty();renderSlide();renderFlipPane();
+    });
+    var ac=$('#fp-add-cells');
+    if(ac) ac.addEventListener('click',function(){
+      if(flipPaneItem()) startPick(flipPaneIdx,true);});
+    var ai=$('#fp-add-img'),fi=$('#fp-img-file');
+    if(ai&&fi) ai.addEventListener('click',function(){
+      if(!flipPaneItem()) return;
+      fi.value='';fi.click();});
+    /* several pictures at once, in the order the browser hands them over —
+       adding twelve frames one file dialog at a time is how a feature
+       goes unused */
+    if(fi) fi.addEventListener('change',function(){
+      var a=flipPaneItem(),files=this.files;
+      if(!a||!files||!files.length) return;
+      flipAddFiles(a,Array.prototype.slice.call(files));
+    });
+  })();
+  /* Files become pages. The file input and the paste handler
+     (30-format-bar.js) both land here, so a picture arrives in a flip
+     book the same way either way. `done2`, if given, is called with the
+     number of pages made once the last file has been read. */
+  function flipAddFiles(a,list,done2){
+    var got=[],done=0;
+    if(!a||!list||!list.length) return;
+    list.forEach(function(f,i){
+      var rd=new FileReader();
+      rd.onload=function(){
+        var probe=new Image();
+        probe.onload=function(){
+          var small=shrinkImage(probe,rd.result);
+          got[i]={src:small};
+          /* placeImage keeps the original aside, and so must this route.
+             A frame is not an annot, so it carries its own okey and
+             useOriginals walks frames. */
+          if(rd.result&&rd.result!==small)
+            keepOriginal(got[i],rd.result);
+          fin();};
+        probe.onerror=function(){got[i]={src:rd.result};fin();};
+        probe.src=rd.result;
+      };
+      rd.onerror=function(){got[i]=null;fin();};
+      rd.readAsDataURL(f);
+    });
+    function fin(){
+      if(++done<list.length) return;
+      a.frames=flipFrames(a).slice();
+      var n=0;
+      got.forEach(function(g){if(g){a.frames.push(g);n++;}});
+      a.at=a.frames.length-1;
+      /* One history entry for the whole batch */
+      markDirty();renderSlide();renderFlipPane();
+      if(done2) done2(n);
+    }
+  }
+  /* ---- What goes in an object frame ----
+     An empty frame is a hole of known size and position; this menu fills
+     it. Every row lands in that frame rather than placing something
+     centred on the slide. */
+  var objInto=-1;      /* the frame the next placeImage should fill */
+  function takeObjInto(){
+    var i=objInto; objInto=-1;
+    var s=pres.slides[cur];
+    var a=s&&(s.annots||[])[i];
+    return (a&&a.k==='cell'&&!a.ref)?a:null;
+  }
+  function openObjSrc(btn,idx){
+    var m=$('#obj-src-menu');
+    if(!m){
+      m=document.createElement('div');
+      /* vw-menu, or the rows tile: a bare .sh-menu is the shape
+         gallery's three-column grid, which is why every worded menu in
+         this file names the class that makes it a column */
+      m.className='sh-menu vw-menu obj-src-menu';m.id='obj-src-menu';
+      overlayHide(m);
+      ((typeof deckEl!=='undefined'&&deckEl)||document.body).appendChild(m);
+    }
+    m.innerHTML='';
+    menuHead(m,'put in this frame');
+    /* the icons are written out as literal bic() calls rather than
+       looked up from a key in the row: the icon contract test reads this
+       source, and artwork reached through a loop variable looks to it
+       like artwork nobody consumes */
+    var srcRows=[[bic('cellcard'),'A figure from a notebook',
+      'Any figure, table or note in an open notebook. This is what the '
+      +'frame always did; now it is one answer among several',
+      function(){
+        objInto=-1;
+        /* with no notebook open there is nothing to pick from, so asking
+           for a figure opens a notebook */
+        if(!(APP.order&&APP.order.length)){
+          var tb=$('#tab-open');
+          if(tb){toast('Open a notebook to pick a figure from');tb.click();
+            return;}
+        }
+        startPick(idx);}],
+     [bic('image'),'A picture from this computer',
+      'Choose an image file. Junoview keeps a link to the file where the '
+      +'browser allows it, so Refresh can re-read it later',
+      function(){objInto=idx;var b=$('#et-image'); if(b) b.click();}],
+     [bic('paste'),'A picture on the clipboard',
+      'Paste a screenshot or a copied image straight into this frame',
+      function(){objInto=idx;pasteObjImage();}],
+     [bic('link'),'A path or a link',
+      picCanEmbed()
+        ? 'A file on this computer or a web address. Either is READ and '
+          +'kept in the deck, and remembers where it came from so you '
+          +'can re-read it.'
+        : 'A web address. It is read and kept in the deck, and remembers '
+          +'where it came from so you can re-read it; a site that '
+          +'refuses the read leaves it as a link, and that is said.',
+      function(){
+        askText({title:'A picture by address',
+          label:picCanEmbed()?'A path on this computer, or a web address'
+            :'A web address',value:'',ok:'Place it',
+          placeholder:picCanEmbed()?'C:\\figures\\map.png or https://'
+            :'https://'},function(p){
+        if(!p||!p.trim()) return;
+        objInto=idx;placeFromAddress(p.trim());
+        });}]
+    ];
+    /* a slot made for a picture offers pictures first */
+    var fr=(pres.slides[cur]&&(pres.slides[cur].annots||[])[idx])||{};
+    if(fr.want&&fr.want!=='table'&&fr.want!=='chart') srcRows.push(srcRows.shift());
+    srcRows.forEach(function(r){
+      var b=document.createElement('button');
+      b.className='dbtn vw-opt';
+      b.title=r[2];
+      b.innerHTML=r[0]+' '+r[1];
+      b.addEventListener('click',function(e){
+        e.stopPropagation();overlayHide(m);r[3]();});
+      m.appendChild(b);
+    });
+    overlayShow(btn,m);
+    floatMenu(btn,m);
+  }
+  /* Ctrl+V already puts a clipboard image on the slide; this is the same
+     road with a destination. navigator.clipboard.read is the only way to
+     pull rather than wait for a paste event, and it is permissioned and
+     missing on some engines -- so it says what to do instead rather than
+     failing silently. */
+  function pasteObjImage(){
+    function giveUp(){
+      objInto=-1;
+      toast('Click the frame and press Ctrl+V');
+    }
+    if(!navigator.clipboard||!navigator.clipboard.read){giveUp();return;}
+    navigator.clipboard.read().then(function(items){
+      for(var i=0;i<items.length;i++){
+        var ts=items[i].types||[];
+        for(var j=0;j<ts.length;j++){
+          if(ts[j].indexOf('image/')===0)
+            return items[i].getType(ts[j]).then(function(b){
+              if(!pasteImageFile(b)) giveUp();});
+        }
+      }
+      giveUp();
+    }).catch(giveUp);
+  }
+  var etImage=$('#et-image'),imgFile=$('#img-file');
+  if(etImage&&imgFile) etImage.addEventListener('click',function(e){
+    /* a frame asked for a picture from this computer (openObjSrc): the
+       file picker, straight */
+    if(objInto>=0){imgPickComputer();return;}
+    /* From computer, From notebook, From web, From files: a small pop-up
+       under the button (45b-insert-picture.js) */
+    if(e) e.stopPropagation();
+    picSrcOpen(etImage);
+  });
+  /* a picture from this computer, kept in the presentation */
+  function imgPickComputer(){
+    if(!imgFile) return;
+    /* showOpenFilePicker returns a handle, which lets the picture be
+       re-read from disk later; the <input> only gives the bytes. It is
+       tried first, and the input is the fallback. */
+    if(!window.showOpenFilePicker){imgFile.value='';imgFile.click();return;}
+    window.showOpenFilePicker({multiple:false,types:[{
+      description:'Images',
+      accept:{'image/*':['.png','.jpg','.jpeg','.gif','.webp','.svg',
+        '.bmp','.avif']}}]})
+      .then(function(picks){
+        var h=picks&&picks[0]; if(!h) return;
+        var key=newFileKey();
+        return idbPut(key,h).catch(function(){return null;})
+          .then(function(){return h.getFile();})
+          .then(function(f){
+            return readAsDataURL(f).then(function(src){
+              var probe=new Image();
+              probe.onload=function(){
+                placeImage(shrinkImage(probe,src,IMG_VIEW_EDGE),
+                  (probe.naturalHeight||3)/(probe.naturalWidth||4),
+                  {key:key,name:h.name||f.name||''},src);};
+              probe.onerror=function(){
+                placeImage(src,0,{key:key,name:h.name||''});};
+              probe.src=src;
+            });
+          });
+      }).catch(function(){});
+  }
+  if(imgFile) imgFile.addEventListener('change',function(){
+    var f=this.files&&this.files[0]; if(!f) return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      var src=rd.result;
+      var probe=new Image();
+      probe.onload=function(){
+        placeImage(shrinkImage(probe,src,IMG_VIEW_EDGE),
+          (probe.naturalHeight||3)/(probe.naturalWidth||4),null,src);};
+      probe.onerror=function(){placeImage(src,0);};
+      probe.src=src;
+    };
+    rd.readAsDataURL(f);
+  });
+  /* the format bar scrolls horizontally (overflow), which would CLIP a normal
+     absolute dropdown — so the Crop / Animate menus float with position:fixed,
+     positioned under their button each time they open */
+  function floatMenu(btn,menu){
+    /* A previous tall open may have left an inline clamp behind. Measure
+       this opening from the menu's own CSS again. */
+    menu.style.maxHeight='';menu.style.overflowY='';
+    menu.style.position='fixed';
+    menu.style.zIndex='240';
+    menu.style.right='auto';menu.style.bottom='auto';
+    /* measure after it is positionable, and clamp on both axes: a tall
+       catalogue opened from low down, or a wide one opened from the
+       right-hand toolbar, would otherwise leave the screen */
+    var r=btn.getBoundingClientRect();
+    var mw=menu.offsetWidth||170;
+    /* the visible width: the body keeps a scrollbar gutter and clips what
+       passes it, so a wide menu near the right edge would lose its last
+       column */
+    var vw=Math.min(document.documentElement.clientWidth||window.innerWidth,
+      (document.body&&document.body.clientWidth)||Infinity);
+    menu.style.left=Math.max(8,Math.min(r.left,vw-mw-8))+'px';
+    var mh=menu.offsetHeight||0,below=window.innerHeight-r.bottom-12,
+      above=r.top-12;
+    /* Use the larger side for a menu too tall for either. The old rule
+       always flipped it above, where the app's tab strip covered its top. */
+    var down=below>=Math.min(mh,240)||below>=above;
+    var room=Math.max(120,down?below:above);
+    if(menu.scrollHeight>room){
+      menu.style.maxHeight=Math.floor(room)+'px';menu.style.overflowY='auto';
+      mh=menu.offsetHeight||room;
+    }
+    var top=down?r.bottom+4:Math.max(8,r.top-4-mh);
+    menu.style.top=top+'px';
+  }
+  /* ---- The overlay owner ----
+     At most one transient menu shows. Showing a second closes the first,
+     and hiding always resets the trigger's aria-expanded. The outside
+     click and Escape handlers live here once, installed by overlayBoot
+     from the boot sequence, never at eval. Inspector panes have their own
+     owner. */
+  /* Overlays nest. A menu opened from inside an open one (Background in
+     the folded Slide popover, a swatch in the Font window, the layout
+     grid in a folded Layout group) must not close its parent. The owner
+     keeps a stack: showing a menu closes everything that does not
+     contain it. An outside click closes, innermost first, every menu it
+     was outside of and stops at the first it was inside. Escape closes
+     only the innermost. `overlayNow` is the innermost open menu, for
+     guards that ask whether anything is open. */
+  var overlayStack=[];
+  var overlayNow=null;
+  function overlaySync(){
+    overlayNow=overlayStack.length?overlayStack[overlayStack.length-1]:null;
+  }
+  function overlayCloseOne(o){
+    o.menu.hidden=true;
+    if(o.btn&&o.btn.setAttribute) o.btn.setAttribute('aria-expanded','false');
+  }
+  function overlayClose(){                     /* the innermost */
+    if(!overlayStack.length) return;
+    overlayCloseOne(overlayStack.pop());
+    overlaySync();
+  }
+  function overlayCloseAll(){
+    while(overlayStack.length) overlayClose();
+  }
+  function overlayShow(btn,menu){
+    if(!menu) return;
+    var keep=[];
+    overlayStack.forEach(function(o){
+      if(o.menu===menu) return;                /* re-shown: pushed again */
+      var inside=o.menu.contains(menu)||(btn&&o.menu.contains(btn));
+      if(inside) keep.push(o); else overlayCloseOne(o);
+    });
+    overlayStack=keep;
+    menu.hidden=false;
+    if(btn&&btn.setAttribute) btn.setAttribute('aria-expanded','true');
+    overlayStack.push({btn:btn,menu:menu});
+    overlaySync();
+  }
+  function overlayHide(menu){
+    if(!menu) return;
+    var at=-1;
+    overlayStack.forEach(function(o,i){if(o.menu===menu) at=i;});
+    if(at<0){menu.hidden=true;return;}
+    /* closing a menu closes the ones opened from inside it */
+    overlayStack.splice(at).reverse().forEach(overlayCloseOne);
+    overlaySync();
+  }
+  /* A runtime-built menu: appended inside the editor's layer, shown
+     through the owner, floated under its button and removed when the
+     owner hides it. `overlayDrop` is what a row calls after a pick, so
+     the stack never holds a dead node. */
+  function overlayMount(btn,m){
+    ((typeof deckEl!=='undefined'&&deckEl)||document.body).appendChild(m);
+    m.hidden=true;
+    overlayShow(btn,m);
+    if(btn) floatMenu(btn,m);
+    new MutationObserver(function(){
+      if(m.hidden&&m.parentNode) m.remove();
+    }).observe(m,{attributes:true,attributeFilter:['hidden']});
+  }
+  function overlayDrop(m){
+    if(!m) return;
+    overlayHide(m);
+    if(m.parentNode) m.remove();
+  }
+  /* The menus a press at `t` is outside of, innermost first, stopping at
+     the first it is inside (or whose button it is). */
+  function overlayOutsideOf(t){
+    var out=[];
+    for(var i=overlayStack.length-1;i>=0;i--){
+      var o=overlayStack[i];
+      if(o.menu.contains(t)) break;
+      var b=o.btn;
+      if(b&&(t===b||(b.contains&&b.contains(t)))) break;
+      out.push(o);
+    }
+    return out;
+  }
+  /* closes those of the listed menus that are still open (the list may
+     have been taken when the press began) */
+  function overlayShut(list){
+    list.forEach(function(o){
+      var i=overlayStack.indexOf(o);
+      if(i>=0){overlayCloseOne(o);overlayStack.splice(i,1);}
+    });
+    overlaySync();
+  }
+  /* ---- Presses that stop their click ----
+     Every "a press outside closes it" handler (right-click menu, New
+     menu, a collection's menu, a figure's filter menu) hears the click on
+     the document. A button or surface that stops its click there would
+     leave every open menu open. So every trusted click is weighed in
+     capture as it begins, while its target is still in place, and the
+     open menus it is outside of are noted. If the click never reaches
+     the document, those menus are closed once it is done. A menu the
+     press itself opened is never one of them, and a press in #ask-dlg or
+     #color-pop (shown over a menu) counts as that menu's own.
+     Register a closer with pressOffAdd: open() returns the menu while it
+     is open, holds(t) says whether a press at t is the menu's own, and
+     close() closes it. */
+  var pressOffs;           /* (no initialiser: one is added at eval, by 55) */
+  var pressNow=null;
+  function pressOffAdd(open,holds,close){
+    (pressOffs=pressOffs||[]).push({open:open,holds:holds,close:close});
+  }
+  function pressOffDel(close){
+    if(pressOffs) pressOffs=pressOffs.filter(function(x){return x.close!==close;});
+  }
+  function pressBoot(){
+    document.addEventListener('click',function(e){
+      var t=e.target;
+      if(!e.isTrusted||!t||t.nodeType!==1) return;
+      if(t.closest&&t.closest('#ask-dlg,#color-pop')) return;
+      var shut=overlayStack.length?overlayOutsideOf(t):[],offs=[];
+      (pressOffs||[]).forEach(function(x){
+        try{
+          var m=x.open();
+          if(m&&!x.holds(t)) offs.push({x:x,m:m});
+        }catch(err){}
+      });
+      if(!shut.length&&!offs.length) return;
+      var p={e:e,heard:false,shut:shut,offs:offs};
+      pressNow=p;
+      setTimeout(function(){pressLate(p);},0);
+    },true);
+  }
+  function pressLate(p){
+    if(pressNow===p) pressNow=null;
+    if(p.heard) return;
+    if(p.shut.length) overlayShut(p.shut);
+    p.offs.forEach(function(o){
+      if(pressOffs&&pressOffs.indexOf(o.x)>=0&&o.x.open()===o.m) o.x.close();
+    });
+  }
+  function overlayBoot(){
+    /* A browser moves focus on mousedown, before a button's click handler
+       can act. Keep the live text caret while using any ribbon or menu
+       button; inputs and keyboard focus still work normally. */
+    document.addEventListener('mousedown',function(e){
+      if(!activeTextEditable()||!e.target||!e.target.closest) return;
+      var b=e.target.closest('button');
+      if(b&&(b.closest('.rbn-tabs')||b.closest('.edit-tools.ribbon')
+          ||b.closest('.sh-menu'))) e.preventDefault();
+    },true);
+    document.addEventListener('click',function(e){
+      if(pressNow&&pressNow.e===e) pressNow.heard=true;
+      if(!overlayStack.length) return;
+      /* A click whose target is no longer in the document was inside. A
+         control whose handler re-renders its surface, or closes it and
+         opens another, is detached by the time the click bubbles here, so
+         `contains` says "outside" and the new surface would be closed.
+         Nothing outside an overlay is detached by its own click, so a
+         detached target belongs to the overlay. */
+      if(e.target&&e.target.nodeType===1&&!document.contains(e.target)) return;
+      overlayShut(overlayOutsideOf(e.target));
+    });
+    pressBoot();
+    /* Capture, and stopped there. An open menu is the innermost state, so
+       Escape closes it and does nothing else; otherwise the ladder in
+       55-sections-and-strip.js (drop the tool, drop the selection, leave
+       the editor) would fire on the same key. The gallery and the notes
+       editor do the same. */
+    document.addEventListener('keydown',function(e){
+      if(e.key!=='Escape'||!overlayStack.length) return;
+      e.preventDefault();e.stopPropagation();
+      var b=overlayNow&&overlayNow.btn;
+      overlayClose();
+      /* except while text is being edited: focus leaving the box closes
+         the menu and takes the highlighted text with it */
+      if(cpRunBack()||activeTextEditable()) return;
+      /* keyboard dismissal returns focus to the trigger */
+      if(b&&b.focus) b.focus();
+    },true);
+  }
+  /* ---- A sheet closes on a press outside it ----
+     The work views are sheets over a dimmed editor, and the dimmed part
+     is each sheet's transparent ::before, so a press there targets the
+     sheet itself from outside its box. That press closes the sheet
+     (through its own Close) and goes no further. A press inside the box,
+     or while no sheet is open, is not handled here. */
+  var SHEETS='.deck-history,.deck-design,.deck-review,.deck-notesed,'
+    +'.img-ov,.vfull,.sh-menu.lay-ideas';
+  function sheetOutside(e){
+    var t=e.target;
+    if(!t||t.nodeType!==1||!t.matches||!t.matches(SHEETS)) return null;
+    var r=t.getBoundingClientRect();
+    if(e.clientX>=r.left&&e.clientX<=r.right
+        &&e.clientY>=r.top&&e.clientY<=r.bottom) return null;
+    return t;
+  }
+  function sheetClose(sh){
+    var x=sh.querySelector('[id$="-close"],[id$="-done"]')
+      ||[].slice.call(sh.querySelectorAll('button')).filter(function(b){
+        return /^\s*(Close|Done)\b/.test(b.textContent||'');})[0];
+    if(x) x.click();
+    else if(sh.classList.contains('lay-ideas')&&typeof overlayHide==='function')
+      overlayHide(sh);
+    else sh.hidden=true;
+  }
+  /* Where the press began. A drag that starts in the sheet and is
+     released over the shade clicks the sheet itself, which would read as
+     a press outside. Kept from pointerdown, because a swallowed
+     pointerdown is followed by no mousedown or mouseup, though the click
+     still comes. */
+  var sheetDown=null;
+  function sheetBoot(){
+    ['pointerdown','mousedown','mouseup'].forEach(function(k){
+      document.addEventListener(k,function(e){
+        var sh=sheetOutside(e);
+        if(k!=='mouseup') sheetDown=sh;
+        if(!sh||!sheetDown) return;
+        e.preventDefault();e.stopPropagation();
+      },true);
+    });
+    document.addEventListener('click',function(e){
+      var sh=sheetOutside(e),down=sheetDown;
+      sheetDown=null;
+      if(!sh||sh!==down) return;
+      e.preventDefault();e.stopPropagation();
+      sheetClose(sh);
+    },true);
+  }
+  /* Open/close for the worded dropdowns below and the drawn ones (line
+     style, weight, ends, route): registration with the overlay owner,
+     which makes every wired menu exclusive and keeps aria-expanded
+     correct. */
+  function wireMenuToggle(wrapId,btnId,menuId){
+    var wrap=$('#'+wrapId),btn=$('#'+btnId),menu=$('#'+menuId);
+    if(!wrap||!btn||!menu) return null;
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(menu.hidden){overlayShow(btn,menu);floatMenu(btn,menu);}
+      else overlayHide(menu);
+    });
+    return {wrap:wrap,btn:btn,menu:menu};
+  }
+  /* `keep` leaves the menu open after a pick (the Shadow menu, whose
+     options sit under its presets); only what was opened from inside the
+     menu (the shadow colour's picker) closes. */
+  function wireFloatDropdown(wrapId,btnId,menuId,opts,attr,onPick,iconFn,keep){
+    var wrap=$('#'+wrapId),btn=$('#'+btnId),menu=$('#'+menuId);
+    if(!wrap||!btn||!menu) return;
+    opts.forEach(function(p){
+      var o=document.createElement('button');
+      o.className='sh-opt';o.setAttribute('data-'+attr,p[0]);o.title=p[1];
+      if(iconFn){
+        var ic=iconFn(p[0]); if(ic) o.appendChild(ic);
+        var lbl=document.createElement('span');
+        lbl.className='sh-opt-t';lbl.textContent=p[1];o.appendChild(lbl);
+      } else o.textContent=p[1];
+      o.addEventListener('click',function(e){
+        e.stopPropagation();onPick(p[0]);
+        if(keep){
+          while(overlayNow&&overlayNow.menu!==menu
+                &&overlayStack.some(function(s){return s.menu===menu;}))
+            overlayClose();
+          return;
+        }
+        overlayHide(menu);   /* through the overlay owner */
+      });
+      menu.appendChild(o);
+    });
+    wireMenuToggle(wrapId,btnId,menuId);
+  }
+  /* ---- crop-to-shape dropdown (images + notebook cells) ---- */
+  /* ---- Drag-to-trim ----
+     Rectangle with no insets is the uncropped state, so picking it from
+     the menu would do nothing. Trim mode shows four edge handles on the
+     selected frame instead; dragging writes a.crop insets live, and Esc
+     or reselecting leaves the mode. ---- */
+  var cropMode=false;
+  function setCropMode(on){
+    on=!!on;
+    if(on&&!cropMode) cropBegin();
+    var ended=!on&&cropMode;
+    cropMode=on;
+    if(ended) cropFinish();
+    var l=stage.querySelector('.annot-layer');
+    if(l&&pres.slides[cur]){renderAnnots(l,pres.slides[cur]);paintSel(l);}
+    if(on) toast('Drag the edge handles to trim. Esc to finish.');
+  }
+  /* the ways OUT that are not setCropMode -- selecting something else,
+     arming a tool -- end the trim the same way; they re-render anyway */
+  function cropModeOff(){
+    if(!cropMode) return;
+    cropMode=false;cropFinish();
+  }
+  /* ---- A finished crop is the frame ----
+     A picture's trim is edited on the whole picture (cropBegin puts the
+     frame back round all of it, with insets over the hidden part). When
+     the trim ends, the frame becomes the part kept and the picture wears
+     that part as its window (a.win, as a zoom callout does; it exports as
+     PowerPoint's srcRect). A shape crop rides along inside the new frame.
+     A drawn outline (a.crop.path) is in the box's own coordinates and is
+     unchanged. */
+  var cropOn=null;
+  function cropBegin(){
+    cropOn=null;
+    var s=pres.slides[cur],i=selAnnot;
+    var a=(typeof i==='number'&&s&&s.annots)?s.annots[i]:null;
+    if(!a||a.k!=='image') return;
+    var l=stage.querySelector('.annot-layer');
+    var im=l&&l.querySelector('.an-item[data-idx="'+i+'"] .an-imgel');
+    var lr=l?l.getBoundingClientRect():null;
+    cropOn={s:s,a:a,orig:deep(a),
+      nat:(im&&im.naturalWidth&&im.naturalHeight)
+        ?[im.naturalWidth,im.naturalHeight]:null,
+      ar:(lr&&lr.width&&lr.height)?lr.width/lr.height:0};
+    cropUnbake(a);
+    cropOn.trim=JSON.stringify(a.crop||null);
+  }
+  function cropFinish(){
+    var c=cropOn; cropOn=null;
+    if(!c||!c.s.annots||c.s.annots.indexOf(c.a)<0) return;
+    var a=c.a;
+    /* nothing trimmed: put back exactly what was there, so looking at
+       the handles and leaving costs no rounding and no undo entry */
+    if(JSON.stringify(a.crop||null)===c.trim){
+      Object.keys(a).forEach(function(k){delete a[k];});
+      Object.keys(c.orig).forEach(function(k){a[k]=c.orig[k];});
+      return;
+    }
+    if(cropBake(a,c.nat,c.ar)) markDirty();
+  }
+  function cropRound(v){return Math.round(v*1e4)/1e4;}
+  /* the window back into a whole-picture frame with insets over it */
+  function cropUnbake(a){
+    var wn=a&&a.win;
+    if(!a||a.k!=='image'||!wn||!(wn.w>0&&wn.h>0)) return false;
+    if(a.crop&&a.crop.path) return false;
+    var aw=a.w||30,ah=a.h||24,p=anchorPos(a,aw,ah);
+    var fw=aw*100/wn.w,fh=ah*100/wn.h;
+    var fx=p.x-fw*(wn.x||0)/100,fy=p.y-fh*(wn.y||0)/100;
+    var c={},e={t:wn.y||0,l:wn.x||0,
+      r:100-(wn.x||0)-wn.w,b:100-(wn.y||0)-wn.h};
+    Object.keys(e).forEach(function(k){if(e[k]>0.01) c[k]=cropRound(e[k]);});
+    if(a.crop&&a.crop.shape) c.shape=a.crop.shape;
+    delete a.win;
+    a.w=cropRound(fw);a.h=cropRound(fh);anchorSet(a,fx,fy,a.w,a.h);
+    if(Object.keys(c).length) a.crop=c; else delete a.crop;
+    return true;
+  }
+  /* ...and the trimmed frame into the part kept, wearing it as a window.
+     A cropped picture is drawn object-fit:cover in its box, so the
+     window is measured off the picture as cover lays it there. `ar` is
+     the page's width over its height, for the box's true shape. */
+  function cropBake(a,nat,ar){
+    if(!a||a.k!=='image'||!a.crop||a.crop.path||a.win||!nat||!ar) return false;
+    var c=a.crop,t=+c.t||0,r=+c.r||0,b=+c.b||0,l=+c.l||0;
+    if(!(t||r||b||l)||t+b>=100||l+r>=100) return false;
+    var aw=a.w||30,ah=a.h||24;
+    var W=aw/100*ar,H=ah/100;
+    var sc=Math.max(W/nat[0],H/nat[1]),PW=nat[0]*sc,PH=nat[1]*sc;
+    var ox=(W-PW)/2,oy=(H-PH)/2;
+    var vx=l/100*W,vy=t/100*H,vw=(100-l-r)/100*W,vh=(100-t-b)/100*H;
+    a.win={x:cropRound((vx-ox)/PW*100),y:cropRound((vy-oy)/PH*100),
+      w:cropRound(vw/PW*100),h:cropRound(vh/PH*100)};
+    var p=anchorPos(a,aw,ah);
+    var nw=cropRound(aw*(100-l-r)/100),nh=cropRound(ah*(100-t-b)/100);
+    a.w=nw;a.h=nh;anchorSet(a,p.x+aw*l/100,p.y+ah*t/100,nw,nh);
+    if(c.shape) a.crop={shape:c.shape}; else delete a.crop;
+    return true;
+  }
+  /* ---- Making pictures smaller ----
+     Three options:
+       Cropped-away parts go: the visible part becomes the picture, and
+         the box shows what it showed before (an outline crop is kept).
+       Resolution fits the size shown: at most twice the pixels the box
+         covers on a slide 1920 pixels wide (a page in millimetres, or a
+         poster, is measured at 200 pixels an inch).
+       WebP: 90% quality, or exact.
+     A picture changes only where the result is smaller. Its original
+     stays in this browser for exports and Undo (keepOriginal), cropped
+     the same way where the crop goes. One undo step covers the
+     presentation on screen. Pictures tied to a project file (`pf`), SVG
+     and GIF are left as they are. Available in File size (this
+     presentation or the whole project) and on the picture's right-click;
+     File size can also shrink each new picture as it is added (off by
+     default). */
+  var PIC_SMALL_REF=1920;
+  function picSmallLoad(src){
+    return new Promise(function(res){
+      var im=new Image();
+      im.onload=function(){res(im);};
+      im.onerror=function(){res(null);};
+      im.src=src;
+    });
+  }
+  /* can this picture be made smaller here at all? */
+  function picSmallable(a){
+    return !!(a&&a.k==='image'&&!a.pf&&typeof a.src==='string'
+      &&/^data:image\/(png|jpe?g|webp|bmp);base64,/i.test(a.src));
+  }
+  /* the canvas's encoding of a picture: WebP where asked and the browser
+     writes it, else the picture's own kind */
+  function picSmallEncode(cv,src,how){
+    var out='';
+    if(how==='near'||how==='exact'){
+      try{out=cv.toDataURL('image/webp',how==='exact'?1:0.9);}catch(e){out='';}
+      if(out.indexOf('data:image/webp')!==0) out='';
+    }
+    if(!out){
+      try{out=/^data:image\/png/i.test(src)?cv.toDataURL('image/png')
+        /* a WebP stays WebP: as a JPEG it would lose its transparent
+           parts */
+        :/^data:image\/webp/i.test(src)?cv.toDataURL('image/webp',1)
+        :cv.toDataURL('image/jpeg',0.92);}catch(e){out='';}
+    }
+    return out;
+  }
+  /* What one picture would become. `pg` is its slide's page, `o` the
+     choices {crop, fit, webp: 'near'|'exact'|'keep'}. Returns null (left
+     as it is), or {src, before, after, bake (the crop as a window, and
+     the box it then has), reg (the part kept, as fractions of the
+     picture)}. */
+  function picSmallOne(a,o,pg){
+    if(!(o.cut?picCuttable(a):picSmallable(a))) return Promise.resolve(null);
+    var src=a.src;
+    return picSmallLoad(src).then(function(img){
+      if(!img) return null;
+      var nw=img.naturalWidth,nh=img.naturalHeight;
+      if(!nw||!nh) return null;
+      var ar=pg.mm[0]/pg.mm[1],bake=null,win=a.win||null;
+      var cut=o.crop&&!(a.crop&&a.crop.path);
+      if(cut&&!win&&a.crop){
+        bake=JSON.parse(JSON.stringify(a));
+        if(cropBake(bake,[nw,nh],ar)) win=bake.win; else bake=null;
+      }
+      if(!cut) win=null;
+      if(o.cut&&!win) return null;
+      var reg={x:0,y:0,w:1,h:1};
+      if(win) reg={x:Math.max(0,(+win.x||0)/100),y:Math.max(0,(+win.y||0)/100),
+        w:Math.min(1,(+win.w||100)/100),h:Math.min(1,(+win.h||100)/100)};
+      reg.w=Math.min(reg.w,1-reg.x);reg.h=Math.min(reg.h,1-reg.y);
+      var rw=nw*reg.w,rh=nh*reg.h;
+      if(rw<1||rh<1) return null;
+      var tw=rw,th=rh;
+      if(o.fit){
+        var box=bake||a;
+        /* a slide is 1920 pixels wide; a page meant for paper (A4, a
+           poster) is its millimetres at 200 pixels an inch */
+        var refW=/^(16x9|4x3)$/.test(pg.id||'')?PIC_SMALL_REF
+          :Math.max(PIC_SMALL_REF,pg.mm[0]/25.4*200);
+        var refH=refW/ar;
+        var k=Math.min(1,Math.max(((box.w||30)/100*refW*2)/rw,
+          ((box.h||24)/100*refH*2)/rh));
+        tw=rw*k;th=rh*k;
+      }
+      tw=Math.max(1,Math.round(tw));th=Math.max(1,Math.round(th));
+      var same=!win&&tw===nw&&th===nh&&o.webp==='keep';
+      if(same) return null;
+      var cv=document.createElement('canvas');
+      cv.width=tw;cv.height=th;
+      var cx=cv.getContext('2d');
+      if(!cx) return null;
+      cx.imageSmoothingQuality='high';
+      cx.drawImage(img,nw*reg.x,nh*reg.y,rw,rh,0,0,tw,th);
+      var out=picSmallEncode(cv,src,o.webp);
+      if(!out||(!o.cut&&out.length>=src.length)) return null;
+      return {src:out,before:src.length,after:out.length,
+        bake:win?(bake||true):null,reg:reg};
+    });
+  }
+  /* the original kept for exports and Undo, its key on the picture at
+     once -- a presentation not on screen is written before the store
+     answers. A key whose bytes never arrived reads as the picture itself
+     (originalOf) */
+  function picSmallKeep(a,data){
+    var k=okeyNew();
+    a.okey=k;
+    if(typeof data==='string') idbPut(k,data).catch(function(){});
+    return k;
+  }
+  /* the change put on the picture; `r` from picSmallOne. The original kept
+     for exports is the part kept, at the original's own resolution */
+  function picSmallPut(a,r){
+    var old=a.src,had=a.okey;
+    if(r.bake){
+      if(r.bake!==true){
+        ['x','y','w','h','crop','anchor','ax','ay'].forEach(function(k){
+          if(r.bake[k]===undefined) delete a[k]; else a[k]=r.bake[k];});
+      }
+      delete a.win;
+      if(a.crop&&a.crop.shape) a.crop={shape:a.crop.shape};
+      else delete a.crop;
+    }
+    a.src=r.src;
+    if(!r.bake){
+      if(!had) picSmallKeep(a,old);
+      return;
+    }
+    /* the original, cut the same way, so an export shows what the box shows */
+    var k=picSmallKeep(a,null);
+    (had?idbGet(had).catch(function(){return null;}):Promise.resolve(old))
+      .then(function(full){
+        if(typeof full!=='string') return;
+        return picSmallLoad(full).then(function(img){
+          if(!img) return;
+          var nw=img.naturalWidth,nh=img.naturalHeight,g=r.reg;
+          var cv=document.createElement('canvas');
+          cv.width=Math.max(1,Math.round(nw*g.w));
+          cv.height=Math.max(1,Math.round(nh*g.h));
+          var cx=cv.getContext('2d');
+          if(!cx) return;
+          cx.drawImage(img,nw*g.x,nh*g.y,nw*g.w,nh*g.h,0,0,cv.width,cv.height);
+          var keep=/^data:image\/png/i.test(full)?cv.toDataURL('image/png')
+            :cv.toDataURL('image/jpeg',0.95);
+          if(keep) return idbPut(k,keep);
+        });
+      }).catch(function(){});
+  }
+  /* every picture of a presentation, in one order: [{a, s}] */
+  function picSmallList(d){
+    var out=[];
+    (d&&d.slides||[]).forEach(function(s){
+      projEachImage({slides:[s]},function(a){out.push({a:a,s:s});});
+    });
+    return out;
+  }
+  /* Work out, then ask, then do. `scope` is 'sel' (the selected
+     pictures), 'deck' or 'project'. */
+  var picSmallBusy=false;
+  function picSmallAsk(scope){
+    if(picSmallBusy){toast('Already working out a saving');return;}
+    var bn=(typeof projPicProject==='function')?projPicProject():'';
+    var opts=[['deck','The pictures of “'+(pres.name||'presentation')+'”']];
+    var sel=selIdxs().filter(function(i){
+      var a=(pres.slides[cur].annots||[])[i];return a&&a.k==='image';});
+    if(sel.length) opts.unshift(['sel',sel.length===1?'The selected picture'
+      :'The '+sel.length+' selected pictures']);
+    if(bn) opts.push(['project','The pictures of every presentation of the '
+      +'project “'+bn+'”']);
+    if(!opts.some(function(x){return x[0]===scope;})) scope=opts[0][0];
+    var last=picSmallPrefs();
+    askText({title:'Make pictures smaller',
+      what:'Each picture is changed only where the result is smaller. The '
+        +'original of each picture stays in this browser, for exports and '
+        +'for Undo.',
+      rows:[
+        {k:'scope',type:'select',label:'Which pictures',options:opts,value:scope},
+        {k:'crop',type:'check',label:'Delete the cropped-away parts',
+          value:last.crop!==false,
+          note:'The part of the picture the crop shows becomes the picture.'},
+        {k:'fit',type:'check',label:'Fit the resolution to the size shown',
+          value:last.fit!==false,
+          note:'No more than twice the pixels the picture’s box covers on a '
+            +'slide 1920 pixels wide: a long plot by the plot’s own box.'},
+        {k:'webp',type:'select',label:'Store as',value:last.webp||'near',
+          options:[['near','WebP, 90% quality (smallest)'],
+            ['exact','WebP, exact'],['keep','The kind each picture is now']]}],
+      ok:'Work out the saving',okIc:'image'},function(v){
+      if(!v||typeof v!=='object') return;
+      picSmallPrefsSet({crop:!!v.crop,fit:!!v.fit,webp:v.webp});
+      picSmallRun(v.scope,{crop:!!v.crop,fit:!!v.fit,webp:v.webp||'near'},sel,bn);
+    });
+  }
+  var PIC_SMALL_KEY='junoview:pictures-smaller';
+  function picSmallPrefs(){
+    var o=null;
+    try{o=JSON.parse(lsGet(PIC_SMALL_KEY)||'null');}catch(e){o=null;}
+    return (o&&typeof o==='object')?o:{};
+  }
+  function picSmallPrefsSet(o){lsSet(PIC_SMALL_KEY,JSON.stringify(o),true);}
+  /* the presentations of a run: [{name, d, here}] */
+  function picSmallDecks(scope,bn){
+    if(scope!=='project'||!bn) return [{name:pres.name,d:pres,here:true}];
+    return folderFlat(bn).map(function(m){return m.deck;}).filter(Boolean)
+      .map(function(nm){
+        var here=!!(pres&&pres.name===nm);
+        return {name:nm,d:here?pres:projDeckOf(nm),here:here};
+      }).filter(function(x){return x.d&&x.d.slides;});
+  }
+  function picSmallRun(scope,o,sel,bn){
+    var decks=picSmallDecks(scope,bn),jobs=[];
+    decks.forEach(function(x){
+      var list=picSmallList(x.d);
+      list.forEach(function(it,i){
+        if(scope==='sel'&&x.here){
+          var ai=(pres.slides[cur].annots||[]).indexOf(it.a);
+          if(it.s!==pres.slides[cur]||sel.indexOf(ai)<0) return;
+        }
+        jobs.push({deck:x,i:i,a:it.a,s:it.s});
+      });
+    });
+    var skipped=0;
+    jobs=jobs.filter(function(j){
+      if(picSmallable(j.a)) return true;
+      if(j.a.pf) skipped++;
+      return false;
+    });
+    if(!jobs.length){
+      toast('No picture to make smaller'+(skipped?(': '+skipped+' picture'
+        +(skipped===1?' is a file':'s are files')+' of the project, left as '
+        +(skipped===1?'that file is':'those files are')):''),7000);
+      return;
+    }
+    picSmallBusy=true;
+    var done=0,found=[];
+    toast('Working out the saving: 0 of '+jobs.length+' pictures',60000);
+    jobs.reduce(function(p,j){
+      return p.then(function(){
+        var pg=withDeck(j.deck.d,function(){return pageOf(j.s);});
+        return picSmallOne(j.a,o,pg).then(function(r){
+          done++;
+          if(r){r.pg=pg;found.push({j:j,r:r});}
+          if(done%3===0||done===jobs.length)
+            toast('Working out the saving: '+done+' of '+jobs.length
+              +' pictures',60000);
+        });
+      }).then(function(){return new Promise(function(res){setTimeout(res,0);});});
+    },Promise.resolve()).then(function(){
+      picSmallBusy=false;
+      if(!found.length){
+        toast('No picture would be smaller: each is as small as these '
+          +'choices make it',7000);
+        return;
+      }
+      var before=0,after=0;
+      found.forEach(function(f){before+=f.r.before;after+=f.r.after;});
+      askYes({title:'Make '+found.length+' picture'+(found.length===1?'':'s')
+        +' smaller?',
+        what:'The '+found.length+' picture'+(found.length===1?'':'s')+' go'
+          +(found.length===1?'es':'')+' from '+partFmtBytes(before)+' to '
+          +partFmtBytes(after)+' in the presentation'
+          +(decks.length>1?'s':'')+(skipped?('; '+skipped+' picture'
+          +(skipped===1?' is a file':'s are files')+' of the project, left '
+          +'as '+(skipped===1?'that file is':'those files are')):'')+'.',
+        ok:'Make the pictures smaller',okIc:'image',cancel:'Not now'},
+        function(y){
+        if(y!==true) return;
+        picSmallApply(found,decks);
+        toast(found.length+' picture'+(found.length===1?'':'s')+' made '
+          +'smaller: '+partFmtBytes(before)+' → '+partFmtBytes(after)
+          +' — Ctrl+Z undoes',8000);
+      });
+    },function(){picSmallBusy=false;});
+  }
+  /* each result put on its picture: the presentation on screen in one
+     undo step; another presentation through its own copy, the picture
+     found again by its place in the order and its very characters */
+  function picSmallApply(found,decks){
+    var byDeck={};
+    found.forEach(function(f){
+      (byDeck[f.j.deck.name]=byDeck[f.j.deck.name]||[]).push(f);});
+    decks.forEach(function(x){
+      var fs=byDeck[x.name];
+      if(!fs) return;
+      if(x.here){
+        histSettle();
+        fs.forEach(function(f){
+          if(f.j.a.src.length===f.r.before) picSmallPut(f.j.a,f.r);});
+        markDirty();renderSlide();
+        if(typeof imgPaneRefresh==='function') imgPaneRefresh();
+        return;
+      }
+      closedDeckEdit(x.name,function(d){
+        var list=picSmallList(d),k=0;
+        fs.forEach(function(f){
+          var it=list[f.j.i];
+          if(it&&it.a.src&&it.a.src.length===f.r.before
+             &&it.a.src===f.j.a.src){picSmallPut(it.a,f.r);k++;}
+        });
+        return k>0;
+      });
+      if(typeof folderOweDeck==='function') folderOweDeck(x.name);
+    });
+  }
+  /* ---- Delete the cropped regions ----
+     The Crop menu action: what the crop hides is removed from the
+     picture whatever the result weighs, and the picture keeps its kind
+     and resolution. A picture that is a project file becomes the
+     presentation's own copy; the file and its other uses stay whole. */
+  function picCuttable(a){
+    return !!(a&&a.k==='image'&&typeof a.src==='string'
+      &&/^data:image\/(png|jpe?g|webp|bmp);base64,/i.test(a.src));
+  }
+  /* does a crop hide part of this picture? (a drawn outline or a shape
+     alone has no straight edge to cut to) */
+  function picCropHides(a){
+    if(!a||a.k!=='image'||(a.crop&&a.crop.path)) return false;
+    var c=a.crop||{},w=a.win;
+    return !!(+c.t||+c.r||+c.b||+c.l
+      ||(w&&(+w.x>0.01||+w.y>0.01||+w.w<99.99||+w.h<99.99)));
+  }
+  function picCropCutDeck(){
+    return picSmallList(pres).filter(function(it){
+      return picCropHides(it.a)&&picCuttable(it.a);});
+  }
+  function picCropCutSel(){
+    var s=pres.slides[cur],an=(s&&s.annots)||[];
+    return selIdxs().map(function(i){return {a:an[i],s:s};})
+      .filter(function(it){return picCropHides(it.a)&&picCuttable(it.a);});
+  }
+  function picCropDelete(every){
+    if(picSmallBusy){toast('Already working out a saving');return;}
+    if(cropMode) setCropMode(false);   /* the trim is the window first */
+    var list=every?picCropCutDeck():picCropCutSel();
+    if(!list.length){
+      toast(every?'No picture in this presentation has a cropped region'
+        :'The selected picture has no cropped region');
+      return;
+    }
+    picSmallBusy=true;
+    var found=[];
+    list.reduce(function(p,it){
+      return p.then(function(){
+        return picSmallOne(it.a,{cut:1,crop:true,webp:'keep'},pageOf(it.s))
+          .then(function(r){if(r) found.push({a:it.a,r:r});});
+      });
+    },Promise.resolve()).then(function(){
+      picSmallBusy=false;
+      if(!found.length){toast('No cropped region could be deleted');return;}
+      var n=found.length,before=0,after=0;
+      found.forEach(function(f){before+=f.r.before;after+=f.r.after;});
+      var pics=n===1?'1 picture':n+' pictures';
+      function go(){
+        histSettle();
+        found.forEach(function(f){
+          if(f.a.src.length!==f.r.before) return;
+          picSmallPut(f.a,f.r);
+          delete f.a.pf;
+        });
+        markDirty();renderSlide();showFmt();
+        if(typeof imgPaneRefresh==='function') imgPaneRefresh();
+        toast('Cropped regions deleted from '+pics+': '
+          +partFmtBytes(before)+' \u2192 '+partFmtBytes(after)
+          +' \u2014 Ctrl+Z undoes',8000);
+      }
+      if(!every){go();return;}
+      askYes({title:'Delete the cropped regions of '+pics+'?',
+        what:'What the crop hides is taken out of '+(n===1?'the picture'
+          :'each picture')+', and the slides look the same. The '+pics
+          +' go'+(n===1?'es':'')+' from '+partFmtBytes(before)+' to '
+          +partFmtBytes(after)+'.',
+        ok:'Delete the cropped regions',okIc:'trash',cancel:'Not now'},
+        function(y){if(y===true) go();});
+    },function(){picSmallBusy=false;});
+  }
+  /* A new picture made smaller as it is added (File size's switch, off by
+     default): resolution fitted to its box and WebP at 90%, never its
+     crop, which a new picture does not have yet. */
+  function picSmallNew(a){
+    if(typeof fszSmallNew!=='function'||!fszSmallNew()||!picSmallable(a))
+      return;
+    var pg=pageOf();
+    picSmallOne(a,{crop:false,fit:true,webp:'near'},pg).then(function(r){
+      if(!r||a.src.length!==r.before) return;
+      picSmallPut(a,r);
+      markDirty(true);
+      if(!deckEl.hidden) renderSlide();
+    });
+  }
+  /* ---- Free crop: draw the outline ----
+     A lasso over the selected picture. Points are collected in percent
+     of the item's own box, as all geometry in this format is, so a drawn
+     crop survives a resize, a page-size change and an export without
+     conversion.
+
+     It runs on an overlay over the annot layer rather than through the
+     canvas mousedown handler, which already deals with selection,
+     marquee, resize, rotate, group entry and eight tools. Points are
+     thinned by a fixed minimum spacing, which is enough at clip-path
+     sizes. */
+  var freeArm=null;
+  function armFreeCrop(){
+    var s=pres.slides[cur];
+    var idx=(typeof selAnnot==='number')?selAnnot:null;
+    var a=(idx!=null)&&(s&&s.annots||[])[idx];
+    if(!a||(a.k!=='image'&&a.k!=='cell')){
+      toast('Select a picture or a figure first');
+      return;
+    }
+    var layer=stage.querySelector('.annot-layer');
+    var host=layer&&layer.querySelector('.an-item[data-idx="'+idx+'"]');
+    if(!layer||!host){toast('Select a picture or a figure first');return;}
+    if(freeArm) endFreeCrop(false);
+    var ov=document.createElement('div');
+    ov.className='crop-lasso';
+    var svg=document.createElementNS(SVGNS,'svg');
+    svg.setAttribute('class','cl-ink');
+    svg.setAttribute('preserveAspectRatio','none');
+    svg.setAttribute('viewBox','0 0 100 100');
+    var path=document.createElementNS(SVGNS,'polygon');
+    path.setAttribute('class','cl-poly');
+    svg.appendChild(path);ov.appendChild(svg);
+    var hint=document.createElement('div');
+    hint.className='cl-hint';
+    hint.textContent='Drag around what you want to keep \u2014 Esc to '
+      +'stop';
+    ov.appendChild(hint);
+    layer.appendChild(ov);
+    freeArm={idx:idx,ov:ov,poly:path,pts:[],host:host,layer:layer};
+    var box=host.getBoundingClientRect();
+    function at(ev){
+      return [((ev.clientX-box.left)/(box.width||1))*100,
+              ((ev.clientY-box.top)/(box.height||1))*100];
+    }
+    function push(p){
+      var pts=freeArm.pts,last=pts[pts.length-1];
+      if(last&&Math.abs(last[0]-p[0])<1.2&&Math.abs(last[1]-p[1])<1.2)
+        return;
+      pts.push([Math.max(-5,Math.min(105,p[0])),
+                Math.max(-5,Math.min(105,p[1]))]);
+      freeArm.poly.setAttribute('points',pts.map(function(q){
+        return q[0].toFixed(2)+','+q[1].toFixed(2);}).join(' '));
+    }
+    ov.addEventListener('pointerdown',function(ev){
+      ev.preventDefault();ev.stopPropagation();
+      box=host.getBoundingClientRect();
+      freeArm.pts=[];freeArm.drawing=1;
+      try{ov.setPointerCapture(ev.pointerId);}catch(e){}
+      push(at(ev));
+    });
+    ov.addEventListener('pointermove',function(ev){
+      if(!freeArm||!freeArm.drawing) return;
+      ev.preventDefault();push(at(ev));
+    });
+    ov.addEventListener('pointerup',function(ev){
+      if(!freeArm||!freeArm.drawing) return;
+      ev.preventDefault();ev.stopPropagation();
+      freeArm.drawing=0;
+      endFreeCrop(true);
+    });
+    toast('Drag around the part of the picture you want to keep');
+  }
+  function endFreeCrop(commit){
+    if(!freeArm) return;
+    var f=freeArm; freeArm=null;
+    if(f.ov&&f.ov.parentNode) f.ov.parentNode.removeChild(f.ov);
+    if(!commit) return;
+    if(f.pts.length<3){
+      toast('That outline was too small to crop with \u2014 nothing '
+        +'changed');
+      return;
+    }
+    var s=pres.slides[cur],a=(s&&s.annots||[])[f.idx];
+    if(!a) return;
+    a.crop=a.crop||{};
+    a.crop.path=f.pts.map(function(p){
+      return [Math.round(p[0]*100)/100,Math.round(p[1]*100)/100];});
+    markDirty();
+    var l=stage.querySelector('.annot-layer');
+    if(l){renderAnnots(l,s);selectAnnot(l,f.idx);}
+    toast('Cropped to shape');
+  }
+  /* ---- Zoom callout ----
+     Drag a box on the picture and three grouped things appear: an
+     outline where you dragged, a second picture wearing that box as its
+     window (a.win) to show the part enlarged, and a line between them.
+     The callout arrives with a Grow, on a build of its own. It uses an
+     overlay like free crop. */
+  var zcArm=null;
+  function armZoomCall(){
+    var s=pres.slides[cur];
+    var idx=(typeof selAnnot==='number')?selAnnot:null;
+    var a=(idx!=null)&&(s&&s.annots||[])[idx];
+    if(!a||a.k!=='image'||!a.src){toast('Select a picture first');return;}
+    var layer=stage.querySelector('.annot-layer');
+    var host=layer&&layer.querySelector('.an-item[data-idx="'+idx+'"]');
+    if(!layer||!host){toast('Select a picture first');return;}
+    if(zcArm) endZoomCall(false);
+    var ov=document.createElement('div');
+    ov.className='crop-lasso';
+    var box=document.createElement('div');box.className='zc-box';
+    box.hidden=true;ov.appendChild(box);
+    var hint=document.createElement('div');
+    hint.className='cl-hint';
+    hint.textContent='Drag a box over the part to enlarge \u2014 Esc to '
+      +'stop';
+    ov.appendChild(hint);
+    layer.appendChild(ov);
+    zcArm={idx:idx,ov:ov,box:box,host:host,layer:layer,p0:null,p1:null};
+    var hr=host.getBoundingClientRect();
+    function at(ev){
+      return [Math.max(0,Math.min(100,((ev.clientX-hr.left)/(hr.width||1))*100)),
+              Math.max(0,Math.min(100,((ev.clientY-hr.top)/(hr.height||1))*100))];
+    }
+    function paint(){
+      var r=zcRegion(); if(!r){box.hidden=true;return;}
+      var lr=layer.getBoundingClientRect();
+      box.hidden=false;
+      box.style.left=((hr.left-lr.left+r.x/100*hr.width)/lr.width*100)+'%';
+      box.style.top=((hr.top-lr.top+r.y/100*hr.height)/lr.height*100)+'%';
+      box.style.width=(r.w/100*hr.width/lr.width*100)+'%';
+      box.style.height=(r.h/100*hr.height/lr.height*100)+'%';
+    }
+    ov.addEventListener('mousedown',function(ev){
+      ev.preventDefault();ev.stopPropagation();
+      zcArm.p0=at(ev);zcArm.p1=zcArm.p0;paint();
+    });
+    ov.addEventListener('mousemove',function(ev){
+      if(!zcArm||!zcArm.p0) return;
+      zcArm.p1=at(ev);paint();
+    });
+    ov.addEventListener('mouseup',function(ev){
+      ev.preventDefault();ev.stopPropagation();
+      if(!zcArm||!zcArm.p0) return;
+      zcArm.p1=at(ev);endZoomCall(true);
+    });
+    document.addEventListener('keydown',zcKey,true);
+  }
+  function zcRegion(){
+    if(!zcArm||!zcArm.p0||!zcArm.p1) return null;
+    var x=Math.min(zcArm.p0[0],zcArm.p1[0]),y=Math.min(zcArm.p0[1],zcArm.p1[1]);
+    var w=Math.abs(zcArm.p1[0]-zcArm.p0[0]),h=Math.abs(zcArm.p1[1]-zcArm.p0[1]);
+    return {x:x,y:y,w:w,h:h};
+  }
+  function zcKey(e){
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endZoomCall(false);}
+  }
+  function endZoomCall(commit){
+    if(!zcArm) return;
+    var z=zcArm; zcArm=null;
+    document.removeEventListener('keydown',zcKey,true);
+    if(z.ov&&z.ov.parentNode) z.ov.parentNode.removeChild(z.ov);
+    if(!commit) return;
+    var r=zcRegionOf(z);
+    if(!r||r.w<3||r.h<3){
+      toast('That box was too small to enlarge \u2014 nothing changed');
+      return;
+    }
+    makeZoomCallout(z.idx,r);
+  }
+  function zcRegionOf(z){
+    var x=Math.min(z.p0[0],z.p1[0]),y=Math.min(z.p0[1],z.p1[1]);
+    return {x:Math.round(x*10)/10,y:Math.round(y*10)/10,
+      w:Math.round(Math.abs(z.p1[0]-z.p0[0])*10)/10,
+      h:Math.round(Math.abs(z.p1[1]-z.p0[1])*10)/10};
+  }
+  function makeZoomCallout(idx,win){
+    var s=pres.slides[cur],a=s&&s.annots&&s.annots[idx];
+    if(!a) return;
+    var page=pageOf(),pw=page.mm[0],ph=page.mm[1];
+    var ax=a.x||0,ay=a.y||0,aw=a.w||30,ah=a.h||24;
+    /* the window's shape in millimetres, so the callout's box has the
+       same shape and the picture is not stretched into it */
+    var wmm=aw/100*pw*win.w/100,hmm=ah/100*ph*win.h/100;
+    var wc=Math.max(12,Math.min(34,aw*0.6));
+    var hc=(wc/100*pw*(hmm/wmm))/ph*100;
+    if(hc>60){hc=60;wc=(hc/100*ph*(wmm/hmm))/pw*100;}
+    var gap=2,x,y,side;
+    if(ax+aw+gap+wc<=100){x=ax+aw+gap;side='right';}
+    else if(ax-gap-wc>=0){x=ax-gap-wc;side='left';}
+    else {x=Math.max(0,Math.min(100-wc,ax));side='below';}
+    y=(side==='below')?Math.min(100-hc,ay+ah+gap)
+      :Math.max(0,Math.min(100-hc,ay+ah/2-hc/2));
+    var rx=ax+aw*win.x/100,ry=ay+ah*win.y/100,rw=aw*win.w/100,rh=ah*win.h/100;
+    var col='#39a9c0';
+    var outline={k:'rect',x:rx,y:ry,w:rw,h:rh,color:col};
+    outline.sw=SW_DEFAULT;
+    /* the box dragged is in percent of the frame; a cropped picture is
+       itself a window onto its source, so the callout's window is that
+       part of the part it already shows */
+    var sw0=a.win&&a.win.w>0&&a.win.h>0?a.win:null;
+    var cwin=sw0?{x:(sw0.x||0)+win.x*sw0.w/100,y:(sw0.y||0)+win.y*sw0.h/100,
+      w:win.w*sw0.w/100,h:win.h*sw0.h/100}:win;
+    var call={k:'image',x:x,y:y,w:wc,h:hc,src:picSrc(a,s),
+      win:{x:cwin.x,y:cwin.y,w:cwin.w,h:cwin.h},
+      anim:{type:'zoom',order:nextAnimOrder(s)}};
+    if(a.okey) call.okey=a.okey;
+    if(a.alt) call.alt=a.alt;
+    var line=(side==='right')
+      ?{k:'arrow',x1:rx+rw,y1:ry+rh/2,x2:x,y2:y+hc/2}
+      :(side==='left')
+      ?{k:'arrow',x1:rx,y1:ry+rh/2,x2:x+wc,y2:y+hc/2}
+      :{k:'arrow',x1:rx+rw/2,y1:ry+rh,x2:x+wc/2,y2:y};
+    line.nohead=1;line.color=col;line.sw=SW_DEFAULT;
+    var gid=nextGrp(s);
+    outline.grp=gid;line.grp=gid;call.grp=gid;
+    s.annots.push(outline);s.annots.push(line);s.annots.push(call);
+    markDirty();
+    var l=stage.querySelector('.annot-layer');
+    if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
+    if(typeof renderFilm==='function') renderFilm();
+    toast('Zoom callout added \u2014 it arrives with a Grow. Ctrl+Z '
+      +'undoes it');
+  }
+  /* ---- Pictures that zoom together ----
+     a.sync is a per-slide number, like a.grp: pictures with the same one
+     come up side by side when any of them is enlarged in the show. The
+     button links the selection, or unlinks it when it is already one
+     set. */
+  function syncIdxs(){
+    var s=pres.slides[cur];
+    return selIdxs().filter(function(i){
+      var a=(s&&s.annots||[])[i];
+      return a&&(a.k==='image'||a.k==='cell');});
+  }
+  function linkZoomSel(){
+    var s=pres.slides[cur],idxs=syncIdxs();
+    if(idxs.length<2){toast('Select two or more pictures first');return;}
+    var first=s.annots[idxs[0]].sync;
+    var same=first!=null&&idxs.every(function(i){
+      return s.annots[i].sync===first;});
+    if(same){
+      idxs.forEach(function(i){delete s.annots[i].sync;});
+      toast('These no longer zoom together');
+    } else {
+      var next=0;
+      (s.annots||[]).forEach(function(a){
+        if(a&&a.sync!=null&&a.sync>=next) next=a.sync+1;});
+      idxs.forEach(function(i){s.annots[i].sync=next;});
+      toast(idxs.length+' pictures zoom together');
+    }
+    markDirty();
+    var l=stage.querySelector('.annot-layer');
+    if(l){renderAnnots(l,s);paintSel(l);}
+    pictureSync();
+  }
+  function pictureSync(){
+    var b=$('#fmt-linkzoom'); if(!b) return;
+    var s=pres.slides[cur],idxs=syncIdxs();
+    b.disabled=idxs.length<2;
+    var first=idxs.length?s.annots[idxs[0]].sync:null;
+    var on=idxs.length>=2&&first!=null&&idxs.every(function(i){
+      return s.annots[i].sync===first;});
+    b.setAttribute('aria-pressed',on.toString());
+    b.title=on
+      ?'These zoom together. Press to unlink them'
+      :'Select two or more pictures: when one is enlarged in the show '
+        +'they all come up together, side by side';
+  }
+  /* how far one edge's trim may go: up to the opposite edge's trim, less
+     the sliver of picture that must remain */
+  var CROP_KEEP=4;
+  function cropRoom(a,side){
+    var opp={t:'b',b:'t',l:'r',r:'l'}[side];
+    var o=(a&&a.crop&&+a.crop[opp])||0;
+    return Math.max(0,100-o-CROP_KEEP);
+  }
+  function mkCropHandles(host,layer,s2,idx){
+    var a=s2.annots[idx]; if(!a) return;
+    /* the whole picture, faint, under the part being kept */
+    if(a.k==='image'&&a.src&&!a.win){
+      var gh=document.createElement('img');
+      gh.className='an-crop-ghost';gh.src=picSrc(a,s2);gh.alt='';gh.draggable=false;
+      gh.setAttribute('aria-hidden','true');
+      /* The ghost is fitted the way the picture is (contained in the
+         box, not covering it), so a picture of another shape than its box
+         gets a matching ghost. */
+      var real=host.querySelector('.an-imgel');
+      if(real){
+        var rcs=getComputedStyle(real);
+        gh.style.objectFit=rcs.objectFit;
+        gh.style.objectPosition=rcs.objectPosition;
+      }
+      host.insertBefore(gh,host.firstChild);
+    }
+    ['t','r','b','l'].forEach(function(side){
+      var h=document.createElement('div');
+      h.className='an-crop-h an-crop-'+side;
+      var c2=a.crop||{};
+      /* Each grip sits at the middle of the part kept: the side grips half
+         way down the kept part, the top and bottom grips half way across
+         it. A grip is redrawn on every move, so each follows the others'
+         trims. */
+      var cl=+c2.l||0,cr=+c2.r||0,ct=+c2.t||0,cb=+c2.b||0;
+      if(side==='t'||side==='b') h.style.left=(cl+(100-cl-cr)/2)+'%';
+      if(side==='l'||side==='r') h.style.top=(ct+(100-ct-cb)/2)+'%';
+      if(side==='t') h.style.top=ct+'%';
+      if(side==='b') h.style.bottom=cb+'%';
+      if(side==='l') h.style.left=cl+'%';
+      if(side==='r') h.style.right=cr+'%';
+      h.title='Trim the '+side+' edge';
+      h.addEventListener('pointerdown',function(ev){
+        ev.stopPropagation();ev.preventDefault();
+        /* the rect first: the shape-drop below re-renders and detaches
+           this host, and a detached rect is all zeros. clip-path does not
+           affect layout, so the captured rect stays valid for the drag. */
+        var r=host.getBoundingClientRect();
+        /* trimming is rectangular: cropCss ignores insets while a shape
+           crop is set, so starting a trim drops the shape */
+        if(a.crop&&a.crop.shape){delete a.crop.shape;
+          renderAnnots(layer,s2);paintSel(layer);}
+        function mv(e2){
+          var v;
+          if(side==='t') v=(e2.clientY-r.top)/r.height*100;
+          else if(side==='b') v=(r.bottom-e2.clientY)/r.height*100;
+          else if(side==='l') v=(e2.clientX-r.left)/r.width*100;
+          else v=(r.right-e2.clientX)/r.width*100;
+          /* A handle may go up to the opposite trim, leaving CROP_KEEP
+             percent of the picture. */
+          v=Math.max(0,Math.min(cropRoom(a,side),Math.round(v*10)/10));
+          a.crop=a.crop||{};
+          if(v) a.crop[side]=v; else delete a.crop[side];
+          renderAnnots(layer,s2);paintSel(layer);
+        }
+        function up(){
+          document.removeEventListener('pointermove',mv);
+          document.removeEventListener('pointerup',up);
+          if(a.crop&&!a.crop.shape&&!a.crop.t&&!a.crop.r
+            &&!a.crop.b&&!a.crop.l) delete a.crop;
+          markDirty();
+          renderAnnots(layer,s2);paintSel(layer);
+        }
+        document.addEventListener('pointermove',mv);
+        document.addEventListener('pointerup',up);
+      });
+      host.appendChild(h);
+    });
+  }
+  /* ...on the CARET, not on the button: the button is the trim now */
+  wireFloatDropdown('fmt-cropwrap','fmt-crop-caret','fmt-crop-menu',
+    CROP_SHAPES,'shape',function(shape){
+      fmtApply(function(a){
+        a.crop=a.crop||{};
+        if(shape==='rect'){
+          delete a.crop.shape;
+          if(!(a.crop.t||a.crop.r||a.crop.b||a.crop.l)) delete a.crop;
+        } else a.crop.shape=shape;
+      });
+    },cropIcon);
+  /* ---- Rectangular trim ----
+     Four steppers in the crop menu, live on the selection, over the
+     t/r/b/l inset percentages in the model. ---- */
+  (function(){
+    var menu=$('#fmt-crop-menu'),btn=$('#fmt-crop-caret');
+    if(!menu||!btn) return;
+    /* the button itself arms the trim; the menu has no row for it */
+    var cb=$('#fmt-crop');
+    if(cb) cb.addEventListener('click',function(e){
+      e.stopPropagation();
+      overlayHide(menu);
+      setCropMode(!cropMode);
+    });
+    /* Draw the outline by hand: the shape gallery's presets cannot follow
+       an irregular edge. */
+    var fc=document.createElement('button');fc.type='button';
+    fc.className='ci-trim';
+    fc.innerHTML=bic('pen')+' Draw the crop yourself';
+    fc.title='Drag around the part you want to keep. Everything outside '
+      +'the outline is hidden; the picture itself is untouched';
+    fc.addEventListener('click',function(e){
+      e.stopPropagation();
+      overlayHide(menu);
+      armFreeCrop();
+    });
+    menu.insertBefore(fc,menu.firstChild);
+    /* each part under its own heading, and each menu row the menu's own
+       width so the trim numbers and Reset stay inside the panel */
+    function head(t){
+      var h=document.createElement('div');h.className='hd-lab';
+      h.textContent=t;menu.appendChild(h);
+    }
+    head('Trim the edges (%)');
+    var row=document.createElement('div');row.className='crop-inset';
+    var SIDES=[['t','top'],['r','right'],['b','bottom'],['l','left']];
+    var inputs={};
+    SIDES.forEach(function(p){
+      var inp=document.createElement('input');
+      inp.type='number';inp.min='0';inp.max=String(100-CROP_KEEP);
+      inp.step='1';
+      inp.placeholder='0';
+      inp.title='Trim the '+p[1]+' edge (% of the frame)';
+      inp.addEventListener('click',function(e){e.stopPropagation();});
+      inp.addEventListener('input',function(){
+        var v0=Math.max(0,parseFloat(inp.value)||0);
+        fmtApply(function(a){
+          a.crop=a.crop||{};
+          var v=Math.min(v0,cropRoom(a,p[0]));
+          if(v) a.crop[p[0]]=v; else delete a.crop[p[0]];
+          if(!a.crop.shape&&!a.crop.t&&!a.crop.r&&!a.crop.b&&!a.crop.l)
+            delete a.crop;
+        },true);              /* live preview, no history */
+      });
+      /* the gesture's END (blur / spinner release) commits one entry */
+      inp.addEventListener('change',function(){
+        fmtApply(function(){});
+      });
+      var f=document.createElement('label');f.className='ci-field';
+      var fl=document.createElement('span');
+      fl.textContent=p[1].charAt(0).toUpperCase()+p[1].slice(1);
+      f.appendChild(fl);f.appendChild(inp);
+      inputs[p[0]]=inp;row.appendChild(f);
+    });
+    menu.appendChild(row);
+    function act(ic,words,title,fn){
+      var b=document.createElement('button');b.type='button';
+      b.className='dbtn vw-opt ci-act';b.innerHTML=bic(ic)+' '+words;
+      b.title=title;
+      b.addEventListener('click',function(e){e.stopPropagation();fn();});
+      return b;
+    }
+    /* Reset removes everything: trim, shape and drawn outline. The
+       picture itself is never altered, so nothing is lost. */
+    var rs=act('reset','Remove the crop','Show the whole picture again: '
+      +'the trim, the shape and any drawn outline all go',function(){
+      fmtApply(function(a){
+        /* a finished trim lives in the window, so Reset also puts the
+           window back to the whole picture */
+        if(a.k==='image') cropUnbake(a);
+        if(a.crop) delete a.crop;
+      });
+      sync();
+    });
+    rs.classList.add('ci-reset');
+    /* permanent removal (picCropDelete) */
+    var dl=act('trash','Delete the cropped regions',
+      'Take what the crop hides out of the picture for good. The slide '
+      +'looks the same',function(){overlayHide(menu);picCropDelete(false);});
+    var da=act('trash','Delete the cropped regions of every picture',
+      'The same for every cropped picture of this presentation; the saving '
+      +'is worked out and asked first',
+      function(){overlayHide(menu);picCropDelete(true);});
+    /* ---- The frame's shape ----
+       A row of ratios: each trims two opposite edges, centred, so the box
+       shows that shape of the picture. */
+    head('Trim to a frame');
+    var ar=document.createElement('div');ar.className='crop-inset crop-aspect';
+    [['16:9',16/9],['4:3',4/3],['1:1',1],['3:2',1.5],['2:3',2/3]]
+      .forEach(function(pr){
+        var b=document.createElement('button');b.type='button';
+        b.className='dbtn';b.textContent=pr[0];
+        b.title='Trim the edges so the frame is '+pr[0];
+        b.addEventListener('click',function(e){
+          e.stopPropagation();
+          var page=pageOf();
+          fmtApply(function(a){
+            var R=((a.w||30)/100*page.mm[0])/((a.h||24)/100*page.mm[1]);
+            var c={};
+            if(a.crop&&a.crop.shape) c.shape=a.crop.shape;
+            if(R>pr[1]){c.l=c.r=Math.round((1-pr[1]/R)/2*1000)/10;}
+            else {c.t=c.b=Math.round((1-R/pr[1])/2*1000)/10;}
+            ['t','r','b','l'].forEach(function(k){
+              if(c[k]!=null) c[k]=Math.min(45,c[k]);});
+            a.crop=c;
+          });
+          sync();
+        });
+        ar.appendChild(b);
+      });
+    menu.appendChild(ar);
+    head('Remove');
+    menu.appendChild(rs);menu.appendChild(dl);menu.appendChild(da);
+    /* the numbers and the Remove rows say what the selection has now */
+    function sync(){
+      var s=pres.slides[cur]; if(!s) return;
+      var a=annotByIdx(s,selAnnot)
+        ||(selSet.length?s.annots[selSet[0]]:null);
+      SIDES.forEach(function(p){
+        var v=(a&&a.crop&&+a.crop[p[0]])||0;
+        inputs[p[0]].value=v?String(Math.round(v*10)/10):'';
+      });
+      rs.disabled=!(a&&(a.crop||(a.k==='image'&&a.win)));
+      dl.disabled=!picCropCutSel().length;
+      da.disabled=!picCropCutDeck().length;
+    }
+    /* the callout and the zoom link share a group */
+    var zc=$('#fmt-zoomcall');
+    if(zc) zc.addEventListener('click',function(e){
+      e.stopPropagation();armZoomCall();});
+    var lz=$('#fmt-linkzoom');
+    if(lz) lz.addEventListener('click',function(e){
+      e.stopPropagation();linkZoomSel();});
+    /* opening the menu shows the selection's current trim on the whole
+       picture, so it is the trim mode the Crop button opens (the numbers
+       and the handles are one trim) */
+    btn.addEventListener('click',function(){
+      var s=pres.slides[cur]; if(!s) return;
+      if(!cropMode&&typeof selAnnot==='number') setCropMode(true);
+      sync();
+    });
+  })();
+  /* ---- Reading order ----
+     The one place the slide's sequence is authored. orderedIdx's sweep
+     (top-to-bottom, left-to-right) is the default; this panel writes
+     `sl.rord`, a list of oids first to last, and the resolver in
+     35-arranging overlays it, so builds, figure numbers, flip matching
+     and the review export all follow it.
+     The overlay closes with Esc or the close button, not on a click away,
+     because objects on the canvas must stay clickable while the numbers
+     show. The number badges are CSS-gated on this panel being open, as
+     the build bubbles are. */
+  function rdClose(){
+    var p=$('#rd-order'); if(p) p.remove();
+    /* the badges' gate (deck.css), beside the panel it stands for */
+    document.body.classList.remove('rd-order-on');
+    document.removeEventListener('keydown',rdKey,true);
+  }
+  function rdKey(e){
+    if(e.key!=='Escape') return;
+    if(!$('#rd-order')) return;
+    e.preventDefault();e.stopPropagation();rdClose();
+  }
+  /* The reveal follows the reading order too. Quick animate writes both,
+     so the arrows must as well: the slide's build steps (the numbers in
+     use, including ones shared by "with previous") are dealt back out to
+     its animated objects in the new reading order. */
+  function rdAnimFollow(s2,ord){
+    var anim=ord.map(function(i){return s2.annots[i];}).filter(function(a){
+      return a&&a.anim&&a.anim.order>0;});
+    var steps=anim.map(function(a){return a.anim.order;})
+      .sort(function(x,y){return x-y;});
+    anim.forEach(function(a,k){a.anim.order=steps[k];});
+  }
+  function openReadingOrder(){
+    rdClose();
+    var s=pres.slides[cur];
+    if(!s||!(s.annots||[]).length){
+      toast('Put something on this slide first');
+      return;
+    }
+    ensureOids(s);
+    var p=document.createElement('div');
+    p.className='sh-menu rd-order';p.id='rd-order';
+    var head=menuHead(p,'order on this slide');
+    var x=document.createElement('button');
+    x.className='dbtn dc-icon rd-close';x.type='button';
+    x.setAttribute('aria-label','Close');x.title='Close';
+    x.innerHTML=bic('exit')||'\u2715';
+    x.addEventListener('click',function(e){e.stopPropagation();
+      rdClose();});
+    head.appendChild(x);
+    var note=document.createElement('div');note.className='rd-note';
+    /* Plain words: say what the order is for, then how to set it, leading
+       with the way that needs no arrows. */
+    note.textContent='The order things are numbered and revealed in. '
+      +'Quick animate on the Animation tab sets it as you click things '
+      +'in turn; the arrows here nudge one thing earlier or later. The '
+      +'numbers show on the slide while this is open.';
+    p.appendChild(note);
+    var state=document.createElement('div');state.className='rd-state';
+    var list=document.createElement('div');list.className='rd-list';
+    p.appendChild(state);p.appendChild(list);
+    var reset=document.createElement('button');
+    reset.className='anim-mini wide rd-reset';
+    reset.textContent='Back to automatic';
+    reset.title='Forget the authored order \u2014 read top to bottom, '
+      +'left to right again';
+    reset.addEventListener('click',function(e){e.stopPropagation();
+      var s2=pres.slides[cur]; if(!s2) return;
+      delete s2.rord;
+      markDirty();rdRepaint();render2();
+      toast('Automatic reading order \u2014 top to bottom. '
+        +'Ctrl+Z brings the authored one back.');
+    });
+    p.appendChild(reset);
+    function rdRepaint(){
+      var s2=pres.slides[cur],l=stage.querySelector('.annot-layer');
+      if(l&&s2){renderAnnots(l,s2);paintSel(l);}
+    }
+    function move(pos,dir){
+      var s2=pres.slides[cur]; if(!s2) return;
+      ensureOids(s2);
+      var ord=orderedIdx(s2);
+      var to=pos+dir;
+      if(to<0||to>=ord.length) return;
+      var t=ord[pos];ord[pos]=ord[to];ord[to]=t;
+      /* the full list every time: stale oids drop out, and what you
+         see in the panel is exactly what is stored */
+      s2.rord=ord.map(function(i){return s2.annots[i].oid;});
+      rdAnimFollow(s2,ord);
+      markDirty();rdRepaint();render2();
+    }
+    function render2(){
+      var s2=pres.slides[cur];
+      state.textContent=(s2&&Array.isArray(s2.rord)&&s2.rord.length)
+        ?'Set by you \u2014 anything added later comes last'
+        :'Automatic \u2014 top to bottom, left to right';
+      reset.hidden=!(s2&&Array.isArray(s2.rord)&&s2.rord.length);
+      list.innerHTML='';
+      var ord=s2?orderedIdx(s2):[];
+      ord.forEach(function(idx,pos){
+        var row=document.createElement('div');row.className='rd-row';
+        var n=document.createElement('span');n.className='rd-num';
+        n.textContent=(pos+1);row.appendChild(n);
+        var lab=document.createElement('span');lab.className='rd-lab';
+        lab.textContent=itemLabel(s2,idx);
+        lab.title=lab.textContent;
+        row.appendChild(lab);
+        [['\u2191',-1,'Read this earlier'],
+         ['\u2193',1,'Read this later']].forEach(function(m){
+          var b=document.createElement('button');b.className='anim-mini';
+          b.textContent=m[0];b.title=m[2];
+          b.setAttribute('aria-label',m[2]);
+          b.disabled=(m[1]<0?pos===0:pos===ord.length-1);
+          b.addEventListener('click',function(e){e.stopPropagation();
+            move(pos,m[1]);});
+          row.appendChild(b);});
+        list.appendChild(row);
+      });
+    }
+    render2();
+    document.body.appendChild(p);
+    /* the number badges show while this class is on; a body:has(#rd-order)
+       selector re-checked the whole document on every DOM change */
+    document.body.classList.add('rd-order-on');
+    document.addEventListener('keydown',rdKey,true);
+    rdRepaint();   /* badges are built on render; make them current */
+  }
+  window.SemDeckReadingOrder=openReadingOrder;
+  /* Once per frame, at the new size. Rendering every item inside each
+     resize event would draw at the page's old size, since the page is
+     re-fitted later, and the frame would then render them all again
+     through applyZoom (scheduleRibbonFit, the ribbon's resize
+     listener). */
+  window.addEventListener('resize',function(){
+    if(deckEl.hidden) return;
+    scheduleRibbonFit();
+  });
+  /* ---- Presenter view ----
+     A second window holding what the audience must not see: notes, the
+     next slide and a clock.
+
+     It is a popup you drag to the other display, not an automatic
+     placement: the Window Management API is Chromium-only and needs a
+     permission prompt.
+
+     The slides in it are real renders: buildSlideNode uses the same
+     renderAnnots as every other output, so the view cannot drift from the
+     screen. Sync is a BroadcastChannel where there is one and a storage
+     event where there is not; state goes one way and commands the
+     other. */
+  var presWin=null,presCh=null,presStart=0,presPaused=0,presPauseAt=0;
+  /* The clock starts with the talk, not when the presenter window opens,
+     since the behind/ahead badge is read from it. Called from
+     setUIMode's startingTalk branch, beside rehStart. */
+  function presTimerStart(){
+    presStart=Date.now();presPaused=0;presPauseAt=0;
+  }
+  /* the clock's seconds, from the state the window is handed. A window
+     opened before Present has start 0, so it reads 0:00 until the talk
+     starts instead of the time since the epoch. */
+  function presElapsedSec(st,now){
+    if(!st||!st.start) return 0;
+    return Math.max(0,
+      Math.round(((st.pauseAt||now)-st.start-st.paused)/1000));
+  }
+  function presChannel(){
+    if(presCh) return presCh;
+    try{
+      presCh=new BroadcastChannel('junoview-presenter:'+SCOPE);
+      presCh.onmessage=function(e){presenterCommand(e.data);};
+    }catch(err){presCh=null;}
+    return presCh;
+  }
+  /* the other window asked for something */
+  function presenterCommand(msg){
+    if(!msg||msg.jv!=='cmd') return;
+    /* a manual action in the presenter window counts as touching the
+       show, as one on the screen does */
+    if(/^(next|prev|goto|part)$/.test(msg.do)) advTouched();
+    if(msg.do==='next') advance();
+    else if(msg.do==='prev') backStep();
+    else if(msg.do==='goto'&&typeof msg.n==='number') go(msg.n);
+    /* the part before or after, from the presenter window */
+    else if(msg.do==='part'&&(msg.dir===1||msg.dir===-1)) partJump(msg.dir);
+    else if(msg.do==='timer'){
+      if(msg.act==='reset'){presStart=Date.now();presPaused=0;presPauseAt=0;
+        rehResume();}
+      else if(msg.act==='pause'&&!presPauseAt){
+        presPauseAt=Date.now();rehPause();
+        if(typeof narrPause==='function') narrPause(true);}
+      else if(msg.act==='resume'&&presPauseAt){
+        presPaused+=Date.now()-presPauseAt;presPauseAt=0;rehResume();
+        if(typeof narrPause==='function') narrPause(false);}
+      advHold();   /* the slide's time is held with the clock */
+    }
+    else if(msg.do==='late'){
+      /* Just enough names the slides it skips */
+      if(typeof runLate==='function')
+        runLate(msg.only&&msg.only.length?true:lateFrom<0,msg.only);
+    }
+    /* black out the room's screen, and end the show, from here */
+    else if(msg.do==='black'){
+      if(typeof talkBlack==='function') talkBlack();
+    }
+    else if(msg.do==='end'){
+      var xb=$('#deck-exit');
+      if(xb) xb.click();
+      return;
+    }
+    else if(msg.do==='closed'){presWin=null;return;}
+    /* the laser or the magnifier, moved from the presenter window;
+       nothing in the window changes, so nothing is redrawn */
+    else if(msg.do==='point'){
+      if(typeof talkPointAt==='function') talkPointAt(msg.tool,msg.x,msg.y);
+      return;
+    }
+    presenterPush();
+  }
+  /* one slide, rendered the way every other output renders it */
+  /* `priv` is opt-in, so the default is the safe one: a render path added
+     later shows nothing private unless it asks for it. */
+  /* `rv` draws it at that click (0: as it arrives); left out, it is drawn
+     fully built */
+  function buildSlideNode(i,priv,rv){
+    var sl=(pres.slides||[])[i];
+    if(!sl) return null;
+    var savedMode=mode,savedReveal=revealCount,savedCur=cur;
+    var savedPriv=privCtx;
+    privCtx=!!priv;
+    mode='view';revealCount=(rv==null?99999:rv);cur=i;
+    var host=document.createElement('div');
+    host.className='jvp-slidehost';
+    host.style.cssText='position:fixed;left:-99999px;top:0;'
+      +'width:960px;height:540px;';
+    document.body.appendChild(host);
+    /* [w, h] in pixels of the page's own shape, for a caller that shows
+       any page; everything else is drawn at 960 by 540 */
+    var wh=arguments[3]||[960,540];
+    host.style.width=wh[0]+'px';host.style.height=wh[1]+'px';
+    var el=document.createElement('div');
+    el.className=(sl.layout==='title')?'slide slide-titlefree'
+      :'slide slide-blank';
+    el.style.cssText='width:'+wh[0]+'px;height:'+wh[1]
+      +'px;position:relative;';
+    if(sl.layout==='title')
+      el.innerHTML='<p class="ttl-eyebrow">'+esc(pres.name||'')+'</p>';
+    var bg=pageBgOf(sl);
+    el.style.setProperty('background',bg,'important');
+    host.appendChild(el);
+    try{attachAnnots(el,sl);paintFurniture(el,i);}catch(err){}
+    mode=savedMode;revealCount=savedReveal;cur=savedCur;
+    privCtx=savedPriv;
+    host.removeChild(el);
+    host.remove();
+    return el;
+  }
+  function presenterPush(){
+    if(!presWin||presWin.closed){presWin=null;return;}
+    var doc=presWin.document;
+    if(!doc||!doc.getElementById('jvp-now')) return;
+    var n=(pres.slides||[]).length;
+    var sl=pres.slides[cur]||{};
+    var shown=shownSlides(),shownAt=shown.indexOf(cur);
+    var next=nextShown(cur,1);
+    /* The slide as the room sees it, and the click that is coming. In the
+       show the current slide is drawn at the click it is on, with its
+       ink. While it has clicks left, Next is this slide one click on, and
+       only after the last is it the next slide. Outside the show both are
+       drawn whole. */
+    var inShow=(mode==='view');
+    var stops=inShow?slideStops(sl):0;
+    var rvNow=inShow?revealCount:null;
+    var nextClick=inShow&&revealCount<stops;
+    var inkL=(inShow&&typeof inkStore!=='undefined'&&inkStore.get(sl))||[];
+    var inkSig=inkL.length+':'+inkL.reduce(function(t,st){
+      return t+st.pts.length;},0);
+    /* The pair is redrawn only when it can differ: another slide or next
+       slide, the click it is on, an edit (filmGen, deckGen), a figure
+       that changed under the deck (deckViewGen), another deck, or boxes of
+       another size. Rebuilding both previews on every push is costly on
+       the main thread the audience's screen runs on. */
+    var nb=doc.getElementById('jvp-now'),xb=doc.getElementById('jvp-next');
+    var pairKey=[cur,next,n,filmGen,deckGen,deckViewGen,rvNow,nextClick,
+      inkSig,
+      nb?nb.clientWidth+'x'+nb.clientHeight:'',
+      xb?xb.clientWidth+'x'+xb.clientHeight:''].join('|');
+    var samePair=(doc._jvPair===pairKey&&doc._jvPres===pres);
+    doc._jvPair=pairKey;doc._jvPres=pres;
+    /* the two slide previews */
+    var nlab=doc.getElementById('jvp-nextlab');
+    if(nlab) nlab.textContent=nextClick
+      ?('next click \u2014 '+(revealCount+1)+' of '+stops):'next slide';
+    if(!samePair) [['jvp-now',cur,rvNow],
+      ['jvp-next',nextClick?cur:next,nextClick?revealCount+1:(inShow?0:null)]]
+      .forEach(function(pr){
+      var box=doc.getElementById(pr[0]);
+      if(!box) return;
+      box.innerHTML='';
+      /* The presenter view is the private one: the same slide is drawn
+         twice, and only this copy carries the speaker's notes. */
+      var node=(pr[1]>=0&&pr[1]<n)?buildSlideNode(pr[1],true,pr[2]):null;
+      if(node){
+        var im=doc.importNode(node,true);
+        box.appendChild(im);
+        /* the node is built at a fixed 960x540 so its percentage geometry
+           has something real to measure against; it is scaled into
+           whatever box it lands in rather than re-rendered per size */
+        var bw=box.clientWidth||480,bh=box.clientHeight||270;
+        var k=Math.min(bw/960,bh/540);
+        im.style.transform='scale('+(k||0.5).toFixed(4)+')';
+        im.style.flex='none';
+        /* motion shown in the room is mirrored here */
+        if(pr[0]==='jvp-now'&&inShow&&typeof mopCopy==='function')
+          mopCopy(im,sl,960,540);
+        /* the ink on the slide the room is looking at */
+        if(pr[0]==='jvp-now'&&inkL.length&&typeof inkStrokeEl==='function'){
+          var sv=doc.createElementNS(SVGNS,'svg');
+          sv.setAttribute('class','jv-ink');
+          sv.setAttribute('viewBox','0 0 100 100');
+          sv.setAttribute('preserveAspectRatio','none');
+          sv.setAttribute('style','position:absolute;left:0;top:0;'
+            +'width:100%;height:100%;pointer-events:none;');
+          inkL.forEach(function(st){
+            sv.appendChild(doc.importNode(inkStrokeEl(st,540*(k||0.5)),true));});
+          im.appendChild(sv);
+        }
+      }
+      else box.innerHTML='<div class="jvp-end">end of the deck</div>';
+    });
+    var nt=doc.getElementById('jvp-notes');
+    /* Markdown, through the same notesHtml the editor previews. It
+       escapes first and whitelists URL schemes, which makes it safe to
+       show a deck that came from someone else. */
+    if(nt) nt.innerHTML=(sl.notes||'').trim()
+      ?notesHtml(sl.notes)
+      :'<p class="jvp-nonotes">No notes</p>';
+    var ct=doc.getElementById('jvp-count');
+    if(ct) ct.textContent=(shownAt>=0?shownAt+1:0)+' / '+shown.length
+      +(stops?', click '+revealCount+' of '+stops:'');
+    var gl=doc.getElementById('jvp-goal');
+    if(gl){
+      var g=slideGoal(sl),st=rehFor(sl),bits=[];
+      if(g) bits.push('target '+fmtMins(g));
+      /* the time actually taken on this slide */
+      if(st) bits.push('usually '+fmtMins(st.mean/60));
+      gl.textContent=bits.join(', ');
+    }
+    var tt=doc.getElementById('jvp-talk');
+    if(tt){
+      var want=pres.talkMins||0,tot=goalTotal();
+      tt.textContent=want?('talk '+want+' min')
+        :(tot?('planned '+fmtMins(tot)):'');
+    }
+    /* ---- Running late ----
+       Shows whether you are behind for where you are. Planned-so-far is
+       the sum of the per-slide targets up to and including this one; with
+       no targets set it is the slot shared out evenly. */
+    var planned=0;
+    if(shownAt>=0){
+      var goals=0,any=false;
+      shown.slice(0,shownAt+1).forEach(function(ix){
+        var g=slideGoal(pres.slides[ix]);
+        if(g){goals+=g;any=true;}
+      });
+      if(any) planned=goals*60;
+      else if(pres.talkMins&&shown.length)
+        planned=pres.talkMins*60*(shownAt+1)/shown.length;
+    }
+    presWin.__jvState={start:presStart,paused:presPaused,
+      pauseAt:presPauseAt,goal:slideGoal(sl),
+      talk:pres.talkMins||0,slide:shownAt,count:shown.length,
+      planned:Math.round(planned),slideIndex:cur};
+    /* Black screen shows its state too */
+    var bk=doc.getElementById('jvp-black');
+    if(bk){
+      var blackOn=(typeof talkBlackEl!=='undefined'&&!!talkBlackEl);
+      bk.setAttribute('aria-pressed',blackOn?'true':'false');
+      bk.textContent=blackOn?'Screen is black':'Black screen';
+    }
+    /* the button shows the state, like the show's own */
+    var lb2=doc.getElementById('jvp-late');
+    if(lb2){
+      var lateOn=(typeof lateFrom==='number'&&lateFrom>=0);
+      lb2.textContent=lateOn?'Running late: on':'Running late';
+      lb2.setAttribute('aria-pressed',lateOn?'true':'false');
+      lb2.title=lateOn?'Show the remaining optional slides again'
+        :'Skip the remaining optional slides from here';
+    }
+  }
+  function presenterHtml(){
+    /* every stylesheet the deck uses, so the imported slide nodes look
+       exactly as they do on screen -- linked ones included (the app
+       serves its CSS as files; see pageCssTextNow) */
+    var css=pageCssTextNow(document);
+    /* This body is not the app's. The copy brings app.css's
+       body{padding-top:var(--chrome-h);padding-left:var(--presrail-w)}
+       and body:not(.light)'s background, so body.jvp-win outranks both.
+       The columns are minmax(0,..) because a bare fr track will not go
+       below its content's min-content, and the next slide is laid out
+       960px wide before it is scaled. */
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+      +'<title>Presenter view</title><style>'+css
+      +'\nhtml,body.jvp-win{margin:0;padding:0;height:100%;'
+      +'background:#070d13;color:#dce6ee;'
+      +'font-family:var(--sans,system-ui);overflow:hidden;}'
+      +'.jvp{display:grid;'
+      +'grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);'
+      +'grid-template-rows:auto 1fr auto;gap:12px;height:100%;'
+      +'box-sizing:border-box;padding:12px;}'
+      +'.jvp-bar{grid-column:1/-1;display:flex;align-items:center;gap:14px;}'
+      +'.jvp-b[aria-pressed="true"]{background:#c9573e;border-color:#c9573e;'
+      +'color:#fff;}'
+      +'.jvp-clock{font-family:var(--mono,monospace);font-size:44px;'
+      +'font-weight:600;line-height:1;letter-spacing:.02em;}'
+      +'.jvp-clock.over{color:#ff8a7a;}'
+      +'.jvp-sub{font-family:var(--mono,monospace);font-size:12px;'
+      +'color:#8ea4b6;display:flex;flex-direction:column;gap:2px;}'
+      +'.jvp-pace{font-family:var(--mono,monospace);font-size:15px;'
+      +'padding:5px 11px;border-radius:8px;white-space:nowrap;'
+      +'border:1px solid #ffffff2b;background:#ffffff0f;}'
+      +'.jvp-pace:empty{display:none;}'
+      +'.jvp-pace.late{background:#ff6b571f;border-color:#ff6b57;'
+      +'color:#ff9d8c;}'
+      +'.jvp-pace.ahead{background:#46a8921f;border-color:#46a892;'
+      +'color:#7fd7c0;}'
+      +'#jvp-adv{color:#fff;font-size:14px;white-space:nowrap;}'
+      +'#jvp-adv:empty{display:none;}'
+      +'.jvp-sp{flex:1;}'
+      +'.jvp-saves{font-size:13px;color:#8ea4b6;}'
+      +'.jvp-saves:empty,#jvp-enough[hidden]{display:none;}'
+      +'.jvp-b{font-family:var(--mono,monospace);font-size:12px;'
+      +'padding:7px 13px;border-radius:7px;cursor:pointer;'
+      +'background:#ffffff0f;border:1px solid #ffffff2b;color:#dce6ee;}'
+      +'.jvp-b:hover{border-color:#39a9c0;color:#fff;}'
+      +'.jvp-b.primary{background:#39a9c0;border-color:#39a9c0;color:#04222b;'
+      +'font-weight:600;}'
+      +'.jvp-stage{position:relative;background:#000;border-radius:10px;'
+      +'overflow:hidden;display:flex;align-items:center;'
+      +'justify-content:center;min-height:0;min-width:0;}'
+      +'.jvp-stage .slide{transform-origin:center center;}'
+      +'.jvp-side{display:flex;flex-direction:column;gap:10px;min-height:0;'
+      +'min-width:0;}'
+      +'.jvp-nextwrap{flex:0 0 34%;display:flex;flex-direction:column;'
+      +'gap:4px;min-height:0;}'
+      +'.jvp-lab{font:600 12px system-ui,-apple-system,"Segoe UI",sans-serif;'
+      +'color:#93a8ba;}.jvp-lab::first-letter{text-transform:uppercase;}'
+      +'.jvp-notes{flex:1;min-height:0;overflow-y:auto;'
+      +'font-size:19px;line-height:1.5;background:#0e1926;border-radius:10px;'
+      +'padding:14px 16px;border:1px solid #ffffff1a;}'
+      /* the small markdown, at reading-from-a-lectern size */
+      +'.jvp-notes p{margin:0 0 .6em;}'
+      +'.jvp-notes h3,.jvp-notes h4,.jvp-notes h5{margin:.2em 0 .4em;'
+      +'font-size:1.05em;color:#fff;}'
+      +'.jvp-notes ul,.jvp-notes ol{margin:.2em 0 .6em;padding-left:1.3em;}'
+      +'.jvp-notes li{margin:.15em 0;}'
+      +'.jvp-notes code{font-family:var(--mono,monospace);font-size:.85em;'
+      +'background:#ffffff14;padding:.1em .35em;border-radius:4px;}'
+      +'.jvp-notes blockquote{margin:.3em 0 .6em;padding-left:.8em;'
+      +'border-left:3px solid #ffffff2b;color:#a9bccc;}'
+      +'.jvp-notes hr{border:0;border-top:1px solid #ffffff26;'
+      +'margin:.7em 0;}'
+      +'.jvp-notes a{color:#6fd0e4;}'
+      +'.jvp-notes .jvn-goto{cursor:pointer;text-decoration:underline '
+      +'dotted;}'
+      +'.jvp-nonotes{color:#6e8394;}'
+      +'.jvp-end{color:#6e8394;font-family:var(--mono,monospace);'
+      +'font-size:13px;}'
+      +'.jvp-find{flex:0 0 auto;font-family:var(--sans,system-ui);'
+      +'font-size:14px;padding:8px 11px;border-radius:8px;'
+      +'background:#0e1926;color:#dce6ee;border:1px solid #ffffff2b;}'
+      +'.jvp-find:focus{outline:none;border-color:#39a9c0;}'
+      +'.jvp-hits{flex:0 0 auto;max-height:24%;overflow-y:auto;'
+      +'display:none;flex-direction:column;gap:2px;}'
+      +'.jvp-hits.on{display:flex;}'
+      +'.jvp-hit{text-align:left;background:#ffffff08;color:#dce6ee;'
+      +'border:1px solid #ffffff17;border-radius:7px;padding:6px 9px;'
+      +'cursor:pointer;font-size:12.5px;line-height:1.35;}'
+      +'.jvp-hit:hover{border-color:#39a9c0;}'
+      +'.jvp-hit b{font-family:var(--mono,monospace);font-size:10px;'
+      +'color:#8ea4b6;font-weight:400;margin-right:6px;}'
+      +'.jvp-hit i{color:#8ea4b6;font-style:normal;}'
+      +'.jvp-nohit{color:#6e8394;font-size:12px;padding:6px 2px;}'
+      +'.jvp-foot{grid-column:1/-1;display:flex;gap:8px;align-items:center;}'
+      +'.jvp-notesh{display:flex;align-items:center;gap:6px;}'
+      +'.jvp-mini{font-size:10px;padding:1px 7px;}'
+      +'#jvp-tod{font-size:15px;color:#dce6ee;}'
+      /* the laser and magnifier aim on the current slide; the grid covers
+         the window */
+      +'.jvp-stage.aim{cursor:crosshair;}'
+      +'.jvp-aimdot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;'
+      +'border-radius:50%;background:#ff3b30;box-shadow:0 0 10px #ff3b30;'
+      +'pointer-events:none;display:none;z-index:9;}'
+      +'.jvp-aimdot.lens{width:46px;height:46px;margin:-23px 0 0 -23px;'
+      +'background:transparent;border:2px solid #fff;box-shadow:0 0 0 2px #0008;}'
+      +'.jvp-gridbox{position:fixed;inset:0;z-index:20;background:#070d13f2;'
+      +'display:none;flex-direction:column;gap:10px;padding:14px;'
+      +'box-sizing:border-box;}'
+      +'.jvp-gridbox.on{display:flex;}'
+      +'.jvp-gridhead{display:flex;align-items:center;gap:10px;}'
+      +'.jvp-cells{flex:1;overflow-y:auto;display:grid;gap:12px;'
+      +'grid-template-columns:repeat(auto-fill,minmax(200px,1fr));'
+      +'align-content:start;}'
+      +'.jvp-cell{background:#0e1926;border:2px solid #ffffff1a;'
+      +'border-radius:8px;padding:6px;cursor:pointer;color:#dce6ee;'
+      +'display:flex;flex-direction:column;gap:5px;text-align:left;'
+      +'font:12px var(--sans,system-ui);}'
+      +'.jvp-cell:hover{border-color:#39a9c0;}'
+      +'.jvp-cell.cur{border-color:#ff9d3c;}'
+      +'.jvp-thumb{position:relative;aspect-ratio:16/9;overflow:hidden;'
+      +'background:#000;border-radius:4px;}'
+      +'.jvp-thumb .slide{position:absolute;left:0;top:0;'
+      +'transform-origin:0 0;}'
+      +'.jvp-cell b{font-family:var(--mono,monospace);font-weight:400;'
+      +'color:#8ea4b6;margin-right:6px;}'
+      +'</style></head><body class="jvp-win"><div class="jvp">'
+      +'<div class="jvp-bar">'
+      +'<span class="jvp-clock" id="jvp-clock">0:00</span>'
+      +'<span class="jvp-sub"><span id="jvp-count"></span>'
+      /* how long until the slide, or its next click, comes by itself, in
+         the clock's column: a separate chip pushes End show off a window
+         1100 wide */
+      +'<span id="jvp-adv"></span>'
+      +'<span id="jvp-goal"></span><span id="jvp-talk"></span>'
+      +'<span id="jvp-slideclock"></span></span>'
+      +'<span class="jvp-pace" id="jvp-pace"></span>'
+      +'<span class="jvp-sp"></span>'
+      /* Running late, in the window that shows you are behind. The same
+         verb as the show's bar, on the same runLate. */
+      +'<button class="jvp-b" id="jvp-late" aria-pressed="false">'
+      +'Running late</button>'
+      /* what it saves, and the fewest slides that catch you up */
+      +'<span class="jvp-saves" id="jvp-saves"></span>'
+      +'<button class="jvp-b" id="jvp-enough" hidden></button>'
+      +'<button class="jvp-b" id="jvp-pause">Pause</button>'
+      +'<button class="jvp-b" id="jvp-reset" title="Reset the clock">'
+      +'Reset</button>'
+      /* time of day, a black screen for the room, and a way to end the
+         show */
+      +'<span class="jvp-sub" id="jvp-tod" title="The time now"></span>'
+      +'<button class="jvp-b" id="jvp-laser" aria-pressed="false" '
+      +'title="Point at the current slide here and a red dot shows on the '
+      +'audience\u2019s screen (P)">Laser</button>'
+      +'<button class="jvp-b" id="jvp-lens" aria-pressed="false" '
+      +'title="Point at the current slide here and the audience sees that '
+      +'part magnified (M)">Magnifier</button>'
+      +'<button class="jvp-b" id="jvp-grid" aria-pressed="false" '
+      +'title="Every slide at once \u2014 click one to go there (G)">'
+      +'Slides</button>'
+      +'<button class="jvp-b" id="jvp-black" aria-pressed="false" '
+      +'title="Black the screen the audience sees (B). Again to bring it '
+      +'back">Black screen</button>'
+      +'<button class="jvp-b" id="jvp-end" title="End the show">'
+      +'End show</button>'
+      +'</div>'
+      +'<div class="jvp-stage" id="jvp-now"></div>'
+      +'<div class="jvp-side">'
+      +'<div class="jvp-nextwrap"><span class="jvp-lab" id="jvp-nextlab">'
+      +'next</span>'
+      +'<div class="jvp-stage" id="jvp-next"></div></div>'
+      /* the notes' text size, kept in this browser */
+      +'<span class="jvp-lab jvp-notesh">notes'
+      +'<button class="jvp-b jvp-mini" id="jvp-nsmall" '
+      +'title="Smaller notes">A\u2212 smaller</button>'
+      +'<button class="jvp-b jvp-mini" id="jvp-nbig" '
+      +'title="Larger notes">A+ larger</button></span>'
+      +'<div class="jvp-notes" id="jvp-notes"></div>'
+      /* Search, using the same slideHits the map filters with. */
+      +'<input class="jvp-find" id="jvp-find" type="search" '
+      +'placeholder="Find a slide\u2026" aria-label="Find a slide">'
+      +'<div class="jvp-hits" id="jvp-hits"></div></div>'
+      +'<div class="jvp-foot">'
+      +'<button class="jvp-b" id="jvp-prev">&#8592; Back</button>'
+      +'<button class="jvp-b primary" id="jvp-next-b">Next &#8594;</button>'
+      +'<span class="jvp-sp"></span>'
+      +'</div></div>'
+      +'<div class="jvp-gridbox" id="jvp-gridbox" role="dialog" '
+      +'aria-label="Every slide"><div class="jvp-gridhead">'
+      +'<span class="jvp-lab">every slide \u2014 click one to go there</span>'
+      +'<span class="jvp-sp"></span>'
+      +'<button class="jvp-b" id="jvp-gridx">Close</button></div>'
+      +'<div class="jvp-cells" id="jvp-cells"></div></div>'
+      +'</body></html>';
+  }
+  function openPresenter(){
+    if(presWin&&!presWin.closed){presWin.focus();presenterPush();return;}
+    var w=null;
+    try{
+      w=window.open('','junoview-presenter',
+        'width=1100,height=720,menubar=no,toolbar=no');
+    }catch(err){w=null;}
+    if(!w){
+      toast('Your browser blocked the presenter window — allow pop-ups '
+        +'for this page and try again');
+      return;
+    }
+    presWin=w;
+    w.document.open();
+    w.document.write(presenterHtml());
+    w.document.close();
+    /* an HTML box in the previews cannot keep this window's keys */
+    hbKeyGuard(w,{});
+    /* only if a talk is already running: opening the presenter view is
+       setup, not the talk (see presTimerStart) */
+    if(!presStart&&typeof rehOn!=='undefined'&&rehOn) presStart=Date.now();
+    var d=w.document;
+    function send(m){
+      /* same-window handle first: it always works, channel or not */
+      presenterCommand(m);
+    }
+    d.getElementById('jvp-prev').onclick=function(){
+      send({jv:'cmd',do:'prev'});};
+    d.getElementById('jvp-next-b').onclick=function(){
+      send({jv:'cmd',do:'next'});};
+    d.getElementById('jvp-reset').onclick=function(){
+      send({jv:'cmd',do:'timer',act:'reset'});};
+    var lb=d.getElementById('jvp-late');
+    if(lb) lb.onclick=function(){send({jv:'cmd',do:'late'});};
+    var jeb=d.getElementById('jvp-enough');
+    if(jeb) jeb.onclick=function(){
+      send({jv:'cmd',do:'late',only:(jeb.dataset.only||'').split(',')
+        .filter(Boolean).map(Number)});};
+    var bkb=d.getElementById('jvp-black');
+    if(bkb) bkb.onclick=function(){send({jv:'cmd',do:'black'});};
+    var enb=d.getElementById('jvp-end');
+    if(enb) enb.onclick=function(){send({jv:'cmd',do:'end'});};
+    /* The show's laser, magnifier and slide grid, from this window. Aim
+       on the current slide: the pointer position, as a share of the
+       slide, goes to the show, which puts its own laser dot or magnifier
+       at the same place on the room's screen (talkPointAt). Leaving the
+       slide puts the tool down; pressing the button again stops it. */
+    var ptool='';
+    var nowBox=d.getElementById('jvp-now');
+    var aim=d.createElement('div');aim.className='jvp-aimdot';
+    nowBox.appendChild(aim);
+    function aimSync(){
+      [['jvp-laser','laser'],['jvp-lens','lens']].forEach(function(p){
+        var b=d.getElementById(p[0]);
+        if(b) b.setAttribute('aria-pressed',(ptool===p[1]).toString());});
+      nowBox.classList.toggle('aim',!!ptool);
+      aim.classList.toggle('lens',ptool==='lens');
+      if(!ptool) aim.style.display='none';
+    }
+    function setPtool(t){
+      if(ptool) send({jv:'cmd',do:'point',tool:ptool,x:null});
+      ptool=(t===ptool)?'':t;
+      aimSync();
+    }
+    d.getElementById('jvp-laser').onclick=function(){setPtool('laser');};
+    d.getElementById('jvp-lens').onclick=function(){setPtool('lens');};
+    nowBox.addEventListener('mousemove',function(e){
+      if(!ptool) return;
+      var sl0=nowBox.querySelector('.slide'); if(!sl0) return;
+      var r=sl0.getBoundingClientRect();
+      var x=(e.clientX-r.left)/(r.width||1)*100,y=(e.clientY-r.top)/(r.height||1)*100;
+      if(x<0||y<0||x>100||y>100){
+        aim.style.display='none';
+        send({jv:'cmd',do:'point',tool:ptool,x:null});return;}
+      if(aim.parentNode!==nowBox) nowBox.appendChild(aim);
+      var nb2=nowBox.getBoundingClientRect();
+      aim.style.left=(e.clientX-nb2.left)+'px';aim.style.top=(e.clientY-nb2.top)+'px';
+      aim.style.display='block';
+      send({jv:'cmd',do:'point',tool:ptool,x:Math.round(x*100)/100,
+        y:Math.round(y*100)/100});
+    });
+    nowBox.addEventListener('mouseleave',function(){
+      if(!ptool) return;
+      aim.style.display='none';
+      send({jv:'cmd',do:'point',tool:ptool,x:null});
+    });
+    var gridBox=d.getElementById('jvp-gridbox'),cells=d.getElementById('jvp-cells');
+    var gridT=0;
+    function gridShow(on){
+      gridBox.classList.toggle('on',!!on);
+      d.getElementById('jvp-grid').setAttribute('aria-pressed',(!!on).toString());
+      w.clearTimeout(gridT);
+      if(!on){cells.innerHTML='';return;}
+      cells.innerHTML='';
+      var list=shownSlides(),at=0;
+      /* drawn a few at a time: a long deck must not freeze the show */
+      (function more(){
+        var end=Math.min(list.length,at+6);
+        for(;at<end;at++){
+          var ix=list[at];
+          var c=d.createElement('button');
+          c.className='jvp-cell'+(ix===cur?' cur':'');
+          var th=d.createElement('div');th.className='jvp-thumb';
+          c.appendChild(th);
+          var cap=d.createElement('span');
+          var nb=d.createElement('b');nb.textContent=String(at+1);
+          cap.appendChild(nb);
+          cap.appendChild(d.createTextNode(filmText(pres.slides[ix])||''));
+          c.appendChild(cap);
+          (function(ix0,th0){
+            c.onclick=function(){gridShow(false);send({jv:'cmd',do:'goto',n:ix0});};
+            var node=buildSlideNode(ix0,true);
+            if(node){
+              var im=d.importNode(node,true);th0.appendChild(im);
+              var k=(th0.clientWidth||200)/960;
+              im.style.transform='scale('+k.toFixed(4)+')';
+            }
+          })(ix,th);
+          cells.appendChild(c);
+        }
+        if(at<list.length) gridT=w.setTimeout(more,0);
+        else {var cc=cells.querySelector('.jvp-cell.cur');
+          if(cc&&cc.scrollIntoView) cc.scrollIntoView({block:'center'});}
+      })();
+    }
+    d.getElementById('jvp-grid').onclick=function(){
+      gridShow(!gridBox.classList.contains('on'));};
+    d.getElementById('jvp-gridx').onclick=function(){gridShow(false);};
+    var NOTES_PX_KEY='jv-presenter-notes-px';
+    var notesPx=function(){
+      var v=18;
+      try{v=+localStorage.getItem(NOTES_PX_KEY)||18;}catch(err){}
+      return Math.max(12,Math.min(44,v));
+    };
+    var setNotesPx=function(v){
+      v=Math.max(12,Math.min(44,v));
+      try{localStorage.setItem(NOTES_PX_KEY,String(v));}catch(err){}
+      var nn=d.getElementById('jvp-notes');
+      if(nn) nn.style.fontSize=v+'px';
+    };
+    setNotesPx(notesPx());
+    var nsm=d.getElementById('jvp-nsmall'),nbg=d.getElementById('jvp-nbig');
+    if(nsm) nsm.onclick=function(){setNotesPx(notesPx()-2);};
+    if(nbg) nbg.onclick=function(){setNotesPx(notesPx()+2);};
+    var pb=d.getElementById('jvp-pause');
+    pb.onclick=function(){
+      var paused=!!(presWin.__jvState&&presWin.__jvState.pauseAt);
+      send({jv:'cmd',do:'timer',act:paused?'resume':'pause'});
+      pb.textContent=paused?'Pause':'Resume';
+    };
+    /* Type to find a slide. Built here because the popup has no script of
+       its own: everything it does is wired from this side, which keeps
+       the two windows in step. */
+    var fi=d.getElementById('jvp-find'),hits=d.getElementById('jvp-hits');
+    function drawHits(){
+      var q=fi.value.trim();
+      hits.innerHTML='';
+      hits.classList.toggle('on',!!q);
+      if(!q) return;
+      var found=slideHits(q);
+      /* a number is a slide number first, as in PowerPoint */
+      if(/^[0-9]{1,4}$/.test(q)){
+        var at=slideAtNumber(+q);
+        if(at>=0){
+          var gb=d.createElement('button');
+          gb.className='jvp-hit';
+          var gn=d.createElement('b');gn.textContent=q;
+          gb.appendChild(gn);
+          gb.appendChild(d.createTextNode('Go to slide '+q+' \u2014 '
+            +(filmText(pres.slides[at])||'')));
+          gb.onclick=function(){
+            send({jv:'cmd',do:'goto',n:at});fi.value='';drawHits();};
+          hits.appendChild(gb);
+        }
+      }
+      if(!found.length){
+        if(hits.firstChild) return;   /* the number found one */
+        var no=d.createElement('div');
+        no.className='jvp-nohit';no.textContent='No match';
+        hits.appendChild(no);return;
+      }
+      found.forEach(function(h){
+        var b=d.createElement('button');
+        b.className='jvp-hit';
+        var num=d.createElement('b');
+        num.textContent=(h.i+1);
+        b.appendChild(num);
+        if(h.where){
+          var wh=d.createElement('i');
+          wh.textContent=h.where+' \u2014 ';
+          b.appendChild(wh);
+        }
+        b.appendChild(d.createTextNode(h.snip));
+        b.onclick=function(){
+          send({jv:'cmd',do:'goto',n:h.i});
+          fi.value='';drawHits();
+        };
+        hits.appendChild(b);
+      });
+    }
+    fi.addEventListener('input',drawHits);
+    fi.addEventListener('keydown',function(e){
+      e.stopPropagation();      /* the arrow keys below drive the TALK */
+      if(e.key==='Escape'){fi.value='';drawHits();}
+      else if(e.key==='Enter'){
+        var first=hits.querySelector('.jvp-hit');
+        if(first) first.click();
+      }
+    });
+    /* A reference like [the method](#7) in a note jumps the talk there,
+       using the existing `goto` command. */
+    d.getElementById('jvp-notes').addEventListener('click',function(e){
+      var a=e.target.closest&&e.target.closest('.jvn-goto');
+      if(!a) return;
+      e.preventDefault();
+      send({jv:'cmd',do:'goto',n:(+a.dataset.slide||1)-1});
+    });
+    /* the arrow keys work in the presenter window too - you will have the
+       clicker pointed at whichever window has focus */
+    var pvNum='',pvNumT=0;
+    d.addEventListener('keydown',function(e){
+      /* a number then Enter, and B, as in the show */
+      if(/^[0-9]$/.test(e.key)){
+        pvNum=(pvNum+e.key).slice(-4);
+        clearTimeout(pvNumT);
+        pvNumT=setTimeout(function(){pvNum='';},2500);
+        return;
+      }
+      if(e.key==='Enter'&&pvNum){
+        e.preventDefault();
+        var at=slideAtNumber(+pvNum);pvNum='';
+        if(at>=0) send({jv:'cmd',do:'goto',n:at});
+        return;
+      }
+      pvNum='';
+      if(e.key==='b'||e.key==='B'){
+        e.preventDefault();send({jv:'cmd',do:'black'});return;}
+      /* Home and End work here too */
+      if(e.key==='Home'||e.key==='End'){
+        var sh0=shownSlides();
+        if(sh0.length){e.preventDefault();
+          send({jv:'cmd',do:'goto',n:e.key==='Home'?sh0[0]:sh0[sh0.length-1]});}
+        return;
+      }
+      /* the show's own letters for the laser and the magnifier, and G for
+         the grid; Escape puts them down */
+      if(!e.ctrlKey&&!e.metaKey&&!e.altKey){
+        if(e.key==='p'||e.key==='P'){e.preventDefault();setPtool('laser');return;}
+        if(e.key==='m'||e.key==='M'){e.preventDefault();setPtool('lens');return;}
+        if(e.key==='g'||e.key==='G'){e.preventDefault();
+          gridShow(!gridBox.classList.contains('on'));return;}
+        if(e.key==='Escape'&&(ptool||gridBox.classList.contains('on'))){
+          e.preventDefault();gridShow(false);if(ptool) setPtool(ptool);return;}
+      }
+      /* the part-jump keys, as in the show (Left and Right, or Shift with
+         them) */
+      var pj=(typeof partKeyDir==='function')?partKeyDir(e,false):0;
+      var pk=!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey
+        &&typeof partKeysArrows==='function'&&partKeysArrows();
+      if(pj){
+        e.preventDefault();
+        send({jv:'cmd',do:'part',dir:pj});}
+      else if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '
+         ||(pk&&e.key==='ArrowDown')){
+        e.preventDefault();send({jv:'cmd',do:'next'});}
+      else if(e.key==='ArrowLeft'||e.key==='PageUp'||(pk&&e.key==='ArrowUp')){
+        e.preventDefault();send({jv:'cmd',do:'prev'});}
+    });
+    w.addEventListener('beforeunload',function(){presWin=null;});
+    /* The window may be dragged to another screen and made full size
+       after the slides were scaled for its opening size. presenterPush
+       redraws the pair when its boxes change size; waiting until the
+       dragging stops is soon enough. */
+    var presRzT=0;
+    w.addEventListener('resize',function(){
+      w.clearTimeout(presRzT);presRzT=w.setTimeout(presenterPush,150);});
+    /* the clock ticks in the presenter window, off state the main window
+       owns - so pausing on either side agrees */
+    w.setInterval(function(){
+      var st=w.__jvState; if(!st) return;
+      var tod=d.getElementById('jvp-tod');   /* the time now */
+      if(tod) tod.textContent=new Date().toLocaleTimeString([],
+        {hour:'2-digit',minute:'2-digit'});
+      var sec=presElapsedSec(st,Date.now());
+      var cl=d.getElementById('jvp-clock');
+      cl.textContent=Math.floor(sec/60)+':'+('0'+(sec%60)).slice(-2);
+      var over=st.talk&&sec>st.talk*60;
+      cl.classList.toggle('over',!!over);
+      /* behind or ahead of where the plan says you should be */
+      var pc=d.getElementById('jvp-pace');
+      if(pc){
+        /* before the talk there is no pace to be behind */
+        if(!st.planned||!st.start){pc.textContent='';pc.className='jvp-pace';}
+        else {
+          var off=sec-st.planned;
+          var mm=Math.floor(Math.abs(off)/60),
+              ss=('0'+(Math.abs(off)%60)).slice(-2);
+          pc.textContent=Math.abs(off)<30?'on time'
+            :(mm+':'+ss+(off>0?' behind':' ahead'));
+          pc.className='jvp-pace'
+            +(Math.abs(off)<30?'':(off>0?' late':' ahead'));
+          pc.title=Math.abs(off)<30
+            ?'You are where the plan says you should be'
+            :('By this slide the plan expects '
+              +Math.floor(st.planned/60)+':'
+              +('0'+(st.planned%60)).slice(-2)+' on the clock');
+        }
+      }
+      /* what Running late saves (how far behind is already the pace
+         chip's), and a Skip button while a few slides would catch up */
+      var lsv=d.getElementById('jvp-saves'),jen=d.getElementById('jvp-enough');
+      if(lsv&&typeof lateSays==='function'){
+        var say=(mode==='view')?lateSays():null;
+        lsv.textContent=say?say.saves:'';
+        if(jen){
+          jen.hidden=!(say&&say.enough);
+          if(say&&say.enough){
+            jen.textContent='Skip just '+lateNames(say.enough.pick)
+              +', '+lateClock(say.enough.sec);
+            jen.title='Enough to catch up: the fewest optional slides '
+              +'ahead that cover how far behind you are';
+            jen.dataset.only=say.enough.pick.map(function(x){return x.i;})
+              .join(',');
+          }
+        }
+      }
+      var av=d.getElementById('jvp-adv'),avs=advSay();
+      if(av&&av.textContent!==avs) av.textContent=avs;
+      var sc=d.getElementById('jvp-slideclock');
+      if(sc){
+        if(!st.talk) sc.textContent='';
+        else {
+          var left=Math.round(st.talk*60-sec);
+          sc.textContent=left>=0
+            ?(Math.floor(left/60)+':'+('0'+(left%60)).slice(-2)+' left')
+            :(Math.floor(-left/60)+':'+('0'+((-left)%60)).slice(-2)
+              +' OVER');
+        }
+      }
+    },250);
+    presenterPush();
+    /* said once, here, when it is needed; the Present step only before the
+       show, since during one this toast is on the audience's screen */
+    toast('Presenter view opened \u2014 drag it to your other screen'
+      +(mode==='view'?'':', then press Present'));
+  }
+  /* the main window tells the presenter whenever anything moves */
+  function presenterSync(){
+    /* Running late's wording follows the slide */
+    if(typeof syncLateButton==='function') syncLateButton();
+    if(presWin&&!presWin.closed) presenterPush();
+    /* ...and a live presentation's followers */
+    if(typeof liveLeadSoon==='function') liveLeadSoon();
+  }
+  function buildsForSlide(i){
+    /* stepping backwards into a slide shows it as you left it: fully
+       built, and every flip book on its last frame */
+    var s=pres.slides[i];return s?slideStops(s):0;
+  }
+  /* ---- How a slide arrives, and what travels with it ----
+
+     1. Each slide has `s.trans`, its transition. It is per slide because
+        a deck-wide setting cannot express one slide flying in from the
+        last. A section may set a default.
+
+     2. Objects are matched across slides by `oid`. ensureOids
+        de-duplicates within a slide but not across slides, so a
+        duplicated slide keeps its source's oids and its objects match for
+        free. matchKey is the fallback for slides built separately.
+
+     3. The animation is FLIP, which needs no second renderer: measure the
+        outgoing slide's items, let renderSlide rebuild the page as usual,
+        then put each surviving item back where it was with a transform
+        and remove the transform. The browser animates the difference. The
+        page underneath is already correct.
+
+     4. FLIP composes with rotation. applyCommon writes `transform` for
+        a.rot, so the FLIP transform is prefixed onto the existing value
+        and removed by restoring the original string, never by clearing
+        it. Clearing it would un-rotate every rotated object mid-talk. */
+  var TRANS=[
+    ['','Cut','Nothing — the next slide is simply there.'],
+    ['fade','Fade','The old slide fades into the new slide.'],
+    ['black','Fade through black','The old slide fades to black, and the '
+     +'new slide comes up out of it.'],
+    ['push','Push','The new slide pushes the old slide off.'],
+    ['wipe','Wipe','The new slide is uncovered along an edge that crosses '
+     +'the old slide.'],
+    /* more kinds (45c-transitions.js has their directions) */
+    ['cover','Cover','The new slide slides in over the old slide.'],
+    ['uncover','Uncover','The old slide slides off, and the new slide is '
+     +'underneath.'],
+    ['split','Split','The new slide opens from the middle, or closes over '
+     +'the old slide.'],
+    ['zoom','Zoom','The old slide grows and fades into the new slide.'],
+    ['move','Move matching objects',
+     'Anything on both slides slides, grows or shrinks from where it '
+     +'was to where it is. Duplicate a slide and move something, and '
+     +'this is what you get.']
+  ];
+  var TRANS_MS=420;
+  /* How long. Each kind has its own natural length: a push as slow as a
+     fade looks sluggish, and a wipe as quick looks like a glitch. A
+     slide's s.tdur, in seconds, overrides it. */
+  var TRANS_DEF_MS={fade:420,black:800,push:600,wipe:700,cover:600,
+    uncover:600,split:700,zoom:500,move:420};
+  function transDefMs(k){return TRANS_DEF_MS[transBase(k)]||TRANS_MS;}
+  function transDurMs(i){
+    var sl=(pres.slides||[])[i];
+    var d=sl&&+sl.tdur;
+    if(d>0) return Math.round(Math.max(0.1,Math.min(10,d))*1000);
+    return transDefMs(transFor(i));
+  }
+  function transLabel(kind){
+    var lab='',base=transBase(kind),way=transDirWords(kind);
+    TRANS.forEach(function(t){if(t[0]===base) lab=t[1];});
+    /* and the direction */
+    return lab+(lab&&way?' '+way.toLowerCase():'');
+  }
+  /* the transition to use arriving at slide i: the slide's own, else its
+     section's, else none. */
+  function transFor(i){
+    var sl=(pres.slides||[])[i];
+    if(!sl) return '';
+    if(typeof sl.trans==='string') return sl.trans;
+    var sec=sl.sec&&(pres.sections||{})[sl.sec];
+    if(sec&&typeof sec.trans==='string') return sec.trans;
+    return '';
+  }
+  /* What an object is called when matching it across two slides: its oid
+     when there is one (a duplicated slide keeps them), otherwise matchKey
+     plus its position in reading order, the pairing Match slide uses. */
+  function flipKeys(sl){
+    var out={},seen={};
+    var ord=orderedIdx(sl||{});
+    ord.forEach(function(i){
+      var a=(sl.annots||[])[i];
+      if(!a||a.hide) return;
+      var k=a.oid?('o:'+a.oid):null;
+      if(!k){
+        var mk=matchKey(a);
+        seen[mk]=(seen[mk]||0)+1;
+        k='m:'+mk+':'+seen[mk];
+      }
+      out[i]=k;
+    });
+    return out;
+  }
+  /* Whose decision this is. core.css already turns every transition off
+     under prefers-reduced-motion, so asking here makes the preference
+     explicit and lets the menu say so instead of offering a control that
+     does nothing. Windows with animation effects switched off reports
+     this, and so does headless Edge. */
+  /* a press that plays motion (Preview, Play from here) plays it in full:
+     what is asked inside motionAsk is answered yes */
+  var motionAsked=0;
+  function motionAsk(fn){
+    motionAsked++;
+    try{return fn();}finally{motionAsked--;}
+  }
+  function motionOK(){
+    if(motionAsked) return true;
+    try{
+      return !window.matchMedia
+        ||!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }catch(e){return true;}
+  }
+  var _flipFrom=null,_transOld=null;
+  /* measure the outgoing slide, before renderSlide empties the stage */
+  function captureFlip(fromIdx){
+    transStop();          /* one still playing is over */
+    _flipFrom=null;_transOld=null;
+    if(mode!=='view') return;
+    /* and keep the outgoing slide itself. renderSlide empties the stage
+       with innerHTML, so the element survives, detached and intact. Push,
+       wipe, zoom and cross-fade need it, and nothing is drawn twice. */
+    var oldEl=stage?stage.querySelector('.slide'):null;
+    if(oldEl){
+      var orr=oldEl.getBoundingClientRect();
+      /* and its background and light, which are the next slide's by the
+         time it plays */
+      if(orr.width&&orr.height) _transOld={el:oldEl,r:orr,
+        cls:oldEl.className,bg:deckEl.style.getPropertyValue('--page-bg')};
+    }
+    var sl=(pres.slides||[])[fromIdx];
+    var layer=stage?stage.querySelector('.annot-layer'):null;
+    if(!sl||!layer) return;
+    var lr=layer.getBoundingClientRect();
+    if(!lr.width||!lr.height) return;
+    var keys=flipKeys(sl),map={};
+    Object.keys(keys).forEach(function(i){
+      var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
+      if(!el) return;
+      var r=el.getBoundingClientRect();
+      if(!r.width||!r.height) return;
+      map[keys[i]]={x:r.left-lr.left,y:r.top-lr.top,
+        w:r.width,h:r.height,in:flipInnerState(el)};
+    });
+    _flipFrom={map:map,lr:{w:lr.width,h:lr.height}};
+  }
+  /* The content, not the box. A content zoom (a.ts, written as `zoom` on
+     the body node) and a crop (a.crop, a clip-path on the same node)
+     change what shows inside an item without moving the .an-item, so
+     playFlip's "nothing moved" guard would skip them.
+     They are found by the style the renderer writes, not by class name,
+     because a cell body, a locked version card and an image get the same
+     two properties from three different branches. They are not flipped by
+     rect: the body's box is the frame's, so there is nothing to see, and
+     where the frame moves the body would be squashed a second time. Both
+     properties are animatable, so each is transitioned from the old value
+     to the new one and no rect is read. */
+  function flipInnerEl(el){
+    if(!el||!el.querySelector) return null;
+    return el.querySelector('[style*="zoom"],[style*="clip-path"]');
+  }
+  function flipInnerState(el){
+    var n=flipInnerEl(el); if(!n) return null;
+    return {zoom:parseFloat(n.style.zoom)||0,
+      clip:n.style.clipPath||n.style.webkitClipPath||''};
+  }
+  /* clip-path interpolates between two shapes of the same kind, and an
+     uncropped body has none: stand an inset of nothing in for it, so
+     cropping in (or out) is a transition like cropping further */
+  function flipClip(s,other){
+    return (!s&&/^inset\(/.test(other))?'inset(0% 0% 0% 0%)':s;
+  }
+  /* put the survivors back where they were, then let them travel */
+  function playFlip(){
+    var from=_flipFrom;
+    _flipFrom=null;
+    /* "skip animations" covers the transition between slides too: holding
+       back builds while a transition still played would be only half of
+       "no animations" */
+    if(!from||mode!=='view'||!motionOK()||talkNoBuilds) return;
+    var kind=transFor(cur),dur=transDurMs(cur);
+    /* into another presentation, the talk's transition, where the slide
+       has none of its own */
+    var xk=(typeof pzCrossTake==='function')?pzCrossTake():'';
+    if(!kind&&xk){kind=xk;dur=transDefMs(xk);}
+    var base=transBase(kind);
+    var old=_transOld;_transOld=null;
+    var sl=pres.slides[cur];
+    var layer=stage?stage.querySelector('.annot-layer'):null;
+    if(!sl||!layer) return;
+    var two=transCross(kind);     /* drawn with both slides: not Move */
+    if(two){
+      if(!playSlideTrans(two,old,dur)&&(base==='fade'||base==='black')){
+        /* no old slide to fade from (the first slide of a talk): the
+           new one fades in from the page, as it always did */
+        var sEl=stage.querySelector('.slide');
+        if(sEl){
+          sEl.style.transition='none';
+          sEl.style.opacity='0';
+          void sEl.offsetWidth;
+          sEl.style.transition='opacity '+dur+'ms ease';
+          sEl.style.opacity='';
+          setTimeout(function(){
+            sEl.style.transition='';},dur+60);
+        }
+      }
+      return;
+    }
+    if(base!=='move') return;
+    var lr=layer.getBoundingClientRect();
+    if(!lr.width||!lr.height) return;
+    /* Measure where each figure settles, not where it was drawn. A placed
+       figure is aspect-fitted a frame or two after its slide is in
+       (fitFigFrame), so measured now it still has its stored box and the
+       flip would squash it for the length of the transition. Fit them now,
+       in this task, before any rect is read. A figure whose picture has
+       not loaded keeps its own retries. */
+    $$('.an-item',layer).forEach(function(el){
+      if(el._fitNow) el._fitNow();});
+    var keys=flipKeys(sl),moved=[],clipped=[],zoomed=[];
+    Object.keys(keys).forEach(function(i){
+      var was=from.map[keys[i]];
+      if(!was) return;
+      var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
+      if(!el) return;
+      var r=el.getBoundingClientRect();
+      if(!r.width||!r.height) return;
+      var now={x:r.left-lr.left,y:r.top-lr.top,w:r.width,h:r.height};
+      var dx=was.x-now.x,dy=was.y-now.y;
+      var sx=was.w/now.w,sy=was.h/now.h;
+      /* The same, one level in: what changes inside the frame. Done before
+         the box's own guard, so a zoom or crop that left the box alone
+         still animates. Neither reads a rect (see flipInnerEl). */
+      var innerEl=flipInnerEl(el),wasIn=was.in;
+      if(innerEl&&wasIn){
+        var nowIn=flipInnerState(el);
+        if(nowIn){
+          /* a text size: `zoom` goes back to the old value and transitions
+             to the new, so the words grow where they stand */
+          if(wasIn.zoom>0&&nowIn.zoom>0
+             &&Math.abs(wasIn.zoom/nowIn.zoom-1)>=0.01){
+            innerEl.dataset.jvZoom=nowIn.zoom;
+            innerEl.style.transition='none';
+            innerEl.style.zoom=wasIn.zoom;
+            zoomed.push(innerEl);
+          }
+          /* a crop is a clip-path, which the browser will interpolate
+             between two insets — so hand it the old one and let the
+             transition do the rest. Cropping in from nothing, or out to
+             nothing, interpolates against an empty inset. */
+          var wc=flipClip(wasIn.clip,nowIn.clip),
+              nc=flipClip(nowIn.clip,wasIn.clip);
+          if(wc&&nc&&wc!==nc&&/^inset\(/.test(wc)&&/^inset\(/.test(nc)){
+            innerEl.dataset.jvClip=nc;
+            innerEl.dataset.jvClipEnd=nowIn.clip;
+            innerEl.style.transition='none';
+            innerEl.style.clipPath=wc;
+            innerEl.style.webkitClipPath=wc;
+            clipped.push(innerEl);
+          }
+        }
+      }
+      /* a pixel here and there is not a move; animating it would only
+         add a shimmer to a slide that did not change */
+      if(Math.abs(dx)<1&&Math.abs(dy)<1
+         &&Math.abs(sx-1)<0.01&&Math.abs(sy-1)<0.01) return;
+      /* Prefixed, and restored by putting the original string back:
+         applyCommon owns this property for a.rot, and clearing it would
+         un-rotate every rotated object mid-talk */
+      var base=el.style.transform||'';
+      el.dataset.jvFlip=base;
+      el.style.transformOrigin='0 0';
+      el.style.transition='none';
+      el.style.transform='translate('+dx+'px,'+dy+'px) scale('
+        +sx.toFixed(4)+','+sy.toFixed(4)+') '+base;
+      moved.push(el);
+    });
+    if(!moved.length&&!clipped.length&&!zoomed.length) return;
+    void layer.offsetWidth;         /* one reflow for the whole set */
+    moved.forEach(function(el){
+      el.style.transition='transform '+dur+'ms cubic-bezier('
+        +'.4,0,.2,1)';
+      el.style.transform=el.dataset.jvFlip||'';
+    });
+    /* one body can be both zoomed and cropped, so each adds its property
+       to whatever the other left in `transition` */
+    function flipTrans(el,prop){
+      var tr=el.style.transition;
+      el.style.transition=(tr&&tr!=='none'?tr+',':'')
+        +prop+' '+dur+'ms cubic-bezier(.4,0,.2,1)';
+    }
+    zoomed.forEach(function(el){
+      flipTrans(el,'zoom');
+      el.style.zoom=el.dataset.jvZoom;
+    });
+    clipped.forEach(function(el){
+      flipTrans(el,'clip-path');
+      el.style.clipPath=el.dataset.jvClip;
+      el.style.webkitClipPath=el.dataset.jvClip;
+    });
+    setTimeout(function(){
+      moved.forEach(function(el){
+        el.style.transition='';
+        el.style.transformOrigin='';
+        /* restore, never clear: the base string is what applyCommon
+           wrote and may carry a rotation */
+        el.style.transform=el.dataset.jvFlip||'';
+        delete el.dataset.jvFlip;
+      });
+      zoomed.forEach(function(el){
+        el.style.transition='';
+        delete el.dataset.jvZoom;
+      });
+      clipped.forEach(function(el){
+        el.style.transition='';
+        /* and the REAL end of it: an empty inset stood in for "no crop",
+           which must not be left behind as one */
+        var end=el.dataset.jvClipEnd;
+        if(end){el.style.clipPath=end;el.style.webkitClipPath=end;}
+        else{el.style.removeProperty('clip-path');
+          el.style.removeProperty('-webkit-clip-path');}
+        delete el.dataset.jvClip;
+        delete el.dataset.jvClipEnd;
+      });
+    },dur+80);
+  }
+  /* Cut is an answer, not the absence of one. TRANS[0][0] is '', so
+     `null` clears a slide's transition and '' is a real override of the
+     section's default. Otherwise "arrives cut" and "follow the section"
+     would be the same write. A section needs no such distinction, since
+     nothing sits above it, so setSectionTrans still deletes. */
+  function setTrans(i,kind){
+    var sl=(pres.slides||[])[i]; if(!sl) return;
+    if(kind==null) delete sl.trans; else sl.trans=String(kind);
+    markDirty();
+    if(typeof transRibbonSync==='function') transRibbonSync();
+    toast(kind==null
+      ?('This slide arrives however its section says: '
+        +transLabel(transFor(i)).toLowerCase())
+      :('This slide arrives: '+transLabel(kind).toLowerCase()));
+    if(i===cur) transPreview();
+  }
+  /* ---- The ribbon's controls for the above ----
+     Declarations only; transRibbonBoot runs from the boot sequence. */
+  function transRibbonBoot(){
+    TRANS.forEach(function(t){
+      var b=$(transBtnId(t[0]));
+      if(!b) return;
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        setTrans(cur,transPick(transFor(cur),t[0]));
+        transRibbonSync();
+      });
+    });
+    var door=$('#trans-scope');
+    if(door) door.addEventListener('click',function(e){
+      e.stopPropagation();openTransScope(door);});
+    transDirBoot();
+    transPreviewBoot();
+    /* how long this slide's transition takes, in seconds, like
+       PowerPoint's Duration box. The kind's own length is shown until you
+       change it, and putting that back stores nothing. */
+    var du=$('#trans-dur');
+    if(du) du.addEventListener('change',function(){
+      var sl=(pres.slides||[])[cur]; if(!sl) return;
+      var v=parseFloat(du.value);
+      var def=transDefMs(transFor(cur))/1000;
+      if(!(v>0)||Math.abs(v-def)<0.005) delete sl.tdur;
+      else sl.tdur=Math.round(Math.max(0.1,Math.min(10,v))*100)/100;
+      markDirty();transRibbonSync();
+      toast('This slide\u2019s transition takes '
+        +(transDurMs(cur)/1000)+' s');
+    });
+  }
+  /* ---- Who gets this transition ----
+     A menu of scopes: this slide, all slides, a range, sections. Every
+     scope writes the transition onto each slide it names. It does not
+     write a section default for the section scope: a default and a
+     per-slide override cannot both apply, the slide wins, so setting the
+     default on a section whose slides carry their own would appear to do
+     nothing. `pres.sections[id].trans` is left alone, so a default set
+     from the filmstrip menu still governs slides with no answer of their
+     own. */
+  function transKindNow(){
+    /* the effective one, so a scope means what you can see on this
+       slide -- inside a section that may be the section's */
+    var sl=(pres.slides||[])[cur];
+    return (sl&&typeof sl.trans==='string')?sl.trans:transFor(cur);
+  }
+  function transGiveTo(idxs,kind,what){
+    if(!idxs||!idxs.length) return;
+    /* and its length, as it is on this slide */
+    var td=(pres.slides||[])[cur]&&(pres.slides||[])[cur].tdur;
+    idxs.forEach(function(i){
+      var s=(pres.slides||[])[i]; if(!s) return;
+      s.trans=String(kind);
+      if(td) s.tdur=td; else delete s.tdur;
+    });
+    markDirty();renderFilm();transRibbonSync();
+    toast(what+': '+transLabel(kind).toLowerCase()
+      +(idxs.length>1?'. Ctrl+Z undoes the lot.':''));
+  }
+  function transAllIdxs(){
+    return (pres.slides||[]).map(function(s,i){return i;});
+  }
+  function openTransScope(btn){
+    var old=$('#trans-scope-menu'); if(old) old.remove();
+    var m=document.createElement('div');
+    m.className='sh-menu match-menu';m.id='trans-scope-menu';
+    var kind=transKindNow();
+    function row(icon,label,fn){
+      var b=document.createElement('button');
+      b.className='dbtn vw-opt';
+      b.innerHTML=bic(icon)+' ';
+      /* a section name is user data and stays a text node */
+      b.appendChild(document.createTextNode(label));
+      b.addEventListener('click',function(e){
+        e.stopPropagation();overlayDrop(m);fn();});
+      m.appendChild(b);
+      return b;
+    }
+    if(typeof menuHead==='function')
+      menuHead(m,'give \u201c'+transLabel(kind).toLowerCase()+'\u201d to');
+    row('frame','This slide',function(){
+      transGiveTo([cur],kind,'This slide arrives');});
+    var runs=(typeof sectionRuns==='function')
+      ?sectionRuns().filter(function(r){return r.id;}):[];
+    runs.forEach(function(r){
+      var idxs=[],i;
+      for(i=r.at;i<r.at+r.n;i++) idxs.push(i);
+      row('film',r.name,function(){
+        transGiveTo(idxs,kind,'Every slide in \u201c'+r.name+'\u201d arrives');});
+    });
+    row('together','All slides',function(){
+      transGiveTo(transAllIdxs(),kind,'Every slide arrives');});
+    row('scope','Choose slides',function(){transScopeDlg(kind);});
+    overlayMount(btn,m);
+  }
+  /* The tick list, which is where "in range" lives: a list grouped by
+     section with a tri-state header per section can express a range, a
+     section, several sections or an arbitrary handful. Its exclusion map
+     is keyed on the slide object rather than its index, as the Apply
+     dialog's is, because a splice from move/delete/duplicate would
+     silently re-point an index-keyed set. */
+  /* Also used for the code's colours (cbThemeScope): `opt` gives the
+     wording and what Give does: {what, count(n), give(list)} */
+  function transScopeDlg(kind,opt){
+    var dlg=$('#ts-dlg'); if(!dlg) return;
+    var off=new WeakMap();
+    function has(s){return !!s&&!off.has(s);}
+    function idxs(){
+      var out=[];
+      (pres.slides||[]).forEach(function(s,i){if(has(s)) out.push(i);});
+      return out;
+    }
+    function sync(){
+      var n=idxs().length,c=$('#ts-count'),ok=$('#ts-ok');
+      if(c) c.textContent=!n?'No slides chosen':opt?opt.count(n)
+        :(n+' slide'+(n===1?'':'s')+' will arrive '
+          +transLabel(kind).toLowerCase());
+      if(ok){ok.disabled=!n;
+        ok.textContent=n?('Give it to '+n+' slide'+(n===1?'':'s')):'Give it';}
+    }
+    function build(){
+      var w=$('#ts-what');
+      if(w) w.textContent=opt?opt.what:('Every one of them arrives '
+        +transLabel(kind).toLowerCase()+'.');
+      var host=$('#ts-scope'); if(!host) return;
+      host.innerHTML='';
+      ((typeof sectionRuns==='function')?sectionRuns():[{id:'',name:'',
+        at:0,n:(pres.slides||[]).length}]).forEach(function(r){
+        var i;
+        if(r.id){
+          var h=document.createElement('div');h.className='aa-sech';
+          var hck=document.createElement('input');hck.type='checkbox';
+          var on=0;
+          for(i=r.at;i<r.at+r.n;i++) if(has(pres.slides[i])) on++;
+          hck.checked=on>0;hck.indeterminate=on>0&&on<r.n;
+          hck.addEventListener('change',function(){
+            for(var j=r.at;j<r.at+r.n;j++){
+              var s2=pres.slides[j]; if(!s2) continue;
+              if(hck.checked) off.delete(s2); else off.set(s2,1);
+            }
+            build();sync();});
+          h.appendChild(hck);
+          var ht=document.createElement('span');
+          ht.textContent=r.name;h.appendChild(ht);
+          host.appendChild(h);
+        }
+        var grid=document.createElement('div');grid.className='aa-grid';
+        for(i=r.at;i<r.at+r.n;i++)(function(i2){
+          var sl=(pres.slides||[])[i2]; if(!sl) return;
+          var lab=document.createElement('label');lab.className='find-ck';
+          var ck=document.createElement('input');ck.type='checkbox';
+          ck.checked=has(sl);
+          ck.addEventListener('change',function(){
+            if(ck.checked) off.delete(sl); else off.set(sl,1);
+            build();sync();});
+          lab.appendChild(ck);
+          var n2=document.createElement('span');
+          n2.className='aa-slide-n';n2.textContent=(i2+1);lab.appendChild(n2);
+          var t2=document.createElement('span');
+          t2.className='aa-slide-t';
+          t2.textContent=(typeof slideTitle==='function')?slideTitle(sl):'';
+          lab.appendChild(t2);
+          lab.title=t2.textContent;
+          grid.appendChild(lab);
+        })(i);
+        host.appendChild(grid);
+      });
+    }
+    function close(){dlg.hidden=true;}
+    function bind(id,fn){
+      var b=$('#'+id); if(!b) return;
+      b.onclick=function(e){e.stopPropagation();fn();};
+    }
+    bind('ts-all',function(){off=new WeakMap();build();sync();});
+    bind('ts-none',function(){
+      (pres.slides||[]).forEach(function(s){off.set(s,1);});build();sync();});
+    bind('ts-close',close);
+    bind('ts-cancel',close);
+    bind('ts-ok',function(){
+      var list=idxs();close();
+      if(opt){opt.give(list);return;}
+      transGiveTo(list,kind,list.length===1?'That slide arrives'
+        :(list.length+' slides arrive'));});
+    /* the canvas listens for Escape and for plain letters, so a dialog
+       on top of it stops the key before it can nudge a shape */
+    dlg.onkeydown=function(e){
+      e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();close();}};
+    dlg.onclick=function(e){if(e.target===dlg) close();};
+    build();sync();
+    dlg.hidden=false;
+  }
+  function transBtnId(kind){
+    return '#trans-'+(kind===''?'cut':kind);
+  }
+  function transRibbonSync(){
+    if(!(pres.slides||[]).length) return;
+    var now=transFor(cur);
+    TRANS.forEach(function(t){
+      var b=$(transBtnId(t[0]));
+      if(b) b.setAttribute('aria-pressed',
+        (transBase(now)===t[0]).toString());
+    });
+    transDirSync(now);
+    var pv=$('#trans-preview');   /* a cut is nothing to see */
+    if(pv) pv.disabled=!now;
+    /* a cut takes no time */
+    var du=$('#trans-dur');
+    if(du){
+      du.disabled=!now;
+      du.value=now?String(transDurMs(cur)/1000):'';
+    }
+    advRibbonSync();   /* the slide's times, the same way */
+  }
+  /* A section's own colour. '' puts it back on the automatic cycle.
+     Refreshes, because a heading wearing '@section' must repaint and the
+     strip's dot must follow. */
+  function setSectionColor(id,hex){
+    var m=(pres.sections||{})[id]; if(!m) return;
+    if(/^#[0-9a-f]{6}$/i.test(hex||'')) m.color=hex; else delete m.color;
+    markDirty();refresh();
+    toast(m.color?('This section\u2019s colour is '+m.color)
+      :'This section is back on the automatic colour');
+  }
+  function setSectionTrans(id,kind){
+    var m=(pres.sections||{})[id]; if(!m) return;
+    if(kind) m.trans=kind; else delete m.trans;
+    markDirty();renderFilm();
+    /* the Animation tab's tiles describe the current slide, and its
+       section default just changed, so they are synced again */
+    if(typeof transRibbonSync==='function') transRibbonSync();
+    var lab=transLabel(kind);
+    var here=(pres.slides||[])[cur];   /* preview if this slide follows the section default */
+    if(here&&here.sec===id&&typeof here.trans!=='string') transPreview();
+    toast('Every slide in this section arrives: '+lab.toLowerCase());
+  }
+  /* ---- Finding a slide while presenting ----
+     One matcher serves both windows: `slideHits` answers "where is the
+     slide about X" for the presenter view and for the single-screen show,
+     so the two cannot disagree.
+
+     A slide's words are its name, every piece of text on it (text boxes,
+     table cells, captions, a title slide's title and subtitle) and its
+     speaker notes. A hit only in the notes says so, because jumping to a
+     slide expecting to see the word on screen and not finding it is worse
+     than not finding the slide.
+
+     The map is the search results: a search box filters the overview
+     (every slide, in its sections, click to go), which also makes the map
+     reachable while presenting. */
+  function slideWords(sl){
+    if(!sl) return {on:'',notes:''};
+    var on=[];
+    if(sl.label) on.push(sl.label);
+    if(sl.layout==='title'){on.push(sl.title||'');on.push(sl.sub||'');}
+    (sl.annots||[]).forEach(function(a){
+      if(!a||a.hide) return;
+      if(a.k==='text'&&a.text) on.push(a.text);
+      if(a.k==='table'&&Array.isArray(a.rows))
+        a.rows.forEach(function(r){
+          (r||[]).forEach(function(c){
+            if(typeof c==='string'&&c) on.push(c);
+            else if(c&&typeof c.t==='string'&&c.t) on.push(c.t);
+          });
+        });
+      if(a.cap&&typeof a.cap==='string') on.push(a.cap);
+      /* what a picture says it shows: a PDF page's words, a Mermaid
+         diagram's */
+      if(a.k==='image'&&!a.dec)
+        on.push(a.mmd&&a.mmd.t?String(a.mmd.t):String(a.alt||''));
+      /* A notebook card's words are on the slide. Cells were reached only
+         through the single slideTitle() call below, which returns one
+         title, so prose placed from a notebook would be missed by search.
+         embBody has already parsed the html for cellFacets. */
+      if(a.k==='cell'&&a.ref){
+        var it=resolveRef(a.ref);
+        if(it&&it.title) on.push(it.title);
+        var bn=(typeof embBody==='function')?embBody(a.ref):null;
+        /* A live page keeps the card in the notebook's own DOM rather
+           than in the embedded map, and a deck can be opened either way
+           — so ask the map first and the page second, and never come
+           back with nothing when the words are plainly there. */
+        var live=(!bn&&typeof cardEl==='function')?cardEl(a.ref):null;
+        var bt=String((bn&&bn.textContent)||(live&&live.textContent)||'')
+          .replace(/\s+/g,' ').trim();
+        /* The code counts too. A frame showing a code card draws the
+           code, so a name defined in it is as visible on the slide as a
+           paragraph is, and the function that made a figure is the
+           commonest thing to hunt a slide by. */
+        var ef=(typeof embFor==='function')?embFor(a.ref):null;
+        var ct=(ef&&ef.code)?String(ef.code).replace(/\s+/g,' ').trim():'';
+        /* Generous, because this string is what the search matches and
+           the snippet is cut from around the hit rather than from the
+           front of it — a tight cap here would put a word plainly on
+           the slide back out of reach, which is the whole defect. The
+           bound is only about the cost of running this per keystroke. */
+        [bt,ct].forEach(function(w){
+          if(w) on.push(w.length>4000?w.slice(0,4000):w);});
+      }
+    });
+    var t=slideTitle(sl);
+    if(t) on.push(t);
+    /* slideTitle usually returns one of the pieces already collected --
+       a slide whose only text is its heading is named by that heading --
+       so the snippet would otherwise read "the word · the word" */
+    var seen={},uniq=[];
+    on.forEach(function(p){
+      var k=String(p).trim(); if(!k||seen[k]) return;
+      seen[k]=1;uniq.push(k);
+    });
+    return {on:uniq.join(', '),notes:(sl.notes||'')};
+  }
+  /* every slide whose words contain the query, in deck order, each with
+     enough context to tell one hit from another */
+  function slideHits(q){
+    q=String(q||'').trim().toLowerCase();
+    if(!q) return [];
+    var out=[];
+    (pres.slides||[]).forEach(function(sl,i){
+      var w=slideWords(sl);
+      var inOn=w.on.toLowerCase().indexOf(q)>=0;
+      var inNotes=w.notes.toLowerCase().indexOf(q)>=0;
+      if(!inOn&&!inNotes) return;
+      /* the snippet comes from wherever the hit actually was */
+      var src=inOn?w.on:w.notes;
+      var at=src.toLowerCase().indexOf(q);
+      var from=Math.max(0,at-28);
+      out.push({i:i,onSlide:inOn,
+        where:inOn?'':'in the notes',
+        snip:(from?'…':'')+src.slice(from,at+q.length+34).trim()
+          +((at+q.length+34)<src.length?'…':'')});
+    });
+    return out;
+  }
+  /* ---- Deck history ----
+     Snapshots on save, a slide-by-slide comparison of two versions, and
+     recovery of a destroyed slide.
+
+     1. IndexedDB, not localStorage. A snapshot is the whole deck,
+        including placed images as data URIs, and localStorage's quota is
+        too small for twenty copies (it is why self-contained decks keep
+        figures out of the pres object). IndexedDB is already open for
+        file handles.
+        There is one record per snapshot, plus a small index holding only
+        what the list needs to draw itself (as `pres.cuts` holds only
+        names). Keeping the list in one record would rewrite every
+        snapshot on every save.
+
+     2. The notebook's rule: one version on open, one on every explicit
+        save, deduplicated when nothing changed, capped. The dedupe is what
+        makes "open, look, close" free.
+
+     3. The comparison pairs slides by `sid`. Pairing by index reports
+        everything below an inserted slide as changed. With a durable name
+        per slide the answer is accurate: changed, moved, new or gone. A
+        sid is minted whenever a deck is recorded. Snapshots from before
+        that fall back to positional pairing, and the panel says so.
+
+     4. A mini diagram first, the real render on demand. Rendering forty
+        slides twice in full is slow and most rows are identical. The
+        strip's thumbnail shows a moved box or a lost figure at a glance;
+        opening a row renders both sides with the same renderer. */
+  var HIST_KEEP=20,histOps=Promise.resolve();
+  /* ---- Branches ----
+     The history is a tree, not a list: going back to an older version and
+     carrying on must fork rather than rewrite what "before" means.
+
+     `histHead` is where the live deck sits: the snapshot it descends
+     from. Every new snapshot records it as `p`, then becomes it. Going
+     back to an older version moves the head there, so the next save
+     forks.
+
+     `br` is the branch's name, inherited from the parent so a branch
+     costs one naming, not one per save.
+
+     HIST_KEEP=20 still evicts the oldest entry, which can be one that
+     others descend from, so eviction splices: every child of a dropped
+     entry is re-pointed at that entry's own parent first. Otherwise rows
+     would point at an id that no longer exists. */
+  var histHead=null;   /* the snapshot the live deck descends from */
+  var histBranch='';   /* ...and the branch it is on ('' = the trunk) */
+  /* A snapshot is one write, and so is each thing that reads a list and
+     writes it back. Serialising them keeps two quick Saves from
+     interleaving, and a rename waits behind a save already in flight. The
+     write itself is one transaction that reads the list again inside it
+     (46b-version-store.js vsAdd), which keeps two tabs from erasing each
+     other's entry. */
+  function histRun(fn){
+    var run=histOps.then(fn).catch(function(){return false;});
+    histOps=run.then(function(){});
+    return run;
+  }
+  /* Where you are in the tree, kept between sessions. The pointer is one
+     small value stored with the index. Seeding validates it against the
+     index (the snapshot it points at may have been evicted), and a
+     history with no pointer falls back to the tip, the linear
+     assumption, instead of re-rooting. Without the stored pointer a
+     reload would forget the head and the next save would write a
+     parentless root. */
+  function histPtrSave(name){
+    var ptr={h:histHead||'',br:histBranch||''};
+    return vsEdit(vsKey(name),function(cur){cur.ptr=ptr;return true;})
+      .catch(function(){}).then(function(){hfLoad(name);});
+  }
+  function histSeed(){
+    var name=pres&&pres.name;
+    if(!name) return Promise.resolve(false);
+    return histRun(function(){
+      var K=vsKey(name);
+      /* what an older Junoview left under this name comes over first
+         (vsTake) */
+      return vsTake(K).then(function(){return vsIndex(K);})
+        .then(function(rec){
+          var ptr=rec.ptr,ix=rec.ix;
+          /* the deck can have been switched while this read was queued;
+             writing the OLD deck's pointer onto the new one would be
+             the exact cross-parenting loadPresentation guards against */
+          if(!pres||pres.name!==name) return false;
+          var hit=null;
+          ix.forEach(function(e){
+            if(ptr&&e.id===ptr.h) hit=e;});
+          if(hit){
+            histHead=hit.id;
+            histBranch=(ptr.br!=null&&ptr.br!=='')?ptr.br:(hit.br||'');
+          } else if(ix.length){
+            var tip=ix[ix.length-1];
+            histHead=tip.id;histBranch=tip.br||'';
+          } else {histHead=null;histBranch='';}
+          hfLoad(name);   /* what a file save of it carries */
+          return true;
+        });
+    });
+  }
+  /* the list of a presentation's versions. Whatever looks at a
+     presentation's versions asks this first, and this first takes in what
+     lies under the older keys for the name */
+  function histIndexAt(name){
+    var K=vsKey(name);
+    return vsTake(K).then(function(){return vsIndex(K);})
+      .then(function(rec){return rec.ix;});
+  }
+  function histIndex(){
+    var name=pres.name;
+    return histOps.then(function(){return histIndexAt(name);})
+      .catch(function(){return [];});
+  }
+  /* the whole deck as it stands, in the form a save would write */
+  function histText(){
+    ensureSids();
+    return JSON.stringify(normPres(pres));
+  }
+  /* Capture synchronously. No delayed IndexedDB callback is allowed to
+     discover that the deck was renamed, edited, or given another slide
+     while a file/server write was awaiting its result. */
+  function histCapture(){
+    if(!pres||!pres.slides) return null;
+    /* deck and deckGen come after txt (a literal's values are read in
+       order) because histText's ensureSids can mint ids, which changes the
+       deck (deckGen; see histClean), though it is no undo step */
+    try{return {name:pres.name||'untitled',txt:histText(),
+      n:pres.slides.length,deck:pres,gen:deckGen};}
+    catch(e){return null;}
+  }
+  /* ---- Opening an unchanged deck takes no snapshot ----
+     Serialising the whole deck on every arrival, then reading the last
+     stored snapshot back to find it identical, is wasted work. This is
+     the deck object and edit count (deckGen) at the last stored-or-matched
+     snapshot: the same deck at the same count has nothing new to keep. */
+  var histClean=null;
+  function histUnchanged(){
+    return !!(histClean&&pres&&histClean.deck===pres
+      &&histClean.gen===deckGen&&histClean.name===(pres.name||'untitled'));
+  }
+  /* ---- A checkpoint is a snapshot you meant ----
+     Every other snapshot is a side-effect of opening, saving or
+     restoring, and the keep-the-newest-twenty rule discards them in
+     arrival order. `mark` names a snapshot and keeps it. */
+  function snapTake(why,captured,ready,mark){
+    var cap=captured||histCapture();
+    if(!cap) return Promise.resolve(false);
+    var gate=(ready===undefined)
+      ?Promise.resolve(true)
+      :Promise.resolve(ready).catch(function(){return false;});
+    /* Queue now, even when the successful write is still pending. A
+       rename initiated after the Save then waits behind this operation
+       and migrates the snapshot to the new name. */
+    return histRun(function(){
+      return gate.then(function(ok){
+        if(!ok) return false;
+        return histIndexAt(cap.name).then(function(ix){
+          /* the text cut at its pictures and each picture named: what is
+             written, and what the last version is compared with (pieces
+             against pieces: no stored text is read back) */
+          return vsPack(cap.txt).then(function(pk){
+            var last=ix[ix.length-1];
+            var write=function(){
+              return snapWrite(cap,ix,why,mark,pk).then(function(r){
+                if(r) histKept(cap);return r;});
+            };
+            /* a merge is recorded even where every choice was to keep
+               what is here, so settled choices are not asked again */
+            if(cap.mg) return write();
+            /* Deduped. Open, look, close should cost nothing, and a
+               history with the same deck in it nine times cannot be
+               read. A checkpoint is taken even when nothing changed:
+               you are marking this moment, not this content */
+            if(!last||mark||last.len!==cap.txt.length||last.n!==cap.n)
+              return write();
+            return vsIs(vsKey(cap.name),last.id,pk,cap.txt)
+              .then(function(same){
+                if(same){histKept(cap);return false;}
+                return write();
+              });
+          });
+        });
+      });
+    });
+  }
+  /* the stored history now ends with this capture's content */
+  function histKept(cap){
+    histClean=cap&&cap.deck?{deck:cap.deck,gen:cap.gen,name:cap.name}:null;
+  }
+  /* A checkpoint is never the one thrown away. Only unmarked entries are
+     candidates, oldest first; if a deck were all checkpoints the list
+     simply grows. Takes them out of `next` and hands them back. */
+  /* Nor is a branch. The newest version of every branch is kept, and the
+     version two branches parted at, since a merge is worked out against
+     it. The version a merge took a slide from is kept for the same
+     reason, as is the version the merge made. */
+  function histKeepers(next){
+    var keep={},by={},tip={};
+    next.forEach(function(e){by[e.id]=e;});
+    if(next.every(function(e){return (e.br||'')===(next[0].br||'')&&!e.mg;}))
+      return keep;                     /* one branch: the rule as it was */
+    next.forEach(function(e){
+      var br=e.br||'',t=tip[br],p=by[e.p];
+      if(!t||(e.at||0)>=(t.at||0)) tip[br]=e;
+      if(p&&(p.br||'')!==br) keep[p.id]=1;
+      (Array.isArray(e.mg)?e.mg:[]).forEach(function(m){
+        if(m&&by[m.v]) keep[m.v]=1;});
+    });
+    Object.keys(tip).forEach(function(br){keep[tip[br].id]=1;});
+    return keep;
+  }
+  function histEvict(next){
+    var over=next.length-HIST_KEEP,drop=[],keep=over>0?histKeepers(next):{};
+    for(var di=0;di<next.length&&over>0;di++){
+      if(next[di].mk||keep[next[di].id]) continue;
+      drop.push(next[di]);over--;
+    }
+    /* Splice, don't sever. The dropped entries are the oldest, and on a
+       tree they can have children; re-point each child at its grandparent
+       so the tree stays connected and merely gets shallower. Done
+       oldest-first, and over the dropped entries as well as the kept
+       ones, so a run of dropped ancestors collapses in one pass (a merge
+       can drop several at once). */
+    var all=next.slice();
+    drop.forEach(function(d){
+      all.forEach(function(e2){
+        if(e2.p===d.id){
+          if(d.p) e2.p=d.p; else delete e2.p;
+        }
+      });
+    });
+    drop.forEach(function(d){
+      var at=next.indexOf(d); if(at>=0) next.splice(at,1);
+    });
+    return drop;
+  }
+  /* `pk`: the capture's text, cut and named (vsPack) */
+  function snapWrite(cap,ix,why,mark,pk){
+    var id='v'+(Date.now().toString(36))
+      +Math.random().toString(36).slice(2,5);
+    var ent={id:id,at:Date.now(),why:why||'saved',
+      n:cap.n,len:cap.txt.length};
+    /* absent-is-default, the rule the deck format follows everywhere: a
+       trunk snapshot with no parent stores neither key, so a history
+       written before branches existed reads as a trunk and is right */
+    if(histHead) ent.p=histHead;
+    if(histBranch) ent.br=histBranch;
+    if(mark) ent.mk=1;              /* a checkpoint is kept, and shown as kept */
+    if(cap.mg) ent.mg=cap.mg;       /* what a merge took from */
+    histHead=id;
+    histNoteWrite();      /* the idle rule's clock */
+    var br=histBranch||'';
+    /* One transaction: the pictures the store lacks, the version, the
+       list with the head on the new version, then what eviction lets go
+       and the pictures nobody names any more. A crash anywhere leaves the
+       history as it was. */
+    return vsAdd(vsKey(cap.name),[{e:ent,pk:pk}],
+      {ptr:function(){return {h:id,br:br};}}).then(function(){
+      /* what a file carries of the new version, from the pieces in hand:
+         no version is read back to save a file */
+      hfNote(id,pk);
+      return histPtrSave(cap.name);   /* the head moved */
+    }).then(function(){return true;}).catch(function(){return false;});
+  }
+  /* A version's text is its pieces and its pictures, read and put
+     together again; this can take a moment for a presentation of many
+     pictures. */
+  function snapRead(id){
+    var K=vsKey(pres.name);
+    return histOps.then(function(){return vsTake(K);}).then(function(){
+      return vsText(K,id);
+    }).then(function(t){
+      if(typeof t!=='string') return null;
+      try{return JSON.parse(t);}catch(e){return null;}
+    }).catch(function(){return null;});
+  }
+  /* A deleted presentation's history goes with it. Kept under its name,
+     it would become the history of the next presentation given that name
+     (New picks the first free "presentation-N"), whose History would list
+     the deleted deck's versions and could put them back. Queued like a
+     rename, so it cannot cut across a snapshot still being written. What
+     an older Junoview left under the name goes too. */
+  function histDrop(name){
+    if(!name) return Promise.resolve(false);
+    return histRun(function(){
+      var K=vsKey(name);
+      return vsOldDrop(K).then(function(){return vsDropAll(K);})
+        .then(function(){
+          delete hfFiles[name];delete vsMoveSt[K];return true;});
+    });
+  }
+  /* Move every version with the deck: the pictures move with the
+     versions, in one transaction (vsRenameAll), so an interruption
+     leaves the history under one name or the other, whole. */
+  function histRename(oldName,newName){
+    if(!oldName||!newName||oldName===newName)
+      return Promise.resolve(false);
+    return histRun(function(){
+      var K1=vsKey(oldName),K2=vsKey(newName);
+      return vsTake(K1).then(function(){return vsIndex(K1);})
+        .then(function(rec){
+          if(!rec.ix.length) return false;
+          /* nothing an older Junoview left under the new name is taken
+             for this presentation's later */
+          return vsOldDrop(K2).then(function(){
+            return vsRenameAll(K1,K2);
+          }).then(function(moved){
+            if(!moved) return false;
+            delete hfFiles[oldName];hfLoad(newName);return true;});
+        });
+    });
+  }
+  /* ---- The history travels with the file ----
+     Versions live in this browser's IndexedDB under the deck's name,
+     twenty deep. A file carries them beside the deck (`history`, by deck
+     name, next to `presentations`), and opening it restores any this
+     browser lacks, by id. A file opened twice adds nothing the second
+     time, and two computers saving into one file end up with both sets.
+
+     To keep the file small the versions share what they have in common.
+     Each is its deck with the slides taken out plus a list of slides.
+     Every distinct slide and every distinct deck-without-slides is
+     written once in `pool`. A string over HF_BIG (such as a picture) is
+     written once in `big` and named in the pool (NUL + "jvf<n>", as
+     histBigRep names them for undo). The deck keeps its `slides` key, as
+     0, so a version unpacked here is the very text it was stored as and
+     snapTake's dedupe still sees it as the same.
+
+     A file is written synchronously (its text is taken before the save
+     dialog), so what it needs is ready beforehand: hfFiles holds it per
+     deck, refreshed whenever the store or its pointer changes. Writers
+     for decks not on screen load theirs first.
+
+     A save reads no version back. What is kept ready is each version's
+     split form made from its pieces: the text between its pictures, with
+     a short token where each picture was (hfLean). It is read once, holds
+     no picture, and for a version this page wrote is made from the pieces
+     in hand (hfNote). The `history` object is made when the file is
+     (hfFor): a picture the presentation still holds is the presentation's
+     own string, found by its name, so no picture is read from the store.
+
+     What a file carries of its versions is a choice (File size, fszHist):
+       'all'   every version with every picture;
+       'lean'  every version, without the pictures no longer in the
+               presentation (the default). Such a picture is written as
+               one small placeholder (hfGone) in place of its bytes, so
+               deleting a picture makes the file smaller at the next save.
+               Every box keeps its place, size, crop and words; only
+               pictures (data:image URIs) are left out, never text;
+       'none'  no versions.
+     The file format is unchanged (DECK-FORMAT.md, `history`). In this
+     browser nothing is lost: the store keeps every picture, and a version
+     this browser has is never replaced by a file's (hfAdopt asks for the
+     id before it unpacks anything). The placeholder carries the name of
+     the picture it stands for, so a version taken in from a file gets the
+     picture back where this browser's store still holds one of that name
+     (vsPack, vsPutOne). */
+  var HF_BIG=8192,HF_NUL=String.fromCharCode(0);
+  var hfParts={};      /* version id -> its split form, made once */
+  var hfFiles={};      /* deck name -> what a file of it is written from */
+  var hfWaiting={};    /* deck name -> a load queued and not yet begun */
+  /* The split form of a stored version, with no picture read: its pieces
+     joined by a token where each picture was (NUL, "jvp", the picture's
+     name, ";", inside the JSON string the picture was in), read as JSON
+     with the slides taken out. Returns {d, s, p}, or null where the
+     pieces cannot be read so: a text that already holds such a token, a
+     picture cut where no JSON string is (a key), or no JSON at all. That
+     version is split whole, pictures and all (hfRaw). */
+  function hfLean(rec){
+    if(!rec||!Array.isArray(rec.t)||!Array.isArray(rec.p)
+       ||rec.t.length!==rec.p.length+1) return null;
+    var esc='\\u0000jvp',tok=HF_NUL+'jvp',lean=rec.t[0],i,n=0,o;
+    if(lean.indexOf(esc)>=0) return null;
+    for(i=0;i<rec.p.length;i++){
+      if(rec.t[i+1].indexOf(esc)>=0) return null;
+      lean+=esc+rec.p[i]+';'+rec.t[i+1];
+    }
+    try{
+      o=JSON.parse(lean,function(k,v){
+        if(typeof v==='string'&&v.indexOf(tok)>=0)
+          n+=v.split(tok).length-1;
+        return v;
+      });
+    }catch(e){return null;}
+    /* every token came out inside a value, where a file's writer puts
+       the picture back */
+    if(n!==rec.p.length||!o||typeof o!=='object'||Array.isArray(o))
+      return null;
+    var sl=Array.isArray(o.slides)?o.slides:[];
+    o.slides=0;
+    return {d:JSON.stringify(o),
+      s:sl.map(function(x){return JSON.stringify(x);}),p:rec.p.slice()};
+  }
+  /* ...and of a whole text, its pictures in it */
+  function hfRaw(txt){
+    var o=JSON.parse(txt);
+    var sl=(o&&Array.isArray(o.slides))?o.slides:[];
+    o.slides=0;
+    return {d:JSON.stringify(o),
+      s:sl.map(function(x){return JSON.stringify(x);}),raw:1};
+  }
+  /* a version this page has just written: its split form from the
+     pieces it was written from */
+  function hfNote(id,pk){
+    try{
+      var pt=pk.w!=null?hfRaw(pk.w):hfLean({t:pk.t,p:pk.p});
+      if(pt) hfParts[id]=pt;
+    }catch(e){}
+  }
+  /* the split form of every version of `ix`, read where it is not known */
+  function hfSplits(K,ix){
+    return vsSeq(ix,function(e){
+      if(hfParts[e.id]) return null;
+      return vsRec(K,e.id).then(function(rec){
+        var pt=null;
+        try{pt=hfLean(rec);}catch(err){pt=null;}
+        if(pt){hfParts[e.id]=pt;return null;}
+        return (rec&&typeof rec.w==='string'?Promise.resolve(rec.w)
+          :vsText(K,e.id)).then(function(txt){
+          if(typeof txt==='string') hfParts[e.id]=hfRaw(txt);
+        });
+      }).catch(function(){});
+    });
+  }
+  /* The placeholder: a small picture that says, in words, that the
+     picture was not kept with this version of the file. An SVG with no
+     size of its own, so it fills the box the picture had and its words
+     are never stretched. It carries the name of the picture it stands
+     for (a parameter of the data: URI, which every browser reads past),
+     and is shorter than the store's limit, so it stays in a version's
+     text as the words it is. */
+  var hfGoneB64='';
+  function hfGoneBody(){
+    if(!hfGoneB64) hfGoneB64=btoa('<svg xmlns="http://www.w3.org/2000/svg" '
+      +'viewBox="0 0 320 180"><rect x="-4000" y="-4000" width="8320" '
+      +'height="8180" fill="#e7ecf1"/><rect x="5" y="5" width="310" '
+      +'height="170" rx="6" fill="none" stroke="#7d8fa1" stroke-width="2" '
+      +'stroke-dasharray="9 7"/><g font-family="system-ui,Segoe UI,Arial,'
+      +'sans-serif" font-size="17" fill="#2f4254" text-anchor="middle">'
+      +'<text x="160" y="84">Picture not kept with</text>'
+      +'<text x="160" y="108">this version of the file</text></g></svg>');
+    return hfGoneB64;
+  }
+  function hfGone(name){
+    return 'data:image/svg+xml;jvp='+name+';base64,'+hfGoneBody();
+  }
+  /* a placeholder in a text; [1] is the name of the picture it stands for */
+  function hfGoneRe(){
+    return new RegExp('data:image/svg\\+xml;jvp=([ix][0-9a-z]+-[0-9a-f]{64})'
+      +';base64,'+hfGoneBody().replace(/\+/g,'\\+'),'g');
+  }
+  /* for File size, weighing a choice that is not the one in use: a
+     picture that is not in memory, as a string that is written where the
+     picture would be -- once over HF_BIG, as the picture is -- and whose
+     true length the weighing adds (fszMeasure) */
+  function hfStandIn(name){
+    var len=vsNameLen(name),head='data:image/x;base64,JVM/'
+      +name.replace('-','/')+'/';
+    var n=Math.max(head.length,Math.min(len,HF_BIG+8));
+    return head+new Array(n-head.length+1).join('A');
+  }
+  /* the pictures of a presentation as a file writes it, by name: the
+     ones this page has named, and -- named here and now -- one that it
+     has not but that is as long as a picture the versions name (`lens`).
+     Not its kept notebook figures or clips (`emb`, `media`): a version
+     holds neither. */
+  function hfHas(deck,lens){
+    var has={};
+    if(!deck||typeof deck!=='object') return has;
+    Object.keys(deck).forEach(function(k){
+      if(k==='emb'||k==='media') return;
+      vsPicsIn(deck[k],function(s){
+        var n=vsKnownGet(s);
+        if(!n&&lens[s.length]){
+          try{n=vsNameNow(s);vsKnownSet(s,n,true);}catch(e){n='';}
+        }
+        if(n) has[n]=s;
+      });
+    });
+    return has;
+  }
+  /* The `history` object of a file, from the split forms: `f` is {ix,
+     ptr, parts}, `pic(name)` the string a picture is written as. Every
+     distinct slide and deck-without-slides once in `pool`, every string
+     over HF_BIG once in `big`. */
+  function hfBuild(f,pic){
+    var pool=[],atL=new Map(),atR=new Map(),bigL=new Map(),bigR=new Map(),
+      vers=[],big={},nb=0,tok=HF_NUL+'jvp';
+    var one=/^\x00jvp([ix][0-9a-z]+-[0-9a-f]{64});$/,
+      any=/\x00jvp([ix][0-9a-z]+-[0-9a-f]{64});/g;
+    function named(map,key,str){
+      var id=map.get(key);
+      if(!id){id='jvf'+(++nb);map.set(key,id);big[id]=str;}
+      return HF_NUL+id;
+    }
+    function lean(k,v){
+      if(typeof v!=='string') return v;
+      var out=v,m;
+      if(v.indexOf(tok)>=0){
+        /* a picture's own src is the picture's string itself: no copy */
+        m=one.exec(v);
+        out=m?pic(m[1]):v.replace(any,function(x,n){return pic(n);});
+      }
+      return out.length>HF_BIG?named(bigL,v,out):out;
+    }
+    function raw(k,v){
+      return (typeof v==='string'&&v.length>HF_BIG)?named(bigR,v,v):v;
+    }
+    function add(str,isRaw){
+      var at=isRaw?atR:atL,i=at.get(str);
+      if(i===undefined){
+        var o=JSON.parse(str,isRaw?raw:lean);
+        i=pool.length;pool.push(o);at.set(str,i);
+      }
+      return i;
+    }
+    f.ix.forEach(function(e){
+      var pt=e&&f.parts[e.id];
+      if(!pt) return;
+      try{
+        var d=add(pt.d,pt.raw);
+        vers.push({e:e,d:d,
+          s:pt.s.map(function(x){return add(x,pt.raw);})});
+      }catch(err){}
+    });
+    if(!vers.length) return null;
+    return {v:1,head:(f.ptr&&f.ptr.h)||'',br:(f.ptr&&f.ptr.br)||'',
+      versions:vers,pool:pool,big:big};
+  }
+  /* What a file of `deck` carries of its versions, made now. `choice` is
+     'all', 'lean' or 'none' (fszHist). `measure` (File size) is {used};
+     a picture that is not in memory is a stand-in, noted there. */
+  function hfFor(name,deck,choice,measure){
+    var f=hfFiles[name];
+    if(!f||choice==='none'||!f.ix.length) return null;
+    var lens={},any=false;
+    f.ix.forEach(function(e){
+      var pt=f.parts[e.id];
+      if(pt&&pt.p) pt.p.forEach(function(n){
+        lens[vsNameLen(n)]=1;any=true;});
+    });
+    var has=any?hfHas(deck,lens):{};
+    f.used=Date.now();
+    return hfBuild(f,function(n){
+      var s=has[n];
+      if(s) return s;
+      /* not in the presentation: every picture under 'all', and what is
+         no picture (a font, a sound) always -- as the store holds it */
+      if(choice==='all'||n.charAt(0)!=='i'){
+        s=f.extra[n]||vsKnownStr(n);
+        if(s) return s;
+        if(measure){
+          s=hfStandIn(n);measure.used[n]=s.length;
+          return s;
+        }
+      }
+      return hfGone(n);
+    });
+  }
+  /* the `history` of a file holding these presentations, or null */
+  function hfHistory(list,choice,measure){
+    var hist={},any=false;
+    list.forEach(function(p){
+      var h=(p&&p.name)?hfFor(p.name,p,choice,measure):null;
+      if(h){hist[p.name]=h;any=true;}
+    });
+    return any?hist:null;
+  }
+  /* the pictures a file needs that the presentation does not hold: read
+     from the store, the ones read before kept */
+  function hfExtras(K,ix,parts,inDeck,was){
+    var choice=fszHist(),want=[],seen={},extra={};
+    if(choice==='none') return Promise.resolve(extra);
+    ix.forEach(function(e){
+      var pt=parts[e.id];
+      if(pt&&pt.p) pt.p.forEach(function(n){
+        if(seen[n]) return;
+        seen[n]=1;
+        if(inDeck&&inDeck[n]) return;
+        if(choice!=='all'&&n.charAt(0)==='i') return;
+        if(was&&was[n]) extra[n]=was[n]; else want.push(n);
+      });
+    });
+    return vsPics(K,want).then(function(got){
+      Object.keys(got).forEach(function(n){extra[n]=got[n];});
+      return extra;
+    },function(){return extra;});
+  }
+  /* What a file of the deck is written from, into hfFiles: one load at a
+     time per deck however many changes asked for one. `deck` is the
+     presentation the file is written for, when it is not the one on
+     screen (its pictures are named here, off the page's thread, so the
+     write finds them). Reads the list, the split form of any version it
+     does not know yet, and nothing else. */
+  function hfLoad(name,deck){
+    if(!name) return Promise.resolve(null);
+    var w=hfWaiting[name];
+    if(w){if(deck) w.deck=deck;return w.run;}
+    w=hfWaiting[name]={deck:deck||null,run:null};
+    w.run=histRun(function(){
+      delete hfWaiting[name];
+      var K=vsKey(name),own=!!(pres&&pres.name===name);
+      var d=w.deck||(own?pres:null);
+      return vsTake(K).then(function(){return vsIndex(K);})
+        .then(function(rec){
+          var ix=rec.ix,parts={};
+          if(!ix.length){delete hfFiles[name];return null;}
+          return hfSplits(K,ix).then(function(){
+            ix.forEach(function(e){
+              if(hfParts[e.id]) parts[e.id]=hfParts[e.id];});
+            return d?vsLearn(d,d===pres):null;
+          }).then(function(inDeck){
+            var was=hfFiles[name]&&hfFiles[name].extra;
+            return hfExtras(K,ix,parts,inDeck,was).then(function(extra){
+              var f={ix:ix,ptr:rec.ptr,parts:parts,extra:extra,
+                own:own,used:Date.now()};
+              hfFiles[name]=f;
+              /* the pictures kept for the presentation on screen are
+                 the ones it has now -- let go here, with the new load
+                 in place, never between the two */
+              if(d&&d===pres&&inDeck) vsKnownDrop(function(row){
+                return !!row.g||!!inDeck[row.n];});
+              /* the split forms are a cache: a long session of many
+                 decks starts it again rather than keep them all */
+              if(Object.keys(hfParts).length>400) hfParts={};
+              if(!own) vsKnownIdle();
+              return f;
+            });
+          });
+        });
+    });
+    return w.run;
+  }
+  /* what was readied for a file that is not on screen is let go once the
+     page has been quiet (vsKnownIdle) */
+  function hfForget(){
+    Object.keys(hfFiles).forEach(function(nm){
+      if(!(pres&&pres.name===nm)) delete hfFiles[nm];});
+  }
+  /* the history a file carries, back as stored entries and texts.
+     `want(id)`: asked before a version is unpacked -- a version this
+     browser has is not put together again to be thrown away */
+  function hfUnpack(h,want){
+    if(!h||typeof h!=='object'||!Array.isArray(h.versions)
+       ||!Array.isArray(h.pool)) return [];
+    var big=(h.big&&typeof h.big==='object')?h.big:{};
+    var has=Object.prototype.hasOwnProperty;
+    function back(x){
+      return JSON.parse(JSON.stringify(x),function(k,v){
+        return (typeof v==='string'&&v.charAt(0)===HF_NUL
+          &&has.call(big,v.slice(1)))?String(big[v.slice(1)]):v;});
+    }
+    var out=[],seen={};
+    h.versions.forEach(function(v){
+      var e=v&&v.e;
+      if(!e||typeof e!=='object'||typeof e.id!=='string'
+         ||!/^v[0-9a-z]{1,24}$/.test(e.id)||seen[e.id]
+         ||typeof e.at!=='number'||!isFinite(e.at)) return;
+      if(want&&!want(e.id)) return;
+      var d=h.pool[v.d];
+      if(!d||typeof d!=='object'||Array.isArray(d)||!Array.isArray(v.s))
+        return;
+      try{
+        var o=back(d);
+        o.slides=v.s.map(function(i){
+          var sl=h.pool[i];
+          if(!sl||typeof sl!=='object') throw new Error('no slide');
+          return back(sl);
+        });
+        var txt=JSON.stringify(o),ent={};
+        /* only the plain fields an entry has: id, at, why, n, len, p,
+           br, mk, nm */
+        Object.keys(e).forEach(function(k){
+          var x=e[k];
+          if(/^(id|at|why|n|p|br|mk|nm)$/.test(k)
+             &&(typeof x==='string'||typeof x==='number')) ent[k]=x;
+        });
+        /* the versions a merge took slides from */
+        var mg=(Array.isArray(e.mg)?e.mg:[]).filter(function(m){
+          return m&&/^v[0-9a-z]{1,24}$/.test(String(m.v||''))
+            &&/^[A-Za-z0-9_-]{1,40}$/.test(String(m.s||''));
+        }).slice(0,20).map(function(m){
+          return {v:String(m.v),s:String(m.s)};});
+        if(mg.length) ent.mg=mg;
+        ent.len=txt.length;ent.n=o.slides.length;
+        seen[e.id]=1;
+        out.push({e:ent,txt:txt});
+      }catch(err){}
+    });
+    return out;
+  }
+  /* put what a file carries into this browser's history of `name` */
+  function hfAdopt(name,h){
+    if(!name||!h||typeof h!=='object'||!Array.isArray(h.versions))
+      return Promise.resolve(0);
+    return histRun(function(){
+      var K=vsKey(name);
+      return histIndexAt(name).then(function(ix){
+        var have={},fresh={};
+        ix.forEach(function(e){have[e.id]=e;});
+        /* A version this browser has is its own, pictures and all: never
+           the file's copy, and not even unpacked. Which of the file's
+           versions are new here is found from their ids alone... */
+        hfUnpack(h,function(id){
+          if(!have[id]) fresh[id]=1;
+          return false;
+        });
+        /* ...and which of those would stay, by their entries alone: the
+           list as it would be, evicted as every history is (on copies:
+           the store's own list is read again where it is written) */
+        var next=ix.map(function(e){
+          var c={id:e.id,at:e.at};
+          if(e.p) c.p=e.p;
+          if(e.mk) c.mk=e.mk;
+          return c;
+        });
+        h.versions.forEach(function(v){
+          var e=v&&v.e;
+          if(!e||fresh[e.id]!==1) return;
+          fresh[e.id]={id:e.id,at:e.at};
+          if(typeof e.p==='string') fresh[e.id].p=e.p;
+          if(e.mk) fresh[e.id].mk=e.mk;
+          next.push(fresh[e.id]);
+        });
+        next.sort(function(a,b){return a.at-b.at;});
+        var gone={};
+        histEvict(next).forEach(function(d){gone[d.id]=1;});
+        var come=hfUnpack(h,function(id){
+          return !!fresh[id]&&!gone[id];});
+        if(!come.length) return 0;
+        /* a version whose parent went on the way in descends from the
+           parent's own parent, as eviction joins them */
+        come.forEach(function(x){
+          var c=fresh[x.e.id];
+          if(c&&c.p) x.e.p=c.p; else delete x.e.p;
+        });
+        var items=[];
+        return vsSeq(come,function(x){
+          /* cut and named; a placeholder becomes the picture it names
+             where this presentation's store still holds that picture */
+          return vsPack(x.txt,true).then(function(pk){
+            items.push({e:x.e,pk:pk});});
+        }).then(function(){
+          return vsAdd(K,items,{sort:true,ptr:function(ptr,byId){
+            /* where the deck is: the file's place when it is the newer
+               (the deck that opens is the file's), else as it was */
+            var mine=ptr&&byId[ptr.h],theirs=byId[h.head];
+            return (theirs&&(!mine||theirs.at>mine.at))
+              ?{h:theirs.id,br:typeof h.br==='string'?h.br:(theirs.br||'')}
+              :ptr;
+          }});
+        }).then(function(r){return r.added.length;});
+      });
+    }).then(function(n){
+      if(n){
+        hfLoad(name);
+        if(pres&&pres.name===name) histSeed();
+      }
+      return n||0;
+    });
+  }
+  /* Where the versions are, in words, for History's head, and what a file
+     carries of the versions, as File size has it */
+  function histWhere(){
+    var keep='The last '+HIST_KEEP+' versions, every checkpoint and the '
+      +'newest version of each branch ';
+    var how=fszHist();
+    if(saveTarget==='file'){
+      if(how==='none')
+        return keep+'are kept in this browser only: File size is set to '
+          +'write no versions into the file (Save ▾ › File size).';
+      return keep+'are kept in this browser, and each save writes the '
+        +'versions into the file as well'
+        +(how==='all'?', with every picture'
+          :', without the pictures that are no longer in the presentation')
+        +' — so the versions open with the file anywhere, and anyone '
+        +'you send the file to can see the versions. Save ▾ › '
+        +'File size chooses what the file carries.';
+    }
+    if(saveTarget==='project')
+      return keep+'are kept in this browser only: the project file does '
+        +'not carry the versions.';
+    return keep+'are kept in this browser only. Saved to a file, the '
+      +'versions go inside the file, to open with the file anywhere.';
+  }
+  /* ...and in a line, which is what History's head shows; the longer
+     wording is behind the head's "?" */
+  function histWhereLine(){
+    if(saveTarget==='file')
+      return fszHist()==='none'
+        ?'Versions are kept in this browser only: File size writes none '
+          +'into the file.'
+        :'Versions are kept in this browser and written into the file '
+          +'with each save.';
+    if(saveTarget==='project')
+      return 'Versions are kept in this browser only: the project file '
+        +'does not carry the versions.';
+    return 'Versions are kept in this browser only. Saved to a file, the '
+      +'versions go inside the file.';
+  }
+  /* run something with a DIFFERENT deck in place. buildSlideNode and
+     miniDiagram both read the live `pres`, and giving either a "which
+     deck" parameter would mean threading it through everything they
+     call; swapping the one global for the length of a synchronous call
+     is the same trick buildSlideNode already plays with `mode`. */
+  function withDeck(obj,fn){
+    var saved=pres;
+    pres=obj;
+    try{return fn();}finally{pres=saved;}
+  }
+  function slideSig(sl){
+    if(!sl) return '';
+    var c={};
+    Object.keys(sl).forEach(function(k){
+      if(k!=='sid') c[k]=sl[k];});
+    /* without the oids renderAnnots mints on first showing: a slide not
+       looked at since the snapshot would read as "changed", with a "Use
+       the old one" button, while By slide listed nothing (the rule
+       histSlideSig also follows) */
+    try{return JSON.stringify(c,function(k,v){
+      return k==='oid'?undefined:v;});}
+    catch(e){return '';}
+  }
+  /* What changed, as rows in reading order: every slide that is in
+     either version, paired by name where both versions have names. */
+  function deckDiff(then,now){
+    var A=(then&&then.slides)||[],B=(now&&now.slides)||[];
+    var byName=A.every(function(s2){return s2&&s2.sid;})
+      &&B.every(function(s2){return s2&&s2.sid;})
+      &&A.length&&B.length;
+    var rows=[];
+    if(!byName){
+      /* Positional, and said out loud: a snapshot from before slides
+         were named cannot be paired any other way */
+      var n=Math.max(A.length,B.length);
+      for(var i=0;i<n;i++)
+        rows.push({a:A[i]||null,b:B[i]||null,ai:i,bi:i,
+          st:!A[i]?'added':!B[i]?'removed'
+            :(slideSig(A[i])===slideSig(B[i])?'same':'changed')});
+      return {rows:rows,byName:false};
+    }
+    var posB={};
+    B.forEach(function(s2,i){posB[s2.sid]=i;});
+    var seen={};
+    B.forEach(function(b,i){
+      var ai=-1;
+      A.forEach(function(a,j){if(a.sid===b.sid) ai=j;});
+      var a=ai>=0?A[ai]:null;
+      if(a) seen[a.sid]=1;
+      rows.push({a:a,b:b,ai:ai,bi:i,
+        st:!a?'added'
+          :slideSig(a)!==slideSig(b)?'changed'
+          :ai!==i?'moved':'same'});
+    });
+    /* the ones that are gone, put back where they used to be so the list
+       still reads like the old deck at the point they vanished */
+    A.forEach(function(a,j){
+      if(seen[a.sid]) return;
+      var at=rows.length;
+      for(var k=0;k<rows.length;k++)
+        if(rows[k].ai>j){at=k;break;}
+      rows.splice(at,0,{a:a,b:null,ai:j,bi:-1,st:'removed'});
+    });
+    return {rows:rows,byName:true};
+  }
+  /* The panel is in 46-history.js. What is left here is the store: the
+     index, the records, the head pointer and the eviction rule. deckDiff
+     stays with the store because the panel is not its only caller, and
+     "which slides differ" is a fact about two decks. */

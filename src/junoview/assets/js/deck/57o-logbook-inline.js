@@ -1,0 +1,385 @@
+/* 57o-logbook-inline.js: a picture in line with a logbook's text, moving
+   with it. Part of the deck editor's single IIFE (see 00-page.js); it
+   does not parse on its own. */
+  /* ---- In line with text ----
+     Word's default, "In line with text": the picture holds a line of the
+     running text to itself (a paragraph marked data-obj with the picture's
+     id, as tall as the picture) and is drawn where that line is. Words
+     typed above it push the line down, and the picture goes with it: onto
+     the next page when its line does (the line is a block the page's foot
+     cannot share, so a picture is never cut by a page). The picture is
+     still an object on a page (selected, sized, cropped, captioned as any
+     other) and moves from page to page (slide to slide) as its line does;
+     sized taller, its line grows; aligned left, centre or right with the
+     paragraph's alignment.
+     A picture, figure or chart put into a logbook while the caret is in
+     the running text goes in line where the caret was; Object › Wrap text
+     › In line with text puts any object in line at the paragraph nearest
+     it, and any other wrap takes it out of line where it stands. Deleting
+     the picture deletes its line; deleting its line leaves the picture
+     where it was, wrapped Square. */
+  var LB_INLINE_KINDS={image:1,cell:1,chart:1,table:1,flip:1,video:1,draw:1,
+    rect:1,code:1,html:1,web:1};
+  /* the object `oid` on the pages of section `key`: {s, i, a, k} */
+  function lbObjFind(oid,key){
+    var run=lbRunOf(key),hit=null;
+    for(var j=0;j<run.n&&!hit;j++){
+      var s=pres.slides[run.at+j];
+      (s.annots||[]).some(function(a,i){
+        if(a&&a.oid===oid){hit={s:s,i:i,a:a,k:run.at+j};return true;}
+        return false;
+      });
+    }
+    return hit;
+  }
+  /* the height a picture's line holds, in the column's paper px */
+  function lbObjLineH(a,c){
+    var h=a.h>0?a.h:(a.w||20);
+    return Math.max(8,Math.min(c.bh,h/100*c.H));
+  }
+  /* each line held by a picture, as tall as its picture (render time:
+     the stored paragraph is only its mark) */
+  function lbObjDecorate(tx,c){
+    $$('p[data-obj]',tx).forEach(function(p){
+      if(p.getAttribute('contenteditable')!=='false')
+        p.setAttribute('contenteditable','false');
+      var got=lbObjFind(p.getAttribute('data-obj'),c.key);
+      var h=got?lbObjLineH(got.a,c):12;
+      var box=p.querySelector('.lb-objbox');
+      if(!box||p.childNodes.length!==1){
+        p.textContent='';
+        box=document.createElement('span');box.className='lb-objbox';
+        p.appendChild(box);
+      }
+      var hs=h.toFixed(2)+'px';
+      if(box.style.height!==hs) box.style.height=hs;
+      /* At least as wide as its picture. A block that makes its own layout
+         shrinks to whatever room the floats beside it leave. At a page's
+         foot that is none, and a line no wider than nothing would sit
+         across the break with its picture cut by it. A line that cannot be
+         narrower than its picture goes on below them, to the next page. */
+      var mw=got?Math.min(c.bw,(got.a.w||20)/100*c.W).toFixed(2)+'px':'';
+      if(p.style.minWidth!==mw) p.style.minWidth=mw;
+      p.classList.toggle('lb-objmiss',!got);
+    });
+  }
+  /* After the settle: every picture is drawn where its line now is (the
+     page its line is on, and the line's place on it). Returns whether any
+     moved. */
+  function lbObjPlace(d2){
+    var c=d2&&d2._lb,tx=d2&&d2.querySelector('.lb-tx');
+    if(!c||!tx||!c.live) return false;
+    var lines=$$('p[data-obj]',tx);
+    if(!lines.length) return false;
+    var top=tx.getBoundingClientRect().top,moved=false,curS=pres.slides[cur];
+    lines.forEach(function(p){
+      var got=lbObjFind(p.getAttribute('data-obj'),c.key);
+      if(!got) return;
+      var r=p.getBoundingClientRect();
+      var t=(r.top-top)/c.k,pg=Math.max(0,Math.floor((t+1)/c.pitch));
+      pg=Math.min(pg,c.n-1);
+      var y=t-pg*c.pitch;
+      var a=got.a,wpx=(a.w||20)/100*c.W;
+      var al=p.getAttribute('data-al')||'';
+      var off=al==='c'?(c.bw-wpx)/2:al==='r'?(c.bw-wpx):0;
+      off=Math.max(0,off);
+      var nx=Math.round((c.bx+off)/c.W*100*1000)/1000;
+      var ny=Math.round((c.by+y)/c.H*100*1000)/1000;
+      /* Its caption goes with it. A caption is tied to its figure on the
+         figure's own page (capOfFig), so a picture that flowed to the next
+         page would leave its caption behind, lose its number, and every
+         reference to it would read "has no numbered caption". The caption
+         moves by the same step, to the same page. */
+      var ci=capOfFig(got.s,a),capA=ci>=0?got.s.annots[ci]:null;
+      var x0=+a.x||0,y0=+a.y||0;
+      if(a.anch){delete a.anch;moved=true;}
+      if(Math.abs(x0-nx)>0.05){a.x=nx;moved=true;}
+      if(Math.abs(y0-ny)>0.05){a.y=ny;moved=true;}
+      if(capA&&(a.x!==x0||a.y!==y0)){
+        capA.x=Math.round(((+capA.x||0)+(+a.x||0)-x0)*1000)/1000;
+        capA.y=Math.round(((+capA.y||0)+(+a.y||0)-y0)*1000)/1000;
+      }
+      var want=c.at0+pg;
+      if(want!==got.k&&pres.slides[want]){
+        /* the higher index first, so the lower one is still where it was */
+        var take=[got.i];
+        if(capA) take.push(ci);
+        take.sort(function(p1,p2){return p2-p1;});
+        var out={};
+        take.forEach(function(k){out[k]=got.s.annots.splice(k,1)[0];});
+        take.slice().reverse().forEach(function(k){
+          pres.slides[want].annots.push(out[k]);});
+        /* the object you had selected goes with it */
+        if(got.s===curS&&(selAnnot===got.i||(capA&&selAnnot===ci))){
+          selAnnot=null;selSet=[];}
+        moved=true;
+      }
+    });
+    if(moved){
+      markDirty(true);
+      svPaintSoonLb();
+    }
+    return moved;
+  }
+  /* the paragraph of `key`'s column nearest a point on page k (paper px
+     from the column's top), as an index, for an object put in line */
+  function lbObjParaAt(tx,c,k,yPx){
+    var ps=paraEls(tx),top=tx.getBoundingClientRect().top,best=0,bd=1e9;
+    var want=(k-c.at0)*c.pitch+yPx;
+    ps.forEach(function(p,i){
+      var r=p.getBoundingClientRect(),t=(r.top-top)/c.k;
+      var d=Math.abs(t-want);
+      if(d<bd){bd=d;best=i;}
+    });
+    return best;
+  }
+  /* PUT object `a` in line: its line before paragraph `at` of the live
+     column (or after, `after`) */
+  /* Both write the section's words in the model, not through the column,
+     so the object stays the one selected (typing into the column would
+     select the running text); the column is drawn again from them. */
+  function lbObjWords(key){
+    var tx=lbTx();
+    if(tx&&tx._lbKey===key){
+      if(tx.__jvFlush) tx.__jvFlush();
+      flushTextEdits();
+      tx.__lbDead=1;
+    }
+    var fl=lbFlowOf(key);
+    return parasFrom(fl,fl.text,fl.html||'');
+  }
+  function lbObjInline(a,at,after,caret){
+    if(!a) return false;
+    ensureOids(pres.slides[cur]);
+    if(!a.oid) return false;
+    var key=lbLiveKey(),ps=lbObjWords(key);
+    var i=Math.max(0,Math.min(at,ps.length));
+    /* not inside a table: after it */
+    if(ps[i]&&ps[i].tbl){
+      var tb=ps[i].tbl;
+      while(i<ps.length&&ps[i]&&ps[i].tbl===tb) i++;
+      after=false;
+    }
+    if(after&&ps.length) i=Math.min(ps.length,i+1);
+    ps.splice(i,0,paraNew({obj:a.oid,al:'c'},'​'));
+    /* text to go on with after a picture at the very end */
+    if(i===ps.length-1) ps.push(paraNew({},''));
+    lbSecStore(key,ps);
+    a.wrap='inline';
+    delete a.wside;delete a.anch;
+    markDirty();
+    lbRerender();
+    /* put in from the text: the caret goes on after the picture, as
+       Word's does, on the line drawn after the picture's own. That line is
+       found there, not counted: an empty line before it is dropped as the
+       words are stored, so a count would name a line that is not there. */
+    if(caret){
+      lbCaretAfterObj(a.oid,i+1);
+      /* ...and again once the page has settled round the picture (the
+         settle draws the words again and the line went with it) */
+      [0,80,240].forEach(function(ms){
+        setTimeout(function(){
+          if(!lbCaretIsAfter(a.oid)) lbCaretAfterObj(a.oid,i+1);},ms);
+      });
+    }
+    lbSettleSoon(0);
+    return true;
+  }
+  /* the caret on the line after object `oid`'s, that line made when the
+     text has none after it yet */
+  function lbCaretIsAfter(oid){
+    var tx=lbTx(),sel=window.getSelection();
+    if(!tx||!sel||!sel.rangeCount) return false;
+    var n=sel.getRangeAt(0).startContainer;
+    var p=n&&(n.nodeType===1?n:n.parentNode);
+    p=p&&p.closest?p.closest('p'):null;
+    if(!p||!tx.contains(p)) return false;
+    var pv=p.previousElementSibling;
+    return !!(pv&&pv.getAttribute('data-obj')===oid);
+  }
+  function lbCaretAfterObj(oid,fallback){
+    var tx=lbTx(),pl=tx&&tx.querySelector('p[data-obj="'+oid+'"]');
+    if(!pl){lbCaretTo(fallback,0);return;}
+    var nx=pl.nextElementSibling;
+    if(!nx||nx.tagName!=='P'||nx.hasAttribute('data-obj')
+       ||nx.hasAttribute('data-tbl')){
+      nx=document.createElement('p');nx.className='an-p';
+      nx.appendChild(document.createElement('br'));
+      pl.parentNode.insertBefore(nx,pl.nextSibling);
+    }
+    var ix=paraEls(tx).indexOf(nx);
+    lbCaretTo(ix>=0?ix:fallback,0);
+  }
+  /* take it out of line: its line goes, the object stays where it is */
+  function lbObjOutOfLine(a){
+    if(!a||!a.oid) return;
+    lbSecList().forEach(function(r){
+      var fl=lbFlowOf(r.id);
+      if(String(fl.html||'').indexOf('data-obj="'+a.oid+'"')<0
+         &&!(lbTx()&&lbTx()._lbKey===r.id)) return;
+      var ps=lbObjWords(r.id);
+      var keep=ps.filter(function(q){return q.obj!==a.oid;});
+      if(keep.length!==ps.length) lbSecStore(r.id,keep);
+    });
+  }
+  /* lines whose picture is gone go; pictures whose line is gone are
+     wrapped Square where they are (markDirty, from lbAfterEdit) */
+  function lbObjGc(){
+    var changed=false,tx=lbTx(),goneAt=-1;
+    lbSecList().forEach(function(r){
+      var fl=lbFlowOf(r.id),h=String(fl.html||'');
+      var live=tx&&tx._lbKey===r.id&&!tx.__lbDead;
+      var held={};
+      (live?$$('p[data-obj]',tx).map(function(p){return p.getAttribute('data-obj');})
+        :(h.match(/data-obj="([^"]+)"/g)||[]).map(function(m){return m.slice(10,-1);}))
+        .forEach(function(oid){held[oid]=1;});
+      /* a line whose picture is gone */
+      Object.keys(held).forEach(function(oid){
+        if(lbObjFind(oid,r.id)) return;
+        /* typed in right now: the line goes as a step of the text's own
+           undo, and the text writes itself back */
+        if(live&&tx.isContentEditable&&tx.__jvFlush){
+          var p=tx.querySelector('p[data-obj="'+oid+'"]');
+          if(p) edOp(tx,function(){p.parentNode.removeChild(p);});
+          if(tx.__jvFlush) tx.__jvFlush();
+        } else {
+          /* Not being typed in (the picture was the thing selected, and
+             Delete took it): the line goes from the stored words. Taking
+             it off the screen only would keep it in the text for good, as
+             an empty line nothing could be typed on, drawn again at every
+             redraw. */
+          var ps=parasFrom(fl,fl.text,fl.html||'');
+          lbSecStore(r.id,ps.filter(function(q){return q.obj!==oid;}));
+          if(live){
+            var p2=tx.querySelector('p[data-obj="'+oid+'"]');
+            if(p2){
+              goneAt=paraEls(tx).indexOf(p2);
+              p2.parentNode.removeChild(p2);
+            }
+          }
+        }
+        changed=true;
+      });
+      /* a picture in line with no line */
+      var run=lbRunOf(r.id);
+      for(var j=0;j<run.n;j++) (pres.slides[run.at+j].annots||[]).forEach(function(a){
+        if(a&&a.wrap==='inline'&&!(a.oid&&held[a.oid])){a.wrap='square';changed=true;}
+        /* ...and a line that is back (the text's own Ctrl+Z, after the
+           words round the picture were deleted) has its picture in line
+           again. Otherwise the picture would stay Square with a line of its
+           own under it, and a drag would take it off a tall empty line that
+           stayed behind. */
+        else if(a&&a.oid&&held[a.oid]&&a.wrap!=='inline'&&!a.flow){
+          a.wrap='inline';delete a.wside;delete a.anch;changed=true;}
+      });
+    });
+    /* ...and the caret goes where the picture was, as Word's does: with
+       the picture gone nothing was selected and nothing was typed in, so
+       the next keys went nowhere */
+    if(goneAt>=0) setTimeout(function(){
+      if(!isLogbook()||selAnnot!==null||activeTextEditable()) return;
+      var ae=document.activeElement;
+      if(ae&&ae!==document.body&&!(stage&&stage.contains(ae))) return;
+      var t=lbTx();
+      if(!t||t.__lbDead) return;
+      lbCaretTo(Math.min(goneAt,Math.max(0,paraEls(t).length-1)),0);
+    },0);
+    return changed;
+  }
+  /* the caret's last place in the running text, for a picture put in */
+  var lbLastCaret=null;
+  function lbCaretNote(){
+    var tx=lbEditor();
+    if(!tx) return;
+    var s=window.getSelection();
+    if(!s||!s.rangeCount) return;
+    var p=paraAt(tx,s.getRangeAt(0).startContainer,s.getRangeAt(0).startOffset);
+    if(!p) return;
+    lbLastCaret={key:tx._lbKey,i:paraEls(tx).indexOf(p),pres:pres,t:Date.now()};
+  }
+  /* New objects on a logbook's page (lbAfterEdit): a picture, figure or
+     chart put in while the caret was in the running text goes in line,
+     after the caret's paragraph */
+  var lbSeenOids=null;
+  function lbObjAdopt(){
+    if(!isLogbook()) return false;
+    var now={},fresh=[];
+    /* named first (idempotent, not an edit), so an object the deck had
+       before is never taken for one just put in */
+    pres.slides.forEach(function(s){ensureOids(s);});
+    pres.slides.forEach(function(s,k){
+      (s.annots||[]).forEach(function(a){
+        if(!a||a.flow||!a.oid) return;
+        now[a.oid]=1;
+        if(lbSeenOids&&lbSeenOids.of===pres&&!lbSeenOids.ids[a.oid]&&!a.wrap
+           &&(a.k==='image'||a.k==='cell'||a.k==='chart'))
+          fresh.push({a:a,k:k});
+      });
+    });
+    var hadSeen=lbSeenOids&&lbSeenOids.of===pres;
+    lbSeenOids={of:pres,ids:now};
+    if(!hadSeen||!fresh.length) return false;
+    var lc=lbLastCaret;
+    if(!lc||lc.pres!==pres||Date.now()-lc.t>10*60*1000) return false;
+    var f=fresh[0];
+    if(lbKey(pres.slides[f.k])!==lc.key) return false;
+    if(lbLiveKey()!==lc.key) return false;
+    setTimeout(function(){
+      if(!lbTx()) return;
+      lbObjInline(f.a,lc.i,true,true);
+    },0);
+    return true;
+  }
+  /* Align, for a picture in line. Its place is its line's, so Left, Centre
+     and Right set that line's alignment, as Word's do; Top, Middle and
+     Bottom have nowhere to send it, and say so. True when the selection
+     was all in line (nothing left for the page's align). */
+  function lbObjAlignSel(edge){
+    if(!isLogbook()) return false;
+    var s=pres.slides[cur];
+    var sel=(typeof selIdxs==='function'?selIdxs():[]).map(function(i){
+      return (s.annots||[])[i];}).filter(Boolean);
+    var inl=sel.filter(function(a){return a.wrap==='inline'&&a.oid;});
+    if(!inl.length) return false;
+    var al={left:'',hcenter:'c',right:'r'}[edge];
+    if(al===undefined){
+      toast('A picture in line with text sits on its line and moves with '
+        +'its words. To place it up or down the page, choose Square or '
+        +'another wrap first',7000);
+      return inl.length===sel.length;
+    }
+    lbSecList().forEach(function(r){
+      var fl=lbFlowOf(r.id),live=lbTx()&&lbTx()._lbKey===r.id;
+      var hit=inl.filter(function(a){
+        return live||String(fl.html||'').indexOf('data-obj="'+a.oid+'"')>=0;});
+      if(!hit.length) return;
+      var ps=lbObjWords(r.id),changed=false;
+      ps.forEach(function(q){
+        if(!q.obj||!hit.some(function(a){return a.oid===q.obj;})) return;
+        if((q.al||'')!==al){q.al=al;changed=true;}
+      });
+      if(changed) lbSecStore(r.id,ps);
+    });
+    markDirty();
+    lbRerender();
+    lbSettleSoon(0);
+    return inl.length===sel.length;
+  }
+  /* the Object tab's In line with text */
+  function lbObjWrapInline(){
+    var s=pres.slides[cur],a=s&&typeof selAnnot==='number'?s.annots[selAnnot]:null;
+    if(!a||a.flow) return;
+    if(a.wrap==='inline') return;
+    var d2=lbLive(),tx=lbTx();
+    if(!d2||!tx){toast('Click in the text first',4000);return;}
+    var c=d2._lb,ap=anchorPos(a,a.w,a.h||a.w);
+    var yPx=ap.y/100*c.H-c.by;
+    ensureOids(s);
+    lbObjInline(a,lbObjParaAt(tx,c,cur,yPx),false);
+    lbWrapSync();
+  }
+  function lbInlineBoot(){
+    document.addEventListener('selectionchange',function(){
+      if(isLogbook()) lbCaretNote();
+    });
+  }

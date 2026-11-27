@@ -1,0 +1,38 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "On the Filters tab, Code On shows the code under the figure",
+  "alt": "A notebook figure, a bar chart of Tasman blocking frequency, with the figure's plotting code open under the figure.",
+  "ring": [
+   339,
+   800,
+   1202,
+   279
+  ],
+  "zoom": null
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "Click Code until the button reads Off: the code is hidden",
+  "alt": "The same figure with the Code button reading Off and no code under the figure; printed statistics and two Python FutureWarning lines follow.",
+  "ring": [
+   459,
+   2,
+   149,
+   52
+  ],
+  "zoom": null
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "Click Output until Off to hide printed results and warnings",
+  "alt": "Output reads Off too: the statistics and the warnings are gone, and the next figure follows straight after the first.",
+  "ring": [
+   726,
+   2,
+   163,
+   52
+  ],
+  "zoom": null
+ }
+]

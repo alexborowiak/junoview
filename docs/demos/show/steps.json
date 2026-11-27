@@ -1,0 +1,43 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "Go to the four notes, then click Set starting point",
+  "alt": "The board zoomed in on the four coloured notes, with the starting star now in the middle of the notes and the Set starting point button on the Home tab.",
+  "ring": [
+   330,
+   28,
+   92,
+   74
+  ],
+  "zoom": [
+   96,
+   0,
+   560,
+   420
+  ]
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "Click Present: the show opens on the starting point",
+  "alt": "The starboard presented full screen, opening on the four coloured notes: warmer summers, thinner ice, open water and the first ice-free September.",
+  "ring": [
+   333,
+   280,
+   1037,
+   444
+  ],
+  "zoom": [
+   301,
+   89,
+   1100,
+   825
+  ]
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "Scroll with Ctrl held to zoom out over the whole board",
+  "alt": "The same show zoomed out: the question, the chart, the four notes and the notes for next steps, the whole board on one screen.",
+  "ring": null,
+  "zoom": null
+ }
+]

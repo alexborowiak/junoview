@@ -1,0 +1,122 @@
+"""Text effects in a logbook: the parts that need no browser.
+
+Word's own markup for each (its units, its order, its alpha the other way
+about), the button in the Font group, and the column's text kept while the
+panel is up. The panel, the surfaces and Word's files are driven in
+test_logbook_text_effects_in_a_browser.py.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from helpers_js import js_engine, lift_fn, lift_var
+from junoview import assets
+
+DECK = assets.deck_js()
+HTML = assets.deck_html()
+
+
+def _run(script):
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    lifted = "\n".join(lift_fn(DECK, f) for f in (
+        "dxFxUnit", "dxFxCol", "dxFxSpacing", "dxFxRun", "dxHex"))
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "run.js"
+        p.write_text("""
+          var SW_REF_H=720;
+          function pageOf(){return {};}
+          function pagePt(){return 720;}      /* a point to each of its 720ths */
+          function tokVal(c){return c==='@accent'?'#39a9c0':c;}
+          """ + lifted + script + "\nconsole.log(JSON.stringify(out));\n",
+                     encoding="utf-8")
+        r = subprocess.run(cmd + [str(p)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=60)
+    assert r.returncode == 0, r.stderr[:2000]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_words_own_markup():
+    out = _run("""
+      var out=[dxFxRun({tol:{w:1,c:'@accent'},tsh:{ang:45,d:3,b:4,a:0.5},
+        tgl:{b:5,a:0.6,c:'#f0a848'}}),
+        dxFxRun({tol:0,tsh:0,tgl:0}),dxFxRun(null),
+        dxFxSpacing({chs:0.1},11),dxFxSpacing({chs:-0.05},22),
+        dxFxSpacing({chs:0},11),dxFxSpacing(null,11)];""")
+    full = out[0]
+    # in Word's order: glow, shadow, outline
+    assert re.findall(r"<w14:(glow|shadow|textOutline) ", full) == [
+        "glow", "shadow", "textOutline"]
+    assert '<w14:glow w14:rad="63500">' in full          # 5 pt in EMU
+    assert 'w14:blurRad="50800" w14:dist="38100" w14:dir="2700000"' in full
+    assert '<w14:textOutline w14:w="12700"' in full
+    assert '<w14:srgbClr w14:val="39A9C0">' in full      # the deck's, resolved
+    # how much shows through, not how solid: 0.6 solid is 40% through
+    assert '<w14:srgbClr w14:val="F0A848"><w14:alpha w14:val="40000"/>' in full
+    assert full.count("<w14:alpha") == 2                 # a solid line has none
+    assert out[1:3] == ["", ""]
+    assert out[3:] == ['<w:spacing w:val="22"/>', '<w:spacing w:val="-22"/>',
+                       "", ""]
+
+
+def test_where_word_has_them_in_a_run():
+    rpr = lift_fn(DECK, "dxRuns")
+    # the spacing before the size, the effects last of all
+    assert rpr.index("dxFxSpacing(f.tfx") < rpr.index("<w:sz w:val=")
+    assert rpr.index("<w:vertAlign") < rpr.index("x+=dxFxRun(f.tfx);")
+    # a heading's words are a heading's size
+    assert "cx.szk=dxStSize(p.st);" in DECK
+    assert lift_var(DECK, "DX_ST_SZ").count(":") == 6
+    # a reader without them is told it may read past them, and Word is given
+    # a file of the kind that has its Text Effects
+    assert 'mc:Ignorable="w14"' in DECK
+    assert "bodyXml.indexOf('<w14:')>=0?'<w:compat>" in DECK
+
+
+def test_the_door_is_in_the_font_group():
+    at = HTML.index('id="lb-tfx"')
+    btn = HTML[at:HTML.index("</button>", at)]
+    assert "Effects" in btn and 'data-ic="textfx"' in btn
+    grp = HTML[:at].rindex('<span class="rbn-grp')
+    assert "rbn-fontgrp" in HTML[grp:grp + 80]
+    wrap = HTML[HTML.rindex("<span", 0, at):at]
+    assert 'data-kinds="logbook"' in wrap
+    # the box's own door still stands down there, and a layout of your own
+    # has the new one beside it
+    assert "'#fmt-tfxwrap'" in DECK
+    layouts = assets.load("js/deck/07-ribbon-layouts.js")
+    assert layouts.count("'fmt-tfxwrap','lb-tfxwrap'") == 8
+    # a narrow row gives up the recent highlight colours for it, and no group
+    css = assets.deck_css()
+    assert ".deck.kind-logbook.ercw1 #edit-tools #fmt-hlquick{display:none;}" \
+        in css
+
+
+def test_the_column_stays_open_while_the_panel_is_up():
+    blur = DECK.split("el.addEventListener('blur',function(){")[1]
+    assert "if(el.__tfxHold) return;" in blur[:1200]
+    assert "el.__tfxHold=1;" in lift_fn(DECK, "tfxOpen")
+    done = lift_fn(DECK, "tfxLbDone")
+    assert "el.__tfxHold=0;" in done
+    # a citation is one piece of its line, and is in the span whole
+    wrap = lift_fn(DECK, "tfxWrap")
+    assert "hohUnits(root).forEach" in wrap
+    assert "if(q.one){put(q.t,true);return;}" in wrap
+    # the paper's own lengths
+    assert "tx._tfxK=d2._lb.H/SW_REF_H;" in DECK
+
+
+def test_a_thumbnail_draws_them():
+    mini = lift_fn(DECK, "miniText")
+    assert "parasLinesFx(t,share||parasFrom(" in mini
+    assert "miniText(d,a,lbShareText(s),'is-flow',false,lbShareParas(s));" \
+        in DECK

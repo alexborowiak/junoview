@@ -1,0 +1,104 @@
+[
+ {
+  "img": "step-1.webp",
+  "caption": "Click Run on Python code to see the printed output",
+  "alt": "Runnable Python code that sets a name and prints a sentence, selected, with the Code tab open; the Run button sits down the left side of the code, and under the code the printed line reads Junoview is the best.",
+  "ring": [
+   541,
+   256,
+   71,
+   72
+  ],
+  "zoom": [
+   530,
+   0,
+   846,
+   529
+  ]
+ },
+ {
+  "img": "step-2.webp",
+  "caption": "Click Run on matplotlib code: the plot appears below",
+  "alt": "Runnable Python code with four lines of matplotlib and, under the code, the line chart the code drew: y equals x squared for x from 0 to 5.",
+  "ring": [
+   648,
+   441,
+   880,
+   272
+  ],
+  "zoom": [
+   530,
+   150,
+   1040,
+   650
+  ]
+ },
+ {
+  "img": "step-3.webp",
+  "caption": "Code tab: click Run as animation to run code in the show",
+  "alt": "The Code tab with Run as animation pressed for the selected runnable code, which holds the matplotlib code and the line chart.",
+  "ring": [
+   1086,
+   46,
+   261,
+   42
+  ],
+  "zoom": [
+   560,
+   0,
+   846,
+   529
+  ]
+ },
+ {
+  "img": "step-4.webp",
+  "caption": "Click Present: the code waits for a click to run",
+  "alt": "The slide in the show: the matplotlib code on a dark slide, with no chart yet, waiting for a click.",
+  "ring": [
+   200,
+   111,
+   867,
+   229
+  ],
+  "zoom": [
+   88,
+   40,
+   1000,
+   625
+  ]
+ },
+ {
+  "img": "step-5.webp",
+  "caption": "Click once in the show: the code runs and draws the plot",
+  "alt": "The same slide after one click in the show: the code ran, and the line chart now sits under the code.",
+  "ring": [
+   202,
+   337,
+   862,
+   268
+  ],
+  "zoom": [
+   88,
+   40,
+   1000,
+   625
+  ]
+ },
+ {
+  "img": "step-6.webp",
+  "caption": "Click Edit during presentation, then change the code",
+  "alt": "In the show with Edit during presentation on, the code gained a seventh number, 36, and Run beside the code ran the code again: the chart now runs to 6.",
+  "ring": [
+   90,
+   111,
+   99,
+   100
+  ],
+  "zoom": [
+   88,
+   40,
+   1000,
+   625
+  ]
+ }
+]
