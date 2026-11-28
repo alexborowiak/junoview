@@ -204,6 +204,86 @@
         curTab=(k==='logbook'||k==='notes')?'home':TABS[0];applyTab();}
     }
   }
+  /* ---- A logbook's words on the controls it shares ----
+     A control a logbook shares with a presentation says "page" and
+     "logbook" there, not "slide" and "deck": `w` its words, `tip` what it
+     says when pointed at, `al` its name for a screen reader. `swap` is for
+     tiles built as the editor boots, whose tips differ by that one word.
+     The presentation's own words are kept on the control (data-kw0,
+     data-kt0, data-ka0) and put back for the next presentation. */
+  var KIND_SAYS={logbook:[
+    ['#dsg-tokens',{w:'Logbook colours',tip:'The five colours every page is '
+      +'built from: page, words, headings, boxes, lines. Change one here and '
+      +'every page follows'}],
+    ['.rbn-deckwide>.rbn-lab',{w:'Whole logbook'}],
+    ['[data-tidy="tight"]',{tip:'Close up the gaps between what is on this '
+      +'page'}],
+    ['[data-tidy="normal"]',{tip:'Space what is on this page evenly'}],
+    ['[data-tidy="airy"]',{tip:'Spread what is on this page out, with wider '
+      +'gaps'}],
+    ['#hm-history',{tip:'Every version this logbook has been saved as, what '
+      +'is different about each, and a way to put one page or the whole '
+      +'logbook back'}],
+    ['#comments-btn',{tip:'Comments on this page and on its words (Ctrl+Alt+M '
+      +'for a new one). Never printed or exported'}],
+    ['#tx-link',{tip:'Link the highlighted words, or the selected object, to '
+      +'a web page, a page, a heading or a bookmark (Ctrl+K)'}],
+    ['#rbn-search-in',{tip:'Search the commands, or the logbook’s words '
+      +'(Alt+Q)'}],
+    ['#rbn-search-adv',{tip:'Find and replace in the logbook: which pages, '
+      +'match case, whole words'}],
+    ['#rbn-tab-home',{tip:'The words: their font, size and colour, styles, '
+      +'lists and alignment'}],
+    ['#film-resize',{al:'Page column width',tip:'Drag to make the page '
+      +'thumbnails bigger or smaller (or focus it and use the left and right '
+      +'arrow keys)'}],
+    ['#deck-stage',{al:'Page'}],
+    ['#hm-lay-tidy',{al:'Arrange what is on this page'}],
+    ['#et-media',{tip:'Add a video or audio clip from your computer. It '
+      +'plays on the page, trims in the Clip pane and travels with the '
+      +'logbook'}],
+    ['#icon-strip .icon-tile',{swap:1}],
+    ['#tx-strip .fx-tile',{swap:1}]],
+    /* a notes page has no slides for Search to read */
+    notes:[['#rbn-search-in',{tip:'Search the commands (Alt+Q). Notes are '
+      +'found with Search notes, on the page'}]]};
+  /* the words a control says: its last run of text, after any icon */
+  function kindWordNode(el){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n,last=null;
+    while((n=w.nextNode())) if(n.nodeValue.trim()) last=n;
+    return last;
+  }
+  function kindSayWord(el,words){
+    var n=kindWordNode(el);
+    if(n) n.nodeValue=/^\s*/.exec(n.nodeValue)[0]+words;
+  }
+  function kindSays(){
+    $$('[data-kw0]',deckEl).forEach(function(e){
+      kindSayWord(e,e.getAttribute('data-kw0'));e.removeAttribute('data-kw0');});
+    $$('[data-kt0]',deckEl).forEach(function(e){
+      e.title=e.getAttribute('data-kt0');e.removeAttribute('data-kt0');});
+    $$('[data-ka0]',deckEl).forEach(function(e){
+      e.setAttribute('aria-label',e.getAttribute('data-ka0'));
+      e.removeAttribute('data-ka0');});
+    (KIND_SAYS[presKind(pres)]||[]).forEach(function(s){
+      $$(s[0],deckEl).forEach(function(e){
+        var n=s[1].w?kindWordNode(e):null;
+        if(n){
+          e.setAttribute('data-kw0',n.nodeValue.trim());
+          kindSayWord(e,s[1].w);
+        }
+        var tip=s[1].tip||(s[1].swap&&/\bslide\b/.test(e.title)
+          ?e.title.replace(/\bslide\b/g,'page'):'');
+        if(tip){e.setAttribute('data-kt0',e.title);e.title=tip;}
+        if(s[1].al){
+          e.setAttribute('data-ka0',e.getAttribute('aria-label')||'');
+          e.setAttribute('aria-label',s[1].al);
+        }
+      });
+    });
+    /* the colours on the row name whose they are */
+    quickSwatchSync(true);
+  }
   /* Insert's own text box and equation on a logbook: they press the same
      controls as the Text tab's gallery and the Equation tile */
   function kindInsertBoot(){
@@ -259,6 +339,14 @@
     say('mi-del','Delete '+w);
     say('mi-dl','This '+w+' as one .junoview.html file, to keep, send, or '
       +'open in Junoview later','title');
+    say('mi-review',presKind(pres)==='logbook'
+      ?'The logbook as Markdown, as Pandoc and Quarto read it, with what '
+        +'Proofread finds: to copy, or to save as a .md file'
+      :'Save the deck as markdown — every title, text box, caption and '
+        +'note — for a colleague or an AI to read','title');
+    say('mi-live','Share this '+w+' through a live server your group runs: '
+      +'everyone with the link sees each edit as it happens. A prototype, in '
+      +'testing','title');
     say('mi-parts',bn?'File control':'Contents');
     var bh=document.getElementById('mi-binder-head');
     if(bh&&bh.hidden===!!bn) bh.hidden=!bn;
@@ -306,6 +394,7 @@
     deckEl.setAttribute('data-kind',k||'deck');
     kindStrip(k==='starboard'||k==='notes');
     kindTabs();
+    kindSays();
     if(typeof syncRibbonGroups==='function') syncRibbonGroups();
     if(typeof syncStripBtn==='function') syncStripBtn();
     if(typeof lbKindIn==='function') lbKindIn(k==='logbook');

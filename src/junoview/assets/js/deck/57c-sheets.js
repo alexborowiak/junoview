@@ -379,7 +379,7 @@
     if(t.run){
       var rn=document.createElement('span');rn.className='sht-nm';
       rn.textContent=t.name;b.appendChild(rn);
-      b.title='“'+t.name+'”, '+t.n+' slide'+(t.n===1?'':'s')
+      b.title='“'+t.name+'”, '+t.n+' '+shtUnit(t)+(t.n===1?'':'s')
         +', in the file “'+t.deck+'”';
       return b;
     }
@@ -394,8 +394,13 @@
     }
     if(t.project){b.title='“'+t.name+'”';return b;}
     b.title=(t.part?'Linked from “'+t.deck+'”':'“'+t.name+'”')
-      +', '+t.n+' slide'+(t.n===1?'':'s');
+      +', '+t.n+' '+shtUnit(t)+(t.n===1?'':'s');
     return b;
+  }
+  /* what a tab's file calls one of its pages */
+  function shtUnit(t){
+    var f=((t.member||t.run)&&t.deck)?presFacts(t.deck):null;
+    return presKind(f||pres)==='logbook'?'page':'slide';
   }
   /* a tab's mark: what kind of file its slides are in */
   function shtIconOf(t){

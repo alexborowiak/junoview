@@ -257,7 +257,7 @@
   function colorLabel(str){
     var k=tokRef(str),sh=tokShadeOf(str);
     return k?((TOKEN_LABELS[k]||k)+(sh?', '+tokShadeSay(sh):'')
-      +' \u2014 this deck\u2019s colour'):String(str);
+      +' \u2014 this '+(isLogbook()?'logbook':'deck')+'\u2019s colour'):String(str);
   }
   function applyTextColor(c){
     pushRecentColor(c);

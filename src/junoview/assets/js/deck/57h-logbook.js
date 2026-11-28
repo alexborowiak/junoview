@@ -1800,6 +1800,13 @@
     list.hidden=lbNavTab!=='heads';
     if(lbNavTab!=='heads') return;
     var heads=lbHeadings();
+    /* numbered headings are listed with their numbers, as the page and the
+       contents show them */
+    if(pres.lbhn&&typeof refHeadNo==='function'){
+      var hc=[0,0,0];
+      heads.forEach(function(h){
+        if(/^h[123]$/.test(h.st)) h.no=refHeadNo(hc,h.st);});
+    }
     /* with a word limit set, each Heading 1 says its words */
     var say=typeof lbWcNavSay==='function'?lbWcNavSay():null;
     var sig=JSON.stringify(heads)+(say?JSON.stringify(say):'');
@@ -1822,7 +1829,8 @@
       }
       var b=document.createElement('button');b.type='button';
       b.className='lb-nav-i lb-nav-'+hd.st;
-      b.textContent=hd.t||'(empty heading)';
+      b.textContent=(hd.no?hd.no+String.fromCharCode(8194):'')
+        +(hd.t||'(empty heading)');
       b.title='Go to “'+(hd.t||'heading')+'”';
       b.addEventListener('click',function(){lbGoPara(hd.i,hd.key);});
       if(say) lbWcNavMark(b,hd,say);

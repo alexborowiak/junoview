@@ -3939,6 +3939,29 @@
       if(!p4||p4.hasAttribute('data-list')) return;
       var r4=document.createRange();
       try{r4.setStart(p4,0);r4.setEnd(tn,off4);}catch(err){return;}
+      /* In a logbook's text, Markdown's marks for a heading and a quotation
+         make them: "# " is Heading 1, "## " and "### " the two under it,
+         "> " a quotation. As with a list, the marks are deleted through the
+         browser, so the first Ctrl+Z puts back what was typed. */
+      var h4=el.classList.contains('lb-tx')&&!p4.getAttribute('data-st')
+        ?/^(#{1,3}|>)[ \xa0]$/.exec(r4.toString()):null;
+      if(h4&&off4>=h4[0].length){
+        var st4=h4[1]==='>'?'quote':'h'+h4[1].length;
+        edOp(el,function(){
+          var s7=window.getSelection(),
+              p7=s7.rangeCount?paraAt(el,s7.focusNode,s7.focusOffset):null;
+          if(!p7) return;
+          var at7=paraAttrs(p7);at7.st=st4;paraAttrsSet(p7,at7);
+        },function(){
+          var r7=document.createRange();
+          r7.setStart(tn,off4-h4[0].length);r7.setEnd(tn,off4);
+          sel4.removeAllRanges();sel4.addRange(r7);
+          document.execCommand('delete',false,null);
+        });
+        paraDecorate(el);
+        commitNow(true);
+        return;
+      }
       var m4=/^([-*\u2022]|1[.)])[ \u00a0]$/.exec(r4.toString());
       /* the whole marker in the words the caret is in */
       if(!m4||off4<m4[0].length) return;
@@ -4333,8 +4356,16 @@
           p.h=refLinesNew(p.h,refHeld);
         /* nor does a copy take a bookmark along */
         p.h=lbBmStrip(p.h,el.classList.contains('lb-tx'));});
+      /* the lines of a page of a PDF are its paragraphs again (22b) */
+      var pj=null,raw=ps;
+      if(!mine&&ps.length>2&&typeof pdfJoin==='function'&&!looksLikeCode(txt)
+         &&ps.every(function(q){
+           return !q.list&&!q.lvl&&!q.st&&!q.tbl&&q.h.indexOf('<')<0;}))
+        pj=pdfJoin(ps.map(function(q){return paraPlain(q.h);}).join('\n'));
+      if(pj) ps=pj.paras.map(function(l){return paraNew({},esc(l));});
       e.preventDefault();e.stopPropagation();
       paraPaste(el,ps);
+      if(pj) pdfJoinTell(el,pj,raw);
       return true;
     }
     el.addEventListener('paste',function(e){

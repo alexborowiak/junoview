@@ -749,7 +749,8 @@
     r.type='button';r.className='rbn-search-row rbn-search-find';
     r.innerHTML=bic('find');
     var t=document.createElement('span');t.className='rbn-search-t';
-    t.textContent='Find “'+q+'” in the '+(cmdOnNotes()?'notes':'slides');
+    t.textContent='Find “'+q+'” in the '
+      +(cmdOnNotes()?'notes':isLogbook()?'logbook':'slides');
     r.appendChild(t);
     var w=document.createElement('span');w.className='rbn-search-w';
     w.textContent=cmdOnNotes()?'Search notes':'Advanced';r.appendChild(w);
@@ -800,6 +801,14 @@
     });
     inp.addEventListener('keydown',function(e){
       e.stopPropagation();
+      /* Ctrl+F here is Find with what is typed; left alone, it would open
+         the browser's own find, because no key leaves this box */
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
+         &&(e.key==='f'||e.key==='F')){
+        e.preventDefault();
+        var fq=inp.value.trim();cmdClose();cmdFindWords(fq);
+        return;
+      }
       if(e.key==='ArrowDown'||e.key==='ArrowUp'){
         e.preventDefault();
         if(!cmdHits.length) return;

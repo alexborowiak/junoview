@@ -107,6 +107,8 @@
     return f+lang+'\n'+src+'\n'+f;
   }
   function deckReview(){
+    /* a logbook is its running text, written as the document it is */
+    if(typeof isLogbook==='function'&&isLogbook()) return lbMarkdown();
     var L=[],map=figNumbers();
     var runs=sectionRuns();
     var n=(pres.slides||[]).length;
@@ -219,6 +221,8 @@
     return String(w||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
   }
   function reviewLints(){
+    /* ...and what is found in a logbook is what Proofread finds */
+    if(typeof isLogbook==='function'&&isLogbook()) return lbReviewLints();
     var out=[],map=figNumbers();
     var surfaces={};
     (pres.slides||[]).forEach(function(sl,si){
@@ -459,7 +463,9 @@
       +'spellcheck="false"></textarea></div></div>';
     /* why each finding matters, given once behind the title's "?" */
     var rvt=ov.querySelector('.rv-t');
-    if(rvt) rvt.parentNode.insertBefore(qBtn('A figure nothing names '
+    var rvLb=typeof isLogbook==='function'&&isLogbook();
+    if(rvt) rvt.parentNode.insertBefore(qBtn(rvLb?LB_REVIEW_WHY
+      :'A figure nothing names '
       +'leaves the audience guessing what it shows.\nA caption tied to no '
       +'figure will not follow it or renumber.\nAbove about '+DENSE_WORDS
       +' words a slide gets read, not listened to.\nTwo spellings of one thing '
@@ -497,6 +503,12 @@
           refresh();
         });
       } else b.classList.add('nogo');
+      /* a logbook's finding goes to its words */
+      if(l.go){
+        b.classList.remove('nogo');
+        b.title='Go to these words';
+        b.addEventListener('click',function(){reviewClose();l.go();});
+      }
       host.appendChild(b);
     });
     ov.querySelector('#rv-close').addEventListener('click',reviewClose);

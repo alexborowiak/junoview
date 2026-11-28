@@ -22,14 +22,13 @@
   /* Two fields would say Search on a notes page. The title row's finds
      commands (there are no slides for it to read) and says so; the notes
      are searched by Search notes, on the page, and what is typed in the
-     title row's can be handed to it (58 cmdFindWords). */
+     title row's can be handed to it (58 cmdFindWords). What the field
+     says when pointed at is a kind's words like any other (KIND_SAYS). */
   function jnSearchWords(on){
     var i=document.getElementById('rbn-search-in');
     if(!i) return;
-    if(!i.dataset.ph){i.dataset.ph=i.placeholder;i.dataset.ti=i.title;}
+    if(!i.dataset.ph) i.dataset.ph=i.placeholder;
     i.placeholder=on?'Search commands':i.dataset.ph;
-    i.title=on?'Search the commands (Alt+Q). Notes are found with Search '
-      +'notes, on the page':i.dataset.ti;
     i.setAttribute('aria-label',on?'Search commands':'Search');
   }
   /* the title row's words, looked for in the notes */

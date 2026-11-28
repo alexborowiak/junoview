@@ -503,7 +503,11 @@ an em dash), (c) (r) (tm) become &copy; &reg; &trade;, three dots an
 ellipsis, and -&gt; &lt;- =&gt; become arrows. <kbd>Ctrl</kbd>+<kbd>Z</kbd>
 straight after puts back what you typed. It leaves Markdown boxes, code,
 equations and <code>$maths$</code> alone, and <i>Text &rsaquo;
-AutoCorrect</i> turns it off (or on again) for this browser.</li>
+AutoCorrect</i> turns it off (or on again) for this browser. In a
+logbook&rsquo;s text, Markdown&rsquo;s marks at the start of a line make what
+they mean: <code>#</code> and a space is Heading 1, <code>##</code> and
+<code>###</code> the two under it, and <code>&gt;</code> a quotation, as
+<code>-</code> is a bullet and <code>1.</code> a number.</li>
 <li><b>Crop</b> an image <i>or</i> a notebook cell (figure, markdown or code)
 to a shape; <b>group</b> items (shift-click, then Ctrl+G) so they move as
 one; animate an item so it appears on click
@@ -906,6 +910,11 @@ one caption ends up in the identical spot on twenty slides &mdash; and
 duplicate of whatever is selected. A paste is a new object: links do not
 come with it. <b>Paste with links</b>, on the right-click menu, keeps
 them.</li>
+<li><b>Words pasted from a PDF</b> go into a text box or a logbook as their
+paragraphs, not as a line of the page each: the lines are joined, a word the
+page split at a line&rsquo;s end is whole again, and the toast&rsquo;s
+<b>Keep the lines</b> pastes them as they came. A list, an address and code
+are pasted as they always were.</li>
 <li><b>Drag words in</b> from another program, a web page or another box:
 dropped on a text box they go in where they fall (the box opens for
 typing), on any page of a logbook they are its paragraphs (in a margin,
@@ -1002,7 +1011,12 @@ Beside it are four checks on the content: a figure nothing mentions, a
 caption tied to no figure, two spellings of one thing, and a slide with
 a lot on it. Each says what it counted, so you can disagree with it.
 (<i>Before you print</i> is the other list &mdash; that one is about ink
-and millimetres.) Private notes never go into the export.</li>
+and millimetres.) Private notes never go into the export. A logbook is
+written as the document it is: headings, lists, tables, quotes and code as
+Markdown has them, footnotes at the foot of the file, a citation as
+<code>[@key]</code> and maths between dollar signs, which is how Pandoc and
+Quarto read them. The list beside a logbook&rsquo;s Markdown is what
+<i>Proofread</i> finds, and a press on a line goes to its words.</li>
 <li><b>Every version, and what changed.</b> <i>Home &rsaquo;
 History</i> lists a snapshot from every time you opened or saved
 this deck, and shows the one you pick beside the deck as it is now
@@ -1353,13 +1367,19 @@ each with what the text spells it out as: &ldquo;sea surface temperature
 text never spells out is listed on its own: type what it stands for beside
 it. The words beside an abbreviation stay as you leave them, so a line can
 be put right by hand. A Word file has the list in two columns.</li>
-<li><b>Focus.</b> In a logbook, <i>View &rsaquo; Focus</i> dims every word
-but the paragraph being written, or only the sentence: choose <b>The paragraph
+<li><b>Focus.</b> In a logbook, <b>Focus</b> on the <i>View</i> tab dims every
+word but the paragraph being written, or only the sentence: choose <b>The paragraph
 being written</b> or <b>The sentence being written</b>. <b>Keep the typing
 line in the middle</b> moves the page under the caret as you type, so the line
 never sinks to the foot of the window. <b>Full screen</b> and <b>Auto-hide</b>
 beside it put the ribbon away too. Nothing of it is saved, printed or
 exported.</li>
+<li><b>Find with a pattern.</b> In Find &amp; replace (<kbd>Ctrl</kbd>+<kbd>F</kbd>),
+tick <b>Pattern</b> and the words to find are a regular expression:
+<code>colou?r</code> finds color and colour, <code>[0-9]+ km</code> a number
+of kilometres, and <code>^</code> and <code>$</code> are the start and the
+end of a paragraph. In <i>Replace with</i>, <code>$1</code> is what the first
+brackets found. A match never runs from one paragraph into the next.</li>
 <li><b>Proofread.</b> <i>Review &rsaquo; Proofread</i> reads the whole logbook
 and lists what it found: notes to yourself still in the text (TODO, ???), a
 word twice in a row, a term written two ways (data set and dataset, colour and

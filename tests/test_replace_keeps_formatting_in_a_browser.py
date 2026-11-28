@@ -80,3 +80,27 @@ def test_later_pages_of_a_box_are_found_and_replaced(open_deck):
     a = pg.evaluate(MODEL + "(2)")
     assert a["pg"][0]["t"] == "Page two ocean words"
     assert a["text"] == "Page one words"
+
+
+def test_find_opens_again_after_escape_and_from_the_search_box(open_deck):
+    pg = open_deck(DECK)
+    _blank(pg)
+    shown = "!document.getElementById('find-pop').hidden"
+    for _ in range(2):
+        pg.keyboard.press("Control+f")
+        pg.wait_for_function(shown, timeout=5000)
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(300)
+        assert not pg.evaluate(shown)
+        # Escape does not leave the keys in the Search box, nor its list open
+        assert pg.evaluate("document.activeElement.id") != "rbn-search-in"
+        assert pg.evaluate(
+            "document.getElementById('rbn-search-list').hidden")
+    # Ctrl+F typed in the Search box is Find with the words typed there
+    pg.click("#rbn-search-in")
+    pg.keyboard.type("warmer", delay=0)
+    pg.keyboard.press("Control+f")
+    pg.wait_for_function(shown, timeout=5000)
+    assert pg.evaluate("document.getElementById('find-q').value") == "warmer"
+    assert pg.evaluate("document.getElementById('rbn-search-in').value") == ""
+    assert pg.evaluate("document.activeElement.id") == "find-q"

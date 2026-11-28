@@ -1413,7 +1413,8 @@ def test_a_formatting_sweep_says_what_it_will_do_first(out):
     means nothing for what was matched is not written at all -- a `size`
     on a shape would be a junk key every export then has to ignore.
     """
-    assert "+' on '+ns+' slide'+(ns===1?'':'s')" in out
+    # ("on 3 slides"; "on 3 pages" in a logbook)
+    assert "+' on '+ns+' '+spWord()+(ns===1?'':'s')" in out
     assert "go.disabled=!hitn.length||!edits().length;" in out
     assert "if(c.kinds.indexOf(h.a.k)<0) return;" in out
     assert "var FMT_CHANGES=[" in out

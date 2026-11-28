@@ -5682,7 +5682,8 @@
           ><i data-ic="menu"></i> <span class="sht-more-t">more</span></button>
         <button class="dbtn sht-btn" id="sht-add" type="button"
           aria-haspopup="true" aria-expanded="false"
-          title="Add a presentation or a section"><i data-ic="plus"></i> Add</button>
+          title="A new presentation, logbook, starboard or notes page beside
+ this one, or one already made"><i data-ic="plus"></i> Add</button>
         <span class="deck-spring"></span>
         <!-- a logbook's word count, in sight on every tab (57h6) -->
         <button class="dbtn sht-btn sht-words" id="sht-words" type="button"
@@ -6841,6 +6842,10 @@
       Match case</label>
     <label class="find-ck"><input type="checkbox" id="find-word">
       Whole word</label>
+    <label class="find-ck" title="The words to find are a pattern: colou?r
+ finds color and colour, [0-9]+ a number. In Replace with, $1 is what the
+ first brackets found"><input type="checkbox" id="find-regex">
+      Pattern</label>
   </div>
   <!-- which slides it looks in and changes -->
   <div class="find-opts find-where" data-fmode="text">

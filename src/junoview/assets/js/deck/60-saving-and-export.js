@@ -8464,6 +8464,10 @@
     if(!pop) return;
     var qi=$('#find-q'),ri=$('#find-r'),listEl=$('#find-list');
     var cntEl=$('#find-count'),ckCase=$('#find-case'),ckWord=$('#find-word');
+    /* Pattern: what is typed is a regular expression, and $1 in Replace
+       with is what its first brackets found */
+    var ckRx=$('#find-regex'),rxBad=false;
+    function rxOn(){return !!(ckRx&&ckRx.checked);}
     var hits=[],at=-1;
     var rgSel=$('#find-range'),rgFrom=$('#find-from'),rgTo=$('#find-to');
     /* the slides it looks in: all of them, the presentation the slide on
@@ -8503,6 +8507,7 @@
         var lbk=typeof isLogbook==='function'&&isLogbook();
         var wd=lbk?['All pages','This section','Pages']
           :['All slides','This presentation','Slides'];
+        rgSel.setAttribute('aria-label',lbk?'Which pages':'Which slides');
         for(var oi=0;oi<rgSel.options.length&&oi<3;oi++)
           if(rgSel.options[oi].textContent!==wd[oi])
             rgSel.options[oi].textContent=wd[oi];
@@ -8584,9 +8589,12 @@
       var q=qi.value;
       if(!q) return null;
       var esc2=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-      if(ckWord.checked) esc2='\\b'+esc2+'\\b';
-      try{return new RegExp(esc2,ckCase.checked?'g':'gi');}
-      catch(e){return null;}
+      rxBad=false;
+      if(rxOn()) esc2=ckWord.checked?'\\b(?:'+q+')\\b':q;
+      else if(ckWord.checked) esc2='\\b'+esc2+'\\b';
+      /* in a pattern, ^ and $ are the start and the end of a paragraph */
+      try{return new RegExp(esc2,(ckCase.checked?'g':'gi')+(rxOn()?'m':''));}
+      catch(e){rxBad=rxOn();return null;}
     }
     function scan(){
       hits=[];
@@ -8594,6 +8602,12 @@
       if(re) fields().forEach(function(f){
         var txt=f.get(),m;re.lastIndex=0;
         while((m=re.exec(txt))){
+          /* a pattern's match that runs over a paragraph's end is not
+             offered: replacing it would join the paragraphs */
+          if(rxOn()&&m[0].indexOf('\n')>=0){
+            if(!m[0].length) re.lastIndex++;
+            continue;
+          }
           hits.push({f:f,start:m.index,len:m[0].length});
           if(!m[0].length) re.lastIndex++;   /* never loop on an empty match */
         }
@@ -8617,7 +8631,7 @@
     function render(){
       cntEl.textContent=hits.length
         ?((at>=0?at+1:1)+' of '+hits.length)
-        :(qi.value?'no matches':'');
+        :(qi.value?(rxBad?'not a pattern':'no matches'):'');
       listEl.innerHTML='';
       hits.slice(0,120).forEach(function(h,k){
         var b=document.createElement('button');
@@ -8656,6 +8670,15 @@
       if(f.rep) f.rep(st,ln,v);
       else{var t=f.get();f.set(t.slice(0,st)+v+t.slice(st+ln));}
     }
+    /* what the found words become: the words typed, or with a pattern
+       the words typed with $1, $2 filled in from what was found */
+    function repOf(found){
+      if(!rxOn()) return ri.value;
+      var re=rx();
+      if(!re) return ri.value;
+      var one=new RegExp(re.source,re.flags.replace('g',''));
+      return one.test(found)?found.replace(one,ri.value):ri.value;
+    }
     function replaceOne(){
       var h=hits[at]||hits[0]; if(!h) return;
       if(h.f.held&&h.f.held(h.start)){
@@ -8663,7 +8686,7 @@
           +'to change them here',6000);
         return;
       }
-      putRun(h.f,h.start,h.len,ri.value);
+      putRun(h.f,h.start,h.len,repOf(h.f.get().substr(h.start,h.len)));
       markDirty();refresh();scan();
       toast('Replaced 1');
     }
@@ -8675,10 +8698,12 @@
         while((m=re.exec(t))){
           if(!m[0].length) re.lastIndex++;
           else if(f.held&&f.held(m.index)) left++;
-          else runs.push([m.index,m[0].length]);
+          else if(rxOn()&&m[0].indexOf('\n')>=0) continue;
+          else runs.push([m.index,m[0].length,m[0]]);
         }
         /* last first, so each run's place is still where it was found */
-        runs.reverse().forEach(function(r){putRun(f,r[0],r[1],ri.value);n++;});
+        runs.reverse().forEach(function(r){
+          putRun(f,r[0],r[1],repOf(r[2]));n++;});
       });
       var also=left?'. '+left+' in linked notes '+(left===1?'was':'were')
         +' left: edit the notes to change '+(left===1?'it':'them'):'';
@@ -8850,7 +8875,7 @@
           ?'tick what to find'
           :hitn.length
             ?(hitn.length+' object'+(hitn.length===1?'':'s')
-              +' on '+ns+' slide'+(ns===1?'':'s'))
+              +' on '+ns+' '+spWord()+(ns===1?'':'s'))
             :'nothing matches';
         go.disabled=!hitn.length||!edits().length;
       }
@@ -8966,21 +8991,24 @@
       }
     },true);
     qi.addEventListener('input',function(){at=-1;scan();});
-    [ckCase,ckWord,rgSel,rgFrom,rgTo].forEach(function(c){
+    [ckCase,ckWord,ckRx,rgSel,rgFrom,rgTo].forEach(function(c){
       if(c) c.addEventListener('change',function(){
         rangeSync();at=-1;scan();});});
     [rgFrom,rgTo].forEach(function(c){
       if(c) c.addEventListener('keydown',function(e){e.stopPropagation();});});
-    /* Back to the words. Closing Find would otherwise leave the keys in the
-       Search box at the top (the control Find hangs from), so the next
-       words typed after Ctrl+F and Escape in a logbook would go into
-       Search. The caret goes back where it was, unless a match is
-       highlighted in the text (the keys are there already) or the user
-       went elsewhere. Watched on the panel itself, because Escape closes
-       it through the overlay owner, not through close(). */
+    /* Back to the words. Escape closes Find through the overlay owner,
+       which hands the keys to the control Find hangs from: the Search box
+       at the top. Left there, the next words typed would go into Search
+       and its list of recent commands would open, so Search is closed
+       again. In a logbook the caret then goes back where it was, unless a
+       match is highlighted in the text (the keys are there already) or the
+       user went elsewhere. Watched on the panel itself, because Escape
+       does not go through close(). */
     if(window.MutationObserver) new MutationObserver(function(){
       if(!pop.hidden) return;
       var back=findLb;findLb=null;
+      var sb=document.activeElement;
+      if(sb&&sb.id==='rbn-search-in'&&typeof cmdClose==='function') cmdClose();
       if(!back||!(typeof isLogbook==='function'&&isLogbook())) return;
       setTimeout(function(){
         if(!pop.hidden) return;

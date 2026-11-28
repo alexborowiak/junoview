@@ -2,6 +2,59 @@
 
 ## Unreleased
 
+### Find with a pattern
+
+- Find & replace has Pattern beside Match case and Whole word: the words
+  to find are a regular expression (colou?r, [0-9]+ km), with ^ and $ the
+  start and the end of a paragraph, and $1 in Replace with is what the
+  first brackets found. A replacement keeps the look of the words it
+  lands in, and a match never joins two paragraphs. In presentations as
+  in logbooks.
+- Ctrl+F opens Find again after Escape closed it. In a presentation the
+  keys were left in the Search box at the top, where Ctrl+F opened the
+  browser's own find; Ctrl+F typed in Search is now Find with the words
+  typed there.
+
+### A logbook as Markdown
+
+- File > For review (.md) writes a logbook as the document it is: its
+  title and headings, lists and ticked boxes, tables, quotes and code,
+  bold, italic and links, each footnote at the foot of the file. A
+  citation stays `[@key]` and maths stays between dollar signs, as Pandoc
+  and Quarto read them. It used to write a line for each page and none of
+  the words.
+- The list beside the Markdown is what Proofread finds, a press on a line
+  going to its words; Save as .md and Save as .json carry it.
+- In a logbook's text, "# " typed at the start of a line makes it Heading
+  1, "## " and "### " the two under it, and "> " a quotation, as "- " makes
+  a bullet. Ctrl+Z straight after puts back what was typed, and AutoCorrect
+  off leaves the marks as typed.
+
+### A logbook says "page" and "logbook"
+
+- The controls a logbook shares with a presentation use a logbook's words:
+  Logbook colours and Whole logbook on Design, and "page" and "logbook"
+  where a tooltip said "slide", "deck" or "presentation" (Spacing,
+  History, Comments, Link, Text style, Live share).
+- So do Search and its Advanced button, the Home tab, the colours on the
+  row, the tab at the foot ("1 page"), Find's count of what matches a
+  format, the icon and text box tiles, and the names a screen reader says
+  for the page and the thumbnails.
+- The Search box says the right words after a notes page has been open,
+  and Add at the foot says what Add offers.
+- With Number headings on, the Headings pane lists each heading with its
+  number, and the note that follows the button speaks of cross-references.
+
+### Words pasted from a PDF
+
+- Words copied from a PDF and pasted into a text box or a logbook go in as
+  their paragraphs: the line breaks of the page are joined, a word split
+  by a hyphen at a line's end is whole again (one the same paste writes
+  with its hyphen keeps it), and letters the PDF glued into one are two.
+- The toast says how many lines were joined, and its button pastes them as
+  they came. A list, an address, a line a sentence and code are pasted as
+  they always were.
+
 ### Focus
 
 - In a logbook, View > Focus dims every word but the paragraph being

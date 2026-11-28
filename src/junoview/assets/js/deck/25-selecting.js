@@ -672,8 +672,9 @@
     var fgl=$('.rbn-fontgrp>.rbn-lab',$('#edit-tools')||deckEl);
     if(fgl) fgl.textContent=(isText||isTbl||noteCell)?'Font':'Colour';
     if(tcb) tcb.title=(isText||kind==='cell')
-      ?'Every colour for the words \u2014 and this deck\u2019s own colours, '
-        +'which every box wearing one follows'
+      ?'Every colour for the words \u2014 and this '
+        +(isLogbook()?'logbook':'deck')+'\u2019s own colours, which '
+        +(isLogbook()?'everything':'every box')+' wearing one follows'
       :isIcon?'Every colour for this icon’s lines'
       :kind==='rect'?'Every colour for this shape\u2019s outline'
       :(kind==='arrow'||kind==='draw')?'Every colour for this line'
