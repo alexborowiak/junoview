@@ -286,6 +286,51 @@ def page_numbers(v: Any) -> dict[str, Any] | None:
     return out or None
 
 
+#: the parts of a logbook its word count can leave out
+WORD_COUNT_PARTS = ("tbl", "cite", "fn", "box", "bib", "toc")
+
+
+def word_count(v: Any) -> dict[str, Any] | None:
+    """What a logbook's word count leaves out and its word limit,
+    shape-checked as the editor's ``lbWcNorm`` checks them: ``off`` the
+    headings not counted, ``no`` the parts not counted, ``n`` the limit and
+    ``lim`` a limit for one heading's words."""
+    if not isinstance(v, dict):
+        return None
+
+    def limit(x: Any) -> int:
+        if isinstance(x, bool) or not isinstance(x, (int, float)):
+            return 0
+        return int(x) if 1 <= x <= 9_999_999 else 0
+
+    def heading(x: str) -> str:
+        return " ".join(x.replace(chr(0x200B), "").split()).lower()[:80]
+
+    out: dict[str, Any] = {}
+    if limit(v.get("n")):
+        out["n"] = limit(v.get("n"))
+    off: list[str] = []
+    listed = v.get("off")
+    for name in listed if isinstance(listed, list) else []:
+        if isinstance(name, str) and heading(name) not in off and len(off) < 60:
+            off.append(heading(name))
+    if off:
+        out["off"] = off
+    left_out = v.get("no")
+    parts = [k for k in WORD_COUNT_PARTS
+             if isinstance(left_out, list) and k in left_out]
+    if parts:
+        out["no"] = parts
+    limits: dict[str, int] = {}
+    if isinstance(v.get("lim"), dict):
+        for name, n in v["lim"].items():
+            if isinstance(name, str) and limit(n) and len(limits) < 60:
+                limits[heading(name)] = limit(n)
+    if limits:
+        out["lim"] = limits
+    return out or None
+
+
 def paint(v: Any) -> dict[str, Any] | None:
     """A picture or a pattern that fills something (a slide's page),
     shape-checked as the editor's ``fpNorm`` checks it."""
@@ -1181,6 +1226,19 @@ def as_presentations(obj: Any, limit: int | None = UNPACKED_CAP) -> list:
             entry["lbln"] = {"m": lnum["m"], "n": int(every) if isinstance(
                 every, (int, float)) and not isinstance(every, bool)
                 and 1 <= every <= 100 else 1}
+        # what Proofread has been told to ignore, by the words' keys
+        ignored = p.get("lbok")
+        if isinstance(ignored, list):
+            keys: list[str] = []
+            for key in ignored:
+                if (isinstance(key, str) and key and len(key) <= 120
+                        and key not in keys and len(keys) < 400):
+                    keys.append(key)
+            if keys:
+                entry["lbok"] = keys
+        counted = word_count(p.get("lbwc"))   # its word count and limit
+        if counted:
+            entry["lbwc"] = counted
         lang = p.get("lblang")
         if isinstance(lang, str) and re.fullmatch(
                 r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}", lang):

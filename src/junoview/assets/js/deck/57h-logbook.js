@@ -800,6 +800,7 @@
     lbLnTake(d2,r.lns);
     lbCountSync();
     if(typeof lbNavSoon==='function') lbNavSoon();
+    if(typeof lbProofSoon==='function') lbProofSoon();
     /* a citation added or moved renumbers the others */
     var txc=d2.querySelector('.lb-tx');
     if(txc&&txc.querySelector('.lb-cite')){
@@ -1699,34 +1700,7 @@
     }).filter(function(t){return t;}).join(String.fromCharCode(10));
   }
   function lbWordsIn(t){return (String(t||'').match(/[^\s]+/g)||[]).length;}
-  function lbCounts(){
-    var t=lbAllText();
-    var words=(t.match(/[^\s]+/g)||[]).length;
-    return {words:words,chars:t.replace(/\n/g,'').length,
-      noSpace:t.replace(/\s/g,'').length,
-      paras:t.split('\n').filter(function(l){return l.trim();}).length,
-      pages:(pres.slides||[]).length};
-  }
-  function lbCountSync(){
-    var b=$('#lb-count-t');
-    if(!b||!isLogbook()) return;
-    /* the words on screen, which the model has a moment later */
-    var tx=lbTx(),n;
-    if(tx) n=lbWordsIn(paraEls(tx).map(function(p){return p.textContent;})
-      .join(' '))+lbWordsIn(lbAllText(tx._lbKey));
-    else n=lbCounts().words;
-    var w=n.toLocaleString()+' word'+(n===1?'':'s');
-    if(b.textContent!==w) b.textContent=w;
-  }
-  function lbCountShow(){
-    flushTextEdits();
-    var c=lbCounts();
-    toast(c.pages+' page'+(c.pages===1?'':'s')+', '
-      +c.words.toLocaleString()+' words, '
-      +c.chars.toLocaleString()+' characters ('
-      +c.noSpace.toLocaleString()+' without spaces), '
-      +c.paras+' paragraph'+(c.paras===1?'':'s'),9000);
-  }
+  /* (the count itself is 57h6-logbook-word-count.js) */
   /* ---- The Navigation pane (Word's) ----
      Where the slide strip is in a presentation. It has two tabs, as
      Word's pane has: Pages, the strip itself (every page a thumbnail,
@@ -1826,7 +1800,9 @@
     list.hidden=lbNavTab!=='heads';
     if(lbNavTab!=='heads') return;
     var heads=lbHeadings();
-    var sig=JSON.stringify(heads);
+    /* with a word limit set, each Heading 1 says its words */
+    var say=typeof lbWcNavSay==='function'?lbWcNavSay():null;
+    var sig=JSON.stringify(heads)+(say?JSON.stringify(say):'');
     if(sig===lbNavSig&&list.firstChild) return;
     lbNavSig=sig;
     list.innerHTML='';
@@ -1849,6 +1825,7 @@
       b.textContent=hd.t||'(empty heading)';
       b.title='Go to “'+(hd.t||'heading')+'”';
       b.addEventListener('click',function(){lbGoPara(hd.i,hd.key);});
+      if(say) lbWcNavMark(b,hd,say);
       list.appendChild(b);
     });
   }
@@ -2003,6 +1980,9 @@
     if(on) lbArrive();
     lbNavSync();
     lbWrapSync();
+    if(typeof lbProofKind==='function') lbProofKind(on);
+    lbCountSync();
+    if(typeof lbFocusKind==='function') lbFocusKind();
   }
   /* Runs when a logbook arrives on screen, or another one replaces it.
      The ribbon must show this logbook's margins and paper, and a file
@@ -2678,8 +2658,6 @@
     if(la) la.addEventListener('click',function(){lbOrient(true);});
     var hd=$('#lb-headings');
     if(hd) hd.addEventListener('click',function(){lbNavToggle();});
-    var ct=$('#lb-count');
-    if(ct) ct.addEventListener('click',lbCountShow);
     var toc=$('#lb-toc');
     if(toc){
       toc.addEventListener('mousedown',function(e){e.preventDefault();});

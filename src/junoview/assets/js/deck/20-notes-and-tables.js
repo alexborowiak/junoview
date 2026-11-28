@@ -958,7 +958,7 @@
      sanitizer passes them as it passes the level. */
   /* Also endnotes (enh the Notes heading, en a note), and the lists of
      figures (lofh, lof) and of tables (loth, lot) */
-  var PARA_ST=/^(title|subtitle|h1|h2|h3|quote|pre|toch|toc1|toc2|toc3|bibh|bib|enh|en|lofh|lof|loth|lot)$/;
+  var PARA_ST=/^(title|subtitle|h1|h2|h3|quote|pre|toch|toc1|toc2|toc3|bibh|bib|enh|en|lofh|lof|loth|lot|abbh|abb)$/;
   var PARA_AL=/^(l|c|r|j)$/;
   /* Spacing, as in Word's Line and Paragraph Spacing: `lh` is the line
      spacing as a multiple of single (1, 1.15, 1.5, 2, 2.5, 3; a single

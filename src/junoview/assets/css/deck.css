@@ -10016,6 +10016,86 @@ body.light .deck-notesed,body.light .img-ov,body.light .vfull{
   color:var(--chrome-ink-2);padding:4px 0;}
 .cmt-done>.cmt-card{margin-top:6px;}
 
+/* ---- Proofread: the pane, and the tints in the text ----
+   The tints are the browser's highlight ranges (lbProofPaint): a colour for
+   each family of kinds, laid over the words without touching them, and
+   never printed. A kind's heading in the pane wears the same colour. */
+.proofpane .selpane-list{display:flex;flex-direction:column;gap:11px;
+  padding:9px 9px 14px;}
+.proof-bar{display:flex;align-items:center;gap:6px;padding:7px 9px 0;}
+.proof-nums{display:grid;gap:3px 14px;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  font:12px var(--sans);color:var(--chrome-ink-2);}
+.proof-num{display:flex;justify-content:space-between;gap:6px;
+  white-space:nowrap;min-width:0;}
+.proof-num span{overflow:hidden;text-overflow:ellipsis;}
+.proof-num b{flex:none;font-weight:600;color:var(--chrome-ink);}
+.proof-wide{grid-column:1/-1;}
+.proof-kind{display:flex;flex-direction:column;gap:5px;}
+.proof-kh{display:flex;align-items:center;gap:6px;min-height:22px;
+  font:600 12px var(--sans);color:var(--chrome-ink);}
+.proof-kn{flex:1;font-weight:400;color:var(--chrome-ink-3);}
+.proof-sw{flex:none;width:10px;height:10px;border-radius:3px;
+  background:var(--pf);}
+.proof-sw-todo,.proof-sw-rep,.proof-sw-space{--pf:#e84855;}
+.proof-sw-two,.proof-sw-abbr{--pf:#4096ff;}
+.proof-sw-long{--pf:#e9b93c;}
+.proof-sw-wordy,.proof-sw-vague{--pf:#a06eff;}
+.proof-sw-passive{--pf:#3cbe78;}
+.proof-card{background:var(--chrome-1);border:1px solid var(--chrome-line);
+  border-radius:8px;padding:6px 8px 7px;display:flex;flex-direction:column;
+  gap:5px;}
+.proof-go{display:flex;flex-direction:column;gap:1px;min-width:0;
+  background:none;border:0;padding:0;text-align:left;cursor:pointer;
+  font:inherit;color:inherit;}
+.proof-w{font:600 12.5px/1.35 var(--sans);color:var(--chrome-ink);
+  overflow-wrap:anywhere;}
+.proof-say{font:11.5px/1.35 var(--sans);color:var(--chrome-ink-2);}
+.proof-go:hover .proof-w{text-decoration:underline;}
+.proof-go:focus-visible{outline:2px solid var(--focus);outline-offset:2px;
+  border-radius:4px;}
+.proof-more{align-self:flex-start;font:11.5px var(--sans);}
+.proof-ignored{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;
+  font:11.5px var(--sans);color:var(--chrome-ink-3);
+  border-top:1px solid var(--chrome-line);padding-top:8px;}
+/* ---- A logbook's word count: the pop-up, and the count at a limit ---- */
+.lb-wc-menu{min-width:300px;max-width:400px;padding:9px 10px 11px;
+  display:flex;flex-direction:column;gap:3px;max-height:min(72vh,600px);
+  overflow-y:auto;}
+.lb-wc-note{font:11.5px var(--sans);color:var(--chrome-ink-3);
+  padding-top:2px;}
+.lb-wc-row{display:flex;align-items:center;gap:7px;min-height:26px;
+  font:12.5px var(--sans);color:var(--chrome-ink);cursor:pointer;}
+.lb-wc-name{flex:1;min-width:0;overflow:hidden;white-space:nowrap;
+  text-overflow:ellipsis;}
+.lb-wc-n{flex:none;color:var(--chrome-ink-2);
+  font-variant-numeric:tabular-nums;}
+.lb-wc-lim{width:66px;}
+.lb-wc-limrow .lb-wc-lim{width:86px;}
+.lb-wc-limrow{display:flex;align-items:center;gap:8px;
+  font:12.5px var(--sans);color:var(--chrome-ink-2);}
+.lb-wc-over,.lb-wc-over .lb-wc-n{color:var(--danger);}
+[data-limit="near"] .lb-count-t{color:var(--warning);}
+[data-limit="over"] .lb-count-t{color:var(--danger);}
+.lb-nav-n{float:right;margin-left:8px;font-weight:400;font-size:11.5px;
+  color:var(--chrome-ink-3);font-variant-numeric:tabular-nums;}
+.lb-nav-n.lb-wc-over{color:var(--danger);}
+/* Focus: every word but the ones being written, in a grey that is dim
+   on a dark page and on a white one (lbFocusPaint) */
+::highlight(lb-focus){color:rgba(128,128,128,.5);}
+#lb-focus[aria-pressed="true"]{
+  background:color-mix(in srgb,var(--cyan) 22%,transparent);
+  border-color:color-mix(in srgb,var(--cyan) 60%,transparent);}
+::highlight(lb-proof-todo){background-color:rgba(232,72,85,.3);}
+::highlight(lb-proof-rep){background-color:rgba(232,72,85,.3);}
+::highlight(lb-proof-space){background-color:rgba(232,72,85,.3);}
+::highlight(lb-proof-two){background-color:rgba(64,150,255,.3);}
+::highlight(lb-proof-abbr){background-color:rgba(64,150,255,.3);}
+::highlight(lb-proof-long){background-color:rgba(233,185,60,.22);}
+::highlight(lb-proof-wordy){background-color:rgba(160,110,255,.3);}
+::highlight(lb-proof-vague){background-color:rgba(160,110,255,.3);}
+::highlight(lb-proof-passive){background-color:rgba(60,190,120,.28);}
+
 /* ---- Diagram: the kinds, the steps and the preview ----
    A small dialog, never a screen: four kinds across the top (each drawn
    by the layout it places), the steps on the left in a fixed-width face
@@ -11341,6 +11421,12 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .an-p[data-st=lof]>a::after,.an-p[data-st=lot]>a::after{content:"";flex:1;
   min-width:1em;margin:0 .25em .28em;border-bottom:.12em dotted
   currentColor;opacity:.55;}
+/* The list of abbreviations: its heading as the contents' is, and each
+   line the abbreviation, then what it stands for hung under itself */
+.an-p[data-st=abbh]{font-size:1.35em;font-weight:700;margin-bottom:.3em;}
+.an-p[data-st=abb]{padding-left:7.5em;text-indent:-7.5em;}
+.an-p[data-st=abb]>b:first-child{display:inline-block;min-width:7.5em;
+  text-indent:0;}
 /* the Headings pane, where the slide strip is in a presentation */
 /* Navigation pane, as in Word: Pages (every page under its section's
    heading) or Headings */
@@ -12340,6 +12426,8 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .sht-tight .sht-zoom .deck-zoombar .dbtn.rbn-ico{width:22px;}
 .sht-tight .sht-zoom .deck-zoombar .dbtn.rbn-sm{padding:0 4px;}
 .sht-tight .sht-tab{padding-left:8px;gap:5px;}
+/* ...and with none for the tab on screen, a logbook's word count goes */
+.deck-sheets.sht-lean .sht-words{display:none;}
 .sht-tight .sht-tab-wrap:has(>.sht-close) .sht-tab{padding-right:22px;}
 .sht-tight .sht-close{right:2px;}
 .fdp-files{gap:0;}

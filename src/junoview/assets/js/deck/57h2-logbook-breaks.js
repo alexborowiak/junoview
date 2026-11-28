@@ -27,7 +27,7 @@
      column is laid out once and read again, to check that the browser
      agrees. Typing that adds no line costs the reading and nothing
      else. */
-  var LB_KEEP_ST=/^(title|subtitle|h[123]|toch|bibh|enh|lofh|loth)$/;
+  var LB_KEEP_ST=/^(title|subtitle|h[123]|toch|bibh|enh|lofh|loth|abbh)$/;
   var LB_BRK_EPS=0.15;           /* px: nearer the foot, the browser says */
   var LB_BRK_MAX=24;             /* layouts one settle may make */
   /* the rules a paragraph is under */

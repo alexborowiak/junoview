@@ -239,7 +239,10 @@
       /* a bar with little room (a pane each side of it) gives up its
          spacing, so the tab on screen keeps its place */
       var bar=$('#deck-sheets');
-      if(bar) bar.classList.toggle('sht-tight',bar.clientWidth<620);
+      if(bar){
+        bar.classList.toggle('sht-tight',bar.clientWidth<620);
+        bar.classList.remove('sht-lean');
+      }
       var room=host.clientWidth;
       if(host.getClientRects().length&&host.scrollWidth>room+1){
         var gap=2,w=tabs.map(function(b){
@@ -249,6 +252,12 @@
           if(b.classList.contains('on')) on=i;
           if(b===ae) fk=i;
         });
+        /* a logbook's word count gives its place to the tab on screen
+           before that tab is cut: the count is on the ribbon as well */
+        if(bar&&on>=0&&w[on]>room){
+          bar.classList.add('sht-lean');
+          room=host.clientWidth;
+        }
         var keep={},used=0;
         if(on>=0){keep[on]=1;used+=w[on];}
         if(fk>=0&&!keep[fk]&&used+w[fk]<=room){keep[fk]=1;used+=w[fk];}

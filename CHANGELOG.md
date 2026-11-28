@@ -2,6 +2,60 @@
 
 ## Unreleased
 
+### Focus
+
+- In a logbook, View > Focus dims every word but the paragraph being
+  written, or only the sentence. The sentence just finished stays lit
+  until the next one has its first letter.
+- Keep the typing line in the middle moves the page under the caret as
+  a typewriter moves its paper: the line being typed stays at one height.
+  A press of the mouse does not move the page.
+- Both are kept in this browser, and nothing of them is saved with the
+  file, printed or exported.
+
+### A list of abbreviations
+
+- References > Abbreviations puts a list of a logbook's abbreviations
+  where the caret is, A to Z, each with what the text spells it out as:
+  "sea surface temperature (SST)" or "SST (sea surface temperature)".
+  Pressed again, the list is brought up to date in place.
+- An abbreviation the text never spells out is listed for its words to be
+  typed beside it, and the words beside an abbreviation are kept as they
+  are left.
+- A Word file has the list in two columns, and the list is counted with
+  the contents, not with the text.
+
+### A word count for a word limit
+
+- A logbook's word count is at the foot of the window on every tab, as
+  well as on Review. A press on it lists the pages, characters and
+  paragraphs, and each Heading 1 with its words.
+- A heading can be left out of the count (References, an appendix), and
+  so can citations, footnotes and endnotes, tables, captions and text
+  boxes, the reference list and the contents.
+- A word limit for the logbook, and one for the words under a heading:
+  the count reads 2,140 / 3,000, amber near the limit and red past it,
+  and the Headings pane shows each heading's words.
+- With words highlighted, the count says how many there are.
+- Footnotes, captions and text boxes are counted unless left out, as
+  Word counts them. A citation counts as it reads on the page, and a
+  mark with no words in it is no longer counted as a word.
+
+### Proofread
+
+- Review > Proofread reads a logbook and lists what it found: a word twice
+  in a row, a term written two ways (data set and dataset, colour and
+  color, Fig. 3 and Figure 4, 5 km and 5km, Arctic and arctic), an
+  abbreviation never spelled out or spelled out twice, long sentences,
+  wordy phrases, vague words, a bracket never closed and notes to yourself
+  left in the text (TODO, ???).
+- The words found are tinted in the text. A press on a row goes to them,
+  the button under it makes the change, and Change all makes every change
+  of that kind in one step. With Track changes on, each is a tracked
+  change.
+- Ignore puts a finding away with the file. Checks chooses the kinds
+  looked for; passive voice is among them, off to begin with.
+
 ### Start again in a live talk is always answered
 
 - A live talk's Start again, and every other answer of the live server,

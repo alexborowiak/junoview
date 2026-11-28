@@ -3618,6 +3618,7 @@
     'imgpane','mediapane','chartpane','tablepane','citepane',
     'stdpane','tidypane','flippane','provpane','objhist',
     'cwpane',
+    'proofpane',
     'reviewpane','a11ypane','compane','scrpane','jnpane'];
   var PANE_BTN={selpane:'#objects-btn',animpane:'#vw-anim',
     imgpane:'#hm-images',citepane:'#dsg-cites',
@@ -3625,6 +3626,7 @@
     compane:'#comments-btn',
     scrpane:'#cb-scripts',
     cwpane:'#cb-walk',
+    proofpane:'#lb-proof',
     jnpane:'#et-notes'};
   function paneSyncBtns(){
     Object.keys(PANE_BTN).forEach(function(p){

@@ -495,6 +495,8 @@
   DX_STYLE.enh='TOCHeading';DX_STYLE.en='EndnoteText';
   DX_STYLE.lofh='TOCHeading';DX_STYLE.loth='TOCHeading';
   DX_STYLE.lof='TableofFigures';DX_STYLE.lot='TableofFigures';
+  /* ...and the list of abbreviations' heading */
+  DX_STYLE.abbh='TOCHeading';
   var DX_JC={c:'center',r:'right',j:'both'};
   /* the image bytes of an object on a page, as Word takes them (PNG,
      JPEG, GIF) -- a picture of another type drawn into a PNG first */
@@ -1065,6 +1067,12 @@
             num=after?String(after.textContent||''):'';
             h=esc(aEl.textContent||'')+'\t'+esc(num);
           }
+        }
+        /* a line of the list of abbreviations: a tab after the
+           abbreviation, its words hung under each other */
+        if(p.st==='abb'){
+          var ab=lbAbbrDx(h,textW);
+          ppr+=ab.ppr;h=ab.h;
         }
         /* a line a picture holds is that picture, in line */
         /* its label goes with it */

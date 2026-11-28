@@ -746,6 +746,12 @@
     if(lln) out.lbln=lln;
     var lang=typeof lbLangOk==='function'?lbLangOk(p.lblang):'';
     if(lang) out.lblang=lang;
+    /* what Proofread has been told to ignore */
+    var lok=typeof lbProofOkNorm==='function'?lbProofOkNorm(p.lbok):null;
+    if(lok) out.lbok=lok;
+    /* what its word count leaves out, and its word limit */
+    var lwc=typeof lbWcNorm==='function'?lbWcNorm(p.lbwc):null;
+    if(lwc) out.lbwc=lwc;
     /* the versions of a logbook's pages, by the group id their paragraphs
        carry */
     if(p.lbver&&typeof p.lbver==='object'&&!Array.isArray(p.lbver)){
@@ -2681,6 +2687,9 @@
          no step, and Ctrl+Z after it would take back whatever was done
          before */
       lbhn:pres.lbhn||undefined,lbtrack:pres.lbtrack||undefined,
+      /* what Proofread ignores, so that Ignore can be undone */
+      lbok:(pres.lbok&&pres.lbok.length)?pres.lbok:undefined,
+      lbwc:pres.lbwc||undefined,
       /* a notes page's notes are its content (undefined, and so left out,
          for every other kind: its snapshot is unchanged) */
       cards:(pres.kind==='notes'&&pres.cards)||undefined,
@@ -3012,6 +3021,8 @@
     ['flows','lbm','sbv','sbl','lbfn','lbver','lbpn','lbeo','lbhy','lblang',
      'lbln','lbhn','lbtrack'].forEach(function(k){
       if(d[k]) pres[k]=d[k]; else delete pres[k];});
+    if(d.lbok) pres.lbok=d.lbok; else delete pres.lbok;
+    if(d.lbwc) pres.lbwc=d.lbwc; else delete pres.lbwc;
     if(typeof lbReviewSync==='function') lbReviewSync();
     if(pres.kind==='notes'){
       pres.cards=d.cards||[];

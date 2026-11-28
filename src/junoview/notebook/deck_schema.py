@@ -152,6 +152,14 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
     "lblang": (str, "The language a logbook is written in, as a web page "
                     "says it (\"en-GB\", \"de\"): what its words are "
                     "hyphenated by."),
+    "lbok": (list, "What Proofread has been told to ignore in a logbook: "
+                   "a list of strings, each a kind and the words it was "
+                   "about (\"abbr:never:ENSO\"), at most 400."),
+    "lbwc": (dict, "What a logbook's word count leaves out, and its "
+                   "word limit: {off, no, n, lim} -- off the Heading 1s "
+                   "not counted (their words, lower case), no the parts "
+                   "not counted (tbl, cite, fn, box, bib, toc), n the "
+                   "limit, lim a limit for one heading's words."),
     "lbtrack": (int, "1 when a logbook's changes are tracked: what is "
                      "typed goes in as <ins>, what is deleted stays as "
                      "<del>, each with data-a (who) and data-t (when), "

@@ -336,6 +336,15 @@ _ICON_PATHS = {
                 '<path d="M5.4 2.8h6.2"/><path d="m10.2 1.4 1.4 1.4-1.4 1.4"/>',
     # Office's lightning bolt: AutoCorrect
     "autocorrect": '<path d="M9.4 1.6 3.6 9.2h4l-1 5.2 5.8-7.6h-4Z"/>',
+    # one line of the page lit, the lines above and below it dim: Focus
+    "focus": '<path d="M2.4 3.4h11.2M2.4 12.6h11.2" opacity=".45"/>'
+             '<path d="M2.4 8h11.2" stroke-width="2.2"/>',
+    # a short bold word and then its meaning, three times: Abbreviations
+    "abbr": '<path d="M2.2 4h2.8M2.2 8h2.8M2.2 12h2.8" stroke-width="2.2"/>'
+            '<path d="M7.4 4h6.4M7.4 8h6.4M7.4 12h4.2"/>',
+    # lines of text read through, and the tick under them: Proofread
+    "proof": '<path d="M2.4 3.4h11.2M2.4 6.8h8.2M2.4 10.2h4"/>'
+             '<path d="m8.2 11.4 2 2 3.6-4.2"/>',
     # an eraser at an angle over the line it rubs out: Clear formatting
     "eraser": '<path d="m9.2 2.4 4.4 4.4-6 6-4.4-4.4Z"/>'
               '<path d="m6.2 5.4 4.4 4.4"/><path d="M8.6 13.4H14"/>',

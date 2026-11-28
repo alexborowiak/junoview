@@ -210,6 +210,7 @@
   lbHfBoot();                 /* its header and footer */
   lbFnBoot();                 /* its footnotes */
   lbEnBoot();                 /* its endnotes */
+  lbAbbrBoot();               /* its list of abbreviations */
   lbTblBoot();                /* its tables in the text */
   lbBmBoot();                 /* its bookmarks */
   lbInlineBoot();             /* its pictures in line */
@@ -219,6 +220,9 @@
   rpBoot();                   /* the References pane, New .bib file and Export .bib */
   refBoot();                  /* \ref and Insert reference */
   lbReviewBoot();             /* its comments on words, tracked changes */
+  lbProofBoot();              /* Proofread */
+  lbWcBoot();                 /* its word count and word limit */
+  lbFocusBoot();              /* Focus: the words being written, lit */
   lbDocxInBoot();             /* a Word file opened as a logbook */
   pdfInBoot();                /* the pages of a PDF */
   lbAutoBoot();               /* a logbook on Auto follows the app's theme as it changes */

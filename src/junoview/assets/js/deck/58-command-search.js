@@ -219,6 +219,15 @@
       +'whiteboard boards students ',
     'lb-tbl-height':'row height table row taller exactly at least distribute '
       +'rows evenly ',
+    'lb-abbr':'list of abbreviations acronyms glossary nomenclature '
+      +'abbreviation list definitions ',
+    'lb-focus':'focus mode distraction free typewriter scrolling dim '
+      +'sentence paragraph writing mode zen ',
+    'lb-count':'word count words characters pages paragraphs word limit '
+      +'target goal exclude references leave out count selection ',
+    'lb-proof':'proofread check writing spelling grammar editor consistency '
+      +'hyphenation british american abbreviations acronyms long sentences '
+      +'readability passive voice repeated words todo style check ',
     'lb-tfx':'text effects character spacing letter spacing outline '
       +'shadow glow words ',
     'fmt-tfx':'text effects character spacing letter spacing kerning tracking '

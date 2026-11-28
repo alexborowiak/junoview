@@ -277,6 +277,12 @@ def test_a_projects_open_files_show_whole_too():
     assert "bar.addEventListener('wheel'" in sb and "shtFrom" in sb
     css = assets.load("css/deck.css")
     assert "sht-project-tabs{overflow" not in css
+    # with no room for the tab on screen beside a logbook's word count,
+    # the count goes; every fit starts with it back
+    assert "bar.classList.remove('sht-lean');" in fit
+    assert ("if(bar&&on>=0&&w[on]>room){\n"
+            "          bar.classList.add('sht-lean');") in fit
+    assert ".deck-sheets.sht-lean .sht-words{display:none;}" in css
 
 
 def test_the_tab_follows_the_slide_on_both_kinds_of_strip_build():

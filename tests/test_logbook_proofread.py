@@ -1,0 +1,213 @@
+"""Proofread's rules, the parts that need no browser: each is a function
+over plain text, run here on the words it is meant to catch and on the
+words it must leave alone.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from junoview import assets
+from junoview.notebook.deck_schema import validate_deck
+from junoview.notebook.presentations import as_presentations
+
+
+def _run(expr: str):
+    from helpers_js import js_engine
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    # the rules only declare, so the whole part runs as it is
+    script = (assets.load("js/deck/57q2-logbook-proof-rules.js")
+              + "\nconsole.log('@'+JSON.stringify(" + expr + "));\n")
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "run.js"
+        p.write_text(script, encoding="utf-8")
+        r = subprocess.run(cmd + [str(p)], capture_output=True,
+                           encoding="utf-8", env=env, timeout=60)
+        assert r.returncode == 0, r.stderr[:3000]
+        line = [ln for ln in r.stdout.splitlines() if ln.startswith("@")][-1]
+        return json.loads(line[1:])
+
+
+def _found(paras, **opt):
+    """What Proofread finds in these paragraphs: (kind, words, fix)."""
+    ps = [p if isinstance(p, dict) else {"t": p} for p in paras]
+    opt.setdefault("lang", "en-GB")
+    got = _run(f"lbProofRun({json.dumps(ps)},{json.dumps(opt)})")
+    return [(f["k"], f["w"], f.get("fix")) for f in got]
+
+
+def test_a_sentence_ends_where_a_reader_ends_it():
+    text = ("Smith et al. (2020) found it. See Fig. 3 for details. It was "
+            "3.5 m high! Done? Yes, e.g. here. J. Smith agreed etc. The end")
+    spans = _run(f"lbProofSents({json.dumps(text)})")
+    assert [text[a:b] for a, b in spans] == [
+        "Smith et al. (2020) found it.", "See Fig. 3 for details.",
+        "It was 3.5 m high!", "Done?", "Yes, e.g. here.",
+        "J. Smith agreed etc.", "The end"]
+
+
+def test_a_word_twice_in_a_row_and_what_is_left_to_finish():
+    got = _found(["This is is a test of the the system. He had had enough, "
+                  "and said that that was that.",
+                  "TODO check this ??? and [citation needed] here. Really?? "
+                  "XXXL shirts. Error! Reference source not found."])
+    assert [g for g in got if g[0] == "rep"] == [
+        ("rep", "is is", "is"), ("rep", "the the", "the")]
+    assert [g[1] for g in got if g[0] == "todo"] == [
+        "TODO", "???", "[citation needed]",
+        "Error! Reference source not found."]
+
+
+def test_spacing_and_brackets():
+    got = _found(["Two  spaces here , then a comma,like this (and a bracket "
+                  "left open.",
+                  "A list: a) first b) second. A smile :) and the interval "
+                  "[0, 1) are fine.. as is f(x,y) and 1,000."])
+    assert [(w, fix) for k, w, fix in got if k == "space"] == [
+        ("two spaces", " "), ("a space before “,”", ""),
+        ("no space after “,”", ", "), ("“(” that is never closed", None),
+        ("“..”", ".")]
+    # French sets a space before a colon and a question mark
+    fr = _found(["Vraiment ? Oui : ici , non."], lang="fr")
+    assert [w for k, w, _ in fr if k == "space"] == ["a space before “,”"]
+
+
+def test_a_long_sentence_says_how_long_it_is():
+    long = ("The ocean takes up most of the extra heat trapped by greenhouse "
+            "gases, and how it moves that heat around decides where the "
+            "warming shows, which is why the models must get it right.")
+    got = _run(f"lbProofRun([{{t:{json.dumps(long)}}},"
+               "{t:'A short one. And another short one.'}],{})")
+    assert [(f["k"], f["i"], f["say"]) for f in got if f["k"] == "long"] == [
+        ("long", 0, "34 words")]
+    # a heading, a table's row and a code block are not sentences
+    for st in ("h1", "pre", "toc1"):
+        assert _found([{"t": long, "st": st}]) == []
+    assert _found([{"t": long, "tb": 1}]) == []
+
+
+def test_wordy_and_vague_words_and_who_did_it():
+    got = _found(["In order to test this, we utilize a very large sample. It "
+                  "is important to note that the data were collected by hand, "
+                  "rather than bought. It is indeed red."], off={})
+    assert ("wordy", "In order to", "To") in got
+    assert ("wordy", "utilize", "use") in got
+    # words that can go take their space with them, and hand on the capital
+    assert ("wordy", "It is important to note that", "T") in got
+    assert ("vague", "very", "") in got
+    assert ("passive", "were collected", None) in got
+    # "rather than" compares, and "is indeed" is no passive
+    assert not any(w.lower().startswith("rather") or "indeed" in w
+                   for _, w, _ in got)
+    # none of it in a logbook written in another language
+    de = _found(["In order to test this, we utilize a very large sample."],
+                lang="de")
+    assert de == []
+
+
+def test_one_term_written_two_ways():
+    got = dict((w, fix) for k, w, fix in _found([
+        "We organise the data set by colour. The dataset is large; the "
+        "dataset is new, and its color varies with the colour.",
+        "The runs were cooperative. A co-operative run, and cooperative "
+        "work, organize the output.",
+        "As shown in Fig. 3 and Figure 4 and Figure 5, the Arctic warms. "
+        "The arctic ice in the Arctic and Arctic sea ice. Figure 6 agrees.",
+        "Smith et al. found 5 km and 6km and 7 km gaps, e.g. here, eg "
+        "there, e.g. again. About 10% or 20 % or 30%.",
+        "The North Atlantic and north winds. Section 3 has a section.",
+    ]) if k == "two")
+    assert got == {
+        "data set": "dataset", "color": "colour",
+        "co-operative": "cooperative", "organize": "organise",
+        "Fig.": "Figure", "arctic": "Arctic", "6km": "6 km", "eg": "e.g.",
+        "20 %": "20%"}
+
+
+def test_a_figure_spelled_out_at_the_start_of_a_sentence_is_no_second_way():
+    got = _found(["As in Fig. 1 and Fig. 2. Figure 3 shows the rest."])
+    assert not [g for g in got if g[0] == "two"]
+
+
+def test_abbreviations_are_spelled_out_once_before_they_are_used():
+    paras = [
+        "The sea surface temperature (SST) is high. SST matters. ENSO also "
+        "matters, and ENSO is big.",
+        "Later, sea surface temperature (SST) again. Ocean heat content "
+        "(OHC) is new. The GCMs are fine: global climate models (GCMs).",
+        "CMIP6 (Coupled Model Intercomparison Project Phase 6) is used, and "
+        "CMIP6 again. NASA and the UK need no help.",
+        {"t": "MATERIALS AND METHODS", "st": "h1"}]
+    ps = [p if isinstance(p, dict) else {"t": p} for p in paras]
+    got = _run(f"lbProofRun({json.dumps(ps)},{{}})")
+    assert [(f["w"], f["say"]) for f in got if f["k"] == "abbr"] == [
+        ("ENSO", "Used 2 times and never spelled out"),
+        ("SST", "Already spelled out earlier"),
+        ("OHC", "Spelled out, then never used"),
+        ("GCMs", "Used here before it is spelled out")]
+    listed = _run("lbProofAbbrList(lbProofPrep(" + json.dumps(ps) + "))")
+    assert listed == [
+        {"ab": "CMIP6",
+         "full": "Coupled Model Intercomparison Project Phase 6"},
+        {"ab": "GCM", "full": "global climate models"},
+        {"ab": "OHC", "full": "Ocean heat content"},
+        {"ab": "SST", "full": "sea surface temperature"}]
+
+
+def test_what_is_not_prose_is_not_read():
+    text = ("See $x^2  + y$ and `the the` at https://a.b/the,the and "
+            "\\ref{fig:x} [@smith2020] here.")
+    assert _found([text]) == []
+    masked = _run(f"lbProofMask({json.dumps(text)})")
+    assert len(masked) == len(text) and masked.startswith("See ")
+    assert masked.endswith(" here.") and "the" not in masked
+    # an address gives back the full stop that ends its sentence
+    two = "lbProofSents(lbProofMask('See https://a.b/c. Then this.'))"
+    assert _run(two + ".length") == 2
+
+
+def test_what_is_ignored_or_switched_off_is_not_listed():
+    paras = ["This is is it, and ENSO matters. TODO finish."]
+    assert [k for k, _, _ in _found(paras)] == ["rep", "abbr", "todo"]
+    assert [k for k, _, _ in _found(paras, off={"rep": 1})] == ["abbr", "todo"]
+    assert [k for k, _, _ in _found(
+        paras, ok={"abbr:never:ENSO": 1, "todo:todo": 1})] == ["rep"]
+
+
+def test_the_numbers():
+    ps = [{"t": "The cat sat on the mat. It was happy."},
+          {"t": "A heading", "st": "h1"}]
+    got = _run("lbProofNumbers(" + json.dumps(ps) + ")")
+    assert got == {"sents": 2, "per": 5, "longest": 6, "ease": 100}
+
+
+def test_a_file_keeps_what_is_ignored():
+    deck = {"name": "L", "kind": "logbook", "lbok": [
+        "abbr:never:ENSO", "two:colour", "two:colour", "", 7, "x" * 121],
+        "slides": [{"layout": "blank", "panes": [], "annots": []}]}
+    got = as_presentations([deck])[0]
+    assert got["lbok"] == ["abbr:never:ENSO", "two:colour"]
+    assert validate_deck({**deck, "lbok": ["abbr:never:ENSO"]}) == []
+    dk = assets.deck_js()
+    # read, kept in the undo's snapshot, and put back by an undo
+    assert "if(lok) out.lbok=lok;" in dk
+    assert "lbok:(pres.lbok&&pres.lbok.length)?pres.lbok:undefined," in dk
+    assert "if(d.lbok) pres.lbok=d.lbok; else delete pres.lbok;" in dk
+
+
+def test_the_parts_and_the_door():
+    parts = assets.DECK_PARTS
+    at = parts.index("57q-logbook-review")
+    assert parts[at + 1:at + 3] == ("57q2-logbook-proof-rules",
+                                    "57q3-logbook-proof")
+    html = assets.deck_html()
+    assert 'id="lb-proof"' in html and 'id="proofpane"' in html
+    assert "lbProofBoot();" in assets.load("js/deck/99-boot.js")

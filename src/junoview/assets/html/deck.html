@@ -2646,6 +2646,15 @@
               <button class="dbtn rbn-sm" id="lb-headings" aria-pressed="true"
                 title="The Navigation pane down the left: every page under its
  section, or the headings"><i data-ic="objects"></i> Navigation</button>
+              <!-- the words being written lit, the rest dimmed (57q4) -->
+              <span class="sh-drop" id="lb-focuswrap">
+                <button class="dbtn rbn-sm" id="lb-focus" aria-pressed="false"
+                  aria-haspopup="true" aria-expanded="false"
+                  title="Dims everything but the paragraph or the sentence
+ being written, and can keep the line being typed in the middle of the
+ window"><i data-ic="focus"></i> Focus &#9662;</button>
+                <div class="dc-menu lb-menu" id="lb-focus-menu" hidden></div>
+              </span>
             </span>
             <span class="rbn-lab">Show</span>
           </span>
@@ -3013,6 +3022,12 @@
                 title="A list of the tables by their captions, with their
  pages, where the caret is. Press again to bring it up to date"
                 ><i data-ic="table"></i> List of tables</button>
+              <!-- made from the text, as the lists are (57m3) -->
+              <button class="dbtn rbn-sm" id="lb-abbr" data-kinds="logbook"
+                title="A list of the abbreviations the logbook uses, each
+ with what the text spells it out as, where the caret is. Press again to
+ bring it up to date"
+                ><i data-ic="abbr"></i> Abbreviations</button>
             </span>
             <span class="rbn-lab">Captions</span>
           </span>
@@ -3089,9 +3104,20 @@
           <span class="rbn-grp rbn-lbproof" data-tab="lbreview"
             data-kinds="logbook" data-fold-ic="doc">
             <span class="rbn-row">
+              <!-- the pane that reads the logbook's words (57q3) -->
+              <button class="fx-tile big-tile rbn-tall" id="lb-proof"
+                aria-pressed="false"
+                title="Reads the whole logbook: a word twice in a row, a term
+ written two ways, an abbreviation never spelled out, long sentences,
+ notes left in the text"
+                ><i data-ic="proof"></i><span>Proofread</span></button>
               <button class="dbtn rbn-sm" id="lb-count"
-                title="Pages, words, characters and paragraphs"
-                ><i data-ic="doc"></i> <span id="lb-count-t">0 words</span></button>
+                aria-haspopup="true" aria-expanded="false"
+                title="The words counted. Press for the pages, characters
+ and paragraphs, each heading's words, what the count leaves out, and
+ the word limit"
+                ><i data-ic="doc"></i> <span class="lb-count-t"
+                  id="lb-count-t">0 words</span></button>
             </span>
             <span class="rbn-lab">Proofing</span>
           </span>
@@ -5456,6 +5482,25 @@
             title="Close"><i data-ic="exit"></i></button></div>
         <div class="selpane-list" id="compane-body"></div>
       </aside>
+      <!-- Proofread: what a logbook's own words were found to hold, by
+           kind, each row going to its words; filled by lbProofDraw
+           (57q3-logbook-proof.js). -->
+      <aside class="selpane proofpane" id="proofpane" hidden
+        aria-label="Proofread">
+        <div class="selpane-h"><span>Proofread</span>
+          <button class="dbtn dc-icon" id="proofpane-close" aria-label="Close"
+            title="Close"><i data-ic="exit"></i></button></div>
+        <div class="proof-bar">
+          <span class="sh-drop" id="proof-kinds-wrap">
+            <button class="dbtn rbn-sm" id="proof-kinds" type="button"
+              aria-haspopup="true" aria-expanded="false"
+              title="Which kinds of thing Proofread looks for"
+              ><i data-ic="scope"></i> Checks &#9662;</button>
+            <div class="dc-menu lb-menu" id="proof-kinds-menu" hidden></div>
+          </span>
+        </div>
+        <div class="selpane-list" id="proofpane-body"></div>
+      </aside>
       <!-- The scripts pane: the presentation's .py, .js and .R files. A
            list with Run at start, the selected file's editor (full screen
            on request) and its last run's output. Files dropped on it are
@@ -5639,6 +5684,13 @@
           aria-haspopup="true" aria-expanded="false"
           title="Add a presentation or a section"><i data-ic="plus"></i> Add</button>
         <span class="deck-spring"></span>
+        <!-- a logbook's word count, in sight on every tab (57h6) -->
+        <button class="dbtn sht-btn sht-words" id="sht-words" type="button"
+          hidden aria-haspopup="true" aria-expanded="false"
+          title="The words counted. Press for each heading's words, what
+ the count leaves out, and the word limit"
+          ><i data-ic="doc"></i> <span class="lb-count-t"
+            id="sht-words-t">0 words</span></button>
         <!-- the live zoom bar moves here while sheets are shown -->
         <span class="sht-zoom" id="sht-zoom"></span>
       </div>
