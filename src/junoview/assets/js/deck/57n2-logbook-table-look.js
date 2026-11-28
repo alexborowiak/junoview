@@ -787,8 +787,13 @@
   function lbTblSort(down){
     var K=lbTblPick();
     if(!K) return;
-    var G=K.G,heads=lbTblHeads(K.rows),body=K.rows.slice(heads),c=K.c0,held=false,r;
-    for(r=heads;r<G.nr;r++) G.at[r].forEach(function(q){if(q.rs>1) held=true;});
+    var G=K.G,heads=lbTblHeads(K.rows),foot=0,c=K.c0,held=false,r;
+    /* rows of totals at the foot stay there, as the header stays at the
+       top (57n7) */
+    while(K.rows.length-foot>heads
+      &&K.rows[K.rows.length-1-foot].querySelector('span[data-sum]')) foot++;
+    var body=K.rows.slice(heads,K.rows.length-foot);
+    for(r=heads;r<G.nr-foot;r++) G.at[r].forEach(function(q){if(q.rs>1) held=true;});
     if(held){
       toast('Split the cells merged down first: rows are sorted whole',5000);return;}
     if(body.length<2){toast('There is only one row to sort',4000);return;}

@@ -752,6 +752,9 @@
     /* what its word count leaves out, and its word limit */
     var lwc=typeof lbWcNorm==='function'?lbWcNorm(p.lbwc):null;
     if(lwc) out.lbwc=lwc;
+    /* its named values */
+    var vls=typeof valNorm==='function'?valNorm(p.vals):null;
+    if(vls) out.vals=vls;
     /* the versions of a logbook's pages, by the group id their paragraphs
        carry */
     if(p.lbver&&typeof p.lbver==='object'&&!Array.isArray(p.lbver)){
@@ -2690,6 +2693,7 @@
       /* what Proofread ignores, so that Ignore can be undone */
       lbok:(pres.lbok&&pres.lbok.length)?pres.lbok:undefined,
       lbwc:pres.lbwc||undefined,
+      vals:(pres.vals&&pres.vals.length)?pres.vals:undefined,
       /* a notes page's notes are its content (undefined, and so left out,
          for every other kind: its snapshot is unchanged) */
       cards:(pres.kind==='notes'&&pres.cards)||undefined,
@@ -3023,6 +3027,7 @@
       if(d[k]) pres[k]=d[k]; else delete pres[k];});
     if(d.lbok) pres.lbok=d.lbok; else delete pres.lbok;
     if(d.lbwc) pres.lbwc=d.lbwc; else delete pres.lbwc;
+    if(d.vals) pres.vals=d.vals; else delete pres.vals;
     if(typeof lbReviewSync==='function') lbReviewSync();
     if(pres.kind==='notes'){
       pres.cards=d.cards||[];

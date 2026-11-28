@@ -170,7 +170,7 @@ def test_the_file_menu_has_named_sections_and_a_warned_tail():
     # the build has a project to save to) and the rows that are hidden
     # unless the document kind applies (a logbook, a notes page, a folder,
     # a binder on screen, or a deck linked to a collection).
-    assert menu.count('class="dc-mi') == 47, menu.count('class="dc-mi')
+    assert menu.count('class="dc-mi') == 48, menu.count('class="dc-mi')
     assert menu.count('class="dc-mcol"') == 2
     for gone in ("mi-refresh-img", "mi-refresh-figs", "mi-auto-figs",
                  "mi-auto-figdocs", "mi-nums", "mi-hist", "mi-check"):

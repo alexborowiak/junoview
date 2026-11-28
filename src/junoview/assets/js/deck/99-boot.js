@@ -212,6 +212,7 @@
   lbEnBoot();                 /* its endnotes */
   lbAbbrBoot();               /* its list of abbreviations */
   lbTblBoot();                /* its tables in the text */
+  lbSumBoot();                /* a table's totals */
   lbBmBoot();                 /* its bookmarks */
   lbInlineBoot();             /* its pictures in line */
   lbCiteBoot();               /* its citations and references */
@@ -221,6 +222,7 @@
   refBoot();                  /* \ref and Insert reference */
   lbReviewBoot();             /* its comments on words, tracked changes */
   lbProofBoot();              /* Proofread */
+  valBoot();                  /* named values */
   lbWcBoot();                 /* its word count and word limit */
   lbFocusBoot();              /* Focus: the words being written, lit */
   lbDocxInBoot();             /* a Word file opened as a logbook */

@@ -1358,7 +1358,10 @@ unticked the same way. Type a <b>Word limit</b> and the count reads 2,140 /
 3,000, amber near the limit and red past it. A limit typed beside a heading
 (250 for an abstract) is that heading&rsquo;s own, and the <b>Headings</b>
 pane then shows each heading&rsquo;s words. With words highlighted, the count
-says how many there are.</li>
+says how many there are. <b>Today</b> is how far the count has moved since the
+logbook was first open today, and with an <b>Aim for today</b> typed (500,
+say) the count at the foot of the window reads 2,140 words, +312 today. The
+aim is kept in this browser, for every logbook.</li>
 <li><b>A list of abbreviations.</b> <i>References &rsaquo; Abbreviations</i>
 puts a list of the logbook&rsquo;s abbreviations where the caret is, A to Z,
 each with what the text spells it out as: &ldquo;sea surface temperature
@@ -1367,6 +1370,37 @@ each with what the text spells it out as: &ldquo;sea surface temperature
 text never spells out is listed on its own: type what it stands for beside
 it. The words beside an abbreviation stay as you leave them, so a line can
 be put right by hand. A Word file has the list in two columns.</li>
+<li><b>Values: write it once.</b> A number or a few words the logbook says in
+several places (a sample size, a date, the name of a site) can be written
+once. Highlight the words, press <i>References &rsaquo; Values</i>, give them a
+name and press <b>Add value</b>: the highlighted words become the value&rsquo;s
+first place. <b>Put here</b> puts it where the caret is, as often as it is
+needed, and when the same words are written elsewhere a press makes
+those places the value too. Change what a value says in the pane and every place changes with
+it; the pane says how many places hold each one. <b>Remove</b> takes a value
+off the list and leaves its words in the text. A value is tinted green while
+editing; a Word file, a PDF and Markdown say what it says, and the word count
+counts its words. Typing a value&rsquo;s name between two pairs of braces
+works too, though not inside a formula. A presentation has the same
+<b>Values</b> button on <i>References</i>: add a value, let the places its
+words are written on the slides become it, and <b>Put here</b> puts it
+into the text box being typed in. Every slide, the presenter view and
+the exports say what the value says.</li>
+<li><b>A logbook as LaTeX.</b> <i>File &rsaquo; LaTeX (.tex)</i> saves the
+logbook as an article that compiles as it is, for a journal&rsquo;s template
+or Overleaf: the title, headings as sections, lists, quotations, code,
+tables and footnotes; maths as it was typed, a numbered equation numbered;
+a citation as <code>\cite</code> and a cross-reference as the
+<code>\ref</code> it already is, with its <code>\label</code>. A
+picture is a figure with its caption, naming a file to save beside the
+.tex, and the sources are a .bib file: <i>References &rsaquo; Export
+.bib</i>, saved as <code>references.bib</code>.</li>
+<li><b>First sentences.</b> The <b>Headings</b> tab of the Navigation pane
+has a tick, <b>First sentences</b>: under each heading it lists the first
+sentence of every paragraph beneath it, so the argument the text makes
+can be read down the pane, and a paragraph in the wrong place shows. A
+click goes to the paragraph. Tables, code, pictures and the lists made
+from the text are left out.</li>
 <li><b>Focus.</b> In a logbook, <b>Focus</b> on the <i>View</i> tab dims every
 word but the paragraph being written, or only the sentence: choose <b>The paragraph
 being written</b> or <b>The sentence being written</b>. <b>Keep the typing
@@ -1405,7 +1439,13 @@ one and <b>Split cells</b> takes one apart. <b>Table style</b> is a gallery of
 looks, <b>Shading</b> and <b>Borders</b> are for the highlighted cells or the
 whole table, and <b>Sort A to Z</b> orders the rows by the column the caret is
 in, numbers as numbers. The header row comes again on every page the table
-runs on to (<b>Repeat header</b>). Drag the line between two columns to change
+runs on to (<b>Repeat header</b>). <b>Total</b> makes the cell the caret is in
+the sum, the average, the count, the smallest or the largest of the numbers
+above it. The total is written as those numbers are (their decimal places,
+a &pound; or a % they share) and follows them as they change; a subtotal is
+not counted again in the total under it, a row of totals stays at the foot
+when the table is sorted, and typing over a total makes it an ordinary
+cell again. Drag the line between two columns to change
 their widths, or double-click the line to fit the column on its left to its
 words; <b>Column width</b> has the width in millimetres. Drag the line under a
 row to make the row taller; <b>Row height</b> has its height in millimetres, at

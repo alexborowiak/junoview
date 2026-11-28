@@ -2,6 +2,67 @@
 
 ## Unreleased
 
+### A table that adds itself up
+
+- Table > Total, in a logbook: the cell the caret is in becomes the sum,
+  the average, the count, the smallest or the largest of the numbers
+  above it, under the header row. The total is written as those numbers
+  are written (their decimal places, their thousands commas, a sign or a
+  unit they share) and is written again whenever they change, so the
+  Word file, the PDF and every other export have the right number.
+- A total is never counted in another total, so a column can hold
+  subtotals and a total under them. A row of totals stays at the foot
+  when the table is sorted. Typing over a total makes it an ordinary
+  cell again.
+
+### Read in a light theme, and a tile's second line
+
+- In a light theme, Portrait and Landscape on a logbook's Layout tab and
+  Navigation on View were white words on a pale tint while pressed, and
+  could not be read. The Navigation pane's quieter words (the tab not
+  chosen, a section's name) were faint on white. Both read now, in every
+  theme.
+- New slide says which layout it will make under its name. On a ribbon at
+  its tightest the tile's three lines did not fit, and that line lost the
+  lower half of its letters.
+
+### A logbook as LaTeX
+
+- File > LaTeX (.tex) writes a logbook as an article that compiles as it
+  is, for a journal's template or Overleaf: its title, headings as
+  sections, lists, quotations, code, tables and footnotes; maths as
+  typed, a numbered equation in an equation environment; a citation as
+  `\cite`, a cross-reference as the `\ref` it already is, with the
+  `\label` on what it names. A picture is a figure with its caption that
+  names a file to save beside the .tex; the sources are References >
+  Export .bib, saved as references.bib. A named value says what it says.
+
+### First sentences in the Headings pane
+
+- A logbook's Headings tab has a tick, First sentences: under each
+  heading, the first sentence of every paragraph beneath it, a click
+  going to the paragraph. The argument a text makes can be read down the
+  pane, and a paragraph in the wrong place shows.
+
+### Values: a number written once
+
+- References > Values in a logbook keeps a number or a few words under a
+  name, to put wherever it is needed: highlight the words, name them, and
+  they are the value's first place; Put here puts it where the caret is.
+  Where the same words are written elsewhere, as words of their own, a
+  press makes those places the value too.
+  Change what it says in the pane and every place changes, one step of
+  Ctrl+Z. The pane says how many places hold each value, and Remove
+  leaves the words behind. A Word file, a PDF and Markdown say what the
+  value says; the word count counts its words.
+- A presentation has Values on References too: a value is added in the
+  pane, the places its words are written on the slides can become it,
+  and Put here goes into the text box being typed in. Every slide, the
+  presenter view and the exports say what the value says.
+- In the words a value is its name between two pairs of braces, so typing
+  one works too. A name no value has is left as typed, and a name inside a
+  formula is the formula's own.
+
 ### Find with a pattern
 
 - Find & replace has Pattern beside Match case and Whole word: the words
@@ -90,6 +151,10 @@
   the count reads 2,140 / 3,000, amber near the limit and red past it,
   and the Headings pane shows each heading's words.
 - With words highlighted, the count says how many there are.
+- Today: how far the count has moved since the logbook was first open
+  today. With an aim for the day typed, the count at the foot of the
+  window reads "2,140 words, +312 today" and the list says how many are
+  left to write. The aim is the writer's, kept in the browser.
 - Footnotes, captions and text boxes are counted unless left out, as
   Word counts them. A citation counts as it reads on the page, and a
   mark with no words in it is no longer counted as a word.

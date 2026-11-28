@@ -40,7 +40,7 @@
       var out='';
       for(var c=n.firstChild;c;c=c.nextSibling){
         if(c.nodeType===3){
-          var v=c.nodeValue.split(LB_WC_ZW).join('');
+          var v=valSubst(c.nodeValue.split(LB_WC_ZW).join(''));
           out+=cx.cell?lbMdEsc(v).replace(/\|/g,'\\|'):lbMdEsc(v);
           continue;
         }

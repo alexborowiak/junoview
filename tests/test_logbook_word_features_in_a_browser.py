@@ -436,7 +436,7 @@ def test_a_table_in_the_text_runs_on_over_pages_row_by_row(page):
                        ".closest('span[data-td]')||!!getSelection().anchorNode"
                        ".closest('span[data-td]')")
     assert pg.evaluate("[...document.querySelectorAll('.lb-tbl-tool')]"
-                       ".filter(b=>!b.hidden).length") == 26
+                       ".filter(b=>!b.hidden).length") == 27
     # Tab from cell to cell; Tab in the last cell adds a row
     for r in range(16):
         for col in range(3):

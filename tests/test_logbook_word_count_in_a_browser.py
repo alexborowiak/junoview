@@ -89,8 +89,10 @@ def test_the_count_says_what_it_is_made_of_and_leaves_a_heading_out(page):
     pg.evaluate("document.getElementById('sht-words').click()")
     time.sleep(0.5)
     m = pg.evaluate(MENU)
+    # (a logbook made today began the day at nothing)
     assert m["nums"] == {"Words": "131", "Pages": "1", "Characters": "737",
-                         "Paragraphs": "7", "Without spaces": "610"}
+                         "Paragraphs": "7", "Without spaces": "610",
+                         "Today": "+131 words"}
     assert m["rows"] == {"Before the first heading": [True, "3"],
                          "Abstract": [True, "26"],
                          "Introduction": [True, "51"],
@@ -220,3 +222,63 @@ def test_a_citation_a_footnote_a_table_and_a_text_box_are_parts(page):
     assert m["nums"]["Words"] == "14"
     assert m["note"] == "20 words with everything counted"
     assert pg.evaluate(LABELS)[0] == "14 words"
+
+
+AIM = """(value) => {const m=document.getElementById('lb-count-menu');
+  const rows=m.querySelectorAll('.lb-wc-limrow'),i=rows[rows.length-1]
+    .querySelector('input');
+  i.focus();i.value=value;
+  i.dispatchEvent(new Event('change',{bubbles:true}));}"""
+
+DAY = """() => {const m=document.getElementById('lb-count-menu'),o={};
+  m.querySelectorAll('.proof-num').forEach(d=>{
+    o[d.firstChild.textContent]=d.lastChild.textContent;});
+  const says=m.querySelectorAll('.lb-wc-say');
+  return [o.Today,says[says.length-1].textContent,
+    document.getElementById('sht-words-t').textContent,
+    document.getElementById('lb-count-t').textContent];}"""
+
+
+def test_the_words_written_today_and_an_aim_for_the_day(page):
+    pg, _ctx, errors = page
+    _new_logbook(pg)
+    pg.keyboard.type("One two three.", delay=0)
+    time.sleep(0.8)
+    pg.evaluate("document.getElementById('sht-words').click()")
+    time.sleep(0.5)
+    assert pg.evaluate(DAY) == ["+3 words", "No aim set", "3 words",
+                                "3 words"]
+    # an aim: the foot of the window says how the day goes, the ribbon's
+    # count stays as it was
+    pg.evaluate(AIM, "5")
+    time.sleep(0.6)
+    assert pg.evaluate(DAY) == ["+3 words", "2 to go", "3 words, +3 today",
+                                "3 words"]
+    pg.keyboard.press("Escape")
+    time.sleep(0.3)
+    _caret_at(pg, 0, 14)
+    pg.keyboard.type(" Four five six.", delay=0)
+    time.sleep(1.0)
+    if pg.evaluate("!document.getElementById('lb-count-menu')"):
+        pg.evaluate("document.getElementById('sht-words').click()")
+        time.sleep(0.5)
+    assert pg.evaluate(DAY) == ["+6 words", "Reached: 6 words today",
+                                "6 words, +6 today", "6 words"]
+    # the aim is the writer's, kept in the browser and not in the file
+    assert pg.evaluate("localStorage.getItem('jv-lbday-aim')") == "5"
+    assert _deck(pg, "JSON.stringify(p).indexOf('lbday')") == -1
+    # another day begins at the count the logbook has
+    pg.evaluate("""() => {const k='jv-lbday',o=JSON.parse(
+      localStorage.getItem(k));for(const n in o) o[n].d='2000-1-1';
+      localStorage.setItem(k,JSON.stringify(o));}""")
+    pg.keyboard.press("Escape")
+    time.sleep(0.3)
+    _caret_at(pg, 0, 29)
+    pg.keyboard.type(" Seven.", delay=0)
+    time.sleep(1.0)
+    if pg.evaluate("!document.getElementById('lb-count-menu')"):
+        pg.evaluate("document.getElementById('sht-words').click()")
+        time.sleep(0.5)
+    got = pg.evaluate(DAY)
+    assert got[0] in ("+0 words", "+1 word") and got[2].endswith(" today")
+    assert not errors, errors

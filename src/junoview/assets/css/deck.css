@@ -2357,10 +2357,16 @@ body.light .fx-tile.on{color:var(--on-accent-deep,#fff);}
    takes the tile's own ink. It uses the ribbon's sans font, not a
    monospace one. */
 .fx-tile>.rbn-foldval{display:block;font:600 10px var(--sans);
+  line-height:1.2;flex:none;
   color:var(--cyan);max-width:118px;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}   /* room for "On click · By bullet" */
 .fx-tile>.rbn-foldval[hidden]{display:none;}
-.fx-tile.has-val{gap:2px;}
+/* Three lines in a tile of the tightest ribbon (50px): a line of 12px for
+   the choice, which is never squeezed (its overflow is hidden for the
+   ellipsis, so a squeezed line lost the lower half of its letters), and
+   1px between the lines. The dense ribbon's own gap for a tile is
+   wider and its rule the stronger, so it is answered here. */
+.fx-tile.has-val,.deck.rbn-dense .edit-tools .fx-tile.has-val{gap:1px;}
 .fx-tile.has-val>span:first-of-type{white-space:nowrap;}
 .fx-tile.on>.rbn-foldval,.fx-tile[aria-pressed="true"]>.rbn-foldval{
   color:inherit;}
@@ -7682,7 +7688,7 @@ body.jv-spot .deck-stage{pointer-events:none;}
 /* Overlay options: three short lists, a row a choice */
 .sh-menu.opt-panel.ovl-panel{min-width:250px;}
 .ovl-now{margin:2px 2px 4px;max-width:300px;white-space:normal;
-  font:12px/1.4 var(--sans);color:var(--muted,#8a99a8);}
+  font:12px/1.4 var(--sans);color:var(--chrome-ink-2,#8a99a8);}
 .ovl-opt{display:flex;align-items:center;gap:7px;padding:4px 2px;
   font:12.5px var(--sans);color:var(--chrome-ink);cursor:pointer;
   white-space:nowrap;}
@@ -10058,6 +10064,30 @@ body.light .deck-notesed,body.light .img-ov,body.light .vfull{
 .proof-ignored{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;
   font:11.5px var(--sans);color:var(--chrome-ink-3);
   border-top:1px solid var(--chrome-line);padding-top:8px;}
+/* A total in a table of the text is marked while editing, so that a
+   number the table works out can be told from one that was typed: a
+   dotted line under its words, never printed. */
+.deck.editing .lb-body.lb-live span[data-td][data-sum]{
+  text-decoration:underline dotted color-mix(in srgb,var(--accent,var(--cyan)) 70%,transparent);
+  text-underline-offset:3px;}
+/* ---- Values: the pane ----
+   The form on top adds one; under it a card a value: its name and how
+   many places hold it, the field with what it says, and its two
+   buttons. */
+.valpane .selpane-list{display:flex;flex-direction:column;gap:9px;
+  padding:9px 9px 14px;}
+.val-new{display:flex;flex-direction:column;gap:6px;}
+.val-in{min-width:0;font:12.5px var(--sans);color:var(--chrome-ink);
+  background:var(--chrome-0);border:1px solid var(--chrome-line);
+  border-radius:6px;padding:5px 8px;outline:none;}
+.val-in:focus{border-color:var(--accent,var(--cyan));}
+.val-add{align-self:flex-start;}
+.val-note{padding:0 2px;}
+.val-head{display:flex;align-items:baseline;gap:8px;min-width:0;}
+.val-name{flex:1;min-width:0;font:600 12.5px var(--mono,monospace);
+  color:var(--chrome-ink);overflow-wrap:anywhere;}
+.val-uses{flex:none;font:11.5px var(--sans);color:var(--chrome-ink-3);}
+.val-acts{display:flex;gap:6px;}
 /* ---- A logbook's word count: the pop-up, and the count at a limit ---- */
 .lb-wc-menu{min-width:300px;max-width:400px;padding:9px 10px 11px;
   display:flex;flex-direction:column;gap:3px;max-height:min(72vh,600px);
@@ -11445,7 +11475,7 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .lb-nav-tab[aria-selected="true"]{color:var(--ink,#dfe7ee);
   background:color-mix(in srgb,var(--cyan) 18%,transparent);
   border-color:color-mix(in srgb,var(--cyan) 45%,transparent);}
-.lb-nav-sec{font:600 11px var(--sans);color:var(--muted,#8a99a8);
+.lb-nav-sec{font:600 11px var(--sans);color:var(--chrome-ink-2,#8a99a8);
   padding:8px 8px 2px;white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;}
 /* a page is not dragged in a logbook: its words flow; a section is */
@@ -11455,7 +11485,7 @@ body.cp-dropping .an-tx::selection{background:transparent;}
   padding:6px 8px 10px;}
 .lb-nav[hidden]{display:none;}
 .lb-nav-h{display:flex;align-items:center;gap:4px;font:600 12px var(--sans);
-  color:var(--muted,#8a99a8);padding:4px 2px 6px;}
+  color:var(--chrome-ink-2,#8a99a8);padding:4px 2px 6px;}
 .lb-nav-h .lb-nav-x{margin-left:auto;}
 .lb-nav-h .bic{width:14px;height:14px;}
 .lb-nav-h span{flex:1;}
@@ -11472,7 +11502,20 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .lb-nav-title,.lb-nav-h1{font-weight:600;}
 .lb-nav-subtitle,.lb-nav-h2{padding-left:20px;}
 .lb-nav-h3{padding-left:34px;font-size:12px;}
-.lb-nav-none{font:12px/1.45 var(--sans);color:var(--muted,#8a99a8);
+/* First sentences: the tick over the list, and a paragraph's row under
+   its heading -- lighter than a heading, and on two lines at most */
+.lb-nav-opt{display:flex;align-items:center;gap:6px;padding:0 8px 6px;
+  font:12px var(--sans);color:var(--chrome-ink-2,#8a99a8);cursor:pointer;}
+.lb-nav-opt[hidden]{display:none;}
+.lb-nav-i.lb-nav-p{padding:3px 8px 3px 20px;font-size:11.5px;
+  line-height:1.35;white-space:normal;color:var(--chrome-ink-2,#8a99a8);
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;}
+.lb-nav-i.lb-nav-pl0{padding-left:8px;}
+.lb-nav-i.lb-nav-pl2{padding-left:32px;}
+.lb-nav-i.lb-nav-pl3{padding-left:46px;}
+.lb-nav-i.lb-nav-p:hover,.lb-nav-i.lb-nav-p:focus-visible{
+  color:var(--ink,#dfe7ee);}
+.lb-nav-none{font:12px/1.45 var(--sans);color:var(--chrome-ink-2,#8a99a8);
   margin:4px 2px;}
 .lb-menu{min-width:320px;}
 .lb-lh-menu{min-width:220px;}
@@ -11504,6 +11547,14 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .deck.editing .lb-body.lb-live .lb-ref{border-radius:2px;cursor:default;
   background:color-mix(in srgb,#8a6fd6 12%,transparent);}
 .deck.editing .lb-body.lb-live .lb-ref.is-miss{
+  text-decoration:underline wavy #b3261e;text-decoration-skip-ink:none;}
+/* A named value is drawn as what it says, its name kept underneath; one
+   whose name no value has reads as it is written, red while editing. */
+.lb-val-raw{display:none;}
+.lb-val::after{content:attr(data-show);}
+.deck.editing .lb-body.lb-live .lb-val{border-radius:2px;cursor:default;
+  background:color-mix(in srgb,#3cbe78 14%,transparent);}
+.deck.editing .lb-body.lb-live .lb-val.is-miss{
   text-decoration:underline wavy #b3261e;text-decoration-skip-ink:none;}
 /* A numbered heading's number is drawn, not stored */
 .lb-tx p[data-hno]::before{content:attr(data-hno);margin-right:.6em;}
@@ -11984,6 +12035,12 @@ body.light .lb-hf-bar{background:#fff;color:#1b2733;border-color:#d5dde5;}
 #lb-headings[aria-pressed="true"],#sb-pan[aria-pressed="true"]{
   background:color-mix(in srgb,var(--cyan) 22%,transparent);
   border-color:color-mix(in srgb,var(--cyan) 60%,transparent);}
+/* ...and the words on that tint are the chrome's own colour. A pressed
+   button's white is for the deep accent it usually sits on; on this pale
+   tint, in a light theme, it could not be read. */
+#lb-portrait[aria-pressed="true"],#lb-landscape[aria-pressed="true"],
+#lb-headings[aria-pressed="true"],#sb-pan[aria-pressed="true"]{
+  color:var(--chrome-ink,#cdd9e3);}
 /* The tile for a custom size */
 .page-ico.page-ico-own{width:26px;height:18px;border-style:dashed;}
 /* the sizes and Every slide on one row at 1300 px */

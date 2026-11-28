@@ -567,6 +567,8 @@
     lbCiteDecorate(tx);
     /* and references, and each labelled equation's number */
     if(typeof lbRefDecorate==='function') lbRefDecorate(tx);
+    /* a named value as what it says */
+    lbValDecorate(tx);
     /* a comment's words highlighted */
     lbCmtDecorate(tx);
     /* a table's rows with all their cells, before they are laid out */
@@ -801,6 +803,7 @@
     lbCountSync();
     if(typeof lbNavSoon==='function') lbNavSoon();
     if(typeof lbProofSoon==='function') lbProofSoon();
+    valDrawSoon();
     /* a citation added or moved renumbers the others */
     var txc=d2.querySelector('.lb-tx');
     if(txc&&txc.querySelector('.lb-cite')){
@@ -810,6 +813,9 @@
     /* ...and a target added or moved renumbers the references and the
        equations (drawn only, so no undo step) */
     if(txc&&typeof refRelabel==='function') refRelabel(txc);
+    /* a table's totals follow the numbers above them; what one now
+       says may be wider, so the text is settled once more */
+    if(txc&&lbSumSync(txc)) lbSettleSoon(0);
     var changed=lbPageCount(r.n,c.key);
     /* the pictures in line are drawn where their lines now are */
     var moved=!changed&&lbObjPlace(d2);
@@ -1741,7 +1747,20 @@
     x.addEventListener('click',function(){lbNavToggle(false);});
     h.appendChild(x);
     var list=document.createElement('div');list.className='lb-nav-list';
-    el.appendChild(h);el.appendChild(list);
+    /* the Headings tab's own tick: each paragraph's first sentence */
+    var opt=document.createElement('label');opt.className='lb-nav-opt';
+    opt.title='Lists under each heading the first sentence of every '
+      +'paragraph beneath it: the argument the text makes, read down '
+      +'the pane';
+    var ck=document.createElement('input');ck.type='checkbox';
+    ck.className='lb-nav-first';ck.checked=lbFirstOn();
+    ck.addEventListener('change',function(){
+      lsSet(LB_FIRST_KEY,ck.checked?'on':'',true);
+      lbNavSig='';lbNavSync();
+    });
+    opt.appendChild(ck);
+    opt.appendChild(document.createTextNode(' First sentences'));
+    el.appendChild(h);el.appendChild(opt);el.appendChild(list);
     el.addEventListener('keydown',function(e){e.stopPropagation();});
     var col=$('#deck-create')||deckEl,film=col.querySelector('.dc-film');
     if(film) col.insertBefore(el,film); else col.appendChild(el);
@@ -1778,8 +1797,58 @@
       }
       ps.forEach(function(p,i){
         if(LB_HEADS[p.st]) out.push({key:r.id,i:i,st:p.st,
-          t:paraPlain(p.h).replace(/\u200b/g,'').trim(),
+          t:valSubst(paraPlain(p.h)).replace(/\u200b/g,'').trim(),
           sec:secs.length>1?(r.id?secName(r.id):(pres.name||'Start')):''});
+      });
+    });
+    return out;
+  }
+  /* ---- First sentences (a reverse outline) ----
+     With the tick on, the Headings tab lists under each heading the first
+     sentence of every paragraph of words beneath it, so the argument the
+     text makes can be read down the pane and a paragraph that does not
+     belong shows. A click goes to the paragraph. Lists made from the text
+     (contents, references, abbreviations), tables, code and pictures are
+     not paragraphs of words. */
+  var LB_FIRST_KEY='junoview:deck:lbnavfirst',LB_FIRST_MAX=110;
+  function lbFirstOn(){return lsGet(LB_FIRST_KEY)==='on';}
+  /* a paragraph's first sentence, as the pane says it */
+  function lbFirstOf(t){
+    t=String(t||'').replace(/\u200b/g,'').replace(/\s+/g,' ').trim();
+    if(!t) return '';
+    var s=lbProofSents(t)[0],one=s?t.slice(s[0],s[1]):t;
+    if(one.length>LB_FIRST_MAX)
+      one=one.slice(0,LB_FIRST_MAX).replace(/\s+\S*$/,'')
+        +String.fromCharCode(8230);
+    return one;
+  }
+  /* the Headings tab's rows: `heads` as they are, and between them a row
+     for each paragraph of words ({key, i, t, first: 1}) */
+  function lbNavRows(heads){
+    if(!lbFirstOn()) return heads;
+    var out=[],live=lbTx(),hi=0,lv=0;
+    var LV={title:1,h1:1,subtitle:2,h2:2,h3:3};
+    lbSecList().forEach(function(r){
+      var ps;
+      if(live&&live._lbKey===r.id)
+        ps=paraEls(live).map(function(e){
+          return {st:e.getAttribute('data-st')||'',h:e.innerHTML,
+            tbl:e.hasAttribute('data-tbl')};});
+      else{
+        var fl=lbFlowOf(r.id);
+        ps=parasFrom(fl,fl.text,fl.html||'');
+      }
+      ps.forEach(function(p,i){
+        if(LB_HEADS[p.st]){
+          if(heads[hi]) out.push(heads[hi]);
+          hi++;lv=LV[p.st]||1;
+          return;
+        }
+        if(p.tbl||LB_PROOF_SKIP.test(p.st||'')||p.st==='en') return;
+        /* a citation, a reference and a value as they read on the page */
+        var t=lbFirstOf(figSubst(paraPlain(p.h),null));
+        /* (`lv`: how deep the heading over it is, to sit under it) */
+        if(t) out.push({key:r.id,i:i,st:'',t:t,first:1,lv:lv});
       });
     });
     return out;
@@ -1798,6 +1867,8 @@
       t.setAttribute('aria-selected',String(t.dataset.navtab===lbNavTab));});
     var list=el.querySelector('.lb-nav-list');
     list.hidden=lbNavTab!=='heads';
+    var opt=el.querySelector('.lb-nav-opt');
+    if(opt) opt.hidden=lbNavTab!=='heads';
     if(lbNavTab!=='heads') return;
     var heads=lbHeadings();
     /* numbered headings are listed with their numbers, as the page and the
@@ -1809,18 +1880,28 @@
     }
     /* with a word limit set, each Heading 1 says its words */
     var say=typeof lbWcNavSay==='function'?lbWcNavSay():null;
-    var sig=JSON.stringify(heads)+(say?JSON.stringify(say):'');
+    var rows=lbNavRows(heads);
+    var sig=JSON.stringify(rows)+(say?JSON.stringify(say):'');
     if(sig===lbNavSig&&list.firstChild) return;
     lbNavSig=sig;
     list.innerHTML='';
-    if(!heads.length){
+    if(!rows.length){
       var none=document.createElement('p');none.className='lb-nav-none';
       none.textContent='Headings you give paragraphs (Home › Styles) are listed here.';
       list.appendChild(none);
       return;
     }
     var lastSec=null;
-    heads.forEach(function(hd){
+    rows.forEach(function(hd){
+      if(hd.first){
+        var fb=document.createElement('button');fb.type='button';
+        fb.className='lb-nav-i lb-nav-p lb-nav-pl'+(hd.lv||0);
+        fb.textContent=hd.t;
+        fb.title='Go to this paragraph';
+        fb.addEventListener('click',function(){lbGoPara(hd.i,hd.key);});
+        list.appendChild(fb);
+        return;
+      }
       if(hd.sec&&hd.key!==lastSec){
         lastSec=hd.key;
         var sh=document.createElement('div');sh.className='lb-nav-sec';
@@ -2137,6 +2218,9 @@
         var b=$('#lb-ref');
         if(typeof refDlgOpen==='function') refDlgOpen(b,{});
       });
+    btn(ins,'values','Value','A number or a few words written once: '
+      +'name the highlighted words, or put a value where the caret is',
+      function(){valShow(true);});
     btn(ins,'pagep','Page break','Start a new page here',
       press('#lb-pagebreak'));
     var ft=document.createElement('div');ft.className='lb-ctx-foot';

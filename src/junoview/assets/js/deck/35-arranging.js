@@ -4119,6 +4119,8 @@
        order, so they share one funnel: every text box, note, caption and
        flip page already comes through here. */
     if(typeof citeSubst==='function') t=citeSubst(t);
+    /* and a named value as what it says */
+    if(typeof valSubst==='function') t=valSubst(t,!!html);
     /* and a reference (\ref, \autoref...) to anything numbered in the
        project, before the {fig} pass below: \ref{fig:ice} must never meet
        that regex ("[missing figure]") */

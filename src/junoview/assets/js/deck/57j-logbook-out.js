@@ -39,7 +39,7 @@
             var st=p.getAttribute('data-st')||'';
             if(LB_TOC_LV[st]&&!/^toc/.test(st))
               heads.push({pg:pages?pages[k]:0,lv:LB_TOC_LV[st],st:st,
-                t:(p.textContent||'').replace(/\u200b/g,'').trim()});
+                t:valSubst(p.textContent||'').replace(/\u200b/g,'').trim()});
           });
           return;
         }
@@ -49,7 +49,7 @@
           if(LB_TOC_LV[p.st])
             heads.push({pg:pages?r.at+Math.min(r.n-1,pp[k]||0):0,
               lv:LB_TOC_LV[p.st],st:p.st,
-              t:paraPlain(p.h).replace(/\u200b/g,'').trim()});
+              t:valSubst(paraPlain(p.h)).replace(/\u200b/g,'').trim()});
         });
       });
       /* a logbook that numbers its headings lists them numbered */
@@ -294,6 +294,8 @@
       out+='<w:r>'+rp+'<w:fldChar w:fldCharType="end"/></w:r>';
     }
     function txt(v,f){
+      /* a named value as what it says */
+      v=valSubst(v);
       /* a formula is Word's own maths; one it has no maths for stays the
          LaTeX it was written in, which typesets here again */
       if(!f.del&&!f.va&&cx.eq&&(v.indexOf('$')>=0||/\\[(\[]/.test(v))){

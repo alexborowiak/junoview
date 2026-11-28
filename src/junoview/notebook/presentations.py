@@ -331,6 +331,32 @@ def word_count(v: Any) -> dict[str, Any] | None:
     return out or None
 
 
+def named_values(v: Any) -> list[dict[str, str]] | None:
+    """A file's named values, shape-checked as the editor's ``valNorm``
+    checks them: each name a name and there once, each value one line of
+    at most 200 characters."""
+    if not isinstance(v, list):
+        return None
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in v:
+        if not isinstance(item, dict) or len(out) >= 300:
+            continue
+        name, says = item.get("n"), item.get("v")
+        if not isinstance(name, str) or name in seen or not re.fullmatch(
+                r"[A-Za-z][A-Za-z0-9_.-]{0,31}", name):
+            continue
+        if isinstance(says, bool) or not isinstance(
+                says, (str, int, float)):
+            continue
+        line = " ".join(str(says).split())[:200]
+        if not line:
+            continue
+        seen.add(name)
+        out.append({"n": name, "v": line})
+    return out or None
+
+
 def paint(v: Any) -> dict[str, Any] | None:
     """A picture or a pattern that fills something (a slide's page),
     shape-checked as the editor's ``fpNorm`` checks it."""
@@ -1239,6 +1265,9 @@ def as_presentations(obj: Any, limit: int | None = UNPACKED_CAP) -> list:
         counted = word_count(p.get("lbwc"))   # its word count and limit
         if counted:
             entry["lbwc"] = counted
+        named = named_values(p.get("vals"))   # its named values
+        if named:
+            entry["vals"] = named
         lang = p.get("lblang")
         if isinstance(lang, str) and re.fullmatch(
                 r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}", lang):

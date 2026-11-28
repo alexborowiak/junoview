@@ -1049,6 +1049,9 @@
     if((v=paraSh(e.getAttribute('data-sh')))) o['data-sh']=v;
     if((v=paraBd(e.getAttribute('data-bd')))) o['data-bd']=v;
     if((v=paraTc(e.getAttribute('data-cc')))) o['data-cc']=v;
+    /* a total of the numbers above it (57n7) */
+    if(typeof lbSumKind==='function'&&(v=lbSumKind(e.getAttribute('data-sum'))))
+      o['data-sum']=v;
     return o;
   }
   /* Which list a numbered paragraph belongs to (`ln`, shared by the

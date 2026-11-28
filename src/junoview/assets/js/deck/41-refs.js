@@ -62,6 +62,7 @@
   function tokHas(s){
     s=String(s||'');
     return s.indexOf('\x7bfig')>=0||s.indexOf('[@')>=0
+      ||(typeof valHas==='function'&&valHas(s))
       ||/\\(cite[a-z]*|ref|eqref|autoref|cref|Cref|nameref|pageref|cpageref|Cpageref|label)\b/.test(s);
   }
 
@@ -1666,7 +1667,8 @@
     var dt=String((e&&e.data)||'');
     if(t==='insertText'&&dt&&dt.charCodeAt(dt.length-1)===125){
       refPopClose();
-      if(lb) refClosedLb(el,node,off);
+      /* a reference closed, or a named value's name */
+      if(lb&&!refClosedLb(el,node,off)) valClosedLb(el,node,off);
       return;
     }
     var q=refTokenAt(el,node,off);

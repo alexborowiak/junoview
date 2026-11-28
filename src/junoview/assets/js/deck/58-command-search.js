@@ -204,6 +204,7 @@
     'mi-open':'open presentation library recent',
     'mi-load':'open junoview file',
     'mi-review':'export for review markdown md',
+    'mi-tex':'export latex tex overleaf journal template article ',
     'mi-html':'export standalone html web page',
     'adv-s':'advance slide after seconds automatic timing auto advance '
       +'next slide by itself timed slide duration',
@@ -221,6 +222,12 @@
       +'rows evenly ',
     'lb-abbr':'list of abbreviations acronyms glossary nomenclature '
       +'abbreviation list definitions ',
+    'lb-tb-total':'table total sum average count formula add up column '
+      +'sum above autosum calculate smallest largest ',
+    'lb-vals':'named values variables fields placeholders write once '
+      +'reuse a number change everywhere document property merge field ',
+    'lb-headings':'navigation pane headings outline first sentences reverse '
+      +'outline topic sentences structure document map ',
     'lb-focus':'focus mode distraction free typewriter scrolling dim '
       +'sentence paragraph writing mode zen ',
     'lb-count':'word count words characters pages paragraphs word limit '

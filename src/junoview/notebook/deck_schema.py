@@ -160,6 +160,12 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                    "not counted (their words, lower case), no the parts "
                    "not counted (tbl, cite, fn, box, bib, toc), n the "
                    "limit, lim a limit for one heading's words."),
+    "vals": (list, "The file's named values, each written once and "
+                   "read wherever its name is: [{n, v}] -- n the name "
+                   "(a letter, then letters, digits, _ . -; at most "
+                   "32), v what it says (one line, at most 200 "
+                   "characters). In the words a value is its name "
+                   "between two pairs of braces."),
     "lbtrack": (int, "1 when a logbook's changes are tracked: what is "
                      "typed goes in as <ins>, what is deleted stays as "
                      "<del>, each with data-a (who) and data-t (when), "

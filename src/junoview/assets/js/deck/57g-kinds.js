@@ -382,6 +382,7 @@
   var kindWas=null;
   function kindApply(){
     var k=presKind(pres);
+    valKind();
     if(k===kindWas){
       if(k==='logbook'&&typeof lbArrive==='function'&&lbArrived!==pres){
         lbArrive();lbNavSync();}

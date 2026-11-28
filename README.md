@@ -201,6 +201,18 @@ tracked changes, sections and page numbers. **Open a Word file** reads a
 `.docx` with its styles, footnotes, tables, comments and tracked changes,
 and **File › Word (.docx)** writes one back.
 
+A logbook also does what a word processor leaves to add-ins. **Proofread**
+checks the words against themselves: a word spelled two ways, an
+abbreviation never spelled out, a note left to finish. The word count
+leaves out the references and warns at a word limit, for the logbook or for
+one heading. **Values** keeps a number written once and changes every place
+that uses it. A table's **Total** adds up the numbers above it and follows
+them. **Abbreviations** builds its list from the text, **Focus**
+dims all but the sentence being written, Find takes a pattern, and words
+pasted from a PDF arrive as paragraphs, not as a page's lines.
+**File › LaTeX (.tex)** writes the logbook as an article that compiles as
+it is, for a journal's template or Overleaf.
+
 ![A Word file opened as a logbook: a title, a footnote and a table](https://junoview.com/demos/docx/step-2.webp)
 
 ### Starboards

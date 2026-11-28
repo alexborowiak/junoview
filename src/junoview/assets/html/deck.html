@@ -423,6 +423,11 @@
           title="Save as a Word document: the text with its headings,
  lists and links, the pictures wrapped as they are here, the margins and
  page numbers">Word (.docx)</button>
+        <!-- ...and to LaTeX as an article (57j6-logbook-latex.js) -->
+        <button class="dc-mi" id="mi-tex" data-kinds="logbook"
+          title="Save as a LaTeX article that compiles as it is: sections,
+ lists, tables, footnotes, maths, citations and cross-references, for a
+ journal's template or Overleaf">LaTeX (.tex)</button>
         <button class="dc-mi" id="mi-html"
           title="A single .html file anyone can open — no Junoview
  needed. Arrow keys page through it; Ctrl+P prints at page size">Standalone
@@ -2645,7 +2650,8 @@
             <span class="rbn-row">
               <button class="dbtn rbn-sm" id="lb-headings" aria-pressed="true"
                 title="The Navigation pane down the left: every page under its
- section, or the headings"><i data-ic="objects"></i> Navigation</button>
+ section, or the headings, with each paragraph's first sentence if
+ wanted"><i data-ic="objects"></i> Navigation</button>
               <!-- the words being written lit, the rest dimmed (57q4) -->
               <span class="sh-drop" id="lb-focuswrap">
                 <button class="dbtn rbn-sm" id="lb-focus" aria-pressed="false"
@@ -2838,8 +2844,14 @@
                 title="The rows in order of this column, largest or last at the top; the header stays"><i data-ic="sortza"></i> Sort Z to A</button>
               <button class="dbtn rbn-sm lb-tbl-tool" id="lb-tb-repeat" data-op="repeat" hidden aria-pressed="false"
                 title="The header row again at the top of every page the table runs on to"><i data-ic="docktop"></i> Repeat header</button>
+              <!-- a cell that adds up the numbers above it (57n7) -->
+              <button class="dbtn rbn-sm lb-tbl-tool" id="lb-tb-total" hidden
+                aria-haspopup="true" aria-expanded="false"
+                title="Makes this cell the sum, the average or the count of
+ the numbers above it. It follows them as they change"
+                ><i data-ic="sum"></i> Total &#9662;</button>
             </span>
-            <span class="rbn-lab">Sort &amp; header</span>
+            <span class="rbn-lab">Sort, header &amp; total</span>
           </span>
           <!-- a logbook's Insert has Word's Text box and Equation (the Text
                tab is not there on a logbook) -->
@@ -3028,6 +3040,13 @@
  with what the text spells it out as, where the caret is. Press again to
  bring it up to date"
                 ><i data-ic="abbr"></i> Abbreviations</button>
+              <!-- a number or a few words written once (41c-values.js) -->
+              <!-- (a starboard and a notes page have no values) -->
+              <button class="dbtn rbn-sm" id="lb-vals" data-nokinds="starboard"
+                aria-pressed="false"
+                title="A number or a few words used in several places: written
+ once under a name, put wherever it is needed, and changed in one place"
+                ><i data-ic="values"></i> Values</button>
             </span>
             <span class="rbn-lab">Captions</span>
           </span>
@@ -5500,6 +5519,15 @@
           </span>
         </div>
         <div class="selpane-list" id="proofpane-body"></div>
+      </aside>
+      <!-- The Values pane: a logbook's named values, each written once and
+           read wherever it is put; filled by valDraw (41c-values.js). -->
+      <aside class="selpane valpane" id="valpane" hidden
+        aria-label="Values">
+        <div class="selpane-h"><span>Values</span>
+          <button class="dbtn dc-icon" id="valpane-close" aria-label="Close"
+            title="Close"><i data-ic="exit"></i></button></div>
+        <div class="selpane-list" id="valpane-body"></div>
       </aside>
       <!-- The scripts pane: the presentation's .py, .js and .R files. A
            list with Run at start, the selected file's editor (full screen

@@ -5078,6 +5078,7 @@
   menuAction('#mi-newstar',newStarboard);
   menuAction('#mi-newnotes',newNotes);
   menuAction('#mi-docx',function(){lbDocxExport();});
+  menuAction('#mi-tex',function(){lbTexExport();});
   /* One rename, reached from the File menu and from the name in the top
      bar. #pres-name lives in .dc-controls, a block that is display:none
      the whole time you are editing, so it cannot be focused; renaming

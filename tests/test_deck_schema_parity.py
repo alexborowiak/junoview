@@ -116,6 +116,8 @@ DECK_SENTINELS = {
     # what its word count leaves out, and its limit
     "lbwc": {"n": 3000, "off": ["references"], "no": ["cite"],
              "lim": {"abstract": 250}},
+    # its named values
+    "vals": [{"n": "n_ships", "v": "42"}],
     "lbver": {"v1": {"on": 1, "v": [{"name": "Version 1", "html": "<p>A</p>"},
                                     {"name": "Version 2", "html": "<p>B</p>"}]}},
     "sbv": {"x": -20, "y": 10, "w": 140},

@@ -342,6 +342,15 @@ _ICON_PATHS = {
     # a short bold word and then its meaning, three times: Abbreviations
     "abbr": '<path d="M2.2 4h2.8M2.2 8h2.8M2.2 12h2.8" stroke-width="2.2"/>'
             '<path d="M7.4 4h6.4M7.4 8h6.4M7.4 12h4.2"/>',
+    # a capital sigma: a table's total
+    "sum": '<path d="M12.2 4.2V2.8H3.8L8.2 8l-4.4 5.2h8.4v-1.4"/>',
+    # a pair of braces round the dot they hold: a named value
+    "values": '<path d="M5.6 2.6C4.2 2.6 4 3.4 4 4.4v1.8c0 .9-.5 1.5-1.4 1.8'
+              '.9.3 1.4.9 1.4 1.8v1.8c0 1 .2 1.8 1.6 1.8"/>'
+              '<path d="M10.4 2.6c1.4 0 1.6.8 1.6 1.8v1.8c0 .9.5 1.5 1.4 1.8'
+              '-.9.3-1.4.9-1.4 1.8v1.8c0 1-.2 1.8-1.6 1.8"/>'
+              '<circle cx="8" cy="8" r="1.1" fill="currentColor" '
+              'stroke="none"/>',
     # lines of text read through, and the tick under them: Proofread
     "proof": '<path d="M2.4 3.4h11.2M2.4 6.8h8.2M2.4 10.2h4"/>'
              '<path d="m8.2 11.4 2 2 3.6-4.2"/>',

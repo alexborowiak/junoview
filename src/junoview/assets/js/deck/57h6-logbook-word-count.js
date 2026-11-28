@@ -94,6 +94,8 @@
           o.fns.push(c.getAttribute('data-fn'));continue;}
         if(tg==='SUP'&&c.hasAttribute('data-en')) continue;
         if(tg==='MJX-CONTAINER'){o.t+=' x ';continue;}
+        if(c.classList.contains('lb-val')){
+          o.t+=c.getAttribute('data-show')||'';continue;}
         if(c.classList.contains('lb-cite')){
           o.cites.push(c.getAttribute('data-show')||'');o.t+=' ';continue;}
         if(c.hasAttribute('data-td')||c.hasAttribute('data-tp')) o.t+=' ';
@@ -104,7 +106,8 @@
   }
   /* ...and one as it is stored */
   function lbWcStored(p,map){
-    var h=String(p.h||''),o={st:p.st||'',tb:!!p.tbl,t:paraPlain(h),cites:[],
+    var h=String(p.h||''),o={st:p.st||'',tb:!!p.tbl,
+      t:valSubst(paraPlain(h)),cites:[],
       fns:[]},m,re=/<sup[^>]*data-fn="([^"]+)"/g;
     while((m=re.exec(h))) o.fns.push(m[1]);
     return lbWcCites(o,map);
@@ -211,6 +214,37 @@
     return lbWcWords(String(s));
   }
   function lbWcNum(n){return (n||0).toLocaleString();}
+  /* ---- Today's words ----
+     How far the count has moved since this logbook was first on screen
+     today, and an aim for the day to write towards. Both are the writer's
+     and not the file's, so they are kept in the browser: the count the
+     day began at, by the logbook's name, and one aim for every logbook. */
+  var LB_DAY_KEY='jv-lbday',LB_DAY_AIM_KEY='jv-lbday-aim';
+  function lbDayStamp(){
+    var d=new Date();
+    return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  }
+  /* the count this logbook began the day at: `w`, the first time today */
+  function lbDayStart(w){
+    var all={},name=String(pres.name||''),day=lbDayStamp();
+    try{all=JSON.parse(lsGet(LB_DAY_KEY)||'{}')||{};}catch(e){all={};}
+    var r=all[name];
+    if(r&&r.d===day&&typeof r.w==='number') return r.w;
+    /* a day begun: the days before it are let go */
+    Object.keys(all).forEach(function(k){
+      if(!all[k]||all[k].d!==day) delete all[k];});
+    all[name]={d:day,w:w};
+    lsSet(LB_DAY_KEY,JSON.stringify(all),true);
+    return w;
+  }
+  function lbDayAim(){
+    var v=Math.floor(+lsGet(LB_DAY_AIM_KEY));
+    return v>=1&&v<=LB_WC_MAX?v:0;
+  }
+  /* "+312" or, when more was cut than written, a minus and the number */
+  function lbDaySay(n){
+    return (n<0?'\u2212':'+')+lbWcNum(Math.abs(n));
+  }
   /* ---- the count on the ribbon and at the foot of the window ------------- */
   function lbCountSync(){
     var foot=$('#sht-words'),on=isLogbook();
@@ -222,10 +256,15 @@
       words=lbWcNum(T.w)+' / '+lbWcNum(T.n)+' words';
       state=T.w>T.n?'over':T.w>=T.n*0.9?'near':'';
     } else words=lbWcNum(T.w)+' word'+(T.w===1?'':'s');
+    /* with an aim for the day, the foot of the window says how the day
+       is going; the ribbon's count stays the width it is */
+    T.day=T.w-lbDayStart(T.w);
+    var aim=lbDayAim(),today=(aim&&!sel)?', '+lbDaySay(T.day)+' today':'';
     ['lb-count','sht-words'].forEach(function(id){
       var b=$('#'+id),t=b&&b.querySelector('.lb-count-t');
       if(!t) return;
-      if(t.textContent!==words) t.textContent=words;
+      var say=words+(id==='sht-words'?today:'');
+      if(t.textContent!==say) t.textContent=say;
       if((b.getAttribute('data-limit')||'')!==state){
         if(state) b.setAttribute('data-limit',state);
         else b.removeAttribute('data-limit');
@@ -312,6 +351,9 @@
     lbWcStat(nums,'Characters',lbWcNum(T.c));
     lbWcStat(nums,'Paragraphs',lbWcNum(T.p));
     lbWcStat(nums,'Without spaces',lbWcNum(T.cn));
+    if(T.day==null) T.day=T.w-lbDayStart(T.w);
+    lbWcStat(nums,'Today',lbDaySay(T.day)+(Math.abs(T.day)===1?' word'
+      :' words'));
     var sel=lbWcSel();
     if(sel) lbWcStat(nums,'Highlighted',lbWcNum(sel)+(sel===1?' word':' words'));
     m.appendChild(nums);
@@ -361,6 +403,21 @@
     } else say.textContent='No limit set';
     lr.appendChild(say);
     m.appendChild(lr);
+    /* an aim for the day: the writer's, for every logbook */
+    menuHead(m,'aim for today');
+    var dr=document.createElement('div');dr.className='lb-wc-limrow';
+    var aim=lbDayAim();
+    dr.appendChild(lbWcNumBox(aim,'How many words to write in a day',
+      'e.g. 500',function(v){
+        lsSet(LB_DAY_AIM_KEY,v?String(v):'',true);
+        lbCountSync();lbWcDraw(null,true);
+      }));
+    var ds=document.createElement('span');ds.className='lb-wc-say';
+    ds.textContent=!aim?'No aim set'
+      :T.day>=aim?'Reached: '+lbWcNum(T.day)+' words today'
+      :lbWcNum(aim-Math.max(0,T.day))+' to go';
+    dr.appendChild(ds);
+    m.appendChild(dr);
     m.scrollTop=top;
     lbWcPlace(m);
     var back=at>=0?m.querySelectorAll('input')[at]:null;
