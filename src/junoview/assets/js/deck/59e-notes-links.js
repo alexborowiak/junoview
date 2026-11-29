@@ -537,7 +537,8 @@
       f=prev?jnFind(prev.id,prev.page):null;
     var ed=me.el.querySelector('.jn-ed'),g=jnFind(id,page);
     if(!ed) return me;
-    /* over the note: Back; under it, beside the Note menu, Open as page */
+    /* over the note: Back; under it, in the row of what is done with the
+       whole note, Open as page */
     var top=jnEl('div','jn-ed-top');
     if(f){
       var bar=jnEl('span','jn-ed-back');

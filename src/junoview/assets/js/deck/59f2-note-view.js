@@ -568,14 +568,17 @@
        each on two lines. As the board's place narrows the Outline narrows,
        then the side list folds (All notes goes back) and the Outline is
        wide again, then narrow, then a menu over the note: the first step
-       where each row of the note's buttons is one line, and the note at
-       least 560 px wide. Each step is [side list folded, Outline narrow,
-       Outline a menu button]. */
+       where the note's row of buttons is one line and the note at least
+       560 px wide. (The row under This note's buttons, which start a row
+       of their own at jn-ed-brk: those are many, and go onto a second line
+       before the side list gives way to them.) Each step is [side list
+       folded, Outline narrow, Outline a menu button]. */
     var roomW=0,roomRO=null,
       STEPS=[[0,0,0],[0,1,0],[1,0,0],[1,1,0],[1,0,1]];
     function oneLine(row){
       var tops=[];
       if(row) [].forEach.call(row.children,function(k){
+        if(k.classList.contains('jn-ed-brk')){tops=[];return;}
         var r=k.getBoundingClientRect();
         if(k.offsetParent) tops.push((r.top+r.bottom)/2);});   /* (middles) */
       return !tops.length||Math.max.apply(null,tops)-Math.min.apply(null,tops)<4;

@@ -563,7 +563,8 @@
     /* a press outside the box keeps the note and closes it */
     function pressed(e){
       if(!box.contains(e.target)&&!(e.target.closest
-         &&e.target.closest('.sh-menu,#ask-dlg,#deck-toast,.jn-modal:not(.jn-quick)')))
+         &&e.target.closest('.sh-menu,#ask-dlg,#deck-toast,.mini-tb,.mini-bubble,'
+           +'.jn-modal:not(.jn-quick)')))
         ed.close();
     }
     document.addEventListener('mousedown',pressed,true);

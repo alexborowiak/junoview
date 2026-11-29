@@ -307,6 +307,44 @@
     jnMenuAt(btn,m);
   }
 
+  /* ---- A note's own options, along its foot ----
+     The buttons of This note in the order they stand, each [the act it
+     asks of the note (jnEditor act), its icon, its words, pressed or not
+     (null: not a switch), what it says when pointed at]. `typed`: the
+     notes page has types to give. */
+  function jnOptRows(note,typed){
+    var col=note.color?jnColor(note.color):null;
+    var rows=[
+      ['pin','pin','Pin',!!note.pin,note.pin?'This note is pinned to the top. '
+        +'Press to unpin the note':'Pin this note to the top'],
+      ['color','palette','Colour ▾',null,col&&col[2]?'This note is '
+        +col[1].toLowerCase()+'. Press to change the colour of the note'
+        :'A colour for this note'],
+      ['labels','tag','Labels ▾',null,'The labels of this note'],
+      ['due','calendar','Date ▾',!!note.due,note.due?'This note’s date: '
+        +jnDueSay(note.due)+'. Press to change the date'
+        :'A date for this note, and a reminder then']];
+    if(typed) rows.push(['type','types','Type ▾',null,'The type of this '
+      +'note: a person, a meeting, a task or another, with its fields']);
+    rows.push(['fold','collapse','Collapse',!!note.fold,note.fold?'The board '
+      +'shows only the heading of this note. Press to show the whole note '
+      +'on the board':'Show only the heading of this note on the board']);
+    rows.push(['names','textcase','Other names',null,'Other names for this '
+      +'note, which [[, Go to note and Mentioned in find the note by too']);
+    return rows;
+  }
+  /* This note's options are along the foot of a note, or put away behind
+     their own button: 'open' or 'shut' as last chosen in this browser, and
+     until one is chosen, open where the note has the room for a row of
+     them. `w`: the note's width (0: not yet on the page). */
+  var JN_OPTS_ROOM=520;
+  function jnOptsOpen(w){
+    var p=jnPref('edopts','');
+    if(p==='open') return true;
+    if(p==='shut') return false;
+    return !(w>0&&w<JN_OPTS_ROOM);
+  }
+
   /* ---- A note's text, typed as a logbook's ----
      A note's text is the deck's own editor (20 editableText) with
      paragraphs drawn as a text box's. Enter, Tab and list levels, "- " and
@@ -367,8 +405,9 @@
   var JN_TX_CTL=['#fmt-font','#fmt-font-btn','#fmt-szwrap','#fmt-sizecell',
     '#fmt-smaller','#fmt-bigger','#fmt-bold','#fmt-ital','#fmt-under',
     '#fmt-strike','#fmt-sup','#fmt-sub','#fmt-casewrap','#fmt-case-btn',
-    '#fmt-clear','#fmt-caseclear','#fmt-txlab','#fmt-txcol-btn','#fmt-txquick',
-    '#fmt-highlightwrap','#fmt-hlquick','#fmt-bulletswrap','#fmt-numberswrap',
+    '#fmt-clear','#fmt-caseclear','#fmt-txlab','#fmt-txcolwrap',
+    '#fmt-txcol-btn','#fmt-txquick','#fmt-highlightwrap','#fmt-hlquick',
+    '#fmt-bulletswrap','#fmt-numberswrap',
     '#fmt-bullets','#fmt-numbers','#fmt-indent','#fmt-outdent',
     '#tx-run-align','#fmt-al-btn','#fmt-al-left','#fmt-al-center',
     '#fmt-al-right','#fmt-al-justify'];
@@ -382,9 +421,11 @@
     var root=el&&el.closest&&el.closest('.jn-ed');
     if(!el||!el.isConnected||!(ae===el||(et&&et.contains(ae)&&ae!==document.body)
        ||(root&&root.contains(ae))||(ae&&ae.closest
-       &&ae.closest('.sh-menu,.dc-menu,#color-pop'))))
+       &&ae.closest('.sh-menu,.dc-menu,#color-pop,.mini-tb'))))
       return false;
     JN_TX_CTL.forEach(function(id){var c=$(id);if(c) c.hidden=false;});
+    /* (the recent colours beside Text style and Highlight) */
+    if(typeof quickSwatchSync==='function') quickSwatchSync();
     function press(id,on){var c=$(id);if(c) c.setAttribute('aria-pressed',String(!!on));}
     var q=function(c){try{return document.queryCommandState(c);}catch(e){return false;}};
     press('#fmt-bold',q('bold'));press('#fmt-ital',q('italic'));
@@ -481,9 +522,9 @@
     /* what links to this note, under it (59e) */
     var refs=!o.fresh&&typeof jnRefsMount==='function'?jnRefsMount(scroll,{
       page:function(){return page;},note:function(){return note;}}):null;
-    /* One row under the note: what can be done with it (the Note menu),
-       when it was written, and Close. The text's look is the ribbon's, as
-       a logbook's is. */
+    /* Under the note: Add and This note's options, each a button (drawActs),
+       then what is done with the whole note, when it was written, and
+       Close. The text's look is the ribbon's, as a logbook's is. */
     var when=jnEl('span','jn-ed-when');
     var acts=jnEl('div','jn-ed-acts');root.appendChild(acts);
     var moreActs=[];
@@ -895,7 +936,7 @@
     }
     function togglePin(){
       if(note.pin) delete note.pin; else {note.pin=1;delete note.arch;}
-      commit(true);
+      commit(true);drawActs();
     }
     function toggleItems(){
       read();
@@ -907,15 +948,18 @@
       if(note.arch) delete note.arch; else {note.arch=1;delete note.pin;}
       close();
     }
-    /* What can be done with the note, by name: the Note menu's rows and, on
-       a notes page, the ribbon's Note tab (59c jnNoteTab) */
+    /* What can be done with the note, by name: the buttons along its foot,
+       Add's rows and, on a notes page, the ribbon's Insert (59c
+       jnIntoNote) */
     function act(k,b){
       if(ro) return;
-      /* what was just typed is read first: a type chosen from the ribbon
-         just after typing found the note empty and put the type's template
-         over the text */
+      /* what was just typed is read first: a type chosen just after typing
+         found the note empty and put the type's template over the text */
       read();
-      b=b||acts.querySelector('.jn-ed-menu')||root;
+      /* a pop-up asked for from elsewhere hangs from the note's own button
+         for it, or from Add */
+      b=b||acts.querySelector('.jn-o-'+k)||acts.querySelector('.jn-ed-add')
+        ||root;
       if(k==='color') jnColorMenu(b,note.color,function(c){
         field('color',c||null);jnPaint(root,c);});
       else if(k==='labels') jnLabelMenu(b,page?[page]:[],
@@ -940,7 +984,15 @@
         aliasAsked=true;alias.hidden=false;
         setTimeout(function(){try{alias.focus();}catch(e){}},0);
       }
+      else if(k==='opts'){
+        /* This note's options along the foot, or put away */
+        jnPrefSet('edopts',optsOn()?'shut':'open');
+        drawActs();
+        var tg=acts.querySelector('.jn-ed-opts');
+        if(tg) try{tg.focus({preventScroll:true});}catch(e){}
+      }
     }
+    function optsOn(){return jnOptsOpen(root.clientWidth);}
     function moreMenu(b){
       commit(true);
       jnNoteMenu(b,page,note.id,{inEditor:true,close:close,
@@ -950,26 +1002,10 @@
             if(o.onDone) o.onDone();}
         }});
     }
-    /* the Note menu: the note's own things first, then More's */
-    function noteMenu(b){
+    /* Add: what can be put in the note */
+    function addMenu(b){
       commit(true);
-      var m=jnMenu();
-      menuHead(m,'This note');
-      /* (design pass 14: in the order of Home's Notes) */
-      pjtMenuRow(m,bic('pin'),note.pin?'Unpin':'Pin to the top',function(){act('pin');});
-      pjtMenuRow(m,bic('palette'),'Colour',function(){act('color',b);});
-      pjtMenuRow(m,bic('tag'),'Labels',function(){act('labels',b);});
-      /* (design pass 8: Date, as the ribbon's Date says it) */
-      pjtMenuRow(m,bic('calendar'),'Date',function(){act('due',b);},
-        'A date for this note, and a reminder then');
-      if(ext.typeMenu) pjtMenuRow(m,bic('types'),'Type',function(){act('type',b);});
-      pjtMenuRow(m,bic(note.fold?'expand':'collapse'),note.fold?'Show the whole '
-        +'note on the board':'Collapse the note to its heading on the board',
-        function(){act('fold');},note.fold?'The board shows all of this note '
-          +'again':'The board shows only the heading of this note');
-      pjtMenuRow(m,bic('textcase'),'Other names',function(){act('names');},
-        'Other names for this note, which [[, Go to note and Mentioned in '
-        +'find the note by too');
+      var m=jnMenu('jn-addmenu');
       menuHead(m,'Add');
       /* a link to a note, by its name, from the note itself, as well as by
          [[, Ctrl+K and the button on Insert */
@@ -985,17 +1021,19 @@
       pjtMenuRow(m,bic('checklist'),note.items?'Hide checkboxes':'Checkboxes',
         function(){act('items');},note.items?'Turn this checklist back into text'
           :'Turn the lines of this note into a checklist');
-      menuHead(m,'Keep');
-      pjtMenuRow(m,bic('archive'),note.arch?'Unarchive':'Archive',
-        function(){act('arch');},note.arch?'Put this note back among your notes'
-          :'Put this note away, without deleting it');
-      if(wrote||(!jnEmpty(note)&&!o.unsaid))
-        /* labelled for what it holds, not "More..." */
-        pjtMenuRow(m,bic('menu'),'Copy, move or delete',function(){moreMenu(b);},
-          'Copy, move, link to and delete this note');
       jnMenuAt(b,m);
     }
+    /* The foot. Add, then This note: the name of the buttons after it and
+       the button that puts them away and brings them back (act 'opts').
+       Each of them says what the note has: Pin and Date pressed, Colour
+       wearing the note's colour. Under them, on a row of its own while
+       they are out, what is done with the whole note -- Archive; Copy,
+       move or delete; Open as page -- whether it is saved, and Close. */
     function drawActs(){
+      /* the button the keys were on is the same button afterwards */
+      var ae=document.activeElement,open=false,
+        had=ae&&acts.contains(ae)&&typeof ae.className==='string'
+          ?(ae.className.match(/jn-(?:o|ed)-[a-z]+/g)||[]).pop():'';
       acts.innerHTML='';
       if(ro) acts.appendChild(jnEl('span','jn-ro','Read only in this project'));
       else if(note.bin){
@@ -1007,17 +1045,51 @@
             jnDo(page,[{k:'del',ids:[note.id]}]);
             if(o.onDone) o.onDone();
           }));
-      } else acts.appendChild(jnBtn(bic('menu'),'Note options ▾','This note: its '
-        +'colour, labels, a reminder, pictures, checkboxes, archive and more',
-        function(b){noteMenu(b);},'jn-ed-menu'));
-      /* (design pass 57: Open as page beside the Note menu -- over the
-         note it stood alone in a row of its own, the title pushed down) */
+      } else {
+        acts.appendChild(jnBtn(bic('plus'),'Add ▾','Add to this note: a link '
+          +'to another note, a field, a picture, a drawing or checkboxes',
+          function(b){addMenu(b);},'jn-ed-add'));
+        open=optsOn();
+        var tg=jnBtn(bic('notes'),'This note '+(open?'◂':'▸'),open
+          ?'Put the buttons of this note away. A press here brings them back'
+          :'This note: pin it, its colour, labels, date and type, collapse '
+            +'it on the board, and its other names',
+          function(){act('opts');},'jn-ed-opts');
+        tg.setAttribute('aria-expanded',String(open));
+        acts.appendChild(tg);
+        if(open){
+          jnOptRows(note,!!ext.typeMenu).forEach(function(r){
+            var b=jnBtn(r[0]==='color'?'<span class="jn-o-sw"></span>'
+              :bic(r[1]),r[2],r[4],function(x){act(r[0],x);},'jn-o jn-o-'+r[0]);
+            if(r[3]!=null) b.setAttribute('aria-pressed',String(r[3]));
+            if(/▾$/.test(r[2])) b.setAttribute('aria-haspopup','true');
+            if(r[0]==='color') jnPaint(b,note.color);
+            acts.appendChild(b);
+          });
+          /* (what follows starts a row of its own) */
+          acts.appendChild(jnEl('span','jn-ed-brk'));
+        }
+        acts.appendChild(jnBtn(bic('archive'),note.arch?'Unarchive':'Archive',
+          note.arch?'Put this note back among your notes'
+            :'Put this note away, without deleting it',
+          function(){act('arch');},'jn-ed-arch'));
+        if(wrote||(!jnEmpty(note)&&!o.unsaid))
+          /* labelled for what it holds, not "More..." */
+          acts.appendChild(jnBtn(bic('menu'),'Copy, move or delete ▾',
+            'Copy, move, link to and delete this note',
+            function(b){moreMenu(b);},'jn-ed-more'));
+      }
+      /* (Open as page beside them, not in a row of its own over the note,
+         the title pushed down) */
       if(!note.bin) moreActs.forEach(function(x){acts.appendChild(x);});
       acts.appendChild(jnEl('span','jn-spring'));
       acts.appendChild(when);
       /* a note open as a page has Back to notes instead of Close */
       if(o.layout!=='page') acts.appendChild(jnBtn(bic('tick'),'Close',
         'Close this note (Esc). What you wrote is kept',close,'jn-close'));
+      acts.classList.toggle('is-open',open);
+      var same=had?acts.querySelector('.'+had):null;
+      if(same) try{same.focus({preventScroll:true});}catch(e){}
       saveSay();
     }
     /* Whether the note's text is saved, where its last edit was: Saving…
@@ -1040,7 +1112,7 @@
       /* (a note being begun, and a read-only one, show it only when it
          has other names) */
       /* and every other note too: the line is hidden unless asked for
-         through the Note menu's Other names, since it would stand under
+         through Other names at the note's foot, since it would stand under
          every title */
       alias.hidden=!aliasAsked&&!(note.aliases||[]).length;
       jnPaint(root,note.color);
@@ -1135,6 +1207,10 @@
         if(where==='title') try{ti.focus();}catch(e){}
         else focusWords();
         grow(ti);
+        /* on the page now, so its width is known: a narrow note begins
+           with This note's buttons put away (jnOptsOpen) */
+        if(acts.querySelector('.jn-ed-opts')
+           &&optsOn()!==acts.classList.contains('is-open')) drawActs();
       },0);
     },id:note.id,
     /* kept on another page from here on (Keep in), still being written */
@@ -1412,7 +1488,7 @@
     if(!o.inEditor){
       pjtMenuRow(m,bic('text'),'Open',function(){jnOpen(g.page,id);});
       /* (design pass 14: Pin, Colour, Labels, Date, Type -- the order of
-         Home's Notes, the selection's bar and the Note menu) */
+         the selection's bar and of an open note's foot) */
       pjtMenuRow(m,bic('pin'),n.pin?'Unpin':'Pin to the top',function(){
         jnSet(one,n.pin?{pin:null}:{pin:1,arch:null});after();});
       pjtMenuRow(m,bic('palette'),'Colour',function(){
@@ -1517,8 +1593,8 @@
       c.appendChild(tk);
     }
     /* a pinned note says so with a mark; Pin is in its right-click menu,
-       the Note menu and the Note tab, so there is no button on every
-       card */
+       at the foot of the note open and in the bar over selected notes, so
+       there is no button on every card */
     if(n.pin&&!n.bin){
       var pin=jnEl('span','jn-pinned');pin.innerHTML=bic('pin');
       pin.title='Pinned to the top';
@@ -1527,8 +1603,8 @@
     }
     var inn=jnEl('div','jn-card-in');
     c.appendChild(inn);
-    /* a note collapsed to its heading: Collapse on Home, or its right-click
-       menu or Note menu */
+    /* a note collapsed to its heading: Collapse on Home, in its
+       right-click menu or at the foot of the note open */
     var fold=!!n.fold;
     if(fold){
       c.classList.add('is-fold');
@@ -2315,7 +2391,7 @@
       function off(t){
         return !!t&&!!t.closest&&!takeH.contains(t)
           &&!t.closest('.sh-menu,.jn-modal,#ask-dlg,#deck-toast,.jn-keep,'
-            +'#edit-tools,#rbn-tabs,.dc-menu,#color-pop,.mini-tb');
+            +'#edit-tools,#rbn-tabs,.dc-menu,#color-pop,.mini-tb,.mini-bubble');
       }
       function pressed(e){out=off(e.target);}
       function outside(e){
@@ -2508,8 +2584,8 @@
          &&jnNotesOf(ps[0]).some(function(x){return x.arch&&!x.bin;})){
         var an=jnEl('div','jn-binbar');
         an.appendChild(jnEl('span','','Archived notes are kept out of Notes, as '
-          +'they are. Unarchive, on a note’s Note menu or on Home with notes '
-          +'selected, puts a note back in Notes.'));
+          +'they are. Unarchive, under an open note or in the bar over '
+          +'selected notes, puts a note back in Notes.'));
         list.appendChild(an);
       }
       if(v==='board'){

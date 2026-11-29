@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### A note's buttons along its foot
+
+- The Note options menu under an open note is gone: sixteen rows in a
+  menu that had to scroll. Under the note there is now Add (a link to a
+  note, a field, a picture, a drawing, checkboxes) and, as buttons, This
+  note's Pin, Colour, Labels, Date, Type, Collapse and Other names. Pin
+  and Date say when they are on, and Colour wears the note's colour. This
+  note puts the row away and brings it back, remembered in the browser;
+  in a narrow place (the Notes pane) it starts put away. Archive, "Copy,
+  move or delete" and Open as page are the row under it. The ribbon's
+  This note group, which held four of the same buttons, is gone.
+- Home on a notes page has Text style (every text colour) and Highlight,
+  each with its recent colours under it, as a logbook's has. They were
+  missing: only four recent text colours showed, with no way to the
+  rest.
+- Highlighted words in a note bring up Format, and Format opens the bar
+  beside them (bold, size, typeface, colours, word and paragraph
+  styles), over a note opened over the page too. The bubble showed
+  before and did nothing.
+- With a note opened over the page, the ribbon's menus (Case, the styles
+  under More, the kinds of list, the alignments, Text style) opened
+  under the note's shade and could not be pressed. They open over it.
+
+### A size or a typeface for words that are already bold
+
+- A size or a typeface chosen for highlighted words that were exactly a
+  run of their own (bold words, say) left them enormous, or did nothing:
+  the size and the face are now given inside that run. This was so in a
+  text box and a logbook as well as a note. The words stay highlighted
+  afterwards, so the bar beside them stays.
+- A second press in the Format bar's size box (to select its number) no
+  longer loses the highlighted words.
+
 ### A table that adds itself up
 
 - Table > Total, in a logbook: the cell the caret is in becomes the sum,

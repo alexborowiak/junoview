@@ -63,8 +63,11 @@ def browser():
 
 ROOM = """(()=>{const q=s=>document.querySelector(s);
   const w=s=>{const e=q(s);return e&&e.offsetParent?e.getBoundingClientRect().width:0;};
-  const one=row=>{if(!row) return true;const m=[...row.children].filter(k=>
-    k.offsetParent).map(k=>{const r=k.getBoundingClientRect();
+  // (the row under This note's buttons, which start a row of their own)
+  const one=row=>{if(!row) return true;let ks=[...row.children];
+    const b=ks.findIndex(k=>k.classList.contains('jn-ed-brk'));
+    if(b>=0) ks=ks.slice(b+1);
+    const m=ks.filter(k=>k.offsetParent).map(k=>{const r=k.getBoundingClientRect();
     return (r.top+r.bottom)/2;});return Math.max(...m)-Math.min(...m)<4;};
   return {note:w('.jn-pgv-main>.jn-ed'),side:w('#deck-notes .jn-side'),
     outline:w('.jn-pgv-side'),door:!!(q('.jn-pgv-oldoor')||{}).offsetParent,

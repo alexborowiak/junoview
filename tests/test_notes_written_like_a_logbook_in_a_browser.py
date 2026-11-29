@@ -147,11 +147,12 @@ def test_the_ribbon_writes_a_notes_words_as_a_logbooks(pg):
                        ".filter(b=>b.offsetParent).map(b=>b.textContent.trim())")
     assert tabs[:4] == ["Home", "Insert", "Organise", "View"], tabs
     _open_note(pg, "n3")
-    # one row under the note: Note, when, Close -- no row of B I U
+    # under the note: Add and This note's buttons, then Close -- no row of
+    # B I U
     assert not pg.evaluate("!!document.querySelector('.jn-modal .jn-ed-fmt')")
     row = pg.evaluate("[...document.querySelectorAll('.jn-modal .jn-ed-acts>*')]"
                       ".filter(e=>e.offsetParent).map(e=>e.textContent.trim())")
-    assert row[0] == "Note options ▾" and row[-1] == "Close", row
+    assert row[0] == "Add ▾" and row[-1] == "Close", row
     # the shade over the page begins under the ribbon
     assert pg.evaluate("document.querySelector('.jn-modal').getBoundingClientRect()"
                        ".top>=document.getElementById('edit-tools')"

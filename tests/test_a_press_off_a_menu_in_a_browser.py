@@ -8,7 +8,7 @@ it gets there.
 In a project of a notes page and a talk, at 1100 px beside the project's
 files: a folded group of the notes page's Home is a button, and with its
 pop-up open a press on a card's tick (a button that stops its click) closes
-it. A note's own Note menu closes on a press in the words of the note (open
+it. A note's own Add menu closes on a press in the words of the note (open
 over the board, which stops its clicks). In the talk: with the strip's
 right-click menu open, a press on a folded ribbon group's button closes the
 menu and the button's pop-up stays open (a menu a press opens is never
@@ -104,11 +104,11 @@ def test_a_press_that_stops_its_click_closes_the_notes_ribbons_pop_up(
     pg.keyboard.press("Escape")
     time.sleep(.5)
     # a press in the words of a note open over the board (which stops its
-    # clicks): the note's own Note menu closes
+    # clicks): the note's own Add menu closes
     click(pg, '#deck-notes .jn-card[data-id="k3"] .jn-title')
     pg.wait_for_function("!!document.querySelector('.jn-modal .jn-ed-body')",
                          timeout=5000)
-    click(pg, ".jn-modal .jn-ed-menu")
+    click(pg, ".jn-modal .jn-ed-add")
     menus = ("[...document.querySelectorAll('.jn-menu')].filter(m=>"
              "!m.hidden&&m.getClientRects().length).length")
     assert pg.evaluate(menus) == 1

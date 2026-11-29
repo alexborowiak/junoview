@@ -224,19 +224,14 @@ def test_notes_are_coloured_labelled_searched_archived_and_dragged(pg, tmp_path)
     _open(pg, tmp_path, "Notes")
     # the keys are the page's as it opens
     assert pg.evaluate("document.activeElement.id") == "deck-notes"
-    # open one: Colour and Labels from its Note menu (one row under the
-    # note: the Note menu, when, Close)
+    # open one: Colour and Labels are buttons along its foot
     click(pg, '.jn-card[data-id="n3"] .jn-body')
     time.sleep(.5)
-    click(pg, ".jn-ed-acts .jn-ed-menu")
-    time.sleep(.3)
-    click(pg, ".sh-menu .vw-opt", text="Colour")
+    click(pg, ".jn-ed-acts .jn-o-color")
     time.sleep(.3)
     click(pg, '.jn-colors .jn-sw[title="Green"]')
     time.sleep(.3)
-    click(pg, ".jn-ed-acts .jn-ed-menu")
-    time.sleep(.3)
-    click(pg, ".sh-menu .vw-opt", text="Labels")
+    click(pg, ".jn-ed-acts .jn-o-labels")
     time.sleep(.3)
     pg.keyboard.type("Reviewers")
     pg.keyboard.press("Enter")

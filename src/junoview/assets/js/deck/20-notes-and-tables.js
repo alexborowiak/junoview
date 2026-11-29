@@ -2967,6 +2967,39 @@
     var px=parseFloat(getComputedStyle(n).fontSize)||bx;
     return sizePt(a.size||2.6)*px/bx;
   }
+  /* The run the browser has just marked, as a span. It marks a span or a
+     font of its own, or, where the highlighted words are exactly a run
+     that is already there (bold words, a link), that run: which keeps what
+     it is, and is given a span inside it for what the words are given.
+     `prop`: the style the mark was made in. */
+  function txRunSpan(sp,prop){
+    if(sp.tagName==='SPAN') return sp;
+    var ns=document.createElement('span');
+    while(sp.firstChild) ns.appendChild(sp.firstChild);
+    if(sp.tagName==='FONT'){
+      if(sp.getAttribute('color')) ns.style.color=sp.getAttribute('color');
+      sp.parentNode.replaceChild(ns,sp);
+      return ns;
+    }
+    sp.style[prop]='';
+    if(!(sp.getAttribute('style')||'').trim()) sp.removeAttribute('style');
+    sp.appendChild(ns);
+    return ns;
+  }
+  /* The words highlighted again, over the runs just given a size or a
+     face: words moved into a span of their own are let go of by the
+     selection, and the bar beside them would go with it. `runs`: [the run
+     as the browser marked it, the span it now is]. */
+  function txRunsKeep(runs){
+    if(!runs.some(function(x){return x[0]!==x[1];})) return;
+    var l=runs.map(function(x){return x[1];}).filter(function(x){
+      return x.isConnected;});
+    if(!l.length) return;
+    var r=document.createRange(),z=l[l.length-1];
+    r.setStart(l[0],0);r.setEnd(z,z.childNodes.length);
+    var s=window.getSelection();
+    s.removeAllRanges();s.addRange(r);
+  }
   function sizeSelection(pt){
     if(lbTblEach(function(){sizeSelection(pt);})) return true;
     var el=activeTextEditable();
@@ -2978,17 +3011,14 @@
     try{document.execCommand('styleWithCSS',false,true);}catch(e){}
     try{document.execCommand('fontSize',false,'7');}catch(e){}
     var bx=parseFloat(getComputedStyle(el).fontSize)||16;
-    var want=bx*pt/boxPt;
-    [].slice.call(el.querySelectorAll('span,font')).forEach(function(sp){
+    var want=bx*pt/boxPt,runs=[];
+    [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
       var big=(sp.tagName==='FONT'&&sp.getAttribute('size')==='7')
-        ||/xxx-large/.test(sp.style.fontSize||'');
+        ||/xxx-large/.test((sp.style&&sp.style.fontSize)||'');
       if(!big) return;
-      if(sp.tagName==='FONT'){
-        var ns=document.createElement('span');
-        while(sp.firstChild) ns.appendChild(sp.firstChild);
-        if(sp.getAttribute('color')) ns.style.color=sp.getAttribute('color');
-        sp.parentNode.replaceChild(ns,sp);sp=ns;
-      }
+      var was=sp;
+      sp=txRunSpan(sp,'fontSize');
+      runs.push([was,sp]);
       sp.style.fontSize='';
       var par=parseFloat(getComputedStyle(sp.parentNode).fontSize)||bx;
       var em=Math.round(want/par*10000)/10000;
@@ -3002,6 +3032,7 @@
       }
       sp.style.fontSize=em+'em';
     });
+    txRunsKeep(runs);
     txCommitTo(el,a);
     return true;
   }
@@ -3020,16 +3051,14 @@
     histSettle();
     try{document.execCommand('styleWithCSS',false,true);}catch(e){}
     try{document.execCommand('fontName',false,'jvfontmark');}catch(e){}
-    [].slice.call(el.querySelectorAll('span,font')).forEach(function(sp){
+    var runs=[];
+    [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
       var mk=(sp.tagName==='FONT'&&sp.getAttribute('face')==='jvfontmark')
-        ||/jvfontmark/.test(sp.style.fontFamily||'');
+        ||/jvfontmark/.test((sp.style&&sp.style.fontFamily)||'');
       if(!mk) return;
-      if(sp.tagName==='FONT'){
-        var ns=document.createElement('span');
-        while(sp.firstChild) ns.appendChild(sp.firstChild);
-        if(sp.getAttribute('color')) ns.style.color=sp.getAttribute('color');
-        sp.parentNode.replaceChild(ns,sp);sp=ns;
-      }
+      var was=sp;
+      sp=txRunSpan(sp,'fontFamily');
+      runs.push([was,sp]);
       sp.style.fontFamily='';
       [].slice.call(sp.querySelectorAll('[data-font]')).forEach(function(d){
         d.removeAttribute('data-font');d.style.fontFamily='';});
@@ -3043,6 +3072,7 @@
       }
       sp.setAttribute('data-font',id);sp.style.fontFamily=fontCss(id);
     });
+    txRunsKeep(runs);
     txCommitTo(el,a);
     return true;
   }

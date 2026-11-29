@@ -12455,7 +12455,7 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .deck-sheets .sht-contents{min-height:42px;padding:7px 14px;
   font-weight:600;border-color:var(--accent);}
 #fmt-highlight{display:none;}
-.deck.kind-logbook #fmt-txcolwrap:has(>#fmt-txcol-btn:not([hidden])) ~ #fmt-highlightwrap #fmt-highlight{
+.deck:is(.kind-logbook,.kind-notes) #fmt-txcolwrap:has(>#fmt-txcol-btn:not([hidden])) ~ #fmt-highlightwrap #fmt-highlight{
   display:inline-flex;}
 
 .film-panel-actions{display:flex;gap:4px;padding:5px 8px;}
@@ -12499,10 +12499,11 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .fdp-files .ct-hd,.fdp-cols{grid-template-columns:18px 24px minmax(140px,1fr)
   96px 92px 62px 190px 108px;}
 #fmt-highlightwrap,#fmt-hlquick{display:none;}
-.deck.kind-logbook .rbn-fontgrp>.rbn-row>#fmt-highlightwrap:not([hidden]),
-.deck.kind-logbook .rbn-fontgrp>.rbn-row>#fmt-hlquick:not([hidden]){
+.deck:is(.kind-logbook,.kind-notes) .rbn-fontgrp>.rbn-row>#fmt-highlightwrap:not([hidden]),
+.deck:is(.kind-logbook,.kind-notes) .rbn-fontgrp>.rbn-row>#fmt-hlquick:not([hidden]){
   display:inline-flex;}
-.deck.kind-logbook #fmt-txcol-btn,.deck.kind-logbook #fmt-highlight{
+.deck:is(.kind-logbook,.kind-notes) #fmt-txcol-btn,
+.deck:is(.kind-logbook,.kind-notes) #fmt-highlight{
   min-width:120px;justify-content:center;white-space:nowrap;}
 
 @container (max-width:900px){
@@ -13095,25 +13096,29 @@ body.light .src-place:hover{background:var(--surface-hover);}
 .deck.kind-notes:not(.jn-oncard) #edit-tools :is(.rbn-clip,.rbn-lbstyles,.rbn-fontgrp,.rbn-paragrp),
 .deck.kind-notes.jn-oncard #edit-tools :is(.rbn-jnnew,.rbn-jnfilt,.rbn-jnpick){
   display:none!important;}
-/* (design pass 58: This note with a note open only -- the selected notes'
-   are the bar over them on the page -- and Filter makes way while notes
-   are selected, its Label, Type and Colour the bar's again. 59c jnHomeSync
-   sets jn-picked) */
-.deck.kind-notes:not(.jn-oncard) #edit-tools .rbn-jncards,
+/* (the selected notes' Pin, Colour and Labels are the bar over them on the
+   page, and an open note's are along its foot: Filter makes way while
+   notes are selected, its Label, Type and Colour the bar's again. 59c
+   jnHomeSync sets jn-picked) */
 .deck.kind-notes.jn-picked:not(.jn-oncard) #edit-tools .rbn-jnfilt,
 .deck.kind-notes.jn-nocards:not(.jn-oncard) #edit-tools .rbn-jnpick{
   display:none!important;}
-/* (with a note open, This note first, before its words' groups) */
-.deck.kind-notes.jn-oncard #edit-tools .rbn-jncards{order:0;}
 .deck.editing.kind-notes>.deck-create,
 .deck.kind-notes .qat-playgrp,.deck.kind-notes .pane-tabs,
 .deck.kind-notes #zoom-val,.deck.kind-notes #zoom-out,
 .deck.kind-notes #zoom-in,.deck.kind-notes .selpane,
-.deck.kind-notes .sv-rail,.deck.kind-notes .rulers,
-.deck.kind-notes .mini-tb{display:none!important;}
-/* Hidden too over a note open on a slide's page: the ribbon's Font applies
-   to the note's text, and the bar would sit under the note's shade. */
-.deck:has(>.jn-modal) .mini-tb{display:none!important;}
+.deck.kind-notes .sv-rail,.deck.kind-notes .rulers{display:none!important;}
+/* The Format bubble and its bar are a note's words' too: over a note open
+   over the page they are above its shade, and under the menus. */
+.deck:has(>.jn-modal) :is(.mini-tb,.mini-bubble){z-index:215;}
+/* A note opened over the page starts under the ribbon (59b jnOpen), whose
+   Font, Styles and Paragraph are its words': the ribbon and the rows over
+   it rank above the note's shade, so the menus they open are over the
+   shade and can be pressed. Only that note's shade (#jn-modal): a quick
+   note's, and the dialogs that wear the same class (Edit types, a
+   drawing), cover the ribbon, and their own buttons are not under it. */
+.deck.editing:has(>#jn-modal)>.edit-tools{z-index:220;}
+.deck:has(>#jn-modal) :is(.deck-qat,.deck-top,.rbn-tabs){z-index:221;}
 /* 78px rather than 84, so New stays on the row at 1100px with the project
    down the side and Days and Links on it too */
 .deck.kind-notes #edit-tools .fx-tile.big-tile{min-width:78px;}
@@ -13233,6 +13238,9 @@ body.light .jn,body.light .jn-modal{--jn-mix:22%;}
 .jn-take{display:flex;flex-wrap:wrap;align-items:center;gap:6px;
   max-width:620px;margin:6px auto 20px;}
 .jn-take[hidden]{display:none;}
+/* (a note being taken is as wide as a note opened over the page: the row
+   of This note's buttons is one line in both) */
+.jn-take.is-on{max-width:720px;}
 /* One line, as the bar is (59b takeFit) */
 .jn-take:not(.is-on){flex-wrap:nowrap;}
 .jn-take:not(.is-on)>.jn-btn{flex:none;}
@@ -13432,7 +13440,7 @@ button.jn-chip:hover{background:color-mix(in srgb,var(--chrome-ink) 20%,transpar
 .jn-ed.is-ro .jn-ed-in{pointer-events:none;}
 .jn-ed-acts .jn-btn{gap:4px;padding:6px 5px;}
 .jn-ed-acts .jn-close{font-weight:600;padding:6px 12px;margin-left:auto;}
-/* One row under a line: the Note menu, its date and Close */
+/* Under a line: the note's buttons, when it was written and Close */
 .jn-ed-acts{border-top:1px solid color-mix(in srgb,var(--chrome-ink) 13%,transparent);
   padding-top:6px;}
 .jn-ed-acts .jn-ed-when{padding:0 6px 0 10px;text-align:right;}
@@ -13468,7 +13476,7 @@ div.jn-it-t{min-height:1.45em;white-space:pre-wrap;overflow-wrap:anywhere;
   padding:9vh 16px 24px;box-sizing:border-box;background:var(--overlay);
   animation:jn-in .13s ease-out;}
 /* (design pass 32: no taller than the room under the ribbon -- set under
-   it, the box ran 25 px past the foot of the window, its Note menu and
+   it, the box ran 25 px past the foot of the window, its buttons and
    Close with it) */
 .jn-modal>.jn-ed{width:min(720px,100%);max-height:min(80vh,100%);
   background:var(--jn-bg,var(--jn-paper));}
@@ -14456,11 +14464,24 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .jn-ed-body.is-blank::before{color:var(--chrome-ink-3);opacity:1;}
 .jn-modal .jn-ed-title:focus-visible,.jn-modal .jn-ed-body:focus-visible{
   box-shadow:-10px 0 0 -8px color-mix(in srgb,var(--chrome-ink) 34%,transparent);}
-/* under the note: Note options and Open as page, then whether it is saved,
-   then Close */
+/* Under the note: Add and This note's buttons, then, on a row of its own
+   while those are out, what is done with the whole note, whether it is
+   saved, and Close. */
 .jn-ed-acts{gap:4px;padding:6px 10px 8px;}
 .jn-ed-acts .jn-btn{padding:6px 8px;min-height:30px;}
 .jn-ed-acts .jn-close{border-color:var(--chrome-line);margin-left:4px;}
+.jn-ed-brk{flex:0 0 100%;height:0;}
+.jn-ed-acts .jn-ed-add{border-color:var(--chrome-line);font-weight:600;}
+/* This note names the buttons after it: quieter than they are */
+.jn-ed-acts .jn-ed-opts{color:var(--chrome-ink-2);}
+.jn-ed-acts .jn-o[aria-pressed="true"]{
+  background:color-mix(in srgb,var(--accent) 20%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 62%,transparent);}
+/* Colour wears the note's colour, and a ring while it has none */
+.jn-o-sw{flex:none;box-sizing:border-box;width:14px;height:14px;
+  border-radius:50%;border:1.5px solid var(--chrome-ink-2);}
+.jn-o-color.jn-col .jn-o-sw{background:var(--jn);
+  border-color:color-mix(in srgb,var(--jn) 60%,var(--chrome-ink));}
 .jn-ed-acts .jn-ed-when{display:inline-flex;align-items:center;gap:5px;
   padding:0 8px;font-size:11.5px;color:var(--chrome-ink-2);}
 .jn-ed-when[data-save="busy"]{font-style:italic;}

@@ -3227,22 +3227,18 @@
             </span>
             <span class="rbn-lab">New</span>
           </span>
-          <!-- With a note open, Notes is "This note": its Pin, Labels, Date
-               and Type stay on the row and act on that note (its Colour and
-               Archive are in its Note menu), and New and Filter make way
-               for its text controls. -->
           <!-- Home with no note open is the notes themselves: what is done
                to the selected notes, and which notes are shown. While a
-               note is open these two make way for the Font, Styles,
-               Paragraph and Clipboard groups for its text (59c jnHomeSync,
-               the deck's jn-oncard). -->
+               note is open these make way for the Font, Styles, Paragraph
+               and Clipboard groups for its text (59c jnHomeSync, the deck's
+               jn-oncard); the open note's own Pin, Colour, Labels, Date and
+               Type are along its foot (59b drawActs). -->
           <!-- The selected notes' Pin, Colour, Labels, Date, Type, Archive,
                Copy and Delete are in a bar over the notes on the page (59b
                selbar). The ribbon keeps Select (Select all, Collapse) and
                Filter. Filter, whose Label, Type and Colour repeat the bar's,
                makes way while notes are selected (59c jnHomeSync, the
-               deck's jn-picked). With a note open, This note: its Pin,
-               Labels, Date and Type. -->
+               deck's jn-picked). -->
           <span class="rbn-grp rbn-jnpick" data-tab="home"
             data-kinds="notes" data-fold-ic="tick">
             <span class="rbn-row">
@@ -3259,24 +3255,6 @@
  every note shown when none is selected"><i data-ic="collapse"></i> Collapse notes</button>
             </span>
             <span class="rbn-lab">Select</span>
-          </span>
-          <span class="rbn-grp rbn-jncards" data-tab="home"
-            data-kinds="notes" data-fold-ic="pin">
-            <span class="rbn-row">
-              <button class="dbtn rbn-sm" id="jn-c-pin" type="button"
-                title="Pin this note to the top"><i data-ic="pin"></i> Pin</button>
-              <button class="dbtn rbn-sm" id="jn-c-lab" type="button"
-                aria-haspopup="true" title="The labels of this note"
-                ><i data-ic="tag"></i> Labels &#9662;</button>
-              <!-- the note's date, and then its reminder -->
-              <button class="dbtn rbn-sm" id="jn-c-due" type="button"
-                aria-haspopup="true" title="A date for this note, and a
- reminder then"><i data-ic="calendar"></i> Date &#9662;</button>
-              <button class="dbtn rbn-sm" id="jn-c-type" type="button"
-                aria-haspopup="true" title="The type of this note"
-                ><i data-ic="types"></i> Type &#9662;</button>
-            </span>
-            <span class="rbn-lab" id="jn-cards-lab">This note</span>
           </span>
           <span class="rbn-grp rbn-jnfilt" data-tab="home"
             data-kinds="notes" data-fold-ic="find">

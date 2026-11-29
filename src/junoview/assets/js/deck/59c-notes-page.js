@@ -665,11 +665,12 @@
     else jnPageB.takeOpen(k==='draw'?'draw':'pic');
   }
   /* ---- Home, with no note open ----
-     With no note open, Home is New, Notes (what is done to the selected
-     notes) and Filter (which notes are shown, as the search's chips say).
-     A note open (being taken, opened over the board, or as a page) puts
-     those two away for its text's Font, Styles, Paragraph and Clipboard.
-     The deck's `jn-oncard` says which (deck.css). */
+     With no note open, Home is New, Select and Filter (which notes are
+     shown, as the search's chips say). A note open (being taken, opened
+     over the board, or as a page) puts those away for its text's Font,
+     Styles, Paragraph and Clipboard; its own Pin, Colour, Labels, Date and
+     Type are along its foot (59b drawActs). The deck's `jn-oncard` says
+     which (deck.css). */
   function jnOnCard(){
     return !!(isNotesPage()&&jnOpenEd());
   }
@@ -722,19 +723,8 @@
       if(pressed!=null) b.setAttribute('aria-pressed',String(!!pressed));
       if(title&&b.title!==title) b.title=title;
     }
-    /* with a note open, This note acts on it; the selected notes' actions
-       are the bar over them */
-    var ed=on?jnOpenEd():null;
-    if(ed&&ed.note){
-      var n0=ed.note()||{};
-      set('jn-c-pin',false,!!n0.pin,n0.pin?'Unpin this note':'Pin this note to the top');
-      set('jn-c-lab',false,null,'The labels of this note');
-      set('jn-c-due',false,!!n0.due,n0.due?'This note\u2019s date: '+jnDueSay(n0.due)
-        +'. Press to change the date':'A date for this note, and a reminder then');
-      set('jn-c-type',false,null,'The type of this note: a person, a meeting, '
-        +'a task or another, with its fields');
-      return;
-    }
+    /* (a note open: none of these groups shows) */
+    if(on) return;
     var sel=B.sel,bin=B.st.view==='bin';
     var shown=B.shown(),all=!!shown.length&&sel.length===shown.length;
     set('jn-c-all',!shown.length,all,all?'Unselect every note (Esc)'
@@ -812,15 +802,6 @@
     if(q) setTimeout(function(){try{q.focus();}catch(e){}},30);
   }
   function jnHomeBoot(){
-    /* This note's: `k` the open note's act (59b jnEditor act) */
-    function sel(k){
-      return function(b){
-        var ed=jnOpenEd();
-        if(!ed||!ed.act) return;
-        ed.act(k,b);
-        setTimeout(jnHomeSync,60);
-      };
-    }
     var acts={
       'jn-c-all':function(){
         if(!jnPageB) return;
@@ -841,10 +822,6 @@
         var folded=ns.every(function(n){return n.fold;});
         jnSet(l,{fold:folded?null:1});
       },
-      'jn-c-pin':sel('pin'),
-      'jn-c-lab':sel('labels'),
-      'jn-c-due':sel('due'),
-      'jn-c-type':sel('type'),
       'jn-f-lab':function(b){
         if(!jnPageB) return;
         jnFiltMenu(b,'Label','Any label',jnPageB.labels().map(function(l){

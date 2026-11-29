@@ -162,14 +162,14 @@ def test_the_doors_are_wired():
     # a drop is one undo step: the value and the place together
     move = lift_fn(deck, "jnKbMove")
     assert "if(ops.length) jnDo(g.page,ops);" in move
-    # Add field: Insert's Field, the Note menu, a card's right-click, and
+    # Add field: Insert's Field, the note's Add, a card's right-click, and
     # under the fields
     assert 'id="jn-ins-field"' in html
     assert "['jn-ins-field',function(){jnIntoNote('field');}]," in deck
     assert "else if(k==='field'){if(ext.addField) ext.addField(b);}" in deck
     assert "'Add field',function(){" in deck
     assert "jnBtn(bic('plus'),'Add field','Another field on this note: '" in deck
-    # Collapse: Home, the Note menu and a card's right-click; a card
+    # Collapse: Home, the open note's foot and a card's right-click; a card
     # collapsed draws its heading only
     assert 'id="jn-c-fold"' in html
     assert "else if(k==='fold') field('fold',note.fold?null:1);" in deck

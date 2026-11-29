@@ -19,10 +19,10 @@
      4. Two rows, each run named. The letters and the size are on the first
         row, Text colour and Highlight on the second, each with its name in
         front.
-     5. It appears for a highlighted run in a box being typed in, and for
-        nothing else: not a caret alone, a table cell or the notes, and not
-        a text box that is merely selected, where it would sit over the
-        slide. It stays until the words are no longer selected (a press on
+     5. It appears for a highlighted run in words being typed in -- a text
+        box's, a logbook's, a note's -- and for nothing else: not a caret
+        alone, a table cell or the speaker notes, and not a text box that
+        is merely selected, where it would sit over the slide. It stays until the words are no longer selected (a press on
         it and a scroll leave it there). Escape, typing, or a click
         elsewhere put it away.
      6. It keeps the selection. Every control swallows its mousedown, as
@@ -42,6 +42,8 @@
       +'(Ctrl+Space)','mini-clear']
   ];
   var miniEl=null,miniPend=false;
+  /* the words the bar is over are an editor's own (a note's) */
+  var miniOwn=false;
   function miniLab(host,txt){
     var l=document.createElement('span');
     l.className='mini-lab';l.textContent=txt;host.appendChild(l);
@@ -98,13 +100,10 @@
        offsets and put back when Enter is pressed: the box is opened again,
        the same words highlighted, then sized. */
     var keep=null;
+    /* (a second press in the box, to select its number, finds the words
+       already let go: the run kept at the first press stands) */
     inp.addEventListener('mousedown',function(){
-      var el=activeTextEditable(),sel=window.getSelection();
-      var it=el&&el.closest?el.closest('.an-item[data-idx]'):null;
-      keep=(el&&it&&sel&&sel.rangeCount)
-        ?{idx:it.getAttribute('data-idx'),o:runOffsets(el,sel.getRangeAt(0))}
-        :null;
-    });
+      var k=fontRunKeep();if(k) keep=k;});
     function typed(){
       var pt=parseFloat(inp.value);
       if(!(pt>0)) return;
@@ -117,13 +116,7 @@
         }
         return;
       }
-      var layer=stage.querySelector('.annot-layer');
-      var nt=layer&&layer.querySelector('.an-item[data-idx="'+keep.idx
-        +'"] .an-tx');
-      if(!nt) return;
-      if(nt._beginEdit) nt._beginEdit();
-      nt.focus();
-      if(!runRestore(nt,keep.o)) return;
+      if(!fontRunPut(keep)) return;
       if(sizeSelection(pt)) miniSize();
     }
     inp.addEventListener('keydown',function(e){
@@ -333,24 +326,38 @@
     sel.removeAllRanges();sel.addRange(r);
     return true;
   }
-  /* the highlighted words, kept across a press on a list (which takes the
-     focus and closes the box), and put back */
+  /* the highlighted words, kept across a press on a list or the size box
+     (which takes the focus and closes the box), and put back. A box of the
+     slide is found again by its place there; words of an editor's own (a
+     note's, 20 txOwnA) are that editor's, which stays on the page. */
   function fontRunKeep(){
     var el=activeTextEditable(),sel=window.getSelection();
-    var it=el&&el.closest?el.closest('.an-item[data-idx]'):null;
-    if(!el||!it||!sel||!sel.rangeCount||sel.isCollapsed) return null;
+    if(!el||!sel||!sel.rangeCount||sel.isCollapsed) return null;
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
-    return {idx:it.getAttribute('data-idx'),o:runOffsets(el,r)};
+    if(txOwnA(el)) return {el:el,o:runOffsets(el,r)};
+    var it=el.closest?el.closest('.an-item[data-idx]'):null;
+    return it?{idx:it.getAttribute('data-idx'),o:runOffsets(el,r)}:null;
   }
   function fontRunPut(k){
     if(!k) return false;
-    var layer=stage.querySelector('.annot-layer');
-    var nt=layer&&layer.querySelector('.an-item[data-idx="'+k.idx+'"] .an-tx');
-    if(!nt) return false;
-    if(nt._beginEdit) nt._beginEdit();
+    var nt=k.el;
+    if(!nt){
+      var layer=stage.querySelector('.annot-layer');
+      nt=layer&&layer.querySelector('.an-item[data-idx="'+k.idx+'"] .an-tx');
+    }
+    if(!nt||!nt.isConnected) return false;
+    /* (an editor of its own begins again as it takes the focus) */
+    if(nt._beginEdit&&!k.el) nt._beginEdit();
     nt.focus();
     return runRestore(nt,k.o);
+  }
+  /* what the highlighted words are seen through: the slide's stage, or,
+     for words of an editor's own, the part of the note that scrolls */
+  function miniView(){
+    var el=activeTextEditable();
+    var own=el&&txOwnA(el)&&el.closest?(el.closest('.jn-ed-in')||el):null;
+    return {own:!!own,box:(own||stage).getBoundingClientRect()};
   }
   /* the mini toolbar's typeface list, the ribbon's own faces */
   function miniFontSync(){
@@ -416,6 +423,10 @@
     if(!miniEl) return;
     miniFontSync();
     miniCsSync();
+    /* a note's words link to other notes, by [[ (59e): the deck's Link,
+       to a page or to a slide while presenting, is not theirs */
+    var lk=miniEl.querySelector('.mini-link');
+    if(lk) lk.hidden=miniOwn;
     $$('.mini-btn',miniEl).forEach(function(b){
       var real=$(b.dataset.for);
       b.disabled=!real||real.disabled;
@@ -454,12 +465,14 @@
     var cs=selRunWordStyle();
     $$('.mini-cs',miniEl).forEach(function(b){
       b.setAttribute('aria-pressed',String(b.dataset.cs===cs));});
-    /* a logbook's paragraph styles, the paragraph's pressed */
+    /* a logbook's paragraph styles, and a note's (whose words are typed as
+       a logbook's): the paragraph's pressed */
     var r4=miniEl.querySelector('.mini-lbrow');
-    var lb=typeof isLogbook==='function'&&isLogbook();
+    var jt=typeof jnTxEl==='function'?jnTxEl():null;
+    var lb=!!jt||(typeof isLogbook==='function'&&isLogbook());
     if(r4) r4.hidden=!lb;
     if(!lb) return;
-    var tx=lbEditor(),st=null;
+    var tx=jt||lbEditor(),st=null;
     if(tx){
       var ps=paraTouched(tx,true);
       if(ps.length){
@@ -538,7 +551,8 @@
     /* With all the text selected, words running past the view would put
        the bar over the tabs. It goes by the visible line nearest the end
        the selection was made towards (the end, for Select all). */
-    var view=stage.getBoundingClientRect();
+    var mv=miniView(),view=mv.box;
+    miniOwn=mv.own;
     if(rr.top<view.top||rr.bottom>view.bottom){
       var vis=[].slice.call(r.getClientRects()).filter(function(x){
         return x.width&&x.bottom>view.top&&x.top<view.bottom;});
@@ -568,7 +582,7 @@
       var bt=ln.top-bh-6;
       if(bt<floor) bt=ln.bottom+6;
       var bl=(atEnd?ln.right:ln.left)-bw/2;
-      var edge0=stage.getBoundingClientRect().left+4;
+      var edge0=mv.own?8:view.left+4;
       bl=Math.max(Math.max(8,edge0),Math.min(bl,window.innerWidth-bw-8));
       bt=Math.max(Math.max(8,floor),Math.min(bt,window.innerHeight-bh-8));
       bb.style.left=Math.round(bl)+'px';bb.style.top=Math.round(bt)+'px';
@@ -586,7 +600,7 @@
     var left=rr.left+rr.width/2-w/2;
     /* within the stage: over the thumbnails its left end would be under
        their resize handle, and a button there could not be pressed */
-    var edge=stage.getBoundingClientRect().left+4;
+    var edge=mv.own?8:view.left+4;
     left=Math.max(Math.max(8,edge),Math.min(left,window.innerWidth-w-8));
     /* never over the ribbon or the tabs above it */
     top=Math.max(Math.max(8,floor),Math.min(top,window.innerHeight-h-8));
@@ -600,8 +614,8 @@
   function miniBoot(){
     document.addEventListener('selectionchange',miniSoon);
     /* anything that moves the words out from under it: it follows them,
-       for as long as they are selected */
-    stage.addEventListener('scroll',miniSoon,true);
+       for as long as they are selected (the stage scrolling, or a note) */
+    deckEl.addEventListener('scroll',miniSoon,true);
     window.addEventListener('resize',miniSoon);
     /* (an open menu takes Escape first: the words are still selected) */
     document.addEventListener('keydown',function(e){

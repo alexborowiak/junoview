@@ -869,7 +869,9 @@
     function modesFor(a){
       if(target==='fill'&&a&&a.k==='code')
         return [['fill','Background'],['border','Border']];
-      if(target==='text'&&a&&a.k==='text')
+      /* (and words of an editor's own, a note's: no box of the slide is
+         selected for them) */
+      if(target==='text'&&((a&&a.k==='text')||txOwnA(activeTextEditable())))
         return [['text','Text'],['highlight','Highlight']];
       /* a tab of its own, so that Fill is no taller */
       if(target==='fill'&&a&&(a.k==='text'||a.k==='rect'))

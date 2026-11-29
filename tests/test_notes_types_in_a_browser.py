@@ -152,10 +152,8 @@ def test_types_properties_the_table_and_edit_types(browser, site, tmp_path):
     # a plain note made a Person, its Role written at its top
     click(pg, '.jn-card[data-id="n0"] .jn-title')
     time.sleep(.5)
-    # Type is in the Note menu, the note's one row
-    click(pg, "#jn-modal .jn-ed-menu")
-    time.sleep(.3)
-    click(pg, ".sh-menu .vw-opt", text="Type")
+    # Type is a button along the note's foot
+    click(pg, "#jn-modal .jn-o-type")
     time.sleep(.3)
     _menu_pick(pg, "Person")
     assert _texts(pg, "#jn-modal .jn-prop-n") == ["Role", "Organisation",
@@ -272,9 +270,7 @@ def test_types_properties_the_table_and_edit_types(browser, site, tmp_path):
     assert [(p["name"], p["k"]) for p in rec["props"]] == [("Serves", "num")]
     click(pg, '.jn-card[data-id="n1"] .jn-title')
     time.sleep(.5)
-    click(pg, "#jn-modal .jn-ed-menu")      # the Note menu's Type
-    time.sleep(.3)
-    click(pg, ".sh-menu .vw-opt", text="Type")
+    click(pg, "#jn-modal .jn-o-type")       # the note's Type
     time.sleep(.3)
     _menu_pick(pg, "Recipe")
     click(pg, '#jn-modal input[aria-label="Serves"]')

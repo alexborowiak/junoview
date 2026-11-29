@@ -4,8 +4,8 @@
   (Label, Type, With, Colour, Clear), card management only: no Font, Styles,
   Paragraph or Clipboard. The selected notes' Pin, Colour, Labels and the
   rest are the bar over them on the page, and Filter makes way while notes
-  are selected. A note open is This note (Pin, Labels, Date, Type) and its
-  text.
+  are selected. A note open is its text; its own Pin, Colour, Labels, Date
+  and Type are buttons along its foot.
 - Collapse keeps a note to its heading on the board, and back.
 - Insert's Field gives a note a field of its own, kept with what it says,
   and shown on its card.
@@ -120,20 +120,22 @@ def test_home_is_the_notes_with_no_note_open(browser, site, tmp_path):
     pg.keyboard.press("Escape")
     time.sleep(.5)
     assert "rbn-jnfilt" in pg.evaluate(SHOWN)
-    # a note being taken: its words' groups, and This note (Pin, Labels,
-    # Date, Type) for it; not New or Filter
+    # a note being taken: its words' groups, not New or Filter; This note's
+    # Pin, Colour, Labels, Date and Type are along the note's foot, and in
+    # no group of the ribbon
     _press(pg, "#jn-new-note")
     pg.wait_for_function("document.getElementById('deck').classList"
                          ".contains('jn-oncard')", timeout=5000)
     time.sleep(.4)
     shown = pg.evaluate(SHOWN)
     assert "rbn-lbstyles" in shown and "rbn-fontgrp" in shown, shown
-    assert "rbn-jncards" in shown and "rbn-jnfilt" not in shown, shown
-    assert "rbn-jnnew" not in shown, shown
-    assert pg.evaluate(BTNS, "rbn-jncards") == ["jn-c-pin", "jn-c-lab",
-                                                "jn-c-due", "jn-c-type"]
-    assert pg.evaluate("document.getElementById('jn-cards-lab').textContent") \
-        == "This note"
+    assert "rbn-jnfilt" not in shown and "rbn-jnnew" not in shown, shown
+    assert not pg.evaluate("!!document.querySelector('.rbn-jncards')")
+    foot = pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-take "
+                       ".jn-ed-acts .jn-btn')].filter(b=>b.offsetParent)"
+                       ".map(b=>b.textContent.trim())")
+    assert foot[:9] == ["Add ▾", "This note ◂", "Pin", "Colour ▾", "Labels ▾",
+                        "Date ▾", "Type ▾", "Collapse", "Other names"], foot
     pg.keyboard.press("Escape")
     pg.wait_for_function("!document.getElementById('deck').classList"
                          ".contains('jn-oncard')", timeout=5000)
@@ -145,9 +147,9 @@ def test_home_is_the_notes_with_no_note_open(browser, site, tmp_path):
 
 
 def test_this_note_and_how_to_select(browser, site, tmp_path):
-    """The pin, labels and dates must be reachable: with a note open, This
-    note's Pin, Labels, Date and Type act on it; with notes selected, the bar
-    over them pins them, not the ribbon."""
+    """The pin, labels and dates must be reachable: with a note open, the
+    Pin, Labels, Date and Type along its foot act on it; with notes selected,
+    the bar over them pins them, not the ribbon."""
     ctx, pg, errors = _page(browser, site, tmp_path)
     _files(pg, False)
     _tab(pg, "home")
@@ -160,21 +162,24 @@ def test_this_note_and_how_to_select(browser, site, tmp_path):
     assert bool(_notes(pg)[first].get("pin")) != was
     pg.keyboard.press("Escape")
     time.sleep(.4)
-    # a note taken: pinned, dated, labelled and typed from the ribbon
+    # a note taken: pinned, dated, labelled and typed from its foot
     _press(pg, "#jn-new-note")
     pg.keyboard.type("Buy milk")
     # (no pause: the type is chosen before the words are kept, as a fast
     # hand does; they are not lost to the type's template)
-    _press(pg, "#jn-c-pin")
-    assert pg.evaluate("document.getElementById('jn-c-pin')"
-                       ".getAttribute('aria-pressed')") == "true"
-    _press(pg, "#jn-c-due")
+    take = "#deck-notes .jn-take .jn-ed-acts "
+    _press(pg, take + ".jn-o-pin")
+    assert pg.evaluate("s => document.querySelector(s)"
+                       ".getAttribute('aria-pressed')",
+                       take + ".jn-o-pin") == "true"
+    _press(pg, take + ".jn-o-due")
     pg.evaluate("[...document.querySelectorAll('.jn-due button')]"
                 ".find(b=>/Tomorrow/.test(b.textContent)).click()")
     time.sleep(.4)
-    assert pg.evaluate("document.getElementById('jn-c-due')"
-                       ".getAttribute('aria-pressed')") == "true"
-    _press(pg, "#jn-c-lab")
+    assert pg.evaluate("s => document.querySelector(s)"
+                       ".getAttribute('aria-pressed')",
+                       take + ".jn-o-due") == "true"
+    _press(pg, take + ".jn-o-labels")
     pg.fill(".jn-labels .jn-lab-q", "Errands")
     pg.keyboard.press("Enter")
     time.sleep(.3)
@@ -183,7 +188,7 @@ def test_this_note_and_how_to_select(browser, site, tmp_path):
     pg.evaluate("document.querySelector('#deck-notes .jn-take .jn-ed-body')"
                 ".focus()")
     pg.keyboard.type(" today")
-    pg.evaluate("document.getElementById('jn-c-type').click()")
+    pg.evaluate("s => document.querySelector(s).click()", take + ".jn-o-type")
     time.sleep(.1)
     pg.evaluate("[...document.querySelectorAll('.jn-typemenu button')]"
                 ".find(b=>b.textContent.trim()==='Task').click()")
@@ -1174,7 +1179,7 @@ def test_the_timeline_fills_and_does_not_cut_names(browser, site, tmp_path):
 def test_an_open_note_begins_with_its_title_and_the_days_are_plain(
         browser, site, tmp_path):
     """Design pass 57 (a calm page): Open as page stood alone in a row over
-    an open note, its title pushed down; it is beside the Note menu under
+    an open note, its title pushed down; it is in the row of buttons under
     the note. The calendar's day numbers were bold in the first ink, the
     loudest thing on the page; they are plain, a day with a note bold."""
     ctx, pg, errors = _page(browser, site, tmp_path)

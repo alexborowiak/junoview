@@ -92,7 +92,7 @@ def test_the_gallery(browser, site, tmp_path):
 
 def test_an_open_note_with_pictures_stays_in_the_window(browser, site, tmp_path):
     """Design pass 32: a note of three pictures opened under the ribbon ran
-    past the foot of the window, its Note menu and Close out of sight, and
+    past the foot of the window, its buttons and Close out of sight, and
     its pictures filled the box over its title. The box is no taller than
     the room under the ribbon; three pictures are one row of tiles, and the
     title is in sight under them."""
