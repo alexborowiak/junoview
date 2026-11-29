@@ -455,15 +455,16 @@ def test_a_presentation_kept_as_a_template(page):
     pg.evaluate("""()=>{SemApp.deckPres().slides[1].mast='m1';
       SemApp.deckPres().slides[0].comments=[{id:'c1',text:'x',t:1}];}""")
     _save_template(pg, "House talk", keep=[1])
-    # offered in the New presentation dialog, its picture its first slide
+    # offered in the question a new presentation asks, its picture its
+    # first slide; pressed, the file behind the question becomes it
     pg.evaluate("SemApp.deckNew()")
-    pg.wait_for_selector("#nt-grid .lb-tplown")
+    _ask(pg, "New presentation")
+    pg.wait_for_selector("#ask-dlg .lb-tplown")
     time.sleep(0.5)
     _shot(pg, "new")
-    assert _cards(pg, "#nt-grid .nt-card")[-1] == "House talk"
-    pg.evaluate("[...document.querySelectorAll('#nt-grid .nt-card')].pop()"
+    assert _cards(pg, "#ask-dlg .tpl-card")[-1] == "House talk"
+    pg.evaluate("[...document.querySelectorAll('#ask-dlg .tpl-card')].pop()"
                 ".click()")
-    _ask(pg, "Name this file")
     time.sleep(0.8)
     _shot(pg, "name")
     d = _p(pg)
@@ -473,9 +474,8 @@ def test_a_presentation_kept_as_a_template(page):
     assert d["layouts"][0]["id"] == "my1" and d["styles"]["h1"]["size"] == 6
     assert d["foot"]["text"] == "Group" and "comments" not in d["slides"][0]
     # the question that names it has what it starts as, this one pressed
-    on = pg.evaluate("""()=>document.querySelector(
-      '.tpl-card[aria-pressed=true] .nt-name').textContent""")
-    assert on == "House talk"
+    on = _cards(pg, ".tpl-card[aria-pressed=true]")
+    assert on == ["House talk"]
     # another, and back: the file behind becomes it, the name typed stays
     pg.fill("#ask-in", "June talk")
     pg.evaluate("""()=>document.querySelector('.tpl-card[data-tpl=blank]')
@@ -521,31 +521,31 @@ def test_a_presentation_kept_as_a_template(page):
     pg.wait_for_function("typeof SemApp.deckState==='function'", timeout=60000)
     time.sleep(1)
     pg.evaluate("SemApp.deckNew()")
-    pg.wait_for_selector("#nt-grid .lb-tplown")
+    pg.wait_for_selector("#ask-dlg .lb-tplown")
     time.sleep(0.4)
-    # Enter on a name typed here is not the dialog's own button, nor Escape
-    # its Cancel
-    rename = """()=>[...document.querySelectorAll('#nt-grid .tpl-tools button')]
+    # Enter on a name typed here is not the question's own button, nor
+    # Escape its Cancel
+    rename = """()=>[...document.querySelectorAll('#ask-dlg .tpl-tools button')]
       .find(b=>/Rename/.test(b.textContent)).click()"""
     pg.evaluate(rename)
     time.sleep(0.2)
     pg.keyboard.type("Not this")
     pg.keyboard.press("Escape")
     time.sleep(0.4)
-    assert not pg.evaluate("document.getElementById('nt-dlg').hidden")
-    assert _cards(pg, "#nt-grid .nt-card")[-1] == "Group talk"
+    assert not pg.evaluate("document.getElementById('ask-dlg').hidden")
+    assert _cards(pg, "#ask-dlg .tpl-card")[-1] == "Group talk"
     pg.evaluate(rename)
     time.sleep(0.2)
     pg.keyboard.type("Our talk")
     pg.keyboard.press("Enter")
     time.sleep(0.6)
-    assert not pg.evaluate("document.getElementById('nt-dlg').hidden")
-    assert _cards(pg, "#nt-grid .nt-card")[-1] == "Our talk"
+    assert not pg.evaluate("document.getElementById('ask-dlg').hidden")
+    assert _cards(pg, "#ask-dlg .tpl-card")[-1] == "Our talk"
     for _ in range(2):
-        pg.evaluate("""()=>[...document.querySelectorAll('#nt-grid .tpl-tools '
+        pg.evaluate("""()=>[...document.querySelectorAll('#ask-dlg .tpl-tools '
           +'button')].find(b=>/Remove/.test(b.textContent)).click()""")
         time.sleep(0.4)
-    assert pg.evaluate("document.querySelectorAll('#nt-grid .lb-tplown').length"
+    assert pg.evaluate("document.querySelectorAll('#ask-dlg .lb-tplown').length"
                        ) == 0
     assert pg.evaluate("window.SemDeckTemplates.load()") == []
 
@@ -568,7 +568,7 @@ def test_a_board_and_a_poster_with_no_example(page):
                  "slides": [_slide("s1", _text("a", 20, 20, "Start"))]})
     _save_template(pg, "Map")
     pg.evaluate("document.getElementById('pr-newstar').click()")
-    _ask(pg, "Name this file")
+    _ask(pg, "New starboard")
     pg.wait_for_selector(".tpl-card")
     time.sleep(0.5)
     assert _cards(pg, "#ask-dlg .tpl-card") == ["Blank", "Map"]
@@ -585,7 +585,7 @@ def test_a_board_and_a_poster_with_no_example(page):
         "page": "#eef4ff"}}, "slides": [_slide("s1", _text("a", 9, 9, "Big"))]})
     _save_template(pg, "Wall", keep=[])
     pg.evaluate("SemApp.deckNewPoster()")
-    _ask(pg, "Name this file")
+    _ask(pg, "New poster")
     pg.wait_for_selector(".tpl-card")
     time.sleep(0.5)
     names = _cards(pg, "#ask-dlg .tpl-card")
@@ -676,8 +676,6 @@ def test_a_projects_own(page):
     pg.wait_for_selector(".tpl-card")
     time.sleep(0.8)
     assert _ask(pg).startswith("Rename") and len(_p(pg, "p.slides")) == 2
-    assert pg.evaluate("""()=>document.querySelector(
-      '.tpl-card[aria-pressed=true] .nt-name').textContent""") \
-        == "Group meeting"
+    assert _cards(pg, ".tpl-card[aria-pressed=true]") == ["Group meeting"]
     pg.keyboard.press("Enter")
     time.sleep(0.8)

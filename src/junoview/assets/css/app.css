@@ -1909,30 +1909,44 @@ body:not(.light) .wj-none{color:var(--ink-3);}
 .recent-i:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px;}
 .recent-ic{flex:none;font-size:12px;line-height:1;color:var(--accent);}
 .recent-ic .bic{width:16px;height:16px;opacity:1;}
+/* a presentation's row: its first slide where the icon was. The cell is
+   the picture's size before the picture is there, the icon in the middle
+   of it, so the name does not move as the picture arrives. */
+.recent-pichost{width:56px;height:32px;display:flex;align-items:center;
+  justify-content:center;}
+.recent-pic .mini-diagram{flex:none;border-radius:3px;overflow:hidden;
+  pointer-events:none;box-shadow:0 0 0 1px var(--line);}
+/* in the lists that hold presentations (everything, and Presentations),
+   every row's icon stands in a cell that wide, so the names start in one
+   line */
+#wj-all .recent-ic,#wj-pres .recent-ic{width:56px;display:flex;
+  align-items:center;justify-content:center;}
 .recent-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
 /* a presentation row shows where it lives and when, under its name */
 .recent-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
 .recent-sub{min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;font:400 12px/1.4 var(--sans);color:var(--ink-3);}
-/* the pin on a recent row: faint until hovered, lit when on */
+/* the pin on a recent row: the colour of the line under the row's name
+   at rest (fainter, it could not be seen), the ink as the row or the pin
+   is pointed at, lit when on */
 .recent-pin{flex:none;width:20px;height:20px;padding:0;border:0;
-  background:none;color:var(--ink-3);opacity:.35;cursor:pointer;
+  background:none;color:var(--ink-3);cursor:pointer;
   border-radius:4px;display:inline-flex;align-items:center;
   justify-content:center;}
-.recent-pin .bic{width:12px;height:12px;}
-.recent-i:hover .recent-pin,.odlg-r:hover .recent-pin{opacity:.8;}
-.recent-pin:hover{opacity:1;background:color-mix(in srgb,var(--accent) 14%,transparent);}
-.recent-pin.on{opacity:1;color:var(--accent);}
-/* Remove from Recent, beside a Recent row's pin: as faint, until the row is
-   pointed at */
+.recent-pin .bic{width:14px;height:14px;}
+.recent-i:hover .recent-pin,.odlg-r:hover .recent-pin{color:var(--ink-2);}
+.recent-pin:hover,.recent-i:hover .recent-pin:hover{color:var(--ink);
+  background:color-mix(in srgb,var(--accent) 14%,transparent);}
+.recent-pin.on,.recent-i:hover .recent-pin.on{color:var(--accent);}
+/* Remove from Recent, beside a Recent row's pin: the same */
 .recent-x{flex:none;width:20px;height:20px;padding:0;border:0;
-  background:none;color:var(--ink-3);opacity:.35;cursor:pointer;
+  background:none;color:var(--ink-3);cursor:pointer;
   border-radius:4px;display:inline-flex;align-items:center;
   justify-content:center;}
-.recent-x .bic{width:11px;height:11px;}
-.recent-i:hover .recent-x,.recent-x:focus-visible{opacity:.8;}
-.recent-x:hover{opacity:1;
+.recent-x .bic{width:13px;height:13px;}
+.recent-i:hover .recent-x,.recent-x:focus-visible{color:var(--ink-2);}
+.recent-x:hover,.recent-i:hover .recent-x:hover{color:var(--ink);
   background:color-mix(in srgb,var(--danger) 14%,transparent);}
 .recent-x.op-x{color:var(--chrome-ink-2,#8ba0b2);margin-right:2px;
   opacity:.6;}
@@ -2737,8 +2751,11 @@ body.light .ckf-row:hover{background:var(--surface-hover);}
   z-index:240;background:var(--chrome-2);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);
   border-radius:9px;color:var(--chrome-ink);font-size:13px;
   padding:10px 16px;box-shadow:0 10px 30px var(--shadow);
-  max-width:min(640px,92vw);}
-.doc-toast a{color:var(--accent);}
+  max-width:min(640px,92vw);pointer-events:none;}
+/* (a message is read, not pressed: a click on its words goes to what it
+   stands over, a dialog's row or the foot of a slide. Its link, and a
+   reply in it, .toast-act, are pressed) */
+.doc-toast a{color:var(--accent);pointer-events:auto;}
 .doc-toast[hidden]{display:none;}
 body.light .ckf-h{color:var(--ink-3);}
 
@@ -2962,9 +2979,19 @@ body:not(.light) pre.error{
 body:not(.light) .card.k-metric .cardbody pre.result{
   background:#46a89216;border-color:#46a89240;color:#7fd0bd;}
 body:not(.light) .figframe{border-color:var(--line);}
-body:not(.light) .jv-xr,body:not(.light) .rich{
+body:not(.light) .rich{
   background:var(--output-paper);border:1px solid var(--output-line);
   border-radius:8px;padding:8px;color:var(--output-ink);}
+/* xarray draws its repr from --xr-* variables alone, so on a dark page it
+   wears the page's colours and is not a white box in it. (A table drawn
+   for white paper, above, keeps its light island.) */
+body:not(.light) .jv-xr{background:var(--paper-2);color:var(--ink);
+  border:1px solid var(--line);border-radius:8px;padding:8px;
+  --xr-font-color0:var(--ink);--xr-font-color2:var(--ink-2);
+  --xr-font-color3:var(--ink-3);--xr-border-color:var(--line);
+  --xr-disabled-color:var(--ink-3);--xr-background-color:var(--paper-2);
+  --xr-background-color-row-even:var(--paper-2);
+  --xr-background-color-row-odd:color-mix(in srgb,var(--ink) 7%,var(--paper-2));}
 body:not(.light) .codewrap{border-top-color:var(--line);}
 body:not(.light) .codetoggle,body:not(.light) .htmltoggle,
 body:not(.light) .steplabel,body:not(.light) .ct-steps{color:var(--ink-3);}

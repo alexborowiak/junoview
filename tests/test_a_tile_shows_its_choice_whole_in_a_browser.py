@@ -36,7 +36,7 @@ LINES = """() => {const b=document.getElementById('hm-newslide'),
 def test_new_slide_says_its_layout_whole_at_every_width(page):
     pg, _ctx, errors = page
     pg.evaluate("SemApp.deckNew()")
-    pg.wait_for_function("!document.getElementById('nt-dlg').hidden")
+    pg.wait_for_function("!document.getElementById('ask-dlg').hidden")
     time.sleep(0.4)
     pg.keyboard.press("Enter")
     time.sleep(2.0)

@@ -102,8 +102,8 @@ def test_a_blank_one_is_asked_nothing_more():
     assert new.index("openDeck('edit');") < new.index("askNewFileName(true);")
     assert "$('#" not in new
     # a presentation's and a board's question lists the kinds they can be
-    assert "more:isLogbook()?(tpl?function(h){lbTplStrip(h,!deckFresh());}:null)" \
-        in kinds
+    assert ("var strip=isLogbook()?(tpl?function(h){lbTplStrip(h,"
+            "!deckFresh());}:null)") in kinds
     # Enter in the name field is the question's, whatever stands under it
     ask = assets.load("js/deck/60-saving-and-export.js")
     assert "if(o.more) o.more(moreEl);" in ask

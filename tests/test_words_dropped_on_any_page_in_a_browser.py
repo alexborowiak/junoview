@@ -129,7 +129,7 @@ def _live_words(pg):
 def test_words_dropped_on_any_page_of_a_logbook_go_in(pg):
     pg.evaluate("document.getElementById('pr-newlog').click()")
     time.sleep(2)
-    pg.keyboard.press("Escape")
+    pg.keyboard.press("Enter")       # the question a new file asks: Create
     time.sleep(.3)
     pg.keyboard.press("Escape")
     time.sleep(.3)

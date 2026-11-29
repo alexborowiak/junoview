@@ -6,21 +6,21 @@ from __future__ import annotations
 
 
 def test_the_browser_is_offered_as_a_temporary_answer(out):
-    """The first-run prompt offers the browser as a temporary answer, since
-    it is the only destination that can lose your work, yet it is still the
-    right default for somebody who just wants to start.
+    """The question a new file asks offers the browser as a temporary
+    answer, since it is the only destination that can lose your work, yet it
+    is still the right default for somebody who just wants to start.
 
     The label carries the provisional, the note carries the warning, and
     the row is marked so it does not look like the two that keep a file.
     Amber and not red, because choosing it is reasonable and nothing is
     broken."""
-    assert "    var br=row('This browser, for now'," in out
-    assert "      'Not a file \\u2014 clearing site data loses it'," in out
-    assert "    if(br) br.classList.add('sa-warn');" in out
-    assert ".save-ask .sa-opt.sa-warn .sa-t{color:var(--warning);}" in out
+    assert "    l.push(['browser','This browser, for now'," in out
+    assert "      'Not a file \\u2014 clearing site data loses it']);" in out
+    assert "l.className='nf-opt'+(o[0]==='browser'?' sa-warn':'');" in out
+    assert ".nf-opt.sa-warn .sa-t{color:var(--warning);}" in out
     # the two that do keep a file are not marked ("Beside the notebooks": a
     # project is the file tree)
-    assert "      row('Beside the notebooks'" in out
+    assert "l.push(['project','Beside the notebooks'," in out
 
 
 def test_ctrl_p_prints_the_deck_not_the_editor(out):

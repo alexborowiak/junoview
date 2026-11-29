@@ -347,6 +347,8 @@ def test_a_notebook_seen_from_a_notebook_and_from_the_editor(reader):
     # the one the editor is open over, where it was being read
     pg.evaluate("document.getElementById('pr-newstar').click()")
     time.sleep(2)
+    pg.keyboard.press("Enter")      # the question a new file asks: Create
+    time.sleep(0.3)
     for _ in range(2):
         pg.keyboard.press("Escape")
         time.sleep(0.3)

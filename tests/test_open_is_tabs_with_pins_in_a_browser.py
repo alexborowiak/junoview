@@ -184,12 +184,17 @@ def test_a_repository_address_that_is_not_one_says_so(page):
     assert _state(page)["open"]
 
 
-def test_new_presentation_is_the_template_dialog(page):
+def test_new_presentation_is_the_one_question(page):
     _pop(page)
     click(page, "#op-tab-pres")
     click(page, "#op-p-pres .op-acts .dbtn", 0, "New presentation")
-    page.wait_for_function("!document.getElementById('nt-dlg').hidden",
-                           timeout=15000)
+    # its name, what it starts as and where it is kept, in one question
+    page.wait_for_function(
+        "!document.getElementById('ask-dlg').hidden&&document"
+        ".getElementById('ask-t').textContent==='New presentation'",
+        timeout=15000)
+    assert page.evaluate("!!document.querySelector('#ask-dlg .tpl-card"
+                         "[data-tpl=blank][aria-pressed=true]')")
     assert not _state(page)["open"]
 
 

@@ -64,7 +64,7 @@ def page(site):
 def _new_logbook(pg):
     pg.evaluate("document.getElementById('pr-newlog').click()")
     time.sleep(2)
-    pg.keyboard.press("Escape")      # where to save: asked again later
+    pg.keyboard.press("Enter")       # the question a new file asks: Create
     time.sleep(0.3)
     pg.keyboard.press("Escape")
     time.sleep(0.3)

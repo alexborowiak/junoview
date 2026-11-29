@@ -124,19 +124,16 @@ def _home_presentations(pg):
 
 
 def _keep_in_this_browser(pg):
-    """The first new deck asks where it lives: this browser, for now."""
-    try:
-        pg.wait_for_selector(".save-ask .sa-warn", timeout=3000)
-    except Exception:       # noqa: BLE001 -- asked once, maybe not now
-        return
-    pg.click(".save-ask .sa-warn")
+    """Where a new file lives is part of the one question it asks (this
+    browser, for now, as it opens), so there is nothing more to answer."""
+    assert pg.evaluate("document.getElementById('ask-dlg').hidden")
     pg.wait_for_timeout(300)
 
 
 def _name_it(pg):
     """A new file asks its name: the one offered is taken."""
     pg.wait_for_function("""()=>!document.getElementById('ask-dlg').hidden
-      &&document.getElementById('ask-t').textContent==='Name this file'""",
+      &&document.getElementById('ask-t').textContent==='New presentation'""",
                          timeout=5000)
     pg.keyboard.press("Enter")
     pg.wait_for_function("document.getElementById('ask-dlg').hidden",
@@ -147,12 +144,9 @@ def _name_it(pg):
 def test_a_blank_decks_first_save_adds_no_undo_step(chromium, site):
     ctx, pg, errs = _page(chromium, site)
     try:
-        # Home > Presentations > New > Blank
+        # Home > Presentations > New, which starts as Blank
         _home_presentations(pg)
         pg.click("#welcome-new")
-        pg.wait_for_selector("#nt-blank", state="visible")
-        pg.wait_for_timeout(300)
-        pg.click("#nt-blank")
         pg.wait_for_timeout(600)
         _name_it(pg)
         _keep_in_this_browser(pg)

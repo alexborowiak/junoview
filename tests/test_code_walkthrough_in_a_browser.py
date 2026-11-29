@@ -543,6 +543,8 @@ def test_a_board_and_a_document_have_no_doors(open_deck):
     for door in ("pr-newstar", "pr-newlog"):
         pg.evaluate("d=>document.getElementById(d).click()", door)
         pg.wait_for_timeout(1800)
+        pg.keyboard.press("Enter")      # the question a new file asks: Create
+        pg.wait_for_timeout(250)
         for _ in range(3):
             pg.keyboard.press("Escape")
             pg.wait_for_timeout(250)

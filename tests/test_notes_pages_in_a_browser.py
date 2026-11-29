@@ -156,6 +156,8 @@ def test_a_notes_page_is_written_on_and_kept(pg):
     assert doors == ["welcome-newnotes", "welcome-keep", "welcome-import"]
     click(pg, "#welcome-newnotes")
     time.sleep(1.6)
+    pg.keyboard.press("Enter")      # the question a new file asks: Create
+    time.sleep(.3)
     for _ in range(2):
         pg.keyboard.press("Escape")
         time.sleep(.3)

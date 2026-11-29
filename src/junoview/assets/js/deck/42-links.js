@@ -638,7 +638,13 @@
     var b=$('#fmt-cmp-link'),w=$('#fmt-cmp-linkwrap'),
       c=$('#fmt-cmp-link-caret');
     if(!b) return;
-    [w,b,c].forEach(function(x){if(x&&x.hidden) x.hidden=false;});
+    /* With nothing selected Link is there only while a pick is under way
+       (pressed, and a press stops the pick): the Object tab is not kept in
+       the strip by a button waiting for a selection. */
+    var bare=!lnkPickArm&&!cmpSelIdxs().length,was=b.hidden;
+    [w,b,c].forEach(function(x){if(x&&x.hidden!==bare) x.hidden=bare;});
+    /* (the tab comes and goes with it: a pick stopped by Esc) */
+    if(was!==bare&&typeof syncRibbonGroups==='function') syncRibbonGroups();
     b.classList.toggle('on',!!lnkPickArm);
     b.setAttribute('aria-pressed',lnkPickArm?'true':'false');
     b.title=lnkPickArm
@@ -647,7 +653,8 @@
           +'Press Link again, or Esc, to stop'
         :'Waiting: click the other object to link. Press Link again, '
           +'or Esc, to stop')
-      :'Link selected objects, or click here first and then click two objects';
+      :'Link the selected objects. With one selected, press Link and then '
+        +'click the object to link it to';
   }
   function lnkPickCancel(quiet){
     if(!lnkPickArm) return;
@@ -1040,7 +1047,7 @@
            &&e.target.classList.contains('lnk-hit'))) e.stopPropagation();
       });
     });
-    svg.addEventListener('click',function(e){e.stopPropagation();});
+    svg.addEventListener('click',lnkSvgClick);
     layer.appendChild(svg);
   }
   /* several objects behind one "Slide 2" label: each a click away */
@@ -1100,23 +1107,18 @@
     if(!x||!pres.slides[x.si]) return;
     cmpGoTo({si:x.si,idxs:[x.i]});
   }
-  /* a press on the lines: in snip mode a cut, else a click on a line
-     opens what that line is */
+  /* A press on the lines. Snipping, it starts a cut. Otherwise a press on
+     a line is only kept from the slide, which would take it for a press on
+     what is under the line; the click that follows opens what the line is
+     (lnkSvgClick). */
   function lnkSvgDown(layer,svg,e,g0){
     var onHit=!!(e.target&&e.target.classList
       &&e.target.classList.contains('lnk-hit'));
     if(!lnkSnipOn&&!onHit) return;
     if(e.button!==0) return;
     e.preventDefault();e.stopPropagation();
+    if(!lnkSnipOn) return;
     var g=g0||(onHit?e.target.parentNode:null);
-    if(!lnkSnipOn){
-      if(g&&g.__lnk){
-        if(g.__lnk.list&&g.__lnk.list.length>1)
-          lnkStubMenu(g.__lnk.list,e.clientX,e.clientY);
-        else lnkLineMenu(g.__lnk,e.clientX,e.clientY);
-      }
-      return;
-    }
     var sr=svg.getBoundingClientRect(),
       sx=svg.viewBox.baseVal.width/(sr.width||1),
       sy=svg.viewBox.baseVal.height/(sr.height||1);
@@ -1142,6 +1144,19 @@
     }
     document.addEventListener('mousemove',mm,true);
     document.addEventListener('mouseup',mu,true);
+  }
+  /* A click on a line opens what that line is. On the click, not the
+     press: a menu the press had opened would be open already when its own
+     click is weighed (45-images pressBoot), and be closed as one the click
+     was outside of. */
+  function lnkSvgClick(e){
+    e.stopPropagation();
+    var t=e.target,
+      g=t&&t.classList&&t.classList.contains('lnk-hit')?t.parentNode:null;
+    if(lnkSnipOn||!g||!g.__lnk) return;
+    if(g.__lnk.list&&g.__lnk.list.length>1)
+      lnkStubMenu(g.__lnk.list,e.clientX,e.clientY);
+    else lnkLineMenu(g.__lnk,e.clientX,e.clientY);
   }
   /* do two segments cross? */
   function lnkCross(ax,ay,bx,by,cx,cy,dx,dy){

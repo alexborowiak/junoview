@@ -153,7 +153,10 @@
          the stage, so the page must be fitted again. */
       applyZoom();
     }
+    var had=deckEl.classList.contains('sheets-on');
     deckEl.classList.toggle('sheets-on',!off);
+    /* (the slides' own Contents door stands in for the bar's: 57e) */
+    if(had===off&&typeof pzDoorsSync==='function') pzDoorsSync();
     return off;
   }
   /* from the top of every strip build (renderFilm), both the rebuild and

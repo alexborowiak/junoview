@@ -1,11 +1,11 @@
 """New presentation offers starting decks as well as blank.
 
-A small dialog, never a screen of its own: Blank is the default action
-(Enter), and four decks (a conference talk, a lab meeting, a thesis defence
-and an A0 poster) are drawn from the decks they make. A starting deck is
-data: each slide names a layout from the catalogue and what goes in its
-text slots, with real words for a section's own name and placeholder
-prompts for what you will write.
+The one question a new presentation asks has what it starts as under its
+name: Blank is marked (and Enter keeps it), and four decks (a conference
+talk, a lab meeting, a thesis defence and an A0 poster) are drawn from the
+decks they make. A starting deck is data: each slide names a layout from
+the catalogue and what goes in its text slots, with real words for a
+section's own name and placeholder prompts for what you will write.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine
+from helpers_js import js_engine, lift_fn
 from junoview import assets
 
 
@@ -85,18 +85,21 @@ def test_sections_start_in_order_and_on_a_slide():
             assert starts[0] == 0, t["id"]   # no slide left outside
 
 
-def test_new_presentation_asks_and_blank_is_the_verb(out):
+def test_new_presentation_asks_one_question_and_starts_blank(out):
     html = assets.deck_html()
-    assert '<div class="aa-dlg" id="nt-dlg" hidden role="dialog"' in html
-    assert ('<button class="dbtn primary" id="nt-blank"\n'
-            '        title="An empty presentation (Enter)">'
-            'Blank</button>') in html
+    # no picker before the question: the question holds what it starts as
+    assert 'id="nt-dlg"' not in html and 'id="nt-blank"' not in html
     js = assets.deck_js()
-    # the shared Esc / Enter keys know the dialog
-    assert "+'#nt-dlg," in js and "#chart-data';" in js
-    # every door that made a blank deck now asks first
-    assert "  function newPresentation(){\n    var dlg=$('#nt-dlg')" in js
+    assert "#nt-dlg" not in js
+    assert "  function newPresentation(){newBlankPresentation();}" in js
     assert "  function newBlankPresentation(){" in js
+    ask = js[js.index("  function askNewFileName(tpl){"):]
+    ask = ask[:ask.index("\n  }\n") + 4]
+    # its name, what it starts as and, until answered once, where it is kept
+    assert "askText({title:NEW_SAYS[kind]||'New file',label:'Name'," in ask
+    assert "if(strip) strip(h);" in ask and "if(asks) where=nfWhere(h);" in ask
+    assert "if(where&&v!=null) saveWhereTake(where());" in ask
+    assert "deck:'New presentation',poster:'New poster'," in js
 
 
 def test_a_template_is_made_by_the_layouts_new_slide_uses():
@@ -114,13 +117,84 @@ def test_a_template_is_made_by_the_layouts_new_slide_uses():
     assert "} finally {pres=keep;}" in build
 
 
+def test_the_kinds_of_talk_are_told_apart():
+    data = _data()
+    if data is None:
+        pytest.skip("no JS engine")
+    themes = {t["id"]: t.get("theme") for t in data["templates"]}
+    # a conference talk on the page a blank presentation has; a lab meeting
+    # and a thesis defence each in a colour theme of their own
+    assert themes == {"talk": None, "lab": "paper", "defence": "business",
+                      "poster": None}
+    js = assets.deck_js()
+    for th in ("paper", "business"):
+        assert f"{{id:'{th}',label:" in js       # a theme the editor has
+    build = js[js.index("  function tplBuild(t){"):]
+    build = build[:build.index("\n  }\n") + 4]
+    # worn before the first slide is made, so every box is made in it
+    assert (build.index("if(t.theme) tplWear(t.theme);")
+            < build.index("d.slides.push(tplSlide(spec));"))
+    # on a card a prompt's words are the sample of its slide
+    sheet = js[js.index("  function ntSheet(d){"):]
+    sheet = sheet[:sheet.index("\n  }\n") + 4]
+    assert ("(show.annots||[]).forEach(function(a){if(a&&a.ph) delete a.ph;});"
+            in sheet)
+    assert "try{m=miniDiagram(show);}" in sheet
+
+
+def test_a_template_wears_its_theme_as_data():
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    js = assets.deck_js()
+    src = (
+        "var pres={slides:[]};"
+        "function deep(o){return JSON.parse(JSON.stringify(o));}"
+        "var STYLE_DEFAULTS={h1:{label:'Heading 1'},body:{label:'Body'}};"
+        "function deckStyles(){if(!pres.styles) pres.styles={};"
+        "return pres.styles;}"
+        "var TH={id:'paper',tokens:{c:{page:'#fbfaf6',ink:'#2b2b2b'}},"
+        "styles:{h1:{color:'@heading',bg:'none',bdc:'none'},"
+        "body:{color:'@ink',bg:'@surface'}}};"
+        "function colourThemeById(id){return id==='paper'?TH:null;}\n"
+        + lift_fn(js, "tplWear") + "\n"
+        "tplWear('no such theme');var a=JSON.stringify(pres);"
+        "pres.styles={body:{label:'Mine',size:4}};"
+        "tplWear('paper');TH.tokens.c.page='changed since';"
+        "console.log(JSON.stringify({a:a,p:pres}));\n")
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "t.js"
+        f.write_text(src, encoding="utf-8", newline="\n")
+        r = subprocess.run(cmd + [str(f)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=60)
+    assert r.returncode == 0, r.stderr[:2000]
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    assert got["a"] == '{"slides":[]}'              # no theme: nothing
+    p = got["p"]
+    # the theme's palette, a copy of it
+    assert p["tokens"] == {"c": {"page": "#fbfaf6", "ink": "#2b2b2b"}}
+    # its colours on the styles, by reference, over what a style had
+    assert p["styles"]["h1"] == {"label": "Heading 1", "color": "@heading",
+                                 "bg": "none", "bdc": "none"}
+    assert p["styles"]["body"] == {"label": "Mine", "size": 4,
+                                   "color": "@ink", "bg": "@surface"}
+
+
 def test_the_poster_prompt_fits_its_box():
     js = assets.deck_js()
     assert "text:'Your finding, in one line',size:3.1,b:1," in js
     assert "Poster title — the finding in one line" not in js
 
 
-def test_the_chooser_is_a_dialog_not_a_screen():
+def test_the_cards_are_one_row_of_the_question():
     css = assets.deck_css()
-    assert ".aa-box.nt-box{width:min(980px,94vw);}" in css
-    assert "grid-template-columns:repeat(auto-fill,minmax(176px,1fr));" in css
+    # Blank, the three talks and the poster side by side at a laptop's width
+    assert (".ask-dlg.ask-wide.ask-cards .aa-box.ask-box{"
+            "width:min(940px,94vw);}") in css
+    # the strip that draws the cards says so; the question forgets it
+    js = assets.deck_js()
+    assert "if(askDlg) askDlg.classList.add('ask-cards');" in js
+    assert "dlg.classList.remove('ask-cards');" in js
+    assert (".tpl-grid{grid-template-columns:repeat(auto-fill,"
+            "minmax(150px,1fr));}") in css

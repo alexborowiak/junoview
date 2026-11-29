@@ -63,9 +63,8 @@ def pg(site):
 def _new(pg, door):
     pg.evaluate(f"document.getElementById('{door}').click()")
     time.sleep(2)
-    for _ in range(2):              # its name and where it is kept: later
-        pg.keyboard.press("Escape")
-        time.sleep(0.3)
+    pg.keyboard.press("Enter")      # the question a new file asks: Create
+    time.sleep(0.6)
 
 
 def _click(pg, sel, text=None):

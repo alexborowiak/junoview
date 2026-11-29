@@ -1090,18 +1090,25 @@
      steps of 1 from 5 to 50, 0.5 from 2 to 5, 0.2 below 2, and 2 above
      50. A size typed between two steps goes to the nearer step, and a
      boundary takes the step on the side being moved to: 5 goes up to 6
-     and down to 4.5. Sizes are read to a tenth first, or a size stored a
-     rounding under 12 would go up to 12 and a press would change
+     and down to 4.5. Sizes are read as the size box shows them first
+     (ptShow), or a size stored a rounding under 12, or 37.8 shown as 38,
+     would go up to the size already on show and a press would change
      nothing. */
   function ptStep(pt,dir){
-    var at=Math.round(pt*10)/10;
+    var at=ptShow(pt);
     var s=dir>0?(at<2?0.2:at<5?0.5:at<50?1:2)
       :(at<=2?0.2:at<=5?0.5:at<=50?1:2);
     var n=dir>0?Math.floor(at/s+1e-6)+1:Math.ceil(at/s-1e-6)-1;
     return Math.round(Math.max(0.2,n*s)*10)/10;
   }
-  /* what a size box shows: to a tenth, as the steps are */
-  function ptShow(pt){return Math.round(pt*10)/10;}
+  /* What a size box shows: whole and half points, as sizes are given, and
+     tenths under 5 pt, where the steps are. A size is kept as a share of
+     the page's height, which is rarely either: a theme's 7% of a slide is
+     37.8 pt, and reads 38. */
+  function ptShow(pt){
+    var t=Math.round(pt*10)/10;
+    return t<5?t:Math.round(pt*2)/2;
+  }
   function ptLabel(pt){return String(pt).replace(/\.?0+$/,'')+' pt';}
   function weightIcon(pt){
     var s=svgBox('ln-prev','0 0 110 16',110,16);

@@ -393,6 +393,8 @@
     deckEl.classList.toggle('kind-starboard',k==='starboard');
     deckEl.classList.toggle('kind-notes',k==='notes');
     deckEl.setAttribute('data-kind',k||'deck');
+    /* (a kind with no side tabs has Home's Layers tile) */
+    if(typeof homeShowSync==='function') homeShowSync();
     kindStrip(k==='starboard'||k==='notes');
     kindTabs();
     kindSays();
@@ -433,14 +435,87 @@
     while(savedByName(name)||loadDraft(name)){n2++;name=stem+'-'+n2;}
     return name;
   }
+  /* The one question a new file asks, over the file itself: its name,
+     what it starts as (and in which brand kit: a new logbook's, 57n; any
+     other file's, 57g2 tplMore) and, until it has been answered once,
+     where files are kept (nfWhere). Create keeps all three. Cancel makes
+     no file: the one behind the question, which nobody has touched and
+     nothing holds, goes, and what was on screen before it comes back
+     (newFileDrop). A file already kept (one made in a project) stays as
+     it stands. */
+  var NEW_SAYS={deck:'New presentation',poster:'New poster',
+    logbook:'New logbook',starboard:'New starboard',notes:'New notes page'};
+  function newKindOf(){
+    var k=presKind(pres);
+    return k||(typeof tplKindOf==='function'?tplKindOf(pres):'deck');
+  }
+  /* Where the file is kept, as choices under the question. The one marked
+     to begin with asks nothing more of someone who only wants to start:
+     beside the notebooks where there are notebooks, else this browser,
+     which says it is for now. Returns what reads the choice made. */
+  function nfWhere(host){
+    var opts=saveWhereOpts(),lab=document.createElement('div');
+    lab.className='ask-lab nf-where-lab';lab.textContent='Keep it in';
+    host.appendChild(lab);
+    var g=document.createElement('div');g.className='nf-where';
+    g.setAttribute('role','radiogroup');
+    g.setAttribute('aria-label','Where this file is kept');
+    var first=opts[0][0]==='project'?'project':'browser';
+    opts.forEach(function(o){
+      var l=document.createElement('label');
+      l.className='nf-opt'+(o[0]==='browser'?' sa-warn':'');
+      var r=document.createElement('input');
+      r.type='radio';r.name='nf-where';r.value=o[0];r.checked=o[0]===first;
+      var t=document.createElement('span');t.className='sa-t';
+      t.textContent=o[1];
+      var n=document.createElement('span');n.className='sa-n';
+      n.textContent=o[2];
+      l.appendChild(r);l.appendChild(t);l.appendChild(n);
+      g.appendChild(l);
+    });
+    host.appendChild(g);
+    return function(){
+      var on=g.querySelector('input:checked');
+      return on?on.value:first;
+    };
+  }
+  /* A new file that is not made after all. Its tab, and its place among
+     the recent ones, are all there is of it; the presentation that was on
+     screen before it (60 deckLeaving notes it) is shown again, or the
+     editor is left as its own close leaves it. */
+  function newFileDrop(name,back){
+    if(back&&back!==name&&presFacts(back)) choosePresentation(back);
+    else closeDeck();
+    forgetRememberedPresentation(name);
+    renderPresTabs();
+  }
   function askNewFileName(tpl){
     var old=pres&&pres.name;
     if(!old) return;
-    askText({title:'Name this file',value:old,ok:'Continue',
-      /* and what a new logbook starts as */
-      more:isLogbook()?(tpl?function(h){lbTplStrip(h,!deckFresh());}:null)
-        :typeof tplMore==='function'?tplMore():null},
-      function(v){
+    var back=deckLeft;
+    /* what a new logbook starts as, or another file */
+    var strip=isLogbook()?(tpl?function(h){lbTplStrip(h,!deckFresh());}:null)
+      :typeof tplMore==='function'?tplMore():null;
+    var where=null,asks=typeof saveWhereAsks==='function'&&saveWhereAsks();
+    /* behind the question's "?": what a template is, and what each place
+       to keep a file means */
+    var kind=newKindOf(),help=[];
+    if(strip&&(kind==='deck'||kind==='poster'))
+      help.push('Start blank, or from a template laid out the way that kind '
+        +'of talk runs.\n\nThe faint words on a template are prompts. They '
+        +'never show when you present or export, and they go as soon as '
+        +'you type.');
+    if(asks) help.push('Keep it in: where this file, and the files made '
+      +'after it, are saved.\n\n'+saveWhereHelp());
+    askText({title:NEW_SAYS[kind]||'New file',label:'Name',value:old,
+      ok:'Create',help:help.join('\n\n'),
+      more:(strip||asks)?function(h){
+        if(strip) strip(h);
+        if(asks) where=nfWhere(h);
+      }:null},
+      function(v,why){
+      /* cancelled (another question taking this one's place is no answer) */
+      if(v==null&&why!=='replaced'&&deckFresh()){newFileDrop(old,back);return;}
       var name=v&&String(v).trim();
       if(name&&name!==old){
         if(savedByName(name)||loadDraft(name)){
@@ -457,7 +532,8 @@
           status();renderPresTabs();renderPresRow();renderFilm();
         } else renamePresByName(old,name);
       }
-      if(typeof askWhereToSave==='function') askWhereToSave();
+      /* (v null: a kept file's question cancelled, and nothing chosen) */
+      if(where&&v!=null) saveWhereTake(where());
       if(isLogbook()) lbCaretStart();
     });
   }

@@ -54,7 +54,7 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     assert "this logbook" in got["swatch"] and "deck" not in got["swatch"]
     # a presentation: its own words, as they were written
     pg.evaluate("SemApp.deckNew()")
-    pg.wait_for_function("!document.getElementById('nt-dlg').hidden")
+    pg.wait_for_function("!document.getElementById('ask-dlg').hidden")
     time.sleep(0.4)
     pg.keyboard.press("Enter")
     time.sleep(2.0)
@@ -78,7 +78,7 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     # logbook again says the logbook's words, not the notes page's
     pg.evaluate("document.getElementById('pr-newnotes').click()")
     time.sleep(2)
-    pg.keyboard.press("Escape")
+    pg.keyboard.press("Enter")       # the question a new file asks: Create
     time.sleep(0.4)
     pg.keyboard.press("Escape")
     time.sleep(0.4)

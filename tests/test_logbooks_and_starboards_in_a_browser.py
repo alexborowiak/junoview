@@ -101,10 +101,8 @@ def _new(pg, door):
     """A new one through the hidden button every New menu presses."""
     pg.evaluate(f"document.getElementById('{door}').click()")
     time.sleep(2)
-    pg.keyboard.press("Escape")      # where to save: asked again later
-    time.sleep(0.3)
-    pg.keyboard.press("Escape")
-    time.sleep(0.3)
+    pg.keyboard.press("Enter")       # the question a new file asks: Create
+    time.sleep(0.6)
 
 
 def _into_text(pg):
@@ -440,10 +438,7 @@ def test_a_talk_goes_in_a_folder_with_a_logbook_and_a_starboard(page):
     pg, ctx, _ = page
     pg.evaluate("SemApp.deckNew()")
     time.sleep(1.5)
-    if pg.evaluate("!!document.querySelector('#nt-dlg:not([hidden])')"):
-        pg.keyboard.press("Enter")
-        time.sleep(1)
-    pg.keyboard.press("Escape")
+    pg.keyboard.press("Enter")       # the question a new file asks: Create
     talk = pg.evaluate("SemApp.deckState().name")
     # a new file is made with + Add under the slide
     _click(pg, "#sht-add")

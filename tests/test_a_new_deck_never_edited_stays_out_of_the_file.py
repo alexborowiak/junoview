@@ -31,7 +31,7 @@ FNS = ("allSaved", "savedByName", "deckFresh", "mergedPresentations",
        "deckGenSig", "stillSaved", "projectSaved", "saveToProject",
        "markDirty", "deckChanged", "deckMadeNew", "openDeck", "histCapture",
        "histText", "ensureSids", "deckLeaving", "newBlankPresentation",
-       "newPresentationFrom", "newPoster", "newCustomView", "cpsLeaving",
+       "newPoster", "newCustomView", "cpsLeaving",
        "cpsColStored", "cpsColItemsSig", "cpsColPaid", "cpsColSoon",
        "cpsColIdle", "cpsColCopiesSoon", "cpsColWrite", "cpsColsInto",
        "cpsColsSaved", "cpsDeckSig", "consolidateSliced")
@@ -57,7 +57,9 @@ def test_naming_a_fresh_file_does_not_save_it():
     function renderPresRow(){}
     function renderFilm(){}
     function isLogbook(){return false;}
-    function askWhereToSave(){}
+    var deckLeft='';
+    function newKindOf(){return 'deck';}
+    var NEW_SAYS={deck:'New presentation'};
     """ + fn + """
     askNewFileName();
     console.log(JSON.stringify({name:pres.name,writes:writes}));
@@ -120,7 +122,6 @@ function deckEdited(){return !!(pres&&editedDecks[pres.name]);}
 function deckMetaSet(n,p){meta[n]=Object.assign(meta[n]||{},p);}
 function emptySlide(){return {layout:'blank',annots:[]};}
 function openCustomView(){}
-function tplBuild(t){return {name:'',slides:[emptySlide(),emptySlide()]};}
 setTimeout=function(f,ms){T.push({f:f,ms:ms});return T.length;};
 clearTimeout=function(){};
 var requestIdleCallback=function(f){I.push(f);};
@@ -196,9 +197,6 @@ function reset(){
     listed(),('presentation' in DR)];
 
   /* 3. the other New doors */
-  reset();newPresentationFrom({stem:'talk'});
-  await saveToProject(true,true);
-  r.tpl=[pres.name,source,names(calls[0]),saveStamp];
   reset();newPoster();
   await saveToProject(true,true);
   r.poster=[pres.name,source,names(calls[0]),saveStamp];
@@ -310,7 +308,6 @@ def test_its_first_edit_saves_it(got):
 
 
 def test_every_new_door_waits_for_an_edit(got):
-    assert got["tpl"] == ["talk-2", "auto", ["talk"], None]
     assert got["poster"] == ["poster", "auto", ["talk"], None]
     assert got["view"] == ["custom view", "auto", ["talk"], None]
 

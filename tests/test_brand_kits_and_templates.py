@@ -174,10 +174,11 @@ def test_the_parts_and_the_doors():
     assert 'id="dsg-kit"' in html
     assert 'id="mi-lbtpl" data-kinds="deck starboard logbook"' in html
     # the naming questions: a new one's, and a project's
-    assert ":typeof tplMore==='function'?tplMore():null}," in js
+    assert ":typeof tplMore==='function'?tplMore():null;" in js
     assert ":tplMore()&&function(h){tplStrip(h,true);});" in js
-    # yours in the New presentation dialog
-    assert "tplDialogCards(grid,newPresentation);" in js
+    # yours among what a new file starts as, a poster's for a presentation
+    assert "tplList(kind).concat(also?tplList(also):[])];" in lift_fn(
+        js, "tplOffers")
     # a step of undo, and read when a deck comes on screen
     assert "kit:pres.kit||null," in js
     assert "if(d.kit) pres.kit=d.kit; else delete pres.kit;" in js

@@ -2,6 +2,91 @@
 
 ## Unreleased
 
+### The notebook page uses its room
+
+- The outline is down the left as a notebook opens, where the window is
+  wide enough for it beside the page (1200 px), and follows the window
+  as it is made wider or narrower. Shown or put away with View >
+  Outline, it stays as chosen. It was put away until asked for, with a
+  blank quarter of the window down each side.
+- A code cell that drew and printed nothing is one line while its code
+  is folded: its title, with Show code at the end of the row. It was a
+  card of two rows. The button stays where it is when the code is open.
+
+### The editor says a thing once
+
+- Layers and Speaker notes each have a tab down the edge of the slide.
+  Home's tiles for them are there only where that tab is not on screen:
+  the side tabs put away in View, or that one tab closed.
+- Contents is the first door of the bar under the slide. The Contents
+  over the thumbnails is there only while that bar is put away.
+- Delete (a slide) and Remove all (the animations) were red at rest,
+  the loudest buttons on their rows. They are as quiet as the buttons
+  beside them until pointed at.
+- A slide with nothing on it says how to begin, in the editor only:
+  "Paste a picture here, or add a box from Objects or Text".
+- A row of a list of presentations said "just now" for a file only
+  looked at. It says "opened just now", or "edited 2 h ago".
+
+### Small things of the notebook page and Home
+
+- The outline listed each section twice: its heading, then the note
+  that is that heading. The note has no row of its own (unless it is
+  pinned, marked or hidden), as it has no title on the page.
+- An xarray repr was a white box on a dark page. It wears the page's
+  colours.
+- The pin and the x on a Home row were a third as strong as the line
+  under the row's name, and could hardly be seen. They are that line's
+  colour, and the ink when pointed at.
+- "A newer Junoview is available" stood on the links across the top of
+  Home. It stands under them, and under a file's own bars, in the
+  page's colours.
+- A presentation's row on Home wears its first slide, small, where its
+  icon was, so the right one of many is found by how it looks. A
+  logbook, a board, a notes page and a project keep their icons.
+
+### Small things of the editor
+
+- Under a thumbnail a slide was named by its first figure's title though
+  it had a heading. Its heading names it, as in Headings.
+- A message ("Kept in this browser, not in a file") stood on the bar
+  under the slide, over + Add. Messages stand over the bar.
+- A size box showed 37.9: a size is kept as a share of the page. It
+  shows whole and half points (tenths under 5 pt), and A- and A+ step
+  from the size on show.
+- The Object tab is in the strip while something is selected. With
+  nothing selected it held one button, Link. Link is there with a
+  selection and stays, pressed, while it waits for the object to link
+  to: select one object, press Link, click the other.
+- File has Save, first under "this presentation". It presses the Save
+  button, so it saves wherever the file is kept.
+- From notebook (Objects) and a flip book's + Figures were greyed with
+  no notebook open. A press says a notebook is needed and opens the way
+  to one.
+- A click on a link line opens the line's menu again: what it links,
+  Reverse direction and Snip. The click that opened it also shut it.
+
+### A new file asks one question
+
+- New presentation asked three times: a picker of templates, then "Name
+  this file" with the same templates under it, then "Save where?". It is
+  one question now, over the new file: its name, what it starts as
+  (Blank, a conference talk, a lab meeting, a thesis defence, a poster or
+  a template of yours, each with how many slides it is and a line on
+  what it is for) and, until that has been answered once, where files
+  are kept. Pressing a card makes the file behind the question that
+  template. Cancel makes no file: its tab goes, and the presentation that
+  was on screen comes back.
+- A poster is among what a new presentation starts as; it was in the
+  picker and missing under the name.
+- The three kinds of talk looked the same where they are offered: four
+  dark pages each. A lab meeting is made in the Paper colour theme and a
+  thesis defence in Business (a conference talk keeps the page a blank
+  presentation has), and each card draws its slides' prompts as sample
+  words.
+- A new poster, starboard, logbook and notes page ask the same question,
+  under their own names.
+
 ### A note's buttons along its foot
 
 - The Note options menu under an open note is gone: sixteen rows in a

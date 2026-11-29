@@ -154,7 +154,7 @@
   window.SemAskYes=askYes;
   window.SemAskTell=askTell;
   initShellRegistry();        /* every notebook the page carries */
-  nbDoorsSync();              /* the notebook buttons, greyed without one */
+  nbDoorsBoot();              /* the notebook buttons, with no notebook open */
   winSeedBoot();              /* a window opened for one file: its own tabs */
   initFirstPresentation();    /* the presentation the page opens with */
   /* app.js paints the welcome before this file loads; redraw it now the

@@ -307,7 +307,8 @@ var bar={hidden:false},zooms=0,OFF=true;
 function $(s){return s==='#deck-sheets'?bar:{};}
 function shtOff(){return OFF;}
 function applyZoom(){zooms++;}
-var deckEl={classList:{toggle:function(){}}};
+var deckEl={classList:{toggle:function(){},
+  contains:function(){return false;}}};
 shtRender();var first=zooms;shtRender();var again=zooms;
 console.log(JSON.stringify({first:first,again:again,hidden:bar.hidden}));""")
     assert got == {"first": 1, "again": 1, "hidden": True}
@@ -324,7 +325,8 @@ var bar={hidden:true},zooms=0,OFF=false,on=null;
 function $(s){return s==='#deck-sheets'?bar:null;}
 function shtOff(){return OFF;}
 function applyZoom(){zooms++;}
-var deckEl={classList:{toggle:function(c,v){if(c==='sheets-on') on=v;}}};
+var deckEl={classList:{toggle:function(c,v){if(c==='sheets-on') on=v;},
+  contains:function(c){return c==='sheets-on'&&!!on;}}};
 var r={up:shtShow(),zooms:zooms,hidden:bar.hidden,on:on};
 r.again=shtShow();r.zooms2=zooms;
 OFF=true;r.down=shtShow();r.zooms3=zooms;r.on2=on;

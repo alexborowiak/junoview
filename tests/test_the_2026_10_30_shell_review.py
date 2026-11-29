@@ -125,6 +125,30 @@ def test_the_refresh_record_counts_the_lost_and_the_route_falls_back():
     assert "docToast(napLostSays(n),null,null,9000);" in say
 
 
+@needs_js
+def test_a_presentation_opened_lets_a_waiting_notebooks_address_go():
+    """The address the page opened with names a notebook a refresh could
+    not bring back, and with no tab to put in front it goes on waiting. A
+    presentation opened meanwhile was closed a moment after the next
+    notebook arrived, the address applied at last."""
+    got = _run(("routeParse", "updateHash"), """
+var routeReady=true,pendingRoute='#/doc/sea_ice-2',said=[],deck=null,
+  atServers=false,atRefs=false,atHome=false,atGroup='',
+  APP={order:[],shells:{},active:'',deckState:function(){return deck;}};
+function setHash(h){said.push(h);}
+var out=[];
+// a notebook's own stamp leaves the address waiting
+updateHash();out.push(pendingRoute);
+// a presentation on screen lets a notebook's address go...
+deck={name:'talk',slide:1};updateHash();out.push(pendingRoute);
+// ...and never a presentation's own, which the draft store answers
+pendingRoute='#/pres/talk/s2';updateHash();out.push(pendingRoute,said);
+console.log(JSON.stringify(out));
+""")
+    assert got == ["#/doc/sea_ice-2", None, "#/pres/talk/s2",
+                   ["#/", "#/pres/talk/s2", "#/pres/talk/s2"]]
+
+
 # ---- Notebooks never shown are timed too ---------------------------------
 
 def test_every_tab_not_on_screen_is_timed_once_at_boot():

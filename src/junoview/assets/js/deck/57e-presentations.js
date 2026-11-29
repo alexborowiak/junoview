@@ -239,7 +239,10 @@
     var n=pzDoorsMany();
     var fc=pzEl('film-contents');
     if(fc){
-      var on=!!n&&pzCfg().thumbs&&!binderOn();
+      /* at the top of the slides while the bar under the slide, whose
+         first door is Contents too, is put away: never both on screen */
+      var on=!!n&&pzCfg().thumbs&&!binderOn()
+        &&!deckEl.classList.contains('sheets-on');
       if(fc.hidden!==!on) fc.hidden=!on;
       var fn=pzEl('film-contents-n'),w=n?String(n):'';
       if(fn&&fn.textContent!==w) fn.textContent=w;

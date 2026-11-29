@@ -43,11 +43,9 @@ def _pick(pg, tid):
 
 
 def _done(pg):
-    """named, and where to save it asked again later"""
+    """named and made; nothing more is asked"""
     pg.keyboard.press("Enter")
-    time.sleep(1)
-    pg.keyboard.press("Escape")
-    time.sleep(0.5)
+    time.sleep(1.5)
 
 
 def _html(pg):
@@ -267,7 +265,9 @@ def test_a_card_has_what_is_placed_on_the_page(page):
                                         "lb-template-card.png"))
     pg.keyboard.press("Escape")
     time.sleep(0.5)
-    # the new logbook behind is drawn as a page to write on
+    # Cancel makes no logbook: the one that was on screen is back, drawn
+    # as a page to write on
+    assert "Cruise report" in _html(pg)
     assert pg.evaluate("!!document.querySelector('.lb-body.lb-live .lb-tx')")
     assert not errors, errors
 

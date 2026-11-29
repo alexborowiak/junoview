@@ -346,6 +346,19 @@
     return kind==='starboard'?[]:DECK_TEMPLATES.filter(function(t){
       return (kind==='poster')===!!t.page;});
   }
+  /* What a new file of a kind is offered to start as, after Blank: [the
+     ones that come with Junoview, yours]. A new presentation is offered a
+     poster too, which is a presentation of one large page. */
+  function tplOffers(kind){
+    var also=kind==='deck'?'poster':'';
+    return [tplBuilt(kind).concat(also?tplBuilt(also):[]),
+      tplList(kind).concat(also?tplList(also):[])];
+  }
+  /* "7 slides", "1 page": what a card says beside its name */
+  function tplCount(t,d){
+    var n=d.slides.length,pg=t&&(t.page||t.kind==='poster');
+    return n+(pg?' page':' slide')+(n===1?'':'s');
+  }
   function tplMakes(t,kind){return t?tplBuild(t):tplBlank(kind);}
   /* The new file on screen, made from a template. It is a file nobody
      has changed yet (or one just made in a project): it becomes the
@@ -360,7 +373,8 @@
     Object.keys(pres).forEach(function(k){if(k!=='name') delete pres[k];});
     Object.keys(d).forEach(function(k){if(k!=='name') pres[k]=d[k];});
     pres.name=name;
-    cur=0;activePane=kind==='deck'?0:-1;selAnnot=null;selSet=[];
+    /* (a presentation made a poster has no pane to fill) */
+    cur=0;activePane=tplKindOf(pres)==='deck'?0:-1;selAnnot=null;selSet=[];
     deckZoom=0;
     histReset();
     source=src;
@@ -381,6 +395,9 @@
     var lab=document.createElement('div');lab.className='ask-lab lb-tpl-lab';
     lab.textContent='Start as';
     var grid=document.createElement('div');grid.className='nt-grid tpl-grid';
+    /* the question is as wide as the row of cards (deck.css .ask-cards) */
+    var askDlg=host.closest?host.closest('.ask-dlg'):null;
+    if(askDlg) askDlg.classList.add('ask-cards');
     grid.setAttribute('role','list');
     host.appendChild(lab);host.appendChild(grid);
     function kitOf(){
@@ -388,7 +405,8 @@
       return e?e.kit:null;
     }
     function find(id){
-      return id==='blank'?null:tplBuilt(kind).concat(tplList(kind))
+      var o=tplOffers(kind);
+      return id==='blank'?null:o[0].concat(o[1])
         .filter(function(t){return t.id===id;})[0]||null;}
     /* what a card makes, in the kit picked */
     function made(t){
@@ -414,9 +432,17 @@
       b.appendChild(t&&!t.own?ntSheet(d):tplPic(d,160,94));
       var nm=document.createElement('span');nm.className='nt-name';
       nm.textContent=t?t.label:'Blank';
+      /* how much it is, and in a line what it is for */
+      var cn=document.createElement('span');cn.className='nt-n';
+      cn.textContent=tplCount(t,d);
+      nm.appendChild(cn);
       b.appendChild(nm);
-      b.title=t?(t.blurb||('Saved '+(t.when||'')+(t.proj?' in this project':'')))
+      var say=t?(t.blurb||('Saved '+(t.when||'')+(t.proj?' in this project':'')))
         :'Nothing on it';
+      var bl=document.createElement('span');bl.className='nt-blurb';
+      bl.textContent=say;
+      b.appendChild(bl);
+      b.title=say;
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();
@@ -425,16 +451,20 @@
         $$('.tpl-card',grid).forEach(function(x){
           x.setAttribute('aria-pressed',String(x.dataset.tpl===now));});
         /* a name nobody has typed says what it is */
-        if(inp&&inp.value===auto&&!kitProj()&&t){
-          auto=kindFreeName(t.stem||t.label);inp.value=auto;}
+        if(inp&&inp.value===auto&&!kitProj()){
+          auto=kindFreeName(t?(t.stem||t.label)
+            :kind==='poster'?'poster':kind==='starboard'?'starboard'
+            :'presentation');
+          inp.value=auto;}
         again();
       });
       return b;
     }
     function draw(){
+      var o=tplOffers(kind);
       grid.textContent='';
-      [null].concat(tplBuilt(kind)).forEach(function(t){grid.appendChild(card(t));});
-      tplList(kind).forEach(function(t){
+      [null].concat(o[0]).forEach(function(t){grid.appendChild(card(t));});
+      o[1].forEach(function(t){
         var w=document.createElement('span');w.className='lb-tplown';
         w.appendChild(card(t));
         w.appendChild(tplTools(t,draw));
@@ -467,25 +497,6 @@
     if(isViewPres(pres)||presKind(pres)==='notes'||isLogbook()
        ||(typeof isColPres==='function'&&isColPres(pres))) return null;
     return function(h){tplStrip(h,!deckFresh());};
-  }
-  /* the dialog's cards for yours, after the four that come with Junoview */
-  function tplDialogCards(grid,again){
-    function add(){
-      ['deck','poster'].forEach(function(kind){
-        tplList(kind).forEach(function(t){
-          var w=document.createElement('span');w.className='lb-tplown';
-          w.appendChild(ntCard(t));
-          w.appendChild(tplTools(t,again));
-          grid.appendChild(w);
-        });
-      });
-    }
-    if(tplGot){add();return;}
-    tplLoad(function(){
-      var d=$('#nt-dlg');
-      if(d&&!d.hidden&&grid.isConnected&&tplList('deck').concat(
-        tplList('poster')).length) again();
-    });
   }
   /* a press on a project's kit or template file opens what it is */
   function projFileDoor(bn,key){

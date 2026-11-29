@@ -80,19 +80,20 @@ window.showDirectoryPicker=function(){
 """
 
 # one new blank deck, edited (a slide added), its name back. A new file
-# asks its name first ("Name this file"); where it is kept is asked once
-# that is answered. The name offered is taken, as Enter would.
+# asks one question ("New presentation"): its name, what it starts as and,
+# until that is answered once, where it is kept. The name offered is taken,
+# as Enter would; `answer` is which place is chosen there, or None to leave
+# the question unanswered (Cancel).
 _NEW = """async (answer) => {
   const W=ms=>new Promise(r=>setTimeout(r,ms));
-  await SemApp.deckLoad(); SemApp.deckNew(); await W(400);
-  document.getElementById('nt-blank').click(); await W(500);
+  await SemApp.deckLoad(); SemApp.deckNew(); await W(900);
   const d=document.getElementById('ask-dlg');
   if(d&&!d.hidden&&document.getElementById('ask-t').textContent
-     ==='Name this file'){
-    document.getElementById('ask-ok').click(); await W(700);}
-  if(answer!=null){
-    document.querySelectorAll('.save-ask .sa-opt')[answer].click();
-    await W(200);}
+     ==='New presentation'){
+    const w=d.querySelectorAll('.nf-where input');
+    if(answer!=null&&w[answer]) w[answer].checked=true;
+    document.getElementById(answer!=null||!w.length?'ask-ok':'ask-cancel')
+      .click(); await W(700);}
   const n=SemApp.deckState().name;
   document.getElementById('film-add').click(); await W(500);
   return n;}"""

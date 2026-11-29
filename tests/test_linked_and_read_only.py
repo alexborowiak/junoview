@@ -271,8 +271,13 @@ def test_contents_has_a_door_wherever_they_are_shown():
             in css.split(".film-contents{")[1].split("}")[0])
     out = assets.deck_js()
     doors = lift_fn(out, "pzDoorsSync")
-    # A project's files open from its prominent bottom project button.
-    assert "var on=!!n&&pzCfg().thumbs&&!binderOn();" in doors
+    # A project's files open from its prominent bottom project button; the
+    # door over the thumbnails stands in for the bar's while the bar is
+    # put away, so Contents is never on screen twice
+    assert ("var on=!!n&&pzCfg().thumbs&&!binderOn()\n"
+            "        &&!deckEl.classList.contains('sheets-on');") in doors
+    assert ("if(had===off&&typeof pzDoorsSync==='function') pzDoorsSync();"
+            in out)
     boot = lift_fn(out, "pzBoot")
     for d in ("sht-contents", "film-contents"):
         assert f"on('{d}',pzContents);" in boot, d

@@ -431,6 +431,8 @@ def test_a_board_whole_or_its_starting_view_and_a_logbooks_page(pg):
     # a new logbook: its page, on paper
     pg.evaluate("document.getElementById('mi-newlog').click()")
     pg.wait_for_timeout(1500)
+    pg.keyboard.press("Enter")      # the question a new file asks: Create
+    pg.wait_for_timeout(300)
     for _ in range(2):
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(300)

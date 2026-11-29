@@ -77,7 +77,7 @@ def test_there_are_static_help_buttons_in_every_template_that_needs_one():
     # the panes, overlays and dialogs that hold their help in markup
     assert names.count("html/page.html") >= 1
     assert names.count("html/shell.html") == 1
-    assert names.count("html/deck.html") >= 11
+    assert names.count("html/deck.html") >= 10
 
 
 def test_no_help_button_sits_in_a_measured_row():

@@ -1,7 +1,9 @@
 # ruff: noqa: F811
 """A- and A+ step in round points: increments of 1 in the range 5-50,
 0.5 between 2 and 5, 0.2 below 2, and 2 above 50. In the small pop-up text
-adjuster, A+ and A- are in the same order as on the ribbon.
+adjuster, A+ and A- are in the same order as on the ribbon. A size box
+shows whole and half points (tenths under 5 pt), and a step is taken from
+the size on show.
 
 The steps are run, lifted out of the deck as it ships; the buttons are
 driven in Chromium when ``JUNOVIEW_BROWSER_TESTS=1`` is set.
@@ -38,7 +40,8 @@ def _run(script: str):
     src = assets.deck_js()
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
-        p.write_text(lift_fn(src, "ptStep") + "\n" + script, encoding="utf-8")
+        p.write_text(lift_fn(src, "ptShow") + "\n" + lift_fn(src, "ptStep")
+                     + "\n" + script, encoding="utf-8")
         r = subprocess.run(cmd + [str(p)], capture_output=True, text=True,
                            encoding="utf-8", env=env, timeout=60)
     assert r.returncode == 0, r.stderr[:2000]
@@ -87,6 +90,21 @@ def test_a_stored_size_a_rounding_under_a_step_still_moves():
     # 12 stored as a percent of the page comes back as 11.9999999
     assert _walk(11.9999999, 1, 1) == [13]
     assert _walk(12.0000001, -1, 1) == [11]
+
+
+def test_a_size_box_shows_whole_and_half_points():
+    # a size is kept as a share of the page: 7% of a slide is 37.8 pt
+    got = _run("console.log(JSON.stringify([37.8,37.9,14.04,10.5,10.26,"
+               "11.9999999,5,4.97,4.5,4.26,0.2].map(ptShow)));")
+    assert got == [38, 38, 14, 10.5, 10.5, 12, 5, 5, 4.5, 4.3, 0.2]
+
+
+def test_a_step_is_taken_from_the_size_on_show():
+    # 37.8 reads 38: up is 39 and down is 37, never the 38 already on show
+    assert _walk(37.8, 1, 2) == [39, 40]
+    assert _walk(37.8, -1, 2) == [37, 36]
+    assert _walk(10.5, 1, 1) == [11]
+    assert _walk(10.5, -1, 1) == [10]
 
 
 def test_every_a_plus_and_a_minus_takes_the_same_steps():

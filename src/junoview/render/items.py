@@ -358,7 +358,7 @@ def render_nav(doc: Document) -> str:
                 parts.append(
                     f'<div class="navsub">{html.escape(it.subsection)}</div>')
                 last_sub = it.subsection
-            parts.append(render_navitem(it))
+            parts.append(render_navitem(it, s.title))
         parts.append('</div>')
     parts.append('</nav>')
     # the outline repeats every section and cell title: marked as a whole
@@ -371,12 +371,20 @@ def render_nav(doc: Document) -> str:
     return nav
 
 
-def render_navitem(it: Item) -> str:
-    """One card's row in the outline (render_nav; a note added in place)."""
+def render_navitem(it: Item, sec_title: str = "") -> str:
+    """One card's row in the outline (render_nav; a note added in place).
+
+    A note titled by the heading it stands under is marked (`navitem-dup`):
+    the heading's row above it already says it, as the page's card does
+    (`note-dup`, render_item), so the outline does not list it twice.
+    """
     dot = _kind_class(it.kind)
     if (it.kind not in ("figure", "diagnostic")
             and it.code_kinds != ["code"]):
         dot += f" ckmain-{it.code_kind}"
+    if (it.is_note and sec_title
+            and it.title.strip() == sec_title.strip()):
+        dot += " navitem-dup"
     return (
         f'<a class="navitem {dot}" href="#card-{it.item_id}" '
         f'data-item="{it.item_id}">'

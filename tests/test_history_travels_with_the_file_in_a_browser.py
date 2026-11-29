@@ -43,11 +43,13 @@ def _checkpoint(pg, name):
         "n=>(document.querySelector('#deck-toast')||{}).textContent"
         "&&document.querySelector('#deck-toast').textContent.includes(n)",
         arg=name)
-    # the message is said over History, not dimmed underneath it
-    on_top = pg.evaluate("""(()=>{const t=document.querySelector('#deck-toast');
-      const r=t.getBoundingClientRect();
-      const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-      return !!e&&t.contains(e);})()""")
+    # the message is said over History, not dimmed underneath it: beside
+    # the panel on the page, and ranked above it (a message takes no
+    # click, so the point under it does not say which is on top)
+    on_top = pg.evaluate("""(()=>{const t=document.querySelector('#deck-toast'),
+      h=document.querySelector('#deck-history');
+      return t.parentNode===h.parentNode&&t.getClientRects().length>0
+        &&+getComputedStyle(t).zIndex>+getComputedStyle(h).zIndex;})()""")
     assert on_top
     pg.wait_for_timeout(300)
 

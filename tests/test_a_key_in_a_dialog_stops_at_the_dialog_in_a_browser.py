@@ -69,8 +69,35 @@ def _dialogs() -> list[str]:
     js = assets.deck_js()
     body = js.split("var DLG_KEYED=")[1].split(";")[0]
     ids = re.findall(r"#([a-z-]+)", re.sub(r"/\*.*?\*/", "", body))
-    assert "fsz-dlg" in ids and "nt-dlg" in ids and len(ids) >= 15, ids
+    assert "fsz-dlg" in ids and "dgm-dlg" in ids and len(ids) >= 15, ids
     return ids
+
+
+def _make_the_late_ones(pg):
+    """Two of the dialogs are made the first time they open. Each is opened
+    through its door once and cancelled, so it is in the page like the
+    dialogs that are there from the start: the Mermaid window (Diagram, then
+    Mermaid text), and the pages of a PDF (a file handed over as a drop
+    hands it; the library that reads it is not reached here, and the window
+    says so and stays up)."""
+    pg.evaluate("document.getElementById('dc-diagram').click()")
+    pg.wait_for_selector("#dgm-dlg .dgm-mmd")
+    pg.evaluate("document.querySelector('#dgm-dlg .dgm-mmd').click()")
+    pg.wait_for_selector("#mmd-dlg:not([hidden])")
+    assert pg.evaluate("document.getElementById('dgm-dlg').hidden")
+    pg.evaluate("document.querySelector('#mmd-dlg .aa-head button').click()")
+    pg.wait_for_function("document.getElementById('mmd-dlg').hidden")
+    pg.evaluate("""()=>{window.__pdf=undefined;
+      SemApp.deckImportPdf(new File([new Uint8Array([37,80,68,70])],'a.pdf',
+        {type:'application/pdf'})).then(x=>{window.__pdf=!!x;},
+        ()=>{window.__pdf=false;});}""")
+    pg.wait_for_function("window.__pdf!==undefined", timeout=30000)
+    assert not pg.evaluate("document.getElementById('pdfin-dlg').hidden")
+    pg.evaluate(
+        "document.querySelector('#pdfin-dlg [data-dlg-cancel]').click()")
+    pg.wait_for_function("document.getElementById('pdfin-dlg').hidden")
+    pg.evaluate("document.activeElement.blur()")
+    pg.wait_for_timeout(200)
 
 
 def _ready(pg):
@@ -98,6 +125,7 @@ def _battery(pg, where):
 
 def test_no_shortcut_reaches_the_slide_from_a_button_of_any_dialog(open_deck):
     pg = open_deck(DECK)
+    _make_the_late_ones(pg)
     was = _ready(pg)
     done = []
     for dlg in _dialogs():
@@ -247,12 +275,13 @@ def test_on_a_starboard_a_dialogs_keys_are_not_the_boards(open_deck):
     pg = open_deck(DECK)
     pg.evaluate("document.getElementById('pr-newstar').click()")
     pg.wait_for_timeout(2000)
-    pg.keyboard.press("Escape")         # where to save: asked again later
+    pg.keyboard.press("Enter")       # the question a new file asks: Create
     pg.wait_for_timeout(300)
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(300)
     assert pg.evaluate(
         "document.getElementById('deck').dataset.kind") == "starboard"
+    _make_the_late_ones(pg)
     # the board moved away from its starting point
     home = pg.evaluate(BOARD)
     pg.evaluate("""(()=>{const g=document.getElementById('deck-stage');
@@ -339,26 +368,10 @@ def test_on_a_starboard_a_dialogs_keys_are_not_the_boards(open_deck):
     assert pg.evaluate(BOARD) == home
 
 
-def test_new_presentation_and_split_keep_the_slide_and_their_own_keys(
+def test_split_and_new_presentation_keep_the_slide_and_their_own_keys(
         open_deck):
     pg = open_deck(DECK)
     was = _ready(pg)
-    # New presentation: the focus on Blank, where the dialog puts it
-    pg.evaluate("SemApp.deckNew()")
-    pg.wait_for_function("!document.getElementById('nt-dlg').hidden")
-    pg.wait_for_timeout(300)
-    assert pg.evaluate("document.getElementById('nt-dlg')"
-                       ".contains(document.activeElement)")
-    assert pg.evaluate("document.activeElement.tagName") == "BUTTON"
-    pg.evaluate("window.__heard=[]")
-    _battery(pg, "document.getElementById('nt-dlg')"
-                 ".contains(document.activeElement)")
-    assert pg.evaluate(STATE) == was, _diff(was, pg.evaluate(STATE))
-    assert pg.evaluate("window.__heard") == []
-    pg.keyboard.press("Escape")
-    pg.wait_for_function("document.getElementById('nt-dlg').hidden")
-    assert pg.evaluate(STATE) == was
-
     # SPLIT: a list of choices, a number and a drop-down
     pg.evaluate("document.getElementById('pz-split').click()")
     pg.wait_for_function("!document.getElementById('spl-dlg').hidden")
@@ -395,6 +408,30 @@ def test_new_presentation_and_split_keep_the_slide_and_their_own_keys(
     pg.keyboard.press("Escape")
     pg.wait_for_function("document.getElementById('spl-dlg').hidden")
     assert pg.evaluate(STATE) == was
+
+    # New presentation: the new file, and over it the one question it asks,
+    # the keys in its name. From a card of what it starts as, no key
+    # reaches the slide behind
+    pg.evaluate("SemApp.deckNew()")
+    pg.wait_for_function("!document.getElementById('ask-dlg').hidden")
+    pg.wait_for_timeout(400)
+    assert pg.evaluate("document.activeElement.id") == "ask-in"
+    pg.evaluate("document.querySelector('#ask-dlg .tpl-card"
+                "[aria-pressed=true]').focus()")
+    new = pg.evaluate(STATE)
+    pg.evaluate("window.__heard=[]")
+    _battery(pg, "document.getElementById('ask-dlg')"
+                 ".contains(document.activeElement)")
+    assert pg.evaluate(STATE) == new, _diff(new, pg.evaluate(STATE))
+    assert pg.evaluate("window.__heard") == []
+    # Cancel makes no file: the presentation that was on screen is back,
+    # its slides as they were and the same one on screen
+    pg.keyboard.press("Escape")
+    pg.wait_for_function("document.getElementById('ask-dlg').hidden")
+    pg.wait_for_timeout(600)
+    back, old = json.loads(pg.evaluate(STATE)), json.loads(was)
+    assert back["pres"] == old["pres"] and back["at"] == old["at"], \
+        _diff(was, pg.evaluate(STATE))
 
 
 def test_the_charts_numbers_keep_their_own_undo_and_the_chart(open_deck):

@@ -389,6 +389,8 @@ def test_pictures_on_a_slide_in_a_text_and_on_a_board(reached, open_deck):
     # a logbook: in line with the words, after the caret's line
     pg.evaluate("document.getElementById('pr-newlog').click()")
     pg.wait_for_timeout(1800)
+    pg.keyboard.press("Enter")      # the question a new file asks: Create
+    pg.wait_for_timeout(250)
     for _ in range(3):
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(250)
@@ -416,6 +418,8 @@ def test_pictures_on_a_slide_in_a_text_and_on_a_board(reached, open_deck):
     # a board: beside one another
     pg.evaluate("document.getElementById('pr-newstar').click()")
     pg.wait_for_timeout(1800)
+    pg.keyboard.press("Enter")      # the question a new file asks: Create
+    pg.wait_for_timeout(250)
     for _ in range(3):
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(250)

@@ -95,17 +95,47 @@
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
     bar.setAttribute('role','status');
+    /* the page's own colours and type, where its stylesheet has them */
     bar.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);'
-      +'z-index:100000;display:flex;align-items:center;gap:12px;padding:8px 14px;'
-      +'border-radius:10px;background:#123;color:#e8f1f8;border:1px solid #39a9c0;'
-      +'font:13px system-ui,sans-serif;';
+      +'z-index:100000;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;'
+      +'border-radius:10px;background:var(--chrome-2,#123);color:var(--chrome-ink,#e8f1f8);'
+      +'border:1px solid var(--accent,#39a9c0);box-shadow:0 10px 30px var(--shadow,#0006);'
+      +'font:13px var(--sans,system-ui,sans-serif);';
+    var BTN='font:inherit;font-weight:600;padding:4px 11px;border-radius:7px;cursor:pointer;';
     var text=document.createElement('span');text.textContent='A newer Junoview is available.';
     var reload=document.createElement('button');reload.textContent='Reload';
+    reload.style.cssText=BTN+'background:var(--accent,#39a9c0);'
+      +'color:var(--on-accent,#06222b);border:1px solid var(--accent,#39a9c0);';
     reload.addEventListener('click',function(){location.reload();});
     var later=document.createElement('button');later.textContent='Later';
-    later.addEventListener('click',function(){bar.remove();});
+    later.style.cssText=BTN+'background:var(--btn-bg,transparent);'
+      +'color:inherit;border:1px solid var(--btn-border,#39a9c0);';
+    /* Under whatever runs across the top of the window -- Home's links, a
+       notebook's bar, the editor's tabs and ribbon -- never on it. Placed
+       again as the window changes size and as a press changes the page. */
+    function place(){
+      var b=0;
+      ['.welcome-links','#apptop','#deck .rbn-tabs','#deck #edit-tools']
+        .forEach(function(q){
+          var e=document.querySelector(q);
+          if(!e||!e.getClientRects().length) return;
+          var r=e.getBoundingClientRect();
+          if(r.height&&r.top<160&&r.bottom<window.innerHeight/2&&r.bottom>b)
+            b=r.bottom;
+        });
+      bar.style.top=Math.round(b+10)+'px';
+    }
+    function soon(){setTimeout(place,300);}
+    later.addEventListener('click',function(){
+      bar.remove();
+      window.removeEventListener('resize',place);
+      document.removeEventListener('click',soon,true);
+    });
     bar.appendChild(text);bar.appendChild(reload);bar.appendChild(later);
     document.body.appendChild(bar);
+    place();
+    window.addEventListener('resize',place);
+    document.addEventListener('click',soon,true);
   };
   window.addEventListener('beforeinstallprompt',function(e){
     e.preventDefault();window.__jvInstall=e;

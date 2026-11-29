@@ -748,7 +748,7 @@ def test_each_feature_is_a_plain_heading_and_two_short_paragraphs():
 #: here before the page tells a stranger to click something that is gone
 RIBBON = {
     ("Home", "History"): "hm-history", ("Home", "Checkpoint"): "hm-check",
-    ("Home", "Layers"): "hm-layers", ("Home", "Update"): "hm-update",
+    ("Home", "Update"): "hm-update",
     ("Object", "Bring to front"): "fmt-front",
     ("Object", "Refresh from file"): "fmt-imgrefresh",
     ("Object", "Add linked copy"): "fmt-cmp-add",

@@ -184,10 +184,14 @@ def test_a_code_box_does_not_run_and_runnable_code_does(app):
     # what is always there on the left (Code cells, Style, Variables,
     # Files, Presenting) and the selected code's on the right. Collapse is
     # Selected code's, and a code box that does not run has no other. Run
-    # and Run as animation are a Run group of their own, hidden for code
-    # that does not run.
+    # and Run as animation are a group of their own with the code's
+    # Walkthrough; for code that does not run the group holds Walkthrough
+    # alone, and is called Animation.
     assert labs == ["Code cells", "Style", "Variables", "Files",
-                    "Presenting", "Selected code"], labs
+                    "Presenting", "Animation", "Selected code"], labs
+    assert pg.evaluate(
+        "[...document.querySelectorAll('.rbn-cb-run button')]"
+        ".filter(b=>b.getClientRects().length).map(b=>b.id)") == ["cb-walk"]
 
 
 def test_runnable_code_is_placed_from_the_objects_tab(app):

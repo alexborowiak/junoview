@@ -3666,6 +3666,25 @@
     tab.hidden=!on;
     if(tab.parentElement.classList.contains('pane-tab-wrap'))
       tab.parentElement.hidden=!on;
+    homeShowSync();
+  }
+  /* Layers and Speaker notes each have a tab down the edge of the slide.
+     Home's two tiles for them are there only where that tab is not on
+     screen (the side tabs put away, the one tab hidden, or a kind of file
+     with no side tabs), so neither is on screen twice. View has both
+     either way. */
+  function homeShowSync(){
+    var host=$('#pane-tabs'),
+      off=deckEl.classList.contains('no-pane-tabs')
+        ||(!!host&&getComputedStyle(host).display==='none');
+    [['#hm-layers','selpane'],['#hm-notes','notespane']].forEach(function(p){
+      var b=$(p[0]),
+        tab=deckEl.querySelector('.pane-tab[data-pane="'+p[1]+'"]');
+      if(!b) return;
+      var edge=!!tab&&!off&&!tab.hidden;
+      if(b.hidden!==edge) b.hidden=edge;
+    });
+    if(typeof syncRibbonGroups==='function') syncRibbonGroups();
   }
   function paneHide(id){
     var el=$('#'+id);
@@ -4762,6 +4781,7 @@
       deckEl.classList.toggle('no-pane-tabs',!on);
       if(vt) vt.setAttribute('aria-pressed',String(on));
       if(save) lsSet('jv-pane-tabs',on?'':'0');
+      homeShowSync();
     }
     tabsSet(lsGet('jv-pane-tabs')!=='0',false);
     if(vt) vt.addEventListener('click',function(){

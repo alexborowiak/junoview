@@ -257,11 +257,12 @@
       /* a pressed Match stays on screen with nothing selected, since slides
          may change before the object to match is clicked */
       if(typeof matchBtnSync==='function') matchBtnSync();
-      /* Link is also a canvas picker. With no selection it remains visible
-         so the first and second objects can be chosen afterwards. */
+      /* the row's Align buttons are for what is selected: none now */
+      if(typeof alignRowSync==='function') alignRowSync(0);
+      /* Link is also a canvas picker: while a pick is under way it stays,
+         pressed, with nothing selected (42 lnkPickSync) */
       if(typeof lnkPickSync==='function') lnkPickSync();
-      /* the format host is contextual except for Link, which is useful
-         before a selection exists */
+      /* (the format host holds Link, so it is not hidden with the rest) */
       bar.hidden=false;
       /* a window that was open was about the selection that has just gone;
          an empty window standing open would be wrong */

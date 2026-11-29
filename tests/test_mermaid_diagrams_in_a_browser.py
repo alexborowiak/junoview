@@ -512,6 +512,8 @@ def test_every_export_has_it(open_deck):
 def _logbook(pg):
     pg.evaluate("document.getElementById('pr-newlog').click()")
     pg.wait_for_timeout(1800)
+    pg.keyboard.press("Enter")      # the question a new file asks: Create
+    pg.wait_for_timeout(250)
     for _ in range(3):
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(250)
@@ -601,6 +603,8 @@ def test_a_starboard_has_it(open_deck):
     pg = open_deck(_deck())
     pg.evaluate("document.getElementById('pr-newstar').click()")
     pg.wait_for_timeout(1800)
+    pg.keyboard.press("Enter")      # the question a new file asks: Create
+    pg.wait_for_timeout(250)
     for _ in range(3):
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(250)

@@ -2457,10 +2457,11 @@ body.light .dbtn.dbtn-accent{color:var(--ink);}
 .img-t{font-size:12px;}
 /* the source line under the path: the figure's number, its commit and the
    verbs, as low-weight text on their own row */
-/* the one toast that can be answered */
+/* the one toast that can be answered (the reply is pressed; the message
+   around it lets a click through to what it stands over) */
 .toast-act{font:inherit;font-size:11px;margin-left:8px;padding:2px 8px;
   border:1px solid var(--accent);border-radius:5px;background:transparent;
-  color:var(--accent);cursor:pointer;}
+  color:var(--accent);cursor:pointer;pointer-events:auto;}
 .toast-act:hover{background:var(--accent);color:var(--chrome-1);}
 .img-acts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;
   margin-top:3px;}
@@ -7394,7 +7395,8 @@ body.light .canvas-menu .vw-opt.on{color:var(--ink);}
 .deck-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
   background:var(--chrome-2,#16273a);border:1px solid var(--cyan);color:var(--chrome-ink);
   font-size:12.5px;font-family:var(--sans);padding:9px 16px;border-radius:8px;
-  z-index:120;box-shadow:0 8px 30px #00000066;max-width:80vw;}
+  z-index:120;box-shadow:0 8px 30px #00000066;max-width:80vw;
+  pointer-events:none;}
 /* the editor's toasts keep the ordinary 24px, and only their width is the
    editor's own */
 .deck.editing .deck-toast{max-width:min(80vw,760px);}
@@ -8960,23 +8962,15 @@ body.light .seq-cell b{color:var(--ink);}
   font-family:var(--tk-font,var(--sans,system-ui));}
 .chart-data{position:fixed;left:50%;top:20%;transform:translateX(-50%);
   z-index:420;width:min(440px,92vw);padding:10px 12px 12px;}
-/* the first-run "where should this be kept?" prompt. Centred and
-   unanchored, since it is a question about the deck and not about a
-   button, so it goes on the overlay stack with a null owner. */
-.save-ask{position:fixed;left:50%;top:26%;transform:translateX(-50%);
-  z-index:430;width:min(430px,92vw);padding:10px 12px 12px;
-  display:flex;flex-direction:column;gap:4px;}
-.save-ask .sa-opt{width:100%;text-align:left;align-items:flex-start;
-  flex-direction:column;gap:2px;padding:9px 11px;height:auto;}
+/* where a new file is kept (57g nfWhere): a place, and what it means */
 .sa-t{font-family:var(--sans);font-size:13px;font-weight:600;
   color:var(--chrome-ink);}
 .sa-n{font-family:var(--sans);font-size:11.5px;font-weight:400;
   line-height:1.45;color:var(--chrome-ink-3);white-space:normal;}
-.save-ask .sa-opt:hover .sa-n{color:var(--chrome-ink-2);}
 /* The one answer that can lose your work reads as the fallback it is.
    Amber, not red: choosing it is reasonable and nothing is broken. It is
    the same distinction, and the same token, as the style check. */
-.save-ask .sa-opt.sa-warn .sa-t{color:var(--warning);}
+.nf-opt.sa-warn .sa-t{color:var(--warning);}
 .chart-ta{width:100%;min-height:150px;resize:vertical;
   font-family:var(--mono);font-size:11.5px;line-height:1.5;
   color:#dbe7ef;background:#0d1722;border:1px solid #ffffff22;
@@ -9665,6 +9659,24 @@ body.light .img-ov .oh-row{background:var(--surface-hover);
 .edit-tools .dbtn.dbtn-warn:hover:not(:disabled){
   background:color-mix(in srgb,var(--danger) 13%,transparent);
   border-color:color-mix(in srgb,var(--danger) 70%,transparent);}
+/* ---- An empty slide says how to begin ----
+   One faint line in the middle of a slide with nothing on it, on the
+   stage of the editor only. It is no object and takes no press, and is
+   never in a show, a thumbnail or a file; the first thing put on the
+   slide takes it away (20 renderAnnots sets an-bare). */
+.deck.editing .deck-stage .annot-layer.an-bare::before{
+  content:"Paste a picture here, or add a box from Objects or Text";
+  position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
+  text-align:center;pointer-events:none;font:500 14px/1.4 var(--sans);
+  color:inherit;opacity:.42;}
+@media print{.annot-layer.an-bare::before{content:none!important;}}
+/* A button that loses work and is always on its row (Delete this slide,
+   Remove all the animations) is as quiet as its neighbours until it is
+   pointed at or has the keys. Red at rest, it was the loudest button on
+   the row. (Cancel, the way out of a tool, is there only while the tool
+   is, and stays coral.) */
+.edit-tools :is(#hm-delslide,#anim-clear).dbtn-warn:not(:hover):not(:focus-visible){
+  color:inherit;border-color:var(--rbn-btn-bd);}
 /* the colourful theme tints the box's edge and its words with the tab's hue */
 /* and never a pressed one: .fx-tile excluded .on but not
    [aria-pressed="true"], so pressed buttons would read exactly like their
@@ -9869,12 +9881,11 @@ body.light .deck-history,body.light .deck-design,body.light .deck-review,
 body.light .deck-notesed,body.light .img-ov,body.light .vfull{
   box-shadow:0 24px 70px #0000004d,0 0 0 100vmax rgb(20 30 40 / .34);}
 
-/* ---- New presentation: blank, or a starting deck ----
-   A small dialog: five cards in one row at a laptop's width, each drawn
-   from the deck it makes (a contact sheet of its first four slides, or
-   its one page), its name and slide count, and one line on what it is
-   for. Wraps to two rows below about 1000px; never a screen of its own. */
-.aa-box.nt-box{width:min(980px,94vw);}
+/* ---- What a new file starts as: blank, or a starting deck ----
+   Cards under the name in the question a new file asks (57g2 tplStrip),
+   each drawn from the deck it makes (a contact sheet of its first four
+   slides, or its one page), with its name, how many slides it is and one
+   line on what it is for. */
 .nt-grid{display:grid;gap:10px;overflow-y:auto;min-height:0;
   grid-template-columns:repeat(auto-fill,minmax(176px,1fr));}
 .nt-card{display:flex;flex-direction:column;gap:6px;text-align:left;
@@ -10682,7 +10693,10 @@ body.light .fdp-why{color:var(--ink-2,#555);}
   96px 68px 62px 190px 108px;column-gap:12px;}
 .fdp-files .ct-c-where,.fdp-cols .ct-c-where{padding-left:12px;margin-left:0;}
 .fdp-cols{margin-top:2px;}
-.ct-col.fdp-col{max-width:1180px;container-type:inline-size;}
+/* (room under the page's last line, Settings, for a message over the bar
+   under the page: the page scrolls it clear) */
+.ct-col.fdp-col{max-width:1180px;container-type:inline-size;
+  padding-bottom:72px;}
 .fdp-tree{max-height:45vh;overflow:auto;border:1px solid var(--chrome-line);
   border-radius:6px;margin:8px 0;}
 .fdp-col:has(>.fdp-file-details[open]) .fdp-tree{display:none;}
@@ -11665,6 +11679,18 @@ body.cp-dropping .an-tx::selection{background:transparent;}
   height:0;}
 .lb-tplpage .lb-tx>p[data-ph]::before{opacity:.72;}
 .ask-dlg.ask-wide .aa-box.ask-box{width:min(760px,94vw);}
+/* (what a new file starts as: Blank, the decks that come with Junoview
+   and a poster are one row) */
+.ask-dlg.ask-wide.ask-cards .aa-box.ask-box{width:min(940px,94vw);}
+/* Where a new file is kept, asked under what it starts as until it has
+   been answered once: the choice, then what it means. */
+.nf-where-lab{margin-top:8px;}
+.nf-where{display:flex;flex-direction:column;gap:1px;}
+.nf-opt{display:flex;align-items:baseline;gap:8px;padding:5px 6px;
+  border-radius:6px;cursor:pointer;color:var(--chrome-ink);}
+.nf-opt:hover{background:var(--surface-hover);}
+.nf-opt input{margin:0;align-self:center;accent-color:var(--accent);}
+.nf-opt .sa-n{color:var(--chrome-ink-2);}
 .ask-more{display:flex;flex-direction:column;gap:6px;min-height:0;
   margin-top:10px;overflow-y:auto;}
 .lb-tplgrid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));}

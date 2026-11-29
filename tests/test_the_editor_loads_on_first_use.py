@@ -450,6 +450,8 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
                                  "drew"),
     "deckRecentNames": ("absent", "Home's rows, as deckPreview"),
     "deckRowWords": ("absent", "Home's rows, as deckPreview"),
+    # a presentation's row wears its first slide
+    "deckRowPic": ("absent", "Home's rows, as deckPreview"),
     # a tab group's page refreshes a presentation (its figures) and a
     # collection (its cells) by name
     "deckUpdateFigures": ("waits", ""),

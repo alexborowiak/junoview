@@ -232,6 +232,10 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
     # the settings under the files, folded away until asked for, a sentence
     # under each
     assert not pg.evaluate("document.querySelector('.fdp-set').open")
+    # (the message that the project opened stands over this page's foot
+    # for its few seconds, and the page's own may be over that)
+    pg.evaluate("['deck-toast','doc-toast'].forEach(i=>{"
+                "document.getElementById(i).hidden=true;})")
     click(pg, ".fdp-settings-title")
     time.sleep(0.3)
     boxes = pg.evaluate("""()=>[...document.querySelectorAll(

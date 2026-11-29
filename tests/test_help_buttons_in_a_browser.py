@@ -405,7 +405,7 @@ def _close_all(pg):
     pg.evaluate("""()=>{
       if(window.SemApp&&window.SemApp.deckOverlayCloseAll)
         window.SemApp.deckOverlayCloseAll();
-      document.querySelectorAll('#ask-dlg,#nt-dlg,#ar-dlg,#ms-dlg,#md-dlg,'
+      document.querySelectorAll('#ask-dlg,#ar-dlg,#ms-dlg,#md-dlg,'
         +'#eq-dlg').forEach(d=>{const c=d.querySelector('[id$="-cancel"],'
         +'[id$="-close"]');if(!d.hidden&&c) c.click();});
       ['#deck-history','#deck-design','#deck-review','#deck-parts']
@@ -432,7 +432,7 @@ def _review_btn(pg, word):
 EDITOR = (
     ("Q1 New presentation",
      lambda pg: pg.evaluate("window.SemApp.deckNew()"),
-     "#nt-dlg .jv-q", "#nt-dlg", "#nt-title", True),
+     "#ask-dlg .jv-q", "#ask-dlg", "#ask-t", True),
     ("Q6 History", lambda pg: _js_click(pg, "#hm-history"),
      "#deck-history .dh-head .jv-q", "#deck-history",
      "#deck-history .dh-t", True),
@@ -499,22 +499,15 @@ def test_every_editor_help_button(browser, page_file, w, h, scheme):
             opener(pg)
             _check_q(pg, name, qsel, host, outside, w, h, esc, sweep=sweep)
             _close_all(pg)
-        # Q2: the save-where prompt a new presentation asks once
+        # (where a new file is kept is asked in its one question, New
+        # presentation, whose "?" is Q1's: there is no prompt of its own)
         pg.evaluate("window.SemApp.deckNew()")
-        pg.wait_for_timeout(300)
-        _js_click(pg, "#nt-blank")
-        pg.wait_for_timeout(500)
-        # a new file asks its name first (Name this file), and where to
-        # keep it once that is answered; the name offered is taken, as
-        # Enter would
+        pg.wait_for_timeout(800)
         assert _visible(pg, "#ask-dlg") and pg.evaluate(
             "document.getElementById('ask-t').textContent") \
-            == "Name this file", "no Name this file question"
-        _js_click(pg, "#ask-ok")
-        pg.wait_for_timeout(700)
-        assert _visible(pg, ".save-ask"), "no save-where prompt"
-        _check_q(pg, "Q2 Save where", ".save-ask .jv-q", ".save-ask",
-                 ".save-ask .hd-lab", w, h, False, sweep=sweep)
+            == "New presentation", "no New presentation question"
+        assert pg.evaluate("document.querySelectorAll('#ask-dlg .nf-where "
+                           "input').length") >= 2, "where is not asked"
         _close_all(pg)
         # Q23: the talk pane, in the show -- which asks for full screen.
         # In a full-screen show Escape is the browser's: it leaves full

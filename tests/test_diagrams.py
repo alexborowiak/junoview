@@ -70,7 +70,7 @@ def test_the_door_the_dialog_and_every_layout():
         assert f'id="{i}"' in html, i
     js = assets.deck_js()
     # Esc cancels and Ctrl+Enter inserts, like every dialog
-    assert "'#nt-dlg,#dgm-dlg,#chart-data'" in js
+    assert "'#dgm-dlg,#chart-data'" in js
     # one of the editor's tools (EDITOR_TOOLS: idle, or first entry)
     assert "    diagramBoot();" in js.split("var EDITOR_TOOLS=[")[1]
     layouts = assets.load("js/deck/07-ribbon-layouts.js")

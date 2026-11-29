@@ -298,8 +298,7 @@ def test_every_door_to_another_deck_settles_the_one_left():
         assert "deckArriving();" in body
         # the deck left is settled before the next one replaces it
         assert body.index("deckLeaving();") < body.index("pres=")
-    for fn in ("newBlankPresentation", "newPresentationFrom",
-               "newCustomView", "newPoster"):
+    for fn in ("newBlankPresentation", "newCustomView", "newPoster"):
         body = lift_fn(js, fn)
         assert body.index("deckLeaving();") < body.index("    pres=")
 

@@ -553,10 +553,16 @@ def test_a_scroll_lays_a_sheet_over_the_feed_until_the_mouse_moves(two):
     pg.mouse.move(690, 410)
     assert not pg.evaluate(on)
     # a click aimed straight after a scroll lands on what is under it
+    # (a toggle in the middle of the window: the nearest one below is
+    # brought there if none is)
     pt = pg.evaluate(
-        "(()=>{const b=[...document.querySelectorAll('.nbshell:not([hidden]) "
-        ".content .codetoggle')].find(b=>{const r=b.getBoundingClientRect();"
-        "return r.top>200&&r.bottom<innerHeight-60});"
+        "(()=>{const all=[...document.querySelectorAll('.nbshell:not([hidden]) "
+        ".content .codetoggle')].filter(b=>b.getClientRects().length);"
+        "const mid=b=>{const r=b.getBoundingClientRect();"
+        "return r.top>200&&r.bottom<innerHeight-60};"
+        "let b=all.find(mid);"
+        "if(!b){b=all.find(b=>b.getBoundingClientRect().top>200);"
+        "if(b) b.scrollIntoView({block:'center'});}"
         "if(!b) return null;window.__aim=b;const r=b.getBoundingClientRect();"
         "return [r.x+r.width/2,r.y+r.height/2]})()")
     assert pt

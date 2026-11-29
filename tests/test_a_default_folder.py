@@ -81,7 +81,12 @@ def test_choosing_the_folder_has_one_implementation(out):
     # Save's entry point to it
     assert ("if(fd) fd.addEventListener('click',function(){close();"
             "chooseSaveFolder();});") in out
-    assert "      row('A folder on this computer'" in out
+    # the places a file may be kept are written once, and the folder among
+    # them goes through chooseSaveFolder wherever it is picked: the
+    # question asked on its own, and the one a new file asks
+    assert ("if(canPickDir) l.push(['folder','A folder on this computer',"
+            in out)
+    assert "    else if(k==='folder') chooseSaveFolder();" in out
 
 
 def test_the_menu_names_the_folder_and_can_undo_it():

@@ -2516,11 +2516,13 @@
       ovw.classList.toggle('fdp-icon-view',view==='icons');}
     col.appendChild(fdpViewBar(view,det));
     function foot(){
-      if(fdpPick) col.appendChild(fdpPickBar(nm,b));
+      var pk=fdpPick?col.appendChild(fdpPickBar(nm,b)):null;
       /* the project's notes, between the files and Settings */
       if(projRec(nm)) col.appendChild(jnControl(nm));
       col.appendChild(fdpSettings());
       if(ovw) ovw.scrollTop=keepScroll;
+      /* a message already up does not stand on the bar just drawn (60) */
+      if(pk) toastClearOf(pk);
       if(keepField&&keepField.isConnected)
         try{keepField.focus({preventScroll:true});}catch(err){}
     }

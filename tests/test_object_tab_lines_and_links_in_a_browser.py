@@ -161,12 +161,19 @@ def test_object_context_menu_has_all_four_stacking_moves(pg):
     assert size[0] > 400 and size[1] < 780
 
 
-def test_link_can_pick_both_objects_after_it_is_pressed(pg):
+def test_link_picks_the_other_object_after_it_is_pressed(pg):
+    # with nothing selected the Object tab is not in the strip: it has no
+    # button waiting for a selection
+    shown = ("(t=>!!t&&t.getClientRects().length>0)(document.querySelector("
+             "'.rbn-tab[data-tab=object]'))")
+    assert not pg.evaluate(shown)
+    assert not _shown(pg, "fmt-cmp-link")
+    # one object selected: Link waits for the other one
+    _click(pg, 2)
+    assert pg.evaluate(shown)
     _tab(pg, "object")
     assert _shown(pg, "fmt-cmp-link")
     pg.click("#fmt-cmp-link")
-    assert pg.get_attribute("#fmt-cmp-link", "aria-pressed") == "true"
-    _click(pg, 2)
     assert pg.get_attribute("#fmt-cmp-link", "aria-pressed") == "true"
     _click(pg, 4)
     assert pg.get_attribute("#fmt-cmp-link", "aria-pressed") == "false"

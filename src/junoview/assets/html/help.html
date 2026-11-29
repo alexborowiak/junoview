@@ -99,7 +99,8 @@ click-to-open toggle; <i>Off</i> removes it.</li>
 plotting, a bare expression &mdash; not just standalone code cells. So
 <i>Code: Fold</i> tucks the source away under every figure and
 result at once, and a cell that is <i>only</i> code disappears entirely
-when Code is Off.</li>
+when Code is Off. Folded, a cell that is only code is one line: its
+title, with <b>Show code</b> at the end of the row.</li>
 <li><b>Which plots</b>, <b>Which code</b> and <b>Which output</b>
 (the <b><i data-ic="types"></i></b> half joined to each filter) are
 finer control: untick <i>imports</i>,
@@ -134,7 +135,9 @@ that figure
 
 <h3>The outline</h3>
 <ul>
-<li><b>View</b> &rsaquo; <b>Outline</b> opens it down the left. A
+<li>It is down the left as a notebook opens in a wide window.
+<b>View</b> &rsaquo; <b>Outline</b> shows it or puts it away, and it
+stays as you left it. A
 <b>key</b> at the top names every card type present; below it,
 sections and a jump-to link for every cell.</li>
 <li><b>Collapse or hide a whole section</b> from its chevron and eye
@@ -437,19 +440,25 @@ the top bar, with <b>Home</b> before them &mdash; or, if you prefer, a
 list down the left side &mdash; <b>Tabs at side</b>, at the right end of that bar,
 switches, and <b>Tabs on top</b>, at the foot of that list, switches
 back. Never both. <b>File &#9662;</b> is where you make something new, open a
-presentation, and choose the theme. The top is laid out as PowerPoint's
+presentation, <b>Save</b> the one on screen, and choose the theme. The top is laid out as PowerPoint's
 is: the title row has your tabs on the left, the command search in the
 middle and Save, Autosave and undo on the right; File starts the row
 under it, with Find, Full screen and Present at that row's end. As a
 side list, the <b><i data-ic="autohide"></i></b> buttons at its foot
 collapse or auto-hide it.</li>
-<li><b>File &#9662; &rsaquo; Presentation</b> (under New) asks how to start:
-<b>Blank</b> (the button, and Enter), or a deck already laid out the way
-that kind of talk runs &mdash; a <b>conference talk</b>, a <b>lab
-meeting</b>, a <b>thesis defence</b> with a section per chapter, or an A0
-<b>poster</b>. Section names and headings like <i>Conclusions</i> are
-part of the slide; the faint ones are prompts that are never shown and go when
-you type.</li>
+<li><b>File &#9662; &rsaquo; Presentation</b> (under New) makes one and
+asks one question over it: its <b>name</b>, what it <b>starts as</b> and,
+the first time, where files are <b>kept</b> (a folder on this computer, or
+this browser for now). It starts as <b>Blank</b> (marked, and Enter keeps
+it), or as a deck already laid out the way that kind of talk runs &mdash; a
+<b>conference talk</b>, a <b>lab meeting</b>, a <b>thesis defence</b> with a
+section per chapter, an A0 <b>poster</b>, or a template of yours. Press a
+card and the presentation behind the question becomes it. Section names
+and headings like <i>Conclusions</i> are part of the slide; the faint ones
+are prompts that are never shown and go when you type. A lab meeting is
+made in the <b>Paper</b> colour theme and a thesis defence in
+<b>Business</b>, so the cards are told apart at a glance; the other
+colour themes are under <b>Style sets</b> on the Text tab.</li>
 <li>The <b>slide editor</b> has a tour of eight short steps &mdash; the
 ribbon, bringing in a figure, the slides, the slide, the command search,
 saving and presenting. No tour starts by itself: <b>Take a tour</b> at
@@ -465,7 +474,7 @@ content with <b><i data-ic="cellcard"></i> From notebook</b> (Objects tab, under
 that holds any notebook card: drop it on the slide, then click a card in
 your notebook (from <i>any</i> open tab, so one deck can mix several
 notebooks) to fill it; swap later with <b><i data-ic="swap"></i>
-Replace</b>. Pick a slide
+Replace</b>. With no notebook open, <b>From notebook</b> opens one first. Pick a slide
 layout from the diagrams (full, halves, rows, quarters, a
 <b>title slide</b>, or a <b>blank canvas</b>).</li>
 <li>Or copy it: a figure's own bar (over its top-left corner) has

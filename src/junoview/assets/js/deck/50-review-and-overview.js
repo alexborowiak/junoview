@@ -2375,6 +2375,26 @@
   }
   window.SemApp.deckPreview=renderDeckPreview;
   window.SemApp.deckPreviewForget=pvForget;
+  /* A row's picture (10 presPic): the first slide of `name` drawn to fit
+     w by h, in that deck's colours, or null where there is none to draw.
+     The same borrowed moment as the preview's: `pres` is that deck for
+     one synchronous paint and is put back. */
+  function deckRowPic(name,w,h){
+    var d=presPic(name); if(!d) return null;
+    var keep={p:pres,paint:paintSlide,h:miniHNow},m=null;
+    try{
+      pres=d;
+      var pg=pageOf(d.slides[0]),k=Math.min(w/pg.aw,h/pg.ah);
+      miniHNow=Math.max(8,Math.round(pg.ah*k));
+      m=miniDiagram(d.slides[0]);
+      m.style.width=Math.max(8,Math.round(pg.aw*k))+'px';
+      m.style.height=miniHNow+'px';
+      m.setAttribute('aria-hidden','true');
+    }catch(e){m=null;}
+    finally{pres=keep.p;paintSlide=keep.paint;miniHNow=keep.h;}
+    return m;
+  }
+  window.SemApp.deckRowPic=deckRowPic;
   /* the Open dialog's query, lower-cased */
   function hubQuery(){
     var f=$('#presentation-hub-find');
@@ -3646,20 +3666,25 @@
     source='auto';
     cur=0;activePane=0;
     openDeck('edit');   /* land straight in the slide editor */
-    /* and ask where it is going to live, the first time only */
+    /* its name, what it starts as and, the first time only, where it is
+       going to live */
     askNewFileName();
   }
   /* ---- Start from a template ----
-     New presentation asks what kind of talk this is. Blank is the default
-     (and Enter); beside it are four decks already in the order that kind
-     of talk runs. A starting deck is data: each slide names a layout from
+     The question a new presentation asks (57g askNewFileName) has what it
+     starts as under its name: Blank is the default (and Enter); beside it
+     are decks already in the order that kind of talk runs, and a poster
+     (57g2 tplStrip). A starting deck is data: each slide names a layout from
      the catalogue and what goes in that layout's text slots, in order. A
      string is real words (a section's own name, "Conclusions"), and
      {ph:...} is a placeholder prompt: faint while editing, never shown or
      printed, gone on the first key. The slides are made by the applyLayout
      that New slide uses, so every box wears the type its slot names, and a
      slot redirected to a variation or a style set reaches them as it
-     reaches any slide. `secs` are [name, first slide] pairs. */
+     reaches any slide. `secs` are [name, first slide] pairs. `theme` is
+     the colour theme it is made in (15 COLOUR_THEMES), so the kinds of talk
+     are told apart at a glance where they are offered; with none it is the
+     page and the ink a blank presentation has. */
   var DECK_TEMPLATES=[
     {id:'talk',label:'Conference talk',stem:'talk',
      blurb:'Question, method, results, take-home',
@@ -3677,7 +3702,7 @@
       ['title-body',['Conclusions',{ph:'Three take-home points, one '
         +'line each.'}]],
       ['section',['Thank you \u2014 questions?']]]},
-    {id:'lab',label:'Lab meeting',stem:'lab meeting',
+    {id:'lab',label:'Lab meeting',stem:'lab meeting',theme:'paper',
      blurb:'Progress, results, blockers, next steps',
      slides:[
       ['title',[{ph:'What I have been working on'},
@@ -3691,7 +3716,7 @@
         +'what you want the room\u2019s help with.'}]],
       ['title-body',['Next steps',{ph:'What you will do before the '
         +'next meeting.'}]]]},
-    {id:'defence',label:'Thesis defence',stem:'defence',
+    {id:'defence',label:'Thesis defence',stem:'defence',theme:'business',
      blurb:'A section per chapter, then contributions',
      secs:[['Introduction',0],['Chapter 1',4],['Chapter 2',6],
        ['Chapter 3',8],['Conclusions',10]],
@@ -3740,6 +3765,20 @@
     });
     return s;
   }
+  /* A colour theme on the deck in hand before it has a slide: the theme's
+     palette, and its colours on the styles the boxes are then made in.
+     Data alone. (applyColourTheme is for the deck on screen: it redraws,
+     and keeps what its boxes said for themselves.) */
+  function tplWear(id){
+    var t=colourThemeById(id); if(!t) return;
+    pres.tokens=deep(t.tokens||{});
+    var st=deckStyles();
+    Object.keys(t.styles||{}).forEach(function(k){
+      var src=t.styles[k],rec=st[k]||(st[k]={});
+      if(STYLE_DEFAULTS[k]&&!rec.label) rec.label=STYLE_DEFAULTS[k].label;
+      ['color','bg','bdc'].forEach(function(p){if(src[p]) rec[p]=src[p];});
+    });
+  }
   /* the deck a template makes; built with `pres` pointing at it, since
      applyLayout and the section registry read the deck in hand */
   function tplBuild(t){
@@ -3749,6 +3788,7 @@
     if(t.tokens) d.tokens=deep(t.tokens);
     pres=d;
     try{
+      if(t.theme) tplWear(t.theme);
       (t.slides||[]).forEach(function(spec){d.slides.push(tplSlide(spec));});
       var secs=t.secs||[];
       secs.forEach(function(sc,k){
@@ -3759,20 +3799,6 @@
       });
     } finally {pres=keep;}
     return d;
-  }
-  function newPresentationFrom(t){
-    if(!t){newBlankPresentation();return;}
-    var stem=t.stem||'presentation',n2=1,name=stem;
-    while(savedByName(name)||loadDraft(name)){n2++;name=stem+'-'+n2;}
-    var d=tplBuild(t);
-    d.name=name;
-    /* not persisted until the first edit, as a blank deck is not */
-    deckLeaving();
-    pres=d;source='auto';
-    cur=0;activePane=-1;
-    openDeck('edit');
-    tplWas=t.id;
-    askNewFileName();
   }
   /* a card draws the deck it makes: its first four slides as a contact
      sheet, or the one page of a one-page template at the sheet's height,
@@ -3792,8 +3818,13 @@
          (miniDiagram -> slideContext) */
       sh.classList.toggle('nt-one',one);
       d.slides.slice(0,one?1:4).forEach(function(s){
-        var m;
-        try{m=miniDiagram(s);}
+        /* A prompt says what its box is for. On the card its words are
+           drawn as the sample of that slide; a thumbnail of the deck
+           leaves a prompt's box empty, and three kinds of talk were the
+           same four empty pages. */
+        var m,show=deep(s);
+        (show.annots||[]).forEach(function(a){if(a&&a.ph) delete a.ph;});
+        try{m=miniDiagram(show);}
         catch(err){m=document.createElement('span');
           m.className='mini-diagram free';}
         m.style.width=W+'px';m.style.height=H+'px';
@@ -3803,52 +3834,9 @@
     } finally {pres=keep.p;paintSlide=keep.paint;miniHNow=keep.h;}
     return sh;
   }
-  function ntClose(){var d=$('#nt-dlg'); if(d) d.hidden=true;}
-  function ntCard(t){
-    var d=t?tplBuild(t):{name:'',slides:[emptySlide()]};
-    var b=document.createElement('button');
-    b.type='button';b.className='nt-card';b.setAttribute('role','listitem');
-    b.dataset.tpl=t?t.id:'blank';
-    b.appendChild(ntSheet(d));
-    var nm=document.createElement('span');nm.className='nt-name';
-    nm.textContent=t?t.label:'Blank';
-    var n=document.createElement('span');n.className='nt-n';
-    n.textContent=d.slides.length+(t&&(t.page||t.kind==='poster')?' page'
-      :' slide')+(d.slides.length===1?'':'s');
-    nm.appendChild(n);
-    b.appendChild(nm);
-    /* Blank's card already says "Blank · 1 slide" */
-    if(t){
-      var bl=document.createElement('span');bl.className='nt-blurb';
-      bl.textContent=t.blurb||('Saved '+(t.when||'')
-        +(t.proj?' in this project':''));
-      b.appendChild(bl);
-    }
-    b.title='Make a '+(t?t.label.toLowerCase():'blank presentation')
-      +(t?' presentation':'');
-    b.addEventListener('click',function(){ntClose();newPresentationFrom(t);});
-    return b;
-  }
-  var ntWired=false;
-  function newPresentation(){
-    var dlg=$('#nt-dlg'),grid=$('#nt-grid');
-    if(!dlg||!grid){newBlankPresentation();return;}
-    if(!ntWired){
-      ntWired=true;
-      ['#nt-close','#nt-cancel'].forEach(function(sel){
-        var x=$(sel); if(x) x.addEventListener('click',ntClose);});
-      var bl=$('#nt-blank');
-      if(bl) bl.addEventListener('click',function(){
-        ntClose();newBlankPresentation();});
-      dlg.addEventListener('click',function(e){
-        if(e.target===dlg) ntClose();});
-    }
-    grid.innerHTML='';
-    grid.appendChild(ntCard(null));
-    DECK_TEMPLATES.forEach(function(t){grid.appendChild(ntCard(t));});
-    dlg.hidden=false;
-    tplDialogCards(grid,newPresentation);
-  }
+  /* New presentation: a blank one, with the one question a new file asks
+     over it (57g askNewFileName), where what it starts as is chosen. */
+  function newPresentation(){newBlankPresentation();}
   /* ---- Custom view: a third kind of saved thing ----
      A custom view is not slides. It remembers how the notebook looks: the
      styling of its markdown cells and headings, plus the whole filter /
@@ -6899,7 +6887,9 @@
     /* a logbook's page is numbered, not named by a text box on it (a
        version keeps the name it was given) */
     if(typeof isLogbook==='function'&&isLogbook()) return (s&&s.label)||'';
-    if(filmMode()==='thumb') return slideTitle(s);
+    /* under a thumbnail too the slide's heading comes before its first
+       figure's title; a version keeps the name it was given */
+    if(filmMode()==='thumb') return (s&&s.label)||slideHeading(s)||slideTitle(s);
     return slideHeading(s)||slideTitle(s);
   }
   function slideTitle(s){

@@ -187,8 +187,9 @@
         <!-- One line above the strip: how the slides are listed (thumbnails
              by default, headings, or both). It moves with the list into the
              Versions pane, as #film-list does. -->
-        <!-- With presentations in it, Contents is at the top of the column,
-             in the accent, with a count (pzDoorsSync) -->
+        <!-- With presentations in it, and the bar under the slide (whose
+             first door is Contents) put away, Contents is at the top of
+             the column, in the accent, with a count (pzDoorsSync) -->
         <button class="dbtn film-contents" id="film-contents" type="button"
           data-nokinds="logbook"
           hidden aria-pressed="false" title="The contents of this presentation: every
@@ -350,6 +351,12 @@
         <!-- Says what is on screen: this logbook, this starboard
              (kindMenuWords) -->
         <div id="mi-this" class="dc-mhead">this presentation</div>
+        <!-- Save is looked for here first. It presses the one real button
+             beside the title, so it saves wherever this file is kept -->
+        <button class="dc-mi" id="mi-savenow" type="button"
+          data-for="dc-save" data-kbd="Ctrl+S"
+          title="Save this file now, where it is kept: its own file, beside
+ the notebooks or this browser (Ctrl+S)">Save</button>
         <button class="dc-mi" id="mi-rename">Rename</button>
         <!-- A talk made of other presentations, like \input in a LaTeX
              document: the list of its parts, and the buttons to add, make,
@@ -6656,31 +6663,6 @@
       <span class="deck-spring"></span>
       <button class="dbtn" id="ts-cancel">Cancel</button>
       <button class="dbtn primary" id="ts-ok">Give it</button>
-    </div>
-  </div>
-</div>
-<!-- Start from a template. New presentation asks what kind of talk this
-     is: a blank deck or one of four starting decks whose slides are
-     already in the order that kind of talk runs. Each card is drawn from
-     the deck it makes. A small dialog over the window. -->
-<div class="aa-dlg" id="nt-dlg" hidden role="dialog"
-  aria-labelledby="nt-title">
-  <div class="aa-box nt-box">
-    <div class="aa-head">
-      <span class="eq-t" id="nt-title">New presentation</span>
-      <button type="button" class="jv-q" aria-expanded="false"
-          aria-label="Help: New presentation"
-          data-q="Start blank, or from a template laid out the way that kind of talk runs.&#10;&#10;The faint words on a template are prompts. They never show when you present or export, and they go as soon as you type.">?</button>
-      <span class="deck-spring"></span>
-      <button class="dbtn dc-icon" id="nt-close" aria-label="Cancel"
-        title="Cancel (Esc)"><i data-ic="exit"></i></button>
-    </div>
-    <div class="nt-grid" id="nt-grid" role="list"></div>
-    <div class="aa-foot">
-      <span class="deck-spring"></span>
-      <button class="dbtn" id="nt-cancel">Cancel</button>
-      <button class="dbtn primary" id="nt-blank"
-        title="An empty presentation (Enter)">Blank</button>
     </div>
   </div>
 </div>

@@ -287,7 +287,7 @@ def test_a_picture_file_dropped_on_the_slide_is_still_a_picture(pg):
 def test_lines_dropped_on_a_logbook_page_are_its_paragraphs(pg):
     pg.evaluate("document.getElementById('pr-newlog').click()")
     time.sleep(2)
-    pg.keyboard.press("Escape")
+    pg.keyboard.press("Enter")       # the question a new file asks: Create
     time.sleep(.3)
     pg.keyboard.press("Escape")
     time.sleep(.3)
@@ -323,7 +323,9 @@ def test_lines_dropped_on_a_logbook_page_are_its_paragraphs(pg):
 
 
 def test_words_dropped_in_the_speaker_notes_go_in(pg):
-    click(pg, "#hm-notes")
+    # (the notes' tab down the edge of the slide: Home has no tile for them
+    # while that tab is on screen)
+    click(pg, ".pane-tab[data-pane=notespane]")
     pg.wait_for_function("!document.getElementById('notespane').hidden",
                          timeout=5000)
     ta = "#np-notes"

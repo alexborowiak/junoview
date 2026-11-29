@@ -52,12 +52,13 @@ NB = ROOT / "examples" / "example_climate_analysis.ipynb"
 EDITOR_UP = "!!window.SemDeckImport"
 HUB_OPEN = ("(()=>{const h=document.getElementById('presentation-hub');"
             "return !!(h&&!h.hidden)})()")
-# the New presentation dialog, on screen, with its Blank button (its title
-# still says what it does)
-NEW_DIALOG = ("(()=>{const b=document.getElementById('nt-blank');"
-              "return !!(b&&b.getClientRects().length"
-              "&&b.innerText.trim()==='Blank'"
-              "&&b.title.startsWith('An empty presentation'))})()")
+# the question a new presentation asks, on screen, with Blank marked as
+# what it starts as
+NEW_DIALOG = ("(()=>{const d=document.getElementById('ask-dlg');"
+              "return !!(d&&!d.hidden&&d.getClientRects().length"
+              "&&document.getElementById('ask-t').innerText.trim()"
+              "==='New presentation'&&d.querySelector("
+              "'.tpl-card[data-tpl=blank][aria-pressed=true]'))})()")
 EDITING = "document.body.classList.contains('slide-editing')"
 
 

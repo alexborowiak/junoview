@@ -154,12 +154,20 @@ def test_a_row_says_where_when_and_how_long():
         deckRowWords({where:'talk.junoview.html',at:now-120000,slides:12}),
         deckRowWords({where:'this browser',at:now,slides:1}),
         deckRowWords({where:'this project',slides:0}),
-        deckRowWords(null)]));
+        deckRowWords(null),
+        deckRowWords({where:'this browser',slides:9,at:now,opened:now,
+          edited:now-7200000}),
+        deckRowWords({where:'this browser',slides:1,at:now,opened:now,
+          edited:0})]));
     """)
     assert got[0] == "12 slides, 2 min ago, talk.junoview.html"
     assert got[1] == "1 slide, just now, this browser"
     assert got[2] == "0 slides, this project"
     assert got[3] == ""
+    # when says what happened then: changed two hours ago, though it was
+    # opened a moment ago; one only ever opened says opened
+    assert got[4] == "9 slides, edited 2 h ago, this browser"
+    assert got[5] == "1 slide, opened just now, this browser"
 
 
 # ------------------------------------------------------------ the wiring

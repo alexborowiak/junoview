@@ -1249,7 +1249,7 @@ def steps_deck(name: str, prefix: str, steps, notes: str) -> dict:
 
 def layers_deck() -> dict:
     return steps_deck("Layers", "ly", [
-        ("layers", 1, "Home › Layers lists everything on the slide"),
+        ("layers", 1, "The Layers tab beside the slide lists everything"),
         ("layers", 2, "Click the eye to hide something",
          [1446, 197, 24, 24]),
         ("layers", 3, "Click the lock so it can't move",

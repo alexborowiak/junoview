@@ -19,6 +19,41 @@
     var host=over?document.body:t.jvHome;
     if(host&&t.parentNode!==host) host.appendChild(t);
     t.classList.toggle('over-panel',!!over);
+    /* over the bar under the slide, not on it: its tabs and + Add are
+       pressed while a message is up */
+    var f=over?0:toastFloor();
+    t.style.bottom=f?(f+10)+'px':'';
+  }
+  /* how far the bars at the window's foot stand up from it, where they
+     are on screen: the bar under the slide and, standing on that, the bar
+     of the slides picked on File control's page (its Move to and Copy to
+     are pressed next) */
+  var TOAST_BARS=['.deck-sheets','.fdp-pick'],TOAST_REACH=64;
+  function toastFloor(){
+    var up=0,h=window.innerHeight;
+    TOAST_BARS.forEach(function(q,i){
+      var el=deckEl?deckEl.querySelector(q):null;
+      if(!el||!el.getClientRects().length) return;
+      var r=el.getBoundingClientRect();
+      /* (the first is at the foot or is not counted; the second counts
+         wherever a message over the first would stand on it) */
+      if(r.height&&r.bottom>h-up-(i?TOAST_REACH:4))
+        up=Math.max(up,Math.round(h-r.top));
+    });
+    return up;
+  }
+  /* ...and one of those bars drawn where a message already stands: the
+     message, the editor's or the page's own, goes over it */
+  function toastClearOf(el){
+    if(!el||!el.getClientRects().length) return;
+    var r=el.getBoundingClientRect();
+    ['deck-toast','doc-toast'].forEach(function(id){
+      var t=document.getElementById(id);
+      if(!t||t.hidden) return;
+      var q=t.getBoundingClientRect();
+      if(q.bottom>r.top&&q.top<r.bottom)
+        t.style.bottom=Math.round(window.innerHeight-r.top+10)+'px';
+    });
   }
   function toast(msg,ms){
     docToastAway();
@@ -352,6 +387,8 @@
     if(moreEl){
       moreEl.textContent='';moreEl.hidden=!o.more;
       dlg.classList.toggle('ask-wide',!!o.more);
+      /* (wider still for a row of cards: what draws them says so) */
+      dlg.classList.remove('ask-cards');
       if(o.more) o.more(moreEl);
     }
     /* A question asked over another answers that one: it is replaced, as a
@@ -470,7 +507,7 @@
     +'#pic-dlg,'   /* a slide as a picture */
     +'#mmd-dlg,'    /* a diagram typed as text */
     +'#pdfin-dlg,'  /* the pages of a PDF */
-    +'#nt-dlg,#dgm-dlg,#chart-data';
+    +'#dgm-dlg,#chart-data';
   function dlgShown(el){
     if(!el||el.hidden||el.closest('[hidden]')) return false;
     var r=el.getBoundingClientRect();
@@ -2234,80 +2271,44 @@
   /* ---- Asking where a new deck will live ----
      Every destination already exists behind the chevron beside Save, but
      a deck used to default silently to browser storage, and learning it
-     has a quota at the moment it fills is the worst time. So the first new
-     deck asks once and never again: answering writes TGKEY, and the
-     presence of TGKEY is the whole condition. Dismissing counts as "this
-     browser" rather than leaving it unset, so the prompt does not return
-     on every New. */
+     has a quota at the moment it fills is the worst time. So a new file's
+     one question (57g askNewFileName) asks it too, until it has been
+     answered once: answering writes TGKEY, and the presence of TGKEY is
+     the whole condition. */
   function saveTargetAsked(){return !!lsGet(TGKEY);}
-  /* held in the closure, not looked up by id: an id that only ever
-     exists after this function runs is a phantom to
-     test_every_id_the_js_looks_up_exists_somewhere, and it is right to
-     say so -- the check is what catches doors onto nothing. */
-  var saveAskEl=null;
-  function askWhereToSave(){
-    if(saveTargetAsked()) return;
-    if(deckDirName) return;          /* a folder already answers it */
-    if(saveAskEl){overlayHide(saveAskEl);saveAskEl.remove();}
-    var m=document.createElement('div');
-    m.className='sh-menu save-ask';saveAskEl=m;
-    var sah=menuHead(m,'save where?');
-    sah.appendChild(qBtn((APP.mode==='app'?'Beside the notebooks: saved next to the '
+  /* Where a file may be kept: [key, its words, what it means]. "For now"
+     and a warning on the browser's: the one answer that can lose work,
+     though still the right one for someone who just wants to start. */
+  function saveWhereOpts(){
+    var l=[];
+    if(APP.mode==='app') l.push(['project','Beside the notebooks',
+      'Next to the notebook']);
+    if(canPickDir) l.push(['folder','A folder on this computer',
+      'No size limit']);
+    l.push(['browser','This browser, for now',
+      'Not a file \u2014 clearing site data loses it']);
+    return l;
+  }
+  function saveWhereTake(k){
+    if(k==='project') setTarget('project');
+    else if(k==='folder') chooseSaveFolder();
+    else {
+      setTarget('browser');
+      toast('Kept in this browser, not in a file',7000);
+    }
+  }
+  /* not answered yet (a folder already answers it) */
+  function saveWhereAsks(){return !saveTargetAsked()&&!deckDirName;}
+  /* what each place means, behind the question's "?" */
+  function saveWhereHelp(){
+    return (APP.mode==='app'?'Beside the notebooks: saved next to the '
       +'notebook it came from.\n\n':'')
       +(canPickDir?'A folder on this computer: pick it once and every new '
         +'presentation saves there too, with no size limit.\n\n':'')
       +'This browser: nothing is written to a file. Clearing the '
       +'browser\u2019s site data loses the deck, and a deck with many '
       +'figures can fill the space a browser allows.\n\nChange it any '
-      +'time with \u25be beside Save.','Where to save'));
-    function row(label,note,fn){
-      var b=document.createElement('button');
-      b.className='dbtn vw-opt sa-opt';
-      var t=document.createElement('span');
-      t.className='sa-t';t.textContent=label;
-      var n=document.createElement('span');
-      n.className='sa-n';n.textContent=note;
-      b.appendChild(t);b.appendChild(n);
-      b.addEventListener('click',function(e){
-        e.stopPropagation();overlayHide(m);fn();
-      });
-      m.appendChild(b);
-      return b;
-    }
-    if(APP.mode==='app')
-      row('Beside the notebooks','Next to the notebook',function(){
-        setTarget('project');
-      });
-    if(canPickDir)
-      row('A folder on this computer','No size limit',
-        function(){chooseSaveFolder();});
-    /* "For now" and a warning: this is the one answer that can lose work,
-       though still the right default for someone who just wants to start.
-       The label carries the provisional, the note carries the warning, and
-       the row is marked so it does not look like the two that keep a
-       file. */
-    var br=row('This browser, for now',
-      'Not a file \u2014 clearing site data loses it',
-      function(){
-      setTarget('browser');
-      toast('Kept in this browser, not in a file',7000);
-    });
-    if(br) br.classList.add('sa-warn');
-    deckEl.appendChild(m);
-    /* Wait until the click that opened the deck has finished bubbling. New
-       presentation is reached by a click that continues to document, where
-       overlayBoot's outside-click handler pops whatever is on the stack.
-       Shown synchronously, this prompt would be pushed and immediately
-       closed. */
-    /* a menu or question already open comes first, or this would close
-       + Add's menu as soon as a new presentation arrived */
-    setTimeout(function ask(){
-      if(!m.isConnected) return;
-      if(saveTargetAsked()||deckDirName||deckEl.hidden){m.remove();return;}
-      var dlg=$('#ask-dlg');
-      if(overlayStack.length||(dlg&&!dlg.hidden)){setTimeout(ask,400);return;}
-      overlayShow(null,m);
-    },80);
+      +'time with \u25be beside Save.';
   }
   var AUTOKEY='semopts:'+SCOPE+':autosave';
   /* How often to autosave, not just whether. It is a countdown that can be
@@ -2637,6 +2638,10 @@
   /* always-visible Save button; the File menu keeps the rest */
   var saveBtn=$('#dc-save');
   function renderSaveBtn(){
+    /* File's "Save beside the notebooks" is there where File's Save does
+       not already save beside them */
+    var beside=$('#mi-save');
+    if(beside&&APP.mode==='app') beside.hidden=saveTarget==='project';
     if(!saveBtn) return;
     if(saveTarget==='file'){
       saveBtn.setAttribute('data-tip','Save now to '
@@ -2680,8 +2685,29 @@
      nothing, since its draft is its home. Every path that puts another
      deck on screen comes through here: loadPresentation,
      loadPresentationObj and the four New paths (50-review). */
+  /* the presentation that was on screen in the editor when another took
+     its place: what a new file that is not made after all goes back to
+     (57g newFileDrop) */
+  var deckLeft='';
+  function deckOnStage(){return mode==='edit'&&!deckEl.hidden;}
+  /* The words being typed are the file's they were typed in: their box is
+     left before the file is. A menu keeps the caret where it was, so New
+     pressed in one left the box open; shut as the next file was drawn, it
+     counted as that file's first change, and a new file nobody had
+     touched was kept. */
+  function deckEndTyping(){
+    var ae=document.activeElement;
+    if(ae&&ae.isContentEditable&&deckEl.contains(ae)){
+      try{ae.blur();}catch(e){}
+    }
+    flushTextEdits();
+  }
   function deckLeaving(){
+    /* (typeof: tests run this lifted, with no editor around it) */
+    deckLeft=(pres&&pres.name&&typeof deckOnStage==='function'
+      &&deckOnStage())?pres.name:'';
     if(!pres||!pres.name) return;
+    if(typeof deckEndTyping==='function') deckEndTyping();
     flushDraftWrite();
     if(typeof histKeep==='function') histKeep();
     var owes=source==='draft'&&!!editedDecks[pres.name];
@@ -9030,25 +9056,43 @@
   })();
 
   /* ---------- tabs opened / closed while the page lives ---------- */
-  /* The notebook buttons are greyed out without a notebook. The Insert
-     button and the flip book's "+ Figures" both pick from an open
-     notebook's cards, and with none open they would lead to an empty
-     picker. The title says what to do instead. */
+  /* The notebook buttons with no notebook open. The Insert tile and the
+     flip book's "+ Figures" pick from an open notebook's cards, and with
+     none open they would lead to an empty picker: a press then opens the
+     way to a notebook, and the title says so. Never greyed, which was a
+     button that did nothing. */
+  var NB_DOORS=[
+    ['#et-cell','Draw a frame, then pick a figure from a notebook to '
+      +'fill it \u2014 or a picture from this computer, the clipboard, '
+      +'or a path'],
+    ['#fp-add-cells','Pick figures from your notebook \u2014 click as '
+      +'many as you want, in order'],
+    ['#fmt-figures','Pick figures from a notebook \u2014 click as many '
+      +'as you want, in order \u2014 and each becomes a page of this '
+      +'book']];
+  function nbOpenNow(){return !!(APP.order&&APP.order.length);}
   function nbDoorsSync(){
-    var open=!!(APP.order&&APP.order.length);
-    [['#et-cell','Draw a frame, then pick a figure from a notebook to '
-        +'fill it \u2014 or a picture from this computer, the clipboard, '
-        +'or a path'],
-     ['#fp-add-cells','Pick figures from your notebook \u2014 click as '
-        +'many as you want, in order'],
-     ['#fmt-figures','Pick figures from a notebook \u2014 click as many '
-        +'as you want, in order \u2014 and each becomes a page of this '
-        +'book']].forEach(function(d){
+    var open=nbOpenNow();
+    NB_DOORS.forEach(function(d){
       var b=$(d[0]); if(!b) return;
-      b.disabled=!open;
-      b.title=open?d[1]:('Open a notebook first \u2014 this places its '
-        +'figures, tables and notes');
+      b.title=open?d[1]:('No notebook is open: a press opens one, and this '
+        +'then places its figures, tables and notes');
     });
+  }
+  function nbDoorsBoot(){
+    NB_DOORS.forEach(function(d){
+      var b=$(d[0]); if(!b) return;
+      /* first, before the tool the button arms */
+      b.addEventListener('click',function(e){
+        if(nbOpenNow()) return;
+        e.preventDefault();e.stopImmediatePropagation();
+        toast('Open a notebook first: its figures, tables and notes are '
+          +'placed from it',5000);
+        var tb=$('#tab-open');
+        if(tb) tb.click();
+      },true);
+    });
+    nbDoorsSync();
   }
   document.addEventListener('sem:shell',function(e){
     if(typeof storyInvalidate==='function') storyInvalidate();

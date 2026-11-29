@@ -50,10 +50,7 @@ def _new_talk(pg, annots):
     """A blank presentation whose first slide holds `annots`."""
     pg.evaluate("SemApp.deckNew()")
     time.sleep(1.5)
-    if pg.evaluate("!!document.querySelector('#nt-dlg:not([hidden])')"):
-        pg.keyboard.press("Enter")
-        time.sleep(1.5)
-    pg.keyboard.press("Escape")
+    pg.keyboard.press("Enter")       # the question a new file asks: Create
     time.sleep(0.3)
     pg.keyboard.press("Escape")
     time.sleep(0.3)
@@ -109,7 +106,8 @@ def test_typing_with_a_text_box_selected_types_in_the_box(page):
     pg, _ctx, _errors = page
     _new_talk(pg, [
         {"k": "text", "x": 10, "y": 20, "w": 60, "h": 12, "text": "Sea ice"},
-        {"k": "rect", "x": 10, "y": 60, "w": 20, "h": 20}])
+        {"k": "rect", "x": 10, "y": 60, "w": 20, "h": 20},
+        {"k": "arrow", "x1": 50, "y1": 70, "x2": 80, "y2": 70}])
     before = pg.evaluate(TOGGLES)
     c = pg.evaluate("""() => {const r=document.querySelector(
       '#deck-stage .slide .an-item[data-idx="0"]').getBoundingClientRect();
@@ -127,16 +125,35 @@ def test_typing_with_a_text_box_selected_types_in_the_box(page):
     assert pg.evaluate("SemApp.deckPres().slides[0].annots[0].text") == (
         "Sea ice grows hard")
     assert pg.evaluate(TOGGLES) == before, "no ruler, grid or guide switched"
-    # a shape selected is not a text box: R is still Rulers there
+    # a rectangle takes words as a text box does: a letter typed with it
+    # selected is typed in it (it is a text box that wears the shape from
+    # then on), and no ruler is switched
     c = pg.evaluate("""() => {const r=document.querySelector(
       '#deck-stage .slide .an-item[data-idx="1"]').getBoundingClientRect();
       return [r.left+r.width/2,r.top+r.height/2];}""")
     pg.mouse.click(c[0], c[1])
     time.sleep(0.5)
+    assert pg.evaluate(PICKED) == [1]
+    pg.keyboard.press("r")
+    time.sleep(0.5)
+    assert pg.evaluate("document.activeElement.isContentEditable")
+    pg.keyboard.press("Escape")
+    time.sleep(0.5)
+    shape = pg.evaluate("SemApp.deckPres().slides[0].annots[1]")
+    assert (shape["k"], shape["text"], bool(shape["shape"])) == (
+        "text", "r", True), shape
+    assert pg.evaluate(TOGGLES) == before, "no ruler switched from a shape"
+    # an arrow takes no words: R is still Rulers there
+    c = pg.evaluate("""() => {const r=document.querySelector(
+      '#deck-stage .slide .an-item[data-idx="2"]').getBoundingClientRect();
+      return [r.left+r.width/2,r.top+r.height/2];}""")
+    pg.mouse.click(c[0], c[1])
+    time.sleep(0.5)
+    assert pg.evaluate(PICKED) == [2]
     pg.keyboard.press("r")
     time.sleep(0.4)
     after = pg.evaluate(TOGGLES)
-    assert after[0] != before[0], "R with a shape selected is Rulers"
+    assert after[0] != before[0], "R with an arrow selected is Rulers"
     pg.keyboard.press("r")
     time.sleep(0.3)
     # Delete with the text box selected still deletes the box
@@ -147,5 +164,5 @@ def test_typing_with_a_text_box_selected_types_in_the_box(page):
     time.sleep(0.5)
     pg.keyboard.press("Delete")
     time.sleep(0.5)
-    assert pg.evaluate("SemApp.deckPres().slides[0].annots.map(a=>a.k)") == [
-        "rect"]
+    assert pg.evaluate("SemApp.deckPres().slides[0].annots.map(a=>a.text"
+                       "||a.k)") == ["r", "arrow"]

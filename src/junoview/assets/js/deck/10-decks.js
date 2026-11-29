@@ -1545,7 +1545,9 @@
       var m=presFactsMemo[name];
       if(!m||m.raw!==raw){
         var d=loadDraft(name);
-        m=presFactsMemo[name]={raw:raw,f:d?presFactsOf(d):null};
+        m=presFactsMemo[name]={raw:raw,f:d?presFactsOf(d):null,
+          /* (typeof: a test lifts presFacts without it) */
+          pic:(d&&typeof presPicOf==='function')?presPicOf(d):null};
       }
       if(m.f) return m.f;
     } else delete presFactsMemo[name];
@@ -1553,6 +1555,48 @@
     if(!s) return null;
     var f=presFactsOf(s);f.name=name;
     return f;
+  }
+  /* ---- A row's picture ----
+     A list draws a presentation's first slide small, in place of an icon:
+     among two dozen of them the right one is found by how it looks. It is
+     painted from what the list already holds, and the deck is never
+     opened for it: a draft's first slide is kept beside its facts (its
+     string is parsed once for those anyway), a saved deck's is read off
+     the saved list, uncopied. What a slide is painted with (the palette,
+     the styles, the page, the masters) comes with it; the other slides do
+     not. Only what has slides to show: not a logbook, a board, a notes
+     page, a project, a collection or a custom view, which all have a
+     kind. A picture too heavy to keep and decode for a thumbnail the size
+     of a word (PIC_SRC_MAX characters of it) is drawn as its box. */
+  var PIC_SRC_MAX=1500000;
+  function presPicOf(p){
+    if(!p||p.kind||!Array.isArray(p.slides)||!p.slides.length) return null;
+    var d={},s=p.slides[0];
+    Object.keys(p).forEach(function(k){if(k!=='slides') d[k]=p[k];});
+    function heavy(a){
+      return !!a&&typeof a.src==='string'&&a.src.length>PIC_SRC_MAX;}
+    if(s&&Array.isArray(s.annots)&&s.annots.some(heavy)){
+      var c={};
+      Object.keys(s).forEach(function(k){c[k]=s[k];});
+      c.annots=s.annots.map(function(a){
+        if(!heavy(a)) return a;
+        var b={};
+        Object.keys(a).forEach(function(k){if(k!=='src') b[k]=a[k];});
+        return b;
+      });
+      s=c;
+    }
+    d.slides=[s];
+    return d;
+  }
+  function presPic(name){
+    if(pres&&pres.name===name) return presPicOf(pres);
+    if(draftGet(name)){
+      presFacts(name);
+      var m=presFactsMemo[name];
+      if(m&&m.f) return m.pic||null;
+    }
+    return presPicOf(savedRawByName(name));
   }
   function presentationSummary(name){
     var p=presFacts(name);
@@ -1575,7 +1619,11 @@
       where:w.text,whereKind:w.kind,
       parts:p.parts||[],
       binder:p.kind==='binder',members:p.members||[],own:p.own||[],
-      at:Math.max(m.edited||0,m.saved||0,m.opened||0)};
+      /* when it was last touched (what a list is ordered by), and of that
+         when it was changed and when it was only opened (what its row
+         says) */
+      at:Math.max(m.edited||0,m.saved||0,m.opened||0),
+      edited:Math.max(m.edited||0,m.saved||0),opened:m.opened||0};
   }
   /* ---- Where each presentation lives, and when it was touched ----
      Each deck keeps a small record: its home (file / project / browser),
@@ -1588,10 +1636,12 @@
      the deck. */
   var DECK_META_KEY=PFX+'deck-meta';
   /* the line a row prints under a deck's name: how long it is, when it
-     was last touched, where it lives -- "12 slides, 2 h ago,
-     talk.junoview.html". Where it lives comes last: it is the longest, it
-     has commas of its own ("this browser, not yet in a file"), and it is
-     what a narrow row can lose the end of. */
+     was last changed, where it lives -- "12 slides, edited 2 h ago,
+     talk.junoview.html". When says what happened then: "edited", or, for
+     one never changed, "opened" (a bare "just now" on a file only looked
+     at read as work done on it). Where it lives comes last: it is the
+     longest, it has commas of its own ("this browser, not yet in a
+     file"), and it is what a narrow row can lose the end of. */
   function deckRowWords(p){
     if(!p) return '';
     var bits=[];
@@ -1605,7 +1655,11 @@
     /* and what is grouped with it */
     if(p.group&&p.group.length)
       bits.push('group of '+(p.group.length+1));
-    if(p.at&&typeof histWhen==='function') bits.push(histWhen(p.at));
+    if(typeof histWhen==='function'){
+      if(p.edited) bits.push('edited '+histWhen(p.edited));
+      else if(p.opened) bits.push('opened '+histWhen(p.opened));
+      else if(p.at) bits.push(histWhen(p.at));
+    }
     if(p.where) bits.push(p.where);
     return bits.join(', ');
   }
