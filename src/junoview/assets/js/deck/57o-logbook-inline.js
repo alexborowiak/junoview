@@ -286,7 +286,9 @@
     },0);
     return changed;
   }
-  /* the caret's last place in the running text, for a picture put in */
+  /* the caret's last place in the running text: its paragraph, for a
+     picture put in, and the place itself (`c`, lbCaretGet), for the keys
+     to go back to */
   var lbLastCaret=null;
   function lbCaretNote(){
     var tx=lbEditor();
@@ -295,7 +297,29 @@
     if(!s||!s.rangeCount) return;
     var p=paraAt(tx,s.getRangeAt(0).startContainer,s.getRangeAt(0).startOffset);
     if(!p) return;
-    lbLastCaret={key:tx._lbKey,i:paraEls(tx).indexOf(p),pres:pres,t:Date.now()};
+    lbLastCaret={key:tx._lbKey,i:paraEls(tx).indexOf(p),pres:pres,t:Date.now(),
+      c:lbCaretGet()};
+  }
+  /* A question takes the keys from the words being typed (60 askText).
+     Answered or cancelled, it gives them back when they would be nowhere:
+     nothing selected, nothing else open, the focus on nothing. The caret
+     is put where it last was, so the next key is a letter and not one of
+     the editor's own (R rulers, G grid, H guides). */
+  function lbCaretBack(){
+    if(!isLogbook()||mode!=='edit') return;
+    /* (the running text is itself the box selected while it is typed in:
+       anything else selected is what the keys are for) */
+    var sl=pres.slides[cur],
+      on=typeof selAnnot==='number'?((sl&&sl.annots)||[])[selAnnot]:null;
+    if(selIdxs().length>1||(selAnnot!==null&&!(on&&on.flow))) return;
+    /* (the question's own field still has the focus as it closes) */
+    var ae=document.activeElement;
+    if(ae&&ae!==document.body&&!(ae.closest&&ae.closest('#ask-dlg'))) return;
+    if(overlayNow||(typeof askOver==='function'&&askOver())) return;
+    if(document.querySelector('.aa-dlg:not([hidden])')) return;
+    var lc=lbLastCaret,tx=lbTx();
+    if(!tx||tx.__lbDead||!lc||lc.pres!==pres||lc.key!==lbLiveKey()) return;
+    lbCaretPut(lc.c||{a:lc.i,ao:0,b:lc.i,bo:0});
   }
   /* New objects on a logbook's page (lbAfterEdit): a picture, figure or
      chart put in while the caret was in the running text goes in line,

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### History reads a logbook's words
+
+- History compared two versions slide by slide and box by box, and a
+  logbook's running text is no box: a logbook whose words had changed was
+  told "no difference". Two versions of a logbook are now read as their
+  paragraphs. The Words tab shows each paragraph that is different, what
+  was put in underlined and what was taken out struck through, and the
+  heading counts the words put in and taken out. Go to closes History at
+  the paragraph.
+- In a logbook the panel says "By page" and "the logbook you are
+  editing".
+- A question asked while a logbook is being typed in (the name of a
+  checkpoint) gives the caret back when it is answered or cancelled. The
+  keys were left nowhere, and the letters typed next were the editor's
+  own keys: R rulers, G grid, H guides.
+
 ### The notebook page uses its room
 
 - The outline is down the left as a notebook opens, where the window is

@@ -10081,6 +10081,21 @@ body.light .deck-notesed,body.light .img-ov,body.light .vfull{
 .deck.editing .lb-body.lb-live span[data-td][data-sum]{
   text-decoration:underline dotted color-mix(in srgb,var(--accent,var(--cyan)) 70%,transparent);
   text-underline-offset:3px;}
+/* ---- History's Words tab: two versions of a logbook's words ----
+   A paragraph that is different, what was put in underlined and what
+   was taken out struck through; between them, how many are the same. */
+.hw-p{margin:0 0 9px;font:13px/1.5 var(--sans);color:var(--chrome-ink);
+  overflow-wrap:anywhere;}
+.hw-p ins{text-decoration:underline;text-decoration-thickness:2px;
+  text-underline-offset:2px;text-decoration-color:#3cbe78;
+  background:color-mix(in srgb,#3cbe78 16%,transparent);}
+.hw-p del{text-decoration:line-through;text-decoration-color:#e84855;
+  color:var(--chrome-ink-2);
+  background:color-mix(in srgb,#e84855 13%,transparent);}
+.hw-same{margin:0 0 9px;font:11.5px var(--sans);color:var(--chrome-ink-3);}
+.hw-sec{margin:12px 0 6px;font:600 12px var(--sans);
+  color:var(--chrome-ink);}
+.hw-go{font:11.5px var(--sans);white-space:nowrap;}
 /* ---- Values: the pane ----
    The form on top adds one; under it a card a value: its name and how
    many places hold it, the field with what it says, and its two

@@ -327,6 +327,9 @@
      An overlay, like the overview map and the notes editor: it wants the
      screen while you are comparing and none of it after. */
   var histSel='', histAgainst='', histView='slide', histAllSlides=false;
+  /* a logbook's comparison opens on its words (46e); By page, By type
+     and Pictures are a press away, and the choice is kept */
+  var histWords=true;
   /* Whether the comparison was picked by hand. The newest version
      defaults to being compared with the version before it, applied only
      when nothing was picked by hand. Testing `if(histAgainst)` cannot
@@ -643,6 +646,11 @@
       if(bEnt&&(bEnt.at||0)<(ent.at||0)){
         older=now;newer=then;olderEnt=bEnt;newerEnt=aEnt;}
       var d=deckDiff(older,newer),list=deckChanges(older,newer);
+      /* a logbook is its running text, which is no box of any page: its
+         two versions are read as their words too */
+      var lbk=presKind(older)==='logbook'||presKind(newer)==='logbook',
+        wd=lbk?hwDiff(older,newer):null,wsay=wd?hwSay(wd):'',
+        wordsOn=lbk&&histWords;
       /* ---- what this version is, and what it is being read against */
       var head=document.createElement('div');
       head.className='dh-head2';
@@ -650,7 +658,8 @@
       ttl.className='dh-h2t';
       ttl.textContent=histLabel(olderEnt)+' \u2192 '
         +(newerEnt?histLabel(newerEnt):'now')
-        +': '+chSummary(list);
+        +': '+(wsay?wsay+(list.length?', '+chSummary(list):'')
+          :chSummary(list));
       head.appendChild(ttl);
       if(!d.byName){
         var warn=document.createElement('span');
@@ -727,6 +736,16 @@
       /* ---- the three readings */
       var tabs=document.createElement('div');
       tabs.className='dh-tabs';
+      if(lbk){
+        var wb=document.createElement('button');
+        wb.className='dbtn dh-tab'+(wordsOn?' on':'');
+        wb.textContent='Words';
+        wb.title='The words put in and taken out, paragraph by paragraph';
+        wb.setAttribute('aria-pressed',String(wordsOn));
+        wb.addEventListener('click',function(){
+          histWords=true;histCompare(ov,ent);});
+        tabs.appendChild(wb);
+      }
       [['slide','By slide','Every slide that is different, and what is '
         +'different about it'],
        ['type','By type','The same changes grouped by what they ARE, '
@@ -735,14 +754,21 @@
        ['pic','Pictures','The two versions side by side']]
         .forEach(function(p){
           var b=document.createElement('button');
-          b.className='dbtn dh-tab'+(histView===p[0]?' on':'');
+          var lit=histView===p[0]&&!wordsOn;
+          b.className='dbtn dh-tab'+(lit?' on':'');
           b.textContent=p[1];b.title=p[2];
-          b.setAttribute('aria-pressed',(histView===p[0]).toString());
+          /* a logbook has pages */
+          if(lbk&&p[0]==='slide'){
+            b.textContent='By page';
+            b.title='Every page that is different, and what is different '
+              +'about it';
+          }
+          b.setAttribute('aria-pressed',lit.toString());
           b.addEventListener('click',function(){
-            histView=p[0];histCompare(ov,ent);});
+            histWords=false;histView=p[0];histCompare(ov,ent);});
           tabs.appendChild(b);
         });
-      if(histView==='pic'){
+      if(histView==='pic'&&!wordsOn){
         var lab=document.createElement('label');
         lab.className='dh-every';
         var cb=document.createElement('input');
@@ -758,7 +784,15 @@
       body.appendChild(tabs);
       var list2=document.createElement('div');
       list2.className='dh-chlist';
-      if(!list.length&&histView!=='pic'){
+      if(wordsOn){
+        if(!wd.ins&&!wd.del) list2.innerHTML='<div class="selpane-empty">'
+          +(histAgainst?'The words of these two versions are the same.'
+            :'The words are as they were in this version.')+'</div>';
+        /* (to a paragraph of the logbook on screen, when that is the
+           newer of the two) */
+        else hwDraw(list2,wd,histAgainst?null:function(key,at){
+          histPanelClose();lbGoPara(at,key);});
+      } else if(!list.length&&histView!=='pic'){
         /* an empty answer must say which two versions were compared:
            "nothing is different between these two" on a screen whose two
            ends cannot be seen makes the panel feel broken */
@@ -838,6 +872,7 @@
       +'two of them instead.';
     var o0=document.createElement('option');
     o0.value='';o0.textContent='now (the deck you are editing)';
+    if(isLogbook()) o0.textContent='now (the logbook you are editing)';
     sel.appendChild(o0);
     histIxCache.slice().reverse().forEach(function(e){
       if(e.id===ent.id) return;

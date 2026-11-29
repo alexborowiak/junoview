@@ -123,6 +123,7 @@ DECK_PARTS = (
     "46c3-merge-make",
     "46d-merge-screen",
     "46d2-merge-list",
+    "46e-history-words",
     "47-charts",
     "47b-chart-types",
     "48-animation",

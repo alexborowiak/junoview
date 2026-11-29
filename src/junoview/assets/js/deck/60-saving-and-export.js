@@ -429,6 +429,9 @@
       if(mh){mh.textContent='';mh.hidden=true;}
       var f=askCb;askCb=null;
       if(f) f(v,why||'');
+      /* a logbook's words have the keys again (57o), unless the answer
+         asked another question */
+      if(dlg.hidden&&typeof lbCaretBack==='function') lbCaretBack();
     }
     function ok(){
       /* an answer that is not one is reported, and the question stays */
