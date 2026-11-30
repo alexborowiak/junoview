@@ -111,3 +111,63 @@ def test_installed_it_always_starts_the_app():
     desk = (WIN / "junoview_desktop.py").read_text(encoding="utf-8")
     assert 'main(["--app", *argv])' in desk
     assert 'main(["--app", "--root", str(documents())])' in desk
+
+
+def _smoke():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("jv_windows_smoke",
+                                                  WIN / "smoke.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _free_port() -> int:
+    import socket
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_the_app_is_started_and_asked_for_its_page(monkeypatch):
+    """What a build never does. Run here on the desktop app's own entry
+    from source, as the installer's workflow runs it on the app the setup
+    program has put in place."""
+    import os
+    import sys
+
+    import pytest
+
+    smoke = _smoke()
+    monkeypatch.setenv("PYTHONPATH", str(ROOT / "src") + os.pathsep
+                       + os.environ.get("PYTHONPATH", ""))
+    said = smoke.check([sys.executable, "-u",
+                        str(WIN / "junoview_desktop.py")], port=_free_port())
+    assert said.startswith("page ") and " editor " in said
+    # a program that gives no address is said to have given none
+    monkeypatch.setattr(smoke, "START", 5)
+    with pytest.raises(SystemExit) as stop:
+        smoke.check([sys.executable, "-c", "print('no app here')", "--"],
+                    port=_free_port())
+    assert "printed no address" in str(stop.value)
+    assert "no app here" in str(stop.value)
+
+
+def test_the_workflow_builds_installs_and_starts():
+    flow = (ROOT / ".github" / "workflows" / "windows-installer.yml"
+            ).read_text(encoding="utf-8")
+    assert "runs-on: windows-latest" in flow
+    # when the installer's own files change, and from the Actions tab
+    assert '- "windows/**"' in flow and "workflow_dispatch:" in flow
+    build = flow.index("python windows/build.py")
+    install = flow.index('-ArgumentList "--quiet"')
+    start = flow.index("python windows/smoke.py "
+                       '"$env:LOCALAPPDATA\\Programs\\Junoview\\Junoview.exe"')
+    assert build < install < start
+    # the setup program takes --quiet, and puts the app where that says
+    setup = (WIN / "junoview_setup.py").read_text(encoding="utf-8")
+    assert 'quiet = "--quiet" in argv' in setup
+    assert '/ "Programs" / "Junoview"' in setup

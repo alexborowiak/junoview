@@ -12,6 +12,11 @@ folder, so it starts at once rather than unpacking itself every launch),
 zipped, then that zip inside one setup program (junoview_setup.py) that
 puts it in place. The result is docs/download/JunoviewSetup.exe, which
 the Servers page links to, unless a path is given.
+
+The build checks that the app holds the package's files (check_app). It
+does not run what it has built: .github/workflows/windows-installer.yml
+does, on a Windows machine (it installs the setup program and starts the
+app with smoke.py). Run that workflow before a new installer goes out.
 """
 
 from __future__ import annotations

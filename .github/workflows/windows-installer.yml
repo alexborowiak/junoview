@@ -1,0 +1,53 @@
+name: Windows installer
+
+# The setup program is built on a Windows machine, run, and the app it
+# puts in place is started and asked for its page. A build does none of
+# that by itself, and an installer that holds the program and none of its
+# pages still builds. Runs when the installer's own files change, and from
+# the Actions tab before a new JunoviewSetup.exe is published.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - ".github/workflows/windows-installer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    name: build, install and start
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyinstaller
+
+      - name: build the setup program
+        run: python windows/build.py "$env:RUNNER_TEMP\JunoviewSetup.exe"
+
+      # as a person's double-click does, less the two questions
+      - name: install it
+        run: |
+          $setup = Start-Process "$env:RUNNER_TEMP\JunoviewSetup.exe" -ArgumentList "--quiet" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup ended with $($setup.ExitCode)" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Junoview\Junoview.exe")) { throw "Setup put no app in place" }
+
+      - name: start the installed app and ask it for its page
+        run: python windows/smoke.py "$env:LOCALAPPDATA\Programs\Junoview\Junoview.exe"
+
+      # the very file that was installed and started, to publish or to try
+      - name: keep the setup program
+        uses: actions/upload-artifact@v4
+        with:
+          name: JunoviewSetup
+          path: ${{ runner.temp }}/JunoviewSetup.exe
+          retention-days: 14
