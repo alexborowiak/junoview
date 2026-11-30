@@ -1,10 +1,12 @@
 """Each interactive guide, done in a browser.
 
-tests/test_interactive_guides.py reads the three lists and runs the
-stepping; this serves a web build with the example in it and does what each
-sign says, as someone following it would: the click lands on what the sign
-rings. Every sign has to be on screen and clear of the thing it points at,
-in a laptop-sized window (1316x670) and in a small one.
+tests/test_interactive_guides.py reads the lists and runs the stepping;
+this serves a web build and does what each sign says, as someone following
+it would: the click lands on what the sign rings. Every sign has to be on
+screen, and clear of the thing it points at, in a laptop-sized window
+(1316x670) and in a small one. A guide started from Home works in a
+practice file that no list shows; one started in an open presentation
+works on a practice slide that goes when it ends.
 
 Opt-in like the other browser suites: set ``JUNOVIEW_BROWSER_TESTS=1``.
 Written for Playwright; where it is not installed it runs through
@@ -28,8 +30,8 @@ pytestmark = pytest.mark.skipif(
     reason="set JUNOVIEW_BROWSER_TESTS=1 for real-browser checks")
 
 SEEN = ("try{localStorage.setItem('junoview:intro','1');"
-        "localStorage.setItem('plotline-tour','1');"
-        "localStorage.setItem('plotline-tour-editor','1');}catch(e){}")
+        "localStorage.setItem('plotline-tour','1');%s}catch(e){}")
+EDITOR_SEEN = "localStorage.setItem('plotline-tour-editor','1');"
 STATE = "()=>SemApp.guideState?SemApp.guideState():null"
 RING = """()=>{const r=document.querySelector('.gd-ring');if(!r)return null;
   const b=r.getBoundingClientRect();
@@ -40,10 +42,20 @@ SIGN = """()=>{const n=document.querySelector('.gd-note'),
   const a=n.getBoundingClientRect(),b=r?r.getBoundingClientRect():null;
   return {on:a.left>=0&&a.top>=0&&a.right<=innerWidth&&a.bottom<=innerHeight,
     over:!!b&&a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom,
+    next:!!document.getElementById('gd-go'),
     words:n.querySelector('.gd-t').textContent};}"""
 OBJECTS = """()=>SemApp.deckAnnots().map(a=>({k:a.k,name:a.name||'',w:a.w,
   h:a.h,size:a.size,b:!!a.b,color:a.color||'',lid:a.lid||'',
   lnk:(a.lnk||[]).map(l=>l.k).sort()}))"""
+RECENT = "()=>(SemApp.deckRecentNames()||[]).map(p=>p.name)"
+#: every guide, and the kind of file it is for
+ALL = [("tour-pres", "pres"), ("styles", "pres"), ("code", "pres"),
+       ("link", "pres"), ("linktext", "pres"), ("layers", "pres"),
+       ("clone", "pres"), ("anim", "pres"), ("story", "pres"),
+       ("versions", "pres"), ("history", "pres"), ("scroll", "pres"),
+       ("tour-log", "log"), ("proof", "log"), ("track", "log"),
+       ("contents", "log"), ("focus", "log"), ("tour-star", "star"),
+       ("start", "star")]
 
 
 class _Quiet(http.server.SimpleHTTPRequestHandler):
@@ -83,10 +95,11 @@ def chromium():
         browser.close()
 
 
-def _open(chromium, site, width=1316, height=670, motion="no-preference"):
+def _open(chromium, site, width=1316, height=670, motion="no-preference",
+          editor_seen=True):
     ctx = chromium.new_context(viewport={"width": width, "height": height},
                                reduced_motion=motion)
-    ctx.add_init_script(SEEN)
+    ctx.add_init_script(SEEN % (EDITOR_SEEN if editor_seen else ""))
     for url in ("https://cdn.jsdelivr.net/**", "https://cdn.plot.ly/**",
                 "https://static.cloudflareinsights.com/**"):
         ctx.route(url, lambda r: r.abort())
@@ -94,25 +107,46 @@ def _open(chromium, site, width=1316, height=670, motion="no-preference"):
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(site, wait_until="load")
-    page.wait_for_function("!!window.SemApp&&!!document.querySelector("
-                           "'#welcome-gdmenu .wj-exitem')")
+    page.wait_for_function("!!window.SemApp&&!!document.getElementById("
+                           "'welcome-guides')")
     return ctx, page, errors
 
 
-def _start(page, guide: str) -> None:
-    """Home's Guides menu, then the guide's row."""
-    page.evaluate("()=>document.getElementById('welcome-guides').click()")
-    assert page.evaluate(
-        "()=>!document.getElementById('welcome-gdmenu').hidden")
-    page.evaluate("g=>document.querySelector('#welcome-gdmenu "
-                  "[data-guide=\"'+g+'\"]').click()", guide)
+def _side(page, kind: str) -> None:
+    page.evaluate("k=>document.getElementById('welcome-side-'+k).click()",
+                  kind)
+    page.wait_for_timeout(300)
+
+
+def _wait_drawn(page, guide: str) -> None:
     page.wait_for_function(
         "g=>{const s=SemApp.guideState&&SemApp.guideState();"
         "return !!s&&s.id===g&&s.drawn;}", arg=guide, timeout=40000)
     page.wait_for_timeout(900)
 
 
-def _follow(page, until: str = "", most: int = 12) -> list[str]:
+def _start(page, guide: str, kind: str = "pres") -> None:
+    """Home's Interactive guides on the kind's side, then the guide's row."""
+    _side(page, kind)
+    page.evaluate("()=>document.getElementById('welcome-guides').click()")
+    assert page.evaluate("()=>!!document.getElementById('gd-list')")
+    page.evaluate("g=>document.querySelector('#gd-list "
+                  "[data-guide=\"'+g+'\"]').click()", guide)
+    _wait_drawn(page, guide)
+
+
+def _new(page, kind: str = "pres") -> None:
+    """A new file of the kind, named as it offers."""
+    _side(page, kind)
+    page.evaluate("b=>document.getElementById(b).click()",
+                  {"pres": "welcome-new", "log": "welcome-newlog",
+                   "star": "welcome-newstar"}[kind])
+    page.wait_for_selector("#ask-dlg:not([hidden])", timeout=20000)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(900)
+
+
+def _follow(page, until: str = "", most: int = 16) -> list[str]:
     """Do what each sign says until the guide ends (or a sign starting with
     ``until`` shows); the words of every sign met, in order."""
     met: list[str] = []
@@ -121,19 +155,44 @@ def _follow(page, until: str = "", most: int = 12) -> list[str]:
         if not st or st["ended"]:
             break
         sign = page.evaluate(SIGN)
-        assert sign and sign["on"] and not sign["over"], (st, sign)
+        assert sign and sign["on"], (st, sign)
+        # a sign about what to click is never over it
+        assert sign["next"] or not sign["over"], (st, sign)
         assert sign["words"] == st["say"]
         met.append(st["say"])
         if until and st["say"].startswith(until):
             break
         c = page.evaluate(RING)
-        if st["say"].startswith("Hold Shift"):
+        say = st["say"]
+        if sign["next"]:
+            if say.startswith("Type a few"):
+                page.mouse.click(c[0], c[1])
+                page.keyboard.type(" New words.")
+            page.evaluate("()=>document.getElementById('gd-go').click()")
+        elif say.startswith("Hold Shift"):
             page.keyboard.down("Shift")
             page.mouse.click(c[0], c[1])
             page.keyboard.up("Shift")
-        elif st["say"].startswith("Type"):
+        elif say.startswith("Type"):
             page.keyboard.type("print(2 + 2)")
-        elif "Ctrl+B" in st["say"]:
+        elif say.startswith("Drag a corner"):
+            # select it, then drag its corner handle (a second go if the
+            # first press only selected it)
+            for _ in range(2):
+                page.mouse.click(c[0], c[1])
+                page.wait_for_timeout(400)
+                c = page.evaluate(RING)
+                hx, hy = c[2] + c[4] - 4, c[3] + c[5] - 4
+                page.mouse.move(hx, hy)
+                page.mouse.down()
+                page.mouse.move(hx + 40, hy + 22, steps=6)
+                page.mouse.up()
+                page.wait_for_timeout(600)
+                now = page.evaluate(STATE)
+                if not now or now["ended"] or now["say"] != say:
+                    break
+                c = page.evaluate(RING) or c
+        elif "Ctrl+B" in say:
             page.mouse.click(c[0], c[1])
             page.wait_for_timeout(300)
             page.keyboard.press("Control+b")
@@ -141,100 +200,137 @@ def _follow(page, until: str = "", most: int = 12) -> list[str]:
             page.mouse.click(c[0], c[1])
         page.wait_for_function(
             "s=>{const n=SemApp.guideState();return !n||n.ended||n.say!==s;}",
-            arg=st["say"], timeout=8000)
+            arg=say, timeout=8000)
         page.wait_for_timeout(1000)
     return met
 
 
-def test_home_lists_the_guides_and_the_style_system_one_runs(chromium, site):
+@pytest.mark.parametrize("guide,kind", ALL)
+def test_every_guide_can_be_followed_to_its_end(chromium, site, guide, kind):
     ctx, page, errors = _open(chromium, site)
     try:
-        assert page.evaluate(
-            "()=>[...document.querySelectorAll('#welcome-gdmenu .wj-exitem')]"
-            ".map(b=>b.textContent.trim())") == [
-                "Style system", "Runnable code", "Link two pictures",
-                "Link text styles"]
-        _start(page, "styles")
-        assert page.evaluate("()=>SemApp.deckState().name") == \
-            "Style system guide"
+        _start(page, guide, kind)
+        _follow(page)
+        st = page.evaluate(STATE)
+        assert st and st["ended"], st
+        assert errors == []
+    finally:
+        ctx.close()
+
+
+def test_from_home_a_guide_makes_a_practice_file_no_list_shows(chromium,
+                                                               site):
+    ctx, page, errors = _open(chromium, site)
+    try:
+        _side(page, "pres")
+        page.evaluate("()=>document.getElementById('welcome-guides').click()")
+        rows = page.evaluate("()=>[...document.querySelectorAll("
+                             "'#gd-list .gdl-row[data-guide]')]"
+                             ".map(b=>b.dataset.guide)")
+        assert rows == [g for g, k in ALL if k == "pres"]
+        page.evaluate("()=>document.querySelector('#gd-list "
+                      "[data-guide=\"styles\"]').click()")
+        _wait_drawn(page, "styles")
+        name = page.evaluate("()=>SemApp.deckState().name")
+        assert name == "Style system guide"
+        assert page.evaluate("n=>SemApp.guidePractice(n)", name)
         # one heading was changed by hand ...
-        sizes = "()=>SemApp.deckPres().slides.map(s=>s.annots[0].size)"
-        assert page.evaluate(sizes) == [3.4, 5, 5]
+        sizes = "()=>SemApp.deckPres().slides[0].annots.map(a=>a.size)"
+        before = page.evaluate(sizes)
+        assert before[0] != before[1]
         met = _follow(page)
         assert met == ["Click Style system", "One heading does not match",
                        "Click + to make every heading bigger", "Click Close"]
-        # ... and now all three match, bigger, with the screen closed
         after = page.evaluate(sizes)
-        assert len(set(after)) == 1 and after[0] > 5
-        assert not page.evaluate("()=>!!document.getElementById('deck-design')")
-        end = page.evaluate(STATE)
-        assert end["ended"] and end["say"] == "Every heading matches now"
-        # the last sign offers the next guide, and starts it
+        assert after[0] == after[1] and after[0] > before[0]
+        # the last sign offers the next guide, which takes the practice
+        # file's place
         assert page.evaluate("()=>document.getElementById('gd-next')"
                              ".textContent") == "Next guide: Runnable code"
         page.evaluate("()=>document.getElementById('gd-next').click()")
-        page.wait_for_function(
-            "()=>{const s=SemApp.guideState();return !!s&&s.id==='code'"
-            "&&s.drawn;}", timeout=40000)
+        _wait_drawn(page, "code")
         assert page.evaluate("()=>SemApp.deckState().name") == \
             "Runnable code guide"
+        tabs = page.evaluate("()=>[...document.querySelectorAll("
+                             "'.top-pres-tab')].map(t=>t.textContent.trim())")
+        assert "Style system guide" not in tabs
+        page.evaluate("()=>document.getElementById('gd-stop').click()")
+        # on no list, and closed without a question
+        page.evaluate("()=>{location.hash='#/';}")
+        page.wait_for_timeout(1000)
+        assert page.evaluate(RECENT) == []
         assert errors == []
     finally:
         ctx.close()
 
 
-def test_the_runnable_code_guide_puts_a_box_on_the_slide(chromium, site):
+def test_in_an_open_presentation_the_guide_uses_a_practice_slide(chromium,
+                                                                 site):
     ctx, page, errors = _open(chromium, site)
     try:
-        _start(page, "code")
-        met = _follow(page)
-        assert met == ["Click Objects", "Click Runnable code",
-                       "Click on the slide", "Type print(2 + 2)", "Click Run"]
-        box = [a for a in page.evaluate("()=>SemApp.deckAnnots()")
-               if a["k"] == "code"]
-        assert len(box) == 1 and box[0]["text"] == "print(2 + 2)"
-        assert box[0].get("run") == 1
-        assert page.evaluate(STATE)["ended"]
+        _new(page)
+        name = page.evaluate("()=>SemApp.deckState().name")
+        slides = "()=>SemApp.deckPres().slides.length"
+        assert page.evaluate(slides) == 1
+        page.evaluate("()=>document.getElementById('rbn-guides').click()")
+        assert page.evaluate("()=>[...document.querySelectorAll("
+                             "'#gd-list .gdl-row[data-guide]')]"
+                             ".map(b=>b.dataset.guide)") == \
+            [g for g, k in ALL if k == "pres"]
+        page.evaluate("()=>document.querySelector('#gd-list "
+                      "[data-guide=\"layers\"]').click()")
+        _wait_drawn(page, "layers")
+        # the same file, with a practice slide after the one on screen
+        assert page.evaluate("()=>SemApp.deckState().name") == name
+        assert page.evaluate(slides) == 2
+        _follow(page)
+        objs = {a["name"] for a in page.evaluate(OBJECTS)}
+        assert {"Back", "Middle", "Front"} <= objs
+        # Done takes it away again
+        page.evaluate("()=>document.getElementById('gd-done').click()")
+        page.wait_for_timeout(400)
+        assert page.evaluate(slides) == 1
+        # ... and Keep this slide keeps it
+        page.evaluate("()=>SemApp.guideStart('clone')")
+        _wait_drawn(page, "clone")
+        _follow(page)
+        page.evaluate("()=>document.getElementById('gd-keep').click()")
+        page.wait_for_timeout(400)
+        assert page.evaluate(slides) == 2
         assert errors == []
     finally:
         ctx.close()
 
 
-def test_the_link_guides_link_what_they_point_at(chromium, site):
-    ctx, page, errors = _open(chromium, site)
+def test_the_first_presentation_opened_plays_the_basics(chromium, site):
+    ctx, page, errors = _open(chromium, site, editor_seen=False)
     try:
-        _start(page, "link")
-        met = _follow(page, until="Drag a corner")
-        assert met == ["Click this picture",
-                       "Hold Shift and click this picture", "Click Link",
-                       "Click Link", "Drag a corner of this picture"]
-        pics = {a["name"]: a for a in page.evaluate(OBJECTS) if a["name"]}
-        big, small = pics["Big picture"], pics["Small picture"]
-        assert big["lnk"] == ["h", "w"] and small["lid"]
-        # (a linked picture keeps its own shape, so not to the hundredth)
-        assert abs(big["w"] - small["w"]) < 0.5
-        # the other guide, from where this one stands
-        page.evaluate("()=>SemApp.guideStart('linktext')")
-        page.wait_for_function(
-            "()=>{const s=SemApp.guideState();return !!s&&s.id==='linktext'"
-            "&&s.drawn;}", timeout=40000)
-        page.wait_for_timeout(900)
+        _new(page)
+        _wait_drawn(page, "tour-pres")
         met = _follow(page)
-        assert met == ["Click this label", "Hold Shift and click this label",
-                       "Click Link", "Tick Text style", "Click Link",
-                       "Click this label and press Ctrl+B"]
-        labels = {a["name"]: a for a in page.evaluate(OBJECTS) if a["name"]}
-        one, two = labels["First label"], labels["Second label"]
-        assert "text" in one["lnk"]
-        assert (one["size"], one["color"], one["b"]) == (
-            two["size"], two["color"], True) and two["b"]
-        assert page.evaluate(STATE)["ended"]
+        assert met[0] == "This is the slide" and len(met) == 6
+        assert page.evaluate("()=>document.getElementById('gd-more')"
+                             ".textContent") == \
+            "Show me what Junoview does differently"
+        page.evaluate("()=>document.getElementById('gd-more').click()")
+        page.wait_for_timeout(300)
+        assert page.evaluate(STATE) is None
+        assert page.evaluate("()=>document.querySelectorAll("
+                             "'#gd-list .gdl-row[data-guide]').length") == \
+            len([g for g, k in ALL if k == "pres"])
+        # the next one does not
+        page.keyboard.press("Escape")
+        page.evaluate("()=>{location.hash='#/';}")
+        page.wait_for_timeout(1000)
+        _new(page)
+        page.wait_for_timeout(1500)
+        assert page.evaluate(STATE) is None
         assert errors == []
     finally:
         ctx.close()
 
 
-def test_a_guide_starts_fresh_steps_back_and_ends_when_left(chromium, site):
+def test_a_guide_steps_back_and_ends_when_left(chromium, site):
     # a small window, less motion asked for: the signs still fit
     ctx, page, errors = _open(chromium, site, width=1000, height=600,
                               motion="reduce")
@@ -250,28 +346,19 @@ def test_a_guide_starts_fresh_steps_back_and_ends_when_left(chromium, site):
         page.wait_for_timeout(900)
         _follow(page)
         assert page.evaluate(STATE)["ended"]
-        changed = page.evaluate("()=>SemApp.deckPres().slides[0].annots[0]"
-                                ".size")
-        assert changed > 5
-        # Help's menu starts it again, on the example as it ships
+        # Help's button lists the guides too
         page.evaluate("()=>{document.getElementById('helpdlg').hidden=false;"
                       "document.getElementById('help-guides').click();}")
-        page.evaluate("()=>document.querySelector('#help-gdmenu "
-                      "[data-guide=\"styles\"]').click()")
-        page.wait_for_function(
-            "()=>{const s=SemApp.guideState();return !!s&&!s.ended&&s.drawn;}",
-            timeout=40000)
+        page.evaluate("()=>document.querySelector('#gd-list "
+                      "[data-guide=\"code\"]').click()")
+        _wait_drawn(page, "code")
         assert page.evaluate("()=>document.getElementById('helpdlg').hidden")
-        assert page.evaluate("()=>SemApp.deckPres().slides[0].annots[0]"
-                             ".size") == 3.4
         # Stop guide takes the sign away; leaving for Home ends a guide too
         page.evaluate("()=>document.getElementById('gd-stop').click()")
         assert page.evaluate(STATE) is None
         assert not page.evaluate("()=>!!document.querySelector('.gd-layer')")
-        page.evaluate("()=>SemApp.guideStart('styles')")
-        page.wait_for_function(
-            "()=>{const s=SemApp.guideState();return !!s&&s.drawn;}",
-            timeout=40000)
+        page.evaluate("()=>SemApp.guideStart('code')")
+        _wait_drawn(page, "code")
         page.evaluate("()=>{location.hash='#/home';}")
         page.wait_for_function("()=>SemApp.guideState()===null", timeout=5000)
         assert not page.evaluate("()=>!!document.querySelector('.gd-layer')")

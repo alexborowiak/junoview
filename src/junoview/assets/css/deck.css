@@ -523,6 +523,16 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
 .rbn-search-adv:hover{background:#ffffff12;color:var(--chrome-ink);}
 .rbn-search-adv:focus-visible{outline:2px solid var(--cyan);}
 .rbn-search-adv .bic{width:11px;height:11px;opacity:.8;}
+/* Interactive guides, to the right of Search: the same height */
+.rbn-guides{all:unset;flex:none;align-self:center;display:inline-flex;
+  align-items:center;gap:5px;height:22px;margin-right:6px;padding:0 8px;
+  border:1px solid var(--chrome-line);border-radius:6px;cursor:pointer;
+  background:var(--chrome-1);font:12px var(--sans);color:var(--chrome-ink-2);
+  white-space:nowrap;}
+.rbn-guides:hover{background:var(--surface-active);color:var(--chrome-ink);}
+.rbn-guides:focus-visible{outline:2px solid var(--cyan);}
+.rbn-guides .bic{width:12px;height:12px;opacity:.8;}
+.deck.kind-notes .rbn-guides{display:none;}
 .rbn-search-find{border-top:1px solid var(--chrome-line);margin-top:3px;}
 .find-where{align-items:center;flex-wrap:wrap;row-gap:4px;}
 .find-sel,.find-num{font:inherit;font-size:12px;padding:2px 4px;

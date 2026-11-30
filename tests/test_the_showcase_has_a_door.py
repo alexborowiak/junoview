@@ -41,10 +41,6 @@ EXAMPLES = [("Overview", "Overview"), (SHOWCASE, "Showcase"),
             ("Notes", "Notes"), ("Starboards", "Starboards"),
             ("Layers", "Layers"),
             ("Refreshing figures", "Refreshing figures")]
-#: the interactive guides' examples ride after them
-#: (tests/test_interactive_guides.py)
-GUIDE_DECKS = ["Style system guide", "Runnable code guide",
-               "Linked pictures guide", "Linked text guide"]
 
 
 def _decks() -> list[dict]:
@@ -60,7 +56,7 @@ def test_the_build_lists_the_examples_decks_and_only_decks():
             "presentations": pres}}})
     assert _example_decks(EXAMPLE.read_text(encoding="utf-8")) == [
         SHOWCASE, "Showcase part: what the notebook found",
-        *[name for name, _ in EXAMPLES if name != SHOWCASE], *GUIDE_DECKS]
+        *[name for name, _ in EXAMPLES if name != SHOWCASE]]
     assert _example_decks(nb([
         {"name": "talk", "slides": [{"layout": "blank"}]},
         {"name": "a view", "kind": "view", "nb": "x"},
@@ -216,61 +212,22 @@ def test_the_refresh_record_keeps_each_tabs_deck_names():
     assert "sh.napDecks=dks" in reg
 
 
-def test_homes_showcase_link_is_the_decks_address():
+def test_the_examples_are_listed_with_the_presentations_guides():
+    """The examples have no button of their own: the presentations' list of
+    interactive guides ends with them, each a row that opens its deck's
+    address, offered only where the build's example carries that deck."""
     page = assets.load("html/page.html")
-    # a button on Home's Presentations side: Example presentation, a menu
-    # whose first entry is the showcase
-    assert ('<span class="wj-exwrap" id="welcome-showcase-wrap" hidden\n'
-            '              ><button class="wj-new" id="welcome-examples"' in page)
-    side = page[page.index('id="wj-pres"'):page.index('id="wj-nb"')]
-    assert 'id="welcome-showcase"' in side
+    assert 'id="welcome-examples"' not in page
+    assert 'id="welcome-showcase-wrap"' not in page
     src = assets.app_js()
-    wire = src[src.index("var showLink=$('#welcome-showcase')"):]
-    assert ("showLink.href='#/pres/'+encodeURIComponent(showPre.decks[0]);"
-            in wire[:400])
-    # shown only where the build's example carries a deck
-    assert "var show=$('#welcome-showcase-wrap'),showPre=examplePre();" in src
-
-
-def test_example_presentation_is_a_menu_of_the_examples():
-    """One button, worded and with an icon, opens a menu of links to each
-    example's address: a showcase presentation, a code cell one, Animation,
-    Typewriter and highlight, Layers, Multiple presentations, Overview and
-    Refreshing figures."""
-    page = assets.load("html/page.html")
-    wrap = page[page.index('id="welcome-showcase-wrap"'):]
-    wrap = wrap[:wrap.index("</span></span>")]
-    btn = wrap[wrap.index('id="welcome-examples"'):wrap.index("</button>")]
-    assert 'aria-haspopup="menu"' in btn and 'aria-expanded="false"' in btn
-    assert 'data-ic="present"' in btn and "Example presentation" in btn
-    menu = wrap[wrap.index('id="welcome-exmenu"'):]
-    assert 'role="menu" hidden' in menu
-    # an entry for every example the builder makes, in its order, each a
-    # link worded and iconned, named for its deck; all but the showcase
-    # hidden until the build's example has that deck
-    entries = re.findall(r'<a\s+class="wj-exitem"(.*?)</a>', menu, re.S)
-    decks = [re.search(r'data-deck="([^"]+)"', e).group(1) for e in entries]
-    assert decks == [name for name, _ in EXAMPLES]
-    for e, (_, label) in zip(entries, EXAMPLES, strict=True):
-        assert 'role="menuitem"' in e and "data-ic=" in e, e
-        assert e.rstrip().endswith(label), e
-        assert ('id="welcome-showcase"' in e) != (" hidden" in e), e
-    src = assets.app_js()
-    wire = src[src.index("document.querySelectorAll('#welcome-exmenu "
-                         ".wj-exitem[data-deck]')"):]
-    wire = wire[:wire.index("})();") + 5]
-    assert "showPre.decks.indexOf(nm)>=0" in wire
-    assert "if(has) a.href='#/pres/'+encodeURIComponent(nm);" in wire
-    assert "a.hidden=!has;" in wire
-    # the menu opens on the button, and closes on a choice, a click outside
-    # and Escape (homeMenu, shared by All's New and Open menus)
-    assert "    homeMenu($('#welcome-examples'),$('#welcome-exmenu'));" in src
-    menu = src[src.index("  function homeMenu(btn,menu){"):]
-    menu = menu[:menu.index("\n  }\n")]
-    for said in ("menu.hidden=!open;", "if(e.target.closest('.wj-exitem')) shut();",
-                 "if(!menu.hidden&&!menu.contains(e.target)) shut();",
-                 "if(e.key==='Escape'&&!menu.hidden){shut();btn.focus();}"):
-        assert said in menu, said
+    table = src[src.index("  var GUIDE_EXAMPLES=["):]
+    table = table[:table.index("]];") + 3]
+    rows = re.findall(r"\['([^']+)','(\w+)','([^']+)',\s*'", table)
+    assert [(deck, label) for deck, _, label, in rows] == EXAMPLES
+    panel = lift_fn(src, "guidePanel")
+    assert "var ex=kind==='pres'?GUIDE_EXAMPLES.filter(function(x){" in panel
+    assert "return decks.indexOf(x[0])>=0;}):[];" in panel
+    assert "location.hash='#/pres/'+encodeURIComponent(x[0]);" in panel
 
 
 def test_the_runnable_code_example_opens_clean_and_runs():

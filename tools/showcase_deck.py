@@ -1342,98 +1342,10 @@ def overview_deck() -> dict:
     return d.done(notes="One slide a feature.")
 
 
-# --------------------------------------------------- the guides' examples
-# An interactive guide (js/deck/67-interactive-guides.js GUIDES) goes
-# through one feature on an example of its own: a few slides of the
-# notebook's figures, with the one thing the guide is about left to do. The
-# guide finds what it points at by an object's name, so a name here is part
-# of the guide.
-
-#: the guides, in the order Home lists them: (deck name, guide id)
-GUIDES = [("Style system guide", "styles"), ("Runnable code guide", "code"),
-          ("Linked pictures guide", "link"),
-          ("Linked text guide", "linktext")]
-
-
-def figure(d: Deck, anchor: str, x, y, w, **kw) -> dict:
-    """One of the notebook's figures, live, in a box of its own shape."""
-    from PIL import Image
-
-    im = Image.open(io.BytesIO(notebook_png(f"#| id: {anchor}")))
-    h = round(w * PAGE_AR * im.height / im.width, 2)
-    return cell(anchor, x, y, w, h, oid=d.oid(), **kw)
-
-
-def guide_done(d: Deck, **extra) -> dict:
-    refs = sorted(_refs(d.slides))
-    if refs:
-        extra["live"] = {r: 1 for r in refs}
-    return d.done(**extra)
-
-
-def style_guide_deck() -> dict:
-    """Three slides with a Heading 1 each. The first heading was changed by
-    hand, so the Style system has one that differs to put back."""
-    d = Deck("Style system guide", "gs")
-    for title, anchor, said, odd in [
-            ("The summer mean", "clim_map",
-             "500 hPa height, December to February.",
-             {"size": 3.4, "color": "@accent"}),
-            ("How often the Tasman blocks", "block_freq",
-             "Blocked days in each summer.", {}),
-            ("A blocked day", "block_comp",
-             "The mean of every blocked day.", {})]:
-        d.add(d.words(5, 6, 90, title, "h1", **odd),
-              figure(d, anchor, 5, 24, 56),
-              d.words(65, 28, 30, said))
-    return guide_done(d)
-
-
-def code_guide_deck() -> dict:
-    """An empty slide to put a code box on, then one that plots."""
-    d = Deck("Runnable code guide", "gc")
-    d.add(d.words(5, 6, 90, "Code that runs on the slide", "h1"))
-    plot = d.code(26, 28, 52, "import matplotlib.pyplot as plt\n"
-                  "days = [12, 9, 15, 7, 11]\n"
-                  "plt.bar(range(2019, 2024), days)\n"
-                  "plt.show()", size=3.0)
-    d.add(d.words(5, 6, 90, "Blocked days each summer", "h1"), plot,
-          d.note(3, 52, 20, "Click Run"),
-          d.to_rect(12, 50, d.run_of(plot)))
-    return guide_done(d, cbLive=1)
-
-
-def link_guide_deck() -> dict:
-    """Two figures of one shape at two sizes, to link in size."""
-    d = Deck("Linked pictures guide", "gl")
-    d.add(d.words(5, 6, 90, "A blocked day and an El Niño summer", "h1"),
-          figure(d, "block_comp", 5, 22, 52, name="Big picture"),
-          figure(d, "enso_comp", 63, 22, 30, name="Small picture"))
-    return guide_done(d)
-
-
-def linktext_guide_deck() -> dict:
-    """Two labels that look different, to link in text style."""
-    d = Deck("Linked text guide", "gt")
-    d.add(d.words(5, 6, 90, "Two summers, side by side", "h1"),
-          figure(d, "block_comp", 5, 22, 44),
-          figure(d, "enso_comp", 51, 22, 44),
-          d.words(5, 63, 44, "Blocked days", name="First label"),
-          d.words(51, 63, 44, "El Niño summers", size=3.8, color="@accent",
-                  name="Second label"))
-    return guide_done(d)
-
-
-def guide_decks() -> list[dict]:
-    return [style_guide_deck(), code_guide_deck(), link_guide_deck(),
-            linktext_guide_deck()]
-
-
 def example_decks() -> list[dict]:
     return [overview_deck(), runnable_deck(), animation_deck(),
             typewriter_deck(), projects_deck(), logbooks_deck(),
-            notes_deck(), starboards_deck(), layers_deck(), refresh_deck(),
-            *guide_decks()]
+            notes_deck(), starboards_deck(), layers_deck(), refresh_deck()]
 
 
 def presentations() -> list[dict]:

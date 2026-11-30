@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### Interactive guides in the file you have open
+
+- A guide runs in the file that is open. In a presentation it adds a
+  practice slide after the one on screen, with what it points at on it,
+  and takes it away when it ends (Keep this slide keeps it). Started from
+  Home it makes a practice file instead of opening the example notebook.
+  That file is on no list, writes nothing to your folder and closes
+  without a question; change it after the guide and it becomes a file
+  like any other.
+- Nineteen guides, listed by kind: for presentations the basics, Style
+  system, Runnable code, linking pictures and text styles, Layers, Linked
+  copies, Animation, the Story, slide versions, History and Scroll view;
+  for logbooks the basics, Proofread, Track changes, Contents and Focus;
+  for starboards the basics and the starting point.
+- The first time a presentation, a logbook or a starboard is opened, its
+  basics play by themselves, and end on Show me what Junoview does
+  differently (the list of that kind's guides) or Skip.
+- Interactive guides is a button beside Search in the editor, after the
+  line that says what each kind is for on Home, and in Help. A step whose
+  button is folded into a ribbon group's menu points at the group first.
+
+### Home has fewer buttons
+
+- Tour is gone from Home (the wordmark's play button is the
+  introduction), and so is Example presentation: the example
+  presentations are at the foot of the presentations' guides list.
+- Help, Full screen, Support and Install app are a column under the
+  version number, each with an icon.
+- Presentations says what it is for: "Make slides and posters, and
+  present them."
+- The Logbooks side has no Open a Word file: Open/Import opens a Word
+  file as a logbook.
+
+### Close without saving
+
+- Closing a file whose changes are not saved yet asks Save and close,
+  Keep it open, or Close without saving, which lets the changes go.
+
 ### Proofread checks figures, tables and headings
 
 - A numbered figure or table the text never mentions is listed, and a

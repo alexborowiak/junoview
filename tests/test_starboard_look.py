@@ -60,4 +60,4 @@ def test_every_door_that_makes_a_board_dresses_it():
     js = deck_js()
     made = js.count("kind:'starboard',slides:[") \
         + js.count("kind:'starboard',\n      slides:[")
-    assert made == 4 and js.count("sbDress({name:") == 4
+    assert made == 5 and js.count("sbDress({name:") == 5

@@ -2420,6 +2420,10 @@
      brought forward, never put back. */
   function scheduleAutosave(soon){
     projAsked++;
+    /* a guide's practice file is written nowhere but the drafts */
+    if(typeof gdScratchHeld==='function'&&gdScratchHeld()){
+      cancelAutosave();renderAutoTick();return;
+    }
     /* a remembered file autosaves too — silently, and only while the
        browser still grants write permission (after a reload it waits for
        the first Save click, which carries the user gesture it needs) */
@@ -2972,6 +2976,7 @@
      Another deck owed goes on being written whether this one closes. */
   function deckUnsavedWhere(){
     if(!pres||!pres.slides||!editsThisVisit) return '';
+    if(typeof gdScratchHeld==='function'&&gdScratchHeld()) return '';
     /* a deck with no file yet goes into the folder, by name */
     if(saveTarget==='file') return source==='draft'
       ?(fileName||(deckDirName?('your '+deckDirName+' folder'):'a file')):'';
@@ -2990,6 +2995,11 @@
      now, or the loss accepted out loud */
   function closeGuard(nm){
     flushTextEdits();
+    /* a guide's practice file was never anyone's work: it just goes */
+    if(typeof gdScratchHeld==='function'&&gdScratchHeld()){
+      closeDropChanges();
+      return Promise.resolve(true);
+    }
     var w=deckUnsavedWhere();
     if(!w) return Promise.resolve(true);
     nm=nm||pres.name||'this presentation';
@@ -3003,9 +3013,11 @@
     return new Promise(function(res){
       askYes({title:'Save \u201c'+nm+'\u201d before closing?',
         what:'It has changes not yet saved to '+w+'.',
-        ok:'Save and close',cancel:'Keep it open'},function(y){res(y===true);});
+        ok:'Save and close',cancel:'Keep it open',
+        alt:'Close without saving'},function(y){res(y);});
     }).then(function(y){
-      if(!y) return false;
+      if(y==='alt'){closeDropChanges();return true;}
+      if(y!==true) return false;
       return saveNow().then(function(ok){
         if(!ok) toast('Not closed \u2014 the save did not happen',6000);
         return !!ok;
@@ -3020,6 +3032,8 @@
   });
   if(saveBtn) saveBtn.addEventListener('click',function(){
     if(!requireName()) return;
+    /* Save on a guide's practice file keeps it as a file */
+    if(typeof gdScratchKeep==='function') gdScratchKeep();
     if(saveTarget==='project'&&APP.mode==='app'){saveToProject(false);return;}
     if(saveTarget==='file'){saveToFile(false);return;}
     /* the typed word first: a paragraph still in the DOM is not in the
@@ -8063,6 +8077,18 @@
       cur=0;activePane=-1;status();refresh();
       toast('Back to \u201c'+nm+'\u201d as saved in '+(fileName||'the file'));
     }).catch(function(){toast('Could not read '+(fileName||'the file'));});
+  }
+  /* Close without saving: the deck on screen loses what it has not saved.
+     Its draft goes, so it opens next time as its file, its project or its
+     notebook last had it. One never saved anywhere is gone (the recent
+     list shows only what something still holds). */
+  function closeDropChanges(){
+    var nm=pres&&pres.name;
+    if(!nm) return;
+    cancelDraftWrite();cancelAutosave();
+    draftDel(nm);
+    delete editedDecks[nm];
+    editsThisVisit=false;
   }
   function discardNow(nm){
     cancelDraftWrite();   /* a pending write would resurrect the discard */

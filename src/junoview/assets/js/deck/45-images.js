@@ -4589,6 +4589,9 @@
      restoring, and the keep-the-newest-twenty rule discards them in
      arrival order. `mark` names a snapshot and keeps it. */
   function snapTake(why,captured,ready,mark){
+    /* a guide's practice file keeps no versions */
+    if(typeof gdScratchHeld==='function'&&gdScratchHeld())
+      return Promise.resolve(false);
     var cap=captured||histCapture();
     if(!cap) return Promise.resolve(false);
     var gate=(ready===undefined)

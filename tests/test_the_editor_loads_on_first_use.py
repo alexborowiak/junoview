@@ -418,6 +418,10 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     # an interactive guide picked on Home or in Help starts once the
     # editor is here
     "guideStart": ("waits", ""),
+    # Help's list of guides is the kind being edited; with no editor there
+    # is no file, and the list is the presentations'
+    "guideKind": ("absent", "no file is being edited, so the list is the "
+                            "presentations'"),
     # Home's Folders side: a new folder is the editor's question; a
     # folder's row (and a file's folder badge) opens it in the editor; a
     # folder on disk is picked in the press and handed over once the editor

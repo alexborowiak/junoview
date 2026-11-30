@@ -23,8 +23,8 @@ def test_live_servers_is_a_small_button_on_the_presentations_side():
     row = side[side.index('<div class="wj-doors">'):side.index('<div class="wj-list">')]
     btn = row[row.index('id="welcome-servers"'):]
     btn = btn[:btn.index("</button>")]
-    # after New, Open and Showcase, the same box, words plus an icon
-    assert row.index('id="welcome-showcase"') < row.index('id="welcome-servers"')
+    # after New and Open/Import, the same box, words plus an icon
+    assert row.index('id="welcome-import"') < row.index('id="welcome-servers"')
     assert '<button class="wj-new" id="welcome-servers"' in row
     assert 'class="bic"' in btn and "Live servers" in btn
     # the links row has no second copy: one button for one page

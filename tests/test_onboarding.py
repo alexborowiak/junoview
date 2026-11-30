@@ -121,7 +121,8 @@ def test_guided_tour_and_help_content(out):
     # _HELP_HTML is now assets.help_html()
     help_html = assets.help_html()
     assert 'id="tour"' in out and "var TOUR_STEPS" in out
-    assert 'id="welcome-tour"' in out and 'id="help-tour"' in out
+    # Home's tour is the wordmark's play button; Help keeps Take a tour
+    assert 'id="welcome-tour"' not in out and 'id="help-tour"' in out
     assert "function tourShow" in out and "plotline-tour" in out
     # help content covers the new model + what Support funds
     assert "Support this project" in out and "hosted" in help_html

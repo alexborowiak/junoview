@@ -97,11 +97,11 @@ def test_no_tour_starts_by_itself():
     js = assets.app_js()
     assert "function maybeEditorTour" not in js
     assert "new MutationObserver(maybeEditorTour)" not in js
-    # the only calls are the ones a press makes: Tour on Home and
-    # Take a tour in the help, both tourStart() with no argument
+    # the only call is the one a press makes: Take a tour in the help,
+    # tourStart() with no argument (Home's tour is the wordmark's play
+    # button)
     assert re.findall(r"tourStart\('(?:editor|notebook)'\)", js) == []
-    assert ("if(wt) wt.addEventListener('click',function(e){"
-            "e.preventDefault();tourStart();});") in js
+    assert "$('#welcome-tour')" not in js
     assert ("if(ht) ht.addEventListener('click',function(e){"
             "e.preventDefault();tourStart();});") in js
 

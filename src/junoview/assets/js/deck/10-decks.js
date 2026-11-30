@@ -1425,9 +1425,11 @@
     if(draftT){clearTimeout(draftT);draftT=null;}
   }
   function draftNames(){
-    /* the map, not a walk of localStorage */
+    /* the map, not a walk of localStorage; a guide's practice file is on
+       no list (67-interactive-guides.js) */
     return Object.keys(DRAFTS).filter(function(nm){
-      return nm&&!DRAFT_META[nm];}).sort();
+      return nm&&!DRAFT_META[nm]
+        &&!(typeof gdScratchIs==='function'&&gdScratchIs(nm));}).sort();
   }
   /* A browser session is not the saved library. The drawer used while
      presenting answers "what do I have open right now?": the presentation
@@ -1803,6 +1805,9 @@
   }
   function notePresentationOpen(name){
     if(!name) return;
+    /* a guide's practice file has a tab, and no place among the recent */
+    if(typeof gdScratchIs==='function'&&gdScratchIs(name)){
+      noteSessionOpen(name);return;}
     var recent=[];
     try{recent=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
     if(!Array.isArray(recent)) recent=[];
@@ -1889,6 +1894,11 @@
   }
   function closeOpenPresentation(name){
     if(typeof histForget==='function') histForget(name);
+    /* a guide's practice file closed is gone */
+    if(typeof gdScratchIs==='function'&&gdScratchIs(name)){
+      if(!(pres&&pres.name===name)) draftDel(name);
+      gdScratchGone(name);
+    }
     /* out of the tab order; still in its group for next time (typeof: the
        test that runs this lifted has no page) */
     if(typeof APP!=='undefined'&&APP.tabsForget)
@@ -2434,6 +2444,8 @@
   function markDirty(quiet){
     /* a file another window is editing is read only here */
     if(typeof winRefuse==='function'&&winRefuse(quiet)) return;
+    /* a guide's practice file changed after its guide is a file now */
+    if(typeof gdScratchEdit==='function') gdScratchEdit(quiet);
     filmGen++;
     deckChanged();
     /* a thing made while the Story has a click lit arrives on that click,

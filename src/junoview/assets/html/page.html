@@ -756,31 +756,21 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
            notebook, so they read as a pair. The example is on the links
            row, since it is a first-visit door. It also has a door on the
            Notebooks side, beside Open and URL. -->
+      <!-- A column under the version, out of the wordmark's way. The
+           introduction is the wordmark's play button and the interactive
+           guides are on each kind's side, so neither is here. -->
       <div class="welcome-links">
-        <a href="#" id="welcome-tour">Tour</a>
-        <!-- Interactive guides, each on an example presentation of its
-             own. app.js GUIDE_MENU fills the menu with the ones this build
-             has; deck 67-interactive-guides.js runs them. -->
-        <span class="wj-exwrap" id="welcome-guides-wrap" hidden><a href="#"
-          id="welcome-guides" role="button" aria-haspopup="menu"
-          aria-expanded="false" aria-controls="welcome-gdmenu"
-          title="Learn a feature by doing it on an example presentation"
-          >Interactive guides <span class="wj-caret"
-          aria-hidden="true">&#9662;</span></a
-          ><span class="wj-exmenu" id="welcome-gdmenu" role="menu"
-          hidden></span></span>
-        <!-- Example and Showcase are on the side they belong to, below. -->
-        <a href="#" id="welcome-help">Help</a>
+        <a href="#" id="welcome-help"><i data-ic="info"></i> Help</a>
         <!-- The ribbon is hidden on this screen (body.welcoming), so the
              App group's Full screen cannot be reached from here. Going
              full screen here keeps it that way as you open a notebook. -->
-        <a href="#" id="welcome-full">Full screen</a>
-        <!-- the Servers page's door is a big one, beside the two below -->
+        <a href="#" id="welcome-full"><i data-ic="expand"></i> Full screen</a>
         <a href="{kofi}" target="_blank"
-          rel="noopener">Support &#9829;</a>
+          rel="noopener"><i data-ic="heart"></i> Support</a>
         <!-- web build only. Shown whenever this is the web build and the
              app is not already running installed; app.js decides. -->
-        <a href="#" id="welcome-install"{web_hidden}>Install app</a>
+        <a href="#" id="welcome-install"{web_hidden}
+          ><i data-ic="download"></i> Install app</a>
       </div>
       <!-- The stance, before the doors: what this is and who it is for.
            The wordmark is the heading, with one sentence under it. -->
@@ -916,8 +906,16 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
         </section>
         <section class="wj-side" id="wj-pres" aria-label="Presentations"
           hidden>
-          <p class="wj-intro" id="wj-pres-intro">Build slides and posters
-            from your figures, text and code.</p>
+          <!-- what the kind is for, and the guides to it (app.js
+               guidePanel; none for notes) -->
+          <div class="wj-introrow">
+            <p class="wj-intro" id="wj-pres-intro">Make slides and posters,
+              and present them.</p>
+            <button class="wj-guides" id="welcome-guides" type="button"
+              aria-haspopup="menu" aria-expanded="false"
+              title="Learn a feature by doing it, with a sign at each thing to click"
+              ><i data-ic="route"></i> Interactive guides</button>
+          </div>
           <div class="wj-doors">
             <button class="wj-new" id="welcome-new" type="button"
               title="New presentation"
@@ -927,6 +925,8 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
               title="New logbook &mdash; a document of running text on A4
  pages, like a word processor's"
               ><i data-ic="logbook"></i> New logbook</button>
+            <!-- never shown: Open/Import opens a Word file on the Logbooks
+                 side. All's Open menu presses it for its Word file. -->
             <button class="wj-new wj-new2" id="welcome-opendocx" type="button"
               title="Open a Word document (.docx) as a logbook"
               ><i data-ic="open"></i> Open a Word file</button>
@@ -951,65 +951,6 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
               ><i data-ic="open"></i> Open/Import</button>
             <!-- No Folder button here: Open's library has New folder,
                  beside the folders it sorts. -->
-            <!-- the feature showcase, a presentation the example carries.
-                 app.js shows it when the build's example has one and makes
-                 its href the deck's address (#/pres/...), so the link can
-                 be pasted anywhere. -->
-            <!-- Example presentation is a menu of the examples the notebook
-                 carries, such as the showcase presentation and a code cell
-                 one. Each entry is a link to its deck's address. -->
-            <span class="wj-exwrap" id="welcome-showcase-wrap" hidden
-              ><button class="wj-new" id="welcome-examples" type="button"
-              aria-haspopup="menu" aria-expanded="false"
-              aria-controls="welcome-exmenu"
-              title="Open an example presentation"
-              ><i data-ic="present"></i> Example presentation <span
-              class="wj-caret" aria-hidden="true">&#9662;</span></button>
-              <!-- one entry per presentation the example carries, each
-                   named in data-deck (tools/showcase_deck.py EXAMPLES);
-                   app.js gives each its address and hides one the build's
-                   example does not have -->
-              <span class="wj-exmenu" id="welcome-exmenu" role="menu" hidden
-              ><a class="wj-exitem" role="menuitem" href="#" hidden
-                data-deck="Overview"
-                title="One slide a feature"
-                ><i data-ic="grid"></i> Overview</a><a class="wj-exitem"
-                role="menuitem" href="#" id="welcome-showcase"
-                data-deck="Junoview showcase"
-                title="What the editor can do"
-                ><i data-ic="present"></i> Showcase</a><a class="wj-exitem"
-                role="menuitem" href="#" id="welcome-codedeck" hidden
-                data-deck="Runnable code"
-                title="Code you can run on every slide"
-                ><i data-ic="code"></i> Runnable code</a><a class="wj-exitem"
-                role="menuitem" href="#" hidden data-deck="Animation"
-                title="Things that move"
-                ><i data-ic="bob"></i> Animation</a><a class="wj-exitem"
-                role="menuitem" href="#" hidden
-                data-deck="Typewriter and highlight"
-                title="Points that type themselves out"
-                ><i data-ic="highlighter"></i> Typewriter and highlight</a><a
-                class="wj-exitem" role="menuitem" href="#" hidden
-                data-deck="Projects"
-                title="Files and pictures kept together"
-                ><i data-ic="folder"></i> Projects</a><a class="wj-exitem"
-                role="menuitem" href="#" hidden data-deck="Logbooks"
-                title="Documents, like Word"
-                ><i data-ic="logbook"></i> Logbooks</a><a class="wj-exitem"
-                role="menuitem" href="#" hidden data-deck="Notes"
-                title="Notes, and notes on slides"
-                ><i data-ic="notes"></i> Notes</a><a class="wj-exitem"
-                role="menuitem" href="#" hidden data-deck="Starboards"
-                title="One big board to pan and zoom"
-                ><i data-ic="starboard"></i> Starboards</a><a
-                class="wj-exitem" role="menuitem" href="#" hidden
-                data-deck="Layers"
-                title="Hide, lock and reorder what is on a slide"
-                ><i data-ic="front"></i> Layers</a><a
-                class="wj-exitem" role="menuitem" href="#" hidden
-                data-deck="Refreshing figures"
-                title="Figures that keep up with your notebook"
-                ><i data-ic="reload"></i> Refreshing figures</a></span></span>
             <!-- The ribbon (and File) is hidden here, so the Servers page
                  has its own button at Home. It is small, beside New and
                  Open. It is for sharing a presentation live, so it sits on
@@ -1382,15 +1323,11 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
     <div class="help-head">
       <span class="help-title">Help</span>
       <span class="deck-spring"></span>
-      <!-- The same guides as Home lists. -->
-      <span class="wj-exwrap" id="help-guides-wrap" hidden><button
-        class="dbtn" id="help-guides" type="button" aria-haspopup="menu"
-        aria-expanded="false" aria-controls="help-gdmenu"
-        title="Learn a feature by doing it on an example presentation"
-        ><i data-ic="route"></i> Interactive guides <span class="wj-caret"
-        aria-hidden="true">&#9662;</span></button
-        ><span class="wj-exmenu" id="help-gdmenu" role="menu"
-        hidden></span></span>
+      <!-- The same guides as each kind's side lists -->
+      <button class="dbtn" id="help-guides" type="button"
+        aria-haspopup="menu" aria-expanded="false"
+        title="Learn a feature by doing it, with a sign at each thing to click"
+        ><i data-ic="route"></i> Interactive guides</button>
       <button class="dbtn" id="help-tour" title="A short tour of where you
  are: Home, a notebook or the slide editor"
         ><i data-ic="play"></i> Take a tour</button>

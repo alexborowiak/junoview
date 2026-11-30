@@ -86,6 +86,6 @@ def test_home_picks_homes_tour_and_flags_nothing():
     end = js[js.index("  function tourEnd(){"):]
     end = end[:end.index("\n  }\n")]
     assert "if(tourKey) try{localStorage.setItem(tourKey,'1');}" in end
-    # both doors to it still start whichever tour fits where you are
-    assert ("if(wt) wt.addEventListener('click',function(e){"
+    # Help's Take a tour still starts whichever tour fits where you are
+    assert ("if(ht) ht.addEventListener('click',function(e){"
             "e.preventDefault();tourStart();});") in js

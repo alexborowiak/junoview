@@ -127,12 +127,7 @@ def test_the_example_is_rendered_by_the_workers_own_function(built):
                                            "Projects", "Logbooks",
                                            "Notes", "Starboards",
                                            "Layers",
-                                           "Refreshing figures",
-                                           # the interactive guides' examples
-                                           "Style system guide",
-                                           "Runnable code guide",
-                                           "Linked pictures guide",
-                                           "Linked text guide"]}}
+                                           "Refreshing figures"]}}
     # the notebook itself still ships (Recent, a collision, a download)
     assert (built / EXAMPLE_URL).read_bytes() == EXAMPLE.read_bytes()
     # the worker keeps it with the runtime, for "Try the example" offline
@@ -225,7 +220,9 @@ def test_the_web_build_is_sent_as_its_welcome_screen():
         < page.index('<script type="application/json" id="app-data">')
     assert ('<span id="welcome-demo-wrap"><a class="wj-new"\n'
             '              href="#" id="welcome-demo"') in page
-    assert '<a href="#" id="welcome-install">Install app</a>' in page
+    assert '<a href="#" id="welcome-install"\n          ><svg class="bic"' \
+        in page
+    assert ' Install app</a>' in page
     # what app.js puts up at once on an empty Home is there already: an
     # empty list names what it would hold
     assert ('<div class="wj-none" id="wj-none-pres">No presentations '
@@ -248,7 +245,7 @@ def test_the_web_build_is_sent_as_its_welcome_screen():
         assert '<div class="welcome" id="welcome" hidden>' in other
         assert "getElementById('welcome').hidden=false" not in other
         assert '<span id="welcome-demo-wrap" hidden>' in other
-        assert '<a href="#" id="welcome-install" hidden>' in other
+        assert '<a href="#" id="welcome-install" hidden\n' in other
         assert '<div class="wj-none" id="wj-none-pres" hidden>' in other
         assert '"web":' not in other
 

@@ -27,7 +27,8 @@ def test_the_store_is_a_map_written_through_to_indexeddb(out):
     fn = out.split("  function draftDel(name){")[1].split("\n  }")[0]
     assert "    delete DRAFTS[name];" in fn and "    idbDel(PFX+name,'drafts')" in fn
     assert ("  function draftNames(){\n"
-            "    /* the map, not a walk of localStorage */") in out
+            "    /* the map, not a walk of localStorage; a guide's practice "
+            "file is on\n       no list (67-interactive-guides.js) */") in out
 
 
 def test_one_database_two_stores(out):

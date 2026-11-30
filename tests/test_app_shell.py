@@ -73,7 +73,10 @@ def test_full_screen_is_reachable_from_everywhere(out):
     hidden on the welcome screen and that is where you want to set it.
     """
     assert '<button class="toggle" id="doc-full" aria-pressed="false"' in out
-    assert '<a href="#" id="welcome-full">Full screen</a>' in out
+    assert ('<a href="#" id="welcome-full"><i data-ic="expand"></i> '
+            'Full screen</a>') not in out   # (the icon is drawn in)
+    assert 'id="welcome-full"><svg class="bic"' in out
+    assert " Full screen</a>" in out
     app = assets.app_js()
     assert "  function toggleFull(){" in app
     # the window, not the document feed: the deck and the welcome come too

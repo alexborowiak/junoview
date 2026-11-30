@@ -2860,6 +2860,8 @@
        (its presentations column, or Home with nothing else open), so the
        chrome has to be told a deck exists */
     if(APP.refreshChrome) APP.refreshChrome();
+    /* the first file of a kind plays its basics (67) */
+    if(typeof gdFirstUse==='function') gdFirstUse(m||'view');
   }
   /* What goes out. */
   /* A range of slides, for the one export that asked. Set for the length

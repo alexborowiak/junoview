@@ -81,8 +81,7 @@ def test_each_side_holds_its_own_doors_and_only_those():
     web = _web()
     pres = _between(web, 'id="wj-pres"', 'id="wj-nb"')
     nb = _between(web, 'id="wj-nb"', 'class="welcome-more"')
-    own = {"pres": ("welcome-new", "welcome-import",
-                    "welcome-examples"),
+    own = {"pres": ("welcome-new", "welcome-import", "welcome-guides"),
            "nb": ("welcome-open", "welcome-demo")}
     for d in own["pres"]:
         assert f'id="{d}"' in pres and f'id="{d}"' not in nb, d
@@ -90,8 +89,7 @@ def test_each_side_holds_its_own_doors_and_only_those():
         assert f'id="{d}"' in nb and f'id="{d}"' not in pres, d
     # Home's second door is Open/Import, not the library
     words = {"welcome-new": "New",
-             "welcome-import": "Open/Import",
-             "welcome-examples": "Example presentation", "welcome-open": "Open",
+             "welcome-import": "Open/Import", "welcome-open": "Open",
              "welcome-demo": "Example"}
     # every door on a side is the same box, worded and iconned
     for d, word in words.items():
@@ -111,10 +109,12 @@ def test_each_side_holds_its_own_doors_and_only_those():
     # offer (test_nothing_reopens_itself.py)
     for gone in ("welcome-url", "welcome-folder", "welcome-last"):
         assert f'id="{gone}"' not in web, gone
-    # Example and Showcase left the links row for their sides
+    # the example presentations are listed under the guides, so they have
+    # no button of their own
     links = _between(web, '<div class="welcome-links">', 'id="welcome-jump"')
     assert 'id="welcome-demo"' not in links
-    assert 'id="welcome-showcase"' not in links
+    assert 'id="welcome-examples"' not in web
+    assert 'id="welcome-showcase-wrap"' not in web
 
 
 def test_each_side_is_one_list_its_pins_first():
@@ -232,8 +232,9 @@ def test_the_old_shapes_and_their_rules_are_gone_together():
 
 
 def test_logbooks_and_starboards_each_have_their_own_side():
-    """Each kind has its own New on its own side, Open a Word file is on
-    the Logbooks side, and each side lists its own kind only."""
+    """Each kind has its own New on its own side, and each side lists its
+    own kind only. Open/Import opens a Word file, so Open a Word file is
+    shown on no side; All's Open menu still presses it."""
     web = _web()
     pres = _between(web, 'id="wj-pres"', 'id="wj-nb"')
     for d, word in (("welcome-newlog", "New logbook"),
@@ -243,14 +244,12 @@ def test_logbooks_and_starboards_each_have_their_own_side():
         door = pres[at:pres.index("</button>", at)]
         assert word in door and 'class="bic"' in door, d
     css = assets.app_css()
-    for kind, ids in (("log", ("welcome-new", "welcome-showcase-wrap",
-                               "welcome-servers")),
-                      ("star", ("welcome-new", "welcome-showcase-wrap",
-                                "welcome-servers"))):
-        for i in ids:
+    for kind in ("log", "star"):
+        for i in ("welcome-new", "welcome-servers"):
             assert f'#wj-pres[data-kind="{kind}"] #{i}' in css, (kind, i)
     assert '#wj-pres:not([data-kind="log"]) #welcome-newlog' in css
-    assert '#wj-pres:not([data-kind="log"]) #welcome-opendocx' in css
+    assert "\n#welcome-opendocx,\n" in css
+    assert '#wj-pres[data-kind="notes"] #welcome-guides' in css
     assert '#wj-pres:not([data-kind="star"]) #welcome-newstar' in css
     app = assets.app_js()
     rp = app[app.index("  function renderWelcomePres(){"):]

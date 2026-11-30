@@ -37,7 +37,15 @@ def test_the_tab_and_the_rail_both_ask(out):
     # the editor's own question, with verbs on its buttons
     assert ("      askYes({title:'Save \\u201c'+nm+'\\u201d before closing?',\n"
             "        what:'It has changes not yet saved to '+w+'.',\n"
-            "        ok:'Save and close',cancel:'Keep it open'}") in fn
+            "        ok:'Save and close',cancel:'Keep it open',\n"
+            "        alt:'Close without saving'}") in fn
+    # ...and a third button that closes and lets the changes go: the
+    # draft, and anything still to be written from it
+    assert "      if(y==='alt'){closeDropChanges();return true;}" in fn
+    drop = out.split("  function closeDropChanges(){")[1].split("\n  }")[0]
+    for said in ("cancelDraftWrite();cancelAutosave();", "draftDel(nm);",
+                 "delete editedDecks[nm];", "editsThisVisit=false;"):
+        assert said in drop, said
     assert "      return saveNow().then(function(ok){" in fn
     # Both rail and top-tab close buttons use the shared guarded path.
     assert ("      var go=(isCur&&typeof closeGuard==='function')\n"
