@@ -1195,10 +1195,6 @@
        ships one */
     var demo=$('#welcome-demo-wrap');
     if(demo) demo.hidden=(APP.mode!=='web');
-    /* Showcase beside it, when the build's example carries one */
-    var show=$('#welcome-showcase-wrap'),showPre=examplePre();
-    if(show) show.hidden=!(showPre&&Array.isArray(showPre.decks)
-      &&showPre.decks.length);
     renderRecent();
     renderWelcomePres();
   }
@@ -9640,53 +9636,162 @@
     },true);
     window.addEventListener('resize',function(){
       var t=$('#tour'); if(t&&!t.hidden) tourShow(tourI);});
-    var wt=$('#welcome-tour');
-    if(wt) wt.addEventListener('click',function(e){e.preventDefault();tourStart();});
     var ht=$('#help-tour');
     if(ht) ht.addEventListener('click',function(e){e.preventDefault();tourStart();});
   })();
-  /* No tour starts by itself. Each is available on request: Tour on Home,
-     or File > Help > Take a tour in a notebook or the editor. */
+  /* No tour starts by itself. Each is available on request: Help > Take a
+     tour, on Home, in a notebook or in the editor. */
   APP.startTour=tourStart;
   /* ---- Interactive guides ----
-     A guide goes through one feature on an example presentation of its
-     own, with a sign and an arrow at each thing to click. The editor runs
-     them (deck 67-interactive-guides.js) and tools/showcase_deck.py builds
-     their examples into the example notebook. These are the doors:
-     Interactive guides on Home and in Help, each a menu of the guides this
-     build's example carries. ("Guides" alone is the editor's snap lines.)
-     Each row: guide, its example, icon, what the menu says, tooltip. */
+     A guide goes through one feature in the file that is open, with a
+     sign and an arrow at each thing to click; with none of its kind open
+     it makes a practice file (deck 67-interactive-guides.js). This is the
+     list of them, opened from Interactive guides on each kind's side of
+     Home, beside the editor's Search and in Help. Each row: guide, kind,
+     icon, name, what it shows. The order and names are the part's GUIDES.
+     ("Guides" alone is the editor's snap lines.) */
   var GUIDE_MENU=[
-    ['styles','Style system guide','outline','Style system',
+    ['tour-pres','pres','play','The basics',
+     'The slide, the tabs, Search, saving and Present'],
+    ['styles','pres','outline','Style system',
      'Give every heading the same look, and change them all at once'],
-    ['code','Runnable code guide','code','Runnable code',
-     'Put code on a slide and run it'],
-    ['link','Linked pictures guide','link','Link two pictures',
+    ['code','pres','code','Runnable code','Put code on a slide and run it'],
+    ['link','pres','link','Link two pictures',
      'Keep two pictures the same size'],
-    ['linktext','Linked text guide','styles','Link text styles',
-     'Keep two text boxes looking the same']];
-  function guideMenu(wrap,btn,menu){
-    if(!wrap||!btn||!menu) return;
-    var pre=examplePre(),decks=(pre&&Array.isArray(pre.decks))?pre.decks:[];
-    GUIDE_MENU.forEach(function(g){
-      if(decks.indexOf(g[1])<0) return;
-      var it=document.createElement('button');
-      it.type='button';it.className='wj-exitem';
-      it.setAttribute('role','menuitem');
-      it.setAttribute('data-guide',g[0]);
-      it.title=g[4];
-      it.innerHTML=bic(g[2])+' '+g[3];
-      it.addEventListener('click',function(){
+    ['linktext','pres','styles','Link text styles',
+     'Keep two text boxes looking the same'],
+    ['layers','pres','objects','Layers',
+     'Hide and lock what is on a slide, from one list'],
+    ['clone','pres','group','Linked copies',
+     'One box in several places: change one and the rest follow'],
+    ['anim','pres','rise','Animation','Make something arrive on a click'],
+    ['story','pres','story','The Story',
+     'See and edit the slide as it is at every click'],
+    ['versions','pres','versions','Slide versions',
+     'Try a slide two ways and keep both'],
+    ['history','pres','history','History',
+     'Go back to how the file was earlier'],
+    ['scroll','pres','scrollview','Scroll view',
+     'Every slide on one long page'],
+    ['tour-log','log','play','The basics',
+     'The page, the pages, the tabs, the word count and saving'],
+    ['proof','log','proof','Proofread',
+     'A word twice, a term two ways, sentences that run on'],
+    ['track','log','pen','Track changes',
+     'Mark what changes, then accept it'],
+    ['contents','log','numlist','Contents',
+     'A table of contents that follows your headings'],
+    ['focus','log','focus','Focus',
+     'Dim everything but what you are writing'],
+    ['tour-star','star','play','The basics',
+     'Pan, zoom, see everything, present'],
+    ['start','star','star','Starting point',
+     'Where the board opens and presents from']];
+  /* the example presentations the web build's example notebook carries,
+     listed under the presentations' guides: deck, icon, name, what it is */
+  var GUIDE_EXAMPLES=[
+    ['Overview','grid','Overview','One slide a feature'],
+    ['Junoview showcase','present','Showcase','What the editor can do'],
+    ['Runnable code','code','Runnable code','Code you can run on every slide'],
+    ['Animation','bob','Animation','Things that move'],
+    ['Typewriter and highlight','highlighter','Typewriter and highlight',
+     'Points that type themselves out'],
+    ['Projects','folder','Projects','Files and pictures kept together'],
+    ['Logbooks','logbook','Logbooks','Documents, like Word'],
+    ['Notes','notes','Notes','Notes, and notes on slides'],
+    ['Starboards','starboard','Starboards','One big board to pan and zoom'],
+    ['Layers','front','Layers','Hide, lock and reorder what is on a slide'],
+    ['Refreshing figures','reload','Refreshing figures',
+     'Figures that keep up with your notebook']];
+  var gdListEl=null,gdListFor=null;
+  function guidePanelShut(){
+    if(!gdListEl) return;
+    gdListEl.remove();gdListEl=null;
+    if(gdListFor) gdListFor.setAttribute('aria-expanded','false');
+    gdListFor=null;
+  }
+  function guidePanelRow(ic,name,said){
+    var b=document.createElement('button');
+    b.type='button';b.className='gdl-row';b.setAttribute('role','menuitem');
+    b.innerHTML='<span class="gdl-ic">'+bic(ic)+'</span>';
+    var t=document.createElement('span');t.className='gdl-t';
+    var n=document.createElement('span');n.className='gdl-n';
+    n.textContent=name;
+    var d=document.createElement('span');d.className='gdl-d';
+    d.textContent=said;
+    t.appendChild(n);t.appendChild(d);b.appendChild(t);
+    return b;
+  }
+  /* The list of one kind's guides, under the button that asked. Pressing
+     the button again, a choice, a click anywhere else or Escape closes it. */
+  function guidePanel(btn,kind){
+    var again=gdListEl&&gdListFor===btn;
+    guidePanelShut();
+    if(again) return;
+    var rows=GUIDE_MENU.filter(function(g){return g[1]===kind;});
+    if(!rows.length) return;
+    var m=document.createElement('div');
+    m.className='gdl';m.id='gd-list';m.setAttribute('role','menu');
+    m.setAttribute('aria-label','Interactive guides');
+    var h=document.createElement('div');h.className='gdl-h';
+    h.textContent='Interactive guides';m.appendChild(h);
+    rows.forEach(function(g){
+      var b=guidePanelRow(g[2],g[3],g[4]);
+      b.setAttribute('data-guide',g[0]);
+      b.addEventListener('click',function(){
+        guidePanelShut();
         var hd=$('#helpdlg'); if(hd) hd.hidden=true;
+        jvDeck.load();
         jvDeck.then(function(){
           if(APP.guideStart) APP.guideStart(g[0]);});
       });
-      menu.appendChild(it);
+      m.appendChild(b);
     });
-    wrap.hidden=!menu.firstChild;
-    btn.addEventListener('click',function(e){e.preventDefault();});
-    homeMenu(btn,menu);
+    /* the examples, where this build's example notebook carries them */
+    var pre=examplePre(),decks=(pre&&Array.isArray(pre.decks))?pre.decks:[];
+    var ex=kind==='pres'?GUIDE_EXAMPLES.filter(function(x){
+      return decks.indexOf(x[0])>=0;}):[];
+    if(ex.length){
+      var h2=document.createElement('div');h2.className='gdl-h gdl-h2';
+      h2.textContent='Example presentations';m.appendChild(h2);
+      ex.forEach(function(x){
+        var b=guidePanelRow(x[1],x[2],x[3]);
+        b.setAttribute('data-deck',x[0]);
+        b.addEventListener('click',function(){
+          guidePanelShut();
+          var hd=$('#helpdlg'); if(hd) hd.hidden=true;
+          location.hash='#/pres/'+encodeURIComponent(x[0]);
+        });
+        m.appendChild(b);
+      });
+    }
+    document.body.appendChild(m);
+    gdListEl=m;gdListFor=btn||null;
+    var r=btn?btn.getBoundingClientRect()
+      :{left:innerWidth/2-170,right:innerWidth/2+170,top:80,bottom:80};
+    var w=m.offsetWidth,below=innerHeight-r.bottom-12,above=r.top-12;
+    var up=below<220&&above>below;
+    m.style.maxHeight=Math.max(160,up?above:below)+'px';
+    m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8,
+      Math.max(r.left,8)))+'px';
+    if(up) m.style.bottom=(innerHeight-r.top+6)+'px';
+    else m.style.top=(r.bottom+6)+'px';
+    if(btn) btn.setAttribute('aria-expanded','true');
+    var first=m.querySelector('.gdl-row');
+    if(first) first.focus();
   }
+  APP.guidePanel=guidePanel;
+  document.addEventListener('pointerdown',function(e){
+    if(gdListEl&&!gdListEl.contains(e.target)
+       &&!(gdListFor&&gdListFor.contains(e.target))) guidePanelShut();
+  },true);
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Escape'||!gdListEl) return;
+    e.preventDefault();e.stopPropagation();
+    var b=gdListFor;guidePanelShut();
+    if(b) b.focus();
+  },true);
+  window.addEventListener('resize',guidePanelShut);
 
   /* ---- figure pager: ‹ › flips between figures of one cell -------- */
   /* delegated so it works in cloned slide frames too */
@@ -21386,7 +21491,7 @@
   /* (a function, not a var: refreshChrome can run before this line has) */
   function homeKindWords(s){
     return {pres:{many:'Presentations',low:'presentations',one:'presentation',
-        intro:'Build slides and posters from your figures, text and code.'},
+        intro:'Make slides and posters, and present them.'},
       log:{many:'Logbooks',low:'logbooks',one:'logbook',
         intro:'Write a document with text, figures and tables. Pages grow as you write.'},
       star:{many:'Starboards',low:'starboards',one:'starboard',
@@ -22429,9 +22534,15 @@
       var top0=Math.min.apply(null,dr.map(function(r){return r.t;}));
       var oneRow=dr.every(function(r){return Math.abs(r.t-top0)<4;});
       var roomTop=12;
+      /* the links are a row over the wordmark only on a phone; elsewhere
+         they are a column in the corner, out of the scene's way */
+      var inRow=function(el){
+        return !!el&&!!el.offsetWidth
+          &&getComputedStyle(el).position!=='absolute';};
       ['.welcome-links','.lp-ver'].forEach(function(q){
         var el=$(q,host);
-        if(el&&el.offsetWidth) roomTop=Math.max(roomTop,rel(el).b+14);
+        if(el&&el.offsetWidth&&(q==='.lp-ver'||inRow(el)))
+          roomTop=Math.max(roomTop,rel(el).b+14);
       });
       var roomBot=top0-6,logo=rel(word);
       var layer=document.createElement('div');
@@ -22471,9 +22582,10 @@
       /* ...and the heading it shrinks up into, in the links' row (they
          step aside for the scene): the same words, scaled to 24 px or to
          what the row and the window allow */
-      var lk=$('.welcome-links',host),
+      var lk=$('.welcome-links',host),lv=$('.lp-ver',host),
+        top1=inRow(lk)?lk:(lv&&lv.offsetWidth?lv:null),
         k=Math.min(24/big,(W-40)/tw,46/th),hh=th*k,
-        hcy=Math.max(8+hh/2,lk&&lk.offsetWidth?rel(lk).cy:roomTop-hh/2-10);
+        hcy=Math.max(8+hh/2,top1?rel(top1).cy:roomTop-hh/2-10);
       var headAt={k:k,cy:hcy,h:hh,transform:'translateY('
         +f1(hcy-(tagAt.y+th/2))+'px) scale('+f1(k*1000)/1000+')'};
       /* Skip and Stop: in the top right corner, level with the heading,
@@ -23535,36 +23647,24 @@
         docToast(cannotOpenSays(no,folders),null,null,7000);
     });
   }
+  /* Interactive guides, on each kind's side and in Help: every build has
+     them, since a guide makes its own practice file */
+  var wGd=$('#welcome-guides');
+  if(wGd) wGd.addEventListener('click',function(e){
+    e.stopPropagation();
+    var sd=homeSide();
+    guidePanel(wGd,sd==='log'?'log':sd==='star'?'star':'pres');
+  });
+  var hGd=$('#help-guides');
+  if(hGd) hGd.addEventListener('click',function(e){
+    e.stopPropagation();
+    guidePanel(hGd,(APP.guideKind&&APP.guideKind())||'pres');
+  });
   if(APP.mode==='web'){
     var demoBtn=$('#welcome-demo');
     if(demoBtn) demoBtn.addEventListener('click',function(){
       webOpenUrl('example_climate_analysis.ipynb',false);
     });
-    /* the showcase is the example's first presentation, and its link is
-       its address, so the router opens the example for it, and the same
-       link pasted anywhere opens it too */
-    var showLink=$('#welcome-showcase'),showPre=examplePre();
-    if(showLink&&showPre&&Array.isArray(showPre.decks)&&showPre.decks.length)
-      showLink.href='#/pres/'+encodeURIComponent(showPre.decks[0]);
-    /* ...and every other example in the Example presentation menu, each
-       named by its data-deck: offered when the example has it */
-    document.querySelectorAll('#welcome-exmenu .wj-exitem[data-deck]')
-      .forEach(function(a){
-        var nm=a.getAttribute('data-deck');
-        if(a===showLink) return;
-        var has=!!(showPre&&Array.isArray(showPre.decks)
-          &&showPre.decks.indexOf(nm)>=0);
-        if(has) a.href='#/pres/'+encodeURIComponent(nm);
-        a.hidden=!has;
-      });
-    /* The menu. The button opens it under itself. A choice (a link to that
-       deck's address, which the router opens), a click anywhere else or
-       Escape closes it. */
-    homeMenu($('#welcome-examples'),$('#welcome-exmenu'));
-    /* Interactive guides, on Home and in Help. */
-    guideMenu($('#welcome-guides-wrap'),$('#welcome-guides'),
-      $('#welcome-gdmenu'));
-    guideMenu($('#help-guides-wrap'),$('#help-guides'),$('#help-gdmenu'));
     /* All's New and Open. Each entry presses its kind's own button, in
        this press, so a picker that button opens is still one the visitor
        asked for. An entry whose button is not here (a browser that cannot
@@ -23619,11 +23719,7 @@
     }
     function paintInstall(){
       var on=(APP.mode==='web')&&!canInstall();
-      if(wInst){
-        wInst.hidden=!on;
-        wInst.textContent=window.__jvInstall
-          ?'Install app':'Install app';
-      }
+      if(wInst) wInst.hidden=!on;
     }
     /* The steps for this browser. A page cannot install itself: Chrome and
        Edge hand it one prompt per visit, and only until it is dismissed

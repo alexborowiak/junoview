@@ -16,11 +16,11 @@
    over the old one's runtime files instead of fetching them again
    (activate), and fetches its own new files at install.
 
-   28c75420bc47 is replaced by build_web() with a hash of junoview.zip:
+   68ede9780957 is replaced by build_web() with a hash of junoview.zip:
    a new build retires the old cache on activate, and an unchanged package
    produces an unchanged worker, so the committed docs/ build stays
    diff-free (same rule as the zip itself). */
-var VERSION = '28c75420bc47';
+var VERSION = '68ede9780957';
 var CACHE = 'junoview-' + VERSION;
 
 /* the app itself — if any of these fail to cache, the install fails,
@@ -30,7 +30,7 @@ var CACHE = 'junoview-' + VERSION;
    marker. The page is './' and only './': index.html is the same page,
    and an offline navigation to it is answered with './' below. */
 var CORE = ['./', 'web-worker.js', 'LICENSE', 'NOTICE',
-  'THIRD_PARTY_NOTICES.html', 'manifest.webmanifest', 'icon.svg', 'core.7a45e8f09442501a.css', 'app.525f8e985ad11c13.css', 'deck.c4f90f6243d75e93.css', 'icons.b287b145cc512326.js', 'app.2b103b1e3a9bbe3a.js', 'pptx.cbb4194f5515f591.js', 'deck.9554260837078342.js'];
+  'THIRD_PARTY_NOTICES.html', 'manifest.webmanifest', 'icon.svg', 'core.7a45e8f09442501a.css', 'app.6cf7b37fdee54e16.css', 'deck.c64bc8452e27d345.css', 'icons.b287b145cc512326.js', 'app.0e43fc7fd5e27974.js', 'pptx.cbb4194f5515f591.js', 'deck.768074cddd9d92e5.js'];
 /* ...and a content-hashed name can never hold anything else, so a cached
    copy of one is final, like a CDN file: no refresh behind it */
 var HASHED_RE = /\.[0-9a-f]{16}\.(css|js|html)$/;
@@ -61,7 +61,7 @@ var WARM = CRITICAL.concat([
      picks the next free one) -- served live whenever there is a
      network, see DATA_RE: build_web writes their names in at the
      marker. A build made without the example has none. */
-  , 'example_climate_analysis.shell.d24c690336cd3606.html', 'example_climate_analysis.ipynb'
+  , 'example_climate_analysis.shell.205a81e8890206fc.html', 'example_climate_analysis.ipynb'
 ]);
 /* MathJax's CHTML fonts load lazily per glyph through @font-face.
    Precaching the known set is what keeps equations rendering offline

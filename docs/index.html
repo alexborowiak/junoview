@@ -64,8 +64,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15130f">
 <link rel="stylesheet" href="core.7a45e8f09442501a.css">
-<link rel="stylesheet" href="app.525f8e985ad11c13.css">
-<link rel="stylesheet" href="deck.c4f90f6243d75e93.css">
+<link rel="stylesheet" href="app.6cf7b37fdee54e16.css">
+<link rel="stylesheet" href="deck.c64bc8452e27d345.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -120,7 +120,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="28c75420bc47">
+<meta name="junoview-build" content="68ede9780957">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -213,7 +213,7 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='28c75420bc47';
+  window.__jvBuild='68ede9780957';
   window.__jvUpdateBar=function(){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
@@ -1021,13 +1021,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 30 Nov 2026 at 17:10 (commit 9ff0b486)">v0.2.0 build 2025</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 30 Nov 2026 at 20:13 (commit 976642fa)">v0.2.0 build 2028</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 30 Nov 2026 at 17:10 (commit 9ff0b486)">v0.2.0 build 2025</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 30 Nov 2026 at 20:13 (commit 976642fa)">v0.2.0 build 2028</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -1042,31 +1042,21 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
            notebook, so they read as a pair. The example is on the links
            row, since it is a first-visit door. It also has a door on the
            Notebooks side, beside Open and URL. -->
+      <!-- A column under the version, out of the wordmark's way. The
+           introduction is the wordmark's play button and the interactive
+           guides are on each kind's side, so neither is here. -->
       <div class="welcome-links">
-        <a href="#" id="welcome-tour">Tour</a>
-        <!-- Interactive guides, each on an example presentation of its
-             own. app.js GUIDE_MENU fills the menu with the ones this build
-             has; deck 67-interactive-guides.js runs them. -->
-        <span class="wj-exwrap" id="welcome-guides-wrap" hidden><a href="#"
-          id="welcome-guides" role="button" aria-haspopup="menu"
-          aria-expanded="false" aria-controls="welcome-gdmenu"
-          title="Learn a feature by doing it on an example presentation"
-          >Interactive guides <span class="wj-caret"
-          aria-hidden="true">&#9662;</span></a
-          ><span class="wj-exmenu" id="welcome-gdmenu" role="menu"
-          hidden></span></span>
-        <!-- Example and Showcase are on the side they belong to, below. -->
-        <a href="#" id="welcome-help">Help</a>
+        <a href="#" id="welcome-help"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.4v4"/><path d="M8 4.9v.1"/></svg> Help</a>
         <!-- The ribbon is hidden on this screen (body.welcoming), so the
              App group's Full screen cannot be reached from here. Going
              full screen here keeps it that way as you open a notebook. -->
-        <a href="#" id="welcome-full">Full screen</a>
-        <!-- the Servers page's door is a big one, beside the two below -->
+        <a href="#" id="welcome-full"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 2.6H2.6V6"/><path d="M10 13.4h3.4V10"/><path d="M2.6 2.6 6.8 6.8"/><path d="M13.4 13.4 9.2 9.2"/></svg> Full screen</a>
         <a href="https://ko-fi.com/junoview" target="_blank"
-          rel="noopener">Support &#9829;</a>
+          rel="noopener"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.3S2.2 9.9 2.2 6.3A2.9 2.9 0 0 1 8 4.7a2.9 2.9 0 0 1 5.8 1.6c0 3.6-5.8 7-5.8 7Z"/></svg> Support</a>
         <!-- web build only. Shown whenever this is the web build and the
              app is not already running installed; app.js decides. -->
-        <a href="#" id="welcome-install">Install app</a>
+        <a href="#" id="welcome-install"
+          ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.4v8M4.8 7.6 8 10.8l3.2-3.2"/><path d="M2.4 10.4v2.4a1 1 0 0 0 1 1h9.2a1 1 0 0 0 1-1v-2.4"/></svg> Install app</a>
       </div>
       <!-- The stance, before the doors: what this is and who it is for.
            The wordmark is the heading, with one sentence under it. -->
@@ -1202,8 +1192,16 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
         </section>
         <section class="wj-side" id="wj-pres" aria-label="Presentations"
           hidden>
-          <p class="wj-intro" id="wj-pres-intro">Build slides and posters
-            from your figures, text and code.</p>
+          <!-- what the kind is for, and the guides to it (app.js
+               guidePanel; none for notes) -->
+          <div class="wj-introrow">
+            <p class="wj-intro" id="wj-pres-intro">Make slides and posters,
+              and present them.</p>
+            <button class="wj-guides" id="welcome-guides" type="button"
+              aria-haspopup="menu" aria-expanded="false"
+              title="Learn a feature by doing it, with a sign at each thing to click"
+              ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 13.4V7.6a2.4 2.4 0 0 1 2.4-2.4h6.6"/><path d="m9.8 2.8 2.4 2.4-2.4 2.4"/></svg> Interactive guides</button>
+          </div>
           <div class="wj-doors">
             <button class="wj-new" id="welcome-new" type="button"
               title="New presentation"
@@ -1213,6 +1211,8 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
               title="New logbook &mdash; a document of running text on A4
  pages, like a word processor's"
               ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.4 1.8h7.2a.8.8 0 0 1 .8.8v10.8a.8.8 0 0 1-.8.8H4.4"/><path d="M4.4 1.8v12.4M2.8 4.2h3.2M2.8 11.8h3.2"/><path d="M7 5h3.6M7 7.4h3.6M7 9.8h2.4"/></svg> New logbook</button>
+            <!-- never shown: Open/Import opens a Word file on the Logbooks
+                 side. All's Open menu presses it for its Word file. -->
             <button class="wj-new wj-new2" id="welcome-opendocx" type="button"
               title="Open a Word document (.docx) as a logbook"
               ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/></svg> Open a Word file</button>
@@ -1237,65 +1237,6 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
               ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/></svg> Open/Import</button>
             <!-- No Folder button here: Open's library has New folder,
                  beside the folders it sorts. -->
-            <!-- the feature showcase, a presentation the example carries.
-                 app.js shows it when the build's example has one and makes
-                 its href the deck's address (#/pres/...), so the link can
-                 be pasted anywhere. -->
-            <!-- Example presentation is a menu of the examples the notebook
-                 carries, such as the showcase presentation and a code cell
-                 one. Each entry is a link to its deck's address. -->
-            <span class="wj-exwrap" id="welcome-showcase-wrap" hidden
-              ><button class="wj-new" id="welcome-examples" type="button"
-              aria-haspopup="menu" aria-expanded="false"
-              aria-controls="welcome-exmenu"
-              title="Open an example presentation"
-              ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.8" width="12.4" height="9" rx="1"/><path d="m6.8 6.1 3 1.9-3 1.9Z"/><path d="M8 11.8v1.6"/></svg> Example presentation <span
-              class="wj-caret" aria-hidden="true">&#9662;</span></button>
-              <!-- one entry per presentation the example carries, each
-                   named in data-deck (tools/showcase_deck.py EXAMPLES);
-                   app.js gives each its address and hides one the build's
-                   example does not have -->
-              <span class="wj-exmenu" id="welcome-exmenu" role="menu" hidden
-              ><a class="wj-exitem" role="menuitem" href="#" hidden
-                data-deck="Overview"
-                title="One slide a feature"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.4 2.4v11.2M10.6 2.4v11.2"/><path d="M2.4 5.4h11.2M2.4 10.6h11.2"/></svg> Overview</a><a class="wj-exitem"
-                role="menuitem" href="#" id="welcome-showcase"
-                data-deck="Junoview showcase"
-                title="What the editor can do"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.8" width="12.4" height="9" rx="1"/><path d="m6.8 6.1 3 1.9-3 1.9Z"/><path d="M8 11.8v1.6"/></svg> Showcase</a><a class="wj-exitem"
-                role="menuitem" href="#" id="welcome-codedeck" hidden
-                data-deck="Runnable code"
-                title="Code you can run on every slide"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.6 5.2 2.4 8l3.2 2.8"/><path d="M10.4 5.2 13.6 8l-3.2 2.8"/></svg> Runnable code</a><a class="wj-exitem"
-                role="menuitem" href="#" hidden data-deck="Animation"
-                title="Things that move"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.4v11.2"/><path d="M4.8 5.6L8 2.4l3.2 3.2"/><path d="M4.8 10.4L8 13.6l3.2-3.2"/></svg> Animation</a><a class="wj-exitem"
-                role="menuitem" href="#" hidden
-                data-deck="Typewriter and highlight"
-                title="Points that type themselves out"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m5.4 9.4 5.4-5.4 2.2 2.2-5.4 5.4Z"/><path d="m5.4 9.4-1.6 2.8 1.2 1.2 2.8-1.6"/><path d="M2 14h12" stroke-width="2.2" opacity=".5"/></svg> Typewriter and highlight</a><a
-                class="wj-exitem" role="menuitem" href="#" hidden
-                data-deck="Projects"
-                title="Files and pictures kept together"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/><path d="M1.8 6.6h12.4"/></svg> Projects</a><a class="wj-exitem"
-                role="menuitem" href="#" hidden data-deck="Logbooks"
-                title="Documents, like Word"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.4 1.8h7.2a.8.8 0 0 1 .8.8v10.8a.8.8 0 0 1-.8.8H4.4"/><path d="M4.4 1.8v12.4M2.8 4.2h3.2M2.8 11.8h3.2"/><path d="M7 5h3.6M7 7.4h3.6M7 9.8h2.4"/></svg> Logbooks</a><a class="wj-exitem"
-                role="menuitem" href="#" hidden data-deck="Notes"
-                title="Notes, and notes on slides"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.2a.8.8 0 0 1 .8-.8h9.6a.8.8 0 0 1 .8.8v6.6l-3.8 3.8H3.2a.8.8 0 0 1-.8-.8Z"/><path d="M13.6 9.8h-3a.8.8 0 0 0-.8.8v3"/><path d="M5 5.6h6M5 8.2h3.6"/></svg> Notes</a><a class="wj-exitem"
-                role="menuitem" href="#" hidden data-deck="Starboards"
-                title="One big board to pan and zoom"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 5V2.6a.8.8 0 0 1 .8-.8H5M11 1.8h2.4a.8.8 0 0 1 .8.8V5M14.2 11v2.4a.8.8 0 0 1-.8.8H11M5 14.2H2.6a.8.8 0 0 1-.8-.8V11"/><path d="m8 4.4 1.1 2.3 2.5.3-1.8 1.7.5 2.5L8 10l-2.3 1.2.5-2.5L4.4 7l2.5-.3Z"/></svg> Starboards</a><a
-                class="wj-exitem" role="menuitem" href="#" hidden
-                data-deck="Layers"
-                title="Hide, lock and reorder what is on a slide"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.8 2.8h10.4"/><path d="M8 13.6V5.8"/><path d="m4.9 8.9 3.1-3.1 3.1 3.1"/></svg> Layers</a><a
-                class="wj-exitem" role="menuitem" href="#" hidden
-                data-deck="Refreshing figures"
-                title="Figures that keep up with your notebook"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.4 8a5.4 5.4 0 1 1-1.6-3.8"/><path d="M13.6 2.2v3.1h-3.1"/></svg> Refreshing figures</a></span></span>
             <!-- The ribbon (and File) is hidden here, so the Servers page
                  has its own button at Home. It is small, beside New and
                  Open. It is for sharing a presentation live, so it sits on
@@ -2020,7 +1961,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
           <div class="lp-copy">
             <h3 class="lp-h3">Word files in and out</h3>
             <p>A colleague sends a Word file with comments and tracked changes and expects one back. Copying the text out loses the footnotes, the table and the comments.</p>
-            <p>Click <b>Logbooks</b> on Home, then <b>Open a Word file</b>: the styles, footnotes, tables, comments and tracked changes come in. Click <b>File &rsaquo; Word (.docx)</b> to send the logbook back.</p>
+            <p>Click <b>Logbooks</b> on Home, then <b>Open/Import</b> and pick the Word file: the styles, footnotes, tables, comments and tracked changes come in. Click <b>File &rsaquo; Word (.docx)</b> to send the logbook back.</p>
           </div>
           <figure class="hp" data-demo="docx"
             aria-label="Word files in and out, in 4 steps">
@@ -2031,7 +1972,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
               <span class="hp-ring" aria-hidden="true" hidden></span>
             </div>
             <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
-              <span class="hp-t">Click Logbooks on Home, then Open a Word file</span></figcaption>
+              <span class="hp-t">Click Logbooks on Home, then Open/Import</span></figcaption>
             <div class="hp-bar">
               <button class="hp-b hp-back" type="button"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m10.4 3.2-4.8 4.8 4.8 4.8"/></svg> Back</button>
@@ -2044,7 +1985,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
             <span class="hp-say" aria-live="polite"></span>
             <ol class="hp-steps" hidden>
               <li data-img="demos/docx/step-1.webp" data-w="1600" data-h="667" data-ring="234,210,275,82" data-zoom="92,41,560,420"
-                data-alt="Home with Logbooks chosen: the New logbook, Open a Word file and Open/Import buttons above the list of logbooks.">Click Logbooks on Home, then Open a Word file</li>
+                data-alt="Home with Logbooks chosen: the New logbook, Open a Word file and Open/Import buttons above the list of logbooks.">Click Logbooks on Home, then Open/Import</li>
               <li data-img="demos/docx/step-2.webp" data-w="1600" data-h="1060" data-ring="201,691,1197,355" data-zoom="162,103,1276,957"
                 data-alt="The Word file opened as a logbook: the title Melt season report, a heading, a sentence with footnote 1, and a table of September sea ice extent by decade.">Pick Melt season report.docx to open the file as a logbook</li>
               <li data-img="demos/docx/step-3.webp" data-w="1600" data-h="690" data-ring="1140,346,420,140" data-zoom="1040,206,560,420"
@@ -2537,15 +2478,11 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
     <div class="help-head">
       <span class="help-title">Help</span>
       <span class="deck-spring"></span>
-      <!-- The same guides as Home lists. -->
-      <span class="wj-exwrap" id="help-guides-wrap" hidden><button
-        class="dbtn" id="help-guides" type="button" aria-haspopup="menu"
-        aria-expanded="false" aria-controls="help-gdmenu"
-        title="Learn a feature by doing it on an example presentation"
-        ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 13.4V7.6a2.4 2.4 0 0 1 2.4-2.4h6.6"/><path d="m9.8 2.8 2.4 2.4-2.4 2.4"/></svg> Interactive guides <span class="wj-caret"
-        aria-hidden="true">&#9662;</span></button
-        ><span class="wj-exmenu" id="help-gdmenu" role="menu"
-        hidden></span></span>
+      <!-- The same guides as each kind's side lists -->
+      <button class="dbtn" id="help-guides" type="button"
+        aria-haspopup="menu" aria-expanded="false"
+        title="Learn a feature by doing it, with a sign at each thing to click"
+        ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 13.4V7.6a2.4 2.4 0 0 1 2.4-2.4h6.6"/><path d="m9.8 2.8 2.4 2.4-2.4 2.4"/></svg> Interactive guides</button>
       <button class="dbtn" id="help-tour" title="A short tour of where you
  are: Home, a notebook or the slide editor"
         ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.2 3.2v9.6l7.8-4.8Z"/></svg> Take a tour</button>
@@ -3019,10 +2956,14 @@ ribbon, bringing in a figure, the slides, the slide, the command search,
 saving and presenting. No tour starts by itself: <b>Take a tour</b> at
 the top of this page runs the editor's tour while the editor is open
 (and the notebook's tour while a notebook is).</li>
-<li>On junoview.com, <b>Interactive guides</b> (on Home and at the top of
-this page) teach one feature each on an example presentation: the Style system,
-runnable code, linking two pictures and linking text styles. A sign
-points at the next thing to click, and you do the clicking.</li>
+<li><b><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 13.4V7.6a2.4 2.4 0 0 1 2.4-2.4h6.6"/><path d="m9.8 2.8 2.4 2.4-2.4 2.4"/></svg> Interactive guides</b>, beside Search in
+the editor, on each kind's side of Home and at the top of this page, teach
+one feature each in the file you have open: a sign points at the next thing
+to click, and you do the clicking. A presentation's guide adds a practice
+slide and takes it away again; started from Home, a guide makes a practice
+file that is not kept unless you change it afterwards. The first time you
+open a presentation, a logbook or a starboard, its basics play by
+themselves.</li>
 <li>A presentation opens straight in the <b>slide editor</b>. Add
 content with <b><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.2"/><path d="M2.2 5.6h11.6"/><path d="M4.8 11.2V8.6"/><path d="M7.6 11.2V7.2"/><path d="M10.4 11.2V9.4"/></svg> From notebook</b> (Objects tab, under Place)
 &mdash; a draggable, resizable frame
@@ -4107,11 +4048,13 @@ Words dragged onto a note's words, or onto a checklist's item, go in where
 they fall, as pasted words do. Give a note a colour, labels or a reminder (Junoview reminds you while it is
 open), pin it to the top, archive it, or drag it into another place. Tick a
 note's corner to select several. A deleted note waits in the <b>Bin</b> for
-30 days. The row over the notes stays one row: on a narrow page (a project's
-files down the side and the calendar beside) <b>Grid</b>, <b>List</b> and
-<b>Graph</b> go into <b>View</b>, and the buttons for the selected notes or
-beside <b>Take a note</b> that do not fit go under <b>More</b> at the end of
-the row. <b>Search</b> reads every note, and its chips narrow the notes to
+30 days. The ribbon's <b>Home</b> has <b>Search notes</b>
+(<kbd>Ctrl</kbd>+<kbd>F</kbd> or <kbd>/</kbd>) and <b>View</b>: <b>Grid</b>,
+<b>List</b>, <b>Board</b> and <b>Graph</b>, with <b>Gallery</b>,
+<b>Dates</b> and <b>Table</b> where the notes have pictures, dates or one
+type. <b>Order</b> is first on the <b>View</b> tab. The buttons for the
+selected notes that do not fit on their row go under <b>More</b> at its end.
+<b>Search</b> reads every note, and its chips narrow the notes to
 checklists, pictures, web links, reminders, a label or a colour. <b>From
 Google Keep</b> brings your Keep notes in from Google's own export
 (takeout.google.com).
@@ -4207,7 +4150,7 @@ Idea, a Project, or a type you make: <b>Type</b> on an open note's row of
 buttons chooses one, and the note shows the type's properties at its top
 (words, a number, a date, a tick, a choice, or links to other notes, found
 by typing), its card the first of them. <b>Types</b> down the side shows a
-type's notes; <b>Table</b> beside Grid and List shows them as a table,
+type's notes; <b>Table</b> beside Grid and List on Home shows them as a table,
 its properties as columns: press a column's head to sort by it, filter under
 the heads, and write in the cells. In the Notes pane, choose a type's chip
 under the search and press <b>Table</b>: the table scrolls sideways in its
@@ -5163,6 +5106,12 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
         title="Find and replace in the slides: which slides, match case,
  whole words"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.3"/><path d="m10.2 10.2 3.6 3.6"/></svg> Advanced</button>
     </span>
+    <!-- The guides for this kind of file, each done in the file that is
+         open (67-interactive-guides.js; app.js draws the list) -->
+    <button type="button" class="rbn-guides" id="rbn-guides"
+      aria-haspopup="menu" aria-expanded="false"
+      title="Learn a feature by doing it, with a sign at each thing to click"
+      ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 13.4V7.6a2.4 2.4 0 0 1 2.4-2.4h6.6"/><path d="m9.8 2.8 2.4 2.4-2.4 2.4"/></svg> Interactive guides</button>
     <!-- the save readout, beside the button it reports on -->
     <span class="deck-status" id="deck-status"></span>
     <!-- who is here while a presentation is shared live; beside the save
@@ -8247,12 +8196,13 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
             <span class="rbn-lab">Look</span>
           </span>
           <!-- A notes page's ribbon (59c-notes-page.js), in tabs as a
-               logbook's is. Home is New, plus a logbook's Font, Styles,
-               Paragraph and Clipboard for the text of the note being
-               written (57g KIND_TABS); Insert puts things into that note;
-               Organise finds the notes and sorts them; View says what is
-               shown beside them. Import, Export and making a presentation
-               or logbook from notes are in File, as for every other file. -->
+               logbook's is. Home is New, Search, View, Select and Filter,
+               and a logbook's Font, Styles, Paragraph and Clipboard for the
+               text of the note being written (57g KIND_TABS); Insert puts
+               things into that note; Organise finds the notes and sorts
+               them; View is their order, their groups and what is shown
+               beside them. Import, Export and making a presentation or
+               logbook from notes are in File, as for every other file. -->
           <span class="rbn-grp rbn-jnnew" data-tab="home"
             data-kinds="notes" data-fold-ic="plus">
             <span class="rbn-row">
@@ -8268,6 +8218,73 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                 title="A new note with a drawing"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> Drawing</button>
             </span>
             <span class="rbn-lab">New</span>
+          </span>
+          <!-- Search and View (and Order, on the View tab) are the board's
+               own controls, on the ribbon, so Take a note is at the top of
+               the page. They act on the board on screen (59c jnHomeBoot,
+               59b jnBoard). Search keeps its row when the window is narrow
+               (rbn-nofold): Ctrl+F and / type in it. -->
+          <span class="rbn-grp rbn-jnsearch rbn-nofold" data-tab="home"
+            data-kinds="notes" data-fold-ic="find">
+            <span class="rbn-row">
+              <label class="jn-rq rbn-tall" title="Find notes by their words,
+ labels and checklists (Ctrl+F or /). Esc clears it"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.3"/><path d="m10.2 10.2 3.6 3.6"/></svg><input
+                id="jn-q" type="search" placeholder="Search notes"
+                aria-label="Search notes" autocomplete="off"
+                spellcheck="false"></label>
+            </span>
+            <span class="rbn-lab">Search</span>
+          </span>
+          <!-- How the notes are shown, the one on now pressed. Gallery,
+               Dates and Table are there while they have something to show
+               (a picture, a date, one type's notes; 59b draw). Calendar
+               opens the month while the calendar is asked for and has no
+               room beside the notes (59g jnCalFits). -->
+          <span class="rbn-grp rbn-jnview" data-tab="home"
+            data-kinds="notes" data-fold-ic="grid">
+            <span class="rbn-row">
+              <span class="rbn-tall fx-strip big-strip" id="jn-views"
+                role="group" aria-label="View">
+                <button class="fx-tile big-tile" id="jn-vw-grid" type="button"
+                  data-view="grid" aria-pressed="true"
+                  title="The notes side by side (Ctrl+G)"
+                  ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.4 2.4v11.2M10.6 2.4v11.2"/><path d="M2.4 5.4h11.2M2.4 10.6h11.2"/></svg><span>Grid</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-list" type="button"
+                  data-view="list" aria-pressed="false"
+                  title="The notes one under another (Ctrl+G)"
+                  ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 4.2h10.8M2.6 8h10.8M2.6 11.8h10.8"/></svg><span>List</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-gallery"
+                  type="button" data-view="gallery" aria-pressed="false" hidden
+                  title="The notes as tiles: each note's first picture large,
+ or the note's first words"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.2"/><circle cx="5.7" cy="6.4" r="1.1"/><path d="m4 12 3.3-3.8 2.2 2.3 1.9-2L14 12"/></svg><span>Gallery</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-board" type="button"
+                  data-view="board" aria-pressed="false"
+                  title="The notes in columns, one for each choice of a field
+ (a task's Status), colour or type: drag a note to another column, or
+ Alt+Left and Alt+Right, to change the note"
+                  ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="3.6" height="11.2" rx=".7"/><rect x="6.2" y="2.4" width="3.6" height="7.2" rx=".7"/><rect x="10.6" y="2.4" width="3.6" height="9.2" rx=".7"/></svg><span>Board</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-dates" type="button"
+                  data-view="dates" aria-pressed="false" hidden
+                  title="The notes on their dates: a month, or a timeline from
+ a start to an end, dragged to change the dates"
+                  ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3.2" width="12" height="10.6" rx="1.2"/><path d="M2 6.6h12M5.2 1.8v2.6M10.8 1.8v2.6"/><path d="M4.6 9h1.2M7.4 9h1.2M10.2 9h1.2M4.6 11.4h1.2M7.4 11.4h1.2"/></svg><span>Dates</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-table" type="button"
+                  data-view="table" aria-pressed="false" hidden
+                  title="The notes of this type as a table: the type's fields
+ as columns, sorted and filtered there"
+                  ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2.2" y="3" width="11.6" height="10" rx="1"/><path d="M2.2 6.2h11.6"/><path d="M8 6.2V13"/><path d="M2.2 9.6h11.6"/></svg><span>Table</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-graph" type="button"
+                  data-view="graph" aria-pressed="false"
+                  title="The notes as a graph of the links between them"
+                  ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="4" cy="4.4" r="1.8"/><circle cx="12" cy="5.8" r="1.8"/><circle cx="7.2" cy="12" r="1.8"/><path d="M5.8 4.7l4.4.8M10.9 7.3 8.2 10.5M4.7 6.1l1.7 4.1"/></svg><span>Graph</span></button>
+                <button class="fx-tile big-tile" id="jn-calpop" type="button"
+                  aria-haspopup="true" aria-expanded="false" hidden
+                  title="The month: the days with their daily note and with
+ notes due, a press on one opening its note"
+                  ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3.2" width="12" height="10.6" rx="1.2"/><path d="M2 6.6h12M5.2 1.8v2.6M10.8 1.8v2.6"/><path d="M4.6 9h1.2M7.4 9h1.2M10.2 9h1.2M4.6 11.4h1.2M7.4 11.4h1.2"/></svg><span>Calendar &#9662;</span></button>
+              </span>
+            </span>
+            <span class="rbn-lab">View</span>
           </span>
           <!-- Home with no note open is the notes themselves: what is done
                to the selected notes, and which notes are shown. While a
@@ -8413,12 +8430,27 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
             </span>
             <span class="rbn-lab">Labels</span>
           </span>
-          <!-- VIEW: what the notes are shown as, and what stands beside
-               them (59f, 59h, 59g, 59e) -->
+          <!-- VIEW: the notes' order, what they are shown as, and what
+               stands beside them (59b, 59f, 59h, 59g, 59e). Order is the
+               tab's first: Home has no room for it beside Search and View
+               with a project's files down the side of a 1300 px window.
+               The tile wears the order on now under its words. -->
+          <span class="rbn-grp rbn-jnorder" data-tab="view"
+            data-kinds="notes" data-fold-ic="sortaz">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall has-val" id="jn-sort"
+                type="button" aria-haspopup="true" aria-expanded="false"
+                title="The order of the notes"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 7 4 2.2 6 7M2.7 5.4h2.6M2.4 9.4h3.4l-3.4 4.2h3.4"/><path d="M11 2.6v10.6m-2.2-2.3 2.2 2.3 2.2-2.3"/></svg><span>Order
+                &#9662;</span><span class="rbn-foldval" id="jn-sort-say"
+                >Custom order</span></button>
+            </span>
+            <span class="rbn-lab">Order</span>
+          </span>
           <span class="rbn-grp rbn-jnshow" data-tab="view"
             data-kinds="notes" data-fold-ic="types">
             <span class="rbn-row">
-              <!-- (Graph is beside Grid and List over the notes, 59f) -->
+              <!-- (Grid, List, Board and Graph are Home's View; this Table
+                   chooses the type to show as one) -->
               <button class="dbtn rbn-sm" id="jn-types-group" type="button"
                 aria-pressed="false"
                 title="The notes in groups, one for each type"
@@ -11933,12 +11965,12 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   </div>
 </div>
 
-<script type="application/json" id="app-data">{"mode": "web", "token": "", "root": "", "project": {"presentations": [], "rev": 0, "recent": []}, "web": {"demos": 1, "pre": {"example_climate_analysis.ipynb": {"shell": "example_climate_analysis.shell.d24c690336cd3606.html", "stem": "example_climate_analysis", "math": 1, "decks": ["Junoview showcase", "Showcase part: what the notebook found", "Overview", "Runnable code", "Animation", "Typewriter and highlight", "Projects", "Logbooks", "Notes", "Starboards", "Layers", "Refreshing figures", "Style system guide", "Runnable code guide", "Linked pictures guide", "Linked text guide"]}}}}</script>
+<script type="application/json" id="app-data">{"mode": "web", "token": "", "root": "", "project": {"presentations": [], "rev": 0, "recent": []}, "web": {"demos": 1, "pre": {"example_climate_analysis.ipynb": {"shell": "example_climate_analysis.shell.205a81e8890206fc.html", "stem": "example_climate_analysis", "math": 1, "decks": ["Junoview showcase", "Showcase part: what the notebook found", "Overview", "Runnable code", "Animation", "Typewriter and highlight", "Projects", "Logbooks", "Notes", "Starboards", "Layers", "Refreshing figures"]}}}}</script>
 <!-- window.SemIcons — the branding.py icon table for DOM built at
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
 <script src="icons.b287b145cc512326.js"></script>
-<script src="app.2b103b1e3a9bbe3a.js"></script>
+<script src="app.0e43fc7fd5e27974.js"></script>
 <script src="pptx.cbb4194f5515f591.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -12089,6 +12121,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   open(0,true);
 })();
 </script>
-<script src="deck.9554260837078342.js"></script>
+<script src="deck.768074cddd9d92e5.js"></script>
 </body>
 </html>
