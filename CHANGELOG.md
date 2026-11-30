@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+### Keys, Search and a talk's recording
+
+- F5 pressed while typing in a text box starts the show, with the words
+  just typed in it. It refreshed the page: the box kept the key from the
+  editor, and it was then the browser's own. (A logbook has no Present,
+  and its F5 is still the browser's.)
+- In a logbook a letter typed with the caret out of the words (after
+  Escape, or in a logbook made a moment ago) is typed in the words, where
+  the caret last was. It was one of the editor's own keys: R switched the
+  rulers, L locked the guides, + zoomed.
+- Search lists the commands of the kind of file on screen. A
+  presentation's listed a logbook's paragraph styles, margins and page
+  numbers, and "indent" then Enter pressed Code block; a logbook's listed
+  the animations of a slide.
+- Open as slides shows the editor as it was left, when nothing has changed
+  since Back to the collection. It was drawn again every time.
+- A narration recorded through a talk: the first slide's clicks played up
+  to a second after the words they were pressed at, and its voice ended
+  before its take did. A take's clock begins when its recorder does.
+  Record this slide, in the Notes pane, the same.
+- After a refresh that could not bring back a notebook opened from this
+  computer, a presentation opened next was closed a moment after any
+  notebook was opened. The address the page opened with waits for the
+  notebook it names, and is let go when a presentation is opened.
+- A message at the foot of the window takes no click meant for what it
+  stands over: "Ready to use offline" over a row of a dialog took the
+  row's press. Its link and its replies are pressed as before. On File
+  control's page it stands over the bar of the slides picked, whose Move
+  to and Copy to are pressed next.
+- With no room for the tab on screen beside it, a logbook's word count in
+  the bar under the page is put away; it is on the ribbon as well.
+- New pressed while words are being typed: they are kept in the file they
+  were typed in, and Cancel on the new file's question makes no file.
+
 ### History reads a logbook's words
 
 - History compared two versions slide by slide and box by box, and a
