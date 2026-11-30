@@ -143,7 +143,7 @@ var st,puts,tx={isContentEditable:true},stage={contains:function(n){
 var document={body:body,querySelector:function(){return st.dialog||null;}};
 Object.defineProperty(document,'activeElement',{get:function(){
   return st.active;}});
-var mode,tool,cur=0,pres,selAnnot,overlayNow,lbLastCaret;
+var mode,tool,cur=0,pres,selAnnot,overlayNow,lbLastCaret,slidePicked;
 function isLogbook(){return st.logbook;}
 function selIdxs(){return st.sel||[];}
 function askOver(){return st.panel||null;}
@@ -152,7 +152,7 @@ function lbLiveKey(){return 'k1';}
 function lbCaretPut(c){puts.push(c);if(!st.deaf) st.active=tx;return true;}
 function set(o){
   st={logbook:true,active:body};puts=[];
-  mode='edit';tool='select';selAnnot=null;overlayNow=null;
+  mode='edit';tool='select';selAnnot=null;overlayNow=null;slidePicked=false;
   pres={slides:[{annots:[{k:'text',flow:1},{k:'image'}]}]};
   lbLastCaret={pres:pres,key:'k1',i:2,c:{a:2,ao:5,b:2,bo:5}};
   for(var k in o) st[k]=o[k];
@@ -169,6 +169,7 @@ def _decide(body: str):
     cmd, env = eng
     js = assets.load("js/deck/57o-logbook-inline.js")
     code = (_AROUND + lift_var(js, "LB_KEY_HOLDERS") + "\n"
+            + lift_var(js, "LB_WORD_KEYS") + "\n"
             + "\n".join(lift_fn(js, n) for n in (
                 "lbKeysNowhere", "lbCaretBack", "lbTypeBack")) + "\n" + body)
     with tempfile.TemporaryDirectory() as d:
@@ -195,10 +196,16 @@ set();lbLastCaret.pres={};out.push(puts.length+':'+lbTypeBack(key('g')));
 // typed at the page itself, as after a click on its margin
 set({active:stage});out.push(lbTypeBack(key('h',{target:{closest:function(q){
   return q==='#deck-stage'?stage:null;}}})));
+// the keys that edit and move in words are the words' too, Shift with them
+out.push(['Backspace','Delete','Enter','ArrowLeft','ArrowRight','ArrowUp',
+  'ArrowDown','Home','End'].map(function(k){set();
+  return lbTypeBack(key(k))&&puts.length===1;}).join());
+set();out.push(lbTypeBack(key('ArrowLeft',{shiftKey:true})));
 console.log(JSON.stringify(out));
 """)
     assert got == [[True, {"a": 2, "ao": 5, "b": 2, "bo": 5}],
-                   [True, {"a": 0, "ao": 0, "b": 0, "bo": 0}], "0:true", True]
+                   [True, {"a": 0, "ao": 0, "b": 0, "bo": 0}], "0:true", True,
+                   ",".join(["true"] * 9), True]
 
 
 def test_the_keys_stay_where_they_are_wanted():
@@ -216,7 +223,11 @@ no({sel:[0,1]},'r',null,function(){selAnnot=0;});  // several objects
 no({active:field});                                // a field has the keys
 no({dialog:{}});no({panel:{}});
 no({},'r',null,function(){overlayNow={};});
-no({},'r',{ctrlKey:true});no({},'Enter');no({},'F5');
+no({},'r',{ctrlKey:true});no({},'Tab');no({},'F5');
+// a page chosen in the thumbnails is what Delete and the arrows are for
+no({},'Delete',null,function(){slidePicked=true;});
+no({},'ArrowDown',null,function(){slidePicked=true;});
+no({},'Backspace',{ctrlKey:true});no({},'PageDown');no({},'Escape');
 no({},'r',null,function(){tool='draw';});
 no({},'r',{target:{closest:function(){return null;}}});   // typed elsewhere
 // a button on the page has the keys: Space presses it
@@ -233,13 +244,17 @@ set();lbCaretBack();out.push('back:'+puts.length);
 set();lbLastCaret=null;lbCaretBack();out.push('back:'+puts.length);
 console.log(JSON.stringify(out));
 """)
-    assert got == ["false:0"] * 15 + ["false:1", "true:1", "back:0",
+    assert got == ["false:0"] * 20 + ["false:1", "true:1", "back:0",
                                       "back:1", "back:0"]
-    # asked after a selected box's own turn, and before the plain keys
+    # asked first of the editing keys: before Delete says nothing is
+    # selected, and before the plain keys
     keys = assets.load("js/deck/55-sections-and-strip.js")
-    assert keys.index("else if(typeIntoSelected(e)){}") < keys.index(
-        "else if(typeof lbTypeBack==='function'&&lbTypeBack(e)){}"
-    ) < keys.index(
+    edit = keys[keys.index("    else if(mode==='edit'){\n"):]
+    assert edit.index(
+        "if(typeof lbTypeBack==='function'&&lbTypeBack(e)) return;"
+    ) < edit.index(
+        "if(e.key==='Delete'||e.key==='Backspace'){"
+    ) < edit.index("else if(typeIntoSelected(e)){}") < edit.index(
         "else if(!e.ctrlKey&&!e.metaKey&&(e.key==='r'||e.key==='R')){")
 
 
@@ -272,7 +287,27 @@ def test_letters_after_escape_go_on_in_the_words(page):
     time.sleep(0.3)
     pg.keyboard.type(" used", delay=0)
     time.sleep(0.4)
+    first = "document.querySelector('.lb-body.lb-live .lb-tx p').textContent"
+    assert pg.evaluate(first) == "Methods used"
+    # the keys that edit and move in words are the words' as well:
+    # Backspace deleted nothing and said to click in the text
+    pg.keyboard.press("Escape")
+    time.sleep(0.3)
+    pg.keyboard.press("Backspace")
+    time.sleep(0.3)
+    assert pg.evaluate(first) == "Methods use"
+    pg.keyboard.press("Escape")
+    time.sleep(0.3)
+    pg.keyboard.press("ArrowLeft")
+    pg.keyboard.type("X", delay=0)
+    time.sleep(0.3)
+    assert pg.evaluate(first) == "Methods usXe"
+    pg.keyboard.press("Escape")
+    time.sleep(0.3)
+    pg.keyboard.press("Enter")
+    time.sleep(0.4)
     assert pg.evaluate(
-        "document.querySelector('.lb-body.lb-live .lb-tx p').textContent"
-    ) == "Methods used"
+        "[...document.querySelectorAll('.lb-body.lb-live .lb-tx p')]"
+        ".slice(0,2).map(p=>p.textContent)") == ["Methods usX", "e"]
+    assert pg.evaluate(TOGGLES) == before
     assert not errors, errors

@@ -332,15 +332,22 @@
   /* A character typed with the keys nowhere (after Esc, a pane shut, a
      click on the bars) is typed in the words: where the caret last was,
      or on the first line of a logbook nothing has been typed in yet. In a
-     logbook nobody means the letter as R for the rulers. Returns whether
-     the words took the keys; the caller must not preventDefault, and the
-     key goes on to them as their next letter (as typeIntoSelected's does
-     to a box, 55). */
+     logbook nobody means the letter as R for the rulers. So are the keys
+     that edit and move in words (LB_WORD_KEYS): Backspace there deleted
+     nothing and said to click in the text. Returns whether the words took
+     the keys; the caller must not preventDefault, and the key goes on to
+     them (as typeIntoSelected's does to a box, 55). */
   var LB_KEY_HOLDERS='button,a[href],summary,[role="button"],[role="tab"],'
     +'[role="checkbox"],[role="menuitem"]';
+  var LB_WORD_KEYS={Backspace:1,Delete:1,Enter:1,ArrowLeft:1,ArrowRight:1,
+    ArrowUp:1,ArrowDown:1,Home:1,End:1};
   function lbTypeBack(e){
     if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing) return false;
-    if(!e.key||e.key.length!==1||tool!=='select') return false;
+    var word=!!e.key&&LB_WORD_KEYS[e.key]===1;
+    if(!e.key||(e.key.length!==1&&!word)||tool!=='select') return false;
+    /* (a page chosen in the thumbnails is what Delete and the arrows are
+       for) */
+    if(word&&slidePicked) return false;
     var t=e.target;
     if(t!==document.body){
       if(!(t.closest&&t.closest('#deck-stage'))) return false;

@@ -4442,6 +4442,11 @@
       if(window.SemDeckFind) window.SemDeckFind();
     }
     else if(mode==='edit'){
+      /* In a logbook a key of the words pressed with the keys nowhere (a
+         letter, Backspace, Enter, an arrow) is the words': nothing is
+         prevented, the key goes on to them, and the keys below never see
+         it (57o lbTypeBack). */
+      if(typeof lbTypeBack==='function'&&lbTypeBack(e)) return;
       if(e.key==='Delete'||e.key==='Backspace'){
         e.preventDefault();
         /* the slide only when a thumbnail was the last thing chosen; a
@@ -4492,9 +4497,6 @@
          letter (typeIntoSelected): nothing is prevented, the key goes on
          to the box, and the plain keys below never see it */
       else if(typeIntoSelected(e)){}
-      /* ...and in a logbook, one typed with the keys nowhere is the next
-         letter of the words (57o lbTypeBack), not one of the plain keys */
-      else if(typeof lbTypeBack==='function'&&lbTypeBack(e)){}
       /* This must come first. The plain branch below matches 'D' as well as
          'd', and e.key is 'D' whenever Shift is down, so Ctrl+Shift+D would
          otherwise fire as a silent alias for plain Duplicate. Putting the

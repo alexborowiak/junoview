@@ -559,8 +559,7 @@ def shot_marks(t: Tab, name: str, box: list[float],
 
 def shot_ribbons(t: Tab, url: str, only: set[str]) -> None:
     """The parts of the window the example presentations point at: the
-    Objects tab with Runnable code, the Code tab, the Combine tab and the
-    row of open presentations' tabs."""
+    Objects tab with Runnable code, and the Code tab."""
     q = "document.querySelector(%s)"
     open_page(t, url)
     open_deck(t, showcase_deck.CODE, 1)
@@ -594,29 +593,11 @@ def shot_ribbons(t: Tab, url: str, only: set[str]) -> None:
                     "runclick": q % "'#cb-runclick'",
                     "live": q % "'#cb-live'"})
         t.key("Escape", 27)
-    if "rb-combine" in only:
-        tab(t, "parts")
-        time.sleep(0.8)
-        tb = t.rect(q % "'#rbn-tab-parts'")
-        st = t.rect(q % "'#pz-settings'")
-        shot_marks(t, "rb-combine", [0, tb[1] - 1, st[2] + 16, st[3] + 8],
-                   {"tab": q % "'#rbn-tab-parts'", "new": q % "'#pz-new'",
-                    "add": q % "'#pz-add'", "split": q % "'#pz-split'",
-                    "tabs": q % "'#pz-tabs'", "heads": q % "'#pz-thumbs'",
-                    "bottom": q % "'#pz-bottom'"})
-    if "rb-tabs" in only:
-        # three presentations open: the showcase, then this one again
-        open_deck(t, showcase_deck.NAME)
-        open_deck(t, showcase_deck.CODE, 1)
-        pres = "document.querySelectorAll('.top-pres-main')[%d]"
-        last = t.rect(pres % 1)
-        shot_marks(t, "rb-tabs", [0, 0, last[2] + 40, last[3] + 10],
-                   {"pres1": pres % 0, "pres2": pres % 1})
 
 
 EDITOR = ("anim-rule", "story", "overview", "talk-tools", "object-history",
           "history")
-RIBBONS = ("rb-objects", "rb-code", "rb-combine", "rb-tabs")
+RIBBONS = ("rb-objects", "rb-code")
 SHOTS = ("create-slides", "canvas", "make-presentation", *EDITOR,
          "presenter", "poster-versions", *RIBBONS)
 

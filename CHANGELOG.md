@@ -20,7 +20,9 @@
 - In a logbook a letter typed with the caret out of the words (after
   Escape, or in a logbook made a moment ago) is typed in the words, where
   the caret last was. It was one of the editor's own keys: R switched the
-  rulers, L locked the guides, + zoomed.
+  rulers, L locked the guides, + zoomed. Backspace, Delete, Enter, the
+  arrows, Home and End are the words' there too: Backspace deleted nothing
+  and said to click in the text.
 - Search lists the commands of the kind of file on screen. A
   presentation's listed a logbook's paragraph styles, margins and page
   numbers, and "indent" then Enter pressed Code block; a logbook's listed
