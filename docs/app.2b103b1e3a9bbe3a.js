@@ -5241,13 +5241,21 @@
        see the welcome's wiring) that needed the deck file too */
     if(APP.afterBoot){var f=APP.afterBoot;APP.afterBoot=null;f();}
   };
+  /* Is what a waiting address names here yet? A notebook's address is met
+     by its own tab. Another tab's arrival is not it: applied then, the
+     address only closed a presentation opened meanwhile, and was let go,
+     so the tab it named was never brought forward when it did come. */
+  function routeMet(hash){
+    var parts=routeParse(hash);
+    return !(parts[0]==='doc'&&parts[1]&&!APP.shells[parts[1]]);
+  }
   /* a tab mounting later (web restore) satisfies a still-pending route; debounce
      so it lands after the restore's own mounting settles, not mid-storm */
   document.addEventListener('sem:shell',function(){
     if(!pendingRoute) return;
     if(routeTimer) clearTimeout(routeTimer);
     routeTimer=setTimeout(function(){
-      if(!pendingRoute) return;
+      if(!pendingRoute||!routeMet(pendingRoute)) return;
       applyHash(pendingRoute);
       if(!routeWaits) pendingRoute=null;
     },250);

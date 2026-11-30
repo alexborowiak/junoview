@@ -26918,6 +26918,12 @@
          (55-sections-and-strip.js). */
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
          &&(e.key==='f'||e.key==='F')) return;
+      /* ...and a fourth, in a file that has a show: F5 presents. Stopped
+         here it was the browser's own refresh, and the page reloaded under
+         the words being typed; the deck's handler keeps them and starts
+         the show (55). A logbook has no Present, and its F5 is left as the
+         browser's. */
+      if(e.key==='F5'&&!(typeof isLogbook==='function'&&isLogbook())) return;
       if(pptTextKey(e)){e.preventDefault();e.stopPropagation();return;}
       /* while typing, the deck's own single-letter shortcuts (R, G, …)
          must not fire — they would arm a tool mid-sentence. (A note's words
@@ -107687,6 +107693,12 @@
        saving nothing. Flush first, then let the save branch below run. */
     if(e.target.isContentEditable){
       if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='S')) flushTextEdits();
+      /* F5 with the caret in some words (their box lets the key through,
+         20): the words are kept and the talk starts, as below. The early
+         return would leave the key to the browser, which refreshes the
+         page. */
+      else if(e.key==='F5'&&(mode==='edit'||mode==='create'))
+        flushTextEdits();
       /* Ctrl+F with the caret in some words. The early return below would
          leave it to the browser, whose own find sees one slide; in a
          logbook, where the caret is in the words nearly all the time,
@@ -107865,6 +107877,9 @@
          letter (typeIntoSelected): nothing is prevented, the key goes on
          to the box, and the plain keys below never see it */
       else if(typeIntoSelected(e)){}
+      /* ...and in a logbook, one typed with the keys nowhere is the next
+         letter of the words (57o lbTypeBack), not one of the plain keys */
+      else if(typeof lbTypeBack==='function'&&lbTypeBack(e)){}
       /* This must come first. The plain branch below matches 'D' as well as
          'd', and e.key is 'D' whenever Shift is down, so Ctrl+Shift+D would
          otherwise fire as a silent alias for plain Duplicate. Putting the
@@ -129767,26 +129782,58 @@
     lbLastCaret={key:tx._lbKey,i:paraEls(tx).indexOf(p),pres:pres,t:Date.now(),
       c:lbCaretGet()};
   }
-  /* A question takes the keys from the words being typed (60 askText).
-     Answered or cancelled, it gives them back when they would be nowhere:
-     nothing selected, nothing else open, the focus on nothing. The caret
-     is put where it last was, so the next key is a letter and not one of
-     the editor's own (R rulers, G grid, H guides). */
-  function lbCaretBack(){
-    if(!isLogbook()||mode!=='edit') return;
+  /* Would the keys be nowhere? Nothing but the running text selected,
+     nothing else open, and the focus on nothing (or, for a key typed, on
+     the page it was typed at). */
+  function lbKeysNowhere(typed){
+    if(!isLogbook()||mode!=='edit') return false;
     /* (the running text is itself the box selected while it is typed in:
        anything else selected is what the keys are for) */
     var sl=pres.slides[cur],
       on=typeof selAnnot==='number'?((sl&&sl.annots)||[])[selAnnot]:null;
-    if(selIdxs().length>1||(selAnnot!==null&&!(on&&on.flow))) return;
-    /* (the question's own field still has the focus as it closes) */
+    if(selIdxs().length>1||(selAnnot!==null&&!(on&&on.flow))) return false;
+    /* (the question's own field still has the focus as it closes; a key
+       typed on the page has the page's) */
     var ae=document.activeElement;
-    if(ae&&ae!==document.body&&!(ae.closest&&ae.closest('#ask-dlg'))) return;
-    if(overlayNow||(typeof askOver==='function'&&askOver())) return;
-    if(document.querySelector('.aa-dlg:not([hidden])')) return;
-    var lc=lbLastCaret,tx=lbTx();
-    if(!tx||tx.__lbDead||!lc||lc.pres!==pres||lc.key!==lbLiveKey()) return;
+    if(ae&&ae!==document.body&&!(ae.closest&&ae.closest('#ask-dlg'))
+       &&!(typed&&stage&&stage.contains(ae))) return false;
+    if(overlayNow||(typeof askOver==='function'&&askOver())) return false;
+    if(document.querySelector('.aa-dlg:not([hidden])')) return false;
+    var tx=lbTx();
+    return !!tx&&!tx.__lbDead;
+  }
+  /* A question takes the keys from the words being typed (60 askText).
+     Answered or cancelled, it gives them back when they would be nowhere.
+     The caret is put where it last was, so the next key is a letter and
+     not one of the editor's own (R rulers, G grid, H guides). */
+  function lbCaretBack(){
+    var lc=lbLastCaret;
+    if(!lbKeysNowhere()||!lc||lc.pres!==pres||lc.key!==lbLiveKey()) return;
     lbCaretPut(lc.c||{a:lc.i,ao:0,b:lc.i,bo:0});
+  }
+  /* A character typed with the keys nowhere (after Esc, a pane shut, a
+     click on the bars) is typed in the words: where the caret last was,
+     or on the first line of a logbook nothing has been typed in yet. In a
+     logbook nobody means the letter as R for the rulers. Returns whether
+     the words took the keys; the caller must not preventDefault, and the
+     key goes on to them as their next letter (as typeIntoSelected's does
+     to a box, 55). */
+  var LB_KEY_HOLDERS='button,a[href],summary,[role="button"],[role="tab"],'
+    +'[role="checkbox"],[role="menuitem"]';
+  function lbTypeBack(e){
+    if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing) return false;
+    if(!e.key||e.key.length!==1||tool!=='select') return false;
+    var t=e.target;
+    if(t!==document.body){
+      if(!(t.closest&&t.closest('#deck-stage'))) return false;
+      /* (a button on the page has the keys: Space presses it) */
+      if(t.closest(LB_KEY_HOLDERS)) return false;
+    }
+    if(!lbKeysNowhere(true)) return false;
+    var lc=lbLastCaret,kept=lc&&lc.pres===pres&&lc.key===lbLiveKey();
+    lbCaretPut(kept?(lc.c||{a:lc.i,ao:0,b:lc.i,bo:0}):{a:0,ao:0,b:0,bo:0});
+    var tx=lbTx();
+    return !!tx&&document.activeElement===tx&&tx.isContentEditable;
   }
   /* New objects on a logbook's page (lbAfterEdit): a picture, figure or
      chart put in while the caret was in the running text goes in line,
@@ -145660,6 +145707,18 @@
     }
     return '';
   }
+  /* A control this kind of file has none of: a logbook's paragraph styles
+     in a presentation, a slide's layouts in a logbook. The ribbon puts its
+     group away (57g kindHides), and it is no command here either, live or
+     greyed: "indent" in a presentation listed the logbook's Code block,
+     whose tooltip says Tab indents, above Indent, and Enter pressed it. */
+  function cmdOtherKind(b,g){
+    if(typeof kindHides!=='function') return false;
+    if(g&&kindHides(g)) return true;
+    for(var a=b;a&&a!==document.body&&a.id!=='edit-tools';a=a.parentNode)
+      if(kindHides(a)) return true;
+    return false;
+  }
   function cmdIndex(){
     var out=[],seen=[],needs=[];
     function add(b,where,tab,g){
@@ -145683,6 +145742,7 @@
          ||c.contains('cellpartbtn')) return;
       if(!(b.id||c.contains('fx-tile')||c.contains('dc-mi'))) return;
       var g=cmdGroupOf(b);
+      if(cmdOtherKind(b,g)) return;
       var tab=g&&g.getAttribute('data-tab');
       var tb=tab&&$('#rbn-tab-'+tab);
       var where=(tb?tb.textContent.replace(/\s+/g,' ').trim():'Ribbon')
@@ -178485,9 +178545,14 @@
   function cpsParkSig(){
     var th=document.body.className.split(/\s+/).filter(function(c){
       return c==='light'||/^th-/.test(c);}).join(' ');
+    /* <html>'s classes, but for the two that only say what is in front,
+       the deck or a canvas (64 colGutter): those are the trip itself, and
+       counted, they made every way back a redraw */
+    var hc=document.documentElement.className.split(/\s+/)
+      .filter(function(c){return c&&c!=='deck-on'&&c!=='col-canvas-on';})
+      .join(' ');
     return [deckGen,deckViewGen,filmGen,cur,deckZoom,window.innerWidth,
-      window.innerHeight,window.devicePixelRatio||1,
-      document.documentElement.className,th].join('|');
+      window.innerHeight,window.devicePixelRatio||1,hc,th].join('|');
   }
   function cpsPark(){
     cpsParked=null;
@@ -181690,6 +181755,23 @@
     });
   }
   /* ---- Takes ------------------------------------------------------------ */
+  /* A take's clock begins when its recorder does. The first recorder a
+     page makes takes up to a second to begin (its encoder is made then),
+     and its `start` says when. Begun at start(), the clock put that
+     slide's clicks a second after the words they were pressed at, and
+     its voice ended that much before its take did. `t` is what holds the
+     clock: t0, and where it has them a pause's start and the clicks so
+     far, all on the old clock. */
+  function narrClockFrom(mr,t){
+    mr.onstart=function(){
+      var late=performance.now()-t.t0;
+      if(!(late>0)) return;
+      t.t0+=late;
+      if(t.pauseAt) t.pauseAt+=late;
+      (t.clk||[]).forEach(function(c){
+        c[0]=Math.max(0,Math.round((c[0]-late/1000)*10)/10);});
+    };
+  }
   function narrTakeStart(R,slide){
     if(!R||!slide) return;
     var mr;
@@ -181705,6 +181787,7 @@
       mr.onerror=function(){res();};
     });
     R.cur=t;
+    narrClockFrom(mr,t);
     try{mr.start();}catch(e){R.cur=null;return;}
     if(R.paused){try{mr.pause();}catch(e){}t.pauseAt=t.t0;}
     R.slideNo=pres.slides.indexOf(slide)+1;
@@ -182033,6 +182116,7 @@
       var R=narrOne={s:s,stream:stream,mr:mr,chunks:[],t0:performance.now(),
         base:narrBase(mt)};
       mr.ondataavailable=function(e){if(e.data&&e.data.size) R.chunks.push(e.data);};
+      narrClockFrom(mr,R);
       mr.start();
       narrPaneSync(true);
       narrOne.tick=setInterval(function(){narrPaneSync(true);},500);
