@@ -33,7 +33,15 @@ import time
 
 import pytest
 
-from decks_browser_helpers import INIT, ROOT, click, deck, launch, serve
+from decks_browser_helpers import (
+    INIT,
+    ROOT,
+    click,
+    deck,
+    launch,
+    ribbon_click,
+    serve,
+)
 from junoview.web import build_web
 
 pytestmark = pytest.mark.skipif(
@@ -246,7 +254,7 @@ def test_other_names_are_found_everywhere(pg):
     pg.keyboard.press("Escape")
     time.sleep(.3)
     # the board's search reads them
-    click(pg, "#deck-notes .jn-q input")
+    ribbon_click(pg, "#jn-q")
     pg.keyboard.type("profiling")
     time.sleep(.5)
     shown = pg.evaluate("[...document.querySelectorAll('#deck-notes "

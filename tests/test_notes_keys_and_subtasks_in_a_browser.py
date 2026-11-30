@@ -94,7 +94,7 @@ def test_a_tasks_subtasks(browser, site, tmp_path):
     assert pg.evaluate(chips, "t0") == ["Sub-tasks 1 of 2", key]
     assert pg.evaluate(chips, "c0") == ["2 of 3"]
     # a search for the key finds the task
-    pg.evaluate("""k=>{const i=document.querySelector('#deck-notes .jn-q input');
+    pg.evaluate("""k=>{const i=document.querySelector('#jn-q');
       i.value=k;i.dispatchEvent(new Event('input'));}""", key)
     time.sleep(.5)
     ids = pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-card')]"

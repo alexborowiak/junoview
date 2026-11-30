@@ -1,6 +1,6 @@
 """The graph of the notes, in a real Chromium.
 
-Graph on the ribbon, and beside Grid and List, shows a notes page's
+Graph, beside Grid and List in the ribbon's Home, shows a notes page's
 forty-five notes as dots joined by their links, each as big as its links make
 it and in its note's colour. It is worked out before it is drawn and does not
 move by itself (the machine asks for no motion). A dot dragged moves alone,
@@ -22,7 +22,7 @@ import time
 
 import pytest
 
-from decks_browser_helpers import INIT, ROOT, click, launch, serve
+from decks_browser_helpers import INIT, ROOT, click, launch, ribbon_click, serve
 from junoview.web import build_web
 
 pytestmark = pytest.mark.skipif(
@@ -115,15 +115,13 @@ def _dot(pg, nid):
     return pg.evaluate("i => SemApp.notesGraphAt(i)", nid)
 
 
-# the Graph beside Grid and List over the notes
-GRAPH_B = ("[...document.querySelectorAll('.jn-seg .jn-btn')]"
-           ".find(b=>b.textContent.trim()==='Graph')")
+# the Graph beside Grid and List in the ribbon's Home
+GRAPH_B = "document.getElementById('jn-vw-graph')"
 
 
 def test_graph_on_the_ribbon_shows_the_notes_and_their_links(pg):
-    # Graph is beside Grid and List over the notes, and not on the ribbon as
-    # well
-    click(pg, ".jn-seg .jn-btn", text="Graph")
+    # Graph is beside Grid and List in Home's View
+    ribbon_click(pg, "#jn-vw-graph")
     time.sleep(1)
     assert pg.evaluate(GRAPH_B + ".getAttribute('aria-pressed')") == "true"
     assert pg.evaluate("!!document.querySelector('#deck-notes .jn-graph-cv')")
@@ -184,7 +182,7 @@ def test_graph_on_the_ribbon_shows_the_notes_and_their_links(pg):
 
 
 def test_the_graph_is_narrowed_and_widened(pg):
-    click(pg, ".jn-seg .jn-btn", text="Graph")
+    ribbon_click(pg, "#jn-vw-graph")
     time.sleep(1)
     # on a notes page Home's Filter narrows the graph; the graph's own Label
     # and Type lists belong to a pane
@@ -233,7 +231,7 @@ def test_the_graph_is_narrowed_and_widened(pg):
     pg.keyboard.press("Escape")
     time.sleep(.4)
     # Grid is the cards again
-    click(pg, ".jn-seg .jn-btn", text="Grid")
+    ribbon_click(pg, "#jn-vw-grid")
     time.sleep(.6)
     assert pg.evaluate("document.querySelectorAll('#deck-notes .jn-card')"
                        ".length") > 10

@@ -184,7 +184,10 @@
     'jn-link':'link to note wiki link [[ obsidian connect notes',
     'jn-backlinks':'backlinks linked from mentions linked mentions '
       +'unlinked mentions references to this note',
-    'jn-graph':'graph view network map of notes links obsidian graph',
+    'jn-vw-graph':'graph view network map of notes links obsidian graph',
+    'jn-vw-board':'board kanban columns status tasks swimlanes',
+    'jn-sort':'sort order arrange newest first last edited title a to z '
+      +'reminder',
     'jn-tag':'tag hashtag # label tags in the words',
     'jn-nq':'notes list query dataview list of notes kept up to date '
       +'capacities',
@@ -755,7 +758,7 @@
      running anything clears them. */
   /* the last row: the same words, looked for in the slides (Find &
      replace, with them in it) */
-  /* On a notes page the words are the notes': the page's own Search notes
+  /* On a notes page the words are the notes': Search notes, on its Home,
      takes what was typed. */
   function cmdOnNotes(){
     return typeof isNotesPage==='function'&&isNotesPage();

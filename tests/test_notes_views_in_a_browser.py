@@ -73,7 +73,7 @@ def test_a_view_saved_opened_renamed_and_deleted(browser, site, tmp_path):
     time.sleep(.5)
     assert pg.evaluate(SIDE) == []
     # a board of the tasks: Board, and Filter > Type > Task
-    _press(pg, "#deck-notes .fdp-viewb[data-view=board]")
+    _press(pg, "#jn-views [data-view=board]")
     _tab(pg, "home")
     _press(pg, "#jn-f-type")
     pg.evaluate("[...document.querySelectorAll('.jn-filtmenu button')]"
@@ -87,7 +87,7 @@ def test_a_view_saved_opened_renamed_and_deleted(browser, site, tmp_path):
     time.sleep(.6)
     assert pg.evaluate(SIDE) == [["Task board", True]]
     # another view: not it
-    _press(pg, "#deck-notes .fdp-viewb[data-view=grid]")
+    _press(pg, "#jn-views [data-view=grid]")
     _press(pg, "#jn-f-clear")
     assert pg.evaluate(SIDE) == [["Task board", False]]
     assert not pg.evaluate("!!document.querySelector('#deck-notes .jn-kb')")

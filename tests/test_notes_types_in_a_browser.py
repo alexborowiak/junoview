@@ -192,7 +192,7 @@ def test_types_properties_the_table_and_edit_types(browser, site, tmp_path):
     assert sorted(pg.evaluate("[...document.querySelectorAll('#deck-notes "
                               ".jn-card')].map(c=>c.dataset.id)")) == [
         "beloved", "dune", "emma"]
-    click(pg, '#deck-notes .fdp-viewb[data-view="table"]')
+    ribbon_click(pg, '#jn-views [data-view="table"]')
     time.sleep(.5)
     assert _texts(pg, ".jn-tbl thead .jn-tbl-sort") == [
         "Title", "Author", "Year", "Read", "Edited"]
@@ -327,19 +327,19 @@ def test_types_at_the_owners_widths(browser, site, tmp_path, light):
     shots.mkdir()
     click(pg, "#deck-notes .jn-nav-type", text="Book")
     time.sleep(.4)
-    click(pg, '#deck-notes .fdp-viewb[data-view="table"]')
+    ribbon_click(pg, '#jn-views [data-view="table"]')
     time.sleep(.4)
     for w in (1300, 1200, 1100):
         pg.set_viewport_size({"width": w, "height": 820})
         time.sleep(.8)
-        # the bar on one line, the table inside its column
-        geo = pg.evaluate("""(()=>{const b=document.querySelector(
-          '#deck-notes .jn-bar'),m=document.querySelector('#deck-notes .jn-main');
+        # the ribbon (Table among Home's views) on one row, the table
+        # inside its column
+        geo = pg.evaluate("""(()=>{const b=document.getElementById('edit-tools'),
+          m=document.querySelector('#deck-notes .jn-main');
           const t=document.querySelector('.jn-tbl-scroll').getBoundingClientRect();
-          return {h:b.getBoundingClientRect().height,
+          return {one:b.scrollWidth<=b.clientWidth+1,
             inside:t.right<=m.getBoundingClientRect().right+1};})()""")
-        # (one line of the bar is 54 px high)
-        assert geo["h"] < 60 and geo["inside"], geo
+        assert geo["one"] and geo["inside"], geo
         pg.screenshot(path=str(shots / f"table-{w}.png"))
         click(pg, '.jn-tbl-open', text="Dune")
         time.sleep(.5)

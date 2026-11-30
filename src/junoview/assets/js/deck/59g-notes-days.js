@@ -157,9 +157,7 @@
   /* The board keeps its room: beside a project's files (or in a narrow
      window) a page under 1150 px wide has no calendar unless Calendar is
      pressed for it ('force'); a wide one has it unless Calendar was
-     pressed off. The button is pressed while the calendar shows. Under
-     1150 px the bar over the notes (search, Order, Grid, List, Graph and a
-     type's Table) would go to two lines beside it. */
+     pressed off. The button is pressed while the calendar shows. */
   var JN_CAL_ROOM=1150;
   function jnCalOn(room){
     /* off until Calendar is pressed, on View */
@@ -178,9 +176,9 @@
      than JN_CAL_BOARD (504 px: two columns of cards, 2 x 224 plus the gap
      and the page's 22 px either side), and where the window's own rules
      hide the column (under 900 px; under 1250 px while the graph shows).
-     Asked for there, it is Calendar ▾ on the row over the notes, opening
-     the same month under itself (jnCalPop), as File control's Notes has
-     it. Measured as if the column were there, so it does not come and go
+     Asked for there, it is Calendar ▾ in Home's View, opening the same
+     month under itself (jnCalPop), as File control's Notes has it on its
+     bar. Measured as if the column were there, so it does not come and go
      as it steps aside (the notes then have its 268 px). */
   var JN_CAL_BOARD=2*224+12+2*22,JN_KB_COL=248;
   function jnCalFits(B,el){
@@ -221,7 +219,7 @@
     C.draw=function(){jnCalDraw(B,C);};
     if(typeof ResizeObserver==='function'){
       var ro=new ResizeObserver(function(){
-        if(!B.host.isConnected){ro.disconnect();return;}
+        if(!B.host.isConnected||B.gone){ro.disconnect();return;}
         var r=jnCalRoom(B),was=C.room;
         if(r!==null) C.room=r;
         var aside=jnCalOn(C.room)&&!jnCalFits(B,el);
@@ -455,12 +453,14 @@
       var h=jnHostEl(),room=!h||h.clientWidth>=JN_CAL_ROOM,was=jnCalOn(room);
       jnPrefSet('cal',was?'off':room?'on':'force');
       jnBoardsDraw();
-      /* asked for where it steps aside: the month at once, under the row's
-         Calendar ▾ */
+      /* asked for where it steps aside: the month at once, under Home's
+         Calendar ▾, or under this button where Home is not the tab on
+         screen */
       if(!was) setTimeout(function(){
         var B=jnPageB;
         if(B&&B.cal&&B.cal.aside&&B.calB&&!B.calB.hidden
-           &&!(B.calPop&&B.calPop.el.isConnected)) jnCalPop(B,B.calB);
+           &&!(B.calPop&&B.calPop.el.isConnected))
+          jnCalPop(B,B.calB.getClientRects().length?B.calB:c);
       },120);
     });
   }

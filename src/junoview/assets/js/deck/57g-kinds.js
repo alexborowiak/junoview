@@ -148,12 +148,13 @@
   KIND_LABELS.notes={images:'Insert'};
   /* what a tab says it holds when pointed at, for a notes page */
   var KIND_TIPS={notes:{
-    home:'New notes, and selecting and filtering the notes. With a note '
-      +'open: the note’s pin, labels, date and type, and its words',
+    home:'New notes; searching the notes and how they are shown; and '
+      +'selecting and filtering them. With a note open: the note’s pin, '
+      +'labels, date and type, and its words',
     images:'A picture, a drawing, checkboxes or a field in the note, and '
       +'links to notes, embeds, tags and live lists',
-    view:'The notes in groups or as a table, saved views, the calendar '
-      +'and backlinks'}};
+    view:'The order of the notes, the notes in groups or as a table, saved '
+      +'views, the calendar and backlinks'}};
   function kindTabs(){
     var bar=$('#edit-tools'); if(!bar) return;
     /* every group a kind moved goes home first */
@@ -246,7 +247,7 @@
     ['#tx-strip .fx-tile',{swap:1}]],
     /* a notes page has no slides for Search to read */
     notes:[['#rbn-search-in',{tip:'Search the commands (Alt+Q). Notes are '
-      +'found with Search notes, on the page'}]]};
+      +'found with Search notes, on Home'}]]};
   /* the words a control says: its last run of text, after any icon */
   function kindWordNode(el){
     var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n,last=null;

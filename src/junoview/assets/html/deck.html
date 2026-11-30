@@ -3218,12 +3218,13 @@
             <span class="rbn-lab">Look</span>
           </span>
           <!-- A notes page's ribbon (59c-notes-page.js), in tabs as a
-               logbook's is. Home is New, plus a logbook's Font, Styles,
-               Paragraph and Clipboard for the text of the note being
-               written (57g KIND_TABS); Insert puts things into that note;
-               Organise finds the notes and sorts them; View says what is
-               shown beside them. Import, Export and making a presentation
-               or logbook from notes are in File, as for every other file. -->
+               logbook's is. Home is New, Search, View, Select and Filter,
+               and a logbook's Font, Styles, Paragraph and Clipboard for the
+               text of the note being written (57g KIND_TABS); Insert puts
+               things into that note; Organise finds the notes and sorts
+               them; View is their order, their groups and what is shown
+               beside them. Import, Export and making a presentation or
+               logbook from notes are in File, as for every other file. -->
           <span class="rbn-grp rbn-jnnew" data-tab="home"
             data-kinds="notes" data-fold-ic="plus">
             <span class="rbn-row">
@@ -3239,6 +3240,73 @@
                 title="A new note with a drawing"><i data-ic="plus"></i> Drawing</button>
             </span>
             <span class="rbn-lab">New</span>
+          </span>
+          <!-- Search and View (and Order, on the View tab) are the board's
+               own controls, on the ribbon, so Take a note is at the top of
+               the page. They act on the board on screen (59c jnHomeBoot,
+               59b jnBoard). Search keeps its row when the window is narrow
+               (rbn-nofold): Ctrl+F and / type in it. -->
+          <span class="rbn-grp rbn-jnsearch rbn-nofold" data-tab="home"
+            data-kinds="notes" data-fold-ic="find">
+            <span class="rbn-row">
+              <label class="jn-rq rbn-tall" title="Find notes by their words,
+ labels and checklists (Ctrl+F or /). Esc clears it"><i data-ic="find"></i><input
+                id="jn-q" type="search" placeholder="Search notes"
+                aria-label="Search notes" autocomplete="off"
+                spellcheck="false"></label>
+            </span>
+            <span class="rbn-lab">Search</span>
+          </span>
+          <!-- How the notes are shown, the one on now pressed. Gallery,
+               Dates and Table are there while they have something to show
+               (a picture, a date, one type's notes; 59b draw). Calendar
+               opens the month while the calendar is asked for and has no
+               room beside the notes (59g jnCalFits). -->
+          <span class="rbn-grp rbn-jnview" data-tab="home"
+            data-kinds="notes" data-fold-ic="grid">
+            <span class="rbn-row">
+              <span class="rbn-tall fx-strip big-strip" id="jn-views"
+                role="group" aria-label="View">
+                <button class="fx-tile big-tile" id="jn-vw-grid" type="button"
+                  data-view="grid" aria-pressed="true"
+                  title="The notes side by side (Ctrl+G)"
+                  ><i data-ic="grid"></i><span>Grid</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-list" type="button"
+                  data-view="list" aria-pressed="false"
+                  title="The notes one under another (Ctrl+G)"
+                  ><i data-ic="menu"></i><span>List</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-gallery"
+                  type="button" data-view="gallery" aria-pressed="false" hidden
+                  title="The notes as tiles: each note's first picture large,
+ or the note's first words"><i data-ic="image"></i><span>Gallery</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-board" type="button"
+                  data-view="board" aria-pressed="false"
+                  title="The notes in columns, one for each choice of a field
+ (a task's Status), colour or type: drag a note to another column, or
+ Alt+Left and Alt+Right, to change the note"
+                  ><i data-ic="kanban"></i><span>Board</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-dates" type="button"
+                  data-view="dates" aria-pressed="false" hidden
+                  title="The notes on their dates: a month, or a timeline from
+ a start to an end, dragged to change the dates"
+                  ><i data-ic="calendar"></i><span>Dates</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-table" type="button"
+                  data-view="table" aria-pressed="false" hidden
+                  title="The notes of this type as a table: the type's fields
+ as columns, sorted and filtered there"
+                  ><i data-ic="table"></i><span>Table</span></button>
+                <button class="fx-tile big-tile" id="jn-vw-graph" type="button"
+                  data-view="graph" aria-pressed="false"
+                  title="The notes as a graph of the links between them"
+                  ><i data-ic="graph"></i><span>Graph</span></button>
+                <button class="fx-tile big-tile" id="jn-calpop" type="button"
+                  aria-haspopup="true" aria-expanded="false" hidden
+                  title="The month: the days with their daily note and with
+ notes due, a press on one opening its note"
+                  ><i data-ic="calendar"></i><span>Calendar &#9662;</span></button>
+              </span>
+            </span>
+            <span class="rbn-lab">View</span>
           </span>
           <!-- Home with no note open is the notes themselves: what is done
                to the selected notes, and which notes are shown. While a
@@ -3384,12 +3452,27 @@
             </span>
             <span class="rbn-lab">Labels</span>
           </span>
-          <!-- VIEW: what the notes are shown as, and what stands beside
-               them (59f, 59h, 59g, 59e) -->
+          <!-- VIEW: the notes' order, what they are shown as, and what
+               stands beside them (59b, 59f, 59h, 59g, 59e). Order is the
+               tab's first: Home has no room for it beside Search and View
+               with a project's files down the side of a 1300 px window.
+               The tile wears the order on now under its words. -->
+          <span class="rbn-grp rbn-jnorder" data-tab="view"
+            data-kinds="notes" data-fold-ic="sortaz">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall has-val" id="jn-sort"
+                type="button" aria-haspopup="true" aria-expanded="false"
+                title="The order of the notes"><i data-ic="sortaz"></i><span>Order
+                &#9662;</span><span class="rbn-foldval" id="jn-sort-say"
+                >Custom order</span></button>
+            </span>
+            <span class="rbn-lab">Order</span>
+          </span>
           <span class="rbn-grp rbn-jnshow" data-tab="view"
             data-kinds="notes" data-fold-ic="types">
             <span class="rbn-row">
-              <!-- (Graph is beside Grid and List over the notes, 59f) -->
+              <!-- (Grid, List, Board and Graph are Home's View; this Table
+                   chooses the type to show as one) -->
               <button class="dbtn rbn-sm" id="jn-types-group" type="button"
                 aria-pressed="false"
                 title="The notes in groups, one for each type"

@@ -33,7 +33,15 @@ import time
 
 import pytest
 
-from decks_browser_helpers import INIT, ROOT, click, deck, launch, serve
+from decks_browser_helpers import (
+    INIT,
+    ROOT,
+    click,
+    deck,
+    launch,
+    ribbon_click,
+    serve,
+)
 from junoview.web import build_web
 
 pytestmark = pytest.mark.skipif(
@@ -233,7 +241,7 @@ def test_a_rename_reaches_the_words_as_kept(pg):
     r1 = pg.evaluate("n => SemApp.notesOf(n)", OTHER)[0]
     assert r1["text"] == "Argo: Argo float profiles" and r1["at"] == 7
     # search finds them by the new name, and not by the old
-    click(pg, "#deck-notes .jn-q input")
+    ribbon_click(pg, "#jn-q")
     pg.keyboard.type("profiles")
     time.sleep(.6)
     assert set(_shown(pg)) == {"k9", "k3", "cl1"}

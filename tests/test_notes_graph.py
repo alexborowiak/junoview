@@ -98,8 +98,20 @@ def test_the_doors():
     deck, html = assets.deck_js(), assets.deck_html()
     assert assets.DECK_PARTS.index("59f-notes-graph") == \
         assets.DECK_PARTS.index("59e-notes-links") + 1
-    # Graph is beside Grid and List, not on the ribbon too
+    # Graph is beside Grid and List, once: on a notes page that is Home's
+    # View on the ribbon, and there is no second Graph
     assert 'id="jn-graph"' not in html and "jnRibbonGraph" not in deck
+    views = html[html.index('id="jn-views"'):html.index('id="jn-calpop"')]
+    assert html.count('data-view="graph"') == 1
+    assert views.index('data-view="list"') < views.index('data-view="graph"')
+    seg = lift_fn(deck, "jnGraphSeg")
+    assert ("if(B.o.kind==='page'){B.graphB=document.getElementById("
+            "'jn-vw-graph');return;}") in seg
+    # pressed on Home: a switch over the cards' view, which a view of the
+    # cards pressed turns off
+    view = lift_fn(deck, "jnHomeView")
+    assert "if(v==='graph'){jnGraphSet(B,!jnGraphOnFor(B));return;}" in view
+    assert "if(jnGraphOnFor(B)) jnGraphSet(B,false);" in view
     # beside Grid and List, in the cards' place, in all three boards
     board = lift_fn(deck, "jnBoard")
     assert "if(typeof jnGraphSeg==='function') jnGraphSeg(B,seg,bar);" in board
@@ -112,4 +124,4 @@ def test_the_doors():
     assert "jnRefsSide(R,n,page);" in lift_fn(deck, "jnRefsMount")
     from junoview import branding
     assert "graph" in branding._ICON_PATHS
-    assert "'jn-graph':'graph view" in deck
+    assert "'jn-vw-graph':'graph view" in deck

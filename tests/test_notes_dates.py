@@ -133,7 +133,10 @@ def test_dates_is_wired():
     board = lift_fn(deck, "jnBoard")
     assert "['dates',bic('calendar'),'Dates'," in board
     assert "jnDates(list,B,dt,ps[0]);" in board
-    assert "if(b.dataset.view==='dates') b.hidden=!dtAny;" in board
+    # shown while a note has a date to show: on a notes page's Home, a tile
+    assert "dates:!dtAny,gallery:!galAny}[w];" in board
+    assert 'id="jn-vw-dates" type="button"\n                  data-view="dates"' \
+        in assets.deck_html()
     # a drop is one jnDo: a day's chip, a bar moved or stretched
     assert "jnDo(g.page,[jnDtSetOp(g.note,src,to.d)]);" in lift_fn(deck, "jnDtDrag")
     line = lift_fn(deck, "jnDtLineDrag")

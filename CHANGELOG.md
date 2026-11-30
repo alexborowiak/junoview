@@ -35,6 +35,13 @@
 - The Logbooks side has no Open a Word file: Open/Import opens a Word
   file as a logbook.
 
+### Notes: search and views in the ribbon
+
+- The row over the notes is gone. Search notes is a field on the Home
+  tab, and Grid, List, Board and Graph are big tiles beside it (Gallery,
+  Dates and Table when there is something for them). Order is the first
+  group on the View tab. Ctrl+F and / still go to Search.
+
 ### Close without saving
 
 - Closing a file whose changes are not saved yet asks Save and close,

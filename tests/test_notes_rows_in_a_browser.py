@@ -1,16 +1,19 @@
-"""The notes board's rows stay on one row, in a browser.
+"""A notes page has no row over its notes, and its ribbon is one row, in a
+browser.
 
 A notes page of forty-five notes with long titles in a project, opened with
 the project's files down the side and without them, at 1300, 1200 and 1100
-px, dark and light: the bar, the take-a-note row and the selection's bar are
-each one row with nothing past their end, and the search keeps room to type.
-Narrower still (a window of 900 px beside the files, where Calendar ▾ is on
-the bar) the bar steps down as the ribbon does: the word Order goes, then
-Grid, List and Graph fold into a View button, then the order goes into it
-too; its menu changes the view and the order. The take-a-note row puts what
-does not fit under More, and the selection's bar its buttons at the top of
-More, where they work. A type's Table is on the row (or in the View button)
-at 1100 px. Screenshots under the test's own folder.
+px, dark and light: nothing stands between the ribbon and Take a note; the
+search and the views are the ribbon's Home (Search, View) and the order its
+View tab (Order ▾); the ribbon is one row, and at 1300 px every group of Home
+is whole, beside the files too; the take-a-note row and the selection's bar
+are each one row with nothing past their end. Search notes finds the notes
+and Escape clears it; Ctrl+F and / bring Home up and type in it; Grid, List,
+Board and Graph change the view and say which is on; a type's Table is among
+them, and Board is not in the Bin; Order ▾ changes the order and wears it.
+Narrower (a window of 900 px beside the files) Home's groups fold into doors
+that work, and Search keeps its row. The selection's bar puts its buttons
+at the top of More, where they work. Screenshots under the test's own folder.
 
 Opt-in: set ``JUNOVIEW_BROWSER_TESTS=1``; needs ``playwright`` (or
 tests/pwshim) and a Chromium, and skips cleanly without them.
@@ -102,7 +105,7 @@ def _page(browser, site, tmp_path, light=False, w=1300):
     fc.value.set_files(str(_library(tmp_path / "lib.json")))
     time.sleep(2)
     page.evaluate("n => SemApp.deckChoose(n)", PAGE)
-    page.wait_for_function("!!document.querySelector('#deck-notes .jn-bar')",
+    page.wait_for_function("!!document.querySelector('#deck-notes .jn-take')",
                            timeout=15000)
     time.sleep(1.2)
     return ctx, page, errors
@@ -121,11 +124,30 @@ ROW = """(q => {const b=document.querySelector(q);
   return {one:Math.max(...mids)-Math.min(...mids)<4,
     over:b.scrollWidth>b.clientWidth+1,
     inside:k.every(x=>x.getBoundingClientRect().right<=end),
-    // (and nothing squeezed narrower than its words: Grid, List, Table
-    // and Graph were once cut off inside their own box)
+    // (and nothing squeezed narrower than its words)
     whole:k.every(x=>x.scrollWidth<=x.clientWidth+1),
     h:Math.round(r.height),
     words:k.map(x=>x.textContent.trim().slice(0,24))};})"""
+
+# the ribbon: one row, nothing past its end, and which of Home's groups of
+# a notes page are folded into a door
+RIBBON = """(()=>{const b=document.getElementById('edit-tools');
+  const gs=[...b.querySelectorAll('.rbn-grp')].filter(g=>
+    g.getBoundingClientRect().width>0);
+  const tops=gs.map(g=>Math.round(g.getBoundingClientRect().top));
+  return {one:Math.max(...tops)-Math.min(...tops)<2
+      &&b.scrollWidth<=b.clientWidth+1,
+    folded:gs.filter(g=>g.classList.contains('rbn-folded')).map(g=>
+      [...g.classList].find(c=>/^rbn-jn/.test(c))||g.className),
+    shown:gs.map(g=>[...g.classList].find(c=>/^rbn-jn/.test(c))||'')
+      .filter(Boolean)};})()"""
+
+# what stands over the notes: nothing but Take a note, at the page's top
+TOP = """(()=>{const h=document.getElementById('deck-notes'),
+  m=h.querySelector('.jn-main'),t=h.querySelector('.jn-take');
+  return {bar:!!h.querySelector('.jn-bar'),
+    gap:Math.round(t.getBoundingClientRect().top-m.getBoundingClientRect().top),
+    first:[...m.children].find(x=>x.offsetParent).className};})()"""
 
 
 def _row(pg, q):
@@ -139,8 +161,14 @@ def _one(pg, q):
     return r
 
 
+def _ribbon(pg):
+    r = pg.evaluate(RIBBON)
+    assert r["one"], r
+    return r
+
+
 def _search_w(pg):
-    return pg.evaluate("document.querySelector('#deck-notes .jn-q')"
+    return pg.evaluate("document.getElementById('jn-q').closest('.jn-rq')"
                        ".getBoundingClientRect().width")
 
 
@@ -149,13 +177,27 @@ def _files(pg, on):
     time.sleep(.8)
 
 
-def _cal_pressed(pg):
-    return pg.evaluate("document.getElementById('jn-cal')"
-                       ".getAttribute('aria-pressed')") == "true"
+def _shown(pg):
+    return pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-card')]"
+                       ".map(c=>c.dataset.id)")
 
 
-def _cal_shows(pg):
-    return pg.evaluate("!document.querySelector('#deck-notes .jn-cal').hidden")
+def _pressed(pg):
+    return pg.evaluate("[...document.querySelectorAll('#jn-views [data-view]')]"
+                       ".filter(b=>b.getAttribute('aria-pressed')==='true')"
+                       ".map(b=>b.dataset.view)")
+
+
+def _tab(pg, t):
+    pg.evaluate("t => document.querySelector('#rbn-tabs .rbn-tab[data-tab='+t"
+                "+']').click()", t)
+    time.sleep(.4)
+
+
+def _home_on(pg):
+    return pg.evaluate("document.querySelector('#rbn-tabs .rbn-tab"
+                       "[data-tab=home]').getAttribute('aria-selected')"
+                       ) == "true"
 
 
 @pytest.mark.parametrize("light", [False, True], ids=["dark", "light"])
@@ -169,13 +211,20 @@ def test_the_rows_at_the_owners_widths(browser, site, tmp_path, light):
         for w in (1300, 1200, 1100):
             pg.set_viewport_size({"width": w, "height": 820})
             time.sleep(.8)
-            bar = _one(pg, "#deck-notes .jn-bar")
-            assert bar["h"] < 60, bar
+            top = pg.evaluate(TOP)
+            # no bar: Take a note is the first thing on the page
+            assert not top["bar"] and top["first"].startswith("jn-take"), top
+            assert top["gap"] < 30, top
+            rb = _ribbon(pg)
+            # Search and View are Home's; at the owner's 1300 px nothing of
+            # Home is folded, with the files down the side too
+            assert "rbn-jnsearch" in rb["shown"], rb
+            assert "rbn-jnview" in rb["shown"], rb
+            assert "rbn-jnsearch" not in rb["folded"], rb
+            if w == 1300:
+                assert not rb["folded"], (files, w, rb)
             assert _search_w(pg) >= 150
             _one(pg, "#deck-notes .jn-take")
-            # the bar never needs its last step at the usual widths
-            assert pg.evaluate("!document.querySelector('#deck-notes .jn-bar')"
-                               ".classList.contains('jn-bar-s3')")
             pg.screenshot(path=str(shots / f"board-{w}-{int(files)}.png"))
     # beside the files at 1100 px: two notes selected, the selection's bar
     # one row, and what does not fit at the top of More
@@ -187,6 +236,7 @@ def test_the_rows_at_the_owners_widths(browser, site, tmp_path, light):
     time.sleep(.4)
     sel = _one(pg, "#deck-notes .jn-selbar")
     assert sel["words"][0] == "2 selected" and sel["words"][-1] == "Delete"
+    _ribbon(pg)
     pg.screenshot(path=str(shots / "selected-1100.png"))
     n0 = len(pg.evaluate("n => SemApp.notesOf(n)", PAGE))
     if "Copy" not in sel["words"]:
@@ -207,96 +257,139 @@ def test_the_rows_at_the_owners_widths(browser, site, tmp_path, light):
     ctx.close()
 
 
-def test_narrower_still_the_bar_steps_down(browser, site, tmp_path):
-    ctx, pg, errors = _page(browser, site, tmp_path, w=1100)
+def test_search_view_and_order_on_the_ribbon(browser, site, tmp_path):
+    ctx, pg, errors = _page(browser, site, tmp_path)
     shots = tmp_path / "shots"
     shots.mkdir()
-    # beside the files at 1100 px the calendar waits to be pressed for;
-    # pressed, the board is narrow and the bar folds into a View door
-    assert not _cal_shows(pg)
-    ribbon_click(pg, "#jn-cal")
-    time.sleep(.8)
-    # the notes beside the column would be 339 px, so the calendar steps
-    # aside: Calendar ▾ on the bar, the month open under it
-    assert not _cal_shows(pg) and _cal_pressed(pg)
-    assert pg.evaluate("!!document.querySelector('.jn-calmenu:not([hidden]) "
-                       ".jn-cal-pop')")
+    # Search notes finds the notes, the row under the ribbon says how many,
+    # and Escape clears it
+    ribbon_click(pg, "#jn-q")
+    pg.keyboard.type("Note 44")
+    time.sleep(.6)
+    assert _shown(pg) == ["k44"]
+    assert pg.evaluate("document.querySelector('#deck-notes .jn-fsay')"
+                       ".textContent") == "1 note with “Note 44”"
+    pg.screenshot(path=str(shots / "search.png"))
     pg.keyboard.press("Escape")
-    time.sleep(.4)
-    bar = _one(pg, "#deck-notes .jn-bar")
-    assert "Calendar ▾" in bar["words"], bar
-    # the notes are 607 px there, and the take-a-note row is whole; a
-    # window of 900 px beside the files (the notes 407 px) is nearly as
-    # narrow as the calendar's column made them before
-    pg.set_viewport_size({"width": 900, "height": 820})
+    time.sleep(.5)
+    assert len(_shown(pg)) == 45
+    pg.keyboard.press("Escape")
+    time.sleep(.3)
+    # Ctrl+F and / from another tab: Home comes up, the field has the keys
+    for key in ("Control+f", "/"):
+        _tab(pg, "view")
+        assert not _home_on(pg)
+        pg.evaluate("document.getElementById('deck-notes').focus()")
+        pg.keyboard.press(key)
+        time.sleep(.5)
+        assert _home_on(pg), key
+        assert pg.evaluate("document.activeElement.id") == "jn-q", key
+        pg.keyboard.press("Escape")
+        time.sleep(.3)
+    # the views: pressed one at a time, the board shows each
+    assert _pressed(pg) == ["grid"]
+    assert pg.evaluate("['gallery','dates','table'].every(v=>document."
+                       "querySelector('#jn-views [data-view='+v+']').hidden)")
+    ribbon_click(pg, "#jn-vw-list")
+    time.sleep(.6)
+    assert _pressed(pg) == ["list"]
+    assert pg.evaluate("document.getElementById('deck-notes').classList"
+                       ".contains('is-list')")
+    ribbon_click(pg, "#jn-vw-board")
     time.sleep(.8)
-    bar = _one(pg, "#deck-notes .jn-bar")
-    assert bar["h"] < 60
-    assert pg.evaluate("document.querySelector('#deck-notes .jn-seg').hidden")
-    assert bar["words"][-1] == "Grid ▾", bar
+    assert _pressed(pg) == ["board"]
+    assert pg.evaluate("!!document.querySelector('#deck-notes .jn-kb-col')")
+    ribbon_click(pg, "#jn-vw-graph")
+    time.sleep(1)
+    assert _pressed(pg) == ["graph"]
+    assert pg.evaluate("!!document.querySelector('#deck-notes .jn-graph-cv')")
+    pg.screenshot(path=str(shots / "graph.png"))
+    ribbon_click(pg, "#jn-vw-grid")
+    time.sleep(.7)
+    assert _pressed(pg) == ["grid"]
+    assert len(_shown(pg)) == 45
+    # a type's notes: Table among the views; the Bin: no Board
+    click(pg, "#deck-notes .jn-nav-type", text="Book")
+    time.sleep(.5)
+    assert not pg.evaluate("document.getElementById('jn-vw-table').hidden")
+    ribbon_click(pg, "#jn-vw-table")
+    time.sleep(.7)
+    assert pg.evaluate("!!document.querySelector('#deck-notes .jn-tbl-scroll')")
+    _ribbon(pg)
+    pg.screenshot(path=str(shots / "table.png"))
+    ribbon_click(pg, "#jn-vw-grid")
+    time.sleep(.5)
+    click(pg, "#deck-notes .jn-nav", text="Bin")
+    time.sleep(.5)
+    assert pg.evaluate("document.getElementById('jn-vw-board').hidden")
+    click(pg, "#deck-notes .jn-nav", text="Notes")
+    time.sleep(.5)
+    assert not pg.evaluate("document.getElementById('jn-vw-board').hidden")
+    assert pg.evaluate("document.getElementById('jn-vw-table').hidden")
+    # Order ▾, on View: the orders, the one on now ticked; another chosen is
+    # the notes' order, and the tile wears it
+    ribbon_click(pg, "#jn-sort")
+    time.sleep(.5)
+    rows = pg.evaluate("[...document.querySelectorAll('.jn-sortmenu .vw-opt')]"
+                       ".map(x=>x.textContent.trim())")
+    assert rows == ["Custom order", "Last edited", "Newest first",
+                    "Title, A to Z", "Reminder, soonest first"], rows
+    assert pg.evaluate("document.querySelector('.jn-sortmenu .vw-opt.on')"
+                       ".textContent.trim()") == "Custom order"
+    pg.screenshot(path=str(shots / "order.png"))
+    click(pg, ".jn-sortmenu .vw-opt", text="Title, A to Z")
+    time.sleep(.6)
+    assert pg.evaluate("localStorage.getItem('junoview:notes-sort')") == "title"
+    assert pg.evaluate("document.getElementById('jn-sort-say').textContent"
+                       ) == "Title, A to Z"
+    assert _shown(pg)[:3] == ["k0", "k1", "k10"]
+    _ribbon(pg)
+    ribbon_click(pg, "#jn-sort")
+    time.sleep(.5)
+    click(pg, ".jn-sortmenu .vw-opt", text="Custom order")
+    time.sleep(.5)
+    assert pg.evaluate("document.getElementById('jn-sort-say').textContent"
+                       ) == "Custom order"
+    assert not errors, errors
+    print("screenshots in", shots)
+    ctx.close()
+
+
+def test_narrower_still_home_folds_and_its_doors_work(browser, site, tmp_path):
+    ctx, pg, errors = _page(browser, site, tmp_path, w=900)
+    shots = tmp_path / "shots"
+    shots.mkdir()
+    _files(pg, True)
+    rb = _ribbon(pg)
+    # Search keeps its row; View and the rest fold into doors
+    assert "rbn-jnsearch" not in rb["folded"], rb
+    assert "rbn-jnview" in rb["folded"], rb
     assert _search_w(pg) >= 150
     take = _one(pg, "#deck-notes .jn-take")
     # a notes page's take-a-note row is its text alone: Checklist, Picture,
     # Drawing and Today are the ribbon's New and Today
     assert take["words"] == ["Take a note"], take
-    pg.screenshot(path=str(shots / "folded-1100.png"))
-    # the View door: the views, and the order with them
-    click(pg, "#deck-notes .jn-viewdoor")
-    time.sleep(.4)
-    menu = pg.evaluate("[...document.querySelectorAll('.jn-viewmenu .vw-opt,"
-                       ".jn-viewmenu .hd-lab')].map(x=>x.textContent.trim())")
-    # Board is beside them
-    assert menu[:5] == ["View", "Grid", "List", "Board", "Graph"], menu
-    assert "Order" in menu and "Title, A to Z" in menu, menu
-    assert pg.evaluate("document.querySelector('.jn-viewmenu .vw-opt.on')"
-                       ".textContent.trim()") == "Grid"
-    pg.screenshot(path=str(shots / "view-door-1100.png"))
-    click(pg, ".jn-viewmenu .vw-opt", text="List")
-    time.sleep(.5)
-    assert pg.evaluate("document.querySelector('#deck-notes')"
-                       ".classList.contains('is-list')")
-    click(pg, "#deck-notes .jn-viewdoor")
-    time.sleep(.4)
-    click(pg, ".jn-viewmenu .vw-opt", text="Title, A to Z")
-    time.sleep(.5)
-    assert pg.evaluate("localStorage.getItem('junoview:notes-sort')") == "title"
-    click(pg, "#deck-notes .jn-viewdoor")
-    time.sleep(.4)
-    click(pg, ".jn-viewmenu .vw-opt", text="Custom order")
-    time.sleep(.4)
-    click(pg, "#deck-notes .jn-viewdoor")
-    time.sleep(.4)
-    click(pg, ".jn-viewmenu .vw-opt", text="Grid")
-    time.sleep(.5)
-    assert not pg.evaluate("document.querySelector('#deck-notes')"
-                           ".classList.contains('is-list')")
-    # Today on the ribbon's Organise; the take-a-note row of a notes page has
-    # no More of its own
+    pg.screenshot(path=str(shots / "folded-900.png"))
+    # View's door: its tiles, which change the view
+    ribbon_click(pg, "#jn-vw-list")
+    time.sleep(.6)
+    assert pg.evaluate("document.getElementById('deck-notes').classList"
+                       ".contains('is-list')")
+    assert pg.evaluate("[...document.querySelectorAll('.rbn-foldmenu')]"
+                       ".every(m=>m.hidden)")
+    ribbon_click(pg, "#jn-vw-grid")
+    time.sleep(.6)
+    assert not pg.evaluate("document.getElementById('deck-notes').classList"
+                           ".contains('is-list')")
+    # the door wears the view on now
+    assert "Grid" in pg.evaluate("document.querySelector('.rbn-jnview "
+                                 ".rbn-foldbtn').textContent")
+    # Today on the ribbon's Organise
     ribbon_click(pg, "#jn-today")
     time.sleep(.6)
     assert pg.evaluate("!!document.querySelector('#jn-modal .jn-ed-day')")
     pg.keyboard.press("Escape")
     time.sleep(.5)
-    # wider again, the bar is whole again
-    pg.set_viewport_size({"width": 1100, "height": 820})
-    time.sleep(.8)
-    ribbon_click(pg, "#jn-cal")
-    time.sleep(.8)
-    assert not _cal_shows(pg)
-    _one(pg, "#deck-notes .jn-bar")
-    assert pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-seg "
-                       ".fdp-viewb')].filter(x=>x.offsetParent).map(x=>"
-                       "x.textContent.trim())") == ["Grid", "List", "Board",
-                                                    "Graph"]
-    # a type's table beside the files at 1100 px: Table on the row
-    click(pg, "#deck-notes .jn-nav-type", text="Book")
-    time.sleep(.4)
-    click(pg, '#deck-notes .fdp-viewb[data-view="table"]')
-    time.sleep(.6)
-    assert pg.evaluate("!!document.querySelector('#deck-notes .jn-tbl-scroll')")
-    _one(pg, "#deck-notes .jn-bar")
-    assert _search_w(pg) >= 150
-    pg.screenshot(path=str(shots / "table-1100.png"))
     assert not errors, errors
     print("screenshots in", shots)
     ctx.close()

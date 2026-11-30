@@ -21,9 +21,9 @@
   }
   /* Two fields would say Search on a notes page. The title row's finds
      commands (there are no slides for it to read) and says so; the notes
-     are searched by Search notes, on the page, and what is typed in the
-     title row's can be handed to it (58 cmdFindWords). What the field
-     says when pointed at is a kind's words like any other (KIND_SAYS). */
+     are searched by Search notes, on Home, and what is typed in the title
+     row's can be handed to it (58 cmdFindWords). What the field says when
+     pointed at is a kind's words like any other (KIND_SAYS). */
   function jnSearchWords(on){
     var i=document.getElementById('rbn-search-in');
     if(!i) return;
@@ -665,12 +665,12 @@
     else jnPageB.takeOpen(k==='draw'?'draw':'pic');
   }
   /* ---- Home, with no note open ----
-     With no note open, Home is New, Select and Filter (which notes are
-     shown, as the search's chips say). A note open (being taken, opened
-     over the board, or as a page) puts those away for its text's Font,
-     Styles, Paragraph and Clipboard; its own Pin, Colour, Labels, Date and
-     Type are along its foot (59b drawActs). The deck's `jn-oncard` says
-     which (deck.css). */
+     With no note open, Home is New, Search, View, Select and Filter (which
+     notes are shown, as the search's chips say). A note open (being
+     taken, opened over the board, or as a page) puts those away for its
+     text's Font, Styles, Paragraph and Clipboard; its own Pin, Colour,
+     Labels, Date and Type are along its foot (59b drawActs). The deck's
+     `jn-oncard` says which (deck.css). */
   function jnOnCard(){
     return !!(isNotesPage()&&jnOpenEd());
   }
@@ -801,6 +801,41 @@
     jnMenuAt(btn,m);
     if(q) setTimeout(function(){try{q.focus();}catch(e){}},30);
   }
+  /* Home's Search and View, and View's Order, are the board's own
+     controls, on the ribbon. A notes page's board is drawn again for each
+     page opened, and the ribbon's controls are there for good, so they are
+     bound once, here, and act on the board on screen (59b jnBoard: qInput,
+     qKey, qFocus, qBlur, view). */
+  function jnHomeSearchBoot(){
+    var q=document.getElementById('jn-q');
+    if(!q) return;
+    q.addEventListener('input',function(){if(jnUp()) jnPageB.qInput();});
+    q.addEventListener('keydown',function(e){
+      if(jnUp()) jnPageB.qKey(e);});
+    q.addEventListener('focus',function(){if(jnUp()) jnPageB.qFocus();});
+    q.addEventListener('blur',function(){if(jnUp()) jnPageB.qBlur();});
+  }
+  /* a view pressed on Home: Graph is a switch of its own over the cards'
+     view (59f), and a view of the cards pressed turns it off */
+  function jnHomeView(v){
+    var B=jnPageB;
+    if(!B) return;
+    if(v==='graph'){jnGraphSet(B,!jnGraphOnFor(B));return;}
+    if(jnGraphOnFor(B)) jnGraphSet(B,false);
+    B.view(v);
+  }
+  /* View's Order ▾: the orders File control's Notes has in a list (59b
+     JN_SORTS), the one on now ticked */
+  function jnSortMenu(b){
+    var m=jnMenu('jn-sortmenu'),cur=jnPref('sort','mine');
+    menuHead(m,'Order');
+    JN_SORTS.forEach(function(s){
+      var r=pjtMenuRow(m,'',s[1],function(){
+        jnFoldShut(b);jnPrefSet('sort',s[0]);jnBoardsDraw();});
+      if(s[0]===cur){r.classList.add('on');r.setAttribute('aria-current','true');}
+    });
+    jnMenuAt(b,m);
+  }
   function jnHomeBoot(){
     var acts={
       'jn-c-all':function(){
@@ -851,8 +886,16 @@
       /* saved views (59l) */
       'jn-f-save':function(){if(jnPageB) jnViewSave(jnPageB,pres.name);},
       'jn-view-save':function(){if(jnPageB) jnViewSave(jnPageB,pres.name);},
-      'jn-view-edit':function(){if(jnPageB) jnEditViews(jnPageB,pres.name);}
+      'jn-view-edit':function(){if(jnPageB) jnEditViews(jnPageB,pres.name);},
+      /* Home's Calendar ▾, while the calendar steps aside (59g), and
+         View's Order ▾ */
+      'jn-calpop':function(b){if(jnPageB) jnCalPop(jnPageB,b);},
+      'jn-sort':function(b){jnSortMenu(b);}
     };
+    $$('#jn-views [data-view]').forEach(function(b){
+      acts[b.id]=function(){jnFoldShut(b);jnHomeView(b.dataset.view);};
+    });
+    jnHomeSearchBoot();
     Object.keys(acts).forEach(function(id){
       var b=document.getElementById(id);
       if(b) b.addEventListener('click',function(e){

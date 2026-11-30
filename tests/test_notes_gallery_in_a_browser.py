@@ -47,7 +47,7 @@ def browser():
     pw.stop()
 
 
-GAL = "#deck-notes .fdp-viewb[data-view=gallery]"
+GAL = "#jn-views [data-view=gallery]"
 
 
 def test_the_gallery(browser, site, tmp_path):
@@ -81,7 +81,7 @@ def test_the_gallery(browser, site, tmp_path):
     cover = pg.evaluate("document.querySelector('#deck-notes .jn-card[data-id=g1]"
                         " .jn-pics').getBoundingClientRect().height")
     assert 150 <= cover <= 170
-    pg.evaluate("document.querySelector('#deck-notes .fdp-viewb[data-view=grid]')"
+    pg.evaluate("document.querySelector('#jn-views [data-view=grid]')"
                 ".click()")
     time.sleep(.5)
     assert not pg.evaluate("document.getElementById('deck-notes').classList"

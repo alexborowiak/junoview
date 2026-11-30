@@ -89,9 +89,9 @@ def test_the_month_and_the_timeline(browser, site, tmp_path):
       {k:'put',note:{id:'u0',title:'Undated',text:'',type:'task',
         props:{},made:1,at:1}}])""", [PAGE, [_day(2), _day(5), _day(8), _day(14)]])
     time.sleep(.5)
-    assert pg.evaluate("!document.querySelector('#deck-notes .fdp-viewb"
-                       "[data-view=dates]').hidden")
-    pg.evaluate("document.querySelector('#deck-notes .fdp-viewb[data-view=dates]')"
+    assert pg.evaluate("!document.querySelector('#jn-views"
+                       " [data-view=dates]').hidden")
+    pg.evaluate("document.querySelector('#jn-views [data-view=dates]')"
                 ".click()")
     time.sleep(.6)
     _sel(pg, ".jn-dt-by", "f:task:start")
@@ -177,7 +177,7 @@ def test_dates_by_keys(browser, site, tmp_path):
       {k:'put',note:{id:'t0',title:'Draft methods',text:'',type:'task',
         props:{start:d[0],due:d[1]},made:1,at:1}}])""", [PAGE, [_day(2), _day(5)]])
     time.sleep(.5)
-    pg.evaluate("document.querySelector('#deck-notes .fdp-viewb[data-view=dates]')"
+    pg.evaluate("document.querySelector('#jn-views [data-view=dates]')"
                 ".click()")
     time.sleep(.6)
     _sel(pg, ".jn-dt-by", "f:task:start")
@@ -220,7 +220,7 @@ def test_a_crowded_day(browser, site, tmp_path):
       note:{id:'c'+i,title:'Task '+i,text:'',type:'task',props:{start:d},
       made:1,at:1}})))""", [PAGE, _day(4)])
     time.sleep(.5)
-    pg.evaluate("document.querySelector('#deck-notes .fdp-viewb[data-view=dates]')"
+    pg.evaluate("document.querySelector('#jn-views [data-view=dates]')"
                 ".click()")
     time.sleep(.6)
     _sel(pg, ".jn-dt-by", "f:task:start")

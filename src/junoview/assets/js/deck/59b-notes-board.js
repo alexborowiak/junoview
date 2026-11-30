@@ -1771,6 +1771,14 @@
      o.drawn  fn: called as the cards have been drawn
      o.foot   fn(card, page, note): the pane's Paste in and Link in */
   var jnBoards=[];
+  /* the orders of the notes, jnPref('sort'): File control's Order list
+     and a notes page's Order ▾ on its ribbon's View (59c jnSortMenu) */
+  var JN_SORTS=[['mine','Custom order'],['edited','Last edited'],
+    ['made','Newest first'],['title','Title, A to Z'],
+    ['due','Reminder, soonest first']];
+  function jnSortWords(v){
+    return (JN_SORTS.filter(function(s){return s[0]===v;})[0]||JN_SORTS[0])[1];
+  }
   function jnBoardsDraw(){
     jnBoards=jnBoards.filter(function(b){return b.host.isConnected;});
     jnBoards.forEach(function(b){b.drawSoon();});
@@ -1796,26 +1804,42 @@
   function jnBoard(host,o){
     var B={host:host,o:o,sel:[],dragged:false,take:null,tbl:{},
       st:{view:'notes',label:'',q:'',type:'',color:'',tag:'',page:'',ntype:''}};
+    /* A board drawn in a host retires the one drawn there before (a notes
+       page's, as another page opens): that one draws nothing more, and
+       never into the ribbon's controls the two share. */
+    jnBoards.forEach(function(b){if(b.host===host) b.gone=true;});
+    jnBoards=jnBoards.filter(function(b){return !b.gone;});
     host.innerHTML='';
     host.classList.add('jn','jn-k-'+o.kind);
+    var onPage=o.kind==='page';
     var side=null,main=jnEl('div','jn-main');
-    if(o.kind==='page'){
+    if(onPage){
       side=jnEl('nav','jn-side');side.setAttribute('aria-label','Notes');
       host.appendChild(side);
     }
     host.appendChild(main);
     B.main=main;
     B.cal=jnCalMount(B);             /* the calendar, on a page's right */
-    /* the bar */
-    var bar=jnEl('div','jn-bar');main.appendChild(bar);
-    var qw=jnEl('label','jn-q');
-    qw.innerHTML=bic('find');
-    var q=jnEl('input');q.type='search';q.placeholder='Search notes';
-    q.spellcheck=false;q.autocomplete='off';
-    q.setAttribute('aria-label','Search notes');
-    qw.appendChild(q);bar.appendChild(qw);
-    q.addEventListener('input',function(){B.st.q=q.value;draw();});
-    q.addEventListener('keydown',function(e){
+    /* The bar over the notes: File control's Notes and the pane. A notes
+       page has none. Its search and views are its ribbon's Home and its
+       order the View tab's (deck.html .rbn-jnsearch, .rbn-jnview,
+       .rbn-jnorder), bound once and handed to the board on screen (59c
+       jnHomeSearchBoot: qInput, qKey, qFocus, qBlur), and Take a note is
+       at the top of the page. */
+    var bar=jnEl('div','jn-bar');
+    if(!onPage) main.appendChild(bar);
+    var qw=null,q=onPage?document.getElementById('jn-q'):null;
+    if(q) q.value='';
+    else {
+      qw=jnEl('label','jn-q');
+      qw.innerHTML=bic('find');
+      q=jnEl('input');q.type='search';q.placeholder='Search notes';
+      q.spellcheck=false;q.autocomplete='off';
+      q.setAttribute('aria-label','Search notes');
+      qw.appendChild(q);bar.appendChild(qw);
+    }
+    B.qInput=function(){B.st.q=q.value;draw();};
+    B.qKey=function(e){
       if(e.key==='Escape'){
         e.preventDefault();e.stopPropagation();
         if(q.value||B.st.type||B.st.color||B.st.tag||B.st.ntype){
@@ -1829,7 +1853,11 @@
           try{host.focus({preventScroll:true});}catch(x){}
         }
       } else if(e.key!=='Tab') e.stopPropagation();
-    });
+    };
+    if(qw){
+      q.addEventListener('input',B.qInput);
+      q.addEventListener('keydown',B.qKey);
+    }
     var pageSel=null;
     if(o.kind==='pane'){
       pageSel=jnEl('select','rbn-sel jn-pagesel');
@@ -1839,7 +1867,9 @@
       bar.appendChild(pageSel);
     }
     var sortSel=null,seg=null,groupSel=null;
-    if(o.kind!=='pane'){
+    /* a notes page's views are Home's View (their clicks 59c's) */
+    if(onPage) seg=document.getElementById('jn-views');
+    else if(o.kind==='control'){
       bar.appendChild(jnEl('span','jn-spring'));
       /* the word is in its own span so the narrow bar can leave it out and
          the list keeps its name */
@@ -1847,27 +1877,24 @@
       sortSel=jnEl('select','rbn-sel');
       sortSel.setAttribute('aria-label','Order');
       sortSel.title='The order of the notes';
-      [['mine','Custom order'],['edited','Last edited'],['made','Newest first'],
-       ['title','Title, A to Z'],['due','Reminder, soonest first']].forEach(function(s){
+      JN_SORTS.forEach(function(s){
         var op=jnEl('option','',s[1]);op.value=s[0];sortSel.appendChild(op);});
       sortSel.value=jnPref('sort','mine');
       sortSel.addEventListener('change',function(){
         jnPrefSet('sort',sortSel.value);jnBoardsDraw();});
       sl.appendChild(sortSel);bar.appendChild(sl);
       /* the notes in groups, by type (a notes page's is Group by type on
-         its ribbon, since its bar has no room for it at 1100 px) */
-      if(o.kind==='control'){
-        var gl=jnEl('label','jn-sort');gl.appendChild(jnEl('span','jn-sort-t','Group'));
-        groupSel=jnEl('select','rbn-sel');
-        groupSel.setAttribute('aria-label','Group');
-        groupSel.title='The notes in groups, or not';
-        [['','None'],['type','By type']].forEach(function(s){
-          var op=jnEl('option','',s[1]);op.value=s[0];groupSel.appendChild(op);});
-        groupSel.value=jnPref('group','');
-        groupSel.addEventListener('change',function(){
-          jnPrefSet('group',groupSel.value);jnBoardsDraw();});
-        gl.appendChild(groupSel);bar.appendChild(gl);
-      }
+         its ribbon's View) */
+      var gl=jnEl('label','jn-sort');gl.appendChild(jnEl('span','jn-sort-t','Group'));
+      groupSel=jnEl('select','rbn-sel');
+      groupSel.setAttribute('aria-label','Group');
+      groupSel.title='The notes in groups, or not';
+      [['','None'],['type','By type']].forEach(function(s){
+        var op=jnEl('option','',s[1]);op.value=s[0];groupSel.appendChild(op);});
+      groupSel.value=jnPref('group','');
+      groupSel.addEventListener('change',function(){
+        jnPrefSet('group',groupSel.value);jnBoardsDraw();});
+      gl.appendChild(groupSel);bar.appendChild(gl);
       seg=jnEl('div','fdp-viewseg jn-seg');
       seg.setAttribute('role','group');seg.setAttribute('aria-label','View');
       [['grid',bic('grid'),'Grid','The notes side by side (Ctrl+G)'],
@@ -1893,26 +1920,28 @@
     /* Graph beside Grid and List (59f) */
     if(typeof jnGraphSeg==='function') jnGraphSeg(B,seg,bar);
     /* In File control's Notes and the Notes pane, the calendar comes from a
-       button (59g jnCalPop; a page has it as a column), and in the pane a
-       type's notes can be a table, which scrolls sideways in its own
-       box. */
-    var calB=null,tblB=null;
-    calB=jnBtn(bic('calendar'),'Calendar ▾','The month: the days with '
-      +'their daily note and with notes due, a press on one opening its '
-      +'note',function(b){jnCalPop(B,b);},'jn-calb');
-    calB.setAttribute('aria-haspopup','true');
-    calB.setAttribute('aria-expanded','false');
-    bar.appendChild(calB);
+       button (59g jnCalPop; a page has it as a column, and the button is
+       Calendar ▾ in Home's View), and in the pane a type's notes can be a
+       table, which scrolls sideways in its own box. */
+    var calB=onPage?document.getElementById('jn-calpop'):null,tblB=null;
+    if(!calB){
+      calB=jnBtn(bic('calendar'),'Calendar ▾','The month: the days with '
+        +'their daily note and with notes due, a press on one opening its '
+        +'note',function(b){jnCalPop(B,b);},'jn-calb');
+      calB.setAttribute('aria-haspopup','true');
+      calB.setAttribute('aria-expanded','false');
+      bar.appendChild(calB);
+    }
     B.calB=calB;
     /* On a notes page, shown only while the calendar steps aside (59g
        jnCalFits): asked for, with no room for its column beside the
        notes. */
     calB.hidden=o.kind==='page';
     B.calAside=function(on){
-      if(calB.hidden===!on) return;
+      if(B.gone||calB.hidden===!on) return;
       calB.hidden=!on;
       if(!on&&B.calPop&&B.calPop.el.isConnected) overlayHide(B.calPop.menu);
-      barFit(true);
+      if(onPage) scheduleRibbonFit(); else barFit(true);
     };
     if(o.kind==='pane'){
       tblB=jnBtn(bic('table'),'Table','The notes of this type as a table: the '
@@ -1922,17 +1951,18 @@
       tblB.hidden=true;bar.appendChild(tblB);
     }
     /* ---- The bar on one row, as the ribbon is ----
-       Never a second row. As the board narrows (a project's files down the
-       side, the calendar on its right, a window of 1100 px) the bar steps
-       down a step at a time until it fits with room to type a search:
+       Never a second row. As File control's Notes narrows (a window of
+       1100 px or less) the bar steps down a step at a time until it fits
+       with room to type a search:
        1. the words Order and Group go (their lists say what they are, and
           keep the names for a screen reader);
        2. Grid, List, Graph and Table fold into a View menu;
-       3. the order (and File control's grouping) go into that menu too. */
+       3. the order and the grouping go into that menu too.
+       (A notes page's are the ribbon's, which the ribbon fits.) */
     var viewDoor=null,barStep=0,barW=0;
     var VIEW_IC={grid:'grid',list:'menu',gallery:'image',board:'kanban',
       dates:'calendar',table:'table',graph:'graph'};
-    if(seg){
+    if(seg&&!onPage){
       viewDoor=jnBtn(bic('grid'),'Grid ▾','How the notes are shown: Grid, List, '
         +'Board or Graph',function(b){viewMenu(b);},'jn-viewdoor');
       viewDoor.hidden=true;bar.appendChild(viewDoor);
@@ -1940,13 +1970,13 @@
     }
     function viewOn(){
       if(B.graphB&&B.graphB.getAttribute('aria-pressed')==='true') return B.graphB;
-      return $$('.fdp-viewb',seg).filter(function(x){
+      return $$('[data-view]',seg).filter(function(x){
         return x.getAttribute('aria-pressed')==='true';})[0]||null;
     }
     function viewMenu(b){
       var m=jnMenu('jn-viewmenu'),on=viewOn();
       menuHead(m,'View');
-      $$('.fdp-viewb',seg).forEach(function(x){
+      $$('[data-view]',seg).forEach(function(x){
         if(x.hidden) return;
         var r=pjtMenuRow(m,bic(VIEW_IC[x.dataset.view]||'grid'),x.textContent.trim(),
           function(){x.click();},x.title);
@@ -1967,10 +1997,10 @@
       barStep=s;
       bar.classList.toggle('jn-bar-s1',s>=1);
       bar.classList.toggle('jn-bar-s3',s>=3);
-      if(seg){seg.hidden=s>=2;viewDoor.hidden=s<2;}
+      if(viewDoor){seg.hidden=s>=2;viewDoor.hidden=s<2;}
     }
     function barFit(force){
-      if(!seg||bar.hidden||!bar.isConnected) return;
+      if(!viewDoor||bar.hidden||!bar.isConnected) return;
       var W=bar.clientWidth;
       if(W<60||(!force&&Math.abs(W-barW)<1)) return;
       barW=W;
@@ -2177,8 +2207,12 @@
         draw();});
       filt.hidden=!filt.firstChild;
     }
-    q.addEventListener('focus',function(){drawFilt();});
-    q.addEventListener('blur',function(){setTimeout(drawFilt,0);});
+    B.qFocus=function(){drawFilt();};
+    B.qBlur=function(){setTimeout(drawFilt,0);};
+    if(qw){
+      q.addEventListener('focus',B.qFocus);
+      q.addEventListener('blur',B.qBlur);
+    }
     function jnFew(){
       if(B.st.q||B.st.type||B.st.color||B.st.tag
          ||document.activeElement===q) return false;
@@ -2459,7 +2493,7 @@
     function pair(p){return function(n){return {page:p,note:n};};}
     var drawnOnce=false,drawT=0;
     function draw(){
-      if(!host.isConnected) return;
+      if(!host.isConnected||B.gone) return;
       cancelAnimationFrame(drawT);drawT=0;
       var was=drawnOnce?places():null,ae=document.activeElement,
         fid=ae&&ae.classList&&ae.classList.contains('jn-card')&&list.contains(ae)
@@ -2503,17 +2537,24 @@
       if(tblB){tblB.hidden=!tt;tblB.setAttribute('aria-pressed',String(v==='table'));}
       host.classList.toggle('is-list',v==='list'&&o.kind!=='pane');
       host.classList.toggle('is-table',v==='table');
-      if(seg) $$('.fdp-viewb',seg).forEach(function(b){
-        b.setAttribute('aria-pressed',String(b.dataset.view===v));
-        if(b.dataset.view==='table') b.hidden=!tt;
-        /* (design pass 37: not where a Board cannot be -- the bin,
-           Reminders, Templates -- where Board pressed did nothing) */
-        if(b.dataset.view==='board') b.hidden=o.kind!=='page'
-          ||/^(bin|due|tpl)$/.test(B.st.view);
-        if(b.dataset.view==='dates') b.hidden=!dtAny;
-        if(b.dataset.view==='gallery') b.hidden=!galAny;});
+      /* a view shown or hidden, or another order, on a notes page's Home:
+         the ribbon is fitted again */
+      var moved=false;
+      if(seg) $$('[data-view]',seg).forEach(function(b){
+        var w=b.dataset.view,off={table:!tt,
+          /* (design pass 37: not where a Board cannot be -- the bin,
+             Reminders, Templates -- where Board pressed did nothing) */
+          board:o.kind!=='page'||/^(bin|due|tpl)$/.test(B.st.view),
+          dates:!dtAny,gallery:!galAny}[w];
+        b.setAttribute('aria-pressed',String(w===v));
+        if(off!==undefined&&b.hidden!==off){b.hidden=off;moved=true;}
+      });
       if(sortSel&&sortSel.value!==jnPref('sort','mine'))
         sortSel.value=jnPref('sort','mine');
+      var say=onPage&&document.getElementById('jn-sort-say');
+      if(say&&say.textContent!==jnSortWords(jnPref('sort','mine'))){
+        say.textContent=jnSortWords(jnPref('sort','mine'));moved=true;}
+      if(moved&&onPage) scheduleRibbonFit();
       if(groupSel&&groupSel.value!==jnPref('group',''))
         groupSel.value=jnPref('group','');
       var gb=o.kind==='page'&&$('#jn-types-group');
@@ -2831,18 +2872,20 @@
     var layT=0;
     B.laySoon=function(){
       if(layT) return;
-      layT=requestAnimationFrame(function(){layT=0;if(host.isConnected) lay();});
+      layT=requestAnimationFrame(function(){
+        layT=0;if(host.isConnected&&!B.gone) lay();});
     };
     var ro=null,roW=0;
     if(typeof ResizeObserver==='function'){
       ro=new ResizeObserver(function(){
-        if(!host.isConnected){ro.disconnect();return;}
+        if(!host.isConnected||B.gone){ro.disconnect();return;}
         barFit();selFit();takeFit();  /* each on one row */
         var w=list.clientWidth;
         if(Math.abs(w-roW)<1) return;
         roW=w;B.laySoon();
       });
-      ro.observe(list);ro.observe(bar);ro.observe(selbar);ro.observe(takeH);
+      ro.observe(list);ro.observe(selbar);ro.observe(takeH);
+      if(!onPage) ro.observe(bar);
     }
     /* ---- dragged into another place (My order, the notes view) ---- */
     B.dragArm=function(c,page,n){
@@ -2996,7 +3039,21 @@
     B.find=function(words){
       if(B.sel.length) B.unsel();
       if(words){q.value=words;B.st.q=words;draw();}
-      try{q.focus();q.select();}catch(e){}};
+      /* A notes page's field is on Home: Home is brought up for it (and
+         the tools, where they were folded away, as a press on a tab
+         brings them back). The note being taken puts Home's groups away
+         for its words' Font and Paragraph (59c jnHomeSync), so it is kept
+         and closed first. */
+      function go(){
+        if(onPage&&!q.getClientRects().length){
+          if(ribbonFolded()) setRibbonFold(false);
+          setTab('home');
+        }
+        try{q.focus();q.select();}catch(e){}
+      }
+      if(onPage&&B.take){B.take.close();setTimeout(go,30);}
+      else go();
+    };
     B.step=function(c,k){
       var cards=$$('.jn-card',list),i=cards.indexOf(c),to=null;
       if(k==='ArrowRight') to=cards[i+1];

@@ -307,7 +307,7 @@ def test_the_board(browser, site, tmp_path):
       .map((s,i)=>({k:'put',note:{id:'t'+i,title:'Task '+i,text:'',type:'task',
         props:{status:s},made:1,at:1}})))""", PAGE)
     time.sleep(.5)
-    _press(pg, "#deck-notes .fdp-viewb[data-view=board]")
+    _press(pg, "#jn-views [data-view=board]")
     assert pg.evaluate("document.querySelector('.jn-kb-by').value") == "f:task:status"
     cols = dict(_cols(pg))
     assert sorted(cols["To do"]) == ["t0", "t1"] and cols["Done"] == ["t3"]
@@ -402,7 +402,7 @@ def test_a_columns_own(browser, site, tmp_path):
       .map((s,i)=>({k:'put',note:{id:'t'+i,title:s[0],text:'',type:'task',
         props:{status:s[1]},made:1,at:s[2]}})));}""", PAGE)
     time.sleep(.5)
-    _press(pg, "#deck-notes .fdp-viewb[data-view=board]")
+    _press(pg, "#jn-views [data-view=board]")
     # a limit of 1 on In progress, and a second task moved in: over it
     _menu(pg, "In progress", "Set a limit")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden", timeout=5000)
@@ -552,7 +552,7 @@ def test_list_is_one_column_under_take_a_note(browser, site, tmp_path):
     pg.evaluate("p=>SemApp.notesDo(p,[{k:'put',note:{id:'lp',title:'Pinned one',"
                 "text:'',pin:1,made:1,at:1}}])", PAGE)
     time.sleep(.5)
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-seg button')]"
+    pg.evaluate("[...document.querySelectorAll('#jn-views [data-view]')]"
                 ".find(b=>b.textContent.trim()==='List').click()")
     time.sleep(.7)
     assert pg.evaluate("document.querySelector('#deck-notes')"
@@ -562,7 +562,7 @@ def test_list_is_one_column_under_take_a_note(browser, site, tmp_path):
       return [Math.round(r.left),Math.round(r.right)];})""")
     assert abs(card[0] - take[0]) <= 1 and abs(card[1] - take[1]) <= 1, (take, card)
     assert abs(head[0] - take[0]) <= 1, (take, head)
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-seg button')]"
+    pg.evaluate("[...document.querySelectorAll('#jn-views [data-view]')]"
                 ".find(b=>b.textContent.trim()==='Grid').click()")
     time.sleep(.4)
     assert not errors, errors
@@ -614,7 +614,7 @@ def test_every_column_of_the_board_before_the_calendar(browser, site, tmp_path):
     time.sleep(.6)
     cal = "(()=>{const c=document.querySelector('#deck-notes .jn-cal');" \
         "return !!c&&!c.hidden&&c.offsetWidth>0;})()"
-    seg = "v=>[...document.querySelectorAll('#deck-notes .jn-seg button')]" \
+    seg = "v=>[...document.querySelectorAll('#jn-views [data-view]')]" \
         ".find(b=>b.dataset.view===v).click()"
     assert pg.evaluate(cal), "the calendar shows beside Grid"
     pg.evaluate(f"({seg})('board')")
@@ -658,7 +658,7 @@ def test_daily_notes_is_a_journal(browser, site, tmp_path):
                 [PAGE, ns])
     time.sleep(.6)
     lst = "document.querySelector('#deck-notes').classList.contains('is-list')"
-    seg = "v=>[...document.querySelectorAll('#deck-notes .jn-seg button')]" \
+    seg = "v=>[...document.querySelectorAll('#jn-views [data-view]')]" \
         ".find(b=>b.dataset.view===v).click()"
     nav = "w=>[...document.querySelectorAll('#deck-notes .jn-nav')]" \
         ".find(b=>b.textContent.trim().startsWith(w)).click()"
@@ -775,7 +775,7 @@ def test_templates_says_where_and_has_no_board(browser, site, tmp_path):
     has no Board on the bar (a Board cannot be of templates)."""
     ctx, pg, errors = _page(browser, site, tmp_path)
     _files(pg, False)
-    board = "!(document.querySelector('#deck-notes .jn-seg button[data-view=board]')" \
+    board = "!(document.querySelector('#jn-views [data-view=board]')" \
         "||{hidden:true}).hidden"
     assert pg.evaluate(board)
     pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-nav')]"
@@ -918,7 +918,7 @@ def test_a_search_says_how_many_and_marks_the_words(browser, site, tmp_path):
     pg.evaluate("([p,ns])=>SemApp.notesDo(p,[{k:'del',ids:SemApp.notesOf(p)"
                 ".map(n=>n.id)}].concat(ns.map(n=>({k:'put',note:n}))))", [PAGE, ns])
     time.sleep(.6)
-    pg.evaluate("document.querySelector('#deck-notes .jn-bar input').focus()")
+    pg.evaluate("document.querySelector('#jn-q').focus()")
     time.sleep(.3)
     pg.keyboard.type("wednesday")
     time.sleep(.7)
@@ -964,9 +964,9 @@ def test_a_card_says_what_it_shows(browser, site, tmp_path):
 
 def test_a_notes_page_read_only_in_a_second_window(browser, site, tmp_path):
     """Design pass 47: the notes page open in a second window -- the bar that
-    says it is read only there sat over the notes' search, Order and views;
-    it has room of its own now, Take a note is not offered, and Edit here
-    gives the page back as it was."""
+    says it is read only there sat over the top of the notes; it has room of
+    its own now, the notes under it, Take a note is not offered, and Edit
+    here gives the page back as it was."""
     ctx, pg, errors = _page(browser, site, tmp_path)
     _files(pg, False)
     p2 = ctx.new_page()
@@ -976,16 +976,16 @@ def test_a_notes_page_read_only_in_a_second_window(browser, site, tmp_path):
     p2.wait_for_function("typeof SemApp.notesOf==='function'", timeout=60000)
     time.sleep(2)
     p2.evaluate("n => SemApp.deckChoose(n)", PAGE)
-    p2.wait_for_function("!!document.querySelector('#deck-notes .jn-bar')",
+    p2.wait_for_function("!!document.querySelector('#deck-notes .jn-take')",
                          timeout=15000)
     time.sleep(1.5)
     got = p2.evaluate("""(()=>{const b=document.getElementById('win-bar'),
-      q=document.querySelector('#deck-notes .jn-bar input'),
+      l=document.querySelector('#deck-notes .jn-list'),
       t=document.querySelector('#deck-notes .jn-take');
       return [!!b&&!b.hidden,b?Math.round(b.getBoundingClientRect().bottom):0,
-        Math.round(q.getBoundingClientRect().top),!!(t&&t.offsetParent)];})()""")
-    shown, bar_bottom, search_top, take = got
-    assert shown and search_top >= bar_bottom, got
+        Math.round(l.getBoundingClientRect().top),!!(t&&t.offsetParent)];})()""")
+    shown, bar_bottom, notes_top, take = got
+    assert shown and notes_top >= bar_bottom, got
     assert not take, got
     p2.evaluate("document.getElementById('win-bar-take').click()")
     time.sleep(2)
@@ -1008,13 +1008,13 @@ def test_a_graph_of_no_links_says_how_to_link(browser, site, tmp_path):
                 "{k:'put',note:{id:'g1',title:'One',text:'a',made:1,at:1}},"
                 "{k:'put',note:{id:'g2',title:'Two',text:'b',made:2,at:2}}])", PAGE)
     time.sleep(.5)
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-seg button')]"
+    pg.evaluate("[...document.querySelectorAll('#jn-views [data-view]')]"
                 ".find(b=>b.dataset.view==='graph'||/Graph/.test(b.textContent))"
                 ".click()")
     time.sleep(1.5)
     assert pg.evaluate("document.querySelector('.jn-gsay').textContent") == \
         "2 notes, no links"
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-seg button')]"
+    pg.evaluate("[...document.querySelectorAll('#jn-views [data-view]')]"
                 ".find(b=>b.dataset.view==='grid').click()")
     time.sleep(.4)
     assert not errors, errors
@@ -1152,7 +1152,7 @@ def test_the_timeline_fills_and_does_not_cut_names(browser, site, tmp_path):
     pg.evaluate("([p,ns])=>SemApp.notesDo(p,[{k:'del',ids:SemApp.notesOf(p)"
                 ".map(n=>n.id)}].concat(ns.map(n=>({k:'put',note:n}))))", [PAGE, ns])
     time.sleep(.6)
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-seg button')]"
+    pg.evaluate("[...document.querySelectorAll('#jn-views [data-view]')]"
                 ".find(b=>b.dataset.view==='dates').click()")
     time.sleep(.8)
     pg.evaluate("[...document.querySelectorAll('#deck-notes button')]"
@@ -1169,7 +1169,7 @@ def test_the_timeline_fills_and_does_not_cut_names(browser, site, tmp_path):
     pg.evaluate("[...document.querySelectorAll('#deck-notes button')]"
                 ".find(b=>b.textContent.trim()==='Month').click()")
     time.sleep(.4)
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-seg button')]"
+    pg.evaluate("[...document.querySelectorAll('#jn-views [data-view]')]"
                 ".find(b=>b.dataset.view==='grid').click()")
     time.sleep(.4)
     assert not errors, errors
@@ -1235,7 +1235,7 @@ def test_the_views_are_calm(browser, site, tmp_path):
     _tab(pg, "home")
 
     def view(v):
-        pg.evaluate("v=>[...document.querySelectorAll('#deck-notes .jn-seg button')]"
+        pg.evaluate("v=>[...document.querySelectorAll('#jn-views [data-view]')]"
                     ".find(b=>b.dataset.view===v).click()", v)
         time.sleep(.9)
 
@@ -1256,7 +1256,7 @@ def test_the_views_are_calm(browser, site, tmp_path):
     pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-nav-type')]"
                 ".find(b=>/Task/.test(b.textContent)).click()")
     time.sleep(.6)
-    pg.evaluate("document.querySelector('#deck-notes .fdp-viewb[data-view=table]')"
+    pg.evaluate("document.querySelector('#jn-views [data-view=table]')"
                 ".click()")
     time.sleep(.9)
     assert "rbn-jnpick" not in pg.evaluate(SHOWN)
@@ -1272,7 +1272,7 @@ def test_the_views_are_calm(browser, site, tmp_path):
     time.sleep(.3)
     assert pg.evaluate(f"getComputedStyle(document.querySelector('{sel}'))"
                        ".appearance") != "none"
-    pg.evaluate("document.querySelector('#deck-notes .fdp-viewb[data-view=grid]')"
+    pg.evaluate("document.querySelector('#jn-views [data-view=grid]')"
                 ".click()")
     time.sleep(.4)
     assert not errors, errors
@@ -1293,7 +1293,7 @@ def test_a_note_taken_over_a_board_is_on_the_board(browser, site, tmp_path):
     pg.evaluate("([p,ns])=>SemApp.notesDo(p,[{k:'del',ids:SemApp.notesOf(p)"
                 ".map(n=>n.id)}].concat(ns.map(n=>({k:'put',note:n}))))", [PAGE, ns])
     time.sleep(.6)
-    seg = ("v=>[...document.querySelectorAll('#deck-notes .jn-seg button')]"
+    seg = ("v=>[...document.querySelectorAll('#jn-views [data-view]')]"
            ".find(b=>b.dataset.view===v).click()")
     pg.evaluate(seg, "board")
     time.sleep(1)

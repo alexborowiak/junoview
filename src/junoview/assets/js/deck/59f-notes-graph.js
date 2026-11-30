@@ -4,10 +4,11 @@
   /* ---- The graph ----
      A notes page's notes as dots, a line for each link between two of them
      (59e), each dot as big as its links make it and in its note's colour.
-     Graph on the ribbon (and beside Grid and List over the board) shows it
-     in the cards' place; This notes page or Every notes page in the
-     project; a label (a tag and the tags under it) or a type narrows it;
-     Notes with no links shows or hides the ones on their own.
+     Graph beside Grid and List (a notes page's Home; the bar over File
+     control's Notes and the pane) shows it in the cards' place; This
+     notes page or Every notes page in the project; a label (a tag and the
+     tags under it) or a type narrows it; Notes with no links shows or
+     hides the ones on their own.
        It does not move by itself. The places are worked out before the
        first drawing, to rest, and kept (jnGraphPlaces): a note added or
        linked moves the others a little, once, and nothing jiggles, since a
@@ -364,8 +365,10 @@
     B.graphFit=true;
     jnBoardsDraw();
   }
-  /* Graph beside Grid and List (the pane: in its bar) */
+  /* Graph beside Grid and List (the pane: in its bar; a notes page: Home's
+     View, whose presses are 59c's jnHomeView) */
   function jnGraphSeg(B,seg,bar){
+    if(B.o.kind==='page'){B.graphB=document.getElementById('jn-vw-graph');return;}
     var b=jnBtn(bic('graph'),'Graph','The notes as a graph of the links between '
       +'them',function(){jnGraphSet(B,!jnGraphOnFor(B));});
     b.setAttribute('aria-pressed','false');
@@ -491,7 +494,7 @@
     B.host.classList.toggle('jn-graphing',on);
     if(B.graphB){
       B.graphB.setAttribute('aria-pressed',String(on));
-      if(on&&B.graphB.parentNode) $$('.fdp-viewb',B.graphB.parentNode).forEach(function(x){
+      if(on&&B.graphB.parentNode) $$('[data-view]',B.graphB.parentNode).forEach(function(x){
         x.setAttribute('aria-pressed',String(x===B.graphB));});
     }
     if(!on) return false;

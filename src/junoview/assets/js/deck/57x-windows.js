@@ -428,8 +428,8 @@
     var bar=$('#win-bar'),st=$('#deck-stage');
     if(!bar||bar.hidden||!st) return;
     /* on a notes page, over its notes, with room made for it under the
-       bar: over the stage it covered the notes' own search, Order and
-       views, which work read only too */
+       bar: over the stage it covered the top of the notes, whose search
+       chips and selected notes' bar work read only too */
     var nm=typeof isNotesPage==='function'&&isNotesPage()
       ?$('#deck-notes .jn-main'):null;
     if(nm&&!nm.offsetParent) nm=null;

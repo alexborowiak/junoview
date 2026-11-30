@@ -184,8 +184,8 @@ def test_the_calendar_gives_the_board_its_room():
 
 def test_the_calendar_steps_aside_where_the_notes_would_be_narrow():
     """Under 450 px of notes beside the calendar (or where the window's own
-    rules hide the column), the calendar asked for is Calendar ▾ on the bar,
-    opening the month under itself."""
+    rules hide the column), the calendar asked for is Calendar ▾ in Home's
+    View on the ribbon, opening the month under itself."""
     deck = assets.deck_js()
     fits = lift_fn(deck, "jnCalFits")
     # two columns of cards beside it, 504 px with the margins
@@ -211,13 +211,25 @@ def test_the_calendar_steps_aside_where_the_notes_would_be_narrow():
     assert "if(C.room!==was||aside!==C.aside){C.draw();B.laySoon();}" in mount
     board = lift_fn(deck, "jnBoard")
     assert "B.main=main;" in board
+    # a notes page's is Calendar ▾ in Home's View, hidden until it steps
+    # aside; the ribbon is fitted again as it comes and goes
+    assert ("var calB=onPage?document.getElementById('jn-calpop'):null,"
+            "tblB=null;") in board
     assert "calB.hidden=o.kind==='page';" in board
     assert ("if(!on&&B.calPop&&B.calPop.el.isConnected) "
             "overlayHide(B.calPop.menu);") in board
-    # pressed for where it steps aside: the month at once
+    assert "if(onPage) scheduleRibbonFit(); else barFit(true);" in board
+    html = assets.deck_html()
+    at = html.index('id="jn-calpop"')
+    assert html.index('id="jn-views"') < at
+    assert 'aria-haspopup="true" aria-expanded="false" hidden' in html[at:at + 120]
+    assert "'jn-calpop':function(b){if(jnPageB) jnCalPop(jnPageB,b);}," in \
+        lift_fn(deck, "jnHomeBoot")
+    # pressed for where it steps aside: the month at once, under Home's
+    # Calendar ▾, or under View's Calendar where Home is not the tab shown
     boot = lift_fn(deck, "jnDaysBoot")
     assert "if(B&&B.cal&&B.cal.aside&&B.calB&&!B.calB.hidden" in boot
-    assert "&&!(B.calPop&&B.calPop.el.isConnected)) jnCalPop(B,B.calB);" in boot
+    assert "jnCalPop(B,B.calB.getClientRects().length?B.calB:c);" in boot
 
 
 def test_a_day_only_looked_at_is_not_kept():

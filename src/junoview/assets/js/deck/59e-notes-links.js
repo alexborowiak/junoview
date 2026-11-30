@@ -1634,7 +1634,7 @@
     window.addEventListener('pagehide',jnPgFlush,true);
     window.addEventListener('beforeunload',jnPgFlush,true);
     jnRefsSync();
-    /* Graph is beside Grid and List over the notes (59f) */
+    /* (Graph is beside Grid and List in Home's View, 59c jnHomeView) */
     [['#jn-link',jnRibbonLink],
      ['#jn-backlinks',jnRefsToggle],
      ['#jn-tag',jnRibbonTag],['#jn-embed',jnRibbonEmbed],

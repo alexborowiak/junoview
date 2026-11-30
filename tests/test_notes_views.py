@@ -139,5 +139,7 @@ def test_a_view_may_be_a_gallery():
     deck = assets.deck_js()
     board = lift_fn(deck, "jnBoard")
     assert "['gallery',bic('image'),'Gallery'," in board
-    assert "if(b.dataset.view==='gallery') b.hidden=!galAny;" in board
+    # shown while a note has a picture: on a notes page's Home, a tile
+    assert "dates:!dtAny,gallery:!galAny}[w];" in board
+    assert 'data-view="gallery" aria-pressed="false" hidden' in assets.deck_html()
     assert "host.classList.contains('is-gallery')?250:224" in board
