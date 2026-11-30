@@ -364,6 +364,11 @@ body.styling .sectionhead.sty-sel{outline:2px solid var(--cyan);
 .card.is-hidden,.section.is-hidden{display:none;}
 .navitem.nav-hidden,.navsec-row.nav-hidden,.navitems.nav-hidden{
   display:none;}
+/* A note titled by the heading it stands under has no row of its own in
+   the outline: the heading's row is it, as on the page. Its row is there
+   while it has something to say: a pin, a mark, or that it is hidden. */
+.navitem.navitem-dup:not(.is-pinned):not([class*=" mk-"]):not(.cell-off):not(.cell-keep-visible){
+  display:none;}
 .navsec-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .navsec-c{font-family:var(--mono);font-size:10px;color:var(--cyan);
   background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:20px;padding:1px 7px;min-width:18px;
@@ -1285,6 +1290,27 @@ pre.error{background:#fbf0ee;border-color:#f0d2cc;color:#8a3221;}
 .codebody{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease;}
 .codewrap[data-open] .codebody{grid-template-rows:1fr;}
 .codebody>.codeinner,.codeinner{overflow:hidden;min-height:0;}
+/* ---- A card that is its code ----
+   A code cell that drew and printed nothing has no output face. With its
+   code folded it is one line: the toggle stands at the end of the title's
+   row, not on a row of its own. It stays there when the code is open, so
+   the press that opens the code does not move the button from under the
+   pointer. A caption, and what the cell uses, keep their rows.
+   The card's display is set with no weight (:where), so every rule that
+   hides a card still hides this one. */
+:where(.section>.card[data-noout="1"]:not([hidden])){display:grid;}
+.section>.card[data-noout="1"]{
+  grid-template-columns:minmax(0,1fr) auto;column-gap:12px;
+  align-items:center;padding-top:12px;padding-bottom:12px;}
+.section>.card[data-noout="1"]>*{grid-column:1/-1;}
+.section>.card[data-noout="1"]>.cardhead{grid-column:1;margin-bottom:0;}
+.section>.card[data-noout="1"]>.cardbody:not(:empty){margin-top:12px;}
+.section>.card[data-noout="1"]>.codewrap:not(.code-off){display:contents;}
+.section>.card[data-noout="1"]>.codewrap>.codetoggle{
+  grid-column:2;grid-row:1;white-space:nowrap;}
+.section>.card[data-noout="1"]>.codewrap>.codebody{grid-column:1/-1;}
+.section>.card[data-noout="1"]>.codewrap .codestep:first-child{
+  margin-top:12px;}
 .codestep{margin-top:14px;}
 .codestep:first-child{margin-top:0;}
 .codestep-h{display:flex;align-items:center;gap:9px;margin:0 0 7px;}

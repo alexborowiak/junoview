@@ -63,9 +63,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20class%3D%22jv-logo%22%20viewBox%3D%220%200%20200%20200%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20role%3D%22img%22%20aria-label%3D%22Junoview%22%3E%3Cg%20stroke%3D%22%231D9E75%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20opacity%3D%220.8%22%3E%3Cline%20x1%3D%22169.55%22%20y1%3D%22118.64%22%20x2%3D%22186.93%22%20y2%3D%22123.29%22/%3E%3Cline%20x1%3D%22150.91%22%20y1%3D%22150.91%22%20x2%3D%22163.64%22%20y2%3D%22163.64%22/%3E%3Cline%20x1%3D%22118.64%22%20y1%3D%22169.55%22%20x2%3D%22123.29%22%20y2%3D%22186.93%22/%3E%3Cline%20x1%3D%2281.36%22%20y1%3D%22169.55%22%20x2%3D%2276.71%22%20y2%3D%22186.93%22/%3E%3Cline%20x1%3D%2249.09%22%20y1%3D%22150.91%22%20x2%3D%2236.36%22%20y2%3D%22163.64%22/%3E%3Cline%20x1%3D%2230.45%22%20y1%3D%22118.64%22%20x2%3D%2213.07%22%20y2%3D%22123.29%22/%3E%3Cline%20x1%3D%2230.45%22%20y1%3D%2281.36%22%20x2%3D%2213.07%22%20y2%3D%2276.71%22/%3E%3Cline%20x1%3D%2249.09%22%20y1%3D%2249.09%22%20x2%3D%2236.36%22%20y2%3D%2236.36%22/%3E%3Cline%20x1%3D%2281.36%22%20y1%3D%2230.45%22%20x2%3D%2276.71%22%20y2%3D%2213.07%22/%3E%3Cline%20x1%3D%22118.64%22%20y1%3D%2230.45%22%20x2%3D%22123.29%22%20y2%3D%2213.07%22/%3E%3Cline%20x1%3D%22150.91%22%20y1%3D%2249.09%22%20x2%3D%22163.64%22%20y2%3D%2236.36%22/%3E%3Cline%20x1%3D%22169.55%22%20y1%3D%2281.36%22%20x2%3D%22186.93%22%20y2%3D%2276.71%22/%3E%3C/g%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2266%22%20fill%3D%22%230F6E56%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2266%22%20fill%3D%22none%22%20stroke%3D%22%23EF9F27%22%20stroke-width%3D%223.5%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2242%22%20fill%3D%22%23185FA5%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2218%22%20fill%3D%22%2304342C%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%2212%22%20r%3D%227.5%22%20fill%3D%22%23EF9F27%22/%3E%3Ccircle%20cx%3D%22176.21%22%20cy%3D%22144%22%20r%3D%227.5%22%20fill%3D%22%23EF9F27%22/%3E%3Ccircle%20cx%3D%2223.79%22%20cy%3D%22144%22%20r%3D%227.5%22%20fill%3D%22%23EF9F27%22/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15130f">
-<link rel="stylesheet" href="core.2f393df84ba4161d.css">
-<link rel="stylesheet" href="app.f3533ad2b295f1f1.css">
-<link rel="stylesheet" href="deck.a15079a8cf4be428.css">
+<link rel="stylesheet" href="core.7a45e8f09442501a.css">
+<link rel="stylesheet" href="app.525f8e985ad11c13.css">
+<link rel="stylesheet" href="deck.e927be8793413880.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -120,7 +120,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="98b1c5fe0fb5">
+<meta name="junoview-build" content="faa175a2dcb4">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -213,22 +213,52 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='98b1c5fe0fb5';
+  window.__jvBuild='faa175a2dcb4';
   window.__jvUpdateBar=function(){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
     bar.setAttribute('role','status');
+    /* the page's own colours and type, where its stylesheet has them */
     bar.style.cssText='position:fixed;left:50%;top:10px;transform:translateX(-50%);'
-      +'z-index:100000;display:flex;align-items:center;gap:12px;padding:8px 14px;'
-      +'border-radius:10px;background:#123;color:#e8f1f8;border:1px solid #39a9c0;'
-      +'font:13px system-ui,sans-serif;';
+      +'z-index:100000;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;'
+      +'border-radius:10px;background:var(--chrome-2,#123);color:var(--chrome-ink,#e8f1f8);'
+      +'border:1px solid var(--accent,#39a9c0);box-shadow:0 10px 30px var(--shadow,#0006);'
+      +'font:13px var(--sans,system-ui,sans-serif);';
+    var BTN='font:inherit;font-weight:600;padding:4px 11px;border-radius:7px;cursor:pointer;';
     var text=document.createElement('span');text.textContent='A newer Junoview is available.';
     var reload=document.createElement('button');reload.textContent='Reload';
+    reload.style.cssText=BTN+'background:var(--accent,#39a9c0);'
+      +'color:var(--on-accent,#06222b);border:1px solid var(--accent,#39a9c0);';
     reload.addEventListener('click',function(){location.reload();});
     var later=document.createElement('button');later.textContent='Later';
-    later.addEventListener('click',function(){bar.remove();});
+    later.style.cssText=BTN+'background:var(--btn-bg,transparent);'
+      +'color:inherit;border:1px solid var(--btn-border,#39a9c0);';
+    /* Under whatever runs across the top of the window -- Home's links, a
+       notebook's bar, the editor's tabs and ribbon -- never on it. Placed
+       again as the window changes size and as a press changes the page. */
+    function place(){
+      var b=0;
+      ['.welcome-links','#apptop','#deck .rbn-tabs','#deck #edit-tools']
+        .forEach(function(q){
+          var e=document.querySelector(q);
+          if(!e||!e.getClientRects().length) return;
+          var r=e.getBoundingClientRect();
+          if(r.height&&r.top<160&&r.bottom<window.innerHeight/2&&r.bottom>b)
+            b=r.bottom;
+        });
+      bar.style.top=Math.round(b+10)+'px';
+    }
+    function soon(){setTimeout(place,300);}
+    later.addEventListener('click',function(){
+      bar.remove();
+      window.removeEventListener('resize',place);
+      document.removeEventListener('click',soon,true);
+    });
     bar.appendChild(text);bar.appendChild(reload);bar.appendChild(later);
     document.body.appendChild(bar);
+    place();
+    window.addEventListener('resize',place);
+    document.addEventListener('click',soon,true);
   };
   window.addEventListener('beforeinstallprompt',function(e){
     e.preventDefault();window.__jvInstall=e;
@@ -991,13 +1021,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 27 Nov 2026 at 20:03 (commit b98c1497)">v0.2.0 build 2009</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 29 Nov 2026 at 22:07 (commit 7d7aa897)">v0.2.0 build 2016</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 27 Nov 2026 at 20:03 (commit b98c1497)">v0.2.0 build 2009</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 29 Nov 2026 at 22:07 (commit 7d7aa897)">v0.2.0 build 2016</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -1393,7 +1423,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
           <div class="lp-copy">
             <h3 class="lp-h3">Layers for busy slides</h3>
             <p>On a busy slide things hide: a label slips under a chart, or a to-do note you meant to delete is still on the slide.</p>
-            <p>Click <b>Home &rsaquo; Layers</b> to list every object on the slide, front to back. On an object&rsquo;s row, click the eye to hide the object, or the lock to keep the object in place.</p>
+            <p>Click the <b>Layers</b> tab beside the slide to list every object, front to back. On an object&rsquo;s row, click the eye to hide the object, or the lock to keep the object in place.</p>
           </div>
           <figure class="hp" data-demo="layers"
             aria-label="Layers for busy slides, in 4 steps">
@@ -1404,7 +1434,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
               <span class="hp-ring" aria-hidden="true" hidden></span>
             </div>
             <figcaption class="hp-cap"><span class="hp-n">1 / 4</span>
-              <span class="hp-t">Click Home › Layers: the red label is under the chart</span></figcaption>
+              <span class="hp-t">Click the Layers tab: the red label is under the chart</span></figcaption>
             <div class="hp-bar">
               <button class="hp-b hp-back" type="button"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m10.4 3.2-4.8 4.8 4.8 4.8"/></svg> Back</button>
@@ -1417,7 +1447,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
             <span class="hp-say" aria-live="polite"></span>
             <ol class="hp-steps" hidden>
               <li data-img="demos/layers/step-1.webp" data-w="1600" data-h="681" data-ring="1191,179,395,322" data-zoom="700,3,900,675"
-                data-alt="A slide with a sea ice chart and labels, and the Layers panel listing the slide&#x27;s seven objects; a red label is cut off under the chart.">Click Home › Layers: the red label is under the chart</li>
+                data-alt="A slide with a sea ice chart and labels, and the Layers panel listing the slide&#x27;s seven objects; a red label is cut off under the chart.">Click the Layers tab: the red label is under the chart</li>
               <li data-img="demos/layers/step-2.webp" data-w="1600" data-h="681" data-ring="1191,179,395,60" data-zoom="700,3,900,675"
                 data-alt="The to-do note is gone from the slide and shown struck through in the Layers list, the note&#x27;s eye lit.">Click the eye on the to-do note&#x27;s row to hide the note</li>
               <li data-img="demos/layers/step-3.webp" data-w="1600" data-h="681" data-ring="1191,352,395,60" data-zoom="1040,172,560,420"
@@ -2624,7 +2654,8 @@ click-to-open toggle; <i>Off</i> removes it.</li>
 plotting, a bare expression &mdash; not just standalone code cells. So
 <i>Code: Fold</i> tucks the source away under every figure and
 result at once, and a cell that is <i>only</i> code disappears entirely
-when Code is Off.</li>
+when Code is Off. Folded, a cell that is only code is one line: its
+title, with <b>Show code</b> at the end of the row.</li>
 <li><b>Which plots</b>, <b>Which code</b> and <b>Which output</b>
 (the <b><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 3.6h10.8L9.4 8.2v4.3l-2.8-1.6V8.2Z"/></svg></b> half joined to each filter) are
 finer control: untick <i>imports</i>,
@@ -2659,7 +2690,9 @@ that figure
 
 <h3>The outline</h3>
 <ul>
-<li><b>View</b> &rsaquo; <b>Outline</b> opens it down the left. A
+<li>It is down the left as a notebook opens in a wide window.
+<b>View</b> &rsaquo; <b>Outline</b> shows it or puts it away, and it
+stays as you left it. A
 <b>key</b> at the top names every card type present; below it,
 sections and a jump-to link for every cell.</li>
 <li><b>Collapse or hide a whole section</b> from its chevron and eye
@@ -2962,19 +2995,25 @@ the top bar, with <b>Home</b> before them &mdash; or, if you prefer, a
 list down the left side &mdash; <b>Tabs at side</b>, at the right end of that bar,
 switches, and <b>Tabs on top</b>, at the foot of that list, switches
 back. Never both. <b>File &#9662;</b> is where you make something new, open a
-presentation, and choose the theme. The top is laid out as PowerPoint's
+presentation, <b>Save</b> the one on screen, and choose the theme. The top is laid out as PowerPoint's
 is: the title row has your tabs on the left, the command search in the
 middle and Save, Autosave and undo on the right; File starts the row
 under it, with Find, Full screen and Present at that row's end. As a
 side list, the <b><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="4" height="11.2" rx="1"/><path d="M14.2 8H8"/><path d="M10.4 5.8 8 8l2.4 2.2"/></svg></b> buttons at its foot
 collapse or auto-hide it.</li>
-<li><b>File &#9662; &rsaquo; Presentation</b> (under New) asks how to start:
-<b>Blank</b> (the button, and Enter), or a deck already laid out the way
-that kind of talk runs &mdash; a <b>conference talk</b>, a <b>lab
-meeting</b>, a <b>thesis defence</b> with a section per chapter, or an A0
-<b>poster</b>. Section names and headings like <i>Conclusions</i> are
-part of the slide; the faint ones are prompts that are never shown and go when
-you type.</li>
+<li><b>File &#9662; &rsaquo; Presentation</b> (under New) makes one and
+asks one question over it: its <b>name</b>, what it <b>starts as</b> and,
+the first time, where files are <b>kept</b> (a folder on this computer, or
+this browser for now). It starts as <b>Blank</b> (marked, and Enter keeps
+it), or as a deck already laid out the way that kind of talk runs &mdash; a
+<b>conference talk</b>, a <b>lab meeting</b>, a <b>thesis defence</b> with a
+section per chapter, an A0 <b>poster</b>, or a template of yours. Press a
+card and the presentation behind the question becomes it. Section names
+and headings like <i>Conclusions</i> are part of the slide; the faint ones
+are prompts that are never shown and go when you type. A lab meeting is
+made in the <b>Paper</b> colour theme and a thesis defence in
+<b>Business</b>, so the cards are told apart at a glance; the other
+colour themes are under <b>Style sets</b> on the Text tab.</li>
 <li>The <b>slide editor</b> has a tour of eight short steps &mdash; the
 ribbon, bringing in a figure, the slides, the slide, the command search,
 saving and presenting. No tour starts by itself: <b>Take a tour</b> at
@@ -2990,7 +3029,7 @@ content with <b><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusabl
 that holds any notebook card: drop it on the slide, then click a card in
 your notebook (from <i>any</i> open tab, so one deck can mix several
 notebooks) to fill it; swap later with <b><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 5.3h9.6"/><path d="m9.6 2.9 2.4 2.4-2.4 2.4"/><path d="M13.6 10.7H4"/><path d="m6.4 8.3-2.4 2.4 2.4 2.4"/></svg>
-Replace</b>. Pick a slide
+Replace</b>. With no notebook open, <b>From notebook</b> opens one first. Pick a slide
 layout from the diagrams (full, halves, rows, quarters, a
 <b>title slide</b>, or a <b>blank canvas</b>).</li>
 <li>Or copy it: a figure's own bar (over its top-left corner) has
@@ -3028,7 +3067,11 @@ an em dash), (c) (r) (tm) become &copy; &reg; &trade;, three dots an
 ellipsis, and -&gt; &lt;- =&gt; become arrows. <kbd>Ctrl</kbd>+<kbd>Z</kbd>
 straight after puts back what you typed. It leaves Markdown boxes, code,
 equations and <code>$maths$</code> alone, and <i>Text &rsaquo;
-AutoCorrect</i> turns it off (or on again) for this browser.</li>
+AutoCorrect</i> turns it off (or on again) for this browser. In a
+logbook&rsquo;s text, Markdown&rsquo;s marks at the start of a line make what
+they mean: <code>#</code> and a space is Heading 1, <code>##</code> and
+<code>###</code> the two under it, and <code>&gt;</code> a quotation, as
+<code>-</code> is a bullet and <code>1.</code> a number.</li>
 <li><b>Crop</b> an image <i>or</i> a notebook cell (figure, markdown or code)
 to a shape; <b>group</b> items (shift-click, then Ctrl+G) so they move as
 one; animate an item so it appears on click
@@ -3431,6 +3474,11 @@ one caption ends up in the identical spot on twenty slides &mdash; and
 duplicate of whatever is selected. A paste is a new object: links do not
 come with it. <b>Paste with links</b>, on the right-click menu, keeps
 them.</li>
+<li><b>Words pasted from a PDF</b> go into a text box or a logbook as their
+paragraphs, not as a line of the page each: the lines are joined, a word the
+page split at a line&rsquo;s end is whole again, and the toast&rsquo;s
+<b>Keep the lines</b> pastes them as they came. A list, an address and code
+are pasted as they always were.</li>
 <li><b>Drag words in</b> from another program, a web page or another box:
 dropped on a text box they go in where they fall (the box opens for
 typing), on any page of a logbook they are its paragraphs (in a margin,
@@ -3527,7 +3575,12 @@ Beside it are four checks on the content: a figure nothing mentions, a
 caption tied to no figure, two spellings of one thing, and a slide with
 a lot on it. Each says what it counted, so you can disagree with it.
 (<i>Before you print</i> is the other list &mdash; that one is about ink
-and millimetres.) Private notes never go into the export.</li>
+and millimetres.) Private notes never go into the export. A logbook is
+written as the document it is: headings, lists, tables, quotes and code as
+Markdown has them, footnotes at the foot of the file, a citation as
+<code>[@key]</code> and maths between dollar signs, which is how Pandoc and
+Quarto read them. The list beside a logbook&rsquo;s Markdown is what
+<i>Proofread</i> finds, and a press on a line goes to its words.</li>
 <li><b>Every version, and what changed.</b> <i>Home &rsaquo;
 History</i> lists a snapshot from every time you opened or saved
 this deck, and shows the one you pick beside the deck as it is now
@@ -3860,6 +3913,89 @@ numbers</i> puts a number in a logbook&rsquo;s margin beside every line, or
 every 2nd, 5th or 10th, counted through the document, on each page or in each
 section. Tables have none, and <b>Leave out of the numbers</b> takes the
 paragraph the caret is in out of the count.</li>
+<li><b>A word count for a word limit.</b> A logbook&rsquo;s word count is at
+the foot of the window, and on <i>Review</i>. Press the count for the pages,
+characters and paragraphs, and for each Heading 1 with its words: untick
+<b>References</b> or an appendix to leave its words out of the count.
+Citations, footnotes, tables, captions and the reference list are ticked and
+unticked the same way. Type a <b>Word limit</b> and the count reads 2,140 /
+3,000, amber near the limit and red past it. A limit typed beside a heading
+(250 for an abstract) is that heading&rsquo;s own, and the <b>Headings</b>
+pane then shows each heading&rsquo;s words. With words highlighted, the count
+says how many there are. <b>Today</b> is how far the count has moved since the
+logbook was first open today, and with an <b>Aim for today</b> typed (500,
+say) the count at the foot of the window reads 2,140 words, +312 today. The
+aim is kept in this browser, for every logbook.</li>
+<li><b>A list of abbreviations.</b> <i>References &rsaquo; Abbreviations</i>
+puts a list of the logbook&rsquo;s abbreviations where the caret is, A to Z,
+each with what the text spells it out as: &ldquo;sea surface temperature
+(SST)&rdquo; or &ldquo;SST (sea surface temperature)&rdquo;. Press
+<b>Abbreviations</b> again to bring the list up to date. An abbreviation the
+text never spells out is listed on its own: type what it stands for beside
+it. The words beside an abbreviation stay as you leave them, so a line can
+be put right by hand. A Word file has the list in two columns.</li>
+<li><b>Values: write it once.</b> A number or a few words the logbook says in
+several places (a sample size, a date, the name of a site) can be written
+once. Highlight the words, press <i>References &rsaquo; Values</i>, give them a
+name and press <b>Add value</b>: the highlighted words become the value&rsquo;s
+first place. <b>Put here</b> puts it where the caret is, as often as it is
+needed, and when the same words are written elsewhere a press makes
+those places the value too. Change what a value says in the pane and every place changes with
+it; the pane says how many places hold each one. <b>Remove</b> takes a value
+off the list and leaves its words in the text. A value is tinted green while
+editing; a Word file, a PDF and Markdown say what it says, and the word count
+counts its words. Typing a value&rsquo;s name between two pairs of braces
+works too, though not inside a formula. A presentation has the same
+<b>Values</b> button on <i>References</i>: add a value, let the places its
+words are written on the slides become it, and <b>Put here</b> puts it
+into the text box being typed in. Every slide, the presenter view and
+the exports say what the value says.</li>
+<li><b>A logbook as LaTeX.</b> <i>File &rsaquo; LaTeX (.tex)</i> saves the
+logbook as an article that compiles as it is, for a journal&rsquo;s template
+or Overleaf: the title, headings as sections, lists, quotations, code,
+tables and footnotes; maths as it was typed, a numbered equation numbered;
+a citation as <code>\cite</code> and a cross-reference as the
+<code>\ref</code> it already is, with its <code>\label</code>. A
+picture is a figure with its caption, naming a file to save beside the
+.tex, and the sources are a .bib file: <i>References &rsaquo; Export
+.bib</i>, saved as <code>references.bib</code>.</li>
+<li><b>History reads the words.</b> <i>Review &rsaquo; History</i> compares two
+versions of a logbook by their words: its <b>Words</b> tab shows each
+paragraph that is different, what was put in underlined and what was taken
+out struck through, with how many paragraphs between them are the same, and
+the heading counts the words put in and taken out. <b>Go to</b> closes
+History at that paragraph. <b>By page</b>, <b>By type</b> and
+<b>Pictures</b> read the pages as before.</li>
+<li><b>First sentences.</b> The <b>Headings</b> tab of the Navigation pane
+has a tick, <b>First sentences</b>: under each heading it lists the first
+sentence of every paragraph beneath it, so the argument the text makes
+can be read down the pane, and a paragraph in the wrong place shows. A
+click goes to the paragraph. Tables, code, pictures and the lists made
+from the text are left out.</li>
+<li><b>Focus.</b> In a logbook, <b>Focus</b> on the <i>View</i> tab dims every
+word but the paragraph being written, or only the sentence: choose <b>The paragraph
+being written</b> or <b>The sentence being written</b>. <b>Keep the typing
+line in the middle</b> moves the page under the caret as you type, so the line
+never sinks to the foot of the window. <b>Full screen</b> and <b>Auto-hide</b>
+beside it put the ribbon away too. Nothing of it is saved, printed or
+exported.</li>
+<li><b>Find with a pattern.</b> In Find &amp; replace (<kbd>Ctrl</kbd>+<kbd>F</kbd>),
+tick <b>Pattern</b> and the words to find are a regular expression:
+<code>colou?r</code> finds color and colour, <code>[0-9]+ km</code> a number
+of kilometres, and <code>^</code> and <code>$</code> are the start and the
+end of a paragraph. In <i>Replace with</i>, <code>$1</code> is what the first
+brackets found. A match never runs from one paragraph into the next.</li>
+<li><b>Proofread.</b> <i>Review &rsaquo; Proofread</i> reads the whole logbook
+and lists what it found: notes to yourself still in the text (TODO, ???), a
+word twice in a row, a term written two ways (data set and dataset, colour and
+color, Fig. 3 and Figure 4, 5 km and 5km), an abbreviation never spelled out
+or spelled out twice, long sentences, wordy phrases and vague words. The words
+are tinted in the text while the pane is open. Press a row to go to its words;
+the button under it makes the change (a tracked change while <i>Track
+changes</i> is on), <b>Change all</b> makes every change of that kind, and
+<b>Ignore</b> puts the finding away in this logbook. <b>Checks</b> at the top
+of the pane chooses what is looked for; passive voice is among them, switched
+off to begin with. The words are read in your browser and go nowhere.</li>
 <li><b>Bookmarks.</b> In a logbook, <i>Insert &rsaquo; Bookmark</i> names the
 highlighted words, or the place the caret is. <i>Insert &rsaquo; Link</i>
 (Ctrl+K) then goes to an address, a page, a heading or a bookmark; Ctrl and a
@@ -3874,7 +4010,13 @@ one and <b>Split cells</b> takes one apart. <b>Table style</b> is a gallery of
 looks, <b>Shading</b> and <b>Borders</b> are for the highlighted cells or the
 whole table, and <b>Sort A to Z</b> orders the rows by the column the caret is
 in, numbers as numbers. The header row comes again on every page the table
-runs on to (<b>Repeat header</b>). Drag the line between two columns to change
+runs on to (<b>Repeat header</b>). <b>Total</b> makes the cell the caret is in
+the sum, the average, the count, the smallest or the largest of the numbers
+above it. The total is written as those numbers are (their decimal places,
+a &pound; or a % they share) and follows them as they change; a subtotal is
+not counted again in the total under it, a row of totals stays at the foot
+when the table is sorted, and typing over a total makes it an ordinary
+cell again. Drag the line between two columns to change
 their widths, or double-click the line to fit the column on its left to its
 words; <b>Column width</b> has the width in millimetres. Drag the line under a
 row to make the row taller; <b>Row height</b> has its height in millimetres, at
@@ -3973,6 +4115,17 @@ the row. <b>Search</b> reads every note, and its chips narrow the notes to
 checklists, pictures, web links, reminders, a label or a colour. <b>From
 Google Keep</b> brings your Keep notes in from Google's own export
 (takeout.google.com).
+<b>An open note.</b> Under a note being written are its buttons. <b>Add</b>
+puts a link to another note, a field, a picture, a drawing or checkboxes in
+it. <b>This note</b> names the row beside it: <b>Pin</b>, <b>Colour</b>
+(which wears the note's colour), <b>Labels</b>, <b>Date</b>, <b>Type</b>,
+<b>Collapse</b> and <b>Other names</b>. Press <b>This note</b> to put that
+row away, and again to bring it back; this browser remembers which.
+<b>Archive</b>, <b>Copy, move or delete</b> and <b>Open as page</b> are
+under them. The note's words are written as a logbook's: Home has <b>Text
+style</b> for every colour and <b>Highlight</b> beside it, and highlighted
+words bring up <b>Format</b>, which opens bold, size, typeface, colours and
+styles beside the words.
 <b>Paste in, or link in.</b> In a presentation or a starboard, <b>Objects
 &rsaquo; From notes</b>, in a logbook <b>Insert &rsaquo; From notes</b>: the
 Notes pane opens down the side with the project's notes first. <b>Paste
@@ -4085,7 +4238,7 @@ list chooses again. Pasted into a slide or a logbook, it is the list as it
 is then; linked in (<b>Link in</b>), it follows the notes it picks.
 <b>A note as a page.</b> A long note opens as a page of its own in the
 notes' place, with an <b>Outline</b> of its headings beside it and what links
-to it under it; <b>Open as page</b> (in a note's <b>More</b> menu, or over
+to it under it; <b>Open as page</b> (in a note's <b>More</b> menu, or under
 an open note) opens any note so, and <b>Back to notes</b> or
 <kbd>Esc</kbd> goes back. Where the page is narrow (a project's files down
 the side) the list down the side folds while the note is a page, and the
@@ -5069,8 +5222,9 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
         <!-- One line above the strip: how the slides are listed (thumbnails
              by default, headings, or both). It moves with the list into the
              Versions pane, as #film-list does. -->
-        <!-- With presentations in it, Contents is at the top of the column,
-             in the accent, with a count (pzDoorsSync) -->
+        <!-- With presentations in it, and the bar under the slide (whose
+             first door is Contents) put away, Contents is at the top of
+             the column, in the accent, with a count (pzDoorsSync) -->
         <button class="dbtn film-contents" id="film-contents" type="button"
           data-nokinds="logbook"
           hidden aria-pressed="false" title="The contents of this presentation: every
@@ -5232,6 +5386,12 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
         <!-- Says what is on screen: this logbook, this starboard
              (kindMenuWords) -->
         <div id="mi-this" class="dc-mhead">this presentation</div>
+        <!-- Save is looked for here first. It presses the one real button
+             beside the title, so it saves wherever this file is kept -->
+        <button class="dc-mi" id="mi-savenow" type="button"
+          data-for="dc-save" data-kbd="Ctrl+S"
+          title="Save this file now, where it is kept: its own file, beside
+ the notebooks or this browser (Ctrl+S)">Save</button>
         <button class="dc-mi" id="mi-rename">Rename</button>
         <!-- A talk made of other presentations, like \input in a LaTeX
              document: the list of its parts, and the buttons to add, make,
@@ -5305,6 +5465,11 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
           title="Save as a Word document: the text with its headings,
  lists and links, the pictures wrapped as they are here, the margins and
  page numbers">Word (.docx)</button>
+        <!-- ...and to LaTeX as an article (57j6-logbook-latex.js) -->
+        <button class="dc-mi" id="mi-tex" data-kinds="logbook"
+          title="Save as a LaTeX article that compiles as it is: sections,
+ lists, tables, footnotes, maths, citations and cross-references, for a
+ journal's template or Overleaf">LaTeX (.tex)</button>
         <button class="dc-mi" id="mi-html"
           title="A single .html file anyone can open — no Junoview
  needed. Arrow keys page through it; Ctrl+P prints at page size">Standalone
@@ -7527,7 +7692,17 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
             <span class="rbn-row">
               <button class="dbtn rbn-sm" id="lb-headings" aria-pressed="true"
                 title="The Navigation pane down the left: every page under its
- section, or the headings"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.4 14 5.6 8 8.8 2 5.6Z"/><path d="m2 9.2 6 3.2 6-3.2"/></svg> Navigation</button>
+ section, or the headings, with each paragraph's first sentence if
+ wanted"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.4 14 5.6 8 8.8 2 5.6Z"/><path d="m2 9.2 6 3.2 6-3.2"/></svg> Navigation</button>
+              <!-- the words being written lit, the rest dimmed (57q4) -->
+              <span class="sh-drop" id="lb-focuswrap">
+                <button class="dbtn rbn-sm" id="lb-focus" aria-pressed="false"
+                  aria-haspopup="true" aria-expanded="false"
+                  title="Dims everything but the paragraph or the sentence
+ being written, and can keep the line being typed in the middle of the
+ window"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.4h11.2M2.4 12.6h11.2" opacity=".45"/><path d="M2.4 8h11.2" stroke-width="2.2"/></svg> Focus &#9662;</button>
+                <div class="dc-menu lb-menu" id="lb-focus-menu" hidden></div>
+              </span>
             </span>
             <span class="rbn-lab">Show</span>
           </span>
@@ -7711,8 +7886,14 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                 title="The rows in order of this column, largest or last at the top; the header stays"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 2.4h3.4L2.4 6.6h3.4M2 13.8 4 9l2 4.8M2.7 12.2h2.6"/><path d="M11 2.6v10.6m-2.2-2.3 2.2 2.3 2.2-2.3"/></svg> Sort Z to A</button>
               <button class="dbtn rbn-sm lb-tbl-tool" id="lb-tb-repeat" data-op="repeat" hidden aria-pressed="false"
                 title="The header row again at the top of every page the table runs on to"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.2"/><path d="M1.8 6.2h12.4"/><path d="M4.4 4.3h5.4"/></svg> Repeat header</button>
+              <!-- a cell that adds up the numbers above it (57n7) -->
+              <button class="dbtn rbn-sm lb-tbl-tool" id="lb-tb-total" hidden
+                aria-haspopup="true" aria-expanded="false"
+                title="Makes this cell the sum, the average or the count of
+ the numbers above it. It follows them as they change"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12.2 4.2V2.8H3.8L8.2 8l-4.4 5.2h8.4v-1.4"/></svg> Total &#9662;</button>
             </span>
-            <span class="rbn-lab">Sort &amp; header</span>
+            <span class="rbn-lab">Sort, header &amp; total</span>
           </span>
           <!-- a logbook's Insert has Word's Text box and Equation (the Text
                tab is not there on a logbook) -->
@@ -7895,6 +8076,19 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                 title="A list of the tables by their captions, with their
  pages, where the caret is. Press again to bring it up to date"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2.2" y="3" width="11.6" height="10" rx="1"/><path d="M2.2 6.2h11.6"/><path d="M8 6.2V13"/><path d="M2.2 9.6h11.6"/></svg> List of tables</button>
+              <!-- made from the text, as the lists are (57m3) -->
+              <button class="dbtn rbn-sm" id="lb-abbr" data-kinds="logbook"
+                title="A list of the abbreviations the logbook uses, each
+ with what the text spells it out as, where the caret is. Press again to
+ bring it up to date"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.2 4h2.8M2.2 8h2.8M2.2 12h2.8" stroke-width="2.2"/><path d="M7.4 4h6.4M7.4 8h6.4M7.4 12h4.2"/></svg> Abbreviations</button>
+              <!-- a number or a few words written once (41c-values.js) -->
+              <!-- (a starboard and a notes page have no values) -->
+              <button class="dbtn rbn-sm" id="lb-vals" data-nokinds="starboard"
+                aria-pressed="false"
+                title="A number or a few words used in several places: written
+ once under a name, put wherever it is needed, and changed in one place"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.6 2.6C4.2 2.6 4 3.4 4 4.4v1.8c0 .9-.5 1.5-1.4 1.8.9.3 1.4.9 1.4 1.8v1.8c0 1 .2 1.8 1.6 1.8"/><path d="M10.4 2.6c1.4 0 1.6.8 1.6 1.8v1.8c0 .9.5 1.5 1.4 1.8-.9.3-1.4.9-1.4 1.8v1.8c0 1-.2 1.8-1.6 1.8"/><circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/></svg> Values</button>
             </span>
             <span class="rbn-lab">Captions</span>
           </span>
@@ -7971,9 +8165,20 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
           <span class="rbn-grp rbn-lbproof" data-tab="lbreview"
             data-kinds="logbook" data-fold-ic="doc">
             <span class="rbn-row">
+              <!-- the pane that reads the logbook's words (57q3) -->
+              <button class="fx-tile big-tile rbn-tall" id="lb-proof"
+                aria-pressed="false"
+                title="Reads the whole logbook: a word twice in a row, a term
+ written two ways, an abbreviation never spelled out, long sentences,
+ notes left in the text"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.4h11.2M2.4 6.8h8.2M2.4 10.2h4"/><path d="m8.2 11.4 2 2 3.6-4.2"/></svg><span>Proofread</span></button>
               <button class="dbtn rbn-sm" id="lb-count"
-                title="Pages, words, characters and paragraphs"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.4 2.4h6l3.2 3.2v8a.8.8 0 0 1-.8.8H3.4a.8.8 0 0 1-.8-.8V3.2a.8.8 0 0 1 .8-.8Z"/><path d="M9.2 2.4v3.4h3.4"/><path d="M5.4 9h5.2M5.4 11.4h3.4"/></svg> <span id="lb-count-t">0 words</span></button>
+                aria-haspopup="true" aria-expanded="false"
+                title="The words counted. Press for the pages, characters
+ and paragraphs, each heading's words, what the count leaves out, and
+ the word limit"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.4 2.4h6l3.2 3.2v8a.8.8 0 0 1-.8.8H3.4a.8.8 0 0 1-.8-.8V3.2a.8.8 0 0 1 .8-.8Z"/><path d="M9.2 2.4v3.4h3.4"/><path d="M5.4 9h5.2M5.4 11.4h3.4"/></svg> <span class="lb-count-t"
+                  id="lb-count-t">0 words</span></button>
             </span>
             <span class="rbn-lab">Proofing</span>
           </span>
@@ -8064,22 +8269,18 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
             </span>
             <span class="rbn-lab">New</span>
           </span>
-          <!-- With a note open, Notes is "This note": its Pin, Labels, Date
-               and Type stay on the row and act on that note (its Colour and
-               Archive are in its Note menu), and New and Filter make way
-               for its text controls. -->
           <!-- Home with no note open is the notes themselves: what is done
                to the selected notes, and which notes are shown. While a
-               note is open these two make way for the Font, Styles,
-               Paragraph and Clipboard groups for its text (59c jnHomeSync,
-               the deck's jn-oncard). -->
+               note is open these make way for the Font, Styles, Paragraph
+               and Clipboard groups for its text (59c jnHomeSync, the deck's
+               jn-oncard); the open note's own Pin, Colour, Labels, Date and
+               Type are along its foot (59b drawActs). -->
           <!-- The selected notes' Pin, Colour, Labels, Date, Type, Archive,
                Copy and Delete are in a bar over the notes on the page (59b
                selbar). The ribbon keeps Select (Select all, Collapse) and
                Filter. Filter, whose Label, Type and Colour repeat the bar's,
                makes way while notes are selected (59c jnHomeSync, the
-               deck's jn-picked). With a note open, This note: its Pin,
-               Labels, Date and Type. -->
+               deck's jn-picked). -->
           <span class="rbn-grp rbn-jnpick" data-tab="home"
             data-kinds="notes" data-fold-ic="tick">
             <span class="rbn-row">
@@ -8096,24 +8297,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
  every note shown when none is selected"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 6.4H6V3"/><path d="M13.4 9.6H10V13"/><path d="M6 6.4 2.6 3"/><path d="M10 9.6l3.4 3.4"/></svg> Collapse notes</button>
             </span>
             <span class="rbn-lab">Select</span>
-          </span>
-          <span class="rbn-grp rbn-jncards" data-tab="home"
-            data-kinds="notes" data-fold-ic="pin">
-            <span class="rbn-row">
-              <button class="dbtn rbn-sm" id="jn-c-pin" type="button"
-                title="Pin this note to the top"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 1.9h4l-.6 4.2 2.4 2.3H4.2l2.4-2.3Z"/><path d="M8 8.4v5.7"/></svg> Pin</button>
-              <button class="dbtn rbn-sm" id="jn-c-lab" type="button"
-                aria-haspopup="true" title="The labels of this note"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.4h6.1l4.9 4.6-4.9 4.6H2.4Z"/><circle cx="5.3" cy="6.3" r=".8"/></svg> Labels &#9662;</button>
-              <!-- the note's date, and then its reminder -->
-              <button class="dbtn rbn-sm" id="jn-c-due" type="button"
-                aria-haspopup="true" title="A date for this note, and a
- reminder then"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3.2" width="12" height="10.6" rx="1.2"/><path d="M2 6.6h12M5.2 1.8v2.6M10.8 1.8v2.6"/><path d="M4.6 9h1.2M7.4 9h1.2M10.2 9h1.2M4.6 11.4h1.2M7.4 11.4h1.2"/></svg> Date &#9662;</button>
-              <button class="dbtn rbn-sm" id="jn-c-type" type="button"
-                aria-haspopup="true" title="The type of this note"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 3.6h10.8L9.4 8.2v4.3l-2.8-1.6V8.2Z"/></svg> Type &#9662;</button>
-            </span>
-            <span class="rbn-lab" id="jn-cards-lab">This note</span>
           </span>
           <span class="rbn-grp rbn-jnfilt" data-tab="home"
             data-kinds="notes" data-fold-ic="find">
@@ -10338,6 +10521,34 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
             title="Close"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg></button></div>
         <div class="selpane-list" id="compane-body"></div>
       </aside>
+      <!-- Proofread: what a logbook's own words were found to hold, by
+           kind, each row going to its words; filled by lbProofDraw
+           (57q3-logbook-proof.js). -->
+      <aside class="selpane proofpane" id="proofpane" hidden
+        aria-label="Proofread">
+        <div class="selpane-h"><span>Proofread</span>
+          <button class="dbtn dc-icon" id="proofpane-close" aria-label="Close"
+            title="Close"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg></button></div>
+        <div class="proof-bar">
+          <span class="sh-drop" id="proof-kinds-wrap">
+            <button class="dbtn rbn-sm" id="proof-kinds" type="button"
+              aria-haspopup="true" aria-expanded="false"
+              title="Which kinds of thing Proofread looks for"
+              ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.4 4.2h7.2"/><path d="M6.4 8h7.2"/><path d="M6.4 11.8h7.2"/><path d="m2.2 4.2.9.9 1.6-1.7"/><path d="m2.2 8 .9.9L4.7 7.2"/></svg> Checks &#9662;</button>
+            <div class="dc-menu lb-menu" id="proof-kinds-menu" hidden></div>
+          </span>
+        </div>
+        <div class="selpane-list" id="proofpane-body"></div>
+      </aside>
+      <!-- The Values pane: a logbook's named values, each written once and
+           read wherever it is put; filled by valDraw (41c-values.js). -->
+      <aside class="selpane valpane" id="valpane" hidden
+        aria-label="Values">
+        <div class="selpane-h"><span>Values</span>
+          <button class="dbtn dc-icon" id="valpane-close" aria-label="Close"
+            title="Close"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg></button></div>
+        <div class="selpane-list" id="valpane-body"></div>
+      </aside>
       <!-- The scripts pane: the presentation's .py, .js and .R files. A
            list with Run at start, the selected file's editor (full screen
            on request) and its last run's output. Files dropped on it are
@@ -10519,8 +10730,16 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
           ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 4.2h10.8M2.6 8h10.8M2.6 11.8h10.8"/></svg> <span class="sht-more-t">more</span></button>
         <button class="dbtn sht-btn" id="sht-add" type="button"
           aria-haspopup="true" aria-expanded="false"
-          title="Add a presentation or a section"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> Add</button>
+          title="A new presentation, logbook, starboard or notes page beside
+ this one, or one already made"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> Add</button>
         <span class="deck-spring"></span>
+        <!-- a logbook's word count, in sight on every tab (57h6) -->
+        <button class="dbtn sht-btn sht-words" id="sht-words" type="button"
+          hidden aria-haspopup="true" aria-expanded="false"
+          title="The words counted. Press for each heading's words, what
+ the count leaves out, and the word limit"
+          ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.4 2.4h6l3.2 3.2v8a.8.8 0 0 1-.8.8H3.4a.8.8 0 0 1-.8-.8V3.2a.8.8 0 0 1 .8-.8Z"/><path d="M9.2 2.4v3.4h3.4"/><path d="M5.4 9h5.2M5.4 11.4h3.4"/></svg> <span class="lb-count-t"
+            id="sht-words-t">0 words</span></button>
         <!-- the live zoom bar moves here while sheets are shown -->
         <span class="sht-zoom" id="sht-zoom"></span>
       </div>
@@ -11482,31 +11701,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
     </div>
   </div>
 </div>
-<!-- Start from a template. New presentation asks what kind of talk this
-     is: a blank deck or one of four starting decks whose slides are
-     already in the order that kind of talk runs. Each card is drawn from
-     the deck it makes. A small dialog over the window. -->
-<div class="aa-dlg" id="nt-dlg" hidden role="dialog"
-  aria-labelledby="nt-title">
-  <div class="aa-box nt-box">
-    <div class="aa-head">
-      <span class="eq-t" id="nt-title">New presentation</span>
-      <button type="button" class="jv-q" aria-expanded="false"
-          aria-label="Help: New presentation"
-          data-q="Start blank, or from a template laid out the way that kind of talk runs.&#10;&#10;The faint words on a template are prompts. They never show when you present or export, and they go as soon as you type.">?</button>
-      <span class="deck-spring"></span>
-      <button class="dbtn dc-icon" id="nt-close" aria-label="Cancel"
-        title="Cancel (Esc)"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg></button>
-    </div>
-    <div class="nt-grid" id="nt-grid" role="list"></div>
-    <div class="aa-foot">
-      <span class="deck-spring"></span>
-      <button class="dbtn" id="nt-cancel">Cancel</button>
-      <button class="dbtn primary" id="nt-blank"
-        title="An empty presentation (Enter)">Blank</button>
-    </div>
-  </div>
-</div>
 <!-- A diagram from steps typed one to a line. The kinds are tiles drawn
      by the layout itself, with the text and a preview that is the layout
      Insert places. -->
@@ -11671,6 +11865,10 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
       Match case</label>
     <label class="find-ck"><input type="checkbox" id="find-word">
       Whole word</label>
+    <label class="find-ck" title="The words to find are a pattern: colou?r
+ finds color and colour, [0-9]+ a number. In Replace with, $1 is what the
+ first brackets found"><input type="checkbox" id="find-regex">
+      Pattern</label>
   </div>
   <!-- which slides it looks in and changes -->
   <div class="find-opts find-where" data-fmode="text">
@@ -11735,12 +11933,12 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   </div>
 </div>
 
-<script type="application/json" id="app-data">{"mode": "web", "token": "", "root": "", "project": {"presentations": [], "rev": 0, "recent": []}, "web": {"demos": 1, "pre": {"example_climate_analysis.ipynb": {"shell": "example_climate_analysis.shell.f40c9f98c1cf3fca.html", "stem": "example_climate_analysis", "math": 1, "decks": ["Junoview showcase", "Showcase part: what the notebook found", "Overview", "Runnable code", "Animation", "Typewriter and highlight", "Projects", "Logbooks", "Notes", "Starboards", "Layers", "Refreshing figures", "Style system guide", "Runnable code guide", "Linked pictures guide", "Linked text guide"]}}}}</script>
+<script type="application/json" id="app-data">{"mode": "web", "token": "", "root": "", "project": {"presentations": [], "rev": 0, "recent": []}, "web": {"demos": 1, "pre": {"example_climate_analysis.ipynb": {"shell": "example_climate_analysis.shell.97e5524aa02d0e7b.html", "stem": "example_climate_analysis", "math": 1, "decks": ["Junoview showcase", "Showcase part: what the notebook found", "Overview", "Runnable code", "Animation", "Typewriter and highlight", "Projects", "Logbooks", "Notes", "Starboards", "Layers", "Refreshing figures", "Style system guide", "Runnable code guide", "Linked pictures guide", "Linked text guide"]}}}}</script>
 <!-- window.SemIcons — the branding.py icon table for DOM built at
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
-<script src="icons.8131aea389b11bd4.js"></script>
-<script src="app.f2eb9b98263714f6.js"></script>
+<script src="icons.b287b145cc512326.js"></script>
+<script src="app.c5e4d6d26a8db20c.js"></script>
 <script src="pptx.cbb4194f5515f591.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -11891,6 +12089,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   open(0,true);
 })();
 </script>
-<script src="deck.59ca72192fb3f28e.js"></script>
+<script src="deck.5eb268659355ef63.js"></script>
 </body>
 </html>

@@ -7139,6 +7139,7 @@
     'imgpane','mediapane','chartpane','tablepane','citepane',
     'stdpane','tidypane','flippane','provpane','objhist',
     'cwpane',
+    'proofpane','valpane',
     'reviewpane','a11ypane','compane','scrpane','jnpane'];
   var PANE_BTN={selpane:'#objects-btn',animpane:'#vw-anim',
     imgpane:'#hm-images',citepane:'#dsg-cites',
@@ -7146,6 +7147,8 @@
     compane:'#comments-btn',
     scrpane:'#cb-scripts',
     cwpane:'#cb-walk',
+    proofpane:'#lb-proof',
+    valpane:'#lb-vals',
     jnpane:'#et-notes'};
   function paneSyncBtns(){
     Object.keys(PANE_BTN).forEach(function(p){
@@ -7184,6 +7187,25 @@
     tab.hidden=!on;
     if(tab.parentElement.classList.contains('pane-tab-wrap'))
       tab.parentElement.hidden=!on;
+    homeShowSync();
+  }
+  /* Layers and Speaker notes each have a tab down the edge of the slide.
+     Home's two tiles for them are there only where that tab is not on
+     screen (the side tabs put away, the one tab hidden, or a kind of file
+     with no side tabs), so neither is on screen twice. View has both
+     either way. */
+  function homeShowSync(){
+    var host=$('#pane-tabs'),
+      off=deckEl.classList.contains('no-pane-tabs')
+        ||(!!host&&getComputedStyle(host).display==='none');
+    [['#hm-layers','selpane'],['#hm-notes','notespane']].forEach(function(p){
+      var b=$(p[0]),
+        tab=deckEl.querySelector('.pane-tab[data-pane="'+p[1]+'"]');
+      if(!b) return;
+      var edge=!!tab&&!off&&!tab.hidden;
+      if(b.hidden!==edge) b.hidden=edge;
+    });
+    if(typeof syncRibbonGroups==='function') syncRibbonGroups();
   }
   function paneHide(id){
     var el=$('#'+id);
@@ -8280,6 +8302,7 @@
       deckEl.classList.toggle('no-pane-tabs',!on);
       if(vt) vt.setAttribute('aria-pressed',String(on));
       if(save) lsSet('jv-pane-tabs',on?'':'0');
+      homeShowSync();
     }
     tabsSet(lsGet('jv-pane-tabs')!=='0',false);
     if(vt) vt.addEventListener('click',function(){
@@ -10198,6 +10221,15 @@
     if(lln) out.lbln=lln;
     var lang=typeof lbLangOk==='function'?lbLangOk(p.lblang):'';
     if(lang) out.lblang=lang;
+    /* what Proofread has been told to ignore */
+    var lok=typeof lbProofOkNorm==='function'?lbProofOkNorm(p.lbok):null;
+    if(lok) out.lbok=lok;
+    /* what its word count leaves out, and its word limit */
+    var lwc=typeof lbWcNorm==='function'?lbWcNorm(p.lbwc):null;
+    if(lwc) out.lbwc=lwc;
+    /* its named values */
+    var vls=typeof valNorm==='function'?valNorm(p.vals):null;
+    if(vls) out.vals=vls;
     /* the versions of a logbook's pages, by the group id their paragraphs
        carry */
     if(p.lbver&&typeof p.lbver==='object'&&!Array.isArray(p.lbver)){
@@ -10988,7 +11020,9 @@
       var m=presFactsMemo[name];
       if(!m||m.raw!==raw){
         var d=loadDraft(name);
-        m=presFactsMemo[name]={raw:raw,f:d?presFactsOf(d):null};
+        m=presFactsMemo[name]={raw:raw,f:d?presFactsOf(d):null,
+          /* (typeof: a test lifts presFacts without it) */
+          pic:(d&&typeof presPicOf==='function')?presPicOf(d):null};
       }
       if(m.f) return m.f;
     } else delete presFactsMemo[name];
@@ -10996,6 +11030,48 @@
     if(!s) return null;
     var f=presFactsOf(s);f.name=name;
     return f;
+  }
+  /* ---- A row's picture ----
+     A list draws a presentation's first slide small, in place of an icon:
+     among two dozen of them the right one is found by how it looks. It is
+     painted from what the list already holds, and the deck is never
+     opened for it: a draft's first slide is kept beside its facts (its
+     string is parsed once for those anyway), a saved deck's is read off
+     the saved list, uncopied. What a slide is painted with (the palette,
+     the styles, the page, the masters) comes with it; the other slides do
+     not. Only what has slides to show: not a logbook, a board, a notes
+     page, a project, a collection or a custom view, which all have a
+     kind. A picture too heavy to keep and decode for a thumbnail the size
+     of a word (PIC_SRC_MAX characters of it) is drawn as its box. */
+  var PIC_SRC_MAX=1500000;
+  function presPicOf(p){
+    if(!p||p.kind||!Array.isArray(p.slides)||!p.slides.length) return null;
+    var d={},s=p.slides[0];
+    Object.keys(p).forEach(function(k){if(k!=='slides') d[k]=p[k];});
+    function heavy(a){
+      return !!a&&typeof a.src==='string'&&a.src.length>PIC_SRC_MAX;}
+    if(s&&Array.isArray(s.annots)&&s.annots.some(heavy)){
+      var c={};
+      Object.keys(s).forEach(function(k){c[k]=s[k];});
+      c.annots=s.annots.map(function(a){
+        if(!heavy(a)) return a;
+        var b={};
+        Object.keys(a).forEach(function(k){if(k!=='src') b[k]=a[k];});
+        return b;
+      });
+      s=c;
+    }
+    d.slides=[s];
+    return d;
+  }
+  function presPic(name){
+    if(pres&&pres.name===name) return presPicOf(pres);
+    if(draftGet(name)){
+      presFacts(name);
+      var m=presFactsMemo[name];
+      if(m&&m.f) return m.pic||null;
+    }
+    return presPicOf(savedRawByName(name));
   }
   function presentationSummary(name){
     var p=presFacts(name);
@@ -11018,7 +11094,11 @@
       where:w.text,whereKind:w.kind,
       parts:p.parts||[],
       binder:p.kind==='binder',members:p.members||[],own:p.own||[],
-      at:Math.max(m.edited||0,m.saved||0,m.opened||0)};
+      /* when it was last touched (what a list is ordered by), and of that
+         when it was changed and when it was only opened (what its row
+         says) */
+      at:Math.max(m.edited||0,m.saved||0,m.opened||0),
+      edited:Math.max(m.edited||0,m.saved||0),opened:m.opened||0};
   }
   /* ---- Where each presentation lives, and when it was touched ----
      Each deck keeps a small record: its home (file / project / browser),
@@ -11031,10 +11111,12 @@
      the deck. */
   var DECK_META_KEY=PFX+'deck-meta';
   /* the line a row prints under a deck's name: how long it is, when it
-     was last touched, where it lives -- "12 slides, 2 h ago,
-     talk.junoview.html". Where it lives comes last: it is the longest, it
-     has commas of its own ("this browser, not yet in a file"), and it is
-     what a narrow row can lose the end of. */
+     was last changed, where it lives -- "12 slides, edited 2 h ago,
+     talk.junoview.html". When says what happened then: "edited", or, for
+     one never changed, "opened" (a bare "just now" on a file only looked
+     at read as work done on it). Where it lives comes last: it is the
+     longest, it has commas of its own ("this browser, not yet in a
+     file"), and it is what a narrow row can lose the end of. */
   function deckRowWords(p){
     if(!p) return '';
     var bits=[];
@@ -11048,7 +11130,11 @@
     /* and what is grouped with it */
     if(p.group&&p.group.length)
       bits.push('group of '+(p.group.length+1));
-    if(p.at&&typeof histWhen==='function') bits.push(histWhen(p.at));
+    if(typeof histWhen==='function'){
+      if(p.edited) bits.push('edited '+histWhen(p.edited));
+      else if(p.opened) bits.push('opened '+histWhen(p.opened));
+      else if(p.at) bits.push(histWhen(p.at));
+    }
     if(p.where) bits.push(p.where);
     return bits.join(', ');
   }
@@ -12133,6 +12219,10 @@
          no step, and Ctrl+Z after it would take back whatever was done
          before */
       lbhn:pres.lbhn||undefined,lbtrack:pres.lbtrack||undefined,
+      /* what Proofread ignores, so that Ignore can be undone */
+      lbok:(pres.lbok&&pres.lbok.length)?pres.lbok:undefined,
+      lbwc:pres.lbwc||undefined,
+      vals:(pres.vals&&pres.vals.length)?pres.vals:undefined,
       /* a notes page's notes are its content (undefined, and so left out,
          for every other kind: its snapshot is unchanged) */
       cards:(pres.kind==='notes'&&pres.cards)||undefined,
@@ -12464,6 +12554,9 @@
     ['flows','lbm','sbv','sbl','lbfn','lbver','lbpn','lbeo','lbhy','lblang',
      'lbln','lbhn','lbtrack'].forEach(function(k){
       if(d[k]) pres[k]=d[k]; else delete pres[k];});
+    if(d.lbok) pres.lbok=d.lbok; else delete pres.lbok;
+    if(d.lbwc) pres.lbwc=d.lbwc; else delete pres.lbwc;
+    if(d.vals) pres.vals=d.vals; else delete pres.vals;
     if(typeof lbReviewSync==='function') lbReviewSync();
     if(pres.kind==='notes'){
       pres.cards=d.cards||[];
@@ -23567,7 +23660,7 @@
      sanitizer passes them as it passes the level. */
   /* Also endnotes (enh the Notes heading, en a note), and the lists of
      figures (lofh, lof) and of tables (loth, lot) */
-  var PARA_ST=/^(title|subtitle|h1|h2|h3|quote|pre|toch|toc1|toc2|toc3|bibh|bib|enh|en|lofh|lof|loth|lot)$/;
+  var PARA_ST=/^(title|subtitle|h1|h2|h3|quote|pre|toch|toc1|toc2|toc3|bibh|bib|enh|en|lofh|lof|loth|lot|abbh|abb)$/;
   var PARA_AL=/^(l|c|r|j)$/;
   /* Spacing, as in Word's Line and Paragraph Spacing: `lh` is the line
      spacing as a multiple of single (1, 1.15, 1.5, 2, 2.5, 3; a single
@@ -23658,6 +23751,9 @@
     if((v=paraSh(e.getAttribute('data-sh')))) o['data-sh']=v;
     if((v=paraBd(e.getAttribute('data-bd')))) o['data-bd']=v;
     if((v=paraTc(e.getAttribute('data-cc')))) o['data-cc']=v;
+    /* a total of the numbers above it (57n7) */
+    if(typeof lbSumKind==='function'&&(v=lbSumKind(e.getAttribute('data-sum'))))
+      o['data-sum']=v;
     return o;
   }
   /* Which list a numbered paragraph belongs to (`ln`, shared by the
@@ -25573,6 +25669,39 @@
     var px=parseFloat(getComputedStyle(n).fontSize)||bx;
     return sizePt(a.size||2.6)*px/bx;
   }
+  /* The run the browser has just marked, as a span. It marks a span or a
+     font of its own, or, where the highlighted words are exactly a run
+     that is already there (bold words, a link), that run: which keeps what
+     it is, and is given a span inside it for what the words are given.
+     `prop`: the style the mark was made in. */
+  function txRunSpan(sp,prop){
+    if(sp.tagName==='SPAN') return sp;
+    var ns=document.createElement('span');
+    while(sp.firstChild) ns.appendChild(sp.firstChild);
+    if(sp.tagName==='FONT'){
+      if(sp.getAttribute('color')) ns.style.color=sp.getAttribute('color');
+      sp.parentNode.replaceChild(ns,sp);
+      return ns;
+    }
+    sp.style[prop]='';
+    if(!(sp.getAttribute('style')||'').trim()) sp.removeAttribute('style');
+    sp.appendChild(ns);
+    return ns;
+  }
+  /* The words highlighted again, over the runs just given a size or a
+     face: words moved into a span of their own are let go of by the
+     selection, and the bar beside them would go with it. `runs`: [the run
+     as the browser marked it, the span it now is]. */
+  function txRunsKeep(runs){
+    if(!runs.some(function(x){return x[0]!==x[1];})) return;
+    var l=runs.map(function(x){return x[1];}).filter(function(x){
+      return x.isConnected;});
+    if(!l.length) return;
+    var r=document.createRange(),z=l[l.length-1];
+    r.setStart(l[0],0);r.setEnd(z,z.childNodes.length);
+    var s=window.getSelection();
+    s.removeAllRanges();s.addRange(r);
+  }
   function sizeSelection(pt){
     if(lbTblEach(function(){sizeSelection(pt);})) return true;
     var el=activeTextEditable();
@@ -25584,17 +25713,14 @@
     try{document.execCommand('styleWithCSS',false,true);}catch(e){}
     try{document.execCommand('fontSize',false,'7');}catch(e){}
     var bx=parseFloat(getComputedStyle(el).fontSize)||16;
-    var want=bx*pt/boxPt;
-    [].slice.call(el.querySelectorAll('span,font')).forEach(function(sp){
+    var want=bx*pt/boxPt,runs=[];
+    [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
       var big=(sp.tagName==='FONT'&&sp.getAttribute('size')==='7')
-        ||/xxx-large/.test(sp.style.fontSize||'');
+        ||/xxx-large/.test((sp.style&&sp.style.fontSize)||'');
       if(!big) return;
-      if(sp.tagName==='FONT'){
-        var ns=document.createElement('span');
-        while(sp.firstChild) ns.appendChild(sp.firstChild);
-        if(sp.getAttribute('color')) ns.style.color=sp.getAttribute('color');
-        sp.parentNode.replaceChild(ns,sp);sp=ns;
-      }
+      var was=sp;
+      sp=txRunSpan(sp,'fontSize');
+      runs.push([was,sp]);
       sp.style.fontSize='';
       var par=parseFloat(getComputedStyle(sp.parentNode).fontSize)||bx;
       var em=Math.round(want/par*10000)/10000;
@@ -25608,6 +25734,7 @@
       }
       sp.style.fontSize=em+'em';
     });
+    txRunsKeep(runs);
     txCommitTo(el,a);
     return true;
   }
@@ -25626,16 +25753,14 @@
     histSettle();
     try{document.execCommand('styleWithCSS',false,true);}catch(e){}
     try{document.execCommand('fontName',false,'jvfontmark');}catch(e){}
-    [].slice.call(el.querySelectorAll('span,font')).forEach(function(sp){
+    var runs=[];
+    [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
       var mk=(sp.tagName==='FONT'&&sp.getAttribute('face')==='jvfontmark')
-        ||/jvfontmark/.test(sp.style.fontFamily||'');
+        ||/jvfontmark/.test((sp.style&&sp.style.fontFamily)||'');
       if(!mk) return;
-      if(sp.tagName==='FONT'){
-        var ns=document.createElement('span');
-        while(sp.firstChild) ns.appendChild(sp.firstChild);
-        if(sp.getAttribute('color')) ns.style.color=sp.getAttribute('color');
-        sp.parentNode.replaceChild(ns,sp);sp=ns;
-      }
+      var was=sp;
+      sp=txRunSpan(sp,'fontFamily');
+      runs.push([was,sp]);
       sp.style.fontFamily='';
       [].slice.call(sp.querySelectorAll('[data-font]')).forEach(function(d){
         d.removeAttribute('data-font');d.style.fontFamily='';});
@@ -25649,6 +25774,7 @@
       }
       sp.setAttribute('data-font',id);sp.style.fontFamily=fontCss(id);
     });
+    txRunsKeep(runs);
     txCommitTo(el,a);
     return true;
   }
@@ -26548,6 +26674,29 @@
       if(!p4||p4.hasAttribute('data-list')) return;
       var r4=document.createRange();
       try{r4.setStart(p4,0);r4.setEnd(tn,off4);}catch(err){return;}
+      /* In a logbook's text, Markdown's marks for a heading and a quotation
+         make them: "# " is Heading 1, "## " and "### " the two under it,
+         "> " a quotation. As with a list, the marks are deleted through the
+         browser, so the first Ctrl+Z puts back what was typed. */
+      var h4=el.classList.contains('lb-tx')&&!p4.getAttribute('data-st')
+        ?/^(#{1,3}|>)[ \xa0]$/.exec(r4.toString()):null;
+      if(h4&&off4>=h4[0].length){
+        var st4=h4[1]==='>'?'quote':'h'+h4[1].length;
+        edOp(el,function(){
+          var s7=window.getSelection(),
+              p7=s7.rangeCount?paraAt(el,s7.focusNode,s7.focusOffset):null;
+          if(!p7) return;
+          var at7=paraAttrs(p7);at7.st=st4;paraAttrsSet(p7,at7);
+        },function(){
+          var r7=document.createRange();
+          r7.setStart(tn,off4-h4[0].length);r7.setEnd(tn,off4);
+          sel4.removeAllRanges();sel4.addRange(r7);
+          document.execCommand('delete',false,null);
+        });
+        paraDecorate(el);
+        commitNow(true);
+        return;
+      }
       var m4=/^([-*\u2022]|1[.)])[ \u00a0]$/.exec(r4.toString());
       /* the whole marker in the words the caret is in */
       if(!m4||off4<m4[0].length) return;
@@ -26942,8 +27091,16 @@
           p.h=refLinesNew(p.h,refHeld);
         /* nor does a copy take a bookmark along */
         p.h=lbBmStrip(p.h,el.classList.contains('lb-tx'));});
+      /* the lines of a page of a PDF are its paragraphs again (22b) */
+      var pj=null,raw=ps;
+      if(!mine&&ps.length>2&&typeof pdfJoin==='function'&&!looksLikeCode(txt)
+         &&ps.every(function(q){
+           return !q.list&&!q.lvl&&!q.st&&!q.tbl&&q.h.indexOf('<')<0;}))
+        pj=pdfJoin(ps.map(function(q){return paraPlain(q.h);}).join('\n'));
+      if(pj) ps=pj.paras.map(function(l){return paraNew({},esc(l));});
       e.preventDefault();e.stopPropagation();
       paraPaste(el,ps);
+      if(pj) pdfJoinTell(el,pj,raw);
       return true;
     }
     el.addEventListener('paste',function(e){
@@ -28162,6 +28319,17 @@
     finally{layer._hPass=was;}
     /* what applyZoom asks before re-rendering */
     if(typeof zoomStampMark==='function') zoomStampMark(layer,s);
+    /* a slide with nothing on it says how to begin, where it is being
+       edited (deck.css .an-bare: the stage's layer alone draws it) */
+    layer.classList.toggle('an-bare',mode==='edit'&&slideBare(s));
+  }
+  /* Nothing of its own on it and nothing a master puts there: a slide of a
+     presentation or a poster. (A title slide has its title, a logbook's
+     page its text, and a board, a notes page and a custom view are never
+     an empty slide.) */
+  function slideBare(s){
+    return !!s&&!pres.kind&&s.layout!=='title'&&!s.mast
+      &&!(s.annots||[]).length&&!(s.panes||[]).length;
   }
   function paintAnnots(layer,s,incremental){
     /* the one funnel every slide render passes through, which makes it the
@@ -31575,6 +31743,111 @@
       toast(on?'AutoCorrect on':'AutoCorrect off');
     });
   }
+/* 22b-paste-pdf.js: words pasted from a PDF, their lines joined into
+   paragraphs. Part of the deck editor's single IIFE (see 00-page.js); it
+   does not parse on its own. */
+  /* ---- Lines from a PDF ----
+     Words copied from a PDF arrive with a line break at the end of every
+     line of the page: a paragraph copied out of a paper is pasted as a
+     dozen short paragraphs, the word at each line's end split in two by
+     its hyphen. A paste that looks like the lines of a page is joined
+     back into its paragraphs before it goes in, and a toast says so, with
+     a button that pastes the lines as they came.
+     What looks like a page: three lines or more, most of them long, most
+     of them running on into the next (the next begins in lower case, or
+     the line ends without a full stop). A list, an address, a poem and
+     code do not look like that and are pasted as they always were.
+     Joining: a blank line, a bullet or a number begins a paragraph, and so
+     does the line after a short one that ends its sentence. A word broken
+     at a line's end is put back together, unless the same paste writes it
+     with its hyphen somewhere else (well-known stays well-known). The
+     letters a PDF glues into one are parted again. */
+  var PDF_GLUED=[['ﬀ','ff'],['ﬁ','fi'],['ﬂ','fl'],
+    ['ﬃ','ffi'],['ﬄ','ffl']];
+  var PDF_BULLET=/^(?:[-*•–·▪◦‣]|\(?[0-9]{1,3}[.)]|\(?[A-Za-z][.)])\s+/;
+  var PDF_ENDS=/[.!?]["'”’)\]]*$/;
+  /* a line of code: it ends in a semicolon or a brace, begins with a word
+     of a language, compares or assigns, is a comment, or is a call */
+  var PDF_CODE=new RegExp('[;\\x7b\\x7d]\\s*$|^\\s*(?:var|let|const|def|for|'
+    +'if|while|return|import|from|function|class|print)\\b.*[(=:]|[=!<>]=|=>'
+    +'|^\\s*(?:#|//)\\s|\\w\\(.*\\)\\s*$');
+  /* {paras, lines}: the paragraphs the lines of `txt` make and how many
+     lines there were, or null when they are not the lines of a page */
+  function pdfJoin(txt){
+    /* a soft hyphen at a line's end is where the page broke a word */
+    var t=String(txt||'').replace(/\r\n?/g,'\n')
+      .replace(/\xad[ \t]*\n[ \t]*/g,'').replace(/\xad/g,'');
+    PDF_GLUED.forEach(function(g){t=t.split(g[0]).join(g[1]);});
+    var lines=t.split('\n').map(function(l){return l.replace(/\s+$/,'');});
+    var body=lines.filter(function(l){return l.trim();});
+    if(body.length<3) return null;
+    /* the measure: how long a full line of this page is */
+    var lens=body.map(function(l){return l.trim().length;})
+      .sort(function(a,b){return a-b;});
+    var full=lens[Math.floor(lens.length*0.8)];
+    if(full<40) return null;
+    var pairs=0,run=0,i;
+    for(i=0;i<lines.length-1;i++){
+      var a=lines[i].trim(),b=lines[i+1].trim();
+      if(!a||!b) continue;
+      pairs++;
+      if(a.length>=full*0.7&&!PDF_BULLET.test(b)
+         &&(/^[a-zà-ÿ]/.test(b)||!PDF_ENDS.test(a))) run++;
+    }
+    if(run<2||run<pairs*0.5) return null;
+    /* lines of code are long and run on too, but are no page */
+    var code=body.filter(function(l){return PDF_CODE.test(l);}).length;
+    if(code>=body.length*0.3) return null;
+    /* the words this paste writes with a hyphen inside a line */
+    var hyphened={};
+    (t.match(/[A-Za-zÀ-ÿ]+-[A-Za-zÀ-ÿ]+/g)||[]).forEach(function(w){
+      hyphened[w.toLowerCase()]=1;});
+    var out=[],cur='',ended=false;
+    function flush(){
+      cur=cur.replace(/[ \t\xa0]{2,}/g,' ').trim();
+      if(cur) out.push(cur);
+      cur='';
+    }
+    lines.forEach(function(raw){
+      var l=raw.trim();
+      if(!l){flush();ended=false;return;}
+      if(cur&&(PDF_BULLET.test(l)||ended)) flush();
+      var cut=/([A-Za-zÀ-ÿ]+)-$/.exec(cur),first=/^[a-zà-ÿ]+/.exec(l);
+      if(!cur) cur=l;
+      else if(cut&&first&&!hyphened[(cut[1]+'-'+first[0]).toLowerCase()])
+        cur=cur.slice(0,-1)+l;
+      else if(cut&&first) cur+=l;
+      else cur+=' '+l;
+      /* a short line that ends its sentence ends its paragraph */
+      ended=PDF_ENDS.test(l)&&l.length<full*0.7;
+    });
+    flush();
+    if(out.length>=body.length) return null;
+    return {paras:out,lines:body.length};
+  }
+  /* said once the joined paragraphs are in, with the way back: the same
+     paste undone and made again line by line, while it is still the last
+     thing done to the words */
+  function pdfJoinTell(el,pj,raw){
+    var j=el.__jvJ,top=j&&j.st.length?j.st[j.st.length-1]:null,
+      n=pj.paras.length;
+    toastUndo('Pasted as '+n+(n===1?' paragraph':' paragraphs')+': the '
+      +pj.lines+' lines of the page were joined','Keep the '+pj.lines
+      +' lines',function(){
+        var now=el.__jvJ;
+        if(!el.isContentEditable||!now||!top
+           ||now.st[now.st.length-1]!==top){
+          toast('The words have changed since they were pasted',4000);
+          return;
+        }
+        edHistory(el,true);
+        paraPaste(el,raw);
+        if(el.__jvSoon) el.__jvSoon();
+      },12000);
+    /* the press keeps the caret in the words */
+    var b=$('#deck-toast .toast-act');
+    if(b) b.addEventListener('mousedown',function(e){e.preventDefault();});
+  }
   /* ================================================================
      23-citations.js: citations and a bibliography
 
@@ -34955,11 +35228,12 @@
       /* a pressed Match stays on screen with nothing selected, since slides
          may change before the object to match is clicked */
       if(typeof matchBtnSync==='function') matchBtnSync();
-      /* Link is also a canvas picker. With no selection it remains visible
-         so the first and second objects can be chosen afterwards. */
+      /* the row's Align buttons are for what is selected: none now */
+      if(typeof alignRowSync==='function') alignRowSync(0);
+      /* Link is also a canvas picker: while a pick is under way it stays,
+         pressed, with nothing selected (42 lnkPickSync) */
       if(typeof lnkPickSync==='function') lnkPickSync();
-      /* the format host is contextual except for Link, which is useful
-         before a selection exists */
+      /* (the format host holds Link, so it is not hidden with the rest) */
       bar.hidden=false;
       /* a window that was open was about the selection that has just gone;
          an empty window standing open would be wrong */
@@ -35370,8 +35644,9 @@
     var fgl=$('.rbn-fontgrp>.rbn-lab',$('#edit-tools')||deckEl);
     if(fgl) fgl.textContent=(isText||isTbl||noteCell)?'Font':'Colour';
     if(tcb) tcb.title=(isText||kind==='cell')
-      ?'Every colour for the words \u2014 and this deck\u2019s own colours, '
-        +'which every box wearing one follows'
+      ?'Every colour for the words \u2014 and this '
+        +(isLogbook()?'logbook':'deck')+'\u2019s own colours, which '
+        +(isLogbook()?'everything':'every box')+' wearing one follows'
       :isIcon?'Every colour for this icon’s lines'
       :kind==='rect'?'Every colour for this shape\u2019s outline'
       :(kind==='arrow'||kind==='draw')?'Every colour for this line'
@@ -40489,7 +40764,7 @@
   function colorLabel(str){
     var k=tokRef(str),sh=tokShadeOf(str);
     return k?((TOKEN_LABELS[k]||k)+(sh?', '+tokShadeSay(sh):'')
-      +' \u2014 this deck\u2019s colour'):String(str);
+      +' \u2014 this '+(isLogbook()?'logbook':'deck')+'\u2019s colour'):String(str);
   }
   function applyTextColor(c){
     pushRecentColor(c);
@@ -41101,7 +41376,9 @@
     function modesFor(a){
       if(target==='fill'&&a&&a.k==='code')
         return [['fill','Background'],['border','Border']];
-      if(target==='text'&&a&&a.k==='text')
+      /* (and words of an editor's own, a note's: no box of the slide is
+         selected for them) */
+      if(target==='text'&&((a&&a.k==='text')||txOwnA(activeTextEditable())))
         return [['text','Text'],['highlight','Highlight']];
       /* a tab of its own, so that Fill is no taller */
       if(target==='fill'&&a&&(a.k==='text'||a.k==='rect'))
@@ -41320,18 +41597,25 @@
      steps of 1 from 5 to 50, 0.5 from 2 to 5, 0.2 below 2, and 2 above
      50. A size typed between two steps goes to the nearer step, and a
      boundary takes the step on the side being moved to: 5 goes up to 6
-     and down to 4.5. Sizes are read to a tenth first, or a size stored a
-     rounding under 12 would go up to 12 and a press would change
+     and down to 4.5. Sizes are read as the size box shows them first
+     (ptShow), or a size stored a rounding under 12, or 37.8 shown as 38,
+     would go up to the size already on show and a press would change
      nothing. */
   function ptStep(pt,dir){
-    var at=Math.round(pt*10)/10;
+    var at=ptShow(pt);
     var s=dir>0?(at<2?0.2:at<5?0.5:at<50?1:2)
       :(at<=2?0.2:at<=5?0.5:at<=50?1:2);
     var n=dir>0?Math.floor(at/s+1e-6)+1:Math.ceil(at/s-1e-6)-1;
     return Math.round(Math.max(0.2,n*s)*10)/10;
   }
-  /* what a size box shows: to a tenth, as the steps are */
-  function ptShow(pt){return Math.round(pt*10)/10;}
+  /* What a size box shows: whole and half points, as sizes are given, and
+     tenths under 5 pt, where the steps are. A size is kept as a share of
+     the page's height, which is rarely either: a theme's 7% of a slide is
+     37.8 pt, and reads 38. */
+  function ptShow(pt){
+    var t=Math.round(pt*10)/10;
+    return t<5?t:Math.round(pt*2)/2;
+  }
   function ptLabel(pt){return String(pt).replace(/\.?0+$/,'')+' pt';}
   function weightIcon(pt){
     var s=svgBox('ln-prev','0 0 110 16',110,16);
@@ -46829,10 +47113,10 @@
      4. Two rows, each run named. The letters and the size are on the first
         row, Text colour and Highlight on the second, each with its name in
         front.
-     5. It appears for a highlighted run in a box being typed in, and for
-        nothing else: not a caret alone, a table cell or the notes, and not
-        a text box that is merely selected, where it would sit over the
-        slide. It stays until the words are no longer selected (a press on
+     5. It appears for a highlighted run in words being typed in -- a text
+        box's, a logbook's, a note's -- and for nothing else: not a caret
+        alone, a table cell or the speaker notes, and not a text box that
+        is merely selected, where it would sit over the slide. It stays until the words are no longer selected (a press on
         it and a scroll leave it there). Escape, typing, or a click
         elsewhere put it away.
      6. It keeps the selection. Every control swallows its mousedown, as
@@ -46852,6 +47136,8 @@
       +'(Ctrl+Space)','mini-clear']
   ];
   var miniEl=null,miniPend=false;
+  /* the words the bar is over are an editor's own (a note's) */
+  var miniOwn=false;
   function miniLab(host,txt){
     var l=document.createElement('span');
     l.className='mini-lab';l.textContent=txt;host.appendChild(l);
@@ -46908,13 +47194,10 @@
        offsets and put back when Enter is pressed: the box is opened again,
        the same words highlighted, then sized. */
     var keep=null;
+    /* (a second press in the box, to select its number, finds the words
+       already let go: the run kept at the first press stands) */
     inp.addEventListener('mousedown',function(){
-      var el=activeTextEditable(),sel=window.getSelection();
-      var it=el&&el.closest?el.closest('.an-item[data-idx]'):null;
-      keep=(el&&it&&sel&&sel.rangeCount)
-        ?{idx:it.getAttribute('data-idx'),o:runOffsets(el,sel.getRangeAt(0))}
-        :null;
-    });
+      var k=fontRunKeep();if(k) keep=k;});
     function typed(){
       var pt=parseFloat(inp.value);
       if(!(pt>0)) return;
@@ -46927,13 +47210,7 @@
         }
         return;
       }
-      var layer=stage.querySelector('.annot-layer');
-      var nt=layer&&layer.querySelector('.an-item[data-idx="'+keep.idx
-        +'"] .an-tx');
-      if(!nt) return;
-      if(nt._beginEdit) nt._beginEdit();
-      nt.focus();
-      if(!runRestore(nt,keep.o)) return;
+      if(!fontRunPut(keep)) return;
       if(sizeSelection(pt)) miniSize();
     }
     inp.addEventListener('keydown',function(e){
@@ -47143,24 +47420,38 @@
     sel.removeAllRanges();sel.addRange(r);
     return true;
   }
-  /* the highlighted words, kept across a press on a list (which takes the
-     focus and closes the box), and put back */
+  /* the highlighted words, kept across a press on a list or the size box
+     (which takes the focus and closes the box), and put back. A box of the
+     slide is found again by its place there; words of an editor's own (a
+     note's, 20 txOwnA) are that editor's, which stays on the page. */
   function fontRunKeep(){
     var el=activeTextEditable(),sel=window.getSelection();
-    var it=el&&el.closest?el.closest('.an-item[data-idx]'):null;
-    if(!el||!it||!sel||!sel.rangeCount||sel.isCollapsed) return null;
+    if(!el||!sel||!sel.rangeCount||sel.isCollapsed) return null;
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
-    return {idx:it.getAttribute('data-idx'),o:runOffsets(el,r)};
+    if(txOwnA(el)) return {el:el,o:runOffsets(el,r)};
+    var it=el.closest?el.closest('.an-item[data-idx]'):null;
+    return it?{idx:it.getAttribute('data-idx'),o:runOffsets(el,r)}:null;
   }
   function fontRunPut(k){
     if(!k) return false;
-    var layer=stage.querySelector('.annot-layer');
-    var nt=layer&&layer.querySelector('.an-item[data-idx="'+k.idx+'"] .an-tx');
-    if(!nt) return false;
-    if(nt._beginEdit) nt._beginEdit();
+    var nt=k.el;
+    if(!nt){
+      var layer=stage.querySelector('.annot-layer');
+      nt=layer&&layer.querySelector('.an-item[data-idx="'+k.idx+'"] .an-tx');
+    }
+    if(!nt||!nt.isConnected) return false;
+    /* (an editor of its own begins again as it takes the focus) */
+    if(nt._beginEdit&&!k.el) nt._beginEdit();
     nt.focus();
     return runRestore(nt,k.o);
+  }
+  /* what the highlighted words are seen through: the slide's stage, or,
+     for words of an editor's own, the part of the note that scrolls */
+  function miniView(){
+    var el=activeTextEditable();
+    var own=el&&txOwnA(el)&&el.closest?(el.closest('.jn-ed-in')||el):null;
+    return {own:!!own,box:(own||stage).getBoundingClientRect()};
   }
   /* the mini toolbar's typeface list, the ribbon's own faces */
   function miniFontSync(){
@@ -47226,6 +47517,10 @@
     if(!miniEl) return;
     miniFontSync();
     miniCsSync();
+    /* a note's words link to other notes, by [[ (59e): the deck's Link,
+       to a page or to a slide while presenting, is not theirs */
+    var lk=miniEl.querySelector('.mini-link');
+    if(lk) lk.hidden=miniOwn;
     $$('.mini-btn',miniEl).forEach(function(b){
       var real=$(b.dataset.for);
       b.disabled=!real||real.disabled;
@@ -47264,12 +47559,14 @@
     var cs=selRunWordStyle();
     $$('.mini-cs',miniEl).forEach(function(b){
       b.setAttribute('aria-pressed',String(b.dataset.cs===cs));});
-    /* a logbook's paragraph styles, the paragraph's pressed */
+    /* a logbook's paragraph styles, and a note's (whose words are typed as
+       a logbook's): the paragraph's pressed */
     var r4=miniEl.querySelector('.mini-lbrow');
-    var lb=typeof isLogbook==='function'&&isLogbook();
+    var jt=typeof jnTxEl==='function'?jnTxEl():null;
+    var lb=!!jt||(typeof isLogbook==='function'&&isLogbook());
     if(r4) r4.hidden=!lb;
     if(!lb) return;
-    var tx=lbEditor(),st=null;
+    var tx=jt||lbEditor(),st=null;
     if(tx){
       var ps=paraTouched(tx,true);
       if(ps.length){
@@ -47348,7 +47645,8 @@
     /* With all the text selected, words running past the view would put
        the bar over the tabs. It goes by the visible line nearest the end
        the selection was made towards (the end, for Select all). */
-    var view=stage.getBoundingClientRect();
+    var mv=miniView(),view=mv.box;
+    miniOwn=mv.own;
     if(rr.top<view.top||rr.bottom>view.bottom){
       var vis=[].slice.call(r.getClientRects()).filter(function(x){
         return x.width&&x.bottom>view.top&&x.top<view.bottom;});
@@ -47378,7 +47676,7 @@
       var bt=ln.top-bh-6;
       if(bt<floor) bt=ln.bottom+6;
       var bl=(atEnd?ln.right:ln.left)-bw/2;
-      var edge0=stage.getBoundingClientRect().left+4;
+      var edge0=mv.own?8:view.left+4;
       bl=Math.max(Math.max(8,edge0),Math.min(bl,window.innerWidth-bw-8));
       bt=Math.max(Math.max(8,floor),Math.min(bt,window.innerHeight-bh-8));
       bb.style.left=Math.round(bl)+'px';bb.style.top=Math.round(bt)+'px';
@@ -47396,7 +47694,7 @@
     var left=rr.left+rr.width/2-w/2;
     /* within the stage: over the thumbnails its left end would be under
        their resize handle, and a button there could not be pressed */
-    var edge=stage.getBoundingClientRect().left+4;
+    var edge=mv.own?8:view.left+4;
     left=Math.max(Math.max(8,edge),Math.min(left,window.innerWidth-w-8));
     /* never over the ribbon or the tabs above it */
     top=Math.max(Math.max(8,floor),Math.min(top,window.innerHeight-h-8));
@@ -47410,8 +47708,8 @@
   function miniBoot(){
     document.addEventListener('selectionchange',miniSoon);
     /* anything that moves the words out from under it: it follows them,
-       for as long as they are selected */
-    stage.addEventListener('scroll',miniSoon,true);
+       for as long as they are selected (the stage scrolling, or a note) */
+    deckEl.addEventListener('scroll',miniSoon,true);
     window.addEventListener('resize',miniSoon);
     /* (an open menu takes Escape first: the words are still selected) */
     document.addEventListener('keydown',function(e){
@@ -51544,6 +51842,8 @@
        order, so they share one funnel: every text box, note, caption and
        flip page already comes through here. */
     if(typeof citeSubst==='function') t=citeSubst(t);
+    /* and a named value as what it says */
+    if(typeof valSubst==='function') t=valSubst(t,!!html);
     /* and a reference (\ref, \autoref...) to anything numbered in the
        project, before the {fig} pass below: \ref{fig:ice} must never meet
        that regex ("[missing figure]") */
@@ -57302,6 +57602,7 @@
   function tokHas(s){
     s=String(s||'');
     return s.indexOf('\x7bfig')>=0||s.indexOf('[@')>=0
+      ||(typeof valHas==='function'&&valHas(s))
       ||/\\(cite[a-z]*|ref|eqref|autoref|cref|Cref|nameref|pageref|cpageref|Cpageref|label)\b/.test(s);
   }
 
@@ -58766,9 +59067,9 @@
       refHnSync();
       lbRerender();
     });
-    toast(pres.lbhn?'Headings are numbered 1, 1.1, 1.1.1 — a \\ref to '
-      +'one reads its number':'Headings are not numbered — a \\ref to one '
-      +'reads its words',6000);
+    toast(pres.lbhn?'Headings are numbered 1, 1.1, 1.1.1. A cross-reference '
+      +'to a heading shows its number':'Headings are not numbered. A '
+      +'cross-reference to a heading shows its words',6000);
   }
   /* A reference typed whole: its closing brace has just been typed in a
      logbook's text. It becomes an atom at once (one step of the box's undo)
@@ -58906,7 +59207,8 @@
     var dt=String((e&&e.data)||'');
     if(t==='insertText'&&dt&&dt.charCodeAt(dt.length-1)===125){
       refPopClose();
-      if(lb) refClosedLb(el,node,off);
+      /* a reference closed, or a named value's name */
+      if(lb&&!refClosedLb(el,node,off)) valClosedLb(el,node,off);
       return;
     }
     var q=refTokenAt(el,node,off);
@@ -59990,6 +60292,604 @@
     }
     document.addEventListener('selectionchange',eqnoSyncSoon);
   }
+/* 41c-values.js: named values, written once and read wherever they are
+   used. Part of the deck editor's single IIFE (see 00-page.js); it does
+   not parse on its own. */
+  /* ---- Named values ----
+     A number or a few words the file says in several places (a sample
+     size, a date, a site's name) is written once, under a name, and each
+     place holds the name between two pairs of braces. Wherever words are
+     drawn or written out the name reads as the value (figSubst is the
+     funnel, as for a citation), so changing the value changes every
+     place. `pres.vals` is the list, [{n, v}], in the order made.
+     In a logbook's column a value is an atom the caret steps over, its
+     name kept underneath, so the words saved, searched and copied hold the
+     name; a text box opens as its names and draws the values when it is
+     left. A name no value has is left as it is written, and a name inside
+     a formula is the formula's own.
+     References > Values is the pane, in a logbook and in a presentation:
+     a value to add (in a logbook the highlighted words become its first
+     place), each value with what it says, how many places hold it, Put
+     here, and Remove, which leaves the words behind. */
+  var VAL_NAME='[A-Za-z][A-Za-z0-9_.-]{0,31}';
+  var VAL_OPEN=String.fromCharCode(123,123),VAL_SHUT=String.fromCharCode(125,125);
+  var VAL_RE=new RegExp('[{][{]('+VAL_NAME+')[}][}]','g');
+  var VAL_MAX=200;     /* characters a value says */
+  var VAL_MOST=300;    /* values in a file */
+  /* the list as a file may hold it: each name a name and there once, each
+     value one line; null when there is none */
+  function valNorm(v){
+    if(!Array.isArray(v)) return null;
+    var out=[],seen={},nm=new RegExp('^'+VAL_NAME+'$');
+    v.forEach(function(x){
+      if(!x||typeof x.n!=='string'||!nm.test(x.n)||seen['$'+x.n]) return;
+      if(out.length>=VAL_MOST) return;
+      var say=valSay(x.v);
+      if(!say) return;
+      seen['$'+x.n]=1;
+      out.push({n:x.n,v:say});
+    });
+    return out.length?out:null;
+  }
+  /* what a value says, as it is kept: one line, no longer than VAL_MAX */
+  function valSay(v){
+    return String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,VAL_MAX);
+  }
+  /* what was typed for a name, as a name: a space is an underscore, and
+     letters, digits, _ . and - are kept, a letter first */
+  function valName(s){
+    s=String(s||'').trim().replace(/\s+/g,'_').replace(/[^A-Za-z0-9_.-]/g,'');
+    return s.replace(/^[^A-Za-z]+/,'').slice(0,32);
+  }
+  function valTok(name){return VAL_OPEN+name+VAL_SHUT;}
+  function valList(){
+    return (pres&&Array.isArray(pres.vals))?pres.vals:[];
+  }
+  function valGet(name){
+    var L=valList();
+    for(var i=0;i<L.length;i++) if(L[i].n===name) return L[i];
+    return null;
+  }
+  /* The substitution, on figSubst's funnel: every name in `t` that a
+     value has, as what the value says. `html`: `t` is markup, so the
+     words go in escaped. */
+  function valSubst(t,html){
+    t=String(t==null?'':t);
+    if(t.indexOf(VAL_OPEN)<0) return t;
+    var L=valList();
+    if(!L.length) return t;
+    var says={};
+    L.forEach(function(x){says['$'+x.n]=x.v;});
+    var rs=(t.indexOf('$')>=0||t.indexOf('\\')>=0)?refMathsRanges(t):[];
+    return t.replace(new RegExp(VAL_RE.source,'g'),function(all,n,off){
+      var v=says['$'+n];
+      if(v==null) return all;
+      if(rs.some(function(r){return off>=r[0]&&off<r[1];})) return all;
+      return html?v.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;').replace(/"/g,'&quot;'):v;
+    });
+  }
+  /* do these words hold a name a value could answer? (tokHas) */
+  function valHas(s){
+    return s.indexOf(VAL_OPEN)>=0&&valList().length>0;
+  }
+
+  /* ---- Every piece of words in the file ----
+     {get(), rep(start, length, words)}: a logbook's running text a
+     section at a time, a title page's lines, each page of each text box
+     and each cell of each table. A linked note's words are the note's. */
+  function valFields(){
+    var out=[],lb=isLogbook();
+    if(lb&&pres.flow){
+      lbSecList().forEach(function(r){
+        out.push({get:function(){return textPage(lbFlowOf(r.id),0).t;},
+          rep:function(st,ln,v){paraReplaceRange(lbFlowOf(r.id),0,st,ln,v);}});
+      });
+    }
+    function line(o,k){
+      out.push({get:function(){return String(o[k]||'');},
+        rep:function(st,ln,v){
+          var t=String(o[k]||'');o[k]=t.slice(0,st)+v+t.slice(st+ln);}});
+    }
+    (pres.slides||[]).forEach(function(s){
+      if(s.layout==='title'){line(s,'title');line(s,'sub');}
+      (s.annots||[]).forEach(function(a){
+        if(!a) return;
+        if(a.k==='table'){
+          tableNormalise(a);
+          a.rows.forEach(function(row){
+            row.forEach(function(_,c){line(row,c);});});
+          return;
+        }
+        if(a.k!=='text'||(a.flow&&lb)||(a.note&&a.note.id)) return;
+        textPages(a).forEach(function(_,n){
+          out.push({get:function(){return textPage(a,n).t;},
+            rep:function(st,ln,v){paraReplaceRange(a,n,st,ln,v);}});
+        });
+      });
+    });
+    return out;
+  }
+  /* where the names are in a piece of words: [[place, name]]. One inside
+     a formula is the formula's own, and no place. */
+  function valFind(t){
+    var out=[],m,re,rs;
+    if(t.indexOf(VAL_OPEN)<0) return out;
+    re=new RegExp(VAL_RE.source,'g');
+    rs=(t.indexOf('$')>=0||t.indexOf('\\')>=0)?refMathsRanges(t):[];
+    function inMaths(at){
+      return rs.some(function(r){return at>=r[0]&&at<r[1];});
+    }
+    while((m=re.exec(t))) if(!inMaths(m.index)) out.push([m.index,m[1]]);
+    return out;
+  }
+  /* where `words` are written in a piece of text as words of their own:
+     not part of a longer word or number (the 42 of 142 or of 42.5), nor
+     inside a formula or a name */
+  var VAL_WORDCH=new RegExp('[A-Za-z0-9'+String.fromCharCode(192)+'-'
+    +String.fromCharCode(591)+']');
+  function valWordsIn(t,words){
+    var out=[],at=t.indexOf(words),rs,toks=[],m,re,end,
+      d0=/^[0-9]/.test(words),d1=/[0-9]$/.test(words);
+    if(at<0||!words) return out;
+    rs=(t.indexOf('$')>=0||t.indexOf('\\')>=0)?refMathsRanges(t):[];
+    re=new RegExp(VAL_RE.source,'g');
+    while((m=re.exec(t))) toks.push([m.index,m.index+m[0].length]);
+    function inside(list,i){
+      return list.some(function(r){return i>=r[0]&&i<r[1];});
+    }
+    function runsOn(i,step,digit){
+      var c=t.charAt(i);
+      if(!c) return false;
+      if(VAL_WORDCH.test(c)) return true;
+      /* a decimal point or a thousands comma carries a number on */
+      return digit&&/[.,]/.test(c)&&/[0-9]/.test(t.charAt(i+step));
+    }
+    while(at>=0){
+      end=at+words.length;
+      if(!runsOn(at-1,-1,d0)&&!runsOn(end,1,d1)&&!inside(rs,at)
+         &&!inside(toks,at)) out.push(at);
+      at=t.indexOf(words,end);
+    }
+    return out;
+  }
+  /* how many places the words a value says are written as words */
+  function valElsewhere(words){
+    var k=0;
+    valFields().forEach(function(f){k+=valWordsIn(f.get(),words).length;});
+    return k;
+  }
+  /* how many places hold each name: {'$name': n} */
+  function valUses(){
+    var n={};
+    valFields().forEach(function(f){
+      valFind(f.get()).forEach(function(h){
+        n['$'+h[1]]=(n['$'+h[1]]||0)+1;});
+    });
+    return n;
+  }
+  /* one name's places become `words`, last first so each is still where
+     it was found; how many there were */
+  function valSwap(name,words){
+    var len=valTok(name).length,k=0;
+    valFields().forEach(function(f){
+      valFind(f.get()).filter(function(h){return h[1]===name;}).reverse()
+        .forEach(function(h){f.rep(h[0],len,words);k++;});
+    });
+    return k;
+  }
+
+  /* ---- A value in a logbook's column: an atom ---- */
+  function lbValAtom(raw){
+    var s=document.createElement('span');
+    s.className='lb-val mathjax_ignore';
+    s.setAttribute('contenteditable','false');
+    var r=document.createElement('span');r.className='lb-val-raw';
+    r.textContent=raw;
+    s.appendChild(r);
+    lbValLabel(s);
+    return s;
+  }
+  function lbValLabel(s){
+    var raw=(s.querySelector('.lb-val-raw')||s).textContent||'';
+    var m=new RegExp('^'+VAL_RE.source+'$').exec(raw),v=m?valGet(m[1]):null;
+    var show=v?v.v:raw;
+    var tip=v?('The value “'+v.n+'”. Change it in References, Values')
+      :'No value has this name';
+    if(s.getAttribute('data-show')!==show) s.setAttribute('data-show',show);
+    if(s.title!==tip) s.title=tip;
+    s.classList.toggle('is-miss',!v);
+  }
+  /* each name a value answers, drawn as what the value says; and what
+     the atoms already there say, again */
+  function lbValDecorate(tx){
+    if(!tx) return;
+    var L=valList();
+    if(L.length&&String(tx.textContent||'').indexOf(VAL_OPEN)>=0){
+      var known={};
+      L.forEach(function(x){known['$'+x.n]=1;});
+      var re=new RegExp(VAL_RE.source,'g'),
+        walk=document.createTreeWalker(tx,NodeFilter.SHOW_TEXT),hits=[],n;
+      while((n=walk.nextNode())){
+        var pe=n.parentNode;
+        if(pe&&pe.closest&&pe.closest('.lb-val,.lb-cite,.lb-ref,mjx-container'))
+          continue;
+        re.lastIndex=0;
+        if(re.test(n.nodeValue)) hits.push(n);
+      }
+      hits.forEach(function(tn){
+        var v=tn.nodeValue,frag=document.createDocumentFragment(),at=0,m,
+          before=refBeforeIn(tn),whole=before+v+refAfterIn(tn),any=false;
+        re.lastIndex=0;
+        while((m=re.exec(v))){
+          if(!known['$'+m[1]]) continue;
+          /* a name inside a formula is the formula's */
+          if(texInside(whole,before.length+m.index)) continue;
+          if(m.index>at)
+            frag.appendChild(document.createTextNode(v.slice(at,m.index)));
+          frag.appendChild(lbValAtom(m[0]));
+          at=m.index+m[0].length;any=true;
+        }
+        if(!any) return;
+        if(at<v.length) frag.appendChild(document.createTextNode(v.slice(at)));
+        tn.parentNode.replaceChild(frag,tn);
+      });
+    }
+    valRelabel(tx);
+  }
+  /* A name typed whole: its second closing brace has just been typed in a
+     logbook's text (refTyped). A name a value has becomes its atom at
+     once, one step of the column's undo; any other is left as typed. */
+  function valClosedLb(el,node,off){
+    if(!el||!node||node.nodeType!==3||!valList().length) return false;
+    var v=node.nodeValue.slice(0,off);
+    var m=new RegExp('(?:'+VAL_RE.source+')$').exec(v);
+    if(!m||!valGet(m[1])) return false;
+    /* not in a formula: an odd number of dollars before it */
+    var pre=(refBeforeIn(node)+v.slice(0,m.index)).replace(/\\\$/g,'');
+    if(((pre.match(/\$/g)||[]).length)%2===1) return false;
+    var sel=window.getSelection(),len=m[0].length;
+    edOp(el,function(){
+      var s2=window.getSelection(),rr=s2.getRangeAt(0),atom=lbValAtom(m[0]);
+      rr.insertNode(atom);
+      var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
+      s2.removeAllRanges();s2.addRange(r2);
+    },function(){
+      var r=document.createRange();r.setStart(node,off-len);r.setEnd(node,off);
+      sel.removeAllRanges();sel.addRange(r);
+      document.execCommand('delete',false,null);
+    });
+    if(el.__jvSoon) el.__jvSoon();
+    return true;
+  }
+  /* drawing, not typing: no step of the column's undo */
+  function valRelabel(tx){
+    tx=tx||(isLogbook()?lbTx():null);
+    if(!tx) return;
+    var atoms=tx.querySelectorAll('.lb-val');
+    if(!atoms.length) return;
+    refQuiet(tx,function(){[].forEach.call(atoms,lbValLabel);});
+  }
+
+  /* ---- The pane ---- */
+  function valPane(){return $('#valpane');}
+  function valOn(){var p=valPane();return !!p&&!p.hidden;}
+  /* where the caret or the highlighted words were in the running text
+     when the pane was last pressed: a field in the pane takes the focus */
+  var valAt=null;
+  /* the form's two fields, and what it filled the second with itself */
+  var valForm=null;
+  function valNote(){
+    if(!isLogbook()){
+      /* a text box on a slide: its highlighted words are offered as what
+         the value says. They are left as they are, because the box is
+         closed and drawn again the moment the pane takes the focus. */
+      var box=activeTextEditable(),bs=window.getSelection();
+      if(box&&bs&&bs.rangeCount&&box.contains(bs.anchorNode))
+        valAt={pres:pres,c:null,words:bs.isCollapsed?'':valSay(String(bs))};
+      return;
+    }
+    var c=lbCaretGet(),tx=lbTx(),s=window.getSelection();
+    if(!c||!tx||!s||!s.rangeCount) return;
+    var words='';
+    if(!s.isCollapsed&&c.a===c.b){
+      var r=s.getRangeAt(0),held=r.cloneContents();
+      /* highlighted words that are only words: no value, citation or
+         reference among them, and no formula */
+      if(!held.querySelector('[contenteditable="false"],mjx-container'))
+        words=valSay(String(s));
+    }
+    valAt={pres:pres,key:tx._lbKey,c:c,words:words};
+  }
+  /* the caret back where it was noted, in its section; the column */
+  function valBack(over){
+    var k=valAt;
+    if(!isLogbook()) return null;
+    if(!k||k.pres!==pres||!k.c){
+      var t0=lbEnsureEditor();
+      return t0||null;
+    }
+    if(k.key!==lbLiveKey()) lbEnterSection(k.key);
+    var tx=lbTx();
+    if(!tx) return null;
+    var c=k.c;
+    lbCaretPut(over?c:{a:c.b,ao:c.bo,b:c.b,bo:c.bo});
+    return tx;
+  }
+  /* PUT HERE: the value where the caret is; `over`, in place of the
+     highlighted words that were noted */
+  function valPut(name,over){
+    var tok=valTok(name),ae=activeTextEditable();
+    /* a text box being typed in holds the name, and draws the value when
+       it is left */
+    if(ae&&!ae.classList.contains('lb-tx')){
+      document.execCommand('insertText',false,tok);
+      return true;
+    }
+    if(!isLogbook()){
+      toast('Click where the value goes in a text box first, then Put here');
+      return false;
+    }
+    if(ae&&!over) valNote();
+    var tx=valBack(over);
+    if(!tx) return false;
+    var s=window.getSelection();
+    if(!s||!s.rangeCount) return false;
+    edOp(tx,function(){
+      var rr=s.getRangeAt(0);
+      if(over) rr.deleteContents(); else rr.collapse(false);
+      var atom=lbValAtom(tok);
+      rr.insertNode(atom);
+      var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
+      s.removeAllRanges();s.addRange(r2);
+    });
+    if(tx.__jvFlush) tx.__jvFlush();
+    markDirty();
+    valNote();
+    if(valAt) valAt.words='';
+    lbSettleSoon(0);
+    return true;
+  }
+  /* every page and every place drawn again with what the values say now */
+  function valRedraw(){
+    refIdxMemo=null;refOpenMemo=null;
+    if(isLogbook()) lbRerender(); else refresh();
+    valRelabel();
+    valDraw();
+  }
+  /* ADD: a value under a name; with `over`, the highlighted words become
+     its first place */
+  function valAdd(name,say,over){
+    var n=valName(name);
+    say=valSay(say);
+    if(!n){toast('A value needs a name: letters and numbers, a letter '
+      +'first, as n_ships');return false;}
+    if(valGet(n)){toast('“'+n+'” is a value already');return false;}
+    if(!say){toast('A value needs what it says: a number or a few words');
+      return false;}
+    if(valList().length>=VAL_MOST){
+      toast('A file holds '+VAL_MOST+' values at most');return false;}
+    flushTextEdits();
+    if(!Array.isArray(pres.vals)) pres.vals=[];
+    pres.vals.push({n:n,v:say});
+    if(!(over&&valPut(n,true))) markDirty();
+    valDraw();
+    /* the same words written elsewhere can be this value too */
+    flushTextEdits();
+    var more=say.length>1?valElsewhere(say):0;
+    if(more) toastUndo('“'+(say.length>40?say.slice(0,40)+'…':say)
+      +'” is written in '+more+(more===1?' other place':' other places'),
+      'Use the value there',
+      function(){valUseAll(n);},12000);
+    return true;
+  }
+  /* every place the words a value says are written becomes the value */
+  function valUseAll(name){
+    var v=valGet(name);
+    if(!v) return;
+    var lb=isLogbook(),c=lb?lbCaretGet():null,tx=lb?lbTx():null,
+      tok=valTok(name),k=0;
+    flushTextEdits();
+    if(tx&&document.activeElement===tx) tx.blur();
+    valFields().forEach(function(f){
+      valWordsIn(f.get(),v.v).reverse().forEach(function(at){
+        f.rep(at,v.v.length,tok);k++;});
+    });
+    if(!k) return;
+    markDirty();
+    refresh();
+    if(c) lbCaretPut(c);
+    valDraw();
+    toast(k+(k===1?' more place holds':' more places hold')+' “'+name
+      +'”. Ctrl+Z undoes it.');
+  }
+  /* what a value says, changed: every place follows. One step of Ctrl+Z,
+     among the column's own when a logbook's words are being written. */
+  function valSet(name,say){
+    var v=valGet(name);
+    say=valSay(say);
+    if(!v||!say||say===v.v){valDraw();return;}
+    flushTextEdits();
+    if(typeof histTyped==='function') histTyped();
+    var of=pres,was=v.v,tx=isLogbook()?lbTx():null;
+    function put(x){
+      var now=valGet(name);
+      if(now) now.v=x;
+    }
+    put(say);
+    markDirty();valRedraw();
+    if(tx&&tx.__jvJ) edSwitch(lbTx()||tx,function(back){
+      if(pres!==of) return;
+      put(back?was:say);
+      markDirty(true);valRedraw();
+    });
+  }
+  /* REMOVE: the value leaves the list and its places keep its words */
+  function valRemove(name){
+    var v=valGet(name);
+    if(!v) return;
+    /* the words change in the file, under the column being typed in: it
+       is left first, so that it is drawn again from them and not kept */
+    var lb=isLogbook(),c=lb?lbCaretGet():null,tx=lb?lbTx():null;
+    flushTextEdits();
+    if(tx&&document.activeElement===tx) tx.blur();
+    var k=valSwap(name,v.v);
+    pres.vals=valList().filter(function(x){return x.n!==name;});
+    if(!pres.vals.length) delete pres.vals;
+    markDirty();
+    refresh();
+    if(c) lbCaretPut(c);
+    valDraw();
+    toast('“'+name+'” is no longer a value'+(k?'. '+k
+      +(k===1?' place keeps':' places keep')+' the words':''));
+  }
+  function valEl(tag,cls,text){
+    var e=document.createElement(tag);
+    if(cls) e.className=cls;
+    if(text!=null) e.textContent=text;
+    return e;
+  }
+  /* a button of the pane: pressing it leaves the caret in the words */
+  function valBtn(cls,icon,words,tip,fn){
+    var b=valEl('button',cls);
+    b.type='button';
+    b.innerHTML=bic(icon)+' ';
+    b.appendChild(document.createTextNode(words));
+    b.title=tip;
+    b.addEventListener('mousedown',function(e){e.preventDefault();});
+    b.addEventListener('click',function(e){e.stopPropagation();fn();});
+    return b;
+  }
+  function valDraw(){
+    var body=$('#valpane-body');
+    if(!body||!valOn()) return;
+    var L=valList(),uses=valUses(),top=body.scrollTop,
+      held=(valAt&&valAt.pres===pres&&valAt.words)||'';
+    /* what is being typed in the form stays through a redraw; what the
+       form itself filled in follows the highlighted words */
+    var F=valForm,typed=(F&&F.v.value!==F.auto)?F.v.value:'';
+    body.innerHTML='';
+    var form=valEl('form','val-new');
+    form.setAttribute('autocomplete','off');
+    var fn=valEl('input','val-in val-new-n');
+    fn.type='text';fn.placeholder='Name, as n_ships';
+    fn.setAttribute('aria-label','The new value’s name');
+    fn.maxLength=32;fn.spellcheck=false;fn.value=F?F.n.value:'';
+    var fv=valEl('input','val-in val-new-v');
+    fv.type='text';fv.placeholder='What the value says, as 42';
+    fv.setAttribute('aria-label','What the new value says');
+    fv.maxLength=VAL_MAX;fv.value=typed||held;
+    valForm={n:fn,v:fv,auto:typed?null:held};
+    var over=!!held&&fv.value===held&&!!(valAt&&valAt.c);
+    var add=valEl('button','dbtn val-add');
+    add.type='submit';
+    add.innerHTML=bic('plus')+' ';
+    add.appendChild(document.createTextNode('Add value'));
+    add.title='Keeps the words under the name, to put wherever they are '
+      +'needed';
+    form.appendChild(fn);form.appendChild(fv);form.appendChild(add);
+    if(over) form.appendChild(valEl('div','cmt-empty val-note',
+      'The highlighted words become the first place of the value.'));
+    form.addEventListener('submit',function(e){
+      e.preventDefault();
+      var use=!!held&&valSay(fv.value)===held&&!!(valAt&&valAt.c);
+      if(valAdd(fn.value,fv.value,use)){valForm=null;valDraw();}
+    });
+    body.appendChild(form);
+    if(!L.length){
+      body.appendChild(valEl('div','cmt-empty','A number or a few words '
+        +'used in several places: write it once here, put it where it is '
+        +'needed, and change it in one place.'));
+    }
+    L.forEach(function(x){
+      var card=valEl('div','proof-card val-card');
+      card.dataset.val=x.n;
+      var n=uses['$'+x.n]||0,head=valEl('div','val-head');
+      head.appendChild(valEl('span','val-name',x.n));
+      head.appendChild(valEl('span','val-uses',
+        n?(n+(n===1?' place':' places')):'not used yet'));
+      card.appendChild(head);
+      var inp=valEl('input','val-in val-say');
+      inp.type='text';inp.value=x.v;inp.maxLength=VAL_MAX;
+      inp.setAttribute('aria-label','What '+x.n+' says');
+      inp.title='What the value says. Changing the words here changes '
+        +'every place';
+      inp.addEventListener('change',function(){valSet(x.n,inp.value);});
+      inp.addEventListener('keydown',function(e){
+        if(e.key==='Enter'){e.preventDefault();inp.blur();}
+        else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();
+          inp.value=x.v;inp.blur();}
+      });
+      card.appendChild(inp);
+      var acts=valEl('div','val-acts');
+      acts.appendChild(valBtn('dbtn cmt-act val-put','plus','Put here',
+        'Puts this value where the caret is in the text',
+        function(){valPut(x.n,false);valDraw();}));
+      acts.appendChild(valBtn('dbtn cmt-act val-rm','trash','Remove',
+        'Takes “'+x.n+'” off the list'+(n?('. The '
+          +(n===1?'place keeps':n+' places keep')+' the words'):''),
+        function(){valRemove(x.n);}));
+      card.appendChild(acts);
+      body.appendChild(card);
+    });
+    body.scrollTop=top;
+  }
+  /* the pane brought up to date a moment after the words change, unless a
+     field of the pane is being typed in: a redraw would take it away */
+  var valDrawT=0;
+  function valDrawSoon(ms){
+    clearTimeout(valDrawT);
+    if(!valOn()) return;
+    valDrawT=setTimeout(function(){
+      var p=valPane(),ae=document.activeElement;
+      if(p&&ae&&p.contains(ae)&&/^(INPUT|TEXTAREA)$/.test(ae.tagName)) return;
+      valDraw();
+    },ms==null?400:ms);
+  }
+  /* Another file is on screen (kindApply, every time one is shown): the
+     pane, its form and the noted place are the new file's. A starboard
+     and a notes page have no Values. */
+  var valFor=null;
+  function valKind(){
+    if(valFor===pres) return;
+    valFor=pres;
+    valAt=null;valForm=null;
+    if(!valOn()) return;
+    var k=presKind(pres);
+    if(k&&k!=='logbook') paneHide('valpane'); else valDrawSoon(0);
+  }
+  function valShow(on){
+    if(on){
+      if(!pres) return;
+      valNote();
+      flushTextEdits();
+      paneShow('valpane');
+      valDraw();
+    } else paneHide('valpane');
+  }
+  function valBoot(){
+    var b=$('#lb-vals'),pane=valPane(),x=$('#valpane-close');
+    if(!b||!pane) return;
+    b.addEventListener('mousedown',function(e){e.preventDefault();});
+    b.addEventListener('click',function(){valShow(pane.hidden);});
+    if(x) x.addEventListener('click',function(){valShow(false);});
+    pane.addEventListener('keydown',function(e){e.stopPropagation();});
+    /* a presentation's boxes say nothing as they change: the places are
+       counted again as the pointer comes to the pane */
+    pane.addEventListener('pointerenter',function(){
+      if(!isLogbook()) valDrawSoon(0);});
+    /* the place in the text, before a press in the pane takes the focus */
+    document.addEventListener('mousedown',function(e){
+      if(e.target.closest&&e.target.closest('#valpane')) valNote();
+    },true);
+    /* ...and as words are highlighted, which the form offers to name */
+    document.addEventListener('selectionchange',function(){
+      if(!valOn()||!isLogbook()||!lbEditor()) return;
+      var had=valAt?valAt.words:'';
+      valNote();
+      if((valAt?valAt.words:'')!==had) valDrawSoon(200);
+    });
+  }
 /* 42-links.js: links between objects, each an arrow with a type.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
@@ -60630,7 +61530,13 @@
     var b=$('#fmt-cmp-link'),w=$('#fmt-cmp-linkwrap'),
       c=$('#fmt-cmp-link-caret');
     if(!b) return;
-    [w,b,c].forEach(function(x){if(x&&x.hidden) x.hidden=false;});
+    /* With nothing selected Link is there only while a pick is under way
+       (pressed, and a press stops the pick): the Object tab is not kept in
+       the strip by a button waiting for a selection. */
+    var bare=!lnkPickArm&&!cmpSelIdxs().length,was=b.hidden;
+    [w,b,c].forEach(function(x){if(x&&x.hidden!==bare) x.hidden=bare;});
+    /* (the tab comes and goes with it: a pick stopped by Esc) */
+    if(was!==bare&&typeof syncRibbonGroups==='function') syncRibbonGroups();
     b.classList.toggle('on',!!lnkPickArm);
     b.setAttribute('aria-pressed',lnkPickArm?'true':'false');
     b.title=lnkPickArm
@@ -60639,7 +61545,8 @@
           +'Press Link again, or Esc, to stop'
         :'Waiting: click the other object to link. Press Link again, '
           +'or Esc, to stop')
-      :'Link selected objects, or click here first and then click two objects';
+      :'Link the selected objects. With one selected, press Link and then '
+        +'click the object to link it to';
   }
   function lnkPickCancel(quiet){
     if(!lnkPickArm) return;
@@ -61032,7 +61939,7 @@
            &&e.target.classList.contains('lnk-hit'))) e.stopPropagation();
       });
     });
-    svg.addEventListener('click',function(e){e.stopPropagation();});
+    svg.addEventListener('click',lnkSvgClick);
     layer.appendChild(svg);
   }
   /* several objects behind one "Slide 2" label: each a click away */
@@ -61092,23 +61999,18 @@
     if(!x||!pres.slides[x.si]) return;
     cmpGoTo({si:x.si,idxs:[x.i]});
   }
-  /* a press on the lines: in snip mode a cut, else a click on a line
-     opens what that line is */
+  /* A press on the lines. Snipping, it starts a cut. Otherwise a press on
+     a line is only kept from the slide, which would take it for a press on
+     what is under the line; the click that follows opens what the line is
+     (lnkSvgClick). */
   function lnkSvgDown(layer,svg,e,g0){
     var onHit=!!(e.target&&e.target.classList
       &&e.target.classList.contains('lnk-hit'));
     if(!lnkSnipOn&&!onHit) return;
     if(e.button!==0) return;
     e.preventDefault();e.stopPropagation();
+    if(!lnkSnipOn) return;
     var g=g0||(onHit?e.target.parentNode:null);
-    if(!lnkSnipOn){
-      if(g&&g.__lnk){
-        if(g.__lnk.list&&g.__lnk.list.length>1)
-          lnkStubMenu(g.__lnk.list,e.clientX,e.clientY);
-        else lnkLineMenu(g.__lnk,e.clientX,e.clientY);
-      }
-      return;
-    }
     var sr=svg.getBoundingClientRect(),
       sx=svg.viewBox.baseVal.width/(sr.width||1),
       sy=svg.viewBox.baseVal.height/(sr.height||1);
@@ -61134,6 +62036,19 @@
     }
     document.addEventListener('mousemove',mm,true);
     document.addEventListener('mouseup',mu,true);
+  }
+  /* A click on a line opens what that line is. On the click, not the
+     press: a menu the press had opened would be open already when its own
+     click is weighed (45-images pressBoot), and be closed as one the click
+     was outside of. */
+  function lnkSvgClick(e){
+    e.stopPropagation();
+    var t=e.target,
+      g=t&&t.classList&&t.classList.contains('lnk-hit')?t.parentNode:null;
+    if(lnkSnipOn||!g||!g.__lnk) return;
+    if(g.__lnk.list&&g.__lnk.list.length>1)
+      lnkStubMenu(g.__lnk.list,e.clientX,e.clientY);
+    else lnkLineMenu(g.__lnk,e.clientX,e.clientY);
   }
   /* do two segments cross? */
   function lnkCross(ax,ay,bx,by,cx,cy,dx,dy){
@@ -70881,6 +71796,9 @@
      An overlay, like the overview map and the notes editor: it wants the
      screen while you are comparing and none of it after. */
   var histSel='', histAgainst='', histView='slide', histAllSlides=false;
+  /* a logbook's comparison opens on its words (46e); By page, By type
+     and Pictures are a press away, and the choice is kept */
+  var histWords=true;
   /* Whether the comparison was picked by hand. The newest version
      defaults to being compared with the version before it, applied only
      when nothing was picked by hand. Testing `if(histAgainst)` cannot
@@ -71197,6 +72115,11 @@
       if(bEnt&&(bEnt.at||0)<(ent.at||0)){
         older=now;newer=then;olderEnt=bEnt;newerEnt=aEnt;}
       var d=deckDiff(older,newer),list=deckChanges(older,newer);
+      /* a logbook is its running text, which is no box of any page: its
+         two versions are read as their words too */
+      var lbk=presKind(older)==='logbook'||presKind(newer)==='logbook',
+        wd=lbk?hwDiff(older,newer):null,wsay=wd?hwSay(wd):'',
+        wordsOn=lbk&&histWords;
       /* ---- what this version is, and what it is being read against */
       var head=document.createElement('div');
       head.className='dh-head2';
@@ -71204,7 +72127,8 @@
       ttl.className='dh-h2t';
       ttl.textContent=histLabel(olderEnt)+' \u2192 '
         +(newerEnt?histLabel(newerEnt):'now')
-        +': '+chSummary(list);
+        +': '+(wsay?wsay+(list.length?', '+chSummary(list):'')
+          :chSummary(list));
       head.appendChild(ttl);
       if(!d.byName){
         var warn=document.createElement('span');
@@ -71281,6 +72205,16 @@
       /* ---- the three readings */
       var tabs=document.createElement('div');
       tabs.className='dh-tabs';
+      if(lbk){
+        var wb=document.createElement('button');
+        wb.className='dbtn dh-tab'+(wordsOn?' on':'');
+        wb.textContent='Words';
+        wb.title='The words put in and taken out, paragraph by paragraph';
+        wb.setAttribute('aria-pressed',String(wordsOn));
+        wb.addEventListener('click',function(){
+          histWords=true;histCompare(ov,ent);});
+        tabs.appendChild(wb);
+      }
       [['slide','By slide','Every slide that is different, and what is '
         +'different about it'],
        ['type','By type','The same changes grouped by what they ARE, '
@@ -71289,14 +72223,21 @@
        ['pic','Pictures','The two versions side by side']]
         .forEach(function(p){
           var b=document.createElement('button');
-          b.className='dbtn dh-tab'+(histView===p[0]?' on':'');
+          var lit=histView===p[0]&&!wordsOn;
+          b.className='dbtn dh-tab'+(lit?' on':'');
           b.textContent=p[1];b.title=p[2];
-          b.setAttribute('aria-pressed',(histView===p[0]).toString());
+          /* a logbook has pages */
+          if(lbk&&p[0]==='slide'){
+            b.textContent='By page';
+            b.title='Every page that is different, and what is different '
+              +'about it';
+          }
+          b.setAttribute('aria-pressed',lit.toString());
           b.addEventListener('click',function(){
-            histView=p[0];histCompare(ov,ent);});
+            histWords=false;histView=p[0];histCompare(ov,ent);});
           tabs.appendChild(b);
         });
-      if(histView==='pic'){
+      if(histView==='pic'&&!wordsOn){
         var lab=document.createElement('label');
         lab.className='dh-every';
         var cb=document.createElement('input');
@@ -71312,7 +72253,15 @@
       body.appendChild(tabs);
       var list2=document.createElement('div');
       list2.className='dh-chlist';
-      if(!list.length&&histView!=='pic'){
+      if(wordsOn){
+        if(!wd.ins&&!wd.del) list2.innerHTML='<div class="selpane-empty">'
+          +(histAgainst?'The words of these two versions are the same.'
+            :'The words are as they were in this version.')+'</div>';
+        /* (to a paragraph of the logbook on screen, when that is the
+           newer of the two) */
+        else hwDraw(list2,wd,histAgainst?null:function(key,at){
+          histPanelClose();lbGoPara(at,key);});
+      } else if(!list.length&&histView!=='pic'){
         /* an empty answer must say which two versions were compared:
            "nothing is different between these two" on a screen whose two
            ends cannot be seen makes the panel feel broken */
@@ -71392,6 +72341,7 @@
       +'two of them instead.';
     var o0=document.createElement('option');
     o0.value='';o0.textContent='now (the deck you are editing)';
+    if(isLogbook()) o0.textContent='now (the logbook you are editing)';
     sel.appendChild(o0);
     histIxCache.slice().reverse().forEach(function(e){
       if(e.id===ent.id) return;
@@ -75040,6 +75990,196 @@
     }
     st.said=again?'Done again':'Taken back';
     mgAgain(true);
+  }
+/* 46e-history-words.js: what changed in a logbook's words between two
+   versions. Part of the deck editor's single IIFE (see 00-page.js); it does
+   not parse on its own. */
+  /* ---- The words of two versions ----
+     History reads two versions of a presentation slide by slide and box by
+     box. A logbook is its running text, which is no box of any page, so two
+     versions of one are read as their paragraphs: which are the same, which
+     were put in or taken out, and inside a paragraph that was rewritten,
+     which words. Paragraphs are paired by the longest run of whole
+     paragraphs the two versions share, then the words of a rewritten
+     paragraph the same way. History's Words tab draws the result, and its
+     heading counts the words put in and taken out. */
+  var HW_BIG=4000000;   /* more pairs than this: only the two ends are matched */
+  /* the places two lists share, in order: [[i, j]] */
+  function hwLcs(a,b){
+    var n=a.length,m=b.length,pre=0,suf=0,out=[],i,j;
+    while(pre<n&&pre<m&&a[pre]===b[pre]){out.push([pre,pre]);pre++;}
+    while(suf<n-pre&&suf<m-pre&&a[n-1-suf]===b[m-1-suf]) suf++;
+    var N=n-pre-suf,M=m-pre-suf;
+    if(N&&M&&N*M<=HW_BIG){
+      var w=M+1,T=new Uint16Array((N+1)*w);
+      for(i=N-1;i>=0;i--) for(j=M-1;j>=0;j--)
+        T[i*w+j]=a[pre+i]===b[pre+j]?T[(i+1)*w+j+1]+1
+          :Math.max(T[(i+1)*w+j],T[i*w+j+1]);
+      i=0;j=0;
+      while(i<N&&j<M){
+        if(a[pre+i]===b[pre+j]){out.push([pre+i,pre+j]);i++;j++;}
+        else if(T[(i+1)*w+j]>=T[i*w+j+1]) i++;
+        else j++;
+      }
+    }
+    for(i=0;i<suf;i++) out.push([n-suf+i,m-suf+i]);
+    return out;
+  }
+  /* words, and the spaces between them */
+  function hwTokens(t){
+    return String(t==null?'':t).match(/\s+|[^\s]+/g)||[];
+  }
+  function hwWordsIn(t){
+    return (String(t==null?'':t).match(/[^\s]+/g)||[]).length;
+  }
+  /* a rewritten paragraph as runs: [[kind, words]], '=' kept, '-' taken
+     out, '+' put in */
+  function hwWords(a,b){
+    var A=hwTokens(a),B=hwTokens(b),out=[],i=0,j=0;
+    function put(k,s){
+      if(!s) return;
+      var last=out[out.length-1];
+      if(last&&last[0]===k) last[1]+=s; else out.push([k,s]);
+    }
+    hwLcs(A,B).concat([[A.length,B.length]]).forEach(function(p){
+      put('-',A.slice(i,p[0]).join(''));
+      put('+',B.slice(j,p[1]).join(''));
+      if(p[0]<A.length) put('=',A[p[0]]);
+      i=p[0]+1;j=p[1]+1;
+    });
+    return out;
+  }
+  /* is one paragraph the other rewritten? Half the words of the shorter
+     are still there, in order */
+  function hwAlike(a,b){
+    var A=String(a).match(/[^\s]+/g)||[],B=String(b).match(/[^\s]+/g)||[];
+    if(!A.length||!B.length) return false;
+    return hwLcs(A,B).length*2>=Math.min(A.length,B.length);
+  }
+  /* Two lists of paragraphs ([{t, i}], their words and their place) as
+     rows, in the newer one's order: {k:'=', t, at}, {k:'+', t, at},
+     {k:'-', t} and {k:'~', runs, at} for one rewritten. `at` is the
+     paragraph's place in the newer list. */
+  function hwParas(A,B){
+    var ta=A.map(function(p){return p.t;}),tb=B.map(function(p){return p.t;});
+    var rows=[],i=0,j=0;
+    hwLcs(ta,tb).concat([[A.length,B.length]]).forEach(function(p){
+      var del=A.slice(i,p[0]),ins=B.slice(j,p[1]),x=0;
+      /* between two paragraphs that stayed: each one put in is paired with
+         the first one taken out that it is a rewriting of */
+      ins.forEach(function(nb){
+        var hit=-1,k;
+        for(k=x;k<del.length&&hit<0;k++) if(hwAlike(del[k].t,nb.t)) hit=k;
+        if(hit<0){rows.push({k:'+',t:nb.t,at:nb.i});return;}
+        for(k=x;k<hit;k++) rows.push({k:'-',t:del[k].t});
+        rows.push({k:'~',runs:hwWords(del[hit].t,nb.t),at:nb.i});
+        x=hit+1;
+      });
+      for(;x<del.length;x++) rows.push({k:'-',t:del[x].t});
+      if(p[0]<A.length) rows.push({k:'=',t:A[p[0]].t,at:B[p[1]].i});
+      i=p[0]+1;j=p[1]+1;
+    });
+    return rows;
+  }
+  /* how many words the rows put in and took out: {ins, del} */
+  function hwCount(rows){
+    var c={ins:0,del:0};
+    rows.forEach(function(r){
+      if(r.k==='+') c.ins+=hwWordsIn(r.t);
+      else if(r.k==='-') c.del+=hwWordsIn(r.t);
+      else if(r.k==='~') r.runs.forEach(function(x){
+        if(x[0]==='+') c.ins+=hwWordsIn(x[1]);
+        else if(x[0]==='-') c.del+=hwWordsIn(x[1]);
+      });
+    });
+    return c;
+  }
+  /* "12 words put in, 3 taken out"; '' when the words are the same */
+  function hwSay(c){
+    var bits=[];
+    if(c.ins) bits.push(c.ins+(c.ins===1?' word':' words')+' put in');
+    if(c.del) bits.push(c.del+(bits.length?'':(c.del===1?' word':' words'))
+      +' taken out');
+    return bits.join(', ');
+  }
+  /* a version's running text, a section at a time: [{key, paras: [{t,
+     i}]}], a paragraph with no words left out */
+  function hwSections(d){
+    return refLbSections(d).map(function(s){
+      var f=s.key?(d.flows&&d.flows[s.key]):d.flow,ps=[];
+      try{ps=f?parasFrom(f,f.text||'',f.html||''):[];}catch(e){ps=[];}
+      var out=[];
+      ps.forEach(function(p,i){
+        var t=paraPlain(p.h).split(LB_WC_ZW).join('').replace(/\s+/g,' ').trim();
+        if(t) out.push({t:t,i:i});
+      });
+      return {key:s.key,paras:out};
+    });
+  }
+  /* the words of two versions of a logbook: {secs: [{key, gone, rows}],
+     ins, del}, the sections in the newer one's order and then the ones it
+     no longer has */
+  function hwDiff(older,newer){
+    var A=hwSections(older),B=hwSections(newer),seen={},D={secs:[],ins:0,del:0};
+    function add(key,rows,gone){
+      var c=hwCount(rows);
+      D.ins+=c.ins;D.del+=c.del;
+      D.secs.push({key:key,gone:gone,rows:rows,ins:c.ins,del:c.del});
+    }
+    B.forEach(function(s){
+      var was=null;
+      A.forEach(function(x){if(x.key===s.key) was=x;});
+      seen['$'+s.key]=1;
+      add(s.key,hwParas(was?was.paras:[],s.paras),0);
+    });
+    A.forEach(function(s){
+      if(!seen['$'+s.key]) add(s.key,hwParas(s.paras,[]),1);
+    });
+    return D;
+  }
+  /* History's Words tab: each paragraph that is different, what was put
+     in underlined and what was taken out struck through, with how many
+     paragraphs between them are the same. `go(key, at)` goes to a
+     paragraph of the logbook on screen (when that is what is compared). */
+  function hwDraw(host,D,go){
+    var many=D.secs.length>1;
+    D.secs.forEach(function(S){
+      if(!S.ins&&!S.del) return;
+      if(many){
+        var h=document.createElement('div');h.className='hw-sec';
+        h.textContent=(S.key?(typeof secName==='function'?secName(S.key):S.key)
+          :'The first section')+(S.gone?', no longer there':'');
+        host.appendChild(h);
+      }
+      var same=0;
+      function gap(){
+        if(!same) return;
+        var g=document.createElement('div');g.className='hw-same';
+        g.textContent=same+(same===1?' paragraph':' paragraphs')+' the same';
+        host.appendChild(g);
+        same=0;
+      }
+      S.rows.forEach(function(r){
+        if(r.k==='='){same++;return;}
+        gap();
+        var p=document.createElement('p');p.className='hw-p';
+        (r.k==='~'?r.runs:[[r.k,r.t]]).forEach(function(x){
+          var e=document.createElement(x[0]==='+'?'ins':x[0]==='-'?'del':'span');
+          e.textContent=x[1];
+          p.appendChild(e);
+        });
+        if(go&&r.k!=='-'&&!S.gone){
+          var b=document.createElement('button');b.type='button';
+          b.className='cmt-link hw-go';b.textContent='Go to';
+          b.title='Closes History with the caret at this paragraph';
+          b.addEventListener('click',function(){go(S.key,r.at);});
+          p.appendChild(document.createTextNode(' '));
+          p.appendChild(b);
+        }
+        host.appendChild(p);
+      });
+      gap();
+    });
   }
   /* ================================================================
      47-charts.js: native data-bound charts
@@ -84708,6 +85848,8 @@
     return f+lang+'\n'+src+'\n'+f;
   }
   function deckReview(){
+    /* a logbook is its running text, written as the document it is */
+    if(typeof isLogbook==='function'&&isLogbook()) return lbMarkdown();
     var L=[],map=figNumbers();
     var runs=sectionRuns();
     var n=(pres.slides||[]).length;
@@ -84820,6 +85962,8 @@
     return String(w||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
   }
   function reviewLints(){
+    /* ...and what is found in a logbook is what Proofread finds */
+    if(typeof isLogbook==='function'&&isLogbook()) return lbReviewLints();
     var out=[],map=figNumbers();
     var surfaces={};
     (pres.slides||[]).forEach(function(sl,si){
@@ -85060,7 +86204,9 @@
       +'spellcheck="false"></textarea></div></div>';
     /* why each finding matters, given once behind the title's "?" */
     var rvt=ov.querySelector('.rv-t');
-    if(rvt) rvt.parentNode.insertBefore(qBtn('A figure nothing names '
+    var rvLb=typeof isLogbook==='function'&&isLogbook();
+    if(rvt) rvt.parentNode.insertBefore(qBtn(rvLb?LB_REVIEW_WHY
+      :'A figure nothing names '
       +'leaves the audience guessing what it shows.\nA caption tied to no '
       +'figure will not follow it or renumber.\nAbove about '+DENSE_WORDS
       +' words a slide gets read, not listened to.\nTwo spellings of one thing '
@@ -85098,6 +86244,12 @@
           refresh();
         });
       } else b.classList.add('nogo');
+      /* a logbook's finding goes to its words */
+      if(l.go){
+        b.classList.remove('nogo');
+        b.title='Go to these words';
+        b.addEventListener('click',function(){reviewClose();l.go();});
+      }
       host.appendChild(b);
     });
     ov.querySelector('#rv-close').addEventListener('click',reviewClose);
@@ -86964,6 +88116,26 @@
   }
   window.SemApp.deckPreview=renderDeckPreview;
   window.SemApp.deckPreviewForget=pvForget;
+  /* A row's picture (10 presPic): the first slide of `name` drawn to fit
+     w by h, in that deck's colours, or null where there is none to draw.
+     The same borrowed moment as the preview's: `pres` is that deck for
+     one synchronous paint and is put back. */
+  function deckRowPic(name,w,h){
+    var d=presPic(name); if(!d) return null;
+    var keep={p:pres,paint:paintSlide,h:miniHNow},m=null;
+    try{
+      pres=d;
+      var pg=pageOf(d.slides[0]),k=Math.min(w/pg.aw,h/pg.ah);
+      miniHNow=Math.max(8,Math.round(pg.ah*k));
+      m=miniDiagram(d.slides[0]);
+      m.style.width=Math.max(8,Math.round(pg.aw*k))+'px';
+      m.style.height=miniHNow+'px';
+      m.setAttribute('aria-hidden','true');
+    }catch(e){m=null;}
+    finally{pres=keep.p;paintSlide=keep.paint;miniHNow=keep.h;}
+    return m;
+  }
+  window.SemApp.deckRowPic=deckRowPic;
   /* the Open dialog's query, lower-cased */
   function hubQuery(){
     var f=$('#presentation-hub-find');
@@ -88235,20 +89407,25 @@
     source='auto';
     cur=0;activePane=0;
     openDeck('edit');   /* land straight in the slide editor */
-    /* and ask where it is going to live, the first time only */
+    /* its name, what it starts as and, the first time only, where it is
+       going to live */
     askNewFileName();
   }
   /* ---- Start from a template ----
-     New presentation asks what kind of talk this is. Blank is the default
-     (and Enter); beside it are four decks already in the order that kind
-     of talk runs. A starting deck is data: each slide names a layout from
+     The question a new presentation asks (57g askNewFileName) has what it
+     starts as under its name: Blank is the default (and Enter); beside it
+     are decks already in the order that kind of talk runs, and a poster
+     (57g2 tplStrip). A starting deck is data: each slide names a layout from
      the catalogue and what goes in that layout's text slots, in order. A
      string is real words (a section's own name, "Conclusions"), and
      {ph:...} is a placeholder prompt: faint while editing, never shown or
      printed, gone on the first key. The slides are made by the applyLayout
      that New slide uses, so every box wears the type its slot names, and a
      slot redirected to a variation or a style set reaches them as it
-     reaches any slide. `secs` are [name, first slide] pairs. */
+     reaches any slide. `secs` are [name, first slide] pairs. `theme` is
+     the colour theme it is made in (15 COLOUR_THEMES), so the kinds of talk
+     are told apart at a glance where they are offered; with none it is the
+     page and the ink a blank presentation has. */
   var DECK_TEMPLATES=[
     {id:'talk',label:'Conference talk',stem:'talk',
      blurb:'Question, method, results, take-home',
@@ -88266,7 +89443,7 @@
       ['title-body',['Conclusions',{ph:'Three take-home points, one '
         +'line each.'}]],
       ['section',['Thank you \u2014 questions?']]]},
-    {id:'lab',label:'Lab meeting',stem:'lab meeting',
+    {id:'lab',label:'Lab meeting',stem:'lab meeting',theme:'paper',
      blurb:'Progress, results, blockers, next steps',
      slides:[
       ['title',[{ph:'What I have been working on'},
@@ -88280,7 +89457,7 @@
         +'what you want the room\u2019s help with.'}]],
       ['title-body',['Next steps',{ph:'What you will do before the '
         +'next meeting.'}]]]},
-    {id:'defence',label:'Thesis defence',stem:'defence',
+    {id:'defence',label:'Thesis defence',stem:'defence',theme:'business',
      blurb:'A section per chapter, then contributions',
      secs:[['Introduction',0],['Chapter 1',4],['Chapter 2',6],
        ['Chapter 3',8],['Conclusions',10]],
@@ -88329,6 +89506,20 @@
     });
     return s;
   }
+  /* A colour theme on the deck in hand before it has a slide: the theme's
+     palette, and its colours on the styles the boxes are then made in.
+     Data alone. (applyColourTheme is for the deck on screen: it redraws,
+     and keeps what its boxes said for themselves.) */
+  function tplWear(id){
+    var t=colourThemeById(id); if(!t) return;
+    pres.tokens=deep(t.tokens||{});
+    var st=deckStyles();
+    Object.keys(t.styles||{}).forEach(function(k){
+      var src=t.styles[k],rec=st[k]||(st[k]={});
+      if(STYLE_DEFAULTS[k]&&!rec.label) rec.label=STYLE_DEFAULTS[k].label;
+      ['color','bg','bdc'].forEach(function(p){if(src[p]) rec[p]=src[p];});
+    });
+  }
   /* the deck a template makes; built with `pres` pointing at it, since
      applyLayout and the section registry read the deck in hand */
   function tplBuild(t){
@@ -88338,6 +89529,7 @@
     if(t.tokens) d.tokens=deep(t.tokens);
     pres=d;
     try{
+      if(t.theme) tplWear(t.theme);
       (t.slides||[]).forEach(function(spec){d.slides.push(tplSlide(spec));});
       var secs=t.secs||[];
       secs.forEach(function(sc,k){
@@ -88348,20 +89540,6 @@
       });
     } finally {pres=keep;}
     return d;
-  }
-  function newPresentationFrom(t){
-    if(!t){newBlankPresentation();return;}
-    var stem=t.stem||'presentation',n2=1,name=stem;
-    while(savedByName(name)||loadDraft(name)){n2++;name=stem+'-'+n2;}
-    var d=tplBuild(t);
-    d.name=name;
-    /* not persisted until the first edit, as a blank deck is not */
-    deckLeaving();
-    pres=d;source='auto';
-    cur=0;activePane=-1;
-    openDeck('edit');
-    tplWas=t.id;
-    askNewFileName();
   }
   /* a card draws the deck it makes: its first four slides as a contact
      sheet, or the one page of a one-page template at the sheet's height,
@@ -88381,8 +89559,13 @@
          (miniDiagram -> slideContext) */
       sh.classList.toggle('nt-one',one);
       d.slides.slice(0,one?1:4).forEach(function(s){
-        var m;
-        try{m=miniDiagram(s);}
+        /* A prompt says what its box is for. On the card its words are
+           drawn as the sample of that slide; a thumbnail of the deck
+           leaves a prompt's box empty, and three kinds of talk were the
+           same four empty pages. */
+        var m,show=deep(s);
+        (show.annots||[]).forEach(function(a){if(a&&a.ph) delete a.ph;});
+        try{m=miniDiagram(show);}
         catch(err){m=document.createElement('span');
           m.className='mini-diagram free';}
         m.style.width=W+'px';m.style.height=H+'px';
@@ -88392,52 +89575,9 @@
     } finally {pres=keep.p;paintSlide=keep.paint;miniHNow=keep.h;}
     return sh;
   }
-  function ntClose(){var d=$('#nt-dlg'); if(d) d.hidden=true;}
-  function ntCard(t){
-    var d=t?tplBuild(t):{name:'',slides:[emptySlide()]};
-    var b=document.createElement('button');
-    b.type='button';b.className='nt-card';b.setAttribute('role','listitem');
-    b.dataset.tpl=t?t.id:'blank';
-    b.appendChild(ntSheet(d));
-    var nm=document.createElement('span');nm.className='nt-name';
-    nm.textContent=t?t.label:'Blank';
-    var n=document.createElement('span');n.className='nt-n';
-    n.textContent=d.slides.length+(t&&(t.page||t.kind==='poster')?' page'
-      :' slide')+(d.slides.length===1?'':'s');
-    nm.appendChild(n);
-    b.appendChild(nm);
-    /* Blank's card already says "Blank · 1 slide" */
-    if(t){
-      var bl=document.createElement('span');bl.className='nt-blurb';
-      bl.textContent=t.blurb||('Saved '+(t.when||'')
-        +(t.proj?' in this project':''));
-      b.appendChild(bl);
-    }
-    b.title='Make a '+(t?t.label.toLowerCase():'blank presentation')
-      +(t?' presentation':'');
-    b.addEventListener('click',function(){ntClose();newPresentationFrom(t);});
-    return b;
-  }
-  var ntWired=false;
-  function newPresentation(){
-    var dlg=$('#nt-dlg'),grid=$('#nt-grid');
-    if(!dlg||!grid){newBlankPresentation();return;}
-    if(!ntWired){
-      ntWired=true;
-      ['#nt-close','#nt-cancel'].forEach(function(sel){
-        var x=$(sel); if(x) x.addEventListener('click',ntClose);});
-      var bl=$('#nt-blank');
-      if(bl) bl.addEventListener('click',function(){
-        ntClose();newBlankPresentation();});
-      dlg.addEventListener('click',function(e){
-        if(e.target===dlg) ntClose();});
-    }
-    grid.innerHTML='';
-    grid.appendChild(ntCard(null));
-    DECK_TEMPLATES.forEach(function(t){grid.appendChild(ntCard(t));});
-    dlg.hidden=false;
-    tplDialogCards(grid,newPresentation);
-  }
+  /* New presentation: a blank one, with the one question a new file asks
+     over it (57g askNewFileName), where what it starts as is chosen. */
+  function newPresentation(){newBlankPresentation();}
   /* ---- Custom view: a third kind of saved thing ----
      A custom view is not slides. It remembers how the notebook looks: the
      styling of its markdown cells and headings, plus the whole filter /
@@ -91488,7 +92628,9 @@
     /* a logbook's page is numbered, not named by a text box on it (a
        version keeps the name it was given) */
     if(typeof isLogbook==='function'&&isLogbook()) return (s&&s.label)||'';
-    if(filmMode()==='thumb') return slideTitle(s);
+    /* under a thumbnail too the slide's heading comes before its first
+       figure's title; a version keeps the name it was given */
+    if(filmMode()==='thumb') return (s&&s.label)||slideHeading(s)||slideTitle(s);
     return slideHeading(s)||slideTitle(s);
   }
   function slideTitle(s){
@@ -107315,6 +108457,7 @@
   menuAction('#mi-newstar',newStarboard);
   menuAction('#mi-newnotes',newNotes);
   menuAction('#mi-docx',function(){lbDocxExport();});
+  menuAction('#mi-tex',function(){lbTexExport();});
   /* One rename, reached from the File menu and from the name in the top
      bar. #pres-name lives in .dc-controls, a block that is display:none
      the whole time you are editing, so it cannot be focused; renaming
@@ -110621,7 +111764,10 @@
          the stage, so the page must be fitted again. */
       applyZoom();
     }
+    var had=deckEl.classList.contains('sheets-on');
     deckEl.classList.toggle('sheets-on',!off);
+    /* (the slides' own Contents door stands in for the bar's: 57e) */
+    if(had===off&&typeof pzDoorsSync==='function') pzDoorsSync();
     return off;
   }
   /* from the top of every strip build (renderFilm), both the rebuild and
@@ -110707,7 +111853,10 @@
       /* a bar with little room (a pane each side of it) gives up its
          spacing, so the tab on screen keeps its place */
       var bar=$('#deck-sheets');
-      if(bar) bar.classList.toggle('sht-tight',bar.clientWidth<620);
+      if(bar){
+        bar.classList.toggle('sht-tight',bar.clientWidth<620);
+        bar.classList.remove('sht-lean');
+      }
       var room=host.clientWidth;
       if(host.getClientRects().length&&host.scrollWidth>room+1){
         var gap=2,w=tabs.map(function(b){
@@ -110717,6 +111866,12 @@
           if(b.classList.contains('on')) on=i;
           if(b===ae) fk=i;
         });
+        /* a logbook's word count gives its place to the tab on screen
+           before that tab is cut: the count is on the ribbon as well */
+        if(bar&&on>=0&&w[on]>room){
+          bar.classList.add('sht-lean');
+          room=host.clientWidth;
+        }
         var keep={},used=0;
         if(on>=0){keep[on]=1;used+=w[on];}
         if(fk>=0&&!keep[fk]&&used+w[fk]<=room){keep[fk]=1;used+=w[fk];}
@@ -110838,7 +111993,7 @@
     if(t.run){
       var rn=document.createElement('span');rn.className='sht-nm';
       rn.textContent=t.name;b.appendChild(rn);
-      b.title='“'+t.name+'”, '+t.n+' slide'+(t.n===1?'':'s')
+      b.title='“'+t.name+'”, '+t.n+' '+shtUnit(t)+(t.n===1?'':'s')
         +', in the file “'+t.deck+'”';
       return b;
     }
@@ -110853,8 +112008,13 @@
     }
     if(t.project){b.title='“'+t.name+'”';return b;}
     b.title=(t.part?'Linked from “'+t.deck+'”':'“'+t.name+'”')
-      +', '+t.n+' slide'+(t.n===1?'':'s');
+      +', '+t.n+' '+shtUnit(t)+(t.n===1?'':'s');
     return b;
+  }
+  /* what a tab's file calls one of its pages */
+  function shtUnit(t){
+    var f=((t.member||t.run)&&t.deck)?presFacts(t.deck):null;
+    return presKind(f||pres)==='logbook'?'page':'slide';
   }
   /* a tab's mark: what kind of file its slides are in */
   function shtIconOf(t){
@@ -113105,7 +114265,10 @@
     var n=pzDoorsMany();
     var fc=pzEl('film-contents');
     if(fc){
-      var on=!!n&&pzCfg().thumbs&&!binderOn();
+      /* at the top of the slides while the bar under the slide, whose
+         first door is Contents too, is put away: never both on screen */
+      var on=!!n&&pzCfg().thumbs&&!binderOn()
+        &&!deckEl.classList.contains('sheets-on');
       if(fc.hidden!==!on) fc.hidden=!on;
       var fn=pzEl('film-contents-n'),w=n?String(n):'';
       if(fn&&fn.textContent!==w) fn.textContent=w;
@@ -113992,6 +115155,86 @@
         curTab=(k==='logbook'||k==='notes')?'home':TABS[0];applyTab();}
     }
   }
+  /* ---- A logbook's words on the controls it shares ----
+     A control a logbook shares with a presentation says "page" and
+     "logbook" there, not "slide" and "deck": `w` its words, `tip` what it
+     says when pointed at, `al` its name for a screen reader. `swap` is for
+     tiles built as the editor boots, whose tips differ by that one word.
+     The presentation's own words are kept on the control (data-kw0,
+     data-kt0, data-ka0) and put back for the next presentation. */
+  var KIND_SAYS={logbook:[
+    ['#dsg-tokens',{w:'Logbook colours',tip:'The five colours every page is '
+      +'built from: page, words, headings, boxes, lines. Change one here and '
+      +'every page follows'}],
+    ['.rbn-deckwide>.rbn-lab',{w:'Whole logbook'}],
+    ['[data-tidy="tight"]',{tip:'Close up the gaps between what is on this '
+      +'page'}],
+    ['[data-tidy="normal"]',{tip:'Space what is on this page evenly'}],
+    ['[data-tidy="airy"]',{tip:'Spread what is on this page out, with wider '
+      +'gaps'}],
+    ['#hm-history',{tip:'Every version this logbook has been saved as, what '
+      +'is different about each, and a way to put one page or the whole '
+      +'logbook back'}],
+    ['#comments-btn',{tip:'Comments on this page and on its words (Ctrl+Alt+M '
+      +'for a new one). Never printed or exported'}],
+    ['#tx-link',{tip:'Link the highlighted words, or the selected object, to '
+      +'a web page, a page, a heading or a bookmark (Ctrl+K)'}],
+    ['#rbn-search-in',{tip:'Search the commands, or the logbook’s words '
+      +'(Alt+Q)'}],
+    ['#rbn-search-adv',{tip:'Find and replace in the logbook: which pages, '
+      +'match case, whole words'}],
+    ['#rbn-tab-home',{tip:'The words: their font, size and colour, styles, '
+      +'lists and alignment'}],
+    ['#film-resize',{al:'Page column width',tip:'Drag to make the page '
+      +'thumbnails bigger or smaller (or focus it and use the left and right '
+      +'arrow keys)'}],
+    ['#deck-stage',{al:'Page'}],
+    ['#hm-lay-tidy',{al:'Arrange what is on this page'}],
+    ['#et-media',{tip:'Add a video or audio clip from your computer. It '
+      +'plays on the page, trims in the Clip pane and travels with the '
+      +'logbook'}],
+    ['#icon-strip .icon-tile',{swap:1}],
+    ['#tx-strip .fx-tile',{swap:1}]],
+    /* a notes page has no slides for Search to read */
+    notes:[['#rbn-search-in',{tip:'Search the commands (Alt+Q). Notes are '
+      +'found with Search notes, on the page'}]]};
+  /* the words a control says: its last run of text, after any icon */
+  function kindWordNode(el){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n,last=null;
+    while((n=w.nextNode())) if(n.nodeValue.trim()) last=n;
+    return last;
+  }
+  function kindSayWord(el,words){
+    var n=kindWordNode(el);
+    if(n) n.nodeValue=/^\s*/.exec(n.nodeValue)[0]+words;
+  }
+  function kindSays(){
+    $$('[data-kw0]',deckEl).forEach(function(e){
+      kindSayWord(e,e.getAttribute('data-kw0'));e.removeAttribute('data-kw0');});
+    $$('[data-kt0]',deckEl).forEach(function(e){
+      e.title=e.getAttribute('data-kt0');e.removeAttribute('data-kt0');});
+    $$('[data-ka0]',deckEl).forEach(function(e){
+      e.setAttribute('aria-label',e.getAttribute('data-ka0'));
+      e.removeAttribute('data-ka0');});
+    (KIND_SAYS[presKind(pres)]||[]).forEach(function(s){
+      $$(s[0],deckEl).forEach(function(e){
+        var n=s[1].w?kindWordNode(e):null;
+        if(n){
+          e.setAttribute('data-kw0',n.nodeValue.trim());
+          kindSayWord(e,s[1].w);
+        }
+        var tip=s[1].tip||(s[1].swap&&/\bslide\b/.test(e.title)
+          ?e.title.replace(/\bslide\b/g,'page'):'');
+        if(tip){e.setAttribute('data-kt0',e.title);e.title=tip;}
+        if(s[1].al){
+          e.setAttribute('data-ka0',e.getAttribute('aria-label')||'');
+          e.setAttribute('aria-label',s[1].al);
+        }
+      });
+    });
+    /* the colours on the row name whose they are */
+    quickSwatchSync(true);
+  }
   /* Insert's own text box and equation on a logbook: they press the same
      controls as the Text tab's gallery and the Equation tile */
   function kindInsertBoot(){
@@ -114047,6 +115290,14 @@
     say('mi-del','Delete '+w);
     say('mi-dl','This '+w+' as one .junoview.html file, to keep, send, or '
       +'open in Junoview later','title');
+    say('mi-review',presKind(pres)==='logbook'
+      ?'The logbook as Markdown, as Pandoc and Quarto read it, with what '
+        +'Proofread finds: to copy, or to save as a .md file'
+      :'Save the deck as markdown — every title, text box, caption and '
+        +'note — for a colleague or an AI to read','title');
+    say('mi-live','Share this '+w+' through a live server your group runs: '
+      +'everyone with the link sees each edit as it happens. A prototype, in '
+      +'testing','title');
     say('mi-parts',bn?'File control':'Contents');
     var bh=document.getElementById('mi-binder-head');
     if(bh&&bh.hidden===!!bn) bh.hidden=!bn;
@@ -114082,6 +115333,7 @@
   var kindWas=null;
   function kindApply(){
     var k=presKind(pres);
+    valKind();
     if(k===kindWas){
       if(k==='logbook'&&typeof lbArrive==='function'&&lbArrived!==pres){
         lbArrive();lbNavSync();}
@@ -114092,8 +115344,11 @@
     deckEl.classList.toggle('kind-starboard',k==='starboard');
     deckEl.classList.toggle('kind-notes',k==='notes');
     deckEl.setAttribute('data-kind',k||'deck');
+    /* (a kind with no side tabs has Home's Layers tile) */
+    if(typeof homeShowSync==='function') homeShowSync();
     kindStrip(k==='starboard'||k==='notes');
     kindTabs();
+    kindSays();
     if(typeof syncRibbonGroups==='function') syncRibbonGroups();
     if(typeof syncStripBtn==='function') syncStripBtn();
     if(typeof lbKindIn==='function') lbKindIn(k==='logbook');
@@ -114131,14 +115386,87 @@
     while(savedByName(name)||loadDraft(name)){n2++;name=stem+'-'+n2;}
     return name;
   }
+  /* The one question a new file asks, over the file itself: its name,
+     what it starts as (and in which brand kit: a new logbook's, 57n; any
+     other file's, 57g2 tplMore) and, until it has been answered once,
+     where files are kept (nfWhere). Create keeps all three. Cancel makes
+     no file: the one behind the question, which nobody has touched and
+     nothing holds, goes, and what was on screen before it comes back
+     (newFileDrop). A file already kept (one made in a project) stays as
+     it stands. */
+  var NEW_SAYS={deck:'New presentation',poster:'New poster',
+    logbook:'New logbook',starboard:'New starboard',notes:'New notes page'};
+  function newKindOf(){
+    var k=presKind(pres);
+    return k||(typeof tplKindOf==='function'?tplKindOf(pres):'deck');
+  }
+  /* Where the file is kept, as choices under the question. The one marked
+     to begin with asks nothing more of someone who only wants to start:
+     beside the notebooks where there are notebooks, else this browser,
+     which says it is for now. Returns what reads the choice made. */
+  function nfWhere(host){
+    var opts=saveWhereOpts(),lab=document.createElement('div');
+    lab.className='ask-lab nf-where-lab';lab.textContent='Keep it in';
+    host.appendChild(lab);
+    var g=document.createElement('div');g.className='nf-where';
+    g.setAttribute('role','radiogroup');
+    g.setAttribute('aria-label','Where this file is kept');
+    var first=opts[0][0]==='project'?'project':'browser';
+    opts.forEach(function(o){
+      var l=document.createElement('label');
+      l.className='nf-opt'+(o[0]==='browser'?' sa-warn':'');
+      var r=document.createElement('input');
+      r.type='radio';r.name='nf-where';r.value=o[0];r.checked=o[0]===first;
+      var t=document.createElement('span');t.className='sa-t';
+      t.textContent=o[1];
+      var n=document.createElement('span');n.className='sa-n';
+      n.textContent=o[2];
+      l.appendChild(r);l.appendChild(t);l.appendChild(n);
+      g.appendChild(l);
+    });
+    host.appendChild(g);
+    return function(){
+      var on=g.querySelector('input:checked');
+      return on?on.value:first;
+    };
+  }
+  /* A new file that is not made after all. Its tab, and its place among
+     the recent ones, are all there is of it; the presentation that was on
+     screen before it (60 deckLeaving notes it) is shown again, or the
+     editor is left as its own close leaves it. */
+  function newFileDrop(name,back){
+    if(back&&back!==name&&presFacts(back)) choosePresentation(back);
+    else closeDeck();
+    forgetRememberedPresentation(name);
+    renderPresTabs();
+  }
   function askNewFileName(tpl){
     var old=pres&&pres.name;
     if(!old) return;
-    askText({title:'Name this file',value:old,ok:'Continue',
-      /* and what a new logbook starts as */
-      more:isLogbook()?(tpl?function(h){lbTplStrip(h,!deckFresh());}:null)
-        :typeof tplMore==='function'?tplMore():null},
-      function(v){
+    var back=deckLeft;
+    /* what a new logbook starts as, or another file */
+    var strip=isLogbook()?(tpl?function(h){lbTplStrip(h,!deckFresh());}:null)
+      :typeof tplMore==='function'?tplMore():null;
+    var where=null,asks=typeof saveWhereAsks==='function'&&saveWhereAsks();
+    /* behind the question's "?": what a template is, and what each place
+       to keep a file means */
+    var kind=newKindOf(),help=[];
+    if(strip&&(kind==='deck'||kind==='poster'))
+      help.push('Start blank, or from a template laid out the way that kind '
+        +'of talk runs.\n\nThe faint words on a template are prompts. They '
+        +'never show when you present or export, and they go as soon as '
+        +'you type.');
+    if(asks) help.push('Keep it in: where this file, and the files made '
+      +'after it, are saved.\n\n'+saveWhereHelp());
+    askText({title:NEW_SAYS[kind]||'New file',label:'Name',value:old,
+      ok:'Create',help:help.join('\n\n'),
+      more:(strip||asks)?function(h){
+        if(strip) strip(h);
+        if(asks) where=nfWhere(h);
+      }:null},
+      function(v,why){
+      /* cancelled (another question taking this one's place is no answer) */
+      if(v==null&&why!=='replaced'&&deckFresh()){newFileDrop(old,back);return;}
       var name=v&&String(v).trim();
       if(name&&name!==old){
         if(savedByName(name)||loadDraft(name)){
@@ -114155,7 +115483,8 @@
           status();renderPresTabs();renderPresRow();renderFilm();
         } else renamePresByName(old,name);
       }
-      if(typeof askWhereToSave==='function') askWhereToSave();
+      /* (v null: a kept file's question cancelled, and nothing chosen) */
+      if(where&&v!=null) saveWhereTake(where());
       if(isLogbook()) lbCaretStart();
     });
   }
@@ -114758,6 +116087,19 @@
     return kind==='starboard'?[]:DECK_TEMPLATES.filter(function(t){
       return (kind==='poster')===!!t.page;});
   }
+  /* What a new file of a kind is offered to start as, after Blank: [the
+     ones that come with Junoview, yours]. A new presentation is offered a
+     poster too, which is a presentation of one large page. */
+  function tplOffers(kind){
+    var also=kind==='deck'?'poster':'';
+    return [tplBuilt(kind).concat(also?tplBuilt(also):[]),
+      tplList(kind).concat(also?tplList(also):[])];
+  }
+  /* "7 slides", "1 page": what a card says beside its name */
+  function tplCount(t,d){
+    var n=d.slides.length,pg=t&&(t.page||t.kind==='poster');
+    return n+(pg?' page':' slide')+(n===1?'':'s');
+  }
   function tplMakes(t,kind){return t?tplBuild(t):tplBlank(kind);}
   /* The new file on screen, made from a template. It is a file nobody
      has changed yet (or one just made in a project): it becomes the
@@ -114772,7 +116114,8 @@
     Object.keys(pres).forEach(function(k){if(k!=='name') delete pres[k];});
     Object.keys(d).forEach(function(k){if(k!=='name') pres[k]=d[k];});
     pres.name=name;
-    cur=0;activePane=kind==='deck'?0:-1;selAnnot=null;selSet=[];
+    /* (a presentation made a poster has no pane to fill) */
+    cur=0;activePane=tplKindOf(pres)==='deck'?0:-1;selAnnot=null;selSet=[];
     deckZoom=0;
     histReset();
     source=src;
@@ -114793,6 +116136,9 @@
     var lab=document.createElement('div');lab.className='ask-lab lb-tpl-lab';
     lab.textContent='Start as';
     var grid=document.createElement('div');grid.className='nt-grid tpl-grid';
+    /* the question is as wide as the row of cards (deck.css .ask-cards) */
+    var askDlg=host.closest?host.closest('.ask-dlg'):null;
+    if(askDlg) askDlg.classList.add('ask-cards');
     grid.setAttribute('role','list');
     host.appendChild(lab);host.appendChild(grid);
     function kitOf(){
@@ -114800,7 +116146,8 @@
       return e?e.kit:null;
     }
     function find(id){
-      return id==='blank'?null:tplBuilt(kind).concat(tplList(kind))
+      var o=tplOffers(kind);
+      return id==='blank'?null:o[0].concat(o[1])
         .filter(function(t){return t.id===id;})[0]||null;}
     /* what a card makes, in the kit picked */
     function made(t){
@@ -114826,9 +116173,17 @@
       b.appendChild(t&&!t.own?ntSheet(d):tplPic(d,160,94));
       var nm=document.createElement('span');nm.className='nt-name';
       nm.textContent=t?t.label:'Blank';
+      /* how much it is, and in a line what it is for */
+      var cn=document.createElement('span');cn.className='nt-n';
+      cn.textContent=tplCount(t,d);
+      nm.appendChild(cn);
       b.appendChild(nm);
-      b.title=t?(t.blurb||('Saved '+(t.when||'')+(t.proj?' in this project':'')))
+      var say=t?(t.blurb||('Saved '+(t.when||'')+(t.proj?' in this project':'')))
         :'Nothing on it';
+      var bl=document.createElement('span');bl.className='nt-blurb';
+      bl.textContent=say;
+      b.appendChild(bl);
+      b.title=say;
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();
@@ -114837,16 +116192,20 @@
         $$('.tpl-card',grid).forEach(function(x){
           x.setAttribute('aria-pressed',String(x.dataset.tpl===now));});
         /* a name nobody has typed says what it is */
-        if(inp&&inp.value===auto&&!kitProj()&&t){
-          auto=kindFreeName(t.stem||t.label);inp.value=auto;}
+        if(inp&&inp.value===auto&&!kitProj()){
+          auto=kindFreeName(t?(t.stem||t.label)
+            :kind==='poster'?'poster':kind==='starboard'?'starboard'
+            :'presentation');
+          inp.value=auto;}
         again();
       });
       return b;
     }
     function draw(){
+      var o=tplOffers(kind);
       grid.textContent='';
-      [null].concat(tplBuilt(kind)).forEach(function(t){grid.appendChild(card(t));});
-      tplList(kind).forEach(function(t){
+      [null].concat(o[0]).forEach(function(t){grid.appendChild(card(t));});
+      o[1].forEach(function(t){
         var w=document.createElement('span');w.className='lb-tplown';
         w.appendChild(card(t));
         w.appendChild(tplTools(t,draw));
@@ -114879,25 +116238,6 @@
     if(isViewPres(pres)||presKind(pres)==='notes'||isLogbook()
        ||(typeof isColPres==='function'&&isColPres(pres))) return null;
     return function(h){tplStrip(h,!deckFresh());};
-  }
-  /* the dialog's cards for yours, after the four that come with Junoview */
-  function tplDialogCards(grid,again){
-    function add(){
-      ['deck','poster'].forEach(function(kind){
-        tplList(kind).forEach(function(t){
-          var w=document.createElement('span');w.className='lb-tplown';
-          w.appendChild(ntCard(t));
-          w.appendChild(tplTools(t,again));
-          grid.appendChild(w);
-        });
-      });
-    }
-    if(tplGot){add();return;}
-    tplLoad(function(){
-      var d=$('#nt-dlg');
-      if(d&&!d.hidden&&grid.isConnected&&tplList('deck').concat(
-        tplList('poster')).length) again();
-    });
   }
   /* a press on a project's kit or template file opens what it is */
   function projFileDoor(bn,key){
@@ -115498,6 +116838,8 @@
     lbCiteDecorate(tx);
     /* and references, and each labelled equation's number */
     if(typeof lbRefDecorate==='function') lbRefDecorate(tx);
+    /* a named value as what it says */
+    lbValDecorate(tx);
     /* a comment's words highlighted */
     lbCmtDecorate(tx);
     /* a table's rows with all their cells, before they are laid out */
@@ -115731,6 +117073,8 @@
     lbLnTake(d2,r.lns);
     lbCountSync();
     if(typeof lbNavSoon==='function') lbNavSoon();
+    if(typeof lbProofSoon==='function') lbProofSoon();
+    valDrawSoon();
     /* a citation added or moved renumbers the others */
     var txc=d2.querySelector('.lb-tx');
     if(txc&&txc.querySelector('.lb-cite')){
@@ -115740,6 +117084,9 @@
     /* ...and a target added or moved renumbers the references and the
        equations (drawn only, so no undo step) */
     if(txc&&typeof refRelabel==='function') refRelabel(txc);
+    /* a table's totals follow the numbers above them; what one now
+       says may be wider, so the text is settled once more */
+    if(txc&&lbSumSync(txc)) lbSettleSoon(0);
     var changed=lbPageCount(r.n,c.key);
     /* the pictures in line are drawn where their lines now are */
     var moved=!changed&&lbObjPlace(d2);
@@ -116630,34 +117977,7 @@
     }).filter(function(t){return t;}).join(String.fromCharCode(10));
   }
   function lbWordsIn(t){return (String(t||'').match(/[^\s]+/g)||[]).length;}
-  function lbCounts(){
-    var t=lbAllText();
-    var words=(t.match(/[^\s]+/g)||[]).length;
-    return {words:words,chars:t.replace(/\n/g,'').length,
-      noSpace:t.replace(/\s/g,'').length,
-      paras:t.split('\n').filter(function(l){return l.trim();}).length,
-      pages:(pres.slides||[]).length};
-  }
-  function lbCountSync(){
-    var b=$('#lb-count-t');
-    if(!b||!isLogbook()) return;
-    /* the words on screen, which the model has a moment later */
-    var tx=lbTx(),n;
-    if(tx) n=lbWordsIn(paraEls(tx).map(function(p){return p.textContent;})
-      .join(' '))+lbWordsIn(lbAllText(tx._lbKey));
-    else n=lbCounts().words;
-    var w=n.toLocaleString()+' word'+(n===1?'':'s');
-    if(b.textContent!==w) b.textContent=w;
-  }
-  function lbCountShow(){
-    flushTextEdits();
-    var c=lbCounts();
-    toast(c.pages+' page'+(c.pages===1?'':'s')+', '
-      +c.words.toLocaleString()+' words, '
-      +c.chars.toLocaleString()+' characters ('
-      +c.noSpace.toLocaleString()+' without spaces), '
-      +c.paras+' paragraph'+(c.paras===1?'':'s'),9000);
-  }
+  /* (the count itself is 57h6-logbook-word-count.js) */
   /* ---- The Navigation pane (Word's) ----
      Where the slide strip is in a presentation. It has two tabs, as
      Word's pane has: Pages, the strip itself (every page a thumbnail,
@@ -116698,7 +118018,20 @@
     x.addEventListener('click',function(){lbNavToggle(false);});
     h.appendChild(x);
     var list=document.createElement('div');list.className='lb-nav-list';
-    el.appendChild(h);el.appendChild(list);
+    /* the Headings tab's own tick: each paragraph's first sentence */
+    var opt=document.createElement('label');opt.className='lb-nav-opt';
+    opt.title='Lists under each heading the first sentence of every '
+      +'paragraph beneath it: the argument the text makes, read down '
+      +'the pane';
+    var ck=document.createElement('input');ck.type='checkbox';
+    ck.className='lb-nav-first';ck.checked=lbFirstOn();
+    ck.addEventListener('change',function(){
+      lsSet(LB_FIRST_KEY,ck.checked?'on':'',true);
+      lbNavSig='';lbNavSync();
+    });
+    opt.appendChild(ck);
+    opt.appendChild(document.createTextNode(' First sentences'));
+    el.appendChild(h);el.appendChild(opt);el.appendChild(list);
     el.addEventListener('keydown',function(e){e.stopPropagation();});
     var col=$('#deck-create')||deckEl,film=col.querySelector('.dc-film');
     if(film) col.insertBefore(el,film); else col.appendChild(el);
@@ -116735,8 +118068,58 @@
       }
       ps.forEach(function(p,i){
         if(LB_HEADS[p.st]) out.push({key:r.id,i:i,st:p.st,
-          t:paraPlain(p.h).replace(/\u200b/g,'').trim(),
+          t:valSubst(paraPlain(p.h)).replace(/\u200b/g,'').trim(),
           sec:secs.length>1?(r.id?secName(r.id):(pres.name||'Start')):''});
+      });
+    });
+    return out;
+  }
+  /* ---- First sentences (a reverse outline) ----
+     With the tick on, the Headings tab lists under each heading the first
+     sentence of every paragraph of words beneath it, so the argument the
+     text makes can be read down the pane and a paragraph that does not
+     belong shows. A click goes to the paragraph. Lists made from the text
+     (contents, references, abbreviations), tables, code and pictures are
+     not paragraphs of words. */
+  var LB_FIRST_KEY='junoview:deck:lbnavfirst',LB_FIRST_MAX=110;
+  function lbFirstOn(){return lsGet(LB_FIRST_KEY)==='on';}
+  /* a paragraph's first sentence, as the pane says it */
+  function lbFirstOf(t){
+    t=String(t||'').replace(/\u200b/g,'').replace(/\s+/g,' ').trim();
+    if(!t) return '';
+    var s=lbProofSents(t)[0],one=s?t.slice(s[0],s[1]):t;
+    if(one.length>LB_FIRST_MAX)
+      one=one.slice(0,LB_FIRST_MAX).replace(/\s+\S*$/,'')
+        +String.fromCharCode(8230);
+    return one;
+  }
+  /* the Headings tab's rows: `heads` as they are, and between them a row
+     for each paragraph of words ({key, i, t, first: 1}) */
+  function lbNavRows(heads){
+    if(!lbFirstOn()) return heads;
+    var out=[],live=lbTx(),hi=0,lv=0;
+    var LV={title:1,h1:1,subtitle:2,h2:2,h3:3};
+    lbSecList().forEach(function(r){
+      var ps;
+      if(live&&live._lbKey===r.id)
+        ps=paraEls(live).map(function(e){
+          return {st:e.getAttribute('data-st')||'',h:e.innerHTML,
+            tbl:e.hasAttribute('data-tbl')};});
+      else{
+        var fl=lbFlowOf(r.id);
+        ps=parasFrom(fl,fl.text,fl.html||'');
+      }
+      ps.forEach(function(p,i){
+        if(LB_HEADS[p.st]){
+          if(heads[hi]) out.push(heads[hi]);
+          hi++;lv=LV[p.st]||1;
+          return;
+        }
+        if(p.tbl||LB_PROOF_SKIP.test(p.st||'')||p.st==='en') return;
+        /* a citation, a reference and a value as they read on the page */
+        var t=lbFirstOf(figSubst(paraPlain(p.h),null));
+        /* (`lv`: how deep the heading over it is, to sit under it) */
+        if(t) out.push({key:r.id,i:i,st:'',t:t,first:1,lv:lv});
       });
     });
     return out;
@@ -116755,20 +118138,41 @@
       t.setAttribute('aria-selected',String(t.dataset.navtab===lbNavTab));});
     var list=el.querySelector('.lb-nav-list');
     list.hidden=lbNavTab!=='heads';
+    var opt=el.querySelector('.lb-nav-opt');
+    if(opt) opt.hidden=lbNavTab!=='heads';
     if(lbNavTab!=='heads') return;
     var heads=lbHeadings();
-    var sig=JSON.stringify(heads);
+    /* numbered headings are listed with their numbers, as the page and the
+       contents show them */
+    if(pres.lbhn&&typeof refHeadNo==='function'){
+      var hc=[0,0,0];
+      heads.forEach(function(h){
+        if(/^h[123]$/.test(h.st)) h.no=refHeadNo(hc,h.st);});
+    }
+    /* with a word limit set, each Heading 1 says its words */
+    var say=typeof lbWcNavSay==='function'?lbWcNavSay():null;
+    var rows=lbNavRows(heads);
+    var sig=JSON.stringify(rows)+(say?JSON.stringify(say):'');
     if(sig===lbNavSig&&list.firstChild) return;
     lbNavSig=sig;
     list.innerHTML='';
-    if(!heads.length){
+    if(!rows.length){
       var none=document.createElement('p');none.className='lb-nav-none';
       none.textContent='Headings you give paragraphs (Home › Styles) are listed here.';
       list.appendChild(none);
       return;
     }
     var lastSec=null;
-    heads.forEach(function(hd){
+    rows.forEach(function(hd){
+      if(hd.first){
+        var fb=document.createElement('button');fb.type='button';
+        fb.className='lb-nav-i lb-nav-p lb-nav-pl'+(hd.lv||0);
+        fb.textContent=hd.t;
+        fb.title='Go to this paragraph';
+        fb.addEventListener('click',function(){lbGoPara(hd.i,hd.key);});
+        list.appendChild(fb);
+        return;
+      }
       if(hd.sec&&hd.key!==lastSec){
         lastSec=hd.key;
         var sh=document.createElement('div');sh.className='lb-nav-sec';
@@ -116777,9 +118181,11 @@
       }
       var b=document.createElement('button');b.type='button';
       b.className='lb-nav-i lb-nav-'+hd.st;
-      b.textContent=hd.t||'(empty heading)';
+      b.textContent=(hd.no?hd.no+String.fromCharCode(8194):'')
+        +(hd.t||'(empty heading)');
       b.title='Go to “'+(hd.t||'heading')+'”';
       b.addEventListener('click',function(){lbGoPara(hd.i,hd.key);});
+      if(say) lbWcNavMark(b,hd,say);
       list.appendChild(b);
     });
   }
@@ -116934,6 +118340,9 @@
     if(on) lbArrive();
     lbNavSync();
     lbWrapSync();
+    if(typeof lbProofKind==='function') lbProofKind(on);
+    lbCountSync();
+    if(typeof lbFocusKind==='function') lbFocusKind();
   }
   /* Runs when a logbook arrives on screen, or another one replaces it.
      The ribbon must show this logbook's margins and paper, and a file
@@ -117080,6 +118489,9 @@
         var b=$('#lb-ref');
         if(typeof refDlgOpen==='function') refDlgOpen(b,{});
       });
+    btn(ins,'values','Value','A number or a few words written once: '
+      +'name the highlighted words, or put a value where the caret is',
+      function(){valShow(true);});
     btn(ins,'pagep','Page break','Start a new page here',
       press('#lb-pagebreak'));
     var ft=document.createElement('div');ft.className='lb-ctx-foot';
@@ -117609,8 +119021,6 @@
     if(la) la.addEventListener('click',function(){lbOrient(true);});
     var hd=$('#lb-headings');
     if(hd) hd.addEventListener('click',function(){lbNavToggle();});
-    var ct=$('#lb-count');
-    if(ct) ct.addEventListener('click',lbCountShow);
     var toc=$('#lb-toc');
     if(toc){
       toc.addEventListener('mousedown',function(e){e.preventDefault();});
@@ -117670,7 +119080,7 @@
      column is laid out once and read again, to check that the browser
      agrees. Typing that adds no line costs the reading and nothing
      else. */
-  var LB_KEEP_ST=/^(title|subtitle|h[123]|toch|bibh|enh|lofh|loth)$/;
+  var LB_KEEP_ST=/^(title|subtitle|h[123]|toch|bibh|enh|lofh|loth|abbh)$/;
   var LB_BRK_EPS=0.15;           /* px: nearer the foot, the browser says */
   var LB_BRK_MAX=24;             /* layouts one settle may make */
   /* the rules a paragraph is under */
@@ -118880,6 +120290,501 @@
     var b=$('#mi-lbtpl');
     if(b) menuAction('#mi-lbtpl',tplSave);   /* every kind's */
   }
+/* 57h6-logbook-word-count.js: a logbook's word count, what it leaves out
+   and its word limit. Part of the deck editor's single IIFE (see
+   00-page.js); it does not parse on its own. */
+  /* ---- The word count ----
+     The count on Review › Proofing, and at the foot of the window, is the
+     words a limit is about, which is seldom every word in the file.
+     `pres.lbwc` says what is left out and what the limit is:
+       off  the Heading 1s whose words are not counted (References,
+            Appendix), by their words in lower case; "" is what stands
+            before the first heading;
+       no   the parts not counted: "tbl" tables in the text, "cite"
+            citations, "fn" footnotes and endnotes, "box" captions and text
+            boxes, "bib" the reference list, "toc" contents and the lists of
+            figures and of tables;
+       n    the word limit;
+       lim  a limit for the words under one heading, {heading: n}.
+     Absent, everything is counted and there is no limit, which is what
+     Word counts: the text with its tables, notes, captions and text
+     boxes.
+     A word is what stands between spaces. A citation counts as it reads on
+     the page ("[1]" is one word, "(Smith et al., 2020)" four), a tracked
+     deletion is not counted, and a header or a footer never is. The
+     section being typed in is read off its column, so the count is of the
+     words on screen; the others are read from their stored paragraphs.
+     A press on the count opens what it is made of: the pages, characters
+     and paragraphs, each Heading 1 with its words and a tick to count it,
+     the parts with theirs, and the limit. With words highlighted the
+     count says how many of them there are. */
+  var LB_WC_PARTS=[['tbl','Tables'],['cite','Citations'],
+    ['fn','Footnotes and endnotes'],['box','Captions and text boxes'],
+    ['bib','Reference list'],['toc','Contents and lists']];
+  var LB_WC_TOC=/^(toch|toc[123]|lofh|lof|loth|lot|abbh|abb)$/;
+  var LB_WC_MAX=9999999;
+  var LB_WC_ZW=String.fromCharCode(8203);
+  /* what a heading is known by: its words, lower case */
+  function lbWcKey(name){
+    return String(name||'').split(LB_WC_ZW).join('').replace(/\s+/g,' ').trim()
+      .toLowerCase().slice(0,80);
+  }
+  function lbWcNorm(v){
+    if(!v||typeof v!=='object'||Array.isArray(v)) return null;
+    var o={},n=Math.floor(+v.n),off=[],no=[];
+    if(n>=1&&n<=LB_WC_MAX) o.n=n;
+    (Array.isArray(v.off)?v.off:[]).forEach(function(k){
+      if(typeof k!=='string') return;
+      k=lbWcKey(k);
+      if(off.indexOf(k)<0&&off.length<60) off.push(k);
+    });
+    if(off.length) o.off=off;
+    /* the parts in their own order, whatever order the file has them in */
+    if(Array.isArray(v.no)) LB_WC_PARTS.forEach(function(p){
+      if(v.no.indexOf(p[0])>=0) no.push(p[0]);});
+    if(no.length) o.no=no;
+    if(v.lim&&typeof v.lim==='object'&&!Array.isArray(v.lim)){
+      var lim={},c=0;
+      Object.keys(v.lim).forEach(function(k){
+        var m=Math.floor(+v.lim[k]);
+        if(m>=1&&m<=LB_WC_MAX&&c<60){lim[lbWcKey(k)]=m;c++;}
+      });
+      if(c) o.lim=lim;
+    }
+    return Object.keys(o).length?o:null;
+  }
+  function lbWcOf(){return lbWcNorm(pres&&pres.lbwc)||{};}
+  function lbWcWords(t){
+    t=String(t||'');
+    if(t.indexOf(LB_WC_ZW)>=0) t=t.split(LB_WC_ZW).join('');
+    return (t.match(/[^\s]+/g)||[]).length;
+  }
+  /* ---- reading the paragraphs -------------------------------------------- */
+  /* citations taken out of a paragraph's words, each kept as it reads;
+     `map` is asked for only when there is one */
+  function lbWcCites(o,map){
+    if(o.t.indexOf('[@')<0&&o.t.indexOf('\\cite')<0) return o;
+    var re=new RegExp(CITE_RE.source,'g'),m=map();
+    o.t=o.t.replace(re,function(all){
+      o.cites.push(citeSubst(all,m));return ' ';});
+    return o;
+  }
+  /* a paragraph of the column being typed in: {st, tb, t, cites, fns} --
+     its style, whether it is a table's row, its words, its citations as
+     they read and the notes it has marks for */
+  function lbWcLive(e,map){
+    var o={st:e.getAttribute('data-st')||'',tb:e.hasAttribute('data-tbl'),
+      t:'',cites:[],fns:[]};
+    (function walk(n){
+      for(var c=n.firstChild;c;c=c.nextSibling){
+        if(c.nodeType===3){o.t+=c.nodeValue;continue;}
+        if(c.nodeType!==1) continue;
+        var tg=c.tagName;
+        if(tg==='DEL') continue;
+        if(tg==='BR'){o.t+=' ';continue;}
+        if(tg==='SUP'&&c.hasAttribute('data-fn')){
+          o.fns.push(c.getAttribute('data-fn'));continue;}
+        if(tg==='SUP'&&c.hasAttribute('data-en')) continue;
+        if(tg==='MJX-CONTAINER'){o.t+=' x ';continue;}
+        if(c.classList.contains('lb-val')){
+          o.t+=c.getAttribute('data-show')||'';continue;}
+        if(c.classList.contains('lb-cite')){
+          o.cites.push(c.getAttribute('data-show')||'');o.t+=' ';continue;}
+        if(c.hasAttribute('data-td')||c.hasAttribute('data-tp')) o.t+=' ';
+        walk(c);
+      }
+    })(e);
+    return lbWcCites(o,map);
+  }
+  /* ...and one as it is stored */
+  function lbWcStored(p,map){
+    var h=String(p.h||''),o={st:p.st||'',tb:!!p.tbl,
+      t:valSubst(paraPlain(h)),cites:[],
+      fns:[]},m,re=/<sup[^>]*data-fn="([^"]+)"/g;
+    while((m=re.exec(h))) o.fns.push(m[1]);
+    return lbWcCites(o,map);
+  }
+  /* the stored sections' paragraphs are read once for the words they hold */
+  var lbWcSeen={};
+  function lbWcRows(key,map){
+    var live=lbTx();
+    if(live&&live._lbKey===key&&!live.__lbDead)
+      return paraEls(live).map(function(e){return lbWcLive(e,map);});
+    var fl=lbFlowOf(key),sig=JSON.stringify([fl.html||fl.text||'',
+      pres.cite||'']),got=lbWcSeen[key];
+    if(got&&got.of===pres&&got.sig===sig) return got.rows;
+    var rows=parasFrom(fl,fl.text,fl.html||'').map(function(p){
+      return lbWcStored(p,map);});
+    lbWcSeen[key]={of:pres,sig:sig,rows:rows};
+    return rows;
+  }
+  /* ---- the count ---------------------------------------------------------
+     {w, all, c, cn, p, pages, heads, parts}: the words counted and the
+     words there are, the counted characters (and without spaces) and
+     paragraphs, each Heading 1 as {key, name, w, on, lim} and each part
+     there is as {id, name, w, on}. A heading's words are those its ticked
+     parts give it, and a part's those under the ticked headings: what a
+     tick would add or take away. */
+  function lbWcTally(){
+    var W=lbWcOf(),off={},no={},cmap=null;
+    (W.off||[]).forEach(function(k){off[k]=1;});
+    (W.no||[]).forEach(function(k){no[k]=1;});
+    function map(){return cmap||(cmap=citeOrder());}
+    var g={key:'',name:'',w:0,any:false},heads=[g],by={'':g},parts={},
+      T={w:0,all:0,c:0,cn:0,p:0};
+    function put(part,grp,words,text){
+      if(!words) return;
+      var pOn=part==='text'||!no[part],gOn=!grp||!off[grp.key];
+      T.all+=words;
+      if(part!=='text'){
+        var P=parts[part]||(parts[part]={w:0});
+        if(gOn) P.w+=words;
+      }
+      if(grp){grp.any=true;if(pOn) grp.w+=words;}
+      if(!pOn||!gOn) return;
+      T.w+=words;
+      if(text!=null){
+        var t=text.split(LB_WC_ZW).join('');
+        T.c+=t.replace(/\n/g,'').length;T.cn+=t.replace(/\s/g,'').length;
+      }
+    }
+    lbSecList().forEach(function(r){
+      lbWcRows(r.id,map).forEach(function(o){
+        var st=o.st,n=lbWcWords(o.t);
+        if(st==='h1'){
+          var key=lbWcKey(o.t);
+          /* two headings with the same words are counted as one */
+          g=by[key];
+          if(!g){g=by[key]={key:key,name:o.t.split(LB_WC_ZW).join('').trim(),
+            w:0,any:false};heads.push(g);}
+        }
+        /* the lists made from the document, and the endnotes at its end,
+           are under no heading of their own */
+        if(st==='bib'||st==='bibh') put('bib',null,n,o.t);
+        else if(LB_WC_TOC.test(st)) put('toc',null,n,o.t);
+        else if(st==='en'||st==='enh') put('fn',null,n,o.t);
+        else{
+          put(o.tb?'tbl':'text',g,n,o.t);
+          if(n&&!(o.tb&&no.tbl)&&!off[g.key]) T.p++;
+        }
+        o.cites.forEach(function(c){put('cite',g,lbWcWords(c),c);});
+        o.fns.forEach(function(id){
+          var t=String(lbFnText(id)).replace(/<[^>]*>/g,' ');
+          put('fn',g,lbWcWords(t),t);
+        });
+      });
+    });
+    /* captions and text boxes, on whichever page they are */
+    (pres.slides||[]).forEach(function(s){
+      (s.annots||[]).forEach(function(a){
+        if(!a||a.k!=='text'||a.flow||a.hide) return;
+        var t=String(a.text||'');
+        put('box',null,lbWcWords(t),t);
+      });
+    });
+    T.pages=(pres.slides||[]).length;
+    T.heads=heads.filter(function(h){return h.any;}).map(function(h){
+      return {key:h.key,name:h.name,w:h.w,on:!off[h.key],
+        lim:(W.lim||{})[h.key]||0};
+    });
+    /* one heading is no choice */
+    if(T.heads.length<2&&!(W.off||[]).length&&!W.lim) T.heads=[];
+    T.parts=LB_WC_PARTS.filter(function(p){return parts[p[0]];})
+      .map(function(p){
+        return {id:p[0],name:p[1],w:parts[p[0]].w,on:!no[p[0]]};});
+    T.n=W.n||0;
+    return T;
+  }
+  /* how many words now, as the count shows them */
+  function lbWordsNow(){return isLogbook()?lbWcTally().w:0;}
+  /* the words highlighted in the text, or 0 */
+  function lbWcSel(){
+    var tx=lbTx(),s=window.getSelection();
+    if(!tx||!s||!s.rangeCount||s.isCollapsed) return 0;
+    var r=s.getRangeAt(0);
+    if(!tx.contains(r.startContainer)||!tx.contains(r.endContainer)) return 0;
+    return lbWcWords(String(s));
+  }
+  function lbWcNum(n){return (n||0).toLocaleString();}
+  /* ---- Today's words ----
+     How far the count has moved since this logbook was first on screen
+     today, and an aim for the day to write towards. Both are the writer's
+     and not the file's, so they are kept in the browser: the count the
+     day began at, by the logbook's name, and one aim for every logbook. */
+  var LB_DAY_KEY='jv-lbday',LB_DAY_AIM_KEY='jv-lbday-aim';
+  function lbDayStamp(){
+    var d=new Date();
+    return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  }
+  /* the count this logbook began the day at: `w`, the first time today */
+  function lbDayStart(w){
+    var all={},name=String(pres.name||''),day=lbDayStamp();
+    try{all=JSON.parse(lsGet(LB_DAY_KEY)||'{}')||{};}catch(e){all={};}
+    var r=all[name];
+    if(r&&r.d===day&&typeof r.w==='number') return r.w;
+    /* a day begun: the days before it are let go */
+    Object.keys(all).forEach(function(k){
+      if(!all[k]||all[k].d!==day) delete all[k];});
+    all[name]={d:day,w:w};
+    lsSet(LB_DAY_KEY,JSON.stringify(all),true);
+    return w;
+  }
+  function lbDayAim(){
+    var v=Math.floor(+lsGet(LB_DAY_AIM_KEY));
+    return v>=1&&v<=LB_WC_MAX?v:0;
+  }
+  /* "+312" or, when more was cut than written, a minus and the number */
+  function lbDaySay(n){
+    return (n<0?'\u2212':'+')+lbWcNum(Math.abs(n));
+  }
+  /* ---- the count on the ribbon and at the foot of the window ------------- */
+  function lbCountSync(){
+    var foot=$('#sht-words'),on=isLogbook();
+    if(foot&&foot.hidden===on) foot.hidden=!on;
+    if(!on) return;
+    var T=lbWcTally(),sel=lbWcSel(),words,state='';
+    if(sel) words=lbWcNum(sel)+' of '+lbWcNum(T.w)+' words';
+    else if(T.n){
+      words=lbWcNum(T.w)+' / '+lbWcNum(T.n)+' words';
+      state=T.w>T.n?'over':T.w>=T.n*0.9?'near':'';
+    } else words=lbWcNum(T.w)+' word'+(T.w===1?'':'s');
+    /* with an aim for the day, the foot of the window says how the day
+       is going; the ribbon's count stays the width it is */
+    T.day=T.w-lbDayStart(T.w);
+    var aim=lbDayAim(),today=(aim&&!sel)?', '+lbDaySay(T.day)+' today':'';
+    ['lb-count','sht-words'].forEach(function(id){
+      var b=$('#'+id),t=b&&b.querySelector('.lb-count-t');
+      if(!t) return;
+      var say=words+(id==='sht-words'?today:'');
+      if(t.textContent!==say) t.textContent=say;
+      if((b.getAttribute('data-limit')||'')!==state){
+        if(state) b.setAttribute('data-limit',state);
+        else b.removeAttribute('data-limit');
+      }
+    });
+    if(typeof lbNavSoon==='function'&&(T.n||lbWcOf().lim)) lbNavSoon();
+    lbWcDraw(T);
+  }
+  /* ---- changing what is counted ------------------------------------------ */
+  function lbWcSet(fn){
+    flushTextEdits();histTyped();
+    var W=lbWcOf();
+    fn(W);
+    W=lbWcNorm(W);
+    if(W) pres.lbwc=W; else delete pres.lbwc;
+    markDirty();
+    lbNavSig='';
+    lbCountSync();
+    lbWcDraw(null,true);
+    if(typeof lbNavSync==='function') lbNavSync();
+    if(typeof lbProofSoon==='function') lbProofSoon(0);
+  }
+  function lbWcToggle(list,key,on){
+    return function(W){
+      var a=(W[list]||[]).filter(function(k){return k!==key;});
+      if(!on) a.push(key);
+      W[list]=a;
+    };
+  }
+  /* ---- the pop-up: what the count is made of ----------------------------- */
+  var lbWcMenuEl=null;
+  function lbWcRow(m,name,n,on,title,change){
+    var row=document.createElement('label');row.className='lb-wc-row';
+    var ck=document.createElement('input');ck.type='checkbox';ck.checked=on;
+    ck.addEventListener('change',function(){change(ck.checked);});
+    var nm=document.createElement('span');nm.className='lb-wc-name';
+    nm.textContent=name;
+    var num=document.createElement('span');num.className='lb-wc-n';
+    num.textContent=lbWcNum(n);
+    row.appendChild(ck);row.appendChild(nm);row.appendChild(num);
+    row.title=title;
+    m.appendChild(row);
+    return row;
+  }
+  function lbWcNumBox(value,label,hint,put){
+    var inp=document.createElement('input');
+    inp.type='number';inp.min='1';inp.step='1';inp.className='pz-num lb-wc-lim';
+    inp.setAttribute('aria-label',label);inp.title=label;
+    inp.placeholder=hint;
+    if(value) inp.value=String(value);
+    inp.addEventListener('keydown',function(e){
+      if(e.key==='Enter'){e.preventDefault();inp.blur();}
+      if(e.key!=='Escape') e.stopPropagation();
+    });
+    inp.addEventListener('change',function(){
+      var v=Math.floor(+inp.value);
+      put(v>=1&&v<=LB_WC_MAX?v:0);
+    });
+    return inp;
+  }
+  function lbWcStat(host,label,value){
+    var d=document.createElement('div');d.className='proof-num';
+    var a=document.createElement('span');a.textContent=label;
+    var b=document.createElement('b');b.textContent=value;
+    d.appendChild(a);d.appendChild(b);host.appendChild(d);
+  }
+  /* Drawn again as the words change, but never under a number being
+     typed; a change made in it (`own`) draws it at once, and the box the
+     keyboard was in has the keyboard again. */
+  function lbWcDraw(T,own){
+    var m=lbWcMenuEl;
+    if(!m||!m.isConnected||m.hidden) return;
+    var ae=document.activeElement,at=-1;
+    if(ae&&m.contains(ae)){
+      if(!own&&ae.type==='number') return;
+      at=[].indexOf.call(m.querySelectorAll('input'),ae);
+    }
+    T=T||lbWcTally();
+    var top=m.scrollTop;
+    m.innerHTML='';
+    var nums=document.createElement('div');nums.className='proof-nums lb-wc-nums';
+    lbWcStat(nums,'Words',lbWcNum(T.w));
+    lbWcStat(nums,'Pages',lbWcNum(T.pages));
+    lbWcStat(nums,'Characters',lbWcNum(T.c));
+    lbWcStat(nums,'Paragraphs',lbWcNum(T.p));
+    lbWcStat(nums,'Without spaces',lbWcNum(T.cn));
+    if(T.day==null) T.day=T.w-lbDayStart(T.w);
+    lbWcStat(nums,'Today',lbDaySay(T.day)+(Math.abs(T.day)===1?' word'
+      :' words'));
+    var sel=lbWcSel();
+    if(sel) lbWcStat(nums,'Highlighted',lbWcNum(sel)+(sel===1?' word':' words'));
+    m.appendChild(nums);
+    if(T.w!==T.all){
+      var all=document.createElement('div');all.className='lb-wc-note';
+      all.textContent=lbWcNum(T.all)+' words with everything counted';
+      m.appendChild(all);
+    }
+    if(T.heads.length){
+      menuHead(m,'counted, heading by heading');
+      T.heads.forEach(function(h){
+        var row=lbWcRow(m,h.name||'Before the first heading',h.w,h.on,
+          h.on?'Counted. Untick to leave these words out of the count'
+            :'Left out of the count',
+          function(on){lbWcSet(lbWcToggle('off',h.key,on));});
+        if(h.lim&&h.w>h.lim) row.classList.add('lb-wc-over');
+        row.appendChild(lbWcNumBox(h.lim,'A word limit for the words under '
+          +(h.name?'“'+h.name+'”':'the first heading'),'limit',function(v){
+          lbWcSet(function(W){
+            var lim=W.lim||{};
+            if(v) lim[h.key]=v; else delete lim[h.key];
+            W.lim=lim;
+          });
+        }));
+      });
+    }
+    if(T.parts.length){
+      menuHead(m,'counted as well');
+      T.parts.forEach(function(p){
+        lbWcRow(m,p.name,p.w,p.on,
+          p.on?'Counted. Untick to leave these words out of the count'
+            :'Left out of the count',
+          function(on){lbWcSet(lbWcToggle('no',p.id,on));});
+      });
+    }
+    menuHead(m,'word limit');
+    var lr=document.createElement('div');lr.className='lb-wc-limrow';
+    lr.appendChild(lbWcNumBox(T.n,'The word limit for the whole logbook',
+      'e.g. 3000',
+      function(v){lbWcSet(function(W){if(v) W.n=v; else delete W.n;});}));
+    var say=document.createElement('span');say.className='lb-wc-say';
+    if(T.n){
+      var d=T.n-T.w;
+      say.textContent=d>=0?lbWcNum(d)+(d===1?' word':' words')+' left'
+        :lbWcNum(-d)+(d===-1?' word':' words')+' over the limit';
+      if(d<0) say.classList.add('lb-wc-over');
+    } else say.textContent='No limit set';
+    lr.appendChild(say);
+    m.appendChild(lr);
+    /* an aim for the day: the writer's, for every logbook */
+    menuHead(m,'aim for today');
+    var dr=document.createElement('div');dr.className='lb-wc-limrow';
+    var aim=lbDayAim();
+    dr.appendChild(lbWcNumBox(aim,'How many words to write in a day',
+      'e.g. 500',function(v){
+        lsSet(LB_DAY_AIM_KEY,v?String(v):'',true);
+        lbCountSync();lbWcDraw(null,true);
+      }));
+    var ds=document.createElement('span');ds.className='lb-wc-say';
+    ds.textContent=!aim?'No aim set'
+      :T.day>=aim?'Reached: '+lbWcNum(T.day)+' words today'
+      :lbWcNum(aim-Math.max(0,T.day))+' to go';
+    dr.appendChild(ds);
+    m.appendChild(dr);
+    m.scrollTop=top;
+    lbWcPlace(m);
+    var back=at>=0?m.querySelectorAll('input')[at]:null;
+    if(back) try{back.focus({preventScroll:true});}catch(e){}
+  }
+  /* under the button on the ribbon; over the one at the foot of the
+     window, its right edge on the button's, however tall it has grown */
+  function lbWcPlace(m){
+    var btn=m._lbBtn;
+    if(!btn||!btn.isConnected) return;
+    floatMenu(btn,m);
+    if(btn.id!=='sht-words') return;
+    var r=btn.getBoundingClientRect(),h=m.offsetHeight,w=m.offsetWidth;
+    m.style.top=Math.max(8,Math.round(r.top-h-6))+'px';
+    m.style.left=Math.max(8,Math.round(Math.min(r.right,window.innerWidth-8)
+      -w))+'px';
+  }
+  function lbWcOpen(btn){
+    var m=document.createElement('div');
+    m.className='sh-menu lb-wc-menu';m.id='lb-count-menu';
+    m.addEventListener('keydown',function(e){
+      if(e.key!=='Escape') e.stopPropagation();});
+    lbWcMenuEl=m;m._lbBtn=btn;
+    flushTextEdits();
+    overlayMount(btn,m);
+    lbWcDraw();
+  }
+  /* ---- the Headings pane ------------------------------------------------- */
+  /* With a limit set, each Heading 1 in the Navigation pane says its
+     words, and its own limit when it has one. `heads` are lbHeadings'. */
+  function lbWcNavOn(){var W=lbWcOf();return !!(W.n||W.lim);}
+  function lbWcNavSay(){
+    if(!lbWcNavOn()) return null;
+    var out={};
+    lbWcTally().heads.forEach(function(h){out[h.key]=h;});
+    return out;
+  }
+  function lbWcNavMark(b,hd,say){
+    if(!say||hd.st!=='h1') return;
+    var h=say[lbWcKey(hd.t)];
+    if(!h) return;
+    b.appendChild(document.createTextNode(' '));
+    var n=document.createElement('span');n.className='lb-nav-n';
+    n.textContent=h.on?lbWcNum(h.w)+(h.lim?' / '+lbWcNum(h.lim):''):'not counted';
+    if(h.on&&h.lim&&h.w>h.lim) n.classList.add('lb-wc-over');
+    b.appendChild(n);
+    b.title+=h.on?' ('+lbWcNum(h.w)+' words)':' (not counted)';
+  }
+  /* ---- the doors --------------------------------------------------------- */
+  function lbWcBoot(){
+    ['lb-count','sht-words'].forEach(function(id){
+      var b=$('#'+id);
+      if(!b) return;
+      b.addEventListener('mousedown',function(e){e.preventDefault();});
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        if(b.getAttribute('aria-expanded')==='true'){
+          overlayDrop(lbWcMenuEl);
+          b.setAttribute('aria-expanded','false');
+        } else lbWcOpen(b);
+      });
+    });
+    /* words highlighted are counted on their own: the count is read again
+       only as a highlight comes, changes or goes */
+    var t=null,was=0;
+    document.addEventListener('selectionchange',function(){
+      if(!isLogbook()||mode!=='edit') return;
+      clearTimeout(t);
+      t=setTimeout(function(){
+        var now=lbWcSel();
+        if(now===was) return;
+        was=now;lbCountSync();
+      },180);
+    });
+  }
 /* 57i-starboard.js: a starboard, one endless board.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
@@ -119892,7 +121797,7 @@
             var st=p.getAttribute('data-st')||'';
             if(LB_TOC_LV[st]&&!/^toc/.test(st))
               heads.push({pg:pages?pages[k]:0,lv:LB_TOC_LV[st],st:st,
-                t:(p.textContent||'').replace(/\u200b/g,'').trim()});
+                t:valSubst(p.textContent||'').replace(/\u200b/g,'').trim()});
           });
           return;
         }
@@ -119902,7 +121807,7 @@
           if(LB_TOC_LV[p.st])
             heads.push({pg:pages?r.at+Math.min(r.n-1,pp[k]||0):0,
               lv:LB_TOC_LV[p.st],st:p.st,
-              t:paraPlain(p.h).replace(/\u200b/g,'').trim()});
+              t:valSubst(paraPlain(p.h)).replace(/\u200b/g,'').trim()});
         });
       });
       /* a logbook that numbers its headings lists them numbered */
@@ -120147,6 +122052,8 @@
       out+='<w:r>'+rp+'<w:fldChar w:fldCharType="end"/></w:r>';
     }
     function txt(v,f){
+      /* a named value as what it says */
+      v=valSubst(v);
       /* a formula is Word's own maths; one it has no maths for stays the
          LaTeX it was written in, which typesets here again */
       if(!f.del&&!f.va&&cx.eq&&(v.indexOf('$')>=0||/\\[(\[]/.test(v))){
@@ -120348,6 +122255,8 @@
   DX_STYLE.enh='TOCHeading';DX_STYLE.en='EndnoteText';
   DX_STYLE.lofh='TOCHeading';DX_STYLE.loth='TOCHeading';
   DX_STYLE.lof='TableofFigures';DX_STYLE.lot='TableofFigures';
+  /* ...and the list of abbreviations' heading */
+  DX_STYLE.abbh='TOCHeading';
   var DX_JC={c:'center',r:'right',j:'both'};
   /* the image bytes of an object on a page, as Word takes them (PNG,
      JPEG, GIF) -- a picture of another type drawn into a PNG first */
@@ -120918,6 +122827,12 @@
             num=after?String(after.textContent||''):'';
             h=esc(aEl.textContent||'')+'\t'+esc(num);
           }
+        }
+        /* a line of the list of abbreviations: a tab after the
+           abbreviation, its words hung under each other */
+        if(p.st==='abb'){
+          var ab=lbAbbrDx(h,textW);
+          ppr+=ab.ppr;h=ab.h;
         }
         /* a line a picture holds is that picture, in line */
         /* its label goes with it */
@@ -121921,6 +123836,578 @@
       var o=dxiFxOf(q,env.theme,pt,env.unit);
       Object.keys(o).forEach(function(k){out[k]=o[k];});});
     return out;
+  }
+/* 57j5-logbook-markdown.js: a logbook's words as Markdown. Part of the deck
+   editor's single IIFE (see 00-page.js); it does not parse on its own. */
+  /* ---- A logbook as Markdown ----
+     File › For review (.md) writes a presentation out slide by slide. A
+     logbook is its running text, so it is written as the document it is:
+     its title and headings as Markdown headings, lists as lists (a ticked
+     or unticked box as a task), tables as tables, a quote as a quote, code
+     between fences, bold, italic, strikethrough and links as Markdown has
+     them, and each footnote as a note at the foot of the file. A citation
+     stays `[@key]` and maths stays between dollar signs, which is how
+     Pandoc and Quarto read both, and a reference stays the `\ref` it is.
+     What is left out is what is made from the document and would be made
+     again from the Markdown: the contents, and the lists of figures and
+     of tables. A tracked deletion is not among the words. A picture in
+     line is named by its caption. */
+  var LB_MD_LISTS=/^(toch|toc[123]|lofh|lof|loth|lot)$/;
+  /* words as Markdown reads them: a star is a star, and what would open a
+     tag is not one. Maths and code are left exactly as typed. */
+  function lbMdEsc(t){
+    var out='',re=/\$\$[\s\S]*?\$\$|\$[^$\n]+\$|`[^`\n]+`/g,at=0,m;
+    function plain(s){
+      return s.replace(/\*/g,'\\*').replace(/<(?=[A-Za-z\/!])/g,'\\<');
+    }
+    while((m=re.exec(t))){
+      out+=plain(t.slice(at,m.index))+m[0];
+      at=m.index+m[0].length;
+    }
+    return out+plain(t.slice(at));
+  }
+  /* the words of an element, with their marks: `cx` collects the notes
+     marked on the way ({fn: [ids]}) and says when a table's cell is being
+     read (`cell`) */
+  function lbMdInline(el,cx){
+    function wrap(mark,s,end){
+      /* the marks hug the words: a space inside them undoes them */
+      var m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s);
+      return m[2]?m[1]+mark+m[2]+(end||mark)+m[3]:s;
+    }
+    function walk(n){
+      var out='';
+      for(var c=n.firstChild;c;c=c.nextSibling){
+        if(c.nodeType===3){
+          var v=valSubst(c.nodeValue.split(LB_WC_ZW).join(''));
+          out+=cx.cell?lbMdEsc(v).replace(/\|/g,'\\|'):lbMdEsc(v);
+          continue;
+        }
+        if(c.nodeType!==1) continue;
+        var tg=c.tagName;
+        if(tg==='DEL') continue;
+        if(tg==='BR'){out+=cx.cell?'<br>':'  \n';continue;}
+        if(tg==='SUP'&&c.hasAttribute('data-fn')){
+          var id=c.getAttribute('data-fn');
+          if(cx.fn.indexOf(id)<0) cx.fn.push(id);
+          out+='[^'+(cx.fn.indexOf(id)+1)+']';
+          continue;
+        }
+        if(tg==='SUP'&&c.hasAttribute('data-en')){
+          out+='[^en-'+c.getAttribute('data-en')+']';
+          continue;
+        }
+        var s=walk(c);
+        if(tg==='B'||tg==='STRONG') out+=wrap('**',s);
+        else if(tg==='I'||tg==='EM') out+=wrap('*',s);
+        else if(tg==='S') out+=wrap('~~',s);
+        else if(tg==='U') out+=wrap('<u>',s,'</u>');
+        else if(tg==='SUP') out+=wrap('<sup>',s,'</sup>');
+        else if(tg==='SUB') out+=wrap('<sub>',s,'</sub>');
+        else if(tg==='A'&&/^(https?:|mailto:)/i.test(c.getAttribute('href')||''))
+          out+='['+s+']('+c.getAttribute('href')+')';
+        else if(c.hasAttribute('data-tp')&&out) out+='<br>'+s;
+        else out+=s;
+      }
+      return out;
+    }
+    return walk(el);
+  }
+  /* a table's rows, as a table: its first row heads it, as Markdown wants */
+  function lbMdTable(rows,cx){
+    var host=document.createElement('div'),out=[],wide=0;
+    var cells=rows.map(function(p){
+      host.innerHTML=p.h||'';
+      cx.cell=true;
+      var row=[].map.call(host.querySelectorAll('span[data-td]'),function(td){
+        return lbMdInline(td,cx).trim();});
+      cx.cell=false;
+      wide=Math.max(wide,row.length);
+      return row;
+    });
+    cells.forEach(function(row,i){
+      while(row.length<wide) row.push('');
+      out.push('| '+row.join(' | ')+' |');
+      if(!i) out.push('|'+row.map(function(){return ' --- ';}).join('|')+'|');
+    });
+    return out.join('\n');
+  }
+  /* a picture in line: its caption, or what it is called */
+  function lbMdPicture(p,key){
+    var hit=typeof lbObjFind==='function'?lbObjFind(p.obj,key):null;
+    if(!hit) return '';
+    var ci=capOfFig(hit.s,hit.a),cap=ci>=0?hit.s.annots[ci]:null;
+    var words=cap?paraPlain(cap.html||'')||String(cap.text||''):'';
+    words=String(words||hit.a.alt||hit.a.name||'Picture').replace(/\s+/g,' ')
+      .trim();
+    return '*['+lbMdEsc(words)+']*';
+  }
+  function lbMarkdown(){
+    flushTextEdits();
+    var dp=lbDocParas(),ps=dp.ps,marks=parasMarks(ps),blocks=[],
+      cx={fn:[],cell:false},host=document.createElement('div');
+    /* with a title, Heading 1 is the level under it */
+    var down=ps.some(function(p){return p.st==='title';})?1:0;
+    function words(p){host.innerHTML=p.h||'';return lbMdInline(host,cx).trim();}
+    function hashes(n){return new Array(n+1).join('#')+' ';}
+    if(!down) blocks.push('# '+lbMdEsc(pres.name||'Logbook'));
+    for(var i=0;i<ps.length;i++){
+      var p=ps[i],st=p.st||'';
+      if(LB_MD_LISTS.test(st)) continue;
+      if(p.tbl){
+        var rows=[p];
+        while(ps[i+1]&&ps[i+1].tbl===p.tbl) rows.push(ps[++i]);
+        blocks.push(lbMdTable(rows,cx));
+        continue;
+      }
+      if(st==='pre'){
+        var code=[paraPlain(p.h)];
+        while(ps[i+1]&&ps[i+1].st==='pre') code.push(paraPlain(ps[++i].h));
+        blocks.push(mdFenced('',code.join('\n').split(LB_WC_ZW).join('')));
+        continue;
+      }
+      if(p.obj){
+        var pic=lbMdPicture(p,String(dp.at[i]||'').split('|')[0]);
+        if(pic) blocks.push(pic);
+        continue;
+      }
+      var t=words(p);
+      if(!t) continue;
+      if(st==='title') blocks.push('# '+t);
+      else if(st==='subtitle') blocks.push('*'+t+'*');
+      else if(/^h[123]$/.test(st)) blocks.push(hashes(+st.charAt(1)+down)+t);
+      else if(st==='bibh'||st==='enh'||st==='abbh') blocks.push(hashes(1+down)+t);
+      else if(st==='quote') blocks.push({quote:'> '+t.replace(/\n/g,'\n> ')});
+      else if(st==='en'){
+        /* an endnote: the note its mark names */
+        var en=/^\[\^(en-[^\]]+)\]\s*/.exec(t);
+        blocks.push({note:en?'[^'+en[1]+']: '+t.slice(en[0].length):t});
+      } else if(st==='abb'){
+        blocks.push({item:'- '+t.replace(/^(\*\*[^*]+\*\*)\s*/,'$1: ')});
+      } else if(p.list){
+        var pad=new Array((p.lvl||0)+1).join('    '),mk=marks[i]||{};
+        var box=/^[☐☑]\s*/.exec(t),ord=!box&&listIsOrdered(p.list);
+        blocks.push({item:pad+(box?'- ['+(box[0].charAt(0)==='☑'?'x':' ')+'] '
+          +t.slice(box[0].length):(ord?(mk.n||1)+'. ':'- ')+t),
+          list:(p.lvl||0)+(ord?'n':'b')});
+      } else{
+        /* a line that would read as a heading, a quote or a list is a line */
+        blocks.push(t.replace(/^(#{1,6} |> |[-+] |\d+[.)] )/,'\\$1'));
+      }
+    }
+    cx.fn.forEach(function(id,k){
+      blocks.push({note:'[^'+(k+1)+']: '+lbMdEsc(String(lbFnText(id))
+        .replace(/<[^>]*>/g,' ').split(LB_WC_ZW).join('').replace(/\s+/g,' ')
+        .trim())});
+    });
+    /* A blank line between blocks; none between the items of one list or
+       between notes. A list of numbers after one of bullets is a new list,
+       and the paragraphs of one quotation stay one quotation. */
+    var out='';
+    blocks.forEach(function(b,k){
+      var was=blocks[k-1]||'',text=typeof b==='string'?b
+        :(b.item||b.note||b.quote),gap='\n\n';
+      if(!k) gap='';
+      else if(b.quote&&was.quote) gap='\n>\n';
+      else if(b.note&&was.note) gap='\n';
+      else if(b.item&&was.item&&(b.list===was.list||!b.list||!was.list
+        ||b.list.charAt(0)!=='0'||was.list.charAt(0)!=='0')) gap='\n';
+      out+=gap+text;
+    });
+    return out+'\n';
+  }
+  /* What Export for review lists for a logbook: what Proofread finds, each
+     going to its words. */
+  var LB_REVIEW_WHY='The words of the logbook as Markdown, as Pandoc and '
+    +'Quarto read it: headings, lists, tables, footnotes and citations.\n'
+    +'The list is what Proofread finds: press a line to go to its words.\n'
+    +'Review › Proofread has the same list, with a button that makes each '
+    +'change, and Checks to choose what is looked for.';
+  function lbReviewLints(){
+    flushTextEdits();
+    var paras=lbProofRead(),names={};
+    LB_PROOF_KINDS.forEach(function(k){names[k[0]]=k[1];});
+    return lbProofRun(paras,{lang:lbLang(),off:lbProofOff(),ok:lbProofOk()})
+      .map(function(f){
+        return {sev:f.k==='todo'?'err':'warn',si:null,i:null,
+          head:names[f.k]+': '+lbProofClip(f.w,70),why:f.say,
+          go:function(){
+            lbProofShow(true);
+            var now=lbProofAgain(f,paras[f.i])||f;
+            if(!lbProofGo(now)) lbProofSoon(0);
+          }};
+      });
+  }
+/* 57j6-logbook-latex.js: a logbook's words as LaTeX. Part of the deck
+   editor's single IIFE (see 00-page.js); it does not parse on its own. */
+  /* ---- A logbook as LaTeX ----
+     File > LaTeX (.tex) writes a logbook as an article that compiles as it
+     is and that a journal's template can take: its title, its headings as
+     sections, lists, quotations, code, tables and footnotes; a citation as
+     \cite, a cross-reference as the \ref it already is, with the \label on
+     what it names; maths as it was typed, a numbered equation in an
+     equation environment. A picture in line is a figure with its caption,
+     naming a file to save beside the .tex, and the sources are a .bib file
+     beside it (References > Export .bib). What LaTeX makes from the
+     document it is asked to make again: the contents, the lists of figures
+     and of tables, and the reference list. A tracked deletion is not among
+     the words, and a named value says what it says. */
+  var LB_TEX_CH={'\\':'\\textbackslash{}','{':'\\{','}':'\\}','#':'\\#',
+    '$':'\\$','%':'\\%','&':'\\&','_':'\\_','^':'\\textasciicircum{}',
+    '~':'\\textasciitilde{}'};
+  /* what is LaTeX already among the words, and stays as typed: the
+     commands a reference and a citation are, and a dollar written \$ */
+  var LB_TEX_KEEP=new RegExp('~?\\\\(?:ref|eqref|autoref|cref|Cref|nameref'
+    +'|pageref|cpageref|Cpageref|cite[a-z]*)\\*?[{][^}]*[}]'
+    +'|\\\\[$]|\\[@[^\\]\\s][^\\]]*\\]','g');
+  /* [@key], [@a; @b] and [@key, p. 3] as \cite */
+  function lbTexCite(tok){
+    var parts=tok.slice(1,-1).split(';').map(function(x){
+      var m=/^\s*@?\s*([^\s,]+)\s*(?:,\s*([\s\S]*))?$/.exec(x);
+      return m?{k:m[1],loc:(m[2]||'').trim()}:null;
+    }).filter(function(x){return x;});
+    if(!parts.length) return '';
+    if(!parts.some(function(x){return x.loc;}))
+      return '\\cite{'+parts.map(function(x){return x.k;}).join(',')+'}';
+    return parts.map(function(x){
+      return '\\cite'+(x.loc?'['+lbTexPlain(x.loc)+']':'')+'{'+x.k+'}';
+    }).join(', ');
+  }
+  /* Letters and signs typed as themselves that pdfLaTeX has no glyph for
+     among words: a Greek letter and the signs of sums are maths there.
+     [code point, what LaTeX is given]; the Greek small letters run from
+     alpha (945) in the order of LB_TEX_GREEK. */
+  var LB_TEX_GREEK=['alpha','beta','gamma','delta','epsilon','zeta','eta',
+    'theta','iota','kappa','lambda','mu','nu','xi','o','pi','rho','varsigma',
+    'sigma','tau','upsilon','phi','chi','psi','omega'];
+  var LB_TEX_SIGNS=[[915,'$\\Gamma$'],[916,'$\\Delta$'],[920,'$\\Theta$'],
+    [923,'$\\Lambda$'],[926,'$\\Xi$'],[928,'$\\Pi$'],[931,'$\\Sigma$'],
+    [934,'$\\Phi$'],[936,'$\\Psi$'],[937,'$\\Omega$'],
+    [177,'$\\pm$'],[215,'$\\times$'],[247,'$\\div$'],[176,'\\textdegree{}'],
+    [181,'\\textmu{}'],[8722,'$-$'],[8804,'$\\leq$'],[8805,'$\\geq$'],
+    [8800,'$\\neq$'],[8776,'$\\approx$'],[8734,'$\\infty$'],
+    [8594,'$\\rightarrow$'],[8592,'$\\leftarrow$'],[8596,'$\\leftrightarrow$'],
+    [8658,'$\\Rightarrow$'],[8730,'$\\surd$'],[8721,'$\\sum$'],
+    [8706,'$\\partial$'],[8733,'$\\propto$'],[8764,'$\\sim$'],
+    [8226,'\\textbullet{}'],[10003,'$\\checkmark$']];
+  var LB_TEX_UNI=null;
+  function lbTexUni(){
+    if(LB_TEX_UNI) return LB_TEX_UNI;
+    var m={};
+    LB_TEX_GREEK.forEach(function(n,i){
+      m[String.fromCharCode(945+i)]=n==='o'?'o':'$\\'+n+'$';});
+    LB_TEX_SIGNS.forEach(function(p){m[String.fromCharCode(p[0])]=p[1];});
+    return (LB_TEX_UNI=m);
+  }
+  /* words with nothing of LaTeX's in them */
+  function lbTexPlain(s){
+    var uni=lbTexUni();
+    return String(s).replace(/[\\{}#$%&_^~]/g,function(c){return LB_TEX_CH[c];})
+      .split(String.fromCharCode(160)).join('~')
+      .replace(/[^\x00-\xff]|[\xb0\xb1\xb5\xd7\xf7]/g,function(c){
+        return uni[c]||c;});
+  }
+  /* the words between two formulas: LaTeX's own characters escaped, a
+     reference left as typed, a citation made a \cite */
+  function lbTexWords(t){
+    var out='',re=new RegExp(LB_TEX_KEEP.source,'g'),at=0,m;
+    while((m=re.exec(t))){
+      out+=lbTexPlain(t.slice(at,m.index));
+      out+=m[0].charAt(0)==='['?lbTexCite(m[0]):m[0];
+      at=m.index+m[0].length;
+    }
+    return out+lbTexPlain(t.slice(at));
+  }
+  /* words as LaTeX reads them. What is maths is what the page typesets
+     as maths (texFind), left exactly as typed. */
+  function lbTexEsc(t){
+    t=String(t==null?'':t);
+    var out='',at=0;
+    texFind(t).forEach(function(f){
+      out+=lbTexWords(t.slice(at,f.at))+t.slice(f.at,f.end);
+      at=f.end;
+    });
+    return out+lbTexWords(t.slice(at));
+  }
+  /* a web address inside \href's first braces */
+  function lbTexUrl(u){
+    return String(u).replace(/[{}\\]/g,'')
+      .replace(/[%#&]/g,function(c){return '\\'+c;});
+  }
+  /* the words of an element, with their marks. `cx` is the document being
+     written: the packages it needs (`pk`), its endnotes by id (`en`) */
+  function lbTexInline(el,cx){
+    function wrap(open,s){
+      /* the command hugs the words: the space round them stays outside */
+      var m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s);
+      return m[2]?m[1]+open+m[2]+'}'+m[3]:s;
+    }
+    function walk(n){
+      var out='';
+      for(var c=n.firstChild;c;c=c.nextSibling){
+        if(c.nodeType===3){
+          out+=lbTexEsc(valSubst(c.nodeValue.split(LB_WC_ZW).join('')));
+          continue;
+        }
+        if(c.nodeType!==1) continue;
+        var tg=c.tagName;
+        if(tg==='DEL') continue;
+        if(tg==='BR'){out+=cx.cell?' ':'\\\\\n';continue;}
+        if(tg==='SUP'&&c.hasAttribute('data-fn')){
+          out+='\\footnote{'+lbTexEsc(String(lbFnText(c.getAttribute('data-fn')))
+            .replace(/<[^>]*>/g,' ').split(LB_WC_ZW).join('')
+            .replace(/\s+/g,' ').trim())+'}';
+          continue;
+        }
+        if(tg==='SUP'&&c.hasAttribute('data-en')){
+          var en=cx.en[c.getAttribute('data-en')];
+          if(en!=null){cx.pk.enotez=1;out+='\\endnote{'+en+'}';}
+          continue;
+        }
+        var s=walk(c);
+        if(tg==='B'||tg==='STRONG') out+=wrap('\\textbf{',s);
+        else if(tg==='I'||tg==='EM') out+=wrap('\\emph{',s);
+        else if(tg==='U') out+=wrap('\\underline{',s);
+        else if(tg==='S'){cx.pk.ulem=1;out+=wrap('\\sout{',s);}
+        else if(tg==='SUP') out+=wrap('\\textsuperscript{',s);
+        else if(tg==='SUB') out+=wrap('\\textsubscript{',s);
+        else if(tg==='A'&&/^(https?:|mailto:)/i.test(c.getAttribute('href')||''))
+          out+=wrap('\\href{'+lbTexUrl(c.getAttribute('href'))+'}{',s);
+        else if(c.hasAttribute('data-tp')&&out) out+=' '+s;
+        else out+=s;
+      }
+      return out;
+    }
+    return walk(el);
+  }
+  /* a table's rows as a tabular: a header row over a rule */
+  function lbTexTable(rows,cx){
+    var host=document.createElement('div'),wide=0,out=[];
+    cx.pk.booktabs=1;
+    var cells=rows.map(function(p){
+      host.innerHTML=p.h||'';
+      cx.cell=true;
+      var row=[].map.call(host.querySelectorAll('span[data-td]'),function(td){
+        return lbTexInline(td,cx).replace(/\s+/g,' ').trim();});
+      cx.cell=false;
+      wide=Math.max(wide,row.length);
+      return row;
+    });
+    if(!wide) return '';
+    out.push('\\begin{center}','\\begin{tabular}{'
+      +new Array(wide+1).join('l')+'}','\\toprule');
+    cells.forEach(function(row,i){
+      while(row.length<wide) row.push('');
+      out.push(row.join(' & ')+' \\\\');
+      if(rows[i].th&&rows[i+1]&&!rows[i+1].th) out.push('\\midrule');
+    });
+    out.push('\\bottomrule','\\end{tabular}','\\end{center}');
+    return out.join('\n');
+  }
+  /* a paragraph that is one display formula and nothing else: [its TeX,
+     the environment it is already in or ''] */
+  function lbTexDisplay(t){
+    var fs=texFind(t),f=fs[0];
+    if(fs.length!==1||!f.d||t.slice(0,f.at).trim()||t.slice(f.end).trim())
+      return null;
+    var tex=f.tex.trim();
+    var env=/^\\begin[{](align|gather|multline|eqnarray|flalign|alignat)(\*?)[}]/
+      .exec(tex);
+    return [tex,env?env[1]+env[2]:''];
+  }
+  /* a picture in line: a figure naming the file to save beside the .tex */
+  function lbTexFigure(p,key,cx){
+    var hit=typeof lbObjFind==='function'?lbObjFind(p.obj,key):null;
+    if(!hit) return '';
+    var ci=capOfFig(hit.s,hit.a),cap=ci>=0?hit.s.annots[ci]:null;
+    var words=cap?(paraPlain(cap.html||'')||String(cap.text||'')):'';
+    /* LaTeX writes "Figure 1." itself */
+    words=String(words).replace(/^\s*(Figure|Fig\.?|Table)\s*[{]fig[}][.:]?\s*/i,'')
+      .replace(/\s+/g,' ').trim();
+    var name='figure-'+(++cx.figs),lbl=refNames(hit.a.lbl)[0]
+      ||(cap?refNames(cap.lbl)[0]:'');
+    cx.pk.graphicx=1;
+    return ['% Save this picture as '+name+' (.png, .jpg or .pdf) beside '
+        +'this file.',
+      '\\begin{figure}[htbp]','\\centering',
+      '\\includegraphics[width=0.8\\linewidth]{'+name+'}']
+      .concat(words?['\\caption{'+lbTexEsc(valSubst(words))+'}']:[])
+      .concat(lbl?['\\label{'+lbl+'}']:[])
+      .concat(['\\end{figure}']).join('\n');
+  }
+  var LB_TEX_SEC={h1:'section',h2:'subsection',h3:'subsubsection'};
+  function lbLatex(){
+    flushTextEdits();
+    var dp=lbDocParas(),ps=dp.ps,host=document.createElement('div'),
+      cx={pk:{},en:{},cell:false,figs:0},body=[],open=[],lst=[],
+      title='',sub='',once={};
+    function words(p){host.innerHTML=p.h||'';return lbTexInline(host,cx).trim();}
+    /* a list is one block: its lines are kept until its last one closes */
+    function shut(to){
+      while(open.length>to){
+        var env=open.pop();
+        lst.push(new Array(open.length+1).join('  ')+'\\end{'+env+'}');
+      }
+      if(!open.length&&lst.length){body.push(lst.join('\n'));lst=[];}
+    }
+    function label(p){
+      var n=refNames(p.lbl)[0];
+      return n?'\\label{'+n+'}':'';
+    }
+    /* an endnote's words, by the mark that names it */
+    ps.forEach(function(p){
+      if(p.st!=='en') return;
+      host.innerHTML=p.h||'';
+      var mk=host.querySelector('sup[data-en]');
+      if(!mk) return;
+      var id=mk.getAttribute('data-en');
+      mk.parentNode.removeChild(mk);
+      cx.en[id]=lbTexInline(host,cx).trim();
+    });
+    for(var i=0;i<ps.length;i++){
+      var p=ps[i],st=p.st||'';
+      /* what LaTeX makes again from the document */
+      if(/^toc/.test(st)||/^lof/.test(st)||/^lot/.test(st)||/^bib/.test(st)
+         ||st==='enh'||st==='en'){
+        var made=/^toc/.test(st)?'\\tableofcontents'
+          :/^lof/.test(st)?'\\listoffigures':/^lot/.test(st)?'\\listoftables'
+          :/^bib/.test(st)?'\\bibliographystyle{plain}\n\\bibliography{references}'
+          :'\\printendnotes';
+        if(!once[made]){once[made]=1;shut(0);body.push(made);}
+        continue;
+      }
+      if(p.tbl){
+        var rows=[p];
+        while(ps[i+1]&&ps[i+1].tbl===p.tbl) rows.push(ps[++i]);
+        shut(0);
+        var tb=lbTexTable(rows,cx);
+        if(tb) body.push(tb);
+        continue;
+      }
+      if(st==='pre'){
+        var code=[paraPlain(p.h)];
+        while(ps[i+1]&&ps[i+1].st==='pre') code.push(paraPlain(ps[++i].h));
+        shut(0);
+        body.push('\\begin{verbatim}\n'+code.join('\n').split(LB_WC_ZW).join('')
+          .replace(/\\end[{]verbatim[}]/g,'\\end {verbatim}')
+          +'\n\\end{verbatim}');
+        continue;
+      }
+      if(p.obj){
+        shut(0);
+        var fig=lbTexFigure(p,String(dp.at[i]||'').split('|')[0],cx);
+        if(fig) body.push(fig);
+        continue;
+      }
+      /* a formula on a line of its own */
+      var raw=valSubst(paraPlain(p.h)).split(LB_WC_ZW).join('');
+      var dm=(!p.list&&!st)?lbTexDisplay(raw):null;
+      if(dm){
+        shut(0);
+        var lb=label(p);
+        if(dm[1]) body.push(lb?dm[0].replace(/^(\\begin[{][^}]+[}])/,'$1'+lb):dm[0]);
+        else if(p.eqn||lb)
+          body.push('\\begin{equation}'+lb+'\n'+dm[0]+'\n\\end{equation}');
+        else body.push('\\[\n'+dm[0]+'\n\\]');
+        continue;
+      }
+      var t=words(p);
+      if(!t){continue;}
+      if(p.pb){shut(0);body.push('\\newpage');}
+      if(st==='abb'){
+        if(open[open.length-1]!=='description'){
+          shut(0);lst.push('\\begin{description}');open.push('description');}
+        lst.push('  '+t.replace(/^\\textbf[{]([^}]*)[}]\s*/,'\\item[$1] ')
+          .replace(/^(?!\\item)/,'\\item '));
+        continue;
+      }
+      if(p.list&&!st){
+        var lv=p.lvl||0,box=/^[\u2610\u2611]\s*/.exec(t),
+          env=(!box&&listIsOrdered(p.list))?'enumerate':'itemize';
+        while(open.length>lv+1) shut(open.length-1);
+        if(open.length===lv+1&&open[lv]!==env) shut(lv);
+        while(open.length<lv+1){
+          lst.push(new Array(open.length+1).join('  ')+'\\begin{'+env+'}');
+          open.push(env);
+        }
+        if(box){
+          cx.pk.amssymb=1;
+          t='['+(box[0].charAt(0)==='\u2611'?'$\\boxtimes$':'$\\square$')+'] '
+            +t.slice(box[0].length);
+        } else t=' '+t;
+        lst.push(new Array(open.length+1).join('  ')+'\\item'+t);
+        continue;
+      }
+      shut(0);
+      if(st==='title'){if(!title) title=t; else body.push(t);}
+      else if(st==='subtitle'){if(!sub&&title) sub=t; else body.push('\\emph{'+t+'}');}
+      else if(LB_TEX_SEC[st])
+        body.push('\\'+LB_TEX_SEC[st]+'{'+t+'}'+label(p));
+      else if(st==='abbh') body.push('\\section*{'+t+'}');
+      else if(st==='quote'){
+        var q=[t];
+        while(ps[i+1]&&ps[i+1].st==='quote'){var t2=words(ps[++i]);if(t2) q.push(t2);}
+        body.push('\\begin{quote}\n'+q.join('\n\n')+'\n\\end{quote}');
+      }
+      else if(p.al==='c') body.push('\\begin{center}\n'+t+'\n\\end{center}');
+      else body.push(t);
+    }
+    shut(0);
+    /* endnotes marked in the words, with no list of them in the logbook */
+    if(cx.pk.enotez&&!once['\\printendnotes']) body.push('\\printendnotes');
+    var all=body.join('\n\n');
+    /* citations with no reference list in the logbook still need one */
+    if(/\\cite[a-z]*\*?(\[[^\]]*\])?[{]/.test(all)&&!once['\\bibliographystyle{plain}\n\\bibliography{references}'])
+      all+='\n\n\\bibliographystyle{plain}\n\\bibliography{references}';
+    if(/\\[cC]ref[{]/.test(all)) cx.pk.cleveref=1;
+    /* \citet, \citep and their kin are natbib's, and want its style */
+    if(/\\cite(?:t|p|author|year|alt|alp|num)\*?(?:\[[^\]]*\])*[{]/.test(all)){
+      cx.pk.natbib=1;
+      all=all.replace('\\bibliographystyle{plain}','\\bibliographystyle{plainnat}');
+    }
+    var head=['\\documentclass{article}','\\usepackage[T1]{fontenc}',
+      '\\usepackage{amsmath}'];
+    if(cx.pk.amssymb) head.push('\\usepackage{amssymb}');
+    if(cx.pk.graphicx) head.push('\\usepackage{graphicx}');
+    if(cx.pk.booktabs) head.push('\\usepackage{booktabs}');
+    if(cx.pk.ulem) head.push('\\usepackage[normalem]{ulem}');
+    if(cx.pk.enotez) head.push('\\usepackage{enotez}');
+    if(cx.pk.natbib) head.push('\\usepackage{natbib}');
+    head.push('\\usepackage{hyperref}');
+    if(cx.pk.cleveref) head.push('\\usepackage{cleveref}');
+    /* headings that wear no number here wear none there, and are still
+       in the contents */
+    if(!pres.lbhn) head.push('\\setcounter{secnumdepth}{0}');
+    if(!title) title=lbTexPlain(pres.name||'Logbook');
+    head.push('','\\title{'+title+(sub?'\\\\[0.4em]\\large '+sub:'')+'}',
+      '\\author{}','\\date{}','','\\begin{document}','\\maketitle','','');
+    if(/\\bibliography[{]references[}]/.test(all))
+      head.unshift('% The sources: References > Export .bib in Junoview, '
+        +'saved beside this file as references.bib.');
+    return head.join('\n')+all+'\n\n\\end{document}\n';
+  }
+  /* FILE > LaTeX (.tex): the file, saved */
+  function lbTexExport(){
+    if(!isLogbook()){toast('LaTeX files are for logbooks');return;}
+    var tex;
+    try{tex=lbLatex();}
+    catch(e){
+      toast('The LaTeX file could not be made: '+((e&&e.message)||e),9000);
+      return;
+    }
+    var blob=new Blob([tex],{type:'application/x-tex'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=String(pres.name||'logbook').replace(/[\\/:*?"<>|]+/g,' ')
+      .trim()+'.tex';
+    a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+    var figs=(tex.match(/\\includegraphics/g)||[]).length,
+      bib=/\\bibliography[{]/.test(tex);
+    toast('Saved the .tex file'+(figs?'. It names '+figs+(figs===1
+      ?' picture':' pictures')+' to save beside it':'')
+      +(bib?'. Its sources: References, Export .bib, as references.bib':''),
+      (figs||bib)?9000:undefined);
   }
 /* 57k-logbook-sections.js: a logbook in sections, each loaded on its own.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
@@ -123300,6 +125787,141 @@
       lbEnGo(s.getAttribute('data-en'),!own);
     },true);
   }
+/* 57m3-logbook-abbreviations.js: a logbook's list of abbreviations. Part
+   of the deck editor's single IIFE (see 00-page.js); it does not parse on
+   its own. */
+  /* ---- The list of abbreviations ----
+     References › Abbreviations puts a list of the logbook's abbreviations
+     where the caret is, as Contents and the lists of figures and of tables
+     are put: paragraphs of the running text (abbh for its heading, abb for
+     each line: the abbreviation in bold, then what it stands for), A to Z,
+     and brought up to date in place when the button is pressed again.
+     What an abbreviation stands for is read from the text, where it is
+     spelled out: "sea surface temperature (SST)" or "SST (sea surface
+     temperature)" (57q2 has the reading), and begins with a capital in
+     the list. The words beside an abbreviation already in the list are
+     kept as they are when the button is pressed again, so a line can be
+     put right by hand, and one the text never spells out can be given
+     its words there. The ones everybody reads without help (PDF, UK) are
+     listed only when the text spells them out, and one Proofread was
+     told to ignore is not listed. */
+  var LB_ABBR_ST=/^abbh?$/;
+  /* the section the list is in, or null */
+  function lbAbbrHome(){
+    var home=null,live=lbTx();
+    lbSecList().some(function(r){
+      var has=live&&live._lbKey===r.id&&!live.__lbDead
+        ?!!live.querySelector('p[data-st="abb"],p[data-st="abbh"]')
+        :/data-st="abbh?"/.test(String(lbFlowOf(r.id).html||''));
+      if(has) home=r.id;
+      return has;
+    });
+    return home;
+  }
+  /* what was typed beside each abbreviation in the list as it stands */
+  function lbAbbrTyped(tx){
+    var out={};
+    $$('p[data-st="abb"]',tx).forEach(function(p){
+      var b=p.querySelector('b');
+      if(!b) return;
+      var ab=String(b.textContent||'').trim(),all=String(p.textContent||'');
+      if(ab) out[ab]=all.slice(all.indexOf(ab)+ab.length)
+        .split(LB_WC_ZW).join('').trim();
+    });
+    return out;
+  }
+  /* every abbreviation of the logbook: [{ab, full}], A to Z */
+  function lbAbbrLines(typed){
+    var by={},order=[],ok=lbProofOk();
+    lbProofAbbrScan(lbProofPrep(lbProofRead())).forEach(function(o){
+      if(!by[o.ab]){by[o.ab]={ab:o.ab,full:'',said:false};order.push(o.ab);}
+      if(o.full&&!by[o.ab].said){by[o.ab].full=o.full;by[o.ab].said=true;}
+    });
+    return order.map(function(k){return by[k];}).filter(function(x){
+      if(!x.said&&(LB_PROOF_KNOWN.indexOf(' '+x.ab+' ')>=0
+         ||ok['abbr:never:'+x.ab])) return false;
+      if(typed&&typed[x.ab]) x.full=typed[x.ab];
+      else if(x.full) x.full=x.full.charAt(0).toUpperCase()+x.full.slice(1);
+      return true;
+    }).sort(function(x,y){
+      var a=x.ab.toLowerCase(),b=y.ab.toLowerCase();
+      return a<b?-1:a>b?1:0;
+    });
+  }
+  function lbAbbrHtml(lines){
+    var out=['<p data-st="abbh">Abbreviations</p>'];
+    if(!lines.length)
+      out.push('<p data-st="abb">Spell an abbreviation out where it is first '
+        +'used, as in “sea surface temperature (SST)”, then press '
+        +'Abbreviations again</p>');
+    lines.forEach(function(x){
+      out.push('<p data-st="abb"><b>'+esc(x.ab)+'</b> '+esc(x.full)+'</p>');});
+    return out.join('');
+  }
+  function lbAbbrInsert(){
+    flushTextEdits();
+    var home=lbAbbrHome(),isNew=home==null;
+    if(!isNew&&home!==lbLiveKey()&&!lbEnterSection(home)) return;
+    var tx=lbEnsureEditor();
+    if(!tx) return;
+    var ps=paraEls(tx),at=0,before=false;
+    if(isNew){
+      var s=window.getSelection(),r=s&&s.rangeCount?s.getRangeAt(0):null;
+      var cp=r?paraAt(tx,r.startContainer,r.startOffset):null;
+      at=cp?ps.indexOf(cp):0;
+      /* at the start of a paragraph the list goes in before it, as
+         Contents does; at its end, after it */
+      before=!!(cp&&!paraEmpty(cp)&&paraAtStart(cp,r.startContainer,r.startOffset));
+    }
+    var lines=lbAbbrLines(lbAbbrTyped(tx)),f=-1,l=-1;
+    ps.forEach(function(p,k){
+      if(LB_ABBR_ST.test(p.getAttribute('data-st')||'')){if(f<0) f=k;l=k;}});
+    var tpl=document.createElement('template');
+    tpl.innerHTML=lbAbbrHtml(lines);
+    edOp(tx,function(){
+      if(f>=0){
+        var anchor=ps[l].nextSibling;
+        for(var k=f;k<=l;k++) ps[k].remove();
+        tx.insertBefore(tpl.content,anchor);
+      } else if(ps[at]&&paraEmpty(ps[at])){
+        var e0=ps[at];tx.insertBefore(tpl.content,e0);e0.remove();
+      } else if(before) tx.insertBefore(tpl.content,ps[at]||null);
+      else tx.insertBefore(tpl.content,ps[at]?ps[at].nextSibling:null);
+    });
+    paraDecorate(tx);
+    /* a new list: the caret after it, so what is typed next is under it */
+    if(isNew){
+      var all=paraEls(tx),end=-1;
+      all.forEach(function(p,k){
+        if(LB_ABBR_ST.test(p.getAttribute('data-st')||'')) end=k;});
+      if(end>=0&&all[end+1]) lbCaretTo(end+1,0);
+      else if(end>=0) lbCaretTo(end,(all[end].textContent||'').length);
+    }
+    if(tx.__jvFlush) tx.__jvFlush();
+    markDirty();
+    lbSettleSoon(0);
+    var none=lines.filter(function(x){return !x.full;}).length;
+    var say=isNew?'List of abbreviations added. Press Abbreviations again to '
+      +'bring it up to date':'List of abbreviations brought up to date';
+    if(none) say+='. '+none+(none===1?' abbreviation is':' abbreviations are')
+      +' never spelled out in the text: type what '
+      +(none===1?'it stands':'they stand')+' for in the list';
+    toast(say,none?9000:5000);
+  }
+  function lbAbbrBoot(){
+    var b=$('#lb-abbr');
+    if(!b) return;
+    b.addEventListener('mousedown',function(e){e.preventDefault();});
+    b.addEventListener('click',function(){lbAbbrInsert();});
+  }
+  /* in the Word file: the abbreviation, a tab, and its words hung under
+     the words of the line above */
+  function lbAbbrDx(h,textW){
+    var pos=Math.round(Math.min(2268,textW/3));
+    return {ppr:'<w:tabs><w:tab w:val="left" w:pos="'+pos+'"/></w:tabs>'
+      +'<w:ind w:left="'+pos+'" w:hanging="'+pos+'"/>',
+      h:String(h||'').replace(/<\/b>\s?/,'</b>\t')};
+  }
 /* 57n-logbook-tables.js: tables in a logbook's text.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
@@ -124563,8 +127185,13 @@
   function lbTblSort(down){
     var K=lbTblPick();
     if(!K) return;
-    var G=K.G,heads=lbTblHeads(K.rows),body=K.rows.slice(heads),c=K.c0,held=false,r;
-    for(r=heads;r<G.nr;r++) G.at[r].forEach(function(q){if(q.rs>1) held=true;});
+    var G=K.G,heads=lbTblHeads(K.rows),foot=0,c=K.c0,held=false,r;
+    /* rows of totals at the foot stay there, as the header stays at the
+       top (57n7) */
+    while(K.rows.length-foot>heads
+      &&K.rows[K.rows.length-1-foot].querySelector('span[data-sum]')) foot++;
+    var body=K.rows.slice(heads,K.rows.length-foot);
+    for(r=heads;r<G.nr-foot;r++) G.at[r].forEach(function(q){if(q.rs>1) held=true;});
     if(held){
       toast('Split the cells merged down first: rows are sorted whole',5000);return;}
     if(body.length<2){toast('There is only one row to sort',4000);return;}
@@ -126620,6 +129247,224 @@
     if(G.n<2){rows2.forEach(function(x){x.remove();});return;}
     lbTblDelCol(G,c);
   }
+/* 57n7-logbook-table-totals.js: a cell that is the total of the numbers
+   above it. Part of the deck editor's single IIFE (see 00-page.js); it does
+   not parse on its own. */
+  /* ---- A table's totals ----
+     A cell of a table in a logbook's text can be the total of its column:
+     the sum, the average, the count, the smallest or the largest of the
+     numbers above it, under the header rows. The cell says which on its
+     span (`data-sum`) and its words are the result, written the way the
+     numbers above are written (their decimal places, their thousands
+     commas, the sign or unit they share). The words are written again
+     whenever those numbers change, so the Word file, the PDF and every
+     other reader of the table have the right number with nothing more to
+     do. A total is never counted in another total, so a column may have
+     subtotals and a total under them. Typing over a total makes it an
+     ordinary cell again. Table > Total is the door. */
+  var LB_SUM_KINDS=[
+    ['sum','Sum','The numbers above this cell, added up'],
+    ['mean','Average','The mean of the numbers above this cell'],
+    ['count','Count','How many numbers there are above this cell'],
+    ['min','Smallest','The smallest of the numbers above this cell'],
+    ['max','Largest','The largest of the numbers above this cell']];
+  var LB_SUM_ZW=new RegExp(String.fromCharCode(8203),'g');
+  /* a minus sign or a dash written before a number is its sign */
+  var LB_SUM_DASH=new RegExp('['+String.fromCharCode(8722,8211)+']');
+  var LB_SUM_NEG=new RegExp('^[-'+String.fromCharCode(8722,8211)+']\\s*'
+    +'([^\\w\\s.+\\-'+String.fromCharCode(8722,8211)+']{1,2})\\s*(\\d.*)$');
+  function lbSumKind(v){
+    v=String(v||'');
+    return LB_SUM_KINDS.some(function(k){return k[0]===v;})?v:'';
+  }
+  /* a cell's words as a number and how it is written: {n, dec (decimal
+     places), sep (thousands commas), pre (a sign before it), suf (a unit
+     after it)}; null when they are not a number */
+  function lbSumRead(t){
+    t=String(t==null?'':t).replace(LB_SUM_ZW,'').replace(/\s+/g,' ').trim();
+    /* a minus written before the money's sign is the number's: -$8 */
+    var neg=LB_SUM_NEG.exec(t);
+    if(neg) t=neg[1]+'-'+neg[2];
+    var n=lbTblNum(t);
+    if(n==null||!isFinite(n)) return null;
+    var d=/\.(\d+)/.exec(t),pre=/^([^\w\s.+\-]{1,2})\s*[\d.+\-]/.exec(t),
+      suf=/\d(\s?[^\d\s.,][^\d]*)$/.exec(t);
+    return {n:n,dec:d?d[1].length:0,sep:/\d,\d{3}/.test(t),
+      pre:pre&&!LB_SUM_DASH.test(pre[1])?pre[1]:'',suf:suf?suf[1]:''};
+  }
+  /* a result written as the numbers it is of are written */
+  function lbSumSay(x,dec,sep,pre,suf){
+    var p=Math.abs(x).toFixed(dec).split('.');
+    if(sep) p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,',');
+    return (x<0&&+Math.abs(x).toFixed(dec)?'-':'')+pre+p.join('.')+suf;
+  }
+  /* what a total of `kind` says, given the words of the cells above it:
+     '' when none of them is a number (a count says 0) */
+  function lbSumCalc(kind,texts){
+    var vs=[],dec=0,sep=false,pre=null,suf=null;
+    (texts||[]).forEach(function(t){
+      var r=lbSumRead(t);
+      if(!r) return;
+      vs.push(r.n);
+      dec=Math.max(dec,r.dec);sep=sep||r.sep;
+      pre=pre==null?r.pre:(pre===r.pre?pre:'');
+      suf=suf==null?r.suf:(suf===r.suf?suf:'');
+    });
+    if(kind==='count') return String(vs.length);
+    if(!vs.length) return '';
+    dec=Math.min(dec,8);
+    var k=Math.pow(10,dec),x;
+    if(kind==='min') x=Math.min.apply(null,vs);
+    else if(kind==='max') x=Math.max.apply(null,vs);
+    else{
+      /* added in whole units of the last decimal place, so 0.1 and 0.2
+         are 0.3 */
+      var tot=0;
+      vs.forEach(function(v){tot+=Math.round(v*k);});
+      x=tot/k;
+      if(kind==='mean'){
+        x=tot/k/vs.length;
+        /* one more place than the numbers have, unless it comes out even */
+        if(dec<8&&!/0$/.test(x.toFixed(dec+1))) dec++;
+      }
+    }
+    return lbSumSay(x,dec,sep,pre||'',suf||'');
+  }
+  function lbSumText(el){
+    return paraPlain(el.innerHTML).replace(LB_SUM_ZW,'').replace(/\s+/g,' ')
+      .trim();
+  }
+  /* the words of the cells a total at row r, column c is of: under the
+     header rows and above it, in its own column, no other total */
+  function lbSumAbove(G,heads,r,c){
+    var out=[];
+    for(var i=heads;i<r;i++){
+      var q=G.at[i]&&G.at[i][c];
+      if(!q||!q.el||q.r!==i||q.c!==c||q.el.hasAttribute('data-sum')) continue;
+      /* a cell of several paragraphs is not one number */
+      out.push(q.el.querySelectorAll('span[data-tp]').length>1?''
+        :lbSumText(q.el));
+    }
+    return out;
+  }
+  /* a total's words into its cell: the look of its first words is kept,
+     and so is the break a cell ends with */
+  function lbSumPut(el,words){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n,first=null;
+    while((n=w.nextNode()))
+      if(!first&&n.nodeValue.replace(LB_SUM_ZW,'').trim()) first=n;
+    if(!first){
+      el.textContent=words;
+      el.appendChild(document.createElement('br'));
+      return;
+    }
+    first.nodeValue=words;
+    (function prune(node){
+      [].slice.call(node.childNodes).forEach(function(c){
+        if(c===first) return;
+        if(c.nodeType===1&&c.contains(first)){prune(c);return;}
+        if(node===el&&c===el.lastChild&&c.nodeName==='BR') return;
+        node.removeChild(c);
+      });
+    })(el);
+  }
+  /* Every total of a column brought up to date (lbSettle): drawing, not
+     typing, so it is no step of the column's undo. A total the caret is in
+     whose words are not the result has been typed over: an ordinary cell
+     again. Returns whether a cell changed. */
+  function lbSumSync(tx){
+    if(!tx||!tx.querySelector('span[data-td][data-sum]')) return false;
+    var seen={},todo=[],sel=window.getSelection(),
+      at=(sel&&sel.rangeCount&&document.activeElement===tx)
+        ?sel.getRangeAt(0).startContainer:null;
+    [].forEach.call(tx.querySelectorAll('p[data-tbl]'),function(p){
+      var id=p.getAttribute('data-tbl');
+      if(seen[id]||!p.querySelector('span[data-sum]')
+         &&!lbTblRows(p).some(function(x){return !!x.querySelector('span[data-sum]');}))
+        {seen[id]=1;return;}
+      seen[id]=1;
+      var rows=lbTblRows(p),G=lbTblGrid(rows),heads=lbTblHeads(rows),r,c,q;
+      for(r=0;r<G.nr;r++) for(c=0;c<G.n;c++){
+        q=G.at[r][c];
+        if(!q||!q.el||q.r!==r||q.c!==c||!q.el.hasAttribute('data-sum')) continue;
+        var kind=lbSumKind(q.el.getAttribute('data-sum')),
+          want=kind?lbSumCalc(kind,lbSumAbove(G,heads,r,c)):'';
+        if(!kind||lbSumText(q.el)!==want)
+          todo.push({el:q.el,kind:kind,want:want});
+      }
+    });
+    if(!todo.length) return false;
+    refQuiet(tx,function(){
+      todo.forEach(function(x){
+        if(!x.kind||(at&&x.el.contains(at))) x.el.removeAttribute('data-sum');
+        else lbSumPut(x.el,x.want);
+      });
+    });
+    /* the words the file keeps are the words on the page */
+    if(tx.__jvFlush) tx.__jvFlush();
+    return true;
+  }
+  /* TOTAL: the cell the caret is in becomes a total of `kind`, or with ''
+     an ordinary cell again. One step of Ctrl+Z. */
+  function lbSumSet(kind){
+    var K=lbTblPick();
+    if(!K){toast('Click in the cell that is to hold the total first',4000);
+      return;}
+    var q=K.G.at[K.r0][K.c0],el=q&&q.el;
+    if(!el) return;
+    if(!kind){
+      if(!el.hasAttribute('data-sum')) return;
+      lbTblDo(K,function(){el.removeAttribute('data-sum');},el);
+      toast('An ordinary cell again. Its number stays as it is',4000);
+      return;
+    }
+    var above=lbSumAbove(K.G,lbTblHeads(K.rows),K.r0,K.c0),
+      n=above.filter(function(t){return !!lbSumRead(t);}).length,
+      want=lbSumCalc(kind,above),name='';
+    LB_SUM_KINDS.forEach(function(k){if(k[0]===kind) name=k[1];});
+    if(!n){toast('There is no number above this cell in its column',5000);
+      return;}
+    lbTblDo(K,function(){
+      el.setAttribute('data-sum',kind);
+      lbSumPut(el,want);
+    },el);
+    toast(name+' of the '+n+(n===1?' number':' numbers')+' above: '+want
+      +'. It follows them as they change',5000);
+  }
+  /* Table > Total: the kinds, the one the cell is lit, and for a total the
+     way back to an ordinary cell. Built as it opens, like the tab's other
+     menus (lbTblMenuNew). */
+  function lbSumMenu(at){
+    var K=lbTblPick();
+    if(!K) return;
+    var q=K.G.at[K.r0][K.c0],
+      now=q&&q.el?lbSumKind(q.el.getAttribute('data-sum')):'';
+    var m=lbTblMenuNew('lb-tblsum','of the numbers above');
+    function row(label,title,kind){
+      var b=document.createElement('button');b.type='button';
+      b.className='dbtn vw-opt';b.textContent=label;b.title=title;
+      b.dataset.sum=kind;
+      if(kind) b.setAttribute('aria-pressed',String(now===kind));
+      b.addEventListener('click',function(e){
+        e.stopPropagation();lbTblShut(m);lbSumSet(kind);});
+      m.appendChild(b);
+    }
+    LB_SUM_KINDS.forEach(function(k){row(k[1],k[2],k[0]);});
+    /* only a total can be made an ordinary cell */
+    if(now) row('An ordinary cell','No longer a total: the number in the '
+      +'cell stays as it is','');
+    lbTblOpenMenu(at,m);
+  }
+  function lbSumBoot(){
+    var b=$('#lb-tb-total');
+    if(!b) return;
+    b.addEventListener('mousedown',function(e){e.preventDefault();});
+    b.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(b.getAttribute('aria-expanded')==='true') overlayClose();
+      else lbSumMenu(b);
+    });
+  }
 /* 57o-logbook-inline.js: a picture in line with a logbook's text, moving
    with it. Part of the deck editor's single IIFE (see 00-page.js); it
    does not parse on its own. */
@@ -126908,7 +129753,9 @@
     },0);
     return changed;
   }
-  /* the caret's last place in the running text, for a picture put in */
+  /* the caret's last place in the running text: its paragraph, for a
+     picture put in, and the place itself (`c`, lbCaretGet), for the keys
+     to go back to */
   var lbLastCaret=null;
   function lbCaretNote(){
     var tx=lbEditor();
@@ -126917,7 +129764,29 @@
     if(!s||!s.rangeCount) return;
     var p=paraAt(tx,s.getRangeAt(0).startContainer,s.getRangeAt(0).startOffset);
     if(!p) return;
-    lbLastCaret={key:tx._lbKey,i:paraEls(tx).indexOf(p),pres:pres,t:Date.now()};
+    lbLastCaret={key:tx._lbKey,i:paraEls(tx).indexOf(p),pres:pres,t:Date.now(),
+      c:lbCaretGet()};
+  }
+  /* A question takes the keys from the words being typed (60 askText).
+     Answered or cancelled, it gives them back when they would be nowhere:
+     nothing selected, nothing else open, the focus on nothing. The caret
+     is put where it last was, so the next key is a letter and not one of
+     the editor's own (R rulers, G grid, H guides). */
+  function lbCaretBack(){
+    if(!isLogbook()||mode!=='edit') return;
+    /* (the running text is itself the box selected while it is typed in:
+       anything else selected is what the keys are for) */
+    var sl=pres.slides[cur],
+      on=typeof selAnnot==='number'?((sl&&sl.annots)||[])[selAnnot]:null;
+    if(selIdxs().length>1||(selAnnot!==null&&!(on&&on.flow))) return;
+    /* (the question's own field still has the focus as it closes) */
+    var ae=document.activeElement;
+    if(ae&&ae!==document.body&&!(ae.closest&&ae.closest('#ask-dlg'))) return;
+    if(overlayNow||(typeof askOver==='function'&&askOver())) return;
+    if(document.querySelector('.aa-dlg:not([hidden])')) return;
+    var lc=lbLastCaret,tx=lbTx();
+    if(!tx||tx.__lbDead||!lc||lc.pres!==pres||lc.key!==lbLiveKey()) return;
+    lbCaretPut(lc.c||{a:lc.i,ao:0,b:lc.i,bo:0});
   }
   /* New objects on a logbook's page (lbAfterEdit): a picture, figure or
      chart put in while the caret was in the running text goes in line,
@@ -128363,6 +131232,1552 @@
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',map[id]);
     });
+  }
+/* 57q2-logbook-proof-rules.js: what Proofread looks for in a logbook's
+   words. Part of the deck editor's single IIFE (see 00-page.js); it does
+   not parse on its own. */
+  /* ---- Proofread: the rules ----
+     Plain functions over plain text, so each can be called and checked on
+     its own. A logbook's paragraphs go in as [{t, st, tb}] (the words of
+     each, its style, and whether it is a table row) and what is found
+     comes out as
+       {k, i, a, b, w, say, fix, key}
+     k the kind (LB_PROOF_KINDS), i the paragraph, a and b where in its
+     words, w the words themselves, `say` the line under them in the pane,
+     `fix` what would go there instead when there is one right answer (an
+     empty string takes the words away), `key` what Ignore remembers.
+     Nothing leaves the page and no dictionary is fetched: every rule is a
+     pattern or a count over the document's own words. The rules lean
+     towards saying nothing, because a check that is often wrong is soon
+     switched off. The ones about English style (wordy phrases, vague
+     words, passive voice, British and American spelling) run only on a
+     logbook written in English. */
+  var LB_PROOF_KINDS=[
+    ['todo','Left to finish',
+      'Notes to yourself still in the text: TODO, TK, ???, [citation needed]'],
+    ['rep','Repeated words','The same word twice in a row'],
+    ['space','Spacing and punctuation',
+      'Two spaces, a space before a comma, a bracket that is never closed'],
+    ['two','Written two ways',
+      'One term spelled, hyphenated, capitalised or shortened in two ways'],
+    ['abbr','Abbreviations',
+      'An abbreviation never spelled out, spelled out twice, or never used'],
+    ['long','Long sentences','Sentences of more than 30 words'],
+    ['wordy','Wordy phrases','A phrase that fewer words say as well'],
+    ['vague','Vague words','Words that add weight without saying how much'],
+    ['passive','Passive voice',
+      'Was measured, were found: who did it is left out']];
+  var LB_PROOF_LONG=30;
+  /* styles whose words are not prose (code, and lists made from the
+     document), and the headings, which are not sentences */
+  var LB_PROOF_SKIP=/^(pre|toch|toc[123]|bibh|bib|lofh|lof|loth|lot|enh|abbh|abb)$/;
+  var LB_PROOF_HEAD=/^(title|subtitle|h[123])$/;
+  var LB_PROOF_BLANK=String.fromCharCode(65532);
+  /* What is not prose, blanked out so that no rule reads it: maths, code
+     in backticks, addresses (less the full stop or comma after one), and
+     the codes of a citation, a reference or a figure number. Every other
+     character keeps its place. */
+  function lbProofMask(t){
+    var re=new RegExp('\\$\\$[^$]*\\$\\$|\\$[^$\\n]+\\$|\\\\\\([^\\n]*?\\\\\\)'
+      +'|`[^`\\n]+`|(?:https?://|www\\.)[^\\s]*[^\\s.,;:!?)\\]]'
+      +'|[^\\s@]+@[^\\s@]+\\.[A-Za-z]+'
+      +'|\\\\[A-Za-z]+\\*?\\x7b[^\\x7d]*\\x7d|\\[@[^\\]]*\\]'
+      +'|\\x7b[a-z]+:[^\\x7d]*\\x7d','g');
+    return String(t||'').replace(re,function(m){
+      return m.replace(/[\s\S]/g,LB_PROOF_BLANK);});
+  }
+  /* the words of `t`, each with its place: letters, with digits, hyphens
+     and apostrophes inside */
+  function lbProofToks(t){
+    var re=/[A-Za-zÀ-ɏ][A-Za-zÀ-ɏ0-9]*(?:['’-][A-Za-zÀ-ɏ0-9]+)*/g,out=[],m;
+    while((m=re.exec(t))) out.push({w:m[0],a:m.index,b:m.index+m[0].length});
+    return out;
+  }
+  /* how many words, as a word count counts them */
+  function lbProofCount(t){
+    var n=0;
+    String(t||'').split(/\s+/).forEach(function(w){
+      if(/[A-Za-zÀ-ɏ0-9]/.test(w)) n++;});
+    return n;
+  }
+  /* A full stop that ends no sentence: after "e.g.", "Fig." or an initial
+     it never does; after "etc." or "et al." it does only before a capital. */
+  var LB_PROOF_NOEND=/(?:^|[^A-Za-z])(?:e\.g|i\.e|cf|vs|Fig|Figs|Eq|Eqs|Sec|Tab|Ref|Refs|No|Nos|Dr|Mr|Mrs|Ms|Prof|approx|ca|pp|vol|[A-Z])$/;
+  var LB_PROOF_MAYEND=/(?:^|[^A-Za-z])(?:etc|al|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|St|ed|eds)$/;
+  /* the sentences of one paragraph: [[a, b], ...] */
+  function lbProofSents(t){
+    var out=[],from=0,m,
+      re=/([.!?]+)["'”’)\]]*(\s+|$)|[\n\t]+/g;
+    function put(to){
+      var a=from,b=to;
+      while(a<b&&/\s/.test(t.charAt(a))) a++;
+      while(b>a&&/\s/.test(t.charAt(b-1))) b--;
+      if(b>a) out.push([a,b]);
+    }
+    while((m=re.exec(t))){
+      var end=m.index+m[0].length;
+      if(m[1]==='.'&&end<t.length){
+        var head=t.slice(from,m.index),next=t.charAt(end);
+        if(/[a-z]/.test(next)||LB_PROOF_NOEND.test(head)) continue;
+        if(LB_PROOF_MAYEND.test(head)&&!/[A-Z]/.test(next)) continue;
+      }
+      put(m[1]?end:m.index);
+      from=end;
+    }
+    put(t.length);
+    return out;
+  }
+  function lbProofLong(t){
+    var out=[];
+    lbProofSents(t).forEach(function(s){
+      var n=lbProofCount(t.slice(s[0],s[1]));
+      if(n>LB_PROOF_LONG) out.push({k:'long',a:s[0],b:s[1],say:n+' words'});
+    });
+    return out;
+  }
+  /* "had had" and "that that" are English */
+  var LB_PROOF_TWICE={had:1,that:1};
+  function lbProofRep(t){
+    var toks=lbProofToks(t),out=[];
+    for(var i=1;i<toks.length;i++){
+      var p=toks[i-1],q=toks[i],lo=q.w.toLowerCase();
+      if(q.w.length<2||p.w.toLowerCase()!==lo||LB_PROOF_TWICE[lo]) continue;
+      if(!/^\s+$/.test(t.slice(p.b,q.a))) continue;
+      out.push({k:'rep',a:p.a,b:q.b,say:'Twice in a row',fix:p.w});
+    }
+    return out;
+  }
+  /* Notes to yourself. Each pattern's second group is what is marked. */
+  var LB_PROOF_TODO=[
+    [/(^|[^A-Za-z0-9])(TODO|TO DO|TO-DO|TBD|TBC|TBA|FIXME|XXX+|TK+)(?![A-Za-z0-9])/g,
+      'A note to yourself'],
+    [/(^|[^A-Za-z?!])(\?\?+)/g,'Something still to find out'],
+    [/()(\[(?:citation needed|citation|cite|ref|refs|reference|source|insert[^\]]*|todo[^\]]*|add [^\]]*|check[^\]]*|tk[^\]]*|\?+)\])/gi,
+      'A gap left to fill'],
+    [/()(lorem ipsum)/gi,'Filler text'],
+    [/()(Error! (?:Reference source not found|Bookmark not defined)\.?)/g,
+      'A reference that broke in Word']];
+  function lbProofTodo(t){
+    var out=[];
+    LB_PROOF_TODO.forEach(function(rule){
+      var re=rule[0],m;
+      re.lastIndex=0;
+      while((m=re.exec(t))){
+        var a=m.index+m[1].length;
+        out.push({k:'todo',a:a,b:a+m[2].length,say:rule[1]});
+      }
+    });
+    return out;
+  }
+  function lbProofSpace(t,lang){
+    var out=[],m,re,fr=/^fr/i.test(lang||'');
+    re=/[^\s] {2,}(?=[^\s])/g;
+    while((m=re.exec(t)))
+      out.push({k:'space',a:m.index+1,b:m.index+m[0].length,w:'two spaces',
+        say:'After “'+lbProofNear(t,m.index+1,-1)+'”',fix:' ',key:'space:two'});
+    /* French sets a space before ; : ! ? */
+    re=/[A-Za-zÀ-ɏ0-9)\]”’"'] +([,.;:!?])(?=\s|$|["”’])/g;
+    while((m=re.exec(t))){
+      if(fr&&m[1]!==','&&m[1]!=='.') continue;
+      out.push({k:'space',a:m.index+1,b:m.index+m[0].length-1,
+        w:'a space before “'+m[1]+'”',
+        say:'After “'+lbProofNear(t,m.index+1,-1)+'”',fix:'',
+        key:'space:before'});
+    }
+    re=/[A-Za-zÀ-ɏ]{2}([,;])(?=[A-Za-zÀ-ɏ]{2})/g;
+    while((m=re.exec(t)))
+      out.push({k:'space',a:m.index+2,b:m.index+3,
+        w:'no space after “'+m[1]+'”',
+        say:'Before “'+lbProofNear(t,m.index+3,1)+'”',fix:m[1]+' ',
+        key:'space:after'});
+    re=/([,;])\1+|[A-Za-zÀ-ɏ](\.\.)(?=\s|$)/g;
+    while((m=re.exec(t))){
+      var dots=!m[1],a=m.index+(dots?1:0);
+      out.push({k:'space',a:a,b:m.index+m[0].length,
+        w:'“'+t.slice(a,m.index+m[0].length)+'”',
+        say:'After “'+lbProofNear(t,a,-1)+'”',fix:dots?'.':m[1],
+        key:'space:doubled'});
+    }
+    return out.concat(lbProofBrackets(t));
+  }
+  /* the word beside place `at`, for a line that says where */
+  function lbProofNear(t,at,dir){
+    var s=dir<0?t.slice(Math.max(0,at-24),at):t.slice(at,at+24);
+    var m=dir<0?/[^\s]+\s*$/.exec(s):/^\s*[^\s]+/.exec(s);
+    return (m?m[0]:s).trim();
+  }
+  /* A bracket never closed, or closed and never opened. Round and square
+     ones close each other, as a half-open interval's do, and "a)" or "1)"
+     at the start of an item is a label, not a stray bracket. */
+  function lbProofBrackets(t){
+    var out=[],open=[];
+    for(var i=0;i<t.length;i++){
+      var c=t.charAt(i);
+      if(c==='('||c==='['){open.push(i);continue;}
+      if(c!==')'&&c!==']') continue;
+      if(open.length){open.pop();continue;}
+      var before=t.slice(Math.max(0,i-4),i);
+      if(/(?:^|\s)[A-Za-z0-9]{1,3}$/.test(before)||/[:;=8-]$/.test(before)) continue;
+      out.push({k:'space',a:i,b:i+1,w:'“'+c+'” with no opening bracket',
+        say:'After “'+lbProofNear(t,i,-1)+'”',key:'space:stray'+i});
+    }
+    open.forEach(function(at){
+      if(/[:;=]$/.test(t.slice(Math.max(0,at-1),at))) return;
+      out.push({k:'space',a:at,b:at+1,
+        w:'“'+t.charAt(at)+'” that is never closed',
+        say:'Before “'+lbProofNear(t,at+1,1)+'”',key:'space:open'+at});
+    });
+    return out;
+  }
+  /* ---- Proofread: English style ----------------------------------------- */
+  /* phrase=shorter; a phrase with nothing after the "=" can simply go */
+  var LB_PROOF_WORDY='in order to=to|so as to=to|due to the fact that=because'
+    +'|owing to the fact that=because|in light of the fact that=because'
+    +'|in view of the fact that=because|on account of the fact that=because'
+    +'|despite the fact that=although|in spite of the fact that=although'
+    +'|at this point in time=now|at the present time=now|at this moment in time=now'
+    +'|in the event that=if|in the near future=soon|in close proximity to=near'
+    +'|in the vicinity of=near|a large number of=many|a small number of=a few'
+    +'|the vast majority of=most|the majority of=most|a majority of=most'
+    +'|has the ability to=can|have the ability to=can|is able to=can'
+    +'|are able to=can|with regard to=about|with regards to=about'
+    +'|in regard to=about|for the purpose of=for|by means of=by'
+    +'|in the absence of=without|with the exception of=except'
+    +'|on a daily basis=daily|on a regular basis=regularly'
+    +'|on a weekly basis=weekly|on an annual basis=yearly'
+    +'|prior to=before|subsequent to=after|in addition to=besides'
+    +'|whether or not=whether|each and every=every|first and foremost=first'
+    +'|in a timely manner=promptly|at all times=always'
+    +'|is dependent on=depends on|are dependent on=depend on'
+    +'|is indicative of=indicates|are indicative of=indicate'
+    +'|is in agreement with=agrees with|are in agreement with=agree with'
+    +'|take into consideration=consider|make a decision=decide'
+    +'|come to a conclusion=conclude|conduct an investigation of=investigate'
+    +'|give consideration to=consider|make use of=use|utilise=use'
+    +'|utilize=use|utilises=uses|utilizes=uses|utilised=used|utilized=used'
+    +'|utilising=using|utilizing=using|end result=result'
+    +'|final outcome=outcome|past history=history|future plans=plans'
+    +'|completely eliminate=eliminate|absolutely essential=essential'
+    +'|basic fundamentals=fundamentals|advance planning=planning'
+    +'|very unique=unique|small in size=small|large in size=large'
+    +'|for the most part=mostly|in most cases=usually|in many cases=often'
+    +'|in some cases=sometimes|the reason is because=because'
+    +'|the reason why is that=because|as a matter of fact=in fact'
+    +'|a total of=|it is important to note that=|it should be noted that='
+    +'|it is worth noting that=|it is interesting to note that='
+    +'|it is worth mentioning that=|it must be noted that='
+    +'|it is clear that=|it goes without saying that=|needless to say=';
+  var LB_PROOF_VAGUE='very|really|quite|extremely|fairly|somewhat|rather'
+    +'|remarkably|surprisingly|interestingly|clearly|obviously|of course'
+    +'|basically|actually|essentially|literally|simply|a bit|a lot|sort of'
+    +'|kind of|pretty much|significantly';
+  /* the ones a sentence reads the same without */
+  var LB_PROOF_DROP={very:1,really:1,quite:1,extremely:1,basically:1,
+    actually:1,literally:1};
+  var LB_PROOF_PART='awoken|been|born|beaten|become|begun|bent|bitten|blown'
+    +'|broken|bred|brought|built|burnt|bought|cast|caught|chosen|cut|dealt'
+    +'|dug|done|drawn|driven|drunk|eaten|fallen|fed|felt|fought|found|flown'
+    +'|forbidden|forgotten|forgiven|frozen|given|gone|ground|grown|hung'
+    +'|heard|hidden|hit|held|hurt|kept|known|laid|led|learnt|left|lent|let'
+    +'|lit|lost|made|meant|met|paid|put|read|ridden|rung|risen|run|said|seen'
+    +'|sought|sold|sent|set|shaken|shed|shot|shown|shrunk|shut|sung|sunk'
+    +'|slept|spoken|spent|split|spread|stood|stolen|stuck|struck|sworn'
+    +'|swept|taken|taught|torn|told|thought|thrown|understood|upheld|woken'
+    +'|worn|woven|won|withheld|written';
+  var LB_PROOF_NOTPART={indeed:1,red:1,hundred:1,sacred:1,naked:1,wicked:1,
+    rugged:1,speed:1,need:1,seed:1,feed:1,bed:1,shred:1,inbred:1,proceed:1,
+    exceed:1,succeed:1};
+  var lbProofRes=null;
+  function lbProofStyleRes(){
+    if(lbProofRes) return lbProofRes;
+    var map={},phr=[];
+    LB_PROOF_WORDY.split('|').forEach(function(x){
+      var at=x.indexOf('=');
+      map[x.slice(0,at)]=x.slice(at+1);phr.push(x.slice(0,at));
+    });
+    /* the longest first: "the vast majority of" before "the majority of" */
+    function alt(list){
+      return list.slice().sort(function(a,b){return b.length-a.length;})
+        .join('|').replace(/ /g,'\\s+');
+    }
+    lbProofRes={map:map,
+      wordy:new RegExp('(^|[^A-Za-z])('+alt(phr)+')(?![A-Za-z])','gi'),
+      vague:new RegExp('(^|[^A-Za-z])('+alt(LB_PROOF_VAGUE.split('|'))
+        +')(?![A-Za-z-])','gi'),
+      passive:new RegExp('(^|[^A-Za-z])((?:am|are|were|being|is|been|was|be)'
+        +'\\s+(?:[a-z]+ly\\s+)?([a-z]+ed|'+LB_PROOF_PART+'))(?![A-Za-z])','gi')};
+    return lbProofRes;
+  }
+  /* a replacement that begins as the words it replaces began */
+  function lbProofCase(rep,was){
+    if(!rep||!/^[A-ZÀ-Þ]/.test(was)) return rep;
+    if(was.length>1&&was===was.toUpperCase()&&/[A-Z]{2}/.test(was))
+      return rep.toUpperCase();
+    return rep.charAt(0).toUpperCase()+rep.slice(1);
+  }
+  /* words to take away: the space after them goes too, and when they began
+     a sentence the next word takes the capital */
+  function lbProofCut(t,a,b){
+    var e=b;
+    while(e<t.length&&t.charAt(e)===' ') e++;
+    if(/^[A-ZÀ-Þ]/.test(t.slice(a,a+1))&&/[a-zà-ÿ]/.test(t.charAt(e)))
+      return {b:e+1,fix:t.charAt(e).toUpperCase()};
+    return {b:e,fix:''};
+  }
+  function lbProofStyle(t,off){
+    var R=lbProofStyleRes(),out=[],m,a,b,w,taken=[];
+    if(!off.wordy){
+      R.wordy.lastIndex=0;
+      while((m=R.wordy.exec(t))){
+        a=m.index+m[1].length;b=a+m[2].length;w=m[2];
+        var rep=R.map[w.toLowerCase().replace(/\s+/g,' ')];
+        taken.push([a,b]);
+        if(rep) out.push({k:'wordy',a:a,b:b,say:'“'+rep+'” says the same',
+          fix:lbProofCase(rep,w),key:'wordy:'+w.toLowerCase()});
+        else{
+          var cut=lbProofCut(t,a,b);
+          out.push({k:'wordy',a:a,b:cut.b,w:w,
+            say:'The sentence says the same without these words',
+            fix:cut.fix,key:'wordy:'+w.toLowerCase()});
+        }
+      }
+    }
+    if(!off.vague){
+      R.vague.lastIndex=0;
+      while((m=R.vague.exec(t))){
+        a=m.index+m[1].length;b=a+m[2].length;w=m[2];
+        var lo=w.toLowerCase().replace(/\s+/g,' ');
+        if(lo==='rather'&&/^\s+than\b/i.test(t.slice(b))) continue;
+        if(taken.some(function(x){return a>=x[0]&&b<=x[1];})) continue;
+        var f={k:'vague',a:a,b:b,key:'vague:'+lo,
+          say:lo==='significantly'?'Kept for a statistical test, by many journals'
+            :'Says how strongly, not how much'};
+        if(LB_PROOF_DROP[lo]){
+          var c2=lbProofCut(t,a,b);
+          f.b=c2.b;f.fix=c2.fix;f.w=w;
+        }
+        out.push(f);
+      }
+    }
+    if(!off.passive){
+      R.passive.lastIndex=0;
+      while((m=R.passive.exec(t))){
+        if(LB_PROOF_NOTPART[m[3].toLowerCase()]) continue;
+        a=m.index+m[1].length;
+        out.push({k:'passive',a:a,b:a+m[2].length,
+          say:'Who or what did this?',
+          key:'passive:'+m[2].toLowerCase().replace(/\s+/g,' ')});
+      }
+    }
+    return out;
+  }
+  /* ---- Proofread: one term, written two ways ----
+     Counted over the whole logbook, never looked up: a word is only ever
+     compared with the logbook's own other words. Where two ways of writing
+     one thing are both in use, the way used less is what is marked, and
+     the way used more is what is offered. */
+  /* words that make a different word when joined to the next ("may be",
+     "in to", "every day"), so an open pair beginning or ending with one
+     is not compared with its closed form */
+  var LB_PROOF_SMALL=' a an the in on at to of by for up out off over under'
+    +' with any every some all no not may can will be is are was were has'
+    +' had have do did but and or nor so as if it its he she we they you'
+    +' his her our your their my him them us me this that these those there'
+    +' here where when what who how why one two per non pre post sub anti'
+    +' self well more most less much many such than then also too very new'
+    +' old down back away about around through into onto upon while ever'
+    +' never always just only even still yet now am been being does done ';
+  /* British=American. A stem before "+" takes the endings after it. */
+  var LB_PROOF_UKUS=['colour=color+s,ed,ing,ful,less,ist,ists',
+    'behaviour=behavior+s,al,ally,ist,ists','favour=favor+s,ed,ing,able,ably,ite,ites',
+    'honour=honor+s,ed,ing,able','labour=labor+s,ed,ing,er,ers',
+    'neighbour=neighbor+s,ing,hood,hoods,ly','flavour=flavor+s,ed,ing',
+    'harbour=harbor+s,ed,ing','humour=humor+s,ed,ing','rumour=rumor+s,ed',
+    'vapour=vapor+s','odour=odor+s,less','tumour=tumor+s','vigour=vigor',
+    'rigour=rigor','endeavour=endeavor+s,ed,ing','armour=armor+ed',
+    'saviour=savior+s','parlour=parlor+s','candour=candor','fervour=fervor',
+    'splendour=splendor','valour=valor','demeanour=demeanor',
+    'centre=center+s','centred=centered','centring=centering',
+    'fibre=fiber+s','litre=liter+s','theatre=theater+s','calibre=caliber',
+    'sombre=somber','spectre=specter','lustre=luster','meagre=meager',
+    'manoeuvre=maneuver+s','manoeuvred=maneuvered','manoeuvring=maneuvering',
+    'kilometre=kilometer+s','centimetre=centimeter+s','millimetre=millimeter+s',
+    'micrometre=micrometer+s','nanometre=nanometer+s',
+    'catalogue=catalog+s','catalogued=cataloged','cataloguing=cataloging',
+    'analogue=analog+s','dialogue=dialog+s',
+    'defence=defense+s','offence=offense+s','pretence=pretense',
+    'analyse=analyze','analysed=analyzed','analysing=analyzing',
+    'paralyse=paralyze','paralysed=paralyzed','catalyse=catalyze',
+    'catalysed=catalyzed','hydrolyse=hydrolyze','hydrolysed=hydrolyzed',
+    'anaemia=anemia','anaemic=anemic','anaesthesia=anesthesia',
+    'anaesthetic=anesthetic+s','haemoglobin=hemoglobin',
+    'haemorrhage=hemorrhage+s','leukaemia=leukemia','paediatric=pediatric+s',
+    'oestrogen=estrogen','oesophagus=esophagus','foetus=fetus','foetal=fetal',
+    'diarrhoea=diarrhea','oedema=edema','coeliac=celiac',
+    'gynaecology=gynecology','orthopaedic=orthopedic+s',
+    'encyclopaedia=encyclopedia+s','palaeoclimate=paleoclimate',
+    'palaeontology=paleontology','grey=gray+s,ish,scale',
+    'aluminium=aluminum','sulphur=sulfur+ic','sulphate=sulfate+s',
+    'sulphide=sulfide+s','artefact=artifact+s','sceptic=skeptic+s,al,ism',
+    'ageing=aging','judgement=judgment+s',
+    'acknowledgement=acknowledgment+s','mould=mold+s,ed,ing,y',
+    'plough=plow+s,ed,ing','cosy=cozy','maths=math','yoghurt=yogurt',
+    'jewellery=jewelry','enrol=enroll','enrolment=enrollment+s',
+    'fulfil=fulfill','fulfilment=fulfillment','skilful=skillful',
+    'wilful=willful','instalment=installment+s','programme=program+s'];
+  /* British doubles the l before an ending; American does not */
+  var LB_PROOF_LL='model label travel cancel channel signal fuel level total'
+    +' tunnel marvel counsel dial equal initial panel pencil shovel spiral'
+    +' funnel barrel jewel marshal parcel rival swivel towel unravel quarrel'
+    +' libel bevel chisel grovel revel duel';
+  /* verbs spelled -ise or -ize, by their stems */
+  var LB_PROOF_ISE='organ real recogn character general minim maxim optim'
+    +' normal parameter summar emphas visual standard categor initial'
+    +' priorit synthes hypothes critic apolog special stabil local discret'
+    +' linear regular random quant digit custom harmon modern memor theor'
+    +' penal capital final formal ideal item mobil polar popular public'
+    +' rational symbol sympath synchron token vector serial author central'
+    +' computer conceptual contextual crystall econom equal fertil global'
+    +' homogen hospital immun individual industrial internal external legal'
+    +' liberal marginal material mechan neutral oxid personal pressur privat'
+    +' scrutin sensit social steril subsid systemat urban anonym colon factor'
+    +' monet parallel patron util';
+  var LB_PROOF_UNITS='km|cm|mm|µm|μm|nm|kg|mg|µg|μg|ms|Hz|kHz|MHz|GHz|kW|MW'
+    +'|GW|kJ|MJ|hPa|kPa|MPa|Pa|mV|mA|mL|ml|mol|ppm|ppb|dB|GB|MB|kB|KB|TB|px'
+    +'|°C|°F';
+  var lbProofSpell=null;
+  function lbProofSpellMaps(){
+    if(lbProofSpell) return lbProofSpell;
+    var uk={},us={},ise={};
+    function pair(a,b){if(a!==b){uk[a]=b;us[b]=a;}}
+    LB_PROOF_UKUS.forEach(function(x){
+      var plus=x.indexOf('+'),eq=x.indexOf('='),
+        a=x.slice(0,eq),b=x.slice(eq+1,plus<0?x.length:plus);
+      pair(a,b);
+      if(plus>=0) x.slice(plus+1).split(',').forEach(function(e){
+        /* "grey" + "scale" is one word; an ending after an e drops it */
+        pair(a+e,b+e);});
+    });
+    LB_PROOF_LL.split(' ').forEach(function(s){
+      ['ed','ing','er','ers'].forEach(function(e){pair(s+'l'+e,s+e);});});
+    LB_PROOF_ISE.split(' ').forEach(function(s){ise[s]=1;});
+    lbProofSpell={uk:uk,us:us,ise:ise};
+    return lbProofSpell;
+  }
+  /* `best` written as `tok` is: all capitals, a capital first, or as it is */
+  function lbProofLike(best,tok){
+    if(tok.length>1&&tok===tok.toUpperCase()&&/[A-Z]/.test(tok)
+       &&best!==best.toUpperCase()) return best.toUpperCase();
+    if(/^[A-ZÀ-Þ]/.test(tok)&&/^[a-zà-ÿ]/.test(best))
+      return best.charAt(0).toUpperCase()+best.slice(1);
+    return best;
+  }
+  /* the -ise or -ize a verb is spelled with: [stem, "s" or "z", ending] */
+  function lbProofIse(lo){
+    var m=/^([a-z]{3,})i([sz])(e|es|ed|ing|er|ers|able|ation|ations)$/.exec(lo);
+    if(!m||!lbProofSpellMaps().ise[m[1]]) return null;
+    return m;
+  }
+  function lbProofTwo(paras,lang,en){
+    var out=[],occ={},order=[],small=LB_PROOF_SMALL;
+    /* one way of writing something, seen at paragraph i from a to b */
+    function see(group,form,i,a,b){
+      var g=occ[group];
+      if(!g){g=occ[group]={};order.push(group);}
+      (g[form]||(g[form]=[])).push({i:i,a:a,b:b});
+    }
+    var count={},toksOf=[];
+    paras.forEach(function(p,i){
+      var toks=toksOf[i]=p.skip?[]:lbProofToks(p.t);
+      toks.forEach(function(k){
+        k.lo=k.w.toLowerCase();
+        count[k.lo]=(count[k.lo]||0)+1;
+      });
+    });
+    var S=lbProofSpellMaps(),both={};
+    /* A word with a hyphen whose closed form is also in the logbook, and
+       two words that are also there as one: `both` holds the closed form
+       of each, and only those words are kept. */
+    function shutOf(lo){
+      return lo.indexOf('-')>0&&!/[0-9]/.test(lo)?lo.replace(/-/g,''):'';
+    }
+    function pairOf(t,k,q){
+      if(!q||k.w.length<3||q.w.length<3||!/^[a-zà-ÿ]+$/.test(k.lo)
+         ||!/^[a-zà-ÿ]+$/.test(q.lo)||(k.lo+q.lo).length<7
+         ||small.indexOf(' '+k.lo+' ')>=0||small.indexOf(' '+q.lo+' ')>=0
+         ||!/^\s+$/.test(t.slice(k.b,q.a))) return '';
+      return k.lo+q.lo;
+    }
+    paras.forEach(function(p,i){
+      toksOf[i].forEach(function(k,n){
+        var shut=shutOf(k.lo)||pairOf(p.t,k,toksOf[i][n+1]);
+        if(shut&&count[shut]) both[shut]=1;
+      });
+    });
+    paras.forEach(function(p,i){
+      if(p.skip) return;
+      var t=p.t,toks=toksOf[i],starts={};
+      lbProofSents(t).forEach(function(s){starts[s[0]]=1;});
+      toks.forEach(function(k,n){
+        var lo=k.lo,shut=shutOf(lo),q=toks[n+1],pair=pairOf(t,k,q);
+        if(shut&&both[shut]) see('h:'+shut,lo,i,k.a,k.b);
+        else if(both[lo]) see('h:'+lo,lo,i,k.a,k.b);
+        if(pair&&both[pair]) see('h:'+pair,lo+' '+q.lo,i,k.a,q.b);
+        if(!en) return;
+        if(S.uk[lo]) see('ukus','uk',i,k.a,k.b);
+        else if(S.us[lo]) see('ukus','us',i,k.a,k.b);
+        var z=lbProofIse(lo);
+        if(z) see('ise',z[2],i,k.a,k.b);
+      });
+      lbProofLabels(t,starts,function(group,form,a,b){see(group,form,i,a,b);});
+      if(!p.head) lbProofCaps(t,toks,starts,function(group,form,a,b){
+        see(group,form,i,a,b);});
+    });
+    order.forEach(function(group){
+      var g=occ[group],forms=Object.keys(g);
+      if(forms.length<2) return;
+      /* the way used most; with a tie, the one the logbook's language has */
+      forms.sort(function(x,y){return g[y].length-g[x].length;});
+      var top=forms[0];
+      if(group==='ukus'&&g.uk.length===g.us.length)
+        top=/^en-us/i.test(lang||'')?'us':'uk';
+      if(group.indexOf('cap:')===0){
+        /* only a word that mostly has its capital is missing one */
+        if(top!=='cap'||g.cap.length<2) return;
+      }
+      forms.forEach(function(form){
+        if(form===top) return;
+        g[form].forEach(function(o){
+          var was=paras[o.i].t.slice(o.a,o.b),f={k:'two',i:o.i,a:o.a,b:o.b};
+          lbProofTwoSay(f,group,form,top,was,g,S);
+          out.push(f);
+        });
+      });
+    });
+    return out;
+  }
+  /* what is said of one way of writing, and what is offered instead */
+  function lbProofTwoSay(f,group,form,top,was,g,S){
+    var lo=was.toLowerCase(),n=g[top].length,times=n===1?'once':n+' times';
+    if(group==='ukus'){
+      var to=(form==='uk'?S.uk:S.us)[lo];
+      f.say=(form==='uk'?'British':'American')+' spelling; '
+        +(form==='uk'?'American':'British')+' spelling is used '+times;
+      f.fix=lbProofLike(to,was);f.key='two:'+lo;
+    } else if(group==='ise'){
+      var z=lbProofIse(lo),other=z[1]+'i'+top+z[3];
+      f.say='Verbs ending -i'+top+'e are spelled with “'+top+'” '+times
+        +' in this logbook';
+      f.fix=lbProofLike(other,was);f.key='two:'+lo;
+    } else if(group.indexOf('cap:')===0){
+      f.say='Has a capital '+times+' in this logbook';
+      f.fix=was.charAt(0).toUpperCase()+was.slice(1);f.key='two:cap:'+lo;
+    } else if(group.indexOf('h:')===0){
+      f.say='“'+top+'” is written '+times;
+      f.fix=lbProofLike(top,was);f.key='two:'+form;
+    } else{
+      /* a label, a short form or a unit: the forms are the words */
+      f.say=lbProofFormSay(group,top,times);
+      f.fix=lbProofFormFix(group,form,top,was);
+      f.key='two:'+group+':'+form;
+    }
+  }
+  /* Figure and Fig., et al. with its full stop and without, e.g. and eg,
+     versus and vs, per cent and percent, and a number set against its unit
+     or apart from it. A label that opens a sentence is left out: many
+     journals spell out "Figure 3 shows" and shorten it everywhere else. */
+  var LB_PROOF_LABELS=[['fig','Fig','Figure'],['eq','Eq','Equation'],
+    ['sec','Sec','Section'],['tab','Tab','Table']];
+  function lbProofLabels(t,starts,see){
+    var m,re,B=LB_PROOF_BLANK;
+    LB_PROOF_LABELS.forEach(function(L){
+      re=new RegExp('(^|[^A-Za-z])('+L[1]+'(s?)\\.?|'+L[2]+'(s?))(?=[\\s\\xa0]*[0-9'
+        +B+'])','g');
+      while((m=re.exec(t))){
+        var a=m.index+m[1].length;
+        if(starts[a]) continue;
+        see('lab:'+L[0],m[2].indexOf(L[2])===0?'long':'short',a,a+m[2].length);
+      }
+    });
+    re=/(^|[^A-Za-z])(et al)(\.?)(?![A-Za-z])/g;
+    while((m=re.exec(t))){
+      var at=m.index+m[1].length,end=at+m[2].length+m[3].length;
+      /* at a sentence's end the full stop is the sentence's */
+      if(m[3]&&(end>=t.length||/^\s+[A-ZÀ-Þ]/.test(t.slice(end)))) continue;
+      see('etal',m[3]?'dot':'bare',at,end);
+    }
+    re=/(^|[^A-Za-z.])(e\.g\.|e\.g|eg\.|eg|i\.e\.|i\.e|ie\.|ie)(?=[\s,:;)]|$)/g;
+    while((m=re.exec(t))){
+      var w=m[2];
+      see(w.charAt(0)==='e'?'eg':'ie',w,m.index+m[1].length,
+        m.index+m[1].length+w.length);
+    }
+    re=/(^|[^A-Za-z])(versus|vs\.|vs)(?=\s)/g;
+    while((m=re.exec(t)))
+      see('vs',m[2],m.index+m[1].length,m.index+m[1].length+m[2].length);
+    re=/[0-9]\s+(per cent|percent)(?![A-Za-z])/g;
+    while((m=re.exec(t))){
+      var pa=m.index+m[0].length-m[1].length;
+      see('pc',m[1],pa,pa+m[1].length);
+    }
+    /* the whole of "6km" is marked, so there is something to see */
+    re=new RegExp('[0-9]+(?:[.,][0-9]+)*([ \\xa0]?)(?:'+LB_PROOF_UNITS
+      +')(?![A-Za-z0-9])','g');
+    while((m=re.exec(t)))
+      see('unit',m[1]?'apart':'joined',m.index,m.index+m[0].length);
+    re=/[0-9]+(?:[.,][0-9]+)*([ \xa0]?)%/g;
+    while((m=re.exec(t)))
+      see('pct',m[1]?'apart':'joined',m.index,m.index+m[0].length);
+  }
+  function lbProofFormSay(group,top,times){
+    if(group.indexOf('lab:')===0)
+      return (top==='long'?'Spelled out ':'Shortened ')+times+' elsewhere';
+    if(group==='etal')
+      return 'Written '+(top==='dot'?'“et al.”':'“et al”')+' '+times+' elsewhere';
+    if(group==='unit'||group==='pct')
+      return 'A number and its '+(group==='pct'?'% sign':'unit')+' are '
+        +(top==='apart'?'apart':'together')+' '+times+' elsewhere';
+    return '“'+top+'” is written '+times;
+  }
+  function lbProofFormFix(group,form,top,was){
+    if(group.indexOf('lab:')===0){
+      var L=null;
+      LB_PROOF_LABELS.forEach(function(x){if('lab:'+x[0]===group) L=x;});
+      var many=/s\.?$/.test(was)&&was.replace(/\.$/,'')!==L[1];
+      if(top==='long') return L[2]+(many?'s':'');
+      return L[1]+(many?'s':'')+'.';
+    }
+    if(group==='etal') return top==='dot'?'et al.':'et al';
+    if(group==='unit'||group==='pct')
+      return was.replace(/^([0-9.,]*[0-9])[ \xa0]?/,top==='apart'?'$1 ':'$1');
+    return top;
+  }
+  /* A word that has its capital in the middle of a sentence, standing on
+     its own, more often than it goes without: Arctic, Bayesian, Python.
+     A capital that belongs to a name of several words (North Atlantic) or
+     to a label (Section 3) says nothing about the word alone. */
+  function lbProofCaps(t,toks,starts,see){
+    var B=LB_PROOF_BLANK;
+    function capd(k){return !!k&&/^[A-ZÀ-Þ]/.test(k.w);}
+    toks.forEach(function(k,n){
+      if(k.w.length<3||!/^[A-Za-zÀ-ÿ]+$/.test(k.w)) return;
+      var lo=k.lo;
+      if(k.w===lo){see('cap:'+lo,'low',k.a,k.b);return;}
+      if(k.w!==k.w.charAt(0)+lo.slice(1)) return;
+      if(starts[k.a]) return;
+      var before=t.slice(Math.max(0,k.a-2),k.a),after=t.slice(k.b,k.b+3),
+        p=toks[n-1],q=toks[n+1];
+      if(/[:“"(\[‘']\s?$/.test(before)||!before.trim()) return;
+      if(new RegExp('^[\\s\\xa0]*[0-9'+B+']').test(after)) return;
+      if(capd(p)&&/^[\s\xa0–-]+$/.test(t.slice(p.b,k.a))) return;
+      if(capd(q)&&/^[\s\xa0–-]+$/.test(t.slice(k.b,q.a))) return;
+      see('cap:'+lo,'cap',k.a,k.b);
+    });
+  }
+  /* ---- Proofread: abbreviations ----
+     An abbreviation is a short word mostly of capitals and digits: ENSO,
+     CMIP6, GCMs. It is spelled out where its words stand before it in
+     brackets, "sea surface temperature (SST)", or after it, "SST (sea
+     surface temperature)". The ones everybody reads without help are never
+     asked for. */
+  var LB_PROOF_KNOWN=' USA US UK EU UN OK TV PDF URL HTML CSS HTTP HTTPS API'
+    +' CPU GPU RAM ID AM PM BC AD CE BCE CEO FAQ DIY GPS DNA RNA PhD MSc BSc'
+    +' MA BA MD UTC GMT ISO NASA AI CO2 H2O CH4 N2O O2 O3 N2 H2 SO2 3D 2D IQ'
+    +' AC DC UV LED USB SI ASCII JSON XML SQL CSV PNG JPEG JPG GIF SVG RGB'
+    +' ISBN DOI LaTeX BibTeX TeX MATLAB IEEE NB PS ASAP FYI AKA ETA TODO TBD'
+    +' TBC TBA FIXME TK OS IT PC CD DVD HD IO UI UX QA HR PR MW GW TW GB MB'
+    +' KB TB MHz GHz MPa RPM NaN NA NOTE ';
+  var LB_PROOF_LITTLE={of:1,the:1,and:1,for:1,'in':1,on:1,to:1,a:1,an:1,de:1,
+    la:1,del:1,von:1,per:1};
+  /* the abbreviation a word is, or '' */
+  function lbProofAbbrOf(w){
+    var s=String(w||'');
+    if(/^[A-Z0-9]{2,}s$/.test(s)) s=s.slice(0,-1);
+    if(s.length<2||s.length>10||!/^[A-Za-z][A-Za-z0-9]*$/.test(s)) return '';
+    var up=(s.match(/[A-Z]/g)||[]).length,dig=(s.match(/[0-9]/g)||[]).length;
+    if(up<2||(up+dig)/s.length<0.6||/^[IVX]+$/.test(s)) return '';
+    return s;
+  }
+  /* the words that spell `ab` out, at the end of `toks`: the fewest whose
+     initials are its letters, or failing that the fewest that begin with
+     its first letter and hold the rest in order */
+  function lbProofSpelt(ab,toks){
+    var want=ab.replace(/[0-9]/g,'').toUpperCase(),max=Math.min(toks.length,
+      want.length+3),k,span,ini,all;
+    for(k=1;k<=max;k++){
+      span=toks.slice(toks.length-k);
+      all=span.map(function(x){return x.w.charAt(0).toUpperCase();}).join('');
+      ini=span.filter(function(x){return !LB_PROOF_LITTLE[x.w.toLowerCase()];})
+        .map(function(x){return x.w.charAt(0).toUpperCase();}).join('');
+      if((all===want||ini===want)&&!LB_PROOF_LITTLE[span[0].w.toLowerCase()])
+        return span;
+    }
+    for(k=2;k<=max;k++){
+      span=toks.slice(toks.length-k);
+      if(span[0].w.charAt(0).toUpperCase()!==want.charAt(0)) continue;
+      var text=span.map(function(x){return x.w;}).join(' ').toUpperCase(),at=0;
+      for(var c=0;c<want.length&&at>=0;c++){
+        at=text.indexOf(want.charAt(c),at);
+        if(at>=0) at++;
+      }
+      if(at>=0) return span;
+    }
+    return null;
+  }
+  /* every abbreviation in the logbook, in order: {ab, i, a, b, full} --
+     `full` its words where this is the place it is spelled out */
+  function lbProofAbbrScan(paras){
+    var seen=[];
+    paras.forEach(function(p,i){
+      if(p.skip) return;
+      var t=p.t,toks=lbProofToks(t),caps=0,alpha=0;
+      toks.forEach(function(k){
+        if(/^[A-Za-z]+$/.test(k.w)){alpha++;if(k.w===k.w.toUpperCase()) caps++;}});
+      /* a line typed in capitals is not a line of abbreviations */
+      if(alpha>=2&&caps/alpha>=0.5) return;
+      toks.forEach(function(k){
+        /* each piece of "ENSO-related" or "GCM's" on its own */
+        var at=k.a;
+        k.w.split(/['’-]/).forEach(function(piece){
+          var a=at,b=at+piece.length;at=b+1;
+          var ab=lbProofAbbrOf(piece);
+          if(!ab) return;
+          var o={ab:ab,i:i,a:a,b:b,full:''},span=null;
+          if(t.charAt(a-1)==='('&&/^s?[),;]/.test(t.slice(b))){
+            /* the words right before the bracket (a number may end them:
+               "Phase 6 (CMIP6)") */
+            span=lbProofSpelt(ab,toks.filter(function(x){return x.b<a;})
+              .slice(-ab.length-3));
+            if(span&&/^[\s0-9]*$/.test(t.slice(span[span.length-1].b,a-1)))
+              o.full=t.slice(span[0].a,a-1).trim();
+          } else{
+            /* or everything in the bracket right after it */
+            var after=/^s?\s?\(([^()]+)\)/.exec(t.slice(b,b+100));
+            if(after){
+              var open=b+after[0].indexOf('('),shut=open+after[1].length+1,
+                inner=toks.filter(function(x){return x.a>open&&x.b<=shut;});
+              span=inner.length>=2?lbProofSpelt(ab,inner):null;
+              if(span&&span.length===inner.length) o.full=after[1].trim();
+            }
+          }
+          seen.push(o);
+        });
+      });
+    });
+    return seen;
+  }
+  function lbProofAbbr(paras){
+    var by={},order=[],out=[];
+    lbProofAbbrScan(paras).forEach(function(o){
+      if(!by[o.ab]){by[o.ab]=[];order.push(o.ab);}
+      by[o.ab].push(o);
+    });
+    order.forEach(function(ab){
+      var all=by[ab],defs=all.filter(function(o){return o.full;});
+      function find(o,say,key){
+        out.push({k:'abbr',i:o.i,a:o.a,b:o.b,say:say,key:'abbr:'+key+':'+ab});
+      }
+      if(!defs.length){
+        if(LB_PROOF_KNOWN.indexOf(' '+ab+' ')>=0) return;
+        find(all[0],'Used '+(all.length===1?'once':all.length+' times')
+          +' and never spelled out','never');
+        return;
+      }
+      if(!all[0].full) find(all[0],'Used here before it is spelled out','early');
+      defs.slice(1).forEach(function(o){
+        find(o,'Already spelled out earlier','again');});
+      if(all.length===1) find(all[0],'Spelled out, then never used','unused');
+    });
+    return out;
+  }
+  /* the abbreviations a logbook spells out: [{ab, full}], A to Z */
+  function lbProofAbbrList(paras){
+    var got={},out=[];
+    lbProofAbbrScan(paras).forEach(function(o){
+      if(o.full&&!got[o.ab]){got[o.ab]=1;out.push({ab:o.ab,full:o.full});}
+    });
+    return out.sort(function(x,y){
+      return x.ab.toLowerCase()<y.ab.toLowerCase()?-1:1;});
+  }
+  /* ---- Proofread: the numbers ------------------------------------------- */
+  function lbProofSyl(w){
+    w=String(w||'').toLowerCase().replace(/[^a-z]/g,'');
+    if(w.length<=3) return w?1:0;
+    w=w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/,'').replace(/^y/,'');
+    return Math.max(1,(w.match(/[aeiouy]+/g)||[]).length);
+  }
+  /* the prose's sentences, the words in each, and Flesch's reading ease */
+  function lbProofStats(paras){
+    var sents=0,syl=0,longest=0;
+    paras.forEach(function(p){
+      if(p.skip||p.head||p.tb) return;
+      lbProofSents(p.t).forEach(function(s){
+        var n=lbProofCount(p.t.slice(s[0],s[1]));
+        if(!n) return;
+        sents++;
+        if(n>longest) longest=n;
+      });
+      lbProofToks(p.t).forEach(function(k){syl+=lbProofSyl(k.w);});
+    });
+    var prose=0;
+    paras.forEach(function(p){
+      if(!p.skip&&!p.head&&!p.tb) prose+=lbProofToks(p.t).length;});
+    var ease=(sents&&prose)?Math.round(206.835-1.015*(prose/sents)
+      -84.6*(syl/prose)):null;
+    return {sents:sents,per:sents?Math.round(prose/sents):0,
+      longest:longest,
+      ease:ease==null?null:Math.max(0,Math.min(100,ease))};
+  }
+  /* ---- Proofread: the whole logbook -------------------------------------
+     paras: [{t, st, tb, skip}] in order (`skip` for a paragraph that is not
+     the logbook's own to change). opt: {lang, off: {kind: 1}, ok: {key:
+     1}} -- the kinds switched off and what has been ignored. */
+  function lbProofPrep(paras){
+    return paras.map(function(p){
+      var st=p.st||'',raw=String(p.t||'');
+      return {raw:raw,t:lbProofMask(raw),st:st,tb:!!p.tb,
+        head:LB_PROOF_HEAD.test(st),
+        skip:!!p.skip||LB_PROOF_SKIP.test(st)||!raw.trim()};
+    });
+  }
+  function lbProofNumbers(paras){return lbProofStats(lbProofPrep(paras));}
+  function lbProofRun(paras,opt){
+    opt=opt||{};
+    var off=opt.off||{},ok=opt.ok||{},lang=opt.lang||'',
+      en=!lang||/^en/i.test(lang),out=[];
+    var P=lbProofPrep(paras);
+    P.forEach(function(p,i){
+      if(p.skip) return;
+      var t=p.t,got=[];
+      if(!off.todo) got=got.concat(lbProofTodo(t));
+      if(!off.rep) got=got.concat(lbProofRep(t));
+      if(!off.space&&!p.tb) got=got.concat(lbProofSpace(t,lang));
+      if(!p.head&&!p.tb){
+        if(!off.long) got=got.concat(lbProofLong(t));
+        if(en) got=got.concat(lbProofStyle(t,off));
+      }
+      got.forEach(function(f){f.i=i;out.push(f);});
+    });
+    if(!off.two) out=out.concat(lbProofTwo(P,lang,en));
+    if(!off.abbr) out=out.concat(lbProofAbbr(P));
+    out.forEach(function(f){
+      if(f.w==null) f.w=P[f.i].raw.slice(f.a,f.b);
+      if(!f.key) f.key=f.k+':'+f.w.toLowerCase().replace(/\s+/g,' ').slice(0,80);
+    });
+    return out.filter(function(f){return !ok[f.key];})
+      .sort(function(x,y){return x.i-y.i||x.a-y.a;});
+  }
+/* 57q3-logbook-proof.js: Proofread, a logbook's check of its own words.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- Proofread ----
+     Review › Proofread opens a pane that reads the whole logbook (57q2
+     has the rules) and lists what it found by kind: notes to yourself
+     left in, a word twice in a row, a term written two ways, an
+     abbreviation never spelled out, long sentences. A press on a row goes
+     to the words. Where there is one right answer the row has a button
+     that makes the change (a tracked change while Track changes is on),
+     and Ignore puts a finding away with the file (`pres.lbok`).
+     While the pane is open the words found are tinted in the text, a
+     colour for each kind, with the browser's own highlight ranges:
+     nothing is added to the words, so none of it is saved, printed or
+     exported. The logbook is read again a moment after its words change.
+     The section being typed in is read off its column, where a place in a
+     paragraph's words is a place on the page (lbProofWords keeps the
+     map); the other sections are read from their stored paragraphs, and a
+     press on one of their rows goes into that section first.
+     Which kinds are checked is a habit of the person, kept in this
+     browser. Passive voice starts switched off: a methods section is
+     written in it. */
+  var LB_PROOF_OFF_KEY='jv-lbproof-off';
+  var LB_PROOF_SHOW=6;            /* rows of a kind before "Show all" */
+  var LB_PROOF_MOST=150;          /* ...and the most it ever draws */
+  /* the kinds whose every change is safe to make at once */
+  var LB_PROOF_ALL={rep:1,space:1,two:1};
+  var lbProofGot=[],lbProofParas=[],lbProofNums=null;
+  var lbProofT=null,lbProofOpenAll={};
+  function lbProofPane(){return $('#proofpane');}
+  function lbProofOn(){
+    var p=lbProofPane();
+    return !!p&&!p.hidden&&isLogbook()&&mode==='edit';
+  }
+  function lbProofOff(){
+    var v=null,o={};
+    try{v=JSON.parse(lsGet(LB_PROOF_OFF_KEY)||'null');}catch(e){}
+    if(!Array.isArray(v)) v=['passive'];
+    v.forEach(function(k){o[k]=1;});
+    return o;
+  }
+  function lbProofOk(){
+    var o={};
+    (pres&&Array.isArray(pres.lbok)?pres.lbok:[]).forEach(function(k){o[k]=1;});
+    return o;
+  }
+  /* what a file may say it ignores: short strings, a few hundred at most */
+  function lbProofOkNorm(v){
+    if(!Array.isArray(v)) return null;
+    var seen={},out=[];
+    v.forEach(function(k){
+      if(typeof k!=='string'||!k||k.length>120||seen[k]||out.length>=400) return;
+      seen[k]=1;out.push(k);
+    });
+    return out.length?out:null;
+  }
+  /* ---- the words, as the page has them ---------------------------------- */
+  /* A paragraph's words as the rules read them, and where each run of
+     them is: {t, runs: [{n, o, at, len}]}. A tracked deletion is not among
+     the words, nor a note's mark; a table's cells are a tab apart and a
+     line break is a line; what cannot be typed in (a citation, set maths)
+     is one blank. */
+  function lbProofWords(p){
+    var t='',runs=[],ZW=String.fromCharCode(8203);
+    function text(n){
+      var v=n.nodeValue,from=0,k;
+      while(from<v.length){
+        k=v.indexOf(ZW,from);
+        if(k<0) k=v.length;
+        if(k>from){
+          runs.push({n:n,o:from,at:t.length,len:k-from});
+          t+=v.slice(from,k);
+        }
+        from=k+1;
+      }
+    }
+    function walk(e){
+      for(var c=e.firstChild;c;c=c.nextSibling){
+        if(c.nodeType===3){text(c);continue;}
+        if(c.nodeType!==1) continue;
+        var tg=c.tagName;
+        if(tg==='DEL') continue;
+        if(tg==='SUP'&&(c.hasAttribute('data-fn')||c.hasAttribute('data-en')))
+          continue;
+        if(tg==='BR'){if(c.nextSibling) t+='\n';continue;}
+        if(c.getAttribute('contenteditable')==='false'||tg==='MJX-CONTAINER'){
+          runs.push({n:c,o:-1,at:t.length,len:1});
+          t+=LB_PROOF_BLANK;
+          continue;
+        }
+        if(c.hasAttribute('data-td')&&t&&!/[\t\n]$/.test(t)) t+='\t';
+        else if(c.hasAttribute('data-tp')&&t&&!/[\t\n]$/.test(t)) t+='\n';
+        walk(c);
+      }
+    }
+    walk(p);
+    return {t:t,runs:runs};
+  }
+  /* the words from a to b of a paragraph read by lbProofWords, as a range
+     in the column */
+  function lbProofRange(W,a,b){
+    var rs=W.runs,i,x,sa=null,sb=null;
+    for(i=0;i<rs.length&&!sa;i++){x=rs[i];if(a<x.at+x.len) sa=x;}
+    for(i=rs.length-1;i>=0&&!sb;i--){x=rs[i];if(b>x.at) sb=x;}
+    if(!sa||!sb||!sa.n.isConnected||!sb.n.isConnected) return null;
+    var r=document.createRange();
+    try{
+      if(sa.o<0) r.setStartBefore(sa.n);
+      else r.setStart(sa.n,sa.o+Math.max(0,a-sa.at));
+      if(sb.o<0) r.setEndAfter(sb.n);
+      else r.setEnd(sb.n,sb.o+Math.min(sb.len,Math.max(0,b-sb.at)));
+    }catch(e){return null;}
+    return r;
+  }
+  /* every paragraph of the logbook, in order: {key, n, t, st, tb, skip, W}
+     -- its section and its number there, and W where it is on the page */
+  function lbProofRead(){
+    var live=lbTx(),out=[],host=null;
+    lbSecList().forEach(function(r){
+      if(live&&live._lbKey===r.id&&!live.__lbDead){
+        paraEls(live).forEach(function(e,i){
+          var W=lbProofWords(e);
+          out.push({key:r.id,n:i,t:W.t,W:W,st:e.getAttribute('data-st')||'',
+            tb:e.hasAttribute('data-tbl'),
+            /* a linked note's words are the note's; a picture's line has
+               none */
+            skip:e.hasAttribute('data-nt')||e.hasAttribute('data-obj')});
+        });
+        return;
+      }
+      var fl=lbFlowOf(r.id);
+      host=host||document.createElement('div');
+      parasFrom(fl,fl.text,fl.html||'').forEach(function(p,i){
+        host.innerHTML=p.h||'';
+        out.push({key:r.id,n:i,t:lbProofWords(host).t,st:p.st||'',
+          tb:!!p.tbl,skip:!!(p.nt||p.obj)});
+      });
+    });
+    return out;
+  }
+  /* is what was read still what is on the page? A column drawn again has
+     new nodes, and the tints went with the old ones */
+  function lbProofFresh(){
+    var tx=lbTx();
+    return lbProofParas.some(function(p){
+      return p.W&&p.W.runs.length&&tx&&tx.contains(p.W.runs[0].n);});
+  }
+  /* ---- reading, and the tints ------------------------------------------- */
+  function lbProofNow(){
+    clearTimeout(lbProofT);lbProofT=null;
+    if(!lbProofOn()){lbProofClear();return;}
+    lbProofParas=lbProofRead();
+    lbProofGot=lbProofRun(lbProofParas,{lang:lbLang(),off:lbProofOff(),
+      ok:lbProofOk()});
+    lbProofNums=lbProofNumbers(lbProofParas);
+    lbProofPaint();
+    lbProofDraw();
+  }
+  /* soon: at once when the column was drawn again, after a pause in the
+     typing otherwise */
+  function lbProofSoon(ms){
+    if(!lbProofOn()) return;
+    clearTimeout(lbProofT);
+    lbProofT=setTimeout(lbProofNow,ms!=null?ms:lbProofFresh()?700:60);
+  }
+  function lbProofClear(){
+    if(!window.CSS||!CSS.highlights) return;
+    LB_PROOF_KINDS.forEach(function(k){CSS.highlights.delete('lb-proof-'+k[0]);});
+  }
+  function lbProofPaint(){
+    lbProofClear();
+    if(!window.CSS||!CSS.highlights||typeof window.Highlight!=='function') return;
+    var by={};
+    lbProofGot.forEach(function(f){
+      var p=lbProofParas[f.i],r=p&&p.W?lbProofRange(p.W,f.a,f.b):null;
+      if(r) (by[f.k]||(by[f.k]=[])).push(r);
+    });
+    Object.keys(by).forEach(function(k){
+      var h=new window.Highlight();
+      by[k].forEach(function(r){h.add(r);});
+      CSS.highlights.set('lb-proof-'+k,h);
+    });
+  }
+  /* ---- going to a finding, and changing it ------------------------------ */
+  /* the same finding after the logbook was read again: by what it says and
+     where it was */
+  function lbProofAgain(f,was){
+    var same=lbProofGot.filter(function(g){
+      var p=lbProofParas[g.i];
+      return g.key===f.key&&g.k===f.k&&p&&p.key===was.key;
+    });
+    var here=same.filter(function(g){return lbProofParas[g.i].n===was.n;});
+    var list=here.length?here:same,best=null;
+    list.forEach(function(g){
+      if(!best||Math.abs(g.a-f.a)<Math.abs(best.a-f.a)) best=g;});
+    return best;
+  }
+  /* To the words of a finding: their section, the caret in the text, them
+     selected and in view. Returns {f, r, tx}, the finding as it is now, or
+     null when the words have gone. */
+  function lbProofGo(f){
+    var was=lbProofParas[f.i];
+    if(!was||!lbEnterSection(was.key)) return null;
+    var tx=lbEnsureEditor();
+    if(!tx) return null;
+    var p=lbProofParas[f.i];
+    if(!p||!p.W||!lbProofFresh()){
+      lbProofNow();
+      f=lbProofAgain(f,was);
+      p=f&&lbProofParas[f.i];
+    }
+    var r=f&&p&&p.W?lbProofRange(p.W,f.a,f.b):null;
+    if(!r) return null;
+    try{
+      var s=window.getSelection();s.removeAllRanges();s.addRange(r);
+    }catch(e){return null;}
+    var rr=r.getBoundingClientRect(),sr=stage.getBoundingClientRect();
+    if(rr.top<sr.top+30||rr.bottom>sr.bottom-30){
+      if(typeof svIgnoreUntil==='number') svIgnoreUntil=performance.now()+250;
+      stage.scrollTop+=rr.top-sr.top-sr.height/3;
+    }
+    lbFollowCaret();
+    return {f:f,r:r,tx:tx};
+  }
+  /* the words of `r` become `fix`: a tracked change while changes are
+     tracked, and one step of the text's undo either way */
+  function lbProofPut(tx,r,fix){
+    var s=window.getSelection();
+    if(lbTrackOn()){
+      if(fix){
+        s.removeAllRanges();s.addRange(r);
+        lbTrackInsert(tx,fix);
+      } else{
+        edOp(tx,function(){lbTrackDelRange(tx,r);lbTrackMerge(tx);});
+        lbTracked(tx);
+      }
+      return;
+    }
+    edOp(tx,function(){
+      r.deleteContents();
+      if(!fix) return;
+      var tn=document.createTextNode(fix);
+      r.insertNode(tn);
+      var r2=document.createRange();r2.setStartAfter(tn);r2.collapse(true);
+      s.removeAllRanges();s.addRange(r2);
+    });
+  }
+  function lbProofDone(tx){
+    if(tx.__jvFlush) tx.__jvFlush();
+    markDirty();
+    lbSettleSoon(0);
+    lbProofSoon(0);
+  }
+  function lbProofFix(f){
+    var at=lbProofGo(f);
+    if(!at||at.f.fix==null){
+      toast('These words have changed since they were read',4000);
+      lbProofSoon(0);
+      return;
+    }
+    lbProofPut(at.tx,at.r,at.f.fix);
+    lbProofDone(at.tx);
+  }
+  /* every finding of a kind that has an answer, in every section */
+  function lbProofFixAll(kind){
+    var n=0,last=null;
+    lbSecList().forEach(function(sec){
+      if(!lbProofGot.some(function(f){
+        var p=lbProofParas[f.i];
+        return f.k===kind&&f.fix!=null&&p&&p.key===sec.id;})) return;
+      if(!lbEnterSection(sec.id)) return;
+      var tx=lbEnsureEditor();
+      if(!tx) return;
+      lbProofNow();
+      var todo=[];
+      lbProofGot.forEach(function(f){
+        var p=lbProofParas[f.i];
+        if(f.k!==kind||f.fix==null||!p||!p.W) return;
+        var r=lbProofRange(p.W,f.a,f.b);
+        if(r) todo.push({r:r,fix:f.fix});
+      });
+      if(!todo.length) return;
+      n+=todo.length;
+      /* The last first, so each place is still where it was read. One step
+         of the text's undo for the lot; tracked, each is a change of its
+         own to accept or reject. */
+      todo.reverse();
+      if(lbTrackOn()) todo.forEach(function(x){lbProofPut(tx,x.r,x.fix);});
+      else edOp(tx,function(){
+        todo.forEach(function(x){
+          x.r.deleteContents();
+          if(x.fix) x.r.insertNode(document.createTextNode(x.fix));
+        });
+      });
+      if(tx.__jvFlush) tx.__jvFlush();
+      last=tx;
+    });
+    if(!n) return;
+    markDirty();
+    lbSettleSoon(0);
+    lbProofSoon(0);
+    toast(n+(n===1?' change':' changes')+' made'
+      +(lbTrackOn()?', each a tracked change':''),4000);
+    return last;
+  }
+  function lbProofIgnore(f){
+    histTyped();
+    var ok=Array.isArray(pres.lbok)?pres.lbok:(pres.lbok=[]);
+    if(ok.indexOf(f.key)<0) ok.push(f.key);
+    pres.lbok=lbProofOkNorm(ok)||[];
+    markDirty();
+    lbProofNow();
+  }
+  function lbProofUnignore(){
+    histTyped();
+    delete pres.lbok;
+    markDirty();
+    lbProofNow();
+  }
+  /* ---- the pane ---------------------------------------------------------- */
+  function lbProofEl(tag,cls,text){
+    var e=document.createElement(tag);
+    if(cls) e.className=cls;
+    if(text!=null) e.textContent=text;
+    if(tag==='button'){
+      e.type='button';
+      /* the caret stays in the words */
+      e.addEventListener('mousedown',function(ev){ev.preventDefault();});
+    }
+    return e;
+  }
+  function lbProofClip(s,n){
+    s=String(s||'').replace(/\s+/g,' ').trim();
+    return s.length>n?s.slice(0,n-1).replace(/\s+[^\s]*$/,'')+'…':s;
+  }
+  /* what the button that makes the change says */
+  function lbProofFixWord(f){
+    if(f.k==='rep') return 'Take one out';
+    if(f.k==='space') return 'Put right';
+    if(f.fix===''||(f.fix.length===1&&f.w&&f.b-f.a>f.w.length)) return 'Take out';
+    return 'Change to “'+lbProofClip(f.fix,28)+'”';
+  }
+  function lbProofCard(f){
+    var card=lbProofEl('div','proof-card');
+    var go=lbProofEl('button','proof-go');
+    go.title='Go to these words';
+    go.appendChild(lbProofEl('span','proof-w',lbProofClip(f.w,90)));
+    go.appendChild(lbProofEl('span','proof-say',f.say));
+    go.addEventListener('click',function(){
+      if(!lbProofGo(f)){
+        toast('These words have changed since they were read',4000);
+        lbProofSoon(0);
+      }
+    });
+    card.appendChild(go);
+    var acts=lbProofEl('div','cmt-acts');
+    if(f.fix!=null){
+      var fx=lbProofEl('button','dbtn cmt-act proof-fix',lbProofFixWord(f));
+      fx.title='Makes the change in the text'
+        +(lbTrackOn()?', as a tracked change':'');
+      fx.addEventListener('click',function(){lbProofFix(f);});
+      acts.appendChild(fx);
+    }
+    var ig=lbProofEl('button','dbtn cmt-act proof-ok','Ignore');
+    ig.title='Do not list this again in this logbook';
+    ig.addEventListener('click',function(){lbProofIgnore(f);});
+    acts.appendChild(ig);
+    card.appendChild(acts);
+    return card;
+  }
+  /* Flesch's score in plain words */
+  function lbProofEase(n){
+    return n>=90?'very easy':n>=80?'easy':n>=70?'fairly easy'
+      :n>=60?'plain English':n>=50?'fairly hard':n>=30?'hard':'very hard';
+  }
+  function lbProofNumRow(host,label,value,title){
+    var d=lbProofEl('div','proof-num');
+    d.appendChild(lbProofEl('span','',label));
+    d.appendChild(lbProofEl('b','',value));
+    if(title) d.title=title;
+    host.appendChild(d);
+    return d;
+  }
+  /* minutes as they are said: 1 min at least, hours past sixty */
+  function lbProofMins(n,words){
+    if(!words) return '0 min';
+    n=Math.max(1,n);
+    return n<60?n+' min':Math.floor(n/60)+' h '+(n%60)+' min';
+  }
+  function lbProofDraw(){
+    var body=$('#proofpane-body');
+    if(!body||!lbProofOn()) return;
+    var top=body.scrollTop,N=lbProofNums||{},words=lbWordsNow();
+    body.innerHTML='';
+    var nums=lbProofEl('div','proof-nums');
+    /* the count the ribbon shows, so the two never differ */
+    lbProofNumRow(nums,'Words',words.toLocaleString());
+    lbProofNumRow(nums,'Sentences',(N.sents||0).toLocaleString());
+    lbProofNumRow(nums,'Words a sentence',N.per||0,
+      'On average. The longest sentence has '+(N.longest||0)+' words');
+    lbProofNumRow(nums,'To read',lbProofMins(Math.round(words/238),words),
+      'At 238 words a minute');
+    lbProofNumRow(nums,'To say aloud',
+      lbProofMins(Math.round(words/130),words),
+      'At 130 words a minute');
+    if(N.ease!=null&&/^en/i.test(lbLang()))
+      lbProofNumRow(nums,'Reading ease',N.ease+' of 100, '+lbProofEase(N.ease),
+        'Flesch reading ease. 60 and over reads as plain English; a journal '
+        +'paper is often between 20 and 40').classList.add('proof-wide');
+    body.appendChild(nums);
+    var by={},any=false;
+    lbProofGot.forEach(function(f){(by[f.k]||(by[f.k]=[])).push(f);});
+    LB_PROOF_KINDS.forEach(function(K){
+      var list=by[K[0]];
+      if(!list) return;
+      any=true;
+      var sec=lbProofEl('section','proof-kind');
+      sec.dataset.kind=K[0];
+      var h=lbProofEl('div','proof-kh');h.title=K[2];
+      h.appendChild(lbProofEl('i','proof-sw proof-sw-'+K[0]));
+      h.appendChild(lbProofEl('span','proof-kt',K[1]));
+      h.appendChild(lbProofEl('span','proof-kn',String(list.length)));
+      var can=list.filter(function(f){return f.fix!=null;}).length;
+      if(LB_PROOF_ALL[K[0]]&&can>1){
+        var all=lbProofEl('button','dbtn cmt-act proof-all','Change all '+can);
+        all.title='Makes every one of these changes in the text'
+          +(lbTrackOn()?', each as a tracked change':'');
+        all.addEventListener('click',function(){lbProofFixAll(K[0]);});
+        h.appendChild(all);
+      }
+      sec.appendChild(h);
+      var open=!!lbProofOpenAll[K[0]];
+      list.slice(0,open?LB_PROOF_MOST:LB_PROOF_SHOW).forEach(function(f){
+        sec.appendChild(lbProofCard(f));});
+      if(open&&list.length>LB_PROOF_MOST)
+        sec.appendChild(lbProofEl('div','cmt-empty','and '
+          +(list.length-LB_PROOF_MOST).toLocaleString()+' more, listed as '
+          +'these are changed or ignored'));
+      if(list.length>LB_PROOF_SHOW){
+        var more=lbProofEl('button','cmt-link proof-more',
+          open?'Show fewer':'Show all '+list.length);
+        more.addEventListener('click',function(){
+          lbProofOpenAll[K[0]]=!open;lbProofDraw();});
+        sec.appendChild(more);
+      }
+      body.appendChild(sec);
+    });
+    if(!any) body.appendChild(lbProofEl('div','cmt-empty',
+      'Nothing found. The logbook is read again as you type.'));
+    var ok=(pres&&Array.isArray(pres.lbok))?pres.lbok.length:0;
+    if(ok){
+      var row=lbProofEl('div','proof-ignored');
+      row.appendChild(lbProofEl('span','',ok+(ok===1?' finding is':' findings are')
+        +' ignored in this logbook'));
+      var back=lbProofEl('button','cmt-link','Stop ignoring');
+      back.title='Lists every ignored finding again';
+      back.addEventListener('click',lbProofUnignore);
+      row.appendChild(back);
+      body.appendChild(row);
+    }
+    body.scrollTop=top;
+  }
+  /* ---- the doors -------------------------------------------------------- */
+  function lbProofShow(on){
+    if(on){
+      if(!isLogbook()) return;
+      flushTextEdits();
+      paneShow('proofpane');
+      lbProofNow();
+    } else{
+      paneHide('proofpane');
+      lbProofClear();
+    }
+  }
+  /* another kind of file is on screen: the pane is a logbook's */
+  function lbProofKind(on){
+    var p=lbProofPane();
+    if(!on&&p&&!p.hidden) paneHide('proofpane');
+    if(!on) lbProofClear();
+  }
+  function lbProofBoot(){
+    var b=$('#lb-proof'),pane=lbProofPane(),x=$('#proofpane-close');
+    if(!b||!pane) return;
+    b.addEventListener('mousedown',function(e){e.preventDefault();});
+    b.addEventListener('click',function(){lbProofShow(pane.hidden);});
+    if(x) x.addEventListener('click',function(){lbProofShow(false);});
+    /* another pane opening closes this one without asking it */
+    new MutationObserver(function(){
+      if(pane.hidden) lbProofClear(); else lbProofSoon(0);
+    }).observe(pane,{attributes:true,attributeFilter:['hidden']});
+    pane.addEventListener('keydown',function(e){e.stopPropagation();});
+    /* an undo or a redo changes the words with no typing: read again once
+       it has been made */
+    document.addEventListener('keydown',function(e){
+      if(!(e.ctrlKey||e.metaKey)||!lbProofOn()) return;
+      var k=String(e.key||'').toLowerCase();
+      if(k==='z'||k==='y') lbProofSoon(250);
+    },true);
+    var kb=$('#proof-kinds'),km=$('#proof-kinds-menu');
+    if(!kb||!km) return;
+    var items=LB_PROOF_KINDS.map(function(K){
+      var it=document.createElement('button');it.type='button';
+      it.className='dc-mi lb-tickmi';it.setAttribute('role','menuitemcheckbox');
+      it.textContent=K[1];it.title=K[2];it.dataset.kind=K[0];
+      it.addEventListener('mousedown',function(e){e.preventDefault();});
+      it.addEventListener('click',function(){
+        var off=lbProofOff();
+        if(off[K[0]]) delete off[K[0]]; else off[K[0]]=1;
+        lsSet(LB_PROOF_OFF_KEY,JSON.stringify(Object.keys(off)),true);
+        it.setAttribute('aria-checked',String(!off[K[0]]));
+        lbProofNow();
+      });
+      km.appendChild(it);
+      return it;
+    });
+    kb.addEventListener('mousedown',function(e){e.preventDefault();});
+    kb.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(!km.hidden){overlayHide(km);kb.setAttribute('aria-expanded','false');return;}
+      var off=lbProofOff();
+      items.forEach(function(it){
+        it.setAttribute('aria-checked',String(!off[it.dataset.kind]));});
+      overlayShow(kb,km);floatMenu(kb,km);
+    });
+  }
+/* 57q4-logbook-focus.js: Focus, for writing a logbook with nothing but the
+   line being written in view. Part of the deck editor's single IIFE (see
+   00-page.js); it does not parse on its own. */
+  /* ---- Focus ----
+     View › Focus dims every word of the section being typed in but the
+     paragraph the caret is in, or only the sentence, so what is being
+     written is the one thing lit. With "Keep the typing line in the
+     middle" the page moves under the caret as a typewriter's paper does:
+     the line being typed stays at one height and never sinks to the foot
+     of the window.
+     The dimming is the browser's highlight ranges (as Proofread's tints
+     are): one range over everything before the lit words and one over
+     everything after, drawn in a dimmer colour. Nothing is added to the
+     words, so it is never saved, printed or exported, and the text's undo
+     never sees it.
+     Both are habits of the person, kept in this browser: `jv-lbfocus` is
+     "para" or "sent", `jv-lbfocus-tw` is "1". */
+  var LB_FOCUS_KEY='jv-lbfocus',LB_FOCUS_TW_KEY='jv-lbfocus-tw';
+  /* where the typing line is kept, down the window */
+  var LB_FOCUS_AT=0.42;
+  var lbFocusRaf=0;
+  function lbFocusMode(){
+    var v=lsGet(LB_FOCUS_KEY);
+    return v==='para'||v==='sent'?v:'';
+  }
+  function lbFocusTw(){return lsGet(LB_FOCUS_TW_KEY)==='1';}
+  function lbFocusClear(){
+    if(window.CSS&&CSS.highlights) CSS.highlights.delete('lb-focus');
+  }
+  /* the place of a point of the column in a paragraph's words, as
+     lbProofWords read them */
+  function lbFocusAt(W,node,off){
+    var rs=W.runs,i,r;
+    for(i=0;i<rs.length;i++){
+      r=rs[i];
+      if(r.n===node) return r.at+Math.max(0,Math.min(r.len,off-r.o));
+    }
+    /* between two runs: the first that begins after the point */
+    var p=document.createRange();
+    try{p.setStart(node,off);p.collapse(true);}catch(e){return 0;}
+    for(i=0;i<rs.length;i++){
+      r=rs[i];
+      var q=document.createRange();
+      try{
+        if(r.o<0) q.setStartBefore(r.n); else q.setStart(r.n,r.o);
+      }catch(e){continue;}
+      if(q.compareBoundaryPoints(Range.START_TO_START,p)>=0) return r.at;
+    }
+    return W.t.length;
+  }
+  /* the words to leave lit: the paragraphs the selection is in, or the
+     sentences of them it touches */
+  function lbFocusLit(tx,mode){
+    var s=window.getSelection();
+    if(!s||!s.rangeCount||document.activeElement!==tx) return null;
+    var r=s.getRangeAt(0);
+    var pa=paraAt(tx,r.startContainer,r.startOffset),
+        pb=paraAt(tx,r.endContainer,r.endOffset);
+    if(!pa||!pb) return null;
+    var lit=document.createRange();
+    lit.setStart(pa,0);lit.setEnd(pb,pb.childNodes.length);
+    if(mode!=='sent') return lit;
+    var Wa=lbProofWords(pa),Wb=pb===pa?Wa:lbProofWords(pb);
+    var a=lbFocusAt(Wa,r.startContainer,r.startOffset),
+        b=lbFocusAt(Wb,r.endContainer,r.endOffset);
+    /* the sentence a place is in; between two, the one just finished,
+       which stays lit until the next has its first letter */
+    function sent(W,at,end){
+      var inside=null,before=null,next=null;
+      lbProofSents(W.t).forEach(function(x){
+        if(at>=x[0]&&at<=x[1]){if(!inside||end) inside=x;}
+        else if(x[1]<at) before=x;
+        else if(!next) next=x;
+      });
+      return inside||before||next;
+    }
+    var sa=sent(Wa,a,false),sb=sent(Wb,b,true);
+    var ra=sa?lbProofRange(Wa,sa[0],sa[1]):null,
+        rb=sb?lbProofRange(Wb,sb[0],sb[1]):null;
+    if(ra) lit.setStart(ra.startContainer,ra.startOffset);
+    if(rb) lit.setEnd(rb.endContainer,rb.endOffset);
+    return lit;
+  }
+  function lbFocusPaint(){
+    lbFocusRaf=0;
+    var mode=lbFocusMode(),tx=lbTx();
+    if(!mode||!tx||!isLogbook()||!window.CSS||!CSS.highlights
+       ||typeof window.Highlight!=='function'){lbFocusClear();return;}
+    var lit=lbFocusLit(tx,mode);
+    if(!lit){lbFocusClear();return;}
+    var before=document.createRange(),after=document.createRange();
+    try{
+      before.setStart(tx,0);before.setEnd(lit.startContainer,lit.startOffset);
+      after.setStart(lit.endContainer,lit.endOffset);
+      after.setEnd(tx,tx.childNodes.length);
+    }catch(e){lbFocusClear();return;}
+    CSS.highlights.set('lb-focus',new window.Highlight(before,after));
+  }
+  function lbFocusSoon(){
+    if(lbFocusRaf||!lbFocusMode()) return;
+    lbFocusRaf=requestAnimationFrame(lbFocusPaint);
+  }
+  /* the line being typed, kept where it is down the window */
+  function lbFocusCentre(){
+    if(!lbFocusTw()||!isLogbook()||mode!=='edit') return;
+    var tx=lbTx(),s=window.getSelection();
+    if(!tx||document.activeElement!==tx||!s||!s.rangeCount||!s.isCollapsed)
+      return;
+    var r=s.getRangeAt(0),rr=r.getClientRects()[0]||r.getBoundingClientRect();
+    if(!rr||(!rr.height&&!rr.top)){
+      var p=paraAt(tx,r.startContainer,r.startOffset);
+      if(!p) return;
+      rr=p.getBoundingClientRect();
+    }
+    var sr=stage.getBoundingClientRect();
+    var dy=rr.top+rr.height/2-(sr.top+sr.height*LB_FOCUS_AT);
+    if(Math.abs(dy)<2) return;
+    /* the scroll is the caret's, not one to settle on another page */
+    if(typeof svIgnoreUntil==='number') svIgnoreUntil=performance.now()+250;
+    stage.scrollTop+=dy;
+  }
+  function lbFocusSync(){
+    var b=$('#lb-focus'),on=!!lbFocusMode()||lbFocusTw();
+    if(b) b.setAttribute('aria-pressed',String(on));
+    deckEl.classList.toggle('lb-focus-on',!!lbFocusMode()&&isLogbook());
+    if(lbFocusMode()) lbFocusSoon(); else lbFocusClear();
+  }
+  /* another kind of file is on screen, or a logbook is back */
+  function lbFocusKind(){lbFocusSync();}
+  function lbFocusBoot(){
+    var b=$('#lb-focus'),m=$('#lb-focus-menu');
+    if(!b||!m) return;
+    function item(label,title,role,fn){
+      var it=document.createElement('button');it.type='button';
+      it.className='dc-mi lb-tickmi';it.setAttribute('role',role);
+      it.textContent=label;it.title=title;
+      it.addEventListener('mousedown',function(e){e.preventDefault();});
+      it.addEventListener('click',function(){
+        overlayHide(m);b.setAttribute('aria-expanded','false');
+        fn();lbFocusSync();
+      });
+      m.appendChild(it);
+      return it;
+    }
+    menuHead(m,'what stays lit');
+    var modes=[['','Everything','No dimming'],
+      ['para','The paragraph being written','Every other paragraph is dimmed'],
+      ['sent','The sentence being written','Every other sentence is dimmed']]
+      .map(function(x){
+        var it=item(x[1],x[2],'menuitemradio',function(){
+          lsSet(LB_FOCUS_KEY,x[0],true);});
+        it.dataset.focus=x[0];
+        return it;
+      });
+    menuHead(m,'the page');
+    var tw=item('Keep the typing line in the middle',
+      'The page moves under the caret as you type, as the paper of a '
+      +'typewriter does','menuitemcheckbox',function(){
+        lsSet(LB_FOCUS_TW_KEY,lbFocusTw()?'':'1',true);
+        lbFocusCentre();
+      });
+    tw.id='lb-focus-tw';
+    b.addEventListener('mousedown',function(e){e.preventDefault();});
+    b.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(!m.hidden){overlayHide(m);b.setAttribute('aria-expanded','false');return;}
+      var now=lbFocusMode();
+      modes.forEach(function(it){
+        it.setAttribute('aria-checked',String(it.dataset.focus===now));});
+      tw.setAttribute('aria-checked',String(lbFocusTw()));
+      overlayShow(b,m);floatMenu(b,m);
+    });
+    document.addEventListener('selectionchange',function(){
+      if(lbFocusMode()&&isLogbook()&&mode==='edit') lbFocusSoon();
+    });
+    /* typing and the arrow keys move the page; a press of the mouse does
+       not, or the line pressed would run away from the pointer */
+    if(stage){
+      stage.addEventListener('input',function(){
+        if(lbFocusTw()) requestAnimationFrame(lbFocusCentre);});
+      stage.addEventListener('keyup',function(e){
+        if(lbFocusTw()&&/^(Arrow|Page|Home|End|Enter|Backspace|Delete)/
+          .test(e.key||'')) requestAnimationFrame(lbFocusCentre);
+      });
+    }
+    lbFocusSync();
   }
 /* 57r-logbook-versions.js: versions of a logbook's page.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
@@ -132967,11 +137382,13 @@
       ovw.classList.toggle('fdp-icon-view',view==='icons');}
     col.appendChild(fdpViewBar(view,det));
     function foot(){
-      if(fdpPick) col.appendChild(fdpPickBar(nm,b));
+      var pk=fdpPick?col.appendChild(fdpPickBar(nm,b)):null;
       /* the project's notes, between the files and Settings */
       if(projRec(nm)) col.appendChild(jnControl(nm));
       col.appendChild(fdpSettings());
       if(ovw) ovw.scrollTop=keepScroll;
+      /* a message already up does not stand on the bar just drawn (60) */
+      if(pk) toastClearOf(pk);
       if(keepField&&keepField.isConnected)
         try{keepField.focus({preventScroll:true});}catch(err){}
     }
@@ -140983,6 +145400,7 @@
     'mi-open':'open presentation library recent',
     'mi-load':'open junoview file',
     'mi-review':'export for review markdown md',
+    'mi-tex':'export latex tex overleaf journal template article ',
     'mi-html':'export standalone html web page',
     'adv-s':'advance slide after seconds automatic timing auto advance '
       +'next slide by itself timed slide duration',
@@ -140998,6 +145416,21 @@
       +'whiteboard boards students ',
     'lb-tbl-height':'row height table row taller exactly at least distribute '
       +'rows evenly ',
+    'lb-abbr':'list of abbreviations acronyms glossary nomenclature '
+      +'abbreviation list definitions ',
+    'lb-tb-total':'table total sum average count formula add up column '
+      +'sum above autosum calculate smallest largest ',
+    'lb-vals':'named values variables fields placeholders write once '
+      +'reuse a number change everywhere document property merge field ',
+    'lb-headings':'navigation pane headings outline first sentences reverse '
+      +'outline topic sentences structure document map ',
+    'lb-focus':'focus mode distraction free typewriter scrolling dim '
+      +'sentence paragraph writing mode zen ',
+    'lb-count':'word count words characters pages paragraphs word limit '
+      +'target goal exclude references leave out count selection ',
+    'lb-proof':'proofread check writing spelling grammar editor consistency '
+      +'hyphenation british american abbreviations acronyms long sentences '
+      +'readability passive voice repeated words todo style check ',
     'lb-tfx':'text effects character spacing letter spacing outline '
       +'shadow glow words ',
     'fmt-tfx':'text effects character spacing letter spacing kerning tracking '
@@ -141519,7 +145952,8 @@
     r.type='button';r.className='rbn-search-row rbn-search-find';
     r.innerHTML=bic('find');
     var t=document.createElement('span');t.className='rbn-search-t';
-    t.textContent='Find “'+q+'” in the '+(cmdOnNotes()?'notes':'slides');
+    t.textContent='Find “'+q+'” in the '
+      +(cmdOnNotes()?'notes':isLogbook()?'logbook':'slides');
     r.appendChild(t);
     var w=document.createElement('span');w.className='rbn-search-w';
     w.textContent=cmdOnNotes()?'Search notes':'Advanced';r.appendChild(w);
@@ -141570,6 +146004,14 @@
     });
     inp.addEventListener('keydown',function(e){
       e.stopPropagation();
+      /* Ctrl+F here is Find with what is typed; left alone, it would open
+         the browser's own find, because no key leaves this box */
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
+         &&(e.key==='f'||e.key==='F')){
+        e.preventDefault();
+        var fq=inp.value.trim();cmdClose();cmdFindWords(fq);
+        return;
+      }
       if(e.key==='ArrowDown'||e.key==='ArrowUp'){
         e.preventDefault();
         if(!cmdHits.length) return;
@@ -142614,6 +147056,44 @@
     jnMenuAt(btn,m);
   }
 
+  /* ---- A note's own options, along its foot ----
+     The buttons of This note in the order they stand, each [the act it
+     asks of the note (jnEditor act), its icon, its words, pressed or not
+     (null: not a switch), what it says when pointed at]. `typed`: the
+     notes page has types to give. */
+  function jnOptRows(note,typed){
+    var col=note.color?jnColor(note.color):null;
+    var rows=[
+      ['pin','pin','Pin',!!note.pin,note.pin?'This note is pinned to the top. '
+        +'Press to unpin the note':'Pin this note to the top'],
+      ['color','palette','Colour ▾',null,col&&col[2]?'This note is '
+        +col[1].toLowerCase()+'. Press to change the colour of the note'
+        :'A colour for this note'],
+      ['labels','tag','Labels ▾',null,'The labels of this note'],
+      ['due','calendar','Date ▾',!!note.due,note.due?'This note’s date: '
+        +jnDueSay(note.due)+'. Press to change the date'
+        :'A date for this note, and a reminder then']];
+    if(typed) rows.push(['type','types','Type ▾',null,'The type of this '
+      +'note: a person, a meeting, a task or another, with its fields']);
+    rows.push(['fold','collapse','Collapse',!!note.fold,note.fold?'The board '
+      +'shows only the heading of this note. Press to show the whole note '
+      +'on the board':'Show only the heading of this note on the board']);
+    rows.push(['names','textcase','Other names',null,'Other names for this '
+      +'note, which [[, Go to note and Mentioned in find the note by too']);
+    return rows;
+  }
+  /* This note's options are along the foot of a note, or put away behind
+     their own button: 'open' or 'shut' as last chosen in this browser, and
+     until one is chosen, open where the note has the room for a row of
+     them. `w`: the note's width (0: not yet on the page). */
+  var JN_OPTS_ROOM=520;
+  function jnOptsOpen(w){
+    var p=jnPref('edopts','');
+    if(p==='open') return true;
+    if(p==='shut') return false;
+    return !(w>0&&w<JN_OPTS_ROOM);
+  }
+
   /* ---- A note's text, typed as a logbook's ----
      A note's text is the deck's own editor (20 editableText) with
      paragraphs drawn as a text box's. Enter, Tab and list levels, "- " and
@@ -142674,8 +147154,9 @@
   var JN_TX_CTL=['#fmt-font','#fmt-font-btn','#fmt-szwrap','#fmt-sizecell',
     '#fmt-smaller','#fmt-bigger','#fmt-bold','#fmt-ital','#fmt-under',
     '#fmt-strike','#fmt-sup','#fmt-sub','#fmt-casewrap','#fmt-case-btn',
-    '#fmt-clear','#fmt-caseclear','#fmt-txlab','#fmt-txcol-btn','#fmt-txquick',
-    '#fmt-highlightwrap','#fmt-hlquick','#fmt-bulletswrap','#fmt-numberswrap',
+    '#fmt-clear','#fmt-caseclear','#fmt-txlab','#fmt-txcolwrap',
+    '#fmt-txcol-btn','#fmt-txquick','#fmt-highlightwrap','#fmt-hlquick',
+    '#fmt-bulletswrap','#fmt-numberswrap',
     '#fmt-bullets','#fmt-numbers','#fmt-indent','#fmt-outdent',
     '#tx-run-align','#fmt-al-btn','#fmt-al-left','#fmt-al-center',
     '#fmt-al-right','#fmt-al-justify'];
@@ -142689,9 +147170,11 @@
     var root=el&&el.closest&&el.closest('.jn-ed');
     if(!el||!el.isConnected||!(ae===el||(et&&et.contains(ae)&&ae!==document.body)
        ||(root&&root.contains(ae))||(ae&&ae.closest
-       &&ae.closest('.sh-menu,.dc-menu,#color-pop'))))
+       &&ae.closest('.sh-menu,.dc-menu,#color-pop,.mini-tb'))))
       return false;
     JN_TX_CTL.forEach(function(id){var c=$(id);if(c) c.hidden=false;});
+    /* (the recent colours beside Text style and Highlight) */
+    if(typeof quickSwatchSync==='function') quickSwatchSync();
     function press(id,on){var c=$(id);if(c) c.setAttribute('aria-pressed',String(!!on));}
     var q=function(c){try{return document.queryCommandState(c);}catch(e){return false;}};
     press('#fmt-bold',q('bold'));press('#fmt-ital',q('italic'));
@@ -142788,9 +147271,9 @@
     /* what links to this note, under it (59e) */
     var refs=!o.fresh&&typeof jnRefsMount==='function'?jnRefsMount(scroll,{
       page:function(){return page;},note:function(){return note;}}):null;
-    /* One row under the note: what can be done with it (the Note menu),
-       when it was written, and Close. The text's look is the ribbon's, as
-       a logbook's is. */
+    /* Under the note: Add and This note's options, each a button (drawActs),
+       then what is done with the whole note, when it was written, and
+       Close. The text's look is the ribbon's, as a logbook's is. */
     var when=jnEl('span','jn-ed-when');
     var acts=jnEl('div','jn-ed-acts');root.appendChild(acts);
     var moreActs=[];
@@ -143202,7 +147685,7 @@
     }
     function togglePin(){
       if(note.pin) delete note.pin; else {note.pin=1;delete note.arch;}
-      commit(true);
+      commit(true);drawActs();
     }
     function toggleItems(){
       read();
@@ -143214,15 +147697,18 @@
       if(note.arch) delete note.arch; else {note.arch=1;delete note.pin;}
       close();
     }
-    /* What can be done with the note, by name: the Note menu's rows and, on
-       a notes page, the ribbon's Note tab (59c jnNoteTab) */
+    /* What can be done with the note, by name: the buttons along its foot,
+       Add's rows and, on a notes page, the ribbon's Insert (59c
+       jnIntoNote) */
     function act(k,b){
       if(ro) return;
-      /* what was just typed is read first: a type chosen from the ribbon
-         just after typing found the note empty and put the type's template
-         over the text */
+      /* what was just typed is read first: a type chosen just after typing
+         found the note empty and put the type's template over the text */
       read();
-      b=b||acts.querySelector('.jn-ed-menu')||root;
+      /* a pop-up asked for from elsewhere hangs from the note's own button
+         for it, or from Add */
+      b=b||acts.querySelector('.jn-o-'+k)||acts.querySelector('.jn-ed-add')
+        ||root;
       if(k==='color') jnColorMenu(b,note.color,function(c){
         field('color',c||null);jnPaint(root,c);});
       else if(k==='labels') jnLabelMenu(b,page?[page]:[],
@@ -143247,7 +147733,15 @@
         aliasAsked=true;alias.hidden=false;
         setTimeout(function(){try{alias.focus();}catch(e){}},0);
       }
+      else if(k==='opts'){
+        /* This note's options along the foot, or put away */
+        jnPrefSet('edopts',optsOn()?'shut':'open');
+        drawActs();
+        var tg=acts.querySelector('.jn-ed-opts');
+        if(tg) try{tg.focus({preventScroll:true});}catch(e){}
+      }
     }
+    function optsOn(){return jnOptsOpen(root.clientWidth);}
     function moreMenu(b){
       commit(true);
       jnNoteMenu(b,page,note.id,{inEditor:true,close:close,
@@ -143257,26 +147751,10 @@
             if(o.onDone) o.onDone();}
         }});
     }
-    /* the Note menu: the note's own things first, then More's */
-    function noteMenu(b){
+    /* Add: what can be put in the note */
+    function addMenu(b){
       commit(true);
-      var m=jnMenu();
-      menuHead(m,'This note');
-      /* (design pass 14: in the order of Home's Notes) */
-      pjtMenuRow(m,bic('pin'),note.pin?'Unpin':'Pin to the top',function(){act('pin');});
-      pjtMenuRow(m,bic('palette'),'Colour',function(){act('color',b);});
-      pjtMenuRow(m,bic('tag'),'Labels',function(){act('labels',b);});
-      /* (design pass 8: Date, as the ribbon's Date says it) */
-      pjtMenuRow(m,bic('calendar'),'Date',function(){act('due',b);},
-        'A date for this note, and a reminder then');
-      if(ext.typeMenu) pjtMenuRow(m,bic('types'),'Type',function(){act('type',b);});
-      pjtMenuRow(m,bic(note.fold?'expand':'collapse'),note.fold?'Show the whole '
-        +'note on the board':'Collapse the note to its heading on the board',
-        function(){act('fold');},note.fold?'The board shows all of this note '
-          +'again':'The board shows only the heading of this note');
-      pjtMenuRow(m,bic('textcase'),'Other names',function(){act('names');},
-        'Other names for this note, which [[, Go to note and Mentioned in '
-        +'find the note by too');
+      var m=jnMenu('jn-addmenu');
       menuHead(m,'Add');
       /* a link to a note, by its name, from the note itself, as well as by
          [[, Ctrl+K and the button on Insert */
@@ -143292,17 +147770,19 @@
       pjtMenuRow(m,bic('checklist'),note.items?'Hide checkboxes':'Checkboxes',
         function(){act('items');},note.items?'Turn this checklist back into text'
           :'Turn the lines of this note into a checklist');
-      menuHead(m,'Keep');
-      pjtMenuRow(m,bic('archive'),note.arch?'Unarchive':'Archive',
-        function(){act('arch');},note.arch?'Put this note back among your notes'
-          :'Put this note away, without deleting it');
-      if(wrote||(!jnEmpty(note)&&!o.unsaid))
-        /* labelled for what it holds, not "More..." */
-        pjtMenuRow(m,bic('menu'),'Copy, move or delete',function(){moreMenu(b);},
-          'Copy, move, link to and delete this note');
       jnMenuAt(b,m);
     }
+    /* The foot. Add, then This note: the name of the buttons after it and
+       the button that puts them away and brings them back (act 'opts').
+       Each of them says what the note has: Pin and Date pressed, Colour
+       wearing the note's colour. Under them, on a row of its own while
+       they are out, what is done with the whole note -- Archive; Copy,
+       move or delete; Open as page -- whether it is saved, and Close. */
     function drawActs(){
+      /* the button the keys were on is the same button afterwards */
+      var ae=document.activeElement,open=false,
+        had=ae&&acts.contains(ae)&&typeof ae.className==='string'
+          ?(ae.className.match(/jn-(?:o|ed)-[a-z]+/g)||[]).pop():'';
       acts.innerHTML='';
       if(ro) acts.appendChild(jnEl('span','jn-ro','Read only in this project'));
       else if(note.bin){
@@ -143314,17 +147794,51 @@
             jnDo(page,[{k:'del',ids:[note.id]}]);
             if(o.onDone) o.onDone();
           }));
-      } else acts.appendChild(jnBtn(bic('menu'),'Note options ▾','This note: its '
-        +'colour, labels, a reminder, pictures, checkboxes, archive and more',
-        function(b){noteMenu(b);},'jn-ed-menu'));
-      /* (design pass 57: Open as page beside the Note menu -- over the
-         note it stood alone in a row of its own, the title pushed down) */
+      } else {
+        acts.appendChild(jnBtn(bic('plus'),'Add ▾','Add to this note: a link '
+          +'to another note, a field, a picture, a drawing or checkboxes',
+          function(b){addMenu(b);},'jn-ed-add'));
+        open=optsOn();
+        var tg=jnBtn(bic('notes'),'This note '+(open?'◂':'▸'),open
+          ?'Put the buttons of this note away. A press here brings them back'
+          :'This note: pin it, its colour, labels, date and type, collapse '
+            +'it on the board, and its other names',
+          function(){act('opts');},'jn-ed-opts');
+        tg.setAttribute('aria-expanded',String(open));
+        acts.appendChild(tg);
+        if(open){
+          jnOptRows(note,!!ext.typeMenu).forEach(function(r){
+            var b=jnBtn(r[0]==='color'?'<span class="jn-o-sw"></span>'
+              :bic(r[1]),r[2],r[4],function(x){act(r[0],x);},'jn-o jn-o-'+r[0]);
+            if(r[3]!=null) b.setAttribute('aria-pressed',String(r[3]));
+            if(/▾$/.test(r[2])) b.setAttribute('aria-haspopup','true');
+            if(r[0]==='color') jnPaint(b,note.color);
+            acts.appendChild(b);
+          });
+          /* (what follows starts a row of its own) */
+          acts.appendChild(jnEl('span','jn-ed-brk'));
+        }
+        acts.appendChild(jnBtn(bic('archive'),note.arch?'Unarchive':'Archive',
+          note.arch?'Put this note back among your notes'
+            :'Put this note away, without deleting it',
+          function(){act('arch');},'jn-ed-arch'));
+        if(wrote||(!jnEmpty(note)&&!o.unsaid))
+          /* labelled for what it holds, not "More..." */
+          acts.appendChild(jnBtn(bic('menu'),'Copy, move or delete ▾',
+            'Copy, move, link to and delete this note',
+            function(b){moreMenu(b);},'jn-ed-more'));
+      }
+      /* (Open as page beside them, not in a row of its own over the note,
+         the title pushed down) */
       if(!note.bin) moreActs.forEach(function(x){acts.appendChild(x);});
       acts.appendChild(jnEl('span','jn-spring'));
       acts.appendChild(when);
       /* a note open as a page has Back to notes instead of Close */
       if(o.layout!=='page') acts.appendChild(jnBtn(bic('tick'),'Close',
         'Close this note (Esc). What you wrote is kept',close,'jn-close'));
+      acts.classList.toggle('is-open',open);
+      var same=had?acts.querySelector('.'+had):null;
+      if(same) try{same.focus({preventScroll:true});}catch(e){}
       saveSay();
     }
     /* Whether the note's text is saved, where its last edit was: Saving…
@@ -143347,7 +147861,7 @@
       /* (a note being begun, and a read-only one, show it only when it
          has other names) */
       /* and every other note too: the line is hidden unless asked for
-         through the Note menu's Other names, since it would stand under
+         through Other names at the note's foot, since it would stand under
          every title */
       alias.hidden=!aliasAsked&&!(note.aliases||[]).length;
       jnPaint(root,note.color);
@@ -143442,6 +147956,10 @@
         if(where==='title') try{ti.focus();}catch(e){}
         else focusWords();
         grow(ti);
+        /* on the page now, so its width is known: a narrow note begins
+           with This note's buttons put away (jnOptsOpen) */
+        if(acts.querySelector('.jn-ed-opts')
+           &&optsOn()!==acts.classList.contains('is-open')) drawActs();
       },0);
     },id:note.id,
     /* kept on another page from here on (Keep in), still being written */
@@ -143719,7 +148237,7 @@
     if(!o.inEditor){
       pjtMenuRow(m,bic('text'),'Open',function(){jnOpen(g.page,id);});
       /* (design pass 14: Pin, Colour, Labels, Date, Type -- the order of
-         Home's Notes, the selection's bar and the Note menu) */
+         the selection's bar and of an open note's foot) */
       pjtMenuRow(m,bic('pin'),n.pin?'Unpin':'Pin to the top',function(){
         jnSet(one,n.pin?{pin:null}:{pin:1,arch:null});after();});
       pjtMenuRow(m,bic('palette'),'Colour',function(){
@@ -143824,8 +148342,8 @@
       c.appendChild(tk);
     }
     /* a pinned note says so with a mark; Pin is in its right-click menu,
-       the Note menu and the Note tab, so there is no button on every
-       card */
+       at the foot of the note open and in the bar over selected notes, so
+       there is no button on every card */
     if(n.pin&&!n.bin){
       var pin=jnEl('span','jn-pinned');pin.innerHTML=bic('pin');
       pin.title='Pinned to the top';
@@ -143834,8 +148352,8 @@
     }
     var inn=jnEl('div','jn-card-in');
     c.appendChild(inn);
-    /* a note collapsed to its heading: Collapse on Home, or its right-click
-       menu or Note menu */
+    /* a note collapsed to its heading: Collapse on Home, in its
+       right-click menu or at the foot of the note open */
     var fold=!!n.fold;
     if(fold){
       c.classList.add('is-fold');
@@ -144622,7 +149140,7 @@
       function off(t){
         return !!t&&!!t.closest&&!takeH.contains(t)
           &&!t.closest('.sh-menu,.jn-modal,#ask-dlg,#deck-toast,.jn-keep,'
-            +'#edit-tools,#rbn-tabs,.dc-menu,#color-pop,.mini-tb');
+            +'#edit-tools,#rbn-tabs,.dc-menu,#color-pop,.mini-tb,.mini-bubble');
       }
       function pressed(e){out=off(e.target);}
       function outside(e){
@@ -144815,8 +149333,8 @@
          &&jnNotesOf(ps[0]).some(function(x){return x.arch&&!x.bin;})){
         var an=jnEl('div','jn-binbar');
         an.appendChild(jnEl('span','','Archived notes are kept out of Notes, as '
-          +'they are. Unarchive, on a note’s Note menu or on Home with notes '
-          +'selected, puts a note back in Notes.'));
+          +'they are. Unarchive, under an open note or in the bar over '
+          +'selected notes, puts a note back in Notes.'));
         list.appendChild(an);
       }
       if(v==='board'){
@@ -145378,14 +149896,13 @@
   /* Two fields would say Search on a notes page. The title row's finds
      commands (there are no slides for it to read) and says so; the notes
      are searched by Search notes, on the page, and what is typed in the
-     title row's can be handed to it (58 cmdFindWords). */
+     title row's can be handed to it (58 cmdFindWords). What the field
+     says when pointed at is a kind's words like any other (KIND_SAYS). */
   function jnSearchWords(on){
     var i=document.getElementById('rbn-search-in');
     if(!i) return;
-    if(!i.dataset.ph){i.dataset.ph=i.placeholder;i.dataset.ti=i.title;}
+    if(!i.dataset.ph) i.dataset.ph=i.placeholder;
     i.placeholder=on?'Search commands':i.dataset.ph;
-    i.title=on?'Search the commands (Alt+Q). Notes are found with Search '
-      +'notes, on the page':i.dataset.ti;
     i.setAttribute('aria-label',on?'Search commands':'Search');
   }
   /* the title row's words, looked for in the notes */
@@ -146022,11 +150539,12 @@
     else jnPageB.takeOpen(k==='draw'?'draw':'pic');
   }
   /* ---- Home, with no note open ----
-     With no note open, Home is New, Notes (what is done to the selected
-     notes) and Filter (which notes are shown, as the search's chips say).
-     A note open (being taken, opened over the board, or as a page) puts
-     those two away for its text's Font, Styles, Paragraph and Clipboard.
-     The deck's `jn-oncard` says which (deck.css). */
+     With no note open, Home is New, Select and Filter (which notes are
+     shown, as the search's chips say). A note open (being taken, opened
+     over the board, or as a page) puts those away for its text's Font,
+     Styles, Paragraph and Clipboard; its own Pin, Colour, Labels, Date and
+     Type are along its foot (59b drawActs). The deck's `jn-oncard` says
+     which (deck.css). */
   function jnOnCard(){
     return !!(isNotesPage()&&jnOpenEd());
   }
@@ -146079,19 +150597,8 @@
       if(pressed!=null) b.setAttribute('aria-pressed',String(!!pressed));
       if(title&&b.title!==title) b.title=title;
     }
-    /* with a note open, This note acts on it; the selected notes' actions
-       are the bar over them */
-    var ed=on?jnOpenEd():null;
-    if(ed&&ed.note){
-      var n0=ed.note()||{};
-      set('jn-c-pin',false,!!n0.pin,n0.pin?'Unpin this note':'Pin this note to the top');
-      set('jn-c-lab',false,null,'The labels of this note');
-      set('jn-c-due',false,!!n0.due,n0.due?'This note\u2019s date: '+jnDueSay(n0.due)
-        +'. Press to change the date':'A date for this note, and a reminder then');
-      set('jn-c-type',false,null,'The type of this note: a person, a meeting, '
-        +'a task or another, with its fields');
-      return;
-    }
+    /* (a note open: none of these groups shows) */
+    if(on) return;
     var sel=B.sel,bin=B.st.view==='bin';
     var shown=B.shown(),all=!!shown.length&&sel.length===shown.length;
     set('jn-c-all',!shown.length,all,all?'Unselect every note (Esc)'
@@ -146169,15 +150676,6 @@
     if(q) setTimeout(function(){try{q.focus();}catch(e){}},30);
   }
   function jnHomeBoot(){
-    /* This note's: `k` the open note's act (59b jnEditor act) */
-    function sel(k){
-      return function(b){
-        var ed=jnOpenEd();
-        if(!ed||!ed.act) return;
-        ed.act(k,b);
-        setTimeout(jnHomeSync,60);
-      };
-    }
     var acts={
       'jn-c-all':function(){
         if(!jnPageB) return;
@@ -146198,10 +150696,6 @@
         var folded=ns.every(function(n){return n.fold;});
         jnSet(l,{fold:folded?null:1});
       },
-      'jn-c-pin':sel('pin'),
-      'jn-c-lab':sel('labels'),
-      'jn-c-due':sel('due'),
-      'jn-c-type':sel('type'),
       'jn-f-lab':function(b){
         if(!jnPageB) return;
         jnFiltMenu(b,'Label','Any label',jnPageB.labels().map(function(l){
@@ -147659,7 +152153,8 @@
       f=prev?jnFind(prev.id,prev.page):null;
     var ed=me.el.querySelector('.jn-ed'),g=jnFind(id,page);
     if(!ed) return me;
-    /* over the note: Back; under it, beside the Note menu, Open as page */
+    /* over the note: Back; under it, in the row of what is done with the
+       whole note, Open as page */
     var top=jnEl('div','jn-ed-top');
     if(f){
       var bar=jnEl('span','jn-ed-back');
@@ -149924,14 +154419,17 @@
        each on two lines. As the board's place narrows the Outline narrows,
        then the side list folds (All notes goes back) and the Outline is
        wide again, then narrow, then a menu over the note: the first step
-       where each row of the note's buttons is one line, and the note at
-       least 560 px wide. Each step is [side list folded, Outline narrow,
-       Outline a menu button]. */
+       where the note's row of buttons is one line and the note at least
+       560 px wide. (The row under This note's buttons, which start a row
+       of their own at jn-ed-brk: those are many, and go onto a second line
+       before the side list gives way to them.) Each step is [side list
+       folded, Outline narrow, Outline a menu button]. */
     var roomW=0,roomRO=null,
       STEPS=[[0,0,0],[0,1,0],[1,0,0],[1,1,0],[1,0,1]];
     function oneLine(row){
       var tops=[];
       if(row) [].forEach.call(row.children,function(k){
+        if(k.classList.contains('jn-ed-brk')){tops=[];return;}
         var r=k.getBoundingClientRect();
         if(k.offsetParent) tops.push((r.top+r.bottom)/2);});   /* (middles) */
       return !tops.length||Math.max.apply(null,tops)-Math.min.apply(null,tops)<4;
@@ -150606,7 +155104,8 @@
     /* a press outside the box keeps the note and closes it */
     function pressed(e){
       if(!box.contains(e.target)&&!(e.target.closest
-         &&e.target.closest('.sh-menu,#ask-dlg,#deck-toast,.jn-modal:not(.jn-quick)')))
+         &&e.target.closest('.sh-menu,#ask-dlg,#deck-toast,.mini-tb,.mini-bubble,'
+           +'.jn-modal:not(.jn-quick)')))
         ed.close();
     }
     document.addEventListener('mousedown',pressed,true);
@@ -154322,6 +158821,41 @@
     var host=over?document.body:t.jvHome;
     if(host&&t.parentNode!==host) host.appendChild(t);
     t.classList.toggle('over-panel',!!over);
+    /* over the bar under the slide, not on it: its tabs and + Add are
+       pressed while a message is up */
+    var f=over?0:toastFloor();
+    t.style.bottom=f?(f+10)+'px':'';
+  }
+  /* how far the bars at the window's foot stand up from it, where they
+     are on screen: the bar under the slide and, standing on that, the bar
+     of the slides picked on File control's page (its Move to and Copy to
+     are pressed next) */
+  var TOAST_BARS=['.deck-sheets','.fdp-pick'],TOAST_REACH=64;
+  function toastFloor(){
+    var up=0,h=window.innerHeight;
+    TOAST_BARS.forEach(function(q,i){
+      var el=deckEl?deckEl.querySelector(q):null;
+      if(!el||!el.getClientRects().length) return;
+      var r=el.getBoundingClientRect();
+      /* (the first is at the foot or is not counted; the second counts
+         wherever a message over the first would stand on it) */
+      if(r.height&&r.bottom>h-up-(i?TOAST_REACH:4))
+        up=Math.max(up,Math.round(h-r.top));
+    });
+    return up;
+  }
+  /* ...and one of those bars drawn where a message already stands: the
+     message, the editor's or the page's own, goes over it */
+  function toastClearOf(el){
+    if(!el||!el.getClientRects().length) return;
+    var r=el.getBoundingClientRect();
+    ['deck-toast','doc-toast'].forEach(function(id){
+      var t=document.getElementById(id);
+      if(!t||t.hidden) return;
+      var q=t.getBoundingClientRect();
+      if(q.bottom>r.top&&q.top<r.bottom)
+        t.style.bottom=Math.round(window.innerHeight-r.top+10)+'px';
+    });
   }
   function toast(msg,ms){
     docToastAway();
@@ -154655,6 +159189,8 @@
     if(moreEl){
       moreEl.textContent='';moreEl.hidden=!o.more;
       dlg.classList.toggle('ask-wide',!!o.more);
+      /* (wider still for a row of cards: what draws them says so) */
+      dlg.classList.remove('ask-cards');
       if(o.more) o.more(moreEl);
     }
     /* A question asked over another answers that one: it is replaced, as a
@@ -154695,6 +159231,9 @@
       if(mh){mh.textContent='';mh.hidden=true;}
       var f=askCb;askCb=null;
       if(f) f(v,why||'');
+      /* a logbook's words have the keys again (57o), unless the answer
+         asked another question */
+      if(dlg.hidden&&typeof lbCaretBack==='function') lbCaretBack();
     }
     function ok(){
       /* an answer that is not one is reported, and the question stays */
@@ -154773,7 +159312,7 @@
     +'#pic-dlg,'   /* a slide as a picture */
     +'#mmd-dlg,'    /* a diagram typed as text */
     +'#pdfin-dlg,'  /* the pages of a PDF */
-    +'#nt-dlg,#dgm-dlg,#chart-data';
+    +'#dgm-dlg,#chart-data';
   function dlgShown(el){
     if(!el||el.hidden||el.closest('[hidden]')) return false;
     var r=el.getBoundingClientRect();
@@ -156537,80 +161076,44 @@
   /* ---- Asking where a new deck will live ----
      Every destination already exists behind the chevron beside Save, but
      a deck used to default silently to browser storage, and learning it
-     has a quota at the moment it fills is the worst time. So the first new
-     deck asks once and never again: answering writes TGKEY, and the
-     presence of TGKEY is the whole condition. Dismissing counts as "this
-     browser" rather than leaving it unset, so the prompt does not return
-     on every New. */
+     has a quota at the moment it fills is the worst time. So a new file's
+     one question (57g askNewFileName) asks it too, until it has been
+     answered once: answering writes TGKEY, and the presence of TGKEY is
+     the whole condition. */
   function saveTargetAsked(){return !!lsGet(TGKEY);}
-  /* held in the closure, not looked up by id: an id that only ever
-     exists after this function runs is a phantom to
-     test_every_id_the_js_looks_up_exists_somewhere, and it is right to
-     say so -- the check is what catches doors onto nothing. */
-  var saveAskEl=null;
-  function askWhereToSave(){
-    if(saveTargetAsked()) return;
-    if(deckDirName) return;          /* a folder already answers it */
-    if(saveAskEl){overlayHide(saveAskEl);saveAskEl.remove();}
-    var m=document.createElement('div');
-    m.className='sh-menu save-ask';saveAskEl=m;
-    var sah=menuHead(m,'save where?');
-    sah.appendChild(qBtn((APP.mode==='app'?'Beside the notebooks: saved next to the '
+  /* Where a file may be kept: [key, its words, what it means]. "For now"
+     and a warning on the browser's: the one answer that can lose work,
+     though still the right one for someone who just wants to start. */
+  function saveWhereOpts(){
+    var l=[];
+    if(APP.mode==='app') l.push(['project','Beside the notebooks',
+      'Next to the notebook']);
+    if(canPickDir) l.push(['folder','A folder on this computer',
+      'No size limit']);
+    l.push(['browser','This browser, for now',
+      'Not a file \u2014 clearing site data loses it']);
+    return l;
+  }
+  function saveWhereTake(k){
+    if(k==='project') setTarget('project');
+    else if(k==='folder') chooseSaveFolder();
+    else {
+      setTarget('browser');
+      toast('Kept in this browser, not in a file',7000);
+    }
+  }
+  /* not answered yet (a folder already answers it) */
+  function saveWhereAsks(){return !saveTargetAsked()&&!deckDirName;}
+  /* what each place means, behind the question's "?" */
+  function saveWhereHelp(){
+    return (APP.mode==='app'?'Beside the notebooks: saved next to the '
       +'notebook it came from.\n\n':'')
       +(canPickDir?'A folder on this computer: pick it once and every new '
         +'presentation saves there too, with no size limit.\n\n':'')
       +'This browser: nothing is written to a file. Clearing the '
       +'browser\u2019s site data loses the deck, and a deck with many '
       +'figures can fill the space a browser allows.\n\nChange it any '
-      +'time with \u25be beside Save.','Where to save'));
-    function row(label,note,fn){
-      var b=document.createElement('button');
-      b.className='dbtn vw-opt sa-opt';
-      var t=document.createElement('span');
-      t.className='sa-t';t.textContent=label;
-      var n=document.createElement('span');
-      n.className='sa-n';n.textContent=note;
-      b.appendChild(t);b.appendChild(n);
-      b.addEventListener('click',function(e){
-        e.stopPropagation();overlayHide(m);fn();
-      });
-      m.appendChild(b);
-      return b;
-    }
-    if(APP.mode==='app')
-      row('Beside the notebooks','Next to the notebook',function(){
-        setTarget('project');
-      });
-    if(canPickDir)
-      row('A folder on this computer','No size limit',
-        function(){chooseSaveFolder();});
-    /* "For now" and a warning: this is the one answer that can lose work,
-       though still the right default for someone who just wants to start.
-       The label carries the provisional, the note carries the warning, and
-       the row is marked so it does not look like the two that keep a
-       file. */
-    var br=row('This browser, for now',
-      'Not a file \u2014 clearing site data loses it',
-      function(){
-      setTarget('browser');
-      toast('Kept in this browser, not in a file',7000);
-    });
-    if(br) br.classList.add('sa-warn');
-    deckEl.appendChild(m);
-    /* Wait until the click that opened the deck has finished bubbling. New
-       presentation is reached by a click that continues to document, where
-       overlayBoot's outside-click handler pops whatever is on the stack.
-       Shown synchronously, this prompt would be pushed and immediately
-       closed. */
-    /* a menu or question already open comes first, or this would close
-       + Add's menu as soon as a new presentation arrived */
-    setTimeout(function ask(){
-      if(!m.isConnected) return;
-      if(saveTargetAsked()||deckDirName||deckEl.hidden){m.remove();return;}
-      var dlg=$('#ask-dlg');
-      if(overlayStack.length||(dlg&&!dlg.hidden)){setTimeout(ask,400);return;}
-      overlayShow(null,m);
-    },80);
+      +'time with \u25be beside Save.';
   }
   var AUTOKEY='semopts:'+SCOPE+':autosave';
   /* How often to autosave, not just whether. It is a countdown that can be
@@ -156940,6 +161443,10 @@
   /* always-visible Save button; the File menu keeps the rest */
   var saveBtn=$('#dc-save');
   function renderSaveBtn(){
+    /* File's "Save beside the notebooks" is there where File's Save does
+       not already save beside them */
+    var beside=$('#mi-save');
+    if(beside&&APP.mode==='app') beside.hidden=saveTarget==='project';
     if(!saveBtn) return;
     if(saveTarget==='file'){
       saveBtn.setAttribute('data-tip','Save now to '
@@ -156983,8 +161490,29 @@
      nothing, since its draft is its home. Every path that puts another
      deck on screen comes through here: loadPresentation,
      loadPresentationObj and the four New paths (50-review). */
+  /* the presentation that was on screen in the editor when another took
+     its place: what a new file that is not made after all goes back to
+     (57g newFileDrop) */
+  var deckLeft='';
+  function deckOnStage(){return mode==='edit'&&!deckEl.hidden;}
+  /* The words being typed are the file's they were typed in: their box is
+     left before the file is. A menu keeps the caret where it was, so New
+     pressed in one left the box open; shut as the next file was drawn, it
+     counted as that file's first change, and a new file nobody had
+     touched was kept. */
+  function deckEndTyping(){
+    var ae=document.activeElement;
+    if(ae&&ae.isContentEditable&&deckEl.contains(ae)){
+      try{ae.blur();}catch(e){}
+    }
+    flushTextEdits();
+  }
   function deckLeaving(){
+    /* (typeof: tests run this lifted, with no editor around it) */
+    deckLeft=(pres&&pres.name&&typeof deckOnStage==='function'
+      &&deckOnStage())?pres.name:'';
     if(!pres||!pres.name) return;
+    if(typeof deckEndTyping==='function') deckEndTyping();
     flushDraftWrite();
     if(typeof histKeep==='function') histKeep();
     var owes=source==='draft'&&!!editedDecks[pres.name];
@@ -162767,6 +167295,10 @@
     if(!pop) return;
     var qi=$('#find-q'),ri=$('#find-r'),listEl=$('#find-list');
     var cntEl=$('#find-count'),ckCase=$('#find-case'),ckWord=$('#find-word');
+    /* Pattern: what is typed is a regular expression, and $1 in Replace
+       with is what its first brackets found */
+    var ckRx=$('#find-regex'),rxBad=false;
+    function rxOn(){return !!(ckRx&&ckRx.checked);}
     var hits=[],at=-1;
     var rgSel=$('#find-range'),rgFrom=$('#find-from'),rgTo=$('#find-to');
     /* the slides it looks in: all of them, the presentation the slide on
@@ -162806,6 +167338,7 @@
         var lbk=typeof isLogbook==='function'&&isLogbook();
         var wd=lbk?['All pages','This section','Pages']
           :['All slides','This presentation','Slides'];
+        rgSel.setAttribute('aria-label',lbk?'Which pages':'Which slides');
         for(var oi=0;oi<rgSel.options.length&&oi<3;oi++)
           if(rgSel.options[oi].textContent!==wd[oi])
             rgSel.options[oi].textContent=wd[oi];
@@ -162887,9 +167420,12 @@
       var q=qi.value;
       if(!q) return null;
       var esc2=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-      if(ckWord.checked) esc2='\\b'+esc2+'\\b';
-      try{return new RegExp(esc2,ckCase.checked?'g':'gi');}
-      catch(e){return null;}
+      rxBad=false;
+      if(rxOn()) esc2=ckWord.checked?'\\b(?:'+q+')\\b':q;
+      else if(ckWord.checked) esc2='\\b'+esc2+'\\b';
+      /* in a pattern, ^ and $ are the start and the end of a paragraph */
+      try{return new RegExp(esc2,(ckCase.checked?'g':'gi')+(rxOn()?'m':''));}
+      catch(e){rxBad=rxOn();return null;}
     }
     function scan(){
       hits=[];
@@ -162897,6 +167433,12 @@
       if(re) fields().forEach(function(f){
         var txt=f.get(),m;re.lastIndex=0;
         while((m=re.exec(txt))){
+          /* a pattern's match that runs over a paragraph's end is not
+             offered: replacing it would join the paragraphs */
+          if(rxOn()&&m[0].indexOf('\n')>=0){
+            if(!m[0].length) re.lastIndex++;
+            continue;
+          }
           hits.push({f:f,start:m.index,len:m[0].length});
           if(!m[0].length) re.lastIndex++;   /* never loop on an empty match */
         }
@@ -162920,7 +167462,7 @@
     function render(){
       cntEl.textContent=hits.length
         ?((at>=0?at+1:1)+' of '+hits.length)
-        :(qi.value?'no matches':'');
+        :(qi.value?(rxBad?'not a pattern':'no matches'):'');
       listEl.innerHTML='';
       hits.slice(0,120).forEach(function(h,k){
         var b=document.createElement('button');
@@ -162959,6 +167501,15 @@
       if(f.rep) f.rep(st,ln,v);
       else{var t=f.get();f.set(t.slice(0,st)+v+t.slice(st+ln));}
     }
+    /* what the found words become: the words typed, or with a pattern
+       the words typed with $1, $2 filled in from what was found */
+    function repOf(found){
+      if(!rxOn()) return ri.value;
+      var re=rx();
+      if(!re) return ri.value;
+      var one=new RegExp(re.source,re.flags.replace('g',''));
+      return one.test(found)?found.replace(one,ri.value):ri.value;
+    }
     function replaceOne(){
       var h=hits[at]||hits[0]; if(!h) return;
       if(h.f.held&&h.f.held(h.start)){
@@ -162966,7 +167517,7 @@
           +'to change them here',6000);
         return;
       }
-      putRun(h.f,h.start,h.len,ri.value);
+      putRun(h.f,h.start,h.len,repOf(h.f.get().substr(h.start,h.len)));
       markDirty();refresh();scan();
       toast('Replaced 1');
     }
@@ -162978,10 +167529,12 @@
         while((m=re.exec(t))){
           if(!m[0].length) re.lastIndex++;
           else if(f.held&&f.held(m.index)) left++;
-          else runs.push([m.index,m[0].length]);
+          else if(rxOn()&&m[0].indexOf('\n')>=0) continue;
+          else runs.push([m.index,m[0].length,m[0]]);
         }
         /* last first, so each run's place is still where it was found */
-        runs.reverse().forEach(function(r){putRun(f,r[0],r[1],ri.value);n++;});
+        runs.reverse().forEach(function(r){
+          putRun(f,r[0],r[1],repOf(r[2]));n++;});
       });
       var also=left?'. '+left+' in linked notes '+(left===1?'was':'were')
         +' left: edit the notes to change '+(left===1?'it':'them'):'';
@@ -163153,7 +167706,7 @@
           ?'tick what to find'
           :hitn.length
             ?(hitn.length+' object'+(hitn.length===1?'':'s')
-              +' on '+ns+' slide'+(ns===1?'':'s'))
+              +' on '+ns+' '+spWord()+(ns===1?'':'s'))
             :'nothing matches';
         go.disabled=!hitn.length||!edits().length;
       }
@@ -163269,21 +167822,24 @@
       }
     },true);
     qi.addEventListener('input',function(){at=-1;scan();});
-    [ckCase,ckWord,rgSel,rgFrom,rgTo].forEach(function(c){
+    [ckCase,ckWord,ckRx,rgSel,rgFrom,rgTo].forEach(function(c){
       if(c) c.addEventListener('change',function(){
         rangeSync();at=-1;scan();});});
     [rgFrom,rgTo].forEach(function(c){
       if(c) c.addEventListener('keydown',function(e){e.stopPropagation();});});
-    /* Back to the words. Closing Find would otherwise leave the keys in the
-       Search box at the top (the control Find hangs from), so the next
-       words typed after Ctrl+F and Escape in a logbook would go into
-       Search. The caret goes back where it was, unless a match is
-       highlighted in the text (the keys are there already) or the user
-       went elsewhere. Watched on the panel itself, because Escape closes
-       it through the overlay owner, not through close(). */
+    /* Back to the words. Escape closes Find through the overlay owner,
+       which hands the keys to the control Find hangs from: the Search box
+       at the top. Left there, the next words typed would go into Search
+       and its list of recent commands would open, so Search is closed
+       again. In a logbook the caret then goes back where it was, unless a
+       match is highlighted in the text (the keys are there already) or the
+       user went elsewhere. Watched on the panel itself, because Escape
+       does not go through close(). */
     if(window.MutationObserver) new MutationObserver(function(){
       if(!pop.hidden) return;
       var back=findLb;findLb=null;
+      var sb=document.activeElement;
+      if(sb&&sb.id==='rbn-search-in'&&typeof cmdClose==='function') cmdClose();
       if(!back||!(typeof isLogbook==='function'&&isLogbook())) return;
       setTimeout(function(){
         if(!pop.hidden) return;
@@ -163305,25 +167861,43 @@
   })();
 
   /* ---------- tabs opened / closed while the page lives ---------- */
-  /* The notebook buttons are greyed out without a notebook. The Insert
-     button and the flip book's "+ Figures" both pick from an open
-     notebook's cards, and with none open they would lead to an empty
-     picker. The title says what to do instead. */
+  /* The notebook buttons with no notebook open. The Insert tile and the
+     flip book's "+ Figures" pick from an open notebook's cards, and with
+     none open they would lead to an empty picker: a press then opens the
+     way to a notebook, and the title says so. Never greyed, which was a
+     button that did nothing. */
+  var NB_DOORS=[
+    ['#et-cell','Draw a frame, then pick a figure from a notebook to '
+      +'fill it \u2014 or a picture from this computer, the clipboard, '
+      +'or a path'],
+    ['#fp-add-cells','Pick figures from your notebook \u2014 click as '
+      +'many as you want, in order'],
+    ['#fmt-figures','Pick figures from a notebook \u2014 click as many '
+      +'as you want, in order \u2014 and each becomes a page of this '
+      +'book']];
+  function nbOpenNow(){return !!(APP.order&&APP.order.length);}
   function nbDoorsSync(){
-    var open=!!(APP.order&&APP.order.length);
-    [['#et-cell','Draw a frame, then pick a figure from a notebook to '
-        +'fill it \u2014 or a picture from this computer, the clipboard, '
-        +'or a path'],
-     ['#fp-add-cells','Pick figures from your notebook \u2014 click as '
-        +'many as you want, in order'],
-     ['#fmt-figures','Pick figures from a notebook \u2014 click as many '
-        +'as you want, in order \u2014 and each becomes a page of this '
-        +'book']].forEach(function(d){
+    var open=nbOpenNow();
+    NB_DOORS.forEach(function(d){
       var b=$(d[0]); if(!b) return;
-      b.disabled=!open;
-      b.title=open?d[1]:('Open a notebook first \u2014 this places its '
-        +'figures, tables and notes');
+      b.title=open?d[1]:('No notebook is open: a press opens one, and this '
+        +'then places its figures, tables and notes');
     });
+  }
+  function nbDoorsBoot(){
+    NB_DOORS.forEach(function(d){
+      var b=$(d[0]); if(!b) return;
+      /* first, before the tool the button arms */
+      b.addEventListener('click',function(e){
+        if(nbOpenNow()) return;
+        e.preventDefault();e.stopImmediatePropagation();
+        toast('Open a notebook first: its figures, tables and notes are '
+          +'placed from it',5000);
+        var tb=$('#tab-open');
+        if(tb) tb.click();
+      },true);
+    });
+    nbDoorsSync();
   }
   document.addEventListener('sem:shell',function(e){
     if(typeof storyInvalidate==='function') storyInvalidate();
@@ -181210,7 +185784,7 @@
   window.SemAskYes=askYes;
   window.SemAskTell=askTell;
   initShellRegistry();        /* every notebook the page carries */
-  nbDoorsSync();              /* the notebook buttons, greyed without one */
+  nbDoorsBoot();              /* the notebook buttons, with no notebook open */
   winSeedBoot();              /* a window opened for one file: its own tabs */
   initFirstPresentation();    /* the presentation the page opens with */
   /* app.js paints the welcome before this file loads; redraw it now the
@@ -181266,7 +185840,9 @@
   lbHfBoot();                 /* its header and footer */
   lbFnBoot();                 /* its footnotes */
   lbEnBoot();                 /* its endnotes */
+  lbAbbrBoot();               /* its list of abbreviations */
   lbTblBoot();                /* its tables in the text */
+  lbSumBoot();                /* a table's totals */
   lbBmBoot();                 /* its bookmarks */
   lbInlineBoot();             /* its pictures in line */
   lbCiteBoot();               /* its citations and references */
@@ -181275,6 +185851,10 @@
   rpBoot();                   /* the References pane, New .bib file and Export .bib */
   refBoot();                  /* \ref and Insert reference */
   lbReviewBoot();             /* its comments on words, tracked changes */
+  lbProofBoot();              /* Proofread */
+  valBoot();                  /* named values */
+  lbWcBoot();                 /* its word count and word limit */
+  lbFocusBoot();              /* Focus: the words being written, lit */
   lbDocxInBoot();             /* a Word file opened as a logbook */
   pdfInBoot();                /* the pages of a PDF */
   lbAutoBoot();               /* a logbook on Auto follows the app's theme as it changes */

@@ -316,7 +316,7 @@
     /* #welcome-newfolder (a new folder) and #welcome-folders (the folders'
        rows, and the files' folder badges) */
     var DOORS='#deck,#matchbar,#mopbar,#pickbar,#eq-dlg,#md-dlg,#aa-dlg,#ar-dlg,'
-      +'#ss-dlg,#ms-dlg,#ts-dlg,#nt-dlg,#dgm-dlg,#anr-dlg,#find-pop,#color-pop,'
+      +'#ss-dlg,#ms-dlg,#ts-dlg,#dgm-dlg,#anr-dlg,#find-pop,#color-pop,'
       +'#presentation-hub,#app-file-menu .dc-mi[data-for],'
       +'#ot-open,#ab-collect,.cell-collect,.plot-trace-btn,.var-trace,'
       +'#ot-home,'
@@ -4983,6 +4983,12 @@
     if(!routeReady) return;
     var d=APP.deckState&&APP.deckState();
     if(d&&d.name){
+      /* A presentation is on screen while the address the page opened with
+         still waits for its notebook (one a refresh could not bring back).
+         Opening the presentation is the newer place to be: without this the
+         address is applied when the next notebook arrives, and closes the
+         editor a moment after that notebook was opened from it. */
+      if(pendingRoute&&routeParse(pendingRoute)[0]==='doc') pendingRoute=null;
       setHash('#/pres/'+encodeURIComponent(d.name)
         +(d.slide!=null?('/s'+(d.slide+1)):''));
       return;
@@ -9846,7 +9852,8 @@
   },true);
 
   /* ---- ☰ toggles the section sidebar (TOC). Desktop: body.tocshow
-     (hidden by default, pref persisted); mobile keeps the slide-in. */
+     (the choice kept; shown where there is room until one is made);
+     mobile keeps the slide-in. */
   /* ---- Ribbon fitting ----
      The ribbon never wraps onto a second row. Reset first so a wider
      window relaxes the bar, then escalate through the compaction stages
@@ -10086,16 +10093,41 @@
     document.fonts.ready.then(function(){bandFitDirty=true;measureChrome();});
   measureChrome();
   var menuBtn=$('#menubtn');
-  function applyToc(show){
+  /* The outline is shown or put away as last chosen with its button, kept
+     in this browser. Until one is chosen it is shown where the window has
+     the room for it beside the page (a notebook in a wide window had a
+     blank quarter down each side and its outline put away), and follows
+     the window as it is made wider or narrower and the tab on screen. */
+  var TOC_KEY='junoview:outline',TOC_WIDE=1200;
+  function tocChosen(){
+    var v=null;
+    try{
+      v=localStorage.getItem(TOC_KEY);
+      /* (the key it was once kept under held 'open' only by choice) */
+      if(!v&&localStorage.getItem('plotline-toc')==='open') v='open';
+    }catch(e){}
+    return v==='open'||v==='hidden'?v:'';
+  }
+  /* (a collection's head and its canvas want the window's width: there it
+     is put away until it is asked for) */
+  function tocRoom(){
+    var sh=APP.active&&APP.shells&&APP.shells[APP.active];
+    return window.innerWidth>=TOC_WIDE&&!(sh&&sh.collection);
+  }
+  function tocFollow(){
+    if(!tocChosen()&&document.body.classList.contains('tocshow')!==tocRoom())
+      applyToc(tocRoom());
+  }
+  function applyToc(show,chosen){
     document.body.classList.toggle('tocshow',show);
     if(menuBtn) menuBtn.setAttribute('aria-pressed',
       show?'true':'false');
-    try{localStorage.setItem('plotline-toc',
+    if(chosen) try{localStorage.setItem(TOC_KEY,
       show?'open':'hidden');}catch(e){}
   }
-  var tocPref=null;
-  try{tocPref=localStorage.getItem('plotline-toc');}catch(e){}
-  applyToc(tocPref==='open');
+  applyToc(tocChosen()?tocChosen()==='open':tocRoom());
+  window.addEventListener('resize',tocFollow);
+  document.addEventListener('sem:activate',tocFollow);
   if(menuBtn) menuBtn.addEventListener('click',function(){
     if(window.matchMedia
        &&window.matchMedia('(max-width:860px)').matches){
@@ -10106,7 +10138,7 @@
         if(scrim) scrim.classList.toggle('show');}
       return;
     }
-    applyToc(!document.body.classList.contains('tocshow'));
+    applyToc(!document.body.classList.contains('tocshow'),true);
   });
   /* ---- Outline width drag ----
      One edge for all notebooks, fixed on the outline's right side (the
@@ -10319,10 +10351,23 @@
     }
     t.hidden=false;
     /* sits over the editor's own message when that is up, so the two do
-       not overlap */
+       not overlap, and over the bar under the slide, whose tabs and + Add
+       are pressed while a message is up */
     var dt=document.getElementById('deck-toast'),
-      r=dt&&!dt.hidden?dt.getBoundingClientRect():null;
-    t.style.bottom=r&&r.height?Math.round(window.innerHeight-r.top+8)+'px':'';
+      r=dt&&!dt.hidden?dt.getBoundingClientRect():null,
+      sh=document.querySelector('#deck:not([hidden]) .deck-sheets'),
+      sr=sh&&sh.getClientRects().length?sh.getBoundingClientRect():null,
+      up=Math.max(r&&r.height?window.innerHeight-r.top:0,
+        sr&&sr.height&&sr.bottom>window.innerHeight-4
+          ?window.innerHeight-sr.top:0);
+    t.style.bottom=up>0?Math.round(up+8)+'px':'';
+    /* ...and never on the bar of the slides picked on File control's
+       page, whose Move to and Copy to are pressed next: over that */
+    var pk=document.querySelector('#deck:not([hidden]) .fdp-pick'),
+      pr=pk&&pk.getClientRects().length?pk.getBoundingClientRect():null,
+      tr=pr?t.getBoundingClientRect():null;
+    if(tr&&tr.bottom>pr.top&&tr.top<pr.bottom)
+      t.style.bottom=Math.round(window.innerHeight-pr.top+8)+'px';
     clearTimeout(t._tm);
     t._tm=setTimeout(function(){t.hidden=true;},ms||6500);
   }
@@ -21569,6 +21614,43 @@
     return n;
   }
   /* one presentation's, logbook's, starboard's or notes page's row */
+  /* ---- A presentation's row wears its first slide ----
+     Small, where its icon was (APP.deckRowPic paints it from what the
+     list already holds). It is drawn as the row comes near the screen,
+     and kept: Home's lists are made again on every change, and a row made
+     again takes the picture its last self drew, unless the presentation
+     has been changed since. A row with nothing to draw keeps its icon. */
+  var HOME_PIC_W=56,HOME_PIC_H=32,homePics={},homePicIO=null;
+  function homeRowPicPut(ic,p){
+    if(!APP.deckRowPic||!ic.isConnected) return;
+    var key=(p.edited||0)+'|'+(p.slides||0),was=homePics[p.name],m=null;
+    if(was&&was.key===key) m=was.el;
+    else {
+      try{m=APP.deckRowPic(p.name,HOME_PIC_W,HOME_PIC_H);}catch(e){m=null;}
+      homePics[p.name]={key:key,el:m};
+    }
+    if(!m) return;
+    ic.textContent='';
+    ic.classList.add('recent-pic');
+    ic.appendChild(m);
+  }
+  function homeRowPic(ic,p){
+    /* the cell is the picture's size from the start, so a name does not
+       move when its picture arrives */
+    ic.classList.add('recent-pichost');
+    if(!window.IntersectionObserver){
+      setTimeout(function(){homeRowPicPut(ic,p);},0);return;}
+    if(!homePicIO) homePicIO=new IntersectionObserver(function(list){
+      list.forEach(function(en){
+        if(!en.isIntersecting) return;
+        homePicIO.unobserve(en.target);
+        var q=en.target.__pic;en.target.__pic=null;
+        if(q) homeRowPicPut(en.target,q);
+      });
+    },{rootMargin:'200px'});
+    ic.__pic=p;
+    homePicIO.observe(ic);
+  }
   function homeDeckRow(p){
     var kind=p.binder?'folder':p.col?'collection':p.view?'custom view'
       :p.kind==='logbook'?'logbook':p.kind==='starboard'?'starboard'
@@ -21590,6 +21672,9 @@
       :p.kind==='starboard'?bic('starboard')
       :p.kind==='notes'?bic('notes')
       :p.poster?bic('pagep'):bic('present');
+    /* a presentation or a poster wears its first slide in place of the
+       icon, once its row is near the screen */
+    if(!p.binder&&!p.col&&!p.view&&!p.kind) homeRowPic(ic,p);
     var nm=document.createElement('span');nm.className='recent-nm';
     nm.textContent=p.name;
     /* where it lives and when: not a path repeated on every row, but what
