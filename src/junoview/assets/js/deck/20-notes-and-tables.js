@@ -4216,6 +4216,12 @@
          (55-sections-and-strip.js). */
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
          &&(e.key==='f'||e.key==='F')) return;
+      /* ...and a fourth, in a file that has a show: F5 presents. Stopped
+         here it was the browser's own refresh, and the page reloaded under
+         the words being typed; the deck's handler keeps them and starts
+         the show (55). A logbook has no Present, and its F5 is left as the
+         browser's. */
+      if(e.key==='F5'&&!(typeof isLogbook==='function'&&isLogbook())) return;
       if(pptTextKey(e)){e.preventDefault();e.stopPropagation();return;}
       /* while typing, the deck's own single-letter shortcuts (R, G, …)
          must not fire — they would arm a tool mid-sentence. (A note's words

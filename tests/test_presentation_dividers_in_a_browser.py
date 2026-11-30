@@ -226,7 +226,8 @@ def test_one_presentation_at_a_time(page):
 def test_the_presentations_name_and_its_numbers_on_the_slides(page):
     _go_tab(page, "Results")
     click(page, "#rbn-tabs .rbn-tab[data-tab='design']")
-    click(page, "#dc-pzlabel")
+    # Header & footer is one door on Design at 1366 (rbn-folded)
+    ribbon_click(page, "#dc-pzlabel")
     assert page.evaluate(
         "document.getElementById('dc-pzlabel').getAttribute('aria-pressed')"
     ) == "true"

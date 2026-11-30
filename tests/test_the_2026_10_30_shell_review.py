@@ -149,6 +149,24 @@ console.log(JSON.stringify(out));
                    ["#/", "#/pres/talk/s2", "#/pres/talk/s2"]]
 
 
+@needs_js
+def test_a_waiting_address_is_applied_when_its_own_tab_is_here():
+    """The address was applied a moment after ANY notebook arrived. Naming
+    one that was not there, it closed whatever was open and was let go, in
+    the instant before a presentation just opened had written its own."""
+    got = _out(("routeParse", "routeMet"), "(function(){"
+               "APP={shells:{sea_ice:{}}};"
+               "return ['#/doc/sea_ice','#/doc/sea_ice-2','#/doc/',"
+               "'#/pres/talk/s2','#/home','#/repo/gh%3Ao%2Fr',''].map("
+               "routeMet);})()")
+    assert got == [True, False, True, True, True, True, True]
+    src = _app()
+    timer = src[src.index("document.addEventListener('sem:shell'"):]
+    timer = timer[:timer.index("\n  });")]
+    assert timer.index("if(!pendingRoute||!routeMet(pendingRoute)) return;") \
+        < timer.index("applyHash(pendingRoute);")
+
+
 # ---- Notebooks never shown are timed too ---------------------------------
 
 def test_every_tab_not_on_screen_is_timed_once_at_boot():

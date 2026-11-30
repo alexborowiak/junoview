@@ -968,9 +968,14 @@
   function cpsParkSig(){
     var th=document.body.className.split(/\s+/).filter(function(c){
       return c==='light'||/^th-/.test(c);}).join(' ');
+    /* <html>'s classes, but for the two that only say what is in front,
+       the deck or a canvas (64 colGutter): those are the trip itself, and
+       counted, they made every way back a redraw */
+    var hc=document.documentElement.className.split(/\s+/)
+      .filter(function(c){return c&&c!=='deck-on'&&c!=='col-canvas-on';})
+      .join(' ');
     return [deckGen,deckViewGen,filmGen,cur,deckZoom,window.innerWidth,
-      window.innerHeight,window.devicePixelRatio||1,
-      document.documentElement.className,th].join('|');
+      window.innerHeight,window.devicePixelRatio||1,hc,th].join('|');
   }
   function cpsPark(){
     cpsParked=null;

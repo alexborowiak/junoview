@@ -284,8 +284,14 @@ def test_typing_survives_a_talk_started_from_the_keyboard(app):
     pg.wait_for_timeout(300)
     pg.keyboard.press("End")
     pg.keyboard.type(" QZXQ")
+    pg.evaluate("window.__page=1")
     pg.keyboard.press("F5")
     pg.wait_for_timeout(500)
+    # the talk, on the page that was there: F5 was not the browser's
+    # refresh (after which the editor comes back too, on a page loaded again)
+    assert pg.evaluate("window.__page") == 1
+    assert not pg.evaluate("document.getElementById('deck').classList"
+                           ".contains('editing')")
     assert "QZXQ" in pg.evaluate(
         "document.getElementById('deck-stage').textContent")
     pg.keyboard.press("Escape")

@@ -82,8 +82,10 @@ def test_record_the_clicks_and_watch_it_present_itself(open_deck):
     s = pg.evaluate(SLIDES)
     c0 = s[0]["narr"]["clk"]
     assert [k for _, k in c0] == [1, 2]
-    assert 1.4 <= c0[0][0] <= 2.6 and 0.6 <= c0[1][0] - c0[0][0] <= 1.6
-    assert 3.2 <= s[0]["narr"]["dur"] <= 4.8
+    # on the voice's clock: 1.8 s after the take was asked for, less the
+    # time its recorder took to begin (up to a second for a page's first)
+    assert 0.6 <= c0[0][0] <= 2.6 and 0.6 <= c0[1][0] - c0[0][0] <= 1.6
+    assert 2.2 <= s[0]["narr"]["dur"] <= 4.8
     assert s[1]["narr"]["clk"] == []         # moves on by itself, no clicks
     # the Notes pane and the strip say so
     pg.evaluate("SemApp.deckGo(0)")
@@ -91,7 +93,12 @@ def test_record_the_clicks_and_watch_it_present_itself(open_deck):
     pg.wait_for_selector("#np-narr .np-narr-lab")
     assert "2 clicks" in pg.evaluate(
         "document.querySelector('#np-narr .np-narr-lab').textContent")
-    # ...and now the show, left alone
+    # ...and now the show, left alone (the voices it plays are kept, to
+    # ask how long the first one is)
+    pg.evaluate("""()=>{const p=HTMLMediaElement.prototype.play;
+      window.__voices=[];HTMLMediaElement.prototype.play=function(){
+        if(window.__voices.indexOf(this)<0) window.__voices.push(this);
+        return p.apply(this,arguments);};}""")
     pg.evaluate("SemApp.deckGo(0)")
     pg.keyboard.press("F5")
     pg.wait_for_function("document.body.classList.contains('presenting')"
@@ -99,11 +106,15 @@ def test_record_the_clicks_and_watch_it_present_itself(open_deck):
                          "||document.querySelector('#deck .deck-stage')",
                          timeout=8000)
     t0 = time.monotonic()
-    pg.wait_for_timeout(900)
+    pg.wait_for_timeout(300)
     early = pg.evaluate(SEEN)
     pg.wait_for_function(
         "(" + SEEN + ").indexOf('First click')>=0", timeout=6000)
     t_first = time.monotonic() - t0
+    # the take is as long as its voice: its clock began when the recorder
+    # did, not a second before
+    voice = pg.evaluate("window.__voices[0].duration")
+    assert abs(voice - s[0]["narr"]["dur"]) <= 0.35, (voice, s[0]["narr"])
     pg.wait_for_function(
         "(" + SEEN + ").indexOf('Second click')>=0", timeout=6000)
     t_second = time.monotonic() - t0

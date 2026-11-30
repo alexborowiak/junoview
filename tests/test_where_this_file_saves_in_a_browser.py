@@ -89,9 +89,10 @@ def _menu(pg):
         "(()=>{const t=i=>{const e=document.getElementById(i);"
         "return e&&!e.hidden?e.textContent:null};"
         "return {where:t('sv-where'),dflt:t('sv-default'),here:t('tg-here'),"
-        "folder:t('tg-folder'),heads:[...document.querySelectorAll("
-        "'#target-menu .dc-mhead')].filter(e=>!e.hidden)"
-        ".map(e=>e.textContent)}})()")
+        "folder:t('tg-folder'),"
+        "hereTip:document.getElementById('tg-here').title,"
+        "labs:[...document.querySelectorAll('#target-menu .sv-lab')]"
+        ".filter(e=>!e.hidden).map(e=>e.textContent)}})()")
     return got
 
 
@@ -108,11 +109,14 @@ def _default_target(pg):
 
 def test_the_menu_says_the_two_apart(pg):
     m = _menu(pg)
-    assert m["heads"] == ["Saved to", "Default folder", "Autosave"]
+    # a row each: the file's name, where this file is, the default folder
+    assert m["labs"] == ["File name", "Location", "Default folder"]
     assert "junoview_project.json" in m["where"]
-    assert m["here"] == "Save this to a file"
-    assert m["dflt"].startswith("None.")
-    assert m["folder"] == "Choose a default folder"
+    # each place has its own button, and this file's says the other stays
+    assert (m["here"], m["folder"]) == ("Change", "Choose")
+    assert " ".join(m["hereTip"].split()).endswith(
+        "The default folder stays as it is")
+    assert m["dflt"] == "None"
 
 
 def test_this_file_moves_and_the_default_does_not(pg):
@@ -123,8 +127,8 @@ def test_this_file_moves_and_the_default_does_not(pg):
     assert pg.evaluate("window.__writes") == []
     m = _menu(pg)
     assert "junoview_project.json" in m["where"]
-    assert m["dflt"] == "Talks\nNew presentations save here"
-    assert m["folder"] == "Change the default folder"
+    assert m["dflt"] == "Talks"
+    assert m["folder"] == "Change"
     assert _default_target(pg) != was
     # this file alone
     pg.evaluate("window.__nextFile='poster.junoview.html'")
@@ -134,8 +138,8 @@ def test_this_file_moves_and_the_default_does_not(pg):
     assert pg.evaluate("window.__writes") == ["poster.junoview.html"]
     m = _menu(pg)
     assert m["where"] == "poster.junoview.html"
-    assert m["here"] == "Change where this file saves"
-    assert m["dflt"] == "Talks\nNew presentations save here"
+    assert m["here"] == "Change"
+    assert m["dflt"] == "Talks"
     assert _default_target(pg) == now
     # and again: the picker opens where this file is
     pg.evaluate("window.__nextFile='elsewhere.junoview.html'")
@@ -152,7 +156,7 @@ def test_this_file_moves_and_the_default_does_not(pg):
     assert pg.evaluate("window.__writes") == []
     m = _menu(pg)
     assert m["where"] == "elsewhere.junoview.html"
-    assert m["dflt"].startswith("Other\n")
+    assert m["dflt"] == "Other"
 
 
 def test_a_file_in_the_default_folder_says_so(pg):
@@ -164,8 +168,12 @@ def test_a_file_in_the_default_folder_says_so(pg):
     _press(pg, "#tg-here")
     _menu(pg)
     pg.wait_for_timeout(200)
-    assert pg.evaluate("document.getElementById('sv-where').textContent") \
-        == "poster.junoview.html\nin Talks, your default folder"
+    # Location is the folder, said to be the default one; the file's name
+    # has its own row
+    where = "document.getElementById('sv-where')"
+    assert pg.evaluate(where + ".textContent") == "Talks"
+    assert pg.evaluate(where + ".title") == "In your default folder"
+    assert pg.evaluate("document.getElementById('sv-name').value") == "poster"
 
 
 def test_clicking_autosave_saves_and_says_so_on_the_button(pg):

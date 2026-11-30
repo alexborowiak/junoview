@@ -34,6 +34,21 @@ SAYS = """() => {const t=s=>{const e=document.querySelector(s);
     sheet:t('#sht-tabs .sht-tab')[1],swatch:t('.qk-sw')[1]};}"""
 
 
+def _found(pg, words):
+    """the rows Search lists for these words"""
+    pg.click("#rbn-search-in")
+    pg.keyboard.press("Control+a")
+    pg.keyboard.type(words, delay=0)
+    time.sleep(0.4)
+    rows = pg.evaluate("[...document.querySelectorAll("
+                       "'#rbn-search-list > *')].map(r=>r.textContent)")
+    pg.keyboard.press("Escape")
+    # (off the box again: its tip is its title only while not pointed at)
+    pg.mouse.move(700, 500)
+    time.sleep(0.2)
+    return rows
+
+
 def test_a_logbooks_words_and_a_presentations_back_again(page):
     pg, _ctx, _errors = page
     _new_logbook(pg)
@@ -52,6 +67,9 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     assert got["stage"] == "Page"
     assert got["sheet"].endswith(", 1 page")
     assert "this logbook" in got["swatch"] and "deck" not in got["swatch"]
+    # Search lists a logbook's commands, and none a logbook has no use for
+    assert any(r.startswith("Code block") for r in _found(pg, "code block"))
+    assert not [r for r in _found(pg, "animation") if "Add animation" in r]
     # a presentation: its own words, as they were written
     pg.evaluate("SemApp.deckNew()")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden")
@@ -74,6 +92,11 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     assert pg.evaluate("document.getElementById('sht-words').hidden")
     assert not pg.evaluate("document.querySelector("
                            "'[data-kw0],[data-kt0],[data-ka0]')")
+    # ...nor, in Search, a logbook's commands: its paragraph styles, its
+    # page's margins and numbers. "indent" finds Indent first
+    assert not [r for r in _found(pg, "heading") if "Home › Styles" in r]
+    assert not [r for r in _found(pg, "page") if "Layout › Page" in r]
+    assert _found(pg, "indent")[0].startswith("Indent")
     # a notes page: Search finds commands only, and says so; then a
     # logbook again says the logbook's words, not the notes page's
     pg.evaluate("document.getElementById('pr-newnotes').click()")

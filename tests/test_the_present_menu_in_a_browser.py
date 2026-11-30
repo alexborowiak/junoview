@@ -62,7 +62,7 @@ def test_the_ways_to_play_come_first_under_no_heading(open_deck):
     assert words.index("New custom show") < words.index("During the talk")
     assert words[words.index("During the talk") + 1:] == [
         "Notes & timing", "Talk settings", "Enlarge on click: off",
-        "Code trail: on"]
+        "Code trail: on", "Run by itself: off"]
 
 
 def test_every_row_has_an_icon_and_the_icons_are_in_a_column(open_deck):

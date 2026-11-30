@@ -156,6 +156,31 @@ def test_the_switch_commits_typing_lets_go_before_the_strip_and_hands_focus_last
                      "once") < run.index("deckFocusTake();")
 
 
+def test_f5_reaches_the_deck_from_a_box_being_typed_in():
+    """A text box stops every key it is given, so the deck's plain keys do
+    not fire mid-sentence. It stopped F5 too, and F5 was then the browser's
+    refresh: the page reloaded under the words being typed. The box lets
+    F5 through, the deck commits the words and presents."""
+    box = assets.load("js/deck/20-notes-and-tables.js")
+    lets = ("if(e.key==='F5'&&!(typeof isLogbook==='function'&&isLogbook()))"
+            " return;")
+    # before the box's own keys, and before it stops what is left
+    assert box.index(lets) < box.index(
+        "if(pptTextKey(e)){e.preventDefault();e.stopPropagation();return;}"
+    ) < box.index("if(!txOwnA(el)) e.stopPropagation();")
+    keys = assets.load("js/deck/55-sections-and-strip.js")
+    typing = keys[keys.index("    if(e.target.isContentEditable){"):]
+    typing = typing[:typing.index("\n    }\n")]
+    # the deck: the words first, and no early return on the way to F5
+    f5 = ("else if(e.key==='F5'&&(mode==='edit'||mode==='create'))\n"
+          "        flushTextEdits();")
+    assert f5 in typing
+    assert typing.index(f5) < typing.index(
+        "else {if(pptTextKey(e)) e.preventDefault();return;}")
+    assert "if(pl){e.preventDefault();pl.click();}" in keys[keys.index(
+        typing):]
+
+
 # ------------------------------------------------ going back to a deck
 
 _CHOOSE = """

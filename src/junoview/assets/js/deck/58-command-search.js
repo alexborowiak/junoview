@@ -464,6 +464,18 @@
     }
     return '';
   }
+  /* A control this kind of file has none of: a logbook's paragraph styles
+     in a presentation, a slide's layouts in a logbook. The ribbon puts its
+     group away (57g kindHides), and it is no command here either, live or
+     greyed: "indent" in a presentation listed the logbook's Code block,
+     whose tooltip says Tab indents, above Indent, and Enter pressed it. */
+  function cmdOtherKind(b,g){
+    if(typeof kindHides!=='function') return false;
+    if(g&&kindHides(g)) return true;
+    for(var a=b;a&&a!==document.body&&a.id!=='edit-tools';a=a.parentNode)
+      if(kindHides(a)) return true;
+    return false;
+  }
   function cmdIndex(){
     var out=[],seen=[],needs=[];
     function add(b,where,tab,g){
@@ -487,6 +499,7 @@
          ||c.contains('cellpartbtn')) return;
       if(!(b.id||c.contains('fx-tile')||c.contains('dc-mi'))) return;
       var g=cmdGroupOf(b);
+      if(cmdOtherKind(b,g)) return;
       var tab=g&&g.getAttribute('data-tab');
       var tb=tab&&$('#rbn-tab-'+tab);
       var where=(tb?tb.textContent.replace(/\s+/g,' ').trim():'Ribbon')

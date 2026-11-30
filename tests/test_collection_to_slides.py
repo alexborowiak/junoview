@@ -789,6 +789,30 @@ def test_open_as_slides_shows_the_parked_editor():
             "deckIsolate(true,true);")
 
 
+def test_what_is_in_front_is_not_a_change_to_the_parked_editor():
+    """<html> wears deck-on while the editor is up and col-canvas-on while
+    a canvas is. Counted in what the parked editor is compared by, they
+    made every way back from a collection a redraw: the editor is always
+    up when it is parked and always down when it is asked for again."""
+    out = _run_plain(
+        "var deckGen=3,deckViewGen=28,filmGen=2,cur=2,deckZoom=0,"
+        "window={innerWidth:1366,innerHeight:657,devicePixelRatio:1},"
+        "document={documentElement:{className:''},"
+        "body:{className:'files-top th-ink deck-open'}};\n"
+        + lift_fn(assets.load(PART), "cpsParkSig") + "\n"
+        "function at(c){document.documentElement.className=c;"
+        "return cpsParkSig();}\n"
+        "var up=at('deck-on');\n"
+        "console.log(JSON.stringify([up===at(''),up===at('col-canvas-on'),"
+        "up===at('deck-on big-type'),"
+        # ...and the rest still counts: the slide, the window, the theme
+        "(cur=3,up===at('deck-on')),"
+        "(cur=2,window.innerWidth=1280,up===at('deck-on')),"
+        "(window.innerWidth=1366,document.body.className='light',"
+        "up===at('deck-on'))]));")
+    assert out == [True, True, False, False, False, False]
+
+
 def test_make_is_got_ready_while_the_dialog_is_open():
     """The reviewer's 586-793 ms first Make: the measuring, the editor's
     tools and its layout are done in the dialog's idle time, and Create

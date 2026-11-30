@@ -4308,6 +4308,12 @@
        saving nothing. Flush first, then let the save branch below run. */
     if(e.target.isContentEditable){
       if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='S')) flushTextEdits();
+      /* F5 with the caret in some words (their box lets the key through,
+         20): the words are kept and the talk starts, as below. The early
+         return would leave the key to the browser, which refreshes the
+         page. */
+      else if(e.key==='F5'&&(mode==='edit'||mode==='create'))
+        flushTextEdits();
       /* Ctrl+F with the caret in some words. The early return below would
          leave it to the browser, whose own find sees one slide; in a
          logbook, where the caret is in the words nearly all the time,
@@ -4486,6 +4492,9 @@
          letter (typeIntoSelected): nothing is prevented, the key goes on
          to the box, and the plain keys below never see it */
       else if(typeIntoSelected(e)){}
+      /* ...and in a logbook, one typed with the keys nowhere is the next
+         letter of the words (57o lbTypeBack), not one of the plain keys */
+      else if(typeof lbTypeBack==='function'&&lbTypeBack(e)){}
       /* This must come first. The plain branch below matches 'D' as well as
          'd', and e.key is 'D' whenever Shift is down, so Ctrl+Shift+D would
          otherwise fire as a silent alias for plain Duplicate. Putting the

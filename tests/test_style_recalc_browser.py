@@ -115,7 +115,8 @@ def test_state_classes_in_a_real_browser(page):
     pad = _q(pg, "getComputedStyle(document.getElementById('deck-stage'))"
                  ".paddingRight")
     pg.mouse.up()
-    assert pad == f"{w + 22}px"
+    # (the pane's width, and the room the side tabs keep beside it)
+    assert pad == f"{w + 40}px"
     pg.evaluate("document.getElementById('objects-btn').click()")
 
     # the strip's divider: the live width is the column's own, and on

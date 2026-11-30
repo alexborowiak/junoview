@@ -106,6 +106,23 @@
     });
   }
   /* ---- Takes ------------------------------------------------------------ */
+  /* A take's clock begins when its recorder does. The first recorder a
+     page makes takes up to a second to begin (its encoder is made then),
+     and its `start` says when. Begun at start(), the clock put that
+     slide's clicks a second after the words they were pressed at, and
+     its voice ended that much before its take did. `t` is what holds the
+     clock: t0, and where it has them a pause's start and the clicks so
+     far, all on the old clock. */
+  function narrClockFrom(mr,t){
+    mr.onstart=function(){
+      var late=performance.now()-t.t0;
+      if(!(late>0)) return;
+      t.t0+=late;
+      if(t.pauseAt) t.pauseAt+=late;
+      (t.clk||[]).forEach(function(c){
+        c[0]=Math.max(0,Math.round((c[0]-late/1000)*10)/10);});
+    };
+  }
   function narrTakeStart(R,slide){
     if(!R||!slide) return;
     var mr;
@@ -121,6 +138,7 @@
       mr.onerror=function(){res();};
     });
     R.cur=t;
+    narrClockFrom(mr,t);
     try{mr.start();}catch(e){R.cur=null;return;}
     if(R.paused){try{mr.pause();}catch(e){}t.pauseAt=t.t0;}
     R.slideNo=pres.slides.indexOf(slide)+1;
@@ -449,6 +467,7 @@
       var R=narrOne={s:s,stream:stream,mr:mr,chunks:[],t0:performance.now(),
         base:narrBase(mt)};
       mr.ondataavailable=function(e){if(e.data&&e.data.size) R.chunks.push(e.data);};
+      narrClockFrom(mr,R);
       mr.start();
       narrPaneSync(true);
       narrOne.tick=setInterval(function(){narrPaneSync(true);},500);

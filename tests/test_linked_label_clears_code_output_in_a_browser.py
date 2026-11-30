@@ -173,11 +173,13 @@ def test_a_new_clones_label_never_covers_the_codes_output(app):
         "[data-idx=\"0\"] .an-code-out'),r=o.getBoundingClientRect(),"
         "h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);"
         "return !!h&&o.contains(h);})()")
-    # the first one, chosen from the label's list: its label is under
-    # its own output, and close
+    # the first one, chosen from the label's list (Linked copies > Copies):
+    # its label is under its own output, and close
     pg.click(".annot-layer .an-cmpchip")
     pg.wait_for_timeout(300)
-    pg.evaluate("document.querySelector('#cmp-inst-menu .vw-opt:not(.here)')"
+    pg.click(".linkpane-tab[data-linktab=copies]")
+    pg.wait_for_timeout(300)
+    pg.evaluate("document.querySelector('#linkpane-body .lp-copy:not(.on)')"
                 ".click()")
     pg.wait_for_timeout(400)
     i, r = _check_under(pg)

@@ -56,3 +56,50 @@ def test_running_shows_where_it_lives(out):
     assert "b.classList.add('cmd-found');" in run
     assert "e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='q'" in out
     assert "    cmdSearchBoot();" in out
+
+
+def test_a_control_of_another_kind_of_file_is_no_command():
+    """"indent" in a presentation listed the logbook's Code block (its
+    tooltip says Tab indents) above Indent, and Enter pressed it. What the
+    ribbon puts away for this kind of file is not listed, live or greyed."""
+    import json
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    import pytest
+
+    from helpers_js import js_engine, lift_fn
+
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    js = assets.load("js/deck/58-command-search.js")
+    body = (
+        "var document={body:{}};function kindHides(n){return !!n.off;}\n"
+        + lift_fn(js, "cmdOtherKind") + "\n"
+        "var tools={id:'edit-tools',parentNode:document.body},"
+        "grp={parentNode:tools},row={parentNode:grp},b={parentNode:row},"
+        "out=[cmdOtherKind(b,grp)];\n"
+        # its group is put away, or the control alone (a group of mixed use)
+        "grp.off=1;out.push(cmdOtherKind(b,null),cmdOtherKind(b,grp));"
+        "grp.off=0;b.off=1;out.push(cmdOtherKind(b,grp));b.off=0;\n"
+        # the bar itself is never asked
+        "tools.off=1;out.push(cmdOtherKind(b,grp));\n"
+        # a row moved to the shelf answers by the group it belongs to
+        "var shelf={parentNode:document.body},s={parentNode:shelf};"
+        "out.push(cmdOtherKind(s,{off:1}),cmdOtherKind(s,{}));\n"
+        "console.log(JSON.stringify(out));")
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "run.js"
+        p.write_text(body, encoding="utf-8")
+        r = subprocess.run(cmd + [str(p)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=60)
+    assert r.returncode == 0, r.stderr[:2000]
+    assert json.loads(r.stdout.strip().splitlines()[-1]) == [
+        False, True, True, True, False, True, False]
+    # asked of every ribbon control before it is listed
+    idx = js.split("  function cmdIndex(){")[1].split("\n  }\n")[0]
+    assert idx.index("var g=cmdGroupOf(b);") < idx.index(
+        "if(cmdOtherKind(b,g)) return;") < idx.index("if(!cmdLive(b)){")

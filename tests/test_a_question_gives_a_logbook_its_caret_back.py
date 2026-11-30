@@ -1,4 +1,4 @@
-"""A question gives a logbook its caret back.
+"""A question gives a logbook its caret back, and so does a letter.
 
 A question asked while words are being typed (the name of a checkpoint)
 takes the keys. Answered or cancelled, it gives them back to the running
@@ -7,17 +7,27 @@ were left nowhere, and the letters typed next were the editor's own keys
 (R rulers, G grid, H guides). A question asked from a panel that is over
 the page leaves the keys with the panel.
 
-Driven in a real browser (JUNOVIEW_BROWSER_TESTS=1).
+A letter typed while the keys are nowhere for any other reason (Esc, a
+logbook just made) is typed in the words too, where the caret last was or
+on the first line.
+
+The decisions are run as functions; the rest is driven in a real browser
+(JUNOVIEW_BROWSER_TESTS=1).
 """
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
+import tempfile
 import time
+from pathlib import Path
 
 import pytest
 
 import test_logbook_word_features_in_a_browser as _word
+from helpers_js import js_engine, lift_fn, lift_var
 from junoview import assets
 from test_logbook_word_features_in_a_browser import _caret_at, _new_logbook
 
@@ -121,4 +131,148 @@ def test_a_question_gives_a_logbook_its_caret_back(page):
     time.sleep(0.5)
     assert pg.evaluate("!!document.getElementById('deck-history')")
     assert not pg.evaluate(IN_TEXT)
+    assert not errors, errors
+
+
+# the editor around the three functions, as they read it: st is the state
+# a case sets, put() what lbCaretPut was asked for
+_AROUND = """
+var st,puts,tx={isContentEditable:true},stage={contains:function(n){
+  return n===stage||n===inStage;}},inStage={},field={closest:function(){
+  return null;}},body={};
+var document={body:body,querySelector:function(){return st.dialog||null;}};
+Object.defineProperty(document,'activeElement',{get:function(){
+  return st.active;}});
+var mode,tool,cur=0,pres,selAnnot,overlayNow,lbLastCaret;
+function isLogbook(){return st.logbook;}
+function selIdxs(){return st.sel||[];}
+function askOver(){return st.panel||null;}
+function lbTx(){return st.dead?{__lbDead:1}:tx;}
+function lbLiveKey(){return 'k1';}
+function lbCaretPut(c){puts.push(c);if(!st.deaf) st.active=tx;return true;}
+function set(o){
+  st={logbook:true,active:body};puts=[];
+  mode='edit';tool='select';selAnnot=null;overlayNow=null;
+  pres={slides:[{annots:[{k:'text',flow:1},{k:'image'}]}]};
+  lbLastCaret={pres:pres,key:'k1',i:2,c:{a:2,ao:5,b:2,bo:5}};
+  for(var k in o) st[k]=o[k];
+}
+function key(k,o){var e={key:k,target:body};for(var n in (o||{})) e[n]=o[n];
+  return e;}
+"""
+
+
+def _decide(body: str):
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    js = assets.load("js/deck/57o-logbook-inline.js")
+    code = (_AROUND + lift_var(js, "LB_KEY_HOLDERS") + "\n"
+            + "\n".join(lift_fn(js, n) for n in (
+                "lbKeysNowhere", "lbCaretBack", "lbTypeBack")) + "\n" + body)
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "run.js"
+        p.write_text(code, encoding="utf-8")
+        r = subprocess.run(cmd + [str(p)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=60)
+    assert r.returncode == 0, r.stderr[:2000]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_a_letter_with_the_keys_nowhere_is_the_words_next_letter():
+    """After Esc in a logbook the next letters were the editor's own keys:
+    L locked the guides, R switched the rulers. And a logbook whose
+    question was answered at once had no caret at all."""
+    got = _decide("""
+var out=[];
+// where the caret last was, and the words have the keys
+set();out.push([lbTypeBack(key('r')),puts[0]]);
+// no caret kept (a logbook just made): the first line
+set();lbLastCaret=null;out.push([lbTypeBack(key('L')),puts[0]]);
+// another file's caret is not this one's
+set();lbLastCaret.pres={};out.push(puts.length+':'+lbTypeBack(key('g')));
+// typed at the page itself, as after a click on its margin
+set({active:stage});out.push(lbTypeBack(key('h',{target:{closest:function(q){
+  return q==='#deck-stage'?stage:null;}}})));
+console.log(JSON.stringify(out));
+""")
+    assert got == [[True, {"a": 2, "ao": 5, "b": 2, "bo": 5}],
+                   [True, {"a": 0, "ao": 0, "b": 0, "bo": 0}], "0:true", True]
+
+
+def test_the_keys_stay_where_they_are_wanted():
+    """A picture selected, a dialog, a panel over the page, a field, a
+    chord, another tool, a presentation: none of these is the keys being
+    nowhere, and the letter is whatever it was."""
+    got = _decide("""
+var out=[];
+function no(o,k,e,then){set(o);if(then) then();
+  out.push(lbTypeBack(key(k||'r',e))+':'+puts.length);}
+no({logbook:false});
+no({},'r',null,function(){mode='view';});
+no({},'r',null,function(){selAnnot=1;});          // a picture is selected
+no({sel:[0,1]},'r',null,function(){selAnnot=0;});  // several objects
+no({active:field});                                // a field has the keys
+no({dialog:{}});no({panel:{}});
+no({},'r',null,function(){overlayNow={};});
+no({},'r',{ctrlKey:true});no({},'Enter');no({},'F5');
+no({},'r',null,function(){tool='draw';});
+no({},'r',{target:{closest:function(){return null;}}});   // typed elsewhere
+// a button on the page has the keys: Space presses it
+no({active:inStage},' ',{target:{closest:function(q){
+  return q==='#deck-stage'?stage:q.indexOf('button')===0?{}:null;}}});
+no({dead:true});
+// the words could not take the keys: said so, and the key stays a key
+set({deaf:true});out.push(lbTypeBack(key('r'))+':'+puts.length);
+// the running text selected as a box is still the words
+set();selAnnot=0;out.push(lbTypeBack(key('r'))+':'+puts.length);
+// ...and a question's way back asks the same, with a caret kept only
+set({active:field});lbCaretBack();out.push('back:'+puts.length);
+set();lbCaretBack();out.push('back:'+puts.length);
+set();lbLastCaret=null;lbCaretBack();out.push('back:'+puts.length);
+console.log(JSON.stringify(out));
+""")
+    assert got == ["false:0"] * 15 + ["false:1", "true:1", "back:0",
+                                      "back:1", "back:0"]
+    # asked after a selected box's own turn, and before the plain keys
+    keys = assets.load("js/deck/55-sections-and-strip.js")
+    assert keys.index("else if(typeIntoSelected(e)){}") < keys.index(
+        "else if(typeof lbTypeBack==='function'&&lbTypeBack(e)){}"
+    ) < keys.index(
+        "else if(!e.ctrlKey&&!e.metaKey&&(e.key==='r'||e.key==='R')){")
+
+
+@browser
+def test_letters_after_escape_go_on_in_the_words(page):
+    pg, _ctx, errors = page
+    _new_logbook(pg)
+    pg.keyboard.type("Methods", delay=0)
+    pg.keyboard.press("Enter")
+    pg.keyboard.type("We sailed in May.", delay=0)
+    time.sleep(0.5)
+    before = pg.evaluate(TOGGLES)
+    zoom = pg.evaluate("document.getElementById('zoom-val').textContent")
+    pg.keyboard.press("Escape")
+    time.sleep(0.4)
+    assert not pg.evaluate(IN_TEXT)
+    # r, g, h, l, b and the zoom's own keys: letters of the next sentence
+    pg.keyboard.type(" Rough going, hull +0- b.", delay=0)
+    time.sleep(0.5)
+    assert pg.evaluate(IN_TEXT)
+    assert pg.evaluate(TEXT).rstrip().endswith(
+        "We sailed in May. Rough going, hull +0- b.")
+    assert pg.evaluate(TOGGLES) == before, "no ruler, grid or guide switched"
+    assert pg.evaluate(
+        "document.getElementById('zoom-val').textContent") == zoom
+    # where the caret was, not at the end
+    _caret_at(pg, 0, 7)
+    time.sleep(0.3)
+    pg.keyboard.press("Escape")
+    time.sleep(0.3)
+    pg.keyboard.type(" used", delay=0)
+    time.sleep(0.4)
+    assert pg.evaluate(
+        "document.querySelector('.lb-body.lb-live .lb-tx p').textContent"
+    ) == "Methods used"
     assert not errors, errors

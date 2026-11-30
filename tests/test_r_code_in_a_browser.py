@@ -59,13 +59,15 @@ def _box(y, text):
 @pytest.fixture
 def deck(browser, tmp_path):
     """Three R boxes on one slide, top to bottom: the console, the shared
-    variable it sets read by the next, and a plot."""
+    variable it sets read by the next, and a plot. Each is clear of what
+    the one above prints: a box that has been run stands over the next
+    where they meet, and a click meant for the next would select it."""
     slides = [{"layout": "blank", "sid": "s0", "annots": [
         _box(6, "x <- c(3, 4)\nsum(x)\nmessage(\"note\")\ninvisible(5)\n"
                 "as.integer(\"a\")\nprint(\"hi\")\nstop(\"boom\")\n"
                 "print(\"never\")"),
-        _box(40, "f <- function(n) n * 2\nf(sum(x))"),
-        _box(64, "plot(1:10)")]}]
+        _box(52, "f <- function(n) n * 2\nf(sum(x))"),
+        _box(74, "plot(1:10)")]}]
     (tmp_path / _PROJECT_FILE).write_text(json.dumps(
         {"presentations": as_presentations([{"name": "talk",
                                              "slides": slides}]),

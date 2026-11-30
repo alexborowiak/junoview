@@ -99,8 +99,11 @@ def test_walkthrough_is_on_the_code_tab_at_the_owners_size(browser, tmp_path,
         assert not pg.evaluate(FOLDED, ".rbn-cb-run")
         assert pg.evaluate("document.querySelector('.rbn-cb-run>.rbn-lab')"
                            ".textContent") == "Run"
+        # (a row whose last group ends a part of a pixel past the bar
+        # counts as a whole pixel wider, and is one that fits: the fitter's
+        # own rule, ribbonFitDecide)
         assert pg.evaluate("""()=>{const r=document.getElementById(
-          'edit-tools');return r.scrollWidth<=r.clientWidth;}""")
+          'edit-tools');return r.scrollWidth<=r.clientWidth+1;}""")
         pg.screenshot(path=str(tmp_path / f"code-{width}.png"))
         pg.evaluate("document.getElementById('cb-walk').click()")
         pg.wait_for_timeout(400)

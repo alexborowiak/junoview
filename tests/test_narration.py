@@ -121,6 +121,7 @@ def test_takes_are_split_by_slide_and_short_ones_are_not_takes():
         "me.ondataavailable({data:new Blob(['x'])});me.onstop();},0);};\n"
         "var NARR_MIN=1.5;var revealCount=0,mode='view',cur=0;\n"
         + lift_fn(js, "narrBase") + "\n"
+        + lift_fn(js, "narrClockFrom") + "\n"
         + lift_fn(js, "narrTakeStart") + "\n"
         + lift_fn(js, "narrTakeEnd") + "\n"
         + lift_fn(js, "narrClickRec") + "\n"
@@ -150,6 +151,53 @@ def test_takes_are_split_by_slide_and_short_ones_are_not_takes():
     # every click, back ones too; a repeat of the same count is not one
     assert takes["C"] == [2.0, "audio/webm", "data:audio/webm;base64",
                           [[1.2, 1], [1.5, 0], [1.9, 1]], 0]
+
+
+def test_a_takes_clock_begins_when_its_recorder_does():
+    """The first recorder a page makes begins up to a second after it is
+    asked to (its encoder is made then). With the clock begun at the
+    asking, that slide's clicks played a second after the words they were
+    pressed at, and its voice ended that much before its take did."""
+    js = assets.deck_js()
+    src = (
+        "var T=0;var performance={now:function(){return T;}};\n"
+        "function toast(){}\n"
+        "function readAsDataURL(b){return Promise.resolve('data:x');}\n"
+        "function MediaRecorder(){this.state='inactive';}\n"
+        "MediaRecorder.prototype.start=function(){this.state='recording';};\n"
+        "MediaRecorder.prototype.pause=function(){};\n"
+        "MediaRecorder.prototype.stop=function(){var me=this;"
+        "this.state='inactive';setTimeout(function(){"
+        "me.ondataavailable({data:new Blob(['x'])});me.onstop();},0);};\n"
+        "var NARR_MIN=1.5;var revealCount=0,mode='view',cur=0;\n"
+        + lift_fn(js, "narrClockFrom") + "\n"
+        + lift_fn(js, "narrTakeStart") + "\n"
+        + lift_fn(js, "narrTakeEnd") + "\n"
+        + lift_fn(js, "narrClickRec") + "\n"
+        "var A={n:'A'},B={n:'B'};var pres={slides:[A,B]};\n"
+        "var R={stream:{},mime:'',base:'audio/webm',takes:new Map(),"
+        "cur:null,paused:false,pending:[],seq:0,slideNo:0};var narrRec=R;\n"
+        # asked for at 0; a click 0.6 s on, before the recorder has begun
+        "narrTakeStart(R,A);var mr=R.cur.mr;"
+        "T=600;revealCount=1;narrClickRec();\n"
+        # it begins a second after the asking: the clock is the recorder's,
+        # and the click from before it is at the voice's first moment
+        "T=1000;mr.onstart();\n"
+        "T=2900;revealCount=2;narrClickRec();T=5000;narrTakeEnd(R);\n"
+        # a take begun while paused keeps its pause on the recorder's clock
+        "R.paused=true;cur=1;revealCount=0;narrTakeStart(R,B);var t=R.cur;"
+        "T=5400;t.mr.onstart();var held=[t.t0,t.pauseAt];\n"
+        # a recorder that says it began at once changes nothing
+        "t.mr.onstart();held.push(t.t0);\n"
+        "Promise.all(R.pending).then(function(){var v=R.takes.get(A);\n"
+        "  console.log(JSON.stringify([v.dur,v.clk,held]));});\n")
+    dur, clk, held = _run(src)
+    assert dur == 4.0                    # as long as its voice, not 5.0
+    assert clk == [[0, 1], [1.9, 2]]     # on the voice's clock
+    assert held == [5400, 5400, 5400]
+    # ...and the one slide recorded from the Notes pane the same
+    one = lift_fn(js, "narrOneStart")
+    assert one.index("narrClockFrom(mr,R);") < one.index("mr.start();")
 
 
 def test_a_saved_deck_carries_the_narration_bytes():

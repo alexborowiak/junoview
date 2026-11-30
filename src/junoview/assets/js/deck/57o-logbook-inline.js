@@ -300,26 +300,58 @@
     lbLastCaret={key:tx._lbKey,i:paraEls(tx).indexOf(p),pres:pres,t:Date.now(),
       c:lbCaretGet()};
   }
-  /* A question takes the keys from the words being typed (60 askText).
-     Answered or cancelled, it gives them back when they would be nowhere:
-     nothing selected, nothing else open, the focus on nothing. The caret
-     is put where it last was, so the next key is a letter and not one of
-     the editor's own (R rulers, G grid, H guides). */
-  function lbCaretBack(){
-    if(!isLogbook()||mode!=='edit') return;
+  /* Would the keys be nowhere? Nothing but the running text selected,
+     nothing else open, and the focus on nothing (or, for a key typed, on
+     the page it was typed at). */
+  function lbKeysNowhere(typed){
+    if(!isLogbook()||mode!=='edit') return false;
     /* (the running text is itself the box selected while it is typed in:
        anything else selected is what the keys are for) */
     var sl=pres.slides[cur],
       on=typeof selAnnot==='number'?((sl&&sl.annots)||[])[selAnnot]:null;
-    if(selIdxs().length>1||(selAnnot!==null&&!(on&&on.flow))) return;
-    /* (the question's own field still has the focus as it closes) */
+    if(selIdxs().length>1||(selAnnot!==null&&!(on&&on.flow))) return false;
+    /* (the question's own field still has the focus as it closes; a key
+       typed on the page has the page's) */
     var ae=document.activeElement;
-    if(ae&&ae!==document.body&&!(ae.closest&&ae.closest('#ask-dlg'))) return;
-    if(overlayNow||(typeof askOver==='function'&&askOver())) return;
-    if(document.querySelector('.aa-dlg:not([hidden])')) return;
-    var lc=lbLastCaret,tx=lbTx();
-    if(!tx||tx.__lbDead||!lc||lc.pres!==pres||lc.key!==lbLiveKey()) return;
+    if(ae&&ae!==document.body&&!(ae.closest&&ae.closest('#ask-dlg'))
+       &&!(typed&&stage&&stage.contains(ae))) return false;
+    if(overlayNow||(typeof askOver==='function'&&askOver())) return false;
+    if(document.querySelector('.aa-dlg:not([hidden])')) return false;
+    var tx=lbTx();
+    return !!tx&&!tx.__lbDead;
+  }
+  /* A question takes the keys from the words being typed (60 askText).
+     Answered or cancelled, it gives them back when they would be nowhere.
+     The caret is put where it last was, so the next key is a letter and
+     not one of the editor's own (R rulers, G grid, H guides). */
+  function lbCaretBack(){
+    var lc=lbLastCaret;
+    if(!lbKeysNowhere()||!lc||lc.pres!==pres||lc.key!==lbLiveKey()) return;
     lbCaretPut(lc.c||{a:lc.i,ao:0,b:lc.i,bo:0});
+  }
+  /* A character typed with the keys nowhere (after Esc, a pane shut, a
+     click on the bars) is typed in the words: where the caret last was,
+     or on the first line of a logbook nothing has been typed in yet. In a
+     logbook nobody means the letter as R for the rulers. Returns whether
+     the words took the keys; the caller must not preventDefault, and the
+     key goes on to them as their next letter (as typeIntoSelected's does
+     to a box, 55). */
+  var LB_KEY_HOLDERS='button,a[href],summary,[role="button"],[role="tab"],'
+    +'[role="checkbox"],[role="menuitem"]';
+  function lbTypeBack(e){
+    if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing) return false;
+    if(!e.key||e.key.length!==1||tool!=='select') return false;
+    var t=e.target;
+    if(t!==document.body){
+      if(!(t.closest&&t.closest('#deck-stage'))) return false;
+      /* (a button on the page has the keys: Space presses it) */
+      if(t.closest(LB_KEY_HOLDERS)) return false;
+    }
+    if(!lbKeysNowhere(true)) return false;
+    var lc=lbLastCaret,kept=lc&&lc.pres===pres&&lc.key===lbLiveKey();
+    lbCaretPut(kept?(lc.c||{a:lc.i,ao:0,b:lc.i,bo:0}):{a:0,ao:0,b:0,bo:0});
+    var tx=lbTx();
+    return !!tx&&document.activeElement===tx&&tx.isContentEditable;
   }
   /* New objects on a logbook's page (lbAfterEdit): a picture, figure or
      chart put in while the caret was in the running text goes in line,

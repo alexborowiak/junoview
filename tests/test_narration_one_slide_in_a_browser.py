@@ -42,14 +42,16 @@ def test_record_this_slide_and_keep_it(open_deck):
     assert "No narration" in pg.evaluate(
         "document.getElementById('np-narr').textContent")
     narr_button(pg, "Record this slide")
-    pg.wait_for_timeout(2600)
+    pg.wait_for_timeout(3600)
     assert "Recording" in pg.evaluate(
         "document.getElementById('np-narr').textContent")
     narr_button(pg, "Stop and keep")
     pg.wait_for_function("document.getElementById('np-narr').textContent"
                          ".indexOf('Narration')>=0", timeout=8000)
     s = pg.evaluate(SLIDES)
-    assert s[0].get("narr") and s[0]["narr"]["dur"] >= 2
+    # as long as its voice: the 3.6 s, less the time the recorder took to
+    # begin (up to a second for the first one a page makes)
+    assert s[0].get("narr") and 2 <= s[0]["narr"]["dur"] <= 3.9
     assert "narr" not in s[1]
     # and again: the take is replaced, not added
     narr_button(pg, "Record again")
