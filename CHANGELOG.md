@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Junoview Desktop draws its pages
+
+- The Windows installer put the program in place with none of its
+  stylesheets, scripts or page templates: Junoview Desktop started, gave
+  its address, and could not draw a page. The installer holds them now,
+  each as it is in the source, and its build stops if the app it has made
+  is missing one. Anyone who installed it before needs the new
+  JunoviewSetup.exe; it replaces the old copy.
+
 ### Keys, Search and a talk's recording
 
 - F5 pressed while typing in a text box starts the show, with the words

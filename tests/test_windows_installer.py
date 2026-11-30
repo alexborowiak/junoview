@@ -49,6 +49,64 @@ def test_the_build_puts_the_installer_where_the_link_points():
     assert (WIN / "junoview.ico").stat().st_size > 1000
 
 
+def _build():
+    """windows/build.py as a module (it needs PyInstaller only to build)"""
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location("jv_windows_build",
+                                                  WIN / "build.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    path = list(sys.path)
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path[:] = path          # it puts src/ on its own path
+    return mod
+
+
+def test_the_build_stops_on_an_app_without_the_packages_files(tmp_path):
+    """The first installer went out with the program and none of its
+    stylesheets, scripts or templates. --collect-data skips, with a
+    warning, a package the build's own Python cannot import, and a build
+    does not start what it builds: the app started and drew no page."""
+    import shutil
+
+    import pytest
+
+    text = (WIN / "build.py").read_text(encoding="utf-8")
+    # the package where --collect-data can find it, and the app checked
+    # before it is zipped into the setup program
+    assert "sys.path.insert(0, str(SRC))" in text
+    assert text.index("check_app(app)") < text.index(
+        'zipfile.ZipFile(WORK / "app.zip"')
+    build = _build()
+    data = build.package_data()
+    for need in ("assets/css/core.css", "assets/html/page.html",
+                 "assets/js/app.js", "assets/js/deck/00-page.js"):
+        assert need in data, need
+    assert not [n for n in data if n.endswith(".py") or "__pycache__" in n]
+    # an app with none of them, as that one was
+    app = tmp_path / "Junoview"
+    (app / "_internal").mkdir(parents=True)
+    with pytest.raises(SystemExit) as stop:
+        build.check_app(app)
+    assert f"without {len(data)} of the package's files" in str(stop.value)
+    # all of them, each as it is in src/: built
+    shutil.copytree(ROOT / "src" / "junoview",
+                    app / "_internal" / "junoview",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.py"))
+    build.check_app(app)
+    # ...and one that is not
+    one = app / "_internal" / "junoview" / "assets" / "css" / "core.css"
+    one.write_bytes(one.read_bytes() + b" ")
+    with pytest.raises(SystemExit) as stop:
+        build.check_app(app)
+    assert "without 1 of" in str(stop.value)
+    assert "assets/css/core.css" in str(stop.value)
+
+
 def test_installed_it_always_starts_the_app():
     desk = (WIN / "junoview_desktop.py").read_text(encoding="utf-8")
     assert 'main(["--app", *argv])' in desk
