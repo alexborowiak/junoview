@@ -162,6 +162,74 @@ def test_abbreviations_are_spelled_out_once_before_they_are_used():
         {"ab": "SST", "full": "sea surface temperature"}]
 
 
+FIGS = [{"kind": "figure", "n": 1, "w": "Figure 1", "words": "Sea ice",
+         "key": "f1", "go": {"cap": "f1"}},
+        {"kind": "figure", "n": 2, "w": "Figure 2", "key": "f2"},
+        {"kind": "figure", "n": 3, "w": "Figure 3", "key": "f3"},
+        {"kind": "table", "n": 1, "w": "Table 1", "key": "t1"}]
+
+
+def _figs(paras, things=FIGS, **opt):
+    ps = [p if isinstance(p, dict) else {"t": p} for p in paras]
+    opt["things"] = things
+    got = _run(f"lbProofRun({json.dumps(ps)},{json.dumps(opt)})")
+    return [(f["k"], f["i"], f["w"], f["say"]) for f in got
+            if f["k"] in ("figs", "todo")]
+
+
+def test_each_figure_is_mentioned_in_the_order_of_its_number():
+    got = _figs(["Fig. 2 shows the ice, and Figures 1 and 3 the sea.",
+                 "As Figure 7 shows, unlike Smith's Figure 9, Fig. 4 of "
+                 "Jones and (Lee 2019, Fig. 8). Table 2.1 is a chapter's."])
+    assert got == [
+        ("figs", -1, "Table 1", "The text never mentions it"),
+        ("figs", 0, "Fig. 2", "Mentioned before Figure 1"),
+        ("figs", 1, "Figure 7", "There is no Figure 7; the last is Figure 3")]
+    # a figure that is never mentioned says what it shows, and where it is
+    never = _run("lbProofRun([{t:'Nothing here.'}],"
+                 + json.dumps({"things": FIGS[:1]}) + ")")
+    assert [(f["w"], f["go"]) for f in never] == [
+        ("Figure 1: Sea ice", {"cap": "f1"})]
+    # a range mentions each one in it, and mentions all at once are in order
+    assert _figs(["Figures 1-3 are maps. See Table 1."]) == []
+    assert _figs(["Figures 3, 1 and 2 are maps, as Table 1 shows."]) == []
+    # with no numbered figures, the numbers typed are the writer's own
+    assert _figs(["Figure 4 shows it, and Table 9 too."], things=[]) == []
+
+
+def test_a_reference_counts_as_a_mention_and_one_to_nothing_is_left():
+    refs = [{"a": 4, "b": 5, "w": "Figure 1", "to": [0], "miss": []},
+            {"a": 10, "b": 11, "w": "[missing fig:gone]", "to": [],
+             "miss": ["A reference to nothing: nothing is labelled fig:gone"]}]
+    blank = chr(0xFFFC)
+    text = ("See " + blank + " and " + blank
+            + " here. Figures 2 and 3 and Table 1 too.")
+    got = _figs([{"t": text, "refs": refs}])
+    assert got == [("todo", 0, "[missing fig:gone]",
+                    "A reference to nothing: nothing is labelled fig:gone")]
+    assert _figs([{"t": text, "refs": refs}], off={"todo": 1}) == []
+
+
+def test_headings_go_down_one_level_and_have_words_under_them():
+    paras = [{"t": "Introduction", "st": "h1"}, {"t": ""},
+             {"t": "Methods", "st": "h1"}, "Words.",
+             {"t": "Detail", "st": "h3"}, "More.",
+             {"t": "Results", "st": "h2"}, {"t": "", "obj": 1},
+             {"t": "Discussion", "st": "h2"},
+             {"t": "End", "st": "h1"}]
+    ps = [p if isinstance(p, dict) else {"t": p} for p in paras]
+    got = _run(f"lbProofRun({json.dumps(ps)},{{}})")
+    assert [(f["k"], f["w"], f["say"]) for f in got] == [
+        ("heads", "Introduction", "Nothing under it before the next heading"),
+        ("heads", "Detail", "Heading 3 straight under Heading 1"),
+        ("heads", "Discussion", "Nothing under it before the next heading")]
+    # a figure floating on a section's pages may be what is under a heading
+    for p in ps:
+        p["fl"] = 1
+    got = _run(f"lbProofRun({json.dumps(ps)},{{}})")
+    assert [f["say"] for f in got] == ["Heading 3 straight under Heading 1"]
+
+
 def test_what_is_not_prose_is_not_read():
     text = ("See $x^2  + y$ and `the the` at https://a.b/the,the and "
             "\\ref{fig:x} [@smith2020] here.")

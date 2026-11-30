@@ -10059,6 +10059,7 @@ body.light .deck-notesed,body.light .img-ov,body.light .vfull{
 .proof-sw-long{--pf:#e9b93c;}
 .proof-sw-wordy,.proof-sw-vague{--pf:#a06eff;}
 .proof-sw-passive{--pf:#3cbe78;}
+.proof-sw-figs,.proof-sw-heads{--pf:#2bb3c0;}
 .proof-card{background:var(--chrome-1);border:1px solid var(--chrome-line);
   border-radius:8px;padding:6px 8px 7px;display:flex;flex-direction:column;
   gap:5px;}
@@ -10151,6 +10152,8 @@ body.light .deck-notesed,body.light .img-ov,body.light .vfull{
 ::highlight(lb-proof-wordy){background-color:rgba(160,110,255,.3);}
 ::highlight(lb-proof-vague){background-color:rgba(160,110,255,.3);}
 ::highlight(lb-proof-passive){background-color:rgba(60,190,120,.28);}
+::highlight(lb-proof-figs){background-color:rgba(43,179,192,.3);}
+::highlight(lb-proof-heads){background-color:rgba(43,179,192,.3);}
 
 /* ---- Diagram: the kinds, the steps and the preview ----
    A small dialog, never a screen: four kinds across the top (each drawn

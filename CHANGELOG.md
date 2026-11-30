@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Proofread checks figures, tables and headings
+
+- A numbered figure or table the text never mentions is listed, and a
+  press on it goes to it on its page. So is the first mention of a figure
+  that comes before a lower-numbered one ("Figure 3" before any "Figure
+  2"), and a mention of a figure that is not there ("Figure 7" with six).
+  A mention can be typed ("Fig. 3", "Figures 2–4") or a reference
+  (`\ref`, `\cref`); one of another work ("Smith's Figure 2", "Fig. 3 of
+  Jones") is left alone.
+- A reference that leads nowhere is listed with what is left to finish.
+- A heading with nothing under it before the next heading of its level,
+  and a heading that skips a level (a Heading 3 straight under a Heading
+  1), are listed under Headings.
+- Export for review lists the same.
+
 ### Junoview Desktop draws its pages
 
 - The Windows installer put the program in place with none of its

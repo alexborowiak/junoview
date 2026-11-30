@@ -191,3 +191,80 @@ def test_a_finding_in_another_section_is_gone_to_and_typing_is_followed(page):
     pg.wait_for_function("""() => [...document.querySelectorAll(
       '#proofpane .proof-w')].some(e=>e.textContent==='is is')""",
                          timeout=6000)
+
+
+PIX = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
+FIG_TEXT = ("Figure 2 shows the sea, as \\ref{fig:sea} does, and Figure 5 "
+            "too. See \\ref{fig:gone} here.")
+CARDS = """(kind) => [...document.querySelectorAll(
+  '#proofpane .proof-kind[data-kind='+kind+'] .proof-card')]
+  .map(c=>c.querySelector('.proof-w').textContent+' | '
+    +c.querySelector('.proof-say').textContent)"""
+
+
+def test_each_figure_is_mentioned_in_order_and_a_reference_leads_somewhere(
+        page):
+    pg, _ctx, _errors = page
+    _new_logbook(pg)
+    pg.keyboard.type(FIG_TEXT, delay=0)
+    time.sleep(0.8)
+    # three numbered figures on the first page, the first labelled fig:sea
+    pg.evaluate("""(src)=>{const s=SemApp.deckPres().slides[0];
+      [['fa','Sea','fig:sea'],['fb','Land',''],['fc','Ice','']]
+        .forEach((f,k)=>{const y=55+k*14;
+          const a={k:'image',x:10,y:y,w:10,h:8,src:src,cap:f[0]};
+          if(f[2]) a.lbl=f[2];
+          s.annots.push(a,{k:'text',x:22,y:y+2,w:30,h:5,capOf:f[0],
+            text:'Figure {fig}. '+f[1]});});
+      SemApp.refRedraw();}""", PIX)
+    time.sleep(1.0)
+    pg.evaluate("document.getElementById('lb-proof').click()")
+    pg.wait_for_function("document.querySelectorAll("
+                         "'#proofpane .proof-kind').length>0", timeout=5000)
+    assert pg.evaluate(CARDS, "figs") == [
+        "Figure 3: Ice | The text never mentions it",
+        "Figure 2 | Mentioned before Figure 1",
+        "Figure 5 | There is no Figure 5; the last is Figure 3"]
+    assert [c.split(" | ")[1] for c in pg.evaluate(CARDS, "todo")] == [
+        "A reference to nothing: nothing is labelled fig:gone"]
+    # the words are tinted, the figure has no words to tint
+    assert "lb-proof-figs" in pg.evaluate(TINTS)
+    # a press on the figure's row selects it on its page
+    _press(pg, "figs", ".proof-go", 0)
+    time.sleep(0.8)
+    assert pg.evaluate("SemApp.deckState().slide") == 0
+    assert pg.evaluate("""() => {const s=SemApp.deckPres().slides[0];
+      return [...document.querySelectorAll('.an-item.sel')]
+        .map(e=>s.annots[+e.dataset.idx].cap)}""") == ["fc"]
+    # a reference to it typed in the words (its caption's id is a name):
+    # it is mentioned, last
+    _press(pg, "figs", ".proof-go", 1)
+    time.sleep(0.5)
+    pg.keyboard.press("Control+End")
+    pg.keyboard.type(" And \\ref{fc} last.", delay=0)
+    pg.wait_for_function("""() => ![...document.querySelectorAll(
+      '#proofpane .proof-kind[data-kind=figs] .proof-w')]
+      .some(e=>e.textContent.indexOf('Figure 3')===0)""", timeout=6000)
+
+
+def test_a_heading_with_nothing_under_it_and_a_level_skipped(page):
+    pg, _ctx, _errors = page
+    _new_logbook(pg)
+    for words, st in (("Methods", "h1"), ("Results", "h1"),
+                      ("Detail", "h3")):
+        pg.keyboard.type(words, delay=0)
+        pg.evaluate(f"document.querySelector('.lb-st[data-st={st}]').click()")
+        pg.keyboard.press("End")
+        pg.keyboard.press("Enter")
+    pg.keyboard.type("Words under it.", delay=0)
+    time.sleep(1.0)
+    pg.evaluate("document.getElementById('lb-proof').click()")
+    pg.wait_for_function("document.querySelectorAll("
+                         "'#proofpane .proof-kind').length>0", timeout=5000)
+    assert pg.evaluate(KINDS) == ["heads:2"]
+    assert pg.evaluate(CARDS, "heads") == [
+        "Methods | Nothing under it before the next heading",
+        "Detail | Heading 3 straight under Heading 1"]
+    _press(pg, "heads", ".proof-go", 0)
+    time.sleep(0.5)
+    assert pg.evaluate("String(getSelection())") == "Methods"

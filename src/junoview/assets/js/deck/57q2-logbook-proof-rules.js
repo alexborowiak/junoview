@@ -27,6 +27,10 @@
       'One term spelled, hyphenated, capitalised or shortened in two ways'],
     ['abbr','Abbreviations',
       'An abbreviation never spelled out, spelled out twice, or never used'],
+    ['figs','Figures and tables',
+      'A figure or table the text never mentions, mentions out of order, '
+      +'or mentions and does not have'],
+    ['heads','Headings','A heading with nothing under it, or a level skipped'],
     ['long','Long sentences','Sentences of more than 30 words'],
     ['wordy','Wordy phrases','A phrase that fewer words say as well'],
     ['vague','Vague words','Words that add weight without saying how much'],
@@ -764,6 +768,146 @@
     return out.sort(function(x,y){
       return x.ab.toLowerCase()<y.ab.toLowerCase()?-1:1;});
   }
+  /* ---- Proofread: figures and tables ----
+     What a journal's checklist asks of them: every numbered figure and
+     table is mentioned in the text, they are first mentioned in the order
+     of their numbers, and a mention is of one that is there.
+     opt.things are this logbook's numbered figures and tables, [{kind, n,
+     w, words, key, go}]. A paragraph's references (\ref and the rest),
+     already looked up, are p.refs: [{a, b, w, to, miss}], `to` the things
+     each names and `miss` what is wrong with a name that leads nowhere.
+     A mention typed out ("Fig. 3", "Tables 1 and 2") is read from the
+     words. While a logbook has no numbered figure of a kind, typed
+     mentions of that kind are left alone: the numbers are the writer's. */
+  var LB_PROOF_FIGRE=/(^|[^A-Za-z])(figures?|figs?\.?|tables?|tabs?\.)[ \xa0]*([0-9]+[a-z]?(?:[ \xa0]*(?:,|and|&|–|-|to)[ \xa0]*[0-9]+[a-z]?)*)/gi;
+  /* "2–4, 6 and 7a" is 2, 3, 4, 6 and 7 */
+  function lbProofNos(s){
+    var out=[],m,re=/([0-9]+)[a-z]?(?:[ \xa0]*(?:–|-|to)[ \xa0]*([0-9]+))?/gi;
+    while((m=re.exec(s))){
+      var x=+m[1],y=m[2]?+m[2]:x;
+      if(y<x||y-x>50) y=x;
+      for(var n=x;n<=y;n++) if(out.indexOf(n)<0) out.push(n);
+    }
+    return out;
+  }
+  /* A mention of a figure in another work: "their Figure 2", "Fig. 3 of
+     Smith", "(Smith 2020, Fig. 3)". Left alone. */
+  function lbProofTheirs(t,a,b){
+    if(/(?:['’]s|\btheir|\bhis|\bher|\bwhose)\s+$/i.test(t.slice(Math.max(0,a-12),a)))
+      return true;
+    if(new RegExp('^\\s+(?:of|in|from)\\s+(?:[A-Z]|'+LB_PROOF_BLANK+')')
+      .test(t.slice(b,b+40))) return true;
+    var open=t.lastIndexOf('(',a),shut=open<0?-1:t.indexOf(')',open);
+    return open>=0&&(shut<0||shut>=a)
+      &&new RegExp('[12][0-9]{3}|'+LB_PROOF_BLANK).test(t.slice(open,a));
+  }
+  /* every mention, in reading order: {i, a, b, w, to, miss, kind, ns} */
+  function lbProofMentions(P,things){
+    var has={},byNo={},out=[];
+    things.forEach(function(x,k){has[x.kind]=1;byNo[x.kind+':'+x.n]=k;});
+    P.forEach(function(p,i){
+      if(p.skip) return;
+      (p.refs||[]).forEach(function(r){
+        out.push({i:i,a:r.a,b:r.b,w:r.w,to:r.to||[],miss:r.miss||[]});});
+      var re=LB_PROOF_FIGRE,t=p.t,m;
+      re.lastIndex=0;
+      while((m=re.exec(t))){
+        var a=m.index+m[1].length,b=m.index+m[0].length,
+          kind=/^t/i.test(m[2])?'table':'figure';
+        /* "Figure 2.3" is numbered by chapter, which these are not */
+        if(t.charAt(b)==='.'&&/[0-9]/.test(t.charAt(b+1))) continue;
+        if(!has[kind]||lbProofTheirs(t,a,b)) continue;
+        var ns=lbProofNos(m[3]);
+        out.push({i:i,a:a,b:b,w:p.raw.slice(a,b),kind:kind,ns:ns,miss:[],
+          to:ns.map(function(n){return byNo[kind+':'+n];})
+            .filter(function(k){return k!=null;})});
+      }
+    });
+    return out.sort(function(x,y){return x.i-y.i||x.a-y.a;});
+  }
+  function lbProofFigs(P,things,off){
+    var out=[],first=[],top={};
+    things.forEach(function(x){top[x.kind]=Math.max(top[x.kind]||0,x.n);});
+    lbProofMentions(P,things).forEach(function(m){
+      /* a reference that leads nowhere is left to finish */
+      if(!off.todo) m.miss.forEach(function(say){
+        out.push({k:'todo',i:m.i,a:m.a,b:m.b,w:m.w,say:say,
+          key:'todo:ref:'+m.w.slice(0,80)});});
+      if(!off.figs&&m.ns){
+        var no=m.ns.filter(function(n){return n>top[m.kind];})[0];
+        if(no!=null){
+          var Word=m.kind==='table'?'Table':'Figure';
+          out.push({k:'figs',i:m.i,a:m.a,b:m.b,
+            say:'There is no '+Word+' '+no+'; the last is '+Word+' '+top[m.kind],
+            key:'figs:none:'+m.kind+no});
+        }
+      }
+      m.to.forEach(function(k){if(!first[k]) first[k]=m;});
+    });
+    if(off.figs) return out;
+    /* the first mentions in reading order, a mention of several at once
+       ("Figures 3 and 2") being one place */
+    var seen={};
+    things.map(function(x,k){return k;})
+      .filter(function(k){return first[k];})
+      .sort(function(j,k){
+        return first[j].i-first[k].i||first[j].a-first[k].a||j-k;})
+      .forEach(function(k,_,all){
+        var m=first[k],x=things[k];
+        if(!seen[k]&&!m.said){
+          var early=things.filter(function(y,j){
+            return y.kind===x.kind&&y.n<x.n&&first[j]&&first[j]!==m&&!seen[j];
+          }).sort(function(y,z){return y.n-z.n;})[0];
+          if(early){
+            m.said=1;
+            out.push({k:'figs',i:m.i,a:m.a,b:m.b,w:m.w,
+              say:'Mentioned before '+early.w,key:'figs:order:'+x.key});
+          }
+        }
+        all.forEach(function(j){if(first[j]===m) seen[j]=1;});
+      });
+    things.forEach(function(x,k){
+      if(first[k]) return;
+      out.push({k:'figs',i:-1,a:0,b:0,
+        w:x.w+(x.words?': '+x.words:''),say:'The text never mentions it',
+        key:'figs:never:'+x.key,go:x.go});
+    });
+    return out;
+  }
+  /* ---- Proofread: headings ----
+     The headings go down one level at a time (a Heading 3 straight under
+     a Heading 1 skips one), and each has something under it before the
+     next heading of its level. A heading at the very end is where the
+     writing is still going on, and is left alone; so is one in a section
+     with a figure that floats on its pages, since what is under a heading
+     may then be the figure. */
+  function lbProofHeads(P){
+    var out=[],last=0;
+    function lv(p){
+      var m=/^h([123])$/.exec(p.st);
+      return m&&p.raw.trim()?+m[1]:0;
+    }
+    P.forEach(function(p,i){
+      var k=lv(p);
+      if(!k) return;
+      var a=p.raw.search(/\S/),b=p.raw.replace(/\s+$/,'').length,
+        key=p.raw.trim().toLowerCase().slice(0,60);
+      if(last&&k>last+1)
+        out.push({k:'heads',i:i,a:a,b:b,
+          say:'Heading '+k+' straight under Heading '+last,key:'heads:skip:'+key});
+      last=k;
+      if(p.fl) return;
+      for(var j=i+1;j<P.length;j++){
+        var q=P[j];
+        if(!q.raw.trim()&&!q.obj) continue;
+        var kq=lv(q);
+        if(kq&&kq<=k) out.push({k:'heads',i:i,a:a,b:b,
+          say:'Nothing under it before the next heading',key:'heads:empty:'+key});
+        break;
+      }
+    });
+    return out;
+  }
   /* ---- Proofread: the numbers ------------------------------------------- */
   function lbProofSyl(w){
     w=String(w||'').toLowerCase().replace(/[^a-z]/g,'');
@@ -794,14 +938,16 @@
       ease:ease==null?null:Math.max(0,Math.min(100,ease))};
   }
   /* ---- Proofread: the whole logbook -------------------------------------
-     paras: [{t, st, tb, skip}] in order (`skip` for a paragraph that is not
-     the logbook's own to change). opt: {lang, off: {kind: 1}, ok: {key:
-     1}} -- the kinds switched off and what has been ignored. */
+     paras: [{t, st, tb, skip, obj, fl, refs}] in order (`skip` for a
+     paragraph that is not the logbook's own to change, `obj` for a
+     picture's line, `fl` for one in a section with a floating figure).
+     opt: {lang, off: {kind: 1}, ok: {key: 1}, things} -- the kinds switched
+     off, what has been ignored, and the numbered figures and tables. */
   function lbProofPrep(paras){
     return paras.map(function(p){
       var st=p.st||'',raw=String(p.t||'');
       return {raw:raw,t:lbProofMask(raw),st:st,tb:!!p.tb,
-        head:LB_PROOF_HEAD.test(st),
+        head:LB_PROOF_HEAD.test(st),obj:!!p.obj,fl:!!p.fl,refs:p.refs||[],
         skip:!!p.skip||LB_PROOF_SKIP.test(st)||!raw.trim()};
     });
   }
@@ -825,6 +971,8 @@
     });
     if(!off.two) out=out.concat(lbProofTwo(P,lang,en));
     if(!off.abbr) out=out.concat(lbProofAbbr(P));
+    out=out.concat(lbProofFigs(P,opt.things||[],off));
+    if(!off.heads) out=out.concat(lbProofHeads(P));
     out.forEach(function(f){
       if(f.w==null) f.w=P[f.i].raw.slice(f.a,f.b);
       if(!f.key) f.key=f.k+':'+f.w.toLowerCase().replace(/\s+/g,' ').slice(0,80);

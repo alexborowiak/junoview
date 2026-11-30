@@ -186,15 +186,17 @@
     +'change, and Checks to choose what is looked for.';
   function lbReviewLints(){
     flushTextEdits();
-    var paras=lbProofRead(),names={};
+    var paras=lbProofRead(),names={},things=lbProofThings(paras);
     LB_PROOF_KINDS.forEach(function(k){names[k[0]]=k[1];});
-    return lbProofRun(paras,{lang:lbLang(),off:lbProofOff(),ok:lbProofOk()})
+    return lbProofRun(paras,{lang:lbLang(),off:lbProofOff(),ok:lbProofOk(),
+      things:things})
       .map(function(f){
         return {sev:f.k==='todo'?'err':'warn',si:null,i:null,
           head:names[f.k]+': '+lbProofClip(f.w,70),why:f.say,
           go:function(){
             lbProofShow(true);
-            var now=lbProofAgain(f,paras[f.i])||f;
+            /* a figure the words never mention is gone to as it is */
+            var now=f.go?f:(lbProofAgain(f,paras[f.i])||f);
             if(!lbProofGo(now)) lbProofSoon(0);
           }};
       });

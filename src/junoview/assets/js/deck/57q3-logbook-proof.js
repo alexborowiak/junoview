@@ -5,8 +5,9 @@
      Review › Proofread opens a pane that reads the whole logbook (57q2
      has the rules) and lists what it found by kind: notes to yourself
      left in, a word twice in a row, a term written two ways, an
-     abbreviation never spelled out, long sentences. A press on a row goes
-     to the words. Where there is one right answer the row has a button
+     abbreviation never spelled out, a figure the text never mentions, a
+     heading with nothing under it, long sentences. A press on a row goes
+     to the words (or to the figure). Where there is one right answer the row has a button
      that makes the change (a tracked change while Track changes is on),
      and Ignore puts a finding away with the file (`pres.lbok`).
      While the pane is open the words found are tinted in the text, a
@@ -59,9 +60,10 @@
      them is: {t, runs: [{n, o, at, len}]}. A tracked deletion is not among
      the words, nor a note's mark; a table's cells are a tab apart and a
      line break is a line; what cannot be typed in (a citation, set maths)
-     is one blank. */
+     is one blank. A reference drawn as what it reads is one blank too, and
+     its token is kept in `refs`: [{a, b, raw, w}]. */
   function lbProofWords(p){
-    var t='',runs=[],ZW=String.fromCharCode(8203);
+    var t='',runs=[],refs=[],ZW=String.fromCharCode(8203);
     function text(n){
       var v=n.nodeValue,from=0,k;
       while(from<v.length){
@@ -84,6 +86,9 @@
           continue;
         if(tg==='BR'){if(c.nextSibling) t+='\n';continue;}
         if(c.getAttribute('contenteditable')==='false'||tg==='MJX-CONTAINER'){
+          var rr=c.classList.contains('lb-ref')?c.querySelector('.lb-ref-raw'):null;
+          if(rr) refs.push({a:t.length,b:t.length+1,raw:rr.textContent||'',
+            w:c.getAttribute('data-show')||rr.textContent||''});
           runs.push({n:c,o:-1,at:t.length,len:1});
           t+=LB_PROOF_BLANK;
           continue;
@@ -94,7 +99,72 @@
       }
     }
     walk(p);
-    return {t:t,runs:runs};
+    return {t:t,runs:runs,refs:refs};
+  }
+  /* the names in a reference token: `\cref{a,b}` names a and b */
+  function lbProofRefNames(raw){
+    var m=new RegExp(REF_RE.source).exec(raw);
+    return m?m[3].split(',').map(function(n){return n.trim();}):[];
+  }
+  /* A paragraph's references: [{a, b, w, names}]. Those drawn as what they
+     read, then any still written as their token (a section not on screen
+     is read from its stored words), and `{fig:id}`. */
+  function lbProofRefs(W){
+    var out=W.refs.map(function(r){
+      return {a:r.a,b:r.b,w:r.w,names:lbProofRefNames(r.raw)};});
+    var t=W.t,m,re=new RegExp(REF_RE.source,'g');
+    if(t.indexOf('\\')>=0) while((m=re.exec(t)))
+      out.push({a:m.index,b:m.index+m[0].length,w:m[0],
+        names:m[3].split(',').map(function(n){return n.trim();})});
+    re=/\{fig:([A-Za-z0-9_]+)\}/g;
+    while((m=re.exec(t)))
+      out.push({a:m.index,b:m.index+m[0].length,w:m[0],names:[m[1]]});
+    return out;
+  }
+  /* does a section have a figure or table that floats on its pages, out of
+     line with the words? */
+  function lbProofFloats(r){
+    for(var j=0;j<r.n;j++){
+      var s=pres.slides[r.at+j];
+      if(((s&&s.annots)||[]).some(function(a){
+        return a&&!a.flow&&!a.hide&&a.wrap!=='inline'&&capTarget(a);}))
+        return true;
+    }
+    return false;
+  }
+  /* what is wrong with a name that leads nowhere */
+  function lbProofMissSay(h){
+    if(h.miss==='unplaced') return h.file+' is not placed yet';
+    if(h.miss==='nonum') return h.name+' has no numbered caption';
+    return 'A reference to nothing: nothing is labelled '+h.name;
+  }
+  /* This logbook's numbered figures and tables, for the rules, and each
+     paragraph's references looked up in the project's index (a name may be
+     something in another file of the project). */
+  function lbProofThings(paras){
+    var I=null,things=[],byName={};
+    try{I=refIndex();}catch(e){I=null;}
+    ((I&&I.open&&I.open.list)||[]).forEach(function(t){
+      if((t.kind!=='figure'&&t.kind!=='table')||!t.n) return;
+      var k=things.length,loc=t.loc||{};
+      things.push({kind:t.kind,n:t.n,
+        w:(t.kind==='table'?'Table ':'Figure ')+t.n,
+        words:lbProofClip(t.words,60),key:t.cap||t.names[0]||t.kind+t.n,
+        go:{cap:t.cap||'',oid:loc.oid||''}});
+      t.names.forEach(function(n){byName[n]=k;});
+    });
+    paras.forEach(function(p){
+      p.refs=(p.refAt||[]).map(function(r){
+        var to=[],miss=[];
+        r.names.forEach(function(n){
+          if(byName[n]!=null){to.push(byName[n]);return;}
+          var h=I?refLook(I,n):null;
+          if(h&&!h.t&&h.miss!=='unread') miss.push(lbProofMissSay(h));
+        });
+        return {a:r.a,b:r.b,w:r.w,to:to,miss:miss};
+      });
+    });
+    return things;
   }
   /* the words from a to b of a paragraph read by lbProofWords, as a range
      in the column */
@@ -117,11 +187,13 @@
   function lbProofRead(){
     var live=lbTx(),out=[],host=null;
     lbSecList().forEach(function(r){
+      var flo=lbProofFloats(r);
       if(live&&live._lbKey===r.id&&!live.__lbDead){
         paraEls(live).forEach(function(e,i){
           var W=lbProofWords(e);
           out.push({key:r.id,n:i,t:W.t,W:W,st:e.getAttribute('data-st')||'',
-            tb:e.hasAttribute('data-tbl'),
+            tb:e.hasAttribute('data-tbl'),obj:e.hasAttribute('data-obj'),
+            fl:flo,refAt:lbProofRefs(W),
             /* a linked note's words are the note's; a picture's line has
                none */
             skip:e.hasAttribute('data-nt')||e.hasAttribute('data-obj')});
@@ -132,8 +204,9 @@
       host=host||document.createElement('div');
       parasFrom(fl,fl.text,fl.html||'').forEach(function(p,i){
         host.innerHTML=p.h||'';
-        out.push({key:r.id,n:i,t:lbProofWords(host).t,st:p.st||'',
-          tb:!!p.tbl,skip:!!(p.nt||p.obj)});
+        var W=lbProofWords(host);
+        out.push({key:r.id,n:i,t:W.t,st:p.st||'',tb:!!p.tbl,obj:!!p.obj,
+          fl:flo,refAt:lbProofRefs(W),skip:!!(p.nt||p.obj)});
       });
     });
     return out;
@@ -150,8 +223,9 @@
     clearTimeout(lbProofT);lbProofT=null;
     if(!lbProofOn()){lbProofClear();return;}
     lbProofParas=lbProofRead();
+    var things=lbProofThings(lbProofParas);
     lbProofGot=lbProofRun(lbProofParas,{lang:lbLang(),off:lbProofOff(),
-      ok:lbProofOk()});
+      ok:lbProofOk(),things:things});
     lbProofNums=lbProofNumbers(lbProofParas);
     lbProofPaint();
     lbProofDraw();
@@ -195,10 +269,27 @@
       if(!best||Math.abs(g.a-f.a)<Math.abs(best.a-f.a)) best=g;});
     return best;
   }
+  /* to a figure or table, selected on its page */
+  function lbProofGoObj(g){
+    var hit=null;
+    (pres.slides||[]).some(function(s,si){
+      return ((s&&s.annots)||[]).some(function(a,i){
+        if(a&&((g.cap&&a.cap===g.cap)||(g.oid&&a.oid===g.oid))){
+          hit={si:si,i:i};return true;}
+        return false;
+      });
+    });
+    if(!hit) return false;
+    flushTextEdits();
+    cmpGoTo({si:hit.si,idxs:[hit.i]});
+    return true;
+  }
   /* To the words of a finding: their section, the caret in the text, them
      selected and in view. Returns {f, r, tx}, the finding as it is now, or
-     null when the words have gone. */
+     null when the words have gone. A finding about a figure that is not
+     in the words goes to the figure. */
   function lbProofGo(f){
+    if(f.go) return lbProofGoObj(f.go)?{f:f}:null;
     var was=lbProofParas[f.i];
     if(!was||!lbEnterSection(was.key)) return null;
     var tx=lbEnsureEditor();
@@ -343,7 +434,7 @@
   function lbProofCard(f){
     var card=lbProofEl('div','proof-card');
     var go=lbProofEl('button','proof-go');
-    go.title='Go to these words';
+    go.title=f.go?'Go to it on its page':'Go to these words';
     go.appendChild(lbProofEl('span','proof-w',lbProofClip(f.w,90)));
     go.appendChild(lbProofEl('span','proof-say',f.say));
     go.addEventListener('click',function(){
