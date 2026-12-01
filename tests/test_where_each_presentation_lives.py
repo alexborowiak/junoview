@@ -173,11 +173,27 @@ def test_a_row_says_where_when_and_how_long():
 # ------------------------------------------------------------ the wiring
 
 
-def test_the_record_is_not_mistaken_for_a_draft(out):
+def test_nothing_kept_beside_the_drafts_is_mistaken_for_one(out):
     """draftsLoadLocal reads every PFX key in localStorage as an old
-    draft unless DRAFT_META names it -- the record would have come back
-    as a presentation called "deck-meta"."""
-    assert "    'deck-meta':1};" in out
+    draft unless draftMeta names it, moves it into the store and deletes
+    it: the record would come back as a presentation called "deck-meta",
+    and the file each project showed last would be forgotten at every
+    load. So every key the code keeps under PFX must be named there."""
+    import re
+    src = assets.deck_js()
+    meta = re.search(r"var DRAFT_META=\{(.*?)\};", src, re.S)
+    assert meta
+    named = set(re.findall(r"'([a-z0-9-]+)':1", meta.group(1)))
+    fn = src.split("  function draftMeta(nm){")[1].split("\n  }")[0]
+    prefixes = re.findall(r"nm\.indexOf\('([a-z0-9:-]+)'\)===0", fn)
+    kept = set(re.findall(r"PFX\+'([a-z0-9:-]+)'", src))
+    assert {"last", "deck-meta", "binder-at", "proj-tabs"} <= kept
+    for k in kept:
+        assert k in named or any(k.startswith(p) for p in prefixes), k
+    # ...and one an older build moved into the store is dropped from it
+    db = src.split("  function draftsLoadDb(){")[1].split("\n  }")[0]
+    assert ("if(draftMeta(nm)){idbDel(r.key,'drafts').catch(function(){});"
+            "return;}") in db
 
 
 def test_every_deck_keeps_its_own_handle(out):

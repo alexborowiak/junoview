@@ -4966,6 +4966,17 @@ body.light #fmt-crop-menu>.hd-lab{border-top-color:var(--chrome-line);}
 /* the box picked by a press on its edge or grip: Delete deletes it */
 .cg-box.cg-picked{border:1.5px solid #46a892;}
 .cg-box.cg-picked>.cg-grip{background:#46a892;}
+/* ...and so does the button it shows while picked, outside its top right
+   corner (inside it when the box is too near the top of the page for
+   the button to fit above it) */
+.cg-del{position:absolute;right:-1px;bottom:100%;margin-bottom:3px;
+  pointer-events:auto;display:inline-flex;align-items:center;gap:4px;
+  padding:2px 7px;border:0;border-radius:3px;white-space:nowrap;
+  font:600 11px/1.4 var(--sans);
+  color:#04231e;background:#46a892;cursor:pointer;}
+.cg-del:hover{background:#5cc0a9;}
+.cg-del svg{width:12px;height:12px;flex:none;}
+.cg-box.cg-lowdel>.cg-del{bottom:auto;top:3px;right:3px;margin:0;}
 /* Each strip resizes its own side. The cursors say which way each one
    goes, corners take the two sides they touch, and the corners come after
    the edges in the markup so the overlap at a corner resizes both rather

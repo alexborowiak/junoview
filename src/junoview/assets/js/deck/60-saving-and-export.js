@@ -4022,9 +4022,15 @@
       if(!hit&&pr&&Array.isArray(pr.slides)&&(pr.name||'')===forName) hit=pr;});
     if(!hit||(pres&&pres.name===forName)) return false;
     /* the deck this visit opened on, or nothing real is open yet, or the
-       click that asked for it, whatever else was touched since */
-    var want=force||(lsGet(PFX+'last')||'')===forName||!pres||!pres.slides
-      ||source==='auto';
+       click that asked for it, whatever else was touched since. While the
+       store has not answered, the default deck on screen is only standing
+       in for the one shown last, which the boot opens once its draft
+       arrives: a remembered file of another deck must not take its place
+       (or the name of the deck shown last) on every reload. */
+    var last=lsGet(PFX+'last')||'';
+    var waits=!!last&&(deckHas(last)||!draftsLoaded);
+    var want=force||last===forName
+      ||((!pres||!pres.slides||source==='auto')&&!waits);
     if(!want) return false;
     /* from the library when the silent import could keep it there,
        else from the object in hand */

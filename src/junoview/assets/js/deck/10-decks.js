@@ -1119,9 +1119,19 @@
      that makes the readout say "browser full". */
   var DRAFTS={},draftsDbFull=false,draftsLoaded=false;
   var draftsUnsure={},draftsInLs={};   /* draftsLastChance */
+  /* The other things kept under PFX: records of the drafts, and what this
+     browser shows of a project (the file each showed last, its open tabs,
+     the tree's open rows, a window's seed note) and the reference style.
+     The boot's sweep below takes every other PFX key for a draft an older
+     build left in localStorage and moves it into IndexedDB, so a key
+     missing here is deleted at every load. */
   var DRAFT_META={'last':1,'recent-presentations':1,
-    'pinned-presentations':1,
-    'deck-meta':1};              /* not a draft, a record of them */
+    'pinned-presentations':1,'deck-meta':1,
+    'binder-at':1,'proj-tabs':1,'pjt-gen-open':1,'pfp-images':1,
+    'ref-as':1};
+  function draftMeta(nm){
+    return !!DRAFT_META[nm]||nm.indexOf('win-seed:')===0;
+  }
   function draftGet(name){
     var v=DRAFTS[name]; return (v==null)?null:v;
   }
@@ -1196,7 +1206,7 @@
         var k=localStorage.key(i);
         if(!k||k.indexOf(PFX)!==0) continue;
         var nm=k.slice(PFX.length);
-        if(!nm||DRAFT_META[nm]) continue;
+        if(!nm||draftMeta(nm)) continue;
         var raw=lsGet(k);
         if(raw!=null&&DRAFTS[nm]==null) DRAFTS[nm]=raw;
       }
@@ -1214,7 +1224,10 @@
       (rows||[]).forEach(function(r){
         if(!r||typeof r.key!=='string'||r.key.indexOf(PFX)!==0) return;
         var nm=r.key.slice(PFX.length);
-        if(!nm||DRAFT_META[nm]||DRAFTS[nm]!=null) return;
+        if(!nm) return;
+        /* one an older sweep moved in by mistake goes */
+        if(draftMeta(nm)){idbDel(r.key,'drafts').catch(function(){});return;}
+        if(DRAFTS[nm]!=null) return;
         if(typeof r.value==='string'){DRAFTS[nm]=r.value;fresh.push(nm);}
       });
       draftsLoaded=true;
@@ -1428,7 +1441,7 @@
     /* the map, not a walk of localStorage; a guide's practice file is on
        no list (67-interactive-guides.js) */
     return Object.keys(DRAFTS).filter(function(nm){
-      return nm&&!DRAFT_META[nm]
+      return nm&&!draftMeta(nm)
         &&!(typeof gdScratchIs==='function'&&gdScratchIs(nm));}).sort();
   }
   /* A browser session is not the saved library. The drawer used while

@@ -2037,6 +2037,7 @@
          that takes the whole box. */
       +cg.b.map(function(v,i){
         return '<i class="cg-box'+(v[1]<2.2?' cg-lowgrip':'')
+          +(v[1]<5?' cg-lowdel':'')
           +(i===gbPickedHere()?' cg-picked':'')
           +'" data-i="'+i+'" style="left:'+v[0]
           +'%;top:'+v[1]+'%;width:'+v[2]+'%;height:'+v[3]+'%">'
@@ -2049,7 +2050,14 @@
               +'"></i>';}).join('')
           +'<i class="cg-grip" data-side="move" title="A guide box: an '
           +'area to lay things out inside, never shown in the show. Drag '
-          +'to move it; Delete deletes it"></i>')
+          +'to move it; Delete deletes it"></i>'
+          /* the picked box says what it is and how it goes, on the box:
+             the Delete key is a shortcut nobody is told about */
+          +(i===gbPickedHere()?'<button type="button" class="cg-del" '
+            +'title="A guide box is an editing aid on every slide of this '
+            +'presentation, never shown in the show or in an export. '
+            +'Ctrl+Z brings it back">'+bic('trash')
+            +'Delete guide box</button>':''))
           +'</i>';}).join('');
   }
   var GB_SIDES=['t','r','b','l'],GB_CORNERS=['tl','tr','bl','br'];
@@ -2161,6 +2169,15 @@
          down, not a mode to live in — and a tool that stays armed is a
          tool that gets left armed (cf. #et-cancel's whole reason). */
       setTool('select');
+      /* a box kept (it was the last one, so it is still at idx) is picked,
+         as a drawn shape is selected: its Delete button is there for a
+         box drawn by mistake (B, or the rulers' corner, then a drag that
+         was meant to select) */
+      if(idx<cg.b.length){
+        gbPick(idx);
+        toast('Guide box drawn — a layout aid on every slide, never '
+          +'shown in the show',5000);
+      }
     }
     document.addEventListener('mousemove',mv);
     document.addEventListener('mouseup',up);
@@ -2323,6 +2340,10 @@
     var rc=$('#ruler-corner');
     if(rc) rc.addEventListener('click',armGuideBox);
     if(stage) stage.addEventListener('mousedown',function(e){
+      /* the picked box's Delete button: the press is its own, so the box
+         stays picked and nothing under it is reached; the click deletes */
+      if(e.target.closest&&e.target.closest('.cg-del')){
+        e.preventDefault();e.stopPropagation();return;}
       /* Locked guides take no gesture at all: the markup dropped the box
          handles, and this is the same promise for the lines, which have
          none to drop (CSS takes their pointer too; this is the belt) */
@@ -2352,6 +2373,11 @@
       if(!g) return;
       e.stopPropagation();
       startGuideDrag(e,g.dataset.ax,+g.dataset.i);
+    },true);
+    if(stage) stage.addEventListener('click',function(e){
+      if(!(e.target&&e.target.closest&&e.target.closest('.cg-del'))) return;
+      e.stopPropagation();
+      gbDeletePicked();
     },true);
     /* The page's menu, from a press on a guide. The guides are siblings
        of the annotation layer (above it), not inside it, so a right-click

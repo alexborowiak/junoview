@@ -3162,8 +3162,11 @@
        by name. */
     if(pres.name!==name||(source==='auto'&&!draftsLoaded)){
       if(!(savedByName(name)||loadDraft(name))) return false;
-      /* a binder's address opens its member */
-      if(typeof binderOpenIf==='function'&&binderOpenIf(name)) return true;
+      /* a binder's address opens its member, on the address's slide */
+      if(typeof binderOpenIf==='function'&&binderOpenIf(name)){
+        if(typeof slide==='number'&&slide>0&&pres.name===name) go(slide);
+        return true;
+      }
       /* Back and Forward leave a deck too; its tab comes back to where it
          was, as a tab's own switch does (choosePresentation) */
       if(pres.name&&pres.name!==name) noteOpenSlide(pres.name,cur);

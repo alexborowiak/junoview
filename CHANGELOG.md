@@ -63,6 +63,12 @@
   as it did.
 - A guide box is picked by a press on its edge or its grip (drawn solid)
   and Delete deletes it; its right-click menu has Delete this guide box.
+  A picked guide box shows a Delete guide box button on its corner, and a
+  box just drawn is picked, with a message saying what it is.
+- Reloading a project kept as a folder stays on the file and slide you
+  were on; it no longer goes back to the file that was open when the
+  folder was saved. A new tab keeps the project's open tabs and the file
+  it showed last.
 - In Scroll view, an object let go with its middle over another slide's
   page goes to that slide, where it was dropped, and that slide becomes
   the one edited. One Ctrl+Z puts it back.

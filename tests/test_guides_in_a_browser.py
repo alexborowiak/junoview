@@ -13,6 +13,8 @@ string pins run in the ordinary suite (test_poster_craft.py).
 3. A guide box pressed on its edge is picked (drawn solid, the objects let
    go) and Delete deletes it; its right-click menu has Delete this guide
    box.
+4. A picked guide box shows a Delete guide box button that deletes it; a
+   box just drawn is picked and a toast says what it is.
 """
 
 from __future__ import annotations
@@ -319,5 +321,40 @@ def test_a_guide_box_is_picked_by_its_edge_and_delete_deletes_it(app):
     pg.mouse.click(*row)
     pg.wait_for_timeout(300)
     assert pg.evaluate(_BOXES) == []
+    assert errs == [], errs
+    ctx.close()
+
+
+_DEL = ("(()=>{const b=document.querySelector('#deck-stage .cg-del');"
+        "if(!b) return null;const r=b.getBoundingClientRect();"
+        "return [r.x+r.width/2,r.y+r.height/2,b.textContent.trim()];})()")
+
+
+def test_a_picked_guide_box_has_a_delete_button_and_a_drawn_one_is_picked(
+        app):
+    ctx, pg, errs = _open(app)
+    assert pg.evaluate(_DEL) is None                     # none until picked
+    pg.mouse.click(*_at(pg, 48, 15))                     # its right edge
+    pg.wait_for_timeout(250)
+    btn = pg.evaluate(_DEL)
+    assert btn and btn[2] == "Delete guide box"
+    pg.mouse.click(btn[0], btn[1])
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(_BOXES) == []
+    assert len(pg.evaluate("SemApp.deckPres().slides[0].annots")) == 1
+    # one drawn with B and a drag is picked, with its button, and says
+    # what it is
+    pg.keyboard.press("b")
+    pg.wait_for_timeout(150)
+    _drag(pg, _at(pg, 55, 50), _at(pg, 85, 75))
+    assert pg.evaluate(_BOXES) == [True]
+    assert pg.evaluate(_DEL) is not None
+    assert "Guide box drawn" in pg.evaluate(
+        "document.getElementById('deck-toast').textContent")
+    # a press elsewhere lets go of it, and the button goes with it
+    pg.mouse.click(*_at(pg, 35, 40))
+    pg.wait_for_timeout(250)
+    assert pg.evaluate(_BOXES) == [False]
+    assert pg.evaluate(_DEL) is None
     assert errs == [], errs
     ctx.close()
