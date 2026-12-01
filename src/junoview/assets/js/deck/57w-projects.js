@@ -1501,11 +1501,22 @@
     pjtMenuAt(m,null,bt);
   }
   function pjtMenu(row,ev){
-    var bn=projOn(),key=row.dataset.key;
-    if(!bn||!key) return;
+    var inFc=!!(row.closest&&row.closest('#deck-folder'));
+    var bn=projOn()||(inFc&&typeof fdpName==='function'?fdpName():''),
+      key=row.dataset.key;
+    if(!bn||!key||!projRec(bn)) return;
     var m=document.createElement('div');m.className='sh-menu sht-menu pj-menu';
     m.id='pjt-menu';
     var b=projRec(bn);
+    /* a ticked row of File control, with others ticked: the menu is the
+       ticked files' */
+    var tk=inFc&&typeof fdpTicked==='function'?fdpTicked():[];
+    if(tk.length>1&&tk.indexOf(key)>=0){
+      menuHead(m,tk.length+' selected');
+      fdpSelRows(m,bn);
+      pjtMenuAt(m,ev);
+      return;
+    }
     if(key==='g:images'){
       menuHead(m,'All images');
       pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
@@ -2363,9 +2374,9 @@
       +'stroke="#7d8fa1" stroke-width="2" stroke-dasharray="9 7"/>'
       +'<g font-family="system-ui,Segoe UI,Arial,sans-serif" font-size="15" '
       +'fill="#2f4254" text-anchor="middle">'
-      +'<text x="160" y="70">A picture of the project, kept as</text>'
+      +'<text x="160" y="70">Kept in the project’s folder as</text>'
       +'<text x="160" y="96" font-family="monospace">'+esc(path)+'</text>'
-      +'<text x="160" y="122">Open the project to see the picture</text>'
+      +'<text x="160" y="122">Open the project to see it here</text>'
       +'</g></svg>';
     return 'data:image/svg+xml;jvpf='+id+';base64,'
       +btoa(unescape(encodeURIComponent(svg)));
@@ -2446,7 +2457,7 @@
   /* Every file of project `bn` with its pictures back. Not an edit: the
      file on disk already names those pictures, so nothing is owed to it
      and no undo step is made. Returns how many presentations changed. */
-  function projHydrate(bn){
+  function projHydrate(bn,ask){
     var b=projRec(bn);
     if(!b||b.group) return Promise.resolve(0);
     var names=(typeof folderFlat==='function'?folderFlat(bn):b.members)
@@ -2459,6 +2470,11 @@
     return Promise.all(ids.map(function(id){
       return projBlobGet(id).then(function(s){if(s) got[id]=s;});
     })).then(function(){
+      /* one this browser does not hold is read from the folder, where it
+         is a file at its path */
+      var miss=ids.filter(function(id){return !got[id]&&projFile(bn,id);});
+      return miss.length?projDiskPics(bn,miss,got,ask):null;
+    }).then(function(){
       var n=0,drew=false;
       names.forEach(function(nm){
         if(pres&&pres.name===nm){
@@ -2476,9 +2492,47 @@
       return n;
     });
   }
+  /* Pictures `ids` of project `bn` read from the project's folder on disk
+     into `got` and into the store. A folder this browser may no longer
+     read without asking is asked for on a click: `ask` is that click, or
+     the reply offers one (at most once a minute a project, as every
+     presentation shown hydrates). */
+  var projPicsAskedAt={};
+  function projDiskPics(bn,ids,got,ask){
+    if(typeof folderDiskName!=='function'||!folderDiskName(bn))
+      return Promise.resolve();
+    return folderDirOf(bn).then(function(h){
+      if(!h) return;
+      return (ask?permReadAsk(h):permReadOK(h)).then(function(ok){
+        if(!ok){
+          var now=Date.now();
+          if(!ask&&now-(projPicsAskedAt[bn]||0)>60000){
+            projPicsAskedAt[bn]=now;
+            toastActs('The pictures of “'+bn+'” are in its folder on disk, '
+              +'and this browser needs your yes to read it again.',
+              [['Show the pictures',function(){projHydrate(bn,true);}]],
+              20000);
+          }
+          return;
+        }
+        return Promise.all(ids.map(function(id){
+          var f=projFile(bn,id);
+          return projDiskEntry(h,projPathNorm(f&&f.path)).then(function(fh){
+            return fh?fh.getFile():null;
+          }).then(function(file){
+            return file?projReadData(file):'';
+          }).then(function(d){
+            if(!d) return;
+            got[id]=d;
+            return projBlobPut(id,d);
+          }).catch(function(){});
+        }));
+      });
+    }).catch(function(){});
+  }
   /* the presentation shown, when it names pictures of its project (a
-     version gone back to, a file opened from the folder before the
-     folder's pictures were read) */
+     presentation opened, a version gone back to, a file opened from the
+     folder before the folder's pictures were read) */
   function projHydrateHere(){
     var bn=projPicProject();
     if(!bn||!pres) return;

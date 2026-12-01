@@ -126,3 +126,21 @@ def test_a_project_folder_keeps_each_picture_of_the_project_once(page):
     saved = _nudge_and_save(pg, "once.junoview", "Methods")
     assert MAP_MARK in saved and "jvpf=" not in saved
     pg.evaluate("localStorage.removeItem('junoview:file-size')")
+    # A presentation opened while it names the picture gets it back, read
+    # from the project's folder when this browser no longer holds it
+    pg.evaluate("id=>SemApp.projBlobDrop(id)", fid)
+    pg.evaluate("""([ref,id])=>{for(const s of SemApp.deckPres().slides)
+      for(const a of s.annots||[]) if(a.pf===id) a.src=ref;}""", [pic, fid])
+    pg.evaluate("""(()=>{const e=document.querySelector(
+      '.annot-layer .an-image');const r=e.getBoundingClientRect();
+      window.__xy=[r.x+r.width/2,r.y+r.height/2];})()""")
+    pg.mouse.click(*pg.evaluate("window.__xy"))
+    time.sleep(0.2)
+    pg.keyboard.press("ArrowRight")     # the draft holds the reference
+    time.sleep(0.5)
+    _show(pg, "d:Climate - Results")
+    _show(pg, "d:Climate - Methods")
+    pg.wait_for_function("""(id)=>{let s='';for(const sl of SemApp.deckPres()
+      .slides) for(const a of sl.annots||[]) if(a.pf===id) s=a.src;
+      return s.startsWith('data:image/png');}""", arg=fid, timeout=8000)
+    assert pg.evaluate("id=>SemApp.projBlob(id)", fid) == NOISE

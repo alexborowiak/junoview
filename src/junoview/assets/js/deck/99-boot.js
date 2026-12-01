@@ -41,6 +41,7 @@
     initRibbonLayoutDoor();
     rbnReadoutBoot();           /* folded buttons show their choice */
     rbnShelfBoot();             /* and open into the ribbon's shelf */
+    rbnTileLines();             /* each tile wide enough for two lines */
   },function(){
     animBoot();
     animCfgBoot();              /* the Animation panel */

@@ -75,20 +75,22 @@ def test_the_tab_has_its_groups_in_words_and_icons():
         "pz-new", "hm-tofile", "pz-split", "pz-settings"]
     # after View's own views of the slides
     assert html.index('id="vw-versions"') < i
-    # File control: three groups, each there only while its page is up. The
-    # settings are on the page itself, each described, so there is no Show
-    # tab
+    # File control: four groups, each there only while its page is up (the
+    # fourth, Selected, only while files are ticked). The settings are on
+    # the page itself, each described, so there is no Show tab
     row = html[html.index('<span class="rbn-grp rbn-fcnew"'):]
     row = row[:row.index('<!-- Home, by what you do. New slide: the plain button, then '
                          'every')]
     fc = [g for g in row.split('<span class="rbn-grp')[1:]
           if 'data-tab="folder"' in g.split(">")[0]]
-    assert len(fc) == 3
+    assert len(fc) == 4
     assert 'data-tab="fshow"' not in html
     for gid, lab in (("fc-new", "New"), ("fc-files", "Files"),
-                     ("fc-folder", "Project")):
+                     ("fc-folder", "Project"), ("fc-sel", "Selected")):
         j = row.index(f'id="{gid}" hidden>')
-        assert f'<span class="rbn-lab">{lab}</span>' in row[j:j + 2400], gid
+        assert (f'<span class="rbn-lab">{lab}</span>' in row[j:j + 2400]
+                or f'<span class="rbn-lab" id="{gid}-lab">{lab}</span>'
+                in row[j:j + 2400]), gid
         assert "data-fold-ic=" in row[row.rindex('<span', 0, j):j], gid
     # every button on both is words plus an icon, saying what it does
     for bid, words in [("pz-new", "New section"),
@@ -103,6 +105,10 @@ def test_the_tab_has_its_groups_in_words_and_icons():
                        ("fc-save-folder", "Save into folder"),
                        ("fc-new-folder", "Folder"),
                        ("fc-upload", "Add files"),
+                       ("fc-sel-open", "Open selection"),
+                       ("fc-sel-move", "Move to"),
+                       ("fc-sel-group", "Into a new folder"),
+                       ("fc-sel-del", "Delete selection"),
                        ("pz-join", "Join into one")]:
         j = html.index(f'id="{bid}"')
         btn = html[j:html.index("</button>", j)]

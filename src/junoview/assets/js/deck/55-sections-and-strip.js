@@ -1408,6 +1408,11 @@
     row('Clone slide \u2014 linked objects',function(){cloneSlide(i);},
       'Objects here now stay linked to their copies. Objects added later '
         +'stay on only the slide where they are added','link');
+    row('Duplicate, empty',function(){dupSlideEmpty(i);},
+      'The same boxes in the same places, with nothing in them','copy');
+    row('Clone, empty',function(){cloneSlideEmpty(i);},
+      'The same boxes, empty, kept in place, size and look with this '
+        +'slide\u2019s; what goes in them is the new slide\u2019s own','link');
     row('Delete',function(){delSlide(i);},null,'exit','Del');
     /* Split here. A section is a presentation, so this splits the
        presentation at this slide. Not offered on a presentation's first
@@ -1760,6 +1765,12 @@
     b=$('#hm-cloneslide');
     if(b) b.addEventListener('click',function(e){
       e.stopPropagation();overlayHide($('#hm-dupslide-menu'));cloneSlide(cur);});
+    b=$('#hm-dupslide-empty');
+    if(b) b.addEventListener('click',function(e){
+      e.stopPropagation();overlayHide($('#hm-dupslide-menu'));dupSlideEmpty(cur);});
+    b=$('#hm-cloneslide-empty');
+    if(b) b.addEventListener('click',function(e){
+      e.stopPropagation();overlayHide($('#hm-dupslide-menu'));cloneSlideEmpty(cur);});
     /* new version of the current slide */
     b=$('#hm-version');
     if(b) b.addEventListener('click',function(){addVersion(cur);});
@@ -2245,6 +2256,61 @@
   function dupSlide(i){
     var s=pres.slides[i]; if(!s) return;
     putSlideCopy(s,i);
+  }
+  /* ---- An empty copy of a slide ----
+     The same boxes in the same places and looks, with nothing in them: a
+     text box keeps its style and says it as a prompt (faint, never shown
+     or exported, as a layout's are), a figure's frame lets go of its
+     figure, a picture becomes an empty frame where it was, a table keeps
+     its rows and columns with no words in them, a code box no code.
+     Shapes, lines and arrows are the slide's design and stay. Every box
+     stays where it was in the list, so an empty clone can link each to its
+     original. */
+  function slideEmptied(s){
+    (s.annots||[]).forEach(function(a,n){
+      if(!a) return;
+      if(a.k==='text'){
+        var sd=a.style?styleDef(a.style):null;
+        a.text=(sd&&sd.label)||'Text';a.ph=1;
+        delete a.html;delete a.paras;delete a.runs;delete a.note;
+      } else if(a.k==='cell'){
+        delete a.ref;delete a.part;delete a.lockver;delete a.emb;
+      } else if(a.k==='image'||a.k==='flip'||a.k==='media'){
+        var f={k:'cell',x:a.x,y:a.y,w:a.w,h:a.h};
+        ['anch','rot','grp','anim','oid','lnk','lid','hide'].forEach(function(p){
+          if(a[p]!=null) f[p]=a[p];});
+        s.annots[n]=f;
+      } else if(a.k==='table'&&Array.isArray(a.rows)){
+        a.rows=a.rows.map(function(r){
+          return Array.isArray(r)?r.map(function(){return '';}):r;});
+        delete a.fills;
+      } else if(a.k==='code'){a.text='';delete a.out;}
+    });
+    delete s.notes;
+    return s;
+  }
+  /* Duplicate, empty: this slide's layout as a new slide after it */
+  function dupSlideEmpty(i){
+    var s=pres.slides[i]; if(!s) return;
+    var at=slideCopyAt(s,i);if(at<0) return;
+    slideEmptied(pres.slides[at]);
+    cur=at;activePane=-1;selAnnot=null;selSet=[];
+    normSections();markDirty();refresh();
+  }
+  /* Clone, empty: the same, each box kept in step with its original in
+     place, size and look; its words and pictures are its own */
+  var LNK_EMPTY_KEYS=['font','textSize','textColor','textOpacity','textFx',
+    'textAlign','textSpace','boxFill','bgOpacity','border','opacity',
+    'shadow','turn','w','h','x','y'];
+  function cloneSlideEmpty(i){
+    var s=pres.slides[i]; if(!s) return;
+    var at=slideCopyAt(s,i);if(at<0) return;
+    slideEmptied(pres.slides[at]);
+    var n=lnkLinkSlideCopies(i,at,LNK_EMPTY_KEYS);
+    cur=at;activePane=-1;selAnnot=null;selSet=[];
+    normSections();markDirty();refresh();
+    if(n) toast('An empty clone: its boxes move and look as this slide\u2019s '
+      +'do; what is in them is its own');
   }
   /* duplicate first so the copy owns a remapped internal link graph, then
      join only the object pairs that exist now. New objects on either slide
@@ -4480,7 +4546,8 @@
            title slide's selected title or subtitle has its words cleared,
            as PowerPoint clears a selected placeholder */
         var dS=pres.slides[cur];
-        if(selIdxs().length) deleteSel();
+        if(typeof gbDeletePicked==='function'&&gbDeletePicked()){}
+        else if(selIdxs().length) deleteSel();
         else if((selAnnot==='t'||selAnnot==='s')&&dS){
           if(selAnnot==='t') dS.title=''; else dS.sub='';
           markDirty();refresh();

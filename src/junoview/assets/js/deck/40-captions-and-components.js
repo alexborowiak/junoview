@@ -1596,7 +1596,7 @@
         ?('On every slide in \u201c'+secName(secId)+'\u201d')
         :CMP_WHERE[w][0];
       if(go>=0) txt+=' \u2014 '+go+' to go';
-      var b=row(where,txt,CMP_WHERE[w][1]+'. The Add linked copy button '
+      var b=row(where,txt,CMP_WHERE[w][1]+'. The Linked copy button '
         +'does what you pick here, from then on',function(){
           if(w==='list') cmpAskSlides(); else cmpCloneNow(w);
         },'plus',L.where===w?'last':'');
@@ -1612,7 +1612,7 @@
       whereRows.here.title=on
         ?'These copies share one spot, so a second one on this slide '
           +'would sit exactly on top of this one'
-        :CMP_WHERE.here[1]+'. The Add linked copy button does what you pick '
+        :CMP_WHERE.here[1]+'. The Linked copy button does what you pick '
           +'here, from then on';
     }
     if(def){
@@ -1789,7 +1789,7 @@
   }
   /* ---- Linked copies pane ----
      The source is durable state, not the live selection: choose something,
-     go to another slide, and keep pressing Add linked copy without
+     go to another slide, and keep pressing Linked copy without
      rebuilding the relationship. */
   var cmpPaneSource=null,cmpPaneTab='create',cmpPaneDraft=null;
   var CMP_COPY_DEFAULT=['content','font','textSize','textColor','textOpacity',
@@ -1833,7 +1833,7 @@
     if(!id){toast('Nothing selected can be copied');return;}
     cmpPaneSource={id:id,si:cur,inst:s.annots[idxs[0]].cinst};
     markDirty();refresh();renderLinkPane();
-    toast('Source kept. Go to any slide and press Add linked copy');
+    toast('Source kept. Go to any slide and press Linked copy');
   }
   function cmpPaneAdd(){
     var active=cmpPaneActive();

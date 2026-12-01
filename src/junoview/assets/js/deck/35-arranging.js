@@ -3767,7 +3767,7 @@
   function sizeArLocked(a){
     if(!a) return false;
     if(a.lockar) return true;
-    if(a.k==='image'&&!a.crop) return true;
+    if(a.k==='image'&&!a.crop&&!a.stretch) return true;
     var layer=stage.querySelector('.annot-layer');
     var i=sizeIdx(a);
     var el=(layer&&i>=0)
@@ -3915,11 +3915,26 @@
     if(!idxs.length){toast('Select an object first');return;}
     var a0=(s.annots||[])[idxs[0]];
     var on=(v===undefined)?!(a0&&a0.lockar):!!v;
+    var layer=stage.querySelector('.annot-layer');
+    var lr=layer?layer.getBoundingClientRect():null;
     idxs.forEach(function(i){
       var a=(s.annots||[])[i];
       if(!a||a.k==='arrow') return;
       if(on) a.lockar=1; else delete a.lockar;
+      /* a stretched picture locked goes back to its own shape, as wide as
+         it is: locked, a picture keeps its shape */
+      if(on&&a.k==='image'&&a.stretch){
+        delete a.stretch;
+        var img=layer&&layer.querySelector('.an-item[data-idx="'+i
+          +'"] .an-imgel');
+        if(img&&img.naturalWidth&&lr&&lr.height&&a.w>0){
+          var ap=anchorPos(a,a.w,a.h);
+          var h=a.w*lr.width/lr.height*img.naturalHeight/img.naturalWidth;
+          a.h=h;anchorSet(a,ap.x,ap.y,a.w,h);
+        }
+      }
     });
+    if(layer) renderAnnots(layer,s);
     markDirty();showFmt();sizePaneSync();
     /* nothing is stored about what the shape is: the ratio is read off
        the box when a drag starts, so locking never resizes anything */

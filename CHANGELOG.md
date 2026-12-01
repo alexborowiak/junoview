@@ -14,12 +14,20 @@
   loaded under it.
 - File control: the counts are on the project's name when pointed at; no
   lines between rows; what is in a folder is a clear step in; each kind
-  of file has its own icon colour. Tick boxes down the side open or
-  delete several files at once.
+  of file has its own icon colour, and the words are a size larger.
+- Tick boxes show on the row pointed at. With files ticked, the ribbon's
+  Selected group opens them, moves them to a folder, puts them in a new
+  folder or deletes them; the Delete key and a ticked row's right-click
+  act on all of them.
 - Delete deletes a project's file (asked first); Take out of the project
   is its own choice.
 - A pasted picture stays in its presentation and is listed under All
   images; it is no longer filed in a folder called images.
+- A presentation of a project opened with its pictures named rather than
+  held (as the project's folder keeps them) gets them back every time it
+  is opened: from this browser, or read from the folder's own files. When
+  the browser needs a yes to read the folder again, Show the pictures asks
+  for it. The stand-in says "Kept in the project's folder as" its path.
 - All images and All references open in the project's tree like
   folders. All images has one Refresh per picture, with View and Picture
   size at the top.
@@ -32,6 +40,10 @@
   slides shows only once Slides is chosen.
 - Buttons that could do nothing are hidden rather than greyed.
 - File control's buttons each have their words on one line.
+- A tile's words take two lines at most and stay clear of its edges.
+  Refer to a figure is now Figure number (it adds "Figure N" for one of
+  the deck's figures, and the number follows that figure); Add linked
+  copy is Linked copy.
 - In the editor's title row Search lines up with Autosave and Present,
   and Interactive guides with Auto-hide.
 - Text style is first on the Style tab; Apply style's menu reads On this
@@ -39,7 +51,25 @@
 - View > Window > Tab size: Small, Medium or Large tabs, top and bottom.
 - Quick note comes before Open; the project's tab has a folder icon.
 - An empty slide has no words on it.
-- A poster-size page offers the slide layouts too, under its own.
+- A poster-size page offers the slide layouts too: a wide page has them
+  first (and starts new slides on one), a portrait poster its own first.
+  A poster layout's name is no longer cut off in its tile.
+
+### Slides
+
+- A picture resized with Lock aspect ratio off takes the box's shape
+  (stretched), starting from the picture as it is seen; Lock aspect ratio
+  turned on puts it back in its own shape. A picture never resized looks
+  as it did.
+- A guide box is picked by a press on its edge or its grip (drawn solid)
+  and Delete deletes it; its right-click menu has Delete this guide box.
+- In Scroll view, an object let go with its middle over another slide's
+  page goes to that slide, where it was dropped, and that slide becomes
+  the one edited. One Ctrl+Z puts it back.
+- Duplicate, empty and Clone, empty (Home's Duplicate menu, and a
+  thumbnail's right-click): the same boxes in the same places with
+  nothing in them. An empty clone's boxes keep their place, size and
+  look in step with the slide it came from; what goes in them is its own.
 
 ### Notes
 

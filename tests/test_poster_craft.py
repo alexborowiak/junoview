@@ -341,7 +341,8 @@ def test_each_guide_box_handle_resizes_its_own_side(out):
     assert "function gbNorm(b){" in out
     assert "if(w<0){x+=w;w=-w;}" in out
     # pulled shut is the same as drawn too small: gone, not un-grabbable
-    assert "if(b[2]<GBOX_MIN||b[3]<GBOX_MIN) cg.b.splice(i,1);" in out
+    assert ("if(b[2]<GBOX_MIN||b[3]<GBOX_MIN){cg.b.splice(i,1);gbPick(-1);}"
+            in out)
 
 
 def test_a_guide_box_says_how_big_it_is_while_you_drag_it(out):
@@ -376,7 +377,7 @@ def test_a_guide_box_snaps_and_puts_the_tool_back(out):
     assert "if(box[2]<GBOX_MIN||box[3]<GBOX_MIN) cg.b.splice(idx,1);" in out
     # dropped with its middle off the page: the line guides' delete
     # gesture, not a second one to learn
-    assert "if(cx<0||cx>100||cy<0||cy>100) cg.b.splice(i,1);" in out
+    assert "if(cx<0||cx>100||cy<0||cy>100){cg.b.splice(i,1);gbPick(-1);}" in out
     # there are four entry points, and the ribbon button is the one anybody
     # finds: the ruler corner lives inside #rulers, so it does not exist
     # unless Rulers are on
@@ -447,7 +448,7 @@ def test_guides_can_be_locked_against_a_stray_drag(out):
     assert "function toggleGuideLock(){" in out
     # the markup, the class and the signature that rebuilds on them
     assert "host.classList.toggle('cg-locked',locked);" in out
-    assert "+(locked?'|L':'');" in out
+    assert "+(locked?'|L':'')+'|'+gbPickedHere();" in out
     assert "+(locked?'':GB_SIDES.map(function(sd){" in out
     # the lines have no handles to drop, so the press itself is refused,
     # and so does the CSS

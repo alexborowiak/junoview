@@ -28,8 +28,10 @@ def test_slide_shortcuts_defer_to_an_object_selection(out):
     # prevents the browser's native cut as soon as the action is taken.
     assert ("        else if(slideCut(cur)){\n"
             "          e.preventDefault();}") in out
-    # Delete takes the slide only when a thumbnail was chosen last
-    assert ("        if(selIdxs().length) deleteSel();\n"
+    # Delete takes the slide only when a thumbnail was chosen last (a guide
+    # box pressed last goes before anything: 00 gbDeletePicked)
+    assert ("        if(typeof gbDeletePicked==='function'&&gbDeletePicked()){}\n"
+            "        else if(selIdxs().length) deleteSel();\n"
             "        else if((selAnnot==='t'||selAnnot==='s')&&dS){") in out
     assert "        else if(slidePicked) delSlide(cur);" in out
 

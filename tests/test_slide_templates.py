@@ -53,7 +53,9 @@ def test_poster_and_slide_template_lists_are_never_mixed(out):
     """
     # Blank belongs to both families and leads each list
     assert "return !!l.poster===isPoster&&l.id!=='blank';" in out
-    assert "isPoster?'Poster layouts':'Slide layouts'" in out
+    # a wide poster-size page has the slide layouts first, a portrait
+    # poster its own
+    assert "head(isPoster&&!land?'Poster layouts':'Slide layouts');" in out
     # ...and the poster family sorts the page's own orientation first,
     # previewing each template at its real aspect
     assert "(!!a.land===land?0:1)-(!!b.land===land?0:1)" in out

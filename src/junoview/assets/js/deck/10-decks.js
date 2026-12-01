@@ -2054,6 +2054,9 @@
     if(typeof deckArriving==='function') deckArriving();
     if(typeof liveArriving==='function') liveArriving();
     if(typeof winSync==='function') winSync();
+    /* pictures it names of its project, put back (a copy read from the
+       project's folder names them rather than holding them) */
+    if(typeof projHydrateHere==='function') projHydrateHere();
   }
   /* A deck opened from a file too big for the draft store still opens,
      from the object in hand, with no browser copy. Its home is the file

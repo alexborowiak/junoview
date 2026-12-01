@@ -112,7 +112,9 @@
   var LNK_SLIDE_KEYS=['content','font','textSize','textColor','textOpacity',
     'textFx','textAlign','textSpace','boxFill','bgOpacity','border','opacity','shadow',
     'picture','turn','w','h','x','y','crop','anim'];
-  function lnkLinkSlideCopies(fromSi,toSi){
+  /* `keys`: what the pairs are linked in (an empty clone: all but what is
+     in them); every kind a clone links in when not given */
+  function lnkLinkSlideCopies(fromSi,toSi,keys){
     var from=pres.slides[fromSi],to=pres.slides[toSi];
     if(!from||!to) return 0;
     var sc=lnkScan(),n=0,N=Math.min((from.annots||[]).length,
@@ -120,7 +122,7 @@
     for(var i=0;i<N;i++){
       var a=from.annots[i],b=to.annots[i];
       if(!a||!b) continue;
-      LNK_SLIDE_KEYS.forEach(function(k){
+      (keys||LNK_SLIDE_KEYS).forEach(function(k){
         if(lnkTypeRelevant(k,[a,b])
           &&lnkAdd(sc,{si:fromSi,i:i,a:a},{si:toSi,i:i,a:b},k)) n++;
       });

@@ -313,6 +313,92 @@
     selectAnnot(layer,(idx&&/^\d+$/.test(idx))?+idx:null);
     return x!=null?{x:x,y:y}:null;
   }
+  /* ---- An object dragged onto another page ----
+     In the scroll view a page is no box its objects are kept in: what is
+     let go with its middle over another slide's page goes to that slide,
+     at the same place on the screen, and that slide becomes the one
+     edited with it selected. Its tied caption goes with it; an arrow tied
+     to something left behind lets go of it there. Returns whether it went
+     (the drag's one undo step is the caller's markDirty). */
+  function svCarry(layer,s,idxs){
+    if(!svActive()||!layer||!s||!idxs||!idxs.length) return false;
+    var lr=layer.getBoundingClientRect();
+    if(!lr.width||!lr.height) return false;
+    var bb=null;
+    idxs.forEach(function(i){
+      var r=annotRectPct(layer,s,i);
+      if(!r) return;
+      bb=bb?{l:Math.min(bb.l,r.l),t:Math.min(bb.t,r.t),r:Math.max(bb.r,r.r),
+        b:Math.max(bb.b,r.b)}:{l:r.l,t:r.t,r:r.r,b:r.b};
+    });
+    if(!bb) return false;
+    var cx=lr.left+(bb.l+bb.r)/2*lr.width/100,
+      cy=lr.top+(bb.t+bb.b)/2*lr.height/100;
+    /* still over its own page: it stays */
+    if(cx>=lr.left&&cx<=lr.right&&cy>=lr.top&&cy<=lr.bottom) return false;
+    var to=-1,tr=null;
+    svSlots.forEach(function(sl,k){
+      if(to>=0||k===cur||!sl||!sl.el||!sl.el.isConnected) return;
+      var r=sl.el.getBoundingClientRect();
+      if(r.width&&cx>=r.left&&cx<=r.right&&cy>=r.top&&cy<=r.bottom){
+        to=k;tr=r;}
+    });
+    var dest=to>=0?pres.slides[to]:null;
+    if(!dest) return false;
+    /* the same place on the screen, in the other page's numbers */
+    var kx=lr.width/tr.width,ky=lr.height/tr.height;
+    function X(v){return Math.round(((lr.left+v*lr.width/100-tr.left)
+      /tr.width*100)*1000)/1000;}
+    function Y(v){return Math.round(((lr.top+v*lr.height/100-tr.top)
+      /tr.height*100)*1000)/1000;}
+    var take=idxs.slice();
+    idxs.forEach(function(i){
+      var ci=capOfFig(s,s.annots[i]);
+      if(ci>=0&&take.indexOf(ci)<0) take.push(ci);
+    });
+    take=take.filter(function(i){return !!s.annots[i];})
+      .sort(function(p,q){return p-q;});
+    var moving=take.map(function(i){return s.annots[i];});
+    var before=s.annots.slice(),ends=tiedEnds(s);
+    dest.annots=dest.annots||[];
+    var base=dest.annots.length,at={};
+    take.forEach(function(i,n){at[i]=base+n;});
+    moving.forEach(function(a){
+      if(a.k==='arrow'){
+        a.x1=X(a.x1);a.y1=Y(a.y1);a.x2=X(a.x2);a.y2=Y(a.y2);
+        if(Array.isArray(a.mid)) a.mid=a.mid.map(function(m){
+          return [X(m[0]),Y(m[1])].concat(m.slice(2));});
+        ['1','2'].forEach(function(w){
+          var c=a['c'+w];
+          if(!c||typeof c.i!=='number') return;
+          if(at[c.i]!=null) a['c'+w]=tieAt(c,at[c.i]);
+          else delete a['c'+w];
+        });
+      } else if(a.anch){
+        var p=anchorPos(a,a.w,a.h);
+        anchorSet(a,X(p.x),Y(p.y),a.w!=null?a.w*kx:a.w,a.h!=null?a.h*ky:a.h);
+      } else {
+        a.x=X(a.x);a.y=Y(a.y);
+        if(typeof a.w==='number') a.w=a.w*kx;
+        if(typeof a.h==='number') a.h=a.h*ky;
+      }
+      /* its own step in that slide's build */
+      if(a.anim) a.anim={type:a.anim.type,order:nextAnimOrder(dest)};
+      /* a group's look travels with its members */
+      if(a.grp!=null&&s.grpmeta&&s.grpmeta[a.grp]){
+        dest.grpmeta=dest.grpmeta||{};
+        if(!dest.grpmeta[a.grp]) dest.grpmeta[a.grp]=deep(s.grpmeta[a.grp]);
+      }
+      dest.annots.push(a);
+    });
+    take.slice().reverse().forEach(function(i){s.annots.splice(i,1);});
+    retieAfter(s,before,ends);
+    var sel=moving.map(function(a,n){return base+n;});
+    svGoTo(to);
+    var nl=stage.querySelector('.annot-layer');
+    if(nl&&typeof selectMany==='function') selectMany(nl,sel);
+    return true;
+  }
   /* bring the live page into view: centred if it fits, its top if not */
   function svReveal(el){
     var r=stage.getBoundingClientRect(),b=el.getBoundingClientRect();
@@ -478,7 +564,7 @@
          nothing */
       var word=SV_SEP_TILE[v]||name;
       /* there only while the slides scroll: a greyed tile is no choice */
-      if(l.hidden===svOn){l.hidden=!svOn;svRegroup();}
+      if(l.hidden===svOn){l.hidden=!svOn;rbnRegroupFor(l);}
       l.setAttribute('aria-label','Between slides: '+name);
       if(t&&t.textContent!==word) t.textContent=word;
     }
@@ -487,14 +573,9 @@
     var d=$('#vw-scroll-dir'),r=$('#vw-scroll-rail');
     if(d) d.setAttribute('aria-pressed',scrollAcross()?'true':'false');
     if(r){
-      if(r.hidden===scrollAcross()){r.hidden=!scrollAcross();svRegroup();}
+      if(r.hidden===scrollAcross()){r.hidden=!scrollAcross();rbnRegroupFor(r);}
       r.setAttribute('aria-pressed',scrollRailOn()?'true':'false');
     }
-  }
-  /* a View tile come or gone: the group is laid out again */
-  function svRegroup(){
-    if(typeof syncRibbonGroups==='function') syncRibbonGroups();
-    if(typeof scheduleRibbonFit==='function') scheduleRibbonFit();
   }
   function svToggle(){
     svOn=!svOn;

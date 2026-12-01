@@ -2031,6 +2031,7 @@
     fdpPeekHide();
     var ov=$('#deck-folder');
     if(ov) ov.remove();
+    fdpTicks={};fdpSelSync();
     var ff=$('#deck-folder-foot');
     if(ff) ff.remove();
     fdpFor='';
@@ -2633,6 +2634,12 @@
         byDeck[deck].remove();
     });
     files.appendChild(fdpImagesRow(nm));
+    /* Delete, with files ticked, deletes the ticked files (asked first) */
+    files.addEventListener('keydown',function(e){
+      if(e.key!=='Delete'||!fdpTicked().length) return;
+      if(e.target.closest&&e.target.closest('input:not(.fdp-tick),textarea')) return;
+      e.preventDefault();e.stopPropagation();fdpTickDelete(nm);
+    });
     col.appendChild(files);
     fdpColsDraw(cols,nm);
     if(typeof projSrcCheckAll==='function') projSrcCheckAll(nm);
@@ -2679,6 +2686,7 @@
     var ov=$('#deck-folder');
     if(ov) ov.classList.toggle('fdp-ticking',keys.length>0);
     cols.classList.toggle('fdp-tickbar',keys.length>0);
+    fdpSelSync();
     var name=fdpEl('span','ct-c-name');
     if(ticks.length){
       var all=document.createElement('input');all.type='checkbox';
@@ -2702,14 +2710,72 @@
           'ct-c-preview','ct-c-n','ct-c-sz','ct-c-where','ct-c-opt'][i],w));});
       return;
     }
+    /* how many; what they can do is the ribbon's Selected group */
     name.appendChild(fdpEl('span','fdp-tick-n',keys.length+' selected'));
-    name.appendChild(fdpBtn('open','Open','Open the selected files, each in '
-      +'its own tab',function(){fdpTickOpen(nm);},'fdp-tick-open'));
-    name.appendChild(fdpBtn('trash','Delete','Delete the selected files, '
-      +'asked first',function(){fdpTickDelete(nm);},'fdp-tick-del'));
     name.appendChild(fdpBtn('none','Clear','Untick them',function(){
       fdpTickAll(false);fdpColsDraw(cols,nm);},'fdp-tick-clear'));
     cols.appendChild(name);
+  }
+  /* File control's Selected group on the ribbon: there while any file is
+     ticked, named for how many */
+  function fdpSelSync(){
+    var g=document.getElementById('fc-sel');
+    if(!g) return;
+    var n=$('#deck-folder')&&projRec(fdpName())?fdpTicked().length:0,
+      off=!n,changed=g.hidden!==off;
+    g.hidden=off;
+    $$('button',g).forEach(function(b){
+      if(b.hidden!==off){b.hidden=off;changed=true;}});
+    var lab=document.getElementById('fc-sel-lab');
+    if(lab) lab.textContent=n?n+' selected':'Selected';
+    if(changed){
+      if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+      if(typeof scheduleRibbonFit==='function') scheduleRibbonFit();
+    }
+  }
+  /* the ticked files into folder `dir` ('' the top) */
+  function fdpTickMove(nm,dir){
+    var keys=fdpTicked(),n=0;
+    keys.forEach(function(k){if(projMoveTo(nm,k,dir)) n++;});
+    fdpTicks={};
+    if(dir) pjtShutSet(nm,dir,false);
+    fdpSay=n?('Moved '+n+' file'+(n===1?'':'s')+' to '+(dir?'“'+dir+'”'
+      :'the top of the project')):'';
+    if(typeof pjtRender==='function') pjtRender();
+    folderPageDraw();
+  }
+  function fdpTickMoveMenu(nm,btn){
+    var b=projRec(nm);
+    if(!b) return;
+    var m=document.createElement('div');m.className='sh-menu sht-menu pj-menu';
+    menuHead(m,'Move '+fdpTicked().length+' to');
+    pjtMenuRow(m,bic('folder'),'The top of the project',function(){
+      fdpTickMove(nm,'');});
+    (b.dirs||[]).slice().sort().forEach(function(d){
+      pjtMenuRow(m,bic('folder'),d,function(){fdpTickMove(nm,d);});});
+    pjtMenuAt(m,null,btn);
+  }
+  function fdpTickGroup(nm){
+    askText({title:'Put the ticked files in a new folder',label:'Folder',
+      value:'',ok:'Make the folder',placeholder:'chapter 1'},function(v){
+      var p=projPathNorm(v||'');
+      if(!p) return;
+      var b=projRec(nm);
+      if(!b) return;
+      if((b.dirs||[]).indexOf(p)<0)
+        projEdit(nm,function(r){r.dirs=projDirsNorm(r.dirs.concat([p]));});
+      fdpTickMove(nm,p);
+    });
+  }
+  /* the same, as rows of a menu (a ticked row's right-click) */
+  function fdpSelRows(m,nm,btn){
+    pjtMenuRow(m,bic('open'),'Open',function(){fdpTickOpen(nm);});
+    pjtMenuRow(m,bic('folder'),'Move to…',function(){
+      fdpTickMoveMenu(nm,btn||document.getElementById('fc-sel-move'));});
+    pjtMenuRow(m,bic('plus'),'Into a new folder…',function(){
+      fdpTickGroup(nm);});
+    pjtMenuRow(m,bic('trash'),'Delete',function(){fdpTickDelete(nm);},
+      'Asks first','warn');
   }
   function fdpTickOpen(nm){
     var keys=fdpTicked();
@@ -4505,10 +4571,7 @@
     if(ca&&on){
       var lk=(binderRec(bn)||{members:[]}).members.some(function(m){
         return !m.own&&!folderIsOne(m.deck)&&binderMemberHere(m.deck);});
-      if(ca.hidden===lk){
-        ca.hidden=!lk;
-        if(typeof syncRibbonGroups==='function') syncRibbonGroups();
-      }
+      if(ca.hidden===lk){ca.hidden=!lk;rbnRegroupFor(ca);}
     }
     var fs=document.getElementById('mi-fsave');
     if(fs&&on){
@@ -4557,6 +4620,19 @@
         if(b) b.addEventListener('click',function(){
           var nm=binderOn()||fdpName();
           if(nm){if(!binderOn()) binderCtx={name:nm};x[1](nm);}});
+      });
+    /* the Selected group: the ticked files */
+    [['fc-sel-open',function(nm){fdpTickOpen(nm);}],
+     ['fc-sel-del',function(nm){fdpTickDelete(nm);}],
+     ['fc-sel-group',function(nm){fdpTickGroup(nm);}],
+     ['fc-sel-move',function(nm,b){fdpTickMoveMenu(nm,b);}]]
+      .forEach(function(x){
+        var b=document.getElementById(x[0]);
+        if(b) b.addEventListener('click',function(e){
+          e.stopPropagation();
+          var nm=fdpName();
+          if(nm) x[1](nm,b);
+        });
       });
     var ca=document.getElementById('fc-copyall');
     if(ca) ca.addEventListener('click',function(){

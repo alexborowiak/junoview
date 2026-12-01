@@ -10,6 +10,9 @@ string pins run in the ordinary suite (test_poster_craft.py).
 2. The canvas menu lays a vertical or horizontal guide where the page was
    right-clicked, with Rulers off; Ctrl+Z takes it back; with the guides
    hidden it shows them again first.
+3. A guide box pressed on its edge is picked (drawn solid, the objects let
+   go) and Delete deletes it; its right-click menu has Delete this guide
+   box.
 """
 
 from __future__ import annotations
@@ -267,5 +270,54 @@ def test_the_canvas_menu_locks_and_lays_a_guide_line_without_rulers(app):
     pg.mouse.click(*_at(pg, 40, 70), button="right")
     pg.wait_for_selector("#canvas-menu")
     assert menu_row("✓ Lock your guides") is not None
+    assert errs == [], errs
+    ctx.close()
+
+
+_PICKED = "document.querySelectorAll('#deck-stage .an-item.sel').length"
+_BOXES = ("[...document.querySelectorAll('#deck-stage .cguides .cg-box')]"
+          ".map(e=>e.classList.contains('cg-picked'))")
+
+
+def test_a_guide_box_is_picked_by_its_edge_and_delete_deletes_it(app):
+    ctx, pg, errs = _open(app)
+    pg.mouse.click(*_at(pg, 35, 40))                     # the rect
+    pg.wait_for_timeout(250)
+    assert pg.evaluate(_PICKED) == 1
+    # the middle of the box is the page's: a press there picks nothing
+    pg.mouse.click(*_at(pg, 28, 15))
+    pg.wait_for_timeout(250)
+    assert pg.evaluate(_BOXES) == [False]
+    pg.mouse.click(*_at(pg, 35, 40))
+    pg.wait_for_timeout(250)
+    pg.mouse.click(*_at(pg, 48, 15))                     # its right edge
+    pg.wait_for_timeout(250)
+    assert pg.evaluate(_BOXES) == [True]
+    assert pg.evaluate(_PICKED) == 0
+    pg.keyboard.press("Delete")
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(_BOXES) == []
+    assert len(pg.evaluate("SemApp.deckPres().slides[0].annots")) == 1
+    pg.keyboard.press("Control+z")
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(_BOXES) == [False]
+    # a press elsewhere lets go: Delete then deletes nothing of the guides
+    pg.mouse.click(*_at(pg, 48, 15))
+    pg.wait_for_timeout(200)
+    pg.mouse.click(*_at(pg, 80, 60))
+    pg.wait_for_timeout(200)
+    assert pg.evaluate(_BOXES) == [False]
+    # the right-click on its edge offers to delete it
+    pg.mouse.click(*_at(pg, 48, 15), button="right")
+    pg.wait_for_selector("#canvas-menu")
+    row = pg.evaluate("""()=>{const b=[...document.querySelectorAll(
+      '#canvas-menu button')].find(b=>b.textContent.indexOf(
+      'Delete this guide box')>=0);if(!b) return null;
+      const r=b.getBoundingClientRect();return [r.x+r.width/2,
+      r.y+r.height/2];}""")
+    assert row is not None
+    pg.mouse.click(*row)
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(_BOXES) == []
     assert errs == [], errs
     ctx.close()

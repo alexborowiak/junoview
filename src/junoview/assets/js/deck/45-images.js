@@ -4316,10 +4316,7 @@
     });
     transDirSync(now);
     var pv=$('#trans-preview');   /* a cut is nothing to see: no Preview */
-    if(pv&&pv.hidden===!!now){
-      pv.hidden=!now;
-      if(typeof syncRibbonGroups==='function') syncRibbonGroups();
-    }
+    if(pv&&pv.hidden===!!now){pv.hidden=!now;rbnRegroupFor(pv);}
     /* a cut takes no time */
     var du=$('#trans-dur');
     if(du){

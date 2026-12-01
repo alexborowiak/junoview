@@ -381,10 +381,11 @@
   function newLayKey(){
     return 'jv-deck-newlay:'+(pageOf().poster?'poster:':'')+SCOPE;
   }
+  /* a portrait poster starts on its own three columns; a wide page, big or
+     small, is laid out as slides are */
   function newLayDefault(){
     var pg=pageOf();
-    if(!pg.poster) return 'cell-text';
-    return pg.aw>pg.ah?'poster-land3':'poster-3col';
+    return pg.poster&&pg.aw<=pg.ah?'poster-3col':'cell-text';
   }
   /* The catalogue is the built-in table plus whatever this deck has made.
      It is one list, so a layout of your own is a layout in every sense:
@@ -767,19 +768,28 @@
       var blank=null;
       LAYOUTS.forEach(function(l){if(l.id==='blank') blank=l;});
       if(blank) list=[blank].concat(list);
-      /* A poster's page has its own layouts first, then every slide
-         layout under them: a big page is still laid out as a slide as
-         often as not, and nothing a deck had goes missing when its page
-         grows. */
-      var more=isPoster?allLayouts().filter(function(l){
-        return !l.poster&&l.id!=='blank';}):[];
+      /* A poster-size page is offered the slide layouts as well, so
+         nothing a deck had goes missing when its page grows: a wide one
+         (a big landscape page is a deck of slides as often as not) has the
+         slide layouts first and the poster layouts after them; a portrait
+         poster its own first. */
+      var more=[],moreSays='';
+      if(isPoster){
+        var slides=allLayouts().filter(function(l){
+          return !l.poster&&l.id!=='blank';});
+        if(land){
+          more=list.filter(function(l){return l.id!=='blank';});
+          list=(blank?[blank]:[]).concat(slides);
+          moreSays='Poster layouts';
+        } else {more=slides;moreSays='Slide layouts';}
+      }
       function head(words){
         var h=document.createElement('div');h.className='lay-sec';
         h.textContent=words;row.appendChild(h);
       }
-      head(isPoster?'Poster layouts':'Slide layouts');
+      head(isPoster&&!land?'Poster layouts':'Slide layouts');
       list.concat(more).forEach(function(layout,i){
-        if(more.length&&i===list.length) head('Slide layouts');
+        if(more.length&&i===list.length) head(moreSays);
         var b=document.createElement('button');
         b.className='dbtn lay';b.dataset.lay=layout.id;b.type='button';
         b.title=layout.label;
@@ -2008,7 +2018,7 @@
        only a class. */
     var csig=cg.x.join(',')+'|'+cg.y.join(',')+'|'
       +cg.b.map(function(v){return v.join(' ');}).join(',')
-      +(locked?'|L':'');
+      +(locked?'|L':'')+'|'+gbPickedHere();
     if(host._csig===csig) return;
     host._csig=csig;
     host.innerHTML=
@@ -2027,6 +2037,7 @@
          that takes the whole box. */
       +cg.b.map(function(v,i){
         return '<i class="cg-box'+(v[1]<2.2?' cg-lowgrip':'')
+          +(i===gbPickedHere()?' cg-picked':'')
           +'" data-i="'+i+'" style="left:'+v[0]
           +'%;top:'+v[1]+'%;width:'+v[2]+'%;height:'+v[3]+'%">'
           /* a locked box keeps its outline and drops every handle */
@@ -2036,11 +2047,36 @@
           +GB_CORNERS.map(function(sd){
             return '<i class="cg-corner cg-c-'+sd+'" data-side="'+sd
               +'"></i>';}).join('')
-          +'<i class="cg-grip" data-side="move" title="Drag to move the '
-          +'whole box (or hold Alt on any edge)"></i>')
+          +'<i class="cg-grip" data-side="move" title="A guide box: an '
+          +'area to lay things out inside, never shown in the show. Drag '
+          +'to move it; Delete deletes it"></i>')
           +'</i>';}).join('');
   }
   var GB_SIDES=['t','r','b','l'],GB_CORNERS=['tl','tr','bl','br'];
+  /* The guide box last pressed (its grip, an edge or a corner) is picked:
+     drawn solid, and Delete deletes it, as a thumbnail last chosen is the
+     slide Delete deletes. Its middle passes presses through, so without
+     this a box had no Delete at all. Any other press on the page lets go
+     of it; the deck's name rides with it, so another deck's box at the
+     same place is never the one deleted. */
+  var gbPicked={i:-1,deck:''};
+  function gbPickedHere(){
+    return (pres&&gbPicked.deck===pres.name)?gbPicked.i:-1;
+  }
+  function gbPick(i){
+    if(gbPickedHere()===i) return;
+    gbPicked={i:i,deck:i>=0&&pres?pres.name:''};
+    drawCustomGuides(stage&&stage.querySelector('.slide'));
+  }
+  function gbDeletePicked(){
+    var i=gbPickedHere(),cg=customGuides();
+    gbPicked={i:-1,deck:''};
+    if(i<0||!cg.b[i]) return false;
+    cg.b.splice(i,1);
+    setCustomGuides(cg);drawCustomGuides(stage.querySelector('.slide'));
+    toast('Guide box deleted \u2014 Ctrl+Z brings it back');
+    return true;
+  }
   /* ---- guide BOXES: a region to lay out inside ------------------------
      A guide LINE answers "is this edge where I said"; a guide BOX answers
      "does this belong in this area at all" — the title band, the figure
@@ -2152,7 +2188,7 @@
       /* dropped with its middle off the page: that is how a line guide is
          deleted, and a box has no business needing a new gesture */
       var cx=b[0]+b[2]/2,cy=b[1]+b[3]/2;
-      if(cx<0||cx>100||cy<0||cy>100) cg.b.splice(i,1);
+      if(cx<0||cx>100||cy<0||cy>100){cg.b.splice(i,1);gbPick(-1);}
       else cg.b[i]=gbNorm(b);
       setCustomGuides(cg);drawCustomGuides(slideEl);gbTipClear();
     }
@@ -2194,7 +2230,7 @@
       /* pulled shut. The initial draw treats a box this small as a click
          rather than a drag, and a guide with no area is one you can never
          get hold of again — so the same threshold ends it here. */
-      if(b[2]<GBOX_MIN||b[3]<GBOX_MIN) cg.b.splice(i,1);
+      if(b[2]<GBOX_MIN||b[3]<GBOX_MIN){cg.b.splice(i,1);gbPick(-1);}
       else cg.b[i]=b;
       setCustomGuides(cg);drawCustomGuides(slideEl);gbTipClear();
     }
@@ -2220,7 +2256,7 @@
     clearGuidesNow(cg,boxesOnly);
   }
   function clearGuidesNow(cg,boxesOnly){
-    cg.b=[];
+    cg.b=[];gbPicked={i:-1,deck:''};
     if(!boxesOnly){cg.x=[];cg.y=[];}
     setCustomGuides(cg);
     drawCustomGuides(stage.querySelector('.slide'));
@@ -2290,15 +2326,21 @@
       /* Locked guides take no gesture at all: the markup dropped the box
          handles, and this is the same promise for the lines, which have
          none to drop (CSS takes their pointer too; this is the belt) */
+      var gb=e.target.closest
+        ?e.target.closest('.cg-edge,.cg-corner,.cg-grip'):null;
+      if(!gb&&gbPickedHere()>=0) gbPick(-1);
       if(guidesLocked()) return;
       /* the primary button only: a right-click on a line must open the
          page's menu, not begin a drag */
       if(e.button) return;
-      var gb=e.target.closest
-        ?e.target.closest('.cg-edge,.cg-corner,.cg-grip'):null;
       if(gb&&gb.parentNode&&gb.parentNode.classList.contains('cg-box')){
         e.stopPropagation();
         var gi=+gb.parentNode.dataset.i,sd=gb.dataset.side;
+        /* the box is what is selected now, not the objects */
+        var gl=stage.querySelector('.annot-layer');
+        if(selIdxs().length&&gl){
+          selAnnot=null;selSet=[];paintSel(gl);showFmt();}
+        gbPick(gi);
         /* Two gestures on one box, and the handle decides which. The grip
            is the visible control; Alt or Shift on any handle is the
            shortcut, as with every other drag in the editor. */
@@ -2321,6 +2363,8 @@
       var layer=stage.querySelector('.annot-layer');
       if(!layer||mode!=='edit'||tool!=='select') return;
       e.preventDefault();
+      var bx=e.target.closest('.cg-box');
+      if(bx) gbPick(+bx.dataset.i);
       openCanvasMenu(layer,pres.slides[cur],e);
     });
   })();

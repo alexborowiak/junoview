@@ -390,7 +390,7 @@
          gdTile(34,34,32,22,'Our project','Logo','#3c7a89')];
      },
      steps:gdPickSteps('Logo','box','object','Object').concat([
-      {say:'Click Add linked copy',at:'#fmt-cmp-add',
+      {say:'Click Linked copy',at:'#fmt-cmp-add',
        needs:function(){return gdPicked(['Logo'])&&gdOnTab('object');},
        done:function(){var o=gdObj('Logo');return !!(o&&o.a.cmp);}}])},
     {id:'anim',kind:'pres',name:'Animation',

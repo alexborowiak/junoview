@@ -761,10 +761,7 @@
        button waiting for nothing */
     var clr=document.getElementById('jn-f-clear'),
       none=!(st.q||st.tag||st.type||st.color||(st.ntype&&!tv));
-    if(clr&&clr.hidden!==none){
-      clr.hidden=none;
-      if(typeof syncRibbonGroups==='function') syncRibbonGroups();
-    }
+    if(clr&&clr.hidden!==none){clr.hidden=none;rbnRegroupFor(clr);}
   }
   /* Has: what a note may have (the search's chips are the same) */
   function jnHasKinds(){

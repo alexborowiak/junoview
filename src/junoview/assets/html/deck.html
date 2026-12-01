@@ -1347,7 +1347,7 @@
                 aria-haspopup="true"
                 title="How big the tabs are, along the top and along the
  bottom: Small, Medium or Large. For every file in this browser"
-                ><i data-ic="width"></i> Tab size &#9662;</button>
+                ><i data-ic="width"></i><span>Tab size &#9662;</span></button>
               <button class="fx-tile view-tile rbn-tall" id="vw-film-side"
                 title="Move the page or slide thumbnails to the other side"
                 ><i data-ic="dockright"></i> Move thumbnails</button>
@@ -2589,6 +2589,27 @@
             </span>
             <span class="rbn-lab">Project</span>
           </span>
+          <!-- the files ticked in File control: there only while any is
+               ticked (57v fdpSelSync), its name saying how many -->
+          <span class="rbn-grp rbn-fcsel" data-tab="folder"
+            data-fold-ic="tick" id="fc-sel" hidden>
+            <span class="rbn-row">
+              <button class="fx-tile view-tile rbn-tall" id="fc-sel-open"
+                hidden title="Open the ticked files, each in its own tab"
+                ><i data-ic="open"></i> Open selection</button>
+              <button class="fx-tile view-tile rbn-tall" id="fc-sel-move"
+                hidden aria-haspopup="true"
+                title="Move the ticked files into a folder of the project"
+                ><i data-ic="folder"></i> Move to &#9662;</button>
+              <button class="fx-tile view-tile rbn-tall" id="fc-sel-group"
+                hidden title="Make a new folder and put the ticked files in it"
+                ><span class="fc-new-icon"><i data-ic="plus"></i><i data-ic="folder"></i></span> Into a new folder</button>
+              <button class="fx-tile view-tile rbn-tall" id="fc-sel-del"
+                hidden title="Delete the ticked files, asked first"
+                ><i data-ic="trash"></i> Delete selection</button>
+            </span>
+            <span class="rbn-lab" id="fc-sel-lab">Selected</span>
+          </span>
           <!-- Home, by what you do. New slide: the plain button, then every
                layout, built in and saved, as a tile that makes a slide laid
                out that way (changing this slide's layout is Design's
@@ -3616,6 +3637,14 @@
                     title="Objects already on the slide stay linked in both
  directions. Things added later stay on only the slide where you add them">
                     <i data-ic="link"></i> Clone slide &mdash; linked objects</button>
+                  <button class="dc-mi" id="hm-dupslide-empty"
+                    title="The same boxes in the same places, with nothing in
+ them">
+                    <i data-ic="copy"></i> Duplicate, empty</button>
+                  <button class="dc-mi" id="hm-cloneslide-empty"
+                    title="The same boxes, empty, kept in place, size and look
+ with this slide's; what goes in them is the new slide's own">
+                    <i data-ic="link"></i> Clone, empty</button>
                 </div>
               </span>
               <!-- alternative versions of this slide. New version copies it
@@ -4376,7 +4405,9 @@
                style. Inside Font it made the group 783px wide and Font
                folded whole behind a button. On its own it folds before Font
                and Paragraph do. -->
-          <span class="rbn-grp rbn-txstyle" data-tab="style"
+          <!-- (rbn-foldfirst: with little room it is the one door, so Font
+               and Paragraph keep their rows) -->
+          <span class="rbn-grp rbn-txstyle rbn-foldfirst" data-tab="style"
             data-fold-ic="styles">
             <span class="rbn-row">
               <!-- the type, a full box -->
@@ -4713,7 +4744,7 @@
               <button class="dbtn etm" id="fmt-capref" hidden
                 title="Add &ldquo;Figure N&rdquo; for one of this deck's numbered
  figures to the end of this box; the number follows that figure"
-                ><i data-ic="locate"></i> Refer to a figure</button>
+                ><i data-ic="locate"></i> Figure number</button>
               <span class="rbn-partslot" id="fmt-parts" hidden></span>
             </span>
             <span class="rbn-lab">Picture</span>
@@ -4913,7 +4944,7 @@
                   title="Add a linked copy of this: change a linked property
  on either copy and the other follows. The caret chooses exactly what stays
  linked and where the copy goes"
-                  ><i data-ic="plus"></i><span>Add linked copy</span></button>
+                  ><i data-ic="plus"></i><span>Linked copy</span></button>
                 <button class="dbtn rbn-sm tx-caret" id="fmt-cmp-add-caret"
                   aria-label="What stays linked, and where the copy goes"
                   aria-haspopup="true" aria-expanded="false"

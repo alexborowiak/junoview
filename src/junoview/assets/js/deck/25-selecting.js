@@ -1942,6 +1942,10 @@
         markDirty(true);
         return;
       }
+      /* let go over another slide's page in the scroll view: it goes to
+         that slide (54b svCarry), one step of undo with the move */
+      if(movedAny&&movers.length&&typeof svCarry==='function'
+         &&svCarry(layer,s,movers)){markDirty();return;}
       /* the one rebuild per gesture (a moveless click keeps the old
          no-render path, so double-click-to-type is undisturbed) */
       if(movedAny){renderAnnots(layer,s);paintSel(layer);}
@@ -2007,6 +2011,14 @@
       ?((ow*lr.width)/(oh*lr.height)):0;
     var baseRatio=a.lockar?boxRatio:0;
     var canFree=!!a.lockar;
+    /* A picture resized freely takes the box's shape from then on
+       (a.stretch), as the handle's tooltip says. One still drawn in its own
+       shape inside a box of another (the bands either side) starts from
+       the picture as it is seen, so the first move never jumps; a press
+       that never moves changes nothing. */
+    var picFree=a.k==='image'&&!a.lockar&&!a.stretch&&!a.crop
+      &&!(a.win&&a.win.w>0);
+    var picSeen=(picFree&&!tdeg)?picDrawnPct(el,lr):null;
     /* A one-axis handle. Nothing below writes to the untouched axis; only
        an aspect lock may move it, centred, so the item grows evenly on
        both sides. */
@@ -2032,6 +2044,10 @@
     var fhFloor=fhNew?fh0:0;
     if(fhNew) mnH=Math.max(mnH,fh0);
     function mm(ev){
+      if(!movedAny&&picSeen){
+        ox=picSeen.x;oy=picSeen.y;ow=picSeen.w;oh=picSeen.h;
+        boxRatio=(ow*lr.width)/(oh*lr.height);
+      }
       movedAny=true;
       var p=pctPoint(layer,ev);
       var dx=p.x-start.x,dy=p.y-start.y;
@@ -2147,6 +2163,7 @@
          gesture, not on every mousemove: one commit, and no reflow of its
          words sixty times a second */
       if(movedAny) capFollowResize(capA,capO,figO,a);
+      if(movedAny&&picFree) a.stretch=1;
       /* the one rebuild per gesture; a moveless mousedown keeps the old
          no-render path */
       if(movedAny){renderAnnots(layer,s);selectAnnot(layer,idx);}
@@ -2154,6 +2171,20 @@
     }
     document.addEventListener('mousemove',mm);
     document.addEventListener('mouseup',mu);
+  }
+  /* where a picture drawn in its own shape sits in its box (`el`), in
+     page percent of the layer rect `lr`; null before it has loaded */
+  function picDrawnPct(el,lr){
+    var img=el&&el.querySelector('.an-imgel');
+    if(!img||!img.naturalWidth||!img.naturalHeight||!lr.width||!lr.height)
+      return null;
+    var r=el.getBoundingClientRect();
+    var k=Math.min(r.width/img.naturalWidth,r.height/img.naturalHeight);
+    var w=img.naturalWidth*k,h=img.naturalHeight*k;
+    if(!(w>0&&h>0)) return null;
+    return {x:(r.left+(r.width-w)/2-lr.left)/lr.width*100,
+      y:(r.top+(r.height-h)/2-lr.top)/lr.height*100,
+      w:w/lr.width*100,h:h/lr.height*100};
   }
   /* called from the resize gesture's own commit */
   function capFollowResize(capA,capO,figO,fig){
@@ -4187,7 +4218,7 @@
        deck-wide and the click point is the menu's own), so these rows live
        here, where an empty canvas can reach them too. */
     /* the deck's word for these is clones; the ribbon has the same entry
-       (Object > Add linked copy) */
+       (Object > Linked copy) */
     var cAll=cmpList();
     if(cAll.length){
       menuHead(m,'add a clone of');
@@ -4291,6 +4322,10 @@
         gLocked?'lock':'unlock');
       if(gLocked) glb.classList.add('on');
     }
+    if(typeof gbPickedHere==='function'&&gbPickedHere()>=0)
+      row('Delete this guide box','Del',gbDeletePicked,
+        'A guide box is an area to lay things out inside; it is never in '
+        +'the show','exit');
     if(cgm.b.length)
       row('Clear the '+cgm.b.length+' guide box'
         +(cgm.b.length===1?'':'es'),'',function(){clearGuides(true);});

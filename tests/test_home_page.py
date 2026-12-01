@@ -751,7 +751,7 @@ RIBBON = {
     ("Home", "Update"): "hm-update",
     ("Object", "Bring to front"): "fmt-front",
     ("Object", "Refresh from file"): "fmt-imgrefresh",
-    ("Object", "Add linked copy"): "fmt-cmp-add",
+    ("Object", "Linked copy"): "fmt-cmp-add",
     ("Text", "Code text"): "dc-code", ("Text", "Markdown"): "dc-md",
     ("Text", "Equation"): "dc-maths", ("Text", "References"): "dsg-cites",
     ("Objects", "Image"): "et-image",
@@ -895,7 +895,7 @@ def test_every_button_the_page_names_is_on_that_tab():
     assert '<span class="btxt">Create slides</span>' in page
     assert re.search(r"<span\s*>Move</span>",
                      deck[deck.index('id="trans-move"'):][:600])
-    assert "><span>Add linked copy</span></button>" in deck
+    assert "><span>Linked copy</span></button>" in deck
     assert "Match this to another" in assets.load(
         "js/deck/40-captions-and-components.js")
 

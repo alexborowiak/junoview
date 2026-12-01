@@ -6372,6 +6372,8 @@
         img.draggable=false;
         altAttrs(img,a);
         if(a.crop) im.classList.add('an-cropped');
+        /* resized freely, it takes its box's shape (25 startResize) */
+        if(a.stretch) im.classList.add('an-stretch');
         /* A window onto the picture. a.win names a region of the picture, in
            percent of the picture, and the box shows that, filled: the
            picture is scaled so the window fills the box. A zoom callout is an

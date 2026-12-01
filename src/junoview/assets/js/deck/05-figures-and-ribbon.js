@@ -1399,6 +1399,7 @@
        way back) */
     tabCarriedTo=transient?t:'';
     var hadShelf=!!rbnShelfFor;
+    rbnTileLines();   /* a name changed since: its tile's two lines */
     applyTab();
     /* the shelf belongs to a group on the tab just left */
     rbnShelfSync();
@@ -1410,6 +1411,16 @@
        height changes, so refit as clicks do, or the slide sits under a bar
        that grew 65px */
     if(hadShelf!==!!rbnShelfFor) rbnShelfRefit();
+  }
+  /* A control of the ribbon come or gone: its row laid out again now if
+     its tab is the one on screen. Another tab lays itself out when it is
+     opened (setTab), and laying out a row nobody sees moved the page
+     under a zoom in progress. */
+  function rbnRegroupFor(el){
+    var g=el&&el.closest&&el.closest('.rbn-grp[data-tab]');
+    if(g&&typeof activeTab==='function'&&g.dataset.tab!==activeTab()) return;
+    if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+    if(typeof scheduleRibbonFit==='function') scheduleRibbonFit();
   }
   /* ---- Folding the tools away ----
      The ribbon can be folded to give the page more room. The tab strip
@@ -3204,6 +3215,56 @@
     (list||$$('#edit-tools .rbn-grp.rbn-folded')).forEach(function(g){
       if(g.classList.contains('rbn-folded')&&rbnFoldReadout(g)) moved=true;});
     return moved;
+  }
+  /* ---- A tile's two lines ----
+     A standing tile wraps its name to two lines at most (deck.css "A
+     tile's words"). --tw on each ribbon button is the wider line of its
+     name split most evenly in two, in em, so the tile is never narrower
+     than that and a wrap never makes a third line. Measured once per
+     name, on a canvas, so a button on a tab not showing gets its width
+     too; set at boot and on each change of tab, never on a selection
+     (the ribbon is laid out again on every one). */
+  var rbnTwOf={},rbnTwCtx=null;
+  function rbnTileName(b){
+    var t='';
+    [].forEach.call(b.childNodes,function(n){
+      if(n.nodeType===3) t+=n.textContent;
+      else if(n.nodeType===1&&!n.hidden&&n.tagName!=='svg'&&n.tagName!=='I'
+              &&!n.classList.contains('rbn-foldval')) t+=n.textContent;
+    });
+    /* a ▾ goes with the word before it, never a line of its own */
+    return t.replace(/\s+/g,' ').trim()
+      .replace(/ ([\u25be\u25b4])$/,'\u00a0$1');
+  }
+  function rbnTwMeasure(t){
+    var w=t.split(' '); if(w.length<2) return 0;
+    var best=Infinity;
+    for(var k=1;k<w.length;k++){
+      best=Math.min(best,Math.max(
+        rbnTwCtx.measureText(w.slice(0,k).join(' ')).width,
+        rbnTwCtx.measureText(w.slice(k).join(' ')).width));
+    }
+    /* measured at 100px; a tenth of an em over for the page's rounding */
+    return Math.round(best+10)/100;
+  }
+  function rbnTileLines(){
+    var bar=$('#edit-tools'); if(!bar) return;
+    if(!rbnTwCtx){
+      var tile=bar.querySelector('.fx-tile');
+      var cv=document.createElement('canvas').getContext('2d');
+      if(!tile||!cv) return;
+      cv.font='100px '+getComputedStyle(tile).fontFamily;
+      rbnTwCtx=cv;
+    }
+    $$('.fx-tile,.dbtn',bar).forEach(function(b){
+      var t=rbnTileName(b);
+      if(!Object.prototype.hasOwnProperty.call(rbnTwOf,t))
+        rbnTwOf[t]=rbnTwMeasure(t);
+      var v=rbnTwOf[t]?String(rbnTwOf[t]):'';
+      if(b.style.getPropertyValue('--tw')===v) return;
+      if(v) b.style.setProperty('--tw',v);
+      else b.style.removeProperty('--tw');
+    });
   }
   /* the readouts follow every pressed-state change on the bar, of the
      groups it happened in. A change outside every group reads them all.

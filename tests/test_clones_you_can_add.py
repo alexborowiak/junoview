@@ -13,7 +13,7 @@ from junoview import assets
 def test_a_selected_object_has_a_direct_linked_copy_door():
     html = assets.deck_html()
     assert 'id="fmt-cmp-add"' in html
-    assert "<span>Add linked copy</span></button>" in html
+    assert "<span>Linked copy</span></button>" in html
     out = assets.deck_js()
     # the pane keeps a source across slides; the contextual split button is
     # the short route for one selected object
