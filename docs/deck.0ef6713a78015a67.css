@@ -2523,6 +2523,10 @@ body.light .img-row{color:var(--ink-2);}
   flex-direction:column;align-items:center;justify-content:center;
   gap:4px;padding:3px 3px;line-height:1.1;}
 .lay-strip .layico2{width:calc(var(--rbn-tile-w) - 22px);}
+/* a poster layout's preview keeps its own shape within the height a
+   slide's has, so its name stays inside the tile */
+:is(.lay-strip,.lay-menu .lay-picker) .layico2[style*="aspect-ratio"]{
+  width:auto;height:calc((var(--rbn-tile-w) - 22px)*9/16);}
 /* the picker writes a heading into each of its homes; the group label
    is the strip's heading */
 .lay-strip>.hd-lab,.lay-strip>.lay-sec{display:none;}
@@ -3929,6 +3933,8 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
    non-proportional resize. A crop must still fill first, or the mask
    would only bite the letterbox, as in the cell rule below. */
 .an-image.an-cropped .an-imgel{object-fit:cover;}
+/* resized freely, a picture takes its box's shape (a.stretch) */
+.an-image.an-stretch:not(.an-cropped):not(.an-win) .an-imgel{object-fit:fill;}
 /* a window onto the picture: the img is scaled and offset so the window
    fills the box, and the box clips the rest */
 /* The window clips in a wrapper, not the item, so the item's own handles
@@ -4957,6 +4963,9 @@ body.light #fmt-crop-menu>.hd-lab{border-top-color:var(--chrome-line);}
 .cg-box{position:absolute;pointer-events:none;
   border:1px dashed #46a892aa;
   background:color-mix(in srgb,#46a892 4%,transparent);}
+/* the box picked by a press on its edge or grip: Delete deletes it */
+.cg-box.cg-picked{border:1.5px solid #46a892;}
+.cg-box.cg-picked>.cg-grip{background:#46a892;}
 /* Each strip resizes its own side. The cursors say which way each one
    goes, corners take the two sides they touch, and the corners come after
    the edges in the markup so the overlap at a corner resizes both rather
@@ -11231,7 +11240,7 @@ body.light .match-menu .match-ck:hover{background:#0000000a;}
 .cmp-foot{position:sticky;bottom:-5px;margin:6px -5px -5px;padding:6px 5px 5px;
   background:var(--chrome-1);border-top:1px solid var(--chrome-line);}
 .cmp-foot .vw-opt.cmp-go{margin-top:0;}
-/* Add linked copy's caret: what stays linked, beside where it goes */
+/* Linked copy's caret: what stays linked, beside where it goes */
 .sh-menu.match-menu.cmp-add-pop{min-width:min(780px,calc(100vw - 16px));}
 .cmp-add-cols{display:grid;grid-template-columns:minmax(0,1.7fr)
   minmax(230px,1fr);gap:12px;align-items:start;}
@@ -12655,7 +12664,7 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
 /* File control's tiles: each label on one line, so every tile is its icon
    over one line of words (two lines met the tile's edges at a large text
    scale) */
-.edit-tools .rbn-grp:is(#fc-new,#fc-files,#fc-folder) .fx-tile{
+.edit-tools .rbn-grp:is(#fc-new,#fc-files,#fc-folder,#fc-sel) .fx-tile{
   white-space:nowrap;}
 
 /* File control: one quiet status column and a compact, optional settings area. */
@@ -14796,9 +14805,9 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 #deck-folder .fdp-files>.ct-row,#deck-folder .fdp-files>.pjt-row{
   position:relative;border:0;border-radius:6px;background:transparent;}
 #deck-folder .fdp-files .ct-hd,#deck-folder .fdp-cols{padding-left:0;}
-#deck-folder .fdp-files .ct-hd{min-height:38px;padding-top:2px;
+#deck-folder .fdp-files .ct-hd{min-height:40px;padding-top:2px;
   padding-bottom:2px;}
-#deck-folder .fdp-files>.pjt-row{min-height:38px;}
+#deck-folder .fdp-files>.pjt-row{min-height:40px;}
 #deck-folder .fdp-files>.ct-row:hover,#deck-folder .fdp-files>.pjt-row:hover{
   background:var(--surface-hover);}
 #deck-folder .fdp-files>.is-sel,#deck-folder .fdp-files>.is-sel:hover{
@@ -14815,14 +14824,16 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
    it) */
 #deck-folder .fdp-files>.pjt-row .rp-chev{width:14px;font-size:12px;
   opacity:.7;}
-#deck-folder .fdp-files .ct-go{gap:6px;font-size:13px;}
+#deck-folder .fdp-files .ct-go{gap:6px;font-size:14px;}
 #deck-folder .fdp-files .ct-go .bic,
 #deck-folder .fdp-files>.pjt-row .rp-ic .bic{width:18px;height:18px;
   opacity:1;}
 #deck-folder .fdp-files .ct-nm,#deck-folder .fdp-files>.pjt-row .nm{
-  font-weight:500;font-size:13px;}
+  font-weight:500;font-size:14px;}
 #deck-folder .fdp-files>.pjt-dir .nm{font-weight:600;}
-#deck-folder .fdp-files .ct-c-kind{color:var(--chrome-ink-2);font-size:12px;}
+#deck-folder .fdp-files .ct-c-kind{color:var(--chrome-ink-2);font-size:13px;}
+#deck-folder .fdp-files .ct-c-n{font-size:13px;}
+#deck-folder .fdp-cols{font-size:12px;}
 #deck-folder .fdp-images .ct-c-name,#deck-folder .fdp-cols>.ct-c-name{
   padding-left:54px;position:relative;}
 /* a file's preview, shown on the row pointed at or picked */
@@ -14837,10 +14848,13 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
    one is ticked */
 #deck-folder .fdp-tick{position:absolute;left:10px;top:50%;margin:0;
   transform:translateY(-50%);width:15px;height:15px;cursor:pointer;
-  accent-color:var(--accent);opacity:.35;}
+  accent-color:var(--accent);opacity:0;}
+/* the row pointed at shows its tick; once one is ticked, all show; the
+   tick for every file shows while the list is pointed at */
 #deck-folder .fdp-files>:hover .fdp-tick,#deck-folder .fdp-tick:checked,
 #deck-folder .fdp-tick:focus-visible,#deck-folder.fdp-ticking .fdp-tick,
-#deck-folder .fdp-cols .fdp-tick:hover{opacity:1;}
+#fdp-col:has(>.fdp-files:hover) .fdp-tick-all,
+#fdp-col>.fdp-cols:hover .fdp-tick-all{opacity:1;}
 #deck-folder .fdp-cols{min-height:32px;}
 #deck-folder .fdp-cols.fdp-tickbar>.ct-c-name{grid-column:1/-1;gap:8px;
   font-size:12px;color:var(--chrome-ink);}
@@ -14873,3 +14887,37 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .pjt-gen .rp-chev{cursor:pointer;}
 /* All images: View and Picture size at the head's right end */
 .pfp-head>.pfp-imgview{margin:0;flex-wrap:nowrap;align-self:center;}
+
+/* ---- A tile's words ----
+   A standing tile -- a tall tile, a big strip's tile, a group's lone
+   button and a group grown into tiles -- wraps its words to two lines at
+   most, 6px clear of its edges. It is at least as wide as the wider line
+   of its name split most evenly in two (--tw, in em, from rbnTileLines),
+   so a wrap never makes a third line; the type size of a rung scales it.
+   A gallery's tiles keep their fixed width (their names are short), and
+   the odd one out keeps its one line. */
+.deck .edit-tools .rbn-row>.fx-tile.rbn-tall,
+.deck .edit-tools .rbn-row>.rbn-tall:not(.strip-frame)>.fx-tile,
+.deck .edit-tools .rbn-row .fx-strip.big-strip>.fx-tile,
+.deck .edit-tools .rbn-grp.rbn-lone>.rbn-row>.dbtn,
+.deck .edit-tools .rbn-grp.rbn-lone>.rbn-row>.sh-drop>.dbtn:not(.tx-caret),
+.deck .edit-tools .rbn-grp.rbn-lone>.rbn-row>.dc-menuwrap>.dbtn,
+.deck .edit-tools .rbn-grp.rbn-grow>.rbn-row>.dbtn,
+.deck .edit-tools .rbn-grp.rbn-grow>.rbn-row>.sh-drop>.dbtn:not(.tx-caret),
+.deck .edit-tools .rbn-grp.rbn-grow>.rbn-row>.dc-menuwrap>.dbtn{
+  width:min-content;max-width:none;white-space:normal;line-height:1.05;
+  min-width:max(var(--rbn-tile-w),calc(var(--tw) * 1em + 14px));
+  padding-left:6px;padding-right:6px;}
+/* a button with no --tw of its own (one word) takes the ribbon's none */
+.deck .edit-tools{--tw:0;}
+/* At the roomy rung the type is 13px, and two lines of it under the icon
+   are taller than the tile ("Insert / citation" ran out of its foot), so
+   there the words keep to one line. The rung is only kept when the row
+   has the room for that. */
+.deck.erc-roomy .edit-tools :is(.rbn-row>.fx-tile.rbn-tall,
+  .rbn-row>.rbn-tall:not(.strip-frame)>.fx-tile,
+  .rbn-row .fx-strip.big-strip>.fx-tile,
+  .rbn-grp:is(.rbn-lone,.rbn-grow)>.rbn-row>.dbtn,
+  .rbn-grp:is(.rbn-lone,.rbn-grow)>.rbn-row>:is(.sh-drop,.dc-menuwrap)>.dbtn:not(.tx-caret),
+  .rbn-foldwrap>.fx-tile.rbn-foldbtn:not(.has-val)>span){
+  white-space:nowrap;}
