@@ -64,8 +64,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15130f">
 <link rel="stylesheet" href="core.7a45e8f09442501a.css">
-<link rel="stylesheet" href="app.6cf7b37fdee54e16.css">
-<link rel="stylesheet" href="deck.c64bc8452e27d345.css">
+<link rel="stylesheet" href="app.135b4f4d1720bd9c.css">
+<link rel="stylesheet" href="deck.dd953dcef8c74058.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -120,7 +120,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="68ede9780957">
+<meta name="junoview-build" content="25657ffc83d3">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -213,7 +213,7 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='68ede9780957';
+  window.__jvBuild='25657ffc83d3';
   window.__jvUpdateBar=function(){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
@@ -355,6 +355,14 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
         ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 7.4h3v4H3zM3 7.4c0-2 .8-3.2 2.6-3.8"/><path d="M9.6 7.4h3v4h-3zM9.6 7.4c0-2 .8-3.2 2.6-3.8"/></svg><span class="btxt">References</span></button>
       <div class="top-tabstrip" id="top-tabstrip" role="tablist"
         aria-label="Open documents"></div>
+      <!-- a quick note, kept in the project's notes page, over whatever is
+           open (the editor's 59g jnQuick; Alt+Shift+N). It is the open
+           project's, so it comes first after its tabs; Open, which opens
+           any file, after it. -->
+      <button class="toggle ot-plus ot-note" id="ot-note" type="button"
+        title="Write a quick note into the project's notes page, without
+ leaving what is open (Alt+Shift+N)"
+        ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 2.4h7.4l2.6 2.6v8.6H3Z"/><path d="M5.4 7.2h5.2M5.4 9.8h3.4"/></svg><span class="btxt">Quick note</span></button>
       <!-- Open, after the tabs: opens the recents and the open dialog for
            presentations, repositories and notebooks. A group is made from
            a tab's right-click, and named and coloured from its label's. -->
@@ -363,12 +371,6 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
         title="Open a notebook, presentation or repository: new, pinned or
  recent"
         ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg><span class="btxt">Open</span></button>
-      <!-- a quick note, kept in the project's notes page, over whatever is
-           open (the editor's 59g jnQuick; Alt+Shift+N) -->
-      <button class="toggle ot-plus ot-note" id="ot-note" type="button"
-        title="Write a quick note into the project's notes page, without
- leaving what is open (Alt+Shift+N)"
-        ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 2.4h7.4l2.6 2.6v8.6H3Z"/><path d="M5.4 7.2h5.2M5.4 9.8h3.4"/></svg><span class="btxt">Quick note</span></button>
     </div>
     <!-- Only the tabs are on this row. This notebook's Info is beside File
          on the ribbon's row, its Reload is inside Info, and Find is beside
@@ -1021,13 +1023,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 30 Nov 2026 at 20:13 (commit 976642fa)">v0.2.0 build 2028</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 1 Dec 2026 at 15:35 (commit cc2ec5e0)">v0.2.0 build 2030</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 30 Nov 2026 at 20:13 (commit 976642fa)">v0.2.0 build 2028</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 1 Dec 2026 at 15:35 (commit cc2ec5e0)">v0.2.0 build 2030</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -2164,7 +2166,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
         <h2 class="lp-h2" id="lp-h-more">And much more</h2>
         <ul class="lp-list">
           <li><b>Linked copies</b> copies of an object that keep the same look, the same place on every slide, or both: Object &rsaquo; Add linked copy</li>
-          <li><b>Sections</b> Home &rsaquo; Split by size divides one long talk into sections</li>
+          <li><b>Sections</b> View &rsaquo; Split by size divides one long talk into sections</li>
           <li><b>Equations</b> LaTeX in any text box, or Text &rsaquo; Equation</li>
           <li><b>Citations</b> journal articles, books and web pages, filled in from a DOI, in APA, Nature or IEEE style: References &rsaquo; Insert citation</li>
           <li><b>Presenter view</b> notes, the next slide, and Running late to skip optional slides: Present &rsaquo; Presenter view</li>
@@ -3478,7 +3480,7 @@ and it waits below the view until you point at the bottom edge.
 <i>View &rsaquo; Thumbnail row</i> turns it off. The scrolling page runs the
 same way (its <i>Down</i> and <i>Across</i> buttons change it), and both
 choices are remembered. In a talk of several presentations, the keys
-between them are yours to choose under <i>Home &rsaquo; Sections &rsaquo; Settings</i>:
+between them are yours to choose under <i>View &rsaquo; Sections &rsaquo; Settings</i>:
 no keys, <kbd>Shift</kbd> with <kbd>&larr;</kbd> and <kbd>&rarr;</kbd>,
 or <kbd>&larr;</kbd> and <kbd>&rarr;</kbd> alone (with <kbd>&uarr;</kbd>
 and <kbd>&darr;</kbd> stepping the slides) &mdash; and where the slides run across, <kbd>&larr;</kbd> and
@@ -4265,8 +4267,8 @@ The tie is one-way on purpose &mdash; the caption belongs to the figure,
 not the other way round. <i>Object &rsaquo; Caption</i> adds one or
 removes it; with a caption selected, <i>Object &rsaquo; Number it</i> and
 <i>Object &rsaquo; Untie caption</i>; with any other text box, <i>Object
-&rsaquo; Refer to a figure</i>. On Style, <i>Save style</i> and <i>Apply style</i> (its caret:
-this slide or a range) sit by the type.</li>
+&rsaquo; Refer to a figure</i>. On Style, first, <i>Save style</i> and <i>Apply style</i> (its caret:
+this slide, some slides or the whole presentation) sit by the type.</li>
 <li><b>Pinned to a corner.</b> Everything on a slide is already stored
 as a percentage of the page, which is why one deck renders at 16:9, on
 A4 and on an A0 poster. What that does not fix is the <i>relationship</i>
@@ -5561,7 +5563,7 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
       aria-selected="false"
       title="The project's files: new ones, one of yours brought in, joining and saving">File control</button>
     <!-- No Parts tab: New section, Split by size and the sections'
-         Settings are Home's Sections group -->
+         Settings are View's Sections group -->
     <!-- Animation is its own tab. A build is not an insertion: a slide is
          animated after it is full, the opposite moment from putting things
          on it. -->
@@ -6012,7 +6014,7 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               <button class="dbtn rbn-sm" id="dc-pzlabel"
                 aria-pressed="false"
                 title="The name of each slide&rsquo;s presentation, in a corner
- of every slide. Choose the corner in Home &rsaquo; Sections &rsaquo; Settings"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.6" width="12.4" height="10.8" rx="1.2"/><path d="M6.2 2.6v10.8"/><path d="M3.2 5.6h1.8M3.2 8h1.8"/></svg> Presentation name</button>
+ of every slide. Choose the corner in View &rsaquo; Sections &rsaquo; Settings"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.6" width="12.4" height="10.8" rx="1.2"/><path d="M6.2 2.6v10.8"/><path d="M3.2 5.6h1.8M3.2 8h1.8"/></svg> Presentation name</button>
             </span>
             <!-- PowerPoint's name for the same four things -->
             <span class="rbn-lab">Header &amp; footer</span>
@@ -6105,7 +6107,7 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
  any slide to edit it"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.6" y="1.8" width="9.4" height="5.4" rx=".6"/><rect x="1.6" y="8.8" width="9.4" height="5.4" rx=".6"/><path d="M13.8 3.2v9.6M12.2 11.2l1.6 1.6 1.6-1.6"/></svg> Scroll view</button>
               <button class="fx-tile view-tile rbn-tall" id="vw-scroll-lines"
-                disabled
+                hidden
                 title="What sits between the slides in Scroll view (and on
  the scrolling page). Click for the next: faint line, strong line, no line,
  spaced"
@@ -6120,7 +6122,7 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               <!-- On means the scroll rail is always shown. Its pin still
                    lets it hide. -->
               <button class="dbtn rbn-sm view-sm" id="vw-scroll-rail"
-                aria-pressed="true" disabled
+                aria-pressed="true" hidden
                 title="A row of thumbnails along the bottom while the slides
  run across. Its pin lets it hide below the view until you point at the
  bottom edge"
@@ -6136,6 +6138,35 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               </span>
             </span>
             <span class="rbn-lab">Views</span>
+          </span>
+          <!-- Sections, on View, beside the views of the slides they
+               divide (Home keeps what every deck uses). A section is a
+               part of this presentation; New presentation moves the
+               section on screen to a presentation of its own, a file in
+               the project. rbn-foldfirst: on a narrow window it is the
+               one door. -->
+          <span class="rbn-grp rbn-pzsec rbn-foldfirst" data-tab="view"
+            data-fold-ic="cut">
+            <span class="rbn-row">
+              <button class="dbtn rbn-sm" id="pz-new"
+                title="Add a new section to the end of this presentation"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> New section</button>
+              <button class="dbtn rbn-sm" id="hm-tofile"
+                title="Move the section this slide is in to a new
+ presentation, a file of its own in the project, after this one. To move
+ some slides, pick them in the Slide sorter"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M9.4 2.4H3.4v11.2h9.2V8.4"/><path d="M8 8.6 14 2.6M10.4 2.4H14v3.6"/></svg> New presentation</button>
+              <button class="dbtn rbn-sm" id="pz-split"
+                aria-haspopup="dialog"
+                title="Cut this presentation into sections: every so many
+ slides, or every so many MB. You see what it will make first"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="3.7" cy="4" r="1.7"/><circle cx="3.7" cy="12" r="1.7"/><path d="m5.1 5 7.3 6.5M5.1 11l7.3-6.5"/></svg> Split by size</button>
+              <button class="dbtn rbn-sm" id="pz-settings"
+                aria-haspopup="dialog"
+                title="Settings for the sections: when one collapses, the keys between them"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 4.4h1.4M6.8 4.4h6.6M2.6 8h6.4M11.8 8h1.6M2.6 11.6h2.6M8 11.6h5.4"/><circle cx="5.4" cy="4.4" r="1.4"/><circle cx="10.4" cy="8" r="1.4"/><circle cx="6.6" cy="11.6" r="1.4"/></svg> Settings</button>
+            </span>
+            <span class="rbn-lab">Sections</span>
           </span>
           <!-- Guides: what you lay things out against. Never printed,
                exported or shown while presenting. Guides and Guide box sit
@@ -6290,6 +6321,13 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                 title="Rest the mouse on a tab, along the bottom or the top, to
  see its page; move off the tab to come back. On by default"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 8s2.3-4.2 6.2-4.2S14.2 8 14.2 8s-2.3 4.2-6.2 4.2S1.8 8 1.8 8Z"/><circle cx="8" cy="8" r="1.9"/></svg> Look at tabs</button>
+              <!-- how big the tabs are, top and bottom: this browser's
+                   (app.js tabSize) -->
+              <button class="fx-tile view-tile rbn-tall" id="vw-tabsize"
+                aria-haspopup="true"
+                title="How big the tabs are, along the top and along the
+ bottom: Small, Medium or Large. For every file in this browser"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.6 8h12.8"/><path d="M4.2 5.4 1.6 8l2.6 2.6"/><path d="M11.8 5.4 14.4 8l-2.6 2.6"/></svg> Tab size &#9662;</button>
               <button class="fx-tile view-tile rbn-tall" id="vw-film-side"
                 title="Move the page or slide thumbnails to the other side"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.2"/><path d="M9.8 2.4v11.2"/><path d="M11.5 5h1.2M11.5 7.4h1.2"/></svg> Move thumbnails</button>
@@ -7387,15 +7425,21 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               <button class="dbtn rbn-sm" id="pr-tap" aria-pressed="false"
                 title="While presenting, a click on a figure enlarges it"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="5.2" y="5.2" width="5.6" height="5.6" rx=".9"/><path d="M2.4 6V2.4h3.6"/><path d="M13.6 10v3.6H10"/></svg> Enlarge on click</button>
-              <button class="dbtn rbn-sm" id="pr-trace" aria-pressed="false"
-                title="Show the code trail under each slide while presenting"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.6 5.2 2.4 8l3.2 2.8"/><path d="M10.4 5.2 13.6 8l-3.2 2.8"/></svg> Code trail</button>
               <!-- PowerPoint's Hide Slide: the slide stays in the deck and
-                   the show goes straight past it. Optional (Home) is the
-                   other kind of skip, played unless running late. -->
+                   the show goes straight past it. Optional, beside it, is
+                   the other kind of skip, played unless running late. -->
               <button class="dbtn rbn-sm" id="pr-hide" aria-pressed="false"
                 title="Keep this slide in the deck but never play it"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3.4" width="12" height="9.2" rx="1"/><path d="M2.6 13.8 13.4 2.2"/></svg> Hide slide</button>
+              <!-- Optional: played unless the talk runs late (Running
+                   late skips it) -->
+              <button class="dbtn rbn-sm" id="hm-optional"
+                aria-pressed="false"
+                title="Mark this slide optional, so Running late can
+ skip it when the talk overruns"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.8 14.2V2.2"/><path d="M3.8 3h8.4v5H3.8"/></svg> Optional</button>
+              <button class="dbtn rbn-sm" id="pr-trace" aria-pressed="false"
+                title="Show the code trail under each slide while presenting"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.6 5.2 2.4 8l3.2 2.8"/><path d="M10.4 5.2 13.6 8l-3.2 2.8"/></svg> Code trail</button>
               <!-- PowerPoint's Record Slide Show: the show from this slide,
                    each slide's talking kept as its own -->
               <button class="dbtn rbn-sm" id="pr-narrate"
@@ -8259,9 +8303,9 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
  or the note's first words"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.2"/><circle cx="5.7" cy="6.4" r="1.1"/><path d="m4 12 3.3-3.8 2.2 2.3 1.9-2L14 12"/></svg><span>Gallery</span></button>
                 <button class="fx-tile big-tile" id="jn-vw-board" type="button"
                   data-view="board" aria-pressed="false"
-                  title="The notes in columns, one for each choice of a field
- (a task's Status), colour or type: drag a note to another column, or
- Alt+Left and Alt+Right, to change the note"
+                  title="The notes in columns by a field (a task's Status),
+ colour or type: drag a note to another column (or Alt+Left, Alt+Right)
+ to change it"
                   ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="3.6" height="11.2" rx=".7"/><rect x="6.2" y="2.4" width="3.6" height="7.2" rx=".7"/><rect x="10.6" y="2.4" width="3.6" height="9.2" rx=".7"/></svg><span>Board</span></button>
                 <button class="fx-tile big-tile" id="jn-vw-dates" type="button"
                   data-view="dates" aria-pressed="false" hidden
@@ -8314,6 +8358,14 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
  every note shown when none is selected"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 6.4H6V3"/><path d="M13.4 9.6H10V13"/><path d="M6 6.4 2.6 3"/><path d="M10 9.6l3.4 3.4"/></svg> Collapse notes</button>
             </span>
             <span class="rbn-lab">Select</span>
+          </span>
+          <!-- The selected notes' actions, on the notes page: on the
+               ribbon while notes are selected (59b drawSel draws them; 59c
+               jnHomeSync sets jn-picked), in Filter's place -->
+          <span class="rbn-grp rbn-jnsel" data-tab="home"
+            data-kinds="notes" data-fold-ic="tick">
+            <span class="rbn-row" id="jn-sel-row"></span>
+            <span class="rbn-lab" id="jn-sel-lab">Selected</span>
           </span>
           <span class="rbn-grp rbn-jnfilt" data-tab="home"
             data-kinds="notes" data-fold-ic="find">
@@ -8546,11 +8598,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                     <svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.9 9.1a2.9 2.9 0 0 1 0-4.1l1.6-1.6a2.9 2.9 0 0 1 4.1 4.1l-.9.9"/><path d="M9.1 6.9a2.9 2.9 0 0 1 0 4.1l-1.6 1.6a2.9 2.9 0 0 1-4.1-4.1l.9-.9"/></svg> Clone slide &mdash; linked objects</button>
                 </div>
               </span>
-              <!-- how a slide is made optional -->
-              <button class="dbtn rbn-sm" id="hm-optional"
-                aria-pressed="false"
-                title="Mark this slide optional, so Running late can
- skip it when the talk overruns"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.8 14.2V2.2"/><path d="M3.8 3h8.4v5H3.8"/></svg> Optional</button>
               <!-- alternative versions of this slide. New version copies it
                    under itself; the star appears only when the slide is
                    grouped, and is pressed on the main. -->
@@ -8578,34 +8625,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               </span>
             </span>
             <span class="rbn-lab">This slide</span>
-          </span>
-          <!-- Sections, on Home. A section is a part of this presentation;
-               New presentation moves the section on screen to a
-               presentation of its own, a file in the binder. -->
-          <!-- rbn-foldfirst: on a narrow window it is the one door, so
-               This slide and Save version keep their row -->
-          <span class="rbn-grp rbn-pzsec rbn-foldfirst" data-tab="home"
-            data-fold-ic="cut">
-            <span class="rbn-row">
-              <button class="dbtn rbn-sm" id="pz-new"
-                title="Add a new section to the end of this presentation"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> New section</button>
-              <button class="dbtn rbn-sm" id="hm-tofile"
-                title="Move the section this slide is in to a new
- presentation, a file of its own in the project, after this one. To move
- some slides, pick them in the Slide sorter"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M9.4 2.4H3.4v11.2h9.2V8.4"/><path d="M8 8.6 14 2.6M10.4 2.4H14v3.6"/></svg> New presentation</button>
-              <button class="dbtn rbn-sm" id="pz-split"
-                aria-haspopup="dialog"
-                title="Cut this presentation into sections: every so many
- slides, or every so many MB. You see what it will make first"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="3.7" cy="4" r="1.7"/><circle cx="3.7" cy="12" r="1.7"/><path d="m5.1 5 7.3 6.5M5.1 11l7.3-6.5"/></svg> Split by size</button>
-              <button class="dbtn rbn-sm" id="pz-settings"
-                aria-haspopup="dialog"
-                title="Settings for the sections: when one collapses, the keys between them"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 4.4h1.4M6.8 4.4h6.6M2.6 8h6.4M11.8 8h1.6M2.6 11.6h2.6M8 11.6h5.4"/><circle cx="5.4" cy="4.4" r="1.4"/><circle cx="10.4" cy="8" r="1.4"/><circle cx="6.6" cy="11.6" r="1.4"/></svg> Settings</button>
-            </span>
-            <span class="rbn-lab">Sections</span>
           </span>
           <span class="rbn-grp rbn-sources" data-tab="home" data-fold-ic="reload">
             <span class="rbn-row">
@@ -11970,7 +11989,7 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
 <script src="icons.b287b145cc512326.js"></script>
-<script src="app.0e43fc7fd5e27974.js"></script>
+<script src="app.2eb1a89551b6b524.js"></script>
 <script src="pptx.cbb4194f5515f591.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -12121,6 +12140,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   open(0,true);
 })();
 </script>
-<script src="deck.768074cddd9d92e5.js"></script>
+<script src="deck.7c83e6bf67d3f66a.js"></script>
 </body>
 </html>

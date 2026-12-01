@@ -767,10 +767,19 @@
       var blank=null;
       LAYOUTS.forEach(function(l){if(l.id==='blank') blank=l;});
       if(blank) list=[blank].concat(list);
-      var h=document.createElement('div');h.className='lay-sec';
-      h.textContent=isPoster?'Poster layouts':'Slide layouts';
-      row.appendChild(h);
-      list.forEach(function(layout){
+      /* A poster's page has its own layouts first, then every slide
+         layout under them: a big page is still laid out as a slide as
+         often as not, and nothing a deck had goes missing when its page
+         grows. */
+      var more=isPoster?allLayouts().filter(function(l){
+        return !l.poster&&l.id!=='blank';}):[];
+      function head(words){
+        var h=document.createElement('div');h.className='lay-sec';
+        h.textContent=words;row.appendChild(h);
+      }
+      head(isPoster?'Poster layouts':'Slide layouts');
+      list.concat(more).forEach(function(layout,i){
+        if(more.length&&i===list.length) head('Slide layouts');
         var b=document.createElement('button');
         b.className='dbtn lay';b.dataset.lay=layout.id;b.type='button';
         b.title=layout.label;
@@ -6081,6 +6090,9 @@
        buttons, a shortcut for Arrange's rows, not tiles to fill a wide
        row with */
     if(g.classList.contains('rbn-alignrow')) return false;
+    /* nor Text style: its style is a box with a name in it, which as a
+       tile cut the name in half */
+    if(g.querySelector('.fmt-typebox')) return false;
     var row=g.querySelector('.rbn-row'),kids=row?row.children:[],small=false;
     for(var i=0;i<kids.length;i++){
       var c=kids[i],k=c.classList;
@@ -6221,11 +6233,61 @@
     if(!bar||bar.hidden) return;
     var cl=bar.classList;
     cl.remove('qat-c1');cl.remove('qat-c2');cl.remove('qat-scroll');
+    qatAlign(bar,false);
     /* a hidden or zero-width bar is not a real fit — leave it relaxed */
     if(!bar.clientWidth) return;
+    /* no room to line up -- the row is over, or the open files' tabs want
+       the room Search gives up -- : the row's own flex and rungs */
+    var tabs=$('#top-tabstrip');
+    if(bar.scrollWidth>bar.clientWidth+1
+       ||(tabs&&bar.contains(tabs)&&tabs.scrollWidth>tabs.clientWidth+1))
+      qatAlign(bar,true);
     if(bar.scrollWidth>bar.clientWidth+1) cl.add('qat-c1');
     if(bar.scrollWidth>bar.clientWidth+1) cl.add('qat-c2');
     if(bar.scrollWidth>bar.clientWidth+1) cl.add('qat-scroll');
+  }
+  /* The title row's right end lines up with the tab row under it, as two
+     columns: Search over Autosave and Present, Interactive guides over
+     Auto-hide and the ribbon's arrow (Auto-hide widened to the guides'
+     words where they are the wider), the gap between them the gap below,
+     and both rows ending at one edge. Measured from the row below; `off`
+     puts both rows back on their own flex rules. */
+  function qatAlign(bar,off){
+    var s=$('#rbn-search'),g=$('#rbn-guides'),h=$('#rbn-auto-top');
+    if(!s||!g) return;
+    [s,g].forEach(function(x){
+      x.style.removeProperty('flex');x.style.removeProperty('width');
+      x.style.removeProperty('margin-right');
+      x.style.removeProperty('box-sizing');});
+    bar.style.removeProperty('padding-right');
+    if(h){h.style.removeProperty('min-width');
+      h.style.removeProperty('box-sizing');}
+    var a=$('#dc-save'),p=$('#dc-playmore'),f=$('#rbn-fold');
+    if(off||!a||!p||!h||!f||deckEl.classList.contains('rbn-side')) return;
+    var H=h.getBoundingClientRect(),F=f.getBoundingClientRect(),
+      G=g.getBoundingClientRect();
+    if(!H.width||!F.width||!G.width) return;
+    var more=Math.ceil(G.width-(F.right-H.left));
+    if(more>0){h.style.boxSizing='border-box';
+      h.style.minWidth=Math.ceil(H.width+more)+'px';}
+    var A=a.getBoundingClientRect(),P=p.getBoundingClientRect();
+    H=h.getBoundingClientRect();F=f.getBoundingClientRect();
+    if(!A.width||!P.width) return;
+    /* the widths (of the whole box, as the rects are), then the row's
+       end and the gap put right by what is still off */
+    [s,g].forEach(function(x){x.style.boxSizing='border-box';x.style.flex='none';});
+    g.style.width=Math.round(F.right-H.left)+'px';
+    s.style.width=Math.round(P.right-A.left)+'px';
+    var pad=parseFloat(getComputedStyle(bar).paddingRight)||0;
+    G=g.getBoundingClientRect();
+    bar.style.paddingRight=Math.max(0,Math.round(pad+G.right-F.right))+'px';
+    /* (an empty readout after it keeps its gap: the last pixels by margin) */
+    G=g.getBoundingClientRect();
+    if(Math.abs(F.right-G.right)>=1) g.style.marginRight=Math.round(
+      (parseFloat(getComputedStyle(g).marginRight)||0)+G.right-F.right)+'px';
+    var S=s.getBoundingClientRect(),
+      m=parseFloat(getComputedStyle(s).marginRight)||0;
+    s.style.marginRight=Math.max(0,Math.round(m+S.right-P.right))+'px';
   }
   /* ---- The tab strip's own rungs ----
      The strip carries File, Find, Full screen and Present, so a narrow
@@ -28337,17 +28399,6 @@
     finally{layer._hPass=was;}
     /* what applyZoom asks before re-rendering */
     if(typeof zoomStampMark==='function') zoomStampMark(layer,s);
-    /* a slide with nothing on it says how to begin, where it is being
-       edited (deck.css .an-bare: the stage's layer alone draws it) */
-    layer.classList.toggle('an-bare',mode==='edit'&&slideBare(s));
-  }
-  /* Nothing of its own on it and nothing a master puts there: a slide of a
-     presentation or a poster. (A title slide has its title, a logbook's
-     page its text, and a board, a notes page and a custom view are never
-     an empty slide.) */
-  function slideBare(s){
-    return !!s&&!pres.kind&&s.layout!=='title'&&!s.mast
-      &&!(s.annots||[]).length&&!(s.panes||[]).length;
   }
   function paintAnnots(layer,s,incremental){
     /* the one funnel every slide render passes through, which makes it the
@@ -35461,9 +35512,13 @@
     /* ...and the button is that name, a full box like the typeface's; Save
        and Apply to all name it too */
     show('#fmt-stylesave',isText&&isNum);
-    show('#fmt-styleallwrap',isText&&isNum);
-    show('#fmt-styleall',isText&&isNum);
-    show('#fmt-styleall-caret',isText&&isNum);
+    /* Apply style for a box that wears a style: a plain box has none to
+       give (Save style makes one) */
+    var kin=isText&&isNum&&typeof styleKin==='function'?styleKin(a):null,
+      worn=!!(kin&&kin.id);
+    show('#fmt-styleallwrap',worn);
+    show('#fmt-styleall',worn);
+    show('#fmt-styleall-caret',worn);
     if(isText&&isNum&&typeof styleKinSync==='function') styleKinSync(a);
     /* spacing applies to any run of words, including a table's */
     show('#fmt-lhwrap',(isText||isTbl)&&isNum);
@@ -43853,21 +43908,22 @@
       var s=pres.slides[cur],a=s&&annotByIdx(s,selAnnot),k=styleKin(a);
       if(!k||!k.id) return;
       var N=(pres.slides||[]).length;
-      menuHead(menu,'give this look to');
+      menuHead(menu,'Give this look to the other '+k.word);
+      /* only the choices that reach a box: no greyed rows */
       function row(txt,tip,fn,dis){
+        if(dis) return;
         var b=document.createElement('button');
         b.type='button';b.className='dbtn vw-opt';b.textContent=txt;
-        b.title=tip;b.disabled=!!dis;
+        b.title=tip;
         b.addEventListener('click',function(e){
           e.stopPropagation();overlayHide(menu);fn();});
         menu.appendChild(b);
       }
       var nS=styleKinCount(k,'slide'),nD=styleKinCount(k,'deck');
-      row('All '+k.word+' on the current slide ('+nS+')',
-        'Every other '+k.label+' box on slide '+(cur+1),
+      row('On this slide','The '+nS+' other '+(nS===1?k.one:k.word)
+        +' on slide '+(cur+1),
         function(){styleApplyAll('slide');},!nS);
-      row('All '+k.word+' in a range of slides',
-        'Choose the first and last slide',function(){
+      row('On some slides','The '+k.word+' on the slides you choose',function(){
           askText({title:'Apply to the '+k.word+' in a range of slides',
             what:'Every '+k.label+' box on these slides takes this box’s '
               +'look.',
@@ -43882,9 +43938,11 @@
             styleApplyAll('range',f-1,t-1);
           });
         },N<2);
-      row('All '+k.word+' in the presentation ('+nD+')',
-        'Every other '+k.label+' box on every slide — what the Apply '
-        +'to all button does',function(){styleApplyAll('deck');},!nD);
+      row('In the whole presentation','The '+nD+' other '
+        +(nD===1?k.one:k.word)+' on every slide, as Apply style does',
+        function(){styleApplyAll('deck');},!nD);
+      if(!nD) menu.appendChild(pfEl('div','pfp-hint','No other '+k.word
+        +' in this presentation yet'));
     }
     ac.addEventListener('click',function(e){
       e.stopPropagation();
@@ -68502,8 +68560,11 @@
         (transBase(now)===t[0]).toString());
     });
     transDirSync(now);
-    var pv=$('#trans-preview');   /* a cut is nothing to see */
-    if(pv) pv.disabled=!now;
+    var pv=$('#trans-preview');   /* a cut is nothing to see: no Preview */
+    if(pv&&pv.hidden===!!now){
+      pv.hidden=!now;
+      if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+    }
     /* a cut takes no time */
     var du=$('#trans-dur');
     if(du){
@@ -102965,7 +103026,8 @@
          label; the tile has no label, and "Faint" alone would name
          nothing */
       var word=SV_SEP_TILE[v]||name;
-      l.disabled=!svOn;
+      /* there only while the slides scroll: a greyed tile is no choice */
+      if(l.hidden===svOn){l.hidden=!svOn;svRegroup();}
       l.setAttribute('aria-label','Between slides: '+name);
       if(t&&t.textContent!==word) t.textContent=word;
     }
@@ -102974,9 +103036,14 @@
     var d=$('#vw-scroll-dir'),r=$('#vw-scroll-rail');
     if(d) d.setAttribute('aria-pressed',scrollAcross()?'true':'false');
     if(r){
-      r.disabled=!scrollAcross();
+      if(r.hidden===scrollAcross()){r.hidden=!scrollAcross();svRegroup();}
       r.setAttribute('aria-pressed',scrollRailOn()?'true':'false');
     }
+  }
+  /* a View tile come or gone: the group is laid out again */
+  function svRegroup(){
+    if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+    if(typeof scheduleRibbonFit==='function') scheduleRibbonFit();
   }
   function svToggle(){
     svOn=!svOn;
@@ -104725,7 +104792,7 @@
          ['never','Do not collapse automatically']].forEach(function(o){
           var b=row(o[1],function(){partFoldCfgSet({rule:o[0]});},
             /* the limits are in the Combine tab's Settings */
-            o[0]==='big'?'Change the limits in Home › Sections › '
+            o[0]==='big'?'Change the limits in View › Sections › '
               +'Settings':null);
           if(pfc.rule===o[0]){
             b.classList.add('on');b.setAttribute('aria-checked','true');}
@@ -106392,6 +106459,22 @@
   window.SemApp.deckState=function(){
     return deckEl.hidden?null:{name:pres.name,slide:cur};
   };
+  /* Where the address points (app.js updateHash). A project with File
+     control up and no file open is the project's own place: the file the
+     editor loaded under the page is no place to go Back to. */
+  window.SemApp.deckWhere=function(){
+    if(deckEl.hidden) return null;
+    if(typeof projPageKey!=='undefined'&&projPageKey==='empty'&&projPageBn)
+      return {name:projPageBn,files:true};
+    return {name:pres.name,slide:cur};
+  };
+  /* ...and that place reached again, by Back or Forward or the address:
+     the project's File control with no file open, its tabs as they are */
+  window.SemApp.deckFilesOpen=function(nm){
+    if(!nm||typeof projRec!=='function'||!projRec(nm)) return false;
+    if(binderOn()===nm&&!deckEl.hidden){projEmptyOpen(nm);return true;}
+    return window.SemApp.deckOpen(nm,0);
+  };
   /* each slide's page, for the browser suites */
   window.SemApp.deckPages=function(){
     return (pres.slides||[]).map(function(s){return pageOf(s).id;});};
@@ -106459,6 +106542,15 @@
   };
   window.SemApp.deckOpen=function(name,slide){
     if(!name) return false;
+    /* a file of the project whose File control stands with nothing open
+       (Forward, or its address): it opens as its tab, over the page */
+    var pb=typeof projPageKey!=='undefined'&&projPageKey==='empty'
+      &&projPageBn&&typeof projRec==='function'?projRec(projPageBn):null;
+    if(pb&&pb.members.some(function(m){return m.deck===name;})){
+      projTabShow(projPageBn,'d:'+name);
+      if(typeof slide==='number'&&slide>0&&pres.name===name) go(slide);
+      return true;
+    }
     /* The automatic deck is not the one the URL names until the draft store
        has said so. Both are called "presentation" (the default name, and
        the name of the first deck anyone keeps), so the name test alone
@@ -113753,24 +113845,23 @@
     else if(opening) binderShow(added[0].deck,0);
     else {renderPresTabs();if(!deckEl.hidden) renderFilm();}
   }
-  function binderNewMember(nm){
-    var name=binderFreeName(nm+' - Presentation');
+  /* A new, blank presentation for project `nm`: in the project's brand
+     kit where it has one, else in the look of the file on screen. Never
+     in a poster's page: a presentation made beside a poster is a
+     presentation. */
+  function binderNewDeck(nm,name){
     var d={name:name,slides:[emptySlide()]};
-    tplWas='blank';   /* the project's brand kit, where it has one */
-    if(pres&&pres.page&&kitOfProject(nm)&&!pageById(pres.page).poster)
-      d.page=pres.page;
-    if(!kitStart(d,nm)&&pres&&!isBinderPres(pres)){
-      /* a new member takes the look of the one on screen */
-      ['page','tokens','styles','types','masters','pageBg']
+    /* (with File control up and no file open, nothing is on screen) */
+    var on=!!pres&&!isBinderPres(pres)&&!(typeof projPageKey!=='undefined'
+      &&projPageKey==='empty');
+    var pg=on&&pres.page&&!pageById(pres.page).poster?pres.page:'';
+    if(pg&&kitOfProject(nm)) d.page=pg;
+    if(!kitStart(d,nm)&&on){
+      ['tokens','styles','types','masters','pageBg']
         .forEach(function(k){if(pres[k]!=null) d[k]=deep(pres[k]);});
+      if(pg) d.page=pg;
     }
-    if(!draftSet(name,JSON.stringify(d),true)){
-      toast('Could not make it — this browser had no room',8000);
-      return;
-    }
-    projectKeepNew(d);   /* a new deck is saved only once changed */
-    binderEdit(nm,function(b){b.members.push({deck:name,own:1});});
-    binderShow(name,0);
+    return d;
   }
   /* a linked member becomes a copy kept in the binder */
   function binderOwnIt(nm,deck){
@@ -116161,13 +116252,17 @@
     if(keepIt) markDirty();
   }
   /* Under the question that names a new file: what it starts as, and in
-     which brand kit. `was` is the template it was already made from. */
+     which brand kit. `was` is the template it was already made from.
+     With `pick` ({kind}) nothing is made yet: the choice is kept on it
+     (pick.t, pick.kit) for the file made once the question is answered,
+     and pick.name(t) is the name a card puts in an untouched Name. */
   var tplWas='blank';
-  function tplStrip(host,keepIt){
-    var kind=tplKindOf(pres),now=tplWas,inp=$('#ask-in'),auto=inp?inp.value:'';
+  function tplStrip(host,keepIt,pick){
+    var kind=pick?pick.kind:tplKindOf(pres),now=pick?'blank':tplWas,
+      inp=$('#ask-in'),auto=inp?inp.value:'';
     /* a project's own kit, which the file was made in */
     var pk=kitProj()?kitOfProject(kitProj()):null,
-      kitNowId=pk&&pres.kit&&pres.kit.id===pk.id?pk.id:'';
+      kitNowId=pk&&(pick||(pres.kit&&pres.kit.id===pk.id))?pk.id:'';
     var lab=document.createElement('div');lab.className='ask-lab lb-tpl-lab';
     lab.textContent='Start as';
     var grid=document.createElement('div');grid.className='nt-grid tpl-grid';
@@ -116194,6 +116289,11 @@
       return d;
     }
     function again(){
+      if(pick){
+        pick.t=find(now);pick.kit=kitOf();kitRow();
+        if(inp){inp.focus();inp.select();}
+        return;
+      }
       tplApply(find(now),kind,kitOf(),keepIt);
       kitRow();
       if(inp){inp.focus();inp.select();}
@@ -116227,7 +116327,9 @@
         $$('.tpl-card',grid).forEach(function(x){
           x.setAttribute('aria-pressed',String(x.dataset.tpl===now));});
         /* a name nobody has typed says what it is */
-        if(inp&&inp.value===auto&&!kitProj()){
+        if(inp&&inp.value===auto&&pick&&pick.name){
+          auto=pick.name(t);inp.value=auto;}
+        else if(inp&&inp.value===auto&&!kitProj()){
           auto=kindFreeName(t?(t.stem||t.label)
             :kind==='poster'?'poster':kind==='starboard'?'starboard'
             :'presentation');
@@ -116239,6 +116341,8 @@
     function draw(){
       var o=tplOffers(kind);
       grid.textContent='';
+      /* Blank alone is no choice: no row of one card */
+      lab.hidden=grid.hidden=!o[0].length&&!o[1].length;
       [null].concat(o[0]).forEach(function(t){grid.appendChild(card(t));});
       o[1].forEach(function(t){
         var w=document.createElement('span');w.className='lb-tplown';
@@ -116265,7 +116369,8 @@
       kr.appendChild(s);
     }
     host.appendChild(kr);
-    kitLoad(function(){if(kitNowId) draw();kitRow();});
+    if(pick){pick.t=null;pick.kit=kitOf();}
+    kitLoad(function(){if(kitNowId) draw();kitRow();if(pick) pick.kit=kitOf();});
     if(!tplGot) tplLoad(function(){if(grid.isConnected) draw();});
   }
   /* what the question that names a new file has under it, or nothing */
@@ -116287,15 +116392,9 @@
     if(!tplIsFile(f)) return false;
     var t=tplProjList(bn).filter(function(x){return x.fid===f.id;})[0];
     if(!t) return false;
-    askYes({title:'Make a new '+(TPL_WORDS[t.kind]||['',''])[1]+' from “'
-        +t.label+'”?',
-      what:'It is made in this project, as the template has it.',
-      ok:'Make the '+(TPL_WORDS[t.kind]||['',''])[1],cancel:'Cancel'},function(y){
-      if(y!==true) return;
-      tplWas=t.id;
-      projNewIn(bn,projParent(f.path)==='templates'?'':projParent(f.path),
-        t.kind==='poster'?'deck':t.kind,t);
-    });
+    /* the question that names it is the one asked */
+    projNewIn(bn,projParent(f.path)==='templates'?'':projParent(f.path),
+      t.kind==='poster'?'deck':t.kind,t);
     return true;
   }
   function tplBoot(){
@@ -120284,7 +120383,9 @@
   /* Under the question that names a new logbook (askText's `more`): what
      it starts as. `keepIt`: a file that is kept already (a project's) is
      kept as what it becomes. */
-  function lbTplStrip(host,keepIt,inProject){
+  /* `choice` ({}): nothing is made yet; the template picked is kept on it
+     (choice.t) for the logbook made once the question is answered */
+  function lbTplStrip(host,keepIt,inProject,choice){
     var now='blank',inp=$('#ask-in'),auto=inp?inp.value:'';
     var lab=document.createElement('div');lab.className='ask-lab lb-tpl-lab';
     lab.textContent='Start as';
@@ -120295,7 +120396,7 @@
       var id=t?t.id:'blank';
       if(id===now) return;
       now=id;
-      lbTplApply(t,keepIt);
+      if(choice) choice.t=t; else lbTplApply(t,keepIt);
       $$('.lb-tplcard',grid).forEach(function(b){
         b.setAttribute('aria-pressed',String(b.dataset.tpl===now));});
       /* a name nobody has typed says what it is */
@@ -137596,6 +137697,8 @@
     /* not drawn again under a note being written */
     if(typeof jnControlBusy==='function'&&jnControlBusy(nm)){
       jnBoardsDraw();return;}
+    if(fdpTicksFor!==nm){fdpTicks={};fdpTicksFor=nm;}
+    var ticking=!!projRec(nm);
     var keepScroll=($('#deck-folder')||{}).scrollTop||0;
     /* (the notes' search is the same box on the page drawn again) */
     var keepField=document.activeElement;
@@ -137610,9 +137713,9 @@
     /* where it is saved, shown on hover; the ribbon's Save into folder
        changes it */
     var disk=folderDiskName(nm);
-    h.title=(disk?'Saved in '+disk:'Kept in this browser, not in a folder')
-      +'\nDouble-click to rename the project';
-    ic.title=h.title.split('\n')[0];
+    var kept=disk?'Saved in '+disk:'Kept in this browser, not in a folder';
+    h.title=fdpCountWords(b)+'\n'+kept+'\nDouble-click to rename the project';
+    ic.title=kept;
     function renameProject(){
       askText({title:'Rename the project',value:b.name,ok:'Rename'},
         function(v){
@@ -137637,19 +137740,14 @@
         folderPageClose();folderOpenNamed(ups[0],'');});
       tt.insertBefore(up,h);
     }
-    var summary=fdpEl('div','fdp-sub');
-    fdpCountWords(b).split(', ').forEach(function(part,i){
-      if(i) summary.appendChild(document.createTextNode(', '));
-      summary.appendChild(fdpEl('span',i?'':'fdp-total',part));
-    });
-    tt.appendChild(summary);
     head.appendChild(tt);
     head.appendChild(fdpEl('span','deck-spring'));
     head.appendChild(qBtn('File control lists every file in the project: '
-      +'List, one row each -- Show details adds each file’s size, where it '
+      +'List -- Show details adds each file’s size, where it '
       +'is kept, Read only, Duplicate and Options -- or Large icons, a '
       +'picture of each file, a bigger preview when you point at one. '
-      +'Double-click a file to open it. '
+      +'Double-click a file to open it; tick several to open or delete '
+      +'them together. '
       +'Drag a file or folder onto a folder to move it. Add files, on the '
       +'ribbon, and Ctrl+V put files in the selected folder. '
       +'Outside this project: the file is kept '
@@ -137714,10 +137812,6 @@
     }
     /* Keep the folder hierarchy and file details in one view. */
     var cols=fdpEl('div','ct-cols fdp-cols');
-    cols.setAttribute('aria-hidden','true');
-    ['File','','Kind','','Contents','Size','Storage & editing','Actions'].forEach(function(w,i){
-      cols.appendChild(fdpEl('span',['ct-c-name','fdp-open-cell','ct-c-kind',
-        'ct-c-preview','ct-c-n','ct-c-sz','ct-c-where','ct-c-opt'][i],w));});
     col.appendChild(cols);
     var files=fdpFiles(nm,b), byDeck={};
     Array.from(files.children).forEach(function(row){
@@ -137738,10 +137832,15 @@
         if(row){
           var name=row.querySelector('.ct-c-name');
           if(name){
-            name.style.paddingLeft=(30+item.depth*26)+'px';
-            if(item.depth) name.style.setProperty('--fdp-depth',item.depth);
+            name.style.paddingLeft=(FDP_TICK+FDP_CHEV+item.depth*FDP_STEP)+'px';
+            if(ticking&&!row.classList.contains('fdp-sub'))
+              name.appendChild(fdpTick(nm,item.key,item.name));
           }
+          if(item.depth) row.style.setProperty('--fdp-depth',item.depth);
           row.dataset.key=item.key;
+          /* the one picked (a file just made is) stays picked when drawn
+             again */
+          if(pjtSel===item.key) row.classList.add('is-sel');
           row.dataset.folder=(b.members.find(function(m){return m.deck===item.deck;})||{}).loc||'';
           row.addEventListener('contextmenu',function(e){
             e.preventDefault();pjtSel=item.key;pjtMenu(row,e);});
@@ -137750,14 +137849,14 @@
         return;
       }
       var row=pjtRow(item);row.tabIndex=0;
-      row.style.paddingLeft=(12+item.depth*26)+'px';
+      row.style.paddingLeft=(FDP_TICK+item.depth*FDP_STEP)+'px';
       if(item.depth) row.style.setProperty('--fdp-depth',item.depth);
       if(item.k==='file'){
         var main=fdpEl('span','fdp-tree-main');
         while(row.firstChild) main.appendChild(row.firstChild);
-        main.style.paddingLeft=(item.depth*26)+'px';
-        if(item.depth) main.style.setProperty('--fdp-depth',item.depth);
-        row.style.paddingLeft='12px';row.style.removeProperty('--fdp-depth');
+        main.style.paddingLeft=(FDP_TICK+item.depth*FDP_STEP)+'px';
+        if(ticking) main.appendChild(fdpTick(nm,item.key,item.name));
+        row.style.paddingLeft='0';
         row.classList.add('fdp-tree-file');row.appendChild(main);
         row.appendChild(fdpOpenCell(nm,item.key,item.name));
         row.appendChild(ctCell('ct-c-kind',item.kind==='image'?'Image'
@@ -137817,8 +137916,131 @@
     });
     files.appendChild(fdpImagesRow(nm));
     col.appendChild(files);
+    fdpColsDraw(cols,nm);
     if(typeof projSrcCheckAll==='function') projSrcCheckAll(nm);
     foot();
+  }
+  /* ---- Ticks ----
+     A box down the side of each file of a project: the files ticked open
+     together, or are deleted together, from the bar that takes the column
+     heads' place while any is ticked. */
+  /* the list's left edge: the ticks, then a folder's arrow, then one step
+     in for each folder a row is in */
+  var FDP_TICK=34,FDP_CHEV=20,FDP_STEP=26;
+  var fdpTicks={},fdpTicksFor='';
+  function fdpTick(nm,key,name){
+    var t=document.createElement('input');
+    t.type='checkbox';t.className='fdp-tick';t.dataset.key=key;
+    t.checked=!!fdpTicks[key];
+    t.setAttribute('aria-label','Select “'+name+'”');
+    t.title='Select “'+name+'”, to open or delete with others';
+    t.addEventListener('pointerdown',function(e){e.stopPropagation();});
+    t.addEventListener('click',function(e){e.stopPropagation();});
+    t.addEventListener('dblclick',function(e){e.stopPropagation();});
+    t.addEventListener('change',function(){
+      if(t.checked) fdpTicks[key]=1; else delete fdpTicks[key];
+      var c=$('#deck-folder .fdp-cols');
+      if(c) fdpColsDraw(c,nm);
+    });
+    return t;
+  }
+  /* the keys ticked, in the order the list shows them */
+  function fdpTicked(){
+    return $$('#deck-folder .fdp-files .fdp-tick').filter(function(t){
+      return t.checked;}).map(function(t){return t.dataset.key;});
+  }
+  function fdpTickAll(on){
+    $$('#deck-folder .fdp-files .fdp-tick').forEach(function(t){
+      t.checked=on;
+      if(on) fdpTicks[t.dataset.key]=1; else delete fdpTicks[t.dataset.key];
+    });
+  }
+  function fdpColsDraw(cols,nm){
+    cols.textContent='';
+    var ticks=$$('#deck-folder .fdp-files .fdp-tick'),keys=fdpTicked();
+    var ov=$('#deck-folder');
+    if(ov) ov.classList.toggle('fdp-ticking',keys.length>0);
+    cols.classList.toggle('fdp-tickbar',keys.length>0);
+    var name=fdpEl('span','ct-c-name');
+    if(ticks.length){
+      var all=document.createElement('input');all.type='checkbox';
+      all.className='fdp-tick fdp-tick-all';
+      all.checked=keys.length===ticks.length;
+      all.indeterminate=keys.length>0&&keys.length<ticks.length;
+      all.setAttribute('aria-label',all.checked?'Select none':'Select every file');
+      all.title=all.getAttribute('aria-label');
+      all.addEventListener('change',function(){
+        fdpTickAll(all.checked);
+        fdpColsDraw(cols,nm);
+      });
+      name.appendChild(all);
+    }
+    if(!keys.length){
+      name.appendChild(document.createTextNode('File'));
+      cols.appendChild(name);
+      ['','Kind','','Contents','Size','Storage & editing','Actions']
+        .forEach(function(w,i){
+        cols.appendChild(fdpEl('span',['fdp-open-cell','ct-c-kind',
+          'ct-c-preview','ct-c-n','ct-c-sz','ct-c-where','ct-c-opt'][i],w));});
+      return;
+    }
+    name.appendChild(fdpEl('span','fdp-tick-n',keys.length+' selected'));
+    name.appendChild(fdpBtn('open','Open','Open the selected files, each in '
+      +'its own tab',function(){fdpTickOpen(nm);},'fdp-tick-open'));
+    name.appendChild(fdpBtn('trash','Delete','Delete the selected files, '
+      +'asked first',function(){fdpTickDelete(nm);},'fdp-tick-del'));
+    name.appendChild(fdpBtn('none','Clear','Untick them',function(){
+      fdpTickAll(false);fdpColsDraw(cols,nm);},'fdp-tick-clear'));
+    cols.appendChild(name);
+  }
+  function fdpTickOpen(nm){
+    var keys=fdpTicked();
+    if(!keys.length) return;
+    keys.forEach(function(k){projTabAdd(nm,k);});
+    fdpTicks={};
+    projTabShow(nm,keys[0]);
+  }
+  function fdpTickDelete(nm){
+    var keys=fdpTicked(),b=binderRec(nm);
+    if(!keys.length||!b) return;
+    var decks=[],files=[],names=[],out=0;
+    keys.forEach(function(k){
+      if(k.indexOf('d:')===0){
+        var m=b.members.filter(function(x){return x.deck===k.slice(2);})[0];
+        if(!m) return;
+        decks.push(m);names.push(binderShort(nm,m));
+        if(!m.own) out++;
+      } else if(k.indexOf('f:')===0){
+        var f=projFile(nm,k.slice(2));
+        if(f){files.push(f);names.push(projBase(f.path));}
+      }
+    });
+    if(!names.length) return;
+    var n=names.length;
+    askYes({title:'Delete '+(n===1?'“'+names[0]+'”':n+' files')+'?',
+      what:(n>1?names.slice(0,5).map(function(x){return '“'+x+'”';}).join(', ')
+        +(n>5?' and '+(n-5)+' more':'')+'. ':'')
+        +(n===1?'It is':'They are')+' deleted for good'
+        +(out?', here and among your files':'')+'. This cannot be undone.',
+      ok:'Delete',cancel:'Keep '+(n===1?'it':'them'),danger:true},function(y){
+      if(y!==true) return;
+      flushTextEdits();
+      var gone={};decks.forEach(function(m){gone[m.deck]=1;});
+      var here=!!(pres&&gone[pres.name]);
+      var nx=here?(b.members.filter(function(x){return !gone[x.deck]
+        &&binderMemberHere(x.deck)&&!folderIsOne(x.deck);})[0]||{}).deck:'';
+      if(nx) binderShow(nx);
+      decks.forEach(function(m){
+        binderRemove(nm,m.deck,true);
+        deletePresByName(m.deck,binderShort(nm,m));
+      });
+      files.forEach(function(f){projDeleteFile(nm,f.id,true);});
+      fdpTicks={};
+      fdpSay='Deleted '+(n===1?'“'+names[0]+'”':n+' files');
+      if(here&&!nx){binderOpen(nm);return;}
+      folderPageSoon(nm,true);
+      setTimeout(folderPageDraw,0);
+    });
   }
   /* New, whose menu has the three kinds, and Open: two buttons */
   /* a menu row with its icon before its label */
@@ -137917,10 +138139,8 @@
     sec.appendChild(grid);
     return sec;
   }
-  function folderNewKind(nm,kind){
-    flushTextEdits();
-    var name=binderFreeName(nm+' - '+(kind==='logbook'?'Logbook'
-      :kind==='notes'?'Notes':'Starboard'));
+  /* a new, empty logbook, notes page or starboard for project `nm` */
+  function folderKindDeck(nm,kind,name){
     var d=kind==='logbook'
       /* Auto: the app's theme on screen, white on paper */
       ?{name:name,kind:'logbook',page:'a4p',
@@ -137928,22 +138148,12 @@
         flow:{k:'text',text:''},slides:[]}
       :kind==='notes'?{name:name,kind:'notes',cards:[],slides:[emptySlide()]}
       :sbDress({name:name,kind:'starboard',slides:[emptySlide()]});
-    tplWas='blank';
     if(kind==='starboard') kitStart(d,nm);
     if(kind==='logbook'){
       var keep=pres;pres=d;
       try{d.slides.push(lbPageNew());}finally{pres=keep;}
     }
-    if(!draftSet(name,JSON.stringify(d),true)){
-      toast('This browser had no room for the new file',8000);return;}
-    projectKeepNew(d);
-    binderEdit(nm,function(b){b.members.push({deck:name,own:1});});
-    folderPageClose();
-    projTabShow(nm,'d:'+name);
-    binderShow(name,0);
-    /* a word processor opens with the caret on the first line, as File >
-       New logbook does */
-    if(kind==='logbook') lbCaretStart();
+    return d;
   }
   /* ---- the files ---- */
   function fdpWhere(nm,m){
@@ -138101,6 +138311,7 @@
       +(it.open?' is-open':'')+(pjtSel===it.key?' is-sel':''));
     t.tabIndex=0;t.setAttribute('role','listitem');
     t.dataset.key=it.key;
+    t.dataset.kind=pjtKind(it);   /* its icon's colour, as in the list */
     if(it.deck) t.dataset.deck=it.deck;
     var th=fdpEl('span','fdp-icon-th'),sub='';
     if(it.k==='deck'){
@@ -138272,6 +138483,7 @@
       var row=fdpEl('div','ct-row fdp-row'+(pres&&pres.name===m.deck?' on':'')
         +(m.own?'':' linked'));
       row.dataset.deck=m.deck;row.dataset.at=String(i);
+      row.dataset.kind=k||'deck';
       row.setAttribute('role','listitem');
       var hd=fdpEl('div','ct-hd');
       var n=fdpCountOf(d,k);
@@ -138783,10 +138995,12 @@
       fdpMenuRow(mm,'eraser','Delete',function(){fdpDelete(nm,m);},
         'Delete \u201c'+sn+'\u201d, asked first','fdp-del');
     } else {
-      fdpMenuRow(mm,'minus','Remove from the project',function(){
+      fdpMenuRow(mm,'minus','Take out of the project',function(){
         binderRemove(nm,m.deck,true);setTimeout(folderPageDraw,0);},
-        '\u201c'+sn+'\u201d is kept among your presentations as it is; the '
+        '\u201c'+sn+'\u201d is kept among your files as it is; the '
           +'project no longer lists it');
+      if(here) fdpMenuRow(mm,'eraser','Delete',function(){fdpDelete(nm,m);},
+        'Delete \u201c'+sn+'\u201d, asked first','fdp-del');
     }
     overlayMount(chip,mm);
   }
@@ -138815,16 +139029,22 @@
       +'presentations, and no longer in this project';
     setTimeout(folderPageDraw,0);
   }
+  /* Deleted for good, asked first. A file kept in the project can be
+     saved as its own file instead; one kept outside it (linked in) is
+     deleted there too, or only taken out. */
   function fdpDelete(nm,m){
     var sn=binderShort(nm,m),d=folderDeck(m.deck);
     var lb=d&&presKind(d)==='logbook',nt=d&&presKind(d)==='notes',
       n=nt?(d.cards||[]).length:d?(d.slides||[]).length:0;
     askYes({title:'Delete \u201c'+sn+'\u201d?',
       what:'\u201c'+sn+'\u201d and its '+n+' '+(nt?'note':lb?'page':'slide')
-        +(n===1?'':'s')+' are deleted for good. This cannot be undone.',
-      note:'To keep it outside the project instead, save it as its own file.',
-      ok:'Delete',alt:'Save as own file',cancel:'Keep it',danger:true},
+        +(n===1?'':'s')+' are deleted for good'
+        +(m.own?'':', here and among your files')+'. This cannot be undone.',
+      ok:'Delete',alt:m.own?'Save as own file':'Only take it out',
+      cancel:'Keep it',danger:true},
       function(y){
+        if(y==='alt'&&!m.own){
+          binderRemove(nm,m.deck,true);setTimeout(folderPageDraw,0);return;}
         if(y==='alt'){fdpSaveOwn(nm,m);return;}
         if(y!==true) return;
         flushTextEdits();
@@ -139561,12 +139781,16 @@
         :'Create or choose a folder for this project')
         +'. Linked files stay outside unless copied in.';
     }
-    /* the folder's Copy every file in: off with nothing linked */
+    /* the folder's Copy every file in: there only with something linked
+       (a greyed button waiting for a link is no use) */
     var ca=document.getElementById('fc-copyall');
     if(ca&&on){
       var lk=(binderRec(bn)||{members:[]}).members.some(function(m){
         return !m.own&&!folderIsOne(m.deck)&&binderMemberHere(m.deck);});
-      if(ca.disabled===lk) ca.disabled=!lk;
+      if(ca.hidden===lk){
+        ca.hidden=!lk;
+        if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+      }
     }
     var fs=document.getElementById('mi-fsave');
     if(fs&&on){
@@ -139602,10 +139826,10 @@
       var nm=binderOn();if(nm) folderSaveDisk(nm);});
     /* the File control tab: a new file of each kind, one of yours in,
        every file outside brought in */
-    [['fc-new-pres',function(nm){folderPageClose();projNewIn(nm,'','presentation');}],
-     ['fc-new-log',function(nm){projNewIn(nm,'','logbook');}],
-     ['fc-new-star',function(nm){projNewIn(nm,'','starboard');}],
-     ['fc-new-notes',function(nm){projNewIn(nm,'','notes');}],
+    [['fc-new-pres',function(nm){projNewIn(nm,pjtHereDir(),'presentation');}],
+     ['fc-new-log',function(nm){projNewIn(nm,pjtHereDir(),'logbook');}],
+     ['fc-new-star',function(nm){projNewIn(nm,pjtHereDir(),'starboard');}],
+     ['fc-new-notes',function(nm){projNewIn(nm,pjtHereDir(),'notes');}],
      ['fc-new-folder',function(nm){projNewFolder(nm,pjtHereDir());}],
      ['fc-upload',function(nm){projUploadAsk(nm,pjtHereDir());}],
      ['fc-save-folder',function(nm){folderSaveInto(nm);}],
@@ -139674,26 +139898,35 @@
      (a file deleted from it: true), or the project was open already and
      is gone back to as it was left ('back') */
   function folderPageSoon(nm,keep){
+    /* A project opened with nothing open shows File control, never the
+       file the editor loaded under it: that file is veiled from now, in
+       the same task as it was opened (so it is never painted), until the
+       page is up. */
+    if(!keep) deckEl.classList.add('pj-veil');
     setTimeout(function(){
-      if(binderOn()!==nm||deckEl.hidden||$('#bnd-pick')) return;
-      /* A project opens on File control, with no file open. */
-      if(typeof projOpenBare==='function'&&projRec(nm)){
-        if(keep){
-          if($('#deck-folder')&&fdpFor===nm) folderPageDraw();
-          /* left with nothing open: nothing open again */
-          else if(keep==='back'&&!projTabs(nm).length) projEmptyOpen(nm);
-          return;
-        }
-        projOpenBare(nm);
-        return;
-      }
-      /* the page already up for another folder shows this one */
-      if($('#deck-folder')){
-        if(fdpFor!==nm){fdpPick=null;folderPageDraw();}
-        return;
-      }
-      folderPage();
+      try{folderPageNow(nm,keep);}
+      finally{deckEl.classList.remove('pj-veil');}
     },0);
+  }
+  function folderPageNow(nm,keep){
+    if(binderOn()!==nm||deckEl.hidden||$('#bnd-pick')) return;
+    /* A project opens on File control, with no file open. */
+    if(typeof projOpenBare==='function'&&projRec(nm)){
+      if(keep){
+        if($('#deck-folder')&&fdpFor===nm) folderPageDraw();
+        /* left with nothing open: nothing open again */
+        else if(keep==='back'&&!projTabs(nm).length) projEmptyOpen(nm);
+        return;
+      }
+      projOpenBare(nm);
+      return;
+    }
+    /* the page already up for another folder shows this one */
+    if($('#deck-folder')){
+      if(fdpFor!==nm){fdpPick=null;folderPageDraw();}
+      return;
+    }
+    folderPage();
   }
   /* a folder renamed keeps its directory and what it said of it */
   function folderRenamed(old,nm){
@@ -140368,6 +140601,10 @@
       if(binderCtx&&binderCtx.name===bn&&!deckEl.hidden) binderShow(deck);
       else binderOpen(bn,deck);
       renderPresTabs();
+      if(projJustMade===deck){
+        projJustMade='';
+        if(isLogbook()&&typeof lbCaretStart==='function') lbCaretStart();
+      }
       return;
     }
     projPageOpen(bn,key);
@@ -140583,7 +140820,15 @@
     if(it.k==='file') return it.kind==='image'?bic('image')
       :it.kind==='bib'?bic('quote'):kitIsFile(it)?bic('brandkit')
       :tplIsFile(it)?bic('template'):bic('text');
-    return it.kind?kindIconOf(it.kind):bic('newdeck');
+    return (it.kind&&kindIconOf(it.kind))||bic('present');
+  }
+  /* what colours a row's icon (deck.css [data-kind]) */
+  function pjtKind(it){
+    if(it.k==='dir') return 'dir';
+    if(it.k==='gen') return it.key==='g:refs'?'bib':'image';
+    if(it.k==='file') return it.kind==='image'?'image':it.kind==='bib'?'bib'
+      :'file';
+    return it.kind||'deck';
   }
   function pjtRow(it){
     var b=document.createElement('div');
@@ -140593,6 +140838,7 @@
     b.setAttribute('role','treeitem');
     b.tabIndex=-1;
     b.dataset.key=it.key;
+    b.dataset.kind=pjtKind(it);
     if(it.path!=null) b.dataset.path=it.path;
     if(it.deck) b.dataset.deck=it.deck;
     b.setAttribute('aria-level',String(it.depth+1));
@@ -140601,6 +140847,13 @@
     if(it.k==='dir'){
       chev.textContent=it.shut?'▸':'▾';
       b.setAttribute('aria-expanded',String(!it.shut));
+    }
+    /* All images and All references open like a folder of what is in
+       them (pjtGenKids) */
+    if(it.k==='gen'){
+      var gopen=pjtGenIsOpen(projOn(),it.key);
+      chev.textContent=gopen?'▾':'▸';
+      b.setAttribute('aria-expanded',String(gopen));
     }
     b.appendChild(chev);
     var ic=document.createElement('span');ic.className='rp-ic';
@@ -140653,14 +140906,18 @@
     if(!pane||pane.hidden) return;
     var rows=pjtRows(bn);
     var sig=JSON.stringify([bn,rows,pjtSel,
-      typeof projSrcSig==='function'?projSrcSig():'']);
+      typeof projSrcSig==='function'?projSrcSig():'',pjtGenSig(bn)]);
     if(sig===pjtWas&&host.firstChild) return;
     pjtWas=sig;
     var ae=document.activeElement,had=(ae&&host.contains(ae)&&ae.dataset)
       ?ae.dataset.key:'';
     var top=host.scrollTop;
     host.innerHTML='';
-    rows.forEach(function(it){host.appendChild(pjtRow(it));});
+    rows.forEach(function(it){
+      host.appendChild(pjtRow(it));
+      if(it.k==='gen'&&!pjtQ&&pjtGenIsOpen(bn,it.key))
+        pjtGenKids(bn,it.key).forEach(function(r){host.appendChild(r);});
+    });
     if(rows.length<2&&!pjtQ){
       var e=document.createElement('div');e.className='selpane-empty';
       e.textContent='Nothing in the project yet. New makes a file; Add files '
@@ -140718,6 +140975,78 @@
     }
     projTabShow(bn,key);
   }
+  /* ---- All images and All references, opened like folders ----
+     Each lists what it holds, one row each: a picture (a file of the
+     project, or one inside a presentation, by where it is used) and a
+     reference (its key and title). A press on one goes to it. Which are
+     open is this browser's, per project. */
+  var PJT_GEN_KEY=PFX+'pjt-gen-open';
+  function pjtGenAll(){
+    var o=null;
+    try{o=JSON.parse(lsGet(PJT_GEN_KEY)||'null');}catch(e){o=null;}
+    return (o&&typeof o==='object')?o:{};
+  }
+  function pjtGenIsOpen(bn,key){
+    var o=pjtGenAll();return !!(o[bn]&&o[bn][key]);}
+  function pjtGenToggle(bn,key){
+    if(!bn) return;
+    var o=pjtGenAll(),p=o[bn]||(o[bn]={});
+    if(p[key]) delete p[key]; else p[key]=1;
+    if(!Object.keys(p).length) delete o[bn];
+    lsSet(PJT_GEN_KEY,JSON.stringify(o),true);
+    pjtRender();
+  }
+  /* what the open lists hold, for the tree's redraw check */
+  function pjtGenSig(bn){
+    var out=[];
+    if(pjtGenIsOpen(bn,'g:images')) out.push(projImageRows(bn).map(function(r){
+      return r.k==='file'?r.f.id:(r.uses[0]||{}).deck+':'+r.src.length;}));
+    if(pjtGenIsOpen(bn,'g:refs')) out.push(Object.keys(projBibEntries().all));
+    return out;
+  }
+  function pjtGenKids(bn,key){
+    var out=[];
+    function kid(kind,icon,name,title,go){
+      var r=document.createElement('div');
+      r.className='rp-row pjt-row pjt-genkid';
+      r.setAttribute('role','treeitem');r.tabIndex=-1;
+      r.dataset.key=key+'/'+out.length;r.dataset.kind=kind;
+      r.setAttribute('aria-level','2');
+      r.style.paddingLeft='22px';
+      r.appendChild(pfEl('span','rp-chev',''));
+      var ic=pfEl('span','rp-ic');ic.innerHTML=icon;r.appendChild(ic);
+      r.appendChild(pfEl('span','nm',name));
+      r.title=title;r._go=go;
+      out.push(r);
+    }
+    if(key==='g:images'){
+      projImageRows(bn).forEach(function(r){
+        if(r.k==='file'){
+          kid('image',bic('image'),projBase(r.f.path),r.f.path
+            +'. Press to open it',function(){projTabShow(bn,'f:'+r.f.id);});
+          return;
+        }
+        var u=r.uses[0]||{};
+        var where=binderShort(bn,{deck:u.deck})+' › slide '+((u.slide||0)+1);
+        kid('image',bic('image'),r.fname||where,'In '+where
+          +'. Press to go to it',function(){projGoTo(bn,u.deck,u.slide||0);});
+      });
+      if(!out.length) out.push(pfEl('div','pjt-genkid-none','No pictures yet'));
+    } else if(key==='g:refs'){
+      var all=projBibEntries().all;
+      Object.keys(all).sort().forEach(function(k){
+        var e=all[k]||{},t=String(e.title||'').replace(/[{}]/g,'');
+        kid('bib',bic('quote'),k+(t?' \u2014 '+t:''),(t||k)
+          +'. Press to show it in References',function(){
+            rpOpenKey=k;refPaneOpen({view:'all',in:''});});
+      });
+      if(!out.length) out.push(pfEl('div','pjt-genkid-none','No references yet'));
+    }
+    return out;
+  }
+  function pjtGenKidGo(row){
+    if(row&&typeof row._go==='function') row._go();
+  }
   function pjtFold(row,want){
     var bn=projOn(),path=row.dataset.path;
     if(!bn||path==null) return;
@@ -140744,38 +141073,83 @@
   }
 
   /* ---- Making, moving, renaming, deleting ------------------------------ */
-  /* a new presentation, logbook or starboard in folder `dir`: the makers
-     of 57d/57v, then the new member put in its folder */
+  /* A new presentation, logbook, starboard or notes page in folder `dir`.
+     Its name, and what it starts as, are asked first; then it is made and
+     shown where it now is, in File control with its row picked. It is not
+     opened: a double-click on the row does that. `tpl`: one of the
+     project's templates it is made from. */
   function projNewIn(bn,dir,kind,tpl){
-    var b=projRec(bn);
-    if(!b) return;
-    var before={};
-    b.members.forEach(function(m){before[m.deck]=1;});
-    if(projPageKey) projPageClose(true);
-    if(dir) pjtShutSet(bn,dir,false);
+    if(!projRec(bn)) return;
+    if(projPageKey&&projPageKey!=='empty') projPageClose(true);
     if(kind==='bib'){projNewText(bn,dir,'references.bib');return;}
-    if(kind==='logbook'||kind==='starboard'||kind==='notes') folderNewKind(bn,kind);
-    else binderNewMember(bn);
-    if(dir) projEdit(bn,function(r){
-      r.members.forEach(function(m){if(!before[m.deck]) m.loc=dir;});});
-    var after=projRec(bn),created=after&&after.members.filter(function(m){
-      return !before[m.deck];})[0];
-    /* made from one of the project's templates */
-    if(tpl&&created&&pres&&pres.name===created.deck){
-      if(kind==='logbook') lbTplApply(tpl,true);
-      else {tplApply(tpl,tpl.kind,kitOfProject(bn),true);tplWas=tpl.id;}
+    if(['logbook','starboard','notes'].indexOf(kind)<0) kind='deck';
+    var word={deck:'Presentation',logbook:'Logbook',starboard:'Starboard',
+      notes:'Notes'}[kind];
+    function free(w){
+      return binderFreeName(bn+' - '+w).slice((bn+' - ').length);}
+    var pick={kind:kind,t:tpl||null,kit:null,
+      name:function(t){return free(t?t.label:word);}};
+    var strip=tpl?null:kind==='logbook'
+      ?function(h){lbTplStrip(h,false,true,pick);}
+      :kind==='notes'?null:function(h){tplStrip(h,false,pick);};
+    askText({title:NEW_SAYS[kind],label:'Name',value:free(tpl?tpl.label:word),
+      ok:'Create',more:strip},function(v){
+      var nm=(v==null)?'':String(v).trim();
+      if(nm) projNewMake(bn,dir,kind,nm,pick);
+    });
+  }
+  /* ...and made: kept, in its folder, and picked in File control */
+  function projNewMake(bn,dir,kind,short,pick){
+    flushTextEdits();
+    var name=binderFreeName(bn+' - '+short),d;
+    if(kind==='logbook'&&pick.t) d=lbTplBuild(pick.t);
+    else if(pick.t) d=tplBuild(pick.t);
+    else d=kind==='deck'?binderNewDeck(bn,name):folderKindDeck(bn,kind,name);
+    if(pick.kit&&kind!=='logbook'&&kind!=='notes'){
+      var keep=pres;pres=d;
+      try{kitInto(pick.kit,{});}finally{pres=keep;syncCustomTypes();}
     }
-    if(created) setTimeout(function(){
-      /* The question takes the caret a new logbook opened with. It goes
-         back once the logbook is named (or on Cancel), as File > New
-         logbook does; left on nothing, the first words typed would be
-         lost. */
-      if(projOn()===bn) projRename(bn,'d:'+created.deck,
-        kind==='logbook'?lbCaretStart:null,
-        /* what it starts as, kept as it becomes */
-        kind==='logbook'?function(h){lbTplStrip(h,true,true);}
-          :tplMore()&&function(h){tplStrip(h,true);});
-    },150);
+    d.name=name;
+    if(!draftSet(name,JSON.stringify(d),true)){
+      toast('This browser had no room for the new file',8000);return;}
+    projectKeepNew(d);
+    binderEdit(bn,function(b){
+      var m={deck:name,own:1};
+      if(dir) m.loc=dir;
+      b.members.push(m);
+    });
+    if(dir) pjtShutSet(bn,dir,false);
+    projJustMade=name;
+    /* A project with none of its files in hand (a new, empty one) takes
+       this file as the one under File control, as a project opened with
+       nothing open has: the project is then the one in hand, its tree and
+       its doors with it. In one task, so the file is never painted. */
+    if(binderOn()!==bn){
+      binderOpen(bn,name);
+      projEmptyOpen(bn);
+    }
+    projShowRow(bn,'d:'+name);
+  }
+  /* the file just made: a logbook opened the first time takes the caret,
+     ready for its first words (projTabShow) */
+  var projJustMade='';
+  /* File control up, with the row of `key` picked and in view */
+  function projShowRow(bn,key){
+    pjtSel=key;
+    if(typeof pjtRender==='function') pjtRender();
+    if($('#deck-folder')) folderPageDraw();
+    else if(typeof folderPage==='function') folderPage(bn);
+    setTimeout(function(){
+      var row=null;
+      /* (the row itself: its tick carries the same key) */
+      $$('#deck-folder .fdp-files>[data-key]').forEach(function(r){
+        if(r.dataset.key===key) row=r;});
+      if(!row) return;
+      $$('#deck-folder .is-sel').forEach(function(x){
+        x.classList.toggle('is-sel',false);});
+      row.classList.add('is-sel');
+      try{row.scrollIntoView({block:'nearest'});}catch(e){}
+    },60);
   }
   var PROJ_BIB_START='% References for this project, in BibTeX. Cite one '
     +'as [@key] in any text, or press Cite beside it.\n\n';
@@ -140941,10 +141315,11 @@
       ok:'Delete it',cancel:'Keep it',danger:true},function(y){
       if(y===true) go();});
   }
-  /* a member taken out of the project: 57d's own question (a file kept
-     in it is deleted with it, asked first) */
+  /* a member deleted for good, asked first (57v fdpDelete) */
   function projDeleteDeck(bn,deck){
-    if(typeof binderRemove==='function') binderRemove(bn,deck);
+    var b=projRec(bn),m=b&&b.members.filter(function(x){
+      return x.deck===deck;})[0];
+    if(m) fdpDelete(bn,m);
   }
   function projDeleteDir(bn,path){
     var b=projRec(bn),u=projUnder(b,path);
@@ -141149,9 +141524,11 @@
         'Keep everything in it in the project itself; the presentation '
         +'outside is not changed');
       pjtMoveRows(m,bn,key);
-      pjtMenuRow(m,bic('trash'),mm.own?'Delete':'Take out of the project',
-        function(){projDeleteDeck(bn,deck);},
-        mm.own?'Asks first':'It stays among your presentations','warn');
+      if(!mm.own) pjtMenuRow(m,bic('minus'),'Take out of the project',
+        function(){binderRemove(bn,deck,true);},
+        'It stays among your files, as it is');
+      pjtMenuRow(m,bic('trash'),'Delete',function(){projDeleteDeck(bn,deck);},
+        'Asks first','warn');
     } else {
       var f=projFile(bn,key.slice(2));
       if(!f) return;
@@ -141468,6 +141845,8 @@
     if(!$('#deck-folder')) folderPage(bn);
     renderPresTabs();
     shtWas='';shtRender();
+    /* the address is the project's now, not the file under the page */
+    if(typeof routeSync==='function') routeSync();
   }
   /* A project opened from Home, the library, a file or Open opens with
      nothing open, on File control. */
@@ -142164,10 +142543,7 @@
       +'images folder, every use tied to the file: kept once in the '
       +'project’s folder',function(){projInsideAll(bn);});
     every.id='pfp-every-file';
-    every.disabled=!inside.length;
-    if(!inside.length) every.title='Every picture of the project is a file '
-      +'of the project already';
-    acts.appendChild(every);
+    if(inside.length) acts.appendChild(every);
     acts.appendChild(pfBtn(bic('reload'),'Refresh all','Each picture taken from '
       +'your computer or a notebook is read again wherever no permission is '
       +'needed (pictures that need permission are named), and every picture '
@@ -142194,6 +142570,7 @@
     var pref=projImgPrefs();
     col.setAttribute('data-isz',pref.size);
     var vw=pfEl('div','pfp-acts pfp-imgview');
+    var head=col.querySelector('.pfp-head');
     /* found by name, narrowed to one file (45b picAllBar) */
     var pairs=[],picApply=null;
     function choice(lab,words,key,val,icon){
@@ -142208,7 +142585,7 @@
     vw.appendChild(pfEl('span','pfp-vlab','Picture size'));
     [['s','Small'],['m','Medium'],['l','Large']].forEach(function(p){
       vw.appendChild(choice('Picture size',p[1],'size',p[0]));});
-    col.appendChild(vw);
+    if(head) head.appendChild(vw); else col.appendChild(vw);
     picApply=picAllBar(bn,col,pairs);
     if(pref.view==='grid'){
       var grid=pfEl('div','pfp-grid');grid.id='pfp-images';
@@ -142269,18 +142646,10 @@
           var fw=pfEl('span','pfp-from-cell',' from '+(f.from.k==='nb'
             ?('the notebook “'+(f.from.nbtitle||splitRef(f.from.ref)[0])+'”')
             :(f.from.name||projBase(f.path))));
+          /* (only news: the source changed since it was taken) */
           var bdg=projSrcBadge(f.id);
-          if(bdg&&projSrcState(f.id)!=='same'){
+          if(bdg&&projSrcState(f.id)==='changed'){
             fw.appendChild(document.createTextNode(' '));fw.appendChild(bdg);}
-          /* Refresh from source sits here, beside where the file came from;
-             in the last column it pushed every row's buttons past the
-             page's edge at 1320 px. */
-          var sb=pfBtn(bic('reload'),f.from.k==='nb'?'Refresh from notebook'
-            :'Refresh from source','Read '+projSrcWhat(f)+' again; every use '
-            +'of '+projBase(f.path)+' takes the new picture',function(){
-              projSrcRefresh(bn,f.id);});
-          sb.classList.add('pfp-src-b');
-          fw.appendChild(sb);
           c4.appendChild(fw);
         }
         c2.textContent=(f.w?(f.w+' × '+f.h+' px\n'):'')+projSizeWords(f.size||0);
@@ -142290,11 +142659,15 @@
           c2.textContent=im.naturalWidth+' × '+im.naturalHeight+' px\n'
             +projSizeWords(f.size||Math.round(im.src.length*0.75));
         });
-        var rb=pfBtn(bic('reload'),'Refresh','Every use of '+f.path+' takes the '
-          +'file as it is now',function(){projRefreshUses(bn,f.id);});
-        rb.disabled=!r.uses.length;
-        if(!r.uses.length) rb.title='Not used on any slide, so nothing to refresh';
-        c5.appendChild(rb);
+        /* One Refresh: a picture taken from somewhere is read from there
+           again, every use taking the new picture; a picture with no source
+           puts the file as it is back into its uses. None where there is
+           nothing to do. */
+        var rb=pfBtn(bic('reload'),'Refresh',f.from?('Read '+projSrcWhat(f)
+          +' again; every use of '+projBase(f.path)+' takes the new picture')
+          :('Every use of '+f.path+' takes the file as it is now'),function(){
+            if(f.from) projSrcRefresh(bn,f.id); else projRefreshUses(bn,f.id);});
+        if(f.from||r.uses.length) c5.appendChild(rb);
         /* Copy, to paste into any file of the project */
         c5.appendChild(pfBtn(bic('copy'),'Copy','Copy '+f.path+': Ctrl+V puts '
           +'the picture on a slide of any file of the project, tied to the '
@@ -142310,12 +142683,10 @@
         c4.appendChild(pfEl('span','pfp-in','Inside “'
           +binderShort(bn,{deck:first.deck})+'”'
           +(r.fname?(', from '+r.fname):'')));
-        var rb2=pfBtn(bic('reload'),'Refresh',r.linked?('Read '+(r.fname||'the file')
-          +' from this computer again'):'This picture was pasted or added '
-          +'without a file to read again; put it in the images folder to keep '
-          +'its uses together',function(){projRefreshInside(bn,r);});
-        rb2.disabled=!r.linked;
-        c5.appendChild(rb2);
+        /* (a picture pasted with no file behind it has nothing to read) */
+        if(r.linked) c5.appendChild(pfBtn(bic('reload'),'Refresh','Read '
+          +(r.fname||'the file')+' from this computer again',function(){
+            projRefreshInside(bn,r);}));
         c5.appendChild(pfBtn(bic('folder'),'Save as file','Keep this picture as a '
           +'file in the project’s images folder, every use of it tied to the '
           +'file',function(){projInsideToFile(bn,r);}));
@@ -142391,21 +142762,17 @@
       acts.appendChild(pfBtn(bic('open'),'Open its page','The picture’s own '
         +'page: replace, download, rename, delete',function(){
           close();projTabShow(bn,'f:'+r.f.id);}));
-      var rb=pfBtn(bic('reload'),'Refresh','Every use of '+r.f.path
-        +' takes the file as it is now',function(){
-          close();projRefreshUses(bn,r.f.id);});
-      rb.disabled=!r.uses.length;
-      if(r.f.from) acts.appendChild(pfBtn(bic('reload'),'Refresh from source',
-        'Read '+projSrcWhat(r.f)+' again; every use of '+projBase(r.f.path)
-          +' takes the new picture',function(){
-          close();projSrcRefresh(bn,r.f.id);}));
-      acts.appendChild(rb);
+      if(r.f.from||r.uses.length) acts.appendChild(pfBtn(bic('reload'),
+        'Refresh',r.f.from?('Read '+projSrcWhat(r.f)+' again; every use of '
+          +projBase(r.f.path)+' takes the new picture'):('Every use of '
+          +r.f.path+' takes the file as it is now'),function(){
+          close();
+          if(r.f.from) projSrcRefresh(bn,r.f.id); else projRefreshUses(bn,r.f.id);
+        }));
     } else {
-      var rb2=pfBtn(bic('reload'),'Refresh','Read '+(r.fname||'the file')
-        +' from this computer again',function(){
-          close();projRefreshInside(bn,r);});
-      rb2.disabled=!r.linked;
-      acts.appendChild(rb2);
+      if(r.linked) acts.appendChild(pfBtn(bic('reload'),'Refresh','Read '
+        +(r.fname||'the file')+' from this computer again',function(){
+          close();projRefreshInside(bn,r);}));
       acts.appendChild(pfBtn(bic('folder'),'Save as file','Keep this picture '
         +'as a file in the project’s images folder, every use of it '
         +'tied to the file',function(){close();projInsideToFile(bn,r);}));
@@ -142883,12 +143250,15 @@
       host.addEventListener('click',function(e){
         var row=e.target.closest&&e.target.closest('.pjt-row');
         if(!row) return;
+        if(row.classList.contains('pjt-genkid')){pjtGenKidGo(row);return;}
         pjtSelect(row,false);
         if(row.dataset.key.indexOf('p:')===0
            &&(e.target.closest('.rp-chev')||e.detail===1)){
           /* a folder folds on one click, as Overleaf's do */
           pjtFold(row);
         }
+        if(row.dataset.key.indexOf('g:')===0&&e.target.closest('.rp-chev'))
+          pjtGenToggle(projOn(),row.dataset.key);
       });
       host.addEventListener('dblclick',function(e){
         var row=e.target.closest&&e.target.closest('.pjt-row');
@@ -145508,6 +145878,34 @@
     document.addEventListener('sem:tablook',sync);
     if(b) b.setAttribute('aria-pressed',
       String(!APP.tabLookOn||APP.tabLookOn()));
+    /* Tab size, beside it: the tabs along the top and the bottom */
+    var ts=$('#vw-tabsize');
+    var TS=[['s','Small'],['m','Medium'],['l','Large']];
+    function tsSync(){
+      var v=APP.tabSize?APP.tabSize():'m';
+      doorVal('#vw-tabsize',(TS.filter(function(x){return x[0]===v;})[0]
+        ||TS[1])[1]);
+    }
+    if(ts) ts.addEventListener('click',function(e){
+      e.stopPropagation();
+      var m=document.createElement('div');m.className='sh-menu sht-menu';
+      menuHead(m,'Tab size, top and bottom');
+      var now=APP.tabSize?APP.tabSize():'m';
+      TS.forEach(function(x){
+        var r=pjtMenuRow(m,'',x[1],function(){
+          if(APP.tabSizeSet) APP.tabSizeSet(x[0]);},
+          x[1]+' tabs along the top and along the bottom');
+        r.setAttribute('aria-checked',String(x[0]===now));
+        r.setAttribute('role','menuitemradio');
+      });
+      pjtMenuAt(m,null,ts);
+    });
+    document.addEventListener('sem:tabsize',function(){
+      tsSync();
+      if(typeof shtFit==='function') shtFit();
+      if(typeof scheduleQatFit==='function') scheduleQatFit();
+    });
+    tsSync();
   }
 /* 58-command-search.js: find any command by name and run it.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
@@ -146484,6 +146882,13 @@
     if(n.pin) o.pin=1;
     if(n.arch) o.arch=1;
     if(n.fold) o.fold=1;             /* its heading only, on a board */
+    /* its size on a notes page: columns wide (2 to 6; 6 is the page's
+       width) and its height in px (absent: as tall as its words).
+       notes_page.py _note is the same. */
+    if(typeof n.span==='number'&&isFinite(n.span)&&n.span>=2&&n.span<=6)
+      o.span=Math.floor(n.span);
+    if(typeof n.ht==='number'&&isFinite(n.ht)&&n.ht>0)
+      o.ht=Math.max(60,Math.min(1600,Math.round(n.ht)));
     /* its number among its type's notes (like TASK-12): jnNumber */
     if(typeof n.num==='number'&&isFinite(n.num)&&n.num>=1)
       o.num=Math.min(1000000,Math.floor(n.num));
@@ -148651,11 +149056,27 @@
     Object.keys(by).forEach(function(p){jnDo(p,by[p]);});
   }
 
+  /* ---- A note's size: the choices ---- */
+  function jnSizeMenu(b,fn){
+    var m=jnMenu();
+    [['Normal',{span:null,ht:null},'One column wide, as tall as its words'],
+     ['Wide',{span:2},'Two columns wide'],
+     ['Wider',{span:3},'Three columns wide'],
+     ['Full width',{span:6},'As wide as the page']].forEach(function(x){
+      pjtMenuRow(m,bic('width'),x[0],function(){fn(x[1]);},x[2]);});
+    menuHead(m,'');
+    [['Tall',{ht:480},'A height of its own, taller than most notes'],
+     ['Fit the words',{ht:null},'As tall as its words']].forEach(function(x){
+      pjtMenuRow(m,bic('rowheight'),x[0],function(){fn(x[1]);},x[2]);});
+    jnMenuAt(b,m);
+  }
   /* ---- A CARD ------------------------------------------------------------ */
   var JN_CARD_ITEMS=12;
   function jnCard(B,page,n){
     var c=jnEl('article','jn-card'+(n.pin?' is-pin':''));
     c.dataset.id=n.id;c.dataset.page=page;
+    if(n.span) c.dataset.span=String(n.span);
+    if(n.ht) c.dataset.ht=String(n.ht);
     c.tabIndex=0;
     c.setAttribute('role','listitem');
     c.setAttribute('aria-label',jnCardSay(page,n));
@@ -148683,6 +149104,18 @@
     }
     var inn=jnEl('div','jn-card-in');
     c.appendChild(inn);
+    /* its corner, dragged, makes it wider (by whole columns) or taller */
+    if(B.o.kind==='page'&&!n.bin&&B.sizeArm){
+      var gr=jnEl('span','jn-grip');
+      gr.title='Drag to make this note wider or taller';
+      gr.addEventListener('pointerdown',function(e){
+        if(e.button!==0) return;
+        e.preventDefault();e.stopPropagation();
+        B.sizeArm(c,page,n,e);
+      });
+      gr.addEventListener('click',function(e){e.stopPropagation();});
+      c.appendChild(gr);
+    }
     /* a note collapsed to its heading: Collapse on Home, in its
        right-click menu or at the foot of the note open */
     var fold=!!n.fold;
@@ -148871,6 +149304,8 @@
   function jnCutSay(c){
     var b=c.querySelector('.jn-body');
     if(!b||b.classList.contains('jn-blank')) return;
+    if(c.classList.contains('has-ht')){
+      var was=c.querySelector('.jn-cut');if(was) was.remove();return;}
     var cut=b.scrollHeight>b.clientHeight+2,s=c.querySelector('.jn-cut');
     if(cut&&!s){
       s=jnEl('span','jn-cut','Open the note to read the rest');
@@ -149301,39 +149736,57 @@
         n+=jnPick(jnNotesOf(p),{view:'notes'}).length;});
       return n<7;
     }
+    /* The selected notes' actions: on the notes page on screen, the
+       ribbon's Selected group (Home); in File control and the pane, which
+       have no notes ribbon, the bar over the notes (and a tab's look, a
+       picture of a page, draws into no ribbon). */
+    function selHost(){
+      var r=o.ribbon?document.getElementById('jn-sel-row'):null;
+      return r||selbar;
+    }
     function drawSel(){
       /* only notes still here are selected */
       B.sel=B.sel.filter(function(x){return jnNotesOf(x.page).some(function(n){
         return n.id===x.id;});});
-      selbar.hidden=!B.sel.length;
+      var host=selHost(),onRbn=host!==selbar;
+      selbar.hidden=onRbn||!B.sel.length;
       /* File control's: a search is for when there are notes to search */
-      bar.hidden=!!B.sel.length||(o.kind==='control'&&jnFew());
-      selbar.innerHTML='';selFolds=[];
+      bar.hidden=(!onRbn&&!!B.sel.length)||(o.kind==='control'&&jnFew());
+      host.innerHTML='';selFolds=[];
+      if(onRbn){
+        var lab=document.getElementById('jn-sel-lab');
+        if(lab) lab.textContent=B.sel.length?B.sel.length+' selected':'Selected';
+        if(typeof scheduleRibbonFit==='function') scheduleRibbonFit();
+      }
       if(!B.sel.length) return;
       var n=B.sel.length,ns=B.sel.map(function(x){
         return (jnFind(x.id,x.page)||{}).note;}).filter(Boolean);
-      selbar.appendChild(jnBtn(bic('exit'),n+' selected','Unselect every note (Esc)',
-        function(){B.unsel();},'jn-seln'));
+      var seln=jnBtn(bic('exit'),onRbn?'Unselect':n+' selected',
+        'Unselect every note (Esc)',function(){B.unsel();},'jn-seln');
+      /* on the ribbon it closes the group, after Delete */
+      if(!onRbn) host.appendChild(seln);
       var ps=[];
       B.sel.forEach(function(x){if(ps.indexOf(x.page)<0) ps.push(x.page);});
       function keep(){return B.sel.slice();}
       if(B.st.view==='bin'){
-        selbar.appendChild(jnBtn(bic('undo'),'Restore','Put the selected notes back',function(){
+        host.appendChild(jnBtn(bic('undo'),'Restore','Put the selected notes back',function(){
           jnSet(keep(),{bin:null});B.unsel();}));
-        selbar.appendChild(jnBtn(bic('trash'),'Delete for good',
+        host.appendChild(jnBtn(bic('trash'),'Delete for good',
           'Delete the selected notes for good',function(){
             var l=keep();B.unsel();
             ps.forEach(function(p){jnDo(p,[{k:'del',ids:l.filter(function(x){
               return x.page===p;}).map(function(x){return x.id;})}]);});
           }));
+        if(onRbn) host.appendChild(seln);
         return;
       }
       /* the selection's bar is on one row too: what does not fit (Copy
          first, then Archive, Type, Labels, Colour and Pin) moves to the top
          of More */
       function act(ic,lab,title,fn){
-        var b=jnBtn(ic,lab,title,fn);selbar.appendChild(b);
-        selFolds.unshift({b:b,ic:ic,lab:lab.replace(' ▾',''),title:title,fn:fn});
+        var b=jnBtn(ic,lab,title,fn);host.appendChild(b);
+        if(!onRbn) selFolds.unshift({b:b,ic:ic,lab:lab.replace(' ▾',''),
+          title:title,fn:fn});
       }
       var pinned=ns.every(function(x){return x.pin;});
       act(bic('pin'),pinned?'Unpin':'Pin',
@@ -149358,13 +149811,15 @@
         function(b){
           var l=keep(),one=ns.length===1?ns[0].type||'':'-';
           jnTypeMenu(b,ps[0],one,function(id){jnSet(l,{type:id||null});});});
+      act(bic('width'),'Size ▾','How wide and tall the selected notes are',
+        function(b){var l=keep();jnSizeMenu(b,function(f){jnSet(l,f);});});
       var arch=ns.every(function(x){return x.arch;});
       act(bic('archive'),arch?'Unarchive':'Archive',
         arch?'Put the selected notes back':'Put the selected notes away, without deleting the notes',
         function(){var l=keep();B.unsel();jnArch(l,!arch);});
       act(bic('copy'),'Copy','Make a copy of the selected notes',function(){
         keep().forEach(function(x){jnCopyOf(x.page,x.id);});B.unsel();});
-      selbar.appendChild(jnBtn(bic('menu'),'More ▾','Move, copy the words, use in a document',
+      host.appendChild(jnBtn(bic('menu'),'More ▾','Move, copy the words, use in a document',
         function(b){
           var l=keep(),m=jnMenu(),fold=selFolds.filter(function(f){
             return f.b.hidden;}).reverse();
@@ -149382,8 +149837,9 @@
           if(typeof jnUseRows==='function') jnUseRows(m,l,{});
           jnMenuAt(b,m);
         }));
-      selbar.appendChild(jnBtn(bic('trash'),'Delete','Move the selected notes to the bin',
+      host.appendChild(jnBtn(bic('trash'),'Delete','Move the selected notes to the bin',
         function(){var l=keep();B.unsel();jnBin(l);}));
+      if(onRbn){host.appendChild(seln);return;}
       selFit(true);
     }
     var selFolds=[],selW=0;
@@ -149895,33 +150351,37 @@
         var w=one?Math.min(W,680):(W-gap*(cols-1))/cols;
         var cards=[].filter.call(g.children,function(c){
           return c.classList.contains('jn-card');});
-        cards.forEach(function(c){c.style.width=w+'px';jnCutSay(c);});
+        /* a note's own size: whole columns wide (never more than the
+           row has), and its own height */
+        var sps=cards.map(function(c){
+          return one?1:Math.max(1,Math.min(cols,+c.dataset.span||1));});
+        cards.forEach(function(c,k){
+          c.style.width=(w*sps[k]+gap*(sps[k]-1))+'px';
+          var ht=+c.dataset.ht||0;
+          c.style.height=ht?ht+'px':'';
+          c.classList.toggle('has-ht',!!ht);
+          jnCutSay(c);});
         var hs=cards.map(function(c){return c.offsetHeight;});
         var tops=[];
         for(var i=0;i<cols;i++) tops.push(0);
+        /* each under the shortest run of columns it fits, leftmost first */
         cards.forEach(function(c,k){
-          var at=0;
-          for(var j=1;j<cols;j++) if(tops[j]<tops[at]-1) at=j;
+          var sp=sps[k],at=0,top=Infinity;
+          for(var j=0;j+sp<=cols;j++){
+            var t=Math.max.apply(null,tops.slice(j,j+sp));
+            if(t<top-1){top=t;at=j;}
+          }
           c.style.left=Math.round(at*(w+gap))+'px';
-          c.style.top=Math.round(tops[at])+'px';
-          tops[at]+=hs[k]+gap;
+          c.style.top=Math.round(top)+'px';
+          for(var q=at;q<at+sp;q++) tops[q]=top+hs[k]+gap;
         });
         g.style.height=Math.max(0,Math.max.apply(null,tops)-gap)+'px';
         g._cols=cols;g._w=w;g._n=cards.length;g._W=W;
       });
-      /* A few notes are a block in the middle, under Take a note, since one
-         note at the left edge under a box in the middle of the page looks
-         wrong. The notes keep their size; with a row filled in any section
-         the columns start at the left as usual. */
-      var gs=$$('.jn-grid',list).filter(function(g){return g._W;}),off=0;
-      if(o.kind==='page'&&!one&&gs.length){
-        var used=Math.max.apply(null,gs.map(function(g){
-          return Math.min(g._n,g._cols);}));
-        var g0=gs[0];
-        if(used&&used<g0._cols) off=Math.round((g0._W-(used*g0._w+(used-1)*gap))/2);
-      }
-      $$('.jn-sec',list).forEach(function(s){
-        s.style.transform=off?'translateX('+off+'px)':'';});
+      /* The columns start at the left edge, under the left edge of Take a
+         note, which is as wide as the columns (deck.css .jn-k-page
+         .jn-take): a few notes line up with it rather than float in the
+         middle. */
       if(!was) return;
       /* Where less motion is asked for, a note that moved fades in where it
          is now rather than jumping there; a note or two new to the board
@@ -150042,6 +150502,47 @@
         document.addEventListener('keydown',esc,true);
       });
       c.addEventListener('dragstart',function(e){e.preventDefault();});
+    };
+    /* ---- a note's size, by its corner ----
+       Across, it snaps to whole columns (a list has one); down, it is a
+       height of its own. One change, made as the corner is let go. */
+    B.sizeArm=function(c,page,n,e){
+      var g=c.parentNode;
+      if(!g||!g._w) return;
+      var w=g._w,cols=g._cols,gap=12,one=host.classList.contains('is-list');
+      var r=c.getBoundingClientRect(),x0=e.clientX,y0=e.clientY,
+        sp0=one?1:Math.max(1,Math.min(cols,n.span||1)),sp=sp0,h=null,
+        moved=false;
+      c.classList.add('is-sizing');host.classList.add('jn-sizing');
+      function move(ev){
+        ev.preventDefault();
+        var dx=ev.clientX-x0,dy=ev.clientY-y0;
+        if(!moved&&Math.abs(dx)+Math.abs(dy)<4) return;
+        moved=true;
+        if(!one) sp=Math.max(1,Math.min(cols,
+          Math.round((r.width+dx+gap)/(w+gap))));
+        if(h!=null||Math.abs(dy)>=4)
+          h=Math.max(60,Math.min(1600,Math.round(r.height+dy)));
+        c.style.width=(w*sp+gap*(sp-1))+'px';
+        if(h!=null){c.style.height=h+'px';c.classList.add('has-ht');}
+      }
+      function up(){
+        document.removeEventListener('pointermove',move,true);
+        document.removeEventListener('pointerup',up,true);
+        document.removeEventListener('pointercancel',up,true);
+        c.classList.remove('is-sizing');host.classList.remove('jn-sizing');
+        if(!moved) return;
+        /* (the click that ends the drag opens nothing) */
+        B.dragged=true;setTimeout(function(){B.dragged=false;},0);
+        var f={};
+        if(sp!==sp0) f.span=sp>1?(sp>=cols&&cols>1?6:sp):null;
+        if(h!=null) f.ht=h;
+        if(Object.keys(f).length) jnSet([{id:n.id,page:page}],f);
+        else draw();
+      }
+      document.addEventListener('pointermove',move,true);
+      document.addEventListener('pointerup',up,true);
+      document.addEventListener('pointercancel',up,true);
     };
     /* ---- the doors others use ---- */
     B.draw=draw;
@@ -150310,7 +150811,7 @@
       jnPurge();
       jnPageFor=pres.name;
       h.className='deck-notes';
-      jnPageB=jnBoard(h,{kind:'page',pages:function(){
+      jnPageB=jnBoard(h,{kind:'page',ribbon:true,pages:function(){
         return isNotesPage()?[pres.name]:[];},
         taken:jnPageFocus,drawn:function(){jnHomeSync();}});
       jnPageFocus();
@@ -150960,11 +151461,15 @@
        select -- Dates, a table, the graph, an empty page -- not two greyed
        buttons) */
     var nocards=!on&&!!B&&isNotesPage()&&!B.shown().length;
+    /* the ribbon's Selected group: any notes selected, the bin's too */
+    var selon=!on&&!!B&&isNotesPage()&&B.sel.length>0;
     if(deckEl.classList.contains('jn-oncard')!==on
        ||deckEl.classList.contains('jn-picked')!==picked
+       ||deckEl.classList.contains('jn-selon')!==selon
        ||deckEl.classList.contains('jn-nocards')!==nocards){
       deckEl.classList.toggle('jn-oncard',on);
       deckEl.classList.toggle('jn-picked',picked);
+      deckEl.classList.toggle('jn-selon',selon);
       deckEl.classList.toggle('jn-nocards',nocards);
       if(typeof syncRibbonGroups==='function') syncRibbonGroups();
     }
@@ -151015,8 +151520,14 @@
     var col=st.color?(st.color==='none'?'No colour':jnColor(st.color)[1]):'';
     set('jn-f-col',bin,!!col,col?'Only the notes: '+col.toLowerCase()
       +': press to change':'Only the notes of a colour');
-    set('jn-f-clear',!(st.q||st.tag||st.type||st.color||(st.ntype&&!tv)),null,
-      'Show every note again');
+    /* Clear is there only with a filter on to clear: a greyed Clear is a
+       button waiting for nothing */
+    var clr=document.getElementById('jn-f-clear'),
+      none=!(st.q||st.tag||st.type||st.color||(st.ntype&&!tv));
+    if(clr&&clr.hidden!==none){
+      clr.hidden=none;
+      if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+    }
   }
   /* Has: what a note may have (the search's chips are the same) */
   function jnHasKinds(){
@@ -162472,9 +162983,11 @@
   }
   function fszOnce(){return fszKept().once!==false;}
   function fszIndent(){return fszKept().indent===true;}
-  /* In a project, a picture pasted or dropped from this computer is filed
-     in the project's images folder (on unless turned off). */
-  function fszProjPics(){return fszKept().projpics!==false;}
+  /* In a project, a picture pasted or dropped from this computer stays in
+     the presentation, as anywhere, and is listed with the rest under All
+     images; filed as a picture of the project's images folder only once
+     turned on. */
+  function fszProjPics(){return fszKept().projpics===true;}
   /* A project kept as a folder keeps each picture once, in its own file
      there (on unless turned off). */
   function fszProjOnce(){return fszKept().projonce!==false;}
