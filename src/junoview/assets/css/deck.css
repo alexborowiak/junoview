@@ -525,7 +525,8 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
 .rbn-search-adv .bic{width:11px;height:11px;opacity:.8;}
 /* Interactive guides, to the right of Search: the same height */
 .rbn-guides{all:unset;flex:none;align-self:center;display:inline-flex;
-  align-items:center;gap:5px;height:22px;margin-right:6px;padding:0 8px;
+  align-items:center;justify-content:center;gap:5px;box-sizing:border-box;
+  height:var(--rbn-btn-h);margin-right:6px;padding:0 8px;
   border:1px solid var(--chrome-line);border-radius:6px;cursor:pointer;
   background:var(--chrome-1);font:12px var(--sans);color:var(--chrome-ink-2);
   white-space:nowrap;}
@@ -2119,6 +2120,14 @@ body.slide-editing .presrail,body.slide-editing .presrail-show{z-index:134;}
 .deck.rbn-side .bg-scope{grid-template-columns:1fr 1fr;width:100%;
   grid-template-rows:auto var(--rbn-track) var(--rbn-track);}
 .deck.rbn-side .bg-scope-lab{grid-row:1;grid-column:1/3;}
+/* Along the ribbon the scope is two even columns with no word beside
+   them (the group says it): This | All over Slides | its box, and the box
+   only once Slides is the choice -- a box waiting to be typed in read as
+   switched off. It keeps its room, so choosing it moves nothing. */
+.deck:not(.rbn-side) .bg-scope{grid-template-columns:1fr minmax(74px,1fr);}
+.deck:not(.rbn-side) .bg-scope-lab{display:none;}
+#bg-scope:not(:has(>.bg-sc[data-sc="range"][aria-pressed="true"]))>.bg-range{
+  visibility:hidden;}
 .bg-sc{white-space:nowrap;}
 .bg-sc[aria-pressed="true"]{border-color:var(--accent);color:var(--chrome-ink);
   background:color-mix(in srgb,var(--accent) 18%,transparent);}
@@ -2189,6 +2198,9 @@ body.light .sw-menu>.hd-lab.bg-sec2{border-top-color:var(--chrome-line);}
 /* Text style after Paragraph (the same rung, later in the page); Case and
    Clear share the face's column */
 .rbn-txstyle{order:1;}
+/* ...but first of all in a presentation, a poster or a board: the style a
+   box wears is what it is (a title, a caption), so it leads */
+.deck:not(.kind-logbook):not(.kind-notes) .rbn-txstyle{order:-1;}
 .rbn-row>.fmt-caseclear{display:flex;align-items:center;gap:3px;}
 .rbn-row>.fmt-caseclear>.sh-drop{display:flex;}
 .rbn-linegrp{order:2;}
@@ -9669,17 +9681,6 @@ body.light .img-ov .oh-row{background:var(--surface-hover);
 .edit-tools .dbtn.dbtn-warn:hover:not(:disabled){
   background:color-mix(in srgb,var(--danger) 13%,transparent);
   border-color:color-mix(in srgb,var(--danger) 70%,transparent);}
-/* ---- An empty slide says how to begin ----
-   One faint line in the middle of a slide with nothing on it, on the
-   stage of the editor only. It is no object and takes no press, and is
-   never in a show, a thumbnail or a file; the first thing put on the
-   slide takes it away (20 renderAnnots sets an-bare). */
-.deck.editing .deck-stage .annot-layer.an-bare::before{
-  content:"Paste a picture here, or add a box from Objects or Text";
-  position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
-  text-align:center;pointer-events:none;font:500 14px/1.4 var(--sans);
-  color:inherit;opacity:.42;}
-@media print{.annot-layer.an-bare::before{content:none!important;}}
 /* A button that loses work and is always on its row (Delete this slide,
    Remove all the animations) is as quiet as its neighbours until it is
    pointed at or has the keys. Red at rest, it was the loudest button on
@@ -11328,6 +11329,31 @@ body.light .sw,body.light .sw.sw-tok,body.light .sw-rc{border-color:#0000002e;}
   height:var(--rbn-tile-h);margin-left:-1px;border-top-left-radius:0;
   border-bottom-left-radius:0;}
 .deck .edit-tools .rbn-grp.rbn-lone .dbtn .bic{width:24px;height:24px;}
+/* The odd one out of a group of small buttons (.rbn-odd, the last of an
+   odd count) is a tile too: it takes its whole column, so drawn as a small
+   button it hung halfway between the two rows, lined up with neither. */
+.rbn-row>.sh-drop.rbn-odd,.rbn-row>.dc-menuwrap.rbn-odd{height:var(--rbn-tile-h);}
+.deck .edit-tools .rbn-row>.dbtn.rbn-odd,
+.deck .edit-tools .rbn-row>.sh-drop.rbn-odd>.dbtn:not(.tx-caret),
+.deck .edit-tools .rbn-row>.dc-menuwrap.rbn-odd>.dbtn{
+  flex-direction:column;justify-content:center;gap:5px;
+  min-width:var(--rbn-tile-w);height:var(--rbn-tile-h);
+  /* one line of words, its ▾ with them */
+  width:fit-content;max-width:none;
+  padding:0 8px;white-space:nowrap;text-align:center;line-height:1.1;
+  font-size:11px;}
+.deck.erc-roomy .edit-tools .rbn-row>.dbtn.rbn-odd,
+.deck.erc-roomy .edit-tools .rbn-row>.sh-drop.rbn-odd>.dbtn:not(.tx-caret),
+.deck.erc-roomy .edit-tools .rbn-row>.dc-menuwrap.rbn-odd>.dbtn{font-size:13px;}
+.deck .edit-tools .rbn-row>.sh-drop.tx-split.rbn-odd{gap:0;}
+.deck .edit-tools .rbn-row>.sh-drop.tx-split.rbn-odd>.tx-caret{
+  height:var(--rbn-tile-h);margin-left:-1px;}
+.deck .edit-tools .rbn-row>.dbtn.rbn-odd .bic,
+.deck .edit-tools .rbn-row>:is(.sh-drop,.dc-menuwrap).rbn-odd>.dbtn .bic{
+  width:24px;height:24px;}
+.deck.rbn-dense .edit-tools .rbn-row>.dbtn.rbn-odd .bic,
+.deck.rbn-dense .edit-tools .rbn-row>:is(.sh-drop,.dc-menuwrap).rbn-odd>.dbtn .bic{
+  width:20px;height:20px;}
 /* Compact: the tiles' own icon and gap, so two lines of words fit */
 .deck.rbn-dense .edit-tools .rbn-grp.rbn-lone .dbtn .bic{width:20px;height:20px;}
 .deck.rbn-dense .edit-tools .rbn-grp.rbn-lone>.rbn-row>.dbtn,
@@ -12316,6 +12342,9 @@ body:not(.proj-on) #et-pimage{display:none!important;}
 /* No file open shows File control rather than one of these pages, and the
    presentation loaded under it shows no slides either */
 .deck.pfp-empty .dc-film{visibility:hidden;}
+/* a project opening on File control: nothing of the file under it shows
+   (57v folderPageSoon) */
+.deck.pj-veil :is(.deck-stage,.dc-film,.deck-sheets,.thumb-rail){visibility:hidden;}
 .deck-pfile[hidden]{display:none;}
 .pfp-col{max-width:1100px;}
 .pfp-head{gap:12px;}
@@ -12528,6 +12557,19 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .sht-project-tabs .sht-tab{font-size:13px;font-weight:600;}
 /* With little room (shtFit), the spacing shrinks before the tab does */
 .deck-sheets.sht-tight{gap:3px;padding:0 4px;}
+/* Tab size (View > Window; app.js tabSize): the bar under the slide */
+body.tabs-sm .deck{--sht-h:34px;}
+body.tabs-sm .deck .sht-tab,body.tabs-sm .deck .sht-project-tabs .sht-tab{
+  font-size:12px;padding-left:10px;}
+body.tabs-sm .deck .deck-sheets .sht-contents{min-height:30px;
+  padding:4px 10px;font-size:12px;}
+body.tabs-lg .deck{--sht-h:52px;}
+body.tabs-lg .deck .sht-tab,body.tabs-lg .deck .sht-project-tabs .sht-tab{
+  font-size:15px;padding-left:18px;}
+body.tabs-lg .deck .sht-ic .bic{width:17px;height:17px;}
+body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
+/* its folder icon at the size of the words beside it */
+.deck-sheets .sht-contents .bic{width:16px;height:16px;}
 .sht-tight .sht-contents{padding:7px 8px;margin-right:0;}
 .sht-tight .sht-contents::after{display:none;}
 .sht-tight #sht-add,.sht-tight .sht-more{padding:3px 5px;}
@@ -12610,7 +12652,11 @@ body.pj-dropping .pjt-dropzone{display:block;}
 
 .fdp-head .fdp-ic{align-self:flex-start;}
 
-.fx-tile#fc-copyall{min-width:112px;white-space:nowrap;}
+/* File control's tiles: each label on one line, so every tile is its icon
+   over one line of words (two lines met the tile's edges at a large text
+   scale) */
+.edit-tools .rbn-grp:is(#fc-new,#fc-files,#fc-folder) .fx-tile{
+  white-space:nowrap;}
 
 /* File control: one quiet status column and a compact, optional settings area. */
 .fdp-total{font-weight:600;color:var(--chrome-ink);}
@@ -13186,6 +13232,9 @@ body.light .src-place:hover{background:var(--surface-hover);}
 .deck.kind-notes.jn-picked:not(.jn-oncard) #edit-tools .rbn-jnfilt,
 .deck.kind-notes.jn-nocards:not(.jn-oncard) #edit-tools .rbn-jnpick{
   display:none!important;}
+/* the selected notes' own group, there only while notes are selected */
+.deck:not(.jn-selon) #edit-tools .rbn-jnsel,
+.deck.jn-oncard #edit-tools .rbn-jnsel{display:none!important;}
 .deck.editing.kind-notes>.deck-create,
 .deck.kind-notes .qat-playgrp,.deck.kind-notes .pane-tabs,
 .deck.kind-notes #zoom-val,.deck.kind-notes #zoom-out,
@@ -13383,6 +13432,23 @@ body.light .jn,body.light .jn-modal{--jn-mix:22%;}
   mask-image:linear-gradient(#000 calc(100% - 26px),#0006);}
 .jn-body:not(:has(>:nth-child(9))){-webkit-mask-image:none;mask-image:none;}
 .jn-k-page.is-list .jn-body{max-height:34em;}
+/* ---- A note's size ----
+   A note of its own height (has-ht) shows what fits; its corner (the grip,
+   on a notes page) is dragged to size it. */
+.jn-card.has-ht .jn-card-in{height:100%;display:flex;flex-direction:column;}
+.jn-card.has-ht .jn-card-in>*{flex:none;}
+.jn-card.has-ht .jn-words{flex:1 1 auto;min-height:0;overflow:hidden;}
+.jn-card.has-ht .jn-body{max-height:none;}
+.jn-grip{position:absolute;right:3px;bottom:3px;width:14px;height:14px;
+  cursor:nwse-resize;opacity:0;border-radius:3px;touch-action:none;
+  background:linear-gradient(135deg,transparent 52%,var(--chrome-ink-3) 52%,
+    var(--chrome-ink-3) 60%,transparent 60%,transparent 72%,
+    var(--chrome-ink-3) 72%,var(--chrome-ink-3) 80%,transparent 80%);}
+.jn-card:hover .jn-grip,.jn-card.is-sizing .jn-grip,
+.jn-card:focus-within .jn-grip{opacity:1;}
+.jn-card.is-sizing{z-index:5;box-shadow:0 0 0 2px var(--accent);}
+.jn-sizing,.jn-sizing *{cursor:nwse-resize!important;user-select:none;}
+.jn.is-board .jn-grip,.jn-card.ghost .jn-grip{display:none;}
 .jn-body ul,.jn-body ol,.jn-ed-body ul,.jn-ed-body ol{margin:2px 0;padding-left:1.5em;}
 .jn-body a,.jn-ci-t a{color:var(--accent);overflow-wrap:anywhere;}
 .jn-blank{color:var(--chrome-ink-3);font-style:italic;}
@@ -14531,6 +14597,11 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 /* less of the page for the selected notes' bar */
 .jn-k-page .jn-selbar{min-height:50px;}
 .jn-take{margin:4px auto 18px;}
+/* On a notes page Take a note is as wide as the notes under it, its edges
+   theirs: the whole width of the columns, or a list's one column (620px,
+   in the middle, as .is-list .jn-sec), being written in or not. */
+.jn-k-page:not(.is-list) .jn-take,.jn-k-page:not(.is-list) .jn-take.is-on{
+  max-width:none;}
 /* Take a note (or the search's chips, while the search is in use) is the
    first thing under the ribbon, with room over it. */
 .jn-k-page .jn-main{padding-top:18px;}
@@ -14714,3 +14785,91 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .fdp-h::first-letter,.fdp-set-g legend::first-letter,
 .sht-add-h::first-letter,.pz-xk::first-letter{
   text-transform:uppercase;}
+
+/* ---- File control's list: one tree, quiet rows ----
+   No line between rows and no tint on a folder: a row is its icon and
+   name, lit when pointed at or picked. Every row starts at one edge (the
+   ticks, then a folder's arrow: 57v FDP_TICK, FDP_CHEV), and what is in a
+   folder is one step (FDP_STEP) in from it, with a faint guide down from
+   the folder's arrow. */
+#deck-folder .fdp-files{gap:0;}
+#deck-folder .fdp-files>.ct-row,#deck-folder .fdp-files>.pjt-row{
+  position:relative;border:0;border-radius:6px;background:transparent;}
+#deck-folder .fdp-files .ct-hd,#deck-folder .fdp-cols{padding-left:0;}
+#deck-folder .fdp-files .ct-hd{min-height:38px;padding-top:2px;
+  padding-bottom:2px;}
+#deck-folder .fdp-files>.pjt-row{min-height:38px;}
+#deck-folder .fdp-files>.ct-row:hover,#deck-folder .fdp-files>.pjt-row:hover{
+  background:var(--surface-hover);}
+#deck-folder .fdp-files>.is-sel,#deck-folder .fdp-files>.is-sel:hover{
+  background:color-mix(in srgb,var(--accent) 14%,transparent);}
+#deck-folder .fdp-files .ct-c-name::before,
+#deck-folder .fdp-files>.pjt-row::before,
+#deck-folder .fdp-tree-main::before{content:none;}
+#deck-folder .fdp-files>[style*="--fdp-depth"]::after{content:"";
+  position:absolute;top:0;bottom:0;width:1px;pointer-events:none;
+  left:calc(34px + (var(--fdp-depth) - 1)*26px + 10px);
+  background:color-mix(in srgb,var(--chrome-ink-3) 35%,transparent);}
+/* (the arrow and the gap after it make FDP_CHEV's 20px, so a folder's
+   icon is over its files' icons a step in, and level with a file's beside
+   it) */
+#deck-folder .fdp-files>.pjt-row .rp-chev{width:14px;font-size:12px;
+  opacity:.7;}
+#deck-folder .fdp-files .ct-go{gap:6px;font-size:13px;}
+#deck-folder .fdp-files .ct-go .bic,
+#deck-folder .fdp-files>.pjt-row .rp-ic .bic{width:18px;height:18px;
+  opacity:1;}
+#deck-folder .fdp-files .ct-nm,#deck-folder .fdp-files>.pjt-row .nm{
+  font-weight:500;font-size:13px;}
+#deck-folder .fdp-files>.pjt-dir .nm{font-weight:600;}
+#deck-folder .fdp-files .ct-c-kind{color:var(--chrome-ink-2);font-size:12px;}
+#deck-folder .fdp-images .ct-c-name,#deck-folder .fdp-cols>.ct-c-name{
+  padding-left:54px;position:relative;}
+/* a file's preview, shown on the row pointed at or picked */
+#deck-folder .fdp-files .ct-ex{opacity:0;border-color:transparent;
+  background:transparent;}
+#deck-folder .fdp-files>:is(.ct-row:hover,.is-sel) .ct-ex,
+#deck-folder .fdp-files .ct-ex:focus-visible,
+#deck-folder .fdp-files .ct-ex[aria-expanded="true"]{opacity:1;
+  border-color:var(--chrome-line);}
+#deck-folder .fdp-files .ct-ex:hover{background:var(--surface-hover);}
+/* the ticks: a column down the left, quiet until a row is pointed at or
+   one is ticked */
+#deck-folder .fdp-tick{position:absolute;left:10px;top:50%;margin:0;
+  transform:translateY(-50%);width:15px;height:15px;cursor:pointer;
+  accent-color:var(--accent);opacity:.35;}
+#deck-folder .fdp-files>:hover .fdp-tick,#deck-folder .fdp-tick:checked,
+#deck-folder .fdp-tick:focus-visible,#deck-folder.fdp-ticking .fdp-tick,
+#deck-folder .fdp-cols .fdp-tick:hover{opacity:1;}
+#deck-folder .fdp-cols{min-height:32px;}
+#deck-folder .fdp-cols.fdp-tickbar>.ct-c-name{grid-column:1/-1;gap:8px;
+  font-size:12px;color:var(--chrome-ink);}
+#deck-folder .fdp-tick-n{font-weight:600;margin-right:6px;}
+#deck-folder .fdp-tickbar .prt-b{min-height:26px;padding:2px 10px;}
+/* ---- A file's kind, by its icon's colour ----
+   The same in File control and the project's tree beside the editor; each
+   hue is mixed with the theme's ink, so it is lighter on a dark theme and
+   darker on a light one. */
+:root{--k-deck:#ef8a5a;--k-logbook:#5aa6e8;--k-notes:#e0b33a;
+  --k-starboard:#a98cf2;--k-bib:#4fbf86;--k-image:#3cb9b9;}
+:is(#deck-folder .fdp-files,.pjt-list,#pjt-list) [data-kind] :is(.ct-go,.rp-ic) .bic,
+#deck-folder .fdp-icon[data-kind] :is(.fdp-icon-nm,.fdp-icon-th)>.bic{
+  color:color-mix(in srgb,var(--k-c,var(--chrome-ink-2)) 78%,var(--chrome-ink));}
+[data-kind="deck"]{--k-c:var(--k-deck);}
+[data-kind="logbook"]{--k-c:var(--k-logbook);}
+[data-kind="notes"]{--k-c:var(--k-notes);}
+[data-kind="starboard"]{--k-c:var(--k-starboard);}
+[data-kind="bib"]{--k-c:var(--k-bib);}
+[data-kind="image"]{--k-c:var(--k-image);}
+:is(#deck-folder .fdp-files,.pjt-list,#pjt-list) [data-kind="dir"] .rp-ic .bic{
+  color:var(--chrome-ink-2);}
+/* All images and All references opened in the tree: a row per picture
+   or reference, a step in */
+.pjt-genkid{cursor:pointer;}
+.pjt-genkid .nm{font-weight:400;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;min-width:0;}
+.pjt-genkid-none{padding:4px 8px 6px 44px;font-size:12px;
+  color:var(--chrome-ink-3);}
+.pjt-gen .rp-chev{cursor:pointer;}
+/* All images: View and Picture size at the head's right end */
+.pfp-head>.pfp-imgview{margin:0;flex-wrap:nowrap;align-self:center;}

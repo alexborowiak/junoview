@@ -286,13 +286,18 @@ def test_a_projects_new_has_them(page):
     answer_new_project(pg)
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden"
                          "&&document.getElementById('ask-t').textContent"
-                         ".startsWith('Rename')"
+                         ".startsWith('New logbook')"
                          "&&document.querySelectorAll('.lb-tplcard').length>=6",
                          timeout=15000)
     time.sleep(0.5)
     _pick(pg, "meeting")
     assert pg.evaluate("document.getElementById('ask-in').value") == "Meeting notes"
     pg.keyboard.press("Enter")
+    # made, not opened: File control picks its row, and it opens from there
+    pg.wait_for_function("!!document.querySelector("
+                         "'#deck-folder .fdp-row.is-sel .ct-go')", timeout=8000)
+    pg.evaluate("document.querySelector("
+                "'#deck-folder .fdp-row.is-sel .ct-go').click()")
     time.sleep(2)
     assert _p(pg, "p.name").endswith("Meeting notes") and "Agenda" in _html(pg)
     assert _p(pg, "p.kind") == "logbook"

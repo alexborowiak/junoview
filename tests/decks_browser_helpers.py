@@ -134,16 +134,32 @@ def answer_new_project(page) -> None:
     page.wait_for_function("!!SemApp.projOn()", timeout=10000)
 
 
-def answer_name(page, name: str | None = None) -> None:
-    """A file made in a project asks its name: `name`, or the one offered."""
+def answer_name(page, name: str | None = None, open_it: bool = True) -> None:
+    """A file made in a project asks its name first (`name`, or the one
+    offered), and is made without being opened: File control shows it, its
+    row picked. With `open_it` the test then opens it from there, as a
+    person does."""
     page.wait_for_function("""()=>!document.getElementById('ask-dlg').hidden
-      &&document.getElementById('ask-t').textContent.startsWith('Rename')""",
+      &&/^(Rename|New )/.test(document.getElementById('ask-t').textContent)""",
                            timeout=5000)
+    made = page.evaluate(
+        "document.getElementById('ask-t').textContent.startsWith('New ')")
     if name is not None:
         page.fill("#ask-in", name)
     page.keyboard.press("Enter")
     page.wait_for_function("document.getElementById('ask-dlg').hidden",
                            timeout=5000)
+    if not (made and open_it):
+        return
+    page.wait_for_function("""()=>!!document.querySelector(
+      '#deck-folder .fdp-row.is-sel .ct-go')""", timeout=5000)
+    # opened from its row, as a person does
+    page.evaluate("""()=>document.querySelector(
+      '#deck-folder .fdp-row.is-sel .ct-go').click()""")
+    page.wait_for_function("SemApp.projPage()===''"
+                           "&&!document.getElementById('deck-folder')",
+                           timeout=10000)
+    time.sleep(0.5)
 
 
 def open_from_file_control(page, deck: str | None = None) -> str:

@@ -2218,7 +2218,15 @@
         +'<span class="tg-chev" aria-hidden="true"></span></span>';
     }
     tgColour(h,g);
-    h.classList.toggle('tg-project',g.id.indexOf('project:')===0);
+    var isProj=g.id.indexOf('project:')===0;
+    h.classList.toggle('tg-project',isProj);
+    /* a project's chip says it is a folder: its icon before its name */
+    var pic=h.querySelector('.tg-ic');
+    if(isProj&&!pic){
+      pic=document.createElement('span');pic.className='tg-ic';
+      pic.setAttribute('aria-hidden','true');pic.innerHTML=bic('folder');
+      h.querySelector('.tg-pill').insertBefore(pic,h.querySelector('.tg-name'));
+    } else if(!isProj&&pic) pic.parentNode.removeChild(pic);
     function put(sel,txt){
       var s=h.querySelector(sel);
       if(s.textContent!==txt) s.textContent=txt;
@@ -3017,6 +3025,33 @@
     document.dispatchEvent(new CustomEvent('sem:tablook',{detail:{on:!!on}}));
   }
   APP.tabLookOn=lookOn;APP.tabLookSet=lookSet;
+  /* How big the tabs are, along the top and along the bottom: Small,
+     Medium (as they were made) or Large. This browser's, for every file
+     (View > Window > Tab size); a class on the body (app.css, deck.css). */
+  var TAB_SIZE_KEY='junoview:tab-size';
+  function tabSize(){
+    var v='';
+    try{v=localStorage.getItem(TAB_SIZE_KEY)||'';}catch(e){v='';}
+    return v==='s'||v==='l'?v:'m';
+  }
+  function tabSizeSet(v){
+    v=v==='s'||v==='l'?v:'m';
+    try{
+      if(v==='m') localStorage.removeItem(TAB_SIZE_KEY);
+      else localStorage.setItem(TAB_SIZE_KEY,v);
+    }catch(e){}
+    tabSizeApply();
+    /* the rows the tabs are in are measured again */
+    window.dispatchEvent(new Event('resize'));
+    document.dispatchEvent(new CustomEvent('sem:tabsize',{detail:{size:v}}));
+  }
+  function tabSizeApply(){
+    var v=tabSize(),cl=document.body&&document.body.classList;
+    if(!cl) return;
+    cl.toggle('tabs-sm',v==='s');cl.toggle('tabs-lg',v==='l');
+  }
+  APP.tabSize=tabSize;APP.tabSizeSet=tabSizeSet;
+  tabSizeApply();
   /* the tab under `t`, as what it stands for: k 'nb' (a notebook, by its
      stem), 'pr' (a presentation, project or other file, by name), 'pf' (a
      project's picture, references or text) or 'sh' (a tab of the bar under
@@ -4977,6 +5012,11 @@
   }
   function updateHash(){
     if(!routeReady) return;
+    /* a project's File control with no file open: the project's own
+       address, so Back never lands on the file loaded under the page */
+    var w=APP.deckWhere&&APP.deckWhere();
+    if(w&&w.files){
+      setHash('#/pres/'+encodeURIComponent(w.name)+'/files');return;}
     var d=APP.deckState&&APP.deckState();
     if(d&&d.name){
       /* A presentation is on screen while the address the page opened with
@@ -5059,12 +5099,19 @@
       goHome(true);
       return;
     }
+    if(parts[0]==='pres'&&parts[1]&&parts[2]==='files'&&APP.deckFilesOpen){
+      var wh=APP.deckWhere&&APP.deckWhere();
+      if(wh&&wh.files&&wh.name===parts[1]) return;
+      if(APP.deckFilesOpen(parts[1])) return;
+    }
     if(parts[0]==='pres'&&parts[1]){
       var slide=0;
       if(parts[2]&&/^s\d+$/i.test(parts[2]))
         slide=Math.max(0,parseInt(parts[2].slice(1),10)-1);
-      var st=APP.deckState&&APP.deckState();
-      if(st&&st.name===parts[1]){
+      var st=APP.deckState&&APP.deckState(),
+        stw=APP.deckWhere&&APP.deckWhere();
+      /* (not the file under a project's File control: that is not open) */
+      if(st&&st.name===parts[1]&&!(stw&&stw.files)){
         /* same presentation already open -> just move slide, keeping the
            current mode (don't reopen the editor / drop out of Present) */
         if(st.slide!==slide&&APP.deckGo) APP.deckGo(slide);

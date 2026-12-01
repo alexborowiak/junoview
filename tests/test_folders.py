@@ -454,7 +454,9 @@ def test_file_control_rows_and_the_one_way_link():
     # contents can be slides, pages or a board; storage and actions have
     # separate columns, with edit protection beside storage
     page = lift_fn(deck, "folderPageDraw")
-    assert "'File','','Kind','','Contents','Size','Storage & editing','Actions'" in page
+    assert ("['','Kind','','Contents','Size','Storage & editing','Actions']"
+            in lift_fn(deck, "fdpColsDraw"))
+    assert "fdpColsDraw(cols,nm);" in page
     # the custom shows are the Present tab's dialog, not the page's
     assert "fdpShows(" not in page and "Custom shows'" not in page
     assert "folderShowsOpen();" in lift_fn(deck, "folderShowsMenu")

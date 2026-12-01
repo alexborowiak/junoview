@@ -162,10 +162,11 @@ def test_from_a_template_and_a_quick_note_have_their_doors():
     assert 'data-tab="jnorg"' in grp
     assert "</i><span>From a template &#9662;</span></button>" in \
         b[:b.index("</button>") + 9]
-    # the title row, after Open, in the reader and in the editor alike
+    # the title row, after the tabs and before Open, in the reader and in
+    # the editor alike
     at = page.index('id="ot-note"')
-    assert page.index('id="ot-plus"') < at < page.index(
-        '<span class="nb-file-spacer"')
+    assert page.index('id="top-tabstrip"') < at < page.index(
+        'id="ot-plus"') < page.index('<span class="nb-file-spacer"')
     assert "Quick note" in page[at:page.index("</button>", at)]
     app = assets.app_js()
     assert "#ot-note," in app

@@ -173,7 +173,7 @@ def test_the_folder_opens_on_its_front_page(page):
     _on_page(pg)
     t = pg.evaluate("""()=>{const o=document.querySelector('#deck-folder');
       return {name:o.querySelector('.fdp-name').textContent,
-        sub:o.querySelector('.fdp-sub').textContent,
+        sub:o.querySelector('.fdp-name').title.split('\\n')[0],
         rows:[...o.querySelectorAll('.fdp-row .ct-nm')].map(e=>e.textContent),
         kinds:[...o.querySelectorAll('.fdp-row .ct-c-kind')].map(
           e=>e.textContent),
@@ -181,7 +181,8 @@ def test_the_folder_opens_on_its_front_page(page):
         buttons:[...o.querySelectorAll('.fdp-fh button')].length
       };}""")
     assert t["name"] == "Climate"
-    # commas, not dots, between the words
+    # what it holds is said on the name, pointed at: commas, not dots,
+    # between the words
     assert t["sub"].startswith("3 documents, 3 presentations, 12 slides")
     assert t["rows"] == ["Intro", "Methods", "Results"]
     assert t["kinds"] == ["Presentation"] * 3
@@ -191,9 +192,11 @@ def test_the_folder_opens_on_its_front_page(page):
     assert pg.evaluate("document.getElementById('rbn-tab-folder')"
                        ".getAttribute('aria-selected')") == "true"
     assert pg.evaluate("""()=>['fc-new-pres','fc-new-log','fc-new-star',
-      'fc-open','fc-copyall','pz-join'].every(id=>{
+      'fc-open','pz-join'].every(id=>{
       const b=document.getElementById(id);
       return !!(b&&b.offsetParent);})""")
+    # nothing linked in, so no Copy linked files
+    assert pg.evaluate("document.getElementById('fc-copyall').hidden")
     # Present all and the custom shows are the Present tab's Folder group,
     # next to each other
     pg.evaluate("document.getElementById('rbn-tab-present').click()")

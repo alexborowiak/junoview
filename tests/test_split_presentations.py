@@ -132,7 +132,7 @@ console.log(JSON.stringify({n:n,pieces:pieces,secs:pres.slides.map(
 def test_split_is_on_the_combine_row_in_words_and_an_icon():
     # Home's Sections; there is no Parts tab
     html = assets.deck_html()
-    i = html.index('<span class="rbn-grp rbn-pzsec rbn-foldfirst" data-tab="home"')
+    i = html.index('<span class="rbn-grp rbn-pzsec rbn-foldfirst" data-tab="view"')
     row = html[i:html.index('<span class="rbn-lab">Sections</span>', i)]
     assert 'data-fold-ic="cut"' in row
     assert '<i data-ic="cut"></i> Split by size</button>' in row

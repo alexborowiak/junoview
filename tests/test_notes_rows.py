@@ -168,9 +168,10 @@ def test_the_bar_steps_down_as_the_ribbon_does():
 def test_what_does_not_fit_is_under_more():
     deck = assets.deck_js()
     board = lift_fn(deck, "jnBoard")
-    # the selection's bar: Copy first, then Archive, Type, Labels, Colour,
-    # Pin, each at the top of More, opening at More
-    assert "selFolds.unshift({b:b,ic:ic,lab:lab.replace(' ▾',''),title:title" \
+    # the selection's bar (File control's and the pane's; a notes page has
+    # the ribbon's Selected group): Copy first, then Archive, Type, Labels,
+    # Colour, Pin, each at the top of More, opening at More
+    assert "if(!onRbn) selFolds.unshift({b:b,ic:ic,lab:lab.replace(' ▾','')," \
         in board
     assert "pjtMenuRow(m,f.ic,f.lab,function(){f.fn(b);},f.title);});" in board
     assert "for(var i=0;i<selFolds.length&&jnRowOver(selbar);i++)" in board

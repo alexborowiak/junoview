@@ -81,7 +81,9 @@ def test_view_has_two_tiles_words_and_icons(out):
     sync = lift_fn(VIEW, "svSyncBtns")
     assert "d.setAttribute('aria-pressed',scrollAcross()?'true':'false');" \
         in sync
-    assert "r.disabled=!scrollAcross();" in sync
+    # Thumbnail row is there only where the slides run across
+    assert "if(r.hidden===scrollAcross()){r.hidden=!scrollAcross();svRegroup();}" \
+        in sync
     # help and search find them
     assert ("<li><b>Slides across.</b> <i>View &rsaquo; Slides across</i>"
             in assets.help_html())

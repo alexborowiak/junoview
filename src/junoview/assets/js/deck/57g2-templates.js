@@ -385,13 +385,17 @@
     if(keepIt) markDirty();
   }
   /* Under the question that names a new file: what it starts as, and in
-     which brand kit. `was` is the template it was already made from. */
+     which brand kit. `was` is the template it was already made from.
+     With `pick` ({kind}) nothing is made yet: the choice is kept on it
+     (pick.t, pick.kit) for the file made once the question is answered,
+     and pick.name(t) is the name a card puts in an untouched Name. */
   var tplWas='blank';
-  function tplStrip(host,keepIt){
-    var kind=tplKindOf(pres),now=tplWas,inp=$('#ask-in'),auto=inp?inp.value:'';
+  function tplStrip(host,keepIt,pick){
+    var kind=pick?pick.kind:tplKindOf(pres),now=pick?'blank':tplWas,
+      inp=$('#ask-in'),auto=inp?inp.value:'';
     /* a project's own kit, which the file was made in */
     var pk=kitProj()?kitOfProject(kitProj()):null,
-      kitNowId=pk&&pres.kit&&pres.kit.id===pk.id?pk.id:'';
+      kitNowId=pk&&(pick||(pres.kit&&pres.kit.id===pk.id))?pk.id:'';
     var lab=document.createElement('div');lab.className='ask-lab lb-tpl-lab';
     lab.textContent='Start as';
     var grid=document.createElement('div');grid.className='nt-grid tpl-grid';
@@ -418,6 +422,11 @@
       return d;
     }
     function again(){
+      if(pick){
+        pick.t=find(now);pick.kit=kitOf();kitRow();
+        if(inp){inp.focus();inp.select();}
+        return;
+      }
       tplApply(find(now),kind,kitOf(),keepIt);
       kitRow();
       if(inp){inp.focus();inp.select();}
@@ -451,7 +460,9 @@
         $$('.tpl-card',grid).forEach(function(x){
           x.setAttribute('aria-pressed',String(x.dataset.tpl===now));});
         /* a name nobody has typed says what it is */
-        if(inp&&inp.value===auto&&!kitProj()){
+        if(inp&&inp.value===auto&&pick&&pick.name){
+          auto=pick.name(t);inp.value=auto;}
+        else if(inp&&inp.value===auto&&!kitProj()){
           auto=kindFreeName(t?(t.stem||t.label)
             :kind==='poster'?'poster':kind==='starboard'?'starboard'
             :'presentation');
@@ -463,6 +474,8 @@
     function draw(){
       var o=tplOffers(kind);
       grid.textContent='';
+      /* Blank alone is no choice: no row of one card */
+      lab.hidden=grid.hidden=!o[0].length&&!o[1].length;
       [null].concat(o[0]).forEach(function(t){grid.appendChild(card(t));});
       o[1].forEach(function(t){
         var w=document.createElement('span');w.className='lb-tplown';
@@ -489,7 +502,8 @@
       kr.appendChild(s);
     }
     host.appendChild(kr);
-    kitLoad(function(){if(kitNowId) draw();kitRow();});
+    if(pick){pick.t=null;pick.kit=kitOf();}
+    kitLoad(function(){if(kitNowId) draw();kitRow();if(pick) pick.kit=kitOf();});
     if(!tplGot) tplLoad(function(){if(grid.isConnected) draw();});
   }
   /* what the question that names a new file has under it, or nothing */
@@ -511,15 +525,9 @@
     if(!tplIsFile(f)) return false;
     var t=tplProjList(bn).filter(function(x){return x.fid===f.id;})[0];
     if(!t) return false;
-    askYes({title:'Make a new '+(TPL_WORDS[t.kind]||['',''])[1]+' from “'
-        +t.label+'”?',
-      what:'It is made in this project, as the template has it.',
-      ok:'Make the '+(TPL_WORDS[t.kind]||['',''])[1],cancel:'Cancel'},function(y){
-      if(y!==true) return;
-      tplWas=t.id;
-      projNewIn(bn,projParent(f.path)==='templates'?'':projParent(f.path),
-        t.kind==='poster'?'deck':t.kind,t);
-    });
+    /* the question that names it is the one asked */
+    projNewIn(bn,projParent(f.path)==='templates'?'':projParent(f.path),
+      t.kind==='poster'?'deck':t.kind,t);
     return true;
   }
   function tplBoot(){

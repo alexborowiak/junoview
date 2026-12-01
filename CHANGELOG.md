@@ -2,6 +2,52 @@
 
 ## Unreleased
 
+### Projects: new files, File control and pictures
+
+- A new presentation, logbook, starboard or notes page in a project asks
+  its name and what it starts as first, then appears in File control with
+  its row picked. It is not opened.
+- A new presentation never takes the page size of a poster on screen, so
+  Blank is a presentation, and every talk template is offered.
+- Opening a project no longer shows one of its files for a moment, and
+  Back and Forward come to the project's File control, not to the file
+  loaded under it.
+- File control: the counts are on the project's name when pointed at; no
+  lines between rows; what is in a folder is a clear step in; each kind
+  of file has its own icon colour. Tick boxes down the side open or
+  delete several files at once.
+- Delete deletes a project's file (asked first); Take out of the project
+  is its own choice.
+- A pasted picture stays in its presentation and is listed under All
+  images; it is no longer filed in a folder called images.
+- All images and All references open in the project's tree like
+  folders. All images has one Refresh per picture, with View and Picture
+  size at the top.
+
+### Ribbons and tabs
+
+- Home keeps what every presentation uses: Sections (with Split by size)
+  are on View, and Optional is on Present beside Hide slide.
+- Design: a lone button stands as a tile, and the box for a range of
+  slides shows only once Slides is chosen.
+- Buttons that could do nothing are hidden rather than greyed.
+- File control's buttons each have their words on one line.
+- In the editor's title row Search lines up with Autosave and Present,
+  and Interactive guides with Auto-hide.
+- Text style is first on the Style tab; Apply style's menu reads On this
+  slide, On some slides, In the whole presentation.
+- View > Window > Tab size: Small, Medium or Large tabs, top and bottom.
+- Quick note comes before Open; the project's tab has a folder icon.
+- An empty slide has no words on it.
+- A poster-size page offers the slide layouts too, under its own.
+
+### Notes
+
+- The selected notes' actions are on the ribbon, in a Selected group.
+- Take a note is as wide as the notes under it.
+- A note can be made wider (whole columns) or taller by dragging its
+  corner, or from Size in the Selected group.
+
 ### Interactive guides in the file you have open
 
 - A guide runs in the file that is open. In a presentation it adds a

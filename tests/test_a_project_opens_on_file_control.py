@@ -49,7 +49,10 @@ def test_opening_a_project_opens_nothing():
     js = _deck()
     bare = lift_fn(js, "projOpenBare")
     assert "projTabsSet(bn,[]);" in bare and "projEmptyOpen(bn);" in bare
-    soon = lift_fn(js, "folderPageSoon")
+    soon = lift_fn(js, "folderPageNow")
+    # (veiled from the press that opens it until File control is up)
+    assert "if(!keep) deckEl.classList.add('pj-veil');" in lift_fn(
+        js, "folderPageSoon")
     assert "projOpenBare(nm);" in soon
     # a file deleted from File control keeps the page and the other tabs
     assert "if(page) folderPageSoon(nm,true);" in js

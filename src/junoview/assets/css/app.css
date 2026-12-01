@@ -271,6 +271,19 @@ body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);}
   gap:6px;padding:0 11px;font:12px var(--sans);letter-spacing:0;
   white-space:nowrap;}
 .open-tabs-row .ot-home .jv-logo{width:17px;height:17px;flex:none;}
+/* Tab size (View > Window; app.js tabSize): Small and Large around the
+   size the tabs are made at */
+body.tabs-sm .open-tabs-row .ot-home,body.tabs-sm .top-tabstrip .tab{
+  height:25px;font-size:11px;}
+body.tabs-sm .top-tabstrip .tab{min-width:90px;max-width:180px;}
+body.tabs-sm .top-tabstrip .tg-project .tg-pill{font-size:12px;}
+body.tabs-lg .open-tabs-row .ot-home,body.tabs-lg .top-tabstrip .tab{
+  height:35px;font-size:14px;}
+body.tabs-lg .top-tabstrip .tab{min-width:130px;max-width:280px;
+  padding-left:14px;}
+body.tabs-lg .top-tabstrip .tab .bic{width:15px;height:15px;}
+body.tabs-lg .top-tabstrip .tg-project .tg-pill{font-size:15px;}
+body.tabs-lg .top-tabstrip .tg-project .tg-ic .bic{width:18px;height:18px;}
 /* min-width 108px keeps a readable start of the name; an unlit tab has no
    X in its row */
 .top-tabstrip .tab{flex:0 1 auto;min-width:108px;max-width:220px;
@@ -4408,10 +4421,16 @@ body.proj-on #tabstrip>.tg-head:not(.tg-project){display:none!important;}
   background:color-mix(in srgb,var(--tg) 22%,var(--chrome-2));
   color:var(--chrome-ink);}
 body.light .top-tabstrip .tg-head .tg-pill{color:var(--chrome-ink);}
-/* The project label and its files form one continuous strip. */
+/* The project label and its files form one continuous strip. The label
+   is the folder the files are in: a folder icon, and a step larger than
+   the files' tabs. */
 .top-tabstrip .tg-project{margin-left:6px;padding:0 0 3px;}
-.top-tabstrip .tg-project .tg-pill{height:100%;padding:0 12px;
-  border-radius:7px 0 0 0;background:color-mix(in srgb,var(--tg) 17%,var(--chrome-2));}
+.top-tabstrip .tg-project .tg-pill{height:100%;padding:0 12px 0 11px;gap:7px;
+  border-radius:7px 0 0 0;background:color-mix(in srgb,var(--tg) 17%,var(--chrome-2));
+  font:700 13px var(--sans);}
+.top-tabstrip .tg-project .tg-dot{display:none;}
+.top-tabstrip .tg-project .tg-ic{display:inline-flex;color:var(--tg);}
+.top-tabstrip .tg-project .tg-ic .bic{width:16px;height:16px;}
 /* the project's arrow, as every group's */
 .top-tabstrip .tg-project .tg-chev{display:inline-flex;margin-left:6px;
   cursor:pointer;}

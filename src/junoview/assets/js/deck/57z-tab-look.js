@@ -238,4 +238,32 @@
     document.addEventListener('sem:tablook',sync);
     if(b) b.setAttribute('aria-pressed',
       String(!APP.tabLookOn||APP.tabLookOn()));
+    /* Tab size, beside it: the tabs along the top and the bottom */
+    var ts=$('#vw-tabsize');
+    var TS=[['s','Small'],['m','Medium'],['l','Large']];
+    function tsSync(){
+      var v=APP.tabSize?APP.tabSize():'m';
+      doorVal('#vw-tabsize',(TS.filter(function(x){return x[0]===v;})[0]
+        ||TS[1])[1]);
+    }
+    if(ts) ts.addEventListener('click',function(e){
+      e.stopPropagation();
+      var m=document.createElement('div');m.className='sh-menu sht-menu';
+      menuHead(m,'Tab size, top and bottom');
+      var now=APP.tabSize?APP.tabSize():'m';
+      TS.forEach(function(x){
+        var r=pjtMenuRow(m,'',x[1],function(){
+          if(APP.tabSizeSet) APP.tabSizeSet(x[0]);},
+          x[1]+' tabs along the top and along the bottom');
+        r.setAttribute('aria-checked',String(x[0]===now));
+        r.setAttribute('role','menuitemradio');
+      });
+      pjtMenuAt(m,null,ts);
+    });
+    document.addEventListener('sem:tabsize',function(){
+      tsSync();
+      if(typeof shtFit==='function') shtFit();
+      if(typeof scheduleQatFit==='function') scheduleQatFit();
+    });
+    tsSync();
   }

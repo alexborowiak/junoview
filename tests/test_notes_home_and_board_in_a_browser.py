@@ -100,23 +100,29 @@ def test_home_is_the_notes_with_no_note_open(browser, site, tmp_path):
     # selected notes' are the bar over them), and no filter is on to clear
     assert "rbn-jncards" not in shown, shown
     off = pg.evaluate(OFF)
-    assert not off["jn-c-all"] and not off["jn-c-fold"] and off["jn-f-clear"]
+    assert not off["jn-c-all"] and not off["jn-c-fold"]
+    # (Clear is not there at all with nothing to clear)
+    assert pg.evaluate("document.getElementById('jn-f-clear').hidden")
     for gone in ("jn-c-col", "jn-c-arch", "jn-c-copy", "jn-c-del"):
         assert not pg.evaluate(f"!!document.getElementById('{gone}')"), gone
     # New's are a + and a word, as every New is
     assert pg.evaluate("[...document.querySelectorAll('.rbn-jnnew button')]"
                        ".map(b=>b.querySelector('svg').innerHTML)"
                        ".every((s,i,a)=>s===a[0])")
-    # a note selected: its Pin, Colour, Labels... over it on the page, once
-    # -- Filter's Label, Type and Colour make way
+    # a note selected: its Pin, Colour, Labels... on the ribbon, in the
+    # Selected group, once -- Filter's Label, Type and Colour make way, and
+    # no bar over the notes says them again
     _press(pg, "#deck-notes .jn-card .jn-tick")
     shown = pg.evaluate(SHOWN)
     assert "rbn-jnpick" in shown and "rbn-jnfilt" not in shown, shown
-    assert "rbn-jncards" not in shown, shown
-    bar = pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-selbar "
-                      ".jn-btn')].filter(b=>b.offsetParent)"
+    assert "rbn-jnsel" in shown and "rbn-jncards" not in shown, shown
+    assert pg.evaluate("document.getElementById('jn-sel-lab').textContent"
+                       ) == "1 selected"
+    bar = pg.evaluate("[...document.querySelectorAll('#jn-sel-row .jn-btn')]"
                       ".map(b=>b.textContent.trim())")
-    assert "1 selected" in bar[0] and "Colour ▾" in bar and "Labels ▾" in bar, bar
+    assert "Colour ▾" in bar and "Labels ▾" in bar and bar[-1] == "Unselect", bar
+    assert pg.evaluate("document.querySelector('#deck-notes .jn-selbar')"
+                       ".hidden")
     pg.keyboard.press("Escape")
     time.sleep(.5)
     assert "rbn-jnfilt" in pg.evaluate(SHOWN)
@@ -156,7 +162,7 @@ def test_this_note_and_how_to_select(browser, site, tmp_path):
     first = pg.evaluate("document.querySelector('#deck-notes .jn-card').dataset.id")
     was = bool(_notes(pg)[first].get("pin"))
     _press(pg, f"#deck-notes .jn-card[data-id='{first}'] .jn-tick")
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-selbar .jn-btn')]"
+    pg.evaluate("[...document.querySelectorAll('#jn-sel-row .jn-btn')]"
                 ".find(b=>/^(Un)?[Pp]in$/.test(b.textContent.trim())).click()")
     time.sleep(.5)
     assert bool(_notes(pg)[first].get("pin")) != was
@@ -228,9 +234,9 @@ def test_notes_selected_collapsed_and_filtered(browser, site, tmp_path):
     # pressed again, the whole note
     _press(pg, "#jn-c-fold")
     assert "fold" not in _notes(pg)[first]
-    # Pin, on the bar over the selection, acts on the selection
+    # Pin, in the ribbon's Selected group, acts on the selection
     was = bool(_notes(pg)[first].get("pin"))
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-selbar .jn-btn')]"
+    pg.evaluate("[...document.querySelectorAll('#jn-sel-row .jn-btn')]"
                 ".find(b=>/^(Un)?[Pp]in$/.test(b.textContent.trim())).click()")
     time.sleep(.5)
     assert bool(_notes(pg)[first].get("pin")) != was
@@ -256,10 +262,10 @@ def test_notes_selected_collapsed_and_filtered(browser, site, tmp_path):
     time.sleep(.5)
     assert pg.evaluate("document.getElementById('jn-f-col')"
                        ".getAttribute('aria-pressed')") == "true"
-    assert not pg.evaluate("document.getElementById('jn-f-clear').disabled")
+    assert not pg.evaluate("document.getElementById('jn-f-clear').hidden")
     assert not pg.evaluate("document.querySelector('#deck-notes .jn-filt').hidden")
     _press(pg, "#jn-f-clear")
-    assert pg.evaluate("document.getElementById('jn-f-clear').disabled")
+    assert pg.evaluate("document.getElementById('jn-f-clear').hidden")
     assert pg.evaluate("document.querySelectorAll('#deck-notes .jn-card').length") == n
     assert not errors, errors
     ctx.close()

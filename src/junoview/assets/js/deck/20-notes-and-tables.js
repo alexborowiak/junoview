@@ -5623,17 +5623,6 @@
     finally{layer._hPass=was;}
     /* what applyZoom asks before re-rendering */
     if(typeof zoomStampMark==='function') zoomStampMark(layer,s);
-    /* a slide with nothing on it says how to begin, where it is being
-       edited (deck.css .an-bare: the stage's layer alone draws it) */
-    layer.classList.toggle('an-bare',mode==='edit'&&slideBare(s));
-  }
-  /* Nothing of its own on it and nothing a master puts there: a slide of a
-     presentation or a poster. (A title slide has its title, a logbook's
-     page its text, and a board, a notes page and a custom view are never
-     an empty slide.) */
-  function slideBare(s){
-    return !!s&&!pres.kind&&s.layout!=='title'&&!s.mast
-      &&!(s.annots||[]).length&&!(s.panes||[]).length;
   }
   function paintAnnots(layer,s,incremental){
     /* the one funnel every slide render passes through, which makes it the

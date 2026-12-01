@@ -1571,11 +1571,27 @@
     Object.keys(by).forEach(function(p){jnDo(p,by[p]);});
   }
 
+  /* ---- A note's size: the choices ---- */
+  function jnSizeMenu(b,fn){
+    var m=jnMenu();
+    [['Normal',{span:null,ht:null},'One column wide, as tall as its words'],
+     ['Wide',{span:2},'Two columns wide'],
+     ['Wider',{span:3},'Three columns wide'],
+     ['Full width',{span:6},'As wide as the page']].forEach(function(x){
+      pjtMenuRow(m,bic('width'),x[0],function(){fn(x[1]);},x[2]);});
+    menuHead(m,'');
+    [['Tall',{ht:480},'A height of its own, taller than most notes'],
+     ['Fit the words',{ht:null},'As tall as its words']].forEach(function(x){
+      pjtMenuRow(m,bic('rowheight'),x[0],function(){fn(x[1]);},x[2]);});
+    jnMenuAt(b,m);
+  }
   /* ---- A CARD ------------------------------------------------------------ */
   var JN_CARD_ITEMS=12;
   function jnCard(B,page,n){
     var c=jnEl('article','jn-card'+(n.pin?' is-pin':''));
     c.dataset.id=n.id;c.dataset.page=page;
+    if(n.span) c.dataset.span=String(n.span);
+    if(n.ht) c.dataset.ht=String(n.ht);
     c.tabIndex=0;
     c.setAttribute('role','listitem');
     c.setAttribute('aria-label',jnCardSay(page,n));
@@ -1603,6 +1619,18 @@
     }
     var inn=jnEl('div','jn-card-in');
     c.appendChild(inn);
+    /* its corner, dragged, makes it wider (by whole columns) or taller */
+    if(B.o.kind==='page'&&!n.bin&&B.sizeArm){
+      var gr=jnEl('span','jn-grip');
+      gr.title='Drag to make this note wider or taller';
+      gr.addEventListener('pointerdown',function(e){
+        if(e.button!==0) return;
+        e.preventDefault();e.stopPropagation();
+        B.sizeArm(c,page,n,e);
+      });
+      gr.addEventListener('click',function(e){e.stopPropagation();});
+      c.appendChild(gr);
+    }
     /* a note collapsed to its heading: Collapse on Home, in its
        right-click menu or at the foot of the note open */
     var fold=!!n.fold;
@@ -1791,6 +1819,8 @@
   function jnCutSay(c){
     var b=c.querySelector('.jn-body');
     if(!b||b.classList.contains('jn-blank')) return;
+    if(c.classList.contains('has-ht')){
+      var was=c.querySelector('.jn-cut');if(was) was.remove();return;}
     var cut=b.scrollHeight>b.clientHeight+2,s=c.querySelector('.jn-cut');
     if(cut&&!s){
       s=jnEl('span','jn-cut','Open the note to read the rest');
@@ -2221,39 +2251,57 @@
         n+=jnPick(jnNotesOf(p),{view:'notes'}).length;});
       return n<7;
     }
+    /* The selected notes' actions: on the notes page on screen, the
+       ribbon's Selected group (Home); in File control and the pane, which
+       have no notes ribbon, the bar over the notes (and a tab's look, a
+       picture of a page, draws into no ribbon). */
+    function selHost(){
+      var r=o.ribbon?document.getElementById('jn-sel-row'):null;
+      return r||selbar;
+    }
     function drawSel(){
       /* only notes still here are selected */
       B.sel=B.sel.filter(function(x){return jnNotesOf(x.page).some(function(n){
         return n.id===x.id;});});
-      selbar.hidden=!B.sel.length;
+      var host=selHost(),onRbn=host!==selbar;
+      selbar.hidden=onRbn||!B.sel.length;
       /* File control's: a search is for when there are notes to search */
-      bar.hidden=!!B.sel.length||(o.kind==='control'&&jnFew());
-      selbar.innerHTML='';selFolds=[];
+      bar.hidden=(!onRbn&&!!B.sel.length)||(o.kind==='control'&&jnFew());
+      host.innerHTML='';selFolds=[];
+      if(onRbn){
+        var lab=document.getElementById('jn-sel-lab');
+        if(lab) lab.textContent=B.sel.length?B.sel.length+' selected':'Selected';
+        if(typeof scheduleRibbonFit==='function') scheduleRibbonFit();
+      }
       if(!B.sel.length) return;
       var n=B.sel.length,ns=B.sel.map(function(x){
         return (jnFind(x.id,x.page)||{}).note;}).filter(Boolean);
-      selbar.appendChild(jnBtn(bic('exit'),n+' selected','Unselect every note (Esc)',
-        function(){B.unsel();},'jn-seln'));
+      var seln=jnBtn(bic('exit'),onRbn?'Unselect':n+' selected',
+        'Unselect every note (Esc)',function(){B.unsel();},'jn-seln');
+      /* on the ribbon it closes the group, after Delete */
+      if(!onRbn) host.appendChild(seln);
       var ps=[];
       B.sel.forEach(function(x){if(ps.indexOf(x.page)<0) ps.push(x.page);});
       function keep(){return B.sel.slice();}
       if(B.st.view==='bin'){
-        selbar.appendChild(jnBtn(bic('undo'),'Restore','Put the selected notes back',function(){
+        host.appendChild(jnBtn(bic('undo'),'Restore','Put the selected notes back',function(){
           jnSet(keep(),{bin:null});B.unsel();}));
-        selbar.appendChild(jnBtn(bic('trash'),'Delete for good',
+        host.appendChild(jnBtn(bic('trash'),'Delete for good',
           'Delete the selected notes for good',function(){
             var l=keep();B.unsel();
             ps.forEach(function(p){jnDo(p,[{k:'del',ids:l.filter(function(x){
               return x.page===p;}).map(function(x){return x.id;})}]);});
           }));
+        if(onRbn) host.appendChild(seln);
         return;
       }
       /* the selection's bar is on one row too: what does not fit (Copy
          first, then Archive, Type, Labels, Colour and Pin) moves to the top
          of More */
       function act(ic,lab,title,fn){
-        var b=jnBtn(ic,lab,title,fn);selbar.appendChild(b);
-        selFolds.unshift({b:b,ic:ic,lab:lab.replace(' ▾',''),title:title,fn:fn});
+        var b=jnBtn(ic,lab,title,fn);host.appendChild(b);
+        if(!onRbn) selFolds.unshift({b:b,ic:ic,lab:lab.replace(' ▾',''),
+          title:title,fn:fn});
       }
       var pinned=ns.every(function(x){return x.pin;});
       act(bic('pin'),pinned?'Unpin':'Pin',
@@ -2278,13 +2326,15 @@
         function(b){
           var l=keep(),one=ns.length===1?ns[0].type||'':'-';
           jnTypeMenu(b,ps[0],one,function(id){jnSet(l,{type:id||null});});});
+      act(bic('width'),'Size ▾','How wide and tall the selected notes are',
+        function(b){var l=keep();jnSizeMenu(b,function(f){jnSet(l,f);});});
       var arch=ns.every(function(x){return x.arch;});
       act(bic('archive'),arch?'Unarchive':'Archive',
         arch?'Put the selected notes back':'Put the selected notes away, without deleting the notes',
         function(){var l=keep();B.unsel();jnArch(l,!arch);});
       act(bic('copy'),'Copy','Make a copy of the selected notes',function(){
         keep().forEach(function(x){jnCopyOf(x.page,x.id);});B.unsel();});
-      selbar.appendChild(jnBtn(bic('menu'),'More ▾','Move, copy the words, use in a document',
+      host.appendChild(jnBtn(bic('menu'),'More ▾','Move, copy the words, use in a document',
         function(b){
           var l=keep(),m=jnMenu(),fold=selFolds.filter(function(f){
             return f.b.hidden;}).reverse();
@@ -2302,8 +2352,9 @@
           if(typeof jnUseRows==='function') jnUseRows(m,l,{});
           jnMenuAt(b,m);
         }));
-      selbar.appendChild(jnBtn(bic('trash'),'Delete','Move the selected notes to the bin',
+      host.appendChild(jnBtn(bic('trash'),'Delete','Move the selected notes to the bin',
         function(){var l=keep();B.unsel();jnBin(l);}));
+      if(onRbn){host.appendChild(seln);return;}
       selFit(true);
     }
     var selFolds=[],selW=0;
@@ -2815,33 +2866,37 @@
         var w=one?Math.min(W,680):(W-gap*(cols-1))/cols;
         var cards=[].filter.call(g.children,function(c){
           return c.classList.contains('jn-card');});
-        cards.forEach(function(c){c.style.width=w+'px';jnCutSay(c);});
+        /* a note's own size: whole columns wide (never more than the
+           row has), and its own height */
+        var sps=cards.map(function(c){
+          return one?1:Math.max(1,Math.min(cols,+c.dataset.span||1));});
+        cards.forEach(function(c,k){
+          c.style.width=(w*sps[k]+gap*(sps[k]-1))+'px';
+          var ht=+c.dataset.ht||0;
+          c.style.height=ht?ht+'px':'';
+          c.classList.toggle('has-ht',!!ht);
+          jnCutSay(c);});
         var hs=cards.map(function(c){return c.offsetHeight;});
         var tops=[];
         for(var i=0;i<cols;i++) tops.push(0);
+        /* each under the shortest run of columns it fits, leftmost first */
         cards.forEach(function(c,k){
-          var at=0;
-          for(var j=1;j<cols;j++) if(tops[j]<tops[at]-1) at=j;
+          var sp=sps[k],at=0,top=Infinity;
+          for(var j=0;j+sp<=cols;j++){
+            var t=Math.max.apply(null,tops.slice(j,j+sp));
+            if(t<top-1){top=t;at=j;}
+          }
           c.style.left=Math.round(at*(w+gap))+'px';
-          c.style.top=Math.round(tops[at])+'px';
-          tops[at]+=hs[k]+gap;
+          c.style.top=Math.round(top)+'px';
+          for(var q=at;q<at+sp;q++) tops[q]=top+hs[k]+gap;
         });
         g.style.height=Math.max(0,Math.max.apply(null,tops)-gap)+'px';
         g._cols=cols;g._w=w;g._n=cards.length;g._W=W;
       });
-      /* A few notes are a block in the middle, under Take a note, since one
-         note at the left edge under a box in the middle of the page looks
-         wrong. The notes keep their size; with a row filled in any section
-         the columns start at the left as usual. */
-      var gs=$$('.jn-grid',list).filter(function(g){return g._W;}),off=0;
-      if(o.kind==='page'&&!one&&gs.length){
-        var used=Math.max.apply(null,gs.map(function(g){
-          return Math.min(g._n,g._cols);}));
-        var g0=gs[0];
-        if(used&&used<g0._cols) off=Math.round((g0._W-(used*g0._w+(used-1)*gap))/2);
-      }
-      $$('.jn-sec',list).forEach(function(s){
-        s.style.transform=off?'translateX('+off+'px)':'';});
+      /* The columns start at the left edge, under the left edge of Take a
+         note, which is as wide as the columns (deck.css .jn-k-page
+         .jn-take): a few notes line up with it rather than float in the
+         middle. */
       if(!was) return;
       /* Where less motion is asked for, a note that moved fades in where it
          is now rather than jumping there; a note or two new to the board
@@ -2962,6 +3017,47 @@
         document.addEventListener('keydown',esc,true);
       });
       c.addEventListener('dragstart',function(e){e.preventDefault();});
+    };
+    /* ---- a note's size, by its corner ----
+       Across, it snaps to whole columns (a list has one); down, it is a
+       height of its own. One change, made as the corner is let go. */
+    B.sizeArm=function(c,page,n,e){
+      var g=c.parentNode;
+      if(!g||!g._w) return;
+      var w=g._w,cols=g._cols,gap=12,one=host.classList.contains('is-list');
+      var r=c.getBoundingClientRect(),x0=e.clientX,y0=e.clientY,
+        sp0=one?1:Math.max(1,Math.min(cols,n.span||1)),sp=sp0,h=null,
+        moved=false;
+      c.classList.add('is-sizing');host.classList.add('jn-sizing');
+      function move(ev){
+        ev.preventDefault();
+        var dx=ev.clientX-x0,dy=ev.clientY-y0;
+        if(!moved&&Math.abs(dx)+Math.abs(dy)<4) return;
+        moved=true;
+        if(!one) sp=Math.max(1,Math.min(cols,
+          Math.round((r.width+dx+gap)/(w+gap))));
+        if(h!=null||Math.abs(dy)>=4)
+          h=Math.max(60,Math.min(1600,Math.round(r.height+dy)));
+        c.style.width=(w*sp+gap*(sp-1))+'px';
+        if(h!=null){c.style.height=h+'px';c.classList.add('has-ht');}
+      }
+      function up(){
+        document.removeEventListener('pointermove',move,true);
+        document.removeEventListener('pointerup',up,true);
+        document.removeEventListener('pointercancel',up,true);
+        c.classList.remove('is-sizing');host.classList.remove('jn-sizing');
+        if(!moved) return;
+        /* (the click that ends the drag opens nothing) */
+        B.dragged=true;setTimeout(function(){B.dragged=false;},0);
+        var f={};
+        if(sp!==sp0) f.span=sp>1?(sp>=cols&&cols>1?6:sp):null;
+        if(h!=null) f.ht=h;
+        if(Object.keys(f).length) jnSet([{id:n.id,page:page}],f);
+        else draw();
+      }
+      document.addEventListener('pointermove',move,true);
+      document.addEventListener('pointerup',up,true);
+      document.addEventListener('pointercancel',up,true);
     };
     /* ---- the doors others use ---- */
     B.draw=draw;

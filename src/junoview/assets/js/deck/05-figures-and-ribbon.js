@@ -2560,6 +2560,9 @@
        buttons, a shortcut for Arrange's rows, not tiles to fill a wide
        row with */
     if(g.classList.contains('rbn-alignrow')) return false;
+    /* nor Text style: its style is a box with a name in it, which as a
+       tile cut the name in half */
+    if(g.querySelector('.fmt-typebox')) return false;
     var row=g.querySelector('.rbn-row'),kids=row?row.children:[],small=false;
     for(var i=0;i<kids.length;i++){
       var c=kids[i],k=c.classList;
@@ -2700,11 +2703,61 @@
     if(!bar||bar.hidden) return;
     var cl=bar.classList;
     cl.remove('qat-c1');cl.remove('qat-c2');cl.remove('qat-scroll');
+    qatAlign(bar,false);
     /* a hidden or zero-width bar is not a real fit — leave it relaxed */
     if(!bar.clientWidth) return;
+    /* no room to line up -- the row is over, or the open files' tabs want
+       the room Search gives up -- : the row's own flex and rungs */
+    var tabs=$('#top-tabstrip');
+    if(bar.scrollWidth>bar.clientWidth+1
+       ||(tabs&&bar.contains(tabs)&&tabs.scrollWidth>tabs.clientWidth+1))
+      qatAlign(bar,true);
     if(bar.scrollWidth>bar.clientWidth+1) cl.add('qat-c1');
     if(bar.scrollWidth>bar.clientWidth+1) cl.add('qat-c2');
     if(bar.scrollWidth>bar.clientWidth+1) cl.add('qat-scroll');
+  }
+  /* The title row's right end lines up with the tab row under it, as two
+     columns: Search over Autosave and Present, Interactive guides over
+     Auto-hide and the ribbon's arrow (Auto-hide widened to the guides'
+     words where they are the wider), the gap between them the gap below,
+     and both rows ending at one edge. Measured from the row below; `off`
+     puts both rows back on their own flex rules. */
+  function qatAlign(bar,off){
+    var s=$('#rbn-search'),g=$('#rbn-guides'),h=$('#rbn-auto-top');
+    if(!s||!g) return;
+    [s,g].forEach(function(x){
+      x.style.removeProperty('flex');x.style.removeProperty('width');
+      x.style.removeProperty('margin-right');
+      x.style.removeProperty('box-sizing');});
+    bar.style.removeProperty('padding-right');
+    if(h){h.style.removeProperty('min-width');
+      h.style.removeProperty('box-sizing');}
+    var a=$('#dc-save'),p=$('#dc-playmore'),f=$('#rbn-fold');
+    if(off||!a||!p||!h||!f||deckEl.classList.contains('rbn-side')) return;
+    var H=h.getBoundingClientRect(),F=f.getBoundingClientRect(),
+      G=g.getBoundingClientRect();
+    if(!H.width||!F.width||!G.width) return;
+    var more=Math.ceil(G.width-(F.right-H.left));
+    if(more>0){h.style.boxSizing='border-box';
+      h.style.minWidth=Math.ceil(H.width+more)+'px';}
+    var A=a.getBoundingClientRect(),P=p.getBoundingClientRect();
+    H=h.getBoundingClientRect();F=f.getBoundingClientRect();
+    if(!A.width||!P.width) return;
+    /* the widths (of the whole box, as the rects are), then the row's
+       end and the gap put right by what is still off */
+    [s,g].forEach(function(x){x.style.boxSizing='border-box';x.style.flex='none';});
+    g.style.width=Math.round(F.right-H.left)+'px';
+    s.style.width=Math.round(P.right-A.left)+'px';
+    var pad=parseFloat(getComputedStyle(bar).paddingRight)||0;
+    G=g.getBoundingClientRect();
+    bar.style.paddingRight=Math.max(0,Math.round(pad+G.right-F.right))+'px';
+    /* (an empty readout after it keeps its gap: the last pixels by margin) */
+    G=g.getBoundingClientRect();
+    if(Math.abs(F.right-G.right)>=1) g.style.marginRight=Math.round(
+      (parseFloat(getComputedStyle(g).marginRight)||0)+G.right-F.right)+'px';
+    var S=s.getBoundingClientRect(),
+      m=parseFloat(getComputedStyle(s).marginRight)||0;
+    s.style.marginRight=Math.max(0,Math.round(m+S.right-P.right))+'px';
   }
   /* ---- The tab strip's own rungs ----
      The strip carries File, Find, Full screen and Present, so a narrow

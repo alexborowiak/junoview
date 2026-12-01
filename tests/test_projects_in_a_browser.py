@@ -396,9 +396,14 @@ def test_new_project_logbook_asks_for_a_name(page):
     click(pg, "#sht-new-log")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
                          timeout=10000)
-    assert "Rename" in pg.inner_text("#ask-dlg")
+    assert "New logbook" in pg.inner_text("#ask-dlg")
     pg.fill("#ask-in", "Research notes")
     pg.keyboard.press("Enter")
+    time.sleep(0.5)
+    # made, not opened: File control shows it, its row picked
+    assert pg.evaluate("document.querySelector('#deck-folder .fdp-row.is-sel')"
+                       ".dataset.deck") == "Climate - Research notes"
+    click(pg, "#deck-folder .fdp-row.is-sel .ct-go")
     time.sleep(0.5)
     assert _state(pg)["name"] == "Climate - Research notes"
 
@@ -903,9 +908,9 @@ def test_new_project_saves_files_in_the_selected_folder(page):
     }""", project)
     click(pg, '#fc-new-pres')
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden", timeout=10000)
-    pg.keyboard.press('Escape')
+    pg.keyboard.press('Enter')      # Create; File control shows it, not opened
     pg.wait_for_timeout(1500)
-    click(pg, '#sht-contents')
+    assert pg.evaluate("!!document.getElementById('deck-folder')")
     click(pg, '#fc-new-folder')
     pg.fill('#ask-in', 'chapter')
     click(pg, '#ask-ok')
@@ -1175,7 +1180,7 @@ def test_adding_a_file_to_a_standalone_presentation_chooses_a_project_folder(pag
     pg.wait_for_function("name => SemApp.projOn && SemApp.projOn()===name",
                          project, timeout=15000)
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden", timeout=5000)
-    pg.keyboard.press('Escape')
+    pg.keyboard.press('Enter')      # the new presentation's name: Create
     pg.wait_for_function("""async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
@@ -1198,7 +1203,7 @@ def test_renamed_project_keeps_its_files_and_reopens(page):
                          timeout=15000)
     click(pg, '#fc-new-pres')
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden", timeout=5000)
-    pg.keyboard.press('Escape')
+    pg.keyboard.press('Enter')
     pg.wait_for_function("""async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');

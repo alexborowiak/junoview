@@ -67,13 +67,14 @@ def test_the_tab_has_its_groups_in_words_and_icons():
     for gone in ('id="pz-add"', 'id="pz-group"', 'id="pz-files"',
                  'id="pz-thumbs"', ">Show sections as<"):
         assert gone not in html, gone
-    # Home's Sections: New section, New presentation (the section on
-    # screen, a file of its own in the binder), Split by size, Settings
-    i = html.index('<span class="rbn-grp rbn-pzsec rbn-foldfirst" data-tab="home"')
+    # Sections, on View: New section, New presentation (the section on
+    # screen, a file of its own in the project), Split by size, Settings
+    i = html.index('<span class="rbn-grp rbn-pzsec rbn-foldfirst" data-tab="view"')
     sec = html[i:html.index('<span class="rbn-lab">Sections</span>', i)]
     assert [b.split('"')[0] for b in sec.split('id="')[1:]] == [
         "pz-new", "hm-tofile", "pz-split", "pz-settings"]
-    assert html.index('<span class="rbn-lab">This slide</span>') < i
+    # after View's own views of the slides
+    assert html.index('id="vw-versions"') < i
     # File control: three groups, each there only while its page is up. The
     # settings are on the page itself, each described, so there is no Show
     # tab

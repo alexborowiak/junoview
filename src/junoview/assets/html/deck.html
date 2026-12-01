@@ -583,7 +583,7 @@
       aria-selected="false"
       title="The project's files: new ones, one of yours brought in, joining and saving">File control</button>
     <!-- No Parts tab: New section, Split by size and the sections'
-         Settings are Home's Sections group -->
+         Settings are View's Sections group -->
     <!-- Animation is its own tab. A build is not an insertion: a slide is
          animated after it is full, the opposite moment from putting things
          on it. -->
@@ -1034,7 +1034,7 @@
               <button class="dbtn rbn-sm" id="dc-pzlabel"
                 aria-pressed="false"
                 title="The name of each slide&rsquo;s presentation, in a corner
- of every slide. Choose the corner in Home &rsaquo; Sections &rsaquo; Settings"><i data-ic="outline"></i> Presentation name</button>
+ of every slide. Choose the corner in View &rsaquo; Sections &rsaquo; Settings"><i data-ic="outline"></i> Presentation name</button>
             </span>
             <!-- PowerPoint's name for the same four things -->
             <span class="rbn-lab">Header &amp; footer</span>
@@ -1127,7 +1127,7 @@
  any slide to edit it"
                 ><i data-ic="scrollview"></i> Scroll view</button>
               <button class="fx-tile view-tile rbn-tall" id="vw-scroll-lines"
-                disabled
+                hidden
                 title="What sits between the slides in Scroll view (and on
  the scrolling page). Click for the next: faint line, strong line, no line,
  spaced"
@@ -1142,7 +1142,7 @@
               <!-- On means the scroll rail is always shown. Its pin still
                    lets it hide. -->
               <button class="dbtn rbn-sm view-sm" id="vw-scroll-rail"
-                aria-pressed="true" disabled
+                aria-pressed="true" hidden
                 title="A row of thumbnails along the bottom while the slides
  run across. Its pin lets it hide below the view until you point at the
  bottom edge"
@@ -1158,6 +1158,35 @@
               </span>
             </span>
             <span class="rbn-lab">Views</span>
+          </span>
+          <!-- Sections, on View, beside the views of the slides they
+               divide (Home keeps what every deck uses). A section is a
+               part of this presentation; New presentation moves the
+               section on screen to a presentation of its own, a file in
+               the project. rbn-foldfirst: on a narrow window it is the
+               one door. -->
+          <span class="rbn-grp rbn-pzsec rbn-foldfirst" data-tab="view"
+            data-fold-ic="cut">
+            <span class="rbn-row">
+              <button class="dbtn rbn-sm" id="pz-new"
+                title="Add a new section to the end of this presentation"
+                ><i data-ic="plus"></i> New section</button>
+              <button class="dbtn rbn-sm" id="hm-tofile"
+                title="Move the section this slide is in to a new
+ presentation, a file of its own in the project, after this one. To move
+ some slides, pick them in the Slide sorter"
+                ><i data-ic="export"></i> New presentation</button>
+              <button class="dbtn rbn-sm" id="pz-split"
+                aria-haspopup="dialog"
+                title="Cut this presentation into sections: every so many
+ slides, or every so many MB. You see what it will make first"
+                ><i data-ic="cut"></i> Split by size</button>
+              <button class="dbtn rbn-sm" id="pz-settings"
+                aria-haspopup="dialog"
+                title="Settings for the sections: when one collapses, the keys between them"
+                ><i data-ic="settings"></i> Settings</button>
+            </span>
+            <span class="rbn-lab">Sections</span>
           </span>
           <!-- Guides: what you lay things out against. Never printed,
                exported or shown while presenting. Guides and Guide box sit
@@ -1312,6 +1341,13 @@
                 title="Rest the mouse on a tab, along the bottom or the top, to
  see its page; move off the tab to come back. On by default"
                 ><i data-ic="eye"></i> Look at tabs</button>
+              <!-- how big the tabs are, top and bottom: this browser's
+                   (app.js tabSize) -->
+              <button class="fx-tile view-tile rbn-tall" id="vw-tabsize"
+                aria-haspopup="true"
+                title="How big the tabs are, along the top and along the
+ bottom: Small, Medium or Large. For every file in this browser"
+                ><i data-ic="width"></i> Tab size &#9662;</button>
               <button class="fx-tile view-tile rbn-tall" id="vw-film-side"
                 title="Move the page or slide thumbnails to the other side"
                 ><i data-ic="dockright"></i> Move thumbnails</button>
@@ -2409,15 +2445,21 @@
               <button class="dbtn rbn-sm" id="pr-tap" aria-pressed="false"
                 title="While presenting, a click on a figure enlarges it"
                 ><i data-ic="zoom"></i> Enlarge on click</button>
-              <button class="dbtn rbn-sm" id="pr-trace" aria-pressed="false"
-                title="Show the code trail under each slide while presenting"
-                ><i data-ic="code"></i> Code trail</button>
               <!-- PowerPoint's Hide Slide: the slide stays in the deck and
-                   the show goes straight past it. Optional (Home) is the
-                   other kind of skip, played unless running late. -->
+                   the show goes straight past it. Optional, beside it, is
+                   the other kind of skip, played unless running late. -->
               <button class="dbtn rbn-sm" id="pr-hide" aria-pressed="false"
                 title="Keep this slide in the deck but never play it"
                 ><i data-ic="hideslide"></i> Hide slide</button>
+              <!-- Optional: played unless the talk runs late (Running
+                   late skips it) -->
+              <button class="dbtn rbn-sm" id="hm-optional"
+                aria-pressed="false"
+                title="Mark this slide optional, so Running late can
+ skip it when the talk overruns"><i data-ic="flag"></i> Optional</button>
+              <button class="dbtn rbn-sm" id="pr-trace" aria-pressed="false"
+                title="Show the code trail under each slide while presenting"
+                ><i data-ic="code"></i> Code trail</button>
               <!-- PowerPoint's Record Slide Show: the show from this slide,
                    each slide's talking kept as its own -->
               <button class="dbtn rbn-sm" id="pr-narrate"
@@ -3281,9 +3323,9 @@
  or the note's first words"><i data-ic="image"></i><span>Gallery</span></button>
                 <button class="fx-tile big-tile" id="jn-vw-board" type="button"
                   data-view="board" aria-pressed="false"
-                  title="The notes in columns, one for each choice of a field
- (a task's Status), colour or type: drag a note to another column, or
- Alt+Left and Alt+Right, to change the note"
+                  title="The notes in columns by a field (a task's Status),
+ colour or type: drag a note to another column (or Alt+Left, Alt+Right)
+ to change it"
                   ><i data-ic="kanban"></i><span>Board</span></button>
                 <button class="fx-tile big-tile" id="jn-vw-dates" type="button"
                   data-view="dates" aria-pressed="false" hidden
@@ -3336,6 +3378,14 @@
  every note shown when none is selected"><i data-ic="collapse"></i> Collapse notes</button>
             </span>
             <span class="rbn-lab">Select</span>
+          </span>
+          <!-- The selected notes' actions, on the notes page: on the
+               ribbon while notes are selected (59b drawSel draws them; 59c
+               jnHomeSync sets jn-picked), in Filter's place -->
+          <span class="rbn-grp rbn-jnsel" data-tab="home"
+            data-kinds="notes" data-fold-ic="tick">
+            <span class="rbn-row" id="jn-sel-row"></span>
+            <span class="rbn-lab" id="jn-sel-lab">Selected</span>
           </span>
           <span class="rbn-grp rbn-jnfilt" data-tab="home"
             data-kinds="notes" data-fold-ic="find">
@@ -3568,11 +3618,6 @@
                     <i data-ic="link"></i> Clone slide &mdash; linked objects</button>
                 </div>
               </span>
-              <!-- how a slide is made optional -->
-              <button class="dbtn rbn-sm" id="hm-optional"
-                aria-pressed="false"
-                title="Mark this slide optional, so Running late can
- skip it when the talk overruns"><i data-ic="flag"></i> Optional</button>
               <!-- alternative versions of this slide. New version copies it
                    under itself; the star appears only when the slide is
                    grouped, and is pressed on the main. -->
@@ -3600,34 +3645,6 @@
               </span>
             </span>
             <span class="rbn-lab">This slide</span>
-          </span>
-          <!-- Sections, on Home. A section is a part of this presentation;
-               New presentation moves the section on screen to a
-               presentation of its own, a file in the binder. -->
-          <!-- rbn-foldfirst: on a narrow window it is the one door, so
-               This slide and Save version keep their row -->
-          <span class="rbn-grp rbn-pzsec rbn-foldfirst" data-tab="home"
-            data-fold-ic="cut">
-            <span class="rbn-row">
-              <button class="dbtn rbn-sm" id="pz-new"
-                title="Add a new section to the end of this presentation"
-                ><i data-ic="plus"></i> New section</button>
-              <button class="dbtn rbn-sm" id="hm-tofile"
-                title="Move the section this slide is in to a new
- presentation, a file of its own in the project, after this one. To move
- some slides, pick them in the Slide sorter"
-                ><i data-ic="export"></i> New presentation</button>
-              <button class="dbtn rbn-sm" id="pz-split"
-                aria-haspopup="dialog"
-                title="Cut this presentation into sections: every so many
- slides, or every so many MB. You see what it will make first"
-                ><i data-ic="cut"></i> Split by size</button>
-              <button class="dbtn rbn-sm" id="pz-settings"
-                aria-haspopup="dialog"
-                title="Settings for the sections: when one collapses, the keys between them"
-                ><i data-ic="settings"></i> Settings</button>
-            </span>
-            <span class="rbn-lab">Sections</span>
           </span>
           <span class="rbn-grp rbn-sources" data-tab="home" data-fold-ic="reload">
             <span class="rbn-row">

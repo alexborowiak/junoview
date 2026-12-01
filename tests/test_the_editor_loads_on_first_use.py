@@ -485,6 +485,9 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     "liveHostOpen": ("waits", ""),
     "SemDeckCellCopied": ("waits", ""),
     "deckState": ("absent", "no presentation is open"),
+    "deckWhere": ("absent", "no presentation or project is open"),
+    "deckFilesOpen": ("absent", "a project's address waits for the editor "
+                                "(applyHash)"),
     "deckClose": ("absent", "no presentation is open to close"),
     "deckGo": ("absent", "a deck route waits for the editor (applyHash)"),
     "deckOpen": ("absent", "a deck route waits for the editor (applyHash)"),

@@ -109,6 +109,30 @@ def test_python_keeps_what_the_editor_keeps():
     assert "cards" not in other and "kind" not in other
 
 
+SIZED = [
+    {"id": "a", "title": "wide", "span": 2, "ht": 300.4, "made": 5, "at": 5},
+    {"id": "b", "title": "page wide", "span": 6, "made": 5, "at": 5},
+    {"id": "c", "title": "out of range", "span": 9, "ht": 99999,
+     "made": 5, "at": 5},
+    {"id": "d", "title": "not sizes", "span": "3", "ht": True,
+     "made": 5, "at": 5},
+    {"id": "e", "title": "one column", "span": 1, "ht": -4, "made": 5, "at": 5},
+]
+
+
+@needs_js
+def test_a_notes_size_is_kept_the_same_both_sides():
+    js = _run("var o={};jnNormCards({cards:" + json.dumps(SIZED)
+              + "},o);console.log(JSON.stringify(o));")["cards"]
+    py, _ = note_cards({"cards": json.loads(json.dumps(SIZED))})
+    assert py == js
+    got = [(n.get("span"), n.get("ht")) for n in js]
+    # whole columns from 2 to 6, a height clamped to 60-1600 px; anything
+    # else is no size of its own
+    assert got == [(2, 300), (6, None), (None, 1600), (None, None),
+                   (None, None)]
+
+
 @needs_js
 def test_every_change_to_a_page_is_a_plain_object():
     out = _run("""
@@ -373,8 +397,10 @@ def test_file_control_has_the_projects_notes_between_the_files_and_settings():
         deck, "jnEditor")
     # List and Large icons, and no third view to find the notes in
     assert "'notes'" not in lift_fn(deck, "fdpViewBar")
-    # said on hover over the title; nothing of it on the page
-    assert "h.title=(disk?'Saved in '+disk" in draw
+    # said on hover over the title, with the project's counts; nothing of
+    # either on the page
+    assert "h.title=fdpCountWords(b)+'\\n'+kept+" in draw
+    assert "fdpEl('div','fdp-sub')" not in draw
     for gone in ("Back to file", "fdp-location", "fdpAddHereBtn",
                  "fdp-pastehint", "fdp-addbtn"):
         assert f"'{gone}" not in deck and f"{gone}(" not in deck, gone

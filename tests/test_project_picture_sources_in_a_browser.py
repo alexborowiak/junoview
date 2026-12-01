@@ -1005,9 +1005,12 @@ def test_the_trees_rows_and_all_images_fit_at_the_owners_widths(page):
         assert any(["pjt-add", "pjt-nb"] == [i for i, _ in r] for r in rows), rows
         if w >= 1280:
             assert pg.evaluate(OFF_THE_PAGE) == [], w
-    assert pg.evaluate("""()=>{const b=document.querySelector(
-      '#pfp-images .pfp-from-cell .pfp-src-b');
-      return !!b&&/Refresh from source/.test(b.textContent)}""")
+    # one Refresh on the row, which reads the source again
+    assert pg.evaluate("""()=>{const r=document.querySelector(
+      '#pfp-images .pfp-img-row.pfp-file');
+      return [...r.querySelectorAll('.dbtn')].filter(b=>
+        /Refresh/.test(b.textContent)).map(b=>b.textContent.trim())}"""
+                       ) == ["Refresh"]
 
 
 def test_file_controls_ribbon_with_notebook_figure_never_wraps(page):

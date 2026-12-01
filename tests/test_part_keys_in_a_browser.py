@@ -30,6 +30,7 @@ from decks_browser_helpers import (
     library_file,
     make_talk,
     open_page,
+    ribbon_click,
     serve,
     stage_click,
 )
@@ -63,8 +64,8 @@ def page(site):
         make_talk(pg)
         # the switch, clicked in Combine's Settings: one of three ways,
         # Left and Right
-        click(pg, "#rbn-tab-home")
-        click(pg, "#pz-settings")
+        click(pg, "#rbn-tab-view")
+        ribbon_click(pg, "#pz-settings")
         click(pg, "#pz-keys-arrows")
         click(pg, "#pz-done")
         assert pg.evaluate("localStorage.getItem('junoview:parts-keys')") \
@@ -209,8 +210,8 @@ def test_the_talk_panel_lists_the_parts_and_holds_the_switch(page):
 
 
 def _keys(page, how):
-    click(page, "#rbn-tab-home")
-    click(page, "#pz-settings")
+    click(page, "#rbn-tab-view")
+    ribbon_click(page, "#pz-settings")
     click(page, f"#pz-keys-{how}")
     click(page, "#pz-done")
     page.evaluate("document.getElementById('deck-stage').focus()")

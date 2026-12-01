@@ -767,10 +767,19 @@
       var blank=null;
       LAYOUTS.forEach(function(l){if(l.id==='blank') blank=l;});
       if(blank) list=[blank].concat(list);
-      var h=document.createElement('div');h.className='lay-sec';
-      h.textContent=isPoster?'Poster layouts':'Slide layouts';
-      row.appendChild(h);
-      list.forEach(function(layout){
+      /* A poster's page has its own layouts first, then every slide
+         layout under them: a big page is still laid out as a slide as
+         often as not, and nothing a deck had goes missing when its page
+         grows. */
+      var more=isPoster?allLayouts().filter(function(l){
+        return !l.poster&&l.id!=='blank';}):[];
+      function head(words){
+        var h=document.createElement('div');h.className='lay-sec';
+        h.textContent=words;row.appendChild(h);
+      }
+      head(isPoster?'Poster layouts':'Slide layouts');
+      list.concat(more).forEach(function(layout,i){
+        if(more.length&&i===list.length) head('Slide layouts');
         var b=document.createElement('button');
         b.className='dbtn lay';b.dataset.lay=layout.id;b.type='button';
         b.title=layout.label;

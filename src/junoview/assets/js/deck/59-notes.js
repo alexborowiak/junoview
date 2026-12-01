@@ -99,6 +99,13 @@
     if(n.pin) o.pin=1;
     if(n.arch) o.arch=1;
     if(n.fold) o.fold=1;             /* its heading only, on a board */
+    /* its size on a notes page: columns wide (2 to 6; 6 is the page's
+       width) and its height in px (absent: as tall as its words).
+       notes_page.py _note is the same. */
+    if(typeof n.span==='number'&&isFinite(n.span)&&n.span>=2&&n.span<=6)
+      o.span=Math.floor(n.span);
+    if(typeof n.ht==='number'&&isFinite(n.ht)&&n.ht>0)
+      o.ht=Math.max(60,Math.min(1600,Math.round(n.ht)));
     /* its number among its type's notes (like TASK-12): jnNumber */
     if(typeof n.num==='number'&&isFinite(n.num)&&n.num>=1)
       o.num=Math.min(1000000,Math.floor(n.num));

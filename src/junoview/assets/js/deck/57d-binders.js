@@ -902,24 +902,23 @@
     else if(opening) binderShow(added[0].deck,0);
     else {renderPresTabs();if(!deckEl.hidden) renderFilm();}
   }
-  function binderNewMember(nm){
-    var name=binderFreeName(nm+' - Presentation');
+  /* A new, blank presentation for project `nm`: in the project's brand
+     kit where it has one, else in the look of the file on screen. Never
+     in a poster's page: a presentation made beside a poster is a
+     presentation. */
+  function binderNewDeck(nm,name){
     var d={name:name,slides:[emptySlide()]};
-    tplWas='blank';   /* the project's brand kit, where it has one */
-    if(pres&&pres.page&&kitOfProject(nm)&&!pageById(pres.page).poster)
-      d.page=pres.page;
-    if(!kitStart(d,nm)&&pres&&!isBinderPres(pres)){
-      /* a new member takes the look of the one on screen */
-      ['page','tokens','styles','types','masters','pageBg']
+    /* (with File control up and no file open, nothing is on screen) */
+    var on=!!pres&&!isBinderPres(pres)&&!(typeof projPageKey!=='undefined'
+      &&projPageKey==='empty');
+    var pg=on&&pres.page&&!pageById(pres.page).poster?pres.page:'';
+    if(pg&&kitOfProject(nm)) d.page=pg;
+    if(!kitStart(d,nm)&&on){
+      ['tokens','styles','types','masters','pageBg']
         .forEach(function(k){if(pres[k]!=null) d[k]=deep(pres[k]);});
+      if(pg) d.page=pg;
     }
-    if(!draftSet(name,JSON.stringify(d),true)){
-      toast('Could not make it — this browser had no room',8000);
-      return;
-    }
-    projectKeepNew(d);   /* a new deck is saved only once changed */
-    binderEdit(nm,function(b){b.members.push({deck:name,own:1});});
-    binderShow(name,0);
+    return d;
   }
   /* a linked member becomes a copy kept in the binder */
   function binderOwnIt(nm,deck){

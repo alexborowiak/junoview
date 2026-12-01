@@ -355,7 +355,7 @@ console.log(JSON.stringify({p:projectPres,saved:saved}));
                          {"name": "B", "kind": "binder", "members": []}],
                    "saved": 2}
     deck = _deck()
-    for fn in ("binderCopyOf", "binderNewMember"):
+    for fn in ("binderCopyOf", "projNewMake"):
         assert "projectKeepNew(" in lift_fn(deck, fn), fn
     assert "projectKeepNew(cp)" in lift_fn(deck, "partsUnlinkedCopy")
 

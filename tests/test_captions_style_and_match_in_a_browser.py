@@ -246,9 +246,10 @@ def test_the_type_box_save_and_apply_to_all_captions(pg):
     pg.wait_for_timeout(300)
     rows = pg.evaluate("[...document.querySelectorAll('#fmt-styleall-menu "
                        "button')].map(b=>b.textContent)")
-    assert rows[0].startswith("All captions on the current slide (1)")
-    assert rows[1].startswith("All captions in a range of slides")
-    assert rows[2].startswith("All captions in the presentation (2)")
+    assert rows == ["On this slide", "On some slides",
+                    "In the whole presentation"]
+    assert pg.evaluate("document.querySelector('#fmt-styleall-menu "
+                       "button').title").startswith("The 1 other caption on")
     pg.keyboard.press("Escape")
     pg.click("#fmt-styleall")
     pg.wait_for_timeout(500)

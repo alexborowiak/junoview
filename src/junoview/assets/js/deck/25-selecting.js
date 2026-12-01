@@ -472,9 +472,13 @@
     /* ...and the button is that name, a full box like the typeface's; Save
        and Apply to all name it too */
     show('#fmt-stylesave',isText&&isNum);
-    show('#fmt-styleallwrap',isText&&isNum);
-    show('#fmt-styleall',isText&&isNum);
-    show('#fmt-styleall-caret',isText&&isNum);
+    /* Apply style for a box that wears a style: a plain box has none to
+       give (Save style makes one) */
+    var kin=isText&&isNum&&typeof styleKin==='function'?styleKin(a):null,
+      worn=!!(kin&&kin.id);
+    show('#fmt-styleallwrap',worn);
+    show('#fmt-styleall',worn);
+    show('#fmt-styleall-caret',worn);
     if(isText&&isNum&&typeof styleKinSync==='function') styleKinSync(a);
     /* spacing applies to any run of words, including a table's */
     show('#fmt-lhwrap',(isText||isTbl)&&isNum);

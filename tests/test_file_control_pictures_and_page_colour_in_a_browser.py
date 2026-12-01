@@ -251,7 +251,8 @@ def test_page_colour_is_the_colour_menu_with_a_range(page):
     time.sleep(0.8)
     click(pg, '#rbn-tabs .rbn-tab[data-tab="design"]')
     time.sleep(0.4)
-    # Apply to: slides 2-3, typed
+    # Apply to: Slides, then 2-3 typed in the box it shows
+    click(pg, '#bg-scope .bg-sc[data-sc="range"]')
     click(pg, '#bg-range')
     pg.keyboard.type("2-3")
     time.sleep(0.2)

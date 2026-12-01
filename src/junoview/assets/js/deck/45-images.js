@@ -4315,8 +4315,11 @@
         (transBase(now)===t[0]).toString());
     });
     transDirSync(now);
-    var pv=$('#trans-preview');   /* a cut is nothing to see */
-    if(pv) pv.disabled=!now;
+    var pv=$('#trans-preview');   /* a cut is nothing to see: no Preview */
+    if(pv&&pv.hidden===!!now){
+      pv.hidden=!now;
+      if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+    }
     /* a cut takes no time */
     var du=$('#trans-dur');
     if(du){

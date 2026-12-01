@@ -440,6 +440,26 @@ def _save_template(pg, name, keep=None, where=None):
     time.sleep(0.9)
 
 
+def _made(pg):
+    """the file just made in the project: its row is picked in File
+    control; its record"""
+    pg.wait_for_function("""()=>document.getElementById('ask-dlg').hidden
+      &&!!document.querySelector('#deck-folder .is-sel')""", timeout=8000)
+    time.sleep(0.4)
+    return pg.evaluate("""()=>{const k=document.querySelector(
+      '#deck-folder .is-sel').dataset.key.slice(2);
+      return JSON.parse(SemApp.deckRecord(k));}""")
+
+
+def _open_made(pg):
+    """opened from its row in File control, as a person does"""
+    pg.evaluate("""()=>document.querySelector(
+      '#deck-folder .fdp-row.is-sel .ct-go').click()""")
+    pg.wait_for_function("!document.getElementById('deck-folder')",
+                         timeout=8000)
+    time.sleep(0.8)
+
+
 def _cards(pg, sel):
     return pg.evaluate("""s=>[...document.querySelectorAll(s)].map(b=>
       b.querySelector('.nt-name').childNodes[0].textContent)""", sel)
@@ -602,7 +622,8 @@ def test_a_projects_own(page):
     time.sleep(0.5)
     click(pg, "#sht-new-star")
     answer_new_project(pg)
-    _ask(pg, "Rename")
+    # its name is asked first; Cancel makes no starboard
+    _ask(pg, "New starboard")
     pg.keyboard.press("Escape")
     time.sleep(1)
     bn = pg.evaluate("SemApp.projOn()")
@@ -625,36 +646,37 @@ def test_a_projects_own(page):
         assert rec["kit"] == "bkuni"
         assert any(f["path"] == "brand kits/University.junoview-kit"
                    for f in rec["files"])
+    # a new presentation starts in the kit: chosen in the question that
+    # names it, and made on Create, not opened (File control picks its row)
     click(pg, "#sht-add")
     time.sleep(0.5)
     click(pg, "#sht-new-pres")
-    _ask(pg, "Rename")
+    _ask(pg, "New presentation")
     pg.wait_for_selector(".tpl-card")
     time.sleep(0.8)
     _shot(pg, "project-new")
-    assert _p(pg, "p.kit.id") == "bkuni"
-    assert _p(pg, "p.tokens.c.heading") == "#002147"
     assert pg.evaluate("document.querySelector('#tpl-kit').value") == "bkuni"
     # started as another, it is still in the kit
     pg.evaluate("document.querySelector('.tpl-card[data-tpl=lab]').click()")
-    time.sleep(0.9)
-    assert len(_p(pg, "p.slides")) == 6 and _p(pg, "p.kit.id") == "bkuni"
+    time.sleep(0.5)
     pg.keyboard.press("Enter")
-    time.sleep(1.2)
+    made = _made(pg)
+    assert len(made["slides"]) == 6 and made["kit"]["id"] == "bkuni"
+    assert made["tokens"]["c"]["heading"] == "#002147"
     # a template of the project's: a file of it, offered there
+    _open_made(pg)
     _save_template(pg, "Group meeting", keep=[0, 1], where="proj")
     click(pg, "#sht-add")
     time.sleep(0.5)
     click(pg, "#sht-new-pres")
-    _ask(pg, "Rename")
+    _ask(pg, "New presentation")
     pg.wait_for_selector(".tpl-card")
     time.sleep(0.8)
     assert _cards(pg, "#ask-dlg .tpl-card")[-1] == "Group meeting"
     pg.evaluate("[...document.querySelectorAll('.tpl-card')].pop().click()")
-    time.sleep(0.9)
-    assert len(_p(pg, "p.slides")) == 2
+    time.sleep(0.5)
     pg.keyboard.press("Enter")
-    time.sleep(1)
+    assert len(_made(pg)["slides"]) == 2
     assert pg.evaluate("window.SemDeckTemplates.load()") == []
 
     # either file opened is what it is
@@ -670,12 +692,10 @@ def test_a_projects_own(page):
         == "University"
     pg.keyboard.press("Escape")
     time.sleep(0.4)
+    # a template's file asks the new presentation's name, nothing more
     row("Group meeting.junoview-template")
-    _ask(pg, "Make a new presentation from “Group meeting”?")
-    _btn(pg, "Make the presentation", "#ask-dlg")
-    pg.wait_for_selector(".tpl-card")
-    time.sleep(0.8)
-    assert _ask(pg).startswith("Rename") and len(_p(pg, "p.slides")) == 2
-    assert _cards(pg, ".tpl-card[aria-pressed=true]") == ["Group meeting"]
+    assert _ask(pg).startswith("New presentation")
+    assert pg.evaluate("document.getElementById('ask-in').value").startswith(
+        "Group meeting")
     pg.keyboard.press("Enter")
-    time.sleep(0.8)
+    assert len(_made(pg)["slides"]) == 2

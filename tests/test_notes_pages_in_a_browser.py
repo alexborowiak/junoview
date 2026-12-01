@@ -265,8 +265,9 @@ def test_notes_are_coloured_labelled_searched_archived_and_dragged(pg, tmp_path)
         pg.evaluate("i => document.querySelector(`.jn-card[data-id=${i}] "
                     ".jn-tick`).click()", i)
         time.sleep(.2)
-    assert "2 selected" in _text(pg, ".jn-selbar .jn-btn")[0]
-    click(pg, ".jn-selbar .jn-btn", text="Pin")
+    assert _text(pg, "#jn-sel-lab")[0] == "2 selected"
+    pg.evaluate("[...document.querySelectorAll('#jn-sel-row .jn-btn')]"
+                ".find(b=>b.textContent.trim()==='Pin').click()")
     time.sleep(.3)
     pg.keyboard.press("Escape")
     time.sleep(.3)
@@ -315,7 +316,8 @@ def test_file_control_shows_the_projects_notes(pg, tmp_path):
     pg.evaluate("SemApp.deckFolderOpen('post-doc')")
     time.sleep(1.5)
     assert _text(pg, ".fdp-viewbar .fdp-viewb") == ["List", "Large icons"]
-    assert "4 notes" in _text(pg, ".fdp-sub")[0]
+    assert "4 notes" in pg.evaluate("document.querySelector('.fdp-name')"
+                                    ".title")
     # between the files and Settings
     assert pg.evaluate("""()=>[...document.querySelectorAll('#fdp-col>*')]
       .map(e=>e.className).slice(-3)""") == [
@@ -335,7 +337,8 @@ def test_file_control_shows_the_projects_notes(pg, tmp_path):
     assert pg.evaluate("!!document.getElementById('deck-folder')")
     # (Escape was the note's, not the page's)
     assert not pg.evaluate("!!document.querySelector('.fdp-notes .jn-ed')")
-    assert "5 notes" in _text(pg, ".fdp-sub")[0]
+    assert "5 notes" in pg.evaluate("document.querySelector('.fdp-name')"
+                                    ".title")
     # a press on something else closes the note and is heard
     click(pg, ".fdp-notes .jn-take-in")
     time.sleep(.3)

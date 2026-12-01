@@ -234,22 +234,18 @@ def test_the_rows_at_the_owners_widths(browser, site, tmp_path, light):
     for i in (0, 1):
         click(pg, "#deck-notes .jn-card .jn-tick", idx=i)
     time.sleep(.4)
-    sel = _one(pg, "#deck-notes .jn-selbar")
-    assert sel["words"][0] == "2 selected" and sel["words"][-1] == "Delete"
+    # the selection's actions are the ribbon's Selected group, the ribbon
+    # still one row
+    assert pg.evaluate("document.getElementById('jn-sel-lab').textContent"
+                       ) == "2 selected"
+    words = pg.evaluate("[...document.querySelectorAll('#jn-sel-row .jn-btn')]"
+                        ".map(b=>b.textContent.trim())")
+    assert "Copy" in words and words[-2:] == ["Delete", "Unselect"], words
     _ribbon(pg)
     pg.screenshot(path=str(shots / "selected-1100.png"))
     n0 = len(pg.evaluate("n => SemApp.notesOf(n)", PAGE))
-    if "Copy" not in sel["words"]:
-        click(pg, "#deck-notes .jn-selbar .jn-btn", text="More ▾")
-        time.sleep(.4)
-        rows = pg.evaluate("[...document.querySelectorAll('.sh-menu .vw-opt')]"
-                           ".filter(x=>x.offsetParent).map(x=>x.textContent"
-                           ".trim())")
-        assert rows[:2] != ["Copy the words", "Move to another notes page"]
-        assert "Copy" in rows, rows
-        click(pg, ".sh-menu .vw-opt", text="Copy")
-    else:
-        click(pg, "#deck-notes .jn-selbar .jn-btn", text="Copy")
+    pg.evaluate("[...document.querySelectorAll('#jn-sel-row .jn-btn')]"
+                ".find(b=>b.textContent.trim()==='Copy').click()")
     time.sleep(.6)
     assert len(pg.evaluate("n => SemApp.notesOf(n)", PAGE)) == n0 + 2
     assert not errors, errors

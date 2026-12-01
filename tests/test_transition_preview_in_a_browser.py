@@ -115,12 +115,12 @@ def test_picking_a_kind_or_a_direction_plays_it(open_deck):
     pg.wait_for_timeout(400)
     pg.evaluate("document.getElementById('rbn-tab-present').click()")
     pg.wait_for_timeout(400)
-    assert pg.evaluate("document.getElementById('trans-preview').disabled")
+    assert pg.evaluate("document.getElementById('trans-preview').hidden")
     pg.evaluate("document.getElementById('trans-wipe').click()")
     pg.wait_for_timeout(120)
     assert _on(pg)
     assert not pg.evaluate("document.getElementById('trans-preview')"
-                           ".disabled")
+                           ".hidden")
     pg.wait_for_timeout(1500)
     assert not _on(pg)                    # it ends by itself
     pg.evaluate("document.getElementById('trans-dir').click()")

@@ -3328,21 +3328,22 @@
       var s=pres.slides[cur],a=s&&annotByIdx(s,selAnnot),k=styleKin(a);
       if(!k||!k.id) return;
       var N=(pres.slides||[]).length;
-      menuHead(menu,'give this look to');
+      menuHead(menu,'Give this look to the other '+k.word);
+      /* only the choices that reach a box: no greyed rows */
       function row(txt,tip,fn,dis){
+        if(dis) return;
         var b=document.createElement('button');
         b.type='button';b.className='dbtn vw-opt';b.textContent=txt;
-        b.title=tip;b.disabled=!!dis;
+        b.title=tip;
         b.addEventListener('click',function(e){
           e.stopPropagation();overlayHide(menu);fn();});
         menu.appendChild(b);
       }
       var nS=styleKinCount(k,'slide'),nD=styleKinCount(k,'deck');
-      row('All '+k.word+' on the current slide ('+nS+')',
-        'Every other '+k.label+' box on slide '+(cur+1),
+      row('On this slide','The '+nS+' other '+(nS===1?k.one:k.word)
+        +' on slide '+(cur+1),
         function(){styleApplyAll('slide');},!nS);
-      row('All '+k.word+' in a range of slides',
-        'Choose the first and last slide',function(){
+      row('On some slides','The '+k.word+' on the slides you choose',function(){
           askText({title:'Apply to the '+k.word+' in a range of slides',
             what:'Every '+k.label+' box on these slides takes this box’s '
               +'look.',
@@ -3357,9 +3358,11 @@
             styleApplyAll('range',f-1,t-1);
           });
         },N<2);
-      row('All '+k.word+' in the presentation ('+nD+')',
-        'Every other '+k.label+' box on every slide — what the Apply '
-        +'to all button does',function(){styleApplyAll('deck');},!nD);
+      row('In the whole presentation','The '+nD+' other '
+        +(nD===1?k.one:k.word)+' on every slide, as Apply style does',
+        function(){styleApplyAll('deck');},!nD);
+      if(!nD) menu.appendChild(pfEl('div','pfp-hint','No other '+k.word
+        +' in this presentation yet'));
     }
     ac.addEventListener('click',function(e){
       e.stopPropagation();

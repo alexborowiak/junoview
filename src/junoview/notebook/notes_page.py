@@ -380,6 +380,14 @@ def _note(n: Any, at: int) -> dict[str, Any] | None:
     for key in ("pin", "arch", "fold"):     # fold: its heading only, on a board
         if n.get(key):
             out[key] = 1
+    # its size on a notes page: columns wide (2-6), and its height in px
+    span = n.get("span")
+    if isinstance(span, (int, float)) and not isinstance(span, bool) \
+            and _finite(span) and 2 <= span <= 6:
+        out["span"] = math.floor(span)
+    ht = _num(n.get("ht"))
+    if ht > 0:
+        out["ht"] = max(60, min(1600, round(ht)))
     for key in ("bin", "told"):
         if _num(n.get(key)) > 0:
             out[key] = n[key]

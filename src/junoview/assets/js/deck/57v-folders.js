@@ -2415,6 +2415,8 @@
     /* not drawn again under a note being written */
     if(typeof jnControlBusy==='function'&&jnControlBusy(nm)){
       jnBoardsDraw();return;}
+    if(fdpTicksFor!==nm){fdpTicks={};fdpTicksFor=nm;}
+    var ticking=!!projRec(nm);
     var keepScroll=($('#deck-folder')||{}).scrollTop||0;
     /* (the notes' search is the same box on the page drawn again) */
     var keepField=document.activeElement;
@@ -2429,9 +2431,9 @@
     /* where it is saved, shown on hover; the ribbon's Save into folder
        changes it */
     var disk=folderDiskName(nm);
-    h.title=(disk?'Saved in '+disk:'Kept in this browser, not in a folder')
-      +'\nDouble-click to rename the project';
-    ic.title=h.title.split('\n')[0];
+    var kept=disk?'Saved in '+disk:'Kept in this browser, not in a folder';
+    h.title=fdpCountWords(b)+'\n'+kept+'\nDouble-click to rename the project';
+    ic.title=kept;
     function renameProject(){
       askText({title:'Rename the project',value:b.name,ok:'Rename'},
         function(v){
@@ -2456,19 +2458,14 @@
         folderPageClose();folderOpenNamed(ups[0],'');});
       tt.insertBefore(up,h);
     }
-    var summary=fdpEl('div','fdp-sub');
-    fdpCountWords(b).split(', ').forEach(function(part,i){
-      if(i) summary.appendChild(document.createTextNode(', '));
-      summary.appendChild(fdpEl('span',i?'':'fdp-total',part));
-    });
-    tt.appendChild(summary);
     head.appendChild(tt);
     head.appendChild(fdpEl('span','deck-spring'));
     head.appendChild(qBtn('File control lists every file in the project: '
-      +'List, one row each -- Show details adds each file’s size, where it '
+      +'List -- Show details adds each file’s size, where it '
       +'is kept, Read only, Duplicate and Options -- or Large icons, a '
       +'picture of each file, a bigger preview when you point at one. '
-      +'Double-click a file to open it. '
+      +'Double-click a file to open it; tick several to open or delete '
+      +'them together. '
       +'Drag a file or folder onto a folder to move it. Add files, on the '
       +'ribbon, and Ctrl+V put files in the selected folder. '
       +'Outside this project: the file is kept '
@@ -2533,10 +2530,6 @@
     }
     /* Keep the folder hierarchy and file details in one view. */
     var cols=fdpEl('div','ct-cols fdp-cols');
-    cols.setAttribute('aria-hidden','true');
-    ['File','','Kind','','Contents','Size','Storage & editing','Actions'].forEach(function(w,i){
-      cols.appendChild(fdpEl('span',['ct-c-name','fdp-open-cell','ct-c-kind',
-        'ct-c-preview','ct-c-n','ct-c-sz','ct-c-where','ct-c-opt'][i],w));});
     col.appendChild(cols);
     var files=fdpFiles(nm,b), byDeck={};
     Array.from(files.children).forEach(function(row){
@@ -2557,10 +2550,15 @@
         if(row){
           var name=row.querySelector('.ct-c-name');
           if(name){
-            name.style.paddingLeft=(30+item.depth*26)+'px';
-            if(item.depth) name.style.setProperty('--fdp-depth',item.depth);
+            name.style.paddingLeft=(FDP_TICK+FDP_CHEV+item.depth*FDP_STEP)+'px';
+            if(ticking&&!row.classList.contains('fdp-sub'))
+              name.appendChild(fdpTick(nm,item.key,item.name));
           }
+          if(item.depth) row.style.setProperty('--fdp-depth',item.depth);
           row.dataset.key=item.key;
+          /* the one picked (a file just made is) stays picked when drawn
+             again */
+          if(pjtSel===item.key) row.classList.add('is-sel');
           row.dataset.folder=(b.members.find(function(m){return m.deck===item.deck;})||{}).loc||'';
           row.addEventListener('contextmenu',function(e){
             e.preventDefault();pjtSel=item.key;pjtMenu(row,e);});
@@ -2569,14 +2567,14 @@
         return;
       }
       var row=pjtRow(item);row.tabIndex=0;
-      row.style.paddingLeft=(12+item.depth*26)+'px';
+      row.style.paddingLeft=(FDP_TICK+item.depth*FDP_STEP)+'px';
       if(item.depth) row.style.setProperty('--fdp-depth',item.depth);
       if(item.k==='file'){
         var main=fdpEl('span','fdp-tree-main');
         while(row.firstChild) main.appendChild(row.firstChild);
-        main.style.paddingLeft=(item.depth*26)+'px';
-        if(item.depth) main.style.setProperty('--fdp-depth',item.depth);
-        row.style.paddingLeft='12px';row.style.removeProperty('--fdp-depth');
+        main.style.paddingLeft=(FDP_TICK+item.depth*FDP_STEP)+'px';
+        if(ticking) main.appendChild(fdpTick(nm,item.key,item.name));
+        row.style.paddingLeft='0';
         row.classList.add('fdp-tree-file');row.appendChild(main);
         row.appendChild(fdpOpenCell(nm,item.key,item.name));
         row.appendChild(ctCell('ct-c-kind',item.kind==='image'?'Image'
@@ -2636,8 +2634,131 @@
     });
     files.appendChild(fdpImagesRow(nm));
     col.appendChild(files);
+    fdpColsDraw(cols,nm);
     if(typeof projSrcCheckAll==='function') projSrcCheckAll(nm);
     foot();
+  }
+  /* ---- Ticks ----
+     A box down the side of each file of a project: the files ticked open
+     together, or are deleted together, from the bar that takes the column
+     heads' place while any is ticked. */
+  /* the list's left edge: the ticks, then a folder's arrow, then one step
+     in for each folder a row is in */
+  var FDP_TICK=34,FDP_CHEV=20,FDP_STEP=26;
+  var fdpTicks={},fdpTicksFor='';
+  function fdpTick(nm,key,name){
+    var t=document.createElement('input');
+    t.type='checkbox';t.className='fdp-tick';t.dataset.key=key;
+    t.checked=!!fdpTicks[key];
+    t.setAttribute('aria-label','Select “'+name+'”');
+    t.title='Select “'+name+'”, to open or delete with others';
+    t.addEventListener('pointerdown',function(e){e.stopPropagation();});
+    t.addEventListener('click',function(e){e.stopPropagation();});
+    t.addEventListener('dblclick',function(e){e.stopPropagation();});
+    t.addEventListener('change',function(){
+      if(t.checked) fdpTicks[key]=1; else delete fdpTicks[key];
+      var c=$('#deck-folder .fdp-cols');
+      if(c) fdpColsDraw(c,nm);
+    });
+    return t;
+  }
+  /* the keys ticked, in the order the list shows them */
+  function fdpTicked(){
+    return $$('#deck-folder .fdp-files .fdp-tick').filter(function(t){
+      return t.checked;}).map(function(t){return t.dataset.key;});
+  }
+  function fdpTickAll(on){
+    $$('#deck-folder .fdp-files .fdp-tick').forEach(function(t){
+      t.checked=on;
+      if(on) fdpTicks[t.dataset.key]=1; else delete fdpTicks[t.dataset.key];
+    });
+  }
+  function fdpColsDraw(cols,nm){
+    cols.textContent='';
+    var ticks=$$('#deck-folder .fdp-files .fdp-tick'),keys=fdpTicked();
+    var ov=$('#deck-folder');
+    if(ov) ov.classList.toggle('fdp-ticking',keys.length>0);
+    cols.classList.toggle('fdp-tickbar',keys.length>0);
+    var name=fdpEl('span','ct-c-name');
+    if(ticks.length){
+      var all=document.createElement('input');all.type='checkbox';
+      all.className='fdp-tick fdp-tick-all';
+      all.checked=keys.length===ticks.length;
+      all.indeterminate=keys.length>0&&keys.length<ticks.length;
+      all.setAttribute('aria-label',all.checked?'Select none':'Select every file');
+      all.title=all.getAttribute('aria-label');
+      all.addEventListener('change',function(){
+        fdpTickAll(all.checked);
+        fdpColsDraw(cols,nm);
+      });
+      name.appendChild(all);
+    }
+    if(!keys.length){
+      name.appendChild(document.createTextNode('File'));
+      cols.appendChild(name);
+      ['','Kind','','Contents','Size','Storage & editing','Actions']
+        .forEach(function(w,i){
+        cols.appendChild(fdpEl('span',['fdp-open-cell','ct-c-kind',
+          'ct-c-preview','ct-c-n','ct-c-sz','ct-c-where','ct-c-opt'][i],w));});
+      return;
+    }
+    name.appendChild(fdpEl('span','fdp-tick-n',keys.length+' selected'));
+    name.appendChild(fdpBtn('open','Open','Open the selected files, each in '
+      +'its own tab',function(){fdpTickOpen(nm);},'fdp-tick-open'));
+    name.appendChild(fdpBtn('trash','Delete','Delete the selected files, '
+      +'asked first',function(){fdpTickDelete(nm);},'fdp-tick-del'));
+    name.appendChild(fdpBtn('none','Clear','Untick them',function(){
+      fdpTickAll(false);fdpColsDraw(cols,nm);},'fdp-tick-clear'));
+    cols.appendChild(name);
+  }
+  function fdpTickOpen(nm){
+    var keys=fdpTicked();
+    if(!keys.length) return;
+    keys.forEach(function(k){projTabAdd(nm,k);});
+    fdpTicks={};
+    projTabShow(nm,keys[0]);
+  }
+  function fdpTickDelete(nm){
+    var keys=fdpTicked(),b=binderRec(nm);
+    if(!keys.length||!b) return;
+    var decks=[],files=[],names=[],out=0;
+    keys.forEach(function(k){
+      if(k.indexOf('d:')===0){
+        var m=b.members.filter(function(x){return x.deck===k.slice(2);})[0];
+        if(!m) return;
+        decks.push(m);names.push(binderShort(nm,m));
+        if(!m.own) out++;
+      } else if(k.indexOf('f:')===0){
+        var f=projFile(nm,k.slice(2));
+        if(f){files.push(f);names.push(projBase(f.path));}
+      }
+    });
+    if(!names.length) return;
+    var n=names.length;
+    askYes({title:'Delete '+(n===1?'“'+names[0]+'”':n+' files')+'?',
+      what:(n>1?names.slice(0,5).map(function(x){return '“'+x+'”';}).join(', ')
+        +(n>5?' and '+(n-5)+' more':'')+'. ':'')
+        +(n===1?'It is':'They are')+' deleted for good'
+        +(out?', here and among your files':'')+'. This cannot be undone.',
+      ok:'Delete',cancel:'Keep '+(n===1?'it':'them'),danger:true},function(y){
+      if(y!==true) return;
+      flushTextEdits();
+      var gone={};decks.forEach(function(m){gone[m.deck]=1;});
+      var here=!!(pres&&gone[pres.name]);
+      var nx=here?(b.members.filter(function(x){return !gone[x.deck]
+        &&binderMemberHere(x.deck)&&!folderIsOne(x.deck);})[0]||{}).deck:'';
+      if(nx) binderShow(nx);
+      decks.forEach(function(m){
+        binderRemove(nm,m.deck,true);
+        deletePresByName(m.deck,binderShort(nm,m));
+      });
+      files.forEach(function(f){projDeleteFile(nm,f.id,true);});
+      fdpTicks={};
+      fdpSay='Deleted '+(n===1?'“'+names[0]+'”':n+' files');
+      if(here&&!nx){binderOpen(nm);return;}
+      folderPageSoon(nm,true);
+      setTimeout(folderPageDraw,0);
+    });
   }
   /* New, whose menu has the three kinds, and Open: two buttons */
   /* a menu row with its icon before its label */
@@ -2736,10 +2857,8 @@
     sec.appendChild(grid);
     return sec;
   }
-  function folderNewKind(nm,kind){
-    flushTextEdits();
-    var name=binderFreeName(nm+' - '+(kind==='logbook'?'Logbook'
-      :kind==='notes'?'Notes':'Starboard'));
+  /* a new, empty logbook, notes page or starboard for project `nm` */
+  function folderKindDeck(nm,kind,name){
     var d=kind==='logbook'
       /* Auto: the app's theme on screen, white on paper */
       ?{name:name,kind:'logbook',page:'a4p',
@@ -2747,22 +2866,12 @@
         flow:{k:'text',text:''},slides:[]}
       :kind==='notes'?{name:name,kind:'notes',cards:[],slides:[emptySlide()]}
       :sbDress({name:name,kind:'starboard',slides:[emptySlide()]});
-    tplWas='blank';
     if(kind==='starboard') kitStart(d,nm);
     if(kind==='logbook'){
       var keep=pres;pres=d;
       try{d.slides.push(lbPageNew());}finally{pres=keep;}
     }
-    if(!draftSet(name,JSON.stringify(d),true)){
-      toast('This browser had no room for the new file',8000);return;}
-    projectKeepNew(d);
-    binderEdit(nm,function(b){b.members.push({deck:name,own:1});});
-    folderPageClose();
-    projTabShow(nm,'d:'+name);
-    binderShow(name,0);
-    /* a word processor opens with the caret on the first line, as File >
-       New logbook does */
-    if(kind==='logbook') lbCaretStart();
+    return d;
   }
   /* ---- the files ---- */
   function fdpWhere(nm,m){
@@ -2920,6 +3029,7 @@
       +(it.open?' is-open':'')+(pjtSel===it.key?' is-sel':''));
     t.tabIndex=0;t.setAttribute('role','listitem');
     t.dataset.key=it.key;
+    t.dataset.kind=pjtKind(it);   /* its icon's colour, as in the list */
     if(it.deck) t.dataset.deck=it.deck;
     var th=fdpEl('span','fdp-icon-th'),sub='';
     if(it.k==='deck'){
@@ -3091,6 +3201,7 @@
       var row=fdpEl('div','ct-row fdp-row'+(pres&&pres.name===m.deck?' on':'')
         +(m.own?'':' linked'));
       row.dataset.deck=m.deck;row.dataset.at=String(i);
+      row.dataset.kind=k||'deck';
       row.setAttribute('role','listitem');
       var hd=fdpEl('div','ct-hd');
       var n=fdpCountOf(d,k);
@@ -3602,10 +3713,12 @@
       fdpMenuRow(mm,'eraser','Delete',function(){fdpDelete(nm,m);},
         'Delete \u201c'+sn+'\u201d, asked first','fdp-del');
     } else {
-      fdpMenuRow(mm,'minus','Remove from the project',function(){
+      fdpMenuRow(mm,'minus','Take out of the project',function(){
         binderRemove(nm,m.deck,true);setTimeout(folderPageDraw,0);},
-        '\u201c'+sn+'\u201d is kept among your presentations as it is; the '
+        '\u201c'+sn+'\u201d is kept among your files as it is; the '
           +'project no longer lists it');
+      if(here) fdpMenuRow(mm,'eraser','Delete',function(){fdpDelete(nm,m);},
+        'Delete \u201c'+sn+'\u201d, asked first','fdp-del');
     }
     overlayMount(chip,mm);
   }
@@ -3634,16 +3747,22 @@
       +'presentations, and no longer in this project';
     setTimeout(folderPageDraw,0);
   }
+  /* Deleted for good, asked first. A file kept in the project can be
+     saved as its own file instead; one kept outside it (linked in) is
+     deleted there too, or only taken out. */
   function fdpDelete(nm,m){
     var sn=binderShort(nm,m),d=folderDeck(m.deck);
     var lb=d&&presKind(d)==='logbook',nt=d&&presKind(d)==='notes',
       n=nt?(d.cards||[]).length:d?(d.slides||[]).length:0;
     askYes({title:'Delete \u201c'+sn+'\u201d?',
       what:'\u201c'+sn+'\u201d and its '+n+' '+(nt?'note':lb?'page':'slide')
-        +(n===1?'':'s')+' are deleted for good. This cannot be undone.',
-      note:'To keep it outside the project instead, save it as its own file.',
-      ok:'Delete',alt:'Save as own file',cancel:'Keep it',danger:true},
+        +(n===1?'':'s')+' are deleted for good'
+        +(m.own?'':', here and among your files')+'. This cannot be undone.',
+      ok:'Delete',alt:m.own?'Save as own file':'Only take it out',
+      cancel:'Keep it',danger:true},
       function(y){
+        if(y==='alt'&&!m.own){
+          binderRemove(nm,m.deck,true);setTimeout(folderPageDraw,0);return;}
         if(y==='alt'){fdpSaveOwn(nm,m);return;}
         if(y!==true) return;
         flushTextEdits();
@@ -4380,12 +4499,16 @@
         :'Create or choose a folder for this project')
         +'. Linked files stay outside unless copied in.';
     }
-    /* the folder's Copy every file in: off with nothing linked */
+    /* the folder's Copy every file in: there only with something linked
+       (a greyed button waiting for a link is no use) */
     var ca=document.getElementById('fc-copyall');
     if(ca&&on){
       var lk=(binderRec(bn)||{members:[]}).members.some(function(m){
         return !m.own&&!folderIsOne(m.deck)&&binderMemberHere(m.deck);});
-      if(ca.disabled===lk) ca.disabled=!lk;
+      if(ca.hidden===lk){
+        ca.hidden=!lk;
+        if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+      }
     }
     var fs=document.getElementById('mi-fsave');
     if(fs&&on){
@@ -4421,10 +4544,10 @@
       var nm=binderOn();if(nm) folderSaveDisk(nm);});
     /* the File control tab: a new file of each kind, one of yours in,
        every file outside brought in */
-    [['fc-new-pres',function(nm){folderPageClose();projNewIn(nm,'','presentation');}],
-     ['fc-new-log',function(nm){projNewIn(nm,'','logbook');}],
-     ['fc-new-star',function(nm){projNewIn(nm,'','starboard');}],
-     ['fc-new-notes',function(nm){projNewIn(nm,'','notes');}],
+    [['fc-new-pres',function(nm){projNewIn(nm,pjtHereDir(),'presentation');}],
+     ['fc-new-log',function(nm){projNewIn(nm,pjtHereDir(),'logbook');}],
+     ['fc-new-star',function(nm){projNewIn(nm,pjtHereDir(),'starboard');}],
+     ['fc-new-notes',function(nm){projNewIn(nm,pjtHereDir(),'notes');}],
      ['fc-new-folder',function(nm){projNewFolder(nm,pjtHereDir());}],
      ['fc-upload',function(nm){projUploadAsk(nm,pjtHereDir());}],
      ['fc-save-folder',function(nm){folderSaveInto(nm);}],
@@ -4493,26 +4616,35 @@
      (a file deleted from it: true), or the project was open already and
      is gone back to as it was left ('back') */
   function folderPageSoon(nm,keep){
+    /* A project opened with nothing open shows File control, never the
+       file the editor loaded under it: that file is veiled from now, in
+       the same task as it was opened (so it is never painted), until the
+       page is up. */
+    if(!keep) deckEl.classList.add('pj-veil');
     setTimeout(function(){
-      if(binderOn()!==nm||deckEl.hidden||$('#bnd-pick')) return;
-      /* A project opens on File control, with no file open. */
-      if(typeof projOpenBare==='function'&&projRec(nm)){
-        if(keep){
-          if($('#deck-folder')&&fdpFor===nm) folderPageDraw();
-          /* left with nothing open: nothing open again */
-          else if(keep==='back'&&!projTabs(nm).length) projEmptyOpen(nm);
-          return;
-        }
-        projOpenBare(nm);
-        return;
-      }
-      /* the page already up for another folder shows this one */
-      if($('#deck-folder')){
-        if(fdpFor!==nm){fdpPick=null;folderPageDraw();}
-        return;
-      }
-      folderPage();
+      try{folderPageNow(nm,keep);}
+      finally{deckEl.classList.remove('pj-veil');}
     },0);
+  }
+  function folderPageNow(nm,keep){
+    if(binderOn()!==nm||deckEl.hidden||$('#bnd-pick')) return;
+    /* A project opens on File control, with no file open. */
+    if(typeof projOpenBare==='function'&&projRec(nm)){
+      if(keep){
+        if($('#deck-folder')&&fdpFor===nm) folderPageDraw();
+        /* left with nothing open: nothing open again */
+        else if(keep==='back'&&!projTabs(nm).length) projEmptyOpen(nm);
+        return;
+      }
+      projOpenBare(nm);
+      return;
+    }
+    /* the page already up for another folder shows this one */
+    if($('#deck-folder')){
+      if(fdpFor!==nm){fdpPick=null;folderPageDraw();}
+      return;
+    }
+    folderPage();
   }
   /* a folder renamed keeps its directory and what it said of it */
   function folderRenamed(old,nm){

@@ -87,8 +87,8 @@ _TAB = """() => {const bar=document.getElementById('edit-tools'),
       return [Math.round(r.height),r.bottom<=br.bottom+0.5,r.top>=br.top]}),
     barH:Math.round(br.height)};}"""
 
-GROUPS = ["Views", "Guides", "Links", "Other slides", "Check", "Panels",
-          "Window"]
+GROUPS = ["Views", "Sections", "Guides", "Links", "Other slides", "Check",
+          "Panels", "Window"]
 
 _FOLDED = """() => [...document.querySelectorAll('#edit-tools .rbn-grp')]
   .filter(g=>g.getClientRects().length&&g.classList.contains('rbn-folded')
@@ -110,7 +110,9 @@ def test_view_fits_a_laptop_in_its_named_groups(browser, site, w, h):
             time.sleep(0.6)
             got = pg.evaluate(_TAB)
             assert got["names"] == GROUPS, got
-            assert pg.evaluate(_FOLDED) in ([], ["Window"]), (dense, got)
+            # Sections folds first (rbn-foldfirst), then Window
+            assert pg.evaluate(_FOLDED) in ([], ["Window"], ["Sections"],
+                                            ["Sections", "Window"]), (dense, got)
             assert not got["viewFold"], (dense, got)
             assert got["over"] <= 1, (dense, got)
             if dense:

@@ -1325,7 +1325,7 @@
          ['never','Do not collapse automatically']].forEach(function(o){
           var b=row(o[1],function(){partFoldCfgSet({rule:o[0]});},
             /* the limits are in the Combine tab's Settings */
-            o[0]==='big'?'Change the limits in Home › Sections › '
+            o[0]==='big'?'Change the limits in View › Sections › '
               +'Settings':null);
           if(pfc.rule===o[0]){
             b.classList.add('on');b.setAttribute('aria-checked','true');}
@@ -2992,6 +2992,22 @@
   window.SemApp.deckState=function(){
     return deckEl.hidden?null:{name:pres.name,slide:cur};
   };
+  /* Where the address points (app.js updateHash). A project with File
+     control up and no file open is the project's own place: the file the
+     editor loaded under the page is no place to go Back to. */
+  window.SemApp.deckWhere=function(){
+    if(deckEl.hidden) return null;
+    if(typeof projPageKey!=='undefined'&&projPageKey==='empty'&&projPageBn)
+      return {name:projPageBn,files:true};
+    return {name:pres.name,slide:cur};
+  };
+  /* ...and that place reached again, by Back or Forward or the address:
+     the project's File control with no file open, its tabs as they are */
+  window.SemApp.deckFilesOpen=function(nm){
+    if(!nm||typeof projRec!=='function'||!projRec(nm)) return false;
+    if(binderOn()===nm&&!deckEl.hidden){projEmptyOpen(nm);return true;}
+    return window.SemApp.deckOpen(nm,0);
+  };
   /* each slide's page, for the browser suites */
   window.SemApp.deckPages=function(){
     return (pres.slides||[]).map(function(s){return pageOf(s).id;});};
@@ -3059,6 +3075,15 @@
   };
   window.SemApp.deckOpen=function(name,slide){
     if(!name) return false;
+    /* a file of the project whose File control stands with nothing open
+       (Forward, or its address): it opens as its tab, over the page */
+    var pb=typeof projPageKey!=='undefined'&&projPageKey==='empty'
+      &&projPageBn&&typeof projRec==='function'?projRec(projPageBn):null;
+    if(pb&&pb.members.some(function(m){return m.deck===name;})){
+      projTabShow(projPageBn,'d:'+name);
+      if(typeof slide==='number'&&slide>0&&pres.name===name) go(slide);
+      return true;
+    }
     /* The automatic deck is not the one the URL names until the draft store
        has said so. Both are called "presentation" (the default name, and
        the name of the first deck anyone keeps), so the name test alone

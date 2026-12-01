@@ -48,7 +48,7 @@
       jnPurge();
       jnPageFor=pres.name;
       h.className='deck-notes';
-      jnPageB=jnBoard(h,{kind:'page',pages:function(){
+      jnPageB=jnBoard(h,{kind:'page',ribbon:true,pages:function(){
         return isNotesPage()?[pres.name]:[];},
         taken:jnPageFocus,drawn:function(){jnHomeSync();}});
       jnPageFocus();
@@ -698,11 +698,15 @@
        select -- Dates, a table, the graph, an empty page -- not two greyed
        buttons) */
     var nocards=!on&&!!B&&isNotesPage()&&!B.shown().length;
+    /* the ribbon's Selected group: any notes selected, the bin's too */
+    var selon=!on&&!!B&&isNotesPage()&&B.sel.length>0;
     if(deckEl.classList.contains('jn-oncard')!==on
        ||deckEl.classList.contains('jn-picked')!==picked
+       ||deckEl.classList.contains('jn-selon')!==selon
        ||deckEl.classList.contains('jn-nocards')!==nocards){
       deckEl.classList.toggle('jn-oncard',on);
       deckEl.classList.toggle('jn-picked',picked);
+      deckEl.classList.toggle('jn-selon',selon);
       deckEl.classList.toggle('jn-nocards',nocards);
       if(typeof syncRibbonGroups==='function') syncRibbonGroups();
     }
@@ -753,8 +757,14 @@
     var col=st.color?(st.color==='none'?'No colour':jnColor(st.color)[1]):'';
     set('jn-f-col',bin,!!col,col?'Only the notes: '+col.toLowerCase()
       +': press to change':'Only the notes of a colour');
-    set('jn-f-clear',!(st.q||st.tag||st.type||st.color||(st.ntype&&!tv)),null,
-      'Show every note again');
+    /* Clear is there only with a filter on to clear: a greyed Clear is a
+       button waiting for nothing */
+    var clr=document.getElementById('jn-f-clear'),
+      none=!(st.q||st.tag||st.type||st.color||(st.ntype&&!tv));
+    if(clr&&clr.hidden!==none){
+      clr.hidden=none;
+      if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+    }
   }
   /* Has: what a note may have (the search's chips are the same) */
   function jnHasKinds(){

@@ -175,7 +175,8 @@ def test_the_parts_and_the_doors():
     assert 'id="mi-lbtpl" data-kinds="deck starboard logbook"' in html
     # the naming questions: a new one's, and a project's
     assert ":typeof tplMore==='function'?tplMore():null;" in js
-    assert ":tplMore()&&function(h){tplStrip(h,true);});" in js
+    assert ":kind==='notes'?null:function(h){tplStrip(h,false,pick);};" \
+        in lift_fn(js, "projNewIn")
     # yours among what a new file starts as, a poster's for a presentation
     assert "tplList(kind).concat(also?tplList(also):[])];" in lift_fn(
         js, "tplOffers")

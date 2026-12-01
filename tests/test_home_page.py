@@ -758,7 +758,7 @@ RIBBON = {
     # code that runs is an object of its own
     ("Objects", "Runnable code"): "et-runcode", ("Design", "Match slide"): "hm-match",
     ("Present", "Presenter view"): "pr-presenter",
-    ("Home", "Split by size"): "pz-split",   # no Parts tab
+    ("View", "Split by size"): "pz-split",   # Sections are on View
     # the Code tab: a menu named by the caption beside it
     ("Code", "Language"): "cb-langwrap",
     ("Code", "Theme"): "cb-themewrap",

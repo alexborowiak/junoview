@@ -477,7 +477,8 @@
          label; the tile has no label, and "Faint" alone would name
          nothing */
       var word=SV_SEP_TILE[v]||name;
-      l.disabled=!svOn;
+      /* there only while the slides scroll: a greyed tile is no choice */
+      if(l.hidden===svOn){l.hidden=!svOn;svRegroup();}
       l.setAttribute('aria-label','Between slides: '+name);
       if(t&&t.textContent!==word) t.textContent=word;
     }
@@ -486,9 +487,14 @@
     var d=$('#vw-scroll-dir'),r=$('#vw-scroll-rail');
     if(d) d.setAttribute('aria-pressed',scrollAcross()?'true':'false');
     if(r){
-      r.disabled=!scrollAcross();
+      if(r.hidden===scrollAcross()){r.hidden=!scrollAcross();svRegroup();}
       r.setAttribute('aria-pressed',scrollRailOn()?'true':'false');
     }
+  }
+  /* a View tile come or gone: the group is laid out again */
+  function svRegroup(){
+    if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+    if(typeof scheduleRibbonFit==='function') scheduleRibbonFit();
   }
   function svToggle(){
     svOn=!svOn;

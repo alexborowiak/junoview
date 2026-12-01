@@ -6,29 +6,22 @@
   thumbnails stands in for it while the bar is put away: never both.
 - Delete (a slide) and Remove all (the animations) are as quiet as the
   buttons beside them until pointed at.
-- A slide with nothing on it says how to begin, on the stage of the editor
-  only.
+- A blank slide is blank: no line over it saying how to begin.
 - A row of a list of presentations says what happened when: "edited 2 h
   ago", or "opened just now" for one only looked at.
 
-What counts as an empty slide is a function, run here; the rest is driven
-in a real browser (JUNOVIEW_BROWSER_TESTS=1).
+The rest is driven in a real browser (JUNOVIEW_BROWSER_TESTS=1).
 """
 
 from __future__ import annotations
 
-import json
 import os
-import subprocess
-import tempfile
 import time
-from pathlib import Path
 
 import pytest
 
 import test_notes_rows_in_a_browser as _rows
 from decks_browser_helpers import INIT, click
-from helpers_js import js_engine, lift_fn
 from junoview import assets
 
 # the same site and browser as the notes' rows suite (its fixtures, by name)
@@ -42,48 +35,10 @@ in_a_browser = pytest.mark.skipif(
 HINT = "Paste a picture here, or add a box from Objects or Text"
 
 
-def _run(script: str):
-    eng = js_engine()
-    if eng is None:
-        pytest.skip("no JS engine")
-    cmd, env = eng
-    with tempfile.TemporaryDirectory() as d:
-        p = Path(d) / "run.js"
-        p.write_text(script, encoding="utf-8")
-        r = subprocess.run(cmd + [str(p)], capture_output=True,
-                           encoding="utf-8", env=env, timeout=60)
-        assert r.returncode == 0, r.stderr[:3000]
-        line = [ln for ln in r.stdout.splitlines() if ln.startswith("@")][-1]
-        return json.loads(line[1:])
-
-
-def test_what_an_empty_slide_is():
-    deck = assets.deck_js()
-    got = _run(
-        "var pres={kind:''};\n" + lift_fn(deck, "slideBare") + "\n"
-        "var out=[slideBare({layout:'blank',annots:[],panes:[]}),"
-        "slideBare({layout:'blank'}),"
-        "slideBare({layout:'title',annots:[]}),"
-        "slideBare({layout:'blank',annots:[{k:'text'}]}),"
-        "slideBare({layout:'two',panes:[{}],annots:[]}),"
-        "slideBare({layout:'blank',mast:'m1'}),slideBare(null)];"
-        "['logbook','starboard','notes'].forEach(function(k){"
-        "pres.kind=k;out.push(slideBare({layout:'blank'}));});"
-        "console.log('@'+JSON.stringify(out));")
-    # nothing of its own and nothing a master puts there; a title slide has
-    # its title, and a logbook, a board and a notes page are never one
-    assert got == [True, True, False, False, False, False, False,
-                   False, False, False]
-    # drawn by the stage's own layer in the editor, never printed
+def test_a_blank_slide_says_nothing():
     css = assets.load("css/deck.css")
-    rule = css.split(
-        ".deck.editing .deck-stage .annot-layer.an-bare::before{")[1]
-    rule = rule.split("}")[0]
-    assert f'content:"{HINT}";' in rule and "pointer-events:none;" in rule
-    assert ("@media print{.annot-layer.an-bare::before{"
-            "content:none!important;}}") in css
-    assert ("layer.classList.toggle('an-bare',mode==='edit'&&slideBare(s));"
-            in lift_fn(deck, "renderAnnots"))
+    assert HINT not in css and "an-bare" not in css
+    assert "an-bare" not in assets.deck_js()
 
 
 def test_delete_is_quiet_in_the_stylesheet():
@@ -195,41 +150,17 @@ def test_delete_is_quiet_until_it_is_pointed_at(browser, site):
     ctx.close()
 
 
-# the stage's layer: whether it is an empty slide's, and what it says
+# what the stage's layer draws over the slide
 STAGE = """() => {const l=document.querySelector(
     '#deck-stage .slide .annot-layer');
-  return {bare:l.classList.contains('an-bare'),
-    says:getComputedStyle(l,'::before').content};}"""
+  return getComputedStyle(l,'::before').content;}"""
 
 
 @in_a_browser
-def test_an_empty_slide_says_how_to_begin(browser, site):
+def test_a_new_blank_slide_is_blank(browser, site):
     ctx, pg, errors = _editor(browser, site)
     _new_talk(pg)
-    # a new presentation opens on a slide with nothing on it
-    got = pg.evaluate(STAGE)
-    assert got["bare"] is True and HINT in got["says"], got
-    # on the stage alone: no thumbnail of the slide says it
-    thumbs = pg.evaluate("""() => [...document.querySelectorAll(
-      '.annot-layer')].filter(l=>!l.closest('#deck-stage'))
-      .map(l=>getComputedStyle(l,'::before').content)""")
-    assert all(HINT not in t for t in thumbs), thumbs
-    # it takes no press: a press there is the slide's
-    assert pg.evaluate("""() => {const l=document.querySelector(
-      '#deck-stage .slide .annot-layer');
-      return getComputedStyle(l,'::before').pointerEvents;}""") == "none"
-    # a slide added with its layout's boxes on it has something on it
-    pg.evaluate("document.getElementById('film-add').click()")
-    time.sleep(1.2)
-    got = pg.evaluate(STAGE)
-    assert got["bare"] is False and HINT not in got["says"], got
-    # the first thing put on the empty slide takes the line away
-    pg.evaluate("""() => {SemApp.deckPres().slides[0].annots.push(
-      {k:'rect',x:10,y:10,w:20,h:20});SemApp.deckGo(0);}""")
-    time.sleep(.8)
-    got = pg.evaluate(STAGE)
-    assert got["bare"] is False and HINT not in got["says"], got
-    assert pg.evaluate("SemApp.deckState().slide") == 0
+    assert pg.evaluate(STAGE) in ("none", "normal", ""), pg.evaluate(STAGE)
     assert not errors, errors
     ctx.close()
 

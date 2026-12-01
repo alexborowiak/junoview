@@ -446,8 +446,9 @@ def test_the_ribbon_keeps_to_its_row(open_deck):
         _shot(pg, f"tfx-ribbon-{w}.png")
     pg.set_viewport_size({"width": 1300, "height": 800})
     pg.wait_for_timeout(500)
-    # Text effects stands under Apply style, in the room there was
+    # a box with no text style has no Apply style (there is no style to
+    # give); Text effects is in the group, on its row
     r = pg.evaluate("['fmt-styleall','fmt-tfx'].map(i=>{const r=document"
                     ".getElementById(i).getBoundingClientRect();"
-                    "return [r.x,r.y,r.right]})")
-    assert abs(r[0][0] - r[1][0]) < 3 and r[1][1] > r[0][1], r
+                    "return [r.width,r.height]})")
+    assert r[0] == [0, 0] and r[1][0] > 0 and r[1][1] > 0, r

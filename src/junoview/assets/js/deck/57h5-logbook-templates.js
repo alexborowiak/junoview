@@ -285,7 +285,9 @@
   /* Under the question that names a new logbook (askText's `more`): what
      it starts as. `keepIt`: a file that is kept already (a project's) is
      kept as what it becomes. */
-  function lbTplStrip(host,keepIt,inProject){
+  /* `choice` ({}): nothing is made yet; the template picked is kept on it
+     (choice.t) for the logbook made once the question is answered */
+  function lbTplStrip(host,keepIt,inProject,choice){
     var now='blank',inp=$('#ask-in'),auto=inp?inp.value:'';
     var lab=document.createElement('div');lab.className='ask-lab lb-tpl-lab';
     lab.textContent='Start as';
@@ -296,7 +298,7 @@
       var id=t?t.id:'blank';
       if(id===now) return;
       now=id;
-      lbTplApply(t,keepIt);
+      if(choice) choice.t=t; else lbTplApply(t,keepIt);
       $$('.lb-tplcard',grid).forEach(function(b){
         b.setAttribute('aria-pressed',String(b.dataset.tpl===now));});
       /* a name nobody has typed says what it is */

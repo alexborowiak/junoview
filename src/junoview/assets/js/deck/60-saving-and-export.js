@@ -3236,9 +3236,11 @@
   }
   function fszOnce(){return fszKept().once!==false;}
   function fszIndent(){return fszKept().indent===true;}
-  /* In a project, a picture pasted or dropped from this computer is filed
-     in the project's images folder (on unless turned off). */
-  function fszProjPics(){return fszKept().projpics!==false;}
+  /* In a project, a picture pasted or dropped from this computer stays in
+     the presentation, as anywhere, and is listed with the rest under All
+     images; filed as a picture of the project's images folder only once
+     turned on. */
+  function fszProjPics(){return fszKept().projpics===true;}
   /* A project kept as a folder keeps each picture once, in its own file
      there (on unless turned off). */
   function fszProjOnce(){return fszKept().projonce!==false;}
