@@ -846,7 +846,9 @@
     c.textContent=words;return c;
   }
   function partContents(body){
-    var list=shtList(),bn=(typeof binderOn==='function')?binderOn():'';
+    /* (a note opened as a page is a tab, not a presentation) */
+    var list=shtList().filter(function(t){return !t.note;}),
+      bn=(typeof binderOn==='function')?binderOn():'';
     var cols=document.createElement('div');cols.className='ct-cols';
     cols.setAttribute('aria-hidden','true');
     cols.appendChild(ctCell('ct-c-name','Presentation'));

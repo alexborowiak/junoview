@@ -1,16 +1,21 @@
-"""Lock aspect ratio decides how a picture resizes, cropped or not.
+"""How a picture resizes, cropped or not.
 
-With the lock off a picture resizes one axis at a time. With it on, the
-picture keeps its current shape. Shift is the momentary opposite.
+A corner keeps its current shape. A side handle changes one axis, unless
+Lock aspect ratio is on. Shift is the momentary opposite.
 """
 
 from __future__ import annotations
 
 
-def test_a_picture_only_holds_its_shape_when_the_switch_is_on(out):
+def test_a_corner_or_the_switch_holds_a_pictures_shape(out):
     rs = out.split("  function startResize(layer,s,idx,ev0,corner){")[1] \
         .split("\n  }\n")[0]
-    assert "var baseRatio=a.lockar?boxRatio:0;" in rs
+    assert "var baseRatio=(a.lockar||atCorner)?boxRatio:0;" in rs
+    # not a box of words, whose shape is its words'
+    assert "var atCorner=!axisX&&!axisY&&!autoTall(a)&&a.k!=='table';" \
+        in rs
+    # a picture stretches only when the drag was a free one
+    assert "if(movedAny&&picFree&&wentFree) a.stretch=1;" in rs
     assert "figRatio" not in rs and "cropHold" not in rs
 
 

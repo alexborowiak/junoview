@@ -334,11 +334,34 @@ def test_match_next_object_takes_the_look_and_never_the_place(pg):
     pg.wait_for_timeout(300)
     assert pg.get_attribute("#fmt-match", "aria-pressed") == "true"
     assert not _shown(pg, "matchbar")
+    # the bar at the foot says what is being matched, and what is matched
+    assert _shown(pg, "match-dock")
+    said = pg.inner_text("#match-dock")
+    assert "Matching “Text — Figure 1. First”" in said, said
+    assert "What is matched: Text style, Fill and border" in said
     _click(pg, 5)
     seen = _item(pg, 5)
     assert seen["fw"] == "700"
     assert (seen["l"], seen["t"]) == ("50%", "60%")
     assert pg.get_attribute("#fmt-match", "aria-pressed") == "false"
+    assert not _shown(pg, "match-dock")
+
+
+def test_match_can_start_from_the_object_it_copies(pg):
+    """Match pressed, the object it copies clicked, then the other: the
+    first click is the model's own and says so, and the bar stays."""
+    _click(pg, 3)
+    _tab(pg, "style")
+    pg.click("#fmt-bold")
+    pg.wait_for_timeout(300)
+    _tab(pg, "object")
+    pg.click("#fmt-match")
+    pg.wait_for_timeout(300)
+    _click(pg, 3)
+    assert _shown(pg, "match-dock")
+    _click(pg, 5)
+    assert _item(pg, 5)["fw"] == "700"
+    assert not _shown(pg, "match-dock")
 
 
 def test_paint_style_is_a_brush_then_target_gesture(pg):

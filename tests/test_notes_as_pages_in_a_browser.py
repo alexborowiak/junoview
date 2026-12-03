@@ -6,7 +6,8 @@ own row or with "## ", "> " and "```" at the start of a line; a formula is
 set where the caret is not and keeps its dollars; ![[note]] shows another
 note inside this one, kept up to date, on its card and on its page; All notes
 goes back. Open as page in a note's More and over an open note opens any note
-so; Embed on the ribbon works in the note on its page.
+so; Embed on the ribbon works in the note on its page. A note opened as a
+page is a tab in the bar under the page, lit while it is up.
 
 Opt-in: set ``JUNOVIEW_BROWSER_TESTS=1``; needs ``playwright`` (or
 tests/pwshim) and a Chromium, and skips cleanly without them.
@@ -254,3 +255,37 @@ def test_open_as_page_from_more_and_an_open_note(pg):
     time.sleep(.8)
     assert pg.evaluate("document.querySelector('.jn-pgv .jn-ed-title')"
                        ".value") == "Note 5 with a long title"
+
+
+def _tabs(pg):
+    return pg.evaluate("""[...document.querySelectorAll('#sht-tabs .sht-tab')]
+      .map(b=>[b.textContent.trim(),b.classList.contains('on')])""")
+
+
+def test_a_note_opened_as_a_page_is_a_tab(pg):
+    pg.evaluate("document.querySelector('.jn-card[data-id=k1] .jn-words')"
+                ".click()")
+    time.sleep(1)
+    # its tab, lit, after the notes page's own
+    tabs = _tabs(pg)
+    assert tabs[-1] == ["Field season", True], tabs
+    assert tabs[0] == ["Notes", False], tabs
+    # back to the board: the tab stays, no longer lit, and opens it again
+    click(pg, ".jn-pgv-top .jn-btn", text="Back to notes")
+    time.sleep(.8)
+    assert _tabs(pg)[-1] == ["Field season", False]
+    assert _tabs(pg)[0] == ["Notes", True]
+    click(pg, "#sht-tabs .sht-tab", text="Field season")
+    time.sleep(1)
+    assert pg.evaluate("document.querySelector('.jn-pgv .jn-ed-title')"
+                       ".value") == "Field season"
+    # the page's own tab goes back to the board
+    click(pg, "#sht-tabs .sht-tab", text="Notes")
+    time.sleep(.8)
+    assert not pg.evaluate("!!document.querySelector('#deck-notes .jn-pgv')")
+    # its x closes the tab
+    pg.evaluate("""[...document.querySelectorAll('#sht-tabs .sht-tab-wrap')]
+      .filter(w=>w.textContent.includes('Field season'))[0]
+      .querySelector('.sht-close').click()""")
+    time.sleep(.5)
+    assert [t[0] for t in _tabs(pg)] == ["Notes"]

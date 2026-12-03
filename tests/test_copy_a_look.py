@@ -49,5 +49,8 @@ def test_home_has_a_real_format_painter(out):
     # Paste look copies a look, whatever Match was last left on
     assert "matchCopy(lookBuf,to,matchFieldsFor(to.k,LOOK_WHAT))" in out
     assert "what=what||(matchArm&&matchArm.what)||matchLast().what;" in out
-    assert "      what:opts.what||null};" in out
+    assert "      what:opts.what||null,keys:opts.what?null:matchLast().keys};" \
+        in out
+    # pressed for its own match only, not for Match's
+    assert "var on=!!(matchArm&&matchArm.what);" in out
     assert "if(typeof paintBtnSync==='function') paintBtnSync();" in out

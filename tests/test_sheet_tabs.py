@@ -263,8 +263,9 @@ def test_tabs_out_of_sight_are_counted_and_listed():
     sync = lift_fn(_deck(), "shtMoreSync")
     assert "more.hidden=!n;" in sync and "t.textContent=n+' more';" in sync
     menu = lift_fn(_deck(), "shtMoreMenu")
-    assert "shtGo(b.dataset.key)" in menu and "'all '+bs.length+' tabs'" \
-        in menu
+    # only the tabs out of sight: the rest are on the bar
+    assert "shtGo(b.dataset.key)" in menu and "return b.hidden;" in menu
+    assert "menuHead(m,bs.length+' more tab'" in menu
 
 
 def test_a_projects_open_files_show_whole_too():

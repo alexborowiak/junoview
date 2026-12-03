@@ -1903,8 +1903,10 @@
        'to'   the selection is the model; click things to change them.
               Stays armed, so one look can be pushed to many objects.
        'from' the selection is what changes; click the model once.
-     Armed state lives here only; the canvas reads it at the top of its
-     mousedown handler. */
+     Armed with nothing selected, the first object clicked is the model
+     and the next is changed. Armed state lives here only; the canvas reads
+     it at the top of its mousedown handler, and the bar at the foot of the
+     editor (matchDockSync) says what is being matched while it waits. */
   var matchArm=null;
   function matchLabelOf(sl,i){
     var a=(sl&&sl.annots||[])[i];
@@ -1920,9 +1922,11 @@
      Multi-select, what is matched, and the other ways to make things
      alike. The pressed button is what shows a match is waiting.
 
-     What is matched is the clone's own list of properties, and only the
-     look is on until more are ticked. Starting with every row ticked
-     would move the clicked object onto the model. */
+     What the button matches is Link's list (LNK_TYPES), each row applied
+     once as a link applies it (lnkApply), and only the look is on until
+     more are ticked. Starting with every row ticked would move the
+     clicked object onto the model. MATCH_WHAT and MATCH_FIELDS are the
+     clone's words, which Paint style and Copy look carry. */
   var MATCH_WHAT=[
     /* key      label              icon        what it carries */
     ['text',  'Text style',      'textcase',
@@ -1943,14 +1947,27 @@
     place:['x','y','x1','y1','x2','y2','mid','curve','bend'],
     turn:['rot']};
   var MATCH_LAST_KEY='jv-match-last';
+  /* the clone's words as Link's rows, for ticks remembered before Match
+     took Link's list */
+  var MATCH_OLD_KEYS={text:['text'],fill:['fill'],size:['w','h'],
+    place:['x','y'],turn:['turn']};
   function matchLast(){
-    var v={dir:'to',multi:false,what:['text','fill']};
+    var v={dir:'to',multi:false,what:['text','fill'],keys:['text','fill']};
     try{
       var j=JSON.parse(lsGet(MATCH_LAST_KEY)||'{}')||{};
       if(j.dir==='to'||j.dir==='from') v.dir=j.dir;
       if(typeof j.multi==='boolean') v.multi=j.multi;
       if(Array.isArray(j.what)) v.what=j.what.filter(function(k){
         return !!MATCH_FIELDS[k];});
+      if(Array.isArray(j.keys)) v.keys=j.keys.filter(function(k){
+        return CMP_LINKABLE.indexOf(k)>=0;});
+      else if(Array.isArray(j.what)){
+        v.keys=[];
+        v.what.forEach(function(g){
+          (MATCH_OLD_KEYS[g]||[]).forEach(function(k){
+            if(v.keys.indexOf(k)<0) v.keys.push(k);});
+        });
+      }
     }catch(e){}
     return v;
   }
@@ -1982,7 +1999,8 @@
   function matchBtnSync(){
     var b=$('#fmt-match'),w=$('#fmt-matchwrap');
     if(!b) return;
-    var on=!!(matchArm&&(matchArm.dir==='to'||matchArm.dir==='from'));
+    var on=!!(matchArm&&!matchArm.what
+      &&(matchArm.dir==='to'||matchArm.dir==='from'));
     if(b.getAttribute('aria-pressed')!==String(on))
       b.setAttribute('aria-pressed',String(on));
     b.classList.toggle('on',on);
@@ -1996,7 +2014,10 @@
     if(val.textContent!==word) val.textContent=word;
     b.classList.add('has-val');
     b.title=on
-      ?(matchArm.dir==='to'
+      ?(!matchArm.idxs.length
+        ?'Waiting: click the object to match from, then the one to '
+          +'change. Press Match again, or Esc, to stop'
+        :matchArm.dir==='to'
         ?'Waiting: the next object you click takes the look of “'
           +matchArm.name+'”. Press Match again, or Esc, to stop'
         :'Waiting: “'+matchArm.name+'” takes the look of the next '
@@ -2017,9 +2038,38 @@
   }
   /* the button: arm the direction chosen last, or, pressed again, stop */
   function matchToggle(){
-    if(matchArm&&(matchArm.dir==='to'||matchArm.dir==='from')){
+    if(matchArm&&!matchArm.what
+       &&(matchArm.dir==='to'||matchArm.dir==='from')){
       cancelMatch();return;}
+    if(matchArm) cancelMatch();
     armMatch(matchLast().dir);
+  }
+  /* What Match carries: Link's rows (lnkTypeGrid), for the objects in
+     question, ticked as remembered. A change is kept for the next match
+     and goes to the one waiting. */
+  function matchKeysNow(){
+    return (matchArm&&!matchArm.what&&matchArm.keys)||matchLast().keys;
+  }
+  function matchKeysGrid(m,objs){
+    lnkTypeGrid(m,matchKeysNow,function(k,on){
+      var ks=matchKeysNow().filter(function(x){return x!==k;});
+      if(on) ks.push(k);
+      matchLastSet('keys',ks);
+      if(matchArm&&!matchArm.what) matchArm.keys=ks;
+      matchDockSync();
+    },objs,true);
+  }
+  /* the ticked rows in words, for the bar */
+  function matchKeysSaid(){
+    var ks=matchKeysNow(),names=[];
+    LNK_TYPES.forEach(function(r){
+      if(ks.indexOf(r[0])<0) return;
+      names.push(r[3]?LNK_AXES[r[3]]+': '+r[1].toLowerCase():r[1]);
+    });
+    if(!names.length) return 'nothing yet';
+    return names.length>2
+      ?names.slice(0,2).join(', ')+' and '+(names.length-2)+' more'
+      :names.join(', ');
   }
   /* Every "make these match" action lives here, named for what it does.
      Laying several objects out like a group needs two or more, so it is
@@ -2030,7 +2080,7 @@
   function matchMenuAt(btn){
     var old=$('#objmatch-menu'); if(old){overlayDrop(old);return;}
     var m=document.createElement('div');
-    m.className='sh-menu match-menu cmp-menu';m.id='objmatch-menu';
+    m.className='sh-menu match-menu cmp-menu cmp-pop';m.id='objmatch-menu';
     var L=matchLast();
     var s=pres.slides[cur],a0=s&&annotByIdx(s,selAnnot);
     var several=selIdxs().filter(function(i){
@@ -2078,13 +2128,7 @@
         if(matchArm) matchArm.multi=on;
       });
     menuHead(m,'what is matched');
-    MATCH_WHAT.forEach(function(w){
-      check(w[1],w[3],L.what.indexOf(w[0])>=0,function(on){
-        var cur2=matchLast().what.filter(function(k){return k!==w[0];});
-        if(on) cur2.push(w[0]);
-        matchLastSet('what',cur2);
-      });
-    });
+    matchKeysGrid(m,a0?[a0]:[]);
     menuHead(m,'more ways to match');
     var kind=a0?typeLabel(typeKeyOf(a0),false,a0):'object of this kind';
     row('Make every '+kind+' match this','Choose what is matched and '
@@ -2108,7 +2152,9 @@
     if(typeof lnkPickOn==='function'&&lnkPickOn()) lnkPickCancel(true);
     var s=pres.slides[cur],idxs=selIdxs().filter(function(i){
       return (s&&s.annots||[])[i];});
-    if(!idxs.length){
+    /* nothing selected: the first object clicked is the model */
+    if(!idxs.length&&dir!=='layout'&&!opts.what) dir='to';
+    else if(!idxs.length){
       toast('Select the object you want to match first');
       return;
     }
@@ -2120,15 +2166,17 @@
       toast('Select the objects you want laid out — two or more');
       return;
     }
-    var name=matchLabelOf(s,idxs[0]);
+    var name=idxs.length?matchLabelOf(s,idxs[0]):'';
     if(idxs.length>1) name=idxs.length+' objects';
     matchArm={dir:dir,slide:cur,idxs:idxs,n:0,name:name,
       multi:dir!=='layout'&&(typeof opts.multi==='boolean'?opts.multi
         :matchLast().multi),
-      what:opts.what||null};
+      what:opts.what||null,keys:opts.what?null:matchLast().keys};
     deckEl.classList.add('matching');
     syncMatchBar();matchBtnSync();
-    if(dir==='to')
+    if(!idxs.length)
+      toast('Click the object to match from, then the one to change',6000);
+    else if(dir==='to')
       toast(matchArm.multi
         ?'Click each object that should look like “'+name+'”. '
           +'Press Match again, or Esc, when you are done'
@@ -2144,6 +2192,7 @@
     matchArm=null;
     deckEl.classList.remove('matching');
     syncMatchBar();matchBtnSync();
+    var mo=$('#objmatch-dock-menu');if(mo) overlayDrop(mo);
     /* the button was kept on screen while it waited */
     if(typeof showFmt==='function') showFmt();
     if(n) toast(n+' object'+(n===1?'':'s')+' matched. Ctrl+Z undoes it.');
@@ -2191,8 +2240,9 @@
     matchArm=null;slideArm=null;
     deckEl.classList.remove('matching','slide-matching');
     var bar=$('#matchbar');if(bar) bar.hidden=true;
+    var dock=$('#match-dock');if(dock) dock.hidden=true;
     var dlg=$('#ms-dlg');if(dlg) dlg.hidden=true;
-    ['#match-menu','#objmatch-menu'].forEach(function(sel){
+    ['#match-menu','#objmatch-menu','#objmatch-dock-menu'].forEach(function(sel){
       var m=$(sel);if(m) overlayDrop(m);});
     if(typeof paintBtnSync==='function') paintBtnSync();
   }
@@ -2281,21 +2331,51 @@
       cancelMatch();
       return;
     }
+    /* armed with nothing selected, this is the model */
+    if(!matchArm.idxs.length){
+      matchArm.idxs=[idx];matchArm.slide=cur;
+      matchArm.name=matchLabelOf(s,idx);
+      var lay0=stage.querySelector('.annot-layer');
+      if(lay0) selectMany(lay0,[idx]);
+      syncMatchBar();matchBtnSync();
+      toast('Now click the object that should match “'+matchArm.name+'”',
+        6000);
+      return;
+    }
+    if(matchArm.slide===cur&&matchArm.idxs.indexOf(idx)>=0){
+      toast(matchArm.dir==='to'
+        ?'That is “'+matchArm.name+'”. Click the object that should match it'
+        :'That is “'+matchArm.name+'”. Click the object it should match');
+      return;
+    }
+    /* one object takes another's ticked rows. Link's rows go as a link
+       carries them (lnkApply); Paint style's are the clone's words. Only
+       a real change counts. */
+    var keys=matchArm.what?null:(matchArm.keys||[]);
+    var one=function(msi,mi,M,tsi,ti,T){
+      if(!M||!T||M===T) return;
+      var was=JSON.stringify(T);
+      if(keys) lnkApply({si:msi,i:mi,a:M},{si:tsi,i:ti,a:T},keys);
+      else matchCopy(M,T,matchFieldsFor(T.k));
+      if(JSON.stringify(T)!==was) n++;
+    };
     if(matchArm.dir==='to'){
-      var model=(src.annots||[])[matchArm.idxs[0]];
+      var mi0=matchArm.idxs[0];
       /* the KIND of the thing being changed decides which properties are
          meaningful — pushing a text size onto a shape is a control that
          does nothing, and applyFieldsFor already knows that */
-      if(matchCopy(model,hit,matchFieldsFor(hit.k))) n++;
+      one(matchArm.slide,mi0,(src.annots||[])[mi0],cur,idx,hit);
     } else {
       matchArm.idxs.forEach(function(i){
-        var to=(src.annots||[])[i];
-        if(matchCopy(hit,to,matchFieldsFor(to.k))) n++;
+        one(cur,idx,hit,matchArm.slide,i,(src.annots||[])[i]);
       });
     }
     if(!n){
-      toast('Nothing to match — tick more under what is matched, in '
-        +'the menu beside Match');
+      toast(!keys?'Nothing changed: those already look alike'
+        :!keys.length
+        ?'Nothing is ticked to match. Tick what to match in the bar below'
+        :'Nothing changed: those already agree in what is matched. Tick '
+          +'more in the bar below',6000);
       return;
     }
     matchArm.n+=n;
@@ -2445,6 +2525,7 @@
     return (row.length>=col.length?row:col);
   }
   function syncMatchBar(){
+    matchDockSync();
     var bar=$('#matchbar'); if(!bar) return;
     /* not for Match next object or Match current object; the pressed Match
        button shows that one is waiting */
@@ -2468,6 +2549,85 @@
       w.innerHTML=bic('align')+' <b>'+esc(name)
         +'</b> will be laid out like the group or row you click '
         +'&mdash; the axis, the alignment and the spacing, not the look';
+  }
+  /* ---- The Match bar ----
+     While Match waits for a click, a bar over the tabs at the foot of the
+     editor says what is being matched, and holds what is matched (Link's
+     rows), which way it goes, Multi-select and Stop, so the choices can
+     change mid-match. Built on first use. Paint style says itself on its
+     own button and has no bar. */
+  function matchDockSync(){
+    var d=$('#match-dock');if(!d) return;
+    var on=!!(matchArm&&!matchArm.what
+      &&(matchArm.dir==='to'||matchArm.dir==='from'));
+    if(d.hidden===on) d.hidden=!on;
+    if(!on) return;
+    if(!d.firstChild) matchDockBuild(d);
+    var pick=!matchArm.idxs.length,nm='“'+matchArm.name+'”';
+    var say=$('#md-say');
+    say.textContent=pick
+      ?'Match: click the object to match from, then the one to change'
+      :matchArm.dir==='to'
+      ?'Matching '+nm+': click '+(matchArm.multi?'each object':'the object')
+        +' that should match it'
+      :'Matching '+nm+' to the next object you click';
+    $('#md-keys-t').textContent='What is matched: '+matchKeysSaid();
+    $('#md-swap').hidden=pick;
+    $('#md-multi').checked=!!matchArm.multi;
+  }
+  function matchDockBuild(d){
+    function btn(id,ic,txt,tip,fn){
+      var b=document.createElement('button');
+      b.type='button';b.className='dbtn';b.id=id;b.title=tip;
+      b.innerHTML=bic(ic)+' ';
+      var t=document.createElement('span');t.className='fmt-lbl';
+      t.id=id+'-t';t.textContent=txt;b.appendChild(t);
+      b.addEventListener('click',function(e){e.stopPropagation();fn(b);});
+      d.appendChild(b);
+      return b;
+    }
+    var say=document.createElement('span');
+    say.className='md-say';say.id='md-say';d.appendChild(say);
+    var k=btn('md-keys','tick','What is matched','What the clicked object '
+      +'takes: the same rows as Link',function(b){
+        var old=$('#objmatch-dock-menu'); if(old){overlayDrop(old);return;}
+        var m=document.createElement('div');
+        m.className='sh-menu match-menu cmp-menu cmp-pop';
+        m.id='objmatch-dock-menu';
+        menuHead(m,'what is matched');
+        var src=matchArm&&pres.slides[matchArm.slide];
+        matchKeysGrid(m,(src&&matchArm.idxs.length)
+          ?[(src.annots||[])[matchArm.idxs[0]]]:[]);
+        overlayMount(b,m);
+      });
+    k.setAttribute('aria-haspopup','true');
+    k.setAttribute('aria-expanded','false');
+    btn('md-swap','swap','Swap','Change which way it goes: the clicked '
+      +'object matches this one, or this one matches the clicked object',
+      function(){
+        if(!matchArm) return;
+        matchArm.dir=matchArm.dir==='to'?'from':'to';
+        matchLastSet('dir',matchArm.dir);
+        matchBtnSync();matchDockSync();
+      });
+    var lab=document.createElement('label');
+    lab.className='find-ck match-ck';
+    lab.title='Keep matching every object you click until you press Stop '
+      +'or Esc, instead of stopping after one';
+    var ck=document.createElement('input');
+    ck.type='checkbox';ck.id='md-multi';
+    ck.addEventListener('change',function(){
+      matchLastSet('multi',ck.checked);
+      if(matchArm) matchArm.multi=ck.checked;
+      matchDockSync();
+    });
+    lab.appendChild(ck);
+    lab.appendChild(document.createTextNode(' Multi-select'));
+    d.appendChild(lab);
+    var sp=document.createElement('span');sp.className='deck-spring';
+    d.appendChild(sp);
+    btn('md-stop','stop','Stop','Stop matching (Esc)',function(){
+      cancelMatch();});
   }
   (function(){
     var mc=$('#match-cancel');

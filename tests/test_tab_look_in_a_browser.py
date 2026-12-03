@@ -148,9 +148,12 @@ FOOT = "#deck-sheets .sht-tab"
 
 
 def _tab(pg, sel, words):
+    # a tab the title row's strip has scrolled out of sight is scrolled to,
+    # as a person would before pointing at it
     c = pg.evaluate("""([s,t])=>{const e=[...document.querySelectorAll(s)]
       .filter(e=>e.getClientRects().length&&e.textContent.indexOf(t)>=0)[0];
-      if(!e) return null;const r=e.getBoundingClientRect();
+      if(!e) return null;e.scrollIntoView({block:'nearest',inline:'nearest'});
+      const r=e.getBoundingClientRect();
       return [r.left+r.width/2,r.top+r.height/2];}""", [sel, words])
     assert c, (sel, words)
     return c

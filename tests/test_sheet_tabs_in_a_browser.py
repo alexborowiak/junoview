@@ -138,12 +138,14 @@ def test_every_tab_keeps_its_name_and_the_rest_are_listed(page):
       return {shown:!m.hidden&&m.getClientRects().length>0,
         text:m.textContent.trim(),icon:!!m.querySelector('svg,.bic')};}""")
     assert more["shown"] and more["text"] == f"{hidden} more" and more["icon"]
-    # ...and listed: every tab, the lit one marked; one chosen is gone to
+    # ...and listed: only the ones out of sight, not those on the bar; one
+    # chosen is gone to
     click(page, "#sht-more")
     rows = page.evaluate("""() => [...document.querySelectorAll(
-      '.sht-more-menu .vw-opt')].map(r=>[r.querySelector('.sht-more-nm')
-        .textContent,r.classList.contains('on')])""")
-    assert len(rows) == 12 and rows[0] == ["Topic 1: Heat", True]
+      '.sht-more-menu .vw-opt')].map(r=>r.querySelector('.sht-more-nm')
+        .textContent)""")
+    assert len(rows) == hidden and "Topic 1: Heat" not in rows
+    assert "Topic 11: Outlook" in rows
     click(page, ".sht-more-menu .vw-opt", 0, "Topic 11: Outlook")
     assert _lit(page) == "Topic 11: Outlook" and _slide(page) == 20
     assert page.evaluate("""() => {const h=document.getElementById('sht-tabs'),

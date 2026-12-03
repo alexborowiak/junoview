@@ -467,12 +467,15 @@ def test_the_tabs_under_the_slide_are_whole(page):
             got = whole(w, n)
             assert got["on"] == n and got["hid"] > 0, (w, n, got)
         _shot(pg, f"6-tabs-{w}")
-    # N more lists every one, and goes to the one chosen
+    # N more lists the ones out of sight, and goes to the one chosen
     pg.set_viewport_size({"width": 1300, "height": 760})
     time.sleep(0.8)
+    out = pg.evaluate("""()=>[...document.querySelectorAll(
+      '#sht-tabs .sht-tab[hidden]')].map(e=>e.textContent.trim()).sort()""")
+    assert "sea-ice" in out, out
     click(pg, "#sht-more")
     assert pg.evaluate("""()=>[...document.querySelectorAll(
-      '.sht-more-menu .sht-more-nm')].map(e=>e.textContent).sort()""") == names
+      '.sht-more-menu .sht-more-nm')].map(e=>e.textContent).sort()""") == out
     click(pg, ".sht-more-menu .vw-opt", text="sea-ice")
     time.sleep(0.8)
     assert whole("more")["on"] == "sea-ice"

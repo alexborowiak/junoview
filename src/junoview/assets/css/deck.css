@@ -6530,6 +6530,18 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
    describing. It covers the thin top bar for the duration, which is
    honest: you are standing in a mode. */
 .matchbar{position:fixed;top:0;left:0;right:0;z-index:150;}
+/* Match waiting (35 matchDockSync): a bar over the tabs at the foot of the
+   editor, above the stage's layers and the auto-hidden tab bar (70) */
+.match-dock{position:absolute;left:0;right:0;bottom:0;z-index:125;
+  display:flex;align-items:center;gap:10px;min-height:var(--sht-h,42px);
+  padding:4px 10px;background:var(--chrome-1,#0e1926);
+  border-top:1px solid var(--accent);color:var(--chrome-ink);font-size:13px;
+  white-space:nowrap;}
+.match-dock[hidden]{display:none;}
+.match-dock .md-say{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.match-dock .dbtn{flex:none;}
+.match-dock .match-ck{flex:none;display:inline-flex;align-items:center;
+  gap:4px;}
 /* ---- A motion path, while it is looked at ----
    A layer of its own over the slide in the editor's stage, which nothing
    that shows, prints or pictures a slide has. */
@@ -14312,6 +14324,16 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
   background:var(--chrome-2);color:var(--chrome-ink);height:28px;
   border-radius:6px;font:12px var(--sans);padding:0 6px;max-width:260px;}
 .jn-quick .jn-ed{max-height:70vh;}
+/* on to a note already written (59g jnQuickAdd) */
+.jn-quick-add{box-sizing:border-box;width:100%;min-height:96px;resize:vertical;
+  padding:10px 12px;border:1px solid var(--chrome-line);border-radius:8px;
+  background:var(--chrome-0,#0b141d);color:var(--chrome-ink);
+  font:14px/1.45 var(--sans);}
+.jn-quick-acts{display:flex;align-items:center;gap:8px;}
+/* the caret's menu: two choosers and the ways the words go in */
+.jn-quick-menu{width:280px;}
+.jn-quick-menu .jn-quick-sel{display:block;width:100%;margin:2px 0 6px;}
+.jn-quick-menu .vw-opt.on{font-weight:600;}
 /* --- Go to note (59i) --- */
 .jn-goto{padding-top:12vh;}
 .jn-goto-box{width:min(620px,100%);max-height:min(560px,76vh);display:flex;

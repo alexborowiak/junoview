@@ -169,7 +169,7 @@ def test_from_a_template_and_a_quick_note_have_their_doors():
         'id="ot-plus"') < page.index('<span class="nb-file-spacer"')
     assert "Quick note" in page[at:page.index("</button>", at)]
     app = assets.app_js()
-    assert "#ot-note," in app
+    assert "#ot-note,#ot-note-caret," in app
     assert "jvDeck.then(function(){if(APP.notesQuick) APP.notesQuick();});" in app
     deck = assets.deck_js()
     boot = lift_fn(deck, "jnQuickBoot")

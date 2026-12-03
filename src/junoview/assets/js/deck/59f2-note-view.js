@@ -484,6 +484,7 @@
       side.removeEventListener('click',sideClick,true);
       B.drawSoon();
       jnPageFocus();
+      jnTabsRedraw();   /* its tab stays, no longer lit */
     }
     V.ed=jnEditor({page:page,note:g.note,layout:'page',onDone:function(){gone();}});
     mainCol.appendChild(V.ed.el);
@@ -628,7 +629,79 @@
     }
     outline();
     V.ed.focus();
+    jnTabOpened(V);
     return V;
+  }
+  /* ---- A note as a page is a tab ----
+     A note opened as a page gets a tab of its own in the bar under the
+     page, lit while the page is up and kept after it is left, so it is a
+     press away again; its × closes it. In a project it is one of the
+     project's tabs ('n:'+id+':'+page, 57w projTabKeyOk), beside the files.
+     On a notes page of its own the bar lists that page's notes opened so,
+     after the page's own tab, kept per page in this browser. */
+  var JN_TABS_KEY='junoview:note-tabs';
+  function jnTabKey(page,id){return 'n:'+id+':'+page;}
+  function jnTabParse(key){
+    var m=/^n:([A-Za-z0-9_-]{1,40}):([\s\S]+)$/.exec(String(key||''));
+    return m?{id:m[1],page:m[2]}:null;
+  }
+  /* the note a tab stands for, while it is on its page and not binned */
+  function jnTabNote(key){
+    var p=jnTabParse(key),g=p&&jnFind(p.id,p.page);
+    return (g&&g.page===p.page&&!g.note.bin)?g.note:null;
+  }
+  /* the tab of the note up as a page, or '' */
+  function jnTabCur(){
+    return (jnPgNow&&pres&&pres.name===jnPgNow.page&&jnUp())
+      ?jnTabKey(jnPgNow.page,jnPgNow.id):'';
+  }
+  function jnTabsAll(){
+    var o=null;
+    try{o=JSON.parse(lsGet(JN_TABS_KEY)||'null');}catch(e){o=null;}
+    return (o&&typeof o==='object'&&!Array.isArray(o))?o:{};
+  }
+  function jnTabsOf(page){
+    var ids=jnTabsAll()[page];
+    return (Array.isArray(ids)?ids:[]).filter(function(id){
+      return !!jnTabNote(jnTabKey(page,id));});
+  }
+  function jnTabsSet(page,ids){
+    var o=jnTabsAll();
+    if(ids.length) o[page]=ids; else delete o[page];
+    lsSet(JN_TABS_KEY,JSON.stringify(o),true);
+    jnTabsRedraw();
+  }
+  function jnTabsRedraw(){
+    if(typeof shtRender==='function'){shtWas='';shtRender();}
+    if(projOn()&&typeof renderPresTabs==='function') renderPresTabs();
+  }
+  function jnTabOpened(V){
+    var bn=projOn(),key=jnTabKey(V.page,V.id),ids=jnTabsOf(V.page);
+    if(bn&&jnProjPages(bn).indexOf(V.page)>=0) projTabAdd(bn,key);
+    else if(ids.indexOf(V.id)<0){ids.push(V.id);jnTabsSet(V.page,ids);return;}
+    /* (already a tab: lit now) */
+    jnTabsRedraw();
+  }
+  /* a note's tab pressed: the note as a page */
+  function jnTabShow(key){
+    var p=jnTabParse(key);
+    if(p&&jnTabCur()!==key) jnPageOpen(p.page,p.id);
+  }
+  /* its ×, outside a project: the tab goes, and the page with it */
+  function jnTabClose(key){
+    var p=jnTabParse(key); if(!p) return;
+    if(jnTabCur()===key) jnPgNow.close();
+    jnTabsSet(p.page,jnTabsOf(p.page).filter(function(x){return x!==p.id;}));
+  }
+  /* the bar's tabs for the notes page on screen, outside a project */
+  function jnPageTabs(){
+    if(!pres||!isNotesPage()) return [];
+    var now=jnTabCur();
+    return jnTabsOf(pres.name).map(function(id,i){
+      var key=jnTabKey(pres.name,id);
+      return {key:key,id:'',at:i,n:0,name:jnName(jnTabNote(key)),note:true,
+        on:now===key};
+    });
   }
   /* ---- the doors ---- */
   /* an embed begun at the caret: ![[ and, if words were highlighted, them */

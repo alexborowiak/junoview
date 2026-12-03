@@ -2828,6 +2828,37 @@
       try{document.execCommand(cmd,false,null);}catch(e){}
     });
   }
+  /* B, I, U or S with only a caret in the words, as in Word: the word the
+     caret is in takes the look, and between words the next words typed
+     do. The box keeps its own look and stays open; toggling the whole box
+     from a caret shut the box and read as the bold coming and going. */
+  var RUN_WORD_CH=/[^\s.,;:!?()[\]{}"“”‘]/;
+  function runStyleCaret(cmd){
+    var el=activeTextEditable(),sel=window.getSelection();
+    if(!el||!sel||!sel.rangeCount||!sel.isCollapsed
+       ||!el.contains(sel.anchorNode)) return false;
+    var node=sel.anchorNode,off=sel.anchorOffset;
+    var t=node.nodeType===3?node.nodeValue:'';
+    if(!(off>0&&off<t.length&&RUN_WORD_CH.test(t.charAt(off-1))
+         &&RUN_WORD_CH.test(t.charAt(off)))){
+      /* between words: the browser keeps the look for the next typed */
+      try{document.execCommand('styleWithCSS',false,false);}catch(e){}
+      try{document.execCommand(cmd,false,null);}catch(e){}
+      return true;
+    }
+    var a=off,b=off;
+    while(a>0&&RUN_WORD_CH.test(t.charAt(a-1))) a--;
+    while(b<t.length&&RUN_WORD_CH.test(t.charAt(b))) b++;
+    var r=document.createRange();r.setStart(node,a);r.setEnd(node,b);
+    sel.removeAllRanges();sel.addRange(r);
+    if(!runStyleSelection(cmd)) return false;
+    /* the caret back where it was in the word */
+    try{
+      sel.collapseToStart();
+      for(var k=a;k<off;k++) sel.modify('move','forward','character');
+    }catch(e){}
+    return true;
+  }
   /* The highlighter: a marker colour behind the highlighted words, or
      none, which takes it off. The browser's hiliteColor writes the
      background; every run it touched is marked data-hl so the sanitizer
@@ -3430,18 +3461,22 @@
   /* there is no move handle: everything drags from its own body */
   /* Eight resize handles. A corner anchors the opposite corner; a side
      anchors the opposite edge and leaves the other axis alone, so one
-     dimension can change on its own. `noH` drops the top and bottom
-     handles for an item with no height of its own, such as a code box,
-     whose height is its lines. */
+     dimension can change on its own. A corner keeps the item's shape
+     (startResize). `noH` drops the top and bottom handles for an item with
+     no height of its own, such as a code box, whose height is its lines.
+     `tip` is one title for every handle, or {c, s}: the corners' and the
+     sides'. */
   function mkResize(tip,noH){
     var frag=document.createDocumentFragment();
     var sides=noH?['nw','ne','sw','se','e','w']
       :['nw','ne','sw','se','n','e','s','w'];
+    var t=(typeof tip==='string')?{c:tip,s:tip}:(tip||{});
     sides.forEach(function(cn){
       var r=document.createElement('span');
       r.className='an-resize an-rs-'+cn;
       r.dataset.corner=cn;
-      r.title=tip||(cn.length===2?'Drag to resize'
+      r.title=(cn.length===2?t.c:t.s)||(cn.length===2
+        ?'Drag to resize — it keeps its shape. Hold Shift to resize freely'
         :(cn==='e'||cn==='w')?'Drag to change the width'
         :'Drag to change the height');
       frag.appendChild(r);
@@ -5071,7 +5106,7 @@
     }
     host.appendChild(tbl);
     if(editing){
-      host.appendChild(mkResize());
+      host.appendChild(mkResize({c:'Drag to resize'}));
       host.appendChild(mkRotate());
       /* a grip per column boundary, so widths are dragged rather than
          typed into a dialog */
@@ -6120,7 +6155,7 @@
         if(isShapeText(a)) shpTextPaint(layer,s,a,i,d2);
         /* Every text box has its height to drag. Without this a box had
            width handles only, unless the Fit menu had given it a height. */
-        if(editing){d2.appendChild(mkResize());
+        if(editing){d2.appendChild(mkResize({c:'Drag to resize'}));
           d2.appendChild(mkRotate());
           if(isShapeText(a)) shpHandles(a,d2);}
         /* {fig} resolves at render, never in the stored words. Not while the
@@ -6397,10 +6432,13 @@
            cannot */
         if(editing){if(cropMode&&selAnnot===i&&!(a.crop&&a.crop.path))
             mkCropHandles(im,layer,s,i);
-          else {im.appendChild(mkResize(a.lockar
-              ?'Drag to resize — the picture keeps its shape. '
-                +'Hold Shift to stretch it'
-              :'Drag to resize freely. Hold Shift to keep its shape'));
+          else {im.appendChild(mkResize({
+              c:'Drag to resize — the picture keeps its shape. '
+                +'Hold Shift to stretch it',
+              s:a.lockar
+                ?'Drag to resize — the picture keeps its shape. '
+                  +'Hold Shift to stretch it'
+                :'Drag to resize freely. Hold Shift to keep its shape'}));
             im.appendChild(mkRotate());}}
         placeAnnot(im);
       } else if(a.k==='video'){
@@ -6982,7 +7020,7 @@
       var spill=false;
       (s.annots||[]).forEach(function(a,i){
         if(!a||a.hide) return;
-        var r=annotRectPct(layer,s,i);
+        var r=annotSeenPct(layer,s,i);
         if(!r) return;
         var out=(r.l<-1||r.t<-1||r.r>101||r.b>101);
         if(out) spill=true;

@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Match, resizing, bold and quick notes
+
+- Match works either way round: pick the object to copy and press Match,
+  or press Match and pick it first. A bar under the slide says what is
+  being matched, with What is matched (the same choices as Link), Swap,
+  Multi-select and Stop. A click that changes nothing says so and waits.
+- A corner handle keeps a box's shape; Shift frees it. The side handles
+  stretch unless Keep proportions is on.
+- Bold, italic or underline with the cursor in a word apply to the whole
+  word and stay, and the cursor stays where it was.
+- A cropped picture larger than the page is no longer outlined in red as
+  off the page.
+- The tabs under the page show More only when some tabs do not fit, and
+  More lists only the tabs that are hidden.
+- A note opened as a page is a tab under the page, in a project and out
+  of one; its × closes it.
+- The caret beside Quick note chooses the notes page, a new note or one
+  already written, and how the words go in: as a new line, as a dot point
+  or on to the end of the last line.
+
 ### Projects: new files, File control and pictures
 
 - A new presentation, logbook, starboard or notes page in a project asks

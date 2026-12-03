@@ -47,6 +47,11 @@ TEMPLATES = ["deck.html", "page.html", "shell.html", "help.html",
 # element itself at runtime. Curated by hand -- a new entry needs a note
 # saying where the element is created, so the next reader can re-verify.
 RUNTIME_IDS = {
+    # the Match bar's parts and its "What is matched" pop-up, made the first
+    # time a match waits (35 matchDockBuild)
+    "md-keys-t", "md-multi", "md-say", "md-swap", "objmatch-dock-menu",
+    # the Quick note caret's menu, made each time it opens (59g jnQuickMenu)
+    "jn-quick-menu",
     # Apply to all's type list, made each time the dialog is drawn (40
     # buildWhat) and looked up by the dialog's one press-off closer
     "aa-typemenu",

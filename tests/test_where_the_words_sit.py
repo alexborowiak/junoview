@@ -33,7 +33,7 @@ def test_the_model_and_the_render(out):
     assert ".an-item.an-text.an-va-m{align-items:center;}" in out
     assert ".an-item.an-text.an-va-b{align-items:flex-end;}" in out
     # every text box has vertical handles
-    assert "if(editing){d2.appendChild(mkResize());" in out
+    assert "if(editing){d2.appendChild(mkResize({c:'Drag to resize'}));" in out
     assert "var fh0=(a.k==='text'&&a.fh)?+a.fh:0;" in out
 
 

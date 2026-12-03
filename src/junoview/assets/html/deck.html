@@ -4549,8 +4549,8 @@
                   ><i data-ic="lock"></i> Lock position</button>
                 <button class="dbtn etm" id="fmt-lockar" hidden
                   aria-pressed="false"
-                  title="Keep the proportions while you drag a handle. Hold
-   Shift while dragging to do the opposite"><i data-ic="lock"></i> Lock aspect ratio</button>
+                  title="Keep the proportions from the side handles too (the
+ corners keep them anyway). Hold Shift while dragging to do the opposite"><i data-ic="lock"></i> Lock aspect ratio</button>
                 <span class="sh-drop" id="fmt-rotwrap" hidden>
                   <button class="dbtn etm" id="fmt-rot" aria-haspopup="true"
                     aria-expanded="false"
@@ -5846,6 +5846,9 @@
         <span class="sht-zoom" id="sht-zoom"></span>
       </div>
       <div class="sht-hot" id="sht-hot" aria-hidden="true"></div>
+      <!-- while Match waits: over the tabs (35 matchDockSync) -->
+      <div class="match-dock" id="match-dock" role="region"
+        aria-label="Match" hidden></div>
       <button class="deck-arrow next" id="deck-next"
         title="Next slide (&#8594;)"
         aria-label="Next slide">&#8250;</button>

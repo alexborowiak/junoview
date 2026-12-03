@@ -339,3 +339,70 @@ def test_templates_at_the_owners_widths(browser, site, tmp_path, light):
     assert not errors, errors
     print("screenshots in", shots)
     ctx.close()
+
+
+def test_quick_note_options_add_on_to_a_note(browser, site, tmp_path):
+    ctx, pg, errors = _page(browser, site)
+    _open(pg, tmp_path)
+    pg.evaluate("n => SemApp.deckChoose(n)", "talk")
+    time.sleep(1.5)
+    _gone_toasts(pg)
+    # the caret beside Quick note: the notes page, then the note
+    click(pg, "#ot-note-caret")
+    time.sleep(.5)
+    menu = "#jn-quick-menu"
+    assert pg.evaluate(f"!!document.querySelector('{menu}')")
+    sels = pg.evaluate(f"""[...document.querySelectorAll('{menu} select')]
+      .map(s=>[s.getAttribute('aria-label'),s.options[s.selectedIndex].text])""")
+    assert sels == [["Keep in", "Lab notes"], ["Add to", "A new note"]], sels
+    # how the words go in is offered only for a note already written
+    assert _texts(pg, f"{menu} .vw-opt:not([hidden])") == [
+        "Write the quick note"]
+    pg.select_option(f"{menu} select[aria-label='Add to']", "n3")
+    time.sleep(.3)
+    assert _texts(pg, f"{menu} .vw-opt:not([hidden])") == [
+        "As a new line", "As a dot point", "To the end of the last line",
+        "Write the quick note"]
+    pg.screenshot(path=str(tmp_path / "quick-menu.png"))
+    click(pg, f"{menu} .vw-opt", text="As a dot point")
+    time.sleep(.4)
+    assert not pg.evaluate(f"!!document.querySelector('{menu}')")
+    assert "As a dot point".lower() in pg.evaluate(
+        "document.getElementById('ot-note-caret').title")
+    # Quick note now adds to that note, a dot point a line
+    click(pg, "#ot-note")
+    time.sleep(.5)
+    assert _texts(pg, ".jn-quick .jn-quick-to")[0].startswith("Adding to “Note 3")
+    pg.keyboard.type("Ring the workshop")
+    pg.keyboard.press("Enter")
+    pg.keyboard.type("Book the room")
+    pg.keyboard.press("Escape")
+    time.sleep(.6)
+    n3 = [n for n in _notes(pg) if n["id"] == "n3"][0]
+    assert n3["text"] == "A line of words.\nRing the workshop\nBook the room"
+    assert n3["html"].count("bullet") == 2, n3["html"]
+    assert len(_notes(pg)) == 42
+    # to the end of the last line
+    click(pg, "#ot-note-caret")
+    time.sleep(.4)
+    click(pg, f"{menu} .vw-opt", text="To the end of the last line")
+    time.sleep(.3)
+    click(pg, "#ot-note")
+    time.sleep(.4)
+    pg.keyboard.type("and the projector")
+    pg.mouse.click(30, 700)
+    time.sleep(.6)
+    n3 = [n for n in _notes(pg) if n["id"] == "n3"][0]
+    assert n3["text"].endswith("Book the room and the projector"), n3["text"]
+    # back to a new note
+    click(pg, "#ot-note-caret")
+    time.sleep(.4)
+    pg.select_option(f"{menu} select[aria-label='Add to']", "")
+    pg.keyboard.press("Escape")
+    time.sleep(.3)
+    click(pg, "#ot-note")
+    time.sleep(.5)
+    assert pg.evaluate("!!document.querySelector('.jn-quick .jn-ed')")
+    pg.keyboard.press("Escape")
+    assert not errors, errors
+    ctx.close()

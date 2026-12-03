@@ -98,6 +98,8 @@
   }
   function shtList(){
     var project=projOn();
+    /* a note up as a page is the tab lit (59f2 jnTabCur) */
+    var now=jnTabCur();
     if(project){
       var record=projRec(project);
       var colors=record?projTreeModel(record,{}).filter(function(r){
@@ -107,13 +109,16 @@
       var words=deck?{name:binderShort(project,{deck:deck})}
         :projTabWords(project,key);
       return {key:key,id:'',at:i,n:0,deck:deck,project:true,
-        name:words.name,on:projCurKey()===key,
+        name:words.name,on:(now||projCurKey())===key,
         color:shtProjectColor(project,key,colors.indexOf(key))};
       });
     }
     var bn=shtProjFiles();
-    return bn?folderTabs(binderRec(bn),pres.name,binderMemberHere)
-      :shtTabs(shtRuns(),cur,partOwnBase());
+    if(bn) return folderTabs(binderRec(bn),pres.name,binderMemberHere);
+    var own=shtTabs(shtRuns(),cur,partOwnBase());
+    /* a notes page's notes opened as pages, after its own tab */
+    if(now) own.forEach(function(t){t.on=false;});
+    return own.concat(jnPageTabs());
   }
   function shtTabFor(key){
     var t=null;
@@ -246,8 +251,13 @@
         bar.classList.toggle('sht-tight',bar.clientWidth<620);
         bar.classList.remove('sht-lean');
       }
+      /* the room is measured without "N more", which takes its own share
+         only when some tab does not fit */
+      var more=$('#sht-more');
+      if(more) more.hidden=true;
       var room=host.clientWidth;
       if(host.getClientRects().length&&host.scrollWidth>room+1){
+        if(more){more.hidden=false;room=host.clientWidth;}
         var gap=2,w=tabs.map(function(b){
           return b._wrap.getBoundingClientRect().width+gap;});
         var on=-1,fk=-1,ae=(want&&want.nodeType)?want:document.activeElement;
@@ -313,8 +323,8 @@
     else if(br.right>hr.right) host.scrollLeft+=br.right-hr.right+8;
   }
   /* Tabs that do not fit are never out of reach. The tabs take width
-     first, as a browser's do. Past that, "N more" lists them all, and a
-     wheel or drag along the bar scrolls them. */
+     first, as a browser's do. Past that, "N more" lists the ones out of
+     sight, and a wheel or drag along the bar scrolls them. */
   function shtMoreSync(){
     var host=$('#sht-tabs'),more=$('#sht-more');
     if(!host||!more) return;
@@ -323,15 +333,16 @@
     more.hidden=!n;
     var t=more.querySelector('.sht-more-t');
     if(t) t.textContent=n+' more';
-    more.title=n+' tab'+(n===1?'':'s')+' out of sight \u2014 a list of every '
-      +'tab, to go to one';
+    more.title=n+' tab'+(n===1?'':'s')+' out of sight \u2014 a list of '
+      +(n===1?'it':'them')+', to go to one';
   }
   function shtMoreMenu(btn){
     if(shtShut('sht-more-menu')) return;
-    var bs=$$('#sht-tabs .sht-tab');
+    /* only the tabs out of sight: the rest are on the bar */
+    var bs=$$('#sht-tabs .sht-tab').filter(function(b){return b.hidden;});
     var m=document.createElement('div');
     m.className='sh-menu sht-menu sht-more-menu';
-    menuHead(m,'all '+bs.length+' tabs');
+    menuHead(m,bs.length+' more tab'+(bs.length===1?'':'s'));
     bs.forEach(function(b){
       var r=shtMenuRow(m,'',function(){shtGo(b.dataset.key);},b.title);
       var c=b.style.getPropertyValue('--sht-c');
@@ -344,8 +355,6 @@
         var n=document.createElement('span');n.className='sht-more-n';
         n.textContent=b.dataset.n;r.appendChild(n);
       }
-      if(b.classList.contains('on')){
-        r.classList.add('on');r.setAttribute('aria-current','true');}
     });
     overlayMount(btn,m);
   }
@@ -353,13 +362,15 @@
     var wrap=document.createElement('span');wrap.className='sht-tab-wrap';
     var b=document.createElement('button');
     b._wrap=wrap;wrap.appendChild(b);
-    if(t.project){
+    if(t.project||t.note){
       var close=document.createElement('button');
       close.type='button';close.className='sht-close';
       close.setAttribute('aria-label','Close '+t.name);close.title='Close '+t.name;
       close.textContent='×';
       close.addEventListener('click',function(e){
-        e.stopPropagation();projTabClose(projOn(),t.key);shtWas='';shtRender();});
+        e.stopPropagation();
+        if(t.note) jnTabClose(t.key); else projTabClose(projOn(),t.key);
+        shtWas='';shtRender();});
       close.addEventListener('pointerdown',function(e){e.stopPropagation();});
       wrap.appendChild(close);
     }
@@ -395,7 +406,7 @@
       b.title=t.missing?'“'+t.deck+'” cannot be found':'“'+t.deck+'”';
       return b;
     }
-    if(t.project){b.title='“'+t.name+'”';return b;}
+    if(t.project||t.note){b.title='“'+t.name+'”';return b;}
     b.title=(t.part?'Linked from “'+t.deck+'”':'“'+t.name+'”')
       +', '+t.n+' '+shtUnit(t)+(t.n===1?'':'s');
     return b;
@@ -426,6 +437,9 @@
     var t=shtTabFor(key);
     if(!t||t.on) return;
     if(t.project){projTabShow(projOn(),key);shtWas='';shtRender();return;}
+    if(t.note){jnTabShow(key);return;}
+    /* the page's own tab, with a note up as a page: back to the board */
+    if(jnPgNow) jnPgNow.close();
     /* a binder's tab shows that presentation, where it was left */
     /* a heading of a file in the folder: in the file on screen, its
        slides; in another file, that file at the heading's first slide */
@@ -470,10 +484,14 @@
       shtMenuRow(m,anchor?'↓ Move down the list':'Move right →',function(){
         shtMoveTab(t.key,at+2);}).disabled=at<0||at>=all.length-1;
     }
-    if(t.project){
+    if(t.note){
+      /* a note opened as a page: its tab closes, and nothing more */
+      menuHead(m,'“'+t.name+'”');
+      shtMenuRow(m,'Close tab',function(){jnTabClose(t.key);});
+    } else if(t.project){
       var project=projOn();
       menuHead(m,'“'+t.name+'”');
-      if(t.key!=='g:images')
+      if(t.key!=='g:images'&&t.key.indexOf('n:')!==0)
         shtMenuRow(m,'Rename',function(){projRename(project,t.key);});
       shtMenuRow(m,'Close tab',function(){
         projTabClose(project,t.key);shtWas='';shtRender();});

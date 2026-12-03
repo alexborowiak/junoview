@@ -858,7 +858,7 @@ def test_an_image_resizes_the_picture_not_the_letterbox(out):
     picture stretches, a locked one holds its current box shape, and Shift
     momentarily does the opposite during either drag.
     """
-    assert "var baseRatio=a.lockar?boxRatio:0;" in out
+    assert "var baseRatio=(a.lockar||atCorner)?boxRatio:0;" in out
     assert "} else if(a.k==='image'&&!a.crop&&el){" not in out
     # Shift is the momentary opposite of whatever lock is in force now, not
     # just a release for pictures

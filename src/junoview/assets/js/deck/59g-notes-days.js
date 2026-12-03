@@ -471,7 +471,8 @@
      kept in the project's notes page (the notes page on screen, the last
      one used, or one made as the first word is kept, in the project when
      there is one) and nothing else changed. Keep in chooses another notes
-     page. Esc, Close or a press outside keeps what was written. */
+     page. Esc, Close or a press outside keeps what was written. The caret
+     beside Quick note chooses where it goes (jnQuickMenu). */
   var jnQuickNow=null;
   /* where a quick note goes: [the pages to choose from, the first of them
      the one it goes to] and, when there is none yet, how one is made */
@@ -479,7 +480,9 @@
     var bn=(typeof projOn==='function'&&projOn())||jnProjHere();
     var mine=bn?jnProjPages(bn):[];
     var all=jnPages().filter(function(p){return !jnRo(p);});
-    var first=(pres&&isNotesPage()&&!jnRo(pres.name))?pres.name
+    var to=jnQuickTo();
+    var first=to?to.page
+      :(pres&&isNotesPage()&&!jnRo(pres.name))?pres.name
       :(mine.filter(function(p){return !jnRo(p);})[0]
         ||(!bn&&jnQuickLast()&&all.indexOf(jnQuickLast())>=0?jnQuickLast():'')
         ||(!bn?all[0]:'')||'');
@@ -503,8 +506,191 @@
     if(typeof projectKeepNew==='function') projectKeepNew(d);
     return name;
   }
+  /* ---- Where a quick note goes, chosen ----
+     The caret beside Quick note chooses the notes page it is kept in, then
+     a new note or one already there, by its name, and for one already there
+     how the words go in: as a new line, as a dot point, or on to the end of
+     its last line. Kept in this browser. A note since gone, binned or made
+     a checklist is a new note again, and a page gone or read only is no
+     choice at all. */
+  var JN_QUICK_HOW=[['line','As a new line'],['dot','As a dot point'],
+    ['end','To the end of the last line']];
+  function jnQuickTo(){
+    var o=null;
+    try{o=JSON.parse(jnPref('quick-to','null'));}catch(e){o=null;}
+    if(!o||typeof o!=='object'||!o.page||jnPages().indexOf(o.page)<0
+       ||jnRo(o.page)) return null;
+    var g=o.id?jnFind(o.id,o.page):null;
+    var ok=!!(g&&g.page===o.page&&!g.note.bin&&!g.note.items);
+    var how=JN_QUICK_HOW.some(function(h){return h[0]===o.how;})?o.how:'line';
+    return {page:o.page,id:ok?o.id:'',how:how};
+  }
+  function jnQuickToSet(o){jnPrefSet('quick-to',JSON.stringify(o));}
+  /* the notes a quick note can go on to: written ones, newest first */
+  function jnQuickNotes(page){
+    return jnNotesOf(page).filter(function(n){return !n.bin&&!n.items;})
+      .slice().sort(function(a,b){return (b.at||0)-(a.at||0);});
+  }
+  /* words added to a note already there, as the choice says; each line
+     typed is a line, or a dot point, of its own */
+  function jnQuickAppend(page,id,words,how){
+    var g=jnFind(id,page);
+    if(!g||g.page!==page) return false;
+    var lines=String(words||'').split(/\r?\n/).map(function(l){
+      return l.trim();}).filter(Boolean);
+    if(!lines.length) return false;
+    var ps=parasFrom({k:'text'},g.note.text||'',g.note.html||'').map(
+      function(p){var c={};Object.keys(p).forEach(function(k){c[k]=p[k];});
+        return c;});
+    /* (an empty note is one empty paragraph) */
+    if(ps.length===1&&!paraPlain(ps[0].h).trim()) ps=[];
+    if(how==='end'&&ps.length){
+      var last=ps[ps.length-1],had=paraPlain(last.h).trim();
+      last.h=(had?last.h.replace(/(<br>)+$/,'')+' ':'')+esc(lines.shift());
+    }
+    lines.forEach(function(l){
+      ps.push(paraNew(how==='dot'?{list:'bullet'}:{},esc(l)));});
+    return jnDo(page,[{k:'set',ids:[id],f:{text:parasText(ps),
+      html:parasPlain(ps,{k:'text'})?'':parasHtml(ps),at:Date.now()}}]);
+  }
+  /* the caret's menu */
+  function jnQuickMenu(btn){
+    var old=$('#jn-quick-menu'); if(old){overlayDrop(old);return;}
+    var Q=jnQuickPages(),to=jnQuickTo()||{page:Q.first,id:'',how:'line'};
+    var m=jnMenu('jn-quick-menu');m.id='jn-quick-menu';
+    function pick(head,tip){
+      var h=menuHead(m,head);h.title=tip;
+      var s=jnEl('select','rbn-sel jn-quick-sel');s.title=tip;
+      s.setAttribute('aria-label',head);
+      s.addEventListener('keydown',function(e){
+        if(e.key!=='Escape') e.stopPropagation();});
+      m.appendChild(s);
+      return s;
+    }
+    function opt(s,label,v){
+      var o=jnEl('option','',label);o.value=v;s.appendChild(o);}
+    var pageSel=pick('Keep in','The notes page a quick note goes into');
+    if(!Q.pages.length) opt(pageSel,Q.where?'A new notes page in the project'
+      :'A new notes page','');
+    Q.pages.forEach(function(p){opt(pageSel,jnPageName(p),p);});
+    pageSel.value=to.page||Q.first||'';
+    var noteSel=pick('Add to','A new note, or a note already on the page, '
+      +'by its name');
+    var howHead=menuHead(m,'Add the words');
+    var hows=JN_QUICK_HOW.map(function(h){
+      var r=pjtMenuRow(m,'',h[1],function(){to.how=h[0];save();});
+      r.setAttribute('role','menuitemradio');r.dataset.how=h[0];
+      return r;
+    });
+    function notes(){
+      noteSel.innerHTML='';
+      opt(noteSel,'A new note','');
+      if(pageSel.value) jnQuickNotes(pageSel.value).forEach(function(n){
+        opt(noteSel,jnName(n),n.id);});
+      noteSel.value=to.id&&noteSel.querySelector('option[value="'+to.id+'"]')
+        ?to.id:'';
+    }
+    /* what is chosen is kept as it is chosen; how the words go in is there
+       only for a note already written */
+    function save(){
+      to.page=pageSel.value;to.id=noteSel.value;
+      if(to.page) jnQuickToSet({page:to.page,id:to.id,how:to.how});
+      howHead.hidden=!to.id;
+      hows.forEach(function(r){
+        r.hidden=!to.id;
+        var on=r.dataset.how===to.how;
+        r.classList.toggle('on',on);r.setAttribute('aria-checked',String(on));
+      });
+      btn.title=jnQuickSaid();
+    }
+    pageSel.addEventListener('change',function(){to.id='';notes();save();});
+    noteSel.addEventListener('change',save);
+    notes();save();
+    pjtMenuRow(m,bic('newnote'),'Write the quick note',function(){
+      setTimeout(jnQuick,0);});
+    /* over Home as well as over a file: the editor's layer is hidden there */
+    if(!deckEl||deckEl.hidden){
+      document.body.appendChild(m);m.hidden=true;
+      overlayShow(btn,m);floatMenu(btn,m);
+      new MutationObserver(function(){if(m.hidden&&m.parentNode) m.remove();})
+        .observe(m,{attributes:true,attributeFilter:['hidden']});
+    } else overlayMount(btn,m);
+  }
+  /* where a quick note goes, in words, for the caret's tooltip */
+  function jnQuickSaid(){
+    var to=jnQuickTo();
+    if(!to) return 'Where a quick note goes: a notes page, a new note or one '
+      +'already written, and how the words are added';
+    var g=to.id?jnFind(to.id,to.page):null;
+    return 'Quick notes go '+(g?'on to “'+jnName(g.note)+'”, '
+      +JN_QUICK_HOW.filter(function(h){return h[0]===to.how;})[0][1]
+        .toLowerCase():'into a new note')
+      +', in “'+jnPageName(to.page)+'”. Press to change it';
+  }
+  /* a quick note on to a note already written: a box for the words, and
+     they go in as the note is left (Esc, Done or a press outside) */
+  function jnQuickAdd(to){
+    var g=jnFind(to.id,to.page);
+    if(!g) return null;
+    var sh=jnEl('div','jn-modal jn-quick');
+    sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
+    sh.setAttribute('aria-label','Quick note');
+    var box=jnEl('div','jn-quick-box');
+    var hd=jnEl('div','jn-quick-hd');
+    hd.appendChild(jnEl('h3','jn-quick-h','Quick note'));
+    hd.appendChild(jnEl('span','jn-spring'));
+    hd.appendChild(jnEl('span','jn-quick-to','Adding to “'+jnName(g.note)
+      +'” in “'+jnPageName(to.page)+'”, '+JN_QUICK_HOW.filter(function(h){
+        return h[0]===to.how;})[0][1].toLowerCase()));
+    box.appendChild(hd);
+    var ta=jnEl('textarea','jn-quick-add');
+    ta.setAttribute('aria-label','The words to add');
+    ta.placeholder=to.how==='dot'?'Each line a dot point':'The words to add';
+    ta.rows=4;
+    box.appendChild(ta);
+    var acts=jnEl('div','jn-quick-acts');
+    var done=jnBtn(bic('tick'),'Done','Add the words and close (Esc)',
+      function(){close();});
+    acts.appendChild(jnEl('span','jn-spring'));acts.appendChild(done);
+    box.appendChild(acts);
+    sh.appendChild(box);
+    var back=document.activeElement,shut=false;
+    function close(){
+      if(shut) return;
+      shut=true;
+      sh.remove();
+      if(jnQuickNow===me) jnQuickNow=null;
+      document.removeEventListener('mousedown',pressed,true);
+      if(jnQuickAppend(to.page,to.id,ta.value,to.how)){
+        jnQuickLastSet(to.page);
+        var gg=jnFind(to.id,to.page);
+        toastActs('Added to “'+jnName(gg?gg.note:g.note)+'”',[['Open the note',
+          function(){jnPageOpen(to.page,to.id);}]],6000);
+      }
+      if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
+    }
+    function pressed(e){
+      if(!box.contains(e.target)&&!(e.target.closest
+         &&e.target.closest('.sh-menu,#ask-dlg,#deck-toast')))
+        close();
+    }
+    document.addEventListener('mousedown',pressed,true);
+    sh.addEventListener('click',function(e){e.stopPropagation();});
+    sh.addEventListener('keydown',function(e){
+      e.stopPropagation();
+      if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();close();}
+    });
+    (deckEl&&!deckEl.hidden?deckEl:document.body).appendChild(sh);
+    var me={close:close,commit:function(){},el:sh,
+      focus:function(){try{ta.focus();}catch(e){}}};
+    jnQuickNow=me;
+    me.focus();
+    return me;
+  }
   function jnQuick(){
     if(jnQuickNow){jnQuickNow.focus();return;}
+    var to0=jnQuickTo();
+    if(to0&&to0.id&&jnQuickAdd(to0)) return jnQuickNow;
     var Q=jnQuickPages(),page=Q.first;
     var sh=jnEl('div','jn-modal jn-quick');
     sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
@@ -591,5 +777,11 @@
     var b=document.getElementById('ot-note');
     if(b) b.addEventListener('click',function(e){
       e.stopPropagation();setTimeout(jnQuick,0);});
+    var c=document.getElementById('ot-note-caret');
+    if(c){
+      c.title=jnQuickSaid();
+      c.addEventListener('click',function(e){
+        e.stopPropagation();jnQuickMenu(c);});
+    }
     if(window.SemApp) window.SemApp.notesQuick=jnQuick;
   }

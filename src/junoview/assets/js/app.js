@@ -327,7 +327,7 @@
       +'#deckfile,#pptxfile,#docxfile,#pdffile,#welcome-pres,#welcome-new,'
       +'#welcome-newlog,#welcome-newstar,#welcome-newnotes,#welcome-keep,'
       +'#welcome-newfolder,#welcome-folders,#welcome-folders-pins,'
-      +'#auto-slides-create,#filespane,#ot-note,'
+      +'#auto-slides-create,#filespane,#ot-note,#ot-note-caret,'
       +'.top-pres-tab,#tabstrip .ptab';
     function pending(){return state==='waiting'||state==='loading';}
     function drain(){

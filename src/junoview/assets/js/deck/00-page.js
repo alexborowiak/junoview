@@ -2460,7 +2460,7 @@
             'Its notebook is not open, so the frame shows the copy saved '
             +'with the deck. Open the notebook to pick up any changes.');
       }
-      var r=layer?annotRectPct(layer,s,i):null;
+      var r=layer?annotSeenPct(layer,s,i):null;
       if(!r&&a.w!=null&&a.h!=null)
         r={l:a.x,r:a.x+a.w,t:a.y,b:a.y+a.h};
       if(r){

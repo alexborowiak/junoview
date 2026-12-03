@@ -1501,6 +1501,18 @@
     var ap=anchorPos(a,a.w,a.h);
     return {l:ap.x,r:ap.x+a.w,t:ap.y,b:ap.y+a.h};
   }
+  /* The part of an object that shows. A trim held as insets (a.crop t, r,
+     b, l: being trimmed, or set from the crop menu's numbers) hides the
+     rest of the frame, which may run far past the page, so whether the
+     object is off the page is judged by the part kept. A shape crop
+     ignores insets, and a drawn outline is judged by its frame. */
+  function annotSeenPct(layer,s,i){
+    var r=annotRectPct(layer,s,i),a=(s.annots||[])[i],c=a&&a.crop;
+    if(!r||!c||c.path||c.shape) return r;
+    var w=r.r-r.l,h=r.b-r.t;
+    return {l:r.l+w*(+c.l||0)/100,r:r.r-w*(+c.r||0)/100,
+            t:r.t+h*(+c.t||0)/100,b:r.b-h*(+c.b||0)/100};
+  }
   /* ---- A turned object has two boxes ----
      annotRectPct returns what is drawn. For a text box (its height is its
      words) and a fitted figure that is the element's outline on the page,
@@ -2004,13 +2016,20 @@
     var ow=a.w||ew;
     var oh=fh0||(a.k==='text'?eh:(a.h||eh));
     var origin=anchorPos(a,ow,oh),ox=origin.x,oy=origin.y;
-    /* The aspect-lock switch decides. When it is on, the box keeps its
-       current shape; otherwise each handle changes only its own axis.
-       Shift is the momentary opposite. */
+    /* A one-axis handle. Nothing below writes to the untouched axis; only
+       an aspect lock may move it, centred, so the item grows evenly on
+       both sides. */
+    var axisX=(east||west)&&!(north||south);
+    var axisY=(north||south)&&!(east||west);
+    /* A corner keeps the box's shape, as most resizes want, except for a
+       box of words (text, code, a table), whose shape is its words'. A
+       side handle changes only its own axis unless the aspect-lock switch
+       is on. Shift is the momentary opposite either way. */
     var boxRatio=(oh>0&&lr.height&&lr.width)
       ?((ow*lr.width)/(oh*lr.height)):0;
-    var baseRatio=a.lockar?boxRatio:0;
-    var canFree=!!a.lockar;
+    var atCorner=!axisX&&!axisY&&!autoTall(a)&&a.k!=='table';
+    var baseRatio=(a.lockar||atCorner)?boxRatio:0;
+    var canFree=!!(a.lockar||atCorner);
     /* A picture resized freely takes the box's shape from then on
        (a.stretch), as the handle's tooltip says. One still drawn in its own
        shape inside a box of another (the bands either side) starts from
@@ -2019,11 +2038,8 @@
     var picFree=a.k==='image'&&!a.lockar&&!a.stretch&&!a.crop
       &&!(a.win&&a.win.w>0);
     var picSeen=(picFree&&!tdeg)?picDrawnPct(el,lr):null;
-    /* A one-axis handle. Nothing below writes to the untouched axis; only
-       an aspect lock may move it, centred, so the item grows evenly on
-       both sides. */
-    var axisX=(east||west)&&!(north||south);
-    var axisY=(north||south)&&!(east||west);
+    /* whether the last move was free: only then does a picture stretch */
+    var wentFree=false;
     var thr=snapThr(layer);
     var targets=snapTargets(layer,s,[idx]);
     /* The same gesture path startMove uses: sync the existing element's
@@ -2047,6 +2063,7 @@
       if(!movedAny&&picSeen){
         ox=picSeen.x;oy=picSeen.y;ow=picSeen.w;oh=picSeen.h;
         boxRatio=(ow*lr.width)/(oh*lr.height);
+        if(baseRatio) baseRatio=boxRatio;
       }
       movedAny=true;
       var p=pctPoint(layer,ev);
@@ -2062,6 +2079,7 @@
          height is its words', so holding a ratio would only slide it up
          the page as it widens */
       if(!hBox) ratio=0;
+      wentFree=!ratio;
       /* the dragged corner moves; the opposite corner stays anchored */
       var nx=ox,ny=oy,nw=ow,nh=oh;
       if(east) nw=Math.max(mnX,ow+dx);
@@ -2163,7 +2181,7 @@
          gesture, not on every mousemove: one commit, and no reflow of its
          words sixty times a second */
       if(movedAny) capFollowResize(capA,capO,figO,a);
-      if(movedAny&&picFree) a.stretch=1;
+      if(movedAny&&picFree&&wentFree) a.stretch=1;
       /* the one rebuild per gesture; a moveless mousedown keeps the old
          no-render path */
       if(movedAny){renderAnnots(layer,s);selectAnnot(layer,idx);}

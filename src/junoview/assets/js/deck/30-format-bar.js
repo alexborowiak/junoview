@@ -4710,7 +4710,8 @@
      pressing Bold with a word selected would embolden the whole paragraph,
      while the browser's own Ctrl+B in the same box emboldens just the
      word. These controls ask the selection first, as the colour control
-     does. With nothing highlighted they act on the box. */
+     does, then a caret in the words (runStyleCaret). With the box only
+     selected they act on the box. */
   function onRun(id,cmd,fn){
     var b=$(id); if(!b) return;
     /* keep the caret in the box: a plain click blurs it first and the
@@ -4738,6 +4739,11 @@
           try{document.execCommand('styleWithCSS',false,false);}catch(e){}
           try{document.execCommand(cmd,false,null);}catch(e){}
         }
+        if(typeof showFmt==='function') showFmt();
+        return;
+      }
+      /* a caret in a box's words: the word, or the next words typed */
+      if(runStyleCaret(cmd)){
         if(typeof showFmt==='function') showFmt();
         return;
       }
@@ -5255,7 +5261,7 @@
      as Copy/Paste look. */
   function paintBtnSync(){
     var b=$('#hm-copylook');if(!b) return;
-    var on=!!(matchArm&&matchArm.dir==='to');
+    var on=!!(matchArm&&matchArm.what);
     b.classList.toggle('on',on);
     b.setAttribute('aria-pressed',String(on));
     var lb=$('#lb-paint');
@@ -5268,7 +5274,7 @@
         +'that should take its typeface, text size, colours, fill and line';
   }
   function formatPainter(){
-    if(matchArm&&matchArm.dir==='to'){cancelMatch();return;}
+    if(matchArm&&matchArm.what){cancelMatch();return;}
     if(matchArm) cancelMatch();
     if(!copyLook()){
       toast('Select the object whose formatting you want first');return;}
@@ -5394,7 +5400,7 @@
     var any=selectedIdxs().length>0||!!activeTextEditable()
       ||!!(pres&&pres.slides&&pres.slides[cur]);
     var obj=selectedIdxs().length>0;
-    var painting=!!(matchArm&&matchArm.dir==='to');
+    var painting=!!(matchArm&&matchArm.what);
     var c=$('#hm-cut'),k=$('#hm-copy'),l=$('#hm-copylook'),pl=$('#hm-paste-look');
     if(c) c.disabled=!any;
     if(k) k.disabled=!any;
@@ -6527,7 +6533,7 @@
     else if(l.querySelector('.an-grpframe')) paintSel(l);
     if(mode==='edit'){
       moved.forEach(function(m){
-        var r=annotRectPct(l,s,m.i);
+        var r=annotSeenPct(l,s,m.i);
         if(r) m.el.classList.toggle('an-offpage',
           r.l<-1||r.t<-1||r.r>101||r.b>101);
       });

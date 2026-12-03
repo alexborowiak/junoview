@@ -2870,7 +2870,7 @@ def test_an_object_has_eight_resize_handles(out):
     assert "var sides=noH?['nw','ne','sw','se','e','w']" in out
     assert "      :['nw','ne','sw','se','n','e','s','w'];" in out
     # every text box has its vertical handles
-    assert "if(editing){d2.appendChild(mkResize());" in out
+    assert "if(editing){d2.appendChild(mkResize({c:'Drag to resize'}));" in out
     assert ".an-rs-n,.an-rs-s{left:50%;margin-left:-11px;" in out
     # a one-axis drag must not let the other axis move: with four
     # corners every handle moved both, so the snap else-arms were only
@@ -2893,8 +2893,8 @@ def test_keep_shape_is_a_per_item_flag_with_shift_as_its_opposite(out):
     pair, so it is documented in both.
     """
     # the visible switch is authoritative for pictures too
-    assert "var baseRatio=a.lockar?boxRatio:0;" in out
-    assert "var canFree=!!a.lockar;" in out
+    assert "var baseRatio=(a.lockar||atCorner)?boxRatio:0;" in out
+    assert "var canFree=!!(a.lockar||atCorner);" in out
     assert "?((canFree&&ev.shiftKey)?0:baseRatio)" in out
     assert ":(ev.shiftKey?boxRatio:0);" in out
     assert 'id="fmt-lockar"' in out

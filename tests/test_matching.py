@@ -191,17 +191,20 @@ def test_the_property_picker_is_the_same_vocabulary_as_apply(out):
     you are pointing at is not the same question as what you want pushed
     across a whole deck.
     """
-    # the clone's own list is in the Match caret, with only the look ticked
-    # to start with: position and size would move the caption you clicked
-    # onto the one you copied from
+    # Link's rows are in the Match caret and its bar, with only the look
+    # ticked to start with: position and size would move the caption you
+    # clicked onto the one you copied from
     assert "var matchPick=" not in out
     assert 'id="match-props-menu"' not in out
-    assert "var v={dir:'to',multi:false,what:['text','fill']};" in out
+    assert ("var v={dir:'to',multi:false,what:['text','fill'],"
+            "keys:['text','fill']};") in out
+    assert "lnkTypeGrid(m,matchKeysNow,function(k,on){" in out
+    # applied as a link applies them; Paint style keeps the clone's words,
+    # narrowed to what the receiving kind takes
+    assert "if(keys) lnkApply({si:msi,i:mi,a:M},{si:tsi,i:ti,a:T},keys);" \
+        in out
+    assert "else matchCopy(M,T,matchFieldsFor(T.k));" in out
     assert "place:['x','y','x1','y1','x2','y2','mid','curve','bend']," in out
-    # narrowed to what the receiving kind takes: a line's colour is its
-    # fill-and-border, a text box's its text style
-    assert "matchCopy(model,hit,matchFieldsFor(hit.k))" in out
-    assert "matchCopy(hit,to,matchFieldsFor(to.k))" in out
     # and the Apply dialog starts with the look alone too
     assert "var applyPick=applyPickLook();" in out
 

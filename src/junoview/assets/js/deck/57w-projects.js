@@ -522,7 +522,8 @@
 
   /* ---- The open tabs of each project -----------------------------------
      Kept per project in this browser: 'd:'+a member, 'f:'+a file's id,
-     'g:images' the list. */
+     'g:images' the list, 'n:'+id+':'+page a note opened as a page (59f2
+     jnTabKey). */
   var PROJ_TABS_KEY=PFX+'proj-tabs';
   function projTabsAll(){
     var o=null;
@@ -536,6 +537,11 @@
         &&!(typeof folderIsOne==='function'&&folderIsOne(m.deck));});
     if(k.indexOf('f:')===0) return (b.files||[]).some(function(f){
       return f.id===k.slice(2);});
+    if(k.indexOf('n:')===0){
+      var np=jnTabParse(k);
+      return !!np&&!!jnTabNote(k)&&b.members.some(function(m){
+        return m.deck===np.page;});
+    }
     return false;
   }
   /* the list as kept: a file made a moment ago may not be saved yet,
@@ -634,9 +640,12 @@
   function projTabShow(bn,key){
     if(!bn||!key) return;
     if(projFileDoor(bn,key)) return;
+    /* a note: its page opens, and the note on it as a page */
+    if(key.indexOf('n:')===0){jnTabShow(key);return;}
     projTabAdd(bn,key);
     if(key.indexOf('d:')===0){
       var deck=key.slice(2);
+      if(jnPgNow) jnPgNow.close();
       if(projPageKey) projPageClose(true);
       if(typeof folderPageClose==='function'&&$('#deck-folder')) folderPageClose();
       if(binderCtx&&binderCtx.name===bn&&!deckEl.hidden) binderShow(deck);
@@ -656,6 +665,14 @@
   function projTabClose(bn,key,stay){
     var t=projTabs(bn),i=t.indexOf(key);
     if(i<0) return;
+    /* a note's tab: the note goes back to its board, which is a tab */
+    if(key.indexOf('n:')===0){
+      if(!stay&&jnTabCur()===key) jnPgNow.close();
+      projTabsSet(bn,projTabsRaw(bn,projRec(bn)).filter(function(k){
+        return k!==key;}));
+      renderPresTabs();
+      return;
+    }
     var onScreen=!stay&&projCurKey()===key;
     t.splice(i,1);
     projTabsSet(bn,projTabsRaw(bn,projRec(bn)).filter(function(k){
@@ -680,6 +697,11 @@
     if(key==='g:images') return {name:'All images',icon:bic('image'),
       tip:'Every picture in the project, where each is used, and Refresh'};
     if(key==='empty') return {name:'',icon:bic('folder'),tip:''};
+    if(key.indexOf('n:')===0){
+      var nn=jnTabNote(key),np=jnTabParse(key);
+      return {name:nn?jnName(nn):'(gone)',icon:kindIconOf('notes'),
+        tip:np?'A note on the notes page “'+jnPageName(np.page)+'”':''};
+    }
     var f=projFile(bn,key.slice(2));
     if(!f) return {name:'(gone)',icon:bic('image'),tip:''};
     var k=projKindOf(f);
@@ -699,7 +721,7 @@
     }
     projTabs(bn).forEach(function(key){
       if(key.indexOf('d:')===0) return;
-      var w=projTabWords(bn,key),isCur=projPageKey===key;
+      var w=projTabWords(bn,key),isCur=projPageKey===key||jnTabCur()===key;
       var t=document.createElement(top?'div':'button');
       if(!top) t.type='button';
       t.className=(top?'tab top-pres-tab':'pr-item ptab')+' pjt-tab'
