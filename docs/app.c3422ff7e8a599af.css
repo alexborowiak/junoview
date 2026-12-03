@@ -258,6 +258,11 @@ body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);}
 .open-tabs-row .ot-plus[aria-expanded="true"]{
   border-color:var(--chrome-ink-3,#ffffff40);color:var(--chrome-ink,#d7e3ec);}
 .open-tabs-row .ot-plus .bic{width:12px;height:12px;}
+/* Quick note and its options' caret are one split button */
+.open-tabs-row .ot-note{margin-right:0;border-top-right-radius:0;
+  border-bottom-right-radius:0;}
+.open-tabs-row .ot-note-caret{margin-left:-1px;padding:0 6px;
+  border-top-left-radius:0;border-bottom-left-radius:0;}
 /* no scrollbar: in a one-button-high row it drew a white bar under the
    tabs and made the whole bar taller. The strip still scrolls (wheel,
    trackpad), and app.js keeps the tab on screen in view. */

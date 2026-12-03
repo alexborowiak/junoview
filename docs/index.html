@@ -64,8 +64,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15130f">
 <link rel="stylesheet" href="core.7a45e8f09442501a.css">
-<link rel="stylesheet" href="app.135b4f4d1720bd9c.css">
-<link rel="stylesheet" href="deck.9827bea3950203f3.css">
+<link rel="stylesheet" href="app.c3422ff7e8a599af.css">
+<link rel="stylesheet" href="deck.3a34ca99d59316d6.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -120,7 +120,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="77ef6a9b0d3e">
+<meta name="junoview-build" content="77e3a4303ea3">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -213,7 +213,7 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='77ef6a9b0d3e';
+  window.__jvBuild='77e3a4303ea3';
   window.__jvUpdateBar=function(){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
@@ -363,6 +363,9 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
         title="Write a quick note into the project's notes page, without
  leaving what is open (Alt+Shift+N)"
         ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 2.4h7.4l2.6 2.6v8.6H3Z"/><path d="M5.4 7.2h5.2M5.4 9.8h3.4"/></svg><span class="btxt">Quick note</span></button>
+      <button class="toggle ot-plus ot-note-caret" id="ot-note-caret"
+        type="button" aria-label="Quick note options" aria-haspopup="true"
+        aria-expanded="false">&#9662;</button>
       <!-- Open, after the tabs: opens the recents and the open dialog for
            presentations, repositories and notebooks. A group is made from
            a tab's right-click, and named and coloured from its label's. -->
@@ -1023,13 +1026,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 1 Dec 2026 at 23:43 (commit 83d5971a)">v0.2.0 build 2034</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 3 Dec 2026 at 21:07 (commit 79729b87)">v0.2.0 build 2036</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 1 Dec 2026 at 23:43 (commit 83d5971a)">v0.2.0 build 2034</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 3 Dec 2026 at 21:07 (commit 79729b87)">v0.2.0 build 2036</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -9530,8 +9533,8 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                   ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3.2" y="7.2" width="9.6" height="6.6" rx="1.2"/><path d="M5.4 7.2V5.1a2.6 2.6 0 0 1 5.2 0v2.1"/><path d="M8 9.7v1.6"/></svg> Lock position</button>
                 <button class="dbtn etm" id="fmt-lockar" hidden
                   aria-pressed="false"
-                  title="Keep the proportions while you drag a handle. Hold
-   Shift while dragging to do the opposite"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3.2" y="7.2" width="9.6" height="6.6" rx="1.2"/><path d="M5.4 7.2V5.1a2.6 2.6 0 0 1 5.2 0v2.1"/><path d="M8 9.7v1.6"/></svg> Lock aspect ratio</button>
+                  title="Keep the proportions from the side handles too (the
+ corners keep them anyway). Hold Shift while dragging to do the opposite"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3.2" y="7.2" width="9.6" height="6.6" rx="1.2"/><path d="M5.4 7.2V5.1a2.6 2.6 0 0 1 5.2 0v2.1"/><path d="M8 9.7v1.6"/></svg> Lock aspect ratio</button>
                 <span class="sh-drop" id="fmt-rotwrap" hidden>
                   <button class="dbtn etm" id="fmt-rot" aria-haspopup="true"
                     aria-expanded="false"
@@ -10827,6 +10830,9 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
         <span class="sht-zoom" id="sht-zoom"></span>
       </div>
       <div class="sht-hot" id="sht-hot" aria-hidden="true"></div>
+      <!-- while Match waits: over the tabs (35 matchDockSync) -->
+      <div class="match-dock" id="match-dock" role="region"
+        aria-label="Match" hidden></div>
       <button class="deck-arrow next" id="deck-next"
         title="Next slide (&#8594;)"
         aria-label="Next slide">&#8250;</button>
@@ -12021,7 +12027,7 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
 <script src="icons.b287b145cc512326.js"></script>
-<script src="app.2eb1a89551b6b524.js"></script>
+<script src="app.d26ab6c56fa5876d.js"></script>
 <script src="pptx.cbb4194f5515f591.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -12172,6 +12178,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   open(0,true);
 })();
 </script>
-<script src="deck.788027b0aab2edd7.js"></script>
+<script src="deck.2a06b46ec4aeaf25.js"></script>
 </body>
 </html>

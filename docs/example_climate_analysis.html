@@ -2282,6 +2282,11 @@ body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);}
 .open-tabs-row .ot-plus[aria-expanded="true"]{
   border-color:var(--chrome-ink-3,#ffffff40);color:var(--chrome-ink,#d7e3ec);}
 .open-tabs-row .ot-plus .bic{width:12px;height:12px;}
+/* Quick note and its options' caret are one split button */
+.open-tabs-row .ot-note{margin-right:0;border-top-right-radius:0;
+  border-bottom-right-radius:0;}
+.open-tabs-row .ot-note-caret{margin-left:-1px;padding:0 6px;
+  border-top-left-radius:0;border-bottom-left-radius:0;}
 /* no scrollbar: in a one-button-high row it drew a white bar under the
    tabs and made the whole bar taller. The strip still scrolls (wheel,
    trackpad), and app.js keeps the tab on screen in view. */
@@ -13031,6 +13036,18 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
    describing. It covers the thin top bar for the duration, which is
    honest: you are standing in a mode. */
 .matchbar{position:fixed;top:0;left:0;right:0;z-index:150;}
+/* Match waiting (35 matchDockSync): a bar over the tabs at the foot of the
+   editor, above the stage's layers and the auto-hidden tab bar (70) */
+.match-dock{position:absolute;left:0;right:0;bottom:0;z-index:125;
+  display:flex;align-items:center;gap:10px;min-height:var(--sht-h,42px);
+  padding:4px 10px;background:var(--chrome-1,#0e1926);
+  border-top:1px solid var(--accent);color:var(--chrome-ink);font-size:13px;
+  white-space:nowrap;}
+.match-dock[hidden]{display:none;}
+.match-dock .md-say{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.match-dock .dbtn{flex:none;}
+.match-dock .match-ck{flex:none;display:inline-flex;align-items:center;
+  gap:4px;}
 /* ---- A motion path, while it is looked at ----
    A layer of its own over the slide in the editor's stage, which nothing
    that shows, prints or pictures a slide has. */
@@ -20813,6 +20830,16 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
   background:var(--chrome-2);color:var(--chrome-ink);height:28px;
   border-radius:6px;font:12px var(--sans);padding:0 6px;max-width:260px;}
 .jn-quick .jn-ed{max-height:70vh;}
+/* on to a note already written (59g jnQuickAdd) */
+.jn-quick-add{box-sizing:border-box;width:100%;min-height:96px;resize:vertical;
+  padding:10px 12px;border:1px solid var(--chrome-line);border-radius:8px;
+  background:var(--chrome-0,#0b141d);color:var(--chrome-ink);
+  font:14px/1.45 var(--sans);}
+.jn-quick-acts{display:flex;align-items:center;gap:8px;}
+/* the caret's menu: two choosers and the ways the words go in */
+.jn-quick-menu{width:280px;}
+.jn-quick-menu .jn-quick-sel{display:block;width:100%;margin:2px 0 6px;}
+.jn-quick-menu .vw-opt.on{font-weight:600;}
 /* --- Go to note (59i) --- */
 .jn-goto{padding-top:12vh;}
 .jn-goto-box{width:min(620px,100%);max-height:min(560px,76vh);display:flex;
@@ -21551,6 +21578,9 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
         title="Write a quick note into the project's notes page, without
  leaving what is open (Alt+Shift+N)"
         ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 2.4h7.4l2.6 2.6v8.6H3Z"/><path d="M5.4 7.2h5.2M5.4 9.8h3.4"/></svg><span class="btxt">Quick note</span></button>
+      <button class="toggle ot-plus ot-note-caret" id="ot-note-caret"
+        type="button" aria-label="Quick note options" aria-haspopup="true"
+        aria-expanded="false">&#9662;</button>
       <!-- Open, after the tabs: opens the recents and the open dialog for
            presentations, repositories and notebooks. A group is made from
            a tab's right-click, and named and coloured from its label's. -->
@@ -31535,8 +31565,8 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                   ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3.2" y="7.2" width="9.6" height="6.6" rx="1.2"/><path d="M5.4 7.2V5.1a2.6 2.6 0 0 1 5.2 0v2.1"/><path d="M8 9.7v1.6"/></svg> Lock position</button>
                 <button class="dbtn etm" id="fmt-lockar" hidden
                   aria-pressed="false"
-                  title="Keep the proportions while you drag a handle. Hold
-   Shift while dragging to do the opposite"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3.2" y="7.2" width="9.6" height="6.6" rx="1.2"/><path d="M5.4 7.2V5.1a2.6 2.6 0 0 1 5.2 0v2.1"/><path d="M8 9.7v1.6"/></svg> Lock aspect ratio</button>
+                  title="Keep the proportions from the side handles too (the
+ corners keep them anyway). Hold Shift while dragging to do the opposite"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3.2" y="7.2" width="9.6" height="6.6" rx="1.2"/><path d="M5.4 7.2V5.1a2.6 2.6 0 0 1 5.2 0v2.1"/><path d="M8 9.7v1.6"/></svg> Lock aspect ratio</button>
                 <span class="sh-drop" id="fmt-rotwrap" hidden>
                   <button class="dbtn etm" id="fmt-rot" aria-haspopup="true"
                     aria-expanded="false"
@@ -32832,6 +32862,9 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
         <span class="sht-zoom" id="sht-zoom"></span>
       </div>
       <div class="sht-hot" id="sht-hot" aria-hidden="true"></div>
+      <!-- while Match waits: over the tabs (35 matchDockSync) -->
+      <div class="match-dock" id="match-dock" role="region"
+        aria-label="Match" hidden></div>
       <button class="deck-arrow next" id="deck-next"
         title="Next slide (&#8594;)"
         aria-label="Next slide">&#8250;</button>
@@ -34355,7 +34388,7 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
       +'#deckfile,#pptxfile,#docxfile,#pdffile,#welcome-pres,#welcome-new,'
       +'#welcome-newlog,#welcome-newstar,#welcome-newnotes,#welcome-keep,'
       +'#welcome-newfolder,#welcome-folders,#welcome-folders-pins,'
-      +'#auto-slides-create,#filespane,#ot-note,'
+      +'#auto-slides-create,#filespane,#ot-note,#ot-note-caret,'
       +'.top-pres-tab,#tabstrip .ptab';
     function pending(){return state==='waiting'||state==='loading';}
     function drain(){
@@ -63719,7 +63752,7 @@ window.JunoPptx = (function () {
             'Its notebook is not open, so the frame shows the copy saved '
             +'with the deck. Open the notebook to pick up any changes.');
       }
-      var r=layer?annotRectPct(layer,s,i):null;
+      var r=layer?annotSeenPct(layer,s,i):null;
       if(!r&&a.w!=null&&a.h!=null)
         r={l:a.x,r:a.x+a.w,t:a.y,b:a.y+a.h};
       if(r){
@@ -87010,6 +87043,37 @@ window.JunoPptx = (function () {
       try{document.execCommand(cmd,false,null);}catch(e){}
     });
   }
+  /* B, I, U or S with only a caret in the words, as in Word: the word the
+     caret is in takes the look, and between words the next words typed
+     do. The box keeps its own look and stays open; toggling the whole box
+     from a caret shut the box and read as the bold coming and going. */
+  var RUN_WORD_CH=/[^\s.,;:!?()[\]{}"“”‘]/;
+  function runStyleCaret(cmd){
+    var el=activeTextEditable(),sel=window.getSelection();
+    if(!el||!sel||!sel.rangeCount||!sel.isCollapsed
+       ||!el.contains(sel.anchorNode)) return false;
+    var node=sel.anchorNode,off=sel.anchorOffset;
+    var t=node.nodeType===3?node.nodeValue:'';
+    if(!(off>0&&off<t.length&&RUN_WORD_CH.test(t.charAt(off-1))
+         &&RUN_WORD_CH.test(t.charAt(off)))){
+      /* between words: the browser keeps the look for the next typed */
+      try{document.execCommand('styleWithCSS',false,false);}catch(e){}
+      try{document.execCommand(cmd,false,null);}catch(e){}
+      return true;
+    }
+    var a=off,b=off;
+    while(a>0&&RUN_WORD_CH.test(t.charAt(a-1))) a--;
+    while(b<t.length&&RUN_WORD_CH.test(t.charAt(b))) b++;
+    var r=document.createRange();r.setStart(node,a);r.setEnd(node,b);
+    sel.removeAllRanges();sel.addRange(r);
+    if(!runStyleSelection(cmd)) return false;
+    /* the caret back where it was in the word */
+    try{
+      sel.collapseToStart();
+      for(var k=a;k<off;k++) sel.modify('move','forward','character');
+    }catch(e){}
+    return true;
+  }
   /* The highlighter: a marker colour behind the highlighted words, or
      none, which takes it off. The browser's hiliteColor writes the
      background; every run it touched is marked data-hl so the sanitizer
@@ -87612,18 +87676,22 @@ window.JunoPptx = (function () {
   /* there is no move handle: everything drags from its own body */
   /* Eight resize handles. A corner anchors the opposite corner; a side
      anchors the opposite edge and leaves the other axis alone, so one
-     dimension can change on its own. `noH` drops the top and bottom
-     handles for an item with no height of its own, such as a code box,
-     whose height is its lines. */
+     dimension can change on its own. A corner keeps the item's shape
+     (startResize). `noH` drops the top and bottom handles for an item with
+     no height of its own, such as a code box, whose height is its lines.
+     `tip` is one title for every handle, or {c, s}: the corners' and the
+     sides'. */
   function mkResize(tip,noH){
     var frag=document.createDocumentFragment();
     var sides=noH?['nw','ne','sw','se','e','w']
       :['nw','ne','sw','se','n','e','s','w'];
+    var t=(typeof tip==='string')?{c:tip,s:tip}:(tip||{});
     sides.forEach(function(cn){
       var r=document.createElement('span');
       r.className='an-resize an-rs-'+cn;
       r.dataset.corner=cn;
-      r.title=tip||(cn.length===2?'Drag to resize'
+      r.title=(cn.length===2?t.c:t.s)||(cn.length===2
+        ?'Drag to resize — it keeps its shape. Hold Shift to resize freely'
         :(cn==='e'||cn==='w')?'Drag to change the width'
         :'Drag to change the height');
       frag.appendChild(r);
@@ -89253,7 +89321,7 @@ window.JunoPptx = (function () {
     }
     host.appendChild(tbl);
     if(editing){
-      host.appendChild(mkResize());
+      host.appendChild(mkResize({c:'Drag to resize'}));
       host.appendChild(mkRotate());
       /* a grip per column boundary, so widths are dragged rather than
          typed into a dialog */
@@ -90302,7 +90370,7 @@ window.JunoPptx = (function () {
         if(isShapeText(a)) shpTextPaint(layer,s,a,i,d2);
         /* Every text box has its height to drag. Without this a box had
            width handles only, unless the Fit menu had given it a height. */
-        if(editing){d2.appendChild(mkResize());
+        if(editing){d2.appendChild(mkResize({c:'Drag to resize'}));
           d2.appendChild(mkRotate());
           if(isShapeText(a)) shpHandles(a,d2);}
         /* {fig} resolves at render, never in the stored words. Not while the
@@ -90579,10 +90647,13 @@ window.JunoPptx = (function () {
            cannot */
         if(editing){if(cropMode&&selAnnot===i&&!(a.crop&&a.crop.path))
             mkCropHandles(im,layer,s,i);
-          else {im.appendChild(mkResize(a.lockar
-              ?'Drag to resize — the picture keeps its shape. '
-                +'Hold Shift to stretch it'
-              :'Drag to resize freely. Hold Shift to keep its shape'));
+          else {im.appendChild(mkResize({
+              c:'Drag to resize — the picture keeps its shape. '
+                +'Hold Shift to stretch it',
+              s:a.lockar
+                ?'Drag to resize — the picture keeps its shape. '
+                  +'Hold Shift to stretch it'
+                :'Drag to resize freely. Hold Shift to keep its shape'}));
             im.appendChild(mkRotate());}}
         placeAnnot(im);
       } else if(a.k==='video'){
@@ -91164,7 +91235,7 @@ window.JunoPptx = (function () {
       var spill=false;
       (s.annots||[]).forEach(function(a,i){
         if(!a||a.hide) return;
-        var r=annotRectPct(layer,s,i);
+        var r=annotSeenPct(layer,s,i);
         if(!r) return;
         var out=(r.l<-1||r.t<-1||r.r>101||r.b>101);
         if(out) spill=true;
@@ -97949,6 +98020,18 @@ window.JunoPptx = (function () {
     var ap=anchorPos(a,a.w,a.h);
     return {l:ap.x,r:ap.x+a.w,t:ap.y,b:ap.y+a.h};
   }
+  /* The part of an object that shows. A trim held as insets (a.crop t, r,
+     b, l: being trimmed, or set from the crop menu's numbers) hides the
+     rest of the frame, which may run far past the page, so whether the
+     object is off the page is judged by the part kept. A shape crop
+     ignores insets, and a drawn outline is judged by its frame. */
+  function annotSeenPct(layer,s,i){
+    var r=annotRectPct(layer,s,i),a=(s.annots||[])[i],c=a&&a.crop;
+    if(!r||!c||c.path||c.shape) return r;
+    var w=r.r-r.l,h=r.b-r.t;
+    return {l:r.l+w*(+c.l||0)/100,r:r.r-w*(+c.r||0)/100,
+            t:r.t+h*(+c.t||0)/100,b:r.b-h*(+c.b||0)/100};
+  }
   /* ---- A turned object has two boxes ----
      annotRectPct returns what is drawn. For a text box (its height is its
      words) and a fitted figure that is the element's outline on the page,
@@ -98452,13 +98535,20 @@ window.JunoPptx = (function () {
     var ow=a.w||ew;
     var oh=fh0||(a.k==='text'?eh:(a.h||eh));
     var origin=anchorPos(a,ow,oh),ox=origin.x,oy=origin.y;
-    /* The aspect-lock switch decides. When it is on, the box keeps its
-       current shape; otherwise each handle changes only its own axis.
-       Shift is the momentary opposite. */
+    /* A one-axis handle. Nothing below writes to the untouched axis; only
+       an aspect lock may move it, centred, so the item grows evenly on
+       both sides. */
+    var axisX=(east||west)&&!(north||south);
+    var axisY=(north||south)&&!(east||west);
+    /* A corner keeps the box's shape, as most resizes want, except for a
+       box of words (text, code, a table), whose shape is its words'. A
+       side handle changes only its own axis unless the aspect-lock switch
+       is on. Shift is the momentary opposite either way. */
     var boxRatio=(oh>0&&lr.height&&lr.width)
       ?((ow*lr.width)/(oh*lr.height)):0;
-    var baseRatio=a.lockar?boxRatio:0;
-    var canFree=!!a.lockar;
+    var atCorner=!axisX&&!axisY&&!autoTall(a)&&a.k!=='table';
+    var baseRatio=(a.lockar||atCorner)?boxRatio:0;
+    var canFree=!!(a.lockar||atCorner);
     /* A picture resized freely takes the box's shape from then on
        (a.stretch), as the handle's tooltip says. One still drawn in its own
        shape inside a box of another (the bands either side) starts from
@@ -98467,11 +98557,8 @@ window.JunoPptx = (function () {
     var picFree=a.k==='image'&&!a.lockar&&!a.stretch&&!a.crop
       &&!(a.win&&a.win.w>0);
     var picSeen=(picFree&&!tdeg)?picDrawnPct(el,lr):null;
-    /* A one-axis handle. Nothing below writes to the untouched axis; only
-       an aspect lock may move it, centred, so the item grows evenly on
-       both sides. */
-    var axisX=(east||west)&&!(north||south);
-    var axisY=(north||south)&&!(east||west);
+    /* whether the last move was free: only then does a picture stretch */
+    var wentFree=false;
     var thr=snapThr(layer);
     var targets=snapTargets(layer,s,[idx]);
     /* The same gesture path startMove uses: sync the existing element's
@@ -98495,6 +98582,7 @@ window.JunoPptx = (function () {
       if(!movedAny&&picSeen){
         ox=picSeen.x;oy=picSeen.y;ow=picSeen.w;oh=picSeen.h;
         boxRatio=(ow*lr.width)/(oh*lr.height);
+        if(baseRatio) baseRatio=boxRatio;
       }
       movedAny=true;
       var p=pctPoint(layer,ev);
@@ -98510,6 +98598,7 @@ window.JunoPptx = (function () {
          height is its words', so holding a ratio would only slide it up
          the page as it widens */
       if(!hBox) ratio=0;
+      wentFree=!ratio;
       /* the dragged corner moves; the opposite corner stays anchored */
       var nx=ox,ny=oy,nw=ow,nh=oh;
       if(east) nw=Math.max(mnX,ow+dx);
@@ -98611,7 +98700,7 @@ window.JunoPptx = (function () {
          gesture, not on every mousemove: one commit, and no reflow of its
          words sixty times a second */
       if(movedAny) capFollowResize(capA,capO,figO,a);
-      if(movedAny&&picFree) a.stretch=1;
+      if(movedAny&&picFree&&wentFree) a.stretch=1;
       /* the one rebuild per gesture; a moveless mousedown keeps the old
          no-render path */
       if(movedAny){renderAnnots(layer,s);selectAnnot(layer,idx);}
@@ -106733,7 +106822,8 @@ window.JunoPptx = (function () {
      pressing Bold with a word selected would embolden the whole paragraph,
      while the browser's own Ctrl+B in the same box emboldens just the
      word. These controls ask the selection first, as the colour control
-     does. With nothing highlighted they act on the box. */
+     does, then a caret in the words (runStyleCaret). With the box only
+     selected they act on the box. */
   function onRun(id,cmd,fn){
     var b=$(id); if(!b) return;
     /* keep the caret in the box: a plain click blurs it first and the
@@ -106761,6 +106851,11 @@ window.JunoPptx = (function () {
           try{document.execCommand('styleWithCSS',false,false);}catch(e){}
           try{document.execCommand(cmd,false,null);}catch(e){}
         }
+        if(typeof showFmt==='function') showFmt();
+        return;
+      }
+      /* a caret in a box's words: the word, or the next words typed */
+      if(runStyleCaret(cmd)){
         if(typeof showFmt==='function') showFmt();
         return;
       }
@@ -107278,7 +107373,7 @@ window.JunoPptx = (function () {
      as Copy/Paste look. */
   function paintBtnSync(){
     var b=$('#hm-copylook');if(!b) return;
-    var on=!!(matchArm&&matchArm.dir==='to');
+    var on=!!(matchArm&&matchArm.what);
     b.classList.toggle('on',on);
     b.setAttribute('aria-pressed',String(on));
     var lb=$('#lb-paint');
@@ -107291,7 +107386,7 @@ window.JunoPptx = (function () {
         +'that should take its typeface, text size, colours, fill and line';
   }
   function formatPainter(){
-    if(matchArm&&matchArm.dir==='to'){cancelMatch();return;}
+    if(matchArm&&matchArm.what){cancelMatch();return;}
     if(matchArm) cancelMatch();
     if(!copyLook()){
       toast('Select the object whose formatting you want first');return;}
@@ -107417,7 +107512,7 @@ window.JunoPptx = (function () {
     var any=selectedIdxs().length>0||!!activeTextEditable()
       ||!!(pres&&pres.slides&&pres.slides[cur]);
     var obj=selectedIdxs().length>0;
-    var painting=!!(matchArm&&matchArm.dir==='to');
+    var painting=!!(matchArm&&matchArm.what);
     var c=$('#hm-cut'),k=$('#hm-copy'),l=$('#hm-copylook'),pl=$('#hm-paste-look');
     if(c) c.disabled=!any;
     if(k) k.disabled=!any;
@@ -108550,7 +108645,7 @@ window.JunoPptx = (function () {
     else if(l.querySelector('.an-grpframe')) paintSel(l);
     if(mode==='edit'){
       moved.forEach(function(m){
-        var r=annotRectPct(l,s,m.i);
+        var r=annotSeenPct(l,s,m.i);
         if(r) m.el.classList.toggle('an-offpage',
           r.l<-1||r.t<-1||r.r>101||r.b>101);
       });
@@ -111145,8 +111240,10 @@ window.JunoPptx = (function () {
        'to'   the selection is the model; click things to change them.
               Stays armed, so one look can be pushed to many objects.
        'from' the selection is what changes; click the model once.
-     Armed state lives here only; the canvas reads it at the top of its
-     mousedown handler. */
+     Armed with nothing selected, the first object clicked is the model
+     and the next is changed. Armed state lives here only; the canvas reads
+     it at the top of its mousedown handler, and the bar at the foot of the
+     editor (matchDockSync) says what is being matched while it waits. */
   var matchArm=null;
   function matchLabelOf(sl,i){
     var a=(sl&&sl.annots||[])[i];
@@ -111162,9 +111259,11 @@ window.JunoPptx = (function () {
      Multi-select, what is matched, and the other ways to make things
      alike. The pressed button is what shows a match is waiting.
 
-     What is matched is the clone's own list of properties, and only the
-     look is on until more are ticked. Starting with every row ticked
-     would move the clicked object onto the model. */
+     What the button matches is Link's list (LNK_TYPES), each row applied
+     once as a link applies it (lnkApply), and only the look is on until
+     more are ticked. Starting with every row ticked would move the
+     clicked object onto the model. MATCH_WHAT and MATCH_FIELDS are the
+     clone's words, which Paint style and Copy look carry. */
   var MATCH_WHAT=[
     /* key      label              icon        what it carries */
     ['text',  'Text style',      'textcase',
@@ -111185,14 +111284,27 @@ window.JunoPptx = (function () {
     place:['x','y','x1','y1','x2','y2','mid','curve','bend'],
     turn:['rot']};
   var MATCH_LAST_KEY='jv-match-last';
+  /* the clone's words as Link's rows, for ticks remembered before Match
+     took Link's list */
+  var MATCH_OLD_KEYS={text:['text'],fill:['fill'],size:['w','h'],
+    place:['x','y'],turn:['turn']};
   function matchLast(){
-    var v={dir:'to',multi:false,what:['text','fill']};
+    var v={dir:'to',multi:false,what:['text','fill'],keys:['text','fill']};
     try{
       var j=JSON.parse(lsGet(MATCH_LAST_KEY)||'{}')||{};
       if(j.dir==='to'||j.dir==='from') v.dir=j.dir;
       if(typeof j.multi==='boolean') v.multi=j.multi;
       if(Array.isArray(j.what)) v.what=j.what.filter(function(k){
         return !!MATCH_FIELDS[k];});
+      if(Array.isArray(j.keys)) v.keys=j.keys.filter(function(k){
+        return CMP_LINKABLE.indexOf(k)>=0;});
+      else if(Array.isArray(j.what)){
+        v.keys=[];
+        v.what.forEach(function(g){
+          (MATCH_OLD_KEYS[g]||[]).forEach(function(k){
+            if(v.keys.indexOf(k)<0) v.keys.push(k);});
+        });
+      }
     }catch(e){}
     return v;
   }
@@ -111224,7 +111336,8 @@ window.JunoPptx = (function () {
   function matchBtnSync(){
     var b=$('#fmt-match'),w=$('#fmt-matchwrap');
     if(!b) return;
-    var on=!!(matchArm&&(matchArm.dir==='to'||matchArm.dir==='from'));
+    var on=!!(matchArm&&!matchArm.what
+      &&(matchArm.dir==='to'||matchArm.dir==='from'));
     if(b.getAttribute('aria-pressed')!==String(on))
       b.setAttribute('aria-pressed',String(on));
     b.classList.toggle('on',on);
@@ -111238,7 +111351,10 @@ window.JunoPptx = (function () {
     if(val.textContent!==word) val.textContent=word;
     b.classList.add('has-val');
     b.title=on
-      ?(matchArm.dir==='to'
+      ?(!matchArm.idxs.length
+        ?'Waiting: click the object to match from, then the one to '
+          +'change. Press Match again, or Esc, to stop'
+        :matchArm.dir==='to'
         ?'Waiting: the next object you click takes the look of “'
           +matchArm.name+'”. Press Match again, or Esc, to stop'
         :'Waiting: “'+matchArm.name+'” takes the look of the next '
@@ -111259,9 +111375,38 @@ window.JunoPptx = (function () {
   }
   /* the button: arm the direction chosen last, or, pressed again, stop */
   function matchToggle(){
-    if(matchArm&&(matchArm.dir==='to'||matchArm.dir==='from')){
+    if(matchArm&&!matchArm.what
+       &&(matchArm.dir==='to'||matchArm.dir==='from')){
       cancelMatch();return;}
+    if(matchArm) cancelMatch();
     armMatch(matchLast().dir);
+  }
+  /* What Match carries: Link's rows (lnkTypeGrid), for the objects in
+     question, ticked as remembered. A change is kept for the next match
+     and goes to the one waiting. */
+  function matchKeysNow(){
+    return (matchArm&&!matchArm.what&&matchArm.keys)||matchLast().keys;
+  }
+  function matchKeysGrid(m,objs){
+    lnkTypeGrid(m,matchKeysNow,function(k,on){
+      var ks=matchKeysNow().filter(function(x){return x!==k;});
+      if(on) ks.push(k);
+      matchLastSet('keys',ks);
+      if(matchArm&&!matchArm.what) matchArm.keys=ks;
+      matchDockSync();
+    },objs,true);
+  }
+  /* the ticked rows in words, for the bar */
+  function matchKeysSaid(){
+    var ks=matchKeysNow(),names=[];
+    LNK_TYPES.forEach(function(r){
+      if(ks.indexOf(r[0])<0) return;
+      names.push(r[3]?LNK_AXES[r[3]]+': '+r[1].toLowerCase():r[1]);
+    });
+    if(!names.length) return 'nothing yet';
+    return names.length>2
+      ?names.slice(0,2).join(', ')+' and '+(names.length-2)+' more'
+      :names.join(', ');
   }
   /* Every "make these match" action lives here, named for what it does.
      Laying several objects out like a group needs two or more, so it is
@@ -111272,7 +111417,7 @@ window.JunoPptx = (function () {
   function matchMenuAt(btn){
     var old=$('#objmatch-menu'); if(old){overlayDrop(old);return;}
     var m=document.createElement('div');
-    m.className='sh-menu match-menu cmp-menu';m.id='objmatch-menu';
+    m.className='sh-menu match-menu cmp-menu cmp-pop';m.id='objmatch-menu';
     var L=matchLast();
     var s=pres.slides[cur],a0=s&&annotByIdx(s,selAnnot);
     var several=selIdxs().filter(function(i){
@@ -111320,13 +111465,7 @@ window.JunoPptx = (function () {
         if(matchArm) matchArm.multi=on;
       });
     menuHead(m,'what is matched');
-    MATCH_WHAT.forEach(function(w){
-      check(w[1],w[3],L.what.indexOf(w[0])>=0,function(on){
-        var cur2=matchLast().what.filter(function(k){return k!==w[0];});
-        if(on) cur2.push(w[0]);
-        matchLastSet('what',cur2);
-      });
-    });
+    matchKeysGrid(m,a0?[a0]:[]);
     menuHead(m,'more ways to match');
     var kind=a0?typeLabel(typeKeyOf(a0),false,a0):'object of this kind';
     row('Make every '+kind+' match this','Choose what is matched and '
@@ -111350,7 +111489,9 @@ window.JunoPptx = (function () {
     if(typeof lnkPickOn==='function'&&lnkPickOn()) lnkPickCancel(true);
     var s=pres.slides[cur],idxs=selIdxs().filter(function(i){
       return (s&&s.annots||[])[i];});
-    if(!idxs.length){
+    /* nothing selected: the first object clicked is the model */
+    if(!idxs.length&&dir!=='layout'&&!opts.what) dir='to';
+    else if(!idxs.length){
       toast('Select the object you want to match first');
       return;
     }
@@ -111362,15 +111503,17 @@ window.JunoPptx = (function () {
       toast('Select the objects you want laid out — two or more');
       return;
     }
-    var name=matchLabelOf(s,idxs[0]);
+    var name=idxs.length?matchLabelOf(s,idxs[0]):'';
     if(idxs.length>1) name=idxs.length+' objects';
     matchArm={dir:dir,slide:cur,idxs:idxs,n:0,name:name,
       multi:dir!=='layout'&&(typeof opts.multi==='boolean'?opts.multi
         :matchLast().multi),
-      what:opts.what||null};
+      what:opts.what||null,keys:opts.what?null:matchLast().keys};
     deckEl.classList.add('matching');
     syncMatchBar();matchBtnSync();
-    if(dir==='to')
+    if(!idxs.length)
+      toast('Click the object to match from, then the one to change',6000);
+    else if(dir==='to')
       toast(matchArm.multi
         ?'Click each object that should look like “'+name+'”. '
           +'Press Match again, or Esc, when you are done'
@@ -111386,6 +111529,7 @@ window.JunoPptx = (function () {
     matchArm=null;
     deckEl.classList.remove('matching');
     syncMatchBar();matchBtnSync();
+    var mo=$('#objmatch-dock-menu');if(mo) overlayDrop(mo);
     /* the button was kept on screen while it waited */
     if(typeof showFmt==='function') showFmt();
     if(n) toast(n+' object'+(n===1?'':'s')+' matched. Ctrl+Z undoes it.');
@@ -111433,8 +111577,9 @@ window.JunoPptx = (function () {
     matchArm=null;slideArm=null;
     deckEl.classList.remove('matching','slide-matching');
     var bar=$('#matchbar');if(bar) bar.hidden=true;
+    var dock=$('#match-dock');if(dock) dock.hidden=true;
     var dlg=$('#ms-dlg');if(dlg) dlg.hidden=true;
-    ['#match-menu','#objmatch-menu'].forEach(function(sel){
+    ['#match-menu','#objmatch-menu','#objmatch-dock-menu'].forEach(function(sel){
       var m=$(sel);if(m) overlayDrop(m);});
     if(typeof paintBtnSync==='function') paintBtnSync();
   }
@@ -111523,21 +111668,51 @@ window.JunoPptx = (function () {
       cancelMatch();
       return;
     }
+    /* armed with nothing selected, this is the model */
+    if(!matchArm.idxs.length){
+      matchArm.idxs=[idx];matchArm.slide=cur;
+      matchArm.name=matchLabelOf(s,idx);
+      var lay0=stage.querySelector('.annot-layer');
+      if(lay0) selectMany(lay0,[idx]);
+      syncMatchBar();matchBtnSync();
+      toast('Now click the object that should match “'+matchArm.name+'”',
+        6000);
+      return;
+    }
+    if(matchArm.slide===cur&&matchArm.idxs.indexOf(idx)>=0){
+      toast(matchArm.dir==='to'
+        ?'That is “'+matchArm.name+'”. Click the object that should match it'
+        :'That is “'+matchArm.name+'”. Click the object it should match');
+      return;
+    }
+    /* one object takes another's ticked rows. Link's rows go as a link
+       carries them (lnkApply); Paint style's are the clone's words. Only
+       a real change counts. */
+    var keys=matchArm.what?null:(matchArm.keys||[]);
+    var one=function(msi,mi,M,tsi,ti,T){
+      if(!M||!T||M===T) return;
+      var was=JSON.stringify(T);
+      if(keys) lnkApply({si:msi,i:mi,a:M},{si:tsi,i:ti,a:T},keys);
+      else matchCopy(M,T,matchFieldsFor(T.k));
+      if(JSON.stringify(T)!==was) n++;
+    };
     if(matchArm.dir==='to'){
-      var model=(src.annots||[])[matchArm.idxs[0]];
+      var mi0=matchArm.idxs[0];
       /* the KIND of the thing being changed decides which properties are
          meaningful — pushing a text size onto a shape is a control that
          does nothing, and applyFieldsFor already knows that */
-      if(matchCopy(model,hit,matchFieldsFor(hit.k))) n++;
+      one(matchArm.slide,mi0,(src.annots||[])[mi0],cur,idx,hit);
     } else {
       matchArm.idxs.forEach(function(i){
-        var to=(src.annots||[])[i];
-        if(matchCopy(hit,to,matchFieldsFor(to.k))) n++;
+        one(cur,idx,hit,matchArm.slide,i,(src.annots||[])[i]);
       });
     }
     if(!n){
-      toast('Nothing to match — tick more under what is matched, in '
-        +'the menu beside Match');
+      toast(!keys?'Nothing changed: those already look alike'
+        :!keys.length
+        ?'Nothing is ticked to match. Tick what to match in the bar below'
+        :'Nothing changed: those already agree in what is matched. Tick '
+          +'more in the bar below',6000);
       return;
     }
     matchArm.n+=n;
@@ -111687,6 +111862,7 @@ window.JunoPptx = (function () {
     return (row.length>=col.length?row:col);
   }
   function syncMatchBar(){
+    matchDockSync();
     var bar=$('#matchbar'); if(!bar) return;
     /* not for Match next object or Match current object; the pressed Match
        button shows that one is waiting */
@@ -111710,6 +111886,85 @@ window.JunoPptx = (function () {
       w.innerHTML=bic('align')+' <b>'+esc(name)
         +'</b> will be laid out like the group or row you click '
         +'&mdash; the axis, the alignment and the spacing, not the look';
+  }
+  /* ---- The Match bar ----
+     While Match waits for a click, a bar over the tabs at the foot of the
+     editor says what is being matched, and holds what is matched (Link's
+     rows), which way it goes, Multi-select and Stop, so the choices can
+     change mid-match. Built on first use. Paint style says itself on its
+     own button and has no bar. */
+  function matchDockSync(){
+    var d=$('#match-dock');if(!d) return;
+    var on=!!(matchArm&&!matchArm.what
+      &&(matchArm.dir==='to'||matchArm.dir==='from'));
+    if(d.hidden===on) d.hidden=!on;
+    if(!on) return;
+    if(!d.firstChild) matchDockBuild(d);
+    var pick=!matchArm.idxs.length,nm='“'+matchArm.name+'”';
+    var say=$('#md-say');
+    say.textContent=pick
+      ?'Match: click the object to match from, then the one to change'
+      :matchArm.dir==='to'
+      ?'Matching '+nm+': click '+(matchArm.multi?'each object':'the object')
+        +' that should match it'
+      :'Matching '+nm+' to the next object you click';
+    $('#md-keys-t').textContent='What is matched: '+matchKeysSaid();
+    $('#md-swap').hidden=pick;
+    $('#md-multi').checked=!!matchArm.multi;
+  }
+  function matchDockBuild(d){
+    function btn(id,ic,txt,tip,fn){
+      var b=document.createElement('button');
+      b.type='button';b.className='dbtn';b.id=id;b.title=tip;
+      b.innerHTML=bic(ic)+' ';
+      var t=document.createElement('span');t.className='fmt-lbl';
+      t.id=id+'-t';t.textContent=txt;b.appendChild(t);
+      b.addEventListener('click',function(e){e.stopPropagation();fn(b);});
+      d.appendChild(b);
+      return b;
+    }
+    var say=document.createElement('span');
+    say.className='md-say';say.id='md-say';d.appendChild(say);
+    var k=btn('md-keys','tick','What is matched','What the clicked object '
+      +'takes: the same rows as Link',function(b){
+        var old=$('#objmatch-dock-menu'); if(old){overlayDrop(old);return;}
+        var m=document.createElement('div');
+        m.className='sh-menu match-menu cmp-menu cmp-pop';
+        m.id='objmatch-dock-menu';
+        menuHead(m,'what is matched');
+        var src=matchArm&&pres.slides[matchArm.slide];
+        matchKeysGrid(m,(src&&matchArm.idxs.length)
+          ?[(src.annots||[])[matchArm.idxs[0]]]:[]);
+        overlayMount(b,m);
+      });
+    k.setAttribute('aria-haspopup','true');
+    k.setAttribute('aria-expanded','false');
+    btn('md-swap','swap','Swap','Change which way it goes: the clicked '
+      +'object matches this one, or this one matches the clicked object',
+      function(){
+        if(!matchArm) return;
+        matchArm.dir=matchArm.dir==='to'?'from':'to';
+        matchLastSet('dir',matchArm.dir);
+        matchBtnSync();matchDockSync();
+      });
+    var lab=document.createElement('label');
+    lab.className='find-ck match-ck';
+    lab.title='Keep matching every object you click until you press Stop '
+      +'or Esc, instead of stopping after one';
+    var ck=document.createElement('input');
+    ck.type='checkbox';ck.id='md-multi';
+    ck.addEventListener('change',function(){
+      matchLastSet('multi',ck.checked);
+      if(matchArm) matchArm.multi=ck.checked;
+      matchDockSync();
+    });
+    lab.appendChild(ck);
+    lab.appendChild(document.createTextNode(' Multi-select'));
+    d.appendChild(lab);
+    var sp=document.createElement('span');sp.className='deck-spring';
+    d.appendChild(sp);
+    btn('md-stop','stop','Stop','Stop matching (Esc)',function(){
+      cancelMatch();});
   }
   (function(){
     var mc=$('#match-cancel');
@@ -171844,7 +172099,9 @@ window.JunoPptx = (function () {
     c.textContent=words;return c;
   }
   function partContents(body){
-    var list=shtList(),bn=(typeof binderOn==='function')?binderOn():'';
+    /* (a note opened as a page is a tab, not a presentation) */
+    var list=shtList().filter(function(t){return !t.note;}),
+      bn=(typeof binderOn==='function')?binderOn():'';
     var cols=document.createElement('div');cols.className='ct-cols';
     cols.setAttribute('aria-hidden','true');
     cols.appendChild(ctCell('ct-c-name','Presentation'));
@@ -173443,6 +173700,8 @@ window.JunoPptx = (function () {
   }
   function shtList(){
     var project=projOn();
+    /* a note up as a page is the tab lit (59f2 jnTabCur) */
+    var now=jnTabCur();
     if(project){
       var record=projRec(project);
       var colors=record?projTreeModel(record,{}).filter(function(r){
@@ -173452,13 +173711,16 @@ window.JunoPptx = (function () {
       var words=deck?{name:binderShort(project,{deck:deck})}
         :projTabWords(project,key);
       return {key:key,id:'',at:i,n:0,deck:deck,project:true,
-        name:words.name,on:projCurKey()===key,
+        name:words.name,on:(now||projCurKey())===key,
         color:shtProjectColor(project,key,colors.indexOf(key))};
       });
     }
     var bn=shtProjFiles();
-    return bn?folderTabs(binderRec(bn),pres.name,binderMemberHere)
-      :shtTabs(shtRuns(),cur,partOwnBase());
+    if(bn) return folderTabs(binderRec(bn),pres.name,binderMemberHere);
+    var own=shtTabs(shtRuns(),cur,partOwnBase());
+    /* a notes page's notes opened as pages, after its own tab */
+    if(now) own.forEach(function(t){t.on=false;});
+    return own.concat(jnPageTabs());
   }
   function shtTabFor(key){
     var t=null;
@@ -173591,8 +173853,13 @@ window.JunoPptx = (function () {
         bar.classList.toggle('sht-tight',bar.clientWidth<620);
         bar.classList.remove('sht-lean');
       }
+      /* the room is measured without "N more", which takes its own share
+         only when some tab does not fit */
+      var more=$('#sht-more');
+      if(more) more.hidden=true;
       var room=host.clientWidth;
       if(host.getClientRects().length&&host.scrollWidth>room+1){
+        if(more){more.hidden=false;room=host.clientWidth;}
         var gap=2,w=tabs.map(function(b){
           return b._wrap.getBoundingClientRect().width+gap;});
         var on=-1,fk=-1,ae=(want&&want.nodeType)?want:document.activeElement;
@@ -173658,8 +173925,8 @@ window.JunoPptx = (function () {
     else if(br.right>hr.right) host.scrollLeft+=br.right-hr.right+8;
   }
   /* Tabs that do not fit are never out of reach. The tabs take width
-     first, as a browser's do. Past that, "N more" lists them all, and a
-     wheel or drag along the bar scrolls them. */
+     first, as a browser's do. Past that, "N more" lists the ones out of
+     sight, and a wheel or drag along the bar scrolls them. */
   function shtMoreSync(){
     var host=$('#sht-tabs'),more=$('#sht-more');
     if(!host||!more) return;
@@ -173668,15 +173935,16 @@ window.JunoPptx = (function () {
     more.hidden=!n;
     var t=more.querySelector('.sht-more-t');
     if(t) t.textContent=n+' more';
-    more.title=n+' tab'+(n===1?'':'s')+' out of sight \u2014 a list of every '
-      +'tab, to go to one';
+    more.title=n+' tab'+(n===1?'':'s')+' out of sight \u2014 a list of '
+      +(n===1?'it':'them')+', to go to one';
   }
   function shtMoreMenu(btn){
     if(shtShut('sht-more-menu')) return;
-    var bs=$$('#sht-tabs .sht-tab');
+    /* only the tabs out of sight: the rest are on the bar */
+    var bs=$$('#sht-tabs .sht-tab').filter(function(b){return b.hidden;});
     var m=document.createElement('div');
     m.className='sh-menu sht-menu sht-more-menu';
-    menuHead(m,'all '+bs.length+' tabs');
+    menuHead(m,bs.length+' more tab'+(bs.length===1?'':'s'));
     bs.forEach(function(b){
       var r=shtMenuRow(m,'',function(){shtGo(b.dataset.key);},b.title);
       var c=b.style.getPropertyValue('--sht-c');
@@ -173689,8 +173957,6 @@ window.JunoPptx = (function () {
         var n=document.createElement('span');n.className='sht-more-n';
         n.textContent=b.dataset.n;r.appendChild(n);
       }
-      if(b.classList.contains('on')){
-        r.classList.add('on');r.setAttribute('aria-current','true');}
     });
     overlayMount(btn,m);
   }
@@ -173698,13 +173964,15 @@ window.JunoPptx = (function () {
     var wrap=document.createElement('span');wrap.className='sht-tab-wrap';
     var b=document.createElement('button');
     b._wrap=wrap;wrap.appendChild(b);
-    if(t.project){
+    if(t.project||t.note){
       var close=document.createElement('button');
       close.type='button';close.className='sht-close';
       close.setAttribute('aria-label','Close '+t.name);close.title='Close '+t.name;
       close.textContent='×';
       close.addEventListener('click',function(e){
-        e.stopPropagation();projTabClose(projOn(),t.key);shtWas='';shtRender();});
+        e.stopPropagation();
+        if(t.note) jnTabClose(t.key); else projTabClose(projOn(),t.key);
+        shtWas='';shtRender();});
       close.addEventListener('pointerdown',function(e){e.stopPropagation();});
       wrap.appendChild(close);
     }
@@ -173740,7 +174008,7 @@ window.JunoPptx = (function () {
       b.title=t.missing?'“'+t.deck+'” cannot be found':'“'+t.deck+'”';
       return b;
     }
-    if(t.project){b.title='“'+t.name+'”';return b;}
+    if(t.project||t.note){b.title='“'+t.name+'”';return b;}
     b.title=(t.part?'Linked from “'+t.deck+'”':'“'+t.name+'”')
       +', '+t.n+' '+shtUnit(t)+(t.n===1?'':'s');
     return b;
@@ -173771,6 +174039,9 @@ window.JunoPptx = (function () {
     var t=shtTabFor(key);
     if(!t||t.on) return;
     if(t.project){projTabShow(projOn(),key);shtWas='';shtRender();return;}
+    if(t.note){jnTabShow(key);return;}
+    /* the page's own tab, with a note up as a page: back to the board */
+    if(jnPgNow) jnPgNow.close();
     /* a binder's tab shows that presentation, where it was left */
     /* a heading of a file in the folder: in the file on screen, its
        slides; in another file, that file at the heading's first slide */
@@ -173815,10 +174086,14 @@ window.JunoPptx = (function () {
       shtMenuRow(m,anchor?'↓ Move down the list':'Move right →',function(){
         shtMoveTab(t.key,at+2);}).disabled=at<0||at>=all.length-1;
     }
-    if(t.project){
+    if(t.note){
+      /* a note opened as a page: its tab closes, and nothing more */
+      menuHead(m,'“'+t.name+'”');
+      shtMenuRow(m,'Close tab',function(){jnTabClose(t.key);});
+    } else if(t.project){
       var project=projOn();
       menuHead(m,'“'+t.name+'”');
-      if(t.key!=='g:images')
+      if(t.key!=='g:images'&&t.key.indexOf('n:')!==0)
         shtMenuRow(m,'Rename',function(){projRename(project,t.key);});
       shtMenuRow(m,'Close tab',function(){
         projTabClose(project,t.key);shtWas='';shtRender();});
@@ -202165,7 +202440,8 @@ window.JunoPptx = (function () {
 
   /* ---- The open tabs of each project -----------------------------------
      Kept per project in this browser: 'd:'+a member, 'f:'+a file's id,
-     'g:images' the list. */
+     'g:images' the list, 'n:'+id+':'+page a note opened as a page (59f2
+     jnTabKey). */
   var PROJ_TABS_KEY=PFX+'proj-tabs';
   function projTabsAll(){
     var o=null;
@@ -202179,6 +202455,11 @@ window.JunoPptx = (function () {
         &&!(typeof folderIsOne==='function'&&folderIsOne(m.deck));});
     if(k.indexOf('f:')===0) return (b.files||[]).some(function(f){
       return f.id===k.slice(2);});
+    if(k.indexOf('n:')===0){
+      var np=jnTabParse(k);
+      return !!np&&!!jnTabNote(k)&&b.members.some(function(m){
+        return m.deck===np.page;});
+    }
     return false;
   }
   /* the list as kept: a file made a moment ago may not be saved yet,
@@ -202277,9 +202558,12 @@ window.JunoPptx = (function () {
   function projTabShow(bn,key){
     if(!bn||!key) return;
     if(projFileDoor(bn,key)) return;
+    /* a note: its page opens, and the note on it as a page */
+    if(key.indexOf('n:')===0){jnTabShow(key);return;}
     projTabAdd(bn,key);
     if(key.indexOf('d:')===0){
       var deck=key.slice(2);
+      if(jnPgNow) jnPgNow.close();
       if(projPageKey) projPageClose(true);
       if(typeof folderPageClose==='function'&&$('#deck-folder')) folderPageClose();
       if(binderCtx&&binderCtx.name===bn&&!deckEl.hidden) binderShow(deck);
@@ -202299,6 +202583,14 @@ window.JunoPptx = (function () {
   function projTabClose(bn,key,stay){
     var t=projTabs(bn),i=t.indexOf(key);
     if(i<0) return;
+    /* a note's tab: the note goes back to its board, which is a tab */
+    if(key.indexOf('n:')===0){
+      if(!stay&&jnTabCur()===key) jnPgNow.close();
+      projTabsSet(bn,projTabsRaw(bn,projRec(bn)).filter(function(k){
+        return k!==key;}));
+      renderPresTabs();
+      return;
+    }
     var onScreen=!stay&&projCurKey()===key;
     t.splice(i,1);
     projTabsSet(bn,projTabsRaw(bn,projRec(bn)).filter(function(k){
@@ -202323,6 +202615,11 @@ window.JunoPptx = (function () {
     if(key==='g:images') return {name:'All images',icon:bic('image'),
       tip:'Every picture in the project, where each is used, and Refresh'};
     if(key==='empty') return {name:'',icon:bic('folder'),tip:''};
+    if(key.indexOf('n:')===0){
+      var nn=jnTabNote(key),np=jnTabParse(key);
+      return {name:nn?jnName(nn):'(gone)',icon:kindIconOf('notes'),
+        tip:np?'A note on the notes page “'+jnPageName(np.page)+'”':''};
+    }
     var f=projFile(bn,key.slice(2));
     if(!f) return {name:'(gone)',icon:bic('image'),tip:''};
     var k=projKindOf(f);
@@ -202342,7 +202639,7 @@ window.JunoPptx = (function () {
     }
     projTabs(bn).forEach(function(key){
       if(key.indexOf('d:')===0) return;
-      var w=projTabWords(bn,key),isCur=projPageKey===key;
+      var w=projTabWords(bn,key),isCur=projPageKey===key||jnTabCur()===key;
       var t=document.createElement(top?'div':'button');
       if(!top) t.type='button';
       t.className=(top?'tab top-pres-tab':'pr-item ptab')+' pjt-tab'
@@ -217015,6 +217312,7 @@ window.JunoPptx = (function () {
       side.removeEventListener('click',sideClick,true);
       B.drawSoon();
       jnPageFocus();
+      jnTabsRedraw();   /* its tab stays, no longer lit */
     }
     V.ed=jnEditor({page:page,note:g.note,layout:'page',onDone:function(){gone();}});
     mainCol.appendChild(V.ed.el);
@@ -217159,7 +217457,79 @@ window.JunoPptx = (function () {
     }
     outline();
     V.ed.focus();
+    jnTabOpened(V);
     return V;
+  }
+  /* ---- A note as a page is a tab ----
+     A note opened as a page gets a tab of its own in the bar under the
+     page, lit while the page is up and kept after it is left, so it is a
+     press away again; its × closes it. In a project it is one of the
+     project's tabs ('n:'+id+':'+page, 57w projTabKeyOk), beside the files.
+     On a notes page of its own the bar lists that page's notes opened so,
+     after the page's own tab, kept per page in this browser. */
+  var JN_TABS_KEY='junoview:note-tabs';
+  function jnTabKey(page,id){return 'n:'+id+':'+page;}
+  function jnTabParse(key){
+    var m=/^n:([A-Za-z0-9_-]{1,40}):([\s\S]+)$/.exec(String(key||''));
+    return m?{id:m[1],page:m[2]}:null;
+  }
+  /* the note a tab stands for, while it is on its page and not binned */
+  function jnTabNote(key){
+    var p=jnTabParse(key),g=p&&jnFind(p.id,p.page);
+    return (g&&g.page===p.page&&!g.note.bin)?g.note:null;
+  }
+  /* the tab of the note up as a page, or '' */
+  function jnTabCur(){
+    return (jnPgNow&&pres&&pres.name===jnPgNow.page&&jnUp())
+      ?jnTabKey(jnPgNow.page,jnPgNow.id):'';
+  }
+  function jnTabsAll(){
+    var o=null;
+    try{o=JSON.parse(lsGet(JN_TABS_KEY)||'null');}catch(e){o=null;}
+    return (o&&typeof o==='object'&&!Array.isArray(o))?o:{};
+  }
+  function jnTabsOf(page){
+    var ids=jnTabsAll()[page];
+    return (Array.isArray(ids)?ids:[]).filter(function(id){
+      return !!jnTabNote(jnTabKey(page,id));});
+  }
+  function jnTabsSet(page,ids){
+    var o=jnTabsAll();
+    if(ids.length) o[page]=ids; else delete o[page];
+    lsSet(JN_TABS_KEY,JSON.stringify(o),true);
+    jnTabsRedraw();
+  }
+  function jnTabsRedraw(){
+    if(typeof shtRender==='function'){shtWas='';shtRender();}
+    if(projOn()&&typeof renderPresTabs==='function') renderPresTabs();
+  }
+  function jnTabOpened(V){
+    var bn=projOn(),key=jnTabKey(V.page,V.id),ids=jnTabsOf(V.page);
+    if(bn&&jnProjPages(bn).indexOf(V.page)>=0) projTabAdd(bn,key);
+    else if(ids.indexOf(V.id)<0){ids.push(V.id);jnTabsSet(V.page,ids);return;}
+    /* (already a tab: lit now) */
+    jnTabsRedraw();
+  }
+  /* a note's tab pressed: the note as a page */
+  function jnTabShow(key){
+    var p=jnTabParse(key);
+    if(p&&jnTabCur()!==key) jnPageOpen(p.page,p.id);
+  }
+  /* its ×, outside a project: the tab goes, and the page with it */
+  function jnTabClose(key){
+    var p=jnTabParse(key); if(!p) return;
+    if(jnTabCur()===key) jnPgNow.close();
+    jnTabsSet(p.page,jnTabsOf(p.page).filter(function(x){return x!==p.id;}));
+  }
+  /* the bar's tabs for the notes page on screen, outside a project */
+  function jnPageTabs(){
+    if(!pres||!isNotesPage()) return [];
+    var now=jnTabCur();
+    return jnTabsOf(pres.name).map(function(id,i){
+      var key=jnTabKey(pres.name,id);
+      return {key:key,id:'',at:i,n:0,name:jnName(jnTabNote(key)),note:true,
+        on:now===key};
+    });
   }
   /* ---- the doors ---- */
   /* an embed begun at the caret: ![[ and, if words were highlighted, them */
@@ -217692,7 +218062,8 @@ window.JunoPptx = (function () {
      kept in the project's notes page (the notes page on screen, the last
      one used, or one made as the first word is kept, in the project when
      there is one) and nothing else changed. Keep in chooses another notes
-     page. Esc, Close or a press outside keeps what was written. */
+     page. Esc, Close or a press outside keeps what was written. The caret
+     beside Quick note chooses where it goes (jnQuickMenu). */
   var jnQuickNow=null;
   /* where a quick note goes: [the pages to choose from, the first of them
      the one it goes to] and, when there is none yet, how one is made */
@@ -217700,7 +218071,9 @@ window.JunoPptx = (function () {
     var bn=(typeof projOn==='function'&&projOn())||jnProjHere();
     var mine=bn?jnProjPages(bn):[];
     var all=jnPages().filter(function(p){return !jnRo(p);});
-    var first=(pres&&isNotesPage()&&!jnRo(pres.name))?pres.name
+    var to=jnQuickTo();
+    var first=to?to.page
+      :(pres&&isNotesPage()&&!jnRo(pres.name))?pres.name
       :(mine.filter(function(p){return !jnRo(p);})[0]
         ||(!bn&&jnQuickLast()&&all.indexOf(jnQuickLast())>=0?jnQuickLast():'')
         ||(!bn?all[0]:'')||'');
@@ -217724,8 +218097,191 @@ window.JunoPptx = (function () {
     if(typeof projectKeepNew==='function') projectKeepNew(d);
     return name;
   }
+  /* ---- Where a quick note goes, chosen ----
+     The caret beside Quick note chooses the notes page it is kept in, then
+     a new note or one already there, by its name, and for one already there
+     how the words go in: as a new line, as a dot point, or on to the end of
+     its last line. Kept in this browser. A note since gone, binned or made
+     a checklist is a new note again, and a page gone or read only is no
+     choice at all. */
+  var JN_QUICK_HOW=[['line','As a new line'],['dot','As a dot point'],
+    ['end','To the end of the last line']];
+  function jnQuickTo(){
+    var o=null;
+    try{o=JSON.parse(jnPref('quick-to','null'));}catch(e){o=null;}
+    if(!o||typeof o!=='object'||!o.page||jnPages().indexOf(o.page)<0
+       ||jnRo(o.page)) return null;
+    var g=o.id?jnFind(o.id,o.page):null;
+    var ok=!!(g&&g.page===o.page&&!g.note.bin&&!g.note.items);
+    var how=JN_QUICK_HOW.some(function(h){return h[0]===o.how;})?o.how:'line';
+    return {page:o.page,id:ok?o.id:'',how:how};
+  }
+  function jnQuickToSet(o){jnPrefSet('quick-to',JSON.stringify(o));}
+  /* the notes a quick note can go on to: written ones, newest first */
+  function jnQuickNotes(page){
+    return jnNotesOf(page).filter(function(n){return !n.bin&&!n.items;})
+      .slice().sort(function(a,b){return (b.at||0)-(a.at||0);});
+  }
+  /* words added to a note already there, as the choice says; each line
+     typed is a line, or a dot point, of its own */
+  function jnQuickAppend(page,id,words,how){
+    var g=jnFind(id,page);
+    if(!g||g.page!==page) return false;
+    var lines=String(words||'').split(/\r?\n/).map(function(l){
+      return l.trim();}).filter(Boolean);
+    if(!lines.length) return false;
+    var ps=parasFrom({k:'text'},g.note.text||'',g.note.html||'').map(
+      function(p){var c={};Object.keys(p).forEach(function(k){c[k]=p[k];});
+        return c;});
+    /* (an empty note is one empty paragraph) */
+    if(ps.length===1&&!paraPlain(ps[0].h).trim()) ps=[];
+    if(how==='end'&&ps.length){
+      var last=ps[ps.length-1],had=paraPlain(last.h).trim();
+      last.h=(had?last.h.replace(/(<br>)+$/,'')+' ':'')+esc(lines.shift());
+    }
+    lines.forEach(function(l){
+      ps.push(paraNew(how==='dot'?{list:'bullet'}:{},esc(l)));});
+    return jnDo(page,[{k:'set',ids:[id],f:{text:parasText(ps),
+      html:parasPlain(ps,{k:'text'})?'':parasHtml(ps),at:Date.now()}}]);
+  }
+  /* the caret's menu */
+  function jnQuickMenu(btn){
+    var old=$('#jn-quick-menu'); if(old){overlayDrop(old);return;}
+    var Q=jnQuickPages(),to=jnQuickTo()||{page:Q.first,id:'',how:'line'};
+    var m=jnMenu('jn-quick-menu');m.id='jn-quick-menu';
+    function pick(head,tip){
+      var h=menuHead(m,head);h.title=tip;
+      var s=jnEl('select','rbn-sel jn-quick-sel');s.title=tip;
+      s.setAttribute('aria-label',head);
+      s.addEventListener('keydown',function(e){
+        if(e.key!=='Escape') e.stopPropagation();});
+      m.appendChild(s);
+      return s;
+    }
+    function opt(s,label,v){
+      var o=jnEl('option','',label);o.value=v;s.appendChild(o);}
+    var pageSel=pick('Keep in','The notes page a quick note goes into');
+    if(!Q.pages.length) opt(pageSel,Q.where?'A new notes page in the project'
+      :'A new notes page','');
+    Q.pages.forEach(function(p){opt(pageSel,jnPageName(p),p);});
+    pageSel.value=to.page||Q.first||'';
+    var noteSel=pick('Add to','A new note, or a note already on the page, '
+      +'by its name');
+    var howHead=menuHead(m,'Add the words');
+    var hows=JN_QUICK_HOW.map(function(h){
+      var r=pjtMenuRow(m,'',h[1],function(){to.how=h[0];save();});
+      r.setAttribute('role','menuitemradio');r.dataset.how=h[0];
+      return r;
+    });
+    function notes(){
+      noteSel.innerHTML='';
+      opt(noteSel,'A new note','');
+      if(pageSel.value) jnQuickNotes(pageSel.value).forEach(function(n){
+        opt(noteSel,jnName(n),n.id);});
+      noteSel.value=to.id&&noteSel.querySelector('option[value="'+to.id+'"]')
+        ?to.id:'';
+    }
+    /* what is chosen is kept as it is chosen; how the words go in is there
+       only for a note already written */
+    function save(){
+      to.page=pageSel.value;to.id=noteSel.value;
+      if(to.page) jnQuickToSet({page:to.page,id:to.id,how:to.how});
+      howHead.hidden=!to.id;
+      hows.forEach(function(r){
+        r.hidden=!to.id;
+        var on=r.dataset.how===to.how;
+        r.classList.toggle('on',on);r.setAttribute('aria-checked',String(on));
+      });
+      btn.title=jnQuickSaid();
+    }
+    pageSel.addEventListener('change',function(){to.id='';notes();save();});
+    noteSel.addEventListener('change',save);
+    notes();save();
+    pjtMenuRow(m,bic('newnote'),'Write the quick note',function(){
+      setTimeout(jnQuick,0);});
+    /* over Home as well as over a file: the editor's layer is hidden there */
+    if(!deckEl||deckEl.hidden){
+      document.body.appendChild(m);m.hidden=true;
+      overlayShow(btn,m);floatMenu(btn,m);
+      new MutationObserver(function(){if(m.hidden&&m.parentNode) m.remove();})
+        .observe(m,{attributes:true,attributeFilter:['hidden']});
+    } else overlayMount(btn,m);
+  }
+  /* where a quick note goes, in words, for the caret's tooltip */
+  function jnQuickSaid(){
+    var to=jnQuickTo();
+    if(!to) return 'Where a quick note goes: a notes page, a new note or one '
+      +'already written, and how the words are added';
+    var g=to.id?jnFind(to.id,to.page):null;
+    return 'Quick notes go '+(g?'on to “'+jnName(g.note)+'”, '
+      +JN_QUICK_HOW.filter(function(h){return h[0]===to.how;})[0][1]
+        .toLowerCase():'into a new note')
+      +', in “'+jnPageName(to.page)+'”. Press to change it';
+  }
+  /* a quick note on to a note already written: a box for the words, and
+     they go in as the note is left (Esc, Done or a press outside) */
+  function jnQuickAdd(to){
+    var g=jnFind(to.id,to.page);
+    if(!g) return null;
+    var sh=jnEl('div','jn-modal jn-quick');
+    sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
+    sh.setAttribute('aria-label','Quick note');
+    var box=jnEl('div','jn-quick-box');
+    var hd=jnEl('div','jn-quick-hd');
+    hd.appendChild(jnEl('h3','jn-quick-h','Quick note'));
+    hd.appendChild(jnEl('span','jn-spring'));
+    hd.appendChild(jnEl('span','jn-quick-to','Adding to “'+jnName(g.note)
+      +'” in “'+jnPageName(to.page)+'”, '+JN_QUICK_HOW.filter(function(h){
+        return h[0]===to.how;})[0][1].toLowerCase()));
+    box.appendChild(hd);
+    var ta=jnEl('textarea','jn-quick-add');
+    ta.setAttribute('aria-label','The words to add');
+    ta.placeholder=to.how==='dot'?'Each line a dot point':'The words to add';
+    ta.rows=4;
+    box.appendChild(ta);
+    var acts=jnEl('div','jn-quick-acts');
+    var done=jnBtn(bic('tick'),'Done','Add the words and close (Esc)',
+      function(){close();});
+    acts.appendChild(jnEl('span','jn-spring'));acts.appendChild(done);
+    box.appendChild(acts);
+    sh.appendChild(box);
+    var back=document.activeElement,shut=false;
+    function close(){
+      if(shut) return;
+      shut=true;
+      sh.remove();
+      if(jnQuickNow===me) jnQuickNow=null;
+      document.removeEventListener('mousedown',pressed,true);
+      if(jnQuickAppend(to.page,to.id,ta.value,to.how)){
+        jnQuickLastSet(to.page);
+        var gg=jnFind(to.id,to.page);
+        toastActs('Added to “'+jnName(gg?gg.note:g.note)+'”',[['Open the note',
+          function(){jnPageOpen(to.page,to.id);}]],6000);
+      }
+      if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
+    }
+    function pressed(e){
+      if(!box.contains(e.target)&&!(e.target.closest
+         &&e.target.closest('.sh-menu,#ask-dlg,#deck-toast')))
+        close();
+    }
+    document.addEventListener('mousedown',pressed,true);
+    sh.addEventListener('click',function(e){e.stopPropagation();});
+    sh.addEventListener('keydown',function(e){
+      e.stopPropagation();
+      if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();close();}
+    });
+    (deckEl&&!deckEl.hidden?deckEl:document.body).appendChild(sh);
+    var me={close:close,commit:function(){},el:sh,
+      focus:function(){try{ta.focus();}catch(e){}}};
+    jnQuickNow=me;
+    me.focus();
+    return me;
+  }
   function jnQuick(){
     if(jnQuickNow){jnQuickNow.focus();return;}
+    var to0=jnQuickTo();
+    if(to0&&to0.id&&jnQuickAdd(to0)) return jnQuickNow;
     var Q=jnQuickPages(),page=Q.first;
     var sh=jnEl('div','jn-modal jn-quick');
     sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
@@ -217812,6 +218368,12 @@ window.JunoPptx = (function () {
     var b=document.getElementById('ot-note');
     if(b) b.addEventListener('click',function(e){
       e.stopPropagation();setTimeout(jnQuick,0);});
+    var c=document.getElementById('ot-note-caret');
+    if(c){
+      c.title=jnQuickSaid();
+      c.addEventListener('click',function(e){
+        e.stopPropagation();jnQuickMenu(c);});
+    }
     if(window.SemApp) window.SemApp.notesQuick=jnQuick;
   }
 /* 59h-notes-types.js: a note's type and its properties, the board by type,
