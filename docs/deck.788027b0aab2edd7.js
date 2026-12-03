@@ -2037,6 +2037,7 @@
          that takes the whole box. */
       +cg.b.map(function(v,i){
         return '<i class="cg-box'+(v[1]<2.2?' cg-lowgrip':'')
+          +(v[1]<5?' cg-lowdel':'')
           +(i===gbPickedHere()?' cg-picked':'')
           +'" data-i="'+i+'" style="left:'+v[0]
           +'%;top:'+v[1]+'%;width:'+v[2]+'%;height:'+v[3]+'%">'
@@ -2049,7 +2050,14 @@
               +'"></i>';}).join('')
           +'<i class="cg-grip" data-side="move" title="A guide box: an '
           +'area to lay things out inside, never shown in the show. Drag '
-          +'to move it; Delete deletes it"></i>')
+          +'to move it; Delete deletes it"></i>'
+          /* the picked box says what it is and how it goes, on the box:
+             the Delete key is a shortcut nobody is told about */
+          +(i===gbPickedHere()?'<button type="button" class="cg-del" '
+            +'title="A guide box is an editing aid on every slide of this '
+            +'presentation, never shown in the show or in an export. '
+            +'Ctrl+Z brings it back">'+bic('trash')
+            +'Delete guide box</button>':''))
           +'</i>';}).join('');
   }
   var GB_SIDES=['t','r','b','l'],GB_CORNERS=['tl','tr','bl','br'];
@@ -2161,6 +2169,15 @@
          down, not a mode to live in — and a tool that stays armed is a
          tool that gets left armed (cf. #et-cancel's whole reason). */
       setTool('select');
+      /* a box kept (it was the last one, so it is still at idx) is picked,
+         as a drawn shape is selected: its Delete button is there for a
+         box drawn by mistake (B, or the rulers' corner, then a drag that
+         was meant to select) */
+      if(idx<cg.b.length){
+        gbPick(idx);
+        toast('Guide box drawn — a layout aid on every slide, never '
+          +'shown in the show',5000);
+      }
     }
     document.addEventListener('mousemove',mv);
     document.addEventListener('mouseup',up);
@@ -2323,6 +2340,10 @@
     var rc=$('#ruler-corner');
     if(rc) rc.addEventListener('click',armGuideBox);
     if(stage) stage.addEventListener('mousedown',function(e){
+      /* the picked box's Delete button: the press is its own, so the box
+         stays picked and nothing under it is reached; the click deletes */
+      if(e.target.closest&&e.target.closest('.cg-del')){
+        e.preventDefault();e.stopPropagation();return;}
       /* Locked guides take no gesture at all: the markup dropped the box
          handles, and this is the same promise for the lines, which have
          none to drop (CSS takes their pointer too; this is the belt) */
@@ -2352,6 +2373,11 @@
       if(!g) return;
       e.stopPropagation();
       startGuideDrag(e,g.dataset.ax,+g.dataset.i);
+    },true);
+    if(stage) stage.addEventListener('click',function(e){
+      if(!(e.target&&e.target.closest&&e.target.closest('.cg-del'))) return;
+      e.stopPropagation();
+      gbDeletePicked();
     },true);
     /* The page's menu, from a press on a guide. The guides are siblings
        of the annotation layer (above it), not inside it, so a right-click
@@ -10761,9 +10787,19 @@
      that makes the readout say "browser full". */
   var DRAFTS={},draftsDbFull=false,draftsLoaded=false;
   var draftsUnsure={},draftsInLs={};   /* draftsLastChance */
+  /* The other things kept under PFX: records of the drafts, and what this
+     browser shows of a project (the file each showed last, its open tabs,
+     the tree's open rows, a window's seed note) and the reference style.
+     The boot's sweep below takes every other PFX key for a draft an older
+     build left in localStorage and moves it into IndexedDB, so a key
+     missing here is deleted at every load. */
   var DRAFT_META={'last':1,'recent-presentations':1,
-    'pinned-presentations':1,
-    'deck-meta':1};              /* not a draft, a record of them */
+    'pinned-presentations':1,'deck-meta':1,
+    'binder-at':1,'proj-tabs':1,'pjt-gen-open':1,'pfp-images':1,
+    'ref-as':1};
+  function draftMeta(nm){
+    return !!DRAFT_META[nm]||nm.indexOf('win-seed:')===0;
+  }
   function draftGet(name){
     var v=DRAFTS[name]; return (v==null)?null:v;
   }
@@ -10838,7 +10874,7 @@
         var k=localStorage.key(i);
         if(!k||k.indexOf(PFX)!==0) continue;
         var nm=k.slice(PFX.length);
-        if(!nm||DRAFT_META[nm]) continue;
+        if(!nm||draftMeta(nm)) continue;
         var raw=lsGet(k);
         if(raw!=null&&DRAFTS[nm]==null) DRAFTS[nm]=raw;
       }
@@ -10856,7 +10892,10 @@
       (rows||[]).forEach(function(r){
         if(!r||typeof r.key!=='string'||r.key.indexOf(PFX)!==0) return;
         var nm=r.key.slice(PFX.length);
-        if(!nm||DRAFT_META[nm]||DRAFTS[nm]!=null) return;
+        if(!nm) return;
+        /* one an older sweep moved in by mistake goes */
+        if(draftMeta(nm)){idbDel(r.key,'drafts').catch(function(){});return;}
+        if(DRAFTS[nm]!=null) return;
         if(typeof r.value==='string'){DRAFTS[nm]=r.value;fresh.push(nm);}
       });
       draftsLoaded=true;
@@ -11070,7 +11109,7 @@
     /* the map, not a walk of localStorage; a guide's practice file is on
        no list (67-interactive-guides.js) */
     return Object.keys(DRAFTS).filter(function(nm){
-      return nm&&!DRAFT_META[nm]
+      return nm&&!draftMeta(nm)
         &&!(typeof gdScratchIs==='function'&&gdScratchIs(nm));}).sort();
   }
   /* A browser session is not the saved library. The drawer used while
@@ -106869,8 +106908,11 @@
        by name. */
     if(pres.name!==name||(source==='auto'&&!draftsLoaded)){
       if(!(savedByName(name)||loadDraft(name))) return false;
-      /* a binder's address opens its member */
-      if(typeof binderOpenIf==='function'&&binderOpenIf(name)) return true;
+      /* a binder's address opens its member, on the address's slide */
+      if(typeof binderOpenIf==='function'&&binderOpenIf(name)){
+        if(typeof slide==='number'&&slide>0&&pres.name===name) go(slide);
+        return true;
+      }
       /* Back and Forward leave a deck too; its tab comes back to where it
          was, as a tab's own switch does (choosePresentation) */
       if(pres.name&&pres.name!==name) noteOpenSlide(pres.name,cur);
@@ -164203,9 +164245,15 @@
       if(!hit&&pr&&Array.isArray(pr.slides)&&(pr.name||'')===forName) hit=pr;});
     if(!hit||(pres&&pres.name===forName)) return false;
     /* the deck this visit opened on, or nothing real is open yet, or the
-       click that asked for it, whatever else was touched since */
-    var want=force||(lsGet(PFX+'last')||'')===forName||!pres||!pres.slides
-      ||source==='auto';
+       click that asked for it, whatever else was touched since. While the
+       store has not answered, the default deck on screen is only standing
+       in for the one shown last, which the boot opens once its draft
+       arrives: a remembered file of another deck must not take its place
+       (or the name of the deck shown last) on every reload. */
+    var last=lsGet(PFX+'last')||'';
+    var waits=!!last&&(deckHas(last)||!draftsLoaded);
+    var want=force||last===forName
+      ||((!pres||!pres.slides||source==='auto')&&!waits);
     if(!want) return false;
     /* from the library when the silent import could keep it there,
        else from the object in hand */
