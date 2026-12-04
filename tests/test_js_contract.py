@@ -251,6 +251,8 @@ RUNTIME_IDS = {
     # The design surface, built the same way and deliberately the same
     # shape (deck/50-review-and-overview.js, the design surface section).
     "deck-design",
+    # All text, on the design surface's screen (deck/50b-all-text.js)
+    "deck-alltext",
     # The review panel, likewise (deck.js, the review section).
     "deck-review",
     # The ribbon-layout gallery, built per open and removed on close:

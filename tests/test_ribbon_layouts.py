@@ -170,8 +170,13 @@ def test_the_selection_opens_the_layouts_own_format_tab(out):
     assert "{id:'style',label:'Style'}" in out
     assert "{id:'object',label:'Object'}" in out
     assert "function ribbonSelTab(){" in out
-    # Object for whatever was clicked, but a slide's own title
-    assert ("if((selAnnot==='t'||selAnnot==='s')&&selT==='object'") in out
+    # Object for whatever was clicked, but text: a text box and a slide's
+    # own title open Style, called Text (Text box beside
+    # the Text tab) while one is selected
+    assert ("if(txSel&&selT==='object'&&TABS.indexOf('style')>=0) "
+            "selT='style';") in out
+    assert ("stName=kind!=='text'?'Style':(txTab&&!txTab.hidden?"
+            "'Text box':'Text');") in out
     # a new selection only
     assert "var wantTab=(freshSel&&activeTab()!==selT" in out
     assert "if(wantTab) setTab(wantTab,true); else syncRibbonGroups();" in out

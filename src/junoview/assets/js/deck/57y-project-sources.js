@@ -1493,6 +1493,9 @@
       var d=pjtDropDirAt(x,y);
       return {bn:bn,dir:d==null?'':d,where:'tree'};
     }
+    /* All images, under the tree, is the images folder */
+    if(el.closest('#pjt-all-images')&&projOn())
+      return {bn:projOn(),dir:'images',where:'tree'};
     var fc=el.closest('#deck-folder');
     if(fc){
       var nm=(typeof fdpName==='function')?fdpName():'';

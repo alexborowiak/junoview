@@ -64,7 +64,8 @@ def test_an_image_dropped_on_a_slide_lands_on_the_slide(out):
     `APP.mode==='app'||APP.mode==='web'`), which is correct -- there is
     nothing to open there.
     """
-    assert "  window.SemApp.deckDropImage=function(file){" in out
+    # (with the drop's event, to aim at an empty picture spot under it)
+    assert "  window.SemApp.deckDropImage=function(file,e){" in out
     # only while the editor is up: on the notebook view an image still
     # has nowhere to go, and saying nothing there is at least honest
     assert "    if(deckEl.hidden||mode!=='edit') return false;" in out

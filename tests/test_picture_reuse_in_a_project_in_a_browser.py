@@ -118,6 +118,10 @@ def test_image_opens_the_projects_pictures_and_copy_pastes_tied(page):
 def test_a_pasted_picture_is_filed_named_and_asked_about(page):
     pg = page
     _show(pg, "d:Climate - Intro")
+    # File size's "pasted pictures become the project's files", which is
+    # off unless turned on
+    pg.evaluate("localStorage.setItem('junoview:file-size',"
+                "JSON.stringify({projpics:true}))")
     before = _pics(pg)
     # a picture copied in a file manager: its own name, in images/
     n = _paste(pg, B64["wide"], "plot.png")

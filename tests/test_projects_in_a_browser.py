@@ -1,7 +1,7 @@
 """Projects, in a real Chromium.
 
 A project opened from a file shows its files beside the editor as a tree
-(folders first, an empty one kept, All images at the top), and the tabs
+(folders first, an empty one kept, All images under it), and the tabs
 along the top are only its open files. A double-click opens a picture, a
 references file or the list of every picture as a tab, and a presentation as
 a tab of its own. Closing every tab leaves a page that says how to open
@@ -208,9 +208,8 @@ def test_a_project_is_a_tree_and_its_tabs_are_its_open_files(page):
     pg = page
     s = _state(pg)
     assert not s["lib"]          # the presentations' list is set aside
-    # All references under All images
-    assert s["tree"] == [["All images", 1], ["All references", 1],
-                         ["chapters", 1], ["Methods", 2],
+    # only files: All images and All references are the buttons under it
+    assert s["tree"] == [["chapters", 1], ["Methods", 2],
                          ["Results", 2], ["drafts", 1], ["images", 1],
                          ["map.png", 2], ["Intro", 1],
                          ["references.bib", 1]]
@@ -218,7 +217,11 @@ def test_a_project_is_a_tree_and_its_tabs_are_its_open_files(page):
     assert s["name"] == "Climate - Intro" and s["top"] == ["Intro"]
     _dbl(pg, "map.png")
     _dbl(pg, "references.bib")
-    _dbl(pg, "All images")
+    assert pg.evaluate("[...document.querySelectorAll('#pjt-all button')]"
+                       ".map(b=>b.textContent.trim())") == [
+        "All images", "All references"]
+    pg.evaluate("document.getElementById('pjt-all-images').click()")
+    time.sleep(0.6)
     s = _state(pg)
     assert s["top"] == ["Intro", "map.png", "references.bib", "All images"]
     assert s["page"] == "g:images"
@@ -301,7 +304,7 @@ def test_folders_uploads_and_a_drag(page):
     pg.mouse.up()
     time.sleep(0.6)
     tree = _state(pg)["tree"]
-    assert tree[2:6] == [["chapters", 1], ["Intro", 2], ["Methods", 2],
+    assert tree[0:4] == [["chapters", 1], ["Intro", 2], ["Methods", 2],
                          ["Results", 2]]
     # the menu's Move to takes it back to the top
     click(pg, "#pjt-list .pjt-row", 0, "Intro", button="right")

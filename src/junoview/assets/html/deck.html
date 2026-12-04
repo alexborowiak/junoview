@@ -2209,6 +2209,23 @@
                  presentation, which "Presentation type" would suggest -->
             <span class="rbn-lab">Deck text</span>
           </span>
+          <!-- Contents: every text box of the presentation in one table, and
+               the project's All images narrowed to this presentation (in a
+               project only) -->
+          <span class="rbn-grp rbn-contents" data-tab="text"
+            data-fold-ic="text">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="dsg-alltext"
+                title="Every text box of this presentation in one table: its
+ words to read and edit, its type, size, colour, font and place"
+                ><i data-ic="text"></i><span>All text</span></button>
+              <button class="fx-tile big-tile rbn-tall" id="dsg-allimages"
+                hidden title="The project's All images, showing the pictures
+ of this presentation; Every file shows the whole project's"
+                ><i data-ic="image"></i><span>All images</span></button>
+            </span>
+            <span class="rbn-lab">Contents</span>
+          </span>
           <!-- Autocorrect's one switch, on the row, lit while it is on. -->
           <span class="rbn-grp rbn-typing" data-tab="text"
             data-fold-ic="autocorrect">
@@ -4334,26 +4351,18 @@
  the box itself"
                   ><i data-ic="indent"></i> Indent</button>
               </span>
-              <!-- the four alignments, one button -->
-              <span class="sh-drop opt-drop" id="tx-run-align">
-                <button class="dbtn etm" id="fmt-al-btn" hidden
-                  aria-haspopup="true" aria-expanded="false"
-                  title="Align the paragraphs: left, centre, right or
- justify"><i data-ic="alignleft"></i><span class="fmt-lbl"><span
-                  class="fmt-alword">Left</span> &#9662;</span></button>
-                <div class="sh-menu opt-panel al-menu" id="fmt-al-menu"
-                  hidden data-built="1" data-close="1"
-                  role="group" aria-label="Alignment">
-                <button class="dbtn etm vw-opt" id="fmt-al-left" aria-pressed="false"
+              <!-- left, centre and right on the row, the one that is on
+                   pressed: they are used too often to sit behind a menu.
+                   Justify is in Paragraph (four on the row fold Font away
+                   at 1300px) -->
+              <span class="rbn-cell rbn-seg" id="tx-run-align" role="group"
+                aria-label="Alignment">
+                <button class="dbtn etm" id="fmt-al-left" aria-pressed="false" hidden
                 title="Align left (Ctrl+L)"><i data-ic="alignleft"></i> Left</button>
-                <button class="dbtn etm vw-opt" id="fmt-al-center" aria-pressed="false"
+                <button class="dbtn etm" id="fmt-al-center" aria-pressed="false" hidden
                 title="Align centre (Ctrl+E)"><i data-ic="aligncentre"></i> Centre</button>
-                <button class="dbtn etm vw-opt" id="fmt-al-right" aria-pressed="false"
+                <button class="dbtn etm" id="fmt-al-right" aria-pressed="false" hidden
                 title="Align right (Ctrl+R)"><i data-ic="alignright"></i> Right</button>
-                <button class="dbtn etm vw-opt" id="fmt-al-justify" aria-pressed="false"
-                title="Justify (Ctrl+J): every full line meets both edges"
-                ><i data-ic="alignjustify"></i> Justify</button>
-                </div>
               </span>
               <!-- Line spacing is a button on the row, not a section inside
                    the Paragraph window. It keeps its id and its menu. -->
@@ -4374,6 +4383,13 @@
                   ><i data-ic="route"></i> Paragraph &#9662;</button>
                 <div class="sh-menu opt-panel para-panel" id="fmt-para-menu"
                   hidden data-built="1">
+                  <!-- the fourth alignment; the other three are on the row -->
+                  <div class="hd-lab">alignment</div>
+                  <div class="opt-row" id="fmt-para-al">
+                    <button class="dbtn etm" id="fmt-al-justify" aria-pressed="false" hidden
+                    title="Justify (Ctrl+J): every full line meets both edges"
+                    ><i data-ic="alignjustify"></i> Justify</button>
+                  </div>
                   <!-- the line's level (PowerPoint's Increase / Decrease
                        List Level), then the box's own indent, each named for
                        what it moves -->

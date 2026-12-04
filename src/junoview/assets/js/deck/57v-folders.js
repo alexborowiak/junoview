@@ -2541,11 +2541,10 @@
        file's row does not read the whole record again */
     var fileById=Object.create(null);
     (b.files||[]).forEach(function(f){fileById[f.id]=f;});
-    if(treeRows.length>1){
+    if(treeRows.length){
       var empty=files.querySelector('.fdp-none');if(empty) empty.remove();
     }
     treeRows.forEach(function(item){
-      if(item.k==='gen') return;
       if(item.k==='deck'){
         var row=byDeck[item.deck];
         if(row){
@@ -3053,7 +3052,6 @@
       here:binderMemberHere,shut:{},open:open,cur:projCurKey(),q:''});
     var root={path:'',tiles:[]},secs=[root],at=[];
     items.forEach(function(it){
-      if(it.k==='gen') return;
       if(it.k==='dir'){
         var s={path:it.path,tiles:[]};at[it.depth]=s;secs.push(s);return;}
       (it.depth?(at[it.depth-1]||root):root).tiles.push(it);

@@ -23566,7 +23566,7 @@
         return /^image\//.test(f.type||'');});
       if(imgs.length&&APP.deckDropImage){
         var took=0;
-        imgs.forEach(function(f){if(APP.deckDropImage(f)) took++;});
+        imgs.forEach(function(f){if(APP.deckDropImage(f,e)) took++;});
         if(took) return;
       }
       /* a video or audio file dropped on a slide lands on it */

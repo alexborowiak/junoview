@@ -142,7 +142,17 @@ def test_from_files_in_a_project_lists_pictures_inside_its_files(page):
     pg.wait_for_timeout(200)
     assert shown() == 1
     pg.fill("#pfp-img-find", "")
-    pg.select_option("#pfp-img-in", "unused")
+    pg.wait_for_timeout(200)
+    # a collection of the pictures in use: no "not used" choice
+    assert "unused" not in pg.evaluate(
+        "[...document.querySelectorAll('#pfp-img-in option')].map(o=>o.value)")
+    assert pg.evaluate("document.getElementById('pfp-img-every').hidden")
+    pg.select_option("#pfp-img-in", "d:Climate - Methods")
     pg.wait_for_timeout(200)
     assert shown() < n
+    # narrowed, Every file is the way back to the whole project
+    pg.click("#pfp-img-every")
+    pg.wait_for_timeout(200)
+    assert shown() == n
+    assert pg.evaluate("document.getElementById('pfp-img-in').value") == ""
     shot(pg, "p4-all-images")

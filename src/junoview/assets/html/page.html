@@ -1596,7 +1596,7 @@ With the keyboard: the arrows walk the list (Right opens a folder, Left closes i
 
 Drag a file onto a folder to move it there. Drop pictures, .bib or text files -- or a whole folder -- from your computer onto a folder to upload them. Right-click anything to open, rename, move or delete it.
 
-Each upload keeps its source, a file on your computer or a notebook's figure: Refresh from source reads it again wherever it is used, and a dot says the source changed. All images lists every picture, where it is used, and Refresh.
+Each upload keeps its source, a file on your computer or a notebook's figure: Refresh from source reads it again wherever it is used, and a dot says the source changed. All images, under the list, shows every picture the files use, where, and Refresh.
 
 Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
         >?</button>
@@ -1608,6 +1608,17 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
     </div>
     <div class="pj-list pjt-list" id="pjt-list" role="tree"
       aria-label="The project's files"></div>
+    <!-- every picture and every reference the project's files use: pages of
+         their own, not files, so apart from the tree -->
+    <div class="pjt-all" id="pjt-all">
+      <button class="dbtn rp-btn" id="pjt-all-images" type="button"
+        title="Every picture the project's files show: its size, where it is
+ used, its path, and Refresh. Drop pictures here to add them to the images
+ folder"><i data-ic="image"></i> All images</button>
+      <button class="dbtn rp-btn" id="pjt-all-refs" type="button"
+        title="Every reference: this project's, the global ones and this
+ file's own"><i data-ic="quote"></i> All references</button>
+    </div>
     <input type="file" id="pjt-file" multiple hidden>
   </section>
   <div class="fs-footer">

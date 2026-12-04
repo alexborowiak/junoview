@@ -3215,6 +3215,8 @@
     if(typeof jnLinksFollow==='function') jnLinksFollow();
     /* the Style system, when open, shows what has just come back */
     if(typeof dgHistSync==='function') dgHistSync();
+    /* ...and so does All text */
+    if(typeof atxHistSync==='function') atxHistSync();
   }
   function undo(){
     if(typeof nudgeSettle==='function') nudgeSettle();

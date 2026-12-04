@@ -369,10 +369,14 @@ def test_quick_note_options_add_on_to_a_note(browser, site, tmp_path):
     assert not pg.evaluate(f"!!document.querySelector('{menu}')")
     assert "As a dot point".lower() in pg.evaluate(
         "document.getElementById('ot-note-caret').title")
-    # Quick note now adds to that note, a dot point a line
+    # Quick note now opens that note, the caret on a new dot point
     click(pg, "#ot-note")
-    time.sleep(.5)
-    assert _texts(pg, ".jn-quick .jn-quick-to")[0].startswith("Adding to “Note 3")
+    time.sleep(.6)
+    assert pg.evaluate("""document.querySelector('.jn-quick .jn-ed-title')
+      .value""").startswith("Note 3")
+    assert "A line of words." in pg.evaluate("""document.querySelector(
+      '.jn-quick .jn-ed-body').textContent""")
+    pg.screenshot(path=str(tmp_path / "quick-opens-the-note.png"))
     pg.keyboard.type("Ring the workshop")
     pg.keyboard.press("Enter")
     pg.keyboard.type("Book the room")
@@ -382,18 +386,40 @@ def test_quick_note_options_add_on_to_a_note(browser, site, tmp_path):
     assert n3["text"] == "A line of words.\nRing the workshop\nBook the room"
     assert n3["html"].count("bullet") == 2, n3["html"]
     assert len(_notes(pg)) == 42
-    # to the end of the last line
+    # opened and left at once, the note is as it was: the dot point that
+    # waited for words is not kept
+    was = n3
+    click(pg, "#ot-note")
+    time.sleep(.5)
+    pg.keyboard.press("Escape")
+    time.sleep(.6)
+    n3 = [n for n in _notes(pg) if n["id"] == "n3"][0]
+    assert n3 == was, n3
+    # to the end of the last line, a space from it
     click(pg, "#ot-note-caret")
     time.sleep(.4)
     click(pg, f"{menu} .vw-opt", text="To the end of the last line")
     time.sleep(.3)
     click(pg, "#ot-note")
-    time.sleep(.4)
+    time.sleep(.5)
     pg.keyboard.type("and the projector")
     pg.mouse.click(30, 700)
     time.sleep(.6)
     n3 = [n for n in _notes(pg) if n["id"] == "n3"][0]
     assert n3["text"].endswith("Book the room and the projector"), n3["text"]
+    # as a new line: a line of its own, not a dot point
+    click(pg, "#ot-note-caret")
+    time.sleep(.4)
+    click(pg, f"{menu} .vw-opt", text="As a new line")
+    time.sleep(.3)
+    click(pg, "#ot-note")
+    time.sleep(.5)
+    pg.keyboard.type("Projector booked")
+    pg.keyboard.press("Escape")
+    time.sleep(.6)
+    n3 = [n for n in _notes(pg) if n["id"] == "n3"][0]
+    assert n3["text"].endswith("the projector\nProjector booked"), n3["text"]
+    assert n3["html"].count("bullet") == 2, n3["html"]
     # back to a new note
     click(pg, "#ot-note-caret")
     time.sleep(.4)

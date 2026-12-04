@@ -295,21 +295,23 @@ def test_colour_menus_switch_target_without_repeating_the_palette(pg):
     assert _shown(pg, "fmt-opcell")
 
 
-def test_the_four_alignments_are_one_door(pg):
+def test_left_centre_and_right_are_on_the_row(pg):
     _click(pg, 6)
     _tab(pg, "style")
-    assert _shown(pg, "fmt-al-btn")
-    assert not _shown(pg, "fmt-al-center")
-    assert pg.inner_text("#fmt-al-btn .fmt-alword") == "Left"
-    pg.click("#fmt-al-btn")
-    pg.wait_for_timeout(300)
+    for cid in ("fmt-al-left", "fmt-al-center", "fmt-al-right"):
+        assert _shown(pg, cid), cid
+    # Justify waits in the Paragraph window
+    assert not _shown(pg, "fmt-al-justify")
+    assert pg.evaluate("document.getElementById('fmt-al-left')"
+                       ".getAttribute('aria-pressed')") == "true"
     pg.click("#fmt-al-center")
     pg.wait_for_timeout(400)
     assert pg.evaluate("getComputedStyle(document.querySelector("
                        "'.annot-layer .an-item[data-idx=\"6\"] .an-tx'))"
                        ".textAlign") == "center"
-    assert pg.inner_text("#fmt-al-btn .fmt-alword") == "Centre"
-    assert not _shown(pg, "fmt-al-menu")
+    assert pg.evaluate("['fmt-al-left','fmt-al-center'].map(i=>document"
+                       ".getElementById(i).getAttribute('aria-pressed'))"
+                       ) == ["false", "true"]
 
 
 def test_a_split_button_is_one_control(pg):

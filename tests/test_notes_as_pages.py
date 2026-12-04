@@ -98,8 +98,9 @@ def test_the_doors():
     assert "pjtMenuRow(m,bic('expand'),'Open as page'" in links
     # what is written keeps its embeds and dollars, and its styles
     ed = lift_fn(deck, "jnEditor")
-    assert ("jnReadBody(typeof jnBodyOut==='function'?jnBodyOut(bodyEl):bodyEl)"
+    assert ("var src=typeof jnBodyOut==='function'?jnBodyOut(bodyEl):bodyEl;"
             in ed)
+    assert "var r=jnReadBody(src);" in ed
     san = deck.split("  function sanitizeRich(html){")[1].split("\n  }\n")[0]
     assert "aEm=!!aJn&&n.getAttribute('data-em')==='1';" in san
     assert "if(typeof jnPgOwns==='function'&&jnPgOwns(e)) return;" in lift_fn(

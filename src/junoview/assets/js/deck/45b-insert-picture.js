@@ -22,7 +22,7 @@
      presentation's alone */
   function picAddedRows(){
     var bn=(typeof projPicProject==='function')?projPicProject():'';
-    if(bn) return projImageRows(bn);
+    if(bn) return projImageRows(bn,true);
     var rows=[],bySrc={};
     projEachImage(pres,function(a,si){
       if(!/^data:image\//.test(a.src)&&!/^https?:/.test(a.src)) return;
@@ -78,8 +78,8 @@
     return q.split(/\s+/).every(function(w){return hay.indexOf(w)>=0;});
   }
   /* the file filter: Every file, this file, the project's others, and
-     Not used yet */
-  function picInSelect(bn,val){
+     Not used yet (not in All images, which lists only pictures in use) */
+  function picInSelect(bn,val,usedOnly){
     var s=document.createElement('select');
     s.className='rbn-sel pic-in';
     s.setAttribute('aria-label','Pictures in which file');
@@ -91,7 +91,7 @@
     var b=bn?projRec(bn):null;
     (b?b.members:[]).forEach(function(m){
       if(m.deck!==cur0) opt('d:'+m.deck,'In '+picDeckName(bn,m.deck));});
-    if(bn) opt('unused','Not used in any file yet');
+    if(bn&&!usedOnly) opt('unused','Not used in any file yet');
     s.value=val||'';
     if(s.value!==(val||'')) s.value='';
     return s;
@@ -353,12 +353,16 @@
     q.type='search';q.className='ask-in pp-q';q.id='pfp-img-find';
     q.placeholder='Find a picture by name';q.setAttribute('aria-label','Find a picture');
     q.value=picAllQ;
-    var sel=picInSelect(bn,picAllIn);sel.id='pfp-img-in';
+    var sel=picInSelect(bn,picAllIn,true);sel.id='pfp-img-in';
     picAllIn=sel.value;
     var n=pfEl('span','pfp-vlab pp-n');
     var none=pfEl('p','pfp-hint pp-none','No picture matches. Try another '
       +'name, or In every file.');
     none.hidden=true;
+    /* narrowed to one file, the way back to the whole project's */
+    var every=pfBtn(bic('open'),'Every file','Show the pictures of every file of the '
+      +'project',function(){sel.value='';picAllIn='';apply();});
+    every.id='pfp-img-every';
     function apply(){
       var k=0;
       pairs.forEach(function(p){
@@ -368,11 +372,13 @@
       });
       n.textContent=k+' of '+pairs.length+' shown';
       none.hidden=!!k||!pairs.length;
+      every.hidden=!picAllIn;
     }
     q.addEventListener('input',function(){picAllQ=q.value;apply();});
     q.addEventListener('keydown',function(e){e.stopPropagation();});
     sel.addEventListener('change',function(){picAllIn=sel.value;apply();});
-    bar.appendChild(q);bar.appendChild(sel);bar.appendChild(n);
+    bar.appendChild(q);bar.appendChild(sel);bar.appendChild(every);
+    bar.appendChild(n);
     col.appendChild(bar);
     col.appendChild(none);
     return apply;

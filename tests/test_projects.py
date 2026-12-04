@@ -68,9 +68,8 @@ def test_the_tree_is_folders_first_then_files_by_name():
                 "Intro',shut:{'images/old':1}})));")
     seen = [(r["k"], r.get("name"), r["depth"]) for r in rows]
     assert seen == [
-        # the generated list of every picture heads it, and the button to the
-        # References tab
-        ("gen", "All images", 0), ("gen", "All references", 0),
+        # only files: All images and All references are buttons under the
+        # tree, not rows of it
         ("dir", "chapters", 0), ("deck", "Methods", 1),
         ("dir", "empty", 0),            # an empty folder is kept
         ("dir", "images", 0),
@@ -89,8 +88,7 @@ def test_the_tree_is_folders_first_then_files_by_name():
     rows = _run(_TREE_FNS, "console.log(JSON.stringify(projTreeModel("
                 + json.dumps(_PROJ) + ",{q:'ice'})));")
     assert [(r["k"], r.get("name")) for r in rows] == [
-        ("gen", "All images"), ("gen", "All references"), ("dir", "images"),
-        ("dir", "old"),
+        ("dir", "images"), ("dir", "old"),
         ("file", "ice.JPG")]
 
 

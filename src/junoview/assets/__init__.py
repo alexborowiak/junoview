@@ -134,6 +134,7 @@ DECK_PARTS = (
     "48f-motion-path-edit",
     "49-media",
     "50-review-and-overview",
+    "50b-all-text",
     "51-talk-tools",
     "51b-handout-blanks",
     "51c-lecture-ink",

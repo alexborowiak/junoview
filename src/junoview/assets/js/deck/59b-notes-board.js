@@ -409,7 +409,7 @@
     '#fmt-txcol-btn','#fmt-txquick','#fmt-highlightwrap','#fmt-hlquick',
     '#fmt-bulletswrap','#fmt-numberswrap',
     '#fmt-bullets','#fmt-numbers','#fmt-indent','#fmt-outdent',
-    '#tx-run-align','#fmt-al-btn','#fmt-al-left','#fmt-al-center',
+    '#tx-run-align','#fmt-al-left','#fmt-al-center',
     '#fmt-al-right','#fmt-al-justify'];
   function jnTxFmt(){
     /* (and while a press on the ribbon -- the face's list, the size -- has
@@ -449,16 +449,6 @@
       ||'left'):'left';
     ['left','center','right','justify'].forEach(function(k){
       press('#fmt-al-'+k,al===k);});
-    var alb=$('#fmt-al-btn');
-    if(alb){
-      var w={left:['alignleft','Left'],center:['aligncentre','Centre'],
-        right:['alignright','Right'],justify:['alignjustify','Justify']}[al];
-      var i=alb.querySelector('i[data-ic],svg.bic');
-      if(i&&i.getAttribute&&i.getAttribute('data-ic')!==w[0]&&typeof bic==='function'){
-        var t=document.createElement('span');t.innerHTML=bic(w[0]);
-        if(t.firstChild) alb.replaceChild(t.firstChild,i);
-      }
-    }
     return true;
   }
   /* the ribbon says what the note's words are, or that none are typed in */
@@ -495,10 +485,13 @@
      What you type is kept as you pause, and is one undo step when the note
      is closed; a new note with nothing in it is never made, and a note
      emptied is taken away. With no `page` (a project with no notes page
-     yet), `makePage` makes one as the first note is kept. */
+     yet), `makePage` makes one as the first note is kept. `add` ('line',
+     'dot' or 'end') opens the words with the caret on a new line, a new dot
+     point or the end of the last line (a quick note, 59g). */
   function jnEditor(o){
     var note=deep(o.note),page=o.page,wrote=!o.fresh,timer=null,done=false,
       changed=false,tickShut=false,ro=!!page&&jnRo(page);
+    var addWait=ro?'':o.add||'',tailEl=null;
     var root=jnEl('div','jn-ed'+(ro?' is-ro':'')
       +(o.layout==='page'?' jn-ed-pg':''));   /* a note as a page */
     jnPaint(root,note.color);
@@ -553,7 +546,15 @@
       if(al.length) note.aliases=al; else delete note.aliases;
       if(!note.items&&bodyEl){
         /* embeds and formulas as the note keeps them, 59f2 */
-        var r=jnReadBody(typeof jnBodyOut==='function'?jnBodyOut(bodyEl):bodyEl);
+        var src=typeof jnBodyOut==='function'?jnBodyOut(bodyEl):bodyEl;
+        /* the line opened for a quick note's words is not kept while
+           nothing is in it */
+        if(tailEl&&tailEl.parentNode===bodyEl&&!tailEl.nextElementSibling
+           &&paraEmpty(tailEl)){
+          if(src===bodyEl) src=bodyEl.cloneNode(true);
+          src.removeChild(src.lastElementChild);
+        }
+        var r=jnReadBody(src);
         note.text=r.text;
         if(r.html) note.html=r.html; else delete note.html;
       }
@@ -1129,8 +1130,36 @@
           if(!bodyEl.isContentEditable&&bodyEl._beginEdit) bodyEl._beginEdit();
           bodyEl.focus();
           var s=getSelection();s.selectAllChildren(bodyEl);s.collapseToEnd();
+          if(addWait) addHere(s);
         }catch(e){}
       }
+    }
+    /* o.add, once, as the words are first gone to: a new line or dot point
+       after the last paragraph, or the end of that paragraph, with the
+       caret there. Words added to the end of a line are a space from it. */
+    function addHere(s){
+      var add=addWait;addWait='';
+      if(add!=='end'&&(add==='dot'||paraEls(bodyEl).length)){
+        parasDraw(bodyEl,[paraNew(add==='dot'?{list:'bullet'}:{},'')]);
+        tailEl=bodyEl.lastElementChild;
+        blank();
+      }
+      var ps=paraEls(bodyEl),p=ps[ps.length-1];
+      if(!p) return;
+      var r=document.createRange();
+      if(paraEmpty(p)) r.setStart(p,0); else {r.selectNodeContents(p);r.collapse(false);}
+      s.removeAllRanges();s.addRange(r);
+      if(add!=='end'||paraEmpty(p)) return;
+      var at=[r.startContainer,r.startOffset];
+      bodyEl.addEventListener('beforeinput',function sp(e){
+        bodyEl.removeEventListener('beforeinput',sp);
+        var q=s.rangeCount?s.getRangeAt(0):null;
+        if(e.inputType!=='insertText'||!e.data||/^\s/.test(e.data)||!q
+           ||!q.collapsed||q.startContainer!==at[0]||q.startOffset!==at[1]
+           ||/\s$/.test(p.textContent)) return;
+        e.preventDefault();
+        document.execCommand('insertText',false,' '+e.data);
+      });
     }
     function close(){
       if(done) return;

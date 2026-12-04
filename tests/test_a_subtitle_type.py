@@ -19,7 +19,7 @@ import re
 def test_the_eighth_built_in_sits_under_title(out):
     assert ("  var BUILTIN_STYLE_IDS=[\n"
             "    'title','subtitle','h1','h2','h3','body','small','caption'];") in out
-    assert "    subtitle:{label:'Subtitle',  size:3.4}," in out
+    assert "    subtitle:{label:'Subtitle',  size:3.4, align:'center'}," in out
     # not a heading: "apply to all headings" leaves it alone
     assert "var HEADING_STYLES=['title','h1','h2','h3'];" in out
 

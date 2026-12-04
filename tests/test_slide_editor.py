@@ -2952,8 +2952,9 @@ def test_a_new_slide_is_empty_and_the_frame_asks_what_goes_in_it(out):
     for src in ("bic('cellcard')", "bic('image')", "bic('paste')",
                 "bic('link')"):
         assert src in out
-    # read once and cleared, at both funnels a picture can arrive by
-    assert out.count("var into=takeObjInto();") == 2
+    # read once and cleared, at the funnels a picture can arrive by
+    # (placeImage, pasteImageFile, and a project's paste)
+    assert out.count("var into=takeObjInto();") == 3
 
 
 # ---------------------------------------------------------------------------

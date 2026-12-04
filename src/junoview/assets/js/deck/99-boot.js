@@ -218,6 +218,7 @@
   lbInlineBoot();             /* its pictures in line */
   lbCiteBoot();               /* its citations and references */
   picBoot();                  /* Insert > Image's pop-up and From files */
+  allTextBoot();              /* the Text tab's All text and All images */
   citeUiBoot();               /* References > Add source, Insert citation, Import .bib */
   rpBoot();                   /* the References pane, New .bib file and Export .bib */
   refBoot();                  /* \ref and Insert reference */

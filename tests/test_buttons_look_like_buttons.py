@@ -43,12 +43,9 @@ def test_a_run_is_one_box_with_its_caption_inside(out):
     html = assets.deck_html()
     # (tx-run-by is not in the Object tab; anim-start and anim-by are
     # Effect-style tile strips, since they are a pick-one-of-three, which is
-    # what a tile is for; hm-lay-tidy is a tile strip for the same reason;
-    # the four alignments are one button, to make room for the type's Save
-    # and Apply to all)
-    for cid in ("tx-run-style",):
+    # what a tile is for; hm-lay-tidy is a tile strip for the same reason)
+    for cid in ("tx-run-style", "tx-run-align"):
         assert re.search(rf'class="rbn-cell rbn-seg[^"]*" id="{cid}"', html), cid
-    assert 'class="sh-drop opt-drop" id="tx-run-align"' in html
     assert ".lay-tidy{display:grid;grid-template-columns:repeat(3,1fr);" not in out
     assert (".edit-tools .rbn-row>.rbn-cell.rbn-seg{gap:0;background:var(--rbn-btn);"
             in out)

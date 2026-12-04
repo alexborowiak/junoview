@@ -150,10 +150,12 @@ def test_rotate_says_flip_as_the_toasts_do_and_turns_a_line():
 
 def test_justify_is_a_button_a_key_and_survives_a_pptx():
     html = assets.deck_html()
-    # the four are one button, its menu holding the buttons
-    run = html.split('id="tx-run-align"')[1].split("</div>")[0]
-    assert run.index('id="fmt-al-right"') < run.index('id="fmt-al-justify"')
-    assert '<i data-ic="alignjustify"></i> Justify' in run
+    # left, centre and right on the row; Justify in the Paragraph panel
+    run = html.split('id="tx-run-align"')[1].split("</span>")[0]
+    assert run.index('id="fmt-al-left"') < run.index('id="fmt-al-right"')
+    assert 'id="fmt-al-justify"' not in run
+    para = html.split('id="fmt-para-al"')[1].split("</div>")[0]
+    assert '<i data-ic="alignjustify"></i> Justify' in para
     fmt = assets.load("js/deck/30-format-bar.js")
     assert "['justify','Justify']];" in fmt
     keys = assets.load("js/deck/55-sections-and-strip.js")

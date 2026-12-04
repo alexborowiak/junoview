@@ -14,8 +14,10 @@ def test_the_paste_door_asks_the_flip_book_first(out):
             "?flipSelIdx():null;") in out
     assert "    if(bi===null) return false;" in out
     assert "    if(pasteIntoFlip(pic)) return true;" in out
-    # ...and only then does the loose-image path run
+    # ...and only then does the loose-image path run, aimed at an empty
+    # picture spot when one is selected
     assert ("    if(pasteIntoFlip(pic)) return true;\n"
+            "    aimAtFrame();\n"
             "    if(pic.file) return pasteImageFile(pic.file,said);") in out
 
 

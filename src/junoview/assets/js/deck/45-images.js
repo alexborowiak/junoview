@@ -845,6 +845,20 @@
      All three routes that insert a picture (the file picker, the <input>
      fallback and paste) go through here, so the original is kept aside
      in one place. */
+  /* A waiting frame takes picture `src` (`ar` its height over its width):
+     a slot for a picture keeps the picture's shape inside it (a
+     background fills it); a plain frame is filled as it is. */
+  function frameTake(into,src,ar,s){
+    var want=into.want;delete into.want;
+    var slotRect=want?{k:'cell',want:want,x:into.x,y:into.y,w:into.w,
+      h:into.h}:null;
+    into.k='image';into.src=src;delete into.ref;
+    if(slotRect&&ar>0){
+      var pgi=pageOf(s);
+      into.h=into.w*(pgi.mm[0]/pgi.mm[1])*ar;
+      slotFit(into,slotRect,s);
+    }
+  }
   function placeImage(src,ar,link,full){
     var s=pres.slides[cur]; if(!s) return;
     var l=stage.querySelector('.annot-layer');
@@ -855,17 +869,7 @@
        cleared by takeObjInto either way. */
     var into=takeObjInto();
     if(into){
-      /* a slot for a picture keeps the picture's shape inside it (a
-         background fills it); a plain frame is filled as it is */
-      var want=into.want;delete into.want;
-      var slotRect=want?{k:'cell',want:want,x:into.x,y:into.y,w:into.w,
-        h:into.h}:null;
-      into.k='image';into.src=src;delete into.ref;
-      if(slotRect&&ar>0){
-        var pgi=pageOf(s);
-        into.h=into.w*(pgi.mm[0]/pgi.mm[1])*ar;
-        slotFit(into,slotRect,s);
-      }
+      frameTake(into,src,ar,s);
       if(link&&link.key){into.fkey=link.key;into.fname=link.name||'';}
       /* a picture from the project's files remembers which */
       if(link&&link.pf){into.pf=link.pf;delete into.fkey;delete into.okey;}
@@ -1379,6 +1383,16 @@
     var s=pres.slides[cur];
     var a=s&&(s.annots||[])[i];
     return (a&&a.k==='cell'&&!a.ref)?a:null;
+  }
+  /* Aim the next picture at an empty frame: frame `a` again after a wait
+     (a project file being written; found by itself, as its index may have
+     moved), or else the selected frame, so a picture pasted while an empty
+     frame is selected fills it, as a pasted figure does. */
+  function aimAtFrame(a){
+    var s=pres.slides[cur],an=(s&&s.annots)||[];
+    var i=a?an.indexOf(a):(objInto<0&&typeof selAnnot==='number'?selAnnot:-1);
+    var f=an[i];
+    if(f&&f.k==='cell'&&!f.ref) objInto=i;
   }
   function openObjSrc(btn,idx){
     var m=$('#obj-src-menu');

@@ -1,8 +1,9 @@
-"""A click on an object opens the Object tab.
+"""A click on an object opens the Object tab, and on text the Style tab.
 
-Whatever was clicked (a line, a shape, words or a table), a click opens
-Object (code has its own tab). When Style is already the active tab,
-another click stays on Style.
+A line, a shape or a table opens Object (code has its own tab). A text box,
+or a slide's title or subtitle, opens Style, which is called Text while
+one is selected. When Style is already the active tab, another click stays
+on Style.
 """
 
 from __future__ import annotations
@@ -16,6 +17,12 @@ def test_a_click_opens_object(out):
     html = assets.deck_html()
     assert html.index('id="rbn-tab-object"') < html.index('id="rbn-tab-style"')
     assert "    'present','code','object','style'];" in out
+    # text opens Style, named Text (Text box beside
+    # the Text tab) while text is selected
+    assert ("    if(txSel&&selT==='object'&&TABS.indexOf('style')>=0) "
+            "selT='style';") in out
+    assert ("stName=kind!=='text'?'Style':(txTab&&!txTab.hidden?"
+            "'Text box':'Text');") in out
     # on Style, Style stays
     assert ("    var ctxNow=(activeTab()==='style'||activeTab()==='object');"
             in out)

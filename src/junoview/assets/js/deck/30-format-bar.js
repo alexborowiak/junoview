@@ -2191,6 +2191,8 @@
       if(!h) return;
       h.innerHTML='';optSection(h,isTx);
     });
+    /* Justify, the alignment the row has no room for */
+    optSection($('#fmt-para-al'),isTx);
     /* The line's level first, the box's indent second, each saying which
        it is. PowerPoint's Paragraph window indents the paragraphs you are
        in, whereas the box indent moves the whole box. The level row is
@@ -5788,7 +5790,7 @@
     flipAddFiles(a,list,function(n){
       toast(n+' picture'+(n===1?'':'s')+' dropped into the flip book');});
   }
-  window.SemApp.deckDropImage=function(file){
+  window.SemApp.deckDropImage=function(file,e){
     if(deckEl.hidden||mode!=='edit') return false;
     /* on a notes page it is a note */
     if(isNotesPage()) return !!(jnPageB&&jnPageB.addFiles([file]));
@@ -5806,6 +5808,10 @@
       clearTimeout(flipDropTimer);flipDropTimer=setTimeout(flipDropFlush,0);
       return true;
     }
+    /* dropped on an empty frame, the first picture fills it */
+    var hit=e&&document.elementFromPoint(e.clientX,e.clientY),
+      it=hit&&hit.closest&&hit.closest('.an-item[data-idx]');
+    if(it&&stage.contains(it)) aimAtFrame((s.annots||[])[+it.dataset.idx]);
     return pasteImageFile(file);
   };
   /* words dropped on a slide, not on a box that takes them, become a text
@@ -5896,7 +5902,8 @@
            picture at a forgotten frame. */
         var into=takeObjInto();
         if(into){
-          into.k='image';into.src=payload;delete into.ref;
+          frameTake(into,payload,img.naturalHeight/img.naturalWidth,s);
+          if(fname) into.fname=fname;
           if(payload!==fr.result) keepOriginal(into,fr.result);
           markDirty();setTool('select');
           var li=stage.querySelector('.annot-layer');
@@ -6165,6 +6172,7 @@
   function pasteClipboardImage(pic,said){
     if(!pic) return false;
     if(pasteIntoFlip(pic)) return true;
+    aimAtFrame();
     if(pic.file) return pasteImageFile(pic.file,said);
     if(/^data:/i.test(pic.src)){
       fetch(pic.src).then(function(r){return r.blob();})
@@ -6353,8 +6361,10 @@
     if(deckEl.hidden||mode==='view') return;
     var tag=(e.target.tagName||'').toLowerCase();
     if(tag==='input'||tag==='textarea') return;
-    /* nothing is pasted onto a slide the Style system is covering */
-    if(document.getElementById('deck-design')) return;
+    /* nothing is pasted onto a slide the Style system or All text is
+       covering (words pasted into All text's boxes are that box's) */
+    if(document.getElementById('deck-design')
+       ||document.getElementById('deck-alltext')) return;
     var pic=clipboardImage(e);
     var cc=cellClipOf(e.clipboardData);   /* before any picture */
     if(e.target.isContentEditable){

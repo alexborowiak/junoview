@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Quick note opens the note
+
+- With a note chosen under the caret beside Quick note, Quick note opens
+  that note with the cursor on a new line, on a new dot point or at the
+  end of the last line, as chosen. A new line or dot point left empty is
+  not kept.
+
+### Text boxes, pictures, All images and All text
+
+- Selecting a text box opens the tab of its font and paragraphs, called
+  Text box beside the Text tab (Style for other objects).
+- A title slide's title and subtitle are centred.
+- Left, Centre and Right are buttons on the row; Justify is in Paragraph.
+- An empty text box is one line of its text tall.
+- Outdent and Indent are the same size.
+- A picture pasted or dropped onto an empty picture spot fills it.
+- All images lists only the pictures the files use, the pages of flip
+  books among them. All images and All references are two buttons under
+  a project's files, not rows among them.
+- All images, on the Text tab, opens the project's All images showing
+  this presentation's pictures; Every file shows the whole project's.
+- All text, on the Text tab, lists every text box of the presentation in
+  one table: its words in a large box to read and edit, its type, size,
+  colour, font and place, with a filter by type.
+
 ### Match, resizing, bold and quick notes
 
 - Match works either way round: pick the object to copy and press Match,

@@ -2871,12 +2871,15 @@
      An override still wins: colour a styled heading red and it stays red,
      because a.color is read after the style is applied. A style sets, it
      does not lock. */
+  /* a title and its subtitle are centred, as every layout and poster that
+     stamps them already has them, so a Title box put down from the Text
+     tab is centred too */
   var STYLE_DEFAULTS={
-    title:  {label:'Title',      size:7.2, b:1},
+    title:  {label:'Title',      size:7.2, b:1, align:'center'},
     /* the eighth. The four headings are bold and body/small are body copy;
        a subtitle (the line under a title, an author-and-affiliation line)
        is neither. */
-    subtitle:{label:'Subtitle',  size:3.4},
+    subtitle:{label:'Subtitle',  size:3.4, align:'center'},
     h1:     {label:'Heading 1',  size:5.0, b:1},
     h2:     {label:'Heading 2',  size:3.8, b:1},
     h3:     {label:'Heading 3',  size:3.0, b:1},

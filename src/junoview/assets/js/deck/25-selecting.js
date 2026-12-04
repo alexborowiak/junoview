@@ -110,10 +110,10 @@
        does not flag them on every first selection */
     +'#fmt-eqedit #fmt-eqnum #fmt-mdedit '
     +'#fmt-stylewrap-tx #fmt-style-tx #fmt-style-menu-tx '
-    /* the type's Save and Apply to all (a split), and the one button the
-       four alignments sit behind */
+    /* the type's Save and Apply to all (a split), and the run of the four
+       alignments */
     +'#fmt-stylesave #fmt-styleallwrap #fmt-styleall #fmt-styleall-caret '
-    +'#fmt-styleall-menu #tx-run-align #fmt-al-btn #fmt-al-menu '
+    +'#fmt-styleall-menu #tx-run-align '
     +'#fmt-tbl-rowplus #fmt-tbl-rowminus #fmt-tbl-colplus '
     +'#fmt-tbl-colminus #fmt-tbl-head #fmt-tbl-grid '
     +'#fmt-tbl-merge #fmt-tbl-splitwrap #fmt-tbl-split #fmt-tbl-fillwrap '
@@ -301,13 +301,26 @@
        would otherwise send you to a tab that does not exist */
     var kind=(selAnnot==='t'||selAnnot==='s')?'text':a.k;
     var selT=(typeof ribbonSelTab==='function')?ribbonSelTab():'home';
-    /* Object, whatever was clicked. Words, tables, lines and shapes once
-       opened Style. Clicking a line must not take you off the line's tab;
-       that is handled below: standing on Style, you stay on Style. */
-    /* ...but a slide's own title or subtitle: Object has only Link for
-       those two, and everything else about them is Style's */
-    if((selAnnot==='t'||selAnnot==='s')&&selT==='object'
-       &&TABS.indexOf('style')>=0) selT='style';
+    /* Object, whatever was clicked, but text. Clicking a line must not take
+       you off the line's tab; that is handled below: standing on Style, you
+       stay on Style. */
+    /* A text box, and a slide's own title or subtitle, open Style, the tab
+       of their font and paragraphs, which is called Text while one is
+       selected (a logbook's running text holds the tab where it is, below).
+       Where the Text tab of text to add is on the strip too, it is Text
+       box: no two tabs share a name. */
+    var txSel=kind==='text'&&!(typeof isLogbook==='function'&&isLogbook()
+      &&selAnnot!=='t'&&selAnnot!=='s');
+    if(txSel&&selT==='object'&&TABS.indexOf('style')>=0) selT='style';
+    var stTab=$('#rbn-tab-style'),txTab=$('#rbn-tab-text');
+    var stName=kind!=='text'?'Style':(txTab&&!txTab.hidden?'Text box':'Text');
+    if(stTab&&stTab.textContent!==stName){
+      if(!stTab.dataset.tip) stTab.dataset.tip=stTab.title;
+      stTab.textContent=stName;
+      stTab.title=stName!=='Style'?'How the selected text looks: font, '
+        +'paragraphs, text styles, and the box’s line, opacity and shadow'
+        :stTab.dataset.tip;
+    }
     /* a code box goes to its own tab, where a layout has one */
     if(kind==='code'&&TABS.indexOf('code')>=0) selT='code';
     var selSig=cur+'|'+String(selAnnot)+'|'
@@ -530,25 +543,10 @@
     show('#fmt-al-left',isText&&isNum,alg==='left');
     show('#fmt-al-center',isText&&isNum,alg==='center');
     show('#fmt-al-right',isText&&isNum,alg==='right');
-    /* and Justify, PowerPoint's fourth */
+    /* and Justify, PowerPoint's fourth, in the Paragraph window */
     show('#fmt-al-justify',isText&&isNum,alg==='justify');
-    /* the button the four sit behind wears the one that is on; its wrapper
-       is governed too, or an empty tab keeps it on the strip */
+    /* their run is governed too, or an empty tab keeps it on the strip */
     show('#tx-run-align',isText&&isNum);
-    show('#fmt-al-btn',isText&&isNum);
-    var alb=$('#fmt-al-btn');
-    if(alb&&isText&&isNum){
-      var alw={left:['alignleft','Left'],center:['aligncentre','Centre'],
-        right:['alignright','Right'],justify:['alignjustify','Justify']}[alg]
-        ||['alignleft','Left'];
-      if(alb.dataset.al!==alg){
-        alb.dataset.al=alg;
-        alb.innerHTML=bic(alw[0])+'<span class="fmt-lbl"><span '
-          +'class="fmt-alword">'+alw[1]+'</span> \u25be</span>';
-      }
-      alb.title='Aligned '+alw[1].toLowerCase()+'. Align the paragraphs: '
-        +'left, centre, right or justify (Ctrl+L, E, R, J)';
-    }
     /* the Code tab's two controls that depend on more than the kind, and
        the values its controls show (53b-code-box.js) */
     show('#cb-run',isNum&&kind==='code'&&cbRunnable(a));

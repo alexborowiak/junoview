@@ -71,7 +71,7 @@
     '.rbn-type','.rbn-static>.rbn-sources','.rbn-show',
     /* Text: text boxes of named types, Markdown, HTML, code text, deck
        text styles (Insert has Text box, Equation, Link and Table) */
-    '.rbn-write','.rbn-decktype',
+    '.rbn-write','.rbn-decktype','.rbn-contents',
     /* Insert: what a presentation shows, not a document */
     '#et-web','#et-flip','#et-runcode',
     /* Design: the slides' layouts and a talk's furniture (a logbook has

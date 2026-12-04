@@ -472,7 +472,8 @@
      one used, or one made as the first word is kept, in the project when
      there is one) and nothing else changed. Keep in chooses another notes
      page. Esc, Close or a press outside keeps what was written. The caret
-     beside Quick note chooses where it goes (jnQuickMenu). */
+     beside Quick note chooses where it goes (jnQuickMenu): a note chosen
+     there is opened in the same box instead of a new one. */
   var jnQuickNow=null;
   /* where a quick note goes: [the pages to choose from, the first of them
      the one it goes to] and, when there is none yet, how one is made */
@@ -509,8 +510,9 @@
   /* ---- Where a quick note goes, chosen ----
      The caret beside Quick note chooses the notes page it is kept in, then
      a new note or one already there, by its name, and for one already there
-     how the words go in: as a new line, as a dot point, or on to the end of
-     its last line. Kept in this browser. A note since gone, binned or made
+     where the caret waits as it opens: on a new line, on a new dot point,
+     or at the end of its last line (jnEditor's `add`). Kept in this
+     browser. A note since gone, binned or made
      a checklist is a new note again, and a page gone or read only is no
      choice at all. */
   var JN_QUICK_HOW=[['line','As a new line'],['dot','As a dot point'],
@@ -530,28 +532,6 @@
   function jnQuickNotes(page){
     return jnNotesOf(page).filter(function(n){return !n.bin&&!n.items;})
       .slice().sort(function(a,b){return (b.at||0)-(a.at||0);});
-  }
-  /* words added to a note already there, as the choice says; each line
-     typed is a line, or a dot point, of its own */
-  function jnQuickAppend(page,id,words,how){
-    var g=jnFind(id,page);
-    if(!g||g.page!==page) return false;
-    var lines=String(words||'').split(/\r?\n/).map(function(l){
-      return l.trim();}).filter(Boolean);
-    if(!lines.length) return false;
-    var ps=parasFrom({k:'text'},g.note.text||'',g.note.html||'').map(
-      function(p){var c={};Object.keys(p).forEach(function(k){c[k]=p[k];});
-        return c;});
-    /* (an empty note is one empty paragraph) */
-    if(ps.length===1&&!paraPlain(ps[0].h).trim()) ps=[];
-    if(how==='end'&&ps.length){
-      var last=ps[ps.length-1],had=paraPlain(last.h).trim();
-      last.h=(had?last.h.replace(/(<br>)+$/,'')+' ':'')+esc(lines.shift());
-    }
-    lines.forEach(function(l){
-      ps.push(paraNew(how==='dot'?{list:'bullet'}:{},esc(l)));});
-    return jnDo(page,[{k:'set',ids:[id],f:{text:parasText(ps),
-      html:parasPlain(ps,{k:'text'})?'':parasHtml(ps),at:Date.now()}}]);
   }
   /* the caret's menu */
   function jnQuickMenu(btn){
@@ -622,76 +602,19 @@
     if(!to) return 'Where a quick note goes: a notes page, a new note or one '
       +'already written, and how the words are added';
     var g=to.id?jnFind(to.id,to.page):null;
-    return 'Quick notes go '+(g?'on to “'+jnName(g.note)+'”, '
-      +JN_QUICK_HOW.filter(function(h){return h[0]===to.how;})[0][1]
-        .toLowerCase():'into a new note')
-      +', in “'+jnPageName(to.page)+'”. Press to change it';
-  }
-  /* a quick note on to a note already written: a box for the words, and
-     they go in as the note is left (Esc, Done or a press outside) */
-  function jnQuickAdd(to){
-    var g=jnFind(to.id,to.page);
-    if(!g) return null;
-    var sh=jnEl('div','jn-modal jn-quick');
-    sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
-    sh.setAttribute('aria-label','Quick note');
-    var box=jnEl('div','jn-quick-box');
-    var hd=jnEl('div','jn-quick-hd');
-    hd.appendChild(jnEl('h3','jn-quick-h','Quick note'));
-    hd.appendChild(jnEl('span','jn-spring'));
-    hd.appendChild(jnEl('span','jn-quick-to','Adding to “'+jnName(g.note)
-      +'” in “'+jnPageName(to.page)+'”, '+JN_QUICK_HOW.filter(function(h){
-        return h[0]===to.how;})[0][1].toLowerCase()));
-    box.appendChild(hd);
-    var ta=jnEl('textarea','jn-quick-add');
-    ta.setAttribute('aria-label','The words to add');
-    ta.placeholder=to.how==='dot'?'Each line a dot point':'The words to add';
-    ta.rows=4;
-    box.appendChild(ta);
-    var acts=jnEl('div','jn-quick-acts');
-    var done=jnBtn(bic('tick'),'Done','Add the words and close (Esc)',
-      function(){close();});
-    acts.appendChild(jnEl('span','jn-spring'));acts.appendChild(done);
-    box.appendChild(acts);
-    sh.appendChild(box);
-    var back=document.activeElement,shut=false;
-    function close(){
-      if(shut) return;
-      shut=true;
-      sh.remove();
-      if(jnQuickNow===me) jnQuickNow=null;
-      document.removeEventListener('mousedown',pressed,true);
-      if(jnQuickAppend(to.page,to.id,ta.value,to.how)){
-        jnQuickLastSet(to.page);
-        var gg=jnFind(to.id,to.page);
-        toastActs('Added to “'+jnName(gg?gg.note:g.note)+'”',[['Open the note',
-          function(){jnPageOpen(to.page,to.id);}]],6000);
-      }
-      if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
-    }
-    function pressed(e){
-      if(!box.contains(e.target)&&!(e.target.closest
-         &&e.target.closest('.sh-menu,#ask-dlg,#deck-toast')))
-        close();
-    }
-    document.addEventListener('mousedown',pressed,true);
-    sh.addEventListener('click',function(e){e.stopPropagation();});
-    sh.addEventListener('keydown',function(e){
-      e.stopPropagation();
-      if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();close();}
-    });
-    (deckEl&&!deckEl.hidden?deckEl:document.body).appendChild(sh);
-    var me={close:close,commit:function(){},el:sh,
-      focus:function(){try{ta.focus();}catch(e){}}};
-    jnQuickNow=me;
-    me.focus();
-    return me;
+    return (g?'Quick note opens “'+jnName(g.note)+'” in “'
+      +jnPageName(to.page)+'”, to add '+JN_QUICK_HOW.filter(function(h){
+        return h[0]===to.how;})[0][1].toLowerCase()
+      :'Quick notes go into a new note in “'+jnPageName(to.page)+'”')
+      +'. Press to change it';
   }
   function jnQuick(){
     if(jnQuickNow){jnQuickNow.focus();return;}
-    var to0=jnQuickTo();
-    if(to0&&to0.id&&jnQuickAdd(to0)) return jnQuickNow;
-    var Q=jnQuickPages(),page=Q.first;
+    /* a note chosen with the caret is opened, the caret where the words go;
+       otherwise a new note */
+    var to0=jnQuickTo(),g0=to0&&to0.id?jnFind(to0.id,to0.page):null;
+    var at0=g0?g0.note.at:0;
+    var Q=jnQuickPages(),page=g0?to0.page:Q.first;
     var sh=jnEl('div','jn-modal jn-quick');
     sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
     sh.setAttribute('aria-label','Quick note');
@@ -700,7 +623,7 @@
     hd.appendChild(jnEl('h3','jn-quick-h','Quick note'));
     hd.appendChild(jnEl('span','jn-spring'));
     var where=null;
-    if(Q.pages.length>1||!page){
+    if(!g0&&(Q.pages.length>1||!page)){
       var lab=jnEl('label','jn-take-page','Keep in');
       where=jnEl('select','rbn-sel');
       if(!page){
@@ -721,7 +644,8 @@
     } else hd.appendChild(jnEl('span','jn-quick-to','Kept in “'+jnPageName(page)+'”'));
     box.appendChild(hd);
     var back=document.activeElement;
-    var ed=jnEditor({page:page,note:{id:jnId(),title:'',text:'',made:Date.now(),
+    var ed=jnEditor(g0?{page:page,note:g0.note,add:to0.how,onDone:shut}
+      :{page:page,note:{id:jnId(),title:'',text:'',made:Date.now(),
       at:Date.now()},fresh:true,makePage:function(){
         var made=Q.make?Q.make():'';
         if(made&&where){
@@ -730,19 +654,25 @@
           where.value=made;
         }
         return made;
-      },onDone:function(n){
-        sh.remove();
-        if(jnQuickNow===me) jnQuickNow=null;
-        document.removeEventListener('mousedown',pressed,true);
-        jnBoardsDraw();
-        var to=(where&&where.value)||page;
-        if(n&&to){
-          jnQuickLastSet(to);
-          toastActs('Note kept in “'+jnPageName(to)+'”',[['Open notes page',
-            function(){jnOpenPage(to);}]],6000);
-        }
-        if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
-      }});
+      },onDone:shut});
+    function shut(n){
+      sh.remove();
+      if(jnQuickNow===me) jnQuickNow=null;
+      document.removeEventListener('mousedown',pressed,true);
+      jnBoardsDraw();
+      var to=(where&&where.value)||page;
+      var gg=g0?jnFind(g0.note.id,page):null;
+      if(gg&&gg.note.at!==at0){
+        jnQuickLastSet(page);
+        toastActs('Added to “'+jnName(gg.note)+'”',[['Open the note',
+          function(){jnPageOpen(page,gg.note.id);}]],6000);
+      } else if(!g0&&n&&to){
+        jnQuickLastSet(to);
+        toastActs('Note kept in “'+jnPageName(to)+'”',[['Open notes page',
+          function(){jnOpenPage(to);}]],6000);
+      }
+      if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
+    }
     ed.el.classList.add('jn-ed-quick');
     box.appendChild(ed.el);
     sh.appendChild(box);

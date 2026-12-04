@@ -135,8 +135,9 @@
      project's record; o.kindOf(deck) gives a member's kind, o.here(deck)
      whether it is in this browser, o.shut {path:1} the folded folders,
      o.open {key:1} the open tabs, o.cur the key on screen, o.q a
-     lower-case filter. Folders come first by name, then files by name;
-     the generated list of pictures heads the tree. */
+     lower-case filter. Folders come first by name, then files by name.
+     All images and All references are not files: they are the buttons
+     under the tree (#pjt-all). */
   function projTreeModel(b,o){
     o=o||{};
     var shut=o.shut||{},open=o.open||{},q=o.q||'';
@@ -169,10 +170,7 @@
       return Object.keys(dirs).some(function(d){
         return d&&projParent(d)===p&&(match({name:projBase(d)})||any(d));});
     }
-    var rows=[{k:'gen',key:'g:images',name:'All images',depth:0,
-      open:!!open['g:images'],cur:o.cur==='g:images'},
-      /* opens the References tab for this project */
-      {k:'gen',key:'g:refs',name:'All references',depth:0,open:false,cur:false}];
+    var rows=[];
     function walk(p,depth){
       var sub=Object.keys(dirs).filter(function(d){
         return d&&projParent(d)===p;}).sort(cmp);
@@ -846,6 +844,9 @@
     var door=$('#vw-files');
     if(door&&door.lastChild&&door.lastChild.nodeType===3)
       door.lastChild.nodeValue=bn?' Project files':' Presentations';
+    /* the Text tab's All images is the project's page */
+    var vai=$('#dsg-allimages');
+    if(vai&&vai.hidden!==!bn) vai.hidden=!bn;
     if(bn) pjtRender();
   }
 
@@ -879,7 +880,6 @@
   }
   function pjtIcon(it){
     if(it.k==='dir') return bic(it.shut?'folder':'open')||bic('folder');
-    if(it.k==='gen') return it.key==='g:refs'?bic('quote'):bic('image');
     if(it.k==='file') return it.kind==='image'?bic('image')
       :it.kind==='bib'?bic('quote'):kitIsFile(it)?bic('brandkit')
       :tplIsFile(it)?bic('template'):bic('text');
@@ -888,7 +888,6 @@
   /* what colours a row's icon (deck.css [data-kind]) */
   function pjtKind(it){
     if(it.k==='dir') return 'dir';
-    if(it.k==='gen') return it.key==='g:refs'?'bib':'image';
     if(it.k==='file') return it.kind==='image'?'image':it.kind==='bib'?'bib'
       :'file';
     return it.kind||'deck';
@@ -911,13 +910,6 @@
       chev.textContent=it.shut?'▸':'▾';
       b.setAttribute('aria-expanded',String(!it.shut));
     }
-    /* All images and All references open like a folder of what is in
-       them (pjtGenKids) */
-    if(it.k==='gen'){
-      var gopen=pjtGenIsOpen(projOn(),it.key);
-      chev.textContent=gopen?'▾':'▸';
-      b.setAttribute('aria-expanded',String(gopen));
-    }
     b.appendChild(chev);
     var ic=document.createElement('span');ic.className='rp-ic';
     ic.innerHTML=pjtIcon(it);
@@ -925,13 +917,7 @@
     var nm=document.createElement('span');nm.className='nm';
     nm.textContent=it.name||'(unnamed)';
     b.appendChild(nm);
-    if(it.k==='gen'&&it.key==='g:refs'){
-      b.title='The References pane: this project’s references, the global '
-        +'ones and this file’s own. Double-click to open';
-    } else if(it.k==='gen'){
-      b.title='Every picture in the project: its size, where it is used, '
-        +'its path, and Refresh. Double-click to open';
-    } else if(it.k==='deck'){
+    if(it.k==='deck'){
       if(it.ro){
         var r=document.createElement('span');r.className='pj-tag';
         r.textContent='read only';b.appendChild(r);}
@@ -969,24 +955,22 @@
     if(!pane||pane.hidden) return;
     var rows=pjtRows(bn);
     var sig=JSON.stringify([bn,rows,pjtSel,
-      typeof projSrcSig==='function'?projSrcSig():'',pjtGenSig(bn)]);
+      typeof projSrcSig==='function'?projSrcSig():'']);
     if(sig===pjtWas&&host.firstChild) return;
     pjtWas=sig;
     var ae=document.activeElement,had=(ae&&host.contains(ae)&&ae.dataset)
       ?ae.dataset.key:'';
     var top=host.scrollTop;
     host.innerHTML='';
-    rows.forEach(function(it){
-      host.appendChild(pjtRow(it));
-      if(it.k==='gen'&&!pjtQ&&pjtGenIsOpen(bn,it.key))
-        pjtGenKids(bn,it.key).forEach(function(r){host.appendChild(r);});
-    });
-    if(rows.length<2&&!pjtQ){
+    rows.forEach(function(it){host.appendChild(pjtRow(it));});
+    var ai=$('#pjt-all-images');
+    if(ai) ai.classList.toggle('is-cur',projCurKey()==='g:images');
+    if(!rows.length&&!pjtQ){
       var e=document.createElement('div');e.className='selpane-empty';
       e.textContent='Nothing in the project yet. New makes a file; Add files '
         +'brings pictures and .bib files in.';
       host.appendChild(e);
-    } else if(pjtQ&&rows.length<2){
+    } else if(pjtQ&&!rows.length){
       var e2=document.createElement('div');e2.className='selpane-empty';
       e2.textContent='No file is called anything like “'+pjtQ+'”.';
       host.appendChild(e2);
@@ -1016,19 +1000,12 @@
     var bn=projOn(),key=row&&row.dataset.key;
     if(!bn||!key) return;
     if(key.indexOf('p:')===0){pjtFold(row);return;}
-    /* All references and a .bib open in the References pane beside the
-       file on screen, with its Open as a tab; with no file on screen they
-       open as a page, as other files do. */
-    var side=!deckEl.classList.contains('pfp-open')&&!!stage.querySelector('.slide');
-    if(side&&(key==='g:refs'||(key.indexOf('f:')===0
-       &&projKindOf(projFile(bn,key.slice(2))||{})==='bib'))){
-      refPaneOpen(key==='g:refs'?{view:'all',in:''}:{view:'all',in:'p:'+key.slice(2)});
-      return;
-    }
-    /* the References tab belongs to Junoview, not to the project's tabs */
-    if(key==='g:refs'){
-      if(APP&&typeof APP.refsShow==='function')
-        APP.refsShow({view:'proj',proj:bn});
+    /* a .bib opens in the References pane beside the file on screen, with
+       its Open as a tab; with no file on screen it opens as a page, as
+       other files do */
+    if(pjtRefsSide()&&key.indexOf('f:')===0
+       &&projKindOf(projFile(bn,key.slice(2))||{})==='bib'){
+      refPaneOpen({view:'all',in:'p:'+key.slice(2)});
       return;
     }
     if(row.classList.contains('rp-dim')){
@@ -1038,77 +1015,16 @@
     }
     projTabShow(bn,key);
   }
-  /* ---- All images and All references, opened like folders ----
-     Each lists what it holds, one row each: a picture (a file of the
-     project, or one inside a presentation, by where it is used) and a
-     reference (its key and title). A press on one goes to it. Which are
-     open is this browser's, per project. */
-  var PJT_GEN_KEY=PFX+'pjt-gen-open';
-  function pjtGenAll(){
-    var o=null;
-    try{o=JSON.parse(lsGet(PJT_GEN_KEY)||'null');}catch(e){o=null;}
-    return (o&&typeof o==='object')?o:{};
+  /* is a slide on screen for the References pane to stand beside? */
+  function pjtRefsSide(){
+    return !deckEl.classList.contains('pfp-open')&&!!stage.querySelector('.slide');
   }
-  function pjtGenIsOpen(bn,key){
-    var o=pjtGenAll();return !!(o[bn]&&o[bn][key]);}
-  function pjtGenToggle(bn,key){
-    if(!bn) return;
-    var o=pjtGenAll(),p=o[bn]||(o[bn]={});
-    if(p[key]) delete p[key]; else p[key]=1;
-    if(!Object.keys(p).length) delete o[bn];
-    lsSet(PJT_GEN_KEY,JSON.stringify(o),true);
-    pjtRender();
-  }
-  /* what the open lists hold, for the tree's redraw check */
-  function pjtGenSig(bn){
-    var out=[];
-    if(pjtGenIsOpen(bn,'g:images')) out.push(projImageRows(bn).map(function(r){
-      return r.k==='file'?r.f.id:(r.uses[0]||{}).deck+':'+r.src.length;}));
-    if(pjtGenIsOpen(bn,'g:refs')) out.push(Object.keys(projBibEntries().all));
-    return out;
-  }
-  function pjtGenKids(bn,key){
-    var out=[];
-    function kid(kind,icon,name,title,go){
-      var r=document.createElement('div');
-      r.className='rp-row pjt-row pjt-genkid';
-      r.setAttribute('role','treeitem');r.tabIndex=-1;
-      r.dataset.key=key+'/'+out.length;r.dataset.kind=kind;
-      r.setAttribute('aria-level','2');
-      r.style.paddingLeft='22px';
-      r.appendChild(pfEl('span','rp-chev',''));
-      var ic=pfEl('span','rp-ic');ic.innerHTML=icon;r.appendChild(ic);
-      r.appendChild(pfEl('span','nm',name));
-      r.title=title;r._go=go;
-      out.push(r);
-    }
-    if(key==='g:images'){
-      projImageRows(bn).forEach(function(r){
-        if(r.k==='file'){
-          kid('image',bic('image'),projBase(r.f.path),r.f.path
-            +'. Press to open it',function(){projTabShow(bn,'f:'+r.f.id);});
-          return;
-        }
-        var u=r.uses[0]||{};
-        var where=binderShort(bn,{deck:u.deck})+' › slide '+((u.slide||0)+1);
-        kid('image',bic('image'),r.fname||where,'In '+where
-          +'. Press to go to it',function(){projGoTo(bn,u.deck,u.slide||0);});
-      });
-      if(!out.length) out.push(pfEl('div','pjt-genkid-none','No pictures yet'));
-    } else if(key==='g:refs'){
-      var all=projBibEntries().all;
-      Object.keys(all).sort().forEach(function(k){
-        var e=all[k]||{},t=String(e.title||'').replace(/[{}]/g,'');
-        kid('bib',bic('quote'),k+(t?' \u2014 '+t:''),(t||k)
-          +'. Press to show it in References',function(){
-            rpOpenKey=k;refPaneOpen({view:'all',in:''});});
-      });
-      if(!out.length) out.push(pfEl('div','pjt-genkid-none','No references yet'));
-    }
-    return out;
-  }
-  function pjtGenKidGo(row){
-    if(row&&typeof row._go==='function') row._go();
+  /* All references: the References pane beside the file on screen, or with
+     none, the References tab (Junoview's, not one of the project's tabs) */
+  function pjtRefsOpen(bn){
+    if(pjtRefsSide()) refPaneOpen({view:'all',in:''});
+    else if(APP&&typeof APP.refsShow==='function')
+      APP.refsShow({view:'proj',proj:bn});
   }
   function pjtFold(row,want){
     var bn=projOn(),path=row.dataset.path;
@@ -1543,15 +1459,6 @@
       menuHead(m,'All images');
       pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
       pjtWinRow(m,bn,key,'All images');
-    } else if(key==='g:refs'){
-      menuHead(m,'All references');
-      /* in the References pane beside the file, or on a tab */
-      if(!deckEl.classList.contains('pfp-open')&&stage.querySelector('.slide'))
-        pjtMenuRow(m,bic('quote'),'Open in the References pane',function(){
-          refPaneOpen({view:'all',in:''});});
-      pjtMenuRow(m,bic('window'),'Open as a tab',function(){
-        if(APP&&typeof APP.refsShow==='function')
-          APP.refsShow({view:'proj',proj:bn});});
     } else if(key.indexOf('p:')===0){
       var path=key.slice(2);
       menuHead(m,'the folder “'+projBase(path)+'”');
@@ -1766,8 +1673,6 @@
     if(!row) return '';
     var k=row.dataset.key||'';
     if(k.indexOf('p:')===0) return k.slice(2);
-    /* All images is the images folder (a picture dropped there) */
-    if(k==='g:images') return 'images';
     /* onto a file: into the folder it is in */
     var bn=projOn(),b=projRec(bn);
     if(k.indexOf('f:')===0){var f=projFile(bn,k.slice(2));return f?projParent(f.path):'';}
@@ -1780,7 +1685,7 @@
   function pjtDown(e){
     if(e.button!==0) return;
     var row=e.target.closest&&e.target.closest('.pjt-row');
-    if(!row||row.dataset.key==='g:images'||row.dataset.key==='g:refs') return;
+    if(!row) return;
     pjtDrag={row:row,x:e.clientX,y:e.clientY,on:false,to:null};
     document.addEventListener('pointermove',pjtMove,true);
     document.addEventListener('pointerup',pjtUp,true);
@@ -2147,13 +2052,16 @@
      A picture put on a slide from the project is an ordinary picture (its
      bytes in the deck, so the deck opens anywhere) with `pf`, the file it
      came from. All images uses `pf` to show where each file is used, and
-     Refresh uses it to put a replaced file's new bytes back. */
+     Refresh uses it to put a replaced file's new bytes back. A flip book's
+     pages that are pictures count as pictures. */
   function projEachImage(d,fn){
     (d&&d.slides||[]).forEach(function(s,si){
       (function walk(v){
         if(!v||typeof v!=='object') return;
         if(Array.isArray(v)){v.forEach(walk);return;}
         if(v.k==='image'&&typeof v.src==='string') fn(v,si);
+        if(v.k==='flip'&&Array.isArray(v.frames)) v.frames.forEach(function(f){
+          if(f&&typeof f.src==='string'&&/^data:image\//.test(f.src)) fn(f,si);});
         Object.keys(v).forEach(function(k){
           var x=v[k];
           if(x&&typeof x==='object') walk(x);
@@ -2237,7 +2145,8 @@
   }
   /* the picture onto the slide of the file under the page. `said`: what
      the toast says instead (a paste says what became of it) */
-  function projPlaceImage(bn,id,said){
+  /* `into`: the empty frame it fills, when one asked */
+  function projPlaceImage(bn,id,said,into){
     var f=projFile(bn,id);
     if(!f) return;
     projBlobGet(id).then(function(data){
@@ -2245,6 +2154,7 @@
       if(projPageKey) projPageClose(true);
       renderPresTabs();
       var ar=(f.w&&f.h)?f.h/f.w:0.75;
+      if(into) aimAtFrame(into);
       placeImage(data,ar,{pf:id,name:projBase(f.path)});
       toast(said||('Added “'+projBase(f.path)+'” — tied to '+f.path),
         said?6000:4000);
@@ -2579,9 +2489,10 @@
   function projPasteTakes(file,said){
     if(!file||!/^image\//i.test(file.type||'')) return false;
     if(typeof fszProjPics==='function'&&!fszProjPics()) return false;
-    if(objInto>=0) return false;        /* a frame asked: the frame's */
     var bn=projPicProject();
     if(!bn||deckEl.hidden||mode!=='edit') return false;
+    /* an empty frame that asked for it is filled once the file is made */
+    var into=takeObjInto();
     var nm=pasteNameOf(file)||projPasteName(file),f2=file;
     if(nm!==file.name){
       try{f2=new File([file],nm,{type:file.type,
@@ -2595,7 +2506,7 @@
       if(!pres||pres.name!==deck||deckEl.hidden) return;
       var f=projFile(bn,k.slice(2));
       projPlaceImage(bn,k.slice(2),f?('Pasted as '+f.path+', a picture of '
-        +'the project'):'');
+        +'the project'):'',into);
       if(said) said();
     });
     return true;
@@ -2603,13 +2514,16 @@
 
   /* ---- All images: every picture in the project ----
      A generated page: a table with the image, its size, where it is used,
-     its file path and a refresh button. There are two kinds of row: each
-     picture file of the project, with every slide using it; and each
-     picture that is only inside a presentation (pasted, or added from
-     this computer), the same picture used twice listed once. Refresh: a
-     file's uses take the file as it is now; a picture added from a file on
-     this computer is read from that file again. */
-  function projImageRows(bn){
+     its file path and a refresh button. It is every picture the project's
+     files show, not its images folder, so there are two kinds of row: each
+     picture file of the project that a slide uses, with every slide using
+     it; and each picture that is only inside a presentation (pasted, or
+     added from this computer), the same picture used twice listed once.
+     `withUnused` adds the picture files no slide uses (the Image pop-up's
+     own list, to place one). Refresh: a file's uses take the file as it is
+     now; a picture added from a file on this computer is read from that
+     file again. */
+  function projImageRows(bn,withUnused){
     var b=projRec(bn),rows=[],bySrc={};
     var have=Object.create(null),uses=Object.create(null);
     if(!b) return rows;
@@ -2638,7 +2552,7 @@
         if(a.fname&&!r.fname) r.fname=a.fname;
       });
     });
-    return rows;
+    return withUnused?rows:rows.filter(function(r){return r.uses.length;});
   }
   function projImagesPage(col,bn){
     var rows=projImageRows(bn);
@@ -2666,21 +2580,11 @@
       +'needed (pictures that need permission are named), and every picture '
       +'tied to a file takes the file’s current contents',
       function(){projRefreshAll(bn);}));
-    /* "Upload into [folder]": the folder is shown and can be changed here */
-    var dsel=projDirSelect(bn,'images');dsel.id='pfp-images-dir';
-    var up=pfBtn(bic('upload'),'Upload into','Add pictures from this computer to '
-      +'the folder chosen in the list beside the button',function(){
-        projUploadAsk(bn,dsel.value,function(){projPageDraw();},'image/*');});
-    up.id='pfp-images-up';
-    acts.appendChild(up);
-    acts.appendChild(dsel);
-    acts.appendChild(pfBtn(bic('nb'),'Notebook figure…','A figure of an open '
-      +'notebook, as a file of the project tied to the notebook',function(){
-        projNbPick(bn,dsel.value);}));
     col.appendChild(acts);
     projSrcCheckAll(bn);
     if(!rows.length){
-      col.appendChild(pfEl('p','pfp-hint','No pictures in the project yet.'));
+      col.appendChild(pfEl('p','pfp-hint','No slide in the project has a '
+        +'picture yet.'));
       return;
     }
     /* image size preference (data-isz) */
@@ -3367,15 +3271,12 @@
       host.addEventListener('click',function(e){
         var row=e.target.closest&&e.target.closest('.pjt-row');
         if(!row) return;
-        if(row.classList.contains('pjt-genkid')){pjtGenKidGo(row);return;}
         pjtSelect(row,false);
         if(row.dataset.key.indexOf('p:')===0
            &&(e.target.closest('.rp-chev')||e.detail===1)){
           /* a folder folds on one click, as Overleaf's do */
           pjtFold(row);
         }
-        if(row.dataset.key.indexOf('g:')===0&&e.target.closest('.rp-chev'))
-          pjtGenToggle(projOn(),row.dataset.key);
       });
       host.addEventListener('dblclick',function(e){
         var row=e.target.closest&&e.target.closest('.pjt-row');
@@ -3395,6 +3296,14 @@
       /* (files dropped from the desktop: the window's drop, 57y
          projDropTake, into the folder under the pointer) */
     }
+    /* All images and All references, under the tree: as their rows in
+       File control open them */
+    var ai=$('#pjt-all-images');
+    if(ai) ai.addEventListener('click',function(){
+      var bn=projOn();if(bn) projTabShow(bn,'g:images');});
+    var ar=$('#pjt-all-refs');
+    if(ar) ar.addEventListener('click',function(){
+      var bn=projOn();if(bn) pjtRefsOpen(bn);});
     var nb=$('#pjt-new');
     if(nb) nb.addEventListener('click',function(e){
       e.stopPropagation();pjtNewMenu(nb);});

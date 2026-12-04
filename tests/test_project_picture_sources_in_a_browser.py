@@ -450,8 +450,8 @@ def test_files_dropped_from_the_desktop_land_in_the_folder(page):
     # the tree: the folder under the pointer
     assert _drop(pg, '#pjt-list .pjt-row', "drafts", "ontree.png") \
         == "drafts/ontree.png"
-    # ...and All images is the images folder
-    assert _drop(pg, '#pjt-list .pjt-row', "All images", "allimg.png") \
+    # ...and All images, the button under the tree, is the images folder
+    assert _drop(pg, '#pjt-all-images', "All images", "allimg.png") \
         == "images/allimg.png"
     # a folder dropped: walked into folders, hidden files left out
     pg.evaluate("([b])=>Promise.all([__jvPut('walk/a.png',b),"

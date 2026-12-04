@@ -5985,6 +5985,8 @@
             if(a.ref){startPick(i);return;}
             /* a slot for a table or a chart makes one there */
             if(a.want==='table'||a.want==='chart'){slotMake(i);return;}
+            /* selected too, so Ctrl+V puts a picture in it (aimAtFrame) */
+            if(selAnnot!==i) selectAnnot(layer,i);
             openObjSrc(pb,i);});
           c.appendChild(pb);
         }

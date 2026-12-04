@@ -150,6 +150,8 @@ def test_every_door_that_edits_a_style_goes_this_way():
 def test_the_screen_keeps_the_keys_and_follows_undo():
     js = assets.deck_js()
     assert "var dgUp=!!document.getElementById('deck-design');" in js
-    assert "if(document.getElementById('deck-design')) return;" in js
+    # (nor while All text, on the same screen, is up)
+    assert ("if(document.getElementById('deck-design')\n"
+            "       ||document.getElementById('deck-alltext')) return;") in js
     assert "if(typeof dgHistSync==='function') dgHistSync();" in lift_fn(
         js, "histRestore")
