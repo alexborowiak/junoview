@@ -2181,9 +2181,9 @@ body.light .sw-menu>.hd-lab.bg-sec2{border-top-color:var(--chrome-line);}
    its own heading does no work. It sits with the other ways of looking at
    the page. */
 .rbn-type{order:4;}
-/* the deck's type on Text follows Write; the deck-wide colours and spacing
-   on Design follow Page furniture */
-.rbn-decktype{order:6;}
+/* the deck's type on Text, then its Contents, follow Write; the deck-wide
+   colours and spacing on Design follow Page furniture */
+.rbn-decktype,.rbn-contents{order:6;}
 /* Typing (AutoCorrect's switch) comes after the deck's type; with no rung
    it would sit at 0 and come first */
 .rbn-typing{order:7;}
@@ -5872,15 +5872,6 @@ body.light .std-chip{background:var(--surface-hover);border-color:var(--line);
   width:100%;gap:3px;}
 .deck.rbn-side #fmt-parts .cellpartbtn{flex:1 0 auto;
   justify-content:center;}
-/* Left, Centre, Right, Justify as one run is 49px wider than the rail;
-   there the four sit two to a line in the one box, with a rule between
-   the lines as between the items */
-.deck.rbn-side #tx-run-align{display:grid;grid-template-columns:1fr 1fr;
-  height:auto;}
-.deck.rbn-side #tx-run-align>.dbtn{justify-content:center;}
-.deck.rbn-side #tx-run-align>.dbtn:nth-child(3){border-left:0;}
-.deck.rbn-side #tx-run-align>.dbtn:nth-child(n+3){
-  border-top:1px solid var(--rbn-btn-bd);}
 /* ...and Opacity's typed number took 12px the rail does not have: its
    slider is shorter there */
 .deck.rbn-side #fmt-opcell .fmt-range{width:64px;}
@@ -5990,6 +5981,9 @@ body.light .std-chip{background:var(--surface-hover);border-color:var(--line);
    text — a content-sized flex item can't be aligned */
 .an-tx{white-space:pre-wrap;min-width:14px;outline:none;flex:1;
   padding-left:var(--an-ind,0);}
+/* an empty box (a layout's placeholder, a box cleared) is one line of its
+   own text tall, the height it opens to when clicked into, not a sliver */
+.an-text>.an-tx{min-height:1lh;}
 /* The bullet gutter is 1.7em: an outside marker sits about 1em left of its
    text, so at 1.15em it would be drawn on the box's edge, under the dashed
    selection line. It is each paragraph's own margin (paraPos), and the
@@ -8634,6 +8628,36 @@ body.jv-lens .deck-stage{cursor:crosshair;}
    screen, a rail of things on the left, one of them open on the right),
    because it is the same kind of screen and a second layout would be a
    second idea about what a full-screen view is. */
+/* ---- All text (50b-all-text.js) ----
+   Every text box of a presentation in one table, on the Style system's
+   screen. The words column takes the room; each box's words sit on the
+   page's colour in its own ink, at a size to read rather than its own. */
+.atx-n{font-size:12px;color:var(--chrome-ink-3);}
+.atx-tl{font-size:12px;color:var(--chrome-ink-2);}
+.atx-body{flex:1 1 auto;min-height:0;overflow:auto;padding:4px 16px 24px;}
+.atx-t{width:100%;border-collapse:collapse;font-size:12px;
+  color:var(--chrome-ink);}
+.atx-t th{position:sticky;top:0;z-index:1;padding:8px 6px;text-align:left;
+  font-weight:600;color:var(--chrome-ink-2);
+  background:var(--chrome-0,#0b141d);border-bottom:1px solid #ffffff22;}
+.atx-t td{padding:6px;vertical-align:top;border-bottom:1px solid #ffffff14;}
+.atx-t .atx-wc{width:100%;min-width:300px;}
+.atx-w{min-height:1.45em;max-height:24em;overflow:auto;padding:8px 10px;
+  font-size:15px;line-height:1.45;background:var(--page-bg,#fff);
+  border:1px solid #ffffff22;border-radius:6px;outline:none;
+  overflow-wrap:anywhere;}
+.atx-w:focus{border-color:var(--cyan);}
+textarea.atx-w{display:block;width:100%;box-sizing:border-box;resize:vertical;
+  font:13px/1.45 var(--mono);}
+.atx-tyc,.atx-si{white-space:nowrap;}
+.atx-ty{display:inline-block;padding-top:6px;}
+/* the words column takes what is left, so the controls carry their own
+   widths (the Style system's are a share of a grid) */
+.atx-t .atx-num .dgt-n{width:58px;max-width:none;}
+.atx-t .atx-face .dgt-facesel{width:124px;}
+.atx-t .atx-colc{white-space:nowrap;min-width:84px;}
+.atx-go{white-space:nowrap;}
+.atx-none{padding:24px 0;color:var(--chrome-ink-2);}
 .deck-design{position:fixed;inset:0;z-index:400;display:flex;
   flex-direction:column;background:var(--chrome-0,#0b141d);
   font-family:var(--sans);}
@@ -9817,6 +9841,26 @@ body.light .rbn-geom input{color:var(--ink-2);background:var(--input-bg);
    as wide as whatever stood under it). A cell whose every button is
    hidden takes no column. */
 .rbn-cell#tx-run-style .dbtn,.rbn-cell#tx-run-align .dbtn{padding:3px 7px;}
+/* Outdent and Indent are a pair: one padding and one width, the wider
+   word's (equal grid columns), so neither word reads larger */
+.rbn-cell#tx-list-levels{display:grid;grid-auto-flow:column;
+  grid-auto-columns:1fr;}
+.rbn-cell#tx-list-levels .dbtn{padding:3px 7px;justify-content:center;}
+/* ...and both runs give up padding with the rest of the row: their ids
+   would otherwise outrank the density rungs, and the alignment run is
+   the widest thing in Paragraph */
+.deck.erc3 .rbn-cell#tx-run-align .dbtn,
+.deck.erc3 .rbn-cell#tx-list-levels .dbtn{padding-left:4px;padding-right:4px;}
+.deck.erc-tight .rbn-cell#tx-list-levels .dbtn{
+  padding-left:3px;padding-right:3px;gap:3px;}
+/* the alignment run, a step further: at a notes page's width it is what
+   decides whether the Font group keeps its row */
+.deck.erc-tight .rbn-cell#tx-run-align .dbtn{
+  padding-left:2px;padding-right:2px;gap:2px;}
+/* B I U S and the raised and lowered letters are the widest cell of the
+   Font group's column; at the last rung they narrow too */
+.deck.erc-tight .rbn-cell#tx-run-style .dbtn.etm{min-width:24px;
+  padding-left:3px;padding-right:3px;}
 .rbn-cell#tx-run-style .dbtn.etm{min-width:28px;justify-content:center;}
 /* The child combinator matters. Without it the <b>/<i>/<u>/<s> inside the
    hidden buttons would count as "something showing", so B/I/U/S and
@@ -11119,11 +11163,6 @@ body.light .rbn-row>.sh-drop.tx-split>.tx-caret:hover{
 /* a worded label of several words and a name: one inline run, so the
    button's flex gap cannot eat the spaces between them */
 .dbtn>.fmt-lbl{white-space:nowrap;}
-
-/* ---- Alignment menu ---- */
-.sh-menu.opt-panel.al-menu{min-width:150px;width:auto;padding:6px;
-  display:flex;flex-direction:column;gap:3px;}
-.al-menu>.dbtn{width:100%;justify-content:flex-start;}
 
 /* ---- Text style and box style, in named sections ---- */
 .sw-menu>.hd-lab.sw-sec,.sw-menu>.bx-block,.sw-menu>.hl-block{
@@ -14324,12 +14363,6 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
   background:var(--chrome-2);color:var(--chrome-ink);height:28px;
   border-radius:6px;font:12px var(--sans);padding:0 6px;max-width:260px;}
 .jn-quick .jn-ed{max-height:70vh;}
-/* on to a note already written (59g jnQuickAdd) */
-.jn-quick-add{box-sizing:border-box;width:100%;min-height:96px;resize:vertical;
-  padding:10px 12px;border:1px solid var(--chrome-line);border-radius:8px;
-  background:var(--chrome-0,#0b141d);color:var(--chrome-ink);
-  font:14px/1.45 var(--sans);}
-.jn-quick-acts{display:flex;align-items:center;gap:8px;}
 /* the caret's menu: two choosers and the ways the words go in */
 .jn-quick-menu{width:280px;}
 .jn-quick-menu .jn-quick-sel{display:block;width:100%;margin:2px 0 6px;}
@@ -14910,14 +14943,6 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 [data-kind="image"]{--k-c:var(--k-image);}
 :is(#deck-folder .fdp-files,.pjt-list,#pjt-list) [data-kind="dir"] .rp-ic .bic{
   color:var(--chrome-ink-2);}
-/* All images and All references opened in the tree: a row per picture
-   or reference, a step in */
-.pjt-genkid{cursor:pointer;}
-.pjt-genkid .nm{font-weight:400;overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap;min-width:0;}
-.pjt-genkid-none{padding:4px 8px 6px 44px;font-size:12px;
-  color:var(--chrome-ink-3);}
-.pjt-gen .rp-chev{cursor:pointer;}
 /* All images: View and Picture size at the head's right end */
 .pfp-head>.pfp-imgview{margin:0;flex-wrap:nowrap;align-self:center;}
 

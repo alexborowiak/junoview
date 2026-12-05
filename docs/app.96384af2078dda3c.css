@@ -4399,11 +4399,18 @@ button.jv-q[hidden]{display:none;}
   transparent);}
 .pjt-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
 .pjt-dir .nm{color:var(--chrome-ink);font-weight:500;}
-.pjt-gen .nm{font-style:italic;}
 .pjt-made{flex:none;font-family:var(--mono);font-size:9.5px;
   color:var(--chrome-ink-3);}
 .pjt-out .bic{width:11px;height:11px;opacity:.7;}
 .pjt-list.dropping-top{outline:1px dashed var(--accent);outline-offset:-3px;}
+/* All images and All references: two equal buttons under the tree, kept
+   in view while the list scrolls */
+.pjt-all{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none;
+  padding:8px 10px;border-top:1px solid var(--chrome-line);}
+.filespane .pjt-all .rp-btn{justify-content:center;padding:6px 8px;
+  font-size:12px;font-weight:600;}
+.filespane .pjt-all .rp-btn .bic{width:14px;height:14px;}
+.pjt-all .rp-btn.is-cur{border-color:var(--accent);color:var(--accent);}
 /* a file dropped from the desktop onto a project's tree, File control or a
    picture's page goes into the project, so the "drop to open" sheet steps
    aside (projDropMark in 57y) */

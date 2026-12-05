@@ -12883,6 +12883,8 @@
     if(typeof jnLinksFollow==='function') jnLinksFollow();
     /* the Style system, when open, shows what has just come back */
     if(typeof dgHistSync==='function') dgHistSync();
+    /* ...and so does All text */
+    if(typeof atxHistSync==='function') atxHistSync();
   }
   function undo(){
     if(typeof nudgeSettle==='function') nudgeSettle();
@@ -20071,12 +20073,15 @@
      An override still wins: colour a styled heading red and it stays red,
      because a.color is read after the style is applied. A style sets, it
      does not lock. */
+  /* a title and its subtitle are centred, as every layout and poster that
+     stamps them already has them, so a Title box put down from the Text
+     tab is centred too */
   var STYLE_DEFAULTS={
-    title:  {label:'Title',      size:7.2, b:1},
+    title:  {label:'Title',      size:7.2, b:1, align:'center'},
     /* the eighth. The four headings are bold and body/small are body copy;
        a subtitle (the line under a title, an author-and-affiliation line)
        is neither. */
-    subtitle:{label:'Subtitle',  size:3.4},
+    subtitle:{label:'Subtitle',  size:3.4, align:'center'},
     h1:     {label:'Heading 1',  size:5.0, b:1},
     h2:     {label:'Heading 2',  size:3.8, b:1},
     h3:     {label:'Heading 3',  size:3.0, b:1},
@@ -28908,6 +28913,8 @@
             if(a.ref){startPick(i);return;}
             /* a slot for a table or a chart makes one there */
             if(a.want==='table'||a.want==='chart'){slotMake(i);return;}
+            /* selected too, so Ctrl+V puts a picture in it (aimAtFrame) */
+            if(selAnnot!==i) selectAnnot(layer,i);
             openObjSrc(pb,i);});
           c.appendChild(pb);
         }
@@ -35337,10 +35344,10 @@
        does not flag them on every first selection */
     +'#fmt-eqedit #fmt-eqnum #fmt-mdedit '
     +'#fmt-stylewrap-tx #fmt-style-tx #fmt-style-menu-tx '
-    /* the type's Save and Apply to all (a split), and the one button the
-       four alignments sit behind */
+    /* the type's Save and Apply to all (a split), and the run of the four
+       alignments */
     +'#fmt-stylesave #fmt-styleallwrap #fmt-styleall #fmt-styleall-caret '
-    +'#fmt-styleall-menu #tx-run-align #fmt-al-btn #fmt-al-menu '
+    +'#fmt-styleall-menu #tx-run-align '
     +'#fmt-tbl-rowplus #fmt-tbl-rowminus #fmt-tbl-colplus '
     +'#fmt-tbl-colminus #fmt-tbl-head #fmt-tbl-grid '
     +'#fmt-tbl-merge #fmt-tbl-splitwrap #fmt-tbl-split #fmt-tbl-fillwrap '
@@ -35528,13 +35535,26 @@
        would otherwise send you to a tab that does not exist */
     var kind=(selAnnot==='t'||selAnnot==='s')?'text':a.k;
     var selT=(typeof ribbonSelTab==='function')?ribbonSelTab():'home';
-    /* Object, whatever was clicked. Words, tables, lines and shapes once
-       opened Style. Clicking a line must not take you off the line's tab;
-       that is handled below: standing on Style, you stay on Style. */
-    /* ...but a slide's own title or subtitle: Object has only Link for
-       those two, and everything else about them is Style's */
-    if((selAnnot==='t'||selAnnot==='s')&&selT==='object'
-       &&TABS.indexOf('style')>=0) selT='style';
+    /* Object, whatever was clicked, but text. Clicking a line must not take
+       you off the line's tab; that is handled below: standing on Style, you
+       stay on Style. */
+    /* A text box, and a slide's own title or subtitle, open Style, the tab
+       of their font and paragraphs, which is called Text while one is
+       selected (a logbook's running text holds the tab where it is, below).
+       Where the Text tab of text to add is on the strip too, it is Text
+       box: no two tabs share a name. */
+    var txSel=kind==='text'&&!(typeof isLogbook==='function'&&isLogbook()
+      &&selAnnot!=='t'&&selAnnot!=='s');
+    if(txSel&&selT==='object'&&TABS.indexOf('style')>=0) selT='style';
+    var stTab=$('#rbn-tab-style'),txTab=$('#rbn-tab-text');
+    var stName=kind!=='text'?'Style':(txTab&&!txTab.hidden?'Text box':'Text');
+    if(stTab&&stTab.textContent!==stName){
+      if(!stTab.dataset.tip) stTab.dataset.tip=stTab.title;
+      stTab.textContent=stName;
+      stTab.title=stName!=='Style'?'How the selected text looks: font, '
+        +'paragraphs, text styles, and the box’s line, opacity and shadow'
+        :stTab.dataset.tip;
+    }
     /* a code box goes to its own tab, where a layout has one */
     if(kind==='code'&&TABS.indexOf('code')>=0) selT='code';
     var selSig=cur+'|'+String(selAnnot)+'|'
@@ -35757,25 +35777,10 @@
     show('#fmt-al-left',isText&&isNum,alg==='left');
     show('#fmt-al-center',isText&&isNum,alg==='center');
     show('#fmt-al-right',isText&&isNum,alg==='right');
-    /* and Justify, PowerPoint's fourth */
+    /* and Justify, PowerPoint's fourth, in the Paragraph window */
     show('#fmt-al-justify',isText&&isNum,alg==='justify');
-    /* the button the four sit behind wears the one that is on; its wrapper
-       is governed too, or an empty tab keeps it on the strip */
+    /* their run is governed too, or an empty tab keeps it on the strip */
     show('#tx-run-align',isText&&isNum);
-    show('#fmt-al-btn',isText&&isNum);
-    var alb=$('#fmt-al-btn');
-    if(alb&&isText&&isNum){
-      var alw={left:['alignleft','Left'],center:['aligncentre','Centre'],
-        right:['alignright','Right'],justify:['alignjustify','Justify']}[alg]
-        ||['alignleft','Left'];
-      if(alb.dataset.al!==alg){
-        alb.dataset.al=alg;
-        alb.innerHTML=bic(alw[0])+'<span class="fmt-lbl"><span '
-          +'class="fmt-alword">'+alw[1]+'</span> \u25be</span>';
-      }
-      alb.title='Aligned '+alw[1].toLowerCase()+'. Align the paragraphs: '
-        +'left, centre, right or justify (Ctrl+L, E, R, J)';
-    }
     /* the Code tab's two controls that depend on more than the kind, and
        the values its controls show (53b-code-box.js) */
     show('#cb-run',isNum&&kind==='code'&&cbRunnable(a));
@@ -43011,6 +43016,8 @@
       if(!h) return;
       h.innerHTML='';optSection(h,isTx);
     });
+    /* Justify, the alignment the row has no room for */
+    optSection($('#fmt-para-al'),isTx);
     /* The line's level first, the box's indent second, each saying which
        it is. PowerPoint's Paragraph window indents the paragraphs you are
        in, whereas the box indent moves the whole box. The level row is
@@ -46608,7 +46615,7 @@
     flipAddFiles(a,list,function(n){
       toast(n+' picture'+(n===1?'':'s')+' dropped into the flip book');});
   }
-  window.SemApp.deckDropImage=function(file){
+  window.SemApp.deckDropImage=function(file,e){
     if(deckEl.hidden||mode!=='edit') return false;
     /* on a notes page it is a note */
     if(isNotesPage()) return !!(jnPageB&&jnPageB.addFiles([file]));
@@ -46626,6 +46633,10 @@
       clearTimeout(flipDropTimer);flipDropTimer=setTimeout(flipDropFlush,0);
       return true;
     }
+    /* dropped on an empty frame, the first picture fills it */
+    var hit=e&&document.elementFromPoint(e.clientX,e.clientY),
+      it=hit&&hit.closest&&hit.closest('.an-item[data-idx]');
+    if(it&&stage.contains(it)) aimAtFrame((s.annots||[])[+it.dataset.idx]);
     return pasteImageFile(file);
   };
   /* words dropped on a slide, not on a box that takes them, become a text
@@ -46716,7 +46727,8 @@
            picture at a forgotten frame. */
         var into=takeObjInto();
         if(into){
-          into.k='image';into.src=payload;delete into.ref;
+          frameTake(into,payload,img.naturalHeight/img.naturalWidth,s);
+          if(fname) into.fname=fname;
           if(payload!==fr.result) keepOriginal(into,fr.result);
           markDirty();setTool('select');
           var li=stage.querySelector('.annot-layer');
@@ -46985,6 +46997,7 @@
   function pasteClipboardImage(pic,said){
     if(!pic) return false;
     if(pasteIntoFlip(pic)) return true;
+    aimAtFrame();
     if(pic.file) return pasteImageFile(pic.file,said);
     if(/^data:/i.test(pic.src)){
       fetch(pic.src).then(function(r){return r.blob();})
@@ -47173,8 +47186,10 @@
     if(deckEl.hidden||mode==='view') return;
     var tag=(e.target.tagName||'').toLowerCase();
     if(tag==='input'||tag==='textarea') return;
-    /* nothing is pasted onto a slide the Style system is covering */
-    if(document.getElementById('deck-design')) return;
+    /* nothing is pasted onto a slide the Style system or All text is
+       covering (words pasted into All text's boxes are that box's) */
+    if(document.getElementById('deck-design')
+       ||document.getElementById('deck-alltext')) return;
     var pic=clipboardImage(e);
     var cc=cellClipOf(e.clipboardData);   /* before any picture */
     if(e.target.isContentEditable){
@@ -65513,6 +65528,20 @@
      All three routes that insert a picture (the file picker, the <input>
      fallback and paste) go through here, so the original is kept aside
      in one place. */
+  /* A waiting frame takes picture `src` (`ar` its height over its width):
+     a slot for a picture keeps the picture's shape inside it (a
+     background fills it); a plain frame is filled as it is. */
+  function frameTake(into,src,ar,s){
+    var want=into.want;delete into.want;
+    var slotRect=want?{k:'cell',want:want,x:into.x,y:into.y,w:into.w,
+      h:into.h}:null;
+    into.k='image';into.src=src;delete into.ref;
+    if(slotRect&&ar>0){
+      var pgi=pageOf(s);
+      into.h=into.w*(pgi.mm[0]/pgi.mm[1])*ar;
+      slotFit(into,slotRect,s);
+    }
+  }
   function placeImage(src,ar,link,full){
     var s=pres.slides[cur]; if(!s) return;
     var l=stage.querySelector('.annot-layer');
@@ -65523,17 +65552,7 @@
        cleared by takeObjInto either way. */
     var into=takeObjInto();
     if(into){
-      /* a slot for a picture keeps the picture's shape inside it (a
-         background fills it); a plain frame is filled as it is */
-      var want=into.want;delete into.want;
-      var slotRect=want?{k:'cell',want:want,x:into.x,y:into.y,w:into.w,
-        h:into.h}:null;
-      into.k='image';into.src=src;delete into.ref;
-      if(slotRect&&ar>0){
-        var pgi=pageOf(s);
-        into.h=into.w*(pgi.mm[0]/pgi.mm[1])*ar;
-        slotFit(into,slotRect,s);
-      }
+      frameTake(into,src,ar,s);
       if(link&&link.key){into.fkey=link.key;into.fname=link.name||'';}
       /* a picture from the project's files remembers which */
       if(link&&link.pf){into.pf=link.pf;delete into.fkey;delete into.okey;}
@@ -66047,6 +66066,16 @@
     var s=pres.slides[cur];
     var a=s&&(s.annots||[])[i];
     return (a&&a.k==='cell'&&!a.ref)?a:null;
+  }
+  /* Aim the next picture at an empty frame: frame `a` again after a wait
+     (a project file being written; found by itself, as its index may have
+     moved), or else the selected frame, so a picture pasted while an empty
+     frame is selected fills it, as a pasted figure does. */
+  function aimAtFrame(a){
+    var s=pres.slides[cur],an=(s&&s.annots)||[];
+    var i=a?an.indexOf(a):(objInto<0&&typeof selAnnot==='number'?selAnnot:-1);
+    var f=an[i];
+    if(f&&f.k==='cell'&&!f.ref) objInto=i;
   }
   function openObjSrc(btn,idx){
     var m=$('#obj-src-menu');
@@ -70008,7 +70037,7 @@
      presentation's alone */
   function picAddedRows(){
     var bn=(typeof projPicProject==='function')?projPicProject():'';
-    if(bn) return projImageRows(bn);
+    if(bn) return projImageRows(bn,true);
     var rows=[],bySrc={};
     projEachImage(pres,function(a,si){
       if(!/^data:image\//.test(a.src)&&!/^https?:/.test(a.src)) return;
@@ -70064,8 +70093,8 @@
     return q.split(/\s+/).every(function(w){return hay.indexOf(w)>=0;});
   }
   /* the file filter: Every file, this file, the project's others, and
-     Not used yet */
-  function picInSelect(bn,val){
+     Not used yet (not in All images, which lists only pictures in use) */
+  function picInSelect(bn,val,usedOnly){
     var s=document.createElement('select');
     s.className='rbn-sel pic-in';
     s.setAttribute('aria-label','Pictures in which file');
@@ -70077,7 +70106,7 @@
     var b=bn?projRec(bn):null;
     (b?b.members:[]).forEach(function(m){
       if(m.deck!==cur0) opt('d:'+m.deck,'In '+picDeckName(bn,m.deck));});
-    if(bn) opt('unused','Not used in any file yet');
+    if(bn&&!usedOnly) opt('unused','Not used in any file yet');
     s.value=val||'';
     if(s.value!==(val||'')) s.value='';
     return s;
@@ -70339,12 +70368,16 @@
     q.type='search';q.className='ask-in pp-q';q.id='pfp-img-find';
     q.placeholder='Find a picture by name';q.setAttribute('aria-label','Find a picture');
     q.value=picAllQ;
-    var sel=picInSelect(bn,picAllIn);sel.id='pfp-img-in';
+    var sel=picInSelect(bn,picAllIn,true);sel.id='pfp-img-in';
     picAllIn=sel.value;
     var n=pfEl('span','pfp-vlab pp-n');
     var none=pfEl('p','pfp-hint pp-none','No picture matches. Try another '
       +'name, or In every file.');
     none.hidden=true;
+    /* narrowed to one file, the way back to the whole project's */
+    var every=pfBtn(bic('open'),'Every file','Show the pictures of every file of the '
+      +'project',function(){sel.value='';picAllIn='';apply();});
+    every.id='pfp-img-every';
     function apply(){
       var k=0;
       pairs.forEach(function(p){
@@ -70354,11 +70387,13 @@
       });
       n.textContent=k+' of '+pairs.length+' shown';
       none.hidden=!!k||!pairs.length;
+      every.hidden=!picAllIn;
     }
     q.addEventListener('input',function(){picAllQ=q.value;apply();});
     q.addEventListener('keydown',function(e){e.stopPropagation();});
     sel.addEventListener('change',function(){picAllIn=sel.value;apply();});
-    bar.appendChild(q);bar.appendChild(sel);bar.appendChild(n);
+    bar.appendChild(q);bar.appendChild(sel);bar.appendChild(every);
+    bar.appendChild(n);
     col.appendChild(bar);
     col.appendChild(none);
     return apply;
@@ -93353,6 +93388,217 @@
     if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
     normSections();markDirty();refresh();
   }
+/* 50b-all-text.js: All text, every text box of a presentation in one table.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- All text ----
+     A screen over the editor, as the Style system is, opened from the Text tab: a
+     row for each text box of the presentation, its words in a box wide
+     enough to read, drawn as the slide draws them and edited in place, and
+     beside them the type it wears, its size, colour and font, and where it
+     sits. The type filter lists only the types the presentation uses. The
+     size, colour, font and place cells are the Style system's own controls
+     (dgNum, dgColCell, dgFaceCell) on the boxes themselves, so an edit here
+     is an edit on the slide, and Ctrl+Z takes it back. */
+  var atxType='';   /* the type shown: '' every type, '-' boxes of none */
+  function atxKey(a){
+    return (a.style&&styleDef(a.style))?a.style:'-';
+  }
+  function atxTypeName(k){
+    return k==='-'?'Text box':((styleDef(k)||{}).label||k);
+  }
+  function atxRows(){
+    var out=[];
+    (pres.slides||[]).forEach(function(s,si){
+      (s.annots||[]).forEach(function(a){
+        if(a&&a.k==='text') out.push({a:a,si:si});
+      });
+    });
+    return out;
+  }
+  /* the types in use, in the Style system's order, then boxes of none */
+  function atxTypes(rows){
+    var has={};
+    rows.forEach(function(r){has[atxKey(r.a)]=1;});
+    var out=styleOrder().filter(function(id){return has[id];});
+    if(has['-']) out.push('-');
+    return out;
+  }
+  function atxClose(){
+    var ov=$('#deck-alltext');
+    if(!ov) return;
+    /* the box being typed in keeps its words: a focused node taken out of
+       the page gets no blur */
+    var ae=document.activeElement;
+    if(ae&&ov.contains(ae)&&ae.__jvFlush) ae.__jvFlush();
+    ov.remove();
+    document.removeEventListener('keydown',atxKeyDown,true);
+  }
+  function atxKeyDown(e){
+    if(!$('#deck-alltext')||e.key!=='Escape') return;
+    e.preventDefault();e.stopPropagation();
+    atxClose();
+  }
+  /* the box on its slide, selected */
+  function atxGo(r){
+    atxClose();
+    go(r.si);
+    var l=stage.querySelector('.annot-layer'),
+      i=(pres.slides[r.si].annots||[]).indexOf(r.a);
+    if(l&&i>=0) selectAnnot(l,i);
+  }
+  /* The words, edited where they are shown. The paragraphs are drawn by
+     the slide's own drawer and read back by its own reader (paraCommit),
+     so lists, levels and runs survive the edit. `__jvA` and `__jvFlush`
+     make it an editor of its own box: B, I and U on the ribbon's keys
+     change these words, never the box selected on the slide. A Markdown
+     box and an equation are their source, typed as it is. */
+  function atxWords(r){
+    var a=r.a,st=a.style?styleDef(a.style):null;
+    var col=a.color||(st&&st.color),fam=a.font||(st&&st.font);
+    var el;
+    if(a.md||a.maths){
+      el=document.createElement('textarea');
+      el.className='atx-w atx-src';el.value=String(a.text||'');
+      el.rows=Math.min(12,Math.max(2,el.value.split('\n').length));
+      el.addEventListener('change',function(){
+        a.text=el.value;markDirty();refresh();renderFilm();});
+    } else {
+      el=document.createElement('div');
+      el.className='atx-w';el.contentEditable='true';el.spellcheck=true;
+      parasDraw(el,parasOf(a,0));
+      var was=el.innerHTML;
+      el.__jvA=a;
+      el.__jvFlush=function(){
+        if(el.innerHTML===was) return;
+        paraCommit(a,0,el);
+        was=el.innerHTML;
+        markDirty();refresh();renderFilm();
+      };
+      el.addEventListener('focusout',function(){el.__jvFlush();});
+    }
+    el.setAttribute('aria-label','The words of this box, slide '+(r.si+1));
+    el.style.color=tokVal(col||'@ink');
+    if(fam) el.style.fontFamily=fontCss(fam);
+    if(a.b||(st&&st.b)) el.style.fontWeight='700';
+    if(a.i||(st&&st.i)) el.style.fontStyle='italic';
+    if(a.align) el.style.textAlign=a.align;
+    el.addEventListener('keydown',function(e){
+      if(e.key!=='Escape') e.stopPropagation();});
+    return el;
+  }
+  function atxTable(ov){
+    var host=ov.querySelector('#atx-body');
+    if(!host) return;
+    var top=host.scrollTop;
+    host.innerHTML='';
+    var all=atxRows(),types=atxTypes(all);
+    if(atxType&&types.indexOf(atxType)<0) atxType='';
+    var rows=atxType?all.filter(function(r){return atxKey(r.a)===atxType;}):all;
+    var sel=ov.querySelector('#atx-type');
+    if(sel){
+      sel.innerHTML='';
+      [['','Every type']].concat(types.map(function(k){
+        return [k,atxTypeName(k)];})).forEach(function(p){
+        var o=document.createElement('option');
+        o.value=p[0];o.textContent=p[1];sel.appendChild(o);
+      });
+      sel.value=atxType;
+    }
+    var n=ov.querySelector('#atx-n');
+    if(n) n.textContent=rows.length+' text box'+(rows.length===1?'':'es')
+      +(atxType?' of '+all.length:'');
+    if(!rows.length){
+      host.appendChild(pfEl('p','atx-none','No slide has a text box yet.'));
+      return;
+    }
+    var t=document.createElement('table');t.className='atx-t';t.id='atx-t';
+    var hr=document.createElement('tr');
+    ['Slide','Words','Type','Size','Colour','Font','X','Y','Width']
+      .forEach(function(h){
+        var th=document.createElement('th');th.textContent=h;hr.appendChild(th);});
+    var th0=document.createElement('thead');th0.appendChild(hr);t.appendChild(th0);
+    var tb=document.createElement('tbody');
+    rows.forEach(function(r){
+      var tr=document.createElement('tr');tr.className='atx-row';
+      function td(node,cls){
+        var c=document.createElement('td');
+        if(cls) c.className=cls;
+        if(node) c.appendChild(node);
+        tr.appendChild(c);
+        return c;
+      }
+      var gb=document.createElement('button');
+      gb.type='button';gb.className='dbtn atx-go';
+      gb.innerHTML=bic('next')+' '+(r.si+1);
+      gb.title='Go to this box on slide '+(r.si+1);
+      gb.addEventListener('click',function(e){e.stopPropagation();atxGo(r);});
+      td(gb,'atx-si');
+      td(atxWords(r),'atx-wc');
+      td(pfEl('span','atx-ty',atxTypeName(atxKey(r.a))),'atx-tyc');
+      td(dgNum(r,'size','1',true),'atx-num');
+      td(dgColCell(r,'color',false),'atx-colc');
+      td(dgFaceCell(r),'atx-face');
+      td(dgNum(r,'x'),'atx-num');
+      td(dgNum(r,'y'),'atx-num');
+      td(dgNum(r,'w'),'atx-num');
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    host.appendChild(t);
+    host.scrollTop=top;
+  }
+  function openAllText(){
+    atxClose();
+    if(typeof dgClose==='function') dgClose();
+    var ov=document.createElement('div');
+    ov.className='deck-design deck-alltext';ov.id='deck-alltext';
+    ov.setAttribute('role','dialog');ov.setAttribute('aria-label','All text');
+    ov.innerHTML='<div class="dh-head">'
+      +'<span class="dh-t">All text — “'+esc(pres.name||'this presentation')
+      +'”</span><span class="atx-n" id="atx-n"></span>'
+      +'<span class="deck-spring"></span>'
+      +'<label class="atx-tl" for="atx-type">Type</label>'
+      +'<select class="rbn-sel atx-type" id="atx-type"></select>'
+      +'<button class="dbtn" id="atx-close">'+bic('exit')+' Close</button>'
+      +'</div><div class="atx-body" id="atx-body"></div>';
+    /* the words are drawn on the page's colour, so white words on a dark
+       slide read as they do there (the screen is mounted outside .deck) */
+    try{ov.style.setProperty('--page-bg',
+      getComputedStyle(deckEl).getPropertyValue('--page-bg')||deckPageBg());
+    }catch(err){}
+    document.body.appendChild(ov);
+    ov.querySelector('#atx-close').addEventListener('click',atxClose);
+    var sel=ov.querySelector('#atx-type');
+    sel.addEventListener('change',function(){atxType=sel.value;atxTable(ov);});
+    /* a colour's Default changes what its cell shows: the rows are drawn
+       again from what the boxes now say */
+    ov.addEventListener('click',function(e){
+      if(e.target.closest&&e.target.closest('.dgt-colb'))
+        setTimeout(function(){if(ov.isConnected) atxTable(ov);},0);
+    });
+    document.addEventListener('keydown',atxKeyDown,true);
+    atxTable(ov);
+  }
+  /* undo and redo with the screen open: the rows are drawn again from the
+     boxes as they now are */
+  function atxHistSync(){
+    var ov=$('#deck-alltext');
+    if(ov) atxTable(ov);
+  }
+  /* The Text tab's Contents: All text, and in a project the project's All
+     images narrowed to this presentation (pjtPaneSync shows it) */
+  function allTextBoot(){
+    var b=$('#dsg-alltext');
+    if(b) b.addEventListener('click',function(){if(pres) openAllText();});
+    var ai=$('#dsg-allimages');
+    if(ai) ai.addEventListener('click',function(){
+      var bn=projOn();
+      if(!bn||!pres) return;
+      picAllQ='';picAllIn='d:'+pres.name;
+      projTabShow(bn,'g:images');
+    });
+  }
 /* 51-talk-tools.js: the laser, magnifier and other tools used while presenting.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
@@ -115738,7 +115984,7 @@
     '.rbn-type','.rbn-static>.rbn-sources','.rbn-show',
     /* Text: text boxes of named types, Markdown, HTML, code text, deck
        text styles (Insert has Text box, Equation, Link and Table) */
-    '.rbn-write','.rbn-decktype',
+    '.rbn-write','.rbn-decktype','.rbn-contents',
     /* Insert: what a presentation shows, not a document */
     '#et-web','#et-flip','#et-runcode',
     /* Design: the slides' layouts and a talk's furniture (a logbook has
@@ -138414,11 +138660,10 @@
        file's row does not read the whole record again */
     var fileById=Object.create(null);
     (b.files||[]).forEach(function(f){fileById[f.id]=f;});
-    if(treeRows.length>1){
+    if(treeRows.length){
       var empty=files.querySelector('.fdp-none');if(empty) empty.remove();
     }
     treeRows.forEach(function(item){
-      if(item.k==='gen') return;
       if(item.k==='deck'){
         var row=byDeck[item.deck];
         if(row){
@@ -138926,7 +139171,6 @@
       here:binderMemberHere,shut:{},open:open,cur:projCurKey(),q:''});
     var root={path:'',tiles:[]},secs=[root],at=[];
     items.forEach(function(it){
-      if(it.k==='gen') return;
       if(it.k==='dir'){
         var s={path:it.path,tiles:[]};at[it.depth]=s;secs.push(s);return;}
       (it.depth?(at[it.depth-1]||root):root).tiles.push(it);
@@ -140761,8 +141005,9 @@
      project's record; o.kindOf(deck) gives a member's kind, o.here(deck)
      whether it is in this browser, o.shut {path:1} the folded folders,
      o.open {key:1} the open tabs, o.cur the key on screen, o.q a
-     lower-case filter. Folders come first by name, then files by name;
-     the generated list of pictures heads the tree. */
+     lower-case filter. Folders come first by name, then files by name.
+     All images and All references are not files: they are the buttons
+     under the tree (#pjt-all). */
   function projTreeModel(b,o){
     o=o||{};
     var shut=o.shut||{},open=o.open||{},q=o.q||'';
@@ -140795,10 +141040,7 @@
       return Object.keys(dirs).some(function(d){
         return d&&projParent(d)===p&&(match({name:projBase(d)})||any(d));});
     }
-    var rows=[{k:'gen',key:'g:images',name:'All images',depth:0,
-      open:!!open['g:images'],cur:o.cur==='g:images'},
-      /* opens the References tab for this project */
-      {k:'gen',key:'g:refs',name:'All references',depth:0,open:false,cur:false}];
+    var rows=[];
     function walk(p,depth){
       var sub=Object.keys(dirs).filter(function(d){
         return d&&projParent(d)===p;}).sort(cmp);
@@ -141472,6 +141714,9 @@
     var door=$('#vw-files');
     if(door&&door.lastChild&&door.lastChild.nodeType===3)
       door.lastChild.nodeValue=bn?' Project files':' Presentations';
+    /* the Text tab's All images is the project's page */
+    var vai=$('#dsg-allimages');
+    if(vai&&vai.hidden!==!bn) vai.hidden=!bn;
     if(bn) pjtRender();
   }
 
@@ -141505,7 +141750,6 @@
   }
   function pjtIcon(it){
     if(it.k==='dir') return bic(it.shut?'folder':'open')||bic('folder');
-    if(it.k==='gen') return it.key==='g:refs'?bic('quote'):bic('image');
     if(it.k==='file') return it.kind==='image'?bic('image')
       :it.kind==='bib'?bic('quote'):kitIsFile(it)?bic('brandkit')
       :tplIsFile(it)?bic('template'):bic('text');
@@ -141514,7 +141758,6 @@
   /* what colours a row's icon (deck.css [data-kind]) */
   function pjtKind(it){
     if(it.k==='dir') return 'dir';
-    if(it.k==='gen') return it.key==='g:refs'?'bib':'image';
     if(it.k==='file') return it.kind==='image'?'image':it.kind==='bib'?'bib'
       :'file';
     return it.kind||'deck';
@@ -141537,13 +141780,6 @@
       chev.textContent=it.shut?'▸':'▾';
       b.setAttribute('aria-expanded',String(!it.shut));
     }
-    /* All images and All references open like a folder of what is in
-       them (pjtGenKids) */
-    if(it.k==='gen'){
-      var gopen=pjtGenIsOpen(projOn(),it.key);
-      chev.textContent=gopen?'▾':'▸';
-      b.setAttribute('aria-expanded',String(gopen));
-    }
     b.appendChild(chev);
     var ic=document.createElement('span');ic.className='rp-ic';
     ic.innerHTML=pjtIcon(it);
@@ -141551,13 +141787,7 @@
     var nm=document.createElement('span');nm.className='nm';
     nm.textContent=it.name||'(unnamed)';
     b.appendChild(nm);
-    if(it.k==='gen'&&it.key==='g:refs'){
-      b.title='The References pane: this project’s references, the global '
-        +'ones and this file’s own. Double-click to open';
-    } else if(it.k==='gen'){
-      b.title='Every picture in the project: its size, where it is used, '
-        +'its path, and Refresh. Double-click to open';
-    } else if(it.k==='deck'){
+    if(it.k==='deck'){
       if(it.ro){
         var r=document.createElement('span');r.className='pj-tag';
         r.textContent='read only';b.appendChild(r);}
@@ -141595,24 +141825,22 @@
     if(!pane||pane.hidden) return;
     var rows=pjtRows(bn);
     var sig=JSON.stringify([bn,rows,pjtSel,
-      typeof projSrcSig==='function'?projSrcSig():'',pjtGenSig(bn)]);
+      typeof projSrcSig==='function'?projSrcSig():'']);
     if(sig===pjtWas&&host.firstChild) return;
     pjtWas=sig;
     var ae=document.activeElement,had=(ae&&host.contains(ae)&&ae.dataset)
       ?ae.dataset.key:'';
     var top=host.scrollTop;
     host.innerHTML='';
-    rows.forEach(function(it){
-      host.appendChild(pjtRow(it));
-      if(it.k==='gen'&&!pjtQ&&pjtGenIsOpen(bn,it.key))
-        pjtGenKids(bn,it.key).forEach(function(r){host.appendChild(r);});
-    });
-    if(rows.length<2&&!pjtQ){
+    rows.forEach(function(it){host.appendChild(pjtRow(it));});
+    var ai=$('#pjt-all-images');
+    if(ai) ai.classList.toggle('is-cur',projCurKey()==='g:images');
+    if(!rows.length&&!pjtQ){
       var e=document.createElement('div');e.className='selpane-empty';
       e.textContent='Nothing in the project yet. New makes a file; Add files '
         +'brings pictures and .bib files in.';
       host.appendChild(e);
-    } else if(pjtQ&&rows.length<2){
+    } else if(pjtQ&&!rows.length){
       var e2=document.createElement('div');e2.className='selpane-empty';
       e2.textContent='No file is called anything like “'+pjtQ+'”.';
       host.appendChild(e2);
@@ -141642,19 +141870,12 @@
     var bn=projOn(),key=row&&row.dataset.key;
     if(!bn||!key) return;
     if(key.indexOf('p:')===0){pjtFold(row);return;}
-    /* All references and a .bib open in the References pane beside the
-       file on screen, with its Open as a tab; with no file on screen they
-       open as a page, as other files do. */
-    var side=!deckEl.classList.contains('pfp-open')&&!!stage.querySelector('.slide');
-    if(side&&(key==='g:refs'||(key.indexOf('f:')===0
-       &&projKindOf(projFile(bn,key.slice(2))||{})==='bib'))){
-      refPaneOpen(key==='g:refs'?{view:'all',in:''}:{view:'all',in:'p:'+key.slice(2)});
-      return;
-    }
-    /* the References tab belongs to Junoview, not to the project's tabs */
-    if(key==='g:refs'){
-      if(APP&&typeof APP.refsShow==='function')
-        APP.refsShow({view:'proj',proj:bn});
+    /* a .bib opens in the References pane beside the file on screen, with
+       its Open as a tab; with no file on screen it opens as a page, as
+       other files do */
+    if(pjtRefsSide()&&key.indexOf('f:')===0
+       &&projKindOf(projFile(bn,key.slice(2))||{})==='bib'){
+      refPaneOpen({view:'all',in:'p:'+key.slice(2)});
       return;
     }
     if(row.classList.contains('rp-dim')){
@@ -141664,77 +141885,16 @@
     }
     projTabShow(bn,key);
   }
-  /* ---- All images and All references, opened like folders ----
-     Each lists what it holds, one row each: a picture (a file of the
-     project, or one inside a presentation, by where it is used) and a
-     reference (its key and title). A press on one goes to it. Which are
-     open is this browser's, per project. */
-  var PJT_GEN_KEY=PFX+'pjt-gen-open';
-  function pjtGenAll(){
-    var o=null;
-    try{o=JSON.parse(lsGet(PJT_GEN_KEY)||'null');}catch(e){o=null;}
-    return (o&&typeof o==='object')?o:{};
+  /* is a slide on screen for the References pane to stand beside? */
+  function pjtRefsSide(){
+    return !deckEl.classList.contains('pfp-open')&&!!stage.querySelector('.slide');
   }
-  function pjtGenIsOpen(bn,key){
-    var o=pjtGenAll();return !!(o[bn]&&o[bn][key]);}
-  function pjtGenToggle(bn,key){
-    if(!bn) return;
-    var o=pjtGenAll(),p=o[bn]||(o[bn]={});
-    if(p[key]) delete p[key]; else p[key]=1;
-    if(!Object.keys(p).length) delete o[bn];
-    lsSet(PJT_GEN_KEY,JSON.stringify(o),true);
-    pjtRender();
-  }
-  /* what the open lists hold, for the tree's redraw check */
-  function pjtGenSig(bn){
-    var out=[];
-    if(pjtGenIsOpen(bn,'g:images')) out.push(projImageRows(bn).map(function(r){
-      return r.k==='file'?r.f.id:(r.uses[0]||{}).deck+':'+r.src.length;}));
-    if(pjtGenIsOpen(bn,'g:refs')) out.push(Object.keys(projBibEntries().all));
-    return out;
-  }
-  function pjtGenKids(bn,key){
-    var out=[];
-    function kid(kind,icon,name,title,go){
-      var r=document.createElement('div');
-      r.className='rp-row pjt-row pjt-genkid';
-      r.setAttribute('role','treeitem');r.tabIndex=-1;
-      r.dataset.key=key+'/'+out.length;r.dataset.kind=kind;
-      r.setAttribute('aria-level','2');
-      r.style.paddingLeft='22px';
-      r.appendChild(pfEl('span','rp-chev',''));
-      var ic=pfEl('span','rp-ic');ic.innerHTML=icon;r.appendChild(ic);
-      r.appendChild(pfEl('span','nm',name));
-      r.title=title;r._go=go;
-      out.push(r);
-    }
-    if(key==='g:images'){
-      projImageRows(bn).forEach(function(r){
-        if(r.k==='file'){
-          kid('image',bic('image'),projBase(r.f.path),r.f.path
-            +'. Press to open it',function(){projTabShow(bn,'f:'+r.f.id);});
-          return;
-        }
-        var u=r.uses[0]||{};
-        var where=binderShort(bn,{deck:u.deck})+' › slide '+((u.slide||0)+1);
-        kid('image',bic('image'),r.fname||where,'In '+where
-          +'. Press to go to it',function(){projGoTo(bn,u.deck,u.slide||0);});
-      });
-      if(!out.length) out.push(pfEl('div','pjt-genkid-none','No pictures yet'));
-    } else if(key==='g:refs'){
-      var all=projBibEntries().all;
-      Object.keys(all).sort().forEach(function(k){
-        var e=all[k]||{},t=String(e.title||'').replace(/[{}]/g,'');
-        kid('bib',bic('quote'),k+(t?' \u2014 '+t:''),(t||k)
-          +'. Press to show it in References',function(){
-            rpOpenKey=k;refPaneOpen({view:'all',in:''});});
-      });
-      if(!out.length) out.push(pfEl('div','pjt-genkid-none','No references yet'));
-    }
-    return out;
-  }
-  function pjtGenKidGo(row){
-    if(row&&typeof row._go==='function') row._go();
+  /* All references: the References pane beside the file on screen, or with
+     none, the References tab (Junoview's, not one of the project's tabs) */
+  function pjtRefsOpen(bn){
+    if(pjtRefsSide()) refPaneOpen({view:'all',in:''});
+    else if(APP&&typeof APP.refsShow==='function')
+      APP.refsShow({view:'proj',proj:bn});
   }
   function pjtFold(row,want){
     var bn=projOn(),path=row.dataset.path;
@@ -142169,15 +142329,6 @@
       menuHead(m,'All images');
       pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
       pjtWinRow(m,bn,key,'All images');
-    } else if(key==='g:refs'){
-      menuHead(m,'All references');
-      /* in the References pane beside the file, or on a tab */
-      if(!deckEl.classList.contains('pfp-open')&&stage.querySelector('.slide'))
-        pjtMenuRow(m,bic('quote'),'Open in the References pane',function(){
-          refPaneOpen({view:'all',in:''});});
-      pjtMenuRow(m,bic('window'),'Open as a tab',function(){
-        if(APP&&typeof APP.refsShow==='function')
-          APP.refsShow({view:'proj',proj:bn});});
     } else if(key.indexOf('p:')===0){
       var path=key.slice(2);
       menuHead(m,'the folder “'+projBase(path)+'”');
@@ -142392,8 +142543,6 @@
     if(!row) return '';
     var k=row.dataset.key||'';
     if(k.indexOf('p:')===0) return k.slice(2);
-    /* All images is the images folder (a picture dropped there) */
-    if(k==='g:images') return 'images';
     /* onto a file: into the folder it is in */
     var bn=projOn(),b=projRec(bn);
     if(k.indexOf('f:')===0){var f=projFile(bn,k.slice(2));return f?projParent(f.path):'';}
@@ -142406,7 +142555,7 @@
   function pjtDown(e){
     if(e.button!==0) return;
     var row=e.target.closest&&e.target.closest('.pjt-row');
-    if(!row||row.dataset.key==='g:images'||row.dataset.key==='g:refs') return;
+    if(!row) return;
     pjtDrag={row:row,x:e.clientX,y:e.clientY,on:false,to:null};
     document.addEventListener('pointermove',pjtMove,true);
     document.addEventListener('pointerup',pjtUp,true);
@@ -142773,13 +142922,16 @@
      A picture put on a slide from the project is an ordinary picture (its
      bytes in the deck, so the deck opens anywhere) with `pf`, the file it
      came from. All images uses `pf` to show where each file is used, and
-     Refresh uses it to put a replaced file's new bytes back. */
+     Refresh uses it to put a replaced file's new bytes back. A flip book's
+     pages that are pictures count as pictures. */
   function projEachImage(d,fn){
     (d&&d.slides||[]).forEach(function(s,si){
       (function walk(v){
         if(!v||typeof v!=='object') return;
         if(Array.isArray(v)){v.forEach(walk);return;}
         if(v.k==='image'&&typeof v.src==='string') fn(v,si);
+        if(v.k==='flip'&&Array.isArray(v.frames)) v.frames.forEach(function(f){
+          if(f&&typeof f.src==='string'&&/^data:image\//.test(f.src)) fn(f,si);});
         Object.keys(v).forEach(function(k){
           var x=v[k];
           if(x&&typeof x==='object') walk(x);
@@ -142863,7 +143015,8 @@
   }
   /* the picture onto the slide of the file under the page. `said`: what
      the toast says instead (a paste says what became of it) */
-  function projPlaceImage(bn,id,said){
+  /* `into`: the empty frame it fills, when one asked */
+  function projPlaceImage(bn,id,said,into){
     var f=projFile(bn,id);
     if(!f) return;
     projBlobGet(id).then(function(data){
@@ -142871,6 +143024,7 @@
       if(projPageKey) projPageClose(true);
       renderPresTabs();
       var ar=(f.w&&f.h)?f.h/f.w:0.75;
+      if(into) aimAtFrame(into);
       placeImage(data,ar,{pf:id,name:projBase(f.path)});
       toast(said||('Added “'+projBase(f.path)+'” — tied to '+f.path),
         said?6000:4000);
@@ -143205,9 +143359,10 @@
   function projPasteTakes(file,said){
     if(!file||!/^image\//i.test(file.type||'')) return false;
     if(typeof fszProjPics==='function'&&!fszProjPics()) return false;
-    if(objInto>=0) return false;        /* a frame asked: the frame's */
     var bn=projPicProject();
     if(!bn||deckEl.hidden||mode!=='edit') return false;
+    /* an empty frame that asked for it is filled once the file is made */
+    var into=takeObjInto();
     var nm=pasteNameOf(file)||projPasteName(file),f2=file;
     if(nm!==file.name){
       try{f2=new File([file],nm,{type:file.type,
@@ -143221,7 +143376,7 @@
       if(!pres||pres.name!==deck||deckEl.hidden) return;
       var f=projFile(bn,k.slice(2));
       projPlaceImage(bn,k.slice(2),f?('Pasted as '+f.path+', a picture of '
-        +'the project'):'');
+        +'the project'):'',into);
       if(said) said();
     });
     return true;
@@ -143229,13 +143384,16 @@
 
   /* ---- All images: every picture in the project ----
      A generated page: a table with the image, its size, where it is used,
-     its file path and a refresh button. There are two kinds of row: each
-     picture file of the project, with every slide using it; and each
-     picture that is only inside a presentation (pasted, or added from
-     this computer), the same picture used twice listed once. Refresh: a
-     file's uses take the file as it is now; a picture added from a file on
-     this computer is read from that file again. */
-  function projImageRows(bn){
+     its file path and a refresh button. It is every picture the project's
+     files show, not its images folder, so there are two kinds of row: each
+     picture file of the project that a slide uses, with every slide using
+     it; and each picture that is only inside a presentation (pasted, or
+     added from this computer), the same picture used twice listed once.
+     `withUnused` adds the picture files no slide uses (the Image pop-up's
+     own list, to place one). Refresh: a file's uses take the file as it is
+     now; a picture added from a file on this computer is read from that
+     file again. */
+  function projImageRows(bn,withUnused){
     var b=projRec(bn),rows=[],bySrc={};
     var have=Object.create(null),uses=Object.create(null);
     if(!b) return rows;
@@ -143264,7 +143422,7 @@
         if(a.fname&&!r.fname) r.fname=a.fname;
       });
     });
-    return rows;
+    return withUnused?rows:rows.filter(function(r){return r.uses.length;});
   }
   function projImagesPage(col,bn){
     var rows=projImageRows(bn);
@@ -143292,21 +143450,11 @@
       +'needed (pictures that need permission are named), and every picture '
       +'tied to a file takes the file’s current contents',
       function(){projRefreshAll(bn);}));
-    /* "Upload into [folder]": the folder is shown and can be changed here */
-    var dsel=projDirSelect(bn,'images');dsel.id='pfp-images-dir';
-    var up=pfBtn(bic('upload'),'Upload into','Add pictures from this computer to '
-      +'the folder chosen in the list beside the button',function(){
-        projUploadAsk(bn,dsel.value,function(){projPageDraw();},'image/*');});
-    up.id='pfp-images-up';
-    acts.appendChild(up);
-    acts.appendChild(dsel);
-    acts.appendChild(pfBtn(bic('nb'),'Notebook figure…','A figure of an open '
-      +'notebook, as a file of the project tied to the notebook',function(){
-        projNbPick(bn,dsel.value);}));
     col.appendChild(acts);
     projSrcCheckAll(bn);
     if(!rows.length){
-      col.appendChild(pfEl('p','pfp-hint','No pictures in the project yet.'));
+      col.appendChild(pfEl('p','pfp-hint','No slide in the project has a '
+        +'picture yet.'));
       return;
     }
     /* image size preference (data-isz) */
@@ -143993,15 +144141,12 @@
       host.addEventListener('click',function(e){
         var row=e.target.closest&&e.target.closest('.pjt-row');
         if(!row) return;
-        if(row.classList.contains('pjt-genkid')){pjtGenKidGo(row);return;}
         pjtSelect(row,false);
         if(row.dataset.key.indexOf('p:')===0
            &&(e.target.closest('.rp-chev')||e.detail===1)){
           /* a folder folds on one click, as Overleaf's do */
           pjtFold(row);
         }
-        if(row.dataset.key.indexOf('g:')===0&&e.target.closest('.rp-chev'))
-          pjtGenToggle(projOn(),row.dataset.key);
       });
       host.addEventListener('dblclick',function(e){
         var row=e.target.closest&&e.target.closest('.pjt-row');
@@ -144021,6 +144166,14 @@
       /* (files dropped from the desktop: the window's drop, 57y
          projDropTake, into the folder under the pointer) */
     }
+    /* All images and All references, under the tree: as their rows in
+       File control open them */
+    var ai=$('#pjt-all-images');
+    if(ai) ai.addEventListener('click',function(){
+      var bn=projOn();if(bn) projTabShow(bn,'g:images');});
+    var ar=$('#pjt-all-refs');
+    if(ar) ar.addEventListener('click',function(){
+      var bn=projOn();if(bn) pjtRefsOpen(bn);});
     var nb=$('#pjt-new');
     if(nb) nb.addEventListener('click',function(e){
       e.stopPropagation();pjtNewMenu(nb);});
@@ -146118,6 +146271,9 @@
       var d=pjtDropDirAt(x,y);
       return {bn:bn,dir:d==null?'':d,where:'tree'};
     }
+    /* All images, under the tree, is the images folder */
+    if(el.closest('#pjt-all-images')&&projOn())
+      return {bn:projOn(),dir:'images',where:'tree'};
     var fc=el.closest('#deck-folder');
     if(fc){
       var nm=(typeof fdpName==='function')?fdpName():'';
@@ -148637,7 +148793,7 @@
     '#fmt-txcol-btn','#fmt-txquick','#fmt-highlightwrap','#fmt-hlquick',
     '#fmt-bulletswrap','#fmt-numberswrap',
     '#fmt-bullets','#fmt-numbers','#fmt-indent','#fmt-outdent',
-    '#tx-run-align','#fmt-al-btn','#fmt-al-left','#fmt-al-center',
+    '#tx-run-align','#fmt-al-left','#fmt-al-center',
     '#fmt-al-right','#fmt-al-justify'];
   function jnTxFmt(){
     /* (and while a press on the ribbon -- the face's list, the size -- has
@@ -148677,16 +148833,6 @@
       ||'left'):'left';
     ['left','center','right','justify'].forEach(function(k){
       press('#fmt-al-'+k,al===k);});
-    var alb=$('#fmt-al-btn');
-    if(alb){
-      var w={left:['alignleft','Left'],center:['aligncentre','Centre'],
-        right:['alignright','Right'],justify:['alignjustify','Justify']}[al];
-      var i=alb.querySelector('i[data-ic],svg.bic');
-      if(i&&i.getAttribute&&i.getAttribute('data-ic')!==w[0]&&typeof bic==='function'){
-        var t=document.createElement('span');t.innerHTML=bic(w[0]);
-        if(t.firstChild) alb.replaceChild(t.firstChild,i);
-      }
-    }
     return true;
   }
   /* the ribbon says what the note's words are, or that none are typed in */
@@ -148723,10 +148869,13 @@
      What you type is kept as you pause, and is one undo step when the note
      is closed; a new note with nothing in it is never made, and a note
      emptied is taken away. With no `page` (a project with no notes page
-     yet), `makePage` makes one as the first note is kept. */
+     yet), `makePage` makes one as the first note is kept. `add` ('line',
+     'dot' or 'end') opens the words with the caret on a new line, a new dot
+     point or the end of the last line (a quick note, 59g). */
   function jnEditor(o){
     var note=deep(o.note),page=o.page,wrote=!o.fresh,timer=null,done=false,
       changed=false,tickShut=false,ro=!!page&&jnRo(page);
+    var addWait=ro?'':o.add||'',tailEl=null;
     var root=jnEl('div','jn-ed'+(ro?' is-ro':'')
       +(o.layout==='page'?' jn-ed-pg':''));   /* a note as a page */
     jnPaint(root,note.color);
@@ -148781,7 +148930,15 @@
       if(al.length) note.aliases=al; else delete note.aliases;
       if(!note.items&&bodyEl){
         /* embeds and formulas as the note keeps them, 59f2 */
-        var r=jnReadBody(typeof jnBodyOut==='function'?jnBodyOut(bodyEl):bodyEl);
+        var src=typeof jnBodyOut==='function'?jnBodyOut(bodyEl):bodyEl;
+        /* the line opened for a quick note's words is not kept while
+           nothing is in it */
+        if(tailEl&&tailEl.parentNode===bodyEl&&!tailEl.nextElementSibling
+           &&paraEmpty(tailEl)){
+          if(src===bodyEl) src=bodyEl.cloneNode(true);
+          src.removeChild(src.lastElementChild);
+        }
+        var r=jnReadBody(src);
         note.text=r.text;
         if(r.html) note.html=r.html; else delete note.html;
       }
@@ -149357,8 +149514,36 @@
           if(!bodyEl.isContentEditable&&bodyEl._beginEdit) bodyEl._beginEdit();
           bodyEl.focus();
           var s=getSelection();s.selectAllChildren(bodyEl);s.collapseToEnd();
+          if(addWait) addHere(s);
         }catch(e){}
       }
+    }
+    /* o.add, once, as the words are first gone to: a new line or dot point
+       after the last paragraph, or the end of that paragraph, with the
+       caret there. Words added to the end of a line are a space from it. */
+    function addHere(s){
+      var add=addWait;addWait='';
+      if(add!=='end'&&(add==='dot'||paraEls(bodyEl).length)){
+        parasDraw(bodyEl,[paraNew(add==='dot'?{list:'bullet'}:{},'')]);
+        tailEl=bodyEl.lastElementChild;
+        blank();
+      }
+      var ps=paraEls(bodyEl),p=ps[ps.length-1];
+      if(!p) return;
+      var r=document.createRange();
+      if(paraEmpty(p)) r.setStart(p,0); else {r.selectNodeContents(p);r.collapse(false);}
+      s.removeAllRanges();s.addRange(r);
+      if(add!=='end'||paraEmpty(p)) return;
+      var at=[r.startContainer,r.startOffset];
+      bodyEl.addEventListener('beforeinput',function sp(e){
+        bodyEl.removeEventListener('beforeinput',sp);
+        var q=s.rangeCount?s.getRangeAt(0):null;
+        if(e.inputType!=='insertText'||!e.data||/^\s/.test(e.data)||!q
+           ||!q.collapsed||q.startContainer!==at[0]||q.startOffset!==at[1]
+           ||/\s$/.test(p.textContent)) return;
+        e.preventDefault();
+        document.execCommand('insertText',false,' '+e.data);
+      });
     }
     function close(){
       if(done) return;
@@ -156771,7 +156956,8 @@
      one used, or one made as the first word is kept, in the project when
      there is one) and nothing else changed. Keep in chooses another notes
      page. Esc, Close or a press outside keeps what was written. The caret
-     beside Quick note chooses where it goes (jnQuickMenu). */
+     beside Quick note chooses where it goes (jnQuickMenu): a note chosen
+     there is opened in the same box instead of a new one. */
   var jnQuickNow=null;
   /* where a quick note goes: [the pages to choose from, the first of them
      the one it goes to] and, when there is none yet, how one is made */
@@ -156808,8 +156994,9 @@
   /* ---- Where a quick note goes, chosen ----
      The caret beside Quick note chooses the notes page it is kept in, then
      a new note or one already there, by its name, and for one already there
-     how the words go in: as a new line, as a dot point, or on to the end of
-     its last line. Kept in this browser. A note since gone, binned or made
+     where the caret waits as it opens: on a new line, on a new dot point,
+     or at the end of its last line (jnEditor's `add`). Kept in this
+     browser. A note since gone, binned or made
      a checklist is a new note again, and a page gone or read only is no
      choice at all. */
   var JN_QUICK_HOW=[['line','As a new line'],['dot','As a dot point'],
@@ -156829,28 +157016,6 @@
   function jnQuickNotes(page){
     return jnNotesOf(page).filter(function(n){return !n.bin&&!n.items;})
       .slice().sort(function(a,b){return (b.at||0)-(a.at||0);});
-  }
-  /* words added to a note already there, as the choice says; each line
-     typed is a line, or a dot point, of its own */
-  function jnQuickAppend(page,id,words,how){
-    var g=jnFind(id,page);
-    if(!g||g.page!==page) return false;
-    var lines=String(words||'').split(/\r?\n/).map(function(l){
-      return l.trim();}).filter(Boolean);
-    if(!lines.length) return false;
-    var ps=parasFrom({k:'text'},g.note.text||'',g.note.html||'').map(
-      function(p){var c={};Object.keys(p).forEach(function(k){c[k]=p[k];});
-        return c;});
-    /* (an empty note is one empty paragraph) */
-    if(ps.length===1&&!paraPlain(ps[0].h).trim()) ps=[];
-    if(how==='end'&&ps.length){
-      var last=ps[ps.length-1],had=paraPlain(last.h).trim();
-      last.h=(had?last.h.replace(/(<br>)+$/,'')+' ':'')+esc(lines.shift());
-    }
-    lines.forEach(function(l){
-      ps.push(paraNew(how==='dot'?{list:'bullet'}:{},esc(l)));});
-    return jnDo(page,[{k:'set',ids:[id],f:{text:parasText(ps),
-      html:parasPlain(ps,{k:'text'})?'':parasHtml(ps),at:Date.now()}}]);
   }
   /* the caret's menu */
   function jnQuickMenu(btn){
@@ -156921,76 +157086,19 @@
     if(!to) return 'Where a quick note goes: a notes page, a new note or one '
       +'already written, and how the words are added';
     var g=to.id?jnFind(to.id,to.page):null;
-    return 'Quick notes go '+(g?'on to “'+jnName(g.note)+'”, '
-      +JN_QUICK_HOW.filter(function(h){return h[0]===to.how;})[0][1]
-        .toLowerCase():'into a new note')
-      +', in “'+jnPageName(to.page)+'”. Press to change it';
-  }
-  /* a quick note on to a note already written: a box for the words, and
-     they go in as the note is left (Esc, Done or a press outside) */
-  function jnQuickAdd(to){
-    var g=jnFind(to.id,to.page);
-    if(!g) return null;
-    var sh=jnEl('div','jn-modal jn-quick');
-    sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
-    sh.setAttribute('aria-label','Quick note');
-    var box=jnEl('div','jn-quick-box');
-    var hd=jnEl('div','jn-quick-hd');
-    hd.appendChild(jnEl('h3','jn-quick-h','Quick note'));
-    hd.appendChild(jnEl('span','jn-spring'));
-    hd.appendChild(jnEl('span','jn-quick-to','Adding to “'+jnName(g.note)
-      +'” in “'+jnPageName(to.page)+'”, '+JN_QUICK_HOW.filter(function(h){
-        return h[0]===to.how;})[0][1].toLowerCase()));
-    box.appendChild(hd);
-    var ta=jnEl('textarea','jn-quick-add');
-    ta.setAttribute('aria-label','The words to add');
-    ta.placeholder=to.how==='dot'?'Each line a dot point':'The words to add';
-    ta.rows=4;
-    box.appendChild(ta);
-    var acts=jnEl('div','jn-quick-acts');
-    var done=jnBtn(bic('tick'),'Done','Add the words and close (Esc)',
-      function(){close();});
-    acts.appendChild(jnEl('span','jn-spring'));acts.appendChild(done);
-    box.appendChild(acts);
-    sh.appendChild(box);
-    var back=document.activeElement,shut=false;
-    function close(){
-      if(shut) return;
-      shut=true;
-      sh.remove();
-      if(jnQuickNow===me) jnQuickNow=null;
-      document.removeEventListener('mousedown',pressed,true);
-      if(jnQuickAppend(to.page,to.id,ta.value,to.how)){
-        jnQuickLastSet(to.page);
-        var gg=jnFind(to.id,to.page);
-        toastActs('Added to “'+jnName(gg?gg.note:g.note)+'”',[['Open the note',
-          function(){jnPageOpen(to.page,to.id);}]],6000);
-      }
-      if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
-    }
-    function pressed(e){
-      if(!box.contains(e.target)&&!(e.target.closest
-         &&e.target.closest('.sh-menu,#ask-dlg,#deck-toast')))
-        close();
-    }
-    document.addEventListener('mousedown',pressed,true);
-    sh.addEventListener('click',function(e){e.stopPropagation();});
-    sh.addEventListener('keydown',function(e){
-      e.stopPropagation();
-      if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();close();}
-    });
-    (deckEl&&!deckEl.hidden?deckEl:document.body).appendChild(sh);
-    var me={close:close,commit:function(){},el:sh,
-      focus:function(){try{ta.focus();}catch(e){}}};
-    jnQuickNow=me;
-    me.focus();
-    return me;
+    return (g?'Quick note opens “'+jnName(g.note)+'” in “'
+      +jnPageName(to.page)+'”, to add '+JN_QUICK_HOW.filter(function(h){
+        return h[0]===to.how;})[0][1].toLowerCase()
+      :'Quick notes go into a new note in “'+jnPageName(to.page)+'”')
+      +'. Press to change it';
   }
   function jnQuick(){
     if(jnQuickNow){jnQuickNow.focus();return;}
-    var to0=jnQuickTo();
-    if(to0&&to0.id&&jnQuickAdd(to0)) return jnQuickNow;
-    var Q=jnQuickPages(),page=Q.first;
+    /* a note chosen with the caret is opened, the caret where the words go;
+       otherwise a new note */
+    var to0=jnQuickTo(),g0=to0&&to0.id?jnFind(to0.id,to0.page):null;
+    var at0=g0?g0.note.at:0;
+    var Q=jnQuickPages(),page=g0?to0.page:Q.first;
     var sh=jnEl('div','jn-modal jn-quick');
     sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
     sh.setAttribute('aria-label','Quick note');
@@ -156999,7 +157107,7 @@
     hd.appendChild(jnEl('h3','jn-quick-h','Quick note'));
     hd.appendChild(jnEl('span','jn-spring'));
     var where=null;
-    if(Q.pages.length>1||!page){
+    if(!g0&&(Q.pages.length>1||!page)){
       var lab=jnEl('label','jn-take-page','Keep in');
       where=jnEl('select','rbn-sel');
       if(!page){
@@ -157020,7 +157128,8 @@
     } else hd.appendChild(jnEl('span','jn-quick-to','Kept in “'+jnPageName(page)+'”'));
     box.appendChild(hd);
     var back=document.activeElement;
-    var ed=jnEditor({page:page,note:{id:jnId(),title:'',text:'',made:Date.now(),
+    var ed=jnEditor(g0?{page:page,note:g0.note,add:to0.how,onDone:shut}
+      :{page:page,note:{id:jnId(),title:'',text:'',made:Date.now(),
       at:Date.now()},fresh:true,makePage:function(){
         var made=Q.make?Q.make():'';
         if(made&&where){
@@ -157029,19 +157138,25 @@
           where.value=made;
         }
         return made;
-      },onDone:function(n){
-        sh.remove();
-        if(jnQuickNow===me) jnQuickNow=null;
-        document.removeEventListener('mousedown',pressed,true);
-        jnBoardsDraw();
-        var to=(where&&where.value)||page;
-        if(n&&to){
-          jnQuickLastSet(to);
-          toastActs('Note kept in “'+jnPageName(to)+'”',[['Open notes page',
-            function(){jnOpenPage(to);}]],6000);
-        }
-        if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
-      }});
+      },onDone:shut});
+    function shut(n){
+      sh.remove();
+      if(jnQuickNow===me) jnQuickNow=null;
+      document.removeEventListener('mousedown',pressed,true);
+      jnBoardsDraw();
+      var to=(where&&where.value)||page;
+      var gg=g0?jnFind(g0.note.id,page):null;
+      if(gg&&gg.note.at!==at0){
+        jnQuickLastSet(page);
+        toastActs('Added to “'+jnName(gg.note)+'”',[['Open the note',
+          function(){jnPageOpen(page,gg.note.id);}]],6000);
+      } else if(!g0&&n&&to){
+        jnQuickLastSet(to);
+        toastActs('Note kept in “'+jnPageName(to)+'”',[['Open notes page',
+          function(){jnOpenPage(to);}]],6000);
+      }
+      if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
+    }
     ed.el.classList.add('jn-ed-quick');
     box.appendChild(ed.el);
     sh.appendChild(box);
@@ -188374,6 +188489,7 @@
   lbInlineBoot();             /* its pictures in line */
   lbCiteBoot();               /* its citations and references */
   picBoot();                  /* Insert > Image's pop-up and From files */
+  allTextBoot();              /* the Text tab's All text and All images */
   citeUiBoot();               /* References > Add source, Insert citation, Import .bib */
   rpBoot();                   /* the References pane, New .bib file and Export .bib */
   refBoot();                  /* \ref and Insert reference */

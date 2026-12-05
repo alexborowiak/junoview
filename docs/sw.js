@@ -16,11 +16,11 @@
    over the old one's runtime files instead of fetching them again
    (activate), and fetches its own new files at install.
 
-   77e3a4303ea3 is replaced by build_web() with a hash of junoview.zip:
+   aeb83dbe6be2 is replaced by build_web() with a hash of junoview.zip:
    a new build retires the old cache on activate, and an unchanged package
    produces an unchanged worker, so the committed docs/ build stays
    diff-free (same rule as the zip itself). */
-var VERSION = '77e3a4303ea3';
+var VERSION = 'aeb83dbe6be2';
 var CACHE = 'junoview-' + VERSION;
 
 /* the app itself — if any of these fail to cache, the install fails,
@@ -30,7 +30,7 @@ var CACHE = 'junoview-' + VERSION;
    marker. The page is './' and only './': index.html is the same page,
    and an offline navigation to it is answered with './' below. */
 var CORE = ['./', 'web-worker.js', 'LICENSE', 'NOTICE',
-  'THIRD_PARTY_NOTICES.html', 'manifest.webmanifest', 'icon.svg', 'core.7a45e8f09442501a.css', 'app.c3422ff7e8a599af.css', 'deck.3a34ca99d59316d6.css', 'icons.b287b145cc512326.js', 'app.d26ab6c56fa5876d.js', 'pptx.cbb4194f5515f591.js', 'deck.2a06b46ec4aeaf25.js'];
+  'THIRD_PARTY_NOTICES.html', 'manifest.webmanifest', 'icon.svg', 'core.7a45e8f09442501a.css', 'app.96384af2078dda3c.css', 'deck.fa2297fe2cc257a9.css', 'icons.b287b145cc512326.js', 'app.13383281afbec0ff.js', 'pptx.cbb4194f5515f591.js', 'deck.e5a9912514540b49.js'];
 /* ...and a content-hashed name can never hold anything else, so a cached
    copy of one is final, like a CDN file: no refresh behind it */
 var HASHED_RE = /\.[0-9a-f]{16}\.(css|js|html)$/;

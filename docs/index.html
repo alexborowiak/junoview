@@ -64,8 +64,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15130f">
 <link rel="stylesheet" href="core.7a45e8f09442501a.css">
-<link rel="stylesheet" href="app.c3422ff7e8a599af.css">
-<link rel="stylesheet" href="deck.3a34ca99d59316d6.css">
+<link rel="stylesheet" href="app.96384af2078dda3c.css">
+<link rel="stylesheet" href="deck.fa2297fe2cc257a9.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -120,7 +120,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="77e3a4303ea3">
+<meta name="junoview-build" content="aeb83dbe6be2">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -213,7 +213,7 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='77e3a4303ea3';
+  window.__jvBuild='aeb83dbe6be2';
   window.__jvUpdateBar=function(){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
@@ -1026,13 +1026,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 3 Dec 2026 at 21:07 (commit 79729b87)">v0.2.0 build 2036</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 5 Dec 2026 at 19:27 (commit 144f7d45)">v0.2.0 build 2039</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 3 Dec 2026 at 21:07 (commit 79729b87)">v0.2.0 build 2036</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 5 Dec 2026 at 19:27 (commit 144f7d45)">v0.2.0 build 2039</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -4916,7 +4916,7 @@ With the keyboard: the arrows walk the list (Right opens a folder, Left closes i
 
 Drag a file onto a folder to move it there. Drop pictures, .bib or text files -- or a whole folder -- from your computer onto a folder to upload them. Right-click anything to open, rename, move or delete it.
 
-Each upload keeps its source, a file on your computer or a notebook's figure: Refresh from source reads it again wherever it is used, and a dot says the source changed. All images lists every picture, where it is used, and Refresh.
+Each upload keeps its source, a file on your computer or a notebook's figure: Refresh from source reads it again wherever it is used, and a dot says the source changed. All images, under the list, shows every picture the files use, where, and Refresh.
 
 Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
         >?</button>
@@ -4928,6 +4928,17 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
     </div>
     <div class="pj-list pjt-list" id="pjt-list" role="tree"
       aria-label="The project's files"></div>
+    <!-- every picture and every reference the project's files use: pages of
+         their own, not files, so apart from the tree -->
+    <div class="pjt-all" id="pjt-all">
+      <button class="dbtn rp-btn" id="pjt-all-images" type="button"
+        title="Every picture the project's files show: its size, where it is
+ used, its path, and Refresh. Drop pictures here to add them to the images
+ folder"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.2"/><circle cx="5.7" cy="6.4" r="1.1"/><path d="m4 12 3.3-3.8 2.2 2.3 1.9-2L14 12"/></svg> All images</button>
+      <button class="dbtn rp-btn" id="pjt-all-refs" type="button"
+        title="Every reference: this project's, the global ones and this
+ file's own"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 7.4h3v4H3zM3 7.4c0-2 .8-3.2 2.6-3.8"/><path d="M9.6 7.4h3v4h-3zM9.6 7.4c0-2 .8-3.2 2.6-3.8"/></svg> All references</button>
+    </div>
     <input type="file" id="pjt-file" multiple hidden>
   </section>
   <div class="fs-footer">
@@ -7193,6 +7204,23 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                  presentation, which "Presentation type" would suggest -->
             <span class="rbn-lab">Deck text</span>
           </span>
+          <!-- Contents: every text box of the presentation in one table, and
+               the project's All images narrowed to this presentation (in a
+               project only) -->
+          <span class="rbn-grp rbn-contents" data-tab="text"
+            data-fold-ic="text">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="dsg-alltext"
+                title="Every text box of this presentation in one table: its
+ words to read and edit, its type, size, colour, font and place"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.4 4.6V3.2h9.2v1.4"/><path d="M8 3.2v9.6"/><path d="M6.2 12.8h3.6"/></svg><span>All text</span></button>
+              <button class="fx-tile big-tile rbn-tall" id="dsg-allimages"
+                hidden title="The project's All images, showing the pictures
+ of this presentation; Every file shows the whole project's"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.2"/><circle cx="5.7" cy="6.4" r="1.1"/><path d="m4 12 3.3-3.8 2.2 2.3 1.9-2L14 12"/></svg><span>All images</span></button>
+            </span>
+            <span class="rbn-lab">Contents</span>
+          </span>
           <!-- Autocorrect's one switch, on the row, lit while it is on. -->
           <span class="rbn-grp rbn-typing" data-tab="text"
             data-fold-ic="autocorrect">
@@ -9318,26 +9346,18 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
  the box itself"
                   ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M7.8 3.8h5.6M7.8 8h5.6M7.8 12.2h5.6"/><path d="m3 5.6 2.4 2.4L3 10.4"/></svg> Indent</button>
               </span>
-              <!-- the four alignments, one button -->
-              <span class="sh-drop opt-drop" id="tx-run-align">
-                <button class="dbtn etm" id="fmt-al-btn" hidden
-                  aria-haspopup="true" aria-expanded="false"
-                  title="Align the paragraphs: left, centre, right or
- justify"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.4h11.2M2.4 6.6h7M2.4 9.8h11.2M2.4 13h7"/></svg><span class="fmt-lbl"><span
-                  class="fmt-alword">Left</span> &#9662;</span></button>
-                <div class="sh-menu opt-panel al-menu" id="fmt-al-menu"
-                  hidden data-built="1" data-close="1"
-                  role="group" aria-label="Alignment">
-                <button class="dbtn etm vw-opt" id="fmt-al-left" aria-pressed="false"
+              <!-- left, centre and right on the row, the one that is on
+                   pressed: they are used too often to sit behind a menu.
+                   Justify is in Paragraph (four on the row fold Font away
+                   at 1300px) -->
+              <span class="rbn-cell rbn-seg" id="tx-run-align" role="group"
+                aria-label="Alignment">
+                <button class="dbtn etm" id="fmt-al-left" aria-pressed="false" hidden
                 title="Align left (Ctrl+L)"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.4h11.2M2.4 6.6h7M2.4 9.8h11.2M2.4 13h7"/></svg> Left</button>
-                <button class="dbtn etm vw-opt" id="fmt-al-center" aria-pressed="false"
+                <button class="dbtn etm" id="fmt-al-center" aria-pressed="false" hidden
                 title="Align centre (Ctrl+E)"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.4h11.2M4.5 6.6h7M2.4 9.8h11.2M4.5 13h7"/></svg> Centre</button>
-                <button class="dbtn etm vw-opt" id="fmt-al-right" aria-pressed="false"
+                <button class="dbtn etm" id="fmt-al-right" aria-pressed="false" hidden
                 title="Align right (Ctrl+R)"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.4h11.2M6.6 6.6h7M2.4 9.8h11.2M6.6 13h7"/></svg> Right</button>
-                <button class="dbtn etm vw-opt" id="fmt-al-justify" aria-pressed="false"
-                title="Justify (Ctrl+J): every full line meets both edges"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.4h11.2M2.4 6.6h11.2M2.4 9.8h11.2M2.4 13h7"/></svg> Justify</button>
-                </div>
               </span>
               <!-- Line spacing is a button on the row, not a section inside
                    the Paragraph window. It keeps its id and its menu. -->
@@ -9358,6 +9378,13 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                   ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 13.4V7.6a2.4 2.4 0 0 1 2.4-2.4h6.6"/><path d="m9.8 2.8 2.4 2.4-2.4 2.4"/></svg> Paragraph &#9662;</button>
                 <div class="sh-menu opt-panel para-panel" id="fmt-para-menu"
                   hidden data-built="1">
+                  <!-- the fourth alignment; the other three are on the row -->
+                  <div class="hd-lab">alignment</div>
+                  <div class="opt-row" id="fmt-para-al">
+                    <button class="dbtn etm" id="fmt-al-justify" aria-pressed="false" hidden
+                    title="Justify (Ctrl+J): every full line meets both edges"
+                    ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.4h11.2M2.4 6.6h11.2M2.4 9.8h11.2M2.4 13h7"/></svg> Justify</button>
+                  </div>
                   <!-- the line's level (PowerPoint's Increase / Decrease
                        List Level), then the box's own indent, each named for
                        what it moves -->
@@ -12027,7 +12054,7 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
 <script src="icons.b287b145cc512326.js"></script>
-<script src="app.d26ab6c56fa5876d.js"></script>
+<script src="app.13383281afbec0ff.js"></script>
 <script src="pptx.cbb4194f5515f591.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -12178,6 +12205,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   open(0,true);
 })();
 </script>
-<script src="deck.2a06b46ec4aeaf25.js"></script>
+<script src="deck.e5a9912514540b49.js"></script>
 </body>
 </html>
