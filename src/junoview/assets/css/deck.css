@@ -9841,10 +9841,26 @@ body.light .rbn-geom input{color:var(--ink-2);background:var(--input-bg);
    as wide as whatever stood under it). A cell whose every button is
    hidden takes no column. */
 .rbn-cell#tx-run-style .dbtn,.rbn-cell#tx-run-align .dbtn{padding:3px 7px;}
-/* Outdent and Indent are a pair: one padding and one width, so neither
-   word reads larger than the other */
-.rbn-cell#tx-list-levels .dbtn{padding:3px 7px;min-width:6.8em;
-  justify-content:center;}
+/* Outdent and Indent are a pair: one padding and one width, the wider
+   word's (equal grid columns), so neither word reads larger */
+.rbn-cell#tx-list-levels{display:grid;grid-auto-flow:column;
+  grid-auto-columns:1fr;}
+.rbn-cell#tx-list-levels .dbtn{padding:3px 7px;justify-content:center;}
+/* ...and both runs give up padding with the rest of the row: their ids
+   would otherwise outrank the density rungs, and the alignment run is
+   the widest thing in Paragraph */
+.deck.erc3 .rbn-cell#tx-run-align .dbtn,
+.deck.erc3 .rbn-cell#tx-list-levels .dbtn{padding-left:4px;padding-right:4px;}
+.deck.erc-tight .rbn-cell#tx-list-levels .dbtn{
+  padding-left:3px;padding-right:3px;gap:3px;}
+/* the alignment run, a step further: at a notes page's width it is what
+   decides whether the Font group keeps its row */
+.deck.erc-tight .rbn-cell#tx-run-align .dbtn{
+  padding-left:2px;padding-right:2px;gap:2px;}
+/* B I U S and the raised and lowered letters are the widest cell of the
+   Font group's column; at the last rung they narrow too */
+.deck.erc-tight .rbn-cell#tx-run-style .dbtn.etm{min-width:24px;
+  padding-left:3px;padding-right:3px;}
 .rbn-cell#tx-run-style .dbtn.etm{min-width:28px;justify-content:center;}
 /* The child combinator matters. Without it the <b>/<i>/<u>/<s> inside the
    hidden buttons would count as "something showing", so B/I/U/S and

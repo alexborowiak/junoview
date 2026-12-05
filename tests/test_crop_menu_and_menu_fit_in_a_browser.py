@@ -222,7 +222,13 @@ def test_object_comes_first_and_is_what_a_click_opens(open_deck, an):
         -b.getBoundingClientRect().left)
       .map(b=>b.dataset.tab+(b.getAttribute('aria-selected')==='true'
         ?'*':''))""")
-    assert tabs == ["object*", "style"]
+    # Object first on the strip; a click opens it, but a text box opens
+    # Style, the tab of its font and paragraphs (named Text box)
+    if an["k"] == "text":
+        assert tabs == ["object", "style*"]
+        assert pg.inner_text("#rbn-tab-style") == "Text box"
+    else:
+        assert tabs == ["object*", "style"]
     # on Style, another click stays on Style
     pg.click("#rbn-tab-style")
     pg.wait_for_timeout(200)
