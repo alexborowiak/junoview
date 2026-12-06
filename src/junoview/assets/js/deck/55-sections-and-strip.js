@@ -209,6 +209,32 @@
     toast('Now a version of slide '+slideNo(r?r.at:i-1)
       +'. The show plays the master, Version 1');
   }
+  /* One version out of its group, as one undo step. The slide you were on
+     stays where it was; deleting the version you are on shows the one that
+     took its place in the group (the next, or the one before at the end).
+     A master deleted hands the show to the next version, and a group left
+     with one slide is a plain slide again (normAlts), without the
+     "Version n" name it was given. Returns false for a slide on its own. */
+  function delVersion(i){
+    var r=altRun(i); if(!r) return false;
+    histSettle();
+    var s=pres.slides[i],keep=pres.slides[cur];
+    var nm=s.label||('Version '+(i-r.at+1));
+    var said=(i===r.at)?'“'+(pres.slides[i+1].label||'Version 2')
+      +'” is the master now':'';
+    pres.slides.splice(i,1);
+    if(r.n===2){
+      var lone=pres.slides[r.at];
+      if(lone&&lone.label&&/^Version \d+$/.test(lone.label)) delete lone.label;
+    } else altRelabel(r.at);
+    cur=(keep===s)?Math.min(i,r.at+r.n-2):pres.slides.indexOf(keep);
+    if(cur<0) cur=Math.max(0,Math.min(i,pres.slides.length-1));
+    activePane=-1;selAnnot=null;selSet=[];
+    normSections();markDirty();refresh();
+    toast('“'+nm+'” deleted'+(said?'. '+said:'')
+      +'. Ctrl+Z brings it back',5000);
+    return true;
+  }
   /* every group open, or every group shut (the strip's Versions button) */
   function altAllSet(open){
     altOpen={};
@@ -787,6 +813,17 @@
         prm.addEventListener('click',function(e){
           e.stopPropagation();starVersion(+row.dataset.idx);});
         marks.appendChild(prm);
+      }
+      /* each version shown in the group can be deleted where it is
+         listed, the master too (the next version takes its place) */
+      if(isAlt||(ar&&altOpen[ar.gid])){
+        var vdl=document.createElement('button');
+        vdl.type='button';vdl.className='film-mark alt-pill alt-del';
+        vdl.textContent='✕ Delete';
+        vdl.title='Delete this version. Ctrl+Z brings it back';
+        vdl.addEventListener('click',function(e){
+          e.stopPropagation();delSlide(+row.dataset.idx);});
+        marks.appendChild(vdl);
       }
       /* how many builds the slide has, as a count rather than a dot: it is
          what you want to know before clicking into the slide. */
@@ -1701,12 +1738,18 @@
         altRelabel(ar0.at);
         cur=to;normSections();markDirty();refresh();
       },'Take it out of the group and put it after, as an ordinary slide');
+      row('Delete this version',function(){delSlide(i);},
+        'The master and the other versions stay. Ctrl+Z brings it back',
+        'exit');
     } else if(ar0){
       row(altOpen[ar0.gid]?'Hide its versions':'Show its versions',
         function(){
         if(altOpen[ar0.gid]) delete altOpen[ar0.gid]; else altOpen[ar0.gid]=1;
         renderFilm();
       },null,'versions');
+      row('Delete this version',function(){delSlide(i);},
+        'The next version becomes the master. Ctrl+Z brings it back',
+        'exit');
       row('Delete it and its versions',function(){
           askYes({title:'Delete this slide and its '+(ar0.n-1)+' version'
               +(ar0.n===2?'':'s')+'?',
@@ -2189,20 +2232,17 @@
         function(){delSlide(i,true);});
       return true;
     }
+    /* a version goes from its group: deleting a master promotes the
+       next version, and the toast names the version */
+    if(delVersion(i)) return true;
     histSettle();
-    /* deleting a main promotes the next version; a group left with one
-       member dissolves in normAlts. Say so. */
-    var ar=altRun(i),said='',n=slideNo(i);
-    if(ar&&i===ar.at&&ar.n>1){
-      var nx=pres.slides[i+1];
-      said='\u201c'+(nx.label||'Version 2')+'\u201d is the master now';
-    }
+    var n=slideNo(i);
     pres.slides.splice(i,1);
     if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
     activePane=-1;
     normSections();markDirty();refresh();
     /* a slide gone says so, and how to get it back */
-    toast(said||('Slide '+n+' deleted. Ctrl+Z brings it back'),5000);
+    toast('Slide '+n+' deleted. Ctrl+Z brings it back',5000);
     return true;
   }
   /* Whether the last thing chosen was a slide. Delete with no object

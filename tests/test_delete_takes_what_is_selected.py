@@ -44,8 +44,9 @@ def test_choosing_a_thumbnail_sets_it_and_a_press_on_the_slide_clears_it(
 
 def test_a_deleted_slide_says_so(out):
     fn = lift_fn(out, "delSlide")
-    assert "var ar=altRun(i),said='',n=slideNo(i);" in fn
-    assert ("toast(said||('Slide '+n+' deleted. Ctrl+Z brings it back'),"
-            "5000);") in fn
+    assert "var n=slideNo(i);" in fn
+    assert "toast('Slide '+n+' deleted. Ctrl+Z brings it back',5000);" in fn
+    # a version says which one went (delVersion, test_slide_versions.py)
+    assert fn.index("if(delVersion(i)) return true;") < fn.index("n=slideNo")
     # the number is read before the slide is taken out
     assert fn.index("n=slideNo(i)") < fn.index("pres.slides.splice(i,1);")

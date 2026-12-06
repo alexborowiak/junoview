@@ -164,10 +164,9 @@ def test_duplicate_never_grows_a_group(out):
     assert "    putSlideCopy(s,i);" in dup
 
 
-def test_deleting_the_main_promotes_the_next(out):
+def test_delete_slide_hands_a_version_to_its_group(out):
     body = out.split("  function delSlide(i){")[1].split("\n  }")[0]
-    assert "    if(ar&&i===ar.at&&ar.n>1){" in body
-    assert "is the master now" in body
+    assert "    if(delVersion(i)) return true;" in body
 
 
 def test_the_doors(out):
@@ -199,3 +198,85 @@ def test_the_tag_survives_every_rebuild():
     assert '"alt": (str, "The version group this slide belongs to.' in schema
     doc = (root / "DECK-FORMAT.md").read_text(encoding="utf-8")
     assert "| `alt` | str |" in doc
+
+
+# ------------------------------------------------------ deleting a version
+
+_DEL_STUBS = """
+var activePane=0,selAnnot=null,selSet=[],said=[],steps=0;
+function histSettle(){}
+function markDirty(){steps++;}
+function refresh(){}
+function normSections(){normAlts();}
+function toast(t){said.push(t);}
+function isLogbook(){return false;}
+function pageOf(){return {};}
+"""
+
+
+def _del(slides: list, at: int, on: int, verb: str = "delVersion"):
+    from helpers_js import lift_fn
+    src = assets.deck_js()
+    lifted = "\n".join(lift_fn(src, f) for f in
+                       ("delVersion", "delSlide", "altRelabel"))
+    return _run(_DEL_STUBS + lifted + f"""
+      pres.slides={json.dumps(slides)};cur={on};
+      var ok={verb}({at});
+      console.log(JSON.stringify({{ok:ok,cur:cur,steps:steps,said:said,
+        slides:pres.slides.map(function(s){{
+          return [s.t,s.alt||'',s.label||''];}})}}));
+    """)
+
+
+_GROUP = [{"t": "a"}, {"t": "m", "alt": "g"},
+          {"t": "v2", "alt": "g", "label": "Version 2"},
+          {"t": "v3", "alt": "g", "label": "Version 3"}, {"t": "z"}]
+
+
+def test_deleting_the_version_you_are_on_shows_the_next():
+    got = _del(_GROUP, 2, 2)
+    assert got["ok"] is True and got["steps"] == 1   # one undo step
+    assert got["slides"] == [["a", "", ""], ["m", "g", ""],
+                             ["v3", "g", "Version 2"], ["z", "", ""]]
+    assert got["cur"] == 2                            # the next version
+    assert got["said"] == ["“Version 2” deleted. "
+                           "Ctrl+Z brings it back"]
+
+
+def test_deleting_the_last_version_you_are_on_shows_the_one_before():
+    got = _del(_GROUP, 3, 3)
+    assert got["cur"] == 2 and got["slides"][2] == ["v2", "g", "Version 2"]
+
+
+def test_deleting_another_version_keeps_your_slide():
+    got = _del(_GROUP, 2, 4)
+    assert got["cur"] == 3 and got["slides"][got["cur"]][0] == "z"
+
+
+def test_deleting_the_master_promotes_the_next():
+    got = _del(_GROUP, 1, 1, "delSlide")
+    assert got["slides"][1:3] == [["v2", "g", ""], ["v3", "g", "Version 2"]]
+    assert got["cur"] == 1
+    assert "is the master now" in got["said"][0]
+
+
+def test_deleting_the_last_alternative_leaves_a_plain_slide():
+    two = [{"t": "m", "alt": "g"}, {"t": "v2", "alt": "g",
+                                    "label": "Version 2"}]
+    got = _del(two, 0, 0, "delSlide")
+    assert got["slides"] == [["v2", "", ""]] and got["cur"] == 0
+    got = _del(two, 1, 1, "delSlide")
+    assert got["slides"] == [["m", "", ""]] and got["cur"] == 0
+
+
+def test_a_slide_on_its_own_is_not_a_version():
+    got = _del(_GROUP, 0, 0)
+    assert got["ok"] is False and got["steps"] == 0
+
+
+def test_every_version_has_a_delete_door(out):
+    """Words and an icon on each version in the open group, and a row in
+    the strip's right-click menu, for a version and for its master."""
+    assert "vdl.textContent='\u2715 Delete';" in out
+    assert out.count("      row('Delete this version',"
+                     "function(){delSlide(i);},") == 2
