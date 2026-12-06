@@ -4282,6 +4282,27 @@ body.files-auto .filespane:focus-within{transform:none;}
   body.files-right.files-open:not(.files-auto) .deck.editing{
     right:var(--files-w);}
 }
+/* the side pane's tab, on the window's edge while the pane is shut or
+   tucked away, in the slide editor only. It sits below the editor's bars,
+   so only the row under the ribbon steps aside for it (--deck-tab-w,
+   deck.css): the ribbon keeps the window's width to fit its groups in */
+.filespane-tab{display:none;position:fixed;left:var(--presrail-w,0px);
+  top:calc(var(--deck-chrome-h,140px) + 14px);z-index:124;
+  width:24px;min-height:78px;padding:8px 4px;
+  border:1px solid var(--chrome-line);border-left:0;border-radius:0 7px 7px 0;
+  background:var(--chrome-2);color:var(--chrome-ink-2);cursor:pointer;
+  font:11px/1.1 var(--sans);writing-mode:vertical-rl;
+  align-items:center;justify-content:center;gap:6px;}
+.filespane-tab .bic{width:14px;height:14px;transform:rotate(90deg);}
+.filespane-tab:hover{color:var(--chrome-ink);background:var(--surface-active);
+  border-color:var(--accent);}
+body.slide-editing:not(.files-open) .filespane-tab,
+body.slide-editing.files-auto:not(.files-peek) .filespane-tab{display:flex;}
+body.files-right .filespane-tab{left:auto;right:0;border-left:1px solid
+  var(--chrome-line);border-right:0;border-radius:7px 0 0 7px;}
+body.doc-presenting .filespane-tab{display:none!important;}
+body.slide-editing:not(.files-open):not(.files-right),
+body.slide-editing.files-auto:not(.files-right){--deck-tab-w:24px;}
 /* narrower still, it floats over the editor -- under the editor's own
    bars (--deck-chrome-h, measured), never over File, the tabs or the
    ribbon */

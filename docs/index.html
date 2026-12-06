@@ -64,8 +64,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15130f">
 <link rel="stylesheet" href="core.7a45e8f09442501a.css">
-<link rel="stylesheet" href="app.96384af2078dda3c.css">
-<link rel="stylesheet" href="deck.fa2297fe2cc257a9.css">
+<link rel="stylesheet" href="app.927d5529fd68ae61.css">
+<link rel="stylesheet" href="deck.2fc17ef5b644cff4.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -120,7 +120,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="aeb83dbe6be2">
+<meta name="junoview-build" content="69b4b00a5bba">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -213,7 +213,7 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='aeb83dbe6be2';
+  window.__jvBuild='69b4b00a5bba';
   window.__jvUpdateBar=function(){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
@@ -1026,13 +1026,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 5 Dec 2026 at 19:27 (commit 144f7d45)">v0.2.0 build 2039</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 6 Dec 2026 at 04:46 (commit 868ee527)">v0.2.0 build 2041</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 5 Dec 2026 at 19:27 (commit 144f7d45)">v0.2.0 build 2039</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 6 Dec 2026 at 04:46 (commit 868ee527)">v0.2.0 build 2041</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -4821,6 +4821,11 @@ writes or resembles and implies no endorsement.</small></p>
      folders, a talk's parts under it, the open ones in bold and the one on
      screen lit. deck.js (57b-project-list.js) fills the list. A
      repository is a tab of its own, so this is the editor's alone. -->
+<!-- the side pane's tab, on the window's edge while the pane is shut or
+     tucked away (auto-hide): the way back to it is on screen -->
+<button class="filespane-tab" id="filespane-tab" type="button"
+  title="Show the files: the presentations and the project's files, with
+ its pictures to drag onto a slide"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/><path d="M1.8 6.6h12.4"/></svg> Files</button>
 <aside class="filespane" id="filespane" hidden aria-label="Presentations">
   <div class="fs-head">
     <span class="fs-title"><span class="fs-title-ic" id="fs-title-ic"
@@ -5205,6 +5210,9 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="2.6" width="5.2" height="4.6" rx=".8"/><rect x="8.8" y="2.6" width="5.2" height="4.6" rx=".8"/><rect x="2" y="8.8" width="12" height="4.6" rx=".8"/></svg> Thumbnails &#9662;</button>
             <div class="dc-menu" id="film-view-menu" hidden></div>
           </div>
+          <!-- every slide's versions shown or put away (filmAltsSync) -->
+          <button class="dbtn rbn-sm film-alts" id="film-alts" type="button"
+            hidden><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2.2" y="8.2" width="11.6" height="5.2" rx="1"/><path d="M3.6 5.8h8.8"/><path d="M5 3.4h6"/></svg> Hide versions</button>
           <!-- Where you are, "Slide 3 of 14, Methods"; click it for the
                Overview map. It sits in the slide list and moves into the
                Versions pane with the rest of this row. -->
@@ -5232,23 +5240,41 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
           </span>
         </div>
         <div class="film-list" id="film-list"></div>
-        <!-- Add slide and Section share a row: a section is a slide
-             boundary, so the buttons that make each belong together. -->
-        <div class="film-panel-actions">
-          <button class="dbtn rbn-sm" id="film-move" type="button"
-            title="Move thumbnails to the other side"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.2"/><path d="M9.8 2.4v11.2"/><path d="M11.5 5h1.2M11.5 7.4h1.2"/></svg> Move</button>
-          <button class="dbtn rbn-sm" id="film-hide" type="button"
-            title="Hide thumbnails; View can show them again"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg> Hide</button>
+        <!-- Slides picked with Ctrl or Shift held, and what can be done
+             to all of them (filmPickPaint) -->
+        <div class="film-pickbar" id="film-pickbar" hidden>
+          <span class="film-pick-n" id="film-pick-n"></span>
+          <button class="dbtn rbn-sm" id="film-pick-clear" type="button"
+            title="Pick no slides (Esc)">Clear</button>
+          <button class="dbtn rbn-sm" id="film-pick-dup" type="button"
+            title="A copy of every picked slide, after the last"
+            ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="5.6" y="5.6" width="8.2" height="8.2" rx="1.2"/><path d="M10.4 2.4H3.6a1.2 1.2 0 0 0-1.2 1.2v6.8"/></svg> Duplicate</button>
+          <button class="dbtn rbn-sm" id="film-pick-del" type="button"
+            title="Delete every picked slide (Del). Ctrl+Z brings them back"
+            ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg> Delete</button>
         </div>
+        <!-- Add slide over Add section, each with a ▾: the layouts, and
+             the section's settings (filmAddMenu, filmSecOptsMenu) -->
         <div class="film-adds" id="film-adds">
-          <button class="dbtn addslide" id="film-add" data-nokinds="logbook"
-            title="Add an empty slide after this one">+ Add slide</button>
+          <span class="film-addrow" data-nokinds="logbook">
+            <button class="dbtn addslide" id="film-add"
+              title="Add an empty slide after this one">+ Add slide</button>
+            <button class="dbtn addcaret" id="film-add-caret" type="button"
+              aria-haspopup="true" aria-label="Add a slide with a layout"
+              title="Add a slide with a layout">&#9662;</button>
+          </span>
           <button class="dbtn addsec" id="film-lbsec" data-kinds="logbook"
             title="Start a new section where the caret is, on a new page"
             >&#167; Section break</button>
-          <button class="dbtn addsec" id="film-sec" data-nokinds="logbook"
-            title="Start a section at the slide you are on. Everything
- from there down to the next divider goes in it">&#167; Section</button>
+          <span class="film-addrow" data-nokinds="logbook">
+            <button class="dbtn addsec" id="film-sec"
+              title="Start a section at the slide you are on. Everything
+ from there down to the next divider goes in it">&#167; Add section</button>
+            <button class="dbtn addcaret" id="film-sec-caret" type="button"
+              aria-haspopup="true" aria-label="Section settings"
+              title="Section settings: its slide animation and timing"
+              >&#9662;</button>
+          </span>
         </div>
       </div>
       <!-- The slide strip's resize handle. #dc-resize beside it drives the
@@ -7000,13 +7026,65 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
           <!-- Quick animate's count, effect chooser and three verbs are in
                the Animation panel (48b-motion.js cfgSeq), which arming the
                mode opens. -->
-          <!-- Four groups. Place a thing of a known kind; Write, where the
-               kinds of text box are tiles in the row as the effects are;
-               Draw; and Drawing, which shows the armed mode's name, a
+          <!-- Pictures, Media and Notebooks place a thing of a known kind;
+               Write, where the kinds of text box are tiles in the row as
+               the effects are; Draw; and Drawing, which shows the armed mode's name, a
                one-line hint and the way out, only while a tool is armed.
                Chart is not here; it is reachable from a placed table's
                right-click menu. -->
-          <span class="rbn-grp rbn-insert" data-tab="images" data-fold-ic="cellcard">
+          <!-- What goes on a slide, by kind: pictures first, then things
+               that play, then what comes from notebooks and notes. Each
+               group is a rung of the same row (.rbn-insert's order). -->
+          <span class="rbn-grp rbn-insert rbn-pics" data-tab="images" data-fold-ic="image">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="et-image"
+                title="Add an image from your computer. You can also
+ paste one straight from the clipboard"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.2"/><circle cx="5.7" cy="6.4" r="1.1"/><path d="m4 12 3.3-3.8 2.2 2.3 1.9-2L14 12"/></svg><span>Image</span></button>
+              <!-- a picture from the project's own files (its images
+                   folder), shown while a project's file is on screen -->
+              <button class="fx-tile big-tile rbn-tall" id="et-pimage"
+                title="Add a picture from the project's files (its images
+ folder): it stays tied to the file, so All images can refresh it"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/><path d="M1.8 6.6h12.4"/></svg><span>Project image</span></button>
+              <button class="fx-tile big-tile rbn-tall et" id="et-flip" data-tool="flip"
+                aria-pressed="false"
+                title="Draw a flip book: one box holding many figures, with
+ arrows to step through them &mdash; in the editor and while presenting"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3.2" width="12" height="9.6" rx="1.2"/><path d="m6.4 6.1-1.9 1.9 1.9 1.9"/><path d="m9.6 6.1 1.9 1.9-1.9 1.9"/></svg><span>Flip book</span></button>
+              <!-- A clone, on this slide. "Add a clone" on the Object tab
+                   needs a clone selected, which is impossible on another
+                   slide. This button needs nothing selected: pick a set and
+                   a clone of it lands here. Greyed until the deck has a set
+                   (cmpDoorSync). -->
+              <button class="fx-tile big-tile rbn-tall" id="et-clone" hidden
+                aria-haspopup="true" aria-expanded="false" disabled
+                title="Put a clone of one of this deck&rsquo;s clone sets
+ on this slide. Make a set first: select something, then Object &rarr;
+ Add a clone"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="1.6" stroke-dasharray="2.6 2.3"/><rect x="4.2" y="4.2" width="4.2" height="4.2" rx=".8"/><circle cx="10.2" cy="10.2" r="2.1"/></svg><span>Clone</span></button>
+            </span>
+            <span class="rbn-lab">Pictures</span>
+          </span>
+          <span class="rbn-grp rbn-insert rbn-media" data-tab="images" data-fold-ic="film">
+            <span class="rbn-row">
+              <!-- A clip is a picture that plays. It is kept in this
+                   browser's store and in every self-contained save, so the
+                   deck plays with no file beside it. -->
+              <button class="fx-tile big-tile rbn-tall" id="et-media"
+                title="Add a video or audio clip from your computer. It
+ plays in the show, trims in the Clip pane and travels with the deck"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.2"/><path d="M4.6 3v10M11.4 3v10M2 6h2.6M2 10h2.6M11.4 6H14M11.4 10H14"/><path d="M7 6.3v3.4L9.7 8Z"/></svg><span>Video / audio</span></button>
+              <!-- a live web page, by address. Sandboxed; live in the show
+                   and in an exported page. -->
+              <button class="fx-tile big-tile rbn-tall" id="et-web"
+                title="Put a live web page on the slide, by its address.
+ It works in the show and in an exported page; an exported .pptx cannot carry it"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.9 9.1a2.9 2.9 0 0 1 0-4.1l1.6-1.6a2.9 2.9 0 0 1 4.1 4.1l-.9.9"/><path d="M9.1 6.9a2.9 2.9 0 0 1 0 4.1l-1.6 1.6a2.9 2.9 0 0 1-4.1-4.1l.9-.9"/></svg><span>Web page</span></button>
+            </span>
+            <span class="rbn-lab">Media</span>
+          </span>
+          <span class="rbn-grp rbn-insert rbn-nbs" data-tab="images" data-fold-ic="cellcard">
             <span class="rbn-row">
               <!-- Notebook cell, named as such. The chooser also offers a
                    picture, since the frame can hold one, but the notebook is
@@ -7022,40 +7100,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                 title="Draw a frame, then pick a figure from a notebook to
  fill it &mdash; or a picture from this computer, the clipboard, or a
  path"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.2"/><path d="M2.2 5.6h11.6"/><path d="M4.8 11.2V8.6"/><path d="M7.6 11.2V7.2"/><path d="M10.4 11.2V9.4"/></svg><span>From notebook</span></button>
-              <button class="fx-tile big-tile rbn-tall" id="et-image"
-                title="Add an image from your computer. You can also
- paste one straight from the clipboard"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.2"/><circle cx="5.7" cy="6.4" r="1.1"/><path d="m4 12 3.3-3.8 2.2 2.3 1.9-2L14 12"/></svg><span>Image</span></button>
-              <!-- a picture from the project's own files (its images
-                   folder), shown while a project's file is on screen -->
-              <button class="fx-tile big-tile rbn-tall" id="et-pimage"
-                title="Add a picture from the project's files (its images
- folder): it stays tied to the file, so All images can refresh it"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/><path d="M1.8 6.6h12.4"/></svg><span>Project image</span></button>
-              <!-- the Notes pane: Paste in and Link in -->
-              <button class="fx-tile big-tile rbn-tall" id="et-notes"
-                aria-pressed="false" aria-controls="jnpane"
-                title="Your notes, down the side. Paste in puts a copy of a
- note here; Link in keeps the note linked, so it changes with the note"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.2a.8.8 0 0 1 .8-.8h9.6a.8.8 0 0 1 .8.8v6.6l-3.8 3.8H3.2a.8.8 0 0 1-.8-.8Z"/><path d="M13.6 9.8h-3a.8.8 0 0 0-.8.8v3"/><path d="M5 5.6h6M5 8.2h3.6"/></svg><span>From notes</span></button>
-              <!-- A clip is a picture that plays. It is kept in this
-                   browser's store and in every self-contained save, so the
-                   deck plays with no file beside it. -->
-              <button class="fx-tile big-tile rbn-tall" id="et-media"
-                title="Add a video or audio clip from your computer. It
- plays in the show, trims in the Clip pane and travels with the deck"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.2"/><path d="M4.6 3v10M11.4 3v10M2 6h2.6M2 10h2.6M11.4 6H14M11.4 10H14"/><path d="M7 6.3v3.4L9.7 8Z"/></svg><span>Video / audio</span></button>
-              <!-- a live web page, by address. Sandboxed; live in the show
-                   and in an exported page. -->
-              <button class="fx-tile big-tile rbn-tall" id="et-web"
-                title="Put a live web page on the slide, by its address.
- It works in the show and in an exported page; an exported .pptx cannot carry it"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.9 9.1a2.9 2.9 0 0 1 0-4.1l1.6-1.6a2.9 2.9 0 0 1 4.1 4.1l-.9.9"/><path d="M9.1 6.9a2.9 2.9 0 0 1 0 4.1l-1.6 1.6a2.9 2.9 0 0 1-4.1-4.1l.9-.9"/></svg><span>Web page</span></button>
-              <button class="fx-tile big-tile rbn-tall et" id="et-flip" data-tool="flip"
-                aria-pressed="false"
-                title="Draw a flip book: one box holding many figures, with
- arrows to step through them &mdash; in the editor and while presenting"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3.2" width="12" height="9.6" rx="1.2"/><path d="m6.4 6.1-1.9 1.9 1.9 1.9"/><path d="m9.6 6.1 1.9 1.9-1.9 1.9"/></svg><span>Flip book</span></button>
               <!-- Code that runs is an object of its own. Text > Code is a
                    box of coloured code; this is the box with Run down its
                    side and its output under it. A tool like Code: click
@@ -7065,19 +7109,14 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                 title="Add Python, R or JavaScript code that runs: click on the
  slide where it goes, or drag to set its width. Run is down its side and
  its output appears under it"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.2 3.2v9.6l7.8-4.8Z"/></svg><span>Runnable code</span></button>
-              <!-- A clone, on this slide. "Add a clone" on the Object tab
-                   needs a clone selected, which is impossible on another
-                   slide. This button needs nothing selected: pick a set and
-                   a clone of it lands here. Greyed until the deck has a set
-                   (cmpDoorSync). -->
-              <button class="fx-tile big-tile rbn-tall" id="et-clone" hidden
-                aria-haspopup="true" aria-expanded="false" disabled
-                title="Put a clone of one of this deck&rsquo;s clone sets
- on this slide. Make a set first: select something, then Object &rarr;
- Add a clone"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="1.6" stroke-dasharray="2.6 2.3"/><rect x="4.2" y="4.2" width="4.2" height="4.2" rx=".8"/><circle cx="10.2" cy="10.2" r="2.1"/></svg><span>Clone</span></button>
+              <!-- the Notes pane: Paste in and Link in -->
+              <button class="fx-tile big-tile rbn-tall" id="et-notes"
+                aria-pressed="false" aria-controls="jnpane"
+                title="Your notes, down the side. Paste in puts a copy of a
+ note here; Link in keeps the note linked, so it changes with the note"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.2a.8.8 0 0 1 .8-.8h9.6a.8.8 0 0 1 .8.8v6.6l-3.8 3.8H3.2a.8.8 0 0 1-.8-.8Z"/><path d="M13.6 9.8h-3a.8.8 0 0 0-.8.8v3"/><path d="M5 5.6h6M5 8.2h3.6"/></svg><span>From notes</span></button>
             </span>
-            <span class="rbn-lab">Place</span>
+            <span class="rbn-lab">Notebooks and notes</span>
           </span>
           <span class="rbn-grp rbn-write" data-tab="text" data-fold-ic="text">
             <span class="rbn-row">
@@ -7609,6 +7648,11 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               <button class="fx-tile view-tile rbn-tall" id="fc-sel-open"
                 hidden title="Open the ticked files, each in its own tab"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/></svg> Open selection</button>
+              <!-- the ticked pictures, for one Ctrl+V on a slide -->
+              <button class="fx-tile view-tile rbn-tall" id="fc-sel-copy"
+                hidden title="Copy the ticked pictures: Ctrl+V on a slide puts
+ them all on it, each tied to its file"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="5.6" y="5.6" width="8.2" height="8.2" rx="1.2"/><path d="M10.4 2.4H3.6a1.2 1.2 0 0 0-1.2 1.2v6.8"/></svg> <span>Copy pictures</span></button>
               <button class="fx-tile view-tile rbn-tall" id="fc-sel-move"
                 hidden aria-haspopup="true"
                 title="Move the ticked files into a folder of the project"
@@ -8666,7 +8710,7 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                 title="Add a version of this slide, kept under it. The talk
  keeps showing the starred one"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2.2" y="8.2" width="11.6" height="5.2" rx="1"/><path d="M3.6 5.8h8.8"/><path d="M5 3.4h6"/></svg> New version</button>
               <button class="dbtn rbn-sm" id="hm-main" hidden
-                aria-pressed="false"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m8 2.2 1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9 .7-4-2.9-2.8 4-.6Z"/></svg> Main</button>
+                aria-pressed="false"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m8 2.2 1.8 3.7 4 .6-2.9 2.8.7 4L8 11.4l-3.6 1.9 .7-4-2.9-2.8 4-.6Z"/></svg> Master version</button>
               <button class="dbtn rbn-sm dbtn-warn" id="hm-delslide"
               title="Delete this slide"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg> Delete</button>
               <span class="sh-drop rbn-tall" id="hm-picwrap">
@@ -9109,28 +9153,37 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
             </span>
             <span class="rbn-lab">Info</span>
           </span>
-          <!-- A flip book's own controls follow Info. They are about the
-               little book, not generic picture treatment, and hiding them
-               at Picture's far end would make resizing one page look like a
-               missing feature. -->
-          <span class="rbn-grp rbn-fliptools" data-tab="object"
-            data-fold-ic="flipbook">
+          <!-- A flip book's own controls follow Info: what goes into the
+               book (Insert), then the book's pages. They are about the
+               little book, not generic picture treatment. -->
+          <span class="rbn-grp rbn-fliptools rbn-flipins" data-tab="object"
+            data-fold-ic="plus">
             <span class="rbn-row">
               <button class="dbtn etm" id="fmt-figures" hidden
                 title="Add notebook figures as pages — click as many as you
- want, in order"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.2"/><path d="M2.2 5.6h11.6"/><path d="M4.8 11.2V8.6"/><path d="M7.6 11.2V7.2"/><path d="M10.4 11.2V9.4"/></svg> Notebook figures</button>
+ want, in order"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> Notebook figure</button>
               <button class="dbtn etm" id="fmt-flip-imgs" hidden
                 title="Add pictures from this computer as pages. You can
  pick several at once or drop pictures onto a selected flip book"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.2"/><circle cx="5.7" cy="6.4" r="1.1"/><path d="m4 12 3.3-3.8 2.2 2.3 1.9-2L14 12"/></svg> Pictures</button>
-              <button class="dbtn etm" id="fmt-flip-pages" hidden
-                title="Open this book’s pages: drag them into order, give
- them names, and tie text or objects to one of them"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="3" width="12" height="10" rx="1.2"/><path d="M4.6 3v10M11.4 3v10M2 6h2.6M2 10h2.6M11.4 6H14M11.4 10H14"/><path d="M7 6.3v3.4L9.7 8Z"/></svg> Pages</button>
-              <button class="dbtn etm" id="fmt-flip-own" hidden
-                title="Take the page showing out as an ordinary object, so
- its width and height can be dragged independently"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.6 8h12.8"/><path d="M4.2 5.4 1.6 8l2.6 2.6"/><path d="M11.8 5.4 14.4 8l-2.6 2.6"/></svg> Resize page</button>
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> Picture</button>
+              <button class="dbtn etm" id="fmt-flip-proj" hidden
+                title="Add pictures you already have as pages: the
+ project’s pictures, or this presentation’s"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> From files</button>
+            </span>
+            <span class="rbn-lab">Insert</span>
+          </span>
+          <span class="rbn-grp rbn-fliptools" data-tab="object"
+            data-fold-ic="flipbook">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="fmt-flip-pages" hidden
+                title="Show this book’s pages: see each one, drag
+ them into order, name them and add more"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="5" y="2.4" width="8.6" height="10.4" rx="1.2"/><path d="M2.6 5v7.6a1.6 1.6 0 0 0 1.6 1.6h6.4"/></svg><span>Pages</span></button>
+              <button class="fx-tile big-tile rbn-tall" id="fmt-flip-own" hidden
+                title="Take the page showing out as an ordinary
+ object, so its width and height can be dragged independently"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.6 8h12.8"/><path d="M4.2 5.4 1.6 8l2.6 2.6"/><path d="M11.8 5.4 14.4 8l-2.6 2.6"/></svg><span>Resize page</span></button>
             </span>
             <span class="rbn-lab">Flip book</span>
           </span>
@@ -9935,11 +9988,11 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               <!-- Match is a split button -->
               <span class="sh-drop tx-split rbn-tall" id="fmt-matchwrap" hidden>
                 <button class="fx-tile big-tile" id="fmt-match"
-                  aria-pressed="false" title="Match next object"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 5.3h9.6"/><path d="m9.6 2.9 2.4 2.4-2.4 2.4"/><path d="M13.6 10.7H4"/><path d="m6.4 8.3-2.4 2.4 2.4 2.4"/></svg><span>Match</span></button>
+                  aria-pressed="false" title="Match: the next object you click takes the selected object&rsquo;s look"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 5.3h9.6"/><path d="m9.6 2.9 2.4 2.4-2.4 2.4"/><path d="M13.6 10.7H4"/><path d="m6.4 8.3-2.4 2.4 2.4 2.4"/></svg><span>Match</span></button>
                 <button class="dbtn rbn-sm tx-caret" id="fmt-match-caret"
                   aria-label="Match options"
                   aria-haspopup="true" aria-expanded="false"
-                  title="Which way Match goes, Multi-select, and what is
+                  title="The other way round, Multi-select, and what is
  matched">&#9662;</button>
               </span>
               <!-- Clone button: adds another clone to an existing set. -->
@@ -10399,23 +10452,26 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
         <div class="selpane-h"><span id="flippane-t">Flip book</span>
           <button class="dbtn dc-icon" id="flippane-close" aria-label="Close"
             title="Close"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg></button></div>
-        <div class="fp-adds">
+        <div class="fp-adds" id="fp-adds">
           <button class="dbtn" id="fp-add-cells"
             title="Pick figures from your notebook — click as many as you
- want, in order">&#43; Notebook figures</button>
+ want, in order"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> Notebook figure</button>
           <button class="dbtn" id="fp-add-img"
             title="Add pictures from your computer. You can pick several
- at once">&#43; Pictures</button>
+ at once"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> Picture</button>
+          <button class="dbtn" id="fp-add-proj"
+            title="Add pictures you already have: the project’s pictures,
+ or this presentation’s"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg> From files</button>
         </div>
         <!-- How it steps. The arrows walk through the figures; one button
              per figure is a menu of them, which suits a flip book of nine
              when the seventh is wanted. It belongs to this flip book, so
              it lives with its figures and not in the ribbon. -->
         <div class="fp-opt" id="fp-opt" hidden>
-          <label class="fp-tielab" for="fp-nav">Stepping</label>
+          <label class="fp-tielab" for="fp-nav">Turning pages</label>
           <select class="fp-tiesel" id="fp-nav">
             <option value="">Arrows &#8212; back and forward</option>
-            <option value="btn">One button per figure</option>
+            <option value="btn">One button per page</option>
           </select>
         </div>
         <div class="selpane-list" id="flippane-list"></div>
@@ -12053,8 +12109,8 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
 <!-- window.SemIcons — the branding.py icon table for DOM built at
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
-<script src="icons.b287b145cc512326.js"></script>
-<script src="app.13383281afbec0ff.js"></script>
+<script src="icons.d6ab3688d2c92062.js"></script>
+<script src="app.f6f3ba738754c1cd.js"></script>
 <script src="pptx.cbb4194f5515f591.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -12205,6 +12261,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   open(0,true);
 })();
 </script>
-<script src="deck.e5a9912514540b49.js"></script>
+<script src="deck.75d65fc4ae69517a.js"></script>
 </body>
 </html>
