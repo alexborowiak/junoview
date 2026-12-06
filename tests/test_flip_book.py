@@ -172,7 +172,7 @@ def test_one_button_per_figure_is_the_other_way_to_step(out):
     assert "jb.className='an-flipbtn'+(fi===at?' on':'');" in out
     assert "ev.stopPropagation();ev.preventDefault();flipGo(i,fi);});" in out
     assert 'id="fp-nav"' in out
-    assert "if(nav.value==='btn') a.fbtn=1; else delete a.fbtn;" in out
+    assert "if(how==='btn') a.fbtn=1;" in out
     # a jump and a step are one verb, or they would disagree about where
     # the talk is
     assert "function flipGo(idx,to){" in out
@@ -256,6 +256,30 @@ def test_the_flip_book_costs_the_ribbon_one_hidden_button(out):
         assert f"'#{cid}':'flip'" in out, cid
     assert "row.draggable=true;" in out and "function flipMoveTo(from,slot){" in out
     assert "flipDropFiles.push(file);" in out
+
+
+def test_clicking_the_sides_is_the_way_to_step_with_no_buttons(out):
+    """Click sides: the picture's halves turn the page and no bar is drawn.
+
+    The option is stored as `fside`, set from the Pages pane or the
+    ribbon's tile, and never alongside `fbtn`."""
+    assert "if(fr.length>1&&a.fside&&flipForce==null){" in out
+    assert "fl.style.cursor=fsCan(d)?(d<0?'w-resize':'e-resize'):'default';" in (
+        out)
+    assert "if(fsCan(d)) flipStep(i,d);" in out
+    assert '<option value="side">' in out
+    assert "nav.value=a.fside?'side':a.fbtn?'btn':'';" in out
+    assert "delete a.fbtn;delete a.fside;" in out
+    assert "'#fmt-flip-sides':'flip'" in out
+    assert 'id="fmt-flip-sides" hidden' in out
+
+
+def test_the_arrows_never_cover_the_figure(out):
+    """They hang under the box, or above it at the foot of the page."""
+    assert ".an-flip>.an-flipbar{position:absolute;left:0;right:0;top:100%;}" in (
+        out)
+    assert ".an-flip>.an-flipbar.an-flipbar-up{top:auto;bottom:100%;}" in out
+    assert "an-flipbar-in" not in out
 
 
 def test_a_frames_ref_is_namespaced_like_a_cells(out):

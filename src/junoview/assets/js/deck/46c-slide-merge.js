@@ -207,7 +207,7 @@
   var MG_LINK={lnk:'lnk',link:'click',cmp:'clone',ci:'clone',cinst:'clone',
     cap:'cap',capOf:'cap',note:'note'};
   var MG_SET={name:1,alt:1,dec:1,lock:1,lkLock:1,hide:1,priv:1,lbl:1,lockar:1,
-    grp:1,fold:1,wrap:1,wside:1,role:1,want:1,sync:1,fbtn:1,fb:1,fbf:1,fbm:1,
+    grp:1,fold:1,wrap:1,wside:1,role:1,want:1,sync:1,fbtn:1,fside:1,fb:1,fbf:1,fbm:1,
     cr:1,cs:1,ct:1,cg:1};
   var MG_WORDS={text:1,html:1,pg:1,md:1,maths:1,bib:1,bibCont:1,bibN:1,ph:1};
   var MG_LOOKS={shape:'shape',adj:'shape',va:'align',fit:'fit',tstyle:'table',

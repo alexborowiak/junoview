@@ -36,7 +36,7 @@
     '#fmt-figures':'flip',
     /* the book's other three buttons, on the row beside the tile */
     '#fmt-flip-imgs':'flip','#fmt-flip-proj':'flip','#fmt-flip-pages':'flip',
-    '#fmt-flip-own':'flip',
+    '#fmt-flip-own':'flip','#fmt-flip-sides':'flip',
     /* the Code tab's Style and Language are there with nothing selected,
        for the next code box */
     /* any code box folds. Typing in the show is the presentation's, on the
@@ -968,6 +968,11 @@
     }
     /* the flip book's own-object button names the page showing and which
        way it goes; a book with no pages has none to offer */
+    var fsb=$('#fmt-flip-sides');
+    if(fsb&&kind==='flip'){
+      fsb.classList.toggle('on',!!a.fside);
+      fsb.setAttribute('aria-pressed',a.fside?'true':'false');
+    }
     var fo=$('#fmt-flip-own');
     if(fo&&kind==='flip'){
       var pgAt=a.at||0,pgF=flipFrames(a)[pgAt];

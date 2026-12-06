@@ -5141,7 +5141,7 @@ body.light .pf-why,body.light .pf-ok,body.light .pf-count{color:var(--ink-3);}
 .an-flip{position:absolute;display:flex;flex-direction:column;
   align-items:stretch;justify-content:center;}
 .an-flip>.an-flipbar{position:absolute;left:0;right:0;top:100%;}
-.an-flip>.an-flipbar.an-flipbar-in{top:auto;bottom:4px;}
+.an-flip>.an-flipbar.an-flipbar-up{top:auto;bottom:100%;}
 /* the book's Pages, beside it while it is selected */
 .an-flippages{display:none;position:absolute;left:100%;top:0;
   margin-left:8px;align-items:center;gap:5px;padding:5px 9px;

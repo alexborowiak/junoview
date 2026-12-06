@@ -6528,8 +6528,9 @@
           +(fr.length?'':' empty');
         var ap6=anchorPos(a,a.w,a.h);
         /* The arrows hang under the box, so the box is the picture's own
-           outline; a book at the foot of the page keeps them inside it */
-        var flipBarIn=ap6.y+(a.h||32)>92;
+           outline and they never cover the figure; a book at the foot of
+           the page has no room below, so they sit above it instead */
+        var flipBarUp=ap6.y+(a.h||32)>92;
         fl.style.left=ap6.x+'%';fl.style.top=ap6.y+'%';
         fl.style.width=(a.w||40)+'%';fl.style.height=(a.h||32)+'%';
         applyCommon(fl,a);
@@ -6600,7 +6601,38 @@
           fst.appendChild(fown);
         }
         fl.appendChild(fst);
-        if(fr.length>1&&a.fbtn){
+        if(fr.length>1&&a.fside&&flipForce==null){
+          /* No buttons: the left half of the picture goes back a page and
+             the right half forward. The click stops here, so a page turn
+             is not also the show's click to advance. In the editor the
+             book is selected and dragged by a press, so only a click on a
+             book already selected, without a drag, turns the page. An
+             exported page is one frame and takes the counter below. */
+          fl.classList.add('an-flipside');
+          var fsd=null;
+          var fsHalf=function(ev){
+            var rc=fl.getBoundingClientRect();
+            return ev.clientX<rc.left+rc.width/2?-1:1;
+          };
+          var fsCan=function(d){
+            return d<0?at>0:at<fr.length-1;
+          };
+          fl.addEventListener('mousemove',function(ev){
+            if(editing&&selAnnot!==i){fl.style.cursor='';return;}
+            var d=fsHalf(ev);
+            fl.style.cursor=fsCan(d)?(d<0?'w-resize':'e-resize'):'default';
+          });
+          fl.addEventListener('mousedown',function(ev){
+            fsd={x:ev.clientX,y:ev.clientY,sel:selAnnot===i};
+          });
+          fl.addEventListener('click',function(ev){
+            if(editing&&!(fsd&&fsd.sel&&Math.abs(ev.clientX-fsd.x)<4
+              &&Math.abs(ev.clientY-fsd.y)<4)) return;
+            var d=fsHalf(ev);
+            ev.stopPropagation();ev.preventDefault();
+            if(fsCan(d)) flipStep(i,d);
+          });
+        } else if(fr.length>1&&a.fbtn){
           /* One button per figure. The arrows are a walk; these are a menu,
              so with nine figures reaching figure 7 in front of an audience is
              not six clicks. They are real <button>s, like the arrows: the
@@ -6630,7 +6662,7 @@
             fbtns.appendChild(jb);
           });
           fl.appendChild(fbtns);
-          if(flipBarIn) fbtns.classList.add('an-flipbar-in');
+          if(flipBarUp) fbtns.classList.add('an-flipbar-up');
         } else if(fr.length>1){
           var fbar=document.createElement('div');
           fbar.className='an-flipbar';
@@ -6664,7 +6696,7 @@
           fbar.appendChild(fn);
           flipNav(1,'Next figure');
           fl.appendChild(fbar);
-          if(flipBarIn) fbar.classList.add('an-flipbar-in');
+          if(flipBarUp) fbar.classList.add('an-flipbar-up');
         }
         if(editing){
           fl.appendChild(mkResize());fl.appendChild(mkRotate());

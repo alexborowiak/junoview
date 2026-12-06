@@ -29,7 +29,8 @@ def test_compact_flip_book_controls_follow_info():
     ids = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Insert"))
     assert ids == ["fmt-figures", "fmt-flip-imgs", "fmt-flip-proj"]
     ids = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Flip book"))
-    assert ids == ["fmt-flip-pages", "fmt-flip-own"]
+    assert ids == ["fmt-flip-pages", "fmt-flip-own",
+                    "fmt-flip-sides"]
     fmt = html.index('<span class="et-fmt" id="et-fmt" hidden>')
     assert html.index('<span class="rbn-lab">Info</span>', fmt) < \
         html.index('<span class="rbn-lab">Insert</span>', fmt) < \

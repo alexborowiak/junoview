@@ -987,7 +987,7 @@
     /* how it steps is this book's own property, so the chooser follows
        the pane's item rather than showing the last thing you picked */
     var op=$('#fp-opt'); if(op) op.hidden=fr.length<2;
-    var nav=$('#fp-nav'); if(nav) nav.value=a.fbtn?'btn':'';
+    var nav=$('#fp-nav'); if(nav) nav.value=a.fside?'side':a.fbtn?'btn':'';
     list.innerHTML='';
     if(!fr.length){
       list.innerHTML='<div class="selpane-empty">No pages yet. Add a '
@@ -1389,6 +1389,14 @@
       if(idx===null&&x&&x.k==='flip') idx=i;});
     return idx;
   }
+  /* How a flip book steps: arrows (''), one button per page ('btn') or
+     clicks on the picture's sides ('side'). One setter, so the book never
+     carries both fbtn and fside. */
+  function flipNavSet(a,how){
+    delete a.fbtn;delete a.fside;
+    if(how==='btn') a.fbtn=1;
+    else if(how==='side') a.fside=1;
+  }
   (function(){
     function door(id,fn){
       var b=$(id);
@@ -1407,6 +1415,13 @@
     });
     door('#fmt-flip-proj',function(idx){picIntoFlip(idx);});
     door('#fmt-flip-pages',function(idx){showFlipPane(true,idx);});
+    door('#fmt-flip-sides',function(idx){
+      var bk=(pres.slides[cur].annots||[])[idx];
+      if(!bk) return;
+      flipNavSet(bk,bk.fside?'':'side');
+      markDirty();renderSlide();showFmt();
+      if(flipPaneItem()===bk) renderFlipPane();
+    });
     /* the page showing, as its own object (unlink this frame) */
     door('#fmt-flip-own',function(idx){
       var bk=(pres.slides[cur].annots||[])[idx];
@@ -1420,7 +1435,7 @@
     var nav=$('#fp-nav');
     if(nav) nav.addEventListener('change',function(){
       var a=flipPaneItem(); if(!a) return;
-      if(nav.value==='btn') a.fbtn=1; else delete a.fbtn;
+      flipNavSet(a,nav.value);
       markDirty();renderSlide();renderFlipPane();
     });
     var ac=$('#fp-add-cells');

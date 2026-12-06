@@ -847,6 +847,10 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                   "figure instead of the back/forward arrows, so any "
                   "figure is one click away. A named frame names its "
                   "button."),
+    "fside": (int, "Flip books only: 1 to turn the pages by clicking the "
+                   "picture, its left half back and its right half "
+                   "forward, with no buttons shown. Not written together "
+                   "with `fbtn`."),
     "tie": (dict, "What moment this object belongs to, when something "
                   "else on the slide steps. `to` names the kind of stop "
                   '-- "series" is the one written today, a chart '

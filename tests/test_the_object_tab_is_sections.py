@@ -70,7 +70,8 @@ def test_the_grab_bag_became_focused_sections():
         assert cid in src, cid
     for cid in ("fmt-caption", "fmt-parts"):
         assert cid in pic, cid
-    assert flip == ["fmt-flip-pages", "fmt-flip-own"]
+    assert flip == ["fmt-flip-pages", "fmt-flip-own",
+                    "fmt-flip-sides"]
     assert _ids(_row(html, "Insert")) == ["fmt-figures", "fmt-flip-imgs",
                                           "fmt-flip-proj"]
     assert "fmt-cropwrap" not in pic   # Crop is Style's

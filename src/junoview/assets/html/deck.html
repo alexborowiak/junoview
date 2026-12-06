@@ -4184,6 +4184,11 @@
                 title="Take the page showing out as an ordinary
  object, so its width and height can be dragged independently"
                 ><i data-ic="width"></i><span>Resize page</span></button>
+              <button class="fx-tile big-tile rbn-tall" id="fmt-flip-sides" hidden
+                aria-pressed="false"
+                title="Turn the pages by clicking the picture: its left half
+ goes back a page, its right half forward. No buttons are shown"
+                ><i data-ic="swap"></i><span>Click sides</span></button>
             </span>
             <span class="rbn-lab">Flip book</span>
           </span>
@@ -5465,13 +5470,14 @@
         </div>
         <!-- How it steps. The arrows walk through the figures; one button
              per figure is a menu of them, which suits a flip book of nine
-             when the seventh is wanted. It belongs to this flip book, so
-             it lives with its figures and not in the ribbon. -->
+             when the seventh is wanted; clicking the sides shows no
+             buttons at all. Click sides is also a tile on the ribbon. -->
         <div class="fp-opt" id="fp-opt" hidden>
           <label class="fp-tielab" for="fp-nav">Turning pages</label>
           <select class="fp-tiesel" id="fp-nav">
             <option value="">Arrows &#8212; back and forward</option>
             <option value="btn">One button per page</option>
+            <option value="side">Click the sides &#8212; no buttons</option>
           </select>
         </div>
         <div class="selpane-list" id="flippane-list"></div>
