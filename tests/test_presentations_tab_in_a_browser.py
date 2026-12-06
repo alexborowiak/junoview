@@ -303,8 +303,9 @@ def test_embed_asks_from_every_door_and_ctrl_z_undoes_it(page):
       .hidden,document.getElementById('pz-none').hidden]""") == [True, False]
     click(page, "#pz-done")
     h = _heads(page)
-    # with a section in it, the talk's own slides head themselves
-    assert [x["chip"] for x in h] == ["", ""] and not h[0]["own"]
+    # nothing linked is left: the section heads itself, and the talk's own
+    # slides take no heading of their own, as beside any plain section
+    assert [x["chip"] for x in h] == [""] and not h[0]["own"]
     stage_click(page)
     page.keyboard.press("Control+z")
     time.sleep(0.8)

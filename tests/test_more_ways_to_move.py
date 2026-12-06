@@ -226,7 +226,7 @@ def test_a_clone_can_be_added_with_nothing_selected(out):
     assert "'et-flip','et-clone'" in out
     # Home: Save version last; the flip book's doors say what they add
     assert ".rbn-vers{order:9;}" in out
-    assert "&#43; Notebook figures</button>" in out
+    assert ' Notebook figure</button>' in out
 
 
 def test_the_editor_asks_its_own_questions(out):

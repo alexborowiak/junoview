@@ -210,7 +210,7 @@ def test_a_thumbnail_a_heading_and_a_bottom_tab_each_split():
     # the thumbnail's: "Start a section here" said it the old way
     assert "row('§ Start a section here'" not in menu
     assert "var spr=!isAlt0?splitRunAt(i):null;" in menu
-    assert "if(spr&&!spr.part&&i>spr.at)" in menu
+    assert "var canSplit=!!(spr&&!spr.part&&i>spr.at);" in menu
     # a section is a part of one presentation; a new presentation is a
     # file of its own in the binder. Both are offered from here
     assert "row('New section from here',function(){" \

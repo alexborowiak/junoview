@@ -15,14 +15,14 @@ from junoview import assets
 def test_a_slide_row_is_a_slide_not_a_toolbar(out):
     """Four buttons appeared over every thumbnail on hover, on top of the
     thing you were trying to click. Reordering is the drag the row
-    already is; Duplicate and Delete are on Home; and the right-click
-    menu keeps every one of them, move and rename included."""
+    already is; Duplicate and Delete are on Home and in the right-click
+    menu, with the clones."""
     assert "      var ctr=document.createElement('span');ctr.className='film-ctr';" \
         not in out
     assert "      row.appendChild(ctr);\n      list.appendChild(row);" not in out
     # the menu is where they went
-    assert "    row('Move it up',function(){moveSlide(i,-1);},null,'prev');" in out
-    assert "    row('Move it down',function(){moveSlide(i,1);},null,'next');" in out
+    assert "row('Move it up'" not in out
+    assert "row('Move it down'" not in out
     assert "    row('Duplicate',function(){dupSlide(i);}," in out
     assert ("    row('Clone slide \\u2014 linked objects',"
             "function(){cloneSlide(i);},") in out

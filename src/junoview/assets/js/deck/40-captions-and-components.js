@@ -3277,10 +3277,10 @@
     [['w','Match widths to the widest'],
      ['h','Match heights to the tallest'],
      ['both','Match width and height to the biggest'],
-     ['last','Match the last selected'],
-     ['first','Match the first selected'],
-     ['largest','Match the largest'],
-     ['smallest','Match the smallest']],'same',
+     ['last','Same size as the one selected last'],
+     ['first','Same size as the one selected first'],
+     ['largest','Same size as the largest'],
+     ['smallest','Same size as the smallest']],'same',
     function(mode){sameSize(mode);});
   /* Shadow: each row wears its own shadow as its picture. A preset sets the
      direction, distance, blur and opacity and keeps a shadow's own colour,

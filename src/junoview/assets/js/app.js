@@ -21228,6 +21228,24 @@
         body.classList.remove('files-peek');
     });
     syncFilePlacement();
+    /* the edge tab: the pane opened, or, tucked away, brought out (and
+       out on a hover, as at the edge itself) */
+    var ftab=$('#filespane-tab');
+    function fpPeek(){
+      var body=document.body;
+      if(!fpShown()){
+        if(body.classList.contains('proj-on'))
+          try{localStorage.setItem('junoview:project-pane','');}catch(e){}
+        fpSet(true);
+      }
+      if(body.classList.contains('files-auto')) body.classList.add('files-peek');
+    }
+    if(ftab){
+      ftab.addEventListener('click',fpPeek);
+      ftab.addEventListener('mouseenter',function(){
+        if(fpShown()&&document.body.classList.contains('files-auto')) fpPeek();
+      });
+    }
     var cl=$('#filespane-close');
     if(cl) cl.addEventListener('click',function(){
       if(document.body.classList.contains('proj-on'))

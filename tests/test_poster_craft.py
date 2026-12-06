@@ -63,18 +63,25 @@ def test_insert_groups_by_what_a_tool_does(out):
     is how Line and Arrow, the same tool with and without a head, end up
     beside each other.
     """
-    # the clusters are three groups under their own headings: Place a thing
-    # of a known kind, Write words in one of three notations, Draw with an
-    # armed tool. Membership and order are pinned, since they are what the
-    # eye reads.
+    # the clusters are groups under their own headings: pictures, media,
+    # then notebooks and notes, each placing a thing of a known kind;
+    # Write words in one of three notations; Draw with an armed tool.
+    # Membership and order are pinned, since they are what the eye
+    # reads.
     def group(label):
         i = out.index(f">{label}</span>")
         j = out.rindex('<span class="rbn-grp', 0, i)
         return out[j:i]
-    place_g, write_g, draw_g = group("Place"), group("Write"), group("Draw")
+    place_g = group("Pictures") + group("Media") \
+        + group("Notebooks and notes")
+    write_g, draw_g = group("Write"), group("Draw")
     # no Chart; the text kinds are a strip; Cancel has a group
-    for cid in ("et-cell", "et-image", "et-flip"):
-        assert f'id="{cid}"' in place_g, cid
+    for cid in ("et-image", "et-pimage", "et-flip"):
+        assert f'id="{cid}"' in group("Pictures"), cid
+    for cid in ("et-media", "et-web"):
+        assert f'id="{cid}"' in group("Media"), cid
+    for cid in ("et-cell", "et-runcode", "et-notes"):
+        assert f'id="{cid}"' in group("Notebooks and notes"), cid
     # (Table is typed content, so it is in Write with the rest)
     assert 'id="et-table"' not in place_g
     assert 'id="ins-chart"' not in out
@@ -86,9 +93,13 @@ def test_insert_groups_by_what_a_tool_does(out):
     # ...and the shapes are a strip of their own
     assert 'id="shape-strip"' in group("Shapes")
     assert 'id="et-cancel"' in group("Drawing")
-    assert out.index(">Place</span>") < out.index(">Write</span>") \
+    assert out.index(">Pictures</span>") < out.index(">Media</span>") \
+        < out.index(">Notebooks and notes</span>") \
+        < out.index(">Write</span>") \
         < out.index(">Shapes</span>") < out.index(">Draw</span>")
-    place = [out.index('data-tool="cell"'), out.index('id="et-image"')]
+    # pictures first, notebooks last
+    place = [out.index('id="et-image"'), out.index('id="et-media"'),
+             out.index('data-tool="cell"')]
     draw = [out.index('id="shape-strip"'), out.index('id="dc-line"'),
             out.index('data-tool="arrow"'), out.index('id="dc-draw"')]
     assert place == sorted(place), "the placing tools are out of order"

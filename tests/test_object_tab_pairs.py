@@ -78,8 +78,9 @@ def test_arrange_and_object_groups_pair_what_belongs_together():
     flip = _ids(_row(html, "Flip book"))
     # Crop, Corrections and the zooms are Style's
     assert pic.index("fmt-caption") < pic.index("fmt-alt")
-    assert flip == ["fmt-figures", "fmt-flip-imgs", "fmt-flip-pages",
-                    "fmt-flip-own"]
+    assert flip == ["fmt-flip-pages", "fmt-flip-own"]
+    assert _ids(_row(html, "Insert")) == ["fmt-figures", "fmt-flip-imgs",
+                                          "fmt-flip-proj"]
     assert "fmt-cropwrap" not in pic
     src = _ids(_row(html, "Source"))
     assert src.index("fmt-path") < src.index("fmt-imgrefresh") \

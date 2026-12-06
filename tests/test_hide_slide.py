@@ -54,7 +54,10 @@ def test_it_has_doors():
     assert 'id="pr-hide" aria-pressed="false"' in html
     assert 'data-ic="hideslide"></i> Hide slide</button>' in html
     strip = assets.load("js/deck/55-sections-and-strip.js")
-    assert "row((oSl&&oSl.hide)?'✓ Hidden':'Hide slide'" in strip
+    # one row that stays on while the slide is hidden
+    assert "var hb=row('Hide slide',function(){toggleSlideHidden(i);}," \
+        in strip
+    assert "if(oSl&&oSl.hide) hb.classList.add('on');" in strip
     assert "e.stopPropagation();toggleSlideHidden(cur);syncHomeDoors();" \
         in strip
     search = assets.load("js/deck/58-command-search.js")

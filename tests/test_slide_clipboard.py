@@ -33,7 +33,9 @@ def test_slide_shortcuts_defer_to_an_object_selection(out):
     assert ("        if(typeof gbDeletePicked==='function'&&gbDeletePicked()){}\n"
             "        else if(selIdxs().length) deleteSel();\n"
             "        else if((selAnnot==='t'||selAnnot==='s')&&dS){") in out
-    assert "        else if(slidePicked) delSlide(cur);" in out
+    assert ("        else if(slidePicked){\n"
+            "          var dPk=filmPickIdx();\n"
+            "          if(dPk.length) delSlides(dPk); else delSlide(cur);") in out
 
 
 def test_slide_paste_uses_both_clipboard_paths(out):

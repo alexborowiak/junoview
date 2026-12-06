@@ -78,10 +78,12 @@ def test_image_is_a_small_pop_up_of_four(open_deck):
     pg.evaluate("document.querySelector('#pic-src [data-src=files]').click()")
     pg.wait_for_selector("#pic-pick:not([hidden])")
     assert pg.evaluate(TILES) == [["square.png", "In this file"]]
+    # it opens over the whole window, as All images does, to see the
+    # pictures large
     big = pg.evaluate("(()=>{const r=document.getElementById('pic-pick')"
                       ".getBoundingClientRect();return [r.width/innerWidth,"
                       "r.height/innerHeight]})()")
-    assert big[0] < 0.75 and big[1] < 0.85, big
+    assert big[0] > 0.9 and big[1] > 0.85, big
     shot(pg, "p2-from-files")
     pg.fill("#pic-pick-q", "nothing like it")
     pg.wait_for_timeout(200)

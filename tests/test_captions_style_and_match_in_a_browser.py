@@ -339,7 +339,8 @@ def test_match_next_object_takes_the_look_and_never_the_place(pg):
     # the bar at the foot says what is being matched, and what is matched
     assert _shown(pg, "match-dock")
     said = pg.inner_text("#match-dock")
-    assert "Matching “Text — Figure 1. First”" in said, said
+    assert ("Click the object that should take the look of "
+            "“Text — Figure 1. First”") in said, said
     assert "What is matched: Text style, Fill and border" in said
     _click(pg, 5)
     seen = _item(pg, 5)

@@ -211,6 +211,34 @@
 
   /* ---- From files: every picture already added --------------------------- */
   var picQ='',picIn='';
+  /* the flip book the list adds pages to, while it is opened for one:
+     each click adds a page and the list stays open for the next */
+  var picFlip=null;
+  function picIntoFlip(idx){
+    var s=pres.slides[cur],a=s&&(s.annots||[])[idx];
+    if(!a||a.k!=='flip') return;
+    picFilesOpen();
+    picFlip=a;
+    picFilesDraw();
+  }
+  function picToFlip(bn,r,tile){
+    var a=picFlip,s=pres.slides[cur];
+    if(!a||!s||(s.annots||[]).indexOf(a)<0){
+      toast('That flip book is no longer on this slide');return;}
+    (r.k==='file'?projBlobGet(r.f.id):Promise.resolve(r.src)).then(function(src){
+      if(!src){toast('The picture’s bytes are not in this browser');return;}
+      var fr={src:src};
+      var nm=flipNameOf(r.k==='file'?r.f.path:(r.fname||''));
+      if(nm) fr.label=nm;
+      if(r.k==='file') fr.pf=r.f.id;
+      a.frames=flipFrames(a).slice();a.frames.push(fr);
+      a.at=a.frames.length-1;
+      markDirty();renderSlide();
+      if(typeof renderFlipPane==='function') renderFlipPane();
+      if(tile) tile.classList.add('pp-added');
+      toast('Added as page '+a.frames.length+(nm?(': '+nm):''));
+    });
+  }
   function picFilesEl(){
     var d=$('#pic-pick');
     if(d) return d;
@@ -224,7 +252,8 @@
       +' title="Close (Esc)">'+bic('exit')+'</button></div>'
       +'<div class="pp-bar"><input class="ask-in pp-q" id="pic-pick-q" type="search"'
       +' spellcheck="false" autocomplete="off" placeholder="Find a picture by name"'
-      +' aria-label="Find a picture"><span id="pic-pick-in-w"></span></div>'
+      +' aria-label="Find a picture"><span id="pic-pick-in-w"></span>'
+      +'<span class="pfp-vlab">Picture size</span><span id="pic-pick-sz"></span></div>'
       +'<div class="pp-grid" id="pic-pick-grid" role="listbox"></div>'
       +'<div class="pp-foot"><span class="pp-n" id="pic-pick-n"></span>'
       +'<span class="deck-spring"></span><span id="pic-pick-acts"></span></div>';
@@ -258,7 +287,21 @@
     picIn=sel.value;
     sel.addEventListener('change',function(){picIn=sel.value;picFilesDraw();});
     w.appendChild(sel);
-    d.querySelector('#pic-pick-sub').textContent=bn?('in “'+bn+'”'):'';
+    /* the picture size All images has, shared with it */
+    var pref=(typeof projImgPrefs==='function')?projImgPrefs():{size:'s'};
+    d.setAttribute('data-isz',pref.size);
+    var szw=d.querySelector('#pic-pick-sz');szw.innerHTML='';
+    [['s','Small'],['m','Medium'],['l','Large']].forEach(function(p){
+      var b=pfBtn('',p[1],'Picture size: '+p[1],function(){
+        if(typeof projImgPrefsSet==='function') projImgPrefsSet('size',p[0]);
+        picFilesDraw();});
+      b.setAttribute('aria-pressed',String(pref.size===p[0]));
+      szw.appendChild(b);
+    });
+    d.querySelector('#pic-pick-sub').textContent=picFlip
+      ?'Click pictures to add them as pages of the flip book'
+      :(bn?('in “'+bn+'”'):'');
+    d.querySelector('.pp-t').textContent=picFlip?'Add pages':'Pictures already added';
     var grid=d.querySelector('#pic-pick-grid');grid.innerHTML='';
     var shown=rows.filter(function(r){return picMatch(bn,r,picQ,picIn);});
     /* this file's first, then the project's files, then the rest */
@@ -281,7 +324,9 @@
       var t=document.createElement('button');
       t.type='button';t.className='pjt-tile';t.setAttribute('role','option');
       var nm=picName(bn,r);
-      t.title='Put '+(r.k==='file'?('“'+r.f.path+'”'):'this picture')+' on the slide';
+      t.title=picFlip?('Add '+(r.k==='file'?('“'+r.f.path+'”'):'this picture')
+        +' as a page'):('Put '+(r.k==='file'?('“'+r.f.path+'”'):'this picture')
+        +' on the slide');
       var box=pfEl('span','pjt-thumb');
       var im=document.createElement('img');im.alt='';im.loading='lazy';
       box.appendChild(im);t.appendChild(box);
@@ -290,7 +335,9 @@
       if(r.k==='file') projBlobGet(r.f.id).then(function(x){if(x) im.src=x;});
       else im.src=r.src;
       t.addEventListener('click',function(e){
-        e.stopPropagation();overlayHide(d);picPut(bn,r,im);});
+        e.stopPropagation();
+        if(picFlip){picToFlip(bn,r,t);return;}
+        overlayHide(d);picPut(bn,r,im);});
       cell.appendChild(t);
       /* Copy, to paste into another file of the project */
       if(r.k==='file'){
@@ -305,7 +352,11 @@
     d.querySelector('#pic-pick-n').textContent=shown.length+' of '+rows.length
       +' picture'+(rows.length===1?'':'s');
     var acts=d.querySelector('#pic-pick-acts');acts.innerHTML='';
-    if(bn){
+    if(picFlip){
+      var done=pfBtn(bic('tick'),'Done','Close this list',function(){overlayHide(d);});
+      done.id='pic-pick-done';
+      acts.appendChild(done);
+    } else if(bn){
       var up=pfBtn(bic('upload'),'Upload pictures…','Add pictures from this '
         +'computer to the project’s images folder, ready to use in any of its '
         +'files',function(){
@@ -334,6 +385,7 @@
     toast('Added '+(r.fname?('“'+r.fname+'”'):'the picture'));
   }
   function picFilesOpen(){
+    picFlip=null;
     var d=picFilesEl();
     d.querySelector('#pic-pick-q').value=picQ;
     picFilesDraw();

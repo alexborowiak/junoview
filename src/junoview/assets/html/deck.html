@@ -210,6 +210,9 @@
               ><i data-ic="layouts"></i> Thumbnails &#9662;</button>
             <div class="dc-menu" id="film-view-menu" hidden></div>
           </div>
+          <!-- every slide's versions shown or put away (filmAltsSync) -->
+          <button class="dbtn rbn-sm film-alts" id="film-alts" type="button"
+            hidden><i data-ic="versions"></i> Hide versions</button>
           <!-- Where you are, "Slide 3 of 14, Methods"; click it for the
                Overview map. It sits in the slide list and moves into the
                Versions pane with the rest of this row. -->
@@ -237,23 +240,41 @@
           </span>
         </div>
         <div class="film-list" id="film-list"></div>
-        <!-- Add slide and Section share a row: a section is a slide
-             boundary, so the buttons that make each belong together. -->
-        <div class="film-panel-actions">
-          <button class="dbtn rbn-sm" id="film-move" type="button"
-            title="Move thumbnails to the other side"><i data-ic="dockright"></i> Move</button>
-          <button class="dbtn rbn-sm" id="film-hide" type="button"
-            title="Hide thumbnails; View can show them again"><i data-ic="exit"></i> Hide</button>
+        <!-- Slides picked with Ctrl or Shift held, and what can be done
+             to all of them (filmPickPaint) -->
+        <div class="film-pickbar" id="film-pickbar" hidden>
+          <span class="film-pick-n" id="film-pick-n"></span>
+          <button class="dbtn rbn-sm" id="film-pick-clear" type="button"
+            title="Pick no slides (Esc)">Clear</button>
+          <button class="dbtn rbn-sm" id="film-pick-dup" type="button"
+            title="A copy of every picked slide, after the last"
+            ><i data-ic="copy"></i> Duplicate</button>
+          <button class="dbtn rbn-sm" id="film-pick-del" type="button"
+            title="Delete every picked slide (Del). Ctrl+Z brings them back"
+            ><i data-ic="exit"></i> Delete</button>
         </div>
+        <!-- Add slide over Add section, each with a ▾: the layouts, and
+             the section's settings (filmAddMenu, filmSecOptsMenu) -->
         <div class="film-adds" id="film-adds">
-          <button class="dbtn addslide" id="film-add" data-nokinds="logbook"
-            title="Add an empty slide after this one">+ Add slide</button>
+          <span class="film-addrow" data-nokinds="logbook">
+            <button class="dbtn addslide" id="film-add"
+              title="Add an empty slide after this one">+ Add slide</button>
+            <button class="dbtn addcaret" id="film-add-caret" type="button"
+              aria-haspopup="true" aria-label="Add a slide with a layout"
+              title="Add a slide with a layout">&#9662;</button>
+          </span>
           <button class="dbtn addsec" id="film-lbsec" data-kinds="logbook"
             title="Start a new section where the caret is, on a new page"
             >&#167; Section break</button>
-          <button class="dbtn addsec" id="film-sec" data-nokinds="logbook"
-            title="Start a section at the slide you are on. Everything
- from there down to the next divider goes in it">&#167; Section</button>
+          <span class="film-addrow" data-nokinds="logbook">
+            <button class="dbtn addsec" id="film-sec"
+              title="Start a section at the slide you are on. Everything
+ from there down to the next divider goes in it">&#167; Add section</button>
+            <button class="dbtn addcaret" id="film-sec-caret" type="button"
+              aria-haspopup="true" aria-label="Section settings"
+              title="Section settings: its slide animation and timing"
+              >&#9662;</button>
+          </span>
         </div>
       </div>
       <!-- The slide strip's resize handle. #dc-resize beside it drives the
@@ -2005,13 +2026,65 @@
           <!-- Quick animate's count, effect chooser and three verbs are in
                the Animation panel (48b-motion.js cfgSeq), which arming the
                mode opens. -->
-          <!-- Four groups. Place a thing of a known kind; Write, where the
-               kinds of text box are tiles in the row as the effects are;
-               Draw; and Drawing, which shows the armed mode's name, a
+          <!-- Pictures, Media and Notebooks place a thing of a known kind;
+               Write, where the kinds of text box are tiles in the row as
+               the effects are; Draw; and Drawing, which shows the armed mode's name, a
                one-line hint and the way out, only while a tool is armed.
                Chart is not here; it is reachable from a placed table's
                right-click menu. -->
-          <span class="rbn-grp rbn-insert" data-tab="images" data-fold-ic="cellcard">
+          <!-- What goes on a slide, by kind: pictures first, then things
+               that play, then what comes from notebooks and notes. Each
+               group is a rung of the same row (.rbn-insert's order). -->
+          <span class="rbn-grp rbn-insert rbn-pics" data-tab="images" data-fold-ic="image">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="et-image"
+                title="Add an image from your computer. You can also
+ paste one straight from the clipboard"
+                ><i data-ic="image"></i><span>Image</span></button>
+              <!-- a picture from the project's own files (its images
+                   folder), shown while a project's file is on screen -->
+              <button class="fx-tile big-tile rbn-tall" id="et-pimage"
+                title="Add a picture from the project's files (its images
+ folder): it stays tied to the file, so All images can refresh it"
+                ><i data-ic="folder"></i><span>Project image</span></button>
+              <button class="fx-tile big-tile rbn-tall et" id="et-flip" data-tool="flip"
+                aria-pressed="false"
+                title="Draw a flip book: one box holding many figures, with
+ arrows to step through them &mdash; in the editor and while presenting"
+                ><i data-ic="flipbook"></i><span>Flip book</span></button>
+              <!-- A clone, on this slide. "Add a clone" on the Object tab
+                   needs a clone selected, which is impossible on another
+                   slide. This button needs nothing selected: pick a set and
+                   a clone of it lands here. Greyed until the deck has a set
+                   (cmpDoorSync). -->
+              <button class="fx-tile big-tile rbn-tall" id="et-clone" hidden
+                aria-haspopup="true" aria-expanded="false" disabled
+                title="Put a clone of one of this deck&rsquo;s clone sets
+ on this slide. Make a set first: select something, then Object &rarr;
+ Add a clone"
+                ><i data-ic="group"></i><span>Clone</span></button>
+            </span>
+            <span class="rbn-lab">Pictures</span>
+          </span>
+          <span class="rbn-grp rbn-insert rbn-media" data-tab="images" data-fold-ic="film">
+            <span class="rbn-row">
+              <!-- A clip is a picture that plays. It is kept in this
+                   browser's store and in every self-contained save, so the
+                   deck plays with no file beside it. -->
+              <button class="fx-tile big-tile rbn-tall" id="et-media"
+                title="Add a video or audio clip from your computer. It
+ plays in the show, trims in the Clip pane and travels with the deck"
+                ><i data-ic="film"></i><span>Video / audio</span></button>
+              <!-- a live web page, by address. Sandboxed; live in the show
+                   and in an exported page. -->
+              <button class="fx-tile big-tile rbn-tall" id="et-web"
+                title="Put a live web page on the slide, by its address.
+ It works in the show and in an exported page; an exported .pptx cannot carry it"
+                ><i data-ic="link"></i><span>Web page</span></button>
+            </span>
+            <span class="rbn-lab">Media</span>
+          </span>
+          <span class="rbn-grp rbn-insert rbn-nbs" data-tab="images" data-fold-ic="cellcard">
             <span class="rbn-row">
               <!-- Notebook cell, named as such. The chooser also offers a
                    picture, since the frame can hold one, but the notebook is
@@ -2027,40 +2100,6 @@
                 title="Draw a frame, then pick a figure from a notebook to
  fill it &mdash; or a picture from this computer, the clipboard, or a
  path"><i data-ic="cellcard"></i><span>From notebook</span></button>
-              <button class="fx-tile big-tile rbn-tall" id="et-image"
-                title="Add an image from your computer. You can also
- paste one straight from the clipboard"
-                ><i data-ic="image"></i><span>Image</span></button>
-              <!-- a picture from the project's own files (its images
-                   folder), shown while a project's file is on screen -->
-              <button class="fx-tile big-tile rbn-tall" id="et-pimage"
-                title="Add a picture from the project's files (its images
- folder): it stays tied to the file, so All images can refresh it"
-                ><i data-ic="folder"></i><span>Project image</span></button>
-              <!-- the Notes pane: Paste in and Link in -->
-              <button class="fx-tile big-tile rbn-tall" id="et-notes"
-                aria-pressed="false" aria-controls="jnpane"
-                title="Your notes, down the side. Paste in puts a copy of a
- note here; Link in keeps the note linked, so it changes with the note"
-                ><i data-ic="notes"></i><span>From notes</span></button>
-              <!-- A clip is a picture that plays. It is kept in this
-                   browser's store and in every self-contained save, so the
-                   deck plays with no file beside it. -->
-              <button class="fx-tile big-tile rbn-tall" id="et-media"
-                title="Add a video or audio clip from your computer. It
- plays in the show, trims in the Clip pane and travels with the deck"
-                ><i data-ic="film"></i><span>Video / audio</span></button>
-              <!-- a live web page, by address. Sandboxed; live in the show
-                   and in an exported page. -->
-              <button class="fx-tile big-tile rbn-tall" id="et-web"
-                title="Put a live web page on the slide, by its address.
- It works in the show and in an exported page; an exported .pptx cannot carry it"
-                ><i data-ic="link"></i><span>Web page</span></button>
-              <button class="fx-tile big-tile rbn-tall et" id="et-flip" data-tool="flip"
-                aria-pressed="false"
-                title="Draw a flip book: one box holding many figures, with
- arrows to step through them &mdash; in the editor and while presenting"
-                ><i data-ic="flipbook"></i><span>Flip book</span></button>
               <!-- Code that runs is an object of its own. Text > Code is a
                    box of coloured code; this is the box with Run down its
                    side and its output under it. A tool like Code: click
@@ -2070,19 +2109,14 @@
                 title="Add Python, R or JavaScript code that runs: click on the
  slide where it goes, or drag to set its width. Run is down its side and
  its output appears under it"><i data-ic="play"></i><span>Runnable code</span></button>
-              <!-- A clone, on this slide. "Add a clone" on the Object tab
-                   needs a clone selected, which is impossible on another
-                   slide. This button needs nothing selected: pick a set and
-                   a clone of it lands here. Greyed until the deck has a set
-                   (cmpDoorSync). -->
-              <button class="fx-tile big-tile rbn-tall" id="et-clone" hidden
-                aria-haspopup="true" aria-expanded="false" disabled
-                title="Put a clone of one of this deck&rsquo;s clone sets
- on this slide. Make a set first: select something, then Object &rarr;
- Add a clone"
-                ><i data-ic="group"></i><span>Clone</span></button>
+              <!-- the Notes pane: Paste in and Link in -->
+              <button class="fx-tile big-tile rbn-tall" id="et-notes"
+                aria-pressed="false" aria-controls="jnpane"
+                title="Your notes, down the side. Paste in puts a copy of a
+ note here; Link in keeps the note linked, so it changes with the note"
+                ><i data-ic="notes"></i><span>From notes</span></button>
             </span>
-            <span class="rbn-lab">Place</span>
+            <span class="rbn-lab">Notebooks and notes</span>
           </span>
           <span class="rbn-grp rbn-write" data-tab="text" data-fold-ic="text">
             <span class="rbn-row">
@@ -2614,6 +2648,11 @@
               <button class="fx-tile view-tile rbn-tall" id="fc-sel-open"
                 hidden title="Open the ticked files, each in its own tab"
                 ><i data-ic="open"></i> Open selection</button>
+              <!-- the ticked pictures, for one Ctrl+V on a slide -->
+              <button class="fx-tile view-tile rbn-tall" id="fc-sel-copy"
+                hidden title="Copy the ticked pictures: Ctrl+V on a slide puts
+ them all on it, each tied to its file"
+                ><i data-ic="copy"></i> <span>Copy pictures</span></button>
               <button class="fx-tile view-tile rbn-tall" id="fc-sel-move"
                 hidden aria-haspopup="true"
                 title="Move the ticked files into a folder of the project"
@@ -3671,7 +3710,7 @@
                 title="Add a version of this slide, kept under it. The talk
  keeps showing the starred one"><i data-ic="versions"></i> New version</button>
               <button class="dbtn rbn-sm" id="hm-main" hidden
-                aria-pressed="false"><i data-ic="star"></i> Main</button>
+                aria-pressed="false"><i data-ic="star"></i> Master version</button>
               <button class="dbtn rbn-sm dbtn-warn" id="hm-delslide"
               title="Delete this slide"><i data-ic="exit"></i> Delete</button>
               <span class="sh-drop rbn-tall" id="hm-picwrap">
@@ -4114,28 +4153,37 @@
             </span>
             <span class="rbn-lab">Info</span>
           </span>
-          <!-- A flip book's own controls follow Info. They are about the
-               little book, not generic picture treatment, and hiding them
-               at Picture's far end would make resizing one page look like a
-               missing feature. -->
-          <span class="rbn-grp rbn-fliptools" data-tab="object"
-            data-fold-ic="flipbook">
+          <!-- A flip book's own controls follow Info: what goes into the
+               book (Insert), then the book's pages. They are about the
+               little book, not generic picture treatment. -->
+          <span class="rbn-grp rbn-fliptools rbn-flipins" data-tab="object"
+            data-fold-ic="plus">
             <span class="rbn-row">
               <button class="dbtn etm" id="fmt-figures" hidden
                 title="Add notebook figures as pages — click as many as you
- want, in order"><i data-ic="cellcard"></i> Notebook figures</button>
+ want, in order"><i data-ic="plus"></i> Notebook figure</button>
               <button class="dbtn etm" id="fmt-flip-imgs" hidden
                 title="Add pictures from this computer as pages. You can
  pick several at once or drop pictures onto a selected flip book"
-                ><i data-ic="image"></i> Pictures</button>
-              <button class="dbtn etm" id="fmt-flip-pages" hidden
-                title="Open this book’s pages: drag them into order, give
- them names, and tie text or objects to one of them"
-                ><i data-ic="film"></i> Pages</button>
-              <button class="dbtn etm" id="fmt-flip-own" hidden
-                title="Take the page showing out as an ordinary object, so
- its width and height can be dragged independently"
-                ><i data-ic="width"></i> Resize page</button>
+                ><i data-ic="plus"></i> Picture</button>
+              <button class="dbtn etm" id="fmt-flip-proj" hidden
+                title="Add pictures you already have as pages: the
+ project’s pictures, or this presentation’s"
+                ><i data-ic="plus"></i> From files</button>
+            </span>
+            <span class="rbn-lab">Insert</span>
+          </span>
+          <span class="rbn-grp rbn-fliptools" data-tab="object"
+            data-fold-ic="flipbook">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="fmt-flip-pages" hidden
+                title="Show this book’s pages: see each one, drag
+ them into order, name them and add more"
+                ><i data-ic="pages"></i><span>Pages</span></button>
+              <button class="fx-tile big-tile rbn-tall" id="fmt-flip-own" hidden
+                title="Take the page showing out as an ordinary
+ object, so its width and height can be dragged independently"
+                ><i data-ic="width"></i><span>Resize page</span></button>
             </span>
             <span class="rbn-lab">Flip book</span>
           </span>
@@ -4940,11 +4988,11 @@
               <!-- Match is a split button -->
               <span class="sh-drop tx-split rbn-tall" id="fmt-matchwrap" hidden>
                 <button class="fx-tile big-tile" id="fmt-match"
-                  aria-pressed="false" title="Match next object"><i data-ic="swap"></i><span>Match</span></button>
+                  aria-pressed="false" title="Match: the next object you click takes the selected object&rsquo;s look"><i data-ic="swap"></i><span>Match</span></button>
                 <button class="dbtn rbn-sm tx-caret" id="fmt-match-caret"
                   aria-label="Match options"
                   aria-haspopup="true" aria-expanded="false"
-                  title="Which way Match goes, Multi-select, and what is
+                  title="The other way round, Multi-select, and what is
  matched">&#9662;</button>
               </span>
               <!-- Clone button: adds another clone to an existing set. -->
@@ -5404,23 +5452,26 @@
         <div class="selpane-h"><span id="flippane-t">Flip book</span>
           <button class="dbtn dc-icon" id="flippane-close" aria-label="Close"
             title="Close"><i data-ic="exit"></i></button></div>
-        <div class="fp-adds">
+        <div class="fp-adds" id="fp-adds">
           <button class="dbtn" id="fp-add-cells"
             title="Pick figures from your notebook — click as many as you
- want, in order">&#43; Notebook figures</button>
+ want, in order"><i data-ic="plus"></i> Notebook figure</button>
           <button class="dbtn" id="fp-add-img"
             title="Add pictures from your computer. You can pick several
- at once">&#43; Pictures</button>
+ at once"><i data-ic="plus"></i> Picture</button>
+          <button class="dbtn" id="fp-add-proj"
+            title="Add pictures you already have: the project’s pictures,
+ or this presentation’s"><i data-ic="plus"></i> From files</button>
         </div>
         <!-- How it steps. The arrows walk through the figures; one button
              per figure is a menu of them, which suits a flip book of nine
              when the seventh is wanted. It belongs to this flip book, so
              it lives with its figures and not in the ribbon. -->
         <div class="fp-opt" id="fp-opt" hidden>
-          <label class="fp-tielab" for="fp-nav">Stepping</label>
+          <label class="fp-tielab" for="fp-nav">Turning pages</label>
           <select class="fp-tiesel" id="fp-nav">
             <option value="">Arrows &#8212; back and forward</option>
-            <option value="btn">One button per figure</option>
+            <option value="btn">One button per page</option>
           </select>
         </div>
         <div class="selpane-list" id="flippane-list"></div>

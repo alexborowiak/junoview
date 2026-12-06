@@ -198,7 +198,9 @@ def test_combine_split_every_ten_slides_and_ctrl_z(page):
     assert not _dlg(page)["open"]
     assert _tabs(page) == [[LONG, 10], [f"{LONG} (2)", 10],
                            [f"{LONG} (3)", 5]]
-    assert _heads(page) == [LONG, f"{LONG} (2)", f"{LONG} (3)"]
+    # the new sections head themselves; the slides before them take no
+    # heading of their own
+    assert _heads(page) == [f"{LONG} (2)", f"{LONG} (3)"]
     # one Ctrl+Z puts it back
     _undo(page)
     assert _tabs(page) == [[LONG, 25]]
@@ -276,7 +278,8 @@ def test_a_thumbnails_right_click_makes_the_rest_a_new_presentation(page):
     page.keyboard.press("Enter")
     time.sleep(0.8)
     assert _tabs(page) == [[LONG, 5], ["Second half", 20]]
-    assert _heads(page) == [LONG, "Second half"]
+    # a section made half way down leaves the slides above it as they were
+    assert _heads(page) == ["Second half"]
     # the new one on screen
     assert _slide(page) == 5
     # its heading's menu splits it again, the dialog on it

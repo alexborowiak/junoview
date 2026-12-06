@@ -237,11 +237,13 @@ def test_insert_is_three_groups_that_say_what_a_tool_is_for(out):
     """Place a thing of a known kind, write in one of three notations, draw
     with an armed tool. The buttons keep their ids.
     """
-    for lab in ("Place", "Write", "Draw"):
+    for lab in ("Pictures", "Media", "Notebooks and notes", "Write",
+                "Draw"):
         assert f">{lab}</span>" in out, lab
-    # the Images tab has Place, Shapes, Draw and Drawing (shown only while a
-    # tool is armed); Text has Write to itself
-    assert out.count('data-tab="images" data-fold-ic=') == 4
+    # the Objects tab places pictures, media, then notebooks and notes,
+    # then has Shapes, Draw and Drawing (shown only while a tool is
+    # armed); Text has Write to itself
+    assert out.count('data-tab="images" data-fold-ic=') == 6
     # Text is only its compact write gallery; presentation-wide styles live
     # on Home because they also govern colours and non-text objects.
     # Links is Link's own group, beside Write
@@ -251,5 +253,7 @@ def test_insert_is_three_groups_that_say_what_a_tool_is_for(out):
     # the whole-deck scale and re-apply redraw the open window's list,
     # now that they sit inside it
     assert "if(styleMgrSync) styleMgrSync();" in out
-    assert ">Insert</span>" not in out
+    # no Insert tab: the one Insert is a flip book's, on its Object tab
+    assert out.count(">Insert</span>") == 1
+    assert 'rbn-flipins" data-tab="object"' in out
     assert ".rbn-write{order:6;}" in out and ".rbn-draw{order:6;}" in out

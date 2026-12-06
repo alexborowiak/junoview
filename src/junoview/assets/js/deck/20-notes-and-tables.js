@@ -6409,6 +6409,10 @@
         img.draggable=false;
         altAttrs(img,a);
         if(a.crop) im.classList.add('an-cropped');
+        /* while trimming, the picture lies in its box as it did before
+           (cropBegin) */
+        if(cropMode&&cropOn&&cropOn.a===a&&cropOn.fit)
+          img.style.objectFit=cropOn.fit;
         /* resized freely, it takes its box's shape (25 startResize) */
         if(a.stretch) im.classList.add('an-stretch');
         /* A window onto the picture. a.win names a region of the picture, in
@@ -6515,11 +6519,17 @@
         }
         placeAnnot(wb);
       } else if(a.k==='flip'){
+        /* the box no bigger than its pictures (45-images.js flipHug) */
+        if(editing&&flipHug(s,a)) setTimeout(function(){markDirty(true);},0);
         var fr=flipFrames(a),at=flipAtNow(s,a),fdef=fr[at]||null;
+        var fpic=flipFigPic(fdef);
         var fl=document.createElement('div');
         fl.className='an-item an-flip'+(selAnnot===i?' sel':'')
           +(fr.length?'':' empty');
         var ap6=anchorPos(a,a.w,a.h);
+        /* The arrows hang under the box, so the box is the picture's own
+           outline; a book at the foot of the page keeps them inside it */
+        var flipBarIn=ap6.y+(a.h||32)>92;
         fl.style.left=ap6.x+'%';fl.style.top=ap6.y+'%';
         fl.style.width=(a.w||40)+'%';fl.style.height=(a.h||32)+'%';
         applyCommon(fl,a);
@@ -6552,9 +6562,11 @@
             ?'Empty flip book — Notebook figures, Pictures or Pages on the Object tab put pages in it'
             :'';
           fst.appendChild(fph);
-        } else if(fdef&&fdef.src){
+        } else if(fdef&&(fdef.src||fpic)){
+          /* a page kept in its project's folder, from the project */
+          if(typeof projRefFix==='function') projRefFix(fdef);
           var fim=document.createElement('img');
-          fim.className='an-flipimg';fim.src=fdef.src;
+          fim.className='an-flipimg';fim.src=fdef.src||fpic;
           fim.draggable=false;
           /* a flip book's frames are one figure shown many ways, so the
              book's alt text describes each of them; a named frame adds
@@ -6618,6 +6630,7 @@
             fbtns.appendChild(jb);
           });
           fl.appendChild(fbtns);
+          if(flipBarIn) fbtns.classList.add('an-flipbar-in');
         } else if(fr.length>1){
           var fbar=document.createElement('div');
           fbar.className='an-flipbar';
@@ -6651,8 +6664,23 @@
           fbar.appendChild(fn);
           flipNav(1,'Next figure');
           fl.appendChild(fbar);
+          if(flipBarIn) fbar.classList.add('an-flipbar-in');
         }
-        if(editing){fl.appendChild(mkResize());fl.appendChild(mkRotate());}
+        if(editing){
+          fl.appendChild(mkResize());fl.appendChild(mkRotate());
+          /* the book's pages, one press from the book itself (shown while
+             it is selected) */
+          var fpb=document.createElement('button');
+          fpb.type='button';
+          fpb.className='an-flippages'+(ap6.x+(a.w||40)>95?' on-left':'');
+          fpb.innerHTML=bic('pages')+'<span>Pages</span>';
+          fpb.title='Show this flip book’s pages: see each one, drag '
+            +'them into order, name them and add more';
+          fpb.addEventListener('mousedown',function(ev){ev.stopPropagation();});
+          fpb.addEventListener('click',function(ev){
+            ev.stopPropagation();ev.preventDefault();showFlipPane(true,i);});
+          fl.appendChild(fpb);
+        }
         placeAnnot(fl);
       }
     });
@@ -6692,7 +6720,11 @@
       if(!gone) return;
       var fel=layer.querySelector('[data-idx="'+i+'"]');
       if(!fel) return;
-      if(editing) fel.classList.add('an-fbother');
+      /* A picture of another page is hidden while editing, not dimmed:
+         dimmed, it showed through the page on top as a ghost. Words stay
+         dimmed, to be seen and tied while standing on another page. */
+      if(editing) fel.classList.add(/^(image|cell|chart|flip|video|media)$/
+        .test(a.k)?'an-fbhide':'an-fbother');
       else if(fel.parentNode) fel.parentNode.removeChild(fel);
     });
     /* Before the arrows: an attached endpoint is derived from where its

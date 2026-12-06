@@ -2673,6 +2673,14 @@
     return $$('#deck-folder .fdp-files .fdp-tick').filter(function(t){
       return t.checked;}).map(function(t){return t.dataset.key;});
   }
+  /* the ids of the ticked files that are pictures */
+  function fdpTickedPics(nm){
+    return fdpTicked().filter(function(k){
+      var f=k.indexOf('f:')===0&&projFile(nm,k.slice(2));
+      return f&&projKindOf(f)==='image';
+    }).map(function(k){return k.slice(2);});
+  }
+  function fdpTickCopy(nm){projPicsCopy(nm,fdpTickedPics(nm));}
   function fdpTickAll(on){
     $$('#deck-folder .fdp-files .fdp-tick').forEach(function(t){
       t.checked=on;
@@ -2723,8 +2731,13 @@
     var n=$('#deck-folder')&&projRec(fdpName())?fdpTicked().length:0,
       off=!n,changed=g.hidden!==off;
     g.hidden=off;
+    /* Copy pictures, only while a picture is among them */
+    var nPic=n?fdpTickedPics(fdpName()).length:0;
     $$('button',g).forEach(function(b){
-      if(b.hidden!==off){b.hidden=off;changed=true;}});
+      var hide=off||(b.id==='fc-sel-copy'&&!nPic);
+      if(b.hidden!==hide){b.hidden=hide;changed=true;}});
+    var cpl=document.querySelector('#fc-sel-copy span');
+    if(cpl) cpl.textContent=nPic===1?'Copy picture':'Copy pictures';
     var lab=document.getElementById('fc-sel-lab');
     if(lab) lab.textContent=n?n+' selected':'Selected';
     if(changed){
@@ -2769,6 +2782,9 @@
   /* the same, as rows of a menu (a ticked row's right-click) */
   function fdpSelRows(m,nm,btn){
     pjtMenuRow(m,bic('open'),'Open',function(){fdpTickOpen(nm);});
+    var np=fdpTickedPics(nm).length;
+    if(np) pjtMenuRow(m,bic('copy'),np===1?'Copy picture':'Copy '+np
+      +' pictures',function(){fdpTickCopy(nm);});
     pjtMenuRow(m,bic('folder'),'Move to…',function(){
       fdpTickMoveMenu(nm,btn||document.getElementById('fc-sel-move'));});
     pjtMenuRow(m,bic('plus'),'Into a new folder…',function(){
@@ -4621,6 +4637,7 @@
       });
     /* the Selected group: the ticked files */
     [['fc-sel-open',function(nm){fdpTickOpen(nm);}],
+     ['fc-sel-copy',function(nm){fdpTickCopy(nm);}],
      ['fc-sel-del',function(nm){fdpTickDelete(nm);}],
      ['fc-sel-group',function(nm){fdpTickGroup(nm);}],
      ['fc-sel-move',function(nm,b){fdpTickMoveMenu(nm,b);}]]

@@ -5,8 +5,8 @@
 - Arrange's "Left / Right" (rotate a group) is told apart from Paragraph's
   "Left / Right" (align): Rotate left / right. Its "Row / Grid" are In a row
   / In a grid, apart from the table's Row.
-- Home's "Main" makes a version the main one: Make main, and Main version on
-  the main one.
+- Home's star makes a version the master: Promote, and Master version on
+  the master.
 - Object's History tile opens this object's history, apart from Home's
   History of the deck: Object history.
 - A text box's colour buttons read Text colour and Box colour (a shape's say
@@ -42,7 +42,7 @@ def test_rotate_and_arrange_say_what_they_do(out):
 
 
 def test_main_object_history_and_the_colour_doors(out):
-    assert "var stLab=bic('star')+' '+(isA?'Make main':'Main version');" \
+    assert "var stLab=bic('star')+' '+(isA?'Promote':'Master version');" \
         in out
     assert "<span>Object history</span></button>" in out
     # style, not colour: the buttons hold opacity, a highlight and a border

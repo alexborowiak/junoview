@@ -16,7 +16,8 @@ def test_the_room_is_the_opposite_edge_less_a_sliver(out):
 
 
 def test_the_handle_and_the_box_both_use_it(out):
-    assert ("          v=Math.max(0,Math.min(cropRoom(a,side),"
+    # the handle writes the inset of the side it maps to through the flips
+    assert ("          v=Math.max(0,Math.min(cropRoom(a,key),"
             "Math.round(v*10)/10));") in out
     assert "      inp.type='number';inp.min='0';inp.max=String(100-CROP_KEEP);" in out
     assert "          var v=Math.min(v0,cropRoom(a,p[0]));" in out

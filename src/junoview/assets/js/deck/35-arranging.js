@@ -262,9 +262,9 @@
     toast(mode==='w'?'Matched widths to the widest'
       :mode==='h'?'Matched heights to the tallest'
       :mode==='both'?'Matched sizes to the biggest'
-      :('Same size: matched the '+
-        (mode==='first'?'first selected':mode==='last'?'last selected'
-         :mode)+' item'));
+      :('Same size as the '+
+        (mode==='first'?'one selected first':mode==='last'
+         ?'one selected last':mode)));
     rerenderSel();
   }
   /* ---- Centre on the page ----
@@ -1914,13 +1914,15 @@
     return a?figSubst(annotLabel(a),a):'object';
   }
   /* ---- The Match button and what it matches ----
-     Match is a split button, like Add a clone. The button arms the choice
-     made last ('match next object' or 'match current object') and stays
-     pressed until the next object clicked has been matched, or, with
-     Multi-select, until it is pressed again or Esc is pressed. The slide
-     can change in between. The caret holds the two directions,
-     Multi-select, what is matched, and the other ways to make things
-     alike. The pressed button is what shows a match is waiting.
+     Match is a split button, like Add a clone. The button always works
+     one way, as a format painter does: the next object clicked takes the
+     selected one's look. It stays pressed until that object has been
+     matched, or, with Multi-select, until it is pressed again or Esc is
+     pressed. The slide can change in between. The caret holds the other
+     way round (this takes the next object's look) for that one match,
+     never remembered for the button, so the button cannot quietly turn
+     round; and Multi-select, what is matched, and the other ways to make
+     things alike. The pressed button is what shows a match is waiting.
 
      What the button matches is Link's list (LNK_TYPES), each row applied
      once as a link applies it (lnkApply), and only the look is on until
@@ -2004,15 +2006,10 @@
     if(b.getAttribute('aria-pressed')!==String(on))
       b.setAttribute('aria-pressed',String(on));
     b.classList.toggle('on',on);
-    var dir=on?matchArm.dir:matchLast().dir;
+    /* one way only, so the button says no direction of its own */
     var val=b.querySelector('.rbn-foldval');
-    if(!val){
-      val=document.createElement('span');val.className='rbn-foldval';
-      b.appendChild(val);
-    }
-    var word=dir==='from'?'Current object':'Next object';
-    if(val.textContent!==word) val.textContent=word;
-    b.classList.add('has-val');
+    if(val) val.remove();
+    b.classList.remove('has-val');
     b.title=on
       ?(!matchArm.idxs.length
         ?'Waiting: click the object to match from, then the one to '
@@ -2022,13 +2019,9 @@
           +matchArm.name+'”. Press Match again, or Esc, to stop'
         :'Waiting: “'+matchArm.name+'” takes the look of the next '
           +'object you click. Press Match again, or Esc, to stop')
-      :(dir==='to'
-        ?'Match next object: the next object you click takes this '
-          +'object’s look — on this slide or another. The caret '
-          +'beside it changes the direction and what is matched'
-        :'Match current object: this object takes the look of the next '
-          +'object you click — on this slide or another. The caret '
-          +'beside it changes the direction and what is matched');
+      :'Match: the next object you click takes the selected object’s '
+        +'look, on this slide or another. The ▾ beside it has the other '
+        +'way round and what is matched';
     if(on){
       if(w&&w.hidden) w.hidden=false;
       if(b.hidden) b.hidden=false;
@@ -2036,13 +2029,14 @@
     }
     if(typeof paintBtnSync==='function') paintBtnSync();
   }
-  /* the button: arm the direction chosen last, or, pressed again, stop */
+  /* the button: the next object clicked takes this look, or, pressed
+     again, stop */
   function matchToggle(){
     if(matchArm&&!matchArm.what
        &&(matchArm.dir==='to'||matchArm.dir==='from')){
       cancelMatch();return;}
     if(matchArm) cancelMatch();
-    armMatch(matchLast().dir);
+    armMatch('to');
   }
   /* What Match carries: Link's rows (lnkTypeGrid), for the objects in
      question, ticked as remembered. A change is kept for the next match
@@ -2110,17 +2104,13 @@
       m.appendChild(lab);
       return lab;
     }
-    menuHead(m,'the Match button');
-    row('Match next object','The next object you click takes the look of '
-      +'the selected one — on this slide or another. The Match button '
-      +'does this from now on','swap',function(){
-        matchLastSet('dir','to');armMatch('to');},
-      L.dir==='to'?'last':'');
-    row('Match current object','The selected object takes the look of the '
-      +'next object you click — on this slide or another. The Match '
-      +'button does this from now on','swap',function(){
-        matchLastSet('dir','from');armMatch('from');},
-      L.dir==='from'?'last':'');
+    menuHead(m,'which way');
+    row('Next object takes this look','The next object you click takes '
+      +'the look of the selected one, on this slide or another. The Match '
+      +'button always does this','swap',function(){armMatch('to');});
+    row('This takes the next object’s look','The selected object takes '
+      +'the look of the next object you click, on this slide or another. '
+      +'For this one match','swap',function(){armMatch('from');});
     check('Multi-select','Keep matching every object you click until you '
       +'press Match again or Esc, instead of stopping after one',L.multi,
       function(on){
@@ -2527,8 +2517,8 @@
   function syncMatchBar(){
     matchDockSync();
     var bar=$('#matchbar'); if(!bar) return;
-    /* not for Match next object or Match current object; the pressed Match
-       button shows that one is waiting */
+    /* not for a match of looks, either way; the pressed Match button
+       shows that one is waiting */
     bar.hidden=!(matchArm&&matchArm.dir==='layout')&&!slideArm;
     if(slideArm){
       var w0=$('#match-what');
@@ -2568,9 +2558,9 @@
     say.textContent=pick
       ?'Match: click the object to match from, then the one to change'
       :matchArm.dir==='to'
-      ?'Matching '+nm+': click '+(matchArm.multi?'each object':'the object')
-        +' that should match it'
-      :'Matching '+nm+' to the next object you click';
+      ?'Click '+(matchArm.multi?'each object':'the object')
+        +' that should take the look of '+nm
+      :nm+' takes the look of the next object you click';
     $('#md-keys-t').textContent='What is matched: '+matchKeysSaid();
     $('#md-swap').hidden=pick;
     $('#md-multi').checked=!!matchArm.multi;
@@ -2606,8 +2596,8 @@
       +'object matches this one, or this one matches the clicked object',
       function(){
         if(!matchArm) return;
+        /* for this match only: the button always goes one way */
         matchArm.dir=matchArm.dir==='to'?'from':'to';
-        matchLastSet('dir',matchArm.dir);
         matchBtnSync();matchDockSync();
       });
     var lab=document.createElement('label');

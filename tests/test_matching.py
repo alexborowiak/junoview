@@ -93,10 +93,14 @@ def test_an_object_match_can_be_armed_in_both_directions(out):
     the first click finishes it, because there is only one model to find.
     """
     assert "function armMatch(dir,opts){" in out
-    # the button does the one chosen last
-    assert "row('Match next object','The next object you click" in out
-    assert "row('Match current object','The selected object takes" in out
-    assert "matchLastSet('dir','to');armMatch('to');" in out
+    # the button always goes one way, as a format painter does; the other
+    # way round is in its menu, for one match, and never remembered
+    assert "row('Next object takes this look','The next object you click "\
+        "takes" in out
+    assert "row('This takes the next object’s look','The selected object "\
+        "takes" in out
+    assert "    if(matchArm) cancelMatch();\n    armMatch('to');\n" in out
+    assert "matchLastSet('dir'" not in out
     # one click, one match -- unless Multi-select keeps it waiting
     assert "if(!matchArm.multi) cancelMatch();" in out
     # 'to' takes the primary selection only: three models and one target is
@@ -241,8 +245,8 @@ def test_match_objects_is_on_the_menu_that_knows_what_you_clicked(out):
     matchMenuAt, armed directly: armMatch validates the selection itself and
     says what it needs."""
     assert "menuHead(m,'match');" in out
-    assert "function(){matchLastSet('dir','to');armMatch('to');}," in out
-    assert "function(){matchLastSet('dir','from');armMatch('from');}," in out
+    assert "        function(){armMatch('to');}," in out
+    assert "        function(){armMatch('from');}," in out
     # layout needs two, so its row appears exactly then
     assert "if(n>=2)" in out
     assert "function(){armMatch('layout');}," in out

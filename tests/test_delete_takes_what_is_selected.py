@@ -21,9 +21,11 @@ def test_the_slide_goes_only_after_a_thumbnail_was_chosen(out):
     b = _branch(out)
     order = [b.index("if(selIdxs().length) deleteSel();"),
              b.index("else if((selAnnot==='t'||selAnnot==='s')&&dS){"),
-             b.index("else if(slidePicked) delSlide(cur);"),
+             b.index("else if(slidePicked){"),
              b.index("else toast('Nothing is selected.")]
     assert order == sorted(order)
+    # slides picked in the strip go together, else the one chosen
+    assert "if(dPk.length) delSlides(dPk); else delSlide(cur);" in b
     # a title slide's selected title or subtitle loses its words, not
     # the slide
     assert "if(selAnnot==='t') dS.title=''; else dS.sub='';" in b

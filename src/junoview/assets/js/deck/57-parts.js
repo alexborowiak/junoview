@@ -1496,7 +1496,7 @@
     var s=pres.slides[cur],sid=(s&&s.sec)||'';
     /* the talk's own slides are a heading too, folded and opened with the
        parts, under their sheet key */
-    var heads=partTalkHeads();
+    var heads=partTalkHeads()&&partTalkHasParts();
     /* with heads, a section counts as a presentation of the talk too */
     var here=(sid&&(partLink(sid)||heads))?sid:(!sid&&heads)?partOwnKeyAt(cur):'';
     var nm=pres.name||'';
@@ -1532,6 +1532,15 @@
      it (New presentation makes a section). */
   /* (a part is a section too, so: any slide in one. Read off the slides,
      never sectionRuns -- secFolded asks this, and sectionRuns asks it) */
+  /* Plain sections are sections. The talk's own slides head themselves,
+     and headings fold by the rule as you move, only in a talk with parts:
+     a section started half way down leaves the slides above it as they
+     were, and going to another section closes none. (Read off the
+     sections map, never sectionRuns, for the reason above.) */
+  function partTalkHasParts(){
+    var m=(pres&&pres.sections)||{};
+    return Object.keys(m).some(function(k){return !!partLink(k);});
+  }
   function partTalkHeads(){
     return !!pres
       &&(pres.slides||[]).some(function(s){return !!(s&&s.sec);})
@@ -1594,7 +1603,7 @@
   /* the strip's runs (renderFilm), the talk's own given a key, a name and
      their fold where they have headings */
   function partStripRuns(runs){
-    if(!partTalkHeads()) return runs;
+    if(!partTalkHeads()||!partTalkHasParts()) return runs;
     var k=0,f=partFoldNow();
     runs.forEach(function(r){
       if(r.id) return;

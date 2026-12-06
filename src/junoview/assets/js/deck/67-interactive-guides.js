@@ -423,7 +423,7 @@
        at:function(){return $$('#story-strip .story-stop')[2]||null;},
        needs:function(){return storyOpen();},click:1}]},
     {id:'versions',kind:'pres',name:'Slide versions',
-     end:'Present shows the main version',
+     end:'Present shows the master version',
      practice:function(){
        return [gdTitle('A slide to try two ways'),
          gdTile(30,36,40,26,'The first way','Way','#3c7a89')];

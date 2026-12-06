@@ -33,7 +33,8 @@ def test_an_entrance_is_the_animation_tabs_job(out):
     # Clones share while a clone is selected
     assert len(re.findall(
         r'class="rbn-grp[^\"]*" data-tab="object"', out
-    )) == 10  # includes Shape and a compact contextual Flip book section
+    )) == 11  # includes Shape, and a selected flip book's Insert and
+    # Flip book sections
     assert 'class="rbn-grp rbn-fontgrp" data-tab="style"' in out
     assert 'class="rbn-grp rbn-paragrp" data-tab="style"' in out
 

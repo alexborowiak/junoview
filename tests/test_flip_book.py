@@ -112,8 +112,12 @@ def test_an_arrow_moves_the_talk_not_a_private_cursor(out):
 
 def test_editing_dims_the_other_frames_rather_than_hiding_them(out):
     """You have to be able to see and click the caption you are about to tie
-    to figure 4 while you are standing on figure 1. In playback it goes."""
-    assert "if(editing) fel.classList.add('an-fbother');" in out
+    to figure 4 while you are standing on figure 1. In playback it goes.
+    A picture of another page is hidden instead: dimmed, it showed
+    through the page on top."""
+    assert ("if(editing) fel.classList.add(/^(image|cell|chart|flip|video|"
+            "media)$/\n        .test(a.k)?'an-fbhide':'an-fbother');") in out
+    assert ".deck.editing .an-item.an-fbhide{visibility:hidden;" in out
     assert "else if(fel.parentNode) fel.parentNode.removeChild(fel);" in out
     assert ".deck.editing .an-item.an-fbother{opacity:.24;}" in out
 
@@ -196,7 +200,8 @@ def test_the_tie_says_what_it_is_for_before_you_use_it(out):
     The pane must say so when nothing is selected, rather than hiding the
     tie until something is selected with the pane open."""
     assert "if(!hits.length){" in out
-    assert "Select any text or object on the slide to tie it " in out
+    assert "A caption or label can show with one page only. " in out
+    assert "'Select it on the slide, then pick its page here.'" in out
 
 
 def test_filling_a_flip_book_is_one_gesture_not_twelve(out):

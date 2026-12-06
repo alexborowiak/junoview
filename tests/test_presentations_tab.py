@@ -294,11 +294,12 @@ console.log(JSON.stringify([on,shtOff()]));
 # ---- the talk's own slides under a heading of their own ---------------
 
 _STRIP = """
-var pres={name:'sea-ice',slides:[{},{sec:'s1'}]},thumbs=true,poster=false,
-  parts=['s1'];
+var pres={name:'sea-ice',slides:[{},{sec:'s1'}],sections:{s1:{}}},
+  thumbs=true,poster=false,parts=['s1'];
 var fold={};
 function pageOf(){return {poster:poster};}
 function partIds(){return parts;}
+function partLink(id){return parts.indexOf(id)>=0?{deck:id}:null;}
 function pzThumbsOn(){return thumbs;}
 function partFoldNow(){return fold;}
 function runs(){return [{id:'',at:0,n:2},{id:'s1',at:2,n:14,name:'w'},
@@ -308,7 +309,8 @@ function runs(){return [{id:'',at:0,n:2},{id:'s1',at:2,n:14,name:'w'},
 
 @needs_js
 def test_the_talks_own_runs_head_themselves_named_as_the_sheet_tabs_are():
-    out = _run(("partTalkHeads", "partStripRuns", "partOwnBase", "deckShownName"),
+    out = _run(("partTalkHeads", "partTalkHasParts", "partStripRuns",
+                "partOwnBase", "deckShownName"),
                _STRIP + """
 fold[':1']=true;
 var a=partStripRuns(runs());
@@ -370,7 +372,8 @@ step(0);step(15);step(17);
 console.log(JSON.stringify(out));
 """
     out = _run(("partFoldCfg", "partFoldPlan", "partAutoFold",
-                "partTalkHeads", "partOwnKeyAt", "partFoldNow",
+                "partTalkHeads", "partTalkHasParts", "partOwnKeyAt",
+                "partFoldNow",
                 "sectionRuns"), body, src)
     in_part, in_own, in_section = out
     assert in_part == {"p": False, ":0": True, ":1": True, "m": True}

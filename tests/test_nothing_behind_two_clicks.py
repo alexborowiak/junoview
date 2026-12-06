@@ -146,8 +146,9 @@ def test_insert_is_images_and_text(out):
         i = html.index(f">{label}</span>")
         return html[html.rindex('<span class="rbn-grp', 0, i):i]
 
-    for cid in ("et-cell", "et-image", "et-flip"):
-        assert f'id="{cid}"' in group("Place"), cid
+    for cid in ("et-image", "et-flip"):
+        assert f'id="{cid}"' in group("Pictures"), cid
+    assert 'id="et-cell"' in group("Notebooks and notes")
     for cid in ("tx-strip", "et-table", "dc-maths", "dc-md"):
         assert f'id="{cid}"' in group("Write"), cid
     # Text types and its three other ways to write are full-height tiles,
@@ -202,7 +203,7 @@ def test_the_contextual_tabs_keep_all_of_their_groups(out):
     # nine, since Clones share
     assert len(re.findall(
         r'class="rbn-grp[^\"]*" data-tab="object"', out
-    )) == 10  # includes Shape; Flip book has a compact contextual section
+    )) == 11  # includes Shape; a flip book's pages and its Insert
     assert len(re.findall(
         r'class="rbn-grp[^\"]*" data-tab="style"', out
     )) == 6   # Text style; a code box's size and box left

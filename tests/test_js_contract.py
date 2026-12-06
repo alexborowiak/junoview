@@ -52,6 +52,9 @@ RUNTIME_IDS = {
     "md-keys-t", "md-multi", "md-say", "md-swap", "objmatch-dock-menu",
     # the Quick note caret's menu, made each time it opens (59g jnQuickMenu)
     "jn-quick-menu",
+    # the label riding with a picture dragged from the project's list onto
+    # the slide, made as the drag begins (57w pjtSlideMark)
+    "pjt-ghost",
     # Apply to all's type list, made each time the dialog is drawn (40
     # buildWhat) and looked up by the dialog's one press-off closer
     "aa-typemenu",

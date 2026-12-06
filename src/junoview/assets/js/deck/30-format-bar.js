@@ -5459,6 +5459,28 @@
     clipMarked=false;
     sysClipWrite(clipBuf);
   }
+  /* Several pictures on the clipboard at once (pictures ticked in File
+     control): `list` holds {a, ar}. One paste puts them all on the slide,
+     side by side in rows across the middle of the page. */
+  function clipPutPictures(list){
+    if(list.length===1){clipPutPicture(list[0].a,list[0].ar);return;}
+    var pg=pageOf(),pk=pg.mm[0]/pg.mm[1],n=list.length;
+    var cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols);
+    var gap=2,cw=(92-gap*(cols-1))/cols,ch=(86-gap*(rows-1))/rows;
+    list.forEach(function(o,i){
+      var a=o.a,k=(o.ar||0.75)*pk,w=cw,h=w*k;
+      if(h>ch){h=ch;w=h/k;}
+      var c=i%cols,r=Math.floor(i/cols);
+      a.x=4+c*(cw+gap)+(cw-w)/2;a.y=7+r*(ch+gap)+(ch-h)/2;a.w=w;a.h=h;
+    });
+    clipFrom=-1;clipIdx=list.map(function(){return -1;});
+    cellClip=null;objStamp=++clipSeq;
+    clipBuf=list.map(function(o){return o.a;});clipDeck='';clipTok=null;
+    clipOwn=clipBuf.map(styleOwnFields);
+    clipGrpMeta={};
+    clipMarked=false;
+    sysClipWrite(clipBuf);
+  }
   /* What the system clipboard holds after a copy. It carries the thing
      itself, so pasting into a chat, a document or another program gives
      something useful: the words of a text box, the picture of a lone
@@ -5579,6 +5601,10 @@
       clipBuf.forEach(function(c){
         var fr={src:c.src};
         if(c.okey) fr.okey=c.okey;   /* the original travels */
+        if(c.pf) fr.pf=c.pf;
+        /* a page is named after the file it came from */
+        var nm=flipNameOf(c.fname||'');
+        if(nm) fr.label=nm;
         fbk.frames.push(fr);
       });
       fbk.at=fbk.frames.length-1;

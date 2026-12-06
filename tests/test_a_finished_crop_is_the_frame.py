@@ -18,10 +18,11 @@ from junoview import assets
 
 
 def test_the_trim_ends_in_a_window(out):
-    assert "  function cropBake(a,nat,ar){" in out
+    # the bake keeps the part seen as the picture was fitted (fit)
+    assert "  function cropBake(a,nat,ar,fit){" in out
     assert "  function cropUnbake(a){" in out
     fin = out.split("  function cropFinish(){")[1].split("\n  }\n")[0]
-    assert "if(cropBake(a,c.nat,c.ar)) markDirty();" in fin
+    assert "if(cropBake(a,c.nat,c.ar,c.fit)) markDirty();" in fin
     # nothing trimmed: exactly what was there, no rounding, no undo entry
     assert "if(JSON.stringify(a.crop||null)===c.trim){" in fin
 

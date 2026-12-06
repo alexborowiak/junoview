@@ -876,15 +876,14 @@ def test_reduced_motion_is_answered_rather_than_ignored(out):
     """core.css already turns every transition off under
     prefers-reduced-motion, so the animation could not have played
     anyway -- playFlip would have moved twelve elements to produce a
-    cut. Asking first means the preference is honoured deliberately,
-    and it is why the menu can say so instead of offering a control
-    that quietly does nothing.
+    cut. Asking first means the preference is honoured deliberately.
+    The slide menu does not talk about it.
     """
     assert "function motionOK(){" in out
     assert "matchMedia('(prefers-reduced-motion: reduce)').matches" in out
     # the talk panel's animations-off is part of the same gate
     assert "if(!from||mode!=='view'||!motionOK()||talkNoBuilds) return;" in out
-    assert "not on this machine" in out
+    assert "not on this machine" not in out
 
 
 def test_cut_is_an_answer_and_not_the_absence_of_one(out):
@@ -898,7 +897,7 @@ def test_cut_is_an_answer_and_not_the_absence_of_one(out):
     # ...which needs a row that means "stop overriding", or the falsy
     # value goes straight back to doing double duty
     assert "function(){setTrans(i,null);}," in out
-    assert "row('Use the section default ('" in out
+    assert "var ub=sm.row('Use the section\\u2019s ('" in out
     # offered only where an override has something to fall back to
     assert ("var secM=(oSl&&oSl.sec)?((pres.sections||{})[oSl.sec]||null)"
             ":null;") in out

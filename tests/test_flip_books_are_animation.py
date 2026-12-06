@@ -25,11 +25,14 @@ def _row(html: str, label: str) -> str:
 
 def test_compact_flip_book_controls_follow_info():
     html = assets.deck_html()
+    # what goes into the book, then the book's pages
+    ids = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Insert"))
+    assert ids == ["fmt-figures", "fmt-flip-imgs", "fmt-flip-proj"]
     ids = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Flip book"))
-    assert ids == ["fmt-figures", "fmt-flip-imgs", "fmt-flip-pages",
-                   "fmt-flip-own"]
+    assert ids == ["fmt-flip-pages", "fmt-flip-own"]
     fmt = html.index('<span class="et-fmt" id="et-fmt" hidden>')
     assert html.index('<span class="rbn-lab">Info</span>', fmt) < \
+        html.index('<span class="rbn-lab">Insert</span>', fmt) < \
         html.index('<span class="rbn-lab">Flip book</span>', fmt)
     assert 'class="dbtn etm" id="fmt-figures"' in html
 
@@ -39,7 +42,8 @@ def test_the_options_are_on_the_row(out):
     behind it."""
     assert "flipAddMenu" not in out
     assert "flip-add-menu" not in out
-    for cid in ("fmt-flip-imgs", "fmt-flip-pages", "fmt-flip-own"):
+    for cid in ("fmt-flip-imgs", "fmt-flip-proj", "fmt-flip-pages",
+                "fmt-flip-own"):
         assert f'id="{cid}" hidden' in out, cid
         assert f"'#{cid}':'flip'" in out, cid
     assert "    door('#fmt-figures',function(idx){startPick(idx,true);});" in out
@@ -48,7 +52,7 @@ def test_the_options_are_on_the_row(out):
     assert "      if(pgF.own) flipRelink(bk,pgAt); else flipUnlink(bk,pgAt);" \
         in out
     # the own-object door names the page showing and which way it goes
-    assert "          +(pgF.own?'Back in book':'Resize page');" in out
+    assert "          +(pgF.own?'Back in book':'Resize page')+'</span>';" in out
 
 
 def test_a_flip_book_has_no_colour(out):

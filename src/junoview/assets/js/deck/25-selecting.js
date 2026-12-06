@@ -35,7 +35,8 @@
     '#fmt-tablewrap':'table',         /* the Table pane's button */
     '#fmt-figures':'flip',
     /* the book's other three buttons, on the row beside the tile */
-    '#fmt-flip-imgs':'flip','#fmt-flip-pages':'flip','#fmt-flip-own':'flip',
+    '#fmt-flip-imgs':'flip','#fmt-flip-proj':'flip','#fmt-flip-pages':'flip',
+    '#fmt-flip-own':'flip',
     /* the Code tab's Style and Language are there with nothing selected,
        for the next code box */
     /* any code box folds. Typing in the show is the presentation's, on the
@@ -930,6 +931,11 @@
       if(kind==='image'){
         from=(typeof picAddr==='function'&&picAddr(a))
           ||a.fname||a.psrc||'';
+        /* a picture tied to a file of the project: the file's path */
+        if(!from&&a.pf&&typeof projPicProject==='function'){
+          var pfBn=projPicProject(),pfF=pfBn&&projFile(pfBn,a.pf);
+          if(pfF) from=pfF.path;
+        }
         /* said even when there is none. A pasted picture has no path, and a
            vanishing row would read as "the tab does not show paths" rather
            than "this one has none". */
@@ -967,8 +973,8 @@
       var pgAt=a.at||0,pgF=flipFrames(a)[pgAt];
       fo.hidden=!pgF;
       if(pgF){
-        fo.innerHTML=bic(pgF.own?'link':'width')+' '
-          +(pgF.own?'Back in book':'Resize page');
+        fo.innerHTML=bic(pgF.own?'link':'width')+'<span>'
+          +(pgF.own?'Back in book':'Resize page')+'</span>';
         fo.title=pgF.own
           ?('Page '+(pgAt+1)+' goes back into the book\u2019s box as an '
             +'ordinary page')
@@ -4173,15 +4179,15 @@
       /* Match objects. Same three verbs as matchMenuAt, armed directly:
          armMatch validates the selection itself and says what it
          needs. */
-      /* the Match button's two directions, in its words */
+      /* the two ways a look goes, in the Match menu's words */
       menuHead(m,'match');
-      row('Match next object','',
-        function(){matchLastSet('dir','to');armMatch('to');},
-        'The next object you click takes this object\u2019s look \u2014 '
+      row('Next object takes this look','',
+        function(){armMatch('to');},
+        'The next object you click takes this object\u2019s look, '
         +'on this slide or another','swap');
-      row('Match current object','',
-        function(){matchLastSet('dir','from');armMatch('from');},
-        'This object takes the look of the next object you click \u2014 '
+      row('This takes the next object\u2019s look','',
+        function(){armMatch('from');},
+        'This object takes the look of the next object you click, '
         +'on this slide or another','swap');
       if(n>=2)
         row('Arrange these like a group you click','',
@@ -4635,7 +4641,8 @@
         folding=!CM_KEEP[t]&&!(keep&&keep[t])
           &&t!=='default style'
           &&!/objects?$/.test(t)
-          &&!/^slide \d+$/.test(t)&&!/^a version of slide \d+$/.test(t)
+          &&!/^slide \d+$/.test(t)&&!/^version \d+ of slide \d+$/.test(t)
+          &&!/^\d+ slides$/.test(t)
           &&t!=='this page';
       }
       if(folding) more.appendChild(k);

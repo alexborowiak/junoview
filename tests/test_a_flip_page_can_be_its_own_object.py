@@ -39,13 +39,17 @@ def test_put_back_is_the_reverse(out):
 
 def test_the_doors_are_the_pane_row_and_the_object_tab(out):
     # the pane row: words on the verb, and the number says it is out
-    assert "        :[bic('width')+' Resize page',function(){flipUnlink(a,i);}," in out
-    assert "        ?[bic('link')+' Put back',function(){flipRelink(a,i);}," in out
+    assert "        act(bic('width')+' Resize page','Take page '+(i+1)+' out of the '" \
+        in out
+    assert "          function(){flipUnlink(a,i);},'fp-own');" in out
+    assert ("        act(bic('link')+' Back in book','Page '+(i+1)+' goes back "
+            "into the '") in out
+    assert "box as an ordinary page',function(){flipRelink(a,i);}," in out
     assert "        +(f&&f.own?' own':'');" in out
     # the Object tab's button for the page showing, named for the direction
     # it goes
     assert "      if(pgF.own) flipRelink(bk,pgAt); else flipUnlink(bk,pgAt);" in out
-    assert "          +(pgF.own?'Back in book':'Resize page');" in out
+    assert "          +(pgF.own?'Back in book':'Resize page')+'</span>';" in out
 
 
 def test_a_blank_leaf_says_so_while_editing_and_costs_nothing_in_pptx(out):

@@ -293,6 +293,9 @@ _ICON_PATHS = {
     "flipbook": '<rect x="2" y="3.2" width="12" height="9.6" rx="1.2"/>'
                 '<path d="m6.4 6.1-1.9 1.9 1.9 1.9"/>'
                 '<path d="m9.6 6.1 1.9 1.9-1.9 1.9"/>',
+    # a flip book's pages: one page with another behind it
+    "pages": '<rect x="5" y="2.4" width="8.6" height="10.4" rx="1.2"/>'
+             '<path d="M2.6 5v7.6a1.6 1.6 0 0 0 1.6 1.6h6.4"/>',
     "table": '<rect x="2.2" y="3" width="11.6" height="10" rx="1"/>'
              '<path d="M2.2 6.2h11.6"/><path d="M8 6.2V13"/>'
              '<path d="M2.2 9.6h11.6"/>',

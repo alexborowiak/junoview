@@ -4256,8 +4256,8 @@
       +'lineage, and whether the notebook has moved on since',
       !!(prim&&provRef(prim)),function(){showProvPane();});
     act(bic('swap')+' Match ▾',
-      'Match next object or Match current object, Multi-select, what is '
-      +'matched, and more ways to make objects alike',
+      'Which way a look goes, Multi-select, what is matched, and more '
+      +'ways to make objects alike',
       selN.length>=1,function(b){matchMenuAt(b);});
     var more=tool(bic('menu')+' More ▾',
       'Link, clone, inspect, or match what is selected',true,
@@ -4880,13 +4880,6 @@
        choice, like the panes' own places; the panes still open from
        View > Panels. The switch is in View > Window. */
     var vt=$('#vw-panetabs');
-    var filmMove=$('#film-move'),filmHide=$('#film-hide');
-    if(filmMove) filmMove.addEventListener('click',function(){
-      setFilmSide(!deckEl.classList.contains('film-right'));});
-    if(filmHide) filmHide.addEventListener('click',function(){
-      if(isLogbook()){$('#lb-headings').click();return;}
-      var door=$('#vw-versions');if(door) door.click();
-    });
     var fs=$('#vw-film-side');
     if(fs) fs.addEventListener('click',function(){
       setFilmSide(!deckEl.classList.contains('film-right'));

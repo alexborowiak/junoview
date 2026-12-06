@@ -190,9 +190,11 @@ def test_a_merge_is_written_down_and_drawn():
 
 def test_the_doors():
     js = assets.deck_js()
-    # a slide's menu: among the everyday rows where there is another branch
-    assert "if(mgHasBranches()) mgMenuRow(row,i);" in js
-    assert "if(!mgHasBranches()) mgMenuRow(row,i);" in js
+    # a slide's menu: among its versions
+    menu = js.split("  function openFilmMenu(i,ev,run){")[1] \
+        .split("\n  function ")[0]
+    assert menu.index("menuHead(m,'versions');") \
+        < menu.index("    mgMenuRow(row,i);\n")
     assert "+' Merge '\n          +(isStarboard()?'the board':'slides')" \
         "+' from here';" in js
     assert "mb.innerHTML=bic('merge')+' Merge this '+mgWord();" in js

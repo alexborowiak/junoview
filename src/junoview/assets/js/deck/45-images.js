@@ -947,29 +947,51 @@
       renderFlipPane();
     } else paneHide('flippane');
   }
+  /* The picture a page shows, for its card in the pane: the page's own
+     picture, the object a page taken out of the book became, or a
+     notebook figure's drawn picture. '' when there is none to show. */
+  function flipPageSrc(s,a,f,i){
+    if(!f) return '';
+    if(typeof projRefFix==='function') projRefFix(f);
+    if(f.src) return f.src;
+    if(f.own){var o=flipOwnObj(s,a,i);return (o&&o.k==='image'&&o.src)||'';}
+    if(f.ref){
+      var nd=framePart(f.ref,f.part);
+      var im=nd&&nd.querySelector?nd.querySelector('img'):null;
+      return (im&&im.src)||'';
+    }
+    return '';
+  }
+  /* the name a page takes from its file: the file's own name, without the
+     folder or the extension */
+  function flipNameOf(n){
+    return String(n||'').replace(/^.*[\\/]/,'').replace(/\.[a-z0-9]{1,5}$/i,'')
+      .trim().slice(0,80);
+  }
   function renderFlipPane(){
     var p=$('#flippane'); if(!p||p.hidden) return;
-    var list=$('#flippane-list'),ttl=$('#flippane-t');
+    var list=$('#flippane-list'),ttl=$('#flippane-t'),adds=$('#fp-adds');
     var a=flipPaneItem();
     if(!a){
-      if(ttl) ttl.textContent='Flip book';
+      if(ttl) ttl.textContent='Pages';
+      if(adds) adds.hidden=true;
       if(list) list.innerHTML='<div class="selpane-empty">Select a flip '
-        +'book on the slide to see its figures.</div>';
+        +'book on the slide to see its pages.</div>';
       var tie0=$('#fp-tie'); if(tie0) tie0.hidden=true;
       var op0=$('#fp-opt'); if(op0) op0.hidden=true;
       return;
     }
-    var fr=flipFrames(a);
-    if(ttl) ttl.textContent='Flip book — '+fr.length+' figure'
-      +(fr.length===1?'':'s');
+    if(adds) adds.hidden=false;
+    var s=pres.slides[cur],fr=flipFrames(a);
+    if(ttl) ttl.textContent='Pages \u2014 '+fr.length;
     /* how it steps is this book's own property, so the chooser follows
        the pane's item rather than showing the last thing you picked */
-    var op=$('#fp-opt'); if(op) op.hidden=false;
+    var op=$('#fp-opt'); if(op) op.hidden=fr.length<2;
     var nav=$('#fp-nav'); if(nav) nav.value=a.fbtn?'btn':'';
     list.innerHTML='';
     if(!fr.length){
-      list.innerHTML='<div class="selpane-empty">No figures yet. '
-        +'“+ Figures” lets you click several notebook cards in a row.'
+      list.innerHTML='<div class="selpane-empty">No pages yet. Add a '
+        +'notebook figure or a picture above, or drop picture files here.'
         +'</div>';
     }
     fr.forEach(function(f,i){
@@ -978,48 +1000,64 @@
         +(f&&f.own?' own':'');
       row.draggable=true;
       row.dataset.frame=String(i);
+      row.title='Click to show this page. Drag it to change the order';
+      var pic=document.createElement('span');
+      pic.className='fp-pic';
+      var src=flipPageSrc(s,a,f,i);
+      if(src){
+        var im=document.createElement('img');
+        im.alt='';im.draggable=false;im.src=src;
+        pic.appendChild(im);
+      } else pic.innerHTML=bic(f&&f.ref?'cellcard':'image');
       var n=document.createElement('span');
-      n.className='fp-n';n.textContent=(i+1);
-      if(f&&f.own) n.title='This page is its own object on the slide';
-      row.appendChild(n);
+      n.className='fp-n';n.textContent=String(i+1);
+      pic.appendChild(n);
+      row.appendChild(pic);
+      var meta=document.createElement('span');
+      meta.className='fp-meta';
       var t=document.createElement('input');
       t.className='fp-t';t.type='text';
       t.value=f.label||'';
-      t.placeholder=frameLabel(f,i);
-      t.title='What to call this figure — bound captions name it';
-      t.addEventListener('keydown',function(e){e.stopPropagation();});
+      t.placeholder=(f&&f.own)?('Picture '+(i+1)):frameLabel(f,i);
+      t.title='This page\u2019s name. Captions tied to the page use it';
+      t.setAttribute('aria-label','Name of page '+(i+1));
+      t.addEventListener('keydown',function(e){
+        e.stopPropagation();
+        if(e.key==='Enter') t.blur();});
       /* committed on blur, not per keystroke: renaming rebuilds this
          list, and rebuilding it under the caret loses focus */
       t.addEventListener('blur',function(){
         var v=t.value.trim();
+        if(v===(f.label||'')) return;
         if(v) f.label=v; else delete f.label;
         markDirty();renderFlipPane();});
-      row.appendChild(t);
-      var ctr=document.createElement('span');ctr.className='fp-ctr';
-      /* out of the book as its own object, and back in */
-      var ownRow=(f&&f.own)
-        ?[bic('link')+' Put back',function(){flipRelink(a,i);},
-          'Put the picture back in the book\u2019s box, as an ordinary '
-          +'page','fp-own']
-        :[bic('width')+' Resize page',function(){flipUnlink(a,i);},
-          'Take this page out as an ordinary object \u2014 drag its width '
-          +'and height independently. It still shows with '
-          +'this page','fp-own'];
-      [ownRow,
-       ['\u2191',function(){flipMove(i,-1);},'Move this figure earlier'],
-       ['↓',function(){flipMove(i,1);},'Move this figure later'],
-       [bic('exit'),function(){flipDrop(i);},'Remove this figure']]
-        .forEach(function(pr){
-          var b=document.createElement('button');
-          b.className='film-mini'+(pr[3]?' '+pr[3]:'');
-          b.innerHTML=pr[0];b.title=pr[2];
-          b.setAttribute('aria-label',pr[2]);
-          b.addEventListener('click',function(ev){
-            ev.stopPropagation();pr[1]();});
-          ctr.appendChild(b);
-        });
-      row.appendChild(ctr);
-      row.addEventListener('click',function(){
+      meta.appendChild(t);
+      if(f&&f.own) meta.appendChild(pfEl('span','fp-note',
+        'Sized on its own on the slide'));
+      var acts=document.createElement('span');
+      acts.className='fp-acts';
+      function act(html,tip,fn,cls){
+        var b=document.createElement('button');
+        b.type='button';b.className='dbtn fp-act'+(cls?' '+cls:'');
+        b.innerHTML=html;b.title=tip;
+        b.addEventListener('click',function(ev){ev.stopPropagation();fn();});
+        acts.appendChild(b);
+      }
+      if(f&&f.own)
+        act(bic('link')+' Back in book','Page '+(i+1)+' goes back into the '
+          +'book\u2019s box as an ordinary page',function(){flipRelink(a,i);},
+          'fp-own');
+      else if(f&&(f.src||f.ref))
+        act(bic('width')+' Resize page','Take page '+(i+1)+' out of the '
+          +'book\u2019s box, so its width and height can be dragged on '
+          +'their own. It still shows only with this page',
+          function(){flipUnlink(a,i);},'fp-own');
+      act(bic('trash')+' Remove','Remove page '+(i+1)+' from the book',
+        function(){flipDrop(i);},'fp-rm');
+      meta.appendChild(acts);
+      row.appendChild(meta);
+      row.addEventListener('click',function(e){
+        if(e.target.closest&&e.target.closest('input,button')) return;
         a.at=i;markDirty(true);renderSlide();renderFlipPane();});
       row.addEventListener('dragstart',function(e){
         if(e.target&&e.target.closest&&e.target.closest('input,button')){
@@ -1109,13 +1147,74 @@
     a.at=Math.max(0,Math.min(fr.length-1,a.at||0));
     markDirty();renderSlide();renderFlipPane();
   }
+  /* ---- The book's box hugs its pictures ----
+     The box is one size for every page (a caption tied to it must not
+     move as the pages turn), but no bigger than its pictures need: its
+     shape is kept between the narrowest and the widest picture's, so the
+     outline sits on the picture rather than around empty space. Measured
+     once per picture; the box only ever shrinks, about its centre. */
+  var flipNat={};   /* picture -> width/height, 0 while loading, -1 unknown */
+  function flipNatAR(src,then){
+    var k=src.length+':'+src.slice(-48);
+    if(flipNat[k]!=null) return flipNat[k];
+    flipNat[k]=0;
+    var im=new Image();
+    im.onload=function(){
+      flipNat[k]=(im.naturalWidth&&im.naturalHeight)
+        ?im.naturalWidth/im.naturalHeight:-1;
+      then();
+    };
+    im.onerror=function(){flipNat[k]=-1;};
+    im.src=src;
+    return 0;
+  }
+  /* A notebook figure that is one picture is a page as a picture is:
+     drawn fitted to the box, which hugs it. The picture's address, or ''
+     for a figure of another kind (several plots, a table, an interactive
+     one), which is drawn as the notebook draws it. */
+  function flipFigPic(f){
+    if(!f||!f.ref||f.src||f.own) return '';
+    var nd=framePart(f.ref,f.part);
+    if(!nd||!nd.querySelector||nd.querySelector('.figpager')) return '';
+    var ims=$$('.figframe img',nd);
+    return (ims.length===1&&ims[0].getAttribute('src'))||'';
+  }
+  /* true when the box was changed */
+  function flipHug(s,a){
+    if(!a||a.rot||a.lock) return false;
+    var ars=[],wait=false;
+    flipFrames(a).forEach(function(f){
+      var src=f&&(f.src||flipFigPic(f));
+      if(!src) return;
+      var r=flipNatAR(src,function(){
+        if(mode==='edit'&&pres.slides[cur]===s&&flipHug(s,a)){
+          markDirty(true);renderSlide();}
+      });
+      if(r===0) wait=true; else if(r>0) ars.push(r);
+    });
+    if(wait||!ars.length) return false;
+    var lo=Math.min.apply(null,ars),hi=Math.max.apply(null,ars);
+    var pg=pageOf(s),pw=pg.mm[0],ph=pg.mm[1];
+    var bw=(a.w||40)*pw/100,bh=(a.h||32)*ph/100,ar=bw/bh;
+    /* a link holding the box's height or width keeps that side */
+    var held={};
+    (a.lnk||[]).forEach(function(l){if(l&&l.k) held[l.k]=1;});
+    var fw=bw,fh=bh;
+    if(ar>hi*1.01&&!held.w&&!held.x) fw=bh*hi;
+    else if(ar<lo/1.01&&!held.h&&!held.y) fh=bw/lo;
+    else return false;
+    function r2(v){return Math.round(v*100)/100;}
+    a.x=r2((a.x||0)+(bw-fw)/2/pw*100);a.y=r2((a.y||0)+(bh-fh)/2/ph*100);
+    a.w=r2(fw/pw*100);a.h=r2(fh/ph*100);
+    return true;
+  }
   /* ---- A page as its own object ----
      A book's pages share one box. A page that needs its own place is
      taken out of the box and tied to it: the picture (or notebook
      figure) becomes an ordinary object on the slide, shown with this page
      only (a.fb/a.fbf, the tie captions use). The page stays in the book
      as a blank leaf ({own:1}), so the book's click stops, numbering and
-     other ties are unchanged. "Put back" reverses it. */
+     other ties are unchanged. "Back in book" reverses it. */
   function flipOwnObj(s,a,i){
     var hit=null;
     ((s&&s.annots)||[]).forEach(function(x){
@@ -1226,15 +1325,18 @@
       host.hidden=true;
       return;
     }
-    /* When nothing is selected the pane says what it is for, so the tie
-       can be found. */
+    /* When nothing is selected the pane says what this is for, so it can
+       be found. */
+    var head=document.createElement('div');
+    head.className='fp-tiehead';
+    head.textContent='Show with a page';
+    host.appendChild(head);
     if(!hits.length){
       host.hidden=false;
       var hint=document.createElement('div');
       hint.className='fp-tielab';
-      hint.textContent='Select any text or object on the slide to tie it '
-        +'to one of these figures — it can show with that figure only, '
-        +'from it onwards, or up to it.';
+      hint.textContent='A caption or label can show with one page only. '
+        +'Select it on the slide, then pick its page here.';
       host.appendChild(hint);
       return;
     }
@@ -1242,18 +1344,18 @@
     var lab=document.createElement('div');
     lab.className='fp-tielab';
     lab.textContent=hits.length===1
-      ?('Tie “'+annotLabel((s.annots||[])[hits[0]]).slice(0,28)+'” to')
-      :('Tie these '+hits.length+' items to');
+      ?('“'+annotLabel((s.annots||[])[hits[0]]).slice(0,28)+'” shows on')
+      :('These '+hits.length+' items show on');
     host.appendChild(lab);
     var cur0=(s.annots||[])[hits[0]]||{};
     var sel=document.createElement('select');
     sel.className='fp-tiesel';
     var o0=document.createElement('option');
-    o0.value='';o0.textContent='(not tied — always shown)';
+    o0.value='';o0.textContent='Every page';
     sel.appendChild(o0);
     flipFrames(a).forEach(function(f,i){
       var o=document.createElement('option');
-      o.value=String(i);o.textContent=(i+1)+'. '+frameLabel(f,i);
+      o.value=String(i);o.textContent='Page '+(i+1)+': '+frameLabel(f,i);
       sel.appendChild(o);
     });
     sel.value=(cur0.fb===a.fid&&cur0.fbf!=null)?String(cur0.fbf):'';
@@ -1303,6 +1405,7 @@
       var fi=$('#fp-img-file');
       if(fi){fi.value='';fi.click();}
     });
+    door('#fmt-flip-proj',function(idx){picIntoFlip(idx);});
     door('#fmt-flip-pages',function(idx){showFlipPane(true,idx);});
     /* the page showing, as its own object (unlink this frame) */
     door('#fmt-flip-own',function(idx){
@@ -1327,6 +1430,34 @@
     if(ai&&fi) ai.addEventListener('click',function(){
       if(!flipPaneItem()) return;
       fi.value='';fi.click();});
+    var ap=$('#fp-add-proj');
+    if(ap) ap.addEventListener('click',function(){
+      if(flipPaneItem()) picIntoFlip(flipPaneIdx);});
+    /* picture files dropped on the list are pages, in the order given */
+    var fl=$('#flippane-list');
+    function filesOf(e){
+      var dt=e.dataTransfer;
+      return dt?Array.prototype.slice.call(dt.files||[]).filter(function(f){
+        return /^image\//.test(f.type||'');}):[];
+    }
+    if(fl){
+      fl.addEventListener('dragover',function(e){
+        if(flipDrag>=0||!flipPaneItem()) return;
+        var dt=e.dataTransfer,types=dt?Array.prototype.slice.call(dt.types||[]):[];
+        if(types.indexOf('Files')<0) return;
+        e.preventDefault();fl.classList.add('fp-dropping');
+      });
+      fl.addEventListener('dragleave',function(e){
+        if(!fl.contains(e.relatedTarget)) fl.classList.remove('fp-dropping');});
+      fl.addEventListener('drop',function(e){
+        fl.classList.remove('fp-dropping');
+        var a=flipPaneItem(),files=filesOf(e);
+        if(flipDrag>=0||!a||!files.length) return;
+        e.preventDefault();e.stopPropagation();
+        flipAddFiles(a,files,function(n){
+          toast(n+' picture'+(n===1?'':'s')+' added as pages');});
+      });
+    }
     /* several pictures at once, in the order the browser hands them over —
        adding twelve frames one file dialog at a time is how a feature
        goes unused */
@@ -1350,13 +1481,19 @@
         probe.onload=function(){
           var small=shrinkImage(probe,rd.result);
           got[i]={src:small};
+          var nm=flipNameOf(f&&f.name);
+          if(nm) got[i].label=nm;
           /* placeImage keeps the original aside, and so must this route.
              A frame is not an annot, so it carries its own okey and
              useOriginals walks frames. */
           if(rd.result&&rd.result!==small)
             keepOriginal(got[i],rd.result);
           fin();};
-        probe.onerror=function(){got[i]={src:rd.result};fin();};
+        probe.onerror=function(){
+          got[i]={src:rd.result};
+          var nm=flipNameOf(f&&f.name);
+          if(nm) got[i].label=nm;
+          fin();};
         probe.src=rd.result;
       };
       rd.onerror=function(){got[i]=null;fin();};
@@ -1886,10 +2023,17 @@
     var l=stage.querySelector('.annot-layer');
     var im=l&&l.querySelector('.an-item[data-idx="'+i+'"] .an-imgel');
     var lr=l?l.getBoundingClientRect():null;
-    cropOn={s:s,a:a,orig:deep(a),
+    /* How the picture lies in its box stays put while trimming: a
+       finished trim is the frame round the picture's own rect (fill),
+       a picture not yet cropped is contained or stretched, and an old
+       mask covers. The bake measures the window the same way. */
+    var fit=a.win?'fill':(im&&getComputedStyle(im).objectFit)||'contain';
+    cropOn={s:s,a:a,orig:deep(a),fit:fit,
       nat:(im&&im.naturalWidth&&im.naturalHeight)
         ?[im.naturalWidth,im.naturalHeight]:null,
-      ar:(lr&&lr.width&&lr.height)?lr.width/lr.height:0};
+      ar:(lr&&lr.width&&lr.height)?lr.width/lr.height:0,
+      /* where undo stood: a whole trim, however many drags, is one step */
+      depth:undoStack.length,snap:histSnap};
     cropUnbake(a);
     cropOn.trim=JSON.stringify(a.crop||null);
   }
@@ -1902,9 +2046,22 @@
     if(JSON.stringify(a.crop||null)===c.trim){
       Object.keys(a).forEach(function(k){delete a[k];});
       Object.keys(c.orig).forEach(function(k){a[k]=c.orig[k];});
+      cropHistFold(c,true);
       return;
     }
-    if(cropBake(a,c.nat,c.ar)) markDirty();
+    if(cropBake(a,c.nat,c.ar,c.fit)) markDirty();
+    cropHistFold(c,false);
+  }
+  /* The drags of one trim were steps of their own, and an undo after it
+     stopped on a half-made crop (insets on the whole picture, out of trim
+     mode). They become the one step from before the trim to its end. */
+  function cropHistFold(c,none){
+    if(c.snap==null||undoStack.length<c.depth) return;
+    undoStack.length=c.depth;
+    if(none) histSnap=c.snap;
+    else if(c.snap!==histSnap) undoStack.push(c.snap);
+    redoStack.length=0;
+    updateUndoBtns();
   }
   function cropRound(v){return Math.round(v*1e4)/1e4;}
   /* the window back into a whole-picture frame with insets over it */
@@ -1914,7 +2071,9 @@
     if(a.crop&&a.crop.path) return false;
     var aw=a.w||30,ah=a.h||24,p=anchorPos(a,aw,ah);
     var fw=aw*100/wn.w,fh=ah*100/wn.h;
-    var fx=p.x-fw*(wn.x||0)/100,fy=p.y-fh*(wn.y||0)/100;
+    var d=cropTurn(a,(50-(wn.x||0)-wn.w/2)*fw/100,
+      (50-(wn.y||0)-wn.h/2)*fh/100,cropPageAr());
+    var fx=p.x+aw/2+d.x-fw/2,fy=p.y+ah/2+d.y-fh/2;
     var c={},e={t:wn.y||0,l:wn.x||0,
       r:100-(wn.x||0)-wn.w,b:100-(wn.y||0)-wn.h};
     Object.keys(e).forEach(function(k){if(e[k]>0.01) c[k]=cropRound(e[k]);});
@@ -1926,24 +2085,61 @@
   }
   /* ...and the trimmed frame into the part kept, wearing it as a window.
      A cropped picture is drawn object-fit:cover in its box, so the
-     window is measured off the picture as cover lays it there. `ar` is
-     the page's width over its height, for the box's true shape. */
-  function cropBake(a,nat,ar){
-    if(!a||a.k!=='image'||!a.crop||a.crop.path||a.win||!nat||!ar) return false;
+     window is measured off the picture as `fit` lays it there: cover (an
+     old mask, the default), contain (a picture not cropped before: the
+     part kept stops at the picture, never in the empty bands round it)
+     or fill (a stretched picture, or one trimmed before). `ar` is the
+     page's width over its height, for the box's true shape. */
+  function cropBake(a,nat,ar,fit){
+    if(!a||a.k!=='image'||!a.crop||a.crop.path||a.win||!ar) return false;
+    fit=fit||'cover';
+    if(fit!=='fill'&&!nat) return false;
     var c=a.crop,t=+c.t||0,r=+c.r||0,b=+c.b||0,l=+c.l||0;
     if(!(t||r||b||l)||t+b>=100||l+r>=100) return false;
     var aw=a.w||30,ah=a.h||24;
-    var W=aw/100*ar,H=ah/100;
-    var sc=Math.max(W/nat[0],H/nat[1]),PW=nat[0]*sc,PH=nat[1]*sc;
+    var W=aw/100*ar,H=ah/100,PW=W,PH=H;
+    if(fit!=='fill'){
+      var sc=(fit==='contain'?Math.min:Math.max)(W/nat[0],H/nat[1]);
+      PW=nat[0]*sc;PH=nat[1]*sc;
+    }
     var ox=(W-PW)/2,oy=(H-PH)/2;
     var vx=l/100*W,vy=t/100*H,vw=(100-l-r)/100*W,vh=(100-t-b)/100*H;
-    a.win={x:cropRound((vx-ox)/PW*100),y:cropRound((vy-oy)/PH*100),
+    if(fit==='contain'){
+      var x0=Math.max(vx,ox),y0=Math.max(vy,oy),
+        x1=Math.min(vx+vw,ox+PW),y1=Math.min(vy+vh,oy+PH);
+      if(x1-x0<=0||y1-y0<=0) return false;
+      vx=x0;vy=y0;vw=x1-x0;vh=y1-y0;
+      l=vx/W*100;t=vy/H*100;r=100-(vx+vw)/W*100;b=100-(vy+vh)/H*100;
+    }
+    var wn={x:cropRound((vx-ox)/PW*100),y:cropRound((vy-oy)/PH*100),
       w:cropRound(vw/PW*100),h:cropRound(vh/PH*100)};
+    /* the whole picture kept (only empty bands trimmed): no window */
+    if(!(wn.x<=0.01&&wn.y<=0.01&&wn.w>=99.99&&wn.h>=99.99)) a.win=wn;
     var p=anchorPos(a,aw,ah);
     var nw=cropRound(aw*(100-l-r)/100),nh=cropRound(ah*(100-t-b)/100);
-    a.w=nw;a.h=nh;anchorSet(a,p.x+aw*l/100,p.y+ah*t/100,nw,nh);
+    var d=cropTurn(a,aw*(l-r)/200,ah*(t-b)/200,ar);
+    a.w=nw;a.h=nh;
+    anchorSet(a,cropRound(p.x+aw/2+d.x-nw/2),cropRound(p.y+ah/2+d.y-nh/2),
+      nw,nh);
     if(c.shape) a.crop={shape:c.shape}; else delete a.crop;
     return true;
+  }
+  /* An offset from the box's centre, in page percent, as it lies on the
+     page: the picture's content is mirrored with its flips and the box
+     turns about its centre. `ar` is the page's width over its height. */
+  function cropTurn(a,dx,dy,ar){
+    if(a.flipH) dx=-dx;
+    if(a.flipV) dy=-dy;
+    var t=(+a.rot||0)*Math.PI/180;
+    if(!t||!ar) return {x:dx,y:dy};
+    var px=dx*ar;
+    return {x:(px*Math.cos(t)-dy*Math.sin(t))/ar,
+      y:px*Math.sin(t)+dy*Math.cos(t)};
+  }
+  function cropPageAr(){
+    var l=stage.querySelector('.annot-layer');
+    var r=l?l.getBoundingClientRect():null;
+    return (r&&r.width&&r.height)?r.width/r.height:16/9;
   }
   /* ---- Making pictures smaller ----
      Three options:
@@ -2615,9 +2811,10 @@
   function mkCropHandles(host,layer,s2,idx){
     var a=s2.annots[idx]; if(!a) return;
     /* the whole picture, faint, under the part being kept */
-    if(a.k==='image'&&a.src&&!a.win){
+    var gsrc=a.k==='image'&&!a.win?picSrc(a,s2):'';
+    if(gsrc){
       var gh=document.createElement('img');
-      gh.className='an-crop-ghost';gh.src=picSrc(a,s2);gh.alt='';gh.draggable=false;
+      gh.className='an-crop-ghost';gh.src=gsrc;gh.alt='';gh.draggable=false;
       gh.setAttribute('aria-hidden','true');
       /* The ghost is fitted the way the picture is (contained in the
          box, not covering it), so a picture of another shape than its box
@@ -2630,43 +2827,52 @@
       }
       host.insertBefore(gh,host.firstChild);
     }
+    /* A grip is named for the edge it sits on; the inset it writes is the
+       picture's own, which a flip mirrors. */
+    function msd(v){
+      if(a.flipH&&(v==='l'||v==='r')) return v==='l'?'r':'l';
+      if(a.flipV&&(v==='t'||v==='b')) return v==='t'?'b':'t';
+      return v;
+    }
     ['t','r','b','l'].forEach(function(side){
       var h=document.createElement('div');
       h.className='an-crop-h an-crop-'+side;
-      var c2=a.crop||{};
+      var c2=a.crop||{},key=msd(side);
       /* Each grip sits at the middle of the part kept: the side grips half
          way down the kept part, the top and bottom grips half way across
          it. A grip is redrawn on every move, so each follows the others'
          trims. */
-      var cl=+c2.l||0,cr=+c2.r||0,ct=+c2.t||0,cb=+c2.b||0;
+      var cl=+c2[msd('l')]||0,cr=+c2[msd('r')]||0,
+        ct=+c2[msd('t')]||0,cb=+c2[msd('b')]||0;
       if(side==='t'||side==='b') h.style.left=(cl+(100-cl-cr)/2)+'%';
       if(side==='l'||side==='r') h.style.top=(ct+(100-ct-cb)/2)+'%';
       if(side==='t') h.style.top=ct+'%';
       if(side==='b') h.style.bottom=cb+'%';
       if(side==='l') h.style.left=cl+'%';
       if(side==='r') h.style.right=cr+'%';
-      h.title='Trim the '+side+' edge';
+      h.title='Trim the '+({t:'top',r:'right',b:'bottom',l:'left'})[side]+' edge';
       h.addEventListener('pointerdown',function(ev){
         ev.stopPropagation();ev.preventDefault();
         /* the rect first: the shape-drop below re-renders and detaches
            this host, and a detached rect is all zeros. clip-path does not
            affect layout, so the captured rect stays valid for the drag. */
-        var r=host.getBoundingClientRect();
-        /* trimming is rectangular: cropCss ignores insets while a shape
-           crop is set, so starting a trim drops the shape */
-        if(a.crop&&a.crop.shape){delete a.crop.shape;
-          renderAnnots(layer,s2);paintSel(layer);}
+        /* The pointer in the box's own frame, unturned: the box's
+           centre is its outline's centre, and its size is its share of
+           the page. A shape crop stays, cut inside the trim. */
+        var r=host.getBoundingClientRect(),lr=layer.getBoundingClientRect();
+        var cx=r.left+r.width/2,cy=r.top+r.height/2;
+        var bw=(a.w||30)/100*lr.width,bh=(a.h||24)/100*lr.height;
+        var th=-(+a.rot||0)*Math.PI/180;
         function mv(e2){
-          var v;
-          if(side==='t') v=(e2.clientY-r.top)/r.height*100;
-          else if(side==='b') v=(r.bottom-e2.clientY)/r.height*100;
-          else if(side==='l') v=(e2.clientX-r.left)/r.width*100;
-          else v=(r.right-e2.clientX)/r.width*100;
+          var dx=e2.clientX-cx,dy=e2.clientY-cy;
+          var lx=(dx*Math.cos(th)-dy*Math.sin(th)+bw/2)/bw*100,
+            ly=(dx*Math.sin(th)+dy*Math.cos(th)+bh/2)/bh*100;
+          var v=side==='t'?ly:side==='b'?100-ly:side==='l'?lx:100-lx;
           /* A handle may go up to the opposite trim, leaving CROP_KEEP
              percent of the picture. */
-          v=Math.max(0,Math.min(cropRoom(a,side),Math.round(v*10)/10));
+          v=Math.max(0,Math.min(cropRoom(a,key),Math.round(v*10)/10));
           a.crop=a.crop||{};
-          if(v) a.crop[side]=v; else delete a.crop[side];
+          if(v) a.crop[key]=v; else delete a.crop[key];
           renderAnnots(layer,s2);paintSel(layer);
         }
         function up(){

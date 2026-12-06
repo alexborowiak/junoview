@@ -747,7 +747,7 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
   padding:18px 26px 18px;}
 .deck.editing .slide{flex:none;width:100%;max-height:100%;
   aspect-ratio:var(--page-ar,16/9);margin:auto;background:var(--chrome-0,#0b141d);
-  border:2px solid #ffffff2b;border-radius:12px;
+  border:2px solid #ffffff2b;border-radius:0;
   box-shadow:0 14px 60px #00000066,inset 0 0 0 1px #00000055;}
 /* zoomed past the window: the stage scrolls, content anchors top-left
    (margin:auto still centers it while it fits) */
@@ -762,10 +762,23 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
    padding the stage, so nothing on the page moves when one appears */
 .deck.editing .deck-stage.spill .slide{margin:auto;}
 .deck.editing .an-item{--spill-guard:0;}
-/* strays are shown, not hidden: dimmed and outlined so it is obvious
-   they are off the page rather than just badly placed */
-.deck.editing .an-item.an-offpage{outline:1px dashed #e5484d99;
+/* a picture dragged from the project's list over the slide: the page
+   and the flip book it would go into say so, and a label rides with the
+   pointer */
+.deck-stage.pj-drop-slide .slide{outline:2px dashed var(--accent);
+  outline-offset:3px;}
+.an-flip.pj-drop-flip{outline:2px solid var(--accent);outline-offset:2px;}
+.pjt-ghost{position:fixed;z-index:1000;pointer-events:none;
+  padding:4px 9px;border-radius:6px;border:1px solid var(--accent);
+  background:var(--chrome-2,#16222e);color:var(--chrome-ink,#e6eef4);
+  font:600 12px var(--sans);white-space:nowrap;box-shadow:0 4px 14px #0006;}
+/* strays are shown, not hidden: a faint outline says the thing is off
+   the page rather than badly placed. Neutral, not an alarm, and none on
+   the one selected, whose own frame already shows where it is. */
+.deck.editing .an-item.an-offpage{outline:1px dashed #ffffff3d;
   outline-offset:2px;}
+.deck.editing .page-light .an-item.an-offpage{outline-color:#0000003a;}
+.deck.editing .an-item.an-offpage.sel{outline:none;}
 /* a custom page (poster / portrait) letterboxes in playback too */
 .deck.custom-page .vpage{display:flex;}
 /* the Page dropdown menu */
@@ -1713,8 +1726,8 @@ body.creating-docs:not(.slide-editing) .card:hover{
 .mini-it.mini-shw.is-mid{align-items:center;}
 .mini-it.mini-shw.is-end{align-items:flex-end;}
 .mini-shw>.mini-tx{position:static;}
-.mini-it.is-img img{width:100%;height:100%;object-fit:contain;
-  display:block;}
+.mini-it.is-img img,.mini-it.is-flip img{width:100%;height:100%;
+  object-fit:contain;display:block;}
 .mini-it.is-img.is-crop img{object-fit:cover;}
 .mini-it.is-img.is-win img{position:absolute;object-fit:fill;max-width:none;}
 /* a placed note or code cell is its own rendered body, zoomed to the
@@ -1785,6 +1798,11 @@ body.slide-editing .presrail,body.slide-editing .presrail-show{z-index:134;}
 .deck.editing.strip-off>.deck-create{display:none;}
 .deck.editing.film-right{grid-template-columns:minmax(0,1fr) auto;}
 .deck.editing.film-right>.deck-main{grid-column:1;}
+/* the files pane's tab on the window's left edge (app.css) is over the
+   row under the ribbon: whatever starts that row steps aside for it */
+.deck.editing:not(.film-right):not(.film-auto):not(.strip-off)>.deck-create,
+.deck.editing.film-right>.deck-main,.deck.editing.film-auto>.deck-main,
+.deck.editing.strip-off>.deck-main{padding-left:var(--deck-tab-w,0px);}
 .deck.editing.film-right>.deck-create{grid-column:2;border-right:0;
   border-left:1px solid var(--chrome-line);}
 .deck.editing.film-right.film-auto{grid-template-columns:minmax(0,1fr) 0;}
@@ -5117,9 +5135,26 @@ body.light .pf-why,body.light .pf-ok,body.light .pf-count{color:var(--ink-3);}
    One box, many figures, one showing. The stage letterboxes each frame
    into a box that never changes size. Frames differ in shape (a plot,
    then the same plot with a legend), and a box that hugged each one
-   would move every caption tied to it on every click. */
+   would move every caption tied to it on every click. The box is no
+   bigger than its pictures need (flipHug), and the arrows hang under it,
+   so its outline is the picture's. */
 .an-flip{position:absolute;display:flex;flex-direction:column;
   align-items:stretch;justify-content:center;}
+.an-flip>.an-flipbar{position:absolute;left:0;right:0;top:100%;}
+.an-flip>.an-flipbar.an-flipbar-in{top:auto;bottom:4px;}
+/* the book's Pages, beside it while it is selected */
+.an-flippages{display:none;position:absolute;left:100%;top:0;
+  margin-left:8px;align-items:center;gap:5px;padding:5px 9px;
+  border-radius:7px;border:1px solid var(--accent);
+  background:var(--chrome-2,#16222e);color:var(--chrome-ink,#e6eef4);
+  font:600 12px var(--sans);white-space:nowrap;cursor:pointer;
+  box-shadow:0 4px 14px #0006;z-index:3;}
+.an-flippages.on-left{left:auto;right:100%;margin:0 8px 0 0;}
+.an-flippages .bic{width:14px;height:14px;}
+.an-flippages:hover{background:var(--surface-active,#22384b);}
+.deck.editing .an-flip.sel>.an-flippages{display:flex;}
+/* not while the Pages pane is open: the pane is the stage's sibling */
+#flippane:not([hidden])~.deck-stage .an-flippages{display:none!important;}
 .deck.editing .an-flip{cursor:move;}
 .an-flipstage{flex:1;min-height:0;display:flex;align-items:center;
   justify-content:center;overflow:hidden;}
@@ -5190,42 +5225,62 @@ body.light .pf-why,body.light .pf-ok,body.light .pf-count{color:var(--ink-3);}
    is removed outright. */
 .deck.editing .an-item.an-fbother{opacity:.24;}
 .deck.editing .an-item.an-fbother.sel{opacity:.65;}
+/* a picture of another page is not drawn at all, unless it is selected
+   (from Layers): a dimmed one showed through as a ghost */
+.deck.editing .an-item.an-fbhide{visibility:hidden;pointer-events:none;}
+.deck.editing .an-item.an-fbhide.sel{visibility:visible;opacity:.65;
+  pointer-events:auto;}
 .deck.editing .an-arrow-line.an-fbother{opacity:.24;}
 .deck.editing .an-arrow-line.an-fbother.sel{opacity:.65;}
 
-/* the frames pane: the slide strip's shape, because a flip book is a
-   little deck inside a slide */
-.fp-adds{display:flex;gap:5px;padding:0 12px 8px;}
-.fp-adds .dbtn{flex:1;white-space:nowrap;font-size:11px;padding:5px 6px;}
-.fp-row{display:flex;align-items:center;gap:5px;padding:3px 12px;
-  border-radius:7px;cursor:pointer;}
-.fp-row:hover{background:#ffffff0d;}
+/* The pages pane: one card per page with its picture, dragged into
+   order like the slide strip, because a flip book is a little deck
+   inside a slide */
+.fp-adds{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;
+  padding:0 12px 10px;}
+.fp-adds .dbtn{justify-content:center;white-space:nowrap;font-size:12px;
+  padding:7px 6px;gap:4px;}
+#flippane{min-width:340px;}
+#flippane-list{display:flex;flex-direction:column;gap:6px;padding:4px 12px 10px;}
+#flippane-list.fp-dropping{outline:2px dashed var(--cyan);outline-offset:-4px;
+  border-radius:8px;}
+.fp-row{display:flex;align-items:stretch;gap:10px;padding:7px;
+  border:1px solid var(--chrome-line,#ffffff1f);border-radius:9px;
+  background:var(--chrome-1,#0e1926);cursor:grab;}
+.fp-row:hover{border-color:#ffffff3a;}
 .fp-row.dragging{opacity:.38;}
-.fp-row.drop-before{box-shadow:inset 0 2px var(--cyan);}
-.fp-row.drop-after{box-shadow:inset 0 -2px var(--cyan);}
-.fp-row.current{background:color-mix(in srgb,var(--accent) 11%,transparent);
-  outline:1px solid color-mix(in srgb,var(--accent) 33%,transparent);
-  outline-offset:-1px;}
-.fp-n{font-family:var(--mono);font-size:9.5px;color:var(--chrome-ink-3);width:14px;
-  flex:none;text-align:right;}
-.fp-t{flex:1;min-width:0;background:none;border:1px solid transparent;
-  color:var(--chrome-ink);font-size:11.5px;font-family:var(--sans);border-radius:5px;
-  padding:2px 5px;outline:none;}
-.fp-t:hover{border-color:#ffffff1f;}
+.fp-row.drop-before{box-shadow:0 -3px 0 var(--cyan);}
+.fp-row.drop-after{box-shadow:0 3px 0 var(--cyan);}
+.fp-row.current{border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 12%,var(--chrome-1,#0e1926));}
+.fp-pic{position:relative;flex:none;width:104px;height:68px;border-radius:6px;
+  background:var(--chrome-0,#0b141d);display:flex;align-items:center;
+  justify-content:center;overflow:hidden;color:var(--chrome-ink-3);}
+.fp-pic img{max-width:100%;max-height:100%;object-fit:contain;display:block;
+  background:#fff;}
+.fp-pic .bic{width:26px;height:26px;}
+.fp-n{position:absolute;left:4px;top:4px;min-width:18px;height:18px;
+  padding:0 4px;box-sizing:border-box;border-radius:5px;background:#000000b3;
+  color:#fff;font:600 11px/18px var(--sans);text-align:center;}
+.fp-row.current .fp-n{background:var(--accent);color:var(--on-accent);}
+.fp-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;
+  justify-content:center;}
+.fp-t{width:100%;box-sizing:border-box;background:none;
+  border:1px solid transparent;color:var(--chrome-ink);font-size:13px;
+  font-family:var(--sans);border-radius:5px;padding:4px 6px;outline:none;}
+.fp-t:hover{border-color:#ffffff26;}
 .fp-t:focus{border-color:var(--cyan);background:var(--chrome-0,#0b141d);}
-.fp-ctr{display:none;gap:1px;flex:none;}
-.fp-row:hover .fp-ctr,.fp-row.current .fp-ctr{display:flex;}
-/* a page that is its own object: its number says so, and the row's verb
-   has words on it, because "take it out of the book" is not a glyph
-   anyone would guess */
-.fp-row.own .fp-n{color:var(--accent);}
-.film-mini.fp-own{white-space:nowrap;}
+.fp-note{font-size:11px;color:var(--accent);padding:0 6px;}
+.fp-acts{display:flex;gap:5px;flex-wrap:wrap;}
+.fp-acts .dbtn{font-size:11.5px;padding:4px 8px;gap:4px;white-space:nowrap;}
+.fp-acts .bic{width:13px;height:13px;}
 .deck.editing .an-flipown{opacity:.7;}
-/* tying an item to a figure lives in this pane rather than the ribbon,
-   because it needs the frame LIST visible to mean anything */
-.fp-tie{border-top:1px solid #ffffff14;padding:9px 12px;
-  display:flex;flex-direction:column;gap:5px;}
-.fp-tielab{font-size:11px;color:var(--chrome-ink-2);line-height:1.4;}
+/* showing an item with one page lives in this pane rather than the
+   ribbon, because it needs the page LIST visible to mean anything */
+.fp-tie{border-top:1px solid #ffffff14;padding:10px 12px;
+  display:flex;flex-direction:column;gap:6px;}
+.fp-tiehead{font:600 12px var(--sans);color:var(--chrome-ink);}
+.fp-tielab{font-size:11.5px;color:var(--chrome-ink-2);line-height:1.4;}
 .fp-tiesel{width:100%;box-sizing:border-box;font-size:11.5px;
   padding:4px 6px;border-radius:6px;background:var(--chrome-1,#0e1926);
   border:1px solid #ffffff26;color:#dce6ee;font-family:var(--sans);}
@@ -5235,7 +5290,11 @@ body.light .fp-t:focus{background:var(--input-bg);}
 body.light .fp-tiesel{background:var(--input-bg);
   border-color:var(--border-strong);
   color:var(--ink);}
-body.light .fp-row:hover{background:var(--surface-hover);}
+body.light .fp-row{background:var(--surface,#fff);
+  border-color:var(--border-strong);}
+body.light .fp-row.current{background:color-mix(in srgb,var(--accent) 12%,#fff);
+  border-color:var(--accent);}
+body.light .fp-tiehead{color:var(--ink);}
 body.light .fp-tielab{color:var(--ink-3);}
 /* the film-strip thumbnail's chip for a flip book */
 .mini-pane.is-flip{background:#243b52;}
@@ -6209,6 +6268,13 @@ body:not(.light) .deck.editing .deck-stage .slide.page-light{
 /* The selected box and its grips stay reachable over overlapping objects.
    This changes editing only; the saved stacking order is untouched. */
 .deck.editing .an-item.sel{z-index:30!important;}
+/* ...and so does its edge: the selection line is drawn outside the box
+   (3px off, 2px wide), and a press on it went to whatever lay behind (a
+   picture under a title). The margin takes that press for the box, out
+   to the line's outer edge and no further, so it covers nothing beside
+   the line. One box only: a group's frame has its own handles there. */
+.deck.editing .an-item.sel:not(.grpsel)::before{content:"";
+  position:absolute;inset:-5px;z-index:-1;}
 /* a small selected thing (paintSel, under 48px) keeps its middle for
    moving: no side bars, and the corners stand clear of it */
 .an-item.sel.an-small .an-rs-n,.an-item.sel.an-small .an-rs-s,
@@ -6773,6 +6839,7 @@ body.light .mp-menu .find-ck:hover{background:var(--surface-hover);}
 .an-item.an-flv{--an-sy:-1;}
 .an-item.an-flh>.an-imgel,.an-item.an-flv>.an-imgel,
 .an-item.an-flh>.an-imgwin,.an-item.an-flv>.an-imgwin,
+.an-item.an-flh>.an-crop-ghost,.an-item.an-flv>.an-crop-ghost,
 .an-item.an-flh>.an-shape-svg,.an-item.an-flv>.an-shape-svg,
 .an-item.an-flh .cardbody img,.an-item.an-flv .cardbody img,
 .an-item.an-flh.an-flip img,.an-item.an-flv.an-flip img,
@@ -6932,7 +6999,7 @@ body.th-colorful .edit-tools #trans-opts>.rbn-cell.rbn-seg{
    somewhere. Change one, change the other. */
 .mini-diagram{--mini-h:66px;width:116px;height:var(--mini-h);flex:none;
   display:grid;gap:2px;
-  background:var(--page-bg,var(--chrome-0,#0b141d));border:1px solid #ffffff22;border-radius:4px;
+  background:var(--page-bg,var(--chrome-0,#0b141d));border:1px solid #ffffff22;border-radius:0;
   padding:2px;overflow:hidden;}
 .mini-diagram.full{grid-template-columns:1fr;}
 .mini-diagram.halves{grid-template-columns:1fr 1fr;}
@@ -6964,11 +7031,20 @@ body.th-colorful .edit-tools #trans-opts>.rbn-cell.rbn-seg{
   font-size:11px;padding:2px 4px;border-radius:4px;}
 .film-mini:hover{background:#ffffff14;color:#fff;}
 .addslide{margin-top:8px;}
-/* Add slide takes the room; Section is the narrower, rarer verb beside
-   it. One row, so the strip loses no height to gaining a second button. */
-.film-adds{display:flex;gap:4px;margin-top:8px;}
-.film-adds .addslide{flex:1;margin-top:0;}
-.film-adds .addsec{flex:none;}
+/* Add slide over Add section, each the width of the column with its ▾
+   beside it */
+.film-adds{display:flex;flex-direction:column;gap:4px;margin-top:8px;}
+.film-addrow{display:flex;gap:3px;}
+.film-adds .addslide,.film-adds .addsec{flex:1;margin-top:0;
+  justify-content:center;}
+.film-adds .addcaret{flex:none;padding:5px 6px;}
+.deck[data-kind="logbook"] .film-adds #film-lbsec{flex:none;}
+/* Add slide's layouts, as tiles */
+.film-menu.film-sub.film-lays{width:440px;
+  grid-template-columns:repeat(3,minmax(0,1fr));}
+.film-lays .vw-opt{flex-direction:column;align-items:center;gap:4px;
+  text-align:center;padding:6px 4px;}
+.film-lays .vw-opt .layico2{width:64px;}
 /* both labels on one line at the column's resting 200px. Letting them
    wrap inside the button is the same sin as an ellipsis: the words are
    all still there but the control stops reading as one thing. */
@@ -7275,6 +7351,22 @@ body.light .bnd-head{background:#00000006;border-color:#00000022;}
   var(--chrome-line);color:var(--chrome-ink-2);font:inherit;padding:0 5px;}
 .film-mark.alt-pill:hover{color:var(--chrome-ink);}
 .film-mark.alt{color:var(--accent);}
+.film-mark.alt-promote{color:var(--accent);border-color:currentColor;}
+/* a version's tags are read, not glanced at: the sans, at a size to read */
+.film-mark.alt,.film-mark.alt-pill{font:500 10.5px/1.2 var(--sans);
+  letter-spacing:0;padding:1px 6px;border-radius:3px;}
+/* A row's tags (versions, clicks, optional) go under its thumbnail, never
+   beside it: beside it, a long tag squeezes the picture */
+#film-list:not([data-fv="head"]) .film-row:not(.current) .film-label{
+  flex-wrap:wrap;row-gap:3px;}
+/* ...and the picture takes the rest of its own line, so it is never the
+   thing that wraps */
+#film-list:not([data-fv="head"]) .film-row:not(.current) .mini-diagram{
+  flex-basis:0;}
+#film-list:not([data-fv="head"]) .film-row:not(.current) .film-marks{
+  flex:0 0 100%;box-sizing:border-box;padding-left:31px;margin-left:0;
+  flex-wrap:wrap;row-gap:3px;}
+.film-row.current .film-marks{flex-wrap:wrap;row-gap:3px;}
 /* The current slide remains in a collapsed section so its live thumbnail
    can refresh. It is a real, readable row -- dimming it made the current
    slide look disabled and its controls needlessly hard to hit. */
@@ -7347,6 +7439,13 @@ body.light .film-menu .vw-opt.on{color:var(--ink);}
 .canvas-menu .vw-opt.on::after{content:"on";margin-left:auto;
   font-family:var(--mono);font-size:9px;opacity:.75;}
 body.light .canvas-menu .vw-opt.on{color:var(--ink);}
+/* The slide strip's menu wears the object menu's boxes, in sections, so
+   the two context menus read alike. A choice it shows as one row (the
+   slide animation, the section to move to) opens a narrower one. */
+.film-menu.canvas-menu{display:grid;width:540px;max-width:94vw;
+  max-height:calc(100vh - 16px);}
+.film-menu.film-sub{width:380px;
+  grid-template-columns:repeat(2,minmax(0,1fr));}
 
 /* ---- the strip's own resize handle ------------------------------------
    position:fixed, not absolute: .deck-create scrolls, and an absolutely
@@ -7355,7 +7454,8 @@ body.light .canvas-menu .vw-opt.on{color:var(--ink);}
    begins after its width rather than at the window's left edge. */
 .film-resize{display:none;position:fixed;top:0;bottom:0;width:6px;
   z-index:130;cursor:col-resize;
-  left:calc(var(--deck-left,var(--presrail-w)) + clamp(150px,var(--film-w,min(var(--dc-w),200px)),
+  left:calc(var(--deck-left,var(--presrail-w)) + var(--deck-tab-w,0px)
+    + clamp(150px,var(--film-w,min(var(--dc-w),200px)),
     var(--film-max,46vw)) - 3px);}
 .deck.editing .film-resize{display:block;}
 .deck.editing.film-right .film-resize{left:auto;
@@ -12495,8 +12595,10 @@ body:not(.proj-on) #et-pimage{display:none!important;}
   font-size:11.5px;color:var(--chrome-ink-2);}
 .pfp-from-cell .pfp-src-b{display:flex;width:max-content;margin-top:4px;}
 /* All images, last column: buttons stacked, since side by side they ran
-   past the page's edge at about 1320px */
-#pfp-images .pfp-act .dbtn{display:flex;width:max-content;margin-left:auto;}
+   past the page's edge at about 1320px, each the column's width */
+#pfp-images .pfp-act{width:1%;}
+#pfp-images .pfp-act .dbtn{display:flex;width:100%;margin-left:0;
+  justify-content:flex-start;}
 #pfp-images .pfp-act .dbtn+.dbtn{margin-top:4px;}
 .pfp-dirsel{font:inherit;font-size:12px;padding:3px 6px;border-radius:6px;
   border:1px solid var(--chrome-line);background:var(--input-bg,transparent);
@@ -12612,7 +12714,16 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .deck:is(.kind-logbook,.kind-notes) #fmt-txcolwrap:has(>#fmt-txcol-btn:not([hidden])) ~ #fmt-highlightwrap #fmt-highlight{
   display:inline-flex;}
 
-.film-panel-actions{display:flex;gap:4px;padding:5px 8px;}
+/* the slides picked with Ctrl or Shift, and what to do to them */
+.film-pickbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;
+  padding:5px 8px;border-top:1px solid var(--chrome-line);}
+.film-pickbar[hidden]{display:none;}
+.film-pick-n{flex:1 1 auto;font-size:11.5px;color:var(--chrome-ink);}
+.film-pickbar .dbtn{flex:1 1 40%;justify-content:center;}
+.film-pickbar #film-pick-clear{flex:none;}
+.film-row.picked{background:color-mix(in srgb,var(--accent) 9%,transparent);
+  outline:1px solid var(--accent);}
+.film-head .film-alts{flex:none;}
 
 /* The Font group's columns come from its order, so a logbook needs no hand
    placement. Its Paint style is in Clipboard, beside Cut and Copy. */
@@ -13211,8 +13322,9 @@ body.light .src-place:hover{background:var(--surface-hover);}
 .cite-pick .cp-none{padding:10px 8px;color:var(--chrome-ink-2);line-height:1.45;}
 .cite-pick .cp-foot{display:flex;gap:6px;justify-content:space-between;padding-top:8px;
   border-top:1px solid var(--chrome-line);}
-/* ---- Insert > Image pop-up (#pic-src) and From files (#pic-pick, sized as
-   a dialog, never the whole screen) ---- */
+/* ---- Insert > Image pop-up (#pic-src) and From files (#pic-pick, nearly
+   the whole screen, as All images is, its pictures in All images' sizes)
+   ---- */
 .sh-menu.pic-src{width:340px;max-width:calc(100vw - 16px);padding:6px;}
 .pic-src .vw-opt.pic-src-row{align-items:flex-start;gap:10px;padding:8px 10px;
   white-space:normal;text-align:left;height:auto;}
@@ -13220,10 +13332,19 @@ body.light .src-place:hover{background:var(--surface-hover);}
 .pic-src-w{display:flex;flex-direction:column;gap:2px;min-width:0;}
 .pic-src-t{font:600 13px/1.25 var(--sans);color:var(--chrome-ink);}
 .pic-src-h{font:11.5px/1.35 var(--sans);color:var(--chrome-ink-2);}
-.sh-menu.pic-pick{position:fixed;left:50%;top:9vh;transform:translateX(-50%);
-  z-index:420;display:flex;flex-direction:column;gap:9px;
-  width:min(780px,calc(100vw - 32px));max-height:min(78vh,640px);padding:12px;
+.sh-menu.pic-pick{position:fixed;left:24px;right:24px;top:24px;bottom:24px;
+  z-index:420;display:flex;flex-direction:column;gap:10px;
+  width:auto;max-width:none;max-height:none;padding:14px 16px;
   color:var(--chrome-ink);font:12.5px/1.35 var(--sans);outline:none;}
+#pic-pick-sz{display:inline-flex;gap:4px;}
+.pic-pick[data-isz="m"] .pp-grid{
+  grid-template-columns:repeat(auto-fill,minmax(230px,1fr));}
+.pic-pick[data-isz="m"] .pjt-thumb{height:170px;}
+.pic-pick[data-isz="m"] .pjt-thumb img{max-height:170px;}
+.pic-pick[data-isz="l"] .pp-grid{
+  grid-template-columns:repeat(auto-fill,minmax(340px,1fr));}
+.pic-pick[data-isz="l"] .pjt-thumb{height:260px;}
+.pic-pick[data-isz="l"] .pjt-thumb img{max-height:260px;}
 .sh-menu.pic-pick[hidden]{display:none!important;}
 .pp-head{display:flex;align-items:center;gap:8px;}
 .pp-t{font:600 14px/1.3 var(--sans);color:var(--chrome-ink);}

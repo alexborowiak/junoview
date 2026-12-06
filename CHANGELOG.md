@@ -2,6 +2,76 @@
 
 ## Unreleased
 
+### Project pictures always load
+
+- A picture placed from a project's files loads from the project when
+  the slide is drawn, whether or not the project is open: from this
+  browser's copy, else from the project's folder. It no longer shows
+  "Open the project to see it here" in place of the picture.
+
+### Slide strip: picking, versions, sections and its menu
+
+- Ctrl+click or Shift+click picks several slides. A bar under the strip
+  says how many, with Duplicate, Delete and Clear; picked slides drag as
+  one block and Delete removes them all.
+- Version 1 of a slide is the master: the show plays it and skips the
+  others. Each other version has a Promote button that makes it the
+  master, and the versions renumber. A slide's menu can make it a
+  version of the slide above. The Versions button over the strip shows or hides every
+  version at once, and a version's tag sits under its thumbnail.
+- A section made in the middle no longer puts the slides before it in an
+  Untitled section, and moving to another section no longer folds the
+  others. The Move and Hide buttons under the strip are gone.
+- Add section sits under Add slide. The ▾ beside Add slide has the
+  layouts; the ▾ beside Add section starts one or sets how the section's
+  slides move on and arrive.
+- The slide's right-click menu has the object menu's large rows in
+  sections. Slide animation is one row that opens its choices. Move up
+  and Move down are gone, and the rarer rows are under More.
+- Slide corners are square.
+
+### Flip books
+
+- The box fits the pages, notebook figures among them, so no wide
+  outline floats around the picture. The arrows sit under the box.
+- Notebook figure, Picture and From files are in an Insert group on the
+  Object tab, each with a plus. From files adds pictures from the
+  project's files as pages.
+- Pages opens a pane of cards, one a page, each with its picture, number
+  and name. Drag a card to reorder, or drop picture files onto the pane.
+  A Pages button sits beside a selected flip book.
+- A page added from a file takes the file's name.
+- A page sized on its own no longer shows through the other pages, and
+  the Show with a page panel says plainly what it does.
+- Flip book thumbnails in the strip fit their tile.
+
+### Pictures, File control and the Objects tab
+
+- The Objects tab places Pictures first, then Media, then Notebooks and
+  notes, each its own group.
+- All images lists every picture in the project's folder, used or not,
+  with Add to slide on each, and Copy on pictures inside other files.
+- From files opens over the whole window, with small, medium and large
+  pictures.
+- Ticked pictures in File control can be copied together and pasted onto
+  a slide as a grid.
+- A tab on the window's edge opens the files side pane in the slide
+  editor. A picture dragged from it onto the slide lands where it is let
+  go; dropped on a flip book, it is the next page.
+- The Source row of a project picture shows its path in the project.
+
+### Match, crop and moving text
+
+- The Match button always works one way: the next object clicked takes
+  the selected object's look. The other way round is in its ▾ menu, for
+  one match. The words say which object takes which look.
+- An object partly off the page has a faint dashed outline, not a red
+  one.
+- Cropping a flipped, turned or letterboxed picture trims the side
+  dragged, without a jump. A crop undoes in one step, and the handles
+  name their side.
+- A text box over a picture can be moved by its border.
+
 ### Quick note opens the note
 
 - With a note chosen under the caret beside Quick note, Quick note opens

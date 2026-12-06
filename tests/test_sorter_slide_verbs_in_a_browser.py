@@ -72,10 +72,11 @@ def test_a_right_click_opens_the_slides_menu_over_the_sorter(open_deck):
                        ".zIndex") == "450"
     words = pg.evaluate("[...document.querySelectorAll('#film-menu button')]"
                         ".map(b=>b.textContent.trim())")
-    for w in ("Cut", "Copy", "Mark it optional", "Hide slide"):
+    # the slide's two switches are one row each, on while they apply
+    for w in ("Cut", "Copy", "Optional", "Hide slide"):
         assert any(x.startswith(w) for x in words), (w, words)
     pg.evaluate("[...document.querySelectorAll('#film-menu button')]"
-                ".find(b=>b.textContent.trim()==='Mark it optional').click()")
+                ".find(b=>b.textContent.trim()==='Optional').click()")
     pg.wait_for_timeout(500)
     assert pg.evaluate(SLIDES)[0].get("opt") == 1
     assert pg.evaluate("document.querySelector('.ovw-tile[data-i=\"0\"]')"

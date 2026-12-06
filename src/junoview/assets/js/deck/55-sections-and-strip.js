@@ -176,10 +176,176 @@
     var keep=pres.slides[i];
     var s=pres.slides.splice(i,1)[0];
     pres.slides.splice(r.at,0,s);
+    altRelabel(r.at);
     cur=pres.slides.indexOf(keep);
     normSections();markDirty();refresh();
-    toast('\u201c'+(s.label||slideTitle(s)||'This version')+'\u201d is the '
-      +'main version');
+    toast('This version is the master now: the show plays it');
+  }
+  /* The names a group was given (Version 2, 3 ...) follow the places: the
+     master is Version 1 and wears no name. A name typed by hand stays. */
+  function altRelabel(at){
+    var r=altRun(at); if(!r) return;
+    for(var k=0;k<r.n;k++){
+      var m=pres.slides[r.at+k];
+      if(m.label&&!/^Version \d+$/.test(m.label)) continue;
+      if(k) m.label='Version '+(k+1); else delete m.label;
+    }
+  }
+  /* A slide made a version of the slide above it: it joins that slide's
+     group, or starts one with it. A slide with versions of its own brings
+     them along. */
+  function joinVersionAbove(i){
+    var s=pres.slides[i],p=pres.slides[i-1];
+    if(!s||!p||(s.alt&&s.alt===p.alt)) return;
+    if(typeof partGuardMove==='function'&&partGuardMove(i)) return;
+    var own=altRun(i),n=(own&&own.at===i)?own.n:1;
+    var gid=p.alt||altId();
+    p.alt=gid;
+    for(var k=0;k<n;k++) pres.slides[i+k].alt=gid;
+    altRelabel(i-1);
+    altOpen[gid]=1;
+    normSections();markDirty();refresh();
+    var r=altRun(i);
+    toast('Now a version of slide '+slideNo(r?r.at:i-1)
+      +'. The show plays the master, Version 1');
+  }
+  /* every group open, or every group shut (the strip's Versions button) */
+  function altAllSet(open){
+    altOpen={};
+    if(open) (pres.slides||[]).forEach(function(s,k){
+      var r=altRun(k);
+      if(r&&r.at===k) altOpen[r.gid]=1;});
+    renderFilm();
+  }
+  function altAny(){
+    return (pres.slides||[]).some(function(s,k){return slideIsAlt(k);});
+  }
+  /* ---- Several slides at once ----
+     Ctrl+click adds a thumbnail to the slide you are on, and Shift+click
+     takes the run between them. The pick is held by the slides
+     themselves, so a reorder or an undo can never point it at others. It
+     is a way of looking, not a file key: a plain click or another file
+     clears it. Delete, a drag and the right-click menu act on all of it,
+     and the bar under the strip says how many. */
+  var filmPick=[],filmPickPres=null;
+  function filmPickIdx(){
+    if(filmPickPres!==pres){filmPick=[];filmPickPres=pres;}
+    var out=[];
+    (pres.slides||[]).forEach(function(s,k){
+      if(k===cur||filmPick.indexOf(s)>=0) out.push(k);});
+    return out.length>1?out:[];
+  }
+  function filmPickClear(){
+    if(!filmPick.length) return;
+    filmPick=[];filmPickPaint();
+  }
+  function filmPickClick(at,range){
+    var sl=pres.slides||[];
+    if(!sl[at]) return false;
+    if(filmPickPres!==pres){filmPick=[];filmPickPres=pres;}
+    slidePicked=true;
+    if(range){
+      var a=Math.min(cur,at),b=Math.max(cur,at);
+      filmPick=[];
+      for(var k=a;k<=b;k++) if(k!==cur) filmPick.push(sl[k]);
+    } else if(at===cur){
+      /* the slide you are on leaves the pick: you stand on the next */
+      if(!filmPick.length) return false;
+      var nx=sl.indexOf(filmPick.shift());
+      if(nx>=0){cur=nx;activePane=-1;selAnnot=null;selSet=[];
+        refreshNav();}
+    } else {
+      var p=filmPick.indexOf(sl[at]);
+      if(p>=0) filmPick.splice(p,1); else filmPick.push(sl[at]);
+    }
+    var layer=stage.querySelector('.annot-layer');
+    if(layer) selectAnnot(layer,null);
+    filmPickPaint();
+    return true;
+  }
+  /* the picked rows wear it, and the bar says what can be done */
+  function filmPickPaint(){
+    var on=filmPickIdx(),set={};
+    on.forEach(function(k){set[k]=1;});
+    $$('#film-list .film-row').forEach(function(r){
+      r.classList.toggle('picked',!!set[r.dataset.idx]);});
+    var bar=$('#film-pickbar'); if(!bar) return;
+    bar.hidden=!on.length;
+    var t=$('#film-pick-n');
+    if(t) t.textContent=on.length+' slides';
+  }
+  /* a picked master brings its versions, so a group is never split */
+  function filmWithAlts(ix){
+    var out=[];
+    ix.forEach(function(k){
+      var r=altRun(k);
+      if(r&&r.at===k){for(var j=0;j<r.n;j++) out.push(k+j);}
+      else out.push(k);
+    });
+    return out.filter(function(k,n){return out.indexOf(k)===n;})
+      .sort(function(a,b){return a-b;});
+  }
+  function delSlides(ix){
+    var sl=pres.slides||[];
+    ix=filmWithAlts(ix);
+    if(ix.length<2) return delSlide(ix[0]);
+    if(typeof isLogbook==='function'&&isLogbook()) return delSlide(ix[0]);
+    if(ix.length>=sl.length){
+      toast('A presentation keeps at least one slide',5000);return false;}
+    histSettle();
+    for(var k=ix.length-1;k>=0;k--) sl.splice(ix[k],1);
+    cur=Math.max(0,Math.min(ix[0],sl.length-1));
+    filmPick=[];activePane=-1;selAnnot=null;selSet=[];
+    normSections();markDirty();refresh();
+    toast(ix.length+' slides deleted. Ctrl+Z brings them back',5000);
+    return true;
+  }
+  function dupSlides(ix){
+    var sl=pres.slides||[];
+    ix=filmWithAlts(ix);
+    var last=ix[ix.length-1],copies=ix.map(function(k){
+      var c=deep(sl[k]);delete c.sid;return c;});
+    /* the copies of one group are a group of their own */
+    var gids={};
+    copies.forEach(function(c){
+      if(!c.alt) return;
+      if(!gids[c.alt]) gids[c.alt]=altId();
+      c.alt=gids[c.alt];
+    });
+    for(var k=0;k<copies.length;k++) sl.splice(last+1+k,0,copies[k]);
+    filmPick=copies.slice(1);cur=last+1;
+    activePane=-1;selAnnot=null;selSet=[];
+    normSections();markDirty();refresh();
+    toast(copies.length+' slides copied, after slide '+slideNo(last),5000);
+  }
+  function hideSlides(ix){
+    var sl=pres.slides||[];
+    var hide=!ix.every(function(k){return sl[k]&&sl[k].hide;});
+    ix.forEach(function(k){
+      if(!sl[k]) return;
+      if(hide) sl[k].hide=1; else delete sl[k].hide;});
+    markDirty();refresh();
+    toast(ix.length+' slides '+(hide?'hidden: the show goes straight past '
+      +'them':'shown again'),5000);
+  }
+  /* the pick moved as one block, in its order, to before `to` (an index
+     of the list as it stands), into section `sec` */
+  function moveSlidesTo(ix,to,sec){
+    var sl=pres.slides;
+    ix=filmWithAlts(ix);
+    if(typeof partGuardMove==='function'
+       &&ix.some(function(k){return partGuardMove(k,sec);})) return;
+    var keep=sl[cur],block=ix.map(function(k){return sl[k];});
+    var before=sl[to];
+    while(before&&block.indexOf(before)>=0){to++;before=sl[to];}
+    for(var k=ix.length-1;k>=0;k--) sl.splice(ix[k],1);
+    var at=before?sl.indexOf(before):sl.length;
+    block.forEach(function(s,n){
+      if(sec) s.sec=sec; else delete s.sec;
+      sl.splice(at+n,0,s);
+    });
+    cur=Math.max(0,sl.indexOf(keep));
+    normSections();markDirty();refresh();
   }
   /* an untitled slide's thumbnail says nothing under it, since the picture
      shows it is empty. Headings mode and the lists with no picture (links,
@@ -231,7 +397,7 @@
     cur=k<0?0:k;
     normSections();markDirty();refresh();
   }
-  var draggingSlide=-1,draggingSec=null;
+  var draggingSlide=-1,draggingSec=null,draggingPick=null;
   /* One divider row. Deliberately not class `film-row` and deliberately
      without a data-idx: refreshThumb looks up
      '.film-row[data-idx="N"]' and takes the first match, so a divider
@@ -395,7 +561,7 @@
     /* the sheet tab on screen follows the slide, on the rebuild and on a
        slide change that only moves the mark */
     if(typeof shtRender==='function') shtRender();
-    if(filmNav&&filmMoveMark(list)) return;
+    if(filmNav&&filmMoveMark(list)){filmPickPaint();return;}
     filmStamp=null;   /* a build that throws part-way is no base to move on */
     /* The strip stays where it was scrolled. Emptying the list zeroes its
        scrollTop, and every repaint empties it (a thumbnail click, a new
@@ -523,7 +689,8 @@
       /* a logbook's page holds its share of flowing words, so it is not
          moved on its own (its section is, by its heading) */
       row.draggable=!(typeof isLogbook==='function'&&isLogbook());
-      var rowTips=['Drag to reorder'];
+      var rowTips=['Drag to reorder. Ctrl+click or Shift+click to pick '
+        +'several'];
       if(s.opt) rowTips.push('Optional: Running late can skip this slide');
       if(s.hide) rowTips.push('Hidden: the show goes straight past it');
       else if(skipped) rowTips.push(filmCut&&!inCut(s,filmCut)
@@ -536,6 +703,8 @@
       row.addEventListener('dragstart',function(e){
         var at=+row.dataset.idx;   /* a kept row can stand anywhere now */
         draggingSlide=at;
+        var pk=filmPickIdx();
+        draggingPick=pk.indexOf(at)>=0?pk:null;
         row.classList.add('dragging');
         try{e.dataTransfer.setData('text/plain','slide-'+at);}
         catch(err){}
@@ -545,7 +714,7 @@
         e.dataTransfer.effectAllowed='move';
       });
       row.addEventListener('dragend',function(){
-        draggingSlide=-1;
+        draggingSlide=-1;draggingPick=null;
         row.classList.remove('dragging');
         clearFilmMarks();
       });
@@ -593,21 +762,32 @@
         var pill=document.createElement('button');
         pill.type='button';
         pill.className='film-mark alt-pill';
-        pill.textContent=(open?'\u25be ':'\u25b8 ')+(ar.n-1)
-          +' version'+(ar.n===2?'':'s');
-        pill.title=(open?'Hide':'Show')+' the other version'
-          +(ar.n===2?'':'s')+' of this slide. The starred one is what '
-          +'the talk shows.';
+        pill.textContent=(open?'\u25be ':'\u25b8 ')+ar.n+' versions';
+        pill.title=(open?'Hide':'Show')+' the versions of this slide. '
+          +'Version 1 is the master: the show plays it and skips the '
+          +'others.';
         pill.addEventListener('click',function(e){
           e.stopPropagation();
           if(open) delete altOpen[ar.gid]; else altOpen[ar.gid]=1;
           renderFilm();
         });
         marks.appendChild(pill);
+        if(open) mark('alt',(s.label||'Version 1')+' (master)',
+          'The master version: the show and every export play it');
       }
-      if(isAlt) mark('alt',s.label||('Version '+(i-ar.at+1)),
-        'A version of slide '+slideNo(ar.at)+'. The talk shows the '
-        +'starred one; right-click to make this the main.');
+      if(isAlt){
+        mark('alt',s.label||('Version '+(i-ar.at+1)),
+          'A version of slide '+slideNo(ar.at)+'. The show skips it and '
+          +'plays the master.');
+        var prm=document.createElement('button');
+        prm.type='button';prm.className='film-mark alt-pill alt-promote';
+        prm.textContent='\u2191 Promote';
+        prm.title='Make this the master version: the show plays it in '
+          +'place of the master';
+        prm.addEventListener('click',function(e){
+          e.stopPropagation();starVersion(+row.dataset.idx);});
+        marks.appendChild(prm);
+      }
       /* how many builds the slide has, as a count rather than a dot: it is
          what you want to know before clicking into the slide. */
       /* The number the space bar will use. It is slideStops, the length of
@@ -649,9 +829,12 @@
       /* While armed the thumbnail is a target, not a destination, and
          every row is one, including the current slide, so this listener is
          not conditional on i!==cur */
-      lbl.addEventListener('click',function(){
+      lbl.addEventListener('click',function(ev){
         var at=+row.dataset.idx;   /* a kept row can stand anywhere now */
         if(slideMatchHit(at)) return;
+        if((ev.ctrlKey||ev.metaKey||ev.shiftKey)
+           &&filmPickClick(at,ev.shiftKey)) return;
+        filmPickClear();
         /* A thumbnail click selects the slide, even when it is already
            current. Otherwise an object selection survives the click and
            Ctrl+C / Delete still act on that object instead of the
@@ -705,6 +888,23 @@
     /* the Present tab's version strip follows the deck (a new deck, or a
        cut chosen, renamed or deleted, all come through here) */
     if(typeof cutsSync==='function') cutsSync();
+    filmPickPaint();
+    filmAltsSync();
+  }
+  /* The strip's Versions button: there only when a slide has versions,
+     and it opens or shuts every group at once */
+  function filmAltsSync(){
+    var b=$('#film-alts'); if(!b) return;
+    var has=altAny();
+    if(b.hidden===has) b.hidden=!has;
+    if(!has) return;
+    var open=Object.keys(altOpen).length>0;
+    var t=open?'Hide versions':'Show versions';
+    if(b.dataset.say!==t){
+      b.dataset.say=t;b.innerHTML=bic('versions')+' '+t;
+      b.title=open?'Show each slide\u2019s master version only'
+        :'Show every version under its master';
+    }
   }
   /* the current row, on screen, and only when it is not. A row you can
      already see is left where it is; one that is off the edge (a new slide
@@ -735,7 +935,8 @@
     if(sid) return '.film-sec[data-sec="'+String(sid).replace(/["\\]/g,'\\$&')+'"]';
     /* the talk's own run, where it heads itself: the heading you clicked
        stays put, as a part's does */
-    if(typeof partTalkHeads==='function'&&partTalkHeads())
+    if(typeof partTalkHeads==='function'&&partTalkHeads()
+       &&partTalkHasParts())
       return '.film-talk[data-own="'+partOwnKeyAt(cur)+'"]';
     return '.film-row[data-idx="'+cur+'"]';
   }
@@ -1246,14 +1447,16 @@
     list.addEventListener('drop',function(e){
       if(draggingSlide<0&&!draggingSec) return;
       e.preventDefault();
-      var from=draggingSlide,sec=draggingSec;
-      draggingSlide=-1;draggingSec=null;
+      var from=draggingSlide,sec=draggingSec,pick=draggingPick;
+      draggingSlide=-1;draggingSec=null;draggingPick=null;
       clearFilmMarks();
       var row=e.target.closest&&e.target.closest('.film-row,.film-sec');
       if(!row) return;
       var tgt=filmDropTarget(row,e.clientY);
       /* a whole section moves as a block and refinds `cur` by identity */
       if(sec){moveSectionTo(sec,tgt.to);return;}
+      /* ...and so do picked slides */
+      if(pick){moveSlidesTo(pick,tgt.to,tgt.sec);return;}
       /* a part's slides keep its order, and a part takes in no slide
          dropped into it */
       if(typeof partGuardMove==='function'&&partGuardMove(from,tgt.sec))
@@ -1283,7 +1486,7 @@
     if(typeof isLogbook==='function'&&isLogbook()) return lbFilmMenu(i,ev,run);
     var old=$('#film-menu'); if(old) old.remove();
     var m=document.createElement('div');
-    m.className='sh-menu film-menu';m.id='film-menu';
+    m.className='sh-menu canvas-menu film-menu';m.id='film-menu';
     function row(label,fn,title,icon,keys){
       var b=document.createElement('button');
       b.className='dbtn vw-opt';
@@ -1296,8 +1499,11 @@
         k.textContent=keys;b.appendChild(k);
       }
       if(title) b.title=title;
+      /* where the row was goes on, for a row that opens a menu there */
       b.addEventListener('click',function(e){
-        e.stopPropagation();m.remove();fn();});
+        e.stopPropagation();
+        var r=b.getBoundingClientRect();
+        m.remove();fn({clientX:r.left,clientY:r.top});});
       m.appendChild(b);
       /* returned, so a caller can mark the row the deck is currently in,
          as the canvas menu's row() does */
@@ -1356,17 +1562,14 @@
       if(!(typeof partLink==='function'&&partLink(run.id)))
         row('Split this presentation',function(){splitOpen(run.at);},
           'Into several: every so many slides, or every so many MB','cut');
-      /* a section default for transitions */
-      menuHead(m,'how its slides arrive'
-        +(motionOK()?'':' — not on this machine'));
-      TRANS.forEach(function(t){
-        var m2=(pres.sections||{})[run.id]||{};
-        var b=row(t[1],function(){
-          setSectionTrans(run.id,transPick(m2.trans,t[0]));},t[2]);
-        if(transBase(m2.trans)===t[0]) b.classList.add('on');
-      });
-      transDirRow(row,ev,((pres.sections||{})[run.id]||{}).trans,
-        function(k){setSectionTrans(run.id,k);});
+      /* a section default for transitions: one row, its choices in a
+         menu of their own */
+      menuHead(m,'slide animation');
+      row('Slide animation',function(e){transSecMenu(run,e||ev);},
+        'How the slides of this section come on, unless a slide says '
+        +'otherwise','fade',
+        (function(k){return transBase(k)?transLabel(k):'';})(
+          ((pres.sections||{})[run.id]||{}).trans));
       menuHead(m,'this presentation');
       row('Delete this presentation and its '+run.n+' slide'
         +(run.n===1?'':'s'),function(){
@@ -1380,11 +1583,35 @@
       return;
     }
     var ar0=altRun(i),isAlt0=!!(ar0&&i>ar0.at);
-    menuHead(m,isAlt0?'a version of slide '+slideNo(ar0.at)
+    var oSl=pres.slides[i];
+    /* several slides picked, this one among them: the menu is theirs */
+    var pk0=filmPickIdx();
+    if(pk0.length&&pk0.indexOf(i)>=0){
+      menuHead(m,pk0.length+' slides');
+      row('Duplicate',function(){dupSlides(pk0);},
+        'A copy of every picked slide, after the last one','copy');
+      row('Delete',function(){delSlides(pk0);},
+        'Every picked slide. Ctrl+Z brings them back','exit','Del');
+      var allHid=pk0.every(function(k){return pres.slides[k].hide;});
+      var hb0=row('Hide slides',function(){hideSlides(pk0);},
+        allHid?'Play them in the show again'
+          :'Keep them but never play them: the show goes straight past',
+        'hideslide');
+      if(allHid) hb0.classList.add('on');
+      if(typeof folderMakeFrom==='function')
+        row('Make a new presentation from these',function(){
+          folderMakeFrom(pk0,'','');},
+          'These slides move to a new presentation, a file of its own in '
+            +'the project','export');
+      row('Pick no slides',filmPickClear,
+        'Let go of the picked slides',null,'Esc');
+      cmFold(m);floatAt(m,ev);
+      return;
+    }
+    menuHead(m,isAlt0?'version '+(i-ar0.at+1)+' of slide '+slideNo(ar0.at)
       :'slide '+slideNo(i));
-    /* The five verbs people reach for stay above More, in the same order
-       as a normal slide sorter. The richer section and transition
-       administration stays available below. */
+    /* The verbs people reach for first, in a slide sorter's order, with
+       the two switches a slide has beside them */
     row('Cut',function(){
       slideCut(i);
     },null,'cut','Ctrl+X');
@@ -1399,49 +1626,62 @@
     row('Duplicate',function(){dupSlide(i);},
       'An independent copy whose internal links stay within the copy',
       'copy','Ctrl+D');
-    spMenuRows(row,i);
-    if(mgHasBranches()) mgMenuRow(row,i);
-    row('Reuse slides from your presentations',function(){
-      cur=i;rsOpen();},
-      'Pick slides from your other presentations and put them after this one',
-      'copy');
-    row('Clone slide \u2014 linked objects',function(){cloneSlide(i);},
-      'Objects here now stay linked to their copies. Objects added later '
-        +'stay on only the slide where they are added','link');
-    row('Duplicate, empty',function(){dupSlideEmpty(i);},
-      'The same boxes in the same places, with nothing in them','copy');
-    row('Clone, empty',function(){cloneSlideEmpty(i);},
-      'The same boxes, empty, kept in place, size and look with this '
-        +'slide\u2019s; what goes in them is the new slide\u2019s own','link');
     row('Delete',function(){delSlide(i);},null,'exit','Del');
+    var hb=row('Hide slide',function(){toggleSlideHidden(i);},
+      'Keep it in the deck but never play it: the show goes straight '
+      +'past it','hideslide');
+    if(oSl&&oSl.hide) hb.classList.add('on');
+    var ob=row('Optional',function(){toggleOptional(i);},
+      'Running late in present mode skips the optional slides from '
+      +'wherever you have got to','flag');
+    if(oSl&&oSl.opt) ob.classList.add('on');
+    /* how it arrives: one row, its choices in a menu of their own, and
+       what it is now beside its name (nothing said for none) */
+    var tk=transFor(i);
+    row('Slide animation',function(e){transSlideMenu(i,e||ev);},
+      'How this slide comes on: fade, push, wipe and the rest','fade',
+      transBase(tk)?transLabel(tk):'');
     /* Split here. A section is a presentation, so this splits the
        presentation at this slide. Not offered on a presentation's first
-       slide (nothing is before it), a version, or a linked slide. */
-    /* a section is a part of one presentation, and a new presentation is a
-       file of its own in the binder, so both are offered from here */
+       slide (nothing is before it), a version, or a linked slide. A new
+       presentation is a file of its own in the binder. */
     var spr=!isAlt0?splitRunAt(i):null;
-    if(spr&&!spr.part&&i>spr.at)
+    var canSplit=!!(spr&&!spr.part&&i>spr.at);
+    var canMake=!!(spr&&!spr.part&&typeof folderMakeFrom==='function'
+       &&!(spr.at===0&&i===0&&spr.n>=pres.slides.length));
+    var runs=sectionRuns().filter(function(r){return r.id;});
+    if(canSplit||canMake||runs.length) menuHead(m,'sections');
+    if(canSplit)
       row('New section from here',function(){splitHere(i);},
         'This slide and the ones after it in “'+spr.name+'” become a '
           +'section of their own, in this presentation','cut');
-    if(spr&&!spr.part&&typeof folderMakeFrom==='function'
-       &&!(spr.at===0&&i===0&&spr.n>=pres.slides.length))
+    if(canMake)
       row('Make a new presentation from here',function(){
         var ix=[];
         for(var j=i;j<spr.at+spr.n;j++) ix.push(j);
         folderMakeFrom(ix,'',(i===spr.at&&spr.id)?spr.id:'');},
         'This slide and the ones after it in “'+spr.name+'” move to a new '
           +'presentation, a file of its own in the project','export');
+    if(runs.length)
+      row('Move to a section',function(e){filmSecMenu(i,e||ev);},
+        'Put this slide at the end of another section','folder');
+    /* the version verbs, on the thing being versioned. Version 1 is the
+       master: the show plays it and skips the others. */
     menuHead(m,'versions');
-    /* the version verbs, on the thing being versioned */
     row('New version of this slide',function(){addVersion(i);},
-      'A copy, kept under this slide as an alternative. The talk keeps '
-      +'showing the starred one until you change that.','copy');
-    if(!mgHasBranches()) mgMenuRow(row,i);
+      'A copy, kept under this slide. The show plays Version 1, the '
+      +'master, and skips the others','copy');
+    var pv=pres.slides[i-1];
+    if(pv&&!isAlt0&&!(oSl&&oSl.alt&&oSl.alt===pv.alt)){
+      var pr0=altRun(i-1);
+      row('Version of slide '+slideNo(pr0?pr0.at:i-1),
+        function(){joinVersionAbove(i);},
+        'It goes under the slide above as one of its versions, and the '
+        +'show skips it','versions');
+    }
     if(isAlt0){
-      row('\u2605 Make this the main version',function(){starVersion(i);},
-        'The talk, the arrows and every export show this one instead',
-        'star');
+      row('Promote to master',function(){starVersion(i);},
+        'The show and every export play this version instead','star');
       row('Name this version',function(){
         var s2=pres.slides[i]; if(!s2) return;
         askText({title:'Name this version',value:s2.label||'',ok:'Name it'},
@@ -1458,15 +1698,43 @@
         var to=ar0.at+ar0.n-1;
         delete moved.alt;
         pres.slides.splice(to,0,moved);
+        altRelabel(ar0.at);
         cur=to;normSections();markDirty();refresh();
       },'Take it out of the group and put it after, as an ordinary slide');
     } else if(ar0){
-      row((altOpen[ar0.gid]?'\u25be Hide':'\u25b8 Show')+' its '+(ar0.n-1)
-        +' version'+(ar0.n===2?'':'s'),function(){
+      row(altOpen[ar0.gid]?'Hide its versions':'Show its versions',
+        function(){
         if(altOpen[ar0.gid]) delete altOpen[ar0.gid]; else altOpen[ar0.gid]=1;
         renderFilm();
-      });
+      },null,'versions');
+      row('Delete it and its versions',function(){
+          askYes({title:'Delete this slide and its '+(ar0.n-1)+' version'
+              +(ar0.n===2?'':'s')+'?',
+            what:'Ctrl+Z brings them back.',
+            ok:'Delete them',cancel:'Keep them',danger:true},function(y){
+            if(y!==true) return;
+            pres.slides.splice(ar0.at,ar0.n);
+            if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
+            activePane=-1;normSections();markDirty();refresh();
+          });
+        },null,'exit');
     }
+    mgMenuRow(row,i);
+    /* copies of other kinds, and slides from elsewhere */
+    menuHead(m,'copies');
+    spMenuRows(row,i);
+    row('Reuse slides from your presentations',function(){
+      cur=i;rsOpen();},
+      'Pick slides from your other presentations and put them after this one',
+      'copy');
+    row('Clone slide \u2014 linked objects',function(){cloneSlide(i);},
+      'Objects here now stay linked to their copies. Objects added later '
+        +'stay on only the slide where they are added','link');
+    row('Duplicate, empty',function(){dupSlideEmpty(i);},
+      'The same boxes in the same places, with nothing in them','copy');
+    row('Clone, empty',function(){cloneSlideEmpty(i);},
+      'The same boxes, empty, kept in place, size and look with this '
+        +'slide\u2019s; what goes in them is the new slide\u2019s own','link');
     /* Matching, where the thumbnails are. The Design tab's "Match slide"
        button arms a click on a thumbnail; these arm the same thing from
        the thumbnail's own menu. The slide you right-clicked is the one
@@ -1475,6 +1743,7 @@
       var goTo=function(){
         if(cur!==i){cur=i;activePane=-1;selAnnot=null;selSet=[];refresh();}
       };
+      menuHead(m,'layout');
       row('Match this slide to another',function(){
         goTo();armSlideMatch('from');},
         'Then click the thumbnail this slide should sit like. Positions '
@@ -1483,50 +1752,6 @@
         goTo();armSlideMatch('to');},
         'Then click each thumbnail that should sit like this one; Esc '
         +'when you are done','swap');
-    }
-    var runs=sectionRuns().filter(function(r){return r.id;});
-    if(runs.length){
-      menuHead(m,'move this one into');
-      runs.forEach(function(r){
-        if(pres.slides[i]&&pres.slides[i].sec===r.id) return;
-        row('→ '+r.name,function(){moveSlideToSection(i,r.id);});
-      });
-      if(pres.slides[i]&&pres.slides[i].sec)
-        row('→ (no section)',function(){moveSlideToSection(i,'');});
-    }
-    /* Optional, and which versions this slide is in. On the slide menu
-       because that is where you are looking when you decide a slide is a
-       nice-to-have. */
-    var oSl=pres.slides[i];
-    /* How it arrives. On the slide menu: a transition is a fact about one
-       slide. One heading per group, since the menu inherits .sh-menu's
-       three-column icon grid and extra headings make every label wrap into
-       a tile. */
-    menuHead(m,'how it arrives'
-      +(motionOK()?'':' — not on this machine'));
-    var nowT=(oSl&&typeof oSl.trans==='string')?oSl.trans:null;
-    var secM=(oSl&&oSl.sec)?((pres.sections||{})[oSl.sec]||null):null;
-    TRANS.forEach(function(t){
-      var b=row(t[1],function(){
-        setTrans(i,transPick(transFor(i),t[0]));},t[2]);
-      /* ticked on the slide's own answer. Outside a section there is
-         nothing to inherit, so the effective one is its own. */
-      var mine=(nowT===null)?(secM?null:transFor(i)):nowT;
-      if(mine!==null&&transBase(mine)===t[0]) b.classList.add('on');
-    });
-    transDirRow(row,ev,transFor(i),function(k){setTrans(i,k);});
-    /* The way back. Without a row for "stop overriding", the falsy value
-       did double duty for it and for an explicit Cut, which made Cut
-       inside a section unreachable. Offered only inside a section, the
-       only place an override has anything to fall back to. */
-    if(secM){
-      var sd=(typeof secM.trans==='string')?secM.trans:'';
-      var ub=row('Use the section default ('
-        +transLabel(sd).toLowerCase()+')',
-        function(){setTrans(i,null);},
-        'Stop deciding it on this slide \u2014 \u201c'
-        +(secM.name||'this section')+'\u201d decides');
-      if(nowT===null) ub.classList.add('on');
     }
     var cuts=cutList();
     if(cuts.length){
@@ -1541,36 +1766,174 @@
               :'Put it in this custom show'));
       });
     }
-    menuHead(m,'organise');
-    row((oSl&&oSl.opt)?'✓ Optional':'Mark it optional',function(){
-      toggleOptional(i);},
-      'Running late in present mode skips the optional slides from '
-      +'wherever you have got to','flag');
-    row((oSl&&oSl.hide)?'✓ Hidden':'Hide slide',function(){
-      toggleSlideHidden(i);},
-      'Keep it in the deck but never play it — the show goes '
-      +'straight past it','hideslide');
-    row('Move it up',function(){moveSlide(i,-1);},null,'prev');
-    row('Move it down',function(){moveSlide(i,1);},null,'next');
-    if(ar0&&!isAlt0)
-      row('Delete it AND its '+(ar0.n-1)+' version'+(ar0.n===2?'':'s'),
-        function(){
-          askYes({title:'Delete this slide and its '+(ar0.n-1)+' version'
-              +(ar0.n===2?'':'s')+'?',
-            what:'Ctrl+Z brings them back.',
-            ok:'Delete them',cancel:'Keep them',danger:true},function(y){
-            if(y!==true) return;
-            pres.slides.splice(ar0.at,ar0.n);
-            if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
-            activePane=-1;normSections();markDirty();refresh();
-          });
-        },null,'exit');
-    /* This menu has section, transition and version administration as well
-       as everyday slide actions. Keep the familiar Cut/Copy/Paste,
-       Duplicate and Delete rows visible and fold the long tail behind More,
-       like the canvas menu. */
-    cmFold(m);
+    /* the everyday rows, versions, animation and sections stay; copies,
+       layout and custom shows fold behind More */
+    cmFold(m,{'versions':1,'sections':1});
     floatAt(m,ev);
+  }
+  /* A small menu of its own for a choice the slide menu shows as one row:
+     the slide's animation, or the section a slide goes to. It opens where
+     that row was clicked, and is the strip menu's own (#film-menu), so
+     the strip's rebuild closes it as it closes the menu. */
+  function filmSubMenu(ev,head){
+    var old=$('#film-menu'); if(old) old.remove();
+    var m=document.createElement('div');
+    m.className='sh-menu canvas-menu film-menu film-sub';m.id='film-menu';
+    menuHead(m,head);
+    function row(label,fn,title){
+      var b=document.createElement('button');
+      b.className='dbtn vw-opt';b.type='button';
+      b.appendChild(document.createTextNode(label));
+      if(title) b.title=title;
+      b.addEventListener('click',function(e){
+        e.stopPropagation();m.remove();fn(e);});
+      m.appendChild(b);
+      return b;
+    }
+    return {m:m,row:row,open:function(){
+      m.setAttribute('role','menu');
+      $$('button',m).forEach(function(b){b.setAttribute('role','menuitem');});
+      floatAt(m,ev);}};
+  }
+  /* Add slide's ▾: the layouts, as Home's New slide gallery has them */
+  function filmAddMenu(ev){
+    var sm=filmSubMenu(ev,'add a slide');
+    sm.m.classList.add('film-lays');
+    var pg=pageOf(),isPoster=!!pg.poster,blank=null;
+    var list=allLayouts().filter(function(l){
+      return !!l.poster===isPoster&&l.id!=='blank';});
+    LAYOUTS.forEach(function(l){if(l.id==='blank') blank=l;});
+    if(blank) list=[blank].concat(list);
+    list.forEach(function(l){
+      var b=sm.row(l.short||l.label,function(){newVersion(l);},
+        'A new slide laid out as '+l.label+', after this one');
+      b.insertBefore(layIcon(l),b.firstChild);
+    });
+    sm.open();
+  }
+  /* Add section's ▾: start one, and the settings of the section the slide
+     you are on is in */
+  function filmSecRunHere(){
+    var r=null;
+    sectionRuns().forEach(function(x){
+      if(x.id&&cur>=x.at&&cur<x.at+x.n) r=x;});
+    return r;
+  }
+  function filmSecOptsMenu(ev){
+    var sm=filmSubMenu(ev,'new section');
+    sm.row('Start a section here',function(){
+      var b=$('#film-sec'); if(b) b.click();},
+      'The slide you are on, and the ones after it down to the next '
+      +'section, go in a new section');
+    var r=filmSecRunHere();
+    if(r){
+      menuHead(sm.m,'“'+r.name+'”');
+      sm.row('Rename',function(){renameSection(r.id);});
+      var t=((pres.sections||{})[r.id]||{}).trans;
+      sm.row('Slide animation'+(transBase(t)?': '+transLabel(t):''),
+        function(e){transSecMenu(r,e);},
+        'How its slides come on, unless a slide says otherwise');
+      var a=secAdvNow(r);
+      sm.row('Moves on by itself'+(a>0?': after '+a+' s':''),
+        function(e){secAdvMenu(r,e);},
+        'Each of its slides moves on by itself, a time after its last '
+        +'click');
+      sm.row(r.fold?'Expand':'Collapse',function(){foldSection(r.id,!r.fold);});
+    }
+    sm.open();
+  }
+  /* the time a section's slides move on after, if they agree: 0 for a
+     click of yours, -1 where they differ */
+  function secAdvNow(r){
+    var v=null;
+    for(var k=r.at;k<r.at+r.n;k++){
+      var a=advSec((pres.slides[k]||{}).adv);
+      if(v===null) v=a; else if(v!==a) return -1;
+    }
+    return v||0;
+  }
+  function secAdvSet(r,n){
+    for(var k=r.at;k<r.at+r.n;k++){
+      var s=pres.slides[k]; if(!s) continue;
+      if(n) s.adv=n; else delete s.adv;
+    }
+    markDirty();
+    if(typeof advRibbonSync==='function') advRibbonSync();
+    toast(n?'The '+r.n+' slides of “'+r.name+'” move on by '
+      +'themselves after '+n+' s':'The slides of “'+r.name
+      +'” wait for your click',5000);
+  }
+  function secAdvMenu(r,ev){
+    var sm=filmSubMenu(ev,'each slide of “'+r.name+'” moves on');
+    var now=secAdvNow(r);
+    [[0,'When you click'],[5,'After 5 seconds'],[10,'After 10 seconds'],
+     [20,'After 20 seconds'],[30,'After 30 seconds'],[60,'After a minute']]
+      .forEach(function(o){
+        var b=sm.row(o[1],function(){secAdvSet(r,o[0]);});
+        if(now===o[0]) b.classList.add('on');
+      });
+    sm.row('After a time of your own',function(){
+      askText({title:'Seconds after the last click',
+        value:now>0?String(now):'',ok:'Set'},function(v){
+        if(v==null) return;
+        secAdvSet(r,advSec(parseFloat(v)));});
+    });
+    sm.open();
+  }
+  /* the slide's animation: its own, else its section's */
+  function transSlideMenu(i,ev){
+    var sm=filmSubMenu(ev,'slide animation, slide '+slideNo(i));
+    var oSl=pres.slides[i];
+    var nowT=(oSl&&typeof oSl.trans==='string')?oSl.trans:null;
+    var secM=(oSl&&oSl.sec)?((pres.sections||{})[oSl.sec]||null):null;
+    TRANS.forEach(function(t){
+      var b=sm.row(t[1],function(){
+        setTrans(i,transPick(transFor(i),t[0]));},t[2]);
+      /* ticked on the slide's own answer. Outside a section there is
+         nothing to inherit, so the effective one is its own. */
+      var mine=(nowT===null)?(secM?null:transFor(i)):nowT;
+      if(mine!==null&&transBase(mine)===t[0]) b.classList.add('on');
+    });
+    transDirRow(sm.row,ev,transFor(i),function(k){setTrans(i,k);});
+    /* The way back. Without a row for "stop overriding", the falsy value
+       did double duty for it and for an explicit Cut, which made Cut
+       inside a section unreachable. Offered only inside a section, the
+       only place an override has anything to fall back to. */
+    if(secM){
+      var sd=(typeof secM.trans==='string')?secM.trans:'';
+      var ub=sm.row('Use the section\u2019s ('
+        +transLabel(sd).toLowerCase()+')',
+        function(){setTrans(i,null);},
+        'Stop deciding it on this slide \u2014 \u201c'
+        +(secM.name||'this section')+'\u201d decides');
+      if(nowT===null) ub.classList.add('on');
+    }
+    sm.open();
+  }
+  /* ...and a section's, which its slides take unless they say otherwise */
+  function transSecMenu(run,ev){
+    var sm=filmSubMenu(ev,'slide animation, '+run.name);
+    var m2=(pres.sections||{})[run.id]||{};
+    TRANS.forEach(function(t){
+      var b=sm.row(t[1],function(){
+        setSectionTrans(run.id,transPick(m2.trans,t[0]));},t[2]);
+      if(transBase(m2.trans)===t[0]) b.classList.add('on');
+    });
+    transDirRow(sm.row,ev,m2.trans,function(k){setSectionTrans(run.id,k);});
+    sm.open();
+  }
+  /* the sections a slide can go to */
+  function filmSecMenu(i,ev){
+    var sm=filmSubMenu(ev,'move slide '+slideNo(i)+' to');
+    var s0=pres.slides[i];
+    sectionRuns().forEach(function(r){
+      if(!r.id||(s0&&s0.sec===r.id)) return;
+      sm.row(r.name,function(){moveSlideToSection(i,r.id);});
+    });
+    if(s0&&s0.sec)
+      sm.row('No section',function(){moveSlideToSection(i,'');},
+        'Out of every section, at the end');
+    sm.open();
   }
   /* floatMenu positions against an element's rect; a context menu has
      only a point, so it is handed a zero-size one at the cursor */
@@ -1832,7 +2195,7 @@
     var ar=altRun(i),said='',n=slideNo(i);
     if(ar&&i===ar.at&&ar.n>1){
       var nx=pres.slides[i+1];
-      said='\u201c'+(nx.label||'Version 2')+'\u201d is the main version now';
+      said='\u201c'+(nx.label||'Version 2')+'\u201d is the master now';
     }
     pres.slides.splice(i,1);
     if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
@@ -3573,24 +3936,24 @@
   function syncHomeDoors(){
     /* the star shows only when the current slide is grouped, so a
        versionless deck's ribbon is unchanged; pressed and inert on the
-       main, live on an alternative */
+       master, live on another version */
     var st=$('#hm-main');
     if(st){
       var r=altRun(cur),isA=!!(r&&cur>r.at);
       st.hidden=!r;
       st.disabled=!!(r&&!isA);
       st.setAttribute('aria-pressed',(r&&!isA)?'true':'false');
-      /* the button makes a version the main one, and on the main one it
+      /* the button makes a version the master, and on the master it
          says what it is */
-      var stLab=bic('star')+' '+(isA?'Make main':'Main version');
+      var stLab=bic('star')+' '+(isA?'Promote':'Master version');
       /* written only when it changes: rewritten on every slide change,
          it dirtied the ribbon just before the fit check below measures
          it, forcing a re-layout on every PageDown */
       if(st._lab!==stLab){st.innerHTML=stLab;st._lab=stLab;}
       st.title=!r?'':(isA
-        ?'Make this the main version \u2014 the talk, the arrows and every '
-          +'export show it instead'
-        :'This is the main version: it is what the talk shows');
+        ?'Make this the master version \u2014 the talk, the arrows and '
+          +'every export show it instead'
+        :'This is the master version: it is what the talk shows');
       /* Showing Main takes "This slide" from four cells to five, an odd
          count that leaves a hole and a whole extra column the width ladder
          has not judged. Re-fit rather than let either go stale (the same
@@ -4429,6 +4792,8 @@
          picker — so it goes first and swallows the key */
       if(slideArm){e.preventDefault();cancelSlideMatch();return;}
       if(matchArm){e.preventDefault();cancelMatch();return;}
+      /* slides picked in the strip are let go first */
+      if(filmPickIdx().length){e.preventDefault();filmPickClear();return;}
       if(typeof lnkPickOn==='function'&&lnkPickOn()){
         e.preventDefault();lnkPickCancel(false);return;
       }
@@ -4555,7 +4920,10 @@
           if(selAnnot==='t') dS.title=''; else dS.sub='';
           markDirty();refresh();
         }
-        else if(slidePicked) delSlide(cur);
+        else if(slidePicked){
+          var dPk=filmPickIdx();
+          if(dPk.length) delSlides(dPk); else delSlide(cur);
+        }
         /* a logbook has no slide to delete; what Backspace was meant for is
            the words */
         else if(typeof isLogbook==='function'&&isLogbook())
@@ -4958,6 +5326,24 @@
   /* ---------- create mode: slide + presentation operations ---------- */
   var filmAdd=$('#film-add');
   if(filmAdd) filmAdd.addEventListener('click',newVersion);
+  /* each add has a ▾ beside it: the layouts, and the section's settings */
+  var filmAddCaret=$('#film-add-caret'),filmSecCaret=$('#film-sec-caret');
+  if(filmAddCaret) filmAddCaret.addEventListener('click',function(e){
+    e.stopPropagation();var r=filmAddCaret.getBoundingClientRect();
+    filmAddMenu({clientX:r.left,clientY:r.top});});
+  if(filmSecCaret) filmSecCaret.addEventListener('click',function(e){
+    e.stopPropagation();var r=filmSecCaret.getBoundingClientRect();
+    filmSecOptsMenu({clientX:r.left,clientY:r.top});});
+  /* the bar of picked slides, and the Versions button over the strip */
+  var filmPickDup=$('#film-pick-dup'),filmPickDel=$('#film-pick-del'),
+    filmPickClr=$('#film-pick-clear'),filmAltsBtn=$('#film-alts');
+  if(filmPickDup) filmPickDup.addEventListener('click',function(){
+    var pk=filmPickIdx(); if(pk.length) dupSlides(pk);});
+  if(filmPickDel) filmPickDel.addEventListener('click',function(){
+    var pk=filmPickIdx(); if(pk.length) delSlides(pk);});
+  if(filmPickClr) filmPickClr.addEventListener('click',filmPickClear);
+  if(filmAltsBtn) filmAltsBtn.addEventListener('click',function(){
+    altAllSet(!Object.keys(altOpen).length);});
   /* ---- The slide column's own three controls ----
      Section, the display-mode chooser and the drag handle. All three are
      about the strip, so all three live on it rather than in a ribbon that

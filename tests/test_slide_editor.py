@@ -579,7 +579,7 @@ def test_the_ribbon_is_tabbed(out):
     # text box's are.
     assert len(re.findall(
         r'class="rbn-grp[^\"]*" data-tab="object"', out
-    )) == 10  # Shape; a selected flip book gains its compact own section
+    )) == 11  # Shape; a selected flip book gains Insert and Flip book
     assert len(re.findall(
         r'class="rbn-grp[^\"]*" data-tab="style"', out
     )) == 6   # Crop, Corrections and the zooms (no code

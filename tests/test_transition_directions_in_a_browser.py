@@ -256,6 +256,12 @@ def test_a_slide_and_a_section_choose_a_direction_in_their_menus(open_deck):
                          "return [r.x+r.width/2,r.y+r.height/2]})()")
         pg.mouse.click(*xy, button="right")
         pg.wait_for_timeout(300)
+        # Slide animation is one row of the menu, its choices a menu of
+        # their own, the direction among them
+        pg.evaluate("[...document.querySelectorAll('#film-menu .vw-opt')]"
+                    ".find(b=>b.textContent.trim()"
+                    ".startsWith('Slide animation')).click()")
+        pg.wait_for_timeout(300)
 
     menu("document.querySelectorAll('.film-row')[1]")
     assert pg.evaluate("document.querySelector('#film-menu .trans-dirrow')"

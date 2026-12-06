@@ -103,7 +103,8 @@ def test_every_size_match_is_in_same_size():
     assert _menu_rows(js, "fmt-samewrap", "same") == [
         "w", "h", "both", "last", "first", "largest", "smallest"]
     for word in ("'Match width and height to the biggest'",
-                 "'Match the last selected'", "'Match the first selected'"):
+                 "'Same size as the one selected last'",
+                 "'Same size as the one selected first'"):
         assert word in js, word
     assert "Match LAST" not in js and "Match both to" not in js
 
@@ -111,8 +112,8 @@ def test_every_size_match_is_in_same_size():
 def test_match_holds_every_make_these_match_verb():
     fn = lift_fn(assets.deck_js(), "matchMenuAt")
     # the wording for the two directions, then the rest
-    for row in ("row('Match next object',",
-                "row('Match current object',",
+    for row in ("row('Next object takes this look',",
+                "row('This takes the next object’s look',",
                 "check('Multi-select',",
                 "menuHead(m,'what is matched');",
                 "row('Make every '+kind+' match this',",
@@ -278,8 +279,8 @@ def test_the_review_wording():
                 "' more: pinning, clones, matching, who sees it, order on '",
                 "menuHead(m,'link');", "menuHead(m,'default style');",
                 "return 'Master: '+((mm&&mm.name)||'none');",
-                "row('Match next object',",
-                "row('Match current object',",
+                "row('Next object takes this look',",
+                "row('This takes the next object\\u2019s look',",
                 "row('Arrange these like a group you click',"):
         assert say in sel, say
     for gone in ("'component'", "Detach this one", "' instance'",

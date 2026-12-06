@@ -70,8 +70,9 @@ def test_the_grab_bag_became_focused_sections():
         assert cid in src, cid
     for cid in ("fmt-caption", "fmt-parts"):
         assert cid in pic, cid
-    assert flip == ["fmt-figures", "fmt-flip-imgs", "fmt-flip-pages",
-                    "fmt-flip-own"]
+    assert flip == ["fmt-flip-pages", "fmt-flip-own"]
+    assert _ids(_row(html, "Insert")) == ["fmt-figures", "fmt-flip-imgs",
+                                          "fmt-flip-proj"]
     assert "fmt-cropwrap" not in pic   # Crop is Style's
     # appearance and reuse are separate jobs, so neither makes the other
     # look like a stray control in a half-full column.
@@ -97,7 +98,8 @@ def test_every_format_control_still_has_exactly_one_home():
     """Splitting the contextual surface is a move, not a copy."""
     html = assets.deck_html()
     seen: dict[str, str] = {}
-    for lab in ("Arrange", "Info", "Flip book", "Text &amp; colour",
+    for lab in ("Arrange", "Info", "Insert", "Flip book",
+                "Text &amp; colour",
                 "Paragraph", "Line &amp; shape", "Size &amp; position",
                 "Source", "Picture", "Box &amp; shadow",
                 "Text style",
