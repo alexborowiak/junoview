@@ -9218,7 +9218,7 @@
          'fmt-opwrap','fmt-shdwrap','fmt-blendwrap','fmt-stylewrap','fmt-swwrap','fmt-tailwrap','fmt-headwrap','fmt-hszwrap',
          'fmt-bendwrap']},
       {id:'of-pic',label:'Picture',tab:'home',
-       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-flip-sides','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-imgrefresh','fmt-imglink',
+       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-imgrefresh','fmt-imglink',
          'fmt-revert','fmt-lockver','fmt-locate','fmt-prov',
          'fmt-tablewrap','fmt-chartwrap','fmt-mediawrap','fmt-cropwrap','fmt-picwrap','fmt-lockar','fmt-parts','et-cell']},
       {id:'of-tbl',label:'Table',tab:'home',
@@ -9307,7 +9307,7 @@
        items:['fmt-stylewrap','fmt-swwrap','fmt-tailwrap','fmt-headwrap','fmt-hszwrap',
          'fmt-bendwrap','fmt-fillwrap','fmt-shapewrap','fmt-radcell','fmt-adjwrap']},
       {id:'ob-source',label:'Figure source',tab:'object',
-       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-flip-sides','fmt-lockver','fmt-imgrefresh','fmt-imglink','fmt-replace',
+       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-lockver','fmt-imgrefresh','fmt-imglink','fmt-replace',
          'fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-locate','fmt-prov','fmt-revert',
          'fmt-tablewrap','fmt-chartwrap','fmt-mediawrap','fmt-cropwrap','fmt-picwrap','fmt-lockar','fmt-parts','et-cell']},
       {id:'ob-table',label:'Table',tab:'object',
@@ -9331,7 +9331,7 @@
       {id:'s1-view',label:'View',tab:'slides',rest:1,
        items:['vw-full','vw-side','vw-morewrap','notes-btn','comments-btn']},
       {id:'s1-link',label:'Notebook link',tab:'sources',
-       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-flip-sides','fmt-locate','fmt-prov','fmt-replace',
+       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-locate','fmt-prov','fmt-replace',
          'fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-lockver','et-cell']},
       {id:'s1-fresh',label:'Freshness',tab:'sources',
        items:['fmt-imgrefresh','fmt-imglink','fmt-revert','vw-versions',
@@ -9414,7 +9414,7 @@
          'fmt-rotwrap','fmt-rotl','fmt-rotr','fmt-arline','fmt-argrid',
          'fmt-samewrap','fmt-pinwrap']},
       {id:'day-sources',label:'Frames and sources',tab:'format',
-       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-flip-sides','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-locate',
+       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-locate',
          'fmt-prov','fmt-imgrefresh','fmt-imglink','fmt-revert','fmt-lockver',
          'fmt-parts','fmt-tablewrap','fmt-chartwrap','fmt-mediawrap','fmt-cropwrap','fmt-picwrap','fmt-lockar','et-cell']},
       {id:'day-table',label:'Table',tab:'format',
@@ -9460,7 +9460,7 @@
        items:['tx-strip','et-image','et-media','dc-maths','dc-md','dc-code','dc-html','shape-all','shape-strip-frame','icon-strip-frame','dc-diagram','dc-line',
          'dc-draw','et-table','et-flip','et-clone','et-arrow','et-cancel']},
       {id:'j3-figures',label:'Figure source',tab:'content',
-       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-flip-sides','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-imgrefresh','fmt-imglink',
+       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-imgrefresh','fmt-imglink',
          'fmt-locate','fmt-prov','fmt-revert','fmt-lockver','et-cell']},
       {id:'j3-text',label:'Text',tab:'content',
        items:['fmt-font','fmt-szwrap','fmt-smaller','fmt-bigger',
@@ -9508,7 +9508,7 @@
          'dc-head','dc-foot','dc-nums','dc-pzlabel','vw-versions']},
       {id:'one-insert',label:'Insert and sources',tab:'all',
        items:['tx-strip','et-image','et-media','dc-maths','dc-md','dc-code','dc-html','shape-all','shape-strip-frame','icon-strip-frame','dc-diagram','dc-line',
-         'dc-draw','fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-flip-sides','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-locate',
+         'dc-draw','fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-locate',
          'fmt-prov','fmt-imgrefresh','fmt-imglink','fmt-revert','fmt-lockver',
          'fmt-parts','fmt-tablewrap','fmt-chartwrap','fmt-mediawrap','fmt-cropwrap','fmt-picwrap','fmt-lockar','et-cell',
          'et-table','et-flip','et-clone','et-arrow','et-cancel']},
@@ -9578,7 +9578,7 @@
          'al-gaps-h','al-gaps-v','fmt-arline','fmt-argrid',
          'fmt-samewrap','fmt-pinwrap','fmt-rotwrap','fmt-rotl','fmt-rotr']},
       {id:'mi-bub-fig',label:'Figure',tab:'mi-sel',
-       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-flip-sides','fmt-imgrefresh','fmt-imglink','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref',
+       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-imgrefresh','fmt-imglink','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref',
          'fmt-locate','fmt-prov','fmt-revert','fmt-lockver',
          'fmt-tablewrap','fmt-chartwrap','fmt-mediawrap','fmt-cropwrap','fmt-picwrap','fmt-lockar','fmt-parts']},
       {id:'mi-bub-tbl',label:'Table',tab:'mi-sel',
@@ -9632,7 +9632,7 @@
          'fmt-backward','fmt-rotwrap','fmt-rotl','fmt-rotr','fmt-arline',
          'fmt-argrid']},
       {id:'tt-fig',label:'Figure',tab:'tt-fmt',
-       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-flip-sides','fmt-imgrefresh','fmt-imglink','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref',
+       items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-imgrefresh','fmt-imglink','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref',
          'fmt-locate','fmt-prov','fmt-revert','fmt-lockver',
          'fmt-tablewrap','fmt-chartwrap','fmt-mediawrap','fmt-cropwrap','fmt-picwrap','fmt-lockar','fmt-parts']},
       {id:'tt-tbl',label:'Table',tab:'tt-fmt',
@@ -22635,6 +22635,9 @@
      choke point every commit goes through. */
   function unsplitParts(el){
     if(!el||!el.querySelectorAll) return;
+    /* the editor's numbers on the pieces (clickBadge) are not words */
+    [].slice.call(el.querySelectorAll('.an-partno')).forEach(function(b){
+      b.parentNode.removeChild(b);});
     var ps=el.querySelectorAll('[data-part]'),i,p;
     for(i=0;i<ps.length;i++){
       p=ps[i];
@@ -25991,7 +25994,63 @@
     if(!el.contains(n)) n=el;
     var bx=parseFloat(getComputedStyle(el).fontSize)||16;
     var px=parseFloat(getComputedStyle(n).fontSize)||bx;
-    return sizePt(a.size||2.6)*px/bx;
+    return sizePt(a.size||2.6)*txFitOf(el)*px/bx;
+  }
+  /* Shrink to fit draws a box's words smaller than its size says, as a
+     factor on the box (--an-fit, fitEach). The size boxes show and set
+     the size on screen, so they take it in. */
+  function txFitOf(el){
+    var it=el&&el.closest?el.closest('.an-item'):null;
+    return (it&&parseFloat(it.style.getPropertyValue('--an-fit')))||1;
+  }
+  /* The sizes the words are drawn at, in points as a size box shows them:
+     the highlighted words', or, with none, every word of the box (the one
+     being typed in, or else the selected one). Words given a size of
+     their own and shrink to fit both count. {lo, hi}, or null. */
+  function drawnPts(){
+    var el=activeTextEditable(),a=null,box=el,r=null;
+    if(el){
+      var hi0=el.closest?el.closest('.an-item[data-idx]'):null;
+      a=txOwnA(el)||(hi0&&/^\d+$/.test(hi0.getAttribute('data-idx'))
+        ?(pres.slides[cur].annots||[])[+hi0.getAttribute('data-idx')]
+        :txBoxOf(el));
+      if(wordsHeld()) r=window.getSelection().getRangeAt(0);
+    } else if(typeof selAnnot==='number'){
+      a=annotByIdx(pres.slides[cur],selAnnot);
+      var layer=stage.querySelector('.annot-layer');
+      var it=layer&&layer.querySelector('.an-item[data-idx="'+selAnnot+'"]');
+      box=it&&(it.querySelector('.an-tx')||it);
+    }
+    if(!a||!box) return null;
+    var base=sizePt(a.size||2.6)*txFitOf(box);
+    var bx=parseFloat(getComputedStyle(box).fontSize)||16;
+    var lo=Infinity,hi=0,n;
+    var w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT,null);
+    while((n=w.nextNode())){
+      if(!n.nodeValue.trim()) continue;
+      /* words the highlight holds, not ones it only touches: a line
+         highlighted by a triple click ends at the start of the next */
+      if(r){
+        var nr=document.createRange();nr.selectNodeContents(n);
+        if(r.compareBoundaryPoints(Range.START_TO_END,nr)<=0
+           ||r.compareBoundaryPoints(Range.END_TO_START,nr)>=0) continue;
+      }
+      var px=parseFloat(getComputedStyle(n.parentNode).fontSize)||bx;
+      var pt=ptShow(base*px/bx);
+      if(pt<lo) lo=pt;
+      if(pt>hi) hi=pt;
+    }
+    if(!hi){lo=hi=ptShow(base);}
+    return {lo:lo,hi:hi};
+  }
+  /* A size box showing drawnPts: one size as its number, several as the
+     smallest with a plus, which a number box can only hold as its
+     placeholder */
+  function ptFieldShow(inp,d){
+    if(!inp) return;
+    if(!d){inp.value='';inp.placeholder='';return;}
+    if(d.lo===d.hi){inp.value=String(d.lo);inp.placeholder='';return;}
+    inp.value='';inp.placeholder=d.lo+'+';
   }
   /* The run the browser has just marked, as a span. It marks a span or a
      font of its own, or, where the highlighted words are exactly a run
@@ -26031,7 +26090,7 @@
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     var s=pres.slides[cur],a=txBoxOf(el); if(!a) return false;
-    var boxPt=sizePt(a.size||2.6);
+    var boxPt=sizePt(a.size||2.6)*txFitOf(el);
     pt=sizePt(sizeClamp(ptSize(pt)));
     histSettle();   /* as richSelectionEdit */
     try{document.execCommand('styleWithCSS',false,true);}catch(e){}
@@ -28614,6 +28673,33 @@
     bd.title=cs.map(function(c){return 'Click '+c.n+' \u2014 '+c.say;})
       .join('\n')+'\n(objects on the same click happen together)';
     el.appendChild(bd);
+    partBadges(el,a,steps,plan);
+  }
+  /* A box arriving bullet by bullet: every bullet after the first that
+     has a click of its own wears that click's number, as the box does.
+     The box's own badge is the first bullet's. The badges sit on the box,
+     beside the words at the bullet's height, never inside the words: what
+     is inside them is saved. */
+  function partBadges(el,a,steps,plan){
+    if(!a.anim||typeof textBy!=='function'||!textBy(a)) return;
+    var tx=el.querySelector('.an-tx'); if(!tx) return;
+    var ir=el.getBoundingClientRect();
+    var k=el.offsetHeight?ir.height/el.offsetHeight:0;
+    if(!(k>0)) return;
+    var pst=pieceSteps(steps,a),was=null;
+    pst.forEach(function(st,j){
+      if(st==null) return;
+      var c=plan.stop[st]; c=(c==null?st:c)+1;
+      if(j===0||c===was){was=c;return;}
+      was=c;
+      var p=tx.querySelector('[data-part="'+j+'"]'); if(!p) return;
+      var b=document.createElement('span');
+      b.className='an-buildno an-partno';
+      b.contentEditable='false';b.setAttribute('aria-hidden','true');
+      b.textContent=c;b.title='Click '+c;
+      b.style.top=Math.round((p.getBoundingClientRect().top-ir.top)/k-8)+'px';
+      el.appendChild(b);
+    });
   }
   /* ...and the list it is drawn from, which the Configure tab reads
      too: [{n: the click, mark, say}] in the order they happen */
@@ -35401,7 +35487,7 @@
     '#fmt-figures':'flip',
     /* the book's other three buttons, on the row beside the tile */
     '#fmt-flip-imgs':'flip','#fmt-flip-proj':'flip','#fmt-flip-pages':'flip',
-    '#fmt-flip-own':'flip','#fmt-flip-sides':'flip',
+    '#fmt-flip-own':'flip',
     /* the Code tab's Style and Language are there with nothing selected,
        for the next code box */
     /* any code box folds. Typing in the show is the presentation's, on the
@@ -35871,8 +35957,11 @@
     var szIn=$('#fmt-size');
     /* in real points on this page (sizePt): a fixed multiplier is right for
        a 7.5-inch slide alone, and A0 body text would read 14 pt */
-    if(szIn&&(isText||isTbl)&&document.activeElement!==szIn)
-      szIn.value=ptShow(sizePt(a.size||(isTbl?2.2:2.6)));
+    if(szIn&&(isText||isTbl)&&document.activeElement!==szIn){
+      var dp=isText?drawnPts():null;
+      if(dp) ptFieldShow(szIn,dp);
+      else szIn.value=ptShow(sizePt(a.size||(isTbl?2.2:2.6)));
+    }
     /* The buttons of the windows. Each shows when anything inside it would;
        syncOptDoors below is the safety net that hides one whose contents
        all stood down. The Paragraph window opens for a table too, because a
@@ -36330,11 +36419,6 @@
     }
     /* the flip book's own-object button names the page showing and which
        way it goes; a book with no pages has none to offer */
-    var fsb=$('#fmt-flip-sides');
-    if(fsb&&kind==='flip'){
-      fsb.classList.toggle('on',!!a.fside);
-      fsb.setAttribute('aria-pressed',a.fside?'true':'false');
-    }
     var fo=$('#fmt-flip-own');
     if(fo&&kind==='flip'){
       var pgAt=a.at||0,pgF=flipFrames(a)[pgAt];
@@ -43608,7 +43692,7 @@
           listButtonsSync(el,true);
           var szb=$('#fmt-size'),sa=txBoxOf(el);
           if(szb&&sa&&document.activeElement!==szb)
-            szb.value=ptShow(wordsHeld()?selRunPt():sizePt(sa.size||2.6));
+            ptFieldShow(szb,drawnPts());
           if(selectionAtEditable(el))
             [['fmt-bold','bold'],['fmt-ital','italic'],
              ['fmt-under','underline'],['fmt-strike','strikeThrough']]
@@ -47971,18 +48055,49 @@
     if(!el||!sel||!sel.rangeCount||sel.isCollapsed) return null;
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
-    if(txOwnA(el)) return {el:el,o:runOffsets(el,r)};
-    var it=el.closest?el.closest('.an-item[data-idx]'):null;
-    return it?{idx:it.getAttribute('data-idx'),o:runOffsets(el,r)}:null;
+    var k=null;
+    if(txOwnA(el)) k={el:el,o:runOffsets(el,r)};
+    else {
+      var it=el.closest?el.closest('.an-item[data-idx]'):null;
+      if(it) k={idx:it.getAttribute('data-idx'),o:runOffsets(el,r)};
+    }
+    if(k) setTimeout(function(){keptMark(k);},0);
+    return k;
   }
-  function fontRunPut(k){
-    if(!k) return false;
+  function keptBox(k){
     var nt=k.el;
     if(!nt){
       var layer=stage.querySelector('.annot-layer');
       nt=layer&&layer.querySelector('.an-item[data-idx="'+k.idx+'"] .an-tx');
     }
-    if(!nt||!nt.isConnected) return false;
+    return nt&&nt.isConnected?nt:null;
+  }
+  /* The kept words stay lit while a size or a typeface is typed or
+     picked: the box lets go of its highlight as the focus leaves it, and
+     words that went dark read as words no longer chosen. A CSS highlight,
+     set after the box has been drawn again for the blur; it goes when the
+     focus goes anywhere but the size boxes and typeface lists. */
+  function keptMark(k){
+    if(!window.CSS||!CSS.highlights||typeof Highlight!=='function') return;
+    var ae=document.activeElement;
+    if(!ae||!ae.matches||!ae.matches(KEPT_FOR)) return;
+    var nt=keptBox(k),r=nt&&runRange(nt,k.o);
+    if(r) CSS.highlights.set('jv-kept',new Highlight(r));
+  }
+  var KEPT_FOR='.mini-szin,.mini-font,#fmt-size,#fmt-font';
+  function keptUnmark(){
+    try{if(window.CSS&&CSS.highlights) CSS.highlights.delete('jv-kept');}
+    catch(e){}
+  }
+  document.addEventListener('focusin',function(e){
+    var t=e.target;
+    if(!t||!t.matches||!t.matches(KEPT_FOR)) keptUnmark();
+  });
+  function fontRunPut(k){
+    if(!k) return false;
+    keptUnmark();
+    var nt=keptBox(k);
+    if(!nt) return false;
     /* (an editor of its own begins again as it takes the focus) */
     if(nt._beginEdit&&!k.el) nt._beginEdit();
     nt.focus();
@@ -48015,9 +48130,7 @@
   function miniSize(){
     var inp=miniEl&&miniEl.querySelector('.mini-szin');
     if(!inp||document.activeElement===inp) return;
-    var a=annotByIdx(pres.slides[cur],selAnnot);
-    var pt=wordsHeld()?selRunPt():(a?sizePt(a.size||2.6):0);
-    inp.value=pt>0?String(ptShow(pt)):'';
+    ptFieldShow(inp,drawnPts());
   }
   /* the deck's quick colours, rebuilt each time the bar shows: the row
      is the deck's and changes with it */
@@ -48155,6 +48268,7 @@
     return b;
   }
   function miniHide(){
+    keptUnmark();
     if(miniEl&&!miniEl.hidden) miniEl.hidden=true;
     if(miniBub&&!miniBub.hidden) miniBub.hidden=true;
     miniOpen=false;
@@ -48255,6 +48369,14 @@
     if(wasHidden) miniSwatches();
     m.hidden=false;
     miniSync();miniSize();
+    /* Open over the same box, which has not moved: the bar stays where it
+       is. Words made bigger or smaller, or another run of the same box
+       highlighted, would otherwise walk it about under the pointer. */
+    var host=miniHost(),hr=host&&host.getBoundingClientRect();
+    if(!wasHidden&&host&&m._host===host&&m._hx===Math.round(hr.left)
+       &&m._hy===Math.round(hr.top)) return;
+    m._host=host;
+    m._hx=hr?Math.round(hr.left):null;m._hy=hr?Math.round(hr.top):null;
     var w=m.offsetWidth,h=m.offsetHeight;
     var top=rr.top-h-10;
     if(top<floor) top=rr.bottom+10;   /* no room above: below */
@@ -48266,6 +48388,14 @@
     /* never over the ribbon or the tabs above it */
     top=Math.max(Math.max(8,floor),Math.min(top,window.innerHeight-h-8));
     m.style.left=Math.round(left)+'px';m.style.top=Math.round(top)+'px';
+  }
+  /* the box the bar is over: the one being typed in, or the one selected */
+  function miniHost(){
+    var el=activeTextEditable();
+    if(el) return (el.closest&&el.closest('.an-item'))||el;
+    var layer=stage.querySelector('.annot-layer');
+    return typeof selAnnot==='number'&&layer
+      ?layer.querySelector('.an-item[data-idx="'+selAnnot+'"]'):null;
   }
   function miniSoon(){
     if(miniPend) return;
@@ -65878,7 +66008,7 @@
     var list=$('#flippane-list'),ttl=$('#flippane-t'),adds=$('#fp-adds');
     var a=flipPaneItem();
     if(!a){
-      if(ttl) ttl.textContent='Pages';
+      if(ttl) ttl.textContent='Configure pages';
       if(adds) adds.hidden=true;
       if(list) list.innerHTML='<div class="selpane-empty">Select a flip '
         +'book on the slide to see its pages.</div>';
@@ -65888,11 +66018,13 @@
     }
     if(adds) adds.hidden=false;
     var s=pres.slides[cur],fr=flipFrames(a);
-    if(ttl) ttl.textContent='Pages \u2014 '+fr.length;
+    if(ttl) ttl.textContent='Configure pages';
     /* how it steps is this book's own property, so the chooser follows
        the pane's item rather than showing the last thing you picked */
     var op=$('#fp-opt'); if(op) op.hidden=fr.length<2;
-    var nav=$('#fp-nav'); if(nav) nav.value=a.fside?'side':a.fbtn?'btn':'';
+    var how=a.fside?'side':a.fbtn?'btn':'';
+    $$('#fp-nav [data-nav]').forEach(function(b){
+      b.setAttribute('aria-pressed',b.dataset.nav===how?'true':'false');});
     list.innerHTML='';
     if(!fr.length){
       list.innerHTML='<div class="selpane-empty">No pages yet. Add a '
@@ -66320,13 +66452,6 @@
     });
     door('#fmt-flip-proj',function(idx){picIntoFlip(idx);});
     door('#fmt-flip-pages',function(idx){showFlipPane(true,idx);});
-    door('#fmt-flip-sides',function(idx){
-      var bk=(pres.slides[cur].annots||[])[idx];
-      if(!bk) return;
-      flipNavSet(bk,bk.fside?'':'side');
-      markDirty();renderSlide();showFmt();
-      if(flipPaneItem()===bk) renderFlipPane();
-    });
     /* the page showing, as its own object (unlink this frame) */
     door('#fmt-flip-own',function(idx){
       var bk=(pres.slides[cur].annots||[])[idx];
@@ -66337,11 +66462,12 @@
     });
     var cl=$('#flippane-close');
     if(cl) cl.addEventListener('click',function(){showFlipPane(false);});
-    var nav=$('#fp-nav');
-    if(nav) nav.addEventListener('change',function(){
+    $$('#fp-nav [data-nav]').forEach(function(b){
+      b.addEventListener('click',function(){
       var a=flipPaneItem(); if(!a) return;
-      flipNavSet(a,nav.value);
+      flipNavSet(a,b.dataset.nav);
       markDirty();renderSlide();renderFlipPane();
+    });
     });
     var ac=$('#fp-add-cells');
     if(ac) ac.addEventListener('click',function(){
@@ -80759,10 +80885,9 @@
   function animOutSync(){
     var wrap=$('#anim-outwrap'),say=$('#anim-out-say');
     var s=pres.slides[cur],a=animOutItem();
-    /* Shown only for something that arrives or already leaves, to keep
-       the tab to what applies. The right-click menu and the Animation
-       panel's "when it leaves" offer it for anything at all. */
-    var live=!!a&&(!!a.anim||animOut(a)!=null);
+    /* Shown for anything selected: a thing that is on the slide from the
+       start can still disappear partway through */
+    var live=!!a;
     if(wrap) wrap.hidden=!live;
     if(say) say.hidden=!live;
     var b=$('#anim-out'),cr=$('#anim-out-caret');
@@ -81210,13 +81335,12 @@
     /* A flip book's run of pages, made into clicks of the list where the
        run was: straight after the click the book arrives on, or at the end
        for a book with no entrance (flipPlan's anch and tail) */
-    function splitPages(s,i){
+    function splitTl(s,i){
       var a=s.annots[i],n=a?Math.max(0,flipWalk(s,a).length-1):0;
-      if(!n) return;
       var tl=timelineOf(s),e=entryOf(tl,i),at=e?e.c+1:tl.length,add=[];
       for(var j=0;j<n;j++) add.push([{i:i,k:'page',j:j}]);
       tl.splice.apply(tl,[at,0].concat(add));
-      timelineWrite(s,tl);commit(s);
+      return {tl:tl,at:at,n:n};
     }
     /* where the object first arrives: {c, x} into timelineOf, or null */
     function entryOf(tl,idx){
@@ -81734,12 +81858,6 @@
       renumber(s);commit(s);
       toast('Animation removed \u2014 '+name+' is still on the slide');
     }
-    function movePage(a,k,t){
-      var fr=flipFrames(a);
-      if(k<0||k>=fr.length||t<0||t>=fr.length||k===t) return;
-      fr.splice(t,0,fr.splice(k,1)[0]);
-      commit(pres.slides[cur]);
-    }
     /* ---- The pane is the list of clicks, and nothing else ----
        One numbered row per click, in the order the space bar takes them. A
        build row names what arrives, how, and on how many clicks; Earlier
@@ -81761,7 +81879,10 @@
     function claimName(s,cl){
       var a=s.annots[cl.i];
       /* the page a split flip book turns to */
-      if(cl.k==='page') return 'Page '+(cl.j+2)+', '+itemLabel(s,cl.i);
+      if(cl.k==='page'){
+        var pf=flipFrames(a)[cl.j+1];
+        return pf?frameLabel(pf,cl.j+1):'Page '+(cl.j+2)+', '+itemLabel(s,cl.i);
+      }
       if(cl.k==='p'){
         if(textBy(a)){
           var t=short(textPieces(a)[cl.j]||('Piece '+(cl.j+1)),40);
@@ -81830,7 +81951,7 @@
       }
       var list=document.createElement('div');list.className='anim-seq';
       /* the row being dragged: {kind:'claim', c, x} for anything on a
-         click, {kind:'page', i, k} for a page of a flip book */
+         click, {split, j} for page j+1 of a flip book's run */
       var drag=null;
       function rewrite(next){timelineWrite(s,next);commit(s);}
       /* one line per row: the number, the name, the effect word. Nothing
@@ -81875,7 +81996,7 @@
           r.addEventListener('dragstart',function(e){
             drag=opts.drag;r.classList.add('dragging');
             try{e.dataTransfer.effectAllowed='move';
-              e.dataTransfer.setData('text/plain',opts.drag.kind);}catch(err){}
+              e.dataTransfer.setData('text/plain','step');}catch(err){}
           });
           r.addEventListener('dragend',function(){
             drag=null;r.classList.remove('dragging');clearDrop();});
@@ -81913,22 +82034,41 @@
       }
       /* where a drop on this row lands, or '' when it cannot land here */
       function dropHow(r,target,e){
-        if(!drag||drag===target||drag.kind!==target.kind) return '';
-        if(drag.kind==='page'&&drag.i!==target.i) return '';
+        if(!drag||drag===target) return '';
+        /* a page of a run has no click yet: it goes before or after a
+           click, never onto one, and never within its own run */
+        if(target.split!=null&&(drag.split===target.split)) return '';
         var bb=r.getBoundingClientRect();
         var f=(e.clientY-bb.top)/Math.max(1,bb.height);
-        if(drag.kind==='page') return f<.5?'before':'after';
+        if(drag.split!=null||target.split!=null)
+          return f<.5?'before':'after';
         return f<.3?'before':(f>.7?'after':'with');
       }
       function dropOn(d,t,how){
-        if(d.kind==='page'){
-          var a=s.annots[d.i]; if(!a) return;
-          var to=(how==='after')?t.k+1:t.k; if(d.k<to) to-=1;
-          movePage(a,d.k,to);
+        if(d.split==null&&t.split==null){
+          if(how==='with'&&d.c===t.c) return;
+          rewrite(tlMove(tl,d.c,d.x,t.c,how));
           return;
         }
-        if(how==='with'&&d.c===t.c) return;
-        rewrite(tlMove(tl,d.c,d.x,t.c,how));
+        /* a run's page is split out first, which shifts every click after
+           the run down by its length */
+        var sp=splitTl(s,d.split!=null?d.split:t.split);
+        function at(o){
+          if(o.split!=null) return {c:sp.at+o.j,x:0};
+          return {c:o.c>=sp.at?o.c+sp.n:o.c,x:o.x};
+        }
+        var f=at(d),g=at(t);
+        rewrite(tlMove(sp.tl,f.c,f.x,g.c,how));
+      }
+      /* Earlier and Later on a run's page: the run becomes clicks of the
+         list, then the page steps past the click beside it */
+      function pageActs(i,j){
+        var sp=splitTl(s,i),c=sp.at+j;
+        return [
+          ['↑ Earlier','One step earlier',function(){
+            rewrite(tlMoveClick(sp.tl,c,c-1,'before'));},c<=0],
+          ['↓ Later','One step later',function(){
+            rewrite(tlMoveClick(sp.tl,c,c+1,'after'));},c>=sp.tl.length-1]];
       }
       /* Earlier and Later stacked, the rest beside them: the same shape
          on every row that has them */
@@ -81962,12 +82102,28 @@
       }
       /* ...and one button that says whether it shares the click above */
       function joinAct(c,x){
+        var me=tl[c][x];
+        if(x>0&&me.k==='p') return ['\u2702 Own click',
+          'Give each bullet of this box on this click a click of its own, '
+          +'in order',function(){rewrite(ownClicks(c,me.i));},false];
         if(x>0) return ['\u2702 Own click',
           'Give this a click of its own, straight after',
           function(){rewrite(tlMove(tl,c,x,c,'after'));},false];
         return ['\u21c8 With prev',
           'Put this on the click before, so they happen together',
           function(){rewrite(tlMove(tl,c,x,c-1,'with'));},c<=0];
+      }
+      /* A box's bullets that share click c, each on a click of its own
+         straight after it in bullet order; the first stays on c */
+      function ownClicks(c,i){
+        var out=tl.map(function(k){return k.slice();});
+        var mine=out[c].filter(function(q){return q.k==='p'&&q.i===i;})
+          .sort(function(p,q){return p.j-q.j;});
+        var rest=mine.slice(1);
+        out[c]=out[c].filter(function(q){return rest.indexOf(q)<0;});
+        out.splice.apply(out,[c+1,0].concat(rest.map(function(q){
+          return [q];})));
+        return out;
       }
       /* the stops a flip book, a chart or a paged text box takes after the
          click it arrives on, each on its own numbered row; `base` is what
@@ -81984,21 +82140,10 @@
               var w=walk[d];
               var name=w.j?('Page '+(w.j+1)+' beside figure '+(w.k+1))
                 :frameLabel(fr[w.k],w.k);
-              /* a page moves through its book, never out of it: the pane
-                 is about clicks, not content */
-              var acts=w.j?[]:(function(k){return [
-                ['\u2191 Earlier','Show this page one page sooner',
-                 function(){movePage(a,k,k-1);},k<=0],
-                ['\u2193 Later','Show this page one page later',
-                 function(){movePage(a,k,k+1);},k>=fr.length-1]];})(w.k);
-              /* ...or out of the run: every turn a click of its own in
-                 the list, to move between the other clicks */
-              acts.push(['\u2702 Own clicks','Give each page turn a click of '
-                +'its own in this list, so other animations can go between '
-                +'them',(function(i){return function(){splitPages(s,i);};})(p.i),
-                false]);
-              row(base+d,[[name,p.i]],fx,{sub:true,cur:cur2,acts:acts,
-                drag:w.j?null:{kind:'page',i:p.i,k:w.k}});
+              /* a page moves between the clicks like any other row; its
+                 place in the book is set in Configure pages */
+              row(base+d,[[name,p.i]],fx,{sub:true,cur:cur2,
+                acts:pageActs(p.i,d-1),drag:{split:p.i,j:d-1}});
             }
           } else if(a.k==='chart'){
             /* the series a click reveals, which a hidden one is not and a
