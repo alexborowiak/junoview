@@ -1,7 +1,8 @@
 """How a picture resizes, cropped or not.
 
-A corner keeps its current shape. A side handle changes one axis, unless
-Lock aspect ratio is on. Shift is the momentary opposite.
+A corner keeps its current shape while Lock aspect ratio is on (a picture
+starts with it on, a shape with it off). A side handle changes one axis,
+unless the lock was switched on. Shift is the momentary opposite.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 def test_a_corner_or_the_switch_holds_a_pictures_shape(out):
     rs = out.split("  function startResize(layer,s,idx,ev0,corner){")[1] \
         .split("\n  }\n")[0]
-    assert "var baseRatio=(a.lockar||atCorner)?boxRatio:0;" in rs
+    assert "var baseRatio=(a.lockar||(atCorner&&arHeld(a)))?boxRatio:0;" in rs
     # not a box of words, whose shape is its words'
     assert "var atCorner=!axisX&&!axisY&&!autoTall(a)&&a.k!=='table';" \
         in rs

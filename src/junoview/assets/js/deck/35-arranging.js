@@ -3915,7 +3915,7 @@
   /* is this item's shape held? Either because you said so, or because it
      is one of the two kinds startResize fits to its picture anyway. */
   function sizeArLocked(a){
-    if(!a) return false;
+    if(!a||a.lockar===0) return false;
     if(a.lockar) return true;
     if(a.k==='image'&&!a.crop&&!a.stretch) return true;
     var layer=stage.querySelector('.annot-layer');
@@ -4064,13 +4064,15 @@
     var idxs=selIdxs().filter(function(i){return typeof i==='number';});
     if(!idxs.length){toast('Select an object first');return;}
     var a0=(s.annots||[])[idxs[0]];
-    var on=(v===undefined)?!(a0&&a0.lockar):!!v;
+    var on=(v===undefined)?!arHeld(a0):!!v;
     var layer=stage.querySelector('.annot-layer');
     var lr=layer?layer.getBoundingClientRect():null;
     idxs.forEach(function(i){
       var a=(s.annots||[])[i];
       if(!a||a.k==='arrow') return;
-      if(on) a.lockar=1; else delete a.lockar;
+      if(on) a.lockar=1;
+      else if(AR_HELD_KINDS[a.k]) a.lockar=0;   /* held by default */
+      else delete a.lockar;
       /* a stretched picture locked goes back to its own shape, as wide as
          it is: locked, a picture keeps its shape */
       if(on&&a.k==='image'&&a.stretch){

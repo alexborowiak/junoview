@@ -1184,7 +1184,7 @@
   /* true when the box was changed */
   function flipHug(s,a){
     /* (one resized freely keeps the shape it was given: a.stretch) */
-    if(!a||a.rot||a.lock||a.stretch) return false;
+    if(!a||a.rot||a.stretch||a.lock) return false;
     var ars=[],wait=false;
     flipFrames(a).forEach(function(f){
       var src=f&&(f.src||flipFigPic(f));

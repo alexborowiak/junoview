@@ -792,7 +792,7 @@
        always the closed one; pressed says whether it is on, as on every
        other toggle. */
     var arOn=hasBox&&!(kind==='text'&&!a.fh);
-    show('#fmt-lockar',arOn,arOn&&!!a.lockar);
+    show('#fmt-lockar',arOn,arOn&&arHeld(a));
     /* the angle runs under Lock position and Flip when no second lock stands
        there (deck.css .rbn-geogrid) */
     if(geoG){
@@ -2032,8 +2032,10 @@
     var boxRatio=(oh>0&&lr.height&&lr.width)
       ?((ow*lr.width)/(oh*lr.height)):0;
     var atCorner=!axisX&&!axisY&&!autoTall(a)&&a.k!=='table';
-    var baseRatio=(a.lockar||atCorner)?boxRatio:0;
-    var canFree=!!(a.lockar||atCorner);
+    /* the corners keep the shape only while the lock is on (arHeld);
+       an explicit lock holds the side handles too */
+    var baseRatio=(a.lockar||(atCorner&&arHeld(a)))?boxRatio:0;
+    var canFree=!!baseRatio;
     /* A picture resized freely takes the box's shape from then on
        (a.stretch), as the handle's tooltip says. One still drawn in its own
        shape inside a box of another (the bands either side) starts from
@@ -2198,6 +2200,15 @@
   }
   /* where a picture drawn in its own shape sits in its box (`el`), in
      page percent of the layer rect `lr`; null before it has loaded */
+  /* Whether an object's shape is held: the aspect lock, on or off as the
+     button says. A picture, a notebook figure or a flip book starts held
+     (a.lockar absent) and is let go with lockar:0; anything else starts
+     free. */
+  var AR_HELD_KINDS={image:1,cell:1,flip:1};
+  function arHeld(a){
+    if(!a||a.lockar===0) return false;
+    return !!a.lockar||!!AR_HELD_KINDS[a.k];
+  }
   function picDrawnPct(el,lr){
     var img=el&&el.querySelector('.an-imgel');
     if(!img||!img.naturalWidth||!img.naturalHeight||!lr.width||!lr.height)

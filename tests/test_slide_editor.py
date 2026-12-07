@@ -2893,14 +2893,15 @@ def test_keep_shape_is_a_per_item_flag_with_shift_as_its_opposite(out):
     pair, so it is documented in both.
     """
     # the visible switch is authoritative for pictures too
-    assert "var baseRatio=(a.lockar||atCorner)?boxRatio:0;" in out
-    assert "var canFree=!!(a.lockar||atCorner);" in out
+    assert "var baseRatio=(a.lockar||(atCorner&&arHeld(a)))?boxRatio:0;" in out
+    assert "var canFree=!!baseRatio;" in out
     assert "?((canFree&&ev.shiftKey)?0:baseRatio)" in out
     assert ":(ev.shiftKey?boxRatio:0);" in out
     assert 'id="fmt-lockar"' in out
     # not for a text box that grows with its words, which has no shape to
     # keep
-    assert "show('#fmt-lockar',arOn,arOn&&!!a.lockar);" in out
+    # pressed when the shape is held, a picture's by default (arHeld)
+    assert "show('#fmt-lockar',arOn,arOn&&arHeld(a));" in out
 
 
 def test_size_and_position_are_typeable_in_millimetres(out):
@@ -3478,8 +3479,8 @@ def test_the_build_list_shows_every_stop_not_only_the_builds(out):
     # (the page's own name, nothing more)
     assert "                :frameLabel(fr[w.k],w.k);" in out
     # every row carries the click the space bar counts
-    assert ("              row(base+d,[[name,p.i]],fx,"
-            "{sub:true,cur:cur2,acts:acts,\n") in out   # a page moves
+    assert ("              row(base+d,[[name,p.i]],fx,{sub:true,cur:cur2,\n"
+            "                acts:pageActs(p.i,d-1),") in out   # a page moves
     assert "        var sp=plan.stop[c],no=((sp==null?c:sp)|0)+1;" in out
 
 
