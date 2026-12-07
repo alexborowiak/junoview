@@ -2039,8 +2039,10 @@
        shape inside a box of another (the bands either side) starts from
        the picture as it is seen, so the first move never jumps; a press
        that never moves changes nothing. */
-    var picFree=a.k==='image'&&!a.lockar&&!a.stretch&&!a.crop
-      &&!(a.win&&a.win.w>0);
+    /* (a flip book's pages likewise: its box resized freely stretches
+       every page to it) */
+    var picFree=(a.k==='image'||a.k==='flip')&&!a.lockar&&!a.stretch
+      &&!a.crop&&!(a.win&&a.win.w>0);
     var picSeen=(picFree&&!tdeg)?picDrawnPct(el,lr):null;
     /* whether the last move was free: only then does a picture stretch */
     var wentFree=false;
