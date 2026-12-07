@@ -3003,7 +3003,63 @@
     if(!el.contains(n)) n=el;
     var bx=parseFloat(getComputedStyle(el).fontSize)||16;
     var px=parseFloat(getComputedStyle(n).fontSize)||bx;
-    return sizePt(a.size||2.6)*px/bx;
+    return sizePt(a.size||2.6)*txFitOf(el)*px/bx;
+  }
+  /* Shrink to fit draws a box's words smaller than its size says, as a
+     factor on the box (--an-fit, fitEach). The size boxes show and set
+     the size on screen, so they take it in. */
+  function txFitOf(el){
+    var it=el&&el.closest?el.closest('.an-item'):null;
+    return (it&&parseFloat(it.style.getPropertyValue('--an-fit')))||1;
+  }
+  /* The sizes the words are drawn at, in points as a size box shows them:
+     the highlighted words', or, with none, every word of the box (the one
+     being typed in, or else the selected one). Words given a size of
+     their own and shrink to fit both count. {lo, hi}, or null. */
+  function drawnPts(){
+    var el=activeTextEditable(),a=null,box=el,r=null;
+    if(el){
+      var hi0=el.closest?el.closest('.an-item[data-idx]'):null;
+      a=txOwnA(el)||(hi0&&/^\d+$/.test(hi0.getAttribute('data-idx'))
+        ?(pres.slides[cur].annots||[])[+hi0.getAttribute('data-idx')]
+        :txBoxOf(el));
+      if(wordsHeld()) r=window.getSelection().getRangeAt(0);
+    } else if(typeof selAnnot==='number'){
+      a=annotByIdx(pres.slides[cur],selAnnot);
+      var layer=stage.querySelector('.annot-layer');
+      var it=layer&&layer.querySelector('.an-item[data-idx="'+selAnnot+'"]');
+      box=it&&(it.querySelector('.an-tx')||it);
+    }
+    if(!a||!box) return null;
+    var base=sizePt(a.size||2.6)*txFitOf(box);
+    var bx=parseFloat(getComputedStyle(box).fontSize)||16;
+    var lo=Infinity,hi=0,n;
+    var w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT,null);
+    while((n=w.nextNode())){
+      if(!n.nodeValue.trim()) continue;
+      /* words the highlight holds, not ones it only touches: a line
+         highlighted by a triple click ends at the start of the next */
+      if(r){
+        var nr=document.createRange();nr.selectNodeContents(n);
+        if(r.compareBoundaryPoints(Range.START_TO_END,nr)<=0
+           ||r.compareBoundaryPoints(Range.END_TO_START,nr)>=0) continue;
+      }
+      var px=parseFloat(getComputedStyle(n.parentNode).fontSize)||bx;
+      var pt=ptShow(base*px/bx);
+      if(pt<lo) lo=pt;
+      if(pt>hi) hi=pt;
+    }
+    if(!hi){lo=hi=ptShow(base);}
+    return {lo:lo,hi:hi};
+  }
+  /* A size box showing drawnPts: one size as its number, several as the
+     smallest with a plus, which a number box can only hold as its
+     placeholder */
+  function ptFieldShow(inp,d){
+    if(!inp) return;
+    if(!d){inp.value='';inp.placeholder='';return;}
+    if(d.lo===d.hi){inp.value=String(d.lo);inp.placeholder='';return;}
+    inp.value='';inp.placeholder=d.lo+'+';
   }
   /* The run the browser has just marked, as a span. It marks a span or a
      font of its own, or, where the highlighted words are exactly a run
@@ -3043,7 +3099,7 @@
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     var s=pres.slides[cur],a=txBoxOf(el); if(!a) return false;
-    var boxPt=sizePt(a.size||2.6);
+    var boxPt=sizePt(a.size||2.6)*txFitOf(el);
     pt=sizePt(sizeClamp(ptSize(pt)));
     histSettle();   /* as richSelectionEdit */
     try{document.execCommand('styleWithCSS',false,true);}catch(e){}
@@ -5626,6 +5682,33 @@
     bd.title=cs.map(function(c){return 'Click '+c.n+' \u2014 '+c.say;})
       .join('\n')+'\n(objects on the same click happen together)';
     el.appendChild(bd);
+    partBadges(el,a,steps,plan);
+  }
+  /* A box arriving bullet by bullet: every bullet after the first that
+     has a click of its own wears that click's number, as the box does.
+     The box's own badge is the first bullet's. The badges sit on the box,
+     beside the words at the bullet's height, never inside the words: what
+     is inside them is saved. */
+  function partBadges(el,a,steps,plan){
+    if(!a.anim||typeof textBy!=='function'||!textBy(a)) return;
+    var tx=el.querySelector('.an-tx'); if(!tx) return;
+    var ir=el.getBoundingClientRect();
+    var k=el.offsetHeight?ir.height/el.offsetHeight:0;
+    if(!(k>0)) return;
+    var pst=pieceSteps(steps,a),was=null;
+    pst.forEach(function(st,j){
+      if(st==null) return;
+      var c=plan.stop[st]; c=(c==null?st:c)+1;
+      if(j===0||c===was){was=c;return;}
+      was=c;
+      var p=tx.querySelector('[data-part="'+j+'"]'); if(!p) return;
+      var b=document.createElement('span');
+      b.className='an-buildno an-partno';
+      b.contentEditable='false';b.setAttribute('aria-hidden','true');
+      b.textContent=c;b.title='Click '+c;
+      b.style.top=Math.round((p.getBoundingClientRect().top-ir.top)/k-8)+'px';
+      el.appendChild(b);
+    });
   }
   /* ...and the list it is drawn from, which the Configure tab reads
      too: [{n: the click, mark, say}] in the order they happen */

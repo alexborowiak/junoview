@@ -104,6 +104,9 @@
      choke point every commit goes through. */
   function unsplitParts(el){
     if(!el||!el.querySelectorAll) return;
+    /* the editor's numbers on the pieces (clickBadge) are not words */
+    [].slice.call(el.querySelectorAll('.an-partno')).forEach(function(b){
+      b.parentNode.removeChild(b);});
     var ps=el.querySelectorAll('[data-part]'),i,p;
     for(i=0;i<ps.length;i++){
       p=ps[i];

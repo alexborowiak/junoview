@@ -86,7 +86,7 @@ def test_the_pane_css_is_rows_not_chips():
     # the scheme's ink, not the dark theme's literal
     assert (".anim-name{background:none;border:none;padding:0;"
             "color:var(--chrome-ink);") in css
-    assert (".anim-step.anim-sub .anim-num{background:none;"
-            "border:1px solid var(--amber);") in css
+    # a bullet or a page is a row like any other, not indented under one
+    assert ".anim-step.anim-sub{" not in css
     assert ".anim-chip{" not in css
     assert ".anim-effb{" not in css

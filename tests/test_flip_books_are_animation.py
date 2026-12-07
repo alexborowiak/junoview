@@ -29,8 +29,7 @@ def test_compact_flip_book_controls_follow_info():
     ids = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Insert"))
     assert ids == ["fmt-figures", "fmt-flip-imgs", "fmt-flip-proj"]
     ids = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Flip book"))
-    assert ids == ["fmt-flip-pages", "fmt-flip-own",
-                    "fmt-flip-sides"]
+    assert ids == ["fmt-flip-pages", "fmt-flip-own"]
     fmt = html.index('<span class="et-fmt" id="et-fmt" hidden>')
     assert html.index('<span class="rbn-lab">Info</span>', fmt) < \
         html.index('<span class="rbn-lab">Insert</span>', fmt) < \
@@ -113,5 +112,7 @@ def test_the_animations_list_names_the_effect(out):
     assert "            var fx='Next';" in out
     assert ".edit-tools .rbn-grp.rbn-flipfx{display:none!important;}" in out
     # the effect word is the row's tag, nothing more
-    assert ("              row(base+d,[[name,p.i]],fx,"
-            "{sub:true,cur:cur2,acts:acts,\n") in out
+    # ...and moves between the other clicks with Earlier and Later
+    assert ("              row(base+d,[[name,p.i]],fx,{sub:true,cur:cur2,\n"
+            "                acts:pageActs(p.i,d-1),drag:{split:p.i,j:d-1}});"
+            ) in out

@@ -4185,18 +4185,13 @@
             data-fold-ic="flipbook">
             <span class="rbn-row">
               <button class="fx-tile big-tile rbn-tall" id="fmt-flip-pages" hidden
-                title="Show this book’s pages: see each one, drag
- them into order, name them and add more"
-                ><i data-ic="pages"></i><span>Pages</span></button>
+                title="Configure this book’s pages: see each one, drag
+ them into order, name them, add more and pick how they turn"
+                ><i data-ic="pages"></i><span>Configure pages</span></button>
               <button class="fx-tile big-tile rbn-tall" id="fmt-flip-own" hidden
                 title="Take the page showing out as an ordinary
  object, so its width and height can be dragged independently"
                 ><i data-ic="width"></i><span>Resize page</span></button>
-              <button class="fx-tile big-tile rbn-tall" id="fmt-flip-sides" hidden
-                aria-pressed="false"
-                title="Turn the pages by clicking the picture: its left half
- goes back a page, its right half forward. No buttons are shown"
-                ><i data-ic="swap"></i><span>Click sides</span></button>
             </span>
             <span class="rbn-lab">Flip book</span>
           </span>
@@ -5486,17 +5481,25 @@
             title="Add pictures you already have: the project’s pictures,
  or this presentation’s"><i data-ic="plus"></i> From files</button>
         </div>
-        <!-- How it steps. The arrows walk through the figures; one button
-             per figure is a menu of them, which suits a flip book of nine
-             when the seventh is wanted; clicking the sides shows no
-             buttons at all. Click sides is also a tile on the ribbon. -->
+        <!-- How it steps: one button per page, which suits a book of nine
+             when the seventh is wanted; clicking the picture's sides, with
+             no buttons at all; or the left and right arrows. Here only,
+             not on the ribbon. -->
         <div class="fp-opt" id="fp-opt" hidden>
-          <label class="fp-tielab" for="fp-nav">Turning pages</label>
-          <select class="fp-tiesel" id="fp-nav">
-            <option value="">Arrows &#8212; back and forward</option>
-            <option value="btn">One button per page</option>
-            <option value="side">Click the sides &#8212; no buttons</option>
-          </select>
+          <span class="fp-tielab" id="fp-nav-lab">Turning pages</span>
+          <div class="fp-navs" id="fp-nav" role="group"
+            aria-labelledby="fp-nav-lab">
+            <button class="dbtn" type="button" data-nav="btn"
+              aria-pressed="false" title="One button per page, under the
+ picture"><i data-ic="grid"></i> Buttons</button>
+            <button class="dbtn" type="button" data-nav="side"
+              aria-pressed="false" title="Click the picture: its left half
+ goes back a page, its right half forward. No buttons are shown"
+              ><i data-ic="swap"></i> Click</button>
+            <button class="dbtn" type="button" data-nav=""
+              aria-pressed="false" title="Arrows to go back and forward"
+              ><i data-ic="width"></i> Left and right</button>
+          </div>
         </div>
         <div class="selpane-list" id="flippane-list"></div>
         <div class="fp-tie" id="fp-tie" hidden></div>

@@ -36,7 +36,7 @@
     '#fmt-figures':'flip',
     /* the book's other three buttons, on the row beside the tile */
     '#fmt-flip-imgs':'flip','#fmt-flip-proj':'flip','#fmt-flip-pages':'flip',
-    '#fmt-flip-own':'flip','#fmt-flip-sides':'flip',
+    '#fmt-flip-own':'flip',
     /* the Code tab's Style and Language are there with nothing selected,
        for the next code box */
     /* any code box folds. Typing in the show is the presentation's, on the
@@ -506,8 +506,11 @@
     var szIn=$('#fmt-size');
     /* in real points on this page (sizePt): a fixed multiplier is right for
        a 7.5-inch slide alone, and A0 body text would read 14 pt */
-    if(szIn&&(isText||isTbl)&&document.activeElement!==szIn)
-      szIn.value=ptShow(sizePt(a.size||(isTbl?2.2:2.6)));
+    if(szIn&&(isText||isTbl)&&document.activeElement!==szIn){
+      var dp=isText?drawnPts():null;
+      if(dp) ptFieldShow(szIn,dp);
+      else szIn.value=ptShow(sizePt(a.size||(isTbl?2.2:2.6)));
+    }
     /* The buttons of the windows. Each shows when anything inside it would;
        syncOptDoors below is the safety net that hides one whose contents
        all stood down. The Paragraph window opens for a table too, because a
@@ -965,11 +968,6 @@
     }
     /* the flip book's own-object button names the page showing and which
        way it goes; a book with no pages has none to offer */
-    var fsb=$('#fmt-flip-sides');
-    if(fsb&&kind==='flip'){
-      fsb.classList.toggle('on',!!a.fside);
-      fsb.setAttribute('aria-pressed',a.fside?'true':'false');
-    }
     var fo=$('#fmt-flip-own');
     if(fo&&kind==='flip'){
       var pgAt=a.at||0,pgF=flipFrames(a)[pgAt];

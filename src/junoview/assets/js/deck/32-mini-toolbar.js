@@ -331,18 +331,49 @@
     if(!el||!sel||!sel.rangeCount||sel.isCollapsed) return null;
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
-    if(txOwnA(el)) return {el:el,o:runOffsets(el,r)};
-    var it=el.closest?el.closest('.an-item[data-idx]'):null;
-    return it?{idx:it.getAttribute('data-idx'),o:runOffsets(el,r)}:null;
+    var k=null;
+    if(txOwnA(el)) k={el:el,o:runOffsets(el,r)};
+    else {
+      var it=el.closest?el.closest('.an-item[data-idx]'):null;
+      if(it) k={idx:it.getAttribute('data-idx'),o:runOffsets(el,r)};
+    }
+    if(k) setTimeout(function(){keptMark(k);},0);
+    return k;
   }
-  function fontRunPut(k){
-    if(!k) return false;
+  function keptBox(k){
     var nt=k.el;
     if(!nt){
       var layer=stage.querySelector('.annot-layer');
       nt=layer&&layer.querySelector('.an-item[data-idx="'+k.idx+'"] .an-tx');
     }
-    if(!nt||!nt.isConnected) return false;
+    return nt&&nt.isConnected?nt:null;
+  }
+  /* The kept words stay lit while a size or a typeface is typed or
+     picked: the box lets go of its highlight as the focus leaves it, and
+     words that went dark read as words no longer chosen. A CSS highlight,
+     set after the box has been drawn again for the blur; it goes when the
+     focus goes anywhere but the size boxes and typeface lists. */
+  function keptMark(k){
+    if(!window.CSS||!CSS.highlights||typeof Highlight!=='function') return;
+    var ae=document.activeElement;
+    if(!ae||!ae.matches||!ae.matches(KEPT_FOR)) return;
+    var nt=keptBox(k),r=nt&&runRange(nt,k.o);
+    if(r) CSS.highlights.set('jv-kept',new Highlight(r));
+  }
+  var KEPT_FOR='.mini-szin,.mini-font,#fmt-size,#fmt-font';
+  function keptUnmark(){
+    try{if(window.CSS&&CSS.highlights) CSS.highlights.delete('jv-kept');}
+    catch(e){}
+  }
+  document.addEventListener('focusin',function(e){
+    var t=e.target;
+    if(!t||!t.matches||!t.matches(KEPT_FOR)) keptUnmark();
+  });
+  function fontRunPut(k){
+    if(!k) return false;
+    keptUnmark();
+    var nt=keptBox(k);
+    if(!nt) return false;
     /* (an editor of its own begins again as it takes the focus) */
     if(nt._beginEdit&&!k.el) nt._beginEdit();
     nt.focus();
@@ -375,9 +406,7 @@
   function miniSize(){
     var inp=miniEl&&miniEl.querySelector('.mini-szin');
     if(!inp||document.activeElement===inp) return;
-    var a=annotByIdx(pres.slides[cur],selAnnot);
-    var pt=wordsHeld()?selRunPt():(a?sizePt(a.size||2.6):0);
-    inp.value=pt>0?String(ptShow(pt)):'';
+    ptFieldShow(inp,drawnPts());
   }
   /* the deck's quick colours, rebuilt each time the bar shows: the row
      is the deck's and changes with it */
@@ -515,6 +544,7 @@
     return b;
   }
   function miniHide(){
+    keptUnmark();
     if(miniEl&&!miniEl.hidden) miniEl.hidden=true;
     if(miniBub&&!miniBub.hidden) miniBub.hidden=true;
     miniOpen=false;
@@ -615,6 +645,14 @@
     if(wasHidden) miniSwatches();
     m.hidden=false;
     miniSync();miniSize();
+    /* Open over the same box, which has not moved: the bar stays where it
+       is. Words made bigger or smaller, or another run of the same box
+       highlighted, would otherwise walk it about under the pointer. */
+    var host=miniHost(),hr=host&&host.getBoundingClientRect();
+    if(!wasHidden&&host&&m._host===host&&m._hx===Math.round(hr.left)
+       &&m._hy===Math.round(hr.top)) return;
+    m._host=host;
+    m._hx=hr?Math.round(hr.left):null;m._hy=hr?Math.round(hr.top):null;
     var w=m.offsetWidth,h=m.offsetHeight;
     var top=rr.top-h-10;
     if(top<floor) top=rr.bottom+10;   /* no room above: below */
@@ -626,6 +664,14 @@
     /* never over the ribbon or the tabs above it */
     top=Math.max(Math.max(8,floor),Math.min(top,window.innerHeight-h-8));
     m.style.left=Math.round(left)+'px';m.style.top=Math.round(top)+'px';
+  }
+  /* the box the bar is over: the one being typed in, or the one selected */
+  function miniHost(){
+    var el=activeTextEditable();
+    if(el) return (el.closest&&el.closest('.an-item'))||el;
+    var layer=stage.querySelector('.annot-layer');
+    return typeof selAnnot==='number'&&layer
+      ?layer.querySelector('.an-item[data-idx="'+selAnnot+'"]'):null;
   }
   function miniSoon(){
     if(miniPend) return;

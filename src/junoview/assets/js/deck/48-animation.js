@@ -467,10 +467,9 @@
   function animOutSync(){
     var wrap=$('#anim-outwrap'),say=$('#anim-out-say');
     var s=pres.slides[cur],a=animOutItem();
-    /* Shown only for something that arrives or already leaves, to keep
-       the tab to what applies. The right-click menu and the Animation
-       panel's "when it leaves" offer it for anything at all. */
-    var live=!!a&&(!!a.anim||animOut(a)!=null);
+    /* Shown for anything selected: a thing that is on the slide from the
+       start can still disappear partway through */
+    var live=!!a;
     if(wrap) wrap.hidden=!live;
     if(say) say.hidden=!live;
     var b=$('#anim-out'),cr=$('#anim-out-caret');
@@ -918,13 +917,12 @@
     /* A flip book's run of pages, made into clicks of the list where the
        run was: straight after the click the book arrives on, or at the end
        for a book with no entrance (flipPlan's anch and tail) */
-    function splitPages(s,i){
+    function splitTl(s,i){
       var a=s.annots[i],n=a?Math.max(0,flipWalk(s,a).length-1):0;
-      if(!n) return;
       var tl=timelineOf(s),e=entryOf(tl,i),at=e?e.c+1:tl.length,add=[];
       for(var j=0;j<n;j++) add.push([{i:i,k:'page',j:j}]);
       tl.splice.apply(tl,[at,0].concat(add));
-      timelineWrite(s,tl);commit(s);
+      return {tl:tl,at:at,n:n};
     }
     /* where the object first arrives: {c, x} into timelineOf, or null */
     function entryOf(tl,idx){
@@ -1442,12 +1440,6 @@
       renumber(s);commit(s);
       toast('Animation removed \u2014 '+name+' is still on the slide');
     }
-    function movePage(a,k,t){
-      var fr=flipFrames(a);
-      if(k<0||k>=fr.length||t<0||t>=fr.length||k===t) return;
-      fr.splice(t,0,fr.splice(k,1)[0]);
-      commit(pres.slides[cur]);
-    }
     /* ---- The pane is the list of clicks, and nothing else ----
        One numbered row per click, in the order the space bar takes them. A
        build row names what arrives, how, and on how many clicks; Earlier
@@ -1469,7 +1461,10 @@
     function claimName(s,cl){
       var a=s.annots[cl.i];
       /* the page a split flip book turns to */
-      if(cl.k==='page') return 'Page '+(cl.j+2)+', '+itemLabel(s,cl.i);
+      if(cl.k==='page'){
+        var pf=flipFrames(a)[cl.j+1];
+        return pf?frameLabel(pf,cl.j+1):'Page '+(cl.j+2)+', '+itemLabel(s,cl.i);
+      }
       if(cl.k==='p'){
         if(textBy(a)){
           var t=short(textPieces(a)[cl.j]||('Piece '+(cl.j+1)),40);
@@ -1538,7 +1533,7 @@
       }
       var list=document.createElement('div');list.className='anim-seq';
       /* the row being dragged: {kind:'claim', c, x} for anything on a
-         click, {kind:'page', i, k} for a page of a flip book */
+         click, {split, j} for page j+1 of a flip book's run */
       var drag=null;
       function rewrite(next){timelineWrite(s,next);commit(s);}
       /* one line per row: the number, the name, the effect word. Nothing
@@ -1583,7 +1578,7 @@
           r.addEventListener('dragstart',function(e){
             drag=opts.drag;r.classList.add('dragging');
             try{e.dataTransfer.effectAllowed='move';
-              e.dataTransfer.setData('text/plain',opts.drag.kind);}catch(err){}
+              e.dataTransfer.setData('text/plain','step');}catch(err){}
           });
           r.addEventListener('dragend',function(){
             drag=null;r.classList.remove('dragging');clearDrop();});
@@ -1621,22 +1616,41 @@
       }
       /* where a drop on this row lands, or '' when it cannot land here */
       function dropHow(r,target,e){
-        if(!drag||drag===target||drag.kind!==target.kind) return '';
-        if(drag.kind==='page'&&drag.i!==target.i) return '';
+        if(!drag||drag===target) return '';
+        /* a page of a run has no click yet: it goes before or after a
+           click, never onto one, and never within its own run */
+        if(target.split!=null&&(drag.split===target.split)) return '';
         var bb=r.getBoundingClientRect();
         var f=(e.clientY-bb.top)/Math.max(1,bb.height);
-        if(drag.kind==='page') return f<.5?'before':'after';
+        if(drag.split!=null||target.split!=null)
+          return f<.5?'before':'after';
         return f<.3?'before':(f>.7?'after':'with');
       }
       function dropOn(d,t,how){
-        if(d.kind==='page'){
-          var a=s.annots[d.i]; if(!a) return;
-          var to=(how==='after')?t.k+1:t.k; if(d.k<to) to-=1;
-          movePage(a,d.k,to);
+        if(d.split==null&&t.split==null){
+          if(how==='with'&&d.c===t.c) return;
+          rewrite(tlMove(tl,d.c,d.x,t.c,how));
           return;
         }
-        if(how==='with'&&d.c===t.c) return;
-        rewrite(tlMove(tl,d.c,d.x,t.c,how));
+        /* a run's page is split out first, which shifts every click after
+           the run down by its length */
+        var sp=splitTl(s,d.split!=null?d.split:t.split);
+        function at(o){
+          if(o.split!=null) return {c:sp.at+o.j,x:0};
+          return {c:o.c>=sp.at?o.c+sp.n:o.c,x:o.x};
+        }
+        var f=at(d),g=at(t);
+        rewrite(tlMove(sp.tl,f.c,f.x,g.c,how));
+      }
+      /* Earlier and Later on a run's page: the run becomes clicks of the
+         list, then the page steps past the click beside it */
+      function pageActs(i,j){
+        var sp=splitTl(s,i),c=sp.at+j;
+        return [
+          ['↑ Earlier','One step earlier',function(){
+            rewrite(tlMoveClick(sp.tl,c,c-1,'before'));},c<=0],
+          ['↓ Later','One step later',function(){
+            rewrite(tlMoveClick(sp.tl,c,c+1,'after'));},c>=sp.tl.length-1]];
       }
       /* Earlier and Later stacked, the rest beside them: the same shape
          on every row that has them */
@@ -1670,12 +1684,28 @@
       }
       /* ...and one button that says whether it shares the click above */
       function joinAct(c,x){
+        var me=tl[c][x];
+        if(x>0&&me.k==='p') return ['\u2702 Own click',
+          'Give each bullet of this box on this click a click of its own, '
+          +'in order',function(){rewrite(ownClicks(c,me.i));},false];
         if(x>0) return ['\u2702 Own click',
           'Give this a click of its own, straight after',
           function(){rewrite(tlMove(tl,c,x,c,'after'));},false];
         return ['\u21c8 With prev',
           'Put this on the click before, so they happen together',
           function(){rewrite(tlMove(tl,c,x,c-1,'with'));},c<=0];
+      }
+      /* A box's bullets that share click c, each on a click of its own
+         straight after it in bullet order; the first stays on c */
+      function ownClicks(c,i){
+        var out=tl.map(function(k){return k.slice();});
+        var mine=out[c].filter(function(q){return q.k==='p'&&q.i===i;})
+          .sort(function(p,q){return p.j-q.j;});
+        var rest=mine.slice(1);
+        out[c]=out[c].filter(function(q){return rest.indexOf(q)<0;});
+        out.splice.apply(out,[c+1,0].concat(rest.map(function(q){
+          return [q];})));
+        return out;
       }
       /* the stops a flip book, a chart or a paged text box takes after the
          click it arrives on, each on its own numbered row; `base` is what
@@ -1692,21 +1722,10 @@
               var w=walk[d];
               var name=w.j?('Page '+(w.j+1)+' beside figure '+(w.k+1))
                 :frameLabel(fr[w.k],w.k);
-              /* a page moves through its book, never out of it: the pane
-                 is about clicks, not content */
-              var acts=w.j?[]:(function(k){return [
-                ['\u2191 Earlier','Show this page one page sooner',
-                 function(){movePage(a,k,k-1);},k<=0],
-                ['\u2193 Later','Show this page one page later',
-                 function(){movePage(a,k,k+1);},k>=fr.length-1]];})(w.k);
-              /* ...or out of the run: every turn a click of its own in
-                 the list, to move between the other clicks */
-              acts.push(['\u2702 Own clicks','Give each page turn a click of '
-                +'its own in this list, so other animations can go between '
-                +'them',(function(i){return function(){splitPages(s,i);};})(p.i),
-                false]);
-              row(base+d,[[name,p.i]],fx,{sub:true,cur:cur2,acts:acts,
-                drag:w.j?null:{kind:'page',i:p.i,k:w.k}});
+              /* a page moves between the clicks like any other row; its
+                 place in the book is set in Configure pages */
+              row(base+d,[[name,p.i]],fx,{sub:true,cur:cur2,
+                acts:pageActs(p.i,d-1),drag:{split:p.i,j:d-1}});
             }
           } else if(a.k==='chart'){
             /* the series a click reveals, which a hidden one is not and a

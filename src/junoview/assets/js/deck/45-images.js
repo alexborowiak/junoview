@@ -973,7 +973,7 @@
     var list=$('#flippane-list'),ttl=$('#flippane-t'),adds=$('#fp-adds');
     var a=flipPaneItem();
     if(!a){
-      if(ttl) ttl.textContent='Pages';
+      if(ttl) ttl.textContent='Configure pages';
       if(adds) adds.hidden=true;
       if(list) list.innerHTML='<div class="selpane-empty">Select a flip '
         +'book on the slide to see its pages.</div>';
@@ -983,11 +983,13 @@
     }
     if(adds) adds.hidden=false;
     var s=pres.slides[cur],fr=flipFrames(a);
-    if(ttl) ttl.textContent='Pages \u2014 '+fr.length;
+    if(ttl) ttl.textContent='Configure pages';
     /* how it steps is this book's own property, so the chooser follows
        the pane's item rather than showing the last thing you picked */
     var op=$('#fp-opt'); if(op) op.hidden=fr.length<2;
-    var nav=$('#fp-nav'); if(nav) nav.value=a.fside?'side':a.fbtn?'btn':'';
+    var how=a.fside?'side':a.fbtn?'btn':'';
+    $$('#fp-nav [data-nav]').forEach(function(b){
+      b.setAttribute('aria-pressed',b.dataset.nav===how?'true':'false');});
     list.innerHTML='';
     if(!fr.length){
       list.innerHTML='<div class="selpane-empty">No pages yet. Add a '
@@ -1415,13 +1417,6 @@
     });
     door('#fmt-flip-proj',function(idx){picIntoFlip(idx);});
     door('#fmt-flip-pages',function(idx){showFlipPane(true,idx);});
-    door('#fmt-flip-sides',function(idx){
-      var bk=(pres.slides[cur].annots||[])[idx];
-      if(!bk) return;
-      flipNavSet(bk,bk.fside?'':'side');
-      markDirty();renderSlide();showFmt();
-      if(flipPaneItem()===bk) renderFlipPane();
-    });
     /* the page showing, as its own object (unlink this frame) */
     door('#fmt-flip-own',function(idx){
       var bk=(pres.slides[cur].annots||[])[idx];
@@ -1432,11 +1427,12 @@
     });
     var cl=$('#flippane-close');
     if(cl) cl.addEventListener('click',function(){showFlipPane(false);});
-    var nav=$('#fp-nav');
-    if(nav) nav.addEventListener('change',function(){
+    $$('#fp-nav [data-nav]').forEach(function(b){
+      b.addEventListener('click',function(){
       var a=flipPaneItem(); if(!a) return;
-      flipNavSet(a,nav.value);
+      flipNavSet(a,b.dataset.nav);
       markDirty();renderSlide();renderFlipPane();
+    });
     });
     var ac=$('#fp-add-cells');
     if(ac) ac.addEventListener('click',function(){

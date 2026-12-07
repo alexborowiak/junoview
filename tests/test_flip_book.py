@@ -261,17 +261,17 @@ def test_the_flip_book_costs_the_ribbon_one_hidden_button(out):
 def test_clicking_the_sides_is_the_way_to_step_with_no_buttons(out):
     """Click sides: the picture's halves turn the page and no bar is drawn.
 
-    The option is stored as `fside`, set from the Pages pane or the
-    ribbon's tile, and never alongside `fbtn`."""
+    The option is stored as `fside`, set in Configure pages only (not on
+    the ribbon), and never alongside `fbtn`."""
     assert "if(fr.length>1&&a.fside&&flipForce==null){" in out
     assert "fl.style.cursor=fsCan(d)?(d<0?'w-resize':'e-resize'):'default';" in (
         out)
     assert "if(fsCan(d)) flipStep(i,d);" in out
-    assert '<option value="side">' in out
-    assert "nav.value=a.fside?'side':a.fbtn?'btn':'';" in out
+    # three buttons in Configure pages: Buttons, Click, Left and right
+    assert '<button class="dbtn" type="button" data-nav="side"' in out
+    assert "var how=a.fside?'side':a.fbtn?'btn':'';" in out
     assert "delete a.fbtn;delete a.fside;" in out
-    assert "'#fmt-flip-sides':'flip'" in out
-    assert 'id="fmt-flip-sides" hidden' in out
+    assert "fmt-flip-sides" not in out
 
 
 def test_the_arrows_never_cover_the_figure(out):

@@ -2643,7 +2643,7 @@
           listButtonsSync(el,true);
           var szb=$('#fmt-size'),sa=txBoxOf(el);
           if(szb&&sa&&document.activeElement!==szb)
-            szb.value=ptShow(wordsHeld()?selRunPt():sizePt(sa.size||2.6));
+            ptFieldShow(szb,drawnPts());
           if(selectionAtEditable(el))
             [['fmt-bold','bold'],['fmt-ital','italic'],
              ['fmt-under','underline'],['fmt-strike','strikeThrough']]
