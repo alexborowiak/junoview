@@ -91711,10 +91711,15 @@ window.JunoPptx = (function () {
                 cascNow.push(pe);
               /* a paragraph (or item) whose first words are still to come
                  holds its marker back with them (deck.css, .an-mk-wait); a
-                 dot on its own in front of nothing reads as a fault */
-              var bp=pe.parentNode;
-              if(bp&&bp.firstElementChild===pe&&bp.classList
-                 &&(bp.tagName==='LI'||bp.classList.contains('an-p')))
+                 dot on its own in front of nothing reads as a fault. The
+                 words may sit in a run of their own (a size, a colour), so
+                 the bullet is the nearest one above, and this piece holds
+                 its dot when it is the bullet's first. */
+              var bp=pe.classList.contains('an-blk')?pe
+                :(pe.parentNode&&pe.parentNode.closest
+                  ?pe.parentNode.closest('li,.an-p'):null);
+              if(bp&&bp!==pe&&!el.contains(bp)) bp=null;
+              if(bp&&bp!==pe&&bp.querySelector('[data-part]')===pe)
                 bp.classList.toggle('an-mk-wait',
                   pe.style.visibility==='hidden');
               if(hl&&mode==='view'){
