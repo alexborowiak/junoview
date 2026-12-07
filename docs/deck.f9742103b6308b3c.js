@@ -29606,7 +29606,7 @@
         var fpic=flipFigPic(fdef);
         var fl=document.createElement('div');
         fl.className='an-item an-flip'+(selAnnot===i?' sel':'')
-          +(fr.length?'':' empty');
+          +(fr.length?'':' empty')+(a.stretch?' an-stretch':'');
         var ap6=anchorPos(a,a.w,a.h);
         /* The arrows hang under the box, so the box is the picture's own
            outline and they never cover the figure; a book at the foot of
@@ -29677,8 +29677,9 @@
              this page; the leaf in the book is blank */
           var fown=document.createElement('div');
           fown.className='an-flipempty an-flipown';
-          fown.textContent='This page is its own object on the slide '
-            +'\u2014 select it there to move, resize or fade it';
+          /* blank: nothing is written over the slide */
+          fown.setAttribute('aria-label','This page is its own object on '
+            +'the slide');
           fst.appendChild(fown);
         }
         fl.appendChild(fst);
@@ -29786,9 +29787,9 @@
           var fpb=document.createElement('button');
           fpb.type='button';
           fpb.className='an-flippages'+(ap6.x+(a.w||40)>95?' on-left':'');
-          fpb.innerHTML=bic('pages')+'<span>Pages</span>';
-          fpb.title='Show this flip book’s pages: see each one, drag '
-            +'them into order, name them and add more';
+          fpb.innerHTML=bic('pages')+'<span>Configure pages</span>';
+          fpb.title='Configure this flip book’s pages: see each one, drag '
+            +'them into order, name them, add more and pick how they turn';
           fpb.addEventListener('mousedown',function(ev){ev.stopPropagation();});
           fpb.addEventListener('click',function(ev){
             ev.stopPropagation();ev.preventDefault();showFlipPane(true,i);});
@@ -37495,8 +37496,10 @@
        shape inside a box of another (the bands either side) starts from
        the picture as it is seen, so the first move never jumps; a press
        that never moves changes nothing. */
-    var picFree=a.k==='image'&&!a.lockar&&!a.stretch&&!a.crop
-      &&!(a.win&&a.win.w>0);
+    /* (a flip book's pages likewise: its box resized freely stretches
+       every page to it) */
+    var picFree=(a.k==='image'||a.k==='flip')&&!a.lockar&&!a.stretch
+      &&!a.crop&&!(a.win&&a.win.w>0);
     var picSeen=(picFree&&!tdeg)?picDrawnPct(el,lr):null;
     /* whether the last move was free: only then does a picture stretch */
     var wentFree=false;
@@ -66223,7 +66226,8 @@
   }
   /* true when the box was changed */
   function flipHug(s,a){
-    if(!a||a.rot||a.lock) return false;
+    /* (one resized freely keeps the shape it was given: a.stretch) */
+    if(!a||a.rot||a.lock||a.stretch) return false;
     var ars=[],wait=false;
     flipFrames(a).forEach(function(f){
       var src=f&&(f.src||flipFigPic(f));
