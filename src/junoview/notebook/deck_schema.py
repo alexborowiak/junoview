@@ -851,6 +851,12 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                    "picture, its left half back and its right half "
                    "forward, with no buttons shown. Not written together "
                    "with `fbtn`."),
+    "pgAt": (list, "Flip books only: the click each page turn is on, "
+                   "when the turns were given clicks of their own (the "
+                   "Animation pane's Own clicks): the build orders, in the "
+                   "order the turns happen, so other builds can sit "
+                   "between them. Absent, the pages are a run straight "
+                   "after the book arrives."),
     "tie": (dict, "What moment this object belongs to, when something "
                   "else on the slide steps. `to` names the kind of stop "
                   '-- "series" is the one written today, a chart '

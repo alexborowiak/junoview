@@ -66,6 +66,7 @@
     miniBoot();                 /* formatting beside highlighted words */
     wordStyleRowBoot();         /* Word style on the ribbon */
     ribbonHighlightBoot();      /* highlight beside text colour */
+    holdRepeatBoot();           /* hold A+ or A- to keep sizing */
     listStateBoot();            /* List / Numbered say the caret's paragraph */
     caseClearBoot();            /* Clear formatting and Change case */
     acBoot();                   /* AutoCorrect's switch */

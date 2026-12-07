@@ -582,8 +582,8 @@ def test_the_ribbon_is_tabbed(out):
     )) == 11  # Shape; a selected flip book gains Insert and Flip book
     assert len(re.findall(
         r'class="rbn-grp[^\"]*" data-tab="style"', out
-    )) == 6   # Crop, Corrections and the zooms (no code
-    #           groups); Text style is a group of its own
+    )) == 7   # Crop, Corrections and the zooms (no code
+    #           groups); Text style and Colour are groups of their own
     assert 'class="rbn-grp rbn-fontgrp" data-tab="style"' in out
     assert 'class="rbn-grp rbn-paragrp" data-tab="style"' in out
     assert 'class="rbn-grp rbn-tbl" data-tab="object"' in out

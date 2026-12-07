@@ -71,20 +71,23 @@ def test_the_style_tab_is_font_then_paragraph(out):
     html = assets.deck_html()
     assert 'class="rbn-grp rbn-fontgrp" data-tab="style"' in html
     assert 'class="rbn-grp rbn-paragrp" data-tab="style"' in html
-    assert '<span class="rbn-lab">Colour</span>' not in html
-    font = re.findall(r'\bid="([a-z0-9-]+)"',
-                      _row(html, "Text &amp; colour"))
-    for cid in ("fmt-font", "fmt-sizecell", "tx-run-style",
-                "fmt-txcolwrap", "fmt-txquick"):
+    font = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Font"))
+    for cid in ("fmt-font", "fmt-sizecell", "tx-run-style"):
         assert cid in font, cid
+    # the colours are a group of their own: the words', the highlight's
+    # and the box's, each door over its run
+    colour = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Colour"))
+    assert colour[:2] == ["fmt-txcolwrap", "fmt-txcol-btn"]
+    for cid in ("fmt-txquick", "fmt-highlightwrap", "fmt-hlquick",
+                "fmt-fillcolwrap", "fmt-bgquick"):
+        assert cid in colour and cid not in font, cid
     # the box's named style is a group of its own, and its fill and border
     # (Box style) and Text box are with its shadow
     tstyle = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Text style"))
     for cid in ("fmt-stylewrap-tx", "fmt-stylesave", "fmt-styleallwrap"):
         assert cid in tstyle and cid not in font, cid
     box = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Box &amp; shadow"))
-    for cid in ("fmt-fillcolwrap", "fmt-bgquick", "fmt-boxwrap",
-                "fmt-opcell", "fmt-shdwrap"):
+    for cid in ("fmt-boxwrap", "fmt-opcell", "fmt-shdwrap"):
         assert cid in box and cid not in font, cid
     para = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, "Paragraph"))
     for cid in ("fmt-bullets", "fmt-numbers", "tx-list-levels",

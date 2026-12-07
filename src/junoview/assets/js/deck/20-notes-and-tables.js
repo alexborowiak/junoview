@@ -2978,6 +2978,13 @@
      browser makes for a font size, re-expressed against its own parent so
      nesting never compounds. The box's size is A- and A+ on the ribbon;
      this is the words'. */
+  /* the size the size boxes (the ribbon's and the pop-up's) show and set:
+     the highlighted words', or, with none highlighted, the box's */
+  function wordsHeld(){
+    var el=activeTextEditable(),sel=window.getSelection();
+    return !!(el&&sel&&sel.rangeCount&&!sel.isCollapsed
+      &&selectionInside(el));
+  }
   function selRunPt(){
     var el=activeTextEditable(); if(!el) return 0;
     var s=pres.slides[cur],a=txBoxOf(el); if(!a) return 0;

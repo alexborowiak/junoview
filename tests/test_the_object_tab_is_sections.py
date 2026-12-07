@@ -83,7 +83,7 @@ def test_the_grab_bag_became_focused_sections():
         "fmt-opcell", "fmt-opwrap", "fmt-op", "fmt-opval",
         "fmt-shdwrap", "fmt-shd", "fmt-shd-menu",
         "fmt-blendwrap", "fmt-blend", "fmt-blend-menu"]
-    assert "fmt-fillcolwrap" in appearance and "fmt-boxwrap" in appearance
+    assert "fmt-boxwrap" in appearance   # (Box colour is in Colour)
     # Add a clone and Link are split buttons, then Unlink, then the link
     # graph, the link lines and the snip tool. Match is a split too, and the
     # lines, the scissors and the graph are the rows of Link's caret
@@ -100,7 +100,7 @@ def test_every_format_control_still_has_exactly_one_home():
     html = assets.deck_html()
     seen: dict[str, str] = {}
     for lab in ("Arrange", "Info", "Insert", "Flip book",
-                "Text &amp; colour",
+                "Font", "Colour",
                 "Paragraph", "Line &amp; shape", "Size &amp; position",
                 "Source", "Picture", "Box &amp; shadow",
                 "Text style",

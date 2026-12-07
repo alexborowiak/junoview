@@ -1,5 +1,5 @@
 """Captions number by captions, the type is saved and applied from the row,
-Box style holds the border and the opacity, and Match is a split button that
+Box colour holds the border and the opacity, and Match is a split button that
 never moves what it matches. Driven in Chromium against the real app server.
 
 The caption number counts captions, not the order images were added, and does
@@ -263,8 +263,8 @@ def test_the_type_box_save_and_apply_to_all_captions(pg):
 def test_colour_menus_switch_target_without_repeating_the_palette(pg):
     _click(pg, 3)
     _tab(pg, "style")
-    assert "Text style" in pg.inner_text("#fmt-txcol-btn")
-    assert "Box style" in pg.inner_text("#fmt-fillcol-btn")
+    assert "Text colour" in pg.inner_text("#fmt-txcol-btn")
+    assert "Box colour" in pg.inner_text("#fmt-fillcol-btn")
     assert not _shown(pg, "fmt-opcell")
     pg.click("#fmt-txcol-btn")
     pg.wait_for_timeout(300)
@@ -451,14 +451,22 @@ def test_the_mini_toolbar_has_named_rows_and_a_size(pg):
         "const s=getSelection();s.removeAllRanges();s.addRange(r);})()")
     pg.wait_for_timeout(400)
     assert _shown(pg, "mini-tb")
-    # the letters and size; Typeface; the colours, a row of their own; the
-    # word styles (a logbook adds Paragraph)
+    # the letters and size; Typeface; the three colours stacked, a row
+    # each; the word styles (a logbook adds Paragraph)
     assert pg.evaluate("[...document.querySelectorAll('#mini-tb .mini-row')]"
-                       ".filter(r=>!r.hidden).length") == 4
+                       ".filter(r=>!r.hidden).length") == 6
     assert pg.evaluate("[...document.querySelectorAll('#mini-tb .mini-row')]"
                        ".filter(r=>!r.hidden).flatMap(r=>[...r.querySelectorAll("
                        "'.mini-lab')]).map(l=>l.textContent)") \
-        == ["Typeface", "Text colour", "Highlight", "Word style"]
+        == ["Typeface", "Text colour", "Highlight", "Box colour", "Word style"]
+    # every row ends at the bar's right edge: no ragged gap
+    ends = pg.evaluate("""(()=>{const m=document.getElementById('mini-tb')
+      .getBoundingClientRect();return [...document.querySelectorAll(
+      '#mini-tb .mini-row')].filter(r=>!r.hidden).map(r=>{const k=[
+      ...r.querySelectorAll('button,select,input,.mini-sw')].filter(
+      e=>e.offsetWidth);return Math.round(m.right-Math.max(...k.map(
+      e=>e.getBoundingClientRect().right)));});})()""")
+    assert max(ends) - min(ends) <= 2, ends
     before = float(pg.input_value("#mini-tb .mini-szin"))
     pg.click("#mini-tb .mini-szb:last-of-type")
     pg.wait_for_timeout(400)

@@ -21177,6 +21177,9 @@
       fpWidth(w);
     });
   }
+  /* the doors that bring the tucked-away pane out: it stays out while the
+     pointer is on one of them */
+  var FP_DOORS='#filespane-tab,#sht-contents';
   function repoBoot(){
     /* the side pane, the editor's, wherever the editor is */
     var w=FP_W_DEF;
@@ -21195,14 +21198,17 @@
     var fsSide=$('#filespane-side'),fsAuto=$('#filespane-auto');
     function syncFilePlacement(){
       var right=false,auto=false;
-      try{right=localStorage.getItem('junoview:files-side')==='right';
-        auto=localStorage.getItem('junoview:files-auto')==='1';}catch(e){}
+      /* always tucked away: the pane comes out over the editor on a hover
+         and never pushes the slides aside */
+      auto=true;
+      try{right=localStorage.getItem('junoview:files-side')==='right';}catch(e){}
       document.body.classList.toggle('files-right',right);
       document.body.classList.toggle('files-auto',auto);
       document.body.classList.remove('files-peek');
       var sideWord=fsSide&&fsSide.querySelector('span');
       if(sideWord) sideWord.textContent=right?'Move left':'Move right';
-      if(fsAuto) fsAuto.setAttribute('aria-pressed',String(auto));
+      if(fsAuto){fsAuto.setAttribute('aria-pressed',String(auto));
+        fsAuto.hidden=true;}
       try{window.dispatchEvent(new Event('resize'));}catch(e){}
     }
     if(fsSide) fsSide.addEventListener('click',function(){
@@ -21220,13 +21226,41 @@
       if(!body.classList.contains('files-auto')||!fpShown()
          ||!body.classList.contains('slide-editing')||!pane) return;
       var right=body.classList.contains('files-right');
-      var peek=body.classList.contains('files-peek'),r=pane.getBoundingClientRect();
-      if(!peek&&(right?e.clientX>=innerWidth-4:e.clientX<=4))
-        body.classList.add('files-peek');
-      else if(peek&&!pane.contains(e.target)
-        &&(right?e.clientX<r.left-40:e.clientX>r.right+40))
-        body.classList.remove('files-peek');
+      var peek=body.classList.contains('files-peek');
+      if(!peek&&(right?e.clientX>=innerWidth-4:e.clientX<=4)){
+        fpFoot();body.classList.add('files-peek');return;}
+      /* out of the pane, its doors and a file's menu it tucks away after
+         a moment, which a pointer crossing a gap on its way back cancels */
+      var inside=pane.contains(e.target)
+        ||(e.target.closest&&e.target.closest(FP_DOORS+',#pjt-menu'));
+      if(!peek||inside){clearTimeout(fpTuck);fpTuck=0;return;}
+      if(!fpTuck) fpTuck=setTimeout(function(){
+        fpTuck=0;body.classList.remove('files-peek');},350);
     });
+    var fpTuck=0;
+    /* the keyboard brings it out too (a click's focus, left behind, does
+       not keep it there) */
+    var fpEl=$('#filespane');
+    if(fpEl) fpEl.addEventListener('focusin',function(e){
+      var t=e.target;
+      if(document.body.classList.contains('files-auto')&&t.matches
+         &&t.matches(':focus-visible')){
+        fpFoot();document.body.classList.add('files-peek');}
+    });
+    /* out over the editor it stops at the bar under the slide, whose
+       height follows the tab size, so File control there stays a door */
+    function fpFoot(){
+      var sh=document.getElementById('deck-sheets'),b=0;
+      if(sh&&sh.getClientRects().length)
+        b=Math.max(0,innerHeight-sh.getBoundingClientRect().top);
+      document.body.style.setProperty('--fp-foot',b+'px');
+    }
+    /* File control's own page lists the same files: a click on its button
+       puts the pane away */
+    document.addEventListener('click',function(e){
+      if(e.target.closest&&e.target.closest('#sht-contents'))
+        document.body.classList.remove('files-peek');
+    },true);
     syncFilePlacement();
     /* the edge tab: the pane opened, or, tucked away, brought out (and
        out on a hover, as at the edge itself) */
@@ -21238,14 +21272,18 @@
           try{localStorage.setItem('junoview:project-pane','');}catch(e){}
         fpSet(true);
       }
-      if(body.classList.contains('files-auto')) body.classList.add('files-peek');
+      if(body.classList.contains('files-auto')){
+        fpFoot();body.classList.add('files-peek');}
     }
     if(ftab){
       ftab.addEventListener('click',fpPeek);
-      ftab.addEventListener('mouseenter',function(){
-        if(fpShown()&&document.body.classList.contains('files-auto')) fpPeek();
-      });
+      ftab.addEventListener('mouseenter',fpPeek);
     }
+    /* ...and on a hover of File control in the bar under the slide */
+    document.addEventListener('mouseover',function(e){
+      if(e.target.closest&&e.target.closest('#sht-contents')
+         &&document.body.classList.contains('slide-editing')) fpPeek();
+    });
     var cl=$('#filespane-close');
     if(cl) cl.addEventListener('click',function(){
       if(document.body.classList.contains('proj-on'))

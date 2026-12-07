@@ -95,8 +95,8 @@ def test_a_format_bubble_first_then_the_bar(open_deck):
     assert pg.evaluate("[...document.querySelectorAll('#mini-tb .mini-ind')]"
                        ".every(b=>!b.disabled)")
     # Highlight has the recent colours, as Text colour does
-    assert pg.evaluate("document.querySelectorAll('#mini-tb .mini-hlsw "
-                       ".mini-swb').length") >= 1
+    assert pg.evaluate("document.querySelectorAll('#mini-tb "
+                       ".mini-sw[data-t=highlight] .mini-swb').length") >= 1
     # Pin: the bar at once from now on
     pg.evaluate("document.querySelector('#mini-tb .mini-pin').click()")
     assert pg.evaluate("localStorage.getItem('jv-mini-pin')") == "1"

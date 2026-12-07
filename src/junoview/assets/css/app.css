@@ -4267,17 +4267,21 @@ body{--deck-left:var(--presrail-w);}
   body.files-open.slide-editing{
     --deck-left:calc(var(--presrail-w) + var(--files-w));}
 }
-body.files-right.files-open,body.files-auto.files-open,
+body.files-right.files-open,
 body.files-right.files-open.slide-editing,body.files-auto.files-open.slide-editing{
   --deck-left:var(--presrail-w);}
 body.files-right .filespane{left:auto;right:0;border-right:0;
   border-left:1px solid var(--chrome-line);}
 body.files-right .filespane .rp-grip{left:0;right:auto;}
-body.files-auto .filespane{transform:translateX(-100%);
+/* tucked away only over the slide editor, where its doors are */
+body.files-auto.slide-editing .filespane{transform:translateX(-100%);
   transition:transform .18s ease;z-index:125;}
-body.files-auto.files-right .filespane{transform:translateX(100%);}
-body.files-auto.files-peek .filespane,
-body.files-auto .filespane:focus-within{transform:none;}
+body.files-auto.slide-editing.files-right .filespane{transform:translateX(100%);}
+body.files-auto.slide-editing.files-peek .filespane{transform:none;}
+/* over the slide editor it comes out under the editor's bars, never over
+   File, the tabs or the ribbon */
+body.files-auto.slide-editing .filespane{top:var(--deck-chrome-h,0px);
+  bottom:var(--fp-foot,0px);}
 @media (min-width:900px){
   body.files-right.files-open:not(.files-auto) .deck.editing{
     right:var(--files-w);}
@@ -4411,6 +4415,10 @@ button.jv-q[hidden]{display:none;}
 .pjt-h{display:flex;align-items:center;flex-wrap:wrap;gap:5px;flex:none;
   padding:8px 10px 0;}
 .pjt-h2{padding-top:5px;}
+/* The side pane is for finding and opening: making and adding files is
+   File control's (and a folder's right-click), so those rows are not here */
+.pjt-h:not(.pjt-h2),.pjt-hadd{display:none;}
+.pjt-h2:not(.pjt-hadd){padding-top:8px;}
 .pjt-h .jv-q{margin-left:auto;}
 .pjt-list{position:relative;}
 .pjt-row{position:relative;user-select:none;}

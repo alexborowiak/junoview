@@ -23,7 +23,8 @@ def test_the_presentation_tabs_are_not_there_on_a_logbook():
 
 def test_font_and_paragraph_are_on_home_and_objects_is_insert():
     src = _kinds()
-    assert "['.rbn-fontgrp','home'],['.rbn-paragrp','home']" in src
+    assert ("['.rbn-fontgrp','home'],['.rbn-colourgrp','home'],\n"
+            "    ['.rbn-paragrp','home']") in src
     assert "var KIND_LABELS={logbook:{images:'Insert'}};" in src
     # in the ribbon as it ships only, and put back for a presentation
     assert "if(dflt) (KIND_TABS[k]||[]).forEach(function(m){" in src

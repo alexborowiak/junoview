@@ -22,5 +22,5 @@ def test_it_proxies_the_ribbon(out):
     assert "var real=$(p[0]); if(!real||real.disabled) return;\n" \
         "        real.click();" in out
     assert "(real&&real.getAttribute('aria-pressed')==='true')" in out
-    assert "var el=activeTextEditable(); if(!el) return null;" in out
+    assert "var el=activeTextEditable(); if(!el) return miniBoxAlone();" in out
     assert ".mini-tb{position:fixed;z-index:70;" in out

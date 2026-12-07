@@ -96,13 +96,12 @@ def test_the_cases_run():
 def test_the_column_in_the_font_group(out):
     deck = assets.deck_html()
     font = deck.split('<span class="rbn-grp rbn-fontgrp"')[1].split(
-        '<span class="rbn-lab">Text &amp; colour</span>')[0]
+        '<span class="rbn-lab">Font</span>')[0]
     # Case beside Clear, one cell under the typeface, then B I U and the
-    # size, then the colours
+    # size (the colours are the next group, Colour)
     assert font.index('id="fmt-font"') < font.index('id="fmt-caseclear"') \
         < font.index('id="fmt-casewrap"') < font.index('id="fmt-clear"') \
-        < font.index('id="tx-run-style"') < font.index('id="fmt-sizecell"') \
-        < font.index('id="fmt-txcolwrap"')
+        < font.index('id="tx-run-style"') < font.index('id="fmt-sizecell"')
     assert '<i data-ic="textcase"></i>' in font
     assert '<i data-ic="eraser"></i>' in font
     assert 'id="fmt-case-menu"' in font and 'data-close="1"' in font

@@ -1755,14 +1755,22 @@
           </span>
           <!-- one compact button: four actions about the whole slide in the
                shelf, one tile on the tab -->
+          <!-- The story: the slide at every stop, as a strip of slides,
+               each editable. A tile of its own that never folds, so it is
+               in sight on Animation whatever the window's width. -->
+          <span class="rbn-grp rbn-story rbn-nofold" data-tab="animation"
+            data-fold-ic="story">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="anim-story"
+                aria-pressed="false"
+                title="Each click as a slide of its own. Pick one and edit the
+ slide as it is at that point: what has not arrived or has already left is not
+ there"><i data-ic="story"></i><span>Story</span></button>
+            </span>
+            <span class="rbn-lab">Story</span>
+          </span>
           <span class="rbn-grp rbn-build rbn-compact" data-tab="animation" data-fold-ic="stagger">
             <span class="rbn-row">
-              <!-- the story: the slide at every stop, editable -->
-              <button class="dbtn rbn-sm" id="anim-story"
-                aria-pressed="false"
-                title="One picture per click. Pick one and edit the slide as
- it is at that point: what has not arrived or has already left is not there"
-                ><i data-ic="story"></i> Story</button>
               <button class="dbtn rbn-sm" id="anim-stagger"
                 title="Every object on this slide arrives, one per click,
  top to bottom unless you set an order"
@@ -4272,12 +4280,30 @@
                 <button class="dbtn etm" id="fmt-bigger"
                   title="Bigger text">A+</button>
               </span>
+              <!-- a logbook's, in its Font as Word's is; the panel is
+                   #fmt-tfx's, moved under the button pressed -->
+              <span class="sh-drop" id="lb-tfxwrap" data-kinds="logbook">
+                <button class="dbtn etm" id="lb-tfx" hidden type="button"
+                  aria-haspopup="true" aria-expanded="false"
+                  title="Text effects: character spacing, outline, shadow and
+ glow, for the highlighted words or the word the caret is in"
+                  ><i data-ic="textfx"></i> Effects &#9662;</button>
+              </span>
+            </span>
+            <span class="rbn-lab">Font</span>
+          </span>
+          <!-- Colour: the words', the highlight's and the box's, each a
+               door over the colours used most recently. Grid columns fill
+               downward, so each door stands over its own run. -->
+          <span class="rbn-grp rbn-colourgrp" data-tab="style"
+            data-fold-ic="palette">
+            <span class="rbn-row">
               <span class="sh-drop" id="fmt-txcolwrap">
                 <button class="dbtn etm" id="fmt-txcol-btn" hidden
                   aria-haspopup="true" aria-expanded="false"
                   title="The words' colour, opacity and highlight"
                   ><i data-ic="palette"></i>
-                    Text style &#9662;</button>
+                    Text colour &#9662;</button>
                 <!-- one button. The one #color-pop is mounted in here, so
                      the picker is part of the menu, not a menu inside it.
                      Recently used leads, as the row on the ribbon shows
@@ -4322,17 +4348,48 @@
               </span>
               <span class="rbn-cell rbn-seg qk-cell" id="fmt-hlquick"
                 role="group" aria-label="Recent highlight colours"></span>
-              <!-- a logbook's, in its Font as Word's is; the panel is
-                   #fmt-tfx's, moved under the button pressed -->
-              <span class="sh-drop" id="lb-tfxwrap" data-kinds="logbook">
-                <button class="dbtn etm" id="lb-tfx" hidden type="button"
+              <span class="sh-drop" id="fmt-fillcolwrap">
+                <button class="dbtn etm" id="fmt-fillcol-btn" hidden
                   aria-haspopup="true" aria-expanded="false"
-                  title="Text effects: character spacing, outline, shadow and
- glow, for the highlighted words or the word the caret is in"
-                  ><i data-ic="textfx"></i> Effects &#9662;</button>
+                  title="The box behind the words: its fill, its border
+ and its opacity"><i data-ic="fill"></i>
+                    Box colour &#9662;</button>
+                <div class="sh-menu sw-menu" id="fmt-fillcol-menu" hidden>
+                  <!-- Fill, Border, Opacity -->
+                  <div class="hd-lab sw-sec" id="fmt-fill-head">Fill</div>
+                  <span class="sw-recrow" hidden></span>
+                  <span class="fmt-lab sw-stdlab" id="fmt-bglab" hidden
+                    title="Colours every deck has">Standard colours</span>
+                  <button class="sw swbg trans" data-c="none" hidden
+                    title="No fill (transparent)" aria-label="No fill, transparent"></button>
+                  <button class="sw swbg" data-c="#0e1926" hidden
+                    style="background:#0e1926" title="Dark box" aria-label="Dark box"></button>
+                  <button class="sw swbg" data-c="#ffffff" hidden
+                    style="background:#ffffff" title="White box" aria-label="White box"></button>
+                  <button class="sw swbg" data-c="#e5484d" hidden
+                    style="background:#e5484d" title="Red box" aria-label="Red box"></button>
+                  <button class="sw swbg" data-c="#ff6b57" hidden
+                    style="background:#ff6b57" title="Coral box" aria-label="Coral box"></button>
+                  <button class="sw swbg" data-c="#f0a848" hidden
+                    style="background:#f0a848" title="Amber box" aria-label="Amber box"></button>
+                  <button class="sw swbg" data-c="#39a9c0" hidden
+                    style="background:#39a9c0" title="Cyan box" aria-label="Cyan box"></button>
+                  <button class="sw swbg" data-c="#46a892" hidden
+                    style="background:#46a892" title="Green box" aria-label="Green box"></button>
+                  <button class="sw swbg" data-c="#16202b" hidden
+                    style="background:#16202b" title="Ink box" aria-label="Ink box"></button>
+                </div>
+              </span>
+              <!-- The colours last used, padded out with the deck's own so
+                   the row is never empty. It is the same list as "Recently
+                   used" in the full colour menu. -->
+              <span class="rbn-cell rbn-seg qk-cell" id="fmt-bgquick" hidden
+                role="group" aria-label="Fill colour"
+                title="The colours you used most recently, behind the
+ words. The door to the left of them holds every other colour">
               </span>
             </span>
-            <span class="rbn-lab">Text &amp; colour</span>
+            <span class="rbn-lab">Colour</span>
           </span>
           <!-- Word style, on the row, beside the Font group, which a
                logbook moves to Home (57g KIND_TABS) -->
@@ -4566,9 +4623,10 @@
               <span class="sh-drop" id="fmt-bendwrap">
                 <button class="dbtn rbn-sm" id="fmt-bend"
                   aria-haspopup="true" aria-expanded="false"
-                  title="Route: straight, curved, or elbowed round a corner"
+                  title="Curve the line one way or the other, or bend it round
+ a corner (elbow), or keep it straight"
                   ><span class="ln-ic"><i data-ic="route"></i></span>
-                  Route &#9662;</button>
+                  Curve &#9662;</button>
                 <div class="sh-menu ln-menu" id="fmt-bend-menu" hidden></div>
               </span>
               <!-- a line moves when dragged; this shows its bends -->
@@ -4884,46 +4942,6 @@
             <span class="rbn-row">
               <!-- the box's look in one group: fill and border, Text box
                    options, shadow and opacity -->
-              <span class="sh-drop" id="fmt-fillcolwrap">
-                <button class="dbtn etm" id="fmt-fillcol-btn" hidden
-                  aria-haspopup="true" aria-expanded="false"
-                  title="The box behind the words: its fill, its border
- and its opacity"><i data-ic="fill"></i>
-                    Box style &#9662;</button>
-                <div class="sh-menu sw-menu" id="fmt-fillcol-menu" hidden>
-                  <!-- Fill, Border, Opacity -->
-                  <div class="hd-lab sw-sec" id="fmt-fill-head">Fill</div>
-                  <span class="sw-recrow" hidden></span>
-                  <span class="fmt-lab sw-stdlab" id="fmt-bglab" hidden
-                    title="Colours every deck has">Standard colours</span>
-                  <button class="sw swbg trans" data-c="none" hidden
-                    title="No fill (transparent)" aria-label="No fill, transparent"></button>
-                  <button class="sw swbg" data-c="#0e1926" hidden
-                    style="background:#0e1926" title="Dark box" aria-label="Dark box"></button>
-                  <button class="sw swbg" data-c="#ffffff" hidden
-                    style="background:#ffffff" title="White box" aria-label="White box"></button>
-                  <button class="sw swbg" data-c="#e5484d" hidden
-                    style="background:#e5484d" title="Red box" aria-label="Red box"></button>
-                  <button class="sw swbg" data-c="#ff6b57" hidden
-                    style="background:#ff6b57" title="Coral box" aria-label="Coral box"></button>
-                  <button class="sw swbg" data-c="#f0a848" hidden
-                    style="background:#f0a848" title="Amber box" aria-label="Amber box"></button>
-                  <button class="sw swbg" data-c="#39a9c0" hidden
-                    style="background:#39a9c0" title="Cyan box" aria-label="Cyan box"></button>
-                  <button class="sw swbg" data-c="#46a892" hidden
-                    style="background:#46a892" title="Green box" aria-label="Green box"></button>
-                  <button class="sw swbg" data-c="#16202b" hidden
-                    style="background:#16202b" title="Ink box" aria-label="Ink box"></button>
-                </div>
-              </span>
-              <!-- The colours last used, padded out with the deck's own so
-                   the row is never empty. It is the same list as "Recently
-                   used" in the full colour menu. -->
-              <span class="rbn-cell rbn-seg qk-cell" id="fmt-bgquick" hidden
-                role="group" aria-label="Fill colour"
-                title="The colours you used most recently, behind the
- words. The door to the left of them holds every other colour">
-              </span>
               <!-- The box's own settings (PowerPoint's Format Shape > Text
                    Box): where the text sits, AutoFit and columns. The rows
                    are filled by buildParaPanel, as in Paragraph. -->
@@ -5624,6 +5642,11 @@
           aria-pressed="false"
           title="Speaker notes for this slide. View &rsaquo; Side tabs hides these tabs"
           ><i data-ic="style"></i> Speaker notes</button>
+        <button class="pane-tab" type="button" data-pane="animpane"
+          aria-pressed="false"
+          title="Animation: every click on this slide, and what the selected
+ object does. View &rsaquo; Side tabs hides these tabs"
+          ><i data-ic="pulse"></i> Animation</button>
         <button class="pane-tab" type="button" data-pane="linkpane"
           aria-pressed="false"
           title="Linked copies. View &rsaquo; Side tabs hides these tabs"
@@ -5837,10 +5860,12 @@
       <!-- The animation panel: everything about the selected object's
            animation, the slide's movement presets, and Quick animate while
            it is armed, above the list of clicks. -->
-      <aside class="selpane animpane" id="animpane" hidden>
+      <aside class="selpane side-pane animpane" id="animpane" hidden>
         <div class="selpane-h"><span>Animation</span>
+          <span class="pane-head-actions">
           <button class="dbtn dc-icon" id="animpane-close" aria-label="Close"
-            title="Close"><i data-ic="exit"></i></button></div>
+            title="Minimize to its side tab"><i data-ic="exit"></i></button>
+          </span></div>
         <!-- Two tabs. Configure is what the selected object does. Order is
              the list of clicks, and Quick animate belongs with it because
              clicking objects sets the order. Order is first and the tab

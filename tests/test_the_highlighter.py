@@ -36,8 +36,8 @@ def test_the_highlighter_and_its_doors(out):
     assert "return [['text','Text'],['highlight','Highlight']];" in out
     assert "applyColourTarget(mode,rc.dataset.c);" in out
     # The selection toolbar opens the full highlight colour picker.
-    assert "cpDoorFromBar(hl,'highlight')" in out
-    assert "miniLab(hw,'Highlight');" in out
+    assert "var menu=cpDoorFromBar(door,target);" in out
+    assert "colourRow('Highlight','highlight','mini-highlight'," in out
 
 
 @pytest.mark.skipif(js_engine() is None, reason="no JS engine")

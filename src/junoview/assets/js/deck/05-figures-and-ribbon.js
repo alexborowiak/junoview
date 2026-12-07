@@ -4824,7 +4824,8 @@
         b.title=left?'Move this pane to the right':'Move this pane to the left';
       }
     }
-    ['selpane','notespane','linkpane','citepane','jnpane'].forEach(function(id){
+    ['selpane','notespane','animpane','linkpane','citepane','jnpane']
+      .forEach(function(id){
       var p=$('#'+id),head=p&&p.querySelector('.pane-head-actions');
       if(!head) return;
       var b=document.createElement('button');

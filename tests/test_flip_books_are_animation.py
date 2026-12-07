@@ -108,8 +108,10 @@ def test_the_turn_is_a_moment_not_a_diff(out):
 
 
 def test_the_animations_list_names_the_effect(out):
-    # on each page's own row, with the click it turns on
-    assert "            var fx=flipFxWord(a.fanim)||'Cut';" in out
+    # on each page's own row, with the click it turns on: a page turn is
+    # simply the next page, and the ribbon offers no effects for it
+    assert "            var fx='Next';" in out
+    assert ".edit-tools .rbn-grp.rbn-flipfx{display:none!important;}" in out
     # the effect word is the row's tag, nothing more
     assert ("              row(base+d,[[name,p.i]],fx,"
             "{sub:true,cur:cur2,acts:acts,\n") in out

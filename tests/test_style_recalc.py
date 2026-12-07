@@ -203,7 +203,8 @@ def test_the_child_combinators_match_the_markup():
     page_html = assets.load("html/page.html")
     # #animpane sits directly in the stage wrapper (6-space indent level)
     wrap = deck_html.index('<div class="deck-stagewrap" id="deck-stagewrap">')
-    pane = deck_html.index('<aside class="selpane animpane" id="animpane"')
+    pane = deck_html.index('<aside class="selpane side-pane animpane" '
+                           'id="animpane"')
     assert deck_html[wrap:pane].count("<div") - deck_html[wrap:pane].count(
         "</div>") == 1, "animpane must be a child of .deck-stagewrap"
     # #pres-name is a child of .dc-name

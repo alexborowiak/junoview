@@ -47,8 +47,8 @@ def test_main_object_history_and_the_colour_doors(out):
     assert "<span>Object history</span></button>" in out
     # style, not colour: the buttons hold opacity, a highlight and a border
     # as well as colours
-    assert "((isText||kind==='cell')?'Text style ▾'" in out
-    assert "((kind==='rect')?'Fill colour ▾':'Box style ▾')" in out
+    assert "((isText||kind==='cell')?'Text colour ▾'" in out
+    assert "((kind==='rect')?'Fill colour ▾':'Box colour ▾')" in out
 
 
 def test_the_part_pills_are_words_and_icons(out):

@@ -33,6 +33,9 @@ def _run(code, *lift):
         pytest.skip("no JS engine")
     cmd, env = eng
     script = ("var printAll=0,mode='edit',AN_NS='x';"
+              # no flip book in these slides is split into its own clicks
+              "function flipTurnClaims(){return [];}"
+              "function flipSplit(){return false;}"
               + "".join(lift_fn(JS, n) + "\n" for n in ("animAfterSec", *lift))
               + PART + code)
     with tempfile.TemporaryDirectory() as d:

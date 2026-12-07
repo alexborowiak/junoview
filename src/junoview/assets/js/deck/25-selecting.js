@@ -216,6 +216,7 @@
     if(provOpen) renderProvPane();
   }
   function showFmt(){
+    if(typeof miniSoon==='function') miniSoon();
     var bar=$('#et-fmt'); if(!bar) return;
     var et=$('#edit-tools');
     var s=pres.slides[cur];
@@ -666,15 +667,11 @@
     var isIcon=kind==='rect'&&typeof lineIcon==='function'
       &&!!lineIcon(a.shape);
     if(tcb) tcb.innerHTML=bic('palette')+' '
-      /* Style, not colour: the button holds the words' opacity and their
-         highlight too */
-      +((isText||kind==='cell')?'Text style ▾'
+      /* in the Colour group, beside Highlight and Box colour */
+      +((isText||kind==='cell')?'Text colour ▾'
       :isIcon?'Icon colour ▾'
       :kind==='rect'?'Border colour ▾'
       :(kind==='arrow'||kind==='draw')?'Line colour ▾':'Colour ▾');
-    /* asked of the ribbon, not of the page */
-    var fgl=$('.rbn-fontgrp>.rbn-lab',$('#edit-tools')||deckEl);
-    if(fgl) fgl.textContent=(isText||isTbl||noteCell)?'Font':'Colour';
     if(tcb) tcb.title=(isText||kind==='cell')
       ?'Every colour for the words \u2014 and this '
         +(isLogbook()?'logbook':'deck')+'\u2019s own colours, which '
@@ -723,7 +720,7 @@
        one in Line & shape picks none/solid/gradient. Say which is which. */
     var fcb=$('#fmt-fillcol-btn');
     if(fcb) fcb.innerHTML=bic('fill')+' '
-      +((kind==='rect')?'Fill colour ▾':'Box style ▾');
+      +((kind==='rect')?'Fill colour ▾':'Box colour ▾');
     /* the wrapper around each colour dropdown shows exactly when its button
        does. Read from the button rather than restated, so the rule for when
        Colour appears stays in one place. It must come after the two show()

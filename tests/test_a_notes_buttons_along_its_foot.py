@@ -111,8 +111,10 @@ def test_the_foot_and_where_the_ribbon_stands():
     assert ".deck.editing:has(>#jn-modal)>.edit-tools{z-index:220;}" in css
     # Text style and Highlight are a note's words' too
     assert "'#fmt-txcolwrap'," in lift_var(deck, "JN_TX_CTL")
-    assert (".deck:is(.kind-logbook,.kind-notes) .rbn-fontgrp>.rbn-row>"
-            "#fmt-highlightwrap:not([hidden]),") in css
+    # ...in Colour, which a note's Home has beside Font
+    assert (".deck:is(.kind-logbook,.kind-notes) #edit-tools "
+            ".rbn-colourgrp{order:1;}") in css
+    assert "#fmt-highlightwrap,#fmt-hlquick{display:none;}" not in css
     assert ".deck.kind-notes .mini-tb{display:none!important;}" not in css
     # the deck's Link is not a note's words'
     assert "if(lk) lk.hidden=miniOwn;" in lift_fn(deck, "miniSync")

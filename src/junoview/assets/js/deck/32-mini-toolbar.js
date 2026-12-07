@@ -16,9 +16,9 @@
      3. Text colour is a button. It opens the ribbon's colour menu beside
         this bar, and a swatch under the pointer previews on the words, as
         the ribbon's do.
-     4. Two rows, each run named. The letters and the size are on the first
-        row, Text colour and Highlight on the second, each with its name in
-        front.
+     4. Each row is named and fills the bar's width. The letters and the
+        size are on the first row; Text colour, Highlight and Box colour
+        are stacked, each with its name in front.
      5. It appears for a highlighted run in words being typed in -- a text
         box's, a logbook's, a note's -- and for nothing else: not a caret
         alone, a table cell or the speaker notes, and not a text box that
@@ -60,7 +60,7 @@
          &&e.target.classList.contains('mini-szin')){
         e.stopPropagation();return;}
       e.preventDefault();e.stopPropagation();});
-    var r1=document.createElement('div');r1.className='mini-row';
+    var r1=document.createElement('div');r1.className='mini-row mini-top';
     var r2=document.createElement('div');r2.className='mini-row';
     m.appendChild(r1);m.appendChild(r2);
     function btn(p,host){
@@ -94,6 +94,7 @@
     /* as the ribbon has them: the size, then A- and A+ side by side */
     sz.appendChild(inp);sz.appendChild(un);
     sz.appendChild(dn);sz.appendChild(up);
+    holdRepeat(dn);holdRepeat(up);   /* held, they keep sizing */
     r1.appendChild(sz);
     /* The typed size. Typing takes the focus from the box, and a box that
        loses it is closed and drawn again, so the run is kept as character
@@ -128,7 +129,7 @@
       p[0].addEventListener('click',function(e){
         e.stopPropagation();
         /* the whole box: the ribbon's A- and A+ */
-        if(!activeTextEditable()){
+        if(!wordsHeld()){
           var rb=$(p[1]>0?'#fmt-bigger':'#fmt-smaller');
           if(rb) rb.click();
           miniSize();
@@ -180,48 +181,43 @@
           e.stopPropagation();listIndent(x[1]);});
         r2.appendChild(b);
       });
-    /* the colours get a row of their own: each named, its recent colours,
-       then More for every other */
-    var rc=document.createElement('div');rc.className='mini-row mini-cols';
-    m.insertBefore(rc,r2.nextSibling);
-    var cw=document.createElement('span');cw.className='mini-grp';
-    miniLab(cw,'Text colour');
-    var sw=document.createElement('span');
-    sw.className='mini-sw';cw.appendChild(sw);
-    var door=document.createElement('button');
-    door.type='button';door.className='dbtn mini-door';door.id='mini-txcol';
-    door.textContent='More \u25be';
-    door.title='All the text colours, the colour picker and the eye dropper';
-    door.setAttribute('aria-haspopup','true');
-    door.setAttribute('aria-expanded','false');
-    door.addEventListener('click',function(e){
-      e.stopPropagation();
-      var rr=miniRange(),box=(rr&&rr!=='keep')
-        ?rr.getBoundingClientRect():null;
-      var menu=cpDoorFromBar(door,'text');
-      if(menu) miniBeside(menu,box);
-    });
-    cw.appendChild(door);
-    rc.appendChild(cw);
-    /* the markers, where the highlighted words are */
-    var hw=document.createElement('span');hw.className='mini-grp';
-    miniLab(hw,'Highlight');
-    var hsw=document.createElement('span');
-    hsw.className='mini-sw mini-hlsw';hw.appendChild(hsw);
-    var hl=document.createElement('button');
-    hl.type='button';hl.className='dbtn mini-door';hl.id='mini-highlight';
-    hl.textContent='More \u25be';
-    hl.title='Highlight colours and opacity';
-    hl.setAttribute('aria-haspopup','true');
-    hl.addEventListener('click',function(e){
-      e.stopPropagation();
-      var rr=miniRange(),box=(rr&&rr!=='keep')
-        ?rr.getBoundingClientRect():null;
-      var menu=cpDoorFromBar(hl,'highlight');
-      if(menu) miniBeside(menu,box);
-    });
-    hw.appendChild(hl);
-    rc.appendChild(hw);
+    /* The colours, one row each and stacked: Text colour, Highlight and
+       Box colour. Each is its name, the colours used most recently (filled
+       by miniSwatches) and More for every other, so the three runs line up
+       under one another. */
+    var after=r2;
+    function colourRow(lab,target,id,title){
+      var row=document.createElement('div');
+      row.className='mini-row mini-cols';
+      m.insertBefore(row,after.nextSibling);after=row;
+      var g=document.createElement('span');g.className='mini-grp';
+      miniLab(g,lab);
+      var sw=document.createElement('span');
+      sw.className='mini-sw';sw.dataset.t=target;g.appendChild(sw);
+      var door=document.createElement('button');
+      door.type='button';door.className='dbtn mini-door';door.id=id;
+      door.textContent='More ▾';door.title=title;
+      door.setAttribute('aria-haspopup','true');
+      door.setAttribute('aria-expanded','false');
+      door.addEventListener('click',function(e){
+        e.stopPropagation();
+        var rr=miniRange(),box=(rr&&rr!=='keep')
+          ?rr.getBoundingClientRect():null;
+        var menu=cpDoorFromBar(door,target);
+        if(menu) miniBeside(menu,box);
+      });
+      g.appendChild(door);row.appendChild(g);
+      return row;
+    }
+    colourRow('Text colour','text','mini-txcol',
+      'All the text colours, the colour picker and the eye dropper');
+    colourRow('Highlight','highlight','mini-highlight',
+      'Highlight colours and opacity');
+    /* the box behind the words: a text box's own, not a logbook's or a
+       note's, which have no box (miniSync) */
+    colourRow('Box colour','fill','mini-boxcol',
+      'All the colours for the box behind the words').classList
+      .add('mini-boxrow');
     /* the third row, the deck's word styles: a name the words wear, so
        changing the style changes every word wearing it */
     var r3=document.createElement('div');r3.className='mini-row';
@@ -380,43 +376,37 @@
     var inp=miniEl&&miniEl.querySelector('.mini-szin');
     if(!inp||document.activeElement===inp) return;
     var a=annotByIdx(pres.slides[cur],selAnnot);
-    var pt=activeTextEditable()?selRunPt():(a?sizePt(a.size||2.6):0);
+    var pt=wordsHeld()?selRunPt():(a?sizePt(a.size||2.6):0);
     inp.value=pt>0?String(ptShow(pt)):'';
   }
   /* the deck's quick colours, rebuilt each time the bar shows: the row
      is the deck's and changes with it */
   function miniSwatches(){
-    var hh=miniEl&&miniEl.querySelector('.mini-hlsw');
-    if(hh){
-      hh.innerHTML='';
-      (typeof quickRow==='function'?quickRow():[]).forEach(function(ref){
+    if(!miniEl) return;
+    var row=typeof quickRow==='function'?quickRow():[];
+    $$('.mini-sw',miniEl).forEach(function(host){
+      var t=host.dataset.t;
+      host.innerHTML='';
+      row.forEach(function(ref){
         var b=document.createElement('button');
         b.type='button';b.className='qk-sw mini-swb';
         b.style.background=tokVal(ref);
-        b.title=colorLabel(ref)+', behind the words';
+        b.title=colorLabel(ref)+(t==='text'?', on the words'
+          :t==='highlight'?', behind the words':', the box behind them');
         b.setAttribute('aria-label',b.title);
         b.addEventListener('click',function(e){
           e.stopPropagation();pvEnd(false);
-          applyHighlightColor(tokVal(ref));miniSync();});
-        b.addEventListener('mouseenter',function(){pvMark(tokVal(ref));});
+          if(t==='text') applyTextColor(ref);
+          else if(t==='highlight') applyHighlightColor(tokVal(ref));
+          else applyFillColor(ref);
+          miniSync();});
+        b.addEventListener('mouseenter',function(){
+          if(t==='highlight') pvMark(tokVal(ref));
+          else if(t==='text') pvColour('text',ref);
+          else pvColour('fill',ref);});
         b.addEventListener('mouseleave',function(){pvEnd(false);cpPreview();});
-        hh.appendChild(b);
+        host.appendChild(b);
       });
-    }
-    var host=miniEl&&miniEl.querySelector('.mini-sw:not(.mini-hlsw)');
-    if(!host) return;
-    host.innerHTML='';
-    (typeof quickRow==='function'?quickRow():[]).forEach(function(ref){
-      var b=document.createElement('button');
-      b.type='button';b.className='qk-sw mini-swb';
-      b.style.background=tokVal(ref);
-      b.title=colorLabel(ref)+', on the words';
-      b.setAttribute('aria-label',b.title);
-      b.addEventListener('click',function(e){
-        e.stopPropagation();pvEnd(false);applyTextColor(ref);miniSync();});
-      b.addEventListener('mouseenter',function(){pvColour('text',ref);});
-      b.addEventListener('mouseleave',function(){pvEnd(false);cpPreview();});
-      host.appendChild(b);
     });
   }
   function miniSync(){
@@ -427,6 +417,8 @@
        to a page or to a slide while presenting, is not theirs */
     var lk=miniEl.querySelector('.mini-link');
     if(lk) lk.hidden=miniOwn;
+    var bx=miniEl.querySelector('.mini-boxrow');
+    if(bx) bx.hidden=miniOwn||isLogbook();
     $$('.mini-btn',miniEl).forEach(function(b){
       var real=$(b.dataset.for);
       b.disabled=!real||real.disabled;
@@ -485,8 +477,11 @@
       b.setAttribute('aria-pressed',String(st!==null&&b.dataset.st===st));});
   }
   /* ---- A bubble first ----
-     Highlighted words bring up a small Format bubble at their end; the bar
-     opens from it and stays open while the words stay highlighted. Pin on
+     Highlighted words bring up a small Format bubble at their end, and a
+     text box selected or with a caret in it brings it up at the box's
+     corner; the bar opens
+     from it and stays open while the words stay highlighted or the caret
+     stays in the box. Pin on
      the bar has it open at once instead, kept in this browser. */
   var MINI_PIN_KEY='jv-mini-pin',miniOpen=false,miniBub=null;
   function miniPinned(){
@@ -506,8 +501,8 @@
     b.type='button';b.className='dbtn mini-bubble';b.id='mini-bubble';
     b.hidden=true;
     b.innerHTML=bic('styles')+' Format';
-    b.title='Format the highlighted words: bold, size, colour, styles';
-    b.setAttribute('aria-label','Format the highlighted words');
+    b.title='Format the words: bold, size, colour, styles';
+    b.setAttribute('aria-label','Format the words');
     /* the press keeps the words highlighted */
     b.addEventListener('mousedown',function(e){
       e.preventDefault();e.stopPropagation();});
@@ -532,13 +527,39 @@
     /* and while the colour menu is open: its Hex box takes the focus,
        which closes the box the bar sits over */
     if(miniEl&&!miniEl.hidden&&cpEl&&!cpEl.hidden) return 'keep';
-    var el=activeTextEditable(); if(!el) return null;
+    var el=activeTextEditable(); if(!el) return miniBoxAlone();
     var sel=window.getSelection();
-    if(!sel||!sel.rangeCount||sel.isCollapsed) return null;
+    if(!sel||!sel.rangeCount) return null;
+    /* a caret with nothing highlighted: the bar is the whole box's, and
+       goes by the box's edges rather than the words' */
+    if(sel.isCollapsed){
+      /* (an editor of its own -- a note, a logbook's page -- has its own
+         buttons, and the bar is there only for highlighted words) */
+      if(!el.contains(sel.anchorNode)||txOwnA(el)) return null;
+      var box=el.closest('.an-item')||el;
+      return {getBoundingClientRect:function(){
+          return box.getBoundingClientRect();},
+        getClientRects:function(){return [box.getBoundingClientRect()];},
+        endContainer:sel.focusNode,endOffset:sel.focusOffset};
+    }
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
     if(!String(r.toString()).trim()) return null;
     return r;
+  }
+  /* one text box selected, not being typed in: the bar is the box's, and
+     its buttons are the ribbon's, which act on the whole box */
+  function miniBoxAlone(){
+    var s=pres.slides[cur];
+    if(typeof selAnnot!=='number'||(selSet&&selSet.length>1)) return null;
+    var a=s&&annotByIdx(s,selAnnot);
+    if(!a||a.k!=='text'||a.md||(a.flow&&isLogbook())) return null;
+    var layer=stage.querySelector('.annot-layer');
+    var it=layer&&layer.querySelector('.an-item[data-idx="'+selAnnot+'"]');
+    if(!it) return null;
+    var r=it.getBoundingClientRect();
+    return {getBoundingClientRect:function(){return r;},
+      getClientRects:function(){return [r];},endContainer:null,endOffset:0};
   }
   function miniPlace(){
     miniPend=false;

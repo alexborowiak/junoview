@@ -24,7 +24,7 @@ def test_the_typeface_the_size_and_the_spacing_are_on_the_row(out):
     one segmented cell: the number, its unit and the two steppers are one
     decision, so they can never land in different columns."""
     html = assets.deck_html()
-    row = _row(html, "Text &amp; colour")
+    row = _row(html, "Font")
     for cid in ("fmt-font", "fmt-sizecell", "fmt-szwrap", "fmt-size",
                 "fmt-smaller", "fmt-bigger"):
         assert f'id="{cid}"' in row, cid
@@ -37,7 +37,7 @@ def test_the_typeface_the_size_and_the_spacing_are_on_the_row(out):
     for gone in ('id="fmt-fontwrap"', 'id="fmt-font-btn"', 'id="fmt-font-menu"'):
         assert gone not in out, gone
     # strikethrough is the fourth segment of B I U, not a window's "more" row
-    style = row[row.index('id="tx-run-style"'):row.index('id="fmt-txcolwrap"')]
+    style = row[row.index('id="tx-run-style"'):row.index('id="fmt-sizecell"')]
     assert 'id="fmt-strike"' in style
     assert "<s>S</s> Strikethrough</button>" not in out
     # spacing keeps its menu and its id; only the door is new
@@ -61,11 +61,10 @@ def test_a_window_that_fills_on_open_is_not_empty(out):
 def test_the_deck_s_six_colours_are_on_the_row(out):
     """Two runs, text and box. They hold the colours you last used, padded
     out with the deck's six tokens so the row is never empty."""
-    # the colour buttons and their swatches are in Font, since a colour is
-    # how the letters look; the box's run is with Box style in Box & shadow
-    for lab, cid in (("Text &amp; colour", "fmt-txquick"),
-                     ("Box &amp; shadow", "fmt-bgquick")):
-        row = _row(assets.deck_html(), lab)
+    # the colour doors and their runs are one group, Colour: the words',
+    # the highlight's and the box's
+    row = _row(assets.deck_html(), "Colour")
+    for cid in ("fmt-txquick", "fmt-hlquick", "fmt-bgquick"):
         assert f'class="rbn-cell rbn-seg qk-cell" id="{cid}"' in row, cid
     assert "function quickSwatchBoot(){" in out
     assert "  quickSwatchBoot();" in out
@@ -206,7 +205,7 @@ def test_the_contextual_tabs_keep_all_of_their_groups(out):
     )) == 11  # includes Shape; a flip book's pages and its Insert
     assert len(re.findall(
         r'class="rbn-grp[^\"]*" data-tab="style"', out
-    )) == 6   # Text style; a code box's size and box left
+    )) == 7   # Text style; Colour; a code box's size and box left
     #           for Code > Style; Appearance;
     #           Picture's Crop, Corrections and zooms
     assert 'class="rbn-grp rbn-tbl" data-tab="object"' in out
@@ -214,11 +213,10 @@ def test_the_contextual_tabs_keep_all_of_their_groups(out):
     for lab in ("Arrange", "Info", "Size &amp; position", "Source",
                 "Picture",
                 "Box &amp; shadow", "Text style", "Reuse", "Table",
-                "Text &amp; colour", "Paragraph",
+                "Font", "Colour", "Paragraph",
                 "Line &amp; shape"):
         assert f'<span class="rbn-lab">{lab}</span>' in html, lab
-    assert '<span class="rbn-lab">Colour</span>' not in html
-    # every id the two rows name is still exactly one control
-    for lab in ("Text &amp; colour", "Paragraph"):
+    # every id the three rows name is still exactly one control
+    for lab in ("Font", "Colour", "Paragraph"):
         ids = re.findall(r'\bid="([a-z0-9-]+)"', _row(html, lab))
         assert len(ids) == len(set(ids)), (lab, ids)

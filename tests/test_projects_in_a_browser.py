@@ -29,7 +29,8 @@ import zlib
 
 import pytest
 
-from decks_browser_helpers import INIT, ROOT, center, click, deck, launch, serve
+from decks_browser_helpers import INIT, ROOT, center, deck, launch, serve
+from decks_browser_helpers import click as _click
 from junoview.web import build_web
 
 pytestmark = pytest.mark.skipif(
@@ -159,7 +160,34 @@ def _state(pg):
       lib:!document.getElementById('pj-pres').hidden})""")
 
 
+def _peek(pg):
+    """the Files pane brought out: over the slide editor it is tucked away
+    until its edge tab is hovered"""
+    t = center(pg, "#filespane-tab")
+    if t and t[2] > 0:
+        pg.mouse.move(t[0], t[1], steps=2)
+        time.sleep(0.3)
+
+
+# the pane's own New, Folder, Add files and Add existing are kept off it
+# (File control's tab has them); pressed here for what they do
+HIDDEN_DOORS = ("#pjt-new", "#pjt-folder", "#pjt-upload", "#pjt-add",
+                "#pjt-nb")
+
+
+def click(pg, sel, idx=0, text=None, button="left"):
+    """a click, the Files pane brought out first for a row in it"""
+    if sel in HIDDEN_DOORS:
+        pg.evaluate("s=>document.querySelector(s).click()", sel)
+        time.sleep(0.45)
+        return
+    if sel.lstrip().startswith(("#pjt", "#filespane")):
+        _peek(pg)
+    _click(pg, sel, idx, text, button)
+
+
 def _dbl(pg, text):
+    _peek(pg)
     c = center(pg, "#pjt-list .pjt-row", 0, text)
     assert c, text
     pg.mouse.move(c[0], c[1], steps=3)
@@ -291,6 +319,7 @@ def test_folders_uploads_and_a_drag(page):
           if f["path"] == "figures/upload-a.png"][0]
     assert (up["w"], up["h"]) == (64, 64) and "data" not in up
     # a real drag: Intro onto chapters
+    _peek(pg)
     a = center(pg, "#pjt-list .pjt-row", 0, "Intro")
     b = center(pg, "#pjt-list .pjt-row", 0, "chapters")
     pg.mouse.move(a[0], a[1])
@@ -317,9 +346,9 @@ def test_panels_can_move_and_be_reopened(page):
     pg.evaluate("document.getElementById('filespane-side').click()")
     assert pg.evaluate("document.body.classList.contains('files-right')")
     assert pg.evaluate("""() => {
+      // tucked away over the right-hand edge of the window
       const f=document.getElementById('filespane').getBoundingClientRect();
-      const d=document.getElementById('deck').getBoundingClientRect();
-      return f.left >= d.right-1;
+      return f.left >= innerWidth/2;
     }""")
     pg.evaluate("document.getElementById('filespane-auto').click()")
     assert pg.evaluate("document.body.classList.contains('files-auto')")
@@ -921,6 +950,10 @@ def test_new_project_saves_files_in_the_selected_folder(page):
       .some(e=>e.textContent.includes('chapter'))""", timeout=5000)
     start = center(pg, '.fdp-files .fdp-row .ct-go')
     target = center(pg, '.fdp-files .pjt-dir', 0, 'chapter')
+    # the pointer rests on the page, and the Files pane tucks away
+    pg.mouse.move(1000, 400)
+    pg.mouse.move(1010, 405)
+    time.sleep(0.6)
     pg.mouse.move(start[0], start[1])
     pg.mouse.down()
     pg.mouse.move(target[0], target[1], steps=12)

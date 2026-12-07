@@ -20,9 +20,8 @@ def test_no_second_effect_chooser_in_the_pane(out):
     assert "'How much arrives at a time'" not in body
     assert "Appear with previous" not in body
     assert "Order on this slide" not in body
-    # the one door that stays is the pointing mode, beside the list it
-    # rewrites
-    assert "sq.innerHTML=bic('stagger')+' Quick animate';" in body
+    # and no Quick animate at its foot: that is the Animation tab's
+    assert "' Quick animate'" not in body
 
 
 def test_one_row_per_thing_numbered_by_the_space_bar(out):

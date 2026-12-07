@@ -24,23 +24,24 @@ def _ids(row: str) -> list[str]:
 
 def test_font_and_paragraph_are_two_groups_with_deliberate_pairs():
     """Font and Paragraph are two groups: how the letters look is Font; how
-    the block is set is Paragraph. The colour buttons are in Font with their
-    swatches.
+    the block is set is Paragraph. The colour doors are a group of their
+    own, Colour, each over its swatches.
 
     Each quick run is paired with its own button (Text, its colours, Fill,
     its colours), rather than both buttons together and both runs after them.
     Adjacency is the label, so the order is what the test has to hold."""
     html = assets.deck_html()
-    font = _ids(_row(html, "Text &amp; colour"))
-    # face, Case + Clear, B I U, size, the text colour and its run; the box's
-    # fill and its run are in Box & shadow, still side by side
-    order = ["fmt-font", "fmt-caseclear", "tx-run-style", "fmt-sizecell",
-             "fmt-txcolwrap", "fmt-txquick"]
+    font = _ids(_row(html, "Font"))
+    # face, Case + Clear, B I U, size
+    order = ["fmt-font", "fmt-caseclear", "tx-run-style", "fmt-sizecell"]
     at = [font.index(i) for i in order]
     assert at == sorted(at), order
-    box = _ids(_row(html, "Box &amp; shadow"))
-    assert box.index("fmt-fillcolwrap") < box.index("fmt-bgquick") \
-        < box.index("fmt-boxwrap")
+    # Colour: each door then its run, so the grid stands it over the run
+    colour = _ids(_row(html, "Colour"))
+    order = ["fmt-txcolwrap", "fmt-txquick", "fmt-highlightwrap",
+             "fmt-hlquick", "fmt-fillcolwrap", "fmt-bgquick"]
+    at = [colour.index(i) for i in order]
+    assert at == sorted(at), order
     # ...and neither run carries a caption any more
     assert '<span class="cell-lab">Text</span>' not in html
     assert '<span class="cell-lab">Fill</span>' not in html
@@ -50,8 +51,8 @@ def test_font_and_paragraph_are_two_groups_with_deliberate_pairs():
               "tx-run-align", "fmt-lhwrap", "fmt-parawrap"]
     at2 = [para.index(i) for i in order2]
     assert at2 == sorted(at2), order2
-    row = _row(html, "Text &amp; colour")
-    style = row[row.index('id="tx-run-style"'):row.index('id="fmt-txcolwrap"')]
+    row = _row(html, "Font")
+    style = row[row.index('id="tx-run-style"'):row.index('id="fmt-sizecell"')]
     for cid in ("fmt-bold", "fmt-ital", "fmt-under", "fmt-strike"):
         assert f'id="{cid}"' in style, cid
     prow = _row(html, "Paragraph")
@@ -95,7 +96,8 @@ def test_arrange_and_object_groups_pair_what_belongs_together():
                     "fmt-shdwrap", "fmt-shd", "fmt-shd-menu",
                     # and how it mixes with what is under it
                     "fmt-blendwrap", "fmt-blend", "fmt-blend-menu"]
-    assert appearance[:2] == ["fmt-fillcolwrap", "fmt-fillcol-btn"]
+    # (Box colour is in Colour, beside Text colour and Highlight)
+    assert appearance[:2] == ["fmt-boxwrap", "fmt-box"]
     # Add a clone and Link are split buttons, then Unlink, then the link
     # graph, the link lines and the snip tool. Match is a split too, and the
     # lines, the scissors and the graph are the rows of Link's caret

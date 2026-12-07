@@ -1403,6 +1403,10 @@
   }
   function pjtMenuAt(m,ev,btn){
     overlayMount(btn||null,m);
+    /* opened from the Files pane, which floats over the editor: on the
+       page itself, as the editor's own stacking would put it under */
+    var src=(ev&&ev.target)||btn;
+    if(src&&src.closest&&src.closest('#filespane')) document.body.appendChild(m);
     if(ev){
       m.style.position='fixed';m.style.zIndex='240';
       var mw=m.offsetWidth||220,mh=m.offsetHeight||0;

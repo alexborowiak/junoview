@@ -47,5 +47,6 @@ def test_quick_animate_moved_to_the_order_tab(out):
     # the Configure tab says where it went rather than going blank
     assert "    if(typeof seqOn==='function'&&seqOn()){" in out
     assert "      cfgNote(host,'Quick animate is running " in out
-    # ...and the list's own door stands down while the mode is running
-    assert "      if(typeof seqOn==='function'&&seqOn()) return;" in out
+    # ...and the pane itself has no door to start it: that is the
+    # Animation tab's Quick animate tile
+    assert "sq.innerHTML=bic('stagger')+' Quick animate';" not in out

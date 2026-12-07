@@ -52,6 +52,8 @@ _STUBS = r"""
 var mode='edit',talkNoBuilds=false,pres={slides:[]},arMemo={};
 var projectPres=[],nbPres=[];
 function deep(o){return JSON.parse(JSON.stringify(o));}
+function flipTurnClaims(){return [];}
+function flipSplit(){return false;}
 function headingStyles(){return ['title','h1','h2','h3'];}
 function partOfSlide(s){return (s&&s.lk)?s.lk:'';}
 function pageOf(){return {poster:!!pres.poster};}

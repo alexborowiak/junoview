@@ -2641,6 +2641,9 @@
         var el=activeTextEditable();
         if(el){
           listButtonsSync(el,true);
+          var szb=$('#fmt-size'),sa=txBoxOf(el);
+          if(szb&&sa&&document.activeElement!==szb)
+            szb.value=ptShow(wordsHeld()?selRunPt():sizePt(sa.size||2.6));
           if(selectionAtEditable(el))
             [['fmt-bold','bold'],['fmt-ital','italic'],
              ['fmt-under','underline'],['fmt-strike','strikeThrough']]
@@ -3269,6 +3272,7 @@
       (sl.annots||[]).forEach(function(x){
         if(x===a||!k.has(x)) return;
         STYLE_LOOK.forEach(function(p){matchProp(a,x,p);});
+        if(x.k==='text') runSizesOff(x);
         n++;
       });
     });
@@ -4281,6 +4285,34 @@
     d.open(door,{mode:mode||'text'});
     return d.menu;
   }
+  /* Holding A+ or A- keeps sizing: after a pause the button clicks itself
+     every so often until it is let go. The click the release would make
+     is swallowed once it has repeated, or the last step would be doubled. */
+  function holdRepeat(el){
+    if(!el||el._hold) return;
+    el._hold=1;
+    var t=null,n=0;
+    function stop(){clearTimeout(t);t=null;}
+    el.addEventListener('pointerdown',function(e){
+      if(e.button!==0) return;
+      stop();n=0;
+      (function step(){
+        t=setTimeout(function(){
+          if(el.disabled||!el.isConnected){stop();return;}
+          n++;el.click();step();
+        },n?90:420);
+      })();
+    });
+    ['pointerup','pointerleave','pointercancel','blur'].forEach(function(ev){
+      el.addEventListener(ev,stop);});
+    el.addEventListener('click',function(e){
+      if(t===null&&n&&e.isTrusted){n=0;e.stopImmediatePropagation();
+        e.preventDefault();}
+    },true);
+  }
+  function holdRepeatBoot(){
+    holdRepeat($('#fmt-bigger'));holdRepeat($('#fmt-smaller'));
+  }
   /* The logbook keeps highlight next to the text colour door. */
   function ribbonHighlightBoot(){
     var ribbonHighlight=$('#fmt-highlight');
@@ -4883,10 +4915,21 @@
       fmtApply(function(){});   /* one undo entry */
     });
   }
-  var szInEl=$('#fmt-size');
+  var szInEl=$('#fmt-size'),szKeep=null;
+  /* the highlight is let go as the box takes the focus: kept here and put
+     back for the words to take the size, as the pop-up's box does */
+  if(szInEl) szInEl.addEventListener('mousedown',function(){
+    var k=fontRunKeep();if(k) szKeep=k;});
+  if(szInEl) szInEl.addEventListener('blur',function(){
+    setTimeout(function(){szKeep=null;},0);});
   if(szInEl) szInEl.addEventListener('change',function(){
     var pt=+this.value;
     if(!(pt>0)) return;
+    var k=szKeep;szKeep=null;
+    if(k&&fontRunPut(k)&&sizeSelection(pt)){
+      if(typeof miniSize==='function') miniSize();
+      return;
+    }
     /* 0.2 pt to 240 pt, or 44% of the page's height (sizeClamp) */
     fmtApply(function(a){a.size=sizeClamp(ptSize(pt));});
   });

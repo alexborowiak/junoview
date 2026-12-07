@@ -887,7 +887,8 @@ def test_a_logbooks_ribbon_is_words_ribbon(page):
       .filter(g=>g.offsetParent)
       .sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left)
       .map(g=>g.className.split(' ')[1])""")
-    assert groups == ["rbn-fontgrp", "rbn-lbstyles", "rbn-paragrp",
+    assert groups == ["rbn-fontgrp", "rbn-colourgrp", "rbn-lbstyles",
+                      "rbn-paragrp",
                       "rbn-clip"], groups
     seen = pg.evaluate("""() => {const on=id=>{const e=document.getElementById(id);
         return !!(e&&e.offsetParent);};

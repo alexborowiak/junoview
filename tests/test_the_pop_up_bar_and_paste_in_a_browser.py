@@ -91,42 +91,41 @@ def test_highlight_and_colour_leave_it_there_too(open_deck):
     assert pg.evaluate("document.activeElement.isContentEditable")
 
 
-def test_it_goes_when_the_words_are_no_longer_selected(open_deck):
+def test_a_caret_keeps_it_for_the_box_and_leaving_puts_it_away(open_deck):
     pg = open_deck(DECK)
     _word(pg)
-    pg.click("#mini-tb .mini-b")
-    pg.wait_for_timeout(300)
     pg.keyboard.press("End")                     # a caret, and no run
     pg.wait_for_timeout(300)
+    assert _bar(pg)
+    _blank(pg)
     assert not _bar(pg)
 
 
-def test_a_box_only_selected_leaves_the_slide_clear(open_deck):
-    """The whole-box bar is gone: the pop-up bar is there only when
-    selected text is highlighted, not when the box is merely clicked."""
+def test_a_box_selected_brings_it_up_for_the_whole_box(open_deck):
+    """A text box clicked brings the bar up for all of its words, as
+    highlighted words bring it up for theirs."""
     pg = open_deck(DECK)
     _click(pg, 1)
     pg.wait_for_timeout(300)
+    assert _bar(pg)
+    _blank(pg)
     assert not _bar(pg)
-    # highlighted words bring it up, and leaving them puts it away
     _word(pg)
     assert _bar(pg)
     _blank(pg)
     assert not _bar(pg)
-    _click(pg, 1)
-    pg.wait_for_timeout(300)
-    assert not _bar(pg)
 
 
-def test_it_stands_aside_for_what_is_not_highlighted_words(open_deck):
+def test_it_stands_aside_for_a_picture_but_not_a_caret(open_deck):
     pg = open_deck(DECK)
     _click(pg, 0)                                # a picture
+    pg.wait_for_timeout(300)
     assert not _bar(pg)
-    # into the box with a caret: typing has the box to itself
+    # into the box with a caret: the bar is the whole box's
     _click(pg, 1)
     _click(pg, 1)
     pg.wait_for_timeout(300)
-    assert not _bar(pg)
+    assert _bar(pg)
 
 
 def test_presenting_takes_it_away(open_deck):

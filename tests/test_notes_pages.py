@@ -301,9 +301,10 @@ def test_a_notes_page_is_the_fourth_kind_of_file():
     # its ribbon is its own groups and a logbook's Clipboard, Font and
     # Paragraph, in tabs: Home, Insert, Organise, View
     assert "KIND_LABELS.notes={images:'Insert'};" in kinds
-    assert "KIND_TABS.notes=[['.rbn-fontgrp','home'],['.rbn-paragrp','home']];" \
-        in kinds
-    assert "var JN_TEXT_GRPS='.rbn-clip,.rbn-fontgrp,.rbn-paragrp';" in kinds
+    assert ("KIND_TABS.notes=[['.rbn-fontgrp','home'],['.rbn-colourgrp',"
+            "'home'],\n    ['.rbn-paragrp','home']];") in kinds
+    assert ("var JN_TEXT_GRPS='.rbn-clip,.rbn-fontgrp,.rbn-colourgrp,"
+            ".rbn-paragrp';") in kinds
     html = assets.deck_html()
     for grp, tab in (("rbn-jnnew", "home"), ("rbn-jnins", "images"),
                      ("rbn-jnlinks", "images"), ("rbn-jnfind", "jnorg"),

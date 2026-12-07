@@ -347,7 +347,7 @@ def test_opacity_is_a_colour_property_not_an_animation(out):
     Animate hidden and opacity moved, the group empties and
     syncRibbonGroups hides it.
     """
-    colour = out.split('<span class="rbn-lab">Colour</span>')[0]
+    colour = out.split('<span class="rbn-lab">Box &amp; shadow</span>')[0]
     assert colour.rsplit('class="rbn-grp"', 1)[-1].count('id="fmt-opwrap"') == 1
     assert "fxLab.textContent=pg.poster?'Opacity':'Effects';" not in out
     # ...and the whole Effects group went with it: its last resident was a
@@ -369,7 +369,7 @@ def test_the_animation_pane_does_not_need_a_selection(out):
     deselecting leaves the pane open and the list intact while the ribbon
     returns to its resting groups.
     """
-    assert 'class="selpane animpane" id="animpane"' in out
+    assert 'class="selpane side-pane animpane" id="animpane"' in out
     assert 'id="animpane-body"' in out
     assert 'id="vw-anim"' in out
     # the dropdown is gone, wrapper and all
@@ -710,7 +710,7 @@ def test_a_shape_can_be_given_a_fill_colour(out):
             "[gradSelIdx(a)].c") in out
     # two Fill buttons would otherwise both read "Fill". A text box's reads
     # "Box style", beside "Text style", since they hold more than colours.
-    assert "((kind==='rect')?'Fill colour ▾':'Box style ▾')" in out
+    assert "((kind==='rect')?'Fill colour ▾':'Box colour ▾')" in out
     # ...and it keeps its icon while being renamed: textContent would wipe
     # the icon along with the old word on every pass
     assert "fcb.innerHTML=bic('fill')+' '" in out

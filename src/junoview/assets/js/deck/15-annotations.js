@@ -1336,9 +1336,26 @@
      must return null for it, so that it reads the figure book's base. */
   function stopsFor(s,a){
     if(!a) return 0;
-    if(a.k==='flip') return Math.max(0,flipWalk(s,a).length-1);
+    if(a.k==='flip') return flipSplit(a)?0:Math.max(0,flipWalk(s,a).length-1);
     if(a.k==='text'&&a.fb&&flipById(s,a.fb)) return 0;
     return extraStops(a);
+  }
+  /* A flip book whose page turns were given clicks of their own
+     (a.pgAt): each turn is a claim in the slide's list of clicks, as a
+     bullet's piece is, on the order pgAt names, instead of a run of stops
+     straight after the book arrives. Other builds can then sit between two
+     turns. A turn the list does not reach (a page added later) takes a
+     click of its own after the last one it names, as a piece does
+     (pieceClaimsN). The turns are all "the next page", so the page on
+     screen is how many of them have passed (flipPlan's syncStops). */
+  function flipSplit(a){
+    return !!a&&a.k==='flip'&&Array.isArray(a.pgAt)&&a.pgAt.length>0;
+  }
+  function flipTurnClaims(s,a){
+    if(!flipSplit(a)||a.hide) return [];
+    var n=Math.max(0,flipWalk(s,a).length-1);
+    if(!n) return [];
+    return pieceClaimsN({order:a.pgAt[0],parts:a.pgAt},n);
   }
   function steppersOn(s){
     var out=[];
@@ -1420,6 +1437,13 @@
       var ta=syncText[p.a.fid];
       if(ta&&piecePartsOf(ta)) syncStops[p.i]=pieceSteps(steps,ta)
         .map(function(b){return b==null?null:stop[b];});
+    });
+    /* a book whose turns are clicks of the list: the page is how many of
+       them have passed (the -1 is the first page, always passed) */
+    flipsOn(s).forEach(function(p){
+      if(!flipSplit(p.a)||p.a.hide) return;
+      syncStops[p.i]=[-1].concat(flipTurnClaims(s,p.a).map(function(c){
+        var b=steps.map[c.o];return b==null?null:stop[b+c.sub];}));
     });
     /* `anch` and `tail` are handed back so the animations pane can show
        the same sequence playback walks, instead of re-deriving a weaker
@@ -1903,6 +1927,10 @@
       if(show&&emptySlot(a)) return;
       var o=animOut(a);
       if(o!=null&&!(o in seen)) seen[o]=1;
+      /* a split flip book's page turns, as pieces claim theirs */
+      flipTurnClaims(s,a).forEach(function(c){
+        var need=c.sub+1;
+        if(!(c.o in seen)||need>seen[c.o]) seen[c.o]=need;});
       /* and a focus, which is a click of its own in the same way */
       var f=animFocus(a);
       if(f&&!(f.at in seen)) seen[f.at]=1;
@@ -1945,6 +1973,7 @@
          at the end" would hand out the same number twice and the second
          object would leave on the first one's click */
       var o=animOut(a); if(o!=null&&o>mx) mx=o;
+      flipTurnClaims(s,a).forEach(function(c){if(c.o>mx) mx=c.o;});
       var f=animFocus(a); if(f&&f.at>mx) mx=f.at;
       if(typeof animPaths==='function') animPaths(a).forEach(function(q){
         if(q.p.at>mx) mx=q.p.at;});});
@@ -2009,7 +2038,8 @@
   /* The slide as a list of clicks. clicks[b] is everything that happens on
      build step b: {i, k:'in'} an entrance, {i, k:'p', j} piece j of a box,
      {i, k:'out'} an exit, {i, k:'focus'} a focus, {i, k:'path', j} its
-     j-th motion path. The pane, the Story and Start all rearrange this
+     j-th motion path, {i, k:'page', j} a split flip book's (j+1)-th page
+     turn. The pane, the Story and Start all rearrange this
      list and hand it to timelineWrite, so there is one way to move a click
      and it keeps parts, exits and focuses in step. */
   function timelineOf(s){
@@ -2029,6 +2059,9 @@
       var f=animFocus(a); if(f) put(steps.map[f.at],{i:i,k:'focus'});
       if(typeof animPaths==='function') animPaths(a).forEach(function(q){
         put(steps.map[q.p.at],{i:i,k:'path',j:q.j});});
+      flipTurnClaims(s,a).forEach(function(c,j){
+        var b=steps.map[c.o];
+        put(b==null?null:b+c.sub,{i:i,k:'page',j:j});});
     });
     return clicks;
   }
@@ -2068,7 +2101,8 @@
         var cl=c[x];
         if(!(cl.i in first)) continue;
         if(cl.k==='out'&&k<=first[cl.i]) bad.push(c.splice(x,1)[0]);
-        else if((cl.k==='focus'||cl.k==='path')&&k<first[cl.i]){
+        else if((cl.k==='focus'||cl.k==='path'||cl.k==='page')
+          &&k<first[cl.i]){
           c.splice(x,1);out[first[cl.i]].push(cl);}
       }
     });
@@ -2090,6 +2124,7 @@
       else if(cl.k==='out') r.out=k;
       else if(cl.k==='focus') r.focus=k;
       else if(cl.k==='path') (r.path||(r.path={}))[cl.j]=k;
+      else if(cl.k==='page') (r.pg||(r.pg=[]))[cl.j]=k;
     });});
     Object.keys(per).forEach(function(key){
       var i=+key,a=(s.annots||[])[i],r=per[key];
@@ -2113,6 +2148,14 @@
       if(r.focus!=null&&a.focus) a.focus.at=r.focus;
       if(r.path&&Array.isArray(a.paths)) Object.keys(r.path)
         .forEach(function(j){if(a.paths[j]) a.paths[j].at=r.path[j];});
+      /* the turns in the order they happen: every turn is the next page,
+         so the first to come is page 2 whichever row was moved */
+      if(r.pg&&a.k==='flip'){
+        var tk=[];
+        for(var q=0;q<r.pg.length;q++)
+          tk.push(r.pg[q]!=null?r.pg[q]:(q?tk[q-1]:0));
+        a.pgAt=tk.sort(function(x,y){return x-y;});
+      }
     });
     return clicks;
   }
@@ -4526,6 +4569,8 @@
     var d=styleDef(id); if(!a||!d) return;
     a.style=id;
     a.size=d.size;
+    /* (lifted alone into Node by the style tests, without the page) */
+    if(typeof runSizesOff==='function') runSizesOff(a);
     if(d.b) a.b=1; else delete a.b;
     if(d.i) a.i=1; else delete a.i;
     if(d.font) a.font=d.font; else delete a.font;
@@ -4549,6 +4594,27 @@
     STYLE_MORE.forEach(function(k){
       if(d[k]) a[k]=(typeof d[k]==='object')?deep(d[k]):d[k];
       else delete a[k];});
+  }
+  /* words given a size of their own inside a box lose it, so the box's
+     size is the size of all its words */
+  function runSizesOff(a){
+    if(!a||a.k!=='text'||a.md) return false;
+    if(!textPages(a).some(function(pg){return /font-size/i.test(pg.h);}))
+      return false;
+    var tmp=document.createElement('div');
+    return parasEdit(a,function(p){
+      if(!/font-size/i.test(p.h||'')) return;
+      tmp.innerHTML=p.h;
+      [].slice.call(tmp.querySelectorAll('[style]')).forEach(function(e){
+        e.style.fontSize='';
+        if(!(e.getAttribute('style')||'').trim()) e.removeAttribute('style');
+        if(e.tagName==='SPAN'&&!e.attributes.length){
+          while(e.firstChild) e.parentNode.insertBefore(e.firstChild,e);
+          e.parentNode.removeChild(e);
+        }
+      });
+      p.h=tmp.innerHTML;
+    });
   }
   /* ---- A style change keeps what you set by hand ----
      applyStyleTo writes the whole style onto a box, so running it over

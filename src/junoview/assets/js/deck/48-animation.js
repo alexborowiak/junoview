@@ -915,6 +915,17 @@
        could leave an exit naming whichever build now carried its old
        number. */
     function renumber(s){timelineWrite(s,timelineOf(s));}
+    /* A flip book's run of pages, made into clicks of the list where the
+       run was: straight after the click the book arrives on, or at the end
+       for a book with no entrance (flipPlan's anch and tail) */
+    function splitPages(s,i){
+      var a=s.annots[i],n=a?Math.max(0,flipWalk(s,a).length-1):0;
+      if(!n) return;
+      var tl=timelineOf(s),e=entryOf(tl,i),at=e?e.c+1:tl.length,add=[];
+      for(var j=0;j<n;j++) add.push([{i:i,k:'page',j:j}]);
+      tl.splice.apply(tl,[at,0].concat(add));
+      timelineWrite(s,tl);commit(s);
+    }
     /* where the object first arrives: {c, x} into timelineOf, or null */
     function entryOf(tl,idx){
       for(var c=0;c<tl.length;c++) for(var x=0;x<tl[c].length;x++){
@@ -1457,6 +1468,8 @@
        whom. */
     function claimName(s,cl){
       var a=s.annots[cl.i];
+      /* the page a split flip book turns to */
+      if(cl.k==='page') return 'Page '+(cl.j+2)+', '+itemLabel(s,cl.i);
       if(cl.k==='p'){
         if(textBy(a)){
           var t=short(textPieces(a)[cl.j]||('Piece '+(cl.j+1)),40);
@@ -1476,6 +1489,7 @@
     }
     function claimTag(s,cl,first){
       var a=s.annots[cl.i];
+      if(cl.k==='page') return 'Next';
       if(cl.k==='out') return 'Disappear';
       if(cl.k==='focus'){
         var f=animFocus(a);
@@ -1673,18 +1687,24 @@
           if(base==null) return;
           if(a.k==='flip'){
             var walk=flipWalk(s,a),fr=flipFrames(a);
-            var fx=flipFxWord(a.fanim)||'Cut';
+            var fx='Next';   /* a page turn is the next page, nothing more */
             for(var d=1;d<walk.length;d++){
               var w=walk[d];
               var name=w.j?('Page '+(w.j+1)+' beside figure '+(w.k+1))
                 :frameLabel(fr[w.k],w.k);
               /* a page moves through its book, never out of it: the pane
                  is about clicks, not content */
-              var acts=w.j?null:(function(k){return [
+              var acts=w.j?[]:(function(k){return [
                 ['\u2191 Earlier','Show this page one page sooner',
                  function(){movePage(a,k,k-1);},k<=0],
                 ['\u2193 Later','Show this page one page later',
                  function(){movePage(a,k,k+1);},k>=fr.length-1]];})(w.k);
+              /* ...or out of the run: every turn a click of its own in
+                 the list, to move between the other clicks */
+              acts.push(['\u2702 Own clicks','Give each page turn a click of '
+                +'its own in this list, so other animations can go between '
+                +'them',(function(i){return function(){splitPages(s,i);};})(p.i),
+                false]);
               row(base+d,[[name,p.i]],fx,{sub:true,cur:cur2,acts:acts,
                 drag:w.j?null:{kind:'page',i:p.i,k:w.k}});
             }
@@ -1739,6 +1759,9 @@
             function(){a.paths.splice(cl.j,1);
               if(!a.paths.length) delete a.paths;
               renumber(s);commit(s);},false]);
+          else if(cl.k==='page') acts.push(['\u21ba Back to book',
+            'Put the pages back as a run straight after the book arrives',
+            function(){delete a.pgAt;renumber(s);commit(s);},false]);
           else if(first) acts.push(['\u2715 Remove','Take the animation off \u2014 the object '
              +'stays on the slide',
              function(){removeAnim(cl.i);},false]);
@@ -1785,20 +1808,8 @@
         sr.appendChild(sc);
         menu.appendChild(sr);
       }
-      /* ...and the way to say the order by pointing, beside the list it
-         rewrites. Not offered while the mode is already running: its own
-         controls are at the head of this tab, so a second route into it
-         would be noise. */
-      if(typeof seqOn==='function'&&seqOn()) return;
-      var sq=document.createElement('button');
-      sq.type='button';sq.className='anim-mini wide';
-      sq.innerHTML=bic('stagger')+' Quick animate';
-      sq.title='Then click the objects on the slide one after another, '
-        +'in the order they should appear. Shift-click puts one on the '
-        +'same click as the last.';
-      sq.addEventListener('click',function(e){e.stopPropagation();
-        seqArmStart();});
-      menu.appendChild(sq);
+      /* (Quick animate, the order by pointing, is the Animation tab's
+         #anim-seq: the pane is the list alone) */
     }
     /* The only way into the animation pane is View's Animations. The pane's
        effect chooser already follows the selection, so no separate Animate

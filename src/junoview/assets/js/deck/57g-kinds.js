@@ -38,7 +38,7 @@
      syncRibbonGroups asks it as it asks `hidden`, so a group with nothing
      left is taken off the row and an empty tab off the strip. */
   var KIND_OFF={
-    logbook:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-flipfx','.rbn-build',
+    logbook:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-flipfx','.rbn-build','.rbn-story',
       '.rbn-adv',
       '#pl-auto',
       '.rbn-rule','.rbn-order','#anim-timing-group','.rbn-trans','.rbn-transpv',
@@ -124,19 +124,21 @@
     '#fmt-stylewrap-tx','#fmt-tfxwrap','#lb-tfxwrap','#hm-copylook',
     '#hm-paste-place','#hm-paste-look'];
   /* the groups of the ribbon a notes page shares with a logbook's Home */
-  var JN_TEXT_GRPS='.rbn-clip,.rbn-fontgrp,.rbn-paragrp';
+  var JN_TEXT_GRPS='.rbn-clip,.rbn-fontgrp,.rbn-colourgrp,.rbn-paragrp';
   /* ...and what moves to another tab on a logbook: the Font and
      Paragraph groups to Home (Word's Home is the text's look), the
      Navigation pane to View, a table, a link and the Insert group's own
      extras to Insert, the page's size to Layout, versions and
      AutoCorrect to Review. Only in the ribbon as it ships: another
      layout says where everything goes itself. */
-  var KIND_TABS={logbook:[['.rbn-fontgrp','home'],['.rbn-paragrp','home'],
+  var KIND_TABS={logbook:[['.rbn-fontgrp','home'],['.rbn-colourgrp','home'],
+    ['.rbn-paragrp','home'],
     ['.rbn-lbnav','view'],['.rbn-lbtbl','images'],['.rbn-links','images'],
     ['.rbn-static>.rbn-vers','lbreview'],['.rbn-typing','lbreview'],
     ['.rbn-handouts','lbreview']]};
   /* a notes page's Home is a logbook's, with New first */
-  KIND_TABS.notes=[['.rbn-fontgrp','home'],['.rbn-paragrp','home']];
+  KIND_TABS.notes=[['.rbn-fontgrp','home'],['.rbn-colourgrp','home'],
+    ['.rbn-paragrp','home']];
   /* ...and which of those folds before the groups that were already
      there: on a logbook's Insert, Links (three buttons) before Text
      (six) */
