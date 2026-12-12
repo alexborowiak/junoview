@@ -690,9 +690,11 @@
     find.className='ovw-find';find.id='ovw-find';find.type='search';
     find.placeholder='Find a slide';
     find.setAttribute('aria-label','Find a slide by its words or notes');
-    head.appendChild(find);
+    /* how many it found, before the box and only while there is a count:
+       room kept for it beside Close would be room the title is cut for */
     var cnt=document.createElement('span');
     cnt.className='ovw-fn';head.appendChild(cnt);
+    head.appendChild(find);
     var cl=document.createElement('button');
     cl.className='dbtn';cl.innerHTML=bic('exit')+' Close';
     cl.title='Esc';

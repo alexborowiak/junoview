@@ -1497,6 +1497,45 @@
     var w=Math.min(pageRoom[0],pageRoom[1]*pg.aw/pg.ah)*(zoom||1);
     return [w,w*pg.ah/pg.aw];
   }
+  /* A zoom chosen by hand is a size on screen, not a share of the room.
+     deckZoom counts in fits (1 is the page fitted to the stage), so when
+     the room changes under a zoom nobody touched (a pane docks, the ribbon
+     grows a line, the strip is dragged wider, the window is resized) the
+     count is stated again against the new fit and the page keeps the size
+     it has. Only Fit (deckZoom 0) follows the room. zoomSized is the zoom
+     the page was last sized at, zoomFitW the fitted width it counted in. */
+  var zoomSized=0,zoomFitW=0,zoomFitPage='';
+  function zoomKeepSize(fit1,pg){
+    if(!deckZoom){zoomSized=0;zoomFitW=0;return;}
+    var key=pg.aw+':'+pg.ah;
+    if(deckZoom===zoomSized&&key===zoomFitPage&&zoomFitW>120&&fit1>120
+       &&Math.abs(fit1-zoomFitW)>0.5&&!zoomAnchored){
+      var was=deckZoom;
+      deckZoom=Math.min(12,Math.max(0.1,deckZoom*zoomFitW/fit1));
+      /* a logbook still on its opening zoom is still on it (57h) */
+      if(typeof lbAutoZoom!=='undefined'&&lbAutoZoom===was) lbAutoZoom=deckZoom;
+    }
+    zoomSized=deckZoom;zoomFitW=fit1;zoomFitPage=key;
+  }
+  /* An open shelf (rbnShelfOpen, 05) is a line the bar grows while
+     something is picked from it. A fitted page keeps its size under it:
+     the fit counts the room the stage had before the line came, and the
+     stage gives up its top and bottom padding for the while so the page
+     still sits whole in it. Opening Shapes then moves the page down a
+     little and never changes the zoom. The line's height, or 0 where the
+     page follows the room as usual (a zoom chosen by hand keeps its size
+     through zoomKeepSize; a board is placed on its plane). */
+  function shelfHold(){
+    if(mode!=='edit'||deckZoom||!rbnShelfFor
+       ||deckEl.classList.contains('rbn-side')
+       ||(typeof isStarboard==='function'&&isStarboard())) return 0;
+    var sh=$('#rbn-shelf'),bar=$('#edit-tools');
+    if(!sh||sh.hidden||!bar) return 0;
+    /* what the bar grew by: its one line is --rbn-bar-h tall with the
+       edge under it, and the shelf's line goes in above that edge */
+    var one=parseFloat(getComputedStyle(bar).getPropertyValue('--rbn-bar-h'));
+    return Math.max(0,one>0?bar.offsetHeight-one:sh.offsetHeight);
+  }
   function sizeSlideTo(slideEl,zoom){
     var pg=pageOf();
     /* Measure the stage's content box, not its border box. clientWidth
@@ -1511,12 +1550,28 @@
        whole stage, and the 1920x1029 stage that fitted the page at
        1744x981 (88px of dead canvas each side, 24px top and bottom)
        now fits it at 1829x1029 -- full height, no dead height at all. */
+    /* the shelf's hold first: a stage it no longer holds has its own
+       padding back before that padding is read */
+    var shH=shelfHold(),held=!!stage.style.paddingTop;
+    if(!shH&&held){
+      stage.style.paddingTop='';stage.style.paddingBottom='';held=false;}
     var cs=window.getComputedStyle(stage),gap=(mode==='edit')?16:0;
     var padX=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
     var padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    /* (the stage's own padding, while the hold has it at 0) */
+    if(held) padY=stage._padY||padY; else stage._padY=padY;
     var aw=stage.clientWidth-padX-gap,ah=stage.clientHeight-padY-gap;
+    if(shH){
+      ah=Math.min(ah+shH,stage.clientHeight);
+      if(!held){stage.style.paddingTop='0px';stage.style.paddingBottom='0px';}
+    }
     if(!slideEl||aw<=60||ah<=60) return;
     pageRoom=[aw,ah];
+    if(mode==='edit'&&zoom===(deckZoom||1)
+       &&!(typeof isStarboard==='function'&&isStarboard())){
+      zoomKeepSize(Math.min(aw,ah*pg.aw/pg.ah),pg);
+      zoom=deckZoom||1;
+    }
     var fit=pageFit(pg,zoom),w=fit[0],h=fit[1];
     slideEl.style.width=w+'px';
     slideEl.style.height=h+'px';

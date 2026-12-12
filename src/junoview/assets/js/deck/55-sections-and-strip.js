@@ -2792,7 +2792,7 @@
      which lays the editor out to find a visible control; and the address)
      comes a frame later, at idle, as when a parked editor is shown again
      (cpsResume). Set around such an open only, by the one opening it. */
-  var deckOpenLight=false;
+  var deckOpenLight=false,qatFitOnce=false;
   function deckAfterFrame(fn){
     var back=pres,m=mode;
     var idle=(typeof requestIdleCallback==='function')
@@ -2941,6 +2941,20 @@
       editing&&!deckEl.hidden);
     var full=!creating&&!deckEl.hidden;
     document.body.classList.toggle('deck-open',full);
+    /* the window's scrollbar gutter goes in the same frame as the class:
+       a frame late, the editor is first drawn a scrollbar narrower and
+       then widens, and the page moves sideways under the pointer */
+    colGutter();
+    /* ...and the open files' tabs are drawn and in the title row before
+       the ribbon and the page are fitted under it. The strip's build draws
+       them too, but a frame after the page on a light open, and app.js
+       moves the row on the body's class from an observer that runs only
+       after this returns: fitted first, the row would be measured with
+       the deck's name in it, and everything under it would move once the
+       tabs come */
+    if(editing&&!deckEl.hidden) renderPresRow(true);
+    if(!deckEl.hidden&&typeof APP.homeTabsRow==='function')
+      APP.homeTabsRow();
     /* the same condition as the class, so the two can never disagree about
        whether this is a full-screen surface; a frame later for a light
        open (deckOpenLight), under the editor's cover */
@@ -3051,10 +3065,13 @@
          would be fitted again a beat later, 6% smaller, under a pointer
          already aimed at it, and a press would land on the empty page beside
          the text box it was meant for. Whether the bar is up is settled
-         here, before the slide's fit; its tabs come with the strip's
-         rows. */
+         here, before the slide's fit, and its tabs are drawn with it,
+         with what the ribbon shows for this deck's folder and parts
+         (shtRender's pzSync): a frame late, the bar's Add would move along
+         as its tabs come, and the File control tab would be drawn and
+         then taken out of the strip, moving the tabs after it. */
       if(editing&&light&&!filmRows.size){
-        if(typeof shtShow==='function') shtShow();
+        if(typeof shtRender==='function') shtRender();
         deckAfterFrame(function(){
           filmNav=true;
           try{renderCreate();}finally{filmNav=false;}
@@ -3085,6 +3102,12 @@
       if(light) deckAfterFrame(deckFocusTake);
       else deckFocusTake();
     }
+    /* The title row lines its right end up with the row under it
+       (qatAlign), and what asks for that is an observer, a frame after the
+       editor shows. Every later open finds the row as the last fit left
+       it; the first of a session has nothing lined up yet, so Search and
+       Save were drawn and then moved. That first fit is made here. */
+    if(editing&&!deckEl.hidden&&!qatFitOnce){qatFitOnce=true;fitQat();}
     if(startingTalk||endingTalk) presenterSync();
     /* the show's first slide records (a recording run) or speaks; the end
        of the show puts the microphone and the voice down */
@@ -5144,25 +5167,28 @@
          (Photoshop's Ctrl+H, without the Ctrl this row does not use), B
          arms the Box. Each drives the real button rather than calling the
          handler, so the key and the ribbon can never disagree about what
-         the toggle now says. */
+         the toggle now says. A button this kind of file has put away
+         takes its key with it (kindDoor): a board has no page to rule,
+         and its rulers would be drawn on a page that is not there. */
       else if(!e.ctrlKey&&!e.metaKey&&(e.key==='r'||e.key==='R')){
         e.preventDefault();
-        var rb=$('#vw-rulers'); if(rb) rb.click();
+        var rb=kindDoor('#vw-rulers'); if(rb) rb.click();
       }
       else if(!e.ctrlKey&&!e.metaKey&&(e.key==='g'||e.key==='G')){
         e.preventDefault();
-        var gb=$('#vw-grid'); if(gb) gb.click();
+        var gb=kindDoor('#vw-grid'); if(gb) gb.click();
       }
       else if(!e.ctrlKey&&!e.metaKey&&(e.key==='h'||e.key==='H')){
         e.preventDefault();
-        var hb=$('#vw-guides'); if(hb) hb.click();
+        var hb=kindDoor('#vw-guides'); if(hb) hb.click();
       }
       else if(!e.ctrlKey&&!e.metaKey&&(e.key==='b'||e.key==='B')){
         e.preventDefault();
-        var bb=$('#vw-guidebox');
+        var bb=kindDoor('#vw-guidebox');
         /* the button can be hidden by the fit ladder or by the customiser,
            and a shortcut must not go with it */
-        if(bb&&!bb.hidden) bb.click();
+        if(!bb){}
+        else if(!bb.hidden) bb.click();
         else setTool(tool==='guide'?'select':'guide');
       }
       /* L locks them: shown, still snapping, out of reach of a stray drag.
@@ -5170,7 +5196,7 @@
          calls the handler */
       else if(!e.ctrlKey&&!e.metaKey&&(e.key==='l'||e.key==='L')){
         e.preventDefault();
-        toggleGuideLock();
+        if(kindDoor('#vw-guides')) toggleGuideLock();
       }
       /* page zoom from the keyboard, mirroring the -/Fit/+ buttons */
       else if(!e.ctrlKey&&!e.metaKey

@@ -485,7 +485,10 @@
       });
     }
     draw();
+    /* (no room for the kits' row until the kits are read and there is
+       one to offer: an empty row is still a gap in the question) */
     var kr=document.createElement('label');kr.className='tpl-kit';
+    kr.hidden=true;
     function kitRow(){
       var all=kitAll(),own=find(now)?tplMakes(find(now),kind).kit:null;
       kr.textContent='';kr.hidden=!all.length;

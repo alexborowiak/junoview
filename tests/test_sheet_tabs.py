@@ -272,8 +272,10 @@ def test_a_projects_open_files_show_whole_too():
     """Every bar is fitted, including a project's, so the file on screen
     always has a tab; the wheel moves which tabs show."""
     fit = lift_fn(_deck(), "shtFit")
+    # (a bar that is not laid out has no room to fit to, and keeps its fit)
     assert "return;" not in fit.split("host.scrollLeft=0;")[0].replace(
-        "if(!host||shtFitting) return;", "")
+        "if(!host||shtFitting) return;", "").replace(
+        "if(!host.getClientRects().length) return;", "")
     sb = lift_fn(_deck(), "shtBoot")
     assert "bar.addEventListener('wheel'" in sb and "shtFrom" in sb
     css = assets.load("css/deck.css")

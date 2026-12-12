@@ -439,7 +439,8 @@ def test_guides_can_be_hidden_without_being_deleted(out):
     # the same ribbon wiring Rulers and Grid use, and a key of its own
     assert 'id="vw-guides"' in out
     assert "if(cgv) cgv.setAttribute('aria-pressed',guidesShown()" in out
-    assert "var hb=$('#vw-guides'); if(hb) hb.click();" in out
+    # (a kind of file that put the button away has no key for it either)
+    assert "var hb=kindDoor('#vw-guides'); if(hb) hb.click();" in out
     # arming the tool un-hides what it is about to draw -- once, in
     # setTool, so every door onto it is covered
     assert "if(t==='guide') showCustomGuides(true);" in out
@@ -470,7 +471,7 @@ def test_guides_can_be_locked_against_a_stray_drag(out):
     assert "guides:guides.custom" not in out
     # a key and a canvas-menu row, driving the one handler
     assert "(e.key==='l'||e.key==='L')){\n        e.preventDefault();\n" \
-        "        toggleGuideLock();" in out
+        "        if(kindDoor('#vw-guides')) toggleGuideLock();" in out
     assert "var glb=row(gLocked?'\\u2713 Lock your guides':'Lock your "\
         "guides','L'," in out
 

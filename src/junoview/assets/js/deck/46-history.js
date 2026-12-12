@@ -917,11 +917,12 @@
     if(fromId!==undefined) histHead=fromId||null;
     if(branch!==undefined) histBranch=branch||'';
     if(fromId!==undefined||branch!==undefined) histPtrSave(pres.name);
-    var pageWas=pres.page||null,bgWas=deckPageBg();
+    var pageWas=pres.page||null;
     var copy=JSON.parse(JSON.stringify(then));
     copy.name=pres.name;      /* the NAME is where you are, not where it was */
     pres=copy;              /* replace/delete every normPres key together */
-    if((pres.page||null)!==pageWas||deckPageBg()!==bgWas) deckZoom=0;
+    /* only another size of page is fitted again */
+    if((pres.page||null)!==pageWas) deckZoom=0;
     cur=0;activePane=-1;selAnnot=null;selSet=[];
     /* Installs this version's custom type registry. The undo stack is
        kept: its entries are JSON text, not references into the replaced

@@ -1004,6 +1004,8 @@
     deckEl.classList.add('editing');
     var bc=document.body.classList;
     bc.add('creating-docs');bc.add('slide-editing');bc.add('deck-open');
+    /* the window's gutter goes with the class, not a frame after it */
+    colGutter();
     var take=deckFocusNote(),back=pres;
     status();
     if(APP.refreshChrome) APP.refreshChrome();

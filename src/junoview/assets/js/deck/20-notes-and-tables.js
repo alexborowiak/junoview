@@ -3704,6 +3704,12 @@
        model's string. */
     function restoreSource(){
       if(!el.querySelector) return;
+      /* A box being typed in is ahead of the file by whatever was typed
+         since its last commit, which comes a moment after the last key.
+         Opened again while it is open (a double-click on a word just
+         typed, a command that opens the box it works on), it is left as
+         it is: drawn again from the file, those words would go. */
+      if(el.isContentEditable) return;
       if(el.classList.contains('an-md')){
         var md=getVal();
         if(md) el.textContent=md;
@@ -3739,6 +3745,10 @@
        caret waits; the first key makes it a paragraph. */
     function openEmpty(){
       if(getVal()) return;
+      /* ...and a box being typed in is not emptied on the file's word
+         that it has none: the first words typed into an empty box are
+         not in the file until that commit (restoreSource) */
+      if(el.isContentEditable) return;
       if(!paraOn){if(!el.querySelector('li')) el.textContent='';return;}
       var first=paraEls(el)[0];
       if(!first||(!first.hasAttribute('data-list')

@@ -1,10 +1,8 @@
 """Disappear is where you look for it.
 
-The Animation tab shows the exit tile with nothing selected, disabled and
-saying "no selection", like every other tile on the tab, so that scanning
-the tab or searching the command search (which skips hidden controls) finds
-it. It is called "Disappear", the word people search with. With nothing
-selected the tab shows "Disappear / no selection"; right-click a photo and
+The Animation tab shows the exit tile for anything selected, so that
+scanning the tab or searching the command search finds it. It is called
+"Disappear", the word people search with. Right-click a photo and
 "Disappear on a click" is in the first screen of the menu, and the tile
 then reads "on click 6".
 """
@@ -14,14 +12,13 @@ from __future__ import annotations
 from junoview import assets
 
 
-def test_the_tile_stays_on_the_tab_with_nothing_selected(out):
-    """The tile shows once the thing arrives or already leaves, so a thing
-    with no animation shows only the gallery and the verbs. Anything at all
-    can still be sent away from the right-click menu and the Animation
-    panel's "when it leaves", which does not ask whether this tile is
-    showing."""
+def test_the_tile_shows_for_anything_selected(out):
+    """The tile shows for anything selected: a thing on the slide from the
+    start can still disappear partway through. With nothing selected it is
+    put away, like the other tiles that act on a selection. The right-click
+    menu and the Animation panel's "when it leaves" offer it too."""
     fn = out.split("  function animOutSync(){")[1].split("\n  }")[0]
-    assert "    var live=!!a&&(!!a.anim||animOut(a)!=null);" in fn
+    assert "    var live=!!a;" in fn
     assert "    if(wrap) wrap.hidden=!live;" in fn
     assert "    if(b) b.disabled=!a;" in fn
     assert "      if(say) say.textContent='no selection';" in fn

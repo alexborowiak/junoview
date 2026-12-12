@@ -117,7 +117,7 @@ def test_appbar_never_wraps_and_never_degrades_to_icons(out):
     # --open-tabs-h is the title row's height, one button and its padding,
     # since the tabs sit in that row
     assert ("--ab-btn-h:28px;--ab-btn-px:5px;--ab-btn-gap:4px;"
-            "--open-tabs-h:37px;}" in out)
+            "--open-tabs-h:34px;}" in out)
     assert "flex:none;white-space:nowrap;height:var(--ab-btn-h);" in out
     # the stages: tighter spacing, then the redundant state words —
     # never the labels. No rule may ever hide .btxt in the ribbon.
@@ -271,7 +271,7 @@ def test_top_left_declutter_keeps_navigation_in_the_reader_bar(out):
     assert (out.index('id="nb-filebar"') < out.index('id="open-tabs-row"')
             < out.index('class="appbar"'))
     assert 'class="tabrow-open"' not in out
-    assert '--open-tabs-h:37px' in out
+    assert '--open-tabs-h:34px' in out
     assert ".appbar .menubtn{display:inline-flex;" in out
 
 

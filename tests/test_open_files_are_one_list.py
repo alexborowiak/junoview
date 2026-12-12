@@ -65,7 +65,8 @@ def test_the_tab_row_carries_the_side_panels_doors():
     assert row.index('id="ot-home"') < row.index('id="top-tabstrip"')
     assert 'id="ot-new"' not in page and "ot-doors" not in page
     # words plus icons, never icon-only (the UI invariant)
-    assert '>{logo}<span class="btxt">Home</span></button>' in row
+    assert ('>{logo}<span class="btxt" data-t="Home">Home</span></button>'
+            in row)
     # New presses the one real button for each thing it makes, from File. In
     # the reader only Presentation and Poster are offered
     menu = nav[nav.index('id="app-file-menu"'):]

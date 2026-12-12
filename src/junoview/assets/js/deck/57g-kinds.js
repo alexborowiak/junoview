@@ -382,6 +382,14 @@
     var only=n.getAttribute('data-kinds');
     return !!only&&only.split(' ').indexOf(k)<0;
   }
+  /* A key or a menu row that presses one of the ribbon's buttons asks
+     this for it: a button this kind of file has put away (a board has no
+     slides to add and no page to rule) is not pressed from anywhere else
+     either. */
+  function kindDoor(id){
+    var b=$(id);
+    return (b&&!kindHides(b))?b:null;
+  }
   var kindWas=null;
   function kindApply(){
     var k=presKind(pres);

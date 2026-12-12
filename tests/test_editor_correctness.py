@@ -1279,6 +1279,16 @@ def test_typing_a_dash_makes_a_bullet(out):
             "                  &&!first.hasAttribute('data-lvl'))){\n"
             "        if(el.firstChild) el.innerHTML='';") in oe
     assert out.count("      openEmpty();") == 2
+    # A box being typed in is never emptied or drawn again from the
+    # file: its first words are not in the file until the commit that
+    # follows the last key, and a double-click on a word just typed
+    # opens the box again while it is open.
+    assert oe.index("if(el.isContentEditable) return;") \
+        < oe.index("if(!paraOn){")
+    rs = out.split("    function restoreSource(){")[1].split(
+        "\n    }\n")[0]
+    assert rs.index("if(el.isContentEditable) return;") \
+        < rs.index("if(el.classList.contains('an-md')){")
 
 
 def test_requested_right_click_workflows_are_not_hidden_behind_more(out):

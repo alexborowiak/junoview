@@ -5,7 +5,8 @@ Every row has Earlier and Later. Remove is on the row where the thing
 arrives, not on page rows or bullet rows, and says what stayed. A bullet
 move works for lines typed with Shift+Enter (runs between <br>s inside
 one block). Every row can be dragged onto its siblings: a build onto
-another click, a page through its book, a bullet through its text.
+another click, a flip book's page between two clicks, a bullet through
+its text.
 
 Dragging click 2's build below click 3 reorders them, dragging "delta"
 above "bravo" moves the words, and Remove on a build row leaves the box
@@ -30,16 +31,14 @@ def test_remove_lives_on_the_arrival_row_only_and_says_what_stayed(out):
         assert gone not in out, gone
 
 
-def test_a_page_moves_through_its_book_and_a_bullet_through_time(out):
-    """A page moves through its book and a bullet moves through time.
+def test_a_page_and_a_bullet_move_through_time(out):
+    """A page and a bullet move through time like any other row.
 
-    A bullet row moves in time like any other row, and its words stay
-    where they were typed, so bullets are not locked inside their box's
-    block of clicks. A flip book's page still moves only through its own
-    book."""
-    assert "    function movePage(a,k,t){" in out
-    assert "      fr.splice(t,0,fr.splice(k,1)[0]);" in out
-    assert "                 function(){movePage(a,k,k-1);},k<=0]," in out
+    A bullet row moves in time and its words stay where they were typed,
+    so bullets are not locked inside their box's block of clicks. A flip
+    book's page row moves the same way, so a page can go between two
+    bullets."""
+    assert "    function movePage(" not in out
     assert "    function pieceMove(" not in out
     # Earlier / Later step one thing one place along the list of clicks
     assert "      function moveActs(c,x){" in out
@@ -58,8 +57,10 @@ def test_every_row_drags_before_after_or_onto_another(out):
     # its click -- the same click, which is how a photo joins its bullet
     assert "        return f<.3?'before':(f>.7?'after':'with');" in out
     assert "        rewrite(tlMove(tl,d.c,d.x,t.c,how));" in out
-    # pages land only in their own book
-    assert "        if(drag.kind==='page'&&drag.i!==target.i) return '';" in out
-    assert "                drag:w.j?null:{kind:'page',i:p.i,k:w.k}});" in out
+    # a page of a run goes before or after a click, never onto one and
+    # never within its own run
+    assert ("        if(target.split!=null&&(drag.split===target.split)) "
+            "return '';") in out
+    assert "          return f<.5?'before':'after';" in out
     assert ".anim-step.drop-above{box-shadow:0 -3px 0 0 var(--cyan);}" in out
     assert ".anim-step.drop-with{box-shadow:inset 0 0 0 2px var(--cyan);" in out

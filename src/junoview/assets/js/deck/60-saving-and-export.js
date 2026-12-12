@@ -8639,7 +8639,7 @@
              back to plain text is a match across paragraphs. */
           textPages(a).forEach(function(_,n){
             out.push({si:si,idx:i,
-              label:itemLabel(s,i)+(n?', page '+(n+1):''),
+              label:itemLabel(s,i)+(n?', page '+(n+1):''),box:true,
               get:function(){return textPage(a,n).t;},
               held:linked?function(){return true;}:null,
               rep:function(st,ln,v){paraReplaceRange(a,n,st,ln,v);}});
@@ -8660,7 +8660,7 @@
       catch(e){rxBad=rxOn();return null;}
     }
     function scan(){
-      hits=[];
+      hits=[];paintHit(null);
       var re=rx();
       if(re) fields().forEach(function(f){
         var txt=f.get(),m;re.lastIndex=0;
@@ -8720,7 +8720,27 @@
       if(cur!==h.f.si){cur=h.f.si;refresh();}
       var l=stage.querySelector('.annot-layer');
       if(l) selectAnnot(l,h.f.idx);
+      paintHit(h);
       render();
+    }
+    /* The words found are lit where they stand in the box, as a
+       logbook's are selected. A highlight, not a selection: the keys stay
+       in Find for the next Enter. The box's words are its paragraphs with
+       no line break between them, and what is lit is checked against what
+       was found, so a page of the box that is not the one drawn lights
+       nothing. */
+    function paintHit(h){
+      if(!window.CSS||!CSS.highlights||typeof window.Highlight!=='function')
+        return;
+      CSS.highlights.delete('jv-find');
+      if(!h||!h.f.box) return;
+      var l=stage.querySelector('.annot-layer');
+      var tx=l&&l.querySelector('.an-item[data-idx="'+h.f.idx+'"] .an-tx');
+      if(!tx) return;
+      var t=h.f.get(),s0=h.start-t.slice(0,h.start).split('\n').length+1;
+      var r=runRange(tx,{s:s0,e:s0+h.len});
+      if(r&&r.toString()===t.substr(h.start,h.len))
+        CSS.highlights.set('jv-find',new window.Highlight(r));
     }
     function step(d){
       if(!hits.length) return;
@@ -9027,7 +9047,7 @@
     }
     function close(){
       if(typeof overlayHide==='function') overlayHide(pop);
-      pop.hidden=true;at=-1;}
+      pop.hidden=true;at=-1;paintHit(null);}
     [qi,ri].forEach(function(el){
       el.addEventListener('keydown',function(e){
         e.stopPropagation();
@@ -9069,6 +9089,7 @@
        does not go through close(). */
     if(window.MutationObserver) new MutationObserver(function(){
       if(!pop.hidden) return;
+      paintHit(null);
       var back=findLb;findLb=null;
       var sb=document.activeElement;
       if(sb&&sb.id==='rbn-search-in'&&typeof cmdClose==='function') cmdClose();

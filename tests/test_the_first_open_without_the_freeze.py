@@ -195,11 +195,14 @@ def test_every_open_into_the_editor_is_light_and_the_slide_comes_first():
     assert "if(outer&&light&&!ribbonFitStats.fits) ribbonFitAfterFrame();" \
         in run
     light = ("if(editing&&light&&!filmRows.size){\n"
-             "        if(typeof shtShow==='function') shtShow();\n"
+             "        if(typeof shtRender==='function') shtRender();\n"
              "        deckAfterFrame(")
     assert light in run
     # whether the sheet bar is up, which the stage's height depends on, is
-    # settled before the slide's fit, not with the strip
+    # settled before the slide's fit, not with the strip; its tabs and what
+    # the ribbon shows for the deck's folder are drawn with it, so neither
+    # moves a frame after the slide is drawn
+    assert "if(shtShow()) return;" in lift_fn(deck, "shtRender")
     assert run.index(light) < run.index("if(!creating) renderSlide();")
     mode = lift_fn(deck, "setUIMode")
     assert "if(ribbonFitHold&&!ribbonFitLater) ribbonFitRelease();" in mode

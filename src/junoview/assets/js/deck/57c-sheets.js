@@ -233,6 +233,10 @@
   function shtFit(want){
     var host=$('#sht-tabs');
     if(!host||shtFitting) return;
+    /* a bar that is not laid out (the editor is behind Home or a notebook)
+       has no room to fit to. It keeps the fit it had, so it is as it was
+       when the editor comes back, and not tightened for one frame first */
+    if(!host.getClientRects().length) return;
     shtFitting=true;
     try{
       var tabs=$$('.sht-tab',host);

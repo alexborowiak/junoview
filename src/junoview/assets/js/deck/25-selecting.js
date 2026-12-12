@@ -4490,15 +4490,20 @@
      is for getting somewhere: the objects the right-click menu does not
      offer, this slide's design, the panes and view switches, and the show.
      Every row presses the ribbon's own button, so each does exactly what
-     that button does. It looks and is placed like the right-click menu,
+     that button does, and a button this kind of file has put away has no
+     row (kindDoor). It looks and is placed like the right-click menu,
      and takes that menu's place. */
   function openQuickMenu(layer,s,ev){
     var old=$('#canvas-menu'); if(old) old.remove();
     var m=document.createElement('div');
     m.className='sh-menu canvas-menu quick-menu';m.id='canvas-menu';
     var at=pctPoint(layer,ev);
-    function door(id){return function(){var b=$(id); if(b) b.click();};}
+    function door(id){
+      var d=kindDoor(id);
+      return d?function(){d.click();}:null;
+    }
     function row(label,keys,fn,title,icon){
+      if(!fn) return null;
       var b=document.createElement('button');
       b.className='dbtn vw-opt';b.type='button';
       if(icon) b.innerHTML=bic(icon)+' ';
@@ -4538,7 +4543,8 @@
       'Tidier arrangements of what is here','grid');
     row('Slide master','',door('#dsg-masters'),
       'A background and furniture shared by many slides','inherit');
-    row('Order on this slide','',function(){
+    /* (the order things are revealed in is a presentation's) */
+    row('Order on this slide','',presKind(pres)?null:function(){
       if(window.SemDeckReadingOrder) window.SemDeckReadingOrder();},
       'The order things are numbered and revealed in','stagger');
     menuHead(m,'show');
@@ -4554,8 +4560,7 @@
     row('Rulers','R',door('#vw-rulers'),'Rulers along the edges','rulers');
     row('Slide sorter','',door('#vw-sorter'),'Every slide at once','sorter');
     menuHead(m,'go');
-    row('Present from here','',function(){
-      var b=$('#dc-play'); if(b) b.click();},
+    row('Present from here','',door('#dc-play'),
       'Start the show on this slide','present');
     row('Find','Ctrl+F',function(){
       if(window.SemDeckFind) window.SemDeckFind();},
@@ -4563,6 +4568,11 @@
     row('Search commands','Alt+Q',function(){
       var q=$('#rbn-search-in'); if(q){q.focus();q.select();}},
       'Type what you want to do','find');
+    /* a heading with no row left under it goes with them */
+    $$('.hd-lab',m).forEach(function(h){
+      var nx=h.nextElementSibling;
+      if(!nx||nx.classList.contains('hd-lab')) h.parentNode.removeChild(h);
+    });
     floatAt(m,ev);
   }
   /* a text box of one type, placed at the right-click, auto-sized and with
@@ -5072,7 +5082,7 @@
       cropModeOff();                     /* the frame takes the trim */
       if(l&&pres.slides[cur]) renderAnnots(l,pres.slides[cur]);
     }
-    var hint=$('#et-hint');
+    var hint=$('#et-hint'),hintWas=hint?hint.textContent:'';
     var pw='the slide';
     if(hint) hint.textContent=
       t==='text'?('Drag on '+pw+' to draw a'
@@ -5114,6 +5124,11 @@
          a mode you have just entered and cannot see; describing the
          default state would be a caption on the obvious. */
       :'';
+    /* the row the hint is in is fitted with it, not a frame after it:
+       for that frame a hint with no room would push Save and Present
+       out of the window (a mode switch fits once, at its end) */
+    if(hint&&hint.textContent!==hintWas&&!modeSwitching&&!deckEl.hidden
+       &&typeof fitTabStrip==='function') fitTabStrip();
     /* The drawing group: the mode's name over a short hint, and Cancel
        under them, in a group that exists only while a tool is armed. The
        long hint above is the first thing the fit ladder drops; this one is

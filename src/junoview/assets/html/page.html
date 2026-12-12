@@ -50,7 +50,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
     <div class="open-tabs-row" id="open-tabs-row"{bar_hidden}>
       <button class="toggle ot-home" id="ot-home" type="button"
         title="Go to Home. Nothing is closed."
-        >{logo}<span class="btxt">Home</span></button>
+        >{logo}<span class="btxt" data-t="Home">Home</span></button>
       <!-- the live servers' page, beside Home. Shown (by app.js, LIVE
            SERVERS) only while a server runs here or an online one is
            connected, unless it is pinned -->
@@ -58,7 +58,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
         hidden aria-pressed="false"
         title="Live servers: start, stop or connect a server, and see what
  each server is sharing"
-        ><i data-ic="server"></i><span class="btxt">Servers</span></button>
+        ><i data-ic="server"></i><span class="btxt" data-t="Servers">Servers</span></button>
       <!-- the References page, beside Home. Once opened it stays for the
            visit until its Close. app.js (REFERENCES) shows it; the editor
            draws the page. -->
@@ -66,7 +66,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
         hidden aria-pressed="false"
         title="References: every reference in Junoview — the global ones,
  each project's and each file's own"
-        ><i data-ic="quote"></i><span class="btxt">References</span></button>
+        ><i data-ic="quote"></i><span class="btxt" data-t="References">References</span></button>
       <div class="top-tabstrip" id="top-tabstrip" role="tablist"
         aria-label="Open documents"></div>
       <!-- a quick note, kept in the project's notes page, over whatever is

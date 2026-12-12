@@ -567,6 +567,9 @@
          buttons, and the bar is there only for highlighted words) */
       if(!el.contains(sel.anchorNode)||txOwnA(el)) return null;
       var box=el.closest('.an-item')||el;
+      /* a logbook's page is the whole column: a bubble at its corner
+         would float over the page for as long as it is being written */
+      if(box.classList&&box.classList.contains('lb-body')) return null;
       return {getBoundingClientRect:function(){
           return box.getBoundingClientRect();},
         getClientRects:function(){return [box.getBoundingClientRect()];},

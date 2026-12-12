@@ -4,7 +4,7 @@
   /* The viewer bar's measurements, defined once. The values match the deck
      ribbon so the two bars are one system: a ~14px icon, a 4px gap, the
      label and 5px of side padding. The height is a 28px target. */
-  --ab-btn-h:28px;--ab-btn-px:5px;--ab-btn-gap:4px;--open-tabs-h:37px;}
+  --ab-btn-h:28px;--ab-btn-px:5px;--ab-btn-gap:4px;--open-tabs-h:34px;}
 body.presrail-min{--presrail-w:46px;}
 
 /* ---------- compact file utility line, optional tabs, reader controls --- */
@@ -221,9 +221,12 @@ body.rbc1 .appbar .toggle:not(.fz-step):not(.fz-val){
 .nb-filebar{min-height:42px;padding:4px 8px;}
 /* while the open files are tabs, the tab names the file (its tooltip is
    the path, and Info has the rest), so the two-line identity is hidden and
-   the row is one button high */
+   the row is one button high: the height, padding and left inset the
+   editor's title row has with the tabs in it (deck.css .deck-qat), so the
+   tabs do not move when the editor opens or closes */
 body.tabs-row-on .nb-file-ident{display:none!important;}
-body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);}
+body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);
+  padding-top:3px;padding-bottom:3px;}
 .nb-file-spacer{flex:1;min-width:8px;}
 /* The reader's primary Present action uses the editor's quiet accented
    outline, not the filled state used for an already-selected toggle. */
@@ -240,7 +243,7 @@ body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);}
    anything else. */
 .open-tabs-row{display:flex;align-items:flex-end;gap:2px;flex:0 1 auto;
   min-width:220px;align-self:stretch;box-sizing:border-box;
-  margin-bottom:-4px;}
+  margin-bottom:-3px;}
 .open-tabs-row[hidden],.open-tabs-row [hidden]{display:none!important;}
 /* the button for the side list sits at the title row's far right: a worded
    button, not a tab, and never squeezed (the strip scrolls first). Open,
@@ -314,6 +317,17 @@ body.welcoming .top-tabstrip .tab.current .tab-ico,
 body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-ico{
   color:var(--cyan);}
 .top-tabstrip .tab-t{max-width:170px;}
+/* A tab is as wide unlit as lit. Its name is bold while it is the one on
+   screen, and bold words are wider, so lighting a tab moved every tab and
+   button after it. The name is repeated in data-t (app.js tabBoldRoom;
+   Home's is in page.html) and drawn bold above the name, unseen and of no
+   height, so the tab always has the room its bold name needs. */
+.open-tabs-row .ot-home .btxt[data-t]::before,
+.top-tabstrip .tab-t[data-t]::before{content:attr(data-t);display:block;
+  height:0;overflow:hidden;visibility:hidden;font-weight:600;
+  white-space:nowrap;}
+.top-tabstrip .top-pres-tab.draftonly .tab-t[data-t]::before{
+  content:attr(data-t) " \2022";}
 /* the reader's title row: its tabs join the filter row under it, which
    is the header's own colour; the line along the bottom is drawn inside
    the row so the tab on screen can cover it */
@@ -347,6 +361,10 @@ body.tabs-row-on .nb-filebar{border-bottom-width:0;
 .top-tabstrip .tab{position:relative;gap:6px;}
 .top-tabstrip .top-pres-main{gap:6px;}
 .top-tabstrip .tab-b{padding:4px 4px;}
+/* ...and stands at the tab's far end whatever the name's length: a short
+   name leaves room in a tab of the least width, and the x stood in the
+   middle of it */
+.top-tabstrip .tab>.tab-b{margin-left:auto;}
 .top-tabstrip .tab:not(.tab-sub)::before{content:"";position:absolute;
   left:0;top:9px;bottom:8px;width:1px;pointer-events:none;
   background:var(--chrome-line,#ffffff1f);}

@@ -1086,7 +1086,7 @@ def test_a_word_files_drawings_equations_and_letter_page_come_in(page):
       return pages.findIndex(r=>t>=r.top-1&&t<r.bottom);}""") == 1
 
 
-def test_a_new_logbook_is_on_auto_and_shows_where_to_write(page):
+def test_a_new_logbook_is_on_auto_and_holds_no_faint_words(page):
     # a new logbook has no page colour of its own: Auto means the app
     # theme's paper on screen (white on paper)
     pg, ctx, _ = page
@@ -1098,12 +1098,12 @@ def test_a_new_logbook_is_on_auto_and_shows_where_to_write(page):
       const c=getComputedStyle(d).color;d.remove();return c;}""")
     assert pg.evaluate("""getComputedStyle(document.querySelector(
       '#deck-stage .slide')).backgroundColor""") == paper
-    # (the box holds nothing until the first key, or one empty line)
+    # an empty page is empty: no prompt drawn on its first line
     hint = """() => {const t=document.querySelector('.lb-live .lb-tx');
       const els=[t].concat([...t.querySelectorAll(':scope>p')]);
       return els.map(e=>getComputedStyle(e,'::before').content)
         .filter(c=>c!=='none'&&c!=='normal');}"""
-    assert pg.evaluate(hint) == ['"Start writing here"']
+    assert pg.evaluate(hint) == []
     pg.keyboard.type("A", delay=0)
     time.sleep(0.3)
     assert pg.evaluate(hint) == []

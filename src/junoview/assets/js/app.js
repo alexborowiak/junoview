@@ -1750,8 +1750,24 @@
     h.classList.toggle('current',on);
     h.setAttribute('aria-pressed',on.toString());
   }
+  /* Each tab's name, repeated where the stylesheet can read it: the room
+     its bold form needs is kept under it (.tab-t::before), so a tab is as
+     wide unlit as lit. A tab that wears a version under its name is two
+     lines and keeps its own width. */
+  function tabBoldRoom(){
+    if(!topTabstrip) return;
+    var ts=topTabstrip.querySelectorAll('.tab-t');
+    for(var i=0;i<ts.length;i++){
+      var t=ts[i],n=t.firstChild;
+      var s=(n&&n.nodeType===3&&!t.classList.contains('tab-t-ver'))
+        ?n.data:'';
+      if((t.getAttribute('data-t')||'')===s) continue;
+      if(s) t.setAttribute('data-t',s); else t.removeAttribute('data-t');
+    }
+  }
   function refreshOpenTabsRow(){
     tabsArrange();   /* in the user's order, in their groups */
+    tabBoldRoom();
     var n=topTabstrip?topTabstrip.querySelectorAll('.tab').length:0;
     /* as tabs, the row is the list, one open item included, because Home
        lives on it. As a side list there are no tabs at all. */

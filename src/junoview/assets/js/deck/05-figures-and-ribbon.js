@@ -1927,7 +1927,17 @@
       }
       parts.push(p);
     });
-    return {key:parts.join('\n'),gs:gs,shown:shown,idx:idx,calc:calc};
+    /* the group an armed tool was picked from (its tile is pressed) keeps
+       its row while the tool is armed, so it is part of what is fitted */
+    var armed=null;
+    if(tool&&tool!=='select') shown.some(function(g){
+      if(!g.querySelector('[data-tool][aria-pressed="true"],'
+         +'.shape-tile.on,.tx-tile.on')) return false;
+      armed=g;return true;
+    });
+    parts.push('armed:'+(armed?idx.get(armed):''));
+    return {key:parts.join('\n'),gs:gs,shown:shown,idx:idx,calc:calc,
+      armed:armed};
   }
   /* what can move the bar's width: the classes and inline styles of the
      page, the deck and the bar, less what only rearranges the inside of
@@ -2039,7 +2049,8 @@
     }
     ribbonFitStats.fits++;
     var ctx={bar:bar,W:W,gs:inp.gs,shown:inp.shown,idx:inp.idx,
-      calc:inp.calc,fam:null,measured:0,guessed:0,stale:false};
+      calc:inp.calc,armed:inp.armed,fam:null,measured:0,guessed:0,
+      stale:false};
     ctx.calcOf=function(g){
       var c=ctx.calc.get(g);
       if(!c){c=rbnReadoutCalc(g);ctx.calc.set(g,c);}
@@ -2444,6 +2455,10 @@
     while(!ctx.stale&&over(st)&&guard++<12){
       var cand=byLeft(ctx.shown.filter(function(g){
         if(g.classList.contains('rbn-compact')||st.F.indexOf(g)>=0) return false;
+        /* the Drawing group's room never comes from the group the tool
+           was just picked from: folding it would take the pressed tile
+           away and move the whole row */
+        if(g===ctx.armed) return false;
         for(var k=0;k<RBN_NEVER_FOLD.length;k++)
           if(g.classList.contains(RBN_NEVER_FOLD[k])) return false;
         return true;}));
@@ -2473,6 +2488,12 @@
         return x.classList.contains('rbn-paragrp')?2
           :x.classList.contains('rbn-order')?1:0;};
       last.sort(function(x,y){return lastRank(x)-lastRank(y);});
+      /* the group the armed tool came from folds last of all, rather
+         than the row running past the edge */
+      if(ctx.armed&&st.F.indexOf(ctx.armed)<0&&last.indexOf(ctx.armed)<0
+         &&hasRow(ctx.armed)
+         &&!ctx.armed.classList.contains('rbn-compact'))
+        last.push(ctx.armed);
       for(var li=0;li<last.length&&!ctx.stale&&over(st);li++)
         st.F=st.F.concat([last[li]]);
     }
@@ -2777,17 +2798,37 @@
      buttons pack tighter and the hint goes, then the tab words are set a
      point smaller, and last the strip scrolls sideways. Never a second
      row, never a word lost. */
+  /* The armed tool's hint goes before any of that, on a rung of its own:
+     it is the one thing in the row that comes and goes, and with no room
+     for it the row is as it is without it. Tightened for a hint that
+     the same rung then hides, every tab would move for nothing each
+     time a tool is armed. */
   function fitTabStrip(){
     var s=$('#rbn-tabs');
     if(!s||s.hidden) return;
     var cl=s.classList;
+    cl.remove('rt-nohint');
     cl.remove('rt-c1');cl.remove('rt-c2');cl.remove('rt-c3');
     cl.remove('rt-scroll');
     if(!s.clientWidth) return;
-    if(s.scrollWidth>s.clientWidth+1) cl.add('rt-c1');
-    if(s.scrollWidth>s.clientWidth+1) cl.add('rt-c2');
-    if(s.scrollWidth>s.clientWidth+1) cl.add('rt-c3');
-    if(s.scrollWidth>s.clientWidth+1) cl.add('rt-scroll');
+    /* over is past the content edge: a row that has only run into its
+       own end padding is no wider than its box, so scrollWidth misses
+       it, and the buttons at its end would stand that far to the right */
+    var edge=s.getBoundingClientRect().left+s.clientLeft+s.clientWidth
+      -(parseFloat(getComputedStyle(s).paddingRight)||0);
+    var over=function(){
+      if(s.scrollWidth>s.clientWidth+1) return true;
+      for(var e=s.lastElementChild;e;e=e.previousElementSibling){
+        var rs=e.getClientRects();
+        if(rs.length) return rs[rs.length-1].right>edge+1;
+      }
+      return false;
+    };
+    if(over()) cl.add('rt-nohint');
+    if(over()) cl.add('rt-c1');
+    if(over()) cl.add('rt-c2');
+    if(over()) cl.add('rt-c3');
+    if(over()) cl.add('rt-scroll');
   }
   function syncViewBtns(){
     var r=$('#vw-rulers'),g=$('#vw-grid'),f=$('#vw-full'),sd=$('#vw-side');
@@ -2949,8 +2990,8 @@
     });
   }
   /* The bar grows a line while the shelf is open and loses it again, so
-     the stage is a different height either way and the page has to be
-     re-fitted to it -- the same courtesy a docking pane gets.
+     the stage is a different height either way and the page is placed
+     in it again (a fitted page keeps its size: 00 shelfHold).
      Only the clicks call this. Opening and closing must stay silent in
      themselves, because fitEditRibbon takes the shelf apart and puts it
      back on every pass and a refit from inside that would re-enter it. */
@@ -3237,7 +3278,11 @@
       .replace(/ ([\u25be\u25b4])$/,'\u00a0$1');
   }
   function rbnTwMeasure(t){
-    var w=t.split(' '); if(w.length<2) return 0;
+    var w=t.split(' ');
+    /* one word and its ▾ are one line, so the tile is as wide as both:
+       any narrower, the ▾ would go down to a line of its own */
+    if(w.length<2) return /[\u25be\u25b4]$/.test(t)
+      ?Math.round(rbnTwCtx.measureText(t).width+10)/100:0;
     var best=Infinity;
     for(var k=1;k<w.length;k++){
       best=Math.min(best,Math.max(
@@ -3627,9 +3672,25 @@
     },{passive:false});
     /* over the rest of the open editor (ribbon, film strip, panes) a
        pinch must not browser-zoom the whole app either — swallow it,
-       without zooming the page */
+       without zooming the page. The pop-up text bar and its bubble float
+       over the page: a pinch on one of them is a pinch on the page under
+       it, and zooms it as it would beside them. */
     deckEl.addEventListener('wheel',function(e){
-      if((e.ctrlKey||e.metaKey)&&!deckEl.hidden) e.preventDefault();
+      if(!(e.ctrlKey||e.metaKey)||deckEl.hidden) return;
+      var done=e.defaultPrevented;      /* the stage's own, above */
+      e.preventDefault();
+      var t=e.target;
+      if(done||mode!=='edit'||!t||!t.closest
+         ||!t.closest('.mini-tb,.mini-bubble')) return;
+      var d=Math.max(-70,Math.min(70,e.deltaY));
+      zoomGlide(zoomNow()*Math.exp(-d*0.002),e.clientX,e.clientY);
+    },{passive:false});
+    /* ...nor over what belongs to the editor but is drawn outside it (a
+       menu, a dialog, the bar of tabs above): the browser would zoom the
+       whole window while the editor is the thing on screen */
+    document.addEventListener('wheel',function(e){
+      if((e.ctrlKey||e.metaKey)&&!deckEl.hidden&&!deckEl.contains(e.target))
+        e.preventDefault();
     },{passive:false});
   })();
   (function(){

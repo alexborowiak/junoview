@@ -3087,7 +3087,7 @@
     if(d.cbBtnOut) pres.cbBtnOut=1; else delete pres.cbBtnOut;
     if(d.cbDir) pres.cbDir=d.cbDir; else delete pres.cbDir;
     if(d.scripts) pres.scripts=d.scripts; else delete pres.scripts;
-    var pageWas=pageOf().id,bgWas=deckPageBg();
+    var pageWas=pageOf().id;
     /* 'layouts' belongs in this list: histState snapshots it, and without
        reading it back a change to a custom slide layout could not be
        undone. d.layouts is always emitted and [] is truthy, so this assigns
@@ -3176,6 +3176,21 @@
     if(back.length){selSet=back;selAnnot=back[back.length-1];}
     else if(keepTitle&&sNow&&sNow.layout==='title'){
       selAnnot=keepTitle;selSet=[keepTitle];}
+    else if(sNow&&sNow.annots&&was[cur]&&was.length===pres.slides.length
+            &&!(sNow.sid&&was[cur].sid&&sNow.sid!==was[cur].sid)){
+      /* nothing selected survived: what came back is selected, so an
+         undone delete leaves the things back in hand, as in PowerPoint.
+         Only on the slide that was there, which shares the rest of its
+         things (or had none left), never on another slide moved here. */
+      var had={},kept=0,came=[],old=was[cur].annots||[];
+      old.forEach(function(a){if(a&&a.oid) had[a.oid]=1;});
+      sNow.annots.forEach(function(a,i){
+        if(!a||!a.oid) return;
+        if(had[a.oid]) kept++; else came.push(i);
+      });
+      if(came.length&&(kept||!old.length)){
+        selSet=came;selAnnot=came[came.length-1];}
+    }
     /* the styles come back as definitions only. Every text box already
        carries the sizes it had in this snapshot (applyStyleTo writes them
        in), so restyling here would overwrite the restored boxes with the
@@ -3185,7 +3200,9 @@
        two calls the picker does, and re-fit a ribbon whose column may
        have just changed shape */
     var pageChanged=pageOf().id!==pageWas;
-    if(pageChanged||deckPageBg()!==bgWas) deckZoom=0;
+    /* only another size of page is fitted again: a colour coming back
+       leaves the zoom where it was */
+    if(pageChanged) deckZoom=0;
     /* persist without recording a new history entry */
     source='draft';
     deckChanged();    /* a change all the same: see deckGen */
