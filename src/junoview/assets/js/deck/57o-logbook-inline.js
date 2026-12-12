@@ -37,6 +37,22 @@
     var h=a.h>0?a.h:(a.w||20);
     return Math.max(8,Math.min(c.bh,h/100*c.H));
   }
+  /* The room its caption takes under it, so the next line starts below
+     the caption and not under it. Worked out from the caption's words,
+     size and width, not measured, as the column's other sizes are: the
+     lines are counted at about half the font's height a letter. */
+  function lbObjCapH(got,c){
+    var ci=capOfFig(got.s,got.a);
+    if(ci<0) return 0;
+    var ca=got.s.annots[ci],a=got.a;
+    var f=c.H*(+ca.size||1.8)/100;
+    var cw=Math.max(f,(+ca.w||+a.w||20)/100*c.W);
+    var per=Math.max(4,Math.floor(cw/(f*0.52))),n=0;
+    String(ca.text||'').split('\n').forEach(function(l){
+      n+=Math.max(1,Math.ceil(l.length/per));});
+    var gap=Math.max(0,(+ca.y||0)-((+a.y||0)+(+a.h||0)))/100*c.H;
+    return Math.min(c.bh/2,gap+n*f*1.3+f*0.9);
+  }
   /* each line held by a picture, as tall as its picture (render time:
      the stored paragraph is only its mark) */
   function lbObjDecorate(tx,c){
@@ -44,7 +60,7 @@
       if(p.getAttribute('contenteditable')!=='false')
         p.setAttribute('contenteditable','false');
       var got=lbObjFind(p.getAttribute('data-obj'),c.key);
-      var h=got?lbObjLineH(got.a,c):12;
+      var h=got?Math.min(c.bh,lbObjLineH(got.a,c)+lbObjCapH(got,c)):12;
       var box=p.querySelector('.lb-objbox');
       if(!box||p.childNodes.length!==1){
         p.textContent='';
@@ -72,6 +88,10 @@
     var lines=$$('p[data-obj]',tx);
     if(!lines.length) return false;
     var top=tx.getBoundingClientRect().top,moved=false,curS=pres.slides[cur];
+    /* whether the deck was as its last undo step left it, asked before the
+       first change (the move then goes into that step) */
+    var clean=null;
+    function before(){if(clean===null) clean=lbHistClean();}
     lines.forEach(function(p){
       var got=lbObjFind(p.getAttribute('data-obj'),c.key);
       if(!got) return;
@@ -92,15 +112,16 @@
          moves by the same step, to the same page. */
       var ci=capOfFig(got.s,a),capA=ci>=0?got.s.annots[ci]:null;
       var x0=+a.x||0,y0=+a.y||0;
-      if(a.anch){delete a.anch;moved=true;}
-      if(Math.abs(x0-nx)>0.05){a.x=nx;moved=true;}
-      if(Math.abs(y0-ny)>0.05){a.y=ny;moved=true;}
+      if(a.anch){before();delete a.anch;moved=true;}
+      if(Math.abs(x0-nx)>0.05){before();a.x=nx;moved=true;}
+      if(Math.abs(y0-ny)>0.05){before();a.y=ny;moved=true;}
       if(capA&&(a.x!==x0||a.y!==y0)){
         capA.x=Math.round(((+capA.x||0)+(+a.x||0)-x0)*1000)/1000;
         capA.y=Math.round(((+capA.y||0)+(+a.y||0)-y0)*1000)/1000;
       }
       var want=c.at0+pg;
       if(want!==got.k&&pres.slides[want]){
+        before();
         /* the higher index first, so the lower one is still where it was */
         var take=[got.i];
         if(capA) take.push(ci);
@@ -112,11 +133,25 @@
         /* the object you had selected goes with it */
         if(got.s===curS&&(selAnnot===got.i||(capA&&selAnnot===ci))){
           selAnnot=null;selSet=[];}
+        /* ...and one selected after it on this page is one place up:
+           left as it was, the selection named the next object, and Cut
+           or Delete took that one too */
+        else if(got.s===curS){
+          var up=function(i){
+            if(typeof i!=='number') return i;
+            var n=i;
+            take.forEach(function(k){if(k<i) n--;});
+            return n;
+          };
+          selAnnot=up(selAnnot);
+          selSet=(selSet||[]).map(up);
+        }
         moved=true;
       }
     });
     if(moved){
       markDirty(true);
+      if(clean) histSnap=histState();
       svPaintSoonLb();
     }
     return moved;
@@ -148,7 +183,8 @@
     var fl=lbFlowOf(key);
     return parasFrom(fl,fl.text,fl.html||'');
   }
-  function lbObjInline(a,at,after,caret){
+  var lbInlineGen=0;
+  function lbObjInline(a,at,after,caret,fold){
     if(!a) return false;
     ensureOids(pres.slides[cur]);
     if(!a.oid) return false;
@@ -167,19 +203,25 @@
     lbSecStore(key,ps);
     a.wrap='inline';
     delete a.wside;delete a.anch;
-    markDirty();
+    /* (`fold`: part of the step just taken, the picture's coming) */
+    if(fold){markDirty(true);histSnap=histState();}
+    else markDirty();
     lbRerender();
     /* put in from the text: the caret goes on after the picture, as
        Word's does, on the line drawn after the picture's own. That line is
        found there, not counted: an empty line before it is dropped as the
        words are stored, so a count would name a line that is not there. */
     if(caret){
+      var gen=++lbInlineGen;
       lbCaretAfterObj(a.oid,i+1);
       /* ...and again once the page has settled round the picture (the
-         settle draws the words again and the line went with it) */
+         settle draws the words again and the line went with it), unless
+         another picture has gone in since: the caret is after that one,
+         and a line made here would come between the two */
       [0,80,240].forEach(function(ms){
         setTimeout(function(){
-          if(!lbCaretIsAfter(a.oid)) lbCaretAfterObj(a.oid,i+1);},ms);
+          if(gen===lbInlineGen&&!lbCaretIsAfter(a.oid))
+            lbCaretAfterObj(a.oid,i+1);},ms);
       });
     }
     lbSettleSoon(0);
@@ -209,6 +251,13 @@
     }
     var ix=paraEls(tx).indexOf(nx);
     lbCaretTo(ix>=0?ix:fallback,0);
+  }
+  /* whether object `oid` has a line in the running text */
+  function lbObjHeld(oid){
+    var tx=lbTx();
+    if(tx&&!tx.__lbDead&&tx.querySelector('p[data-obj="'+oid+'"]')) return true;
+    return lbSecList().some(function(r){
+      return String(lbFlowOf(r.id).html||'').indexOf('data-obj="'+oid+'"')>=0;});
   }
   /* take it out of line: its line goes, the object stays where it is */
   function lbObjOutOfLine(a){
@@ -260,10 +309,12 @@
         }
         changed=true;
       });
-      /* a picture in line with no line */
+      /* a picture in line with no line (one just made, a copy of a
+         picture in line, is given a line by lbObjAdopt) */
       var run=lbRunOf(r.id);
       for(var j=0;j<run.n;j++) (pres.slides[run.at+j].annots||[]).forEach(function(a){
-        if(a&&a.wrap==='inline'&&!(a.oid&&held[a.oid])){a.wrap='square';changed=true;}
+        if(a&&a.wrap==='inline'&&!(a.oid&&held[a.oid])){
+          if(!lbObjNew(a)){a.wrap='square';changed=true;}}
         /* ...and a line that is back (the text's own Ctrl+Z, after the
            words round the picture were deleted) has its picture in line
            again. Otherwise the picture would stay Square with a line of its
@@ -360,13 +411,35 @@
     var tx=lbTx();
     return !!tx&&document.activeElement===tx&&tx.isContentEditable;
   }
+  /* where the last picture file was dropped on a logbook's page, for
+     lbObjAdopt (the picture itself comes a moment later, read) */
+  var lbDropAt=null;
+  /* the last picture put in line as it came, and when (lbObjAdopt) */
+  var lbAdoptLast=null;
+  function lbObjDropNote(e){
+    lbDropAt=null;
+    var tx=isLogbook()&&e&&typeof e.clientY==='number'?lbTx():null;
+    if(!tx||tx.__lbDead) return;
+    /* the line it goes before, found now: the picture comes in loose
+       first, and the words move round it before it goes in line */
+    var ps=paraEls(tx),at=ps.length-1,after=true;
+    for(var k=0;k<ps.length;k++){
+      var r=ps[k].getBoundingClientRect();
+      if((r.top+r.bottom)/2>e.clientY){at=k;after=false;break;}
+    }
+    lbDropAt={i:Math.max(0,at),after:after,t:Date.now(),pres:pres};
+  }
   /* New objects on a logbook's page (lbAfterEdit): a picture, figure or
-     chart put in while the caret was in the running text goes in line,
-     after the caret's paragraph */
+     chart put in while the caret was in the running text goes in line at
+     the caret; one dropped on the page, where it was dropped */
   var lbSeenOids=null;
+  /* not on the page when lbObjAdopt last looked */
+  function lbObjNew(a){
+    return !a.oid||!!(lbSeenOids&&lbSeenOids.of===pres&&!lbSeenOids.ids[a.oid]);
+  }
   function lbObjAdopt(){
     if(!isLogbook()) return false;
-    var now={},fresh=[];
+    var now={},fresh=[],loose=[];
     /* named first (idempotent, not an edit), so an object the deck had
        before is never taken for one just put in */
     pres.slides.forEach(function(s){ensureOids(s);});
@@ -377,19 +450,84 @@
         if(lbSeenOids&&lbSeenOids.of===pres&&!lbSeenOids.ids[a.oid]&&!a.wrap
            &&(a.k==='image'||a.k==='cell'||a.k==='chart'))
           fresh.push({a:a,k:k});
+        /* a copy of a picture in line (Duplicate) */
+        else if(lbSeenOids&&lbSeenOids.of===pres&&!lbSeenOids.ids[a.oid]
+           &&a.wrap==='inline'&&!lbObjHeld(a.oid))
+          loose.push({a:a,k:k});
       });
     });
     var hadSeen=lbSeenOids&&lbSeenOids.of===pres;
     lbSeenOids={of:pres,ids:now};
-    if(!hadSeen||!fresh.length) return false;
-    var lc=lbLastCaret;
-    if(!lc||lc.pres!==pres||Date.now()-lc.t>10*60*1000) return false;
-    var f=fresh[0];
-    if(lbKey(pres.slides[f.k])!==lc.key) return false;
-    if(lbLiveKey()!==lc.key) return false;
+    if(hadSeen&&loose.length){
+      /* each in line after the line nearest where it was put: a copy
+         stands a little below its picture, so after that picture */
+      setTimeout(function(){
+        var d2=lbLive(),t=lbTx();
+        if(!d2||!t||t.__lbDead) return;
+        var fold=lbHistClean();
+        loose.forEach(function(l){
+          if(lbObjHeld(l.a.oid)||l.a.wrap!=='inline') return;
+          var c=d2._lb,ap=anchorPos(l.a,l.a.w,l.a.h||l.a.w);
+          var k=pres.slides.indexOf(lbObjFind(l.a.oid,c.key)?
+            lbObjFind(l.a.oid,c.key).s:null);
+          if(k<0) return;
+          lbObjInline(l.a,lbObjParaAt(lbTx(),c,k,ap.y/100*c.H-c.by),true,
+            false,fold);
+        });
+      },0);
+    }
+    if(!hadSeen||!fresh.length) return !!(hadSeen&&loose.length);
+    fresh=fresh.filter(function(f){
+      return lbKey(pres.slides[f.k])===lbLiveKey();});
+    var dp=lbDropAt,ch=lbAdoptLast,at=null;
+    lbDropAt=null;
+    if(!fresh.length) return false;
+    /* Where the first goes. Several put in at once (files dropped or
+       pasted together, which arrive one by one as they are read) stand
+       one under the other, each after the one before: placed by the
+       caret or the drop, the next came before the caret had moved on and
+       went in among the words. */
+    /* That holds while the caret is where the last one left it, or has
+       not moved since (the one before may not be in line yet: each goes
+       in line in the order they came, so by then it is), and nothing
+       has been dropped since. */
+    var lc0=lbLastCaret;
+    if(ch&&ch.pres===pres&&Date.now()-ch.t<10000&&!(dp&&dp.t>ch.t)
+       &&(lbCaretIsAfter(ch.oid)||!lc0||lc0.t<=ch.t))
+      at={oid:ch.oid};
+    /* a picture dropped on the page goes in where it was dropped, before
+       the first line whose middle is below the drop (after the last when
+       none is), and not where the caret last was */
+    else if(dp&&dp.pres===pres&&Date.now()-dp.t<15000)
+      at={i:dp.i,after:dp.after};
+    else {
+      var lc=lbLastCaret;
+      if(!lc||lc.pres!==pres||Date.now()-lc.t>10*60*1000) return false;
+      if(lbLiveKey()!==lc.key) return false;
+      /* At the start of a line it goes before that line, as Word's goes
+         in at the caret: the caret waits on the line after each picture,
+         so pictures put in one after another stand one under the other,
+         and one put on an empty line takes that line's place, not the
+         line below it. */
+      var c0=lc.c,atStart=!!c0&&c0.a===lc.i&&c0.b===c0.a&&!c0.ao&&!c0.bo;
+      at={i:lc.i,after:!atStart};
+    }
+    lbAdoptLast={pres:pres,oid:fresh[fresh.length-1].a.oid,t:Date.now()};
     setTimeout(function(){
-      if(!lbTx()) return;
-      lbObjInline(f.a,lc.i,true,true);
+      var t=lbTx();
+      if(!t||t.__lbDead) return;
+      /* one step with the picture's coming: Ctrl+Z takes it away, not
+         back to a picture standing loose on the page */
+      var fold=lbHistClean();
+      fresh.forEach(function(f,n){
+        var prev=n?fresh[n-1].a.oid:at.oid;
+        if(!prev){lbObjInline(f.a,at.i,at.after,true,fold);return;}
+        var ix=paraEls(lbTx()).findIndex(function(p){
+          return p.getAttribute('data-obj')===prev;});
+        /* (gone meanwhile: where the caret is) */
+        if(ix<0&&lbLastCaret&&lbLastCaret.pres===pres) ix=lbLastCaret.i;
+        if(ix>=0) lbObjInline(f.a,ix,true,true,fold);
+      });
     },0);
     return true;
   }
@@ -427,6 +565,60 @@
     lbRerender();
     lbSettleSoon(0);
     return inl.length===sel.length;
+  }
+  /* A picture in line, dragged and let go (startMove's mouseup): its line
+     goes where it was let go, as Word's does; left alone, the settle
+     would draw it back on its old line. `o` is the picture as it was
+     before the drag, put back when it lands on its own place.
+     True when this was such a drag and it is done with. */
+  function lbObjDrop(layer,s,i,o){
+    if(!isLogbook()) return false;
+    var a=(s.annots||[])[i];
+    if(!a||a.wrap!=='inline'||!a.oid) return false;
+    var tx=lbTx(),el=layer.querySelector('div.an-item[data-idx="'+i+'"]');
+    if(!tx||tx.__lbDead||!el) return false;
+    var own=tx.querySelector('p[data-obj="'+a.oid+'"]');
+    if(!own) return false;
+    var key=tx._lbKey,ps0=paraEls(tx),from=ps0.indexOf(own);
+    /* The place whose picture would stand nearest where it was let go:
+       its line before paragraph k puts its top at k's top, or, below its
+       own place, at k's top less its own line (which leaves from above).
+       Nearest, not the first line below it: let go in the blank between
+       two pages, it goes to one of them, not back. */
+    var y=el.getBoundingClientRect().top,to=from,best=Infinity;
+    var o0=own.getBoundingClientRect(),n=ps0.length;
+    var ownH=(from+1<n?ps0[from+1].getBoundingClientRect().top:o0.bottom)-o0.top;
+    for(var k=0;k<=n;k++){
+      var tk=k<n?ps0[k].getBoundingClientRect().top
+        :ps0[n-1].getBoundingClientRect().bottom;
+      var d=Math.abs((k>from?tk-ownH:tk)-y);
+      if(d<best-0.5){best=d;to=k;}
+    }
+    /* not between a table's rows: before the table */
+    while(to>0&&to<ps0.length&&ps0[to].hasAttribute('data-tbl')
+          &&ps0[to-1].hasAttribute('data-tbl')
+          &&ps0[to-1].getAttribute('data-tbl')===ps0[to].getAttribute('data-tbl'))
+      to--;
+    if(to===from||to===from+1){
+      /* its own place: back where it was, and nothing changed */
+      if(o){a.x=o.x;a.y=o.y;if(o.anch) a.anch=o.anch;}
+      renderAnnots(layer,s);paintSel(layer);
+      return true;
+    }
+    var ps=lbObjWords(key),at=-1;
+    ps.forEach(function(q,j){if(q.obj===a.oid&&at<0) at=j;});
+    if(at<0) return false;
+    var line=ps.splice(at,1)[0];
+    if(to>at) to--;
+    to=Math.max(0,Math.min(to,ps.length));
+    ps.splice(to,0,line);
+    /* text to go on with after a picture at the very end */
+    if(to===ps.length-1) ps.push(paraNew({},''));
+    lbSecStore(key,ps);
+    markDirty();
+    lbRerender();
+    lbSettleSoon(0);
+    return true;
   }
   /* the Object tab's In line with text */
   function lbObjWrapInline(){

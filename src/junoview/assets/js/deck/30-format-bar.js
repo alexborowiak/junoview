@@ -5881,6 +5881,8 @@
     var hit=e&&document.elementFromPoint(e.clientX,e.clientY),
       it=hit&&hit.closest&&hit.closest('.an-item[data-idx]');
     if(it&&stage.contains(it)) aimAtFrame((s.annots||[])[+it.dataset.idx]);
+    /* in a logbook it goes in line where it was dropped (57o) */
+    if(e&&typeof lbObjDropNote==='function') lbObjDropNote(e);
     return pasteImageFile(file);
   };
   /* words dropped on a slide, not on a box that takes them, become a text

@@ -1958,6 +1958,10 @@
         markDirty(true);
         return;
       }
+      /* a logbook's picture in line goes where it was let go in the
+         words, onto whichever page that is (57o) */
+      if(movedAny&&movers.length===1&&typeof lbObjDrop==='function'
+         &&lbObjDrop(layer,s,movers[0],origs[movers[0]])) return;
       /* let go over another slide's page in the scroll view: it goes to
          that slide (54b svCarry), one step of undo with the move */
       if(movedAny&&movers.length&&typeof svCarry==='function'

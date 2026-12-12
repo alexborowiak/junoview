@@ -879,12 +879,86 @@
   function svPaintSoonLb(){
     if(typeof svNearSoon==='function') svNearSoon();
   }
+  /* The live column laid out now, not in a moment. Before the words
+     become a step of the file's undo (histTyped): the pictures and pages
+     still stood where the words before had put them, so words the text's
+     own undo had taken away matched no step, became one, and the undo
+     after it brought them all back. */
+  function lbSettleNow(){
+    var d2=lbLive();
+    if(d2&&d2._lb&&!(lbTx()||{}).__lbDead) lbSettle(d2);
+  }
+  /* Two undo steps of a logbook that differ only in what the layout
+     makes of the same words: where a picture in line (and its caption)
+     stands and on which page, and empty pages at the end. The text's own
+     Ctrl+Z, taking words away, comes back to a step of the file's undo
+     with the pictures placed afresh, a hair from where an earlier layout
+     (another zoom, another session) had put them. Compared exactly, that
+     step was missed and the words came back at the next Ctrl+Z.
+     Zero-width spaces are not words either, nor a figure id minted for
+     numbering (histCapsUsed). */
+  function lbHistSame(a,b){
+    if(a===b) return true;
+    if(!isLogbook()||typeof a!=='string'||typeof b!=='string') return false;
+    try{return lbHistKey(JSON.parse(a),histCapsUsed(a))
+      ===lbHistKey(JSON.parse(b),histCapsUsed(b));}
+    catch(e){return false;}
+  }
+  function lbHistKey(d,used){
+    var held=[],sl=d.slides||[];
+    sl.forEach(function(s){
+      var out={},figOf={};
+      (s.annots||[]).forEach(function(a){
+        if(a&&a.cap&&!used[a.cap]) delete a.cap;});
+      (s.annots||[]).forEach(function(a,i){
+        if(!a||a.wrap!=='inline') return;
+        out[i]=1;
+        var ci=capOfFig(s,a);
+        if(ci>=0){out[ci]=1;figOf[ci]=a;}
+      });
+      s.annots=(s.annots||[]).filter(function(a,i){
+        if(!out[i]) return true;
+        var c={};
+        Object.keys(a).forEach(function(k){
+          if(k!=='x'&&k!=='y'&&k!=='anch') c[k]=a[k];});
+        /* a caption keeps where it is from its picture: the layout moves
+           the two together, and moving the caption is an edit */
+        var f=figOf[i];
+        if(f){
+          c.dx=Math.round(((+a.x||0)-(+f.x||0))*10)/10;
+          c.dy=Math.round(((+a.y||0)-(+f.y||0))*10)/10;
+        }
+        held.push(JSON.stringify(c));
+        return false;
+      });
+    });
+    while(sl.length>1&&lbPageBare(sl[sl.length-1])) sl.pop();
+    /* (a page made by the layout is named when it is made) */
+    sl.forEach(function(s){delete s.sid;});
+    held.sort();
+    /* (a picture's line is stored empty by older files, as a zero-width
+       space by newer ones) */
+    return JSON.stringify([d,held]).split(String.fromCharCode(8203)).join('');
+  }
+  /* Nothing changed since the last undo step was taken. A change the
+     layout makes on its own (a page, a picture following its line) is
+     part of that step, not one of its own (lbPageCount, lbObjPlace). */
+  function lbHistClean(){
+    return histSnap!=null&&histState()===histSnap;
+  }
   /* pages made or taken away at the end; true when the count changed */
   function lbPageCount(n,key,quiet){
     var sl=pres.slides,ch=false;
     key=key||'';
     var run=lbRunOf(key);
     if(!run.n) return false;
+    /* A page made or taken away follows from the words, so it belongs to
+       the undo step that changed them. When that step is already taken
+       (a picture deleted, then the text laid out again), the page goes
+       into it. Left out, Ctrl+Z in the text took the page as a step of
+       its own and undid only that, again at every press. */
+    var adopt=(run.n<n||(run.n>n&&run.n>1
+      &&lbPageBare(sl[run.at+run.n-1])))&&lbHistClean();
     /* pages come and go at the end of the section's own run; a page added
        or taken before the page on screen moves it along */
     while(run.n<n){
@@ -908,6 +982,7 @@
       markDirty(true);
       if(typeof renderFilm==='function') renderFilm();
     }
+    if(ch&&adopt) histSnap=histState();
     return ch;
   }
   /* every section laid out again (margins, page size or orientation
@@ -1091,7 +1166,7 @@
     if(!isLogbook()||!(back?undoStack:redoStack).length) return;
     /* (a page with no words has no place to name) */
     var c=lbCaretGet()||{a:0,ao:1e6,b:0,bo:1e6};
-    flushTextEdits();histTyped();
+    flushTextEdits();lbSettleNow();histTyped();
     if(back) undo(); else redo();
     lbCaretPut(c);
   }
@@ -1139,11 +1214,17 @@
   }
   function lbRerender(reveal){
     var c=lbCaretGet(),t=lbTx(),j=t&&t.__jvJ;
+    /* Called again from inside a redraw (the settle after it moved a
+       picture), the element is still the one being moved, with the
+       caret lifted out of it for the moment. It is kept again, or the
+       inner redraw would build a new one and the words' undo would be
+       left on the old. The outer redraw puts the caret back. */
+    var inner=!!(t&&t.__lbMoving);
     flushTextEdits();
-    if(c&&t&&!t.__lbDead){lbKeepTx=t;t.__lbMoving=1;}
+    if((c||inner)&&t&&!t.__lbDead){lbKeepTx=t;t.__lbMoving=1;}
     var keep=svFromScroll;svFromScroll=true;
     try{renderSlide();}finally{svFromScroll=keep;lbKeepTx=null;}
-    if(t) delete t.__lbMoving;
+    if(t&&!inner) delete t.__lbMoving;
     if(c){lbCaretPut(c);if(!(t&&t.__lbDead)) lbJournalBack(lbTx(),j);}
     if(c&&reveal) lbCaretReveal();
   }
@@ -1396,7 +1477,17 @@
       if(e.closest&&e.closest('.lb-body')) continue;
       var pic=e.closest&&e.closest('.sv-pic');
       if(!pic) continue;
-      if(!(e.closest('.an-item')&&!e.closest('.lb-body'))) return -1;
+      /* The page's picture is inert, so its objects are never the
+         element at a point: each one's box is asked, the top one first.
+         One behind the text leaves the press to the words. */
+      var its=$$('.an-item[data-idx]',pic),on=false;
+      for(var j=its.length-1;j>=0&&!on;j--){
+        var it=its[j];
+        if(it.closest('.lb-body')||it.classList.contains('lb-behind')) continue;
+        var r=it.getBoundingClientRect();
+        on=x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
+      }
+      if(!on) return -1;
       for(var k=0;k<svSlots.length;k++)
         if(svSlots[k]&&svSlots[k].el===pic) return k;
       return -1;

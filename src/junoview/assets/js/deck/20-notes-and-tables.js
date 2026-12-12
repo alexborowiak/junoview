@@ -1279,6 +1279,11 @@
           }
           cur=null;para(paraAttrs(c));
           walk(c,{w:['',''],soft:true,d:cx.d,lk:cx.lk,at:cx.at,root:cx.root});
+          /* a picture's line holds no words on screen (its box is drawn),
+             and is stored as it is made, a zero-width space: read back as
+             nothing, the first save after a picture went in would differ
+             from it and be one more step of undo */
+          if(cur&&cur.obj&&!cur.h) cur.h=String.fromCharCode(8203);
           cur=null;continue;
         }
         if(tg==='UL'||tg==='OL'){
@@ -3929,8 +3934,10 @@
       if(!txOwnA(el)) markDirty(quiet);
       /* a logbook's running text: each pause in the typing is a step of
          the deck's undo (histTyped, 10-decks.js) */
-      if(quiet&&el.classList.contains('lb-tx')&&typeof histTyped==='function')
+      if(quiet&&el.classList.contains('lb-tx')&&typeof histTyped==='function'){
+        if(typeof lbSettleNow==='function') lbSettleNow();
         histTyped();
+      }
     }
     el.__jvFlush=function(){commitNow(true);};
     var typeT=null;

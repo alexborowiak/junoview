@@ -2949,6 +2949,16 @@
   function histPush(){
     var st=histState();
     if(st===histSnap) return;         /* nothing actually changed */
+    /* nor when only names were minted (an oid, a figure's id), or only a
+       logbook's layout moved (lbHistSame): a step holding only those was
+       an undo that did nothing */
+    if(histSnap!=null&&Math.abs(st.length-histSnap.length)<2000){
+      try{
+        if(histNoIds(st)===histNoIds(histSnap)
+           ||(typeof lbHistSame==='function'&&lbHistSame(st,histSnap))){
+          histSnap=st;return;}
+      }catch(e){}
+    }
     undoStack.push(histSnap);
     if(undoStack.length>50){undoStack.shift();histMarksShift();}
     redoStack.length=0;histSnap=st;updateUndoBtns();
@@ -2975,13 +2985,18 @@
   function histTyped(){
     var st=histState();
     if(st===histSnap) return;
+    /* (a logbook's layout can differ by a hair for the same words, 57h
+       lbHistSame: the deck as it is becomes the step it matched) */
+    var same=typeof lbHistSame==='function'?lbHistSame:function(a,b){
+      return a===b;};
+    if(same(st,histSnap)){histSnap=st;return;}
     var n=undoStack.length,m=redoStack.length;
-    if(n&&st===undoStack[n-1]){
-      redoStack.push(histSnap);histSnap=undoStack.pop();
+    if(n&&same(st,undoStack[n-1])){
+      redoStack.push(histSnap);undoStack.pop();histSnap=st;
       updateUndoBtns();return;
     }
-    if(m&&st===redoStack[m-1]){
-      undoStack.push(histSnap);histSnap=redoStack.pop();
+    if(m&&same(st,redoStack[m-1])){
+      undoStack.push(histSnap);redoStack.pop();histSnap=st;
       updateUndoBtns();return;
     }
     histPush();
@@ -2994,8 +3009,18 @@
      word, a held nudge) is a real difference and is left for its own
      commit. */
   function histNoIds(snap){
+    var used=histCapsUsed(snap);
     return JSON.stringify(JSON.parse(snap),function(k,v){
-      return k==='oid'?undefined:v;});
+      return k==='oid'||(k==='cap'&&!used[v])?undefined:v;});
+  }
+  /* The figure ids (cap) a caption or a reference names. Numbering the
+     figures gives every picture on screen one as it is drawn
+     (figNumbersOf), and one nothing names is a minted name like an oid,
+     not an edit. */
+  function histCapsUsed(snap){
+    var used={},re=/"capOf":"([^"]+)"|\{fig:([A-Za-z0-9_-]+)\}/g,m;
+    while((m=re.exec(snap))) used[m[1]||m[2]]=1;
+    return used;
   }
   function histAdoptIds(){
     if(!pres||histSnap==null) return;

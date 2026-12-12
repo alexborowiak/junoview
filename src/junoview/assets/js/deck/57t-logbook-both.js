@@ -96,6 +96,7 @@
       if(!f) return;
       var st={kept:[],moved:0,guard:0,rg:document.createRange(),f:f};
       var ps=paraEls(tx);
+      lbGapObjLines(tx,c,bands,f,st);
       bands.forEach(function(B){
         for(var pi=0;pi<ps.length;pi++){
           var p=ps[pi];
@@ -119,6 +120,32 @@
       });
       if(!st.moved) return;
     }
+  }
+  /* A picture's own line is not split: one that would sit across a band
+     goes on below it, as it would below a Top and bottom picture, and is
+     not drawn over the picture beside the words. The room is a margin on
+     the line (drawing, like a gap: the model reads a paragraph's
+     attributes by name, never its style). `bands` empty clears them. */
+  function lbGapObjLines(tx,c,bands,f,st){
+    $$('p[data-obj]',tx).forEach(function(p){
+      var was=p.__lbBandM||0;
+      var pr=lbGapBox(p.getBoundingClientRect(),f);
+      var t0=pr.t-was,h=pr.b-pr.t,t=t0;
+      var got=bands.length?lbObjFind(p.getAttribute('data-obj'),c.key):null;
+      if(got){
+        var w=Math.min(c.bw,(got.a.w||20)/100*c.W);
+        var al=p.getAttribute('data-al')||'';
+        var l=pr.l+Math.max(0,al==='c'?(c.bw-w)/2:al==='r'?(c.bw-w):0);
+        bands.forEach(function(B){
+          if(l<B.r-0.5&&l+w>B.l+0.5&&t<B.b-0.5&&t+h>B.t+0.5) t=B.b;});
+      }
+      var m=Math.round((t-t0)*100)/100;
+      if(Math.abs(m-was)<0.5) return;
+      if(m>0) p.style.setProperty('margin-top',m+'px','important');
+      else p.style.setProperty('margin-top','');
+      p.__lbBandM=m>0?m:0;
+      st.moved++;
+    });
   }
   /* data-gapp on a paragraph while it holds a gap; true if it changed.
      (An attribute, not a class: paraDecorate redraws a paragraph's
@@ -190,6 +217,10 @@
       }
       if(n.nodeType===1&&n.tagName==='LB-GAP'){
         var gb=lbGapBox(n.getBoundingClientRect(),f),L0=lineOf(gb);
+        /* one on a line outside this band is another band's (a paragraph
+           down the side of two pictures): its own pass judges it, and
+           the sweep after the passes takes it if no band kept it */
+        if(!inBand(L0)){n=walk.nextNode();continue;}
         /* Right if it is on a line across the picture, the line's first,
            starts at or before the picture, and what follows it could not
            have fitted before the picture */
@@ -244,7 +275,10 @@
     if(!c||!tx||!d2.isConnected) return;
     var both=d2._lbBoth||[];
     if(!both.length){
-      if(tx.querySelector('lb-gap,p[data-gapp]')) lbGapQuiet(tx,function(){
+      var bm=$$('p[data-obj]',tx).some(function(p){return p.__lbBandM;});
+      if(bm||tx.querySelector('lb-gap,p[data-gapp]')) lbGapQuiet(tx,function(){
+        var f=lbGapFrame(tx,c);
+        if(f) lbGapObjLines(tx,c,[],f,{moved:0});
         $$('lb-gap',tx).forEach(function(g){g.parentNode.removeChild(g);});
         paraEls(tx).forEach(lbGapRagged);
       });

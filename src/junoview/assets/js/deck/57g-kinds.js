@@ -49,7 +49,7 @@
       /* Layout's Page has its own Size, beside Margins */
       '.rbn-pagesize'],
     starboard:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-flipfx','.rbn-build',
-      '.rbn-adv',
+      '.rbn-story','.rbn-adv',
       '#pr-loopwrap','#pl-auto',
       '.rbn-rule','.rbn-order','#anim-timing-group','.rbn-trans','.rbn-transpv',
       '.rbn-slides','.rbn-this','.rbn-layout','.rbn-version',
