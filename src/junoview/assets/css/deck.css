@@ -7502,10 +7502,11 @@ body.light .canvas-menu .vw-opt.on{color:var(--ink);}
    position:fixed, not absolute: .deck-create scrolls, and an absolutely
    positioned child would scroll away from the edge it is supposed to be
    sitting on. The shared rail remains live in the editor, so the handle
-   begins after its width rather than at the window's left edge. */
+   begins after its width rather than at the window's left edge. The
+   files pane's tab is inside the column's padding, so it adds nothing. */
 .film-resize{display:none;position:fixed;top:0;bottom:0;width:6px;
   z-index:130;cursor:col-resize;
-  left:calc(var(--deck-left,var(--presrail-w)) + var(--deck-tab-w,0px)
+  left:calc(var(--deck-left,var(--presrail-w))
     + clamp(150px,var(--film-w,min(var(--dc-w),200px)),
     var(--film-max,46vw)) - 3px);}
 .deck.editing .film-resize{display:block;}
@@ -13479,8 +13480,9 @@ body.light .src-place:hover{background:var(--surface-hover);}
 /* (the selected notes' Pin, Colour and Labels are the bar over them on the
    page, and an open note's are along its foot: Filter makes way while
    notes are selected, its Label, Type and Colour the bar's again. 59c
-   jnHomeSync sets jn-picked) */
+   jnHomeSync sets jn-picked; jn-bare is a page with no notes yet) */
 .deck.kind-notes.jn-picked:not(.jn-oncard) #edit-tools .rbn-jnfilt,
+.deck.kind-notes.jn-bare:not(.jn-oncard) #edit-tools .rbn-jnfilt,
 .deck.kind-notes.jn-nocards:not(.jn-oncard) #edit-tools .rbn-jnpick{
   display:none!important;}
 /* the selected notes' own group, there only while notes are selected */

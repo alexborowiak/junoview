@@ -696,13 +696,19 @@
        select -- Dates, a table, the graph, an empty page -- not two greyed
        buttons) */
     var nocards=!on&&!!B&&isNotesPage()&&!B.shown().length;
+    /* and Filter makes way on a page with no notes yet: four menus of
+       nothing to filter */
+    var bare=nocards&&B.st.view!=='bin'&&!jnNotesOf(pres.name).some(
+      function(n){return !n.bin;});
     /* the ribbon's Selected group: any notes selected, the bin's too */
     var selon=!on&&!!B&&isNotesPage()&&B.sel.length>0;
     if(deckEl.classList.contains('jn-oncard')!==on
        ||deckEl.classList.contains('jn-picked')!==picked
        ||deckEl.classList.contains('jn-selon')!==selon
-       ||deckEl.classList.contains('jn-nocards')!==nocards){
+       ||deckEl.classList.contains('jn-nocards')!==nocards
+       ||deckEl.classList.contains('jn-bare')!==bare){
       deckEl.classList.toggle('jn-oncard',on);
+      deckEl.classList.toggle('jn-bare',bare);
       deckEl.classList.toggle('jn-picked',picked);
       deckEl.classList.toggle('jn-selon',selon);
       deckEl.classList.toggle('jn-nocards',nocards);
