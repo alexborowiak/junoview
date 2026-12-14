@@ -982,7 +982,7 @@
     askYes({title:'Take “'+binderShort(nm,m)+'” out of the project?',
       what:'It is kept in this project. It stays in your '
         +'presentations as “'+deck+'”.',
-      ok:'Take it out',cancel:'Keep it'},function(y){if(y===true) out();});
+      ok:'Take out of project',cancel:'Keep in project'},function(y){if(y===true) out();});
   }
   /* A binder's preview, for the library's card and the Files list's
      flyout: its presentations, each by its first slide, name and count.
@@ -1156,8 +1156,8 @@
         +own.slice(0,4).map(function(d){return '“'+d+'”';}).join(', ')
         +(n>4?' and '+(n-4)+' more':'')+'. The presentations it links '
         +'to are not touched. This cannot be undone.',
-      ok:'Delete it and its '+(n===1?'copy':n+' copies'),
-      alt:'Delete only the project',cancel:'Keep it',danger:true},
+      ok:'Delete project and its '+(n===1?'copy':n+' copies'),
+      alt:'Delete only the project',cancel:'Keep project',danger:true},
       function(y){
         if(y!==true&&y!=='alt') return;
         go();

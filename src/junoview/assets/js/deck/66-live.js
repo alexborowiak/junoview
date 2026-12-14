@@ -1650,10 +1650,10 @@
       acts.appendChild(liveBtn('Remove',function(){
         askYes(mine?{title:'Remove your own link?',what:'You came in by this link, '
           +'so removing it signs you out.',
-          ok:'Remove it',cancel:'Keep it',danger:true}
+          ok:'Remove link',cancel:'Keep link',danger:true}
           :{title:'Remove this link?',what:'The link stops working and its people '
             +'are signed out.',
-          ok:'Remove it',cancel:'Keep it',danger:true},function(y){
+          ok:'Remove link',cancel:'Keep link',danger:true},function(y){
           if(y===true) liveInviteSet(inv.id,{revoke:true},
             mine?'remove':'');});
       },'dbtn-warn'));

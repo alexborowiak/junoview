@@ -1015,7 +1015,8 @@ def test_paste_has_three_placement_modes(out):
     assert "function pasteBuf(how,at,linked){" in out
     # 'place' takes neither the nudge nor the cascade
     assert "} else if(how!=='place'){" in out
-    assert "if(how!=='place'&&how!=='here') clipBuf=clipBuf.map(" in out
+    assert "if(how!=='place'&&how!=='here'&&!cutBack) clipBuf=clipBuf.map(" \
+        in out
     # 'here' moves the set, not each item, and stays on the page
     assert "function clipBox(buf){" in out
     assert "dx=pt.x-(box.l+box.r)/2;dy=pt.y-(box.t+box.b)/2;" in out

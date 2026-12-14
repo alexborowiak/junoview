@@ -286,6 +286,8 @@
   var lbHfOpen=null;     /* {k, ed, bar, slide} while one is being typed in */
   function lbHfEdit(k,skip){
     if(!isLogbook()||mode!=='edit') return;
+    /* where the caret was in the words, to go back to (lbHfDone) */
+    var back=(lbHfOpen&&lbHfOpen.back)||lbCaretGet();
     lbHfClose(true);
     var sl=stage.querySelector('.slide.sv-live')||stage.querySelector('.slide');
     if(!sl) return;
@@ -374,17 +376,18 @@
     close.innerHTML=bic('tick')+' Close';
     close.title='Close the '+name.charAt(0).toLowerCase()+name.slice(1)+' (Escape)';
     close.addEventListener('mousedown',function(e){e.preventDefault();});
-    close.addEventListener('click',function(){lbHfClose(false);});
+    close.addEventListener('click',function(){lbHfDone();});
     put.appendChild(close);
     /* the bars sit in the margin, clear of the words being typed and of
        the text */
     sl.appendChild(bar);
     lbHfBarsPlace(k,sl,ed,put,sits);
-    lbHfOpen={k:k,ed:ed,bar:bar,skip:!!skip,slide:sl,even:even,first:first};
+    lbHfOpen={k:k,ed:ed,bar:bar,skip:!!skip,slide:sl,even:even,first:first,
+      back:back};
     ed.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
-        e.preventDefault();lbHfClose(false);}
+        e.preventDefault();lbHfDone();}
     });
     ed.addEventListener('mousedown',function(e){e.stopPropagation();});
     ed.addEventListener('click',function(e){e.stopPropagation();});
@@ -473,6 +476,13 @@
       if(typeof syncFurnBtns==='function') syncFurnBtns();
     }
     lbHfEdit(k,on);
+  }
+  /* Escape, Enter or Close: what was typed is kept and the caret goes back
+     to where it was in the words, as Word goes back to the document */
+  function lbHfDone(){
+    var o=lbHfOpen;
+    lbHfClose(false);
+    if(o&&o.back&&lbCaretPut(o.back)) lbCaretReveal();
   }
   /* close it, keeping what was typed (or nothing, `drop`; `quiet`: the
      caller says it changed) */
@@ -567,6 +577,9 @@
   function lbHfBoot(){
     stage.addEventListener('dblclick',lbHfDbl,true);
     var h=$('#lb-head'),f=$('#lb-foot');
+    /* (the press leaves the caret in the words, for Escape to go back to) */
+    [h,f].forEach(function(b){
+      if(b) b.addEventListener('mousedown',function(e){e.preventDefault();});});
     if(h) h.addEventListener('click',function(){lbHfEdit('head');});
     if(f) f.addEventListener('click',function(){lbHfEdit('foot');});
     var b=$('#lb-pnum'),mn=$('#lb-pnum-menu');

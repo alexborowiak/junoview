@@ -4813,9 +4813,10 @@
       /* Ctrl+F with the caret in some words. The early return below would
          leave it to the browser, whose own find sees one slide; in a
          logbook, where the caret is in the words nearly all the time,
-         Ctrl+F would never open Find and Replace. */
+         Ctrl+F would never open Find and Replace. Ctrl+H is Word's key
+         for Replace: left to the browser it opens its history. */
       else if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
-              &&(e.key==='f'||e.key==='F')&&mode!=='view'){
+              &&/^[fh]$/i.test(e.key)&&mode!=='view'){
         e.preventDefault();
         if(window.SemDeckFind) window.SemDeckFind();
         return;
@@ -4931,7 +4932,7 @@
       /* PowerPoint's own shortcut for the same thing */
       e.preventDefault();setRibbonFold(!ribbonFolded());
     }
-    else if((e.ctrlKey||e.metaKey)&&(e.key==='f'||e.key==='F')
+    else if((e.ctrlKey||e.metaKey)&&/^[fh]$/i.test(e.key)
             &&mode!=='view'){
       /* the browser's own find can only see the one slide that is rendered,
          which for a deck is almost always the wrong answer, so Ctrl+F opens
@@ -5010,6 +5011,9 @@
       else if((e.ctrlKey||e.metaKey)&&(e.key==='d'||e.key==='D')){
         e.preventDefault();
         if(selIdxs().length) duplicateSel();
+        /* several thumbnails picked: all of them, as the bar's Duplicate
+           and PowerPoint do */
+        else if(filmPickIdx().length) dupSlides(filmPickIdx());
         else {dupSlide(cur);toast('Slide duplicated');}
       }
       /* copy and cut; paste rides the real paste event instead, so a
@@ -5097,12 +5101,19 @@
       else if(e.key.indexOf('Arrow')===0
               &&(selSet.length||selAnnot!==null)){
         e.preventDefault();
-        var st=e.shiftKey?2:0.4;
-        /* quiet, and settled on keyup (below) or 300 ms after the last
-           press: a held key is one gesture, one entry */
-        nudgeSel(e.key==='ArrowLeft'?-st:e.key==='ArrowRight'?st:0,
-                 e.key==='ArrowUp'?-st:e.key==='ArrowDown'?st:0,true);
-        nudgeArm();
+        /* Alt+Left and Alt+Right turn it 15 degrees, as in PowerPoint */
+        if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey
+           &&(e.key==='ArrowLeft'||e.key==='ArrowRight'))
+          turnSel(e.key==='ArrowRight'?15:-15);
+        else {
+          /* Ctrl nudges by about a screen pixel, Shift by a stride */
+          var st=e.shiftKey?2:(e.ctrlKey||e.metaKey)?0.1:0.4;
+          /* quiet, and settled on keyup (below) or 300 ms after the last
+             press: a held key is one gesture, one entry */
+          nudgeSel(e.key==='ArrowLeft'?-st:e.key==='ArrowRight'?st:0,
+                   e.key==='ArrowUp'?-st:e.key==='ArrowDown'?st:0,true);
+          nudgeArm();
+        }
       }
       /* with nothing selected, up/down walk the deck like the thumbnail
          strip */
@@ -5116,6 +5127,20 @@
            &&(typeof pzStepOK!=='function'||pzStepOK(nn))){
           e.preventDefault();
           cur=nn;activePane=-1;selAnnot=null;selSet=[];refreshNav();
+        }
+      }
+      /* ...and Home and End go to the first slide and the last, as in
+         PowerPoint */
+      else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey
+              &&(e.key==='Home'||e.key==='End')
+              &&!selSet.length&&selAnnot===null){
+        var hn=pres.slides.length,hs=e.key==='Home'?1:-1;
+        var he=e.key==='Home'?0:hn-1;
+        while(he>=0&&he<hn&&typeof pzStepOK==='function'&&!pzStepOK(he))
+          he+=hs;
+        if(he>=0&&he<hn&&he!==cur){
+          e.preventDefault();
+          cur=he;activePane=-1;selAnnot=null;selSet=[];refreshNav();
         }
       }
       /* ...and the keys you chose walk the parts, where the talk has them

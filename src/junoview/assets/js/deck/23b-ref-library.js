@@ -594,7 +594,7 @@
         ['trash','Remove','Take it out of the global references',function(){
           askYes({title:'Remove “'+k+'” from Global?',
             what:'Files that cite it keep their copy. Other files will not find it.',
-            ok:'Remove it',cancel:'Keep it',danger:true},function(y){
+            ok:'Remove reference',cancel:'Keep reference',danger:true},function(y){
             if(y===true){rlDrop(k);rlSay('Removed [@'+k+'] from Global');}});}]],id);
     });
     host.appendChild(list);
@@ -744,7 +744,7 @@
             ['trash','Remove','Take it out of '+projBase(b.path),function(){
               askYes({title:'Remove “'+k+'” from “'+p.bn+'”?',
                 what:'It is taken out of '+projBase(b.path)+'. Files citing it will show ?'+k+' unless Global has it.',
-                ok:'Remove it',cancel:'Keep it',danger:true},function(y){
+                ok:'Remove reference',cancel:'Keep reference',danger:true},function(y){
                 if(y===true){rlProjDrop(p.bn,k,b.id);rlPageDraw();}});}]],id);
         });
       });

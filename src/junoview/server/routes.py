@@ -135,13 +135,13 @@ def resolve_image_path(root: Path, raw: str) -> Path:
     if not mime:
         what = NOT_AN_IMAGE.get(f.suffix.lower())
         raise ValueError(
-            f"{f.name} is {what} \u2014 not a picture a deck can carry"
-            if what else f"{f.name} is not a picture this can read")
+            f"{f.name} is {what} \u2014 not a picture a slide can show"
+            if what else f"{f.name} is not a picture Junoview can read")
     size = f.stat().st_size
     if size > EMBED_CAP:
         raise ValueError(
             f"{f.name} is {size // (1024 * 1024)} MB, over the "
-            f"{EMBED_CAP // (1024 * 1024)} MB a deck will carry")
+            f"{EMBED_CAP // (1024 * 1024)} MB limit for a picture")
     return f
 
 

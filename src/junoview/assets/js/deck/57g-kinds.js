@@ -332,8 +332,7 @@
     }
     say('mi-this','this '+w);
     say('mi-del','Delete '+w);
-    say('mi-dl','This '+w+' as one .junoview.html file, to keep, send, or '
-      +'open in Junoview later','title');
+    say('mi-dl','This '+w+' as one .junoview.html file','title');
     say('mi-review',presKind(pres)==='logbook'
       ?'The logbook as Markdown, with what Proofread finds, to copy or save'
       :'Save the deck’s words as Markdown','title');
@@ -702,8 +701,8 @@
     var p=document.createElement('p');p.className='grp-say';
     p.textContent=rk
       ?'Presentations, logbooks and starboards open as tabs beside this one.'
-      :'Logbooks and starboards open as tabs beside this talk. Add a presentation '
-        +'to make it part of the talk.';
+      :'Logbooks and starboards open as tabs beside this presentation. Add '
+        +'a presentation to make it part of this one.';
     var list=document.createElement('div');list.className='grp-list';
     var rows=groupCandidates(root);
     if(!rows.length){

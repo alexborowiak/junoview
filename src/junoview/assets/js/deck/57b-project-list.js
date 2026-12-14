@@ -428,7 +428,7 @@
     if(b.classList.contains('pj-dir')){
       var f=b.dataset.folder;
       menuHead(m,'folder “'+f+'”');
-      row(b.getAttribute('aria-expanded')==='true'?'Fold it':'Open it',
+      row(b.getAttribute('aria-expanded')==='true'?'Collapse folder':'Expand folder',
         function(){pjToggleRow(b);});
       row('Rename',function(){pjRenameFolder(f);});
       row('Delete the folder',function(){deleteFolder(f);},
@@ -436,13 +436,13 @@
     } else if(b.classList.contains('pj-part')){
       menuHead(m,'a part of “'+b.dataset.of+'”');
       row('Open “'+nm+'”',function(){pjOpen(b,null);});
-      row('Open the talk “'+b.dataset.of+'”',function(){
+      row('Open the presentation “'+b.dataset.of+'”',function(){
         choosePresentation(b.dataset.of);});
     } else if(b.classList.contains('pj-member')){
       menuHead(m,'in the group “'+b.dataset.of+'”');
-      row('Show it in the group',function(){pjOpen(b,null);});
-      row('Open it on its own',function(){choosePresentation(nm);},
-        'Its own tab, out of the group');
+      row('Show in the group',function(){pjOpen(b,null);});
+      row('Open in a tab of its own',function(){choosePresentation(nm);},
+        'Out of the group');
     } else {
       var r=null;
       libraryRows().forEach(function(x){if(x.name===nm) r=x;});
@@ -479,6 +479,9 @@
         'Asks first','warn');
     }
     overlayMount(null,m);
+    /* opened from the Files pane, which floats over the editor: on the
+       page itself, as the editor's own stacking would put it under */
+    if(b.closest&&b.closest('#filespane')) document.body.appendChild(m);
     m.style.position='fixed';m.style.zIndex='240';
     var mw=m.offsetWidth||220,mh=m.offsetHeight||0;
     m.style.left=Math.max(8,Math.min(ev.clientX,innerWidth-mw-8))+'px';

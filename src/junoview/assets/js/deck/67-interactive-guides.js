@@ -339,7 +339,12 @@
        at:function(){return gdObjEl('Big picture');},
        needs:function(){return gdLinked('Big picture','Small picture');},
        enter:function(m){
-         var o=gdObj('Big picture');m.w=o?o.a.w:0;},
+         var o=gdObj('Big picture');m.w=o?o.a.w:0;
+         /* both pictures are still picked from linking them, and a pick
+            of two shows only the pair's corners: the step starts with
+            this picture alone in hand, its own corners showing */
+         var l=$('#deck-stage .annot-layer');
+         if(o&&l) selectAnnot(l,o.i);},
        done:function(m){
          var o=gdObj('Big picture');
          return !!o&&Math.abs(o.a.w-m.w)>0.5&&!gdRun.down;}}])},

@@ -1719,6 +1719,11 @@
   var overlayNow=null;
   function overlaySync(){
     overlayNow=overlayStack.length?overlayStack[overlayStack.length-1]:null;
+    /* The Files pane's tab is fixed above the whole editor layer, so a
+       menu inside it that reaches the window's edge would open under the
+       tab: the tab stands down while one is open (app.css) */
+    document.body.classList.toggle('deck-menu-open',
+      overlayStack.some(function(o){return !o.menu.hidden;}));
   }
   function overlayCloseOne(o){
     o.menu.hidden=true;

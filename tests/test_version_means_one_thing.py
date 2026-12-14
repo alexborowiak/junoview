@@ -32,7 +32,7 @@ def test_every_word_about_a_subset_says_custom_show(out):
                 "askText({title:'New custom show',label:'Name',",
                 "toast('Custom show renamed to “'+v+'”');",
                 "askText({title:'Name this custom show',value:old,",
-                "ok:'Delete custom show',cancel:'Keep it',danger:true}",
+                "ok:'Delete custom show',cancel:'Keep custom show',danger:true}",
                 "String(name||'').trim()||'Short talk';"):
         assert now in out, now
     for gone in ("'in these versions'", "'which version'",

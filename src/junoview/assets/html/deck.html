@@ -39,7 +39,7 @@
       <!-- the bar folds away while presenting; this returns it to folded
            when it was kept open from the Controls tab -->
       <button class="dbtn" id="deck-top-fold" type="button"
-        title="Fold the bar away; the top edge brings it back"
+        title="Hide the bar; the top edge of the screen brings it back"
         ><i data-ic="collapse"></i> Hide</button>
     </span>
   </div>
@@ -323,8 +323,8 @@
         <button class="dc-mi" id="mi-new">Presentation</button>
         <!-- the other two kinds of deck -->
         <button class="dc-mi" id="mi-newlog"
-          title="A document of running text on A4 pages, like a word
- processor's">Logbook</button>
+          title="Running text on A4 pages, like a word
+ processor">Logbook</button>
         <button class="dc-mi" id="mi-newstar"
           title="One endless board to pan and zoom, with a starting
  point">Starboard</button>
@@ -412,7 +412,7 @@
           title="This presentation as one .junoview.html file">Download a copy</button>
         <!-- the New question of its kind then offers it -->
         <button class="dc-mi" id="mi-lbtpl" data-kinds="deck starboard logbook"
-          title="Offer this as a starting point when a new one is made"
+          title="Use this file as a starting point for new files"
           >Save as template</button>
         <!-- the binder's own rows, under a heading of their own, apart from
              the file on screen (kindMenuWords) -->
@@ -572,8 +572,8 @@
       title="Go to a note, today's note, types, templates and labels">Organise</button>
     <button class="rbn-tab" id="rbn-tab-design" role="tab" data-tab="design"
       aria-selected="false"
-      title="How the page itself looks — its size, layout and
- background">Design</button>
+      title="How the page looks: its size, layout and background"
+      >Design</button>
     <!-- A talk of several presentations, on one tab: where they show, how
          they close as you move, live copies and embedding, and a binder's
          own settings. -->
@@ -583,7 +583,7 @@
          (tabHasContent). -->
     <button class="rbn-tab" id="rbn-tab-folder" role="tab" data-tab="folder"
       aria-selected="false"
-      title="The project's files: new ones, one of yours brought in, joining and saving">File control</button>
+      title="The project's files: new files, adding your own, joining and saving">File control</button>
     <!-- No Parts tab: New section, Split by size and the sections'
          Settings are View's Sections group -->
     <!-- Animation is its own tab. A build is not an insertion: a slide is
@@ -591,8 +591,8 @@
          on it. -->
     <button class="rbn-tab" id="rbn-tab-animation" role="tab"
       data-tab="animation" aria-selected="false"
-      title="How things arrive during playback — the effect, the order,
- and the builds">Animation</button>
+      title="How things arrive on each click: the effect, the order and
+ the timing">Animation</button>
     <!-- View is its own tab. Rulers, the grid, full screen, the side
          toolbar, Review, Layers and Notes are about looking at the page, not
          about slides. -->
@@ -678,7 +678,7 @@
               title="Choose the file this presentation saves to"
               >Change</button><button class="dbtn sv-chg"
               id="sv-openloc" hidden
-              title="Browse the folder this is saved in, to open a file"
+              title="Open the folder this file is saved in"
               >Open location</button></span>
             <span class="sv-lab" id="tg-dhead">Default folder</span>
             <span class="sv-where" id="sv-default"></span>
@@ -2648,7 +2648,7 @@
               <button class="dbtn rbn-sm lb-st" data-st="" aria-pressed="false"
                 title="Normal text"><i data-ic="text"></i> Normal</button>
               <button class="dbtn rbn-sm lb-st" data-st="title" aria-pressed="false"
-                title="The document's title"><i data-ic="textcase"></i> Title</button>
+                title="A title, the largest style"><i data-ic="textcase"></i> Title</button>
               <button class="dbtn rbn-sm lb-st" data-st="subtitle" aria-pressed="false"
                 title="A line under the title"><i data-ic="textcase"></i> Subtitle</button>
               <button class="dbtn rbn-sm lb-st" data-st="h1" aria-pressed="false"
@@ -3086,10 +3086,10 @@
             data-kinds="logbook" data-fold-ic="footer">
             <span class="rbn-row">
               <button class="fx-tile big-tile rbn-tall" id="lb-fn"
-                title="A footnote at the caret (Ctrl+Alt+F)"
+                title="A numbered note at the foot of the page (Ctrl+Alt+F)"
                 ><i data-ic="footer"></i><span>Insert footnote</span></button>
               <button class="fx-tile big-tile rbn-tall" id="lb-en"
-                title="An endnote at the caret, numbered i, ii, iii
+                title="A note at the end of the logbook, numbered i, ii, iii
  (Ctrl+Alt+D)"><i data-ic="numlist"></i><span>Insert endnote</span></button>
             </span>
             <span class="rbn-lab">Footnotes</span>
@@ -3139,9 +3139,9 @@
                 title="Undo the change at the caret (or those selected)"
                 ><i data-ic="exit"></i> Reject</button>
               <button class="dbtn rbn-sm" id="lb-accall"
-                title="Keep every change in the document"><i data-ic="tick"></i> Accept all</button>
+                title="Keep every change in the logbook"><i data-ic="tick"></i> Accept all</button>
               <button class="dbtn rbn-sm" id="lb-rejall"
-                title="Undo every change in the document"><i data-ic="exit"></i> Reject all</button>
+                title="Undo every change in the logbook"><i data-ic="exit"></i> Reject all</button>
               <button class="dbtn rbn-sm" id="lb-chprev"
                 title="The change before the caret"><i data-ic="prev"></i> Previous</button>
               <button class="dbtn rbn-sm" id="lb-chnext"
@@ -3157,7 +3157,7 @@
               <button class="fx-tile big-tile rbn-tall" id="lb-proof"
                 aria-pressed="false"
                 title="Check for repeats, mixed spellings, unexplained
- abbreviations, long sentences and notes"
+ abbreviations, long sentences and notes left in the text"
                 ><i data-ic="proof"></i><span>Proofread</span></button>
               <button class="dbtn rbn-sm" id="lb-count"
                 aria-haspopup="true" aria-expanded="false"
@@ -3909,8 +3909,8 @@
               <span class="sh-drop opt-drop" id="fmt-pinwrap" hidden>
                 <button class="dbtn etm" id="fmt-pin" aria-haspopup="true"
                   aria-expanded="false"
-                  title="Pin this to a corner or edge; it keeps its distance
- there"
+                  title="Pin this object to a corner or edge of the page; it
+ keeps its distance when the page changes size"
                   ><i data-ic="pin"></i> Pinned &#9662;</button>
                 <div class="sh-menu opt-panel" id="fmt-pin-menu" hidden
                   data-built="1">
@@ -5766,7 +5766,8 @@
         <!-- a logbook's word count, in sight on every tab (57h6) -->
         <button class="dbtn sht-btn sht-words" id="sht-words" type="button"
           hidden aria-haspopup="true" aria-expanded="false"
-          title="Word count; press for headings, exclusions and the word limit"
+          title="Word count; press for each heading's words, what is left
+ out and the word limit"
           ><i data-ic="doc"></i> <span class="lb-count-t"
             id="sht-words-t">0 words</span></button>
         <!-- the live zoom bar moves here while sheets are shown -->
@@ -5793,7 +5794,7 @@
            also on a key. -->
       <button class="dbtn talkbtn" id="talkbtn" aria-haspopup="true"
         aria-expanded="false"
-        title="Talk settings: skip builds or enlarge words for the room (T)"
+        title="Talk settings: skip animations or enlarge words for the room (T)"
         ><i data-ic="present"></i>
         Talk</button>
       <aside class="talkpane" id="talkpane" hidden role="dialog"

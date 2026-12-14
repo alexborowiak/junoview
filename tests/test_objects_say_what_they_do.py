@@ -275,7 +275,7 @@ def test_the_review_wording():
                 "'Make this an ordinary object; other clones stay'",
                 "'Saved. There are no other clones yet.'",
                 "' other clone'+(k===1?'':'s')+' updated'",
-                "' more: pinning, clones, matching, who sees it, order, master, "
+                "'pinning, clones, matching, who sees it, order, master, "
                 "chart, guides'",
                 "menuHead(m,'link');", "menuHead(m,'default style');",
                 "return 'Master: '+((mm&&mm.name)||'none');",

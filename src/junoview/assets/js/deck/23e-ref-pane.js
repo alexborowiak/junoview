@@ -362,7 +362,7 @@
     if(kind==='global'){
       askYes({title:'Remove “'+k+'” from Global?',
         what:'Removed from Global for every file. Files that cite it keep their copy.',
-        ok:'Remove it',cancel:'Keep it',danger:true},function(y){
+        ok:'Remove reference',cancel:'Keep reference',danger:true},function(y){
         if(y===true) rlDrop(k);});
       return;
     }
@@ -376,7 +376,7 @@
     askYes({title:'Remove “'+k+'”?',
       what:'It is taken out of '+from+'. It is cited in this '+rpKind()
         +': the citation will read ?'+k+' until it is added back.',
-      ok:'Remove it',cancel:'Keep it',danger:true},function(y){
+      ok:'Remove reference',cancel:'Keep reference',danger:true},function(y){
       if(y===true) drop();});
   }
   /* a key cited and found nowhere: the form, its key already given */

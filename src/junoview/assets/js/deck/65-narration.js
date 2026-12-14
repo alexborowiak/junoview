@@ -590,7 +590,8 @@
     return c?', '+c+' click'+(c===1?'':'s'):', goes on by itself';
   }
   function narrClkTitle(n){
-    if(!narrRuns(n)) return 'Recorded without clicks: you click on yourself';
+    if(!narrRuns(n)) return 'Recorded without clicks: you click through the '
+      +'slide yourself';
     return (n.clk.length?'Recorded with its clicks; the show moves on by itself'
       :'The show moves on when this recording ends')
       +'. Talk › Recorded clicks turns this off';

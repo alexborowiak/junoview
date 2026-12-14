@@ -2,9 +2,9 @@
 """Word styles as live references, in a browser.
 
 Highlighted words wear a word style's name (Emphasis, Term, Code) from the
-mini toolbar; the deck's pres.tstyles says what each looks like, and
-changing it changes every word wearing it: drawn, kept, and taken back by
-Ctrl+Z.
+ribbon's Word style group; the deck's pres.tstyles says what each looks
+like, and changing it changes every word wearing it: drawn, kept, and
+taken back by Ctrl+Z.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
 """
@@ -28,17 +28,19 @@ def test_a_word_style_is_worn_by_name_and_changes_everywhere(open_deck):
     select_text(pg)
     assert pg.evaluate(HIGHLIGHT, "beta")
     pg.wait_for_timeout(500)
-    labels = pg.evaluate("[...document.querySelectorAll('#mini-tb .mini-cs')]"
-                         ".map(b=>b.textContent)")
+    labels = pg.evaluate("[...document.querySelectorAll('#edit-tools "
+                         ".rbn-wordstyle .rbn-cs')].map(b=>b.textContent.trim())")
     assert labels == ["Emphasis", "Term", "Code"]
-    pg.evaluate("document.querySelector('#mini-tb .mini-cs[data-cs=term]')"
+    pg.evaluate("document.querySelector('#edit-tools .rbn-wordstyle .rbn-cs"
+                "[data-cs=term]')"
                 ".click()")
     pg.wait_for_timeout(400)
     run = pg.evaluate("document.querySelector('.annot-layer "
                       "[data-cs=\"term\"]').textContent")
     assert run == "beta"
-    assert pg.evaluate("document.querySelector('#mini-tb .mini-cs"
-                       "[data-cs=term]').getAttribute('aria-pressed')") == "true"
+    assert pg.evaluate("document.querySelector('#edit-tools .rbn-wordstyle "
+                       ".rbn-cs[data-cs=term]').getAttribute('aria-pressed')"
+                       ) == "true"
     # drawn bold by the deck's sheet
     assert pg.evaluate("getComputedStyle(document.querySelector("
                        "'.annot-layer [data-cs=\"term\"]')).fontWeight") == "700"

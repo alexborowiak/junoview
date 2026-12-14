@@ -193,6 +193,17 @@
       var r=document.createRange();r.selectNodeContents(ed);r.collapse(false);
       var s=window.getSelection();s.removeAllRanges();s.addRange(r);
     }catch(e){}
+    lbFnShow(p);
+  }
+  /* the note being typed (or the caret back from it) in sight: the notes
+     sit at the page's foot, often below the view */
+  function lbFnShow(el){
+    var er=el.getBoundingClientRect(),sr=stage.getBoundingClientRect(),dy=0;
+    if(er.bottom>sr.bottom-28) dy=er.bottom-(sr.bottom-28);
+    else if(er.top<sr.top+28) dy=er.top-(sr.top+28);
+    if(Math.abs(dy)<1) return;
+    if(typeof svIgnoreUntil==='number') svIgnoreUntil=performance.now()+250;
+    stage.scrollTop+=dy;
   }
   function lbFnClose(){
     var o=lbFnOpen;
@@ -219,6 +230,7 @@
             var r=document.createRange();r.setStartAfter(mk);r.collapse(true);
             var s=window.getSelection();s.removeAllRanges();s.addRange(r);
           }catch(e){}
+          lbFnShow(mk);
         }
       }
     }

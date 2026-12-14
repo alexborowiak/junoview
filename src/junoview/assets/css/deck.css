@@ -10927,7 +10927,7 @@ body.light .rs-find{background:#fff;color:var(--ink);}
 body.light .fdp-opt b{color:var(--ink);}
 body.light .fdp-why{color:var(--ink-2,#555);}
 /* a file's menu names the file as it reads, its first letter as typed */
-.sh-menu .hd-lab.fdp-mh::first-letter{text-transform:none;}
+.hd-lab.fdp-mh::first-letter{text-transform:none;}
 .sh-menu .vw-opt.fdp-del{color:var(--danger,#e06c6c);}
 /* hidden from the tabs: last in the list, quieter, and said */
 .fdp-row.fdp-hid{opacity:.72;}

@@ -3605,7 +3605,7 @@
       if(!(pid&&secId===pid&&slides.every(function(s){
           return partOfSlide(s)===pid;}))){
         toast('Slides of a linked presentation move with it. Right-click its '
-          +'heading',8000);
+          +'heading to move the whole presentation',8000);
         return;
       }
       lk=partLink(pid);
@@ -3821,8 +3821,9 @@
       what:'\u201c'+sn+'\u201d and its '+n+' '+(nt?'note':lb?'page':'slide')
         +(n===1?'':'s')+' are deleted for good'
         +(m.own?'':', here and among your files')+'. This cannot be undone.',
-      ok:'Delete',alt:m.own?'Save as own file':'Only take it out',
-      cancel:'Keep it',danger:true},
+      ok:'Delete',alt:m.own?'Save as own file':'Only take out of project',
+      cancel:'Keep '+(nt?'notes page':lb?'logbook':d&&presKind(d)==='starboard'
+        ?'starboard':'presentation'),danger:true},
       function(y){
         if(y==='alt'&&!m.own){
           binderRemove(nm,m.deck,true);setTimeout(folderPageDraw,0);return;}

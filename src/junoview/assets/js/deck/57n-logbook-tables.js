@@ -135,6 +135,7 @@
   /* the keys in a table row; true when one was handled */
   function lbTblKey(e,tx){
     var k=e.key;
+    if((k==='ArrowUp'||k==='ArrowDown')&&lbTblUpDown(e,k==='ArrowUp')) return true;
     if(k!=='Tab'&&k!=='Enter'&&k!=='Backspace'&&k!=='Delete') return false;
     var at=lbTblAt();
     if(!at||!at.cell) return false;
@@ -204,6 +205,78 @@
         e.preventDefault();e.stopPropagation();return true;}
     }
     return false;
+  }
+  /* Up and Down from a cell's first or last line go to the cell above or
+     below, and out of the first or last row to the line above or below
+     the table, as Word's do. The browser's own step inside a row (a grid)
+     goes to the cell beside instead. Within a cell's lines it is left. */
+  function lbTblUpDown(e,up){
+    if(e.shiftKey||e.ctrlKey||e.metaKey||e.altKey) return false;
+    var at=lbTblAt(),s=window.getSelection();
+    if(!at||!at.cell||!s.isCollapsed) return false;
+    var cb=at.cell.getBoundingClientRect();
+    var r=s.getRangeAt(0),cr=r.getClientRects()[0]||r.getBoundingClientRect();
+    /* a caret put beside a cell's words (Tab puts it there) has no box:
+       the words' own end or start is asked instead */
+    if(!(cr&&cr.height)&&r.startContainer.nodeType===1){
+      var kids=r.startContainer.childNodes,ko=r.startOffset,tn=kids[ko-1];
+      var g2=document.createRange();
+      if(tn&&tn.nodeType===3&&tn.nodeValue.length) g2.setStart(tn,tn.nodeValue.length);
+      else if((tn=kids[ko])&&tn.nodeType===3) g2.setStart(tn,0);
+      else tn=null;
+      if(tn){g2.collapse(true);cr=g2.getClientRects()[0]||cr;}
+    }
+    /* where a line wraps, the caret's own box is the end of the line
+       before while it is drawn at the start of the next: the letter after
+       it says which line it is on */
+    var rc=r.startContainer;
+    if(rc.nodeType===3&&r.startOffset<rc.nodeValue.length){
+      var g4=document.createRange();
+      g4.setStart(rc,r.startOffset);g4.setEnd(rc,r.startOffset+1);
+      var lr=g4.getClientRects()[0];
+      if(lr&&lr.height) cr=lr;
+    }
+    /* the first or last line's place: a range at an element's edge has no
+       box, so it is put in the first or last of its words */
+    function edgeOf(el,start){
+      var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),t,pick=null;
+      while((t=w.nextNode())){
+        if(t.nodeValue.replace(/​/g,'').length){pick=t;if(start) break;}
+      }
+      if(!pick) return null;
+      var g=document.createRange();
+      g.setStart(pick,start?0:pick.nodeValue.length);g.collapse(true);
+      return g.getClientRects()[0]||null;
+    }
+    var er=edgeOf(at.cell,up);
+    if(cr&&cr.height&&er&&er.height&&Math.abs(er.top-cr.top)>cr.height/2) return false;
+    var x=cr&&cr.height?cr.left:cb.left+4;
+    /* the drawn cell across from the caret in the next row that has one
+       (a cell merged over several rows is passed through) */
+    var rows=lbTblRows(at.p),go=null;
+    for(var j=rows.indexOf(at.p)+(up?-1:1);j>=0&&j<rows.length&&!go;j+=up?-1:1){
+      lbTblCells(rows[j]).some(function(c){
+        if(c.hasAttribute('data-cv')||c===at.cell) return false;
+        var b=c.getBoundingClientRect();
+        if(b.width&&x>=b.left-1&&x<=b.right+1){go=c;return true;}
+        return false;
+      });
+    }
+    if(!go){
+      go=up?rows[0].previousElementSibling:rows[rows.length-1].nextElementSibling;
+      if(!go||go.tagName!=='P') return false;
+    }
+    e.preventDefault();e.stopPropagation();
+    var gb=go.getBoundingClientRect(),nr=edgeOf(go,!up),put=null;
+    var y=nr&&nr.height?nr.top+nr.height/2:(up?gb.bottom-6:gb.top+6);
+    try{
+      if(document.caretRangeFromPoint)
+        put=document.caretRangeFromPoint(Math.min(Math.max(x,gb.left+1),gb.right-1),y);
+    }catch(err){}
+    if(put&&go.contains(put.startContainer)){s.removeAllRanges();s.addRange(put);}
+    else lbTblCaretIn(go,up);
+    if(typeof lbCaretReveal==='function') lbCaretReveal();
+    return true;
   }
   /* A row put in before row `at` of the grid (G.nr: after the last), its
      cells looking as row `like`'s do. A cell merged down past the place

@@ -92,7 +92,7 @@
     if(!next) return;
     var u=targets[at+1];
     if(!u){show(next,false);return;}
-    next.textContent='Open it in Junoview at '+host(u)+' instead';
+    next.textContent='Open this file in Junoview at '+host(u)+' instead';
     show(next,true);
   }
   btn.addEventListener('click',function(){open(at>=0?at:0);});

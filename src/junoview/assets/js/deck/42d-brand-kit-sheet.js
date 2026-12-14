@@ -405,7 +405,7 @@
     })).then(function(){return n;});
   }
   function kitPicSect(left,k){
-    var s=kitSect(left,'Logos and pictures','In Insert › Image. Changing a picture here changes it on every slide.'),g=kitEl('div','kit-pics-g');
+    var s=kitSect(left,'Logos and pictures','In Insert › Picture. Changing a picture here changes it on every slide.'),g=kitEl('div','kit-pics-g');
     (k.pics||[]).forEach(function(p){
       var c=kitEl('div','kit-piccard'),im=document.createElement('img');
       im.src=p.src;im.alt='';

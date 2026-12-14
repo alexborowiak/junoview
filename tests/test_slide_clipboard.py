@@ -21,6 +21,10 @@ def test_slide_copy_is_a_snapshot_and_the_latest_internal_copy(out):
 
 def test_slide_shortcuts_defer_to_an_object_selection(out):
     assert ("        if(selIdxs().length) duplicateSel();\n"
+            "        /* several thumbnails picked: all of them, as the bar's"
+            " Duplicate\n"
+            "           and PowerPoint do */\n"
+            "        else if(filmPickIdx().length) dupSlides(filmPickIdx());\n"
             "        else {dupSlide(cur);toast('Slide duplicated');}") in out
     assert ("        else if(slideCopy(cur)){\n"
             "          e.preventDefault();toast('Slide copied');}") in out

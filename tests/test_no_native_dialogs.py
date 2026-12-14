@@ -74,7 +74,7 @@ def test_deleting_a_presentation_is_one_red_question(out):
     fn = out.split("  function askDeleteDeck(nm,go){")[1].split("\n  }\n")[0]
     # a folder is called a folder in the same question
     assert "ok:isF?'Delete the folder':'Delete presentation'," in fn
-    assert "cancel:isF?'Keep the folder':'Keep it',danger:true}" in fn
+    assert "cancel:isF?'Keep the folder':'Keep presentation',danger:true}" in fn
     assert out.count("askDeleteDeck(") >= 4   # declaration + three doors
     assert ".ask-dlg .dbtn.primary.dbtn-warn{background:var(--danger);" in out
 

@@ -20,7 +20,7 @@
   var LB_LN_GAP=6.35;            /* mm from the text, Word's Auto */
   var LB_LN_SZ=0.8;              /* of the running text's type */
   var LB_LN_MS=[['','Off','No line numbers'],
-    ['doc','Through the document','1, 2, 3 from the first page to the last'],
+    ['doc','Through the logbook','1, 2, 3 from the first page to the last'],
     ['page','Start again on each page','Each page counted from 1'],
     ['sec','Start again in each section','Each section counted from 1']];
   var LB_LN_NS=[[1,'Every line'],[2,'Every 2nd line'],[5,'Every 5th line'],

@@ -1888,6 +1888,15 @@
           }
         }
       }
+      /* Shift held keeps the move straight across or straight down, as
+         in PowerPoint: the lesser way the pointer went is dropped, with
+         its snap */
+      if(ev.shiftKey){
+        var acr=Math.abs(ev.clientX-ev0.clientX)
+          >=Math.abs(ev.clientY-ev0.clientY);
+        if(acr){dy=0;sy=null;} else {dx=0;sx=null;}
+        gapMarks=gapMarks.filter(function(g){return g.horiz===acr;});
+      }
       if(single){
         a.x=single.x+dx;a.y=single.y+dy;
         if(singleEl){
@@ -1964,6 +1973,32 @@
     }
     document.addEventListener('mousemove',mm);
     document.addEventListener('mouseup',mu);
+  }
+  /* Ctrl+drag copies, as in PowerPoint (and as Alt+drag does here). A
+     Ctrl press on an object is a click that adds or takes it away until
+     the pointer travels 4px; then the selection, this object with it, is
+     copied and the copy dragged, by startMove's Alt clone. A locked object
+     is only ever the click. */
+  function ctrlDragArm(layer,s,idx,ev){
+    var a=(s.annots||[])[idx];
+    if(!a||lockedAll(a)||ev.button!==0) return false;
+    ev.preventDefault();
+    var x0=ev.clientX,y0=ev.clientY;
+    function off(){
+      document.removeEventListener('mousemove',mv,true);
+      document.removeEventListener('mouseup',up,true);
+    }
+    function mv(e){
+      if(Math.abs(e.clientX-x0)<4&&Math.abs(e.clientY-y0)<4) return;
+      off();
+      if(selSet.indexOf(idx)<0) selectAnnot(layer,idx,true);
+      startMove(layer,s,idx,{altKey:true,clientX:x0,clientY:y0,
+        preventDefault:function(){}});
+    }
+    function up(){off();selectAnnot(layer,idx,true);}
+    document.addEventListener('mousemove',mv,true);
+    document.addEventListener('mouseup',up,true);
+    return true;
   }
   function startResize(layer,s,idx,ev0,corner){
     ev0.preventDefault();ev0.stopPropagation();
@@ -2610,8 +2645,8 @@
         :(Math.abs(a.x2-a.x1)<cx&&Math.abs(a.y2-a.y1)<cy);
       /* A click is still a click. Dragging sets the size; clicking asks
          for the usual size, which is quicker when the size does not
-         matter yet. A shape, line or arrow with no drag is still
-         discarded, because there is no sensible default size for those. */
+         matter yet. A line or arrow with no drag is still discarded,
+         because there is no sensible default length or way for one. */
       if(tiny&&a.k==='draw'){
         s.annots.splice(idx,1);      /* a stray click is not a drawing */
       } else if(tiny&&a.k==='table'){
@@ -2635,9 +2670,10 @@
         a.x=Math.min(p0.x,64);a.y=Math.min(p0.y,64);a.w=34;a.h=30;
       } else if(tiny&&a.k==='text'){
         delete a.w;delete a.h;          /* auto-size to its own words */
-      } else if(tiny&&square){
-        /* an icon has a usual size: a click drops one, square, a seventh
-           of the slide tall, centred where you clicked */
+      } else if(tiny&&a.k==='rect'){
+        /* a shape or an icon has a usual size, as in PowerPoint: a click
+           drops one, square, a seventh of the slide tall, centred where
+           you clicked */
         a.h=14;a.w=lr.width?a.h*lr.height/lr.width:a.h;
         a.x=Math.max(0,Math.min(100-a.w,p0.x-a.w/2));
         a.y=Math.max(0,Math.min(100-a.h,p0.y-a.h/2));
@@ -2649,6 +2685,14 @@
       if(keep&&!tiny) penSession.push(a);   /* kept for Join strokes */
       markDirty();
       if(!keep) setTool('select');
+      /* A shape put down from the Shapes shelf closes the shelf, as
+         PowerPoint's gallery shuts after a pick. Kept, the wish would
+         reopen it on every deselect and move the slide each time. */
+      var shG=rbnShelfFor||rbnShelfWant;
+      if(a.k==='rect'&&shG&&shG.classList.contains('rbn-shapes')){
+        if(rbnShelfFor===shG){rbnShelfDismiss();rbnShelfRefit();}
+        else rbnShelfWant=null;
+      }
       renderAnnots(layer,s);
       if(!keep&&(!tiny||boxed)){
         selectAnnot(layer,idx);
@@ -4216,7 +4260,7 @@
       return 'Master: '+((mm&&mm.name)||'none');
     })(),'',function(){
       if(window.SemDeckMasters) window.SemDeckMasters();},
-      'Background and objects behind this slide, for one slide, a section or the deck',
+      'Background and objects behind this slide, for one slide, a section or all slides',
       'inherit');
     if(mgCan()) mgMenuRow(function(label,fn,title,icon){
       row(label,'',fn,title,icon);},cur);
@@ -4400,6 +4444,8 @@
     var m=document.createElement('div');
     m.className='sh-menu canvas-menu quick-menu';m.id='canvas-menu';
     var at=pctPoint(layer,ev);
+    /* where the rows go: the menu, then the fold behind More */
+    var box=m;
     function door(id){
       var d=kindDoor(id);
       return d?function(){d.click();}:null;
@@ -4415,26 +4461,40 @@
       if(title) b.title=title;
       b.addEventListener('click',function(e){
         e.stopPropagation();m.remove();fn();});
-      m.appendChild(b);
+      box.appendChild(b);
       return b;
     }
+    /* A double-click is for putting things on the page: a text box, a
+       picture and what was copied lead, and the rest folds behind More */
     menuHead(m,'insert');
+    row('Text box','',function(){cmAddText('body',at);},
+      'A box here, ready to type in','text');
+    row('Image','',door('#et-image'),'A picture from this computer','image');
+    /* what was copied, centred where the double-click was */
+    var pz=row('Paste','Ctrl+V',function(){
+      if(cellClip){
+        if(!pasteCellClip(cellClip,'here',at)) cellNotHere(cellClip,false);}
+      else if(clipBuf.length) pasteBuf('here',at);
+      else clipBtn('paste');},
+      'What you copied, here','paste');
+    if(!cellClip&&!clipBuf.length&&!lastTextCopy){
+      pz.disabled=true;pz.title='Nothing copied yet';}
     row('Chart','',function(){
       if(window.SemDeckChart) window.SemDeckChart.insert(ev,
         {x:Math.max(2,Math.min(64,(at.x||40)-16)),
          y:Math.max(2,Math.min(58,(at.y||35)-17))});},
       'Pick a type of chart: sample numbers to replace, here','plots');
     row('Table','',door('#et-table'),'Then drag on the slide','table');
-    row('Text box','',function(){cmAddText('body',at);},
-      'A box here, ready to type in','text');
     row('Equation','',door('#dc-maths'),'A LaTeX equation','maths');
     row('Runnable code','',door('#et-runcode'),
       'Python, JavaScript or R that runs on the slide','code');
     row('Web page','',door('#et-web'),'A live web page on the slide','link');
     row('Video / audio','',door('#et-media'),'A clip from this computer',
       'film');
-    row('Image','',door('#et-image'),'A picture from this computer','image');
-    menuHead(m,'this slide');
+    var more=document.createElement('div');
+    more.className='cm-more';more.hidden=true;
+    box=more;
+    menuHead(box,'this slide');
     row('New slide','',door('#hm-newslide'),'A new slide after this one',
       'plus');
     row('Duplicate slide','',door('#hm-dupslide-copy'),
@@ -4449,7 +4509,7 @@
     row('Order on this slide','',presKind(pres)?null:function(){
       if(window.SemDeckReadingOrder) window.SemDeckReadingOrder();},
       'The order things are numbered and revealed in','stagger');
-    menuHead(m,'show');
+    menuHead(box,'show');
     row('Layers','',door('#hm-layers'),'Every object on this slide',
       'objects');
     row('Speaker notes','',door('#hm-notes'),'Speaker notes and timing','doc');
@@ -4461,7 +4521,7 @@
     row('Guides','H',door('#vw-guides'),'The guides you placed','guides');
     row('Rulers','R',door('#vw-rulers'),'Rulers along the edges','rulers');
     row('Slide sorter','',door('#vw-sorter'),'Every slide at once','sorter');
-    menuHead(m,'go');
+    menuHead(box,'go');
     row('Present from here','',door('#dc-play'),
       'Start the show on this slide','present');
     row('Find','Ctrl+F',function(){
@@ -4475,6 +4535,7 @@
       var nx=h.nextElementSibling;
       if(!nx||nx.classList.contains('hd-lab')) h.parentNode.removeChild(h);
     });
+    cmMoreRow(m,more,'this slide, the panes and views, and the show');
     floatAt(m,ev);
   }
   /* a text box of one type, placed at the right-click, auto-sized and with
@@ -4572,6 +4633,11 @@
       }
       if(folding) more.appendChild(k);
     });
+    cmMoreRow(m,more,
+      'pinning, clones, matching, who sees it, order, master, chart, guides');
+  }
+  /* the More row and the fold it opens, at the foot of a menu */
+  function cmMoreRow(m,more,what){
     var n=more.querySelectorAll('button').length;
     if(!n) return;
     var t2=document.createElement('button');
@@ -4579,7 +4645,7 @@
     t2.setAttribute('aria-expanded','false');
     t2.setAttribute('role','menuitem');
     t2.innerHTML=(bic('menu')||'')+' More \u25be';
-    t2.title=n+' more: pinning, clones, matching, who sees it, order, master, chart, guides';
+    t2.title=n+' more: '+what;
     t2.addEventListener('click',function(e){
       e.stopPropagation();
       more.hidden=!more.hidden;
@@ -4823,7 +4889,8 @@
         if(item){
           var raw=item.getAttribute('data-idx');
           var idx=(raw==='t'||raw==='s')?raw:+raw;
-          /* Shift or Ctrl/Cmd adds and removes; it never starts a drag. */
+          /* Shift or Ctrl/Cmd adds and removes; Shift never starts a drag,
+             and Ctrl only the drag that copies (ctrlDragArm). */
           if((ev.shiftKey||ev.ctrlKey||ev.metaKey)&&typeof idx==='number'){
             /* Shift+click on a cell of the table that is already the
                selection stretches its cell pick (the cell's own click does
@@ -4833,6 +4900,7 @@
                &&t.closest&&t.closest('.an-table [data-r]')){
               ev.preventDefault();return;
             }
+            if(!ev.shiftKey&&ctrlDragArm(layer,s,idx,ev)) return;
             selectAnnot(layer,idx,true);return;
           }
           /* a second, separate click on what is already selected (and only
@@ -5376,7 +5444,7 @@
     if(!needed||!pageOf().poster){go();return;}
     askYes({title:verb+' '+what+'?',
       what:'This removes the whole poster in one action.',
-      note:'Undo brings it back.',ok:verb,cancel:'Keep it',danger:true},
+      note:'Undo brings it back.',ok:verb,cancel:'Keep poster',danger:true},
       function(y){if(y===true) go();});
   }
   function posterSelWipes(s,idxs){

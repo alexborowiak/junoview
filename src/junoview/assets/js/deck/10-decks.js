@@ -3212,6 +3212,17 @@
       });
       if(came.length&&(kept||!old.length)){
         selSet=came;selAnnot=came[came.length-1];}
+      /* ...and with nothing come back, what the step changed: an undone
+         move, resize, restyle or typing leaves that thing in hand, even
+         from another slide or after a click away */
+      else if(!came.length){
+        var oldJ={},chg=[];
+        old.forEach(function(a){if(a&&a.oid) oldJ[a.oid]=JSON.stringify(a);});
+        sNow.annots.forEach(function(a,i){
+          if(a&&a.oid&&oldJ[a.oid]&&oldJ[a.oid]!==JSON.stringify(a))
+            chg.push(i);});
+        if(chg.length){selSet=chg;selAnnot=chg[chg.length-1];}
+      }
     }
     /* the styles come back as definitions only. Every text box already
        carries the sizes it had in this snapshot (applyStyleTo writes them

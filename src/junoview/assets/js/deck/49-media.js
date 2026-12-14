@@ -278,7 +278,7 @@
     if(!kind) return false;
     if(file.size>MEDIA_CAP){
       toast('That clip is '+Math.round(file.size/1048576)+' MB — over '
-        +'the '+(MEDIA_CAP/1048576)+' MB a deck will carry',6000);
+        +'the '+(MEDIA_CAP/1048576)+' MB limit for a clip',6000);
       return true;
     }
     toast('Reading '+(file.name||'the clip')+'…');

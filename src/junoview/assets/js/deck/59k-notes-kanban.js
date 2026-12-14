@@ -407,13 +407,13 @@
       var b=pjtMenuRow(m,'',r[1],function(){set(c,{by:r[0]||null});},
         r[0]?'The notes of “'+c.words+'” in this order; a note dropped in the '
           +'column goes to its place in this order':'The notes in the order you '
-          +'drag the notes to');
+          +'drag them to');
       if((o.by||'')===r[0]){b.classList.add('on');b.setAttribute('aria-current','true');}
     });
     menuHead(m,'');
     var old=pjtMenuRow(m,bic('clock'),'Put away notes not changed for two weeks',
       function(){set(c,{old:o.old?null:1});},o.old?'Show every note of the column again'
-        :'Fold notes unchanged for two weeks under a line');
+        :'Hide notes not changed for two weeks; a button at the foot of the column shows them');
     if(o.old){old.classList.add('on');old.setAttribute('aria-checked','true');}
     old.setAttribute('role','menuitemcheckbox');
     if(!o.old) old.setAttribute('aria-checked','false');

@@ -532,10 +532,10 @@
       'How large each tile is: 100% is the picture’s own size');
     num('-x',fp.t?'Move across':'Across',fp.t?'Move the tiles across':'Which part shows, across',
       -100,100,'x',0,'%',fp.t?'How far the tiles are moved across, in tiles'
-        :'Which part shows across when the picture is wider');
+        :'Which part shows when the picture is wider than the area');
     num('-y',fp.t?'Move down':'Down',fp.t?'Move the tiles down':'Which part shows, down',
       -100,100,'y',0,'%',fp.t?'How far the tiles are moved down, in tiles'
-        :'Which part shows down when the picture is taller');
+        :'Which part shows when the picture is taller than the area');
   }
   function fpPatRows(bb,o){
     var fp=o.get(),g=document.createElement('div');g.className='fp-pats';

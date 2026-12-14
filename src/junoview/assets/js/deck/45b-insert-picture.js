@@ -125,7 +125,7 @@
     /* written out as literal bic() calls: the icon contract test reads
        this source (45-images.js openObjSrc says why) */
     [[bic('upload'),'From computer',toProj
-      ?'Kept in the project’s images':'','computer',picFromComputer],
+      ?'Kept in the project’s images folder':'','computer',picFromComputer],
      [bic('cellcard'),'From notebook','Kept up to date','notebook',picFromNotebook],
      [bic('link'),'From web','','web',picFromWeb],
      [bic('doc'),'From a PDF','Pick pages','pdf',function(){

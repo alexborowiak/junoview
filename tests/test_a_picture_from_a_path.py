@@ -120,7 +120,7 @@ def test_a_picture_too_big_to_carry_is_refused(tmp_path):
     fit in localStorage, which does not grow."""
     big = tmp_path / "huge.png"
     big.write_bytes(_png() + b"\0" * (EMBED_CAP + 1))
-    with pytest.raises(ValueError, match="MB a deck will carry"):
+    with pytest.raises(ValueError, match="MB limit for a picture"):
         _route(tmp_path)._read_image({"path": "huge.png"})
 
 

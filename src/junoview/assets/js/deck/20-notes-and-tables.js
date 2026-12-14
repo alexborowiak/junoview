@@ -2162,6 +2162,40 @@
       var s=window.getSelection();s.removeAllRanges();s.addRange(r);
     }catch(e){}
   }
+  /* ...and by letters counted from the start of the words. A command that
+     changes only the look (bold or a colour from the ribbon) leaves them
+     as they were, while the nodes it made, which held the selection, are
+     gone once it is undone. */
+  function edSelTxt(el){
+    var s=window.getSelection();
+    if(!s||!s.rangeCount) return null;
+    var r=s.getRangeAt(0);
+    if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
+    function at(c,o){
+      var g=document.createRange();g.selectNodeContents(el);g.setEnd(c,o);
+      return g.toString().length;
+    }
+    return {a:at(r.startContainer,r.startOffset),b:at(r.endContainer,r.endOffset)};
+  }
+  function edSelTxtPut(el,x){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),t,n=0,last=null;
+    var sa=null,sb=null;
+    while((t=w.nextNode())){
+      var L=t.nodeValue.length;
+      if(!sa&&x.a<n+L) sa=[t,x.a-n];
+      if(!sb&&x.b<=n+L) sb=[t,x.b-n];
+      if(sa&&sb) break;
+      n+=L;last=t;
+    }
+    if(last&&!sb) sb=[last,last.nodeValue.length];
+    if(x.a===x.b||!sa) sa=sb;
+    if(!sa) return;
+    try{
+      var r=document.createRange();
+      r.setStart(sa[0],sa[1]);r.setEnd(sb[0],sb[1]);
+      var s=window.getSelection();s.removeAllRanges();s.addRange(r);
+    }catch(e){}
+  }
   /* Everything in a <p>. Words typed into an empty editor, a <div> line
      or a list that arrived some other way are taken into paragraphs of
      their own, nodes and caret kept. */
@@ -2565,7 +2599,7 @@
       if(j.open) j.open.after=j.open.after||edSel(el);
       j.open=null;j.sel=edSel(el);
       edFlush(el);
-      if(j.open) j.open.kind='cmd';
+      if(j.open){j.open.kind='cmd';j.open.txt=edSelTxt(el);}
       edSeal(el);
       return;
     }
@@ -2653,7 +2687,10 @@
       var i;
       if(back){
         for(i=top.recs.length-1;i>=0;i--) edPut(top.recs[i],false);
-        edSelPut(top.before);
+        var bx=top.before;
+        if(top.txt&&!(bx&&el.contains(bx.sc)&&el.contains(bx.ec)))
+          edSelTxtPut(el,top.txt);
+        else edSelPut(bx);
       } else {
         for(i=0;i<top.recs.length;i++) edPut(top.recs[i],true);
         edSelPut(top.after);
@@ -3094,29 +3131,34 @@
     var boxPt=sizePt(a.size||2.6)*txFitOf(el);
     pt=sizePt(sizeClamp(ptSize(pt)));
     histSettle();   /* as richSelectionEdit */
-    try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-    try{document.execCommand('fontSize',false,'7');}catch(e){}
     var bx=parseFloat(getComputedStyle(el).fontSize)||16;
     var want=bx*pt/boxPt,runs=[];
-    [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
-      var big=(sp.tagName==='FONT'&&sp.getAttribute('size')==='7')
-        ||/xxx-large/.test((sp.style&&sp.style.fontSize)||'');
-      if(!big) return;
-      var was=sp;
-      sp=txRunSpan(sp,'fontSize');
-      runs.push([was,sp]);
-      sp.style.fontSize='';
-      var par=parseFloat(getComputedStyle(sp.parentNode).fontSize)||bx;
-      var em=Math.round(want/par*10000)/10000;
-      if(Math.abs(em-1)<0.001){
-        /* back to the size around it: no run needed */
-        if(!sp.getAttribute('style')){
-          while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
-          sp.parentNode.removeChild(sp);
+    /* the browser's mark and the run made of it are one step of the box's
+       undo: apart, Ctrl+Z stopped at the mark, drawn at the largest size */
+    edOp(el,function(){
+      [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
+        var big=(sp.tagName==='FONT'&&sp.getAttribute('size')==='7')
+          ||/xxx-large/.test((sp.style&&sp.style.fontSize)||'');
+        if(!big) return;
+        var was=sp;
+        sp=txRunSpan(sp,'fontSize');
+        runs.push([was,sp]);
+        sp.style.fontSize='';
+        var par=parseFloat(getComputedStyle(sp.parentNode).fontSize)||bx;
+        var em=Math.round(want/par*10000)/10000;
+        if(Math.abs(em-1)<0.001){
+          /* back to the size around it: no run needed */
+          if(!sp.getAttribute('style')){
+            while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
+            sp.parentNode.removeChild(sp);
+          }
+          return;
         }
-        return;
-      }
-      sp.style.fontSize=em+'em';
+        sp.style.fontSize=em+'em';
+      });
+    },function(){
+      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
+      try{document.execCommand('fontSize',false,'7');}catch(e){}
     });
     txRunsKeep(runs);
     txCommitTo(el,a);
@@ -3135,28 +3177,32 @@
     var s=pres.slides[cur],a=txBoxOf(el); if(!a) return false;
     var boxFace=a.font||'sans';
     histSettle();
-    try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-    try{document.execCommand('fontName',false,'jvfontmark');}catch(e){}
     var runs=[];
-    [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
-      var mk=(sp.tagName==='FONT'&&sp.getAttribute('face')==='jvfontmark')
-        ||/jvfontmark/.test((sp.style&&sp.style.fontFamily)||'');
-      if(!mk) return;
-      var was=sp;
-      sp=txRunSpan(sp,'fontFamily');
-      runs.push([was,sp]);
-      sp.style.fontFamily='';
-      [].slice.call(sp.querySelectorAll('[data-font]')).forEach(function(d){
-        d.removeAttribute('data-font');d.style.fontFamily='';});
-      if(id===boxFace){
-        sp.removeAttribute('data-font');
-        if(!(sp.getAttribute('style')||'').trim()){
-          while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
-          sp.parentNode.removeChild(sp);
+    /* one step of the box's undo, mark and run together (sizeSelection) */
+    edOp(el,function(){
+      [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
+        var mk=(sp.tagName==='FONT'&&sp.getAttribute('face')==='jvfontmark')
+          ||/jvfontmark/.test((sp.style&&sp.style.fontFamily)||'');
+        if(!mk) return;
+        var was=sp;
+        sp=txRunSpan(sp,'fontFamily');
+        runs.push([was,sp]);
+        sp.style.fontFamily='';
+        [].slice.call(sp.querySelectorAll('[data-font]')).forEach(function(d){
+          d.removeAttribute('data-font');d.style.fontFamily='';});
+        if(id===boxFace){
+          sp.removeAttribute('data-font');
+          if(!(sp.getAttribute('style')||'').trim()){
+            while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
+            sp.parentNode.removeChild(sp);
+          }
+          return;
         }
-        return;
-      }
-      sp.setAttribute('data-font',id);sp.style.fontFamily=fontCss(id);
+        sp.setAttribute('data-font',id);sp.style.fontFamily=fontCss(id);
+      });
+    },function(){
+      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
+      try{document.execCommand('fontName',false,'jvfontmark');}catch(e){}
     });
     txRunsKeep(runs);
     txCommitTo(el,a);
@@ -3835,11 +3881,22 @@
       var wasEditing=el.isContentEditable;
       beginEdit();
       if(wasEditing) return;   /* let the browser select the word */
-      /* put the caret where the words were double-clicked, not at the end */
+      /* put the caret where the words were double-clicked, not at the end,
+         with the word there selected, as a double-click does in PowerPoint
+         (and its space after, as the browser's own double-click takes) */
       try{
         var r=document.caretRangeFromPoint
           ? document.caretRangeFromPoint(e.clientX,e.clientY):null;
-        if(r){var sel=window.getSelection();sel.removeAllRanges();
+        if(r){
+          var wn=r.startContainer,wd=wn.nodeType===3?wn.data:'';
+          var wa=r.startOffset,wb=wa,WCH=/[\p{L}\p{N}_'’]/u;
+          while(wa>0&&WCH.test(wd.charAt(wa-1))) wa--;
+          while(wb<wd.length&&WCH.test(wd.charAt(wb))) wb++;
+          if(wb>wa){
+            while(wb<wd.length&&wd.charAt(wb)===' ') wb++;
+            r.setStart(wn,wa);r.setEnd(wn,wb);
+          }
+          var sel=window.getSelection();sel.removeAllRanges();
           sel.addRange(r);}
       }catch(err){}
     });
@@ -4315,9 +4372,9 @@
          browser's own find would open instead (it sees one slide), and in a
          logbook, where the caret is nearly always in the words, Find would
          never open from the keyboard. The deck's handler opens it
-         (55-sections-and-strip.js). */
+         (55-sections-and-strip.js). Ctrl+H, Word's Replace, opens it too. */
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
-         &&(e.key==='f'||e.key==='F')) return;
+         &&/^[fh]$/i.test(e.key)) return;
       /* ...and a fourth, in a file that has a show: F5 presents. Stopped
          here it was the browser's own refresh, and the page reloaded under
          the words being typed; the deck's handler keeps them and starts
@@ -5194,6 +5251,20 @@
     }
     if(place) place(host); else layer.appendChild(host);
   }
+  /* is the caret on the first (up) or last line of the cell's words? An
+     empty cell, or a caret the browser gives no box, counts as one line */
+  function cellEdgeLine(td,up){
+    var sel=window.getSelection();
+    if(!sel.rangeCount) return false;
+    var r=sel.getRangeAt(0).cloneRange();r.collapse(up);
+    var rc=r.getClientRects()[0]||r.getBoundingClientRect();
+    var all=document.createRange();all.selectNodeContents(td);
+    var b=all.getBoundingClientRect();
+    if(!b.height) return true;
+    if(!rc||!rc.height) return !/\n/.test(td.innerText.replace(/\n+$/,''));
+    var m=(rc.top+rc.bottom)/2;
+    return up?m-b.top<rc.height:b.bottom-m<rc.height;
+  }
   /* type into one cell. contenteditable on the <td> itself, so the caret,
      selection and spellcheck all behave the way they do in a text box. */
   function startTableEdit(layer,s,a,idx,td,ri,ci){
@@ -5270,7 +5341,18 @@
       } else if(e.key==='Enter'){e.preventDefault();
         nr=ri+(e.shiftKey?-1:1);
       } else if(e.key==='Escape'){e.preventDefault();td.blur();return;}
+      /* Up from a cell's first line and Down from its last go to the cell
+         above or below, as in PowerPoint; inside the cell they move the
+         caret, and past the table's edge they do nothing more */
+      else if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.shiftKey
+              &&!e.altKey&&!e.ctrlKey&&!e.metaKey
+              &&cellEdgeLine(td,e.key==='ArrowUp')){
+        nr=ri+(e.key==='ArrowUp'?-1:1);
+        if(nr<0||nr>=a.rows.length) return;
+        e.preventDefault();
+      }
       else return;
+      var up=e.key==='ArrowUp'||(e.key==='Enter'&&e.shiftKey);
       commit();
       /* past the cells a region covers, to the next one drawn: a region's
          corner is reached from its own row and column */
@@ -5288,7 +5370,7 @@
             else if(nc<0){nc=a.rows[0].length-1;nr--;}
           } else {nr=anc[0];nc=anc[1];}
         } else {
-          if(anc[0]===ri&&anc[1]===ci) nr+=e.shiftKey?-1:1;
+          if(anc[0]===ri&&anc[1]===ci) nr+=up?-1:1;
           else {nr=anc[0];nc=anc[1];}
         }
       }

@@ -4631,8 +4631,8 @@
           when:function(v){
             var L=v.lec&&lecById(v.lec);return !!L&&lecWiped(L)>0;}}]:[])
         /* only when something on the slides is built by clicks */
-        .concat(clicks?[{k:'steps',label:'A page for each click of a '
-          +'build',type:'check',value:lastSteps,
+        .concat(clicks?[{k:'steps',label:'A page for each click of the '
+          +'animations',type:'check',value:lastSteps,
           when:function(v){return !v.lec;}}]:[])
         .concat(pdfCommentCount()?[{k:'cm',
         label:'With the comments ('+pdfCommentCount()+'), after the slides',
@@ -7983,7 +7983,7 @@
       askYes({title:'Discard “'+nm+'”?',
         what:'It has no saved copy to go back to, so discarding deletes it '
           +'from this browser.',
-        ok:'Delete it',cancel:'Keep it',danger:true},function(y){
+        ok:'Discard',cancel:'Keep editing',danger:true},function(y){
         if(y===true) discardNow(nm);});
       return;
     }
@@ -8435,7 +8435,7 @@
       what:isF?'The files the folder links to are not touched. This '
         +'cannot be undone.':'This cannot be undone.',
       ok:isF?'Delete the folder':'Delete presentation',
-      cancel:isF?'Keep the folder':'Keep it',danger:true},function(y){
+      cancel:isF?'Keep the folder':'Keep presentation',danger:true},function(y){
       if(y===true) go();});
   }
 

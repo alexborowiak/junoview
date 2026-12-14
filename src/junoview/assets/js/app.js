@@ -7374,8 +7374,8 @@
     if(cap) cap.textContent=isTree?'Tree':'Figures';
     var fv=$('#fig-size-val');
     if(fv) fv.title=isTree
-      ?'Tree zoom — click to reset to 100%'
-      :'Figure size across the whole feed — click to reset to 100%';
+      ?'Tree zoom; click to reset to 100%'
+      :'Figure size; click to reset to 100%';
     if(isTree&&APP.treeZoomPct) applyTreeZoomLabel();
     /* back from the tree, the readout is the figures' again (it went on
        showing the tree's zoom until the next +/-) */
@@ -9508,7 +9508,7 @@
        +'one you made. Put in figures from any open notebook.'},
     {sel:'#app-file,#help-btn',title:'Help & support',
      text:'File › Help has the docs, and File › Theme the colours. File › '
-       +'Support funds Junoview.'}
+       +'Support helps fund Junoview.'}
   ];
   /* ---- The editor's tour ----
      The slide editor's tour, in the order a talk is made: tabs, inserting
@@ -9561,7 +9561,7 @@
     {sel:'#welcome-servers:not([hidden])',title:'Live servers',
      text:'Share a presentation live through a live server.'},
     {sel:'.wj-side:not([hidden]) .wj-list',title:'Your files',
-     text:'Your recent files. The pin keeps one at the top.'},
+     text:'Your recent files. The pin keeps a file at the top.'},
     {sel:'#welcome-help',title:'Help',
      text:'The full docs. Inside a notebook or the slide editor, '
        +'File › Help › Take a tour shows its tools.'}
@@ -21188,7 +21188,7 @@
       /* out of the pane, its doors and a file's menu it tucks away after
          a moment, which a pointer crossing a gap on its way back cancels */
       var inside=pane.contains(e.target)
-        ||(e.target.closest&&e.target.closest(FP_DOORS+',#pjt-menu'));
+        ||(e.target.closest&&e.target.closest(FP_DOORS+',.pj-menu'));
       if(!peek||inside){clearTimeout(fpTuck);fpTuck=0;return;}
       if(!fpTuck) fpTuck=setTimeout(function(){
         fpTuck=0;body.classList.remove('files-peek');},350);
@@ -23715,32 +23715,32 @@
     e.stopPropagation();
     guidePanel(hGd,(APP.guideKind&&APP.guideKind())||'pres');
   });
+  /* All's New and Open, in the local app and the web build alike. Each
+     entry presses its kind's own button, in this press, so a picker that
+     button opens is still one the visitor asked for. An entry whose button
+     is not here (a browser that cannot open a folder) is not offered
+     either. A notebook's Open is the Open pop-up, under All's Open. */
+  homeMenu($('#welcome-allnew'),$('#welcome-newmenu'));
+  var allOpen=$('#welcome-allopen'),
+    shutOpen=homeMenu(allOpen,$('#welcome-openmenu'));
+  $$('#wj-all .wj-exitem[data-press]').forEach(function(it){
+    var to=document.getElementById(it.getAttribute('data-press'));
+    if(!to||to.hidden){it.hidden=true;return;}
+    it.addEventListener('click',function(e){
+      if(to.id==='welcome-open'){
+        e.stopPropagation();shutOpen();opDoor(allOpen,'nb');return;
+      }
+      to.click();
+    });
+  });
+  var allMore=$('#welcome-all-more');
+  if(allMore) allMore.addEventListener('click',function(){
+    homeAllMore=!homeAllMore;renderWelcomeAll();});
   if(APP.mode==='web'){
     var demoBtn=$('#welcome-demo');
     if(demoBtn) demoBtn.addEventListener('click',function(){
       webOpenUrl('example_climate_analysis.ipynb',false);
     });
-    /* All's New and Open. Each entry presses its kind's own button, in
-       this press, so a picker that button opens is still one the visitor
-       asked for. An entry whose button is not here (a browser that cannot
-       open a folder) is not offered either. A notebook's Open is the Open
-       pop-up, under All's Open. */
-    homeMenu($('#welcome-allnew'),$('#welcome-newmenu'));
-    var allOpen=$('#welcome-allopen'),
-      shutOpen=homeMenu(allOpen,$('#welcome-openmenu'));
-    $$('#wj-all .wj-exitem[data-press]').forEach(function(it){
-      var to=document.getElementById(it.getAttribute('data-press'));
-      if(!to||to.hidden){it.hidden=true;return;}
-      it.addEventListener('click',function(e){
-        if(to.id==='welcome-open'){
-          e.stopPropagation();shutOpen();opDoor(allOpen,'nb');return;
-        }
-        to.click();
-      });
-    });
-    var allMore=$('#welcome-all-more');
-    if(allMore) allMore.addEventListener('click',function(){
-      homeAllMore=!homeAllMore;renderWelcomeAll();});
     /* A welcome control clicked while this file was on its way. The web
        build shows its welcome before any script file has run, and the
        reveal (render/page.py WELCOME_REVEAL) remembers the last control

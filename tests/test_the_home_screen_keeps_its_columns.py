@@ -30,7 +30,7 @@ def test_the_doors_are_their_own_row_not_in_a_header(web_or_out):
         for head in side.split('<h2 class="wj-h">')[1:]:
             assert "<button" not in head[:head.index("</h2>")], sid
     css = html
-    assert ".wj-doors{display:flex;flex-wrap:wrap;gap:8px;}" in css
+    assert ".wj-doors{display:flex;flex-wrap:wrap;gap:10px;}" in css
 
 
 def test_a_kinds_name_does_not_break(web_or_out):

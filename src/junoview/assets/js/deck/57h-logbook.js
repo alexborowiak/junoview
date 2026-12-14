@@ -1341,6 +1341,24 @@
         lbEnInsert();
         return;
       }
+      /* Word's keys for Heading 1, 2 and 3 */
+      var hk=/^Digit([123])$/.exec(e.code||'');
+      if(hk&&e.ctrlKey&&e.altKey&&!e.shiftKey&&!e.metaKey){
+        e.preventDefault();e.stopPropagation();
+        lbStyle('h'+hk[1]);
+        return;
+      }
+      /* and Ctrl+Shift+G for Word count (the words button that is shown) */
+      if(e.code==='KeyG'&&e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey){
+        var wcb=$('#sht-words');
+        if(!(wcb&&wcb.offsetWidth)) wcb=$('#lb-count');
+        if(wcb&&!wcb.offsetWidth) wcb=null;
+        if(wcb){
+          e.preventDefault();e.stopPropagation();
+          wcb.click();
+          return;
+        }
+      }
       /* A picture's own line is never merged. Backspace at the start of
          the line after it (or Delete at the end of the line before it)
          would merge into that line, which is not text: the browser would
@@ -1518,22 +1536,20 @@
     /* on an empty line the line itself starts the page; elsewhere the
        paragraph is split at the caret, as Enter splits it */
     var r0=s.getRangeAt(0),p0=s.isCollapsed?paraAt(tx,r0.startContainer,r0.startOffset):null;
-    if(!(p0&&paraEmpty(p0))){
-      edOp(tx,function(){
+    /* the split and the break are one step of Ctrl+Z */
+    edOp(tx,function(){
+      if(!(p0&&paraEmpty(p0))){
         if(!s.isCollapsed) s.getRangeAt(0).deleteContents();
         document.execCommand('insertParagraph');
-      });
-    }
-    var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
-    if(p){
-      edOp(tx,function(){
-        p.setAttribute('data-pb','1');
-        p.removeAttribute('data-cont');
-        if(LB_HEADS[p.getAttribute('data-st')]&&paraEmpty(p))
-          p.removeAttribute('data-st');
-        lbPbMark(tx);
-      });
-    }
+      }
+      var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
+      if(!p) return;
+      p.setAttribute('data-pb','1');
+      p.removeAttribute('data-cont');
+      if(LB_HEADS[p.getAttribute('data-st')]&&paraEmpty(p))
+        p.removeAttribute('data-st');
+      lbPbMark(tx);
+    });
     paraDecorate(tx);
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();

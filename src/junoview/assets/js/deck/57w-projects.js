@@ -1291,7 +1291,7 @@
       what:(uses?('It is used in '+uses+' place'+(uses===1?'':'s')
         +'; those pictures stay where they are, no longer tied to the file. ')
         :'')+'This cannot be undone.',
-      ok:'Delete it',cancel:'Keep it',danger:true},function(y){
+      ok:'Delete file',cancel:'Keep file',danger:true},function(y){
       if(y===true) go();});
   }
   /* a member deleted for good, asked first (57v fdpDelete) */
@@ -1328,7 +1328,7 @@
         +' presentation'+(u.members.length===1?'':'s')+', logbooks or '
         +'starboards in it are kept and move up a folder. '):'')
         +'This cannot be undone.',
-      ok:'Delete the folder',cancel:'Keep it',danger:true},function(y){
+      ok:'Delete the folder',cancel:'Keep the folder',danger:true},function(y){
       if(y===true) go();});
   }
 

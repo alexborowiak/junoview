@@ -1019,8 +1019,28 @@
     else a.size=sizeClamp(ptSize(ptStep(
       sizePt(a.size||(a.k==='table'?2.2:2.6)),dir)));
   }
-  onFmt('#fmt-smaller',function(a){fmtStepSize(a,-1);});
-  onFmt('#fmt-bigger',function(a){fmtStepSize(a,1);});
+  /* With words highlighted in the box being typed in, A- and A+ (and
+     Ctrl+Shift+< / >) size those words, as the mini bar's do; otherwise
+     the box. The press keeps the caret in the words. */
+  [['#fmt-smaller',-1],['#fmt-bigger',1]].forEach(function(p){
+    var b=$(p[0]); if(!b) return;
+    b.addEventListener('mousedown',function(e){
+      if(activeTextEditable()) e.preventDefault();});
+    b.addEventListener('click',function(){
+      if(wordsHeld()){
+        var now=selRunPt();
+        if(now>0&&sizeSelection(ptStep(now,p[1]))){
+          if(typeof showFmt==='function') showFmt();
+          return;
+        }
+      }
+      var go=function(){fmtApply(function(a){fmtStepSize(a,p[1]);});};
+      /* a logbook's caret stays where it was over the redraw (57h) */
+      if(typeof isLogbook==='function'&&isLogbook()
+         &&typeof lbKeeping==='function') lbKeeping(go);
+      else go();
+    });
+  });
   /* ---- Line style, weight, arrow ends and route ----
      These four show the option instead of naming it. Each row draws the
      real thing (the same dash array the renderer uses, the same head path,
@@ -1225,6 +1245,9 @@
   function menuHead(menu,text){
     var h=document.createElement('div');
     h.className='hd-lab';h.textContent=text;menu.appendChild(h);
+    /* a heading that is a file's name, in quotes, keeps the name as typed
+       (headings are otherwise given a capital first letter) */
+    if(/^“/.test(text)) h.classList.add('fdp-mh');
     return h;
   }
   function menuRow(menu,cls){
@@ -5157,6 +5180,8 @@
      lands in the same place, and pasting onto the same slide offsets, or
      the copy would hide exactly under its original */
   var clipFrom=-1;
+  /* the buffer was cut, and not yet pasted (see cutBack in pasteBuf) */
+  var clipCut=false;
   /* which annots the buffer came from, index-aligned with clipBuf: an
      attached arrow endpoint stores an index, so a paste has to be able
      to say "that one is in this set too" (see retie in pasteBuf) */
@@ -5416,6 +5441,7 @@
     var s=pres.slides[cur];
     var idxs=selectedIdxs(); if(!s||!idxs.length) return 0;
     clipFrom=cur;              /* where it came from - see pasteBuf */
+    clipCut=false;
     clipIdx=idxs.slice();
     cellClip=null;             /* the newest copy wins */
     objStamp=++clipSeq;        /* the newest copy decides Ctrl+Shift+V */
@@ -5563,7 +5589,7 @@
            both get the last word still sitting in an editor */
         histSettle();
         var copied=copySel();
-        if(copied){deleteSel(true);
+        if(copied){clipCut=true;deleteSel(true);
           toast(copied+' item'+(copied===1?'':'s')+' cut');}
       });
     return n;
@@ -5620,6 +5646,11 @@
     }
     var first=s.annots.length;
     var dx=0,dy=0;
+    /* the first paste after a cut, onto the slide it was cut from, goes
+       back where it was, as in PowerPoint: nothing is left there for it
+       to hide under */
+    var cutBack=clipCut&&clipFrom===cur&&clipDeck===pres.name;
+    clipCut=false;
     if(how==='here'){
       var box=clipBox(clipBuf),pt=at||pointerPct()||{x:50,y:50};
       if(box){
@@ -5635,6 +5666,7 @@
       /* "its own slide" means this slide of the deck it came from; slide 3
          of another presentation is a different slide */
       dx=dy=(clipFrom===cur&&clipDeck===pres.name)?3:0;
+      if(cutBack) dx=dy=0;
     }
     /* an attached arrow endpoint (`c1`/`c2` = {i:index}) points into the
        annots of the slide it was copied from. Re-point it at the pasted
@@ -5694,7 +5726,7 @@
        stacking every paste on the same 3% offset. Ctrl+V only: a "paste
        in place" that crept 3% each time would not be paste in place, and
        "paste here" is told where to go every single time. */
-    if(how!=='place'&&how!=='here') clipBuf=clipBuf.map(function(cp){
+    if(how!=='place'&&how!=='here'&&!cutBack) clipBuf=clipBuf.map(function(cp){
       var n=deep(cp);
       if(n.k==='arrow'){n.x1+=3;n.y1+=3;n.x2+=3;n.y2+=3;
         if(Array.isArray(n.mid)) n.mid=n.mid.map(function(m){
@@ -5961,7 +5993,7 @@
           +(payload===fr.result?'':' — shown at '+IMG_VIEW_EDGE+'px, and '
             +'the full-size original is kept for exports'));
       };
-      img.onerror=function(){toast('That image could not be read');};
+      img.onerror=function(){toast('That picture could not be read');};
       img.src=fr.result;
     };
     fr.readAsDataURL(file);
@@ -6204,7 +6236,7 @@
     if(/^data:/i.test(pic.src)){
       fetch(pic.src).then(function(r){return r.blob();})
         .then(function(b){pasteImageFile(b,said);})
-        .catch(function(){toast('That image could not be read');});
+        .catch(function(){toast('That picture could not be read');});
       return true;
     }
     /* a picture at an address is read and kept, the way the Images tab's

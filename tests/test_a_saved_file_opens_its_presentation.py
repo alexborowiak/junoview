@@ -128,8 +128,8 @@ def test_no_answer_offers_the_next_place_and_says_so():
     assert "did not answer at 127.0.0.1:8811" in got["m1"]
     assert "jv-warn" in got["cls"]
     assert got["offer"] == {"hidden": False,
-                            "text": "Open it in Junoview at junoview.com "
-                                    "instead"}
+                            "text": "Open this file in Junoview at "
+                                    "junoview.com instead"}
     assert got["opened"] == ["http://127.0.0.1:8811/#junoview-handoff",
                              "https://junoview.com/#junoview-handoff"]
 

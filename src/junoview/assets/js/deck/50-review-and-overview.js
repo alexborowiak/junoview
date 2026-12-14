@@ -1161,7 +1161,7 @@
         +(universal?(universal+' slide'+(universal===1?'':'s')
           +' in no other custom show will be in every one again.')
           :'No slide will become universal.'),
-      ok:'Delete custom show',cancel:'Keep it',danger:true},function(y){
+      ok:'Delete custom show',cancel:'Keep custom show',danger:true},function(y){
       if(y===true) delCutNow(id);});
     return false;
   }
@@ -1549,7 +1549,7 @@
       b.setAttribute('aria-pressed',talkNoBuilds?'true':'false');
       b.title=talkNoBuilds
         ? 'Animations are off. Press again to play them (A)'
-        : 'Skip builds and transitions: one click, one slide (A)';
+        : 'Skip animations and transitions: one click, one slide (A)';
       var lab=b.querySelector('.tk-state');
       if(lab) lab.textContent=talkNoBuilds?'Skipped':'Playing';
     }
@@ -6514,7 +6514,7 @@
     /* what a variation is, behind this screen's "?" */
     var dgt=ov.querySelector('.dh-t');
     if(dgt) dgt.parentNode.insertBefore(qBtn('A variation follows its parent '
-      +'style, such as Title, in all '
+      +'style, such as Title, in everything '
       +'you did not change.\n\nWhat you set by hand on a box stays. Reset '
       +'puts the style back.\n\nCheck consistency finds boxes that differ '
       +'from their style.',

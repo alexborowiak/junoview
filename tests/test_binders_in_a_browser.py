@@ -408,9 +408,9 @@ def test_renamed_it_renames_its_copies_and_deleted_it_asks(page):
     btns = page.evaluate("""() => [...document.querySelectorAll(
       '#ask-dlg button')].filter(b=>b.getClientRects().length&&
         b.textContent.trim()).map(b=>b.textContent.trim())""")
-    assert sorted(btns) == sorted(["Delete only the project", "Keep it",
-                                   "Delete it and its 3 copies"])
-    click(page, "#ask-dlg button", 0, "Delete it and its 3 copies")
+    assert sorted(btns) == sorted(["Delete only the project", "Keep project",
+                                   "Delete project and its 3 copies"])
+    click(page, "#ask-dlg button", 0, "Delete project and its 3 copies")
     time.sleep(1.2)
     names = _names(page)
     assert not [n for n in names if n.startswith("Spring term")]

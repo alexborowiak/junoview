@@ -158,7 +158,7 @@
       what:'“'+(id?secName(id):(pres.name||'The first section'))+'” goes: '
         +words.toLocaleString()+' word'+(words===1?'':'s')+' on '
         +me.n+' page'+(me.n===1?'':'s')+'. Ctrl+Z brings it back.',
-      ok:'Delete it'},function(yes){
+      ok:'Delete section',cancel:'Keep section'},function(yes){
       if(yes) lbSectionDrop(id);
     });
   }
@@ -281,7 +281,7 @@
         'together');
     }
     row('A section at each Heading 1',lbSplitAtHeadings,
-      'Cut the document where each chapter starts','cut');
+      'Cut the logbook where each chapter starts','cut');
     row(lbApartOn()?'Show every section':'One section at a time',
       lbApartToggle,'Only the section you are in shows in the pages','film');
     /* a logbook of its own in the project */

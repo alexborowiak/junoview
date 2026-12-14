@@ -263,7 +263,6 @@ door starboard: Starboard
 door stop: End show
 door stop: Stop
 door stop: Stop moving the older versions
-door styles: Change styles
 door styles: Format
 door swap: Back and forth
 door swap: Click the thumbnails that should be laid out

@@ -217,37 +217,9 @@
     colourRow('Box colour','fill','mini-boxcol',
       'All the colours for the box behind the words').classList
       .add('mini-boxrow');
-    /* the third row, the deck's word styles: a name the words wear, so
-       changing the style changes every word wearing it */
-    var r3=document.createElement('div');r3.className='mini-row';
-    m.appendChild(r3);
-    var ww=document.createElement('span');ww.className='mini-grp';
-    miniLab(ww,'Word style');
-    Object.keys(TSTYLE_WORD).forEach(function(id){
-      var lab=TSTYLE_WORD[id].label;
-      var b=document.createElement('button');
-      b.type='button';b.className='dbtn mini-cs';b.dataset.cs=id;
-      b.textContent=lab;
-      b.title=lab+' on the highlighted words. Press again to remove.';
-      b.setAttribute('aria-pressed','false');
-      b.addEventListener('click',function(e){
-        e.stopPropagation();
-        if(wordStyleSelection(id)) miniCsSync();
-      });
-      ww.appendChild(b);
-    });
-    var chg=document.createElement('button');
-    chg.type='button';chg.className='dbtn mini-door';
-    chg.innerHTML=bic('styles')+' Change styles';
-    chg.title='Change how Emphasis, Term, Code and paragraph styles look';
-    chg.addEventListener('click',function(e){
-      e.stopPropagation();
-      var cs=selRunWordStyle();
-      miniHide();
-      openDesignAt('ws:'+(cs||'em'));
-    });
-    ww.appendChild(chg);
-    r3.appendChild(ww);
+    /* The deck's word styles (Emphasis, Term, Code) are the ribbon's Word
+       style group, not a row here: the bar keeps to font, colour and
+       paragraph. */
     /* in a logbook, the paragraph's style (Heading 1 and so on), on a row
        of its own there and nowhere else */
     var r4=document.createElement('div');r4.className='mini-row mini-lbrow';
@@ -479,9 +451,6 @@
   }
   function miniCsSync(){
     if(!miniEl) return;
-    var cs=selRunWordStyle();
-    $$('.mini-cs',miniEl).forEach(function(b){
-      b.setAttribute('aria-pressed',String(b.dataset.cs===cs));});
     /* a logbook's paragraph styles, and a note's (whose words are typed as
        a logbook's): the paragraph's pressed */
     var r4=miniEl.querySelector('.mini-lbrow');

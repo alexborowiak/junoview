@@ -1834,11 +1834,11 @@ body.welcoming .welcome-top{min-height:calc(100vh - 30px);}
 .wk-door[aria-pressed="true"] .wk-ic{color:var(--accent);}
 .wk-door[aria-pressed="true"]::after{content:"";position:absolute;left:0;
   right:0;bottom:-1px;height:3px;background:var(--accent);}
-.wj-intro{margin:0 0 14px;font:400 15px/1.5 var(--sans);
+.wj-intro{margin:0 0 22px;font:400 15px/1.5 var(--sans);
   color:var(--ink-3);text-wrap:pretty;}
 /* the line about the kind, and its guides right after it */
-.wj-introrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;
-  margin:0 0 14px;}
+.wj-introrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;
+  margin:0 0 22px;}
 .wj-introrow .wj-intro{margin:0;}
 .wj-guides{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;
   border:1px solid var(--line);border-radius:6px;background:none;
@@ -1887,13 +1887,13 @@ body.welcoming .welcome-top{min-height:calc(100vh - 30px);}
 .dr-code{font:600 8px var(--mono);fill:#15140f;letter-spacing:0;}
 .dr-fn{fill:#185fa5;}
 .dr-st{fill:#0f6e56;}
-.wj-side{margin-top:20px;}
+.wj-side{margin-top:30px;}
 .wj-side[hidden]{display:none;}
 /* the side's buttons: one row, on the left as the line over them is */
-.wj-doors{display:flex;flex-wrap:wrap;gap:8px;}
+.wj-doors{display:flex;flex-wrap:wrap;gap:10px;}
 /* a side is one ruled list with its pinned rows first (a lit pin marks
    them) */
-.wj-list{display:flex;flex-direction:column;min-width:0;margin-top:18px;
+.wj-list{display:flex;flex-direction:column;min-width:0;margin-top:30px;
   border-top:1px solid var(--line);}
 /* every button on a side is the same box, with a label and an icon, links
    included */
@@ -1976,6 +1976,9 @@ body:not(.light) .wj-none{color:var(--ink-3);}
 .recent-i:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);}
 .recent-i:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px;}
 .recent-ic{flex:none;font-size:12px;line-height:1;color:var(--accent);}
+/* on Home, room inside each row and between a row's name and its line */
+.wj-list .recent-i{padding:15px 10px;gap:13px;}
+.wj-list .recent-txt{gap:4px;}
 .recent-ic .bic{width:16px;height:16px;opacity:1;}
 /* a presentation's row: its first slide where the icon was. The cell is
    the picture's size before the picture is there, the icon in the middle
@@ -2121,6 +2124,7 @@ mark.jv-hit.on{background:#cf9a4e;color:#16202b;
 /* a link never breaks in two: on a phone the row wraps between links */
 .welcome-links a{color:var(--cyan-deep);text-decoration:none;
   white-space:nowrap;display:inline-flex;align-items:center;gap:6px;}
+.welcome-links a[hidden]{display:none!important;}
 .welcome-links a .bic{width:14px;height:14px;opacity:.85;}
 .welcome-links a:hover{text-decoration:underline;}
 /* Install app's steps for this browser, shown when it gave no prompt */
@@ -3162,12 +3166,13 @@ body.jv-site .welcome-id{display:none;}
 body.jv-site .welcome-top{display:grid;
   grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   grid-template-areas:". links ." ". . ." "hero hero hero"
-    "jump jump jump" "down down down" ". . .";
+    "jump jump jump" ". . ." "down down down";
   /* a fixed room over the wordmark, so the filters stay put whichever
      list is under them (a share of the spare room would move them by the
-     difference between two lists' heights) */
-  grid-template-rows:auto clamp(28px,6vh,64px) auto auto auto
-    minmax(20px,1fr);
+     difference between two lists' heights). The way down is last, at the
+     foot of the screen, with the spare room above it. */
+  grid-template-rows:auto clamp(28px,6vh,64px) auto auto minmax(36px,1fr)
+    auto;
   align-items:center;column-gap:28px;max-width:1200px;margin:0 auto;
   padding:22px clamp(16px,4vw,48px) 18px;min-height:calc(100vh - 40px);}
 .lp-mark{margin:0;font:800 25px/1 var(--lp-head);letter-spacing:-.03em;
@@ -3344,9 +3349,9 @@ body.jv-site .lp-down:focus-visible{outline:2px solid var(--lp-hi-ink);
   /* the links, then the version, each centred over the wordmark: in the
      corner the version would sit on the links */
   body.jv-site .welcome-top{grid-template-columns:minmax(0,1fr);
-    grid-template-areas:"links" "ver" "." "hero" "jump" "down" ".";
-    grid-template-rows:auto auto minmax(22px,1fr) auto auto auto
-      minmax(16px,1fr);
+    grid-template-areas:"links" "ver" "." "hero" "jump" "." "down";
+    grid-template-rows:auto auto minmax(22px,1fr) auto auto
+      minmax(28px,1fr) auto;
     column-gap:14px;padding-top:18px;}
   body.jv-site .welcome-links{grid-area:links;justify-self:center;
     position:static;flex-direction:row;flex-wrap:wrap;
@@ -4323,6 +4328,8 @@ body.slide-editing.files-auto:not(.files-peek) .filespane-tab{display:flex;}
 body.files-right .filespane-tab{left:auto;right:0;border-left:1px solid
   var(--chrome-line);border-right:0;border-radius:7px 0 0 7px;}
 body.doc-presenting .filespane-tab{display:none!important;}
+/* an editor menu is open: the tab would sit over it (overlaySync) */
+body.deck-menu-open .filespane-tab{visibility:hidden;}
 body.slide-editing:not(.files-open):not(.files-right),
 body.slide-editing.files-auto:not(.files-right){--deck-tab-w:24px;}
 /* narrower still, it floats over the editor -- under the editor's own
