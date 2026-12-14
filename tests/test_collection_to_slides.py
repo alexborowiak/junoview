@@ -740,7 +740,7 @@ console.log(JSON.stringify(deck.slides.map(function(s){{
     said = {ci: c for ci, c in out}
     assert said["short"] == []
     assert len(said["long"]) == 1 and said["long"][0].startswith(
-        "Longer than this slide holds: shrunk to 60%")
+        "Too long for the slide: shrunk to 60%")
     auto = assets.load("js/deck/11-autodeck.js")
     build = lift_fn(auto, "autoDeckBuild")
     assert "if(mneed*0.6>box.h+0.5) overflowed(it);" in build

@@ -491,8 +491,7 @@
     add.type='submit';
     add.innerHTML=bic('plus')+' ';
     add.appendChild(document.createTextNode('Add value'));
-    add.title='Keeps the words under the name, to put wherever they are '
-      +'needed';
+    add.title='Save the value under its name';
     form.appendChild(fn);form.appendChild(fv);form.appendChild(add);
     if(over) form.appendChild(valEl('div','cmt-empty val-note',
       'The highlighted words become the first place of the value.'));
@@ -503,9 +502,7 @@
     });
     body.appendChild(form);
     if(!L.length){
-      body.appendChild(valEl('div','cmt-empty','A number or a few words '
-        +'used in several places: write it once here, put it where it is '
-        +'needed, and change it in one place.'));
+      body.appendChild(valEl('div','cmt-empty','Write a value once, use it anywhere, change it in one place.'));
     }
     L.forEach(function(x){
       var card=valEl('div','proof-card val-card');
@@ -518,8 +515,7 @@
       var inp=valEl('input','val-in val-say');
       inp.type='text';inp.value=x.v;inp.maxLength=VAL_MAX;
       inp.setAttribute('aria-label','What '+x.n+' says');
-      inp.title='What the value says. Changing the words here changes '
-        +'every place';
+      inp.title='What the value says; editing it updates every place';
       inp.addEventListener('change',function(){valSet(x.n,inp.value);});
       inp.addEventListener('keydown',function(e){
         if(e.key==='Enter'){e.preventDefault();inp.blur();}

@@ -764,8 +764,7 @@
       return mopMovable(t.s.annots[i]);});
     var armed=typeof seqOn==='function'&&seqOn();
     b.disabled=!can||armed;
-    b.title=can?'Move this along a line, a curve, an arc, a circle, a loop or '
-        +'a path you draw, on a click'
+    b.title=can?'Move this along a path on a click'
       :(t?'This line is joined to something, so it goes where that goes'
         :'Select something on the slide first');
     var on=!!(t&&t.p)&&!armed,o=on?mopOpt(t.p):null;
@@ -878,8 +877,7 @@
         p[1],st.mode===p[0],p[3],function(){mopStartSet(p[0],st.after||1);});
       if(p[0]==='with'&&st.c<=0&&!st.shared){
         c.disabled=true;
-        c.title='This is the first click, so there is nothing before it to '
-          +'go with';
+        c.title='The first click has nothing before it';
       }
     });
     if(st.mode==='after') cfgRange(host,'Wait',st.after||1,0.1,

@@ -82,7 +82,7 @@ def test_import_counts_only_what_was_actually_stored():
     assert "if(!silent&&!loose){loose={name:nm,pres:np,kept:false};imported++;}" in fn
     # ...and says so rather than reporting a clean success
     assert "would not fit and " in fn
-    assert "There was no room to store them" in fn
+    assert "No room to store them" in fn
     assert "first.name+'\\u201d \\u2014 saves to its file'" in fn
 
 

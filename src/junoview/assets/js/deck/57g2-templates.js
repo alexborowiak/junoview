@@ -76,9 +76,8 @@
   function tplProjPut(bn,t){
     var txt=tplText(t);
     if(txt.length>PROJ_TEXT_MAX){
-      toast('The pictures in this template come to more than 4 MB, which is more '
-        +'than a project keeps in one file. The template is kept in this browser '
-        +'instead',9000);
+      toast('The template’s pictures are over 4 MB, so it is kept in this browser '
+        +'instead of the project',9000);
       return false;
     }
     var id=t.fid||projNewId();
@@ -187,9 +186,8 @@
       at={to:kitProj()?'proj':'mine'},n=(pres.slides||[]).length,w=TPL_WORDS[kind];
     for(var i=0;i<n;i++) on[i]=!slideIsAlt(i);
     askText({title:'Save as template',
-      what:w[0]+' then offers the template'+(board?', with everything on the board '
-        +'in it.':': the page, colours, text styles, masters and layouts, and the '
-        +'slides you pick as examples.'),
+      what:w[0]+' then offers the template'+(board?', with everything on the board.'
+        :': the page, colours, styles, layouts and the slides you pick.'),
       label:'What the template is called',value:kitShort(pres.name),ok:'Save',
       more:function(h){
         if(!board&&n>1) tplPickGrid(h,on);

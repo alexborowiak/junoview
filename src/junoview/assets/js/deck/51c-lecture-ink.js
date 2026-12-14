@@ -294,10 +294,7 @@
     if(!list.length){
       var p=document.createElement('div');
       p.className='hoh-none';
-      p.textContent='No ink kept yet. Draw during the show (I for the pen, H '
-        +'for the highlighter), and when the show ends choose Keep for a PDF. '
-        +'The slides are printed from here as at the end of the lecture, ink '
-        +'and all.';
+      p.textContent='No ink kept yet. Draw in the show, then choose Keep.';
       m.appendChild(p);
     }
     list.forEach(function(L){
@@ -317,11 +314,10 @@
           e.stopPropagation();overlayDrop(m);fn();});
         m.appendChild(b);
       }
-      row('handout','PDF or handouts','Print the slides as at the end of the '
-        +'lecture, with this ink',function(){printAsk({lec:L.id});});
-      row('pen','Put on the slides','Each stroke becomes a drawing to move, '
-        +'recolour or delete. Where the ink was cleared, the last ink on the '
-        +'slide',function(){lecToSlides(L);});
+      row('handout','PDF or handouts','Print the slides with this '
+        +'ink',function(){printAsk({lec:L.id});});
+      row('pen','Put on the slides','Each stroke becomes a drawing you can move or '
+        +'delete',function(){lecToSlides(L);});
       row('text','Rename','Give this lecture a name of your own',
         function(){lecRename(L);});
       row('trash','Delete','Delete the ink kept from this lecture. The slides '

@@ -62,9 +62,8 @@ def test_lock_position_is_one_name_with_the_lock_icon():
     assert '<i data-ic="lock"></i> Lock position' in lock
     assert "Lock in place" not in html
     sel = assets.load("js/deck/25-selecting.js")
-    assert ("'No clicking or dragging on the canvas. Unlock it from the '\n"
-            "        +'Layers pane, or Alt+drag a selection box over it','lock']]"
-            ) in sel
+    assert ("'Cannot be clicked. Unlock from Layers, or Alt+drag to select "
+            "it','lock']]") in sel
 
 
 def test_lock_aspect_ratio_is_for_a_box_with_a_shape():
@@ -273,10 +272,11 @@ def test_the_review_wording():
     for say in ("'Icon colour ▾'", "'Every colour for this icon’s lines'",
                 "menuHead(m,'clones');", "row('Unlink',",
                 # Unlink takes the clone's links too
-                "'Makes this clone an ordinary object again, as it looks now, '",
+                "'Make this an ordinary object; other clones stay'",
                 "'Saved. There are no other clones yet.'",
                 "' other clone'+(k===1?'':'s')+' updated'",
-                "' more: pinning, clones, matching, who sees it, order on '",
+                "' more: pinning, clones, matching, who sees it, order, master, "
+                "chart, guides'",
                 "menuHead(m,'link');", "menuHead(m,'default style');",
                 "return 'Master: '+((mm&&mm.name)||'none');",
                 "row('Next object takes this look',",
@@ -296,8 +296,7 @@ def test_the_review_wording():
     assert '<option value="__custom">Other font</option>' in out
     fmt = assets.load("js/deck/30-format-bar.js")
     assert "optChip(ind,'Decrease',false," in fmt
-    assert ("'Moves every line of the box out one step. To move one line, '"
-            ) in fmt
+    assert "'Move every line of the box out'" in fmt
     assert "lvl.textContent=steps?(steps+' step'+(steps===1?'':'s')):'None';" \
         in fmt
     assert '<div class="hd-lab">Vertical alignment</div>' in html

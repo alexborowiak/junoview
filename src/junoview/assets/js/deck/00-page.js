@@ -1035,7 +1035,7 @@
       var w=+v.w*k,h=+v.h*k;
       if(!(w>=PAGE_OWN_MIN-0.05&&w<=PAGE_OWN_MAX+0.05
            &&h>=PAGE_OWN_MIN-0.05&&h<=PAGE_OWN_MAX+0.05)){
-        toast('A page is from 25 to 1422 millimetres (1 to 56 inches) each way',
+        toast('A page must be 25 to 1422 mm (1 to 56 in) each way',
           7000);
         return;
       }
@@ -1071,10 +1071,8 @@
     if(t) t.textContent=one?'This slide':'Every slide';
     b.setAttribute('aria-pressed',one.toString());
     b.title=one
-      ?'Page size changes the slide you are on, so slides can have '
-        +'different sizes. Click to change every slide instead.'
-      :'Page size changes every slide. Click to change only the slide '
-        +'you are on.';
+      ?'Page size changes this slide only. Click to change every slide'
+      :'Page size changes every slide. Click to change this slide only';
   }
   /* The deck's page stays the one the slides share: a size every slide
      has is the deck's, and a slide stores one only when it differs. */
@@ -1171,13 +1169,12 @@
   function ovlNowSay(){
     var no=(typeof slideNo==='function')?slideNo:function(i){return i+1;};
     if(!otherSlidesOn)
-      return 'Overlay slides is off. A choice here turns it on.';
+      return 'Overlay slides is off.';
     var ns=[];
     ovlDrawn.forEach(function(si){var k=no(si);if(ns.indexOf(k)<0) ns.push(k);});
     ns.sort(function(a,b){return a-b;});
     var here='slide '+no(cur);
-    if(!ns.length) return 'Nothing is drawn over '+here
-      +': the slides chosen have none of the things ticked.';
+    if(!ns.length) return 'Nothing to draw over '+here+'.';
     return 'Drawn over '+here+': '+(ns.length===1?'slide ':'slides ')
       +ovlNums(ns)+'.';
   }
@@ -2021,7 +2018,7 @@
     var mm=Math.round(v/100*pageOf().mm[axis==='x'?0:1]);
     toast((axis==='x'?'Vertical':'Horizontal')+' guide at '+mm+' mm'
       +(guides.lock?' — guides are locked, press L to move it'
-        :' — drag it to move it, or off the page to remove it'));
+        :' — drag to move, or off the page to remove'));
   }
   /* One opener for the doors onto the guide-box tool that are not the
      ribbon button (the canvas row, the ruler corner): neither of them
@@ -2103,15 +2100,13 @@
           +GB_CORNERS.map(function(sd){
             return '<i class="cg-corner cg-c-'+sd+'" data-side="'+sd
               +'"></i>';}).join('')
-          +'<i class="cg-grip" data-side="move" title="A guide box: an '
-          +'area to lay things out inside, never shown in the show. Drag '
-          +'to move it; Delete deletes it"></i>'
+          +'<i class="cg-grip" data-side="move" title="Guide box, not '
+          +'shown in the show. Drag to move; Delete removes it"></i>'
           /* the picked box says what it is and how it goes, on the box:
              the Delete key is a shortcut nobody is told about */
           +(i===gbPickedHere()?'<button type="button" class="cg-del" '
-            +'title="A guide box is an editing aid on every slide of this '
-            +'presentation, never shown in the show or in an export. '
-            +'Ctrl+Z brings it back">'+bic('trash')
+            +'title="Delete this guide box from every slide (Ctrl+Z '
+            +'brings it back)">'+bic('trash')
             +'Delete guide box</button>':''))
           +'</i>';}).join('');
   }
@@ -2230,8 +2225,7 @@
          was meant to select) */
       if(idx<cg.b.length){
         gbPick(idx);
-        toast('Guide box drawn — a layout aid on every slide, never '
-          +'shown in the show',5000);
+        toast('Guide box drawn (not shown in the show)',5000);
       }
     }
     document.addEventListener('mousemove',mv);
@@ -2498,8 +2492,7 @@
       var label=annotLabel(a);
       if(a.k==='cell'&&!a.ref){
         add(i,'err','Empty frame',
-          'A placed frame with no notebook cell in it — it will print as '
-          +'a blank box.');
+          'This frame has no notebook cell, so it prints blank.');
         return;
       }
       if(a.k==='cell'&&a.ref){
@@ -2508,12 +2501,11 @@
            that silent blank was only ever discovered on the projector */
         if(!itc)
           add(i,'err',label+' cannot be shown',
-            'Its notebook is not open and the deck holds no saved copy '
-            +'of it — it will present and print as blank space.');
+            'Its notebook is not open and no copy is saved, so it shows '
+            +'blank.');
         else if(itc.emb&&!cardEl(a.ref))
           add(i,'warn',label+' shows its saved copy',
-            'Its notebook is not open, so the frame shows the copy saved '
-            +'with the deck. Open the notebook to pick up any changes.');
+            'Its notebook is not open. Open it to pick up changes.');
       }
       var r=layer?annotSeenPct(layer,s,i):null;
       if(!r&&a.w!=null&&a.h!=null)
@@ -2537,7 +2529,7 @@
         if(cr!=null&&cr<4.5)
           add(i,cr<3?'err':'warn','Text is hard to read',
             'Contrast against the page is '+cr.toFixed(1)+':1. Aim for '
-            +'4.5:1 — from a metre away on a poster floor, more.');
+            +'4.5:1 or more.');
       }
     });
     /* a line thin enough to break up or vanish on press. 0.25mm is the
@@ -2550,15 +2542,13 @@
       var mmw=swMm(a,pg);
       if(mmw>=0.25) return;
       add(i,'warn','Line may not print ('+mmw.toFixed(2)+'mm)',
-        'Thinner than about 0.25mm and a press can break it up or drop '
-        +'it. Select it and click Weight to thicken it.');
+        'Under 0.25mm may not print. Thicken it with Weight.');
     });
     /* the pictures that print soft (measured here; nothing on the slide
        says so) */
     if(slideEl) figDpiList(slideEl).forEach(function(w){
       add(w.idx,'err','Figure prints soft ('+w.dpi+' dpi)',
-        'Re-save it from the notebook at a higher dpi, or as SVG, then '
-        +'refresh notebooks.');
+        'Re-save it at a higher dpi or as SVG, then refresh notebooks.');
     });
     return out;
   }
@@ -2599,8 +2589,7 @@
     cat('Print & export readiness','this slide',preflight().length,
       bic('flag')+' Open Before you print',
       function(){showPreflight();},
-      'Soft figures, items off the page or inside the margin, thin '
-      +'contrast, empty frames');
+      'Soft figures, items off the page, low contrast, empty frames');
     cat('Layout & spacing','this slide',tidyFindings().length,
       bic('align')+' Open Tidy page',
       function(){showTidyPane();},
@@ -2610,17 +2599,16 @@
       r.findings.filter(function(f){return f.sev==='warn';}).length+figLint().length,
       bic('scope')+' Open Check consistency',
       function(){var b2=$('#dsg-std'); if(b2) b2.click();},
-      'Text and figures that look like they should match but do not');
+      'Things that should match but do not');
     cat('Content & wording','whole deck',reviewLints().length,
       bic('doc')+' Export for review',
       function(){var b3=$('#mi-review'); if(b3) b3.click();},
-      'What the deck says, written out as markdown to send to a reader, '
-      +'with the things to look at alongside it');
+      'The deck as Markdown for a reviewer, with points to check');
     cat('Accessibility','whole deck',a11yFindings().length,
       bic('alttext')+' Open the accessibility check',
       function(){showA11y();},
-      'Pictures with no alt text, slides whose heading is not read '
-      +'first, and words too faint to read -- each with a fix');
+      'Missing alt text, headings not read first and faint words, each '
+      +'with a fix');
     /* a source the last Update could not read is "not read" here until a
        read of it succeeds, rather than "clear" beside "Could not read 1
        source" */
@@ -2636,8 +2624,8 @@
     cat('Source freshness',scope,staleFigures().length,
       bic('reload')+' Update figures',
       function(){resyncAllFigures();},
-      'Placed figures whose notebook or file has moved on \u2014 one '
-      +'click re-reads them, keeping position, size and crop',
+      'Figures whose notebook or file has changed; one click re-reads '
+      +'them',
       unread.length?'not read':asleep.length?'not compared':'');
     if(head) head.textContent=total
       ?(total+' to look at')
@@ -2712,8 +2700,7 @@
                 return sl.annots[j].oid;})).filter(Boolean);
               markDirty();
               a11yGo(si,hd);
-              toast('The heading is read first now — Reading order '
-                +'shows the whole order');
+              toast('The heading is now read first');
             }});
         }
       }
@@ -2761,8 +2748,8 @@
       var t=a11yTitle(sl);
       if(!t){
         out.push({sev:'warn',si:si,i:null,what:'No title',
-          why:'A screen reader lists slides by their titles, and this one '
-            +'has none: give one line a heading style (Home \u203a Styles).',
+          why:'This slide has no title: give one line a heading style '
+            +'(Home \u203a Styles).',
           fix:'Go to it',run:function(){a11yGo(si,null);}});
         return;
       }
@@ -2770,8 +2757,8 @@
       if(seen[k]!=null){
         out.push({sev:'warn',si:si,i:null,what:'The same title as slide '
             +(seen[k]+1),
-          why:'\u201c'+t.slice(0,60)+'\u201d twice: a listener cannot tell '
-            +'the two apart. Add a word that says how this one differs.',
+          why:'\u201c'+t.slice(0,60)+'\u201d twice: add a word that tells '
+            +'them apart.',
           fix:'Go to it',run:function(){a11yGo(si,null);}});
       } else seen[k]=si;
     });
@@ -2792,16 +2779,16 @@
     while((m=re.exec(txt))){
       var lab=m[1].trim();
       if(A11Y_VAGUE.test(lab)) return {what:'Link words that say nothing',
-        why:'\u201c'+lab+'\u201d does not say where it goes: say what is '
-          +'there, as \u201cthe ERA5 data\u201d.'};
+        why:'\u201c'+lab+'\u201d says nothing: name what is there, '
+          +'e.g. \u201cthe ERA5 data\u201d.'};
       if(/^(https?:\/\/|www\.)/i.test(lab)) return {what:'A web address as link words',
-        why:'\u201c'+lab.slice(0,48)+'\u201d is read out a character at '
-          +'a time: give the link words that say where it goes.'};
+        why:'\u201c'+lab.slice(0,48)+'\u201d is read out letter by '
+          +'letter: use words that say where it goes.'};
     }
     var bare=txt.replace(re,'').match(/(^|[\s(])(https?:\/\/[^\s<)]{24,})/);
     if(bare) return {what:'A web address as link words',
-      why:'\u201c'+bare[2].slice(0,48)+'\u2026\u201d is read out a '
-        +'character at a time: write [words](address) in its place.'};
+      why:'\u201c'+bare[2].slice(0,48)+'\u2026\u201d is read out letter '
+        +'by letter: write [words](address) instead.'};
     if(a.link&&a.link.to==='url'){
       var w=txt.trim();
       if(A11Y_VAGUE.test(w)||/^(https?:\/\/|www\.)/i.test(w))
@@ -3022,11 +3009,11 @@
     var natural=pg.mm[0]/25.4*96;
     var fitW=Math.min(pageRoom[0],pageRoom[1]*pg.aw/pg.ah)||natural;
     setZoom((natural/fitW)*(d>0?0.6/d:1));
-    toast(d>0?'The page as it reads from '+d+' m: words you cannot read '
-      +'here are too small for a reader standing there'
+    toast(d>0?'The page as it reads from '+d+' m: words too small to '
+      +'read here are too small there'
       :'The page at its printed size'+(pg&&pg.mm?' ('+pg.mm[0]+' \u00d7 '
-        +pg.mm[1]+' mm)':'')+': scroll to walk across it. Screens differ, '
-      +'so it is close, not exact',7000);
+        +pg.mm[1]+' mm)':'')+': scroll to walk across it (close, not '
+      +'exact)',7000);
   }
   /* opens the full-screen view; the pane is kept for the pane owner */
   function showPreflight(){
@@ -3291,9 +3278,7 @@
       if(!e.now){
         var b=document.createElement('button');
         b.className='dbtn oh-do';b.textContent='Revert';
-        b.title='Put the object back to this state. It is an ordinary '
-          +'edit \u2014 Ctrl+Z undoes it, and nothing else on the page '
-          +'moves.';
+        b.title='Put the object back to this state (Ctrl+Z undoes it)';
         b.addEventListener('click',function(){ohRestore(e.a);});
         act.appendChild(b);
       }
@@ -3340,7 +3325,7 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,at);}
-    toast('Put back \u2014 one edit, so Ctrl+Z undoes it');
+    toast('Put back (Ctrl+Z undoes it)');
     renderObjHist();
   }
   function showObjHist(){

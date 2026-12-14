@@ -624,9 +624,8 @@
         +'not changed',true);
       /* and moved in: deletes the original, so the only one left is in
          the project */
-      var rm=way('bp-how-move','Move into the project','Each presentation is '
-        +'moved into the project: it is kept in the project and is no longer '
-        +'among your presentations',false);
+      var rm=way('bp-how-move','Move into the project','Each presentation moves '
+        +'into the project',false);
       var el=document.createElement('label');el.className='bp-way bp-edit';
       el.title='Unticked, they are read only in the project';
       var ec=document.createElement('input');ec.type='checkbox';
@@ -933,8 +932,7 @@
     });
     if(binderAt(nm)===deck) binderAtSet(nm,c);
     if(pres&&pres.name===deck) binderShow(c,cur);
-    toast('“'+deck+'” is in the project now — the presentation among '
-      +'your presentations is as it was',6000);
+    toast('“'+deck+'” is in the project now. The original is unchanged',6000);
   }
   /* "deep copies and save them all together" */
   function binderOwnAll(nm){

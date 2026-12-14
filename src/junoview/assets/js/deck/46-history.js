@@ -419,8 +419,7 @@
       var ren=document.createElement('button');
       ren.className='dbtn dh-ren';
       ren.innerHTML=bic('pen');
-      ren.title='Give this version a name. Without one it goes by the '
-        +'time it was taken.';
+      ren.title='Name this version';
       ren.setAttribute('aria-label','Name this version');
       ren.addEventListener('click',function(ev){
         ev.stopPropagation();
@@ -665,8 +664,7 @@
         var warn=document.createElement('span');
         warn.className='dh-h2note';
         warn.textContent='Compared by position: this version is older '
-          +'than slide names, so an inserted slide shifts everything '
-          +'below it.';
+          +'than slide names, so an inserted slide shifts the ones below.';
         head.appendChild(warn);
       }
       body.appendChild(head);
@@ -680,8 +678,7 @@
         askYes({title:'Go back to this version?',
           what:'All '+(pres.slides||[]).length+' slides are replaced with '
             +'the '+((then.slides||[]).length)+' from '+histLabel(ent)
-            +'. A snapshot of where you are now is taken first, so this '
-            +'can be undone.',
+            +'. This can be undone.',
           ok:'Go back',cancel:'Stay here'},function(y){
           if(y!==true) return;
           snapTake('before going back').then(function(){
@@ -694,9 +691,7 @@
       var branch=document.createElement('button');
       branch.className='dbtn dh-all dh-branch';
       branch.innerHTML=bic('route')+' Branch from here';
-      branch.title='Go back to this version AND give what you do next '
-        +'its own name, so it shows as a branch instead of overwriting '
-        +'the line you were on';
+      branch.title='Go back to this version as a new branch';
       branch.addEventListener('click',function(){
         var suggest=ent.br?(ent.br+' 2'):'alternative';
         askText({title:'Branch from '+histLabel(ent),label:'Call this branch',
@@ -722,9 +717,8 @@
         mrg.className='dbtn dh-all dh-mergefrom';
         mrg.innerHTML=bic('merge')+' Merge '
           +(isStarboard()?'the board':'slides')+' from here';
-        mrg.title='Stay on '+mgBranchName(histBranch)+' and take what you '
-          +'choose from this version: a whole slide, objects of a slide, or '
-          +'one thing about an object';
+        mrg.title='Stay on '+mgBranchName(histBranch)+' and take slides or objects '
+          +'from this version';
         mrg.addEventListener('click',function(){
           histPanelClose();
           mgOpen({vid:ent.id});
@@ -746,11 +740,8 @@
           histWords=true;histCompare(ov,ent);});
         tabs.appendChild(wb);
       }
-      [['slide','By slide','Every slide that is different, and what is '
-        +'different about it'],
-       ['type','By type','The same changes grouped by what they ARE, '
-        +'with the slides each one happened on \u2014 for "did I recolour '
-        +'every heading?"'],
+      [['slide','By slide','Each changed slide and what changed'],
+       ['type','By type','The same changes grouped by kind'],
        ['pic','Pictures','The two versions side by side']]
         .forEach(function(p){
           var b=document.createElement('button');
@@ -777,8 +768,7 @@
           histAllSlides=cb.checked;histCompare(ov,ent);});
         lab.appendChild(cb);
         lab.appendChild(document.createTextNode(' every slide'));
-        lab.title='Off, this shows only the slides that differ \u2014 '
-          +'which on a forty-slide deck is the whole point';
+        lab.title='Off: only the slides that differ';
         tabs.appendChild(lab);
       }
       body.appendChild(tabs);
@@ -867,9 +857,7 @@
     wrap.appendChild(cap);
     var sel=document.createElement('select');
     sel.className='etm dh-vssel';
-    sel.title='By default a version is read against the deck you are '
-      +'editing. Pick another version to see what changed between the '
-      +'two of them instead.';
+    sel.title='Compare with the open deck or another version';
     var o0=document.createElement('option');
     o0.value='';o0.textContent='now (the deck you are editing)';
     if(isLogbook()) o0.textContent='now (the logbook you are editing)';
@@ -990,12 +978,11 @@
        title's "?" */
     var dht=ov.querySelector('.dh-t');
     if(dht) dht.parentNode.insertBefore(qBtn('A version is kept when you '
-      +'open the deck, save it or take a checkpoint, before anything that '
-      +'replaces it, and when you pause for half a minute after five '
+      +'open, save or take a checkpoint, and after five '
       +'minutes of work. A session of work is one dot, not one per change.'
       +'\n\n'+histWhere()
       +(APP.mode==='app'?'\n\nThis is the deck\u2019s own history. Git '
-        +'commits of the file it is saved in are in the notebook\u2019s '
+        +'commits of the file are in the notebook\u2019s '
         +'Info \u25be \u203a Version history.':''),'History'),
       dht.nextSibling);
     document.body.appendChild(ov);
@@ -1012,9 +999,7 @@
     setTimeout(function(){
       var b=rail0.querySelector('[role="status"]');
       if(b&&document.body.contains(ov)&&pres&&vsTaking[vsKey(pres.name)])
-        b.textContent='Moving the versions of this presentation that an '
-          +'older Junoview kept into the smaller form: each picture is '
-          +'kept once. Done once for a presentation\u2026';
+        b.textContent='Making the old versions smaller…';
     },500);
     histIndex().then(function(ix){
       histIxCache=ix;

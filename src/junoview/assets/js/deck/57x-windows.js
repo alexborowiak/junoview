@@ -119,8 +119,8 @@
     winBar();
     if(winWatch){
       if(typeof refresh==='function'&&!deckEl.hidden) refresh();
-      toast('“'+winName(d)+'” is being changed in another window now — it '
-        +'is read only here',6000);
+      toast('“'+winName(d)+'” is open for editing in another window, so it is read '
+        +'only here',6000);
     }
   }
   /* Edit here: the window editing the file is asked to let it go; one
@@ -339,8 +339,8 @@
     if(winBusy||quiet) return true;
     if(Date.now()-winSaidAt>3000){
       winSaidAt=Date.now();
-      toast('“'+winName(pres.name)+'” is being changed in another window. '
-        +'Edit here (above the slide) changes it in this window instead',7000);
+      toast('“'+winName(pres.name)+'” is open in another window. Choose Edit here '
+        +'to edit it in this one',7000);
     }
     /* put back as the store has it -- once: never a loop of reloads */
     if(Date.now()-winReloadAt>500) winReloadSoon();
@@ -415,12 +415,10 @@
     var nm=winName(d);
     $('.win-bar-t',bar).textContent=winTaking===d
       ?'Asking the other window to let go of “'+nm+'”'
-      :'“'+nm+'” is being changed in another window of this browser, so it '
-        +'is read only here. Changes made there show here as they are made.';
+      :'“'+nm+'” is open in another window, so it is read only here.';
     var tb=$('#win-bar-take');
     tb.disabled=winTaking===d;
-    tb.title='Change “'+nm+'” in this window; the other window then shows '
-      +'it read only';
+    tb.title='Change “'+nm+'” in this window instead';
     bar.hidden=false;
     winBarFit();
   }

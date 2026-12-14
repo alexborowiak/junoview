@@ -693,11 +693,10 @@ def test_history_says_what_the_file_carries():
             assert words.startswith(keep)
             # (the thing is named: no "them", no "it")
             assert " them" not in words and " it " not in words
-    assert ("each save writes the versions into the file as well, without "
-            "the pictures that are no longer in the presentation"
-            in got["lean"]["file"])
-    assert "as well, with every picture" in got["all"]["file"]
-    assert ("File size is set to write no versions into the file"
+    assert ("each save writes the versions into the file, without "
+            "removed pictures" in got["lean"]["file"])
+    assert "into the file, with every picture" in got["all"]["file"]
+    assert ("File size writes no versions into the file"
             in got["none"]["file"])
     for h in ("all", "lean", "none"):
         assert got[h]["project"].endswith(

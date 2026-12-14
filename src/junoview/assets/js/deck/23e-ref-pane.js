@@ -66,7 +66,7 @@
   }
 
   /* ---- The pane's bones, made once --------------------------------------- */
-  var RP_VIEWS=[['used','Used here','The sources this file cites, in the order it first cites them'],
+  var RP_VIEWS=[['used','Used here','Sources this file cites, in order of first citation'],
     ['unused','Not used','Sources this file can cite and does not yet'],
     ['all','All','Every source this file can cite: used and not']];
   var RP_SHOWS=[['cite','Citation','Each as it is cited: Smith et al. 2020'],
@@ -93,29 +93,23 @@
       +'<div class="refp-showl"><span>Show as</span>'
       +seg(RP_SHOWS,'refp-show','show','Show each as')+'</div></div>'
       +'<div class="refp-bibbar" id="refp-bibbar" hidden><span class="refp-bibnm"></span>'
-      +'<button type="button" class="dbtn refp-act" id="refp-bibtab" title="This .bib file'
-      +' on a tab of its own, its BibTeX words beside its sources">'+bic('window')
+      +'<button type="button" class="dbtn refp-act" id="refp-bibtab" title="Open this .bib file on its own tab">'+bic('window')
       +' Open as a tab</button></div>'
       +'</div>'
       +'<div class="refp-list" id="refp-list" role="list" aria-label="Sources"></div>'
       +'<div class="refp-foot">'
       +'<div class="refp-acts">'
-      +'<button type="button" class="dbtn refp-act" id="refp-add" title="A journal article,'
-      +' book, chapter, thesis, report or web page: typed in, or filled in from its DOI">'
+      +'<button type="button" class="dbtn refp-act" id="refp-add" title="Add an article, book, thesis or web page, typed or from its DOI">'
       +bic('plus')+' Add source</button>'
-      +'<button type="button" class="dbtn refp-act" id="refp-import" title="Read the sources of'
-      +' a BibTeX file (.bib) from your computer">'+bic('upload')+' Import .bib</button>'
-      +'<button type="button" class="dbtn refp-act" id="refp-export" title="Save the sources'
-      +' listed here as a BibTeX file (.bib)">'+bic('download')+' Export .bib</button>'
-      +'<button type="button" class="dbtn refp-act" id="refp-newbib" hidden title="A new .bib'
-      +' file in this project: every file of the project can cite its sources">'
+      +'<button type="button" class="dbtn refp-act" id="refp-import" title="Import sources from a BibTeX file (.bib)">'+bic('upload')+' Import .bib</button>'
+      +'<button type="button" class="dbtn refp-act" id="refp-export" title="Save these sources as a BibTeX file (.bib)">'+bic('download')+' Export .bib</button>'
+      +'<button type="button" class="dbtn refp-act" id="refp-newbib" hidden title="A new .bib file in this project">'
       +bic('doc')+' New .bib file</button>'
       +'</div>'
       +'<div class="refp-style"><label class="refp-stl">Style <select class="ct-style"'
-      +' id="ct-style" aria-label="The reference style" title="How a citation reads in the'
-      +' words, and how the list of references is written"></select></label>'
+      +' id="ct-style" aria-label="The reference style" title="How citations and the reference list are written"></select></label>'
       +'<button type="button" class="dbtn refp-act" id="refp-foot" aria-pressed="false"'
-      +' title="List the sources each slide cites along its bottom edge">'+bic('footer')
+      +' title="List each slide’s sources along its bottom edge">'+bic('footer')
       +' Sources on each slide</button></div>'
       +'<div class="refp-preview ct-preview" id="refp-preview"></div>'
       +'</div>';
@@ -218,7 +212,7 @@
     bar.hidden=!bf;
     var tabB=$('#citepane-tab');
     if(tabB) tabB.title=bf?('Open '+projBase(bf.path)+' on a tab of its own')
-      :'The References page, on a tab of its own: every source in Junoview, by project and by file';
+      :'Open the References page on its own tab';
     var R=rpRows(),cfg=citeCfg(),st=cfg.style;
     var num=citeStyleOf(st).kind==='num',house=citeStyleHouse(st);
     var letters=house?csLetters(st,Object.keys(R.used),R.lib):{};
@@ -253,17 +247,12 @@
       var none=document.createElement('div');none.className='refp-none';
       var any=Object.keys(R.lib).length;
       none.textContent=R.q?('No source matches “'+R.q+'”.')
-        :rpView==='used'?(any?'Nothing cited yet. Not used lists the sources you can '
-          +'cite; Cite puts one where you were typing.'
-          :'Nothing cited yet. Add source keeps a journal article, a book or a web page '
-            +'to cite.')
+        :rpView==='used'?(any?'Nothing cited yet. Not used lists what you can cite.'
+          :'Nothing cited yet.')
         :rpView==='unused'?'Every source here is cited.'
-        :bf?(projBase(bf.path)+' has no sources yet. Add source and Import .bib keep '
-          +'them in it.')
-        :rpIn==='global'?'No global references yet: Add source can keep one in Global, '
-          +'for every file.'
-        :'No sources yet. Add source keeps a journal article, a book or a web page, '
-          +'found by its DOI or typed in.';
+        :bf?(projBase(bf.path)+' has no sources yet.')
+        :rpIn==='global'?'No global references yet.'
+        :'No sources yet.';
       list.appendChild(none);
     }
     var lim=RP_PAGE*(rpMore+1);
@@ -372,8 +361,7 @@
     function done(){markDirty();renderSlide();citePaneSync();}
     if(kind==='global'){
       askYes({title:'Remove “'+k+'” from Global?',
-        what:'It is taken out of the global references, for every file. '
-          +'A file that cites it keeps the copy it carries.',
+        what:'Removed from Global for every file. Files that cite it keep their copy.',
         ok:'Remove it',cancel:'Keep it',danger:true},function(y){
         if(y===true) rlDrop(k);});
       return;
@@ -422,7 +410,7 @@
       b.innerHTML=bic(on?'collapse':'expand')+' '+(on?'Restore':'Maximise');
       b.setAttribute('aria-pressed',String(on));
       b.title=on?'Back to the side, with the page beside it'
-        :'The list over the whole page, each source with its full reference';
+        :'Show the list full page, with full references';
     }
     syncPaneDock();
   }
@@ -437,14 +425,13 @@
   function citeNewBib(){
     var bn=(typeof projOn==='function')?projOn():'';
     if(!bn){
-      toast('A .bib file is kept in a project, and this '+rpKind()+' is not in one: '
-        +'its sources are kept in it, or in Global',7000);
+      toast('A .bib file needs a project, and this '+rpKind()+' is not in one',7000);
       return;
     }
     var b=projRec(bn);
     if(!b) return;
     askText({title:'A new .bib file in “'+bn+'”',
-      label:'Its name. Every file of the project can cite the sources it holds',
+      label:'Name',
       value:projFreePath(b,'references.bib'),ok:'Make it'},function(v){
       if(v==null) return;
       var nm=String(v).trim().replace(/[\\/:*?"<>|]+/g,' ').trim();
@@ -463,10 +450,8 @@
     var nb=$('#ref-file');
     if(nb){
       nb.disabled=!bn;
-      nb.title=bn?('A new BibTeX file (.bib) in “'+bn+'”: every file of the project '
-        +'can cite its sources')
-        :'A .bib file is kept in a project, and this file is not in one. Its '
-          +'sources are kept in it, or in Global';
+      nb.title=bn?('A new BibTeX file (.bib) in “'+bn+'”')
+        :'A .bib file needs a project, and this file is not in one';
     }
     var p=$('#citepane');
     if(p&&!p.hidden&&rpPres!==pres) rpDraw();
@@ -506,14 +491,13 @@
       e.stopPropagation();
       var s3=pres.slides[cur],a=(typeof selAnnot==='number'&&s3)?(s3.annots||[])[selAnnot]:null;
       if(!a||!capTarget(a)){
-        toast('Select a picture, a chart, a table or a code box, then press Insert caption',6000);
+        toast('Select a picture, chart, table or code box first',6000);
         return;
       }
       if(capHasOne(a)){
         var ci=capOfFig(s3,a),l=stage.querySelector('.annot-layer');
         if(ci>=0&&l){selectAnnot(l,ci);showFmt();}
-        toast('This '+capWord(a).toLowerCase()+' already has a caption. It is '
-          +'selected now, so you can change its words',5000);
+        toast('This '+capWord(a).toLowerCase()+' already has a caption; it is now selected',5000);
         return;
       }
       addCaption(selAnnot);

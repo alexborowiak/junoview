@@ -204,13 +204,12 @@
       m.appendChild(b);
     }
     menuHead(m,'where the number is');
-    row('alignright','On the right','as in most papers',!c.s,function(){eqnoSet('s','');});
+    row('alignright','On the right','',!c.s,function(){eqnoSet('s','');});
     row('alignleft','On the left','',c.s==='l',function(){eqnoSet('s','l');});
     menuHead(m,'how equations are counted');
     row('numbers','1, 2, 3','through the whole file',!c.by,function(){eqnoSet('by','');});
-    row('numbers','1.1, 1.2, 2.1',lb?'from 1 again at each Heading 1, its number in front'
-      :secs?'from 1 again in each section, the section\u2019s number in front'
-      :'in each section: this file has no sections',c.by==='sec',
+    row('numbers','1.1, 1.2, 2.1',lb?'by Heading 1'
+      :secs?'by section':'needs sections',c.by==='sec',
       function(){eqnoSet('by','sec');},!secs&&c.by!=='sec');
     menuHead(m,'how a number reads');
     var ex=c.by==='sec'?'2.1':'1';
@@ -218,10 +217,9 @@
     row('tag','['+ex+']','',c.br==='sq',function(){eqnoSet('br','sq');});
     row('tag',ex,'no brackets',c.br==='no',function(){eqnoSet('br','no');});
     menuHead(m,'every equation');
-    row('maths','Number every equation','each display equation in the file',null,
+    row('maths','Number every equation','',null,
       function(){eqNumberAll(true);});
-    row('trash','Take every number off','references to the equations then have nothing to say',
-      null,function(){eqNumberAll(false);});
+    row('trash','Remove every number','',null,function(){eqNumberAll(false);});
   }
   /* ---- the buttons' state ---------------------------------------------------- */
   function eqnoSync(){
@@ -249,15 +247,14 @@
     var dsp=$('#eq-display'),lab=dsp&&dsp.closest('label');
     if(!lab||lab.parentNode.querySelector('.eq-num')) return;
     var l2=document.createElement('label');l2.className='find-ck eq-numck';
-    l2.title='Give the equation a number, (1), (2)..., that a cross-reference can '
-      +'refer to';
+    l2.title='Number the equation so a cross-reference can point to it';
     var ck=document.createElement('input');ck.type='checkbox';ck.className='eq-num';
     l2.appendChild(ck);
     l2.appendChild(document.createTextNode(' Number this equation'));
     lab.parentNode.insertBefore(l2,lab.nextSibling);
     /* the name references find the equation by: \eqref{eq:energy} */
     var l3=document.createElement('label');l3.className='eq-lblw';l3.hidden=true;
-    l3.title='The name a reference finds the equation by, as in \\eqref{eq:energy}';
+    l3.title='The name references use, as in \\eqref{eq:energy}';
     l3.appendChild(document.createTextNode('Label '));
     var inp=document.createElement('input');inp.type='text';inp.className='eq-lbl';
     inp.spellcheck=false;inp.autocomplete='off';inp.maxLength=64;
@@ -271,7 +268,7 @@
     lab.parentNode.insertBefore(l3,l2.nextSibling);
     /* a formula of several lines, a number on each */
     var l4=document.createElement('label');l4.className='find-ck eq-linesck';l4.hidden=true;
-    l4.title='A number on each line of an align or a gather, as LaTeX gives one';
+    l4.title='Number each line of an align or gather';
     var ck4=document.createElement('input');ck4.type='checkbox';ck4.className='eq-lines';
     l4.appendChild(ck4);
     l4.appendChild(document.createTextNode(' A number on each line'));

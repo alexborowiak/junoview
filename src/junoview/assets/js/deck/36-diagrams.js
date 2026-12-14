@@ -336,8 +336,7 @@
       /* the fifth kind is typed as Mermaid text, in a window of its own */
       var mb=document.createElement('button');
       mb.type='button';mb.className='dgm-kind dgm-mmd';
-      mb.title='Flowcharts, sequence diagrams, Gantt charts, mind maps and '
-        +'more, drawn from a few lines of Mermaid text';
+      mb.title='Flowcharts, Gantt charts, mind maps and more, from Mermaid text';
       mb.innerHTML=mmdMini()+'<span class="dgm-kn">Mermaid text</span>';
       mb.addEventListener('click',function(){diagClose();mmdOpen({});});
       box.appendChild(mb);

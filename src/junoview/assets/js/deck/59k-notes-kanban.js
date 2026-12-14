@@ -271,9 +271,8 @@
         return [c.key,c.words];}).concat([['color','Colour'],['type','Type']]),
       by.key,function(v){jnPrefSet('board',v);jnBoardsDraw();}));
     var rf=jnKbRowFields(by);
-    if(rf.length) top.appendChild(jnKbSelect('jn-kb-rows','Rows','A row for '
-      +'each choice of another field, or each note a link names (a task’s '
-      +'Assignee), as swimlanes',[['','None']].concat(rf.map(function(p){
+    if(rf.length) top.appendChild(jnKbSelect('jn-kb-rows','Rows','Split the board '
+      +'into rows by another field',[['','None']].concat(rf.map(function(p){
         return [p.id,p.name];})),rp?rp.id:'',function(v){
         jnPrefSet('board-rows',v);jnBoardsDraw();}));
     if(by.type){
@@ -286,9 +285,8 @@
     }
     wrap.appendChild(top);
     /* what a board is, while it holds no notes */
-    if(!items.length) wrap.appendChild(jnEl('p','jn-kb-how','A board groups '
-      +'notes into columns. Drag a note from one column to another to change '
-      +'the note.'));
+    if(!items.length) wrap.appendChild(jnEl('p','jn-kb-how','Drag a note between '
+      +'columns to change it.'));
     var scroll=jnEl('div','jn-kb-scroll'),inn=jnEl('div','jn-kb-in');
     scroll.appendChild(inn);wrap.appendChild(scroll);
     /* the columns' heads, once over every row; a column's own settings */
@@ -393,18 +391,17 @@
     pjtMenuRow(m,bic('plus'),'New note here',function(){
       B.takeOpen('text',jnKbSeed(by,c.v));},'A new note in “'+c.words+'”');
     pjtMenuRow(m,bic('hash'),o.max?'Limit: '+o.max:'Set a limit',function(){
-      askText({title:'The limit of “'+c.words+'”',label:'How many notes the '
-        +'column should hold, as a Jira column’s limit (empty for none)',
+      askText({title:'The limit of “'+c.words+'”',label:'Most notes in the column '
+        +'(empty for none)',
         value:o.max?String(o.max):'',ok:'Set the limit'},function(t){
         if(t==null) return;
         var x=parseInt(String(t).trim(),10);
         set(c,{max:x>=1?Math.min(999,x):null});
       });
-    },'The column\u2019s head says how many notes the column holds of the limit, '
-      +'and is marked when the column holds more');
+    },'Mark the column when it holds more than this');
     if(o.max) pjtMenuRow(m,bic('exit'),'No limit',function(){set(c,{max:null});});
     pjtMenuRow(m,bic('collapse'),'Collapse the column',function(){set(c,{fold:1});},
-      'The column narrowed to its name; a press on the name expands the column');
+      'Narrow the column to its name');
     menuHead(m,'Order');
     jnKbOrders(by).forEach(function(r){
       var b=pjtMenuRow(m,'',r[1],function(){set(c,{by:r[0]||null});},
@@ -415,9 +412,8 @@
     });
     menuHead(m,'');
     var old=pjtMenuRow(m,bic('clock'),'Put away notes not changed for two weeks',
-      function(){set(c,{old:o.old?null:1});},o.old?'Show every note of the column '
-        +'again':'The notes not changed for two weeks behind a line at the foot '
-        +'of the column, as a Done column keeps them');
+      function(){set(c,{old:o.old?null:1});},o.old?'Show every note of the column again'
+        :'Fold notes unchanged for two weeks under a line');
     if(o.old){old.classList.add('on');old.setAttribute('aria-checked','true');}
     old.setAttribute('role','menuitemcheckbox');
     if(!o.old) old.setAttribute('aria-checked','false');

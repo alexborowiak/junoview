@@ -62,8 +62,7 @@
     var txt=kitText(kit),had=kitProjList(bn).filter(function(x){
       return x.kit.id===kit.id;})[0],id=had?had.fid:projNewId();
     if(txt.length>PROJ_TEXT_MAX){
-      toast('The kit’s pictures come to more than 4 MB, which is more than a '
-        +'project keeps in one file. The kit stays in this browser',8000);
+      toast('The kit’s pictures are over 4 MB, too big for a project; it stays in this browser',8000);
       return false;
     }
     projEdit(bn,function(r){
@@ -199,8 +198,7 @@
     askYes({title:'Update the open presentation'+(us.length===1?'':'s')
         +' using “'+kit.name+'”?',
       what:kitNames(us)+'. '+(ch?'Changed in the kit: '+ch+'. ':'')
-        +'A colour or a style changed in a presentation since it was given the '
-        +'kit stays as it is there.',
+        +'Colours or styles changed in a presentation stay as they are.',
       ok:'Update '+(us.length===1?'the presentation':us.length
         +' presentations'),cancel:'Not now'},function(y){
       if(y!==true){done(0);return;}
@@ -224,8 +222,7 @@
       var e=kitById(p.kit.id);
       if(!e||!e.kit||e.kit.v<=p.kit.v||kitSame(e.kit,p.kit)) return;
       kitTold[p.name]=1;
-      toast('The brand kit “'+e.kit.name+'” has changed since this '
-        +'presentation was given it. Design › Brand kit updates it here',9000);
+      toast('The brand kit “'+e.kit.name+'” has changed. Design › Brand kit updates it here',9000);
     });
   }
   /* what the ribbon's button says of it */
@@ -234,8 +231,7 @@
     if(!b) return;
     var k=pres&&pres.kit;
     b.title=(k?'This presentation uses the brand kit “'+k.name+'”. ':'')
-      +'Named colours, fonts, text styles, logos and pictures under one '
-      +'name, to give to any presentation and change in one place';
+      +'Colours, fonts, styles and logos to share across presentations';
     b.setAttribute('aria-pressed',String(!!k));
   }
 

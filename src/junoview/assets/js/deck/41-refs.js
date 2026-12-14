@@ -1527,9 +1527,7 @@
       refHnSync();
       lbRerender();
     });
-    toast(pres.lbhn?'Headings are numbered 1, 1.1, 1.1.1. A cross-reference '
-      +'to a heading shows its number':'Headings are not numbered. A '
-      +'cross-reference to a heading shows its words',6000);
+    toast(pres.lbhn?'Headings numbered 1, 1.1, 1.1.1':'Headings not numbered',6000);
   }
   /* A reference typed whole: its closing brace has just been typed in a
      logbook's text. It becomes an atom at once (one step of the box's undo)

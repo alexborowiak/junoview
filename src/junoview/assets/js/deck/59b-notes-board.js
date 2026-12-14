@@ -324,13 +324,12 @@
       ['due','calendar','Date ▾',!!note.due,note.due?'This note’s date: '
         +jnDueSay(note.due)+'. Press to change the date'
         :'A date for this note, and a reminder then']];
-    if(typed) rows.push(['type','types','Type ▾',null,'The type of this '
-      +'note: a person, a meeting, a task or another, with its fields']);
-    rows.push(['fold','collapse','Collapse',!!note.fold,note.fold?'The board '
-      +'shows only the heading of this note. Press to show the whole note '
-      +'on the board':'Show only the heading of this note on the board']);
-    rows.push(['names','textcase','Other names',null,'Other names for this '
-      +'note, which [[, Go to note and Mentioned in find the note by too']);
+    if(typed) rows.push(['type','types','Type ▾',null,'The type of this note, such '
+      +'as a person or task']);
+    rows.push(['fold','collapse','Collapse',!!note.fold,note.fold?'Show the whole '
+      +'note on the board':'Show only the heading of this note on the board']);
+    rows.push(['names','textcase','Other names',null,'Other names that find this '
+      +'note']);
     return rows;
   }
   /* This note's options are along the foot of a note, or put away behind
@@ -1011,11 +1010,9 @@
       /* a link to a note, by its name, from the note itself, as well as by
          [[, Ctrl+K and the button on Insert */
       if(!note.items) pjtMenuRow(m,bic('link'),'Link to note',function(){
-        act('link');},'Link to another note where the caret is: type the '
-        +'note’s name ([[ or Ctrl+K)');
+        act('link');},'Link to another note at the caret ([[ or Ctrl+K)');
       pjtMenuRow(m,bic('plus'),'Field',function(){act('field',b);},
-        'A field on this note: words, a number, a date, a tick, a choice or a '
-        +'link to a note');
+        'Add a field: words, number, date, tick, choice or link');
       pjtMenuRow(m,bic('image'),'Picture',function(){act('pic');},
         'A picture from this computer (or paste one)');
       pjtMenuRow(m,bic('pen'),'Drawing',function(){act('draw');});
@@ -1047,14 +1044,13 @@
             if(o.onDone) o.onDone();
           }));
       } else {
-        acts.appendChild(jnBtn(bic('plus'),'Add ▾','Add to this note: a link '
-          +'to another note, a field, a picture, a drawing or checkboxes',
+        acts.appendChild(jnBtn(bic('plus'),'Add ▾','Add a link, field, picture, '
+          +'drawing or checkboxes',
           function(b){addMenu(b);},'jn-ed-add'));
         open=optsOn();
         var tg=jnBtn(bic('notes'),'This note '+(open?'◂':'▸'),open
-          ?'Put the buttons of this note away. A press here brings them back'
-          :'This note: pin it, its colour, labels, date and type, collapse '
-            +'it on the board, and its other names',
+          ?'Hide this note’s buttons'
+          :'Pin, colour, labels, date, type and more',
           function(){act('opts');},'jn-ed-opts');
         tg.setAttribute('aria-expanded',String(open));
         acts.appendChild(tg);
@@ -1541,8 +1537,7 @@
         jnOpen(g.page,id);
         setTimeout(function(){
           if(jnOpenNow&&jnOpenNow.ed) jnOpenNow.ed.act('field');},60);
-      },'A field on this note: words, a number, a date, a tick, a choice or '
-        +'a link to a note');
+      },'Add a field: words, number, date, tick, choice or link');
       pjtMenuRow(m,bic('checklist'),n.items?'Hide checkboxes':'Show checkboxes',
         function(){
           var c=deep(n);
@@ -1959,17 +1954,14 @@
       [['grid',bic('grid'),'Grid','The notes side by side (Ctrl+G)'],
        ['list',bic('menu'),'List','The notes one under another (Ctrl+G)'],
        /* each note a tile, its first picture its cover */
-       ['gallery',bic('image'),'Gallery','The notes as tiles: each note’s '
-         +'first picture large, or the note’s first words'],
+       ['gallery',bic('image'),'Gallery','The notes as tiles, with their first '
+         +'picture'],
        /* the notes in columns, a kanban board (59k) */
-       ['board',bic('kanban'),'Board','The notes in columns, one for each '
-         +'choice of a field (a task’s Status), colour or type: drag a note '
-         +'to another column, or Alt+Left and Alt+Right, to change the note'],
+       ['board',bic('kanban'),'Board','The notes in columns by field, colour or '
+         +'type; drag to change'],
        /* the notes on their dates, a month or a timeline (59m) */
-       ['dates',bic('calendar'),'Dates','The notes on their dates: a month, '
-         +'or a timeline from a start to an end, dragged to change the dates'],
-       ['table',bic('table'),'Table','The notes of this type as a table: the '
-         +'type’s fields as columns, sorted and filtered there']]
+       ['dates',bic('calendar'),'Dates','The notes on a month or a timeline'],
+       ['table',bic('table'),'Table','The notes of this type as a table']]
         .forEach(function(v){
           var b=jnBtn(v[1],v[2],v[3],function(){B.view(v[0]);});
           b.classList.add('fdp-viewb');b.dataset.view=v[0];seg.appendChild(b);
@@ -1984,9 +1976,8 @@
        table, which scrolls sideways in its own box. */
     var calB=onPage?document.getElementById('jn-calpop'):null,tblB=null;
     if(!calB){
-      calB=jnBtn(bic('calendar'),'Calendar ▾','The month: the days with '
-        +'their daily note and with notes due, a press on one opening its '
-        +'note',function(b){jnCalPop(B,b);},'jn-calb');
+      calB=jnBtn(bic('calendar'),'Calendar ▾','The month, with daily notes and '
+        +'notes due',function(b){jnCalPop(B,b);},'jn-calb');
       calB.setAttribute('aria-haspopup','true');
       calB.setAttribute('aria-expanded','false');
       bar.appendChild(calB);
@@ -2003,8 +1994,7 @@
       if(onPage) scheduleRibbonFit(); else barFit(true);
     };
     if(o.kind==='pane'){
-      tblB=jnBtn(bic('table'),'Table','The notes of this type as a table: the '
-        +'type’s fields as columns, sorted and filtered there',function(){
+      tblB=jnBtn(bic('table'),'Table','The notes of this type as a table',function(){
           jnPrefSet('pane-view',jnPref('pane-view','')==='table'?'':'table');
           jnBoardsDraw();},'jn-tblb');
       tblB.hidden=true;bar.appendChild(tblB);
@@ -2162,8 +2152,8 @@
          there is otherwise only a scroll bar across the row), and the place
          being looked at is kept in view. */
       var rows=$$('.jn-nav',side);
-      var more=jnBtn(bic('menu'),'All places ▾','Every place on this notes '
-        +'page: Notes, Reminders, the labels, the types, Archive and Bin',
+      var more=jnBtn(bic('menu'),'All places ▾','Notes, Reminders, labels, types, '
+        +'Archive and Bin',
         function(b){
           var m=jnMenu('jn-navmenu');
           menuHead(m,'Go to');
@@ -2704,9 +2694,8 @@
       if(B.st.view==='arch'&&ps[0]&&o.kind==='page'
          &&jnNotesOf(ps[0]).some(function(x){return x.arch&&!x.bin;})){
         var an=jnEl('div','jn-binbar');
-        an.appendChild(jnEl('span','','Archived notes are kept out of Notes, as '
-          +'they are. Unarchive, under an open note or in the bar over '
-          +'selected notes, puts a note back in Notes.'));
+        an.appendChild(jnEl('span','','Archived notes are kept out of Notes. '
+          +'Unarchive puts one back.'));
         list.appendChild(an);
       }
       if(v==='board'){
@@ -2834,31 +2823,29 @@
       var e=jnEl('div','jn-empty');
       var ic=jnEl('span','jn-empty-ic');
       var v=B.st.view;
+      /* an empty notes page shows nothing but its imports: the Take a
+         note box above it is the way in */
+      var bare=ps.length&&!searching&&v==='notes';
       ic.innerHTML=v==='bin'?bic('trash'):v==='arch'?bic('archive')
         :v==='due'?bic('clock'):v==='label'?bic('tag'):v==='days'?bic('calendar')
         :v==='tpl'?bic('template'):bic('notes');
-      e.appendChild(ic);
-      e.appendChild(jnEl('p','',!ps.length?(o.none||'No notes pages yet')
+      if(!bare) e.appendChild(ic);
+      if(!bare) e.appendChild(jnEl('p','',!ps.length?(o.none||'No notes pages yet')
         :searching?'No notes match':v==='bin'?'The bin is empty'
         :v==='arch'?'No archived notes':v==='due'?'No reminders'
         :v==='days'?'No daily notes yet. Today begins the note for today'
         :v==='type'?'No notes of this type yet'
         :v==='tpl'?'No templates yet'
         :v==='label'?'No notes with the label “'+B.st.label+'”'
-        :'The notes you take appear here'));
+        :''));
       /* (design pass 5: how to begin, where the page is empty) */
       var how=!ps.length||searching?'':v==='bin'?''
-        :v==='arch'?'Archive, on Home with notes selected or in a note’s Note '
-          +'menu, puts a note away without deleting it'
-        :v==='due'?'A note’s Date, on Home with the note open, gives it a '
-          +'reminder'
+        :v==='arch'?'Archive puts a note away without deleting it'
+        :v==='due'?'A note’s Date gives it a reminder'
         /* what a template is, where there is none */
-        :v==='tpl'?'A template is a starting point you can reuse for new '
-          +'notes. Add a starting template below, or take a note above to '
-          +'make your own'
+        :v==='tpl'?'A template is a reusable starting note'
         :v==='label'||v==='type'||v==='days'?''
-        :'Take a note above (C), or a checklist (L); a picture dropped here '
-          +'is a note too';
+        :'';
       if(how) e.appendChild(jnEl('p','jn-empty-how',how));
       /* (design pass 23: a page with no notes yet -- one just made to import
          into, whose import was cancelled, say -- has the imports on it) */
@@ -2866,8 +2853,8 @@
          &&!jnNotesOf(ps[0]).some(function(x){return !x.bin;})){
         var imp=jnEl('div','jn-empty-in');
         imp.appendChild(jnBtn(bic('download'),'Notes from Google Keep',
-          'Bring in your notes from Google Keep (its Takeout .zip, or its .json '
-          +'files)',function(){jnImportKeep();}));
+          'Import notes from a Google Keep Takeout .zip or .json '
+            +'files',function(){jnImportKeep();}));
         imp.appendChild(jnBtn(bic('download'),'Notes from text files',
           'Text and Markdown files, a note for each',function(){jnImportText();}));
         e.appendChild(imp);

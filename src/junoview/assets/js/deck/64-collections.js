@@ -334,8 +334,7 @@
     while(presentationByName(nm)){n++;nm='collection '+n;}
     /* what a collection is, behind the title's "?" */
     askText({title:'New collection',label:'Call this collection',
-      help:'A collection keeps cells from any of your notebooks in one '
-        +'view, in your order, with notes of your own beside them.',
+      help:'A collection gathers cells from your notebooks, with notes of your own.',
       value:nm,ok:'Create'},function(v){
       v=String(v==null?'':v).trim();
       if(!v) return;
@@ -697,8 +696,8 @@
     var b=cloneBody(it.ref);
     if(!b){
       b=document.createElement('div');b.className='cardbody col-missing';
-      b.textContent='Open '+(it.src||'its notebook')+' and press Update '
-        +'from notebooks — there is no copy of this cell here yet.';
+      b.textContent='Open '+(it.src||'its notebook')+', then press Update from '
+        +'notebooks.';
     }
     c.appendChild(b);
     if(it.cap){
@@ -885,8 +884,7 @@
   function colAttachCode(model,it){
     var card=cardEl(it.ref);
     if(!card){
-      colToast('Open '+(it.src||'its notebook')+' to find the code that '
-        +'makes this — Plot trace reads it from the notebook');
+      colToast('Open '+(it.src||'its notebook')+' to see the code behind this');
       return;
     }
     var stem=(resolveRef(it.ref)||{}).nb||it.src;
@@ -1188,10 +1186,7 @@
     if(!items.length){
       var empty=document.createElement('div');empty.className='col-empty';
       empty.innerHTML='<b>Nothing collected yet.</b> Press <b>'
-        +bic('collect')+' Collect</b> on any cell in a notebook, or '
-        +'<b>Collect showing</b> on the Filters tab to keep everything '
-        +'the filters leave on screen. <b>Add a note</b> above writes one '
-        +'of your own.';
+        +bic('collect')+' Collect</b> on a notebook cell.';
       sec.appendChild(empty);
     }
     items.forEach(function(it){
@@ -1209,9 +1204,8 @@
         host=document.createElement('div');host.className='col-box-in';
         g.appendChild(host);
         var grip=document.createElement('span');grip.className='col-grip';
-        grip.title='Drag to resize (Alt: no snapping). Double-click: as '
-          +'tall as its content again. With the box selected, Ctrl+arrow '
-          +'keys resize it too.';
+        grip.title='Drag to resize (Alt: no snapping). Double-click to fit the '
+          +'content.';
         g.appendChild(grip);
         /* a text box or shape is its face, and one riding a box is drawn
            over it; a box with animations of its own says so */

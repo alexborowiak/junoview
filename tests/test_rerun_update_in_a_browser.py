@@ -518,10 +518,9 @@ def test_a_new_tab_of_the_same_notebook_is_compared_and_followed(
     # tab holding the newer version" was the tab opened last)
     assert page.evaluate("SemApp.shells['sea_ice-2'].copyOf") == "sea_ice"
     assert page.evaluate(TOAST) == (
-        "sea_ice.ipynb is open in the new tab sea_ice-2. The tabs sea_ice "
-        "and sea_ice-2 hold the same notebook, so Home › Update in the "
-        "slide editor compares the slides with the tab sea_ice-2, whose "
-        "file was saved last")
+        "sea_ice.ipynb is open in the new tab sea_ice-2. Both hold the "
+        "same notebook, so Home › Update compares the slides with the tab "
+        "sea_ice-2, whose file was saved last")
     # every door reads the newest tab at once: the badge calls the figure
     # out of date before Update, and a live link shows the re-run
     _editor(page, deck)
@@ -859,8 +858,8 @@ def test_another_notebook_of_the_same_name_is_left_alone(session, files):
     page.click("#ask-alt")      # Open in a new tab
     page.wait_for_function("SemApp.order.length===2", timeout=60000)
     assert page.evaluate("SemApp.shells['sea_ice-2'].copyOf||''") == ""
-    assert ("The notebook in the tab sea_ice-2 is not the notebook in the "
-            "tab sea_ice" in page.evaluate(TOAST))
+    assert ("It is not the notebook in the tab sea_ice"
+            in page.evaluate(TOAST))
     _update(page, deck)
     said = _said(page, "as Junoview last read the file")
     assert "sea_ice-2" not in said
@@ -1231,8 +1230,8 @@ def test_a_tab_back_asleep_after_a_refresh_keeps_its_cells(session, site,
                            timeout=30000)
     assert not page.evaluate("SemApp.shells['sea_ice-2'].copyOf||''")
     assert page.evaluate("SemApp.shells['sea_ice-2'].notOf") == "sea_ice"
-    assert ("The notebook in the tab sea_ice-2 is not the notebook in the "
-            "tab sea_ice") in page.evaluate(TOAST)
+    assert ("It is not the notebook in the tab sea_ice"
+            in page.evaluate(TOAST))
     if known:
         # told by the cells the refresh kept, with the tab left unloaded
         cells = page.evaluate("SemApp.shells.sea_ice.napCells||[]")
@@ -1288,9 +1287,8 @@ def test_yesterdays_second_tab_is_not_a_colleagues_notebook(session, files):
     # the slides made from the new tab
     page.wait_for_function(f"({TOAST}).indexOf('never compares')>=0",
                            timeout=30000)
-    assert ("The notebook in the tab sea_ice-2 is not the notebook in the "
-            "tab sea_ice (another title), so Home › Update never compares "
-            "figures made from the tab sea_ice with the tab sea_ice-2") \
+    assert ("It is not the notebook in the tab sea_ice (another title), "
+            "so Home › Update never compares the two") \
         in page.evaluate(TOAST)
     page.evaluate("SemApp.deckLoad()")
     page.wait_for_function("typeof SemApp.deckChoose==='function'",

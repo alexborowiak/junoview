@@ -591,7 +591,7 @@
   function spNote(n){
     var t=[];
     if(n.web) t.push(n.web+' live web page'+(n.web===1?'':'s')
-      +' drawn as the address: Object \u203a Web page keeps a picture of a page');
+      +' drawn as the address');
     if(n.frame) t.push(n.frame+' embedded page'+(n.frame===1?'':'s')
       +' left blank');
     if(n.img) t.push(n.img+' picture'+(n.img===1?'':'s')
@@ -660,8 +660,7 @@
     if(!spStart()) return null;
     var cb=navigator.clipboard;
     if(!cb||!cb.write||typeof ClipboardItem==='undefined'){
-      toast('This browser cannot put a picture on the clipboard. Save the '
-        +'picture as a file instead',7000);
+      toast('This browser cannot copy pictures. Save it as a file instead',7000);
       return null;
     }
     o=o||spCfg();

@@ -455,13 +455,11 @@
     ac.list.forEach(function(x){
       if(ac.now===x.c) hit=true;
       row('Goes when '+x.who.slice(0,34)+' arrives',
-        'One click: that arrives, this goes \u2014 which is what '
-        +'replacing a picture actually is','exit',ac.now===x.c,
+        'On one click, that arrives and this goes','exit',ac.now===x.c,
         function(){claimSet(s,ac.tl,idx,'out',x.c);});
     });
     row('Goes on one more click at the end',
-      'Adds a click of its own, on which this object leaves and '
-      +'nothing arrives','exit',now!=null&&!hit,
+      'Leaves on a click of its own','exit',now!=null&&!hit,
       function(){claimSet(s,ac.tl,idx,'out',null);});
   }
   function animOutSync(){
@@ -1297,8 +1295,7 @@
         if(typeof paneShow==='function') paneShow('animpane');
         if(typeof animTabSet==='function') animTabSet('cfg');
         if(typeof animCfgSync==='function') animCfgSync();
-        toast('Highlight on \u2014 its colour, its size and what the '
-          +'other bullets do are in the Animation pane, under Configure');
+        toast('Highlight on. Change it in the Animation pane, under Configure');
       }
     }
     var revealb=$('#anim-by-reveal');
@@ -1527,8 +1524,7 @@
          ones on the slide's amber badges */
       if(total){
         var key=document.createElement('div');key.className='anim-key';
-        key.textContent='Each number is a click while presenting, and '
-          +'the same number is on the object on the slide.';
+        key.textContent='Each number is a click, shown on its object.';
         menu.appendChild(key);
       }
       var list=document.createElement('div');list.className='anim-seq';
@@ -1686,8 +1682,7 @@
       function joinAct(c,x){
         var me=tl[c][x];
         if(x>0&&me.k==='p') return ['\u2702 Own click',
-          'Give each bullet of this box on this click a click of its own, '
-          +'in order',function(){rewrite(ownClicks(c,me.i));},false];
+          'Give each bullet its own click, in order',function(){rewrite(ownClicks(c,me.i));},false];
         if(x>0) return ['\u2702 Own click',
           'Give this a click of its own, straight after',
           function(){rewrite(tlMove(tl,c,x,c,'after'));},false];
@@ -1767,11 +1762,10 @@
           /* every row's last button is Remove, and its tip says what
              stays ("None" and "Stays" read as states, not verbs) */
           if(cl.k==='out') acts.push(['\u2715 Remove',
-            'Take this click off \u2014 the object stays on the slide to '
-            +'the end',
+            'Remove this click; the object stays to the end',
             function(){delete a.out;renumber(s);commit(s);},false]);
           else if(cl.k==='focus') acts.push(['\u2715 Remove',
-            'Take this click off \u2014 the object stays as it is',
+            'Remove this click; the object stays as it is',
             function(){delete a.focus;renumber(s);commit(s);},false]);
           else if(cl.k==='path') acts.push(['\u2715 Remove',
             'Take this path off \u2014 the object stays on the slide',

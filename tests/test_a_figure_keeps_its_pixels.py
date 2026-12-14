@@ -216,7 +216,7 @@ def test_refresh_is_one_figure_and_says_so(out):
     # through the tab nbTabOf gives (fin says which), under the figure's own
     # ref and never re-pointed to a second tab's key
     assert "      return fin({n:resyncFigure(a,p.ref)});" in out
-    assert "\\u2014 only this one'" in out
+    assert "('Re-read only this figure from ' + r.from)" in out
     # only a picture with no source is refused, and the message says the
     # deck holds the only copy, so there is nothing to re-read or lose
     assert "      if(picState(a2)==='kept'){" in out
@@ -253,10 +253,10 @@ def test_a_figure_update_is_reviewed_before_it_writes(out):
 def test_the_live_switch_says_what_it_will_do_on_hover(out):
     """Both states of the live switch explain themselves on hover: either
     one can be the surprising one."""
-    assert ("          ?('Loads from the notebook every time this deck "
-            "opens. If the '") in out
-    assert ("          :('The copy in the deck is what you see, so it "
-            "cannot go '") in out
+    assert ("          ?('Reloads from the notebook each time. Click to "
+            "keep the deck’s copy instead.')") in out
+    assert ("          :('The deck’s copy is shown. Click to make it a "
+            "live link to the notebook.')") in out
     assert "      act(live?'Live link':'Kept'," in out
 
 
@@ -554,8 +554,8 @@ def test_both_undo_toasts_read_the_new_shape(out):
     assert "        toast(back.n" in out
     # and each says so when the mode changed under them
     assert ("+' kept copies again rather than live links'):''))") in out
-    assert ("            +(back.unlinked?' \\u2014 and the figure is a kept "
-            "copy again, '") in out
+    assert ("            +(back.unlinked?', now a kept copy, not a live "
+            "link':''))") in out
 
 
 # ---- Asking the notebook is a separate question ----
@@ -1076,7 +1076,7 @@ def test_the_door_promises_only_what_this_mode_can_do(out):
     but cannot work is the capability-without-a-door failure in
     reverse."""
     assert "  function picCanEmbed(){return APP.mode==='app';}" in out
-    assert "      picCanEmbed()\n        ? 'A file on this computer" in out
+    assert "      picCanEmbed()\n        ? 'A file path or web address" in out
     # read and kept even here; a refusing site leaves it a link
     assert "        : 'A web address. It is read and kept in the deck," in out
     # the editor's own question, not the browser's prompt()

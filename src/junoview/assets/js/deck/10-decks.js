@@ -2292,9 +2292,7 @@
        ||(pres&&deckWhere(pres.name).kind==='waiting'))){
       el.textContent='NOT saved — browser full';
       el.className='deck-status unsaved lsfull';
-      el.title='Browser storage is full, so edits are not being kept. '
-        +'Use File \u203a Download a copy, or Save \u25be \u203a Choose a '
-        +'default folder.';
+      el.title='Browser storage full: edits are not kept. File › Download a copy, or Save ▾ › Choose a default folder.';
       return;
     }
     /* the remembered file the browser must be allowed to read again: one
@@ -2309,8 +2307,7 @@
       el.title='\u201c'+((typeof fileReopen!=='undefined'&&fileReopen
         &&fileReopen.name&&deckShownName(fileReopen.name))
         ||'the presentation')+'\u201d lives in '+rf
-        +'. After a reload the browser waits for one click before it '
-        +'lets a page read a file again \u2014 this is that click.';
+        +'. Click to let the browser read it again.';
       return;
     }
     /* a file that is waiting on one click says so, instead of
@@ -3738,7 +3735,7 @@
     /* shown in Object info (objLockWords), never on the frame */
     c.classList.toggle('an-lock-miss',!ok);
     c.setAttribute('data-lockwords',(ok?'Locked to commit ':'Locked to commit '
-      +'(its content is not to be had: showing the live figure) ')
+      +'(not found, showing the live figure) ')
       +String(a.lockver.commit).slice(0,10)+(msg?' “'+msg+'”':'')
       +(date?', '+date:''));
   }

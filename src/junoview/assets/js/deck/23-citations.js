@@ -445,8 +445,7 @@
     if(typeof normSections==='function') normSections();
     markDirty();
     if(typeof renderFilm==='function') renderFilm();
-    toast('The references fit on one slide again: the slide made for the '
-      +'rest is gone',6000);
+    toast('The references fit on one slide again',6000);
   }
   /* the footnote strip under a slide (the "footnotes" half): the
      references this slide cites, in the deck's own numbering */
@@ -639,8 +638,7 @@
     var doi=String(raw).trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'')
       .replace(/^doi:\s*/i,'');
     if(!/^10\.\d{4,9}\/\S+$/.test(doi)){
-      say('That does not look like a DOI — they start "10." and '
-        +'then a slash',5000);
+      say('Not a DOI: it should start "10." and have a slash',5000);
       return;
     }
     say('Asking doi.org');

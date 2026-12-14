@@ -333,8 +333,7 @@
     pk.type='button';pk.className='dbtn etm';
     pk.innerHTML=bic('dropper')+' <span></span>';
     pk.querySelector('span').textContent=p.tc?'Pick another':'Pick from the picture';
-    pk.title='Click a colour in the picture: every part of the picture that has the '
-      +'colour becomes see-through';
+    pk.title='Click a colour in the picture to make it see-through';
     pk.addEventListener('click',function(e){
       e.stopPropagation();overlayHide(menu);pfxPick();});
     ht.appendChild(pk);
@@ -346,8 +345,7 @@
         picApply(function(q){delete q.tc;delete q.tt;});});
       fxRange(ht,{id:'fmt-pic-tt',label:'Near',aria:'How near a colour has to be',
         min:0,max:100,step:1,unit:'%',words:'percent',
-        tip:'How near a colour has to be to go with the one picked: 0% is that colour '
-          +'alone',
+        tip:'How close a colour must be to the picked one; 0% is exact',
         get:function(){return now().tt||0;},
         put:function(v,commit){picApply(function(q){q.tt=v;},null,!commit);}});
     }
@@ -382,8 +380,7 @@
       pfxColourAt(im,e.clientX,e.clientY).then(function(c){
         if(!c){toast('Click on the picture itself',4000);return;}
         picApply(function(q){q.tc=c;if(q.tt==null) q.tt=10;},
-          'The colour is see-through. Near, in Corrections, says how near a colour '
-          +'has to be');
+          'Colour is see-through. Adjust Near in Corrections');
       });
     };
     ['pointerdown','mousedown','click'].forEach(function(t){

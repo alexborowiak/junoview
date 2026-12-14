@@ -55,7 +55,7 @@ def test_high_is_warned_about_three_ways():
     src = _app()
     menu = lift_fn(src, "jvqLevelMenu")
     assert "warn:true" in menu
-    assert "slower to '\n        +'scroll and heavier on memory" in menu
+    assert "Full saved size: slower, and uses more memory" in menu
     assert "docToast('Images at full resolution" in lift_fn(src,
                                                            "jvqSetLevel")
     assert "b.classList.toggle('jvq-high',v==='high');" in lift_fn(

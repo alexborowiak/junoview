@@ -15,4 +15,4 @@ def test_ctrl_zero_fits(out):
     assert ("if(!e.shiftKey&&(e.key==='0'||e.code==='Digit0')) "
             "return pptClick('#zoom-val');") in fn
     assert "if(zv) zv.addEventListener('click',zoomFit);" in out
-    assert "fit the whole page in the window (Ctrl+0)" in out
+    assert "Fit the whole page (Ctrl+0)" in out

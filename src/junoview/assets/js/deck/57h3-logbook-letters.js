@@ -100,12 +100,12 @@
     }
     var off=item('Off','Words are never broken at the end of a line',
       'menuitemradio',function(){lbHyphSet(false);});
-    var auto=item('Automatic','Words are broken at the end of a line where their '
-      +'language breaks them. Headings, tables and code are not',
+    var auto=item('Automatic','Hyphenate at line ends, except headings, tables and '
+      +'code',
       'menuitemradio',function(){lbHyphSet(true);});
     var lang=item('Language…','The language the words are broken in','',lbLangForm);
-    item('Optional hyphen here','A place the word the caret is in may break: a '
-      +'hyphen shows only when the word breaks there','',function(){
+    item('Optional hyphen here','Let the word break here, with a hyphen only if it '
+      +'does','',function(){
       lbInsText('­');});
     b.addEventListener('mousedown',function(e){e.preventDefault();lbInsKeep();});
     b.addEventListener('click',function(e){

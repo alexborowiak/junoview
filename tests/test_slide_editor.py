@@ -771,7 +771,7 @@ def test_equations_reuse_the_text_box_and_mathjax(out):
     # renderer at all. A blank preview would read as "your LaTeX is wrong"
     # rather than "nothing here can draw it", so the preview says what is
     # missing and when it comes back
-    assert "No preview: the maths renderer could not be " in out
+    assert "No preview: the maths renderer did not load" in out
     # and an existing equation goes back to the editor it came from
     assert 'id="fmt-eqedit"' in out
     assert "function isMaths(a){" in out
@@ -1323,8 +1323,8 @@ def test_select_by_has_two_doors_and_neither_costs_ribbon_width(out):
     assert "function openSelectByMenu(anchor,ev){" in out
     assert "['s:by','Select all like this']]" not in out
     # named for what it selects, and where
-    assert "row('Select objects like this on this slide','Select every " \
-        "object '" in out
+    assert "row('Select objects like this on this slide','Select objects " \
+        "of the same kind, style or colour'," in out
     assert "'objects',function(){openSelectByMenu(btn);});" in out
     assert "menuHead(m,'select on this slide');" in out
     # a long menu scrolls vertically and never horizontally; it is three
@@ -1533,7 +1533,7 @@ def test_a_slide_wide_object_is_not_part_of_every_row(out):
     assert "if(dir==='layout'&&idxs.length<2){" in out
     # named for what it does, on Match and Arrange
     assert "row('Arrange these like a group you click','Then click a " \
-        "group whose '" in out
+        "group to copy its positions and spacing'" in out
 
 
 def test_tidy_up_reports_before_it_rearranges(out):
@@ -1938,7 +1938,7 @@ def test_shared_colours_have_a_permanent_home_door(out):
     tokens = tokens[:tokens.index("</button>")]
     assert '<svg class="bic"' in tokens and "Deck colours" in tokens
     # the tooltip names the five colours the rows are
-    assert "The five colours every slide is built from" in tokens
+    assert "page, words, headings, boxes, lines" in tokens
     assert "var b=$('#dsg-tokens');" in out
     assert "openTokenPicker(this);" in out
     assert "['k:tokens','This deck" not in out
@@ -2579,9 +2579,9 @@ def test_the_typeface_finding_has_no_fix_button(out):
     """
     assert "list:fams[fk[fk.length-1]],\n        act:null});" in out
     assert "if(f.act&&f.fix){" in out
-    assert "'button here.'," in out
+    assert "+'rcParams.'," in out
     # ...and it says how many figures could even be asked
-    assert "+read+' vector '" in out
+    assert "+read+' SVG figure'" in out
 
 
 def test_size_and_zoom_findings_do_carry_fixes(out):
@@ -2644,8 +2644,8 @@ def test_the_furniture_prompts_name_every_token_they_accept(out):
     assert out.count(",FURN_HELP);") == 2
     # ...and the ribbon tooltips, which are the other place you read before
     # clicking. The two tooltips word them alike, and name the date.
-    assert out.count("{sn}/{sN} the same within the section,") == 2
-    assert out.count("{name}, {date}, {n}/{N} page and total,") == 2
+    assert out.count("{sn}/{sN} within the section,") == 2
+    assert out.count("{name}, {date}, {n}/{N} page of total,") == 2
 
 
 def test_the_figure_reference_list_can_actually_appear(out):
@@ -2714,7 +2714,7 @@ def test_deleting_a_figure_unties_its_caption(out):
 def test_the_caption_rows_carry_icons_like_their_neighbours(out):
     """Every caption row carries an icon, like its neighbours in the menu.
     """
-    assert "+'can select and restyle on its own.','link');" in out
+    assert "'It moves and resizes with the figure','link');" in out
     assert "+'figure’s number and renumbers itself when slides move',\n" \
         "            'numbers');" in out
     assert "            null,'unlink');" in out
@@ -2789,7 +2789,7 @@ def test_the_consistency_check_says_what_it_is_opened_for(out):
     assert "<span>Fix mismatched text</span></button>" not in out
     # the pane and the overview wear the button's name
     assert '<span class="img-ov-t">Check consistency</span>' in out
-    assert "Find text or figures that look like they should" in out
+    assert "Find things that should match but are formatted" in out
     # The count includes figures, while the list suppresses cards that
     # merely say something already matches...
     assert "var figs=figBoxes().length,fl=figLint().length;" in out
@@ -3049,8 +3049,8 @@ def test_a_pasted_heading_is_still_a_heading(out):
 
 
 def test_the_code_toast_names_the_way_out(out):
-    assert ("Ctrl+Z undoes it, or Ctrl+Shift+V "
-            "pastes it as plain text" in out.replace("'\n      +'", ""))
+    assert ("code pasted. Ctrl+Shift+V "
+            "pastes plain text" in out.replace("'\n      +'", ""))
 # ---------------------------------------------------------------------------
 # an authorable reading order
 # ---------------------------------------------------------------------------

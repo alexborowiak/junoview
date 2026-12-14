@@ -74,7 +74,7 @@
     doi=String(doi||'').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'')
       .replace(/^doi:\s*/i,'');
     if(!/^10\.\d{4,9}\/\S+$/.test(doi))
-      return Promise.reject(new Error('That is not a DOI: one starts “10.” and has a slash'));
+      return Promise.reject(new Error('Not a DOI: it should start “10.” and have a slash'));
     if(APP.mode==='app'&&typeof APP.api==='function')
       return APP.api('/api/doi',{doi:doi}).then(function(j){return String((j&&j.bibtex)||'');});
     return fetch('https://doi.org/'+encodeURI(doi),{headers:{
@@ -244,9 +244,7 @@
     }
     var key=d.querySelector('#src-key');
     key.value=st.key;key.readOnly=!!st.o.key;
-    key.title=st.o.key?'A source keeps the name it is cited by, so every '
-      +'citation of it still finds it':'What [@key] in the words names; made '
-      +'from the first author and the year';
+    key.title=st.o.key?'Fixed, so existing citations still find it':'The name [@key] cites; made from first author and year';
   }
   /* what is typed, into the entry (BibTeX's field names) */
   function srcRead(){
@@ -275,7 +273,7 @@
   }
   function srcDoi(){
     var d=srcEl(),v=String(d.querySelector('#src-find').value||'').trim();
-    if(!v){srcSay('Paste the DOI first: it is on the article’s page, starting “10.”',true);return;}
+    if(!v){srcSay('Paste the DOI first (it starts “10.”)',true);return;}
     srcSay('Asking doi.org…');
     citeDoiBib(v).then(function(text){
       var got=bibParse(text),ks=Object.keys(got.entries);
@@ -325,7 +323,7 @@
     var w=$('#src-warn');
     if(!st.ent.author&&!st.ent.title){w.textContent='A source needs its authors or its title';return;}
     if(!/^[A-Za-z0-9_:.+-]{1,60}$/.test(st.key)){
-      w.textContent='“Cite it as” is letters, numbers and _ : . - + with no spaces';return;}
+      w.textContent='“Cite it as”: letters, numbers and _ : . - + only, no spaces';return;}
     if(!st.o.key&&st.o.taken&&st.o.taken(st.key)){
       w.textContent='[@'+st.key+'] is taken by another source: change “Cite it as”';return;}
     /* a field of another kind, typed before the kind was changed, goes */
@@ -468,8 +466,7 @@
       var none=document.createElement('div');none.className='cp-none';
       none.textContent=Object.keys(lib||{}).length
         ?'No source matches “'+q+'”.'
-        :'No sources yet. Add source keeps a journal article, a book or a web '
-          +'page, to cite here and in any file you choose.';
+        :'No sources yet.';
       list.appendChild(none);
       return;
     }

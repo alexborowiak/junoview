@@ -408,8 +408,7 @@
     var au=$('#md-auto'),forced=!!a.audio&&a.ctrl===0;
     if(au){
       au.checked=mediaAutoOf(a);au.disabled=forced;
-      au.title=forced?'A sound with no controls showing has nothing to '
-        +'click, so it plays when it arrives':'';
+      au.title=forced?'A sound with no controls plays when it arrives':'';
     }
     mediaTrimSync(a);
     var pv=$('#md-preview');

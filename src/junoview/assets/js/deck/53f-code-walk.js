@@ -281,8 +281,7 @@
     if(!st){
       var l=cwPick&&cwPick.a===a?cwPick.l:cwTyped(a);
       if(!l){
-        toast('Drag over the lines to light in the list here, or highlight '
-          +'lines in the code, then press Add step',6000);
+        toast('Drag over lines, then press Add step',6000);
         return;
       }
       st={l:l};
@@ -358,8 +357,7 @@
     body.innerHTML='';
     body.appendChild(cwEl('div','cw-note',cwOf(a).length
       ?'Drag over lines, then press Add step, or Use for this step.'
-      :'Drag over the lines to light first, then press Add step. Every step '
-        +'is a click in the show.'));
+      :'Drag over lines, then press Add step. Each step is a click.'));
     var code=cwCodeEl(a);
     body.appendChild(code);
     code.scrollTop=at;
@@ -457,8 +455,7 @@
     d.appendChild(cwBtn('code','All the code','A step that lights every line',
       function(){cwAdd({});}));
     if(a.out&&typeof a.out==='object'&&cwOutAt(a)<0)
-      d.appendChild(cwBtn('output','Output','A step that lights the output: '
-        +'the output is not on the slide before that click',
+      d.appendChild(cwBtn('output','Output','Add a step that shows the output',
         function(){cwAdd({o:1});}));
     if(n) d.appendChild(cwBtn(cwTm?'stop':'play',cwTm?'Stop':'Preview',
       cwTm?'Stop the preview':'Go through the steps on the slide',
@@ -544,9 +541,7 @@
     l2.appendChild(cwEl('span','','Lines shown at once'));
     r.type='number';r.min=2;r.max=200;r.placeholder='all';
     r.value=cwRows(a)||'';
-    r.title='For code longer than its box is to be: the box is this many '
-      +'lines tall, and the code moves to the lines that are lit. Empty shows '
-      +'all of the code';
+    r.title='Lines tall; the code scrolls to the lit lines. Empty shows it all';
     r.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(e.key==='Enter'){e.preventDefault();r.blur();}

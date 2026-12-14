@@ -28,8 +28,7 @@
     ['abbr','Abbreviations',
       'An abbreviation never spelled out, spelled out twice, or never used'],
     ['figs','Figures and tables',
-      'A figure or table the text never mentions, mentions out of order, '
-      +'or mentions and does not have'],
+      'Figures and tables not mentioned, out of order, or missing'],
     ['heads','Headings','A heading with nothing under it, or a level skipped'],
     ['long','Long sentences','Sentences of more than 30 words'],
     ['wordy','Wordy phrases','A phrase that fewer words say as well'],

@@ -26,7 +26,7 @@ def test_the_doors_open_a_notebook_without_one(out):
     sync = lift_fn(out, "nbDoorsSync")
     # never disabled: the title says what a press does
     assert "disabled" not in sync
-    assert "b.title=open?d[1]:('No notebook is open: a press opens one," \
+    assert "b.title=open?d[1]:('No notebook is open. Press to open one');" \
         in sync
     boot = lift_fn(out, "nbDoorsBoot")
     # before the tool the button arms, and nothing more happens

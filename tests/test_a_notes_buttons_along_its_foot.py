@@ -79,7 +79,7 @@ def test_the_buttons_say_what_the_note_has():
     assert rows[1][4] == ("This note is green. Press to change the colour "
                           "of the note")
     assert "on 2030-01-02" in rows[3][4]
-    assert rows[5][4].startswith("The board shows only the heading")
+    assert rows[5][4].startswith("Show the whole note on the board")
     # a page with no types to give has no Type
     assert [r[0] for r in _run("jnOptRows({id:'a'},false)")] == [
         "pin", "color", "labels", "due", "fold", "names"]

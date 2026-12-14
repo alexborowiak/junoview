@@ -548,8 +548,8 @@
       top.appendChild(bar);
     }
     if(g&&!g.note.items&&me.ed&&me.ed.addAct)
-      me.ed.addAct(jnBtn(bic('expand'),'Open as page','This note on a page '
-        +'of its own, with an outline of its headings',function(){
+      me.ed.addAct(jnBtn(bic('expand'),'Open as page','Open this note on its own '
+        +'page',function(){
           jnPageOpen(page,id);},'jn-ed-pgbtn'));
     if(top.firstChild) ed.insertBefore(top,ed.firstChild);
     return me;
@@ -1005,10 +1005,10 @@
   /* More's Copy link: a link to this note, to paste where it is wanted */
   function jnLinkRows(m,g){
     pjtMenuRow(m,bic('link'),'Copy link',function(){jnCopyLink(g);},
-      'A link to this note, to paste into another note, a slide or a logbook');
+      'Copy a link to this note');
     if(!g.note.items) pjtMenuRow(m,bic('expand'),'Open as page',function(){
       jnPageOpen(g.page,g.note.id);},
-      'This note on a page of its own, with an outline of its headings');
+      'Open this note on its own page');
   }
   /* what Copy link puts on the clipboard: the link as a paragraph, which
      a slide's and a logbook's paste read as words (an anchor alone is left
@@ -1357,8 +1357,7 @@
       }
       group('in','Linked from',back.length,function(ul){
         if(!back.length) ul.appendChild(jnEl('li','jn-ref-none',
-          'No notes link to this note yet. Type [[ in another note to link to '
-          +'this note.'));
+          'No notes link here yet.'));
         back.forEach(function(b){noteRow(ul,b);});
       });
       if(ment.length) group('named','Mentioned in',ment.length,function(ul){

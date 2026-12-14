@@ -130,7 +130,7 @@
     rows.push({k:'s',label:'Start at',type:'number',value:no.n,min:0,max:9999,step:1});
     askText({title:'Page number format',
       what:many?('The pages of the section \u201c'+secName(key)+'\u201d'):'',
-      note:many?'':'A section break (Layout) starts a section with a page number format of its own',
+      note:many?'':'A section break (Layout) can have its own number format',
       rows:rows,ok:'Set the format'},function(v){
       if(v) lbPnSet(key,v,at>0);
       if(keep) keep(function(){});
@@ -366,8 +366,7 @@
     eb.checked=lbEoOn();
     ep.appendChild(eb);
     ep.appendChild(document.createTextNode(' Different odd and even pages'));
-    ep.title='Pages with an even number have a header and a footer of their own, '
-      +'as the left-hand pages of a book do';
+    ep.title='Even pages get their own header and footer';
     eb.addEventListener('change',function(){lbEoToggle(k,eb.checked);});
     sits.appendChild(ep);
     var close=document.createElement('button');close.type='button';
@@ -583,8 +582,7 @@
       /* i, ii, iii and where a section's numbers start */
       var nf=document.createElement('button');nf.type='button';
       nf.className='dc-mi';nf.id='lb-pnfmt';nf.textContent='Number format\u2026';
-      nf.title='1, 2, 3 or i, ii, iii or a, b, c, and the number the pages of '
-        +'this section start at';
+      nf.title='1, 2, 3 or i, ii, iii, and the starting number';
       /* the caret stays in the text, for the form to put back */
       nf.addEventListener('mousedown',function(e){e.preventDefault();});
       nf.addEventListener('click',function(){

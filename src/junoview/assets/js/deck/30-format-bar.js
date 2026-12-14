@@ -275,8 +275,7 @@
     if(highlightSelection(c==='none'?'':c)||highlightBox(c==='none'?'':c)){
       if(c!=='none') pushRecentColor(c);
       if(typeof showFmt==='function') showFmt();
-    } else toast('Highlight the words first \u2014 double-click into the box '
-      +'and select them');
+    } else toast('Highlight some words first');
   }
   /* The next code box's colours. Code > Style > Background and Border
      open this menu with no code box selected (cpCodeDoor), and what is
@@ -794,8 +793,7 @@
     if(!rec.length) return;
     var lab=document.createElement('span');
     lab.className='fmt-lab';lab.textContent='Recently used';
-    lab.title='The colours you last used, anywhere in this deck \u2014 '
-      +'the same ones the row on the ribbon shows.';
+    lab.title='Colours last used in this deck';
     box.appendChild(lab);
     rec.forEach(function(str){
       var b=document.createElement('button');
@@ -1377,8 +1375,7 @@
     lineBendFor=lineBendFor===a?null:a;
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,i);}
-    if(lineBendFor) toast('Drag a point to bend the line. Alt+click a '
-      +'point to take it out');
+    if(lineBendFor) toast('Drag a point to bend the line; Alt+click removes it');
   }
   function lineDoorIc(id,key,node){
     var b=$(id),ic=b&&b.querySelector('.ln-ic');
@@ -1859,8 +1856,7 @@
     var pos=fxRange(block,{id:'fmt-grad-pos',label:'Position',stack:true,
       aria:'Gradient stop position',min:0,max:100,step:1,unit:'%',
       words:'percent',
-      tip:'Where the selected stop sits: 0% is the start of the gradient, '
-        +'100% the end',
+      tip:'Stop position: 0% start, 100% end',
       get:function(){var a=gradPrimary();
         return a?Math.round(clamp01(gradStops(a.grad)[gradSelIdx(a)].o)*100):0;},
       put:function(v,commit){
@@ -2000,8 +1996,7 @@
           if(a.arc){delete a.arc;straightened=true;}
         } else {delete a.ncol;delete a.cgap;}
       });
-      if(straightened) toast('Columns and a curve cannot both be on — the '
-        +'curve is off now',4000);
+      if(straightened) toast('Curve turned off: a box cannot have both columns and a curve',4000);
       return;
     }
     if(v.indexOf('g:')===0){
@@ -2023,8 +2018,7 @@
       if(a.ncol>1){delete a.ncol;delete a.cgap;unColumned=true;}
       a.arc=n;
     });
-    if(unColumned) toast('A curve and columns cannot both be on — the box '
-      +'is one column now',4000);
+    if(unColumned) toast('Columns turned off: a box cannot have both columns and a curve',4000);
   }
   /* ---- Picture corrections ----
      PowerPoint's Corrections and Color: brightness, contrast, colour
@@ -2090,8 +2084,7 @@
     var p=a.pfx||{};
     var hosts={b:$('#fmt-pic-b'),c:$('#fmt-pic-c'),s:$('#fmt-pic-s'),
       g:$('#fmt-pic-g')};
-    var satTip='Colour saturation: 0% is grey, 100% is the picture as '
-      +'taken, 400% is four times the colour';
+    var satTip='Saturation: 0% is grey, 100% is the picture as taken';
     /* what a row shows: the primary's corrections, read at sync time */
     function pfxNow(){
       var s3=pres.slides[cur],x=s3?annotByIdx(s3,selAnnot):null;
@@ -2142,8 +2135,7 @@
       optChip(hosts.g,'Greyscale',!!p.g,'Shades of grey',
         function(){picApply(function(q){q.g=q.g?0:1;});});
       optChip(hosts.g,'Reset picture',false,
-        'Back to the picture as it came -- the corrections go, the '
-          +'crop and the size stay',
+        'Undo corrections; crop and size stay',
         function(){picApply(function(q){
           Object.keys(q).forEach(function(k){delete q[k];});},
           'Picture reset \u2014 Ctrl+Z puts the corrections back');})
@@ -2203,12 +2195,10 @@
     if(lvlRow){lvlRow.innerHTML='';optSection(lvlRow,isTx);}
     if(isTx&&lvlRow){
       optChip(lvlRow,'− Level',false,
-        'Move the paragraph(s) you are in out one level (Shift+Tab) -- '
-        +'with the box selected, every paragraph in it',
+        'Move paragraphs out one level (Shift+Tab)',
         function(){listIndent(true);});
       optChip(lvlRow,'+ Level',false,
-        'Move the paragraph(s) you are in in one level (Tab) -- with the '
-        +'box selected, every paragraph in it',
+        'Move paragraphs in one level (Tab)',
         function(){listIndent(false);});
     }
     if(isTx&&ind&&cv){
@@ -2216,16 +2206,14 @@
          steps, because a level is a number rather than a choice */
       var steps=Math.round((a.ind||0)/IND_STEP);
       optChip(ind,'Decrease',false,
-        'Moves every line of the box out one step. To move one line, '
-        +'use Level or Tab.',
+        'Move every line of the box out',
         function(){keepTyping(function(){paraApply('i:-');});}).disabled=!steps;
       var lvl=document.createElement('span');
       lvl.className='opt-val';
       lvl.textContent=steps?(steps+' step'+(steps===1?'':'s')):'None';
       ind.appendChild(lvl);
       optChip(ind,'Increase',false,
-        'Moves every line of the box in one step. To move one line, '
-        +'use Level or Tab.',
+        'Move every line of the box in',
         function(){keepTyping(function(){paraApply('i:+');});})
         .disabled=steps>=4;
       CURVES.forEach(function(p){
@@ -2233,23 +2221,20 @@
           p[0]<0?'Round the bottom':'',
           function(){paraApply('c:'+p[0]);});
       });
-      if(vt) [['t','Top','The box grows with its words from the top'],
-        ['m','Middle','The box keeps the height it has now, the words in '
-          +'the middle of it'],
-        ['b','Bottom','The box keeps the height it has now, the words at '
-          +'the foot of it']].forEach(function(p){
+      if(vt) [['t','Top','The box grows, words at the top'],
+        ['m','Middle','Fixed height, words in the middle'],
+        ['b','Bottom','Fixed height, words at the bottom']].forEach(function(p){
         optChip(vt,p[1],((a.fh&&a.va)||'t')===p[0],p[2],
           function(){paraApply('v:'+p[0]);});
       });
       /* AutoFit, in PowerPoint's words on the tooltips */
       var fNow=(!a.fh||a.fit==='grow')?'g':(a.fit==='shrink'?'s':'x');
-      if(ft) [['g','Grow the box','The box grows with its words '
+      /* PowerPoint's names on the tooltips, so either finds them */
+      if(ft) [['g','Grow the box','The box grows to fit its words '
           +'(PowerPoint: Resize shape to fit text)'],
-        ['s','Shrink the words','The box keeps the height it has now and '
-          +'the words shrink to fit it, never past readable (PowerPoint: '
-          +'Shrink text on overflow)'],
-        ['x','Fixed box','The box keeps the height it has now and words '
-          +'that do not fit run over it, marked while you edit '
+        ['s','Shrink the words','Words shrink to fit '
+          +'(PowerPoint: Shrink text on overflow)'],
+        ['x','Fixed box','Extra words overflow '
           +'(PowerPoint: Do not Autofit)']].forEach(function(p){
         optChip(ft,p[1],fNow===p[0],p[2],
           function(){paraApply('f:'+p[0]);});
@@ -2479,8 +2464,7 @@
     menu.appendChild(row);
     var mr=document.createElement('div');mr.className='opt-row opt-nums';
     optNum(mr,'Multiple','',a&&a.lh?a.lh:'',0.5,3,0.05,
-      'Line spacing as a multiple of the size of the words: 1 is single, '
-      +'below 1 is tighter',function(v){setEm('lh',v);},'fmt-lh-mult');
+      'Line spacing as a multiple: 1 is single',function(v){setEm('lh',v);},'fmt-lh-mult');
     menu.appendChild(mr);
     menuHead(menu,'paragraph spacing');
     var prow=document.createElement('div');prow.className='opt-row';
@@ -2744,8 +2728,7 @@
   onBtn('#fmt-tbl-merge',function(){
     var a=tblCur(),p=tblPick(a);
     if(!a||!p||p.one){
-      toast('Click a cell, then Shift+click another, to choose the cells '
-        +'to merge');
+      toast('Click a cell, then Shift+click another');
       return;
     }
     tblApply(function(t){
@@ -2911,8 +2894,7 @@
     menuHead(m,'where it shows');
     [['thead','Header row','The first row is the headings'],
      ['band','Banded rows','Every other row shaded, to follow a row across'],
-     ['first','First column','The first column bold, and tinted in a '
-       +'look that has a header colour']].forEach(function(o){
+     ['first','First column','The first column bold and tinted']].forEach(function(o){
       var lab=document.createElement('label');lab.className='tbl-opt';
       var ck=document.createElement('input');ck.type='checkbox';
       ck.checked=!!a[o[0]];
@@ -3125,9 +3107,7 @@
       var all=document.createElement('button');
       all.className='dbtn vw-opt';
       all.innerHTML=bic('inherit')+' Apply to all headings';
-      all.title='Push this box\u2019s weight, font, colour, background '
-        +'and edge to Title and Headings 1\u20133, keeping each one\u2019s '
-        +'own size';
+      all.title='Copy this look to Title and Headings 1–3, keeping their sizes';
       all.addEventListener('click',function(e){
         e.stopPropagation();
         var s4=pres.slides[cur],a4=annotByIdx(s4,selAnnot);
@@ -3230,21 +3210,18 @@
     var sd=a.style?styleDef(a.style):null;
     var word=sd?sd.label:(a.capOf?'Caption':'Plain');
     if(nm&&nm.textContent!==word) nm.textContent=word;
-    if(tb) tb.title=(sd?('This box wears the '+sd.label+' style'):
-      a.capOf?'A caption that wears no text style yet — Save as '
-        +'Caption style gives it the Caption style':
-      'This box wears no text style')+'. Pick another here, make a '
-      +'variation, or push a look to the headings';
+    if(tb) tb.title=(sd?('This box uses the '+sd.label+' style'):
+      a.capOf?'A caption with no style':
+      'This box has no text style');
     var sv=$('#fmt-stylesave'),ap=$('#fmt-styleall'),ac=$('#fmt-styleall-caret');
     if(sv){
       var w1=sv.querySelector('.fmt-typeword');
       var t1=k.id?k.label:'a new';
       if(w1&&w1.textContent!==t1) w1.textContent=t1;
       sv.title=k.id
-        ?('Save this box’s look as the '+k.label+' style: every box '
-          +'wearing '+k.label+' changes to match, and new ones start this way')
-        :'Make a new text style from this box’s look, and give it to '
-          +'this box';
+        ?('Save this box’s look as the '+k.label+' style; every '+k.label
+          +' box changes to match')
+        :'Make a new text style from this box';
     }
     if(ap){
       var w2=ap.querySelector('.fmt-typeword');
@@ -3252,11 +3229,8 @@
       if(w2&&w2.textContent!==t2) w2.textContent=t2;
       ap.disabled=!k.id;
       ap.title=k.id
-        ?('Give all '+k.word+' in the presentation this box’s look '
-          +'— its text, colours, border and opacity, not where it sits. '
-          +'The caret beside it applies to this slide or a range of slides')
-        :'This box wears no text style. Pick one in the box to the left, or '
-          +'Save as a new style, first';
+        ?('Give all '+k.word+' this box’s look; ▾ limits it to some slides')
+        :'This box has no style yet; pick or save one first';
     }
     if(ac) ac.disabled=!k.id;
   }
@@ -3303,8 +3277,7 @@
     if(k.id){
       if(!a.style) a.style=k.id;
       promoteStyleFromBox(a,true);
-      toast('“'+k.label+'” saved from this box — every box '
-        +'wearing it now looks like this, and new ones start this way',6000);
+      toast('“'+k.label+'” saved; every box using it now matches',6000);
       return;
     }
     askText({title:'A new text style',label:'Call this style',value:'',
@@ -3317,8 +3290,7 @@
       if(!t){toast('Could not make that style');return;}
       a.style=t.id;
       promoteStyleFromBox(a,true);
-      toast('“'+nm+'” saved — it is in the box to the left '
-        +'for any other text box',6000);
+      toast('“'+nm+'” saved',6000);
     });
   }
   function styleKinBoot(){
@@ -3459,8 +3431,7 @@
         more.type='button';more.className='dc-mi ls-more';
         more.textContent=g.ord?'Numbering options'
           :'Bullet options';
-        more.title=g.ord?'Colour and size of the numbers, and the number '
-          +'the list starts at':'Colour and size of the bullets';
+        more.title=g.ord?'Number colour, size and start':'Colour and size of the bullets';
         more.addEventListener('click',function(e){
           e.stopPropagation();overlayHide(w.menu);
           listOptions(!!g.ord);
@@ -3473,11 +3444,9 @@
      is in starts again, goes on from the list above, or starts at a
      number typed. They act on the paragraph the caret is in, so they ask
      for one */
-  var LIST_NUMS=[['restart','Restart at 1','The numbers start again at 1 '
-      +'from the paragraph the caret is in'],
-    ['continue','Continue the list above','The numbers go on from the '
-      +'numbered list before the one the caret is in'],
-    ['at','Start at\u2026','The number the paragraph the caret is in has']];
+  var LIST_NUMS=[['restart','Restart at 1','Number from 1 again at this paragraph'],
+    ['continue','Continue the list above','Continue the numbered list above'],
+    ['at','Start at\u2026','Set this paragraph’s number']];
   function listNumRows(menu){
     LIST_NUMS.forEach(function(k){
       var b=document.createElement('button');
@@ -4421,9 +4390,7 @@
       row.innerHTML='';
       var lab=document.createElement('span');
       lab.className='fmt-lab';lab.textContent='Deck colours';
-      lab.title='The deck\u2019s own colours (Design \u2192 Deck colours). '
-        +'An item given one of these follows it: change the colour once '
-        +'and everything wearing it changes.';
+      lab.title='Change these under Design → Deck colours; everything using one follows';
       row.appendChild(lab);
       var t=tokens(),seen={};
       Object.keys(t.c).forEach(function(k){
@@ -4435,8 +4402,7 @@
         b.setAttribute('data-c','@'+k);
         b.style.background=t.c[k];
         var nm=TOKEN_LABELS[k]||k;
-        b.title=nm+' \u2014 a deck colour. Change it under Design \u2192 '
-          +'Deck colours and everything wearing it follows.';
+        b.title=nm+' — deck colour. Change it under Design → Deck colours';
         b.setAttribute('aria-label',nm+' (shared colour)');
         b.addEventListener('click',function(e){
           e.stopPropagation();
@@ -4593,8 +4559,7 @@
     } else if(cpTarget==='highlight'){
       cpRunBack();
       if(!(highlightSelection(str)||highlightBox(str))){
-        toast('Highlight the words first \u2014 double-click into the box '
-          +'and select them');return;
+        toast('Highlight some words first');return;
       }
     } else if(cpNext&&(cpTarget==='fill'||cpTarget==='border'))
       cpNext.put(cpTarget,str);
@@ -4724,9 +4689,7 @@
         askText({title:'A font by name',
           label:'The font family, exactly as it is named on this computer',
           placeholder:'Univers, Source Sans Pro',value:'',ok:'Use it',
-          note:'It has to be installed to show here, and on any machine '
-            +'that opens the exported .pptx. A PDF always embeds what '
-            +'you see.'},function(typed){
+          note:'It must be installed here and on any computer opening the .pptx. PDFs embed it.'},function(typed){
         typed=(typed||'').trim();
         if(!typed){renderControls();return;}
         pushRecentFont(typed);
@@ -4866,15 +4829,13 @@
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();
-        if(!applyCase(m[0])) toast('Select a text box, or highlight '
-          +'some words, to change their case');
+        if(!applyCase(m[0])) toast('Select a text box or some words first');
       });
       menu.appendChild(b);
     });
     var k=document.createElement('div');k.className='case-key';
     k.textContent='Shift+F3 cycles';
-    k.title='Shift+F3 steps through lowercase, Capitalise Each Word and '
-      +'UPPERCASE';
+    k.title='Shift+F3 cycles lowercase, Capitalise Each Word, UPPERCASE';
     menu.appendChild(k);
   }
   var opRangeEl=$('#fmt-op');
@@ -5313,10 +5274,8 @@
     if(lb){lb.disabled=b.disabled;lb.classList.toggle('on',on);
       lb.setAttribute('aria-pressed',String(on));}
     b.title=on
-      ?'Paint style is waiting: click the object that should take this '
-        +'look. Press Paint style again, or Esc, to stop'
-      :'Paint style: click an object, press this, then click the object '
-        +'that should take its typeface, text size, colours, fill and line';
+      ?'Click the object to restyle. Esc stops'
+      :'Copy one object’s look to another';
   }
   function formatPainter(){
     if(matchArm&&matchArm.what){cancelMatch();return;}
@@ -5367,7 +5326,7 @@
     if(which==='place'){
       if(!clipBuf.length){toast('Nothing copied in Junoview yet');return;}
       pasteBuf('place');
-      toast('Pasted in place \u2014 the coordinates it was copied from');
+      toast('Pasted in place');
       return;
     }
     /* 'paste' and 'plain' */
@@ -5750,10 +5709,8 @@
       selectAnnot(l,first);
       for(var i=first+1;i<s.annots.length;i++) selectAnnot(l,i,true);
     }
-    if(linked) toast('Pasted with links \u2014 a change to the copy reaches '
-      +'the objects it is linked to');
-    else if(carried) toast('Pasted without links. To keep the links, '
-      +'right-click and choose Paste with links');
+    if(linked) toast('Pasted with links');
+    else if(carried) toast('Pasted without links (right-click › Paste with links keeps them)');
     return clipBuf.length;
   }
   /* whether what was copied holds a link for Paste with links to keep */
@@ -6165,8 +6122,7 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
-    toast(cbLangName(na.lang)+' code pasted \u2014 Ctrl+Z undoes it, or '
-      +'Ctrl+Shift+V pastes it as plain text');
+    toast(cbLangName(na.lang)+' code pasted. Ctrl+Shift+V pastes plain text');
     return true;
   }
   /* Ctrl+Shift+V / Ctrl+Alt+V are preventDefaulted on keydown, but not
@@ -6408,10 +6364,8 @@
   function cellNotHere(c,pictured){
     var away=!!(c.where&&c.where!==cellWhere());
     var msg=(pictured?'Pasted as a picture — ':'')
-      +(away?'that figure was copied in another Junoview, so it cannot '
-        +'follow its notebook here'
-        :('“'+cellName(c)+'” is not open here. Open it, then paste '
-        +'again for a figure that updates with it'))+'.';
+      +(away?'copied from another Junoview, so it cannot follow its notebook'
+        :('“'+cellName(c)+'” is not open; open it and paste again to keep it updated'))+'.';
     var op=cellOpenAct(c);
     if(op) toastActs(msg,[op]); else toast(msg,7000);
   }

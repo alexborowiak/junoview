@@ -133,8 +133,7 @@
       return new Promise(function(res){
         askYes({title:'Add '+ok.length+' files ('+projSizeWords(bytes)
           +') to the project?',
-          what:'Every picture is kept in this browser as well as in the '
-            +'project, so this many takes room and a while.',
+          what:'This many pictures take room and time.',
           ok:'Add the files',cancel:'Not now'},function(y){
           res(y===true?projUploadGo(bn,dir,ok,o):[]);
         });
@@ -548,8 +547,7 @@
     if(!f) return Promise.resolve({});
     var nm=projBase(f.path);
     if(!f.from){
-      if(!quiet) toast('“'+nm+'” is not tied to a source: Replace… chooses a '
-        +'file on your computer to become the source',6000);
+      if(!quiet) toast('“'+nm+'” has no source. Use Replace… to choose one',6000);
       return Promise.resolve({none:1});
     }
     if(f.from.k==='nb') return projNbRefresh(bn,id,quiet);
@@ -1333,8 +1331,8 @@
           ||stem));
         sec.appendChild(hd);
         if(sh.asleep){
-          hd.appendChild(pfBtn(bic('reload'),'Wake','Wake the notebook, put to '
-            +'sleep to save memory, to pick figures from the notebook',
+          hd.appendChild(pfBtn(bic('reload'),'Wake','Wake the notebook, unloaded '
+            +'to save memory',
             function(){
               Promise.resolve(APP.napWake&&APP.napWake(stem,true)).then(draw);}));
           body.appendChild(sec);any=true;
@@ -1372,9 +1370,7 @@
         sec.appendChild(hd);
         body.appendChild(sec);any=true;
       });
-      if(!any) body.appendChild(pfEl('p','pfp-hint','No notebook is open. Open '
-        +'a notebook (Open, beside the tabs), then pick figures from the '
-        +'notebook here.'));
+      if(!any) body.appendChild(pfEl('p','pfp-hint','No notebook is open.'));
       filter();
     }
     draw();

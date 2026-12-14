@@ -179,11 +179,11 @@
   }
   /* What Export for review lists for a logbook: what Proofread finds, each
      going to its words. */
-  var LB_REVIEW_WHY='The words of the logbook as Markdown, as Pandoc and '
-    +'Quarto read it: headings, lists, tables, footnotes and citations.\n'
-    +'The list is what Proofread finds: press a line to go to its words.\n'
-    +'Review › Proofread has the same list, with a button that makes each '
-    +'change, and Checks to choose what is looked for.';
+  var LB_REVIEW_WHY='The logbook as Markdown, with headings, lists, tables, '
+    +'footnotes and '
+    +'citations.\nThe list is what Proofread finds: press a line to go '
+    +'to its words.\n'
+    +'Review › Proofread can make each change.';
   function lbReviewLints(){
     flushTextEdits();
     var paras=lbProofRead(),names={},things=lbProofThings(paras);

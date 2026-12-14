@@ -544,9 +544,8 @@
     if(!inl.length) return false;
     var al={left:'',hcenter:'c',right:'r'}[edge];
     if(al===undefined){
-      toast('A picture in line with text sits on its line and moves with '
-        +'its words. To place it up or down the page, choose Square or '
-        +'another wrap first',7000);
+      toast('A picture in line with text moves with its words. Choose Square to '
+        +'place it freely',7000);
       return inl.length===sel.length;
     }
     lbSecList().forEach(function(r){

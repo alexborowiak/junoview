@@ -351,8 +351,8 @@
     function foot(){
       if(x.ro) return;
       var r=jnEl('div','jn-prop-foot');
-      r.appendChild(jnBtn(bic('plus'),'Add field','Another field on this note: '
-        +'words, a number, a date, a tick, a choice or a link to a note',
+      r.appendChild(jnBtn(bic('plus'),'Add field','Add a field: words, number, '
+        +'date, tick, choice or link',
         function(b){addField(b);},'jn-prop-new'));
       box.appendChild(r);
     }
@@ -398,8 +398,8 @@
       acts:function(row){
       var n=x.note();
       if(x.ro||jnTypeOf(x.page(),n.type)) return;
-      row.appendChild(jnBtn(bic('types'),'Type ▾','Make this note a person, a '
-        +'meeting, a book or another type, with its fields',
+      row.appendChild(jnBtn(bic('types'),'Type ▾','Make this note a person, '
+        +'meeting, book or other type',
         function(b){menu(b);},'jn-type-b'));
     }};
   }
@@ -980,8 +980,8 @@
     hd.appendChild(jnEl('span','jn-spring'));
     hd.appendChild(jnBtn(bic('tick'),'Done','Close (Esc)',shut,'jn-types-done'));
     box.appendChild(hd);
-    box.appendChild(jnEl('p','jn-sh-what','Types give notes a shared kind and '
-      +'fields: a Task has a Status and a Due date, a Meeting a Date.'));
+    box.appendChild(jnEl('p','jn-sh-what','A type gives notes shared fields: a '
+      +'Task has a Status and a Due date.'));
     var cols=jnEl('div','jn-types-cols');
     var left=jnEl('div','jn-types-list');
     var right=jnEl('div','jn-types-one');

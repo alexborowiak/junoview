@@ -394,10 +394,8 @@
     return b;
   }
   var RL_VIEWS=[['all','quote','All','Every reference in Junoview, and where each one is kept'],
-    ['global','star','Global','The global references: every file of Junoview can cite them, '
-      +'in a project or not'],
-    ['proj','folder','By project','A project’s .bib files: every file of the project cites '
-      +'from them'],
+    ['global','star','Global','References every file can cite'],
+    ['proj','folder','By project','Each project’s .bib files, cited by its files'],
     ['file','newdeck','By file','One file’s own references: only that file cites them']];
   function rlPageDraw(){
     var host=document.getElementById('rf-body');
@@ -468,8 +466,7 @@
       c.innerHTML=bic('newdeck')+' ';
       c.appendChild(document.createTextNode(pl.nm+(pl.k==='carried'?' (carried)':'')));
       c.title=pl.k==='carried'
-        ?'A copy “'+pl.nm+'” carries of a global reference it cites — '
-          +'Global no longer has it'
+        ?'A copy kept by “'+pl.nm+'”; Global no longer has it'
         :'One of “'+pl.nm+'”’s own references';
     }
     return c;
@@ -528,19 +525,17 @@
     if(g&&rlSig(g)===rlSig(ent)) return null;
     return ['star',g?'Use this in Global':'Add to Global',g
       ?'Global has a different “'+key+'”: put this version there instead'
-      :'Put it in the global references, so every file can cite it',
+      :'Add it to Global so every file can cite it',
       function(){rlPut(key,ent);rlSay('[@'+key+'] is in the global references');}];
   }
 
   /* -- All -- */
   function rlDrawAll(host,sc){
-    rlHint(host,'Every source in Junoview: the Global references, each '
-      +'project’s .bib files and each file’s own. When two share a key, a file '
-      +'cites its own first, then its project’s, then Global’s.');
+    rlHint(host,'Every source. When two share a key, a file uses its own first, then its project’s, then Global’s.');
     var rows=rlAllRows(sc).filter(function(v){return rlMatch(v.key,v.ent);});
     var list=rlEl('div','rf-list');
     if(!rows.length) rlHint(list,rlv.q?'No reference matches “'+rlv.q+'”.'
-      :'No references yet. Add some to Global, to a project or to a file.','rf-empty');
+      :'No references yet.','rf-empty');
     rows.forEach(function(v,i){
       var id='a:'+v.key+':'+i;
       rlRow(list,v.key,v.ent,v.places,[
@@ -588,7 +583,7 @@
       .filter(function(k){return rlMatch(k,g[k]);});
     var list=rlEl('div','rf-list');
     if(!keys.length) rlHint(list,rlv.q&&rlCount()?'No reference matches “'+rlv.q+'”.'
-      :'No global references yet. Add source, Add by DOI, or Import .bib.','rf-empty');
+      :'No global references yet.','rf-empty');
     keys.forEach(function(k,i){
       var id='g:'+k;
       rlRow(list,k,g[k],inP[k]||[],[
@@ -598,8 +593,7 @@
         rlAddAct(id),
         ['trash','Remove','Take it out of the global references',function(){
           askYes({title:'Remove “'+k+'” from Global?',
-            what:'A file that cites it keeps the copy it carries, so it '
-              +'still reads. Other files will not find it.',
+            what:'Files that cite it keep their copy. Other files will not find it.',
             ok:'Remove it',cancel:'Keep it',danger:true},function(y){
             if(y===true){rlDrop(k);rlSay('Removed [@'+k+'] from Global');}});}]],id);
     });
@@ -628,13 +622,11 @@
     }
     var into=where==='global'?'the global references'
       :where==='proj'?'“'+arg+'”':'“'+arg+'”’s own references';
-    acts.appendChild(rlBtn('plus','Add source','A journal article, book, web '
-      +'page...: typed in, or filled in from its DOI, into '+into,
+    acts.appendChild(rlBtn('plus','Add source','Add an article, book or web page to '+into,
       function(){
         citeEntryForm(null,null,{say:rlSay,taken:taken},function(k,ent){
           put([[k,ent]]);rlSay('Added — cite it as [@'+k+']');});}));
-    var doi=rlBtn('link','Add by DOI','Look the DOI up on doi.org and add '
-      +'what it returns to '+into,function(){
+    var doi=rlBtn('link','Add by DOI','Look up a DOI and add it to '+into,function(){
         citeDoiAsk(function(ents){
           var ks=Object.keys(ents);
           put(ks.map(function(k){return [k,ents[k]];}));
@@ -727,15 +719,13 @@
     var p=sc.projs.filter(function(x){return x.bn===rlv.proj;})[0];
     if(!p){
       rlHint(side,sc.projs.length?'Pick a project to see its references.'
-        :'No projects yet. A project keeps its references in a .bib file '
-          +'that every file of it cites from.','rf-empty');
+        :'No projects yet.','rf-empty');
     } else {
       side.appendChild(rlEl('h3','rf-h',p.bn));
       rlHint(side,p.bibs.length?'Every file of “'+p.bn+'” cites from '
         +p.bibs.map(function(b){return projBase(b.path);}).join(', ')
         +', then from Global.'
-        :'“'+p.bn+'” has no .bib file yet: the first reference added makes '
-          +'references.bib.');
+        :'“'+p.bn+'” has no .bib file yet. Adding a reference makes references.bib.');
       rlLibActs(side,'proj',p.bn);
       var g=rlEntries(),list=rlEl('div','rf-list'),n=0;
       p.bibs.forEach(function(b){
@@ -753,8 +743,7 @@
             rlAddAct(id),rlGlobalAct(k,ent),
             ['trash','Remove','Take it out of '+projBase(b.path),function(){
               askYes({title:'Remove “'+k+'” from “'+p.bn+'”?',
-                what:'It is taken out of '+projBase(b.path)+'. A file of the '
-                  +'project that cites it will read ?'+k+' unless Global has it.',
+                what:'It is taken out of '+projBase(b.path)+'. Files citing it will show ?'+k+' unless Global has it.',
                 ok:'Remove it',cancel:'Keep it',danger:true},function(y){
                 if(y===true){rlProjDrop(p.bn,k,b.id);rlPageDraw();}});}]],id);
         });
@@ -780,12 +769,10 @@
     var side=rlEl('div','rf-side');
     var f=sc.files.filter(function(x){return x.name===rlv.file;})[0];
     if(!f){
-      rlHint(side,'Pick a file to see the references it keeps itself — no '
-        +'project needed.','rf-empty');
+      rlHint(side,'Pick a file to see its own references.','rf-empty');
     } else {
       side.appendChild(rlEl('h3','rf-h',f.name));
-      rlHint(side,'The references “'+f.name+'” keeps itself: only it cites '
-        +'them, and it looks a key up in them first.');
+      rlHint(side,'The references “'+f.name+'” keeps itself. Only it cites them, and it checks them first.');
       if(f.projs.length){
         var pl=rlEl('p','rf-hint');
         pl.appendChild(document.createTextNode('It is in '
@@ -823,10 +810,8 @@
         var r=rlRow(list,k,ent,[{k:'carried',nm:f.name}],[
           rlAddAct(id),g[k]?null:rlGlobalAct(k,ent)],id);
         r.classList.add('rf-carried');
-        r.title=g[k]?'A copy of a global reference this file cites, carried '
-          +'with it so it reads on another computer'
-          :'A copy of a global reference this file cites — Global no longer '
-          +'has it here';
+        r.title=g[k]?'A copy of a global reference, kept so the file reads anywhere'
+          :'A copy of a global reference Global no longer has';
       });
       if(!n) rlHint(list,rlv.q?'No reference of “'+f.name+'” matches “'+rlv.q+'”.'
         :'“'+f.name+'” keeps no references of its own.','rf-empty');

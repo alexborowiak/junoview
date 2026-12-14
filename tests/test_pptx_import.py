@@ -858,7 +858,7 @@ def test_the_doors(out):
     app = assets.app_js()
     assert "function isPptxPath(p){" in app
     assert "n.kind==='.pptx'" in app
-    assert "Import this .pptx presentation" in app
+    assert "Import this .pptx as a new presentation" in app
     drop = app.split("window.addEventListener('drop',function(e){")[1]
     assert "if(APP.deckImportPptx) APP.deckImportPptx(f);" in drop
     opener = app.split("function openPath(path,keep,behind){")[1].split(

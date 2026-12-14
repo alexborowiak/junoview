@@ -633,8 +633,7 @@
       tfxSet('chs',function(){return p[2];},true);});
     fxRange(s1,{id:'tfx-chs',label:'Spacing',aria:'Character spacing',
       min:-0.3,max:1,step:0.01,unit:'pt',words:'points',digits:2,
-      tip:'The space put between the characters, in points at this size: '
-        +'less than 0 is tighter',
+      tip:'Space between characters, in points; below 0 is tighter',
       show:function(v){return v*tfxSizePt();},
       read:function(n){return n/tfxSizePt();},
       get:function(){return +tfxNow('chs')||0;},
@@ -715,7 +714,7 @@
         var o=glOf(h,(h&&h.b)||tfxPreN('tgl',TFX_GLOW[2][2]));o.c=c;return o;}];});
     fxRange(s4,{id:'tfx-gl-b',label:'Size',aria:'Glow size',
       min:0,max:60,step:0.5,unit:'pt',words:'points',digits:2,
-      tip:'How far the glow reaches from the words, in points on this page',
+      tip:'Glow size, in points',
       show:function(v){return v*tfxPagePt();},
       read:function(n){return n/tfxPagePt();},
       get:function(){return +(tfxNow('tgl').b)||0;},
@@ -790,12 +789,10 @@
     if(menu.parentNode!==btn.parentNode) btn.parentNode.appendChild(menu);
     if(el&&el.classList.contains('lb-tx')){
       tfxKeep=tfxLbKeep(el);
-      if(!tfxKeep){toast('Highlight words, or put the caret in a word, to '
-        +'give the words an effect');return;}
+      if(!tfxKeep){toast('Highlight words or click in a word first');return;}
       el.__tfxHold=1;
     } else if(isLogbook()&&!tfxFirst()){
-      toast('Highlight words, or put the caret in a word, to give the words '
-        +'an effect');return;
+      toast('Highlight words or click in a word first');return;
     }
     var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
     if(!tfxKeep&&k&&el&&a&&a.k==='text'&&String(selAnnot)===k.idx){

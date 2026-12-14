@@ -1568,8 +1568,7 @@
         :(mine.length+' items show with'));
       var now=tieNow();
       var b0=rowIn(m,'Nothing — always shown',function(){setTie(null);},
-        'The default: it is on the slide from the moment its own build '
-        +'lets it be','none');
+        'Shown from the moment its own build shows it','none');
       if(!now) b0.classList.add('on');
       /* every series, in a box that scrolls when there are many */
       var box=document.createElement('div');
@@ -1863,9 +1862,8 @@
       check('Logarithmic value axis',a.ylog,function(a2,on){
         if(on) a2.ylog=1; else delete a2.ylog;});
       if(a.ylog&&a.stack&&ct!=='line'&&ct!=='scatter')
-        lab('Stacking wins: a stack is a sum of parts and a log axis '
-          +'has no addition on it, so this chart is drawn, exported and '
-          +'counted stacked.').className='np-lab cp-hint';
+        lab('Stacking rules out a log axis, so the axis stays '
+          +'linear.').className='np-lab cp-hint';
       if(ct==='scatter'&&d.numeric)
         check('Logarithmic horizontal axis',a.xlog,function(a2,on){
           if(on) a2.xlog=1; else delete a2.xlog;});
@@ -1985,9 +1983,8 @@
     });
     if((isBar||ct==='area')&&a.stack&&(a.series||[]).some(function(se){
       return se&&(se.band||se.trend);}))
-      lab('Stacked: bands and trend lines are not drawn \u2014 both '
-        +'describe a series\u2019 own values, and a stacked segment is '
-        +'drawn at a running total.').className='np-lab cp-hint';
+      lab('Bands and trend lines are not drawn on a stacked '
+        +'chart.').className='np-lab cp-hint';
     if(chartY2Ok(ct)||isH)
       lab('Error bars and bands come from the numbers: a column '
         +'\u201cName \u00b1\u201d is Name\u2019s error bar, \u201cName lo\u201d '
@@ -2027,8 +2024,7 @@
     var idx=s.annots.indexOf(na);
     var l=stage.querySelector('.annot-layer');
     if(l&&idx>=0) selectAnnot(l,idx);
-    if(data) toast('A chart of the table\u2019s numbers, beside it \u2014 '
-      +'linked, so updating the table updates it');
+    if(data) toast('Chart added, linked to the table');
     else chartDataDlg(idx);
     return na;
   }

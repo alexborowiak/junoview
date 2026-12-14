@@ -150,13 +150,10 @@
   KIND_LABELS.notes={images:'Insert'};
   /* what a tab says it holds when pointed at, for a notes page */
   var KIND_TIPS={notes:{
-    home:'New notes; searching the notes and how they are shown; and '
-      +'selecting and filtering them. With a note open: the note’s pin, '
-      +'labels, date and type, and its words',
-    images:'A picture, a drawing, checkboxes or a field in the note, and '
-      +'links to notes, embeds, tags and live lists',
-    view:'The order of the notes, the notes in groups or as a table, saved '
-      +'views, the calendar and backlinks'}};
+    home:'New notes, search, selecting and filtering; with a note open, its '
+      +'pin, labels, date, type and words',
+    images:'Pictures, drawings, checkboxes, fields, links, embeds, tags and lists',
+    view:'Order, groups, table, saved views, calendar and backlinks'}};
   function kindTabs(){
     var bar=$('#edit-tools'); if(!bar) return;
     /* every group a kind moved goes home first */
@@ -215,36 +212,31 @@
      The presentation's own words are kept on the control (data-kw0,
      data-kt0, data-ka0) and put back for the next presentation. */
   var KIND_SAYS={logbook:[
-    ['#dsg-tokens',{w:'Logbook colours',tip:'The five colours every page is '
-      +'built from: page, words, headings, boxes, lines. Change one here and '
-      +'every page follows'}],
+    ['#dsg-tokens',{w:'Logbook colours',tip:'The five colours of every page: page, '
+      +'words, headings, boxes, lines'}],
     ['.rbn-deckwide>.rbn-lab',{w:'Whole logbook'}],
     ['[data-tidy="tight"]',{tip:'Close up the gaps between what is on this '
       +'page'}],
     ['[data-tidy="normal"]',{tip:'Space what is on this page evenly'}],
     ['[data-tidy="airy"]',{tip:'Spread what is on this page out, with wider '
       +'gaps'}],
-    ['#hm-history',{tip:'Every version this logbook has been saved as, what '
-      +'is different about each, and a way to put one page or the whole '
-      +'logbook back'}],
-    ['#comments-btn',{tip:'Comments on this page and on its words (Ctrl+Alt+M '
-      +'for a new one). Never printed or exported'}],
-    ['#tx-link',{tip:'Link the highlighted words, or the selected object, to '
-      +'a web page, a page, a heading or a bookmark (Ctrl+K)'}],
+    ['#hm-history',{tip:'Earlier versions of this logbook: restore one page '
+      +'or the whole logbook'}],
+    ['#comments-btn',{tip:'Comments on this page (Ctrl+Alt+M for a new one). Never '
+      +'printed'}],
+    ['#tx-link',{tip:'Link the selection to a web page, page, heading or bookmark '
+      +'(Ctrl+K)'}],
     ['#rbn-search-in',{tip:'Search the commands, or the logbook’s words '
       +'(Alt+Q)'}],
     ['#rbn-search-adv',{tip:'Find and replace in the logbook: which pages, '
       +'match case, whole words'}],
     ['#rbn-tab-home',{tip:'The words: their font, size and colour, styles, '
       +'lists and alignment'}],
-    ['#film-resize',{al:'Page column width',tip:'Drag to make the page '
-      +'thumbnails bigger or smaller (or focus it and use the left and right '
-      +'arrow keys)'}],
+    ['#film-resize',{al:'Page column width',tip:'Drag to resize the page '
+      +'thumbnails (or use the arrow keys)'}],
     ['#deck-stage',{al:'Page'}],
     ['#hm-lay-tidy',{al:'Arrange what is on this page'}],
-    ['#et-media',{tip:'Add a video or audio clip from your computer. It '
-      +'plays on the page, trims in the Clip pane and travels with the '
-      +'logbook'}],
+    ['#et-media',{tip:'Add a video or audio clip from your computer'}],
     ['#icon-strip .icon-tile',{swap:1}],
     ['#tx-strip .fx-tile',{swap:1}]],
     /* a notes page has no slides for Search to read */
@@ -343,13 +335,11 @@
     say('mi-dl','This '+w+' as one .junoview.html file, to keep, send, or '
       +'open in Junoview later','title');
     say('mi-review',presKind(pres)==='logbook'
-      ?'The logbook as Markdown, as Pandoc and Quarto read it, with what '
-        +'Proofread finds: to copy, or to save as a .md file'
-      :'Save the deck as markdown — every title, text box, caption and '
-        +'note — for a colleague or an AI to read','title');
-    say('mi-live','Share this '+w+' through a live server your group runs: '
-      +'everyone with the link sees each edit as it happens. A prototype, in '
-      +'testing','title');
+      ?'The logbook as Markdown, with what Proofread finds, to copy or save'
+      :'Save the deck’s words as Markdown','title');
+    say('mi-live','Share this '+w+' through a live server: everyone with the link '
+      +'sees each edit. '
+      +'A prototype','title');
     say('mi-parts',bn?'File control':'Contents');
     var bh=document.getElementById('mi-binder-head');
     if(bh&&bh.hidden===!!bn) bh.hidden=!bn;
@@ -512,10 +502,9 @@
        to keep a file means */
     var kind=newKindOf(),help=[];
     if(strip&&(kind==='deck'||kind==='poster'))
-      help.push('Start blank, or from a template laid out the way that kind '
-        +'of talk runs.\n\nThe faint words on a template are prompts. They '
-        +'never show when you present or export, and they go as soon as '
-        +'you type.');
+      help.push('Start blank or from a template.\n\nA template’s faint words are '
+        +'prompts: they go when you type and never show in the show or '
+        +'exports.');
     if(asks) help.push('Keep it in: where this file, and the files made '
       +'after it, are saved.\n\n'+saveWhereHelp());
     askText({title:NEW_SAYS[kind]||'New file',label:'Name',value:old,
@@ -712,8 +701,9 @@
     h.textContent='Add to “'+root+'”';
     var p=document.createElement('p');p.className='grp-say';
     p.textContent=rk
-      ?'Presentations, logbooks and starboards each open as a tab of their own beside this one.'
-      :'Logbooks and starboards open as a tab of their own beside this talk. (A presentation goes in as part of the talk: Add a presentation.)';
+      ?'Presentations, logbooks and starboards open as tabs beside this one.'
+      :'Logbooks and starboards open as tabs beside this talk. Add a presentation '
+        +'to make it part of the talk.';
     var list=document.createElement('div');list.className='grp-list';
     var rows=groupCandidates(root);
     if(!rows.length){

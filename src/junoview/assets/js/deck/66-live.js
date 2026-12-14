@@ -943,9 +943,9 @@
       liveStop(true);
       toast(by==='remove'?'You removed your link, so live share stopped '
         +'in this browser'
-        :by==='way'?'You changed who can open your link, so this browser '
-          +'was signed out — open the link again'
-        :'An admin changed who can open your link — open the link again',
+        :by==='way'?'You changed who can open your link, so you were signed out. Open '
+          +'the link again'
+        :'An admin changed your link. Open it again',
         9000);
     });
     /* The browser gave up: signed out, or only the server away? A server
@@ -1111,8 +1111,7 @@
       {me:LIVE.me,leaving:true},LIVE.token).catch(function(){});
     LIVE=null;livePill();liveCopiesGate();livePanelClose();
     liveFollowStop();
-    if(!quiet) toast('Stopped sharing live here — the presentation '
-      +'stays on the server, and in this browser');
+    if(!quiet) toast('Stopped sharing live here. The presentation stays on the server');
   }
   function liveHere(){
     /* a follower is never on the list of who is here */
@@ -1337,20 +1336,13 @@
   /* ---- the doors ----------------------------------------------------- */
   /* one short line in the dialog; the rest goes behind its "?" */
   var LIVE_WHAT='A prototype in testing: not for confidential work yet.';
-  var LIVE_HELP='The presentation is kept on a live server, never on '
-    +'junoview.com: this computer’s, or an online server connected from '
-    +'File > Live servers. Everyone with a link sees each change a moment '
-    +'later, words as they are typed, and who is on which slide. Only '
-    +'what changed is sent, and each picture once. Changes to different '
-    +'slides, different boxes or different parts of one box’s words are '
-    +'all kept; when two people change the same words, the last save '
-    +'wins. Who can open a link: anyone who has the link; anyone who has '
-    +'the link and the passcode; or listed email addresses, each sent a '
-    +'one-time code (a live server with no mail server shows the code in '
-    +'its own window instead). With Allow copies off, only admins can '
-    +'download, print or export the presentation, and a browser removes '
-    +'its copy when the link stops working; a screenshot cannot be '
-    +'stopped.';
+  var LIVE_HELP='The presentation is kept on a live server, never on junoview.com: '
+    +'this computer’s, or one connected from File > Live servers. Everyone '
+    +'with a link sees each change a moment later. When two people change '
+    +'the same words, the last save wins.\n\nA link can need nothing, a '
+    +'passcode, or a listed email address with a one-time code.\n\nWith '
+    +'Allow copies off, only admins can download, print or export. A '
+    +'screenshot cannot be stopped.';
   /* a row of the form shown only for its way in */
   function liveWhen(mode){return function(v){return v.mode===mode;};}
   /* the link's address: the server's own page at the address people reach
@@ -1424,9 +1416,8 @@
       liveStore('last',{srv:where==='other'?s:last.srv,where:where,
         mode:v.mode,emails:v.emails,level:v.level,copies:!!v.copies});
       toast(where==='other'?'Sharing “'+pres.name+'” live'
-        :'Starting a live server on this computer — a few seconds '
-          +'the first time'+(where==='lan'?' (Windows may ask to let it '
-          +'through the firewall: allow it on private networks)':''),
+        :'Starting a live server on this computer…'
+          +(where==='lan'?' If Windows asks, allow it on private networks':''),
         12000);
       var hello={},key=where==='other'?keys[s]:'',sentTxt='';
       var started=where==='other'?Promise.resolve(null)
@@ -1435,8 +1426,8 @@
         if(r){s=r.srv;key=r.key;
           /* the Servers tab appears with it */
           if(APP.liveServersChanged) APP.liveServersChanged();
-          if(where==='lan'&&!r.lan) toast('This computer is not on a '
-            +'network others can reach — the link works here only',
+          if(where==='lan'&&!r.lan) toast('Others cannot reach this computer, so '
+            +'the link works here only',
             9000);}
         return liveApi(s,'GET','/hello');
       }).then(function(h){
@@ -1586,9 +1577,7 @@
     var L=LIVE;
     B.appendChild(liveEl('div','live-note','You: '+(liveNick()||'(no name)')
       +' — '+liveRoleWords(L)+(L.copies?'':'. Copies are off'
-      +(L.role==='admin'?' for the others':': no Download or Export here, '
-        +'and this browser forgets it when you lose the link (it cannot '
-        +'stop a screenshot)'))));
+      +(L.role==='admin'?' for the others':': no Download or Export here'))));
     if(L.canLead) B.appendChild(liveControlRow(L));
     (L.people||[]).forEach(function(p){
       var row=liveEl('div','live-row');
@@ -1659,12 +1648,11 @@
       acts.appendChild(liveBtn('Who can open the link',function(){
         liveWayIn(inv,mine);}));
       acts.appendChild(liveBtn('Remove',function(){
-        askYes(mine?{title:'Remove your own link?',what:'You came in by '
-          +'this link. Removing the link signs you out, and the '
-          +'presentation is no longer live in this browser.',
+        askYes(mine?{title:'Remove your own link?',what:'You came in by this link, '
+          +'so removing it signs you out.',
           ok:'Remove it',cancel:'Keep it',danger:true}
-          :{title:'Remove this link?',what:'The people who came in by this '
-          +'link are signed out, and the link stops working.',
+          :{title:'Remove this link?',what:'The link stops working and its people '
+            +'are signed out.',
           ok:'Remove it',cancel:'Keep it',danger:true},function(y){
           if(y===true) liveInviteSet(inv.id,{revoke:true},
             mine?'remove':'');});
@@ -1675,8 +1663,7 @@
       if(inv.role==='follow'){
         box.appendChild(liveCheck('Followers can comment and chat',
           inv.talk!==false,function(on){liveInviteSet(inv.id,{talk:on});}));
-        box.appendChild(liveCheck('Mute followers: their comments and '
-          +'chat make no sound and are not counted as new',liveMuted(L),
+        box.appendChild(liveCheck('Mute followers’ comments and chat',liveMuted(L),
           function(on){liveStore('mute:'+L.room,on||null);livePill();}));
         /* off, followers hold only what has been shown */
         box.appendChild(liveCheck('Followers can look ahead at slides '
@@ -1740,11 +1727,9 @@
         toast('Could not change the link: '+e.message);});
   }
   function liveWayIn(inv,mine){
-    askText({title:'Who can open the link',what:mine?'You came in by this '
-      +'link, so saving signs you out as well: open the link again to '
-      +'come back.'
-      :'Saving signs out the people who came in by this link. Opening the '
-      +'link again asks for what the new setting needs.',
+    askText({title:'Who can open the link',what:mine?'Saving signs you out too. '
+      +'Open the link again to come back.'
+      :'Saving signs out the people who came in by this link.',
       ok:mine?'Save and sign out':'Save',rows:[
       {k:'mode',label:'Who can open the link',type:'select',value:inv.mode,
         options:LIVE_MODES},
@@ -1762,9 +1747,9 @@
   }
   function liveNewLink(){
     var L=LIVE;
-    askText({title:'New link',what:'Each link has its own access and its '
-      +'own way in. Send each link only to the people meant to have that '
-      +'access.',
+    askText({title:'New link',what:'Each link has its own access. Send it only to '
+      +'the people meant to '
+      +'have it.',
       ok:'Make the link',rows:[
       {k:'level',label:'Access',type:'select',value:'comment',
         options:LIVE_LEVELS},
@@ -1940,8 +1925,8 @@
     var w=window.open(location.href.split('#')[0]+'#junoview-live-chat='
       +L.room+'@'+encodeURIComponent(L.srv),'jv-live-chat-'+L.room,
       'width=440,height=760');
-    if(!w) toast('The browser stopped the new window — allow pop-ups for '
-      +'this page, or use Copy chat link',9000);
+    if(!w) toast('The new window was blocked. Allow pop-ups, or use Copy chat '
+      +'link',9000);
   }
   /* an admin link that opens the chat page: one per presentation, kept */
   function liveChatLink(){
@@ -1950,8 +1935,7 @@
     var at=L.at||{base:location.origin+location.pathname,tail:''};
     function copy(iid){
       liveCopy(at.base+'#junoview-live-chat='+L.room+'.'+iid+at.tail);
-      toast('Chat link copied — open it on the other computer. It is an '
-        +'admin link: keep it to yourself',9000);
+      toast('Chat link copied. It is an admin link: keep it to yourself',9000);
     }
     var kept=liveStore('chatlink:'+L.room);
     liveApi(L.srv,'GET','/rooms/'+L.room+'/invites',null,L.token)
@@ -1988,8 +1972,7 @@
     var tok=liveTokenFor(room,srv);
     if(tok) return liveChatOpenPage(room,srv,tok);
     if(iid) return liveJoin(room,iid,srv,true);
-    toast('This browser has no sign-in for that chat — open the chat link '
-      +'again',10000);
+    toast('Not signed in to that chat. Open the chat link again',10000);
   }
   var liveCP=null;
   function liveChatOpenPage(room,srv,tok){
@@ -2109,14 +2092,10 @@
           askText({title:chat?'Open the chat of “'+i.name+'”?'
               :'Open “'+i.name+'” live?',
             what:'Shared from '+srv+'. You can '
-              +({follow:'follow along as it is shown: you see the slide '
-                +'the person who shared it is on, and can look back at '
-                +'what has been shown and come back',
+              +({follow:'follow along as it is shown',
                 comment:'view it and comment',text:'change its words and '
                 +'comment',edit:'edit it',
-                present:'edit it and present it: when this computer '
-                +'presents, the people following along follow this '
-                +'computer',admin:'edit it and manage who '
+                present:'edit and present it',admin:'edit it and manage who '
                 +'can open it'})[i.role||'edit']+'. '+LIVE_WHAT,
             help:LIVE_HELP,
             ok:i.mode==='emails'?'Send me a code':'Open it',rows:rows},res);
@@ -2167,10 +2146,9 @@
   function liveCode(srv,r,iid,em,say,typed){
     var what={first:'If '+em+' is on the list, a six-digit code is on its '
         +'way to that address.',
-      wrong:'Check the code sent to '+em+' and type it again, or send a '
-        +'new code. A code works for ten minutes.',
-      sent:'A new code is on its way to '+em+'. The code sent before no '
-        +'longer works.'}[say];
+      wrong:'Check the code sent to '+em+', or send a new one. A code lasts '
+        +'ten minutes.',
+      sent:'A new code is on its way to '+em+'. The old code no longer works.'}[say];
     return new Promise(function(res){
       askText({title:say==='wrong'?'That code is not right'
         :'Check your email',what:what,label:'Code',value:typed||'',
@@ -2267,8 +2245,7 @@
       var keys=liveStore('keys')||{};
       keys[location.origin]=k[1];liveStore('keys',keys);
       liveStore('last',{srv:location.origin,where:'other',mode:'link'});
-      toast('This browser is now connected to this live server — '
-        +'File > Live share puts a presentation on it',9000);
+      toast('Connected to this live server. Use File > Live share to share',9000);
       /* it is one of the Servers page's online servers now */
       if(APP.liveServersChanged) APP.liveServersChanged();
       return;
@@ -2319,9 +2296,8 @@
             k++;keep=nm+' (not shared '+k+')';}
           mine.name=keep;
           draftSet(keep,JSON.stringify(mine),true);
-          toast('Edits made here before the page closed had not reached '
-            +'the server, and it has changed since — they are kept '
-            +'as “'+keep+'”',12000);
+          toast('Unsent edits from before the page closed are kept as '
+            +'“'+keep+'”',12000);
         }
         liveStore('unsent:'+nm,null);
         liveInstall(theirs);
@@ -2441,8 +2417,7 @@
       livePausedEl.className='live-paused';
       livePausedEl.setAttribute('role','status');
       livePausedEl.appendChild(liveEl('b','','Paused'));
-      livePausedEl.appendChild(liveEl('span','','The presenter has paused '
-        +'sharing. The slides come back here when sharing is back on.'));
+      livePausedEl.appendChild(liveEl('span','','The presenter has paused sharing.'));
       ($('#deck')||document.body).appendChild(livePausedEl);
     }
     livePausedEl.hidden=false;
@@ -2695,9 +2670,8 @@
   function liveShownReset(){
     var L=LIVE;
     if(!L) return;
-    askYes({title:'Start again?',what:'The people following along keep '
-      +'only the slides you show from now on: the ones shown so far are '
-      +'taken off their screens until you show them again.',
+    askYes({title:'Start again?',what:'Followers lose the slides shown so far '
+      +'until you show them again.',
       ok:'Start again',cancel:'Keep them'},function(y){
       if(y!==true||LIVE!==L) return;
       liveApi(L.srv,'POST','/rooms/'+L.room+'/shown',{},L.token)
@@ -2724,9 +2698,8 @@
     L.control=c&&c.name?c:null;L.controlAt=Date.now();
     var now=L.control;
     if(L.canLead&&was&&was.you&&now&&!now.you&&!now.gone)
-      toast('The followers now follow '+now.name+' on another computer. '
-        +'Take control, under Live share › People, brings the followers '
-        +'back here',9000);
+      toast('The followers now follow '+now.name+' elsewhere. Take control, in '
+        +'Live share › People, brings them back',9000);
     livePill();livePanelDraw();
     if(liveControlMine(L)){liveLeadLast='';liveLeadSoon();}
   }
@@ -2753,10 +2726,8 @@
       b.setAttribute('aria-pressed',off?'false':'true');
       b.innerHTML=(bic(off?'pause':'eye')||'')+' <span>'
         +(off?'Paused':'Live')+'</span>';
-      b.title=off?'Paused: the people following along see a “paused” '
-        +'screen and are sent nothing new. Click to share again'
-        :'Live: the people following along see what this computer shows. '
-        +'Click to pause';
+      b.title=off?'Paused. Click to share again'
+        :'Live: followers see this screen. Click to pause';
     }
     if(was!==b.hidden&&typeof fitTabStrip==='function') fitTabStrip();
   }

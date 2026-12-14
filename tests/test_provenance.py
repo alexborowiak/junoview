@@ -252,7 +252,7 @@ def test_a_figure_from_an_unread_source_is_never_from_its_source():
     assert ("var now=stale[tb]?'As Junoview last read '+stale[tb]"
             ":'Source now';") in review
     assert "pair.appendChild(frame(now,chartSvg(r.newer),''));" in review
-    assert "' could not be read again: the '" in review
+    assert "' could not be re-read; showing tab '" in review
     assert "its new version" not in review
     assert "reviewFigureUpdates(list,unread)" in lift_fn(
         deck, "resyncAllFigures")

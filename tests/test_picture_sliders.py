@@ -170,8 +170,7 @@ def test_the_words_name_the_thing():
             "picture as taken",
             "Contrast: below 0 is flatter (\\u2212100% is plain grey) and "
             "above 0 stronger; 0 is the picture as taken",
-            "Colour saturation: 0% is grey, 100% is the picture as taken, "
-            "400% is four times the colour",
+            "Saturation: 0% is grey, 100% is the picture as taken",
             "Colour saturation does nothing while Greyscale is on"):
         assert tip in flat, tip
     # greyscale disables saturation, the slider and the field
@@ -180,9 +179,8 @@ def test_the_words_name_the_thing():
     html = assets.load("html/deck.html")
     i = html.index('id="fmt-pic"')
     door = " ".join(html[i:i + 400].split())
-    assert ('title="Brightness, contrast, saturation, blur, sharpen, recolour, '
-            'a see-through colour: kept over the untouched picture, so Reset '
-            'picture puts the picture back"') in door
+    assert ('title="Brightness, contrast, colour and more; Reset picture '
+            'undoes them"') in door
     help_ = " ".join(assets.load("html/help.html").split())
     assert ("a slider and a typed number each for brightness and contrast "
             "(&minus;100% to +100%) and colour saturation (0% to 400%, "

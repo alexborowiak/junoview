@@ -1288,9 +1288,9 @@
       if(!(j.versions||[]).length&&!commits.length){
         var d=document.createElement('div');d.className='ckf-empty';
         d.textContent='No history yet';
-        d.appendChild(APP.qBtn('A snapshot is kept each time this notebook '
-          +'is opened or refreshed. Git commits show here too when the '
-          +'notebook is in a git repository.','Version history'));
+        d.appendChild(APP.qBtn('A snapshot is kept each time this notebook is '
+          +'opened or refreshed. '
+          +'Git commits show here too.','Version history'));
         m.appendChild(d);
       }
     }).catch(function(err){
@@ -1363,8 +1363,7 @@
       if(sh.version){
         var vm=document.createElement('span');vm.className='tab-vermark';
         vm.innerHTML=bic('history');
-        vm.title='Viewing an earlier version — reload, or the Version '
-          +'history menu, returns to the current file';
+        vm.title='Viewing an earlier version. Reload to return';
         t.insertBefore(vm,lbl);
       }
       /* reload and versions live in the sidebar's File info block, not on
@@ -3457,8 +3456,7 @@
     if(sh.collection) return {k:k,stem:stem,kind:'col',
       name:sh.title||tabLabelOf(el),where:gpDeckWhere(sh.title||''),
       ic:'collect',all:true,
-      tip:'Take each collected cell’s copy again from its notebook, '
-        +'where that notebook is open'};
+      tip:'Refresh each collected cell from its open notebook'};
     if(sh.trace) return {k:k,stem:stem,kind:'trace',name:tabLabelOf(el),
       where:'a plot trace of '+(sh.source||'a notebook'),ic:'nb',all:false,
       tip:'Refresh the notebook this plot trace comes from'};
@@ -3724,18 +3722,16 @@
   function svStart(network){
     if(!svCanStart()||svBusy) return;
     svBusy=true;svChanged();
-    docToast('Starting the live server'+(network?' (Windows may ask to '
-      +'let it through the firewall: allow it on private networks)':'')
-      +' — a few seconds the first time',null,null,9000);
+    docToast('Starting the live server…'
+      +(network?' If Windows asks, allow it on private networks':''),null,null,9000);
     api('/api/livestart',{network:!!network}).then(function(s){
       svBusy=false;svLocal=s;
       svRoomsLoad('local');
       svChanged();
-      docToast(network&&!s.lan?'The live server is running, but this '
-        +'computer is not on a network others can reach: only you can '
-        +'open its links':'The live server is running on this computer'
-        +(network?', open to people on this network':'')+'. The Servers '
-        +'tab shows its address and what it shares',null,null,8000);
+      docToast(network&&!s.lan?'The live server is running, but others cannot '
+        +'reach this computer'
+        :'The live server is running'
+        +(network?', open to this network':''),null,null,8000);
     }).catch(function(e){
       svBusy=false;svChanged();
       docToast('Could not start the live server: '+e.message,null,null,
@@ -3750,9 +3746,8 @@
       svBusy=true;svChanged();
       api('/api/livestop',{}).then(function(s){
         svBusy=false;svLocal=s;delete svRooms.local;svChanged();
-        docToast('The live server is stopped. What it was sharing is '
-          +'kept, and comes back with the same links when you start it '
-          +'again',null,null,8000);
+        docToast('The live server is stopped. Its links work again when it '
+          +'restarts',null,null,8000);
       }).catch(function(e){
         svBusy=false;svChanged();
         docToast('Could not stop the live server: '+e.message,null,null,
@@ -3809,10 +3804,9 @@
       if(atServers) svRender();
     }).catch(function(e){
       svRooms[id]={state:'err',rooms:[],
-        err:e.status===403?'The host key saved here is not this '
-          +'server’s. Remove the server and connect it again with the '
-          +'right one':e.status?e.message
-          :'Not answering. It may be stopped, or this computer is offline'};
+        err:e.status===403?'Wrong host key. Remove the server and connect it with '
+          +'the right one':e.status?e.message
+          :'Not answering. It may be stopped, or you are offline'};
       if(atServers) svRender();
     });
   }
@@ -3865,9 +3859,8 @@
       };
       if(typeof window.SemAskYes!=='function'){go();return;}
       window.SemAskYes({title:'Remove '+svHost(id)+'?',
-        what:'This browser forgets the server and its host key. Nothing '
-          +'on the server changes: what it shares stays shared, and you '
-          +'can connect it again with the host key.',ok:'Remove server',
+        what:'This browser forgets the server and its host key. The server itself '
+          +'is unchanged.',ok:'Remove server',
         cancel:'Cancel'},function(y){if(y===true) go();});
     });
   }
@@ -3914,19 +3907,19 @@
     if(d.total) bits.push(svBytes(d.free)+' free of '+svBytes(d.total));
     if(bits.length) box.appendChild(svEl('p','sv-dim',bits.join(', ')));
     if(d.total&&(d.free<200*1048576||d.free<d.total*0.1))
-      box.appendChild(svEl('p','sv-err','The disk is nearly full. On '
-        +'Railway, make the volume bigger, or stop sharing presentations '
-        +'nobody needs.'));
+      box.appendChild(svEl('p','sv-err','The disk is nearly full. On Railway, make '
+        +'the volume bigger, or stop '
+        +'sharing old presentations.'));
     if((R.api||0)<SV_LIVE_API)
       box.appendChild(svEl('p','sv-err','This server is out of date, so '
         +((R.api||0)<1?'Follow along, private questions, quick saving and '
-          +'Present links do':'Present links (presenting to the followers '
-          +'from another computer) do')+' not work on '
+          +'Present links do':'Present links (presenting to the followers from '
+            +'another computer) do')+' not work on '
         +'it. On Railway, press Update in the service’s settings, or '
         +'Redeploy.'));
     else if(R.api>SV_LIVE_API)
-      box.appendChild(svEl('p','sv-note','This server is newer than this '
-        +'copy of Junoview. Reload the page to update Junoview.'));
+      box.appendChild(svEl('p','sv-note','This server is newer than Junoview. '
+        +'Reload the page to update.'));
   }
   function svOpenRoom(id,r){
     var w=svWhere(id); if(!w) return;
@@ -3942,8 +3935,7 @@
     function go(){
       svFetch(w.srv,'POST','/rooms/'+encodeURIComponent(r.room)
         +'/remove',w.key,{}).then(function(){
-        docToast('“'+r.name+'” is no longer shared. Copies in this '
-          +'browser and other people’s stay with them',null,null,7000);
+        docToast('“'+r.name+'” is no longer shared',null,null,7000);
         svRoomsLoad(id);
       }).catch(function(e){
         docToast('Could not stop sharing “'+r.name+'”: '+e.message,null,
@@ -3953,9 +3945,8 @@
     jvDeck.then(function(){
       if(typeof window.SemAskYes!=='function'){go();return;}
       window.SemAskYes({title:'Stop sharing “'+r.name+'”?',
-        what:'It is taken off the server: every link to it stops working, '
-          +'and its change log and chat are deleted. Copies people kept '
-          +'in their own browsers stay with them.',ok:'Stop sharing',
+        what:'Every link stops working and its change log and chat are deleted. '
+          +'Copies people kept stay with them.',ok:'Stop sharing',
         cancel:'Keep sharing',danger:true},function(y){if(y===true) go();});
     });
   }
@@ -4055,9 +4046,9 @@
       B.appendChild(np);
       if(!win) B.appendChild(svEl('p','sv-note',
         'Desktop app: Windows only for now.'));
-      if(win) B.appendChild(svEl('p','sv-note','If Windows says it '
-        +'protected your PC, choose More info, then Run anyway. A '
-        +'university or work PC may not let it run at all.'));
+      if(win) B.appendChild(svEl('p','sv-note','If Windows says it protected your '
+        +'PC, choose More info, then Run anyway. '
+        +'A work PC may block it.'));
       return;
     }
     if(!svRunning()){
@@ -4165,9 +4156,9 @@
     var g=svEl('div','sv-guide');
     g.appendChild(svEl('h4','sv-h','Get a permanent server'));
     if(SV_SOON) g.appendChild(svEl('p','sv-line',SV_SOON));
-    g.appendChild(svEl('p','sv-note','Your own server on Railway, about '
-      +'$5 a month, paid to Railway. Links work at any time, from '
-      +'anywhere, and the presentations stay on your server.'));
+    g.appendChild(svEl('p','sv-note','Your own server on Railway, about $5 a '
+      +'month. Links work anywhere, '
+      +'and the presentations stay on your server.'));
     var ol=svEl('ol','sv-steps');
     function step(){
       var li=svEl('li');
@@ -4217,16 +4208,15 @@
     more.appendChild(svEl('summary','','Updates, cost and other hosts'));
     [['Updates: ','when a new version is out, Railway shows Update in '
       +'the service’s settings.'],
-     ['Cost: ','the Hobby plan is $5 a month and includes $5 of use, '
-      +'which a small server like this one usually stays within. Delete '
-      +'the project to stop paying.'],
+     ['Cost: ','the Hobby plan is $5 a month, including $5 of use, which a '
+      +'small server usually stays within. Delete the project to stop paying.'],
      ['Your own address: ','on Railway, Settings → Networking → '
       +'Custom Domain; then change JUNOVIEW_PUBLIC_URL to it, and connect '
       +'the server here again with the new address.'],
-     ['Other hosts: ','Render, Fly.io, a university server (ask IT) or '
-      +'any host that runs a Docker image can run the same image, with '
-      +'HTTPS, a disk at /data and the two variables. A free plan that '
-      +'sleeps, or has no disk, loses the presentations.']].forEach(function(x){
+     ['Other hosts: ','any host that runs a Docker image works (Render, Fly.io, '
+      +'a university server), with HTTPS, a disk at /data and the two variables. '
+      +'A free plan that sleeps or has no disk loses the '
+        +'presentations.']].forEach(function(x){
       var p=svEl('p','sv-note');
       p.appendChild(svEl('b','',x[0]));
       p.appendChild(document.createTextNode(x[1]));
@@ -4262,8 +4252,9 @@
       sub.appendChild(svBtn('Rename',function(){svRename(id);},'sv-mini',
         'pen'));
       sub.appendChild(svBtn('Copy setup link',function(){
-        svCopy(svSetupLink(id),'the setup link. Anyone with it can share '
-          +'on this server, so send it only to people you trust');},
+        svCopy(svSetupLink(id),'the setup link. Anyone with it can share on this '
+          +'server: send it only '
+          +'to people you trust');},
         'sv-mini','link'));
       box.appendChild(sub);
       svServerNotes(box,id);
@@ -5840,8 +5831,7 @@
     cp.textContent='Copy to all notebooks';
     cp.disabled=!many;
     cp.title=many
-      ?'Every other open notebook gets the filters this one is using '
-        +'(their own per-section changes are cleared)'
+      ?'Copy these filters to every other open notebook'
       :'Open a second notebook to copy these filters across';
     cp.addEventListener('click',function(e){
       e.stopPropagation();
@@ -6007,8 +5997,7 @@
       var off=solo||(none&&id!=='filters-reset');
       if(b.disabled!==off) b.disabled=off;
       b.classList.toggle('notarget',off);
-      b.title=solo?'Group filtering is off: each notebook in this group is '
-        +'filtered on its own tab'
+      b.title=solo?'Group filtering is off: each notebook has its own filters'
         :off?'Pick at least one section in "Apply to" first'
         :b.dataset.tip0;
     });
@@ -6512,9 +6501,8 @@
     tx.textContent=(TYPE_LABEL[t]||t)+' ('+count+')';
     var st=document.createElement('button');st.type='button';
     st.className='ckf-state';
-    st.title='This type’s own filter: On → Fold → Off. '
-      +'Set, it no longer follows the '+MENU_LABEL[map]+' button; '
-      +'Reset below re-attaches it.';
+    st.title='This type’s own filter: On → Fold → Off. Reset makes it follow the '
+      +MENU_LABEL[map]+' button again.';
     st.addEventListener('click',function(e){
       e.preventDefault();e.stopPropagation();
       var vs=effVals(map,key,t);
@@ -6949,8 +6937,7 @@
       panel.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');
       btn.innerHTML=open?'&#9652;':'&#9662;';
       btn.title=open
-        ?'Hide the ribbon and give the notebook the room (Ctrl+F1). '
-          +'Click a tab, or this, to bring it back'
+        ?'Hide the ribbon (Ctrl+F1)'
         :'Show the ribbon again (Ctrl+F1)';
       if(!open) closeFilterMenus();
       lsPut(FOLD_KEY,open?'0':'1');
@@ -7368,9 +7355,7 @@
     /* CSS swaps document-only panel groups for Tree controls; disabling
        below protects a present-bar copy or keyboard focus mid-transition. */
     document.body.classList.toggle('tree-mode',isTree);
-    var why='Filters do not apply in the tree — it always shows every '
-      +'cell, so you can see the whole analysis. Switch back to Document '
-      +'to filter.';
+    var why='The tree shows every cell. Switch to Document to filter.';
     ['#tv-plots','#tv-markdown','#tv-code','#tv-output','#pt-filter-btn',
      '#ck-filter-btn','#ot-filter-btn','#sec-scope-btn','#sec-reset',
      '#trace-inherit'].forEach(function(sel){
@@ -7687,8 +7672,7 @@
       wBtn.textContent='Width: '+WNAMES[nx];
       relayoutTreeHost(host);
     });
-    wBtn.title='Cell width — cycle Small / Medium / Large '
-      +'(drag a cell’s corner to size it individually)';
+    wBtn.title='Cell width: Small, Medium or Large';
     /* only shown when some cells are eye-hidden — the one-click way back
        (each hidden chip's own eye restores it individually) */
     var unhideBtn=toolBtn('Unhide all',function(){
@@ -8158,9 +8142,8 @@
            on */
         ab.setAttribute('aria-pressed',pbAuto?'true':'false');
         ab.title=pbAuto
-          ?'Auto-hide is on: the bar slides away and comes back when you '
-            +'move to its edge. Click to keep it in place.'
-          :'The bar stays in place. Click to let it hide itself again.';
+          ?'Auto-hide is on. Click to keep the bar in place.'
+          :'The bar stays in place. Click to auto-hide it.';
       }
       if(!pbAuto) document.body.classList.remove('pb-peek');
       try{localStorage.setItem(AKEY,pbPinned?'1':'0');}catch(e){}
@@ -8526,9 +8509,8 @@
       cp.appendChild(nm);
       o.appendChild(pv);o.appendChild(cp);
       o.title=dp[0]==='theme'?'A logbook\u2019s page in the theme\u2019s own '
-        +'colours':dp[0]==='soft'?'A soft, off-white page with dark words, '
-        +'whatever the theme: less glare than white':'A white page with '
-        +'dark words, as it prints';
+        +'colours':dp[0]==='soft'?'An off-white page with dark '
+          +'words':'A white page, as it prints';
       o.addEventListener('click',function(){applyDocPage(dp[0]);close(true);});
       opts.push(o);grp.appendChild(o);
     });
@@ -9525,9 +9507,8 @@
      text:'File › New makes a presentation or a poster; File › Open finds '
        +'one you made. Put in figures from any open notebook.'},
     {sel:'#app-file,#help-btn',title:'Help & support',
-     text:'File › Help has the full docs, and File › Theme the '
-       +'colours. If Junoview helps you, File › Support funds a hosted '
-       +'version with accounts — thank you!'}
+     text:'File › Help has the docs, and File › Theme the colours. File › '
+       +'Support funds Junoview.'}
   ];
   /* ---- The editor's tour ----
      The slide editor's tour, in the order a talk is made: tabs, inserting
@@ -9568,8 +9549,7 @@
      text:'A quick tour of Home. Skip it any time.'},
     /* All: the one list of every file */
     {sel:'#welcome-side-all',title:'All',
-     text:'Every file you made or opened here, newest first. Press '
-       +'Presentations, Logbooks or another kind to see that kind alone.'},
+     text:'Every file you made or opened here, newest first.'},
     {sel:'#welcome-side-pres',title:'Presentations',
      /* Visitors reach this tour from the landing page, so each line names
         its thing. The buttons on that side are New and Open/Import. */
@@ -9581,8 +9561,7 @@
     {sel:'#welcome-servers:not([hidden])',title:'Live servers',
      text:'Share a presentation live through a live server.'},
     {sel:'.wj-side:not([hidden]) .wj-list',title:'Your files',
-     text:'What you made or opened lately, newest first. Press the pin '
-       +'on a row to keep that file at the top of the list.'},
+     text:'Your recent files. The pin keeps one at the top.'},
     {sel:'#welcome-help',title:'Help',
      text:'The full docs. Inside a notebook or the slide editor, '
        +'File › Help › Take a tour shows its tools.'}
@@ -10078,8 +10057,7 @@
     btn.setAttribute('aria-expanded','false');
     var t=document.createElement('span');t.className='btxt';
     t.textContent=name+'\u00a0\u25be';btn.appendChild(t);
-    btn.title=name+' \u2014 folded because the window is too narrow to '
-      +'show the whole row. Widen the window and it opens out again';
+    btn.title=name+', folded to fit the window';
     var menu=document.createElement('div');
     menu.className='ab-foldmenu';menu.hidden=true;
     menu.appendChild(row);
@@ -10785,8 +10763,7 @@
       var b=document.createElement('button');
       b.className='card-addnote';b.type='button';
       b.innerHTML=bic('pen')||'&#9998;';
-      b.title='Add a markdown note after this cell (saved into the '
-        +'.ipynb; optionally committed to git)';
+      b.title='Add a markdown note after this cell, saved in the .ipynb';
       b.addEventListener('click',function(ev){
         ev.preventDefault();ev.stopPropagation();
         var t=$('.cardtitle',card);
@@ -10931,13 +10908,11 @@
     var web=/^https?:/i.test(key);
     p.textContent=(web?'This notebook came from '+key
       :'This notebook was dropped in from a file')
-      +'. The scripts in its figures have not run, so those figures are '
-      +'shown without them. Run them if you trust where it came from.';
+      +'. Its figures’ scripts have not run. Run them only if you trust it.';
     var b=document.createElement('button');
     b.type='button';b.className='rf-btn nb-trust-run';
     b.innerHTML=bic('play')+' Run the scripts in this notebook\u2019s figures';
-    b.title='Puts each figure\u2019s own HTML in place and runs its scripts, '
-      +'here and now. This notebook is not asked about again';
+    b.title='Run the figures’ scripts. Not asked again for this notebook';
     b.addEventListener('click',function(){
       nbTrust(key);
       nbUnhold(shell);
@@ -11796,8 +11771,8 @@
       +'too long'};
     if(msg==='empty') return {line:0,say:'Nothing was drawn from this text'};
     if(/No diagram type detected|UnknownDiagramError/i.test(msg))
-      return {line:mmdLine(text,1),say:'This does not start with a kind of '
-        +'diagram. The first word says which: flowchart, sequenceDiagram, '
+      return {line:mmdLine(text,1),say:'Start with a diagram kind: flowchart, '
+        +'sequenceDiagram, '
         +'classDiagram, stateDiagram-v2, erDiagram, gantt, pie, mindmap, '
         +'timeline, gitGraph and more'};
     var n=0,m=/(?:parse error|lexical error|error) on line (\d+)/i.exec(msg)
@@ -12668,8 +12643,7 @@
       var html=bic('eye')+(peeking?'End peek':'Peek at hidden')+' ('+n+')';
       if(b.__jvHtml!==html||!b.firstChild){b.innerHTML=html;b.__jvHtml=html;}
       setAttrIf(b,'title',peeking?'End peek; your visibility changes stay saved'
-        :'Temporarily show the cells, sections and headings you hid, so '
-          +'you can choose what to restore. The filters still apply');
+        :'Show what you hid for a moment, to choose what to restore');
     }
     function status(el,hidden,what){
       setAttrIf(el,'aria-pressed',hidden?'true':'false');
@@ -13535,8 +13509,7 @@
         bq.type='button';bq.className='fz-btn fz-q';
         bq.setAttribute('aria-haspopup','menu');
         bq.innerHTML=bic('image')+' Quality';
-        bq.title='How sharp this figure is drawn -- as View > Images '
-          +'says, or always at full resolution';
+        bq.title='How sharp this figure is drawn';
         z.appendChild(bq);
       });
       if(!cst||!card.dataset||!card.dataset.anchor) return;
@@ -13545,9 +13518,7 @@
         var bc=document.createElement('button');
         bc.type='button';bc.className='fz-btn fz-copy';
         bc.innerHTML=bic('copy')+' Copy';
-        bc.title='Copy this figure — paste it on a slide (Ctrl+V) and '
-          +'it arrives as the figure; anywhere else it is where the '
-          +'notebook lives and the code that draws it';
+        bc.title='Copy this figure to paste on a slide (Ctrl+V)';
         z.appendChild(bc);
       });
     });
@@ -13852,8 +13823,8 @@
   function jvqSetLevel(v){
     try{localStorage.setItem(JVQ_KEY,v);}catch(e){}
     jvqRefresh();
-    if(v==='high') docToast('Images at full resolution -- a notebook with '
-      +'many large figures will be slower to scroll and use more memory',
+    if(v==='high') docToast('Images at full resolution: slower, with many large '
+      +'figures',
       null,null,5000);
   }
   function jvqSetFig(img,v){
@@ -13948,23 +13919,20 @@
   function jvqLevelMenu(btn){
     var v=jvqLevel();
     jvqMenu(btn,'how sharp figures are drawn',[
-      {label:'Low',sub:'Up to 820 px wide, the page’s own width: '
-        +'quickest, soft on a sharp screen',on:v==='low',
+      {label:'Low',sub:'Up to 820 px wide: quickest, soft on a sharp '
+        +'screen',on:v==='low',
         go:function(){jvqSetLevel('low');}},
-      {label:'Medium (default)',sub:'Up to 1800 px wide: as sharp as the '
-        +'page needs, and quicker',on:v==='medium',
+      {label:'Medium (default)',sub:'Up to 1800 px wide: sharp enough, and '
+        +'quick',on:v==='medium',
         go:function(){jvqSetLevel('medium');}},
-      {label:'High',sub:'Every figure at its full saved size: slower to '
-        +'scroll and heavier on memory with many large figures',warn:true,
+      {label:'High',sub:'Full saved size: slower, and uses more memory',warn:true,
         on:v==='high',go:function(){jvqSetLevel('high');}},
-      {label:'Off',sub:'No figure is drawn until you click Load picture on '
-        +'it, or Load all',on:v==='off',go:function(){jvqSetLevel('off');}}
+      {label:'Off',sub:'Figures load only when you click them',on:v==='off',go:function(){jvqSetLevel('off');}}
     ].concat(v==='off'&&APP.shells[APP.active]?[
       {label:'Load every picture in this notebook',sub:'For this visit; '
         +'View > Images stays Off',on:false,
         go:function(){jvqLoadAll(APP.shells[APP.active]);}}]:[]),
-      'A figure narrower than the limit is always shown as saved. Each '
-      +'figure’s Quality, on its bar, can differ from this.');
+      'Each figure’s Quality button can override this.');
   }
   function jvqFigMenu(btn){
     var img=jvqImgOf(btn.closest('.figzoom').parentNode);
@@ -14452,8 +14420,7 @@
       panel.appendChild(acts);
       if(APP.mode==='app'&&path&&!isUrlPath){
         acts.appendChild(act(bic('history')+' Version history',
-          'Every saved snapshot and git commit of this notebook — '
-          +'open any of them',
+          'Saved snapshots and git commits of this notebook',
           function(b){showVersMenu(b,stem);}));
       }
       if(ver){
@@ -14555,8 +14522,7 @@
         /* the rest of the repository it came from, opened in a tab of its
            own without opening each file by its link */
         acts.appendChild(act(bic('repo')+' Open repository',
-          'Every file in '+gh.owner+'/'+gh.repo+', in a tab of its own, '
-          +'this one shown — nothing loads until you open one',function(){
+          'Every file in '+gh.owner+'/'+gh.repo+' in a tab',function(){
             closePanel();openRepo(ghRepoKey(gh),{reveal:path});
           }));
         return;
@@ -14609,8 +14575,7 @@
         }
         /* and every other file in it, in its tab */
         acts.appendChild(act(bic('repo')+' Open repository',
-          'Every file in this repository, in a tab of its own, this one '
-          +'shown',
+          'Every file in this repository, in a tab',
           function(){closePanel();rpOpenLocal(path,path);}));
       }).catch(function(){
         var v=$('.rf-v',gr);
@@ -14846,8 +14811,7 @@
     }
     if(!plan.sections.length){
       jvTell(scope==='marks'
-        ?'None of the cells you pinned or labelled is markdown or a figure '
-          +'\u2014 label some first.'
+        ?'None of your pinned or labelled cells is markdown or a figure.'
         :'No markdown or figure cells to make slides from here.');
       return;
     }
@@ -15938,8 +15902,8 @@
         return !!(STY.cell||{})[a];}).length:0;
     if(narrow){
       var w=document.createElement('div');w.className='sp-warn';
-      w.textContent=narrow+' item'+(narrow===1?'':'s')+' inside this '
-        +'still carry their own style, so they ignore what you set here.';
+      w.textContent=narrow+' item'+(narrow===1?'':'s')+' inside have their own '
+        +'style and ignore this.';
       p.appendChild(w);
       var ob=document.createElement('button');ob.className='toggle';
       ob.type='button';ob.style.width='100%';
@@ -16337,8 +16301,7 @@
     var bTree=document.createElement('button');
     bTree.className='dbtn tvw';bTree.type='button';
     bTree.innerHTML=bic('tree')+' Tree';
-    bTree.title='The lineage as an expandable dependency tree — columns '
-      +'by step, click a node to open the cell';
+    bTree.title='The lineage as a tree; click a node to open its cell';
     function syncVsw(){
       var on=shell.classList.contains('tree');
       bList.classList.toggle('on',!on);
@@ -16569,10 +16532,9 @@
       /* a repository opened at one of its folders lists that folder
          only, and the trace cannot see past it */
       if(res&&res.repo&&base){
-        res.notes=['Only the folder '+base+' of '+where.label+' is open, '
-          +'so the trace follows imports only into the files in it. Open '
-          +'the whole repository, from its address without the folder, '
-          +'to follow the rest.'].concat(res.notes||[]);
+        res.notes=['Only the folder '+base+' of '+where.label+' is open, so the '
+          +'trace follows imports only '
+          +'there. Open the whole repository to follow the rest.'].concat(res.notes||[]);
       }
       return res;
     });
@@ -16841,29 +16803,25 @@
       +(runs.length?'runs '+rtAnd(runs)+' with %run':'');
     var add=' to add the code from those files to '+place+'.';
     if(res.unread==='asleep')
-      return 'This notebook '+does+', which may be files of its '
-        +'repository, and its tab is unloaded to save memory, so '+place
-        +' cannot read them. Show the notebook’s tab'+add;
+      return 'This notebook '+does+', which may be files of its repository. Show '
+        +'the notebook’s tab'+add;
     if(res.unread)
-      return 'This notebook '+does+', which may be files of its '
-        +'repository, and it is not open, so '+place+' cannot read them. '
-        +'Open the notebook'+add;
+      return 'This notebook '+does+', which may be files of its repository. Open '
+        +'the notebook'+add;
     if(res.saved)
-      return 'This notebook '+does+', which may be files of its own '
-        +'repository. A saved page shows the notebook’s cells only: open '
-        +'the notebook from its repository in Junoview'+add;
+      return 'This notebook '+does+', which may be files of its repository. Open '
+        +'the notebook from its '
+        +'repository in Junoview'+add;
     if(w.kind==='gh'&&w.open)
       return 'This notebook '+does+', which may be files of '+w.label
-        +'. Its repository tab holds the list of files kept in this '
-        +'browser, which leaves out the Python files: list '+w.label
-        +' again'+add;
+        +'. Its list leaves out the Python files: list '+w.label+' again'+add;
     if(w.kind==='gh')
       return 'This notebook '+does+', which may be files of its repository, '
         +w.label+'. Open the repository'+add;
     if(w.kind==='local')
-      return 'This notebook '+does+', which may be files in its folder. '
-        +'The trace follows code only into the files of a git repository, '
-        +'and this notebook is not in one.';
+      return 'This notebook '+does+', which may be files in its folder. The trace '
+        +'follows code only into '
+        +'a git repository.';
     return 'This notebook '+does+', which may be files of its own '
       +'repository. Open the notebook from its GitHub repository '
       +'(File > Repository)'+add;
@@ -17167,8 +17125,7 @@
     }).catch(function(e){
       setDlgBusy(false);
       jvTell('Could not read '+path+'\n'+((e&&e.message)||e)
-        +(url?'\nIf that host blocks cross-site requests, download the '
-          +'PDF, then drop the PDF on this page.':''));
+        +(url?'\nIf that host blocks it, download the PDF and drop it here.':''));
     });
   }
   /* hand text to the deck importer (deck.js) — the same importer behind
@@ -17197,8 +17154,7 @@
     }).catch(function(e){
       setDlgBusy(false);
       jvTell('Could not fetch '+url+'\n'+((e&&e.message)||e)
-        +'\nIf that host blocks cross-site requests, download the '
-        +'file and drop it here instead.');
+        +'\nIf that host blocks it, download the file and drop it here.');
     });
   }
   /* a .pptx by URL (the web build, or a link pasted into the app's Open
@@ -17644,10 +17600,9 @@
     st.appendChild(fpEl('div','content'));
     var card=fpEl('div','nap-card');
     card.appendChild(fpEl('div','nap-t',sh.title||stem));
-    card.appendChild(fpEl('div','nap-s','Unloaded to save memory while '
-      +'you were on another tab. Opening it again, as you left it…'));
-    var b=fpBtn('','reload','Open it again','Read it again from where it '
-      +'came from',function(){napWake(stem,stem!==APP.active);});
+    card.appendChild(fpEl('div','nap-s','Unloaded to save memory. Opening it again…'));
+    var b=fpBtn('','reload','Open it again','Read it again from its '
+      +'source',function(){napWake(stem,stem!==APP.active);});
     b.classList.add('nap-go');
     card.appendChild(b);
     st.appendChild(card);el.appendChild(st);
@@ -17945,9 +17900,7 @@
   function napSettings(){
     var p=napPrefs();
     jvAsk({title:'Tabs you are not looking at',ok:'Save',
-      what:'A tab you are not looking at can be unloaded, to spare the '
-        +'browser: it keeps its place, its group and its filters, and a '
-        +'click opens it again.',
+      what:'Unloaded tabs keep their place and filters. A click opens them again.',
       rows:[
         {k:'mode',label:'Unload',type:'select',value:p.mode,options:[
           ['off','Off'],['large','Large notebooks only'],
@@ -18417,18 +18370,15 @@
      figures are kept from the new tab and what told the notebooks apart. */
   function copySays(what,st,of,same,pick,why){
     if(same==null) return what+' is open in the new tab '+st+'. The tab '
-      +of+' is unloaded and could not be opened again just now, so '
-      +'Junoview could not tell whether the tabs '+of+' and '+st+' hold '
-      +'the same notebook: Home › Update compares the slides with the tab '
+      +of+' is unloaded, so Home › Update compares the slides with the tab '
       +of+' only';
     return what+' is open in the new tab '+st+'. '+(same
-      ?'The tabs '+of+' and '+st+' hold the same notebook, so Home › '
-        +'Update in the slide editor compares the slides with the tab '
+      ?'Both hold the same notebook, so Home › Update compares the slides '
+        +'with the tab '
         +((pick&&pick.stem)||of)+nbWhySays(pick)
-      :'The notebook in the tab '+st+' is not the notebook in the tab '
+      :'It is not the notebook in the tab '
         +of+' ('+(why||'another title or other cells')+'), so Home › '
-        +'Update never compares figures made from the tab '+of+' with the '
-        +'tab '+st);
+        +'Update never compares the two');
   }
   /* why that tab (nbNewestOf's `why`), in words -- deck/45 updWhy says
      the same after Update */
@@ -18521,8 +18471,7 @@
     Object.keys(now).forEach(function(k){if(was[k]!==now[k]) n++;});
     if(!n) return what+': no figure changed';
     return what+': '+n+' figure'+(n===1?'':'s')+' changed'
-      +' — Home › Update in the slide editor shows each changed figure '
-      +'beside the copy on the slides';
+      +'. Home › Update in the slide editor shows each one';
   }
   function localBody(f){return BIN_RE.test(f.name)?fileB64(f):f.text();}
   /* `held`: 'drop' for a file dropped in (its figures' scripts wait for a
@@ -19180,8 +19129,7 @@
         return '';
       }
       jvTell('Could not fetch '+url+'\n'+((e&&e.message)||e)
-        +'\nIf that host blocks cross-site requests, download the '
-        +'file and drop it here instead.');
+        +'\nIf that host blocks it, download the file and drop it here.');
       return '';
     });
   }
@@ -19471,8 +19419,7 @@
         if((r.status===403||r.status===429)
            &&r.headers.get('x-ratelimit-remaining')==='0'){
           var at=parseInt(r.headers.get('x-ratelimit-reset')||'0',10);
-          e=new Error('GitHub lets a browser that is not signed in ask 60 '
-            +'times an hour, and this hour\u2019s are used up'
+          e=new Error('GitHub’s limit of 60 requests an hour is used up'
             +(at?' \u2014 Refresh works again at '+new Date(at*1000)
               .toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')
             +'.');
@@ -19715,9 +19662,8 @@
     var pin=fpEl('span','rpv-pin');
     title.appendChild(pin);
     title.appendChild(fpEl('span','rpv-spring'));
-    var refresh=fpBtn('','reload','Refresh','List the repository again: '
-      +'new files show marked new, and files changed since the last '
-      +'listing marked changed',function(){rpRefresh(rt);});
+    var refresh=fpBtn('','reload','Refresh','List the repository again, marking '
+      +'new and changed files',function(){rpRefresh(rt);});
     refresh.classList.add('rpv-refresh');
     title.appendChild(refresh);
     /* a repository with no tab of its own is closed from here */
@@ -19747,9 +19693,8 @@
         return k.indexOf('nb:')===0;}),'notebook');
     });
     var grpSoloW=fpEl('label','rpv-grp-solo');
-    grpSoloW.title='Ticked, each notebook in this group has its own '
-      +'filters; unticked, the Filters set on one notebook are set on '
-      +'every notebook in the group';
+    grpSoloW.title='Ticked, each notebook has its own filters; unticked, they '
+      +'share them';
     var grpSolo=fpEl('input');grpSolo.type='checkbox';
     grpSoloW.appendChild(grpSolo);
     /* the wording the group's page uses (page.html) */
@@ -19776,10 +19721,9 @@
     views.setAttribute('aria-label','Show the repository as');
     var vb={};
     [['files','open','Folders','Folders and the files in each'],
-     ['nbs','nb','Notebooks','Every notebook in the repository, with its '
-       +'folder'],
-     ['tree','tree','Tree','The folders as an outline, each notebook a '
-       +'node: click a notebook to load it and show its cells']]
+     ['nbs','nb','Notebooks','Every notebook, with its folder'],
+     ['tree','tree','Tree','The folders as an outline; click a notebook to show '
+       +'its cells']]
       .forEach(function(v){
       var b=fpBtn('','','','',function(){rpView(rt,v[0]);});
       b.className='dbtn rp-btn rpv-vw';
@@ -20057,8 +20001,8 @@
     if(rt.q){rpFound(rt,body);return;}
     if(!rt.ftree) rt.ftree=repoTree(rt.listing.files,rt.all,rt.marks);
     if(!rt.ftree.n&&!rt.all){
-      body.appendChild(fpEl('div','rpv-empty','Nothing in this repository '
-        +'is a file Junoview opens. All files shows the rest.'));
+      body.appendChild(fpEl('div','rpv-empty','Nothing here opens in Junoview. All '
+        +'files shows the rest.'));
       return;
     }
     var exp={};
@@ -20198,8 +20142,7 @@
         Math.round(f.sz/104857.6)/10)+' MB'));
     if(withDir) b.appendChild(fpEl('span','rp-in',cut>0?f.p.slice(0,cut):''));
     b.title=f.ok?(f.p+(mk==='new'?'\nNew since the last listing'
-        :mk==='changed'?'\nChanged since the last listing — a click '
-          +'opens it as it is now':'')
+        :mk==='changed'?'\nChanged since the last listing':'')
         +'\nCtrl+click: open in a new tab and stay here'
         +'\nShift+click: select a range of files to open at once')
       :f.p+'\nJunoview cannot open this kind of file'
@@ -20376,8 +20319,8 @@
     if(!files.length){
       var hint=fpEl('div','rp-favhint');
       hint.innerHTML=bic('star');
-      hint.appendChild(document.createTextNode(' Favourites: click the star '
-        +'at the end of a file’s row to keep it here, at the top'));
+      hint.appendChild(document.createTextNode(' Favourites: star a file to keep '
+        +'it here'));
       body.appendChild(hint);
       return;
     }
@@ -20426,10 +20369,8 @@
     rt.selN.textContent=n+' ticked';
     var t=rt.selOpen.lastChild;
     if(t) t.textContent=' Open '+(n===1?'1 file':'all '+n);
-    rt.selOpen.title=n===1?'Open the file as a tab in this group. A large '
-      +'notebook is added unloaded'
-      :'Open the '+n+' files as tabs in this group. Large notebooks are '
-      +'added unloaded';
+    rt.selOpen.title=n===1?'Open the file as a tab in this group'
+      :'Open the '+n+' files as tabs in this group';
   }
   function rpOpenMany(rt){
     if(!rt.listing) return;
@@ -20697,8 +20638,8 @@
       if(b.dataset.r0===undefined) b.dataset.r0=b.title||'';
       var none=!!rt&&rt.view==='nbs';
       b.disabled=none;
-      b.title=!rt?b.dataset.r0:none?'The notebook list has no folders to '
-        +'open or close — Folders and Tree do':tv?x[2]:x[1];
+      b.title=!rt?b.dataset.r0:none?'Only Folders and Tree have folders to '
+        +'open':tv?x[2]:x[1];
     });
   }
 
@@ -20924,8 +20865,7 @@
     if(mk) sub.appendChild(fpEl('span','rtv-badge '+mk,mk));
     b.title=p+(busy?'\nLoading'
       :err?'\nIt could not be loaded — a click tries again'
-      :!stem?'\nNot loaded — a click loads it, behind this tree, '
-        +'and its cells grow beneath it'
+      :!stem?'\nNot loaded: click to load its cells'
       :shown?'\nCollapse its cells':'\nShow its cells');
     node.lastChild.hidden=!stem;
     map.hidden=!shown;
@@ -21484,8 +21424,7 @@
         nm.textContent=n.name;b.appendChild(nm);
         var sz=document.createElement('span');sz.className='sz';
         sz.textContent=n.size||'';b.appendChild(sz);
-        b.title='Open this notebook \u2014 Ctrl+click to open it and '
-          +'keep this list up for the next one';
+        b.title='Open this notebook; Ctrl+click keeps this list open';
         b.addEventListener('click',function(e){
           openPath(n.path,e.ctrlKey||e.metaKey||e.shiftKey);});
         dlgList.appendChild(b);
@@ -21497,8 +21436,7 @@
       (j.sources||[]).forEach(function(n){
         var b=document.createElement('button');b.className='odlg-i src';
         b.innerHTML='<span class="ic">'+bic('doc')+'</span>';
-        b.title='Open this '+(n.kind||'file')+' \u2014 Ctrl+click to open '
-          +'it and keep this list up for the next one';
+        b.title='Open this '+(n.kind||'file')+'; Ctrl+click keeps this list open';
         var nm=document.createElement('span');nm.className='nm';
         nm.textContent=n.name;b.appendChild(nm);
         var sz=document.createElement('span');sz.className='sz';
@@ -21514,8 +21452,7 @@
         b.title=n.kind==='.pdf'
           ?'Choose pages of this PDF to bring in (the PDF is not changed)'
           :(n.kind==='.pptx')
-          ?'Import this .pptx presentation as a new presentation (a copy '
-            +'— the .pptx is not changed)'
+          ?'Import this .pptx as a new presentation'
           :'Open this saved Junoview presentation';
         var nm=document.createElement('span');nm.className='nm';
         nm.textContent=n.name;b.appendChild(nm);
@@ -21612,12 +21549,11 @@
     return {pres:{many:'Presentations',low:'presentations',one:'presentation',
         intro:'Make slides and posters, and present them.'},
       log:{many:'Logbooks',low:'logbooks',one:'logbook',
-        intro:'Write a document with text, figures and tables. Pages grow as you write.'},
+        intro:'Write a document with text, figures and tables.'},
       star:{many:'Starboards',low:'starboards',one:'starboard',
-        intro:'Arrange ideas on an endless board. Pan to explore; zoom out to see the whole picture.'},
+        intro:'Arrange ideas on an endless board.'},
       notes:{many:'Notes',low:'notes pages',one:'notes page',
-        intro:'Keep notes, checklists and tasks, as cards, a board, a month or a '
-          +'timeline. Paste notes into presentations and logbooks, or link notes in.'}}[s];
+        intro:'Keep notes, checklists and tasks as cards, a board or a calendar.'}}[s];
   }
   function homeKindOf(p){
     return p.kind==='logbook'?'log':p.kind==='starboard'?'star'
@@ -23487,8 +23423,8 @@
            straight to the picker */
         if(refused){
           impSkipKept=true;
-          docToast('Not allowed to read your default folder — press '
-            +'Open/Import again to choose another',null,null,7000);
+          docToast('No access to your default folder. Press Open/Import to choose '
+            +'another',null,null,7000);
           return Promise.reject({name:'AbortError'});
         }
         return window.showDirectoryPicker({id:'junoview-decks',mode:'read'});
@@ -23877,9 +23813,8 @@
         instDlg.setAttribute('aria-labelledby','install-dlg-t');
         instDlg.innerHTML='<h2 id="install-dlg-t">Install Junoview</h2>'
           +'<ol class="install-steps"></ol>'
-          +'<p class="install-note">Once installed, Junoview opens in its '
-          +'own window from the Start menu, Dock or home screen, and works '
-          +'with no internet. Already installed? Open it from there.</p>'
+          +'<p class="install-note">Installed, Junoview opens in its own window '
+            +'and works offline.</p>'
           +'<div class="install-foot"><button type="button" class="dbtn">'
           +'Close</button></div>';
         instDlg.querySelector('button').addEventListener('click',function(){

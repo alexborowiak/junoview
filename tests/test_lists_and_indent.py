@@ -299,9 +299,7 @@ def test_indent_and_outdent_act_on_paragraphs_or_the_whole_selected_box(out):
     html = assets.deck_html()
     for bid in ("fmt-indent", "fmt-outdent"):
         b = html.split(f'id="{bid}"')[1].split("</button>")[0]
-        assert "with the box selected, every paragraph" in \
-            re.sub(r"\s+", " ", b)
-        assert "Never the box itself" in re.sub(r"\s+", " ", b)
+        assert "list level (" in re.sub(r"\s+", " ", b)
     fn = out.split("  function listIndent(out){")[1].split("\n  }\n")[0]
     assert "var how=paraCmdL(function(p){paraLevel(p,out?-1:1);}" in fn
     assert "'Already at the first level'" in fn

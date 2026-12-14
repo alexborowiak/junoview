@@ -252,8 +252,8 @@ done(out);
 """)
     # the words name the versions and the file (no "them", no "it") and
     # say what the file carries of the versions
-    assert "each save writes the versions into the file as well" in got[0]
-    assert "anyone you send the file to can see the versions" in got[0]
+    assert "each save writes the versions into the file" in got[0]
+    assert "Anyone you send the file to can see the versions" in got[0]
     assert "kept in this browser only. Saved to a file" in got[1]
     assert "the project file does not carry the versions" in got[2]
     for t in got:

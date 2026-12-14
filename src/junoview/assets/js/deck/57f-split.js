@@ -241,9 +241,8 @@
           +p.c.slides)+': it stays one presentation.';
       return;
     }
-    says.textContent='Makes '+n+' presentations in this file, each with '
-      +'its own heading and bottom tab. The first keeps its name. '
-      +'Ctrl+Z puts it back.';
+    says.textContent='Makes '+n+' presentations in this file. The first keeps its '
+      +'name.';
     p.pieces.forEach(function(pc,k){
       var li=document.createElement('li');
       var b=document.createElement('b');b.textContent=p.names[k];

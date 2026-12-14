@@ -306,8 +306,8 @@
     if(bms.length) opts.push(['b','A bookmark of this logbook']);
     if(inA) opts.push(['none','Nowhere: remove the link']);
     askText({title:'Link these words',
-      what:'“'+words.slice(0,60)+(words.length>60?'…':'')+'” — Ctrl and a click '
-        +'follows the link while you type, and a click in a PDF or an HTML page.',
+      what:'“'+words.slice(0,60)+(words.length>60?'…':'')+'”. Ctrl+click follows '
+        +'the link.',
       rows:[{k:'where',label:'Goes to',type:'select',options:opts,value:was.where},
         {k:'url',label:'Address or page',value:was.url,placeholder:'https://… or 7',
           when:function(v){return v.where==='url';}},

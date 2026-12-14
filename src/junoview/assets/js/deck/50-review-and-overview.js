@@ -449,9 +449,7 @@
       +'<button class="dbtn" id="rv-copy">'+bic('copy')+' Copy</button>'
       +'<button class="dbtn" id="rv-dl">'+bic('markdown')
       +' Save as .md</button>'
-      +'<button class="dbtn" id="rv-json" title="The same findings as '
-      +'JSON, for something that is not a person to read \u2014 a '
-      +'pre-submission check, say">'+bic('code')
+      +'<button class="dbtn" id="rv-json" title="The same findings as JSON, for a script">'+bic('code')
       +' Save as .json</button>'
       +'<button class="dbtn" id="rv-close">'+bic('exit')
       +' Close</button></div>'
@@ -465,15 +463,13 @@
     var rvt=ov.querySelector('.rv-t');
     var rvLb=typeof isLogbook==='function'&&isLogbook();
     if(rvt) rvt.parentNode.insertBefore(qBtn(rvLb?LB_REVIEW_WHY
-      :'A figure nothing names '
-      +'leaves the audience guessing what it shows.\nA caption tied to no '
-      +'figure will not follow it or renumber.\nAbove about '+DENSE_WORDS
-      +' words a slide gets read, not listened to.\nTwo spellings of one thing '
-      +'read as two different things.\nA picture without alt text is '
-      +'read aloud as its box\u2019s name: select it and use Object \u203a '
-      +'Alt text, or leave that empty to mark it decorative.\nA link to a '
-      +'deleted slide goes nowhere while you present.\nA repeated slide '
-      +'reads as a stutter; if it is on purpose, a build may be better.',
+      :'A figure nothing names leaves the audience guessing.'
+      +'\nA caption tied to no figure will not renumber.'
+      +'\nAbove about '+DENSE_WORDS+' words a slide gets read, not heard.'
+      +'\nTwo spellings of one thing read as two things.'
+      +'\nA picture needs alt text: Object › Alt text. Empty marks it '
+      +'decorative.\nA link to a deleted slide goes nowhere.'
+      +'\nA repeated slide reads as a stutter.',
       'Export for review'),rvt.nextSibling);
     document.body.appendChild(ov);
     ov.querySelector('#rv-text').value=text;
@@ -656,9 +652,8 @@
          +'slide'],
        /* a button to make a section or selection of slides a new
           presentation within this folder */
-       ['file','export','New presentation','Move the picked slides to a '
-         +'new presentation, a file of its own in the project, after this '
-         +'one'],
+       ['file','export','New presentation','Move the picked slides to a new '
+         +'presentation'],
        /* the picked slides are the "some slides" of the animation rule */
        ['anim','stagger','Animate','Give the picked slides an '
          +'animation rule'],
@@ -666,13 +661,11 @@
           right-click a tile for the rest */
        ['pic','image','Pictures','Save the picked slides as PNG or SVG '
          +'pictures'],
-       ['hide','hideslide','Hide','Hide the picked slides: the show goes '
-         +'straight past them. Again to show them. Right-click a slide for '
-         +'its custom shows, transition, cut and copy'],
-       ['opt','flag','Optional','Mark the picked slides optional, so '
-         +'Running late skips them. Again to make them ordinary'],
-       ['del','exit','Delete','Delete the picked slides (Delete). Ctrl+Z '
-         +'brings them back']].forEach(function(b){
+       ['hide','hideslide','Hide','Hide the picked slides in the show. Again to '
+         +'show them'],
+       ['opt','flag','Optional','Mark the picked slides optional for Running late. '
+         +'Again to undo'],
+       ['del','exit','Delete','Delete the picked slides (Delete)']].forEach(function(b){
         var x=document.createElement('button');
         x.type='button';x.className='dbtn'+(b[0]==='del'?' dbtn-warn':'');
         x.innerHTML=bic(b[1])+' '+b[2];x.title=b[3];
@@ -1555,11 +1548,8 @@
     if(b){
       b.setAttribute('aria-pressed',talkNoBuilds?'true':'false');
       b.title=talkNoBuilds
-        ? 'Animations are off: every slide arrives complete and slides '
-          +'change with a plain cut. Press again to play them (A)'
-        : 'Skip the animations: builds and slide transitions both, so '
-          +'one click is one slide and nothing moves. Flip books still '
-          +'step (A)';
+        ? 'Animations are off. Press again to play them (A)'
+        : 'Skip builds and transitions: one click, one slide (A)';
       var lab=b.querySelector('.tk-state');
       if(lab) lab.textContent=talkNoBuilds?'Skipped':'Playing';
     }
@@ -3371,13 +3361,12 @@
     menuHead(m,'position');
     [['pop','Pop-up',
       (APP.filesAt&&APP.filesAt()==='top')
-        ?'It opens from Open now, and closes when you leave it'
-        :'It opens from the chevron beside Home and when you reach the '
-          +'left edge, and closes when you leave it'],
+        ?'Opens from Open now'
+        :'Opens from the chevron beside Home or the left edge'],
      ['left','Left rail',
-      'It stays open and the slide makes room for it'],
+      'Stays open beside the slide'],
      ['top','Top strip',
-      'It stays open above the slide']].forEach(function(o){
+      'Stays open above the slide']].forEach(function(o){
       var b=document.createElement('button');
       b.className='dbtn vw-opt';b.type='button';
       b.innerHTML=bic(o[0]==='top'?'docktop':(o[0]==='left'?'dockright'
@@ -5003,8 +4992,7 @@
         :(bic('swap')+' Match style of'),
       dgMatchArm
         ?'Click the row you want the ticked boxes to look like'
-        :'Tick the boxes to change, press this, then click the one they '
-         +'should match',
+        :'Tick boxes, press this, then click the one to match',
       function(){dgMatchArm=!dgMatchArm;dgBodyKeep(ov);},
       dgMatchArm?'primary':'');
     var what=document.createElement('select');
@@ -5034,8 +5022,7 @@
       var szi=document.createElement('input');
       szi.type='number';szi.className='dgt-n dgt-szin';
       szi.step='1';szi.min='4';szi.max='200';szi.placeholder='pt';
-      szi.title='Points. Enter, or Set, gives it to the ticked boxes '
-        +'— or to every box when none is ticked';
+      szi.title='Size in points for the ticked boxes, or all if none';
       var setSize=function(){
         var pt=parseFloat(szi.value);
         if(!isFinite(pt)||pt<=0){toast('Type a size in points first');
@@ -5059,8 +5046,7 @@
       szb.textContent=marked.length?('Set '+marked.length+' ticked')
         :shown.length===1?'Set 1 box'
         :((shown.length<rows.length?'Set these ':'Set all ')+shown.length);
-      szb.title='Give this size to the ticked boxes, or to every box shown '
-        +'when none is ticked';
+      szb.title='Set this size on the ticked boxes, or all if none';
       szb.addEventListener('click',function(e){
         e.stopPropagation();setSize();});
       szw.appendChild(szb);
@@ -5073,9 +5059,7 @@
       var only=document.createElement('button');
       only.className='dbtn dg-b primary';
       only.textContent=np+' slide'+(np===1?'':'s')+' picked — show all';
-      only.title='The slides you have picked in the column on the '
-        +'right are filtering this table. Click to see every slide '
-        +'again.';
+      only.title='Show every slide again';
       only.addEventListener('click',function(e){
         e.stopPropagation();dgSheetPick={};dgBodyKeep(ov);});
       bar.appendChild(only);
@@ -5530,10 +5514,9 @@
       head.textContent=g.ws.length+' box'+(g.ws.length===1?'':'es')+' here';
       head.title=dgPlacePick===g.key
         ?'At x '+Math.round(g.a.x||0)+', y '+Math.round(g.a.y||0)
-          +'. The others get moved here. Click again to unpick it.'
+          +'. Click again to unpick it.'
         :'Pick this position at x '+Math.round(g.a.x||0)+', y '
-          +Math.round(g.a.y||0)+'. Its boxes light up below, and the rest '
-          +'can be moved onto it.';
+          +Math.round(g.a.y||0)+'.';
       head.addEventListener('click',function(e){
         e.stopPropagation();
         dgPlacePick=(dgPlacePick===g.key)?'':g.key;
@@ -6469,10 +6452,9 @@
       put.classList.toggle('primary',!!others.length);
       put.disabled=!others.length;
       put.title=others.length
-        ?('Move them onto the place you picked. Ctrl+Z undoes the lot.'
+        ?('Move them onto the place you picked'
           +(m.how==='all'
-            ?' Tick rows in the table, or pick slides on the right, to '
-              +'do fewer.':''))
+            ?'. Tick rows to move fewer':''))
         :(ws.length&&!tgt?'Click a group above first':'');
     }
     put.addEventListener('click',function(){
@@ -6531,12 +6513,11 @@
     }catch(err){}
     /* what a variation is, behind this screen's "?" */
     var dgt=ov.querySelector('.dh-t');
-    if(dgt) dgt.parentNode.insertBefore(qBtn('A variation is a style based '
-      +'on another, such as Title. It follows its parent for everything '
-      +'you did not change, so changing Title changes it too.\n\nWhat you '
-      +'set by hand on a box stays when its style changes. The box is listed '
-      +'as differing, with Reset to put the style back.\n\nCheck '
-      +'consistency finds boxes that have drifted from their style.',
+    if(dgt) dgt.parentNode.insertBefore(qBtn('A variation follows its parent '
+      +'style, such as Title, in all '
+      +'you did not change.\n\nWhat you set by hand on a box stays. Reset '
+      +'puts the style back.\n\nCheck consistency finds boxes that differ '
+      +'from their style.',
       'Style system'),dgt.nextSibling);
     document.body.appendChild(ov);
     ov.querySelector('#dg-close').addEventListener('click',dgClose);

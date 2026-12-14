@@ -133,6 +133,5 @@ def test_the_frame_and_the_page_pass_the_files_along():
 
 def test_offline_says_which_language_needs_the_internet():
     part = assets.load("js/deck/53c-code-run.js")
-    gap = "'\n" + " " * 16 + "+'"
-    assert "Python works offline " + gap + "once it has run here online." in part
-    assert "R is downloaded each " + gap + "session, so it needs one" in part
+    assert "Python works offline once it has run here online." in part
+    assert "R is downloaded each session, so it needs one." in part

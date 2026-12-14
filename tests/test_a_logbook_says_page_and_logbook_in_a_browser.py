@@ -135,5 +135,4 @@ def test_numbered_headings_are_listed_with_their_numbers(page):
                                 "1.1" + gap + "Sampling",
                                 "2" + gap + "Results"]
     said = pg.evaluate("document.getElementById('deck-toast').textContent")
-    assert said == ("Headings are numbered 1, 1.1, 1.1.1. A cross-reference "
-                    "to a heading shows its number")
+    assert said == "Headings numbered 1, 1.1, 1.1.1"

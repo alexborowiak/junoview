@@ -50,5 +50,4 @@ def test_the_review_asks_about_charts_and_names_the_door():
     js = assets.load("js/deck/50-review-and-overview.js")
     assert "if(a.k!=='image'&&a.k!=='flip'&&a.k!=='chart') return;" in js
     # the button is named once, in the review's "?"
-    assert "select it and use Object \\u203a '\n      +'Alt text" in js \
-        or "select it and use Object \\u203a Alt text" in js
+    assert "Object › Alt text" in js

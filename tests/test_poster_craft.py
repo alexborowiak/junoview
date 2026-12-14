@@ -572,7 +572,7 @@ def test_cancel_is_last_so_arming_a_tool_shifts_nothing(out):
     assert out.index('>Draw</span>') < out.index('id="et-status"') \
         < out.index('id="et-cancel"') < out.index('>Drawing</span>')
     assert "var stc=$('#et-status');" in out
-    assert "stc.hidden=(t==='select');" in out
+    assert "stc.hidden=(t==='select'||t==='draw');" in out
 
 
 def test_the_maths_palette_keys_are_big_enough_to_read(out):

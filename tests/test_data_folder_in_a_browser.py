@@ -261,9 +261,8 @@ def test_a_folder_not_linked_here_is_named_in_the_output(app):
     _select(pg)
     assert pg.get_attribute("#cb-data", "aria-pressed") == "true"
     out = _run(pg)
-    assert out.startswith("This presentation reads files from a folder "
-                          "called “sales”, which is not linked on "
-                          "this computer: Code > Data folder links it.")
+    assert out.startswith("The folder “sales” is not linked on this "
+                          "computer. Link it in Code > Data folder.")
     assert "FileNotFoundError" in out
     # the door offers to link it
     pg.click("#cb-data")

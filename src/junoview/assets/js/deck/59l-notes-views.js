@@ -160,10 +160,9 @@
     var v=jnViewNow(B),l=jnViewsOf(page);
     var same=l.filter(function(x){return jnViewSame(x,v);})[0];
     askText({title:'Save view',label:'Call this view',
-      what:same?'The view “'+same.name+'” shows the notes like this already: '
-        +'this keeps the same view by another name':'A saved view remembers '
-        +'the layout, filters and order shown now ('+jnViewSay(v)
-        +'), by a name, down the side under Views',
+      what:same?'The view “'+same.name+'” already shows this.'
+        :'Saves the layout, filters and order shown now ('+jnViewSay(v)
+        +') under Views.',
       value:jnViewName(v,page),ok:'Save view',okIc:'bookmark'},function(t){
       var name=jnLabelOf(t||'');
       if(!name) return;
@@ -211,10 +210,10 @@
     if(!jnRo(page)){
       pjtMenuRow(m,bic('text'),'Rename',function(){jnViewRename(page,v.id);});
       pjtMenuRow(m,bic('reload'),'Update to what is shown',function(){
-        jnViewUpdate(B,page,v.id);},'The view keeps what the notes are shown as '
-          +'now: its view, order, columns and filters');
+        jnViewUpdate(B,page,v.id);},'Save the current layout, order and filters to '
+          +'this view');
       pjtMenuRow(m,bic('trash'),'Delete',function(){jnViewDel(page,v.id);},
-        'Delete the view. The notes stay as they are','warn');
+        'Delete the view; the notes stay','warn');
     }
     jnMenuAt(btn,m,ev);
   }
@@ -306,9 +305,7 @@
         }
         list.appendChild(r);
       });
-      if(!list.firstChild) list.appendChild(jnEl('p','jn-none-s','No views yet. '
-        +'Show the notes as you want to see the notes again -- a board, a '
-        +'table, a type, some filters -- and press Save what is shown'));
+      if(!list.firstChild) list.appendChild(jnEl('p','jn-none-s','No views yet.'));
     }
     var foot=jnEl('div','jn-dr-foot');
     foot.appendChild(jnEl('span','jn-spring'));

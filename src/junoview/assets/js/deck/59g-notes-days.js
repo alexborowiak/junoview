@@ -599,8 +599,7 @@
   /* where a quick note goes, in words, for the caret's tooltip */
   function jnQuickSaid(){
     var to=jnQuickTo();
-    if(!to) return 'Where a quick note goes: a notes page, a new note or one '
-      +'already written, and how the words are added';
+    if(!to) return 'Where a quick note goes';
     var g=to.id?jnFind(to.id,to.page):null;
     return (g?'Quick note opens “'+jnName(g.note)+'” in “'
       +jnPageName(to.page)+'”, to add '+JN_QUICK_HOW.filter(function(h){

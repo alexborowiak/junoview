@@ -996,9 +996,8 @@
         });
       });
     nw.id='prt-new';adds.appendChild(nw);
-    var add=partBtn('newdeck','Link a presentation in','One of your '
-      +'presentations, at the end: its slides read only here and kept in '
-      +'step with it',function(){
+    var add=partBtn('newdeck','Link a presentation in','Add one of your '
+      +'presentations at the end, kept in step',function(){
         if(bn){binderAddDialog(bn);return;}
         partsPicking={};renderParts();partsSay('');});
     add.id='prt-add';adds.appendChild(add);

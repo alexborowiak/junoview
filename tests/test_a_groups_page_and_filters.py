@@ -234,7 +234,7 @@ def test_the_ribbon_over_it_is_the_groups_filters():
     # says why; in a notebook sharing them, the scope button says so
     tb = lift_fn(src, "renderTypeButtons")
     assert "var solo=!!atGroup&&tgfSolo(atGroup);" in tb
-    assert "'Group filtering is off: each notebook in this group is '" in tb
+    assert "'Group filtering is off: each notebook has its own filters'" in tb
     assert "var lab=grp?'Whole group':" in lift_fn(src, "renderScopeBtn")
     # the tab behind's tree or repository controls are not its
     assert "var sh=!atGroup&&APP.active&&APP.shells[APP.active];" in lift_fn(

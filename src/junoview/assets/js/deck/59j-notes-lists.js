@@ -369,8 +369,7 @@
     });
     rows.push({k:'v',label:'Is',value:q.v||'',
       placeholder:'Yes, No, >3, a choice, words, or this note',
-      note:'A link field: “this note” for the notes that link to the note '
-        +'the list is in',
+      note:'For a link field, “this note” means notes linking here',
       when:function(v){return !!(v.t&&v['p_'+v.t]);}});
     rows.push({k:'x',label:'Is not (every note but these)',type:'check',
       value:!!q.x,when:function(v){return !!(v.t&&v['p_'+v.t]);}});

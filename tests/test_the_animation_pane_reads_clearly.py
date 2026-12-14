@@ -87,4 +87,4 @@ def test_configure_reads_the_ribbon_after_it_is_synced(out):
     body = out[start:out.index("    };", start)]
     assert body.index("      timingSync();animOutSync();") < body.index(
         "      if(typeof animCfgSync==='function') animCfgSync();")
-    assert "This is the first click, so there is nothing before it " in out
+    assert "The first click has nothing before it" in out

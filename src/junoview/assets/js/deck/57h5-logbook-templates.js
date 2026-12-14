@@ -68,7 +68,7 @@
            ['','','',''],['','','','']],'3,2,2,5',1,'')
          +lbTp('Observations','data-st="h3"')+lbTph('What was seen, the unexpected too')
          +lbTp('Next','data-st="h3"')+lbTp(LB_CHK_OPEN+' ')+lbTp(LB_CHK_OPEN+' ')
-         +lbTph('The next entry: Insert › Date & time › An entry stamp','data-sb="18"');
+         +lbTph('Next entry: Insert › Date & time › Entry heading','data-sb="18"');
      }},
     {id:'thesis',label:'Thesis chapter',stem:'chapter',
      blurb:'Numbered sections, wide left margin, one and a half lines, serif',

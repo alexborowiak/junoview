@@ -882,8 +882,7 @@
           o[0]?'':'Read from the cells: a column of numbers is numeric');
       });
     if(m.t==='num'){
-      lab('Decimals: they all take the same, which is what lines '
-        +'the column up on its point','tp-hint');
+      lab('Every number gets the same decimals, so the points line up','tp-hint');
       var nr=row();
       field(nr,set.dp,String(m.dp),false,function(v){
         tableSetCol(a,tablePaneCol,'dp',v===''?'':(v|0));});
@@ -950,8 +949,7 @@
       askText({title:'Group these columns',multi:true,
         label:'One group per line: first column, how many, label',
         placeholder:'2, 3, 2020\n5, 3, 2021',
-        note:'Columns are numbered from 1. Empty removes the groups. '
-          +'Ctrl+Enter to apply.',ok:'Apply',
+        note:'Columns count from 1. Leave empty to remove groups. Ctrl+Enter applies.',ok:'Apply',
         value:gs.map(function(g){
           return ((g.at|0)+1)+', '+(g.n|0)+', '+(g.text||'');}).join('\n')},
       function(txt){

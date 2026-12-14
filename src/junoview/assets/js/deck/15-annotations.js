@@ -448,7 +448,7 @@
         :('Show hidden ('+nHidden+')');
       sh.title=showHidden
         ?'Hide the steps you marked hidden again'
-        :'Reveal the steps you hid — to view them or unhide them';
+        :'Show the hidden steps';
       sh.addEventListener('click',function(){
         spec.showHiddenRef.v=!spec.showHiddenRef.v;doRebuild();});
       tl.appendChild(sh);
@@ -1687,13 +1687,9 @@
     ['only','Just this series'],
     ['until','This series and every one before']];
   var SERIES_TIPS={
-    from:'It arrives with that series and stays for the rest of the '
-      +'slide — the cumulative answer, and the usual one.',
-    only:'It is on screen only while that series is the newest one. The '
-      +'next click takes it away again, and the series itself stays: a '
-      +'chart build adds, it does not swap.',
-    until:'It is there from the start and goes when that series arrives '
-      +'— the question the line answers.'};
+    from:'It arrives with that series and stays.',
+    only:'It shows only while that series is the newest.',
+    until:'It shows from the start and goes when that series arrives.'};
   /* an annot on this slide by its durable name. Slide-scoped on purpose:
      ensureOids de-duplicates within a slide only, so a chart dragged to
      another slide stops resolving here -- which is the fail-open case
@@ -2296,16 +2292,16 @@
     ['spot','Blur the rest',
      'Everything else on the slide softens and dims; this stays sharp'],
     ['zoom','Zoom in',
-     'The page zooms in on this, and zooms back on the next click'],
+     'Zooms in on this until the next click'],
     ['lens','Magnify',
-     'A larger copy of this floats over the slide until the next click'],
+     'A larger copy floats over the slide until the next click'],
     /* for a code box only: on its click the code runs and its output
        appears (53c-code-run.js, cbShowRun). Unlike the three above it
        leaves the output behind and puts nothing back on the next click.
        (No apostrophes in here: lift_var, which tests lift this table with,
        reads quotes and not comments.) */
     ['run','Run the code',
-     'On this click the code runs and its output appears under it']];
+     'The code runs and its output appears under it']];
   function animFocus(a){
     if(!a||!a.focus||typeof a.focus!=='object') return null;
     var f=a.focus;
@@ -3370,9 +3366,7 @@
       /* One name, Deck colours: the row, the chips and the panel all use the
          name of the ribbon button. */
       lab.textContent='Deck colours';
-      lab.title='The deck\u2019s own colours (Design \u2192 Deck colours). '
-        +'An item given one of these follows it: change the colour once '
-        +'and everything wearing it changes.';
+      lab.title='Change these under Design → Deck colours; everything using one follows';
       row.appendChild(lab);
       var t=tokens(),seen={},shadeKeys=[];
       Object.keys(t.c).forEach(function(k){
@@ -3386,8 +3380,7 @@
         b.setAttribute('data-c','@'+k);
         b.style.background=t.c[k];
         var nm=TOKEN_LABELS[k]||k;
-        b.title=nm+' \u2014 a deck colour. Change it under Design \u2192 '
-          +'Deck colours and everything wearing it follows.';
+        b.title=nm+' — deck colour. Change it under Design → Deck colours';
         b.setAttribute('aria-label',nm+' (shared colour)');
         /* Wired here, not by the boot-time sweep. That sweep takes one
            snapshot of $$('#et-fmt .sw...') at load, so a chip built
@@ -3445,8 +3438,7 @@
         sb.className='sw sw-tok sw-sec';
         sb.setAttribute('data-c','@section');
         sb.style.background=tokVal('@section')||'#8aa0b0';
-        sb.title='Section colour \u2014 whichever colour this slide\u2019s '
-          +'section has. Move the slide and it follows.';
+        sb.title='Section colour — the colour of this slide’s section';
         sb.setAttribute('aria-label','Section colour (shared colour)');
         sb.addEventListener('mousedown',function(e){
           if(activeTextEditable()) e.preventDefault();});
@@ -3464,9 +3456,8 @@
     m.className='sh-menu canvas-menu tok-pop';m.id='tok-pop';
     /* what the panel is, behind its heading's "?" */
     menuHead(m,'deck colours').appendChild(qBtn('The five colours every '
-      +'slide is built from. Change one and everything without a colour '
-      +'of its own follows. A style set you save carries this palette '
-      +'with it.','Deck colours'));
+      +'slide is built from. Change one and everything without its own '
+      +'colour follows. A saved style set carries them.','Deck colours'));
     var t=tokens();
     /* A picture of what the rows are. The five rows below are the page, its
        words, its headings, its boxes and its lines; the preview is a slide
@@ -3513,10 +3504,8 @@
         +((base||u.boxes||u.slides||u.other)?'':' tok-none');
       use.textContent=tokUsesLabel(u,base);
       use.title=base
-        ?('Everything that has not been given a colour of its own wears '
-          +'this. Change it and they all follow.')
-        :'Put this colour on a box from the Deck colours row of its '
-          +'colour menu';
+        ?('Used by everything without a colour of its own')
+        :'Not used yet: pick it from a colour menu’s Deck colours row';
       row.appendChild(use);
       var inp=document.createElement('input');
       inp.type='color';inp.className='ff-in';
@@ -3692,7 +3681,7 @@
        body:{size:2.5,lh:1.5},small:{size:1.95,lh:1.4},
        caption:{size:1.6,i:1,font:'serif',color:'@quiet'}}},
     {id:'bold',label:'Bold',
-     note:'Heavy sans and big titles — for a room at the back.',
+     note:'Heavy sans and big titles, for large rooms.',
      styles:{
        title:{size:9.0,b:1},subtitle:{size:4.0,color:'@quiet'},
        h1:{size:6.2,b:1},h2:{size:4.4,b:1},
@@ -4001,8 +3990,7 @@
   function libExport(){
     var d=libData();
     if(!d.styleSets.length&&!d.colourThemes.length&&!d.layouts.length){
-      toast('Nothing saved here yet — Save type, Save colours or '
-        +'Save this slide’s layout first');
+      toast('Nothing saved yet: use Save type, Save colours or Save this slide’s layout');
       return;
     }
     var a=document.createElement('a');

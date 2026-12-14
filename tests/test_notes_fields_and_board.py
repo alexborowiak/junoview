@@ -168,7 +168,7 @@ def test_the_doors_are_wired():
     assert "['jn-ins-field',function(){jnIntoNote('field');}]," in deck
     assert "else if(k==='field'){if(ext.addField) ext.addField(b);}" in deck
     assert "'Add field',function(){" in deck
-    assert "jnBtn(bic('plus'),'Add field','Another field on this note: '" in deck
+    assert "jnBtn(bic('plus'),'Add field','Add a field: words, number, '" in deck
     # Collapse: Home, the open note's foot and a card's right-click; a card
     # collapsed draws its heading only
     assert 'id="jn-c-fold"' in html

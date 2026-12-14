@@ -503,8 +503,7 @@
     }
     /* one short line; how to make a heading is its tooltip */
     var OL_NONE='Headings in this note appear here.',
-      OL_HOW='A heading is Heading 1, 2 or 3 from the Styles on Home, or #, '
-        +'## or ### and a space at the start of a line';
+      OL_HOW='Use Heading 1, 2 or 3, or start a line with #, ## or ###';
     function outline(){
       clearTimeout(outT);
       outT=setTimeout(function(){

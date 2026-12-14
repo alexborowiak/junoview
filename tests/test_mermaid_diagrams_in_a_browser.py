@@ -224,7 +224,7 @@ def test_typed_drawn_edited_and_undone(open_deck):
     pg.wait_for_timeout(300)
     assert not _hidden(pg)
     _type(pg, "hello there")
-    assert "does not start with a kind of diagram" in _say(pg)
+    assert "Start with a diagram kind" in _say(pg)
     # Tab indents; an example takes the text's place and Ctrl+Z gives it back
     _type(pg, "flowchart TB")
     pg.keyboard.press("Enter")

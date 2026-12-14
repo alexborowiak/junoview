@@ -1165,8 +1165,7 @@
     if(!src||!dst) return null;
     if(slideReadOnly(dst)){
       toast('Slide '+(typeof slideNo==='function'?slideNo(toIdx):toIdx+1)
-        +' belongs to a linked presentation and is read only here '
-        +'\u2014 its tab\u2019s right-click menu can enable edits');
+        +' is read-only (linked presentation); its tab’s right-click menu allows edits');
       return null;
     }
     /* buckets by kind, in reading order down the page then across */
@@ -1727,9 +1726,7 @@
       card(ideaPreviewLayout(o.l,sl),
         (mine?'Your layout: ':'Layout: ')+(o.l.label||o.l.id)+', '
           +Math.round(o.fit*100)+'%',
-        'This slide laid out as \u201c'+(o.l.label||o.l.id)+'\u201d: its '
-        +'words, figures, pictures, tables and charts go into the slots for '
-        +'them. Ctrl+Z undoes it.',
+        'This slide laid out as \u201c'+(o.l.label||o.l.id)+'”. Ctrl+Z undoes it.',
         function(){
           var s=pres.slides[cur]; if(!s) return;
           var had=(s.annots||[]).slice();
@@ -1932,8 +1929,7 @@
   var MATCH_WHAT=[
     /* key      label              icon        what it carries */
     ['text',  'Text style',      'textcase',
-     'Typeface, text size, colour, bold and italic, alignment, line and '
-     +'paragraph spacing, bullets'],
+     'Font, size, colour, bold, italic, alignment, spacing, bullets'],
     ['fill',  'Fill and border', 'fill',
      'Fill and background, the border or line, opacity and shadow'],
     ['size',  'Size',            'width',  'Width and height'],
@@ -2012,16 +2008,13 @@
     b.classList.remove('has-val');
     b.title=on
       ?(!matchArm.idxs.length
-        ?'Waiting: click the object to match from, then the one to '
-          +'change. Press Match again, or Esc, to stop'
+        ?'Click the object to match from, then the one to change. Esc stops'
         :matchArm.dir==='to'
-        ?'Waiting: the next object you click takes the look of “'
-          +matchArm.name+'”. Press Match again, or Esc, to stop'
-        :'Waiting: “'+matchArm.name+'” takes the look of the next '
-          +'object you click. Press Match again, or Esc, to stop')
-      :'Match: the next object you click takes the selected object’s '
-        +'look, on this slide or another. The ▾ beside it has the other '
-        +'way round and what is matched';
+        ?'The next object you click takes the look of “'
+          +matchArm.name+'”. Esc stops'
+        :'“'+matchArm.name+'” takes the look of the next '
+          +'object you click. Esc stops')
+      :'The next object you click takes this look; ▾ for more';
     if(on){
       if(w&&w.hidden) w.hidden=false;
       if(b.hidden) b.hidden=false;
@@ -2105,14 +2098,9 @@
       return lab;
     }
     menuHead(m,'which way');
-    row('Next object takes this look','The next object you click takes '
-      +'the look of the selected one, on this slide or another. The Match '
-      +'button always does this','swap',function(){armMatch('to');});
-    row('This takes the next object’s look','The selected object takes '
-      +'the look of the next object you click, on this slide or another. '
-      +'For this one match','swap',function(){armMatch('from');});
-    check('Multi-select','Keep matching every object you click until you '
-      +'press Match again or Esc, instead of stopping after one',L.multi,
+    row('Next object takes this look','The next object you click takes this look','swap',function(){armMatch('to');});
+    row('This takes the next object’s look','The selected object takes the look of the next one you click, once','swap',function(){armMatch('from');});
+    check('Multi-select','Keep matching each object you click until Esc',L.multi,
       function(on){
         matchLastSet('multi',on);
         if(matchArm) matchArm.multi=on;
@@ -2128,12 +2116,9 @@
           window.SemDeckApplyDlg();
       });
     if(several)
-      row('Arrange these like a group you click','Then click a group whose '
-        +'arrangement these should copy. Only the positions and the '
-        +'spacing are copied, not the look','group',function(){
+      row('Arrange these like a group you click','Then click a group to copy its positions and spacing','group',function(){
           armMatch('layout');});
-    row('Select objects like this on this slide','Select every object '
-      +'on this slide of the same kind, style or colour as this one',
+    row('Select objects like this on this slide','Select objects of the same kind, style or colour',
       'objects',function(){openSelectByMenu(btn);});
     overlayMount(btn,m);               /* on the overlay stack */
   }
@@ -2294,8 +2279,7 @@
          Keep the mode armed: going back to the named slide is the safe,
          predictable way to finish the gesture. */
       if(matchArm.slide!==cur){
-        toast('Match layout works on the slide you armed it on \u2014 go '
-          +'back to slide '+(matchArm.slide+1));
+        toast('Match layout works on its own slide; go back to slide '+(matchArm.slide+1));
         return;
       }
       /* the reference is the group (or the run) the clicked object is
@@ -2304,8 +2288,7 @@
       var ref=refGroupAt(layer2,s,idx);
       var pat=readPattern(layer2,s,ref);
       if(!pat){
-        toast('That object is not part of a row or a group \u2014 click '
-          +'one that is');
+        toast('Click an object that is in a row or group');
         return;
       }
       n=applyPattern(layer2,s,matchArm.idxs,pat);
@@ -2363,9 +2346,8 @@
     if(!n){
       toast(!keys?'Nothing changed: those already look alike'
         :!keys.length
-        ?'Nothing is ticked to match. Tick what to match in the bar below'
-        :'Nothing changed: those already agree in what is matched. Tick '
-          +'more in the bar below',6000);
+        ?'Nothing ticked: tick what to match below'
+        :'Nothing changed: they already match. Tick more below',6000);
       return;
     }
     matchArm.n+=n;
@@ -2537,8 +2519,7 @@
     if(matchArm.idxs.length>1) name=matchArm.idxs.length+' objects';
     if(w&&matchArm.dir==='layout')
       w.innerHTML=bic('align')+' <b>'+esc(name)
-        +'</b> will be laid out like the group or row you click '
-        +'&mdash; the axis, the alignment and the spacing, not the look';
+        +'</b> will copy the layout (not the look) of the group you click';
   }
   /* ---- The Match bar ----
      While Match waits for a click, a bar over the tabs at the foot of the
@@ -2592,8 +2573,7 @@
       });
     k.setAttribute('aria-haspopup','true');
     k.setAttribute('aria-expanded','false');
-    btn('md-swap','swap','Swap','Change which way it goes: the clicked '
-      +'object matches this one, or this one matches the clicked object',
+    btn('md-swap','swap','Swap','Swap which object matches which',
       function(){
         if(!matchArm) return;
         /* for this match only: the button always goes one way */
@@ -2602,8 +2582,7 @@
       });
     var lab=document.createElement('label');
     lab.className='find-ck match-ck';
-    lab.title='Keep matching every object you click until you press Stop '
-      +'or Esc, instead of stopping after one';
+    lab.title='Keep matching each object you click until Stop or Esc';
     var ck=document.createElement('input');
     ck.type='checkbox';ck.id='md-multi';
     ck.addEventListener('change',function(){
@@ -2855,8 +2834,7 @@
     if(n) rest=n+' figure'+(n===1?'':'s')+' updated from '
       +(n===1?'its source':'their sources')
       +' \u2014 position, size and crop unchanged';
-    else if(tried) rest='Could not read the live cards — are their '
-      +'sources still open?';
+    else if(tried) rest='Could not read the live cards; are their sources open?';
     else if(fail) rest=read
       ?('The '+read+' source'+(read===1?'':'s')
         +' that could be read already match')
@@ -3353,9 +3331,8 @@
         if(t&&unread[t]) stale[t]=unread[t];
       });
       Object.keys(stale).forEach(function(t){
-        sub.textContent+=' '+stale[t]+' could not be read again: the '
-          +'new version shown is the tab '+t+' as Junoview last read '
-          +stale[t]+'.';
+        sub.textContent+=' '+stale[t]+' could not be re-read; showing tab '+t
+          +' as last read.';
       });
       head.appendChild(sub);
       var keep=document.createElement('button');
@@ -3532,8 +3509,7 @@
         var back=embRestore([k]);
         toast(back.n
           ?('Back to the figure from before'
-            +(back.unlinked?' \u2014 and the figure is a kept copy again, '
-              +'not a live link':''))
+            +(back.unlinked?', now a kept copy, not a live link':''))
           :'Nothing left to put back');
         again();
       },long?12000:9000);
@@ -3555,8 +3531,7 @@
       if(ttl) ttl.textContent='Where this came from';
       var g=document.createElement('div');
       g.className='pf-ok';
-      g.textContent='Select a frame that shows a notebook card. A drawn '
-        +'shape or a text box has no source to point at.';
+      g.textContent='Select a frame showing a notebook card.';
       list.appendChild(g);
       return;
     }
@@ -3577,23 +3552,18 @@
     }
     var msg={
       same:['In step with its notebook',
-        'The card in the notebook and the copy saved with this deck say '
-        +'the same thing.'],
+        'The notebook and the deck’s copy match.'],
       stale:['The notebook has moved on',
-        'The card in the notebook no longer matches the copy saved with '
-        +'this deck \u2014 re-run it, or take the live version below.'],
+        'The notebook differs from the deck’s copy; re-run it or take the live version below.'],
       nolive:['Showing the deck\u2019s saved copy',
-        'That notebook is not open, so there is nothing to compare '
-        +'against. This is the copy saved with the deck.'],
+        'Notebook not open; this is the deck’s copy.'],
       /* the tab is open, only unloaded */
       asleep:['Showing the deck\u2019s saved copy',
         figAsleepSays(p.asleep)+'. This is the copy saved with the deck.'],
       nosaved:['Live from the notebook',
-        'No copy is saved with the deck yet; it will be written the '
-        +'next time you save.'],
+        'Not saved in the deck yet; the next save keeps a copy.'],
       missing:['Nothing to show',
-        'Neither the notebook nor a saved copy can be found for this '
-        +'reference.']
+        'Neither the notebook nor a saved copy was found.']
     }[st]||['Unknown',''];
     line(st==='stale'?'warn':(st==='missing'?'warn':'info'),
       msg[0],msg[1]);
@@ -3667,8 +3637,7 @@
               b.appendChild(document.createTextNode(f.path));
               var span=window.SemApp.rtLines(f);
               b.title=span.charAt(0).toUpperCase()+span.slice(1)
-                +' of '+f.path+'. Opens the plot trace at this file, '
-                +'which shows its code (leaves the editor)';
+                +' of '+f.path+'. Opens its code in the plot trace (leaves the editor)';
               b.addEventListener('click',function(){
                 provJumpOut(function(){
                   if(!(window.SemTrace&&pr[0])) return;
@@ -3720,9 +3689,7 @@
       up.className='dbtn vw-opt';
       up.innerHTML=bic('reload')
         +' Take the notebook\u2019s version of this figure';
-      up.title='Replaces the copy saved with the deck. Where it sits, '
-        +'its size and its crop are on the frame, not the snapshot, so '
-        +'none of them change.';
+      up.title='Replace the deck’s copy; position, size and crop stay';
       up.addEventListener('click',function(){
         /* the tab it was compared with, when not the slides' own, reported
            as the Images panel's Refresh reports it (figOneDone), with the
@@ -4423,8 +4390,7 @@
       var sh=document.createElement('button');
       sh.type='button';sh.className='dbtn oi-lines';
       sh.innerHTML=bic('route')+' '+(lnkLinesOn?'Hide':'Show')+' link lines';
-      sh.title='An arrow for each link on this object, pointing to what '
-        +'this object is linked to';
+      sh.title='Arrows from this object to what it is linked to';
       sh.addEventListener('click',function(e){
         e.stopPropagation();overlayDrop(m);lnkLinesToggle();});
       hd.appendChild(sh);
@@ -4461,11 +4427,9 @@
         e.stopPropagation();overlayDrop(m);fn();});
       bar.appendChild(b);
     }
-    btnOf('history','Object history','Every state this object has been '
-      +'through, and a button to put any of them back',showObjHist);
+    btnOf('history','Object history','Past states, with a button to restore each',showObjHist);
     if(provRef(a))
-      btnOf('tree','Where from','The notebook and cell that made it, and '
-        +'whether the notebook has moved on',showProvPane);
+      btnOf('tree','Where from','The notebook and cell that made it, and if it is up to date',showProvPane);
     if(a.k==='image'&&picAddr(a))
       btnOf('copy','Copy path','Copy where this picture is read from',
         function(){
@@ -4473,11 +4437,9 @@
             toast('Path copied');}catch(e){toast(from);}
         });
     if(def||others.length)
-      btnOf('tree','Link graph','Every object linked to this object, and '
-        +'the objects linked to those',function(){
+      btnOf('tree','Link graph','Everything linked to this object, directly or not',function(){
           lnkGraphOpen({si:cur,i:selAnnot,a:a});});
     if(def||others.length)
-      btnOf('unlink','Unlink','Make this an ordinary object again, as it '
-        +'looks now, with no links',cmpUnlinkSel);
+      btnOf('unlink','Unlink','Remove all links; the look stays',cmpUnlinkSel);
     overlayMount(btn,m);
   }

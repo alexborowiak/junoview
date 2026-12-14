@@ -763,7 +763,7 @@ def test_a_name_taken_on_disk_is_never_written_over_or_swept(page):
     pg.evaluate("([b])=>__jvPut('clash.junoview/other/map.png',b)", [B64["wide"]])
     assert pg.evaluate("SemApp.projMoveTo('f:fimg1','other')")
     said = _said(pg, "the project’s file was saved as other/map 2.png")
-    assert said.startswith("other/map.png is already in the project’s folder")
+    assert said.startswith("other/map.png was already on disk")
     pg.wait_for_function("SemApp.projFiles().some(f=>f.id==='fimg1'"
                          "&&f.path==='other/map 2.png')", timeout=8000)
     pg.wait_for_function(f"""async()=>{{const t=await ({GROUP_TEXT})('clash');

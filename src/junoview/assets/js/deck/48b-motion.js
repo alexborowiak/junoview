@@ -165,8 +165,7 @@
     ['fadein','Fade, one per click',
      'Every object arrives on its own click, fading'],
     ['auto','Play by itself',
-     'Every object after the first arrives a second after the one '
-     +'before \u2014 no clicks to press'],
+     'Each object arrives a second after the last, without clicks'],
     ['still','Stop all movement','Takes every movement off this slide']];
   function lifeIcon(id){
     if(id==='calm') return bic('bob');
@@ -448,8 +447,7 @@
       if(dis) c.disabled=true;
       /* explains why the button can be greyed */
       if(dis&&p[0]==='#anim-withprev')
-        c.title='This is the first click, so there is nothing before it '
-          +'to go with';
+        c.title='The first click has nothing before it';
     });
     if(cfgOn('#anim-afterprev')){
       var sec=animAfterSec(($('#anim-delay')||{}).value)||1;
@@ -554,8 +552,7 @@
         cfgRange(host,'Down',g.r,1,6,1,function(v){return String(v);},
           'Panels down',function(v){
             animSetPanels(g.c+'x'+Math.round(v));animCfgSync();});
-        cfgNote(host,'Each panel is a click, left to right and then down. '
-          +'The covers are the page\u2019s own colour.');
+        cfgNote(host,'Each panel is a click, left to right, then down.');
       }
     }
     cfgLeaves(host);
@@ -573,9 +570,7 @@
       'On the slide to the end',
       function(){if(leaving){cfgPress('#anim-out');animCfgSync();}});
     cfgChip(r4,bic('exit'),'Disappear',leaving,
-      'Leaves partway through, on a click of its own. The caret beside '
-      +'Disappear on the ribbon makes it go as something else '
-      +'arrives instead',
+      'Leaves on a click of its own',
       function(){if(!leaving){cfgPress('#anim-out');animCfgSync();}});
     if(leaving){
       var say=$('#anim-out-say');
@@ -634,24 +629,21 @@
       motionOpt('ease',v);});
     cfgRange(host,'Starts after',o.dl,0,20,0.25,function(v){
       return v?(v+'s'):'straight away';},
-      'Seconds it waits before it starts moving \u2014 counted from '
-      +'the moment it arrives',function(v){motionOpt('dl',v);});
+      'Seconds after it arrives before it moves',function(v){motionOpt('dl',v);});
     cfgRange(host,'Repeat',o.n,0,50,1,function(v){
       return v?(v+(v===1?' time':' times')):'for ever';},
-      'How many cycles it runs before it settles. 0 keeps going',
+      'Cycles before it stops; 0 keeps going',
       function(v){motionOpt('n',v);});
     var dr=cfgRow(host);
     cfgChip(dr,bic('rotr'),'This way',o.dir>0,'',
       function(){motionOpt('dir',1);});
     cfgChip(dr,bic('rotl'),'The other way',o.dir<0,
-      'Runs the cycle backwards \u2014 the way a spin turns, which side '
-      +'a wobble starts on',function(){motionOpt('dir',-1);});
+      'Run the cycle the other way',function(){motionOpt('dir',-1);});
     var acts=cfgRow(host,'cfg-acts');
     var pv=document.createElement('button');
     pv.type='button';pv.className='anim-mini';
     pv.textContent='Play it here';
-    pv.title='Runs it on the slide for a moment, so you can see the '
-      +'numbers you just set';
+    pv.title='Play the movement on the slide';
     pv.addEventListener('click',function(){
       if(typeof motionPreview==='function') motionPreview(a.motion);});
     acts.appendChild(pv);
@@ -719,9 +711,7 @@
     /* Quick animate lives on Order. Say so here rather than leave an
        empty tab, since arming it switches the pane over. */
     if(typeof seqOn==='function'&&seqOn()){
-      cfgNote(host,'Quick animate is running — its count and its '
-        +'three buttons are on the Order tab, because clicking things '
-        +'in turn is what sets the order.');
+      cfgNote(host,'Quick animate is running. Its controls are on the Order tab.');
       return;
     }
     var s=pres.slides[cur];
@@ -751,8 +741,7 @@
        here can be found on the list */
     var cs=annotClicks(a,slideBuildSteps(s),flipPlan(s));
     var wc=document.createElement('div');wc.className='cfg-clicks';
-    if(!cs.length) wc.textContent='On no click yet \u2014 choose how it '
-      +'arrives, or a later click, below.';
+    if(!cs.length) wc.textContent='On no click yet. Choose how it arrives below.';
     else cs.forEach(function(c,k){
       if(k) wc.appendChild(document.createTextNode(', '));
       var b=document.createElement('b');b.textContent='Click '+c.n;

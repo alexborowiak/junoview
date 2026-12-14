@@ -112,8 +112,8 @@ def test_the_collect_menus_say_less():
     assert ask["title"] == "New collection"
     assert "what" not in ask
     assert ask["label"] == "Call this collection"
-    assert ask["help"].startswith("A collection keeps cells from any of "
-                                  "your notebooks")
+    assert ask["help"].startswith("A collection gathers cells from your "
+                                  "notebooks")
     assert ask["ok"] == "Create"
 
 

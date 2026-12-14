@@ -769,7 +769,7 @@ def test_nothing_reaches_the_network_with_the_internet_off(browser,
         assert box["held"] and box["sandbox"] == "", box
         said = pg.evaluate("document.querySelector('#deck-stage "
                            ".an-html-held').textContent")
-        assert "Scripts stopped in this HTML box" in said, said
+        assert "Scripts stopped: this HTML box" in said, said
         assert "Run scripts in this HTML box again" in said, said
         assert errs == [], errs
         ctx.close()

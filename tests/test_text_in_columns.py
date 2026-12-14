@@ -42,8 +42,8 @@ def test_columns_and_a_curve_cannot_both_be_on(out):
     fn = out.split("  function paraApply(v){")[1].split("\n  }\n")[0]
     assert "if(a.arc){delete a.arc;straightened=true;}" in fn
     assert "if(a.ncol>1){delete a.ncol;delete a.cgap;unColumned=true;}" in fn
-    assert "toast('Columns and a curve cannot both be on" in fn
-    assert "toast('A curve and columns cannot both be on" in fn
+    assert "toast('Curve turned off: a box cannot have both" in fn
+    assert "toast('Columns turned off: a box cannot have both" in fn
     # One takes the gap away with the columns; Normal is not stored
     assert "} else {delete a.ncol;delete a.cgap;}" in fn
     assert "if(gg===COL_GAP_DEF) delete a.cgap; else a.cgap=gg;" in fn

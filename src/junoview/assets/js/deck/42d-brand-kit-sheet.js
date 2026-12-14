@@ -133,8 +133,7 @@
   function kitRail(){
     var st=kitNow,rail=$('#kit-rail');
     rail.textContent='';
-    rail.appendChild(kitBtn('plus','New brand kit','A kit with a plain palette '
-      +'and the app’s own type, to change',function(){
+    rail.appendChild(kitBtn('plus','New brand kit','A plain kit to start from',function(){
         kitLeave(function(){kitMake(kitBlank('Brand kit'));});}));
     rail.appendChild(kitBtn('styles','From this presentation','Its colours, '
       +'fonts and text styles as they are now',function(){
@@ -201,10 +200,7 @@
     var y=host.scrollTop;
     host.textContent='';
     if(!k){
-      host.appendChild(kitEl('div','selpane-empty','A brand kit is named '
-        +'colours, fonts with what stands in for each, text styles, logos and '
-        +'pictures. Give one to a presentation, and a change to the kit can '
-        +'reach every presentation using it.'));
+      host.appendChild(kitEl('div','selpane-empty','Colours, fonts, text styles, logos and pictures, shared by presentations. A change to the kit can reach all of them.'));
       return;
     }
     var cols=kitEl('div','kit-cols'),left=kitEl('div','kit-left'),
@@ -270,9 +266,7 @@
     return key;
   }
   function kitColourSect(left,k){
-    var s=kitSect(left,'Colours','A colour with a use is one of the colours '
-      +'every slide is built from. An extra colour is in every colour menu '
-      +'under its own name.');
+    var s=kitSect(left,'Colours','Colours with a use build every slide. Extra colours appear in every colour menu.');
     var g=kitEl('div','kit-colours');
     k.colours.forEach(function(c){
       var r=kitEl('div','kit-row kit-crow');
@@ -308,9 +302,7 @@
       }));
   }
   function kitFontSect(left,k){
-    var s=kitSect(left,'Fonts','A font is named as it is named on the '
-      +'computer. Where the font is not installed, the first of the fonts '
-      +'named after it that is installed stands in.');
+    var s=kitSect(left,'Fonts','Name a font as installed. If it is missing, the next installed font in its list is used.');
     k.fonts=k.fonts||[];
     if(!$('#kit-fonts')){
       var dl=kitEl('datalist');dl.id='kit-fonts';
@@ -341,8 +333,7 @@
           kitTouch(true);},'kit-x'));
       s.appendChild(r);
     });
-    s.appendChild(kitBtn('plus','Add a font','Offered at the top of the font '
-      +'list in presentations using the kit',function(){
+    s.appendChild(kitBtn('plus','Add a font','Listed first in the font menu',function(){
         k.fonts.push({r:'',name:'Georgia'});kitTouch(true);}));
   }
   function kitColourOpts(k,v){
@@ -414,9 +405,7 @@
     })).then(function(){return n;});
   }
   function kitPicSect(left,k){
-    var s=kitSect(left,'Logos and pictures','In Insert, Image in presentations '
-      +'using the kit. A picture changed in the kit changes on the slides it '
-      +'is on.'),g=kitEl('div','kit-pics-g');
+    var s=kitSect(left,'Logos and pictures','In Insert › Image. Changing a picture here changes it on every slide.'),g=kitEl('div','kit-pics-g');
     (k.pics||[]).forEach(function(p){
       var c=kitEl('div','kit-piccard'),im=document.createElement('img');
       im.src=p.src;im.alt='';
@@ -556,11 +545,9 @@
     if(!st.fresh){
       f.appendChild(kitBtn('download','Export','The kit as one file, to import on '
         +'another computer',function(){kitExport(kitNorm(k));}));
-      if(e.mine||e.proj) f.appendChild(kitBtn('trash','Delete','Forget the kit '
-        +'here. A presentation using it keeps its look and its copy of the kit',
+      if(e.mine||e.proj) f.appendChild(kitBtn('trash','Delete','Delete the kit here; presentations keep their look',
         kitAskDelete));
-      if(mine) f.appendChild(kitBtn('unlink','Stop using the kit','This '
-        +'presentation keeps its look, and is not offered the kit’s changes',
+      if(mine) f.appendChild(kitBtn('unlink','Stop using the kit','Keep the look but stop taking kit changes',
         kitStop));
     }
     f.appendChild(kitEl('span','deck-spring'));
@@ -643,7 +630,7 @@
     var st=kitNow,k=st.work;
     askYes({title:'Delete “'+k.name+'”?',
       what:'It goes from this browser'+(kitProj()?' and this project':'')
-        +'. Presentations using it keep their look, and their copy of the kit.',
+        +'. Presentations using it keep their look.',
       ok:'Delete the kit',cancel:'Keep the kit',danger:true},function(y){
       if(y!==true) return;
       kitDelete(k.id,function(){

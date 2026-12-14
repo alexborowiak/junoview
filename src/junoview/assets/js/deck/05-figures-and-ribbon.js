@@ -89,8 +89,7 @@
             +(odd.length===1?'this one is':'these are')+' '
             +odd.map(function(p){
               return (p.a.w||0).toFixed(0)+'%';}).join(', ')
-            +'. Type inside a figure scales with the figure, so this is '
-            +'what makes the labels come out different sizes.',
+            +'. Their labels come out a different size.',
           list:odd,
           act:'Make '+(odd.length===1?'it':'them')+' '
             +med.toFixed(0)+'% too',
@@ -170,11 +169,9 @@
         head:'Your figures are set in '+fk.length+' different typefaces',
         why:fk.map(function(nm){
           return nm+' ('+fams[nm].length+')';}).join(', ')
-          +'. Read from the SVG itself, so only the '+read+' vector '
-          +'figure'+(read===1?'':'s')+' could be asked \u2014 a PNG '
-          +'carries no font name at all. Fixing this means re-running '
-          +'the notebook with one rcParams, which is why there is no '
-          +'button here.',
+          +'. Read from the '+read+' SVG figure'+(read===1?'':'s')
+          +'; PNGs carry no font. Fix it in the notebook with one '
+          +'rcParams.',
         list:fams[fk[fk.length-1]],
         act:null});
     }
@@ -545,9 +542,8 @@
         :(first+' Their '+(inner.length-1)+' other '
           +'difference'+(inner.length===2?'':'s')+' go too.');
     }
-    return 'They match each other now. Give them the '+d.label
-      +' style and a later change to all of them is one edit, not '
-      +b.boxes.length+'.';
+    return 'They match now. Give them the '+d.label
+      +' style to change them all in one edit.';
   }
   function standardise(){
     var boxes=stdBoxes(),out=[],named={},loose=[];
@@ -785,8 +781,8 @@
     } else {
       act.textContent='Give all '+f.band.boxes.length+' the '
         +styleDef(f.band.suggest).label+' style';
-      act.title='Every box here gets the '+styleDef(f.band.suggest).label
-        +' style; the odd ones move to match the rest, the rest stay put.';
+      act.title='Give every box here the '+styleDef(f.band.suggest).label
+        +' style';
       act.addEventListener('click',function(){stdAdopt(f.band);});
     }
     box.appendChild(act);
@@ -1019,8 +1015,8 @@
     if(m) m.addEventListener('click',function(){
       var nm=figSafe(pres&&pres.name);
       figSave(figStyleMpl(),nm+'.mplstyle','text/plain','Saved '+nm
-        +'.mplstyle: plt.style.use("'+nm+'.mplstyle") before you draw, and '
-        +'the figure wears this presentation\u2019s colours and font');});
+        +'.mplstyle: call plt.style.use("'+nm+'.mplstyle") before '
+        +'plotting');});
     if(p) p.addEventListener('click',function(){
       var nm=figSafe(pres&&pres.name);
       figSave(figStylePlotly(),nm+'.plotly.json','application/json','Saved '
@@ -1199,9 +1195,8 @@
     var lay=document.createElement('button');
     lay.className='dbtn vw-opt';lay.type='button';
     lay.innerHTML=bic('layouts')+' Ribbon layouts';
-    lay.title='Try a different arrangement of the whole ribbon — '
-      +'currently "'+((rbnLayoutById(rbnCurrentId())||{}).name||'Default')
-      +'"';
+    lay.title='Rearrange the ribbon. Current: '
+      +((rbnLayoutById(rbnCurrentId())||{}).name||'Default');
     lay.addEventListener('click',function(e){
       e.stopPropagation();overlayDrop(m);openRibbonGallery();});
     m.appendChild(lay);
@@ -1273,7 +1268,7 @@
          order back, and applyRibbonLayout re-applies the current
          arrangement and calls applyRibbonPrefs itself */
       applyRibbonLayout(rbnCurrentId(),true);
-      toast('Every button is back, in its original order.');
+      toast('Every button is back, in its original order');
     });
     m.appendChild(rb);
     var bar=$('#edit-tools');
@@ -1490,10 +1485,8 @@
       b.setAttribute('aria-pressed',rbnAuto?'true':'false');
       /* the title says what clicking will do, the way #pb-auto's does */
       b.title=rbnAuto
-        ?'Auto-hide is on: the tools roll up and come back when you reach '
-          +'the tab strip. Click to keep them in place.'
-        :'Auto-hide: the tools roll up and come back when you reach the '
-          +'tab strip. Off by default.';
+        ?'Auto-hide is on. Click to keep the tools in place'
+        :'Roll the tools up until you reach the tab strip';
     });
     lsSet(RBNAUTOKEY+SCOPE,rbnAuto?'1':'0');
     applyZoom();            /* the stage just changed height */
@@ -1632,8 +1625,7 @@
       b.innerHTML=on?'&#9662;':'&#9652;';
       b.title=on
         ?'Show the tools again (Ctrl+F1)'
-        :'Hide the tools and give the page the room (Ctrl+F1). Click a '
-          +'tab, or this, to bring them back';
+        :'Hide the tools (Ctrl+F1). Click a tab to bring them back';
     }
     lsSet(FOLDKEY2+SCOPE,on?'1':'0');
     /* the stage just changed height, so the page has to be re-fitted */
@@ -3062,10 +3054,8 @@
   }
   function rbnFoldTitle(name,compact){
     return compact
-      ?(name+' \u2014 click to choose. The current choice is on the '
-        +'button')
-      :(name+' \u2014 folded because the window is too narrow to show '
-        +'the whole row. Widen the window and it opens out again');
+      ?(name+' \u2014 click to choose')
+      :(name+' \u2014 folded while the window is narrow');
   }
   /* the fold button's name: the group's, unless the group names it itself
      (data-fold-name: Code > Selected code folds into More) */
@@ -3443,7 +3433,7 @@
     var gal=document.createElement('button');
     gal.className='dbtn vw-opt';gal.type='button';
     gal.textContent='Ribbon layouts';
-    gal.title='Try a different arrangement of the whole ribbon';
+    gal.title='Rearrange the ribbon';
     gal.addEventListener('click',function(e){
       e.stopPropagation();closeViewMenu();openRibbonGallery();});
     m.appendChild(gal);
@@ -3724,7 +3714,7 @@
     co.dataset.page='own';
     co.innerHTML='<span class="page-ico page-ico-own"></span>'
       +'<span>Custom size</span>';
-    co.title='A size of your own: type its width and height';
+    co.title='Type your own width and height';
     co.addEventListener('click',function(e){
       e.stopPropagation();
       pageOwnAsk();
@@ -4142,11 +4132,9 @@
       lk.type='button';
       lk.innerHTML=bic(lm==='pos'?'pin':lm?'lock':'unlock');
       lk.title=lm===''
-        ? 'Not locked. Click to pin its position — still yours to '
-          +'select, resize and restyle'
+        ? 'Not locked. Click to lock its position'
         : lm==='pos'
-        ? 'Position locked. Click to lock it fully — no clicking or '
-          +'dragging on the canvas'
+        ? 'Position locked. Click to lock it fully'
         : 'Fully locked. Click to unlock';
       lk.setAttribute('aria-label',
         lm===''?'Lock position':lm==='pos'?'Lock fully':'Unlock');
@@ -4227,8 +4215,7 @@
     /* the click-everything mode, reachable from the list of the things
        you would be clicking */
     tool(bic('appear')+' Quick animate',
-      'Click your objects in the order you want them to arrive, then '
-      +'Finish — the same mode as the Animation tab’s',
+      'Click objects in the order they should appear, then Finish',
       ann.length>=1&&typeof seqArmStart==='function',
       function(){seqArmStart();});
     var inGrp=typeof selAnnot==='number'&&ann[selAnnot]
@@ -4266,8 +4253,8 @@
       function(){ungroupSel();renderSelPane();});
     quickTool('copy','Duplicate','Duplicate selected items',selN.length>=1,
       function(){dupAnnots(selN);});
-    quickTool('frame','New folder','File selected items in a named folder. '
-      +'This does not group or link them',selN.length>=1,newFolder);
+    quickTool('frame','New folder','Put the selected items in a named '
+      +'folder',selN.length>=1,newFolder);
     quickTool('exit','Out of folder','Take selected items out of their folder',
       selN.some(function(i){return s.annots[i]&&s.annots[i].fold;}),outFolder);
     bar2.appendChild(quick);
@@ -4290,35 +4277,31 @@
     var primInst=(prim&&prim.cmp&&prim.cinst)?prim:null;
     /* the ribbon's split button, as two rows */
     act(bic('plus')+' Add a clone',
-      'Clone the selection where the last clone went: change one and the '
-      +'others follow',selN.length>=1,
+      'Clone the selection: change one and the others follow',
+      selN.length>=1,
       function(){cmpCloneNow();});
     act(bic('menu')+' Clone options',
-      'What the clones share, and where the clone goes: beside it, on '
-      +'every slide, or on every slide after this one',selN.length>=1,
+      'What the clones share, and where the clone goes',selN.length>=1,
       function(b){cmpAddMenu(b);});
     act(bic('link')+' Link…',
-      'Link the selected objects: each keeps its own content, and their '
-      +'size (or what you chose last) stays the same',
+      'Link the selected objects so their size stays the same',
       selN.length>=2&&!primInst,function(b){cmpLinkPop(b);});
     act(bic('unlink')+' Unlink',
       'Make the selected clones or linked objects ordinary objects again',
       !!primInst,function(){cmpUnlinkSel();});
     act(bic('locate')+' Its clones',
-      'Every place in this deck this clone has been put \u2014 pick '
-      +'one to go there',!!primInst,
+      'Every place this clone is; pick one to go there',!!primInst,
       function(b){cmpInstMenu(primInst.cmp,b);});
     act(bic('history')+' History',
-      'Every state this object has been through that the undo stack '
-      +'still remembers, and a button to put any of them back',
+      'This object\u2019s earlier states, each with a button to restore '
+      +'it',
       !!prim,function(){showObjHist();});
     act(bic('tree')+' Where from',
-      'The notebook and cell that made this figure, every cell in its '
-      +'lineage, and whether the notebook has moved on since',
+      'This figure\u2019s notebook, cell and lineage, and whether it has '
+      +'changed',
       !!(prim&&provRef(prim)),function(){showProvPane();});
     act(bic('swap')+' Match ▾',
-      'Which way a look goes, Multi-select, what is matched, and more '
-      +'ways to make objects alike',
+      'Copy one object\u2019s look to others, and what is matched',
       selN.length>=1,function(b){matchMenuAt(b);});
     var more=tool(bic('menu')+' More ▾',
       'Link, clone, inspect, or match what is selected',true,
@@ -4671,7 +4654,7 @@
               commit();
             },
             f[0]==='none'
-              ?'No build of its own \u2014 it is there when the slide is'
+              ?'No build: there from the start of the slide'
               :('Arrives on its own click, '+f[1].toLowerCase()),
             fxIcon(f[0]),isNow);
         });
@@ -4696,15 +4679,13 @@
         rowIn('Goes when '+x.who.slice(0,34)+' arrives',function(){
           claimSet(s4,ac.tl,idx,'out',x.c);
           commit();
-        },'One click: that arrives, this goes \u2014 which is what '
-          +'replacing a picture actually is (click '+(n4+1)+')',
+        },'One click swaps them (click '+(n4+1)+')',
           bic('exit'),ac.now===x.c);
       });
       rowIn('Goes on one more click at the end',function(){
         claimSet(s4,ac.tl,idx,'out',null);
         commit();
-      },'Adds a click of its own, on which this object leaves and '
-        +'nothing arrives',bic('exit'),
+      },'Adds a click on which only this object leaves',bic('exit'),
         nowOut!=null&&!hit);
     }
     build();
@@ -4905,7 +4886,7 @@
       var hide=document.createElement('button');
       hide.type='button';hide.className='dbtn pane-side';
       hide.innerHTML=bic('exit')+' Hide tab';
-      hide.title='Hide this pane and its side tab; View brings it back';
+      hide.title='Hide this pane and its tab (View brings it back)';
       hide.addEventListener('click',function(e){
         e.stopPropagation();paneHide(id);paneTabVisible(id,false);
       });

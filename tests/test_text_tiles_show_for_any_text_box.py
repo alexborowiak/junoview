@@ -45,4 +45,4 @@ def test_a_piecewise_build_gives_a_plain_box_an_entrance(out):
 
 def test_the_tooltips_say_so():
     html = assets.deck_html()
-    assert "A box with no effect yet arrives with Appear" in html
+    assert "with Appear if there is no effect" in html

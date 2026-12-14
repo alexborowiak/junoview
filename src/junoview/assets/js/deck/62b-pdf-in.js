@@ -70,8 +70,7 @@
       return {doc:doc,close:shut};
     },function(e){
       shut();
-      throw gave?{say:'This PDF has a password, and its pages cannot be read '
-        +'without the password.'}:e;
+      throw gave?{say:'This PDF has a password, so it cannot be read.'}:e;
     });
   }
   /* ---- what is drawn, written down ---- */
@@ -748,9 +747,8 @@
         if(pdfNow!==s) return null;
         return pdfOpen(L,new Uint8Array(buf),pdfAsk);
       },function(){
-        throw {say:'pdf.js, which reads PDFs, could not be loaded. The library '
-          +'comes from the internet the first time a PDF is opened. Try again '
-          +'with a connection.'};
+        throw {say:'The PDF reader could not load. The first PDF needs an internet '
+          +'connection.'};
       });
     }).then(function(got){
       if(!got) return false;

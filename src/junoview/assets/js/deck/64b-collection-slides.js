@@ -225,8 +225,7 @@
      is, never below 60%, and what is still too long is cut at the
      frame's foot. Its slide carries a comment saying so, and Make's toast
      counts them. */
-  var CPS_OVER='Longer than this slide holds: shrunk to 60%, the rest cut '
-    +'off at the foot. Trim it in the notebook, or frame only what matters.';
+  var CPS_OVER='Too long for the slide: shrunk to 60% and cut at the foot.';
   function cpsSlidesFor(list,anim,warm,model){
     /* a text box or a shape on its own is a slide of its own, made here
        (cpsFurnSlide); the builder makes the rest */
@@ -1981,16 +1980,12 @@
        title's "?" */
     var what=(d.changed?(d.changed+' slide'+(d.changed===1?' takes':'s take')
       +' the collection’s words. '):'')+'Your edits stay.';
-    var help='What you did to the slides stays: where things are, their '
-      +'sizes, text you added, animations'
-      +(mine?', speaker notes you wrote':'')+'.'
+    var help='Your positions, sizes, added text and animations stay'
+      +(mine?', and your speaker notes':'')+'.'
       +(nsh?(' '+nsh+' slide'+(nsh===1?' gains or loses':'s gain or lose')
-        +' a heading or words, and is laid out again where you had not '
-        +'moved things.'):'')
-      +'\n\nNew boxes go in at their place in the collection’s order. '
-      +'Changed on both sides: you changed the words on the slide, and '
-      +'the collection changed them too. Left out before: left out when '
-      +'the presentation was made, or its slide deleted.';
+        +' a heading or words and is laid out again.'):'')
+      +'\n\nChanged on both sides: edited on the slide and in the '
+      +'collection. Left out before: left out or deleted earlier.';
     function go(v){cpsUpdate(model,d,v||{});}
     if(!rows.length){
       askYes({title:'Update from “'+name+'”',what:what,help:help,
@@ -2031,8 +2026,7 @@
     b.className='dbtn vw-opt';
     b.innerHTML=bic('newcol')+' '+esc('Update from “'+pres.col.name
       +'”');
-    b.title='Take the collection’s current figures, titles and notes, '
-      +'keeping what you did to the slides';
+    b.title='Take the collection’s latest figures, titles and notes';
     b.addEventListener('click',function(){overlayHide(menu);cpsUpdateAsk();});
     menu.appendChild(b);
   }
@@ -2259,9 +2253,7 @@
       askText({title:'Make as collection',
         what:built.items.length+' box'+(built.items.length===1?'':'es')
           +', in slide order, linked to these slides.',
-        help:'Every slide’s figures become collected cells, with the '
-          +'copies these slides keep, and its words become notes. Update '
-          +'from the collection brings its later changes back here.',
+        help:'Figures become collected cells and words become notes.',
         value:nm,ok:'Make collection'},function(v){
         v=String(v==null?'':v).trim();
         if(!v) return;

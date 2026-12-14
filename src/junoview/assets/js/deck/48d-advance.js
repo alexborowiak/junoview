@@ -281,8 +281,8 @@
     if(b){
       b.disabled=!n;
       var w=b.closest('.anim-delaywrap');
-      if(w) w.title=n?'Seconds between one click and the next, when the clicks '
-        +'happen by themselves. Empty: each waits for a click of yours'
+      if(w) w.title=n?'Seconds between clicks when they play by themselves. Empty: '
+        +'wait for a click'
         :'Nothing on this slide waits for a click';
     }
     if(c) c.setAttribute('aria-pressed',(!(s&&s.advc)).toString());

@@ -181,8 +181,7 @@
     clr.addEventListener('click',function(){
       askYes({title:'Forget '+st.runs.length+' rehearsal'
           +(st.runs.length===1?'':'s')+'?',
-        what:'The timing from every run of this talk is deleted from this '
-          +'computer. The slides and your notes are not touched.',
+        what:'Deletes the timings of every run. Slides and notes stay.',
         ok:'Forget them',cancel:'Keep them',danger:true},function(y){
         if(y!==true) return;
         try{lsSet(rehKey(),'[]');}catch(e){}
@@ -551,8 +550,7 @@
          moment types could be invented: only you know whether your
          "Section label" is one */
       row.appendChild(toggle('¶ Heading','head',
-        'Counts as a heading — for "apply to all headings", the outline '
-        +'view and the standardise check'));
+        'Counts as a heading in the outline and heading checks'));
       box.appendChild(row);
       /* ---- The rest of what a style is ----
          The typeface, the colour of the words, the colour behind them and
@@ -648,8 +646,7 @@
       act.className='dbtn vw-opt stm-del';
       if(custom){
         act.innerHTML=bic('exit')+' Delete this style';
-        act.title='The boxes wearing it keep exactly the look they have '
-          +'— they just stop being a group';
+        act.title='Its boxes keep their look but lose the style';
         act.addEventListener('click',function(e){
           e.stopPropagation();
           var n=deleteCustomType(id);
@@ -682,8 +679,7 @@
       var sets=document.createElement('button');
       sets.className='dbtn vw-opt';
       sets.textContent='\u25f1 Style sets';
-      sets.title='Ready-made looks, and any you have saved. Works even '
-        +'on a deck that has never used a named style.';
+      sets.title='Ready-made looks and the ones you saved';
       sets.addEventListener('click',function(e){
         e.stopPropagation();overlayHide(menu);
         if(typeof window.SemDeckStyleSets==='function')
@@ -698,14 +694,8 @@
         (sl.annots||[]).forEach(function(a){
           if(a&&a.k==='text'&&a.style) worn[a.style]=1;});});
       var ids=styleOrder().filter(function(id){return worn[id]||id===openEdit;});
-      menuHead(list,'in this deck');
-      if(!ids.length){
-        var none=document.createElement('div');
-        none.className='stm-empty';
-        none.textContent='No named text styles are used yet \u2014 a text '
-          +'box gets one from the Text tab, or from a layout.';
-        list.appendChild(none);
-      }
+      /* a list of what is in use: no heading over nothing */
+      if(ids.length) menuHead(list,'in this deck');
       /* Smaller, Bigger and Re-apply act on boxes wearing a style, so they
          are disabled until there is something to move */
       ['#dsg-scale-down','#dsg-scale-up','#dsg-restyle'].forEach(function(s){
@@ -777,8 +767,7 @@
       var add=document.createElement('button');
       add.className='dbtn vw-opt';
       add.textContent='\uff0b New style';
-      add.title='Add a type of your own \u2014 a Quote, a Source note, '
-        +'whatever this deck needs';
+      add.title='Add your own style, such as Quote or Source note';
       add.addEventListener('click',function(e){
         e.stopPropagation();
         var t=addCustomType('My style','body');
@@ -793,8 +782,7 @@
       /* it clears the overrides, and it must never touch pres.types:
          "back to the built-in sizes" is not "throw away the types I
          invented" */
-      rst.title='Clears the size and weight changes. The types you made '
-        +'yourself are kept.';
+      rst.title='Clear size and weight changes. Your own styles stay.';
       rst.addEventListener('click',function(e){
         e.stopPropagation();
         var n=styleEdit(null,function(){delete pres.styles;}).n;
@@ -2946,8 +2934,7 @@
          the selection, and the bar with it */
       if(highlightSelection(b.dataset.hl)||highlightBox(b.dataset.hl)){
         if(typeof showFmt==='function') showFmt();
-      } else toast('Highlight the words first \u2014 double-click into '
-        +'the box and select them');
+      } else toast('Highlight some words first');
       var om=row.closest('.sh-menu'); if(om) overlayHide(om);
     });
     host.appendChild(row);
@@ -3544,7 +3531,7 @@
       r.className='an-resize an-rs-'+cn;
       r.dataset.corner=cn;
       r.title=(cn.length===2?t.c:t.s)||(cn.length===2
-        ?'Drag to resize — it keeps its shape. Hold Shift to resize freely'
+        ?'Drag to resize; Shift resizes freely'
         :(cn==='e'||cn==='w')?'Drag to change the width'
         :'Drag to change the height');
       frag.appendChild(r);
@@ -4801,8 +4788,7 @@
         h.style.left=m[0]+'%';h.style.top=m[1]+'%';
         h.setAttribute('data-idx',i);
         h.setAttribute('data-mid',mi);
-        h.title='Drag to shape the line. Alt+click or right-click to '
-          +'take this corner out again';
+        h.title='Drag to shape the line. Alt+click or right-click removes the corner';
         layer.appendChild(h);
       });
       if(selAnnot===i&&bending){
@@ -4833,11 +4819,9 @@
         ep.setAttribute('data-idx',i);
         ep.setAttribute('data-ep',which);
         ep.title=tied
-          ?(tied.end?'Joined to the end of another line, and follows it. '
-              +'Drag it away to part them'
+          ?(tied.end?'Joined to another line. Drag away to part them'
             :'Attached — it follows that item. Drag it to let go')
-          :'Drag to move this end. Hold Ctrl for steps of 45\u00b0. Let go '
-            +'on the end of another line to join them';
+          :'Drag to move this end (Ctrl: 45° steps). Drop on another line’s end to join';
         layer.appendChild(ep);
       });
     }
@@ -6346,8 +6330,7 @@
              words of its own to edit; otherwise the editor would open blank
              on a double-click and the list would vanish */
           if(a.bib){
-            tx2.title='This box draws the deck’s references — cite '
-              +'something ([@key] in any text box) to change it';
+            tx2.title='The deck’s references. Cite with [@key] in any text box';
             /* where it stops, and the slide the rest runs on to */
             if(!_bibHint) bibFitSoon(d2,tx2,a);
           } else
@@ -6546,11 +6529,9 @@
         if(editing){if(cropMode&&selAnnot===i&&!(a.crop&&a.crop.path))
             mkCropHandles(im,layer,s,i);
           else {im.appendChild(mkResize({
-              c:'Drag to resize — the picture keeps its shape. '
-                +'Hold Shift to stretch it',
+              c:'Drag to resize; Shift stretches the picture',
               s:a.lockar
-                ?'Drag to resize — the picture keeps its shape. '
-                  +'Hold Shift to stretch it'
+                ?'Drag to resize; Shift stretches the picture'
                 :'Drag to resize freely. Hold Shift to keep its shape'}));
             im.appendChild(mkRotate());}}
         placeAnnot(im);
@@ -6667,7 +6648,7 @@
           var fph=document.createElement('div');
           fph.className='an-flipempty';
           fph.textContent=editing
-            ?'Empty flip book — Notebook figures, Pictures or Pages on the Object tab put pages in it'
+            ?'Empty flip book: add pages from the Object tab'
             :'';
           fst.appendChild(fph);
         } else if(fdef&&(fdef.src||fpic)){
@@ -6693,8 +6674,7 @@
             var fmiss=document.createElement('div');
             fmiss.className='an-flipempty';
             fmiss.textContent=editing
-              ?'That notebook is not open, and the deck holds no copy of '
-                +'this frame'
+              ?'Notebook not open, and no saved copy of this frame'
               :'';
             fst.appendChild(fmiss);
           }
@@ -6814,8 +6794,7 @@
           fpb.type='button';
           fpb.className='an-flippages'+(ap6.x+(a.w||40)>95?' on-left':'');
           fpb.innerHTML=bic('pages')+'<span>Configure pages</span>';
-          fpb.title='Configure this flip book’s pages: see each one, drag '
-            +'them into order, name them, add more and pick how they turn';
+          fpb.title='Order, name and add pages, and pick how they turn';
           fpb.addEventListener('mousedown',function(ev){ev.stopPropagation();});
           fpb.addEventListener('click',function(ev){
             ev.stopPropagation();ev.preventDefault();showFlipPane(true,i);});

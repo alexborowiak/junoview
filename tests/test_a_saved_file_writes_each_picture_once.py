@@ -672,16 +672,15 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
         ["talk.junoview.html, as File › Download a copy would write the "
          "file now",
          "This presentation is kept in the project file, "
-         "junoview_project.json. Save writes the project file, which is "
-         "not measured here and is not written by the settings below. "
-         "The figures are of the file that File › Download a copy writes."],
+         "junoview_project.json. Save writes the project file, not "
+         "measured here. The figures are for File › Download a copy."],
         ["How Junoview writes files",
          "Kept in this browser, for every file Junoview writes from this "
          "browser."], KEPT, PROJ, SMALL]
     assert got["browser"][0][1] == (
-        "This presentation is kept in this browser only. Save does not "
-        "write a file of this presentation. The figures are of the file "
-        "that File › Download a copy writes.")
+        "This presentation is kept in this browser only. Save writes no "
+        "file of this presentation. The figures are for File › Download a "
+        "copy.")
     # in a project the file is the project's own file of the
     # presentation. A save writes the file on screen, and another file
     # of the project when that file has changed -- so "the next save
@@ -692,18 +691,15 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
         ["talk.junoview.html, as Junoview would write the file now", ""],
         ["How Junoview writes files",
          "Kept in this browser, for every file Junoview writes from this "
-         "browser. Each file in the folder of the project “Proj” is "
-         "written with these settings when that file is saved. After a "
-         "change to any of these settings, the next save of the project "
-         "writes every file in the folder again."], KEPT, PROJ, SMALL]
+         "browser. Each file in “Proj” uses these settings when saved."],
+        KEPT, PROJ, SMALL]
     assert got["folderdue"][1][1] == (
         "Kept in this browser, for every file Junoview writes from this "
-        "browser. A setting has changed since the folder of the project "
-        "“Proj” was last written: the next save of the project writes "
-        "every file in the folder again, with these settings.")
+        "browser. A setting has changed: the next save rewrites every "
+        "file in “Proj”.")
     assert got["projbrowser"][0][1].startswith(
         "This presentation is kept in this browser only, in the project "
-        "“Proj”. Save does not write a file of this presentation.")
+        "“Proj”. Save writes no file of this presentation.")
     assert got["figs"] == ["The whole file", "Pictures, video and sound",
                            "Versions kept in the file", "Everything else"]
     assert got["labels"] == ["Write each picture once",
@@ -719,10 +715,9 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
         "2 pictures are used more than once, on the slides or in the "
         "versions.")
     assert "1 picture is used more than once" in got["say"][1]
-    assert "does not make this file smaller yet" in got["say"][2]
-    assert got["say"][3].endswith(
-        "Writing each picture once would make this file 500 B smaller.")
-    assert "would not make this file smaller" in got["say"][4]
+    assert "No picture is used twice yet" in got["say"][2]
+    assert got["say"][3].endswith("Writing each once would save 500 B.")
+    assert "No picture in this file is used twice" in got["say"][4]
     # a switch says what it costs or saves -- and the first names itself,
     # and the older Junoview by what that Junoview lacks (a date is
     # nothing a Junoview can be checked against), and says what that
@@ -739,8 +734,8 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
     r = got["radio"]
     assert r["id"] == "fsz-hist"
     assert r["legend"] == "The versions a file carries"
-    assert r["why"] == ("History in this browser keeps every version with "
-                        "every picture, whichever of the three is chosen.")
+    assert r["why"] == ("History in this browser keeps every version "
+                        "either way.")
     assert r["dflt"] == "lean" and r["vs"] == ["all", "lean", "none"]
     assert r["labels"] == [
         "Every version, with every picture",
@@ -748,14 +743,10 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
         "presentation",
         "No versions"]
     assert r["says"] == [
-        "A picture deleted from the presentation, or replaced, stays in "
-        "the file for as long as a version shows the picture. This file "
-        "would weigh 900 B.",
-        "Where a version shows a picture that is no longer in the "
-        "presentation, the file holds a small placeholder picture. The "
-        "place, size, crop and words of each box are kept. This file "
-        "weighs 500 B.",
-        "The file holds the presentation as the presentation is now. "
+        "A deleted or replaced picture stays in the file while a version "
+        "shows the picture. This file would weigh 900 B.",
+        "Old versions show a small placeholder for deleted pictures. This "
+        "file weighs 500 B.",
         "Opened in another browser, History starts empty. This file would "
         "weigh 300 B."]
     assert all(not b.endswith("B.") for b in r["bare"])
@@ -777,20 +768,14 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
         "“talk”: 1 version, 900 B",
         "Every presentation: 21 versions of 2 presentations, 5000 B"]
     assert ln["old"][2] == (
-        "Still kept the way an older Junoview kept versions, each version "
-        "a whole copy with every picture: 40 versions of 1 presentation, "
-        "at least 2.42 GB. Junoview moves these versions over one at a "
-        "time while this page is open and nobody is working, and checks "
-        "each moved version against the older copy before the older copy "
-        "is deleted.")
+        "Kept the older, larger way: 40 versions of 1 presentation, at "
+        "least 2.42 GB. Junoview moves these versions over while the page "
+        "is idle.")
     assert got["move"] == [
         "",
         "Moving the older versions: 3 moved, 7 to go.",
-        "One presentation’s older versions could not be moved and are "
-        "still kept the older way. Nothing was deleted.",
-        "The browser refused to store more: the storage this browser "
-        "gives this site is full. Nothing was deleted, and the versions "
-        "that were not moved are still kept the older way."]
+        "Some older versions could not be moved. Nothing was deleted.",
+        "This browser’s storage is full. Nothing was deleted."]
     assert got["fmt"] == ["500 B", "2.42 GB", "24.2 GB"]
     # no row leans on a pronoun for the thing it is about, or on a phrase
     # that names nothing
@@ -809,18 +794,14 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
 
 #: the section every File size dialog ends with
 KEPT = ["Versions kept in this browser",
-        "Each picture is kept once for all the versions of a presentation. "
-        "The sizes below are counted from what is stored: the text of each "
-        "version, and each picture once. The browser’s own figure for "
-        "this site can stay higher for a while after versions are "
-        "deleted."]
+        "Each picture is kept once for all versions. The browser’s own "
+        "figure can stay higher for a while after deleting."]
 #: the switch for a picture pasted or dropped in a project
 PROJ = ["Pictures in a project", "Kept in this browser, for every project."]
 #: Make pictures smaller, and its switch for new pictures
 SMALL = ["Making pictures smaller",
-         "Each picture is changed only where the result is smaller, and the "
-         "picture’s original stays in this browser for exports and for "
-         "Undo."]
+         "A picture changes only if smaller; the original stays for "
+         "exports and Undo."]
 
 FORMS = r"""
 var KEYS={};

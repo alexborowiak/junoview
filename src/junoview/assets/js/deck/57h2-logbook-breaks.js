@@ -328,12 +328,10 @@
     return M;
   }
   /* ---- The doors: Layout › Keep together, and the right-click menu ------ */
-  var LB_KEEPS=[['kn','Keep with next','On the same page as the start of the '
-      +'paragraph after it, as a heading always is'],
-    ['kl','Keep lines together','Never cut by the end of a page: the whole '
-      +'paragraph goes to the next page'],
-    ['w','Widow and orphan control','Never one line of the paragraph alone at '
-      +'the foot or at the head of a page']];
+  var LB_KEEPS=[['kn','Keep with next','Keep on the same page as the next paragraph'],
+    ['kl','Keep lines together','Never split the paragraph across pages'],
+    ['w','Widow and orphan control','No single line left alone at the top or foot '
+      +'of a page']];
   /* the paragraphs the caret is in: each rule on for all of them, and
      whether it is theirs to take off (a heading's are not) */
   function lbKeepState(){

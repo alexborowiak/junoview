@@ -200,8 +200,7 @@ def test_the_tie_says_what_it_is_for_before_you_use_it(out):
     The pane must say so when nothing is selected, rather than hiding the
     tie until something is selected with the pane open."""
     assert "if(!hits.length){" in out
-    assert "A caption or label can show with one page only. " in out
-    assert "'Select it on the slide, then pick its page here.'" in out
+    assert "'Select a caption on the slide, then pick its page here.'" in out
 
 
 def test_filling_a_flip_book_is_one_gesture_not_twelve(out):

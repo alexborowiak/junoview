@@ -510,7 +510,7 @@
       var b=document.createElement('button');
       b.type='button';b.className='dbtn adj-reset';
       b.innerHTML=bic('reset')+' As first drawn';
-      b.title='Put every handle of this shape back where it started';
+      b.title='Put every handle back where it started';
       b.addEventListener('click',function(e){
         e.stopPropagation();
         fmtApply(function(x){if(isShp(x)) delete x.adj;});

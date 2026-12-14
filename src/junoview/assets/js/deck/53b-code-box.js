@@ -1229,10 +1229,8 @@
          browser's own), so the way out of the box is named */
       d.title=lockedAll(a)
         /* a locked box refuses the click that types (codeEditOpen) */
-        ?'This code box is locked, so it cannot be typed in during the '
-          +'show'+(cbRunnable(a)?'; Run beside it runs the code':'')
-        :'Click to type in this code; Shift+Enter runs it and '
-          +'Ctrl+Enter leaves it';
+        ?'This code box is locked'+(cbRunnable(a)?'; Run still runs it':'')
+        :'Click to type; Shift+Enter runs, Ctrl+Enter leaves';
       /* no language label in the show */
       ['mousedown','pointerdown','click','dblclick'].forEach(function(t){
         d.addEventListener(t,function(e){e.stopPropagation();});});
@@ -1582,9 +1580,8 @@
       cbRestart();
       toast((typeof scrList==='function'&&scrList().some(function(sc){
         return sc&&sc.init;}))
-        ?'Variables forgotten — the scripts marked Run at start run again '
-          +'before the next code'
-        :'Variables forgotten — the next run starts from nothing');
+        ?'Variables forgotten. Run at start scripts run again first'
+        :'Variables forgotten');
     });
     /* Escape in a code box being typed in while presenting leaves the box,
        not the show. The editor's Escape ladder reads keys at capture and
@@ -1611,8 +1608,7 @@
         if(cbExe(x)&&!cbRunClick(x)) x.focus={at:nextAnimOrder(s),fx:'run'};
       }));
       if(typeof animPaneSync==='function') animPaneSync();
-      toast(on?'Run as animation: in the show this code runs on a click '
-        +'of its own, and its output appears then'
+      toast(on?'Run as animation: in the show this code runs on its own click'
         :'This code is no longer a step of the animation');
     });
     /* Runnable code may be made display-only, but ordinary code text cannot
@@ -1637,8 +1633,7 @@
       markDirty();refresh();
       bb.setAttribute('aria-pressed',String(!pres.cbBtnOff));
       toast(pres.cbBtnOff
-        ?'No Run button on the boxes — Run is on the Code tab, and '
-          +'Shift+Enter while typing'
+        ?'Run buttons hidden. Use the Code tab or Shift+Enter'
         :pres.cbBtnOut?'Runnable code has its Run button on its output again'
         :'Runnable code has its Run button down its side again');
       cbDeckSync();
@@ -1669,10 +1664,9 @@
       refresh();   /* the side Run button follows it in the show */
       cbDeckSync();
       toast(pres.cbLive
-        ?'While presenting, click into a code box to type in it, and run '
-          +'it if it runs'
+        ?'Code boxes can be typed in while presenting'
         :'Code boxes are no longer typed in while presenting'
-          +(pres.cbShowRun?' — Run beside them still runs them':''));
+          +(pres.cbShowRun?'; Run still runs them':''));
     });
     var sr=$('#cb-showrun');
     if(sr) sr.addEventListener('click',function(){
@@ -1737,8 +1731,8 @@
        where there is no Object tab. */
     if(lockedAll(a)){
       toast(mode==='edit'
-        ?'This code box is locked — unlock it on the Object tab'
-        :'This code box is locked, so it cannot be typed in during the show');
+        ?'This code box is locked. Unlock it on the Object tab'
+        :'This code box is locked');
       return true;
     }
     var box=layer.querySelector('.an-item.an-code[data-idx="'+i+'"]');

@@ -125,17 +125,14 @@
     /* written out as literal bic() calls: the icon contract test reads
        this source (45-images.js openObjSrc says why) */
     [[bic('upload'),'From computer',toProj
-      ?'A picture file from this computer, kept in the project’s images folder'
-      :'A picture file from this computer','computer',picFromComputer],
-     [bic('cellcard'),'From notebook','A figure of an open notebook, kept up '
-      +'to date with it','notebook',picFromNotebook],
-     [bic('link'),'From web','A picture at a web address','web',picFromWeb],
-     [bic('doc'),'From a PDF','Pages of a PDF, each a picture, chosen from '
-      +'pictures of them','pdf',function(){
+      ?'Kept in the project’s images':'','computer',picFromComputer],
+     [bic('cellcard'),'From notebook','Kept up to date','notebook',picFromNotebook],
+     [bic('link'),'From web','','web',picFromWeb],
+     [bic('doc'),'From a PDF','Pick pages','pdf',function(){
         openPdfFile(isLogbook()?'text':'here');}],
-     [bic('folder'),'From files',bn?('A picture already in “'+bn+'”: in its '
-      +'images folder or in any of its files'):'A picture already in this '
-      +(kindWord(presKind(pres))||'presentation'),'files',function(){picFilesOpen();}]
+     [bic('folder'),'From files',bn?('Already in “'+bn+'”')
+      :'Already in this '+(kindWord(presKind(pres))||'presentation'),
+      'files',function(){picFilesOpen();}]
     ].concat(kitPics().length?[[bic('brandkit'),'From the brand kit',
       'A logo or a picture of “'+pres.kit.name+'”','kit',
       function(){kitPicsOpen(btn);}]]:[]).forEach(function(r){
@@ -314,8 +311,7 @@
     if(!shown.length){
       grid.appendChild(pfEl('p','pfp-hint pp-none',rows.length
         ?'No picture matches. Try another name, or In every file.'
-        :(bn?'No pictures in the project yet. Upload pictures adds some to '
-          +'its images folder, ready to use in any of its files.'
+        :(bn?'No pictures in the project yet.'
           :'No pictures in this '+(kindWord(presKind(pres))||'presentation')
           +' yet. From computer adds one.')));
     }
@@ -341,8 +337,7 @@
       cell.appendChild(t);
       /* Copy, to paste into another file of the project */
       if(r.k==='file'){
-        var cp=pfBtn(bic('copy'),'Copy','Copy “'+r.f.path+'”: Ctrl+V puts the '
-          +'picture on a slide of any file of the project, tied to the file',
+        var cp=pfBtn(bic('copy'),'Copy','Copy “'+r.f.path+'”; Ctrl+V pastes it into any file of the project',
           function(){overlayHide(d);projPicCopy(bn,r.f.id);});
         cp.className+=' pjt-copy';
         cell.appendChild(cp);
@@ -357,9 +352,7 @@
       done.id='pic-pick-done';
       acts.appendChild(done);
     } else if(bn){
-      var up=pfBtn(bic('upload'),'Upload pictures…','Add pictures from this '
-        +'computer to the project’s images folder, ready to use in any of its '
-        +'files',function(){
+      var up=pfBtn(bic('upload'),'Upload pictures…','Add pictures to the project’s images folder',function(){
           projUploadAsk(bn,'images',function(){picFilesDraw();},'image/*');});
       up.id='pic-pick-up';
       acts.appendChild(up);

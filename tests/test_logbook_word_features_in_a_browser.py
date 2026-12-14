@@ -923,7 +923,7 @@ def test_a_logbooks_ribbon_is_words_ribbon(page):
     time.sleep(0.5)
     ins = pg.evaluate("""() => [...document.querySelectorAll('#edit-tools button')]
       .filter(b=>b.offsetParent).map(b=>b.textContent.trim())""")
-    for want in ("Table in the text \u25be", "Image", "Link", "Text",
+    for want in ("Table \u25be", "Image", "Link", "Text",
                  "Equation"):
         assert want in ins, (want, ins)
     for gone in ("Web page", "Flip book", "Runnable code"):

@@ -208,7 +208,7 @@
     var b=$('#rbn-layouts'); if(!b) return;
     var lay=rbnLayoutById(rbnCurrentId());
     var name=(lay&&lay.name)||'Default';
-    b.title='Choose a different arrangement of the ribbon. Current: '+name;
+    b.title='Rearrange the ribbon. Current: '+name;
     b.setAttribute('aria-label','Ribbon layouts. Current: '+name);
   }
   /* the below-the-floor toast is shown once a session. The row clips on
@@ -559,17 +559,16 @@
       +' Done</button></div>'
       +'<div class="rbn-gwarn" id="rbn-gal-warn" role="status" hidden>'
       +'<span><b>This ribbon layout is wider than the window.</b> The '
-      +'right-hand toolbar keeps every control reachable.</span>'
+      +'right-hand toolbar shows every control.</span>'
       +'<button class="dbtn" id="rbn-gal-side">'+bic('dockright')
       +' Use Side toolbar</button></div>'
       +'<div class="rbn-gal" id="rbn-gal-list"></div>';
     /* how the gallery works, behind its title's "?" (the one qBtn in this
        file; the gallery is a full-screen overlay, not the ribbon) */
     var gt=ov.querySelector('.rbn-gt');
-    if(gt) gt.parentNode.insertBefore(qBtn('Click a layout to try it. The '
-      +'ribbon changes at once and this stays open, so you can try '
-      +'several. Every layout has the same buttons, and Default puts them '
-      +'back as they ship.','Ribbon layouts'),gt.nextSibling);
+    if(gt) gt.parentNode.insertBefore(qBtn('Click a layout to try it; '
+      +'this stays open. Every layout has the same buttons, and Default '
+      +'restores the original.','Ribbon layouts'),gt.nextSibling);
     document.body.appendChild(ov);
     ov.querySelector('#rbn-gal-close')
       .addEventListener('click',rbnGalleryClose);

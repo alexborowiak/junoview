@@ -347,10 +347,8 @@
       what:takes.length+' slide'
         +(takes.length===1?'':'s')+', '+mediaClock(total)
         +(clicks?', '+clicks+' click'+(clicks===1?'':'s'):''),
-      help:'Kept, each slide speaks when it comes up in the show, its '
-        +'clicks come when you made them, and the next slide follows '
-        +'when it ends: the deck presents itself. The recording travels '
-        +'with the deck. Ctrl+Z takes it all back off.',
+      help:'Kept, the deck presents itself with your voice and clicks. Ctrl+Z '
+        +'undoes it.',
       ok:'Keep narration',alt:'Discard'},
       function(v){
         if(v==='alt'){toast('Narration discarded');return;}
@@ -502,9 +500,9 @@
         if(typeof renderFilm==='function') renderFilm();
         narrPaneSync(true);
         toast(runs&&built
-          ?'Narration kept on this slide. Its clicks are yours to make: '
-            +'Present \u203a Narrate records them too'
-          :'Narration kept on this slide \u2014 Ctrl+Z takes it off',
+          ?'Narration kept on this slide. Its clicks are yours: Present › '
+            +'Narrate records them too'
+          :'Narration kept on this slide',
           runs&&built?6000:undefined);
       });
     });
@@ -592,12 +590,10 @@
     return c?', '+c+' click'+(c===1?'':'s'):', goes on by itself';
   }
   function narrClkTitle(n){
-    if(!narrRuns(n)) return 'Recorded without its clicks: it speaks when '
-      +'the slide comes up, and you click and move on yourself';
-    return (n.clk.length?'Recorded with its clicks: in the show each one '
-      +'comes when you made it, and the next slide follows when it ends'
-      :'In the show the next slide follows when this recording ends')
-      +'. Talk › Recorded clicks turns that off for a talk';
+    if(!narrRuns(n)) return 'Recorded without clicks: you click on yourself';
+    return (n.clk.length?'Recorded with its clicks; the show moves on by itself'
+      :'The show moves on when this recording ends')
+      +'. Talk › Recorded clicks turns this off';
   }
   /* the Talk panel's switch: this run, and the ones after it, play no
      narration (a live talk given over a recorded one) */
@@ -606,9 +602,8 @@
     b.setAttribute('aria-pressed',narrMute?'true':'false');
     var st=b.querySelector('.tk-state');
     if(st) st.textContent=narrMute?'Off':'Playing';
-    b.title=narrMute?'Recorded narration is off for this talk. Press '
-      +'again to let each slide speak':'Each slide with recorded narration '
-      +'speaks when it comes up. Press to give the talk yourself';
+    b.title=narrMute?'Narration is off. Press to play it'
+      :'Narration plays. Press to give the talk yourself';
     /* the recorded clicks' switch, shown where a recording has them. With
        the voice off there is nothing for them to follow. */
     var row=$('#tk-nclk'),c=$('#talk-nclk');
@@ -620,10 +615,8 @@
       var cs=c.querySelector('.tk-state');
       if(cs) cs.textContent=off?'Off':'Playing';
       c.title=narrMute?'Narration is off, so nothing moves by itself'
-        :narrClkOff?'You click and move on yourself while the recording '
-          +'speaks. Press to let the recording make its clicks and move on'
-        :'Each recorded click comes when it was made, and the next slide '
-          +'follows when the recording ends. Press to click yourself';
+        :narrClkOff?'You click while the recording plays. Press to use its clicks'
+        :'The recording makes its clicks. Press to click yourself';
     }
   }
   function narrationBoot(){

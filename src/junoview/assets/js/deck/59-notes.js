@@ -640,8 +640,7 @@
   function jnDo(nm,ops,quiet){
     if(!nm||!ops||!ops.length) return false;
     if(jnRo(nm)){
-      toast('“'+jnPageName(nm)+'” is read only in this project: untick '
-        +'Read only in File control to change the page’s notes',6000);
+      toast('“'+jnPageName(nm)+'” is read only. Untick Read only in File control to edit it',6000);
       return false;
     }
     var hit=false;

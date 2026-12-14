@@ -230,8 +230,8 @@
       }
       if(!first){
         folderPlay=null;
-        toast('“'+sh.name+'” has no slides yet: pick slides on the '
-          +'project’s page and choose Add to a custom show',7000);
+        toast('“'+sh.name+'” has no slides yet. Pick slides and choose Add to a '
+          +'custom show',7000);
         return;
       }
     } else if(deck){
@@ -377,10 +377,8 @@
       return 'Slides move between files, not into a project';
     var sk=presKind(src)||'',dk=presKind(dst)||'';
     if(sk==='logbook'||dk==='logbook')
-      return 'A logbook’s pages hold the logbook’s running text: logbook '
-        +'pages move within their logbook, not between files';
-    if(dk==='starboard') return 'A starboard is one board: put the '
-      +'slides in a presentation';
+      return 'Logbook pages move only within their logbook';
+    if(dk==='starboard') return 'A starboard has no slides';
     if(sk==='notes'||dk==='notes') return 'A notes page has no slides';
     var have=folderSidsOf(src),idx=[];
     sids.forEach(function(s){var i=have.indexOf(s);if(i>=0) idx.push(i);});
@@ -492,8 +490,7 @@
       +'to split the starboard at',6000);return;}
     if(k==='notes'){toast('A notes page has no headings to split at',6000);return;}
     if(runs.length<2){
-      toast('Split into files makes a file for each heading — this one has '
-        +'no headings yet (right-click a thumbnail: New heading)',8000);
+      toast('No headings to split at. Right-click a thumbnail for New heading',8000);
       return;
     }
     askText({title:'Split into separate files',
@@ -552,8 +549,7 @@
     var k=presKind(got[0].d)||'';
     if(k==='starboard'||got.some(function(x){
       return (presKind(x.d)||'')!==k;})){
-      toast('Only files of one kind join into one: presentations, or '
-        +'logbooks (a starboard is one board)',8000);
+      toast('Only files of one kind can be joined',8000);
       return;
     }
     askText({title:'Join into one file',value:binderFreeName(nm+' joined'),
@@ -627,8 +623,7 @@
       if(presentationByName(v)){
         toast('There is already something called “'+v+'”',6000);return;}
       if(!window.showDirectoryPicker){
-        toast('This browser cannot create a project folder. Use a browser that '
-          +'supports choosing folders.',8000);return;
+        toast('This browser cannot create a project folder',8000);return;
       }
       /* Never overwrite a project already on disk, even if this browser
          has not opened it yet. */
@@ -1384,8 +1379,7 @@
   }
   function folderSaveDisk(nm,pick,choice){
     if(!window.showDirectoryPicker){
-      toast('This browser cannot write a folder. Download as one file saves '
-        +'the project and every file in the project as one file',8000);
+      toast('This browser cannot write a folder. Use Download as one file',8000);
       return;
     }
     flushTextEdits();
@@ -1498,8 +1492,8 @@
   /* ---- opening a folder from disk --------------------------------------- */
   function folderOpenDisk(){
     if(!window.showDirectoryPicker){
-      toast('This browser cannot open a folder: open the folder’s '
-        +'group.junoview.html, or one of the files in the folder',8000);
+      toast('This browser cannot open a folder. Open its group.junoview.html '
+        +'instead',8000);
       return;
     }
     window.showDirectoryPicker({mode:'readwrite',id:'junoview-folders'})
@@ -1690,8 +1684,8 @@
         if($('#deck-folder')) folderPageDraw();
         toast((n?n+' file'+(n===1?'':'s')+' in “'+nm+'” changed on disk'
           +' and '+(n===1?'was':'were')+' loaded again':'')
-          +(held?(n?'. ':'')+'“'+held+'” changed on disk while open here:'
-            +' close it and open the folder again to load that version':''),
+          +(held?(n?'. ':'')+'“'+held+'” changed on disk. Reopen the folder to '
+            +'load it':''),
           8000);
         void added;
         });
@@ -2267,8 +2261,7 @@
     e.preventDefault();e.stopPropagation();
     var files=fdpClipFiles(e.clipboardData);
     if(!files.length){
-      toast('Nothing to paste: copy a picture or a file, then press Ctrl+V '
-        +'here to put it in the selected folder',6000);
+      toast('Nothing to paste. Copy a picture or file first',6000);
       return;
     }
     fdpAddFiles(nm,fdpPasteDir(nm,files),files,true);
@@ -2362,10 +2355,9 @@
     askYes({title:one?'Bring '+names+' into the project?'
       :'Bring '+todo.length+' files into the project?',
       what:'All of the content of '+names+' will be copied into the project '
-        +'“'+nm+'” and kept there. A change to the '
-        +(one?'original file':'original files')+' outside the project '
-        +'will no longer show here. The original files stay unchanged. '
-        +'Bringing files into the project cannot be undone.',
+        +'“'+nm+'”. Later changes to the '
+        +(one?'original':'originals')+' will not show here. '
+        +'This cannot be undone.',
       ok:one?'Bring file in':'Bring '+todo.length+' files in',
       cancel:'Keep outside'},function(y){
       if(y!==true) return;
@@ -2622,8 +2614,7 @@
         e.preventDefault();pjtSel=item.key;pjtMenu(row,e);});
       files.appendChild(row);
       if(item.k==='dir'&&!item.shut&&!item.n){
-        var drop=fdpEl('div','pjt-dropzone','Empty. Drop files here, or '
-          +'select the folder and paste a picture with Ctrl+V');
+        var drop=fdpEl('div','pjt-dropzone','Empty. Drop files here');
         drop.dataset.path=item.path;files.appendChild(drop);
       }
     });
@@ -3057,8 +3048,8 @@
     var wrap=fdpEl('div','fdp-files fdp-icons');
     wrap.setAttribute('role','list');
     if(!b.members.length&&!(b.files||[]).length){
-      wrap.appendChild(fdpEl('p','fdp-none','This project is empty. '
-        +'Choose New above to create a file, or Open to add an existing file.'));
+      wrap.appendChild(fdpEl('p','fdp-none','This project is empty. Use New or '
+        +'Open above.'));
       return wrap;
     }
     var open={};
@@ -3096,8 +3087,7 @@
       }
       var grid=fdpEl('div','fdp-ig-grid');
       if(!s.tiles.length)
-        grid.appendChild(fdpEl('span','fdp-ig-empty','Empty folder. Drop '
-          +'files here, or click the folder and paste a picture with Ctrl+V.'));
+        grid.appendChild(fdpEl('span','fdp-ig-empty','Empty folder. Drop files here.'));
       s.tiles.forEach(function(it){grid.appendChild(fdpIconTile(nm,it));});
       sec.appendChild(grid);
       wrap.appendChild(sec);
@@ -3266,8 +3256,8 @@
     var ul=fdpEl('div','ct-list fdp-files');
     ul.setAttribute('role','list');
     if(!b.members.length){
-      ul.appendChild(fdpEl('p','fdp-none','This project is empty. '
-        +'Choose New above to create a file, or Open to add an existing file.'));
+      ul.appendChild(fdpEl('p','fdp-none','This project is empty. Use New or Open '
+        +'above.'));
       return ul;
     }
     /* the ones hidden from the tabs last, in their own order */
@@ -3573,9 +3563,7 @@
     sectionRuns().forEach(function(x){
       if(cur>=x.at&&cur<x.at+x.n) r=x;});
     if(!r||!r.id){
-      toast('This slide is under no heading. Make a heading with New '
-        +'section, or pick the slides in the Slide sorter (Make a new '
-        +'presentation)',8000);
+      toast('This slide is under no heading. Add one with New section',8000);
       return;
     }
     folderMakeSection(r.id);
@@ -3585,8 +3573,7 @@
        ||(typeof isColPres==='function'&&isColPres(pres))) return;
     var k=presKind(pres)||'',lb=k==='logbook';
     if(k==='starboard'){
-      toast('A starboard is one board, with no slides to make a new '
-        +'presentation from',6000);
+      toast('A starboard has no slides to move',6000);
       return;
     }
     if(k==='notes') return;
@@ -3596,8 +3583,7 @@
       .sort(function(a,b){return a-b;});
     if(!idxs.length) return;
     if(idxs.length>=pres.slides.length){
-      toast('Those are all the slides of “'+pres.name+'”: it is a '
-        +'presentation of its own already. Pick fewer, or one heading',8000);
+      toast('Those are all the slides of “'+pres.name+'”. Pick fewer',8000);
       return;
     }
     /* picked slides that are one whole heading are that heading */
@@ -3618,8 +3604,8 @@
       var pid=partOfSlide(slides[0]);
       if(!(pid&&secId===pid&&slides.every(function(s){
           return partOfSlide(s)===pid;}))){
-        toast('Slides of a linked presentation go with it: right-click its '
-          +'heading and make the whole of it a new presentation',8000);
+        toast('Slides of a linked presentation move with it. Right-click its '
+          +'heading',8000);
         return;
       }
       lk=partLink(pid);
@@ -3788,8 +3774,7 @@
       /* the two ways of duplicating, side by side */
       fdpDupRows(mm,nm,m);
       fdpMenuRow(mm,'export','Save as own file',function(){fdpSaveOwn(nm,m);},
-        '\u201c'+sn+'\u201d leaves the project and is a presentation of its '
-          +'own among your presentations');
+        '\u201c'+sn+'” leaves the project as a file of its own');
       fdpMenuRow(mm,'eraser','Delete',function(){fdpDelete(nm,m);},
         'Delete \u201c'+sn+'\u201d, asked first','fdp-del');
     } else {
@@ -3811,8 +3796,7 @@
     if(window.showSaveFilePicker&&typeof svSaveAlone==='function')
       fdpMenuRow(mm,'download','Save a copy elsewhere\u2026',function(){
         svSaveAlone(m.deck);},
-        'A copy of \u201c'+sn+'\u201d as a file of its own, where you '
-          +'choose. The project keeps its own');
+        'A copy of \u201c'+sn+'” as a separate file');
   }
   /* out of the binder, a presentation of its own, named as it read here */
   function fdpSaveOwn(nm,m){
@@ -3823,8 +3807,7 @@
     var why=(to!==m.deck)?renamePresByName(m.deck,to):false;
     if(why&&typeof why==='string') toast(why,6000);
     var now=(savedByName(to)||draftGet(to))?to:m.deck;
-    fdpSay='\u201c'+now+'\u201d is its own file now, among your '
-      +'presentations, and no longer in this project';
+    fdpSay='\u201c'+now+'” is its own file now, out of this project';
     setTimeout(folderPageDraw,0);
   }
   /* Deleted for good, asked first. A file kept in the project can be
@@ -3916,9 +3899,8 @@
         tile.dataset.i=String(i);tile.dataset.deck=m.deck;
         tile.appendChild(fdpEl('span','ct-n',String(i+1)));
         try{tile.appendChild(miniDiagram(s));}catch(err){}
-        tile.title='Click to pick this slide (Ctrl or Shift: pick more '
-          +'slides); drag the picked slides to another file or a custom '
-          +'show; double-click to open this slide';
+        tile.title='Click to pick, Ctrl or Shift for more; drag to move; '
+          +'double-click to open';
         tile.addEventListener('pointerdown',function(e){
           if(e.button!==0) return;
           fdpTileDown(e,nm,m.deck,i);
@@ -4165,9 +4147,7 @@
       }));
     card.appendChild(hd);
     var list=fdpEl('div','fdp-runs');
-    if(!s.runs.length) list.appendChild(fdpEl('p','fdp-none','No slides yet: '
-      +'use Add slides, or pick slides in File control and choose Add to a '
-      +'custom show.'));
+    if(!s.runs.length) list.appendChild(fdpEl('p','fdp-none','No slides yet.'));
     s.runs.forEach(function(r,ri){list.appendChild(fdpRunRow(nm,b,s,r,ri));});
     card.appendChild(list);
     return card;
@@ -4541,8 +4521,7 @@
     });
     if(!(b.shows||[]).length){
       var p=document.createElement('div');p.className='lk-say';
-      p.textContent='No custom shows yet: a custom show is slides from any '
-        +'file in the project, in any order.';
+      p.textContent='No custom shows yet.';
       m.appendChild(p);
     }
     shtMenuRow(m,'New custom show',function(){folderShowNew(nm,[]);});

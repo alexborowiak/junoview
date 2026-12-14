@@ -501,10 +501,8 @@
       col.appendChild(b);
       return b;
     }
-    btn('story-play','play','Play from here','Play the slide from the '
-      +'stop that is lit, on the stage, as the room will see it -- the '
-      +'clicks a moment apart, the ones that come by themselves on their '
-      +'own time. A click or Esc stops it',storyPlay);
+    btn('story-play','play','Play from here','Play the slide from the lit stop. A '
+      +'click or Esc stops it',storyPlay);
     btn('story-in','appear','Arrives here','The selected objects arrive '
       +'on the click that is lit',function(){
         storyPlace('in',selIdxs());});

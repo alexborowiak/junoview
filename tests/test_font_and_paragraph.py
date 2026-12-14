@@ -30,7 +30,7 @@ def test_the_presentation_style_system_is_on_home(out):
     assert '<span class="rbn-lab">Whole deck</span>' in out
     for cid in ("dsg-styles", "dsg-tokens", "dsg-std", "dsg-design-btn"):
         assert f'id="{cid}"' in out, cid
-    assert "menuHead(list,'in this deck');" in out
+    assert "if(ids.length) menuHead(list,'in this deck');" in out
     assert ("var ids=styleOrder().filter(function(id){return "
             "worn[id]||id===openEdit;});") in out
     # Design keeps the four groups that are about the page itself
@@ -118,7 +118,8 @@ def test_the_small_things_the_screenshots_showed(out):
     assert "Smaller</button>" not in cell and "Bigger</button>" not in cell
     # the whole-deck scale rows inside the Text styles window keep their
     # words: they are menu rows, not glyph buttons in a row
-    assert "the whole deck's type, in proportion\">A&#8722; Smaller</button>" in html
+    assert ('title="Make every text style one step smaller"\n'
+            '                      >A&#8722; Smaller</button>') in html
     # four segments of one width, so the S is not the wide one
     assert (".rbn-cell#tx-run-style .dbtn.etm{min-width:30px;"
             "justify-content:center;") in out

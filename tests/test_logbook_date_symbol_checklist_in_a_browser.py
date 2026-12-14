@@ -76,7 +76,7 @@ def test_date_symbol_stamp_and_checklist(page):
     _caret_at(pg, 1, 0)
     _menu_pick(pg, "lb-date", "lb-date-menu",
                "[...document.querySelectorAll('#lb-date-menu .dc-mi')]"
-               ".find(b=>/entry stamp/.test(b.textContent)).click()")
+               ".find(b=>/Entry heading/.test(b.textContent)).click()")
     paras = pg.evaluate(PARAS)
     stamp = [p for p in paras if p[1] == "h2"]
     assert stamp and str(date.today().year) in stamp[0][0], paras

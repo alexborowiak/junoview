@@ -620,8 +620,7 @@ def test_with_no_network_it_says_so(open_deck):
     _give(pg, _pdf(1), wait=False)
     pg.wait_for_function("window.__ok!==undefined", timeout=30000)
     assert _say(pg) == (
-        "pdf.js, which reads PDFs, could not be loaded. The library comes "
-        "from the internet the first time a PDF is opened. Try again with a "
+        "The PDF reader could not load. The first PDF needs an internet "
         "connection.")
     _shot(pg, "pdf-offline.png")
     pg.keyboard.press("Escape")

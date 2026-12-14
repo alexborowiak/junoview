@@ -591,7 +591,8 @@ def test_the_menu_says_what_the_promise_actually_is(out):
     assert "function setPrivSel(on){" in out
     assert "if(on) a.priv=1; else delete a.priv;" in out
     assert "menuHead(m,'who sees it');" in out
-    assert "+'to the audience, or in a PDF or .pptx','eye');" in out
+    assert "'Only on your screen and presenter view; never in the show, a " \
+        "PDF or .pptx','eye');" in out
 
 
 # ---- What a picture says it shows ----

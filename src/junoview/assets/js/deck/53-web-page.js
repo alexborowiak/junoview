@@ -80,9 +80,8 @@
   function webFrameWarn(url){
     webFrameCheck(url,function(j){
       if(!j.refuses) return;
-      toast(webHost(url)+' refuses to be shown inside another page ('
-        +j.why+'), so the box will stay blank. Keep a picture of it '
-        +'instead: Object \u203a Web page \u203a Take a picture',9000);
+      toast(webHost(url)+' cannot be shown inside a slide ('
+        +j.why+'). Use Object › Web page › Take a picture',9000);
     });
   }
   /* the box as a picture: the page as it is on the screen, cut to the
@@ -92,8 +91,8 @@
     if(!a||a.k!=='web') return;
     var md=navigator.mediaDevices;
     if(!md||!md.getDisplayMedia){
-      toast('This browser cannot take a picture of a page \u2014 use From '
-        +'a picture file');return;
+      toast('This browser cannot take a picture of a page. Use From a picture '
+        +'file');return;
     }
     var stream=null;
     md.getDisplayMedia({video:{displaySurface:'browser'},audio:false,
@@ -118,8 +117,7 @@
       var src=cv.toDataURL('image/jpeg',0.86);
       fmtApply(function(x){if(x.k==='web'){x.snap=src;
         x.snapAt=new Date().toISOString().slice(0,10);}});
-      toast('A picture of the page is kept \u2014 it stands in for the page '
-        +'offline, in a PDF and in a .pptx');
+      toast('Picture kept. It stands in for the page offline and in exports');
     }).catch(function(err){
       if(err&&err.name!=='NotAllowedError'&&err.name!=='AbortError')
         toast('Could not take a picture of the page: '
@@ -190,11 +188,10 @@
     }
     var idx=selAnnot;
     row(bic('image'),a.snap?'Take a new picture of it':'Take a picture of it',
-      'The page as it is on the screen now, kept in the deck: it stands in '
-      +'for the page offline, in a PDF and in a .pptx. Your browser asks '
-      +'which tab to share \u2014 choose this one',function(){webSnapTake(idx);});
-    row(bic('open'),'From a picture file','A screenshot or any picture, '
-      +'kept as the page\u2019s picture',webSnapFile);
+      'Keep a picture for offline and exports. Share this tab when '
+        +'asked',function(){webSnapTake(idx);});
+    row(bic('open'),'From a picture file','Use a picture file as the page’s '
+      +'picture',webSnapFile);
     row(bic('trash'),'Remove the picture','Keep the live page only',
       function(){fmtApply(function(x){if(x.k==='web'){delete x.snap;
         delete x.snapAt;}});},!a.snap);

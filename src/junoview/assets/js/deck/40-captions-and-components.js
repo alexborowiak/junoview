@@ -329,14 +329,11 @@
     ['content', 'Content',          'doc',
      'The words, the picture or the figure itself'],
     ['text',    'Text style',       'textcase',
-     'Typeface, text size, colour, bold and italic, alignment, line and '
-     +'paragraph spacing'],
+     'Font, size, colour, bold, italic, alignment and spacing'],
     ['fill',    'Fill and border',  'fill',
-     'Fill and background, the border or line, the shape\u2019s outline, '
-     +'shadow, see-through and picture corrections'],
+     'Fill, border, outline, shadow, opacity and picture corrections'],
     ['size',    'Size',             'width',
-     'Width and height \u2014 and, for a set of several objects, how '
-     +'they sit together'],
+     'Width and height, and how a group sits together'],
     ['place',   'Position',         'locate',
      'One spot on every slide'],
     ['turn',    'Rotation',         'rotr',
@@ -344,7 +341,7 @@
     ['crop',    'Crop',             'crop',
      'How a picture or figure is cropped'],
     ['anim',    'Animation',        'appear',
-     'How each clone arrives, leaves and moves while it is on the slide']];
+     'How each clone arrives, leaves and moves']];
   var CMP_FIELDS={
     text:['size','font','b','i','u','strike','align','lh','pspace','paft',
       'ind','list','arc','color','txcol','txop','thead','grid','cols','ts',
@@ -469,8 +466,7 @@
     ['both','Same look and place',['text','fill','size','place','turn'],
      'Look, size and spot follow; each clone keeps its own words'],
     ['all','Exactly the same',CMP_SWITCHES.map(function(s){return s[0];}),
-     'Everything follows, the words too: change any clone and every '
-     +'other one matches']];
+     'Everything follows, words too']];
   function cmpPresetKeys(link){
     if(Array.isArray(link)) return link.slice();
     for(var i=0;i<CMP_PRESETS.length;i++)
@@ -734,10 +730,7 @@
     p.className='sh-menu mast-panel';p.id='mast-panel';
     var head=menuHead(p,'masters');
     /* what a master is, behind the heading's "?" */
-    head.appendChild(qBtn('A master is a look slides inherit, live: a '
-      +'background and objects such as a logo or a footer band, drawn '
-      +'behind every slide that uses it. Change the master, or push a new '
-      +'look to its component, and every slide using it follows.',
+    head.appendChild(qBtn('A background and objects (a logo, a footer) drawn behind every slide that uses it. Change the master and they all follow.',
       'Slide master'));
     var x=document.createElement('button');
     x.className='dbtn dc-icon rd-close';x.type='button';
@@ -784,8 +777,7 @@
         body.appendChild(chips);
         var cl=cmpList();
         var lab2=document.createElement('div');lab2.className='mast-lab';
-        lab2.textContent='objects behind the slide \u2014 a clone set '
-          +'drawn behind every slide that wears it';
+        lab2.textContent='objects behind the slide';
         body.appendChild(lab2);
         var run=document.createElement('div');run.className='mast-run';
         function opt(host,label,on,tip,fn){
@@ -806,8 +798,7 @@
         body.appendChild(run);
         if(!cl.length){
           var none=document.createElement('div');none.className='rd-state';
-          none.textContent='No clone sets yet \u2014 select things, then '
-            +'Object \u2192 Add a clone';
+          none.textContent='No clone sets yet';
           body.appendChild(none);
         }
         /* top and bottom, centred, too */
@@ -1112,14 +1103,11 @@
         ?'Linked objects each keep their own content'
         :off?('Crop: this set has no picture or figure to crop')
         :(r[0]==='size')?'Width, height: which the clones share'
-        :(r[0]==='place')?'Left, centre or right, top, middle or bottom: '
-          +'which the clones line up on'
+        :(r[0]==='place')?'Which edge or centre the clones line up on'
         :(r[1]+(on?' is linked: ':' is not linked: ')+r[3].charAt(0)
           .toLowerCase()+r[3].slice(1)+(on
-          ?' \u2014 the same on every clone. Click to let each clone '
-           +'keep its own.'
-          :' \u2014 each clone keeps its own. Click to make every clone '
-           +'match this one.'));
+          ?'. Click to let each clone keep its own.'
+          :'. Click to share it with every clone.'));
     });
     /* folded, the button says what is linked (data-say): the ribbon's own
        readout takes one pressed button per control */
@@ -1211,11 +1199,9 @@
     ['content','Content',
      'The words, the picture or the figure itself'],
     ['text',   'Text style',
-     'Typeface, text size, colour, bold and italic, alignment, line and '
-     +'paragraph spacing'],
+     'Font, size, colour, bold, italic, alignment and spacing'],
     ['fill',   'Fill and border',
-     'Fill and background, the border or line, the shape\u2019s outline, '
-     +'shadow, see-through and picture corrections'],
+     'Fill, border, outline, shadow, opacity and picture corrections'],
     ['font',   'Font and emphasis',
      'Typeface, bold, italic, underline and strikethrough'],
     ['textSize','Text size',       'The size of the words'],
@@ -1348,21 +1334,13 @@
   /* Where a copy can go. Every row but `here` puts one on each chosen slide
      that has none yet, in the same spot as the copy being added from. */
   var CMP_WHERE={
-    here:['On this slide, beside it','A second one here, a little offset '
-      +'\u2014 drag it where you want it'],
-    next:['On the next slide','One on the slide after this one, in the '
-      +'same spot as this one'],
-    after:['On every slide after this one','One on each slide after this '
-      +'that has none yet, in the same spot as this one'],
-    before:['On every slide before this one','One on each slide before '
-      +'this that has none yet, in the same spot as this one'],
-    section:['On every slide in this section','One on each slide of this '
-      +'slide\u2019s section that has none yet, in the same spot'],
-    every:['On every slide','One on every slide that has none yet, in '
-      +'the same spot as this one'],
-    list:['On the slides you list\u2026','Type slide numbers and ranges, '
-      +'such as 2-5, 8, 11: one goes on each that has none yet, in the '
-      +'same spot as this one']};
+    here:['On this slide, beside it','A second one here, slightly offset'],
+    next:['On the next slide','One on the next slide, in the same spot'],
+    after:['On every slide after this one','One on each later slide that has none, same spot'],
+    before:['On every slide before this one','One on each earlier slide that has none, same spot'],
+    section:['On every slide in this section','One on each slide in this section that has none, same spot'],
+    every:['On every slide','One on every slide that has none, same spot'],
+    list:['On the slides you list\u2026','Slides such as 2-5, 8, 11 that have none, same spot']};
   /* the slides of this slide's section: the run of slides that share its
      section, as the strip shows them (sectionRuns) */
   function cmpSectionSlides(si){
@@ -1441,8 +1419,7 @@
       var idxs=cmpSelIdxs();
       if(!idxs.length){toast('Select something first');return;}
       if(idxs.some(function(i){return s.annots[i].cmp;})){
-        toast('Part of the selection is already a clone or linked \u2014 '
-          +'select it alone, or Unlink it first');
+        toast('Part of the selection is already a clone or linked; select it alone or unlink it');
         return;
       }
       /* rows picked in the grid are stored as a set stores them: Width and
@@ -1459,8 +1436,7 @@
     var n=cmpPlaceMany(id,where,from,list);
     if(!n&&made){markDirty();refresh();}   /* the set is the change */
     if(n&&where==='here')
-      toast('Clone added beside it \u2014 drag it where you want it. '
-        +'Change one and the other follows');
+      toast('Clone added. Change one and the other follows');
     else if(n)
       toast('Clone added to '+n+' slide'+(n===1?'':'s'));
     else toast(cmpWhereNone(where));
@@ -1474,8 +1450,7 @@
     var L=cmpLast(),n=slideCount();   /* as the strip numbers them */
     askText({title:'Add a linked copy to these slides',value:L.list||'',
       label:'Slide numbers',ok:'Add copies',
-      note:'Numbers and ranges, separated by commas: 2-5, 8, 11. Slides '
-        +'that already have one are skipped.'},function(txt){
+      note:'Such as 2-5, 8, 11. Slides with one already are skipped.'},function(txt){
       if(txt===null) return;
       var p=cmpParseSlides(txt,n);
       if(p.bad.length||!p.idx.length){
@@ -1596,8 +1571,7 @@
         ?('On every slide in \u201c'+secName(secId)+'\u201d')
         :CMP_WHERE[w][0];
       if(go>=0) txt+=' \u2014 '+go+' to go';
-      var b=row(where,txt,CMP_WHERE[w][1]+'. The Linked copy button '
-        +'does what you pick here, from then on',function(){
+      var b=row(where,txt,CMP_WHERE[w][1]+'. Linked copy will then do this',function(){
           if(w==='list') cmpAskSlides(); else cmpCloneNow(w);
         },'plus',L.where===w?'last':'');
       b.disabled=go===0;
@@ -1610,15 +1584,13 @@
         :(keys.indexOf('x')>=0&&keys.indexOf('y')>=0);
       whereRows.here.disabled=on;
       whereRows.here.title=on
-        ?'These copies share one spot, so a second one on this slide '
-          +'would sit exactly on top of this one'
-        :CMP_WHERE.here[1]+'. The Linked copy button does what you pick '
-          +'here, from then on';
+        ?'These copies share one spot, so a second would sit on top'
+        :CMP_WHERE.here[1]+'. Linked copy will then do this';
     }
     if(def){
       menuHead(where,'this set');
       row(where,'Rename \u201c'+(def.name||'Clones')+'\u201d\u2026',
-        'The name the Clone button on the Objects tab lists this set by',
+        'The name shown in the Clone list',
         function(){
           askText({title:'Rename this set of clones',value:def.name||'',
             ok:'Rename'},function(nm){
@@ -1656,8 +1628,7 @@
     var old=$('#cmp-link-menu'); if(old){overlayDrop(old);return;}
     var s=pres.slides[cur]; if(!s) return;
     var idxs=cmpSelIdxs();
-    if(idxs.length<2){toast('Select two or more objects to link \u2014 '
-      +'Shift+click adds one to the selection');return;}
+    if(idxs.length<2){toast('Select two or more objects to link (Shift+click)');return;}
     var L=cmpLast(),keys=L.link.slice(),from=L.from;
     var ord=cmpLinkOrder(idxs);
     var sel=idxs.map(function(i){return s.annots[i];});
@@ -1684,10 +1655,8 @@
       var off=!keys.length&&!some.length;
       go.innerHTML=bic(off?'unlink':'link')+' '
         +(off?'Remove links':'Update links');
-      go.title=off?'Remove the links between the selected objects. Each '
-        +'object keeps its current look'
-        :'Link the selected objects in what is ticked, and remove the links '
-          +'in what is not';
+      go.title=off?'Unlink the selected objects; their looks stay'
+        :'Link what is ticked; unlink what is not';
     }
     function opt(cls,on,lead,txt,sub,tip,fn){
       var b=document.createElement('button');
@@ -1840,8 +1809,7 @@
     if(!active){toast('Choose a source first');renderLinkPane();return;}
     var gs=cmpInstances(cmpPaneSource.id);
     if(cmpHasPlace(active.def)&&gs.some(function(g){return g.si===cur;})){
-      toast('These copies share one position. Uncheck Left and Top to add '
-        +'another on this slide');return;
+      toast('These copies share one position; untick Left and Top to add another here');return;
     }
     var bb=cmpInstBox(cmpPaneSource.si,cmpPaneSource.id,cmpPaneSource.inst);
     var at=bb?{x:(bb.l+bb.r)/2,y:(bb.t+bb.b)/2}:{x:50,y:50};
@@ -1853,7 +1821,7 @@
     var made=cmpPlace(cmpPaneSource.id,at,cur,cmpPaneSource,false);
     if(!made){toast('Nothing was added');return;}
     renderLinkPane();
-    toast('Linked copy added. Change either one and the linked properties follow');
+    toast('Linked copy added');
   }
   function cmpPaneSetType(id,k,on){
     var def=cmpStore()[id];if(!def) return;
@@ -1878,8 +1846,7 @@
       return cmpInstances(id).length;});
     if(!ids.length){
       var e=document.createElement('div');e.className='lp-empty';
-      e.textContent='No linked copies yet. Select something on the slide and '
-        +'start in Create.';body.appendChild(e);return;
+      e.textContent='No linked copies yet.';body.appendChild(e);return;
     }
     ids.forEach(function(id){
       var def=cmpStore()[id],gs=cmpInstances(id);
@@ -1907,10 +1874,8 @@
     var active=cmpPaneActive(),objects=active?(active.def.items||[]):cmpPaneObjects();
     var intro=document.createElement('div');intro.className='lp-intro';
     intro.textContent=active
-      ?'This source stays here while you change slides. Add as many linked '
-        +'copies as you need.'
-      :'Select one or more objects. Choose what should stay linked, then keep '
-        +'that selection as the source.';
+      ?'The source stays while you change slides. Add copies anywhere.'
+      :'Select objects, choose what stays linked, then keep them as the source.';
     body.appendChild(intro);
     if(active){
       var source=document.createElement('div');source.className='lp-source';
@@ -2197,9 +2162,7 @@
     b.title=n
       ?('Put a clone of one of this deck\u2019s '+n+' clone set'
         +(n===1?'':'s')+' on this slide')
-      :('Put a clone of one of this deck\u2019s clone sets on this '
-        +'slide. Make a set first: select something, then Object '
-        +'\u2192 Add a clone');
+      :('Make a clone set first: select something, then Object → Add a clone');
   }
   function cmpPickMenu(btn){
     var old=$('#cmp-pick-menu'); if(old){overlayDrop(old);return;}
@@ -2208,8 +2171,7 @@
     m.className='sh-menu match-menu cmp-menu';m.id='cmp-pick-menu';
     menuHead(m,'a clone of');
     if(!list.length){
-      menuHead(m,'no clone sets yet \u2014 select something, then '
-        +'Object \u2192 Add a clone');
+      menuHead(m,'no clone sets yet');
     }
     list.forEach(function(c){
       var def=cmpStore()[c.id]||{};
@@ -2221,14 +2183,13 @@
         +(here?', one here already':'')+'</span>';
       b.title=cmpHasPlace(def)
         ?'In the spot every clone of this set shares'
-        :'In the middle of the slide \u2014 drag it where you want it';
+        :'In the middle of the slide';
       /* a place-linked set shares one spot, so a second on this slide would
          sit exactly on top of the first (the Object tab's Add a clone
          refuses it for the same reason) */
       if(here&&cmpHasPlace(def)){
         b.disabled=true;
-        b.title='This slide has one already, and every clone of this '
-          +'set shares one spot';
+        b.title='This slide has one; clones of this set share one spot';
       }
       b.addEventListener('click',function(e){
         e.stopPropagation();overlayDrop(m);
@@ -2725,8 +2686,7 @@
         var msg='“'+t.label+'” applied';
         if(r&&r.named) msg+=' — '+r.named+' box'+(r.named===1?'':'es')
           +' were named from their size first';
-        else if(r&&!r.styled) msg+=' — but nothing here wears a named '
-          +'style, so nothing moved. Tick the box below to name them.';
+        else if(r&&!r.styled) msg+=' — but no box here has a named style, so nothing moved. Tick the box below to name them.';
         toast(msg+(r&&r.styled?'. Ctrl+Z undoes it.':''));
       });
       return c;
@@ -2801,10 +2761,7 @@
           /* a sentence of its own when the page kept its colour */
           +(kept?'.':'')
           +(kept?(' The slide background stayed as it was'
-            +(themeReadsOnPage()?'.':' \u2014 and these colours were '
-              +'made for another page, so some text is hard to read on '
-              +'it. Tick \u201cChange the slide background too\u201d and '
-              +'pick the theme again to take its page as well.')):''),
+            +(themeReadsOnPage()?'.':' — these colours suit another background, so some text is hard to read. Tick “Change the slide background too” and pick the theme again.')):''),
           kept?9000:6000);
       });
       return c;
@@ -2899,7 +2856,7 @@
       saveMyStyleSets(list);
       build();
       showSaved($('#ss-grid'));
-      toast('“'+nm+'” saved — it is offered on every deck you open here');
+      toast('“'+nm+'” saved for every deck');
       });
     });
     /* saved looks, out and in */
@@ -2920,8 +2877,7 @@
       saveColourTheme(nm);
       build();
       showSaved($('#ss-cgrid'));
-      toast('\u201c'+nm+'\u201d saved \u2014 it is offered on every deck '
-        +'you open here');
+      toast('\u201c'+nm+'” saved for every deck');
       });
     });
     /* the button on the row. The gallery would otherwise be reachable only
@@ -3064,12 +3020,9 @@
        referencing. The dialog and the by-name list below both stay, since
        knowing the number is faster than hunting in a long strip. */
     [['to','Match others to this',
-      'Then click each thumbnail in the strip that should take this '
-      +'slide\u2019s arrangement. It stays armed, so one look can go '
-      +'to a dozen slides'],
+      'Then click each slide in the strip that should take this arrangement'],
      ['from','Match this to another',
-      'Then click the one thumbnail in the strip whose arrangement '
-      +'this slide should copy']].forEach(function(o){
+      'Then click the slide in the strip to copy']].forEach(function(o){
       var b=document.createElement('button');
       b.className='dbtn vw-opt';
       b.innerHTML=bic('swap')+' ';
@@ -3082,9 +3035,7 @@
     var push=document.createElement('button');
     push.className='dbtn vw-opt';
     push.innerHTML=bic('inherit')+' Copy layout to';
-    push.title='Choose which slides take the arrangement of this one, '
-      +'from a list with tick boxes — the same job as pointing at '
-      +'them, when you would rather read the names';
+    push.title='Pick slides from a list to take this arrangement';
     push.addEventListener('click',function(e){
       e.stopPropagation();overlayDrop(m);
       if(typeof window.SemDeckMatchMany==='function')
@@ -3097,8 +3048,7 @@
     var arr=document.createElement('button');
     arr.className='dbtn vw-opt';
     arr.innerHTML=bic('layouts')+' Arrangements';
-    arr.title='Layouts you have saved, with a thumbnail of each — and '
-      +'which slides they would fit';
+    arr.title='Your saved layouts, and the slides they fit';
     arr.addEventListener('click',function(e){
       e.stopPropagation();overlayDrop(m);
       if(typeof window.SemDeckArrange==='function') window.SemDeckArrange();
@@ -3338,8 +3288,7 @@
     btn.type='button';btn.className='dbtn shd-col';btn.id='fmt-shd-col';
     btn.setAttribute('aria-haspopup','true');
     btn.setAttribute('aria-expanded','false');
-    btn.title='The shadow\u2019s colour: a deck colour, a recent colour or '
-      +'any other colour';
+    btn.title='Shadow colour';
     var sw=document.createElement('span');
     sw.className='shd-colsw';sw.setAttribute('aria-hidden','true');
     var nm=document.createElement('span');
@@ -3442,8 +3391,7 @@
       var st=document.createElement('button');
       st.type='button';st.id='fmt-rot-0';st.className='dbtn rot-deg-0';
       st.innerHTML=bic('reset')+' Straighten';
-      st.title='Turn the selection back to 0°. A line is laid level or '
-        +'upright, whichever it is nearer';
+      st.title='Turn back to 0°; a line goes level or upright';
       st.addEventListener('click',function(e){
         e.stopPropagation();turnSel(0);overlayHide(menu);});
       menu.appendChild(st);
@@ -3543,8 +3491,7 @@
         if(capTarget(x)&&!x.hide&&x.cap&&fmap[x.cap]) any=true;});});
     if(!any&&!refIndex().list.some(function(t){
       return (t.kind==='figure'||t.kind==='table'||t.kind==='listing')&&t.n;})){
-      toast('Nothing is numbered yet \u2014 select a picture, chart, '
-        +'table or code box and press Caption first');
+      toast('Nothing numbered yet: add a caption first');
       return;
     }
     refDlgOpen($('#fmt-capref'),{only:'figtab',idx:i,at:at});
@@ -3835,9 +3782,7 @@
           warn.hidden=false;
           /* what is missing, and when it comes back: the renderer is
              fetched once online and kept for offline use */
-          warn.textContent='No preview: the maths renderer could not be '
-            +'loaded (it is fetched once while online, then works offline). '
-            +'The LaTeX is still saved and is set when it can be.';
+          warn.textContent='No preview: the maths renderer did not load (it needs one online visit). The LaTeX is saved.';
         });
       },160);
     }
@@ -4224,8 +4169,7 @@
       chip.className='aa-chip aa-chipbtn';
       chip.type='button';
       chip.textContent=typeLabel(srcKey,false,keySample())+' ▾';
-      chip.title='Which kind of object to change. Hover to outline them '
-        +'on this slide.';
+      chip.title='Which kind of object to change; hover to outline them';
       chip.setAttribute('aria-haspopup','true');
       host.appendChild(chip);
       var tail=document.createElement('span');

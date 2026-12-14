@@ -94,7 +94,7 @@ def test_the_doors():
     links = assets.load("js/deck/59e-notes-links.js")
     # no row of buttons on the page: the ribbon's Styles
     assert "jnFmtPage" not in deck
-    assert "'Open as page','This note on a page" in links
+    assert "'Open as page','Open this note on its own '" in links
     assert "pjtMenuRow(m,bic('expand'),'Open as page'" in links
     # what is written keeps its embeds and dollars, and its styles
     ed = lift_fn(deck, "jnEditor")

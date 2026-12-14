@@ -12,7 +12,7 @@
      Typing in a cell is typing; Tab and Shift+Tab go from cell to cell
      (Tab in the last cell adds a row), Enter is a new line inside the cell,
      and a Backspace or Delete at a cell's edge does not run two cells into
-     one. Insert › Table in the text makes one (Word's grid of rows by
+     one. Insert › Table makes one (Word's grid of rows by
      columns) where the caret is; with the caret in one, the Table tab
      (57n2) adds and deletes rows and columns, merges and splits cells,
      sorts, and says how the table looks. */
@@ -183,7 +183,7 @@
     if(k==='Enter'){
       e.preventDefault();e.stopPropagation();
       if(e.ctrlKey||e.metaKey){
-        toast('A page break goes in the text, not inside a table: put the caret after it',5000);
+        toast('A page break cannot go in a table. Put the caret after it',5000);
         return true;
       }
       /* a new line inside the cell */
@@ -294,7 +294,7 @@
     if(!s||!s.rangeCount) return;
     var r0=s.getRangeAt(0),p0=paraAt(tx,r0.startContainer,r0.startOffset);
     if(p0&&p0.getAttribute('data-tbl')){
-      toast('The caret is in a table: put it in the text before or after it',5000);
+      toast('The caret is in a table. Put it before or after the table',5000);
       return;
     }
     rows=Math.max(1,Math.min(60,rows|0));cols=Math.max(1,Math.min(16,cols|0));

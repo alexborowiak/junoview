@@ -166,8 +166,7 @@
   function scrRunById(id){
     var sc=scrById(id);
     if(!sc){
-      toast('That button runs a script that is no longer in this '
-        +'presentation: Code \u203a Scripts lists the scripts there are');
+      toast('That script is no longer in this presentation');
       return;
     }
     scrRun(sc,'button');
@@ -261,8 +260,9 @@
     body.appendChild(bar);
     if(!cbNs()){
       var w=document.createElement('p');w.className='scr-note scr-warn';
-      w.textContent='Share variables is off on the Code tab, so code boxes '
-        +'do not see what a script defines, and Run at start does nothing.';
+      w.textContent='Share variables is off on the Code tab, so scripts do not '
+        +'reach the '
+        +'code boxes.';
       body.appendChild(w);
     }
     if(!list.length){
@@ -289,8 +289,7 @@
       nb.addEventListener('click',function(){scrSel=sc.id;scrRender(true);});
       row.appendChild(nb);
       var lab=document.createElement('label');lab.className='scr-init';
-      lab.title='Run '+sc.name+' before any other code: the first time code '
-        +'runs after opening this presentation, and after Restart';
+      lab.title='Run '+sc.name+' before any other code, and after Restart';
       var cb=document.createElement('input');cb.type='checkbox';
       cb.checked=!!sc.init;
       cb.setAttribute('aria-label','Run '+sc.name+' at start');
@@ -300,8 +299,7 @@
           var x=scrById(sc.id); if(!x) return;
           if(on) x.init=1; else delete x.init;
         });
-        toast(on?sc.name+' runs before any other code: the first time '
-          +'code runs after opening this presentation, and after Restart'
+        toast(on?sc.name+' runs before any other code'
           :sc.name+' no longer runs at start');
       });
       lab.appendChild(cb);
@@ -449,12 +447,10 @@
     out.innerHTML='';
     out.className='scr-out'+(o?(busy?' busy':(o.ok?'':' bad')):' empty');
     var pre=document.createElement('pre');pre.className='scr-out-tx';
-    pre.textContent=!o?'Not run in this session yet. Run it, or run any '
-      +'code if it is marked Run at start.'
+    pre.textContent=!o?'Not run yet.'
       :busy?(o.status||(o.state==='loading'?'Starting '+CB_RUNS[o.lang]
         +'\u2026':'Running\u2026'))
-      :(o.t.replace(/\n$/,'')||'Ran \u2014 it printed nothing. What it '
-        +'defined is there for the code boxes.');
+      :(o.t.replace(/\n$/,'')||'Ran. It printed nothing.');
     out.appendChild(pre);
     if(o&&!busy) (o.figs||[]).forEach(function(f,n){
       if(!f||typeof f.png!=='string') return;

@@ -514,8 +514,7 @@
       B.gnone=jnEl('div','jn-gnone');
       B.gnone.setAttribute('role','status');
       B.gnone.appendChild(jnEl('h3','','Your notes aren’t linked yet'));
-      B.gnone.appendChild(jnEl('p','','Link one note to another to see their '
-        +'connections here. Use Link to note, or type [[ while writing.'));
+      B.gnone.appendChild(jnEl('p','','Use Link to note, or type [[, to link notes.'));
     }
     list.appendChild(B.gnone);
     list.appendChild(B.graphHold);

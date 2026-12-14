@@ -480,7 +480,7 @@
     }
     btn(bic('image'),'Picture',fp&&fp.k==='pic',
       fp&&fp.k==='pic'?'Pick another picture from this computer'
-        :'Fill with a picture from this computer, cropped to fit or tiled',function(){
+        :'Fill with a picture, cropped or tiled',function(){
         fpAskPicture(bb,function(v){
           var was=o.get();
           if(was&&was.k==='pic'){
@@ -493,8 +493,7 @@
       function(){
         o.put(fpNorm({k:'pat',p:'wdUpDiag',f:o.ink||'@accent',b:o.ground||'@page'}),true);
         o.again();});
-    if(fp) btn(bic('trash'),'Remove',false,'Take the picture or pattern off: the colour the '
-      +'fill had is back',function(){o.put(null,true);o.again();});
+    if(fp) btn(bic('trash'),'Remove',false,'Remove the picture or pattern; the colour fill returns',function(){o.put(null,true);o.again();});
     host.appendChild(bb);
     if(fp&&fp.k==='pic') fpPicRows(bb,o);
     if(fp&&fp.k==='pat') fpPatRows(bb,o);
@@ -503,7 +502,7 @@
   function fpPicRows(bb,o){
     var fp=o.get();
     var seg=document.createElement('div');seg.className='bx-row fp-row';
-    [['','Crop to fit','The picture covers the whole area, what does not fit cut off'],
+    [['','Crop to fit','The picture fills the area; the rest is cut off'],
      ['1','Tile','The picture repeated, at the size you give']].forEach(function(p){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn etm fp-btn'+(!!fp.t===!!p[0]?' on':'');
@@ -533,10 +532,10 @@
       'How large each tile is: 100% is the picture’s own size');
     num('-x',fp.t?'Move across':'Across',fp.t?'Move the tiles across':'Which part shows, across',
       -100,100,'x',0,'%',fp.t?'How far the tiles are moved across, in tiles'
-        :'Which part of the picture shows where it is wider than the area');
+        :'Which part shows across when the picture is wider');
     num('-y',fp.t?'Move down':'Down',fp.t?'Move the tiles down':'Which part shows, down',
       -100,100,'y',0,'%',fp.t?'How far the tiles are moved down, in tiles'
-        :'Which part of the picture shows where it is taller than the area');
+        :'Which part shows down when the picture is taller');
   }
   function fpPatRows(bb,o){
     var fp=o.get(),g=document.createElement('div');g.className='fp-pats';

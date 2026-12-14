@@ -375,8 +375,7 @@
         self.postMessage({id:job.id,type:'done',ok:false,
           out:'Python could not load: '+String(err&&err.message||err)
             +(self.navigator&&navigator.onLine===false
-              ?'\nThere is no internet connection. Python works offline '
-                +'once it has run here online.':'')});
+              ?'\nNo internet. Python works offline once it has run here online.':'')});
       });
     };
   }
@@ -561,8 +560,7 @@
         self.postMessage({id:job.id,type:'done',ok:false,
           out:'R could not load: '+String(err&&err.message||err)
             +(self.navigator&&navigator.onLine===false
-              ?'\nThere is no internet connection. R is downloaded each '
-                +'session, so it needs one (Python and JavaScript do not).'
+              ?'\nNo internet. R is downloaded each session, so it needs one.'
               :'')});
       });
     };
@@ -1208,13 +1206,13 @@
     if(cbDirFiles[d.id])
       return Promise.resolve({id:d.id,list:cbDirFiles[d.id],note:''});
     return cbDirHandle(d.id).then(function(h){
-      if(!h) return {id:d.id,list:null,note:'This presentation reads files '
-        +'from a folder called '+nm+', which is not linked on this '
-        +'computer: Code > Data folder links it.'};
+      if(!h) return {id:d.id,list:null,note:'The folder '+nm+' is not linked on '
+        +'this computer. '
+        +'Link it in Code > Data folder.'};
       return cbDirAllowed(h).then(function(ok){
-        if(!ok) return {id:d.id,list:null,note:'Junoview was not allowed to '
-          +'read the folder '+nm+'. Run again and allow it, or choose it '
-          +'again from Code > Data folder.'};
+        if(!ok) return {id:d.id,list:null,note:'No access to the folder '
+          +''+nm+'. Run again and allow it, or '
+          +'choose it in Code > Data folder.'};
         return cbDirWalk(h).then(function(list){
           return {id:d.id,list:list,note:''};});
       });
@@ -1349,10 +1347,8 @@
     if(!b) return;
     b.setAttribute('aria-pressed',String(!!d));
     b.title=d?'Python code in this presentation reads the files in the '
-      +'folder '+cbDataQ(d.name)+'. Click to choose another or unlink it'
-      :'Link a folder on this computer: Python code reads its files, as a '
-      +'notebook reads the files beside it. Nothing is copied into the '
-      +'presentation';
+      +'folder '+cbDataQ(d.name)+'. Click to change or unlink it'
+      :'Link a folder for Python code to read. Nothing is copied in';
   }
   function cbDataSet(d,more){
     pres.cbDir=d;
@@ -1394,8 +1390,7 @@
       });
       var id=cbDataId();
       cbDirFiles[id]=list;
-      cbDataSet({id:id,name:name},'. This browser cannot keep a link to a '
-        +'folder, so choose it again after a reload');
+      cbDataSet({id:id,name:name},'. Choose it again after a reload');
     });
     inp.click();
   }
@@ -1417,8 +1412,7 @@
         var canSave=!!here&&!cbDirFiles[d.id];
         var o={title:'Data folder',
           what:here?'Python code in this presentation reads the files in the '
-            +'folder '+cbDataQ(d.name)+' on this computer. They are read '
-            +'again before every run and never copied into the presentation.'
+            +'folder '+cbDataQ(d.name)+', read before every run and never copied in.'
             +(cbDirFiles[d.id]?' This browser cannot save into a folder.':'')
             :'Python code in this presentation reads files from a folder '
             +'called '+cbDataQ(d.name)+', which is not linked on this '
@@ -1428,8 +1422,8 @@
         if(canSave) o.rows=[{k:'save',type:'check',
           label:'Save what the code writes into this folder',
           value:cbDataSaveOn(d),
-          note:'Files a run makes or changes in the folder are written to '
-            +'disk after it. Nothing is deleted. Kept on this computer only.'}];
+          note:'Files a run makes or changes are written to the folder. Nothing is '
+            +'deleted.'}];
         else o.yes=true;
         askText(o,function(v,why){
           if(why==='alt') cbDataUnlink();
@@ -1824,8 +1818,8 @@
     /* the Code tab exists with no code in the deck, so a Run all with
        nothing to run says why nothing happened */
     if(!list.length&&!opts.quiet)
-      toast('No runnable code in this presentation yet — Objects › '
-        +'Runnable code adds some');
+      toast('No runnable code in this presentation yet. Add some from Objects › '
+        +'Runnable code');
     if(!list.length||cbAllBusy)
       return Promise.resolve({ran:0,total:list.length,failed:0});
     cbAllBusy=true;

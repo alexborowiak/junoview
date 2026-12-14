@@ -20,10 +20,8 @@ def test_a_notebook_frame_is_a_box(out):
 
 def test_the_note_says_what_is_true(out):
     # the note is the heading's "?", and it makes a true promise
-    assert ("+'slide is built from. Change one and everything without a "
-            "colour '") in out
-    assert ("+'of its own follows. A style set you save carries this "
-            "palette '") in out
+    assert ("Change one and everything without its own colour follows. "
+            "A saved style set carries them.") in out
     # the old sentence is gone from the note (the comment above it
     # quotes it, which is why this looks for the rendered form)
     assert "+'at once.';" not in out

@@ -8137,8 +8137,6 @@ body.light .stm-edit{background:var(--chrome-1,#f4f7fa);
 body.light .stm-ren{background:var(--input-bg);
   border-color:var(--border-strong);color:var(--ink);}
 .stm-row{display:flex;align-items:center;gap:6px;padding:2px 3px;}
-.stm-empty{padding:7px 4px;color:var(--chrome-ink-2);font-size:11.5px;
-  line-height:1.4;}
 .stm-spec{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;line-height:1.15;}
 .stm-sz{font-family:var(--mono);font-size:9.5px;color:var(--chrome-ink-2);flex:none;}

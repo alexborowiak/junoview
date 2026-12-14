@@ -102,8 +102,7 @@ def test_the_bar_names_the_file_and_says_what_to_do():
     """The thing is named, never "it" or "this one", and the button is words
     with an icon."""
     deck = _deck()
-    assert ("'“'+nm+'” is being changed in another window of this browser, "
-            "so it '\n        +'is read only here.") in deck
+    assert "'“'+nm+'” is open in another window, so it is read only here.'" in deck
     assert "b.innerHTML=bic('pen')+' <span>Edit here</span>';" in deck
     css = (ASSETS / "css" / "deck.css").read_text(encoding="utf-8")
     assert ".deck.win-ro .film-adds{" in css

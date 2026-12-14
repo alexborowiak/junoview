@@ -1824,14 +1824,8 @@
       +(names.length?'<ol class="jv-slides">'+names.map(function(t,i){
           return '<li>'+(t?esc(t):'<i>slide '+(i+1)+'</i>')+'</li>';
         }).join('')+'</ol>':'')
-      +'<p class="jv-small">This file <i>is</i> the presentation, and '
-      +'Junoview reads it back from here: press <b>Open in Junoview</b>, '
-      +'use <code>Open&hellip;</code> inside Junoview, or drop the file '
-      +'onto a Junoview window'
-      +(APP.mode==='app'?' &mdash; the Junoview app on this computer '
-        +'included, once it is running':'')
-      +'. Kept next to its notebook, <code>junoview notebook.ipynb</code> '
-      +'loads it too.</p>'
+      +'<p class="jv-small">This file <i>is</i> the presentation. Press '
+      +'<b>Open in Junoview</b>, or drop the file onto a Junoview window.</p>'
       +'</main><script type="application/json" id="junoview-open">'+cfg
       +'</'+'script>'+deckBlock(json)
       +(js?'<script>'+js+'</'+'script>':'')
@@ -2039,8 +2033,7 @@
         var sn=binderShort(bn,{deck:pres.name,own:1});
         var saw='Save \u201c'+sn+'\u201d outside the project\u2026';
         if(sa.textContent!==saw) sa.textContent=saw;
-        sa.title='A copy of \u201c'+sn+'\u201d as a file of its own, '
-          +'saved where you choose. The project keeps its copy';
+        sa.title='Save a separate copy of “'+sn+'”';
       }
     }
     b.classList.toggle('tg-file',saveTarget==='file');
@@ -2059,11 +2052,9 @@
       here.hidden=bn?!canPickDir:!canPickFile;
       var hw=bn&&!folderDiskName(bn)?'Choose':'Change';
       if(here.textContent!==hw) here.textContent=hw;
-      here.title=bn?'Choose the folder on this computer the project saves '
-        +'into, a file for each file in it'
+      here.title=bn?'Choose the folder the project saves into'
         :'Choose the file this '+(kindWord(presKind(pres))||'presentation')
-          +' saves to. The default folder '
-          +'stays as it is';
+          +' saves to';
     }
     /* the default folder is where NEW presentations outside a project
        go: in a project it is not this save's, and is not shown */
@@ -2091,8 +2082,7 @@
           +' — Junoview remembers it between visits'
         :saveTarget==='project'
           ?'Saving writes junoview_project.json next to your notebooks'
-          :'Kept in this browser. Save \u25be \u203a Choose a default '
-            +'folder keeps it as a file on your computer');
+          :'Kept in this browser. Save ▾ › Choose a default folder saves it as a file');
   }
   /* ---- Where it is, as a path where one can be given ----
      A web page is never told a file's folder. It can only tell where a
@@ -2118,12 +2108,10 @@
     if(bn){
       var disk=folderDiskName(bn);
       if(!disk) return {where:'This browser only',open:false,
-        tip:'The project is kept in this browser. Choose saves it to a '
-          +'folder on this computer'};
+        tip:'Kept in this browser. Choose saves it to a folder'};
       var r=svRel('b:'+bn,folderDirOf(bn));
       return {where:r?svPath(r):disk,open:true,
-        tip:'The project\u2019s folder on this computer: a file in it for '
-          +'each file in the project'};
+        tip:'The project’s folder on this computer'};
     }
     if(saveTarget==='project') return {where:'The project file, '
       +'junoview_project.json',open:false,
@@ -2132,9 +2120,8 @@
       if(fileHandle){
         var rf=svRel(fileHandle,fileHandle);
         return {where:rf?svPath(rf):fileName,open:true,
-          tip:rf?'In your default folder':'The file '+fileName+'. The '
-            +'browser does not say which folder it is in: Open location '
-            +'shows it'};
+          tip:rf?'In your default folder':'The file '+fileName+'. Open location '
+            +'shows its folder'};
       }
       /* Named explicitly, never by deckFileName()'s own read of pres: the
          menu is drawn at boot before any deck is open, and a throw here
@@ -2146,10 +2133,8 @@
         tip:'Save asks where'};
     }
     return {where:'This browser only',open:false,
-      tip:canPickDir?'Kept in this browser. Change, or a default folder, '
-        +'keeps it as a file on your computer'
-        :'Kept in this browser. File \u203a Download a copy keeps a copy '
-          +'as a file'};
+      tip:canPickDir?'Kept in this browser. Change saves it as a file'
+        :'Kept in this browser. File › Download a copy saves a file'};
   }
   /* the computer's own file window, opened where it is kept; a file
      picked there opens, as File \u203a Open does */
@@ -2284,8 +2269,7 @@
      though still the right one for someone who just wants to start. */
   function saveWhereOpts(){
     var l=[];
-    if(APP.mode==='app') l.push(['project','Beside the notebooks',
-      'Next to the notebook']);
+    if(APP.mode==='app') l.push(['project','Beside the notebooks','']);
     if(canPickDir) l.push(['folder','A folder on this computer',
       'No size limit']);
     l.push(['browser','This browser, for now',
@@ -2306,12 +2290,11 @@
   function saveWhereHelp(){
     return (APP.mode==='app'?'Beside the notebooks: saved next to the '
       +'notebook it came from.\n\n':'')
-      +(canPickDir?'A folder on this computer: pick it once and every new '
-        +'presentation saves there too, with no size limit.\n\n':'')
-      +'This browser: nothing is written to a file. Clearing the '
-      +'browser\u2019s site data loses the deck, and a deck with many '
-      +'figures can fill the space a browser allows.\n\nChange it any '
-      +'time with \u25be beside Save.';
+      +(canPickDir?'A folder on this computer: new presentations save there too, '
+        +'with no '
+        +'size limit.\n\n':'')
+      +'This browser: no file. Clearing the browser’s site data loses the '
+      +'deck, and space is limited.\n\nChange it with ▾ beside Save.';
   }
   var AUTOKEY='semopts:'+SCOPE+':autosave';
   /* How often to autosave, not just whether. It is a countdown that can be
@@ -2518,9 +2501,8 @@
       qa.setAttribute('aria-pressed',on?'true':'false');
       qa.title=on
         ?('Saving to '+whereSaved()+' '+autoSaysLong()
-          +' while you work. Click to change how often, or turn it off.')
-        :'Autosave is off — your work is only written when you press '
-          +'Save. Click to choose how often it should save itself.';
+          +'. Click to change.')
+        :'Autosave is off. Click to turn it on.';
       renderAutoTick();
       /* the label just changed width — re-judge the thin bar */
       requestAnimationFrame(fitQat);
@@ -2663,13 +2645,12 @@
               :'a moment')
           :' — autosave is OFF, only this button saves'));
     } else {
-      saveBtn.setAttribute('data-tip','Kept in this browser '
-        +'automatically as you edit — Save confirms it. The \u25be beside '
-        +'Save keeps it as a file on your computer instead'
+      saveBtn.setAttribute('data-tip','Kept in this browser as you edit. ▾ saves '
+        +'it as a file instead'
         /* the browser was asked to keep it (keepStorage) and refused */
-        +(storeKept===false?'. This browser has not agreed to keep it: '
-          +'it may clear it when space runs short, or after a week '
-          +'unvisited in Safari':''));
+        +(storeKept===false?'. This browser has not agreed to keep it, and may '
+          +'clear it when '
+          +'space runs short':''));
     }
     saveBtn.removeAttribute('title');
   }
@@ -3387,21 +3368,17 @@
           why:'This '+kw+' is kept in '+h.kept
             +(h.proj?', in the project “'+h.proj+'”':'')
             +(saveTarget==='project'&&!h.proj
-              ?'. Save writes the project file, which is not measured '
-                +'here and is not written by the settings below.'
-              :'. Save does not write a file of this '+kw+'.')
-            +' The figures are of the file that File › Download a '
-            +'copy writes.'},
+              ?'. Save writes the project file, not measured here.'
+              :'. Save writes no file of this '+kw+'.')
+            +' The figures are for File › Download a copy.'},
       {figs:[
         ['fsz-whole','The whole file','','whole'],
         ['fsz-pics','Pictures, video and sound',
           'On the slides and inside kept notebook figures','pics'],
         ['fsz-vers','Versions kept in the file',
-          'The earlier versions History can go back to, and the pictures '
-          +'only those versions use','vers'],
+          'Earlier versions for History, and their pictures','vers'],
         ['fsz-rest','Everything else',
-          'The words, the layout and the page that opens the file in '
-          +'Junoview','rest']]},
+          'The words, the layout and the opening page','rest']]},
       {say:'fsz-saves',text:function(m){
         if(m.once) return m.saves
           ?'Each picture is written once. That makes this file '
@@ -3409,16 +3386,11 @@
             +(m.shared?': '+m.shared+(m.shared===1?' picture is'
               :' pictures are')+' used more than once, on the slides or '
               +'in the versions.':'.')
-          :'Each picture is written once. No picture in this file is '
-            +'used more than once, so writing each picture once does not '
-            +'make this file smaller yet.';
+          :'Each picture is written once. No picture is used twice yet.';
         return m.saves
-          ?'Each picture is written again for every slide that uses the '
-            +'picture, and once more for the versions. Writing each '
-            +'picture once would make this file '+partFmtBytes(m.saves)
-            +' smaller.'
-          :'No picture in this file is used more than once: writing each '
-            +'picture once would not make this file smaller.';
+          ?'Each picture is written for every use. Writing each once would save '
+            +partFmtBytes(m.saves)+'.'
+          :'No picture in this file is used twice.';
       }},
       /* In a project a save writes the file on screen, and each other file
          only when it has changed. Once a setting has changed, the whole
@@ -3430,15 +3402,10 @@
           +(!h.file?''
             :!h.proj?' The next save writes '+h.file
               +' with these settings.'
-            :folderFormDue(h.proj)?' A setting has changed since the '
-              +'folder of the project “'+h.proj+'” was last written: the '
-              +'next save of the project writes every file in the folder '
-              +'again, with these settings.'
-            :' Each file in the folder of the project “'+h.proj
-              +'” is written with these settings when that file is '
-              +'saved. After a change to any of these settings, the next '
-              +'save of the project writes every file in the folder '
-              +'again.')},
+            :folderFormDue(h.proj)?' A setting has changed: the next save rewrites '
+              +'every file in “'
+              +h.proj+'”.'
+            :' Each file in “'+h.proj+'” uses these settings when saved.')},
       {check:'fsz-once',label:'Write each picture once',get:fszOnce,
         set:function(on){fszKeep('once',on);},
         why:function(){
@@ -3458,8 +3425,7 @@
       /* what a file carries of the versions, one of three, each with what
          the choice makes this file weigh now */
       {radio:'fsz-hist',legend:'The versions a file carries',
-        why:'History in this browser keeps every version with every '
-          +'picture, whichever of the three is chosen.',
+        why:'History in this browser keeps every version either way.',
         get:fszHist,set:function(v){fszKeep('hist',v);},
         /* "every picture" writes pictures that are read from this
            browser's store first */
@@ -3467,27 +3433,20 @@
         options:[
           {v:'all',label:'Every version, with every picture',
             why:function(m){
-              return 'A picture deleted from the presentation, or '
-                +'replaced, stays in the file for as long as a version '
+              return 'A deleted or replaced picture stays in the file while a version '
                 +'shows the picture.'+fszHistSays(m,'all');}},
           {v:'lean',label:'Every version, without the pictures that are '
             +'no longer in the presentation',
             why:function(m){
-              return 'Where a version shows a picture that is no longer '
-                +'in the presentation, the file holds a small placeholder '
-                +'picture. The place, size, crop and words of each '
-                +'box are kept.'+fszHistSays(m,'lean');}},
+              return 'Old versions show a small placeholder for deleted '
+                +'pictures.'+fszHistSays(m,'lean');}},
           {v:'none',label:'No versions',
             why:function(m){
-              return 'The file holds the presentation as the presentation '
-                +'is now. Opened in another browser, History starts '
+              return 'Opened in another browser, History starts '
                 +'empty.'+fszHistSays(m,'none');}}]},
       {head:'Versions kept in this browser',
-        why:'Each picture is kept once for all the versions of a '
-          +'presentation. The sizes below are counted from what is '
-          +'stored: the text of each version, and each picture once. '
-          +'The browser’s own figure for this site can stay higher '
-          +'for a while after versions are deleted.'},
+        why:'Each picture is kept once for all versions. The browser’s own '
+          +'figure can stay higher for a while after deleting.'},
       {kept:'fsz-kept'},
       /* a picture pasted or dropped in a project is filed in the project
          (57w projPasteTakes) */
@@ -3506,21 +3465,14 @@
         +'in the project’s folder',get:fszProjOnce,
         set:function(on){fszKeep('projonce',on);},
         why:function(){
-          return 'A presentation’s file in a project’s folder names each '
-            +'picture of the project instead of holding the picture again: '
-            +'the picture is kept once, as the project’s own file. Opened '
-            +'alone, such a file shows where each picture is kept. Off, '
-            +'each file holds every picture. A copy saved elsewhere and a '
-            +'download always hold every picture.';}},
+          return 'Each file points to the project’s picture files instead of holding '
+            +'copies. Off, each file holds every picture. Downloads always do.';}},
       /* Make pictures smaller, and the switch for new pictures */
       {head:'Making pictures smaller',
-        why:'Each picture is changed only where the result is smaller, and '
-          +'the picture’s original stays in this browser for exports and '
-          +'for Undo.'},
+        why:'A picture changes only if smaller; the original stays for exports '
+          +'and Undo.'},
       {button:'fsz-small',icon:'image',label:'Make pictures smaller',
-        why:'Delete the cropped-away parts, fit each picture’s resolution '
-          +'to the size shown, store the pictures as WebP: the saving is '
-          +'worked out and asked first.',
+        why:'Drop cropped parts, fit resolution and store as WebP. Asks first.',
         run:function(){fszClose();picSmallAsk('deck');}},
       {check:'fsz-smallnew',label:'Make each new picture smaller as the '
         +'picture is added',get:fszSmallNew,
@@ -3557,26 +3509,21 @@
       +(c.all.n?vers(c.all.n)+' of '+decks(c.all.decks)+', '
         +fszFmt(c.all.bytes):'no version is kept in this browser yet'),
       c.all.n,c.all.bytes]);
-    if(c.old.n) out.push(['fsz-kept-old','Still kept the way an older '
-      +'Junoview kept versions, each version a whole copy with every '
-      +'picture: '+vers(c.old.n)+' of '+decks(c.old.decks)+', at least '
-      +fszFmt(c.old.chars)+'. Junoview moves these versions over one at '
-      +'a time while this page is open and nobody is working, and checks '
-      +'each moved version against the older copy before the older copy '
-      +'is deleted.',c.old.n,c.old.chars]);
+    if(c.old.n) out.push(['fsz-kept-old','Kept the older, larger way: '
+      +''+vers(c.old.n)+' of '
+      +decks(c.old.decks)+', at least '+fszFmt(c.old.chars)
+      +'. Junoview moves these versions over while the page is '
+        +'idle.',c.old.n,c.old.chars]);
     return out;
   }
   /* what the move is doing, or why it stopped */
   function fszMoveSays(c){
-    if(vsMove.err==='full') return 'The browser refused to store more: '
-      +'the storage this browser gives this site is full. Nothing was '
-      +'deleted, and the versions that were not moved are still kept the '
-      +'older way.';
+    if(vsMove.err==='full') return 'This browser’s storage is full. Nothing was '
+      +'deleted.';
     if(vsMove.manual) return 'Moving the older versions: '+vsMove.moved
       +' moved'+(c&&c.old.n?', '+c.old.n+' to go.':'.');
-    if(vsMove.err==='failed') return 'One presentation’s older versions '
-      +'could not be moved and are still kept the older way. Nothing was '
-      +'deleted.';
+    if(vsMove.err==='failed') return 'Some older versions could not be moved. '
+      +'Nothing was deleted.';
     return '';
   }
   function fszKeptEl(){
@@ -3604,8 +3551,7 @@
           vsMoveStop();b.disabled=true;});
       } else {
         b.innerHTML=bic('versions')+' Move the older versions now';
-        b.title='Moves every version an older Junoview kept in this '
-          +'browser into the smaller form now, one version at a time';
+        b.title='Move the older versions to the smaller form now';
         b.addEventListener('click',function(){
           vsMoveNow().then(fszKeptSoon,fszKeptSoon);
           fszKeptSoon();
@@ -3631,8 +3577,7 @@
       gb.appendChild(document.createTextNode(gone.length===1
         ?'Delete the set-aside presentation'
         :'Delete the set-aside presentations'));
-      gb.title='Deletes what this browser keeps of the presentations a '
-        +'project set aside -- asked first, with their names';
+      gb.title='Delete the presentations a project set aside. Asks first';
       gb.addEventListener('click',function(){fszGoneDelete(gone,tot);});
       box.appendChild(gb);
     }
@@ -3692,13 +3637,9 @@
     var one=list.length===1;
     askYes({title:'Delete '+list.length+' set-aside presentation'
       +(one?'':'s')+'?',
-      what:'A project set '+(one?'this presentation':'these presentations')
-        +' aside when the project’s own files took '+(one?'the':'their')
-        +' place, and no list shows '+(one?'the presentation':
-        'the presentations')+': '+names+'. The text and every version this '
-        +'browser keeps of '+(one?'the presentation':'each')+' are deleted, '
-        +'about '+fszFmt(tot)+'. The project’s own files, and every file on '
-        +'disk, are left as they are. This cannot be undone.',
+      what:names+', set aside by a project, '+(one?'is':'are')+' deleted from '
+        +'this browser with '+(one?'its':'their')+' versions, about '
+        +fszFmt(tot)+'. Files on disk stay. This cannot be undone.',
       ok:one?'Delete the presentation':'Delete the presentations',
       cancel:one?'Keep the presentation':'Keep the presentations',
       danger:true},function(y){
@@ -4690,9 +4631,8 @@
           when:function(v){
             var L=v.lec&&lecById(v.lec);return !!L&&lecWiped(L)>0;}}]:[])
         /* only when something on the slides is built by clicks */
-        .concat(clicks?[{k:'steps',label:'A page for each click: a slide '
-          +'with builds prints once before its first click and once after '
-          +'each',type:'check',value:lastSteps,
+        .concat(clicks?[{k:'steps',label:'A page for each click of a '
+          +'build',type:'check',value:lastSteps,
           when:function(v){return !v.lec;}}]:[])
         .concat(pdfCommentCount()?[{k:'cm',
         label:'With the comments ('+pdfCommentCount()+'), after the slides',
@@ -5048,9 +4988,7 @@
         +'3.8q3 4.2 0 8.4" fill="none" stroke="currentColor" '
         +'stroke-width="1.4" stroke-linecap="round"></path></svg>'
         +' Play with narration';
-      nb.title='Let the presentation give itself: each slide speaks, '
-        +'clicks and moves on as it was recorded. Your own key or click '
-        +'takes a slide back';
+      nb.title='Play the recorded narration and clicks. A key or click takes over';
       d.body.appendChild(nb);
       var place=function(){nb.style.right=(16+btn.offsetWidth+10)+'px';};
       place();W.addEventListener('load',place);
@@ -6758,11 +6696,9 @@
     /* an HTML box goes as a picture of it; these are the ones it could
        not be, reported for what they are instead */
     if(note.htmlSrc) lost.push(note.htmlSrc+' HTML box'
-      +(note.htmlSrc===1?'':'es')+' (as HTML source in a text box: no '
-      +'picture could be made of the HTML)');
+      +(note.htmlSrc===1?'':'es')+' (as HTML source in a text box)');
     if(note.htmlJs) lost.push(note.htmlJs+' HTML box'
-      +(note.htmlJs===1?'':'es')+' with scripts (a picture of the HTML '
-      +'without what the scripts draw)');
+      +(note.htmlJs===1?'':'es')+' with scripts (without what the scripts draw)');
     if(note.maths) lost.push(note.maths+' equation'
       +(note.maths===1?'':'s')+' (as plain text)');
     if(note.tex) lost.push(pptxTexNote(note.tex));
@@ -6898,17 +6834,15 @@
   }
   function pptxProtectedHelp(){
     askTell({title:'Why PowerPoint opens it in Protected View',
-      what:'Windows marks every file a web browser downloads as coming '
-        +'from the internet, and PowerPoint opens those read-only until '
-        +'you press Enable Editing. Nothing is wrong with the file.\n\n'
-        +'To stop it for good, either:\n'
+      what:'Windows marks downloads as from the internet, so PowerPoint opens '
+        +'them read-only until you press Enable Editing. The file is '
+        +'fine.\n\nTo stop it, either:\n'
         +'\u2022 in PowerPoint, File \u203a Options \u203a Trust Center '
         +'\u203a Trust Center Settings\u2026 \u203a Trusted Locations '
         +'\u203a Add new location\u2026, and add your Downloads folder; or\n'
         +'\u2022 right-click the file \u203a Properties \u203a tick '
         +'Unblock \u203a OK (that file only).',
-      note:'The Junoview app on your computer writes the .pptx itself, '
-        +'so its files open ready to edit.'});
+      note:'Files saved by the Junoview app open ready to edit.'});
   }
   function pptxDeliver(blob,fname,msg){
     if(APP.mode==='app'&&APP.api){
@@ -7275,8 +7209,7 @@
     m.appendChild(rec);
     renderSwRecents(m);
     var tr=document.createElement('span');tr.className='sw-tokrow';
-    bgLab(tr,'Deck colours','The deck\u2019s own colours (Design \u2192 '
-      +'Deck colours). A page given one of these follows it.');
+    bgLab(tr,'Deck colours','The deck’s own colours (Design → Deck colours)');
     var t=tokens(),seen={};
     Object.keys(t.c).forEach(function(k){
       var ck=String(t.c[k]).toLowerCase();
@@ -7287,8 +7220,7 @@
     });
     m.appendChild(tr);
     if(withPages){
-      bgLab(m,'Page colours','Grounds picked for a page: darks with a little '
-        +'colour in them, and off-whites');
+      bgLab(m,'Page colours','Tinted darks and off-whites');
       PAGE_BGS.forEach(function(q){
         var b=bgSw(m,q[0],q[1],'bg-pg'+(q[2]?' is-light':''));
         b.setAttribute('aria-pressed',String(cur0===q[0]));
@@ -7599,9 +7531,7 @@
       if(clash&&!sameDeck((pres&&pres.name===nm)?pres:clash,np))
         return new Promise(function(res){
           askYes({title:'\u201c'+nm+'\u201d is already here',
-            what:'Replace the copy in this browser with the file\u2019s '
-              +'version, or keep both \u2014 the file\u2019s copy then '
-              +'opens under a new name.',
+            what:'Replace the copy in this browser, or keep both under new names.',
             ok:'Replace it',cancel:'Keep both',danger:true},function(y){
             res(importDeckText(txt,false,y===true?'replace':'keep'));});
         });
@@ -7699,8 +7629,7 @@
     if(!imported){
       if(!silent)
         toast(dropped
-          ?'There was no room to store them \u2014 free some space '
-            +'by deleting a draft you no longer need'
+          ?'No room to store them. Delete a draft you no longer need'
           :'No presentations found in that file');
       return 0;
     }
@@ -7826,8 +7755,7 @@
     var k=one.slides.length;
     askYes({title:'Open \u201c'+String(one.name||'presentation')+'\u201d?',
       what:'From '+(file||'a saved presentation file')+', '+k+' slide'
-        +(k===1?'':'s')+'. Opened by that file\u2019s Open in Junoview '
-        +'button \u2014 if you did not just press it, choose Cancel.',
+        +(k===1?'':'s')+'. If you did not just press Open in Junoview, choose Cancel.',
       ok:'Open it',cancel:'Cancel'},function(y){
       if(y!==true){reply('declined');return;}
       Promise.resolve(importDeckTextAsk(d.text)).then(function(got){
@@ -7874,8 +7802,8 @@
       toast('Opened \u2014 the first Save asks where',12000);
     } else {
       setTarget('browser');
-      toast('Opened from '+file+' \u2014 kept in this browser. Use '
-        +'File \u203a Download a copy to write it back out.',10000);
+      toast('Opened from '+file+', kept in this browser. File › Download a copy '
+        +'saves it.',10000);
     }
   }
   /* ---- Opening a .junoview file ----
@@ -8041,8 +7969,7 @@
           if(y!==true) return;
           snapRead(sp).then(function(then){
             if(!then||!Array.isArray(then.slides)){
-              toast('That save is no longer in this browser’s '
-                +'history — History has the versions it still has');
+              toast('That save is gone. History has the versions still kept');
               return;
             }
             histRestoreDeck(then,sp);
@@ -8054,8 +7981,8 @@
     }
     if(!savedByName(nm)){
       askYes({title:'Discard “'+nm+'”?',
-        what:'It has no saved copy to go back to, so discarding its '
-          +'changes deletes it from this browser.',
+        what:'It has no saved copy to go back to, so discarding deletes it '
+          +'from this browser.',
         ok:'Delete it',cancel:'Keep it',danger:true},function(y){
         if(y===true) discardNow(nm);});
       return;
@@ -8265,8 +8192,7 @@
      them: the new name would hold no copy at all. */
   function renameNeedsCopies(){
     if(embEnsure()) return false;
-    toast('Not renamed — the saved figures have not loaded yet. Try '
-      +'again in a moment.',7000);
+    toast('Not renamed: figures are still loading. Try again in a moment.',7000);
     return true;
   }
   function renamePresentation(nm){
@@ -8294,8 +8220,7 @@
        dropped once the new one holds the deck. Dropping it on faith would
        leave a deck too big for localStorage nowhere but in memory. */
     if(!draftSet(nm,JSON.stringify(moved),true)){
-      toast('Could not rename — this browser could not keep the moved '
-        +'draft. Your presentation is still called “'+old+'”.',9000);
+      toast('Could not rename. It is still called “'+old+'”.',9000);
       if(kept) delete pres.ownName;
       return false;
     }
@@ -8352,8 +8277,7 @@
       try{moved=JSON.parse(raw);}catch(e){moved=null;}
       if(moved){partOwnKeep(moved);moved.name=nm;raw=JSON.stringify(moved);}
       if(!draftSet(nm,raw,true)){
-        toast('Could not rename \u2014 this browser could not keep the moved '
-          +'draft. It is still called \u201c'+old+'\u201d.',9000);
+        toast('Could not rename. It is still called “'+old+'”.',9000);
         return false;
       }
       draftDel(old);
@@ -8765,8 +8689,7 @@
     function replaceOne(){
       var h=hits[at]||hits[0]; if(!h) return;
       if(h.f.held&&h.f.held(h.start)){
-        toast('These are a linked note’s words: edit the note, or unlink it, '
-          +'to change them here',6000);
+        toast('These words come from a linked note. Edit or unlink the note',6000);
         return;
       }
       putRun(h.f,h.start,h.len,repOf(h.f.get().substr(h.start,h.len)));
@@ -8860,9 +8783,7 @@
       if(!ref){
         var p0=document.createElement('div');
         p0.className='ff-none';
-        p0.textContent='Select an object on the page first \u2014 this '
-          +'half describes what to find BY EXAMPLE, the same way '
-          +'"select everything like this" does.';
+        p0.textContent='Select an object first to find others like it.';
         fmtPanel.appendChild(p0);
         return;
       }
@@ -9120,21 +9041,15 @@
      way to a notebook, and the title says so. Never greyed, which was a
      button that did nothing. */
   var NB_DOORS=[
-    ['#et-cell','Draw a frame, then pick a figure from a notebook to '
-      +'fill it \u2014 or a picture from this computer, the clipboard, '
-      +'or a path'],
-    ['#fp-add-cells','Pick figures from your notebook \u2014 click as '
-      +'many as you want, in order'],
-    ['#fmt-figures','Pick figures from a notebook \u2014 click as many '
-      +'as you want, in order \u2014 and each becomes a page of this '
-      +'book']];
+    ['#et-cell','Draw a frame, then fill it with a notebook figure or a picture'],
+    ['#fp-add-cells','Pick figures from your notebook, in order'],
+    ['#fmt-figures','Pick figures from a notebook; each becomes a page']];
   function nbOpenNow(){return !!(APP.order&&APP.order.length);}
   function nbDoorsSync(){
     var open=nbOpenNow();
     NB_DOORS.forEach(function(d){
       var b=$(d[0]); if(!b) return;
-      b.title=open?d[1]:('No notebook is open: a press opens one, and this '
-        +'then places its figures, tables and notes');
+      b.title=open?d[1]:('No notebook is open. Press to open one');
     });
   }
   function nbDoorsBoot(){

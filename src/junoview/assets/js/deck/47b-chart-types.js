@@ -1000,15 +1000,12 @@
   }
   /* what the numbers pop-up says about the grid, per type */
   function chartGridNote(ct){
-    if(ct==='hist') return 'A column of values for each series, with its '
-      +'name at its head. A blank cell is left out. Paste a column from a '
-      +'spreadsheet into any cell.';
-    if(ct==='box') return 'A column of values for each group, with the '
-      +'group’s name at its head. A blank cell is left out. Paste '
-      +'columns from a spreadsheet into any cell.';
-    if(ct==='waterfall') return 'A row for each step: a number above zero '
-      +'goes up, one below zero goes down. Tick Total on a row that stands '
-      +'on zero; with no number typed, the total is worked out from the '
-      +'steps above.';
+    if(ct==='hist') return 'One column per series, its name at the top. Blank '
+      +'cells are skipped.';
+    if(ct==='box') return 'One column per group, its name at the top. Blank cells '
+      +'are skipped.';
+    if(ct==='waterfall') return 'One row per step: up if above zero, down if '
+      +'below. Tick Total '
+      +'for a total bar; left blank, it adds up the steps above.';
     return '';
   }

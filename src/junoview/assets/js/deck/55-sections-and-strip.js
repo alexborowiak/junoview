@@ -789,9 +789,8 @@
         pill.type='button';
         pill.className='film-mark alt-pill';
         pill.textContent=(open?'\u25be ':'\u25b8 ')+ar.n+' versions';
-        pill.title=(open?'Hide':'Show')+' the versions of this slide. '
-          +'Version 1 is the master: the show plays it and skips the '
-          +'others.';
+        pill.title=(open?'Hide':'Show')+' the versions of this slide. The show '
+          +'plays Version 1.';
         pill.addEventListener('click',function(e){
           e.stopPropagation();
           if(open) delete altOpen[ar.gid]; else altOpen[ar.gid]=1;
@@ -808,8 +807,7 @@
         var prm=document.createElement('button');
         prm.type='button';prm.className='film-mark alt-pill alt-promote';
         prm.textContent='\u2191 Promote';
-        prm.title='Make this the master version: the show plays it in '
-          +'place of the master';
+        prm.title='Make this the master version, the one the show plays';
         prm.addEventListener('click',function(e){
           e.stopPropagation();starVersion(+row.dataset.idx);});
         marks.appendChild(prm);
@@ -858,8 +856,7 @@
         var nmk=document.createElement('span');
         nmk.className='film-mark narr';
         nmk.innerHTML=bic('mic')+' '+mediaClock(narrOf(s).dur);
-        nmk.title='Recorded narration \u2014 it plays when this slide '
-          +'comes up in the show. '+narrClkTitle(narrOf(s));
+        nmk.title='Recorded narration, played in the show. '+narrClkTitle(narrOf(s));
         marks.appendChild(nmk);
       }
       if(marks.childNodes.length) lbl.appendChild(marks);
@@ -1588,8 +1585,7 @@
       if(typeof folderMakeSection==='function')
         row('Make it a new presentation in the project',function(){
           folderMakeSection(run.id);},
-          'Its slides move to a new presentation, a file of its own in '
-            +'the project, after this one','export');
+          'Move its slides to a new presentation','export');
       row('Duplicate this presentation',function(){
         var n=dupSection(run.id);
         if(n) toast(n+' slide'+(n===1?'':'s')+' copied into a new '
@@ -1638,8 +1634,7 @@
       if(typeof folderMakeFrom==='function')
         row('Make a new presentation from these',function(){
           folderMakeFrom(pk0,'','');},
-          'These slides move to a new presentation, a file of its own in '
-            +'the project','export');
+          'Move these slides to a new presentation','export');
       row('Pick no slides',filmPickClear,
         'Let go of the picked slides',null,'Esc');
       cmFold(m);floatAt(m,ev);
@@ -1665,12 +1660,10 @@
       'copy','Ctrl+D');
     row('Delete',function(){delSlide(i);},null,'exit','Del');
     var hb=row('Hide slide',function(){toggleSlideHidden(i);},
-      'Keep it in the deck but never play it: the show goes straight '
-      +'past it','hideslide');
+      'Skip this slide in the show','hideslide');
     if(oSl&&oSl.hide) hb.classList.add('on');
     var ob=row('Optional',function(){toggleOptional(i);},
-      'Running late in present mode skips the optional slides from '
-      +'wherever you have got to','flag');
+      'Running late skips optional slides','flag');
     if(oSl&&oSl.opt) ob.classList.add('on');
     /* how it arrives: one row, its choices in a menu of their own, and
        what it is now beside its name (nothing said for none) */
@@ -1698,7 +1691,7 @@
         for(var j=i;j<spr.at+spr.n;j++) ix.push(j);
         folderMakeFrom(ix,'',(i===spr.at&&spr.id)?spr.id:'');},
         'This slide and the ones after it in “'+spr.name+'” move to a new '
-          +'presentation, a file of its own in the project','export');
+          +'presentation','export');
     if(runs.length)
       row('Move to a section',function(e){filmSecMenu(i,e||ev);},
         'Put this slide at the end of another section','folder');
@@ -1706,15 +1699,13 @@
        master: the show plays it and skips the others. */
     menuHead(m,'versions');
     row('New version of this slide',function(){addVersion(i);},
-      'A copy, kept under this slide. The show plays Version 1, the '
-      +'master, and skips the others','copy');
+      'A copy kept under this slide. The show plays Version 1','copy');
     var pv=pres.slides[i-1];
     if(pv&&!isAlt0&&!(oSl&&oSl.alt&&oSl.alt===pv.alt)){
       var pr0=altRun(i-1);
       row('Version of slide '+slideNo(pr0?pr0.at:i-1),
         function(){joinVersionAbove(i);},
-        'It goes under the slide above as one of its versions, and the '
-        +'show skips it','versions');
+        'Make it a version of the slide above','versions');
     }
     if(isAlt0){
       row('Promote to master',function(){starVersion(i);},
@@ -1739,7 +1730,7 @@
         cur=to;normSections();markDirty();refresh();
       },'Take it out of the group and put it after, as an ordinary slide');
       row('Delete this version',function(){delSlide(i);},
-        'The master and the other versions stay. Ctrl+Z brings it back',
+        'The other versions stay',
         'exit');
     } else if(ar0){
       row(altOpen[ar0.gid]?'Hide its versions':'Show its versions',
@@ -1771,8 +1762,7 @@
       'Pick slides from your other presentations and put them after this one',
       'copy');
     row('Clone slide \u2014 linked objects',function(){cloneSlide(i);},
-      'Objects here now stay linked to their copies. Objects added later '
-        +'stay on only the slide where they are added','link');
+      'A copy whose objects stay linked to these','link');
     row('Duplicate, empty',function(){dupSlideEmpty(i);},
       'The same boxes in the same places, with nothing in them','copy');
     row('Clone, empty',function(){cloneSlideEmpty(i);},
@@ -1866,8 +1856,7 @@
     var sm=filmSubMenu(ev,'new section');
     sm.row('Start a section here',function(){
       var b=$('#film-sec'); if(b) b.click();},
-      'The slide you are on, and the ones after it down to the next '
-      +'section, go in a new section');
+      'Start a new section at this slide');
     var r=filmSecRunHere();
     if(r){
       menuHead(sm.m,'“'+r.name+'”');
@@ -1879,8 +1868,7 @@
       var a=secAdvNow(r);
       sm.row('Moves on by itself'+(a>0?': after '+a+' s':''),
         function(e){secAdvMenu(r,e);},
-        'Each of its slides moves on by itself, a time after its last '
-        +'click');
+        'Its slides move on by themselves after a set time');
       sm.row(r.fold?'Expand':'Collapse',function(){foldSection(r.id,!r.fold);});
     }
     sm.open();
@@ -2712,8 +2700,7 @@
     var n=lnkLinkSlideCopies(i,at,LNK_EMPTY_KEYS);
     cur=at;activePane=-1;selAnnot=null;selSet=[];
     normSections();markDirty();refresh();
-    if(n) toast('An empty clone: its boxes move and look as this slide\u2019s '
-      +'do; what is in them is its own');
+    if(n) toast('Empty clone added: its boxes follow this slide’s layout');
   }
   /* duplicate first so the copy owns a remapped internal link graph, then
      join only the object pairs that exist now. New objects on either slide
@@ -2761,8 +2748,7 @@
          means it cannot briefly describe a different, destructive-sounding
          action while the editor changes mode. */
       xb.innerHTML=bic('return')+' End show';
-      xb.title='End the show and go back to the builder (Esc). Nothing '
-        +'is closed or lost.';
+      xb.title='End the show (Esc)';
     }
     syncLateButton();
     /* every talk starts with the bar folded (unless it was kept) */
@@ -3722,8 +3708,7 @@
       var nb=document.createElement('button');
       nb.className='dbtn dc-mi';
       nb.innerHTML=bic('plus')+' <span>New custom show</span>';
-      nb.title='Name a shorter talk made from this same deck — no '
-        +'second file, no diverging copies';
+      nb.title='Make a shorter talk from this deck';
       nb.addEventListener('click',function(e){
         e.stopPropagation();overlayHide(menu);
         askText({title:'New custom show',label:'Name',
@@ -3761,12 +3746,11 @@
           e.stopPropagation();setCut(id);cutsSync();});
         strip.appendChild(b);
       }
-      tile('','Every slide','The whole deck, which is what a deck with '
-        +'no custom shows always shows');
+      tile('','Every slide','The whole deck');
       list.forEach(function(c){
         /* and how long it is */
-        tile(c.id,c.name,c.name+': '+cutLength(c.id)+'. Only the slides in '
-          +'this custom show. Rename or delete it from the Present menu');
+        tile(c.id,c.name,c.name+': '+cutLength(c.id)+'. Rename or delete it from '
+          +'the Present menu');
       });
     }
     cutsSync=function(){syncCuts();versionStripSync();};
@@ -3800,10 +3784,8 @@
       b.innerHTML=bic('zoom')+' <span>Enlarge on click: '
         +(pres&&pres.tapzoom?'on':'off')+'</span>';
       b.title=pres&&pres.tapzoom
-        ?'Clicking an item during the talk blows it up. Clicking anywhere '
-          +'else still moves you on.'
-        :'Off: a click anywhere moves the talk on, and Alt+click (or Z) '
-          +'blows up whatever is under the pointer.';
+        ?'Click an item in the talk to enlarge it.'
+        :'Off: a click moves on; Alt+click or Z enlarges an item.';
     }
     mi('#pl-tap',function(){
       if(pres.tapzoom) delete pres.tapzoom; else pres.tapzoom=1;
@@ -3822,10 +3804,8 @@
       b.innerHTML=bic('code')+' <span>Code trail: '
         +(pres&&pres.hideTrace?'off':'on')+'</span>';
       b.title=pres&&pres.hideTrace
-        ?'Off: the slide is the whole screen and nothing scrolls under '
-          +'it. The lineage is still there in the notebook.'
-        :'On: the cells that made each figure sit under the slide -- '
-          +'scroll, or press the Show code pill, to reach them.';
+        ?'Off: the slide fills the screen.'
+        :'On: the cells behind each figure sit under the slide.';
     }
     mi('#pl-trace',function(){
       if(pres.hideTrace) delete pres.hideTrace; else pres.hideTrace=1;
@@ -4014,8 +3994,7 @@
          it, forcing a re-layout on every PageDown */
       if(st._lab!==stLab){st.innerHTML=stLab;st._lab=stLab;}
       st.title=!r?'':(isA
-        ?'Make this the master version \u2014 the talk, the arrows and '
-          +'every export show it instead'
+        ?'Make this the master version, shown in the talk and exports'
         :'This is the master version: it is what the talk shows');
       /* Showing Main takes "This slide" from four cells to five, an odd
          count that leaves a hole and a whole extra column the width ladder
@@ -4028,20 +4007,16 @@
     if(hb){
       var hOn=!!(hs&&hs.hide);
       hb.setAttribute('aria-pressed',hOn?'true':'false');
-      hb.title=hOn?'This slide is hidden: the show goes straight past it. '
-        +'Click to show it again'
-        :'Keep this slide in the deck but never play it (PowerPoint’s '
-        +'Hide Slide)';
+      hb.title=hOn?'Hidden from the show. Click to show it'
+        :'Skip this slide in the show';
     }
     var o=$('#hm-optional'); if(!o) return;
     var s=(pres&&pres.slides)?pres.slides[cur]:null;
     var on=!!(s&&s.opt);
     o.setAttribute('aria-pressed',on?'true':'false');
     o.title=on
-      ?'This slide is optional: Running late will skip it. Click to '
-        +'make it required again'
-      :'Mark this slide optional, so Running late can skip it when '
-        +'the talk overruns';
+      ?'Optional: Running late skips it. Click to undo'
+      :'Mark this slide optional for Running late';
   }
   function presentTabBoot(){
     [['pr-here','pl-here'],['pr-start','pl-start'],
@@ -4509,8 +4484,7 @@
         b.title=r[0]
           ?('Draw a '+r[1]+' box'
             +(r[2]?(' \u2014 '+Math.round(sizePt(r[2].size))+' pt'):''))
-          :'Draw a plain text box \u2014 drag on the slide, or click for '
-           +'one that sizes itself';
+          :'Draw a plain text box: drag, or click';
         b.addEventListener('click',function(e){
           e.stopPropagation();
           if(tool==='text'&&pendingStyle===r[0]){setTool('select');return;}
@@ -4990,10 +4964,9 @@
         /* a logbook has no slide to delete; what Backspace was meant for is
            the words */
         else if(typeof isLogbook==='function'&&isLogbook())
-          toast('Nothing is selected. Click in the text to delete words; '
-            +'click a picture, then press Delete, to delete the picture',6000);
-        else toast('Nothing is selected. To delete this slide, click its '
-          +'thumbnail, then press Delete',5000);
+          toast('Nothing is selected',6000);
+        else toast('Nothing is selected. To delete a slide, click its thumbnail '
+          +'first',5000);
       }
       /* Select everything on this slide. Without this, Ctrl+A would fall
          through to the browser's Select All and highlight the entire
@@ -5479,8 +5452,7 @@
           var ab=document.createElement('button');
           ab.className='dc-mi';
           ab.textContent='Auto-hide this column';
-          ab.title='The column slides out of the way and comes back when '
-            +'you move the pointer to the left edge. Off by default.';
+          ab.title='Hide the column until the pointer reaches the left edge';
           ab.setAttribute('aria-pressed',filmAutoOn().toString());
           ab.addEventListener('click',function(ev){
             ev.stopPropagation();overlayHide(menu);

@@ -83,7 +83,7 @@ def test_the_doors():
     html = assets.deck_html()
     b = html.split('id="lb-tbl-height"')[1].split("</button>")[0]
     assert 'data-ic="rowheight"' in b and "Row height &#9662;" in b
-    assert "drag the line under the row on the page" in b
+    assert "drag the line under it" in b
     look = assets.load("js/deck/57n2-logbook-table-look.js")
     assert "btn(c,'rowheight','Row height','',pop(lbRowHeightMenu));" in look
     rows = assets.load("js/deck/57n6-logbook-table-rows.js")

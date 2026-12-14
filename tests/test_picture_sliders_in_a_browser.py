@@ -494,7 +494,7 @@ def test_greyscale_turns_saturation_off(pg):
     _pic_menu(pg)
     tip = pg.evaluate("document.getElementById('fmt-pic-sat')"
                       ".closest('.fx-row').title")
-    assert tip.startswith("Colour saturation: 0% is grey")
+    assert tip.startswith("Saturation: 0% is grey")
     pg.click(_chip(pg, "Greyscale"))
     pg.wait_for_timeout(300)
     assert _pfx(pg) == {"g": 1}

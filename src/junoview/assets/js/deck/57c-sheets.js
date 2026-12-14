@@ -541,8 +541,7 @@
       if(!isLogbook()&&!isStarboard())
         shtMenuRow(m,'Make it a new presentation in the project',
           function(){folderMakeSection(t.id);},
-          'Its slides move to a new presentation, a file of its own in a '
-            +'project with this one');
+          'Move its slides to a new presentation');
     }
     /* the talk's own slides have their own name */
     else shtMenuRow(m,'Rename',partOwnRename);
@@ -650,9 +649,7 @@
           folderEnsure(function(f){projNewIn(f,'','notes');});}]]);
     group('Open',[
       ['sht-open',bic('open'),'Open',
-        'One of your presentations, logbooks, starboards or notes pages, or a file from '
-          +'this computer, '+into+': kept outside the project, or brought '
-          +'into it',
+        'Open one of your files, or one from this computer, '+into,
         function(){folderEnsure(function(f){binderAddDialog(f,'open');});}]]);
     var project=projOn(),record=project&&projRec(project);
     if(record){

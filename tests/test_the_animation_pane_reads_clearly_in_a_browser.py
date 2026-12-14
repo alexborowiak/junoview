@@ -139,7 +139,7 @@ def test_the_pane_opens_on_order_with_named_rows(pg):
                                         "Disappear"]
     # every row's last button is Remove
     assert all(r[3][-1] == "✕ Remove" for r in rows), rows
-    assert "same number is on the object" in pg.evaluate(
+    assert "shown on its object" in pg.evaluate(
         "document.querySelector('#animpane-body .anim-key').textContent")
     # switch to Configure, close, reopen: back on Order
     pg.evaluate("document.getElementById('animpane-tab-cfg').click()")

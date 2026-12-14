@@ -125,7 +125,7 @@ def test_run_at_start_runs_before_the_first_code_and_after_restart(app):
     assert got["out"] == "helpers loaded", got
     # Restart forgets the variables -- and the script runs first again
     pg.click("#cb-restart")
-    assert "scripts marked Run at start run again" in pg.evaluate(TOAST)
+    assert "Run at start scripts run again" in pg.evaluate(TOAST)
     pg.click("#cb-run")
     pg.wait_for_function(IDLE, timeout=20000)
     pg.wait_for_timeout(300)

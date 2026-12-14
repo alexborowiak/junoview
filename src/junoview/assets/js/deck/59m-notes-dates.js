@@ -109,8 +109,8 @@
     var seg=jnEl('div','fdp-viewseg jn-seg jn-dt-seg');
     seg.setAttribute('role','group');seg.setAttribute('aria-label','Dates as');
     [['month',bic('calendar'),'Month','The notes on their days, a month at a time'],
-     ['timeline',bic('history'),'Timeline','A bar for each note from its start to '
-       +'its end, as a roadmap']].forEach(function(x){
+     ['timeline',bic('history'),'Timeline','Each note as a bar from start to '
+       +'end']].forEach(function(x){
       var b=jnBtn(x[1],x[2],x[3],function(){
         jnPrefSet('dates-mode',x[0]);jnBoardsDraw();},'fdp-viewb jn-dt-mode');
       b.dataset.mode=x[0];
@@ -172,8 +172,7 @@
     var l=jnEl('div','jn-dt-tray-l');
     none.forEach(function(x){l.appendChild(jnDtChip(B,x,true));});
     if(!none.length) l.appendChild(jnEl('p','jn-none-s',src.ro?'':'Every note '
-      +'shown has a date. Drag a note to Without a date to take the note’s '
-      +'date off'));
+      +'shown has a date.'));
     t.appendChild(l);
     wrap.appendChild(t);
   }

@@ -16,14 +16,11 @@
     var side={l:'From the left',r:'From the right',t:'From the top',
       b:'From the bottom',lt:'From the top left',rt:'From the top right',
       lb:'From the bottom left',rb:'From the bottom right'};
-    var split={vo:['Opening to the sides','The new slide opens from the '
-        +'middle, to the left and the right'],
-      vi:['Closing from the sides','The new slide closes over the old slide '
-        +'from the left and the right'],
+    var split={vo:['Opening to the sides','The new slide opens from the middle, left and right'],
+      vi:['Closing from the sides','The new slide closes in from the left and right'],
       ho:['Opening up and down','The new slide opens from the middle, up '
         +'and down'],
-      hi:['Closing from top and bottom','The new slide closes over the old '
-        +'slide from the top and the bottom']};
+      hi:['Closing from top and bottom','The new slide closes in from the top and bottom']};
     var has={push:'r l t b',wipe:'l r t b lt rt lb rb',
       cover:'r l t b lt rt lb rb',uncover:'r l t b lt rt lb rb',
       split:'vo vi ho hi'}[base];
@@ -329,7 +326,7 @@
     ov.style.left=(r.left-w.left+wrap.scrollLeft)+'px';
     ov.style.top=(r.top-w.top+wrap.scrollTop)+'px';
     ov.style.width=r.width+'px';ov.style.height=r.height+'px';
-    ov.title='Playing this slide\u2019s transition. A press or Esc stops it';
+    ov.title='Playing the transition; click or Esc stops it';
     wrap.appendChild(ov);
     var run={ov:ov,t:0,end:null,key:function(e){
       if(e.key!=='Escape') return;

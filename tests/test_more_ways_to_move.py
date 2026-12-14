@@ -283,7 +283,7 @@ def test_a_master_is_chosen_from_swatches_and_pressed_runs(out):
     or cycling by clicking a row."""
     assert "        bgChips(chips,m.bg||'',function(v){" in out
     assert "        opt(run,'None',!m.cmp,'Nothing drawn behind the wearers'," in out
-    assert "          none.textContent='No clone sets yet " in out
+    assert "          none.textContent='No clone sets yet';" in out
     assert "          lab3.textContent='where it sits';" in out
     assert "Click to cycle through the deck" not in out
 
@@ -650,7 +650,7 @@ def test_the_highlight_has_a_colour_and_a_size_and_a_door(out):
     # the door opens itself when Highlight goes on
     assert "        if(typeof paneShow==='function') paneShow('animpane');" in out
     assert "        if(typeof animTabSet==='function') animTabSet('cfg');" in out
-    assert "other bullets do are in the Animation pane, under Configure');" in out
+    assert "Highlight on. Change it in the Animation pane, under Configure');" in out
 
 
 def test_undo_after_the_third_pass(out):

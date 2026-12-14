@@ -156,8 +156,7 @@ def test_what_links_to_a_note_is_under_it():
     assert "jnRefsSoon();" in lift_fn(deck, "jnChanged")
     mount = lift_fn(deck, "jnRefsMount")
     for words in ("'Linked from'", "'Mentioned in'", "'Used in'",
-                  "'No notes link to this note yet. Type [[ in another note"
-                  " to link to '", "+'this note.'"):
+                  "'No notes link here yet.'"):
         assert words in mount, words
     # Link makes the first naming a link; a place opens where the note is
     assert "jnMentionLink(b.page,b.note.id,n.id)" in mount

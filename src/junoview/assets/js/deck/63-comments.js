@@ -317,8 +317,7 @@
     nm.addEventListener('click',function(){
       askText({title:'Your name on comments',label:'Name',value:cmtOwnName(),
         placeholder:'Alex',ok:'Use it',
-        note:'Kept in this browser. In live share, the name you gave it is '
-          +'used.'},function(v){
+        note:'Kept in this browser and used in live share.'},function(v){
         if(v==null) return;
         v=String(v).trim().slice(0,60);
         if(v) lsSet(CMT_NAME_KEY,v); else lsSet(CMT_NAME_KEY,'');
@@ -542,8 +541,7 @@
     menuHead(m,'review');
     row('New comment','Ctrl+Alt+M',function(){cmtNew(at);},
       'A note on this '+(selIdxs().length?'object':'spot')
-      +' for you or a reader -- never shown in the talk, a print or an '
-      +'export','comment');
+      +', never shown, printed or exported','comment');
   }
   function commentsBoot(){
     var b=$('#comments-btn'),p=$('#compane');

@@ -153,10 +153,8 @@
     st.ov.classList.toggle('mg-empty',!st.vid);
     if(!st.vid){
       $('#mg-rail').textContent='';
-      mgSayIn('This presentation has one branch, '+mgHere()+'. A branch is made '
-        +'in Home › History: pick a version there, then Branch from here. '
-        +'A slide can be taken from an older version too: pick the version '
-        +'above.');
+      mgSayIn('This presentation has one branch, '+mgHere()+'. Make a branch in '
+        +'Home › History with Branch from here, or pick an older version above.');
       mgFoot();
       return;
     }

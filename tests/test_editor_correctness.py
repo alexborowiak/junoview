@@ -877,7 +877,7 @@ def test_an_image_resizes_the_picture_not_the_letterbox(out):
     assert "if(axisY&&hBox){" in out
     assert "nw=nh*(lr.height*ratio/lr.width);" in out
     # and the handle says what the switch currently means
-    assert "?'Drag to resize — the picture keeps its shape. '" in out
+    assert "?'Drag to resize; Shift stretches the picture'" in out
     assert ":'Drag to resize freely. Hold Shift to keep its shape'" in out
 
 
@@ -1122,7 +1122,7 @@ def test_the_equation_editor_is_real(out):
     assert "if(setOk&&!bad) return;" in out
     assert "That did not typeset" in out
     # says what is missing and when it comes back
-    assert "No preview: the maths renderer could not be " in out
+    assert "No preview: the maths renderer did not load" in out
 
 
 def test_locking_says_why_it_cannot(out):
@@ -1134,11 +1134,11 @@ def test_locking_says_why_it_cannot(out):
     assert "var isCellRef=(kind==='cell')&&!!a.ref;" in out
     assert "show('#fmt-lockver',isCellRef);" in out
     assert "lvb.disabled=!canLock;" in out
-    assert "Not available in a standalone export" in out
+    assert "Needs the Junoview app and git" in out
     # ...and the same for Lock all / Unlock all, which live in the Home
     # Update menu
     assert "          b.disabled=!appMode;" in out
-    assert "Needs the Junoview app: locking reads git through the local" in out
+    assert "Needs the Junoview app (not a standalone export)" in out
 
 
 def test_light_themes_re_ink_the_surfaces(out):
@@ -1639,7 +1639,7 @@ def test_each_lint_shows_what_it_counted(out):
     assert "why:wc+' words, '+ic+' thing'+(ic===1?'':'s')+'.'" in out
     # and the title's "?" quotes the threshold the check uses, not a
     # number typed beside it (it said "about 60" while 55 triggered)
-    assert "+'figure will not follow it or renumber.\\nAbove about '+DENSE_WORDS" in out
+    assert "+'\\nAbove about '+DENSE_WORDS+' words a slide" in out
     assert "about 60 words" not in out
     assert "return '\\u201c'+f+'\\u201d \\u00d7'+surfaces[k][f];" in out \
         or "'” ×'+surfaces[k][f]" in out

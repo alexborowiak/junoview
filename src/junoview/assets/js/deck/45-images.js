@@ -429,8 +429,7 @@
       /* Only the 'kept' state has no source to re-read. A link can be
          re-read, and can go missing. */
       if(picState(a2)==='kept'){
-        if(isMmd(a2)){toast('Drawn from its Mermaid text: double-click to '
-          +'change the text');return;}
+        if(isMmd(a2)){toast('Double-click to edit the Mermaid text');return;}
         toast('Pasted \u2014 no source file');
         return;
       }
@@ -482,25 +481,18 @@
     if(r.kind==='Picture'&&(r.pic==='link'||r.pic==='path')){
       act(r.pic==='link'?'Link only':'Embedded',
         r.pic==='link'
-          ?('Only the address is kept, so the deck is smaller \u2014 and '
-            +'the picture is missing wherever '+r.from+' cannot be '
+          ?('Only the address is kept; missing if '+r.from+' cannot be '
             +'reached. Click to read it into the deck.')
-          :('The bytes are in the deck, so it cannot go missing. Click '
-            +'to keep only the address instead (smaller, but loaded '
-            +'from '+r.from+' every time).'),
+          :('Stored in the deck. Click to keep only the address (smaller, loaded from '+r.from+' every time).'),
         function(){
           var s2=pres.slides[r.si],a2=s2&&(s2.annots||[])[r.ai];
           if(a2) picSetLink(a2,r.pic!=='link');
         },r.pic==='link');
     }
     act('Refresh',ref
-      ?('Re-read this figure from ' + r.from + ' and keep the new copy '
-        + '\u2014 only this one')
-      :r.pic==='path'?('Re-read this picture from '+r.from+' and keep the '
-        +'new copy \u2014 only this one')
-      :r.pic==='link'?('Loaded from '+r.from+' every time the deck opens. '
-        +'Nothing is stored, so there is nothing to refresh \u2014 press '
-        +'to read it into the deck instead.')
+      ?('Re-read only this figure from ' + r.from)
+      :r.pic==='path'?('Re-read only this picture from '+r.from)
+      :r.pic==='link'?('Loaded from '+r.from+' each time; nothing to refresh. Press to store it in the deck.')
       :r.pic==='file'?('Re-read this picture from '+r.from)
       :'Pasted or dropped, so the deck holds the only copy',
       function(){imgRefreshRow(r);});
@@ -508,12 +500,8 @@
       var live=(typeof refIsLive==='function')&&refIsLive(ref);
       act(live?'Live link':'Kept',
         live
-          ?('Loads from the notebook every time this deck opens. If the '
-            +'notebook moves or changes, so does this figure. Click to '
-            +'keep the copy that is in the deck instead.')
-          :('The copy in the deck is what you see, so it cannot go '
-            +'missing. Click to make it a live link that re-reads from '
-            +'the notebook every time.'),
+          ?('Reloads from the notebook each time. Click to keep the deck’s copy instead.')
+          :('The deck’s copy is shown. Click to make it a live link to the notebook.'),
         function(){
           setRefLive(ref,!refIsLive(ref));
           markDirty();
@@ -692,8 +680,7 @@
       var inv=document.createElement('button');
       inv.className='dbtn vw-opt';
       inv.innerHTML=bic('image')+' Sources';
-      inv.title='The pictures and figures on this slide, what each was '
-        +'made from, and whether it is locked in place';
+      inv.title='This slide’s pictures and figures, their sources and locks';
       inv.addEventListener('click',function(){
         overlayHide(hum);
         var ib=$('#hm-images'); if(ib) ib.click();
@@ -704,17 +691,14 @@
       var appMode=(APP.mode==='app');
       menuHead(hum,'every figure at once');
       [['lock','Lock all figures',
-        appMode?('Pin every frame to its notebook’s current git commit '
-          +'— updates stop changing them')
-          :('Needs the Junoview app: locking reads git through the local '
-            +'server, and this page was exported as a standalone file.'),
+        appMode?('Pin every figure to its notebook’s current git commit')
+          :('Needs the Junoview app (not a standalone export)'),
         function(){lockAllFrames();}],
        ['unlock','Unlock all',
         'Every frame follows notebook updates again',
         function(){unlockAllFrames();}],
        ['reload','Load locked versions',
-        'Fetch every locked figure’s content from git — the '
-          +'notebooks don’t need to be open',
+        'Load every locked figure from git; notebooks need not be open',
         function(){loadLockedVersions();}]]
         .forEach(function(r){
           var b=document.createElement('button');
@@ -992,9 +976,7 @@
       b.setAttribute('aria-pressed',b.dataset.nav===how?'true':'false');});
     list.innerHTML='';
     if(!fr.length){
-      list.innerHTML='<div class="selpane-empty">No pages yet. Add a '
-        +'notebook figure or a picture above, or drop picture files here.'
-        +'</div>';
+      list.innerHTML='<div class="selpane-empty">No pages yet.';
     }
     fr.forEach(function(f,i){
       var row=document.createElement('div');
@@ -1051,8 +1033,7 @@
           'fp-own');
       else if(f&&(f.src||f.ref))
         act(bic('width')+' Resize page','Take page '+(i+1)+' out of the '
-          +'book\u2019s box, so its width and height can be dragged on '
-          +'their own. It still shows only with this page',
+          +'book so it can be sized on its own; it still shows only with this page',
           function(){flipUnlink(a,i);},'fp-own');
       act(bic('trash')+' Remove','Remove page '+(i+1)+' from the book',
         function(){flipDrop(i);},'fp-rm');
@@ -1338,8 +1319,7 @@
       host.hidden=false;
       var hint=document.createElement('div');
       hint.className='fp-tielab';
-      hint.textContent='A caption or label can show with one page only. '
-        +'Select it on the slide, then pick its page here.';
+      hint.textContent='Select a caption on the slide, then pick its page here.';
       host.appendChild(hint);
       return;
     }
@@ -1574,17 +1554,14 @@
         }
         startPick(idx);}],
      [bic('image'),'A picture from this computer',
-      'Choose an image file. Junoview keeps a link to the file where the '
-      +'browser allows it, so Refresh can re-read it later',
+      'Choose an image file; Refresh can re-read it later',
       function(){objInto=idx;var b=$('#et-image'); if(b) b.click();}],
      [bic('paste'),'A picture on the clipboard',
       'Paste a screenshot or a copied image straight into this frame',
       function(){objInto=idx;pasteObjImage();}],
      [bic('link'),'A path or a link',
       picCanEmbed()
-        ? 'A file on this computer or a web address. Either is READ and '
-          +'kept in the deck, and remembers where it came from so you '
-          +'can re-read it.'
+        ? 'A file path or web address, stored in the deck and re-readable'
         : 'A web address. It is read and kept in the deck, and remembers '
           +'where it came from so you can re-read it; a site that '
           +'refuses the read leaves it as a link, and that is said.',
@@ -2325,9 +2302,7 @@
     if(!opts.some(function(x){return x[0]===scope;})) scope=opts[0][0];
     var last=picSmallPrefs();
     askText({title:'Make pictures smaller',
-      what:'Each picture is changed only where the result is smaller. The '
-        +'original of each picture stays in this browser, for exports and '
-        +'for Undo.',
+      what:'Only pictures that get smaller change. Originals stay in this browser for exports and Undo.',
       rows:[
         {k:'scope',type:'select',label:'Which pictures',options:opts,value:scope},
         {k:'crop',type:'check',label:'Delete the cropped-away parts',
@@ -2335,8 +2310,7 @@
           note:'The part of the picture the crop shows becomes the picture.'},
         {k:'fit',type:'check',label:'Fit the resolution to the size shown',
           value:last.fit!==false,
-          note:'No more than twice the pixels the picture’s box covers on a '
-            +'slide 1920 pixels wide: a long plot by the plot’s own box.'},
+          note:'At most twice the pixels its box covers on a 1920-pixel slide.'},
         {k:'webp',type:'select',label:'Store as',value:last.webp||'near',
           options:[['near','WebP, 90% quality (smallest)'],
             ['exact','WebP, exact'],['keep','The kind each picture is now']]}],
@@ -2403,8 +2377,7 @@
     },Promise.resolve()).then(function(){
       picSmallBusy=false;
       if(!found.length){
-        toast('No picture would be smaller: each is as small as these '
-          +'choices make it',7000);
+        toast('No picture would get smaller',7000);
         return;
       }
       var before=0,after=0;
@@ -2621,8 +2594,7 @@
     if(f.ov&&f.ov.parentNode) f.ov.parentNode.removeChild(f.ov);
     if(!commit) return;
     if(f.pts.length<3){
-      toast('That outline was too small to crop with \u2014 nothing '
-        +'changed');
+      toast('Outline too small to crop');
       return;
     }
     var s=pres.slides[cur],a=(s&&s.annots||[])[f.idx];
@@ -2764,8 +2736,7 @@
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
     if(typeof renderFilm==='function') renderFilm();
-    toast('Zoom callout added \u2014 it arrives with a Grow. Ctrl+Z '
-      +'undoes it');
+    toast('Zoom callout added. Ctrl+Z undoes it');
   }
   /* ---- Pictures that zoom together ----
      a.sync is a per-slide number, like a.grp: pictures with the same one
@@ -2809,8 +2780,7 @@
     b.setAttribute('aria-pressed',on.toString());
     b.title=on
       ?'These zoom together. Press to unlink them'
-      :'Select two or more pictures: when one is enlarged in the show '
-        +'they all come up together, side by side';
+      :'Select two or more pictures to enlarge together in the show';
   }
   /* how far one edge's trim may go: up to the opposite edge's trim, less
      the sliver of picture that must remain */
@@ -2930,8 +2900,7 @@
     var fc=document.createElement('button');fc.type='button';
     fc.className='ci-trim';
     fc.innerHTML=bic('pen')+' Draw the crop yourself';
-    fc.title='Drag around the part you want to keep. Everything outside '
-      +'the outline is hidden; the picture itself is untouched';
+    fc.title='Drag around the part to keep; the picture itself is not changed';
     fc.addEventListener('click',function(e){
       e.stopPropagation();
       overlayHide(menu);
@@ -2985,8 +2954,7 @@
     }
     /* Reset removes everything: trim, shape and drawn outline. The
        picture itself is never altered, so nothing is lost. */
-    var rs=act('reset','Remove the crop','Show the whole picture again: '
-      +'the trim, the shape and any drawn outline all go',function(){
+    var rs=act('reset','Remove the crop','Show the whole picture again',function(){
       fmtApply(function(a){
         /* a finished trim lives in the window, so Reset also puts the
            window back to the whole picture */
@@ -2998,8 +2966,7 @@
     rs.classList.add('ci-reset');
     /* permanent removal (picCropDelete) */
     var dl=act('trash','Delete the cropped regions',
-      'Take what the crop hides out of the picture for good. The slide '
-      +'looks the same',function(){overlayHide(menu);picCropDelete(false);});
+      'Delete the hidden parts for good; the slide looks the same',function(){overlayHide(menu);picCropDelete(false);});
     var da=act('trash','Delete the cropped regions of every picture',
       'The same for every cropped picture of this presentation; the saving '
       +'is worked out and asked first',
@@ -3127,14 +3094,12 @@
     var reset=document.createElement('button');
     reset.className='anim-mini wide rd-reset';
     reset.textContent='Back to automatic';
-    reset.title='Forget the authored order \u2014 read top to bottom, '
-      +'left to right again';
+    reset.title='Read top to bottom, left to right again';
     reset.addEventListener('click',function(e){e.stopPropagation();
       var s2=pres.slides[cur]; if(!s2) return;
       delete s2.rord;
       markDirty();rdRepaint();render2();
-      toast('Automatic reading order \u2014 top to bottom. '
-        +'Ctrl+Z brings the authored one back.');
+      toast('Automatic reading order. Ctrl+Z undoes it.');
     });
     p.appendChild(reset);
     function rdRepaint(){
@@ -3603,17 +3568,14 @@
          show */
       +'<span class="jvp-sub" id="jvp-tod" title="The time now"></span>'
       +'<button class="jvp-b" id="jvp-laser" aria-pressed="false" '
-      +'title="Point at the current slide here and a red dot shows on the '
-      +'audience\u2019s screen (P)">Laser</button>'
+      +'title="Show a red dot on the audience’s screen (P)">Laser</button>'
       +'<button class="jvp-b" id="jvp-lens" aria-pressed="false" '
-      +'title="Point at the current slide here and the audience sees that '
-      +'part magnified (M)">Magnifier</button>'
+      +'title="Magnify part of the slide for the audience (M)">Magnifier</button>'
       +'<button class="jvp-b" id="jvp-grid" aria-pressed="false" '
-      +'title="Every slide at once \u2014 click one to go there (G)">'
+      +'title="All slides; click one to go there (G)">'
       +'Slides</button>'
       +'<button class="jvp-b" id="jvp-black" aria-pressed="false" '
-      +'title="Black the screen the audience sees (B). Again to bring it '
-      +'back">Black screen</button>'
+      +'title="Black out the audience’s screen (B)">Black screen</button>'
       +'<button class="jvp-b" id="jvp-end" title="End the show">'
       +'End show</button>'
       +'</div>'
@@ -3654,8 +3616,7 @@
         'width=1100,height=720,menubar=no,toolbar=no');
     }catch(err){w=null;}
     if(!w){
-      toast('Your browser blocked the presenter window — allow pop-ups '
-        +'for this page and try again');
+      toast('Presenter window blocked: allow pop-ups for this page and try again');
       return;
     }
     presWin=w;
@@ -3965,8 +3926,7 @@
           if(say&&say.enough){
             jen.textContent='Skip just '+lateNames(say.enough.pick)
               +', '+lateClock(say.enough.sec);
-            jen.title='Enough to catch up: the fewest optional slides '
-              +'ahead that cover how far behind you are';
+            jen.title='The fewest optional slides to skip to catch up';
             jen.dataset.only=say.enough.pick.map(function(x){return x.i;})
               .join(',');
           }
@@ -4029,22 +3989,17 @@
   var TRANS=[
     ['','Cut','Nothing — the next slide is simply there.'],
     ['fade','Fade','The old slide fades into the new slide.'],
-    ['black','Fade through black','The old slide fades to black, and the '
-     +'new slide comes up out of it.'],
+    ['black','Fade through black','The old slide fades to black, then the new one appears.'],
     ['push','Push','The new slide pushes the old slide off.'],
-    ['wipe','Wipe','The new slide is uncovered along an edge that crosses '
-     +'the old slide.'],
+    ['wipe','Wipe','An edge sweeps across to reveal the new slide.'],
     /* more kinds (45c-transitions.js has their directions) */
     ['cover','Cover','The new slide slides in over the old slide.'],
     ['uncover','Uncover','The old slide slides off, and the new slide is '
      +'underneath.'],
-    ['split','Split','The new slide opens from the middle, or closes over '
-     +'the old slide.'],
+    ['split','Split','The new slide opens from or closes to the middle.'],
     ['zoom','Zoom','The old slide grows and fades into the new slide.'],
     ['move','Move matching objects',
-     'Anything on both slides slides, grows or shrinks from where it '
-     +'was to where it is. Duplicate a slide and move something, and '
-     +'this is what you get.']
+     'Objects on both slides move and resize between them.']
   ];
   var TRANS_MS=420;
   /* How long. Each kind has its own natural length: a push as slow as a
@@ -5448,21 +5403,15 @@
     var how=fszHist();
     if(saveTarget==='file'){
       if(how==='none')
-        return keep+'are kept in this browser only: File size is set to '
-          +'write no versions into the file (Save ▾ › File size).';
-      return keep+'are kept in this browser, and each save writes the '
-        +'versions into the file as well'
+        return keep+'are kept in this browser only (Save ▾ › File size writes no versions into the file).';
+      return keep+'are kept in this browser, and each save writes the versions into the file'
         +(how==='all'?', with every picture'
-          :', without the pictures that are no longer in the presentation')
-        +' — so the versions open with the file anywhere, and anyone '
-        +'you send the file to can see the versions. Save ▾ › '
-        +'File size chooses what the file carries.';
+          :', without removed pictures')
+        +'. Anyone you send the file to can see the versions. Save ▾ › File size changes this.';
     }
     if(saveTarget==='project')
-      return keep+'are kept in this browser only: the project file does '
-        +'not carry the versions.';
-    return keep+'are kept in this browser only. Saved to a file, the '
-      +'versions go inside the file, to open with the file anywhere.';
+      return keep+'are kept in this browser only; the project file does not carry the versions.';
+    return keep+'are kept in this browser only. Saved to a file, the versions go inside the file.';
   }
   /* ...and in a line, which is what History's head shows; the longer
      wording is behind the head's "?" */

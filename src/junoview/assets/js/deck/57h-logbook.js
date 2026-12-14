@@ -1840,9 +1840,7 @@
     var list=document.createElement('div');list.className='lb-nav-list';
     /* the Headings tab's own tick: each paragraph's first sentence */
     var opt=document.createElement('label');opt.className='lb-nav-opt';
-    opt.title='Lists under each heading the first sentence of every '
-      +'paragraph beneath it: the argument the text makes, read down '
-      +'the pane';
+    opt.title='List the first sentence of each paragraph under its heading';
     var ck=document.createElement('input');ck.type='checkbox';
     ck.className='lb-nav-first';ck.checked=lbFirstOn();
     ck.addEventListener('change',function(){
@@ -2291,26 +2289,24 @@
     /* a code block of Mermaid text */
     var mb=lbCodeBlock();
     if(mb&&mmdLooks(mb.text))
-      btn(para,'diagram','Draw as a diagram','Draw this Mermaid text and put '
-        +'the diagram in place of the code block',mmdFromBlock);
+      btn(para,'diagram','Draw as a diagram','Replace this Mermaid code with its '
+        +'diagram',mmdFromBlock);
     var ins=sect('Insert');
     btn(ins,'footer','Footnote','A footnote at the caret (Ctrl+Alt+F)',press('#lb-fn'));
-    btn(ins,'numlist','Endnote','An endnote at the caret: its note goes at the '
-      +'end of the logbook (Ctrl+Alt+D)',press('#lb-en'));
+    btn(ins,'numlist','Endnote','An endnote at the caret (Ctrl+Alt+D)',press('#lb-en'));
     btn(ins,'comment','Comment','A comment on the highlighted words, or '
       +'the paragraph',press('#lb-cmnew'));
     btn(ins,'quote','Citation','Cite a source: a journal article, a book, '
       +'a web page',press('#lb-cite'));
     /* a Cross-reference, never "Reference", which reads as a source */
-    btn(ins,'tag','Cross-reference','A reference to a figure, a table, an '
-      +'equation, a heading or a slide anywhere in the project',
+    btn(ins,'tag','Cross-reference','Refer to a figure, table, equation, heading '
+      +'or slide',
       function(){
         if(typeof refDlgNote==='function') refDlgNote();
         var b=$('#lb-ref');
         if(typeof refDlgOpen==='function') refDlgOpen(b,{});
       });
-    btn(ins,'values','Value','A number or a few words written once: '
-      +'name the highlighted words, or put a value where the caret is',
+    btn(ins,'values','Value','Name the highlighted words, or insert a named value',
       function(){valShow(true);});
     btn(ins,'pagep','Page break','Start a new page here',
       press('#lb-pagebreak'));
@@ -2555,9 +2551,8 @@
     /* a lab notebook's entry: the date and time as a heading of its own */
     var st=document.createElement('button');
     st.type='button';st.className='dc-mi';
-    st.innerHTML=bic('clock')+' <b>An entry stamp</b> <span class="lb-insw">'
-      +'the day, the date and the time on a line of their own, as a '
-      +'heading, to start a notebook entry</span>';
+    st.innerHTML=bic('clock')+' <b>Entry heading</b> <span class="lb-insw">'
+      +'day, date and time</span>';
     st.addEventListener('mousedown',function(e){e.preventDefault();});
     st.addEventListener('click',function(e){
       e.stopPropagation();overlayHide(m);lbStamp();});
@@ -2821,9 +2816,9 @@
         var b=document.createElement('button');b.type='button';
         b.className='dc-mi lb-mi';
         var v=e[1];
-        b.textContent=e[0]+' — '+(v.t/10).toFixed(2).replace(/\.?0+$/,'')
-          +' cm top and bottom, '+(v.l/10).toFixed(2).replace(/\.?0+$/,'')
-          +' cm left and right';
+        var cm=function(x){return (x/10).toFixed(2).replace(/\.?0+$/,'');};
+        b.textContent=e[0]+' — '+(v.t===v.l?cm(v.t)+' cm all round'
+          :cm(v.t)+' cm top and bottom, '+cm(v.l)+' cm sides');
         b.addEventListener('click',function(){
           overlayHide(mm);mb.setAttribute('aria-expanded','false');
           lbSetMargins(v);});

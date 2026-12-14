@@ -565,9 +565,8 @@
     var k=hbKeyOf('js',String(a.html||'')),first=!HB_STOPPED[k];
     HB_STOPPED[k]=1;
     if(redo) redo();
-    if(first) toast('Scripts stopped in an HTML box that tried to open '
-      +'another web page. To run the scripts again, tick Run scripts on '
-      +'the HTML box',8000);
+    if(first) toast('Scripts stopped: an HTML box tried to open another page. Tick Run '
+      +'scripts to run them again',8000);
   }
   function htmlBoxEl(layer,s,a,i,editing){
     var src=String(a.html||''),run=hbRunHere(a);
@@ -615,10 +614,7 @@
     bar.title='This HTML box was set to '+(both
       ?'run scripts and to load from the internet'
       :run.heldJs?'run scripts':'load from the internet')
-      +' in another browser or by another person. Junoview keeps that '
-      +'choice in each browser, never in the presentation file, so a '
-      +'presentation someone hands you runs no scripts and loads nothing '
-      +'from the internet until you allow '+what+' in this browser.';
+      +' elsewhere. Allow '+what+' in this browser to use it.';
     var t=document.createElement('span');
     t.textContent='This HTML box’s '+what+' '+(run.heldJs?'are':'is')
       +' held until you allow '+what+' in this browser';
@@ -641,13 +637,9 @@
   function hbStoppedBar(a){
     var bar=document.createElement('div');
     bar.className='an-html-held an-html-stopped';
-    bar.title='The scripts in this HTML box sent the HTML box to another '
-      +'web page, which a script can do even with Load from the internet '
-      +'off. Junoview drew the HTML box again from its own HTML and '
-      +'stopped the scripts until you run the scripts again.';
+    bar.title='A script tried to open another page, so the scripts were stopped.';
     var t=document.createElement('span');
-    t.textContent='Scripts stopped in this HTML box: the HTML box tried '
-      +'to open another web page';
+    t.textContent='Scripts stopped: this HTML box tried to open another page';
     bar.appendChild(t);
     var b=document.createElement('button');
     b.type='button';b.className='an-html-allow';
@@ -695,11 +687,9 @@
     bar.appendChild(ed);
     bar.appendChild(hbCheck('an-html-js','Run scripts',
       'Run scripts in this HTML box. The scripts run sealed off from the '
-        +'presentation: the scripts cannot reach the presentation’s '
-        +'slides, this browser’s storage or cookies, or open windows. A '
-        +'script can still send '
-        +'this HTML box to a web address, even with Load from the '
-        +'internet off, so run scripts only in HTML you trust',
+        +'presentation. A script can still send this HTML box to a web '
+        +'address, even with Load from the internet off, so run scripts '
+        +'only in HTML you trust',
       !!run.js,function(on){
         hbSet(i,function(x){
           if(on){x.js=1;hbAllow(x,['js']);} else delete x.js;},
@@ -707,9 +697,8 @@
             :'Scripts are off in this HTML box');
       }));
     bar.appendChild(hbCheck('an-html-net','Load from the internet',
-      'Let this HTML box load pictures, fonts, styles and media from https '
-        +'addresses, and with scripts on, scripts and data. Off, the HTML box '
-        +'shows only what is written in its HTML',!!run.net,function(on){
+      'Let this HTML box load pictures, fonts and data from https '
+        +'addresses',!!run.net,function(on){
         hbSet(i,function(x){
           if(on){x.net=1;hbAllow(x,['net']);} else delete x.net;},
           on?'This HTML box may load from https addresses'
@@ -734,8 +723,7 @@
       +(editing?'Show rendered HTML':'Edit HTML')+'</span>';
     btn.title=editing
       ?'Close the HTML source and show this HTML box rendered (Esc)'
-      :'Type or change the HTML in this HTML box (double-click the HTML '
-        +'box, or press Enter)';
+      :'Edit the HTML (double-click or Enter)';
   }
   function hbCheck(cls,label,tip,on,fn){
     var l=document.createElement('label');

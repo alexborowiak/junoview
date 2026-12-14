@@ -377,10 +377,10 @@ def test_paint_style_is_a_brush_then_target_gesture(pg):
     assert pg.inner_text("#hm-copylook").strip() == "Paint style"
     said = ("(b=>b.title||b.getAttribute('data-tip')||'')"
             "(document.getElementById('hm-copylook'))")
-    assert pg.evaluate(said).startswith("Paint style: click an object")
+    assert pg.evaluate(said).startswith("Copy one object’s look to another")
     pg.click("#hm-copylook")
     assert pg.get_attribute("#hm-copylook", "aria-pressed") == "true"
-    assert "Press Paint style again" in pg.evaluate(said)
+    assert "Click the object to restyle" in pg.evaluate(said)
     before = _item(pg, 5)
     _click(pg, 5)
     after = _item(pg, 5)

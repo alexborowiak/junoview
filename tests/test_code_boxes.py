@@ -90,7 +90,7 @@ def test_the_doors_on_the_ribbon_on_the_box_and_on_the_keyboard(out):
     assert "table:1,flip:1,guide:1,code:1,html:1,runcode:1};" in out
     assert "      :(kind==='code')" in out
     assert '<i data-ic="code"></i><span>Code text</span></button>' in write
-    assert "display-only code text" in write
+    assert "display-only coloured code" in write
     assert "Runnable code" in write
     # every ribbon layout places it (test_ribbon_layouts checks the sets)
     lay = assets.load("js/deck/07-ribbon-layouts.js")

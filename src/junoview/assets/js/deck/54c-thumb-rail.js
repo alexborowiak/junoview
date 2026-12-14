@@ -38,8 +38,7 @@
     pin.type='button';pin.className='dbtn svr-pin';
     pin.setAttribute('aria-pressed','false');
     pin.innerHTML=bic('pin')+' Keep shown';
-    pin.title='Keep the thumbnails up, under the slides. Off, they wait '
-      +'below the view until you point at its bottom edge';
+    pin.title='Keep the thumbnails shown. Off, point at the bottom edge to see them';
     el.appendChild(list);el.appendChild(pin);
     var hot=document.createElement('div');
     hot.className='sv-rail-hot';hot.hidden=true;

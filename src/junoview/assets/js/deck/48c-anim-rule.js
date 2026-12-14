@@ -606,8 +606,9 @@
   var AR_BY_TIP='A box at a time, a bullet at a time, or every box on '
     +'one click';
   var AR_BY_ONE_TIP='Each on a click of its own, or all of them on one';
-  var AR_BY_AFTER='A box that starts by itself arrives whole: a bullet at '
-    +'a time needs On click or With previous';
+  var AR_BY_AFTER='Starting by itself, a box arrives whole: a bullet at a time '
+    +'needs On '
+    +'click or With previous';
   function arDim(){
     $$('#anr-rows .anr-row').forEach(function(row){
       var none=row.querySelector('.anr-fx').value==='none';

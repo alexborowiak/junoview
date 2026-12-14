@@ -94,7 +94,7 @@
     var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
     var k=p?paraEls(tx).indexOf(p):-1;
     if(k<=0){
-      toast('A section break goes after some words: put the caret where the new section should start',6000);
+      toast('Put the caret where the new section should start',6000);
       return;
     }
     var pg=lbCaretPage();
@@ -218,7 +218,7 @@
       }
     });
     if(!made){
-      toast('No Heading 1 after the start of a section: give chapter titles the Heading 1 style first',7000);
+      toast('No Heading 1 found. Give chapter titles the Heading 1 style first',7000);
       return;
     }
     lbAfterSecChange(lbLiveKey(),null);
@@ -232,7 +232,7 @@
     lbSecDoorsSync();
     refresh();
     toast(lbApartOn()
-      ?'One section at a time: the pages show only the section you are in. Click another in the thumbnails to go to it'
+      ?'One section at a time. Click another in the thumbnails to go to it'
       :'Every section’s pages, one after another',6000);
   }
   function lbSecDoorsSync(){
@@ -288,8 +288,7 @@
     if(key&&lbSecList().length>1&&typeof folderMakeFrom==='function')
       row('Make it a new logbook in the project',function(){
         folderMakeSection(key);},
-        'Its pages and words move to a new logbook, a file of its own in '
-          +'the project, after this one','export');
+        'Move its pages to a new logbook','export');
     if(lbSecList().length>1)
       row('Delete this section and its '+(r?r.n:1)+' page'
         +((r?r.n:1)===1?'':'s'),function(){lbSectionDelete(key);},null,'minus');

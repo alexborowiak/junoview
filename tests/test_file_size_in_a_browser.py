@@ -308,7 +308,7 @@ def test_file_size_weighs_the_file_and_holds_the_two_switches(pg):
     assert abs(off["whole"] - (m["whole"] + m["saves"])) < 64
     assert abs(off["saves"] - m["saves"]) < 64
     assert pg.evaluate("document.activeElement.id") == "fsz-once"
-    assert "would make this file" in pg.evaluate(
+    assert "Writing each once would save" in pg.evaluate(
         "document.getElementById('fsz-saves').textContent")
     inline = pg.evaluate("window.SemDeckFileHtml()")
     # ...which is the form, and the id, every Junoview reads
@@ -407,9 +407,8 @@ def test_file_size_names_the_file_and_says_where_save_writes_none(pg):
                                "copy would write the file now")
     assert said[0]["why"] == (
         "This presentation is kept in the project file, "
-        "junoview_project.json. Save writes the project file, which is not "
-        "measured here and is not written by the settings below. The "
-        "figures are of the file that File › Download a copy writes.")
+        "junoview_project.json. Save writes the project file, not "
+        "measured here. The figures are for File › Download a copy.")
     assert said[1] == {
         "head": "How Junoview writes files",
         "why": "Kept in this browser, for every file Junoview writes from "
@@ -548,7 +547,7 @@ def test_in_a_project_file_size_names_the_projects_file_of_the_presentation(
                                "copy would write the file now")
     assert said[0]["why"].startswith(
         "This presentation is kept in this browser only, in the project "
-        "“Proj”. Save does not write a file of this presentation.")
+        "“Proj”. Save writes no file of this presentation.")
     assert said[1]["why"] == ("Kept in this browser, for every file "
                               "Junoview writes from this browser.")
     pg.keyboard.press("Escape")
@@ -580,14 +579,10 @@ def test_in_a_project_file_size_names_the_projects_file_of_the_presentation(
 #: while the folder is written as the settings are, and once a setting
 #: has changed since the folder was last written
 EACH = ("Kept in this browser, for every file Junoview writes from this "
-        "browser. Each file in the folder of the project “Proj” is written "
-        "with these settings when that file is saved. After a change to "
-        "any of these settings, the next save of the project writes every "
-        "file in the folder again.")
+        "browser. Each file in “Proj” uses these settings when saved.")
 EVERY = ("Kept in this browser, for every file Junoview writes from this "
-         "browser. A setting has changed since the folder of the project "
-         "“Proj” was last written: the next save of the project writes "
-         "every file in the folder again, with these settings.")
+         "browser. A setting has changed: the next save rewrites every "
+         "file in “Proj”.")
 FILES = ["Proj.junoview/Alpha.junoview.html",
          "Proj.junoview/Beta.junoview.html",
          "Proj.junoview/group.junoview.html"]

@@ -144,8 +144,7 @@
     var pin=document.createElement('button');
     pin.type='button';pin.className='dbtn mini-pin';
     pin.innerHTML=bic('pin')+' Pin';
-    pin.title='Open this bar at once whenever words are highlighted, '
-      +'instead of the Format bubble first';
+    pin.title='Show this bar straight away when words are highlighted';
     pin.setAttribute('aria-pressed',String(miniPinned()));
     pin.addEventListener('click',function(e){
       e.stopPropagation();miniPinSet(!miniPinned());});
@@ -229,9 +228,7 @@
       var b=document.createElement('button');
       b.type='button';b.className='dbtn mini-cs';b.dataset.cs=id;
       b.textContent=lab;
-      b.title=lab+' on the highlighted words. Change how '+lab
-        +' looks once and every word wearing it changes. Press again to '
-        +'take it off.';
+      b.title=lab+' on the highlighted words. Press again to remove.';
       b.setAttribute('aria-pressed','false');
       b.addEventListener('click',function(e){
         e.stopPropagation();
@@ -242,8 +239,7 @@
     var chg=document.createElement('button');
     chg.type='button';chg.className='dbtn mini-door';
     chg.innerHTML=bic('styles')+' Change styles';
-    chg.title='Change how Emphasis, Term, Code and the paragraph styles '
-      +'look, everywhere in this deck';
+    chg.title='Change how Emphasis, Term, Code and paragraph styles look';
     chg.addEventListener('click',function(e){
       e.stopPropagation();
       var cs=selRunWordStyle();

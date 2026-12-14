@@ -565,8 +565,7 @@ def test_edit_in_present_refuses_a_locked_box_and_says_so(locked_show):
     assert pg.evaluate(SHOWN)["live"]
     title = pg.evaluate("[...document.querySelectorAll('.an-code')].filter("
                         "x=>x.getClientRects().length)[0].title")
-    assert title == ("This code box is locked, so it cannot be typed in "
-                     "during the show; Run beside it runs the code"), title
+    assert title == "This code box is locked; Run still runs it", title
     c = pg.evaluate(
         "(()=>{const e=[...document.querySelectorAll('.an-code .an-code-pre')]"
         ".filter(x=>x.getClientRects().length)[0];const r=e.getBoundingClientRect();"
@@ -575,8 +574,7 @@ def test_edit_in_present_refuses_a_locked_box_and_says_so(locked_show):
     pg.wait_for_timeout(400)
     assert not pg.evaluate(SHOWN)["ta"]
     assert pg.evaluate("document.activeElement.className") != "an-code-ta"
-    assert "This code box is locked, so it cannot be typed in during the " \
-        "show" in pg.evaluate(
+    assert "This code box is locked" in pg.evaluate(
             "(document.getElementById('deck-toast')||{}).textContent||''")
     # the click was the box's: the show did not step
     assert pg.evaluate(SLIDE) == 0

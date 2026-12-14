@@ -105,7 +105,7 @@ def test_big_screen_text_and_readable_style_system(out):
 
 
 def test_mismatched_text_in_plain_words(out):
-    assert "return 'They match each other now. Give them the '+d.label" in out
+    assert "return 'They match now. Give them the '+d.label" in out
     assert "act.textContent='Give all '+f.band.boxes.length+' the '" in out
     assert "alt.textContent='Just make them match, no style';" in out
     assert "+'longer match the style'," in out

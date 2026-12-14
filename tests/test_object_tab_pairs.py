@@ -140,8 +140,8 @@ def test_the_palette_door_says_what_a_named_colour_is():
     # the count is left out of the sentence rather than kept true by hand:
     # page, box, heading and edge join the base colours so a colour theme can
     # say where each comes from
-    assert "The five colours every slide is built from" in btn
-    assert "Change one here and every slide follows" in btn
+    assert "page, words, headings, boxes, lines" in btn
+    assert "and extras" in btn
     js = assets.deck_js()
     # on the overlay stack, so Escape and an outside click close it
     assert "overlayShow(anchor,m);" in js

@@ -654,10 +654,9 @@
         +(files>1?' of '+files+' presentations':'')
         +(wiped?', and '+wiped+' page'+(wiped===1?'':'s')+' of ink you cleared'
           :''),
-      help:'Kept, each stroke becomes a drawing on its slide that you can '
-        +'move, recolour or delete. Ctrl+Z takes them all back off. Kept for '
-        +'a PDF, the slides stay as they are, and Present, Lecture ink prints '
-        +'the slides with the ink, what you cleared too.',
+      help:'Keep puts each stroke on its slide as a drawing (Ctrl+Z undoes). '
+        +'Keep for a PDF leaves the slides as they are: print them from '
+        +'Present, Lecture ink.',
       alt:'Keep for a PDF',
       ok:'Keep ink',cancel:'Discard'},function(yes){
       if(!yes) return;
@@ -690,8 +689,7 @@
   function inkLeaveWiped(n,lectures){
     askYes({title:'Keep the ink you cleared?',
       what:n+' page'+(n===1?'':'s')+' of ink, cleared during the show',
-      help:'Kept, Present, Lecture ink prints the slides with that ink. The '
-        +'slides stay as they are.',
+      help:'Print them from Present, Lecture ink. The slides stay as they are.',
       ok:'Keep for a PDF',cancel:'Discard'},function(yes){
       if(yes) lectures();
     });

@@ -651,12 +651,9 @@
     b.setAttribute('aria-pressed',lnkPickArm?'true':'false');
     b.title=lnkPickArm
       ?(lnkPickArm.first==null
-        ?'Waiting: click the first object to link, then the second. '
-          +'Press Link again, or Esc, to stop'
-        :'Waiting: click the other object to link. Press Link again, '
-          +'or Esc, to stop')
-      :'Link the selected objects. With one selected, press Link and then '
-        +'click the object to link it to';
+        ?'Click the first object, then the second. Esc stops'
+        :'Click the other object. Esc stops')
+      :'Link the selected objects, or one and the next you click';
   }
   function lnkPickCancel(quiet){
     if(!lnkPickArm) return;
@@ -1227,8 +1224,7 @@
     lnkSnipOn=on;
     if(on){
       document.addEventListener('keydown',lnkSnipKey,true);
-      toast('Snip links: drag across a link line to remove that link. '
-        +'Esc to stop snipping',6000);
+      toast('Drag across a link line to remove it. Esc stops',6000);
     } else document.removeEventListener('keydown',lnkSnipKey,true);
     if(typeof deckEl!=='undefined'&&deckEl)
       deckEl.classList.toggle('lnk-snipping',on);
@@ -1309,7 +1305,7 @@
     var box=document.createElement('div');box.className='lnk-show';
     function again(){lnkShowRows(host,withSel);}
     if(withSel) lnkCheckRow(box,lnkColoursOn,'#22c55e','Colour only',
-      'Highlight what follows and what each link points to, with no arrows',
+      'Colour linked objects instead of drawing arrows',
       function(){lnkColoursSet(!lnkColoursOn);again();});
     if(withSel) lnkCheckRow(box,lnkLinesOn,LNK_LINE,'Selected object',
       'An arrow for each link on the selected object',function(){
@@ -1348,8 +1344,7 @@
       rows.forEach(function(r){
         var key=r[3]||r[0],on=!!lnkOnly&&lnkOnly.indexOf(key)>=0;
         var fr=lnkCheckRow(grid,on,LNK_COL[key],lnkTypeLabel(r),
-          'Show only link lines of this type. Choose several to see them '
-          +'together',function(){
+          'Show only this type of link line',function(){
             var now=(lnkOnly||[]).filter(function(k){return k!==key;});
             if(!on) now.push(key);
             lnkOnlySet(now);again();
@@ -1411,8 +1406,7 @@
   /* the one switch, from the label, Object info and Link's menu */
   function lnkLinesToggle(){
     lnkLinesSet(!lnkLinesOn);
-    toast(lnkLinesOn?'Link lines on: each arrow points to what the object '
-      +'is linked to. Click a line to change what it links':'Link lines off');
+    toast(lnkLinesOn?'Link lines on. Click a line to change it':'Link lines off');
   }
   /* ---- Click a line: what it is ----
      Every type, ticked for each link between the two objects this way
@@ -1733,8 +1727,7 @@
       m.appendChild(hd);
       if(G.nodes.length<2){
         var none=document.createElement('div');none.className='lnk-g-none';
-        none.textContent='\u201c'+lnkShort(rootA)+'\u201d is not linked to '
-          +'any object. Select two or more objects, then Object \u2192 Link';
+        none.textContent='\u201c'+lnkShort(rootA)+'” is not linked to anything';
         m.appendChild(none);
         return;
       }

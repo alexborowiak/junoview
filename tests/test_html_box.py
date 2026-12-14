@@ -279,7 +279,7 @@ def test_the_export_makes_the_pictures_first_and_says_what_it_could_not(out):
             "        if(hit) items.push(hit);") in out
     # a box with no picture goes as its source, and the export says so
     # -- without blaming the browser for it
-    assert "(as HTML source in a text box: no '" in out
+    assert "(as HTML source in a text box)'" in out
     assert "this browser could not make a picture" not in out
     assert "without what the scripts draw)" in out
     # the picture is the browser's own drawing of the same document, as

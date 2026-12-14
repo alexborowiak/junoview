@@ -303,9 +303,8 @@
         .replace(/\s+/g,' ').trim();
       head('The highlighted words: “'+(w.length>30?w.slice(0,29)+'…':w)+'”');
       var is=hohMarked(run.el,run.o.s,run.o.e);
-      row('blanks','Left blank in handouts','In a handout, a line of the same '
-        +'width to write on. The slide, the show and an ordinary PDF keep the '
-        +'words',function(){hohWordsSet(!is);again();},is);
+      row('blanks','Left blank in handouts','A line to write on in handouts; the '
+        +'slide keeps the words',function(){hohWordsSet(!is);again();},is);
     } else if(objs.length){
       var same=objs.map(hohOf),one=same.every(function(k){return k===same[0];})
         ?same[0]:null;

@@ -77,8 +77,7 @@
       n.can+' change'+(n.can===1?'':'s')+' that only '+mgThere()+' made',
       function(){mgEvery();mgChosen(true);}));
     var wh=mgBtn('copy','Take the whole '+w,
-      'This '+w+' becomes the one on '+mgThere()+', with its notes, builds, '
-      +'comments and links. What only this branch changed goes with it',
+      'Put this '+w+' on '+mgThere()+', with its notes, builds, comments and links',
       function(){st.pick.whole=st.pick.whole?0:1;mgChosen(true);});
     wh.id='mg-whole';
     tog(wh,st.pick.whole);

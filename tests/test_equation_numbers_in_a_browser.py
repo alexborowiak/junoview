@@ -233,7 +233,7 @@ def test_every_equation_at_once_and_none(open_file):
     _tab(pg, "lbrefs")
     _menu(pg, "Number every equation")
     assert pg.evaluate(TARGETS) == [[1, ""], [2, "eq:ab"], [3, "eq:q"]]
-    _menu(pg, "Take every number off")
+    _menu(pg, "Remove every number")
     assert pg.evaluate(TARGETS) == [[0, ""], [0, ""], [0, ""]]
     pg.keyboard.press("Control+z")
     pg.wait_for_timeout(500)

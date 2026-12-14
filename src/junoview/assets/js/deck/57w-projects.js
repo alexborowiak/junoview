@@ -406,8 +406,7 @@
               }
               taken.files.push({id:f.id,path:to});
               out.moved[f.id]=to;
-              said.push(f.path+' is already in the project’s folder on disk, '
-                +'a file the project does not list: the project’s file was '
+              said.push(f.path+' was already on disk, so the project’s file was '
                 +'saved as '+to);
               return put(f,to,null);
             });
@@ -1434,8 +1433,7 @@
     pjtMenuRow(m,bic('notes'),'Notes',function(){projNewIn(bn,dir,'notes');},
       'A new notes page: notes and checklists').id='pjt-new-notes';
     pjtMenuRow(m,bic('quote'),'References (.bib)',function(){projNewIn(bn,dir,'bib');},
-      'A BibTeX file of references: paste entries in, then cite them as '
-      +'[@key] in any presentation of the project').id='pjt-new-bib';
+      'A BibTeX file of references, cited as [@key]').id='pjt-new-bib';
     pjtMenuRow(m,bic('text'),'Text file',function(){
       askText({title:'New text file',value:'notes.txt',ok:'Make it'},function(v){
         var nm=projPathNorm(v||'');
@@ -1474,12 +1472,10 @@
       if(!b.group){
         pjtMenuRow(m,bic('folder'),'Add a folder here…',function(){
           projUploadDirAsk(bn,path);},
-          'A folder of this computer, with the pictures, .bib and text files '
-          +'in the folder, as a folder inside “'+projBase(path)+'”').id='pjt-up-dir';
+          'Add a folder from this computer inside “'+projBase(path)+'”').id='pjt-up-dir';
         pjtMenuRow(m,bic('nb'),'Notebook figure here…',function(){
           projNbPick(bn,path);},
-          'A figure of an open notebook, kept in this folder and tied to the '
-          +'notebook').id='pjt-nb-here';
+          'A figure from an open notebook, tied to it').id='pjt-nb-here';
       }
       pjtMenuRow(m,bic('open'),'Add an existing presentation here…',function(){
         projAddExisting(bn,path);});
@@ -1502,8 +1498,7 @@
         if(typeof svSaveAlone==='function'&&window.showSaveFilePicker)
           pjtMenuRow(m,bic('download'),'Save a copy elsewhere…',function(){
             svSaveAlone(deck);},
-            'A copy as a file of its own, where you choose. The project '
-            +'keeps its own');
+            'Save a separate copy');
       }
       if(!mm.own) pjtMenuRow(m,bic('copy'),'Bring into the project',function(){
         folderCopyIn(bn,[deck]);},
@@ -1527,8 +1522,7 @@
       /* Copy, to paste into any file of the project */
       if(projKindOf(f)==='image')
         pjtMenuRow(m,bic('copy'),'Copy',function(){projPicCopy(bn,f.id);},
-          'Ctrl+V puts the picture on a slide of any file of the project, '
-          +'tied to '+f.path).id='pjt-copy';
+          'Copy, then Ctrl+V on any slide in the project').id='pjt-copy';
       /* its source, read again or let go */
       if(projKindOf(f)==='image'||f.from)
         pjtMenuRow(m,bic('upload'),'Replace…',function(){projReplaceAsk(bn,f.id);},
@@ -1549,8 +1543,7 @@
         +projBase(f.path)+'”');
       pjtMenuRow(m,bic('download'),'Save a copy elsewhere…',function(){
         projSaveFileAs(bn,f.id);},
-        'A copy as a file of its own, where you choose. The project keeps '
-        +'its own');
+        'Save a separate copy');
       pjtMoveRows(m,bn,key);
       pjtMenuRow(m,bic('trash'),'Delete',function(){projDeleteFile(bn,f.id);},
         'Asks first','warn');
@@ -1643,8 +1636,7 @@
     if(typeof winOpenNew!=='function') return;
     pjtMenuRow(m,bic('window'),'Open in a new window',function(){
       winOpenNew(bn,key);},
-      'Opens “'+name+'” in a window of its own, to see beside this one. '
-      +'A file open in both windows is changed in one of them at a time')
+      'Opens “'+name+'” in a new window')
       .classList.add('pjt-win');
   }
   /* "Move to": every folder of the project, the one it is in ticked */
@@ -2068,9 +2060,7 @@
     /* a label to refer to it by before it is placed */
     if(typeof refPfLabelAsk==='function')
       acts.appendChild(pfBtn(bic('tag'),f.lbl?'Label: '+f.lbl.split(' ')[0]:'Label…',
-        'A label to refer to this picture by in any file of the project -- '
-        +'before it is placed too: the reference says it is not placed yet, '
-        +'and becomes “Figure 3” once it is, with a numbered caption',
+        'A label to refer to this picture by, as “Figure 3”',
         function(){refPfLabelAsk(bn,f.id);}));
     acts.appendChild(pfBtn(bic('pen'),'Rename','Rename the file',function(){
       projRename(bn,'f:'+f.id);}));
@@ -2281,8 +2271,7 @@
       if(!data){toast('The picture’s bytes are not in this browser');return;}
       clipPutPicture({k:'image',src:data,pf:id},
         (f.w&&f.h)?f.h/f.w:0.75);
-      toast('Copied “'+projBase(f.path)+'” — Ctrl+V puts the picture on a '
-        +'slide of any file of the project, tied to '+f.path,7000);
+      toast('Copied “'+projBase(f.path)+'”. Ctrl+V puts it on a slide',7000);
     });
   }
   /* COPY: several pictures of the project at once, each tied to its file */
@@ -2352,8 +2341,7 @@
         if(!same&&!at) return {};
         var kind=same?'same':'path',memo=taken.dupAns||(taken.dupAns={});
         if(memo[kind]) return memo[kind](same,at);
-        var note=taken.many?'The same answer goes for every other picture '
-          +'of these that the project has already.':'';
+        var note=taken.many?'The same answer goes for the others.':'';
         return new Promise(function(res){
           function done(f){if(taken.many) memo[kind]=f;res(f(same,at));}
           if(same) askYes({title:'The project has this picture already',
@@ -2369,9 +2357,8 @@
           });
           else askYes({title:'“'+at.path+'” is in the project already',
             what:'The project “'+bn+'” has a different picture at '+at.path
-              +'. Put in place of the project’s picture, the new picture is '
-              +'what every use of '+projBase(at.path)+' shows. With both '
-              +'kept, the new picture gets a new name.',
+              +'. Replacing it changes every use of '+projBase(at.path)+'. Keeping '
+              +'both gives the new one a new name.',
             note:note,ok:'Put the new picture in place',alt:'Keep both',
             cancel:'Use the project’s picture'},function(y){
             done(y===true?function(s,a){return {replace:a.id};}
@@ -2543,8 +2530,8 @@
           var now=Date.now();
           if(!ask&&now-(projPicsAskedAt[bn]||0)>60000){
             projPicsAskedAt[bn]=now;
-            toastActs('The pictures of “'+bn+'” are in its folder on disk, '
-              +'and this browser needs your yes to read it again.',
+            toastActs('The pictures of “'+bn+'” are on disk. Allow this browser to '
+              +'read them.',
               [['Show the pictures',function(){projHydrate(bn,true);}]],
               20000);
           }
@@ -2730,22 +2717,18 @@
        to the file */
     var inside=projImageRows(bn).filter(function(r){return r.k==='inside'
       &&/^data:image\//.test(r.src);});
-    var every=pfBtn(bic('folder'),'Every picture as a file','Each picture '
-      +'that is only inside a presentation becomes a file of the project’s '
-      +'images folder, every use tied to the file: kept once in the '
-      +'project’s folder',function(){projInsideAll(bn);});
+    var every=pfBtn(bic('folder'),'Every picture as a file','Save every picture '
+      +'inside a presentation as a file in the images folder',function(){projInsideAll(bn);});
     every.id='pfp-every-file';
     if(inside.length) acts.appendChild(every);
-    acts.appendChild(pfBtn(bic('reload'),'Refresh all','Each picture taken from '
-      +'your computer or a notebook is read again wherever no permission is '
-      +'needed (pictures that need permission are named), and every picture '
-      +'tied to a file takes the file’s current contents',
+    acts.appendChild(pfBtn(bic('reload'),'Refresh all','Read every picture again '
+      +'from its file or notebook, wherever no permission is '
+      +'needed',
       function(){projRefreshAll(bn);}));
     col.appendChild(acts);
     projSrcCheckAll(bn);
     if(!rows.length){
-      col.appendChild(pfEl('p','pfp-hint','The project has no pictures '
-        +'yet. Add files puts some in its images folder.'));
+      col.appendChild(pfEl('p','pfp-hint','The project has no pictures yet.'));
       return;
     }
     /* image size preference (data-isz) */
@@ -2854,9 +2837,8 @@
            paste into any file of the project */
         var add1=projImgAddBtn(bn,r);
         if(add1) c5.insertBefore(add1,c5.firstChild);
-        c5.appendChild(pfBtn(bic('copy'),'Copy','Copy '+f.path+': Ctrl+V puts '
-          +'the picture on a slide of any file of the project, tied to the '
-          +'file',function(){projPicCopy(bn,f.id);}));
+        c5.appendChild(pfBtn(bic('copy'),'Copy','Copy '+f.path+', then Ctrl+V on a '
+          +'slide',function(){projPicCopy(bn,f.id);}));
       } else {
         im.src=r.src;
         c2.textContent=projSizeWords(r.bytes);
@@ -2876,9 +2858,8 @@
         if(add2) c5.appendChild(add2);
         c5.appendChild(pfBtn(bic('copy'),'Copy','Copy this picture: Ctrl+V '
           +'puts it on a slide',function(){projInsideCopy(r);}));
-        c5.appendChild(pfBtn(bic('folder'),'Save as file','Keep this picture as a '
-          +'file in the project’s images folder, every use of it tied to the '
-          +'file',function(){projInsideToFile(bn,r);}));
+        c5.appendChild(pfBtn(bic('folder'),'Save as file','Save this picture as a '
+          +'file in the images folder',function(){projInsideToFile(bn,r);}));
       }
       tr.appendChild(c4);tr.appendChild(c5);
       body.appendChild(tr);
@@ -2968,9 +2949,8 @@
       if(r.linked) acts.appendChild(pfBtn(bic('reload'),'Refresh','Read '
         +(r.fname||'the file')+' from this computer again',function(){
           close();projRefreshInside(bn,r);}));
-      acts.appendChild(pfBtn(bic('folder'),'Save as file','Keep this picture '
-        +'as a file in the project’s images folder, every use of it '
-        +'tied to the file',function(){close();projInsideToFile(bn,r);}));
+      acts.appendChild(pfBtn(bic('folder'),'Save as file','Save this picture as a '
+        +'file in the images folder',function(){close();projInsideToFile(bn,r);}));
     }
     card.appendChild(acts);
     bg.appendChild(card);
@@ -3079,9 +3059,8 @@
     askYes({title:'Make '+rows.length+' picture'+(rows.length===1?'':'s')
       +' files of the project?',
       what:'Each picture that is only inside a presentation of “'+bn+'” ('
-        +uses+' use'+(uses===1?'':'s')+') becomes a file of the project’s '
-        +'images folder, and every use is tied to the file. In the '
-        +'project’s folder each picture is then kept once.',
+        +uses+' use'+(uses===1?'':'s')+') becomes a file in the project’s images '
+          +'folder.',
       ok:'Make the files',cancel:'Not now'},function(y){
       if(y!==true) return;
       var made=0;
@@ -3174,9 +3153,8 @@
       +(got.bad?(', '+got.bad+' could not be read'):''));
     var back=projBackDeck(bn);
     var acts=pfEl('div','pfp-acts');
-    acts.appendChild(pfBtn(bic('plus'),'Add source','A journal article, '
-      +'book, chapter, thesis, report or web page: typed in, or filled in '
-      +'from its DOI',function(){
+    acts.appendChild(pfBtn(bic('plus'),'Add source','Type in a source, or fill it '
+      +'in from its DOI',function(){
         projBibTarget=f.id;citeEditEntry(null);}));
     acts.appendChild(pfBtn(bic('link'),'Add by DOI','Look the DOI up on '
       +'doi.org and add what it returns',function(){
@@ -3192,8 +3170,7 @@
       function(){projDeleteFile(bn,f.id);},'warn'));
     /* opens every reference in Junoview, with this project's picked */
     acts.appendChild(pfBtn(bic('quote'),'All references','Every source in '
-      +'Junoview: Global, each project’s and each file’s own. Add one to '
-      +'this project from there',function(){
+      +'Junoview, to add to this project',function(){
         if(APP&&typeof APP.refsShow==='function')
           APP.refsShow({view:'proj',proj:bn});}));
     col.appendChild(acts);
@@ -3224,8 +3201,7 @@
     var right=pfEl('div','pfp-bib-list');
     right.appendChild(pfEl('div','np-lab','Its sources'
       +(back?(' — Cite puts [@key] in “'+binderShort(bn,{deck:back})+'”'):'')));
-    if(!keys.length) right.appendChild(pfEl('p','pfp-hint','No sources yet. '
-      +'Paste BibTeX on the left, or press Add source, Add by DOI or Import .bib.'));
+    if(!keys.length) right.appendChild(pfEl('p','pfp-hint','No sources yet.'));
     var used=(typeof citeOrder==='function'&&back===(pres&&pres.name))?citeOrder():{};
     keys.sort().forEach(function(k){
       var e=got.entries[k];

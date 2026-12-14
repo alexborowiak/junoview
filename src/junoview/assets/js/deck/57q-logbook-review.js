@@ -156,8 +156,8 @@
   function lbTrackOn(){return !!(pres&&pres.lbtrack&&isLogbook());}
   function lbTrackToggle(){
     lbSwitch('lbtrack',lbReviewSync);
-    toast(pres.lbtrack?'Track changes is on: what you type and delete is marked, to accept or reject'
-      :'Track changes is off: the changes already marked stay until accepted or rejected',6000);
+    toast(pres.lbtrack?'Track changes is on'
+      :'Track changes is off. Marked changes stay until accepted or rejected',6000);
   }
   function lbMe(){
     var n=(typeof cmtBy==='function')?cmtBy():'';

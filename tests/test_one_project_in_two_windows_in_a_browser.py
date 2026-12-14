@@ -244,7 +244,7 @@ def test_the_same_file_is_changed_in_one_window_at_a_time(two):
     assert sb["win"]["watch"] == INTRO and sb["win"]["hold"] == ""
     assert sb["bar"]
     say = b.inner_text("#win-bar")
-    assert "“Intro” is being changed in another window" in say
+    assert "“Intro” is open in another window" in say
     assert "Edit here" in say
     # the editing tabs and Add slide rest; an edit that comes anyway (a
     # key, a script) is refused, and nothing is lost: still A's 3 slides

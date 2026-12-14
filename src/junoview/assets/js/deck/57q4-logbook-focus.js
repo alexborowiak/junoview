@@ -154,8 +154,7 @@
       });
     menuHead(m,'the page');
     var tw=item('Keep the typing line in the middle',
-      'The page moves under the caret as you type, as the paper of a '
-      +'typewriter does','menuitemcheckbox',function(){
+      'Keep the caret in the middle as you type','menuitemcheckbox',function(){
         lsSet(LB_FOCUS_TW_KEY,lbFocusTw()?'':'1',true);
         lbFocusCentre();
       });

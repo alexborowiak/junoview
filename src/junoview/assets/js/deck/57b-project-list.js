@@ -174,11 +174,10 @@
     b.appendChild(pjEl('span','nm',it.name));
     b.appendChild(pjEl('span','pj-tag','part'));
     b.title=it.missing
-      ?'“'+it.name+'” is a part of “'+it.of+'”, but it '
-        +'is not here — the talk keeps its slides as they were last '
-        +'copied'
+      ?'“'+it.name+'” is a part of “'+it.of+'”, and is missing. The talk keeps its '
+        +'last copy'
       :'A part of “'+it.of+'”: its slides are “'+it.name
-        +'”, edited on its own';
+        +'”';
     /* lit as its own row is, but aria-current stays that row's: one
        presentation on screen, said once */
     return b;

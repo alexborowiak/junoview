@@ -535,11 +535,10 @@ def test_the_toast_says_how_many_figures_changed():
              ["sea_ice.ipynb", None, {"a": "1"}],
              ["sea_ice.ipynb", {"a": "1"}, {"a": "2"}, "sea_ice (1).ipynb"]]
     got = _calls(_app(), ["localSays"], "localSays", calls)
-    assert got[0] == ("Reloaded sea_ice.ipynb: 1 figure changed — Home › "
-                      "Update in the slide editor shows each changed "
-                      "figure beside the copy on the slides")
+    assert got[0] == ("Reloaded sea_ice.ipynb: 1 figure changed. Home › "
+                      "Update in the slide editor shows each one")
     assert got[1] == "Reloaded sea_ice.ipynb: no figure changed"
-    assert got[2].startswith("Reloaded sea_ice.ipynb: 2 figures changed — ")
+    assert got[2].startswith("Reloaded sea_ice.ipynb: 2 figures changed. ")
     # a tab that was unloaded had nothing on screen to compare
     assert got[3] == "Reloaded sea_ice.ipynb"
     # the file read, when it is not the name the tab goes by
@@ -818,11 +817,10 @@ def test_the_second_tab_toast_names_the_tab_update_uses_and_why():
                    {"stem": "sea_ice-2", "why": "saved"}],
                   ["sea_ice.ipynb", "sea_ice-2", "sea_ice", True,
                    {"stem": "sea_ice", "why": "same"}]])
-    assert got[0] == ("sea_ice.ipynb is open in the new tab sea_ice-2. The "
-                      "tabs sea_ice and sea_ice-2 hold the same notebook, so "
-                      "Home › Update in the slide editor compares the slides "
-                      "with the tab sea_ice-2, which holds the file from "
-                      "this computer, not the link")
+    assert got[0] == ("sea_ice.ipynb is open in the new tab sea_ice-2. Both "
+                      "hold the same notebook, so Home › Update compares the "
+                      "slides with the tab sea_ice-2, which holds the file "
+                      "from this computer, not the link")
     assert got[1].endswith("compares the slides with the tab sea_ice, which "
                            "holds the file from this computer, not the link")
     assert got[2].endswith("with the tab sea_ice-2, whose file was saved "
@@ -1311,10 +1309,8 @@ def test_an_unloaded_tab_is_told_by_its_cells():
     got = _calls(app, ["nbWhySays", "copySays"], "copySays",
                  [["sea_ice.ipynb", "sea_ice-2", "sea_ice", None, None]])
     assert got == ["sea_ice.ipynb is open in the new tab sea_ice-2. The tab "
-                   "sea_ice is unloaded and could not be opened again just "
-                   "now, so Junoview could not tell whether the tabs sea_ice "
-                   "and sea_ice-2 hold the same notebook: Home › Update "
-                   "compares the slides with the tab sea_ice only"]
+                   "sea_ice is unloaded, so Home › Update compares the "
+                   "slides with the tab sea_ice only"]
     # ...and a closed tab keeps the cells it was put back with (nbGone)
     assert "nbGone[stem]=nbPrintOf(sh);" in lift_fn(app, "closeNotebook")
 
@@ -1730,11 +1726,9 @@ def test_the_wording_left_two_ways_is_one():
                    "other cells"],
                   ["sea_ice.ipynb", "sea_ice-2", "sea_ice", False, None,
                    "another title"]])
-    assert got[0] == ("sea_ice.ipynb is open in the new tab sea_ice-2. The "
-                      "notebook in the tab sea_ice-2 is not the notebook in "
-                      "the tab sea_ice (other cells), so Home › Update never "
-                      "compares figures made from the tab sea_ice with the "
-                      "tab sea_ice-2")
+    assert got[0] == ("sea_ice.ipynb is open in the new tab sea_ice-2. It is "
+                      "not the notebook in the tab sea_ice (other cells), so "
+                      "Home › Update never compares the two")
     assert "(another title)" in got[1]
     assert "so Home › Update keeps '" not in app
     got = _calls(app, ["nbUnlikeSays"], "nbUnlikeSays",

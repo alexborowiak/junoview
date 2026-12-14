@@ -781,7 +781,7 @@ RIBBON = {
 #: another tab and KIND_LABELS calls Objects Insert
 LOGBOOK = {
     ("Insert", "Project image"): "et-pimage",
-    ("Insert", "Table in the text"): "lb-tbl",
+    ("Insert", "Table"): "lb-tbl",
     ("References", "Insert footnote"): "lb-fn",
     ("References", "Insert citation"): "lb-cite",
     ("References", "Cross-reference"): "lb-ref",

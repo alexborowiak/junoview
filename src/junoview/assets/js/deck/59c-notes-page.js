@@ -498,10 +498,8 @@
   }
   function jnImportKeep(){
     askYes({title:'Import from Google Keep',
-      what:'Google gives you your Keep notes as a file: go to takeout.google.com, '
-        +'choose Keep only, and download the .zip Takeout makes. Choose that '
-        +'.zip here, or the .json files inside the .zip. Titles, words, checklists, '
-        +'pictures, colours, labels, and pinned and archived notes come in.',
+      what:'At takeout.google.com, choose Keep only and download the .zip. Choose '
+        +'that .zip here, or the .json files inside it.',
       ok:'Choose the files',cancel:'Cancel'},function(y){
       if(y===true) jnAskFiles('.zip,.json,image/*',function(fs){jnImport(fs);});
     });
@@ -748,12 +746,12 @@
     var ty=st.ntype&&!tv?(st.ntype==='note'?{name:'Note'}
       :jnTypeOf(pres.name,st.ntype)):null;
     set('jn-f-type',bin||tv,!!ty,ty?'Only the notes of the type '+ty.name
-      +': press to change':tv?'The notes of a single type are shown: Notes, down '
-      +'the side, shows every note':'Only the notes of a type');
+      +': press to change':tv?'Notes of one type. Notes, at the side, shows '
+        +'all':'Only the notes of a type');
     var has=jnHasKinds().filter(function(k){return k[0]===st.type;})[0];
     set('jn-f-has',bin,!!has,has?'Only the '+has[2].toLowerCase()
-      +': press to change':'Only the notes with a checklist, pictures, web '
-      +'links or a reminder, or the daily notes');
+      +': press to change':'Only notes with a checklist, pictures, links or a '
+        +'reminder');
     var col=st.color?(st.color==='none'?'No colour':jnColor(st.color)[1]):'';
     set('jn-f-col',bin,!!col,col?'Only the notes: '+col.toLowerCase()
       +': press to change':'Only the notes of a colour');
