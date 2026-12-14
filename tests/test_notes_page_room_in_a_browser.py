@@ -1,8 +1,9 @@
 """A note opened as a page has enough room, in a browser.
 
 A long note with headings, on a notes page of forty-five notes in a project,
-opened as a page at 1300, 1200 and 1100 px, with the project's files down the
-side and without them, dark and light: the note's row of buttons over it (B
+opened as a page at 1300, 1100, 1000 and 800 px, with the project's files
+down the side (they float over the editor, taking no room) and without them,
+dark and light: the note's row of buttons over it (B
 to Maths) and under it (Colour to Close) are each one line, and the note is
 at least 560 px wide. Where there is not room for all three, the Outline
 narrows, the side list folds, and last the Outline is a button over the note
@@ -92,7 +93,7 @@ def test_a_note_as_a_page_has_its_room(browser, site, tmp_path, light):
     seen = {}
     for files in (True, False):
         _files(pg, files)
-        for w in (1300, 1200, 1100):
+        for w in (1300, 1100, 1000, 800):
             pg.set_viewport_size({"width": w, "height": 820})
             time.sleep(.6)
             _open_as_page(pg)
@@ -108,11 +109,15 @@ def test_a_note_as_a_page_has_its_room(browser, site, tmp_path, light):
             assert pg.evaluate("!document.querySelector('.jn-pgv')")
             assert pg.evaluate("!!document.querySelector('#deck-notes .jn-side')"
                                ".offsetParent")
-    # wide without the files: the side list and the Outline both
+    # the Files pane floats over the editor, so it takes no room
+    for w in (1300, 1100, 1000, 800):
+        assert {k: seen[(True, w)][k] for k in ("side", "outline", "door")} \
+            == {k: seen[(False, w)][k] for k in ("side", "outline", "door")}, w
+    # wide: the side list and the Outline both
     assert seen[(False, 1300)]["side"] and seen[(False, 1300)]["outline"]
-    # at 1100 px beside the files it was 365 px wide: now the side list
-    # folds and the Outline is a door
-    r = seen[(True, 1100)]
+    # narrower the side list folds first, then the Outline becomes a door
+    assert not seen[(False, 1000)]["side"] and seen[(False, 1000)]["outline"]
+    r = seen[(False, 800)]
     assert not r["side"] and r["door"] and r["note"] >= 700, r
     assert not errors, errors
     print("screenshots in", shots)
@@ -120,8 +125,7 @@ def test_a_note_as_a_page_has_its_room(browser, site, tmp_path, light):
 
 
 def test_the_outline_door_goes_to_a_heading(browser, site, tmp_path):
-    ctx, pg, errors = _page(browser, site, tmp_path, w=1100)
-    assert pg.evaluate("!document.getElementById('filespane').hidden")
+    ctx, pg, errors = _page(browser, site, tmp_path, w=800)
     _open_as_page(pg)
     assert pg.evaluate(ROOM)["door"]
     click(pg, ".jn-pgv-oldoor")

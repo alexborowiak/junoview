@@ -79,6 +79,9 @@ addopts = "-q"
 # "src" so a fresh clone can run `pytest` before `pip install -e .`;
 # "tests" so modules can share tests/helpers.py by plain import.
 pythonpath = ["src", "tests"]
+markers = [
+    "quick: the quick tier, `pytest -m quick` (tests/conftest.py QUICK)",
+]
 
 [tool.ruff]
 # The house style is 79 columns and the code mostly sits there; the linter

@@ -61,7 +61,15 @@ def _intro(pg):
 
 
 def _double(pg, name):
-    at = center(pg, "#pjt-list .pjt-deck", 0, name)
+    # over the slide editor the Files pane is tucked away until its edge
+    # tab is hovered
+    t = center(pg, "#filespane-tab")
+    if t and t[2] > 0:
+        pg.mouse.move(t[0], t[1], steps=2)
+        time.sleep(0.3)
+    at = center(pg, "#pjt-list .pjt-row", 0, name)
+    assert at and at[2] > 0, name
+    pg.mouse.move(at[0], at[1], steps=3)
     pg.mouse.dblclick(at[0], at[1])
 
 

@@ -2,11 +2,12 @@
 browser.
 
 A notes page of forty-five notes with long titles in a project, with the
-project's files down the side and without them, at 1300, 1200 and 1100 px,
+project's files down the side and without them, at 1300, 1100 and 950 px,
 dark and light, Calendar pressed on the ribbon: the calendar is a column where
 the notes beside it keep 450 px, and otherwise Calendar ▾ in Home's View on
 the ribbon, which opens the month under itself; the notes are two columns of
-cards at the least and the ribbon one row. At 1100 px beside the files:
+cards at the least and the ribbon one row. The Files pane floats over the
+editor, so it takes no room. At 900 px:
 Calendar pressed opens the month at once; Write a note for this day begins
 the day's note and shuts the month; Escape shuts it; widening the window to
 1300 px brings the column back and takes Calendar ▾ away, narrowing it again
@@ -149,7 +150,7 @@ def test_the_calendar_at_the_owners_widths(browser, site, tmp_path, light):
     seen = {}
     for files in (True, False):
         _files(pg, files)
-        for w in (1300, 1200, 1100):
+        for w in (1300, 1100, 950):
             pg.set_viewport_size({"width": w, "height": 820})
             time.sleep(.8)
             _ask(pg)
@@ -164,18 +165,19 @@ def test_the_calendar_at_the_owners_widths(browser, site, tmp_path, light):
                 assert s["main"] >= 450, (files, w, s)
             assert s["cols"] >= 2 and s["one"], (files, w, s)
             pg.screenshot(path=str(shots / f"calendar-{w}-{int(files)}.png"))
-    # beside the files the calendar is a column at 1300 px and steps aside
-    # at 1200 and 1100 px; without them it is a column at every width
-    assert [seen[(True, w)]["col"] for w in (1300, 1200, 1100)] == [
-        True, False, False], seen
-    assert all(seen[(False, w)]["col"] for w in (1300, 1200, 1100)), seen
+    # the Files pane floats over the editor and takes no room: with it or
+    # without, the calendar is a column at 1300 and 1100 px and steps aside
+    # at 950
+    for files in (True, False):
+        assert [seen[(files, w)]["col"] for w in (1300, 1100, 950)] == [
+            True, True, False], seen
     assert not errors, errors
     print("screenshots in", shots)
     ctx.close()
 
 
-def test_calendar_beside_the_files_at_1100(browser, site, tmp_path):
-    ctx, pg, errors = _page(browser, site, tmp_path, w=1100)
+def test_calendar_in_a_narrow_window(browser, site, tmp_path):
+    ctx, pg, errors = _page(browser, site, tmp_path, w=900)
     shots = tmp_path / "shots"
     shots.mkdir()
     s = _state(pg)
@@ -188,7 +190,7 @@ def test_calendar_beside_the_files_at_1100(browser, site, tmp_path):
     s = _state(pg)
     assert s["pressed"] == "true" and not s["col"] and s["calB"], s
     assert s["pop"] and s["cols"] >= 2 and s["main"] >= 600, s
-    pg.screenshot(path=str(shots / "asked-1100.png"))
+    pg.screenshot(path=str(shots / "asked-900.png"))
     # Write a note for this day begins today's note and shuts the month
     click(pg, ".jn-cal-pop .jn-cal-write")
     time.sleep(.6)
@@ -208,7 +210,7 @@ def test_calendar_beside_the_files_at_1100(browser, site, tmp_path):
     time.sleep(1)
     s = _state(pg)
     assert s["col"] and not s["calB"] and s["main"] >= 450, s
-    pg.set_viewport_size({"width": 1100, "height": 820})
+    pg.set_viewport_size({"width": 900, "height": 820})
     time.sleep(1)
     s = _state(pg)
     assert not s["col"] and s["calB"] and not s["pop"], s

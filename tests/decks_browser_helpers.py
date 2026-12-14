@@ -203,6 +203,35 @@ def click(page, sel: str, idx: int = 0, text: str | None = None,
     time.sleep(0.45)
 
 
+#: the Files pane's own New, Folder, Add files and Add existing are kept off
+#: it (File control's tab has them); a test presses them for what they do
+PANE_DOORS = ("#pjt-new", "#pjt-folder", "#pjt-upload", "#pjt-add",
+              "#pjt-nb")
+
+
+def peek_files(page) -> None:
+    """The Files pane brought out: over the slide editor it is tucked away
+    until its edge tab is hovered."""
+    t = center(page, "#filespane-tab")
+    if t and t[2] > 0:
+        page.mouse.move(t[0], t[1], steps=2)
+        time.sleep(0.3)
+
+
+def pane_click(page, sel: str, idx: int = 0, text: str | None = None,
+               button: str = "left") -> None:
+    """click(), with the Files pane brought out first for a row in it."""
+    if sel in PANE_DOORS:
+        page.evaluate("s=>document.querySelector(s).click()", sel)
+        time.sleep(0.45)
+        return
+    # the tree and what sits under it are in the pane; a pop-up such as
+    # #pjt-nbpick is over the editor, and the pane brought out would cover it
+    if sel.lstrip().startswith(("#pjt-list", "#pjt-all", "#filespane")):
+        peek_files(page)
+    click(page, sel, idx, text, button)
+
+
 def ribbon_click(page, sel: str) -> None:
     """A ribbon control clicked the way a person reaches it: on the row, or,
     where the window has folded its group into a single control (Home's

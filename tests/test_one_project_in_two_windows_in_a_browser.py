@@ -33,11 +33,13 @@ import pytest
 from decks_browser_helpers import (
     INIT,
     ROOT,
-    click,
     deck,
     launch,
     open_from_file_control,
     serve,
+)
+from decks_browser_helpers import (
+    pane_click as click,
 )
 from junoview.web import build_web
 

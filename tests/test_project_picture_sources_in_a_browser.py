@@ -40,11 +40,14 @@ import pytest
 from decks_browser_helpers import (
     INIT,
     ROOT,
-    click,
     deck,
     launch,
     open_from_file_control,
+    peek_files,
     serve,
+)
+from decks_browser_helpers import (
+    pane_click as click,
 )
 from junoview.web import build_web
 from test_projects_in_a_browser import _data, _library, _png
@@ -408,6 +411,8 @@ def _pic_for(name):
 
 
 def _drop(pg, sel, text, name):
+    if sel.startswith(("#pjt-list", "#pjt-all")):
+        peek_files(pg)
     was = _annots(pg)
     r = pg.evaluate(DROP, [sel, text, name, _pic_for(name), False])
     assert r["marked"] and not r["sheet"], r
@@ -986,8 +991,7 @@ OFF_THE_PAGE = """()=>{const ov=document.getElementById('deck-pfile');
 
 
 def test_the_trees_rows_and_all_images_fit_at_the_owners_widths(page):
-    """The tree's notebook figure button shares a row (Add existing's) and
-    no row of the tree's header wraps. All images, with a picture tied to a
+    """No row of the tree's header wraps. All images, with a picture tied to a
     file, keeps every button on the page at 1320 and 1280: Notebook figure
     must not wrap onto a line of its own, and a picture's Refresh from
     source must not push every row's buttons past the edge."""
@@ -998,11 +1002,12 @@ def test_the_trees_rows_and_all_images_fit_at_the_owners_widths(page):
     for w in (1320, 1280, 1200, 1100):
         pg.set_viewport_size({"width": w, "height": 800})
         time.sleep(0.5)
+        # (Add existing and Notebook figure are File control's now: the
+        # tree's header keeps them off, so only the wrap is checked here)
         rows = pg.evaluate(TREE_ROWS)
         for row in rows:
             tops = [t for _, t in row]
-            assert max(tops) - min(tops) <= 4, (w, rows)
-        assert any(["pjt-add", "pjt-nb"] == [i for i, _ in r] for r in rows), rows
+            assert not tops or max(tops) - min(tops) <= 4, (w, rows)
         if w >= 1280:
             assert pg.evaluate(OFF_THE_PAGE) == [], w
     # one Refresh on the row, which reads the source again

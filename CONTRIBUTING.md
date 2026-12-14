@@ -46,9 +46,29 @@ stylesheet a template.
 ## Tests
 
 ```bash
-pytest                    # everything
+pytest -m quick           # quick: about half a minute
+pytest                    # full: everything but the browser suites, ~12 min
 pytest tests/test_directive_shorthand.py -v
 ```
+
+Three tiers:
+
+- **Quick**, `pytest -m quick`: is anything gone, and does the core still
+  hold? `tests/test_features_are_still_there.py` checks every control the
+  frontend had (`tests/features.txt`: element ids and icon-and-word doors)
+  is still in the assets, every script parses, and the notebook, page,
+  deck format, saving and undo tests run. The files are listed in
+  `QUICK` in `tests/conftest.py`. Run it after every change.
+- **Full**, `pytest`: every test that needs no browser. Run it before a
+  commit that touches more than one area.
+- **Thorough**: the browser suites (`*_in_a_browser.py`), opt-in with
+  `JUNOVIEW_BROWSER_TESTS=1`. They drive the real app; run the ones for
+  the area you changed, and all of them before a release.
+
+When `test_features_are_still_there` fails, a control has gone. Put it
+back, or, if it went on purpose, delete its line from `tests/features.txt`
+in the same commit. `python tests/test_features_are_still_there.py`
+appends new controls to the list.
 
 ### What the suite actually is
 

@@ -357,9 +357,9 @@ def test_narrower_still_home_folds_and_its_doors_work(browser, site, tmp_path):
     shots.mkdir()
     _files(pg, True)
     rb = _ribbon(pg)
-    # Search keeps its row; View and the rest fold into doors
+    # Search keeps its row; Filter and the rest fold into doors
     assert "rbn-jnsearch" not in rb["folded"], rb
-    assert "rbn-jnview" in rb["folded"], rb
+    assert "rbn-jnfilt" in rb["folded"], rb
     assert _search_w(pg) >= 150
     take = _one(pg, "#deck-notes .jn-take")
     # a notes page's take-a-note row is its text alone: Checklist, Picture,
@@ -377,9 +377,9 @@ def test_narrower_still_home_folds_and_its_doors_work(browser, site, tmp_path):
     time.sleep(.6)
     assert not pg.evaluate("document.getElementById('deck-notes').classList"
                            ".contains('is-list')")
-    # the door wears the view on now
-    assert "Grid" in pg.evaluate("document.querySelector('.rbn-jnview "
-                                 ".rbn-foldbtn').textContent")
+    # the tile says the view on now
+    assert pg.evaluate("document.getElementById('jn-vw-grid')"
+                       ".getAttribute('aria-pressed')") == "true"
     # Today on the ribbon's Organise
     ribbon_click(pg, "#jn-today")
     time.sleep(.6)

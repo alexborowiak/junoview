@@ -16,6 +16,7 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
+from decks_browser_helpers import ribbon_click
 from junoview.notebook.presentations import as_presentations
 from junoview.server.routes import _make_handler
 from junoview.server.state import _PROJECT_FILE, _AppState
@@ -584,7 +585,8 @@ def test_edit_in_present_refuses_a_locked_box_and_says_so(locked_show):
 def test_edit_in_present_types_runs_and_keeps_the_show(show):
     pg = show["pg"]
     _select(pg)
-    pg.click("#cb-live")
+    # Presenting is the group that folds first when the ribbon is short
+    ribbon_click(pg, "#cb-live")
     pg.keyboard.press("Escape")
     pg.keyboard.press("F5")
     pg.wait_for_timeout(1000)

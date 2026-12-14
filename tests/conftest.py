@@ -31,6 +31,49 @@ if (os.environ.get("JUNOVIEW_BROWSER_TESTS") == "1"
         and importlib.util.find_spec("playwright") is None):
     sys.path.insert(0, str(PWSHIM))
 
+# The quick tier, `pytest -m quick`: about half a minute that says whether
+# anything is gone (every control still there, every script parses) and
+# whether the core still holds (the notebook read, the page drawn, the
+# deck's file format, saving and undo). Everything else is the full run,
+# `pytest`; the browser suites are the thorough run (CONTRIBUTING.md).
+QUICK = {
+    "test_features_are_still_there.py",
+    "test_js_contract.py",
+    "test_characterization.py",
+    "test_packaging.py",
+    "test_design_rules.py",
+    "test_deck_schema.py",
+    "test_deck_schema_parity.py",
+    "test_cell_classification.py",
+    "test_directive_shorthand.py",
+    "test_provenance.py",
+    "test_slide_editor.py",
+    "test_editor_correctness.py",
+    "test_the_obvious_thing_happens.py",
+    "test_nothing_behind_two_clicks.py",
+    "test_saving_does_only_what_changed.py",
+    "test_undo_stays_with_its_file.py",
+    "test_cross_references.py",
+}
+
+
+def pytest_ignore_collect(collection_path, config):
+    """With -m quick, do not even import the other files: collecting all
+    of them takes longer than running the quick ones."""
+    if (config.getoption("markexpr", "") == "quick"
+            and collection_path.suffix == ".py"
+            and collection_path.name.startswith("test_")
+            and collection_path.name not in QUICK):
+        return True
+    return None
+
+
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        if item.path.name in QUICK:
+            item.add_marker(pytest.mark.quick)
+
+
 _DEMO_NOTEBOOK = {
     "metadata": {"semantic": {"presentations": [
         {"name": "demo", "slides": [
