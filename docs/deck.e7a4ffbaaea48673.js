@@ -1035,7 +1035,7 @@
       var w=+v.w*k,h=+v.h*k;
       if(!(w>=PAGE_OWN_MIN-0.05&&w<=PAGE_OWN_MAX+0.05
            &&h>=PAGE_OWN_MIN-0.05&&h<=PAGE_OWN_MAX+0.05)){
-        toast('A page is from 25 to 1422 millimetres (1 to 56 inches) each way',
+        toast('A page must be 25 to 1422 mm (1 to 56 in) each way',
           7000);
         return;
       }
@@ -1071,10 +1071,8 @@
     if(t) t.textContent=one?'This slide':'Every slide';
     b.setAttribute('aria-pressed',one.toString());
     b.title=one
-      ?'Page size changes the slide you are on, so slides can have '
-        +'different sizes. Click to change every slide instead.'
-      :'Page size changes every slide. Click to change only the slide '
-        +'you are on.';
+      ?'Page size changes this slide only. Click to change every slide'
+      :'Page size changes every slide. Click to change this slide only';
   }
   /* The deck's page stays the one the slides share: a size every slide
      has is the deck's, and a slide stores one only when it differs. */
@@ -1171,13 +1169,12 @@
   function ovlNowSay(){
     var no=(typeof slideNo==='function')?slideNo:function(i){return i+1;};
     if(!otherSlidesOn)
-      return 'Overlay slides is off. A choice here turns it on.';
+      return 'Overlay slides is off.';
     var ns=[];
     ovlDrawn.forEach(function(si){var k=no(si);if(ns.indexOf(k)<0) ns.push(k);});
     ns.sort(function(a,b){return a-b;});
     var here='slide '+no(cur);
-    if(!ns.length) return 'Nothing is drawn over '+here
-      +': the slides chosen have none of the things ticked.';
+    if(!ns.length) return 'Nothing to draw over '+here+'.';
     return 'Drawn over '+here+': '+(ns.length===1?'slide ':'slides ')
       +ovlNums(ns)+'.';
   }
@@ -1497,6 +1494,45 @@
     var w=Math.min(pageRoom[0],pageRoom[1]*pg.aw/pg.ah)*(zoom||1);
     return [w,w*pg.ah/pg.aw];
   }
+  /* A zoom chosen by hand is a size on screen, not a share of the room.
+     deckZoom counts in fits (1 is the page fitted to the stage), so when
+     the room changes under a zoom nobody touched (a pane docks, the ribbon
+     grows a line, the strip is dragged wider, the window is resized) the
+     count is stated again against the new fit and the page keeps the size
+     it has. Only Fit (deckZoom 0) follows the room. zoomSized is the zoom
+     the page was last sized at, zoomFitW the fitted width it counted in. */
+  var zoomSized=0,zoomFitW=0,zoomFitPage='';
+  function zoomKeepSize(fit1,pg){
+    if(!deckZoom){zoomSized=0;zoomFitW=0;return;}
+    var key=pg.aw+':'+pg.ah;
+    if(deckZoom===zoomSized&&key===zoomFitPage&&zoomFitW>120&&fit1>120
+       &&Math.abs(fit1-zoomFitW)>0.5&&!zoomAnchored){
+      var was=deckZoom;
+      deckZoom=Math.min(12,Math.max(0.1,deckZoom*zoomFitW/fit1));
+      /* a logbook still on its opening zoom is still on it (57h) */
+      if(typeof lbAutoZoom!=='undefined'&&lbAutoZoom===was) lbAutoZoom=deckZoom;
+    }
+    zoomSized=deckZoom;zoomFitW=fit1;zoomFitPage=key;
+  }
+  /* An open shelf (rbnShelfOpen, 05) is a line the bar grows while
+     something is picked from it. A fitted page keeps its size under it:
+     the fit counts the room the stage had before the line came, and the
+     stage gives up its top and bottom padding for the while so the page
+     still sits whole in it. Opening Shapes then moves the page down a
+     little and never changes the zoom. The line's height, or 0 where the
+     page follows the room as usual (a zoom chosen by hand keeps its size
+     through zoomKeepSize; a board is placed on its plane). */
+  function shelfHold(){
+    if(mode!=='edit'||deckZoom||!rbnShelfFor
+       ||deckEl.classList.contains('rbn-side')
+       ||(typeof isStarboard==='function'&&isStarboard())) return 0;
+    var sh=$('#rbn-shelf'),bar=$('#edit-tools');
+    if(!sh||sh.hidden||!bar) return 0;
+    /* what the bar grew by: its one line is --rbn-bar-h tall with the
+       edge under it, and the shelf's line goes in above that edge */
+    var one=parseFloat(getComputedStyle(bar).getPropertyValue('--rbn-bar-h'));
+    return Math.max(0,one>0?bar.offsetHeight-one:sh.offsetHeight);
+  }
   function sizeSlideTo(slideEl,zoom){
     var pg=pageOf();
     /* Measure the stage's content box, not its border box. clientWidth
@@ -1511,12 +1547,28 @@
        whole stage, and the 1920x1029 stage that fitted the page at
        1744x981 (88px of dead canvas each side, 24px top and bottom)
        now fits it at 1829x1029 -- full height, no dead height at all. */
+    /* the shelf's hold first: a stage it no longer holds has its own
+       padding back before that padding is read */
+    var shH=shelfHold(),held=!!stage.style.paddingTop;
+    if(!shH&&held){
+      stage.style.paddingTop='';stage.style.paddingBottom='';held=false;}
     var cs=window.getComputedStyle(stage),gap=(mode==='edit')?16:0;
     var padX=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
     var padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
+    /* (the stage's own padding, while the hold has it at 0) */
+    if(held) padY=stage._padY||padY; else stage._padY=padY;
     var aw=stage.clientWidth-padX-gap,ah=stage.clientHeight-padY-gap;
+    if(shH){
+      ah=Math.min(ah+shH,stage.clientHeight);
+      if(!held){stage.style.paddingTop='0px';stage.style.paddingBottom='0px';}
+    }
     if(!slideEl||aw<=60||ah<=60) return;
     pageRoom=[aw,ah];
+    if(mode==='edit'&&zoom===(deckZoom||1)
+       &&!(typeof isStarboard==='function'&&isStarboard())){
+      zoomKeepSize(Math.min(aw,ah*pg.aw/pg.ah),pg);
+      zoom=deckZoom||1;
+    }
     var fit=pageFit(pg,zoom),w=fit[0],h=fit[1];
     slideEl.style.width=w+'px';
     slideEl.style.height=h+'px';
@@ -1966,7 +2018,7 @@
     var mm=Math.round(v/100*pageOf().mm[axis==='x'?0:1]);
     toast((axis==='x'?'Vertical':'Horizontal')+' guide at '+mm+' mm'
       +(guides.lock?' — guides are locked, press L to move it'
-        :' — drag it to move it, or off the page to remove it'));
+        :' — drag to move, or off the page to remove'));
   }
   /* One opener for the doors onto the guide-box tool that are not the
      ribbon button (the canvas row, the ruler corner): neither of them
@@ -2048,15 +2100,13 @@
           +GB_CORNERS.map(function(sd){
             return '<i class="cg-corner cg-c-'+sd+'" data-side="'+sd
               +'"></i>';}).join('')
-          +'<i class="cg-grip" data-side="move" title="A guide box: an '
-          +'area to lay things out inside, never shown in the show. Drag '
-          +'to move it; Delete deletes it"></i>'
+          +'<i class="cg-grip" data-side="move" title="Guide box, not '
+          +'shown in the show. Drag to move; Delete removes it"></i>'
           /* the picked box says what it is and how it goes, on the box:
              the Delete key is a shortcut nobody is told about */
           +(i===gbPickedHere()?'<button type="button" class="cg-del" '
-            +'title="A guide box is an editing aid on every slide of this '
-            +'presentation, never shown in the show or in an export. '
-            +'Ctrl+Z brings it back">'+bic('trash')
+            +'title="Delete this guide box from every slide (Ctrl+Z '
+            +'brings it back)">'+bic('trash')
             +'Delete guide box</button>':''))
           +'</i>';}).join('');
   }
@@ -2175,8 +2225,7 @@
          was meant to select) */
       if(idx<cg.b.length){
         gbPick(idx);
-        toast('Guide box drawn — a layout aid on every slide, never '
-          +'shown in the show',5000);
+        toast('Guide box drawn (not shown in the show)',5000);
       }
     }
     document.addEventListener('mousemove',mv);
@@ -2443,8 +2492,7 @@
       var label=annotLabel(a);
       if(a.k==='cell'&&!a.ref){
         add(i,'err','Empty frame',
-          'A placed frame with no notebook cell in it — it will print as '
-          +'a blank box.');
+          'This frame has no notebook cell, so it prints blank.');
         return;
       }
       if(a.k==='cell'&&a.ref){
@@ -2453,12 +2501,11 @@
            that silent blank was only ever discovered on the projector */
         if(!itc)
           add(i,'err',label+' cannot be shown',
-            'Its notebook is not open and the deck holds no saved copy '
-            +'of it — it will present and print as blank space.');
+            'Its notebook is not open and no copy is saved, so it shows '
+            +'blank.');
         else if(itc.emb&&!cardEl(a.ref))
           add(i,'warn',label+' shows its saved copy',
-            'Its notebook is not open, so the frame shows the copy saved '
-            +'with the deck. Open the notebook to pick up any changes.');
+            'Its notebook is not open. Open it to pick up changes.');
       }
       var r=layer?annotSeenPct(layer,s,i):null;
       if(!r&&a.w!=null&&a.h!=null)
@@ -2482,7 +2529,7 @@
         if(cr!=null&&cr<4.5)
           add(i,cr<3?'err':'warn','Text is hard to read',
             'Contrast against the page is '+cr.toFixed(1)+':1. Aim for '
-            +'4.5:1 — from a metre away on a poster floor, more.');
+            +'4.5:1 or more.');
       }
     });
     /* a line thin enough to break up or vanish on press. 0.25mm is the
@@ -2495,15 +2542,13 @@
       var mmw=swMm(a,pg);
       if(mmw>=0.25) return;
       add(i,'warn','Line may not print ('+mmw.toFixed(2)+'mm)',
-        'Thinner than about 0.25mm and a press can break it up or drop '
-        +'it. Select it and click Weight to thicken it.');
+        'Under 0.25mm may not print. Thicken it with Weight.');
     });
     /* the pictures that print soft (measured here; nothing on the slide
        says so) */
     if(slideEl) figDpiList(slideEl).forEach(function(w){
       add(w.idx,'err','Figure prints soft ('+w.dpi+' dpi)',
-        'Re-save it from the notebook at a higher dpi, or as SVG, then '
-        +'refresh notebooks.');
+        'Re-save it at a higher dpi or as SVG, then refresh notebooks.');
     });
     return out;
   }
@@ -2544,8 +2589,7 @@
     cat('Print & export readiness','this slide',preflight().length,
       bic('flag')+' Open Before you print',
       function(){showPreflight();},
-      'Soft figures, items off the page or inside the margin, thin '
-      +'contrast, empty frames');
+      'Soft figures, items off the page, low contrast, empty frames');
     cat('Layout & spacing','this slide',tidyFindings().length,
       bic('align')+' Open Tidy page',
       function(){showTidyPane();},
@@ -2555,17 +2599,16 @@
       r.findings.filter(function(f){return f.sev==='warn';}).length+figLint().length,
       bic('scope')+' Open Check consistency',
       function(){var b2=$('#dsg-std'); if(b2) b2.click();},
-      'Text and figures that look like they should match but do not');
+      'Things that should match but do not');
     cat('Content & wording','whole deck',reviewLints().length,
       bic('doc')+' Export for review',
       function(){var b3=$('#mi-review'); if(b3) b3.click();},
-      'What the deck says, written out as markdown to send to a reader, '
-      +'with the things to look at alongside it');
+      'The deck as Markdown for a reviewer, with points to check');
     cat('Accessibility','whole deck',a11yFindings().length,
       bic('alttext')+' Open the accessibility check',
       function(){showA11y();},
-      'Pictures with no alt text, slides whose heading is not read '
-      +'first, and words too faint to read -- each with a fix');
+      'Missing alt text, headings not read first and faint words, each '
+      +'with a fix');
     /* a source the last Update could not read is "not read" here until a
        read of it succeeds, rather than "clear" beside "Could not read 1
        source" */
@@ -2581,8 +2624,8 @@
     cat('Source freshness',scope,staleFigures().length,
       bic('reload')+' Update figures',
       function(){resyncAllFigures();},
-      'Placed figures whose notebook or file has moved on \u2014 one '
-      +'click re-reads them, keeping position, size and crop',
+      'Figures whose notebook or file has changed; one click re-reads '
+      +'them',
       unread.length?'not read':asleep.length?'not compared':'');
     if(head) head.textContent=total
       ?(total+' to look at')
@@ -2657,8 +2700,7 @@
                 return sl.annots[j].oid;})).filter(Boolean);
               markDirty();
               a11yGo(si,hd);
-              toast('The heading is read first now — Reading order '
-                +'shows the whole order');
+              toast('The heading is now read first');
             }});
         }
       }
@@ -2706,8 +2748,8 @@
       var t=a11yTitle(sl);
       if(!t){
         out.push({sev:'warn',si:si,i:null,what:'No title',
-          why:'A screen reader lists slides by their titles, and this one '
-            +'has none: give one line a heading style (Home \u203a Styles).',
+          why:'This slide has no title: give one line a heading style '
+            +'(Home \u203a Styles).',
           fix:'Go to it',run:function(){a11yGo(si,null);}});
         return;
       }
@@ -2715,8 +2757,8 @@
       if(seen[k]!=null){
         out.push({sev:'warn',si:si,i:null,what:'The same title as slide '
             +(seen[k]+1),
-          why:'\u201c'+t.slice(0,60)+'\u201d twice: a listener cannot tell '
-            +'the two apart. Add a word that says how this one differs.',
+          why:'\u201c'+t.slice(0,60)+'\u201d twice: add a word that tells '
+            +'them apart.',
           fix:'Go to it',run:function(){a11yGo(si,null);}});
       } else seen[k]=si;
     });
@@ -2737,16 +2779,16 @@
     while((m=re.exec(txt))){
       var lab=m[1].trim();
       if(A11Y_VAGUE.test(lab)) return {what:'Link words that say nothing',
-        why:'\u201c'+lab+'\u201d does not say where it goes: say what is '
-          +'there, as \u201cthe ERA5 data\u201d.'};
+        why:'\u201c'+lab+'\u201d says nothing: name what is there, '
+          +'e.g. \u201cthe ERA5 data\u201d.'};
       if(/^(https?:\/\/|www\.)/i.test(lab)) return {what:'A web address as link words',
-        why:'\u201c'+lab.slice(0,48)+'\u201d is read out a character at '
-          +'a time: give the link words that say where it goes.'};
+        why:'\u201c'+lab.slice(0,48)+'\u201d is read out letter by '
+          +'letter: use words that say where it goes.'};
     }
     var bare=txt.replace(re,'').match(/(^|[\s(])(https?:\/\/[^\s<)]{24,})/);
     if(bare) return {what:'A web address as link words',
-      why:'\u201c'+bare[2].slice(0,48)+'\u2026\u201d is read out a '
-        +'character at a time: write [words](address) in its place.'};
+      why:'\u201c'+bare[2].slice(0,48)+'\u2026\u201d is read out letter '
+        +'by letter: write [words](address) instead.'};
     if(a.link&&a.link.to==='url'){
       var w=txt.trim();
       if(A11Y_VAGUE.test(w)||/^(https?:\/\/|www\.)/i.test(w))
@@ -2967,11 +3009,11 @@
     var natural=pg.mm[0]/25.4*96;
     var fitW=Math.min(pageRoom[0],pageRoom[1]*pg.aw/pg.ah)||natural;
     setZoom((natural/fitW)*(d>0?0.6/d:1));
-    toast(d>0?'The page as it reads from '+d+' m: words you cannot read '
-      +'here are too small for a reader standing there'
+    toast(d>0?'The page as it reads from '+d+' m: words too small to '
+      +'read here are too small there'
       :'The page at its printed size'+(pg&&pg.mm?' ('+pg.mm[0]+' \u00d7 '
-        +pg.mm[1]+' mm)':'')+': scroll to walk across it. Screens differ, '
-      +'so it is close, not exact',7000);
+        +pg.mm[1]+' mm)':'')+': scroll to walk across it (close, not '
+      +'exact)',7000);
   }
   /* opens the full-screen view; the pane is kept for the pane owner */
   function showPreflight(){
@@ -3236,9 +3278,7 @@
       if(!e.now){
         var b=document.createElement('button');
         b.className='dbtn oh-do';b.textContent='Revert';
-        b.title='Put the object back to this state. It is an ordinary '
-          +'edit \u2014 Ctrl+Z undoes it, and nothing else on the page '
-          +'moves.';
+        b.title='Put the object back to this state (Ctrl+Z undoes it)';
         b.addEventListener('click',function(){ohRestore(e.a);});
         act.appendChild(b);
       }
@@ -3285,7 +3325,7 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,at);}
-    toast('Put back \u2014 one edit, so Ctrl+Z undoes it');
+    toast('Put back (Ctrl+Z undoes it)');
     renderObjHist();
   }
   function showObjHist(){
@@ -3689,8 +3729,7 @@
             +(odd.length===1?'this one is':'these are')+' '
             +odd.map(function(p){
               return (p.a.w||0).toFixed(0)+'%';}).join(', ')
-            +'. Type inside a figure scales with the figure, so this is '
-            +'what makes the labels come out different sizes.',
+            +'. Their labels come out a different size.',
           list:odd,
           act:'Make '+(odd.length===1?'it':'them')+' '
             +med.toFixed(0)+'% too',
@@ -3770,11 +3809,9 @@
         head:'Your figures are set in '+fk.length+' different typefaces',
         why:fk.map(function(nm){
           return nm+' ('+fams[nm].length+')';}).join(', ')
-          +'. Read from the SVG itself, so only the '+read+' vector '
-          +'figure'+(read===1?'':'s')+' could be asked \u2014 a PNG '
-          +'carries no font name at all. Fixing this means re-running '
-          +'the notebook with one rcParams, which is why there is no '
-          +'button here.',
+          +'. Read from the '+read+' SVG figure'+(read===1?'':'s')
+          +'; PNGs carry no font. Fix it in the notebook with one '
+          +'rcParams.',
         list:fams[fk[fk.length-1]],
         act:null});
     }
@@ -4145,9 +4182,8 @@
         :(first+' Their '+(inner.length-1)+' other '
           +'difference'+(inner.length===2?'':'s')+' go too.');
     }
-    return 'They match each other now. Give them the '+d.label
-      +' style and a later change to all of them is one edit, not '
-      +b.boxes.length+'.';
+    return 'They match now. Give them the '+d.label
+      +' style to change them all in one edit.';
   }
   function standardise(){
     var boxes=stdBoxes(),out=[],named={},loose=[];
@@ -4385,8 +4421,8 @@
     } else {
       act.textContent='Give all '+f.band.boxes.length+' the '
         +styleDef(f.band.suggest).label+' style';
-      act.title='Every box here gets the '+styleDef(f.band.suggest).label
-        +' style; the odd ones move to match the rest, the rest stay put.';
+      act.title='Give every box here the '+styleDef(f.band.suggest).label
+        +' style';
       act.addEventListener('click',function(){stdAdopt(f.band);});
     }
     box.appendChild(act);
@@ -4619,8 +4655,8 @@
     if(m) m.addEventListener('click',function(){
       var nm=figSafe(pres&&pres.name);
       figSave(figStyleMpl(),nm+'.mplstyle','text/plain','Saved '+nm
-        +'.mplstyle: plt.style.use("'+nm+'.mplstyle") before you draw, and '
-        +'the figure wears this presentation\u2019s colours and font');});
+        +'.mplstyle: call plt.style.use("'+nm+'.mplstyle") before '
+        +'plotting');});
     if(p) p.addEventListener('click',function(){
       var nm=figSafe(pres&&pres.name);
       figSave(figStylePlotly(),nm+'.plotly.json','application/json','Saved '
@@ -4799,9 +4835,8 @@
     var lay=document.createElement('button');
     lay.className='dbtn vw-opt';lay.type='button';
     lay.innerHTML=bic('layouts')+' Ribbon layouts';
-    lay.title='Try a different arrangement of the whole ribbon — '
-      +'currently "'+((rbnLayoutById(rbnCurrentId())||{}).name||'Default')
-      +'"';
+    lay.title='Rearrange the ribbon. Current: '
+      +((rbnLayoutById(rbnCurrentId())||{}).name||'Default');
     lay.addEventListener('click',function(e){
       e.stopPropagation();overlayDrop(m);openRibbonGallery();});
     m.appendChild(lay);
@@ -4873,7 +4908,7 @@
          order back, and applyRibbonLayout re-applies the current
          arrangement and calls applyRibbonPrefs itself */
       applyRibbonLayout(rbnCurrentId(),true);
-      toast('Every button is back, in its original order.');
+      toast('Every button is back, in its original order');
     });
     m.appendChild(rb);
     var bar=$('#edit-tools');
@@ -5090,10 +5125,8 @@
       b.setAttribute('aria-pressed',rbnAuto?'true':'false');
       /* the title says what clicking will do, the way #pb-auto's does */
       b.title=rbnAuto
-        ?'Auto-hide is on: the tools roll up and come back when you reach '
-          +'the tab strip. Click to keep them in place.'
-        :'Auto-hide: the tools roll up and come back when you reach the '
-          +'tab strip. Off by default.';
+        ?'Auto-hide is on. Click to keep the tools in place'
+        :'Roll the tools up until you reach the tab strip';
     });
     lsSet(RBNAUTOKEY+SCOPE,rbnAuto?'1':'0');
     applyZoom();            /* the stage just changed height */
@@ -5232,8 +5265,7 @@
       b.innerHTML=on?'&#9662;':'&#9652;';
       b.title=on
         ?'Show the tools again (Ctrl+F1)'
-        :'Hide the tools and give the page the room (Ctrl+F1). Click a '
-          +'tab, or this, to bring them back';
+        :'Hide the tools (Ctrl+F1). Click a tab to bring them back';
     }
     lsSet(FOLDKEY2+SCOPE,on?'1':'0');
     /* the stage just changed height, so the page has to be re-fitted */
@@ -5527,7 +5559,17 @@
       }
       parts.push(p);
     });
-    return {key:parts.join('\n'),gs:gs,shown:shown,idx:idx,calc:calc};
+    /* the group an armed tool was picked from (its tile is pressed) keeps
+       its row while the tool is armed, so it is part of what is fitted */
+    var armed=null;
+    if(tool&&tool!=='select') shown.some(function(g){
+      if(!g.querySelector('[data-tool][aria-pressed="true"],'
+         +'.shape-tile.on,.tx-tile.on')) return false;
+      armed=g;return true;
+    });
+    parts.push('armed:'+(armed?idx.get(armed):''));
+    return {key:parts.join('\n'),gs:gs,shown:shown,idx:idx,calc:calc,
+      armed:armed};
   }
   /* what can move the bar's width: the classes and inline styles of the
      page, the deck and the bar, less what only rearranges the inside of
@@ -5639,7 +5681,8 @@
     }
     ribbonFitStats.fits++;
     var ctx={bar:bar,W:W,gs:inp.gs,shown:inp.shown,idx:inp.idx,
-      calc:inp.calc,fam:null,measured:0,guessed:0,stale:false};
+      calc:inp.calc,armed:inp.armed,fam:null,measured:0,guessed:0,
+      stale:false};
     ctx.calcOf=function(g){
       var c=ctx.calc.get(g);
       if(!c){c=rbnReadoutCalc(g);ctx.calc.set(g,c);}
@@ -6044,6 +6087,10 @@
     while(!ctx.stale&&over(st)&&guard++<12){
       var cand=byLeft(ctx.shown.filter(function(g){
         if(g.classList.contains('rbn-compact')||st.F.indexOf(g)>=0) return false;
+        /* the Drawing group's room never comes from the group the tool
+           was just picked from: folding it would take the pressed tile
+           away and move the whole row */
+        if(g===ctx.armed) return false;
         for(var k=0;k<RBN_NEVER_FOLD.length;k++)
           if(g.classList.contains(RBN_NEVER_FOLD[k])) return false;
         return true;}));
@@ -6073,6 +6120,12 @@
         return x.classList.contains('rbn-paragrp')?2
           :x.classList.contains('rbn-order')?1:0;};
       last.sort(function(x,y){return lastRank(x)-lastRank(y);});
+      /* the group the armed tool came from folds last of all, rather
+         than the row running past the edge */
+      if(ctx.armed&&st.F.indexOf(ctx.armed)<0&&last.indexOf(ctx.armed)<0
+         &&hasRow(ctx.armed)
+         &&!ctx.armed.classList.contains('rbn-compact'))
+        last.push(ctx.armed);
       for(var li=0;li<last.length&&!ctx.stale&&over(st);li++)
         st.F=st.F.concat([last[li]]);
     }
@@ -6377,17 +6430,37 @@
      buttons pack tighter and the hint goes, then the tab words are set a
      point smaller, and last the strip scrolls sideways. Never a second
      row, never a word lost. */
+  /* The armed tool's hint goes before any of that, on a rung of its own:
+     it is the one thing in the row that comes and goes, and with no room
+     for it the row is as it is without it. Tightened for a hint that
+     the same rung then hides, every tab would move for nothing each
+     time a tool is armed. */
   function fitTabStrip(){
     var s=$('#rbn-tabs');
     if(!s||s.hidden) return;
     var cl=s.classList;
+    cl.remove('rt-nohint');
     cl.remove('rt-c1');cl.remove('rt-c2');cl.remove('rt-c3');
     cl.remove('rt-scroll');
     if(!s.clientWidth) return;
-    if(s.scrollWidth>s.clientWidth+1) cl.add('rt-c1');
-    if(s.scrollWidth>s.clientWidth+1) cl.add('rt-c2');
-    if(s.scrollWidth>s.clientWidth+1) cl.add('rt-c3');
-    if(s.scrollWidth>s.clientWidth+1) cl.add('rt-scroll');
+    /* over is past the content edge: a row that has only run into its
+       own end padding is no wider than its box, so scrollWidth misses
+       it, and the buttons at its end would stand that far to the right */
+    var edge=s.getBoundingClientRect().left+s.clientLeft+s.clientWidth
+      -(parseFloat(getComputedStyle(s).paddingRight)||0);
+    var over=function(){
+      if(s.scrollWidth>s.clientWidth+1) return true;
+      for(var e=s.lastElementChild;e;e=e.previousElementSibling){
+        var rs=e.getClientRects();
+        if(rs.length) return rs[rs.length-1].right>edge+1;
+      }
+      return false;
+    };
+    if(over()) cl.add('rt-nohint');
+    if(over()) cl.add('rt-c1');
+    if(over()) cl.add('rt-c2');
+    if(over()) cl.add('rt-c3');
+    if(over()) cl.add('rt-scroll');
   }
   function syncViewBtns(){
     var r=$('#vw-rulers'),g=$('#vw-grid'),f=$('#vw-full'),sd=$('#vw-side');
@@ -6549,8 +6622,8 @@
     });
   }
   /* The bar grows a line while the shelf is open and loses it again, so
-     the stage is a different height either way and the page has to be
-     re-fitted to it -- the same courtesy a docking pane gets.
+     the stage is a different height either way and the page is placed
+     in it again (a fitted page keeps its size: 00 shelfHold).
      Only the clicks call this. Opening and closing must stay silent in
      themselves, because fitEditRibbon takes the shelf apart and puts it
      back on every pass and a refit from inside that would re-enter it. */
@@ -6621,10 +6694,8 @@
   }
   function rbnFoldTitle(name,compact){
     return compact
-      ?(name+' \u2014 click to choose. The current choice is on the '
-        +'button')
-      :(name+' \u2014 folded because the window is too narrow to show '
-        +'the whole row. Widen the window and it opens out again');
+      ?(name+' \u2014 click to choose')
+      :(name+' \u2014 folded while the window is narrow');
   }
   /* the fold button's name: the group's, unless the group names it itself
      (data-fold-name: Code > Selected code folds into More) */
@@ -6837,7 +6908,11 @@
       .replace(/ ([\u25be\u25b4])$/,'\u00a0$1');
   }
   function rbnTwMeasure(t){
-    var w=t.split(' '); if(w.length<2) return 0;
+    var w=t.split(' ');
+    /* one word and its ▾ are one line, so the tile is as wide as both:
+       any narrower, the ▾ would go down to a line of its own */
+    if(w.length<2) return /[\u25be\u25b4]$/.test(t)
+      ?Math.round(rbnTwCtx.measureText(t).width+10)/100:0;
     var best=Infinity;
     for(var k=1;k<w.length;k++){
       best=Math.min(best,Math.max(
@@ -6998,7 +7073,7 @@
     var gal=document.createElement('button');
     gal.className='dbtn vw-opt';gal.type='button';
     gal.textContent='Ribbon layouts';
-    gal.title='Try a different arrangement of the whole ribbon';
+    gal.title='Rearrange the ribbon';
     gal.addEventListener('click',function(e){
       e.stopPropagation();closeViewMenu();openRibbonGallery();});
     m.appendChild(gal);
@@ -7227,9 +7302,25 @@
     },{passive:false});
     /* over the rest of the open editor (ribbon, film strip, panes) a
        pinch must not browser-zoom the whole app either — swallow it,
-       without zooming the page */
+       without zooming the page. The pop-up text bar and its bubble float
+       over the page: a pinch on one of them is a pinch on the page under
+       it, and zooms it as it would beside them. */
     deckEl.addEventListener('wheel',function(e){
-      if((e.ctrlKey||e.metaKey)&&!deckEl.hidden) e.preventDefault();
+      if(!(e.ctrlKey||e.metaKey)||deckEl.hidden) return;
+      var done=e.defaultPrevented;      /* the stage's own, above */
+      e.preventDefault();
+      var t=e.target;
+      if(done||mode!=='edit'||!t||!t.closest
+         ||!t.closest('.mini-tb,.mini-bubble')) return;
+      var d=Math.max(-70,Math.min(70,e.deltaY));
+      zoomGlide(zoomNow()*Math.exp(-d*0.002),e.clientX,e.clientY);
+    },{passive:false});
+    /* ...nor over what belongs to the editor but is drawn outside it (a
+       menu, a dialog, the bar of tabs above): the browser would zoom the
+       whole window while the editor is the thing on screen */
+    document.addEventListener('wheel',function(e){
+      if((e.ctrlKey||e.metaKey)&&!deckEl.hidden&&!deckEl.contains(e.target))
+        e.preventDefault();
     },{passive:false});
   })();
   (function(){
@@ -7263,7 +7354,7 @@
     co.dataset.page='own';
     co.innerHTML='<span class="page-ico page-ico-own"></span>'
       +'<span>Custom size</span>';
-    co.title='A size of your own: type its width and height';
+    co.title='Type your own width and height';
     co.addEventListener('click',function(e){
       e.stopPropagation();
       pageOwnAsk();
@@ -7681,11 +7772,9 @@
       lk.type='button';
       lk.innerHTML=bic(lm==='pos'?'pin':lm?'lock':'unlock');
       lk.title=lm===''
-        ? 'Not locked. Click to pin its position — still yours to '
-          +'select, resize and restyle'
+        ? 'Not locked. Click to lock its position'
         : lm==='pos'
-        ? 'Position locked. Click to lock it fully — no clicking or '
-          +'dragging on the canvas'
+        ? 'Position locked. Click to lock it fully'
         : 'Fully locked. Click to unlock';
       lk.setAttribute('aria-label',
         lm===''?'Lock position':lm==='pos'?'Lock fully':'Unlock');
@@ -7766,8 +7855,7 @@
     /* the click-everything mode, reachable from the list of the things
        you would be clicking */
     tool(bic('appear')+' Quick animate',
-      'Click your objects in the order you want them to arrive, then '
-      +'Finish — the same mode as the Animation tab’s',
+      'Click objects in the order they should appear, then Finish',
       ann.length>=1&&typeof seqArmStart==='function',
       function(){seqArmStart();});
     var inGrp=typeof selAnnot==='number'&&ann[selAnnot]
@@ -7805,8 +7893,8 @@
       function(){ungroupSel();renderSelPane();});
     quickTool('copy','Duplicate','Duplicate selected items',selN.length>=1,
       function(){dupAnnots(selN);});
-    quickTool('frame','New folder','File selected items in a named folder. '
-      +'This does not group or link them',selN.length>=1,newFolder);
+    quickTool('frame','New folder','Put the selected items in a named '
+      +'folder',selN.length>=1,newFolder);
     quickTool('exit','Out of folder','Take selected items out of their folder',
       selN.some(function(i){return s.annots[i]&&s.annots[i].fold;}),outFolder);
     bar2.appendChild(quick);
@@ -7829,35 +7917,31 @@
     var primInst=(prim&&prim.cmp&&prim.cinst)?prim:null;
     /* the ribbon's split button, as two rows */
     act(bic('plus')+' Add a clone',
-      'Clone the selection where the last clone went: change one and the '
-      +'others follow',selN.length>=1,
+      'Clone the selection: change one and the others follow',
+      selN.length>=1,
       function(){cmpCloneNow();});
     act(bic('menu')+' Clone options',
-      'What the clones share, and where the clone goes: beside it, on '
-      +'every slide, or on every slide after this one',selN.length>=1,
+      'What the clones share, and where the clone goes',selN.length>=1,
       function(b){cmpAddMenu(b);});
     act(bic('link')+' Link…',
-      'Link the selected objects: each keeps its own content, and their '
-      +'size (or what you chose last) stays the same',
+      'Link the selected objects so their size stays the same',
       selN.length>=2&&!primInst,function(b){cmpLinkPop(b);});
     act(bic('unlink')+' Unlink',
       'Make the selected clones or linked objects ordinary objects again',
       !!primInst,function(){cmpUnlinkSel();});
     act(bic('locate')+' Its clones',
-      'Every place in this deck this clone has been put \u2014 pick '
-      +'one to go there',!!primInst,
+      'Every place this clone is; pick one to go there',!!primInst,
       function(b){cmpInstMenu(primInst.cmp,b);});
     act(bic('history')+' History',
-      'Every state this object has been through that the undo stack '
-      +'still remembers, and a button to put any of them back',
+      'This object\u2019s earlier states, each with a button to restore '
+      +'it',
       !!prim,function(){showObjHist();});
     act(bic('tree')+' Where from',
-      'The notebook and cell that made this figure, every cell in its '
-      +'lineage, and whether the notebook has moved on since',
+      'This figure\u2019s notebook, cell and lineage, and whether it has '
+      +'changed',
       !!(prim&&provRef(prim)),function(){showProvPane();});
     act(bic('swap')+' Match ▾',
-      'Which way a look goes, Multi-select, what is matched, and more '
-      +'ways to make objects alike',
+      'Copy one object\u2019s look to others, and what is matched',
       selN.length>=1,function(b){matchMenuAt(b);});
     var more=tool(bic('menu')+' More ▾',
       'Link, clone, inspect, or match what is selected',true,
@@ -8210,7 +8294,7 @@
               commit();
             },
             f[0]==='none'
-              ?'No build of its own \u2014 it is there when the slide is'
+              ?'No build: there from the start of the slide'
               :('Arrives on its own click, '+f[1].toLowerCase()),
             fxIcon(f[0]),isNow);
         });
@@ -8235,15 +8319,13 @@
         rowIn('Goes when '+x.who.slice(0,34)+' arrives',function(){
           claimSet(s4,ac.tl,idx,'out',x.c);
           commit();
-        },'One click: that arrives, this goes \u2014 which is what '
-          +'replacing a picture actually is (click '+(n4+1)+')',
+        },'One click swaps them (click '+(n4+1)+')',
           bic('exit'),ac.now===x.c);
       });
       rowIn('Goes on one more click at the end',function(){
         claimSet(s4,ac.tl,idx,'out',null);
         commit();
-      },'Adds a click of its own, on which this object leaves and '
-        +'nothing arrives',bic('exit'),
+      },'Adds a click on which only this object leaves',bic('exit'),
         nowOut!=null&&!hit);
     }
     build();
@@ -8444,7 +8526,7 @@
       var hide=document.createElement('button');
       hide.type='button';hide.className='dbtn pane-side';
       hide.innerHTML=bic('exit')+' Hide tab';
-      hide.title='Hide this pane and its side tab; View brings it back';
+      hide.title='Hide this pane and its tab (View brings it back)';
       hide.addEventListener('click',function(e){
         e.stopPropagation();paneHide(id);paneTabVisible(id,false);
       });
@@ -8786,7 +8868,7 @@
     var b=$('#rbn-layouts'); if(!b) return;
     var lay=rbnLayoutById(rbnCurrentId());
     var name=(lay&&lay.name)||'Default';
-    b.title='Choose a different arrangement of the ribbon. Current: '+name;
+    b.title='Rearrange the ribbon. Current: '+name;
     b.setAttribute('aria-label','Ribbon layouts. Current: '+name);
   }
   /* the below-the-floor toast is shown once a session. The row clips on
@@ -9137,17 +9219,16 @@
       +' Done</button></div>'
       +'<div class="rbn-gwarn" id="rbn-gal-warn" role="status" hidden>'
       +'<span><b>This ribbon layout is wider than the window.</b> The '
-      +'right-hand toolbar keeps every control reachable.</span>'
+      +'right-hand toolbar shows every control.</span>'
       +'<button class="dbtn" id="rbn-gal-side">'+bic('dockright')
       +' Use Side toolbar</button></div>'
       +'<div class="rbn-gal" id="rbn-gal-list"></div>';
     /* how the gallery works, behind its title's "?" (the one qBtn in this
        file; the gallery is a full-screen overlay, not the ribbon) */
     var gt=ov.querySelector('.rbn-gt');
-    if(gt) gt.parentNode.insertBefore(qBtn('Click a layout to try it. The '
-      +'ribbon changes at once and this stays open, so you can try '
-      +'several. Every layout has the same buttons, and Default puts them '
-      +'back as they ship.','Ribbon layouts'),gt.nextSibling);
+    if(gt) gt.parentNode.insertBefore(qBtn('Click a layout to try it; '
+      +'this stays open. Every layout has the same buttons, and Default '
+      +'restores the original.','Ribbon layouts'),gt.nextSibling);
     document.body.appendChild(ov);
     ov.querySelector('#rbn-gal-close')
       .addEventListener('click',rbnGalleryClose);
@@ -11954,9 +12035,7 @@
        ||(pres&&deckWhere(pres.name).kind==='waiting'))){
       el.textContent='NOT saved — browser full';
       el.className='deck-status unsaved lsfull';
-      el.title='Browser storage is full, so edits are not being kept. '
-        +'Use File \u203a Download a copy, or Save \u25be \u203a Choose a '
-        +'default folder.';
+      el.title='Browser storage full: edits are not kept. File › Download a copy, or Save ▾ › Choose a default folder.';
       return;
     }
     /* the remembered file the browser must be allowed to read again: one
@@ -11971,8 +12050,7 @@
       el.title='\u201c'+((typeof fileReopen!=='undefined'&&fileReopen
         &&fileReopen.name&&deckShownName(fileReopen.name))
         ||'the presentation')+'\u201d lives in '+rf
-        +'. After a reload the browser waits for one click before it '
-        +'lets a page read a file again \u2014 this is that click.';
+        +'. Click to let the browser read it again.';
       return;
     }
     /* a file that is waiting on one click says so, instead of
@@ -12611,6 +12689,16 @@
   function histPush(){
     var st=histState();
     if(st===histSnap) return;         /* nothing actually changed */
+    /* nor when only names were minted (an oid, a figure's id), or only a
+       logbook's layout moved (lbHistSame): a step holding only those was
+       an undo that did nothing */
+    if(histSnap!=null&&Math.abs(st.length-histSnap.length)<2000){
+      try{
+        if(histNoIds(st)===histNoIds(histSnap)
+           ||(typeof lbHistSame==='function'&&lbHistSame(st,histSnap))){
+          histSnap=st;return;}
+      }catch(e){}
+    }
     undoStack.push(histSnap);
     if(undoStack.length>50){undoStack.shift();histMarksShift();}
     redoStack.length=0;histSnap=st;updateUndoBtns();
@@ -12637,13 +12725,18 @@
   function histTyped(){
     var st=histState();
     if(st===histSnap) return;
+    /* (a logbook's layout can differ by a hair for the same words, 57h
+       lbHistSame: the deck as it is becomes the step it matched) */
+    var same=typeof lbHistSame==='function'?lbHistSame:function(a,b){
+      return a===b;};
+    if(same(st,histSnap)){histSnap=st;return;}
     var n=undoStack.length,m=redoStack.length;
-    if(n&&st===undoStack[n-1]){
-      redoStack.push(histSnap);histSnap=undoStack.pop();
+    if(n&&same(st,undoStack[n-1])){
+      redoStack.push(histSnap);undoStack.pop();histSnap=st;
       updateUndoBtns();return;
     }
-    if(m&&st===redoStack[m-1]){
-      undoStack.push(histSnap);histSnap=redoStack.pop();
+    if(m&&same(st,redoStack[m-1])){
+      undoStack.push(histSnap);redoStack.pop();histSnap=st;
       updateUndoBtns();return;
     }
     histPush();
@@ -12656,8 +12749,18 @@
      word, a held nudge) is a real difference and is left for its own
      commit. */
   function histNoIds(snap){
+    var used=histCapsUsed(snap);
     return JSON.stringify(JSON.parse(snap),function(k,v){
-      return k==='oid'?undefined:v;});
+      return k==='oid'||(k==='cap'&&!used[v])?undefined:v;});
+  }
+  /* The figure ids (cap) a caption or a reference names. Numbering the
+     figures gives every picture on screen one as it is drawn
+     (figNumbersOf), and one nothing names is a minted name like an oid,
+     not an edit. */
+  function histCapsUsed(snap){
+    var used={},re=/"capOf":"([^"]+)"|\{fig:([A-Za-z0-9_-]+)\}/g,m;
+    while((m=re.exec(snap))) used[m[1]||m[2]]=1;
+    return used;
   }
   function histAdoptIds(){
     if(!pres||histSnap==null) return;
@@ -12749,7 +12852,7 @@
     if(d.cbBtnOut) pres.cbBtnOut=1; else delete pres.cbBtnOut;
     if(d.cbDir) pres.cbDir=d.cbDir; else delete pres.cbDir;
     if(d.scripts) pres.scripts=d.scripts; else delete pres.scripts;
-    var pageWas=pageOf().id,bgWas=deckPageBg();
+    var pageWas=pageOf().id;
     /* 'layouts' belongs in this list: histState snapshots it, and without
        reading it back a change to a custom slide layout could not be
        undone. d.layouts is always emitted and [] is truthy, so this assigns
@@ -12838,6 +12941,32 @@
     if(back.length){selSet=back;selAnnot=back[back.length-1];}
     else if(keepTitle&&sNow&&sNow.layout==='title'){
       selAnnot=keepTitle;selSet=[keepTitle];}
+    else if(sNow&&sNow.annots&&was[cur]&&was.length===pres.slides.length
+            &&!(sNow.sid&&was[cur].sid&&sNow.sid!==was[cur].sid)){
+      /* nothing selected survived: what came back is selected, so an
+         undone delete leaves the things back in hand, as in PowerPoint.
+         Only on the slide that was there, which shares the rest of its
+         things (or had none left), never on another slide moved here. */
+      var had={},kept=0,came=[],old=was[cur].annots||[];
+      old.forEach(function(a){if(a&&a.oid) had[a.oid]=1;});
+      sNow.annots.forEach(function(a,i){
+        if(!a||!a.oid) return;
+        if(had[a.oid]) kept++; else came.push(i);
+      });
+      if(came.length&&(kept||!old.length)){
+        selSet=came;selAnnot=came[came.length-1];}
+      /* ...and with nothing come back, what the step changed: an undone
+         move, resize, restyle or typing leaves that thing in hand, even
+         from another slide or after a click away */
+      else if(!came.length){
+        var oldJ={},chg=[];
+        old.forEach(function(a){if(a&&a.oid) oldJ[a.oid]=JSON.stringify(a);});
+        sNow.annots.forEach(function(a,i){
+          if(a&&a.oid&&oldJ[a.oid]&&oldJ[a.oid]!==JSON.stringify(a))
+            chg.push(i);});
+        if(chg.length){selSet=chg;selAnnot=chg[chg.length-1];}
+      }
+    }
     /* the styles come back as definitions only. Every text box already
        carries the sizes it had in this snapshot (applyStyleTo writes them
        in), so restyling here would overwrite the restored boxes with the
@@ -12847,7 +12976,9 @@
        two calls the picker does, and re-fit a ribbon whose column may
        have just changed shape */
     var pageChanged=pageOf().id!==pageWas;
-    if(pageChanged||deckPageBg()!==bgWas) deckZoom=0;
+    /* only another size of page is fitted again: a colour coming back
+       leaves the zoom where it was */
+    if(pageChanged) deckZoom=0;
     /* persist without recording a new history entry */
     source='draft';
     deckChanged();    /* a change all the same: see deckGen */
@@ -13358,7 +13489,7 @@
     /* shown in Object info (objLockWords), never on the frame */
     c.classList.toggle('an-lock-miss',!ok);
     c.setAttribute('data-lockwords',(ok?'Locked to commit ':'Locked to commit '
-      +'(its content is not to be had: showing the live figure) ')
+      +'(not found, showing the live figure) ')
       +String(a.lockver.commit).slice(0,10)+(msg?' “'+msg+'”':'')
       +(date?', '+date:''));
   }
@@ -16921,7 +17052,7 @@
       var b=document.createElement('button');
       b.type='button';b.className='dbtn adj-reset';
       b.innerHTML=bic('reset')+' As first drawn';
-      b.title='Put every handle of this shape back where it started';
+      b.title='Put every handle back where it started';
       b.addEventListener('click',function(e){
         e.stopPropagation();
         fmtApply(function(x){if(isShp(x)) delete x.adj;});
@@ -17644,7 +17775,7 @@
         :('Show hidden ('+nHidden+')');
       sh.title=showHidden
         ?'Hide the steps you marked hidden again'
-        :'Reveal the steps you hid — to view them or unhide them';
+        :'Show the hidden steps';
       sh.addEventListener('click',function(){
         spec.showHiddenRef.v=!spec.showHiddenRef.v;doRebuild();});
       tl.appendChild(sh);
@@ -18883,13 +19014,9 @@
     ['only','Just this series'],
     ['until','This series and every one before']];
   var SERIES_TIPS={
-    from:'It arrives with that series and stays for the rest of the '
-      +'slide — the cumulative answer, and the usual one.',
-    only:'It is on screen only while that series is the newest one. The '
-      +'next click takes it away again, and the series itself stays: a '
-      +'chart build adds, it does not swap.',
-    until:'It is there from the start and goes when that series arrives '
-      +'— the question the line answers.'};
+    from:'It arrives with that series and stays.',
+    only:'It shows only while that series is the newest.',
+    until:'It shows from the start and goes when that series arrives.'};
   /* an annot on this slide by its durable name. Slide-scoped on purpose:
      ensureOids de-duplicates within a slide only, so a chart dragged to
      another slide stops resolving here -- which is the fail-open case
@@ -19492,16 +19619,16 @@
     ['spot','Blur the rest',
      'Everything else on the slide softens and dims; this stays sharp'],
     ['zoom','Zoom in',
-     'The page zooms in on this, and zooms back on the next click'],
+     'Zooms in on this until the next click'],
     ['lens','Magnify',
-     'A larger copy of this floats over the slide until the next click'],
+     'A larger copy floats over the slide until the next click'],
     /* for a code box only: on its click the code runs and its output
        appears (53c-code-run.js, cbShowRun). Unlike the three above it
        leaves the output behind and puts nothing back on the next click.
        (No apostrophes in here: lift_var, which tests lift this table with,
        reads quotes and not comments.) */
     ['run','Run the code',
-     'On this click the code runs and its output appears under it']];
+     'The code runs and its output appears under it']];
   function animFocus(a){
     if(!a||!a.focus||typeof a.focus!=='object') return null;
     var f=a.focus;
@@ -20566,9 +20693,7 @@
       /* One name, Deck colours: the row, the chips and the panel all use the
          name of the ribbon button. */
       lab.textContent='Deck colours';
-      lab.title='The deck\u2019s own colours (Design \u2192 Deck colours). '
-        +'An item given one of these follows it: change the colour once '
-        +'and everything wearing it changes.';
+      lab.title='Change these under Design → Deck colours; everything using one follows';
       row.appendChild(lab);
       var t=tokens(),seen={},shadeKeys=[];
       Object.keys(t.c).forEach(function(k){
@@ -20582,8 +20707,7 @@
         b.setAttribute('data-c','@'+k);
         b.style.background=t.c[k];
         var nm=TOKEN_LABELS[k]||k;
-        b.title=nm+' \u2014 a deck colour. Change it under Design \u2192 '
-          +'Deck colours and everything wearing it follows.';
+        b.title=nm+' — deck colour. Change it under Design → Deck colours';
         b.setAttribute('aria-label',nm+' (shared colour)');
         /* Wired here, not by the boot-time sweep. That sweep takes one
            snapshot of $$('#et-fmt .sw...') at load, so a chip built
@@ -20641,8 +20765,7 @@
         sb.className='sw sw-tok sw-sec';
         sb.setAttribute('data-c','@section');
         sb.style.background=tokVal('@section')||'#8aa0b0';
-        sb.title='Section colour \u2014 whichever colour this slide\u2019s '
-          +'section has. Move the slide and it follows.';
+        sb.title='Section colour — the colour of this slide’s section';
         sb.setAttribute('aria-label','Section colour (shared colour)');
         sb.addEventListener('mousedown',function(e){
           if(activeTextEditable()) e.preventDefault();});
@@ -20660,9 +20783,8 @@
     m.className='sh-menu canvas-menu tok-pop';m.id='tok-pop';
     /* what the panel is, behind its heading's "?" */
     menuHead(m,'deck colours').appendChild(qBtn('The five colours every '
-      +'slide is built from. Change one and everything without a colour '
-      +'of its own follows. A style set you save carries this palette '
-      +'with it.','Deck colours'));
+      +'slide is built from. Change one and everything without its own '
+      +'colour follows. A saved style set carries them.','Deck colours'));
     var t=tokens();
     /* A picture of what the rows are. The five rows below are the page, its
        words, its headings, its boxes and its lines; the preview is a slide
@@ -20709,10 +20831,8 @@
         +((base||u.boxes||u.slides||u.other)?'':' tok-none');
       use.textContent=tokUsesLabel(u,base);
       use.title=base
-        ?('Everything that has not been given a colour of its own wears '
-          +'this. Change it and they all follow.')
-        :'Put this colour on a box from the Deck colours row of its '
-          +'colour menu';
+        ?('Used by everything without a colour of its own')
+        :'Not used yet: pick it from a colour menu’s Deck colours row';
       row.appendChild(use);
       var inp=document.createElement('input');
       inp.type='color';inp.className='ff-in';
@@ -20888,7 +21008,7 @@
        body:{size:2.5,lh:1.5},small:{size:1.95,lh:1.4},
        caption:{size:1.6,i:1,font:'serif',color:'@quiet'}}},
     {id:'bold',label:'Bold',
-     note:'Heavy sans and big titles — for a room at the back.',
+     note:'Heavy sans and big titles, for large rooms.',
      styles:{
        title:{size:9.0,b:1},subtitle:{size:4.0,color:'@quiet'},
        h1:{size:6.2,b:1},h2:{size:4.4,b:1},
@@ -21197,8 +21317,7 @@
   function libExport(){
     var d=libData();
     if(!d.styleSets.length&&!d.colourThemes.length&&!d.layouts.length){
-      toast('Nothing saved here yet — Save type, Save colours or '
-        +'Save this slide’s layout first');
+      toast('Nothing saved yet: use Save type, Save colours or Save this slide’s layout');
       return;
     }
     var a=document.createElement('a');
@@ -23172,8 +23291,7 @@
     clr.addEventListener('click',function(){
       askYes({title:'Forget '+st.runs.length+' rehearsal'
           +(st.runs.length===1?'':'s')+'?',
-        what:'The timing from every run of this talk is deleted from this '
-          +'computer. The slides and your notes are not touched.',
+        what:'Deletes the timings of every run. Slides and notes stay.',
         ok:'Forget them',cancel:'Keep them',danger:true},function(y){
         if(y!==true) return;
         try{lsSet(rehKey(),'[]');}catch(e){}
@@ -23542,8 +23660,7 @@
          moment types could be invented: only you know whether your
          "Section label" is one */
       row.appendChild(toggle('¶ Heading','head',
-        'Counts as a heading — for "apply to all headings", the outline '
-        +'view and the standardise check'));
+        'Counts as a heading in the outline and heading checks'));
       box.appendChild(row);
       /* ---- The rest of what a style is ----
          The typeface, the colour of the words, the colour behind them and
@@ -23639,8 +23756,7 @@
       act.className='dbtn vw-opt stm-del';
       if(custom){
         act.innerHTML=bic('exit')+' Delete this style';
-        act.title='The boxes wearing it keep exactly the look they have '
-          +'— they just stop being a group';
+        act.title='Its boxes keep their look but lose the style';
         act.addEventListener('click',function(e){
           e.stopPropagation();
           var n=deleteCustomType(id);
@@ -23673,8 +23789,7 @@
       var sets=document.createElement('button');
       sets.className='dbtn vw-opt';
       sets.textContent='\u25f1 Style sets';
-      sets.title='Ready-made looks, and any you have saved. Works even '
-        +'on a deck that has never used a named style.';
+      sets.title='Ready-made looks and the ones you saved';
       sets.addEventListener('click',function(e){
         e.stopPropagation();overlayHide(menu);
         if(typeof window.SemDeckStyleSets==='function')
@@ -23689,14 +23804,8 @@
         (sl.annots||[]).forEach(function(a){
           if(a&&a.k==='text'&&a.style) worn[a.style]=1;});});
       var ids=styleOrder().filter(function(id){return worn[id]||id===openEdit;});
-      menuHead(list,'in this deck');
-      if(!ids.length){
-        var none=document.createElement('div');
-        none.className='stm-empty';
-        none.textContent='No named text styles are used yet \u2014 a text '
-          +'box gets one from the Text tab, or from a layout.';
-        list.appendChild(none);
-      }
+      /* a list of what is in use: no heading over nothing */
+      if(ids.length) menuHead(list,'in this deck');
       /* Smaller, Bigger and Re-apply act on boxes wearing a style, so they
          are disabled until there is something to move */
       ['#dsg-scale-down','#dsg-scale-up','#dsg-restyle'].forEach(function(s){
@@ -23768,8 +23877,7 @@
       var add=document.createElement('button');
       add.className='dbtn vw-opt';
       add.textContent='\uff0b New style';
-      add.title='Add a type of your own \u2014 a Quote, a Source note, '
-        +'whatever this deck needs';
+      add.title='Add your own style, such as Quote or Source note';
       add.addEventListener('click',function(e){
         e.stopPropagation();
         var t=addCustomType('My style','body');
@@ -23784,8 +23892,7 @@
       /* it clears the overrides, and it must never touch pres.types:
          "back to the built-in sizes" is not "throw away the types I
          invented" */
-      rst.title='Clears the size and weight changes. The types you made '
-        +'yourself are kept.';
+      rst.title='Clear size and weight changes. Your own styles stay.';
       rst.addEventListener('click',function(e){
         e.stopPropagation();
         var n=styleEdit(null,function(){delete pres.styles;}).n;
@@ -24270,6 +24377,11 @@
           }
           cur=null;para(paraAttrs(c));
           walk(c,{w:['',''],soft:true,d:cx.d,lk:cx.lk,at:cx.at,root:cx.root});
+          /* a picture's line holds no words on screen (its box is drawn),
+             and is stored as it is made, a zero-width space: read back as
+             nothing, the first save after a picture went in would differ
+             from it and be one more step of undo */
+          if(cur&&cur.obj&&!cur.h) cur.h=String.fromCharCode(8203);
           cur=null;continue;
         }
         if(tg==='UL'||tg==='OL'){
@@ -25160,6 +25272,40 @@
       var s=window.getSelection();s.removeAllRanges();s.addRange(r);
     }catch(e){}
   }
+  /* ...and by letters counted from the start of the words. A command that
+     changes only the look (bold or a colour from the ribbon) leaves them
+     as they were, while the nodes it made, which held the selection, are
+     gone once it is undone. */
+  function edSelTxt(el){
+    var s=window.getSelection();
+    if(!s||!s.rangeCount) return null;
+    var r=s.getRangeAt(0);
+    if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
+    function at(c,o){
+      var g=document.createRange();g.selectNodeContents(el);g.setEnd(c,o);
+      return g.toString().length;
+    }
+    return {a:at(r.startContainer,r.startOffset),b:at(r.endContainer,r.endOffset)};
+  }
+  function edSelTxtPut(el,x){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),t,n=0,last=null;
+    var sa=null,sb=null;
+    while((t=w.nextNode())){
+      var L=t.nodeValue.length;
+      if(!sa&&x.a<n+L) sa=[t,x.a-n];
+      if(!sb&&x.b<=n+L) sb=[t,x.b-n];
+      if(sa&&sb) break;
+      n+=L;last=t;
+    }
+    if(last&&!sb) sb=[last,last.nodeValue.length];
+    if(x.a===x.b||!sa) sa=sb;
+    if(!sa) return;
+    try{
+      var r=document.createRange();
+      r.setStart(sa[0],sa[1]);r.setEnd(sb[0],sb[1]);
+      var s=window.getSelection();s.removeAllRanges();s.addRange(r);
+    }catch(e){}
+  }
   /* Everything in a <p>. Words typed into an empty editor, a <div> line
      or a list that arrived some other way are taken into paragraphs of
      their own, nodes and caret kept. */
@@ -25563,7 +25709,7 @@
       if(j.open) j.open.after=j.open.after||edSel(el);
       j.open=null;j.sel=edSel(el);
       edFlush(el);
-      if(j.open) j.open.kind='cmd';
+      if(j.open){j.open.kind='cmd';j.open.txt=edSelTxt(el);}
       edSeal(el);
       return;
     }
@@ -25651,7 +25797,10 @@
       var i;
       if(back){
         for(i=top.recs.length-1;i>=0;i--) edPut(top.recs[i],false);
-        edSelPut(top.before);
+        var bx=top.before;
+        if(top.txt&&!(bx&&el.contains(bx.sc)&&el.contains(bx.ec)))
+          edSelTxtPut(el,top.txt);
+        else edSelPut(bx);
       } else {
         for(i=0;i<top.recs.length;i++) edPut(top.recs[i],true);
         edSelPut(top.after);
@@ -25932,8 +26081,7 @@
          the selection, and the bar with it */
       if(highlightSelection(b.dataset.hl)||highlightBox(b.dataset.hl)){
         if(typeof showFmt==='function') showFmt();
-      } else toast('Highlight the words first \u2014 double-click into '
-        +'the box and select them');
+      } else toast('Highlight some words first');
       var om=row.closest('.sh-menu'); if(om) overlayHide(om);
     });
     host.appendChild(row);
@@ -26005,8 +26153,10 @@
   }
   /* The sizes the words are drawn at, in points as a size box shows them:
      the highlighted words', or, with none, every word of the box (the one
-     being typed in, or else the selected one). Words given a size of
-     their own and shrink to fit both count. {lo, hi}, or null. */
+     being typed in, or else the selected one). A logbook's column and a
+     note are documents, not boxes: with no words highlighted they show
+     the size at the caret, as Word does. Words given a size of their own
+     and shrink to fit both count. {lo, hi}, or null. */
   function drawnPts(){
     var el=activeTextEditable(),a=null,box=el,r=null;
     if(el){
@@ -26024,6 +26174,14 @@
     if(!a||!box) return null;
     var base=sizePt(a.size||2.6)*txFitOf(box);
     var bx=parseFloat(getComputedStyle(box).fontSize)||16;
+    if(el&&!r&&(txOwnA(el)||(isLogbook()&&el.closest&&el.closest('.lb-tx')))){
+      var cs=window.getSelection(),cn=cs&&cs.rangeCount?cs.anchorNode:null;
+      if(cn&&el.contains(cn)){
+        var ce=cn.nodeType===3?cn.parentNode:cn;
+        var at=ptShow(base*(parseFloat(getComputedStyle(ce).fontSize)||bx)/bx);
+        return {lo:at,hi:at};
+      }
+    }
     var lo=Infinity,hi=0,n;
     var w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT,null);
     while((n=w.nextNode())){
@@ -26093,29 +26251,34 @@
     var boxPt=sizePt(a.size||2.6)*txFitOf(el);
     pt=sizePt(sizeClamp(ptSize(pt)));
     histSettle();   /* as richSelectionEdit */
-    try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-    try{document.execCommand('fontSize',false,'7');}catch(e){}
     var bx=parseFloat(getComputedStyle(el).fontSize)||16;
     var want=bx*pt/boxPt,runs=[];
-    [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
-      var big=(sp.tagName==='FONT'&&sp.getAttribute('size')==='7')
-        ||/xxx-large/.test((sp.style&&sp.style.fontSize)||'');
-      if(!big) return;
-      var was=sp;
-      sp=txRunSpan(sp,'fontSize');
-      runs.push([was,sp]);
-      sp.style.fontSize='';
-      var par=parseFloat(getComputedStyle(sp.parentNode).fontSize)||bx;
-      var em=Math.round(want/par*10000)/10000;
-      if(Math.abs(em-1)<0.001){
-        /* back to the size around it: no run needed */
-        if(!sp.getAttribute('style')){
-          while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
-          sp.parentNode.removeChild(sp);
+    /* the browser's mark and the run made of it are one step of the box's
+       undo: apart, Ctrl+Z stopped at the mark, drawn at the largest size */
+    edOp(el,function(){
+      [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
+        var big=(sp.tagName==='FONT'&&sp.getAttribute('size')==='7')
+          ||/xxx-large/.test((sp.style&&sp.style.fontSize)||'');
+        if(!big) return;
+        var was=sp;
+        sp=txRunSpan(sp,'fontSize');
+        runs.push([was,sp]);
+        sp.style.fontSize='';
+        var par=parseFloat(getComputedStyle(sp.parentNode).fontSize)||bx;
+        var em=Math.round(want/par*10000)/10000;
+        if(Math.abs(em-1)<0.001){
+          /* back to the size around it: no run needed */
+          if(!sp.getAttribute('style')){
+            while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
+            sp.parentNode.removeChild(sp);
+          }
+          return;
         }
-        return;
-      }
-      sp.style.fontSize=em+'em';
+        sp.style.fontSize=em+'em';
+      });
+    },function(){
+      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
+      try{document.execCommand('fontSize',false,'7');}catch(e){}
     });
     txRunsKeep(runs);
     txCommitTo(el,a);
@@ -26134,28 +26297,32 @@
     var s=pres.slides[cur],a=txBoxOf(el); if(!a) return false;
     var boxFace=a.font||'sans';
     histSettle();
-    try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-    try{document.execCommand('fontName',false,'jvfontmark');}catch(e){}
     var runs=[];
-    [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
-      var mk=(sp.tagName==='FONT'&&sp.getAttribute('face')==='jvfontmark')
-        ||/jvfontmark/.test((sp.style&&sp.style.fontFamily)||'');
-      if(!mk) return;
-      var was=sp;
-      sp=txRunSpan(sp,'fontFamily');
-      runs.push([was,sp]);
-      sp.style.fontFamily='';
-      [].slice.call(sp.querySelectorAll('[data-font]')).forEach(function(d){
-        d.removeAttribute('data-font');d.style.fontFamily='';});
-      if(id===boxFace){
-        sp.removeAttribute('data-font');
-        if(!(sp.getAttribute('style')||'').trim()){
-          while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
-          sp.parentNode.removeChild(sp);
+    /* one step of the box's undo, mark and run together (sizeSelection) */
+    edOp(el,function(){
+      [].slice.call(el.querySelectorAll('*')).forEach(function(sp){
+        var mk=(sp.tagName==='FONT'&&sp.getAttribute('face')==='jvfontmark')
+          ||/jvfontmark/.test((sp.style&&sp.style.fontFamily)||'');
+        if(!mk) return;
+        var was=sp;
+        sp=txRunSpan(sp,'fontFamily');
+        runs.push([was,sp]);
+        sp.style.fontFamily='';
+        [].slice.call(sp.querySelectorAll('[data-font]')).forEach(function(d){
+          d.removeAttribute('data-font');d.style.fontFamily='';});
+        if(id===boxFace){
+          sp.removeAttribute('data-font');
+          if(!(sp.getAttribute('style')||'').trim()){
+            while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
+            sp.parentNode.removeChild(sp);
+          }
+          return;
         }
-        return;
-      }
-      sp.setAttribute('data-font',id);sp.style.fontFamily=fontCss(id);
+        sp.setAttribute('data-font',id);sp.style.fontFamily=fontCss(id);
+      });
+    },function(){
+      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
+      try{document.execCommand('fontName',false,'jvfontmark');}catch(e){}
     });
     txRunsKeep(runs);
     txCommitTo(el,a);
@@ -26530,7 +26697,7 @@
       r.className='an-resize an-rs-'+cn;
       r.dataset.corner=cn;
       r.title=(cn.length===2?t.c:t.s)||(cn.length===2
-        ?'Drag to resize — it keeps its shape. Hold Shift to resize freely'
+        ?'Drag to resize; Shift resizes freely'
         :(cn==='e'||cn==='w')?'Drag to change the width'
         :'Drag to change the height');
       frag.appendChild(r);
@@ -26695,6 +26862,12 @@
        model's string. */
     function restoreSource(){
       if(!el.querySelector) return;
+      /* A box being typed in is ahead of the file by whatever was typed
+         since its last commit, which comes a moment after the last key.
+         Opened again while it is open (a double-click on a word just
+         typed, a command that opens the box it works on), it is left as
+         it is: drawn again from the file, those words would go. */
+      if(el.isContentEditable) return;
       if(el.classList.contains('an-md')){
         var md=getVal();
         if(md) el.textContent=md;
@@ -26730,6 +26903,10 @@
        caret waits; the first key makes it a paragraph. */
     function openEmpty(){
       if(getVal()) return;
+      /* ...and a box being typed in is not emptied on the file's word
+         that it has none: the first words typed into an empty box are
+         not in the file until that commit (restoreSource) */
+      if(el.isContentEditable) return;
       if(!paraOn){if(!el.querySelector('li')) el.textContent='';return;}
       var first=paraEls(el)[0];
       if(!first||(!first.hasAttribute('data-list')
@@ -26824,11 +27001,22 @@
       var wasEditing=el.isContentEditable;
       beginEdit();
       if(wasEditing) return;   /* let the browser select the word */
-      /* put the caret where the words were double-clicked, not at the end */
+      /* put the caret where the words were double-clicked, not at the end,
+         with the word there selected, as a double-click does in PowerPoint
+         (and its space after, as the browser's own double-click takes) */
       try{
         var r=document.caretRangeFromPoint
           ? document.caretRangeFromPoint(e.clientX,e.clientY):null;
-        if(r){var sel=window.getSelection();sel.removeAllRanges();
+        if(r){
+          var wn=r.startContainer,wd=wn.nodeType===3?wn.data:'';
+          var wa=r.startOffset,wb=wa,WCH=/[\p{L}\p{N}_'’]/u;
+          while(wa>0&&WCH.test(wd.charAt(wa-1))) wa--;
+          while(wb<wd.length&&WCH.test(wd.charAt(wb))) wb++;
+          if(wb>wa){
+            while(wb<wd.length&&wd.charAt(wb)===' ') wb++;
+            r.setStart(wn,wa);r.setEnd(wn,wb);
+          }
+          var sel=window.getSelection();sel.removeAllRanges();
           sel.addRange(r);}
       }catch(err){}
     });
@@ -26910,8 +27098,10 @@
       if(!txOwnA(el)) markDirty(quiet);
       /* a logbook's running text: each pause in the typing is a step of
          the deck's undo (histTyped, 10-decks.js) */
-      if(quiet&&el.classList.contains('lb-tx')&&typeof histTyped==='function')
+      if(quiet&&el.classList.contains('lb-tx')&&typeof histTyped==='function'){
+        if(typeof lbSettleNow==='function') lbSettleNow();
         histTyped();
+      }
     }
     el.__jvFlush=function(){commitNow(true);};
     var typeT=null;
@@ -27302,9 +27492,9 @@
          browser's own find would open instead (it sees one slide), and in a
          logbook, where the caret is nearly always in the words, Find would
          never open from the keyboard. The deck's handler opens it
-         (55-sections-and-strip.js). */
+         (55-sections-and-strip.js). Ctrl+H, Word's Replace, opens it too. */
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
-         &&(e.key==='f'||e.key==='F')) return;
+         &&/^[fh]$/i.test(e.key)) return;
       /* ...and a fourth, in a file that has a show: F5 presents. Stopped
          here it was the browser's own refresh, and the page reloaded under
          the words being typed; the deck's handler keeps them and starts
@@ -27775,8 +27965,7 @@
         h.style.left=m[0]+'%';h.style.top=m[1]+'%';
         h.setAttribute('data-idx',i);
         h.setAttribute('data-mid',mi);
-        h.title='Drag to shape the line. Alt+click or right-click to '
-          +'take this corner out again';
+        h.title='Drag to shape the line. Alt+click or right-click removes the corner';
         layer.appendChild(h);
       });
       if(selAnnot===i&&bending){
@@ -27807,11 +27996,9 @@
         ep.setAttribute('data-idx',i);
         ep.setAttribute('data-ep',which);
         ep.title=tied
-          ?(tied.end?'Joined to the end of another line, and follows it. '
-              +'Drag it away to part them'
+          ?(tied.end?'Joined to another line. Drag away to part them'
             :'Attached — it follows that item. Drag it to let go')
-          :'Drag to move this end. Hold Ctrl for steps of 45\u00b0. Let go '
-            +'on the end of another line to join them';
+          :'Drag to move this end (Ctrl: 45° steps). Drop on another line’s end to join';
         layer.appendChild(ep);
       });
     }
@@ -28184,6 +28371,20 @@
     }
     if(place) place(host); else layer.appendChild(host);
   }
+  /* is the caret on the first (up) or last line of the cell's words? An
+     empty cell, or a caret the browser gives no box, counts as one line */
+  function cellEdgeLine(td,up){
+    var sel=window.getSelection();
+    if(!sel.rangeCount) return false;
+    var r=sel.getRangeAt(0).cloneRange();r.collapse(up);
+    var rc=r.getClientRects()[0]||r.getBoundingClientRect();
+    var all=document.createRange();all.selectNodeContents(td);
+    var b=all.getBoundingClientRect();
+    if(!b.height) return true;
+    if(!rc||!rc.height) return !/\n/.test(td.innerText.replace(/\n+$/,''));
+    var m=(rc.top+rc.bottom)/2;
+    return up?m-b.top<rc.height:b.bottom-m<rc.height;
+  }
   /* type into one cell. contenteditable on the <td> itself, so the caret,
      selection and spellcheck all behave the way they do in a text box. */
   function startTableEdit(layer,s,a,idx,td,ri,ci){
@@ -28260,7 +28461,18 @@
       } else if(e.key==='Enter'){e.preventDefault();
         nr=ri+(e.shiftKey?-1:1);
       } else if(e.key==='Escape'){e.preventDefault();td.blur();return;}
+      /* Up from a cell's first line and Down from its last go to the cell
+         above or below, as in PowerPoint; inside the cell they move the
+         caret, and past the table's edge they do nothing more */
+      else if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.shiftKey
+              &&!e.altKey&&!e.ctrlKey&&!e.metaKey
+              &&cellEdgeLine(td,e.key==='ArrowUp')){
+        nr=ri+(e.key==='ArrowUp'?-1:1);
+        if(nr<0||nr>=a.rows.length) return;
+        e.preventDefault();
+      }
       else return;
+      var up=e.key==='ArrowUp'||(e.key==='Enter'&&e.shiftKey);
       commit();
       /* past the cells a region covers, to the next one drawn: a region's
          corner is reached from its own row and column */
@@ -28278,7 +28490,7 @@
             else if(nc<0){nc=a.rows[0].length-1;nr--;}
           } else {nr=anc[0];nc=anc[1];}
         } else {
-          if(anc[0]===ri&&anc[1]===ci) nr+=e.shiftKey?-1:1;
+          if(anc[0]===ri&&anc[1]===ci) nr+=up?-1:1;
           else {nr=anc[0];nc=anc[1];}
         }
       }
@@ -29320,8 +29532,7 @@
              words of its own to edit; otherwise the editor would open blank
              on a double-click and the list would vanish */
           if(a.bib){
-            tx2.title='This box draws the deck’s references — cite '
-              +'something ([@key] in any text box) to change it';
+            tx2.title='The deck’s references. Cite with [@key] in any text box';
             /* where it stops, and the slide the rest runs on to */
             if(!_bibHint) bibFitSoon(d2,tx2,a);
           } else
@@ -29520,11 +29731,9 @@
         if(editing){if(cropMode&&selAnnot===i&&!(a.crop&&a.crop.path))
             mkCropHandles(im,layer,s,i);
           else {im.appendChild(mkResize({
-              c:'Drag to resize — the picture keeps its shape. '
-                +'Hold Shift to stretch it',
+              c:'Drag to resize; Shift stretches the picture',
               s:a.lockar
-                ?'Drag to resize — the picture keeps its shape. '
-                  +'Hold Shift to stretch it'
+                ?'Drag to resize; Shift stretches the picture'
                 :'Drag to resize freely. Hold Shift to keep its shape'}));
             im.appendChild(mkRotate());}}
         placeAnnot(im);
@@ -29641,7 +29850,7 @@
           var fph=document.createElement('div');
           fph.className='an-flipempty';
           fph.textContent=editing
-            ?'Empty flip book — Notebook figures, Pictures or Pages on the Object tab put pages in it'
+            ?'Empty flip book: add pages from the Object tab'
             :'';
           fst.appendChild(fph);
         } else if(fdef&&(fdef.src||fpic)){
@@ -29667,8 +29876,7 @@
             var fmiss=document.createElement('div');
             fmiss.className='an-flipempty';
             fmiss.textContent=editing
-              ?'That notebook is not open, and the deck holds no copy of '
-                +'this frame'
+              ?'Notebook not open, and no saved copy of this frame'
               :'';
             fst.appendChild(fmiss);
           }
@@ -29788,8 +29996,7 @@
           fpb.type='button';
           fpb.className='an-flippages'+(ap6.x+(a.w||40)>95?' on-left':'');
           fpb.innerHTML=bic('pages')+'<span>Configure pages</span>';
-          fpb.title='Configure this flip book’s pages: see each one, drag '
-            +'them into order, name them, add more and pick how they turn';
+          fpb.title='Order, name and add pages, and pick how they turn';
           fpb.addEventListener('mousedown',function(ev){ev.stopPropagation();});
           fpb.addEventListener('click',function(ev){
             ev.stopPropagation();ev.preventDefault();showFlipPane(true,i);});
@@ -30909,8 +31116,7 @@
       tfxSet('chs',function(){return p[2];},true);});
     fxRange(s1,{id:'tfx-chs',label:'Spacing',aria:'Character spacing',
       min:-0.3,max:1,step:0.01,unit:'pt',words:'points',digits:2,
-      tip:'The space put between the characters, in points at this size: '
-        +'less than 0 is tighter',
+      tip:'Space between characters, in points; below 0 is tighter',
       show:function(v){return v*tfxSizePt();},
       read:function(n){return n/tfxSizePt();},
       get:function(){return +tfxNow('chs')||0;},
@@ -30991,7 +31197,7 @@
         var o=glOf(h,(h&&h.b)||tfxPreN('tgl',TFX_GLOW[2][2]));o.c=c;return o;}];});
     fxRange(s4,{id:'tfx-gl-b',label:'Size',aria:'Glow size',
       min:0,max:60,step:0.5,unit:'pt',words:'points',digits:2,
-      tip:'How far the glow reaches from the words, in points on this page',
+      tip:'Glow size, in points',
       show:function(v){return v*tfxPagePt();},
       read:function(n){return n/tfxPagePt();},
       get:function(){return +(tfxNow('tgl').b)||0;},
@@ -31066,12 +31272,10 @@
     if(menu.parentNode!==btn.parentNode) btn.parentNode.appendChild(menu);
     if(el&&el.classList.contains('lb-tx')){
       tfxKeep=tfxLbKeep(el);
-      if(!tfxKeep){toast('Highlight words, or put the caret in a word, to '
-        +'give the words an effect');return;}
+      if(!tfxKeep){toast('Highlight words or click in a word first');return;}
       el.__tfxHold=1;
     } else if(isLogbook()&&!tfxFirst()){
-      toast('Highlight words, or put the caret in a word, to give the words '
-        +'an effect');return;
+      toast('Highlight words or click in a word first');return;
     }
     var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
     if(!tfxKeep&&k&&el&&a&&a.k==='text'&&String(selAnnot)===k.idx){
@@ -31992,8 +32196,7 @@
           o[0]?'':'Read from the cells: a column of numbers is numeric');
       });
     if(m.t==='num'){
-      lab('Decimals: they all take the same, which is what lines '
-        +'the column up on its point','tp-hint');
+      lab('Every number gets the same decimals, so the points line up','tp-hint');
       var nr=row();
       field(nr,set.dp,String(m.dp),false,function(v){
         tableSetCol(a,tablePaneCol,'dp',v===''?'':(v|0));});
@@ -32060,8 +32263,7 @@
       askText({title:'Group these columns',multi:true,
         label:'One group per line: first column, how many, label',
         placeholder:'2, 3, 2020\n5, 3, 2021',
-        note:'Columns are numbered from 1. Empty removes the groups. '
-          +'Ctrl+Enter to apply.',ok:'Apply',
+        note:'Columns count from 1. Leave empty to remove groups. Ctrl+Enter applies.',ok:'Apply',
         value:gs.map(function(g){
           return ((g.at|0)+1)+', '+(g.n|0)+', '+(g.text||'');}).join('\n')},
       function(txt){
@@ -32781,8 +32983,7 @@
     if(typeof normSections==='function') normSections();
     markDirty();
     if(typeof renderFilm==='function') renderFilm();
-    toast('The references fit on one slide again: the slide made for the '
-      +'rest is gone',6000);
+    toast('The references fit on one slide again',6000);
   }
   /* the footnote strip under a slide (the "footnotes" half): the
      references this slide cites, in the deck's own numbering */
@@ -32975,8 +33176,7 @@
     var doi=String(raw).trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'')
       .replace(/^doi:\s*/i,'');
     if(!/^10\.\d{4,9}\/\S+$/.test(doi)){
-      say('That does not look like a DOI — they start "10." and '
-        +'then a slash',5000);
+      say('Not a DOI: it should start "10." and have a slash',5000);
       return;
     }
     say('Asking doi.org');
@@ -33438,10 +33638,8 @@
     return b;
   }
   var RL_VIEWS=[['all','quote','All','Every reference in Junoview, and where each one is kept'],
-    ['global','star','Global','The global references: every file of Junoview can cite them, '
-      +'in a project or not'],
-    ['proj','folder','By project','A project’s .bib files: every file of the project cites '
-      +'from them'],
+    ['global','star','Global','References every file can cite'],
+    ['proj','folder','By project','Each project’s .bib files, cited by its files'],
     ['file','newdeck','By file','One file’s own references: only that file cites them']];
   function rlPageDraw(){
     var host=document.getElementById('rf-body');
@@ -33512,8 +33710,7 @@
       c.innerHTML=bic('newdeck')+' ';
       c.appendChild(document.createTextNode(pl.nm+(pl.k==='carried'?' (carried)':'')));
       c.title=pl.k==='carried'
-        ?'A copy “'+pl.nm+'” carries of a global reference it cites — '
-          +'Global no longer has it'
+        ?'A copy kept by “'+pl.nm+'”; Global no longer has it'
         :'One of “'+pl.nm+'”’s own references';
     }
     return c;
@@ -33572,19 +33769,17 @@
     if(g&&rlSig(g)===rlSig(ent)) return null;
     return ['star',g?'Use this in Global':'Add to Global',g
       ?'Global has a different “'+key+'”: put this version there instead'
-      :'Put it in the global references, so every file can cite it',
+      :'Add it to Global so every file can cite it',
       function(){rlPut(key,ent);rlSay('[@'+key+'] is in the global references');}];
   }
 
   /* -- All -- */
   function rlDrawAll(host,sc){
-    rlHint(host,'Every source in Junoview: the Global references, each '
-      +'project’s .bib files and each file’s own. When two share a key, a file '
-      +'cites its own first, then its project’s, then Global’s.');
+    rlHint(host,'Every source. When two share a key, a file uses its own first, then its project’s, then Global’s.');
     var rows=rlAllRows(sc).filter(function(v){return rlMatch(v.key,v.ent);});
     var list=rlEl('div','rf-list');
     if(!rows.length) rlHint(list,rlv.q?'No reference matches “'+rlv.q+'”.'
-      :'No references yet. Add some to Global, to a project or to a file.','rf-empty');
+      :'No references yet.','rf-empty');
     rows.forEach(function(v,i){
       var id='a:'+v.key+':'+i;
       rlRow(list,v.key,v.ent,v.places,[
@@ -33632,7 +33827,7 @@
       .filter(function(k){return rlMatch(k,g[k]);});
     var list=rlEl('div','rf-list');
     if(!keys.length) rlHint(list,rlv.q&&rlCount()?'No reference matches “'+rlv.q+'”.'
-      :'No global references yet. Add source, Add by DOI, or Import .bib.','rf-empty');
+      :'No global references yet.','rf-empty');
     keys.forEach(function(k,i){
       var id='g:'+k;
       rlRow(list,k,g[k],inP[k]||[],[
@@ -33642,9 +33837,8 @@
         rlAddAct(id),
         ['trash','Remove','Take it out of the global references',function(){
           askYes({title:'Remove “'+k+'” from Global?',
-            what:'A file that cites it keeps the copy it carries, so it '
-              +'still reads. Other files will not find it.',
-            ok:'Remove it',cancel:'Keep it',danger:true},function(y){
+            what:'Files that cite it keep their copy. Other files will not find it.',
+            ok:'Remove reference',cancel:'Keep reference',danger:true},function(y){
             if(y===true){rlDrop(k);rlSay('Removed [@'+k+'] from Global');}});}]],id);
     });
     host.appendChild(list);
@@ -33672,13 +33866,11 @@
     }
     var into=where==='global'?'the global references'
       :where==='proj'?'“'+arg+'”':'“'+arg+'”’s own references';
-    acts.appendChild(rlBtn('plus','Add source','A journal article, book, web '
-      +'page...: typed in, or filled in from its DOI, into '+into,
+    acts.appendChild(rlBtn('plus','Add source','Add an article, book or web page to '+into,
       function(){
         citeEntryForm(null,null,{say:rlSay,taken:taken},function(k,ent){
           put([[k,ent]]);rlSay('Added — cite it as [@'+k+']');});}));
-    var doi=rlBtn('link','Add by DOI','Look the DOI up on doi.org and add '
-      +'what it returns to '+into,function(){
+    var doi=rlBtn('link','Add by DOI','Look up a DOI and add it to '+into,function(){
         citeDoiAsk(function(ents){
           var ks=Object.keys(ents);
           put(ks.map(function(k){return [k,ents[k]];}));
@@ -33771,15 +33963,13 @@
     var p=sc.projs.filter(function(x){return x.bn===rlv.proj;})[0];
     if(!p){
       rlHint(side,sc.projs.length?'Pick a project to see its references.'
-        :'No projects yet. A project keeps its references in a .bib file '
-          +'that every file of it cites from.','rf-empty');
+        :'No projects yet.','rf-empty');
     } else {
       side.appendChild(rlEl('h3','rf-h',p.bn));
       rlHint(side,p.bibs.length?'Every file of “'+p.bn+'” cites from '
         +p.bibs.map(function(b){return projBase(b.path);}).join(', ')
         +', then from Global.'
-        :'“'+p.bn+'” has no .bib file yet: the first reference added makes '
-          +'references.bib.');
+        :'“'+p.bn+'” has no .bib file yet. Adding a reference makes references.bib.');
       rlLibActs(side,'proj',p.bn);
       var g=rlEntries(),list=rlEl('div','rf-list'),n=0;
       p.bibs.forEach(function(b){
@@ -33797,9 +33987,8 @@
             rlAddAct(id),rlGlobalAct(k,ent),
             ['trash','Remove','Take it out of '+projBase(b.path),function(){
               askYes({title:'Remove “'+k+'” from “'+p.bn+'”?',
-                what:'It is taken out of '+projBase(b.path)+'. A file of the '
-                  +'project that cites it will read ?'+k+' unless Global has it.',
-                ok:'Remove it',cancel:'Keep it',danger:true},function(y){
+                what:'It is taken out of '+projBase(b.path)+'. Files citing it will show ?'+k+' unless Global has it.',
+                ok:'Remove reference',cancel:'Keep reference',danger:true},function(y){
                 if(y===true){rlProjDrop(p.bn,k,b.id);rlPageDraw();}});}]],id);
         });
       });
@@ -33824,12 +34013,10 @@
     var side=rlEl('div','rf-side');
     var f=sc.files.filter(function(x){return x.name===rlv.file;})[0];
     if(!f){
-      rlHint(side,'Pick a file to see the references it keeps itself — no '
-        +'project needed.','rf-empty');
+      rlHint(side,'Pick a file to see its own references.','rf-empty');
     } else {
       side.appendChild(rlEl('h3','rf-h',f.name));
-      rlHint(side,'The references “'+f.name+'” keeps itself: only it cites '
-        +'them, and it looks a key up in them first.');
+      rlHint(side,'The references “'+f.name+'” keeps itself. Only it cites them, and it checks them first.');
       if(f.projs.length){
         var pl=rlEl('p','rf-hint');
         pl.appendChild(document.createTextNode('It is in '
@@ -33867,10 +34054,8 @@
         var r=rlRow(list,k,ent,[{k:'carried',nm:f.name}],[
           rlAddAct(id),g[k]?null:rlGlobalAct(k,ent)],id);
         r.classList.add('rf-carried');
-        r.title=g[k]?'A copy of a global reference this file cites, carried '
-          +'with it so it reads on another computer'
-          :'A copy of a global reference this file cites — Global no longer '
-          +'has it here';
+        r.title=g[k]?'A copy of a global reference, kept so the file reads anywhere'
+          :'A copy of a global reference Global no longer has';
       });
       if(!n) rlHint(list,rlv.q?'No reference of “'+f.name+'” matches “'+rlv.q+'”.'
         :'“'+f.name+'” keeps no references of its own.','rf-empty');
@@ -34441,7 +34626,7 @@
     doi=String(doi||'').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'')
       .replace(/^doi:\s*/i,'');
     if(!/^10\.\d{4,9}\/\S+$/.test(doi))
-      return Promise.reject(new Error('That is not a DOI: one starts “10.” and has a slash'));
+      return Promise.reject(new Error('Not a DOI: it should start “10.” and have a slash'));
     if(APP.mode==='app'&&typeof APP.api==='function')
       return APP.api('/api/doi',{doi:doi}).then(function(j){return String((j&&j.bibtex)||'');});
     return fetch('https://doi.org/'+encodeURI(doi),{headers:{
@@ -34611,9 +34796,7 @@
     }
     var key=d.querySelector('#src-key');
     key.value=st.key;key.readOnly=!!st.o.key;
-    key.title=st.o.key?'A source keeps the name it is cited by, so every '
-      +'citation of it still finds it':'What [@key] in the words names; made '
-      +'from the first author and the year';
+    key.title=st.o.key?'Fixed, so existing citations still find it':'The name [@key] cites; made from first author and year';
   }
   /* what is typed, into the entry (BibTeX's field names) */
   function srcRead(){
@@ -34642,7 +34825,7 @@
   }
   function srcDoi(){
     var d=srcEl(),v=String(d.querySelector('#src-find').value||'').trim();
-    if(!v){srcSay('Paste the DOI first: it is on the article’s page, starting “10.”',true);return;}
+    if(!v){srcSay('Paste the DOI first (it starts “10.”)',true);return;}
     srcSay('Asking doi.org…');
     citeDoiBib(v).then(function(text){
       var got=bibParse(text),ks=Object.keys(got.entries);
@@ -34692,7 +34875,7 @@
     var w=$('#src-warn');
     if(!st.ent.author&&!st.ent.title){w.textContent='A source needs its authors or its title';return;}
     if(!/^[A-Za-z0-9_:.+-]{1,60}$/.test(st.key)){
-      w.textContent='“Cite it as” is letters, numbers and _ : . - + with no spaces';return;}
+      w.textContent='“Cite it as”: letters, numbers and _ : . - + only, no spaces';return;}
     if(!st.o.key&&st.o.taken&&st.o.taken(st.key)){
       w.textContent='[@'+st.key+'] is taken by another source: change “Cite it as”';return;}
     /* a field of another kind, typed before the kind was changed, goes */
@@ -34835,8 +35018,7 @@
       var none=document.createElement('div');none.className='cp-none';
       none.textContent=Object.keys(lib||{}).length
         ?'No source matches “'+q+'”.'
-        :'No sources yet. Add source keeps a journal article, a book or a web '
-          +'page, to cite here and in any file you choose.';
+        :'No sources yet.';
       list.appendChild(none);
       return;
     }
@@ -34999,7 +35181,7 @@
   }
 
   /* ---- The pane's bones, made once --------------------------------------- */
-  var RP_VIEWS=[['used','Used here','The sources this file cites, in the order it first cites them'],
+  var RP_VIEWS=[['used','Used here','Sources this file cites, in order of first citation'],
     ['unused','Not used','Sources this file can cite and does not yet'],
     ['all','All','Every source this file can cite: used and not']];
   var RP_SHOWS=[['cite','Citation','Each as it is cited: Smith et al. 2020'],
@@ -35026,29 +35208,23 @@
       +'<div class="refp-showl"><span>Show as</span>'
       +seg(RP_SHOWS,'refp-show','show','Show each as')+'</div></div>'
       +'<div class="refp-bibbar" id="refp-bibbar" hidden><span class="refp-bibnm"></span>'
-      +'<button type="button" class="dbtn refp-act" id="refp-bibtab" title="This .bib file'
-      +' on a tab of its own, its BibTeX words beside its sources">'+bic('window')
+      +'<button type="button" class="dbtn refp-act" id="refp-bibtab" title="Open this .bib file on its own tab">'+bic('window')
       +' Open as a tab</button></div>'
       +'</div>'
       +'<div class="refp-list" id="refp-list" role="list" aria-label="Sources"></div>'
       +'<div class="refp-foot">'
       +'<div class="refp-acts">'
-      +'<button type="button" class="dbtn refp-act" id="refp-add" title="A journal article,'
-      +' book, chapter, thesis, report or web page: typed in, or filled in from its DOI">'
+      +'<button type="button" class="dbtn refp-act" id="refp-add" title="Add an article, book, thesis or web page, typed or from its DOI">'
       +bic('plus')+' Add source</button>'
-      +'<button type="button" class="dbtn refp-act" id="refp-import" title="Read the sources of'
-      +' a BibTeX file (.bib) from your computer">'+bic('upload')+' Import .bib</button>'
-      +'<button type="button" class="dbtn refp-act" id="refp-export" title="Save the sources'
-      +' listed here as a BibTeX file (.bib)">'+bic('download')+' Export .bib</button>'
-      +'<button type="button" class="dbtn refp-act" id="refp-newbib" hidden title="A new .bib'
-      +' file in this project: every file of the project can cite its sources">'
+      +'<button type="button" class="dbtn refp-act" id="refp-import" title="Import sources from a BibTeX file (.bib)">'+bic('upload')+' Import .bib</button>'
+      +'<button type="button" class="dbtn refp-act" id="refp-export" title="Save these sources as a BibTeX file (.bib)">'+bic('download')+' Export .bib</button>'
+      +'<button type="button" class="dbtn refp-act" id="refp-newbib" hidden title="A new .bib file in this project">'
       +bic('doc')+' New .bib file</button>'
       +'</div>'
       +'<div class="refp-style"><label class="refp-stl">Style <select class="ct-style"'
-      +' id="ct-style" aria-label="The reference style" title="How a citation reads in the'
-      +' words, and how the list of references is written"></select></label>'
+      +' id="ct-style" aria-label="The reference style" title="How citations and the reference list are written"></select></label>'
       +'<button type="button" class="dbtn refp-act" id="refp-foot" aria-pressed="false"'
-      +' title="List the sources each slide cites along its bottom edge">'+bic('footer')
+      +' title="List each slide’s sources along its bottom edge">'+bic('footer')
       +' Sources on each slide</button></div>'
       +'<div class="refp-preview ct-preview" id="refp-preview"></div>'
       +'</div>';
@@ -35151,7 +35327,7 @@
     bar.hidden=!bf;
     var tabB=$('#citepane-tab');
     if(tabB) tabB.title=bf?('Open '+projBase(bf.path)+' on a tab of its own')
-      :'The References page, on a tab of its own: every source in Junoview, by project and by file';
+      :'Open the References page on its own tab';
     var R=rpRows(),cfg=citeCfg(),st=cfg.style;
     var num=citeStyleOf(st).kind==='num',house=citeStyleHouse(st);
     var letters=house?csLetters(st,Object.keys(R.used),R.lib):{};
@@ -35186,17 +35362,12 @@
       var none=document.createElement('div');none.className='refp-none';
       var any=Object.keys(R.lib).length;
       none.textContent=R.q?('No source matches “'+R.q+'”.')
-        :rpView==='used'?(any?'Nothing cited yet. Not used lists the sources you can '
-          +'cite; Cite puts one where you were typing.'
-          :'Nothing cited yet. Add source keeps a journal article, a book or a web page '
-            +'to cite.')
+        :rpView==='used'?(any?'Nothing cited yet. Not used lists what you can cite.'
+          :'Nothing cited yet.')
         :rpView==='unused'?'Every source here is cited.'
-        :bf?(projBase(bf.path)+' has no sources yet. Add source and Import .bib keep '
-          +'them in it.')
-        :rpIn==='global'?'No global references yet: Add source can keep one in Global, '
-          +'for every file.'
-        :'No sources yet. Add source keeps a journal article, a book or a web page, '
-          +'found by its DOI or typed in.';
+        :bf?(projBase(bf.path)+' has no sources yet.')
+        :rpIn==='global'?'No global references yet.'
+        :'No sources yet.';
       list.appendChild(none);
     }
     var lim=RP_PAGE*(rpMore+1);
@@ -35305,9 +35476,8 @@
     function done(){markDirty();renderSlide();citePaneSync();}
     if(kind==='global'){
       askYes({title:'Remove “'+k+'” from Global?',
-        what:'It is taken out of the global references, for every file. '
-          +'A file that cites it keeps the copy it carries.',
-        ok:'Remove it',cancel:'Keep it',danger:true},function(y){
+        what:'Removed from Global for every file. Files that cite it keep their copy.',
+        ok:'Remove reference',cancel:'Keep reference',danger:true},function(y){
         if(y===true) rlDrop(k);});
       return;
     }
@@ -35321,7 +35491,7 @@
     askYes({title:'Remove “'+k+'”?',
       what:'It is taken out of '+from+'. It is cited in this '+rpKind()
         +': the citation will read ?'+k+' until it is added back.',
-      ok:'Remove it',cancel:'Keep it',danger:true},function(y){
+      ok:'Remove reference',cancel:'Keep reference',danger:true},function(y){
       if(y===true) drop();});
   }
   /* a key cited and found nowhere: the form, its key already given */
@@ -35355,7 +35525,7 @@
       b.innerHTML=bic(on?'collapse':'expand')+' '+(on?'Restore':'Maximise');
       b.setAttribute('aria-pressed',String(on));
       b.title=on?'Back to the side, with the page beside it'
-        :'The list over the whole page, each source with its full reference';
+        :'Show the list full page, with full references';
     }
     syncPaneDock();
   }
@@ -35370,14 +35540,13 @@
   function citeNewBib(){
     var bn=(typeof projOn==='function')?projOn():'';
     if(!bn){
-      toast('A .bib file is kept in a project, and this '+rpKind()+' is not in one: '
-        +'its sources are kept in it, or in Global',7000);
+      toast('A .bib file needs a project, and this '+rpKind()+' is not in one',7000);
       return;
     }
     var b=projRec(bn);
     if(!b) return;
     askText({title:'A new .bib file in “'+bn+'”',
-      label:'Its name. Every file of the project can cite the sources it holds',
+      label:'Name',
       value:projFreePath(b,'references.bib'),ok:'Make it'},function(v){
       if(v==null) return;
       var nm=String(v).trim().replace(/[\\/:*?"<>|]+/g,' ').trim();
@@ -35396,10 +35565,8 @@
     var nb=$('#ref-file');
     if(nb){
       nb.disabled=!bn;
-      nb.title=bn?('A new BibTeX file (.bib) in “'+bn+'”: every file of the project '
-        +'can cite its sources')
-        :'A .bib file is kept in a project, and this file is not in one. Its '
-          +'sources are kept in it, or in Global';
+      nb.title=bn?('A new BibTeX file (.bib) in “'+bn+'”')
+        :'A .bib file needs a project, and this file is not in one';
     }
     var p=$('#citepane');
     if(p&&!p.hidden&&rpPres!==pres) rpDraw();
@@ -35439,14 +35606,13 @@
       e.stopPropagation();
       var s3=pres.slides[cur],a=(typeof selAnnot==='number'&&s3)?(s3.annots||[])[selAnnot]:null;
       if(!a||!capTarget(a)){
-        toast('Select a picture, a chart, a table or a code box, then press Insert caption',6000);
+        toast('Select a picture, chart, table or code box first',6000);
         return;
       }
       if(capHasOne(a)){
         var ci=capOfFig(s3,a),l=stage.querySelector('.annot-layer');
         if(ci>=0&&l){selectAnnot(l,ci);showFmt();}
-        toast('This '+capWord(a).toLowerCase()+' already has a caption. It is '
-          +'selected now, so you can change its words',5000);
+        toast('This '+capWord(a).toLowerCase()+' already has a caption; it is now selected',5000);
         return;
       }
       addCaption(selAnnot);
@@ -35776,8 +35942,7 @@
     if(stTab&&stTab.textContent!==stName){
       if(!stTab.dataset.tip) stTab.dataset.tip=stTab.title;
       stTab.textContent=stName;
-      stTab.title=stName!=='Style'?'How the selected text looks: font, '
-        +'paragraphs, text styles, and the box’s line, opacity and shadow'
+      stTab.title=stName!=='Style'?'Font, paragraph, text styles, line, opacity and shadow'
         :stTab.dataset.tip;
     }
     /* a code box goes to its own tab, where a layout has one */
@@ -36216,8 +36381,7 @@
     var tpk=isTbl?tblPick(a):null,tmg=$('#fmt-tbl-merge');
     if(tmg&&isTbl) tmg.title=(tpk&&!tpk.one)
       ?('Merge these '+tpk.n+' cells into one')
-      :'Merge the chosen cells into one (click a cell, then Shift+click '
-        +'another)';
+      :'Merge cells: click one, then Shift+click another';
     show('#fmt-replace',kind==='cell');
     show('#fmt-mmd',isNum&&isMmd(a));
     show('#fmt-locate',kind==='cell'&&!!a.ref);
@@ -36308,12 +36472,8 @@
         cb.innerHTML=hasCap?(bic('exit')+' Remove caption')
           :(bic('caption')+' Caption');
         cb.title=hasCap
-          ?'Delete this figure\u2019s caption (Ctrl+Z puts it back). To '
-            +'keep the words as an ordinary text box instead, right-click '
-            +'the caption and choose Untie this caption.'
-          :'Put a caption under this figure — at its width, already '
-            +'tied to it and already numbered, so it follows the '
-            +'figure and renumbers itself when slides move.';
+          ?'Delete the caption (Ctrl+Z undoes)'
+          :'Add a numbered caption that follows the figure';
       }
     }
     var lockedV=(kind==='cell')&&!!(a.lockver&&a.lockver.commit);
@@ -36344,14 +36504,10 @@
         ?(bic('unlock')+' Unlock figure')
         :(bic('lock')+' Lock figure');
       lvb.title=canLock
-        ?('Pin this figure to its notebook\u2019s current git commit '
-          +'\u2014 refreshes stop changing it, and it renders even with '
-          +'the notebook closed')
+        ?('Pin the figure to its notebook’s current git commit')
         :(APP.mode==='web'
-          ?'In the web app, locking works for a notebook opened from GitHub '
-            +'\u2014 a local file needs the Junoview app and git'
-          :'Not available in a standalone export \u2014 locking needs the '
-            +'Junoview app and a git repository');
+          ?'Web app: works for notebooks opened from GitHub'
+          :'Needs the Junoview app and git');
     }
     /* #fmt-cropwrap: visibility from FMT_KINDS. */
     /* the code/figure/output part-picker (+ split) — moved off the frame
@@ -36435,9 +36591,7 @@
         fo.title=pgF.own
           ?('Page '+(pgAt+1)+' goes back into the book\u2019s box as an '
             +'ordinary page')
-          :('Takes page '+(pgAt+1)+' out of the book\u2019s box as an '
-            +'object whose width and height you can drag independently. It '
-            +'still shows with this page');
+          :('Takes page '+(pgAt+1)+' out of the book as a separately sized object');
       }
     }
     /* pressed for the position lock only. A fully locked item (reached
@@ -36450,8 +36604,7 @@
       var full=lockedAll(a);
       lkB.disabled=full;
       if(!lkB.dataset.title0) lkB.dataset.title0=lkB.title;
-      lkB.title=full?('Fully locked \u2014 "Not locked" in the '
-        +'right-click menu or the Layers pane takes it off'):lkB.dataset.title0;
+      lkB.title=full?('Fully locked. Unlock from the right-click menu or Layers pane'):lkB.dataset.title0;
     }
     /* Object info already includes the same complete history. The old
        button stays in the markup for stored ribbon customisations, but does
@@ -36499,8 +36652,7 @@
       lb.disabled=!lnkAny;
       if(!lb.dataset.tip) lb.dataset.tip=lb.title;
       lb.title=lnkAny?lb.dataset.tip
-        :'Nothing in this presentation is linked yet \u2014 select two '
-          +'objects and press Link';});
+        :'Nothing linked yet: select two objects, then Link';});
     if(typeof lnkBarSync==='function') lnkBarSync();
     var cf=$('#fmt-cmp-find');
     if(cf&&cmpOn&&typeof cmpInstances==='function'){
@@ -37359,6 +37511,15 @@
           }
         }
       }
+      /* Shift held keeps the move straight across or straight down, as
+         in PowerPoint: the lesser way the pointer went is dropped, with
+         its snap */
+      if(ev.shiftKey){
+        var acr=Math.abs(ev.clientX-ev0.clientX)
+          >=Math.abs(ev.clientY-ev0.clientY);
+        if(acr){dy=0;sy=null;} else {dx=0;sx=null;}
+        gapMarks=gapMarks.filter(function(g){return g.horiz===acr;});
+      }
       if(single){
         a.x=single.x+dx;a.y=single.y+dy;
         if(singleEl){
@@ -37415,6 +37576,10 @@
         markDirty(true);
         return;
       }
+      /* a logbook's picture in line goes where it was let go in the
+         words, onto whichever page that is (57o) */
+      if(movedAny&&movers.length===1&&typeof lbObjDrop==='function'
+         &&lbObjDrop(layer,s,movers[0],origs[movers[0]])) return;
       /* let go over another slide's page in the scroll view: it goes to
          that slide (54b svCarry), one step of undo with the move */
       if(movedAny&&movers.length&&typeof svCarry==='function'
@@ -37431,6 +37596,32 @@
     }
     document.addEventListener('mousemove',mm);
     document.addEventListener('mouseup',mu);
+  }
+  /* Ctrl+drag copies, as in PowerPoint (and as Alt+drag does here). A
+     Ctrl press on an object is a click that adds or takes it away until
+     the pointer travels 4px; then the selection, this object with it, is
+     copied and the copy dragged, by startMove's Alt clone. A locked object
+     is only ever the click. */
+  function ctrlDragArm(layer,s,idx,ev){
+    var a=(s.annots||[])[idx];
+    if(!a||lockedAll(a)||ev.button!==0) return false;
+    ev.preventDefault();
+    var x0=ev.clientX,y0=ev.clientY;
+    function off(){
+      document.removeEventListener('mousemove',mv,true);
+      document.removeEventListener('mouseup',up,true);
+    }
+    function mv(e){
+      if(Math.abs(e.clientX-x0)<4&&Math.abs(e.clientY-y0)<4) return;
+      off();
+      if(selSet.indexOf(idx)<0) selectAnnot(layer,idx,true);
+      startMove(layer,s,idx,{altKey:true,clientX:x0,clientY:y0,
+        preventDefault:function(){}});
+    }
+    function up(){off();selectAnnot(layer,idx,true);}
+    document.addEventListener('mousemove',mv,true);
+    document.addEventListener('mouseup',up,true);
+    return true;
   }
   function startResize(layer,s,idx,ev0,corner){
     ev0.preventDefault();ev0.stopPropagation();
@@ -38077,8 +38268,8 @@
         :(Math.abs(a.x2-a.x1)<cx&&Math.abs(a.y2-a.y1)<cy);
       /* A click is still a click. Dragging sets the size; clicking asks
          for the usual size, which is quicker when the size does not
-         matter yet. A shape, line or arrow with no drag is still
-         discarded, because there is no sensible default size for those. */
+         matter yet. A line or arrow with no drag is still discarded,
+         because there is no sensible default length or way for one. */
       if(tiny&&a.k==='draw'){
         s.annots.splice(idx,1);      /* a stray click is not a drawing */
       } else if(tiny&&a.k==='table'){
@@ -38102,9 +38293,10 @@
         a.x=Math.min(p0.x,64);a.y=Math.min(p0.y,64);a.w=34;a.h=30;
       } else if(tiny&&a.k==='text'){
         delete a.w;delete a.h;          /* auto-size to its own words */
-      } else if(tiny&&square){
-        /* an icon has a usual size: a click drops one, square, a seventh
-           of the slide tall, centred where you clicked */
+      } else if(tiny&&a.k==='rect'){
+        /* a shape or an icon has a usual size, as in PowerPoint: a click
+           drops one, square, a seventh of the slide tall, centred where
+           you clicked */
         a.h=14;a.w=lr.width?a.h*lr.height/lr.width:a.h;
         a.x=Math.max(0,Math.min(100-a.w,p0.x-a.w/2));
         a.y=Math.max(0,Math.min(100-a.h,p0.y-a.h/2));
@@ -38116,6 +38308,14 @@
       if(keep&&!tiny) penSession.push(a);   /* kept for Join strokes */
       markDirty();
       if(!keep) setTool('select');
+      /* A shape put down from the Shapes shelf closes the shelf, as
+         PowerPoint's gallery shuts after a pick. Kept, the wish would
+         reopen it on every deselect and move the slide each time. */
+      var shG=rbnShelfFor||rbnShelfWant;
+      if(a.k==='rect'&&shG&&shG.classList.contains('rbn-shapes')){
+        if(rbnShelfFor===shG){rbnShelfDismiss();rbnShelfRefit();}
+        else rbnShelfWant=null;
+      }
       renderAnnots(layer,s);
       if(!keep&&(!tiny||boxed)){
         selectAnnot(layer,idx);
@@ -38124,16 +38324,13 @@
         if(a.k==='code'){
           codeEditOpen(layer,idx);
           toast(cbExe(a)
-            ?(cbLangName(a.lang)+' code that runs — Run is down its '
-              +'side, or Shift+Enter; the language is on the Code tab')
-            :(cbLangName(a.lang)+' code box — change the language '
-              +'and code colours on the Code tab'));
+            ?(cbLangName(a.lang)+' code box: Shift+Enter runs it')
+            :(cbLangName(a.lang)+' code box: language and colours are on the Code tab'));
         }
         /* ...and an HTML box opens its source */
         if(a.k==='html'){
           hbEditOpen(layer,idx);
-          toast('HTML box placed — type HTML, then press Esc to show the '
-            +'rendered HTML box');
+          toast('Type HTML, then press Esc to show it');
         }
         /* The tile says "From notebook", so the frame goes there. With a
            notebook open the picker opens at once; Escape or Cancel returns
@@ -38634,8 +38831,7 @@
       got='https://'+got;
     var h=mdHref(got);
     if(!h||h.charAt(0)==='#')
-      return {err:'That is not a link this can follow \u2014 http, https '
-        +'and mailto only'};
+      return {err:'Links must be http, https or mailto'};
     return {to:'url',href:h};
   }
   var LINK_LABEL='A link (https://\u2026 or mailto:\u2026), or a slide\u2019s '
@@ -38709,8 +38905,7 @@
     }
     askText({title:'Link these words',
       what:'\u201c'+words.slice(0,60)+(words.length>60?'\u2026':'')
-        +'\u201d \u2014 while you present, a click on them opens the page '
-        +'or goes to the slide.',
+        +'” opens the page or slide when clicked in the show.',
       label:LINK_LABEL,value:was,placeholder:'https://\u2026 or 7',
       note:'Empty removes the link',ok:'Link'},function(got){
       if(got===null){again();return;}
@@ -38748,8 +38943,7 @@
     var ids=selIdxs();
     if(ids.length===1){setObjLink(ids[0]);return true;}
     if(ids.length>1){
-      toast('Select one object to link \u2014 or highlight words in a '
-        +'text box');
+      toast('Select one object or some words to link');
       return true;
     }
     return false;
@@ -38805,12 +38999,10 @@
     var drafted=!was&&!!draft;
     askText({title:first.k==='chart'?'What this chart shows'
         :'What this picture shows',
-      what:'Somebody who cannot see it reads this instead of it.'
-        +(drafted?' Drafted from its own labels and caption: check it '
-          +'says what matters.':''),
+      what:'Read out to people who cannot see it.'
+        +(drafted?' Drafted from its labels: check it.':''),
       label:'Alt text',value:was||draft||'',multi:true,ok:'Set',
-      note:'Empty marks the picture decorative \u2014 a rule, a texture, '
-        +'a logo already named in the words. Ctrl+Enter to set.'},
+      note:'Leave empty to mark it decorative. Ctrl+Enter sets it.'},
     function(got){
     if(got===null) return;
     got=got.trim();
@@ -38929,8 +39121,7 @@
     if(n){
       menuHead(m,n===1?'this object':n+' objects');
       row('Duplicate','Ctrl+D',duplicateSel,
-        'An independent copy, just clear of this one — or Alt-drag '
-        +'on the page to place it as you go','copy');
+        'A separate copy beside this one (or Alt+drag)','copy');
       /* Offered only when something in the selection has a source to
          drop. On three text boxes it would be a second Duplicate with a
          longer name. Like the figure and caption rows below, it appears
@@ -38940,8 +39131,7 @@
         return hasContext((pres.slides[cur].annots||[])[i]);}))
         row('Duplicate without its source','Ctrl+Shift+D',function(){
           duplicateSel(1);},
-          'The same box, size, styling and crop — pointing at '
-          +'nothing, so you can aim it at a different figure','unlink');
+          'A copy that points at no figure','unlink');
       row('Cut','Ctrl+X',function(){
         cutSel();});
       row('Copy','Ctrl+C',function(){
@@ -38949,10 +39139,8 @@
         if(c) toast(c+' item'+(c===1?'':'s')+' copied');});
       /* the look on its own, as PowerPoint's Ctrl+Shift+C / V */
       row('Copy look','Ctrl+Shift+C',function(){
-        if(copyLook()) toast('Look copied \u2014 select what should wear '
-          +'it and press Ctrl+Shift+V');},
-        'Its typeface, size, colours, fill and line \u2014 not its words '
-        +'or its place','palette');
+        if(copyLook()) toast('Look copied. Select a target and press Ctrl+Shift+V');},
+        'Copy typeface, size, colours, fill and line','palette');
       if(lookBuf)
         row('Paste look','Ctrl+Shift+V',function(){
           var nl=pasteLook();
@@ -38985,7 +39173,7 @@
           var lj=stage.querySelector('.annot-layer');
           if(lj) selectAnnot(lj,at);
           toast('Joined '+drw.length+' drawings into one');},
-          'One drawing of all these strokes, to move and size as one','group');
+          'Join the strokes into one drawing','group');
       } else if(drw.length===1){
         var d1=(pres.slides[cur].annots||[])[drw[0]];
         if(d1&&Array.isArray(d1.more)&&d1.more.length){
@@ -39017,9 +39205,7 @@
         menuHead(m,'file size');
         row(smSel.length>1?'Make the pictures smaller':'Make the picture smaller',
           '',function(){picSmallAsk('sel');},
-          'Delete the cropped-away parts, fit the resolution to the size '
-          +'shown, store as WebP -- the saving is worked out and asked '
-          +'first','image');
+          'Drop cropped parts, fit resolution, store as WebP; shows the saving first','image');
       }
       /* Link. Any object can be linked, so no kind test is needed, but like
          Alt text it lives on the menu that knows what was clicked rather
@@ -39029,8 +39215,7 @@
         menuHead(m,'link');
         row(lk0&&lk0.link?'Change where this goes':'Make this a link',
           '',function(){setObjLink(selIdxs()[0]);},
-          'While presenting, a click opens a web page or jumps to '
-          +'another slide in this deck','link');
+          'In the show, a click opens a web page or slide','link');
         if(lk0&&lk0.link)
           row('Remove the link','',function(){
             delete lk0.link;markDirty();renderSlide();
@@ -39044,17 +39229,13 @@
           menuHead(m,'equation');
           row('Edit the equation','',function(){
             if(window.SemDeckEquation) window.SemDeckEquation(selIdxs()[0]);},
-            'Open it in the equation editor \u2014 the palette, the live '
-            +'preview, display or inline. Double-clicking the box does '
-            +'the same','maths');
+            'Open the equation editor (or double-click)','maths');
         }
         if(eq0&&refIsEq(eq0)){
           if(!isMaths(eq0)) menuHead(m,'equation');
           var eqOn=eqNumbered({s:pres.slides[cur],idx:[selIdxs()[0]]});
           row(eqOn?'Take the number off':'Number the equation','',eqNumberDo,
-            eqOn?'The equation has no number, and references have no name for '
-              +'the equation':'A number beside the equation that a '
-              +'cross-reference can refer to','numbers');
+            eqOn?'Remove the equation’s number':'Number it so a cross-reference can point to it','numbers');
         }
       }
       /* a Mermaid diagram's text, and a code box that holds one */
@@ -39063,22 +39244,19 @@
         if(isMmd(ma)){
           menuHead(m,'diagram');
           row('Edit the diagram','',function(){mmdEdit(mi);},
-            'Change the Mermaid text. A double-click on the diagram opens '
-            +'the same window','diagram');
+            'Edit the Mermaid text (or double-click)','diagram');
           row('Text as a code box','',function(){mmdToCode(mi);},
-            'Put the Mermaid text on the slide as a code box under the diagram',
+            'Show the Mermaid text as a code box below',
             'code');
         } else if(ma&&ma.k==='code'&&mmdLooks(ma.text)){
           menuHead(m,'diagram');
           row('Draw as a diagram','',function(){mmdFromCode(mi);},
-            'Draw this Mermaid text and put the diagram in place of the '
-            +'code box','diagram');
+            'Replace the code box with the drawn diagram','diagram');
         }
         if(ma&&ma.k==='code'&&!isLogbook()&&!isStarboard()){
           menuHead(m,'code');
           row('Walkthrough','',function(){cwPane(true);},
-            'Light the code a few lines at a time, a click of the show each, '
-            +'with words under the code','stagger');
+            'Highlight a few lines per click, with notes below','stagger');
         }
       })();
       if(altSel.length){
@@ -39087,8 +39265,7 @@
         row(one0&&one0.dec?'Alt text \u2014 marked decorative'
           :((one0&&one0.alt)?'Alt text \u2014 written':'Alt text'),
           '',function(){setAltText(altSel);},
-          'Describe what the picture shows, for someone who cannot see '
-          +'it. Leave it empty to mark it decorative',
+          'Describe the picture; leave empty if decorative',
           'caption');
       }
       /* A figure and its caption. Two objects selected, one a figure and
@@ -39107,9 +39284,7 @@
             if(tieCaption(figI,txI))
               toast('Tied \u2014 {fig} in the caption writes its '
                 +'number');},
-            'It moves with the figure and takes its width when the '
-            +'figure is resized. It is still an ordinary text box you '
-            +'can select and restyle on its own.','link');
+            'It moves and resizes with the figure','link');
         }
       } else if(capSel.length===1){
         var one=capAn[capSel[0]];
@@ -39118,8 +39293,7 @@
         if(one&&capTarget(one)&&!capHasOne(one)){
           menuHead(m,'figure');
           row('Add a caption','',function(){addCaption(capSel[0]);},
-            'A text box under it, at its width, already tied and '
-            +'already numbered — type the words','caption');
+            'A numbered caption box under it','caption');
         }
         if(one&&(one.cap||one.capOf)){
           menuHead(m,'figure');
@@ -39168,11 +39342,9 @@
               var at=textAddPage(pgI);
               renderSlide();renderFilm();
               if(at!=null) toast('Page '+(at+1)
-                +' \u2014 click through them like a flip book\u2019s '
-                +'figures');
+                +' added');
             },
-            'Another page of words in the same box. The box turns its '
-            +'pages on a click, the way a flip book turns its figures',
+            'Another page of text; a click turns the pages',
             'flipbook');
           /* ...and, once the box walks with a flip book, which figure this
              page belongs to. Two rows rather than a list of every figure:
@@ -39193,8 +39365,7 @@
                   toast('Page '+(pgAt+1)+' onwards goes with figure '
                     +(here+2));
                 },
-                'Everything from this page on belongs to the next '
-                +'figure, until another page says otherwise','flipbook');
+                'This page and later ones go with the next figure','flipbook');
               if(own!=null&&pgAt>0) row('Keep this page with the one '
                 +'before','',
                 function(){
@@ -39202,8 +39373,7 @@
                   renderSlide();renderFilm();
                   toast('Page '+(pgAt+1)+' follows the page before it');
                 },
-                'Stops this page starting a new figure — it goes back '
-                +'to whichever figure the page before it is on','undo');
+                'Join this page to the previous page’s figure','undo');
             }
           }
           if(np>1) row('Remove this page','',
@@ -39212,8 +39382,7 @@
               renderSlide();renderFilm();
               toast('Page removed');
             },
-            'Takes away the page you are on. Page one is the box '
-            +'itself and stays','trash');
+            'Remove this page (page one stays)','trash');
         }
       }
       /* Shows with which figure: the tie, offered from the thing being
@@ -39255,8 +39424,7 @@
               :('Show with a figure of '
                 +(annotLabel(bk)||'the flip book'));
             row(lab,'',function(){showFlipPane(true,bi);},
-              'Pick which figure this belongs to, and whether it shows '
-              +'with that figure only, from it onwards, or up to it',
+              'Pick its figure and when it shows',
               'flipbook');
           });
         }
@@ -39312,9 +39480,7 @@
               +(annotLabel(ca)||'the chart'));
           row(lab2,'',function(){
             window.SemDeckChart.tieDlg(ci,mine2,ev);},
-            'Pick which series this belongs to, and whether it arrives '
-            +'with that series and stays, shows only while it is the '
-            +'newest, or goes when it arrives','plots');
+            'Pick its series and when it shows','plots');
         });
       }
       /* Replacing one thing with another. Two objects selected is exactly
@@ -39359,8 +39525,7 @@
                 +String(annotLabel(gone)).slice(0,18)+'\u201d goes, '
                 +'\u201c'+String(annotLabel(comes)).slice(0,18)
                 +'\u201d arrives');
-            },'One click swaps them over \u2014 no stacking two things '
-              +'up and hoping','exit');
+            },'Swap them over on one click','exit');
           });
         }
       }
@@ -39381,13 +39546,11 @@
             if(typeof animPaneSync==='function') animPaneSync();
             toast(animOut(dA)!=null
               ?('\u201c'+String(annotLabel(dA)).slice(0,18)+'\u201d '
-                +'disappears on its own click \u2014 Animation \u2192 '
-                +'Disappear says when')
+                +'disappears on its own click')
               :('\u201c'+String(annotLabel(dA)).slice(0,18)+'\u201d '
                 +'stays on the slide'));
           },dGone?'Keep it on the slide to the end'
-            :'It goes away on a click of its own, after everything else '
-            +'on this slide so far','exit');
+            :'It leaves on its own click, after everything so far','exit');
         }
       }
       /* Pinned to which corner. Offered for one object at a time: an
@@ -39401,8 +39564,7 @@
           var nowAn=anA.anch||'';
           row('Not pinned','',
             function(){setAnchor(anI,'');},
-            'The default, and what every object in every deck did '
-            +'before this existed').classList.toggle('on',!nowAn);
+            'Not pinned to a corner or edge').classList.toggle('on',!nowAn);
           ['tl','tc','tr','cl','c','cr','bl','bc','br']
             .forEach(function(k){
               if(k==='tl') return;   /* same as no anchor */
@@ -39424,9 +39586,7 @@
           menuHead(m,'table');
           row('Columns','',function(){
             window.SemDeckTable.pane(true);},
-            'What each column holds \u2014 numbers or text \u2014 and so '
-            +'how it lines up, its decimals, its units, its footer and '
-            +'its colours','table');
+            'Column type, alignment, decimals, units, footer and colours','table');
         }
         if(ca.k==='chart'){
           menuHead(m,'chart');
@@ -39439,13 +39599,11 @@
             +chartKindName(ca).toLowerCase()+'.','plots');
           row('Edit data','',function(){
             window.SemDeckChart.dataDlg(ci[0]);},
-            'The numbers behind this chart, one row per category. '
-            +'Editing them unlinks the chart from its table.','pen');
+            'The chart’s numbers. Editing them unlinks it from its table.','pen');
           /* everything else a chart can be asked */
           row('Chart options','',function(){
             window.SemDeckChart.pane(true);},
-            'Stacking, log and second axes, data labels, axis titles, '
-            +'trend lines, and each series\u2019 colour, name and axis',
+            'Axes, labels, trend lines and series colours',
             'plots');
           /* asked of what is drawn, so the row says what it does for a
              chart that has no legend by itself */
@@ -39478,16 +39636,13 @@
                   :('Axes first, then '+ns+' series \u2014 '
                     +(ns+1)+' clicks'));
               },
-              'The axes and gridlines arrive first, then one series per '
-              +'click. The scale is fixed from the start, so nothing '
-              +'moves as the lines come in.','stagger');
+              'Axes first, then one series per click','stagger');
           })();
           /* re-reads the numbers from the table, as the chart pane's
              button does */
           if(ca.ref) row('Refresh from its table','',function(){
               window.SemDeckChart.refreshNow(ca);},
-            'Re-read the numbers from the table this chart is linked to; '
-            +'position, type and colours stay yours.','link');
+            'Re-read the linked table; position, type and colours stay','link');
         } else if(window.SemDeckChart.dataOf(ca)){
           menuHead(m,'chart');
           row('Turn into a chart','',function(){
@@ -39497,11 +39652,8 @@
             var na=window.SemDeckChart.place(data,{
               x:Math.min(64,(ca.x||10)+6),y:Math.min(60,(ca.y||10)+6),
               ref:ca.k==='cell'?ca.ref:null});
-            if(na) toast('Chart added beside the table \u2014 '
-              +'right-click it to change its type');},
-            'A bar chart of these numbers: first row names the '
-            +'series, first column is the category. Born linked, so '
-            +'updating figures re-reads the table.','plots');
+            if(na) toast('Chart added. Right-click it to change its type');},
+            'A linked bar chart: first row is series, first column categories','plots');
         }
       })();
       /* Components. The rows differ by what you are pointing at: a
@@ -39519,8 +39671,7 @@
         row('Add a clone','',function(){cmpCloneNow();},
           'Another one, where the last one went','plus');
         row('Clone options\u2026','',function(){cmpAddMenu(null);},
-          'What the clones share, and where the clone goes: beside it, '
-          +'on every slide, or on every slide after this one','menu');
+          'What clones share and where they go','menu');
         row((cDef&&cDef.name)?('Push this look to \u201c'
           +cDef.name+'\u201d'):'Push this look to its clones','',
           function(){
@@ -39530,26 +39681,22 @@
           cN<2?'There are no other clones yet'
           :((cN===2?'The other clone takes'
             :('The other '+(cN-1)+' clones take'))
-          +' this look and arrangement now. Their own words and '
-          +'figures stay.'));
+          +' this look and layout; their words and figures stay.'));
         /* Where else is this? The section can push a look to every other
            instance and cut this one loose from them, so it also shows
            that they exist and how many. */
         row('Its clones',String(cN),
           function(){cmpInstMenu(cInst.cmp);},
-          'Every place in the deck it has been put, as a list. Pick '
-          +'one to go to that slide with that clone selected','locate');
+          'List every clone; pick one to go to it','locate');
         /* the same word as the ribbon's */
         row('Unlink','',function(){cmpUnlinkSel();},
-          'Makes this clone an ordinary object again, as it looks now, '
-          +'and removes its links. The other clones stay clones','unlink');
+          'Make this an ordinary object; other clones stay','unlink');
       } else if(cSel.length){
         row('Add a clone of '
           +(cSel.length===1?'this object'
             :('these '+cSel.length+' objects')),'',
           function(){cmpCloneNow();},
-          'Changing one changes them all. What they share switches on and '
-          +'off on the Object tab','group');
+          'Change one and they all change','group');
       }
       /* different objects, linked or not, and the links' own rows: the
          graph, the lines, Unlink */
@@ -39562,18 +39709,15 @@
           'Choose what to match and which object to match to','link');
       if(lOn||cInst)
         row('Link graph','',function(){lnkGraphOpen(null);},
-          'Every object linked to this object, and the objects linked to '
-          +'those','tree');
+          'Everything linked to this object, directly or not','tree');
       if(lnkAnyInDeck())
         row(lnkLinesOn?'Hide link lines':'Show link lines','',
           function(){lnkLinesSet(!lnkLinesOn);},
-          'An arrow for each link on this slide, in its type\u2019s colour, '
-          +'from the matched object','route');
+          'An arrow for each link on this slide','route');
       if(lnkAnyInDeck())
         row(lnkAllOn?'Hide all links':'Show all links','',
           function(){lnkAllSet(!lnkAllOn);},
-          'An arrow for every link on this slide, whatever is selected. '
-          +'View \u2192 Link lines shows only the types you choose','route');
+          'Arrows for every link on this slide','route');
       if(lOn&&!cInst)
         row('Unlink','',function(){cmpUnlinkSel();},
           'Remove every link this object has; it keeps its current look',
@@ -39586,11 +39730,8 @@
           menuHead(m,'autofit');
           var fNow=(!fa.fh||fa.fit==='grow')?'g':(fa.fit==='shrink'?'s':'x');
           [['g','Grow the box','The box grows with its words'],
-           ['s','Shrink the words','The box keeps its height and the '
-             +'words shrink to fit it. The size you chose is kept, and it '
-             +'never shrinks past readable'],
-           ['x','Fixed box','The box keeps its height; words that do not '
-             +'fit run over it, marked while you edit']]
+           ['s','Shrink the words','The box keeps its height; words shrink, never past readable'],
+           ['x','Fixed box','The box keeps its height; extra words overflow']]
             .forEach(function(p){
               row(p[1],'',function(){paraApply('f:'+p[0]);},p[2])
                 .classList.toggle('on',fNow===p[0]);
@@ -39609,8 +39750,7 @@
               +' match this','',function(){
               if(typeof window.SemDeckApplyDlg==='function')
                 window.SemDeckApplyDlg();
-            },'Choose every slide, one section, or any individual slides. '
-              +'Cancelling changes nothing and does not alter the default',
+            },'Pick all slides, a section or some slides',
               'inherit');
             row('Save as a named variation','',function(){
               var base=fa.style,p=styleDef(base);
@@ -39629,8 +39769,7 @@
               markDirty();refresh();
               toast('Saved “'+nm+'” as a variation of '+p.label);
               });
-            },'Keep this as a reusable named look. It follows the current '
-              +'type for every property you did not change','plus');
+            },'Save as a named look based on the current style','plus');
           }
         }
       }
@@ -39638,14 +39777,12 @@
         var pvA=(pres.slides[cur].annots||[])[selIdxs()[0]];
         if(pvA&&pvA.k==='cell'&&pvA.ref){
           row('Where this came from','',showProvPane,
-            'The notebook and cell that made it, every cell in its '
-            +'lineage, and whether the notebook has moved on since',
+            'Its notebook, cell, lineage and whether it is up to date',
             'tree');
         }
       }
       row('History of this object','',showObjHist,
-        'Every state it has been through that the undo stack still '
-        +'remembers, and a button to put any of them back','history');
+        'Its past states, with a button to restore each','history');
       /* Match objects. Same three verbs as matchMenuAt, armed directly:
          armMatch validates the selection itself and says what it
          needs. */
@@ -39653,17 +39790,14 @@
       menuHead(m,'match');
       row('Next object takes this look','',
         function(){armMatch('to');},
-        'The next object you click takes this object\u2019s look, '
-        +'on this slide or another','swap');
+        'Next object you click takes this look','swap');
       row('This takes the next object\u2019s look','',
         function(){armMatch('from');},
-        'This object takes the look of the next object you click, '
-        +'on this slide or another','swap');
+        'Take the look of the next object you click','swap');
       if(n>=2)
         row('Arrange these like a group you click','',
           function(){armMatch('layout');},
-          'Then click a group whose arrangement these should copy. Only '
-          +'the positions and the spacing are copied, not the look','group');
+          'Then click a group to copy its positions and spacing','group');
       /* The Apply dialog, for everything that is not text. It handles
          shapes, frames, arrows and tables, but its only entry was the Text
          Styles menu. Text keeps that entry; this one appears for the
@@ -39675,8 +39809,7 @@
             +' match this','',function(){
             if(typeof window.SemDeckApplyDlg==='function')
               window.SemDeckApplyDlg();},
-            'Choose what is matched and which slides it is matched '
-            +'on','inherit');
+            'Choose what and which slides','inherit');
       }
       /* Select by what things are. Inline rather than behind a submenu,
          because each row shows how many it will take. */
@@ -39696,11 +39829,9 @@
       menuHead(m,'lock');
       [['','Not locked',null,null],
        ['pos','Lock position',
-        'Pinned where it is — still yours to select, resize and '
-        +'restyle','pin'],
+        'Fixed in place; can still be selected and styled','pin'],
        ['all','Lock fully',
-        'No clicking or dragging on the canvas. Unlock it from the '
-        +'Layers pane, or Alt+drag a selection box over it','lock']]
+        'Cannot be clicked. Unlock from Layers, or Alt+drag to select it','lock']]
         .forEach(function(o){
           var b=row(o[1],'',function(){setLockSel(o[0]);},o[2],o[3]);
           if(lmNow===o[0]) b.classList.add('on');
@@ -39730,16 +39861,14 @@
       menuHead(m,'who sees it');
       var pb=row(allPriv?'\u2713 Only me':'Only me','',function(){
         setPrivSel(!allPriv);},
-        'Show this only on your screen and in presenter view \u2014 never '
-        +'to the audience, or in a PDF or .pptx','eye');
+        'Only on your screen and presenter view; never in the show, a PDF or .pptx','eye');
       if(allPriv) pb.classList.add('on');
       /* and what a handout shows of it */
       var hhs=hohSel().map(hohOf),hh1=hhs.length&&hhs.every(function(k){
         return k&&k===hhs[0];})?hhs[0]:'';
       var hb=row(hh1?'\u2713 In handouts: '+hohSay(hh1):'Hide in handouts','',
         function(){hohOpen($('#pr-hoh'),ev);},
-        'An empty box, left out, or words as blanks to write on: in handouts '
-        +'only','blanks');
+        'In handouts: an empty box, left out, or blanks','blanks');
       if(hh1) hb.classList.add('on');
     }
     /* the slide's sequence: always offered, because reading order is a
@@ -39747,17 +39876,14 @@
     menuHead(m,'slide');
     row('Order on this slide','',function(){
       if(window.SemDeckReadingOrder) window.SemDeckReadingOrder();},
-      'The order things are numbered and revealed in. Quick animate '
-      +'sets it by clicking; here you nudge one step','stagger');
+      'The order things are numbered and revealed in','stagger');
     row((function(){
       var mm=(typeof mastOf==='function')
         &&mastOf(pres.slides[cur]);
       return 'Master: '+((mm&&mm.name)||'none');
     })(),'',function(){
       if(window.SemDeckMasters) window.SemDeckMasters();},
-      'A look this slide inherits live \u2014 a background and the '
-      +'objects drawn behind it (a logo, a footer band). Set it here for '
-      +'one slide, a section or the deck.',
+      'Background and objects behind this slide, for one slide, a section or all slides',
       'inherit');
     if(mgCan()) mgMenuRow(function(label,fn,title,icon){
       row(label,'',fn,title,icon);},cur);
@@ -39767,9 +39893,7 @@
       window.SemDeckChart.insert(ev,
         {x:Math.max(2,Math.min(64,(at.x||40)-16)),
          y:Math.max(2,Math.min(58,(at.y||35)-17))});},
-      'Pick a type: sample numbers to replace \u2014 or select a '
-      +'placed table and \u201cTurn into a chart\u201d. Exports to '
-      +'a .pptx as an editable chart.','plots');
+      'Pick a type and replace the sample numbers','plots');
     var cgm=customGuides();
     /* with nothing selected the links section above never ran, and that
        is when you ask to see them all */
@@ -39777,30 +39901,24 @@
       menuHead(m,'links');
       row(lnkAllOn?'Hide all links':'Show all links','',
         function(){lnkAllSet(!lnkAllOn);},
-        'An arrow for every link on this slide. View → Link lines '
-        +'shows only the types you choose','route');
+        'Arrows for every link on this slide','route');
     }
     menuHead(m,'guides');
     row('Draw a guide box','B',armGuideBox,
-        'An editing aid to lay out inside \u2014 drag its edges to '
-        +'resize and its grip to move it. It snaps, and it is never '
-        +'printed, exported or shown while presenting','frame');
+        'A layout box that snaps; never printed or shown','frame');
     /* A guide line where you clicked. Dragging one off a ruler is still
        the quick way, but the rulers exist only while Rulers is on. */
     row('Vertical guide here','',function(){addGuideLine('x',at.x);},
-        'A vertical guide line where you right-clicked \u2014 no rulers '
-        +'needed','vline');
+        'A vertical guide line here','vline');
     row('Horizontal guide here','',function(){addGuideLine('y',at.y);},
-        'A horizontal guide line where you right-clicked \u2014 no '
-        +'rulers needed','hline');
+        'A horizontal guide line here','hline');
     /* Shown or hidden, which is not drawn or deleted. Offered only once
        there is something to hide. */
     if(cgm.b.length||cgm.x.length||cgm.y.length){
       var gShown=guidesShown();
       var gvb=row(gShown?'\u2713 Show your guides':'Show your guides','H',
         function(){showCustomGuides(!gShown);},
-        'Hidden, they neither draw nor snap. They stay in the deck, so '
-        +'this gets them out of the way \u2014 it is not a delete',
+        'Hidden guides do not snap; they are not deleted',
         'guides');
       if(gShown) gvb.classList.add('on');
       /* Locked is the other half: shown and snapping, but out of reach of
@@ -39809,15 +39927,13 @@
       var gLocked=guidesLocked();
       var glb=row(gLocked?'\u2713 Lock your guides':'Lock your guides','L',
         toggleGuideLock,
-        'They stay drawn and keep snapping, but a press goes straight '
-        +'through to the page \u2014 a guide cannot be dragged by accident',
+        'Guides still snap but cannot be dragged',
         gLocked?'lock':'unlock');
       if(gLocked) glb.classList.add('on');
     }
     if(typeof gbPickedHere==='function'&&gbPickedHere()>=0)
       row('Delete this guide box','Del',gbDeletePicked,
-        'A guide box is an area to lay things out inside; it is never in '
-        +'the show','exit');
+        'Remove this guide box','exit');
     if(cgm.b.length)
       row('Clear the '+cgm.b.length+' guide box'
         +(cgm.b.length===1?'':'es'),'',function(){clearGuides(true);});
@@ -39871,18 +39987,16 @@
         pz.disabled=true;pz.title='Nothing copied yet';
       } else {
         row('Paste','Ctrl+V',function(){pasteBuf('auto');},
-          'Nudged clear of the original on this slide; in the same place '
-          +'on any other. Links are not pasted');
+          'Beside the original here, same place on other slides; without links');
         /* greyed, not removed, so the row stays where you expect it */
         var pl=row('Paste with links','',
           function(){pasteBuf('auto',null,true);},
-          'The copy stays linked to the objects the original is linked to',
+          'Keeps the original’s links',
           'link');
         if(!clipLinked()){
           pl.disabled=true;pl.title='What you copied has no links';}
         row('Paste in place','Ctrl+Shift+V',function(){pasteBuf('place');},
-          'Exactly where it was copied from — the way you put one '
-          +'caption in the identical spot on twenty slides');
+          'In the exact place it was copied from');
         row('Paste here','Ctrl+Alt+V',function(){pasteBuf('here',at);},
           'Centred on the point you right-clicked');
       }
@@ -39893,18 +40007,16 @@
        comments. A text box is placed where you right-clicked, ready to
        type in; the rest are the ribbon's own buttons. */
     function addRows(){
-      menuHead(m,'add to this slide');
+      menuHead(m,'add to this '+(isStarboard()?'board':'slide'));
       [['body','Body'],['h1','Heading 1'],['h2','Heading 2'],
        ['h3','Heading 3']].forEach(function(p){
         row(p[1],'',function(){cmAddText(p[0],at);},
           'A '+p[1]+' box here, ready to type in','text');
       });
       row('Image','',function(){var b=$('#et-image'); if(b) b.click();},
-        'A picture from this computer. You can also paste one straight '
-        +'from the clipboard','image');
+        'A picture from this computer (or paste one)','image');
       row('Flip book','',function(){setTool('flip');},
-        'Then drag on the slide: one box holding many figures, with '
-        +'arrows to step through them','flipbook');
+        'Drag a box that steps through several figures','flipbook');
       menuHead(m,'shapes and lines');
       row('Shapes','',function(){cmGallery('shape',ev);},
         'Pick a shape, then drag on the slide','shapes');
@@ -39947,15 +40059,22 @@
      is for getting somewhere: the objects the right-click menu does not
      offer, this slide's design, the panes and view switches, and the show.
      Every row presses the ribbon's own button, so each does exactly what
-     that button does. It looks and is placed like the right-click menu,
+     that button does, and a button this kind of file has put away has no
+     row (kindDoor). It looks and is placed like the right-click menu,
      and takes that menu's place. */
   function openQuickMenu(layer,s,ev){
     var old=$('#canvas-menu'); if(old) old.remove();
     var m=document.createElement('div');
     m.className='sh-menu canvas-menu quick-menu';m.id='canvas-menu';
     var at=pctPoint(layer,ev);
-    function door(id){return function(){var b=$(id); if(b) b.click();};}
+    /* where the rows go: the menu, then the fold behind More */
+    var box=m;
+    function door(id){
+      var d=kindDoor(id);
+      return d?function(){d.click();}:null;
+    }
     function row(label,keys,fn,title,icon){
+      if(!fn) return null;
       var b=document.createElement('button');
       b.className='dbtn vw-opt';b.type='button';
       if(icon) b.innerHTML=bic(icon)+' ';
@@ -39965,26 +40084,40 @@
       if(title) b.title=title;
       b.addEventListener('click',function(e){
         e.stopPropagation();m.remove();fn();});
-      m.appendChild(b);
+      box.appendChild(b);
       return b;
     }
+    /* A double-click is for putting things on the page: a text box, a
+       picture and what was copied lead, and the rest folds behind More */
     menuHead(m,'insert');
+    row('Text box','',function(){cmAddText('body',at);},
+      'A box here, ready to type in','text');
+    row('Image','',door('#et-image'),'A picture from this computer','image');
+    /* what was copied, centred where the double-click was */
+    var pz=row('Paste','Ctrl+V',function(){
+      if(cellClip){
+        if(!pasteCellClip(cellClip,'here',at)) cellNotHere(cellClip,false);}
+      else if(clipBuf.length) pasteBuf('here',at);
+      else clipBtn('paste');},
+      'What you copied, here','paste');
+    if(!cellClip&&!clipBuf.length&&!lastTextCopy){
+      pz.disabled=true;pz.title='Nothing copied yet';}
     row('Chart','',function(){
       if(window.SemDeckChart) window.SemDeckChart.insert(ev,
         {x:Math.max(2,Math.min(64,(at.x||40)-16)),
          y:Math.max(2,Math.min(58,(at.y||35)-17))});},
       'Pick a type of chart: sample numbers to replace, here','plots');
     row('Table','',door('#et-table'),'Then drag on the slide','table');
-    row('Text box','',function(){cmAddText('body',at);},
-      'A box here, ready to type in','text');
     row('Equation','',door('#dc-maths'),'A LaTeX equation','maths');
     row('Runnable code','',door('#et-runcode'),
       'Python, JavaScript or R that runs on the slide','code');
     row('Web page','',door('#et-web'),'A live web page on the slide','link');
     row('Video / audio','',door('#et-media'),'A clip from this computer',
       'film');
-    row('Image','',door('#et-image'),'A picture from this computer','image');
-    menuHead(m,'this slide');
+    var more=document.createElement('div');
+    more.className='cm-more';more.hidden=true;
+    box=more;
+    menuHead(box,'this slide');
     row('New slide','',door('#hm-newslide'),'A new slide after this one',
       'plus');
     row('Duplicate slide','',door('#hm-dupslide-copy'),
@@ -39995,10 +40128,11 @@
       'Tidier arrangements of what is here','grid');
     row('Slide master','',door('#dsg-masters'),
       'A background and furniture shared by many slides','inherit');
-    row('Order on this slide','',function(){
+    /* (the order things are revealed in is a presentation's) */
+    row('Order on this slide','',presKind(pres)?null:function(){
       if(window.SemDeckReadingOrder) window.SemDeckReadingOrder();},
       'The order things are numbered and revealed in','stagger');
-    menuHead(m,'show');
+    menuHead(box,'show');
     row('Layers','',door('#hm-layers'),'Every object on this slide',
       'objects');
     row('Speaker notes','',door('#hm-notes'),'Speaker notes and timing','doc');
@@ -40010,9 +40144,8 @@
     row('Guides','H',door('#vw-guides'),'The guides you placed','guides');
     row('Rulers','R',door('#vw-rulers'),'Rulers along the edges','rulers');
     row('Slide sorter','',door('#vw-sorter'),'Every slide at once','sorter');
-    menuHead(m,'go');
-    row('Present from here','',function(){
-      var b=$('#dc-play'); if(b) b.click();},
+    menuHead(box,'go');
+    row('Present from here','',door('#dc-play'),
       'Start the show on this slide','present');
     row('Find','Ctrl+F',function(){
       if(window.SemDeckFind) window.SemDeckFind();},
@@ -40020,6 +40153,12 @@
     row('Search commands','Alt+Q',function(){
       var q=$('#rbn-search-in'); if(q){q.focus();q.select();}},
       'Type what you want to do','find');
+    /* a heading with no row left under it goes with them */
+    $$('.hd-lab',m).forEach(function(h){
+      var nx=h.nextElementSibling;
+      if(!nx||nx.classList.contains('hd-lab')) h.parentNode.removeChild(h);
+    });
+    cmMoreRow(m,more,'this slide, the panes and views, and the show');
     floatAt(m,ev);
   }
   /* a text box of one type, placed at the right-click, auto-sized and with
@@ -40092,14 +40231,14 @@
     'linked note':1,
     'this slide':1,'this section':1,'animation':1,
     /* the bare page's two, which only it has */
-    'add to this slide':1,'shapes and lines':1,
+    'add to this slide':1,'add to this board':1,'shapes and lines':1,
     /* Join and Split are the drawing's only menu verbs */
     'drawing':1};
   function cmFold(m,keep){
     m.setAttribute('role','menu');
     $$('button',m).forEach(function(b){
       b.setAttribute('role','menuitem');});
-    if(m.querySelectorAll('button').length<=12) return;
+    if(m.querySelectorAll('button').length<=12){cmFill(m);return;}
     var more=document.createElement('div');
     more.className='cm-more';more.hidden=true;
     var folding=false,kids=[].slice.call(m.children);
@@ -40117,6 +40256,41 @@
       }
       if(folding) more.appendChild(k);
     });
+    cmMoreRow(m,more,
+      'pinning, clones, matching, who sees it, order, master, chart, guides');
+    cmFill(m);
+  }
+  /* Every row of a section fills the menu's width. The three columns are
+     six, two to a row's cell, so a section's last row of one takes the
+     whole width and a last row of two shares it. Run before the menu is
+     on the page, so it goes by the rows' classes: a heading, More and its
+     fold are whole rows and end a section. */
+  function cmFill(g){
+    var run=[];
+    function end(){
+      var r=run.length%3;
+      run.forEach(function(k){k.style.gridColumn='span 2';});
+      if(r===1) run[run.length-1].style.gridColumn='span 6';
+      if(r===2) run.slice(-2).forEach(function(k){
+        k.style.gridColumn='span 3';});
+      run=[];
+    }
+    g.style.gridTemplateColumns='repeat(6,minmax(0,1fr))';
+    [].slice.call(g.children).forEach(function(k){
+      if(k.hidden||k.style.display==='none') return;
+      var cl=k.classList;
+      if(cl.contains('hd-lab')||cl.contains('cm-moret')
+         ||cl.contains('cm-more')||/-1/.test(k.style.gridColumn)){
+        end();
+        if(cl.contains('cm-more')) cmFill(k);
+        return;
+      }
+      run.push(k);
+    });
+    end();
+  }
+  /* the More row and the fold it opens, at the foot of a menu */
+  function cmMoreRow(m,more,what){
     var n=more.querySelectorAll('button').length;
     if(!n) return;
     var t2=document.createElement('button');
@@ -40124,8 +40298,7 @@
     t2.setAttribute('aria-expanded','false');
     t2.setAttribute('role','menuitem');
     t2.innerHTML=(bic('menu')||'')+' More \u25be';
-    t2.title=n+' more: pinning, clones, matching, who sees it, order on '
-      +'this slide, master, chart and guides';
+    t2.title=n+' more: '+what;
     t2.addEventListener('click',function(e){
       e.stopPropagation();
       more.hidden=!more.hidden;
@@ -40369,7 +40542,8 @@
         if(item){
           var raw=item.getAttribute('data-idx');
           var idx=(raw==='t'||raw==='s')?raw:+raw;
-          /* Shift or Ctrl/Cmd adds and removes; it never starts a drag. */
+          /* Shift or Ctrl/Cmd adds and removes; Shift never starts a drag,
+             and Ctrl only the drag that copies (ctrlDragArm). */
           if((ev.shiftKey||ev.ctrlKey||ev.metaKey)&&typeof idx==='number'){
             /* Shift+click on a cell of the table that is already the
                selection stretches its cell pick (the cell's own click does
@@ -40379,6 +40553,7 @@
                &&t.closest&&t.closest('.an-table [data-r]')){
               ev.preventDefault();return;
             }
+            if(!ev.shiftKey&&ctrlDragArm(layer,s,idx,ev)) return;
             selectAnnot(layer,idx,true);return;
           }
           /* a second, separate click on what is already selected (and only
@@ -40529,7 +40704,7 @@
       cropModeOff();                     /* the frame takes the trim */
       if(l&&pres.slides[cur]) renderAnnots(l,pres.slides[cur]);
     }
-    var hint=$('#et-hint');
+    var hint=$('#et-hint'),hintWas=hint?hint.textContent:'';
     var pw='the slide';
     if(hint) hint.textContent=
       t==='text'?('Drag on '+pw+' to draw a'
@@ -40548,14 +40723,11 @@
         if(pendingShape==='rect') nm='rectangle';
         return 'Drag on '+pw+' to draw '+(/^[aeiou]/.test(nm)?'an ':'a ')+nm;
       })()
-      :t==='draw'?'Hold the mouse down and draw on '+pw+' freehand; it '
-        +'stays on for the next stroke until Esc'
+      :t==='draw'?'Draw freehand on '+pw+' until Esc'
       :t==='line'?'Drag on '+pw+' to draw a line. Hold Ctrl for steps of '
         +'45\u00b0'
-      :t==='cell'?'Drag on '+pw+' to draw a box for a figure (or click for '
-        +'the usual size), then click the figure in your notebook'
-      :t==='flip'?('Drag on '+pw+' to draw a flip book, then add the '
-        +'figures you want to step through')
+      :t==='cell'?'Drag on '+pw+' to draw a figure box, then click a notebook figure'
+      :t==='flip'?('Drag on '+pw+' to draw a flip book')
       :t==='code'?'Click on '+pw+' where the code box goes, or drag to '
         +'set its width'
       :t==='runcode'?'Click on '+pw+' where the code goes, or drag to '
@@ -40563,21 +40735,26 @@
       :t==='html'?'Click on '+pw+' where the HTML box goes, or drag to '
         +'set its size'
       :t==='table'?'Drag on '+pw+' to draw a table (or click for a 3\u00d73). '
-        +'Double-click a cell to type; Tab moves along, Enter goes down'
-      :t==='guide'?'Drag on '+pw+' to draw a guide box \u2014 an editing '
-        +'aid to lay out inside. It snaps, and it is never printed, '
-        +'exported or shown while presenting'
+        +'Double-click a cell to type'
+      :t==='guide'?'Drag on '+pw+' to draw a guide box; it is never printed or shown'
       /* Nothing in the resting state. A hint earns its place by describing
          a mode you have just entered and cannot see; describing the
          default state would be a caption on the obvious. */
       :'';
+    /* the row the hint is in is fitted with it, not a frame after it:
+       for that frame a hint with no room would push Save and Present
+       out of the window (a mode switch fits once, at its end) */
+    if(hint&&hint.textContent!==hintWas&&!modeSwitching&&!deckEl.hidden
+       &&typeof fitTabStrip==='function') fitTabStrip();
     /* The drawing group: the mode's name over a short hint, and Cancel
        under them, in a group that exists only while a tool is armed. The
        long hint above is the first thing the fit ladder drops; this one is
        two lines the group can afford. */
     var stc=$('#et-status');
     if(stc){
-      stc.hidden=(t==='select');
+      /* Freehand's pen controls say what is on; the words would repeat
+         the pressed Draw button */
+      stc.hidden=(t==='select'||t==='draw');
       var word={text:'Text box',arrow:'Arrow',rect:'Shape',line:'Line',
         cell:'From notebook',flip:'Flip book',table:'Table',code:'Code box',
         runcode:'Runnable code',
@@ -40763,7 +40940,7 @@
       .filter(function(a){return a&&a.k==='draw';});
     if(list.length<2) return -1;
     if(list.some(function(a){return +a.rot;})){
-      toast('A turned drawing cannot be joined — turn it back first');
+      toast('Turn the drawing back to 0° to join it');
       return -1;
     }
     var before=s.annots.slice(),ends=tiedEnds(s);
@@ -40920,7 +41097,7 @@
     if(!needed||!pageOf().poster){go();return;}
     askYes({title:verb+' '+what+'?',
       what:'This removes the whole poster in one action.',
-      note:'Undo brings it back.',ok:verb,cancel:'Keep it',danger:true},
+      note:'Undo brings it back.',ok:verb,cancel:'Keep poster',danger:true},
       function(y){if(y===true) go();});
   }
   function posterSelWipes(s,idxs){
@@ -41038,7 +41215,7 @@
     tieCaption(i,ci);
     var l2=stage.querySelector('.annot-layer');
     if(l2){selectAnnot(l2,ci);focusText(l2,ci);}
-    toast('Caption added — it follows the figure and numbers itself');
+    toast('Caption added');
     return 1;
   }
   function groupSel(){
@@ -41343,8 +41520,7 @@
     if(highlightSelection(c==='none'?'':c)||highlightBox(c==='none'?'':c)){
       if(c!=='none') pushRecentColor(c);
       if(typeof showFmt==='function') showFmt();
-    } else toast('Highlight the words first \u2014 double-click into the box '
-      +'and select them');
+    } else toast('Highlight some words first');
   }
   /* The next code box's colours. Code > Style > Background and Border
      open this menu with no code box selected (cpCodeDoor), and what is
@@ -41862,8 +42038,7 @@
     if(!rec.length) return;
     var lab=document.createElement('span');
     lab.className='fmt-lab';lab.textContent='Recently used';
-    lab.title='The colours you last used, anywhere in this deck \u2014 '
-      +'the same ones the row on the ribbon shows.';
+    lab.title='Colours last used in this deck';
     box.appendChild(lab);
     rec.forEach(function(str){
       var b=document.createElement('button');
@@ -42089,8 +42264,28 @@
     else a.size=sizeClamp(ptSize(ptStep(
       sizePt(a.size||(a.k==='table'?2.2:2.6)),dir)));
   }
-  onFmt('#fmt-smaller',function(a){fmtStepSize(a,-1);});
-  onFmt('#fmt-bigger',function(a){fmtStepSize(a,1);});
+  /* With words highlighted in the box being typed in, A- and A+ (and
+     Ctrl+Shift+< / >) size those words, as the mini bar's do; otherwise
+     the box. The press keeps the caret in the words. */
+  [['#fmt-smaller',-1],['#fmt-bigger',1]].forEach(function(p){
+    var b=$(p[0]); if(!b) return;
+    b.addEventListener('mousedown',function(e){
+      if(activeTextEditable()) e.preventDefault();});
+    b.addEventListener('click',function(){
+      if(wordsHeld()){
+        var now=selRunPt();
+        if(now>0&&sizeSelection(ptStep(now,p[1]))){
+          if(typeof showFmt==='function') showFmt();
+          return;
+        }
+      }
+      var go=function(){fmtApply(function(a){fmtStepSize(a,p[1]);});};
+      /* a logbook's caret stays where it was over the redraw (57h) */
+      if(typeof isLogbook==='function'&&isLogbook()
+         &&typeof lbKeeping==='function') lbKeeping(go);
+      else go();
+    });
+  });
   /* ---- Line style, weight, arrow ends and route ----
      These four show the option instead of naming it. Each row draws the
      real thing (the same dash array the renderer uses, the same head path,
@@ -42295,6 +42490,9 @@
   function menuHead(menu,text){
     var h=document.createElement('div');
     h.className='hd-lab';h.textContent=text;menu.appendChild(h);
+    /* a heading that is a file's name, in quotes, keeps the name as typed
+       (headings are otherwise given a capital first letter) */
+    if(/^“/.test(text)) h.classList.add('fdp-mh');
     return h;
   }
   function menuRow(menu,cls){
@@ -42445,8 +42643,7 @@
     lineBendFor=lineBendFor===a?null:a;
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,i);}
-    if(lineBendFor) toast('Drag a point to bend the line. Alt+click a '
-      +'point to take it out');
+    if(lineBendFor) toast('Drag a point to bend the line; Alt+click removes it');
   }
   function lineDoorIc(id,key,node){
     var b=$(id),ic=b&&b.querySelector('.ln-ic');
@@ -42927,8 +43124,7 @@
     var pos=fxRange(block,{id:'fmt-grad-pos',label:'Position',stack:true,
       aria:'Gradient stop position',min:0,max:100,step:1,unit:'%',
       words:'percent',
-      tip:'Where the selected stop sits: 0% is the start of the gradient, '
-        +'100% the end',
+      tip:'Stop position: 0% start, 100% end',
       get:function(){var a=gradPrimary();
         return a?Math.round(clamp01(gradStops(a.grad)[gradSelIdx(a)].o)*100):0;},
       put:function(v,commit){
@@ -43068,8 +43264,7 @@
           if(a.arc){delete a.arc;straightened=true;}
         } else {delete a.ncol;delete a.cgap;}
       });
-      if(straightened) toast('Columns and a curve cannot both be on — the '
-        +'curve is off now',4000);
+      if(straightened) toast('Curve turned off: a box cannot have both columns and a curve',4000);
       return;
     }
     if(v.indexOf('g:')===0){
@@ -43091,8 +43286,7 @@
       if(a.ncol>1){delete a.ncol;delete a.cgap;unColumned=true;}
       a.arc=n;
     });
-    if(unColumned) toast('A curve and columns cannot both be on — the box '
-      +'is one column now',4000);
+    if(unColumned) toast('Columns turned off: a box cannot have both columns and a curve',4000);
   }
   /* ---- Picture corrections ----
      PowerPoint's Corrections and Color: brightness, contrast, colour
@@ -43158,8 +43352,7 @@
     var p=a.pfx||{};
     var hosts={b:$('#fmt-pic-b'),c:$('#fmt-pic-c'),s:$('#fmt-pic-s'),
       g:$('#fmt-pic-g')};
-    var satTip='Colour saturation: 0% is grey, 100% is the picture as '
-      +'taken, 400% is four times the colour';
+    var satTip='Saturation: 0% is grey, 100% is the picture as taken';
     /* what a row shows: the primary's corrections, read at sync time */
     function pfxNow(){
       var s3=pres.slides[cur],x=s3?annotByIdx(s3,selAnnot):null;
@@ -43210,8 +43403,7 @@
       optChip(hosts.g,'Greyscale',!!p.g,'Shades of grey',
         function(){picApply(function(q){q.g=q.g?0:1;});});
       optChip(hosts.g,'Reset picture',false,
-        'Back to the picture as it came -- the corrections go, the '
-          +'crop and the size stay',
+        'Undo corrections; crop and size stay',
         function(){picApply(function(q){
           Object.keys(q).forEach(function(k){delete q[k];});},
           'Picture reset \u2014 Ctrl+Z puts the corrections back');})
@@ -43271,12 +43463,10 @@
     if(lvlRow){lvlRow.innerHTML='';optSection(lvlRow,isTx);}
     if(isTx&&lvlRow){
       optChip(lvlRow,'− Level',false,
-        'Move the paragraph(s) you are in out one level (Shift+Tab) -- '
-        +'with the box selected, every paragraph in it',
+        'Move paragraphs out one level (Shift+Tab)',
         function(){listIndent(true);});
       optChip(lvlRow,'+ Level',false,
-        'Move the paragraph(s) you are in in one level (Tab) -- with the '
-        +'box selected, every paragraph in it',
+        'Move paragraphs in one level (Tab)',
         function(){listIndent(false);});
     }
     if(isTx&&ind&&cv){
@@ -43284,16 +43474,14 @@
          steps, because a level is a number rather than a choice */
       var steps=Math.round((a.ind||0)/IND_STEP);
       optChip(ind,'Decrease',false,
-        'Moves every line of the box out one step. To move one line, '
-        +'use Level or Tab.',
+        'Move every line of the box out',
         function(){keepTyping(function(){paraApply('i:-');});}).disabled=!steps;
       var lvl=document.createElement('span');
       lvl.className='opt-val';
       lvl.textContent=steps?(steps+' step'+(steps===1?'':'s')):'None';
       ind.appendChild(lvl);
       optChip(ind,'Increase',false,
-        'Moves every line of the box in one step. To move one line, '
-        +'use Level or Tab.',
+        'Move every line of the box in',
         function(){keepTyping(function(){paraApply('i:+');});})
         .disabled=steps>=4;
       CURVES.forEach(function(p){
@@ -43301,23 +43489,20 @@
           p[0]<0?'Round the bottom':'',
           function(){paraApply('c:'+p[0]);});
       });
-      if(vt) [['t','Top','The box grows with its words from the top'],
-        ['m','Middle','The box keeps the height it has now, the words in '
-          +'the middle of it'],
-        ['b','Bottom','The box keeps the height it has now, the words at '
-          +'the foot of it']].forEach(function(p){
+      if(vt) [['t','Top','The box grows, words at the top'],
+        ['m','Middle','Fixed height, words in the middle'],
+        ['b','Bottom','Fixed height, words at the bottom']].forEach(function(p){
         optChip(vt,p[1],((a.fh&&a.va)||'t')===p[0],p[2],
           function(){paraApply('v:'+p[0]);});
       });
       /* AutoFit, in PowerPoint's words on the tooltips */
       var fNow=(!a.fh||a.fit==='grow')?'g':(a.fit==='shrink'?'s':'x');
-      if(ft) [['g','Grow the box','The box grows with its words '
+      /* PowerPoint's names on the tooltips, so either finds them */
+      if(ft) [['g','Grow the box','The box grows to fit its words '
           +'(PowerPoint: Resize shape to fit text)'],
-        ['s','Shrink the words','The box keeps the height it has now and '
-          +'the words shrink to fit it, never past readable (PowerPoint: '
-          +'Shrink text on overflow)'],
-        ['x','Fixed box','The box keeps the height it has now and words '
-          +'that do not fit run over it, marked while you edit '
+        ['s','Shrink the words','Words shrink to fit '
+          +'(PowerPoint: Shrink text on overflow)'],
+        ['x','Fixed box','Extra words overflow '
           +'(PowerPoint: Do not Autofit)']].forEach(function(p){
         optChip(ft,p[1],fNow===p[0],p[2],
           function(){paraApply('f:'+p[0]);});
@@ -43547,8 +43732,7 @@
     menu.appendChild(row);
     var mr=document.createElement('div');mr.className='opt-row opt-nums';
     optNum(mr,'Multiple','',a&&a.lh?a.lh:'',0.5,3,0.05,
-      'Line spacing as a multiple of the size of the words: 1 is single, '
-      +'below 1 is tighter',function(v){setEm('lh',v);},'fmt-lh-mult');
+      'Line spacing as a multiple: 1 is single',function(v){setEm('lh',v);},'fmt-lh-mult');
     menu.appendChild(mr);
     menuHead(menu,'paragraph spacing');
     var prow=document.createElement('div');prow.className='opt-row';
@@ -43812,8 +43996,7 @@
   onBtn('#fmt-tbl-merge',function(){
     var a=tblCur(),p=tblPick(a);
     if(!a||!p||p.one){
-      toast('Click a cell, then Shift+click another, to choose the cells '
-        +'to merge');
+      toast('Click a cell, then Shift+click another');
       return;
     }
     tblApply(function(t){
@@ -43979,8 +44162,7 @@
     menuHead(m,'where it shows');
     [['thead','Header row','The first row is the headings'],
      ['band','Banded rows','Every other row shaded, to follow a row across'],
-     ['first','First column','The first column bold, and tinted in a '
-       +'look that has a header colour']].forEach(function(o){
+     ['first','First column','The first column bold and tinted']].forEach(function(o){
       var lab=document.createElement('label');lab.className='tbl-opt';
       var ck=document.createElement('input');ck.type='checkbox';
       ck.checked=!!a[o[0]];
@@ -44193,9 +44375,7 @@
       var all=document.createElement('button');
       all.className='dbtn vw-opt';
       all.innerHTML=bic('inherit')+' Apply to all headings';
-      all.title='Push this box\u2019s weight, font, colour, background '
-        +'and edge to Title and Headings 1\u20133, keeping each one\u2019s '
-        +'own size';
+      all.title='Copy this look to Title and Headings 1–3, keeping their sizes';
       all.addEventListener('click',function(e){
         e.stopPropagation();
         var s4=pres.slides[cur],a4=annotByIdx(s4,selAnnot);
@@ -44298,21 +44478,18 @@
     var sd=a.style?styleDef(a.style):null;
     var word=sd?sd.label:(a.capOf?'Caption':'Plain');
     if(nm&&nm.textContent!==word) nm.textContent=word;
-    if(tb) tb.title=(sd?('This box wears the '+sd.label+' style'):
-      a.capOf?'A caption that wears no text style yet — Save as '
-        +'Caption style gives it the Caption style':
-      'This box wears no text style')+'. Pick another here, make a '
-      +'variation, or push a look to the headings';
+    if(tb) tb.title=(sd?('This box uses the '+sd.label+' style'):
+      a.capOf?'A caption with no style':
+      'This box has no text style');
     var sv=$('#fmt-stylesave'),ap=$('#fmt-styleall'),ac=$('#fmt-styleall-caret');
     if(sv){
       var w1=sv.querySelector('.fmt-typeword');
       var t1=k.id?k.label:'a new';
       if(w1&&w1.textContent!==t1) w1.textContent=t1;
       sv.title=k.id
-        ?('Save this box’s look as the '+k.label+' style: every box '
-          +'wearing '+k.label+' changes to match, and new ones start this way')
-        :'Make a new text style from this box’s look, and give it to '
-          +'this box';
+        ?('Save this box’s look as the '+k.label+' style; every '+k.label
+          +' box changes to match')
+        :'Make a new text style from this box';
     }
     if(ap){
       var w2=ap.querySelector('.fmt-typeword');
@@ -44320,11 +44497,8 @@
       if(w2&&w2.textContent!==t2) w2.textContent=t2;
       ap.disabled=!k.id;
       ap.title=k.id
-        ?('Give all '+k.word+' in the presentation this box’s look '
-          +'— its text, colours, border and opacity, not where it sits. '
-          +'The caret beside it applies to this slide or a range of slides')
-        :'This box wears no text style. Pick one in the box to the left, or '
-          +'Save as a new style, first';
+        ?('Give all '+k.word+' this box’s look; ▾ limits it to some slides')
+        :'This box has no style yet; pick or save one first';
     }
     if(ac) ac.disabled=!k.id;
   }
@@ -44371,8 +44545,7 @@
     if(k.id){
       if(!a.style) a.style=k.id;
       promoteStyleFromBox(a,true);
-      toast('“'+k.label+'” saved from this box — every box '
-        +'wearing it now looks like this, and new ones start this way',6000);
+      toast('“'+k.label+'” saved; every box using it now matches',6000);
       return;
     }
     askText({title:'A new text style',label:'Call this style',value:'',
@@ -44385,8 +44558,7 @@
       if(!t){toast('Could not make that style');return;}
       a.style=t.id;
       promoteStyleFromBox(a,true);
-      toast('“'+nm+'” saved — it is in the box to the left '
-        +'for any other text box',6000);
+      toast('“'+nm+'” saved',6000);
     });
   }
   function styleKinBoot(){
@@ -44527,8 +44699,7 @@
         more.type='button';more.className='dc-mi ls-more';
         more.textContent=g.ord?'Numbering options'
           :'Bullet options';
-        more.title=g.ord?'Colour and size of the numbers, and the number '
-          +'the list starts at':'Colour and size of the bullets';
+        more.title=g.ord?'Number colour, size and start':'Colour and size of the bullets';
         more.addEventListener('click',function(e){
           e.stopPropagation();overlayHide(w.menu);
           listOptions(!!g.ord);
@@ -44541,11 +44712,9 @@
      is in starts again, goes on from the list above, or starts at a
      number typed. They act on the paragraph the caret is in, so they ask
      for one */
-  var LIST_NUMS=[['restart','Restart at 1','The numbers start again at 1 '
-      +'from the paragraph the caret is in'],
-    ['continue','Continue the list above','The numbers go on from the '
-      +'numbered list before the one the caret is in'],
-    ['at','Start at\u2026','The number the paragraph the caret is in has']];
+  var LIST_NUMS=[['restart','Restart at 1','Number from 1 again at this paragraph'],
+    ['continue','Continue the list above','Continue the numbered list above'],
+    ['at','Start at\u2026','Set this paragraph’s number']];
   function listNumRows(menu){
     LIST_NUMS.forEach(function(k){
       var b=document.createElement('button');
@@ -45489,9 +45658,7 @@
       row.innerHTML='';
       var lab=document.createElement('span');
       lab.className='fmt-lab';lab.textContent='Deck colours';
-      lab.title='The deck\u2019s own colours (Design \u2192 Deck colours). '
-        +'An item given one of these follows it: change the colour once '
-        +'and everything wearing it changes.';
+      lab.title='Change these under Design → Deck colours; everything using one follows';
       row.appendChild(lab);
       var t=tokens(),seen={};
       Object.keys(t.c).forEach(function(k){
@@ -45503,8 +45670,7 @@
         b.setAttribute('data-c','@'+k);
         b.style.background=t.c[k];
         var nm=TOKEN_LABELS[k]||k;
-        b.title=nm+' \u2014 a deck colour. Change it under Design \u2192 '
-          +'Deck colours and everything wearing it follows.';
+        b.title=nm+' — deck colour. Change it under Design → Deck colours';
         b.setAttribute('aria-label',nm+' (shared colour)');
         b.addEventListener('click',function(e){
           e.stopPropagation();
@@ -45661,8 +45827,7 @@
     } else if(cpTarget==='highlight'){
       cpRunBack();
       if(!(highlightSelection(str)||highlightBox(str))){
-        toast('Highlight the words first \u2014 double-click into the box '
-          +'and select them');return;
+        toast('Highlight some words first');return;
       }
     } else if(cpNext&&(cpTarget==='fill'||cpTarget==='border'))
       cpNext.put(cpTarget,str);
@@ -45792,9 +45957,7 @@
         askText({title:'A font by name',
           label:'The font family, exactly as it is named on this computer',
           placeholder:'Univers, Source Sans Pro',value:'',ok:'Use it',
-          note:'It has to be installed to show here, and on any machine '
-            +'that opens the exported .pptx. A PDF always embeds what '
-            +'you see.'},function(typed){
+          note:'It must be installed here and on any computer opening the .pptx. PDFs embed it.'},function(typed){
         typed=(typed||'').trim();
         if(!typed){renderControls();return;}
         pushRecentFont(typed);
@@ -45934,15 +46097,13 @@
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();
-        if(!applyCase(m[0])) toast('Select a text box, or highlight '
-          +'some words, to change their case');
+        if(!applyCase(m[0])) toast('Select a text box or some words first');
       });
       menu.appendChild(b);
     });
     var k=document.createElement('div');k.className='case-key';
     k.textContent='Shift+F3 cycles';
-    k.title='Shift+F3 steps through lowercase, Capitalise Each Word and '
-      +'UPPERCASE';
+    k.title='Shift+F3 cycles lowercase, Capitalise Each Word, UPPERCASE';
     menu.appendChild(k);
   }
   var opRangeEl=$('#fmt-op');
@@ -46264,6 +46425,8 @@
      lands in the same place, and pasting onto the same slide offsets, or
      the copy would hide exactly under its original */
   var clipFrom=-1;
+  /* the buffer was cut, and not yet pasted (see cutBack in pasteBuf) */
+  var clipCut=false;
   /* which annots the buffer came from, index-aligned with clipBuf: an
      attached arrow endpoint stores an index, so a paste has to be able
      to say "that one is in this set too" (see retie in pasteBuf) */
@@ -46381,10 +46544,8 @@
     if(lb){lb.disabled=b.disabled;lb.classList.toggle('on',on);
       lb.setAttribute('aria-pressed',String(on));}
     b.title=on
-      ?'Paint style is waiting: click the object that should take this '
-        +'look. Press Paint style again, or Esc, to stop'
-      :'Paint style: click an object, press this, then click the object '
-        +'that should take its typeface, text size, colours, fill and line';
+      ?'Click the object to restyle. Esc stops'
+      :'Copy one object’s look to another';
   }
   function formatPainter(){
     if(matchArm&&matchArm.what){cancelMatch();return;}
@@ -46435,7 +46596,7 @@
     if(which==='place'){
       if(!clipBuf.length){toast('Nothing copied in Junoview yet');return;}
       pasteBuf('place');
-      toast('Pasted in place \u2014 the coordinates it was copied from');
+      toast('Pasted in place');
       return;
     }
     /* 'paste' and 'plain' */
@@ -46525,6 +46686,7 @@
     var s=pres.slides[cur];
     var idxs=selectedIdxs(); if(!s||!idxs.length) return 0;
     clipFrom=cur;              /* where it came from - see pasteBuf */
+    clipCut=false;
     clipIdx=idxs.slice();
     cellClip=null;             /* the newest copy wins */
     objStamp=++clipSeq;        /* the newest copy decides Ctrl+Shift+V */
@@ -46672,7 +46834,7 @@
            both get the last word still sitting in an editor */
         histSettle();
         var copied=copySel();
-        if(copied){deleteSel(true);
+        if(copied){clipCut=true;deleteSel(true);
           toast(copied+' item'+(copied===1?'':'s')+' cut');}
       });
     return n;
@@ -46729,6 +46891,11 @@
     }
     var first=s.annots.length;
     var dx=0,dy=0;
+    /* the first paste after a cut, onto the slide it was cut from, goes
+       back where it was, as in PowerPoint: nothing is left there for it
+       to hide under */
+    var cutBack=clipCut&&clipFrom===cur&&clipDeck===pres.name;
+    clipCut=false;
     if(how==='here'){
       var box=clipBox(clipBuf),pt=at||pointerPct()||{x:50,y:50};
       if(box){
@@ -46744,6 +46911,7 @@
       /* "its own slide" means this slide of the deck it came from; slide 3
          of another presentation is a different slide */
       dx=dy=(clipFrom===cur&&clipDeck===pres.name)?3:0;
+      if(cutBack) dx=dy=0;
     }
     /* an attached arrow endpoint (`c1`/`c2` = {i:index}) points into the
        annots of the slide it was copied from. Re-point it at the pasted
@@ -46803,7 +46971,7 @@
        stacking every paste on the same 3% offset. Ctrl+V only: a "paste
        in place" that crept 3% each time would not be paste in place, and
        "paste here" is told where to go every single time. */
-    if(how!=='place'&&how!=='here') clipBuf=clipBuf.map(function(cp){
+    if(how!=='place'&&how!=='here'&&!cutBack) clipBuf=clipBuf.map(function(cp){
       var n=deep(cp);
       if(n.k==='arrow'){n.x1+=3;n.y1+=3;n.x2+=3;n.y2+=3;
         if(Array.isArray(n.mid)) n.mid=n.mid.map(function(m){
@@ -46818,10 +46986,8 @@
       selectAnnot(l,first);
       for(var i=first+1;i<s.annots.length;i++) selectAnnot(l,i,true);
     }
-    if(linked) toast('Pasted with links \u2014 a change to the copy reaches '
-      +'the objects it is linked to');
-    else if(carried) toast('Pasted without links. To keep the links, '
-      +'right-click and choose Paste with links');
+    if(linked) toast('Pasted with links');
+    else if(carried) toast('Pasted without links (right-click › Paste with links keeps them)');
     return clipBuf.length;
   }
   /* whether what was copied holds a link for Paste with links to keep */
@@ -46949,6 +47115,8 @@
     var hit=e&&document.elementFromPoint(e.clientX,e.clientY),
       it=hit&&hit.closest&&hit.closest('.an-item[data-idx]');
     if(it&&stage.contains(it)) aimAtFrame((s.annots||[])[+it.dataset.idx]);
+    /* in a logbook it goes in line where it was dropped (57o) */
+    if(e&&typeof lbObjDropNote==='function') lbObjDropNote(e);
     return pasteImageFile(file);
   };
   /* words dropped on a slide, not on a box that takes them, become a text
@@ -47070,7 +47238,7 @@
           +(payload===fr.result?'':' — shown at '+IMG_VIEW_EDGE+'px, and '
             +'the full-size original is kept for exports'));
       };
-      img.onerror=function(){toast('That image could not be read');};
+      img.onerror=function(){toast('That picture could not be read');};
       img.src=fr.result;
     };
     fr.readAsDataURL(file);
@@ -47231,8 +47399,7 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
-    toast(cbLangName(na.lang)+' code pasted \u2014 Ctrl+Z undoes it, or '
-      +'Ctrl+Shift+V pastes it as plain text');
+    toast(cbLangName(na.lang)+' code pasted. Ctrl+Shift+V pastes plain text');
     return true;
   }
   /* Ctrl+Shift+V / Ctrl+Alt+V are preventDefaulted on keydown, but not
@@ -47314,7 +47481,7 @@
     if(/^data:/i.test(pic.src)){
       fetch(pic.src).then(function(r){return r.blob();})
         .then(function(b){pasteImageFile(b,said);})
-        .catch(function(){toast('That image could not be read');});
+        .catch(function(){toast('That picture could not be read');});
       return true;
     }
     /* a picture at an address is read and kept, the way the Images tab's
@@ -47474,10 +47641,8 @@
   function cellNotHere(c,pictured){
     var away=!!(c.where&&c.where!==cellWhere());
     var msg=(pictured?'Pasted as a picture — ':'')
-      +(away?'that figure was copied in another Junoview, so it cannot '
-        +'follow its notebook here'
-        :('“'+cellName(c)+'” is not open here. Open it, then paste '
-        +'again for a figure that updates with it'))+'.';
+      +(away?'copied from another Junoview, so it cannot follow its notebook'
+        :('“'+cellName(c)+'” is not open; open it and paste again to keep it updated'))+'.';
     var op=cellOpenAct(c);
     if(op) toastActs(msg,[op]); else toast(msg,7000);
   }
@@ -47887,8 +48052,7 @@
     var pin=document.createElement('button');
     pin.type='button';pin.className='dbtn mini-pin';
     pin.innerHTML=bic('pin')+' Pin';
-    pin.title='Open this bar at once whenever words are highlighted, '
-      +'instead of the Format bubble first';
+    pin.title='Show this bar straight away when words are highlighted';
     pin.setAttribute('aria-pressed',String(miniPinned()));
     pin.addEventListener('click',function(e){
       e.stopPropagation();miniPinSet(!miniPinned());});
@@ -47961,40 +48125,9 @@
     colourRow('Box colour','fill','mini-boxcol',
       'All the colours for the box behind the words').classList
       .add('mini-boxrow');
-    /* the third row, the deck's word styles: a name the words wear, so
-       changing the style changes every word wearing it */
-    var r3=document.createElement('div');r3.className='mini-row';
-    m.appendChild(r3);
-    var ww=document.createElement('span');ww.className='mini-grp';
-    miniLab(ww,'Word style');
-    Object.keys(TSTYLE_WORD).forEach(function(id){
-      var lab=TSTYLE_WORD[id].label;
-      var b=document.createElement('button');
-      b.type='button';b.className='dbtn mini-cs';b.dataset.cs=id;
-      b.textContent=lab;
-      b.title=lab+' on the highlighted words. Change how '+lab
-        +' looks once and every word wearing it changes. Press again to '
-        +'take it off.';
-      b.setAttribute('aria-pressed','false');
-      b.addEventListener('click',function(e){
-        e.stopPropagation();
-        if(wordStyleSelection(id)) miniCsSync();
-      });
-      ww.appendChild(b);
-    });
-    var chg=document.createElement('button');
-    chg.type='button';chg.className='dbtn mini-door';
-    chg.innerHTML=bic('styles')+' Change styles';
-    chg.title='Change how Emphasis, Term, Code and the paragraph styles '
-      +'look, everywhere in this deck';
-    chg.addEventListener('click',function(e){
-      e.stopPropagation();
-      var cs=selRunWordStyle();
-      miniHide();
-      openDesignAt('ws:'+(cs||'em'));
-    });
-    ww.appendChild(chg);
-    r3.appendChild(ww);
+    /* The deck's word styles (Emphasis, Term, Code) are the ribbon's Word
+       style group, not a row here: the bar keeps to font, colour and
+       paragraph. */
     /* in a logbook, the paragraph's style (Heading 1 and so on), on a row
        of its own there and nowhere else */
     var r4=document.createElement('div');r4.className='mini-row mini-lbrow';
@@ -48226,9 +48359,6 @@
   }
   function miniCsSync(){
     if(!miniEl) return;
-    var cs=selRunWordStyle();
-    $$('.mini-cs',miniEl).forEach(function(b){
-      b.setAttribute('aria-pressed',String(b.dataset.cs===cs));});
     /* a logbook's paragraph styles, and a note's (whose words are typed as
        a logbook's): the paragraph's pressed */
     var r4=miniEl.querySelector('.mini-lbrow');
@@ -48251,11 +48381,16 @@
   /* ---- A bubble first ----
      Highlighted words bring up a small Format bubble at their end, and a
      text box selected or with a caret in it brings it up at the box's
-     corner; the bar opens
+     corner (in a logbook only highlighted words do, once the mouse is
+     let go); the bar opens
      from it and stays open while the words stay highlighted or the caret
      stays in the box. Pin on
      the bar has it open at once instead, kept in this browser. */
   var MINI_PIN_KEY='jv-mini-pin',miniOpen=false,miniBub=null;
+  /* A mouse button held down on a logbook's page: the bubble waits for its
+     release, as Word's does. Shown under a drag it lies where the pointer
+     goes next, and a drag over it highlights from far up the text. */
+  var miniHeld=false;
   function miniPinned(){
     try{return localStorage.getItem(MINI_PIN_KEY)==='1';}catch(e){return false;}
   }
@@ -48300,6 +48435,7 @@
     /* and while the colour menu is open: its Hex box takes the focus,
        which closes the box the bar sits over */
     if(miniEl&&!miniEl.hidden&&cpEl&&!cpEl.hidden) return 'keep';
+    if(miniHeld) return null;
     var el=activeTextEditable(); if(!el) return miniBoxAlone();
     var sel=window.getSelection();
     if(!sel||!sel.rangeCount) return null;
@@ -48307,9 +48443,13 @@
        goes by the box's edges rather than the words' */
     if(sel.isCollapsed){
       /* (an editor of its own -- a note, a logbook's page -- has its own
-         buttons, and the bar is there only for highlighted words) */
-      if(!el.contains(sel.anchorNode)||txOwnA(el)) return null;
+         buttons, and the bar is there only for highlighted words; in a
+         logbook it is for highlighted words alone, a text box's too) */
+      if(!el.contains(sel.anchorNode)||txOwnA(el)||isLogbook()) return null;
       var box=el.closest('.an-item')||el;
+      /* a logbook's page is the whole column: a bubble at its corner
+         would float over the page for as long as it is being written */
+      if(box.classList&&box.classList.contains('lb-body')) return null;
       return {getBoundingClientRect:function(){
           return box.getBoundingClientRect();},
         getClientRects:function(){return [box.getBoundingClientRect()];},
@@ -48317,16 +48457,19 @@
     }
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
-    if(!String(r.toString()).trim()) return null;
+    /* (a picture's own line is a zero-width space, not words) */
+    if(!String(r.toString()).split(String.fromCharCode(8203)).join('').trim())
+      return null;
     return r;
   }
   /* one text box selected, not being typed in: the bar is the box's, and
-     its buttons are the ribbon's, which act on the whole box */
+     its buttons are the ribbon's, which act on the whole box. Not in a
+     logbook, where the bar is for highlighted words alone. */
   function miniBoxAlone(){
     var s=pres.slides[cur];
     if(typeof selAnnot!=='number'||(selSet&&selSet.length>1)) return null;
     var a=s&&annotByIdx(s,selAnnot);
-    if(!a||a.k!=='text'||a.md||(a.flow&&isLogbook())) return null;
+    if(!a||a.k!=='text'||a.md||isLogbook()) return null;
     var layer=stage.querySelector('.annot-layer');
     var it=layer&&layer.querySelector('.an-item[data-idx="'+selAnnot+'"]');
     if(!it) return null;
@@ -48356,6 +48499,9 @@
           &&sel.focusOffset===r.endOffset);
         rr=fwd?vis[vis.length-1]:vis[0];
       }
+      /* in a logbook, words scrolled out of sight take it with them: it
+         would stand at the view's edge over another page */
+      else if(isLogbook()){miniHide();return;}
     }
     var bar=$('#edit-tools');
     var floor=bar?bar.getBoundingClientRect().bottom+4:0;
@@ -48436,6 +48582,18 @@
       if(!t||!t.closest||!t.closest('.annot-layer')) return;
       if(!activeTextEditable()) miniHide();
     },true);
+    /* a press on a logbook's page holds the bar back until it is let go */
+    document.addEventListener('mousedown',function(e){
+      if(e.button!==0||!stage||!stage.contains(e.target)||!isLogbook()) return;
+      miniHeld=true;miniHide();
+    },true);
+    function miniLetGo(e){
+      if(!miniHeld||(e.type==='mousemove'&&(e.buttons&1))) return;
+      miniHeld=false;miniSoon();
+    }
+    document.addEventListener('mouseup',miniLetGo,true);
+    document.addEventListener('mousemove',miniLetGo,true);
+    window.addEventListener('blur',miniLetGo);
   }
 /* 35-arranging.js: stacking, arranging, aligning and distributing.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
@@ -49604,8 +49762,7 @@
     if(!src||!dst) return null;
     if(slideReadOnly(dst)){
       toast('Slide '+(typeof slideNo==='function'?slideNo(toIdx):toIdx+1)
-        +' belongs to a linked presentation and is read only here '
-        +'\u2014 its tab\u2019s right-click menu can enable edits');
+        +' is read-only (linked presentation); its tab’s right-click menu allows edits');
       return null;
     }
     /* buckets by kind, in reading order down the page then across */
@@ -50166,9 +50323,7 @@
       card(ideaPreviewLayout(o.l,sl),
         (mine?'Your layout: ':'Layout: ')+(o.l.label||o.l.id)+', '
           +Math.round(o.fit*100)+'%',
-        'This slide laid out as \u201c'+(o.l.label||o.l.id)+'\u201d: its '
-        +'words, figures, pictures, tables and charts go into the slots for '
-        +'them. Ctrl+Z undoes it.',
+        'This slide laid out as \u201c'+(o.l.label||o.l.id)+'”. Ctrl+Z undoes it.',
         function(){
           var s=pres.slides[cur]; if(!s) return;
           var had=(s.annots||[]).slice();
@@ -50371,8 +50526,7 @@
   var MATCH_WHAT=[
     /* key      label              icon        what it carries */
     ['text',  'Text style',      'textcase',
-     'Typeface, text size, colour, bold and italic, alignment, line and '
-     +'paragraph spacing, bullets'],
+     'Font, size, colour, bold, italic, alignment, spacing, bullets'],
     ['fill',  'Fill and border', 'fill',
      'Fill and background, the border or line, opacity and shadow'],
     ['size',  'Size',            'width',  'Width and height'],
@@ -50451,16 +50605,13 @@
     b.classList.remove('has-val');
     b.title=on
       ?(!matchArm.idxs.length
-        ?'Waiting: click the object to match from, then the one to '
-          +'change. Press Match again, or Esc, to stop'
+        ?'Click the object to match from, then the one to change. Esc stops'
         :matchArm.dir==='to'
-        ?'Waiting: the next object you click takes the look of “'
-          +matchArm.name+'”. Press Match again, or Esc, to stop'
-        :'Waiting: “'+matchArm.name+'” takes the look of the next '
-          +'object you click. Press Match again, or Esc, to stop')
-      :'Match: the next object you click takes the selected object’s '
-        +'look, on this slide or another. The ▾ beside it has the other '
-        +'way round and what is matched';
+        ?'The next object you click takes the look of “'
+          +matchArm.name+'”. Esc stops'
+        :'“'+matchArm.name+'” takes the look of the next '
+          +'object you click. Esc stops')
+      :'The next object you click takes this look; ▾ for more';
     if(on){
       if(w&&w.hidden) w.hidden=false;
       if(b.hidden) b.hidden=false;
@@ -50544,14 +50695,9 @@
       return lab;
     }
     menuHead(m,'which way');
-    row('Next object takes this look','The next object you click takes '
-      +'the look of the selected one, on this slide or another. The Match '
-      +'button always does this','swap',function(){armMatch('to');});
-    row('This takes the next object’s look','The selected object takes '
-      +'the look of the next object you click, on this slide or another. '
-      +'For this one match','swap',function(){armMatch('from');});
-    check('Multi-select','Keep matching every object you click until you '
-      +'press Match again or Esc, instead of stopping after one',L.multi,
+    row('Next object takes this look','The next object you click takes this look','swap',function(){armMatch('to');});
+    row('This takes the next object’s look','The selected object takes the look of the next one you click, once','swap',function(){armMatch('from');});
+    check('Multi-select','Keep matching each object you click until Esc',L.multi,
       function(on){
         matchLastSet('multi',on);
         if(matchArm) matchArm.multi=on;
@@ -50567,12 +50713,9 @@
           window.SemDeckApplyDlg();
       });
     if(several)
-      row('Arrange these like a group you click','Then click a group whose '
-        +'arrangement these should copy. Only the positions and the '
-        +'spacing are copied, not the look','group',function(){
+      row('Arrange these like a group you click','Then click a group to copy its positions and spacing','group',function(){
           armMatch('layout');});
-    row('Select objects like this on this slide','Select every object '
-      +'on this slide of the same kind, style or colour as this one',
+    row('Select objects like this on this slide','Select objects of the same kind, style or colour',
       'objects',function(){openSelectByMenu(btn);});
     overlayMount(btn,m);               /* on the overlay stack */
   }
@@ -50733,8 +50876,7 @@
          Keep the mode armed: going back to the named slide is the safe,
          predictable way to finish the gesture. */
       if(matchArm.slide!==cur){
-        toast('Match layout works on the slide you armed it on \u2014 go '
-          +'back to slide '+(matchArm.slide+1));
+        toast('Match layout works on its own slide; go back to slide '+(matchArm.slide+1));
         return;
       }
       /* the reference is the group (or the run) the clicked object is
@@ -50743,8 +50885,7 @@
       var ref=refGroupAt(layer2,s,idx);
       var pat=readPattern(layer2,s,ref);
       if(!pat){
-        toast('That object is not part of a row or a group \u2014 click '
-          +'one that is');
+        toast('Click an object that is in a row or group');
         return;
       }
       n=applyPattern(layer2,s,matchArm.idxs,pat);
@@ -50802,9 +50943,8 @@
     if(!n){
       toast(!keys?'Nothing changed: those already look alike'
         :!keys.length
-        ?'Nothing is ticked to match. Tick what to match in the bar below'
-        :'Nothing changed: those already agree in what is matched. Tick '
-          +'more in the bar below',6000);
+        ?'Nothing ticked: tick what to match below'
+        :'Nothing changed: they already match. Tick more below',6000);
       return;
     }
     matchArm.n+=n;
@@ -50976,8 +51116,7 @@
     if(matchArm.idxs.length>1) name=matchArm.idxs.length+' objects';
     if(w&&matchArm.dir==='layout')
       w.innerHTML=bic('align')+' <b>'+esc(name)
-        +'</b> will be laid out like the group or row you click '
-        +'&mdash; the axis, the alignment and the spacing, not the look';
+        +'</b> will copy the layout (not the look) of the group you click';
   }
   /* ---- The Match bar ----
      While Match waits for a click, a bar over the tabs at the foot of the
@@ -51031,8 +51170,7 @@
       });
     k.setAttribute('aria-haspopup','true');
     k.setAttribute('aria-expanded','false');
-    btn('md-swap','swap','Swap','Change which way it goes: the clicked '
-      +'object matches this one, or this one matches the clicked object',
+    btn('md-swap','swap','Swap','Swap which object matches which',
       function(){
         if(!matchArm) return;
         /* for this match only: the button always goes one way */
@@ -51041,8 +51179,7 @@
       });
     var lab=document.createElement('label');
     lab.className='find-ck match-ck';
-    lab.title='Keep matching every object you click until you press Stop '
-      +'or Esc, instead of stopping after one';
+    lab.title='Keep matching each object you click until Stop or Esc';
     var ck=document.createElement('input');
     ck.type='checkbox';ck.id='md-multi';
     ck.addEventListener('change',function(){
@@ -51294,8 +51431,7 @@
     if(n) rest=n+' figure'+(n===1?'':'s')+' updated from '
       +(n===1?'its source':'their sources')
       +' \u2014 position, size and crop unchanged';
-    else if(tried) rest='Could not read the live cards — are their '
-      +'sources still open?';
+    else if(tried) rest='Could not read the live cards; are their sources open?';
     else if(fail) rest=read
       ?('The '+read+' source'+(read===1?'':'s')
         +' that could be read already match')
@@ -51792,9 +51928,8 @@
         if(t&&unread[t]) stale[t]=unread[t];
       });
       Object.keys(stale).forEach(function(t){
-        sub.textContent+=' '+stale[t]+' could not be read again: the '
-          +'new version shown is the tab '+t+' as Junoview last read '
-          +stale[t]+'.';
+        sub.textContent+=' '+stale[t]+' could not be re-read; showing tab '+t
+          +' as last read.';
       });
       head.appendChild(sub);
       var keep=document.createElement('button');
@@ -51971,8 +52106,7 @@
         var back=embRestore([k]);
         toast(back.n
           ?('Back to the figure from before'
-            +(back.unlinked?' \u2014 and the figure is a kept copy again, '
-              +'not a live link':''))
+            +(back.unlinked?', now a kept copy, not a live link':''))
           :'Nothing left to put back');
         again();
       },long?12000:9000);
@@ -51994,8 +52128,7 @@
       if(ttl) ttl.textContent='Where this came from';
       var g=document.createElement('div');
       g.className='pf-ok';
-      g.textContent='Select a frame that shows a notebook card. A drawn '
-        +'shape or a text box has no source to point at.';
+      g.textContent='Select a frame showing a notebook card.';
       list.appendChild(g);
       return;
     }
@@ -52016,23 +52149,18 @@
     }
     var msg={
       same:['In step with its notebook',
-        'The card in the notebook and the copy saved with this deck say '
-        +'the same thing.'],
+        'The notebook and the deck’s copy match.'],
       stale:['The notebook has moved on',
-        'The card in the notebook no longer matches the copy saved with '
-        +'this deck \u2014 re-run it, or take the live version below.'],
+        'The notebook differs from the deck’s copy; re-run it or take the live version below.'],
       nolive:['Showing the deck\u2019s saved copy',
-        'That notebook is not open, so there is nothing to compare '
-        +'against. This is the copy saved with the deck.'],
+        'Notebook not open; this is the deck’s copy.'],
       /* the tab is open, only unloaded */
       asleep:['Showing the deck\u2019s saved copy',
         figAsleepSays(p.asleep)+'. This is the copy saved with the deck.'],
       nosaved:['Live from the notebook',
-        'No copy is saved with the deck yet; it will be written the '
-        +'next time you save.'],
+        'Not saved in the deck yet; the next save keeps a copy.'],
       missing:['Nothing to show',
-        'Neither the notebook nor a saved copy can be found for this '
-        +'reference.']
+        'Neither the notebook nor a saved copy was found.']
     }[st]||['Unknown',''];
     line(st==='stale'?'warn':(st==='missing'?'warn':'info'),
       msg[0],msg[1]);
@@ -52106,8 +52234,7 @@
               b.appendChild(document.createTextNode(f.path));
               var span=window.SemApp.rtLines(f);
               b.title=span.charAt(0).toUpperCase()+span.slice(1)
-                +' of '+f.path+'. Opens the plot trace at this file, '
-                +'which shows its code (leaves the editor)';
+                +' of '+f.path+'. Opens its code in the plot trace (leaves the editor)';
               b.addEventListener('click',function(){
                 provJumpOut(function(){
                   if(!(window.SemTrace&&pr[0])) return;
@@ -52159,9 +52286,7 @@
       up.className='dbtn vw-opt';
       up.innerHTML=bic('reload')
         +' Take the notebook\u2019s version of this figure';
-      up.title='Replaces the copy saved with the deck. Where it sits, '
-        +'its size and its crop are on the frame, not the snapshot, so '
-        +'none of them change.';
+      up.title='Replace the deck’s copy; position, size and crop stay';
       up.addEventListener('click',function(){
         /* the tab it was compared with, when not the slides' own, reported
            as the Images panel's Refresh reports it (figOneDone), with the
@@ -52862,8 +52987,7 @@
       var sh=document.createElement('button');
       sh.type='button';sh.className='dbtn oi-lines';
       sh.innerHTML=bic('route')+' '+(lnkLinesOn?'Hide':'Show')+' link lines';
-      sh.title='An arrow for each link on this object, pointing to what '
-        +'this object is linked to';
+      sh.title='Arrows from this object to what it is linked to';
       sh.addEventListener('click',function(e){
         e.stopPropagation();overlayDrop(m);lnkLinesToggle();});
       hd.appendChild(sh);
@@ -52900,11 +53024,9 @@
         e.stopPropagation();overlayDrop(m);fn();});
       bar.appendChild(b);
     }
-    btnOf('history','Object history','Every state this object has been '
-      +'through, and a button to put any of them back',showObjHist);
+    btnOf('history','Object history','Past states, with a button to restore each',showObjHist);
     if(provRef(a))
-      btnOf('tree','Where from','The notebook and cell that made it, and '
-        +'whether the notebook has moved on',showProvPane);
+      btnOf('tree','Where from','The notebook and cell that made it, and if it is up to date',showProvPane);
     if(a.k==='image'&&picAddr(a))
       btnOf('copy','Copy path','Copy where this picture is read from',
         function(){
@@ -52912,12 +53034,10 @@
             toast('Path copied');}catch(e){toast(from);}
         });
     if(def||others.length)
-      btnOf('tree','Link graph','Every object linked to this object, and '
-        +'the objects linked to those',function(){
+      btnOf('tree','Link graph','Everything linked to this object, directly or not',function(){
           lnkGraphOpen({si:cur,i:selAnnot,a:a});});
     if(def||others.length)
-      btnOf('unlink','Unlink','Make this an ordinary object again, as it '
-        +'looks now, with no links',cmpUnlinkSel);
+      btnOf('unlink','Unlink','Remove all links; the look stays',cmpUnlinkSel);
     overlayMount(btn,m);
   }
 /* 36-diagrams.js: process, cycle, list and hierarchy diagrams.
@@ -53258,8 +53378,7 @@
       /* the fifth kind is typed as Mermaid text, in a window of its own */
       var mb=document.createElement('button');
       mb.type='button';mb.className='dgm-kind dgm-mmd';
-      mb.title='Flowcharts, sequence diagrams, Gantt charts, mind maps and '
-        +'more, drawn from a few lines of Mermaid text';
+      mb.title='Flowcharts, Gantt charts, mind maps and more, from Mermaid text';
       mb.innerHTML=mmdMini()+'<span class="dgm-kn">Mermaid text</span>';
       mb.addEventListener('click',function(){diagClose();mmdOpen({});});
       box.appendChild(mb);
@@ -54193,14 +54312,11 @@
     ['content', 'Content',          'doc',
      'The words, the picture or the figure itself'],
     ['text',    'Text style',       'textcase',
-     'Typeface, text size, colour, bold and italic, alignment, line and '
-     +'paragraph spacing'],
+     'Font, size, colour, bold, italic, alignment and spacing'],
     ['fill',    'Fill and border',  'fill',
-     'Fill and background, the border or line, the shape\u2019s outline, '
-     +'shadow, see-through and picture corrections'],
+     'Fill, border, outline, shadow, opacity and picture corrections'],
     ['size',    'Size',             'width',
-     'Width and height \u2014 and, for a set of several objects, how '
-     +'they sit together'],
+     'Width and height, and how a group sits together'],
     ['place',   'Position',         'locate',
      'One spot on every slide'],
     ['turn',    'Rotation',         'rotr',
@@ -54208,7 +54324,7 @@
     ['crop',    'Crop',             'crop',
      'How a picture or figure is cropped'],
     ['anim',    'Animation',        'appear',
-     'How each clone arrives, leaves and moves while it is on the slide']];
+     'How each clone arrives, leaves and moves']];
   var CMP_FIELDS={
     text:['size','font','b','i','u','strike','align','lh','pspace','paft',
       'ind','list','arc','color','txcol','txop','thead','grid','cols','ts',
@@ -54333,8 +54449,7 @@
     ['both','Same look and place',['text','fill','size','place','turn'],
      'Look, size and spot follow; each clone keeps its own words'],
     ['all','Exactly the same',CMP_SWITCHES.map(function(s){return s[0];}),
-     'Everything follows, the words too: change any clone and every '
-     +'other one matches']];
+     'Everything follows, words too']];
   function cmpPresetKeys(link){
     if(Array.isArray(link)) return link.slice();
     for(var i=0;i<CMP_PRESETS.length;i++)
@@ -54598,10 +54713,7 @@
     p.className='sh-menu mast-panel';p.id='mast-panel';
     var head=menuHead(p,'masters');
     /* what a master is, behind the heading's "?" */
-    head.appendChild(qBtn('A master is a look slides inherit, live: a '
-      +'background and objects such as a logo or a footer band, drawn '
-      +'behind every slide that uses it. Change the master, or push a new '
-      +'look to its component, and every slide using it follows.',
+    head.appendChild(qBtn('A background and objects (a logo, a footer) drawn behind every slide that uses it. Change the master and they all follow.',
       'Slide master'));
     var x=document.createElement('button');
     x.className='dbtn dc-icon rd-close';x.type='button';
@@ -54648,8 +54760,7 @@
         body.appendChild(chips);
         var cl=cmpList();
         var lab2=document.createElement('div');lab2.className='mast-lab';
-        lab2.textContent='objects behind the slide \u2014 a clone set '
-          +'drawn behind every slide that wears it';
+        lab2.textContent='objects behind the slide';
         body.appendChild(lab2);
         var run=document.createElement('div');run.className='mast-run';
         function opt(host,label,on,tip,fn){
@@ -54670,8 +54781,7 @@
         body.appendChild(run);
         if(!cl.length){
           var none=document.createElement('div');none.className='rd-state';
-          none.textContent='No clone sets yet \u2014 select things, then '
-            +'Object \u2192 Add a clone';
+          none.textContent='No clone sets yet';
           body.appendChild(none);
         }
         /* top and bottom, centred, too */
@@ -54976,14 +55086,11 @@
         ?'Linked objects each keep their own content'
         :off?('Crop: this set has no picture or figure to crop')
         :(r[0]==='size')?'Width, height: which the clones share'
-        :(r[0]==='place')?'Left, centre or right, top, middle or bottom: '
-          +'which the clones line up on'
+        :(r[0]==='place')?'Which edge or centre the clones line up on'
         :(r[1]+(on?' is linked: ':' is not linked: ')+r[3].charAt(0)
           .toLowerCase()+r[3].slice(1)+(on
-          ?' \u2014 the same on every clone. Click to let each clone '
-           +'keep its own.'
-          :' \u2014 each clone keeps its own. Click to make every clone '
-           +'match this one.'));
+          ?'. Click to let each clone keep its own.'
+          :'. Click to share it with every clone.'));
     });
     /* folded, the button says what is linked (data-say): the ribbon's own
        readout takes one pressed button per control */
@@ -55075,11 +55182,9 @@
     ['content','Content',
      'The words, the picture or the figure itself'],
     ['text',   'Text style',
-     'Typeface, text size, colour, bold and italic, alignment, line and '
-     +'paragraph spacing'],
+     'Font, size, colour, bold, italic, alignment and spacing'],
     ['fill',   'Fill and border',
-     'Fill and background, the border or line, the shape\u2019s outline, '
-     +'shadow, see-through and picture corrections'],
+     'Fill, border, outline, shadow, opacity and picture corrections'],
     ['font',   'Font and emphasis',
      'Typeface, bold, italic, underline and strikethrough'],
     ['textSize','Text size',       'The size of the words'],
@@ -55212,21 +55317,13 @@
   /* Where a copy can go. Every row but `here` puts one on each chosen slide
      that has none yet, in the same spot as the copy being added from. */
   var CMP_WHERE={
-    here:['On this slide, beside it','A second one here, a little offset '
-      +'\u2014 drag it where you want it'],
-    next:['On the next slide','One on the slide after this one, in the '
-      +'same spot as this one'],
-    after:['On every slide after this one','One on each slide after this '
-      +'that has none yet, in the same spot as this one'],
-    before:['On every slide before this one','One on each slide before '
-      +'this that has none yet, in the same spot as this one'],
-    section:['On every slide in this section','One on each slide of this '
-      +'slide\u2019s section that has none yet, in the same spot'],
-    every:['On every slide','One on every slide that has none yet, in '
-      +'the same spot as this one'],
-    list:['On the slides you list\u2026','Type slide numbers and ranges, '
-      +'such as 2-5, 8, 11: one goes on each that has none yet, in the '
-      +'same spot as this one']};
+    here:['On this slide, beside it','A second one here, slightly offset'],
+    next:['On the next slide','One on the next slide, in the same spot'],
+    after:['On every slide after this one','One on each later slide that has none, same spot'],
+    before:['On every slide before this one','One on each earlier slide that has none, same spot'],
+    section:['On every slide in this section','One on each slide in this section that has none, same spot'],
+    every:['On every slide','One on every slide that has none, same spot'],
+    list:['On the slides you list\u2026','Slides such as 2-5, 8, 11 that have none, same spot']};
   /* the slides of this slide's section: the run of slides that share its
      section, as the strip shows them (sectionRuns) */
   function cmpSectionSlides(si){
@@ -55305,8 +55402,7 @@
       var idxs=cmpSelIdxs();
       if(!idxs.length){toast('Select something first');return;}
       if(idxs.some(function(i){return s.annots[i].cmp;})){
-        toast('Part of the selection is already a clone or linked \u2014 '
-          +'select it alone, or Unlink it first');
+        toast('Part of the selection is already a clone or linked; select it alone or unlink it');
         return;
       }
       /* rows picked in the grid are stored as a set stores them: Width and
@@ -55323,8 +55419,7 @@
     var n=cmpPlaceMany(id,where,from,list);
     if(!n&&made){markDirty();refresh();}   /* the set is the change */
     if(n&&where==='here')
-      toast('Clone added beside it \u2014 drag it where you want it. '
-        +'Change one and the other follows');
+      toast('Clone added. Change one and the other follows');
     else if(n)
       toast('Clone added to '+n+' slide'+(n===1?'':'s'));
     else toast(cmpWhereNone(where));
@@ -55338,8 +55433,7 @@
     var L=cmpLast(),n=slideCount();   /* as the strip numbers them */
     askText({title:'Add a linked copy to these slides',value:L.list||'',
       label:'Slide numbers',ok:'Add copies',
-      note:'Numbers and ranges, separated by commas: 2-5, 8, 11. Slides '
-        +'that already have one are skipped.'},function(txt){
+      note:'Such as 2-5, 8, 11. Slides with one already are skipped.'},function(txt){
       if(txt===null) return;
       var p=cmpParseSlides(txt,n);
       if(p.bad.length||!p.idx.length){
@@ -55460,8 +55554,7 @@
         ?('On every slide in \u201c'+secName(secId)+'\u201d')
         :CMP_WHERE[w][0];
       if(go>=0) txt+=' \u2014 '+go+' to go';
-      var b=row(where,txt,CMP_WHERE[w][1]+'. The Linked copy button '
-        +'does what you pick here, from then on',function(){
+      var b=row(where,txt,CMP_WHERE[w][1]+'. Linked copy will then do this',function(){
           if(w==='list') cmpAskSlides(); else cmpCloneNow(w);
         },'plus',L.where===w?'last':'');
       b.disabled=go===0;
@@ -55474,15 +55567,13 @@
         :(keys.indexOf('x')>=0&&keys.indexOf('y')>=0);
       whereRows.here.disabled=on;
       whereRows.here.title=on
-        ?'These copies share one spot, so a second one on this slide '
-          +'would sit exactly on top of this one'
-        :CMP_WHERE.here[1]+'. The Linked copy button does what you pick '
-          +'here, from then on';
+        ?'These copies share one spot, so a second would sit on top'
+        :CMP_WHERE.here[1]+'. Linked copy will then do this';
     }
     if(def){
       menuHead(where,'this set');
       row(where,'Rename \u201c'+(def.name||'Clones')+'\u201d\u2026',
-        'The name the Clone button on the Objects tab lists this set by',
+        'The name shown in the Clone list',
         function(){
           askText({title:'Rename this set of clones',value:def.name||'',
             ok:'Rename'},function(nm){
@@ -55520,8 +55611,7 @@
     var old=$('#cmp-link-menu'); if(old){overlayDrop(old);return;}
     var s=pres.slides[cur]; if(!s) return;
     var idxs=cmpSelIdxs();
-    if(idxs.length<2){toast('Select two or more objects to link \u2014 '
-      +'Shift+click adds one to the selection');return;}
+    if(idxs.length<2){toast('Select two or more objects to link (Shift+click)');return;}
     var L=cmpLast(),keys=L.link.slice(),from=L.from;
     var ord=cmpLinkOrder(idxs);
     var sel=idxs.map(function(i){return s.annots[i];});
@@ -55548,10 +55638,8 @@
       var off=!keys.length&&!some.length;
       go.innerHTML=bic(off?'unlink':'link')+' '
         +(off?'Remove links':'Update links');
-      go.title=off?'Remove the links between the selected objects. Each '
-        +'object keeps its current look'
-        :'Link the selected objects in what is ticked, and remove the links '
-          +'in what is not';
+      go.title=off?'Unlink the selected objects; their looks stay'
+        :'Link what is ticked; unlink what is not';
     }
     function opt(cls,on,lead,txt,sub,tip,fn){
       var b=document.createElement('button');
@@ -55704,8 +55792,7 @@
     if(!active){toast('Choose a source first');renderLinkPane();return;}
     var gs=cmpInstances(cmpPaneSource.id);
     if(cmpHasPlace(active.def)&&gs.some(function(g){return g.si===cur;})){
-      toast('These copies share one position. Uncheck Left and Top to add '
-        +'another on this slide');return;
+      toast('These copies share one position; untick Left and Top to add another here');return;
     }
     var bb=cmpInstBox(cmpPaneSource.si,cmpPaneSource.id,cmpPaneSource.inst);
     var at=bb?{x:(bb.l+bb.r)/2,y:(bb.t+bb.b)/2}:{x:50,y:50};
@@ -55717,7 +55804,7 @@
     var made=cmpPlace(cmpPaneSource.id,at,cur,cmpPaneSource,false);
     if(!made){toast('Nothing was added');return;}
     renderLinkPane();
-    toast('Linked copy added. Change either one and the linked properties follow');
+    toast('Linked copy added');
   }
   function cmpPaneSetType(id,k,on){
     var def=cmpStore()[id];if(!def) return;
@@ -55742,8 +55829,7 @@
       return cmpInstances(id).length;});
     if(!ids.length){
       var e=document.createElement('div');e.className='lp-empty';
-      e.textContent='No linked copies yet. Select something on the slide and '
-        +'start in Create.';body.appendChild(e);return;
+      e.textContent='No linked copies yet.';body.appendChild(e);return;
     }
     ids.forEach(function(id){
       var def=cmpStore()[id],gs=cmpInstances(id);
@@ -55771,10 +55857,8 @@
     var active=cmpPaneActive(),objects=active?(active.def.items||[]):cmpPaneObjects();
     var intro=document.createElement('div');intro.className='lp-intro';
     intro.textContent=active
-      ?'This source stays here while you change slides. Add as many linked '
-        +'copies as you need.'
-      :'Select one or more objects. Choose what should stay linked, then keep '
-        +'that selection as the source.';
+      ?'The source stays while you change slides. Add copies anywhere.'
+      :'Select objects, choose what stays linked, then keep them as the source.';
     body.appendChild(intro);
     if(active){
       var source=document.createElement('div');source.className='lp-source';
@@ -56061,9 +56145,7 @@
     b.title=n
       ?('Put a clone of one of this deck\u2019s '+n+' clone set'
         +(n===1?'':'s')+' on this slide')
-      :('Put a clone of one of this deck\u2019s clone sets on this '
-        +'slide. Make a set first: select something, then Object '
-        +'\u2192 Add a clone');
+      :('Make a clone set first: select something, then Object → Add a clone');
   }
   function cmpPickMenu(btn){
     var old=$('#cmp-pick-menu'); if(old){overlayDrop(old);return;}
@@ -56072,8 +56154,7 @@
     m.className='sh-menu match-menu cmp-menu';m.id='cmp-pick-menu';
     menuHead(m,'a clone of');
     if(!list.length){
-      menuHead(m,'no clone sets yet \u2014 select something, then '
-        +'Object \u2192 Add a clone');
+      menuHead(m,'no clone sets yet');
     }
     list.forEach(function(c){
       var def=cmpStore()[c.id]||{};
@@ -56085,14 +56166,13 @@
         +(here?', one here already':'')+'</span>';
       b.title=cmpHasPlace(def)
         ?'In the spot every clone of this set shares'
-        :'In the middle of the slide \u2014 drag it where you want it';
+        :'In the middle of the slide';
       /* a place-linked set shares one spot, so a second on this slide would
          sit exactly on top of the first (the Object tab's Add a clone
          refuses it for the same reason) */
       if(here&&cmpHasPlace(def)){
         b.disabled=true;
-        b.title='This slide has one already, and every clone of this '
-          +'set shares one spot';
+        b.title='This slide has one; clones of this set share one spot';
       }
       b.addEventListener('click',function(e){
         e.stopPropagation();overlayDrop(m);
@@ -56589,8 +56669,7 @@
         var msg='“'+t.label+'” applied';
         if(r&&r.named) msg+=' — '+r.named+' box'+(r.named===1?'':'es')
           +' were named from their size first';
-        else if(r&&!r.styled) msg+=' — but nothing here wears a named '
-          +'style, so nothing moved. Tick the box below to name them.';
+        else if(r&&!r.styled) msg+=' — but no box here has a named style, so nothing moved. Tick the box below to name them.';
         toast(msg+(r&&r.styled?'. Ctrl+Z undoes it.':''));
       });
       return c;
@@ -56665,10 +56744,7 @@
           /* a sentence of its own when the page kept its colour */
           +(kept?'.':'')
           +(kept?(' The slide background stayed as it was'
-            +(themeReadsOnPage()?'.':' \u2014 and these colours were '
-              +'made for another page, so some text is hard to read on '
-              +'it. Tick \u201cChange the slide background too\u201d and '
-              +'pick the theme again to take its page as well.')):''),
+            +(themeReadsOnPage()?'.':' — these colours suit another background, so some text is hard to read. Tick “Change the slide background too” and pick the theme again.')):''),
           kept?9000:6000);
       });
       return c;
@@ -56763,7 +56839,7 @@
       saveMyStyleSets(list);
       build();
       showSaved($('#ss-grid'));
-      toast('“'+nm+'” saved — it is offered on every deck you open here');
+      toast('“'+nm+'” saved for every deck');
       });
     });
     /* saved looks, out and in */
@@ -56784,8 +56860,7 @@
       saveColourTheme(nm);
       build();
       showSaved($('#ss-cgrid'));
-      toast('\u201c'+nm+'\u201d saved \u2014 it is offered on every deck '
-        +'you open here');
+      toast('\u201c'+nm+'” saved for every deck');
       });
     });
     /* the button on the row. The gallery would otherwise be reachable only
@@ -56928,12 +57003,9 @@
        referencing. The dialog and the by-name list below both stay, since
        knowing the number is faster than hunting in a long strip. */
     [['to','Match others to this',
-      'Then click each thumbnail in the strip that should take this '
-      +'slide\u2019s arrangement. It stays armed, so one look can go '
-      +'to a dozen slides'],
+      'Then click each slide in the strip that should take this arrangement'],
      ['from','Match this to another',
-      'Then click the one thumbnail in the strip whose arrangement '
-      +'this slide should copy']].forEach(function(o){
+      'Then click the slide in the strip to copy']].forEach(function(o){
       var b=document.createElement('button');
       b.className='dbtn vw-opt';
       b.innerHTML=bic('swap')+' ';
@@ -56946,9 +57018,7 @@
     var push=document.createElement('button');
     push.className='dbtn vw-opt';
     push.innerHTML=bic('inherit')+' Copy layout to';
-    push.title='Choose which slides take the arrangement of this one, '
-      +'from a list with tick boxes — the same job as pointing at '
-      +'them, when you would rather read the names';
+    push.title='Pick slides from a list to take this arrangement';
     push.addEventListener('click',function(e){
       e.stopPropagation();overlayDrop(m);
       if(typeof window.SemDeckMatchMany==='function')
@@ -56961,8 +57031,7 @@
     var arr=document.createElement('button');
     arr.className='dbtn vw-opt';
     arr.innerHTML=bic('layouts')+' Arrangements';
-    arr.title='Layouts you have saved, with a thumbnail of each — and '
-      +'which slides they would fit';
+    arr.title='Your saved layouts, and the slides they fit';
     arr.addEventListener('click',function(e){
       e.stopPropagation();overlayDrop(m);
       if(typeof window.SemDeckArrange==='function') window.SemDeckArrange();
@@ -57202,8 +57271,7 @@
     btn.type='button';btn.className='dbtn shd-col';btn.id='fmt-shd-col';
     btn.setAttribute('aria-haspopup','true');
     btn.setAttribute('aria-expanded','false');
-    btn.title='The shadow\u2019s colour: a deck colour, a recent colour or '
-      +'any other colour';
+    btn.title='Shadow colour';
     var sw=document.createElement('span');
     sw.className='shd-colsw';sw.setAttribute('aria-hidden','true');
     var nm=document.createElement('span');
@@ -57306,8 +57374,7 @@
       var st=document.createElement('button');
       st.type='button';st.id='fmt-rot-0';st.className='dbtn rot-deg-0';
       st.innerHTML=bic('reset')+' Straighten';
-      st.title='Turn the selection back to 0°. A line is laid level or '
-        +'upright, whichever it is nearer';
+      st.title='Turn back to 0°; a line goes level or upright';
       st.addEventListener('click',function(e){
         e.stopPropagation();turnSel(0);overlayHide(menu);});
       menu.appendChild(st);
@@ -57407,8 +57474,7 @@
         if(capTarget(x)&&!x.hide&&x.cap&&fmap[x.cap]) any=true;});});
     if(!any&&!refIndex().list.some(function(t){
       return (t.kind==='figure'||t.kind==='table'||t.kind==='listing')&&t.n;})){
-      toast('Nothing is numbered yet \u2014 select a picture, chart, '
-        +'table or code box and press Caption first');
+      toast('Nothing numbered yet: add a caption first');
       return;
     }
     refDlgOpen($('#fmt-capref'),{only:'figtab',idx:i,at:at});
@@ -57699,9 +57765,7 @@
           warn.hidden=false;
           /* what is missing, and when it comes back: the renderer is
              fetched once online and kept for offline use */
-          warn.textContent='No preview: the maths renderer could not be '
-            +'loaded (it is fetched once while online, then works offline). '
-            +'The LaTeX is still saved and is set when it can be.';
+          warn.textContent='No preview: the maths renderer did not load (it needs one online visit). The LaTeX is saved.';
         });
       },160);
     }
@@ -58088,8 +58152,7 @@
       chip.className='aa-chip aa-chipbtn';
       chip.type='button';
       chip.textContent=typeLabel(srcKey,false,keySample())+' ▾';
-      chip.title='Which kind of object to change. Hover to outline them '
-        +'on this slide.';
+      chip.title='Which kind of object to change; hover to outline them';
       chip.setAttribute('aria-haspopup','true');
       host.appendChild(chip);
       var tail=document.createElement('span');
@@ -59952,9 +60015,7 @@
       refHnSync();
       lbRerender();
     });
-    toast(pres.lbhn?'Headings are numbered 1, 1.1, 1.1.1. A cross-reference '
-      +'to a heading shows its number':'Headings are not numbered. A '
-      +'cross-reference to a heading shows its words',6000);
+    toast(pres.lbhn?'Headings numbered 1, 1.1, 1.1.1':'Headings not numbered',6000);
   }
   /* A reference typed whole: its closing brace has just been typed in a
      logbook's text. It becomes an atom at once (one step of the box's undo)
@@ -61050,13 +61111,12 @@
       m.appendChild(b);
     }
     menuHead(m,'where the number is');
-    row('alignright','On the right','as in most papers',!c.s,function(){eqnoSet('s','');});
+    row('alignright','On the right','',!c.s,function(){eqnoSet('s','');});
     row('alignleft','On the left','',c.s==='l',function(){eqnoSet('s','l');});
     menuHead(m,'how equations are counted');
     row('numbers','1, 2, 3','through the whole file',!c.by,function(){eqnoSet('by','');});
-    row('numbers','1.1, 1.2, 2.1',lb?'from 1 again at each Heading 1, its number in front'
-      :secs?'from 1 again in each section, the section\u2019s number in front'
-      :'in each section: this file has no sections',c.by==='sec',
+    row('numbers','1.1, 1.2, 2.1',lb?'by Heading 1'
+      :secs?'by section':'needs sections',c.by==='sec',
       function(){eqnoSet('by','sec');},!secs&&c.by!=='sec');
     menuHead(m,'how a number reads');
     var ex=c.by==='sec'?'2.1':'1';
@@ -61064,10 +61124,9 @@
     row('tag','['+ex+']','',c.br==='sq',function(){eqnoSet('br','sq');});
     row('tag',ex,'no brackets',c.br==='no',function(){eqnoSet('br','no');});
     menuHead(m,'every equation');
-    row('maths','Number every equation','each display equation in the file',null,
+    row('maths','Number every equation','',null,
       function(){eqNumberAll(true);});
-    row('trash','Take every number off','references to the equations then have nothing to say',
-      null,function(){eqNumberAll(false);});
+    row('trash','Remove every number','',null,function(){eqNumberAll(false);});
   }
   /* ---- the buttons' state ---------------------------------------------------- */
   function eqnoSync(){
@@ -61095,15 +61154,14 @@
     var dsp=$('#eq-display'),lab=dsp&&dsp.closest('label');
     if(!lab||lab.parentNode.querySelector('.eq-num')) return;
     var l2=document.createElement('label');l2.className='find-ck eq-numck';
-    l2.title='Give the equation a number, (1), (2)..., that a cross-reference can '
-      +'refer to';
+    l2.title='Number the equation so a cross-reference can point to it';
     var ck=document.createElement('input');ck.type='checkbox';ck.className='eq-num';
     l2.appendChild(ck);
     l2.appendChild(document.createTextNode(' Number this equation'));
     lab.parentNode.insertBefore(l2,lab.nextSibling);
     /* the name references find the equation by: \eqref{eq:energy} */
     var l3=document.createElement('label');l3.className='eq-lblw';l3.hidden=true;
-    l3.title='The name a reference finds the equation by, as in \\eqref{eq:energy}';
+    l3.title='The name references use, as in \\eqref{eq:energy}';
     l3.appendChild(document.createTextNode('Label '));
     var inp=document.createElement('input');inp.type='text';inp.className='eq-lbl';
     inp.spellcheck=false;inp.autocomplete='off';inp.maxLength=64;
@@ -61117,7 +61175,7 @@
     lab.parentNode.insertBefore(l3,l2.nextSibling);
     /* a formula of several lines, a number on each */
     var l4=document.createElement('label');l4.className='find-ck eq-linesck';l4.hidden=true;
-    l4.title='A number on each line of an align or a gather, as LaTeX gives one';
+    l4.title='Number each line of an align or gather';
     var ck4=document.createElement('input');ck4.type='checkbox';ck4.className='eq-lines';
     l4.appendChild(ck4);
     l4.appendChild(document.createTextNode(' A number on each line'));
@@ -61670,8 +61728,7 @@
     add.type='submit';
     add.innerHTML=bic('plus')+' ';
     add.appendChild(document.createTextNode('Add value'));
-    add.title='Keeps the words under the name, to put wherever they are '
-      +'needed';
+    add.title='Save the value under its name';
     form.appendChild(fn);form.appendChild(fv);form.appendChild(add);
     if(over) form.appendChild(valEl('div','cmt-empty val-note',
       'The highlighted words become the first place of the value.'));
@@ -61682,9 +61739,7 @@
     });
     body.appendChild(form);
     if(!L.length){
-      body.appendChild(valEl('div','cmt-empty','A number or a few words '
-        +'used in several places: write it once here, put it where it is '
-        +'needed, and change it in one place.'));
+      body.appendChild(valEl('div','cmt-empty','Write a value once, use it anywhere, change it in one place.'));
     }
     L.forEach(function(x){
       var card=valEl('div','proof-card val-card');
@@ -61697,8 +61752,7 @@
       var inp=valEl('input','val-in val-say');
       inp.type='text';inp.value=x.v;inp.maxLength=VAL_MAX;
       inp.setAttribute('aria-label','What '+x.n+' says');
-      inp.title='What the value says. Changing the words here changes '
-        +'every place';
+      inp.title='What the value says; editing it updates every place';
       inp.addEventListener('change',function(){valSet(x.n,inp.value);});
       inp.addEventListener('keydown',function(e){
         if(e.key==='Enter'){e.preventDefault();inp.blur();}
@@ -62428,12 +62482,9 @@
     b.setAttribute('aria-pressed',lnkPickArm?'true':'false');
     b.title=lnkPickArm
       ?(lnkPickArm.first==null
-        ?'Waiting: click the first object to link, then the second. '
-          +'Press Link again, or Esc, to stop'
-        :'Waiting: click the other object to link. Press Link again, '
-          +'or Esc, to stop')
-      :'Link the selected objects. With one selected, press Link and then '
-        +'click the object to link it to';
+        ?'Click the first object, then the second. Esc stops'
+        :'Click the other object. Esc stops')
+      :'Link the selected objects, or one and the next you click';
   }
   function lnkPickCancel(quiet){
     if(!lnkPickArm) return;
@@ -63004,8 +63055,7 @@
     lnkSnipOn=on;
     if(on){
       document.addEventListener('keydown',lnkSnipKey,true);
-      toast('Snip links: drag across a link line to remove that link. '
-        +'Esc to stop snipping',6000);
+      toast('Drag across a link line to remove it. Esc stops',6000);
     } else document.removeEventListener('keydown',lnkSnipKey,true);
     if(typeof deckEl!=='undefined'&&deckEl)
       deckEl.classList.toggle('lnk-snipping',on);
@@ -63086,7 +63136,7 @@
     var box=document.createElement('div');box.className='lnk-show';
     function again(){lnkShowRows(host,withSel);}
     if(withSel) lnkCheckRow(box,lnkColoursOn,'#22c55e','Colour only',
-      'Highlight what follows and what each link points to, with no arrows',
+      'Colour linked objects instead of drawing arrows',
       function(){lnkColoursSet(!lnkColoursOn);again();});
     if(withSel) lnkCheckRow(box,lnkLinesOn,LNK_LINE,'Selected object',
       'An arrow for each link on the selected object',function(){
@@ -63125,8 +63175,7 @@
       rows.forEach(function(r){
         var key=r[3]||r[0],on=!!lnkOnly&&lnkOnly.indexOf(key)>=0;
         var fr=lnkCheckRow(grid,on,LNK_COL[key],lnkTypeLabel(r),
-          'Show only link lines of this type. Choose several to see them '
-          +'together',function(){
+          'Show only this type of link line',function(){
             var now=(lnkOnly||[]).filter(function(k){return k!==key;});
             if(!on) now.push(key);
             lnkOnlySet(now);again();
@@ -63188,8 +63237,7 @@
   /* the one switch, from the label, Object info and Link's menu */
   function lnkLinesToggle(){
     lnkLinesSet(!lnkLinesOn);
-    toast(lnkLinesOn?'Link lines on: each arrow points to what the object '
-      +'is linked to. Click a line to change what it links':'Link lines off');
+    toast(lnkLinesOn?'Link lines on. Click a line to change it':'Link lines off');
   }
   /* ---- Click a line: what it is ----
      Every type, ticked for each link between the two objects this way
@@ -63510,8 +63558,7 @@
       m.appendChild(hd);
       if(G.nodes.length<2){
         var none=document.createElement('div');none.className='lnk-g-none';
-        none.textContent='\u201c'+lnkShort(rootA)+'\u201d is not linked to '
-          +'any object. Select two or more objects, then Object \u2192 Link';
+        none.textContent='\u201c'+lnkShort(rootA)+'” is not linked to anything';
         m.appendChild(none);
         return;
       }
@@ -64118,8 +64165,7 @@
     var txt=kitText(kit),had=kitProjList(bn).filter(function(x){
       return x.kit.id===kit.id;})[0],id=had?had.fid:projNewId();
     if(txt.length>PROJ_TEXT_MAX){
-      toast('The kit’s pictures come to more than 4 MB, which is more than a '
-        +'project keeps in one file. The kit stays in this browser',8000);
+      toast('The kit’s pictures are over 4 MB, too big for a project; it stays in this browser',8000);
       return false;
     }
     projEdit(bn,function(r){
@@ -64255,8 +64301,7 @@
     askYes({title:'Update the open presentation'+(us.length===1?'':'s')
         +' using “'+kit.name+'”?',
       what:kitNames(us)+'. '+(ch?'Changed in the kit: '+ch+'. ':'')
-        +'A colour or a style changed in a presentation since it was given the '
-        +'kit stays as it is there.',
+        +'Colours or styles changed in a presentation stay as they are.',
       ok:'Update '+(us.length===1?'the presentation':us.length
         +' presentations'),cancel:'Not now'},function(y){
       if(y!==true){done(0);return;}
@@ -64280,8 +64325,7 @@
       var e=kitById(p.kit.id);
       if(!e||!e.kit||e.kit.v<=p.kit.v||kitSame(e.kit,p.kit)) return;
       kitTold[p.name]=1;
-      toast('The brand kit “'+e.kit.name+'” has changed since this '
-        +'presentation was given it. Design › Brand kit updates it here',9000);
+      toast('The brand kit “'+e.kit.name+'” has changed. Design › Brand kit updates it here',9000);
     });
   }
   /* what the ribbon's button says of it */
@@ -64290,8 +64334,7 @@
     if(!b) return;
     var k=pres&&pres.kit;
     b.title=(k?'This presentation uses the brand kit “'+k.name+'”. ':'')
-      +'Named colours, fonts, text styles, logos and pictures under one '
-      +'name, to give to any presentation and change in one place';
+      +'Colours, fonts, styles and logos to share across presentations';
     b.setAttribute('aria-pressed',String(!!k));
   }
 
@@ -64521,8 +64564,7 @@
   function kitRail(){
     var st=kitNow,rail=$('#kit-rail');
     rail.textContent='';
-    rail.appendChild(kitBtn('plus','New brand kit','A kit with a plain palette '
-      +'and the app’s own type, to change',function(){
+    rail.appendChild(kitBtn('plus','New brand kit','A plain kit to start from',function(){
         kitLeave(function(){kitMake(kitBlank('Brand kit'));});}));
     rail.appendChild(kitBtn('styles','From this presentation','Its colours, '
       +'fonts and text styles as they are now',function(){
@@ -64589,10 +64631,7 @@
     var y=host.scrollTop;
     host.textContent='';
     if(!k){
-      host.appendChild(kitEl('div','selpane-empty','A brand kit is named '
-        +'colours, fonts with what stands in for each, text styles, logos and '
-        +'pictures. Give one to a presentation, and a change to the kit can '
-        +'reach every presentation using it.'));
+      host.appendChild(kitEl('div','selpane-empty','Colours, fonts, text styles, logos and pictures, shared by presentations. A change to the kit can reach all of them.'));
       return;
     }
     var cols=kitEl('div','kit-cols'),left=kitEl('div','kit-left'),
@@ -64658,9 +64697,7 @@
     return key;
   }
   function kitColourSect(left,k){
-    var s=kitSect(left,'Colours','A colour with a use is one of the colours '
-      +'every slide is built from. An extra colour is in every colour menu '
-      +'under its own name.');
+    var s=kitSect(left,'Colours','Colours with a use build every slide. Extra colours appear in every colour menu.');
     var g=kitEl('div','kit-colours');
     k.colours.forEach(function(c){
       var r=kitEl('div','kit-row kit-crow');
@@ -64696,9 +64733,7 @@
       }));
   }
   function kitFontSect(left,k){
-    var s=kitSect(left,'Fonts','A font is named as it is named on the '
-      +'computer. Where the font is not installed, the first of the fonts '
-      +'named after it that is installed stands in.');
+    var s=kitSect(left,'Fonts','Name a font as installed. If it is missing, the next installed font in its list is used.');
     k.fonts=k.fonts||[];
     if(!$('#kit-fonts')){
       var dl=kitEl('datalist');dl.id='kit-fonts';
@@ -64729,8 +64764,7 @@
           kitTouch(true);},'kit-x'));
       s.appendChild(r);
     });
-    s.appendChild(kitBtn('plus','Add a font','Offered at the top of the font '
-      +'list in presentations using the kit',function(){
+    s.appendChild(kitBtn('plus','Add a font','Listed first in the font menu',function(){
         k.fonts.push({r:'',name:'Georgia'});kitTouch(true);}));
   }
   function kitColourOpts(k,v){
@@ -64802,9 +64836,7 @@
     })).then(function(){return n;});
   }
   function kitPicSect(left,k){
-    var s=kitSect(left,'Logos and pictures','In Insert, Image in presentations '
-      +'using the kit. A picture changed in the kit changes on the slides it '
-      +'is on.'),g=kitEl('div','kit-pics-g');
+    var s=kitSect(left,'Logos and pictures','In Insert › Picture. Changing a picture here changes it on every slide.'),g=kitEl('div','kit-pics-g');
     (k.pics||[]).forEach(function(p){
       var c=kitEl('div','kit-piccard'),im=document.createElement('img');
       im.src=p.src;im.alt='';
@@ -64944,11 +64976,9 @@
     if(!st.fresh){
       f.appendChild(kitBtn('download','Export','The kit as one file, to import on '
         +'another computer',function(){kitExport(kitNorm(k));}));
-      if(e.mine||e.proj) f.appendChild(kitBtn('trash','Delete','Forget the kit '
-        +'here. A presentation using it keeps its look and its copy of the kit',
+      if(e.mine||e.proj) f.appendChild(kitBtn('trash','Delete','Delete the kit here; presentations keep their look',
         kitAskDelete));
-      if(mine) f.appendChild(kitBtn('unlink','Stop using the kit','This '
-        +'presentation keeps its look, and is not offered the kit’s changes',
+      if(mine) f.appendChild(kitBtn('unlink','Stop using the kit','Keep the look but stop taking kit changes',
         kitStop));
     }
     f.appendChild(kitEl('span','deck-spring'));
@@ -65031,7 +65061,7 @@
     var st=kitNow,k=st.work;
     askYes({title:'Delete “'+k.name+'”?',
       what:'It goes from this browser'+(kitProj()?' and this project':'')
-        +'. Presentations using it keep their look, and their copy of the kit.',
+        +'. Presentations using it keep their look.',
       ok:'Delete the kit',cancel:'Keep the kit',danger:true},function(y){
       if(y!==true) return;
       kitDelete(k.id,function(){
@@ -65485,8 +65515,7 @@
       /* Only the 'kept' state has no source to re-read. A link can be
          re-read, and can go missing. */
       if(picState(a2)==='kept'){
-        if(isMmd(a2)){toast('Drawn from its Mermaid text: double-click to '
-          +'change the text');return;}
+        if(isMmd(a2)){toast('Double-click to edit the Mermaid text');return;}
         toast('Pasted \u2014 no source file');
         return;
       }
@@ -65538,25 +65567,18 @@
     if(r.kind==='Picture'&&(r.pic==='link'||r.pic==='path')){
       act(r.pic==='link'?'Link only':'Embedded',
         r.pic==='link'
-          ?('Only the address is kept, so the deck is smaller \u2014 and '
-            +'the picture is missing wherever '+r.from+' cannot be '
+          ?('Only the address is kept; missing if '+r.from+' cannot be '
             +'reached. Click to read it into the deck.')
-          :('The bytes are in the deck, so it cannot go missing. Click '
-            +'to keep only the address instead (smaller, but loaded '
-            +'from '+r.from+' every time).'),
+          :('Stored in the deck. Click to keep only the address (smaller, loaded from '+r.from+' every time).'),
         function(){
           var s2=pres.slides[r.si],a2=s2&&(s2.annots||[])[r.ai];
           if(a2) picSetLink(a2,r.pic!=='link');
         },r.pic==='link');
     }
     act('Refresh',ref
-      ?('Re-read this figure from ' + r.from + ' and keep the new copy '
-        + '\u2014 only this one')
-      :r.pic==='path'?('Re-read this picture from '+r.from+' and keep the '
-        +'new copy \u2014 only this one')
-      :r.pic==='link'?('Loaded from '+r.from+' every time the deck opens. '
-        +'Nothing is stored, so there is nothing to refresh \u2014 press '
-        +'to read it into the deck instead.')
+      ?('Re-read only this figure from ' + r.from)
+      :r.pic==='path'?('Re-read only this picture from '+r.from)
+      :r.pic==='link'?('Loaded from '+r.from+' each time; nothing to refresh. Press to store it in the deck.')
       :r.pic==='file'?('Re-read this picture from '+r.from)
       :'Pasted or dropped, so the deck holds the only copy',
       function(){imgRefreshRow(r);});
@@ -65564,12 +65586,8 @@
       var live=(typeof refIsLive==='function')&&refIsLive(ref);
       act(live?'Live link':'Kept',
         live
-          ?('Loads from the notebook every time this deck opens. If the '
-            +'notebook moves or changes, so does this figure. Click to '
-            +'keep the copy that is in the deck instead.')
-          :('The copy in the deck is what you see, so it cannot go '
-            +'missing. Click to make it a live link that re-reads from '
-            +'the notebook every time.'),
+          ?('Reloads from the notebook each time. Click to keep the deck’s copy instead.')
+          :('The deck’s copy is shown. Click to make it a live link to the notebook.'),
         function(){
           setRefLive(ref,!refIsLive(ref));
           markDirty();
@@ -65748,8 +65766,7 @@
       var inv=document.createElement('button');
       inv.className='dbtn vw-opt';
       inv.innerHTML=bic('image')+' Sources';
-      inv.title='The pictures and figures on this slide, what each was '
-        +'made from, and whether it is locked in place';
+      inv.title='This slide’s pictures and figures, their sources and locks';
       inv.addEventListener('click',function(){
         overlayHide(hum);
         var ib=$('#hm-images'); if(ib) ib.click();
@@ -65760,17 +65777,14 @@
       var appMode=(APP.mode==='app');
       menuHead(hum,'every figure at once');
       [['lock','Lock all figures',
-        appMode?('Pin every frame to its notebook’s current git commit '
-          +'— updates stop changing them')
-          :('Needs the Junoview app: locking reads git through the local '
-            +'server, and this page was exported as a standalone file.'),
+        appMode?('Pin every figure to its notebook’s current git commit')
+          :('Needs the Junoview app (not a standalone export)'),
         function(){lockAllFrames();}],
        ['unlock','Unlock all',
         'Every frame follows notebook updates again',
         function(){unlockAllFrames();}],
        ['reload','Load locked versions',
-        'Fetch every locked figure’s content from git — the '
-          +'notebooks don’t need to be open',
+        'Load every locked figure from git; notebooks need not be open',
         function(){loadLockedVersions();}]]
         .forEach(function(r){
           var b=document.createElement('button');
@@ -66048,9 +66062,7 @@
       b.setAttribute('aria-pressed',b.dataset.nav===how?'true':'false');});
     list.innerHTML='';
     if(!fr.length){
-      list.innerHTML='<div class="selpane-empty">No pages yet. Add a '
-        +'notebook figure or a picture above, or drop picture files here.'
-        +'</div>';
+      list.innerHTML='<div class="selpane-empty">No pages yet.';
     }
     fr.forEach(function(f,i){
       var row=document.createElement('div');
@@ -66107,8 +66119,7 @@
           'fp-own');
       else if(f&&(f.src||f.ref))
         act(bic('width')+' Resize page','Take page '+(i+1)+' out of the '
-          +'book\u2019s box, so its width and height can be dragged on '
-          +'their own. It still shows only with this page',
+          +'book so it can be sized on its own; it still shows only with this page',
           function(){flipUnlink(a,i);},'fp-own');
       act(bic('trash')+' Remove','Remove page '+(i+1)+' from the book',
         function(){flipDrop(i);},'fp-rm');
@@ -66394,8 +66405,7 @@
       host.hidden=false;
       var hint=document.createElement('div');
       hint.className='fp-tielab';
-      hint.textContent='A caption or label can show with one page only. '
-        +'Select it on the slide, then pick its page here.';
+      hint.textContent='Select a caption on the slide, then pick its page here.';
       host.appendChild(hint);
       return;
     }
@@ -66630,17 +66640,14 @@
         }
         startPick(idx);}],
      [bic('image'),'A picture from this computer',
-      'Choose an image file. Junoview keeps a link to the file where the '
-      +'browser allows it, so Refresh can re-read it later',
+      'Choose an image file; Refresh can re-read it later',
       function(){objInto=idx;var b=$('#et-image'); if(b) b.click();}],
      [bic('paste'),'A picture on the clipboard',
       'Paste a screenshot or a copied image straight into this frame',
       function(){objInto=idx;pasteObjImage();}],
      [bic('link'),'A path or a link',
       picCanEmbed()
-        ? 'A file on this computer or a web address. Either is READ and '
-          +'kept in the deck, and remembers where it came from so you '
-          +'can re-read it.'
+        ? 'A file path or web address, stored in the deck and re-readable'
         : 'A web address. It is read and kept in the deck, and remembers '
           +'where it came from so you can re-read it; a site that '
           +'refuses the read leaves it as a link, and that is said.',
@@ -66798,6 +66805,11 @@
   var overlayNow=null;
   function overlaySync(){
     overlayNow=overlayStack.length?overlayStack[overlayStack.length-1]:null;
+    /* The Files pane's tab is fixed above the whole editor layer, so a
+       menu inside it that reaches the window's edge would open under the
+       tab: the tab stands down while one is open (app.css) */
+    document.body.classList.toggle('deck-menu-open',
+      overlayStack.some(function(o){return !o.menu.hidden;}));
   }
   function overlayCloseOne(o){
     o.menu.hidden=true;
@@ -67381,9 +67393,7 @@
     if(!opts.some(function(x){return x[0]===scope;})) scope=opts[0][0];
     var last=picSmallPrefs();
     askText({title:'Make pictures smaller',
-      what:'Each picture is changed only where the result is smaller. The '
-        +'original of each picture stays in this browser, for exports and '
-        +'for Undo.',
+      what:'Only pictures that get smaller change. Originals stay in this browser for exports and Undo.',
       rows:[
         {k:'scope',type:'select',label:'Which pictures',options:opts,value:scope},
         {k:'crop',type:'check',label:'Delete the cropped-away parts',
@@ -67391,8 +67401,7 @@
           note:'The part of the picture the crop shows becomes the picture.'},
         {k:'fit',type:'check',label:'Fit the resolution to the size shown',
           value:last.fit!==false,
-          note:'No more than twice the pixels the picture’s box covers on a '
-            +'slide 1920 pixels wide: a long plot by the plot’s own box.'},
+          note:'At most twice the pixels its box covers on a 1920-pixel slide.'},
         {k:'webp',type:'select',label:'Store as',value:last.webp||'near',
           options:[['near','WebP, 90% quality (smallest)'],
             ['exact','WebP, exact'],['keep','The kind each picture is now']]}],
@@ -67459,8 +67468,7 @@
     },Promise.resolve()).then(function(){
       picSmallBusy=false;
       if(!found.length){
-        toast('No picture would be smaller: each is as small as these '
-          +'choices make it',7000);
+        toast('No picture would get smaller',7000);
         return;
       }
       var before=0,after=0;
@@ -67677,8 +67685,7 @@
     if(f.ov&&f.ov.parentNode) f.ov.parentNode.removeChild(f.ov);
     if(!commit) return;
     if(f.pts.length<3){
-      toast('That outline was too small to crop with \u2014 nothing '
-        +'changed');
+      toast('Outline too small to crop');
       return;
     }
     var s=pres.slides[cur],a=(s&&s.annots||[])[f.idx];
@@ -67820,8 +67827,7 @@
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
     if(typeof renderFilm==='function') renderFilm();
-    toast('Zoom callout added \u2014 it arrives with a Grow. Ctrl+Z '
-      +'undoes it');
+    toast('Zoom callout added. Ctrl+Z undoes it');
   }
   /* ---- Pictures that zoom together ----
      a.sync is a per-slide number, like a.grp: pictures with the same one
@@ -67865,8 +67871,7 @@
     b.setAttribute('aria-pressed',on.toString());
     b.title=on
       ?'These zoom together. Press to unlink them'
-      :'Select two or more pictures: when one is enlarged in the show '
-        +'they all come up together, side by side';
+      :'Select two or more pictures to enlarge together in the show';
   }
   /* how far one edge's trim may go: up to the opposite edge's trim, less
      the sliver of picture that must remain */
@@ -67986,8 +67991,7 @@
     var fc=document.createElement('button');fc.type='button';
     fc.className='ci-trim';
     fc.innerHTML=bic('pen')+' Draw the crop yourself';
-    fc.title='Drag around the part you want to keep. Everything outside '
-      +'the outline is hidden; the picture itself is untouched';
+    fc.title='Drag around the part to keep; the picture itself is not changed';
     fc.addEventListener('click',function(e){
       e.stopPropagation();
       overlayHide(menu);
@@ -68041,8 +68045,7 @@
     }
     /* Reset removes everything: trim, shape and drawn outline. The
        picture itself is never altered, so nothing is lost. */
-    var rs=act('reset','Remove the crop','Show the whole picture again: '
-      +'the trim, the shape and any drawn outline all go',function(){
+    var rs=act('reset','Remove the crop','Show the whole picture again',function(){
       fmtApply(function(a){
         /* a finished trim lives in the window, so Reset also puts the
            window back to the whole picture */
@@ -68054,8 +68057,7 @@
     rs.classList.add('ci-reset');
     /* permanent removal (picCropDelete) */
     var dl=act('trash','Delete the cropped regions',
-      'Take what the crop hides out of the picture for good. The slide '
-      +'looks the same',function(){overlayHide(menu);picCropDelete(false);});
+      'Delete the hidden parts for good; the slide looks the same',function(){overlayHide(menu);picCropDelete(false);});
     var da=act('trash','Delete the cropped regions of every picture',
       'The same for every cropped picture of this presentation; the saving '
       +'is worked out and asked first',
@@ -68183,14 +68185,12 @@
     var reset=document.createElement('button');
     reset.className='anim-mini wide rd-reset';
     reset.textContent='Back to automatic';
-    reset.title='Forget the authored order \u2014 read top to bottom, '
-      +'left to right again';
+    reset.title='Read top to bottom, left to right again';
     reset.addEventListener('click',function(e){e.stopPropagation();
       var s2=pres.slides[cur]; if(!s2) return;
       delete s2.rord;
       markDirty();rdRepaint();render2();
-      toast('Automatic reading order \u2014 top to bottom. '
-        +'Ctrl+Z brings the authored one back.');
+      toast('Automatic reading order. Ctrl+Z undoes it.');
     });
     p.appendChild(reset);
     function rdRepaint(){
@@ -68659,17 +68659,14 @@
          show */
       +'<span class="jvp-sub" id="jvp-tod" title="The time now"></span>'
       +'<button class="jvp-b" id="jvp-laser" aria-pressed="false" '
-      +'title="Point at the current slide here and a red dot shows on the '
-      +'audience\u2019s screen (P)">Laser</button>'
+      +'title="Show a red dot on the audience’s screen (P)">Laser</button>'
       +'<button class="jvp-b" id="jvp-lens" aria-pressed="false" '
-      +'title="Point at the current slide here and the audience sees that '
-      +'part magnified (M)">Magnifier</button>'
+      +'title="Magnify part of the slide for the audience (M)">Magnifier</button>'
       +'<button class="jvp-b" id="jvp-grid" aria-pressed="false" '
-      +'title="Every slide at once \u2014 click one to go there (G)">'
+      +'title="All slides; click one to go there (G)">'
       +'Slides</button>'
       +'<button class="jvp-b" id="jvp-black" aria-pressed="false" '
-      +'title="Black the screen the audience sees (B). Again to bring it '
-      +'back">Black screen</button>'
+      +'title="Black out the audience’s screen (B)">Black screen</button>'
       +'<button class="jvp-b" id="jvp-end" title="End the show">'
       +'End show</button>'
       +'</div>'
@@ -68710,8 +68707,7 @@
         'width=1100,height=720,menubar=no,toolbar=no');
     }catch(err){w=null;}
     if(!w){
-      toast('Your browser blocked the presenter window — allow pop-ups '
-        +'for this page and try again');
+      toast('Presenter window blocked: allow pop-ups for this page and try again');
       return;
     }
     presWin=w;
@@ -69021,8 +69017,7 @@
           if(say&&say.enough){
             jen.textContent='Skip just '+lateNames(say.enough.pick)
               +', '+lateClock(say.enough.sec);
-            jen.title='Enough to catch up: the fewest optional slides '
-              +'ahead that cover how far behind you are';
+            jen.title='The fewest optional slides to skip to catch up';
             jen.dataset.only=say.enough.pick.map(function(x){return x.i;})
               .join(',');
           }
@@ -69085,22 +69080,17 @@
   var TRANS=[
     ['','Cut','Nothing — the next slide is simply there.'],
     ['fade','Fade','The old slide fades into the new slide.'],
-    ['black','Fade through black','The old slide fades to black, and the '
-     +'new slide comes up out of it.'],
+    ['black','Fade through black','The old slide fades to black, then the new one appears.'],
     ['push','Push','The new slide pushes the old slide off.'],
-    ['wipe','Wipe','The new slide is uncovered along an edge that crosses '
-     +'the old slide.'],
+    ['wipe','Wipe','An edge sweeps across to reveal the new slide.'],
     /* more kinds (45c-transitions.js has their directions) */
     ['cover','Cover','The new slide slides in over the old slide.'],
     ['uncover','Uncover','The old slide slides off, and the new slide is '
      +'underneath.'],
-    ['split','Split','The new slide opens from the middle, or closes over '
-     +'the old slide.'],
+    ['split','Split','The new slide opens from or closes to the middle.'],
     ['zoom','Zoom','The old slide grows and fades into the new slide.'],
     ['move','Move matching objects',
-     'Anything on both slides slides, grows or shrinks from where it '
-     +'was to where it is. Duplicate a slide and move something, and '
-     +'this is what you get.']
+     'Objects on both slides move and resize between them.']
   ];
   var TRANS_MS=420;
   /* How long. Each kind has its own natural length: a push as slow as a
@@ -70504,21 +70494,15 @@
     var how=fszHist();
     if(saveTarget==='file'){
       if(how==='none')
-        return keep+'are kept in this browser only: File size is set to '
-          +'write no versions into the file (Save ▾ › File size).';
-      return keep+'are kept in this browser, and each save writes the '
-        +'versions into the file as well'
+        return keep+'are kept in this browser only (Save ▾ › File size writes no versions into the file).';
+      return keep+'are kept in this browser, and each save writes the versions into the file'
         +(how==='all'?', with every picture'
-          :', without the pictures that are no longer in the presentation')
-        +' — so the versions open with the file anywhere, and anyone '
-        +'you send the file to can see the versions. Save ▾ › '
-        +'File size chooses what the file carries.';
+          :', without removed pictures')
+        +'. Anyone you send the file to can see the versions. Save ▾ › File size changes this.';
     }
     if(saveTarget==='project')
-      return keep+'are kept in this browser only: the project file does '
-        +'not carry the versions.';
-    return keep+'are kept in this browser only. Saved to a file, the '
-      +'versions go inside the file, to open with the file anywhere.';
+      return keep+'are kept in this browser only; the project file does not carry the versions.';
+    return keep+'are kept in this browser only. Saved to a file, the versions go inside the file.';
   }
   /* ...and in a line, which is what History's head shows; the longer
      wording is behind the head's "?" */
@@ -70731,17 +70715,14 @@
     /* written out as literal bic() calls: the icon contract test reads
        this source (45-images.js openObjSrc says why) */
     [[bic('upload'),'From computer',toProj
-      ?'A picture file from this computer, kept in the project’s images folder'
-      :'A picture file from this computer','computer',picFromComputer],
-     [bic('cellcard'),'From notebook','A figure of an open notebook, kept up '
-      +'to date with it','notebook',picFromNotebook],
-     [bic('link'),'From web','A picture at a web address','web',picFromWeb],
-     [bic('doc'),'From a PDF','Pages of a PDF, each a picture, chosen from '
-      +'pictures of them','pdf',function(){
+      ?'Kept in the project’s images folder':'','computer',picFromComputer],
+     [bic('cellcard'),'From notebook','Kept up to date','notebook',picFromNotebook],
+     [bic('link'),'From web','','web',picFromWeb],
+     [bic('doc'),'From a PDF','Pick pages','pdf',function(){
         openPdfFile(isLogbook()?'text':'here');}],
-     [bic('folder'),'From files',bn?('A picture already in “'+bn+'”: in its '
-      +'images folder or in any of its files'):'A picture already in this '
-      +(kindWord(presKind(pres))||'presentation'),'files',function(){picFilesOpen();}]
+     [bic('folder'),'From files',bn?('Already in “'+bn+'”')
+      :'Already in this '+(kindWord(presKind(pres))||'presentation'),
+      'files',function(){picFilesOpen();}]
     ].concat(kitPics().length?[[bic('brandkit'),'From the brand kit',
       'A logo or a picture of “'+pres.kit.name+'”','kit',
       function(){kitPicsOpen(btn);}]]:[]).forEach(function(r){
@@ -70920,8 +70901,7 @@
     if(!shown.length){
       grid.appendChild(pfEl('p','pfp-hint pp-none',rows.length
         ?'No picture matches. Try another name, or In every file.'
-        :(bn?'No pictures in the project yet. Upload pictures adds some to '
-          +'its images folder, ready to use in any of its files.'
+        :(bn?'No pictures in the project yet.'
           :'No pictures in this '+(kindWord(presKind(pres))||'presentation')
           +' yet. From computer adds one.')));
     }
@@ -70947,8 +70927,7 @@
       cell.appendChild(t);
       /* Copy, to paste into another file of the project */
       if(r.k==='file'){
-        var cp=pfBtn(bic('copy'),'Copy','Copy “'+r.f.path+'”: Ctrl+V puts the '
-          +'picture on a slide of any file of the project, tied to the file',
+        var cp=pfBtn(bic('copy'),'Copy','Copy “'+r.f.path+'”; Ctrl+V pastes it into any file of the project',
           function(){overlayHide(d);projPicCopy(bn,r.f.id);});
         cp.className+=' pjt-copy';
         cell.appendChild(cp);
@@ -70963,9 +70942,7 @@
       done.id='pic-pick-done';
       acts.appendChild(done);
     } else if(bn){
-      var up=pfBtn(bic('upload'),'Upload pictures…','Add pictures from this '
-        +'computer to the project’s images folder, ready to use in any of its '
-        +'files',function(){
+      var up=pfBtn(bic('upload'),'Upload pictures…','Add pictures to the project’s images folder',function(){
           projUploadAsk(bn,'images',function(){picFilesDraw();},'image/*');});
       up.id='pic-pick-up';
       acts.appendChild(up);
@@ -71070,14 +71047,11 @@
     var side={l:'From the left',r:'From the right',t:'From the top',
       b:'From the bottom',lt:'From the top left',rt:'From the top right',
       lb:'From the bottom left',rb:'From the bottom right'};
-    var split={vo:['Opening to the sides','The new slide opens from the '
-        +'middle, to the left and the right'],
-      vi:['Closing from the sides','The new slide closes over the old slide '
-        +'from the left and the right'],
+    var split={vo:['Opening to the sides','The new slide opens from the middle, left and right'],
+      vi:['Closing from the sides','The new slide closes in from the left and right'],
       ho:['Opening up and down','The new slide opens from the middle, up '
         +'and down'],
-      hi:['Closing from top and bottom','The new slide closes over the old '
-        +'slide from the top and the bottom']};
+      hi:['Closing from top and bottom','The new slide closes in from the top and bottom']};
     var has={push:'r l t b',wipe:'l r t b lt rt lb rb',
       cover:'r l t b lt rt lb rb',uncover:'r l t b lt rt lb rb',
       split:'vo vi ho hi'}[base];
@@ -71383,7 +71357,7 @@
     ov.style.left=(r.left-w.left+wrap.scrollLeft)+'px';
     ov.style.top=(r.top-w.top+wrap.scrollTop)+'px';
     ov.style.width=r.width+'px';ov.style.height=r.height+'px';
-    ov.title='Playing this slide\u2019s transition. A press or Esc stops it';
+    ov.title='Playing the transition; click or Esc stops it';
     wrap.appendChild(ov);
     var run={ov:ov,t:0,end:null,key:function(e){
       if(e.key!=='Escape') return;
@@ -71963,7 +71937,7 @@
     }
     btn(bic('image'),'Picture',fp&&fp.k==='pic',
       fp&&fp.k==='pic'?'Pick another picture from this computer'
-        :'Fill with a picture from this computer, cropped to fit or tiled',function(){
+        :'Fill with a picture, cropped or tiled',function(){
         fpAskPicture(bb,function(v){
           var was=o.get();
           if(was&&was.k==='pic'){
@@ -71976,8 +71950,7 @@
       function(){
         o.put(fpNorm({k:'pat',p:'wdUpDiag',f:o.ink||'@accent',b:o.ground||'@page'}),true);
         o.again();});
-    if(fp) btn(bic('trash'),'Remove',false,'Take the picture or pattern off: the colour the '
-      +'fill had is back',function(){o.put(null,true);o.again();});
+    if(fp) btn(bic('trash'),'Remove',false,'Remove the picture or pattern; the colour fill returns',function(){o.put(null,true);o.again();});
     host.appendChild(bb);
     if(fp&&fp.k==='pic') fpPicRows(bb,o);
     if(fp&&fp.k==='pat') fpPatRows(bb,o);
@@ -71986,7 +71959,7 @@
   function fpPicRows(bb,o){
     var fp=o.get();
     var seg=document.createElement('div');seg.className='bx-row fp-row';
-    [['','Crop to fit','The picture covers the whole area, what does not fit cut off'],
+    [['','Crop to fit','The picture fills the area; the rest is cut off'],
      ['1','Tile','The picture repeated, at the size you give']].forEach(function(p){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn etm fp-btn'+(!!fp.t===!!p[0]?' on':'');
@@ -72016,10 +71989,10 @@
       'How large each tile is: 100% is the picture’s own size');
     num('-x',fp.t?'Move across':'Across',fp.t?'Move the tiles across':'Which part shows, across',
       -100,100,'x',0,'%',fp.t?'How far the tiles are moved across, in tiles'
-        :'Which part of the picture shows where it is wider than the area');
+        :'Which part shows when the picture is wider than the area');
     num('-y',fp.t?'Move down':'Down',fp.t?'Move the tiles down':'Which part shows, down',
       -100,100,'y',0,'%',fp.t?'How far the tiles are moved down, in tiles'
-        :'Which part of the picture shows where it is taller than the area');
+        :'Which part shows when the picture is taller than the area');
   }
   function fpPatRows(bb,o){
     var fp=o.get(),g=document.createElement('div');g.className='fp-pats';
@@ -72547,8 +72520,7 @@
     pk.type='button';pk.className='dbtn etm';
     pk.innerHTML=bic('dropper')+' <span></span>';
     pk.querySelector('span').textContent=p.tc?'Pick another':'Pick from the picture';
-    pk.title='Click a colour in the picture: every part of the picture that has the '
-      +'colour becomes see-through';
+    pk.title='Click a colour in the picture to make it see-through';
     pk.addEventListener('click',function(e){
       e.stopPropagation();overlayHide(menu);pfxPick();});
     ht.appendChild(pk);
@@ -72560,8 +72532,7 @@
         picApply(function(q){delete q.tc;delete q.tt;});});
       fxRange(ht,{id:'fmt-pic-tt',label:'Near',aria:'How near a colour has to be',
         min:0,max:100,step:1,unit:'%',words:'percent',
-        tip:'How near a colour has to be to go with the one picked: 0% is that colour '
-          +'alone',
+        tip:'How close a colour must be to the picked one; 0% is exact',
         get:function(){return now().tt||0;},
         put:function(v,commit){picApply(function(q){q.tt=v;},null,!commit);}});
     }
@@ -72596,8 +72567,7 @@
       pfxColourAt(im,e.clientX,e.clientY).then(function(c){
         if(!c){toast('Click on the picture itself',4000);return;}
         picApply(function(q){q.tc=c;if(q.tt==null) q.tt=10;},
-          'The colour is see-through. Near, in Corrections, says how near a colour '
-          +'has to be');
+          'Colour is see-through. Adjust Near in Corrections');
       });
     };
     ['pointerdown','mousedown','click'].forEach(function(t){
@@ -73068,8 +73038,7 @@
       var ren=document.createElement('button');
       ren.className='dbtn dh-ren';
       ren.innerHTML=bic('pen');
-      ren.title='Give this version a name. Without one it goes by the '
-        +'time it was taken.';
+      ren.title='Name this version';
       ren.setAttribute('aria-label','Name this version');
       ren.addEventListener('click',function(ev){
         ev.stopPropagation();
@@ -73314,8 +73283,7 @@
         var warn=document.createElement('span');
         warn.className='dh-h2note';
         warn.textContent='Compared by position: this version is older '
-          +'than slide names, so an inserted slide shifts everything '
-          +'below it.';
+          +'than slide names, so an inserted slide shifts the ones below.';
         head.appendChild(warn);
       }
       body.appendChild(head);
@@ -73329,8 +73297,7 @@
         askYes({title:'Go back to this version?',
           what:'All '+(pres.slides||[]).length+' slides are replaced with '
             +'the '+((then.slides||[]).length)+' from '+histLabel(ent)
-            +'. A snapshot of where you are now is taken first, so this '
-            +'can be undone.',
+            +'. This can be undone.',
           ok:'Go back',cancel:'Stay here'},function(y){
           if(y!==true) return;
           snapTake('before going back').then(function(){
@@ -73343,9 +73310,7 @@
       var branch=document.createElement('button');
       branch.className='dbtn dh-all dh-branch';
       branch.innerHTML=bic('route')+' Branch from here';
-      branch.title='Go back to this version AND give what you do next '
-        +'its own name, so it shows as a branch instead of overwriting '
-        +'the line you were on';
+      branch.title='Go back to this version as a new branch';
       branch.addEventListener('click',function(){
         var suggest=ent.br?(ent.br+' 2'):'alternative';
         askText({title:'Branch from '+histLabel(ent),label:'Call this branch',
@@ -73371,9 +73336,8 @@
         mrg.className='dbtn dh-all dh-mergefrom';
         mrg.innerHTML=bic('merge')+' Merge '
           +(isStarboard()?'the board':'slides')+' from here';
-        mrg.title='Stay on '+mgBranchName(histBranch)+' and take what you '
-          +'choose from this version: a whole slide, objects of a slide, or '
-          +'one thing about an object';
+        mrg.title='Stay on '+mgBranchName(histBranch)+' and take slides or objects '
+          +'from this version';
         mrg.addEventListener('click',function(){
           histPanelClose();
           mgOpen({vid:ent.id});
@@ -73395,11 +73359,8 @@
           histWords=true;histCompare(ov,ent);});
         tabs.appendChild(wb);
       }
-      [['slide','By slide','Every slide that is different, and what is '
-        +'different about it'],
-       ['type','By type','The same changes grouped by what they ARE, '
-        +'with the slides each one happened on \u2014 for "did I recolour '
-        +'every heading?"'],
+      [['slide','By slide','Each changed slide and what changed'],
+       ['type','By type','The same changes grouped by kind'],
        ['pic','Pictures','The two versions side by side']]
         .forEach(function(p){
           var b=document.createElement('button');
@@ -73426,8 +73387,7 @@
           histAllSlides=cb.checked;histCompare(ov,ent);});
         lab.appendChild(cb);
         lab.appendChild(document.createTextNode(' every slide'));
-        lab.title='Off, this shows only the slides that differ \u2014 '
-          +'which on a forty-slide deck is the whole point';
+        lab.title='Off: only the slides that differ';
         tabs.appendChild(lab);
       }
       body.appendChild(tabs);
@@ -73516,9 +73476,7 @@
     wrap.appendChild(cap);
     var sel=document.createElement('select');
     sel.className='etm dh-vssel';
-    sel.title='By default a version is read against the deck you are '
-      +'editing. Pick another version to see what changed between the '
-      +'two of them instead.';
+    sel.title='Compare with the open deck or another version';
     var o0=document.createElement('option');
     o0.value='';o0.textContent='now (the deck you are editing)';
     if(isLogbook()) o0.textContent='now (the logbook you are editing)';
@@ -73566,11 +73524,12 @@
     if(fromId!==undefined) histHead=fromId||null;
     if(branch!==undefined) histBranch=branch||'';
     if(fromId!==undefined||branch!==undefined) histPtrSave(pres.name);
-    var pageWas=pres.page||null,bgWas=deckPageBg();
+    var pageWas=pres.page||null;
     var copy=JSON.parse(JSON.stringify(then));
     copy.name=pres.name;      /* the NAME is where you are, not where it was */
     pres=copy;              /* replace/delete every normPres key together */
-    if((pres.page||null)!==pageWas||deckPageBg()!==bgWas) deckZoom=0;
+    /* only another size of page is fitted again */
+    if((pres.page||null)!==pageWas) deckZoom=0;
     cur=0;activePane=-1;selAnnot=null;selSet=[];
     /* Installs this version's custom type registry. The undo stack is
        kept: its entries are JSON text, not references into the replaced
@@ -73638,12 +73597,11 @@
        title's "?" */
     var dht=ov.querySelector('.dh-t');
     if(dht) dht.parentNode.insertBefore(qBtn('A version is kept when you '
-      +'open the deck, save it or take a checkpoint, before anything that '
-      +'replaces it, and when you pause for half a minute after five '
+      +'open, save or take a checkpoint, and after five '
       +'minutes of work. A session of work is one dot, not one per change.'
       +'\n\n'+histWhere()
       +(APP.mode==='app'?'\n\nThis is the deck\u2019s own history. Git '
-        +'commits of the file it is saved in are in the notebook\u2019s '
+        +'commits of the file are in the notebook\u2019s '
         +'Info \u25be \u203a Version history.':''),'History'),
       dht.nextSibling);
     document.body.appendChild(ov);
@@ -73660,9 +73618,7 @@
     setTimeout(function(){
       var b=rail0.querySelector('[role="status"]');
       if(b&&document.body.contains(ov)&&pres&&vsTaking[vsKey(pres.name)])
-        b.textContent='Moving the versions of this presentation that an '
-          +'older Junoview kept into the smaller form: each picture is '
-          +'kept once. Done once for a presentation\u2026';
+        b.textContent='Making the old versions smaller…';
     },500);
     histIndex().then(function(ix){
       histIxCache=ix;
@@ -76191,10 +76147,8 @@
     st.ov.classList.toggle('mg-empty',!st.vid);
     if(!st.vid){
       $('#mg-rail').textContent='';
-      mgSayIn('This presentation has one branch, '+mgHere()+'. A branch is made '
-        +'in Home › History: pick a version there, then Branch from here. '
-        +'A slide can be taken from an older version too: pick the version '
-        +'above.');
+      mgSayIn('This presentation has one branch, '+mgHere()+'. Make a branch in '
+        +'Home › History with Branch from here, or pick an older version above.');
       mgFoot();
       return;
     }
@@ -76710,8 +76664,7 @@
       n.can+' change'+(n.can===1?'':'s')+' that only '+mgThere()+' made',
       function(){mgEvery();mgChosen(true);}));
     var wh=mgBtn('copy','Take the whole '+w,
-      'This '+w+' becomes the one on '+mgThere()+', with its notes, builds, '
-      +'comments and links. What only this branch changed goes with it',
+      'Put this '+w+' on '+mgThere()+', with its notes, builds, comments and links',
       function(){st.pick.whole=st.pick.whole?0:1;mgChosen(true);});
     wh.id='mg-whole';
     tog(wh,st.pick.whole);
@@ -78931,8 +78884,7 @@
         :(mine.length+' items show with'));
       var now=tieNow();
       var b0=rowIn(m,'Nothing — always shown',function(){setTie(null);},
-        'The default: it is on the slide from the moment its own build '
-        +'lets it be','none');
+        'Shown from the moment its own build shows it','none');
       if(!now) b0.classList.add('on');
       /* every series, in a box that scrolls when there are many */
       var box=document.createElement('div');
@@ -79226,9 +79178,8 @@
       check('Logarithmic value axis',a.ylog,function(a2,on){
         if(on) a2.ylog=1; else delete a2.ylog;});
       if(a.ylog&&a.stack&&ct!=='line'&&ct!=='scatter')
-        lab('Stacking wins: a stack is a sum of parts and a log axis '
-          +'has no addition on it, so this chart is drawn, exported and '
-          +'counted stacked.').className='np-lab cp-hint';
+        lab('Stacking rules out a log axis, so the axis stays '
+          +'linear.').className='np-lab cp-hint';
       if(ct==='scatter'&&d.numeric)
         check('Logarithmic horizontal axis',a.xlog,function(a2,on){
           if(on) a2.xlog=1; else delete a2.xlog;});
@@ -79348,9 +79299,8 @@
     });
     if((isBar||ct==='area')&&a.stack&&(a.series||[]).some(function(se){
       return se&&(se.band||se.trend);}))
-      lab('Stacked: bands and trend lines are not drawn \u2014 both '
-        +'describe a series\u2019 own values, and a stacked segment is '
-        +'drawn at a running total.').className='np-lab cp-hint';
+      lab('Bands and trend lines are not drawn on a stacked '
+        +'chart.').className='np-lab cp-hint';
     if(chartY2Ok(ct)||isH)
       lab('Error bars and bands come from the numbers: a column '
         +'\u201cName \u00b1\u201d is Name\u2019s error bar, \u201cName lo\u201d '
@@ -79390,8 +79340,7 @@
     var idx=s.annots.indexOf(na);
     var l=stage.querySelector('.annot-layer');
     if(l&&idx>=0) selectAnnot(l,idx);
-    if(data) toast('A chart of the table\u2019s numbers, beside it \u2014 '
-      +'linked, so updating the table updates it');
+    if(data) toast('Chart added, linked to the table');
     else chartDataDlg(idx);
     return na;
   }
@@ -80426,16 +80375,13 @@
   }
   /* what the numbers pop-up says about the grid, per type */
   function chartGridNote(ct){
-    if(ct==='hist') return 'A column of values for each series, with its '
-      +'name at its head. A blank cell is left out. Paste a column from a '
-      +'spreadsheet into any cell.';
-    if(ct==='box') return 'A column of values for each group, with the '
-      +'group’s name at its head. A blank cell is left out. Paste '
-      +'columns from a spreadsheet into any cell.';
-    if(ct==='waterfall') return 'A row for each step: a number above zero '
-      +'goes up, one below zero goes down. Tick Total on a row that stands '
-      +'on zero; with no number typed, the total is worked out from the '
-      +'steps above.';
+    if(ct==='hist') return 'One column per series, its name at the top. Blank '
+      +'cells are skipped.';
+    if(ct==='box') return 'One column per group, its name at the top. Blank cells '
+      +'are skipped.';
+    if(ct==='waterfall') return 'One row per step: up if above zero, down if '
+      +'below. Tick Total '
+      +'for a total bar; left blank, it adds up the steps above.';
     return '';
   }
   /* ---- Animation: the effect, the build order, and the pane ----
@@ -80895,13 +80841,11 @@
     ac.list.forEach(function(x){
       if(ac.now===x.c) hit=true;
       row('Goes when '+x.who.slice(0,34)+' arrives',
-        'One click: that arrives, this goes \u2014 which is what '
-        +'replacing a picture actually is','exit',ac.now===x.c,
+        'On one click, that arrives and this goes','exit',ac.now===x.c,
         function(){claimSet(s,ac.tl,idx,'out',x.c);});
     });
     row('Goes on one more click at the end',
-      'Adds a click of its own, on which this object leaves and '
-      +'nothing arrives','exit',now!=null&&!hit,
+      'Leaves on a click of its own','exit',now!=null&&!hit,
       function(){claimSet(s,ac.tl,idx,'out',null);});
   }
   function animOutSync(){
@@ -81737,8 +81681,7 @@
         if(typeof paneShow==='function') paneShow('animpane');
         if(typeof animTabSet==='function') animTabSet('cfg');
         if(typeof animCfgSync==='function') animCfgSync();
-        toast('Highlight on \u2014 its colour, its size and what the '
-          +'other bullets do are in the Animation pane, under Configure');
+        toast('Highlight on. Change it in the Animation pane, under Configure');
       }
     }
     var revealb=$('#anim-by-reveal');
@@ -81967,8 +81910,7 @@
          ones on the slide's amber badges */
       if(total){
         var key=document.createElement('div');key.className='anim-key';
-        key.textContent='Each number is a click while presenting, and '
-          +'the same number is on the object on the slide.';
+        key.textContent='Each number is a click, shown on its object.';
         menu.appendChild(key);
       }
       var list=document.createElement('div');list.className='anim-seq';
@@ -82126,8 +82068,7 @@
       function joinAct(c,x){
         var me=tl[c][x];
         if(x>0&&me.k==='p') return ['\u2702 Own click',
-          'Give each bullet of this box on this click a click of its own, '
-          +'in order',function(){rewrite(ownClicks(c,me.i));},false];
+          'Give each bullet its own click, in order',function(){rewrite(ownClicks(c,me.i));},false];
         if(x>0) return ['\u2702 Own click',
           'Give this a click of its own, straight after',
           function(){rewrite(tlMove(tl,c,x,c,'after'));},false];
@@ -82207,11 +82148,10 @@
           /* every row's last button is Remove, and its tip says what
              stays ("None" and "Stays" read as states, not verbs) */
           if(cl.k==='out') acts.push(['\u2715 Remove',
-            'Take this click off \u2014 the object stays on the slide to '
-            +'the end',
+            'Remove this click; the object stays to the end',
             function(){delete a.out;renumber(s);commit(s);},false]);
           else if(cl.k==='focus') acts.push(['\u2715 Remove',
-            'Take this click off \u2014 the object stays as it is',
+            'Remove this click; the object stays as it is',
             function(){delete a.focus;renumber(s);commit(s);},false]);
           else if(cl.k==='path') acts.push(['\u2715 Remove',
             'Take this path off \u2014 the object stays on the slide',
@@ -82606,8 +82546,7 @@
     ['fadein','Fade, one per click',
      'Every object arrives on its own click, fading'],
     ['auto','Play by itself',
-     'Every object after the first arrives a second after the one '
-     +'before \u2014 no clicks to press'],
+     'Each object arrives a second after the last, without clicks'],
     ['still','Stop all movement','Takes every movement off this slide']];
   function lifeIcon(id){
     if(id==='calm') return bic('bob');
@@ -82889,8 +82828,7 @@
       if(dis) c.disabled=true;
       /* explains why the button can be greyed */
       if(dis&&p[0]==='#anim-withprev')
-        c.title='This is the first click, so there is nothing before it '
-          +'to go with';
+        c.title='The first click has nothing before it';
     });
     if(cfgOn('#anim-afterprev')){
       var sec=animAfterSec(($('#anim-delay')||{}).value)||1;
@@ -82995,8 +82933,7 @@
         cfgRange(host,'Down',g.r,1,6,1,function(v){return String(v);},
           'Panels down',function(v){
             animSetPanels(g.c+'x'+Math.round(v));animCfgSync();});
-        cfgNote(host,'Each panel is a click, left to right and then down. '
-          +'The covers are the page\u2019s own colour.');
+        cfgNote(host,'Each panel is a click, left to right, then down.');
       }
     }
     cfgLeaves(host);
@@ -83014,9 +82951,7 @@
       'On the slide to the end',
       function(){if(leaving){cfgPress('#anim-out');animCfgSync();}});
     cfgChip(r4,bic('exit'),'Disappear',leaving,
-      'Leaves partway through, on a click of its own. The caret beside '
-      +'Disappear on the ribbon makes it go as something else '
-      +'arrives instead',
+      'Leaves on a click of its own',
       function(){if(!leaving){cfgPress('#anim-out');animCfgSync();}});
     if(leaving){
       var say=$('#anim-out-say');
@@ -83075,24 +83010,21 @@
       motionOpt('ease',v);});
     cfgRange(host,'Starts after',o.dl,0,20,0.25,function(v){
       return v?(v+'s'):'straight away';},
-      'Seconds it waits before it starts moving \u2014 counted from '
-      +'the moment it arrives',function(v){motionOpt('dl',v);});
+      'Seconds after it arrives before it moves',function(v){motionOpt('dl',v);});
     cfgRange(host,'Repeat',o.n,0,50,1,function(v){
       return v?(v+(v===1?' time':' times')):'for ever';},
-      'How many cycles it runs before it settles. 0 keeps going',
+      'Cycles before it stops; 0 keeps going',
       function(v){motionOpt('n',v);});
     var dr=cfgRow(host);
     cfgChip(dr,bic('rotr'),'This way',o.dir>0,'',
       function(){motionOpt('dir',1);});
     cfgChip(dr,bic('rotl'),'The other way',o.dir<0,
-      'Runs the cycle backwards \u2014 the way a spin turns, which side '
-      +'a wobble starts on',function(){motionOpt('dir',-1);});
+      'Run the cycle the other way',function(){motionOpt('dir',-1);});
     var acts=cfgRow(host,'cfg-acts');
     var pv=document.createElement('button');
     pv.type='button';pv.className='anim-mini';
     pv.textContent='Play it here';
-    pv.title='Runs it on the slide for a moment, so you can see the '
-      +'numbers you just set';
+    pv.title='Play the movement on the slide';
     pv.addEventListener('click',function(){
       if(typeof motionPreview==='function') motionPreview(a.motion);});
     acts.appendChild(pv);
@@ -83160,9 +83092,7 @@
     /* Quick animate lives on Order. Say so here rather than leave an
        empty tab, since arming it switches the pane over. */
     if(typeof seqOn==='function'&&seqOn()){
-      cfgNote(host,'Quick animate is running — its count and its '
-        +'three buttons are on the Order tab, because clicking things '
-        +'in turn is what sets the order.');
+      cfgNote(host,'Quick animate is running. Its controls are on the Order tab.');
       return;
     }
     var s=pres.slides[cur];
@@ -83192,8 +83122,7 @@
        here can be found on the list */
     var cs=annotClicks(a,slideBuildSteps(s),flipPlan(s));
     var wc=document.createElement('div');wc.className='cfg-clicks';
-    if(!cs.length) wc.textContent='On no click yet \u2014 choose how it '
-      +'arrives, or a later click, below.';
+    if(!cs.length) wc.textContent='On no click yet. Choose how it arrives below.';
     else cs.forEach(function(c,k){
       if(k) wc.appendChild(document.createTextNode(', '));
       var b=document.createElement('b');b.textContent='Click '+c.n;
@@ -83822,8 +83751,9 @@
   var AR_BY_TIP='A box at a time, a bullet at a time, or every box on '
     +'one click';
   var AR_BY_ONE_TIP='Each on a click of its own, or all of them on one';
-  var AR_BY_AFTER='A box that starts by itself arrives whole: a bullet at '
-    +'a time needs On click or With previous';
+  var AR_BY_AFTER='Starting by itself, a box arrives whole: a bullet at a time '
+    +'needs On '
+    +'click or With previous';
   function arDim(){
     $$('#anr-rows .anr-row').forEach(function(row){
       var none=row.querySelector('.anr-fx').value==='none';
@@ -84680,8 +84610,8 @@
     if(b){
       b.disabled=!n;
       var w=b.closest('.anim-delaywrap');
-      if(w) w.title=n?'Seconds between one click and the next, when the clicks '
-        +'happen by themselves. Empty: each waits for a click of yours'
+      if(w) w.title=n?'Seconds between clicks when they play by themselves. Empty: '
+        +'wait for a click'
         :'Nothing on this slide waits for a click';
     }
     if(c) c.setAttribute('aria-pressed',(!(s&&s.advc)).toString());
@@ -86115,8 +86045,7 @@
       return mopMovable(t.s.annots[i]);});
     var armed=typeof seqOn==='function'&&seqOn();
     b.disabled=!can||armed;
-    b.title=can?'Move this along a line, a curve, an arc, a circle, a loop or '
-        +'a path you draw, on a click'
+    b.title=can?'Move this along a path on a click'
       :(t?'This line is joined to something, so it goes where that goes'
         :'Select something on the slide first');
     var on=!!(t&&t.p)&&!armed,o=on?mopOpt(t.p):null;
@@ -86229,8 +86158,7 @@
         p[1],st.mode===p[0],p[3],function(){mopStartSet(p[0],st.after||1);});
       if(p[0]==='with'&&st.c<=0&&!st.shared){
         c.disabled=true;
-        c.title='This is the first click, so there is nothing before it to '
-          +'go with';
+        c.title='The first click has nothing before it';
       }
     });
     if(st.mode==='after') cfgRange(host,'Wait',st.after||1,0.1,
@@ -86550,7 +86478,7 @@
     if(!kind) return false;
     if(file.size>MEDIA_CAP){
       toast('That clip is '+Math.round(file.size/1048576)+' MB — over '
-        +'the '+(MEDIA_CAP/1048576)+' MB a deck will carry',6000);
+        +'the '+(MEDIA_CAP/1048576)+' MB limit for a clip',6000);
       return true;
     }
     toast('Reading '+(file.name||'the clip')+'…');
@@ -86680,8 +86608,7 @@
     var au=$('#md-auto'),forced=!!a.audio&&a.ctrl===0;
     if(au){
       au.checked=mediaAutoOf(a);au.disabled=forced;
-      au.title=forced?'A sound with no controls showing has nothing to '
-        +'click, so it plays when it arrives':'';
+      au.title=forced?'A sound with no controls plays when it arrives':'';
     }
     mediaTrimSync(a);
     var pv=$('#md-preview');
@@ -87400,9 +87327,7 @@
       +'<button class="dbtn" id="rv-copy">'+bic('copy')+' Copy</button>'
       +'<button class="dbtn" id="rv-dl">'+bic('markdown')
       +' Save as .md</button>'
-      +'<button class="dbtn" id="rv-json" title="The same findings as '
-      +'JSON, for something that is not a person to read \u2014 a '
-      +'pre-submission check, say">'+bic('code')
+      +'<button class="dbtn" id="rv-json" title="The same findings as JSON, for a script">'+bic('code')
       +' Save as .json</button>'
       +'<button class="dbtn" id="rv-close">'+bic('exit')
       +' Close</button></div>'
@@ -87416,15 +87341,13 @@
     var rvt=ov.querySelector('.rv-t');
     var rvLb=typeof isLogbook==='function'&&isLogbook();
     if(rvt) rvt.parentNode.insertBefore(qBtn(rvLb?LB_REVIEW_WHY
-      :'A figure nothing names '
-      +'leaves the audience guessing what it shows.\nA caption tied to no '
-      +'figure will not follow it or renumber.\nAbove about '+DENSE_WORDS
-      +' words a slide gets read, not listened to.\nTwo spellings of one thing '
-      +'read as two different things.\nA picture without alt text is '
-      +'read aloud as its box\u2019s name: select it and use Object \u203a '
-      +'Alt text, or leave that empty to mark it decorative.\nA link to a '
-      +'deleted slide goes nowhere while you present.\nA repeated slide '
-      +'reads as a stutter; if it is on purpose, a build may be better.',
+      :'A figure nothing names leaves the audience guessing.'
+      +'\nA caption tied to no figure will not renumber.'
+      +'\nAbove about '+DENSE_WORDS+' words a slide gets read, not heard.'
+      +'\nTwo spellings of one thing read as two things.'
+      +'\nA picture needs alt text: Object › Alt text. Empty marks it '
+      +'decorative.\nA link to a deleted slide goes nowhere.'
+      +'\nA repeated slide reads as a stutter.',
       'Export for review'),rvt.nextSibling);
     document.body.appendChild(ov);
     ov.querySelector('#rv-text').value=text;
@@ -87607,9 +87530,8 @@
          +'slide'],
        /* a button to make a section or selection of slides a new
           presentation within this folder */
-       ['file','export','New presentation','Move the picked slides to a '
-         +'new presentation, a file of its own in the project, after this '
-         +'one'],
+       ['file','export','New presentation','Move the picked slides to a new '
+         +'presentation'],
        /* the picked slides are the "some slides" of the animation rule */
        ['anim','stagger','Animate','Give the picked slides an '
          +'animation rule'],
@@ -87617,13 +87539,11 @@
           right-click a tile for the rest */
        ['pic','image','Pictures','Save the picked slides as PNG or SVG '
          +'pictures'],
-       ['hide','hideslide','Hide','Hide the picked slides: the show goes '
-         +'straight past them. Again to show them. Right-click a slide for '
-         +'its custom shows, transition, cut and copy'],
-       ['opt','flag','Optional','Mark the picked slides optional, so '
-         +'Running late skips them. Again to make them ordinary'],
-       ['del','exit','Delete','Delete the picked slides (Delete). Ctrl+Z '
-         +'brings them back']].forEach(function(b){
+       ['hide','hideslide','Hide','Hide the picked slides in the show. Again to '
+         +'show them'],
+       ['opt','flag','Optional','Mark the picked slides optional for Running late. '
+         +'Again to undo'],
+       ['del','exit','Delete','Delete the picked slides (Delete)']].forEach(function(b){
         var x=document.createElement('button');
         x.type='button';x.className='dbtn'+(b[0]==='del'?' dbtn-warn':'');
         x.innerHTML=bic(b[1])+' '+b[2];x.title=b[3];
@@ -87641,9 +87561,11 @@
     find.className='ovw-find';find.id='ovw-find';find.type='search';
     find.placeholder='Find a slide';
     find.setAttribute('aria-label','Find a slide by its words or notes');
-    head.appendChild(find);
+    /* how many it found, before the box and only while there is a count:
+       room kept for it beside Close would be room the title is cut for */
     var cnt=document.createElement('span');
     cnt.className='ovw-fn';head.appendChild(cnt);
+    head.appendChild(find);
     var cl=document.createElement('button');
     cl.className='dbtn';cl.innerHTML=bic('exit')+' Close';
     cl.title='Esc';
@@ -88117,7 +88039,7 @@
         +(universal?(universal+' slide'+(universal===1?'':'s')
           +' in no other custom show will be in every one again.')
           :'No slide will become universal.'),
-      ok:'Delete custom show',cancel:'Keep it',danger:true},function(y){
+      ok:'Delete custom show',cancel:'Keep custom show',danger:true},function(y){
       if(y===true) delCutNow(id);});
     return false;
   }
@@ -88504,11 +88426,8 @@
     if(b){
       b.setAttribute('aria-pressed',talkNoBuilds?'true':'false');
       b.title=talkNoBuilds
-        ? 'Animations are off: every slide arrives complete and slides '
-          +'change with a plain cut. Press again to play them (A)'
-        : 'Skip the animations: builds and slide transitions both, so '
-          +'one click is one slide and nothing moves. Flip books still '
-          +'step (A)';
+        ? 'Animations are off. Press again to play them (A)'
+        : 'Skip animations and transitions: one click, one slide (A)';
       var lab=b.querySelector('.tk-state');
       if(lab) lab.textContent=talkNoBuilds?'Skipped':'Playing';
     }
@@ -88771,9 +88690,14 @@
      it leading to Recents and to the whole library. Folders and filing
      belong to the library dialog (renderPresentationHub). */
   function presentationTabNames(editing){
-    /* in a project the tabs are its open files, and nothing else */
+    /* in a project its open files are its tabs; every other project and
+       file left open keeps its own tab beside them */
     var pb=(typeof projOn==='function')?projOn():'';
-    if(pb) return projTabDecks(pb);
+    if(pb){
+      var mine=projTabDecks(pb);
+      return mine.concat(openPresentationNames().filter(function(n){
+        return n!==pb&&mine.indexOf(n)<0&&!binderHas(pb,n);}));
+    }
     var names=openPresentationNames();
     /* The deck on screen is open whatever the list says: a brand-new,
        never-saved presentation is not yet anywhere the list can find it. */
@@ -88793,6 +88717,9 @@
        screen and no page of the project (a picture, its references) is
        over it */
     var pb=(typeof projOn==='function')?projOn():'';
+    /* another project, or a file of none, open beside the project in hand
+       is a tab of its own: it opens and closes as itself */
+    if(pb&&!binderHas(pb,nm)) pb='';
     var isCur=pb?(nm===pres.name&&!projPageKey):bOn?nm===bOn:nm===pres.name;
     var t=document.createElement(top?'div':'button');
     if(!top) t.type='button';
@@ -88910,7 +88837,13 @@
     if(typeof projAssetTabs==='function') projAssetTabs(top,true);
     var bn=typeof projOn==='function'&&projOn();
     if(bn&&APP.tabsProject){
-      var keys=$$('.top-pres-tab',top).map(function(t){return 'pres:'+t.dataset.pres;});
+      /* the project's own tabs only: another project's or a loose file's
+         tab beside them stays out of its group */
+      var keys=$$('.top-pres-tab',top).filter(function(t){
+        return !t.dataset.pres||binderHas(bn,t.dataset.pres)
+          ||t.classList.contains('project-empty-lead')
+          ||!presFacts(t.dataset.pres);})
+        .map(function(t){return 'pres:'+t.dataset.pres;});
       APP.tabsProject(bn,keys);
     }
     /* the talk's group of tabs, with Top tabs on */
@@ -90320,13 +90253,12 @@
     menuHead(m,'position');
     [['pop','Pop-up',
       (APP.filesAt&&APP.filesAt()==='top')
-        ?'It opens from Open now, and closes when you leave it'
-        :'It opens from the chevron beside Home and when you reach the '
-          +'left edge, and closes when you leave it'],
+        ?'Opens from Open now'
+        :'Opens from the chevron beside Home or the left edge'],
      ['left','Left rail',
-      'It stays open and the slide makes room for it'],
+      'Stays open beside the slide'],
      ['top','Top strip',
-      'It stays open above the slide']].forEach(function(o){
+      'Stays open above the slide']].forEach(function(o){
       var b=document.createElement('button');
       b.className='dbtn vw-opt';b.type='button';
       b.innerHTML=bic(o[0]==='top'?'docktop':(o[0]==='left'?'dockright'
@@ -91083,11 +91015,62 @@
     if(a.align) t.style.textAlign=a.align;
     if(a.font) t.style.fontFamily=fontCss(a.font);
     if(tfxHas(a)) tfxCss(t,tfxOf(a),miniHNow/SW_REF_H);
-    if(a.bg!==0&&a.bgc) t.style.background=tokVal(a.bgc);
+    /* A text box as the canvas draws it (.an-text, renderAnnots in 20):
+       its panel's fill and edge, its inset, its width limit and its line
+       spacing, at the thumbnail's scale, so its words break where the
+       slide's do */
+    var box=a.k==='text'&&!cls&&!centred&&!isShapeText(a);
+    if(box){
+      var edge=!!a.bdc&&a.bdc!=='none';
+      t.classList.add(a.bg===0?'is-bare':'is-box');
+      if(a.bg===0&&edge) t.classList.add('is-edge');
+      /* the corners, in the canvas's pixels, at the thumbnail's size */
+      t.style.setProperty('--mini-k',(miniHNow/SW_REF_H).toFixed(4));
+      if(a.w==null) t.style.maxWidth='60%';
+      if(a.bg!==0&&a.bgc){
+        t.style.setProperty('--an-box-bg',tokVal(a.bgc));
+        if(a.bgop==null) t.style.setProperty('--an-bg-op','100%');
+        t.style.setProperty('--mini-edge','transparent');
+      }
+      if(a.bgop!=null) t.style.setProperty('--an-bg-op',(a.bgop*100)+'%');
+      if(fpOf(a)) t.style.setProperty('--mini-edge','transparent');
+      if(a.bdc) t.style.setProperty('--mini-edge',
+        edge?tokVal(a.bdc):'transparent');
+      /* words with nothing round them: the canvas's one inset (.an-inset) */
+      if(a.bg===0&&!edge){
+        var inK=miniHNow*(pageOf().poster?0.5:1)/100;
+        t.style.padding=(inK*0.6).toFixed(2)+'px '+inK.toFixed(2)+'px';
+      }
+      /* a box's own insets, in percent of the page's height (a.ins) */
+      if(Array.isArray(a.ins)&&a.ins.length===4){
+        t.style.padding=[a.ins[1],a.ins[2],a.ins[3],a.ins[0]].map(function(v){
+          return ((+v||0)*miniHNow/100).toFixed(2)+'px';}).join(' ');
+        if(!edge) t.style.setProperty('--mini-edge','transparent');
+      }
+      /* a box that keeps a height: drawn that tall, its words where the
+         canvas puts them in it */
+      if(a.fh){
+        t.style.minHeight=a.fh+'%';
+        if(a.va==='m'||a.va==='b') t.classList.add('is-va-'+a.va);
+      }
+    } else if(a.bg!==0&&a.bgc) t.style.background=tokVal(a.bgc);
     if(fpOf(a)&&!isShapeText(a)) fpPut(t,fpOf(a),miniHNow/SW_REF_H,a.bgop);
     if(blendOf(a)) t.style.mixBlendMode=blendOf(a);
     /* a title is anchored on its centre, the way the canvas anchors it */
     var tr=centred?'translate(-50%,-50%)':'';
+    /* A box pinned to an edge is measured from it, as on the canvas
+       (anchorPos). Its height is its words', known only once drawn, so
+       the far edges are the CSS's own right and bottom. */
+    var A=!centred&&a.anch&&ANCHORS[a.anch];
+    if(A&&A[1]===100){t.style.left='auto';t.style.right=(a.x||0)+'%';}
+    else if(A&&A[1]===50){
+      t.style.left='calc(50% + '+(a.x||0)+'%)';tr='translateX(-50%)';}
+    if(A&&A[2]===100){t.style.top='auto';t.style.bottom=(a.y||0)+'%';}
+    else if(A&&A[2]===50){
+      t.style.top='calc(50% + '+(a.y||0)+'%)';
+      tr+=(tr?' ':'')+'translateY(-50%)';}
+    /* turned about its middle, as the canvas turns a box */
+    if(a.rot&&!centred) t.style.transformOrigin='50% 50%';
     if(a.rot) tr+=(tr?' ':'')+'rotate('+a.rot+'deg)';
     if(tr) t.style.transform=tr;
     if(a.op!=null&&a.op<1) t.style.opacity=a.op;
@@ -91135,6 +91118,143 @@
       if(miniQ.length) ric(run); else miniQOn=false;
     });
   }
+  /* ---- A logbook page's words ----
+     The open logbook's words are drawn as its page draws them: the live
+     column, laid out at the paper's size round the page's pictures and
+     lines held for pictures (57h), copied for the lines this page holds
+     and scaled to the thumbnail. A page first draws its share of the
+     words, as words, and takes the copy once it is on the page and the
+     column has settled (miniLbSoon, called again after every settle).
+     Another section, or a logbook that is not open, keeps its words. */
+  function miniLbPage(d,a,s){
+    var b=document.createElement('span');
+    b.className='mini-it mini-lb';
+    b.style.left=(a.x||0)+'%';b.style.top=(a.y||0)+'%';
+    b.style.width=(a.w||76)+'%';b.style.height=(a.fh||80)+'%';
+    d.appendChild(b);
+    d._lbFlow=b;   /* what Behind text goes under (miniBox) */
+    miniText(b,Object.assign({},a,{x:0,y:0,w:100}),lbShareText(s),
+      'is-flow',false,lbShareParas(s));
+    b._lbS=s;b._lbP=pres;b._lbH=miniHNow;b._lbPic=miniLbPics(s);
+    miniLbSoon();
+  }
+  /* Where a page's objects are. The layout moves a picture in line with
+     its line, onto another page too (lbObjPlace), and that is no edit of
+     the page on screen, so no thumbnail is drawn again for it. */
+  function miniLbPics(s){
+    return (s.annots||[]).map(function(a){
+      return a&&!a.flow?[a.k,a.oid,a.x,a.y,a.w,a.h].join():'';}).join('|');
+  }
+  /* a page's thumbnail drawn again where it stands, at the size it was
+     drawn at; its words follow in the next frame */
+  function miniLbRedraw(b){
+    var old=b.parentNode,s=b._lbS;
+    if(!old||!old.parentNode||!old.classList.contains('mini-diagram')) return;
+    var keep={paint:paintSlide,h:miniHNow},nd=null;
+    miniHNow=b._lbH||miniHNow;
+    try{nd=miniDiagram(s);}
+    catch(err){b._lbPic=miniLbPics(s);return;}
+    finally{paintSlide=keep.paint;miniHNow=keep.h;}
+    nd.className=old.className;
+    if(old.style.aspectRatio) nd.style.aspectRatio=old.style.aspectRatio;
+    old.parentNode.replaceChild(nd,old);
+    /* the strip files a row under what it drew, which this no longer is */
+    var row=nd.closest('.film-row');
+    if(row){row._key=null;row._fk=null;row._pj=null;}
+  }
+  var miniLbF=0;
+  function miniLbSoon(){
+    if(miniLbF) return;
+    miniLbF=requestAnimationFrame(function(){miniLbF=0;miniLbFill();});
+  }
+  /* the look the column's box inherits on its page, which a thumbnail in
+     the strip would otherwise take from the strip */
+  var MINI_LB_INHERIT=['color','fontFamily','fontWeight','fontStyle',
+    'letterSpacing','wordSpacing','textTransform'];
+  function miniLbFill(){
+    var d2=(typeof lbLive==='function')?lbLive():null,c=d2&&d2._lb;
+    if(!c||d2._lbPres!==pres) return;
+    var wrap=d2.firstElementChild,tx=wrap&&wrap.querySelector('.lb-tx');
+    if(!tx||tx.__lbDead) return;
+    var boxes=$$('.mini-lb').filter(function(b){
+      return b._lbP===pres&&b._lbS&&lbKey(b._lbS)===c.key
+        &&pres.slides.indexOf(b._lbS)>=0;});
+    if(!boxes.length) return;
+    var wr=wrap.getBoundingClientRect(),k=c.k;
+    if(!wr.width||!k) return;
+    /* each block of the column, its top and foot in the paper's px */
+    var kids=[];
+    for(var e=tx.firstElementChild;e;e=e.nextElementSibling){
+      var r=e.getBoundingClientRect();
+      kids.push({e:e,t:(r.top-wr.top)/k,b:(r.bottom-wr.top)/k,h:null});
+    }
+    var cs=getComputedStyle(d2),look={};
+    MINI_LB_INHERIT.forEach(function(p){if(!d2.style[p]) look[p]=cs[p];});
+    /* everything measured first, then everything drawn, so the page is
+       laid out once */
+    var jobs=boxes.map(function(b){
+      /* the strip's own rows; the rail and the File control draw again
+         from their own signatures */
+      if(b._lbPic!==miniLbPics(b._lbS)&&b.closest('.film-row'))
+        return {b:b,redo:true};
+      var bw=b.clientWidth;
+      if(!bw) return null;     /* not laid out: its words stay */
+      var kt=bw/c.bw,kk=pres.slides.indexOf(b._lbS)-c.at0;
+      var lo=kk*c.pitch,hi=lo+c.bh;
+      var keep=kids.filter(function(q){
+        return q.t<hi-0.5&&(q.b>lo+0.5||(q.b<=q.t&&q.t>=lo));});
+      var sig=[kt.toFixed(4),lo.toFixed(1),wrap._fl||'',
+        keep.length?keep[0].t.toFixed(1):''].concat(keep.map(function(q){
+          return q.h||(q.h=q.e.outerHTML);})).join('\u0001');
+      if(b._lbSig===sig) return null;
+      /* the lines above this page are one block as tall as they were,
+         so the page's own lines lie where they lay */
+      var gap=(keep.length&&keep[0].e!==tx.firstElementChild)
+        ?Math.max(0,keep[0].t-(parseFloat(
+          getComputedStyle(keep[0].e).marginTop)||0)):-1;
+      return {b:b,kt:kt,lo:lo,keep:keep,sig:sig,gap:gap};
+    });
+    jobs.forEach(function(j){
+      if(!j) return;
+      var b=j.b;
+      if(j.redo){miniLbRedraw(b);return;}
+      var kt=j.kt,lo=j.lo,keep=j.keep;
+      b._lbSig=j.sig;
+      var box=d2.cloneNode(false);
+      box.classList.remove('lb-live','sel');
+      box.removeAttribute('data-idx');
+      /* the page's own box, at the margins (b), with the canvas layer's
+         reset of a text box (.annot-layer>.lb-body) */
+      box.style.cssText+=';left:0;top:0;width:100%;height:100%;display:block;'
+        +'padding:0;border:0;border-radius:0;background:none;max-width:none;'
+        +'min-height:0;box-shadow:none;overflow:visible;z-index:auto;';
+      Object.keys(look).forEach(function(p){box.style[p]=look[p];});
+      var wc=wrap.cloneNode(false);
+      /* the column moved up to this page's lines, at the thumbnail's
+         scale (lbFloat moves the live one the same way) */
+      wc.style.transform='scale('+kt.toFixed(5)+') translateY('
+        +(-lo).toFixed(2)+'px)';
+      for(var ch=wrap.firstElementChild;ch;ch=ch.nextElementSibling){
+        if(ch!==tx){wc.appendChild(ch.cloneNode(true));continue;}
+        var tc=tx.cloneNode(false);
+        if(j.gap>=0){
+          var gap=document.createElement('div');
+          gap.style.height=j.gap.toFixed(2)+'px';
+          tc.appendChild(gap);
+        }
+        keep.forEach(function(q){tc.appendChild(q.e.cloneNode(true));});
+        wc.appendChild(tc);
+      }
+      box.appendChild(wc);
+      [box].concat($$('[contenteditable],[id],[tabindex]',box))
+        .forEach(function(n){
+          n.removeAttribute('contenteditable');n.removeAttribute('id');
+          n.removeAttribute('tabindex');});
+      b.textContent='';
+      b.setAttribute('inert','');
+      b.appendChild(box);
+    });
+  }
   /* A placed note or code cell is drawn as itself. The canvas already has
      the rendered body (framePart, cached, a clone per call), and the
      thumbnail takes the same clone at the canvas's zoom rule (a.ts x page
@@ -91154,6 +91274,9 @@
     b.setAttribute('aria-hidden','true');   /* decorative */
     b.removeAttribute('id');
     $$('[id]',b).forEach(function(n){n.removeAttribute('id');});
+    /* cut as the canvas cuts it */
+    applyCrop(b,a);
+    if(a.crop) box.classList.add('an-cropped');
     box.appendChild(b);
     /* a cell's corrections on its pictures alone */
     var pfc=pfxCss(a);
@@ -91165,7 +91288,9 @@
   function miniBox(d,a,cls){
     var b=document.createElement('span');
     b.className='mini-it'+(cls?' '+cls:'');
-    b.style.left=(a.x||0)+'%';b.style.top=(a.y||0)+'%';
+    /* measured from the corner it is pinned to, as on the canvas */
+    var ap=anchorPos(a,a.w,a.h);
+    b.style.left=ap.x+'%';b.style.top=ap.y+'%';
     b.style.width=(a.w||10)+'%';b.style.height=(a.h||10)+'%';
     /* a thumbnail has no handles, so the whole box mirrors */
     var mtr=(a.rot?'rotate('+a.rot+'deg)':'')
@@ -91178,7 +91303,9 @@
        a note's words do not go grey. */
     if(a.k==='image'||a.k==='flip'){var pfm=pfxCss(a);if(pfm) b.style.filter=pfm;}
     if(blendOf(a)) b.style.mixBlendMode=blendOf(a);
-    d.appendChild(b);
+    /* Behind text goes under a logbook page's words, as on the page */
+    var under=a.wrap==='behind'&&d._lbFlow&&d._lbFlow.parentNode===d;
+    if(under) d.insertBefore(b,d._lbFlow); else d.appendChild(b);
     return b;
   }
   /* the stroke a thumbnail draws: the page weight scaled down, floored so
@@ -91197,8 +91324,9 @@
       var r=shpRect(a),w=document.createElement('span');
       w.className='mini-it mini-shw'+(a.va==='m'?' is-mid':a.va==='b'?' is-end':'');
       var rw=Math.max(0.02,r[2]-r[0]),rh=Math.max(0.02,r[3]-r[1]);
-      w.style.left=((a.x||0)+r[0]*(a.w||10))+'%';
-      w.style.top=((a.y||0)+r[1]*(a.fh||10))+'%';
+      var sp=anchorPos(a,a.w,a.fh);   /* where miniBox put the shape */
+      w.style.left=(sp.x+r[0]*(a.w||10))+'%';
+      w.style.top=(sp.y+r[1]*(a.fh||10))+'%';
       w.style.width=rw*(a.w||10)+'%';w.style.height=rh*(a.fh||10)+'%';
       if(a.rot){
         /* turned about the shape's middle, not the rectangle's */
@@ -91207,7 +91335,8 @@
       }
       d.appendChild(w);
       var ink=a.color||shpInk(a,s);
-      miniText(w,Object.assign({},a,{x:0,y:0,w:100,rot:0,color:ink||undefined}),
+      miniText(w,Object.assign({},a,{x:0,y:0,w:100,rot:0,anch:null,
+        color:ink||undefined}),
         a.text||'','');
       if(a.fit==='shrink') miniShrink(w);
     } finally {paintSlide=was;}
@@ -91952,8 +92081,7 @@
         :(bic('swap')+' Match style of'),
       dgMatchArm
         ?'Click the row you want the ticked boxes to look like'
-        :'Tick the boxes to change, press this, then click the one they '
-         +'should match',
+        :'Tick boxes, press this, then click the one to match',
       function(){dgMatchArm=!dgMatchArm;dgBodyKeep(ov);},
       dgMatchArm?'primary':'');
     var what=document.createElement('select');
@@ -91983,8 +92111,7 @@
       var szi=document.createElement('input');
       szi.type='number';szi.className='dgt-n dgt-szin';
       szi.step='1';szi.min='4';szi.max='200';szi.placeholder='pt';
-      szi.title='Points. Enter, or Set, gives it to the ticked boxes '
-        +'— or to every box when none is ticked';
+      szi.title='Size in points for the ticked boxes, or all if none';
       var setSize=function(){
         var pt=parseFloat(szi.value);
         if(!isFinite(pt)||pt<=0){toast('Type a size in points first');
@@ -92008,8 +92135,7 @@
       szb.textContent=marked.length?('Set '+marked.length+' ticked')
         :shown.length===1?'Set 1 box'
         :((shown.length<rows.length?'Set these ':'Set all ')+shown.length);
-      szb.title='Give this size to the ticked boxes, or to every box shown '
-        +'when none is ticked';
+      szb.title='Set this size on the ticked boxes, or all if none';
       szb.addEventListener('click',function(e){
         e.stopPropagation();setSize();});
       szw.appendChild(szb);
@@ -92022,9 +92148,7 @@
       var only=document.createElement('button');
       only.className='dbtn dg-b primary';
       only.textContent=np+' slide'+(np===1?'':'s')+' picked — show all';
-      only.title='The slides you have picked in the column on the '
-        +'right are filtering this table. Click to see every slide '
-        +'again.';
+      only.title='Show every slide again';
       only.addEventListener('click',function(e){
         e.stopPropagation();dgSheetPick={};dgBodyKeep(ov);});
       bar.appendChild(only);
@@ -92479,10 +92603,9 @@
       head.textContent=g.ws.length+' box'+(g.ws.length===1?'':'es')+' here';
       head.title=dgPlacePick===g.key
         ?'At x '+Math.round(g.a.x||0)+', y '+Math.round(g.a.y||0)
-          +'. The others get moved here. Click again to unpick it.'
+          +'. Click again to unpick it.'
         :'Pick this position at x '+Math.round(g.a.x||0)+', y '
-          +Math.round(g.a.y||0)+'. Its boxes light up below, and the rest '
-          +'can be moved onto it.';
+          +Math.round(g.a.y||0)+'.';
       head.addEventListener('click',function(e){
         e.stopPropagation();
         dgPlacePick=(dgPlacePick===g.key)?'':g.key;
@@ -93418,10 +93541,9 @@
       put.classList.toggle('primary',!!others.length);
       put.disabled=!others.length;
       put.title=others.length
-        ?('Move them onto the place you picked. Ctrl+Z undoes the lot.'
+        ?('Move them onto the place you picked'
           +(m.how==='all'
-            ?' Tick rows in the table, or pick slides on the right, to '
-              +'do fewer.':''))
+            ?'. Tick rows to move fewer':''))
         :(ws.length&&!tgt?'Click a group above first':'');
     }
     put.addEventListener('click',function(){
@@ -93480,12 +93602,11 @@
     }catch(err){}
     /* what a variation is, behind this screen's "?" */
     var dgt=ov.querySelector('.dh-t');
-    if(dgt) dgt.parentNode.insertBefore(qBtn('A variation is a style based '
-      +'on another, such as Title. It follows its parent for everything '
-      +'you did not change, so changing Title changes it too.\n\nWhat you '
-      +'set by hand on a box stays when its style changes. The box is listed '
-      +'as differing, with Reset to put the style back.\n\nCheck '
-      +'consistency finds boxes that have drifted from their style.',
+    if(dgt) dgt.parentNode.insertBefore(qBtn('A variation follows its parent '
+      +'style, such as Title, in everything '
+      +'you did not change.\n\nWhat you set by hand on a box stays. Reset '
+      +'puts the style back.\n\nCheck consistency finds boxes that differ '
+      +'from their style.',
       'Style system'),dgt.nextSibling);
     document.body.appendChild(ov);
     ov.querySelector('#dg-close').addEventListener('click',dgClose);
@@ -93580,7 +93701,7 @@
          label is not ghost copy on the miniature either */
       /* a logbook page's running text, its share of it */
       if(a.k==='text'&&a.flow&&typeof isLogbook==='function'&&isLogbook()){
-        miniText(d,a,lbShareText(s),'is-flow',false,lbShareParas(s));return;}
+        miniLbPage(d,a,s);return;}
       if(isShapeText(a)){miniShape(d,a,s);return;}
       if(a.k==='text'){
         miniText(d,a,a.ph?'':(a.text||''),a.ph?'is-ph':'');return;}
@@ -93598,6 +93719,8 @@
           pfxMini(im,a,s);
           im.setAttribute('aria-hidden','true');   /* decorative */
           if(a.crop) bx.classList.add('is-crop');
+          /* resized freely, it takes its box's shape, as on the canvas */
+          if(a.stretch) bx.classList.add('is-stretch');
           /* a finished crop is a window; the thumbnail shows it */
           if(a.win&&a.win.w>0&&a.win.h>0){
             bx.classList.add('is-win');
@@ -93605,8 +93728,18 @@
             im.style.height=(10000/a.win.h).toFixed(2)+'%';
             im.style.left=(-(a.win.x||0)*100/a.win.w).toFixed(2)+'%';
             im.style.top=(-(a.win.y||0)*100/a.win.h).toFixed(2)+'%';
+            /* the window's wrapper wears the crop's shape, as the
+               canvas's .an-imgwin does */
+            var iw=document.createElement('span');iw.className='mini-imgwin';
+            applyCrop(iw,a);iw.appendChild(im);bx.appendChild(iw);
+          } else {
+            /* the trim and the shape, cut with the canvas's own clip */
+            applyCrop(im,a);bx.appendChild(im);
           }
-          bx.appendChild(im);
+          /* its shadow, cast from the picture as the canvas casts it */
+          var msh=shadowOf(a);
+          if(msh) bx.style.filter=(bx.style.filter?bx.style.filter+' ':'')
+            +shadowCss(msh,miniHNow/SW_REF_H,false);
         }
         return;
       }
@@ -93699,9 +93832,12 @@
         if(pf2) $$('img',w2).forEach(function(m){m.style.filter=pf2;});
         if(pfxHeavy(a.pfx)) $$('img',w2).forEach(function(m){pfxMini(m,a,s);});
         w2.style.position='absolute';
-        w2.style.left=(a.x||0)+'%';w2.style.top=(a.y||0)+'%';
+        var ap2=anchorPos(a,a.w,a.h);
+        w2.style.left=ap2.x+'%';w2.style.top=ap2.y+'%';
         w2.style.width=(a.w||10)+'%';w2.style.height=(a.h||10)+'%';
         if(a.rot) w2.style.transform='rotate('+a.rot+'deg)';
+        /* cropped, it fills its frame and is cut as the canvas cuts it */
+        if(a.crop){w2.classList.add('is-crop');applyCrop(w2,a);}
         d.appendChild(w2);
       }
     });
@@ -94928,10 +95064,9 @@
         +(files>1?' of '+files+' presentations':'')
         +(wiped?', and '+wiped+' page'+(wiped===1?'':'s')+' of ink you cleared'
           :''),
-      help:'Kept, each stroke becomes a drawing on its slide that you can '
-        +'move, recolour or delete. Ctrl+Z takes them all back off. Kept for '
-        +'a PDF, the slides stay as they are, and Present, Lecture ink prints '
-        +'the slides with the ink, what you cleared too.',
+      help:'Keep puts each stroke on its slide as a drawing (Ctrl+Z undoes). '
+        +'Keep for a PDF leaves the slides as they are: print them from '
+        +'Present, Lecture ink.',
       alt:'Keep for a PDF',
       ok:'Keep ink',cancel:'Discard'},function(yes){
       if(!yes) return;
@@ -94964,8 +95099,7 @@
   function inkLeaveWiped(n,lectures){
     askYes({title:'Keep the ink you cleared?',
       what:n+' page'+(n===1?'':'s')+' of ink, cleared during the show',
-      help:'Kept, Present, Lecture ink prints the slides with that ink. The '
-        +'slides stay as they are.',
+      help:'Print them from Present, Lecture ink. The slides stay as they are.',
       ok:'Keep for a PDF',cancel:'Discard'},function(yes){
       if(yes) lectures();
     });
@@ -95352,9 +95486,8 @@
         .replace(/\s+/g,' ').trim();
       head('The highlighted words: “'+(w.length>30?w.slice(0,29)+'…':w)+'”');
       var is=hohMarked(run.el,run.o.s,run.o.e);
-      row('blanks','Left blank in handouts','In a handout, a line of the same '
-        +'width to write on. The slide, the show and an ordinary PDF keep the '
-        +'words',function(){hohWordsSet(!is);again();},is);
+      row('blanks','Left blank in handouts','A line to write on in handouts; the '
+        +'slide keeps the words',function(){hohWordsSet(!is);again();},is);
     } else if(objs.length){
       var same=objs.map(hohOf),one=same.every(function(k){return k===same[0];})
         ?same[0]:null;
@@ -95970,10 +96103,8 @@
     if(!list.length){
       var p=document.createElement('div');
       p.className='hoh-none';
-      p.textContent='No ink kept yet. Draw during the show (I for the pen, H '
-        +'for the highlighter), and when the show ends choose Keep for a PDF. '
-        +'The slides are printed from here as at the end of the lecture, ink '
-        +'and all.';
+      p.textContent='No ink kept yet. Draw in the show, then choose Keep '
+        +'for a PDF.';
       m.appendChild(p);
     }
     list.forEach(function(L){
@@ -95993,11 +96124,10 @@
           e.stopPropagation();overlayDrop(m);fn();});
         m.appendChild(b);
       }
-      row('handout','PDF or handouts','Print the slides as at the end of the '
-        +'lecture, with this ink',function(){printAsk({lec:L.id});});
-      row('pen','Put on the slides','Each stroke becomes a drawing to move, '
-        +'recolour or delete. Where the ink was cleared, the last ink on the '
-        +'slide',function(){lecToSlides(L);});
+      row('handout','PDF or handouts','Print the slides with this '
+        +'ink',function(){printAsk({lec:L.id});});
+      row('pen','Put on the slides','Each stroke becomes a drawing you can move or '
+        +'delete',function(){lecToSlides(L);});
       row('text','Rename','Give this lecture a name of your own',
         function(){lecRename(L);});
       row('trash','Delete','Delete the ink kept from this lecture. The slides '
@@ -96589,9 +96719,8 @@
   function webFrameWarn(url){
     webFrameCheck(url,function(j){
       if(!j.refuses) return;
-      toast(webHost(url)+' refuses to be shown inside another page ('
-        +j.why+'), so the box will stay blank. Keep a picture of it '
-        +'instead: Object \u203a Web page \u203a Take a picture',9000);
+      toast(webHost(url)+' cannot be shown inside a slide ('
+        +j.why+'). Use Object › Web page › Take a picture',9000);
     });
   }
   /* the box as a picture: the page as it is on the screen, cut to the
@@ -96601,8 +96730,8 @@
     if(!a||a.k!=='web') return;
     var md=navigator.mediaDevices;
     if(!md||!md.getDisplayMedia){
-      toast('This browser cannot take a picture of a page \u2014 use From '
-        +'a picture file');return;
+      toast('This browser cannot take a picture of a page. Use From a picture '
+        +'file');return;
     }
     var stream=null;
     md.getDisplayMedia({video:{displaySurface:'browser'},audio:false,
@@ -96627,8 +96756,7 @@
       var src=cv.toDataURL('image/jpeg',0.86);
       fmtApply(function(x){if(x.k==='web'){x.snap=src;
         x.snapAt=new Date().toISOString().slice(0,10);}});
-      toast('A picture of the page is kept \u2014 it stands in for the page '
-        +'offline, in a PDF and in a .pptx');
+      toast('Picture kept. It stands in for the page offline and in exports');
     }).catch(function(err){
       if(err&&err.name!=='NotAllowedError'&&err.name!=='AbortError')
         toast('Could not take a picture of the page: '
@@ -96699,11 +96827,10 @@
     }
     var idx=selAnnot;
     row(bic('image'),a.snap?'Take a new picture of it':'Take a picture of it',
-      'The page as it is on the screen now, kept in the deck: it stands in '
-      +'for the page offline, in a PDF and in a .pptx. Your browser asks '
-      +'which tab to share \u2014 choose this one',function(){webSnapTake(idx);});
-    row(bic('open'),'From a picture file','A screenshot or any picture, '
-      +'kept as the page\u2019s picture',webSnapFile);
+      'Keep a picture for offline and exports. Share this tab when '
+        +'asked',function(){webSnapTake(idx);});
+    row(bic('open'),'From a picture file','Use a picture file as the page’s '
+      +'picture',webSnapFile);
     row(bic('trash'),'Remove the picture','Keep the live page only',
       function(){fmtApply(function(x){if(x.k==='web'){delete x.snap;
         delete x.snapAt;}});},!a.snap);
@@ -97990,10 +98117,8 @@
          browser's own), so the way out of the box is named */
       d.title=lockedAll(a)
         /* a locked box refuses the click that types (codeEditOpen) */
-        ?'This code box is locked, so it cannot be typed in during the '
-          +'show'+(cbRunnable(a)?'; Run beside it runs the code':'')
-        :'Click to type in this code; Shift+Enter runs it and '
-          +'Ctrl+Enter leaves it';
+        ?'This code box is locked'+(cbRunnable(a)?'; Run still runs it':'')
+        :'Click to type; Shift+Enter runs, Ctrl+Enter leaves';
       /* no language label in the show */
       ['mousedown','pointerdown','click','dblclick'].forEach(function(t){
         d.addEventListener(t,function(e){e.stopPropagation();});});
@@ -98343,9 +98468,8 @@
       cbRestart();
       toast((typeof scrList==='function'&&scrList().some(function(sc){
         return sc&&sc.init;}))
-        ?'Variables forgotten — the scripts marked Run at start run again '
-          +'before the next code'
-        :'Variables forgotten — the next run starts from nothing');
+        ?'Variables forgotten. Run at start scripts run again first'
+        :'Variables forgotten');
     });
     /* Escape in a code box being typed in while presenting leaves the box,
        not the show. The editor's Escape ladder reads keys at capture and
@@ -98372,8 +98496,7 @@
         if(cbExe(x)&&!cbRunClick(x)) x.focus={at:nextAnimOrder(s),fx:'run'};
       }));
       if(typeof animPaneSync==='function') animPaneSync();
-      toast(on?'Run as animation: in the show this code runs on a click '
-        +'of its own, and its output appears then'
+      toast(on?'Run as animation: in the show this code runs on its own click'
         :'This code is no longer a step of the animation');
     });
     /* Runnable code may be made display-only, but ordinary code text cannot
@@ -98398,8 +98521,7 @@
       markDirty();refresh();
       bb.setAttribute('aria-pressed',String(!pres.cbBtnOff));
       toast(pres.cbBtnOff
-        ?'No Run button on the boxes — Run is on the Code tab, and '
-          +'Shift+Enter while typing'
+        ?'Run buttons hidden. Use the Code tab or Shift+Enter'
         :pres.cbBtnOut?'Runnable code has its Run button on its output again'
         :'Runnable code has its Run button down its side again');
       cbDeckSync();
@@ -98430,10 +98552,9 @@
       refresh();   /* the side Run button follows it in the show */
       cbDeckSync();
       toast(pres.cbLive
-        ?'While presenting, click into a code box to type in it, and run '
-          +'it if it runs'
+        ?'Code boxes can be typed in while presenting'
         :'Code boxes are no longer typed in while presenting'
-          +(pres.cbShowRun?' — Run beside them still runs them':''));
+          +(pres.cbShowRun?'; Run still runs them':''));
     });
     var sr=$('#cb-showrun');
     if(sr) sr.addEventListener('click',function(){
@@ -98498,8 +98619,8 @@
        where there is no Object tab. */
     if(lockedAll(a)){
       toast(mode==='edit'
-        ?'This code box is locked — unlock it on the Object tab'
-        :'This code box is locked, so it cannot be typed in during the show');
+        ?'This code box is locked. Unlock it on the Object tab'
+        :'This code box is locked');
       return true;
     }
     var box=layer.querySelector('.an-item.an-code[data-idx="'+i+'"]');
@@ -99241,8 +99362,7 @@
         self.postMessage({id:job.id,type:'done',ok:false,
           out:'Python could not load: '+String(err&&err.message||err)
             +(self.navigator&&navigator.onLine===false
-              ?'\nThere is no internet connection. Python works offline '
-                +'once it has run here online.':'')});
+              ?'\nNo internet. Python works offline once it has run here online.':'')});
       });
     };
   }
@@ -99427,8 +99547,7 @@
         self.postMessage({id:job.id,type:'done',ok:false,
           out:'R could not load: '+String(err&&err.message||err)
             +(self.navigator&&navigator.onLine===false
-              ?'\nThere is no internet connection. R is downloaded each '
-                +'session, so it needs one (Python and JavaScript do not).'
+              ?'\nNo internet. R is downloaded each session, so it needs one.'
               :'')});
       });
     };
@@ -100074,13 +100193,13 @@
     if(cbDirFiles[d.id])
       return Promise.resolve({id:d.id,list:cbDirFiles[d.id],note:''});
     return cbDirHandle(d.id).then(function(h){
-      if(!h) return {id:d.id,list:null,note:'This presentation reads files '
-        +'from a folder called '+nm+', which is not linked on this '
-        +'computer: Code > Data folder links it.'};
+      if(!h) return {id:d.id,list:null,note:'The folder '+nm+' is not linked on '
+        +'this computer. '
+        +'Link it in Code > Data folder.'};
       return cbDirAllowed(h).then(function(ok){
-        if(!ok) return {id:d.id,list:null,note:'Junoview was not allowed to '
-          +'read the folder '+nm+'. Run again and allow it, or choose it '
-          +'again from Code > Data folder.'};
+        if(!ok) return {id:d.id,list:null,note:'No access to the folder '
+          +''+nm+'. Run again and allow it, or '
+          +'choose it in Code > Data folder.'};
         return cbDirWalk(h).then(function(list){
           return {id:d.id,list:list,note:''};});
       });
@@ -100215,10 +100334,8 @@
     if(!b) return;
     b.setAttribute('aria-pressed',String(!!d));
     b.title=d?'Python code in this presentation reads the files in the '
-      +'folder '+cbDataQ(d.name)+'. Click to choose another or unlink it'
-      :'Link a folder on this computer: Python code reads its files, as a '
-      +'notebook reads the files beside it. Nothing is copied into the '
-      +'presentation';
+      +'folder '+cbDataQ(d.name)+'. Click to change or unlink it'
+      :'Link a folder for Python code to read. Nothing is copied in';
   }
   function cbDataSet(d,more){
     pres.cbDir=d;
@@ -100260,8 +100377,7 @@
       });
       var id=cbDataId();
       cbDirFiles[id]=list;
-      cbDataSet({id:id,name:name},'. This browser cannot keep a link to a '
-        +'folder, so choose it again after a reload');
+      cbDataSet({id:id,name:name},'. Choose it again after a reload');
     });
     inp.click();
   }
@@ -100283,8 +100399,7 @@
         var canSave=!!here&&!cbDirFiles[d.id];
         var o={title:'Data folder',
           what:here?'Python code in this presentation reads the files in the '
-            +'folder '+cbDataQ(d.name)+' on this computer. They are read '
-            +'again before every run and never copied into the presentation.'
+            +'folder '+cbDataQ(d.name)+', read before every run and never copied in.'
             +(cbDirFiles[d.id]?' This browser cannot save into a folder.':'')
             :'Python code in this presentation reads files from a folder '
             +'called '+cbDataQ(d.name)+', which is not linked on this '
@@ -100294,8 +100409,8 @@
         if(canSave) o.rows=[{k:'save',type:'check',
           label:'Save what the code writes into this folder',
           value:cbDataSaveOn(d),
-          note:'Files a run makes or changes in the folder are written to '
-            +'disk after it. Nothing is deleted. Kept on this computer only.'}];
+          note:'Files a run makes or changes are written to the folder. Nothing is '
+            +'deleted.'}];
         else o.yes=true;
         askText(o,function(v,why){
           if(why==='alt') cbDataUnlink();
@@ -100690,8 +100805,8 @@
     /* the Code tab exists with no code in the deck, so a Run all with
        nothing to run says why nothing happened */
     if(!list.length&&!opts.quiet)
-      toast('No runnable code in this presentation yet — Objects › '
-        +'Runnable code adds some');
+      toast('No runnable code in this presentation yet. Add some from Objects › '
+        +'Runnable code');
     if(!list.length||cbAllBusy)
       return Promise.resolve({ran:0,total:list.length,failed:0});
     cbAllBusy=true;
@@ -101378,9 +101493,8 @@
     var k=hbKeyOf('js',String(a.html||'')),first=!HB_STOPPED[k];
     HB_STOPPED[k]=1;
     if(redo) redo();
-    if(first) toast('Scripts stopped in an HTML box that tried to open '
-      +'another web page. To run the scripts again, tick Run scripts on '
-      +'the HTML box',8000);
+    if(first) toast('Scripts stopped: an HTML box tried to open another page. Tick Run '
+      +'scripts to run them again',8000);
   }
   function htmlBoxEl(layer,s,a,i,editing){
     var src=String(a.html||''),run=hbRunHere(a);
@@ -101428,10 +101542,7 @@
     bar.title='This HTML box was set to '+(both
       ?'run scripts and to load from the internet'
       :run.heldJs?'run scripts':'load from the internet')
-      +' in another browser or by another person. Junoview keeps that '
-      +'choice in each browser, never in the presentation file, so a '
-      +'presentation someone hands you runs no scripts and loads nothing '
-      +'from the internet until you allow '+what+' in this browser.';
+      +' elsewhere. Allow '+what+' in this browser to use it.';
     var t=document.createElement('span');
     t.textContent='This HTML box’s '+what+' '+(run.heldJs?'are':'is')
       +' held until you allow '+what+' in this browser';
@@ -101454,13 +101565,9 @@
   function hbStoppedBar(a){
     var bar=document.createElement('div');
     bar.className='an-html-held an-html-stopped';
-    bar.title='The scripts in this HTML box sent the HTML box to another '
-      +'web page, which a script can do even with Load from the internet '
-      +'off. Junoview drew the HTML box again from its own HTML and '
-      +'stopped the scripts until you run the scripts again.';
+    bar.title='A script tried to open another page, so the scripts were stopped.';
     var t=document.createElement('span');
-    t.textContent='Scripts stopped in this HTML box: the HTML box tried '
-      +'to open another web page';
+    t.textContent='Scripts stopped: this HTML box tried to open another page';
     bar.appendChild(t);
     var b=document.createElement('button');
     b.type='button';b.className='an-html-allow';
@@ -101508,11 +101615,9 @@
     bar.appendChild(ed);
     bar.appendChild(hbCheck('an-html-js','Run scripts',
       'Run scripts in this HTML box. The scripts run sealed off from the '
-        +'presentation: the scripts cannot reach the presentation’s '
-        +'slides, this browser’s storage or cookies, or open windows. A '
-        +'script can still send '
-        +'this HTML box to a web address, even with Load from the '
-        +'internet off, so run scripts only in HTML you trust',
+        +'presentation. A script can still send this HTML box to a web '
+        +'address, even with Load from the internet off, so run scripts '
+        +'only in HTML you trust',
       !!run.js,function(on){
         hbSet(i,function(x){
           if(on){x.js=1;hbAllow(x,['js']);} else delete x.js;},
@@ -101520,9 +101625,8 @@
             :'Scripts are off in this HTML box');
       }));
     bar.appendChild(hbCheck('an-html-net','Load from the internet',
-      'Let this HTML box load pictures, fonts, styles and media from https '
-        +'addresses, and with scripts on, scripts and data. Off, the HTML box '
-        +'shows only what is written in its HTML',!!run.net,function(on){
+      'Let this HTML box load pictures, fonts and data from https '
+        +'addresses',!!run.net,function(on){
         hbSet(i,function(x){
           if(on){x.net=1;hbAllow(x,['net']);} else delete x.net;},
           on?'This HTML box may load from https addresses'
@@ -101547,8 +101651,7 @@
       +(editing?'Show rendered HTML':'Edit HTML')+'</span>';
     btn.title=editing
       ?'Close the HTML source and show this HTML box rendered (Esc)'
-      :'Type or change the HTML in this HTML box (double-click the HTML '
-        +'box, or press Enter)';
+      :'Edit the HTML (double-click or Enter)';
   }
   function hbCheck(cls,label,tip,on,fn){
     var l=document.createElement('label');
@@ -102332,8 +102435,7 @@
   function scrRunById(id){
     var sc=scrById(id);
     if(!sc){
-      toast('That button runs a script that is no longer in this '
-        +'presentation: Code \u203a Scripts lists the scripts there are');
+      toast('That script is no longer in this presentation');
       return;
     }
     scrRun(sc,'button');
@@ -102427,8 +102529,9 @@
     body.appendChild(bar);
     if(!cbNs()){
       var w=document.createElement('p');w.className='scr-note scr-warn';
-      w.textContent='Share variables is off on the Code tab, so code boxes '
-        +'do not see what a script defines, and Run at start does nothing.';
+      w.textContent='Share variables is off on the Code tab, so scripts do not '
+        +'reach the '
+        +'code boxes.';
       body.appendChild(w);
     }
     if(!list.length){
@@ -102455,8 +102558,7 @@
       nb.addEventListener('click',function(){scrSel=sc.id;scrRender(true);});
       row.appendChild(nb);
       var lab=document.createElement('label');lab.className='scr-init';
-      lab.title='Run '+sc.name+' before any other code: the first time code '
-        +'runs after opening this presentation, and after Restart';
+      lab.title='Run '+sc.name+' before any other code, and after Restart';
       var cb=document.createElement('input');cb.type='checkbox';
       cb.checked=!!sc.init;
       cb.setAttribute('aria-label','Run '+sc.name+' at start');
@@ -102466,8 +102568,7 @@
           var x=scrById(sc.id); if(!x) return;
           if(on) x.init=1; else delete x.init;
         });
-        toast(on?sc.name+' runs before any other code: the first time '
-          +'code runs after opening this presentation, and after Restart'
+        toast(on?sc.name+' runs before any other code'
           :sc.name+' no longer runs at start');
       });
       lab.appendChild(cb);
@@ -102615,12 +102716,10 @@
     out.innerHTML='';
     out.className='scr-out'+(o?(busy?' busy':(o.ok?'':' bad')):' empty');
     var pre=document.createElement('pre');pre.className='scr-out-tx';
-    pre.textContent=!o?'Not run in this session yet. Run it, or run any '
-      +'code if it is marked Run at start.'
+    pre.textContent=!o?'Not run yet.'
       :busy?(o.status||(o.state==='loading'?'Starting '+CB_RUNS[o.lang]
         +'\u2026':'Running\u2026'))
-      :(o.t.replace(/\n$/,'')||'Ran \u2014 it printed nothing. What it '
-        +'defined is there for the code boxes.');
+      :(o.t.replace(/\n$/,'')||'Ran. It printed nothing.');
     out.appendChild(pre);
     if(o&&!busy) (o.figs||[]).forEach(function(f,n){
       if(!f||typeof f.png!=='string') return;
@@ -103019,8 +103118,7 @@
     if(!st){
       var l=cwPick&&cwPick.a===a?cwPick.l:cwTyped(a);
       if(!l){
-        toast('Drag over the lines to light in the list here, or highlight '
-          +'lines in the code, then press Add step',6000);
+        toast('Drag over lines, then press Add step',6000);
         return;
       }
       st={l:l};
@@ -103096,8 +103194,7 @@
     body.innerHTML='';
     body.appendChild(cwEl('div','cw-note',cwOf(a).length
       ?'Drag over lines, then press Add step, or Use for this step.'
-      :'Drag over the lines to light first, then press Add step. Every step '
-        +'is a click in the show.'));
+      :'Drag over lines, then press Add step. Each step is a click.'));
     var code=cwCodeEl(a);
     body.appendChild(code);
     code.scrollTop=at;
@@ -103195,8 +103292,7 @@
     d.appendChild(cwBtn('code','All the code','A step that lights every line',
       function(){cwAdd({});}));
     if(a.out&&typeof a.out==='object'&&cwOutAt(a)<0)
-      d.appendChild(cwBtn('output','Output','A step that lights the output: '
-        +'the output is not on the slide before that click',
+      d.appendChild(cwBtn('output','Output','Add a step that shows the output',
         function(){cwAdd({o:1});}));
     if(n) d.appendChild(cwBtn(cwTm?'stop':'play',cwTm?'Stop':'Preview',
       cwTm?'Stop the preview':'Go through the steps on the slide',
@@ -103282,9 +103378,7 @@
     l2.appendChild(cwEl('span','','Lines shown at once'));
     r.type='number';r.min=2;r.max=200;r.placeholder='all';
     r.value=cwRows(a)||'';
-    r.title='For code longer than its box is to be: the box is this many '
-      +'lines tall, and the code moves to the lines that are lit. Empty shows '
-      +'all of the code';
+    r.title='Lines tall; the code scrolls to the lit lines. Empty shows it all';
     r.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(e.key==='Enter'){e.preventDefault();r.blur();}
@@ -104595,8 +104689,7 @@
     pin.type='button';pin.className='dbtn svr-pin';
     pin.setAttribute('aria-pressed','false');
     pin.innerHTML=bic('pin')+' Keep shown';
-    pin.title='Keep the thumbnails up, under the slides. Off, they wait '
-      +'below the view until you point at its bottom edge';
+    pin.title='Keep the thumbnails shown. Off, point at the bottom edge to see them';
     el.appendChild(list);el.appendChild(pin);
     var hot=document.createElement('div');
     hot.className='sv-rail-hot';hot.hidden=true;
@@ -105676,9 +105769,8 @@
         pill.type='button';
         pill.className='film-mark alt-pill';
         pill.textContent=(open?'\u25be ':'\u25b8 ')+ar.n+' versions';
-        pill.title=(open?'Hide':'Show')+' the versions of this slide. '
-          +'Version 1 is the master: the show plays it and skips the '
-          +'others.';
+        pill.title=(open?'Hide':'Show')+' the versions of this slide. The show '
+          +'plays Version 1.';
         pill.addEventListener('click',function(e){
           e.stopPropagation();
           if(open) delete altOpen[ar.gid]; else altOpen[ar.gid]=1;
@@ -105695,8 +105787,7 @@
         var prm=document.createElement('button');
         prm.type='button';prm.className='film-mark alt-pill alt-promote';
         prm.textContent='\u2191 Promote';
-        prm.title='Make this the master version: the show plays it in '
-          +'place of the master';
+        prm.title='Make this the master version, the one the show plays';
         prm.addEventListener('click',function(e){
           e.stopPropagation();starVersion(+row.dataset.idx);});
         marks.appendChild(prm);
@@ -105745,8 +105836,7 @@
         var nmk=document.createElement('span');
         nmk.className='film-mark narr';
         nmk.innerHTML=bic('mic')+' '+mediaClock(narrOf(s).dur);
-        nmk.title='Recorded narration \u2014 it plays when this slide '
-          +'comes up in the show. '+narrClkTitle(narrOf(s));
+        nmk.title='Recorded narration, played in the show. '+narrClkTitle(narrOf(s));
         marks.appendChild(nmk);
       }
       if(marks.childNodes.length) lbl.appendChild(marks);
@@ -106475,8 +106565,7 @@
       if(typeof folderMakeSection==='function')
         row('Make it a new presentation in the project',function(){
           folderMakeSection(run.id);},
-          'Its slides move to a new presentation, a file of its own in '
-            +'the project, after this one','export');
+          'Move its slides to a new presentation','export');
       row('Duplicate this presentation',function(){
         var n=dupSection(run.id);
         if(n) toast(n+' slide'+(n===1?'':'s')+' copied into a new '
@@ -106525,8 +106614,7 @@
       if(typeof folderMakeFrom==='function')
         row('Make a new presentation from these',function(){
           folderMakeFrom(pk0,'','');},
-          'These slides move to a new presentation, a file of its own in '
-            +'the project','export');
+          'Move these slides to a new presentation','export');
       row('Pick no slides',filmPickClear,
         'Let go of the picked slides',null,'Esc');
       cmFold(m);floatAt(m,ev);
@@ -106552,12 +106640,10 @@
       'copy','Ctrl+D');
     row('Delete',function(){delSlide(i);},null,'exit','Del');
     var hb=row('Hide slide',function(){toggleSlideHidden(i);},
-      'Keep it in the deck but never play it: the show goes straight '
-      +'past it','hideslide');
+      'Skip this slide in the show','hideslide');
     if(oSl&&oSl.hide) hb.classList.add('on');
     var ob=row('Optional',function(){toggleOptional(i);},
-      'Running late in present mode skips the optional slides from '
-      +'wherever you have got to','flag');
+      'Running late skips optional slides','flag');
     if(oSl&&oSl.opt) ob.classList.add('on');
     /* how it arrives: one row, its choices in a menu of their own, and
        what it is now beside its name (nothing said for none) */
@@ -106585,7 +106671,7 @@
         for(var j=i;j<spr.at+spr.n;j++) ix.push(j);
         folderMakeFrom(ix,'',(i===spr.at&&spr.id)?spr.id:'');},
         'This slide and the ones after it in “'+spr.name+'” move to a new '
-          +'presentation, a file of its own in the project','export');
+          +'presentation','export');
     if(runs.length)
       row('Move to a section',function(e){filmSecMenu(i,e||ev);},
         'Put this slide at the end of another section','folder');
@@ -106593,15 +106679,13 @@
        master: the show plays it and skips the others. */
     menuHead(m,'versions');
     row('New version of this slide',function(){addVersion(i);},
-      'A copy, kept under this slide. The show plays Version 1, the '
-      +'master, and skips the others','copy');
+      'A copy kept under this slide. The show plays Version 1','copy');
     var pv=pres.slides[i-1];
     if(pv&&!isAlt0&&!(oSl&&oSl.alt&&oSl.alt===pv.alt)){
       var pr0=altRun(i-1);
       row('Version of slide '+slideNo(pr0?pr0.at:i-1),
         function(){joinVersionAbove(i);},
-        'It goes under the slide above as one of its versions, and the '
-        +'show skips it','versions');
+        'Make it a version of the slide above','versions');
     }
     if(isAlt0){
       row('Promote to master',function(){starVersion(i);},
@@ -106626,7 +106710,7 @@
         cur=to;normSections();markDirty();refresh();
       },'Take it out of the group and put it after, as an ordinary slide');
       row('Delete this version',function(){delSlide(i);},
-        'The master and the other versions stay. Ctrl+Z brings it back',
+        'The other versions stay',
         'exit');
     } else if(ar0){
       row(altOpen[ar0.gid]?'Hide its versions':'Show its versions',
@@ -106658,8 +106742,7 @@
       'Pick slides from your other presentations and put them after this one',
       'copy');
     row('Clone slide \u2014 linked objects',function(){cloneSlide(i);},
-      'Objects here now stay linked to their copies. Objects added later '
-        +'stay on only the slide where they are added','link');
+      'A copy whose objects stay linked to these','link');
     row('Duplicate, empty',function(){dupSlideEmpty(i);},
       'The same boxes in the same places, with nothing in them','copy');
     row('Clone, empty',function(){cloneSlideEmpty(i);},
@@ -106753,8 +106836,7 @@
     var sm=filmSubMenu(ev,'new section');
     sm.row('Start a section here',function(){
       var b=$('#film-sec'); if(b) b.click();},
-      'The slide you are on, and the ones after it down to the next '
-      +'section, go in a new section');
+      'Start a new section at this slide');
     var r=filmSecRunHere();
     if(r){
       menuHead(sm.m,'“'+r.name+'”');
@@ -106766,8 +106848,7 @@
       var a=secAdvNow(r);
       sm.row('Moves on by itself'+(a>0?': after '+a+' s':''),
         function(e){secAdvMenu(r,e);},
-        'Each of its slides moves on by itself, a time after its last '
-        +'click');
+        'Its slides move on by themselves after a set time');
       sm.row(r.fold?'Expand':'Collapse',function(){foldSection(r.id,!r.fold);});
     }
     sm.open();
@@ -107599,8 +107680,7 @@
     var n=lnkLinkSlideCopies(i,at,LNK_EMPTY_KEYS);
     cur=at;activePane=-1;selAnnot=null;selSet=[];
     normSections();markDirty();refresh();
-    if(n) toast('An empty clone: its boxes move and look as this slide\u2019s '
-      +'do; what is in them is its own');
+    if(n) toast('Empty clone added: its boxes follow this slide’s layout');
   }
   /* duplicate first so the copy owns a remapped internal link graph, then
      join only the object pairs that exist now. New objects on either slide
@@ -107648,8 +107728,7 @@
          means it cannot briefly describe a different, destructive-sounding
          action while the editor changes mode. */
       xb.innerHTML=bic('return')+' End show';
-      xb.title='End the show and go back to the builder (Esc). Nothing '
-        +'is closed or lost.';
+      xb.title='End the show (Esc)';
     }
     syncLateButton();
     /* every talk starts with the bar folded (unless it was kept) */
@@ -107679,7 +107758,7 @@
      which lays the editor out to find a visible control; and the address)
      comes a frame later, at idle, as when a parked editor is shown again
      (cpsResume). Set around such an open only, by the one opening it. */
-  var deckOpenLight=false;
+  var deckOpenLight=false,qatFitOnce=false;
   function deckAfterFrame(fn){
     var back=pres,m=mode;
     var idle=(typeof requestIdleCallback==='function')
@@ -107828,6 +107907,20 @@
       editing&&!deckEl.hidden);
     var full=!creating&&!deckEl.hidden;
     document.body.classList.toggle('deck-open',full);
+    /* the window's scrollbar gutter goes in the same frame as the class:
+       a frame late, the editor is first drawn a scrollbar narrower and
+       then widens, and the page moves sideways under the pointer */
+    colGutter();
+    /* ...and the open files' tabs are drawn and in the title row before
+       the ribbon and the page are fitted under it. The strip's build draws
+       them too, but a frame after the page on a light open, and app.js
+       moves the row on the body's class from an observer that runs only
+       after this returns: fitted first, the row would be measured with
+       the deck's name in it, and everything under it would move once the
+       tabs come */
+    if(editing&&!deckEl.hidden) renderPresRow(true);
+    if(!deckEl.hidden&&typeof APP.homeTabsRow==='function')
+      APP.homeTabsRow();
     /* the same condition as the class, so the two can never disagree about
        whether this is a full-screen surface; a frame later for a light
        open (deckOpenLight), under the editor's cover */
@@ -107938,10 +108031,13 @@
          would be fitted again a beat later, 6% smaller, under a pointer
          already aimed at it, and a press would land on the empty page beside
          the text box it was meant for. Whether the bar is up is settled
-         here, before the slide's fit; its tabs come with the strip's
-         rows. */
+         here, before the slide's fit, and its tabs are drawn with it,
+         with what the ribbon shows for this deck's folder and parts
+         (shtRender's pzSync): a frame late, the bar's Add would move along
+         as its tabs come, and the File control tab would be drawn and
+         then taken out of the strip, moving the tabs after it. */
       if(editing&&light&&!filmRows.size){
-        if(typeof shtShow==='function') shtShow();
+        if(typeof shtRender==='function') shtRender();
         deckAfterFrame(function(){
           filmNav=true;
           try{renderCreate();}finally{filmNav=false;}
@@ -107972,6 +108068,12 @@
       if(light) deckAfterFrame(deckFocusTake);
       else deckFocusTake();
     }
+    /* The title row lines its right end up with the row under it
+       (qatAlign), and what asks for that is an observer, a frame after the
+       editor shows. Every later open finds the row as the last fit left
+       it; the first of a session has nothing lined up yet, so Search and
+       Save were drawn and then moved. That first fit is made here. */
+    if(editing&&!deckEl.hidden&&!qatFitOnce){qatFitOnce=true;fitQat();}
     if(startingTalk||endingTalk) presenterSync();
     /* the show's first slide records (a recording run) or speaks; the end
        of the show puts the microphone and the voice down */
@@ -108586,8 +108688,7 @@
       var nb=document.createElement('button');
       nb.className='dbtn dc-mi';
       nb.innerHTML=bic('plus')+' <span>New custom show</span>';
-      nb.title='Name a shorter talk made from this same deck — no '
-        +'second file, no diverging copies';
+      nb.title='Make a shorter talk from this deck';
       nb.addEventListener('click',function(e){
         e.stopPropagation();overlayHide(menu);
         askText({title:'New custom show',label:'Name',
@@ -108625,12 +108726,11 @@
           e.stopPropagation();setCut(id);cutsSync();});
         strip.appendChild(b);
       }
-      tile('','Every slide','The whole deck, which is what a deck with '
-        +'no custom shows always shows');
+      tile('','Every slide','The whole deck');
       list.forEach(function(c){
         /* and how long it is */
-        tile(c.id,c.name,c.name+': '+cutLength(c.id)+'. Only the slides in '
-          +'this custom show. Rename or delete it from the Present menu');
+        tile(c.id,c.name,c.name+': '+cutLength(c.id)+'. Rename or delete it from '
+          +'the Present menu');
       });
     }
     cutsSync=function(){syncCuts();versionStripSync();};
@@ -108664,10 +108764,8 @@
       b.innerHTML=bic('zoom')+' <span>Enlarge on click: '
         +(pres&&pres.tapzoom?'on':'off')+'</span>';
       b.title=pres&&pres.tapzoom
-        ?'Clicking an item during the talk blows it up. Clicking anywhere '
-          +'else still moves you on.'
-        :'Off: a click anywhere moves the talk on, and Alt+click (or Z) '
-          +'blows up whatever is under the pointer.';
+        ?'Click an item in the talk to enlarge it.'
+        :'Off: a click moves on; Alt+click or Z enlarges an item.';
     }
     mi('#pl-tap',function(){
       if(pres.tapzoom) delete pres.tapzoom; else pres.tapzoom=1;
@@ -108686,10 +108784,8 @@
       b.innerHTML=bic('code')+' <span>Code trail: '
         +(pres&&pres.hideTrace?'off':'on')+'</span>';
       b.title=pres&&pres.hideTrace
-        ?'Off: the slide is the whole screen and nothing scrolls under '
-          +'it. The lineage is still there in the notebook.'
-        :'On: the cells that made each figure sit under the slide -- '
-          +'scroll, or press the Show code pill, to reach them.';
+        ?'Off: the slide fills the screen.'
+        :'On: the cells behind each figure sit under the slide.';
     }
     mi('#pl-trace',function(){
       if(pres.hideTrace) delete pres.hideTrace; else pres.hideTrace=1;
@@ -108878,8 +108974,7 @@
          it, forcing a re-layout on every PageDown */
       if(st._lab!==stLab){st.innerHTML=stLab;st._lab=stLab;}
       st.title=!r?'':(isA
-        ?'Make this the master version \u2014 the talk, the arrows and '
-          +'every export show it instead'
+        ?'Make this the master version, shown in the talk and exports'
         :'This is the master version: it is what the talk shows');
       /* Showing Main takes "This slide" from four cells to five, an odd
          count that leaves a hole and a whole extra column the width ladder
@@ -108892,20 +108987,16 @@
     if(hb){
       var hOn=!!(hs&&hs.hide);
       hb.setAttribute('aria-pressed',hOn?'true':'false');
-      hb.title=hOn?'This slide is hidden: the show goes straight past it. '
-        +'Click to show it again'
-        :'Keep this slide in the deck but never play it (PowerPoint’s '
-        +'Hide Slide)';
+      hb.title=hOn?'Hidden from the show. Click to show it'
+        :'Skip this slide in the show';
     }
     var o=$('#hm-optional'); if(!o) return;
     var s=(pres&&pres.slides)?pres.slides[cur]:null;
     var on=!!(s&&s.opt);
     o.setAttribute('aria-pressed',on?'true':'false');
     o.title=on
-      ?'This slide is optional: Running late will skip it. Click to '
-        +'make it required again'
-      :'Mark this slide optional, so Running late can skip it when '
-        +'the talk overruns';
+      ?'Optional: Running late skips it. Click to undo'
+      :'Mark this slide optional for Running late';
   }
   function presentTabBoot(){
     [['pr-here','pl-here'],['pr-start','pl-start'],
@@ -109373,8 +109464,7 @@
         b.title=r[0]
           ?('Draw a '+r[1]+' box'
             +(r[2]?(' \u2014 '+Math.round(sizePt(r[2].size))+' pt'):''))
-          :'Draw a plain text box \u2014 drag on the slide, or click for '
-           +'one that sizes itself';
+          :'Draw a plain text box: drag, or click';
         b.addEventListener('click',function(e){
           e.stopPropagation();
           if(tool==='text'&&pendingStyle===r[0]){setTool('select');return;}
@@ -109703,9 +109793,10 @@
       /* Ctrl+F with the caret in some words. The early return below would
          leave it to the browser, whose own find sees one slide; in a
          logbook, where the caret is in the words nearly all the time,
-         Ctrl+F would never open Find and Replace. */
+         Ctrl+F would never open Find and Replace. Ctrl+H is Word's key
+         for Replace: left to the browser it opens its history. */
       else if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
-              &&(e.key==='f'||e.key==='F')&&mode!=='view'){
+              &&/^[fh]$/i.test(e.key)&&mode!=='view'){
         e.preventDefault();
         if(window.SemDeckFind) window.SemDeckFind();
         return;
@@ -109821,7 +109912,7 @@
       /* PowerPoint's own shortcut for the same thing */
       e.preventDefault();setRibbonFold(!ribbonFolded());
     }
-    else if((e.ctrlKey||e.metaKey)&&(e.key==='f'||e.key==='F')
+    else if((e.ctrlKey||e.metaKey)&&/^[fh]$/i.test(e.key)
             &&mode!=='view'){
       /* the browser's own find can only see the one slide that is rendered,
          which for a deck is almost always the wrong answer, so Ctrl+F opens
@@ -109854,10 +109945,9 @@
         /* a logbook has no slide to delete; what Backspace was meant for is
            the words */
         else if(typeof isLogbook==='function'&&isLogbook())
-          toast('Nothing is selected. Click in the text to delete words; '
-            +'click a picture, then press Delete, to delete the picture',6000);
-        else toast('Nothing is selected. To delete this slide, click its '
-          +'thumbnail, then press Delete',5000);
+          toast('Nothing is selected',6000);
+        else toast('Nothing is selected. To delete a slide, click its thumbnail '
+          +'first',5000);
       }
       /* Select everything on this slide. Without this, Ctrl+A would fall
          through to the browser's Select All and highlight the entire
@@ -109901,6 +109991,9 @@
       else if((e.ctrlKey||e.metaKey)&&(e.key==='d'||e.key==='D')){
         e.preventDefault();
         if(selIdxs().length) duplicateSel();
+        /* several thumbnails picked: all of them, as the bar's Duplicate
+           and PowerPoint do */
+        else if(filmPickIdx().length) dupSlides(filmPickIdx());
         else {dupSlide(cur);toast('Slide duplicated');}
       }
       /* copy and cut; paste rides the real paste event instead, so a
@@ -109988,12 +110081,19 @@
       else if(e.key.indexOf('Arrow')===0
               &&(selSet.length||selAnnot!==null)){
         e.preventDefault();
-        var st=e.shiftKey?2:0.4;
-        /* quiet, and settled on keyup (below) or 300 ms after the last
-           press: a held key is one gesture, one entry */
-        nudgeSel(e.key==='ArrowLeft'?-st:e.key==='ArrowRight'?st:0,
-                 e.key==='ArrowUp'?-st:e.key==='ArrowDown'?st:0,true);
-        nudgeArm();
+        /* Alt+Left and Alt+Right turn it 15 degrees, as in PowerPoint */
+        if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey
+           &&(e.key==='ArrowLeft'||e.key==='ArrowRight'))
+          turnSel(e.key==='ArrowRight'?15:-15);
+        else {
+          /* Ctrl nudges by about a screen pixel, Shift by a stride */
+          var st=e.shiftKey?2:(e.ctrlKey||e.metaKey)?0.1:0.4;
+          /* quiet, and settled on keyup (below) or 300 ms after the last
+             press: a held key is one gesture, one entry */
+          nudgeSel(e.key==='ArrowLeft'?-st:e.key==='ArrowRight'?st:0,
+                   e.key==='ArrowUp'?-st:e.key==='ArrowDown'?st:0,true);
+          nudgeArm();
+        }
       }
       /* with nothing selected, up/down walk the deck like the thumbnail
          strip */
@@ -110007,6 +110107,20 @@
            &&(typeof pzStepOK!=='function'||pzStepOK(nn))){
           e.preventDefault();
           cur=nn;activePane=-1;selAnnot=null;selSet=[];refreshNav();
+        }
+      }
+      /* ...and Home and End go to the first slide and the last, as in
+         PowerPoint */
+      else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey
+              &&(e.key==='Home'||e.key==='End')
+              &&!selSet.length&&selAnnot===null){
+        var hn=pres.slides.length,hs=e.key==='Home'?1:-1;
+        var he=e.key==='Home'?0:hn-1;
+        while(he>=0&&he<hn&&typeof pzStepOK==='function'&&!pzStepOK(he))
+          he+=hs;
+        if(he>=0&&he<hn&&he!==cur){
+          e.preventDefault();
+          cur=he;activePane=-1;selAnnot=null;selSet=[];refreshNav();
         }
       }
       /* ...and the keys you chose walk the parts, where the talk has them
@@ -110031,25 +110145,28 @@
          (Photoshop's Ctrl+H, without the Ctrl this row does not use), B
          arms the Box. Each drives the real button rather than calling the
          handler, so the key and the ribbon can never disagree about what
-         the toggle now says. */
+         the toggle now says. A button this kind of file has put away
+         takes its key with it (kindDoor): a board has no page to rule,
+         and its rulers would be drawn on a page that is not there. */
       else if(!e.ctrlKey&&!e.metaKey&&(e.key==='r'||e.key==='R')){
         e.preventDefault();
-        var rb=$('#vw-rulers'); if(rb) rb.click();
+        var rb=kindDoor('#vw-rulers'); if(rb) rb.click();
       }
       else if(!e.ctrlKey&&!e.metaKey&&(e.key==='g'||e.key==='G')){
         e.preventDefault();
-        var gb=$('#vw-grid'); if(gb) gb.click();
+        var gb=kindDoor('#vw-grid'); if(gb) gb.click();
       }
       else if(!e.ctrlKey&&!e.metaKey&&(e.key==='h'||e.key==='H')){
         e.preventDefault();
-        var hb=$('#vw-guides'); if(hb) hb.click();
+        var hb=kindDoor('#vw-guides'); if(hb) hb.click();
       }
       else if(!e.ctrlKey&&!e.metaKey&&(e.key==='b'||e.key==='B')){
         e.preventDefault();
-        var bb=$('#vw-guidebox');
+        var bb=kindDoor('#vw-guidebox');
         /* the button can be hidden by the fit ladder or by the customiser,
            and a shortcut must not go with it */
-        if(bb&&!bb.hidden) bb.click();
+        if(!bb){}
+        else if(!bb.hidden) bb.click();
         else setTool(tool==='guide'?'select':'guide');
       }
       /* L locks them: shown, still snapping, out of reach of a stray drag.
@@ -110057,7 +110174,7 @@
          calls the handler */
       else if(!e.ctrlKey&&!e.metaKey&&(e.key==='l'||e.key==='L')){
         e.preventDefault();
-        toggleGuideLock();
+        if(kindDoor('#vw-guides')) toggleGuideLock();
       }
       /* page zoom from the keyboard, mirroring the -/Fit/+ buttons */
       else if(!e.ctrlKey&&!e.metaKey
@@ -110340,8 +110457,7 @@
           var ab=document.createElement('button');
           ab.className='dc-mi';
           ab.textContent='Auto-hide this column';
-          ab.title='The column slides out of the way and comes back when '
-            +'you move the pointer to the left edge. Off by default.';
+          ab.title='Hide the column until the pointer reaches the left edge';
           ab.setAttribute('aria-pressed',filmAutoOn().toString());
           ab.addEventListener('click',function(ev){
             ev.stopPropagation();overlayHide(menu);
@@ -110357,7 +110473,17 @@
           });
           menu.appendChild(side);
         }
-        if(open) overlayShow(btn,menu);
+        if(open){
+          overlayShow(btn,menu);
+          /* The column scrolls, so it would cut off a menu wider than
+             itself: the menu stands over the page, under its button,
+             inside the window and over the column's resize grip (z 130) */
+          var br=btn.getBoundingClientRect();
+          menu.style.position='fixed';menu.style.zIndex='140';
+          menu.style.top=Math.round(br.bottom+6)+'px';
+          menu.style.left=Math.round(Math.max(8,Math.min(br.left,
+            window.innerWidth-menu.offsetWidth-8)))+'px';
+        }
         else overlayHide(menu);
       });
       syncFilmBtn();
@@ -111175,10 +111301,8 @@
       col.appendChild(b);
       return b;
     }
-    btn('story-play','play','Play from here','Play the slide from the '
-      +'stop that is lit, on the stage, as the room will see it -- the '
-      +'clicks a moment apart, the ones that come by themselves on their '
-      +'own time. A click or Esc stops it',storyPlay);
+    btn('story-play','play','Play from here','Play the slide from the lit stop. A '
+      +'click or Esc stops it',storyPlay);
     btn('story-in','appear','Arrives here','The selected objects arrive '
       +'on the click that is lit',function(){
         storyPlace('in',selIdxs());});
@@ -112302,10 +112426,9 @@
         });
       });
     nw.id='prt-new';adds.appendChild(nw);
-    var add=partBtn('newdeck','Link a presentation in','One of your '
-      +'presentations, at the end: its slides read only here and kept in '
-      +'step with it',function(){
-        if(bn){binderAddDialog(bn);return;}
+    var add=partBtn('newdeck','Link a presentation in','Add one of your '
+      +'presentations at the end, kept in step',function(){
+        if(bn){binderAddDialog(bn,'link');return;}
         partsPicking={};renderParts();partsSay('');});
     add.id='prt-add';adds.appendChild(add);
     body.appendChild(adds);
@@ -113142,11 +113265,10 @@
     b.appendChild(pjEl('span','nm',it.name));
     b.appendChild(pjEl('span','pj-tag','part'));
     b.title=it.missing
-      ?'“'+it.name+'” is a part of “'+it.of+'”, but it '
-        +'is not here — the talk keeps its slides as they were last '
-        +'copied'
+      ?'“'+it.name+'” is a part of “'+it.of+'”, and is missing. The talk keeps its '
+        +'last copy'
       :'A part of “'+it.of+'”: its slides are “'+it.name
-        +'”, edited on its own';
+        +'”';
     /* lit as its own row is, but aria-current stays that row's: one
        presentation on screen, said once */
     return b;
@@ -113397,7 +113519,7 @@
     if(b.classList.contains('pj-dir')){
       var f=b.dataset.folder;
       menuHead(m,'folder “'+f+'”');
-      row(b.getAttribute('aria-expanded')==='true'?'Fold it':'Open it',
+      row(b.getAttribute('aria-expanded')==='true'?'Collapse folder':'Expand folder',
         function(){pjToggleRow(b);});
       row('Rename',function(){pjRenameFolder(f);});
       row('Delete the folder',function(){deleteFolder(f);},
@@ -113405,13 +113527,13 @@
     } else if(b.classList.contains('pj-part')){
       menuHead(m,'a part of “'+b.dataset.of+'”');
       row('Open “'+nm+'”',function(){pjOpen(b,null);});
-      row('Open the talk “'+b.dataset.of+'”',function(){
+      row('Open the presentation “'+b.dataset.of+'”',function(){
         choosePresentation(b.dataset.of);});
     } else if(b.classList.contains('pj-member')){
       menuHead(m,'in the group “'+b.dataset.of+'”');
-      row('Show it in the group',function(){pjOpen(b,null);});
-      row('Open it on its own',function(){choosePresentation(nm);},
-        'Its own tab, out of the group');
+      row('Show in the group',function(){pjOpen(b,null);});
+      row('Open in a tab of its own',function(){choosePresentation(nm);},
+        'Out of the group');
     } else {
       var r=null;
       libraryRows().forEach(function(x){if(x.name===nm) r=x;});
@@ -113448,6 +113570,9 @@
         'Asks first','warn');
     }
     overlayMount(null,m);
+    /* opened from the Files pane, which floats over the editor: on the
+       page itself, as the editor's own stacking would put it under */
+    if(b.closest&&b.closest('#filespane')) document.body.appendChild(m);
     m.style.position='fixed';m.style.zIndex='240';
     var mw=m.offsetWidth||220,mh=m.offsetHeight||0;
     m.style.left=Math.max(8,Math.min(ev.clientX,innerWidth-mw-8))+'px';
@@ -113897,6 +114022,10 @@
   function shtFit(want){
     var host=$('#sht-tabs');
     if(!host||shtFitting) return;
+    /* a bar that is not laid out (the editor is behind Home or a notebook)
+       has no room to fit to. It keeps the fit it had, so it is as it was
+       when the editor comes back, and not tightened for one frame first */
+    if(!host.getClientRects().length) return;
     shtFitting=true;
     try{
       var tabs=$$('.sht-tab',host);
@@ -114201,8 +114330,7 @@
       if(!isLogbook()&&!isStarboard())
         shtMenuRow(m,'Make it a new presentation in the project',
           function(){folderMakeSection(t.id);},
-          'Its slides move to a new presentation, a file of its own in a '
-            +'project with this one');
+          'Move its slides to a new presentation');
     }
     /* the talk's own slides have their own name */
     else shtMenuRow(m,'Rename',partOwnRename);
@@ -114310,9 +114438,7 @@
           folderEnsure(function(f){projNewIn(f,'','notes');});}]]);
     group('Open',[
       ['sht-open',bic('open'),'Open',
-        'One of your presentations, logbooks, starboards or notes pages, or a file from '
-          +'this computer, '+into+': kept outside the project, or brought '
-          +'into it',
+        'Open one of your files, or one from this computer, '+into,
         function(){folderEnsure(function(f){binderAddDialog(f,'open');});}]]);
     var project=projOn(),record=project&&projRec(project);
     if(record){
@@ -114325,8 +114451,11 @@
         var h=document.createElement('div');h.className='sht-add-h';
         h.textContent='In this project';m.appendChild(h);
         files.forEach(function(x){
-          shtMenuRow(m,x.name,function(){
+          var r=shtMenuRow(m,x.name,function(){
             projTabShow(project,x.key);shtWas='';shtRender();});
+          /* each wears its kind's icon, as its row in File control does */
+          r.innerHTML=pjtIcon(x)+' ';r.appendChild(document.createTextNode(x.name));
+          r.dataset.kind=pjtKind(x);
         });
       }
     }
@@ -114969,8 +115098,18 @@
   }
   /* the binder whose member is on screen, or '' */
   function binderOn(){
-    return (binderCtx&&!deckEl.hidden&&pres&&pres.name
-      &&binderHas(binderCtx.name,pres.name))?binderCtx.name:'';
+    if(!(binderCtx&&!deckEl.hidden&&pres&&pres.name)) return '';
+    if(binderHas(binderCtx.name,pres.name)) return binderCtx.name;
+    /* An empty project taken up is the one in hand over the file that
+       was loaded under its page (it has none of its own to load), until
+       another file is opened (projEmptyHand) or its first file is loaded
+       in its place (binderOwnOn) */
+    return (binderCtx.under===pres.name&&!!binderRec(binderCtx.name))
+      ?binderCtx.name:'';
+  }
+  /* project `bn` in hand with a file of its own under its page */
+  function binderOwnOn(bn){
+    return binderOn()===bn&&binderHas(bn,pres.name);
   }
   /* every copy kept in a binder, listed under its binder (the Files pane)
      and found by search, not loose among the presentations */
@@ -115204,7 +115343,15 @@
         var fn=(typeof folderFromGroup==='function')?folderFromGroup(nm):'';
         if(fn){binderOpen(fn,nm);return true;}
         groupCtxFor(nm);return false;}
+      /* the file under an empty project's page (projEmptyHand), chosen by
+         its own tab: the project's page goes with the project */
+      var under=!!binderCtx&&binderCtx.under===nm;
       binderCtx=null;
+      if(under){
+        if(typeof projPageClose==='function') projPageClose(true);
+        if(typeof folderPageClose==='function'&&$('#deck-folder'))
+          folderPageClose();
+      }
       /* the file on screen in a binder, opened by itself: the binder's
          page goes too, so File control does not stay up over a file that
          is no longer in a binder */
@@ -115215,6 +115362,9 @@
        was left, tabs and all; one not open opens on File control with
        nothing open */
     var back=rawOpenNames().indexOf(nm)>=0;
+    /* one left with nothing open opens with nothing open again */
+    if(back&&typeof projTabs==='function'&&projRec(nm)&&!projTabs(nm).length)
+      back=false;
     binderOpen(nm);
     /* a folder opened from outside opens on its front page */
     if(typeof folderPageSoon==='function') folderPageSoon(nm,back?'back':false);
@@ -115224,6 +115374,12 @@
     var b=binderRec(nm);
     if(!b) return;
     binderAlone='';
+    /* another project's page (its File control, a picture) does not stay
+       up over this one */
+    if(typeof projPageBn!=='undefined'&&projPageBn&&projPageBn!==nm)
+      projPageClose(true);
+    if(typeof fdpFor!=='undefined'&&fdpFor&&fdpFor!==nm&&$('#deck-folder'))
+      folderPageClose();
     /* a file and its copy in the binder are made one, before the files
        are made one presentation each */
     if(typeof binderTwins==='function'&&binderTwins(nm)){
@@ -115260,11 +115416,9 @@
       return;
     }
     if(!to){
-      /* nothing to show, so nothing is open: show the picker, and open
-         the binder with what it adds */
-      toast('“'+nm+'” holds no presentations yet — tick the ones to '
-        +'put in it',6000);
-      binderAddDialog(nm);
+      /* an empty project opens as itself, on File control, ready for its
+         first file */
+      projEmptyHand(nm);
       return;
     }
     noteSessionOpen(nm);   /* the binder's tab: its members have none */
@@ -115412,13 +115566,14 @@
   /* ---- The picker ----
      Your presentations by folder, to tick, with Find. Each one's slides
      show beside the list as you point at it or reach it with the keys.
-     Both ways in are at the foot: linked, or as copies kept here. The
-     list is one Tab stop: Up and Down, Space to tick, Enter to add the
-     ticked ones linked, Escape to close. */
+     The foot copies or moves the ticked ones into the project. The list
+     is one Tab stop: Up and Down, Space to tick, Enter to copy the ticked
+     ones in, Escape to close. */
   var bpState=null;   /* {nm, picked:{name:1}, how} while it is open */
-  /* `how` 'open' is the bar's Open: one choice of open as link or copy
-     into the folder, a copy editable or read only, and a file from this
-     computer. When absent, both ways are at the foot. */
+  /* `how` 'open' is the bar's Open, which also takes a file from this
+     computer; 'link' (the Parts panel's Link a presentation in) keeps
+     each where it is, linked; 'relink:<name>' finds a linked file that
+     went missing. */
   function binderAddDialog(nm,how){
     var rows=binderCandidates(nm);
     if(!rows.length&&how!=='open'){
@@ -115428,28 +115583,24 @@
     }
     binderPickClose();
     bpState={nm:nm,picked:{},how:how||''};
+    /* a dialog in the middle of the window, the page dimmed round it */
     var ov=document.createElement('div');
     ov.className='deck-overview bnd-pick';ov.id='bnd-pick';
-    ov.setAttribute('role','dialog');
-    ov.setAttribute('aria-label','Add to “'+nm+'”');
+    ov.addEventListener('mousedown',function(e){
+      if(e.target===ov) binderPickClose();});
+    var dlg=document.createElement('div');dlg.className='bp-dlg';
+    dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');
+    dlg.setAttribute('aria-label','Add to “'+nm+'”');
+    ov.appendChild(dlg);
     var head=document.createElement('div');head.className='ovw-head';
     var t=document.createElement('span');t.className='ovw-t';
     var relink=(typeof how==='string'&&how.indexOf('relink:')===0)
       ?how.slice(7):'';
+    var linking=how==='link'||!!relink;
     t.textContent=relink?'Find “'+relink+'” among your presentations'
-      :(how==='open'?'Open in the project “':'Add to the project “')+nm+'”';
+      :(how==='open'?'Open in “':'Add to “')+nm+'”';
     head.appendChild(t);
-    head.appendChild(qBtn('Keep outside the project: each presentation stays '
-      +'among your presentations and is changed there; the project shows it '
-      +'as it is now. Bring into the project: everything in each presentation '
-      +'is kept in the project itself, changeable or read only; your '
-      +'presentations are not changed.',
-      'Opening in a project'));
-    var sp=document.createElement('span');sp.className='deck-spring';
-    head.appendChild(sp);
-    head.appendChild(partBtn('exit','Close','Close without adding (Esc)',
-      binderPickClose));
-    ov.appendChild(head);
+    dlg.appendChild(head);
     var body=document.createElement('div');body.className='bp-body';
     var col=document.createElement('div');col.className='bp-col';
     var find=document.createElement('input');
@@ -115471,87 +115622,40 @@
     hint.textContent='Point at a presentation to see its slides.';
     pv.appendChild(hint);
     body.appendChild(pv);
-    ov.appendChild(body);
+    dlg.appendChild(body);
     var foot=document.createElement('div');foot.className='bp-foot';
+    /* Open: a file from this computer too, at the foot's start */
+    if(how==='open'&&typeof folderOpenFromComputer==='function'){
+      var pc=partBtn('upload','From this computer…','Copy a Junoview file '
+        +'from this computer into “'+nm+'”',
+        function(){binderPickClose();folderOpenFromComputer(nm,false);});
+      pc.id='bp-computer';foot.appendChild(pc);
+    }
     var cnt=document.createElement('span');cnt.className='bp-count';
     cnt.id='bp-count';foot.appendChild(cnt);
     var sp2=document.createElement('span');sp2.className='deck-spring';
     foot.appendChild(sp2);
     foot.appendChild(partBtn('exit','Cancel','Close without adding (Esc)',
       binderPickClose));
-    /* Open: also a file from this computer, and the choice of the two
-       ways in, with the copy's edits ticked or not */
-    if(how==='open'&&typeof folderOpenFromComputer==='function'){
-      var pc=partBtn('open','From this computer…','Open a .junoview.html '
-        +'file from this computer in the project “'+nm+'”',
-        function(){
-          var asLink=!!($('#bp-how-link')||{}).checked;
-          var ro=!asLink&&!($('#bp-edit')||{checked:true}).checked;
-          binderPickClose();folderOpenFromComputer(nm,ro);});
-      pc.id='bp-computer';foot.insertBefore(pc,sp2);
-    }
-    if(how==='open'){
-      var ways=document.createElement('div');ways.className='bp-ways';
-      ways.setAttribute('role','radiogroup');
-      ways.setAttribute('aria-label','How to open them');
-      function way(id,words,tip,on){
-        var l=document.createElement('label');l.className='bp-way';
-        l.title=tip;
-        var r=document.createElement('input');r.type='radio';
-        r.name='bp-how';r.id=id;r.checked=!!on;
-        l.appendChild(r);l.appendChild(document.createTextNode(' '+words));
-        ways.appendChild(l);
-        return r;
-      }
-      /* the labels avoid the words "link" and "copy" */
-      var rl=way('bp-how-link','Keep outside the project','Each '
-        +'presentation stays among your presentations and is changed '
-        +'there; the project shows it as it is now',false);
-      var rc=way('bp-how-copy','Bring into the project','Everything in each '
-        +'presentation is kept in the project itself; your presentations are '
-        +'not changed',true);
-      /* and moved in: deletes the original, so the only one left is in
-         the project */
-      var rm=way('bp-how-move','Move into the project','Each presentation is '
-        +'moved into the project: it is kept in the project and is no longer '
-        +'among your presentations',false);
-      var el=document.createElement('label');el.className='bp-way bp-edit';
-      el.title='Unticked, they are read only in the project';
-      var ec=document.createElement('input');ec.type='checkbox';
-      ec.id='bp-edit';ec.checked=true;
-      el.appendChild(ec);
-      el.appendChild(document.createTextNode(' Allow changes'));
-      ways.appendChild(el);
-      function sync(){el.hidden=!(rc.checked||rm.checked);binderPickSync();}
-      rl.addEventListener('change',sync);rc.addEventListener('change',sync);
-      rm.addEventListener('change',sync);
-      sync();
-      foot.insertBefore(ways,sp2);
-    }
-    var cp=partBtn('copy','Bring in','Everything in each is kept in this '
-      +'project; your presentations are not changed',
-      function(){binderPickAdd(true);});
-    cp.id='bp-copy';cp.hidden=how==='open'||!!relink;foot.appendChild(cp);
-    /* Move in, beside Bring in */
-    var mv=partBtn('folder','Move in','Each is moved into this project and '
-      +'is no longer among your presentations',
+    /* Two ways in, said plainly: a copy (the original is left as it is)
+       or the file itself, moved */
+    var mv=partBtn('folder','Move into project','Each moves into “'+nm
+      +'” and is no longer kept outside it',
       function(){binderPickAdd('move');});
-    mv.id='bp-move';mv.hidden=how==='open'||!!relink;foot.appendChild(mv);
-    var ln=partBtn(how==='open'?'open':'link',how==='open'?'Open'
-        :'Add, kept outside',
-      how==='open'?'Open the ticked presentations in the project “'+nm
-        +'” (Enter)':'Each presentation stays among your presentations and '
-        +'is changed there; the project shows it as it is now (Enter)',
-      function(){binderPickAdd(how==='open'?null:false);},'primary');
-    ln.id='bp-link';foot.appendChild(ln);
-    /* Find a linked file: the presentation ticked takes the missing
-       one's place in the folder */
-    if(relink){
-      ln.lastChild.textContent='Use in place of “'+relink+'”';
-      ln.title='The ticked presentation takes the place of “'+relink
-        +'” in the project “'+nm+'” (Enter)';
-    }
-    ov.appendChild(foot);
+    mv.id='bp-move';mv.hidden=linking;foot.appendChild(mv);
+    var cp=partBtn('copy','Copy into project','A copy of each goes into “'+nm
+      +'”; the original is left as it is (Enter)',
+      function(){binderPickAdd(true);},'primary');
+    cp.id='bp-copy';cp.hidden=linking;foot.appendChild(cp);
+    /* Link: each stays where it is and the project shows it; finding a
+       missing linked file puts the ticked one in its place */
+    var ln=partBtn('link',relink?'Use in place of “'+relink+'”':'Link',
+      relink?'The ticked presentation takes the place of “'+relink
+        +'” in “'+nm+'” (Enter)':'Each stays where it is and is changed '
+        +'there; “'+nm+'” shows it as it is now (Enter)',
+      function(){binderPickAdd(false);},'primary');
+    ln.id='bp-link';ln.hidden=!linking;foot.appendChild(ln);
+    dlg.appendChild(foot);
     binderPickRows(list,rows);
     /* the keys stop here: the editor's own (Delete took the slide on
        screen) never hear a key meant for this */
@@ -115648,24 +115752,17 @@
     if(!bpState) return;
     var n=Object.keys(bpState.picked).length;
     var c=$('#bp-count');
-    if(c) c.textContent=n?n+' chosen':'Tick the presentations to add';
-    var ln=$('#bp-link'),cp=$('#bp-copy');
-    /* The button says what it will do, in the picker's own words (no
-       "linked" or "copies"), and keeps Find a linked file's "Use in place
-       of", which would otherwise be overwritten the moment a row is
-       ticked. */
-    var how=bpState.how||'',inn=!!($('#bp-how-copy')||{}).checked,
-      mvn=!!($('#bp-how-move')||{}).checked;
+    if(c) c.textContent=n?n+' ticked':'Tick the presentations to add';
+    var ln=$('#bp-link'),cp=$('#bp-copy'),mv=$('#bp-move');
+    /* Each button says what it will do and to how many; Find a linked
+       file's "Use in place of" keeps its words. */
+    var how=bpState.how||'',num=n>1?' '+n:'';
     if(ln){
       ln.disabled=!n;
-      if(how.indexOf('relink:')!==0)
-        ln.lastChild.textContent=how==='open'
-          ?(n?(mvn?'Move '+n+' in':inn?'Bring '+n+' in':'Open '+n):'Open')
-          :(n?'Add '+n+', kept outside':'Add, kept outside');
+      if(how.indexOf('relink:')!==0) ln.lastChild.textContent='Link'+num;
     }
-    if(cp){cp.disabled=!n;cp.lastChild.textContent=n?'Bring '+n+' in':'Bring in';}
-    var mv=$('#bp-move');
-    if(mv){mv.disabled=!n;mv.lastChild.textContent=n?'Move '+n+' in':'Move in';}
+    if(cp){cp.disabled=!n;cp.lastChild.textContent='Copy'+num+' into project';}
+    if(mv){mv.disabled=!n;mv.lastChild.textContent='Move'+num+' into project';}
   }
   var bpPvT=null,bpPvFor='';
   function binderPickShow(name){
@@ -115703,9 +115800,11 @@
       /* nothing ticked: the one you are on */
       if(!Object.keys(bpState.picked).length&&(r||vis.length===1))
         binderPickToggle(r||vis[0]);
-      /* Enter opens the way the picker's choice says */
+      /* Enter is the foot's main button: Copy into project, or Link
+         where the picker links */
+      var how=bpState.how||'';
       if(Object.keys(bpState.picked).length)
-        binderPickAdd(bpState.how==='open'?null:e.shiftKey);
+        binderPickAdd(!(how==='link'||how.indexOf('relink:')===0));
       return;
     }
     if(inFind){
@@ -115731,17 +115830,12 @@
     clearTimeout(bpPvT);bpPvFor='';
     bpState=null;
   }
-  /* copy: as copies kept in the binder; else linked, as they are */
+  /* copy: as copies kept in the binder; 'move': moved in; else linked,
+     as they are */
   function binderPickAdd(copy){
     if(!bpState) return;
-    /* null means the Open picker decides, including whether a copy is
-       editable */
     var ro=false,move=false;
-    if(copy===null){
-      move=!!($('#bp-how-move')||{}).checked;
-      copy=move||!!($('#bp-how-copy')||{}).checked;
-      ro=copy&&!($('#bp-edit')||{checked:true}).checked;
-    }
+    if(copy===null) copy=true;
     if(copy==='move'){copy=true;move=true;}
     /* into the project's folder the list had selected */
     var loc=(typeof projAddDir==='string')?projAddDir:'';
@@ -115781,13 +115875,19 @@
     if(moved.length&&typeof projMoveIn==='function')
       moved.forEach(function(x){projMoveIn(nm,x[0],x[1]);});
     toast(added.length+' presentation'+(added.length===1?'':'s')
-      +(move?' moved into the project “':copy?' brought into the project “'
-        :' added to the project “')+nm+'”'
-      +(ro?', read only':'')+(move?' — only the copy in it is left':''),
-      move?7000:5000);
+      +(move?' moved into “':copy?' copied into “':' linked into “')+nm+'”'
+      +(ro?', read only':''),5000);
     if(!binderOn()) binderOpen(nm,added[0].deck);
-    /* Open shows what it opened */
+    /* Open shows what it opened, as a tab of the project */
+    else if(opening&&typeof projTabShow==='function')
+      projTabShow(nm,'d:'+added[0].deck);
     else if(opening) binderShow(added[0].deck,0);
+    /* an empty project's first files: the first is loaded under File
+       control, as when it is made there (projNewMake) */
+    else if(!binderOwnOn(nm)){
+      binderOpen(nm,added[0].deck);
+      if(typeof projEmptyOpen==='function') projEmptyOpen(nm);
+    }
     else {renderPresTabs();if(!deckEl.hidden) renderFilm();}
   }
   /* A new, blank presentation for project `nm`: in the project's brand
@@ -115821,8 +115921,7 @@
     });
     if(binderAt(nm)===deck) binderAtSet(nm,c);
     if(pres&&pres.name===deck) binderShow(c,cur);
-    toast('“'+deck+'” is in the project now — the presentation among '
-      +'your presentations is as it was',6000);
+    toast('“'+deck+'” is in the project now. The original is unchanged',6000);
   }
   /* "deep copies and save them all together" */
   function binderOwnAll(nm){
@@ -115872,7 +115971,7 @@
     askYes({title:'Take “'+binderShort(nm,m)+'” out of the project?',
       what:'It is kept in this project. It stays in your '
         +'presentations as “'+deck+'”.',
-      ok:'Take it out',cancel:'Keep it'},function(y){if(y===true) out();});
+      ok:'Take out of project',cancel:'Keep in project'},function(y){if(y===true) out();});
   }
   /* A binder's preview, for the library's card and the Files list's
      flyout: its presentations, each by its first slide, name and count.
@@ -116004,7 +116103,8 @@
           return hit;
         });
       });
-    if(binderCtx&&binderCtx.name===old) binderCtx={name:nm};
+    if(binderCtx&&binderCtx.name===old)
+      binderCtx={name:nm,under:binderCtx.under};
     if(typeof folderRenamed==='function') folderRenamed(old,nm);
     /* what this browser showed last, by binder and by member */
     var at=binderAtAll(),moved=false;
@@ -116046,8 +116146,8 @@
         +own.slice(0,4).map(function(d){return '“'+d+'”';}).join(', ')
         +(n>4?' and '+(n-4)+' more':'')+'. The presentations it links '
         +'to are not touched. This cannot be undone.',
-      ok:'Delete it and its '+(n===1?'copy':n+' copies'),
-      alt:'Delete only the project',cancel:'Keep it',danger:true},
+      ok:'Delete project and its '+(n===1?'copy':n+' copies'),
+      alt:'Delete only the project',cancel:'Keep project',danger:true},
       function(y){
         if(y!==true&&y!=='alt') return;
         go();
@@ -116964,9 +117064,8 @@
           +p.c.slides)+': it stays one presentation.';
       return;
     }
-    says.textContent='Makes '+n+' presentations in this file, each with '
-      +'its own heading and bottom tab. The first keeps its name. '
-      +'Ctrl+Z puts it back.';
+    says.textContent='Makes '+n+' presentations in this file. The first keeps its '
+      +'name.';
     p.pieces.forEach(function(pc,k){
       var li=document.createElement('li');
       var b=document.createElement('b');b.textContent=p.names[k];
@@ -117070,7 +117169,7 @@
       /* Layout's Page has its own Size, beside Margins */
       '.rbn-pagesize'],
     starboard:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-flipfx','.rbn-build',
-      '.rbn-adv',
+      '.rbn-story','.rbn-adv',
       '#pr-loopwrap','#pl-auto',
       '.rbn-rule','.rbn-order','#anim-timing-group','.rbn-trans','.rbn-transpv',
       '.rbn-slides','.rbn-this','.rbn-layout','.rbn-version',
@@ -117171,13 +117270,10 @@
   KIND_LABELS.notes={images:'Insert'};
   /* what a tab says it holds when pointed at, for a notes page */
   var KIND_TIPS={notes:{
-    home:'New notes; searching the notes and how they are shown; and '
-      +'selecting and filtering them. With a note open: the note’s pin, '
-      +'labels, date and type, and its words',
-    images:'A picture, a drawing, checkboxes or a field in the note, and '
-      +'links to notes, embeds, tags and live lists',
-    view:'The order of the notes, the notes in groups or as a table, saved '
-      +'views, the calendar and backlinks'}};
+    home:'New notes, search, selecting and filtering; with a note open, its '
+      +'pin, labels, date, type and words',
+    images:'Pictures, drawings, checkboxes, fields, links, embeds, tags and lists',
+    view:'Order, groups, table, saved views, calendar and backlinks'}};
   function kindTabs(){
     var bar=$('#edit-tools'); if(!bar) return;
     /* every group a kind moved goes home first */
@@ -117236,36 +117332,31 @@
      The presentation's own words are kept on the control (data-kw0,
      data-kt0, data-ka0) and put back for the next presentation. */
   var KIND_SAYS={logbook:[
-    ['#dsg-tokens',{w:'Logbook colours',tip:'The five colours every page is '
-      +'built from: page, words, headings, boxes, lines. Change one here and '
-      +'every page follows'}],
+    ['#dsg-tokens',{w:'Logbook colours',tip:'The five colours of every page: page, '
+      +'words, headings, boxes, lines'}],
     ['.rbn-deckwide>.rbn-lab',{w:'Whole logbook'}],
     ['[data-tidy="tight"]',{tip:'Close up the gaps between what is on this '
       +'page'}],
     ['[data-tidy="normal"]',{tip:'Space what is on this page evenly'}],
     ['[data-tidy="airy"]',{tip:'Spread what is on this page out, with wider '
       +'gaps'}],
-    ['#hm-history',{tip:'Every version this logbook has been saved as, what '
-      +'is different about each, and a way to put one page or the whole '
-      +'logbook back'}],
-    ['#comments-btn',{tip:'Comments on this page and on its words (Ctrl+Alt+M '
-      +'for a new one). Never printed or exported'}],
-    ['#tx-link',{tip:'Link the highlighted words, or the selected object, to '
-      +'a web page, a page, a heading or a bookmark (Ctrl+K)'}],
+    ['#hm-history',{tip:'Earlier versions of this logbook: restore one page '
+      +'or the whole logbook'}],
+    ['#comments-btn',{tip:'Comments on this page (Ctrl+Alt+M for a new one). Never '
+      +'printed'}],
+    ['#tx-link',{tip:'Link the selection to a web page, page, heading or bookmark '
+      +'(Ctrl+K)'}],
     ['#rbn-search-in',{tip:'Search the commands, or the logbook’s words '
       +'(Alt+Q)'}],
     ['#rbn-search-adv',{tip:'Find and replace in the logbook: which pages, '
       +'match case, whole words'}],
     ['#rbn-tab-home',{tip:'The words: their font, size and colour, styles, '
       +'lists and alignment'}],
-    ['#film-resize',{al:'Page column width',tip:'Drag to make the page '
-      +'thumbnails bigger or smaller (or focus it and use the left and right '
-      +'arrow keys)'}],
+    ['#film-resize',{al:'Page column width',tip:'Drag to resize the page '
+      +'thumbnails (or use the arrow keys)'}],
     ['#deck-stage',{al:'Page'}],
     ['#hm-lay-tidy',{al:'Arrange what is on this page'}],
-    ['#et-media',{tip:'Add a video or audio clip from your computer. It '
-      +'plays on the page, trims in the Clip pane and travels with the '
-      +'logbook'}],
+    ['#et-media',{tip:'Add a video or audio clip from your computer'}],
     ['#icon-strip .icon-tile',{swap:1}],
     ['#tx-strip .fx-tile',{swap:1}]],
     /* a notes page has no slides for Search to read */
@@ -117361,16 +117452,13 @@
     }
     say('mi-this','this '+w);
     say('mi-del','Delete '+w);
-    say('mi-dl','This '+w+' as one .junoview.html file, to keep, send, or '
-      +'open in Junoview later','title');
+    say('mi-dl','This '+w+' as one .junoview.html file','title');
     say('mi-review',presKind(pres)==='logbook'
-      ?'The logbook as Markdown, as Pandoc and Quarto read it, with what '
-        +'Proofread finds: to copy, or to save as a .md file'
-      :'Save the deck as markdown — every title, text box, caption and '
-        +'note — for a colleague or an AI to read','title');
-    say('mi-live','Share this '+w+' through a live server your group runs: '
-      +'everyone with the link sees each edit as it happens. A prototype, in '
-      +'testing','title');
+      ?'The logbook as Markdown, with what Proofread finds, to copy or save'
+      :'Save the deck’s words as Markdown','title');
+    say('mi-live','Share this '+w+' through a live server: everyone with the link '
+      +'sees each edit. '
+      +'A prototype','title');
     say('mi-parts',bn?'File control':'Contents');
     var bh=document.getElementById('mi-binder-head');
     if(bh&&bh.hidden===!!bn) bh.hidden=!bn;
@@ -117402,6 +117490,14 @@
     if(off&&off.split(' ').indexOf(k)>=0) return true;
     var only=n.getAttribute('data-kinds');
     return !!only&&only.split(' ').indexOf(k)<0;
+  }
+  /* A key or a menu row that presses one of the ribbon's buttons asks
+     this for it: a button this kind of file has put away (a board has no
+     slides to add and no page to rule) is not pressed from anywhere else
+     either. */
+  function kindDoor(id){
+    var b=$(id);
+    return (b&&!kindHides(b))?b:null;
   }
   var kindWas=null;
   function kindApply(){
@@ -117506,12 +117602,15 @@
   /* A new file that is not made after all. Its tab, and its place among
      the recent ones, are all there is of it; the presentation that was on
      screen before it (60 deckLeaving notes it) is shown again, or the
-     editor is left as its own close leaves it. */
+     editor is left as its own close leaves it. Home, uncovered by that
+     close, listed the file before it was forgotten, so it is listed
+     again without it. */
   function newFileDrop(name,back){
     if(back&&back!==name&&presFacts(back)) choosePresentation(back);
     else closeDeck();
     forgetRememberedPresentation(name);
     renderPresTabs();
+    if(APP.homeLists) APP.homeLists();
   }
   function askNewFileName(tpl){
     var old=pres&&pres.name;
@@ -117525,10 +117624,9 @@
        to keep a file means */
     var kind=newKindOf(),help=[];
     if(strip&&(kind==='deck'||kind==='poster'))
-      help.push('Start blank, or from a template laid out the way that kind '
-        +'of talk runs.\n\nThe faint words on a template are prompts. They '
-        +'never show when you present or export, and they go as soon as '
-        +'you type.');
+      help.push('Start blank or from a template.\n\nA template’s faint words are '
+        +'prompts: they go when you type and never show in the show or '
+        +'exports.');
     if(asks) help.push('Keep it in: where this file, and the files made '
       +'after it, are saved.\n\n'+saveWhereHelp());
     askText({title:NEW_SAYS[kind]||'New file',label:'Name',value:old,
@@ -117725,8 +117823,9 @@
     h.textContent='Add to “'+root+'”';
     var p=document.createElement('p');p.className='grp-say';
     p.textContent=rk
-      ?'Presentations, logbooks and starboards each open as a tab of their own beside this one.'
-      :'Logbooks and starboards open as a tab of their own beside this talk. (A presentation goes in as part of the talk: Add a presentation.)';
+      ?'Presentations, logbooks and starboards open as tabs beside this one.'
+      :'Logbooks and starboards open as tabs beside this presentation. Add '
+        +'a presentation to make it part of this one.';
     var list=document.createElement('div');list.className='grp-list';
     var rows=groupCandidates(root);
     if(!rows.length){
@@ -117890,9 +117989,8 @@
   function tplProjPut(bn,t){
     var txt=tplText(t);
     if(txt.length>PROJ_TEXT_MAX){
-      toast('The pictures in this template come to more than 4 MB, which is more '
-        +'than a project keeps in one file. The template is kept in this browser '
-        +'instead',9000);
+      toast('The template’s pictures are over 4 MB, so it is kept in this browser '
+        +'instead of the project',9000);
       return false;
     }
     var id=t.fid||projNewId();
@@ -118001,9 +118099,8 @@
       at={to:kitProj()?'proj':'mine'},n=(pres.slides||[]).length,w=TPL_WORDS[kind];
     for(var i=0;i<n;i++) on[i]=!slideIsAlt(i);
     askText({title:'Save as template',
-      what:w[0]+' then offers the template'+(board?', with everything on the board '
-        +'in it.':': the page, colours, text styles, masters and layouts, and the '
-        +'slides you pick as examples.'),
+      what:w[0]+' then offers the template'+(board?', with everything on the board.'
+        :': the page, colours, styles, layouts and the slides you pick.'),
       label:'What the template is called',value:kitShort(pres.name),ok:'Save',
       more:function(h){
         if(!board&&n>1) tplPickGrid(h,on);
@@ -118299,7 +118396,10 @@
       });
     }
     draw();
+    /* (no room for the kits' row until the kits are read and there is
+       one to offer: an empty row is still a gap in the question) */
     var kr=document.createElement('label');kr.className='tpl-kit';
+    kr.hidden=true;
     function kitRow(){
       var all=kitAll(),own=find(now)?tplMakes(find(now),kind).kit:null;
       kr.textContent='';kr.hidden=!all.length;
@@ -119176,6 +119276,8 @@
       /* the line being typed may have gone on to the next page */
       if(fromTyping) lbCaretReveal(); else svPaintSoonLb();
     }
+    /* the pages' thumbnails, from the column as it now lies (50) */
+    if(typeof miniLbSoon==='function') miniLbSoon();
   }
   /* the bands, the pages and each paragraph's page, for any column (the
      live one, or one laid out off the page): c.forced is filled in place */
@@ -119231,12 +119333,86 @@
   function svPaintSoonLb(){
     if(typeof svNearSoon==='function') svNearSoon();
   }
+  /* The live column laid out now, not in a moment. Before the words
+     become a step of the file's undo (histTyped): the pictures and pages
+     still stood where the words before had put them, so words the text's
+     own undo had taken away matched no step, became one, and the undo
+     after it brought them all back. */
+  function lbSettleNow(){
+    var d2=lbLive();
+    if(d2&&d2._lb&&!(lbTx()||{}).__lbDead) lbSettle(d2);
+  }
+  /* Two undo steps of a logbook that differ only in what the layout
+     makes of the same words: where a picture in line (and its caption)
+     stands and on which page, and empty pages at the end. The text's own
+     Ctrl+Z, taking words away, comes back to a step of the file's undo
+     with the pictures placed afresh, a hair from where an earlier layout
+     (another zoom, another session) had put them. Compared exactly, that
+     step was missed and the words came back at the next Ctrl+Z.
+     Zero-width spaces are not words either, nor a figure id minted for
+     numbering (histCapsUsed). */
+  function lbHistSame(a,b){
+    if(a===b) return true;
+    if(!isLogbook()||typeof a!=='string'||typeof b!=='string') return false;
+    try{return lbHistKey(JSON.parse(a),histCapsUsed(a))
+      ===lbHistKey(JSON.parse(b),histCapsUsed(b));}
+    catch(e){return false;}
+  }
+  function lbHistKey(d,used){
+    var held=[],sl=d.slides||[];
+    sl.forEach(function(s){
+      var out={},figOf={};
+      (s.annots||[]).forEach(function(a){
+        if(a&&a.cap&&!used[a.cap]) delete a.cap;});
+      (s.annots||[]).forEach(function(a,i){
+        if(!a||a.wrap!=='inline') return;
+        out[i]=1;
+        var ci=capOfFig(s,a);
+        if(ci>=0){out[ci]=1;figOf[ci]=a;}
+      });
+      s.annots=(s.annots||[]).filter(function(a,i){
+        if(!out[i]) return true;
+        var c={};
+        Object.keys(a).forEach(function(k){
+          if(k!=='x'&&k!=='y'&&k!=='anch') c[k]=a[k];});
+        /* a caption keeps where it is from its picture: the layout moves
+           the two together, and moving the caption is an edit */
+        var f=figOf[i];
+        if(f){
+          c.dx=Math.round(((+a.x||0)-(+f.x||0))*10)/10;
+          c.dy=Math.round(((+a.y||0)-(+f.y||0))*10)/10;
+        }
+        held.push(JSON.stringify(c));
+        return false;
+      });
+    });
+    while(sl.length>1&&lbPageBare(sl[sl.length-1])) sl.pop();
+    /* (a page made by the layout is named when it is made) */
+    sl.forEach(function(s){delete s.sid;});
+    held.sort();
+    /* (a picture's line is stored empty by older files, as a zero-width
+       space by newer ones) */
+    return JSON.stringify([d,held]).split(String.fromCharCode(8203)).join('');
+  }
+  /* Nothing changed since the last undo step was taken. A change the
+     layout makes on its own (a page, a picture following its line) is
+     part of that step, not one of its own (lbPageCount, lbObjPlace). */
+  function lbHistClean(){
+    return histSnap!=null&&histState()===histSnap;
+  }
   /* pages made or taken away at the end; true when the count changed */
   function lbPageCount(n,key,quiet){
     var sl=pres.slides,ch=false;
     key=key||'';
     var run=lbRunOf(key);
     if(!run.n) return false;
+    /* A page made or taken away follows from the words, so it belongs to
+       the undo step that changed them. When that step is already taken
+       (a picture deleted, then the text laid out again), the page goes
+       into it. Left out, Ctrl+Z in the text took the page as a step of
+       its own and undid only that, again at every press. */
+    var adopt=(run.n<n||(run.n>n&&run.n>1
+      &&lbPageBare(sl[run.at+run.n-1])))&&lbHistClean();
     /* pages come and go at the end of the section's own run; a page added
        or taken before the page on screen moves it along */
     while(run.n<n){
@@ -119260,6 +119436,7 @@
       markDirty(true);
       if(typeof renderFilm==='function') renderFilm();
     }
+    if(ch&&adopt) histSnap=histState();
     return ch;
   }
   /* every section laid out again (margins, page size or orientation
@@ -119443,7 +119620,7 @@
     if(!isLogbook()||!(back?undoStack:redoStack).length) return;
     /* (a page with no words has no place to name) */
     var c=lbCaretGet()||{a:0,ao:1e6,b:0,bo:1e6};
-    flushTextEdits();histTyped();
+    flushTextEdits();lbSettleNow();histTyped();
     if(back) undo(); else redo();
     lbCaretPut(c);
   }
@@ -119491,11 +119668,17 @@
   }
   function lbRerender(reveal){
     var c=lbCaretGet(),t=lbTx(),j=t&&t.__jvJ;
+    /* Called again from inside a redraw (the settle after it moved a
+       picture), the element is still the one being moved, with the
+       caret lifted out of it for the moment. It is kept again, or the
+       inner redraw would build a new one and the words' undo would be
+       left on the old. The outer redraw puts the caret back. */
+    var inner=!!(t&&t.__lbMoving);
     flushTextEdits();
-    if(c&&t&&!t.__lbDead){lbKeepTx=t;t.__lbMoving=1;}
+    if((c||inner)&&t&&!t.__lbDead){lbKeepTx=t;t.__lbMoving=1;}
     var keep=svFromScroll;svFromScroll=true;
     try{renderSlide();}finally{svFromScroll=keep;lbKeepTx=null;}
-    if(t) delete t.__lbMoving;
+    if(t&&!inner) delete t.__lbMoving;
     if(c){lbCaretPut(c);if(!(t&&t.__lbDead)) lbJournalBack(lbTx(),j);}
     if(c&&reveal) lbCaretReveal();
   }
@@ -119611,6 +119794,24 @@
         e.preventDefault();e.stopPropagation();
         lbEnInsert();
         return;
+      }
+      /* Word's keys for Heading 1, 2 and 3 */
+      var hk=/^Digit([123])$/.exec(e.code||'');
+      if(hk&&e.ctrlKey&&e.altKey&&!e.shiftKey&&!e.metaKey){
+        e.preventDefault();e.stopPropagation();
+        lbStyle('h'+hk[1]);
+        return;
+      }
+      /* and Ctrl+Shift+G for Word count (the words button that is shown) */
+      if(e.code==='KeyG'&&e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey){
+        var wcb=$('#sht-words');
+        if(!(wcb&&wcb.offsetWidth)) wcb=$('#lb-count');
+        if(wcb&&!wcb.offsetWidth) wcb=null;
+        if(wcb){
+          e.preventDefault();e.stopPropagation();
+          wcb.click();
+          return;
+        }
       }
       /* A picture's own line is never merged. Backspace at the start of
          the line after it (or Delete at the end of the line before it)
@@ -119748,7 +119949,17 @@
       if(e.closest&&e.closest('.lb-body')) continue;
       var pic=e.closest&&e.closest('.sv-pic');
       if(!pic) continue;
-      if(!(e.closest('.an-item')&&!e.closest('.lb-body'))) return -1;
+      /* The page's picture is inert, so its objects are never the
+         element at a point: each one's box is asked, the top one first.
+         One behind the text leaves the press to the words. */
+      var its=$$('.an-item[data-idx]',pic),on=false;
+      for(var j=its.length-1;j>=0&&!on;j--){
+        var it=its[j];
+        if(it.closest('.lb-body')||it.classList.contains('lb-behind')) continue;
+        var r=it.getBoundingClientRect();
+        on=x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
+      }
+      if(!on) return -1;
       for(var k=0;k<svSlots.length;k++)
         if(svSlots[k]&&svSlots[k].el===pic) return k;
       return -1;
@@ -119779,22 +119990,20 @@
     /* on an empty line the line itself starts the page; elsewhere the
        paragraph is split at the caret, as Enter splits it */
     var r0=s.getRangeAt(0),p0=s.isCollapsed?paraAt(tx,r0.startContainer,r0.startOffset):null;
-    if(!(p0&&paraEmpty(p0))){
-      edOp(tx,function(){
+    /* the split and the break are one step of Ctrl+Z */
+    edOp(tx,function(){
+      if(!(p0&&paraEmpty(p0))){
         if(!s.isCollapsed) s.getRangeAt(0).deleteContents();
         document.execCommand('insertParagraph');
-      });
-    }
-    var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
-    if(p){
-      edOp(tx,function(){
-        p.setAttribute('data-pb','1');
-        p.removeAttribute('data-cont');
-        if(LB_HEADS[p.getAttribute('data-st')]&&paraEmpty(p))
-          p.removeAttribute('data-st');
-        lbPbMark(tx);
-      });
-    }
+      }
+      var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
+      if(!p) return;
+      p.setAttribute('data-pb','1');
+      p.removeAttribute('data-cont');
+      if(LB_HEADS[p.getAttribute('data-st')]&&paraEmpty(p))
+        p.removeAttribute('data-st');
+      lbPbMark(tx);
+    });
     paraDecorate(tx);
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
@@ -120101,9 +120310,7 @@
     var list=document.createElement('div');list.className='lb-nav-list';
     /* the Headings tab's own tick: each paragraph's first sentence */
     var opt=document.createElement('label');opt.className='lb-nav-opt';
-    opt.title='Lists under each heading the first sentence of every '
-      +'paragraph beneath it: the argument the text makes, read down '
-      +'the pane';
+    opt.title='List the first sentence of each paragraph under its heading';
     var ck=document.createElement('input');ck.type='checkbox';
     ck.className='lb-nav-first';ck.checked=lbFirstOn();
     ck.addEventListener('change',function(){
@@ -120436,12 +120643,12 @@
     if(typeof lbReviewSync==='function') lbReviewSync();
   }
   /* ---- A logbook's own right-click menu ----
-     A right-click in the running text (a caret or highlighted words) opens
-     a writer's menu, as Word's does: the clipboard, the paragraph's style,
-     its list, indent and alignment, the words' style and link, and what
-     goes in at the caret. Every button presses the ribbon's own control.
-     Shift with the right-click still gives the browser's menu, with its
-     spelling. */
+     A writer's menu for the caret or the highlighted words, as Word's is:
+     the clipboard, the paragraph's style, its list, indent and alignment,
+     the words' style and link, and what goes in at the caret. Every button
+     presses the ribbon's own control. A right-click on the words is the
+     browser's, for its spelling; this menu comes from a right-click beside
+     them (the margin), Shift+right-click on them, or the menu key. */
   function lbMenu(ev){
     var old=$('#lb-menu'); if(old) old.remove();
     var m=document.createElement('div');
@@ -120552,40 +120759,40 @@
     /* a code block of Mermaid text */
     var mb=lbCodeBlock();
     if(mb&&mmdLooks(mb.text))
-      btn(para,'diagram','Draw as a diagram','Draw this Mermaid text and put '
-        +'the diagram in place of the code block',mmdFromBlock);
+      btn(para,'diagram','Draw as a diagram','Replace this Mermaid code with its '
+        +'diagram',mmdFromBlock);
     var ins=sect('Insert');
     btn(ins,'footer','Footnote','A footnote at the caret (Ctrl+Alt+F)',press('#lb-fn'));
-    btn(ins,'numlist','Endnote','An endnote at the caret: its note goes at the '
-      +'end of the logbook (Ctrl+Alt+D)',press('#lb-en'));
+    btn(ins,'numlist','Endnote','An endnote at the caret (Ctrl+Alt+D)',press('#lb-en'));
     btn(ins,'comment','Comment','A comment on the highlighted words, or '
       +'the paragraph',press('#lb-cmnew'));
     btn(ins,'quote','Citation','Cite a source: a journal article, a book, '
       +'a web page',press('#lb-cite'));
     /* a Cross-reference, never "Reference", which reads as a source */
-    btn(ins,'tag','Cross-reference','A reference to a figure, a table, an '
-      +'equation, a heading or a slide anywhere in the project',
+    btn(ins,'tag','Cross-reference','Refer to a figure, table, equation, heading '
+      +'or slide',
       function(){
         if(typeof refDlgNote==='function') refDlgNote();
         var b=$('#lb-ref');
         if(typeof refDlgOpen==='function') refDlgOpen(b,{});
       });
-    btn(ins,'values','Value','A number or a few words written once: '
-      +'name the highlighted words, or put a value where the caret is',
+    btn(ins,'values','Value','Name the highlighted words, or insert a named value',
       function(){valShow(true);});
     btn(ins,'pagep','Page break','Start a new page here',
       press('#lb-pagebreak'));
     var ft=document.createElement('div');ft.className='lb-ctx-foot';
-    ft.textContent='Shift+right-click for the browser’s menu and '
-      +'spelling';
+    ft.textContent='Right-click the words for spelling, Shift+right-click '
+      +'for this menu';
     m.appendChild(ft);
     floatAt(m,ev);
     return m;
   }
-  /* a right-click in the running text, or on the page around it: the
+  /* A right-click on the words, or on a note being typed, is the
+     browser's: its menu has the spelling. On the page around them, with
+     Shift, or from the menu key or Shift+F10 (no mouse button), it is the
      logbook's menu. A picture or box on the page keeps the object menu. */
   function lbMenuEvent(ev){
-    if(ev.shiftKey||mode!=='edit'||deckEl.hidden||!isLogbook()) return;
+    if(mode!=='edit'||deckEl.hidden||!isLogbook()) return;
     var t=ev.target;
     if(!t||!t.closest||!stage.contains(t)) return;
     var layer=t.closest('.annot-layer'); if(!layer) return;
@@ -120594,10 +120801,19 @@
       var a=((pres.slides[cur]||{}).annots||[])[+it.getAttribute('data-idx')];
       if(!(a&&a.flow)) return;
     }
-    ev.preventDefault();ev.stopPropagation();
     /* a linked note's own menu */
     var nq=jnLbAt(t);
-    if(nq){jnLbMenu(nq,ev);return;}
+    if(nq){ev.preventDefault();ev.stopPropagation();jnLbMenu(nq,ev);return;}
+    var tx=t.closest('.lb-tx');
+    /* (a touch held still sends one of its own, with no browser menu) */
+    if(ev.isTrusted&&ev.button===2&&!ev.shiftKey&&(tx||t.isContentEditable)){
+      ev.stopPropagation();
+      /* words not open for typing are opened at the point, so the menu is
+         the one for words being typed */
+      if(tx&&!tx.isContentEditable) lbCaretAtPoint(ev.clientX,ev.clientY,false);
+      return;
+    }
+    ev.preventDefault();ev.stopPropagation();
     lbMenu(ev);
   }
   /* ---- A press beside the words is a press in the words ----
@@ -120641,6 +120857,11 @@
           :g.startContainer.parentNode;
         var atom=el&&el.closest?el.closest('[contenteditable="false"]'):null;
         if(atom&&tx.contains(atom)) continue;
+        /* and on the line there: over the band between two pages the
+           browser can answer with a place pages away */
+        var gr=g.getClientRects()[0];
+        if(!gr||!gr.height) gr=el&&el.getBoundingClientRect();
+        if(gr&&(yy<gr.top-40||yy>gr.bottom+40)) continue;
         return g;
       }
     }
@@ -120734,6 +120955,82 @@
     document.addEventListener('pointercancel',lbMarginUp,true);
     ['mouseup','click'].forEach(function(n){
       stage.addEventListener(n,lbMarginEat,true);});
+    document.addEventListener('mousedown',lbDragDown,true);
+    document.addEventListener('mousemove',lbDragMove,true);
+    document.addEventListener('mouseup',lbDragEnd,true);
+    document.addEventListener('dragstart',lbDragEnd,true);
+  }
+  /* ---- A drag over the words keeps to the words ----
+     A drag begun in the words is the browser's own highlighting. Over
+     anything that is not the words (a picture lying on its line, a pane,
+     the space beside the page) or out of the view (up over the ribbon,
+     down past its foot, where the view scrolls), the browser puts the
+     moving end at that thing's place in the page, far up or down the
+     text and often at its very start. As in Word, the moving end goes to
+     the words nearest the pointer within the view instead: after the
+     browser has moved it, and each frame while the view scrolls. */
+  var lbDrag=null;               /* {ev, x, y, raf} while words are dragged */
+  function lbDragDown(e){
+    lbDragEnd();
+    if(!isLogbook()||mode!=='edit'||deckEl.hidden) return;
+    /* Shift with the right button is the logbook's menu (lbMenuEvent).
+       The press must not stretch the highlight to the pointer, as Shift
+       with the left button does: on the highlight it keeps it, and
+       anywhere else it puts the caret there, as a plain right-click does */
+    if(e.button===2&&e.shiftKey){
+      var t2=lbTx();
+      if(!t2||!t2.contains(e.target)) return;
+      e.preventDefault();
+      var s2=window.getSelection(),on=false;
+      if(s2&&s2.rangeCount&&!s2.isCollapsed){
+        var rs=s2.getRangeAt(0).getClientRects();
+        for(var i=0;i<rs.length&&!on;i++)
+          on=e.clientX>=rs[i].left&&e.clientX<=rs[i].right
+            &&e.clientY>=rs[i].top&&e.clientY<=rs[i].bottom;
+      }
+      if(!on) lbCaretAtPoint(e.clientX,e.clientY,false);
+      return;
+    }
+    if(e.button!==0) return;
+    var tx=lbTx();
+    if(!tx||!tx.isContentEditable||!tx.contains(e.target)) return;
+    lbDrag={ev:e,x:e.clientX,y:e.clientY,raf:0};
+  }
+  function lbDragMove(e){
+    if(!lbDrag) return;
+    /* (a press another handler took is no highlighting) */
+    if(!(e.buttons&1)||lbDrag.ev.defaultPrevented){lbDragEnd();return;}
+    lbDrag.x=e.clientX;lbDrag.y=e.clientY;
+    if(!lbDrag.raf) lbDrag.raf=requestAnimationFrame(lbDragFix);
+  }
+  function lbDragFix(){
+    var d=lbDrag; if(!d) return;
+    d.raf=0;
+    var tx=lbTx(),sel=window.getSelection();
+    if(!tx||!sel||!sel.rangeCount||!tx.contains(sel.anchorNode)) return;
+    var sr=stage.getBoundingClientRect();
+    var x=Math.max(sr.left+2,Math.min(sr.right-2,d.x)),
+        y=Math.max(sr.top+2,Math.min(sr.bottom-2,d.y));
+    var out=x!==d.x||y!==d.y;
+    if(!out){
+      var el=document.elementFromPoint(x,y);
+      if(!el||tx.contains(el)) return;
+    }
+    var g=lbTextPoint(tx,x,y);
+    /* no words near (a page's empty foot): below the last line, the end
+       of the text; above the first, its start */
+    if(!g){
+      var tr=tx.getBoundingClientRect(),ps=paraEls(tx);
+      var p=y>tr.bottom?ps[ps.length-1]:y<tr.top?ps[0]:null;
+      if(p){g=document.createRange();g.selectNodeContents(p);g.collapse(y<tr.top);}
+    }
+    if(g&&!(sel.focusNode===g.startContainer&&sel.focusOffset===g.startOffset))
+      try{sel.extend(g.startContainer,g.startOffset);}catch(e2){}
+    if(out) d.raf=requestAnimationFrame(lbDragFix);
+  }
+  function lbDragEnd(){
+    if(lbDrag&&lbDrag.raf) cancelAnimationFrame(lbDrag.raf);
+    lbDrag=null;
   }
   /* the ribbon's doors, wired once */
   /* ---- Date and time, symbol, checklist ----
@@ -120816,9 +121113,8 @@
     /* a lab notebook's entry: the date and time as a heading of its own */
     var st=document.createElement('button');
     st.type='button';st.className='dc-mi';
-    st.innerHTML=bic('clock')+' <b>An entry stamp</b> <span class="lb-insw">'
-      +'the day, the date and the time on a line of their own, as a '
-      +'heading, to start a notebook entry</span>';
+    st.innerHTML=bic('clock')+' <b>Entry heading</b> <span class="lb-insw">'
+      +'day, date and time</span>';
     st.addEventListener('mousedown',function(e){e.preventDefault();});
     st.addEventListener('click',function(e){
       e.stopPropagation();overlayHide(m);lbStamp();});
@@ -121082,9 +121378,9 @@
         var b=document.createElement('button');b.type='button';
         b.className='dc-mi lb-mi';
         var v=e[1];
-        b.textContent=e[0]+' — '+(v.t/10).toFixed(2).replace(/\.?0+$/,'')
-          +' cm top and bottom, '+(v.l/10).toFixed(2).replace(/\.?0+$/,'')
-          +' cm left and right';
+        var cm=function(x){return (x/10).toFixed(2).replace(/\.?0+$/,'');};
+        b.textContent=e[0]+' — '+(v.t===v.l?cm(v.t)+' cm all round'
+          :cm(v.t)+' cm top and bottom, '+cm(v.l)+' cm sides');
         b.addEventListener('click',function(){
           overlayHide(mm);mb.setAttribute('aria-expanded','false');
           lbSetMargins(v);});
@@ -121462,12 +121758,10 @@
     return M;
   }
   /* ---- The doors: Layout › Keep together, and the right-click menu ------ */
-  var LB_KEEPS=[['kn','Keep with next','On the same page as the start of the '
-      +'paragraph after it, as a heading always is'],
-    ['kl','Keep lines together','Never cut by the end of a page: the whole '
-      +'paragraph goes to the next page'],
-    ['w','Widow and orphan control','Never one line of the paragraph alone at '
-      +'the foot or at the head of a page']];
+  var LB_KEEPS=[['kn','Keep with next','Keep on the same page as the next paragraph'],
+    ['kl','Keep lines together','Never split the paragraph across pages'],
+    ['w','Widow and orphan control','No single line left alone at the top or foot '
+      +'of a page']];
   /* the paragraphs the caret is in: each rule on for all of them, and
      whether it is theirs to take off (a heading's are not) */
   function lbKeepState(){
@@ -121626,12 +121920,12 @@
     }
     var off=item('Off','Words are never broken at the end of a line',
       'menuitemradio',function(){lbHyphSet(false);});
-    var auto=item('Automatic','Words are broken at the end of a line where their '
-      +'language breaks them. Headings, tables and code are not',
+    var auto=item('Automatic','Hyphenate at line ends, except headings, tables and '
+      +'code',
       'menuitemradio',function(){lbHyphSet(true);});
     var lang=item('Language…','The language the words are broken in','',lbLangForm);
-    item('Optional hyphen here','A place the word the caret is in may break: a '
-      +'hyphen shows only when the word breaks there','',function(){
+    item('Optional hyphen here','Let the word break here, with a hyphen only if it '
+      +'does','',function(){
       lbInsText('­');});
     b.addEventListener('mousedown',function(e){e.preventDefault();lbInsKeep();});
     b.addEventListener('click',function(e){
@@ -121864,7 +122158,7 @@
   var LB_LN_GAP=6.35;            /* mm from the text, Word's Auto */
   var LB_LN_SZ=0.8;              /* of the running text's type */
   var LB_LN_MS=[['','Off','No line numbers'],
-    ['doc','Through the document','1, 2, 3 from the first page to the last'],
+    ['doc','Through the logbook','1, 2, 3 from the first page to the last'],
     ['page','Start again on each page','Each page counted from 1'],
     ['sec','Start again in each section','Each section counted from 1']];
   var LB_LN_NS=[[1,'Every line'],[2,'Every 2nd line'],[5,'Every 5th line'],
@@ -122113,7 +122407,7 @@
            ['','','',''],['','','','']],'3,2,2,5',1,'')
          +lbTp('Observations','data-st="h3"')+lbTph('What was seen, the unexpected too')
          +lbTp('Next','data-st="h3"')+lbTp(LB_CHK_OPEN+' ')+lbTp(LB_CHK_OPEN+' ')
-         +lbTph('The next entry: Insert › Date & time › An entry stamp','data-sb="18"');
+         +lbTph('Next entry: Insert › Date & time › Entry heading','data-sb="18"');
      }},
     {id:'thesis',label:'Thesis chapter',stem:'chapter',
      blurb:'Numbered sections, wide left margin, one and a half lines, serif',
@@ -126101,11 +126395,11 @@
   }
   /* What Export for review lists for a logbook: what Proofread finds, each
      going to its words. */
-  var LB_REVIEW_WHY='The words of the logbook as Markdown, as Pandoc and '
-    +'Quarto read it: headings, lists, tables, footnotes and citations.\n'
-    +'The list is what Proofread finds: press a line to go to its words.\n'
-    +'Review › Proofread has the same list, with a button that makes each '
-    +'change, and Checks to choose what is looked for.';
+  var LB_REVIEW_WHY='The logbook as Markdown, with headings, lists, tables, '
+    +'footnotes and '
+    +'citations.\nThe list is what Proofread finds: press a line to go '
+    +'to its words.\n'
+    +'Review › Proofread can make each change.';
   function lbReviewLints(){
     flushTextEdits();
     var paras=lbProofRead(),names={},things=lbProofThings(paras);
@@ -126590,7 +126884,7 @@
     var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
     var k=p?paraEls(tx).indexOf(p):-1;
     if(k<=0){
-      toast('A section break goes after some words: put the caret where the new section should start',6000);
+      toast('Put the caret where the new section should start',6000);
       return;
     }
     var pg=lbCaretPage();
@@ -126654,7 +126948,7 @@
       what:'“'+(id?secName(id):(pres.name||'The first section'))+'” goes: '
         +words.toLocaleString()+' word'+(words===1?'':'s')+' on '
         +me.n+' page'+(me.n===1?'':'s')+'. Ctrl+Z brings it back.',
-      ok:'Delete it'},function(yes){
+      ok:'Delete section',cancel:'Keep section'},function(yes){
       if(yes) lbSectionDrop(id);
     });
   }
@@ -126714,7 +127008,7 @@
       }
     });
     if(!made){
-      toast('No Heading 1 after the start of a section: give chapter titles the Heading 1 style first',7000);
+      toast('No Heading 1 found. Give chapter titles the Heading 1 style first',7000);
       return;
     }
     lbAfterSecChange(lbLiveKey(),null);
@@ -126728,7 +127022,7 @@
     lbSecDoorsSync();
     refresh();
     toast(lbApartOn()
-      ?'One section at a time: the pages show only the section you are in. Click another in the thumbnails to go to it'
+      ?'One section at a time. Click another in the thumbnails to go to it'
       :'Every section’s pages, one after another',6000);
   }
   function lbSecDoorsSync(){
@@ -126777,15 +127071,14 @@
         'together');
     }
     row('A section at each Heading 1',lbSplitAtHeadings,
-      'Cut the document where each chapter starts','cut');
+      'Cut the logbook where each chapter starts','cut');
     row(lbApartOn()?'Show every section':'One section at a time',
       lbApartToggle,'Only the section you are in shows in the pages','film');
     /* a logbook of its own in the project */
     if(key&&lbSecList().length>1&&typeof folderMakeFrom==='function')
       row('Make it a new logbook in the project',function(){
         folderMakeSection(key);},
-        'Its pages and words move to a new logbook, a file of its own in '
-          +'the project, after this one','export');
+        'Move its pages to a new logbook','export');
     if(lbSecList().length>1)
       row('Delete this section and its '+(r?r.n:1)+' page'
         +((r?r.n:1)===1?'':'s'),function(){lbSectionDelete(key);},null,'minus');
@@ -126939,7 +127232,7 @@
     rows.push({k:'s',label:'Start at',type:'number',value:no.n,min:0,max:9999,step:1});
     askText({title:'Page number format',
       what:many?('The pages of the section \u201c'+secName(key)+'\u201d'):'',
-      note:many?'':'A section break (Layout) starts a section with a page number format of its own',
+      note:many?'':'A section break (Layout) can have its own number format',
       rows:rows,ok:'Set the format'},function(v){
       if(v) lbPnSet(key,v,at>0);
       if(keep) keep(function(){});
@@ -127095,6 +127388,8 @@
   var lbHfOpen=null;     /* {k, ed, bar, slide} while one is being typed in */
   function lbHfEdit(k,skip){
     if(!isLogbook()||mode!=='edit') return;
+    /* where the caret was in the words, to go back to (lbHfDone) */
+    var back=(lbHfOpen&&lbHfOpen.back)||lbCaretGet();
     lbHfClose(true);
     var sl=stage.querySelector('.slide.sv-live')||stage.querySelector('.slide');
     if(!sl) return;
@@ -127175,8 +127470,7 @@
     eb.checked=lbEoOn();
     ep.appendChild(eb);
     ep.appendChild(document.createTextNode(' Different odd and even pages'));
-    ep.title='Pages with an even number have a header and a footer of their own, '
-      +'as the left-hand pages of a book do';
+    ep.title='Even pages get their own header and footer';
     eb.addEventListener('change',function(){lbEoToggle(k,eb.checked);});
     sits.appendChild(ep);
     var close=document.createElement('button');close.type='button';
@@ -127184,17 +127478,18 @@
     close.innerHTML=bic('tick')+' Close';
     close.title='Close the '+name.charAt(0).toLowerCase()+name.slice(1)+' (Escape)';
     close.addEventListener('mousedown',function(e){e.preventDefault();});
-    close.addEventListener('click',function(){lbHfClose(false);});
+    close.addEventListener('click',function(){lbHfDone();});
     put.appendChild(close);
     /* the bars sit in the margin, clear of the words being typed and of
        the text */
     sl.appendChild(bar);
     lbHfBarsPlace(k,sl,ed,put,sits);
-    lbHfOpen={k:k,ed:ed,bar:bar,skip:!!skip,slide:sl,even:even,first:first};
+    lbHfOpen={k:k,ed:ed,bar:bar,skip:!!skip,slide:sl,even:even,first:first,
+      back:back};
     ed.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
-        e.preventDefault();lbHfClose(false);}
+        e.preventDefault();lbHfDone();}
     });
     ed.addEventListener('mousedown',function(e){e.stopPropagation();});
     ed.addEventListener('click',function(e){e.stopPropagation();});
@@ -127283,6 +127578,13 @@
       if(typeof syncFurnBtns==='function') syncFurnBtns();
     }
     lbHfEdit(k,on);
+  }
+  /* Escape, Enter or Close: what was typed is kept and the caret goes back
+     to where it was in the words, as Word goes back to the document */
+  function lbHfDone(){
+    var o=lbHfOpen;
+    lbHfClose(false);
+    if(o&&o.back&&lbCaretPut(o.back)) lbCaretReveal();
   }
   /* close it, keeping what was typed (or nothing, `drop`; `quiet`: the
      caller says it changed) */
@@ -127377,6 +127679,9 @@
   function lbHfBoot(){
     stage.addEventListener('dblclick',lbHfDbl,true);
     var h=$('#lb-head'),f=$('#lb-foot');
+    /* (the press leaves the caret in the words, for Escape to go back to) */
+    [h,f].forEach(function(b){
+      if(b) b.addEventListener('mousedown',function(e){e.preventDefault();});});
     if(h) h.addEventListener('click',function(){lbHfEdit('head');});
     if(f) f.addEventListener('click',function(){lbHfEdit('foot');});
     var b=$('#lb-pnum'),mn=$('#lb-pnum-menu');
@@ -127392,8 +127697,7 @@
       /* i, ii, iii and where a section's numbers start */
       var nf=document.createElement('button');nf.type='button';
       nf.className='dc-mi';nf.id='lb-pnfmt';nf.textContent='Number format\u2026';
-      nf.title='1, 2, 3 or i, ii, iii or a, b, c, and the number the pages of '
-        +'this section start at';
+      nf.title='1, 2, 3 or i, ii, iii, and the starting number';
       /* the caret stays in the text, for the form to put back */
       nf.addEventListener('mousedown',function(e){e.preventDefault();});
       nf.addEventListener('click',function(){
@@ -127608,6 +127912,17 @@
       var r=document.createRange();r.selectNodeContents(ed);r.collapse(false);
       var s=window.getSelection();s.removeAllRanges();s.addRange(r);
     }catch(e){}
+    lbFnShow(p);
+  }
+  /* the note being typed (or the caret back from it) in sight: the notes
+     sit at the page's foot, often below the view */
+  function lbFnShow(el){
+    var er=el.getBoundingClientRect(),sr=stage.getBoundingClientRect(),dy=0;
+    if(er.bottom>sr.bottom-28) dy=er.bottom-(sr.bottom-28);
+    else if(er.top<sr.top+28) dy=er.top-(sr.top+28);
+    if(Math.abs(dy)<1) return;
+    if(typeof svIgnoreUntil==='number') svIgnoreUntil=performance.now()+250;
+    stage.scrollTop+=dy;
   }
   function lbFnClose(){
     var o=lbFnOpen;
@@ -127634,6 +127949,7 @@
             var r=document.createRange();r.setStartAfter(mk);r.collapse(true);
             var s=window.getSelection();s.removeAllRanges();s.addRange(r);
           }catch(e){}
+          lbFnShow(mk);
         }
       }
     }
@@ -128021,7 +128337,7 @@
      Typing in a cell is typing; Tab and Shift+Tab go from cell to cell
      (Tab in the last cell adds a row), Enter is a new line inside the cell,
      and a Backspace or Delete at a cell's edge does not run two cells into
-     one. Insert › Table in the text makes one (Word's grid of rows by
+     one. Insert › Table makes one (Word's grid of rows by
      columns) where the caret is; with the caret in one, the Table tab
      (57n2) adds and deletes rows and columns, merges and splits cells,
      sorts, and says how the table looks. */
@@ -128144,6 +128460,7 @@
   /* the keys in a table row; true when one was handled */
   function lbTblKey(e,tx){
     var k=e.key;
+    if((k==='ArrowUp'||k==='ArrowDown')&&lbTblUpDown(e,k==='ArrowUp')) return true;
     if(k!=='Tab'&&k!=='Enter'&&k!=='Backspace'&&k!=='Delete') return false;
     var at=lbTblAt();
     if(!at||!at.cell) return false;
@@ -128192,7 +128509,7 @@
     if(k==='Enter'){
       e.preventDefault();e.stopPropagation();
       if(e.ctrlKey||e.metaKey){
-        toast('A page break goes in the text, not inside a table: put the caret after it',5000);
+        toast('A page break cannot go in a table. Put the caret after it',5000);
         return true;
       }
       /* a new line inside the cell */
@@ -128213,6 +128530,78 @@
         e.preventDefault();e.stopPropagation();return true;}
     }
     return false;
+  }
+  /* Up and Down from a cell's first or last line go to the cell above or
+     below, and out of the first or last row to the line above or below
+     the table, as Word's do. The browser's own step inside a row (a grid)
+     goes to the cell beside instead. Within a cell's lines it is left. */
+  function lbTblUpDown(e,up){
+    if(e.shiftKey||e.ctrlKey||e.metaKey||e.altKey) return false;
+    var at=lbTblAt(),s=window.getSelection();
+    if(!at||!at.cell||!s.isCollapsed) return false;
+    var cb=at.cell.getBoundingClientRect();
+    var r=s.getRangeAt(0),cr=r.getClientRects()[0]||r.getBoundingClientRect();
+    /* a caret put beside a cell's words (Tab puts it there) has no box:
+       the words' own end or start is asked instead */
+    if(!(cr&&cr.height)&&r.startContainer.nodeType===1){
+      var kids=r.startContainer.childNodes,ko=r.startOffset,tn=kids[ko-1];
+      var g2=document.createRange();
+      if(tn&&tn.nodeType===3&&tn.nodeValue.length) g2.setStart(tn,tn.nodeValue.length);
+      else if((tn=kids[ko])&&tn.nodeType===3) g2.setStart(tn,0);
+      else tn=null;
+      if(tn){g2.collapse(true);cr=g2.getClientRects()[0]||cr;}
+    }
+    /* where a line wraps, the caret's own box is the end of the line
+       before while it is drawn at the start of the next: the letter after
+       it says which line it is on */
+    var rc=r.startContainer;
+    if(rc.nodeType===3&&r.startOffset<rc.nodeValue.length){
+      var g4=document.createRange();
+      g4.setStart(rc,r.startOffset);g4.setEnd(rc,r.startOffset+1);
+      var lr=g4.getClientRects()[0];
+      if(lr&&lr.height) cr=lr;
+    }
+    /* the first or last line's place: a range at an element's edge has no
+       box, so it is put in the first or last of its words */
+    function edgeOf(el,start){
+      var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),t,pick=null;
+      while((t=w.nextNode())){
+        if(t.nodeValue.replace(/​/g,'').length){pick=t;if(start) break;}
+      }
+      if(!pick) return null;
+      var g=document.createRange();
+      g.setStart(pick,start?0:pick.nodeValue.length);g.collapse(true);
+      return g.getClientRects()[0]||null;
+    }
+    var er=edgeOf(at.cell,up);
+    if(cr&&cr.height&&er&&er.height&&Math.abs(er.top-cr.top)>cr.height/2) return false;
+    var x=cr&&cr.height?cr.left:cb.left+4;
+    /* the drawn cell across from the caret in the next row that has one
+       (a cell merged over several rows is passed through) */
+    var rows=lbTblRows(at.p),go=null;
+    for(var j=rows.indexOf(at.p)+(up?-1:1);j>=0&&j<rows.length&&!go;j+=up?-1:1){
+      lbTblCells(rows[j]).some(function(c){
+        if(c.hasAttribute('data-cv')||c===at.cell) return false;
+        var b=c.getBoundingClientRect();
+        if(b.width&&x>=b.left-1&&x<=b.right+1){go=c;return true;}
+        return false;
+      });
+    }
+    if(!go){
+      go=up?rows[0].previousElementSibling:rows[rows.length-1].nextElementSibling;
+      if(!go||go.tagName!=='P') return false;
+    }
+    e.preventDefault();e.stopPropagation();
+    var gb=go.getBoundingClientRect(),nr=edgeOf(go,!up),put=null;
+    var y=nr&&nr.height?nr.top+nr.height/2:(up?gb.bottom-6:gb.top+6);
+    try{
+      if(document.caretRangeFromPoint)
+        put=document.caretRangeFromPoint(Math.min(Math.max(x,gb.left+1),gb.right-1),y);
+    }catch(err){}
+    if(put&&go.contains(put.startContainer)){s.removeAllRanges();s.addRange(put);}
+    else lbTblCaretIn(go,up);
+    if(typeof lbCaretReveal==='function') lbCaretReveal();
+    return true;
   }
   /* A row put in before row `at` of the grid (G.nr: after the last), its
      cells looking as row `like`'s do. A cell merged down past the place
@@ -128303,7 +128692,7 @@
     if(!s||!s.rangeCount) return;
     var r0=s.getRangeAt(0),p0=paraAt(tx,r0.startContainer,r0.startOffset);
     if(p0&&p0.getAttribute('data-tbl')){
-      toast('The caret is in a table: put it in the text before or after it',5000);
+      toast('The caret is in a table. Put it before or after the table',5000);
       return;
     }
     rows=Math.max(1,Math.min(60,rows|0));cols=Math.max(1,Math.min(16,cols|0));
@@ -131589,6 +131978,22 @@
     var h=a.h>0?a.h:(a.w||20);
     return Math.max(8,Math.min(c.bh,h/100*c.H));
   }
+  /* The room its caption takes under it, so the next line starts below
+     the caption and not under it. Worked out from the caption's words,
+     size and width, not measured, as the column's other sizes are: the
+     lines are counted at about half the font's height a letter. */
+  function lbObjCapH(got,c){
+    var ci=capOfFig(got.s,got.a);
+    if(ci<0) return 0;
+    var ca=got.s.annots[ci],a=got.a;
+    var f=c.H*(+ca.size||1.8)/100;
+    var cw=Math.max(f,(+ca.w||+a.w||20)/100*c.W);
+    var per=Math.max(4,Math.floor(cw/(f*0.52))),n=0;
+    String(ca.text||'').split('\n').forEach(function(l){
+      n+=Math.max(1,Math.ceil(l.length/per));});
+    var gap=Math.max(0,(+ca.y||0)-((+a.y||0)+(+a.h||0)))/100*c.H;
+    return Math.min(c.bh/2,gap+n*f*1.3+f*0.9);
+  }
   /* each line held by a picture, as tall as its picture (render time:
      the stored paragraph is only its mark) */
   function lbObjDecorate(tx,c){
@@ -131596,7 +132001,7 @@
       if(p.getAttribute('contenteditable')!=='false')
         p.setAttribute('contenteditable','false');
       var got=lbObjFind(p.getAttribute('data-obj'),c.key);
-      var h=got?lbObjLineH(got.a,c):12;
+      var h=got?Math.min(c.bh,lbObjLineH(got.a,c)+lbObjCapH(got,c)):12;
       var box=p.querySelector('.lb-objbox');
       if(!box||p.childNodes.length!==1){
         p.textContent='';
@@ -131624,6 +132029,10 @@
     var lines=$$('p[data-obj]',tx);
     if(!lines.length) return false;
     var top=tx.getBoundingClientRect().top,moved=false,curS=pres.slides[cur];
+    /* whether the deck was as its last undo step left it, asked before the
+       first change (the move then goes into that step) */
+    var clean=null;
+    function before(){if(clean===null) clean=lbHistClean();}
     lines.forEach(function(p){
       var got=lbObjFind(p.getAttribute('data-obj'),c.key);
       if(!got) return;
@@ -131644,15 +132053,16 @@
          moves by the same step, to the same page. */
       var ci=capOfFig(got.s,a),capA=ci>=0?got.s.annots[ci]:null;
       var x0=+a.x||0,y0=+a.y||0;
-      if(a.anch){delete a.anch;moved=true;}
-      if(Math.abs(x0-nx)>0.05){a.x=nx;moved=true;}
-      if(Math.abs(y0-ny)>0.05){a.y=ny;moved=true;}
+      if(a.anch){before();delete a.anch;moved=true;}
+      if(Math.abs(x0-nx)>0.05){before();a.x=nx;moved=true;}
+      if(Math.abs(y0-ny)>0.05){before();a.y=ny;moved=true;}
       if(capA&&(a.x!==x0||a.y!==y0)){
         capA.x=Math.round(((+capA.x||0)+(+a.x||0)-x0)*1000)/1000;
         capA.y=Math.round(((+capA.y||0)+(+a.y||0)-y0)*1000)/1000;
       }
       var want=c.at0+pg;
       if(want!==got.k&&pres.slides[want]){
+        before();
         /* the higher index first, so the lower one is still where it was */
         var take=[got.i];
         if(capA) take.push(ci);
@@ -131664,11 +132074,25 @@
         /* the object you had selected goes with it */
         if(got.s===curS&&(selAnnot===got.i||(capA&&selAnnot===ci))){
           selAnnot=null;selSet=[];}
+        /* ...and one selected after it on this page is one place up:
+           left as it was, the selection named the next object, and Cut
+           or Delete took that one too */
+        else if(got.s===curS){
+          var up=function(i){
+            if(typeof i!=='number') return i;
+            var n=i;
+            take.forEach(function(k){if(k<i) n--;});
+            return n;
+          };
+          selAnnot=up(selAnnot);
+          selSet=(selSet||[]).map(up);
+        }
         moved=true;
       }
     });
     if(moved){
       markDirty(true);
+      if(clean) histSnap=histState();
       svPaintSoonLb();
     }
     return moved;
@@ -131700,7 +132124,8 @@
     var fl=lbFlowOf(key);
     return parasFrom(fl,fl.text,fl.html||'');
   }
-  function lbObjInline(a,at,after,caret){
+  var lbInlineGen=0;
+  function lbObjInline(a,at,after,caret,fold){
     if(!a) return false;
     ensureOids(pres.slides[cur]);
     if(!a.oid) return false;
@@ -131719,19 +132144,25 @@
     lbSecStore(key,ps);
     a.wrap='inline';
     delete a.wside;delete a.anch;
-    markDirty();
+    /* (`fold`: part of the step just taken, the picture's coming) */
+    if(fold){markDirty(true);histSnap=histState();}
+    else markDirty();
     lbRerender();
     /* put in from the text: the caret goes on after the picture, as
        Word's does, on the line drawn after the picture's own. That line is
        found there, not counted: an empty line before it is dropped as the
        words are stored, so a count would name a line that is not there. */
     if(caret){
+      var gen=++lbInlineGen;
       lbCaretAfterObj(a.oid,i+1);
       /* ...and again once the page has settled round the picture (the
-         settle draws the words again and the line went with it) */
+         settle draws the words again and the line went with it), unless
+         another picture has gone in since: the caret is after that one,
+         and a line made here would come between the two */
       [0,80,240].forEach(function(ms){
         setTimeout(function(){
-          if(!lbCaretIsAfter(a.oid)) lbCaretAfterObj(a.oid,i+1);},ms);
+          if(gen===lbInlineGen&&!lbCaretIsAfter(a.oid))
+            lbCaretAfterObj(a.oid,i+1);},ms);
       });
     }
     lbSettleSoon(0);
@@ -131761,6 +132192,13 @@
     }
     var ix=paraEls(tx).indexOf(nx);
     lbCaretTo(ix>=0?ix:fallback,0);
+  }
+  /* whether object `oid` has a line in the running text */
+  function lbObjHeld(oid){
+    var tx=lbTx();
+    if(tx&&!tx.__lbDead&&tx.querySelector('p[data-obj="'+oid+'"]')) return true;
+    return lbSecList().some(function(r){
+      return String(lbFlowOf(r.id).html||'').indexOf('data-obj="'+oid+'"')>=0;});
   }
   /* take it out of line: its line goes, the object stays where it is */
   function lbObjOutOfLine(a){
@@ -131812,10 +132250,12 @@
         }
         changed=true;
       });
-      /* a picture in line with no line */
+      /* a picture in line with no line (one just made, a copy of a
+         picture in line, is given a line by lbObjAdopt) */
       var run=lbRunOf(r.id);
       for(var j=0;j<run.n;j++) (pres.slides[run.at+j].annots||[]).forEach(function(a){
-        if(a&&a.wrap==='inline'&&!(a.oid&&held[a.oid])){a.wrap='square';changed=true;}
+        if(a&&a.wrap==='inline'&&!(a.oid&&held[a.oid])){
+          if(!lbObjNew(a)){a.wrap='square';changed=true;}}
         /* ...and a line that is back (the text's own Ctrl+Z, after the
            words round the picture were deleted) has its picture in line
            again. Otherwise the picture would stay Square with a line of its
@@ -131912,13 +132352,35 @@
     var tx=lbTx();
     return !!tx&&document.activeElement===tx&&tx.isContentEditable;
   }
+  /* where the last picture file was dropped on a logbook's page, for
+     lbObjAdopt (the picture itself comes a moment later, read) */
+  var lbDropAt=null;
+  /* the last picture put in line as it came, and when (lbObjAdopt) */
+  var lbAdoptLast=null;
+  function lbObjDropNote(e){
+    lbDropAt=null;
+    var tx=isLogbook()&&e&&typeof e.clientY==='number'?lbTx():null;
+    if(!tx||tx.__lbDead) return;
+    /* the line it goes before, found now: the picture comes in loose
+       first, and the words move round it before it goes in line */
+    var ps=paraEls(tx),at=ps.length-1,after=true;
+    for(var k=0;k<ps.length;k++){
+      var r=ps[k].getBoundingClientRect();
+      if((r.top+r.bottom)/2>e.clientY){at=k;after=false;break;}
+    }
+    lbDropAt={i:Math.max(0,at),after:after,t:Date.now(),pres:pres};
+  }
   /* New objects on a logbook's page (lbAfterEdit): a picture, figure or
-     chart put in while the caret was in the running text goes in line,
-     after the caret's paragraph */
+     chart put in while the caret was in the running text goes in line at
+     the caret; one dropped on the page, where it was dropped */
   var lbSeenOids=null;
+  /* not on the page when lbObjAdopt last looked */
+  function lbObjNew(a){
+    return !a.oid||!!(lbSeenOids&&lbSeenOids.of===pres&&!lbSeenOids.ids[a.oid]);
+  }
   function lbObjAdopt(){
     if(!isLogbook()) return false;
-    var now={},fresh=[];
+    var now={},fresh=[],loose=[];
     /* named first (idempotent, not an edit), so an object the deck had
        before is never taken for one just put in */
     pres.slides.forEach(function(s){ensureOids(s);});
@@ -131929,19 +132391,84 @@
         if(lbSeenOids&&lbSeenOids.of===pres&&!lbSeenOids.ids[a.oid]&&!a.wrap
            &&(a.k==='image'||a.k==='cell'||a.k==='chart'))
           fresh.push({a:a,k:k});
+        /* a copy of a picture in line (Duplicate) */
+        else if(lbSeenOids&&lbSeenOids.of===pres&&!lbSeenOids.ids[a.oid]
+           &&a.wrap==='inline'&&!lbObjHeld(a.oid))
+          loose.push({a:a,k:k});
       });
     });
     var hadSeen=lbSeenOids&&lbSeenOids.of===pres;
     lbSeenOids={of:pres,ids:now};
-    if(!hadSeen||!fresh.length) return false;
-    var lc=lbLastCaret;
-    if(!lc||lc.pres!==pres||Date.now()-lc.t>10*60*1000) return false;
-    var f=fresh[0];
-    if(lbKey(pres.slides[f.k])!==lc.key) return false;
-    if(lbLiveKey()!==lc.key) return false;
+    if(hadSeen&&loose.length){
+      /* each in line after the line nearest where it was put: a copy
+         stands a little below its picture, so after that picture */
+      setTimeout(function(){
+        var d2=lbLive(),t=lbTx();
+        if(!d2||!t||t.__lbDead) return;
+        var fold=lbHistClean();
+        loose.forEach(function(l){
+          if(lbObjHeld(l.a.oid)||l.a.wrap!=='inline') return;
+          var c=d2._lb,ap=anchorPos(l.a,l.a.w,l.a.h||l.a.w);
+          var k=pres.slides.indexOf(lbObjFind(l.a.oid,c.key)?
+            lbObjFind(l.a.oid,c.key).s:null);
+          if(k<0) return;
+          lbObjInline(l.a,lbObjParaAt(lbTx(),c,k,ap.y/100*c.H-c.by),true,
+            false,fold);
+        });
+      },0);
+    }
+    if(!hadSeen||!fresh.length) return !!(hadSeen&&loose.length);
+    fresh=fresh.filter(function(f){
+      return lbKey(pres.slides[f.k])===lbLiveKey();});
+    var dp=lbDropAt,ch=lbAdoptLast,at=null;
+    lbDropAt=null;
+    if(!fresh.length) return false;
+    /* Where the first goes. Several put in at once (files dropped or
+       pasted together, which arrive one by one as they are read) stand
+       one under the other, each after the one before: placed by the
+       caret or the drop, the next came before the caret had moved on and
+       went in among the words. */
+    /* That holds while the caret is where the last one left it, or has
+       not moved since (the one before may not be in line yet: each goes
+       in line in the order they came, so by then it is), and nothing
+       has been dropped since. */
+    var lc0=lbLastCaret;
+    if(ch&&ch.pres===pres&&Date.now()-ch.t<10000&&!(dp&&dp.t>ch.t)
+       &&(lbCaretIsAfter(ch.oid)||!lc0||lc0.t<=ch.t))
+      at={oid:ch.oid};
+    /* a picture dropped on the page goes in where it was dropped, before
+       the first line whose middle is below the drop (after the last when
+       none is), and not where the caret last was */
+    else if(dp&&dp.pres===pres&&Date.now()-dp.t<15000)
+      at={i:dp.i,after:dp.after};
+    else {
+      var lc=lbLastCaret;
+      if(!lc||lc.pres!==pres||Date.now()-lc.t>10*60*1000) return false;
+      if(lbLiveKey()!==lc.key) return false;
+      /* At the start of a line it goes before that line, as Word's goes
+         in at the caret: the caret waits on the line after each picture,
+         so pictures put in one after another stand one under the other,
+         and one put on an empty line takes that line's place, not the
+         line below it. */
+      var c0=lc.c,atStart=!!c0&&c0.a===lc.i&&c0.b===c0.a&&!c0.ao&&!c0.bo;
+      at={i:lc.i,after:!atStart};
+    }
+    lbAdoptLast={pres:pres,oid:fresh[fresh.length-1].a.oid,t:Date.now()};
     setTimeout(function(){
-      if(!lbTx()) return;
-      lbObjInline(f.a,lc.i,true,true);
+      var t=lbTx();
+      if(!t||t.__lbDead) return;
+      /* one step with the picture's coming: Ctrl+Z takes it away, not
+         back to a picture standing loose on the page */
+      var fold=lbHistClean();
+      fresh.forEach(function(f,n){
+        var prev=n?fresh[n-1].a.oid:at.oid;
+        if(!prev){lbObjInline(f.a,at.i,at.after,true,fold);return;}
+        var ix=paraEls(lbTx()).findIndex(function(p){
+          return p.getAttribute('data-obj')===prev;});
+        /* (gone meanwhile: where the caret is) */
+        if(ix<0&&lbLastCaret&&lbLastCaret.pres===pres) ix=lbLastCaret.i;
+        if(ix>=0) lbObjInline(f.a,ix,true,true,fold);
+      });
     },0);
     return true;
   }
@@ -131958,9 +132485,8 @@
     if(!inl.length) return false;
     var al={left:'',hcenter:'c',right:'r'}[edge];
     if(al===undefined){
-      toast('A picture in line with text sits on its line and moves with '
-        +'its words. To place it up or down the page, choose Square or '
-        +'another wrap first',7000);
+      toast('A picture in line with text moves with its words. Choose Square to '
+        +'place it freely',7000);
       return inl.length===sel.length;
     }
     lbSecList().forEach(function(r){
@@ -131979,6 +132505,60 @@
     lbRerender();
     lbSettleSoon(0);
     return inl.length===sel.length;
+  }
+  /* A picture in line, dragged and let go (startMove's mouseup): its line
+     goes where it was let go, as Word's does; left alone, the settle
+     would draw it back on its old line. `o` is the picture as it was
+     before the drag, put back when it lands on its own place.
+     True when this was such a drag and it is done with. */
+  function lbObjDrop(layer,s,i,o){
+    if(!isLogbook()) return false;
+    var a=(s.annots||[])[i];
+    if(!a||a.wrap!=='inline'||!a.oid) return false;
+    var tx=lbTx(),el=layer.querySelector('div.an-item[data-idx="'+i+'"]');
+    if(!tx||tx.__lbDead||!el) return false;
+    var own=tx.querySelector('p[data-obj="'+a.oid+'"]');
+    if(!own) return false;
+    var key=tx._lbKey,ps0=paraEls(tx),from=ps0.indexOf(own);
+    /* The place whose picture would stand nearest where it was let go:
+       its line before paragraph k puts its top at k's top, or, below its
+       own place, at k's top less its own line (which leaves from above).
+       Nearest, not the first line below it: let go in the blank between
+       two pages, it goes to one of them, not back. */
+    var y=el.getBoundingClientRect().top,to=from,best=Infinity;
+    var o0=own.getBoundingClientRect(),n=ps0.length;
+    var ownH=(from+1<n?ps0[from+1].getBoundingClientRect().top:o0.bottom)-o0.top;
+    for(var k=0;k<=n;k++){
+      var tk=k<n?ps0[k].getBoundingClientRect().top
+        :ps0[n-1].getBoundingClientRect().bottom;
+      var d=Math.abs((k>from?tk-ownH:tk)-y);
+      if(d<best-0.5){best=d;to=k;}
+    }
+    /* not between a table's rows: before the table */
+    while(to>0&&to<ps0.length&&ps0[to].hasAttribute('data-tbl')
+          &&ps0[to-1].hasAttribute('data-tbl')
+          &&ps0[to-1].getAttribute('data-tbl')===ps0[to].getAttribute('data-tbl'))
+      to--;
+    if(to===from||to===from+1){
+      /* its own place: back where it was, and nothing changed */
+      if(o){a.x=o.x;a.y=o.y;if(o.anch) a.anch=o.anch;}
+      renderAnnots(layer,s);paintSel(layer);
+      return true;
+    }
+    var ps=lbObjWords(key),at=-1;
+    ps.forEach(function(q,j){if(q.obj===a.oid&&at<0) at=j;});
+    if(at<0) return false;
+    var line=ps.splice(at,1)[0];
+    if(to>at) to--;
+    to=Math.max(0,Math.min(to,ps.length));
+    ps.splice(to,0,line);
+    /* text to go on with after a picture at the very end */
+    if(to===ps.length-1) ps.push(paraNew({},''));
+    lbSecStore(key,ps);
+    markDirty();
+    lbRerender();
+    lbSettleSoon(0);
+    return true;
   }
   /* the Object tab's In line with text */
   function lbObjWrapInline(){
@@ -132306,8 +132886,8 @@
     if(bms.length) opts.push(['b','A bookmark of this logbook']);
     if(inA) opts.push(['none','Nowhere: remove the link']);
     askText({title:'Link these words',
-      what:'“'+words.slice(0,60)+(words.length>60?'…':'')+'” — Ctrl and a click '
-        +'follows the link while you type, and a click in a PDF or an HTML page.',
+      what:'“'+words.slice(0,60)+(words.length>60?'…':'')+'”. Ctrl+click follows '
+        +'the link.',
       rows:[{k:'where',label:'Goes to',type:'select',options:opts,value:was.where},
         {k:'url',label:'Address or page',value:was.url,placeholder:'https://… or 7',
           when:function(v){return v.where==='url';}},
@@ -133058,8 +133638,8 @@
   function lbTrackOn(){return !!(pres&&pres.lbtrack&&isLogbook());}
   function lbTrackToggle(){
     lbSwitch('lbtrack',lbReviewSync);
-    toast(pres.lbtrack?'Track changes is on: what you type and delete is marked, to accept or reject'
-      :'Track changes is off: the changes already marked stay until accepted or rejected',6000);
+    toast(pres.lbtrack?'Track changes is on'
+      :'Track changes is off. Marked changes stay until accepted or rejected',6000);
   }
   function lbMe(){
     var n=(typeof cmtBy==='function')?cmtBy():'';
@@ -133387,8 +133967,7 @@
     ['abbr','Abbreviations',
       'An abbreviation never spelled out, spelled out twice, or never used'],
     ['figs','Figures and tables',
-      'A figure or table the text never mentions, mentions out of order, '
-      +'or mentions and does not have'],
+      'Figures and tables not mentioned, out of order, or missing'],
     ['heads','Headings','A heading with nothing under it, or a level skipped'],
     ['long','Long sentences','Sentences of more than 30 words'],
     ['wordy','Wordy phrases','A phrase that fewer words say as well'],
@@ -135111,8 +135690,7 @@
       });
     menuHead(m,'the page');
     var tw=item('Keep the typing line in the middle',
-      'The page moves under the caret as you type, as the paper of a '
-      +'typewriter does','menuitemcheckbox',function(){
+      'Keep the caret in the middle as you type','menuitemcheckbox',function(){
         lsSet(LB_FOCUS_TW_KEY,lbFocusTw()?'':'1',true);
         lbFocusCentre();
       });
@@ -136344,6 +136922,7 @@
       if(!f) return;
       var st={kept:[],moved:0,guard:0,rg:document.createRange(),f:f};
       var ps=paraEls(tx);
+      lbGapObjLines(tx,c,bands,f,st);
       bands.forEach(function(B){
         for(var pi=0;pi<ps.length;pi++){
           var p=ps[pi];
@@ -136367,6 +136946,32 @@
       });
       if(!st.moved) return;
     }
+  }
+  /* A picture's own line is not split: one that would sit across a band
+     goes on below it, as it would below a Top and bottom picture, and is
+     not drawn over the picture beside the words. The room is a margin on
+     the line (drawing, like a gap: the model reads a paragraph's
+     attributes by name, never its style). `bands` empty clears them. */
+  function lbGapObjLines(tx,c,bands,f,st){
+    $$('p[data-obj]',tx).forEach(function(p){
+      var was=p.__lbBandM||0;
+      var pr=lbGapBox(p.getBoundingClientRect(),f);
+      var t0=pr.t-was,h=pr.b-pr.t,t=t0;
+      var got=bands.length?lbObjFind(p.getAttribute('data-obj'),c.key):null;
+      if(got){
+        var w=Math.min(c.bw,(got.a.w||20)/100*c.W);
+        var al=p.getAttribute('data-al')||'';
+        var l=pr.l+Math.max(0,al==='c'?(c.bw-w)/2:al==='r'?(c.bw-w):0);
+        bands.forEach(function(B){
+          if(l<B.r-0.5&&l+w>B.l+0.5&&t<B.b-0.5&&t+h>B.t+0.5) t=B.b;});
+      }
+      var m=Math.round((t-t0)*100)/100;
+      if(Math.abs(m-was)<0.5) return;
+      if(m>0) p.style.setProperty('margin-top',m+'px','important');
+      else p.style.setProperty('margin-top','');
+      p.__lbBandM=m>0?m:0;
+      st.moved++;
+    });
   }
   /* data-gapp on a paragraph while it holds a gap; true if it changed.
      (An attribute, not a class: paraDecorate redraws a paragraph's
@@ -136438,6 +137043,10 @@
       }
       if(n.nodeType===1&&n.tagName==='LB-GAP'){
         var gb=lbGapBox(n.getBoundingClientRect(),f),L0=lineOf(gb);
+        /* one on a line outside this band is another band's (a paragraph
+           down the side of two pictures): its own pass judges it, and
+           the sweep after the passes takes it if no band kept it */
+        if(!inBand(L0)){n=walk.nextNode();continue;}
         /* Right if it is on a line across the picture, the line's first,
            starts at or before the picture, and what follows it could not
            have fitted before the picture */
@@ -136492,7 +137101,10 @@
     if(!c||!tx||!d2.isConnected) return;
     var both=d2._lbBoth||[];
     if(!both.length){
-      if(tx.querySelector('lb-gap,p[data-gapp]')) lbGapQuiet(tx,function(){
+      var bm=$$('p[data-obj]',tx).some(function(p){return p.__lbBandM;});
+      if(bm||tx.querySelector('lb-gap,p[data-gapp]')) lbGapQuiet(tx,function(){
+        var f=lbGapFrame(tx,c);
+        if(f) lbGapObjLines(tx,c,[],f,{moved:0});
         $$('lb-gap',tx).forEach(function(g){g.parentNode.removeChild(g);});
         paraEls(tx).forEach(lbGapRagged);
       });
@@ -137459,8 +138071,8 @@
       }
       if(!first){
         folderPlay=null;
-        toast('“'+sh.name+'” has no slides yet: pick slides on the '
-          +'project’s page and choose Add to a custom show',7000);
+        toast('“'+sh.name+'” has no slides yet. Pick slides and choose Add to a '
+          +'custom show',7000);
         return;
       }
     } else if(deck){
@@ -137606,10 +138218,8 @@
       return 'Slides move between files, not into a project';
     var sk=presKind(src)||'',dk=presKind(dst)||'';
     if(sk==='logbook'||dk==='logbook')
-      return 'A logbook’s pages hold the logbook’s running text: logbook '
-        +'pages move within their logbook, not between files';
-    if(dk==='starboard') return 'A starboard is one board: put the '
-      +'slides in a presentation';
+      return 'Logbook pages move only within their logbook';
+    if(dk==='starboard') return 'A starboard has no slides';
     if(sk==='notes'||dk==='notes') return 'A notes page has no slides';
     var have=folderSidsOf(src),idx=[];
     sids.forEach(function(s){var i=have.indexOf(s);if(i>=0) idx.push(i);});
@@ -137721,8 +138331,7 @@
       +'to split the starboard at',6000);return;}
     if(k==='notes'){toast('A notes page has no headings to split at',6000);return;}
     if(runs.length<2){
-      toast('Split into files makes a file for each heading — this one has '
-        +'no headings yet (right-click a thumbnail: New heading)',8000);
+      toast('No headings to split at. Right-click a thumbnail for New heading',8000);
       return;
     }
     askText({title:'Split into separate files',
@@ -137781,8 +138390,7 @@
     var k=presKind(got[0].d)||'';
     if(k==='starboard'||got.some(function(x){
       return (presKind(x.d)||'')!==k;})){
-      toast('Only files of one kind join into one: presentations, or '
-        +'logbooks (a starboard is one board)',8000);
+      toast('Only files of one kind can be joined',8000);
       return;
     }
     askText({title:'Join into one file',value:binderFreeName(nm+' joined'),
@@ -137856,8 +138464,7 @@
       if(presentationByName(v)){
         toast('There is already something called “'+v+'”',6000);return;}
       if(!window.showDirectoryPicker){
-        toast('This browser cannot create a project folder. Use a browser that '
-          +'supports choosing folders.',8000);return;
+        toast('This browser cannot create a project folder',8000);return;
       }
       /* Never overwrite a project already on disk, even if this browser
          has not opened it yet. */
@@ -137889,6 +138496,9 @@
             folderDirs[v]=h;folderDiskSet(v,h.name);
             idbPut(folderDirKey(v),h).catch(function(){});
             created=false;made='';
+            /* the file the project was made round is its copy there now:
+               the original is kept, but its tab gives way to the copy's */
+            if(withDeck) closeOpenPresentation(withDeck);
             renderPresentationHub();
             if(then) then(v);
           });
@@ -138613,8 +139223,7 @@
   }
   function folderSaveDisk(nm,pick,choice){
     if(!window.showDirectoryPicker){
-      toast('This browser cannot write a folder. Download as one file saves '
-        +'the project and every file in the project as one file',8000);
+      toast('This browser cannot write a folder. Use Download as one file',8000);
       return;
     }
     flushTextEdits();
@@ -138727,8 +139336,8 @@
   /* ---- opening a folder from disk --------------------------------------- */
   function folderOpenDisk(){
     if(!window.showDirectoryPicker){
-      toast('This browser cannot open a folder: open the folder’s '
-        +'group.junoview.html, or one of the files in the folder',8000);
+      toast('This browser cannot open a folder. Open its group.junoview.html '
+        +'instead',8000);
       return;
     }
     window.showDirectoryPicker({mode:'readwrite',id:'junoview-folders'})
@@ -138919,8 +139528,8 @@
         if($('#deck-folder')) folderPageDraw();
         toast((n?n+' file'+(n===1?'':'s')+' in “'+nm+'” changed on disk'
           +' and '+(n===1?'was':'were')+' loaded again':'')
-          +(held?(n?'. ':'')+'“'+held+'” changed on disk while open here:'
-            +' close it and open the folder again to load that version':''),
+          +(held?(n?'. ':'')+'“'+held+'” changed on disk. Reopen the folder to '
+            +'load it':''),
           8000);
         void added;
         });
@@ -139496,8 +140105,7 @@
     e.preventDefault();e.stopPropagation();
     var files=fdpClipFiles(e.clipboardData);
     if(!files.length){
-      toast('Nothing to paste: copy a picture or a file, then press Ctrl+V '
-        +'here to put it in the selected folder',6000);
+      toast('Nothing to paste. Copy a picture or file first',6000);
       return;
     }
     fdpAddFiles(nm,fdpPasteDir(nm,files),files,true);
@@ -139552,10 +140160,9 @@
     var w=fdpKindWord(k);
     return w.charAt(0).toUpperCase()+w.slice(1);
   }
-  /* A file kept outside the binder says so, and the cross brings it in:
-     everything in it, asked first, and never back again. A file is in this
-     binder or outside it among your presentations; the words "copy" and
-     "link" are avoided. */
+  /* A file kept outside the project says so, and its button copies it in:
+     everything in it, asked first, and never back again. The words are the
+     Open picker's: Copy into project. */
   function fdpLinkedChip(nm,m){
     var c=fdpEl('span','fdp-linked');
     var ic=fdpEl('span','fdp-linked-ic');ic.innerHTML=bic('link');
@@ -139564,10 +140171,9 @@
     c.title='“'+binderShort(nm,m)+'” is kept among your other files, '
       +'not in the project; a change made to it anywhere shows here';
     var x=document.createElement('button');x.type='button';
-    x.className='fdp-linked-x';x.innerHTML=bic('open')+' Bring in';
-    x.title='Bring “'+binderShort(nm,m)+'” into the project';
-    x.setAttribute('aria-label','Bring “'+binderShort(nm,m)
-      +'” into the project');
+    x.className='fdp-linked-x';x.innerHTML=bic('copy')+' Copy into project';
+    x.title='Copy “'+binderShort(nm,m)+'” into the project';
+    x.setAttribute('aria-label',x.title);
     x.addEventListener('click',function(e){
       e.stopPropagation();folderCopyIn(nm,[m.deck]);});
     c.appendChild(x);
@@ -139588,15 +140194,14 @@
     var one=todo.length===1;
     var names=todo.map(function(dk){
       return '“'+binderShort(nm,{deck:dk})+'”';}).join(', ');
-    askYes({title:one?'Bring '+names+' into the project?'
-      :'Bring '+todo.length+' files into the project?',
+    askYes({title:one?'Copy '+names+' into the project?'
+      :'Copy '+todo.length+' files into the project?',
       what:'All of the content of '+names+' will be copied into the project '
-        +'“'+nm+'” and kept there. A change to the '
-        +(one?'original file':'original files')+' outside the project '
-        +'will no longer show here. The original files stay unchanged. '
-        +'Bringing files into the project cannot be undone.',
-      ok:one?'Bring file in':'Bring '+todo.length+' files in',
-      cancel:'Keep outside'},function(y){
+        +'“'+nm+'”. Later changes to the '
+        +(one?'original':'originals')+' will not show here. '
+        +'This cannot be undone.',
+      ok:one?'Copy into project':'Copy '+todo.length+' into project',
+      cancel:'Cancel'},function(y){
       if(y!==true) return;
       todo.forEach(function(dk){binderOwnIt(nm,dk);});
       fdpSay=(one?names+' is':todo.length+' files are')+' in the project '
@@ -139851,8 +140456,7 @@
         e.preventDefault();pjtSel=item.key;pjtMenu(row,e);});
       files.appendChild(row);
       if(item.k==='dir'&&!item.shut&&!item.n){
-        var drop=fdpEl('div','pjt-dropzone','Empty. Drop files here, or '
-          +'select the folder and paste a picture with Ctrl+V');
+        var drop=fdpEl('div','pjt-dropzone','Empty. Drop files here');
         drop.dataset.path=item.path;files.appendChild(drop);
       }
     });
@@ -140286,8 +140890,8 @@
     var wrap=fdpEl('div','fdp-files fdp-icons');
     wrap.setAttribute('role','list');
     if(!b.members.length&&!(b.files||[]).length){
-      wrap.appendChild(fdpEl('p','fdp-none','This project is empty. '
-        +'Choose New above to create a file, or Open to add an existing file.'));
+      wrap.appendChild(fdpEl('p','fdp-none','This project is empty. Use New or '
+        +'Open above.'));
       return wrap;
     }
     var open={};
@@ -140325,8 +140929,7 @@
       }
       var grid=fdpEl('div','fdp-ig-grid');
       if(!s.tiles.length)
-        grid.appendChild(fdpEl('span','fdp-ig-empty','Empty folder. Drop '
-          +'files here, or click the folder and paste a picture with Ctrl+V.'));
+        grid.appendChild(fdpEl('span','fdp-ig-empty','Empty folder. Drop files here.'));
       s.tiles.forEach(function(it){grid.appendChild(fdpIconTile(nm,it));});
       sec.appendChild(grid);
       wrap.appendChild(sec);
@@ -140495,8 +141098,11 @@
     var ul=fdpEl('div','ct-list fdp-files');
     ul.setAttribute('role','list');
     if(!b.members.length){
-      ul.appendChild(fdpEl('p','fdp-none','This project is empty. '
-        +'Choose New above to create a file, or Open to add an existing file.'));
+      var none=fdpEl('p','fdp-none','This project is empty. Use New or Open '
+        +'above.');
+      /* in line with the files' names, past the tick and the arrow */
+      none.style.paddingLeft=(FDP_TICK+FDP_CHEV)+'px';
+      ul.appendChild(none);
       return ul;
     }
     /* the ones hidden from the tabs last, in their own order */
@@ -140802,9 +141408,7 @@
     sectionRuns().forEach(function(x){
       if(cur>=x.at&&cur<x.at+x.n) r=x;});
     if(!r||!r.id){
-      toast('This slide is under no heading. Make a heading with New '
-        +'section, or pick the slides in the Slide sorter (Make a new '
-        +'presentation)',8000);
+      toast('This slide is under no heading. Add one with New section',8000);
       return;
     }
     folderMakeSection(r.id);
@@ -140814,8 +141418,7 @@
        ||(typeof isColPres==='function'&&isColPres(pres))) return;
     var k=presKind(pres)||'',lb=k==='logbook';
     if(k==='starboard'){
-      toast('A starboard is one board, with no slides to make a new '
-        +'presentation from',6000);
+      toast('A starboard has no slides to move',6000);
       return;
     }
     if(k==='notes') return;
@@ -140825,8 +141428,7 @@
       .sort(function(a,b){return a-b;});
     if(!idxs.length) return;
     if(idxs.length>=pres.slides.length){
-      toast('Those are all the slides of “'+pres.name+'”: it is a '
-        +'presentation of its own already. Pick fewer, or one heading',8000);
+      toast('Those are all the slides of “'+pres.name+'”. Pick fewer',8000);
       return;
     }
     /* picked slides that are one whole heading are that heading */
@@ -140847,8 +141449,8 @@
       var pid=partOfSlide(slides[0]);
       if(!(pid&&secId===pid&&slides.every(function(s){
           return partOfSlide(s)===pid;}))){
-        toast('Slides of a linked presentation go with it: right-click its '
-          +'heading and make the whole of it a new presentation',8000);
+        toast('Slides of a linked presentation move with it. Right-click its '
+          +'heading to move the whole presentation',8000);
         return;
       }
       lk=partLink(pid);
@@ -141017,8 +141619,7 @@
       /* the two ways of duplicating, side by side */
       fdpDupRows(mm,nm,m);
       fdpMenuRow(mm,'export','Save as own file',function(){fdpSaveOwn(nm,m);},
-        '\u201c'+sn+'\u201d leaves the project and is a presentation of its '
-          +'own among your presentations');
+        '\u201c'+sn+'” leaves the project as a file of its own');
       fdpMenuRow(mm,'eraser','Delete',function(){fdpDelete(nm,m);},
         'Delete \u201c'+sn+'\u201d, asked first','fdp-del');
     } else {
@@ -141040,8 +141641,7 @@
     if(window.showSaveFilePicker&&typeof svSaveAlone==='function')
       fdpMenuRow(mm,'download','Save a copy elsewhere\u2026',function(){
         svSaveAlone(m.deck);},
-        'A copy of \u201c'+sn+'\u201d as a file of its own, where you '
-          +'choose. The project keeps its own');
+        'A copy of \u201c'+sn+'” as a separate file');
   }
   /* out of the binder, a presentation of its own, named as it read here */
   function fdpSaveOwn(nm,m){
@@ -141052,8 +141652,7 @@
     var why=(to!==m.deck)?renamePresByName(m.deck,to):false;
     if(why&&typeof why==='string') toast(why,6000);
     var now=(savedByName(to)||draftGet(to))?to:m.deck;
-    fdpSay='\u201c'+now+'\u201d is its own file now, among your '
-      +'presentations, and no longer in this project';
+    fdpSay='\u201c'+now+'” is its own file now, out of this project';
     setTimeout(folderPageDraw,0);
   }
   /* Deleted for good, asked first. A file kept in the project can be
@@ -141067,8 +141666,9 @@
       what:'\u201c'+sn+'\u201d and its '+n+' '+(nt?'note':lb?'page':'slide')
         +(n===1?'':'s')+' are deleted for good'
         +(m.own?'':', here and among your files')+'. This cannot be undone.',
-      ok:'Delete',alt:m.own?'Save as own file':'Only take it out',
-      cancel:'Keep it',danger:true},
+      ok:'Delete',alt:m.own?'Save as own file':'Only take out of project',
+      cancel:'Keep '+(nt?'notes page':lb?'logbook':d&&presKind(d)==='starboard'
+        ?'starboard':'presentation'),danger:true},
       function(y){
         if(y==='alt'&&!m.own){
           binderRemove(nm,m.deck,true);setTimeout(folderPageDraw,0);return;}
@@ -141145,9 +141745,8 @@
         tile.dataset.i=String(i);tile.dataset.deck=m.deck;
         tile.appendChild(fdpEl('span','ct-n',String(i+1)));
         try{tile.appendChild(miniDiagram(s));}catch(err){}
-        tile.title='Click to pick this slide (Ctrl or Shift: pick more '
-          +'slides); drag the picked slides to another file or a custom '
-          +'show; double-click to open this slide';
+        tile.title='Click to pick, Ctrl or Shift for more; drag to move; '
+          +'double-click to open';
         tile.addEventListener('pointerdown',function(e){
           if(e.button!==0) return;
           fdpTileDown(e,nm,m.deck,i);
@@ -141394,9 +141993,7 @@
       }));
     card.appendChild(hd);
     var list=fdpEl('div','fdp-runs');
-    if(!s.runs.length) list.appendChild(fdpEl('p','fdp-none','No slides yet: '
-      +'use Add slides, or pick slides in File control and choose Add to a '
-      +'custom show.'));
+    if(!s.runs.length) list.appendChild(fdpEl('p','fdp-none','No slides yet.'));
     s.runs.forEach(function(r,ri){list.appendChild(fdpRunRow(nm,b,s,r,ri));});
     card.appendChild(list);
     return card;
@@ -141748,10 +142345,11 @@
     if(!b) return;
     var here=b.members.filter(function(m){return binderMemberHere(m.deck);});
     if(!here.length){
-      /* nothing of it in this browser: the files are on disk, or to add */
+      /* nothing of it in this browser: the files are on disk; an empty
+         project opens as itself, ready for its first file */
       binderCtx=null;
       if(b.members.length) folderPageAlone(nm);
-      else binderAddDialog(nm);
+      else projEmptyHand(nm);
       return;
     }
     binderOpen(nm,member&&binderMemberHere(member)?member:undefined);
@@ -141770,8 +142368,7 @@
     });
     if(!(b.shows||[]).length){
       var p=document.createElement('div');p.className='lk-say';
-      p.textContent='No custom shows yet: a custom show is slides from any '
-        +'file in the project, in any order.';
+      p.textContent='No custom shows yet.';
       m.appendChild(p);
     }
     shtMenuRow(m,'New custom show',function(){folderShowNew(nm,[]);});
@@ -141911,7 +142508,9 @@
       askDeleteDeck(nm,function(){deletePresByName(nm);if(then) then();});
     };
     window.SemApp.deckFolderNew=function(){
-      folderNew(null,function(v){folderPageAlone(v);});
+      /* the new project is the one in hand at once, empty, on File
+         control */
+      folderNew(null,function(v){projEmptyHand(v);});
     };
   }
   function folderHasHere(nm){
@@ -141951,9 +142550,11 @@
     /* A project opens on File control, with no file open. */
     if(typeof projOpenBare==='function'&&projRec(nm)){
       if(keep){
-        if($('#deck-folder')&&fdpFor===nm) folderPageDraw();
         /* left with nothing open: nothing open again */
-        else if(keep==='back'&&!projTabs(nm).length) projEmptyOpen(nm);
+        var bare=keep==='back'&&!projTabs(nm).length;
+        if($('#deck-folder')&&fdpFor===nm&&!(bare&&projPageBn!==nm))
+          folderPageDraw();
+        else if(bare) projEmptyOpen(nm);
         return;
       }
       projOpenBare(nm);
@@ -142403,8 +143004,7 @@
               }
               taken.files.push({id:f.id,path:to});
               out.moved[f.id]=to;
-              said.push(f.path+' is already in the project’s folder on disk, '
-                +'a file the project does not list: the project’s file was '
+              said.push(f.path+' was already on disk, so the project’s file was '
                 +'saved as '+to);
               return put(f,to,null);
             });
@@ -143101,7 +143701,7 @@
        this file as the one under File control, as a project opened with
        nothing open has: the project is then the one in hand, its tree and
        its doors with it. In one task, so the file is never painted. */
-    if(binderOn()!==bn){
+    if(!binderOwnOn(bn)){
       binderOpen(bn,name);
       projEmptyOpen(bn);
     }
@@ -143289,7 +143889,7 @@
       what:(uses?('It is used in '+uses+' place'+(uses===1?'':'s')
         +'; those pictures stay where they are, no longer tied to the file. ')
         :'')+'This cannot be undone.',
-      ok:'Delete it',cancel:'Keep it',danger:true},function(y){
+      ok:'Delete file',cancel:'Keep file',danger:true},function(y){
       if(y===true) go();});
   }
   /* a member deleted for good, asked first (57v fdpDelete) */
@@ -143326,7 +143926,7 @@
         +' presentation'+(u.members.length===1?'':'s')+', logbooks or '
         +'starboards in it are kept and move up a folder. '):'')
         +'This cannot be undone.',
-      ok:'Delete the folder',cancel:'Keep it',danger:true},function(y){
+      ok:'Delete the folder',cancel:'Keep the folder',danger:true},function(y){
       if(y===true) go();});
   }
 
@@ -143431,8 +144031,7 @@
     pjtMenuRow(m,bic('notes'),'Notes',function(){projNewIn(bn,dir,'notes');},
       'A new notes page: notes and checklists').id='pjt-new-notes';
     pjtMenuRow(m,bic('quote'),'References (.bib)',function(){projNewIn(bn,dir,'bib');},
-      'A BibTeX file of references: paste entries in, then cite them as '
-      +'[@key] in any presentation of the project').id='pjt-new-bib';
+      'A BibTeX file of references, cited as [@key]').id='pjt-new-bib';
     pjtMenuRow(m,bic('text'),'Text file',function(){
       askText({title:'New text file',value:'notes.txt',ok:'Make it'},function(v){
         var nm=projPathNorm(v||'');
@@ -143471,12 +144070,10 @@
       if(!b.group){
         pjtMenuRow(m,bic('folder'),'Add a folder here…',function(){
           projUploadDirAsk(bn,path);},
-          'A folder of this computer, with the pictures, .bib and text files '
-          +'in the folder, as a folder inside “'+projBase(path)+'”').id='pjt-up-dir';
+          'Add a folder from this computer inside “'+projBase(path)+'”').id='pjt-up-dir';
         pjtMenuRow(m,bic('nb'),'Notebook figure here…',function(){
           projNbPick(bn,path);},
-          'A figure of an open notebook, kept in this folder and tied to the '
-          +'notebook').id='pjt-nb-here';
+          'A figure from an open notebook, tied to it').id='pjt-nb-here';
       }
       pjtMenuRow(m,bic('open'),'Add an existing presentation here…',function(){
         projAddExisting(bn,path);});
@@ -143499,10 +144096,9 @@
         if(typeof svSaveAlone==='function'&&window.showSaveFilePicker)
           pjtMenuRow(m,bic('download'),'Save a copy elsewhere…',function(){
             svSaveAlone(deck);},
-            'A copy as a file of its own, where you choose. The project '
-            +'keeps its own');
+            'Save a separate copy');
       }
-      if(!mm.own) pjtMenuRow(m,bic('copy'),'Bring into the project',function(){
+      if(!mm.own) pjtMenuRow(m,bic('copy'),'Copy into project',function(){
         folderCopyIn(bn,[deck]);},
         'Keep everything in it in the project itself; the presentation '
         +'outside is not changed');
@@ -143524,8 +144120,7 @@
       /* Copy, to paste into any file of the project */
       if(projKindOf(f)==='image')
         pjtMenuRow(m,bic('copy'),'Copy',function(){projPicCopy(bn,f.id);},
-          'Ctrl+V puts the picture on a slide of any file of the project, '
-          +'tied to '+f.path).id='pjt-copy';
+          'Copy, then Ctrl+V on any slide in the project').id='pjt-copy';
       /* its source, read again or let go */
       if(projKindOf(f)==='image'||f.from)
         pjtMenuRow(m,bic('upload'),'Replace…',function(){projReplaceAsk(bn,f.id);},
@@ -143546,8 +144141,7 @@
         +projBase(f.path)+'”');
       pjtMenuRow(m,bic('download'),'Save a copy elsewhere…',function(){
         projSaveFileAs(bn,f.id);},
-        'A copy as a file of its own, where you choose. The project keeps '
-        +'its own');
+        'Save a separate copy');
       pjtMoveRows(m,bn,key);
       pjtMenuRow(m,bic('trash'),'Delete',function(){projDeleteFile(bn,f.id);},
         'Asks first','warn');
@@ -143640,11 +144234,11 @@
     if(typeof winOpenNew!=='function') return;
     pjtMenuRow(m,bic('window'),'Open in a new window',function(){
       winOpenNew(bn,key);},
-      'Opens “'+name+'” in a window of its own, to see beside this one. '
-      +'A file open in both windows is changed in one of them at a time')
+      'Opens “'+name+'” in a new window')
       .classList.add('pjt-win');
   }
-  /* "Move to": every folder of the project, the one it is in ticked */
+  /* "Move to": every folder of the project, the one it is in ticked; no
+     heading at all while there is nowhere else for it to go */
   function pjtMoveRows(m,bn,key){
     var b=projRec(bn),here='',self=key.indexOf('p:')===0?key.slice(2):null;
     if(key.indexOf('d:')===0){
@@ -143657,6 +144251,7 @@
     projTreeModel(b,{}).forEach(function(r){if(r.k==='dir') all[r.path]=1;});
     var list=Object.keys(all).filter(function(d){
       return self==null||(d!==self&&d.indexOf(self+'/')!==0);}).sort();
+    if(!here&&!list.length) return;
     menuHead(m,'move to');
     var top=pjtMenuRow(m,bic('folder'),'The top of the project',function(){
       projMoveTo(bn,key,'');});
@@ -143907,6 +144502,16 @@
     /* the address is the project's now, not the file under the page */
     if(typeof routeSync==='function') routeSync();
   }
+  /* A project with no file of its own to load (a new, empty one) is made
+     the project in hand on File control, over whatever the editor holds. */
+  function projEmptyHand(bn){
+    if(!bn||!projRec(bn)) return;
+    if(deckEl.hidden&&typeof openDeck==='function') openDeck('edit');
+    noteSessionOpen(bn);
+    /* the file under the page, so that opening another one ends it */
+    binderCtx={name:bn,under:pres&&pres.name};
+    projOpenBare(bn);
+  }
   /* A project opened from Home, the library, a file or Open opens with
      nothing open, on File control. */
   function projOpenBare(bn){
@@ -144065,9 +144670,7 @@
     /* a label to refer to it by before it is placed */
     if(typeof refPfLabelAsk==='function')
       acts.appendChild(pfBtn(bic('tag'),f.lbl?'Label: '+f.lbl.split(' ')[0]:'Label…',
-        'A label to refer to this picture by in any file of the project -- '
-        +'before it is placed too: the reference says it is not placed yet, '
-        +'and becomes “Figure 3” once it is, with a numbered caption',
+        'A label to refer to this picture by, as “Figure 3”',
         function(){refPfLabelAsk(bn,f.id);}));
     acts.appendChild(pfBtn(bic('pen'),'Rename','Rename the file',function(){
       projRename(bn,'f:'+f.id);}));
@@ -144278,8 +144881,7 @@
       if(!data){toast('The picture’s bytes are not in this browser');return;}
       clipPutPicture({k:'image',src:data,pf:id},
         (f.w&&f.h)?f.h/f.w:0.75);
-      toast('Copied “'+projBase(f.path)+'” — Ctrl+V puts the picture on a '
-        +'slide of any file of the project, tied to '+f.path,7000);
+      toast('Copied “'+projBase(f.path)+'”. Ctrl+V puts it on a slide',7000);
     });
   }
   /* COPY: several pictures of the project at once, each tied to its file */
@@ -144349,8 +144951,7 @@
         if(!same&&!at) return {};
         var kind=same?'same':'path',memo=taken.dupAns||(taken.dupAns={});
         if(memo[kind]) return memo[kind](same,at);
-        var note=taken.many?'The same answer goes for every other picture '
-          +'of these that the project has already.':'';
+        var note=taken.many?'The same answer goes for the others.':'';
         return new Promise(function(res){
           function done(f){if(taken.many) memo[kind]=f;res(f(same,at));}
           if(same) askYes({title:'The project has this picture already',
@@ -144366,9 +144967,8 @@
           });
           else askYes({title:'“'+at.path+'” is in the project already',
             what:'The project “'+bn+'” has a different picture at '+at.path
-              +'. Put in place of the project’s picture, the new picture is '
-              +'what every use of '+projBase(at.path)+' shows. With both '
-              +'kept, the new picture gets a new name.',
+              +'. Replacing it changes every use of '+projBase(at.path)+'. Keeping '
+              +'both gives the new one a new name.',
             note:note,ok:'Put the new picture in place',alt:'Keep both',
             cancel:'Use the project’s picture'},function(y){
             done(y===true?function(s,a){return {replace:a.id};}
@@ -144540,8 +145140,8 @@
           var now=Date.now();
           if(!ask&&now-(projPicsAskedAt[bn]||0)>60000){
             projPicsAskedAt[bn]=now;
-            toastActs('The pictures of “'+bn+'” are in its folder on disk, '
-              +'and this browser needs your yes to read it again.',
+            toastActs('The pictures of “'+bn+'” are on disk. Allow this browser to '
+              +'read them.',
               [['Show the pictures',function(){projHydrate(bn,true);}]],
               20000);
           }
@@ -144727,22 +145327,18 @@
        to the file */
     var inside=projImageRows(bn).filter(function(r){return r.k==='inside'
       &&/^data:image\//.test(r.src);});
-    var every=pfBtn(bic('folder'),'Every picture as a file','Each picture '
-      +'that is only inside a presentation becomes a file of the project’s '
-      +'images folder, every use tied to the file: kept once in the '
-      +'project’s folder',function(){projInsideAll(bn);});
+    var every=pfBtn(bic('folder'),'Every picture as a file','Save every picture '
+      +'inside a presentation as a file in the images folder',function(){projInsideAll(bn);});
     every.id='pfp-every-file';
     if(inside.length) acts.appendChild(every);
-    acts.appendChild(pfBtn(bic('reload'),'Refresh all','Each picture taken from '
-      +'your computer or a notebook is read again wherever no permission is '
-      +'needed (pictures that need permission are named), and every picture '
-      +'tied to a file takes the file’s current contents',
+    acts.appendChild(pfBtn(bic('reload'),'Refresh all','Read every picture again '
+      +'from its file or notebook, wherever no permission is '
+      +'needed',
       function(){projRefreshAll(bn);}));
     col.appendChild(acts);
     projSrcCheckAll(bn);
     if(!rows.length){
-      col.appendChild(pfEl('p','pfp-hint','The project has no pictures '
-        +'yet. Add files puts some in its images folder.'));
+      col.appendChild(pfEl('p','pfp-hint','The project has no pictures yet.'));
       return;
     }
     /* image size preference (data-isz) */
@@ -144851,9 +145447,8 @@
            paste into any file of the project */
         var add1=projImgAddBtn(bn,r);
         if(add1) c5.insertBefore(add1,c5.firstChild);
-        c5.appendChild(pfBtn(bic('copy'),'Copy','Copy '+f.path+': Ctrl+V puts '
-          +'the picture on a slide of any file of the project, tied to the '
-          +'file',function(){projPicCopy(bn,f.id);}));
+        c5.appendChild(pfBtn(bic('copy'),'Copy','Copy '+f.path+', then Ctrl+V on a '
+          +'slide',function(){projPicCopy(bn,f.id);}));
       } else {
         im.src=r.src;
         c2.textContent=projSizeWords(r.bytes);
@@ -144873,9 +145468,8 @@
         if(add2) c5.appendChild(add2);
         c5.appendChild(pfBtn(bic('copy'),'Copy','Copy this picture: Ctrl+V '
           +'puts it on a slide',function(){projInsideCopy(r);}));
-        c5.appendChild(pfBtn(bic('folder'),'Save as file','Keep this picture as a '
-          +'file in the project’s images folder, every use of it tied to the '
-          +'file',function(){projInsideToFile(bn,r);}));
+        c5.appendChild(pfBtn(bic('folder'),'Save as file','Save this picture as a '
+          +'file in the images folder',function(){projInsideToFile(bn,r);}));
       }
       tr.appendChild(c4);tr.appendChild(c5);
       body.appendChild(tr);
@@ -144965,9 +145559,8 @@
       if(r.linked) acts.appendChild(pfBtn(bic('reload'),'Refresh','Read '
         +(r.fname||'the file')+' from this computer again',function(){
           close();projRefreshInside(bn,r);}));
-      acts.appendChild(pfBtn(bic('folder'),'Save as file','Keep this picture '
-        +'as a file in the project’s images folder, every use of it '
-        +'tied to the file',function(){close();projInsideToFile(bn,r);}));
+      acts.appendChild(pfBtn(bic('folder'),'Save as file','Save this picture as a '
+        +'file in the images folder',function(){close();projInsideToFile(bn,r);}));
     }
     card.appendChild(acts);
     bg.appendChild(card);
@@ -145076,9 +145669,8 @@
     askYes({title:'Make '+rows.length+' picture'+(rows.length===1?'':'s')
       +' files of the project?',
       what:'Each picture that is only inside a presentation of “'+bn+'” ('
-        +uses+' use'+(uses===1?'':'s')+') becomes a file of the project’s '
-        +'images folder, and every use is tied to the file. In the '
-        +'project’s folder each picture is then kept once.',
+        +uses+' use'+(uses===1?'':'s')+') becomes a file in the project’s images '
+          +'folder.',
       ok:'Make the files',cancel:'Not now'},function(y){
       if(y!==true) return;
       var made=0;
@@ -145171,9 +145763,8 @@
       +(got.bad?(', '+got.bad+' could not be read'):''));
     var back=projBackDeck(bn);
     var acts=pfEl('div','pfp-acts');
-    acts.appendChild(pfBtn(bic('plus'),'Add source','A journal article, '
-      +'book, chapter, thesis, report or web page: typed in, or filled in '
-      +'from its DOI',function(){
+    acts.appendChild(pfBtn(bic('plus'),'Add source','Type in a source, or fill it '
+      +'in from its DOI',function(){
         projBibTarget=f.id;citeEditEntry(null);}));
     acts.appendChild(pfBtn(bic('link'),'Add by DOI','Look the DOI up on '
       +'doi.org and add what it returns',function(){
@@ -145189,8 +145780,7 @@
       function(){projDeleteFile(bn,f.id);},'warn'));
     /* opens every reference in Junoview, with this project's picked */
     acts.appendChild(pfBtn(bic('quote'),'All references','Every source in '
-      +'Junoview: Global, each project’s and each file’s own. Add one to '
-      +'this project from there',function(){
+      +'Junoview, to add to this project',function(){
         if(APP&&typeof APP.refsShow==='function')
           APP.refsShow({view:'proj',proj:bn});}));
     col.appendChild(acts);
@@ -145221,8 +145811,7 @@
     var right=pfEl('div','pfp-bib-list');
     right.appendChild(pfEl('div','np-lab','Its sources'
       +(back?(' — Cite puts [@key] in “'+binderShort(bn,{deck:back})+'”'):'')));
-    if(!keys.length) right.appendChild(pfEl('p','pfp-hint','No sources yet. '
-      +'Paste BibTeX on the left, or press Add source, Add by DOI or Import .bib.'));
+    if(!keys.length) right.appendChild(pfEl('p','pfp-hint','No sources yet.'));
     var used=(typeof citeOrder==='function'&&back===(pres&&pres.name))?citeOrder():{};
     keys.sort().forEach(function(k){
       var e=got.entries[k];
@@ -145449,17 +146038,17 @@
     return '';
   }
 
-  /* ---- Add an existing presentation: link, bring in, or move in ------- */
+  /* ---- Add an existing presentation: copy, move or link it in -------- */
   var projAddDir='';
   function projAddExisting(bn,dir){
     projAddDir=dir||'';
     binderAddDialog(bn,'open');
   }
-  /* Move into the project: the copy is made as Bring in makes it, then
-     every other project that linked the original links the copy, and the
-     original is deleted (its tab closed, its draft gone). A file of it on
-     this computer is left where it is, since nothing here deletes a file
-     on disk. */
+  /* Move into the project: the copy is made as Copy into project makes
+     it, then every other project that linked the original links the copy,
+     and the original is deleted (its tab closed, its draft gone). A file
+     of it on this computer is left where it is, since nothing here deletes
+     a file on disk. */
   function projMoveIn(bn,src,copy){
     savedNameList().concat(draftNames()).forEach(function(other){
       if(other===bn) return;
@@ -145704,8 +146293,8 @@
     winBar();
     if(winWatch){
       if(typeof refresh==='function'&&!deckEl.hidden) refresh();
-      toast('“'+winName(d)+'” is being changed in another window now — it '
-        +'is read only here',6000);
+      toast('“'+winName(d)+'” is open for editing in another window, so it is read '
+        +'only here',6000);
     }
   }
   /* Edit here: the window editing the file is asked to let it go; one
@@ -145836,7 +146425,8 @@
      its file shown last and the file on screen follow the name */
   function winRenamedIn(old,nm){
     if(!old||!nm||old===nm) return;
-    if(binderCtx&&binderCtx.name===old) binderCtx={name:nm};
+    if(binderCtx&&binderCtx.name===old)
+      binderCtx={name:nm,under:binderCtx.under};
     var at=binderAtAll(),moved=false;
     if(at[old]!=null){at[nm]=at[old];delete at[old];moved=true;}
     Object.keys(at).forEach(function(k){if(at[k]===old){at[k]=nm;moved=true;}});
@@ -145924,8 +146514,8 @@
     if(winBusy||quiet) return true;
     if(Date.now()-winSaidAt>3000){
       winSaidAt=Date.now();
-      toast('“'+winName(pres.name)+'” is being changed in another window. '
-        +'Edit here (above the slide) changes it in this window instead',7000);
+      toast('“'+winName(pres.name)+'” is open in another window. Choose Edit here '
+        +'to edit it in this one',7000);
     }
     /* put back as the store has it -- once: never a loop of reloads */
     if(Date.now()-winReloadAt>500) winReloadSoon();
@@ -146000,12 +146590,10 @@
     var nm=winName(d);
     $('.win-bar-t',bar).textContent=winTaking===d
       ?'Asking the other window to let go of “'+nm+'”'
-      :'“'+nm+'” is being changed in another window of this browser, so it '
-        +'is read only here. Changes made there show here as they are made.';
+      :'“'+nm+'” is open in another window, so it is read only here.';
     var tb=$('#win-bar-take');
     tb.disabled=winTaking===d;
-    tb.title='Change “'+nm+'” in this window; the other window then shows '
-      +'it read only';
+    tb.title='Change “'+nm+'” in this window instead';
     bar.hidden=false;
     winBarFit();
   }
@@ -146254,8 +146842,7 @@
       return new Promise(function(res){
         askYes({title:'Add '+ok.length+' files ('+projSizeWords(bytes)
           +') to the project?',
-          what:'Every picture is kept in this browser as well as in the '
-            +'project, so this many takes room and a while.',
+          what:'This many pictures take room and time.',
           ok:'Add the files',cancel:'Not now'},function(y){
           res(y===true?projUploadGo(bn,dir,ok,o):[]);
         });
@@ -146669,8 +147256,7 @@
     if(!f) return Promise.resolve({});
     var nm=projBase(f.path);
     if(!f.from){
-      if(!quiet) toast('“'+nm+'” is not tied to a source: Replace… chooses a '
-        +'file on your computer to become the source',6000);
+      if(!quiet) toast('“'+nm+'” has no source. Use Replace… to choose one',6000);
       return Promise.resolve({none:1});
     }
     if(f.from.k==='nb') return projNbRefresh(bn,id,quiet);
@@ -147454,8 +148040,8 @@
           ||stem));
         sec.appendChild(hd);
         if(sh.asleep){
-          hd.appendChild(pfBtn(bic('reload'),'Wake','Wake the notebook, put to '
-            +'sleep to save memory, to pick figures from the notebook',
+          hd.appendChild(pfBtn(bic('reload'),'Wake','Wake the notebook, unloaded '
+            +'to save memory',
             function(){
               Promise.resolve(APP.napWake&&APP.napWake(stem,true)).then(draw);}));
           body.appendChild(sec);any=true;
@@ -147493,9 +148079,7 @@
         sec.appendChild(hd);
         body.appendChild(sec);any=true;
       });
-      if(!any) body.appendChild(pfEl('p','pfp-hint','No notebook is open. Open '
-        +'a notebook (Open, beside the tabs), then pick figures from the '
-        +'notebook here.'));
+      if(!any) body.appendChild(pfEl('p','pfp-hint','No notebook is open.'));
       filter();
     }
     draw();
@@ -149665,8 +150249,7 @@
   function jnDo(nm,ops,quiet){
     if(!nm||!ops||!ops.length) return false;
     if(jnRo(nm)){
-      toast('“'+jnPageName(nm)+'” is read only in this project: untick '
-        +'Read only in File control to change the page’s notes',6000);
+      toast('“'+jnPageName(nm)+'” is read only. Untick Read only in File control to edit it',6000);
       return false;
     }
     var hit=false;
@@ -150051,13 +150634,12 @@
       ['due','calendar','Date ▾',!!note.due,note.due?'This note’s date: '
         +jnDueSay(note.due)+'. Press to change the date'
         :'A date for this note, and a reminder then']];
-    if(typed) rows.push(['type','types','Type ▾',null,'The type of this '
-      +'note: a person, a meeting, a task or another, with its fields']);
-    rows.push(['fold','collapse','Collapse',!!note.fold,note.fold?'The board '
-      +'shows only the heading of this note. Press to show the whole note '
-      +'on the board':'Show only the heading of this note on the board']);
-    rows.push(['names','textcase','Other names',null,'Other names for this '
-      +'note, which [[, Go to note and Mentioned in find the note by too']);
+    if(typed) rows.push(['type','types','Type ▾',null,'The type of this note, such '
+      +'as a person or task']);
+    rows.push(['fold','collapse','Collapse',!!note.fold,note.fold?'Show the whole '
+      +'note on the board':'Show only the heading of this note on the board']);
+    rows.push(['names','textcase','Other names',null,'Other names that find this '
+      +'note']);
     return rows;
   }
   /* This note's options are along the foot of a note, or put away behind
@@ -150225,7 +150807,7 @@
     var scroll=jnEl('div','jn-ed-in');root.appendChild(scroll);
     var pics=jnEl('div','jn-ed-pics');scroll.appendChild(pics);
     var ti=jnEl('textarea','jn-ed-title');
-    ti.rows=1;ti.placeholder='Title';ti.value=note.title||'';
+    ti.rows=1;ti.value=note.title||'';   /* empty, it shows nothing */
     ti.setAttribute('aria-label','Title');
     scroll.appendChild(ti);
     /* the note's other names, a line under its title, which [[, Go to note
@@ -150378,7 +150960,7 @@
       bodyEl.setAttribute('role','textbox');
       bodyEl.setAttribute('aria-multiline','true');
       bodyEl.setAttribute('aria-label','Note');
-      bodyEl.setAttribute('data-ph',o.fresh?'Take a note':'Note');
+      /* an empty note shows nothing in it: no faint words under the caret */
       bodyEl.spellcheck=true;
       parasDraw(bodyEl,jnBodyParas(note));
       blank();
@@ -150720,7 +151302,24 @@
         if(tg) try{tg.focus({preventScroll:true});}catch(e){}
       }
     }
-    function optsOn(){return jnOptsOpen(root.clientWidth);}
+    /* Until open or shut is chosen, This note's buttons are out only
+       while they fit on one row: a note narrower than they need (the
+       quick note's) begins with them put away (optsTight, drawActs) */
+    var optsTight=false;
+    function optsOn(){
+      return jnOptsOpen(root.clientWidth)&&!(optsTight&&!jnPref('edopts',''));
+    }
+    /* the buttons out, nothing chosen, and the last of them on a row of
+       its own: they are put away (true: drawn again) */
+    function optsWrap(){
+      if(!acts.classList.contains('is-open')||jnPref('edopts','')
+         ||!acts.isConnected) return false;
+      var os=acts.querySelectorAll('.jn-o'),lead=acts.firstElementChild;
+      if(!(os.length&&lead&&os[os.length-1].offsetTop>lead.offsetTop+4))
+        return false;
+      optsTight=true;
+      return true;
+    }
     function moreMenu(b){
       commit(true);
       jnNoteMenu(b,page,note.id,{inEditor:true,close:close,
@@ -150738,11 +151337,9 @@
       /* a link to a note, by its name, from the note itself, as well as by
          [[, Ctrl+K and the button on Insert */
       if(!note.items) pjtMenuRow(m,bic('link'),'Link to note',function(){
-        act('link');},'Link to another note where the caret is: type the '
-        +'note’s name ([[ or Ctrl+K)');
+        act('link');},'Link to another note at the caret ([[ or Ctrl+K)');
       pjtMenuRow(m,bic('plus'),'Field',function(){act('field',b);},
-        'A field on this note: words, a number, a date, a tick, a choice or a '
-        +'link to a note');
+        'Add a field: words, number, date, tick, choice or link');
       pjtMenuRow(m,bic('image'),'Picture',function(){act('pic');},
         'A picture from this computer (or paste one)');
       pjtMenuRow(m,bic('pen'),'Drawing',function(){act('draw');});
@@ -150774,14 +151371,13 @@
             if(o.onDone) o.onDone();
           }));
       } else {
-        acts.appendChild(jnBtn(bic('plus'),'Add ▾','Add to this note: a link '
-          +'to another note, a field, a picture, a drawing or checkboxes',
+        acts.appendChild(jnBtn(bic('plus'),'Add ▾','Add a link, field, picture, '
+          +'drawing or checkboxes',
           function(b){addMenu(b);},'jn-ed-add'));
         open=optsOn();
         var tg=jnBtn(bic('notes'),'This note '+(open?'◂':'▸'),open
-          ?'Put the buttons of this note away. A press here brings them back'
-          :'This note: pin it, its colour, labels, date and type, collapse '
-            +'it on the board, and its other names',
+          ?'Hide this note’s buttons'
+          :'Pin, colour, labels, date, type and more',
           function(){act('opts');},'jn-ed-opts');
         tg.setAttribute('aria-expanded',String(open));
         acts.appendChild(tg);
@@ -150816,6 +151412,7 @@
       if(o.layout!=='page') acts.appendChild(jnBtn(bic('tick'),'Close',
         'Close this note (Esc). What you wrote is kept',close,'jn-close'));
       acts.classList.toggle('is-open',open);
+      if(optsWrap()){drawActs();return;}
       var same=had?acts.querySelector('.'+had):null;
       if(same) try{same.focus({preventScroll:true});}catch(e){}
       saveSay();
@@ -150966,7 +151563,8 @@
         /* on the page now, so its width is known: a narrow note begins
            with This note's buttons put away (jnOptsOpen) */
         if(acts.querySelector('.jn-ed-opts')
-           &&optsOn()!==acts.classList.contains('is-open')) drawActs();
+           &&(optsOn()!==acts.classList.contains('is-open')||optsWrap()))
+          drawActs();
       },0);
     },id:note.id,
     /* kept on another page from here on (Keep in), still being written */
@@ -151268,8 +151866,7 @@
         jnOpen(g.page,id);
         setTimeout(function(){
           if(jnOpenNow&&jnOpenNow.ed) jnOpenNow.ed.act('field');},60);
-      },'A field on this note: words, a number, a date, a tick, a choice or '
-        +'a link to a note');
+      },'Add a field: words, number, date, tick, choice or link');
       pjtMenuRow(m,bic('checklist'),n.items?'Hide checkboxes':'Show checkboxes',
         function(){
           var c=deep(n);
@@ -151686,17 +152283,14 @@
       [['grid',bic('grid'),'Grid','The notes side by side (Ctrl+G)'],
        ['list',bic('menu'),'List','The notes one under another (Ctrl+G)'],
        /* each note a tile, its first picture its cover */
-       ['gallery',bic('image'),'Gallery','The notes as tiles: each note’s '
-         +'first picture large, or the note’s first words'],
+       ['gallery',bic('image'),'Gallery','The notes as tiles, with their first '
+         +'picture'],
        /* the notes in columns, a kanban board (59k) */
-       ['board',bic('kanban'),'Board','The notes in columns, one for each '
-         +'choice of a field (a task’s Status), colour or type: drag a note '
-         +'to another column, or Alt+Left and Alt+Right, to change the note'],
+       ['board',bic('kanban'),'Board','The notes in columns by field, colour or '
+         +'type; drag to change'],
        /* the notes on their dates, a month or a timeline (59m) */
-       ['dates',bic('calendar'),'Dates','The notes on their dates: a month, '
-         +'or a timeline from a start to an end, dragged to change the dates'],
-       ['table',bic('table'),'Table','The notes of this type as a table: the '
-         +'type’s fields as columns, sorted and filtered there']]
+       ['dates',bic('calendar'),'Dates','The notes on a month or a timeline'],
+       ['table',bic('table'),'Table','The notes of this type as a table']]
         .forEach(function(v){
           var b=jnBtn(v[1],v[2],v[3],function(){B.view(v[0]);});
           b.classList.add('fdp-viewb');b.dataset.view=v[0];seg.appendChild(b);
@@ -151711,9 +152305,8 @@
        table, which scrolls sideways in its own box. */
     var calB=onPage?document.getElementById('jn-calpop'):null,tblB=null;
     if(!calB){
-      calB=jnBtn(bic('calendar'),'Calendar ▾','The month: the days with '
-        +'their daily note and with notes due, a press on one opening its '
-        +'note',function(b){jnCalPop(B,b);},'jn-calb');
+      calB=jnBtn(bic('calendar'),'Calendar ▾','The month, with daily notes and '
+        +'notes due',function(b){jnCalPop(B,b);},'jn-calb');
       calB.setAttribute('aria-haspopup','true');
       calB.setAttribute('aria-expanded','false');
       bar.appendChild(calB);
@@ -151730,8 +152323,7 @@
       if(onPage) scheduleRibbonFit(); else barFit(true);
     };
     if(o.kind==='pane'){
-      tblB=jnBtn(bic('table'),'Table','The notes of this type as a table: the '
-        +'type’s fields as columns, sorted and filtered there',function(){
+      tblB=jnBtn(bic('table'),'Table','The notes of this type as a table',function(){
           jnPrefSet('pane-view',jnPref('pane-view','')==='table'?'':'table');
           jnBoardsDraw();},'jn-tblb');
       tblB.hidden=true;bar.appendChild(tblB);
@@ -151889,8 +152481,8 @@
          there is otherwise only a scroll bar across the row), and the place
          being looked at is kept in view. */
       var rows=$$('.jn-nav',side);
-      var more=jnBtn(bic('menu'),'All places ▾','Every place on this notes '
-        +'page: Notes, Reminders, the labels, the types, Archive and Bin',
+      var more=jnBtn(bic('menu'),'All places ▾','Notes, Reminders, labels, types, '
+        +'Archive and Bin',
         function(b){
           var m=jnMenu('jn-navmenu');
           menuHead(m,'Go to');
@@ -152431,9 +153023,8 @@
       if(B.st.view==='arch'&&ps[0]&&o.kind==='page'
          &&jnNotesOf(ps[0]).some(function(x){return x.arch&&!x.bin;})){
         var an=jnEl('div','jn-binbar');
-        an.appendChild(jnEl('span','','Archived notes are kept out of Notes, as '
-          +'they are. Unarchive, under an open note or in the bar over '
-          +'selected notes, puts a note back in Notes.'));
+        an.appendChild(jnEl('span','','Archived notes are kept out of Notes. '
+          +'Unarchive puts one back.'));
         list.appendChild(an);
       }
       if(v==='board'){
@@ -152561,31 +153152,29 @@
       var e=jnEl('div','jn-empty');
       var ic=jnEl('span','jn-empty-ic');
       var v=B.st.view;
+      /* an empty notes page shows nothing but its imports: the Take a
+         note box above it is the way in */
+      var bare=ps.length&&!searching&&v==='notes';
       ic.innerHTML=v==='bin'?bic('trash'):v==='arch'?bic('archive')
         :v==='due'?bic('clock'):v==='label'?bic('tag'):v==='days'?bic('calendar')
         :v==='tpl'?bic('template'):bic('notes');
-      e.appendChild(ic);
-      e.appendChild(jnEl('p','',!ps.length?(o.none||'No notes pages yet')
+      if(!bare) e.appendChild(ic);
+      if(!bare) e.appendChild(jnEl('p','',!ps.length?(o.none||'No notes pages yet')
         :searching?'No notes match':v==='bin'?'The bin is empty'
         :v==='arch'?'No archived notes':v==='due'?'No reminders'
         :v==='days'?'No daily notes yet. Today begins the note for today'
         :v==='type'?'No notes of this type yet'
         :v==='tpl'?'No templates yet'
         :v==='label'?'No notes with the label “'+B.st.label+'”'
-        :'The notes you take appear here'));
+        :''));
       /* (design pass 5: how to begin, where the page is empty) */
       var how=!ps.length||searching?'':v==='bin'?''
-        :v==='arch'?'Archive, on Home with notes selected or in a note’s Note '
-          +'menu, puts a note away without deleting it'
-        :v==='due'?'A note’s Date, on Home with the note open, gives it a '
-          +'reminder'
+        :v==='arch'?'Archive puts a note away without deleting it'
+        :v==='due'?'A note’s Date gives it a reminder'
         /* what a template is, where there is none */
-        :v==='tpl'?'A template is a starting point you can reuse for new '
-          +'notes. Add a starting template below, or take a note above to '
-          +'make your own'
+        :v==='tpl'?'A template is a reusable starting note'
         :v==='label'||v==='type'||v==='days'?''
-        :'Take a note above (C), or a checklist (L); a picture dropped here '
-          +'is a note too';
+        :'';
       if(how) e.appendChild(jnEl('p','jn-empty-how',how));
       /* (design pass 23: a page with no notes yet -- one just made to import
          into, whose import was cancelled, say -- has the imports on it) */
@@ -152593,8 +153182,8 @@
          &&!jnNotesOf(ps[0]).some(function(x){return !x.bin;})){
         var imp=jnEl('div','jn-empty-in');
         imp.appendChild(jnBtn(bic('download'),'Notes from Google Keep',
-          'Bring in your notes from Google Keep (its Takeout .zip, or its .json '
-          +'files)',function(){jnImportKeep();}));
+          'Import notes from a Google Keep Takeout .zip or .json '
+            +'files',function(){jnImportKeep();}));
         imp.appendChild(jnBtn(bic('download'),'Notes from text files',
           'Text and Markdown files, a note for each',function(){jnImportText();}));
         e.appendChild(imp);
@@ -153532,10 +154121,8 @@
   }
   function jnImportKeep(){
     askYes({title:'Import from Google Keep',
-      what:'Google gives you your Keep notes as a file: go to takeout.google.com, '
-        +'choose Keep only, and download the .zip Takeout makes. Choose that '
-        +'.zip here, or the .json files inside the .zip. Titles, words, checklists, '
-        +'pictures, colours, labels, and pinned and archived notes come in.',
+      what:'At takeout.google.com, choose Keep only and download the .zip. Choose '
+        +'that .zip here, or the .json files inside it.',
       ok:'Choose the files',cancel:'Cancel'},function(y){
       if(y===true) jnAskFiles('.zip,.json,image/*',function(fs){jnImport(fs);});
     });
@@ -153732,13 +154319,19 @@
        select -- Dates, a table, the graph, an empty page -- not two greyed
        buttons) */
     var nocards=!on&&!!B&&isNotesPage()&&!B.shown().length;
+    /* and Filter makes way on a page with no notes yet: four menus of
+       nothing to filter */
+    var bare=nocards&&B.st.view!=='bin'&&!jnNotesOf(pres.name).some(
+      function(n){return !n.bin;});
     /* the ribbon's Selected group: any notes selected, the bin's too */
     var selon=!on&&!!B&&isNotesPage()&&B.sel.length>0;
     if(deckEl.classList.contains('jn-oncard')!==on
        ||deckEl.classList.contains('jn-picked')!==picked
        ||deckEl.classList.contains('jn-selon')!==selon
-       ||deckEl.classList.contains('jn-nocards')!==nocards){
+       ||deckEl.classList.contains('jn-nocards')!==nocards
+       ||deckEl.classList.contains('jn-bare')!==bare){
       deckEl.classList.toggle('jn-oncard',on);
+      deckEl.classList.toggle('jn-bare',bare);
       deckEl.classList.toggle('jn-picked',picked);
       deckEl.classList.toggle('jn-selon',selon);
       deckEl.classList.toggle('jn-nocards',nocards);
@@ -153782,12 +154375,12 @@
     var ty=st.ntype&&!tv?(st.ntype==='note'?{name:'Note'}
       :jnTypeOf(pres.name,st.ntype)):null;
     set('jn-f-type',bin||tv,!!ty,ty?'Only the notes of the type '+ty.name
-      +': press to change':tv?'The notes of a single type are shown: Notes, down '
-      +'the side, shows every note':'Only the notes of a type');
+      +': press to change':tv?'Notes of one type. Notes, at the side, shows '
+        +'all':'Only the notes of a type');
     var has=jnHasKinds().filter(function(k){return k[0]===st.type;})[0];
     set('jn-f-has',bin,!!has,has?'Only the '+has[2].toLowerCase()
-      +': press to change':'Only the notes with a checklist, pictures, web '
-      +'links or a reminder, or the daily notes');
+      +': press to change':'Only notes with a checklist, pictures, links or a '
+        +'reminder');
     var col=st.color?(st.color==='none'?'No colour':jnColor(st.color)[1]):'';
     set('jn-f-col',bin,!!col,col?'Only the notes: '+col.toLowerCase()
       +': press to change':'Only the notes of a colour');
@@ -155374,8 +155967,8 @@
       top.appendChild(bar);
     }
     if(g&&!g.note.items&&me.ed&&me.ed.addAct)
-      me.ed.addAct(jnBtn(bic('expand'),'Open as page','This note on a page '
-        +'of its own, with an outline of its headings',function(){
+      me.ed.addAct(jnBtn(bic('expand'),'Open as page','Open this note on its own '
+        +'page',function(){
           jnPageOpen(page,id);},'jn-ed-pgbtn'));
     if(top.firstChild) ed.insertBefore(top,ed.firstChild);
     return me;
@@ -155831,10 +156424,10 @@
   /* More's Copy link: a link to this note, to paste where it is wanted */
   function jnLinkRows(m,g){
     pjtMenuRow(m,bic('link'),'Copy link',function(){jnCopyLink(g);},
-      'A link to this note, to paste into another note, a slide or a logbook');
+      'Copy a link to this note');
     if(!g.note.items) pjtMenuRow(m,bic('expand'),'Open as page',function(){
       jnPageOpen(g.page,g.note.id);},
-      'This note on a page of its own, with an outline of its headings');
+      'Open this note on its own page');
   }
   /* what Copy link puts on the clipboard: the link as a paragraph, which
      a slide's and a logbook's paste read as words (an anchor alone is left
@@ -156183,8 +156776,7 @@
       }
       group('in','Linked from',back.length,function(ul){
         if(!back.length) ul.appendChild(jnEl('li','jn-ref-none',
-          'No notes link to this note yet. Type [[ in another note to link to '
-          +'this note.'));
+          'No notes link here yet.'));
         back.forEach(function(b){noteRow(ul,b);});
       });
       if(ment.length) group('named','Mentioned in',ment.length,function(ul){
@@ -157023,8 +157615,7 @@
       B.gnone=jnEl('div','jn-gnone');
       B.gnone.setAttribute('role','status');
       B.gnone.appendChild(jnEl('h3','','Your notes aren’t linked yet'));
-      B.gnone.appendChild(jnEl('p','','Link one note to another to see their '
-        +'connections here. Use Link to note, or type [[ while writing.'));
+      B.gnone.appendChild(jnEl('p','','Use Link to note, or type [[, to link notes.'));
     }
     list.appendChild(B.gnone);
     list.appendChild(B.graphHold);
@@ -157567,8 +158158,7 @@
     }
     /* one short line; how to make a heading is its tooltip */
     var OL_NONE='Headings in this note appear here.',
-      OL_HOW='A heading is Heading 1, 2 or 3 from the Styles on Home, or #, '
-        +'## or ### and a space at the start of a line';
+      OL_HOW='Use Heading 1, 2 or 3, or start a line with #, ## or ###';
     function outline(){
       clearTimeout(outT);
       outT=setTimeout(function(){
@@ -158426,8 +159016,7 @@
   /* where a quick note goes, in words, for the caret's tooltip */
   function jnQuickSaid(){
     var to=jnQuickTo();
-    if(!to) return 'Where a quick note goes: a notes page, a new note or one '
-      +'already written, and how the words are added';
+    if(!to) return 'Where a quick note goes';
     var g=to.id?jnFind(to.id,to.page):null;
     return (g?'Quick note opens “'+jnName(g.note)+'” in “'
       +jnPageName(to.page)+'”, to add '+JN_QUICK_HOW.filter(function(h){
@@ -158895,8 +159484,8 @@
     function foot(){
       if(x.ro) return;
       var r=jnEl('div','jn-prop-foot');
-      r.appendChild(jnBtn(bic('plus'),'Add field','Another field on this note: '
-        +'words, a number, a date, a tick, a choice or a link to a note',
+      r.appendChild(jnBtn(bic('plus'),'Add field','Add a field: words, number, '
+        +'date, tick, choice or link',
         function(b){addField(b);},'jn-prop-new'));
       box.appendChild(r);
     }
@@ -158942,8 +159531,8 @@
       acts:function(row){
       var n=x.note();
       if(x.ro||jnTypeOf(x.page(),n.type)) return;
-      row.appendChild(jnBtn(bic('types'),'Type ▾','Make this note a person, a '
-        +'meeting, a book or another type, with its fields',
+      row.appendChild(jnBtn(bic('types'),'Type ▾','Make this note a person, '
+        +'meeting, book or other type',
         function(b){menu(b);},'jn-type-b'));
     }};
   }
@@ -159524,8 +160113,8 @@
     hd.appendChild(jnEl('span','jn-spring'));
     hd.appendChild(jnBtn(bic('tick'),'Done','Close (Esc)',shut,'jn-types-done'));
     box.appendChild(hd);
-    box.appendChild(jnEl('p','jn-sh-what','Types give notes a shared kind and '
-      +'fields: a Task has a Status and a Due date, a Meeting a Date.'));
+    box.appendChild(jnEl('p','jn-sh-what','A type gives notes shared fields: a '
+      +'Task has a Status and a Due date.'));
     var cols=jnEl('div','jn-types-cols');
     var left=jnEl('div','jn-types-list');
     var right=jnEl('div','jn-types-one');
@@ -160650,8 +161239,7 @@
     });
     rows.push({k:'v',label:'Is',value:q.v||'',
       placeholder:'Yes, No, >3, a choice, words, or this note',
-      note:'A link field: “this note” for the notes that link to the note '
-        +'the list is in',
+      note:'For a link field, “this note” means notes linking here',
       when:function(v){return !!(v.t&&v['p_'+v.t]);}});
     rows.push({k:'x',label:'Is not (every note but these)',type:'check',
       value:!!q.x,when:function(v){return !!(v.t&&v['p_'+v.t]);}});
@@ -161052,9 +161640,8 @@
         return [c.key,c.words];}).concat([['color','Colour'],['type','Type']]),
       by.key,function(v){jnPrefSet('board',v);jnBoardsDraw();}));
     var rf=jnKbRowFields(by);
-    if(rf.length) top.appendChild(jnKbSelect('jn-kb-rows','Rows','A row for '
-      +'each choice of another field, or each note a link names (a task’s '
-      +'Assignee), as swimlanes',[['','None']].concat(rf.map(function(p){
+    if(rf.length) top.appendChild(jnKbSelect('jn-kb-rows','Rows','Split the board '
+      +'into rows by another field',[['','None']].concat(rf.map(function(p){
         return [p.id,p.name];})),rp?rp.id:'',function(v){
         jnPrefSet('board-rows',v);jnBoardsDraw();}));
     if(by.type){
@@ -161067,9 +161654,8 @@
     }
     wrap.appendChild(top);
     /* what a board is, while it holds no notes */
-    if(!items.length) wrap.appendChild(jnEl('p','jn-kb-how','A board groups '
-      +'notes into columns. Drag a note from one column to another to change '
-      +'the note.'));
+    if(!items.length) wrap.appendChild(jnEl('p','jn-kb-how','Drag a note between '
+      +'columns to change it.'));
     var scroll=jnEl('div','jn-kb-scroll'),inn=jnEl('div','jn-kb-in');
     scroll.appendChild(inn);wrap.appendChild(scroll);
     /* the columns' heads, once over every row; a column's own settings */
@@ -161174,31 +161760,29 @@
     pjtMenuRow(m,bic('plus'),'New note here',function(){
       B.takeOpen('text',jnKbSeed(by,c.v));},'A new note in “'+c.words+'”');
     pjtMenuRow(m,bic('hash'),o.max?'Limit: '+o.max:'Set a limit',function(){
-      askText({title:'The limit of “'+c.words+'”',label:'How many notes the '
-        +'column should hold, as a Jira column’s limit (empty for none)',
+      askText({title:'The limit of “'+c.words+'”',label:'Most notes in the column '
+        +'(empty for none)',
         value:o.max?String(o.max):'',ok:'Set the limit'},function(t){
         if(t==null) return;
         var x=parseInt(String(t).trim(),10);
         set(c,{max:x>=1?Math.min(999,x):null});
       });
-    },'The column\u2019s head says how many notes the column holds of the limit, '
-      +'and is marked when the column holds more');
+    },'Mark the column when it holds more than this');
     if(o.max) pjtMenuRow(m,bic('exit'),'No limit',function(){set(c,{max:null});});
     pjtMenuRow(m,bic('collapse'),'Collapse the column',function(){set(c,{fold:1});},
-      'The column narrowed to its name; a press on the name expands the column');
+      'Narrow the column to its name');
     menuHead(m,'Order');
     jnKbOrders(by).forEach(function(r){
       var b=pjtMenuRow(m,'',r[1],function(){set(c,{by:r[0]||null});},
         r[0]?'The notes of “'+c.words+'” in this order; a note dropped in the '
           +'column goes to its place in this order':'The notes in the order you '
-          +'drag the notes to');
+          +'drag them to');
       if((o.by||'')===r[0]){b.classList.add('on');b.setAttribute('aria-current','true');}
     });
     menuHead(m,'');
     var old=pjtMenuRow(m,bic('clock'),'Put away notes not changed for two weeks',
-      function(){set(c,{old:o.old?null:1});},o.old?'Show every note of the column '
-        +'again':'The notes not changed for two weeks behind a line at the foot '
-        +'of the column, as a Done column keeps them');
+      function(){set(c,{old:o.old?null:1});},o.old?'Show every note of the column again'
+        :'Hide notes not changed for two weeks; a button at the foot of the column shows them');
     if(o.old){old.classList.add('on');old.setAttribute('aria-checked','true');}
     old.setAttribute('role','menuitemcheckbox');
     if(!o.old) old.setAttribute('aria-checked','false');
@@ -161505,10 +162089,9 @@
     var v=jnViewNow(B),l=jnViewsOf(page);
     var same=l.filter(function(x){return jnViewSame(x,v);})[0];
     askText({title:'Save view',label:'Call this view',
-      what:same?'The view “'+same.name+'” shows the notes like this already: '
-        +'this keeps the same view by another name':'A saved view remembers '
-        +'the layout, filters and order shown now ('+jnViewSay(v)
-        +'), by a name, down the side under Views',
+      what:same?'The view “'+same.name+'” already shows this.'
+        :'Saves the layout, filters and order shown now ('+jnViewSay(v)
+        +') under Views.',
       value:jnViewName(v,page),ok:'Save view',okIc:'bookmark'},function(t){
       var name=jnLabelOf(t||'');
       if(!name) return;
@@ -161556,10 +162139,10 @@
     if(!jnRo(page)){
       pjtMenuRow(m,bic('text'),'Rename',function(){jnViewRename(page,v.id);});
       pjtMenuRow(m,bic('reload'),'Update to what is shown',function(){
-        jnViewUpdate(B,page,v.id);},'The view keeps what the notes are shown as '
-          +'now: its view, order, columns and filters');
+        jnViewUpdate(B,page,v.id);},'Save the current layout, order and filters to '
+          +'this view');
       pjtMenuRow(m,bic('trash'),'Delete',function(){jnViewDel(page,v.id);},
-        'Delete the view. The notes stay as they are','warn');
+        'Delete the view; the notes stay','warn');
     }
     jnMenuAt(btn,m,ev);
   }
@@ -161651,9 +162234,7 @@
         }
         list.appendChild(r);
       });
-      if(!list.firstChild) list.appendChild(jnEl('p','jn-none-s','No views yet. '
-        +'Show the notes as you want to see the notes again -- a board, a '
-        +'table, a type, some filters -- and press Save what is shown'));
+      if(!list.firstChild) list.appendChild(jnEl('p','jn-none-s','No views yet.'));
     }
     var foot=jnEl('div','jn-dr-foot');
     foot.appendChild(jnEl('span','jn-spring'));
@@ -161780,8 +162361,8 @@
     var seg=jnEl('div','fdp-viewseg jn-seg jn-dt-seg');
     seg.setAttribute('role','group');seg.setAttribute('aria-label','Dates as');
     [['month',bic('calendar'),'Month','The notes on their days, a month at a time'],
-     ['timeline',bic('history'),'Timeline','A bar for each note from its start to '
-       +'its end, as a roadmap']].forEach(function(x){
+     ['timeline',bic('history'),'Timeline','Each note as a bar from start to '
+       +'end']].forEach(function(x){
       var b=jnBtn(x[1],x[2],x[3],function(){
         jnPrefSet('dates-mode',x[0]);jnBoardsDraw();},'fdp-viewb jn-dt-mode');
       b.dataset.mode=x[0];
@@ -161843,8 +162424,7 @@
     var l=jnEl('div','jn-dt-tray-l');
     none.forEach(function(x){l.appendChild(jnDtChip(B,x,true));});
     if(!none.length) l.appendChild(jnEl('p','jn-none-s',src.ro?'':'Every note '
-      +'shown has a date. Drag a note to Without a date to take the note’s '
-      +'date off'));
+      +'shown has a date.'));
     t.appendChild(l);
     wrap.appendChild(t);
   }
@@ -164034,14 +164614,8 @@
       +(names.length?'<ol class="jv-slides">'+names.map(function(t,i){
           return '<li>'+(t?esc(t):'<i>slide '+(i+1)+'</i>')+'</li>';
         }).join('')+'</ol>':'')
-      +'<p class="jv-small">This file <i>is</i> the presentation, and '
-      +'Junoview reads it back from here: press <b>Open in Junoview</b>, '
-      +'use <code>Open&hellip;</code> inside Junoview, or drop the file '
-      +'onto a Junoview window'
-      +(APP.mode==='app'?' &mdash; the Junoview app on this computer '
-        +'included, once it is running':'')
-      +'. Kept next to its notebook, <code>junoview notebook.ipynb</code> '
-      +'loads it too.</p>'
+      +'<p class="jv-small">This file <i>is</i> the presentation. Press '
+      +'<b>Open in Junoview</b>, or drop the file onto a Junoview window.</p>'
       +'</main><script type="application/json" id="junoview-open">'+cfg
       +'</'+'script>'+deckBlock(json)
       +(js?'<script>'+js+'</'+'script>':'')
@@ -164249,8 +164823,7 @@
         var sn=binderShort(bn,{deck:pres.name,own:1});
         var saw='Save \u201c'+sn+'\u201d outside the project\u2026';
         if(sa.textContent!==saw) sa.textContent=saw;
-        sa.title='A copy of \u201c'+sn+'\u201d as a file of its own, '
-          +'saved where you choose. The project keeps its copy';
+        sa.title='Save a separate copy of “'+sn+'”';
       }
     }
     b.classList.toggle('tg-file',saveTarget==='file');
@@ -164269,11 +164842,9 @@
       here.hidden=bn?!canPickDir:!canPickFile;
       var hw=bn&&!folderDiskName(bn)?'Choose':'Change';
       if(here.textContent!==hw) here.textContent=hw;
-      here.title=bn?'Choose the folder on this computer the project saves '
-        +'into, a file for each file in it'
+      here.title=bn?'Choose the folder the project saves into'
         :'Choose the file this '+(kindWord(presKind(pres))||'presentation')
-          +' saves to. The default folder '
-          +'stays as it is';
+          +' saves to';
     }
     /* the default folder is where NEW presentations outside a project
        go: in a project it is not this save's, and is not shown */
@@ -164301,8 +164872,7 @@
           +' — Junoview remembers it between visits'
         :saveTarget==='project'
           ?'Saving writes junoview_project.json next to your notebooks'
-          :'Kept in this browser. Save \u25be \u203a Choose a default '
-            +'folder keeps it as a file on your computer');
+          :'Kept in this browser. Save ▾ › Choose a default folder saves it as a file');
   }
   /* ---- Where it is, as a path where one can be given ----
      A web page is never told a file's folder. It can only tell where a
@@ -164328,12 +164898,10 @@
     if(bn){
       var disk=folderDiskName(bn);
       if(!disk) return {where:'This browser only',open:false,
-        tip:'The project is kept in this browser. Choose saves it to a '
-          +'folder on this computer'};
+        tip:'Kept in this browser. Choose saves it to a folder'};
       var r=svRel('b:'+bn,folderDirOf(bn));
       return {where:r?svPath(r):disk,open:true,
-        tip:'The project\u2019s folder on this computer: a file in it for '
-          +'each file in the project'};
+        tip:'The project’s folder on this computer'};
     }
     if(saveTarget==='project') return {where:'The project file, '
       +'junoview_project.json',open:false,
@@ -164342,9 +164910,8 @@
       if(fileHandle){
         var rf=svRel(fileHandle,fileHandle);
         return {where:rf?svPath(rf):fileName,open:true,
-          tip:rf?'In your default folder':'The file '+fileName+'. The '
-            +'browser does not say which folder it is in: Open location '
-            +'shows it'};
+          tip:rf?'In your default folder':'The file '+fileName+'. Open location '
+            +'shows its folder'};
       }
       /* Named explicitly, never by deckFileName()'s own read of pres: the
          menu is drawn at boot before any deck is open, and a throw here
@@ -164356,10 +164923,8 @@
         tip:'Save asks where'};
     }
     return {where:'This browser only',open:false,
-      tip:canPickDir?'Kept in this browser. Change, or a default folder, '
-        +'keeps it as a file on your computer'
-        :'Kept in this browser. File \u203a Download a copy keeps a copy '
-          +'as a file'};
+      tip:canPickDir?'Kept in this browser. Change saves it as a file'
+        :'Kept in this browser. File › Download a copy saves a file'};
   }
   /* the computer's own file window, opened where it is kept; a file
      picked there opens, as File \u203a Open does */
@@ -164494,8 +165059,7 @@
      though still the right one for someone who just wants to start. */
   function saveWhereOpts(){
     var l=[];
-    if(APP.mode==='app') l.push(['project','Beside the notebooks',
-      'Next to the notebook']);
+    if(APP.mode==='app') l.push(['project','Beside the notebooks','']);
     if(canPickDir) l.push(['folder','A folder on this computer',
       'No size limit']);
     l.push(['browser','This browser, for now',
@@ -164516,12 +165080,11 @@
   function saveWhereHelp(){
     return (APP.mode==='app'?'Beside the notebooks: saved next to the '
       +'notebook it came from.\n\n':'')
-      +(canPickDir?'A folder on this computer: pick it once and every new '
-        +'presentation saves there too, with no size limit.\n\n':'')
-      +'This browser: nothing is written to a file. Clearing the '
-      +'browser\u2019s site data loses the deck, and a deck with many '
-      +'figures can fill the space a browser allows.\n\nChange it any '
-      +'time with \u25be beside Save.';
+      +(canPickDir?'A folder on this computer: new presentations save there too, '
+        +'with no '
+        +'size limit.\n\n':'')
+      +'This browser: no file. Clearing the browser’s site data loses the '
+      +'deck, and space is limited.\n\nChange it with ▾ beside Save.';
   }
   var AUTOKEY='semopts:'+SCOPE+':autosave';
   /* How often to autosave, not just whether. It is a countdown that can be
@@ -164728,9 +165291,8 @@
       qa.setAttribute('aria-pressed',on?'true':'false');
       qa.title=on
         ?('Saving to '+whereSaved()+' '+autoSaysLong()
-          +' while you work. Click to change how often, or turn it off.')
-        :'Autosave is off — your work is only written when you press '
-          +'Save. Click to choose how often it should save itself.';
+          +'. Click to change.')
+        :'Autosave is off. Click to turn it on.';
       renderAutoTick();
       /* the label just changed width — re-judge the thin bar */
       requestAnimationFrame(fitQat);
@@ -164873,13 +165435,12 @@
               :'a moment')
           :' — autosave is OFF, only this button saves'));
     } else {
-      saveBtn.setAttribute('data-tip','Kept in this browser '
-        +'automatically as you edit — Save confirms it. The \u25be beside '
-        +'Save keeps it as a file on your computer instead'
+      saveBtn.setAttribute('data-tip','Kept in this browser as you edit. ▾ saves '
+        +'it as a file instead'
         /* the browser was asked to keep it (keepStorage) and refused */
-        +(storeKept===false?'. This browser has not agreed to keep it: '
-          +'it may clear it when space runs short, or after a week '
-          +'unvisited in Safari':''));
+        +(storeKept===false?'. This browser has not agreed to keep it, and may '
+          +'clear it when '
+          +'space runs short':''));
     }
     saveBtn.removeAttribute('title');
   }
@@ -165597,21 +166158,17 @@
           why:'This '+kw+' is kept in '+h.kept
             +(h.proj?', in the project “'+h.proj+'”':'')
             +(saveTarget==='project'&&!h.proj
-              ?'. Save writes the project file, which is not measured '
-                +'here and is not written by the settings below.'
-              :'. Save does not write a file of this '+kw+'.')
-            +' The figures are of the file that File › Download a '
-            +'copy writes.'},
+              ?'. Save writes the project file, not measured here.'
+              :'. Save writes no file of this '+kw+'.')
+            +' The figures are for File › Download a copy.'},
       {figs:[
         ['fsz-whole','The whole file','','whole'],
         ['fsz-pics','Pictures, video and sound',
           'On the slides and inside kept notebook figures','pics'],
         ['fsz-vers','Versions kept in the file',
-          'The earlier versions History can go back to, and the pictures '
-          +'only those versions use','vers'],
+          'Earlier versions for History, and their pictures','vers'],
         ['fsz-rest','Everything else',
-          'The words, the layout and the page that opens the file in '
-          +'Junoview','rest']]},
+          'The words, the layout and the opening page','rest']]},
       {say:'fsz-saves',text:function(m){
         if(m.once) return m.saves
           ?'Each picture is written once. That makes this file '
@@ -165619,16 +166176,11 @@
             +(m.shared?': '+m.shared+(m.shared===1?' picture is'
               :' pictures are')+' used more than once, on the slides or '
               +'in the versions.':'.')
-          :'Each picture is written once. No picture in this file is '
-            +'used more than once, so writing each picture once does not '
-            +'make this file smaller yet.';
+          :'Each picture is written once. No picture is used twice yet.';
         return m.saves
-          ?'Each picture is written again for every slide that uses the '
-            +'picture, and once more for the versions. Writing each '
-            +'picture once would make this file '+partFmtBytes(m.saves)
-            +' smaller.'
-          :'No picture in this file is used more than once: writing each '
-            +'picture once would not make this file smaller.';
+          ?'Each picture is written for every use. Writing each once would save '
+            +partFmtBytes(m.saves)+'.'
+          :'No picture in this file is used twice.';
       }},
       /* In a project a save writes the file on screen, and each other file
          only when it has changed. Once a setting has changed, the whole
@@ -165640,15 +166192,10 @@
           +(!h.file?''
             :!h.proj?' The next save writes '+h.file
               +' with these settings.'
-            :folderFormDue(h.proj)?' A setting has changed since the '
-              +'folder of the project “'+h.proj+'” was last written: the '
-              +'next save of the project writes every file in the folder '
-              +'again, with these settings.'
-            :' Each file in the folder of the project “'+h.proj
-              +'” is written with these settings when that file is '
-              +'saved. After a change to any of these settings, the next '
-              +'save of the project writes every file in the folder '
-              +'again.')},
+            :folderFormDue(h.proj)?' A setting has changed: the next save rewrites '
+              +'every file in “'
+              +h.proj+'”.'
+            :' Each file in “'+h.proj+'” uses these settings when saved.')},
       {check:'fsz-once',label:'Write each picture once',get:fszOnce,
         set:function(on){fszKeep('once',on);},
         why:function(){
@@ -165668,8 +166215,7 @@
       /* what a file carries of the versions, one of three, each with what
          the choice makes this file weigh now */
       {radio:'fsz-hist',legend:'The versions a file carries',
-        why:'History in this browser keeps every version with every '
-          +'picture, whichever of the three is chosen.',
+        why:'History in this browser keeps every version either way.',
         get:fszHist,set:function(v){fszKeep('hist',v);},
         /* "every picture" writes pictures that are read from this
            browser's store first */
@@ -165677,27 +166223,20 @@
         options:[
           {v:'all',label:'Every version, with every picture',
             why:function(m){
-              return 'A picture deleted from the presentation, or '
-                +'replaced, stays in the file for as long as a version '
+              return 'A deleted or replaced picture stays in the file while a version '
                 +'shows the picture.'+fszHistSays(m,'all');}},
           {v:'lean',label:'Every version, without the pictures that are '
             +'no longer in the presentation',
             why:function(m){
-              return 'Where a version shows a picture that is no longer '
-                +'in the presentation, the file holds a small placeholder '
-                +'picture. The place, size, crop and words of each '
-                +'box are kept.'+fszHistSays(m,'lean');}},
+              return 'Old versions show a small placeholder for deleted '
+                +'pictures.'+fszHistSays(m,'lean');}},
           {v:'none',label:'No versions',
             why:function(m){
-              return 'The file holds the presentation as the presentation '
-                +'is now. Opened in another browser, History starts '
+              return 'Opened in another browser, History starts '
                 +'empty.'+fszHistSays(m,'none');}}]},
       {head:'Versions kept in this browser',
-        why:'Each picture is kept once for all the versions of a '
-          +'presentation. The sizes below are counted from what is '
-          +'stored: the text of each version, and each picture once. '
-          +'The browser’s own figure for this site can stay higher '
-          +'for a while after versions are deleted.'},
+        why:'Each picture is kept once for all versions. The browser’s own '
+          +'figure can stay higher for a while after deleting.'},
       {kept:'fsz-kept'},
       /* a picture pasted or dropped in a project is filed in the project
          (57w projPasteTakes) */
@@ -165716,21 +166255,14 @@
         +'in the project’s folder',get:fszProjOnce,
         set:function(on){fszKeep('projonce',on);},
         why:function(){
-          return 'A presentation’s file in a project’s folder names each '
-            +'picture of the project instead of holding the picture again: '
-            +'the picture is kept once, as the project’s own file. Opened '
-            +'alone, such a file shows where each picture is kept. Off, '
-            +'each file holds every picture. A copy saved elsewhere and a '
-            +'download always hold every picture.';}},
+          return 'Each file points to the project’s picture files instead of holding '
+            +'copies. Off, each file holds every picture. Downloads always do.';}},
       /* Make pictures smaller, and the switch for new pictures */
       {head:'Making pictures smaller',
-        why:'Each picture is changed only where the result is smaller, and '
-          +'the picture’s original stays in this browser for exports and '
-          +'for Undo.'},
+        why:'A picture changes only if smaller; the original stays for exports '
+          +'and Undo.'},
       {button:'fsz-small',icon:'image',label:'Make pictures smaller',
-        why:'Delete the cropped-away parts, fit each picture’s resolution '
-          +'to the size shown, store the pictures as WebP: the saving is '
-          +'worked out and asked first.',
+        why:'Drop cropped parts, fit resolution and store as WebP. Asks first.',
         run:function(){fszClose();picSmallAsk('deck');}},
       {check:'fsz-smallnew',label:'Make each new picture smaller as the '
         +'picture is added',get:fszSmallNew,
@@ -165767,26 +166299,21 @@
       +(c.all.n?vers(c.all.n)+' of '+decks(c.all.decks)+', '
         +fszFmt(c.all.bytes):'no version is kept in this browser yet'),
       c.all.n,c.all.bytes]);
-    if(c.old.n) out.push(['fsz-kept-old','Still kept the way an older '
-      +'Junoview kept versions, each version a whole copy with every '
-      +'picture: '+vers(c.old.n)+' of '+decks(c.old.decks)+', at least '
-      +fszFmt(c.old.chars)+'. Junoview moves these versions over one at '
-      +'a time while this page is open and nobody is working, and checks '
-      +'each moved version against the older copy before the older copy '
-      +'is deleted.',c.old.n,c.old.chars]);
+    if(c.old.n) out.push(['fsz-kept-old','Kept the older, larger way: '
+      +''+vers(c.old.n)+' of '
+      +decks(c.old.decks)+', at least '+fszFmt(c.old.chars)
+      +'. Junoview moves these versions over while the page is '
+        +'idle.',c.old.n,c.old.chars]);
     return out;
   }
   /* what the move is doing, or why it stopped */
   function fszMoveSays(c){
-    if(vsMove.err==='full') return 'The browser refused to store more: '
-      +'the storage this browser gives this site is full. Nothing was '
-      +'deleted, and the versions that were not moved are still kept the '
-      +'older way.';
+    if(vsMove.err==='full') return 'This browser’s storage is full. Nothing was '
+      +'deleted.';
     if(vsMove.manual) return 'Moving the older versions: '+vsMove.moved
       +' moved'+(c&&c.old.n?', '+c.old.n+' to go.':'.');
-    if(vsMove.err==='failed') return 'One presentation’s older versions '
-      +'could not be moved and are still kept the older way. Nothing was '
-      +'deleted.';
+    if(vsMove.err==='failed') return 'Some older versions could not be moved. '
+      +'Nothing was deleted.';
     return '';
   }
   function fszKeptEl(){
@@ -165814,8 +166341,7 @@
           vsMoveStop();b.disabled=true;});
       } else {
         b.innerHTML=bic('versions')+' Move the older versions now';
-        b.title='Moves every version an older Junoview kept in this '
-          +'browser into the smaller form now, one version at a time';
+        b.title='Move the older versions to the smaller form now';
         b.addEventListener('click',function(){
           vsMoveNow().then(fszKeptSoon,fszKeptSoon);
           fszKeptSoon();
@@ -165841,8 +166367,7 @@
       gb.appendChild(document.createTextNode(gone.length===1
         ?'Delete the set-aside presentation'
         :'Delete the set-aside presentations'));
-      gb.title='Deletes what this browser keeps of the presentations a '
-        +'project set aside -- asked first, with their names';
+      gb.title='Delete the presentations a project set aside. Asks first';
       gb.addEventListener('click',function(){fszGoneDelete(gone,tot);});
       box.appendChild(gb);
     }
@@ -165902,13 +166427,9 @@
     var one=list.length===1;
     askYes({title:'Delete '+list.length+' set-aside presentation'
       +(one?'':'s')+'?',
-      what:'A project set '+(one?'this presentation':'these presentations')
-        +' aside when the project’s own files took '+(one?'the':'their')
-        +' place, and no list shows '+(one?'the presentation':
-        'the presentations')+': '+names+'. The text and every version this '
-        +'browser keeps of '+(one?'the presentation':'each')+' are deleted, '
-        +'about '+fszFmt(tot)+'. The project’s own files, and every file on '
-        +'disk, are left as they are. This cannot be undone.',
+      what:names+', set aside by a project, '+(one?'is':'are')+' deleted from '
+        +'this browser with '+(one?'its':'their')+' versions, about '
+        +fszFmt(tot)+'. Files on disk stay. This cannot be undone.',
       ok:one?'Delete the presentation':'Delete the presentations',
       cancel:one?'Keep the presentation':'Keep the presentations',
       danger:true},function(y){
@@ -166900,9 +167421,8 @@
           when:function(v){
             var L=v.lec&&lecById(v.lec);return !!L&&lecWiped(L)>0;}}]:[])
         /* only when something on the slides is built by clicks */
-        .concat(clicks?[{k:'steps',label:'A page for each click: a slide '
-          +'with builds prints once before its first click and once after '
-          +'each',type:'check',value:lastSteps,
+        .concat(clicks?[{k:'steps',label:'A page for each click of the '
+          +'animations',type:'check',value:lastSteps,
           when:function(v){return !v.lec;}}]:[])
         .concat(pdfCommentCount()?[{k:'cm',
         label:'With the comments ('+pdfCommentCount()+'), after the slides',
@@ -167258,9 +167778,7 @@
         +'3.8q3 4.2 0 8.4" fill="none" stroke="currentColor" '
         +'stroke-width="1.4" stroke-linecap="round"></path></svg>'
         +' Play with narration';
-      nb.title='Let the presentation give itself: each slide speaks, '
-        +'clicks and moves on as it was recorded. Your own key or click '
-        +'takes a slide back';
+      nb.title='Play the recorded narration and clicks. A key or click takes over';
       d.body.appendChild(nb);
       var place=function(){nb.style.right=(16+btn.offsetWidth+10)+'px';};
       place();W.addEventListener('load',place);
@@ -168968,11 +169486,9 @@
     /* an HTML box goes as a picture of it; these are the ones it could
        not be, reported for what they are instead */
     if(note.htmlSrc) lost.push(note.htmlSrc+' HTML box'
-      +(note.htmlSrc===1?'':'es')+' (as HTML source in a text box: no '
-      +'picture could be made of the HTML)');
+      +(note.htmlSrc===1?'':'es')+' (as HTML source in a text box)');
     if(note.htmlJs) lost.push(note.htmlJs+' HTML box'
-      +(note.htmlJs===1?'':'es')+' with scripts (a picture of the HTML '
-      +'without what the scripts draw)');
+      +(note.htmlJs===1?'':'es')+' with scripts (without what the scripts draw)');
     if(note.maths) lost.push(note.maths+' equation'
       +(note.maths===1?'':'s')+' (as plain text)');
     if(note.tex) lost.push(pptxTexNote(note.tex));
@@ -169108,17 +169624,15 @@
   }
   function pptxProtectedHelp(){
     askTell({title:'Why PowerPoint opens it in Protected View',
-      what:'Windows marks every file a web browser downloads as coming '
-        +'from the internet, and PowerPoint opens those read-only until '
-        +'you press Enable Editing. Nothing is wrong with the file.\n\n'
-        +'To stop it for good, either:\n'
+      what:'Windows marks downloads as from the internet, so PowerPoint opens '
+        +'them read-only until you press Enable Editing. The file is '
+        +'fine.\n\nTo stop it, either:\n'
         +'\u2022 in PowerPoint, File \u203a Options \u203a Trust Center '
         +'\u203a Trust Center Settings\u2026 \u203a Trusted Locations '
         +'\u203a Add new location\u2026, and add your Downloads folder; or\n'
         +'\u2022 right-click the file \u203a Properties \u203a tick '
         +'Unblock \u203a OK (that file only).',
-      note:'The Junoview app on your computer writes the .pptx itself, '
-        +'so its files open ready to edit.'});
+      note:'Files saved by the Junoview app open ready to edit.'});
   }
   function pptxDeliver(blob,fname,msg){
     if(APP.mode==='app'&&APP.api){
@@ -169485,8 +169999,7 @@
     m.appendChild(rec);
     renderSwRecents(m);
     var tr=document.createElement('span');tr.className='sw-tokrow';
-    bgLab(tr,'Deck colours','The deck\u2019s own colours (Design \u2192 '
-      +'Deck colours). A page given one of these follows it.');
+    bgLab(tr,'Deck colours','The deck’s own colours (Design → Deck colours)');
     var t=tokens(),seen={};
     Object.keys(t.c).forEach(function(k){
       var ck=String(t.c[k]).toLowerCase();
@@ -169497,8 +170010,7 @@
     });
     m.appendChild(tr);
     if(withPages){
-      bgLab(m,'Page colours','Grounds picked for a page: darks with a little '
-        +'colour in them, and off-whites');
+      bgLab(m,'Page colours','Tinted darks and off-whites');
       PAGE_BGS.forEach(function(q){
         var b=bgSw(m,q[0],q[1],'bg-pg'+(q[2]?' is-light':''));
         b.setAttribute('aria-pressed',String(cur0===q[0]));
@@ -169809,9 +170321,7 @@
       if(clash&&!sameDeck((pres&&pres.name===nm)?pres:clash,np))
         return new Promise(function(res){
           askYes({title:'\u201c'+nm+'\u201d is already here',
-            what:'Replace the copy in this browser with the file\u2019s '
-              +'version, or keep both \u2014 the file\u2019s copy then '
-              +'opens under a new name.',
+            what:'Replace the copy in this browser, or keep both under new names.',
             ok:'Replace it',cancel:'Keep both',danger:true},function(y){
             res(importDeckText(txt,false,y===true?'replace':'keep'));});
         });
@@ -169909,8 +170419,7 @@
     if(!imported){
       if(!silent)
         toast(dropped
-          ?'There was no room to store them \u2014 free some space '
-            +'by deleting a draft you no longer need'
+          ?'No room to store them. Delete a draft you no longer need'
           :'No presentations found in that file');
       return 0;
     }
@@ -170036,8 +170545,7 @@
     var k=one.slides.length;
     askYes({title:'Open \u201c'+String(one.name||'presentation')+'\u201d?',
       what:'From '+(file||'a saved presentation file')+', '+k+' slide'
-        +(k===1?'':'s')+'. Opened by that file\u2019s Open in Junoview '
-        +'button \u2014 if you did not just press it, choose Cancel.',
+        +(k===1?'':'s')+'. If you did not just press Open in Junoview, choose Cancel.',
       ok:'Open it',cancel:'Cancel'},function(y){
       if(y!==true){reply('declined');return;}
       Promise.resolve(importDeckTextAsk(d.text)).then(function(got){
@@ -170084,8 +170592,8 @@
       toast('Opened \u2014 the first Save asks where',12000);
     } else {
       setTarget('browser');
-      toast('Opened from '+file+' \u2014 kept in this browser. Use '
-        +'File \u203a Download a copy to write it back out.',10000);
+      toast('Opened from '+file+', kept in this browser. File › Download a copy '
+        +'saves it.',10000);
     }
   }
   /* ---- Opening a .junoview file ----
@@ -170251,8 +170759,7 @@
           if(y!==true) return;
           snapRead(sp).then(function(then){
             if(!then||!Array.isArray(then.slides)){
-              toast('That save is no longer in this browser’s '
-                +'history — History has the versions it still has');
+              toast('That save is gone. History has the versions still kept');
               return;
             }
             histRestoreDeck(then,sp);
@@ -170264,9 +170771,9 @@
     }
     if(!savedByName(nm)){
       askYes({title:'Discard “'+nm+'”?',
-        what:'It has no saved copy to go back to, so discarding its '
-          +'changes deletes it from this browser.',
-        ok:'Delete it',cancel:'Keep it',danger:true},function(y){
+        what:'It has no saved copy to go back to, so discarding deletes it '
+          +'from this browser.',
+        ok:'Discard',cancel:'Keep editing',danger:true},function(y){
         if(y===true) discardNow(nm);});
       return;
     }
@@ -170475,8 +170982,7 @@
      them: the new name would hold no copy at all. */
   function renameNeedsCopies(){
     if(embEnsure()) return false;
-    toast('Not renamed — the saved figures have not loaded yet. Try '
-      +'again in a moment.',7000);
+    toast('Not renamed: figures are still loading. Try again in a moment.',7000);
     return true;
   }
   function renamePresentation(nm){
@@ -170504,8 +171010,7 @@
        dropped once the new one holds the deck. Dropping it on faith would
        leave a deck too big for localStorage nowhere but in memory. */
     if(!draftSet(nm,JSON.stringify(moved),true)){
-      toast('Could not rename — this browser could not keep the moved '
-        +'draft. Your presentation is still called “'+old+'”.',9000);
+      toast('Could not rename. It is still called “'+old+'”.',9000);
       if(kept) delete pres.ownName;
       return false;
     }
@@ -170562,8 +171067,7 @@
       try{moved=JSON.parse(raw);}catch(e){moved=null;}
       if(moved){partOwnKeep(moved);moved.name=nm;raw=JSON.stringify(moved);}
       if(!draftSet(nm,raw,true)){
-        toast('Could not rename \u2014 this browser could not keep the moved '
-          +'draft. It is still called \u201c'+old+'\u201d.',9000);
+        toast('Could not rename. It is still called “'+old+'”.',9000);
         return false;
       }
       draftDel(old);
@@ -170721,7 +171225,7 @@
       what:isF?'The files the folder links to are not touched. This '
         +'cannot be undone.':'This cannot be undone.',
       ok:isF?'Delete the folder':'Delete presentation',
-      cancel:isF?'Keep the folder':'Keep it',danger:true},function(y){
+      cancel:isF?'Keep the folder':'Keep presentation',danger:true},function(y){
       if(y===true) go();});
   }
 
@@ -170849,7 +171353,7 @@
              back to plain text is a match across paragraphs. */
           textPages(a).forEach(function(_,n){
             out.push({si:si,idx:i,
-              label:itemLabel(s,i)+(n?', page '+(n+1):''),
+              label:itemLabel(s,i)+(n?', page '+(n+1):''),box:true,
               get:function(){return textPage(a,n).t;},
               held:linked?function(){return true;}:null,
               rep:function(st,ln,v){paraReplaceRange(a,n,st,ln,v);}});
@@ -170870,7 +171374,7 @@
       catch(e){rxBad=rxOn();return null;}
     }
     function scan(){
-      hits=[];
+      hits=[];paintHit(null);
       var re=rx();
       if(re) fields().forEach(function(f){
         var txt=f.get(),m;re.lastIndex=0;
@@ -170930,7 +171434,27 @@
       if(cur!==h.f.si){cur=h.f.si;refresh();}
       var l=stage.querySelector('.annot-layer');
       if(l) selectAnnot(l,h.f.idx);
+      paintHit(h);
       render();
+    }
+    /* The words found are lit where they stand in the box, as a
+       logbook's are selected. A highlight, not a selection: the keys stay
+       in Find for the next Enter. The box's words are its paragraphs with
+       no line break between them, and what is lit is checked against what
+       was found, so a page of the box that is not the one drawn lights
+       nothing. */
+    function paintHit(h){
+      if(!window.CSS||!CSS.highlights||typeof window.Highlight!=='function')
+        return;
+      CSS.highlights.delete('jv-find');
+      if(!h||!h.f.box) return;
+      var l=stage.querySelector('.annot-layer');
+      var tx=l&&l.querySelector('.an-item[data-idx="'+h.f.idx+'"] .an-tx');
+      if(!tx) return;
+      var t=h.f.get(),s0=h.start-t.slice(0,h.start).split('\n').length+1;
+      var r=runRange(tx,{s:s0,e:s0+h.len});
+      if(r&&r.toString()===t.substr(h.start,h.len))
+        CSS.highlights.set('jv-find',new window.Highlight(r));
     }
     function step(d){
       if(!hits.length) return;
@@ -170955,8 +171479,7 @@
     function replaceOne(){
       var h=hits[at]||hits[0]; if(!h) return;
       if(h.f.held&&h.f.held(h.start)){
-        toast('These are a linked note’s words: edit the note, or unlink it, '
-          +'to change them here',6000);
+        toast('These words come from a linked note. Edit or unlink the note',6000);
         return;
       }
       putRun(h.f,h.start,h.len,repOf(h.f.get().substr(h.start,h.len)));
@@ -171050,9 +171573,7 @@
       if(!ref){
         var p0=document.createElement('div');
         p0.className='ff-none';
-        p0.textContent='Select an object on the page first \u2014 this '
-          +'half describes what to find BY EXAMPLE, the same way '
-          +'"select everything like this" does.';
+        p0.textContent='Select an object first to find others like it.';
         fmtPanel.appendChild(p0);
         return;
       }
@@ -171237,7 +171758,7 @@
     }
     function close(){
       if(typeof overlayHide==='function') overlayHide(pop);
-      pop.hidden=true;at=-1;}
+      pop.hidden=true;at=-1;paintHit(null);}
     [qi,ri].forEach(function(el){
       el.addEventListener('keydown',function(e){
         e.stopPropagation();
@@ -171279,6 +171800,7 @@
        does not go through close(). */
     if(window.MutationObserver) new MutationObserver(function(){
       if(!pop.hidden) return;
+      paintHit(null);
       var back=findLb;findLb=null;
       var sb=document.activeElement;
       if(sb&&sb.id==='rbn-search-in'&&typeof cmdClose==='function') cmdClose();
@@ -171309,21 +171831,15 @@
      way to a notebook, and the title says so. Never greyed, which was a
      button that did nothing. */
   var NB_DOORS=[
-    ['#et-cell','Draw a frame, then pick a figure from a notebook to '
-      +'fill it \u2014 or a picture from this computer, the clipboard, '
-      +'or a path'],
-    ['#fp-add-cells','Pick figures from your notebook \u2014 click as '
-      +'many as you want, in order'],
-    ['#fmt-figures','Pick figures from a notebook \u2014 click as many '
-      +'as you want, in order \u2014 and each becomes a page of this '
-      +'book']];
+    ['#et-cell','Draw a frame, then fill it with a notebook figure or a picture'],
+    ['#fp-add-cells','Pick figures from your notebook, in order'],
+    ['#fmt-figures','Pick figures from a notebook; each becomes a page']];
   function nbOpenNow(){return !!(APP.order&&APP.order.length);}
   function nbDoorsSync(){
     var open=nbOpenNow();
     NB_DOORS.forEach(function(d){
       var b=$(d[0]); if(!b) return;
-      b.title=open?d[1]:('No notebook is open: a press opens one, and this '
-        +'then places its figures, tables and notes');
+      b.title=open?d[1]:('No notebook is open. Press to open one');
     });
   }
   function nbDoorsBoot(){
@@ -172066,7 +172582,7 @@
   function spNote(n){
     var t=[];
     if(n.web) t.push(n.web+' live web page'+(n.web===1?'':'s')
-      +' drawn as the address: Object \u203a Web page keeps a picture of a page');
+      +' drawn as the address');
     if(n.frame) t.push(n.frame+' embedded page'+(n.frame===1?'':'s')
       +' left blank');
     if(n.img) t.push(n.img+' picture'+(n.img===1?'':'s')
@@ -172135,8 +172651,7 @@
     if(!spStart()) return null;
     var cb=navigator.clipboard;
     if(!cb||!cb.write||typeof ClipboardItem==='undefined'){
-      toast('This browser cannot put a picture on the clipboard. Save the '
-        +'picture as a file instead',7000);
+      toast('This browser cannot copy pictures. Save it as a file instead',7000);
       return null;
     }
     o=o||spCfg();
@@ -176157,8 +176672,7 @@
       return {doc:doc,close:shut};
     },function(e){
       shut();
-      throw gave?{say:'This PDF has a password, and its pages cannot be read '
-        +'without the password.'}:e;
+      throw gave?{say:'This PDF has a password, so it cannot be read.'}:e;
     });
   }
   /* ---- what is drawn, written down ---- */
@@ -176835,9 +177349,8 @@
         if(pdfNow!==s) return null;
         return pdfOpen(L,new Uint8Array(buf),pdfAsk);
       },function(){
-        throw {say:'pdf.js, which reads PDFs, could not be loaded. The library '
-          +'comes from the internet the first time a PDF is opened. Try again '
-          +'with a connection.'};
+        throw {say:'The PDF reader could not load. The first PDF needs an internet '
+          +'connection.'};
       });
     }).then(function(got){
       if(!got) return false;
@@ -177362,8 +177875,7 @@
     nm.addEventListener('click',function(){
       askText({title:'Your name on comments',label:'Name',value:cmtOwnName(),
         placeholder:'Alex',ok:'Use it',
-        note:'Kept in this browser. In live share, the name you gave it is '
-          +'used.'},function(v){
+        note:'Kept in this browser and used in live share.'},function(v){
         if(v==null) return;
         v=String(v).trim().slice(0,60);
         if(v) lsSet(CMT_NAME_KEY,v); else lsSet(CMT_NAME_KEY,'');
@@ -177587,8 +178099,7 @@
     menuHead(m,'review');
     row('New comment','Ctrl+Alt+M',function(){cmtNew(at);},
       'A note on this '+(selIdxs().length?'object':'spot')
-      +' for you or a reader -- never shown in the talk, a print or an '
-      +'export','comment');
+      +', never shown, printed or exported','comment');
   }
   function commentsBoot(){
     var b=$('#comments-btn'),p=$('#compane');
@@ -177942,8 +178453,7 @@
     while(presentationByName(nm)){n++;nm='collection '+n;}
     /* what a collection is, behind the title's "?" */
     askText({title:'New collection',label:'Call this collection',
-      help:'A collection keeps cells from any of your notebooks in one '
-        +'view, in your order, with notes of your own beside them.',
+      help:'A collection gathers cells from your notebooks, with notes of your own.',
       value:nm,ok:'Create'},function(v){
       v=String(v==null?'':v).trim();
       if(!v) return;
@@ -178305,8 +178815,8 @@
     var b=cloneBody(it.ref);
     if(!b){
       b=document.createElement('div');b.className='cardbody col-missing';
-      b.textContent='Open '+(it.src||'its notebook')+' and press Update '
-        +'from notebooks — there is no copy of this cell here yet.';
+      b.textContent='Open '+(it.src||'its notebook')+', then press Update from '
+        +'notebooks.';
     }
     c.appendChild(b);
     if(it.cap){
@@ -178493,8 +179003,7 @@
   function colAttachCode(model,it){
     var card=cardEl(it.ref);
     if(!card){
-      colToast('Open '+(it.src||'its notebook')+' to find the code that '
-        +'makes this — Plot trace reads it from the notebook');
+      colToast('Open '+(it.src||'its notebook')+' to see the code behind this');
       return;
     }
     var stem=(resolveRef(it.ref)||{}).nb||it.src;
@@ -178796,10 +179305,7 @@
     if(!items.length){
       var empty=document.createElement('div');empty.className='col-empty';
       empty.innerHTML='<b>Nothing collected yet.</b> Press <b>'
-        +bic('collect')+' Collect</b> on any cell in a notebook, or '
-        +'<b>Collect showing</b> on the Filters tab to keep everything '
-        +'the filters leave on screen. <b>Add a note</b> above writes one '
-        +'of your own.';
+        +bic('collect')+' Collect</b> on a notebook cell.';
       sec.appendChild(empty);
     }
     items.forEach(function(it){
@@ -178817,9 +179323,8 @@
         host=document.createElement('div');host.className='col-box-in';
         g.appendChild(host);
         var grip=document.createElement('span');grip.className='col-grip';
-        grip.title='Drag to resize (Alt: no snapping). Double-click: as '
-          +'tall as its content again. With the box selected, Ctrl+arrow '
-          +'keys resize it too.';
+        grip.title='Drag to resize (Alt: no snapping). Double-click to fit the '
+          +'content.';
         g.appendChild(grip);
         /* a text box or shape is its face, and one riding a box is drawn
            over it; a box with animations of its own says so */
@@ -181184,8 +181689,7 @@
      is, never below 60%, and what is still too long is cut at the
      frame's foot. Its slide carries a comment saying so, and Make's toast
      counts them. */
-  var CPS_OVER='Longer than this slide holds: shrunk to 60%, the rest cut '
-    +'off at the foot. Trim it in the notebook, or frame only what matters.';
+  var CPS_OVER='Too long for the slide: shrunk to 60% and cut at the foot.';
   function cpsSlidesFor(list,anim,warm,model){
     /* a text box or a shape on its own is a slide of its own, made here
        (cpsFurnSlide); the builder makes the rest */
@@ -181963,6 +182467,8 @@
     deckEl.classList.add('editing');
     var bc=document.body.classList;
     bc.add('creating-docs');bc.add('slide-editing');bc.add('deck-open');
+    /* the window's gutter goes with the class, not a frame after it */
+    colGutter();
     var take=deckFocusNote(),back=pres;
     status();
     if(APP.refreshChrome) APP.refreshChrome();
@@ -182938,16 +183444,12 @@
        title's "?" */
     var what=(d.changed?(d.changed+' slide'+(d.changed===1?' takes':'s take')
       +' the collection’s words. '):'')+'Your edits stay.';
-    var help='What you did to the slides stays: where things are, their '
-      +'sizes, text you added, animations'
-      +(mine?', speaker notes you wrote':'')+'.'
+    var help='Your positions, sizes, added text and animations stay'
+      +(mine?', and your speaker notes':'')+'.'
       +(nsh?(' '+nsh+' slide'+(nsh===1?' gains or loses':'s gain or lose')
-        +' a heading or words, and is laid out again where you had not '
-        +'moved things.'):'')
-      +'\n\nNew boxes go in at their place in the collection’s order. '
-      +'Changed on both sides: you changed the words on the slide, and '
-      +'the collection changed them too. Left out before: left out when '
-      +'the presentation was made, or its slide deleted.';
+        +' a heading or words and is laid out again.'):'')
+      +'\n\nChanged on both sides: edited on the slide and in the '
+      +'collection. Left out before: left out or deleted earlier.';
     function go(v){cpsUpdate(model,d,v||{});}
     if(!rows.length){
       askYes({title:'Update from “'+name+'”',what:what,help:help,
@@ -182988,8 +183490,7 @@
     b.className='dbtn vw-opt';
     b.innerHTML=bic('newcol')+' '+esc('Update from “'+pres.col.name
       +'”');
-    b.title='Take the collection’s current figures, titles and notes, '
-      +'keeping what you did to the slides';
+    b.title='Take the collection’s latest figures, titles and notes';
     b.addEventListener('click',function(){overlayHide(menu);cpsUpdateAsk();});
     menu.appendChild(b);
   }
@@ -183216,9 +183717,7 @@
       askText({title:'Make as collection',
         what:built.items.length+' box'+(built.items.length===1?'':'es')
           +', in slide order, linked to these slides.',
-        help:'Every slide’s figures become collected cells, with the '
-          +'copies these slides keep, and its words become notes. Update '
-          +'from the collection brings its later changes back here.',
+        help:'Figures become collected cells and words become notes.',
         value:nm,ok:'Make collection'},function(v){
         v=String(v==null?'':v).trim();
         if(!v) return;
@@ -185378,10 +185877,8 @@
       what:takes.length+' slide'
         +(takes.length===1?'':'s')+', '+mediaClock(total)
         +(clicks?', '+clicks+' click'+(clicks===1?'':'s'):''),
-      help:'Kept, each slide speaks when it comes up in the show, its '
-        +'clicks come when you made them, and the next slide follows '
-        +'when it ends: the deck presents itself. The recording travels '
-        +'with the deck. Ctrl+Z takes it all back off.',
+      help:'Kept, the deck presents itself with your voice and clicks. Ctrl+Z '
+        +'undoes it.',
       ok:'Keep narration',alt:'Discard'},
       function(v){
         if(v==='alt'){toast('Narration discarded');return;}
@@ -185533,9 +186030,9 @@
         if(typeof renderFilm==='function') renderFilm();
         narrPaneSync(true);
         toast(runs&&built
-          ?'Narration kept on this slide. Its clicks are yours to make: '
-            +'Present \u203a Narrate records them too'
-          :'Narration kept on this slide \u2014 Ctrl+Z takes it off',
+          ?'Narration kept on this slide. Its clicks are yours: Present › '
+            +'Narrate records them too'
+          :'Narration kept on this slide',
           runs&&built?6000:undefined);
       });
     });
@@ -185623,12 +186120,11 @@
     return c?', '+c+' click'+(c===1?'':'s'):', goes on by itself';
   }
   function narrClkTitle(n){
-    if(!narrRuns(n)) return 'Recorded without its clicks: it speaks when '
-      +'the slide comes up, and you click and move on yourself';
-    return (n.clk.length?'Recorded with its clicks: in the show each one '
-      +'comes when you made it, and the next slide follows when it ends'
-      :'In the show the next slide follows when this recording ends')
-      +'. Talk › Recorded clicks turns that off for a talk';
+    if(!narrRuns(n)) return 'Recorded without clicks: you click through the '
+      +'slide yourself';
+    return (n.clk.length?'Recorded with its clicks; the show moves on by itself'
+      :'The show moves on when this recording ends')
+      +'. Talk › Recorded clicks turns this off';
   }
   /* the Talk panel's switch: this run, and the ones after it, play no
      narration (a live talk given over a recorded one) */
@@ -185637,9 +186133,8 @@
     b.setAttribute('aria-pressed',narrMute?'true':'false');
     var st=b.querySelector('.tk-state');
     if(st) st.textContent=narrMute?'Off':'Playing';
-    b.title=narrMute?'Recorded narration is off for this talk. Press '
-      +'again to let each slide speak':'Each slide with recorded narration '
-      +'speaks when it comes up. Press to give the talk yourself';
+    b.title=narrMute?'Narration is off. Press to play it'
+      :'Narration plays. Press to give the talk yourself';
     /* the recorded clicks' switch, shown where a recording has them. With
        the voice off there is nothing for them to follow. */
     var row=$('#tk-nclk'),c=$('#talk-nclk');
@@ -185651,10 +186146,8 @@
       var cs=c.querySelector('.tk-state');
       if(cs) cs.textContent=off?'Off':'Playing';
       c.title=narrMute?'Narration is off, so nothing moves by itself'
-        :narrClkOff?'You click and move on yourself while the recording '
-          +'speaks. Press to let the recording make its clicks and move on'
-        :'Each recorded click comes when it was made, and the next slide '
-          +'follows when the recording ends. Press to click yourself';
+        :narrClkOff?'You click while the recording plays. Press to use its clicks'
+        :'The recording makes its clicks. Press to click yourself';
     }
   }
   function narrationBoot(){
@@ -186635,9 +187128,9 @@
       liveStop(true);
       toast(by==='remove'?'You removed your link, so live share stopped '
         +'in this browser'
-        :by==='way'?'You changed who can open your link, so this browser '
-          +'was signed out — open the link again'
-        :'An admin changed who can open your link — open the link again',
+        :by==='way'?'You changed who can open your link, so you were signed out. Open '
+          +'the link again'
+        :'An admin changed your link. Open it again',
         9000);
     });
     /* The browser gave up: signed out, or only the server away? A server
@@ -186803,8 +187296,7 @@
       {me:LIVE.me,leaving:true},LIVE.token).catch(function(){});
     LIVE=null;livePill();liveCopiesGate();livePanelClose();
     liveFollowStop();
-    if(!quiet) toast('Stopped sharing live here — the presentation '
-      +'stays on the server, and in this browser');
+    if(!quiet) toast('Stopped sharing live here. The presentation stays on the server');
   }
   function liveHere(){
     /* a follower is never on the list of who is here */
@@ -187029,20 +187521,13 @@
   /* ---- the doors ----------------------------------------------------- */
   /* one short line in the dialog; the rest goes behind its "?" */
   var LIVE_WHAT='A prototype in testing: not for confidential work yet.';
-  var LIVE_HELP='The presentation is kept on a live server, never on '
-    +'junoview.com: this computer’s, or an online server connected from '
-    +'File > Live servers. Everyone with a link sees each change a moment '
-    +'later, words as they are typed, and who is on which slide. Only '
-    +'what changed is sent, and each picture once. Changes to different '
-    +'slides, different boxes or different parts of one box’s words are '
-    +'all kept; when two people change the same words, the last save '
-    +'wins. Who can open a link: anyone who has the link; anyone who has '
-    +'the link and the passcode; or listed email addresses, each sent a '
-    +'one-time code (a live server with no mail server shows the code in '
-    +'its own window instead). With Allow copies off, only admins can '
-    +'download, print or export the presentation, and a browser removes '
-    +'its copy when the link stops working; a screenshot cannot be '
-    +'stopped.';
+  var LIVE_HELP='The presentation is kept on a live server, never on junoview.com: '
+    +'this computer’s, or one connected from File > Live servers. Everyone '
+    +'with a link sees each change a moment later. When two people change '
+    +'the same words, the last save wins.\n\nA link can need nothing, a '
+    +'passcode, or a listed email address with a one-time code.\n\nWith '
+    +'Allow copies off, only admins can download, print or export. A '
+    +'screenshot cannot be stopped.';
   /* a row of the form shown only for its way in */
   function liveWhen(mode){return function(v){return v.mode===mode;};}
   /* the link's address: the server's own page at the address people reach
@@ -187116,9 +187601,8 @@
       liveStore('last',{srv:where==='other'?s:last.srv,where:where,
         mode:v.mode,emails:v.emails,level:v.level,copies:!!v.copies});
       toast(where==='other'?'Sharing “'+pres.name+'” live'
-        :'Starting a live server on this computer — a few seconds '
-          +'the first time'+(where==='lan'?' (Windows may ask to let it '
-          +'through the firewall: allow it on private networks)':''),
+        :'Starting a live server on this computer…'
+          +(where==='lan'?' If Windows asks, allow it on private networks':''),
         12000);
       var hello={},key=where==='other'?keys[s]:'',sentTxt='';
       var started=where==='other'?Promise.resolve(null)
@@ -187127,8 +187611,8 @@
         if(r){s=r.srv;key=r.key;
           /* the Servers tab appears with it */
           if(APP.liveServersChanged) APP.liveServersChanged();
-          if(where==='lan'&&!r.lan) toast('This computer is not on a '
-            +'network others can reach — the link works here only',
+          if(where==='lan'&&!r.lan) toast('Others cannot reach this computer, so '
+            +'the link works here only',
             9000);}
         return liveApi(s,'GET','/hello');
       }).then(function(h){
@@ -187278,9 +187762,7 @@
     var L=LIVE;
     B.appendChild(liveEl('div','live-note','You: '+(liveNick()||'(no name)')
       +' — '+liveRoleWords(L)+(L.copies?'':'. Copies are off'
-      +(L.role==='admin'?' for the others':': no Download or Export here, '
-        +'and this browser forgets it when you lose the link (it cannot '
-        +'stop a screenshot)'))));
+      +(L.role==='admin'?' for the others':': no Download or Export here'))));
     if(L.canLead) B.appendChild(liveControlRow(L));
     (L.people||[]).forEach(function(p){
       var row=liveEl('div','live-row');
@@ -187351,13 +187833,12 @@
       acts.appendChild(liveBtn('Who can open the link',function(){
         liveWayIn(inv,mine);}));
       acts.appendChild(liveBtn('Remove',function(){
-        askYes(mine?{title:'Remove your own link?',what:'You came in by '
-          +'this link. Removing the link signs you out, and the '
-          +'presentation is no longer live in this browser.',
-          ok:'Remove it',cancel:'Keep it',danger:true}
-          :{title:'Remove this link?',what:'The people who came in by this '
-          +'link are signed out, and the link stops working.',
-          ok:'Remove it',cancel:'Keep it',danger:true},function(y){
+        askYes(mine?{title:'Remove your own link?',what:'You came in by this link, '
+          +'so removing it signs you out.',
+          ok:'Remove link',cancel:'Keep link',danger:true}
+          :{title:'Remove this link?',what:'The link stops working and its people '
+            +'are signed out.',
+          ok:'Remove link',cancel:'Keep link',danger:true},function(y){
           if(y===true) liveInviteSet(inv.id,{revoke:true},
             mine?'remove':'');});
       },'dbtn-warn'));
@@ -187367,8 +187848,7 @@
       if(inv.role==='follow'){
         box.appendChild(liveCheck('Followers can comment and chat',
           inv.talk!==false,function(on){liveInviteSet(inv.id,{talk:on});}));
-        box.appendChild(liveCheck('Mute followers: their comments and '
-          +'chat make no sound and are not counted as new',liveMuted(L),
+        box.appendChild(liveCheck('Mute followers’ comments and chat',liveMuted(L),
           function(on){liveStore('mute:'+L.room,on||null);livePill();}));
         /* off, followers hold only what has been shown */
         box.appendChild(liveCheck('Followers can look ahead at slides '
@@ -187432,11 +187912,9 @@
         toast('Could not change the link: '+e.message);});
   }
   function liveWayIn(inv,mine){
-    askText({title:'Who can open the link',what:mine?'You came in by this '
-      +'link, so saving signs you out as well: open the link again to '
-      +'come back.'
-      :'Saving signs out the people who came in by this link. Opening the '
-      +'link again asks for what the new setting needs.',
+    askText({title:'Who can open the link',what:mine?'Saving signs you out too. '
+      +'Open the link again to come back.'
+      :'Saving signs out the people who came in by this link.',
       ok:mine?'Save and sign out':'Save',rows:[
       {k:'mode',label:'Who can open the link',type:'select',value:inv.mode,
         options:LIVE_MODES},
@@ -187454,9 +187932,9 @@
   }
   function liveNewLink(){
     var L=LIVE;
-    askText({title:'New link',what:'Each link has its own access and its '
-      +'own way in. Send each link only to the people meant to have that '
-      +'access.',
+    askText({title:'New link',what:'Each link has its own access. Send it only to '
+      +'the people meant to '
+      +'have it.',
       ok:'Make the link',rows:[
       {k:'level',label:'Access',type:'select',value:'comment',
         options:LIVE_LEVELS},
@@ -187632,8 +188110,8 @@
     var w=window.open(location.href.split('#')[0]+'#junoview-live-chat='
       +L.room+'@'+encodeURIComponent(L.srv),'jv-live-chat-'+L.room,
       'width=440,height=760');
-    if(!w) toast('The browser stopped the new window — allow pop-ups for '
-      +'this page, or use Copy chat link',9000);
+    if(!w) toast('The new window was blocked. Allow pop-ups, or use Copy chat '
+      +'link',9000);
   }
   /* an admin link that opens the chat page: one per presentation, kept */
   function liveChatLink(){
@@ -187642,8 +188120,7 @@
     var at=L.at||{base:location.origin+location.pathname,tail:''};
     function copy(iid){
       liveCopy(at.base+'#junoview-live-chat='+L.room+'.'+iid+at.tail);
-      toast('Chat link copied — open it on the other computer. It is an '
-        +'admin link: keep it to yourself',9000);
+      toast('Chat link copied. It is an admin link: keep it to yourself',9000);
     }
     var kept=liveStore('chatlink:'+L.room);
     liveApi(L.srv,'GET','/rooms/'+L.room+'/invites',null,L.token)
@@ -187680,8 +188157,7 @@
     var tok=liveTokenFor(room,srv);
     if(tok) return liveChatOpenPage(room,srv,tok);
     if(iid) return liveJoin(room,iid,srv,true);
-    toast('This browser has no sign-in for that chat — open the chat link '
-      +'again',10000);
+    toast('Not signed in to that chat. Open the chat link again',10000);
   }
   var liveCP=null;
   function liveChatOpenPage(room,srv,tok){
@@ -187801,14 +188277,10 @@
           askText({title:chat?'Open the chat of “'+i.name+'”?'
               :'Open “'+i.name+'” live?',
             what:'Shared from '+srv+'. You can '
-              +({follow:'follow along as it is shown: you see the slide '
-                +'the person who shared it is on, and can look back at '
-                +'what has been shown and come back',
+              +({follow:'follow along as it is shown',
                 comment:'view it and comment',text:'change its words and '
                 +'comment',edit:'edit it',
-                present:'edit it and present it: when this computer '
-                +'presents, the people following along follow this '
-                +'computer',admin:'edit it and manage who '
+                present:'edit and present it',admin:'edit it and manage who '
                 +'can open it'})[i.role||'edit']+'. '+LIVE_WHAT,
             help:LIVE_HELP,
             ok:i.mode==='emails'?'Send me a code':'Open it',rows:rows},res);
@@ -187859,10 +188331,9 @@
   function liveCode(srv,r,iid,em,say,typed){
     var what={first:'If '+em+' is on the list, a six-digit code is on its '
         +'way to that address.',
-      wrong:'Check the code sent to '+em+' and type it again, or send a '
-        +'new code. A code works for ten minutes.',
-      sent:'A new code is on its way to '+em+'. The code sent before no '
-        +'longer works.'}[say];
+      wrong:'Check the code sent to '+em+', or send a new one. A code lasts '
+        +'ten minutes.',
+      sent:'A new code is on its way to '+em+'. The old code no longer works.'}[say];
     return new Promise(function(res){
       askText({title:say==='wrong'?'That code is not right'
         :'Check your email',what:what,label:'Code',value:typed||'',
@@ -187959,8 +188430,7 @@
       var keys=liveStore('keys')||{};
       keys[location.origin]=k[1];liveStore('keys',keys);
       liveStore('last',{srv:location.origin,where:'other',mode:'link'});
-      toast('This browser is now connected to this live server — '
-        +'File > Live share puts a presentation on it',9000);
+      toast('Connected to this live server. Use File > Live share to share',9000);
       /* it is one of the Servers page's online servers now */
       if(APP.liveServersChanged) APP.liveServersChanged();
       return;
@@ -188011,9 +188481,8 @@
             k++;keep=nm+' (not shared '+k+')';}
           mine.name=keep;
           draftSet(keep,JSON.stringify(mine),true);
-          toast('Edits made here before the page closed had not reached '
-            +'the server, and it has changed since — they are kept '
-            +'as “'+keep+'”',12000);
+          toast('Unsent edits from before the page closed are kept as '
+            +'“'+keep+'”',12000);
         }
         liveStore('unsent:'+nm,null);
         liveInstall(theirs);
@@ -188133,8 +188602,7 @@
       livePausedEl.className='live-paused';
       livePausedEl.setAttribute('role','status');
       livePausedEl.appendChild(liveEl('b','','Paused'));
-      livePausedEl.appendChild(liveEl('span','','The presenter has paused '
-        +'sharing. The slides come back here when sharing is back on.'));
+      livePausedEl.appendChild(liveEl('span','','The presenter has paused sharing.'));
       ($('#deck')||document.body).appendChild(livePausedEl);
     }
     livePausedEl.hidden=false;
@@ -188387,9 +188855,8 @@
   function liveShownReset(){
     var L=LIVE;
     if(!L) return;
-    askYes({title:'Start again?',what:'The people following along keep '
-      +'only the slides you show from now on: the ones shown so far are '
-      +'taken off their screens until you show them again.',
+    askYes({title:'Start again?',what:'Followers lose the slides shown so far '
+      +'until you show them again.',
       ok:'Start again',cancel:'Keep them'},function(y){
       if(y!==true||LIVE!==L) return;
       liveApi(L.srv,'POST','/rooms/'+L.room+'/shown',{},L.token)
@@ -188416,9 +188883,8 @@
     L.control=c&&c.name?c:null;L.controlAt=Date.now();
     var now=L.control;
     if(L.canLead&&was&&was.you&&now&&!now.you&&!now.gone)
-      toast('The followers now follow '+now.name+' on another computer. '
-        +'Take control, under Live share › People, brings the followers '
-        +'back here',9000);
+      toast('The followers now follow '+now.name+' elsewhere. Take control, in '
+        +'Live share › People, brings them back',9000);
     livePill();livePanelDraw();
     if(liveControlMine(L)){liveLeadLast='';liveLeadSoon();}
   }
@@ -188445,10 +188911,8 @@
       b.setAttribute('aria-pressed',off?'false':'true');
       b.innerHTML=(bic(off?'pause':'eye')||'')+' <span>'
         +(off?'Paused':'Live')+'</span>';
-      b.title=off?'Paused: the people following along see a “paused” '
-        +'screen and are sent nothing new. Click to share again'
-        :'Live: the people following along see what this computer shows. '
-        +'Click to pause';
+      b.title=off?'Paused. Click to share again'
+        :'Live: followers see this screen. Click to pause';
     }
     if(was!==b.hidden&&typeof fitTabStrip==='function') fitTabStrip();
   }
@@ -188887,7 +189351,12 @@
        at:function(){return gdObjEl('Big picture');},
        needs:function(){return gdLinked('Big picture','Small picture');},
        enter:function(m){
-         var o=gdObj('Big picture');m.w=o?o.a.w:0;},
+         var o=gdObj('Big picture');m.w=o?o.a.w:0;
+         /* both pictures are still picked from linking them, and a pick
+            of two shows only the pair's corners: the step starts with
+            this picture alone in hand, its own corners showing */
+         var l=$('#deck-stage .annot-layer');
+         if(o&&l) selectAnnot(l,o.i);},
        done:function(m){
          var o=gdObj('Big picture');
          return !!o&&Math.abs(o.a.w-m.w)>0.5&&!gdRun.down;}}])},
@@ -189577,12 +190046,14 @@
       if(localStorage.getItem(gdFirstKey(kind))
          ||localStorage.getItem('plotline-tour-editor')) return;
     }catch(e){return;}
-    gdFirstSeen(kind);
     var name=pres.name;
-    gdWait=setTimeout(function(){
+    gdWait=setTimeout(function go(){
       gdWait=0;
-      if(gdRun||deckEl.hidden||mode!=='edit'||!pres||pres.name!==name)
-        return;
+      if(gdRun||deckEl.hidden||mode!=='edit'||!pres) return;
+      /* a new file's own question comes first, and may name it */
+      if($('#ask-dlg:not([hidden])')){
+        name='';gdWait=setTimeout(go,400);return;}
+      if((name&&pres.name!==name)||gdKindOf(pres)!==kind) return;
       gdBegin(tour,'');
     },900);
   }

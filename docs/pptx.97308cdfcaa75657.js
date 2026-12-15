@@ -1158,11 +1158,14 @@ window.JunoPptx = (function () {
 
   function rectShape(item, id, page) {
     var open = SHAPE_OPEN_PTS[item.shape];
+    /* the join comes after the paint and the dash: PowerPoint reads a:ln
+       in the schema's order and draws no line at all when the paint
+       follows the join */
     var stroke = '<a:ln w="' + lineWidthEmu(item, page, 0.41667) + '"'
-      + (open ? ' cap="rnd"><a:round/>' : '>')
+      + (open ? ' cap="rnd">' : '>')
       + (item.noline ? '<a:noFill/>'
         : solidFill(item.color, item.op, 'FF6B57') + dashXml(item.dash))
-      + (item.prst ? joinXml(item) : '') + '</a:ln>';
+      + (item.prst ? joinXml(item) : open ? '<a:round/>' : '') + '</a:ln>';
     var geom = item.icon ? iconGeom(item.icon, !!(item.fill || item.grad))
       : item.prst ? presetGeom(item.prst, item.adj)
       : open ? freeformGeom(open)
@@ -1221,8 +1224,8 @@ window.JunoPptx = (function () {
       return p && p.length >= 2; });
     if (many.length > 1) {
       var ln2 = '<a:ln w="' + lineWidthEmu(item, page, 0.41667)
-        + '" cap="rnd"><a:round/>' + solidFill(item.color, item.op, '8AA0B0')
-        + dashXml(item.dash) + '</a:ln>';
+        + '" cap="rnd">' + solidFill(item.color, item.op, '8AA0B0')
+        + dashXml(item.dash) + '<a:round/></a:ln>';
       return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id))
         + '<p:spPr>' + xfrm(item, page) + freeformGeomAll(many)
         + '<a:noFill/>' + ln2 + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>'
@@ -1230,9 +1233,9 @@ window.JunoPptx = (function () {
     }
     if (pts.length < 2) return '';
     var stroke = '<a:ln w="' + lineWidthEmu(item, page, 0.41667)
-      + '" cap="rnd"><a:round/>'
+      + '" cap="rnd">'
       + solidFill(item.color, item.op, '8AA0B0')
-      + dashXml(item.dash) + '</a:ln>';
+      + dashXml(item.dash) + '<a:round/></a:ln>';
     return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id))
       + '<p:spPr>' + xfrm(item, page)
       + freeformGeom(pts) + '<a:noFill/>'

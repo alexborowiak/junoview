@@ -210,7 +210,7 @@ body.deck-open{overflow:hidden;}
    undo, redo and the save readout share one line that no tab can take
    away. */
 .deck-qat{display:flex;align-items:center;gap:6px;padding:4px 10px;
-  border-bottom:1px solid var(--chrome-line);background:var(--chrome-1);
+  box-shadow:inset 0 -1px 0 var(--chrome-line);background:var(--chrome-1);
   flex:none;min-height:34px;flex-wrap:nowrap;overflow-x:clip;}
 .deck-qat[hidden]{display:none!important;}
 /* nowrap and flex:none: a squeezed flex item shrinks to min-content and
@@ -298,15 +298,20 @@ body.deck-open{overflow:hidden;}
    command search. Right: Save, the readout, Autosave and undo/redo. File,
    Find, Full screen and Present are on the strip below. While the tabs
    are here the bar is a shade darker than the strip, the tab on screen
-   takes the strip's colour (--tab-on) and the line under the bar is drawn
-   inside it, so that tab joins the strip. The tab names the deck, so the
-   name steps aside (File > Rename... and a double-click on the tab rename
-   it, the edit field taking the name's place while typing). */
+   takes the strip's colour (--tab-on). The line under the bar is drawn
+   inside it, with or without the tabs: that tab joins the strip, and the
+   bar is one height either way, so the page under it is fitted once. The
+   tab names the deck, so the name steps aside (File > Rename... and a
+   double-click on the tab rename it, the edit field taking the name's
+   place while typing). */
 .deck-qat{--tab-on:var(--chrome-1);--tab-row:var(--chrome-0);}
+/* With the tabs in it the row has the reader's height, padding and inset
+   (app.css --open-tabs-h, .nb-filebar), so Home and every tab are where
+   they were when the editor opens over the reader or gives way to it. */
 .deck-qat:has(> .open-tabs-row:not([hidden])){background:var(--chrome-0);
-  border-bottom-width:0;box-shadow:inset 0 -1px 0 var(--chrome-line);}
+  min-height:var(--open-tabs-h,34px);padding-top:3px;padding-bottom:3px;}
 .deck-qat:has(> .open-tabs-row:not([hidden])) .qat-name{display:none;}
-.deck-qat .open-tabs-row{margin-left:-6px;}
+.deck-qat .open-tabs-row{margin-left:-2px;}
 /* the save readout gives up its width before the tabs do: at 1440px
    with four decks open it kept all 34ch while every tab was down to
    "p...". Its width still comes from the room, never from its words, so
@@ -354,8 +359,9 @@ body.tabs-row-on .deck.creating .deck-qat .qat-name{display:none;}
 .deck.creating .rbn-tabs .rbn-fold,
 .deck:not(.editing) .rbn-tabs .rbn-hidebtn{display:none;}
 /* fitTabStrip's rungs (05-figures-and-ribbon.js), each a step down from
-   the resting sizes above: tighter tabs and buttons and no hint; then the
-   tab words a point smaller; then the strip scrolls. Geometry must not
+   the resting sizes above: the armed tool's hint goes; then tighter tabs
+   and buttons; then the tab words a point smaller; then the strip
+   scrolls. Geometry must not
    transition under a fitter, so the strip's buttons ease their colours
    only. */
 .rbn-tabs .dbtn{
@@ -365,7 +371,7 @@ body.tabs-row-on .deck.creating .deck-qat .qat-name{display:none;}
 .rbn-tabs.rt-c1 .qat-playgrp{margin-right:6px;}
 .rbn-tabs.rt-c1 #dc-file,
 .rbn-tabs.rt-c1 .qat-playgrp .dbtn{padding-left:6px;padding-right:6px;}
-.rbn-tabs.rt-c1 .et-hint{display:none;}
+.rbn-tabs.rt-nohint .et-hint,.rbn-tabs.rt-c1 .et-hint{display:none;}
 .rbn-tabs.rt-c2 .rbn-tab{padding:0 6px;font-size:12px;}
 /* closer again, before the strip gives up and scrolls */
 .rbn-tabs.rt-c3 .rbn-tab{padding:0 3px;}
@@ -603,14 +609,17 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
 .rbn-tabs .rbn-fold{align-self:center;padding:1px 9px;line-height:1;
   flex:none;font-size:10px;}
 /* Auto-hide, right beside the fold: button-high for the strip, like the
-   zoom, with its pressed state showing whether it is on */
-.rbn-tabs .dbtn.rbn-sm.rbn-hidebtn{height:22px;min-height:0;
+   zoom, with its pressed state showing whether it is on. Named from the
+   deck down, so the ribbon's density rungs (the erc rules on every small
+   button, further down this file) do not reach it: its padding followed
+   the rung, and Save beside it moved with each change of ribbon. */
+.deck .rbn-tabs .dbtn.rbn-sm.rbn-hidebtn{height:22px;min-height:0;
   box-sizing:border-box;align-self:center;flex:none;gap:4px;padding:0 7px;
   margin:0 0 0 4px;line-height:1;font-family:var(--sans);font-size:12px;
   white-space:nowrap;display:inline-flex;align-items:center;}
 .rbn-tabs .rbn-hidebtn .bic{width:12px;height:12px;}
 .deck:not(.editing) .rbn-tabs .dbtn.rbn-sm.rbn-hidebtn{display:none;}
-.rbn-tabs.rt-c1 .dbtn.rbn-sm.rbn-hidebtn{padding:0 5px;}
+.deck .rbn-tabs.rt-c1 .dbtn.rbn-sm.rbn-hidebtn{padding:0 5px;}
 /* the long word is dropped a rung later than Autosave's; "Hide" alone still
    reads as a command */
 .rbn-hidebtn .hide-short{display:none;}
@@ -1694,6 +1703,23 @@ body.creating-docs:not(.slide-editing) .card:hover{
   transform-origin:0 0;pointer-events:none;}
 /* a light deck's thumbnails carry dark text, as the page does */
 .page-light .mini-tx{color:var(--tk-ink,#1b2733);}
+/* a text box, as the canvas draws one (.an-text): its panel, its inset and
+   its line spacing, scaled with the thumbnail's type (miniText). The edge
+   is a hairline drawn inside the box: a border would be a whole pixel at
+   this size and stand the box taller than the slide's. */
+.mini-tx.is-box,.mini-tx.is-bare{line-height:1.35;
+  border-radius:calc(var(--tk-rad,8px) * var(--mini-k,.15));}
+.mini-tx.is-box{--an-box-bg:var(--tk-surface,#0e1926);--an-bg-op:85%;
+  background:color-mix(in srgb,var(--an-box-bg) var(--an-bg-op),transparent);
+  box-shadow:inset 0 0 0 .5px var(--mini-edge,var(--tk-line,#ffffff2e));
+  padding:.35em .55em;}
+.page-light .mini-tx.is-box{--an-box-bg:var(--tk-surface,#fff);
+  box-shadow:inset 0 0 0 .5px var(--mini-edge,var(--tk-line,#00000024));}
+.mini-tx.is-bare.is-edge{box-shadow:inset 0 0 0 .5px var(--mini-edge);
+  padding:.35em .55em;}
+.mini-tx.is-va-m,.mini-tx.is-va-b{display:flex;flex-direction:column;
+  justify-content:center;}
+.mini-tx.is-va-b{justify-content:flex-end;}
 /* a title slide's text and a heading-style box, in Heading text, as on the
    canvas (.an-title, .an-head) */
 .mini-tx.is-head{color:var(--tk-heading,#dbe6ee);}
@@ -1730,6 +1756,11 @@ body.creating-docs:not(.slide-editing) .card:hover{
   object-fit:contain;display:block;}
 .mini-it.is-img.is-crop img{object-fit:cover;}
 .mini-it.is-img.is-win img{position:absolute;object-fit:fill;max-width:none;}
+/* resized freely, a picture takes its box's shape (.an-stretch) */
+.mini-it.is-img.is-stretch:not(.is-crop):not(.is-win) img{object-fit:fill;}
+/* a window clips in a wrapper that wears the crop's shape (.an-imgwin) */
+.mini-imgwin{position:absolute;inset:0;overflow:hidden;}
+.mini-pane.is-crop img{object-fit:cover;}
 /* a placed note or code cell is its own rendered body, zoomed to the
    thumbnail by the canvas's rule; nothing inside a miniature scrolls */
 .mini-it.is-cell.an-cell .note,.mini-it.is-cell.an-cell pre,
@@ -1870,6 +1901,10 @@ body.slide-editing .presrail,body.slide-editing .presrail-show{z-index:134;}
 .deck.rbn-dense .edit-tools .fx-tile .bic{width:20px;height:20px;}
 .deck.rbn-dense .rbn-tabs{height:26px;}
 .deck.rbn-dense .deck-qat{min-height:30px;padding-top:2px;padding-bottom:2px;}
+/* ...but with the open files' tabs in it the row is the one it is in the
+   reader and on Home, so the tabs are in the same place in all three */
+.deck.rbn-dense .deck-qat:has(> .open-tabs-row:not([hidden])){
+  min-height:var(--open-tabs-h,34px);padding-top:3px;padding-bottom:3px;}
 /* One row, and it neither wraps nor scrolls. Wrapping fragmented groups
    across rows ("just all these rows of things"); a sideways scrollbar was
    rejected just as flatly. So width comes from density: fitEditRibbon()
@@ -2645,7 +2680,13 @@ body.light .img-row{color:var(--ink-2);}
    arrows page the rest into view. Every tile stays whole. */
 .deck.erc1{--rbn-txstrip-max:604px;}
 .deck.erc1 .rbn-row{column-gap:2px;}
-.deck.erc2 .dbtn.rbn-sm{padding:3px 5px;gap:3px;}
+/* The rungs that narrow a small button are the ribbon's own (:where adds
+   no weight, so they rank as they did). Every small button in the editor
+   wears .rbn-sm (a pane's foot, a note's buttons, the bar under the
+   page), and unscoped, each of them changed width whenever the ribbon
+   settled on another rung: on a change of ribbon tab, or of what is
+   selected. */
+.deck.erc2 :where(.edit-tools) .dbtn.rbn-sm{padding:3px 5px;gap:3px;}
 /* The tile compacts too. A tile has a fixed --rbn-tile-w, so a group made
    of tiles could not shrink at any rung. The token lets a rung shrink the
    width by one line, and no rung touches the type: the label just wraps a
@@ -2664,7 +2705,7 @@ body.light .img-row{color:var(--ink-2);}
    rejected, arrived at from the other side. Density only, to the end. */
 .deck.erc3 .rbn-grp{padding-left:3px;padding-right:3px;}
 .deck.erc3{--rbn-txstrip-max:444px;}
-.deck.erc3 .dbtn.rbn-sm,.deck.erc3 .rbn-row .dbtn.etm{
+.deck.erc3 :where(.edit-tools) .dbtn.rbn-sm,.deck.erc3 .rbn-row .dbtn.etm{
   padding-left:4px;padding-right:4px;}
 .deck.erc3 .rbn-row .fmt-range{width:56px;}
 .deck.erc3 .et-fmt .rbn-row select.etm{max-width:68px;}
@@ -2945,7 +2986,8 @@ body.light .img-row{color:var(--ink-2);}
    stays the one fold button (rbn-foldfirst). */
 .deck.erc-tight .strip-frame>.fx-strip.lay-strip{
   width:calc(3 * var(--rbn-tile-w) + 2 * var(--rbn-tile-gap) + 8px);}
-.deck.erc-tight .dbtn.rbn-sm,.deck.erc-tight .rbn-row .dbtn.etm{
+.deck.erc-tight :where(.edit-tools) .dbtn.rbn-sm,
+.deck.erc-tight .rbn-row .dbtn.etm{
   padding-left:3px;padding-right:3px;gap:3px;}
 /* Narrowing the square glyph buttons (zoom's minus and plus, undo and
    redo) was tried here and measured at zero: none of them is the widest
@@ -5650,7 +5692,8 @@ body.light .jvn-md code,body.light .nse-help code{background:var(--chrome-1);
   border:1px solid #ffffff2b;width:210px;}
 .ovw-find:focus{outline:none;border-color:var(--cyan);}
 .ovw-fn{font-family:var(--mono);font-size:9.5px;color:var(--chrome-ink-2);
-  min-width:62px;}
+  min-width:62px;text-align:right;}
+.ovw-fn:empty{display:none;}
 body.light .ovw-find{background:var(--input-bg);color:var(--ink);
   border-color:var(--border-strong);}
 .ovw-n{font-family:var(--mono);font-size:9px;color:var(--chrome-ink-2);}
@@ -5674,7 +5717,11 @@ body.light .ovw-find{background:var(--input-bg);color:var(--ink);
 .ovw-head .dbtn{flex:none;white-space:nowrap;}
 .ovw-head .ovw-t{flex:0 1 auto;min-width:0;overflow:hidden;
   white-space:nowrap;text-overflow:ellipsis;}
-.ovw-head .ovw-find{flex:0 1 210px;min-width:120px;}
+/* The find box starts narrow and takes the room that is left, up to
+   its full width. Starting wide and giving room back, it would share
+   the squeeze with the title, and the title's share, a fraction of a
+   pixel, is enough to cut its last letters. */
+.ovw-head .ovw-find{flex:1000 0 120px;min-width:120px;max-width:210px;}
 .ovw-lab{font-size:10.5px;color:#b9cad8;line-height:1.25;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 body.light .deck-overview{background:var(--chrome-0);}
@@ -7164,8 +7211,12 @@ body.light .pf-rule{color:var(--ink-2);}
 .deck-sheets{position:relative;flex:none;align-items:stretch;gap:6px;
   height:var(--sht-h);padding:0 8px 0 6px;border-top:1px solid #ffffff1c;
   background:var(--chrome-1,#0e1926);}
+/* the tabs take the room their names need and no more, so Add stands
+   beside the last of them: given a share of the bar's spare room as
+   well, Add stood in the middle of the bar and moved each time a
+   control at the bar's far end changed width */
 .sht-tabs{display:flex;align-items:stretch;gap:2px;min-width:0;
-  flex:1 1 auto;overflow:hidden;scrollbar-width:none;}
+  flex:0 1 auto;overflow:hidden;scrollbar-width:none;}
 /* the tabs that do not fit whole are in "N more" (shtFit) */
 .sht-tab[hidden]{display:none;}
 .sht-tabs::-webkit-scrollbar{display:none;}
@@ -7210,6 +7261,12 @@ body.light .pf-rule{color:var(--ink-2);}
 .sht-zoom .deck-zoombar .dbtn.rbn-ico{width:26px;padding:0;}
 .sht-zoom .deck-zoombar .zb-hist .dbtn.rbn-ico .bic{width:13px;height:13px;
   margin:0;}
+/* The ribbon's density rungs restyle every small button in the editor,
+   and each ribbon tab settles on its own rung. The zoom readout here
+   keeps one padding and one floor through all of them, or the bar's
+   right end moved with every change of ribbon tab. */
+.deck .sht-zoom .deck-zoombar .dbtn.rbn-sm{padding:0 8px;gap:4px;}
+.deck .sht-zoom #zoom-val{min-width:calc(9ch + 18px);}
 /* a drag: the tab picked up dims, a line shows where it will land */
 .sht-tab.sht-dragging{opacity:.5;}
 body.sht-drag-on,body.sht-drag-on *{cursor:grabbing!important;
@@ -7335,9 +7392,20 @@ body.light .sht-check{color:var(--ink-2);}
   text-overflow:ellipsis;white-space:nowrap;}
 .bp-none{margin:6px 2px;font:12px var(--sans);color:var(--chrome-ink-2);}
 .bp-pv{min-width:0;min-height:0;overflow:auto;padding-bottom:12px;}
-.bp-foot{display:flex;align-items:center;gap:8px;padding:10px 16px;
+.bp-foot{display:flex;align-items:center;gap:8px;padding:12px 16px;
   border-top:1px solid #ffffff1a;}
-.bp-count{font:12px var(--sans);color:var(--chrome-ink-2);}
+.bp-count{font:13px var(--sans);color:var(--chrome-ink-2);}
+/* a dialog in the middle of the window, the page dimmed round it, with
+   buttons of a dialog's size at its foot */
+.deck-overview.bnd-pick{align-items:center;justify-content:center;
+  background:var(--overlay);}
+.bnd-pick .bp-dlg{display:flex;flex-direction:column;
+  width:min(920px,calc(100vw - 48px));height:min(600px,calc(100vh - 64px));
+  background:var(--chrome-2);border:1px solid var(--chrome-line);
+  border-radius:12px;box-shadow:0 24px 70px var(--shadow);overflow:hidden;}
+.bnd-pick .ovw-t{font:600 15px var(--sans);color:var(--chrome-ink);}
+.bnd-pick .bp-foot .dbtn.prt-b{font-size:13px;padding:7px 14px;gap:7px;}
+.bnd-pick .bp-foot .dbtn.prt-b[hidden]{display:none;}
 @media (max-width:720px){
   .bnd-pick .bp-body{grid-template-columns:1fr;}
   .bp-pv{display:none;}
@@ -7467,10 +7535,11 @@ body.light .canvas-menu .vw-opt.on{color:var(--ink);}
    position:fixed, not absolute: .deck-create scrolls, and an absolutely
    positioned child would scroll away from the edge it is supposed to be
    sitting on. The shared rail remains live in the editor, so the handle
-   begins after its width rather than at the window's left edge. */
+   begins after its width rather than at the window's left edge. The
+   files pane's tab is inside the column's padding, so it adds nothing. */
 .film-resize{display:none;position:fixed;top:0;bottom:0;width:6px;
   z-index:130;cursor:col-resize;
-  left:calc(var(--deck-left,var(--presrail-w)) + var(--deck-tab-w,0px)
+  left:calc(var(--deck-left,var(--presrail-w))
     + clamp(150px,var(--film-w,min(var(--dc-w),200px)),
     var(--film-max,46vw)) - 3px);}
 .deck.editing .film-resize{display:block;}
@@ -8102,8 +8171,6 @@ body.light .stm-edit{background:var(--chrome-1,#f4f7fa);
 body.light .stm-ren{background:var(--input-bg);
   border-color:var(--border-strong);color:var(--ink);}
 .stm-row{display:flex;align-items:center;gap:6px;padding:2px 3px;}
-.stm-empty{padding:7px 4px;color:var(--chrome-ink-2);font-size:11.5px;
-  line-height:1.4;}
 .stm-spec{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;line-height:1.15;}
 .stm-sz{font-family:var(--mono);font-size:9.5px;color:var(--chrome-ink-2);flex:none;}
@@ -10816,15 +10883,6 @@ body.light .fdp-pick{background:#fff;}
    custom shows, not a single presentation's own. */
 .deck.fdp-open #edit-tools .rbn-grp[data-tab="present"]:not(#pr-folder){
   display:none;}
-/* An empty logbook shows a faint prompt on its first line; the first letter
-   typed removes it. */
-/* (a new one's box holds nothing at all until the first key: :empty) */
-.lb-body.lb-live .lb-tx:empty,
-.lb-body.lb-live .lb-tx>p.an-p:only-child:has(>br:only-child){position:relative;}
-.lb-body.lb-live .lb-tx:empty::before,
-.lb-body.lb-live .lb-tx>p.an-p:only-child:has(>br:only-child)::before{
-  content:'Start writing here';position:absolute;left:0;top:0;
-  pointer-events:none;opacity:.42;white-space:nowrap;}
 /* See it: actual size, and from a distance */
 .pf-see{display:inline-flex;align-items:center;gap:6px;margin-left:auto;}
 .pf-see-l{font-size:12px;color:var(--chrome-ink-2,#93a8ba);}
@@ -10902,7 +10960,7 @@ body.light .rs-find{background:#fff;color:var(--ink);}
 body.light .fdp-opt b{color:var(--ink);}
 body.light .fdp-why{color:var(--ink-2,#555);}
 /* a file's menu names the file as it reads, its first letter as typed */
-.sh-menu .hd-lab.fdp-mh::first-letter{text-transform:none;}
+.hd-lab.fdp-mh::first-letter{text-transform:none;}
 .sh-menu .vw-opt.fdp-del{color:var(--danger,#e06c6c);}
 /* hidden from the tabs: last in the list, quieter, and said */
 .fdp-row.fdp-hid{opacity:.72;}
@@ -11057,12 +11115,6 @@ body.light .sht-add-tile{color:var(--ink);border-color:#0000001f;
 .sht-fold-h{padding-top:8px;}
 .sh-menu .hd-lab.sht-fold-h{margin-top:4px;border-top:1px solid
   var(--chrome-line,#ffffff1a);}
-/* The Open picker's choice, at its foot */
-.bp-ways{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;
-  font-size:13px;margin-left:10px;}
-.bp-way{display:inline-flex;align-items:center;gap:5px;cursor:pointer;}
-.bp-way[hidden]{display:none;}
-.bp-edit{padding-left:12px;border-left:1px solid var(--chrome-line,#ffffff24);}
 /* One settings row with its control at the end */
 .pz-opt.pz-row{align-items:center;justify-content:space-between;}
 .pz-opt.pz-sub{margin-left:24px;}
@@ -11102,8 +11154,12 @@ body.light .film-contents{color:var(--ink);}
 .deck-status:not(.unsaved){display:none!important;}
 #dc-save{display:inline-flex;align-items:center;gap:5px;position:relative;}
 #dc-save .bic{width:13px;height:13px;}
-#dc-save.sv-dirty::after{content:"";width:6px;height:6px;border-radius:50%;
-  background:var(--warning,#e0b050);margin-left:2px;flex:none;}
+/* the dot sits in the button's corner, out of its row: the button is as
+   wide with work unwritten as without, so nothing beside it (the search
+   box above is fitted to it) moves each time an edit is made or saved */
+#dc-save.sv-dirty::after{content:"";position:absolute;top:2px;right:2px;
+  width:6px;height:6px;border-radius:50%;
+  background:var(--warning,#e0b050);}
 .dc-mi .dc-kbd{margin-left:auto;padding-left:18px;font-size:11px;
   color:var(--chrome-ink-3,#6f8293);}
 #sv-now{display:flex;align-items:center;}
@@ -11552,9 +11608,11 @@ body.light .sw,body.light .sw.sw-tok,body.light .sw-rc{border-color:#0000002e;}
 .deck.rbn-dense .edit-tools .rbn-grp.rbn-lone>.rbn-row>.dbtn,
 .deck.rbn-dense .edit-tools .rbn-grp.rbn-lone>.rbn-row>.sh-drop>.dbtn:not(.tx-caret),
 .deck.rbn-dense .edit-tools .rbn-grp.rbn-lone>.rbn-row>.dc-menuwrap>.dbtn{gap:3px;}
-/* ...and the row at its roomiest: the same height, wider and larger type */
-.deck.erc-roomy{--rbn-tile-w:82px;--rbn-col-gap:5px;--rbn-btn-px:10px;
-  --rbn-btn-gap:6px;--rbn-grp-px:12px;}
+/* ...and the row at its roomiest: the same height, wider and larger type.
+   A button's own padding is set on the ribbon and not on the deck, so the
+   small buttons outside it keep theirs (the rungs above). */
+.deck.erc-roomy{--rbn-tile-w:82px;--rbn-col-gap:5px;--rbn-grp-px:12px;}
+.deck.erc-roomy .edit-tools{--rbn-btn-px:10px;--rbn-btn-gap:6px;}
 .deck.erc-roomy .edit-tools .dbtn,.deck.erc-roomy .rbn-geom .geo,
 .deck.erc-roomy .rbn-geom input,.deck.erc-roomy .cell-lab{font-size:13.5px;}
 .deck.erc-roomy .rbn-geom input{width:66px;}
@@ -11579,6 +11637,8 @@ body.light .sw,body.light .sw.sw-tok,body.light .sw-rc{border-color:#0000002e;}
 .an-tx.pv-run-b::selection{background:var(--pv);}
 /* the words a size box or typeface list is about to change (keptMark) */
 ::highlight(jv-kept){background:var(--sel-bg,#3b82f680);}
+/* the words Find is on, lit as its list marks them (60 paintHit) */
+::highlight(jv-find){background-color:var(--cyan);color:var(--on-accent);}
 ::highlight(jv-pv-c){color:var(--pv);}
 ::highlight(jv-pv-b){background-color:var(--pv);}
 .an-tx.pv-box{color:var(--pv)!important;}
@@ -12272,8 +12332,6 @@ body.light .kit-card.on{background:#0000000d;}
   background:color-mix(in srgb,var(--cyan) 22%,transparent);}
 body.light .lb-hf-bar{background:#fff;color:#1b2733;border-color:#d5dde5;}
 .lb-keep-menu,.lb-dc-menu{min-width:250px;}
-/* (two lines of words at the narrowest, not three) */
-#lb-apart,#lb-keep{min-width:65px;}
 /* a tick beside what is on */
 .lb-menu .lb-tickmi::before{content:"";display:inline-block;width:1.4em;}
 .lb-menu .lb-tickmi[aria-checked="true"]::before{content:"\2713";}
@@ -12782,6 +12840,7 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
 .sht-tight .deck-zoombar .zb-hist{margin-right:2px;}
 .sht-tight .sht-zoom .deck-zoombar .dbtn.rbn-ico{width:22px;}
 .sht-tight .sht-zoom .deck-zoombar .dbtn.rbn-sm{padding:0 4px;}
+.sht-tight .sht-zoom #zoom-val{min-width:calc(9ch + 10px);}
 .sht-tight .sht-tab{padding-left:8px;gap:5px;}
 /* ...and with none for the tab on screen, a logbook's word count goes */
 .deck-sheets.sht-lean .sht-words{display:none;}
@@ -13448,8 +13507,9 @@ body.light .src-place:hover{background:var(--surface-hover);}
 /* (the selected notes' Pin, Colour and Labels are the bar over them on the
    page, and an open note's are along its foot: Filter makes way while
    notes are selected, its Label, Type and Colour the bar's again. 59c
-   jnHomeSync sets jn-picked) */
+   jnHomeSync sets jn-picked; jn-bare is a page with no notes yet) */
 .deck.kind-notes.jn-picked:not(.jn-oncard) #edit-tools .rbn-jnfilt,
+.deck.kind-notes.jn-bare:not(.jn-oncard) #edit-tools .rbn-jnfilt,
 .deck.kind-notes.jn-nocards:not(.jn-oncard) #edit-tools .rbn-jnpick{
   display:none!important;}
 /* the selected notes' own group, there only while notes are selected */
@@ -13775,7 +13835,6 @@ button.jn-chip:hover{background:color-mix(in srgb,var(--chrome-ink) 20%,transpar
 .jn-ed-title{display:block;box-sizing:border-box;width:100%;resize:none;
   overflow:hidden;border:0;outline:0;background:transparent;color:inherit;
   font:600 17px/1.35 var(--sans);padding:14px 44px 4px 18px;}
-.jn-ed-title::placeholder,.jn-it-t::placeholder{color:var(--chrome-ink-3);}
 /* A note's other names, the line under its title */
 .jn-ed-alias{display:block;box-sizing:border-box;width:100%;border:0;outline:0;
   background:transparent;color:var(--chrome-ink-2);
@@ -13793,8 +13852,6 @@ button.jn-chip:hover{background:color-mix(in srgb,var(--chrome-ink) 20%,transpar
 .jn-ed-body{outline:0;min-height:3.2em;font:14.5px/1.55 var(--sans);
   overflow-wrap:anywhere;cursor:text;}
 .jn-ed-take .jn-ed-body{min-height:2.2em;}
-.jn-ed-body.is-blank::before{content:attr(data-ph);color:var(--chrome-ink-3);
-  float:left;height:0;pointer-events:none;}
 .jn-ed .jn-chips{padding:2px 18px 8px;}
 .jn-ed-when{padding:0 18px 4px;text-align:right;font:11px var(--sans);
   color:var(--chrome-ink-3);}
@@ -14838,8 +14895,6 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .jn-cut{display:block;margin-top:6px;font:500 11.5px/1.3 var(--sans);
   color:var(--chrome-ink-2);}
 /* the open note: its title and words show where the caret is */
-.jn-ed-title::placeholder,.jn-it-t::placeholder,
-.jn-ed-body.is-blank::before{color:var(--chrome-ink-3);opacity:1;}
 .jn-modal .jn-ed-title:focus-visible,.jn-modal .jn-ed-body:focus-visible{
   box-shadow:-10px 0 0 -8px color-mix(in srgb,var(--chrome-ink) 34%,transparent);}
 /* Under the note: Add and This note's buttons, then, on a row of its own
@@ -14847,6 +14902,9 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
    saved, and Close. */
 .jn-ed-acts{gap:4px;padding:6px 10px 8px;}
 .jn-ed-acts .jn-btn{padding:6px 8px;min-height:30px;}
+/* a note open over the page is 720px wide: its buttons stand closer, so
+   the row of them stays one row */
+.jn-modal .jn-ed-acts .jn-btn{padding-left:3px;padding-right:3px;gap:3px;}
 .jn-ed-acts .jn-close{border-color:var(--chrome-line);margin-left:4px;}
 .jn-ed-brk{flex:0 0 100%;height:0;}
 .jn-ed-acts .jn-ed-add{border-color:var(--chrome-line);font-weight:600;}
@@ -15106,6 +15164,7 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .deck .edit-tools .rbn-row>.fx-tile.rbn-tall,
 .deck .edit-tools .rbn-row>.rbn-tall:not(.strip-frame)>.fx-tile,
 .deck .edit-tools .rbn-row .fx-strip.big-strip>.fx-tile,
+.deck .edit-tools .rbn-row .fx-strip.big-strip>.sh-drop>.fx-tile,
 .deck .edit-tools .rbn-grp.rbn-lone>.rbn-row>.dbtn,
 .deck .edit-tools .rbn-grp.rbn-lone>.rbn-row>.sh-drop>.dbtn:not(.tx-caret),
 .deck .edit-tools .rbn-grp.rbn-lone>.rbn-row>.dc-menuwrap>.dbtn,
@@ -15124,6 +15183,7 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .deck.erc-roomy .edit-tools :is(.rbn-row>.fx-tile.rbn-tall,
   .rbn-row>.rbn-tall:not(.strip-frame)>.fx-tile,
   .rbn-row .fx-strip.big-strip>.fx-tile,
+  .rbn-row .fx-strip.big-strip>.sh-drop>.fx-tile,
   .rbn-grp:is(.rbn-lone,.rbn-grow)>.rbn-row>.dbtn,
   .rbn-grp:is(.rbn-lone,.rbn-grow)>.rbn-row>:is(.sh-drop,.dc-menuwrap)>.dbtn:not(.tx-caret),
   .rbn-foldwrap>.fx-tile.rbn-foldbtn:not(.has-val)>span){

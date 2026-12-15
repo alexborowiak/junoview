@@ -4,7 +4,7 @@
   /* The viewer bar's measurements, defined once. The values match the deck
      ribbon so the two bars are one system: a ~14px icon, a 4px gap, the
      label and 5px of side padding. The height is a 28px target. */
-  --ab-btn-h:28px;--ab-btn-px:5px;--ab-btn-gap:4px;--open-tabs-h:37px;}
+  --ab-btn-h:28px;--ab-btn-px:5px;--ab-btn-gap:4px;--open-tabs-h:34px;}
 body.presrail-min{--presrail-w:46px;}
 
 /* ---------- compact file utility line, optional tabs, reader controls --- */
@@ -221,9 +221,12 @@ body.rbc1 .appbar .toggle:not(.fz-step):not(.fz-val){
 .nb-filebar{min-height:42px;padding:4px 8px;}
 /* while the open files are tabs, the tab names the file (its tooltip is
    the path, and Info has the rest), so the two-line identity is hidden and
-   the row is one button high */
+   the row is one button high: the height, padding and left inset the
+   editor's title row has with the tabs in it (deck.css .deck-qat), so the
+   tabs do not move when the editor opens or closes */
 body.tabs-row-on .nb-file-ident{display:none!important;}
-body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);}
+body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);
+  padding-top:3px;padding-bottom:3px;}
 .nb-file-spacer{flex:1;min-width:8px;}
 /* The reader's primary Present action uses the editor's quiet accented
    outline, not the filled state used for an already-selected toggle. */
@@ -240,7 +243,7 @@ body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);}
    anything else. */
 .open-tabs-row{display:flex;align-items:flex-end;gap:2px;flex:0 1 auto;
   min-width:220px;align-self:stretch;box-sizing:border-box;
-  margin-bottom:-4px;}
+  margin-bottom:-3px;}
 .open-tabs-row[hidden],.open-tabs-row [hidden]{display:none!important;}
 /* the button for the side list sits at the title row's far right: a worded
    button, not a tab, and never squeezed (the strip scrolls first). Open,
@@ -258,6 +261,18 @@ body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);}
 .open-tabs-row .ot-plus[aria-expanded="true"]{
   border-color:var(--chrome-ink-3,#ffffff40);color:var(--chrome-ink,#d7e3ec);}
 .open-tabs-row .ot-plus .bic{width:12px;height:12px;}
+/* Open, moved out of the tab row to the title row's right (app.js
+   homeTabsRow): the same outlined button, shown while the row is */
+.ot-plus#ot-plus{flex:none;align-self:center;height:24px;margin:0 6px;
+  padding:0 9px;gap:6px;background:none;box-shadow:none;
+  border:1px solid var(--chrome-line,#ffffff1f);border-radius:6px;
+  color:var(--chrome-ink-2,#8ba0b2);font:11.5px var(--sans);
+  white-space:nowrap;}
+.ot-plus#ot-plus:hover,.ot-plus#ot-plus[aria-expanded="true"]{
+  border-color:var(--chrome-ink-3,#ffffff40);color:var(--chrome-ink,#d7e3ec);}
+.ot-plus#ot-plus .bic{width:12px;height:12px;}
+.ot-plus#ot-plus[hidden],body:not(.tabs-row-on) .ot-plus#ot-plus{
+  display:none!important;}
 /* Quick note and its options' caret are one split button */
 .open-tabs-row .ot-note{margin-right:0;border-top-right-radius:0;
   border-bottom-right-radius:0;}
@@ -314,6 +329,17 @@ body.welcoming .top-tabstrip .tab.current .tab-ico,
 body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-ico{
   color:var(--cyan);}
 .top-tabstrip .tab-t{max-width:170px;}
+/* A tab is as wide unlit as lit. Its name is bold while it is the one on
+   screen, and bold words are wider, so lighting a tab moved every tab and
+   button after it. The name is repeated in data-t (app.js tabBoldRoom;
+   Home's is in page.html) and drawn bold above the name, unseen and of no
+   height, so the tab always has the room its bold name needs. */
+.open-tabs-row .ot-home .btxt[data-t]::before,
+.top-tabstrip .tab-t[data-t]::before{content:attr(data-t);display:block;
+  height:0;overflow:hidden;visibility:hidden;font-weight:600;
+  white-space:nowrap;}
+.top-tabstrip .top-pres-tab.draftonly .tab-t[data-t]::before{
+  content:attr(data-t) " \2022";}
 /* the reader's title row: its tabs join the filter row under it, which
    is the header's own colour; the line along the bottom is drawn inside
    the row so the tab on screen can cover it */
@@ -347,6 +373,10 @@ body.tabs-row-on .nb-filebar{border-bottom-width:0;
 .top-tabstrip .tab{position:relative;gap:6px;}
 .top-tabstrip .top-pres-main{gap:6px;}
 .top-tabstrip .tab-b{padding:4px 4px;}
+/* ...and stands at the tab's far end whatever the name's length: a short
+   name leaves room in a tab of the least width, and the x stood in the
+   middle of it */
+.top-tabstrip .tab>.tab-b{margin-left:auto;}
 .top-tabstrip .tab:not(.tab-sub)::before{content:"";position:absolute;
   left:0;top:9px;bottom:8px;width:1px;pointer-events:none;
   background:var(--chrome-line,#ffffff1f);}
@@ -1816,11 +1846,11 @@ body.welcoming .welcome-top{min-height:calc(100vh - 30px);}
 .wk-door[aria-pressed="true"] .wk-ic{color:var(--accent);}
 .wk-door[aria-pressed="true"]::after{content:"";position:absolute;left:0;
   right:0;bottom:-1px;height:3px;background:var(--accent);}
-.wj-intro{margin:0 0 14px;font:400 15px/1.5 var(--sans);
+.wj-intro{margin:0 0 22px;font:400 15px/1.5 var(--sans);
   color:var(--ink-3);text-wrap:pretty;}
 /* the line about the kind, and its guides right after it */
-.wj-introrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;
-  margin:0 0 14px;}
+.wj-introrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;
+  margin:0 0 22px;}
 .wj-introrow .wj-intro{margin:0;}
 .wj-guides{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;
   border:1px solid var(--line);border-radius:6px;background:none;
@@ -1869,13 +1899,13 @@ body.welcoming .welcome-top{min-height:calc(100vh - 30px);}
 .dr-code{font:600 8px var(--mono);fill:#15140f;letter-spacing:0;}
 .dr-fn{fill:#185fa5;}
 .dr-st{fill:#0f6e56;}
-.wj-side{margin-top:20px;}
+.wj-side{margin-top:30px;}
 .wj-side[hidden]{display:none;}
 /* the side's buttons: one row, on the left as the line over them is */
-.wj-doors{display:flex;flex-wrap:wrap;gap:8px;}
+.wj-doors{display:flex;flex-wrap:wrap;gap:10px;}
 /* a side is one ruled list with its pinned rows first (a lit pin marks
    them) */
-.wj-list{display:flex;flex-direction:column;min-width:0;margin-top:18px;
+.wj-list{display:flex;flex-direction:column;min-width:0;margin-top:30px;
   border-top:1px solid var(--line);}
 /* every button on a side is the same box, with a label and an icon, links
    included */
@@ -1897,18 +1927,21 @@ body.welcoming .welcome-top{min-height:calc(100vh - 30px);}
 .wj-new:focus-visible{outline:2px solid var(--cyan);outline-offset:1px;}
 /* Live servers is shown only where there are servers */
 .wj-new[hidden]{display:none;}
-/* Example presentation's menu, under its button: one row per deck */
+/* Home's New and Open menus and the example presentations', under their
+   buttons: one row each. In the app's colours, as its other menus are
+   (the web build's Home re-inks them: body.jv-site below). */
 .wj-exwrap{position:relative;display:inline-flex;}
 .wj-exwrap[hidden]{display:none;}
 .wj-caret{font-size:10px;opacity:.8;}
 .wj-exmenu{position:absolute;top:calc(100% + 4px);left:0;z-index:30;
   display:flex;flex-direction:column;gap:2px;min-width:100%;padding:4px;
-  background:var(--surface,#fff);border:1px solid var(--line);
+  background:var(--chrome-2,var(--surface,#fff));
+  border:1px solid var(--chrome-line,var(--line));
   border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.28);}
 .wj-exmenu[hidden]{display:none;}
 .wj-exitem{display:flex;align-items:center;gap:8px;padding:7px 12px;
   border-radius:6px;font-family:var(--sans);font-size:13px;font-weight:600;
-  color:var(--ink);text-decoration:none;white-space:nowrap;}
+  color:var(--chrome-ink,var(--ink));text-decoration:none;white-space:nowrap;}
 .wj-exitem[hidden]{display:none;}
 button.wj-exitem{border:0;background:none;cursor:pointer;text-align:left;}
 /* The interactive guides of one kind (app.js guidePanel): a list under the
@@ -1958,6 +1991,9 @@ body:not(.light) .wj-none{color:var(--ink-3);}
 .recent-i:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);}
 .recent-i:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px;}
 .recent-ic{flex:none;font-size:12px;line-height:1;color:var(--accent);}
+/* on Home, room inside each row and between a row's name and its line */
+.wj-list .recent-i{padding:15px 10px;gap:13px;}
+.wj-list .recent-txt{gap:4px;}
 .recent-ic .bic{width:16px;height:16px;opacity:1;}
 /* a presentation's row: its first slide where the icon was. The cell is
    the picture's size before the picture is there, the icon in the middle
@@ -2103,6 +2139,7 @@ mark.jv-hit.on{background:#cf9a4e;color:#16202b;
 /* a link never breaks in two: on a phone the row wraps between links */
 .welcome-links a{color:var(--cyan-deep);text-decoration:none;
   white-space:nowrap;display:inline-flex;align-items:center;gap:6px;}
+.welcome-links a[hidden]{display:none!important;}
 .welcome-links a .bic{width:14px;height:14px;opacity:.85;}
 .welcome-links a:hover{text-decoration:underline;}
 /* Install app's steps for this browser, shown when it gave no prompt */
@@ -3144,12 +3181,13 @@ body.jv-site .welcome-id{display:none;}
 body.jv-site .welcome-top{display:grid;
   grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   grid-template-areas:". links ." ". . ." "hero hero hero"
-    "jump jump jump" "down down down" ". . .";
+    "jump jump jump" ". . ." "down down down";
   /* a fixed room over the wordmark, so the filters stay put whichever
      list is under them (a share of the spare room would move them by the
-     difference between two lists' heights) */
-  grid-template-rows:auto clamp(28px,6vh,64px) auto auto auto
-    minmax(20px,1fr);
+     difference between two lists' heights). The way down is last, at the
+     foot of the screen, with the spare room above it. */
+  grid-template-rows:auto clamp(28px,6vh,64px) auto auto minmax(36px,1fr)
+    auto;
   align-items:center;column-gap:28px;max-width:1200px;margin:0 auto;
   padding:22px clamp(16px,4vw,48px) 18px;min-height:calc(100vh - 40px);}
 .lp-mark{margin:0;font:800 25px/1 var(--lp-head);letter-spacing:-.03em;
@@ -3326,9 +3364,9 @@ body.jv-site .lp-down:focus-visible{outline:2px solid var(--lp-hi-ink);
   /* the links, then the version, each centred over the wordmark: in the
      corner the version would sit on the links */
   body.jv-site .welcome-top{grid-template-columns:minmax(0,1fr);
-    grid-template-areas:"links" "ver" "." "hero" "jump" "down" ".";
-    grid-template-rows:auto auto minmax(22px,1fr) auto auto auto
-      minmax(16px,1fr);
+    grid-template-areas:"links" "ver" "." "hero" "jump" "." "down";
+    grid-template-rows:auto auto minmax(22px,1fr) auto auto
+      minmax(28px,1fr) auto;
     column-gap:14px;padding-top:18px;}
   body.jv-site .welcome-links{grid-area:links;justify-self:center;
     position:static;flex-direction:row;flex-wrap:wrap;
@@ -4305,6 +4343,8 @@ body.slide-editing.files-auto:not(.files-peek) .filespane-tab{display:flex;}
 body.files-right .filespane-tab{left:auto;right:0;border-left:1px solid
   var(--chrome-line);border-right:0;border-radius:7px 0 0 7px;}
 body.doc-presenting .filespane-tab{display:none!important;}
+/* an editor menu is open: the tab would sit over it (overlaySync) */
+body.deck-menu-open .filespane-tab{visibility:hidden;}
 body.slide-editing:not(.files-open):not(.files-right),
 body.slide-editing.files-auto:not(.files-right){--deck-tab-w:24px;}
 /* narrower still, it floats over the editor -- under the editor's own
