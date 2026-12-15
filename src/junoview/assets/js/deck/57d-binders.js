@@ -81,8 +81,18 @@
   }
   /* the binder whose member is on screen, or '' */
   function binderOn(){
-    return (binderCtx&&!deckEl.hidden&&pres&&pres.name
-      &&binderHas(binderCtx.name,pres.name))?binderCtx.name:'';
+    if(!(binderCtx&&!deckEl.hidden&&pres&&pres.name)) return '';
+    if(binderHas(binderCtx.name,pres.name)) return binderCtx.name;
+    /* An empty project taken up is the one in hand over the file that
+       was loaded under its page (it has none of its own to load), until
+       another file is opened (projEmptyHand) or its first file is loaded
+       in its place (binderOwnOn) */
+    return (binderCtx.under===pres.name&&!!binderRec(binderCtx.name))
+      ?binderCtx.name:'';
+  }
+  /* project `bn` in hand with a file of its own under its page */
+  function binderOwnOn(bn){
+    return binderOn()===bn&&binderHas(bn,pres.name);
   }
   /* every copy kept in a binder, listed under its binder (the Files pane)
      and found by search, not loose among the presentations */
@@ -316,7 +326,15 @@
         var fn=(typeof folderFromGroup==='function')?folderFromGroup(nm):'';
         if(fn){binderOpen(fn,nm);return true;}
         groupCtxFor(nm);return false;}
+      /* the file under an empty project's page (projEmptyHand), chosen by
+         its own tab: the project's page goes with the project */
+      var under=!!binderCtx&&binderCtx.under===nm;
       binderCtx=null;
+      if(under){
+        if(typeof projPageClose==='function') projPageClose(true);
+        if(typeof folderPageClose==='function'&&$('#deck-folder'))
+          folderPageClose();
+      }
       /* the file on screen in a binder, opened by itself: the binder's
          page goes too, so File control does not stay up over a file that
          is no longer in a binder */
@@ -327,6 +345,9 @@
        was left, tabs and all; one not open opens on File control with
        nothing open */
     var back=rawOpenNames().indexOf(nm)>=0;
+    /* one left with nothing open opens with nothing open again */
+    if(back&&typeof projTabs==='function'&&projRec(nm)&&!projTabs(nm).length)
+      back=false;
     binderOpen(nm);
     /* a folder opened from outside opens on its front page */
     if(typeof folderPageSoon==='function') folderPageSoon(nm,back?'back':false);
@@ -336,6 +357,12 @@
     var b=binderRec(nm);
     if(!b) return;
     binderAlone='';
+    /* another project's page (its File control, a picture) does not stay
+       up over this one */
+    if(typeof projPageBn!=='undefined'&&projPageBn&&projPageBn!==nm)
+      projPageClose(true);
+    if(typeof fdpFor!=='undefined'&&fdpFor&&fdpFor!==nm&&$('#deck-folder'))
+      folderPageClose();
     /* a file and its copy in the binder are made one, before the files
        are made one presentation each */
     if(typeof binderTwins==='function'&&binderTwins(nm)){
@@ -372,11 +399,9 @@
       return;
     }
     if(!to){
-      /* nothing to show, so nothing is open: show the picker, and open
-         the binder with what it adds */
-      toast('“'+nm+'” holds no presentations yet — tick the ones to '
-        +'put in it',6000);
-      binderAddDialog(nm);
+      /* an empty project opens as itself, on File control, ready for its
+         first file */
+      projEmptyHand(nm);
       return;
     }
     noteSessionOpen(nm);   /* the binder's tab: its members have none */
@@ -524,13 +549,14 @@
   /* ---- The picker ----
      Your presentations by folder, to tick, with Find. Each one's slides
      show beside the list as you point at it or reach it with the keys.
-     Both ways in are at the foot: linked, or as copies kept here. The
-     list is one Tab stop: Up and Down, Space to tick, Enter to add the
-     ticked ones linked, Escape to close. */
+     The foot copies or moves the ticked ones into the project. The list
+     is one Tab stop: Up and Down, Space to tick, Enter to copy the ticked
+     ones in, Escape to close. */
   var bpState=null;   /* {nm, picked:{name:1}, how} while it is open */
-  /* `how` 'open' is the bar's Open: one choice of open as link or copy
-     into the folder, a copy editable or read only, and a file from this
-     computer. When absent, both ways are at the foot. */
+  /* `how` 'open' is the bar's Open, which also takes a file from this
+     computer; 'link' (the Parts panel's Link a presentation in) keeps
+     each where it is, linked; 'relink:<name>' finds a linked file that
+     went missing. */
   function binderAddDialog(nm,how){
     var rows=binderCandidates(nm);
     if(!rows.length&&how!=='open'){
@@ -540,28 +566,24 @@
     }
     binderPickClose();
     bpState={nm:nm,picked:{},how:how||''};
+    /* a dialog in the middle of the window, the page dimmed round it */
     var ov=document.createElement('div');
     ov.className='deck-overview bnd-pick';ov.id='bnd-pick';
-    ov.setAttribute('role','dialog');
-    ov.setAttribute('aria-label','Add to “'+nm+'”');
+    ov.addEventListener('mousedown',function(e){
+      if(e.target===ov) binderPickClose();});
+    var dlg=document.createElement('div');dlg.className='bp-dlg';
+    dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');
+    dlg.setAttribute('aria-label','Add to “'+nm+'”');
+    ov.appendChild(dlg);
     var head=document.createElement('div');head.className='ovw-head';
     var t=document.createElement('span');t.className='ovw-t';
     var relink=(typeof how==='string'&&how.indexOf('relink:')===0)
       ?how.slice(7):'';
+    var linking=how==='link'||!!relink;
     t.textContent=relink?'Find “'+relink+'” among your presentations'
-      :(how==='open'?'Open in the project “':'Add to the project “')+nm+'”';
+      :(how==='open'?'Open in “':'Add to “')+nm+'”';
     head.appendChild(t);
-    head.appendChild(qBtn('Keep outside the project: each presentation stays '
-      +'among your presentations and is changed there; the project shows it '
-      +'as it is now. Bring into the project: everything in each presentation '
-      +'is kept in the project itself, changeable or read only; your '
-      +'presentations are not changed.',
-      'Opening in a project'));
-    var sp=document.createElement('span');sp.className='deck-spring';
-    head.appendChild(sp);
-    head.appendChild(partBtn('exit','Close','Close without adding (Esc)',
-      binderPickClose));
-    ov.appendChild(head);
+    dlg.appendChild(head);
     var body=document.createElement('div');body.className='bp-body';
     var col=document.createElement('div');col.className='bp-col';
     var find=document.createElement('input');
@@ -583,86 +605,40 @@
     hint.textContent='Point at a presentation to see its slides.';
     pv.appendChild(hint);
     body.appendChild(pv);
-    ov.appendChild(body);
+    dlg.appendChild(body);
     var foot=document.createElement('div');foot.className='bp-foot';
+    /* Open: a file from this computer too, at the foot's start */
+    if(how==='open'&&typeof folderOpenFromComputer==='function'){
+      var pc=partBtn('upload','From this computer…','Copy a Junoview file '
+        +'from this computer into “'+nm+'”',
+        function(){binderPickClose();folderOpenFromComputer(nm,false);});
+      pc.id='bp-computer';foot.appendChild(pc);
+    }
     var cnt=document.createElement('span');cnt.className='bp-count';
     cnt.id='bp-count';foot.appendChild(cnt);
     var sp2=document.createElement('span');sp2.className='deck-spring';
     foot.appendChild(sp2);
     foot.appendChild(partBtn('exit','Cancel','Close without adding (Esc)',
       binderPickClose));
-    /* Open: also a file from this computer, and the choice of the two
-       ways in, with the copy's edits ticked or not */
-    if(how==='open'&&typeof folderOpenFromComputer==='function'){
-      var pc=partBtn('open','From this computer…','Open a .junoview.html '
-        +'file from this computer in the project “'+nm+'”',
-        function(){
-          var asLink=!!($('#bp-how-link')||{}).checked;
-          var ro=!asLink&&!($('#bp-edit')||{checked:true}).checked;
-          binderPickClose();folderOpenFromComputer(nm,ro);});
-      pc.id='bp-computer';foot.insertBefore(pc,sp2);
-    }
-    if(how==='open'){
-      var ways=document.createElement('div');ways.className='bp-ways';
-      ways.setAttribute('role','radiogroup');
-      ways.setAttribute('aria-label','How to open them');
-      function way(id,words,tip,on){
-        var l=document.createElement('label');l.className='bp-way';
-        l.title=tip;
-        var r=document.createElement('input');r.type='radio';
-        r.name='bp-how';r.id=id;r.checked=!!on;
-        l.appendChild(r);l.appendChild(document.createTextNode(' '+words));
-        ways.appendChild(l);
-        return r;
-      }
-      /* the labels avoid the words "link" and "copy" */
-      var rl=way('bp-how-link','Keep outside the project','Each '
-        +'presentation stays among your presentations and is changed '
-        +'there; the project shows it as it is now',false);
-      var rc=way('bp-how-copy','Bring into the project','Everything in each '
-        +'presentation is kept in the project itself; your presentations are '
-        +'not changed',true);
-      /* and moved in: deletes the original, so the only one left is in
-         the project */
-      var rm=way('bp-how-move','Move into the project','Each presentation moves '
-        +'into the project',false);
-      var el=document.createElement('label');el.className='bp-way bp-edit';
-      el.title='Unticked, they are read only in the project';
-      var ec=document.createElement('input');ec.type='checkbox';
-      ec.id='bp-edit';ec.checked=true;
-      el.appendChild(ec);
-      el.appendChild(document.createTextNode(' Allow changes'));
-      ways.appendChild(el);
-      function sync(){el.hidden=!(rc.checked||rm.checked);binderPickSync();}
-      rl.addEventListener('change',sync);rc.addEventListener('change',sync);
-      rm.addEventListener('change',sync);
-      sync();
-      foot.insertBefore(ways,sp2);
-    }
-    var cp=partBtn('copy','Bring in','Everything in each is kept in this '
-      +'project; your presentations are not changed',
-      function(){binderPickAdd(true);});
-    cp.id='bp-copy';cp.hidden=how==='open'||!!relink;foot.appendChild(cp);
-    /* Move in, beside Bring in */
-    var mv=partBtn('folder','Move in','Each is moved into this project and '
-      +'is no longer among your presentations',
+    /* Two ways in, said plainly: a copy (the original is left as it is)
+       or the file itself, moved */
+    var mv=partBtn('folder','Move into project','Each moves into “'+nm
+      +'” and is no longer kept outside it',
       function(){binderPickAdd('move');});
-    mv.id='bp-move';mv.hidden=how==='open'||!!relink;foot.appendChild(mv);
-    var ln=partBtn(how==='open'?'open':'link',how==='open'?'Open'
-        :'Add, kept outside',
-      how==='open'?'Open the ticked presentations in the project “'+nm
-        +'” (Enter)':'Each presentation stays among your presentations and '
-        +'is changed there; the project shows it as it is now (Enter)',
-      function(){binderPickAdd(how==='open'?null:false);},'primary');
-    ln.id='bp-link';foot.appendChild(ln);
-    /* Find a linked file: the presentation ticked takes the missing
-       one's place in the folder */
-    if(relink){
-      ln.lastChild.textContent='Use in place of “'+relink+'”';
-      ln.title='The ticked presentation takes the place of “'+relink
-        +'” in the project “'+nm+'” (Enter)';
-    }
-    ov.appendChild(foot);
+    mv.id='bp-move';mv.hidden=linking;foot.appendChild(mv);
+    var cp=partBtn('copy','Copy into project','A copy of each goes into “'+nm
+      +'”; the original is left as it is (Enter)',
+      function(){binderPickAdd(true);},'primary');
+    cp.id='bp-copy';cp.hidden=linking;foot.appendChild(cp);
+    /* Link: each stays where it is and the project shows it; finding a
+       missing linked file puts the ticked one in its place */
+    var ln=partBtn('link',relink?'Use in place of “'+relink+'”':'Link',
+      relink?'The ticked presentation takes the place of “'+relink
+        +'” in “'+nm+'” (Enter)':'Each stays where it is and is changed '
+        +'there; “'+nm+'” shows it as it is now (Enter)',
+      function(){binderPickAdd(false);},'primary');
+    ln.id='bp-link';ln.hidden=!linking;foot.appendChild(ln);
+    dlg.appendChild(foot);
     binderPickRows(list,rows);
     /* the keys stop here: the editor's own (Delete took the slide on
        screen) never hear a key meant for this */
@@ -759,24 +735,17 @@
     if(!bpState) return;
     var n=Object.keys(bpState.picked).length;
     var c=$('#bp-count');
-    if(c) c.textContent=n?n+' chosen':'Tick the presentations to add';
-    var ln=$('#bp-link'),cp=$('#bp-copy');
-    /* The button says what it will do, in the picker's own words (no
-       "linked" or "copies"), and keeps Find a linked file's "Use in place
-       of", which would otherwise be overwritten the moment a row is
-       ticked. */
-    var how=bpState.how||'',inn=!!($('#bp-how-copy')||{}).checked,
-      mvn=!!($('#bp-how-move')||{}).checked;
+    if(c) c.textContent=n?n+' ticked':'Tick the presentations to add';
+    var ln=$('#bp-link'),cp=$('#bp-copy'),mv=$('#bp-move');
+    /* Each button says what it will do and to how many; Find a linked
+       file's "Use in place of" keeps its words. */
+    var how=bpState.how||'',num=n>1?' '+n:'';
     if(ln){
       ln.disabled=!n;
-      if(how.indexOf('relink:')!==0)
-        ln.lastChild.textContent=how==='open'
-          ?(n?(mvn?'Move '+n+' in':inn?'Bring '+n+' in':'Open '+n):'Open')
-          :(n?'Add '+n+', kept outside':'Add, kept outside');
+      if(how.indexOf('relink:')!==0) ln.lastChild.textContent='Link'+num;
     }
-    if(cp){cp.disabled=!n;cp.lastChild.textContent=n?'Bring '+n+' in':'Bring in';}
-    var mv=$('#bp-move');
-    if(mv){mv.disabled=!n;mv.lastChild.textContent=n?'Move '+n+' in':'Move in';}
+    if(cp){cp.disabled=!n;cp.lastChild.textContent='Copy'+num+' into project';}
+    if(mv){mv.disabled=!n;mv.lastChild.textContent='Move'+num+' into project';}
   }
   var bpPvT=null,bpPvFor='';
   function binderPickShow(name){
@@ -814,9 +783,11 @@
       /* nothing ticked: the one you are on */
       if(!Object.keys(bpState.picked).length&&(r||vis.length===1))
         binderPickToggle(r||vis[0]);
-      /* Enter opens the way the picker's choice says */
+      /* Enter is the foot's main button: Copy into project, or Link
+         where the picker links */
+      var how=bpState.how||'';
       if(Object.keys(bpState.picked).length)
-        binderPickAdd(bpState.how==='open'?null:e.shiftKey);
+        binderPickAdd(!(how==='link'||how.indexOf('relink:')===0));
       return;
     }
     if(inFind){
@@ -842,17 +813,12 @@
     clearTimeout(bpPvT);bpPvFor='';
     bpState=null;
   }
-  /* copy: as copies kept in the binder; else linked, as they are */
+  /* copy: as copies kept in the binder; 'move': moved in; else linked,
+     as they are */
   function binderPickAdd(copy){
     if(!bpState) return;
-    /* null means the Open picker decides, including whether a copy is
-       editable */
     var ro=false,move=false;
-    if(copy===null){
-      move=!!($('#bp-how-move')||{}).checked;
-      copy=move||!!($('#bp-how-copy')||{}).checked;
-      ro=copy&&!($('#bp-edit')||{checked:true}).checked;
-    }
+    if(copy===null) copy=true;
     if(copy==='move'){copy=true;move=true;}
     /* into the project's folder the list had selected */
     var loc=(typeof projAddDir==='string')?projAddDir:'';
@@ -892,13 +858,19 @@
     if(moved.length&&typeof projMoveIn==='function')
       moved.forEach(function(x){projMoveIn(nm,x[0],x[1]);});
     toast(added.length+' presentation'+(added.length===1?'':'s')
-      +(move?' moved into the project “':copy?' brought into the project “'
-        :' added to the project “')+nm+'”'
-      +(ro?', read only':'')+(move?' — only the copy in it is left':''),
-      move?7000:5000);
+      +(move?' moved into “':copy?' copied into “':' linked into “')+nm+'”'
+      +(ro?', read only':''),5000);
     if(!binderOn()) binderOpen(nm,added[0].deck);
-    /* Open shows what it opened */
+    /* Open shows what it opened, as a tab of the project */
+    else if(opening&&typeof projTabShow==='function')
+      projTabShow(nm,'d:'+added[0].deck);
     else if(opening) binderShow(added[0].deck,0);
+    /* an empty project's first files: the first is loaded under File
+       control, as when it is made there (projNewMake) */
+    else if(!binderOwnOn(nm)){
+      binderOpen(nm,added[0].deck);
+      if(typeof projEmptyOpen==='function') projEmptyOpen(nm);
+    }
     else {renderPresTabs();if(!deckEl.hidden) renderFilm();}
   }
   /* A new, blank presentation for project `nm`: in the project's brand
@@ -1114,7 +1086,8 @@
           return hit;
         });
       });
-    if(binderCtx&&binderCtx.name===old) binderCtx={name:nm};
+    if(binderCtx&&binderCtx.name===old)
+      binderCtx={name:nm,under:binderCtx.under};
     if(typeof folderRenamed==='function') folderRenamed(old,nm);
     /* what this browser showed last, by binder and by member */
     var at=binderAtAll(),moved=false;

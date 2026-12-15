@@ -497,7 +497,7 @@
     var scroll=jnEl('div','jn-ed-in');root.appendChild(scroll);
     var pics=jnEl('div','jn-ed-pics');scroll.appendChild(pics);
     var ti=jnEl('textarea','jn-ed-title');
-    ti.rows=1;ti.placeholder='Title';ti.value=note.title||'';
+    ti.rows=1;ti.value=note.title||'';   /* empty, it shows nothing */
     ti.setAttribute('aria-label','Title');
     scroll.appendChild(ti);
     /* the note's other names, a line under its title, which [[, Go to note
@@ -650,7 +650,7 @@
       bodyEl.setAttribute('role','textbox');
       bodyEl.setAttribute('aria-multiline','true');
       bodyEl.setAttribute('aria-label','Note');
-      bodyEl.setAttribute('data-ph',o.fresh?'Take a note':'Note');
+      /* an empty note shows nothing in it: no faint words under the caret */
       bodyEl.spellcheck=true;
       parasDraw(bodyEl,jnBodyParas(note));
       blank();
@@ -992,7 +992,24 @@
         if(tg) try{tg.focus({preventScroll:true});}catch(e){}
       }
     }
-    function optsOn(){return jnOptsOpen(root.clientWidth);}
+    /* Until open or shut is chosen, This note's buttons are out only
+       while they fit on one row: a note narrower than they need (the
+       quick note's) begins with them put away (optsTight, drawActs) */
+    var optsTight=false;
+    function optsOn(){
+      return jnOptsOpen(root.clientWidth)&&!(optsTight&&!jnPref('edopts',''));
+    }
+    /* the buttons out, nothing chosen, and the last of them on a row of
+       its own: they are put away (true: drawn again) */
+    function optsWrap(){
+      if(!acts.classList.contains('is-open')||jnPref('edopts','')
+         ||!acts.isConnected) return false;
+      var os=acts.querySelectorAll('.jn-o'),lead=acts.firstElementChild;
+      if(!(os.length&&lead&&os[os.length-1].offsetTop>lead.offsetTop+4))
+        return false;
+      optsTight=true;
+      return true;
+    }
     function moreMenu(b){
       commit(true);
       jnNoteMenu(b,page,note.id,{inEditor:true,close:close,
@@ -1085,6 +1102,7 @@
       if(o.layout!=='page') acts.appendChild(jnBtn(bic('tick'),'Close',
         'Close this note (Esc). What you wrote is kept',close,'jn-close'));
       acts.classList.toggle('is-open',open);
+      if(optsWrap()){drawActs();return;}
       var same=had?acts.querySelector('.'+had):null;
       if(same) try{same.focus({preventScroll:true});}catch(e){}
       saveSay();
@@ -1235,7 +1253,8 @@
         /* on the page now, so its width is known: a narrow note begins
            with This note's buttons put away (jnOptsOpen) */
         if(acts.querySelector('.jn-ed-opts')
-           &&optsOn()!==acts.classList.contains('is-open')) drawActs();
+           &&(optsOn()!==acts.classList.contains('is-open')||optsWrap()))
+          drawActs();
       },0);
     },id:note.id,
     /* kept on another page from here on (Keep in), still being written */

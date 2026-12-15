@@ -554,11 +554,14 @@ def test_a_logbook_s_insert_and_its_code_block(open_deck):
         pg.keyboard.type(ln)
     pg.wait_for_timeout(500)
     c = pg.evaluate("""() => {const p=document.querySelectorAll(
-      '.lb-tx p[data-st=pre]')[1].getBoundingClientRect();
+      '.lb-live .lb-tx p[data-st=pre]')[1].getBoundingClientRect();
       return [p.left+30,p.top+p.height/2]}""")
     pg.mouse.click(*c)
     pg.wait_for_timeout(250)
+    # Shift+right-click: a plain right-click on words is the browser's
+    pg.keyboard.down("Shift")
     pg.mouse.click(*c, button="right")
+    pg.keyboard.up("Shift")
     pg.wait_for_timeout(500)
     _shot(pg, "mmd-codeblock.png")
     pg.evaluate("[...document.querySelectorAll('#lb-menu button')].find(b=>"

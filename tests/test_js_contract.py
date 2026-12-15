@@ -91,12 +91,10 @@ RUNTIME_IDS = {
     "lb-menu",   # a logbook's right-click menu (57h lbMenu)
     "pfp-pop",   # a picture's details on All images (57w projImgPop)
     "pjt-nbpick",   # Figures from notebooks (57y projNbPick), made when opened
-    # the Open picker's choice (57d binderAddDialog), made with it
-    "bp-edit", "bp-how-copy", "bp-how-link",
-    # Move into the project, beside them (57d binderAddDialog); a
+    # Move into project, beside Copy into project (57d binderAddDialog); a
     # project's page in the slide's place and its references' field
     # (57w-projects.js), made when opened
-    "bp-how-move", "bp-move", "deck-pfile", "pfp-src",
+    "bp-move", "deck-pfile", "pfp-src",
     # the bar over a file another window is editing, and its Edit here
     # (57x-windows.js winBar), made the first time it is shown
     "win-bar", "win-bar-take",

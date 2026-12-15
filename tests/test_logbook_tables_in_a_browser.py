@@ -440,15 +440,17 @@ def test_rows_of_a_merged_cell_stay_together_and_the_header_comes_again(page, tm
     _cells(pg, 0, 0)
     _op(pg, "repeat")
     time.sleep(0.8)
-    assert pg.evaluate("document.querySelectorAll('.lb-ths').length") == 0
+    # (the page's own: its thumbnails are drawn from copies of it)
+    assert pg.evaluate("document.querySelectorAll('.lb-live .lb-ths').length") == 0
     _op(pg, "repeat")
     time.sleep(0.8)
-    assert pg.evaluate("document.querySelectorAll('.lb-ths').length") == len(starts)
+    assert (pg.evaluate("document.querySelectorAll('.lb-live .lb-ths').length")
+            == len(starts))
     # typing in the header redraws it on every page
     _cells(pg, 0, 1)
     pg.keyboard.type("Big ")
     time.sleep(0.8)
-    assert pg.evaluate("[...document.querySelectorAll('.lb-ths')]"
+    assert pg.evaluate("[...document.querySelectorAll('.lb-live .lb-ths')]"
                        ".every(h=>h.textContent.startsWith('StationBig Depth'))")
     # printed: each page its own part, the header at its top
     pg.keyboard.press("Escape")
@@ -566,7 +568,10 @@ def test_the_right_click_menu_and_the_row_fits(page):
     xy = pg.evaluate("""() => {const r=document.querySelectorAll(
       '.lb-live .lb-tx p[data-tbl]')[2].children[1].getBoundingClientRect();
       return [r.left+8,r.top+9];}""")
+    # Shift+right-click: a plain right-click on words is the browser's
+    pg.keyboard.down("Shift")
     pg.mouse.click(xy[0], xy[1], button="right")
+    pg.keyboard.up("Shift")
     time.sleep(0.4)
     words = pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')]"
                         ".map(b=>b.textContent.trim())")

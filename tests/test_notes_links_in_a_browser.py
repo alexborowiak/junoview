@@ -289,14 +289,15 @@ def test_a_link_in_a_slide_or_a_logbook_opens_the_note(pg):
     # Link in, in a logbook: the link in the note's paragraphs
     pg.evaluate("SemApp.deckChoose('paper')")
     time.sleep(1.5)
-    at = pg.evaluate("""() => {const p=[...document.querySelectorAll('.lb-tx p')]
+    at = pg.evaluate("""() => {const p=[...document.querySelectorAll(
+      '.lb-live .lb-tx p')]
         .find(p=>p.textContent.includes('Some words'));
         const r=p.getBoundingClientRect();return [r.left+30,r.top+r.height/2];}""")
     pg.mouse.click(at[0], at[1])
     time.sleep(.4)
     pg.evaluate("SemApp.notesPutIn(['k4'],true)")
     time.sleep(1)
-    sel = ".lb-tx p[data-nt=k4] a[data-jn=k9]"
+    sel = ".lb-live .lb-tx p[data-nt=k4] a[data-jn=k9]"
     assert pg.evaluate(f"!!document.querySelector('{sel}')")
     pg.evaluate(f"document.querySelector('{sel}').scrollIntoView("
                 "{block:'center'})")

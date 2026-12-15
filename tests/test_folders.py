@@ -353,10 +353,10 @@ def test_the_bars_add_and_the_folders_tabs():
     assert "run:true" not in tabs
     go = lift_fn(deck, "shtGo")
     assert "if(t.deck!==pres.name){binderShow(t.deck,t.at);return;}" in go
-    # Open: link or copy, a copy editable or read only
+    # Open: a copy or the file moved in, or a file from this computer
     dlg = lift_fn(deck, "binderAddDialog")
-    for bit in ("'Keep outside the project'", "'Bring into the project'",
-                "' Allow changes'", "'From this computer…'"):
+    for bit in ("'Copy into project'", "'Move into project'",
+                "'From this computer…'"):
         assert bit in dlg, bit
     assert "folderRoShield(slideEl)" in lift_fn(deck, "partShield")
     # Undo across files, on the page
@@ -439,7 +439,7 @@ def test_file_control_rows_and_the_one_way_link():
     # no "N presentations in this one file", no presentations under a row
     assert "presentations in this one file" not in deck
     assert "fdpHeads" not in deck and "fdp-many" not in deck
-    # Kind in words; Bring in makes a copy, never back again.
+    # Kind in words; Copy into project makes a copy, never back again.
     assert "ctCell('ct-c-kind',fdpKindName(k))" in files
     assert "wc.appendChild(fdpLinkedChip(nm,m));" in files
     assert "function folderHowSet(" not in deck

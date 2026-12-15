@@ -482,12 +482,15 @@
   /* A new file that is not made after all. Its tab, and its place among
      the recent ones, are all there is of it; the presentation that was on
      screen before it (60 deckLeaving notes it) is shown again, or the
-     editor is left as its own close leaves it. */
+     editor is left as its own close leaves it. Home, uncovered by that
+     close, listed the file before it was forgotten, so it is listed
+     again without it. */
   function newFileDrop(name,back){
     if(back&&back!==name&&presFacts(back)) choosePresentation(back);
     else closeDeck();
     forgetRememberedPresentation(name);
     renderPresTabs();
+    if(APP.homeLists) APP.homeLists();
   }
   function askNewFileName(tpl){
     var old=pres&&pres.name;

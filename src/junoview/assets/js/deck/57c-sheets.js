@@ -662,8 +662,11 @@
         var h=document.createElement('div');h.className='sht-add-h';
         h.textContent='In this project';m.appendChild(h);
         files.forEach(function(x){
-          shtMenuRow(m,x.name,function(){
+          var r=shtMenuRow(m,x.name,function(){
             projTabShow(project,x.key);shtWas='';shtRender();});
+          /* each wears its kind's icon, as its row in File control does */
+          r.innerHTML=pjtIcon(x)+' ';r.appendChild(document.createTextNode(x.name));
+          r.dataset.kind=pjtKind(x);
         });
       }
     }

@@ -28,8 +28,8 @@ door code: With its code
 door collapse: Collapse the column
 door collect: Collect
 door comment: Speaker notes
-door copy: Bring into the project
 door copy: Copy
+door copy: Copy into project
 door copy: Duplicate
 door copy: Duplicate here
 door copy: Duplicate “
@@ -160,7 +160,6 @@ door notes: Open notes page
 door notes: Open the notes page
 door notes: This note
 door open: Add an existing presentation here…
-door open: Bring in
 door open: Every file
 door open: From a picture file
 door open: Open
@@ -575,7 +574,6 @@ id bnd-pick
 id bp-computer
 id bp-copy
 id bp-count
-id bp-edit
 id bp-find
 id bp-link
 id bp-list

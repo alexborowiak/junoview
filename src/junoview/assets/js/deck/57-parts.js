@@ -998,7 +998,7 @@
     nw.id='prt-new';adds.appendChild(nw);
     var add=partBtn('newdeck','Link a presentation in','Add one of your '
       +'presentations at the end, kept in step',function(){
-        if(bn){binderAddDialog(bn);return;}
+        if(bn){binderAddDialog(bn,'link');return;}
         partsPicking={};renderParts();partsSay('');});
     add.id='prt-add';adds.appendChild(add);
     body.appendChild(adds);

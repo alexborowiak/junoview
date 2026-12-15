@@ -178,7 +178,7 @@ def test_where_a_note_is_linked_in_opens_at_the_place(pg):
     click(pg, ".jn-modal .jn-ref-go", text="paper")
     time.sleep(2)
     assert pg.evaluate("SemApp.deckState().name") == "paper"
-    assert pg.evaluate("!!document.querySelector('.lb-tx p.jn-here')")
+    assert pg.evaluate("!!document.querySelector('.lb-live .lb-tx p.jn-here')")
 
 
 def test_backlinks_on_the_ribbon_shows_or_hides_them(pg):

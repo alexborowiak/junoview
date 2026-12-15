@@ -655,6 +655,9 @@
             folderDirs[v]=h;folderDiskSet(v,h.name);
             idbPut(folderDirKey(v),h).catch(function(){});
             created=false;made='';
+            /* the file the project was made round is its copy there now:
+               the original is kept, but its tab gives way to the copy's */
+            if(withDeck) closeOpenPresentation(withDeck);
             renderPresentationHub();
             if(then) then(v);
           });
@@ -2316,10 +2319,9 @@
     var w=fdpKindWord(k);
     return w.charAt(0).toUpperCase()+w.slice(1);
   }
-  /* A file kept outside the binder says so, and the cross brings it in:
-     everything in it, asked first, and never back again. A file is in this
-     binder or outside it among your presentations; the words "copy" and
-     "link" are avoided. */
+  /* A file kept outside the project says so, and its button copies it in:
+     everything in it, asked first, and never back again. The words are the
+     Open picker's: Copy into project. */
   function fdpLinkedChip(nm,m){
     var c=fdpEl('span','fdp-linked');
     var ic=fdpEl('span','fdp-linked-ic');ic.innerHTML=bic('link');
@@ -2328,10 +2330,9 @@
     c.title='“'+binderShort(nm,m)+'” is kept among your other files, '
       +'not in the project; a change made to it anywhere shows here';
     var x=document.createElement('button');x.type='button';
-    x.className='fdp-linked-x';x.innerHTML=bic('open')+' Bring in';
-    x.title='Bring “'+binderShort(nm,m)+'” into the project';
-    x.setAttribute('aria-label','Bring “'+binderShort(nm,m)
-      +'” into the project');
+    x.className='fdp-linked-x';x.innerHTML=bic('copy')+' Copy into project';
+    x.title='Copy “'+binderShort(nm,m)+'” into the project';
+    x.setAttribute('aria-label',x.title);
     x.addEventListener('click',function(e){
       e.stopPropagation();folderCopyIn(nm,[m.deck]);});
     c.appendChild(x);
@@ -2352,14 +2353,14 @@
     var one=todo.length===1;
     var names=todo.map(function(dk){
       return '“'+binderShort(nm,{deck:dk})+'”';}).join(', ');
-    askYes({title:one?'Bring '+names+' into the project?'
-      :'Bring '+todo.length+' files into the project?',
+    askYes({title:one?'Copy '+names+' into the project?'
+      :'Copy '+todo.length+' files into the project?',
       what:'All of the content of '+names+' will be copied into the project '
         +'“'+nm+'”. Later changes to the '
         +(one?'original':'originals')+' will not show here. '
         +'This cannot be undone.',
-      ok:one?'Bring file in':'Bring '+todo.length+' files in',
-      cancel:'Keep outside'},function(y){
+      ok:one?'Copy into project':'Copy '+todo.length+' into project',
+      cancel:'Cancel'},function(y){
       if(y!==true) return;
       todo.forEach(function(dk){binderOwnIt(nm,dk);});
       fdpSay=(one?names+' is':todo.length+' files are')+' in the project '
@@ -3256,8 +3257,11 @@
     var ul=fdpEl('div','ct-list fdp-files');
     ul.setAttribute('role','list');
     if(!b.members.length){
-      ul.appendChild(fdpEl('p','fdp-none','This project is empty. Use New or Open '
-        +'above.'));
+      var none=fdpEl('p','fdp-none','This project is empty. Use New or Open '
+        +'above.');
+      /* in line with the files' names, past the tick and the arrow */
+      none.style.paddingLeft=(FDP_TICK+FDP_CHEV)+'px';
+      ul.appendChild(none);
       return ul;
     }
     /* the ones hidden from the tabs last, in their own order */
@@ -4500,10 +4504,11 @@
     if(!b) return;
     var here=b.members.filter(function(m){return binderMemberHere(m.deck);});
     if(!here.length){
-      /* nothing of it in this browser: the files are on disk, or to add */
+      /* nothing of it in this browser: the files are on disk; an empty
+         project opens as itself, ready for its first file */
       binderCtx=null;
       if(b.members.length) folderPageAlone(nm);
-      else binderAddDialog(nm);
+      else projEmptyHand(nm);
       return;
     }
     binderOpen(nm,member&&binderMemberHere(member)?member:undefined);
@@ -4662,7 +4667,9 @@
       askDeleteDeck(nm,function(){deletePresByName(nm);if(then) then();});
     };
     window.SemApp.deckFolderNew=function(){
-      folderNew(null,function(v){folderPageAlone(v);});
+      /* the new project is the one in hand at once, empty, on File
+         control */
+      folderNew(null,function(v){projEmptyHand(v);});
     };
   }
   function folderHasHere(nm){
@@ -4702,9 +4709,11 @@
     /* A project opens on File control, with no file open. */
     if(typeof projOpenBare==='function'&&projRec(nm)){
       if(keep){
-        if($('#deck-folder')&&fdpFor===nm) folderPageDraw();
         /* left with nothing open: nothing open again */
-        else if(keep==='back'&&!projTabs(nm).length) projEmptyOpen(nm);
+        var bare=keep==='back'&&!projTabs(nm).length;
+        if($('#deck-folder')&&fdpFor===nm&&!(bare&&projPageBn!==nm))
+          folderPageDraw();
+        else if(bare) projEmptyOpen(nm);
         return;
       }
       projOpenBare(nm);

@@ -45,6 +45,7 @@ from decks_browser_helpers import (
     library_file,
     open_from_file_control,
     open_link_picker,
+    peek_files,
     serve,
     stage_click,
 )
@@ -162,6 +163,7 @@ def _tree(page):
 
 
 def _dbl(page, name):
+    peek_files(page)        # the Files pane is tucked away until hovered
     c = center(page, "#pjt-list .pjt-row", 0, name)
     assert c, name
     page.mouse.move(c[0], c[1], steps=3)
@@ -180,28 +182,34 @@ def _picker(page):
 
 
 def test_a_projects_tabs_are_its_open_files(page):
-    """In a project the tabs along the top are its open files and nothing
-    else, its files are listed beside the editor, and the bar under the
-    slide is its open files too, never every file at once."""
+    """In a project the tabs along the top are its open files, beside the
+    tabs of whatever else is open, its files are listed beside the editor,
+    and the bar under the slide is its open files too, never every file at
+    once."""
     _choose(page, "Scratch")
     _choose(page, "Term 1")
-    assert _tabs(page) == ["Week 1 lecture *"]      # Scratch rests
+    # Scratch, open before, keeps its own tab beside the project's
+    assert "Scratch" in [t.rstrip(" *") for t in _tabs(page)]
+
+    def mine():
+        return [t for t in _tabs(page) if not t.startswith("Scratch")]
+    assert mine() == ["Week 1 lecture *"]
     assert _tree(page) == ["Week 1 lecture", "Week 2 lecture",
                            "Week 3 lecture"]
     assert _sheet(page) == ["Week 1 lecture *"]
     page.evaluate("window.__puts=[]")
     _dbl(page, "Week 3 lecture")
     _dbl(page, "Week 2 lecture")
-    assert _tabs(page) == ["Week 1 lecture", "Week 3 lecture",
-                           "Week 2 lecture *"]
+    assert mine() == ["Week 1 lecture", "Week 3 lecture",
+                      "Week 2 lecture *"]
     assert _sheet(page) == ["Week 1 lecture", "Week 3 lecture",
                             "Week 2 lecture *"]
     click(page, "#top-tabstrip .top-pres-tab", 0, "Week 1 lecture")
-    assert _tabs(page)[0] == "Week 1 lecture *"
+    assert mine()[0] == "Week 1 lecture *"
     assert _sheet(page)[0] == "Week 1 lecture *"
     # ...and from the bar
     click(page, "#sht-tabs .sht-tab:not([hidden])", 0, "Week 3 lecture")
-    assert _tabs(page)[1] == "Week 3 lecture *"
+    assert mine()[1] == "Week 3 lecture *"
     # moving between them wrote nothing into the project's record
     assert not [k for k in page.evaluate("window.__puts")
                 if k.endswith(":Term 1")]
@@ -221,13 +229,13 @@ def test_the_picker_with_a_real_mouse_and_the_keys(page):
         '#bp-list .bp-row').length,dirs:[...document.querySelectorAll(
         '#bp-list .bp-dir')].map(d=>d.textContent.trim()),
       focus:document.activeElement.id,
-      link:document.getElementById('bp-link').disabled})""")
+      copy:document.getElementById('bp-copy').disabled})""")
     # the library less the binder's three: by folder, Find to hand, nothing
     # to add until something is ticked. A folder may hold folders, so the
     # library's other folder ("Empty one") is offered too
     assert st == {"rows": 29, "dirs": ["Conferences", "Lab meetings",
                                        "Teaching"],
-                  "focus": "bp-find", "link": True}
+                  "focus": "bp-find", "copy": True}
     page.keyboard.type("lab")
     time.sleep(0.3)
     shown = page.evaluate("""() => [...document.querySelectorAll(
@@ -236,20 +244,13 @@ def test_the_picker_with_a_real_mouse_and_the_keys(page):
     click(page, "#bp-list .bp-row", 0, "Lab meeting 2")
     click(page, "#bp-list .bp-row", 0, "Lab meeting 5")
     time.sleep(0.3)
+    # two ways in, each saying what it does and to how many
     assert page.evaluate("""() => [document.getElementById('bp-count')
-      .textContent,document.getElementById('bp-link').textContent.trim(),
-      document.getElementById('bp-copy').textContent.trim(),
+      .textContent,document.getElementById('bp-copy').textContent.trim(),
+      document.getElementById('bp-move').textContent.trim(),
       (document.querySelector('#bp-pv .pv-name')||{}).textContent]""") == [
-        "2 chosen", "Bring 2 in", "Bring 2 in", "Lab meeting 5"]
-    # brought into the project unless another way is chosen, and the button
-    # says which
-    says = "document.getElementById('bp-link').textContent.trim()"
-    click(page, "#bp-how-link")
-    assert page.evaluate(says) == "Open 2"
-    click(page, "#bp-how-move")
-    assert page.evaluate(says) == "Move 2 in"
-    click(page, "#bp-how-copy")
-    assert page.evaluate(says) == "Bring 2 in"
+        "2 ticked", "Copy 2 into project", "Move 2 into project",
+        "Lab meeting 5"]
     page.evaluate("[...document.querySelectorAll('#bp-list .bp-row')].find("
                   "r=>r.dataset.name==='Lab meeting 5').focus()")
     # the keys: down a row, Space ticks it and again unticks it
@@ -257,7 +258,7 @@ def test_the_picker_with_a_real_mouse_and_the_keys(page):
     assert focused(page).startswith("Lab meeting 6")
     page.keyboard.press("Space")
     assert page.evaluate("document.getElementById('bp-count')"
-                         ".textContent") == "3 chosen"
+                         ".textContent") == "3 ticked"
     page.keyboard.press("Space")
     # Delete in it: nothing -- the editor's own took the slide on screen
     page.keyboard.press("Delete")
@@ -279,11 +280,10 @@ def test_the_picker_with_a_real_mouse_and_the_keys(page):
     _picker(page)
     got = page.evaluate(offered)
     assert "Lab meeting 2" in got and "Term 1 - Lab meeting 2" not in got, got
-    # one kept outside is in it as it is, and is not offered again; Escape
-    # closes it
-    click(page, "#bp-how-link")
+    # one moved in is in it, and is not offered again (its original is
+    # gone); Escape closes it
     click(page, "#bp-list .bp-row", 0, "Lab meeting 3")
-    click(page, "#bp-link")
+    click(page, "#bp-move")
     time.sleep(1.0)
     assert "Lab meeting 3" in _tree(page)
     _picker(page)
@@ -357,6 +357,7 @@ def test_copies_kept_in_it_live_under_it(page):
     i = keys.index("p:Term 1")
     assert keys[i + 1:i + 4] == [f"m:Term 1\u0001Term 1 - Week {k} lecture"
                                  for k in (1, 2, 3)]
+    peek_files(page)        # tucked away until hovered
     c = center(page, '#pj-pres-list .rp-row[data-key="p:Term 1"]')
     page.mouse.move(c[0], c[1], steps=4)
     time.sleep(1.0)
@@ -388,6 +389,7 @@ def test_renamed_it_renames_its_copies_and_deleted_it_asks(page):
     # menu, where a pointer cannot reach it: the button itself, pressed
     page.evaluate("document.getElementById('vw-files').click()")
     time.sleep(0.6)
+    peek_files(page)        # tucked away until hovered
     click(page, '#pj-pres-list .rp-row[data-key="p:Term 1"]', button="right")
     click(page, ".pj-menu .vw-opt", 0, "Rename")
     page.keyboard.press("Control+a")
@@ -419,29 +421,23 @@ def test_renamed_it_renames_its_copies_and_deleted_it_asks(page):
         <= set(names)
 
 
-def test_an_empty_binder_opens_its_picker_and_leaves_nothing(page):
-    def open_empty():
-        page.evaluate("(n) => SemApp.deckChoose(n)", "Empty one")
-        time.sleep(1.0)
-
+def test_an_empty_project_opens_as_itself(page):
     # from Home, nothing on screen
     page.evaluate("SemApp.deckClose()")
     time.sleep(0.8)
-    open_empty()
-    assert page.evaluate("!!document.getElementById('bnd-pick')")
-    page.keyboard.press("Escape")
-    time.sleep(0.5)
-    assert not page.evaluate("!!document.getElementById('bnd-pick')")
-    # nothing open for it: no tab, no editor
-    assert "Empty one" not in " ".join(_tabs(page))
-    assert page.evaluate("SemApp.deckState()") is None
-    open_empty()
-    click(page, "#bp-list .bp-row", 0, "Scratch")
-    click(page, "#bp-link")
+    page.evaluate("(n) => SemApp.deckChoose(n)", "Empty one")
     time.sleep(1.2)
-    # the project's open file is its tab; its list holds it
-    assert _sheet(page) == ["Scratch *"]
-    assert _tabs(page) == ["Scratch *"] and _tree(page) == ["Scratch"]
+    # straight into it, on File control: no picker to fill in first
+    assert not page.evaluate("!!document.getElementById('bnd-pick')")
+    assert page.evaluate("!!document.getElementById('deck-folder')")
+    assert page.evaluate("SemApp.projOn()") == "Empty one"
+    # its Open copies a presentation in, and opens it as the project's tab
+    _picker(page)
+    click(page, "#bp-list .bp-row", 0, "Scratch")
+    click(page, "#bp-copy")
+    time.sleep(1.2)
+    assert _tree(page) == ["Scratch"]
+    assert [t for t in _tabs(page) if t.endswith("Scratch *")]
     assert page.evaluate("SemApp.projOn()") == "Empty one"
 
 
@@ -522,9 +518,8 @@ def test_the_desktop_app_keeps_a_copy_kept_in_a_binder(tmp_path):
         _choose(page, "Term 1")
         _picker(page)
         click(page, "#bp-list .bp-row", 0, "Week 4 lecture")
-        # File control's Open: brought into the binder
-        click(page, "#bp-how-copy")
-        click(page, "#bp-link")
+        # File control's Open: copied into the project
+        click(page, "#bp-copy")
         time.sleep(0.8)
         # in the project's list, and on screen as its tab
         assert "Week 4 lecture" in _tree(page)

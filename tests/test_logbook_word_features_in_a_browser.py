@@ -279,7 +279,7 @@ def test_spacing_and_a_header_typed_in_the_margin(page):
     time.sleep(1.2)
     # line spacing and space after, for the caret's paragraph
     _caret_at(pg, 1, 3)
-    h0 = pg.evaluate("document.querySelectorAll('.lb-tx p')[1]"
+    h0 = pg.evaluate("document.querySelectorAll('.lb-live .lb-tx p')[1]"
                      ".getBoundingClientRect().height")
     pg.evaluate("document.getElementById('rbn-tab-lblayout').click()")
     pg.evaluate("document.getElementById('lb-lh').click()")
@@ -290,13 +290,14 @@ def test_spacing_and_a_header_typed_in_the_margin(page):
     pg.evaluate("""() => {const s=document.getElementById('lb-sa');s.value='24';
       s.dispatchEvent(new Event('change'));}""")
     time.sleep(0.4)
-    p1 = pg.evaluate("""() => {const p=document.querySelectorAll('.lb-tx p')[1];
+    p1 = pg.evaluate("""() => {
+      const p=document.querySelectorAll('.lb-live .lb-tx p')[1];
       return [p.dataset.lh,p.dataset.sa,p.getBoundingClientRect().height];}""")
     assert p1[0] == "2" and p1[1] == "24" and p1[2] > h0 * 1.5
     assert pg.evaluate("document.getElementById('lb-lh-t').textContent") \
         == "Line spacing 2.0"
     # a double-click in the top margin types a header in place
-    pg.evaluate("document.querySelector('.lb-tx').blur()")
+    pg.evaluate("document.querySelector('.lb-live .lb-tx').blur()")
     pg.evaluate("document.querySelector('#deck-stage>.slide.sv-live')"
                 ".scrollIntoView({block:'start'})")
     time.sleep(0.5)
@@ -1130,7 +1131,7 @@ def test_selection_marks_and_indent_shortcut_follow_the_caret(page):
       pressed:document.getElementById('fmt-bold').getAttribute('aria-pressed'),
       query:document.queryCommandState('bold'),
       active:document.activeElement.className,
-      html:document.querySelector('.lb-tx').innerHTML,
+      html:document.querySelector('.lb-live .lb-tx').innerHTML,
       colours:!!document.querySelector('#fmt-txquick .qk-sw')?.offsetParent
     })""")
     assert state["pressed"] == "true", state
@@ -1146,7 +1147,7 @@ def test_selection_marks_and_indent_shortcut_follow_the_caret(page):
     pg.keyboard.press("Control+Alt+]")
     time.sleep(0.4)
     assert pg.evaluate("""() => {
-      const p=document.querySelectorAll('.lb-tx p');
+      const p=document.querySelectorAll('.lb-live .lb-tx p');
       return p.length>1 && Number(p[1].dataset.lvl||0)>0;
     }""")
 
@@ -1184,9 +1185,10 @@ def test_logbook_has_no_large_space_after_its_last_page(page):
 
 def test_a_logbooks_own_right_click_menu(page):
     """The right-click menu in a logbook is a writer's menu, not the
-    slide's: a right-click in the text (a caret or highlighted text) offers
-    items for plain text including "Heading 1", and the bar beside
-    highlighted text has the paragraph's style too."""
+    slide's: Shift+right-click in the text (a caret or highlighted text)
+    offers items for plain text including "Heading 1", and the bar beside
+    highlighted text has the paragraph's style too. A plain right-click on
+    the words is the browser's own menu, for its spelling."""
     pg, _ctx, _errors = page
     _new_logbook(pg)
     pg.keyboard.type("First line here")
@@ -1198,7 +1200,13 @@ def test_a_logbooks_own_right_click_menu(page):
     c = pg.evaluate("""() => {const r=document.querySelectorAll(
       '.lb-body.lb-live .lb-tx p')[0].getBoundingClientRect();
       return [r.left+20,r.top+r.height/2];}""")
+    # a plain right-click on the words leaves the browser's menu to come
     pg.mouse.click(c[0], c[1], button="right")
+    time.sleep(0.4)
+    assert not pg.evaluate("!!document.getElementById('lb-menu')")
+    pg.keyboard.down("Shift")
+    pg.mouse.click(c[0], c[1], button="right")
+    pg.keyboard.up("Shift")
     time.sleep(0.4)
     heads = pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-h')]"
                         ".map(h=>h.textContent)")

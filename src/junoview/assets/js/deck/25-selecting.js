@@ -4384,7 +4384,7 @@
        comments. A text box is placed where you right-clicked, ready to
        type in; the rest are the ribbon's own buttons. */
     function addRows(){
-      menuHead(m,'add to this slide');
+      menuHead(m,'add to this '+(isStarboard()?'board':'slide'));
       [['body','Body'],['h1','Heading 1'],['h2','Heading 2'],
        ['h3','Heading 3']].forEach(function(p){
         row(p[1],'',function(){cmAddText(p[0],at);},
@@ -4608,14 +4608,14 @@
     'linked note':1,
     'this slide':1,'this section':1,'animation':1,
     /* the bare page's two, which only it has */
-    'add to this slide':1,'shapes and lines':1,
+    'add to this slide':1,'add to this board':1,'shapes and lines':1,
     /* Join and Split are the drawing's only menu verbs */
     'drawing':1};
   function cmFold(m,keep){
     m.setAttribute('role','menu');
     $$('button',m).forEach(function(b){
       b.setAttribute('role','menuitem');});
-    if(m.querySelectorAll('button').length<=12) return;
+    if(m.querySelectorAll('button').length<=12){cmFill(m);return;}
     var more=document.createElement('div');
     more.className='cm-more';more.hidden=true;
     var folding=false,kids=[].slice.call(m.children);
@@ -4635,6 +4635,36 @@
     });
     cmMoreRow(m,more,
       'pinning, clones, matching, who sees it, order, master, chart, guides');
+    cmFill(m);
+  }
+  /* Every row of a section fills the menu's width. The three columns are
+     six, two to a row's cell, so a section's last row of one takes the
+     whole width and a last row of two shares it. Run before the menu is
+     on the page, so it goes by the rows' classes: a heading, More and its
+     fold are whole rows and end a section. */
+  function cmFill(g){
+    var run=[];
+    function end(){
+      var r=run.length%3;
+      run.forEach(function(k){k.style.gridColumn='span 2';});
+      if(r===1) run[run.length-1].style.gridColumn='span 6';
+      if(r===2) run.slice(-2).forEach(function(k){
+        k.style.gridColumn='span 3';});
+      run=[];
+    }
+    g.style.gridTemplateColumns='repeat(6,minmax(0,1fr))';
+    [].slice.call(g.children).forEach(function(k){
+      if(k.hidden||k.style.display==='none') return;
+      var cl=k.classList;
+      if(cl.contains('hd-lab')||cl.contains('cm-moret')
+         ||cl.contains('cm-more')||/-1/.test(k.style.gridColumn)){
+        end();
+        if(cl.contains('cm-more')) cmFill(k);
+        return;
+      }
+      run.push(k);
+    });
+    end();
   }
   /* the More row and the fold it opens, at the foot of a menu */
   function cmMoreRow(m,more,what){

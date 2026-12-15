@@ -824,6 +824,8 @@
       /* the line being typed may have gone on to the next page */
       if(fromTyping) lbCaretReveal(); else svPaintSoonLb();
     }
+    /* the pages' thumbnails, from the column as it now lies (50) */
+    if(typeof miniLbSoon==='function') miniLbSoon();
   }
   /* the bands, the pages and each paragraph's page, for any column (the
      live one, or one laid out off the page): c.forced is filled in place */
@@ -2189,12 +2191,12 @@
     if(typeof lbReviewSync==='function') lbReviewSync();
   }
   /* ---- A logbook's own right-click menu ----
-     A right-click in the running text (a caret or highlighted words) opens
-     a writer's menu, as Word's does: the clipboard, the paragraph's style,
-     its list, indent and alignment, the words' style and link, and what
-     goes in at the caret. Every button presses the ribbon's own control.
-     Shift with the right-click still gives the browser's menu, with its
-     spelling. */
+     A writer's menu for the caret or the highlighted words, as Word's is:
+     the clipboard, the paragraph's style, its list, indent and alignment,
+     the words' style and link, and what goes in at the caret. Every button
+     presses the ribbon's own control. A right-click on the words is the
+     browser's, for its spelling; this menu comes from a right-click beside
+     them (the margin), Shift+right-click on them, or the menu key. */
   function lbMenu(ev){
     var old=$('#lb-menu'); if(old) old.remove();
     var m=document.createElement('div');
@@ -2327,16 +2329,18 @@
     btn(ins,'pagep','Page break','Start a new page here',
       press('#lb-pagebreak'));
     var ft=document.createElement('div');ft.className='lb-ctx-foot';
-    ft.textContent='Shift+right-click for the browser’s menu and '
-      +'spelling';
+    ft.textContent='Right-click the words for spelling, Shift+right-click '
+      +'for this menu';
     m.appendChild(ft);
     floatAt(m,ev);
     return m;
   }
-  /* a right-click in the running text, or on the page around it: the
+  /* A right-click on the words, or on a note being typed, is the
+     browser's: its menu has the spelling. On the page around them, with
+     Shift, or from the menu key or Shift+F10 (no mouse button), it is the
      logbook's menu. A picture or box on the page keeps the object menu. */
   function lbMenuEvent(ev){
-    if(ev.shiftKey||mode!=='edit'||deckEl.hidden||!isLogbook()) return;
+    if(mode!=='edit'||deckEl.hidden||!isLogbook()) return;
     var t=ev.target;
     if(!t||!t.closest||!stage.contains(t)) return;
     var layer=t.closest('.annot-layer'); if(!layer) return;
@@ -2345,10 +2349,19 @@
       var a=((pres.slides[cur]||{}).annots||[])[+it.getAttribute('data-idx')];
       if(!(a&&a.flow)) return;
     }
-    ev.preventDefault();ev.stopPropagation();
     /* a linked note's own menu */
     var nq=jnLbAt(t);
-    if(nq){jnLbMenu(nq,ev);return;}
+    if(nq){ev.preventDefault();ev.stopPropagation();jnLbMenu(nq,ev);return;}
+    var tx=t.closest('.lb-tx');
+    /* (a touch held still sends one of its own, with no browser menu) */
+    if(ev.isTrusted&&ev.button===2&&!ev.shiftKey&&(tx||t.isContentEditable)){
+      ev.stopPropagation();
+      /* words not open for typing are opened at the point, so the menu is
+         the one for words being typed */
+      if(tx&&!tx.isContentEditable) lbCaretAtPoint(ev.clientX,ev.clientY,false);
+      return;
+    }
+    ev.preventDefault();ev.stopPropagation();
     lbMenu(ev);
   }
   /* ---- A press beside the words is a press in the words ----
@@ -2392,6 +2405,11 @@
           :g.startContainer.parentNode;
         var atom=el&&el.closest?el.closest('[contenteditable="false"]'):null;
         if(atom&&tx.contains(atom)) continue;
+        /* and on the line there: over the band between two pages the
+           browser can answer with a place pages away */
+        var gr=g.getClientRects()[0];
+        if(!gr||!gr.height) gr=el&&el.getBoundingClientRect();
+        if(gr&&(yy<gr.top-40||yy>gr.bottom+40)) continue;
         return g;
       }
     }
@@ -2485,6 +2503,82 @@
     document.addEventListener('pointercancel',lbMarginUp,true);
     ['mouseup','click'].forEach(function(n){
       stage.addEventListener(n,lbMarginEat,true);});
+    document.addEventListener('mousedown',lbDragDown,true);
+    document.addEventListener('mousemove',lbDragMove,true);
+    document.addEventListener('mouseup',lbDragEnd,true);
+    document.addEventListener('dragstart',lbDragEnd,true);
+  }
+  /* ---- A drag over the words keeps to the words ----
+     A drag begun in the words is the browser's own highlighting. Over
+     anything that is not the words (a picture lying on its line, a pane,
+     the space beside the page) or out of the view (up over the ribbon,
+     down past its foot, where the view scrolls), the browser puts the
+     moving end at that thing's place in the page, far up or down the
+     text and often at its very start. As in Word, the moving end goes to
+     the words nearest the pointer within the view instead: after the
+     browser has moved it, and each frame while the view scrolls. */
+  var lbDrag=null;               /* {ev, x, y, raf} while words are dragged */
+  function lbDragDown(e){
+    lbDragEnd();
+    if(!isLogbook()||mode!=='edit'||deckEl.hidden) return;
+    /* Shift with the right button is the logbook's menu (lbMenuEvent).
+       The press must not stretch the highlight to the pointer, as Shift
+       with the left button does: on the highlight it keeps it, and
+       anywhere else it puts the caret there, as a plain right-click does */
+    if(e.button===2&&e.shiftKey){
+      var t2=lbTx();
+      if(!t2||!t2.contains(e.target)) return;
+      e.preventDefault();
+      var s2=window.getSelection(),on=false;
+      if(s2&&s2.rangeCount&&!s2.isCollapsed){
+        var rs=s2.getRangeAt(0).getClientRects();
+        for(var i=0;i<rs.length&&!on;i++)
+          on=e.clientX>=rs[i].left&&e.clientX<=rs[i].right
+            &&e.clientY>=rs[i].top&&e.clientY<=rs[i].bottom;
+      }
+      if(!on) lbCaretAtPoint(e.clientX,e.clientY,false);
+      return;
+    }
+    if(e.button!==0) return;
+    var tx=lbTx();
+    if(!tx||!tx.isContentEditable||!tx.contains(e.target)) return;
+    lbDrag={ev:e,x:e.clientX,y:e.clientY,raf:0};
+  }
+  function lbDragMove(e){
+    if(!lbDrag) return;
+    /* (a press another handler took is no highlighting) */
+    if(!(e.buttons&1)||lbDrag.ev.defaultPrevented){lbDragEnd();return;}
+    lbDrag.x=e.clientX;lbDrag.y=e.clientY;
+    if(!lbDrag.raf) lbDrag.raf=requestAnimationFrame(lbDragFix);
+  }
+  function lbDragFix(){
+    var d=lbDrag; if(!d) return;
+    d.raf=0;
+    var tx=lbTx(),sel=window.getSelection();
+    if(!tx||!sel||!sel.rangeCount||!tx.contains(sel.anchorNode)) return;
+    var sr=stage.getBoundingClientRect();
+    var x=Math.max(sr.left+2,Math.min(sr.right-2,d.x)),
+        y=Math.max(sr.top+2,Math.min(sr.bottom-2,d.y));
+    var out=x!==d.x||y!==d.y;
+    if(!out){
+      var el=document.elementFromPoint(x,y);
+      if(!el||tx.contains(el)) return;
+    }
+    var g=lbTextPoint(tx,x,y);
+    /* no words near (a page's empty foot): below the last line, the end
+       of the text; above the first, its start */
+    if(!g){
+      var tr=tx.getBoundingClientRect(),ps=paraEls(tx);
+      var p=y>tr.bottom?ps[ps.length-1]:y<tr.top?ps[0]:null;
+      if(p){g=document.createRange();g.selectNodeContents(p);g.collapse(y<tr.top);}
+    }
+    if(g&&!(sel.focusNode===g.startContainer&&sel.focusOffset===g.startOffset))
+      try{sel.extend(g.startContainer,g.startOffset);}catch(e2){}
+    if(out) d.raf=requestAnimationFrame(lbDragFix);
+  }
+  function lbDragEnd(){
+    if(lbDrag&&lbDrag.raf) cancelAnimationFrame(lbDrag.raf);
+    lbDrag=null;
   }
   /* the ribbon's doors, wired once */
   /* ---- Date and time, symbol, checklist ----

@@ -1706,6 +1706,11 @@
     /* Tabs at side goes with them, to that row's far right */
     var side=$('#ot-files-side'),end=ed?$('#deck-qat'):$('#nb-filebar');
     if(side&&end&&end.lastElementChild!==side) end.appendChild(side);
+    /* Open stands apart from the tabs, at the row's right: before Search
+       in the editor, before Tabs at side in the reader */
+    var op=$('#ot-plus'),opAt=ed?$('#rbn-search'):side;
+    if(op&&opAt&&opAt.parentNode&&op.nextElementSibling!==opAt)
+      opAt.parentNode.insertBefore(op,opAt);
     var at=ed?$('#deck-qat .qat-tabs-at'):$('#nb-filebar .nb-file-spacer');
     if(!at||openTabsRow.nextSibling===at) return;
     at.parentNode.insertBefore(openTabsRow,at);

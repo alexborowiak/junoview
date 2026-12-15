@@ -536,7 +536,9 @@ def test_the_wiring():
     assert "projectsBoot();" in boot
     # the tabs are the project's open files, its pictures and references
     # beside them; the bar under the slide is the file's own parts
-    assert "if(pb) return projTabDecks(pb);" in deck
+    assert "var mine=projTabDecks(pb);" in deck
+    # ...and every other project and file left open keeps its tab
+    assert "return n!==pb&&mine.indexOf(n)<0&&!binderHas(pb,n);}));" in deck
     assert "projAssetTabs(top,true)" in deck and "projAssetTabs(side,false)" in deck
     assert "function shtProjFiles(){" in deck
     # a project opens with nothing open, on File control
@@ -547,8 +549,8 @@ def test_the_wiring():
     # citations read the project's .bib files; new ones are written there
     assert "return (typeof bibAll==='function')?bibAll():bibOf();" in deck
     assert "citeKeep(k,got.entries[k]);" in deck
-    # Move into the project, beside the other two ways in
-    assert "way('bp-how-move','Move into the project'" in deck
+    # Move into project, beside Copy into project
+    assert "partBtn('folder','Move into project'" in deck
     assert "projMoveIn(nm,x[0],x[1])" in deck
     page = (ASSETS / "html" / "page.html").read_text(encoding="utf-8")
     for i in ("pjt-new", "pjt-folder", "pjt-upload", "pjt-add", "pjt-home",

@@ -210,7 +210,8 @@ def test_a_logbooks_page_clears_the_notes_pane(pg):
 def test_a_list_linked_into_a_logbook_follows(pg):
     pg.evaluate("n => SemApp.deckChoose(n)", "paper")
     time.sleep(2)
-    at = pg.evaluate("""() => {const p=[...document.querySelectorAll('.lb-tx p')]
+    at = pg.evaluate("""() => {const p=[...document.querySelectorAll(
+      '.lb-live .lb-tx p')]
         .find(p=>p.textContent.includes('Some words'));
         const r=p.getBoundingClientRect();return [r.left+30,r.top+r.height/2];}""")
     pg.mouse.click(at[0], at[1])
@@ -220,7 +221,7 @@ def test_a_list_linked_into_a_logbook_follows(pg):
 
     def books():
         return pg.evaluate("""() => [...document.querySelectorAll(
-          '.lb-tx p[data-nt="k9"]')].map(p=>p.textContent.trim())""")[2:]
+          '.lb-live .lb-tx p[data-nt="k9"]')].map(p=>p.textContent.trim())""")[2:]
     assert books() == ["Dune", "Foundation", "Hyperion"], books()
     for ops, want in CHANGES:
         _do(pg, ops)

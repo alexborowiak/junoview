@@ -251,7 +251,8 @@
      its file shown last and the file on screen follow the name */
   function winRenamedIn(old,nm){
     if(!old||!nm||old===nm) return;
-    if(binderCtx&&binderCtx.name===old) binderCtx={name:nm};
+    if(binderCtx&&binderCtx.name===old)
+      binderCtx={name:nm,under:binderCtx.under};
     var at=binderAtAll(),moved=false;
     if(at[old]!=null){at[nm]=at[old];delete at[old];moved=true;}
     Object.keys(at).forEach(function(k){if(at[k]===old){at[k]=nm;moved=true;}});

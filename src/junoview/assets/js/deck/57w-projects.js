@@ -1103,7 +1103,7 @@
        this file as the one under File control, as a project opened with
        nothing open has: the project is then the one in hand, its tree and
        its doors with it. In one task, so the file is never painted. */
-    if(binderOn()!==bn){
+    if(!binderOwnOn(bn)){
       binderOpen(bn,name);
       projEmptyOpen(bn);
     }
@@ -1500,7 +1500,7 @@
             svSaveAlone(deck);},
             'Save a separate copy');
       }
-      if(!mm.own) pjtMenuRow(m,bic('copy'),'Bring into the project',function(){
+      if(!mm.own) pjtMenuRow(m,bic('copy'),'Copy into project',function(){
         folderCopyIn(bn,[deck]);},
         'Keep everything in it in the project itself; the presentation '
         +'outside is not changed');
@@ -1639,7 +1639,8 @@
       'Opens “'+name+'” in a new window')
       .classList.add('pjt-win');
   }
-  /* "Move to": every folder of the project, the one it is in ticked */
+  /* "Move to": every folder of the project, the one it is in ticked; no
+     heading at all while there is nowhere else for it to go */
   function pjtMoveRows(m,bn,key){
     var b=projRec(bn),here='',self=key.indexOf('p:')===0?key.slice(2):null;
     if(key.indexOf('d:')===0){
@@ -1652,6 +1653,7 @@
     projTreeModel(b,{}).forEach(function(r){if(r.k==='dir') all[r.path]=1;});
     var list=Object.keys(all).filter(function(d){
       return self==null||(d!==self&&d.indexOf(self+'/')!==0);}).sort();
+    if(!here&&!list.length) return;
     menuHead(m,'move to');
     var top=pjtMenuRow(m,bic('folder'),'The top of the project',function(){
       projMoveTo(bn,key,'');});
@@ -1901,6 +1903,16 @@
     shtWas='';shtRender();
     /* the address is the project's now, not the file under the page */
     if(typeof routeSync==='function') routeSync();
+  }
+  /* A project with no file of its own to load (a new, empty one) is made
+     the project in hand on File control, over whatever the editor holds. */
+  function projEmptyHand(bn){
+    if(!bn||!projRec(bn)) return;
+    if(deckEl.hidden&&typeof openDeck==='function') openDeck('edit');
+    noteSessionOpen(bn);
+    /* the file under the page, so that opening another one ends it */
+    binderCtx={name:bn,under:pres&&pres.name};
+    projOpenBare(bn);
   }
   /* A project opened from Home, the library, a file or Open opens with
      nothing open, on File control. */
@@ -3428,17 +3440,17 @@
     return '';
   }
 
-  /* ---- Add an existing presentation: link, bring in, or move in ------- */
+  /* ---- Add an existing presentation: copy, move or link it in -------- */
   var projAddDir='';
   function projAddExisting(bn,dir){
     projAddDir=dir||'';
     binderAddDialog(bn,'open');
   }
-  /* Move into the project: the copy is made as Bring in makes it, then
-     every other project that linked the original links the copy, and the
-     original is deleted (its tab closed, its draft gone). A file of it on
-     this computer is left where it is, since nothing here deletes a file
-     on disk. */
+  /* Move into the project: the copy is made as Copy into project makes
+     it, then every other project that linked the original links the copy,
+     and the original is deleted (its tab closed, its draft gone). A file
+     of it on this computer is left where it is, since nothing here deletes
+     a file on disk. */
   function projMoveIn(bn,src,copy){
     savedNameList().concat(draftNames()).forEach(function(other){
       if(other===bn) return;

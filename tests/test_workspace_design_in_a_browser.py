@@ -76,10 +76,11 @@ def test_logbook_and_starboard_keep_their_own_words(page, tmp_path):
     _on_page(pg)
     click(pg, "#fc-new-log")
     answer_name(pg)
-    pg.wait_for_function("!!document.querySelector('.lb-tx[contenteditable=true]')")
+    pg.wait_for_function(
+        "!!document.querySelector('.lb-live .lb-tx[contenteditable=true]')")
     pg.keyboard.type("Notes from the design review")
     assert "Notes from the design review" in pg.evaluate(
-        "document.querySelector('.lb-tx').textContent")
+        "document.querySelector('.lb-live .lb-tx').textContent")
     click(pg, "#sht-contents")
     assert pg.evaluate("""()=>[...document.querySelectorAll('.fdp-row')]
       .find(r=>r.querySelector('.ct-c-kind').textContent==='Logbook')
@@ -123,7 +124,7 @@ def test_home_explains_the_file_types_without_widening_the_switch(page, tmp_path
               return w.scrollWidth<=w.clientWidth+1;
             }""")
             pg.screenshot(path=str(tmp_path / f"home-{light}-{width}.png"))
-    for side, words in (("log", "Pages grow"), ("star", "endless board")):
+    for side, words in (("log", "Write a document"), ("star", "endless board")):
         click(pg, "#welcome-side-" + side)
         assert words in pg.evaluate(
             "document.querySelector('#wj-pres-intro').textContent")

@@ -491,9 +491,8 @@ def test_move_into_the_project_leaves_only_its_copy(page):
     click(pg, "#pjt-list .pjt-row", 0, "drafts")
     click(pg, "#pjt-add")
     click(pg, "#bnd-pick .bp-row", 0, "Loose talk")
-    click(pg, "#bnd-pick label", 0, "Move into the project")
-    assert pg.inner_text("#bp-link").strip() == "Move 1 in"
-    click(pg, "#bp-link")
+    assert pg.inner_text("#bp-move").strip() == "Move into project"
+    click(pg, "#bp-move")
     time.sleep(1)
     names = [d["name"] for d in pg.evaluate("SemApp.deckNames()")]
     assert "Loose talk" not in names and "Climate - Loose talk" in names

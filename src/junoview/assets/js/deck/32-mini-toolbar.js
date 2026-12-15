@@ -473,11 +473,16 @@
   /* ---- A bubble first ----
      Highlighted words bring up a small Format bubble at their end, and a
      text box selected or with a caret in it brings it up at the box's
-     corner; the bar opens
+     corner (in a logbook only highlighted words do, once the mouse is
+     let go); the bar opens
      from it and stays open while the words stay highlighted or the caret
      stays in the box. Pin on
      the bar has it open at once instead, kept in this browser. */
   var MINI_PIN_KEY='jv-mini-pin',miniOpen=false,miniBub=null;
+  /* A mouse button held down on a logbook's page: the bubble waits for its
+     release, as Word's does. Shown under a drag it lies where the pointer
+     goes next, and a drag over it highlights from far up the text. */
+  var miniHeld=false;
   function miniPinned(){
     try{return localStorage.getItem(MINI_PIN_KEY)==='1';}catch(e){return false;}
   }
@@ -522,6 +527,7 @@
     /* and while the colour menu is open: its Hex box takes the focus,
        which closes the box the bar sits over */
     if(miniEl&&!miniEl.hidden&&cpEl&&!cpEl.hidden) return 'keep';
+    if(miniHeld) return null;
     var el=activeTextEditable(); if(!el) return miniBoxAlone();
     var sel=window.getSelection();
     if(!sel||!sel.rangeCount) return null;
@@ -529,8 +535,9 @@
        goes by the box's edges rather than the words' */
     if(sel.isCollapsed){
       /* (an editor of its own -- a note, a logbook's page -- has its own
-         buttons, and the bar is there only for highlighted words) */
-      if(!el.contains(sel.anchorNode)||txOwnA(el)) return null;
+         buttons, and the bar is there only for highlighted words; in a
+         logbook it is for highlighted words alone, a text box's too) */
+      if(!el.contains(sel.anchorNode)||txOwnA(el)||isLogbook()) return null;
       var box=el.closest('.an-item')||el;
       /* a logbook's page is the whole column: a bubble at its corner
          would float over the page for as long as it is being written */
@@ -542,16 +549,19 @@
     }
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
-    if(!String(r.toString()).trim()) return null;
+    /* (a picture's own line is a zero-width space, not words) */
+    if(!String(r.toString()).split(String.fromCharCode(8203)).join('').trim())
+      return null;
     return r;
   }
   /* one text box selected, not being typed in: the bar is the box's, and
-     its buttons are the ribbon's, which act on the whole box */
+     its buttons are the ribbon's, which act on the whole box. Not in a
+     logbook, where the bar is for highlighted words alone. */
   function miniBoxAlone(){
     var s=pres.slides[cur];
     if(typeof selAnnot!=='number'||(selSet&&selSet.length>1)) return null;
     var a=s&&annotByIdx(s,selAnnot);
-    if(!a||a.k!=='text'||a.md||(a.flow&&isLogbook())) return null;
+    if(!a||a.k!=='text'||a.md||isLogbook()) return null;
     var layer=stage.querySelector('.annot-layer');
     var it=layer&&layer.querySelector('.an-item[data-idx="'+selAnnot+'"]');
     if(!it) return null;
@@ -581,6 +591,9 @@
           &&sel.focusOffset===r.endOffset);
         rr=fwd?vis[vis.length-1]:vis[0];
       }
+      /* in a logbook, words scrolled out of sight take it with them: it
+         would stand at the view's edge over another page */
+      else if(isLogbook()){miniHide();return;}
     }
     var bar=$('#edit-tools');
     var floor=bar?bar.getBoundingClientRect().bottom+4:0;
@@ -661,4 +674,16 @@
       if(!t||!t.closest||!t.closest('.annot-layer')) return;
       if(!activeTextEditable()) miniHide();
     },true);
+    /* a press on a logbook's page holds the bar back until it is let go */
+    document.addEventListener('mousedown',function(e){
+      if(e.button!==0||!stage||!stage.contains(e.target)||!isLogbook()) return;
+      miniHeld=true;miniHide();
+    },true);
+    function miniLetGo(e){
+      if(!miniHeld||(e.type==='mousemove'&&(e.buttons&1))) return;
+      miniHeld=false;miniSoon();
+    }
+    document.addEventListener('mouseup',miniLetGo,true);
+    document.addEventListener('mousemove',miniLetGo,true);
+    window.addEventListener('blur',miniLetGo);
   }

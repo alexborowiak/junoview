@@ -5493,7 +5493,17 @@
           });
           menu.appendChild(side);
         }
-        if(open) overlayShow(btn,menu);
+        if(open){
+          overlayShow(btn,menu);
+          /* The column scrolls, so it would cut off a menu wider than
+             itself: the menu stands over the page, under its button,
+             inside the window and over the column's resize grip (z 130) */
+          var br=btn.getBoundingClientRect();
+          menu.style.position='fixed';menu.style.zIndex='140';
+          menu.style.top=Math.round(br.bottom+6)+'px';
+          menu.style.left=Math.round(Math.max(8,Math.min(br.left,
+            window.innerWidth-menu.offsetWidth-8)))+'px';
+        }
         else overlayHide(menu);
       });
       syncFilmBtn();

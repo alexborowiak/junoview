@@ -113,7 +113,7 @@ def _into_text(pg):
 
 
 def _paras(pg):
-    return pg.evaluate("""() => [...document.querySelectorAll('.lb-tx p')]
+    return pg.evaluate("""() => [...document.querySelectorAll('.lb-live .lb-tx p')]
       .map(p=>(p.dataset.st||'')+(p.dataset.pb?'[pb]':'')+':'+p.textContent)""")
 
 
@@ -257,7 +257,7 @@ def test_a_picture_wraps_the_text(page):
     overlap = """() => {const im=document.querySelector(
         '#deck-stage .sv-live img');
       const ir=im.closest('.an-item').getBoundingClientRect();
-      const tx=document.querySelector('.lb-tx');let hits=0,beside=0;
+      const tx=document.querySelector('.lb-live .lb-tx');let hits=0,beside=0;
       const r=document.createRange();
       tx.querySelectorAll('p').forEach(p=>{const w=document.createTreeWalker(p,4);let n;
         while((n=w.nextNode())){r.selectNodeContents(n);[...r.getClientRects()].forEach(q=>{

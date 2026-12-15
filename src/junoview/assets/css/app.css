@@ -261,6 +261,18 @@ body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);
 .open-tabs-row .ot-plus[aria-expanded="true"]{
   border-color:var(--chrome-ink-3,#ffffff40);color:var(--chrome-ink,#d7e3ec);}
 .open-tabs-row .ot-plus .bic{width:12px;height:12px;}
+/* Open, moved out of the tab row to the title row's right (app.js
+   homeTabsRow): the same outlined button, shown while the row is */
+.ot-plus#ot-plus{flex:none;align-self:center;height:24px;margin:0 6px;
+  padding:0 9px;gap:6px;background:none;box-shadow:none;
+  border:1px solid var(--chrome-line,#ffffff1f);border-radius:6px;
+  color:var(--chrome-ink-2,#8ba0b2);font:11.5px var(--sans);
+  white-space:nowrap;}
+.ot-plus#ot-plus:hover,.ot-plus#ot-plus[aria-expanded="true"]{
+  border-color:var(--chrome-ink-3,#ffffff40);color:var(--chrome-ink,#d7e3ec);}
+.ot-plus#ot-plus .bic{width:12px;height:12px;}
+.ot-plus#ot-plus[hidden],body:not(.tabs-row-on) .ot-plus#ot-plus{
+  display:none!important;}
 /* Quick note and its options' caret are one split button */
 .open-tabs-row .ot-note{margin-right:0;border-top-right-radius:0;
   border-bottom-right-radius:0;}
@@ -1915,18 +1927,21 @@ body.welcoming .welcome-top{min-height:calc(100vh - 30px);}
 .wj-new:focus-visible{outline:2px solid var(--cyan);outline-offset:1px;}
 /* Live servers is shown only where there are servers */
 .wj-new[hidden]{display:none;}
-/* Example presentation's menu, under its button: one row per deck */
+/* Home's New and Open menus and the example presentations', under their
+   buttons: one row each. In the app's colours, as its other menus are
+   (the web build's Home re-inks them: body.jv-site below). */
 .wj-exwrap{position:relative;display:inline-flex;}
 .wj-exwrap[hidden]{display:none;}
 .wj-caret{font-size:10px;opacity:.8;}
 .wj-exmenu{position:absolute;top:calc(100% + 4px);left:0;z-index:30;
   display:flex;flex-direction:column;gap:2px;min-width:100%;padding:4px;
-  background:var(--surface,#fff);border:1px solid var(--line);
+  background:var(--chrome-2,var(--surface,#fff));
+  border:1px solid var(--chrome-line,var(--line));
   border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.28);}
 .wj-exmenu[hidden]{display:none;}
 .wj-exitem{display:flex;align-items:center;gap:8px;padding:7px 12px;
   border-radius:6px;font-family:var(--sans);font-size:13px;font-weight:600;
-  color:var(--ink);text-decoration:none;white-space:nowrap;}
+  color:var(--chrome-ink,var(--ink));text-decoration:none;white-space:nowrap;}
 .wj-exitem[hidden]{display:none;}
 button.wj-exitem{border:0;background:none;cursor:pointer;text-align:left;}
 /* The interactive guides of one kind (app.js guidePanel): a list under the

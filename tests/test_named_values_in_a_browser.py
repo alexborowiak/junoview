@@ -209,7 +209,10 @@ def test_a_right_click_on_highlighted_words_opens_values_with_them(page):
     time.sleep(0.2)
     at = pg.evaluate("""() => {const r=getSelection().getRangeAt(0)
       .getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];}""")
+    # Shift+right-click: a plain right-click on words is the browser's
+    pg.keyboard.down("Shift")
     pg.mouse.click(at[0], at[1], button="right")
+    pg.keyboard.up("Shift")
     pg.wait_for_function("!!document.getElementById('lb-menu')", timeout=5000)
     pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')]"
                 ".find(b=>b.textContent.trim()==='Value').click()")

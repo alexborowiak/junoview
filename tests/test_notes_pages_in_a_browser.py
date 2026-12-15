@@ -535,7 +535,8 @@ def test_a_linked_notes_pictures_follow_it_on_a_slide(pg, tmp_path):
 
 def test_a_linked_note_in_a_logbook_is_the_notes(pg, tmp_path):
     _open(pg, tmp_path, "paper")
-    at = pg.evaluate("""() => {const p=[...document.querySelectorAll('.lb-tx p')]
+    at = pg.evaluate("""() => {const p=[...document.querySelectorAll(
+      '.lb-live .lb-tx p')]
         .find(p=>p.textContent.includes('Some words'));
         const r=p.getBoundingClientRect();return [r.left+30,r.top+r.height/2];}""")
     pg.mouse.click(at[0], at[1])
@@ -546,7 +547,7 @@ def test_a_linked_note_in_a_logbook_is_the_notes(pg, tmp_path):
     time.sleep(1.2)
 
     def paras():
-        return pg.evaluate("""() => [...document.querySelectorAll('.lb-tx p')]
+        return pg.evaluate("""() => [...document.querySelectorAll('.lb-live .lb-tx p')]
             .map(p=>[p.dataset.nt||'',p.dataset.obj?'PIC'
               :p.textContent.trim()])""")
     got = paras()
@@ -559,7 +560,7 @@ def test_a_linked_note_in_a_logbook_is_the_notes(pg, tmp_path):
     assert got.index(["", "Some words."]) < got.index(["", "Story"]) \
         < got.index(["n2", "Before the talk"])
     # not typed in
-    assert pg.evaluate("[...document.querySelectorAll('.lb-tx p[data-nt]')]"
+    assert pg.evaluate("[...document.querySelectorAll('.lb-live .lb-tx p[data-nt]')]"
                        ".every(p=>p.contentEditable==='false')")
     # the note changes, and loses its picture: so does the logbook
     pg.evaluate("SemApp.notesDo('Notes',[{k:'set',ids:['n2'],f:{title:'Soon',"
@@ -575,7 +576,7 @@ def test_a_linked_note_in_a_logbook_is_the_notes(pg, tmp_path):
                    for a in pg.evaluate("SemApp.deckAnnots()"))
     # a double-click opens the note; a right-click unlinks it
     at = pg.evaluate("""() => {const p=[...document.querySelectorAll(
-        '.lb-tx p[data-nt]')].find(p=>p.textContent.includes('Only item'));
+        '.lb-live .lb-tx p[data-nt]')].find(p=>p.textContent.includes('Only item'));
         p.scrollIntoView({block:'center'});
         const r=p.getBoundingClientRect();return [r.left+30,r.top+r.height/2];}""")
     time.sleep(.3)

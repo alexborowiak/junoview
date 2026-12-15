@@ -295,7 +295,7 @@ console.log(JSON.stringify({a:a,b:b,ls:JSON.parse(LS['p:binder-at'])}));
 
 
 @needs_js
-def test_an_empty_binder_opens_nothing_but_its_picker():
+def test_an_empty_project_opens_as_itself():
     out = _run(("binderOpen",), """
 var calls=[],binderCtx=null,REC={name:'E',members:[],at:''};
 function binderRec(){return REC;}
@@ -303,6 +303,7 @@ function binderMemberHere(){return true;}
 function binderAt(){return '';}
 function toast(){}
 function binderAddDialog(nm){calls.push('pick:'+nm);}
+function projEmptyHand(nm){calls.push('empty:'+nm);}
 function noteSessionOpen(n){calls.push('open:'+n);}
 function binderShow(d){calls.push('show:'+d);}
 binderOpen('E');
@@ -310,8 +311,8 @@ var empty=[calls.slice(),binderCtx];calls=[];
 REC.members=[{deck:'W1'}];binderOpen('E');
 console.log(JSON.stringify({empty:empty,full:[calls,binderCtx]}));
 """)
-    # no tab and no binder "open" with nothing in either
-    assert out == {"empty": [["pick:E"], None],
+    # an empty project is opened on File control, never a picker to fill in
+    assert out == {"empty": [["empty:E"], None],
                    "full": [["open:E", "show:W1"], {"name": "E"}]}
 
 
@@ -377,9 +378,9 @@ def test_the_picker():
     for bit in ("list.setAttribute('role','listbox');",
                 "list.setAttribute('aria-multiselectable','true');",
                 "find.type='search'",
-                # no "copy" or "link" in what it says
-                "partBtn('copy','Bring in'",
-                "'Add, kept outside'",
+                # two plain ways in: a copy, or the file itself moved
+                "partBtn('copy','Copy into project'",
+                "partBtn('folder','Move into project'",
                 # the keys stop at its edge: the editor's Delete took the
                 # slide on screen
                 "binderPickKey(e);e.stopPropagation();",
@@ -387,7 +388,7 @@ def test_the_picker():
         assert bit in add, bit
     key = lift_fn(deck, "binderPickKey")
     for bit in ("k==='Escape'", "k===' '",
-                "binderPickAdd(bpState.how==='open'?null:e.shiftKey)",
+                "binderPickAdd(!(how==='link'||how.indexOf('relink:')===0));",
                 "k==='ArrowDown'", "k==='Home'", "k==='End'"):
         assert bit in key, bit
     rows = lift_fn(deck, "binderPickRows")

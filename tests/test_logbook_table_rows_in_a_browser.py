@@ -89,7 +89,7 @@ def test_a_row_taller_than_a_page_goes_on_over_the_next(page, tmp_path):
     time.sleep(1.5)
     assert pg.evaluate("SemApp.deckPres().slides.length") == 2
     # the header again at the top of the next page
-    assert pg.evaluate("document.querySelectorAll('.lb-ths').length") == 1
+    assert pg.evaluate("document.querySelectorAll('.lb-live .lb-ths').length") == 1
     # typing in it keeps its cells beside each other
     pg.evaluate("""() => {
       const c=document.querySelector('.lb-live p[data-rsp]>span');
@@ -177,13 +177,13 @@ def test_a_rows_height_in_millimetres_and_by_its_line(page):
     k = pg.evaluate("document.querySelector('.lb-live')._lb.k")
     mid = pg.evaluate(HEIGHTS)
     assert abs(mid[0][0] - (was[0][0] + 40 / k)) < 1.5 and mid[0][1] is None, mid
-    assert pg.evaluate("document.querySelectorAll('.lb-rowline').length") == 1
+    assert pg.evaluate("document.querySelectorAll('.lb-live .lb-rowline').length") == 1
     pg.mouse.up()
     time.sleep(0.6)
     now = pg.evaluate(HEIGHTS)
     assert now[0][1].startswith("a"), now
     assert abs(float(now[0][1][1:]) - now[0][0] * 0.75) < 0.2, now
-    assert pg.evaluate("document.querySelectorAll('.lb-rowline').length") == 0
+    assert pg.evaluate("document.querySelectorAll('.lb-live .lb-rowline').length") == 0
     _tables._undo(pg)
     assert pg.evaluate(HEIGHTS)[0] == was[0]
     pg.keyboard.press("Control+y")

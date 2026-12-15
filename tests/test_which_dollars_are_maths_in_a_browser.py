@@ -152,7 +152,7 @@ def test_a_logbook_and_its_word_file(browser, tmp_path):
     with app(browser, tmp_path, [TALK, LOG], name="lb", cdn=True) as pg:
         _ready(pg)
         pg.wait_for_timeout(1500)
-        got = pg.evaluate("""()=>{const t=document.querySelector('.lb-tx')
+        got = pg.evaluate("""()=>{const t=document.querySelector('.lb-live .lb-tx')
           ||document.querySelector('.annot-layer .an-text');
           return [t.querySelectorAll('mjx-container').length,t.innerText];}""")
         assert got[0] == 3 and "It costs $5 and $10 today." in got[1]

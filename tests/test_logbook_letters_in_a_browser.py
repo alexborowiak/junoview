@@ -197,13 +197,13 @@ def test_a_drop_cap_is_drawn_and_the_words_are_as_they_were(page, tmp_path):
                        ".map(b=>b.textContent)") == ["In margin, 2 lines"]
     pg.evaluate("document.getElementById('lb-dc').click()")
     # typed over: the room in the margin is the new letter's
-    was = pg.evaluate("document.querySelectorAll('.lb-tx>p')[1].style"
+    was = pg.evaluate("document.querySelectorAll('.lb-live .lb-tx>p')[1].style"
                       ".getPropertyValue('--dcw')")
     _caret_at(pg, 1, 0)
     pg.keyboard.press("Delete")
     pg.keyboard.type("I")
     time.sleep(0.8)
-    now = pg.evaluate("document.querySelectorAll('.lb-tx>p')[1].style"
+    now = pg.evaluate("document.querySelectorAll('.lb-live .lb-tx>p')[1].style"
                       ".getPropertyValue('--dcw')")
     assert float(now[:-2]) < float(was[:-2])
     assert all(0 <= x <= 2 for x in pg.evaluate(STARTS, 1))

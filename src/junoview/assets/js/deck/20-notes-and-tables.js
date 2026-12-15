@@ -3043,8 +3043,10 @@
   }
   /* The sizes the words are drawn at, in points as a size box shows them:
      the highlighted words', or, with none, every word of the box (the one
-     being typed in, or else the selected one). Words given a size of
-     their own and shrink to fit both count. {lo, hi}, or null. */
+     being typed in, or else the selected one). A logbook's column and a
+     note are documents, not boxes: with no words highlighted they show
+     the size at the caret, as Word does. Words given a size of their own
+     and shrink to fit both count. {lo, hi}, or null. */
   function drawnPts(){
     var el=activeTextEditable(),a=null,box=el,r=null;
     if(el){
@@ -3062,6 +3064,14 @@
     if(!a||!box) return null;
     var base=sizePt(a.size||2.6)*txFitOf(box);
     var bx=parseFloat(getComputedStyle(box).fontSize)||16;
+    if(el&&!r&&(txOwnA(el)||(isLogbook()&&el.closest&&el.closest('.lb-tx')))){
+      var cs=window.getSelection(),cn=cs&&cs.rangeCount?cs.anchorNode:null;
+      if(cn&&el.contains(cn)){
+        var ce=cn.nodeType===3?cn.parentNode:cn;
+        var at=ptShow(base*(parseFloat(getComputedStyle(ce).fontSize)||bx)/bx);
+        return {lo:at,hi:at};
+      }
+    }
     var lo=Infinity,hi=0,n;
     var w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT,null);
     while((n=w.nextNode())){

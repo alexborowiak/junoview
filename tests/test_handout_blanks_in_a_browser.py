@@ -575,7 +575,8 @@ def test_a_logbooks_words_its_word_file_and_its_contents(page):
     pg.keyboard.press("Control+y")
     time.sleep(0.3)
     assert pg.evaluate(live) == 1
-    # the right-click menu's own, on the heading's words
+    # the right-click menu's own, on the heading's words (Shift: a plain
+    # right-click on words is the browser's, for its spelling)
     words(0, 4, 9)
     pg.evaluate("document.getElementById('rbn-tab-home').click()")
     pg.evaluate("document.querySelector('.lb-st[data-st=h1]').click()")
@@ -584,7 +585,9 @@ def test_a_logbooks_words_its_word_file_and_its_contents(page):
     xy = pg.evaluate("(()=>{const r=getSelection().getRangeAt(0)"
                      ".getBoundingClientRect();return [r.x+r.width/2,"
                      "r.y+r.height/2]})()")
+    pg.keyboard.down("Shift")
     pg.mouse.click(*xy, button="right")
+    pg.keyboard.up("Shift")
     time.sleep(0.3)
     pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')].find("
                 "b=>b.textContent.trim()==='Blank in handouts').click()")

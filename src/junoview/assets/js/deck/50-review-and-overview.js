@@ -1812,9 +1812,14 @@
      it leading to Recents and to the whole library. Folders and filing
      belong to the library dialog (renderPresentationHub). */
   function presentationTabNames(editing){
-    /* in a project the tabs are its open files, and nothing else */
+    /* in a project its open files are its tabs; every other project and
+       file left open keeps its own tab beside them */
     var pb=(typeof projOn==='function')?projOn():'';
-    if(pb) return projTabDecks(pb);
+    if(pb){
+      var mine=projTabDecks(pb);
+      return mine.concat(openPresentationNames().filter(function(n){
+        return n!==pb&&mine.indexOf(n)<0&&!binderHas(pb,n);}));
+    }
     var names=openPresentationNames();
     /* The deck on screen is open whatever the list says: a brand-new,
        never-saved presentation is not yet anywhere the list can find it. */
@@ -1834,6 +1839,9 @@
        screen and no page of the project (a picture, its references) is
        over it */
     var pb=(typeof projOn==='function')?projOn():'';
+    /* another project, or a file of none, open beside the project in hand
+       is a tab of its own: it opens and closes as itself */
+    if(pb&&!binderHas(pb,nm)) pb='';
     var isCur=pb?(nm===pres.name&&!projPageKey):bOn?nm===bOn:nm===pres.name;
     var t=document.createElement(top?'div':'button');
     if(!top) t.type='button';
@@ -1951,7 +1959,13 @@
     if(typeof projAssetTabs==='function') projAssetTabs(top,true);
     var bn=typeof projOn==='function'&&projOn();
     if(bn&&APP.tabsProject){
-      var keys=$$('.top-pres-tab',top).map(function(t){return 'pres:'+t.dataset.pres;});
+      /* the project's own tabs only: another project's or a loose file's
+         tab beside them stays out of its group */
+      var keys=$$('.top-pres-tab',top).filter(function(t){
+        return !t.dataset.pres||binderHas(bn,t.dataset.pres)
+          ||t.classList.contains('project-empty-lead')
+          ||!presFacts(t.dataset.pres);})
+        .map(function(t){return 'pres:'+t.dataset.pres;});
       APP.tabsProject(bn,keys);
     }
     /* the talk's group of tabs, with Top tabs on */
@@ -4123,11 +4137,62 @@
     if(a.align) t.style.textAlign=a.align;
     if(a.font) t.style.fontFamily=fontCss(a.font);
     if(tfxHas(a)) tfxCss(t,tfxOf(a),miniHNow/SW_REF_H);
-    if(a.bg!==0&&a.bgc) t.style.background=tokVal(a.bgc);
+    /* A text box as the canvas draws it (.an-text, renderAnnots in 20):
+       its panel's fill and edge, its inset, its width limit and its line
+       spacing, at the thumbnail's scale, so its words break where the
+       slide's do */
+    var box=a.k==='text'&&!cls&&!centred&&!isShapeText(a);
+    if(box){
+      var edge=!!a.bdc&&a.bdc!=='none';
+      t.classList.add(a.bg===0?'is-bare':'is-box');
+      if(a.bg===0&&edge) t.classList.add('is-edge');
+      /* the corners, in the canvas's pixels, at the thumbnail's size */
+      t.style.setProperty('--mini-k',(miniHNow/SW_REF_H).toFixed(4));
+      if(a.w==null) t.style.maxWidth='60%';
+      if(a.bg!==0&&a.bgc){
+        t.style.setProperty('--an-box-bg',tokVal(a.bgc));
+        if(a.bgop==null) t.style.setProperty('--an-bg-op','100%');
+        t.style.setProperty('--mini-edge','transparent');
+      }
+      if(a.bgop!=null) t.style.setProperty('--an-bg-op',(a.bgop*100)+'%');
+      if(fpOf(a)) t.style.setProperty('--mini-edge','transparent');
+      if(a.bdc) t.style.setProperty('--mini-edge',
+        edge?tokVal(a.bdc):'transparent');
+      /* words with nothing round them: the canvas's one inset (.an-inset) */
+      if(a.bg===0&&!edge){
+        var inK=miniHNow*(pageOf().poster?0.5:1)/100;
+        t.style.padding=(inK*0.6).toFixed(2)+'px '+inK.toFixed(2)+'px';
+      }
+      /* a box's own insets, in percent of the page's height (a.ins) */
+      if(Array.isArray(a.ins)&&a.ins.length===4){
+        t.style.padding=[a.ins[1],a.ins[2],a.ins[3],a.ins[0]].map(function(v){
+          return ((+v||0)*miniHNow/100).toFixed(2)+'px';}).join(' ');
+        if(!edge) t.style.setProperty('--mini-edge','transparent');
+      }
+      /* a box that keeps a height: drawn that tall, its words where the
+         canvas puts them in it */
+      if(a.fh){
+        t.style.minHeight=a.fh+'%';
+        if(a.va==='m'||a.va==='b') t.classList.add('is-va-'+a.va);
+      }
+    } else if(a.bg!==0&&a.bgc) t.style.background=tokVal(a.bgc);
     if(fpOf(a)&&!isShapeText(a)) fpPut(t,fpOf(a),miniHNow/SW_REF_H,a.bgop);
     if(blendOf(a)) t.style.mixBlendMode=blendOf(a);
     /* a title is anchored on its centre, the way the canvas anchors it */
     var tr=centred?'translate(-50%,-50%)':'';
+    /* A box pinned to an edge is measured from it, as on the canvas
+       (anchorPos). Its height is its words', known only once drawn, so
+       the far edges are the CSS's own right and bottom. */
+    var A=!centred&&a.anch&&ANCHORS[a.anch];
+    if(A&&A[1]===100){t.style.left='auto';t.style.right=(a.x||0)+'%';}
+    else if(A&&A[1]===50){
+      t.style.left='calc(50% + '+(a.x||0)+'%)';tr='translateX(-50%)';}
+    if(A&&A[2]===100){t.style.top='auto';t.style.bottom=(a.y||0)+'%';}
+    else if(A&&A[2]===50){
+      t.style.top='calc(50% + '+(a.y||0)+'%)';
+      tr+=(tr?' ':'')+'translateY(-50%)';}
+    /* turned about its middle, as the canvas turns a box */
+    if(a.rot&&!centred) t.style.transformOrigin='50% 50%';
     if(a.rot) tr+=(tr?' ':'')+'rotate('+a.rot+'deg)';
     if(tr) t.style.transform=tr;
     if(a.op!=null&&a.op<1) t.style.opacity=a.op;
@@ -4175,6 +4240,143 @@
       if(miniQ.length) ric(run); else miniQOn=false;
     });
   }
+  /* ---- A logbook page's words ----
+     The open logbook's words are drawn as its page draws them: the live
+     column, laid out at the paper's size round the page's pictures and
+     lines held for pictures (57h), copied for the lines this page holds
+     and scaled to the thumbnail. A page first draws its share of the
+     words, as words, and takes the copy once it is on the page and the
+     column has settled (miniLbSoon, called again after every settle).
+     Another section, or a logbook that is not open, keeps its words. */
+  function miniLbPage(d,a,s){
+    var b=document.createElement('span');
+    b.className='mini-it mini-lb';
+    b.style.left=(a.x||0)+'%';b.style.top=(a.y||0)+'%';
+    b.style.width=(a.w||76)+'%';b.style.height=(a.fh||80)+'%';
+    d.appendChild(b);
+    d._lbFlow=b;   /* what Behind text goes under (miniBox) */
+    miniText(b,Object.assign({},a,{x:0,y:0,w:100}),lbShareText(s),
+      'is-flow',false,lbShareParas(s));
+    b._lbS=s;b._lbP=pres;b._lbH=miniHNow;b._lbPic=miniLbPics(s);
+    miniLbSoon();
+  }
+  /* Where a page's objects are. The layout moves a picture in line with
+     its line, onto another page too (lbObjPlace), and that is no edit of
+     the page on screen, so no thumbnail is drawn again for it. */
+  function miniLbPics(s){
+    return (s.annots||[]).map(function(a){
+      return a&&!a.flow?[a.k,a.oid,a.x,a.y,a.w,a.h].join():'';}).join('|');
+  }
+  /* a page's thumbnail drawn again where it stands, at the size it was
+     drawn at; its words follow in the next frame */
+  function miniLbRedraw(b){
+    var old=b.parentNode,s=b._lbS;
+    if(!old||!old.parentNode||!old.classList.contains('mini-diagram')) return;
+    var keep={paint:paintSlide,h:miniHNow},nd=null;
+    miniHNow=b._lbH||miniHNow;
+    try{nd=miniDiagram(s);}
+    catch(err){b._lbPic=miniLbPics(s);return;}
+    finally{paintSlide=keep.paint;miniHNow=keep.h;}
+    nd.className=old.className;
+    if(old.style.aspectRatio) nd.style.aspectRatio=old.style.aspectRatio;
+    old.parentNode.replaceChild(nd,old);
+    /* the strip files a row under what it drew, which this no longer is */
+    var row=nd.closest('.film-row');
+    if(row){row._key=null;row._fk=null;row._pj=null;}
+  }
+  var miniLbF=0;
+  function miniLbSoon(){
+    if(miniLbF) return;
+    miniLbF=requestAnimationFrame(function(){miniLbF=0;miniLbFill();});
+  }
+  /* the look the column's box inherits on its page, which a thumbnail in
+     the strip would otherwise take from the strip */
+  var MINI_LB_INHERIT=['color','fontFamily','fontWeight','fontStyle',
+    'letterSpacing','wordSpacing','textTransform'];
+  function miniLbFill(){
+    var d2=(typeof lbLive==='function')?lbLive():null,c=d2&&d2._lb;
+    if(!c||d2._lbPres!==pres) return;
+    var wrap=d2.firstElementChild,tx=wrap&&wrap.querySelector('.lb-tx');
+    if(!tx||tx.__lbDead) return;
+    var boxes=$$('.mini-lb').filter(function(b){
+      return b._lbP===pres&&b._lbS&&lbKey(b._lbS)===c.key
+        &&pres.slides.indexOf(b._lbS)>=0;});
+    if(!boxes.length) return;
+    var wr=wrap.getBoundingClientRect(),k=c.k;
+    if(!wr.width||!k) return;
+    /* each block of the column, its top and foot in the paper's px */
+    var kids=[];
+    for(var e=tx.firstElementChild;e;e=e.nextElementSibling){
+      var r=e.getBoundingClientRect();
+      kids.push({e:e,t:(r.top-wr.top)/k,b:(r.bottom-wr.top)/k,h:null});
+    }
+    var cs=getComputedStyle(d2),look={};
+    MINI_LB_INHERIT.forEach(function(p){if(!d2.style[p]) look[p]=cs[p];});
+    /* everything measured first, then everything drawn, so the page is
+       laid out once */
+    var jobs=boxes.map(function(b){
+      /* the strip's own rows; the rail and the File control draw again
+         from their own signatures */
+      if(b._lbPic!==miniLbPics(b._lbS)&&b.closest('.film-row'))
+        return {b:b,redo:true};
+      var bw=b.clientWidth;
+      if(!bw) return null;     /* not laid out: its words stay */
+      var kt=bw/c.bw,kk=pres.slides.indexOf(b._lbS)-c.at0;
+      var lo=kk*c.pitch,hi=lo+c.bh;
+      var keep=kids.filter(function(q){
+        return q.t<hi-0.5&&(q.b>lo+0.5||(q.b<=q.t&&q.t>=lo));});
+      var sig=[kt.toFixed(4),lo.toFixed(1),wrap._fl||'',
+        keep.length?keep[0].t.toFixed(1):''].concat(keep.map(function(q){
+          return q.h||(q.h=q.e.outerHTML);})).join('\u0001');
+      if(b._lbSig===sig) return null;
+      /* the lines above this page are one block as tall as they were,
+         so the page's own lines lie where they lay */
+      var gap=(keep.length&&keep[0].e!==tx.firstElementChild)
+        ?Math.max(0,keep[0].t-(parseFloat(
+          getComputedStyle(keep[0].e).marginTop)||0)):-1;
+      return {b:b,kt:kt,lo:lo,keep:keep,sig:sig,gap:gap};
+    });
+    jobs.forEach(function(j){
+      if(!j) return;
+      var b=j.b;
+      if(j.redo){miniLbRedraw(b);return;}
+      var kt=j.kt,lo=j.lo,keep=j.keep;
+      b._lbSig=j.sig;
+      var box=d2.cloneNode(false);
+      box.classList.remove('lb-live','sel');
+      box.removeAttribute('data-idx');
+      /* the page's own box, at the margins (b), with the canvas layer's
+         reset of a text box (.annot-layer>.lb-body) */
+      box.style.cssText+=';left:0;top:0;width:100%;height:100%;display:block;'
+        +'padding:0;border:0;border-radius:0;background:none;max-width:none;'
+        +'min-height:0;box-shadow:none;overflow:visible;z-index:auto;';
+      Object.keys(look).forEach(function(p){box.style[p]=look[p];});
+      var wc=wrap.cloneNode(false);
+      /* the column moved up to this page's lines, at the thumbnail's
+         scale (lbFloat moves the live one the same way) */
+      wc.style.transform='scale('+kt.toFixed(5)+') translateY('
+        +(-lo).toFixed(2)+'px)';
+      for(var ch=wrap.firstElementChild;ch;ch=ch.nextElementSibling){
+        if(ch!==tx){wc.appendChild(ch.cloneNode(true));continue;}
+        var tc=tx.cloneNode(false);
+        if(j.gap>=0){
+          var gap=document.createElement('div');
+          gap.style.height=j.gap.toFixed(2)+'px';
+          tc.appendChild(gap);
+        }
+        keep.forEach(function(q){tc.appendChild(q.e.cloneNode(true));});
+        wc.appendChild(tc);
+      }
+      box.appendChild(wc);
+      [box].concat($$('[contenteditable],[id],[tabindex]',box))
+        .forEach(function(n){
+          n.removeAttribute('contenteditable');n.removeAttribute('id');
+          n.removeAttribute('tabindex');});
+      b.textContent='';
+      b.setAttribute('inert','');
+      b.appendChild(box);
+    });
+  }
   /* A placed note or code cell is drawn as itself. The canvas already has
      the rendered body (framePart, cached, a clone per call), and the
      thumbnail takes the same clone at the canvas's zoom rule (a.ts x page
@@ -4194,6 +4396,9 @@
     b.setAttribute('aria-hidden','true');   /* decorative */
     b.removeAttribute('id');
     $$('[id]',b).forEach(function(n){n.removeAttribute('id');});
+    /* cut as the canvas cuts it */
+    applyCrop(b,a);
+    if(a.crop) box.classList.add('an-cropped');
     box.appendChild(b);
     /* a cell's corrections on its pictures alone */
     var pfc=pfxCss(a);
@@ -4205,7 +4410,9 @@
   function miniBox(d,a,cls){
     var b=document.createElement('span');
     b.className='mini-it'+(cls?' '+cls:'');
-    b.style.left=(a.x||0)+'%';b.style.top=(a.y||0)+'%';
+    /* measured from the corner it is pinned to, as on the canvas */
+    var ap=anchorPos(a,a.w,a.h);
+    b.style.left=ap.x+'%';b.style.top=ap.y+'%';
     b.style.width=(a.w||10)+'%';b.style.height=(a.h||10)+'%';
     /* a thumbnail has no handles, so the whole box mirrors */
     var mtr=(a.rot?'rotate('+a.rot+'deg)':'')
@@ -4218,7 +4425,9 @@
        a note's words do not go grey. */
     if(a.k==='image'||a.k==='flip'){var pfm=pfxCss(a);if(pfm) b.style.filter=pfm;}
     if(blendOf(a)) b.style.mixBlendMode=blendOf(a);
-    d.appendChild(b);
+    /* Behind text goes under a logbook page's words, as on the page */
+    var under=a.wrap==='behind'&&d._lbFlow&&d._lbFlow.parentNode===d;
+    if(under) d.insertBefore(b,d._lbFlow); else d.appendChild(b);
     return b;
   }
   /* the stroke a thumbnail draws: the page weight scaled down, floored so
@@ -4237,8 +4446,9 @@
       var r=shpRect(a),w=document.createElement('span');
       w.className='mini-it mini-shw'+(a.va==='m'?' is-mid':a.va==='b'?' is-end':'');
       var rw=Math.max(0.02,r[2]-r[0]),rh=Math.max(0.02,r[3]-r[1]);
-      w.style.left=((a.x||0)+r[0]*(a.w||10))+'%';
-      w.style.top=((a.y||0)+r[1]*(a.fh||10))+'%';
+      var sp=anchorPos(a,a.w,a.fh);   /* where miniBox put the shape */
+      w.style.left=(sp.x+r[0]*(a.w||10))+'%';
+      w.style.top=(sp.y+r[1]*(a.fh||10))+'%';
       w.style.width=rw*(a.w||10)+'%';w.style.height=rh*(a.fh||10)+'%';
       if(a.rot){
         /* turned about the shape's middle, not the rectangle's */
@@ -4247,7 +4457,8 @@
       }
       d.appendChild(w);
       var ink=a.color||shpInk(a,s);
-      miniText(w,Object.assign({},a,{x:0,y:0,w:100,rot:0,color:ink||undefined}),
+      miniText(w,Object.assign({},a,{x:0,y:0,w:100,rot:0,anch:null,
+        color:ink||undefined}),
         a.text||'','');
       if(a.fit==='shrink') miniShrink(w);
     } finally {paintSlide=was;}
@@ -6612,7 +6823,7 @@
          label is not ghost copy on the miniature either */
       /* a logbook page's running text, its share of it */
       if(a.k==='text'&&a.flow&&typeof isLogbook==='function'&&isLogbook()){
-        miniText(d,a,lbShareText(s),'is-flow',false,lbShareParas(s));return;}
+        miniLbPage(d,a,s);return;}
       if(isShapeText(a)){miniShape(d,a,s);return;}
       if(a.k==='text'){
         miniText(d,a,a.ph?'':(a.text||''),a.ph?'is-ph':'');return;}
@@ -6630,6 +6841,8 @@
           pfxMini(im,a,s);
           im.setAttribute('aria-hidden','true');   /* decorative */
           if(a.crop) bx.classList.add('is-crop');
+          /* resized freely, it takes its box's shape, as on the canvas */
+          if(a.stretch) bx.classList.add('is-stretch');
           /* a finished crop is a window; the thumbnail shows it */
           if(a.win&&a.win.w>0&&a.win.h>0){
             bx.classList.add('is-win');
@@ -6637,8 +6850,18 @@
             im.style.height=(10000/a.win.h).toFixed(2)+'%';
             im.style.left=(-(a.win.x||0)*100/a.win.w).toFixed(2)+'%';
             im.style.top=(-(a.win.y||0)*100/a.win.h).toFixed(2)+'%';
+            /* the window's wrapper wears the crop's shape, as the
+               canvas's .an-imgwin does */
+            var iw=document.createElement('span');iw.className='mini-imgwin';
+            applyCrop(iw,a);iw.appendChild(im);bx.appendChild(iw);
+          } else {
+            /* the trim and the shape, cut with the canvas's own clip */
+            applyCrop(im,a);bx.appendChild(im);
           }
-          bx.appendChild(im);
+          /* its shadow, cast from the picture as the canvas casts it */
+          var msh=shadowOf(a);
+          if(msh) bx.style.filter=(bx.style.filter?bx.style.filter+' ':'')
+            +shadowCss(msh,miniHNow/SW_REF_H,false);
         }
         return;
       }
@@ -6731,9 +6954,12 @@
         if(pf2) $$('img',w2).forEach(function(m){m.style.filter=pf2;});
         if(pfxHeavy(a.pfx)) $$('img',w2).forEach(function(m){pfxMini(m,a,s);});
         w2.style.position='absolute';
-        w2.style.left=(a.x||0)+'%';w2.style.top=(a.y||0)+'%';
+        var ap2=anchorPos(a,a.w,a.h);
+        w2.style.left=ap2.x+'%';w2.style.top=ap2.y+'%';
         w2.style.width=(a.w||10)+'%';w2.style.height=(a.h||10)+'%';
         if(a.rot) w2.style.transform='rotate('+a.rot+'deg)';
+        /* cropped, it fills its frame and is cut as the canvas cuts it */
+        if(a.crop){w2.classList.add('is-crop');applyCrop(w2,a);}
         d.appendChild(w2);
       }
     });

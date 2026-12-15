@@ -622,7 +622,7 @@ def test_a_logbook_added_is_one_more_file(page):
                          ".contains('lb-tx')", timeout=5000)
     pg.keyboard.type("hello")
     time.sleep(0.5)
-    assert pg.evaluate("document.querySelector('.lb-tx').textContent") \
+    assert pg.evaluate("document.querySelector('.lb-live .lb-tx').textContent") \
         == "hello"
     tabs = _tabs(pg)
     assert tabs[-2:] == ["Course overview", "Logbook"], tabs
@@ -770,7 +770,7 @@ def test_a_logbooks_section_becomes_a_new_logbook(page):
     assert _tabs(pg) == ["Field", "Second"], _tabs(pg)
 
     def words():
-        return pg.evaluate("""()=>[...document.querySelectorAll('.lb-tx')]
+        return pg.evaluate("""()=>[...document.querySelectorAll('.lb-live .lb-tx')]
           .map(e=>e.textContent)""")
 
     assert words() == ["first words"], words()
@@ -832,10 +832,10 @@ def test_a_talk_of_presentations_in_a_folder_is_a_row_each(page):
     assert pg.evaluate("""()=>[...document.querySelectorAll(
       '#deck-folder .fdp-cols span')].map(e=>e.textContent).join('|')""") \
         == "File||Kind||Contents|Size|Storage & editing|Actions"
-    # Bring in names the action; it still asks before making the copy.
+    # Copy into project names the action; it still asks before copying.
     row = "#deck-folder .fdp-row[data-deck='sea-ice'] "
     assert pg.evaluate(f"""()=>document.querySelector("{row}.fdp-linked")
-      .textContent""") == "Outside this project Bring in"
+      .textContent""") == "Outside this project Copy into project"
     click(pg, row + ".fdp-linked-x")
     pg.wait_for_function("!!document.querySelector('#ask-dlg:not([hidden])')",
                          timeout=5000)
@@ -852,7 +852,7 @@ def test_a_talk_of_presentations_in_a_folder_is_a_row_each(page):
       .textContent""") == "sea-ice"
 
 
-def test_open_copies_a_presentation_in_read_only(page):
+def test_open_copies_a_presentation_in_and_read_only_is_set_there(page):
     pg = page
     _on_page(pg)
     _open_from_page(pg)
@@ -860,31 +860,22 @@ def test_open_copies_a_presentation_in_read_only(page):
     click(pg, "#sht-open")
     pg.wait_for_function("!!document.getElementById('bnd-pick')",
                          timeout=5000)
-    assert pg.evaluate("document.getElementById('bp-how-copy').checked")
-    assert not pg.evaluate("document.querySelector('.bp-edit').hidden")
-    click(pg, "#bp-how-link")
-    assert pg.evaluate("document.querySelector('.bp-edit').hidden")
-    click(pg, "#bp-how-copy")
-    assert not pg.evaluate("document.querySelector('.bp-edit').hidden")
-    click(pg, "#bp-edit")              # unticked: read only
     click(pg, "#bp-list .bp-row", 0, "AGU 2026")
-    click(pg, "#bp-link")
+    click(pg, "#bp-copy")
     time.sleep(1.2)
     assert pg.evaluate("SemApp.deckState().name") == "Climate - AGU 2026"
-    # the slide is covered; a click offers to allow edits
-    assert pg.evaluate("!!document.querySelector('.lk-shield')")
     click(pg, "#sht-contents")
     _on_page(pg)
-    # the page says so -- a copy in the folder, Read only ticked -- and
-    # Read only is changed there; a copy never goes back to a link
+    # the page says where it is -- a copy in the folder -- and Read only
+    # is set there; a copy never goes back to a link
     row = "#deck-folder .fdp-row[data-deck='Climate - AGU 2026'] "
     how = pg.evaluate(f"""()=>[document.querySelector("{row}.ct-c-where")
       .textContent,document.querySelector("{row}.fdp-ro input").checked,
       !!document.querySelector("{row}.fdp-linked-x")]""")
-    assert how == ["In this project Read only", True, False], how
+    assert how == ["In this project Read only", False, False], how
     click(pg, row + ".fdp-ro input")
     time.sleep(0.4)
-    assert not pg.evaluate(f"""()=>document.querySelector(
+    assert pg.evaluate(f"""()=>document.querySelector(
       "{row}.fdp-ro input").checked""")
 
 
@@ -1147,12 +1138,9 @@ def test_open_finds_as_you_type_over_file_control(page):
     shown = pg.evaluate("""()=>[...document.querySelectorAll(
       '#bp-list .bp-row')].filter(r=>!r.hidden).map(r=>r.dataset.name)""")
     assert shown == ["sea-ice"], shown
-    # the button says what it does, in the picker's own words: Bring into
-    # the project unless another is picked
+    # each way in says what it does
     click(pg, "#bp-list .bp-row", 0, "sea-ice")
-    for how, says in (("", "Bring 1 in"), ("link", "Open 1"),
-                      ("move", "Move 1 in"), ("copy", "Bring 1 in")):
-        if how:
-            pg.evaluate(f"document.getElementById('bp-how-{how}').click()")
-        assert pg.evaluate("document.getElementById('bp-link').textContent"
-                           ".trim()") == says, how
+    for sel, says in (("#bp-copy", "Copy into project"),
+                      ("#bp-move", "Move into project")):
+        assert pg.evaluate(f"document.querySelector('{sel}').textContent"
+                           ".trim()") == says, sel

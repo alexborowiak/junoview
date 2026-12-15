@@ -118,5 +118,5 @@ def test_the_column_stays_open_while_the_panel_is_up():
 def test_a_thumbnail_draws_them():
     mini = lift_fn(DECK, "miniText")
     assert "parasLinesFx(t,share||parasFrom(" in mini
-    assert "miniText(d,a,lbShareText(s),'is-flow',false,lbShareParas(s));" \
-        in DECK
+    assert ("miniText(b,Object.assign({},a,{x:0,y:0,w:100}),lbShareText(s),\n"
+            "      'is-flow',false,lbShareParas(s));") in DECK
