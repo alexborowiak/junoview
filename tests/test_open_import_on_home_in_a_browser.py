@@ -160,17 +160,17 @@ def test_the_first_screen_and_the_open_import_door(chromium, site):
           return {tag:!!document.querySelector('.lp-tag'),
             sub:!!document.querySelector('.lp-sub'),
             right:w.right-v.right, top:v.top-w.top,
-            mid:Math.abs((v.top+v.bottom)/2-(l.top+l.bottom)/2),
+            under:l.top-v.bottom, edge:Math.abs(v.right-l.right),
             door:document.getElementById('welcome-import').textContent.trim(),
             side:document.getElementById('wj-pres').textContent}}""")
         # no tagline, and no line under the wordmark: Home's introduction
         # writes it
         assert not top["tag"]
         assert not top["sub"]
-        # the version is in the window's top right corner, level with
-        # the links
+        # the version is in the window's top right corner, the links just
+        # under it, their right edges in line
         assert 0 <= top["right"] <= 30 and top["top"] < 60, top
-        assert top["mid"] <= 4, top
+        assert 0 <= top["under"] <= 20 and top["edge"] <= 2, top
         assert top["door"] == "Open/Import"
         assert "All presentations" not in top["side"]
 
@@ -323,7 +323,7 @@ def test_open_import_opens_the_remembered_folder(chromium, site):
         pg.click("#welcome-import")
         pg.wait_for_timeout(800)
         assert pg.evaluate("window.__pickAsked") == 0
-        assert "Not allowed" in pg.evaluate(
+        assert "No access to your default folder" in pg.evaluate(
             "(document.querySelector('.doc-toast,#doc-toast')||{})"
             ".textContent||''")
         pg.click("#welcome-import")

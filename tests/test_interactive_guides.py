@@ -197,7 +197,9 @@ def test_the_basics_play_the_first_time_a_kind_is_opened():
     first = lift_fn(part, "gdFirstUse")
     assert "localStorage.getItem(gdFirstKey(kind))" in first
     assert "localStorage.getItem('plotline-tour-editor')" in first
-    assert "gdFirstSeen(kind);" in first
+    # not over a new file's own question, and seen once it has begun
+    assert "if($('#ask-dlg:not([hidden])')){" in first
+    assert "gdFirstSeen(g.kind);" in lift_fn(part, "gdBegin")
     assert "return 'junoview:guide-first-'+kind;" in lift_fn(part,
                                                               "gdFirstKey")
     assert "if(typeof gdFirstUse==='function') gdFirstUse(m||'view');" in \

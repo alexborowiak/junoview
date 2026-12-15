@@ -261,9 +261,9 @@ def test_a_source_survives_slide_changes_and_adds_repeated_copies(pg):
     texts = pg.evaluate(
         "[...document.querySelectorAll('#linkpane button')]"
         ".map(b=>b.textContent.trim())")
-    assert any("Linked copy" in text for text in texts), texts
+    assert any("linked copy" in text for text in texts), texts
     add = ("[...document.querySelectorAll('#linkpane button')]"
-           ".find(b=>b.textContent.includes('Linked copy'))")
+           ".find(b=>b.textContent.includes('linked copy'))")
     pg.evaluate(add + ".click()")
     pg.wait_for_timeout(350)
     pg.evaluate(add + ".click()")

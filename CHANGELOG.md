@@ -2,6 +2,69 @@
 
 ## Unreleased
 
+### Projects open into themselves
+
+- A new project opens straight onto its File control, empty and ready to
+  use. The question about which files to bring in can be skipped.
+- Several projects can be open at once. A file opened beside a project
+  keeps its own tab.
+- Adding files says plainly what happens to them: copy, move or link,
+  with a Cancel.
+- Open sits away from the tabs.
+
+### Logbooks: right-click, selecting and pictures
+
+- A right-click on the words is the browser's own menu, for spelling.
+  Shift+right-click opens the logbook's menu.
+- The Format bubble shows only when words are highlighted, and dragging
+  upward grows the highlight instead of jumping to the top.
+- A picture in line goes where it is dragged, dropped or pasted, several
+  at once stack in order, and a caption gets room in its picture's line.
+  Square on pictures stacked down a paragraph keeps them apart.
+- Ctrl+H opens Find and Replace, Ctrl+Alt+1, 2 and 3 set the headings,
+  Ctrl+Shift+G opens the word count, and Up and Down move between the
+  rows of a table.
+- Undo takes back one thing at a time and keeps the selection.
+
+### Slides: keys, menus and zoom
+
+- Thumbnails draw crops, stretched pictures, text panels and a logbook
+  page's own words.
+- Ctrl+drag copies, Shift+drag moves in a straight line, Ctrl+arrow nudges
+  by about a pixel, Alt+Left and Alt+Right turn, Home and End go to the
+  first and last slide. Cut then paste on the same slide goes back in
+  place.
+- The right-click menu leads with the things to add; the rest is behind
+  More.
+- A zoom chosen by hand stays when the text bar comes and goes. Picking a
+  tool no longer folds the ribbon group it came from.
+- Undo selects what it changed.
+- The corners hold an object's shape only while Lock aspect ratio is on.
+- The size boxes show the size on screen, and a style sets every word in
+  the box to its size.
+- The ribbon has a Colour group: text, highlight and box colour.
+- One version of a slide can be deleted on its own.
+- A line exported to PowerPoint draws.
+
+### Flip books turn by a click on either side
+
+- Configure pages can turn the page with a click on the left or right
+  half of the picture, with no buttons drawn. The arrows never sit over
+  the figure.
+- A page can move between any two clicks in the animation pane.
+- A side handle stretches the pages to the box.
+
+### Plainer words, and menus that can be read
+
+- About 1,500 tooltips, messages and dialogs are shorter and plainer, and
+  dialog buttons name their thing.
+- The first guide waits until a new file has its name, instead of opening
+  over the question.
+- Home's New and Open menus are readable in the dark theme and work in
+  the local app too. The Thumbnails menu is no longer cut off.
+- The Files pane stays tucked away over the slide editor until its tab is
+  pointed at, and editor menus open over it.
+
 ### Project pictures always load
 
 - A picture placed from a project's files loads from the project when

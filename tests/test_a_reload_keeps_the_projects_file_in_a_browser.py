@@ -30,6 +30,7 @@ from decks_browser_helpers import (
     deck,
     launch,
     open_from_file_control,
+    peek_files,
     serve,
 )
 from junoview.web import build_web
@@ -140,6 +141,7 @@ def _save_as_folder(pg):
 
 
 def _open_from_tree(pg, word):
+    peek_files(pg)
     xy = pg.evaluate("""(w)=>{const e=[...document.querySelectorAll(
       '#pjt-list .pjt-row.pjt-deck')].find(r=>r.textContent.trim()===w);
       if(!e) return null;const b=e.getBoundingClientRect();

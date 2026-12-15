@@ -84,7 +84,7 @@ def test_export_downloads_the_saved_looks(open_deck):
     pg.click("#ss-export")
     pg.wait_for_timeout(200)
     assert pg.evaluate("window.__dl.length") == 0
-    assert "Nothing saved here yet" in pg.inner_text("#deck-toast")
+    assert "Nothing saved yet" in pg.inner_text("#deck-toast")
     pg.wait_for_timeout(4000)   # the toast goes; the next one is its own
     # the app build's store for this project (10-decks.js SCOPE)
     pg.evaluate("""localStorage.setItem('jv-deck-sets:proj:'

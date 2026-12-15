@@ -203,13 +203,16 @@ def test_through_sections_and_a_word_file(page, tmp_path):
     # (and goes on from the section before)
     pg.evaluate("document.querySelector('.deck-stage').scrollTop=700")
     time.sleep(1.5)
+    # (the thumbnails' copies of the pages are left out)
     every = pg.evaluate("[...document.querySelectorAll('.lb-lnp i')]"
+                        ".filter(i=>!i.closest('.mini-lb'))"
                         ".map(i=>+i.textContent)")
     assert len(every) > 15 and sorted(every) == list(range(1, len(every) + 1)), every
     assert pg.evaluate("document.querySelectorAll('.sv-pic .lb-lnp i').length") > 3
     _pick(pg, '[data-lnm="sec"]')
     time.sleep(1)
     all_ = pg.evaluate("[...document.querySelectorAll('.lb-lnp i')]"
+                       ".filter(i=>!i.closest('.mini-lb'))"
                        ".map(i=>+i.textContent)")
     assert all_.count(1) == 2, all_
     _pick(pg, '[data-lnn="2"]')

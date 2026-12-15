@@ -305,7 +305,13 @@ def test_in_an_open_presentation_the_guide_uses_a_practice_slide(chromium,
 def test_the_first_presentation_opened_plays_the_basics(chromium, site):
     ctx, page, errors = _open(chromium, site, editor_seen=False)
     try:
-        _new(page)
+        # a new file asks its name first: the guide waits for the answer
+        _side(page, "pres")
+        page.evaluate("()=>document.getElementById('welcome-new').click()")
+        page.wait_for_selector("#ask-dlg:not([hidden])", timeout=20000)
+        page.wait_for_timeout(2000)
+        assert page.evaluate(STATE) is None
+        page.keyboard.press("Enter")
         _wait_drawn(page, "tour-pres")
         met = _follow(page)
         assert met[0] == "This is the slide" and len(met) == 6

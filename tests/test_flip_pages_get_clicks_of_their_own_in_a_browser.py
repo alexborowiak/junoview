@@ -1,6 +1,6 @@
 # ruff: noqa: F811
-"""A flip book's page turns can be clicks of their own in the Animation
-pane's list, so another animation can go between two pages."""
+"""A flip book's page turns are rows of the Animation pane's list and move
+like any other, so another animation can go between two pages."""
 
 from __future__ import annotations
 
@@ -36,27 +36,23 @@ def _press(pg, row_has, label):
     pg.wait_for_timeout(400)
 
 
-def test_pages_split_into_clicks_and_move_between_others(open_deck):
+def test_a_page_moves_past_another_click_and_back_to_its_book(open_deck):
     pg = open_deck(SLIDE)
     pg.evaluate("document.getElementById('vw-anim').click()")
     pg.wait_for_selector("#animpane-body .anim-step")
     # the pages follow the book's click as a run; each says it is the next
     rows = pg.evaluate(ROWS)
     assert any("Next" in r for r in rows), rows
-    _press(pg, "Next", "✂ Own clicks")
-    book = pg.evaluate("SemApp.deckPres().slides[0].annots[2]")
-    assert book["pgAt"] == [2, 3], book
-    # every turn is a row of the list now, with the moves every click has
-    rows = pg.evaluate(ROWS)
-    assert any(r.startswith("4") and "Page 3" in r and "Earlier" in r
+    # every turn is a row of the list, with the moves every click has
+    assert any(r.startswith("4") and "Picture 3" in r and "Earlier" in r
                for r in rows), rows
     # the last page goes after "Last": the two clicks swap
-    _press(pg, "Page 3", "↓ Later")
+    _press(pg, "Picture 3", "↓ Later")
     annots = pg.evaluate("SemApp.deckPres().slides[0].annots")
     assert annots[2]["pgAt"] == [2, 4], annots[2]
     assert annots[3]["anim"]["order"] == 3
     # and back to a run after the book
-    _press(pg, "Page 2", "↺ Back to book")
+    _press(pg, "Picture 2", "↺ Back to book")
     assert "pgAt" not in pg.evaluate("SemApp.deckPres().slides[0].annots[2]")
 
 

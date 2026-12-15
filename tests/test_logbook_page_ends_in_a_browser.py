@@ -220,10 +220,13 @@ def test_the_switches_on_layout_and_the_right_click_menu(page, tmp_path):
     assert _first_lines(pg)[1] == (44, 1)
     assert _ticks(pg) == [True, False, True]
     # ...by the right-click menu too, its button pressed while it is on
-    # (Shift+right-click on the words: a plain one is the browser's)
+    # (Shift+right-click on the words: a plain one is the browser's. The
+    # paragraph's own box starts in the foot of the page before it, so the
+    # press is on its first line)
     xy = pg.evaluate("""() => {const p=document.querySelectorAll(
       '.lb-body.lb-live .lb-tx p')[44];p.scrollIntoView({block:'center'});
-      const r=p.getBoundingClientRect();return [r.left+20,r.top+8];}""")
+      const w=document.createRange();w.selectNodeContents(p);
+      const r=w.getClientRects()[0];return [r.left+20,r.top+8];}""")
     time.sleep(0.5)
     pg.keyboard.down("Shift")
     pg.mouse.click(xy[0], xy[1], button="right")

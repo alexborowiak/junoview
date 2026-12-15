@@ -73,10 +73,16 @@ def test_a_free_resize_stretches_the_picture(browser, tmp_path):
         bx, by, bw, bh = _box(pg, 0)
         # taller than the picture's own shape: stretched, not banded
         assert bh > bw / 2 + 25
-        # Lock aspect ratio: back in its own shape, as wide as it is
+        # Lock aspect ratio starts on for a picture: let go, the stretched
+        # shape stays; on again, it is back in its own shape, as wide as
+        # it is
         pg.evaluate("document.querySelector('.rbn-tab[data-tab=object]')"
                     ".click()")
         pg.wait_for_timeout(400)
+        pg.evaluate("document.getElementById('fmt-lockar').click()")
+        pg.wait_for_timeout(400)
+        assert pg.evaluate(A0 + ".lockar") == 0
+        assert pg.evaluate(A0 + ".stretch") == 1
         pg.evaluate("document.getElementById('fmt-lockar').click()")
         pg.wait_for_timeout(400)
         assert pg.evaluate(A0 + ".lockar") == 1

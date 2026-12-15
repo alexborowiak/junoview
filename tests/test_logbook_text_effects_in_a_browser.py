@@ -301,7 +301,7 @@ def test_it_is_drawn_on_every_surface(page):
     # the Pages pane's picture of the page
     pg.keyboard.press("End")
     time.sleep(1.5)
-    mini = pg.evaluate("[...document.querySelectorAll('.mini-tx [data-tfx]')]"
+    mini = pg.evaluate("[...document.querySelectorAll('.mini-lb [data-tfx]')]"
                        ".map(e=>[e.textContent,getComputedStyle(e)"
                        ".webkitTextStrokeWidth])")
     assert mini and mini[0][0] == "outlined words", mini
@@ -441,8 +441,8 @@ def test_the_ribbon_folds_nothing_for_the_door(page):
     _new_logbook(pg)
     pg.keyboard.type("Words to dress.")
     time.sleep(0.5)
-    # what folded before the door came: Clipboard, and at 1100 Styles
-    for w, folded in ((1300, {"Clipboard"}), (1200, {"Clipboard"}),
+    # what folds without the door too
+    for w, folded in ((1300, {"Clipboard"}), (1200, {"Styles"}),
                       (1100, {"Clipboard", "Styles"})):
         pg.set_viewport_size({"width": w, "height": 800})
         time.sleep(0.8)

@@ -294,7 +294,8 @@
     if(!list.length){
       var p=document.createElement('div');
       p.className='hoh-none';
-      p.textContent='No ink kept yet. Draw in the show, then choose Keep.';
+      p.textContent='No ink kept yet. Draw in the show, then choose Keep '
+        +'for a PDF.';
       m.appendChild(p);
     }
     list.forEach(function(L){

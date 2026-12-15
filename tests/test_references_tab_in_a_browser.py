@@ -209,7 +209,8 @@ def test_with_no_sources_the_list_says_how_to_add_one(open_deck):
     pg.evaluate("document.getElementById('rbn-tab-lbrefs').click()")
     pg.evaluate("document.getElementById('lb-cite').click()")
     pg.wait_for_function("!document.getElementById('cite-pick').hidden")
-    assert "Add source" in pg.inner_text("#cite-pick .cp-none")
+    assert pg.inner_text("#cite-pick .cp-none").strip() == "No sources yet."
+    assert "Add source" in pg.inner_text("#cite-pick-add")
     pg.evaluate("document.getElementById('cite-pick-add').click()")
     pg.wait_for_function("!document.getElementById('src-dlg').hidden")
     assert pg.evaluate("document.getElementById('cite-pick').hidden")

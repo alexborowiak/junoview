@@ -106,8 +106,9 @@ def test_the_context_menu_folds_and_speaks_menu():
             "    floatAt(m,ev);") in out
     assert "m.setAttribute('role','menu');" in out
     assert "b.setAttribute('role','menuitem');});" in out
-    # small menus never fold
-    assert "if(m.querySelectorAll('button').length<=12) return;" in out
+    # small menus never fold; their rows still fill the width
+    assert ("if(m.querySelectorAll('button').length<=12)"
+            "{cmFill(m);return;}") in out
     css = assets.deck_css()
     # the [hidden] fix the first screenshot caught
     assert ".cm-more[hidden]{display:none;}" in css

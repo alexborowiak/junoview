@@ -26,8 +26,10 @@ from decks_browser_helpers import (
     import_library,
     launch,
     library_file,
+    open_from_file_control,
     open_link_picker,
     open_page,
+    peek_files,
     serve,
 )
 from junoview.web import build_web
@@ -128,8 +130,10 @@ def test_a_projects_name_renames_the_project_never_its_member(page):
     editor, and a double-click there renames the project, never sea-ice."""
     page.evaluate("(n) => SemApp.deckChoose(n)", "Binder")
     time.sleep(1.3)
+    open_from_file_control(page, TALK)
     s = _state(page)
     assert s["lit"] == [TALK] and s["onScreen"] == TALK
+    peek_files(page)
     x, y = page.evaluate("""() => {const r=document.getElementById(
       'fs-title-w').getBoundingClientRect();
       return [r.x+r.width/2,r.y+r.height/2];}""")

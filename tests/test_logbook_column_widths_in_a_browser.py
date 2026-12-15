@@ -93,7 +93,7 @@ def test_a_line_is_dragged_and_one_undo_puts_the_column_back(page):
     # laid out as it moves, with the line shown, and nothing written yet
     mid = _widths(pg)
     assert _near(mid[0], [was[0][0] + 50, was[0][1] - 50, was[0][2]])
-    assert pg.evaluate("document.querySelectorAll('.lb-colline').length") == 1
+    assert pg.evaluate("document.querySelectorAll('.lb-live .lb-colline').length") == 1
     assert pg.evaluate("document.querySelector('.lb-live .lb-tx p[data-tbl]')"
                        ".getAttribute('data-cw')") == "1,1,1"
     pg.mouse.up()
@@ -101,7 +101,7 @@ def test_a_line_is_dragged_and_one_undo_puts_the_column_back(page):
     now = _widths(pg)
     for r in now:
         assert _near(r, [was[0][0] + 50, was[0][1] - 50, was[0][2]]), now
-    assert pg.evaluate("document.querySelectorAll('.lb-colline').length") == 0
+    assert pg.evaluate("document.querySelectorAll('.lb-live .lb-colline').length") == 0
     assert pg.evaluate(WORDS) == ROWS
     # what is typed after goes where the caret was
     pg.keyboard.type("0")

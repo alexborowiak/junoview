@@ -153,16 +153,19 @@ def _file_control_again(pg):
 
 def _uncovered(pg):
     """points of the editor under the ribbon that File control leaves
-    showing: the topmost element there, if it is not the page"""
+    showing: the topmost element there, if it is not the page. The strip
+    down the left that holds the tucked-away Files pane's tab is left out"""
     return pg.evaluate("""()=>{
       const ov=document.getElementById('deck-folder');
       const rb=document.getElementById('edit-tools').getBoundingClientRect();
       const sh=document.getElementById('deck-sheets');
       const bottom=(sh&&!sh.hidden&&sh.offsetParent)
         ?sh.getBoundingClientRect().top:innerHeight;
-      const bad=[];
+      const bad=[],ft=document.getElementById('filespane-tab');
+      const left=ft&&ft.offsetWidth
+        ?Math.ceil(ft.getBoundingClientRect().right):0;
       for(let y=Math.ceil(rb.bottom)+2;y<bottom-2;y+=9)
-        for(let x=2;x<innerWidth-4;x+=3){
+        for(let x=left+2;x<innerWidth-4;x+=3){
           const e=document.elementFromPoint(x,y);
           if(!e||ov.contains(e)) continue;
           if(e.closest('#deck-folder-foot,#filespane,.filespane,'

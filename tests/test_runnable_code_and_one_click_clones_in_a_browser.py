@@ -252,7 +252,7 @@ def test_add_a_clone_clones_on_the_first_click(app):
     texts = ("[...document.querySelectorAll('.annot-layer .an-text')]"
              ".map(e=>e.innerText.trim())")
     assert pg.evaluate(texts) == ["Caption one", "Caption one"]
-    assert "Clone added beside it" in _toast(pg)
+    assert "Clone added" in _toast(pg)
     # the caret: what the clones share first, then where the clone goes
     pg.click("#fmt-cmp-add-caret")
     pg.wait_for_timeout(300)

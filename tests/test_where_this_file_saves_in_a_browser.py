@@ -112,10 +112,10 @@ def test_the_menu_says_the_two_apart(pg):
     # a row each: the file's name, where this file is, the default folder
     assert m["labs"] == ["File name", "Location", "Default folder"]
     assert "junoview_project.json" in m["where"]
-    # each place has its own button, and this file's says the other stays
+    # each place has its own button, and this file's says it is this file's
     assert (m["here"], m["folder"]) == ("Change", "Choose")
-    assert " ".join(m["hereTip"].split()).endswith(
-        "The default folder stays as it is")
+    assert (" ".join(m["hereTip"].split())
+            == "Choose the file this presentation saves to")
     assert m["dflt"] == "None"
 
 

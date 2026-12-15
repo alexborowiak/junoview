@@ -49,12 +49,16 @@ def test_click_sides_turns_the_page_and_shows_no_buttons(open_deck):
     pg.evaluate("document.querySelector('.rbn-tab[data-tab=object]')"
                 ".click()")
     pg.wait_for_timeout(300)
-    assert pg.inner_text("#fmt-flip-sides").strip() == "Click sides"
-    pg.click("#fmt-flip-sides")
+    # how it turns is chosen in Configure pages
+    pg.click("#fmt-flip-pages")
+    pg.wait_for_timeout(300)
+    side = '#fp-nav [data-nav="side"]'
+    assert pg.inner_text(side).strip() == "Click"
+    pg.click(side)
     pg.wait_for_timeout(400)
     book = pg.evaluate("SemApp.deckPres().slides[0].annots[1]")
     assert book.get("fside") == 1 and "fbtn" not in book
-    assert pg.get_attribute("#fmt-flip-sides", "aria-pressed") == "true"
+    assert pg.get_attribute(side, "aria-pressed") == "true"
     assert pg.locator('.an-flip[data-idx="1"] .an-flipbar').count() == 0
     assert pg.locator('.an-flip[data-idx="1"] .an-flipnav').count() == 0
 
@@ -68,11 +72,6 @@ def test_click_sides_turns_the_page_and_shows_no_buttons(open_deck):
     pg.mouse.click(*_side(pg, 1, 0.2))
     pg.wait_for_timeout(400)
     assert pg.evaluate(AT, 1) == 0
-
-    # the Pages pane's chooser reads the same setting
-    pg.click("#fmt-flip-pages")
-    pg.wait_for_timeout(300)
-    assert pg.eval_on_selector("#fp-nav", "e=>e.value") == "side"
 
     # and in a show the halves step without advancing the slide
     pg.evaluate("document.getElementById('dc-play').click()")

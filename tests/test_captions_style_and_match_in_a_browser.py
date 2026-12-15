@@ -452,13 +452,13 @@ def test_the_mini_toolbar_has_named_rows_and_a_size(pg):
     pg.wait_for_timeout(400)
     assert _shown(pg, "mini-tb")
     # the letters and size; Typeface; the three colours stacked, a row
-    # each; the word styles (a logbook adds Paragraph)
+    # each (a logbook adds Paragraph; the word styles are on the ribbon)
     assert pg.evaluate("[...document.querySelectorAll('#mini-tb .mini-row')]"
-                       ".filter(r=>!r.hidden).length") == 6
+                       ".filter(r=>!r.hidden).length") == 5
     assert pg.evaluate("[...document.querySelectorAll('#mini-tb .mini-row')]"
                        ".filter(r=>!r.hidden).flatMap(r=>[...r.querySelectorAll("
                        "'.mini-lab')]).map(l=>l.textContent)") \
-        == ["Typeface", "Text colour", "Highlight", "Box colour", "Word style"]
+        == ["Typeface", "Text colour", "Highlight", "Box colour"]
     # every row ends at the bar's right edge: no ragged gap
     ends = pg.evaluate("""(()=>{const m=document.getElementById('mini-tb')
       .getBoundingClientRect();return [...document.querySelectorAll(

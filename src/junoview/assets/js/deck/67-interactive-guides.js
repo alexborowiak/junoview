@@ -1034,12 +1034,14 @@
       if(localStorage.getItem(gdFirstKey(kind))
          ||localStorage.getItem('plotline-tour-editor')) return;
     }catch(e){return;}
-    gdFirstSeen(kind);
     var name=pres.name;
-    gdWait=setTimeout(function(){
+    gdWait=setTimeout(function go(){
       gdWait=0;
-      if(gdRun||deckEl.hidden||mode!=='edit'||!pres||pres.name!==name)
-        return;
+      if(gdRun||deckEl.hidden||mode!=='edit'||!pres) return;
+      /* a new file's own question comes first, and may name it */
+      if($('#ask-dlg:not([hidden])')){
+        name='';gdWait=setTimeout(go,400);return;}
+      if((name&&pres.name!==name)||gdKindOf(pres)!==kind) return;
       gdBegin(tour,'');
     },900);
   }

@@ -122,14 +122,14 @@ def test_a_press_that_stops_its_click_closes_the_notes_ribbons_pop_up(
 
 def test_a_right_click_menu_closes_on_a_door_that_opens_its_own(
         browser, site, tmp_path):
-    ctx, pg, errors = _page(browser, site, tmp_path, w=1100)
+    ctx, pg, errors = _page(browser, site, tmp_path, w=1000)
     pg.evaluate("n => SemApp.deckChoose(n)", "sea-ice")
     time.sleep(1.5)
     doors = pg.evaluate("""[...document.querySelectorAll(
       '#edit-tools .rbn-grp.rbn-folded .rbn-foldbtn')].filter(b=>
       b.getClientRects().length).map(b=>'.'+[...b.closest('.rbn-grp')
       .classList].find(c=>/^rbn-(?!grp|folded|foldfirst)/.test(c)))""")
-    assert doors, "no folded group at 1100 px"
+    assert doors, "no folded group at 1000 px"
     door = f"{doors[0]} .rbn-foldbtn"
     pop = f"{doors[0]} .rbn-foldmenu"
     row = center(pg, "#film-list .film-row")

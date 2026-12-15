@@ -39,8 +39,10 @@ DECK = [{"layout": "blank", "sid": "s0", "annots": [
     {"k": "image", "x": 70, "y": 60, "w": 20, "h": 35.56, "src": SQUARE},
     {"k": "text", "x": 10, "y": 10, "w": 30, "text": "Caption"}]}]
 BOX = ("(()=>{const m=document.getElementById('canvas-menu'),r=m"
-       ".getBoundingClientRect();return {cols:getComputedStyle(m)"
-       ".gridTemplateColumns.split(' ').length,right:r.right,"
+       ".getBoundingClientRect(),n={};[...m.querySelectorAll('button')]"
+       ".filter(b=>b.offsetWidth).forEach(b=>{const t=Math.round(b"
+       ".getBoundingClientRect().top);n[t]=(n[t]||0)+1;});"
+       "return {cols:Math.max(...Object.values(n)),right:r.right,"
        "body:document.body.clientWidth,h:r.height,sh:m.scrollHeight,"
        "ch:m.clientHeight}})()")
 
