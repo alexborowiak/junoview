@@ -71,13 +71,19 @@
       var x=(s&&s.annots||[])[i]; if(x) out.push(x);});
     return out;
   }
+  /* classes matching `re` taken off an element. Through the attribute: an
+     arrow or a drawing is an <svg>, whose className is not a string */
+  function clsCut(el,re){
+    el.setAttribute('class',(el.getAttribute('class')||'')
+      .replace(re,' ').replace(/\s+/g,' ').trim());
+  }
   var motionPvT=null,motionPvEls=[];
   function motionPreviewStop(){
     if(motionPvT){clearTimeout(motionPvT);motionPvT=null;}
     motionPvEls.forEach(function(el){
       /* thirteen movements, so the class is found rather than listed;
          an-mo-preview is what lets it play while selected */
-      el.className=el.className.replace(/\ban-move-[a-z]+\b/g,'').trim();
+      clsCut(el,/\ban-move-[a-z]+\b/g);
       el.classList.remove('an-mo-preview');
       /* ...and the real one is painted back, if it has one */
       var s=pres.slides[cur],i=+el.getAttribute('data-idx');
@@ -97,7 +103,7 @@
       if(!el) return;
       var s2=pres.slides[cur],a2=(s2&&s2.annots||[])[i];
       var fx=v||(a2&&a2.motion);if(!fx) return;
-      el.className=el.className.replace(/\ban-move-[a-z]+\b/g,'').trim();
+      clsCut(el,/\ban-move-[a-z]+\b/g);
       el.classList.add('an-move-'+fx,'an-mo-preview');
       /* the object's own numbers, so a preview is what you will get */
       if(a2&&a2.motion===fx&&typeof motionPaint==='function')

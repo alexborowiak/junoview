@@ -109,8 +109,13 @@
       var r2=document.createRange();r2.setStartAfter(sup);r2.collapse(true);
       s.removeAllRanges();s.addRange(r2);
     });
-    if(tx.__jvFlush) tx.__jvFlush();
-    markDirty();
+    edRun(tx,id);
+    /* written back before another section is opened; in this one, with the
+       note, as one step */
+    if(lbEnLastKey()!==tx._lbKey){
+      if(tx.__jvFlush) tx.__jvFlush();
+      markDirty();
+    }
     /* the note, at the end of the logbook */
     if(!lbEnterSection(lbEnLastKey())) return;
     var t2=lbEnsureEditor();
@@ -153,6 +158,8 @@
       var r3=document.createRange();r3.setStartAfter(note.lastChild);r3.collapse(true);
       var s3=window.getSelection();s3.removeAllRanges();s3.addRange(r3);
     });
+    /* the mark and its note go together, when one section holds both */
+    if(t2===tx) edRun(t2,id,true);
     paraDecorate(t2);
     lbEnDecorate(t2);
     if(t2.__jvFlush) t2.__jvFlush();

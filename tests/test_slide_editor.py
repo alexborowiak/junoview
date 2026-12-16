@@ -1005,8 +1005,8 @@ def test_builds_follow_reading_order_not_array_order(out):
 def test_paste_has_three_placement_modes(out):
     """TASKS T1. One buffer, three questions about where it lands:
 
-    ``auto`` (Ctrl+V) keeps the rule that was already there -- nudge on
-    the same slide, same place on another. ``place`` (Ctrl+Shift+V) uses
+    ``auto`` (Ctrl+V) lands in the same place, nudged clear of anything
+    already exactly there. ``place`` (Ctrl+Shift+V) uses
     the source's coordinates exactly, same slide included, and never
     cascades, so pasting into ten slides gives ten identical positions.
     ``here`` (Ctrl+Alt+V, or the right-click menu) centres the whole set
@@ -1015,8 +1015,9 @@ def test_paste_has_three_placement_modes(out):
     assert "function pasteBuf(how,at,linked){" in out
     # 'place' takes neither the nudge nor the cascade
     assert "} else if(how!=='place'){" in out
-    assert "if(how!=='place'&&how!=='here'&&!cutBack) clipBuf=clipBuf.map(" \
-        in out
+    # what was copied keeps its own coordinates, however often it is pasted
+    assert "while(dx<90&&pasteCovers(s,dx)) dx+=3;" in out
+    assert "clipBuf=clipBuf.map(" not in out
     # 'here' moves the set, not each item, and stays on the page
     assert "function clipBox(buf){" in out
     assert "dx=pt.x-(box.l+box.r)/2;dy=pt.y-(box.t+box.b)/2;" in out

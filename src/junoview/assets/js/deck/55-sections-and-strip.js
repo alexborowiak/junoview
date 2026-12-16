@@ -2249,7 +2249,21 @@
      m1/c1 in every deck, so a slide pasted into another deck would
      otherwise wear that deck's m1 and its clones join that deck's c1 */
   var slideClipFrom=null;
+  /* A starboard is one page and a logbook's pages follow its words, so
+     there is no slide there to cut, copy or put another after. Said, and
+     true, when that is what was asked for. */
+  function slideNone(verb){
+    var board=isStarboard();
+    if(!board&&!isLogbook()) return false;
+    toast(verb==='paste'
+      ?(board?'A starboard has no slides':'A logbook has no slides')
+        +'. Copy the things on the slide and paste those'
+      :board?'Select something on the starboard to '+verb
+      :'Highlight words or select a picture to '+verb,5000);
+    return true;
+  }
   function putSlideCopy(source,i){
+    if(slideNone('paste')) return false;
     var at=slideCopyAt(source,i);
     if(at<0) return false;
     cur=at;activePane=-1;selAnnot=null;selSet=[];
@@ -2289,7 +2303,7 @@
     return at;
   }
   function slideCopy(i){
-    var s=pres.slides[i]; if(!s) return false;
+    var s=pres.slides[i]; if(!s||slideNone('copy')) return false;
     slideClip=deep(s);
     var sm=s.mast&&pres.masters&&pres.masters[s.mast];
     slideClipFrom={deck:pres.name,master:sm?deep(sm):null,
@@ -2308,7 +2322,7 @@
     return true;
   }
   function slideCut(i){
-    if(!pres.slides[i]) return false;
+    if(!pres.slides[i]||slideNone('cut')) return false;
     posterWipeGuard('Cut','this poster page',pageOf().poster,function(){
       histSettle();
       if(!slideCopy(i)) return;
@@ -2645,8 +2659,8 @@
   }
   /* duplicate in place */
   function dupSlide(i){
-    var s=pres.slides[i]; if(!s) return;
-    putSlideCopy(s,i);
+    var s=pres.slides[i]; if(!s||slideNone('duplicate')) return false;
+    return putSlideCopy(s,i);
   }
   /* ---- An empty copy of a slide ----
      The same boxes in the same places and looks, with nothing in them: a
@@ -4732,6 +4746,9 @@
     if(e.altKey&&e.shiftKey&&!ctrl&&any&&ALIGN_KEYS[e.code]){
       alignDo(ALIGN_KEYS[e.code]);return true;}
     if(!ctrl||e.altKey) return false;
+    /* (a starboard and a logbook have no slides to add) */
+    if(!e.shiftKey&&(e.key==='m'||e.key==='M')&&!kindDoor('#hm-newslide'))
+      return true;
     if(!e.shiftKey&&(e.key==='m'||e.key==='M')) return pptClick('#hm-newslide');
     /* Ctrl+0 fits the page; the browser's own reset would zoom the whole
        app instead (Ctrl+scroll already zooms at the pointer) */
@@ -5014,7 +5031,7 @@
         /* several thumbnails picked: all of them, as the bar's Duplicate
            and PowerPoint do */
         else if(filmPickIdx().length) dupSlides(filmPickIdx());
-        else {dupSlide(cur);toast('Slide duplicated');}
+        else if(dupSlide(cur)) toast('Slide duplicated');
       }
       /* copy and cut; paste rides the real paste event instead, so a
          system-clipboard image can come in too */

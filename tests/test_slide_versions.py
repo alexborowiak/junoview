@@ -161,7 +161,7 @@ def test_duplicate_never_grows_a_group(out):
     assert "    delete cp.alt;delete cp.sid;" in body
     assert "    var at=ar?(ar.at+ar.n):(i+1);" in body
     dup = out.split("  function dupSlide(i){")[1].split("\n  }")[0]
-    assert "    putSlideCopy(s,i);" in dup
+    assert "    return putSlideCopy(s,i);" in dup
 
 
 def test_delete_slide_hands_a_version_to_its_group(out):

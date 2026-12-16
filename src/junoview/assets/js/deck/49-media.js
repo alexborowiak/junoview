@@ -200,6 +200,13 @@
     });
     return n;
   }
+  /* the end of a saved file's message, when something is not in it */
+  function mediaLostSay(p){
+    var n=mediaMissing(p);
+    if(!n) return '';
+    return '. '+n+(n===1?' clip or plot is':' clips or plots are')
+      +' not in it: this browser does not have '+(n===1?'it':'them');
+  }
 
   /* ---- Placing one --------------------------------------------------- */
   function mediaKind(file){

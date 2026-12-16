@@ -1211,14 +1211,14 @@ def test_opening_a_file_keeps_saving_to_it(out):
 
 def test_paste_lands_in_the_same_place_on_another_slide(out):
     """Copying and pasting from one slide to another pastes into the same
-    location on the other slide. Pasting onto the same slide still nudges,
-    or the copy would hide exactly under its original.
+    location on the other slide. It is nudged only while it would lie
+    exactly on its original or on an earlier copy.
     """
     assert "var clipFrom=-1;" in out
     assert "clipFrom=cur;" in out
     # still the rule Ctrl+V follows, now as one of pasteBuf's three
     # placement modes (see the paste-modes test in test_slide_editor)
-    assert "dx=dy=(clipFrom===cur&&clipDeck===pres.name)?3:0;" in out
+    assert "while(dx<90&&pasteCovers(s,dx)) dx+=3;" in out
 
 
 def test_off_page_items_can_be_reached(out):

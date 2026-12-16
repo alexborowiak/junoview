@@ -138,9 +138,7 @@
       printAll=savedAll;
     }
     $$('.an-item,.an-flipstage,.an-part',slideEl).forEach(function(el){
-      el.className=el.className
-        .replace(/\ban-anim-[a-z]+\b/g,'').replace(/\ban-move-[a-z]+\b/g,'')
-        .replace(/\bfturn(-[a-z]+)?\b/g,'').replace(/\ban-typing\b/g,'');
+      clsCut(el,/\b(an-(anim|move)-[a-z]+|fturn(-[a-z]+)?|an-typing)\b/g);
     });
     slideEl.style.zoom=(STORY_THUMB_W/W).toFixed(4);
     var box=document.createElement('div');box.className='story-pic';

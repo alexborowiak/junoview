@@ -5599,7 +5599,7 @@ body.light .dh-fullframe,body.light .dh-fullmissing{
   min-width:62px;text-align:right;}
 .np-rehrow.over .np-rehnum,.np-rehrow.over .np-rehex{color:var(--warning);}
 body.light .np-rehrow{color:var(--ink-2);}
-body.light .np-rehrow.sec{color:var(--ink);border-top-color:var(--rule);}
+body.light .np-rehrow.sec{color:var(--ink);border-top-color:var(--line);}
 
 /* ---------- the roomy notes editor ----------
    An overlay, like the spotlight, the presenter view and the overview
@@ -6580,7 +6580,8 @@ body:not(.light) .deck.editing .deck-stage .slide.page-light{
   border-style:dashed;background:color-mix(in srgb,var(--chrome-1,#0e1926) 60%,transparent);}
 .an-cellpick{background:none;border:none;color:#7fb6c6;
   font-family:var(--mono);font-size:11px;letter-spacing:.05em;
-  cursor:pointer;padding:14px;text-align:center;line-height:1.5;}
+  cursor:pointer;padding:14px;text-align:center;line-height:1.5;
+  max-width:100%;overflow-wrap:anywhere;}
 .an-cellpick:hover{color:#fff;}
 .an-cellbtn{position:absolute;top:5px;right:5px;z-index:3;display:none;
   background:color-mix(in srgb,var(--chrome-1,#0e1926) 93%,transparent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:6px;
@@ -6849,7 +6850,7 @@ body.light .mp-menu .find-ck:hover{background:var(--surface-hover);}
 .pane.empty.active{border-color:var(--cyan);border-style:solid;
   background:color-mix(in srgb,var(--accent) 9%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent) inset;}
 .pane.empty.active .pane-t{color:var(--cyan);}
-.pane-t{font-size:10.5px;line-height:1.35;color:var(--chrome-ink);text-align:center;
+.pane-t{font-size:10.5px;line-height:1.35;color:var(--chrome-ink);text-align:center;overflow-wrap:anywhere;
   overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;
   -webkit-box-orient:vertical;}
 .pane.empty .pane-t{color:var(--chrome-ink-3);font:600 11.5px var(--sans);}
@@ -8967,7 +8968,7 @@ body.light .dg-swatch{border-color:#00000026;}
 .dg-b{min-width:30px;}
 .dg-size{font-family:var(--mono);font-size:11px;color:var(--chrome-ink);
   min-width:112px;text-align:center;white-space:nowrap;}
-.dg-family-name{margin:7px 8px 1px;color:var(--muted);font-size:10px;
+.dg-family-name{margin:7px 8px 1px;color:var(--chrome-ink-2);font-size:10px;
   font-weight:700;}
 .jv-style-family{display:block;border:1px solid #ffffff14;
   border-radius:7px;margin:4px 0;background:#ffffff04;}
@@ -12293,7 +12294,6 @@ body.light .kit-card.on{background:#0000000d;}
   margin-bottom:.35em;}
 .lb-fn{margin:0 0 .25em;}
 .lb-fnn{font-size:.8em;vertical-align:super;line-height:0;margin-right:.15em;}
-.lb-fnph{opacity:.45;font-style:italic;}
 /* Endnotes: marks numbered i, ii, iii (drawn, not stored), and the Notes at
    the logbook's end, each hanging from its number */
 .lb-tx sup[data-en]{font-size:.68em;line-height:0;padding:0 .08em;

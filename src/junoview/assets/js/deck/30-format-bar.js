@@ -2317,8 +2317,15 @@
       if(!a||target==='highlight') return '';
       return (target==='text'?a.color:(a.fillc||a.bgc))||'';
     }
+    var shown=[];
     function build(){
       var row=quickRow();
+      /* A colour picked from the row is the newest, which would move it to
+         the front and put another swatch, and its preview, under the
+         pointer. The same colours keep the places they have. */
+      if(row.length===shown.length&&row.every(function(r){
+        return shown.indexOf(r)>=0;})) row=shown;
+      shown=row;
       hosts.forEach(function(h){
         /* the caption stays; the swatches are rebuilt */
         $$('.qk-sw',h.el).forEach(function(o){o.remove();});
@@ -4674,10 +4681,6 @@
       return '<option value="'+attr(id)+'" style="font-family:'
         +attr(fontCss(id)||'inherit')+'">'+esc(label)+'</option>';
     };
-    var fontLabel=function(id){
-      var hit=FONTS.filter(function(f){return f.id===id;})[0];
-      return hit?hit.label:id;
-    };
     var buildFontList=function(){
       var rec=recentFonts();
       /* the brand kit's families head the list */
@@ -4957,8 +4960,14 @@
      deleted or its group renamed while the clipboard was still live. */
   function independentCopies(srcs,s,sourceMeta){
     var copies=srcs.map(function(a){return deep(a);});
-    var gnext=nextGrp(s),gmap={},capMap={},instMap={},lidMap={};
+    var gnext=nextGrp(s),gmap={},capMap={},instMap={},lidMap={},fidMap={};
     copies.forEach(function(cp){
+      /* a copied flip book is a book of its own: words tied to a page of
+         it name it by fid */
+      if(cp.k==='flip'&&cp.fid){
+        var nf=flipId();
+        fidMap['b'+cp.fid]=nf;cp.fid=nf;
+      }
       /* A copy never takes the references. Its label stays only when
          nothing in the project holds those names any more: a cut pasted
          back keeps what refers to it, but a copy of something still there
@@ -4998,6 +5007,12 @@
         var freshCap=capMap['f'+cp.capOf];
         if(freshCap) cp.capOf=freshCap;
         else delete cp.capOf; /* its figure was not copied */
+      }
+      /* tied to the copy of its book; else to the book it was tied to,
+         where that one is on this slide */
+      if(cp.fb){
+        if(fidMap['b'+cp.fb]) cp.fb=fidMap['b'+cp.fb];
+        else if(!flipById(s,cp.fb)){delete cp.fb;delete cp.fbf;delete cp.fbm;}
       }
       if(cp.cinst)
         cp.cinst=instMap['i'+(cp.cmp||'')+'|'+cp.cinst];
@@ -5180,8 +5195,6 @@
      lands in the same place, and pasting onto the same slide offsets, or
      the copy would hide exactly under its original */
   var clipFrom=-1;
-  /* the buffer was cut, and not yet pasted (see cutBack in pasteBuf) */
-  var clipCut=false;
   /* which annots the buffer came from, index-aligned with clipBuf: an
      attached arrow endpoint stores an index, so a paste has to be able
      to say "that one is in this set too" (see retie in pasteBuf) */
@@ -5364,7 +5377,8 @@
     }
     if(which==='paste'&&clipBuf.length){pasteBuf('auto');return;}
     if(which==='paste'&&!ed&&typeof slideClip!=='undefined'&&slideClip){
-      slidePaste(cur);toast('Slide pasted');return;}
+      if(slidePaste(cur)) toast('Slide pasted');
+      return;}
     var cb=navigator.clipboard;
     function outside(){
       /* a clipboard the browser will not read still has our words */
@@ -5441,7 +5455,6 @@
     var s=pres.slides[cur];
     var idxs=selectedIdxs(); if(!s||!idxs.length) return 0;
     clipFrom=cur;              /* where it came from - see pasteBuf */
-    clipCut=false;
     clipIdx=idxs.slice();
     cellClip=null;             /* the newest copy wins */
     objStamp=++clipSeq;        /* the newest copy decides Ctrl+Shift+V */
@@ -5589,17 +5602,31 @@
            both get the last word still sitting in an editor */
         histSettle();
         var copied=copySel();
-        if(copied){clipCut=true;deleteSel(true);
+        if(copied){deleteSel(true);
           toast(copied+' item'+(copied===1?'':'s')+' cut');}
       });
     return n;
   }
+  /* does what was copied, moved d% across and down, lie exactly on a thing
+     of its kind on this slide? */
+  function pasteCovers(s,d){
+    function at(x,y){return Math.abs((+x||0)-(+y||0)-d)<0.01;}
+    return clipBuf.some(function(c){
+      return c&&s.annots.some(function(x){
+        if(!x||x.k!==c.k) return false;
+        return c.k==='arrow'
+          ?at(x.x1,c.x1)&&at(x.y1,c.y1)&&at(x.x2,c.x2)&&at(x.y2,c.y2)
+          :at(x.x,c.x)&&at(x.y,c.y);
+      });
+    });
+  }
   /* Where a paste lands. Three answers, because three different questions
      get asked of the same buffer:
 
-       'auto'   Ctrl+V. Onto the same slide it nudges, or the copy would
-                hide exactly under its original; onto another slide it
-                lands in the same place.
+       'auto'   Ctrl+V. The same place, nudged 3% at a time until it is
+                clear of its original and of the copies pasted before it
+                (pasteCovers); after a cut, or on another slide, nothing
+                is in the way and it lands in the same place.
        'place'  Ctrl+Shift+V. The source's coordinates exactly, same slide
                 included, so a caption or logo ends up in the identical
                 spot on every slide. It never cascades.
@@ -5646,11 +5673,6 @@
     }
     var first=s.annots.length;
     var dx=0,dy=0;
-    /* the first paste after a cut, onto the slide it was cut from, goes
-       back where it was, as in PowerPoint: nothing is left there for it
-       to hide under */
-    var cutBack=clipCut&&clipFrom===cur&&clipDeck===pres.name;
-    clipCut=false;
     if(how==='here'){
       var box=clipBox(clipBuf),pt=at||pointerPct()||{x:50,y:50};
       if(box){
@@ -5663,10 +5685,11 @@
         else if(box.b+dy>100) dy=100-box.b;
       }
     } else if(how!=='place'){
-      /* "its own slide" means this slide of the deck it came from; slide 3
-         of another presentation is a different slide */
-      dx=dy=(clipFrom===cur&&clipDeck===pres.name)?3:0;
-      if(cutBack) dx=dy=0;
+      /* clear of what is there: 3% on from the original, and from each
+         copy already pasted. Where nothing is under it (another slide, or
+         the slide it was cut from) it keeps its place. */
+      while(dx<90&&pasteCovers(s,dx)) dx+=3;
+      dy=dx;
     }
     /* an attached arrow endpoint (`c1`/`c2` = {i:index}) points into the
        annots of the slide it was copied from. Re-point it at the pasted
@@ -5721,18 +5744,6 @@
       if(cp.k==='image'&&cp.pf&&typeof projPicTieHere==='function'
          &&!projPicTieHere(cp.pf)) delete cp.pf;
       s.annots.push(cp);
-    });
-    /* paste again and the next copy lands clear of this one, rather than
-       stacking every paste on the same 3% offset. Ctrl+V only: a "paste
-       in place" that crept 3% each time would not be paste in place, and
-       "paste here" is told where to go every single time. */
-    if(how!=='place'&&how!=='here'&&!cutBack) clipBuf=clipBuf.map(function(cp){
-      var n=deep(cp);
-      if(n.k==='arrow'){n.x1+=3;n.y1+=3;n.x2+=3;n.y2+=3;
-        if(Array.isArray(n.mid)) n.mid=n.mid.map(function(m){
-          return [m[0]+3,m[1]+3];});}
-      else {n.x=(n.x||0)+3;n.y=(n.y||0)+3;}
-      return n;
     });
     markDirty();
     var l=stage.querySelector('.annot-layer');
@@ -6455,7 +6466,8 @@
       e.preventDefault();pasteBuf();return;
     }
     if(slideClip&&(ours||mk.indexOf('junoview/slide')===0)){
-      e.preventDefault();slidePaste(cur);toast('Slide pasted');return;
+      e.preventDefault();if(slidePaste(cur)) toast('Slide pasted');
+      return;
     }
     /* a notebook figure. Ctrl+Shift+V still means plain words; a notebook
        this page does not have falls back to the picture that came with

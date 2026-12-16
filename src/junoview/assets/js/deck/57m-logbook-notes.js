@@ -75,7 +75,7 @@
     e.ids.forEach(function(id,i){
       var t=lbFnText(id);
       h+='<p class="lb-fn" data-fn="'+esc(id)+'"><span class="lb-fnn">'
-        +e.nums[i]+'</span> '+(t?esc(t):'<span class="lb-fnph">Type the note</span>')
+        +e.nums[i]+'</span> '+esc(t)
         +'</p>';
     });
     return h;
@@ -166,6 +166,7 @@
     ed.contentEditable='true';
     ed.spellcheck=true;
     ed.textContent=lbFnText(id);
+    var was=ed.textContent;
     ed.setAttribute('role','textbox');
     ed.setAttribute('aria-label','Footnote');
     var num=p.querySelector('.lb-fnn');
@@ -179,6 +180,14 @@
       e.stopPropagation();
       if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
         e.preventDefault();lbFnClose();}
+      /* with no words of the note's own to undo, the step before them:
+         the document's, which for a new note is its mark */
+      else if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
+          &&(e.key==='z'||e.key==='Z')&&ed.textContent===was){
+        e.preventDefault();lbFnClose();
+        var t3=lbTx();
+        if(t3) edHistory(t3,true);
+      }
     });
     ['mousedown','click','dblclick'].forEach(function(t){
       ed.addEventListener(t,function(e){e.stopPropagation();});});

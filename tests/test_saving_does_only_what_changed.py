@@ -366,7 +366,7 @@ def test_a_click_that_never_moved_is_not_an_edit():
 
 def test_a_flush_with_the_same_words_commits_nothing():
     js = assets.deck_js()
-    commit = js.split("    function commitNow(quiet){", 1)[1]
+    commit = js.split("    function commitNow(quiet,walk){", 1)[1]
     commit = commit.split("\n    }", 1)[0]
     assert "if(sig===lastCommit) return;" in commit
     assert commit.index("lastCommit=sig;") < commit.index("markDirty(quiet);")

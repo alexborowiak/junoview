@@ -88,15 +88,20 @@
         }
       });
       paraDecorate(tx);
+      edRun(tx,run,true);
     }
     if(typeof ensureSids==='function') ensureSids();
-    put(build(null));
-    /* the pages, once the contents are in: they push the text on */
-    var d2=lbLive();
-    if(d2) lbSettle(d2,false);
-    tx=lbTx()||tx;
-    var pages=lbParaPages(tx);
-    put(build(pages));
+    /* written twice, taken back in one */
+    var run='toc'+Date.now();
+    histHeld++;
+    try{
+      put(build(null));
+      /* the pages, once the contents are in: they push the text on */
+      var d2=lbLive();
+      if(d2) lbSettle(d2,false);
+      tx=lbTx()||tx;
+      put(build(lbParaPages(tx)));
+    }finally{histHeld--;}
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
     lbSettleSoon(0);
@@ -178,13 +183,19 @@
         }
       });
       paraDecorate(tx);
+      edRun(tx,run,true);
     }
     if(typeof ensureSids==='function') ensureSids();
-    put(build(false));
-    var d2=lbLive();
-    if(d2) lbSettle(d2,false);
-    tx=lbTx()||tx;
-    put(build(true));
+    /* written twice, taken back in one */
+    var run='list'+Date.now();
+    histHeld++;
+    try{
+      put(build(false));
+      var d2=lbLive();
+      if(d2) lbSettle(d2,false);
+      tx=lbTx()||tx;
+      put(build(true));
+    }finally{histHeld--;}
     /* the caret after the list, as after anything typed, so a second
        list goes in under the first */
     var end=-1;

@@ -471,7 +471,7 @@ def test_the_small_ends_of_the_second_pass(out):
     assert "        document.fonts.addEventListener('loadingdone',function(e){" in out
     assert "      if(typeof fitQat==='function') requestAnimationFrame(fitQat);" in out
     # [22] the download says how it is opened
-    assert "    toast('Downloaded '+a.download);" in out
+    assert "    toast('Downloaded '+a.download+mediaLostSay(pres));" in out
     assert "Keep it next to the .ipynb and it loads itself" not in out
     # [43] the standalone page carries the equation fonts it used
     assert "  function inlineFontUrls(css){" in out

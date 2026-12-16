@@ -2469,6 +2469,12 @@
     if(!quiet&&typeof cmpFollowSel==='function') cmpFollowSel();
     /* ...and then along every link arrow from the selection */
     if(!quiet&&typeof lnkFollowSel==='function') lnkFollowSel();
+    /* the last slide gone leaves an empty one, in the same undo step. One
+       added later, as the page is drawn, is a change of its own: undo
+       would only ever take that away, and the slide would not come back */
+    if(!quiet&&pres&&(!pres.kind||pres.kind==='starboard')
+       &&Array.isArray(pres.slides)&&!pres.slides.length)
+      pres.slides.push(emptySlide());
     source='draft';editsThisVisit=true;
     if(pres&&pres.name) editedDecks[pres.name]=1;
     saveKind='';
@@ -2978,8 +2984,9 @@
      in step with this stack rather than pushed onto it: words that go back
      a step are an undo here too, and words that come forward again a redo.
      Otherwise leaving the text and pressing Ctrl+Z would bring back what
-     was just undone. */
-  function histTyped(){
+     was just undone. `walk`: that Ctrl+Z (-1) or its redo (1) is what
+     changed the words (histWalk). */
+  function histTyped(walk){
     var st=histState();
     if(st===histSnap) return;
     /* (a logbook's layout can differ by a hair for the same words, 57h
@@ -2987,6 +2994,7 @@
     var same=typeof lbHistSame==='function'?lbHistSame:function(a,b){
       return a===b;};
     if(same(st,histSnap)){histSnap=st;return;}
+    if(walk){histWalk(st,walk<0,same);return;}
     var n=undoStack.length,m=redoStack.length;
     if(n&&same(st,undoStack[n-1])){
       redoStack.push(histSnap);undoStack.pop();histSnap=st;
@@ -2997,6 +3005,25 @@
       updateUndoBtns();return;
     }
     histPush();
+  }
+  /* a command writing a logbook's words more than once (Contents: the list,
+     then its page numbers) holds the step until it has finished */
+  var histHeld=0;
+  /* The text's own undo took one step, to `st`. One of its steps can hold
+     several of this stack's (a command that wrote the words twice): all of
+     them are crossed. Or it can stop between two of them, which is a place
+     of its own with the rest still ahead of it. Never a new step: the next
+     Ctrl+Z would go to what was just undone. */
+  function histWalk(st,back,same){
+    var from=back?undoStack:redoStack,to=back?redoStack:undoStack,
+      i=from.length-1;
+    while(i>=0&&!same(st,from[i])) i--;
+    to.push(histSnap);
+    if(i>=0){
+      while(from.length>i+1) to.push(from.pop());
+      from.pop();
+    }
+    histSnap=st;updateUndoBtns();
   }
   /* ---- Minted ids go into the baseline ----
      renderAnnots names each object it draws (oid) without counting that as

@@ -4085,7 +4085,7 @@
     /* The words say how the file is opened. It is named after the deck,
        and loader.py takes every .junoview.html beside the notebook that is
        not another notebook's, and the toast names the other way. */
-    toast('Downloaded '+a.download);
+    toast('Downloaded '+a.download+mediaLostSay(pres));
   });
   window.SemDeckOpenFile=openDeckFile;   /* the rail's "+ New" row */
   /* ---- Export PDF / print: render every slide at a fixed size (so text,
@@ -5424,7 +5424,8 @@
         :'HTML saved')+' \u2014 open it and press Present (or F5) to give '
         +'the talk'+(Object.keys(narr).length?', or Play with narration to let '
         +'it give itself':'')+(pres.auto&&pres.auto.on
-          ?'. The show runs by itself, round and round':''),7000);
+          ?'. The show runs by itself, round and round':'')
+        +mediaLostSay(pres),7000);
       });});
     });
   }

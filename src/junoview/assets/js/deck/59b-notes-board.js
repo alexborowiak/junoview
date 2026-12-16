@@ -562,6 +562,7 @@
       clearTimeout(timer);timer=null;
       if(ro) return;
       read();
+      if(note.items) itemsStep();
       /* #tags in the text are its labels (59e) */
       if(typeof jnTagsSync==='function'){
         var lw=JSON.stringify(note.labels||[]);
@@ -680,6 +681,50 @@
         &&!bodyEl.querySelector('img,.jn-emb,.jn-nq,[data-list]');
       bodyEl.classList.toggle('is-blank',empty);
     }
+    /* A checklist's own undo. Its items are drawn again at each change, so
+       the text editor's journal cannot hold them: each state is kept whole,
+       and the text it was before Checkboxes is one of them. */
+    var itWas=[],itNext=[],itNow='',itFrom=null;
+    function itemsState(){
+      return JSON.stringify({items:note.items||null,text:note.text||'',
+        html:note.html||''});
+    }
+    function itemsStep(){
+      var s=itemsState(); if(s===itNow) return;
+      if(itNow) itWas.push(itNow);
+      if(itWas.length>200) itWas.shift();
+      itNow=s;itNext=[];
+    }
+    /* true when there was a step to take */
+    function itemsHistory(back){
+      read();
+      if(note.items) itemsStep();
+      var from=back?itWas:itNext,to=back?itNext:itWas;
+      if(!from.length) return false;
+      var at=document.activeElement,r=at&&at.closest&&at.closest('.jn-it'),
+        id=r&&main.contains(r)?r.dataset.id:'';
+      to.push(note.items?itNow:itemsState());
+      itNow=from.pop();
+      var s=JSON.parse(itNow);
+      ['items','text','html'].forEach(function(f){
+        if(s[f]) note[f]=s[f]; else delete note[f];});
+      drawBody();drawActs();commit(true);
+      if(note.items&&id&&itemAt(id)>=0) focusItem(id); else focusWords();
+      return true;
+    }
+    /* the text's own steps come first, then what it was as a checklist */
+    function itemsKey(e){
+      if(ro||!(e.ctrlKey||e.metaKey)||e.altKey||!main.contains(e.target)) return;
+      var k=e.key.toLowerCase(),back=k==='z'&&!e.shiftKey;
+      if(!back&&k!=='y'&&k!=='z') return;
+      if(!note.items){
+        var j=bodyEl&&edSeal(bodyEl);
+        if(j&&(back?j.st:j.re).some(function(t){
+          return t.put||t.recs.length;})) return;
+        if(!itemsHistory(back)) return;
+      } else itemsHistory(back);
+      e.preventDefault();e.stopPropagation();
+    }
     /* a checklist */
     function itemAt(id){
       return (note.items||[]).map(function(i){return i.id;}).indexOf(id);
@@ -703,10 +748,18 @@
       function set(x){if(on) x.c=1; else delete x.c;}
       set(l[i]);
       if(!l[i].l) for(var k=i+1;k<l.length&&l[k].l;k++) set(l[k]);
-      drawBody();commit(true);
+      drawBody();commit(true);itemHold(id,'.jn-ck');
+    }
+    /* the rows are drawn again, so the button pressed is gone: its place
+       takes the focus, or the note's keys (Ctrl+Z) would reach nothing */
+    function itemHold(id,what){
+      var b=main.querySelector('.jn-it[data-id="'+id+'"] '+what)
+        ||main.querySelector('.jn-done-h,.jn-it-add');
+      if(b) try{b.focus({preventScroll:true});}catch(e){}
     }
     function drawItems(){
       bodyEl=null;
+      if(!itNow) itNow=itemsState();
       var openN=jnEl('div','jn-its'),doneN=jnEl('div','jn-its jn-its-done');
       var nd=0;
       note.items.forEach(function(it){
@@ -843,9 +896,11 @@
       x.title='Delete this item';x.setAttribute('aria-label',x.title);
       x.addEventListener('click',function(e){
         e.stopPropagation();
-        note.items.splice(itemAt(it.id),1);
+        var at=itemAt(it.id);
+        note.items.splice(at,1);
         if(!note.items.length) note.items.push({id:jnId(),t:''});
         drawBody();commit(true);
+        itemHold(note.items[Math.min(at,note.items.length-1)].id,'.jn-x');
       });
       r.appendChild(x);
       g.addEventListener('pointerdown',function(e){
@@ -940,7 +995,24 @@
     }
     function toggleItems(){
       read();
-      if(note.items) jnToText(note); else jnToItems(note);
+      itemsStep();
+      function words(){return JSON.stringify((note.items||[]).map(function(i){
+        return [i.t,i.l||0,i.h||''];}));}
+      if(note.items){
+        /* items nobody changed go back to the text as it was, headings and
+           all */
+        var same=itFrom&&itFrom.w===words();
+        jnToText(note);
+        if(same){
+          note.text=itFrom.text;
+          if(itFrom.html) note.html=itFrom.html; else delete note.html;
+        }
+      } else {
+        var was={text:note.text||'',html:note.html||''};
+        jnToItems(note);
+        was.w=words();itFrom=was;
+      }
+      itemsStep();
       drawBody();drawActs();commit(true);
       focusWords();
     }
@@ -1200,6 +1272,7 @@
     alias.addEventListener('input',soon);
     alias.addEventListener('keydown',function(e){
       if(e.key==='Enter'){e.preventDefault();focusWords();}});
+    root.addEventListener('keydown',itemsKey,true);
     root.addEventListener('keydown',function(e){
       if((e.ctrlKey||e.metaKey)&&!e.altKey){
         var k=e.key.toLowerCase();

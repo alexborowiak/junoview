@@ -3561,15 +3561,18 @@
             'Each stroke a drawing of its own again','ungroup');
         }
       }
-      menuHead(m,'repeat on slides');
-      row('All other slides','',function(){repeatSelection('all');},
-        'Copy this selection to every other slide; each copy is independent',
-        'copy');
-      row('Every slide in this section','',function(){repeatSelection('section');},
-        'Copy this selection to the other slides in the current section',
-        'copy');
-      row('A slide range','',function(){repeatSelection('range');},
-        'Copy this selection to a numbered range of slides','copy');
+      /* (a board and a logbook have no other slides) */
+      if(!presKind(pres)){
+        menuHead(m,'repeat on slides');
+        row('All other slides','',function(){repeatSelection('all');},
+          'Copy this selection to every other slide; each copy is independent',
+          'copy');
+        row('Every slide in this section','',function(){repeatSelection('section');},
+          'Copy this selection to the other slides in the current section',
+          'copy');
+        row('A slide range','',function(){repeatSelection('range');},
+          'Copy this selection to a numbered range of slides','copy');
+      }
       /* Alt text is on the right-click menu and nowhere else. The ribbon
          never wraps, so a control that applies to one kind of object
          belongs on the menu that already knows what was clicked. Offered

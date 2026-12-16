@@ -22,9 +22,10 @@
         numbers. */
   var CMD_ALIASES={
     'fmt-txcol-btn':'eye dropper eyedropper pipette colour picker color '
-      +'hex rgb text colour font colour',
+      +'hex rgb text colour text color font colour font color',
     'fmt-fillcol-btn':'eye dropper eyedropper pipette colour picker color '
-      +'hex rgb fill colour shading',
+      +'hex rgb fill colour shading shape fill background colour '
+      +'highlight box',
     'vw-links':'show all links link lines filter only width height '
       +'position see links visible',
     'hm-copylook':'format painter copy formatting',
@@ -68,7 +69,6 @@
       +'animate all slides new slides',
     'anim-out':'disappear exit animation hide leave go away fade out '
       +'remove from slide vanish',
-    'fmt-txcol-btn':'font colour font color text color',
     'tx-link':'hyperlink insert link url web address jump to slide',
     'tx-autocorrect':'autocorrect auto correct smart quotes curly quotes '
       +'dashes autoformat as you type',
@@ -76,7 +76,6 @@
       +'plain text reset',
     'fmt-case-btn':'change case uppercase lowercase sentence case '
       +'capitalise capitalize title case toggle case capitals',
-    'fmt-fillcol-btn':'shape fill background colour highlight box',
     /* PowerPoint's and Word's names for a paragraph's level */
     'fmt-indent':'increase list level increase indent demote indent '
       +'paragraph tab sub point sub bullet',

@@ -82,7 +82,7 @@ def test_a_copy_beside_its_original_still_joins_it():
 
 def test_a_paste_elsewhere_compares_nothing_with_its_old_slide():
     out = assets.deck_js()
-    assert "dx=dy=(clipFrom===cur&&clipDeck===pres.name)?3:0;" in out
+    assert "while(dx<90&&pasteCovers(s,dx)) dx+=3;" in out
     assert "return (clipFrom===cur&&clipDeck===pres.name)?c:null;" in out
     assert ("    if(linked&&otherDeck) copies.forEach(function(cp){\n"
             "      delete cp.cmp;delete cp.ci;delete cp.cinst;});") in out

@@ -2498,8 +2498,16 @@
      in order. Typing is one step while it continues where the last key
      left the caret, as in Word; Enter, a paste, a cut and every command are
      a step each. What paraDecorate draws (style, class, data-k) is not a
-     step: it follows from the paragraphs and is redrawn after each undo. */
+     step: it follows from the paragraphs and is redrawn after each undo.
+     Nor is a note mark's number and look (lbEnDecorate, lbFnDecorate). */
   var ED_DRAWN=/^(style|class|data-k|data-emp)$/;
+  var ED_DRAWN_MARK=/^(class|title|contenteditable|data-enn)$/;
+  function edDrawn(el,r){
+    var t=r.target;
+    return t===el||(t.parentNode===el&&ED_DRAWN.test(r.attributeName))
+      ||(t.nodeName==='SUP'&&ED_DRAWN_MARK.test(r.attributeName)
+        &&(t.hasAttribute('data-en')||t.hasAttribute('data-fn')));
+  }
   function edStart(el){
     edStop(el);
     var j={st:[],re:[],open:null,dirty:false,mute:0,inp:null};
@@ -2521,8 +2529,7 @@
     if(!j||!rs.length||j.mute) return;
     var keep=[];
     rs.forEach(function(r){
-      if(r.type==='attributes'&&(r.target===el||(ED_DRAWN.test(r.attributeName)
-         &&r.target.parentNode===el))) return;
+      if(r.type==='attributes'&&edDrawn(el,r)) return;
       keep.push({type:r.type,t:r.target,name:r.attributeName,old:r.oldValue,
         add:[].slice.call(r.addedNodes||[]),rem:[].slice.call(r.removedNodes||[]),
         prev:r.previousSibling,next:r.nextSibling});
@@ -2607,6 +2614,11 @@
     edFlush(el);
     if(j.open) j.open.after=edSel(el);
   }
+  /* a pause in the typing: what comes next is a step of its own */
+  function edPause(el){
+    var j=edSeal(el),top=j&&j.st[j.st.length-1];
+    if(top) top.run='';
+  }
   /* One step of ours: fn's writes (and `native`'s first, a browser
      command the step begins with -- the typed "- " an auto-list
      deletes), so the first Ctrl+Z after an auto-list gives the "- " back.
@@ -2629,13 +2641,14 @@
   }
   /* the step just made continues the one before when that was of the same
      kind and left the caret where this one found it: tracked typing, a
-     letter at a time, is one step as plain typing is */
-  function edRun(el,kind){
+     letter at a time, is one step as plain typing is. `whole`: one
+     command's steps, joined wherever the caret went between them */
+  function edRun(el,kind,whole){
     var j=el&&el.__jvJ,b=j&&j.st.pop(),a;
     if(!b) return;
     b.run=kind;
     do{a=j.st.pop();}while(a&&!a.recs.length&&!a.put);
-    if(a&&a.run===kind&&edSame(a.after,b.before)){
+    if(a&&a.run===kind&&(whole||edSame(a.after,b.before))){
       a.recs.push.apply(a.recs,b.recs);
       a.after=b.after;b=a;
     } else if(a) j.st.push(a);
@@ -2670,6 +2683,11 @@
      read as it is undone, for the redo) and the caret goes where the
      step found it, or left it. */
   function edHistory(el,back){
+    /* (a logbook's words: what was typed until now is a step of the file's
+       undo before this one is taken, and where this one lands is another:
+       histTyped) */
+    var lb=el.classList.contains('lb-tx')&&el.__jvFlush;
+    if(lb) el.__jvFlush();
     var j=edSeal(el);
     if(!j) return;
     var from=back?j.st:j.re,to=back?j.re:j.st;
@@ -2704,7 +2722,8 @@
     j.mute--;
     to.push(top);
     j.dirty=true;j.sel=edSel(el);
-    if(el.__jvSoon) el.__jvSoon();
+    if(lb) el.__jvFlush(back?-1:1);
+    else if(el.__jvSoon) el.__jvSoon();
     /* (what was brought back may stand for something that changed while it
        was out of the words: a note's embed, 59b jnTxWire) */
     if(txOwnA(el)) try{el.dispatchEvent(new CustomEvent('jvhistory'));}catch(e){}
@@ -3972,7 +3991,7 @@
         .replace(/\n+$/,'');
       return {v:v,r:r,ps:ps};
     }
-    function commitNow(quiet){
+    function commitNow(quiet,walk){
       if(!el.isContentEditable) return;
       /* nothing changed since the last commit, so there is nothing to read.
          A ribbon command settles the typing first, and without this check
@@ -3988,12 +4007,15 @@
       if(!txOwnA(el)) markDirty(quiet);
       /* a logbook's running text: each pause in the typing is a step of
          the deck's undo (histTyped, 10-decks.js) */
-      if(quiet&&el.classList.contains('lb-tx')&&typeof histTyped==='function'){
+      if(quiet&&!histHeld&&el.classList.contains('lb-tx')
+         &&typeof histTyped==='function'){
         if(typeof lbSettleNow==='function') lbSettleNow();
-        histTyped();
+        histTyped(walk);
+        /* ...and of the text's own undo, so the two keep in step */
+        if(!walk&&j) edPause(el);
       }
     }
-    el.__jvFlush=function(){commitNow(true);};
+    el.__jvFlush=function(walk){commitNow(true,walk===1||walk===-1?walk:0);};
     var typeT=null;
     /* a commit owed, as typing owes one: an undo or a redo */
     el.__jvSoon=function(){
@@ -6710,7 +6732,7 @@
         /* The arrows hang under the box, so the box is the picture's own
            outline and they never cover the figure; a book at the foot of
            the page has no room below, so they sit above it instead */
-        var flipBarUp=ap6.y+(a.h||32)>92;
+        var flipBarUp=!isStarboard()&&ap6.y+(a.h||32)>92;
         fl.style.left=ap6.x+'%';fl.style.top=ap6.y+'%';
         fl.style.width=(a.w||40)+'%';fl.style.height=(a.h||32)+'%';
         applyCommon(fl,a);

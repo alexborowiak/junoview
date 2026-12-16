@@ -31,8 +31,8 @@ def test_each_stop_is_painted_by_the_show_itself(out):
     assert "    flipSeen={};flipTurn={};storyPaint=true;" in out
     assert "    try{attachAnnots(slideEl,s);}" in out
     # a thumbnail is a still: no keyframes, no typewriter
-    assert ("        .replace(/\\ban-anim-[a-z]+\\b/g,'')"
-            ".replace(/\\ban-move-[a-z]+\\b/g,'')") in out
+    assert ("      clsCut(el,/\\b(an-(anim|move)-[a-z]+|fturn(-[a-z]+)?"
+            "|an-typing)\\b/g);") in out
     assert ("               &&!(typeof storyPaint!=='undefined'&&storyPaint))\n"
             "              typeInto(el,") in out
     assert "    slideEl.style.zoom=(STORY_THUMB_W/W).toFixed(4);" in out
