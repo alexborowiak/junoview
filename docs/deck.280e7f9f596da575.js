@@ -10870,8 +10870,8 @@
      missing here is deleted at every load. */
   var DRAFT_META={'last':1,'recent-presentations':1,
     'pinned-presentations':1,'deck-meta':1,
-    'binder-at':1,'proj-tabs':1,'pjt-gen-open':1,'pfp-images':1,
-    'ref-as':1};
+    'binder-at':1,'proj-tabs':1,'pjt-gen-open':1,'proj-albums-open':1,
+    'pfp-images':1,'ref-as':1};
   function draftMeta(nm){
     return !!DRAFT_META[nm]||nm.indexOf('win-seed:')===0;
   }
@@ -39207,6 +39207,9 @@
           '',function(){picSmallAsk('sel');},
           'Drop cropped parts, fit resolution, store as WebP; shows the saving first','image');
       }
+      /* a picture of a project: Save to folder or photo album, and its
+         notes as its caption (57y2) */
+      if(typeof picKeepRows==='function') picKeepRows(m,row);
       /* Link. Any object can be linked, so no kind test is needed, but like
          Alt text it lives on the menu that knows what was clicked rather
          than on the ribbon. */
@@ -70797,7 +70800,9 @@
   }
 
   /* ---- From files: every picture already added --------------------------- */
-  var picQ='',picIn='';
+  /* picCap: the name of the tab of a picture's notes that becomes its
+     caption ('' none) */
+  var picQ='',picIn='',picCap='';
   /* the flip book the list adds pages to, while it is opened for one:
      each click adds a page and the list stays open for the next */
   var picFlip=null;
@@ -70874,6 +70879,32 @@
     picIn=sel.value;
     sel.addEventListener('change',function(){picIn=sel.value;picFilesDraw();});
     w.appendChild(sel);
+    /* the names of the tabs of notes with words in them, among these
+       pictures: one becomes the caption of the picture placed */
+    var capNames=[],capSeen={},notes=bn?pnAll(bn):{};
+    if(bn) rows.forEach(function(r){
+      pnTabsOf(bn,pnKeyOf(r),notes).forEach(function(t){
+        var k=t.name.toLowerCase();
+        if(t.text.trim()&&!capSeen[k]){capSeen[k]=1;capNames.push(t.name);}
+      });
+    });
+    /* (a page of a flip book has no caption) */
+    if(capNames.length&&!picFlip){
+      var cs=document.createElement('select');
+      cs.className='rbn-sel pic-in';cs.id='pic-pick-cap';
+      cs.setAttribute('aria-label','Caption from the picture’s notes');
+      cs.title='A picture with a tab of notes of this name gets its words as '
+        +'its caption';
+      [['','No caption']].concat(capNames.map(function(n){
+        return [n,'Caption: '+n];})).forEach(function(p){
+        var o=document.createElement('option');
+        o.value=p[0];o.textContent=p[1];cs.appendChild(o);
+      });
+      cs.value=capNames.indexOf(picCap)>=0?picCap:'';
+      picCap=cs.value;
+      cs.addEventListener('change',function(){picCap=cs.value;});
+      w.appendChild(cs);
+    } else if(!picFlip) picCap='';
     /* the picture size All images has, shared with it */
     var pref=(typeof projImgPrefs==='function')?projImgPrefs():{size:'s'};
     d.setAttribute('data-isz',pref.size);
@@ -70942,7 +70973,7 @@
       done.id='pic-pick-done';
       acts.appendChild(done);
     } else if(bn){
-      var up=pfBtn(bic('upload'),'Upload pictures…','Add pictures to the project’s images folder',function(){
+      var up=pfBtn(bic('upload'),'Upload pictures','Add pictures to the project’s images folder',function(){
           projUploadAsk(bn,'images',function(){picFilesDraw();},'image/*');});
       up.id='pic-pick-up';
       acts.appendChild(up);
@@ -70950,14 +70981,18 @@
         +'project, with its size, where it is used and its path',function(){
           overlayHide(d);projTabShow(bn,'g:images');}));
     } else {
-      acts.appendChild(pfBtn(bic('upload'),'From computer…','A picture file '
+      acts.appendChild(pfBtn(bic('upload'),'From computer','A picture file '
         +'from this computer',function(){overlayHide(d);imgPickComputer();}));
     }
   }
   /* a picture of the list onto the slide: a file of the project tied to
      the file; one inside a presentation, copied into this one */
   function picPut(bn,r,im){
-    if(r.k==='file'){projPlaceImage(bn,r.f.id);return;}
+    var cap='';
+    if(bn&&picCap) pnTabsOf(bn,pnKeyOf(r)).forEach(function(t){
+      if(!cap&&t.name.toLowerCase()===picCap.toLowerCase()) cap=t.text;});
+    function captioned(){if(cap.trim()) pnCaptionNew(cap);}
+    if(r.k==='file'){projPlaceImage(bn,r.f.id,'',null,captioned);return;}
     var ar=(im&&im.naturalWidth)?(im.naturalHeight/im.naturalWidth):0;
     /* the copy keeps the link to the file on this computer the picture
        came from, so Refresh reads it again for this use too */
@@ -70966,6 +71001,7 @@
       if(!from&&u.a&&u.a.fkey) from={key:u.a.fkey,name:u.a.fname||r.fname||''};});
     placeImage(r.src,ar,from);
     toast('Added '+(r.fname?('“'+r.fname+'”'):'the picture'));
+    captioned();
   }
   function picFilesOpen(){
     picFlip=null;
@@ -115076,6 +115112,13 @@
       var fs=projFilesNorm(p&&p.files);
       if(fs.length) b.files=fs;
     }
+    /* each picture's notes and the photo albums (57y2) */
+    if(typeof pnNorm==='function'){
+      var pn=pnNorm(p&&p.pnotes,b.files||[]);
+      if(Object.keys(pn).length) b.pnotes=pn;
+      var al=albNorm(p&&p.albums,b.files||[]);
+      if(al.length) b.albums=al;
+    }
     /* a folder's custom shows */
     if(p&&Array.isArray(p.shows)&&typeof folderShowsNorm==='function'){
       var sh=folderShowsNorm(p.shows);
@@ -115158,6 +115201,12 @@
       if(b.dirs&&b.dirs.length) d.dirs=b.dirs; else delete d.dirs;
       if(b.files&&b.files.length) d.files=b.files; else delete d.files;
       if(b.kit) d.kit=b.kit; else delete d.kit;
+      /* a file deleted in the same change takes its notes and its place in
+         the albums with it */
+      var pn=typeof pnNorm==='function'?pnNorm(b.pnotes,b.files||[]):{};
+      if(Object.keys(pn).length) d.pnotes=pn; else delete d.pnotes;
+      var al=typeof albNorm==='function'?albNorm(b.albums,b.files||[]):[];
+      if(al.length) d.albums=al; else delete d.albums;
       return true;
     });
     if(hit&&APP.mode==='app'&&typeof scheduleAutosave==='function')
@@ -115626,7 +115675,7 @@
     var foot=document.createElement('div');foot.className='bp-foot';
     /* Open: a file from this computer too, at the foot's start */
     if(how==='open'&&typeof folderOpenFromComputer==='function'){
-      var pc=partBtn('upload','From this computer…','Copy a Junoview file '
+      var pc=partBtn('upload','From this computer','Copy a Junoview file '
         +'from this computer into “'+nm+'”',
         function(){binderPickClose();folderOpenFromComputer(nm,false);});
       pc.id='bp-computer';foot.appendChild(pc);
@@ -116044,6 +116093,8 @@
     /* the project's folders, and its files with their bytes, so the one
        file opens as the whole project */
     if(b.dirs&&b.dirs.length) rec.dirs=b.dirs.slice();
+    if(b.pnotes) rec.pnotes=deep(b.pnotes);
+    if(b.albums&&b.albums.length) rec.albums=deep(b.albums);
     var carry=(typeof projFilesCarry==='function')
       ?projFilesCarry(b):Promise.resolve(null);
     /* each member's versions ride along, loaded first with the
@@ -138782,6 +138833,9 @@
     /* the project's folders, and each file by its path in the directory
        (written beside the group file by folderWriteFiles) */
     if(b.dirs&&b.dirs.length) rec.dirs=b.dirs.slice();
+    /* its pictures' notes and its photo albums */
+    if(b.pnotes) rec.pnotes=deep(b.pnotes);
+    if(b.albums&&b.albums.length) rec.albums=deep(b.albums);
     if(b.files&&b.files.length) rec.files=b.files.map(function(f){
       var o={id:f.id,path:f.path,type:f.type};
       ['size','w','h'].forEach(function(k){if(f[k]!=null) o[k]=f[k];});
@@ -139775,6 +139829,16 @@
       o.id=remap[f.id];
       return o;
     }):rec.files;
+    /* the pictures' notes and the photo albums name files by id too */
+    var pnotes={},albums=(rec.albums||[]).map(function(a){
+      if(!a||!Array.isArray(a.pics)) return a;
+      return Object.assign({},a,{pics:a.pics.map(function(id){
+        return remap[id]||id;})});
+    });
+    Object.keys(rec.pnotes||{}).forEach(function(k){
+      var id=k.indexOf('f:')===0&&remap[k.slice(2)];
+      pnotes[id?'f:'+id:k]=rec.pnotes[k];
+    });
     (rec.members||[]).forEach(function(m){
       if(!m||typeof m.deck!=='string'||!m.deck) return;
       var d=decks[m.deck];
@@ -139796,7 +139860,7 @@
     });
     var r=binderNorm({name:nm,kind:'binder',members:members,at:rec.at,
       play:rec.play,shows:rec.shows,one:rec.one,dirs:rec.dirs,
-      files:files,kit:rec.kit});
+      files:files,kit:rec.kit,pnotes:pnotes,albums:albums});
     var have=loadDraft(nm)||savedByName(nm);
     if(!(have&&JSON.stringify(binderNorm(have))===JSON.stringify(r))){
       draftSet(nm,JSON.stringify(r),true);
@@ -140403,6 +140467,21 @@
       var row=pjtRow(item);row.tabIndex=0;
       row.style.paddingLeft=(FDP_TICK+item.depth*FDP_STEP)+'px';
       if(item.depth) row.style.setProperty('--fdp-depth',item.depth);
+      if(item.k==='album'){
+        var am=fdpEl('span','fdp-tree-main');
+        while(row.firstChild) am.appendChild(row.firstChild);
+        var an=am.querySelector('.rp-n');if(an) an.remove();
+        am.style.paddingLeft=(FDP_TICK+item.depth*FDP_STEP)+'px';
+        row.style.paddingLeft='0';
+        row.classList.add('fdp-tree-file');row.appendChild(am);
+        row.appendChild(fdpOpenCell(nm,item.key,item.name));
+        row.appendChild(ctCell('ct-c-kind','Photo album'));
+        row.appendChild(ctCell('ct-c-preview',''));
+        row.appendChild(ctCell('ct-c-n',item.n+' picture'
+          +(item.n===1?'':'s')));
+        ['ct-c-sz','ct-c-where','ct-c-opt'].forEach(function(c){
+          row.appendChild(ctCell(c,''));});
+      }
       if(item.k==='file'){
         var main=fdpEl('span','fdp-tree-main');
         while(row.firstChild) main.appendChild(row.firstChild);
@@ -140618,9 +140697,9 @@
     var np=fdpTickedPics(nm).length;
     if(np) pjtMenuRow(m,bic('copy'),np===1?'Copy picture':'Copy '+np
       +' pictures',function(){fdpTickCopy(nm);});
-    pjtMenuRow(m,bic('folder'),'Move to…',function(){
+    pjtMenuRow(m,bic('folder'),'Move to',function(){
       fdpTickMoveMenu(nm,btn||document.getElementById('fc-sel-move'));});
-    pjtMenuRow(m,bic('plus'),'Into a new folder…',function(){
+    pjtMenuRow(m,bic('plus'),'Into a new folder',function(){
       fdpTickGroup(nm);});
     pjtMenuRow(m,bic('trash'),'Delete',function(){fdpTickDelete(nm);},
       'Asks first','warn');
@@ -140889,7 +140968,7 @@
   function fdpIcons(nm,b){
     var wrap=fdpEl('div','fdp-files fdp-icons');
     wrap.setAttribute('role','list');
-    if(!b.members.length&&!(b.files||[]).length){
+    if(!b.members.length&&!(b.files||[]).length&&!(b.albums||[]).length){
       wrap.appendChild(fdpEl('p','fdp-none','This project is empty. Use New or '
         +'Open above.'));
       return wrap;
@@ -140942,6 +141021,7 @@
     t.tabIndex=0;t.setAttribute('role','listitem');
     t.dataset.key=it.key;
     t.dataset.kind=pjtKind(it);   /* its icon's colour, as in the list */
+    if(it.k==='album') t.classList.add('pjt-album');
     if(it.deck) t.dataset.deck=it.deck;
     var th=fdpEl('span','fdp-icon-th'),sub='';
     if(it.k==='deck'){
@@ -140952,15 +141032,18 @@
       else th.innerHTML=kindIconOf(k||'pres')||bic('present');
       sub=fdpKindName(k)+(d?', '+n+' '+fdpUnit(k,n)
         :', not in this browser');
-    } else if(it.kind==='image'){
+    } else if(it.kind==='image'||(it.k==='album'&&it.n)){
+      /* an album shows its first picture */
       var im=document.createElement('img');
       im.alt='';im.loading='lazy';
-      projBlobGet(it.id).then(function(src){if(src) im.src=src;});
+      projBlobGet(it.k==='album'?albGet(nm,it.id).pics[0]:it.id)
+        .then(function(src){if(src) im.src=src;});
       th.appendChild(im);
-      sub='Image';
+      sub=it.k==='album'?'Photo album, '+it.n+' picture'+(it.n===1?'':'s')
+        :'Image';
     } else {
       th.innerHTML=pjtIcon(it);
-      sub=it.kind==='bib'?'References':kitIsFile(it)?'Brand kit'
+      sub=it.k==='album'?'Photo album':it.kind==='bib'?'References':kitIsFile(it)?'Brand kit'
         :tplIsFile(it)?'Template':'File';
     }
     t.appendChild(th);
@@ -141834,7 +141917,7 @@
         folderPageDraw();
       });
     });
-    shtMenuRow(m,'A new custom show…',function(){
+    shtMenuRow(m,'A new custom show',function(){
       folderShowNew(nm,fdpPickRuns());});
     overlayMount(bt,m);
   }
@@ -142166,6 +142249,9 @@
     if(!el||!el.closest) return null;
     var w=fdpDrag.what;
     if(w.key){
+      var alb=el.closest('.pjt-album');
+      if(alb&&alb.closest('.fdp-files')&&w.key.indexOf('f:')===0)
+        return {el:alb,cls:'fdp-drop-in',dir:alb.dataset.key};
       var folder=el.closest('.pjt-dir,.pjt-gen,.pjt-dropzone');
       if(folder&&folder.closest('.fdp-files'))
         return {el:folder,cls:'fdp-drop-in',dir:folder.dataset.path||''};
@@ -142372,7 +142458,7 @@
       m.appendChild(p);
     }
     shtMenuRow(m,'New custom show',function(){folderShowNew(nm,[]);});
-    shtMenuRow(m,'Change the custom shows…',function(){folderShowsOpen();});
+    shtMenuRow(m,'Change the custom shows',function(){folderShowsOpen();});
     overlayMount(bt,m);
   }
   /* the folder's doors on the ribbon and in File, there only in a folder */
@@ -142451,6 +142537,7 @@
      ['fc-new-log',function(nm){projNewIn(nm,pjtHereDir(),'logbook');}],
      ['fc-new-star',function(nm){projNewIn(nm,pjtHereDir(),'starboard');}],
      ['fc-new-notes',function(nm){projNewIn(nm,pjtHereDir(),'notes');}],
+     ['fc-new-album',function(nm){albNew(nm,pjtHereDir());}],
      ['fc-new-folder',function(nm){projNewFolder(nm,pjtHereDir());}],
      ['fc-upload',function(nm){projUploadAsk(nm,pjtHereDir());}],
      ['fc-save-folder',function(nm){folderSaveInto(nm);}],
@@ -142733,9 +142820,11 @@
      project's record; o.kindOf(deck) gives a member's kind, o.here(deck)
      whether it is in this browser, o.shut {path:1} the folded folders,
      o.open {key:1} the open tabs, o.cur the key on screen, o.q a
-     lower-case filter. Folders come first by name, then files by name.
-     All images and All references are not files: they are the buttons
-     under the tree (#pjt-all). */
+     lower-case filter. Folders come first by name, then photo albums,
+     then files by name. With o.albOpen {id:1} (the tree's) an album has a
+     fold, and an open one's pictures follow it. All images and All
+     references are not files: they are the buttons under the tree
+     (#pjt-all). */
   function projTreeModel(b,o){
     o=o||{};
     var shut=o.shut||{},open=o.open||{},q=o.q||'';
@@ -142744,6 +142833,13 @@
       while(p&&!dirs[p]){dirs[p]=1;p=projParent(p);}
     }
     (b.dirs||[]).forEach(ensure);
+    /* a photo album sits among the folders of the folder it is in */
+    var albs={};
+    (b.albums||[]).forEach(function(a){
+      var at=a.loc||'';
+      ensure(at);
+      (albs[at]||(albs[at]=[])).push(a);
+    });
     function put(dir,item){ensure(dir);(kids[dir]||(kids[dir]=[])).push(item);}
     (b.members||[]).forEach(function(m){
       var kind=o.kindOf?o.kindOf(m.deck):'';
@@ -142764,7 +142860,7 @@
     function match(it){return !q||it.name.toLowerCase().indexOf(q)>=0;}
     /* does anything under `p` match the filter? */
     function any(p){
-      if((kids[p]||[]).some(match)) return true;
+      if((kids[p]||[]).some(match)||(albs[p]||[]).some(match)) return true;
       return Object.keys(dirs).some(function(d){
         return d&&projParent(d)===p&&(match({name:projBase(d)})||any(d));});
     }
@@ -142774,13 +142870,31 @@
         return d&&projParent(d)===p;}).sort(cmp);
       sub.forEach(function(d){
         if(q&&!match({name:projBase(d)})&&!any(d)) return;
-        var n=(kids[d]||[]).length+Object.keys(dirs).filter(function(x){
-          return x&&projParent(x)===d;}).length;
+        var n=(kids[d]||[]).length+(albs[d]||[]).length
+          +Object.keys(dirs).filter(function(x){
+            return x&&projParent(x)===d;}).length;
         var isShut=!q&&!!shut[d];
         rows.push({k:'dir',key:'p:'+d,path:d,name:projBase(d),depth:depth,
           shut:isShut,n:n});
         if(!isShut) walk(d,depth+1);
       });
+      (albs[p]||[]).slice().sort(function(a,c){return cmp(a.name,c.name);})
+        .forEach(function(a){
+          if(!match(a)) return;
+          var r={k:'album',key:'a:'+a.id,id:a.id,name:a.name,depth:depth,
+            n:a.pics.length,open:!!open['a:'+a.id],cur:o.cur==='a:'+a.id};
+          rows.push(r);
+          if(!o.albOpen||q||!a.pics.length) return;
+          r.fold=!!o.albOpen[a.id];
+          /* its pictures, each a second row of the file it is */
+          if(r.fold) a.pics.forEach(function(id){
+            var f=(b.files||[]).filter(function(x){return x.id===id;})[0];
+            if(f) rows.push({k:'file',key:'a:'+a.id+'/'+id,id:id,
+              path:f.path,name:projBase(f.path),kind:projKindOf(f),
+              src:(f.from&&f.from.k)||'',depth:depth+1,
+              open:!!open['f:'+id],cur:o.cur==='f:'+id});
+          });
+        });
       (kids[p]||[]).slice().sort(function(a,c){return cmp(a.name,c.name);})
         .forEach(function(it){
           if(!match(it)) return;
@@ -143117,8 +143231,8 @@
 
   /* ---- The open tabs of each project -----------------------------------
      Kept per project in this browser: 'd:'+a member, 'f:'+a file's id,
-     'g:images' the list, 'n:'+id+':'+page a note opened as a page (59f2
-     jnTabKey). */
+     'g:images' the list, 'a:'+id a photo album (57y2), 'n:'+id+':'+page a
+     note opened as a page (59f2 jnTabKey). */
   var PROJ_TABS_KEY=PFX+'proj-tabs';
   function projTabsAll(){
     var o=null;
@@ -143127,6 +143241,8 @@
   }
   function projTabKeyOk(b,k){
     if(k==='g:images') return true;
+    if(k.indexOf('a:')===0) return (b.albums||[]).some(function(a){
+      return a.id===k.slice(2);});
     if(k.indexOf('d:')===0) return b.members.some(function(m){
       return m.deck===k.slice(2)&&binderMemberHere(m.deck)
         &&!(typeof folderIsOne==='function'&&folderIsOne(m.deck));});
@@ -143181,6 +143297,7 @@
      and a renamed project's folded folders, follow the new name */
   function projRenamed(old,nm){
     if(!old||!nm||old===nm) return;
+    if(APP&&APP.routeRenamed) APP.routeRenamed(old,nm);
     if(projPageBn===old) projPageBn=nm;
     var colors={};
     try{colors=JSON.parse(lsGet('junoview:tab-colors')||'{}');}catch(e){}
@@ -143210,6 +143327,11 @@
     if(sh&&typeof sh==='object'&&sh[old]){
       sh[nm]=sh[old];delete sh[old];
       lsSet(PJT_SHUT_KEY,JSON.stringify(sh),true);
+    }
+    var af=albFoldsAll();
+    if(af[old]){
+      af[nm]=af[old];delete af[old];
+      lsSet(ALB_FOLD_KEY,JSON.stringify(af),true);
     }
     if(pjtSel==='d:'+old) pjtSel='d:'+nm;
   }
@@ -143292,6 +143414,12 @@
     if(key==='g:images') return {name:'All images',icon:bic('image'),
       tip:'Every picture in the project, where each is used, and Refresh'};
     if(key==='empty') return {name:'',icon:bic('folder'),tip:''};
+    if(key.indexOf('a:')===0){
+      var al=albGet(bn,key.slice(2));
+      return {name:al?al.name:'(gone)',icon:bic('album')||bic('image'),
+        tip:al?('Photo album in “'+bn+'”: '+al.pics.length+' picture'
+          +(al.pics.length===1?'':'s')):''};
+    }
     if(key.indexOf('n:')===0){
       var nn=jnTabNote(key),np=jnTabParse(key);
       return {name:nn?jnName(nn):'(gone)',icon:kindIconOf('notes'),
@@ -143473,10 +143601,11 @@
     return projTreeModel(b,{
       kindOf:function(d){var f=presFacts(d);return f?presKind(f):'';},
       here:binderMemberHere,shut:pjtShut(bn),open:open,cur:projCurKey(),
-      q:all?'':pjtQ});
+      q:all?'':pjtQ,albOpen:all?null:albFolds(bn)});
   }
   function pjtIcon(it){
     if(it.k==='dir') return bic(it.shut?'folder':'open')||bic('folder');
+    if(it.k==='album') return bic('album')||bic('image');
     if(it.k==='file') return it.kind==='image'?bic('image')
       :it.kind==='bib'?bic('quote'):kitIsFile(it)?bic('brandkit')
       :tplIsFile(it)?bic('template'):bic('text');
@@ -143485,6 +143614,7 @@
   /* what colours a row's icon (deck.css [data-kind]) */
   function pjtKind(it){
     if(it.k==='dir') return 'dir';
+    if(it.k==='album') return 'image';
     if(it.k==='file') return it.kind==='image'?'image':it.kind==='bib'?'bib'
       :'file';
     return it.kind||'deck';
@@ -143507,6 +143637,12 @@
       chev.textContent=it.shut?'▸':'▾';
       b.setAttribute('aria-expanded',String(!it.shut));
     }
+    /* a photo album with pictures folds too, on its arrow alone: a
+       double-click opens it */
+    if(it.k==='album'&&it.fold!=null){
+      chev.textContent=it.fold?'▾':'▸';
+      b.setAttribute('aria-expanded',String(it.fold));
+    }
     b.appendChild(chev);
     var ic=document.createElement('span');ic.className='rp-ic';
     ic.innerHTML=pjtIcon(it);
@@ -143514,7 +143650,13 @@
     var nm=document.createElement('span');nm.className='nm';
     nm.textContent=it.name||'(unnamed)';
     b.appendChild(nm);
-    if(it.k==='deck'){
+    if(it.k==='album'){
+      var an=document.createElement('span');an.className='rp-n';
+      an.textContent=it.n?String(it.n):'';
+      b.appendChild(an);
+      b.title='Photo album, '+it.n+' picture'+(it.n===1?'':'s')
+        +'. Double-click to open, or drop a picture here to put it in';
+    } else if(it.k==='deck'){
       if(it.ro){
         var r=document.createElement('span');r.className='pj-tag';
         r.textContent='read only';b.appendChild(r);}
@@ -143598,6 +143740,7 @@
     var bn=projOn(),key=row&&row.dataset.key;
     if(!bn||!key) return;
     if(key.indexOf('p:')===0){pjtFold(row);return;}
+    key=pjtFileKey(key);
     /* a .bib opens in the References pane beside the file on screen, with
        its Open as a tab; with no file on screen it opens as a page, as
        other files do */
@@ -143626,6 +143769,8 @@
   }
   function pjtFold(row,want){
     var bn=projOn(),path=row.dataset.path;
+    if(bn&&albIdOf(row.dataset.key)){
+      albFold(bn,albIdOf(row.dataset.key),want);return;}
     if(!bn||path==null) return;
     var shut=row.getAttribute('aria-expanded')!=='false';
     if(typeof want==='boolean') shut=!want;
@@ -143646,6 +143791,8 @@
       var m=b.members.filter(function(x){return x.deck===k.slice(2);})[0];
       return (m&&m.loc)||'';
     }
+    if(k.indexOf('a:')===0){
+      var al=albGet(bn,albIdOf(k));return (al&&al.loc)||'';}
     return '';
   }
 
@@ -143786,14 +143933,20 @@
         if(to!==f.path){f.path=to;projDirty(bn,f.id);}
       });
       r.members.forEach(function(m){if(m.loc) m.loc=re(m.loc);});
+      (r.albums||[]).forEach(function(a){if(a.loc) a.loc=re(a.loc);});
     });
     var sh=pjtShut(bn);
     if(sh[from]){pjtShutSet(bn,from,false);pjtShutSet(bn,to,true);}
     if(pjtSel==='p:'+from) pjtSel='p:'+to;
     return true;
   }
-  /* a file or member to folder `dir` ('' the top) */
+  /* a file or member to folder `dir` ('' the top); `dir` 'a:'+id is a
+     photo album, which a picture goes into and stays where it is (a
+     folder's path never holds a colon) */
   function projMoveTo(bn,key,dir){
+    if(dir&&dir.indexOf('a:')===0)
+      return albDropOn(bn,pjtFileKey(key),dir.slice(2));
+    if(key.indexOf('a:')===0) return albMove(bn,key.slice(2),dir);
     if(key.indexOf('p:')===0){
       var from=key.slice(2);
       return projMoveDir(bn,from,projJoin(dir,projBase(from)));
@@ -143826,6 +143979,8 @@
   function projRename(bn,key,then,more){
     var b=projRec(bn);
     if(!b) return;
+    key=pjtFileKey(key);
+    if(key.indexOf('a:')===0){albRename(bn,key.slice(2),then);return;}
     if(key.indexOf('d:')===0){
       var m=b.members.filter(function(x){return x.deck===key.slice(2);})[0];
       if(m) fdpRename(bn,m,then,more);
@@ -143881,7 +144036,7 @@
       projSrcHandleDel(id);   /* and where it was taken from */
       if(projTabs(bn).indexOf('f:'+id)>=0) projTabClose(bn,'f:'+id);
       if(!quiet) toast('Deleted “'+f.path+'”');
-      if(projPageKey==='g:images') projPageDraw();
+      albPicDraw();
     }
     if(quiet){go();return;}
     var uses=projKindOf(f)==='image'?projUsesOf(bn,id).length:0;
@@ -143905,8 +144060,9 @@
       projEdit(bn,function(r){
         var pre=path+'/';
         r.dirs=r.dirs.filter(function(d){return d!==path&&d.indexOf(pre)!==0;});
-        /* presentations are never deleted with a folder: they move up */
-        r.members.forEach(function(m){
+        /* presentations and photo albums are never deleted with a folder:
+           they move up */
+        r.members.concat(r.albums||[]).forEach(function(m){
           if(m.loc&&(m.loc===path||m.loc.indexOf(pre)===0)){
             var up=projParent(path);
             if(up) m.loc=up; else delete m.loc;
@@ -144037,6 +144193,10 @@
         var nm=projPathNorm(v||'');
         if(nm&&nm.indexOf('/')<0) projNewText(bn,dir,nm);});
     },'Plain text, Markdown or CSV, kept in the project').id='pjt-new-text';
+    pjtMenuRow(m,bic('album')||bic('image'),'Photo album',function(){
+      albNew(bn,dir);},
+      'A set of the project’s pictures. Each stays where it is')
+      .id='pjt-new-album';
     pjtMenuAt(m,null,bt);
   }
   function pjtMenu(row,ev){
@@ -144044,6 +144204,7 @@
     var bn=projOn()||(inFc&&typeof fdpName==='function'?fdpName():''),
       key=row.dataset.key;
     if(!bn||!key||!projRec(bn)) return;
+    key=pjtFileKey(key);
     var m=document.createElement('div');m.className='sh-menu sht-menu pj-menu';
     m.id='pjt-menu';
     var b=projRec(bn);
@@ -144063,25 +144224,31 @@
     } else if(key.indexOf('p:')===0){
       var path=key.slice(2);
       menuHead(m,'the folder “'+projBase(path)+'”');
-      pjtMenuRow(m,bic('plus'),'New file here…',function(){pjtNewMenu(null,path);});
+      pjtMenuRow(m,bic('plus'),'New file here',function(){pjtNewMenu(null,path);});
       pjtMenuRow(m,bic('folder'),'New folder here',function(){projNewFolder(bn,path);});
-      pjtMenuRow(m,bic('upload'),'Add files here…',function(){projUploadAsk(bn,path);},
+      pjtMenuRow(m,bic('album')||bic('image'),'New photo album here',function(){
+        albNew(bn,path);});
+      pjtMenuRow(m,bic('upload'),'Add files here',function(){projUploadAsk(bn,path);},
         'Pictures, .bib references or text from this computer, into this folder');
       if(!b.group){
-        pjtMenuRow(m,bic('folder'),'Add a folder here…',function(){
+        pjtMenuRow(m,bic('folder'),'Add a folder here',function(){
           projUploadDirAsk(bn,path);},
           'Add a folder from this computer inside “'+projBase(path)+'”').id='pjt-up-dir';
-        pjtMenuRow(m,bic('nb'),'Notebook figure here…',function(){
+        pjtMenuRow(m,bic('nb'),'Notebook figure here',function(){
           projNbPick(bn,path);},
           'A figure from an open notebook, tied to it').id='pjt-nb-here';
       }
-      pjtMenuRow(m,bic('open'),'Add an existing presentation here…',function(){
+      pjtMenuRow(m,bic('open'),'Add an existing presentation here',function(){
         projAddExisting(bn,path);});
       pjtMenuRow(m,bic('pen'),'Rename',function(){projRename(bn,key);});
       pjtMoveRows(m,bn,key);
       pjtMenuRow(m,bic('trash'),'Delete the folder',function(){projDeleteDir(bn,path);},
         'Pictures and references in it are deleted; presentations move up',
         'warn');
+    } else if(key.indexOf('a:')===0){
+      var al=albGet(bn,key.slice(2));
+      if(!al) return;
+      albMenuRows(m,bn,al);
     } else if(key.indexOf('d:')===0){
       var deck=key.slice(2);
       var mm=b.members.filter(function(x){return x.deck===deck;})[0]||{};
@@ -144094,7 +144261,7 @@
           projDupDeck(bn,deck);},
           'A copy in the project, beside “'+binderShort(bn,mm)+'”');
         if(typeof svSaveAlone==='function'&&window.showSaveFilePicker)
-          pjtMenuRow(m,bic('download'),'Save a copy elsewhere…',function(){
+          pjtMenuRow(m,bic('download'),'Save a copy elsewhere',function(){
             svSaveAlone(deck);},
             'Save a separate copy');
       }
@@ -144121,9 +144288,18 @@
       if(projKindOf(f)==='image')
         pjtMenuRow(m,bic('copy'),'Copy',function(){projPicCopy(bn,f.id);},
           'Copy, then Ctrl+V on any slide in the project').id='pjt-copy';
+      if(projKindOf(f)==='image')
+        pjtMenuRow(m,bic('album')||bic('image'),'Save to folder or photo album',
+          function(){picKeepAsk(bn,{k:'file',f:f,uses:[]},ev);},
+          'Put '+projBase(f.path)+' in a photo album, or move it to a folder')
+          .id='pjt-keep';
+      /* the row of a picture inside an open album */
+      var inAl=albGet(bn,albIdOf(row.dataset.key));
+      if(inAl) pjtMenuRow(m,bic('minus'),'Take out of the album',function(){
+        albTake(bn,inAl.id,f.id);},projBase(f.path)+' stays in the project');
       /* its source, read again or let go */
       if(projKindOf(f)==='image'||f.from)
-        pjtMenuRow(m,bic('upload'),'Replace…',function(){projReplaceAsk(bn,f.id);},
+        pjtMenuRow(m,bic('upload'),'Replace',function(){projReplaceAsk(bn,f.id);},
           'Another file from your computer in place of '+projBase(f.path)
           +'; the new file becomes the source').id='pjt-replace';
       if(f.from){
@@ -144139,7 +144315,7 @@
       pjtMenuRow(m,bic('copy'),'Duplicate here',function(){
         projDupFile(bn,f.id);},'A copy in the same folder, beside “'
         +projBase(f.path)+'”');
-      pjtMenuRow(m,bic('download'),'Save a copy elsewhere…',function(){
+      pjtMenuRow(m,bic('download'),'Save a copy elsewhere',function(){
         projSaveFileAs(bn,f.id);},
         'Save a separate copy');
       pjtMoveRows(m,bn,key);
@@ -144246,6 +144422,8 @@
       here=(mm&&mm.loc)||'';
     } else if(key.indexOf('f:')===0){
       var f=projFile(bn,key.slice(2));here=f?projParent(f.path):'';
+    } else if(key.indexOf('a:')===0){
+      var al=albGet(bn,key.slice(2));here=(al&&al.loc)||'';
     } else if(self!=null) here=projParent(self);
     var all={};
     projTreeModel(b,{}).forEach(function(r){if(r.k==='dir') all[r.path]=1;});
@@ -144270,6 +144448,9 @@
     if(!row) return '';
     var k=row.dataset.key||'';
     if(k.indexOf('p:')===0) return k.slice(2);
+    /* a photo album, or a picture listed under it, takes a picture in
+       (projMoveTo) */
+    if(k.indexOf('a:')===0) return 'a:'+albIdOf(k);
     /* onto a file: into the folder it is in */
     var bn=projOn(),b=projRec(bn);
     if(k.indexOf('f:')===0){var f=projFile(bn,k.slice(2));return f?projParent(f.path):'';}
@@ -144294,7 +144475,7 @@
      flip book, it is the book's next page. Only a slide deck's page (not
      a logbook, a board or notes), in the editor. */
   function pjtSlideAt(row,x,y){
-    var k=row&&row.dataset.key||'';
+    var k=pjtFileKey(row&&row.dataset.key||'');
     if(k.indexOf('f:')!==0||deckEl.hidden||mode!=='edit'||presKind(pres))
       return null;
     var f=projFile(projOn(),k.slice(2));
@@ -144364,7 +144545,10 @@
     if(!host) return;
     $$('.dropping',host).forEach(function(r){r.classList.remove('dropping');});
     host.classList.toggle('dropping-top',dir==='');
-    if(dir){var r=pjtRowFor('p:'+dir);if(r) r.classList.add('dropping');}
+    if(dir){
+      var r=pjtRowFor(dir.indexOf('a:')===0?dir:'p:'+dir);
+      if(r) r.classList.add('dropping');
+    }
   }
   function pjtMove(e){
     if(!pjtDrag) return;
@@ -144375,7 +144559,10 @@
       document.body.classList.add('pj-drag-on');
     }
     e.preventDefault();
-    var to=pjtDropDirAt(e.clientX,e.clientY);
+    var to=pjtDropDirAt(e.clientX,e.clientY),from=pjtDrag.row.dataset.key;
+    /* a picture dragged out of an album goes onto the slide or into
+       another album; its file stays in its folder */
+    if(pjtFileKey(from)!==from&&(to||'').indexOf('a:')!==0) to=null;
     pjtDrag.to=to;
     pjtMark(to);
     pjtDrag.slide=pjtSlideAt(pjtDrag.row,e.clientX,e.clientY);
@@ -144433,7 +144620,8 @@
       var r=rows[Math.max(0,Math.min(rows.length-1,j))];
       if(r){e.preventDefault();pjtSelect(r,true);}
     }
-    var dir=row.dataset.key.indexOf('p:')===0;
+    /* a folder, or a photo album with pictures */
+    var dir=row.hasAttribute('aria-expanded');
     switch(e.key){
       case 'ArrowDown':go(i+1);break;
       case 'ArrowUp':go(i-1);break;
@@ -144453,7 +144641,9 @@
       case 'Delete':
         e.preventDefault();
         var bn=projOn(),k=row.dataset.key;
-        if(k.indexOf('f:')===0) projDeleteFile(bn,k.slice(2));
+        if(pjtFileKey(k)!==k) albTake(bn,albIdOf(k),pjtFileKey(k).slice(2));
+        else if(k.indexOf('a:')===0) albDelete(bn,k.slice(2));
+        else if(k.indexOf('f:')===0) projDeleteFile(bn,k.slice(2));
         else if(k.indexOf('p:')===0) projDeleteDir(bn,k.slice(2));
         else if(k.indexOf('d:')===0) projDeleteDeck(bn,k.slice(2));
         break;
@@ -144538,7 +144728,8 @@
     projPageKey=key;projPageBn=bn;
     projTabAdd(bn,key);
     deckEl.classList.add('pfp-open');
-    deckEl.classList.toggle('pfp-images-open',key==='g:images');
+    deckEl.classList.toggle('pfp-images-open',key==='g:images'
+      ||key.indexOf('a:')===0);
     ov.hidden=false;
     projPageFit();
     projPageDraw();
@@ -144603,13 +144794,19 @@
     col.id='pfp-col';
     /* with every file closed the last file's slides would stay down the
        side; with no file open there are no slides */
+    var alb=key.indexOf('a:')===0;
     deckEl.classList.toggle('pfp-empty',key==='empty'
-      ||(key!=='g:images'&&!projFile(bn,key.slice(2))));
+      ||(key!=='g:images'&&!alb&&!projFile(bn,key.slice(2))));
     if(key==='empty'){
       if($('#deck-folder')&&fdpFor===bn){folderPageDraw();return;}
       projEmptyOpen(bn);return;
     }
     else if(key==='g:images') projImagesPage(col,bn);
+    else if(alb){
+      /* an album gone from the project: nothing to show, so File control */
+      if(!albGet(bn,key.slice(2))){projEmptyOpen(bn);return;}
+      projImagesPage(col,bn,key.slice(2));
+    }
     else {
       var f=projFile(bn,key.slice(2));
       /* a file gone from the project: nothing to show, so File control */
@@ -144627,8 +144824,19 @@
        has just replaced. */
     var keep=projPageNoKeep?null:$('#pfp-src');
     projPageNoKeep=false;
+    /* a picture's notes being typed into keep their field and caret too */
+    var pnKeep=(keepFocus&&keepFocus.classList&&ov.contains(keepFocus)
+      &&keepFocus.classList.contains('pn-text'))?keepFocus:null;
     ov.innerHTML='';
     ov.appendChild(col);
+    if(pnKeep){
+      var pnNew=[].filter.call(col.querySelectorAll('.pn-text'),function(t){
+        return t.dataset.pn===pnKeep.dataset.pn;})[0];
+      if(pnNew){
+        pnNew.replaceWith(pnKeep);
+        try{pnKeep.focus({preventScroll:true});}catch(e){}
+      }
+    }
     if(keep&&$('#pfp-src')&&keep!==$('#pfp-src')&&keepFocus===keep
        &&!$('#pfp-src').readOnly){
       $('#pfp-src').replaceWith(keep);
@@ -144660,7 +144868,7 @@
       +'” you were on, tied to this file',function(){projPlaceImage(bn,f.id);}));
     /* (a file taken from your computer has Replace… on its source's line) */
     if(!f.from||f.from.k!=='file')
-      acts.appendChild(pfBtn(bic('upload'),'Replace…','Put another picture '
+      acts.appendChild(pfBtn(bic('upload'),'Replace','Put another picture '
         +'from your computer in place of '+projBase(f.path)+'; the new file '
         +'becomes the source, and every use of '+projBase(f.path)
         +' can then be refreshed',
@@ -144669,7 +144877,7 @@
       +'computer',function(){projDownloadFile(bn,f.id);}));
     /* a label to refer to it by before it is placed */
     if(typeof refPfLabelAsk==='function')
-      acts.appendChild(pfBtn(bic('tag'),f.lbl?'Label: '+f.lbl.split(' ')[0]:'Label…',
+      acts.appendChild(pfBtn(bic('tag'),f.lbl?'Label: '+f.lbl.split(' ')[0]:'Label',
         'A label to refer to this picture by, as “Figure 3”',
         function(){refPfLabelAsk(bn,f.id);}));
     acts.appendChild(pfBtn(bic('pen'),'Rename','Rename the file',function(){
@@ -144822,14 +145030,15 @@
       if(drew&&!deckEl.hidden&&!(ae&&ae.isContentEditable)) renderSlide();
       if(!quiet) toast(n?('Refreshed '+n+' picture'+(n===1?'':'s'))
         :'Every use already shows the file as it is',4000);
-      if(projPageKey==='g:images') projPageDraw();
+      albPicDraw();
       return n;
     });
   }
   /* the picture onto the slide of the file under the page. `said`: what
-     the toast says instead (a paste says what became of it) */
-  /* `into`: the empty frame it fills, when one asked */
-  function projPlaceImage(bn,id,said,into){
+     the toast says instead (a paste says what became of it); `into`: the
+     empty frame it fills, when one asked; `then`: run once it is placed,
+     with it selected */
+  function projPlaceImage(bn,id,said,into,then){
     var f=projFile(bn,id);
     if(!f) return;
     projBlobGet(id).then(function(data){
@@ -144841,6 +145050,7 @@
       placeImage(data,ar,{pf:id,name:projBase(f.path)});
       toast(said||('Added “'+projBase(f.path)+'” — tied to '+f.path),
         said?6000:4000);
+      if(then) then();
     });
   }
 
@@ -145311,9 +145521,26 @@
     });
     return withUnused?rows:rows.filter(function(r){return r.uses.length;});
   }
-  function projImagesPage(col,bn){
+  /* `albId`: a photo album's page, the same page for the album's
+     pictures (57y2) */
+  function projImagesPage(col,bn,albId){
+    var alb=albId?albGet(bn,albId):null;
     /* every picture of the project, the files no slide uses yet too */
     var rows=projImageRows(bn,true);
+    if(alb){
+      rows=albRows(bn,alb,rows);
+      albPageTop(col,bn,alb,rows);
+    } else projImagesTop(col,bn,rows);
+    if(!rows.length){
+      col.appendChild(pfEl('p','pfp-hint',alb?('No pictures in the album '
+        +'yet. Add pictures, or drop some here.')
+        :'The project has no pictures yet.'));
+      return;
+    }
+    projImagesBody(col,bn,rows,alb);
+  }
+  /* All images' own head and buttons */
+  function projImagesTop(col,bn,rows){
     var nFile=rows.filter(function(r){return r.k==='file';}).length;
     projPageHead(col,bic('image'),'All images','In “'
       +bn+'”: '+nFile+' picture file'+(nFile===1?'':'s')+' and '
@@ -145337,10 +145564,10 @@
       function(){projRefreshAll(bn);}));
     col.appendChild(acts);
     projSrcCheckAll(bn);
-    if(!rows.length){
-      col.appendChild(pfEl('p','pfp-hint','The project has no pictures yet.'));
-      return;
-    }
+  }
+  /* the pictures: a list, a grid, or each with its notes */
+  function projImagesBody(col,bn,rows,alb){
+    var albId=alb?alb.id:'';
     /* image size preference (data-isz) */
     var pref=projImgPrefs();
     col.setAttribute('data-isz',pref.size);
@@ -145357,11 +145584,17 @@
     vw.appendChild(pfEl('span','pfp-vlab','View'));
     vw.appendChild(choice('View','List','view','list','outline'));
     vw.appendChild(choice('View','Pictures','view','grid','image'));
+    vw.appendChild(choice('View','Notes','view','notes','notes'));
     vw.appendChild(pfEl('span','pfp-vlab','Picture size'));
     [['s','Small'],['m','Medium'],['l','Large']].forEach(function(p){
       vw.appendChild(choice('Picture size',p[1],'size',p[0]));});
     if(head) head.appendChild(vw); else col.appendChild(vw);
     picApply=picAllBar(bn,col,pairs);
+    if(pref.view==='notes'){
+      pnBoard(col,bn,rows,{alb:albId},pairs);
+      picApply();
+      return;
+    }
     if(pref.view==='grid'){
       var grid=pfEl('div','pfp-grid');grid.id='pfp-images';
       rows.forEach(function(r){
@@ -145378,7 +145611,9 @@
         t.appendChild(pfEl('span','pfp-tile-nm',nm));
         t.title=nm+' — click for its details';
         t.addEventListener('click',function(e){
-          e.stopPropagation();projImgPop(bn,r);});
+          e.stopPropagation();projImgPop(bn,r,albId);});
+        t.addEventListener('contextmenu',function(e){
+          e.preventDefault();picRowMenu(bn,r,e,albId);});
         grid.appendChild(t);
         pairs.push([t,r]);
       });
@@ -145397,6 +145632,9 @@
     rows.forEach(function(r){
       var tr=document.createElement('tr');
       tr.className='pfp-img-row pfp-'+r.k;
+      tr.addEventListener('contextmenu',function(e){
+        if(e.target.closest&&e.target.closest('button')) return;
+        e.preventDefault();picRowMenu(bn,r,e,albId);});
       pairs.push([tr,r]);
       var c1=pfEl('td','pfp-thumb-c');
       var im=document.createElement('img');im.alt='';im.className='pfp-thumb';
@@ -145449,6 +145687,9 @@
         if(add1) c5.insertBefore(add1,c5.firstChild);
         c5.appendChild(pfBtn(bic('copy'),'Copy','Copy '+f.path+', then Ctrl+V on a '
           +'slide',function(){projPicCopy(bn,f.id);}));
+        if(alb) c5.appendChild(pfBtn(bic('minus'),'Take out','Take '
+          +projBase(f.path)+' out of the album. It stays in the project',
+          function(){albTake(bn,albId,f.id);}));
       } else {
         im.src=r.src;
         c2.textContent=projSizeWords(r.bytes);
@@ -145486,7 +145727,7 @@
     var o=null;
     try{o=JSON.parse(lsGet(PFP_IMG_KEY)||'null');}catch(e){o=null;}
     o=(o&&typeof o==='object')?o:{};
-    return {view:o.view==='grid'?'grid':'list',
+    return {view:['grid','notes'].indexOf(o.view)>=0?o.view:'list',
       size:['s','m','l'].indexOf(o.size)>=0?o.size:'s'};
   }
   function projImgPrefsSet(k,v){
@@ -145494,8 +145735,9 @@
     lsSet(PFP_IMG_KEY,JSON.stringify(p),true);
   }
   /* one picture of All images, in a pop-up: the picture large, its size,
-     where it is used, where it is kept, and what can be done with it */
-  function projImgPop(bn,r){
+     where it is used, where it is kept, its notes, and what can be done
+     with it. `albId`: the photo album it was opened from. */
+  function projImgPop(bn,r,albId){
     var ov=$('#deck-pfile'); if(!ov) return;
     var old=$('#pfp-pop'); if(old) old.remove();
     var file=r.k==='file';
@@ -145505,7 +145747,7 @@
     var card=pfEl('div','pfp-pop-card');
     card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
     card.setAttribute('aria-label',name);
-    function close(){bg.remove();}
+    function close(){if(typeof pnFlush==='function') pnFlush();bg.remove();}
     var hd=pfEl('div','pfp-pop-head');
     hd.appendChild(pfEl('span','pfp-pop-t',name));
     hd.appendChild(pfEl('span','deck-spring'));
@@ -145535,7 +145777,10 @@
     if(file) item('File',r.f.path);
     else item('Kept','Inside the presentation'+(r.fname?(', from '+r.fname):'')
       +': no file of its own');
-    body.appendChild(info);
+    var side=pfEl('div','pfp-pop-side');
+    side.appendChild(info);
+    side.appendChild(pnEditor(bn,r,{rows:6,close:close}));
+    body.appendChild(side);
     card.appendChild(body);
     var acts=pfEl('div','pfp-acts pfp-pop-acts');
     var addP=projImgAddBtn(bn,r,close);
@@ -145544,6 +145789,19 @@
       +'puts it on a slide'+(file?' of any file of the project, tied to the '
       +'file':''),function(){
         close();if(file) projPicCopy(bn,r.f.id); else projInsideCopy(r);}));
+    var keep=pfBtn(bic('album')||bic('image'),'Save to folder or photo album',
+      'Keep '+name+' in a folder or a photo album of the project',function(b){
+        var rc=b.getBoundingClientRect();
+        close();
+        picKeepAsk(bn,r,{clientX:rc.left,clientY:rc.top});
+      });
+    keep.id='pfp-pop-keep';
+    acts.appendChild(keep);
+    var inAlb=albId&&file?albGet(bn,albId):null;
+    if(inAlb&&inAlb.pics.indexOf(r.f.id)>=0)
+      acts.appendChild(pfBtn(bic('minus'),'Take out of the album',name
+        +' stays in the project',function(){
+          close();albTake(bn,albId,r.f.id);}));
     if(file){
       acts.appendChild(pfBtn(bic('open'),'Open its page','The picture’s own '
         +'page: replace, download, rename, delete',function(){
@@ -145580,18 +145838,23 @@
     var b=pfBtn(bic('plus'),'Add to slide','Put this picture on '+where
       +(r.k==='file'?', tied to the file':''),function(){
         if(before) before();
-        if(r.k==='file'){projPlaceImage(bn,r.f.id);return;}
-        projInsideAr(r).then(function(ar){
-          if(projPageKey) projPageClose(true);
-          var from=null;
-          (r.uses||[]).forEach(function(u){
-            if(!from&&u.a&&u.a.fkey) from={key:u.a.fkey,name:u.a.fname||r.fname||''};});
-          placeImage(r.src,ar,from);
-          toast('Added '+(r.fname?('“'+r.fname+'”'):'the picture'));
-        });
+        projImgAdd(bn,r);
       });
     b.classList.add('pfp-add');
     return b;
+  }
+  /* `then`: run once it is placed, with it selected */
+  function projImgAdd(bn,r,then){
+    if(r.k==='file'){projPlaceImage(bn,r.f.id,'',null,then);return;}
+    projInsideAr(r).then(function(ar){
+      if(projPageKey) projPageClose(true);
+      var from=null;
+      (r.uses||[]).forEach(function(u){
+        if(!from&&u.a&&u.a.fkey) from={key:u.a.fkey,name:u.a.fname||r.fname||''};});
+      placeImage(r.src,ar,from);
+      toast('Added '+(r.fname?('“'+r.fname+'”'):'the picture'));
+      if(then) then();
+    });
   }
   /* the height over the width of a picture inside a presentation */
   function projInsideAr(r){
@@ -145622,9 +145885,7 @@
       return linked.reduce(function(p,r){
         return p.then(function(){return projRefreshInside(bn,r,true);});
       },Promise.resolve());
-    }).then(function(){
-      if(projPageKey==='g:images') projPageDraw();
-    });
+    }).then(albPicDraw);
   }
   /* a picture added from a file on this computer, read again where it is
      on screen -- the deck's own Refresh (refreshLinkedImages) for the
@@ -145650,7 +145911,7 @@
       if(ok){markDirty();renderSlide();}
       if(!quiet) toast(ok?('Read '+ok+' picture'+(ok===1?'':'s')+' again')
         :'The file could not be read again',5000);
-      if(projPageKey==='g:images'&&!quiet) projPageDraw();
+      if(!quiet) albPicDraw();
       return ok;
     });
   }
@@ -145680,20 +145941,23 @@
       },Promise.resolve()).then(function(){
         toast(made+' picture'+(made===1?'':'s')+' kept as files of the '
           +'project, in its images folder',6000);
-        if(projPageKey==='g:images') projPageDraw();
+        albPicDraw();
       });
     });
   }
   /* `shown` (Every picture as a file): the picture as the slides show it,
      not the full-size original, so the file is the slides' own picture,
-     kept once in the folder in place of each copy */
-  function projInsideToFile(bn,r,shown){
+     kept once in the folder in place of each copy. `dir`: the folder it
+     goes in (Save to folder or photo album), else the images folder. Its
+     notes follow it. */
+  function projInsideToFile(bn,r,shown,dir){
+    if(dir==null) dir='images';
     var b=projRec(bn),ext=(/^data:image\/(png|jpeg|gif|webp|svg\+xml)/i
       .exec(r.src)||[])[1]||'png';
     ext=ext.toLowerCase()==='jpeg'?'jpg':ext.toLowerCase()==='svg+xml'?'svg'
       :ext.toLowerCase();
     var base=(r.fname||'').replace(/\.[^.]+$/,'')||'picture';
-    var path=projFreePath(b,projJoin('images',projPathNorm(base)+'.'+ext));
+    var path=projFreePath(b,projJoin(dir,projPathNorm(base)+'.'+ext));
     var id=projNewId();
     /* the full-size original (not the smaller copy on the slide), and the
        file of this computer it was added from, which becomes its source */
@@ -145723,7 +145987,8 @@
             size:mt.size}):null;
           if(fr) o.from=fr;
           x.files.push(o);
-          if(x.dirs.indexOf('images')<0) x.dirs=projDirsNorm(x.dirs.concat(['images']));
+          if(dir&&x.dirs.indexOf(dir)<0) x.dirs=projDirsNorm(x.dirs.concat([dir]));
+          pnMoveKey(x,'s:'+picSig(r.src),'f:'+id);
         });
         projDirty(bn,id);
         var decks={};
@@ -145740,7 +146005,7 @@
         });
         if(!shown) toast('Kept as '+path+' — '+r.uses.length+' use'
           +(r.uses.length===1?'':'s')+' tied to it',5000);
-        if(projPageKey==='g:images'&&!shown) projPageDraw();
+        if(!shown) albPicDraw();
         return path;
       });
       });
@@ -146079,6 +146344,8 @@
           /* a folder folds on one click, as Overleaf's do */
           pjtFold(row);
         }
+        if(row.dataset.key.indexOf('a:')===0&&e.target.closest('.rp-chev'))
+          pjtFold(row);
       });
       host.addEventListener('dblclick',function(e){
         var row=e.target.closest&&e.target.closest('.pjt-row');
@@ -146166,6 +146433,8 @@
     A.projTabShow=function(key){var bn=projOn();if(bn) projTabShow(bn,key);};
     A.projFiles=function(){var b=projRec(projOn());return b?(b.files||[]):[];};
     A.projDirs=function(){var b=projRec(projOn());return b?(b.dirs||[]):[];};
+    A.projNotes=function(){var b=projRec(projOn());return b?(b.pnotes||{}):{};};
+    A.projAlbums=function(){var b=projRec(projOn());return b?(b.albums||[]):[];};
     A.projPage=function(){return projPageKey;};
     A.projUpload=function(dir,files){var bn=projOn();
       return bn?projUpload(bn,dir,files):Promise.resolve([]);};
@@ -146463,7 +146732,8 @@
       /* the file of the page on screen deleted there */
       projTabClose(bn,projPageKey);
     } else if(bn&&projPageKey&&projPageKey!=='empty'){
-      var sig=JSON.stringify(projPageKey==='g:images'?projRec(bn)
+      var sig=JSON.stringify((projPageKey==='g:images'
+        ||projPageKey.indexOf('a:')===0)?projRec(bn)
         :projFile(bn,projPageKey.slice(2)));
       var ov=$('#deck-pfile'),ae=document.activeElement;
       /* never under the words being typed into it */
@@ -146899,7 +147169,7 @@
           toast('Added '+f.path+(f.from&&f.from.k==='nb'?(' from the notebook “'
             +(f.from.nbtitle||splitRef(f.from.ref)[0])+'”'):'')+also,also?9000:4000);
       }
-      if(projPageKey==='g:images'||projPageKey==='empty') projPageDraw();
+      if(projPageKey==='empty') projPageDraw(); else albPicDraw();
       if($('#deck-folder')&&typeof folderPageDraw==='function') folderPageDraw();
       return keys;
     });
@@ -147410,7 +147680,7 @@
           +'pictures refreshed');
         toast(bits.length?bits.join('. '):'Every file already matches its source',
           bits.length>1?11000:5000);
-        if(projPageKey==='g:images') projPageDraw();
+        albPicDraw();
         return r;
       });
     });
@@ -147884,7 +148154,7 @@
       acts.appendChild(pfBtn(bic('reload'),'Refresh from source','Read '
         +(fr.name||'the file')+' from your computer again; every use of '+nm
         +' takes the new picture',function(){projSrcRefresh(bn,f.id);}));
-      acts.appendChild(pfBtn(bic('upload'),'Replace…','Choose another file '
+      acts.appendChild(pfBtn(bic('upload'),'Replace','Choose another file '
         +'on your computer in place of '+nm+'; the new file becomes the '
         +'source',function(){projReplaceAsk(bn,f.id);}));
     }
@@ -148196,6 +148466,8 @@
       var bn=projOn();
       if(!bn) return null;
       var d=pjtDropDirAt(x,y);
+      if(d&&d.indexOf('a:')===0)
+        return {bn:bn,dir:'images',where:'tree',album:d.slice(2)};
       return {bn:bn,dir:d==null?'':d,where:'tree'};
     }
     /* All images, under the tree, is the images folder */
@@ -148205,6 +148477,10 @@
     if(fc){
       var nm=(typeof fdpName==='function')?fdpName():'';
       if(!nm||!projRec(nm)) return null;
+      /* a photo album: its pictures are kept in the images folder */
+      var al=el.closest('.pjt-album');
+      if(al) return {bn:nm,dir:'images',where:'fc',el:al,
+        album:albIdOf(al.dataset.key)};
       var row=el.closest('.pjt-row,.pjt-dropzone,.fdp-row,.fdp-images,.fdp-ig');
       var dir='',hit=null;
       /* Large icons: a folder's section, head and tiles */
@@ -148232,6 +148508,8 @@
       var pb=projPageBn;
       if(!pb||!projRec(pb)) return null;
       if(projPageKey==='g:images') return {bn:pb,dir:'images',where:'page'};
+      if(projPageKey.indexOf('a:')===0) return {bn:pb,dir:'images',
+        where:'page',album:projPageKey.slice(2)};
       var pf=projPageKey.indexOf('f:')===0?projFile(pb,projPageKey.slice(2)):null;
       return {bn:pb,dir:pf?projParent(pf.path):'',where:'page'};
     }
@@ -148288,12 +148566,17 @@
         return projUploadMany(t.bn,t.dir,list.concat(more));
       });
     }
+    /* onto a photo album: what was kept goes into the album too */
+    function into(keys){
+      if(t.album) albAddKeys(t.bn,t.album,keys);
+      return keys;
+    }
     if(withHandles){
       Promise.all(hs).then(function(got){
         if(got.length&&got.every(Boolean)) return projDropHandles(t.bn,t.dir,got);
         return plainly();
-      },plainly);
-    } else plainly();
+      },plainly).then(into);
+    } else plainly().then(into);
     return true;
   }
   /* handles dropped (or a folder picked): a file goes into `dir`, a folder
@@ -148463,6 +148746,913 @@
       delete projBlobs[id];return idbDel(projBlobKey(id)).catch(function(){});};
     A.projDirtyMark=function(id){projDirty(projOn(),id);};
     A.projMoveTo=function(key,dir){var bn=projOn();return bn?projMoveTo(bn,key,dir):false;};
+  }
+/* 57y2-picture-albums.js: notes on a project's pictures, photo albums,
+   and a picture saved into a folder or a photo album.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. Nothing here runs at load time.
+
+     Notes        each picture of a project has notes, in tabs that are
+                  named, renamed, added and deleted. All images and every
+                  album show them in their Notes view and in a picture's
+                  details; a tab's words become the picture's caption on
+                  a slide or a page.
+     Photo albums a kind of folder that holds pictures only. It opens as a
+                  small All images (the same views, the same notes); a
+                  picture in it stays where it is in the project, still in
+                  All images, and may be in several albums.
+     Save to      "Save to folder or photo album" on a picture's
+                  right-click wherever it is shown. */
+
+  /* ---- Notes on a picture, as data (pure) ----
+     A project's record keeps `pnotes`: each picture's notes as named tabs,
+     {key: [{id, name, text}]}. A picture file of the project is keyed 'f:'
+     and its id; a picture held only inside a presentation 's:' and picSig
+     of its bytes, the identity All images lists it by. A tab's name is 1
+     to 60 characters ('Notes' otherwise); a picture has at most twelve
+     tabs. The notes of a file the project no longer has are dropped.
+     Python's picture_notes keeps the same (the parity test runs both). */
+  var PN_TABS_MAX=12;
+  function pnNorm(raw,files){
+    var out={},have=null;
+    if(Array.isArray(files)){
+      have=Object.create(null);
+      files.forEach(function(f){if(f&&typeof f.id==='string') have[f.id]=1;});
+    }
+    if(!raw||typeof raw!=='object'||Array.isArray(raw)) return out;
+    Object.keys(raw).sort().forEach(function(k){
+      if(!/^(f:[A-Za-z0-9_-]{1,40}|s:[a-z0-9]{1,16})$/.test(k)) return;
+      if(have&&k.charAt(0)==='f'&&!have[k.slice(2)]) return;
+      var tabs=[],ids=Object.create(null);
+      (Array.isArray(raw[k])?raw[k]:[]).forEach(function(t){
+        if(!t||typeof t!=='object'||Array.isArray(t)) return;
+        if(tabs.length>=PN_TABS_MAX) return;
+        var id=(typeof t.id==='string'&&/^[A-Za-z0-9_-]{1,16}$/.test(t.id))
+          ?t.id:'';
+        if(!id||ids[id]) return;
+        ids[id]=1;
+        tabs.push({id:id,
+          name:(typeof t.name==='string'&&t.name&&t.name.length<=60)
+            ?t.name:'Notes',
+          text:typeof t.text==='string'?t.text:''});
+      });
+      if(tabs.length) out[k]=tabs;
+    });
+    return out;
+  }
+  /* ---- Photo albums, as data (pure) ----
+     `albums`: [{id, name, loc, pics}]. An album holds pictures of the
+     project by file id (`pics`, in the album's order, each once, only
+     files the project has); `loc` is the folder of the project it sits
+     in, absent at the top. A name is 1 to 80 characters ('Photo album'
+     otherwise). Python's project_albums keeps the same. */
+  function albNorm(raw,files){
+    var have=null,out=[],ids=Object.create(null);
+    if(Array.isArray(files)){
+      have=Object.create(null);
+      files.forEach(function(f){if(f&&typeof f.id==='string') have[f.id]=1;});
+    }
+    (Array.isArray(raw)?raw:[]).forEach(function(a){
+      if(!a||typeof a!=='object'||Array.isArray(a)) return;
+      var id=(typeof a.id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(a.id))
+        ?a.id:'';
+      if(!id||ids[id]) return;
+      ids[id]=1;
+      var o={id:id,name:(typeof a.name==='string'&&a.name
+        &&a.name.length<=80)?a.name:'Photo album'};
+      var loc=projPathNorm(a.loc);
+      if(loc) o.loc=loc;
+      var seen=Object.create(null);
+      o.pics=(Array.isArray(a.pics)?a.pics:[]).filter(function(p){
+        if(typeof p!=='string'||seen[p]||(have&&!have[p])) return false;
+        seen[p]=1;
+        return true;
+      });
+      out.push(o);
+    });
+    return out;
+  }
+  /* The identity of a picture held only inside a presentation: a short
+     hash of its length and last characters, the same two things All
+     images lists such a picture by (one row however often it is used). */
+  function picSig(src){
+    var s=String(src||''),k=s.length+':'+s.slice(-64),h=0x811c9dc5;
+    for(var i=0;i<k.length;i++){
+      h^=k.charCodeAt(i);
+      h=Math.imul(h,16777619)>>>0;
+    }
+    return h.toString(36);
+  }
+  /* a picture named inside a sentence (its name: 45b picName): a file's
+     name as it is, a picture held only inside a presentation as "a
+     picture in “Talk”" */
+  function picNameIn(bn,r){
+    var t=picName(bn,r);
+    return r.k!=='file'&&!r.fname?t.charAt(0).toLowerCase()+t.slice(1):t;
+  }
+  /* and quoted where it is a name, never a quote around a quote */
+  function picQuoted(bn,r){
+    return r.k!=='file'&&!r.fname?picNameIn(bn,r):'“'+picName(bn,r)+'”';
+  }
+
+  /* ---- A picture's notes, read and written ---------------------------- */
+  function pnKeyOf(r){return r.k==='file'?'f:'+r.f.id:'s:'+picSig(r.src);}
+  /* every picture's notes, read once for a list of pictures */
+  function pnAll(bn){var b=projRec(bn);return (b&&b.pnotes)||{};}
+  function pnTabsOf(bn,key,all){
+    var t=(all||pnAll(bn))[key];
+    return Array.isArray(t)&&t.length?deep(t):[];
+  }
+  /* a picture with no notes shows one empty tab, kept only once something
+     is written in it or it is renamed */
+  function pnShown(bn,key,all){
+    var t=pnTabsOf(bn,key,all);
+    return t.length?t:[{id:'t1',name:'Notes',text:''}];
+  }
+  function pnBlank(tabs){
+    return !tabs.length||(tabs.length===1&&tabs[0].name==='Notes'
+      &&!tabs[0].text);
+  }
+  function pnWrite(bn,key,tabs){
+    projEdit(bn,function(r){
+      var all=r.pnotes||{};
+      if(pnBlank(tabs)) delete all[key]; else all[key]=tabs;
+      if(Object.keys(all).length) r.pnotes=all; else delete r.pnotes;
+    });
+  }
+  /* the notes of a picture follow it when it becomes a file of the
+     project (projInsideToFile), inside the record being edited */
+  function pnMoveKey(r,from,to){
+    if(!r.pnotes||!r.pnotes[from]) return;
+    if(!r.pnotes[to]) r.pnotes[to]=r.pnotes[from];
+    delete r.pnotes[from];
+  }
+  function pnNewId(tabs){
+    var k=tabs.length+1;
+    while(tabs.some(function(t){return t.id==='t'+k;})) k++;
+    return 't'+k;
+  }
+  /* the tab of each picture on screen, for this visit: key -> tab id */
+  var pnCur={};
+  var pnTimers={};
+  function pnText(bn,key,id,v){
+    var tabs=pnShown(bn,key),hit=false;
+    tabs.forEach(function(t){if(t.id===id&&t.text!==v){t.text=v;hit=true;}});
+    if(hit) pnWrite(bn,key,tabs);
+  }
+  function pnTextSoon(bn,key,id,v){
+    var k=bn+'\u0001'+key+'\u0001'+id;
+    clearTimeout(pnTimers[k]&&pnTimers[k].t);
+    pnTimers[k]={t:setTimeout(function(){
+      delete pnTimers[k];pnText(bn,key,id,v);},450),
+      go:function(){pnText(bn,key,id,v);}};
+  }
+  /* words still waiting are written now (a tab changed, a page closed) */
+  function pnFlush(){
+    Object.keys(pnTimers).forEach(function(k){
+      var p=pnTimers[k];delete pnTimers[k];
+      clearTimeout(p.t);p.go();
+    });
+  }
+  function pnTabNew(bn,r,then){
+    pnFlush();
+    var key=pnKeyOf(r),tabs=pnShown(bn,key);
+    if(tabs.length>=PN_TABS_MAX){toast('A picture has twelve tabs of notes at '
+      +'most');return;}
+    var names=tabs.map(function(t){return t.name.toLowerCase();});
+    var guess=names.indexOf('caption')<0?'Caption':'Notes '+(tabs.length+1);
+    askText({title:'New tab of notes for '+picQuoted(bn,r),label:'Its name',
+      value:guess,ok:'Add the tab'},function(v){
+      var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,60);
+      if(!nm) return;
+      if(names.indexOf(nm.toLowerCase())>=0){
+        toast(picName(bn,r)+' has a tab called “'+nm+'” already');return;}
+      var id=pnNewId(tabs);
+      tabs.push({id:id,name:nm,text:''});
+      pnWrite(bn,key,tabs);
+      pnCur[key]=id;
+      if(then) then();
+    });
+  }
+  function pnTabRename(bn,r,id,then){
+    pnFlush();
+    var key=pnKeyOf(r),tabs=pnShown(bn,key);
+    var t=tabs.filter(function(x){return x.id===id;})[0];
+    if(!t) return;
+    askText({title:'Rename the tab “'+t.name+'”',label:'Its name',value:t.name,
+      ok:'Rename'},function(v){
+      var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,60);
+      if(!nm||nm===t.name) return;
+      if(tabs.some(function(x){return x.id!==id
+        &&x.name.toLowerCase()===nm.toLowerCase();})){
+        toast(picName(bn,r)+' has a tab called “'+nm+'” already');return;}
+      t.name=nm;
+      pnWrite(bn,key,tabs);
+      if(then) then();
+    });
+  }
+  function pnTabDelete(bn,r,id,then){
+    pnFlush();
+    var key=pnKeyOf(r),tabs=pnShown(bn,key);
+    var t=tabs.filter(function(x){return x.id===id;})[0];
+    if(!t) return;
+    function go(){
+      var rest=pnShown(bn,key).filter(function(x){return x.id!==id;});
+      pnWrite(bn,key,rest);
+      if(pnCur[key]===id) delete pnCur[key];
+      if(then) then();
+    }
+    if(!t.text.trim()){go();return;}
+    askYes({title:'Delete the tab “'+t.name+'”?',what:'Its notes on '
+      +picNameIn(bn,r)+' are deleted with it. This cannot be undone.',
+      ok:'Delete the tab',cancel:'Keep it',danger:true},function(y){
+      if(y===true) go();});
+  }
+
+  /* ---- The notes, on screen ----
+     One picture's notes: its tabs along the top (a double-click renames
+     one), New tab after them, the words of the tab in front, and under
+     them what can be done with that tab. `o.alb`: the album on screen. */
+  function pnTabIn(bn,key,tabs){
+    var id=pnCur[key];
+    return tabs.some(function(t){return t.id===id;})?id:tabs[0].id;
+  }
+  /* a file of the project open under the page, to put a picture on */
+  function pnUnder(bn){
+    return !!(pres&&pres.name&&projTabs(bn).indexOf('d:'+pres.name)>=0
+      &&!(typeof isStarboard==='function'&&isStarboard()));
+  }
+  function pnEditor(bn,r,o){
+    o=o||{};
+    var key=pnKeyOf(r),tabs=pnShown(bn,key),cid=pnTabIn(bn,key,tabs);
+    var tab=tabs.filter(function(t){return t.id===cid;})[0];
+    var name=picNameIn(bn,r);
+    var ed=pfEl('div','pn-ed');ed.dataset.key=key;
+    function again(){
+      if(!ed.parentNode) return;
+      ed.parentNode.replaceChild(pnEditor(bn,r,o),ed);
+      if(o.redrawn) o.redrawn();
+    }
+    var strip=pfEl('div','pn-tabs');
+    strip.setAttribute('role','tablist');
+    strip.setAttribute('aria-label','Notes on '+name);
+    tabs.forEach(function(t){
+      var b=document.createElement('button');
+      b.type='button';b.className='pn-tab';
+      b.setAttribute('role','tab');
+      b.setAttribute('aria-selected',String(t.id===cid));
+      b.textContent=t.name;
+      b.title=t.id===cid?('“'+t.name+'”: a double-click renames the tab')
+        :('Show the tab “'+t.name+'”');
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        if(t.id===cid) return;
+        pnFlush();pnCur[key]=t.id;again();
+      });
+      b.addEventListener('dblclick',function(e){
+        e.stopPropagation();pnTabRename(bn,r,t.id,again);});
+      strip.appendChild(b);
+    });
+    if(tabs.length<PN_TABS_MAX){
+      var nb=pfBtn(bic('plus'),'New tab','Another tab of notes on '+name
+        +', with a name of its own: a caption, a reviewer’s comments',
+        function(){pnTabNew(bn,r,function(){
+          again();
+          /* the new tab's box, wherever the redraw left it, takes the
+             typing */
+          var k=key+'|'+(pnCur[key]||'');
+          var t=[].filter.call(document.querySelectorAll('.pn-text'),
+            function(x){return x.dataset.pn===k;})[0];
+          if(t) try{t.focus({preventScroll:true});}catch(e){}
+        });},'pn-new');
+      strip.appendChild(nb);
+    }
+    ed.appendChild(strip);
+    var ta=document.createElement('textarea');
+    ta.className='pn-text';ta.dataset.pn=key+'|'+cid;
+    ta.value=tab.text;ta.rows=o.rows||5;
+    ta.setAttribute('aria-label',tab.name+', '+name);
+    var acts=pfEl('div','pfp-acts pn-acts');
+    ta.addEventListener('input',function(){
+      pnTextSoon(bn,key,cid,ta.value);
+      if(capB) capB.hidden=!ta.value.trim();
+      if(delB) delB.hidden=!(tabs.length>1||ta.value||tab.name!=='Notes');
+    });
+    ta.addEventListener('blur',pnFlush);
+    ed.appendChild(ta);
+    acts.appendChild(pfBtn(bic('pen'),'Rename tab','Rename the tab “'+tab.name
+      +'”',function(){pnTabRename(bn,r,cid,again);}));
+    var delB=pfBtn(bic('trash'),'Delete tab','Delete the tab “'+tab.name
+      +'” and its notes',function(){pnTabDelete(bn,r,cid,again);},'warn');
+    delB.hidden=pnBlank(tabs);
+    acts.appendChild(delB);
+    var capB=null;
+    if(pnUnder(bn)){
+      capB=pfBtn(bic('caption'),'Insert with this caption','Put '+name
+        +' on the slide of “'+binderShort(bn,{deck:pres.name})+'” you '
+        +'were on, its caption the words of “'+tab.name+'”',function(){
+          if(o.close) o.close();
+          pnPlace(bn,r,ta.value);});
+      capB.hidden=!tab.text.trim();
+      acts.appendChild(capB);
+    }
+    ed.appendChild(acts);
+    return ed;
+  }
+
+  /* ---- A tab's words as the picture's caption ----
+     The caption is the one a figure has (40 addCaption: tied, under the
+     figure at its width, in the Caption style, numbered). A picture that
+     has a caption keeps it and its number, with the words changed. */
+  function pnCaption(i,text){
+    var s2=pres&&pres.slides[cur];
+    var f=s2&&(s2.annots||[])[i];
+    var words=String(text||'').trim();
+    if(!f||!capTarget(f)||!words) return false;
+    var l=stage.querySelector('.annot-layer');
+    var ci=capOfFig(s2,f);
+    if(ci>=0){
+      var c=s2.annots[ci];
+      var lead=/^\s*(Figure|Table|Listing) \{fig\}\.\s*/.exec(String(c.text||''));
+      c.text=(lead?lead[0]:'')+words;
+      delete c.html;
+      markDirty();
+      if(l){renderAnnots(l,s2);selectAnnot(l,ci);}
+      toast('The caption now has the words of the notes');
+      return true;
+    }
+    if(!f.cap) f.cap=figId();
+    var rc=l?annotRectPct(l,s2,i):null;
+    var nc={k:'text',x:Math.max(0,rc?rc.l:(f.x||10)),
+      y:Math.min(96,(rc?rc.b:((f.y||10)+(f.h||20)))+1),
+      w:Math.max(6,rc?(rc.r-rc.l):(f.w||40)),size:1.8,bg:0,style:'caption',
+      text:capWord(f)+' {fig}. '+words};
+    applyStyleTo(nc,'caption');
+    if(nc.bg==null) nc.bg=0;
+    s2.annots.push(nc);
+    var at=s2.annots.length-1;
+    tieCaption(i,at);
+    var l2=stage.querySelector('.annot-layer');
+    if(l2) selectAnnot(l2,at);
+    toast('Caption added from the notes: it follows the picture and numbers '
+      +'itself');
+    return true;
+  }
+  /* the picture onto the slide of the file under the page, captioned */
+  function pnPlace(bn,r,text){
+    pnFlush();
+    projImgAdd(bn,r,function(){pnCaptionNew(text);});
+  }
+  /* the picture just placed is the one selected, whether it was added or
+     filled an empty frame */
+  function pnCaptionNew(text){
+    var ix=selIdxs();
+    if(ix.length===1) pnCaption(ix[0],text);
+  }
+
+  /* ---- The Notes view: every picture with its notes ----
+     A card each: the picture, its name and where it is used, beside its
+     notes. With more than one name of tab in use, "Tab" brings the tab of
+     that name forward on every picture that has one. */
+  /* the names of the tabs in use among these pictures, each once */
+  function pnNames(bn,rows,all){
+    var names=[],seen=Object.create(null);
+    all=all||pnAll(bn);
+    rows.forEach(function(r){
+      pnTabsOf(bn,pnKeyOf(r),all).forEach(function(t){
+        var k=t.name.toLowerCase();
+        if(!seen[k]){seen[k]=1;names.push(t.name);}
+      });
+    });
+    return names;
+  }
+  function pnBoard(col,bn,rows,o,pairs){
+    var all=pnAll(bn),names=pnNames(bn,rows,all);
+    /* a tab added, renamed or deleted changes the Tab row: the page is
+       drawn again when the names in use are not the ones it was drawn
+       with */
+    var sig=names.join('\n').toLowerCase();
+    function redrawn(){
+      if(pnNames(bn,rows).join('\n').toLowerCase()!==sig) projPageDraw();
+    }
+    var board=pfEl('div','pn-board');board.id='pfp-images';
+    if(names.length>1){
+      var bar=pfEl('div','pfp-acts pn-which');
+      bar.appendChild(pfEl('span','pfp-vlab','Tab'));
+      names.forEach(function(n){
+        var on=rows.every(function(r){
+          var key=pnKeyOf(r),tabs=pnShown(bn,key,all);
+          var has=tabs.filter(function(t){
+            return t.name.toLowerCase()===n.toLowerCase();})[0];
+          return !has||pnTabIn(bn,key,tabs)===has.id;
+        });
+        var b=pfBtn('',n,'Show the tab “'+n+'” of every picture that has one',
+          function(){
+            pnFlush();
+            var now=pnAll(bn);
+            rows.forEach(function(r){
+              var key=pnKeyOf(r);
+              var has=pnShown(bn,key,now).filter(function(t){
+                return t.name.toLowerCase()===n.toLowerCase();})[0];
+              if(has) pnCur[key]=has.id;
+            });
+            projPageDraw();
+          });
+        b.setAttribute('aria-pressed',String(on));
+        bar.appendChild(b);
+      });
+      col.appendChild(bar);
+    }
+    rows.forEach(function(r){
+      var card=pfEl('div','pn-card pfp-'+r.k);
+      card.dataset.key=pnKeyOf(r);
+      var side=pfEl('div','pn-pic');
+      var im=document.createElement('img');im.alt='';
+      if(r.k==='file') projBlobGet(r.f.id).then(function(d){if(d) im.src=d;});
+      else im.src=r.src;
+      im.title=picName(bn,r)+': click for its details';
+      im.addEventListener('click',function(e){
+        e.stopPropagation();projImgPop(bn,r,o.alb);});
+      side.appendChild(im);
+      side.appendChild(pfEl('span','pn-nm',picName(bn,r)));
+      side.appendChild(projUsesList(bn,r.uses,'Not used yet'));
+      card.appendChild(side);
+      card.appendChild(pnEditor(bn,r,{alb:o.alb,redrawn:redrawn}));
+      card.addEventListener('contextmenu',function(e){
+        if(e.target.closest&&e.target.closest('textarea')) return;
+        e.preventDefault();picRowMenu(bn,r,e,o.alb);
+      });
+      board.appendChild(card);
+      pairs.push([card,r]);
+    });
+    col.appendChild(board);
+  }
+
+  /* ---- Photo albums ---------------------------------------------------- */
+  function albList(bn){var b=projRec(bn);return (b&&b.albums)||[];}
+  function albGet(bn,id){
+    return albList(bn).filter(function(a){return a.id===id;})[0]||null;}
+  function albEdit(bn,id,fn){
+    return projEdit(bn,function(r){
+      var a=(r.albums||[]).filter(function(x){return x.id===id;})[0];
+      if(!a) return false;
+      return fn(a,r);
+    });
+  }
+  /* A row of the tree is keyed 'a:'+id for an album and 'a:'+id+'/'+file
+     id for a picture listed under it, which stands for that file. */
+  function albIdOf(k){
+    return String(k||'').indexOf('a:')===0?k.slice(2).split('/')[0]:'';}
+  function pjtFileKey(k){
+    return albIdOf(k)&&k.indexOf('/')>0?'f:'+k.slice(k.indexOf('/')+1):k;}
+  /* the albums whose pictures the tree lists, kept per project in this
+     browser: {id:1} */
+  var ALB_FOLD_KEY=PFX+'proj-albums-open';
+  function albFoldsAll(){
+    var o=null;
+    try{o=JSON.parse(lsGet(ALB_FOLD_KEY)||'null');}catch(e){o=null;}
+    return (o&&typeof o==='object')?o:{};
+  }
+  function albFolds(bn){
+    var o=albFoldsAll()[bn];return (o&&typeof o==='object')?o:{};}
+  function albFold(bn,id,want){
+    var all=albFoldsAll(),o=albFolds(bn);
+    if(want==null?!o[id]:want) o[id]=1; else delete o[id];
+    if(Object.keys(o).length) all[bn]=o; else delete all[bn];
+    lsSet(ALB_FOLD_KEY,JSON.stringify(all),true);
+    pjtRender();
+  }
+  /* an album's pictures as All images has them, in the album's order,
+     used on a slide or not */
+  function albRows(bn,alb,all){
+    all=all||projImageRows(bn,true);
+    return alb.pics.map(function(id){
+      return all.filter(function(r){return r.k==='file'&&r.f.id===id;})[0];
+    }).filter(Boolean);
+  }
+  /* All images or an album, when it is the page on screen, drawn again */
+  function albPicDraw(){
+    if(projPageKey==='g:images'||projPageKey.indexOf('a:')===0) projPageDraw();
+  }
+  function albNew(bn,dir,then){
+    var taken=albList(bn).map(function(a){return a.name.toLowerCase();});
+    askText({title:dir?('New photo album in “'+dir+'”'):'New photo album',
+      label:'Its name',value:'',
+      what:'A photo album holds pictures only. A picture put in it stays '
+        +'where it is in the project and in All images, and can be in any '
+        +'number of albums.',ok:'Make the album'},function(v){
+      var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,80);
+      if(!nm) return;
+      if(taken.indexOf(nm.toLowerCase())>=0){
+        toast('There is a photo album called “'+nm+'” already');return;}
+      var id='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      projEdit(bn,function(r){
+        var o={id:id,name:nm,pics:[]};
+        if(dir){
+          o.loc=dir;
+          if(r.dirs.indexOf(dir)<0) r.dirs=projDirsNorm(r.dirs.concat([dir]));
+        }
+        r.albums=(r.albums||[]).concat([o]);
+      });
+      if(dir) pjtShutSet(bn,dir,false);
+      if(then){then(id);return;}
+      /* picked where it now is, as a file just made is */
+      pjtSel='a:'+id;
+      pjtRender();
+      if($('#deck-folder')) projShowRow(bn,pjtSel);
+      toast('Made the photo album “'+nm+'”. Double-click it to open it',5000);
+    });
+  }
+  /* file ids into an album, at its end; resolves to how many went in */
+  function albAdd(bn,id,ids,quiet){
+    var a=albGet(bn,id),n=0;
+    if(!a) return 0;
+    var add=(ids||[]).filter(function(x,i,all){
+      var f=projFile(bn,x);
+      return f&&projKindOf(f)==='image'&&a.pics.indexOf(x)<0&&all.indexOf(x)===i;});
+    if(add.length) albEdit(bn,id,function(al){
+      add.forEach(function(x){if(al.pics.indexOf(x)<0){al.pics.push(x);n++;}});
+      return n>0;
+    });
+    if(!quiet){
+      var one=add.length===1?projFile(bn,add[0]):null;
+      toast(n?((one?'“'+projBase(one.path)+'” is':n+' pictures are')
+        +' in the photo album “'+a.name+'” now'):'Those pictures are in “'
+        +a.name+'” already',5000);
+    }
+    albPicDraw();
+    return n;
+  }
+  /* what an upload or a drop made ('f:'+id keys) into an album */
+  function albAddKeys(bn,id,keys){
+    var ids=(keys||[]).filter(function(k){return k.indexOf('f:')===0;})
+      .map(function(k){return k.slice(2);});
+    if(ids.length) albAdd(bn,id,ids);
+  }
+  function albTake(bn,id,fid){
+    var a=albGet(bn,id),f=projFile(bn,fid);
+    if(!a) return;
+    albEdit(bn,id,function(al){
+      var i=al.pics.indexOf(fid);
+      if(i<0) return false;
+      al.pics.splice(i,1);
+    });
+    toast((f?'“'+projBase(f.path)+'”':'The picture')+' is out of the album “'
+      +a.name+'”; it is still in the project',5000);
+    albPicDraw();
+  }
+  function albRename(bn,id,then){
+    var a=albGet(bn,id);
+    if(!a) return;
+    askText({title:'Rename the photo album “'+a.name+'”',label:'Its name',
+      value:a.name,ok:'Rename'},function(v){
+      var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,80);
+      if(!nm||nm===a.name) return;
+      if(albList(bn).some(function(x){return x.id!==id
+        &&x.name.toLowerCase()===nm.toLowerCase();})){
+        toast('There is a photo album called “'+nm+'” already');return;}
+      albEdit(bn,id,function(al){al.name=nm;});
+      renderPresTabs();
+      if(projPageKey==='a:'+id) projPageDraw();
+      if(then) then();
+    });
+  }
+  function albMove(bn,id,dir){
+    var a=albGet(bn,id);
+    if(!a||(a.loc||'')===(dir||'')) return false;
+    return !!albEdit(bn,id,function(al,r){
+      if(dir){
+        al.loc=dir;
+        if(r.dirs.indexOf(dir)<0) r.dirs=projDirsNorm(r.dirs.concat([dir]));
+      } else delete al.loc;
+    });
+  }
+  function albDelete(bn,id){
+    var a=albGet(bn,id);
+    if(!a) return;
+    function go(){
+      projEdit(bn,function(r){
+        r.albums=(r.albums||[]).filter(function(x){return x.id!==id;});
+        if(!r.albums.length) delete r.albums;
+      });
+      if(projTabs(bn).indexOf('a:'+id)>=0) projTabClose(bn,'a:'+id);
+      if(pjtSel==='a:'+id) pjtSel='';
+      pjtRender();
+      toast('Deleted the photo album “'+a.name+'”. Its pictures are still in '
+        +'the project',5000);
+    }
+    if(!a.pics.length){go();return;}
+    askYes({title:'Delete the photo album “'+a.name+'”?',what:'Its '
+      +a.pics.length+' picture'+(a.pics.length===1?' stays':'s stay')
+      +' in the project, in All images and in any other album.',
+      ok:'Delete the album',cancel:'Keep it',danger:true},function(y){
+      if(y===true) go();});
+  }
+  /* a row of the tree dropped on an album: a picture goes in and stays
+     where it is; anything else is refused */
+  function albDropOn(bn,key,id){
+    var f=key.indexOf('f:')===0?projFile(bn,key.slice(2)):null;
+    if(!f||projKindOf(f)!=='image'){
+      if(key!=='a:'+id) toast('A photo album holds pictures only',4000);
+      return false;
+    }
+    return albAdd(bn,id,[f.id])>0;
+  }
+  /* the album rows of the tree's menu (57w pjtMenu) */
+  function albMenuRows(m,bn,a){
+    var key='a:'+a.id;
+    menuHead(m,'the photo album “'+a.name+'”');
+    pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
+    pjtWinRow(m,bn,key,a.name);
+    pjtMenuRow(m,bic('plus'),'Add pictures',function(){albPick(bn,a.id);},
+      'Pictures of the project to put in the album; each stays where it is');
+    pjtMenuRow(m,bic('upload'),'Upload into the album',function(){
+      albUpload(bn,a.id);},
+      'Pictures from this computer, kept in the project’s images folder and '
+      +'put in the album');
+    pjtMenuRow(m,bic('pen'),'Rename',function(){albRename(bn,a.id);});
+    pjtMoveRows(m,bn,key);
+    pjtMenuRow(m,bic('trash'),'Delete the album',function(){albDelete(bn,a.id);},
+      'The pictures stay in the project','warn');
+  }
+  function albUpload(bn,id){
+    projUploadAsk(bn,'images',function(keys){albAddKeys(bn,id,keys);},'image/*');
+  }
+
+  /* ---- An album's page: All images, for the album's pictures ---- */
+  function albPageTop(col,bn,a,rows){
+    projPageHead(col,bic('album')||bic('image'),a.name,'Photo album in “'+bn
+      +'”'+(rows.length?': '+rows.length+' picture'
+      +(rows.length===1?'':'s'):''));
+    var ov=$('#deck-pfile');
+    if(ov) ov.setAttribute('aria-label',a.name);
+    var acts=pfEl('div','pfp-acts');
+    var add=pfBtn(bic('plus'),'Add pictures','Pictures of the project to put '
+      +'in the album; each stays where it is',function(){albPick(bn,a.id);});
+    add.id='alb-add';
+    acts.appendChild(add);
+    acts.appendChild(pfBtn(bic('upload'),'Upload into the album','Pictures '
+      +'from this computer, kept in the project’s images folder and put in '
+      +'the album',function(){albUpload(bn,a.id);}));
+    acts.appendChild(pfBtn(bic('pen'),'Rename','Rename the album',function(){
+      albRename(bn,a.id);}));
+    acts.appendChild(pfBtn(bic('trash'),'Delete the album','Delete the album; '
+      +'its pictures stay in the project',function(){albDelete(bn,a.id);},'warn'));
+    col.appendChild(acts);
+  }
+  /* Add pictures: every picture of the project not in the album yet, a
+     press picking or letting go of each, and Add for the ones picked. A
+     picture held only inside a presentation becomes a file of the project
+     as it goes in. */
+  function albPick(bn,id){
+    var a=albGet(bn,id);
+    if(!a) return;
+    var old=$('#alb-pick');if(old) old.remove();
+    var rows=projImageRows(bn,true).filter(function(r){
+      return !(r.k==='file'&&a.pics.indexOf(r.f.id)>=0);});
+    var d=document.createElement('div');
+    d.id='alb-pick';d.className='sh-menu pic-pick alb-pick';d.tabIndex=-1;
+    d.setAttribute('role','dialog');
+    d.setAttribute('aria-label','Add pictures to “'+a.name+'”');
+    var hd=pfEl('div','pp-head');
+    hd.appendChild(pfEl('span','pp-t ovw-t','Add pictures to “'+a.name+'”'));
+    hd.appendChild(pfEl('span','deck-spring'));
+    var x=pfBtn(bic('exit'),'Close','Close (Esc)',function(){overlayHide(d);});
+    hd.appendChild(x);
+    d.appendChild(hd);
+    var grid=pfEl('div','pp-grid');grid.setAttribute('role','listbox');
+    grid.setAttribute('aria-multiselectable','true');
+    var picked=[];
+    var foot=pfEl('div','pp-foot');
+    var n=pfEl('span','pp-n','');
+    var go=pfBtn(bic('plus'),'Add to the album','Put the pictures picked in “'
+      +a.name+'”',function(){
+        overlayHide(d);
+        picsToAlbum(bn,picked,id);
+      });
+    go.id='alb-pick-go';
+    function count(){
+      n.textContent=picked.length?(picked.length+' of '+rows.length+' picked')
+        :(rows.length+' picture'+(rows.length===1?'':'s')+' not in the album');
+      go.hidden=!picked.length;
+    }
+    if(!rows.length) grid.appendChild(pfEl('p','pfp-hint pp-none',
+      'Every picture of the project is in the album. Upload into the album '
+      +'adds new ones.'));
+    rows.forEach(function(r){
+      var cell=pfEl('div','pjt-cell');
+      var t=document.createElement('button');
+      t.type='button';t.className='pjt-tile';t.setAttribute('role','option');
+      t.setAttribute('aria-selected','false');
+      var box=pfEl('span','pjt-thumb');
+      var im=document.createElement('img');im.alt='';im.loading='lazy';
+      box.appendChild(im);t.appendChild(box);
+      t.appendChild(pfEl('span','pjt-tile-nm',picName(bn,r)));
+      t.appendChild(pfEl('span','pjt-tile-in',r.k==='file'?r.f.path
+        :'Only inside a presentation'));
+      t.title='Pick '+picName(bn,r);
+      if(r.k==='file') projBlobGet(r.f.id).then(function(v){if(v) im.src=v;});
+      else im.src=r.src;
+      t.addEventListener('click',function(e){
+        e.stopPropagation();
+        var i=picked.indexOf(r);
+        if(i<0) picked.push(r); else picked.splice(i,1);
+        t.setAttribute('aria-selected',String(i<0));
+        count();
+      });
+      cell.appendChild(t);
+      grid.appendChild(cell);
+    });
+    d.appendChild(grid);
+    foot.appendChild(n);
+    foot.appendChild(pfEl('span','deck-spring'));
+    foot.appendChild(go);
+    d.appendChild(foot);
+    count();
+    d.addEventListener('keydown',function(e){
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();overlayHide(d);return;}
+      e.stopPropagation();
+    });
+    (deckEl||document.body).appendChild(d);
+    setTimeout(function(){
+      overlayShow(null,d);
+      try{d.focus({preventScroll:true});}catch(e){}
+    },0);
+  }
+
+  /* ---- Save to folder or photo album ----
+     One menu for a picture wherever it is shown: on a slide or a page (its
+     right-click), in All images and in an album (a picture's right-click,
+     its details), in the project's files. The project's photo albums come
+     first, then its folders. A picture file of the project goes into an
+     album and stays where it is, or moves to a folder with every use still
+     tied to it. A picture held only inside a presentation becomes a file
+     of the project first (in the folder chosen; for an album, in the
+     images folder), every use tied to the file and its notes kept. */
+  function picKeepAsk(bn,r,at,btn){
+    var old=$('#pic-keep');if(old) overlayDrop(old);
+    var m=document.createElement('div');
+    m.className='sh-menu sht-menu pj-menu pic-keep';m.id='pic-keep';
+    var name=picNameIn(bn,r);
+    menuHead(m,'save '+picQuoted(bn,r)+' to');
+    var albs=albList(bn).slice().sort(function(x,y){
+      return x.name.toLowerCase()<y.name.toLowerCase()?-1:1;});
+    if(albs.length) menuHead(m,'photo albums');
+    albs.forEach(function(a){
+      var inIt=r.k==='file'&&a.pics.indexOf(r.f.id)>=0;
+      var row=pjtMenuRow(m,bic('album')||bic('image'),a.name,function(){
+        if(inIt) albTake(bn,a.id,r.f.id); else picsToAlbum(bn,[r],a.id);},
+        inIt?('In the album; a press takes '+name+' out of it (it stays in '
+          +'the project)'):('Put '+name+' in the album “'+a.name+'”'));
+      row.classList.add('pic-keep-alb');
+      if(inIt) row.classList.add('on');
+    });
+    pjtMenuRow(m,bic('plus'),'New photo album',function(){
+      albNew(bn,'',function(id){picsToAlbum(bn,[r],id);});},
+      'A new photo album of the project, with '+name+' in it').id='pic-keep-new-alb';
+    menuHead(m,'folders');
+    var here=r.k==='file'?projParent(r.f.path):null;
+    var dirs={};
+    projTreeModel(projRec(bn),{}).forEach(function(x){
+      if(x.k==='dir') dirs[x.path]=1;});
+    var top=pjtMenuRow(m,bic('folder'),'The top of the project',function(){
+      picToFolder(bn,r,'');});
+    if(here==='') top.classList.add('on');
+    Object.keys(dirs).sort().forEach(function(dd){
+      var row=pjtMenuRow(m,bic('folder'),dd,function(){picToFolder(bn,r,dd);},
+        r.k==='file'?(here===dd?(name+' is in '+dd):('Move '+name+' to '+dd
+          +'; every use stays tied to it')):('Keep '+name+' as a file in '+dd
+          +', every use tied to the file'));
+      row.classList.add('pic-keep-dir');
+      if(dd===here) row.classList.add('on');
+    });
+    pjtMenuRow(m,bic('plus'),'New folder',function(){
+      askText({title:'Save '+picQuoted(bn,r)+' to a new folder',label:'The folder’s name',
+        value:'',ok:'Make the folder'},function(v){
+        var p=projPathNorm(v||'');
+        if(!p) return;
+        if((projRec(bn).dirs||[]).indexOf(p)<0)
+          projEdit(bn,function(x){x.dirs=projDirsNorm(x.dirs.concat([p]));});
+        picToFolder(bn,r,p);
+      });
+    },'A new folder of the project, with '+name+' in it');
+    if(!at&&!btn) at={clientX:Math.max(8,innerWidth/2-120),
+      clientY:Math.round(innerHeight/4)};
+    pjtMenuAt(m,at||null,btn||null);
+  }
+  /* A picture held only inside a presentation, made a file of the
+     project in `dir`; resolves to the new file's id ('' if it could not
+     be). */
+  function picFileOf(bn,r,dir){
+    if(r.k==='file') return Promise.resolve(r.f.id);
+    return projInsideToFile(bn,r,false,dir).then(function(path){
+      var f=path&&(projRec(bn).files||[]).filter(function(x){
+        return x.path===path;})[0];
+      return f?f.id:'';
+    },function(){return '';});
+  }
+  function picsToAlbum(bn,rows,id){
+    var a=albGet(bn,id);
+    if(!a||!rows.length) return Promise.resolve(0);
+    return rows.reduce(function(p,r){
+      return p.then(function(ids){
+        return picFileOf(bn,r,'images').then(function(fid){
+          if(fid) ids.push(fid);
+          return ids;
+        });
+      });
+    },Promise.resolve([])).then(function(ids){
+      /* none could be kept as a file, which has been said */
+      return ids.length?albAdd(bn,id,ids):0;
+    });
+  }
+  function picToFolder(bn,r,dir){
+    if(r.k==='file'){
+      if(projParent(r.f.path)===dir) return;
+      if(projMoveTo(bn,'f:'+r.f.id,dir)){
+        var f=projFile(bn,r.f.id);
+        toast('“'+projBase(r.f.path)+'” is in '+(dir||'the top of the project')
+          +' now'+(f?(', as '+f.path):''),5000);
+        albPicDraw();
+      }
+      return;
+    }
+    picFileOf(bn,r,dir).then(function(fid){
+      var f=fid?projFile(bn,fid):null;
+      if(f) toast('Kept as '+f.path+', every use tied to it',5000);
+      albPicDraw();
+    });
+  }
+
+  /* ---- A picture's right-click ----
+     In All images and an album: the picture's details, Save to folder or
+     photo album, Copy, and in an album Take out of the album. */
+  function picRowMenu(bn,r,ev,albId){
+    var m=document.createElement('div');
+    m.className='sh-menu sht-menu pj-menu';m.id='pic-row-menu';
+    var name=picNameIn(bn,r);
+    menuHead(m,picQuoted(bn,r));
+    pjtMenuRow(m,bic('image'),'Details and notes',function(){
+      projImgPop(bn,r,albId);});
+    pjtMenuRow(m,bic('album')||bic('image'),'Save to folder or photo album',
+      function(){picKeepAsk(bn,r,ev);},
+      'Keep '+name+' in a folder or a photo album of the project')
+      .id='pic-row-keep';
+    if(r.k==='file'){
+      pjtMenuRow(m,bic('copy'),'Copy',function(){projPicCopy(bn,r.f.id);},
+        'Ctrl+V puts the picture on a slide of any file of the project, tied '
+        +'to '+r.f.path);
+    }
+    if(pnUnder(bn)) pjtMenuRow(m,bic('plus'),'Add to slide',function(){
+      projImgAdd(bn,r);});
+    var a=albId?albGet(bn,albId):null;
+    if(a&&r.k==='file') pjtMenuRow(m,bic('minus'),'Take out of the album',
+      function(){albTake(bn,a.id,r.f.id);},
+      name+' stays in the project and in All images');
+    pjtMenuAt(m,ev);
+  }
+
+  /* ---- A picture's right-click on a slide or a page ----
+     Rows for the menu that knows what was clicked (25 openCanvasMenu):
+     with one picture selected in a file of a project, Save to folder or
+     photo album, and each tab of its notes with words in it as the
+     picture's caption. */
+  function picRowOf(bn,a){
+    if(!a||a.k!=='image'||typeof a.src!=='string') return null;
+    var rows=projImageRows(bn);
+    if(a.pf){
+      var f=rows.filter(function(r){return r.k==='file'&&r.f.id===a.pf;})[0];
+      if(f) return f;
+    }
+    return rows.filter(function(r){return r.k==='inside'&&r.src===a.src;})[0]
+      ||null;
+  }
+  function picKeepRows(m,row){
+    var bn=(typeof projPicProject==='function')?projPicProject():'';
+    if(!bn) return;
+    var ix=selIdxs();
+    if(ix.length!==1) return;
+    var i=ix[0],a=((pres.slides[cur]||{}).annots||[])[i];
+    var r=picRowOf(bn,a);
+    if(!r) return;
+    var name=picNameIn(bn,r);
+    menuHead(m,'picture');
+    row('Save to folder or photo album','',function(){
+      var el=stage.querySelector('.annot-layer .an-item[data-idx="'+i+'"]');
+      var rc=el?el.getBoundingClientRect():null;
+      picKeepAsk(bn,r,rc?{clientX:rc.left+rc.width/2,
+        clientY:rc.top+Math.min(rc.height/2,40)}:null);
+    },'Keep '+name+' in a folder or a photo album of the project','album');
+    var tabs=pnTabsOf(bn,pnKeyOf(r)).filter(function(t){return t.text.trim();});
+    if(!tabs.length) return;
+    var has=capOfFig(pres.slides[cur],a)>=0;
+    tabs.forEach(function(t){
+      row('Caption from the notes: '+t.name,'',
+        function(){pnCaption(i,t.text);},
+        has?('The caption takes the words of “'+t.name+'”, keeping its number')
+          :('A caption under the picture with the words of “'+t.name+'”'),
+        'caption');
+    });
   }
 /* 57z-tab-look.js: another file's page, drawn for a look.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
@@ -148643,7 +149833,10 @@
     host.classList.add('tab-look-file');
     var ov=lkEl('deck-parts deck-pfile',host),col=lkEl('ct-col pfp-col',ov);
     if(key==='g:images') projImagesPage(col,bn);
-    else {
+    else if(key.indexOf('a:')===0){
+      if(!albGet(bn,key.slice(2))) return null;
+      projImagesPage(col,bn,key.slice(2));
+    } else {
       var f=projFile(bn,key.slice(2));
       if(!f) return null;
       var k=projKindOf(f);
@@ -164606,8 +165799,12 @@
       +(slides===1?'':'s')+'.</p>'
       +(js?'<p class="jv-actions"><button type="button" id="jv-open" '
         +'class="jv-primary">Open in Junoview</button></p>'
+        /* what shows where the script never runs: a preview of the file
+           in an email or a cloud drive (saved-file.js replaces it) */
         +'<p class="jv-msg" id="jv-open-msg" role="status" '
-        +'aria-live="polite"></p>'
+        +'aria-live="polite">If the button does nothing, this is a preview. '
+        +'Download the file and open it from there, or drop it onto '
+        +'junoview.com.</p>'
         +'<p class="jv-actions"><button type="button" id="jv-open-next" '
         +'hidden></button><button type="button" id="jv-open-close" hidden>'
         +'Close this tab</button></p>':'')

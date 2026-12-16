@@ -65,7 +65,7 @@
 <meta name="theme-color" content="#15130f">
 <link rel="stylesheet" href="core.7a45e8f09442501a.css">
 <link rel="stylesheet" href="app.f4920e16464d20b1.css">
-<link rel="stylesheet" href="deck.97348b198716bdba.css">
+<link rel="stylesheet" href="deck.a5cd650e1995efe9.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -120,7 +120,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="5516e7d8ef90">
+<meta name="junoview-build" content="d1720b7a3211">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -213,7 +213,7 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='5516e7d8ef90';
+  window.__jvBuild='d1720b7a3211';
   window.__jvUpdateBar=function(){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
@@ -1009,13 +1009,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 15 Dec 2026 at 17:55 (commit 739f3969)">v0.2.0 build 2063</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 16 Dec 2026 at 12:21 (commit 287877fa)">v0.2.0 build 2066</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 15 Dec 2026 at 17:55 (commit 739f3969)">v0.2.0 build 2063</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 16 Dec 2026 at 12:21 (commit 287877fa)">v0.2.0 build 2066</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -7501,6 +7501,9 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               <button class="fx-tile view-tile rbn-tall" id="fc-new-notes"
                 title="A new, empty notes page in this project"
                 ><span class="fc-new-icon"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.2a.8.8 0 0 1 .8-.8h9.6a.8.8 0 0 1 .8.8v6.6l-3.8 3.8H3.2a.8.8 0 0 1-.8-.8Z"/><path d="M13.6 9.8h-3a.8.8 0 0 0-.8.8v3"/><path d="M5 5.6h6M5 8.2h3.6"/></svg></span> Notes</button>
+              <button class="fx-tile view-tile rbn-tall" id="fc-new-album"
+                title="A photo album: a set of this project's pictures, each kept where it is"
+                ><span class="fc-new-icon"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.6 2.4h8a1 1 0 0 1 1 1v7.4"/><rect x="2" y="4.6" width="9.6" height="9" rx="1.1"/><circle cx="5" cy="7.6" r="1"/><path d="m3.4 12.4 2.6-3 1.9 1.9 1.4-1.5 1.8 2"/></svg></span> Photo album</button>
               <button class="fx-tile view-tile rbn-tall" id="fc-new-folder"
                 title="Create a folder in this project"
                 ><span class="fc-new-icon"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/><path d="M1.8 6.6h12.4"/></svg></span> Folder</button>
@@ -11939,8 +11942,8 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
 <!-- window.SemIcons — the branding.py icon table for DOM built at
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
-<script src="icons.d6ab3688d2c92062.js"></script>
-<script src="app.8fdade27a4887143.js"></script>
+<script src="icons.2dea7bfd68822cc5.js"></script>
+<script src="app.3255dfd1f8043580.js"></script>
 <script src="pptx.97308cdfcaa75657.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -11958,7 +11961,10 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
    #junoview-open (where to open it) and the deck: #junoview-data-2 where
    the file writes each picture once, #junoview-data where it does not.
    It runs from file://, so it is ES5 with no fetch and no storage: only
-   window.open and postMessage, and the deck goes nowhere but the tab
+   window.open, the address of the tab it opened, and postMessage. The
+   message line starts out saying what to do where this script cannot run
+   (an email's or a cloud drive's preview of the file), and the script
+   replaces it as it starts. The deck goes nowhere but the tab
    that was opened, and only to that tab's own origin when it has one.
 
    The app pages embed this file as inert text (#jv-savedfile-js) and the
@@ -12027,12 +12033,39 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
       return;
     }
     say('Opening Junoview at '+host(u)+'…');
+    wait();
+  }
+  /* A Junoview says "here" as soon as its page runs (app.js) and "ready"
+     once it can take the deck. A file saved on another computer names
+     that computer's Junoview first -- a file: path or a localhost address
+     -- which is nothing here. When the tab says nothing within a few
+     seconds and there is a next place, the same tab is sent there: an
+     opener may move the tab it opened, so no second pop-up is needed. */
+  var heard=false;
+  function wait(){
+    heard=false;
     clearTimeout(timer);
     timer=setTimeout(function(){
-      if(sent) return;
-      say('Junoview did not answer at '+host(u)+'.','warn');
-      offerNext();
-    },20000);
+      if(sent||heard) return;
+      if(targets[at+1]&&moveOn()) return;
+      silent();
+    },targets[at+1]?8000:20000);
+  }
+  function silent(){
+    say('Junoview did not answer at '+host(targets[at])+'.','warn');
+    offerNext();
+  }
+  function moveOn(){
+    var was=targets[at],u=targets[at+1];
+    try{
+      if(!win||win.closed) return false;
+      win.location.href=u+'#junoview-handoff';
+    }catch(e){return false;}
+    at++;
+    say('Nothing answered at '+host(was)+'. Opening Junoview at '+host(u)
+      +' instead…');
+    wait();
+    return true;
   }
   function offerNext(){
     if(!next) return;
@@ -12063,7 +12096,11 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   window.addEventListener('message',function(e){
     if(!win||e.source!==win) return;
     var d=e.data||{};
-    if(d.junoview==='ready'&&!sent&&form2&&!(d.reads>=2)){
+    if(d.junoview==='here'&&!sent){
+      /* a Junoview, still loading: wait for it, however long it takes */
+      heard=true;clearTimeout(timer);show(next,false);
+      timer=setTimeout(function(){if(!sent) silent();},60000);
+    } else if(d.junoview==='ready'&&!sent&&form2&&!(d.reads>=2)){
       sent=true;clearTimeout(timer);
       say('The Junoview at '+host(targets[at])+' is an older Junoview, '
         +'which does not open this file. Reload the Junoview at '
@@ -12091,6 +12128,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   open(0,true);
 })();
 </script>
-<script src="deck.e7a4ffbaaea48673.js"></script>
+<script src="deck.280e7f9f596da575.js"></script>
 </body>
 </html>
