@@ -311,7 +311,7 @@ def test_a_source_refused_or_gone_keeps_the_picture(page):
       .getDirectoryHandle('src');await d.removeEntry('r.png');}""")
     pg.evaluate("id=>SemApp.projSrcRefresh(id)", fid)
     said = _wait_toast(pg, "r.png was moved, renamed or deleted")
-    assert "Choose the file again with Replace…" in said
+    assert "Choose the file again with Replace" in said
     assert pg.evaluate("id=>SemApp.projBlob(id)", fid) == before
     assert pg.evaluate("id=>SemApp.projSrcState(id)", fid) == "gone"
 
@@ -606,7 +606,7 @@ def test_what_a_project_refuses(page):
     assert f["text"] == "@misc{two,title={Two}}"
     assert pg.evaluate("document.getElementById('pfp-src').value") \
         == "@misc{two,title={Two}}"
-    # Replace… takes the same kind of file: a PDF is refused for the .bib
+    # Replace takes the same kind of file: a PDF is refused for the .bib
     # and for a picture, and neither changes
     pg.evaluate("([p])=>__jvPut(p,null,'%PDF-1.4 binary')", ["src/paper.pdf"])
     pg.evaluate("window.__jvPick=['src/paper.pdf']")
@@ -895,7 +895,7 @@ IDB_HAS = """async (k)=>{
 
 
 def test_every_use_catches_up_and_update_says_what_it_did_not_compare(page):
-    """After Replace… and Not now, Refresh all and Refresh from source must
+    """After Replace and Not now, Refresh all and Refresh from source must
     not say every file matched its source while the slide keeps the old
     picture. Update must not call a picture whose file only needs the
     browser's permission again "could not be found". A refresh must not

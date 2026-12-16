@@ -207,7 +207,9 @@
   }
 
   /* ---- From files: every picture already added --------------------------- */
-  var picQ='',picIn='';
+  /* picCap: the name of the tab of a picture's notes that becomes its
+     caption ('' none) */
+  var picQ='',picIn='',picCap='';
   /* the flip book the list adds pages to, while it is opened for one:
      each click adds a page and the list stays open for the next */
   var picFlip=null;
@@ -284,6 +286,32 @@
     picIn=sel.value;
     sel.addEventListener('change',function(){picIn=sel.value;picFilesDraw();});
     w.appendChild(sel);
+    /* the names of the tabs of notes with words in them, among these
+       pictures: one becomes the caption of the picture placed */
+    var capNames=[],capSeen={},notes=bn?pnAll(bn):{};
+    if(bn) rows.forEach(function(r){
+      pnTabsOf(bn,pnKeyOf(r),notes).forEach(function(t){
+        var k=t.name.toLowerCase();
+        if(t.text.trim()&&!capSeen[k]){capSeen[k]=1;capNames.push(t.name);}
+      });
+    });
+    /* (a page of a flip book has no caption) */
+    if(capNames.length&&!picFlip){
+      var cs=document.createElement('select');
+      cs.className='rbn-sel pic-in';cs.id='pic-pick-cap';
+      cs.setAttribute('aria-label','Caption from the picture’s notes');
+      cs.title='A picture with a tab of notes of this name gets its words as '
+        +'its caption';
+      [['','No caption']].concat(capNames.map(function(n){
+        return [n,'Caption: '+n];})).forEach(function(p){
+        var o=document.createElement('option');
+        o.value=p[0];o.textContent=p[1];cs.appendChild(o);
+      });
+      cs.value=capNames.indexOf(picCap)>=0?picCap:'';
+      picCap=cs.value;
+      cs.addEventListener('change',function(){picCap=cs.value;});
+      w.appendChild(cs);
+    } else if(!picFlip) picCap='';
     /* the picture size All images has, shared with it */
     var pref=(typeof projImgPrefs==='function')?projImgPrefs():{size:'s'};
     d.setAttribute('data-isz',pref.size);
@@ -352,7 +380,7 @@
       done.id='pic-pick-done';
       acts.appendChild(done);
     } else if(bn){
-      var up=pfBtn(bic('upload'),'Upload pictures…','Add pictures to the project’s images folder',function(){
+      var up=pfBtn(bic('upload'),'Upload pictures','Add pictures to the project’s images folder',function(){
           projUploadAsk(bn,'images',function(){picFilesDraw();},'image/*');});
       up.id='pic-pick-up';
       acts.appendChild(up);
@@ -360,14 +388,18 @@
         +'project, with its size, where it is used and its path',function(){
           overlayHide(d);projTabShow(bn,'g:images');}));
     } else {
-      acts.appendChild(pfBtn(bic('upload'),'From computer…','A picture file '
+      acts.appendChild(pfBtn(bic('upload'),'From computer','A picture file '
         +'from this computer',function(){overlayHide(d);imgPickComputer();}));
     }
   }
   /* a picture of the list onto the slide: a file of the project tied to
      the file; one inside a presentation, copied into this one */
   function picPut(bn,r,im){
-    if(r.k==='file'){projPlaceImage(bn,r.f.id);return;}
+    var cap='';
+    if(bn&&picCap) pnTabsOf(bn,pnKeyOf(r)).forEach(function(t){
+      if(!cap&&t.name.toLowerCase()===picCap.toLowerCase()) cap=t.text;});
+    function captioned(){if(cap.trim()) pnCaptionNew(cap);}
+    if(r.k==='file'){projPlaceImage(bn,r.f.id,'',null,captioned);return;}
     var ar=(im&&im.naturalWidth)?(im.naturalHeight/im.naturalWidth):0;
     /* the copy keeps the link to the file on this computer the picture
        came from, so Refresh reads it again for this use too */
@@ -376,6 +408,7 @@
       if(!from&&u.a&&u.a.fkey) from={key:u.a.fkey,name:u.a.fname||r.fname||''};});
     placeImage(r.src,ar,from);
     toast('Added '+(r.fname?('“'+r.fname+'”'):'the picture'));
+    captioned();
   }
   function picFilesOpen(){
     picFlip=null;

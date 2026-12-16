@@ -190,7 +190,7 @@
           toast('Added '+f.path+(f.from&&f.from.k==='nb'?(' from the notebook “'
             +(f.from.nbtitle||splitRef(f.from.ref)[0])+'”'):'')+also,also?9000:4000);
       }
-      if(projPageKey==='g:images'||projPageKey==='empty') projPageDraw();
+      if(projPageKey==='empty') projPageDraw(); else albPicDraw();
       if($('#deck-folder')&&typeof folderPageDraw==='function') folderPageDraw();
       return keys;
     });
@@ -701,7 +701,7 @@
           +'pictures refreshed');
         toast(bits.length?bits.join('. '):'Every file already matches its source',
           bits.length>1?11000:5000);
-        if(projPageKey==='g:images') projPageDraw();
+        albPicDraw();
         return r;
       });
     });
@@ -1175,7 +1175,7 @@
       acts.appendChild(pfBtn(bic('reload'),'Refresh from source','Read '
         +(fr.name||'the file')+' from your computer again; every use of '+nm
         +' takes the new picture',function(){projSrcRefresh(bn,f.id);}));
-      acts.appendChild(pfBtn(bic('upload'),'Replace…','Choose another file '
+      acts.appendChild(pfBtn(bic('upload'),'Replace','Choose another file '
         +'on your computer in place of '+nm+'; the new file becomes the '
         +'source',function(){projReplaceAsk(bn,f.id);}));
     }
@@ -1487,6 +1487,8 @@
       var bn=projOn();
       if(!bn) return null;
       var d=pjtDropDirAt(x,y);
+      if(d&&d.indexOf('a:')===0)
+        return {bn:bn,dir:'images',where:'tree',album:d.slice(2)};
       return {bn:bn,dir:d==null?'':d,where:'tree'};
     }
     /* All images, under the tree, is the images folder */
@@ -1496,6 +1498,10 @@
     if(fc){
       var nm=(typeof fdpName==='function')?fdpName():'';
       if(!nm||!projRec(nm)) return null;
+      /* a photo album: its pictures are kept in the images folder */
+      var al=el.closest('.pjt-album');
+      if(al) return {bn:nm,dir:'images',where:'fc',el:al,
+        album:albIdOf(al.dataset.key)};
       var row=el.closest('.pjt-row,.pjt-dropzone,.fdp-row,.fdp-images,.fdp-ig');
       var dir='',hit=null;
       /* Large icons: a folder's section, head and tiles */
@@ -1523,6 +1529,8 @@
       var pb=projPageBn;
       if(!pb||!projRec(pb)) return null;
       if(projPageKey==='g:images') return {bn:pb,dir:'images',where:'page'};
+      if(projPageKey.indexOf('a:')===0) return {bn:pb,dir:'images',
+        where:'page',album:projPageKey.slice(2)};
       var pf=projPageKey.indexOf('f:')===0?projFile(pb,projPageKey.slice(2)):null;
       return {bn:pb,dir:pf?projParent(pf.path):'',where:'page'};
     }
@@ -1579,12 +1587,17 @@
         return projUploadMany(t.bn,t.dir,list.concat(more));
       });
     }
+    /* onto a photo album: what was kept goes into the album too */
+    function into(keys){
+      if(t.album) albAddKeys(t.bn,t.album,keys);
+      return keys;
+    }
     if(withHandles){
       Promise.all(hs).then(function(got){
         if(got.length&&got.every(Boolean)) return projDropHandles(t.bn,t.dir,got);
         return plainly();
-      },plainly);
-    } else plainly();
+      },plainly).then(into);
+    } else plainly().then(into);
     return true;
   }
   /* handles dropped (or a folder picked): a file goes into `dir`, a folder

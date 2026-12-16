@@ -472,7 +472,7 @@ def test_the_picture_source_words_name_the_thing():
                  "every place it is used takes it", "every use takes it",
                  "in this one’s place", "Keep it as it is",
                  "chosen beside this", "since it was taken'",
-                 "this one was saved as", "Replace… to choose it again",
+                 "this one was saved as", "Replace to choose it again",
                  "no longer where it was", "asks to read it'",
                  "chooses it again'", "Reading it again…",
                  "Click to read it '", "to pick its figures",
@@ -493,10 +493,10 @@ def test_the_picture_source_words_name_the_thing():
     menu = lift_fn(deck, "pjtMenu")
     assert "'Another file from your computer in place of '+projBase(f.path)" in menu
     assert "'Keep '+projBase(f.path)+' unchanged, no '" in menu
-    # one Replace… button, one wording, on the picture's own page too
+    # one Replace button, one wording, on the picture's own page too
     assert ("+'from your computer in place of '+projBase(f.path)+'; the new "
             "file '" in lift_fn(deck, "projImagePage"))
-    assert "wherever no permission is '" in lift_fn(deck, "projImagesPage")
+    assert "wherever no permission is '" in lift_fn(deck, "projImagesTop")
 
 
 def test_a_projects_folder_on_disk_carries_its_pictures_and_text(tmp_path):

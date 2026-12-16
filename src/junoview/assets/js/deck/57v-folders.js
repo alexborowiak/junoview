@@ -941,6 +941,9 @@
     /* the project's folders, and each file by its path in the directory
        (written beside the group file by folderWriteFiles) */
     if(b.dirs&&b.dirs.length) rec.dirs=b.dirs.slice();
+    /* its pictures' notes and its photo albums */
+    if(b.pnotes) rec.pnotes=deep(b.pnotes);
+    if(b.albums&&b.albums.length) rec.albums=deep(b.albums);
     if(b.files&&b.files.length) rec.files=b.files.map(function(f){
       var o={id:f.id,path:f.path,type:f.type};
       ['size','w','h'].forEach(function(k){if(f[k]!=null) o[k]=f[k];});
@@ -1934,6 +1937,16 @@
       o.id=remap[f.id];
       return o;
     }):rec.files;
+    /* the pictures' notes and the photo albums name files by id too */
+    var pnotes={},albums=(rec.albums||[]).map(function(a){
+      if(!a||!Array.isArray(a.pics)) return a;
+      return Object.assign({},a,{pics:a.pics.map(function(id){
+        return remap[id]||id;})});
+    });
+    Object.keys(rec.pnotes||{}).forEach(function(k){
+      var id=k.indexOf('f:')===0&&remap[k.slice(2)];
+      pnotes[id?'f:'+id:k]=rec.pnotes[k];
+    });
     (rec.members||[]).forEach(function(m){
       if(!m||typeof m.deck!=='string'||!m.deck) return;
       var d=decks[m.deck];
@@ -1955,7 +1968,7 @@
     });
     var r=binderNorm({name:nm,kind:'binder',members:members,at:rec.at,
       play:rec.play,shows:rec.shows,one:rec.one,dirs:rec.dirs,
-      files:files,kit:rec.kit});
+      files:files,kit:rec.kit,pnotes:pnotes,albums:albums});
     var have=loadDraft(nm)||savedByName(nm);
     if(!(have&&JSON.stringify(binderNorm(have))===JSON.stringify(r))){
       draftSet(nm,JSON.stringify(r),true);
@@ -2562,6 +2575,21 @@
       var row=pjtRow(item);row.tabIndex=0;
       row.style.paddingLeft=(FDP_TICK+item.depth*FDP_STEP)+'px';
       if(item.depth) row.style.setProperty('--fdp-depth',item.depth);
+      if(item.k==='album'){
+        var am=fdpEl('span','fdp-tree-main');
+        while(row.firstChild) am.appendChild(row.firstChild);
+        var an=am.querySelector('.rp-n');if(an) an.remove();
+        am.style.paddingLeft=(FDP_TICK+item.depth*FDP_STEP)+'px';
+        row.style.paddingLeft='0';
+        row.classList.add('fdp-tree-file');row.appendChild(am);
+        row.appendChild(fdpOpenCell(nm,item.key,item.name));
+        row.appendChild(ctCell('ct-c-kind','Photo album'));
+        row.appendChild(ctCell('ct-c-preview',''));
+        row.appendChild(ctCell('ct-c-n',item.n+' picture'
+          +(item.n===1?'':'s')));
+        ['ct-c-sz','ct-c-where','ct-c-opt'].forEach(function(c){
+          row.appendChild(ctCell(c,''));});
+      }
       if(item.k==='file'){
         var main=fdpEl('span','fdp-tree-main');
         while(row.firstChild) main.appendChild(row.firstChild);
@@ -2777,9 +2805,9 @@
     var np=fdpTickedPics(nm).length;
     if(np) pjtMenuRow(m,bic('copy'),np===1?'Copy picture':'Copy '+np
       +' pictures',function(){fdpTickCopy(nm);});
-    pjtMenuRow(m,bic('folder'),'Move to…',function(){
+    pjtMenuRow(m,bic('folder'),'Move to',function(){
       fdpTickMoveMenu(nm,btn||document.getElementById('fc-sel-move'));});
-    pjtMenuRow(m,bic('plus'),'Into a new folder…',function(){
+    pjtMenuRow(m,bic('plus'),'Into a new folder',function(){
       fdpTickGroup(nm);});
     pjtMenuRow(m,bic('trash'),'Delete',function(){fdpTickDelete(nm);},
       'Asks first','warn');
@@ -3048,7 +3076,7 @@
   function fdpIcons(nm,b){
     var wrap=fdpEl('div','fdp-files fdp-icons');
     wrap.setAttribute('role','list');
-    if(!b.members.length&&!(b.files||[]).length){
+    if(!b.members.length&&!(b.files||[]).length&&!(b.albums||[]).length){
       wrap.appendChild(fdpEl('p','fdp-none','This project is empty. Use New or '
         +'Open above.'));
       return wrap;
@@ -3101,6 +3129,7 @@
     t.tabIndex=0;t.setAttribute('role','listitem');
     t.dataset.key=it.key;
     t.dataset.kind=pjtKind(it);   /* its icon's colour, as in the list */
+    if(it.k==='album') t.classList.add('pjt-album');
     if(it.deck) t.dataset.deck=it.deck;
     var th=fdpEl('span','fdp-icon-th'),sub='';
     if(it.k==='deck'){
@@ -3111,15 +3140,18 @@
       else th.innerHTML=kindIconOf(k||'pres')||bic('present');
       sub=fdpKindName(k)+(d?', '+n+' '+fdpUnit(k,n)
         :', not in this browser');
-    } else if(it.kind==='image'){
+    } else if(it.kind==='image'||(it.k==='album'&&it.n)){
+      /* an album shows its first picture */
       var im=document.createElement('img');
       im.alt='';im.loading='lazy';
-      projBlobGet(it.id).then(function(src){if(src) im.src=src;});
+      projBlobGet(it.k==='album'?albGet(nm,it.id).pics[0]:it.id)
+        .then(function(src){if(src) im.src=src;});
       th.appendChild(im);
-      sub='Image';
+      sub=it.k==='album'?'Photo album, '+it.n+' picture'+(it.n===1?'':'s')
+        :'Image';
     } else {
       th.innerHTML=pjtIcon(it);
-      sub=it.kind==='bib'?'References':kitIsFile(it)?'Brand kit'
+      sub=it.k==='album'?'Photo album':it.kind==='bib'?'References':kitIsFile(it)?'Brand kit'
         :tplIsFile(it)?'Template':'File';
     }
     t.appendChild(th);
@@ -3993,7 +4025,7 @@
         folderPageDraw();
       });
     });
-    shtMenuRow(m,'A new custom show…',function(){
+    shtMenuRow(m,'A new custom show',function(){
       folderShowNew(nm,fdpPickRuns());});
     overlayMount(bt,m);
   }
@@ -4325,6 +4357,9 @@
     if(!el||!el.closest) return null;
     var w=fdpDrag.what;
     if(w.key){
+      var alb=el.closest('.pjt-album');
+      if(alb&&alb.closest('.fdp-files')&&w.key.indexOf('f:')===0)
+        return {el:alb,cls:'fdp-drop-in',dir:alb.dataset.key};
       var folder=el.closest('.pjt-dir,.pjt-gen,.pjt-dropzone');
       if(folder&&folder.closest('.fdp-files'))
         return {el:folder,cls:'fdp-drop-in',dir:folder.dataset.path||''};
@@ -4531,7 +4566,7 @@
       m.appendChild(p);
     }
     shtMenuRow(m,'New custom show',function(){folderShowNew(nm,[]);});
-    shtMenuRow(m,'Change the custom shows…',function(){folderShowsOpen();});
+    shtMenuRow(m,'Change the custom shows',function(){folderShowsOpen();});
     overlayMount(bt,m);
   }
   /* the folder's doors on the ribbon and in File, there only in a folder */
@@ -4610,6 +4645,7 @@
      ['fc-new-log',function(nm){projNewIn(nm,pjtHereDir(),'logbook');}],
      ['fc-new-star',function(nm){projNewIn(nm,pjtHereDir(),'starboard');}],
      ['fc-new-notes',function(nm){projNewIn(nm,pjtHereDir(),'notes');}],
+     ['fc-new-album',function(nm){albNew(nm,pjtHereDir());}],
      ['fc-new-folder',function(nm){projNewFolder(nm,pjtHereDir());}],
      ['fc-upload',function(nm){projUploadAsk(nm,pjtHereDir());}],
      ['fc-save-folder',function(nm){folderSaveInto(nm);}],

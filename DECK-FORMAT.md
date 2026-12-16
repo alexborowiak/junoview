@@ -504,6 +504,20 @@ file opens):
   and the page takes them into its store when the project opens. `lbl` is a picture's label while it is not placed anywhere -- the
   names a reference finds it by, as an object's `lbl` -- and moves onto
   the picture when it is placed.
+- `pnotes` -- each picture's notes, as named tabs: `{key: [{id, name,
+  text}]}`. The key is `f:` and the id of a picture file of the project,
+  or `s:` and a short hash for a picture held only inside a presentation
+  (deck.js `picSig`: FNV-1a of its length, a colon and its last 64
+  characters, in base 36). A picture has at most twelve tabs, each `id`
+  once; a `name` is 1 to 60 characters (`Notes` otherwise). The notes of
+  a file the project no longer has are dropped, and a picture's notes
+  follow it when it becomes a file of the project.
+- `albums` -- the project's photo albums: `[{id, name, loc, pics}]`.
+  `pics` are the pictures in the album by file id, in its order, each
+  once; a picture in an album stays where it is in the project, is still
+  in All images, and may be in several albums. `loc` is the folder of the
+  project the album sits in, absent at the top; a `name` is 1 to 80
+  characters (`Photo album` otherwise).
 
 A path never holds `..`, an empty part or a character a file name may
 not (`junoview.notebook.presentations.project_path` and deck.js

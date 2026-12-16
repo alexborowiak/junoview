@@ -754,7 +754,94 @@ def _binder_entry(p: dict[str, Any]) -> dict[str, Any]:
     files = project_files(p.get("files"))
     if files:
         entry["files"] = files
+    # each picture's notes, and the photo albums
+    ids = {f["id"] for f in files}
+    notes = picture_notes(p.get("pnotes"), ids)
+    if notes:
+        entry["pnotes"] = notes
+    albums = project_albums(p.get("albums"), ids)
+    if albums:
+        entry["albums"] = albums
     return entry
+
+
+_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
+_NOTE_KEY = re.compile(r"f:[A-Za-z0-9_-]{1,40}|s:[a-z0-9]{1,16}")
+_TAB_ID = re.compile(r"[A-Za-z0-9_-]{1,16}")
+
+
+def picture_notes(raw: Any, file_ids: set[str] | None = None
+                  ) -> dict[str, list[dict[str, str]]]:
+    """A project's notes on its pictures, as deck.js ``pnNorm`` keeps them:
+    ``{key: [{id, name, text}]}``, a picture file keyed ``f:`` and its id,
+    a picture held only inside a presentation ``s:`` and a short hash.
+    Each picture has at most twelve tabs, each id once; a name is 1 to 60
+    UTF-16 units, ``Notes`` otherwise. With ``file_ids``, the notes of a
+    file the project no longer has are dropped (the parity test runs
+    both)."""
+    out: dict[str, list[dict[str, str]]] = {}
+    if not isinstance(raw, dict):
+        return out
+    for key in sorted(k for k in raw if isinstance(k, str)):
+        if not _NOTE_KEY.fullmatch(key):
+            continue
+        if file_ids is not None and key[0] == "f" and key[2:] not in file_ids:
+            continue
+        tabs: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for t in _list(raw[key]):
+            if not isinstance(t, dict) or len(tabs) >= 12:
+                continue
+            tid = t.get("id")
+            if (not isinstance(tid, str) or not _TAB_ID.fullmatch(tid)
+                    or tid in seen):
+                continue
+            seen.add(tid)
+            name = t.get("name")
+            text = t.get("text")
+            tabs.append({
+                "id": tid,
+                "name": name if isinstance(name, str) and name
+                and _units(name) <= 60 else "Notes",
+                "text": text if isinstance(text, str) else ""})
+        if tabs:
+            out[key] = tabs
+    return out
+
+
+def project_albums(raw: Any, file_ids: set[str] | None = None
+                   ) -> list[dict[str, Any]]:
+    """A project's photo albums, as deck.js ``albNorm`` keeps them:
+    ``[{id, name, loc, pics}]``, each id once; a name of 1 to 80 UTF-16
+    units (``Photo album`` otherwise); ``loc`` the folder it sits in, made
+    as a project path is, absent at the top; ``pics`` the pictures in it
+    by file id, in order, each once and, with ``file_ids``, only files the
+    project has."""
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for a in _list(raw):
+        if not isinstance(a, dict):
+            continue
+        aid = a.get("id")
+        if not isinstance(aid, str) or not _ID.fullmatch(aid) or aid in seen:
+            continue
+        seen.add(aid)
+        name = a.get("name")
+        o: dict[str, Any] = {
+            "id": aid,
+            "name": name if isinstance(name, str) and name
+            and _units(name) <= 80 else "Photo album"}
+        loc = project_path(a.get("loc"))
+        if loc:
+            o["loc"] = loc
+        pics: list[str] = []
+        for pid in _list(a.get("pics")):
+            if isinstance(pid, str) and pid not in pics and (
+                    file_ids is None or pid in file_ids):
+                pics.append(pid)
+        o["pics"] = pics
+        out.append(o)
+    return out
 
 
 def project_path(raw: Any) -> str:

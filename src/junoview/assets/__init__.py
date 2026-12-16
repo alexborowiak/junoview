@@ -196,6 +196,7 @@ DECK_PARTS = (
     "57w-projects",
     "57x-windows",
     "57y-project-sources",
+    "57y2-picture-albums",
     "57z-tab-look",
     "58-command-search",
     "59-notes",

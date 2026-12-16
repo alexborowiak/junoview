@@ -108,6 +108,9 @@ RUNTIME_IDS = {
     # Insert > Image's pop-up (45b-insert-picture.js picSrcEl) and From
     # files (picFilesEl), made when first shown
     "pic-src", "pic-pick",
+    # Save to folder or photo album's menu and an album's Add pictures
+    # (57y2-picture-albums.js picKeepAsk, albPick), made when asked for
+    "pic-keep", "alb-pick",
     # Export view's print frame (app.js viewExportPrint), made per print
     "jv-vxprint",
     # a logbook's Headings pane (57h lbNavEl) and the group picker (57g

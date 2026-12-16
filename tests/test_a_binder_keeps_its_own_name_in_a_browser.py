@@ -177,11 +177,14 @@ def test_the_owners_talk_renamed_keeps_its_own_slides_name(page):
     assert s["heads"] == [PART, TALK]
     assert page.evaluate("""() => [...document.querySelectorAll(
       '#sht-tabs .sht-tab')].map(t=>t.textContent.trim())""") == [PART, TALK]
-    # ...after a reload too: the name rode the moved draft
+    # ...after a reload too: the name rode the moved draft, and the address
+    # has the new name, so the talk opens by itself
+    assert page.evaluate("location.hash") == "#/pres/Climate%20lectures/s1"
     time.sleep(1.5)
     page.reload()
-    page.wait_for_function("window.SemApp&&SemApp.deckChoose", timeout=30000)
-    page.evaluate("(n) => SemApp.deckChoose(n)", NEW)
+    page.wait_for_function("window.SemApp&&SemApp.deckState&&SemApp.deckState()",
+                           timeout=30000)
+    assert page.evaluate("SemApp.deckState().name") == NEW
     page.wait_for_function("document.querySelector('#film-list .film-sec')",
                            timeout=20000)
     time.sleep(1.0)

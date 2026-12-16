@@ -177,7 +177,10 @@
     host.classList.add('tab-look-file');
     var ov=lkEl('deck-parts deck-pfile',host),col=lkEl('ct-col pfp-col',ov);
     if(key==='g:images') projImagesPage(col,bn);
-    else {
+    else if(key.indexOf('a:')===0){
+      if(!albGet(bn,key.slice(2))) return null;
+      projImagesPage(col,bn,key.slice(2));
+    } else {
       var f=projFile(bn,key.slice(2));
       if(!f) return null;
       var k=projKindOf(f);

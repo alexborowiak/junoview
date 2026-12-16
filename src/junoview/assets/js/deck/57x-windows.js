@@ -289,7 +289,8 @@
       /* the file of the page on screen deleted there */
       projTabClose(bn,projPageKey);
     } else if(bn&&projPageKey&&projPageKey!=='empty'){
-      var sig=JSON.stringify(projPageKey==='g:images'?projRec(bn)
+      var sig=JSON.stringify((projPageKey==='g:images'
+        ||projPageKey.indexOf('a:')===0)?projRec(bn)
         :projFile(bn,projPageKey.slice(2)));
       var ov=$('#deck-pfile'),ae=document.activeElement;
       /* never under the words being typed into it */

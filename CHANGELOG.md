@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Photo albums, and notes on each picture
+
+- A photo album is a set of a project's pictures. Each picture stays where
+  it is, and can be in several albums. File control's New makes one, and
+  pictures go in from Add pictures, an upload, a drop on its row, or Save
+  to folder or photo album on a picture's right-click.
+- Every picture of a project has notes, in tabs you can add, rename and
+  delete. All images and albums have a Notes view beside List and Pictures.
+- A tab of notes can be the picture's caption: Insert with this caption in
+  the notes, Caption from the notes on a slide picture's right-click, or
+  the caption choice in From files.
+- Notes and albums are saved with the project, in its folder and in a
+  downloaded file.
+
 ### Saved files on another computer, links to guides
 
 - A saved file opened on another computer goes on to junoview.com by
@@ -13,6 +27,11 @@
   goes where you were.
 - The fold arrow beside a code box's output no longer sits on the first
   character printed when the code is small.
+- In light themes a pressed button with a pale background has dark words:
+  All images' views and sizes, the References pop-up, a table's style and
+  the text effects.
+- A refresh after renaming a presentation or project opens it again: the
+  address kept the old name.
 
 ### Projects open into themselves
 

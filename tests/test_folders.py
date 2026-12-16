@@ -356,7 +356,7 @@ def test_the_bars_add_and_the_folders_tabs():
     # Open: a copy or the file moved in, or a file from this computer
     dlg = lift_fn(deck, "binderAddDialog")
     for bit in ("'Copy into project'", "'Move into project'",
-                "'From this computer…'"):
+                "'From this computer'"):
         assert bit in dlg, bit
     assert "folderRoShield(slideEl)" in lift_fn(deck, "partShield")
     # Undo across files, on the page

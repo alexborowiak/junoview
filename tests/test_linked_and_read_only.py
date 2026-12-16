@@ -169,6 +169,10 @@ def test_no_label_ends_in_an_ellipsis():
         assert not bad, (name, bad[:5])
     out = assets.deck_js()
     assert not re.search(r"\b(?:row|shtMenuRow|partBtn)\('[^']*…'", out)
+    # a button or a menu row with an icon before its words, or a menu first
+    assert not re.findall(
+        r"\b(?:pjtMenuRow|pfBtn|partBtn|shtMenuRow)\("
+        r"(?:m,)?(?:(?:\|\|)?bic\('\w+'\))*(?:'\w+')?,?\s*'[^'\n]*\u2026'", out)
 
 
 def test_the_combine_tab_has_no_list_and_each_tab_menu_says_read_only():

@@ -233,6 +233,11 @@ _ICON_PATHS = {
     "image": '<rect x="2" y="3" width="12" height="10" rx="1.2"/>'
              '<circle cx="5.7" cy="6.4" r="1.1"/>'
              '<path d="m4 12 3.3-3.8 2.2 2.3 1.9-2L14 12"/>',
+    # a photo album: a picture with another behind it
+    "album": '<path d="M4.6 2.4h8a1 1 0 0 1 1 1v7.4"/>'
+             '<rect x="2" y="4.6" width="9.6" height="9" rx="1.1"/>'
+             '<circle cx="5" cy="7.6" r="1"/>'
+             '<path d="m3.4 12.4 2.6-3 1.9 1.9 1.4-1.5 1.8 2"/>',
     # a strip of film with a play mark: video and audio
     "film": '<rect x="2" y="3" width="12" height="10" rx="1.2"/>'
             '<path d="M4.6 3v10M11.4 3v10M2 6h2.6M2 10h2.6M11.4 6H14'

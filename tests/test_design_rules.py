@@ -197,3 +197,18 @@ def test_arrows_are_keys_not_decoration():
     assert "&rarr;" not in home and chr(0x2192) not in home
     down = home[home.index('class="lp-down"'):]
     assert "bic" not in down[:down.index("</button>")]
+
+
+# ---- pressed buttons can be read ----------------------------------------
+
+def test_a_pale_pressed_button_names_the_colour_of_its_words():
+    """A pressed .dbtn is white on the deep accent. A rule that gives it a
+    pale background instead sets the words too, or a light theme has white
+    words on a pale button."""
+    pressed = re.compile(r'(?:\.dbtn|\.prt-b)[\w.-]*\[aria-pressed="?true"?\]')
+    bad = [(name, sel) for name in CSS for sel, body in _rules(name)
+           if pressed.search(re.sub(r":not\([^()]*\)", "", sel))
+           and re.search(r"background(?:-color)?:color-mix\([^;]*transparent",
+                         body)
+           and not re.search(r"(?:^|[; ])color:", body)]
+    assert not bad

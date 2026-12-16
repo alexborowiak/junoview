@@ -1127,8 +1127,8 @@
      missing here is deleted at every load. */
   var DRAFT_META={'last':1,'recent-presentations':1,
     'pinned-presentations':1,'deck-meta':1,
-    'binder-at':1,'proj-tabs':1,'pjt-gen-open':1,'pfp-images':1,
-    'ref-as':1};
+    'binder-at':1,'proj-tabs':1,'pjt-gen-open':1,'proj-albums-open':1,
+    'pfp-images':1,'ref-as':1};
   function draftMeta(nm){
     return !!DRAFT_META[nm]||nm.indexOf('win-seed:')===0;
   }

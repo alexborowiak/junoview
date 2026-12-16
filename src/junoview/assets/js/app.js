@@ -5058,6 +5058,18 @@
     setHash(stem?('#/doc/'+encodeURIComponent(stem)):'#/');
   }
   APP.updateHash=updateHash;
+  /* A presentation or project the address names was renamed: the address
+     takes the new name in place, so a refresh reopens it and Back has no
+     extra step. */
+  APP.routeRenamed=function(old,nm){
+    var p=routeParse(location.hash);
+    if(p[0]!=='pres'||p[1]!==old) return;
+    p[1]=nm;
+    var h='#/'+p.map(encodeURIComponent).join('/');
+    lastView=viewOf(h);
+    try{history.replaceState(null,'',location.pathname+location.search+h);}
+    catch(e){}
+  };
   /* idempotent: applying the hash for the view already showing is a no-op,
      so a programmatic setHash -> hashchange never loops or double-renders */
   function applyHash(hash){

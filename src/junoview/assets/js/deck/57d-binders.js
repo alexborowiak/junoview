@@ -59,6 +59,13 @@
       var fs=projFilesNorm(p&&p.files);
       if(fs.length) b.files=fs;
     }
+    /* each picture's notes and the photo albums (57y2) */
+    if(typeof pnNorm==='function'){
+      var pn=pnNorm(p&&p.pnotes,b.files||[]);
+      if(Object.keys(pn).length) b.pnotes=pn;
+      var al=albNorm(p&&p.albums,b.files||[]);
+      if(al.length) b.albums=al;
+    }
     /* a folder's custom shows */
     if(p&&Array.isArray(p.shows)&&typeof folderShowsNorm==='function'){
       var sh=folderShowsNorm(p.shows);
@@ -141,6 +148,12 @@
       if(b.dirs&&b.dirs.length) d.dirs=b.dirs; else delete d.dirs;
       if(b.files&&b.files.length) d.files=b.files; else delete d.files;
       if(b.kit) d.kit=b.kit; else delete d.kit;
+      /* a file deleted in the same change takes its notes and its place in
+         the albums with it */
+      var pn=typeof pnNorm==='function'?pnNorm(b.pnotes,b.files||[]):{};
+      if(Object.keys(pn).length) d.pnotes=pn; else delete d.pnotes;
+      var al=typeof albNorm==='function'?albNorm(b.albums,b.files||[]):[];
+      if(al.length) d.albums=al; else delete d.albums;
       return true;
     });
     if(hit&&APP.mode==='app'&&typeof scheduleAutosave==='function')
@@ -609,7 +622,7 @@
     var foot=document.createElement('div');foot.className='bp-foot';
     /* Open: a file from this computer too, at the foot's start */
     if(how==='open'&&typeof folderOpenFromComputer==='function'){
-      var pc=partBtn('upload','From this computer…','Copy a Junoview file '
+      var pc=partBtn('upload','From this computer','Copy a Junoview file '
         +'from this computer into “'+nm+'”',
         function(){binderPickClose();folderOpenFromComputer(nm,false);});
       pc.id='bp-computer';foot.appendChild(pc);
@@ -1027,6 +1040,8 @@
     /* the project's folders, and its files with their bytes, so the one
        file opens as the whole project */
     if(b.dirs&&b.dirs.length) rec.dirs=b.dirs.slice();
+    if(b.pnotes) rec.pnotes=deep(b.pnotes);
+    if(b.albums&&b.albums.length) rec.albums=deep(b.albums);
     var carry=(typeof projFilesCarry==='function')
       ?projFilesCarry(b):Promise.resolve(null);
     /* each member's versions ride along, loaded first with the

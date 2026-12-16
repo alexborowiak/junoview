@@ -3584,6 +3584,9 @@
           '',function(){picSmallAsk('sel');},
           'Drop cropped parts, fit resolution, store as WebP; shows the saving first','image');
       }
+      /* a picture of a project: Save to folder or photo album, and its
+         notes as its caption (57y2) */
+      if(typeof picKeepRows==='function') picKeepRows(m,row);
       /* Link. Any object can be linked, so no kind test is needed, but like
          Alt text it lives on the menu that knows what was clicked rather
          than on the ribbon. */

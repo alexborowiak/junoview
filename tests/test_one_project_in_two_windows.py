@@ -90,7 +90,7 @@ def test_the_wiring():
     assert deck.count("if(typeof winSync==='function') winSync();") == 2
     # the tree's right-click: Open in a new window, words and an icon
     assert "pjtMenuRow(m,bic('window'),'Open in a new window'" in deck
-    assert deck.count("pjtWinRow(m,bn,key,") == 4   # 3 rows + its own
+    assert deck.count("pjtWinRow(m,bn,key,") == 5   # 4 rows + its own
     assert "window" in branding._ICON_PATHS
     assert "window.open(u,'_blank','noopener')" in deck
     help_ = (ASSETS / "html" / "help.html").read_text(encoding="utf-8")

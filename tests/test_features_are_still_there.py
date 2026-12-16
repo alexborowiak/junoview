@@ -8,7 +8,7 @@ longer in the assets:
 - ``id`` lines are element ids written in the HTML templates and scripts
   (buttons, menus, panes, inputs);
 - ``door`` lines are an icon and its words as the scripts build them
-  (``bic('upload'),'Add files here…'``), which is how a menu row or a
+  (``bic('upload'),'Add files here'``), which is how a menu row or a
   button made in code looks.
 
 A failure asks "did I mean to take this away?". If yes, delete its line

@@ -42,7 +42,7 @@ door download: Download
 door download: Notes from Google Keep
 door download: Notes from text files
 door download: Save
-door download: Save a copy elsewhere…
+door download: Save a copy elsewhere
 door eraser: Eraser
 door exit: Cancel
 door exit: Clear
@@ -75,10 +75,10 @@ door eye: Show other objects
 door find: 100%
 door flag: Open Before you print
 door flyin: One way
-door folder: Add a folder here…
+door folder: Add a folder here
 door folder: Every picture as a file
 door folder: From files
-door folder: Move to…
+door folder: Move to
 door folder: New folder here
 door folder: Save as file
 door folder: The top of the project
@@ -138,7 +138,7 @@ door minus: Out
 door minus: Remove
 door minus: Take out of the project
 door minus: Zoom out
-door nb: Notebook figure here…
+door nb: Notebook figure here
 door nb: Open the notebook
 door newdeck: Make as presentation
 door newdeck: Presentation
@@ -159,7 +159,7 @@ door notes: Open
 door notes: Open notes page
 door notes: Open the notes page
 door notes: This note
-door open: Add an existing presentation here…
+door open: Add an existing presentation here
 door open: Every file
 door open: From a picture file
 door open: Open
@@ -199,9 +199,9 @@ door plus: Add to slide
 door plus: Add ▾
 door plus: Field
 door plus: In
-door plus: Into a new folder…
+door plus: Into a new folder
 door plus: New
-door plus: New file here…
+door plus: New file here
 door plus: New note
 door plus: New note here
 door plus: New type
@@ -314,12 +314,11 @@ door unlink: Untie from source
 door unlock: Unlock figure
 door up: Earlier
 door up: Up
-door upload: Add files here…
+door upload: Add files here
 door upload: From computer
-door upload: From computer…
 door upload: Import .bib
-door upload: Replace…
-door upload: Upload pictures…
+door upload: Replace
+door upload: Upload pictures
 door versions: Move the older versions now
 door width: Resize page
 door width: Size ▾
@@ -2625,3 +2624,32 @@ id ws-change
 id zoom-in
 id zoom-out
 id zoom-val
+door caption: Insert with this caption
+door image: Details and notes
+door image: New photo album here
+door image: Photo album
+door image: Save to folder or photo album
+door minus: Take out
+door minus: Take out of the album
+door pen: Rename tab
+door plus: Add pictures
+door plus: Add to the album
+door plus: New folder
+door plus: New photo album
+door plus: New tab
+door trash: Delete tab
+door trash: Delete the album
+door upload: Upload into the album
+id a
+id alb-add
+id alb-pick
+id alb-pick-go
+id fc-new-album
+id pfp-pop-keep
+id pic-keep
+id pic-keep-new-alb
+id pic-pick-cap
+id pic-row-keep
+id pic-row-menu
+id pjt-keep
+id pjt-new-album
