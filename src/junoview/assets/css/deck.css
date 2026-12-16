@@ -3771,8 +3771,11 @@ input.fmt-opval:focus{outline:none;border-color:var(--accent);
    (.an-code-gt), so no text moves. */
 .an-code-gt{display:inline-block;position:relative;width:.8em;
   margin-left:-.8em;height:1.45em;vertical-align:top;}
+/* (a button's own type is the browser's, not the code's: inherited, its
+   ems are the code's, as the sizes here and below assume) */
 .an-code-chev{display:flex;align-items:center;justify-content:center;
   box-sizing:border-box;width:100%;height:100%;padding:0;margin:0;
+  font-size:inherit;
   background:none;border:0;border-radius:3px;color:var(--cb-ink);
   opacity:.5;cursor:pointer;visibility:hidden;}
 .an-code:hover .an-code-chev,.an-code.sel .an-code-chev,

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Saved files on another computer, links to guides
+
+- A saved file opened on another computer goes on to junoview.com by
+  itself when the Junoview it was saved from is not there.
+- Where a file is only being previewed, in an email or a cloud drive, it
+  says what to do instead of showing a button that does nothing.
+- An interactive guide can be linked: `#/guide/<id>` after the site's
+  address starts it, for example `#/guide/code` for Runnable code. Back
+  goes where you were.
+- The fold arrow beside a code box's output no longer sits on the first
+  character printed when the code is small.
+
 ### Projects open into themselves
 
 - A new project opens straight onto its File control, empty and ready to

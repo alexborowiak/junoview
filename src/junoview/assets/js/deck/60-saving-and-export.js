@@ -1816,8 +1816,12 @@
       +(slides===1?'':'s')+'.</p>'
       +(js?'<p class="jv-actions"><button type="button" id="jv-open" '
         +'class="jv-primary">Open in Junoview</button></p>'
+        /* what shows where the script never runs: a preview of the file
+           in an email or a cloud drive (saved-file.js replaces it) */
         +'<p class="jv-msg" id="jv-open-msg" role="status" '
-        +'aria-live="polite"></p>'
+        +'aria-live="polite">If the button does nothing, this is a preview. '
+        +'Download the file and open it from there, or drop it onto '
+        +'junoview.com.</p>'
         +'<p class="jv-actions"><button type="button" id="jv-open-next" '
         +'hidden></button><button type="button" id="jv-open-close" hidden>'
         +'Close this tab</button></p>':'')

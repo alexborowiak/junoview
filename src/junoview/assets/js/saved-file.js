@@ -12,7 +12,10 @@
    #junoview-open (where to open it) and the deck: #junoview-data-2 where
    the file writes each picture once, #junoview-data where it does not.
    It runs from file://, so it is ES5 with no fetch and no storage: only
-   window.open and postMessage, and the deck goes nowhere but the tab
+   window.open, the address of the tab it opened, and postMessage. The
+   message line starts out saying what to do where this script cannot run
+   (an email's or a cloud drive's preview of the file), and the script
+   replaces it as it starts. The deck goes nowhere but the tab
    that was opened, and only to that tab's own origin when it has one.
 
    The app pages embed this file as inert text (#jv-savedfile-js) and the
@@ -81,12 +84,39 @@
       return;
     }
     say('Opening Junoview at '+host(u)+'…');
+    wait();
+  }
+  /* A Junoview says "here" as soon as its page runs (app.js) and "ready"
+     once it can take the deck. A file saved on another computer names
+     that computer's Junoview first -- a file: path or a localhost address
+     -- which is nothing here. When the tab says nothing within a few
+     seconds and there is a next place, the same tab is sent there: an
+     opener may move the tab it opened, so no second pop-up is needed. */
+  var heard=false;
+  function wait(){
+    heard=false;
     clearTimeout(timer);
     timer=setTimeout(function(){
-      if(sent) return;
-      say('Junoview did not answer at '+host(u)+'.','warn');
-      offerNext();
-    },20000);
+      if(sent||heard) return;
+      if(targets[at+1]&&moveOn()) return;
+      silent();
+    },targets[at+1]?8000:20000);
+  }
+  function silent(){
+    say('Junoview did not answer at '+host(targets[at])+'.','warn');
+    offerNext();
+  }
+  function moveOn(){
+    var was=targets[at],u=targets[at+1];
+    try{
+      if(!win||win.closed) return false;
+      win.location.href=u+'#junoview-handoff';
+    }catch(e){return false;}
+    at++;
+    say('Nothing answered at '+host(was)+'. Opening Junoview at '+host(u)
+      +' instead…');
+    wait();
+    return true;
   }
   function offerNext(){
     if(!next) return;
@@ -117,7 +147,11 @@
   window.addEventListener('message',function(e){
     if(!win||e.source!==win) return;
     var d=e.data||{};
-    if(d.junoview==='ready'&&!sent&&form2&&!(d.reads>=2)){
+    if(d.junoview==='here'&&!sent){
+      /* a Junoview, still loading: wait for it, however long it takes */
+      heard=true;clearTimeout(timer);show(next,false);
+      timer=setTimeout(function(){if(!sent) silent();},60000);
+    } else if(d.junoview==='ready'&&!sent&&form2&&!(d.reads>=2)){
       sent=true;clearTimeout(timer);
       say('The Junoview at '+host(targets[at])+' is an older Junoview, '
         +'which does not open this file. Reload the Junoview at '

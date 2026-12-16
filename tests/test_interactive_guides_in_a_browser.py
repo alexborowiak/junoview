@@ -302,6 +302,42 @@ def test_in_an_open_presentation_the_guide_uses_a_practice_slide(chromium,
         ctx.close()
 
 
+def test_an_address_starts_a_guide(chromium, site):
+    """#/guide/<id> starts that guide: from a link, for someone who has
+    never been to the site, or typed while it is open. The file the guide
+    opens takes the address's place, so Back goes where the reader was."""
+    ctx = chromium.new_context(viewport={"width": 1316, "height": 670})
+    try:
+        page = ctx.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(site + "#/guide/code", wait_until="load")
+        page.wait_for_function("!!window.SemApp&&!!SemApp.guideState")
+        _wait_drawn(page, "code")
+        assert page.evaluate(STATE)["say"] == "Click Objects"
+        assert errors == []
+    finally:
+        ctx.close()
+    ctx, page, errors = _open(chromium, site)
+    try:
+        page.evaluate("()=>{location.hash='#/guide/styles';}")
+        _wait_drawn(page, "styles")
+        assert page.evaluate("()=>SemApp.deckState().name") == \
+            "Style system guide"
+        assert page.evaluate("()=>location.hash").startswith("#/pres/")
+        page.evaluate("()=>history.back()")
+        page.wait_for_function("()=>SemApp.guideState()===null",
+                               timeout=5000)
+        assert page.evaluate("()=>location.hash") in ("", "#/", "#/home")
+        # an id no guide has changes nothing
+        page.evaluate("()=>{location.hash='#/guide/nope';}")
+        page.wait_for_timeout(800)
+        assert page.evaluate(STATE) is None
+        assert errors == []
+    finally:
+        ctx.close()
+
+
 def test_the_first_presentation_opened_plays_the_basics(chromium, site):
     ctx, page, errors = _open(chromium, site, editor_seen=False)
     try:

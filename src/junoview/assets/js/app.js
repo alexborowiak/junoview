@@ -4994,6 +4994,7 @@
 
   /* ================= URL routing: a unique hash per view ================
      #/doc/<stem>  a document tab   #/pres/<name>[/s<n>]  a presentation slide.
+     #/guide/<id>  starts an interactive guide (GUIDE_MENU's ids).
      Bookmarkable + survives reload + back/forward, in every mode (hash only,
      so no server routing needed). The deck registers deckState/deckOpen. */
   var initialHash=location.hash, routeReady=false, pendingRoute=null,
@@ -5063,6 +5064,18 @@
     var parts=routeParse(hash);
     var open=APP.deckState&&APP.deckState();
     routeWaits=false;
+    /* An interactive guide, as its row in Interactive guides starts it. The
+       address is used once: the file the guide opens replaces it in the
+       history (lastView null makes the next stamp a replace), so Back does
+       not start the guide again. An id no guide has is the view showing. */
+    if(parts[0]==='guide'&&parts[1]){
+      var gid=parts[1];
+      lastView=null;
+      jvDeck.then(function(){
+        if(!(APP.guideStart&&APP.guideStart(gid))) updateHash();
+      });
+      return;
+    }
     /* The editor shows decks and Home's presentation list. A route to one
        typed in before it has loaded waits for it, as a route to a deck the
        draft store has not answered for does, and jvDeck retries it after
@@ -5279,7 +5292,8 @@
     if(!routeReady){
       routeReady=true;
       var parts=routeParse(initialHash);
-      if(parts.length&&(parts[0]==='doc'||parts[0]==='pres'||parts[0]==='home'))
+      if(parts.length&&(parts[0]==='doc'||parts[0]==='pres'||parts[0]==='home'
+         ||parts[0]==='guide'))
         pendingRoute=initialHash;
       if(parts[0]==='servers') pendingRoute=initialHash;
       if(parts[0]==='references') pendingRoute=initialHash;
@@ -23913,6 +23927,14 @@
   napPlan();
   renderRawBtn();
   plotWarmLater();   /* a notebook not shown yet has Plotly figures */
+  /* A saved file's Open in Junoview (saved-file.js) waits to hear that
+     the tab it opened is a Junoview. This says so as soon as the page
+     runs, long before the editor is ready to take the deck, so the file
+     can tell a slow Junoview from an address that is not one here (a
+     file saved on another computer names that computer's Junoview). */
+  if(/^#junoview-handoff/.test(String(location.hash||''))&&window.opener){
+    try{window.opener.postMessage({junoview:'here'},'*');}catch(e){}
+  }
   /* The slide editor (jvDeck, above): now, if what is on screen is its;
      otherwise this page is a notebook being read, and the editor comes on
      first use or at idle. Until then this file does the two things the

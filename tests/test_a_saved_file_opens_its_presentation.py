@@ -32,7 +32,7 @@ var CFG=__CFG__;
 el('junoview-open',JSON.stringify(CFG));
 el('junoview-data','{"junoview":1,"presentations":[{"name":"T","slides":[]}]}');
 el('jv-open');el('jv-open-msg');el('jv-open-next');el('jv-open-close');
-var win={postMessage:function(m,o){sent.push([m,o]);}};
+var win={location:{},postMessage:function(m,o){sent.push([m,o]);}};
 var document={getElementById:function(id){return DOM[id]||null;}};
 var location={pathname:'/C:/talks/My%20talk.junoview.html',
   href:'file:///C:/talks/My%20talk.junoview.html'};
@@ -116,9 +116,41 @@ def test_the_app_on_this_computer_hands_over_to_the_web():
     assert got == ["https://junoview.com/#junoview-handoff"]
 
 
-def test_no_answer_offers_the_next_place_and_says_so():
+def test_a_silent_first_place_moves_the_same_tab_on():
+    """A file saved on another computer names that computer's Junoview,
+    which is nothing here. The tab it opened is sent on to the web, with
+    no second pop-up, and the deck goes to the web's origin."""
     got = _run({**WEB, "app": "http://127.0.0.1:8811/"}, """
-      timers[timers.length-1]();                  /* 20 s, no ready */
+      timers[timers.length-1]();                  /* 8 s, nothing heard */
+      var m1=DOM['jv-open-msg'].textContent;
+      handlers.message({source:win,data:{junoview:'ready',reads:2}});
+      console.log(JSON.stringify({m1:m1,opened:opened,moved:win.location.href,
+        to:sent.map(function(s){return s[1];})}));
+    """)
+    assert got["opened"] == ["http://127.0.0.1:8811/#junoview-handoff"]
+    assert got["moved"] == "https://junoview.com/#junoview-handoff"
+    assert got["m1"].startswith("Nothing answered at 127.0.0.1:8811. "
+                                "Opening Junoview at junoview.com")
+    assert got["to"] == ["https://junoview.com"]
+
+
+def test_a_junoview_that_says_here_is_waited_for():
+    got = _run({**WEB, "app": "http://127.0.0.1:8811/"}, """
+      handlers.message({source:win,data:{junoview:'here'}});
+      timers[0]();                                /* the 8 s one, too late */
+      var stayed=win.location.href===undefined;
+      timers[timers.length-1]();                  /* a minute, no ready */
+      console.log(JSON.stringify({stayed:stayed,
+        msg:DOM['jv-open-msg'].textContent}));
+    """)
+    assert got["stayed"] is True
+    assert "did not answer at 127.0.0.1:8811" in got["msg"]
+
+
+def test_a_closed_tab_offers_the_next_place_and_says_so():
+    got = _run({**WEB, "app": "http://127.0.0.1:8811/"}, """
+      win.closed=true;
+      timers[timers.length-1]();
       var m1=DOM['jv-open-msg'].textContent,cls=DOM['jv-open-msg'].className;
       var nx=DOM['jv-open-next'];
       var offer={hidden:nx.hidden,text:nx.textContent};
@@ -132,6 +164,14 @@ def test_no_answer_offers_the_next_place_and_says_so():
                                     "junoview.com instead"}
     assert got["opened"] == ["http://127.0.0.1:8811/#junoview-handoff",
                              "https://junoview.com/#junoview-handoff"]
+
+
+def test_the_last_place_waits_twenty_seconds_then_says_so():
+    got = _run(WEB, """
+      timers[timers.length-1]();
+      console.log(JSON.stringify(DOM['jv-open-msg'].textContent));
+    """)
+    assert got == "Junoview did not answer at junoview.com."
 
 
 def test_opening_the_file_opens_junoview_with_no_click():
@@ -245,6 +285,9 @@ def test_the_file_page_has_the_button_the_list_and_no_whole_closing_tag(out):
     # one deck's slides are listed; a binder's file lists none
     assert "var names=Array.isArray(d)?[]:savedSlideNames(d);" in body
     assert "id=\"junoview-open\">'+cfg" in body
+    # a preview that runs no script still says what to do
+    assert "aria-live=\"polite\">If the button does nothing, this is a " \
+        "preview. '" in body
     # every closing script tag in the inline editor script is split
     assert "</script" not in body.replace("</'+'script", "")
     # the app on this computer writes no address -- its carries a token
@@ -266,6 +309,12 @@ def test_the_app_takes_a_deck_only_from_its_opener_once_after_asking(out):
     # it runs before the route, whose hash it clears
     boot_seq = out[out.index("  handoffBoot();"):]
     assert "window.SemApp.applyInitialRoute();" in boot_seq
+    # the page says "here" before the editor loads, so the file can tell
+    # a slow Junoview from an address that is none on this computer
+    assert ("if(/^#junoview-handoff/.test(String(location.hash||''))"
+            "&&window.opener){\n"
+            "    try{window.opener.postMessage({junoview:'here'},'*');}"
+            in assets.app_js())
 
 
 def test_a_dropped_file_stays_its_files(out):
