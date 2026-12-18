@@ -119,8 +119,9 @@ def test_one_timer_is_still_the_only_one():
     for w in ("advStopped", "advHands", "presPauseAt", "talkBlackEl"):
         assert w in held, w
     # the end of a show that runs by itself is its start, which arrives as
-    # new and not as if stepped back into
-    assert "else advLoop();" in lift_fn(DECK, "advance")
+    # new and not as if stepped back into; a show that does not run by
+    # itself ends on the end screen
+    assert "else if(!advLoop()&&mode==='view'" in lift_fn(DECK, "advance")
     # (the slide change's go(n), not the nested image-retry go())
     go = DECK.split("  function go(n){", 1)[1].split("\n  }\n", 1)[0]
     assert "cur<prev&&!advFresh" in go

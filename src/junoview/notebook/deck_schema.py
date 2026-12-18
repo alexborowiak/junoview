@@ -538,7 +538,8 @@ SLIDE_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                  "main -- what the talk, the arrows and every export show "
                  "-- and the rest are alternatives kept under it."),
     "cuts": (list, "Which named cuts this slide is in. A slide naming "
-                   "none is in every cut."),
+                   "none is in every cut; one naming only `none` is in "
+                   "no cut."),
 }
 
 #: How many panes each layout has. Mirrors ``_LAYOUT_PANES``.

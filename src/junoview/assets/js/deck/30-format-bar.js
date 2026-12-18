@@ -5888,6 +5888,74 @@
     if(e&&typeof lbObjDropNote==='function') lbObjDropNote(e);
     return pasteImageFile(file);
   };
+  /* A file of numbers or words dropped on a slide lands on it where it
+     fell: a .csv or .tsv as a table (a chart of it one click away), a .md,
+     .txt or .tex file as a text box. A notes page, a logbook and File
+     control take files their own way. */
+  var DROP_TEXT_RE=/\.(csv|tsv|md|markdown|txt|tex)$/i,DROP_ROWS=40;
+  window.SemApp.deckDropText=function(file,e){
+    if(deckEl.hidden||mode!=='edit'||!file
+       ||!DROP_TEXT_RE.test(file.name||'')) return false;
+    if(isNotesPage()||isLogbook()) return false;
+    if($('#deck-folder')||(typeof projPageKey!=='undefined'&&projPageKey))
+      return false;
+    var s=pres.slides[cur]; if(!s) return false;
+    var l=stage.querySelector('.annot-layer'),r=l&&l.getBoundingClientRect(),
+      at={x:10,y:15};
+    if(r&&r.width&&e&&e.clientX>=r.left&&e.clientX<=r.right
+       &&e.clientY>=r.top&&e.clientY<=r.bottom)
+      at={x:Math.max(1,Math.min(70,(e.clientX-r.left)/r.width*100)),
+        y:Math.max(1,Math.min(80,(e.clientY-r.top)/r.height*100))};
+    var ext=((/\.([a-z]+)$/i.exec(file.name)||['',''])[1]).toLowerCase();
+    var rd=new FileReader();
+    rd.onload=function(){
+      if(pres.slides[cur]!==s) return;
+      var t=String(rd.result||'').replace(/\r\n?/g,'\n').replace(/\s+$/,'');
+      if(!t){toast(file.name+' is empty');return;}
+      var a,n=0;
+      if(ext==='csv'||ext==='tsv'){
+        var rows=ext==='tsv'
+          ?t.split('\n').map(function(ln){return ln.split('\t');})
+          :chartCsvRows(t);
+        n=rows.length;
+        rows=rows.slice(0,DROP_ROWS);
+        var nc=Math.min(12,Math.max.apply(null,rows.map(function(rw){
+          return rw.length;})));
+        rows=rows.map(function(rw){
+          rw=rw.slice(0,nc);
+          while(rw.length<nc) rw.push('');
+          return rw;});
+        a={k:'table',x:at.x,y:at.y,w:Math.min(95-at.x,Math.max(30,nc*12)),
+          h:Math.min(95-at.y,rows.length*6),size:2.2,thead:1,grid:1,sw:1,
+          rows:rows};
+      } else {
+        a=textBorn({x:at.x,y:at.y});
+        a.w=Math.min(60,95-at.x);
+        a.text=t;
+        if(ext==='md'||ext==='markdown') a.md=1;
+      }
+      s.annots=s.annots||[];
+      s.annots.push(a);
+      markDirty();renderSlide();
+      var ly=stage.querySelector('.annot-layer');
+      if(ly) selectAnnot(ly,s.annots.length-1);
+      if(a.k!=='table'){toast(file.name+' is a text box on this slide');return;}
+      var ch=chartFromRows(a.rows,'bar');
+      toastActs(file.name+' is a table on this slide'
+        +(n>DROP_ROWS?' (its first '+DROP_ROWS+' of '+n+' rows)':''),
+        ch?[['Make it a chart',function(){
+          var i=s.annots.indexOf(a); if(i<0) return;
+          s.annots[i]={k:'chart',ct:'bar',x:a.x,y:a.y,w:Math.max(a.w,40),
+            h:Math.max(a.h,30),cats:ch.cats,series:ch.series};
+          markDirty();renderSlide();
+          var l3=stage.querySelector('.annot-layer');
+          if(l3) selectAnnot(l3,i);
+        }]]:[]);
+    };
+    rd.onerror=function(){toast(file.name+' could not be read');};
+    rd.readAsText(file);
+    return true;
+  };
   /* words dropped on a slide, not on a box that takes them, become a text
      box where they fall, as words pasted there do (a notes page has its
      own handling of words) */

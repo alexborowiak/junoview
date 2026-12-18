@@ -1535,12 +1535,21 @@
       ((typeof deckEl!=='undefined'&&deckEl)||document.body).appendChild(m);
     }
     m.innerHTML='';
-    menuHead(m,'put in this frame');
+    menuHead(m,'fill this panel');
     /* the icons are written out as literal bic() calls rather than
        looked up from a key in the row: the icon contract test reads this
        source, and artwork reached through a loop variable looks to it
        like artwork nobody consumes */
-    var srcRows=[[bic('cellcard'),'A figure from a notebook',
+    var srcRows=[[bic('text'),'Words',
+      'A text box the size of this panel, ready to type in',
+      function(){objInto=-1;slotMake(idx,'text');}],
+     [bic('table'),'A table',
+      'A three by three table the size of this panel',
+      function(){objInto=-1;slotMake(idx,'table');}],
+     [bic('graph'),'A chart',
+      'A bar chart the size of this panel; its numbers are in the Chart pane',
+      function(){objInto=-1;slotMake(idx,'chart');}],
+     [bic('cellcard'),'A figure from a notebook',
       'Any figure, table or note in an open notebook. This is what the '
       +'frame always did; now it is one answer among several',
       function(){
@@ -1559,7 +1568,7 @@
      [bic('paste'),'A picture on the clipboard',
       'Paste a screenshot or a copied image straight into this frame',
       function(){objInto=idx;pasteObjImage();}],
-     [bic('link'),'A path or a link',
+     [bic('link'),'A picture by its path or web address',
       picCanEmbed()
         ? 'A file path or web address, stored in the deck and re-readable'
         : 'A web address. It is read and kept in the deck, and remembers '
@@ -1577,7 +1586,12 @@
     ];
     /* a slot made for a picture offers pictures first */
     var fr=(pres.slides[cur]&&(pres.slides[cur].annots||[])[idx])||{};
-    if(fr.want&&fr.want!=='table'&&fr.want!=='chart') srcRows.push(srcRows.shift());
+    if(fr.want&&fr.want!=='table'&&fr.want!=='chart')
+      srcRows=srcRows.slice(4).concat(srcRows.slice(0,4));
+    /* a page without the app has no paths to read */
+    if(!picCanEmbed()) srcRows.forEach(function(r){
+      if(r[1]==='A picture by its path or web address')
+        r[1]='A picture from a web address';});
     srcRows.forEach(function(r){
       var b=document.createElement('button');
       b.className='dbtn vw-opt';
@@ -3360,7 +3374,7 @@
           im.appendChild(sv);
         }
       }
-      else box.innerHTML='<div class="jvp-end">end of the deck</div>';
+      else box.innerHTML='<div class="jvp-end">End of the show</div>';
     });
     var nt=doc.getElementById('jvp-notes');
     /* Markdown, through the same notesHtml the editor previews. It
@@ -3445,12 +3459,14 @@
       +'.jvp-bar{grid-column:1/-1;display:flex;align-items:center;gap:14px;}'
       +'.jvp-b[aria-pressed="true"]{background:#c9573e;border-color:#c9573e;'
       +'color:#fff;}'
-      +'.jvp-clock{font-family:var(--mono,monospace);font-size:44px;'
-      +'font-weight:600;line-height:1;letter-spacing:.02em;}'
+      /* the app's own lettering and buttons: the window is Junoview's,
+         its figures in even widths so the clock does not jitter */
+      +'.jvp-clock{font-family:var(--sans,system-ui);font-size:44px;'
+      +'font-weight:600;line-height:1;font-variant-numeric:tabular-nums;}'
       +'.jvp-clock.over{color:#ff8a7a;}'
-      +'.jvp-sub{font-family:var(--mono,monospace);font-size:12px;'
+      +'.jvp-sub{font-family:var(--sans,system-ui);font-size:12px;'
       +'color:#8ea4b6;display:flex;flex-direction:column;gap:2px;}'
-      +'.jvp-pace{font-family:var(--mono,monospace);font-size:15px;'
+      +'.jvp-pace{font-family:var(--sans,system-ui);font-size:15px;'
       +'padding:5px 11px;border-radius:8px;white-space:nowrap;'
       +'border:1px solid #ffffff2b;background:#ffffff0f;}'
       +'.jvp-pace:empty{display:none;}'
@@ -3463,11 +3479,12 @@
       +'.jvp-sp{flex:1;}'
       +'.jvp-saves{font-size:13px;color:#8ea4b6;}'
       +'.jvp-saves:empty,#jvp-enough[hidden]{display:none;}'
-      +'.jvp-b{font-family:var(--mono,monospace);font-size:12px;'
+      +'.jvp-b{font-family:var(--sans,system-ui);font-size:13px;'
       +'padding:7px 13px;border-radius:7px;cursor:pointer;'
       +'background:#ffffff0f;border:1px solid #ffffff2b;color:#dce6ee;}'
-      +'.jvp-b:hover{border-color:#39a9c0;color:#fff;}'
-      +'.jvp-b.primary{background:#39a9c0;border-color:#39a9c0;color:#04222b;'
+      +'.jvp-b:hover{border-color:var(--accent,#e8a33d);color:#fff;}'
+      +'.jvp-b.primary{background:var(--accent,#e8a33d);'
+      +'border-color:var(--accent,#e8a33d);color:var(--on-accent,#1a1206);'
       +'font-weight:600;}'
       +'.jvp-stage{position:relative;background:#000;border-radius:10px;'
       +'overflow:hidden;display:flex;align-items:center;'
@@ -3498,20 +3515,19 @@
       +'.jvp-notes .jvn-goto{cursor:pointer;text-decoration:underline '
       +'dotted;}'
       +'.jvp-nonotes{color:#6e8394;}'
-      +'.jvp-end{color:#6e8394;font-family:var(--mono,monospace);'
-      +'font-size:13px;}'
+      +'.jvp-end{color:#6e8394;font-size:13px;}'
       +'.jvp-find{flex:0 0 auto;font-family:var(--sans,system-ui);'
       +'font-size:14px;padding:8px 11px;border-radius:8px;'
       +'background:#0e1926;color:#dce6ee;border:1px solid #ffffff2b;}'
-      +'.jvp-find:focus{outline:none;border-color:#39a9c0;}'
+      +'.jvp-find:focus{outline:none;border-color:var(--accent,#e8a33d);}'
       +'.jvp-hits{flex:0 0 auto;max-height:24%;overflow-y:auto;'
       +'display:none;flex-direction:column;gap:2px;}'
       +'.jvp-hits.on{display:flex;}'
       +'.jvp-hit{text-align:left;background:#ffffff08;color:#dce6ee;'
       +'border:1px solid #ffffff17;border-radius:7px;padding:6px 9px;'
       +'cursor:pointer;font-size:12.5px;line-height:1.35;}'
-      +'.jvp-hit:hover{border-color:#39a9c0;}'
-      +'.jvp-hit b{font-family:var(--mono,monospace);font-size:10px;'
+      +'.jvp-hit:hover{border-color:var(--accent,#e8a33d);}'
+      +'.jvp-hit b{font-size:10px;'
       +'color:#8ea4b6;font-weight:400;margin-right:6px;}'
       +'.jvp-hit i{color:#8ea4b6;font-style:normal;}'
       +'.jvp-nohit{color:#6e8394;font-size:12px;padding:6px 2px;}'
@@ -3590,7 +3606,7 @@
       +'next</span>'
       +'<div class="jvp-stage" id="jvp-next"></div></div>'
       /* the notes' text size, kept in this browser */
-      +'<span class="jvp-lab jvp-notesh">notes'
+      +'<span class="jvp-lab jvp-notesh">Notes'
       +'<button class="jvp-b jvp-mini" id="jvp-nsmall" '
       +'title="Smaller notes">A\u2212 smaller</button>'
       +'<button class="jvp-b jvp-mini" id="jvp-nbig" '
@@ -3607,7 +3623,7 @@
       +'</div></div>'
       +'<div class="jvp-gridbox" id="jvp-gridbox" role="dialog" '
       +'aria-label="Every slide"><div class="jvp-gridhead">'
-      +'<span class="jvp-lab">every slide \u2014 click one to go there</span>'
+      +'<span class="jvp-lab">Every slide: click one to go there</span>'
       +'<span class="jvp-sp"></span>'
       +'<button class="jvp-b" id="jvp-gridx">Close</button></div>'
       +'<div class="jvp-cells" id="jvp-cells"></div></div>'

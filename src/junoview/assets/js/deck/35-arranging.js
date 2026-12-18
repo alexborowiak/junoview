@@ -1570,6 +1570,9 @@
      slide, and -- at half weight -- a slot left empty, count against. */
   function layoutFitCounts(annots,items){
     var have={t:0,c:0,p:0,tab:0,ch:0},room={t:0,c:0,p:0,tab:0,ch:0};
+    /* anything else on the slide (a shape, a line, a code box) has no
+       slot, stays where it was and lands across the new ones */
+    var other=0;
     (annots||[]).forEach(function(a){
       if(!a||a.hide) return;
       if(a.k==='text'&&!a.ph&&!a.role&&!isShapeText(a)
@@ -1578,6 +1581,7 @@
       else if(a.k==='image') have.p++;
       else if(a.k==='table') have.tab++;
       else if(a.k==='chart') have.ch++;
+      else if(a.k!=='text'||isShapeText(a)) other++;
     });
     (items||[]).forEach(function(it){
       if(!it) return;
@@ -1601,6 +1605,7 @@
         +Math.max(0,have.ch-room.ch),
       both=Math.min(spare,over);
     got+=both;left-=both;empty-=both;
+    left+=other;
     if(!got) return 0;
     return got/(got+left+empty*0.5);
   }

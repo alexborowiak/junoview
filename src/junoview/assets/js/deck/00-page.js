@@ -2492,7 +2492,8 @@
       var label=annotLabel(a);
       if(a.k==='cell'&&!a.ref){
         add(i,'err','Empty frame',
-          'This frame has no notebook cell, so it prints blank.');
+          'Nothing is in this frame yet (a figure, a picture, words), so '
+          +'it prints blank.');
         return;
       }
       if(a.k==='cell'&&a.ref){
@@ -2514,8 +2515,9 @@
         if(r.l<-0.5||r.t<-0.5||r.r>100.5||r.b>100.5)
           add(i,'err',label+' runs off the page',
             'Part of this is outside the page and will be cut off.');
-        else if(r.l<m.x-0.5||r.t<m.y-0.5||r.r>100-m.x+0.5
-                ||r.b>100-m.y+0.5)
+        /* trimming is a printed poster's: a slide is shown whole */
+        else if(pg.poster&&(r.l<m.x-0.5||r.t<m.y-0.5||r.r>100-m.x+0.5
+                ||r.b>100-m.y+0.5))
           add(i,'warn',label+' is inside the margin',
             'It sits within '+MARGIN_MM+'mm of the edge. Trimming and '
             +'frames eat that strip.');

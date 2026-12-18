@@ -88,6 +88,12 @@
     toastTimer=setTimeout(function(){t.hidden=true;},ms||9000);
   }
   /* the same, with more than one reply ([label, fn] pairs) */
+  /* why a file did not open, in a reader's words (app.js openFailSays;
+     a page without the app says what the error said) */
+  function deckOpenFail(name,e){
+    return APP.openFailSays?APP.openFailSays(name,e)
+      :'Could not open '+(name||'that file')+': '+((e&&e.message)||e);
+  }
   function toastActs(msg,acts,ms){
     var t=$('#deck-toast'); if(!t){toast(msg);return;}
     toastLift(t);
@@ -6249,8 +6255,10 @@
         /* a page that is its own object is exported as that object (it is
            tied to this page), so the blank leaf is not counted as a figure
            that went missing */
-        else if(!(fsel&&fsel.own)) note.skipped++;
+        else if(fsel&&!fsel.own) note.skipped++;
       } else if(a.k==='code'){
+        /* an empty one is not a dark bar in the file (cbBlankOut) */
+        if(!String(a.text||'').trim()) return;
         /* a real text box, monospace, with a coloured run per token */
         var cws=cwOf(a).length?cwPptx(a,box,s,note.frame):null;
         var cbi=cws?cws[cws.length-1]:cbPptxItem(a,box);
@@ -6416,6 +6424,8 @@
   }
   /* a notebook figure: its picture, else a table, else its words */
   function pptxCellItems(a,box,items,note,ink,s){
+    /* an empty frame is a slot to fill, not something left out */
+    if(!a.ref) return;
     var it=a.ref?resolveRef(a.ref):null;
     var node=it?framePart(it.ns,a.part):null;
     var img=node?node.querySelector('img'):null;
@@ -6742,8 +6752,8 @@
       paintSlide=s;
       pptxItems(s,note,slideLook(s),null);
     });
-    if(note.skipped) lost.push(note.skipped+' placed cell'
-      +(note.skipped===1?'':'s')+' (left out)');
+    if(note.skipped) lost.push(note.skipped+' figure'
+      +(note.skipped===1?'':'s')+' that cannot be drawn in PowerPoint (left out)');
     if(note.web) lost.push(note.web+' live web page'
       +(note.web===1?'':'s')+' (left out)');
     /* an HTML box goes as a picture of it; these are the ones it could
@@ -7065,8 +7075,8 @@
     var msg='.pptx saved',tail=[];
     if(fitted) tail.push(fitted+' slide'+(fitted===1?'':'s')+' fitted to '
       +pg.label+': a .pptx has one page size (the PDF keeps them all)');
-    if(note.skipped) tail.push(note.skipped+' cell'
-      +(note.skipped===1?'':'s')+' not converted');
+    if(note.skipped) tail.push(note.skipped+' figure'
+      +(note.skipped===1?'':'s')+' left out');
     if(note.sat) tail.push(note.sat+' picture'
       +(note.sat===1?'\u2019s':'s\u2019')+' saturation not kept');
     if(tail.length) msg+=' ('+tail.join(', ')+')';
@@ -7829,7 +7839,7 @@
         reply('opened');
       }).catch(function(e){
         reply('declined');
-        toast('Could not open that file: '+((e&&e.message)||e),9000);
+        toast(deckOpenFail(file||'',e),9000);
       });
     });
   }
@@ -7952,7 +7962,7 @@
         /* a cancelled picker is silent; anything else is reported, so a
            file that would not open gives a reason */
         if(e&&e.name==='AbortError') return;
-        toast('Could not open that file: '+((e&&e.message)||e),9000);
+        toast(deckOpenFail('',e),9000);
       });
       return;
     }

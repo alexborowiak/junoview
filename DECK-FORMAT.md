@@ -281,7 +281,7 @@ notes page of the project); and, as a note has them, `pics` `[{id, src, w, h}]`,
 | `bg` | str | This slide's own background colour. |
 | `bgp` | dict | A picture or a pattern on this slide's page, over `bg` and under everything on the slide: an object's `fp`. A .pptx carries it as the slide's background, both ways. Not on a starboard. |
 | `border` | dict | This slide's own border. |
-| `cuts` | list | Which named cuts this slide is in. A slide naming none is in every cut. |
+| `cuts` | list | Which named cuts this slide is in. A slide naming none is in every cut; one naming only `none` is in no cut. |
 | `goal` | int or float | Minutes this slide should take. |
 | `grpmeta` | dict | Names for the groups on this slide. |
 | `hidden` | list | Card refs kept out of this slide's code trail. |

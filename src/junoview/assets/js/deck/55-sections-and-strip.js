@@ -1799,9 +1799,10 @@
               :'Put it in this custom show'));
       });
     }
-    /* the everyday rows, versions, animation and sections stay; copies,
-       layout and custom shows fold behind More */
-    cmFold(m,{'versions':1,'sections':1});
+    /* the everyday rows, versions, animation, sections and the custom
+       shows (the only way to take a slide out of one) stay; copies and
+       layout fold behind More */
+    cmFold(m,{'versions':1,'sections':1,'in these custom shows':1});
     floatAt(m,ev);
   }
   /* A small menu of its own for a choice the slide menu shows as one row:
@@ -2805,7 +2806,9 @@
       fn();
     });});
   }
+  var talkPanesKept=[];
   function setUIMode(m){
+    if(m!=='view'&&typeof showEndSet==='function') showEndSet(false);
     var outer=!modeSwitching;
     if(outer){modeSwitching=true;zoomHold++;ribbonFitHold=true;}
     try{setUIModeRun(m,outer);}
@@ -2969,6 +2972,9 @@
     if(stageHad&&creating&&!deckEl.hidden) takeFocus=true;
     selAnnot=null;selSet=[];
     if(m==='view') revealCount=0;   /* start the build sequence fresh */
+    /* the panes the show closes, opened again when it ends */
+    if(startingTalk) talkPanesKept=PANE_IDS.filter(function(p){
+      var e=$('#'+p);return !!e&&!e.hidden;});
     if(!editing){                   /* Objects pane is an editing tool */
       var sp=$('#selpane'); if(sp) sp.hidden=true;
       var ob=$('#objects-btn');
@@ -3109,6 +3115,12 @@
        Save were drawn and then moved. That first fit is made here. */
     if(editing&&!deckEl.hidden&&!qatFitOnce){qatFitOnce=true;fitQat();}
     if(startingTalk||endingTalk) presenterSync();
+    /* the presenter window ends with the show, as PowerPoint's does, its
+       clock included */
+    if(endingTalk&&presWin&&!presWin.closed){
+      try{presWin.close();}catch(e){}
+      presWin=null;
+    }
     /* the show's first slide records (a recording run) or speaks; the end
        of the show puts the microphone and the voice down */
     if(startingTalk&&typeof narrShowStart==='function') narrShowStart();
@@ -3119,6 +3131,11 @@
     /* the talk's ink is offered to the slides once the show has ended
        (asked over whatever the show went back to), or let go */
     if(endingTalk&&typeof inkLeave==='function') inkLeave();
+    if(endingTalk&&editing){
+      talkPanesKept.forEach(function(p){paneShow(p);});
+      if(talkPanesKept.indexOf('notespane')>=0) renderNotesPane();
+      talkPanesKept=[];
+    }
   }
   function refresh(){
     if(mode==='create'){renderCreate();}
@@ -3730,7 +3747,7 @@
       nb.addEventListener('click',function(e){
         e.stopPropagation();overlayHide(menu);
         askText({title:'New custom show',label:'Name',
-          value:'20-min',ok:'Create',note:'Then right-click slides to '
+          value:cutFreeName(),ok:'Create',note:'Then right-click slides to '
             +'add them'},function(nm){
         if(nm==null) return;
         nm=nm.trim();if(!nm) return;
@@ -3770,13 +3787,16 @@
         tile(c.id,c.name,c.name+': '+cutLength(c.id)+'. Rename or delete it from '
           +'the Present menu');
       });
+      /* the folded group's button says the show now chosen */
+      var vg=$('#edit-tools .rbn-grp.rbn-version');
+      if(vg) rbnFoldReadouts([vg]);
     }
     cutsSync=function(){syncCuts();versionStripSync();};
     var nvb=$('#pr-newversion');
     if(nvb) nvb.addEventListener('click',function(e){
       e.stopPropagation();
       askText({title:'New custom show',label:'Name',
-        value:'20-min',ok:'Create',note:'It starts with every slide; '
+        value:cutFreeName(),ok:'Create',note:'It starts with every slide; '
           +'right-click a slide to take it out'},function(nm){
         if(nm==null) return;
         nm=nm.trim();if(!nm) return;

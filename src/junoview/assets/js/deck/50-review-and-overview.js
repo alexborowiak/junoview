@@ -140,8 +140,9 @@
           var tags=[];
           if(sl.opt) tags.push('optional');
           if(sl.cuts&&sl.cuts.length)
-            tags.push('only in: '+sl.cuts.map(function(c){
-              return (cutMap()[c]||{}).name||c;}).join(', '));
+            tags.push(sl.cuts[0]===CUT_NONE?'in no custom show'
+              :'only in: '+sl.cuts.map(function(c){
+                return (cutMap()[c]||{}).name||c;}).join(', '));
           if(slideGoal(sl)) tags.push(fmtMins(slideGoal(sl))+' planned');
           if(tags.length) L.push('*'+tags.join(', ')+'*');
           if(sl.layout==='title'){
@@ -157,6 +158,8 @@
             /* a private note is not part of the talk, and this export
                travels */
             if(!a||a.hide||a.priv) return;
+            /* an empty box's hint was never written by anyone */
+            if(a.ph) return;
             if(isFigure(a)){figs.push(revFigLine(sl,a,map));return;}
             if(a.capOf) return;         /* said with its figure */
             /* code, fenced in its language, as Markdown has it */
@@ -1091,6 +1094,12 @@
     return cutList().some(function(c){
       return c.id!==except&&c.name.toLowerCase()===want;});
   }
+  /* the name a new custom show is offered: Custom show 1, 2... */
+  function cutFreeName(){
+    var n=cutList().length+1;
+    while(cutNameTaken('Custom show '+n,'')) n++;
+    return 'Custom show '+n;
+  }
   function newCut(name){
     name=String(name||'').trim()||'Short talk';
     if(cutNameTaken(name,'')){
@@ -1199,6 +1208,9 @@
       +(any?', '+(typeof fmtMins==='function'?fmtMins(mins)
         :Math.round(mins)+' min'):'');
   }
+  /* a slide in no custom show names only this: an empty list would mean
+     every show */
+  var CUT_NONE='none';
   function inCut(sl,cut){
     if(!cut) return true;
     var c=sl&&sl.cuts;
@@ -1478,12 +1490,16 @@
      show only. */
   function toggleSlideCut(i,id){
     var sl=(pres.slides||[])[i]; if(!sl||!id||!hasCut(id)) return;
-    var c=(sl.cuts&&sl.cuts.length)?sl.cuts.slice()
+    var c=(sl.cuts&&sl.cuts.length)
+      ?sl.cuts.filter(function(x){return x!==CUT_NONE;})
       :cutList().map(function(x){return x.id;});
     var at=c.indexOf(id);
     if(at>=0) c.splice(at,1); else c.push(id);
     /* in every show again: back to naming none */
     if(cutList().every(function(x){return c.indexOf(x.id)>=0;})) c=[];
+    /* in none of them (the only show, say): said so, since naming none
+       means every show */
+    else if(!c.length) c=[CUT_NONE];
     /* an empty list means "every cut", so it is dropped rather than
        stored — the same empty-is-absent rule sections and styles use */
     if(c.length) sl.cuts=c; else delete sl.cuts;
@@ -1491,6 +1507,7 @@
   }
   function go(n){
     var prev=cur;
+    if(typeof showEndSet==='function') showEndSet(false);
     /* a pending self-advance belongs to the slide that armed it */
     autoStop();
     cur=Math.max(0,Math.min(pres.slides.length-1,n));
@@ -1699,11 +1716,34 @@
          presentation */
       else if(typeof binderPlayOn==='function'&&binderPlayOn(1)){}
       /* and a show that runs by itself goes round to its start */
-      else advLoop();
+      else if(!advLoop()&&mode==='view'&&typeof showEndIs==='function'){
+        /* past the end: the end screen, and one more Next leaves */
+        if(showEndIs()){showEndSet(false);setUIMode('edit');}
+        else showEndSet(true);
+      }
     }
+  }
+  /* ---- The end of the show ----
+     Past the last slide the show goes black and says it is over, as
+     PowerPoint's does. Next or a click leaves; Back is the last slide
+     again. */
+  function showEndIs(){var e=$('#show-end');return !!e&&!e.hidden;}
+  function showEndSet(on){
+    var e=$('#show-end');
+    if(!e){
+      if(!on) return;
+      e=document.createElement('div');e.id='show-end';e.className='show-end';
+      e.setAttribute('role','status');
+      e.textContent='End of the show. Click to leave.';
+      e.addEventListener('click',function(){
+        showEndSet(false);setUIMode('edit');});
+      deckEl.appendChild(e);
+    }
+    e.hidden=!on;
   }
   function backStep(){
     autoStop();
+    if(showEndIs()){showEndSet(false);return;}
     if(mode==='view'&&revealCount>0){revealCount--;renderSlide(true);
       presenterSync();
       advStepped();
@@ -6828,7 +6868,10 @@
         miniLbPage(d,a,s);return;}
       if(isShapeText(a)){miniShape(d,a,s);return;}
       if(a.k==='text'){
-        miniText(d,a,a.ph?'':(a.text||''),a.ph?'is-ph':'');return;}
+        /* a formula box as it reads ("E = mc²"), not its source */
+        miniText(d,a,a.ph?'':a.maths?texPlain(String(a.text||'')
+          .replace(/^\s*\$\$?/,'').replace(/\$\$?\s*$/,'')):(a.text||''),
+          a.ph?'is-ph':'');return;}
       /* a code box, coloured, in its theme's fill; its height is its
          lines, so the box is as tall as they are */
       if(a.k==='code'){miniCode(d,a);return;}
@@ -6903,6 +6946,13 @@
         miniStroke(bd,a);
         return;
       }
+      if(a.k==='video'||a.k==='web'){
+        /* a film, a sound or a web page cannot be drawn small: its box,
+           with its sign and, for a sound, its name */
+        var bm=miniBox(d,a,'is-media');
+        bm.innerHTML=bic(a.k==='web'?'link':a.audio?'sound':'film');
+        return;
+      }
       if(a.k==='chart'){
         /* A chart is drawn with the slide's own drawing, sized by its
            viewBox. Without a branch here a slide of one is an empty page in
@@ -6962,6 +7012,9 @@
         if(a.rot) w2.style.transform='rotate('+a.rot+'deg)';
         /* cropped, it fills its frame and is cut as the canvas cuts it */
         if(a.crop){w2.classList.add('is-crop');applyCrop(w2,a);}
+        /* uncropped, the picture keeps its own shape in the frame, as
+           the canvas draws a figure (an-figonly), not a white box */
+        else if(w2.querySelector('img')) w2.classList.add('is-figpic');
         d.appendChild(w2);
       }
     });
@@ -7126,8 +7179,11 @@
          heading ## Sub" */
       /* nor "Figure {fig}.": a caption's number, as on the slide */
       var t=figSubst(String(tx.text),tx);
-      if(tx.maths) t=t.replace(/^\s*\$\$?/,'').replace(/\$\$?\s*$/,'').trim()||'equation';
-      else if(tx.md) t=(t.split('\n').map(function(l){
+      /* a formula as it reads, "E = mc²", not its source */
+      if(tx.maths) t=texPlain(t.replace(/^\s*\$\$?/,'').replace(/\$\$?\s*$/,''))
+        .replace(/\s+/g,' ').trim()||'equation';
+      else if(t.indexOf('$')>=0) t=mathsPlain(t,false).text;
+      if(!tx.maths&&tx.md) t=(t.split('\n').map(function(l){
         return l.replace(/^\s*(?:#{1,6}|[-*>]|\d+[.)])\s*/,'').trim();})
         .filter(Boolean)[0])||t;
       return t;
@@ -7154,6 +7210,11 @@
     var px=(s.annots||[]).filter(function(a){
       return a.k==='image'&&a.name&&!a.hide;})[0];
     if(px) return String(px.name);
+    /* else by the first thing on it, as Layers names it: a slide of a
+       picture, a line, a drawing or a sound is not empty */
+    var any=(s.annots||[]).filter(function(a){
+      return !a.hide&&!a.ph&&a.k!=='text'&&a.k!=='cell';})[0];
+    if(any) return annotLabel(any);
     return 'empty slide';
   }
   /* ---- Slide sections ----

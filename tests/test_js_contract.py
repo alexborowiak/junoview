@@ -96,6 +96,7 @@ RUNTIME_IDS = {
     # (57w-projects.js), made when opened
     "bp-move", "deck-pfile", "pfp-src",
     "pfp-col",   # the column of a project page (57w projPageDraw)
+    "show-end",  # the black screen past the last slide (50 showEndSet)
     # the bar over a file another window is editing, and its Edit here
     # (57x-windows.js winBar), made the first time it is shown
     "win-bar", "win-bar-take",

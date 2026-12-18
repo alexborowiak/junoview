@@ -1691,8 +1691,13 @@
   function cbRunLook(b,a){
     var o=cbOuts.get(a),busy=!!o&&o.state!=='done';
     b.innerHTML=bic(busy?'stop':'play')+'<span>'+(busy?'Stop':'Run')+'</span>';
-    b.title=busy?'Stop the code that is running'
+    var tip=busy?'Stop the code that is running'
       :'Run this '+CB_RUNS[cbLangOr(a.lang).id]+' code (Shift+Enter)';
+    /* no tip lies over the slide in front of an audience (a shown tip
+       also outlives the run that changed it): in the show the words are
+       the button's name for a screen reader only */
+    if(mode==='view'){b.removeAttribute('title');b.setAttribute('aria-label',tip);}
+    else b.title=tip;
     b.classList.toggle('busy',busy);
   }
   /* down the box's side, the word under the icon; on the right when the

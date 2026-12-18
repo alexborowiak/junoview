@@ -80,10 +80,11 @@ def test_what_cannot_convert_is_reported_not_silently_dropped(out):
     # the message names what is actually left (code and tables come across).
     # It is named before the export ("Export .pptx?", count plus result)
     # and counted again in the toast
-    assert ("    if(note.skipped) lost.push(note.skipped+' placed cell'\n"
-            "      +(note.skipped===1?'':'s')+' (left out)');") in out
-    assert ("    if(note.skipped) tail.push(note.skipped+' cell'\n"
-            "      +(note.skipped===1?'':'s')+' not converted');") in out
+    assert ("    if(note.skipped) lost.push(note.skipped+' figure'\n"
+            "      +(note.skipped===1?'':'s')+' that cannot be drawn in "
+            "PowerPoint (left out)');") in out
+    assert ("    if(note.skipped) tail.push(note.skipped+' figure'\n"
+            "      +(note.skipped===1?'':'s')+' left out');") in out
     assert "    if(tail.length) msg+=' ('+tail.join(', ')+')';" in out
     assert "skipped:note.skipped+out.skipped" in out
     assert ("    if(note.cropped) lost.push(note.cropped+' crop outline'\n"

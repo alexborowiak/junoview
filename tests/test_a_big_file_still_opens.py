@@ -50,8 +50,7 @@ def test_the_library_s_open_a_file_uses_the_real_door(out):
         not in out
     # and a failure is said, not swallowed
     assert "        if(e&&e.name==='AbortError') return;" in out
-    assert ("        toast('Could not open that file: '"
-            "+((e&&e.message)||e),9000);") in out
+    assert "        toast(deckOpenFail('',e),9000);" in out
 
 
 def test_open_means_open(out):

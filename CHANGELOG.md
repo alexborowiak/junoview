@@ -62,6 +62,46 @@
 - Ctrl+K with nothing selected opens Find a file to open.
 - The empty HTML box can be read on a light slide, and a Markdown link
   in the preview is readable.
+- An empty panel of a layout takes words, a table or a chart as well as
+  a figure or a picture.
+- A .csv dropped on a slide becomes a table, with Make it a chart; a .md,
+  .txt or .tex file becomes a text box.
+- Thumbnails show a sound, a film or a web page as one, and a notebook
+  figure as the figure. A slide with only a formula or a picture is named
+  by it, not called empty.
+- Layout ideas count shapes, so a slide with a shape gets ideas that fit.
+- The Icons row closes when Draw or another tool is picked.
+- A slide taken out of its only custom show stays out, rather than
+  joining every show, and a new show is named for you.
+- The file control's Replace says Replace the open file unless it is a
+  notebook.
+
+### The show
+
+- After the last slide the show goes black and says so; one more click
+  or key leaves it.
+- The presenter window closes with the show, and looks like Junoview.
+- The panes open before a show are open again after it.
+- No tips are drawn over code in the show, and an empty code box is not
+  shown, printed or exported.
+- An enlarged picture is solid, not see-through.
+- The Narration row shows only when a slide has narration.
+- Run by itself, outside the show, says it starts when you present. The
+  Run button's tip says code runs in the show only once Run during
+  presentation is on.
+- Present shows only the file in front, never every open tab at once,
+  and a repository has no Present button.
+
+### Opening, printing and exporting
+
+- A broken notebook, PowerPoint or Junoview file says so in a sentence,
+  not a page of Python or a JSON error.
+- For review (.md) leaves out the hint words of empty boxes.
+- PowerPoint export no longer counts empty frames as left out, and says
+  "figures" where it said "placed cells".
+- Print check gives its trimming advice on posters only, and says what an
+  empty frame can take.
+- Home's Open names .md, .tex and .csv.
 
 ### Photo albums, and notes on each picture
 

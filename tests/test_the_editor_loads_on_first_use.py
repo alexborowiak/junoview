@@ -497,6 +497,8 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     "deckOverlayCloseAll": ("absent", "no editor menu can be open"),
     "deckDropImage": ("absent", "an image lands on a slide; none is open"),
     "deckDropMedia": ("absent", "a clip lands on a slide; none is open"),
+    "deckDropText": ("absent", "a table or text lands on a slide; none is "
+                     "open"),
     "deckDropWords": ("absent", "words land on a slide; none is open"),
     # a drop on a project's tree, File control or a project's page; with no
     # editor there is none, and the drop goes on as before

@@ -65,6 +65,8 @@ def test_the_fit_counts_what_goes_into_a_slot_of_its_kind():
                           {"k": "text", "role": "num"}]) == 1
     # nothing that fits is no idea at all
     assert _fit([PIC], [{"k": "text"}]) == 0
+    # a shape has no slot: it stays where it was, across the new ones
+    assert _fit([TITLE, {"k": "rect"}], [{"k": "text"}]) == 0.5
 
 
 DECK = [{"layout": "blank", "sid": "s0", "annots": [

@@ -3909,6 +3909,8 @@ body.doc-presenting #doc-present{display:none;}
 body.doc-presenting .docs{position:fixed;inset:0;z-index:82;overflow:auto;
   background:var(--paper-2);}
 body.doc-presenting .shell{grid-template-columns:1fr;display:block;}
+/* ...the open one only: every other tab stays hidden in the show */
+body.doc-presenting .shell[hidden]{display:none;}
 body.doc-presenting .nbshell .rail{display:none;}
 /* the sidebar can slide back in while presenting (⚌ Sections) */
 body.doc-presenting.present-rail .nbshell .rail{display:block;

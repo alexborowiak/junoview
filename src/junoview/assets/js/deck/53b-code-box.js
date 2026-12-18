@@ -1158,6 +1158,15 @@
   function cbShowRuns(){
     return mode==='view'&&!printAll&&!!(pres&&(pres.cbShowRun||pres.cbLive));
   }
+  /* An empty code box is a dark bar to an audience, so outside the editor
+     it is not drawn: not in the show, a print or a picture. It stays where
+     the show lets it be typed in (Edit during presentation) or once it has
+     an answer to show. */
+  function cbBlankOut(a,editing){
+    if(editing||String(a.text||'').trim()) return false;
+    if(mode==='view'&&!printAll&&pres&&pres.cbLive) return false;
+    return !(typeof cbOuts!=='undefined'&&cbOuts.get(a));
+  }
   function codeBoxEl(layer,s,a,i,editing){
     var T=cbTheme(a.cth),L=cbLangOr(a.lang);
     var d=document.createElement('div');
@@ -1227,10 +1236,11 @@
       d.classList.add('an-code-live');
       /* Escape leaves a full-screen show however it is caught (the
          browser's own), so the way out of the box is named */
-      d.title=lockedAll(a)
+      /* (as a name, not a tip over the audience's slide) */
+      d.setAttribute('aria-label',lockedAll(a)
         /* a locked box refuses the click that types (codeEditOpen) */
         ?'This code box is locked'+(cbRunnable(a)?'; Run still runs it':'')
-        :'Click to type; Shift+Enter runs, Ctrl+Enter leaves';
+        :'Click to type; Shift+Enter runs, Ctrl+Enter leaves');
       /* no language label in the show */
       ['mousedown','pointerdown','click','dblclick'].forEach(function(t){
         d.addEventListener(t,function(e){e.stopPropagation();});});

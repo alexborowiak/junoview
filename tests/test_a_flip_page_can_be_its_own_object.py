@@ -55,7 +55,8 @@ def test_the_doors_are_the_pane_row_and_the_object_tab(out):
 def test_a_blank_leaf_says_so_while_editing_and_costs_nothing_in_pptx(out):
     assert "        } else if(fdef&&fdef.own&&editing){" in out
     assert "          fown.className='an-flipempty an-flipown';" in out
-    assert "        else if(!(fsel&&fsel.own)) note.skipped++;" in out
+    # an empty book (no page) is not counted as a figure left out either
+    assert "        else if(fsel&&!fsel.own) note.skipped++;" in out
     assert ("    if(f.own) return 'Page '+(i+1)+' \\u2014 its own object';") in out
 
 

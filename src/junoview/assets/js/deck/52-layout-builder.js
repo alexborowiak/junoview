@@ -424,14 +424,27 @@
   }
   /* an empty slot for a table or a chart makes one in its place, keeping
      its slot and anything it was given (an entrance, an exit) */
-  function slotMake(i){
+  /* `kind` is what the panel's menu asked for (words, a table, a chart);
+     without it, the slot's own kind */
+  function slotMake(i,kind){
     var s=pres.slides[cur],a=s&&(s.annots||[])[i];
     if(!a||a.k!=='cell'||a.ref) return;
-    var n;
-    if(a.want==='table'){
+    var n,want=kind||a.want;
+    if(want==='text'){
+      n=textBorn({x:a.x,y:a.y});
+      n.w=a.w;
+      ['slot','anim','out','focus','paths','lid','oid','zk'].forEach(function(k){
+        if(a[k]!=null) n[k]=a[k];});
+      s.annots[i]=n;
+      markDirty();
+      var tl=stage.querySelector('.annot-layer');
+      if(tl){renderAnnots(tl,s);selectAnnot(tl,i);focusText(tl,i);}
+      return;
+    }
+    if(want==='table'){
       n={k:'table',x:a.x,y:a.y,w:a.w,h:a.h,size:2.2,thead:1,grid:1,sw:1,
         rows:[['','',''],['','',''],['','','']]};
-    } else if(a.want==='chart'){
+    } else if(want==='chart'){
       var d=deep(CHART_SAMPLE);
       n={k:'chart',ct:'bar',x:a.x,y:a.y,w:a.w,h:a.h,cats:d.cats,
         series:d.series};
@@ -442,9 +455,9 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,i);}
-    toast((n.k==='table'?'A table':'A chart')+' in the slot \u2014 '
-      +(n.k==='table'?'type in its cells':'its numbers are in the Chart pane')
-      +'. Ctrl+Z puts the slot back');
+    toast((n.k==='table'?'A table':'A chart')+' in the panel. '
+      +(n.k==='table'?'Type in its cells':'Its numbers are in the Chart pane')
+      +'; Ctrl+Z empties the panel again');
   }
   function layoutBuilderBoot(){
     var b=$('#hm-lay-new');

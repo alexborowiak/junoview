@@ -746,7 +746,7 @@
     }).then(function(got){
       return importPptxSpec(got,name);
     }).catch(function(e){
-      toast('Could not import '+name+': '+((e&&e.message)||e),6000);
+      toast(deckOpenFail(name,e),6000);
     });
   }
   /* Several files at once. Picked together, they are read and land one

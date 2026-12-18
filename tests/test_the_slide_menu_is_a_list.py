@@ -38,7 +38,8 @@ def test_everyday_slide_actions_come_first(out):
         < slide_part.index("var ob=row('Optional'") \
         < slide_part.index("row('Slide animation'") \
         < slide_part.index("menuHead(m,'versions');")
-    assert "cmFold(m,{'versions':1,'sections':1});" in slide_part
+    assert ("cmFold(m,{'versions':1,'sections':1,"
+            "'in these custom shows':1});") in slide_part
     assert "row('Move it up'" not in slide_part
 
 

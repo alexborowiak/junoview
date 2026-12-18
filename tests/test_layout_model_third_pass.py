@@ -64,7 +64,8 @@ def test_a_placeholder_leaves_the_editor_nowhere(out):
     assert ("    var tx=txs.filter(function(a){return !isShapeText(a);})[0]"
             "||txs[0];") in out
     assert "      if(a.ph) return;   /* a hint is not a heading */" in out
-    assert "miniText(d,a,a.ph?'':(a.text||''),a.ph?'is-ph':'');" in out
+    assert "miniText(d,a,a.ph?'':a.maths?texPlain(" in out
+    assert "          a.ph?'is-ph':'');return;}" in out
     assert ".mini-tx.is-ph{opacity:.38;outline:1px solid currentColor;" in out
 
 

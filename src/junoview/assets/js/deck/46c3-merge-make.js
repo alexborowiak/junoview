@@ -382,7 +382,7 @@
       else if(m.cmp) m.cmp=cmp(m.cmp);
     }
     if(Array.isArray(s.cuts)) s.cuts=s.cuts.map(function(id){
-      return bring('cuts',id,count('k'));});
+      return id===CUT_NONE?id:bring('cuts',id,count('k'));});
     ['layouts','types'].forEach(function(store){
       var L=Array.isArray(T[store])?T[store]:[];
       L.forEach(function(x){

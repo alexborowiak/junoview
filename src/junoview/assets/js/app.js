@@ -6014,7 +6014,9 @@
        app.css hides it then too: this does not run when presenting
        starts) */
     var dp=$('#doc-present');
-    if(dp) dp.hidden=document.body.classList.contains('doc-presenting');
+    /* ...and on a repository, a list of files with nothing to show */
+    if(dp) dp.hidden=document.body.classList.contains('doc-presenting')
+      ||!!(sh&&sh.repo);
     var ti=$('#trace-inherit');
     if(ti) ti.hidden=!isTrace||!sh.source;   /* a collection has none */
     /* an empty group still costs a gap in the bar */
@@ -10523,9 +10525,28 @@
      editor's own dialog, which the deck exports at boot and which moves
      itself to wherever you are looking. The heading says what kind of
      message it is. */
+  /* Why a file did not open, in a reader's words. A Python traceback or
+     a JSON parser's complaint says the file is not what its name says;
+     anything else keeps its first line only. Shared with the editor. */
+  APP.openFailSays=function(name,e){
+    var m=String((e&&e.message)||e||''),nm=String(name||'');
+    if(/Traceback|JSON|Unexpected (end|token)|SyntaxError|BadZip|zip file/i
+       .test(m)){
+      if(/\.ipynb$/i.test(nm)) return nm+' is not a complete notebook file.';
+      if(/\.pptx$/i.test(nm))
+        return nm+' is not a PowerPoint file, or it is damaged.';
+      if(/\.docx$/i.test(nm)) return nm+' is not a Word file, or it is damaged.';
+      if(/\.(junoview|json|html?)$/i.test(nm)||!/\./.test(nm))
+        return (nm||'That file')+' is damaged, or it is not a Junoview file.';
+      return nm+' could not be read.';
+    }
+    m=m.split('\n')[0].slice(0,160);
+    return 'Could not open '+(nm||'that file')+(m?': '+m:'.');
+  };
   function jvTell(msg){
     msg=String(msg==null?'':msg);
-    var title=/^(Could not|Open failed|Import failed)/.test(msg)
+    var title=/^(Could not|Open failed|Import failed)|is not a (complete|Power|Word|Junoview)|is damaged|could not be read/
+      .test(msg)
       ?'That did not open'
       :/not loaded yet|still loading/.test(msg)?'One moment'
       :/^Open a notebook first/.test(msg)?'Open a notebook first'
@@ -17195,8 +17216,7 @@
         if(window.SemDeckImport) window.SemDeckImport(txt,false);
         else jvTell('Editor still loading — try again.');
       }catch(e){
-        jvTell('Could not open '+(label||'that file')+': '
-          +((e&&e.message)||e));
+        jvTell(APP.openFailSays(label||'',e));
       }
     });
     hideDlg();
@@ -18583,7 +18603,7 @@
         });
       });
     }).catch(function(e){
-      jvTell('Could not open '+f.name+': '+((e&&e.message)||e));
+      jvTell(APP.openFailSays(f.name,e));
       return '';
     });
   }
@@ -18654,7 +18674,9 @@
      first). okIs / altIs: what each button does. */
   function localAskOf(file,door,tab,held,from,kind){
     var you=(door==='drop'?'You dropped ':'You chose ')+file;
-    var rep='Replace the open notebook',nw='Open in a new tab';
+    /* a table or a page of words is a file, not a notebook */
+    var rep=/\.ipynb$/i.test(file)?'Replace the open notebook'
+      :'Replace the open file',nw='Open in a new tab';
     var what;
     if(kind==='link')
       what=you+'. The tab '+tab+' reads '+held+' from '+from+'. '+rep
@@ -23848,6 +23870,14 @@
         clips.forEach(function(f){if(APP.deckDropMedia(f)) tookM++;});
         if(tookM) return;
       }
+      /* a .csv, .md, .txt or .tex file dropped on a slide lands on it */
+      var wordFiles=files.filter(function(f){
+        return /\.(csv|tsv|md|markdown|txt|tex)$/i.test(f.name||'');});
+      if(wordFiles.length&&APP.deckDropText){
+        var tookW=0;
+        wordFiles.forEach(function(f){if(APP.deckDropText(f,e)) tookW++;});
+        if(tookW) return;
+      }
       /* a .pptx presentation dropped anywhere imports, in either mode */
       files.filter(function(f){return isPptxPath(f.name);})
         .forEach(function(f){
@@ -23946,7 +23976,7 @@
               return api('/api/parse',{name:f.name,text:txt,held:1});}))
           .then(function(j){mountShellHTML(j.shell,j.path||'');})
           .catch(function(err){
-            jvTell('Could not open '+f.name+': '+err.message);});
+            jvTell(APP.openFailSays(f.name,err));});
         });
       /* ...a renamed save, as From this computer takes it (webOpenFiles);
          and anything else -- a .py, an image off a slide, a folder --

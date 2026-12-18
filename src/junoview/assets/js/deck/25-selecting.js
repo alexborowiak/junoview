@@ -5093,6 +5093,12 @@
        box you could not see. Here rather than in each of the three doors
        onto it, so the generic `.et` wiring is covered too. */
     if(t==='guide') showCustomGuides(true);
+    /* a tool armed from outside an open ribbon shelf (Icons, Shapes)
+       closes it, or the shelf sits under the tool's own controls */
+    if(t!=='select'&&rbnShelfFor){
+      var shb=$('#rbn-shelf-body');
+      if(!(shb&&shb.querySelector('[data-tool="'+t+'"]'))) rbnShelfDismiss();
+    }
     $$('#edit-tools .et').forEach(function(b){
       b.setAttribute('aria-pressed',(b.dataset.tool===t).toString());});
     /* the armed shape's tile lights */

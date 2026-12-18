@@ -103,7 +103,7 @@ door inherit: Copy layout to
 door kanban: Board
 door layouts: Arrangements
 door layouts: Ribbon layouts
-door link: A path or a link
+door link: A picture by its path or web address
 door link: Add a cell
 door link: Add by DOI
 door link: Back in book

@@ -6081,6 +6081,8 @@
       /* ...and the other way round: a private object is the author's, so
          it is not rendered in playback, print or PowerPoint */
       if(a.priv&&!privShown()) return;
+      /* an empty code box, outside the editor (53b cbBlankOut) */
+      if(a.k==='code'&&cbBlankOut(a,editing)) return;
       /* a logbook's page shows its share of the running text */
       if(a.flow&&typeof isLogbook==='function'&&isLogbook()){
         lbRenderBody(layer,s,a,i,editing,placeAnnot);return;}

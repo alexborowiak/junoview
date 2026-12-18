@@ -208,7 +208,7 @@ def test_a_show_can_run_straight_through_a_binder():
     adv = lift_fn(deck, "advance")
     assert "else if(typeof binderPlayOn==='function'&&binderPlayOn(1)){}" in adv
     # and past its last, a show that runs by itself goes round
-    assert adv.index("binderPlayOn(1)") < adv.index("advLoop();")
+    assert adv.index("binderPlayOn(1)") < adv.index("advLoop()")
     back = lift_fn(deck, "backStep")
     assert "binderPlayOn(-1)" in back
     on = lift_fn(deck, "binderPlayOn")

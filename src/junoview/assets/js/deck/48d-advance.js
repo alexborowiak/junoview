@@ -302,7 +302,10 @@
   function advAutoToggle(){
     var on=!(pres.auto&&pres.auto.on);
     advAutoPut({on:on?1:0});
-    toast(on?'The show runs by itself, round and round, until Esc'
+    /* a setting for the show, not the start of one */
+    toast(on?(mode==='view'?'The show runs by itself, round and round, '
+        +'until Esc':'When you present, the show runs by itself, round '
+        +'and round, until Esc')
       :'The show waits for you');
     if(mode==='view'){advTalk=null;autoArm();advAwake(advTimed());}
   }

@@ -600,6 +600,10 @@
      narration (a live talk given over a recorded one) */
   function narrTalkSync(){
     var b=$('#talk-narr'); if(!b) return;
+    /* a talk with nothing recorded has no narration row */
+    var nrow=b.closest('.tk-row');
+    if(nrow) nrow.hidden=!(pres.slides||[]).some(function(sl){
+      return !!narrOf(sl);});
     b.setAttribute('aria-pressed',narrMute?'true':'false');
     var st=b.querySelector('.tk-state');
     if(st) st.textContent=narrMute?'Off':'Playing';
