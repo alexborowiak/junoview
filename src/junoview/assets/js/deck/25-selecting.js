@@ -322,8 +322,10 @@
       stTab.title=stName!=='Style'?'Font, paragraph, text styles, line, opacity and shadow'
         :stTab.dataset.tip;
     }
-    /* a code box goes to its own tab, where a layout has one */
-    if(kind==='code'&&TABS.indexOf('code')>=0) selT='code';
+    /* a code box goes to its own tab, where a layout has one; several
+       things selected, one of them code, stay on Object */
+    if(kind==='code'&&TABS.indexOf('code')>=0&&(selSet||[]).length<2)
+      selT='code';
     var selSig=cur+'|'+String(selAnnot)+'|'
       +(selSet||[]).map(String).join(',');
     var freshSel=(selSig!==fmtSelSig);
@@ -3448,8 +3450,11 @@
     });
     if(!n) return;
     markDirty();refresh();renderFilm();
-    toast(n+' object'+(n===1?'':'s')+' added to '+targets.length
-      +' slide'+(targets.length===1?'':'s')+' — edit each copy freely');
+    /* counted per slide: one object put on two slides is one object */
+    var per=Math.round(n/targets.length);
+    toast((per===1?'A copy':per+' objects')+' added to '+targets.length
+      +' slide'+(targets.length===1?'':'s')+'. Each copy can be changed '
+      +'on its own');
     }
   }
   /* ---- The canvas right-click menu ----
@@ -3524,8 +3529,10 @@
       row('Copy look','Ctrl+Shift+C',function(){
         if(copyLook()) toast('Look copied. Select a target and press Ctrl+Shift+V');},
         'Copy typeface, size, colours, fill and line','palette');
+      /* Ctrl+Shift+V pastes whichever was copied last, a look or an
+         object, so only that row shows the chord */
       if(lookBuf)
-        row('Paste look','Ctrl+Shift+V',function(){
+        row('Paste look',lookStamp>objStamp?'Ctrl+Shift+V':'',function(){
           var nl=pasteLook();
           if(nl) toast('Look pasted onto '+nl+' object'+(nl===1?'':'s')
             +' \u2014 Ctrl+Z undoes it');},
@@ -3966,9 +3973,10 @@
         if(anA&&anA.k!=='arrow'){
           menuHead(m,'pinned to');
           var nowAn=anA.anch||'';
-          row('Not pinned','',
+          row('Top left, not pinned','',
             function(){setAnchor(anI,'');},
-            'Not pinned to a corner or edge').classList.toggle('on',!nowAn);
+            'Measured from the top left, as every object is unless pinned')
+            .classList.toggle('on',!nowAn);
           ['tl','tc','tr','cl','c','cr','bl','bc','br']
             .forEach(function(k){
               if(k==='tl') return;   /* same as no anchor */
@@ -4399,7 +4407,8 @@
           'link');
         if(!clipLinked()){
           pl.disabled=true;pl.title='What you copied has no links';}
-        row('Paste in place','Ctrl+Shift+V',function(){pasteBuf('place');},
+        row('Paste in place',lookBuf&&lookStamp>objStamp?'':'Ctrl+Shift+V',
+          function(){pasteBuf('place');},
           'In the exact place it was copied from');
         row('Paste here','Ctrl+Alt+V',function(){pasteBuf('here',at);},
           'Centred on the point you right-clicked');
@@ -5641,8 +5650,9 @@
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectMany(l,idxs);}
     /* a group looks identical to a plain multi-selection, so say that it
-       happened */
-    toast('Layer group made \u2014 '+idxs.length+' independent items');
+       happened, and that its members still move on their own */
+    toast(idxs.length+' objects grouped in Layers. Each still moves on its '
+      +'own; click the group in Layers to move them together',5000);
   }
   function ungroupSel(){
     var s=pres.slides[cur];
@@ -5654,5 +5664,5 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,selAnnot);}
-    toast('Ungrouped \u2014 '+ng+' separate items again');
+    toast('Ungrouped '+ng+' objects');
   }

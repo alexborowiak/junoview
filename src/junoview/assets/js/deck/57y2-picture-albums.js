@@ -357,8 +357,10 @@
   /* the picture just placed is the one selected, whether it was added or
      filled an empty frame */
   function pnCaptionNew(text){
-    var ix=selIdxs();
+    var ix=selIdxs(),n0=undoStack.length;
     if(ix.length===1) pnCaption(ix[0],text);
+    /* the picture and its caption are one step: one Ctrl+Z takes both */
+    if(undoStack.length>n0){undoStack.length=n0;updateUndoBtns();}
   }
 
   /* ---- The Notes view: every picture with its notes ----

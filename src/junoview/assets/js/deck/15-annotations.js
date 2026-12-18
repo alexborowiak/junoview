@@ -2368,6 +2368,8 @@
   }
   function paintSel(layer){
     var multi=selSet.length>1;
+    /* a table's picked cells go with the table's selection */
+    if(typeof tblSel!=='undefined'&&tblSel&&tblSel.i!==selAnnot) tblUnpick();
     $$('.an-grpframe',layer).forEach(function(f){f.remove();});
     $$('[data-idx]',layer).forEach(function(el){
       var raw=el.getAttribute('data-idx');

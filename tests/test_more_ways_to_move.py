@@ -355,8 +355,8 @@ def test_selection_and_object_after_the_second_pass(out):
     assert "showFmt();   /* refreshes the ribbon's readout */" in out
     # a hidden thing is not selected
     assert "      if(flag==='hide'&&a2.hide&&selSet.indexOf(i)>=0){" in out
-    # Escape ends a text edit
-    assert "        e.preventDefault();e.stopPropagation();el.blur();return;}" in out
+    # Escape ends a text edit, and leaves no words lit
+    assert "          sgE.removeAllRanges();\n        el.blur();return;}" in out
     # a contextual tab keeps you; the way back is the tab you chose
     assert ("    if(wantTab&&!ctxNow&&activeTab()!==tabCarriedTo) "
             "tabBeforeSel=activeTab();") in out
@@ -446,8 +446,9 @@ def test_the_small_ends_of_the_second_pass(out):
     assert "      toast(front?'Already in front of everything on this page'" in out
     # a Layers group is organisation, never geometry
     assert "      if(a.grp!=null&&inGroup!==a.grp){" not in out
-    assert "    toast('Layer group made \\u2014 '+idxs.length" in out
-    assert "    toast('Ungrouped \\u2014 '+ng+' separate items again');" in out
+    assert "    toast(idxs.length+' objects grouped in Layers. Each still " \
+        "moves on its '" in out
+    assert "    toast('Ungrouped '+ng+' objects');" in out
     assert "  function selIsOneGroup(){" in out
     assert "    return false;" in out
     assert "    show('#fmt-group',nSel>=2&&!selIsOneGroup());" in out
@@ -847,12 +848,14 @@ def test_undo_and_history_after_the_third_pass_19_to_22(out):
             "else histHeadTo(m.to);});") in out
     assert "    histSnap=histState();undoStack=[];redoStack=[];histHeadMarks=[];" in out
     # [22] the strip's Section button is one entry: a quiet creation,
-    #      the name is the entry, and a declined name commits the creation
+    #      the name is the entry, an empty name commits the creation and
+    #      Cancel takes it away
     assert "      newSection(cur,'New section',true);" in out
-    assert "  function renameSection(id,then){" in out
-    assert "    if(then) then(!!v);" in out
-    assert ("          {renameSection(runs[i].id,function(named){\n"
-            "            if(!named) markDirty();});break;}") in out
+    assert "  function renameSection(id,then,ok){" in out
+    assert "    if(then) then(!!v,cancelled);" in out
+    assert ("          {renameSection(runs[i].id,function(named,cancelled){\n"
+            "            if(cancelled) histRestore(histSnap);\n"
+            "            else if(!named) markDirty();},'Add');break;}") in out
     # the row-menu section keeps its own single entry: it is the thumbnail's
     # Split, the name asked first, one markDirty after
     assert ("row('New section from here',function(){"

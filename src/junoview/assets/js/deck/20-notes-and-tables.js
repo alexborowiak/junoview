@@ -2587,6 +2587,22 @@
     }
     return j;
   }
+  /* A command written in several moves (execCommand, then tidying what it
+     made) is one step: undoing it must not stop at the half-made state */
+  function edOneStep(el,fn){
+    var j=edSeal(el),n0=j?j.st.length:0;
+    try{return fn();}
+    finally{
+      j=edFlush(el);
+      if(j&&j.st.length>n0+1){
+        var parts=j.st.splice(n0);
+        var m={kind:'',recs:[],before:parts[0].before,after:null};
+        parts.forEach(function(x){m.recs.push.apply(m.recs,x.recs);});
+        j.st.push(m);j.open=m;
+      }
+      if(j) edSeal(el);
+    }
+  }
   function edSame(x,y){
     return !!(x&&y&&x.sc===y.sc&&x.so===y.so&&x.ec===y.ec&&x.eo===y.eo);
   }
@@ -2942,6 +2958,7 @@
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     histSettle();
+    edOneStep(el,function(){
     try{document.execCommand('styleWithCSS',false,true);}catch(e){}
     /* a deck colour (@lift) is resolved here, as colorSelection does */
     try{document.execCommand('hiliteColor',false,
@@ -2952,6 +2969,7 @@
       if(/transparent|rgba\(0, 0, 0, 0\)/.test(bg)){
         sp.style.backgroundColor='';sp.removeAttribute('data-hl');}
       else sp.setAttribute('data-hl','1');
+    });
     });
     if(txOwnA(el)){txCommitTo(el);return true;}   /* a note's words */
     var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
@@ -3299,6 +3317,7 @@
       while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
       sp.parentNode.removeChild(sp);
     }
+    edOneStep(el,function(){
     if(selRunWordStyle()===id){
       var r=sel.getRangeAt(0);
       [].slice.call(el.querySelectorAll('span[data-cs="'+id+'"]'))
@@ -3326,6 +3345,7 @@
         sp.setAttribute('data-cs',id);
       });
     }
+    });
     txCommitTo(el,a);
     return true;
   }
@@ -4313,7 +4333,12 @@
       /* Escape ends the edit, as it does in a table cell */
       /* (a note's own Escape closes the note: 59b) */
       if(e.key==='Escape'&&!txOwnA(el)){
-        e.preventDefault();e.stopPropagation();el.blur();return;}
+        e.preventDefault();e.stopPropagation();
+        /* the words let go of are not left lit: a blur keeps the range */
+        var sgE=window.getSelection();
+        if(sgE&&sgE.rangeCount&&el.contains(sgE.anchorNode))
+          sgE.removeAllRanges();
+        el.blur();return;}
       /* ...and its [[ list's Enter and arrows are the list's */
       if(txOwnA(el)&&e.defaultPrevented) return;
       /* ``` and a language, typed as the whole of a text box, then Enter:
@@ -4547,10 +4572,19 @@
       copiedParas=ps;
       e.preventDefault();
       if(cut){
-        edOp(el,function(){
-          document.execCommand('delete',false,null);paraNormalize(el);});
-        paraDecorate(el);
-        if(el.__jvSoon) el.__jvSoon();
+        var del=function(){
+          var done=false;
+          edOp(el,function(){
+            done=document.execCommand('delete',false,null);
+            paraNormalize(el);});
+          paraDecorate(el);
+          if(el.__jvSoon) el.__jvSoon();
+          return done;
+        };
+        /* inside the browser's own cut command (the ribbon's Cut runs
+           execCommand('cut')) a nested command does nothing, so the words
+           go once that command has finished */
+        if(!del()) setTimeout(del,0);
       }
       return txt;
     }
@@ -6696,6 +6730,17 @@
         applyCommon(mv,a);
         mv.setAttribute('data-idx',i);
         var inlineSrc=!!(layer.closest&&layer.closest('#print-root'));
+        /* a sound has no picture: its face is a speaker and its name,
+           with the player under it in the show */
+        if(a.audio){
+          var af=document.createElement('div');
+          af.className='an-audface';
+          af.innerHTML=bic('sound')||'';
+          var an=document.createElement('span');
+          an.textContent=a.alt||a.name||'';
+          af.appendChild(an);
+          mv.appendChild(af);
+        }
         mv.appendChild(mediaElement(a,i,editing,inlineSrc));
         /* its name is in Object info, never over the clip */
         if(editing){

@@ -45,6 +45,8 @@ function isColPres(){return false;}
 function secNames(){return null;}
 function updateUndoBtns(){}
 function histOnFiles(){return false;}
+function toastAway(){}
+function presentRowsSync(){}
 function histHeadTo(){}
 function histIdleTick(){}
 function scheduleDraftWrite(){}

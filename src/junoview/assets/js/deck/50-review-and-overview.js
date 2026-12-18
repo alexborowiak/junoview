@@ -3057,7 +3057,9 @@
     if(hn) hn.hidden=!(APP.mode==='app'||APP.mode==='web')
       ||(!deckEl.hidden&&mode==='view')||folder;
     var ttl=$('#presentation-hub-title');
+    /* Ctrl+K with nothing selected comes here to find a file: it says so */
     if(ttl) ttl.textContent=folder?'Open/Import'
+      :(opts&&opts.find)?'Find a file to open'
       :create?'Open or create':'Open a presentation';
     var form=$('#presentation-hub-folderform');
     if(form&&!create) form.hidden=true;
@@ -7271,23 +7273,25 @@
        the section it now sits in exists */
     normSections();markDirty(!!quiet);refresh();
   }
-  /* `then(named)` runs once the question is answered either way. The
-     strip's Section button commits the section's own entry there when the
-     name was declined, so a cancel is undoable too. */
-  function renameSection(id,then){
+  /* `then(named,cancelled)` runs once the question is answered either way.
+     The strip's Section button takes the new section away on a cancel and
+     commits its own entry when the name was left empty. `ok` names the
+     button: Add for a section just made. */
+  function renameSection(id,then,ok){
     /* prompt(), not an inline edit on the row. The row's own click
        re-renders the strip, so by the time a dblclick handler arrived, the
        node it was editing would already have been replaced. */
-    askText({title:'Name this section',value:secName(id),ok:'Rename'},
+    askText({title:'Name this section',value:secName(id),ok:ok||'Rename'},
     function(v){
-    v=(v==null)?'':v.trim();
+    var cancelled=(v==null);
+    v=cancelled?'':v.trim();
     if(v){
     /* in place, so the arrival and the colour survive a rename */
     var rec=secMap()[id]||(secMap()[id]={});
     rec.name=v;
     markDirty();renderFilm();
     }
-    if(then) then(!!v);
+    if(then) then(!!v,cancelled);
     });
   }
   function foldSection(id,on){

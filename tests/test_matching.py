@@ -68,10 +68,13 @@ def test_the_model_slide_cannot_also_be_a_destination(out):
     """Matching a slide to itself is a no-op that would still report a
     number, so it is not offered: its row is greyed and unticked."""
     assert "ck.disabled=(i2===cur);" in out
-    assert "return !!s&&!msOff.has(s)&&s!==pres.slides[cur];" in out
-    # excluded by slide object, not index -- the same reason the Apply
-    # dialog's scope is: every reorder splices pres.slides
-    assert "var msOff=new WeakMap();" in out
+    assert "return !!s&&msOn.has(s)&&s!==pres.slides[cur];" in out
+    # chosen by slide object, not index -- the same reason the Apply
+    # dialog's scope is: every reorder splices pres.slides -- and none
+    # chosen when it opens
+    assert "var msOn=new WeakMap();" in out
+    assert "      msOn=new WeakMap();\n      build();sync();dlg.hidden=false;" \
+        in out
 
 
 def test_matching_many_slides_is_one_undo_step(out):

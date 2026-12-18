@@ -63,6 +63,12 @@
        work, so the duration is a parameter */
     toastTimer=setTimeout(function(){t.hidden=true;},ms||3600);
   }
+  /* an undo or redo takes away the message about what it stepped over:
+     "2 slides deleted. Ctrl+Z brings them back" is no longer true */
+  function toastAway(){
+    var t=$('#deck-toast');
+    if(t&&!t.hidden){clearTimeout(toastTimer);t.hidden=true;}
+  }
   /* A toast that can be acted on. `toast` is text-only and stays that way;
      this is for the case where the message is "something was replaced" and
      the only useful reply is "put it back", and for "the ribbon is wider
@@ -2752,6 +2758,8 @@
     var nm=pres&&pres.name;
     if(!nm) return;
     if(typeof gdArriving==='function') gdArriving();
+    /* the Present tab's two switches are this presentation's */
+    if(typeof presentRowsSync==='function') presentRowsSync();
     /* a folder's page follows the file on screen, and goes when that file
        is not in the folder */
     if(typeof folderPageFollow==='function') folderPageFollow();

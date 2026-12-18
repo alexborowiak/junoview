@@ -3954,7 +3954,7 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
   background:color-mix(in srgb,var(--cyan) 38%,transparent);outline:none;}
 .an-html-ph{position:absolute;inset:0;display:none;align-items:center;
   justify-content:center;text-align:center;padding:6px;
-  font:12px/1.3 var(--sans);color:var(--tk-ink,#cdd9e3);opacity:.65;
+  font:12px/1.3 var(--sans);color:inherit;opacity:.65;
   border:1px dashed currentColor;border-radius:4px;}
 .deck.editing .an-html.an-html-empty .an-html-ph{display:flex;}
 .an-html.an-editing .an-htmlframe,.an-html.an-editing .an-html-ph{
@@ -4032,10 +4032,20 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
    drags and selects like a picture. */
 .an-video{position:absolute;background:#000;border-radius:2px;
   overflow:hidden;}
-.an-video.an-audio{background:#16273a;}
+.an-video.an-audio{background:#16273a;display:flex;flex-direction:column;
+  container-type:size;}
 .an-mediael{width:100%;height:100%;display:block;object-fit:contain;}
-.an-audio .an-mediael{height:auto;position:absolute;left:0;right:0;
-  bottom:0;width:100%;}
+/* the face fills the box; the player (shown only outside editing) takes
+   the lower part */
+.an-audface{flex:1 1 0;min-height:0;display:flex;align-items:center;
+  justify-content:center;gap:.4em;padding:0 .6em;color:#e8eef5;
+  font-size:min(38cqh,7cqw);white-space:nowrap;overflow:hidden;}
+.an-audio:has(>audio[controls]) .an-audface{font-size:min(24cqh,6cqw);}
+.an-audface .bic{width:1.2em;height:1.2em;flex:none;}
+.an-audface span{overflow:hidden;text-overflow:ellipsis;}
+.an-audface span:empty{display:none;}
+.an-audio .an-mediael{flex:0 0 auto;height:55%;min-height:28px;
+  max-height:54px;width:100%;}
 .deck.editing .an-mediael{pointer-events:none;}
 .deck.editing .an-video{cursor:move;}
 .deck.editing .an-video.sel{outline:2px solid var(--cyan);outline-offset:1px;}
@@ -8388,6 +8398,8 @@ body.light .np-ftitle,body.light .np-ntitle{color:var(--ink);}
    row would centre every block side by side and turn a heading, a
    sentence and a list into three narrow centred columns. */
 .md-prev{overflow:auto;display:block;text-align:left;}
+/* a link reads in the preview's own colour, as it does on the slide */
+.md-prev a{color:inherit;text-decoration:underline;}
 
 /* The talk panel. Present mode only: .deck is neither .creating nor
    .editing then, the same test .deck-count uses one line up. Never

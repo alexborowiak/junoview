@@ -3641,6 +3641,10 @@
      Declared before the menu's sub-IIFE below, which assigns it at script
      evaluation: a `var` stub after it would overwrite the assignment. */
   var cutsSync=function(){};
+  /* the menu's Enlarge on click and Code trail rows, which the Present
+     tab's buttons mirror, read again from the deck: an undo or another
+     presentation changes them. Assigned by the menu's sub-IIFE, as above */
+  var presentRowsSync=function(){};
   /* ---- The Present menu ----
      Play from here, play from the start, or open the presenter view first
      and then play. Presenter view deliberately does not start playback:
@@ -3833,6 +3837,7 @@
     if(plBtn) plBtn.addEventListener('click',function(){
       syncTap();syncTrace();});
     syncTap();syncTrace();
+    presentRowsSync=function(){syncTap();syncTrace();};
   })();
   /* the four guarded like undo and redo beside them */
   var playBtn=$('#dc-play');
@@ -5324,8 +5329,10 @@
     /* F5 — the PowerPoint convention — presents from the current slide
        in either editing view (it shadows the browser's refresh only
        while the editor is open, a deliberate trade) */
+    /* F5 plays from the first slide and Shift+F5 from this one, as in
+       PowerPoint and in a saved web page */
     if(e.key==='F5'&&(mode==='edit'||mode==='create')){
-      var pl=$('#dc-play');
+      var pl=$(e.shiftKey?'#dc-play':'#pl-start');
       if(pl){e.preventDefault();pl.click();}
     }
   });
@@ -5336,7 +5343,7 @@
   });
   /* every deck shortcut is advertised in its button's tooltip, exactly
      like the document ribbon's (the data-kbd chip in app.js) */
-  [['#dc-play','F5'],['#dc-undo','Ctrl+Z'],['#dc-redo','Ctrl+Y'],
+  [['#dc-play','Shift+F5'],['#dc-undo','Ctrl+Z'],['#dc-redo','Ctrl+Y'],
    ['#dc-save','Ctrl+S'],['#fmt-dup','Ctrl+D'],
    ['#zoom-in','+'],['#zoom-out','-'],['#zoom-val','0'],
    ['#deck-late','L']]
@@ -5449,16 +5456,17 @@
       /* One gesture, one entry. If creating pushed an entry and the rename
          pushed another, the first Ctrl+Z would only rename it back to "New
          section", a name you never chose. The creation is quiet; the name
-         you give it is the entry, and a declined name commits the creation
-         as its own. */
+         you give it is the entry, an empty name commits the creation as its
+         own, and Cancel puts back the last step, from before it. */
       newSection(cur,'New section',true);
       /* the name is the point of a section, so ask for it straight away
          rather than leaving "New section" sitting there */
       var runs=sectionRuns(),i;
       for(i=0;i<runs.length;i++)
         if(runs[i].at<=cur&&cur<runs[i].at+runs[i].n&&runs[i].id)
-          {renameSection(runs[i].id,function(named){
-            if(!named) markDirty();});break;}
+          {renameSection(runs[i].id,function(named,cancelled){
+            if(cancelled) histRestore(histSnap);
+            else if(!named) markDirty();},'Add');break;}
     });
     var btn=$('#film-view-btn'),menu=$('#film-view-menu');
     function label(){

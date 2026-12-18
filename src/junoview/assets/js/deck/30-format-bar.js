@@ -6163,6 +6163,9 @@
     s.annots=s.annots||[];
     /* a code box, in the fence's language or the one it looks like */
     var na=cbMake(src,f?f.lang:'');
+    /* code in a language that runs is pasted as code that runs, with its
+       Run button and Shift+Enter, as Runnable code is */
+    if(CB_RUNS[cbLangOr(na.lang).id]) na.run=1;
     na.y=14;
     s.annots.push(na);
     markDirty();

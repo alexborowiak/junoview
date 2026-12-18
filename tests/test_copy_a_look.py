@@ -33,7 +33,8 @@ def test_the_keys_and_the_rows(out):
     assert keys.index("if(pasteLookWanted()){") \
         < keys.index("if(!clipBuf.length){")       # before paste in place
     assert "row('Copy look','Ctrl+Shift+C',function(){" in out
-    assert "row('Paste look','Ctrl+Shift+V',function(){" in out
+    assert ("row('Paste look',lookStamp>objStamp?'Ctrl+Shift+V':'',"
+            "function(){") in out
 
 
 def test_home_has_a_real_format_painter(out):

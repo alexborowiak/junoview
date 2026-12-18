@@ -293,8 +293,13 @@
     /* the slide's own page, which a thumbnail of another slide may not
        share with the one on screen */
     var pg=pageOf(s||paintSlide||null);
-    var H=300;
-    var W=Math.max(200,Math.min(900,Math.round(
+    /* The drawing's units follow the box's real height, three units to
+       four points, so a 9-unit label reads at about 12 pt on a big chart
+       and 10 pt on a new one, never at 5. Kept between 160 and 300 so a
+       small chart still has room to draw in. */
+    var hPt=((a.h||24)/100)*pg.mm[1]*72/25.4;
+    var H=Math.max(160,Math.min(300,Math.round(hPt*0.75)));
+    var W=Math.max(120,Math.min(1200,Math.round(
       H*((a.w||30)*pg.mm[0])/(((a.h||24)||1)*pg.mm[1]))));
     var svg=svgEl('svg');
     svg.setAttribute('viewBox','0 0 '+W+' '+H);
@@ -1750,7 +1755,8 @@
       var l=document.createElement('div');l.className='np-lab';
       l.textContent=t;body.appendChild(l);return l;
     }
-    if(!a){lab('Select a chart on the slide');return;}
+    /* no chart selected: the pane goes, rather than standing open empty */
+    if(!a){paneHide('chartpane');return;}
     function row(){
       var r=document.createElement('div');r.className='np-row cp-row';
       body.appendChild(r);return r;

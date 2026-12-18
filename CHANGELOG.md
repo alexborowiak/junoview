@@ -41,6 +41,27 @@
 - A table shows numbers as you typed them until you set its decimals.
 - A table's right-click has Add row, Add column, Remove row, Remove
   column and Merge cells.
+- A sound shows a speaker and its name, with its player in the show.
+- Charts start with words about 10 to 12 pt, not 5.
+- The Chart pane closes when no chart is selected.
+- One Ctrl+Z takes back Emphasis, Term, Code or a highlight, a new slide
+  (back on the slide you were on), and a picture with its caption.
+- Undo clears a message such as "2 slides deleted. Ctrl+Z brings them
+  back", and puts the Present tab's switches right.
+- Copy layout starts with no slides ticked.
+- Cancel in Name this section no longer makes the section; its button
+  says Add.
+- The angle's − and + turn by 1 degree (Alt for a tenth, Shift for 15).
+- Pinned lists Top left.
+- F5 plays from the first slide and Shift+F5 from this one.
+- Code pasted onto a slide in Python, JavaScript or R can be run.
+- Esc leaves no words lit; a table's picked cell goes with its
+  selection; several things selected stay on Object, not Code.
+- Grouping says the members still move on their own, and how to move
+  them together.
+- Ctrl+K with nothing selected opens Find a file to open.
+- The empty HTML box can be read on a light slide, and a Markdown link
+  in the preview is readable.
 
 ### Photo albums, and notes on each picture
 

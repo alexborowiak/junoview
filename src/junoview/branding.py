@@ -378,6 +378,9 @@ _ICON_PATHS = {
     "mic": '<rect x="6" y="1.8" width="4" height="7.6" rx="2"/>'
            '<path d="M3.6 7.8a4.4 4.4 0 0 0 8.8 0M8 12.2v2.2M5.6 14.4h4.8"/>',
     "pause": '<path d="M5.6 3.6v8.8M10.4 3.6v8.8"/>',
+    # a speaker: the face of a sound on a slide
+    "sound": '<path d="M2.6 6h2.6l3.4-2.8v9.6L5.2 10H2.6z"/>'
+             '<path d="M10.8 5.8a3.2 3.2 0 0 1 0 4.4M12.6 4a5.8 5.8 0 0 1 0 8"/>',
     "stop": '<rect x="4" y="4" width="8" height="8" rx="1.2"/>',
     # three boxes, one over two: a diagram
     "diagram": '<rect x="5.6" y="1.8" width="4.8" height="3.4" rx=".7"/>'

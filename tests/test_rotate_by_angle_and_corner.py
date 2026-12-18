@@ -50,7 +50,8 @@ def test_the_zones_and_the_typed_angles_are_wired():
     rd = lift_fn(out, "rotDegBoot")
     # the Angle box's own - and +: a click is a step, Shift is 15, held they
     # keep going, and the press is one undo step
-    assert "inp.value=String(rotStep(parseFloat(inp.value)||0,p[1],big));" in rd
+    assert ("inp.value=String(rotStep(parseFloat(inp.value)||0,p[1],big,"
+            "fine));") in rd
     assert "fmtApply(function(){});   /* the press is one undo entry */" in rd
     # a line takes the angle by its points; it has no a.rot for drawArrow
     # to read

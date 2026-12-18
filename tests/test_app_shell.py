@@ -167,9 +167,10 @@ def test_keyboard_shortcuts_are_conventional_and_advertised(out):
     assert ".apptip-kbd{display:inline-block;" in out
     assert "<h3>Keyboard shortcuts</h3>" in out
     assert 'class="help-keys"' in out
-    # deck editor: F5 presents, +/−/0 zoom, chips on its buttons too
+    # deck editor: F5 presents from the start, Shift+F5 from here,
+    # +/−/0 zoom, chips on its buttons too
     assert "if(e.key==='F5'&&(mode==='edit'||mode==='create')){" in out
-    assert ("[['#dc-play','F5'],['#dc-undo','Ctrl+Z'],"
+    assert ("[['#dc-play','Shift+F5'],['#dc-undo','Ctrl+Z'],"
             "['#dc-redo','Ctrl+Y']," in out)
 
 

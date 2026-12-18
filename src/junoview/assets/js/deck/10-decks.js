@@ -3178,6 +3178,11 @@
     var jump=-1,nSl=Math.max(was.length,pres.slides.length);
     for(var si=0;si<nSl&&jump<0;si++)
       if(histSlideSig(was[si])!==histSlideSig(pres.slides[si])) jump=si;
+    /* a slide taken away (an added slide undone): back on the slide it
+       was added after, where you were */
+    var gone=jump>0?was.length-pres.slides.length:0;
+    if(gone>0&&was.slice(jump+gone).every(function(w2,k){
+      return histSlideSig(w2)===histSlideSig(pres.slides[jump+k]);})) jump--;
     if(jump>=0) cur=jump;
     if(d.showNums) pres.showNums=1; else delete pres.showNums;
     if(d.pzMark) pres.pzMark=d.pzMark; else delete pres.pzMark;
@@ -3366,23 +3371,25 @@
       if(typeof cpsUnmake==='function') cpsUnmake();
       return;
     }
+    toastAway();
     redoStack.push(histSnap);histSnap=undoStack.pop();
     /* stepping back over a whole-deck restore moves the head back; over
        an Update, the figures' old copies come back */
     histHeadMarks.forEach(function(m){
       if(m.depth!==undoStack.length+1) return;
       if(m.emb) histEmbPut(m.emb.was,true); else histHeadTo(m.from);});
-    updateUndoBtns();histRestore(histSnap);
+    updateUndoBtns();histRestore(histSnap);presentRowsSync();
   }
   function redo(){
     if(histOnFiles()) return;
     if(typeof nudgeSettle==='function') nudgeSettle();
     if(!redoStack.length) return;
+    toastAway();
     undoStack.push(histSnap);histSnap=redoStack.pop();
     histHeadMarks.forEach(function(m){
       if(m.depth!==undoStack.length) return;
       if(m.emb) histEmbPut(m.emb.now,false); else histHeadTo(m.to);});
-    updateUndoBtns();histRestore(histSnap);
+    updateUndoBtns();histRestore(histSnap);presentRowsSync();
   }
   function updateUndoBtns(){
     var u=$('#dc-undo'),r=$('#dc-redo');

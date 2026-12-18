@@ -4077,13 +4077,11 @@
   }
   /* the canvas owns arrows, Delete and every single-letter tool key; a
      number field has to keep its own keystrokes, and Enter commits */
-  /* The angle's step: tenths near level, where a line is being trued up
-     (below 2), and whole degrees past that, so 37.3 steps to 38, then 39.
-     Shift steps by 15. */
-  function rotStep(v,dir,big){
+  /* The angle's step: whole degrees, so 37.3 steps to 38, then 39. Shift
+     steps by 15 and fine (Alt) by a tenth, for truing up a line. */
+  function rotStep(v,dir,big,fine){
     if(big) return Math.round((v+dir*15)*10)/10;
-    var near=Math.abs(v)<2||(Math.abs(v)<=2&&dir*v<0);
-    if(near) return Math.round((v+dir*0.1)*10)/10;
+    if(fine) return Math.round((v+dir*0.1)*10)/10;
     return dir>0?Math.floor(v+1e-9)+1:Math.ceil(v-1e-9)-1;
   }
   function geoKeys(el){

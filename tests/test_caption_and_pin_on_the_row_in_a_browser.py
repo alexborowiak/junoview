@@ -98,7 +98,7 @@ def test_pinned_from_the_row(open_deck):
     pg.wait_for_timeout(300)
     chips = pg.evaluate("[...document.querySelectorAll('#fmt-pin-rows "
                         "button')].map(b=>b.textContent)")
-    assert chips[0] == "Not pinned" and "Bottom right" in chips
+    assert chips[0] == "Top left, not pinned" and "Bottom right" in chips
     pg.evaluate("[...document.querySelectorAll('#fmt-pin-rows button')]"
                 ".find(b=>b.textContent==='Bottom right').click()")
     pg.wait_for_timeout(400)

@@ -2896,8 +2896,10 @@
      which is the one just got looking right. */
   (function(){
     var dlg=$('#ms-dlg'); if(!dlg) return;
-    var msOff=new WeakMap();       /* excluded, keyed on the slide object */
-    function has(s){return !!s&&!msOff.has(s)&&s!==pres.slides[cur];}
+    /* chosen, keyed on the slide object. None to begin with: one press of
+       Copy must not re-lay the whole talk */
+    var msOn=new WeakMap();
+    function has(s){return !!s&&msOn.has(s)&&s!==pres.slides[cur];}
     function idxs(){
       var out=[];
       (pres.slides||[]).forEach(function(s,i){if(has(s)) out.push(i);});
@@ -2935,8 +2937,8 @@
           hck.addEventListener('change',function(){
             for(var j=r.at;j<r.at+r.n;j++){
               if(j===cur) continue;
-              if(hck.checked) msOff['delete'](pres.slides[j]);
-              else msOff.set(pres.slides[j],1);
+              if(hck.checked) msOn.set(pres.slides[j],1);
+              else msOn['delete'](pres.slides[j]);
             }
             build();sync();
           });
@@ -2955,7 +2957,7 @@
           /* the model cannot also be a destination */
           ck.disabled=(i2===cur);
           ck.addEventListener('change',function(){
-            if(ck.checked) msOff['delete'](sl); else msOff.set(sl,1);
+            if(ck.checked) msOn.set(sl,1); else msOn['delete'](sl);
             sync();});
           lab.appendChild(ck);
           var n2=document.createElement('span');
@@ -2975,6 +2977,7 @@
     function open(){
       if((pres.slides||[]).length<2){
         toast('There is only one slide to match');return;}
+      msOn=new WeakMap();
       build();sync();dlg.hidden=false;
     }
     function close(){dlg.hidden=true;}
@@ -3001,10 +3004,10 @@
       if(e.key==='Escape'){e.preventDefault();close();}
     });
     $('#ms-all').addEventListener('click',function(){
-      (pres.slides||[]).forEach(function(s){msOff['delete'](s);});
+      (pres.slides||[]).forEach(function(s){msOn.set(s,1);});
       build();sync();});
     $('#ms-none').addEventListener('click',function(){
-      (pres.slides||[]).forEach(function(s){msOff.set(s,1);});
+      msOn=new WeakMap();
       build();sync();});
     window.SemDeckMatchMany=open;
   })();
@@ -3383,7 +3386,8 @@
       return i.firstChild;
     });
   /* Straighten, at the foot of Flip, and the angle's arrows: a click is 1
-     degree, Shift+click 15, and holding keeps going. One undo step for a
+     degree, Shift+click 15, Alt+click a tenth, and holding keeps going.
+     One undo step for a
      press however long. Called from the boot sequence (99-boot.js). */
   function rotDegBoot(){
     var menu=$('#fmt-rot-menu');
@@ -3400,8 +3404,8 @@
     [['#rb-rot-up',1],['#rb-rot-dn',-1]].forEach(function(p){
       var b=$(p[0]); if(!b||!inp) return;
       var hold=0,rep=0;
-      function step(big){
-        inp.value=String(rotStep(parseFloat(inp.value)||0,p[1],big));
+      function step(big,fine){
+        inp.value=String(rotStep(parseFloat(inp.value)||0,p[1],big,fine));
         inp.dispatchEvent(new Event('input',{bubbles:true}));
       }
       function stop(){
@@ -3412,10 +3416,10 @@
       b.addEventListener('mousedown',function(e){
         e.preventDefault();e.stopPropagation();
         if(e.button!==0) return;
-        var big=e.shiftKey;
-        step(big);
+        var big=e.shiftKey,fine=e.altKey;
+        step(big,fine);
         hold=setTimeout(function(){
-          rep=setInterval(function(){step(big);},70);},380);
+          rep=setInterval(function(){step(big,fine);},70);},380);
         document.addEventListener('mouseup',stop,true);
       });
       b.addEventListener('click',function(e){e.stopPropagation();});
@@ -3507,7 +3511,8 @@
     host.hidden=false;
     var hl=host.previousElementSibling; if(hl) hl.hidden=false;
     var now=a.anch||'';
-    optChip(host,'Not pinned',!now,'Measured from the top left, as every '
+    optChip(host,'Top left, not pinned',!now,
+      'Measured from the top left, as every '
       +'object is unless pinned',function(){setAnchor(cs[0],'');buildPinRows();
         showFmt();});
     ['tc','tr','cl','c','cr','bl','bc','br'].forEach(function(k){
