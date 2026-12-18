@@ -168,17 +168,28 @@
      page its even words in the same size and colour */
   function lbHfOn(k,idx){
     var v=pres[k],o;
-    if(v&&v.first&&lbHfFirst(v,idx)){
-      o=lbHfAs(v,v.first);
+    /* (a later section's first page with none of its own wears none) */
+    if(v&&lbHfFirst(v,idx)&&(v.first||idx>0)){
+      o=lbHfAs(v,v.first||{text:''});
       delete o.skipFirst;
       return o;
     }
     if(!v||!lbEoEven(idx)) return v;
     return lbHfAs(v,v.even);
   }
-  /* is page `idx` the first page, with one of its own? */
+  /* is page `idx` a first page, with one of its own? The logbook's first
+     page by the header's or footer's own switch; a later section's first
+     page by that section's (pres.lbsp, 57h7), for both, as Word's is */
   function lbHfFirst(v,idx){
-    return !!(v&&v.skipFirst&&idx===0&&isLogbook());
+    if(!isLogbook()) return false;
+    if(idx===0) return !!(v&&v.skipFirst);
+    return typeof lbSpFirstPage==='function'&&lbSpFirstPage(idx);
+  }
+  /* the section page `idx` is in when it is not the first section (whose
+     Different first page is the header's own skipFirst), else null */
+  function lbHfSecOf(idx){
+    var k=lbKey((pres.slides||[])[idx]),runs=lbSecList();
+    return (!runs.length||runs[0].id===k)?null:k;
   }
   /* the look of `v` on the words of `w` */
   function lbHfAs(v,w){
@@ -189,10 +200,10 @@
     if(e.align) o.align=e.align; else delete o.align;
     return o;
   }
-  /* the even pages' from the odd pages': left and right swapped */
-  function lbHfMirror(v){
+  /* the even pages start as the odd pages are, words and alignment, so
+     ticking the switch moves nothing until the even pages are changed */
+  function lbHfSame(v){
     var o={text:String(v.text||'')},al=v.align||'left';
-    al=al==='left'?'right':al==='right'?'left':al;
     if(al!=='left') o.align=al;
     return o;
   }
@@ -201,7 +212,7 @@
     pres.lbeo=1;
     ['head','foot'].forEach(function(k){
       var v=pres[k];
-      if(v&&!v.even&&String(v.text||'').trim()) v.even=lbHfMirror(v);
+      if(v&&!v.even&&String(v.text||'').trim()) v.even=lbHfSame(v);
     });
   }
   /* a header or footer with no words on any page is none at all */
@@ -236,10 +247,14 @@
   /* in the margins, across the text's width (a percent of the page) */
   function lbFurnPlace(el,k,idx){
     if(!isLogbook()) return;
-    var s=(pres.slides||[])[idx],pg=pageOf(s),m=lbMarg();
+    var s=(pres.slides||[])[idx],pg=pageOf(s),m=lbMarg(lbKey(s));
     el.style.left=(m.l/pg.mm[0]*100).toFixed(3)+'%';
     el.style.right=(m.r/pg.mm[0]*100).toFixed(3)+'%';
     el.style.paddingRight='0';
+    /* the same size in points on a section's own paper (57h7) */
+    var fk=typeof lbSpFontK==='function'?lbSpFontK(lbKey(s)):1;
+    if(fk!==1&&parseFloat(el.style.fontSize))
+      el.style.fontSize=(parseFloat(el.style.fontSize)*fk).toFixed(2)+'px';
     if(k==='head'){
       el.style.top=(m.t/2/pg.mm[1]*100).toFixed(3)+'%';
       el.style.transform='translateY(-50%)';
@@ -251,7 +266,10 @@
   }
   /* the codes as chips showing what they say on this page */
   function lbHfChipHtml(code,idx){
-    var shown=furnText(code,idx)||code;
+    /* what it reads here, or (a section with no name yet) what it is */
+    var shown=furnText(code,idx),short=code;
+    LB_HF_CODES.forEach(function(c){if(c[0]===code) short=c[2];});
+    shown=shown||short;
     return '<span class="lb-code" contenteditable="false" data-code="'
       +esc(code)+'" title="'+esc(lbHfName(code))+'">'+esc(shown)+'</span>';
   }
@@ -295,9 +313,12 @@
     var v=pres[k]||{};
     var idx=cur,pg=pageOf(pres.slides[cur]),m=lbMarg();
     /* the words of the page it is opened on; with Different first page
-       on, the first page's own (`skip`: just pressed) */
-    if(skip==null) skip=!!v.skipFirst;
-    var first=skip&&idx===0,even=!first&&lbEoEven(idx),
+       on, the first page's own (`skip`: just pressed). In a section after
+       the first, Different first page is that section's (57h7). */
+    var sk=lbHfSecOf(idx);
+    if(skip==null) skip=sk==null?!!v.skipFirst:!!lbSpOf(sk).fp;
+    var first=skip&&(sk==null?idx===0:lbRunOf(sk).at===idx),
+      even=!first&&lbEoEven(idx),
       w=(first?(v.first||{}):lbHfOn(k,idx))||{},name=lbHfWords(k,even,first);
     var al0=String(w.text||'').trim()?(w.align||'left')
       :(w.align||(k==='foot'?'center':'left'));
@@ -358,9 +379,12 @@
     var cb=document.createElement('input');cb.type='checkbox';
     cb.checked=!!skip;
     fp.appendChild(cb);
-    fp.appendChild(document.createTextNode(' Different first page'));
-    fp.title='The first page has a '+(k==='head'?'header':'footer')
-      +' of its own, or none, as a title page wants';
+    fp.appendChild(document.createTextNode(sk==null?' Different first page'
+      :' Different first page in this section'));
+    fp.title=sk==null?'The first page has a '+(k==='head'?'header':'footer')
+      +' of its own, or none, as a title page wants'
+      :'The first page of this section has the first page’s header and '
+        +'footer, or none, as a chapter’s opening page wants';
     cb.addEventListener('change',function(){lbFirstToggle(k,cb.checked);});
     sits.appendChild(fp);
     var ep=document.createElement('label');ep.className='lb-hf-first lb-hf-eo';
@@ -382,8 +406,9 @@
        the text */
     sl.appendChild(bar);
     lbHfBarsPlace(k,sl,ed,put,sits);
+    lbHfShow(sl,ed,bar);
     lbHfOpen={k:k,ed:ed,bar:bar,skip:!!skip,slide:sl,even:even,first:first,
-      back:back};
+      back:back,sk:sk};
     ed.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
@@ -403,6 +428,28 @@
       }catch(e){}
       document.addEventListener('mousedown',lbHfOutside,true);
     },0);
+  }
+  /* The box being typed in and its bars, brought into sight: zoomed in,
+     a footer would open below the window, with the keys going into a box
+     nobody can see. The nearest scrolling box round the page moves. */
+  function lbHfShow(sl,ed,bar){
+    var sc=sl.parentNode;
+    while(sc&&sc!==document.body){
+      var oy=getComputedStyle(sc).overflowY;
+      if((oy==='auto'||oy==='scroll')&&sc.scrollHeight>sc.clientHeight+1)
+        break;
+      sc=sc.parentNode;
+    }
+    if(!sc||sc===document.body) return;
+    var t=Infinity,b=-Infinity;
+    [ed].concat($$('.lb-hf-bar',bar)).forEach(function(n){
+      var q=n.getBoundingClientRect();
+      if(q.height){t=Math.min(t,q.top);b=Math.max(b,q.bottom);}
+    });
+    if(t===Infinity) return;
+    var v=sc.getBoundingClientRect(),pad=12;
+    if(b>v.bottom-pad) sc.scrollTop+=Math.min(b-v.bottom+pad,t-v.top-pad);
+    else if(t<v.top+pad) sc.scrollTop-=v.top+pad-t;
   }
   /* one bar at the page's edge (past it, when the margin has no room for
      one), the other between the words being typed and the text */
@@ -467,11 +514,14 @@
   }
   /* and Different first page, the same way */
   function lbFirstToggle(k,on){
-    var was=JSON.stringify(pres[k]||null),v;
+    /* in a section after the first, that section's switch (57h7) */
+    var sk=lbHfOpen?lbHfOpen.sk:lbHfSecOf(cur);
+    var was=JSON.stringify([pres[k]||null,pres.lbsp||null]),v;
     lbHfClose(false,true);
     v=pres[k];
-    if(v){if(on) v.skipFirst=1; else delete v.skipFirst;}
-    if(JSON.stringify(pres[k]||null)!==was){
+    if(sk!=null) lbSpPut(sk,{fp:on?1:null});
+    else if(v){if(on) v.skipFirst=1; else delete v.skipFirst;}
+    if(JSON.stringify([pres[k]||null,pres.lbsp||null])!==was){
       markDirty();refresh();
       if(typeof syncFurnBtns==='function') syncFurnBtns();
     }
@@ -505,7 +555,8 @@
     if(al&&al!=='left') w.align=al; else delete w.align;
     if(v.text==null) v.text='';
     if(v.size==null) v.size=1.15;
-    if(skip) v.skipFirst=1; else delete v.skipFirst;
+    /* (a later section's switch is its own, set as it is pressed) */
+    if(o.sk==null){if(skip) v.skipFirst=1; else delete v.skipFirst;}
     lbHfTidy(o.k);
     if(!quiet&&JSON.stringify(pres[o.k]||null)!==was){
       markDirty();refresh();
@@ -519,6 +570,20 @@
     ['foot','center','Page {n} of {N}','Page X of Y, bottom centre'],
     /* a book's: right on the odd pages, left on the even */
     ['foot','out','{n}','Bottom of page, outside edge']];
+  /* which of LB_PNUM the pages have now, or -1: the last that fits, so
+     "Page X of Y" wins over a bare number and the outside edge over right */
+  function lbPageNumNow(){
+    var hit=-1;
+    LB_PNUM.forEach(function(e,i){
+      var v=pres[e[0]];
+      if(!v||String(v.text||'').indexOf(e[2])<0) return;
+      var al=v.align||'left';
+      if(e[1]==='out'){
+        if(pres.lbeo&&al==='right'&&v.even&&(v.even.align||'left')==='left') hit=i;
+      } else if(al===e[1]) hit=i;
+    });
+    return hit;
+  }
   function lbNoNumber(w){
     return String((w&&w.text)||'').replace(/(Page )?\{n\}( of \{N\})?/g,'').trim();
   }
@@ -586,7 +651,8 @@
     if(b&&mn){
       LB_PNUM.forEach(function(e,i){
         var it=document.createElement('button');it.type='button';
-        it.className='dc-mi';it.textContent=e[3];
+        it.className='dc-mi lb-tickmi';it.textContent=e[3];
+        it.setAttribute('role','menuitemradio');it.dataset.pn=String(i);
         it.addEventListener('mousedown',function(ev){ev.preventDefault();});
         it.addEventListener('click',function(){
           overlayHide(mn);b.setAttribute('aria-expanded','false');lbPageNum(i);});
@@ -594,7 +660,7 @@
       });
       /* i, ii, iii and where a section's numbers start */
       var nf=document.createElement('button');nf.type='button';
-      nf.className='dc-mi';nf.id='lb-pnfmt';nf.textContent='Number format\u2026';
+      nf.className='dc-mi';nf.id='lb-pnfmt';nf.textContent='Number format';
       nf.title='1, 2, 3 or i, ii, iii, and the starting number';
       /* the caret stays in the text, for the form to put back */
       nf.addEventListener('mousedown',function(e){e.preventDefault();});
@@ -610,7 +676,12 @@
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();
-        if(mn.hidden){overlayShow(b,mn);b.setAttribute('aria-expanded','true');}
+        if(mn.hidden){
+          var now=lbPageNumNow();
+          $$('.dc-mi[data-pn]',mn).forEach(function(x){
+            x.setAttribute('aria-checked',String(+x.dataset.pn===now));});
+          overlayShow(b,mn);b.setAttribute('aria-expanded','true');
+        }
         else{overlayHide(mn);b.setAttribute('aria-expanded','false');}
       });
     }

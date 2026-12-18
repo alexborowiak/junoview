@@ -93,6 +93,9 @@
       var a=(sl.annots||[])[j];
       if(!a||a.hide||a.priv||a.capOf) return;
       var t=revText(a).trim();
+      /* a table by its first words, not by its Markdown rule "| |" */
+      if(a.k==='table') t=[].concat.apply([],a.rows||[]).map(function(c){
+        return String(c||'').trim();}).filter(Boolean)[0]||'';
       if(t) out=t.split(/[\r\n]/)[0];
     });
     return out;
@@ -113,14 +116,15 @@
     var runs=sectionRuns();
     var n=(pres.slides||[]).length;
     var mins=goalTotal();
-    L.push('# '+(pres.name||'Untitled deck'));
+    L.push('# '+(pres.name||'Untitled presentation'));
     L.push('');
     L.push(n+' slide'+(n===1?'':'s')
       +(runs.filter(function(r){return r.id;}).length
         ?(' in '+runs.filter(function(r){return r.id;}).length
-          +' sections'):'')
+          +(runs.filter(function(r){return r.id;}).length===1?' section'
+            :' sections')):'')
       +(mins?(', '+fmtMins(mins)+' planned'):'')
-      +(pres.talkMins?(', '+pres.talkMins+' minute slot'):''));
+      +(pres.talkMins?(', '+pres.talkMins+'-minute slot'):''));
     if(pres.notes){
       L.push('');
       L.push('## About the whole talk');
@@ -250,8 +254,8 @@
           ||(nm&&all.toLowerCase().indexOf(nm.toLowerCase())>=0);
         if(named) return;
         out.push({sev:'warn',si:si,i:i,
-          head:'Slide '+(si+1)+': a figure nothing mentions',
-          why:'No caption, and nothing on the slide names it.'});
+          head:'Slide '+(si+1)+': a figure with no caption',
+          why:'No caption, and no words on the slide name it.'});
       });
       /* --- 2. a caption with no figure --- */
       (sl.annots||[]).forEach(function(a,i){
@@ -261,14 +265,13 @@
         if(a.capOf){
           if(figOfCap(sl,a)>=0) return;
           out.push({sev:'err',si:si,i:i,
-            head:'Slide '+(si+1)+': a caption whose figure is gone',
-            why:'“'+t.slice(0,60)+'” — its figure is gone (numbers as '
-              +'[missing figure]).'});
+            head:'Slide '+(si+1)+': a caption with no figure',
+            why:'“'+t.slice(0,60)+'” — its figure was deleted.'});
         } else if(looks){
           out.push({sev:'warn',si:si,i:i,
-            head:'Slide '+(si+1)+': a caption that is not tied to '
+            head:'Slide '+(si+1)+': a caption that is not attached to '
               +'anything',
-            why:'“'+t.slice(0,60)+'” is not tied to a figure.'});
+            why:'“'+t.slice(0,60)+'” is not attached to a figure.'});
         }
       });
       /* --- 4. a slide with a lot on it --- */
@@ -329,7 +332,7 @@
         if(a.dec||(a.alt&&String(a.alt).trim())) return;
         var what=a.k==='chart'?'chart':'picture';
         out.push({sev:'warn',si:si,i:i,
-          head:'This '+what+' does not say what it shows',
+          head:'This '+what+' has no description',
           why:'Read aloud as “'+(annotLabel(a)||what)+'”. Add alt '
             +'text.'});
       });
@@ -358,7 +361,7 @@
               +' rehearsed slide'+(timed===1?'':'s')+' averaged '
               +fmtMins(real)+' \u2014 '+fmtMins(Math.abs(over))
               +(over>0?' over. Cut a slide, or move the goal.'
-                :' under. There is room for the thing you left out.')});
+                :' under. There is time for more.')});
       }
     }
     /* --- 6. a link that goes nowhere ---
@@ -378,8 +381,8 @@
         if(!l||l.to!=='slide') return;
         if(linkSlideIdx(l.sid)>=0) return;
         out.push({sev:'err',si:si,i:i,
-          head:'This link goes nowhere',
-          why:'Its slide is no longer in the deck.'});
+          head:'This link is broken',
+          why:'The slide it goes to was deleted.'});
       });
     });
     /* --- 7. two slides that are the same slide --- */
@@ -447,7 +450,7 @@
     var ov=document.createElement('div');
     ov.className='deck-review';ov.id='deck-review';
     ov.innerHTML='<div class="rv-head">'
-      +'<span class="rv-t">Export for review</span>'
+      +'<span class="rv-t">For review</span>'
       +'<span class="deck-spring"></span>'
       +'<button class="dbtn" id="rv-copy">'+bic('copy')+' Copy</button>'
       +'<button class="dbtn" id="rv-dl">'+bic('markdown')
@@ -466,14 +469,14 @@
     var rvt=ov.querySelector('.rv-t');
     var rvLb=typeof isLogbook==='function'&&isLogbook();
     if(rvt) rvt.parentNode.insertBefore(qBtn(rvLb?LB_REVIEW_WHY
-      :'A figure nothing names leaves the audience guessing.'
-      +'\nA caption tied to no figure will not renumber.'
+      :'A figure with no caption leaves the audience guessing.'
+      +'\nA caption with no figure will not renumber.'
       +'\nAbove about '+DENSE_WORDS+' words a slide gets read, not heard.'
       +'\nTwo spellings of one thing read as two things.'
       +'\nA picture needs alt text: Object › Alt text. Empty marks it '
-      +'decorative.\nA link to a deleted slide goes nowhere.'
-      +'\nA repeated slide reads as a stutter.',
-      'Export for review'),rvt.nextSibling);
+      +'decorative.\nA link to a deleted slide is broken.'
+      +'\nThe same slide twice is usually a mistake.',
+      'For review'),rvt.nextSibling);
     document.body.appendChild(ov);
     ov.querySelector('#rv-text').value=text;
     var host=ov.querySelector('#rv-lints');
@@ -723,7 +726,7 @@
       var n=(pres.slides||[]).length;
       /* the name and the count; the sections are the groups below, each
          with its own heading */
-      t.textContent=(pres.name||'This deck')+', '+n+' slide'
+      t.textContent=(pres.name||'This presentation')+', '+n+' slide'
         +(n===1?'':'s');
       runs.forEach(function(r){
         var grp=document.createElement('div');
@@ -1166,10 +1169,10 @@
     /* As with renameCut, the editor asks the question itself and the menu
        re-syncs when the answer lands, so this returns false. */
     askYes({title:'Delete the custom show \u201c'+name+'\u201d?',
-      what:'Slides stay in the deck. '
-        +(universal?(universal+' slide'+(universal===1?'':'s')
-          +' in no other custom show will be in every one again.')
-          :'No slide will become universal.'),
+      what:'No slide is deleted.'
+        +(universal?(' '+(universal===1?'1 slide was':universal+' slides were')
+          +' only in this custom show. '+(universal===1?'It':'They')
+          +' will now be in every custom show.'):''),
       ok:'Delete custom show',cancel:'Keep custom show',danger:true},function(y){
       if(y===true) delCutNow(id);});
     return false;
@@ -1449,7 +1452,7 @@
     syncLateButton();
     renderFilm();
     presenterSync&&presenterSync();
-    if(!on){toast('Back to the full run');return 0;}
+    if(!on){toast('Running late is off: every slide will show');return 0;}
     var n=0,sec=0;
     (pres.slides||[]).forEach(function(sl,i){
       if(i>cur&&sl&&sl.opt&&inCut(sl,cut)&&(!lateOnly||lateOnly[i])) n++;});
@@ -1862,8 +1865,10 @@
     }
     var names=openPresentationNames();
     /* The deck on screen is open whatever the list says: a brand-new,
-       never-saved presentation is not yet anywhere the list can find it. */
-    if(editing&&pres&&pres.name&&names.indexOf(pres.name)<0
+       never-saved presentation is not yet anywhere the list can find it.
+       So is a custom view while its bar is open over the notebook. */
+    var viewing=isViewPres(pres)&&document.body.classList.contains('styling');
+    if((editing||viewing)&&pres&&pres.name&&names.indexOf(pres.name)<0
        /* a binder's member is shown under the binder's tab */
        &&!(typeof binderOn==='function'&&binderOn()))
       names.push(pres.name);
@@ -1902,9 +1907,10 @@
        the slide stage is (it never opens the slide stage). */
     var vwOpen=isView&&isCur
       &&document.body.classList.contains('styling');
-    /* a collection while its feed is the tab on screen */
+    /* a collection while its feed is the tab on screen (the notebook
+       side's last tab is still it while the slide editor is up) */
     var isCol=isColPres(p);
-    if(isCol&&(window.SemApp||{}).active===colKey(nm)
+    if(isCol&&(window.SemApp||{}).active===colKey(nm)&&deckEl.hidden
        &&!document.body.classList.contains('welcoming')) vwOpen=true;
     if(vwOpen) t.className+=' current editing';
     var kindWord=isBinder?'project':isCol?'collection':isView?'custom view'
@@ -1914,11 +1920,11 @@
        the rename is; the centred name steps aside while the tabs are
        there. */
     var title=selected
-      ?('Editing "'+nm+'"'+(top&&!isView?' — double-click to rename'
-        :' — Home returns to the start screen'))
+      ?('\u201c'+nm+'\u201d is open'+(top&&!isView?' — double-click to rename'
+        :''))
       :('Open '+kindWord+' "'+nm+'"'
         +(isCol?' — cells from your notebooks, with your notes'
-          :isView?' — restyles the notebook itself':' in the builder'));
+          :isView?' — restyles the notebook itself':''));
     var action=top?document.createElement('button'):t;
     if(top){
       /* A regular tab has its own focusable button; the close button is
@@ -1944,8 +1950,9 @@
     var del=document.createElement('button');
     del.type='button';
     del.className=top?'tab-b':'pr-del';
-    del.title='Close "'+nm+'" (it stays saved)';
-    del.setAttribute('aria-label','Close "'+nm+'"');
+    /* named as its tab names it (a project's file without the project) */
+    del.title='Close "'+lbl.textContent+'" (it stays saved)';
+    del.setAttribute('aria-label','Close "'+lbl.textContent+'"');
     del.innerHTML=bic('exit')||'&#10005;';
     del.addEventListener('click',function(e){
       e.stopPropagation();e.preventDefault();
@@ -1976,6 +1983,14 @@
     if(top&&!isView&&!isCol) action.addEventListener('dblclick',function(e){
       if(!(isCur&&!deckEl.hidden&&mode==='edit')) return;
       e.preventDefault();startQatRename();
+    });
+    /* ...and a collection on screen renames it, as its heading does */
+    if(top&&isCol) action.addEventListener('dblclick',function(e){
+      if(!vwOpen||typeof colRename!=='function'
+         ||typeof colModel!=='function') return;
+      var m=colModel(nm);
+      if(!m) return;
+      e.preventDefault();colRename(m);
     });
     return t;
   }
@@ -2209,7 +2224,7 @@
      folders, new decks and files. */
   function presentationKind(p){
     if(p.kind) return kindWord(p.kind);
-    return p.binder?'binder':p.col?'collection':p.view?'custom view'
+    return p.binder?'project':p.col?'collection':p.view?'custom view'
       :p.poster?'poster':'presentation';
   }
   function presentationIcon(p){
@@ -2371,6 +2386,9 @@
         var cap=document.createElement('figcaption');
         var t='';
         try{t=slideHeading(s)||slideTitle(s)||'';}catch(err){t='';}
+        /* a logbook's words run through its pages, so a page is not an
+           "empty slide" */
+        if(t==='empty slide'&&typeof isLogbook==='function'&&isLogbook()) t='';
         var num=document.createElement('b');num.textContent=String(i+1);
         cap.appendChild(num);
         cap.appendChild(document.createTextNode(' '+t));
@@ -3643,6 +3661,10 @@
     window.SemApp.deckRowWords=deckRowWords;
     window.SemApp.deckPinToggle=togglePinPresentation;
     window.SemApp.deckRecentDrop=dropRecentPresentation;
+    /* a Home row's bin: the one delete question, as the File menu asks */
+    window.SemApp.deckDelete=function(nm,then){
+      askDeleteDeck(nm,function(){deletePresByName(nm);if(then) then();});
+    };
     renderPresentationHub();renderDeckPresentationDrawer();
     if(APP.refreshChrome) APP.refreshChrome();
   }
@@ -3668,6 +3690,19 @@
       if(o) o.addEventListener('click',function(){
         if(menu) overlayHide(menu);openPresentationHub();});
     });
+    /* a browser that cannot open a folder cannot open a project's */
+    var mop=$('#mi-openproj');
+    if(mop&&!window.showDirectoryPicker) mop.hidden=true;
+    /* Open's Logbook, Starboard and Notes: the Open pop-up (app.js) at
+       that kind's list. It shuts on a click outside it, this one too. */
+    var dm=$('#dc-menu');
+    if(dm) $$('.dc-mi[data-op]',dm).forEach(function(b){
+      b.addEventListener('click',function(e){
+        e.stopPropagation();overlayHide(dm);
+        var A=window.SemApp||{};
+        if(A.openPop) A.openPop(null,b.dataset.op);
+      });
+    });
   }
   function choosePresentation(nm){
     /* a binder opens its member; a deck opened on its own leaves the
@@ -3689,6 +3724,9 @@
       /* the deck being left keeps its slide, and the one switched to comes
          back on its own (10-decks.js, beside the open list) */
       if(pres&&pres.name) noteOpenSlide(pres.name,cur);
+      /* a row opened from the ribbon (Shapes, Icons) belongs to the file
+         it was opened in */
+      if(typeof rbnShelfDismiss==='function') rbnShelfDismiss();
       lsSet(PFX+'last',nm);
       loadPresentation(nm);
       cur=openSlideOf(nm,(pres.slides||[]).length);activePane=-1;
@@ -3712,6 +3750,7 @@
     pres={name:name,slides:[emptySlide()]};
     source='auto';
     cur=0;activePane=0;
+    deckZoom=0;   /* a new page fits the window, whatever was open before */
     openDeck('edit');   /* land straight in the slide editor */
     /* its name, what it starts as and, the first time only, where it is
        going to live */
@@ -3808,7 +3847,7 @@
       var w=words[ti++];
       if(w==null) return;
       if(typeof w==='string'){a.text=w;delete a.ph;}
-      else if(w.ph){a.text=w.ph;a.ph=1;}
+      else if(w.ph){a.text=w.ph;a.ph=2;}   /* a prompt: drawn faint (phOf) */
     });
     return s;
   }
@@ -3866,9 +3905,8 @@
       sh.classList.toggle('nt-one',one);
       d.slides.slice(0,one?1:4).forEach(function(s){
         /* A prompt says what its box is for. On the card its words are
-           drawn as the sample of that slide; a thumbnail of the deck
-           leaves a prompt's box empty, and three kinds of talk were the
-           same four empty pages. */
+           drawn at full strength as the sample of that slide, where a
+           thumbnail of the deck draws them faint. */
         var m,show=deep(s);
         (show.annots||[]).forEach(function(a){if(a&&a.ph) delete a.ph;});
         try{m=miniDiagram(show);}
@@ -3899,20 +3937,38 @@
       toast('Open a notebook first');
       return;
     }
-    var n2=1,name='custom view';
-    while(savedByName(name)||loadDraft(name)){
-      n2++;name='custom view '+n2;}
-    /* Seeded from what you are looking at, so a new view keeps the filters
-       already set up. It is made by normPres, the one place a view's shape
-       is written: built by hand it would lack `slides`, and its first
-       change would reach the size readout and the strip's thumbnail, which
-       read pres.slides[cur] and would throw. */
-    deckLeaving();
-    pres=normPres({name:name,kind:'view',nb:stem,style:{},
+    var n2=1,first='custom view';
+    while(savedByName(first)||loadDraft(first)){
+      n2++;first='custom view '+n2;}
+    /* its name first, as a collection's is: a view is found again by its
+       name, on Home and under All presentations */
+    askText({title:'Save as view',label:'Name',value:first,ok:'Save',
+      help:'A custom view keeps this notebook with its filters, hidden '
+        +'cells and styles, under a name of its own. It has a tab while it '
+        +'is open, and is listed on Home.',
+      check:function(v){
+        var n=String(v||'').trim();
+        return (n&&(savedByName(n)||loadDraft(n)))
+          ?'There is already a file called \u201c'+n+'\u201d':'';}},
+      function(v){
+        var name=v==null?'':String(v).trim();
+        if(!name) return;
+        /* Seeded from what you are looking at, so a new view keeps the
+           filters already set up. It is made by normPres, the one place a
+           view's shape is written: built by hand it would lack `slides`,
+           and its first change would reach the size readout and the
+           strip's thumbnail, which read pres.slides[cur] and would
+           throw. */
+        deckLeaving();
+        pres=normPres({name:name,kind:'view',nb:stem,style:{},
           view:(A.layoutSnapshot&&A.layoutSnapshot(stem))||{}});
-    source='auto';
-    cur=0;activePane=-1;
-    openCustomView();
+        source='auto';
+        cur=0;activePane=-1;
+        openCustomView();
+        /* first among the recent files, so Home lists it */
+        if(typeof noteRecentPresentation==='function')
+          noteRecentPresentation(name);
+      });
   }
   function openCustomView(){
     var A=window.SemApp||{};
@@ -4023,7 +4079,7 @@
     var cells=slideCells(s);
     if(!cells.length){
       ed.innerHTML='<div class="pane empty"><span class="pane-t">'
-        +'Pick a layout or a card'
+        +'Pick a layout or a notebook output'
         +'</span></div>';
       return ed;
     }
@@ -4070,7 +4126,7 @@
       } else {
         var t=document.createElement('span');t.className='pane-t';
         t.textContent=a.ref?('missing: '+a.ref)
-          :(ai===activePane?'▸ now click a card in the notebook'
+          :(ai===activePane?'▸ now click an output in the notebook'
             :'empty — click to select this frame');
         p.appendChild(t);
       }
@@ -4161,6 +4217,13 @@
      strip, not just within one — a repeated id would silently paint every
      later slide's gradient with the first slide's */
   var miniSeq=0;
+  /* a thumbnail's words as the slide reads them: a caption's number, a
+     citation, a reference (figSubst), not their tokens */
+  function miniTok(a){
+    var t=String(a.text||'');
+    return (typeof tokHas==='function'&&tokHas(t)&&typeof figSubst==='function')
+      ?figSubst(t,a):t;
+  }
   function miniText(d,a,txt,cls,centred,share){
     if(!String(txt||'').trim()) return;
     var t=document.createElement('span');
@@ -4363,9 +4426,12 @@
         return {b:b,redo:true};
       var bw=b.clientWidth;
       if(!bw) return null;     /* not laid out: its words stay */
-      var kt=bw/c.bw,kk=pres.slides.indexOf(b._lbS)-c.at0;
+      /* (a section in columns, 57h7: the margins' width is bwAll, and the
+         whole column is copied, its columns laid out as the page's are) */
+      var multi=c.cols>1&&!c.flat;
+      var kt=bw/(c.bwAll||c.bw),kk=pres.slides.indexOf(b._lbS)-c.at0;
       var lo=kk*c.pitch,hi=lo+c.bh;
-      var keep=kids.filter(function(q){
+      var keep=multi?kids:kids.filter(function(q){
         return q.t<hi-0.5&&(q.b>lo+0.5||(q.b<=q.t&&q.t>=lo));});
       var sig=[kt.toFixed(4),lo.toFixed(1),wrap._fl||'',
         keep.length?keep[0].t.toFixed(1):''].concat(keep.map(function(q){
@@ -4373,7 +4439,7 @@
       if(b._lbSig===sig) return null;
       /* the lines above this page are one block as tall as they were,
          so the page's own lines lie where they lay */
-      var gap=(keep.length&&keep[0].e!==tx.firstElementChild)
+      var gap=(!multi&&keep.length&&keep[0].e!==tx.firstElementChild)
         ?Math.max(0,keep[0].t-(parseFloat(
           getComputedStyle(keep[0].e).marginTop)||0)):-1;
       return {b:b,kt:kt,lo:lo,keep:keep,sig:sig,gap:gap};
@@ -4832,7 +4898,7 @@
     var n=tstyleWearers(id);
     dgSectionHead(head,base.label+' — '+(word?'a word style':
       'a paragraph style')+', '+(n?(n+' '+(word?'run':'paragraph')
-      +(n===1?'':'s')+' in this deck'):'not used yet'));
+      +(n===1?'':'s')+' in this file'):'not used yet'));
     body.appendChild(head);
     /* Opened by Change styles, the word styles are all here to choose
        from, used or not. The side list holds only what is used. */
@@ -4896,7 +4962,7 @@
         }
         b.appendChild(document.createTextNode(k==='bg'&&!p[0]?'None':p[1]));
         b.title=(k==='bg'?'Background: ':'Colour: ')
-          +(p[0]?p[1]+', the deck’s colour (changes with it)':
+          +(p[0]?p[1]+', a theme colour (changes with the theme)':
             (k==='bg'?'none':'the colour of the text around it'));
         b.addEventListener('click',function(){put(k,p[0]);});
         c.appendChild(b);
@@ -4939,7 +5005,7 @@
     var rs=document.createElement('button');rs.type='button';rs.className='dbtn';
     rs.innerHTML=bic('undo')+' Back to the default';
     rs.disabled=!Object.keys(own).length;
-    rs.title='How '+base.label+' looks in a new deck';
+    rs.title='How '+base.label+' looks in a new presentation';
     rs.addEventListener('click',function(){
       tstyleReset(id);tstylesApply();markDirty();dgRail(ov);dgBody(ov);});
     foot.appendChild(rs);
@@ -5137,7 +5203,7 @@
       ox.value=r.a.font;ox.textContent=r.a.font;sel.appendChild(ox);
     }
     sel.value=r.a.font||'';
-    sel.title='Typeface of this box \u2014 default is the type\u2019s own';
+    sel.title='Typeface of this box. Default is the style’s own';
     sel.addEventListener('click',function(e){e.stopPropagation();});
     sel.addEventListener('keydown',function(e){e.stopPropagation();});
     sel.addEventListener('change',function(){
@@ -5155,12 +5221,12 @@
     var v0=r.a[key];
     if(pt){
       inp.value=(v0!=null)?Math.round(sizePt(v0)):'';
-      var st=(r.a.style&&typeof styleDef==='function')
-        ?styleDef(r.a.style):null;
-      var eff=(st&&st.size)||(r.a.k==='table'?2.2:2.6);
+      /* what an empty size is drawn at: the slide's default (fontPx), not
+         the type's size, which only applying the type writes onto a box */
+      var eff=r.a.k==='table'?2.2:2.6;
       inp.placeholder=String(Math.round(sizePt(eff)));
-      inp.title='Text size in points — empty means the type’s '
-        +'own '+Math.round(sizePt(eff))+' pt';
+      inp.title='Text size in points — empty is drawn at '
+        +Math.round(sizePt(eff))+' pt';
     } else {
       inp.value=(v0!=null)?Math.round(v0*10)/10:'';
       inp.title=key.toUpperCase()+' of this box';
@@ -5231,7 +5297,7 @@
     if(odd.length){
       var ob=btn(bic('eye')+' Only the '+odd.length
           +(odd.length===1?' that differs':' that differ'),
-        'Show just the boxes that are not as their style says',
+        'Show only the boxes that differ from their style',
         function(){dgOnlyOdd=!dgOnlyOdd;dgBodyKeep(ov);});
       ob.setAttribute('aria-pressed',String(dgOnlyOdd));
     }
@@ -5324,7 +5390,9 @@
     if(!rows.length){
       var e=document.createElement('div');
       e.className='pf-ok';
-      e.textContent='Nothing in this deck is a '+dgKindLabel()+' yet.';
+      e.textContent='Nothing in this '
+        +(kindWord(presKind(pres))||'presentation')+' is a '+dgKindLabel()
+        +' yet.';
       wrap.appendChild(e);
       body.appendChild(wrap);
       return;
@@ -5797,7 +5865,7 @@
     if(!groups.length){
       var none=document.createElement('span');
       none.className='dg-keyit';
-      none.textContent='No box wears this type yet';
+      none.textContent='No box uses this style yet';
       key.appendChild(none);
     }
     if(!dgShowOthers) return;
@@ -5894,8 +5962,7 @@
       var b=document.createElement('button');
       b.type='button';b.className='dbtn dg-cnt-fix';
       b.textContent='Make them '+sug;
-      b.title='Give all '+bd.boxes.length+' the '+sug+' style; the odd '
-        +'ones move to match the rest, the rest stay put';
+      b.title='Give all '+bd.boxes.length+' the '+sug+' style';
       b.addEventListener('click',function(e){
         e.stopPropagation();stdAdopt(bd);dgRail(ov);dgBody(ov);});
       row.appendChild(b);
@@ -5944,7 +6011,7 @@
       var par=isVar?parentOf(id):'';
       b.title=(d.label||id)+' — '+(d.size||2.6)+'% of the page height'
         +(par?(', a variation of '+(styleDef(par)||{}).label):'')
-        +(n?(', worn by '+n+' box'+(n===1?'':'es')):', not used yet');
+        +(n?(', used by '+n+' box'+(n===1?'':'es')):', not used yet');
       b.addEventListener('click',function(){
         dgSel=id;dgMatchArm=false;dgOnlyOdd=false;dgDoor=false;
         dgRail(ov);dgBody(ov);});
@@ -6002,7 +6069,7 @@
       var ct=document.createElement('span');ct.className='dg-count';
       ct.textContent=String(n);
       b.appendChild(ct);
-      b.title=lab+', worn by '+n+' '+unit+(n===1?'':'s');
+      b.title=lab+', used by '+n+' '+unit+(n===1?'':'s');
       b.addEventListener('click',function(){
         dgSel=key;dgMatchArm=false;dgDoor=false;dgRail(ov);dgBody(ov);});
       rail.appendChild(b);
@@ -6051,7 +6118,8 @@
       }
       ct2.textContent=String(n2);
       b2.appendChild(nm2);b2.appendChild(ct2);
-      b2.title=pr[1]+' in this deck'+(n2?(': '+n2):': none yet');
+      b2.title=pr[1]+' in this '+(kindWord(presKind(pres))||'presentation')
+        +(n2?(': '+n2):': none yet');
       b2.addEventListener('click',function(){
         dgSel=key;dgView='boxes';dgMatchArm=false;dgOnlyOdd=false;
         dgDoor=false;dgRail(ov);dgBody(ov);});
@@ -6288,9 +6356,8 @@
       if(col) b.style.color=col;
       if(dd.bg&&dd.bg!=='none') b.style.background=tokVal(dd.bg);
       if(dd.bdc&&dd.bdc!=='none') b.style.borderColor=tokVal(dd.bdc);
-      b.title='Make \u201c'+look.label+'\u201d a variation of '
-        +(d.label||id)+' \u2014 '+look.note+'. It keeps following '
-        +(d.label||id)+' for everything else.';
+      b.title='Make the style \u201c'+look.label+'\u201d, based on '
+        +(d.label||id)+': '+look.note;
       b.addEventListener('click',function(){
         if(typeof ensurePresetLook!=='function') return;
         var vid=ensurePresetLook(id,look);
@@ -6444,14 +6511,13 @@
       /* a deck with nothing to standardise says so, rather than showing an
          empty table and dead buttons */
       if(!dgRows().length&&!dgAnyStyleWorn()){
-        body.innerHTML='<div class="selpane-empty">Nothing to '
-          +'standardise yet. Add text and its styles are listed here; '
-          +'pictures, tables, shapes and the rest get a table each, so '
-          +'the ones that should match can be made to.</div>';
+        body.innerHTML='<div class="selpane-empty">Nothing here yet. Add '
+          +'text, pictures or tables to the slides first.</div>';
         return;
       }
       var objHead=document.createElement('div');objHead.className='dg-viewhead';
-      dgSectionHead(objHead,dgKindLabel()+' \u2014 every one in this deck');
+      dgSectionHead(objHead,dgKindLabel()+' \u2014 every one in this '
+        +(kindWord(presKind(pres))||'presentation'));
       objHead.appendChild(dgSheetButton(ov));body.appendChild(objHead);
       body.className='dg-body dg-view-boxes';
       dgTable(body,ov);
@@ -6461,8 +6527,8 @@
       }
       return;
     }
-    if(!d){body.innerHTML='<div class="selpane-empty">Pick a type on '
-      +'the left.</div>';return;}
+    if(!d){body.innerHTML='<div class="selpane-empty">Pick a style on the '
+      +'left.</div>';return;}
     var rec=dgStyleRec(id);
     var wear=dgFamilyWearers(id);
 
@@ -6564,7 +6630,7 @@
     grp('Typeface');
     var fsel=document.createElement('select');
     fsel.className='dg-font';
-    fsel.title='The typeface every box of this type takes';
+    fsel.title='The typeface of every box with this style';
     [['','Default face'],['sans','Sans'],['serif','Serif'],
      ['mono','Mono'],['system','System'],['hand','Handwritten']]
       .forEach(function(pr){
@@ -6591,7 +6657,7 @@
       var rv=tokVal(v);   /* what a deck colour resolves to */
       ci.value=(v&&v!=='none'&&/^#[0-9a-f]{6}$/i.test(rv))?rv:fallback;
       ci.title=label+' \u2014 every box of this type'
-        +(tokRef(v)?(' (a deck colour: '+tokRef(v)+'; a change here '
+        +(tokRef(v)?(' (a theme colour: '+tokRef(v)+'; a change here '
           +'unhooks it)'):'');
       /* the boxes are held as they were when the colour began to move,
          so a colour passed over on the way takes none of them */
@@ -6629,7 +6695,7 @@
     grp('');
     var rst=document.createElement('button');
     rst.className='dbtn dg-b';rst.textContent='Reset appearance';
-    rst.title='Back to this type’s built-in look';
+    rst.title='Back to this style’s built-in look';
     rst.addEventListener('click',function(){
       dgRestamp(id,function(){
         var st=deckStyles();
@@ -6694,8 +6760,8 @@
         ?ws.filter(function(w){return dgPlaceKey(w.a)!==tgt.key;}):[];
       put.innerHTML=!ws.length
         ?(m.how==='all'
-          ?'No boxes wear this style'
-          :'None of what you selected wears this style')
+          ?'No boxes use this style'
+          :'None of what you selected uses this style')
         :(!tgt
           ?'Pick a place above to match'
           :(others.length
@@ -6742,12 +6808,12 @@
     var ov=document.createElement('div');
     ov.className='deck-design';ov.id='deck-design';
     ov.innerHTML='<div class="dh-head">'
-      +'<span class="dh-t">Style system — “'+esc(pres.name||'this deck')
+      +'<span class="dh-t">Style system — “'+esc(pres.name||'Untitled')
       +'”</span><span class="deck-spring"></span>'
       /* the screen whose job is "what is the standard" needs a way to pick
          one */
       +'<button class="dbtn" id="dg-sets">'+bic('styles')
-      +' Style sets\u2026</button>'
+      +' Style sets</button>'
       +'<button class="dbtn" id="dg-check">'+bic('scope')
       +' Check consistency</button>'
       +'<button class="dbtn" id="dg-close">'+bic('exit')+' Close</button>'
@@ -6869,8 +6935,9 @@
       if(isShapeText(a)){miniShape(d,a,s);return;}
       if(a.k==='text'){
         /* a formula box as it reads ("E = mc²"), not its source */
-        miniText(d,a,a.ph?'':a.maths?texPlain(String(a.text||'')
-          .replace(/^\s*\$\$?/,'').replace(/\$\$?\s*$/,'')):(a.text||''),
+        /* (a template's prompt, faint, as on the slide: 00 phOf) */
+        miniText(d,a,a.ph===2?String(a.text||''):a.ph?'':a.maths?texPlain(String(a.text||'')
+          .replace(/^\s*\$\$?/,'').replace(/\$\$?\s*$/,'')):miniTok(a),
           a.ph?'is-ph':'');return;}
       /* a code box, coloured, in its theme's fill; its height is its
          lines, so the box is as tall as they are */
@@ -6946,11 +7013,12 @@
         miniStroke(bd,a);
         return;
       }
-      if(a.k==='video'||a.k==='web'){
-        /* a film, a sound or a web page cannot be drawn small: its box,
-           with its sign and, for a sound, its name */
+      if(a.k==='video'||a.k==='web'||a.k==='camera'){
+        /* a film, a sound, a web page or a camera cannot be drawn small:
+           its box, with its sign and, for a sound, its name */
         var bm=miniBox(d,a,'is-media');
-        bm.innerHTML=bic(a.k==='web'?'link':a.audio?'sound':'film');
+        bm.innerHTML=bic(a.k==='web'?'link':a.k==='camera'?'camera'
+          :a.audio?'sound':'film');
         return;
       }
       if(a.k==='chart'){
@@ -7186,6 +7254,10 @@
       if(!tx.maths&&tx.md) t=(t.split('\n').map(function(l){
         return l.replace(/^\s*(?:#{1,6}|[-*>]|\d+[.)])\s*/,'').trim();})
         .filter(Boolean)[0])||t;
+      /* nor "My **bold** note": the words as they read, without marks */
+      if(!tx.maths&&tx.md) t=t.replace(/(\*\*|__)(\S(?:.*?\S)?)\1/g,'$2')
+        .replace(/(^|[^\w*])\*(\S(?:[^*]*?\S)?)\*(?![\w*])/g,'$1$2')
+        .replace(/`([^`]+)`/g,'$1');
       return t;
     }
     /* a slide that is one big table is named by its first heading, which

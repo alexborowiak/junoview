@@ -1,5 +1,5 @@
 # ruff: noqa: F811
-"""The References tab on a presentation, in a browser: Add source (a DOI
+"""The References tab on a presentation, in a browser: Add reference (a DOI
 fills it in, kept where it is asked to be, Add and cite), Insert
 citation's list, Bibliography, and Cross-reference by that name.
 
@@ -87,7 +87,7 @@ def test_a_presentation_has_the_references_tab(open_deck):
     # words on every button, and one row at a laptop's window
     words = pg.evaluate("(ids)=>ids.map(i=>document.getElementById(i)"
                         ".textContent.trim())", TAB_DOORS)
-    assert words == ["Add source", "Import .bib", "New .bib file",
+    assert words == ["Add reference", "Import .bib", "New .bib file",
                      "All references", "Export .bib", "Insert citation",
                      "Bibliography", "Cross-reference"], words
     shot(pg, "1-references-tab")
@@ -210,7 +210,7 @@ def test_with_no_sources_the_list_says_how_to_add_one(open_deck):
     pg.evaluate("document.getElementById('lb-cite').click()")
     pg.wait_for_function("!document.getElementById('cite-pick').hidden")
     assert pg.inner_text("#cite-pick .cp-none").strip() == "No sources yet."
-    assert "Add source" in pg.inner_text("#cite-pick-add")
+    assert "Add reference" in pg.inner_text("#cite-pick-add")
     pg.evaluate("document.getElementById('cite-pick-add').click()")
     pg.wait_for_function("!document.getElementById('src-dlg').hidden")
     assert pg.evaluate("document.getElementById('cite-pick').hidden")
@@ -263,7 +263,7 @@ def project(browser, tmp_path):  # noqa: F811
 def test_references_file_makes_the_projects_and_add_source_keeps_there(
         project):
     """References › New .bib file: named, made, and shown in the References
-    pane rather than opened automatically as a tab. Add source offers it
+    pane rather than opened automatically as a tab. Add reference offers it
     first."""
     pg = project
     pg.evaluate("SemApp.deckChoose('Trip - notes')")
@@ -282,7 +282,7 @@ def test_references_file_makes_the_projects_and_add_source_keeps_there(
     assert pg.evaluate("SemApp.projPage()") != "f:" + files[0][0]
     assert not pg.evaluate("document.getElementById('citepane').hidden")
     shot(pg, "7-references-file")
-    # Add source: the project's references file is the first place
+    # Add reference: the project's references file is the first place
     pg.evaluate("document.getElementById('ref-add').click()")
     pg.wait_for_function("!document.getElementById('src-dlg').hidden")
     places = pg.evaluate("[...document.querySelectorAll('#src-where "

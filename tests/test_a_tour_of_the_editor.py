@@ -64,9 +64,13 @@ def test_every_step_points_at_something_the_editor_has(out):
         if "sel" not in s:
             continue
         for sel in s["sel"].split(","):
-            m = re.match(r"#([\w-]+)", sel.strip())
+            # an id, or a class (a button with its ▾, lit as one)
+            m = re.match(r"([#.])([\w-]+)", sel.strip())
             assert m, sel
-            assert f'id="{m.group(1)}"' in out, sel
+            if m.group(1) == "#":
+                assert f'id="{m.group(2)}"' in out, sel
+            else:
+                assert re.search(r'class="[^"]*\b' + m.group(2) + r'\b', out), sel
 
 
 def test_take_a_tour_tours_what_is_open():
@@ -74,9 +78,13 @@ def test_take_a_tour_tours_what_is_open():
     assert "  function tourStart(which){" in js
     assert ("    var ed=which==='editor'||(which!=='notebook'\n"
             "      &&document.body.classList.contains('slide-editing'));") in js
-    # and Home's while Home is up (test_home_has_its_own_tour.py)
-    assert ("    tourSteps=ed?EDITOR_TOUR_STEPS:home?HOME_TOUR_STEPS"
-            ":TOUR_STEPS;") in js
+    # and Home's while Home is up (test_home_has_its_own_tour.py); in the
+    # editor, a notes page has its own short one, and a logbook or a
+    # starboard tours as its own interactive basics
+    assert ("    tourSteps=notes?NOTES_TOUR_STEPS:ed?EDITOR_TOUR_STEPS\n"
+            "      :home?HOME_TOUR_STEPS:TOUR_STEPS;") in js
+    assert ("    if(ed&&(kind==='log'||kind==='star')&&APP.guideStart\n"
+            "       &&APP.guideStart('tour-'+kind)) return;") in js
     # each tour is shown once, under its own flag; the notebook's keeps the
     # flag it has always had, so nobody is re-shown it
     assert "    tourKey=ed?EDITOR_TOUR_KEY:home?'':'plotline-tour';" in js

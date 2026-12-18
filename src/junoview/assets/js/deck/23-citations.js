@@ -316,6 +316,9 @@
     /* a house style says it its own way */
     var house=typeof citeStyleHouse==='function'&&citeStyleHouse(cfg.style);
     var letters=house?csLetters(cfg.style,Object.keys(map),lib):null;
+    /* two citations side by side read as one: [2, 3], not [2][3] */
+    var two=/\[@([^\]\s][^\]]*)\]\s*\[@([^\]\s][^\]]*)\]/;
+    while(two.test(t)) t=t.replace(two,'[@$1; @$2]');
     CITE_RE.lastIndex=0;
     var out=t.replace(CITE_RE,function(all,a,cmd,b){
       var keys=String(a||b||'').split(/[;,]/).map(function(k){
@@ -579,6 +582,8 @@
       if(st==='num') delete pres.cite.style; else pres.cite.style=st;
       if(lb) lbBibStyled(st===now?was:now);
       citePaneSync();
+      /* the Style box follows an undo and a redo too */
+      if(typeof lbCiteStyleShow==='function') lbCiteStyleShow();
     }
     /* In a logbook the marks and the list are the text's, and Ctrl+Z there
        is the text's own: the style is one step of it, list and all. */
@@ -665,7 +670,7 @@
      a project or a file. o.taken(k): whether a new key is already used where
      it would go; o.say: how a problem is reported. cb(key, entry). */
   function citeEntryForm(key,old,o,cb){
-    /* the Add source form (23d-cite-ui.js), with the fields the kind of
+    /* the Add reference form (23d-cite-ui.js), with the fields the kind of
        source has, filled in from a DOI; used by everything that adds or
        edits a source */
     o=o||{};
@@ -796,7 +801,10 @@
      "Failed to fetch" */
   function citeNetSay(e){
     var m=String((e&&e.message)||e||'');
-    return /fetch|network|load failed/i.test(m)||navigator.onLine===false
+    /* the local app's own lookup says "could not reach doi.org" and the
+       system's reason after it */
+    return /fetch|network|load failed|could not reach|timed out/i.test(m)
+      ||navigator.onLine===false
       ?'Could not reach doi.org. Check your connection, or type the details in'
       :'The DOI could not be looked up: '+m;
   }

@@ -7,7 +7,7 @@ references file or the list of every picture as a tab, and a presentation as
 a tab of its own. Closing every tab leaves a page that says how to open
 one. A new folder is made from the list's button, two files are uploaded
 into it, and a presentation is dragged into a folder with a real mouse.
-Insert's Project image puts the project's picture on the slide tied to its
+Insert's Project image puts the project's picture on the slide linked to its
 file, and All images then counts the use. Cite on the references page puts
 the citation on the slide. Home shows every tab again, the project as one;
 its tab goes back in. Add existing moves a loose presentation in, leaving
@@ -988,7 +988,11 @@ def test_new_project_saves_files_in_the_selected_folder(page):
       } catch(e){return false;}
     }""", project, timeout=15000)
     start = center(pg, '.fdp-files .pjt-file', 0, 'notes.txt')
-    target = center(pg, '.fdp-files .pjt-gen')
+    # every file is in a folder: just under the list is the project's own
+    # level
+    target = pg.evaluate("""() => {const r=document.querySelector(
+      '.fdp-files').getBoundingClientRect();
+      return [r.left+r.width/2,r.bottom+20];}""")
     pg.mouse.move(start[0], start[1])
     pg.mouse.down()
     pg.mouse.move(target[0], target[1], steps=12)

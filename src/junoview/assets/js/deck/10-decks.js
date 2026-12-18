@@ -629,6 +629,12 @@
               if(f&&f.ref) f.ref=ns(f.ref);});
           if(a.fp||a.fps) fpTidy(a);
           if(a.k==='text'&&a.maths) eqTidy(a);
+          /* a merged shape's rings (35b): kept only on a merged shape, and
+             one whose rings are no use is drawn as a rectangle */
+          if(a.shape==='free'&&typeof shbRingsNorm==='function'){
+            var rg=shbRingsNorm(a.rings);
+            if(rg) a.rings=rg; else {a.shape='rect';delete a.rings;}
+          } else if('rings' in a&&a.shape!=='free') delete a.rings;
         });
         /* steps hidden in the code trace (namespaced refs) */
         if(Array.isArray(s.hidden)&&s.hidden.length)
@@ -735,9 +741,20 @@
     if(eqn) out.eqno=eqn;
     if(p.lbtrack) out.lbtrack=1;   /* changes are tracked */
     if(p.lbhn) out.lbhn=1;   /* its headings are numbered */
+    /* its typefaces: the words' and the headings' */
+    if(p.lbfont&&typeof p.lbfont==='object'){
+      var lf={};
+      ['t','h'].forEach(function(k){
+        var v=p.lbfont[k];
+        if(typeof v==='string'&&v.trim()) lf[k]=v.trim().slice(0,80);});
+      if(lf.t||lf.h) out.lbfont=lf;
+    }
     /* its page numbers, by section */
     var lpn=typeof lbPnNorm==='function'?lbPnNorm(p.lbpn):null;
     if(lpn) out.lbpn=lpn;
+    /* a section's own paper, margins, columns and first page (57h7) */
+    var lsp=typeof lbSpNorm==='function'?lbSpNorm(p.lbsp):null;
+    if(lsp) out.lbsp=lsp;
     if(p.lbeo) out.lbeo=1;   /* odd and even pages' headers */
     /* its words hyphenated, and its language */
     if(p.lbhy) out.lbhy=1;
@@ -1097,8 +1114,8 @@
         lsFull=true;
         if(typeof status==='function') status();
         if(!quiet&&typeof toast==='function')
-          toast('Browser full — edit NOT kept. File › Download '
-            +'.junoview',9000);
+          toast('Not saved: this browser\u2019s storage is full. Use '
+            +'File \u203a Download a copy.',9000);
       }
       return false;
     }
@@ -1157,8 +1174,8 @@
         draftsDbFull=true;
         if(typeof status==='function') status();
         if(!quiet&&typeof toast==='function')
-          toast('Browser full \u2014 edit NOT kept. File \u203a Download '
-            +'.junoview',9000);
+          toast('Not saved: this browser\u2019s storage is full. Use '
+            +'File \u203a Download a copy.',9000);
       }
     });
     lsDel(PFX+name);   /* the legacy copy: one source, and its quota back */
@@ -1579,13 +1596,14 @@
      string is parsed once for those anyway), a saved deck's is read off
      the saved list, uncopied. What a slide is painted with (the palette,
      the styles, the page, the masters) comes with it; the other slides do
-     not. Only what has slides to show: not a logbook, a board, a notes
-     page, a project, a collection or a custom view, which all have a
-     kind. A picture too heavy to keep and decode for a thumbnail the size
+     not. Only what has a page to show: a presentation, a logbook's first
+     page, a board; not a notes page, a project, a collection or a custom
+     view. A picture too heavy to keep and decode for a thumbnail the size
      of a word (PIC_SRC_MAX characters of it) is drawn as its box. */
   var PIC_SRC_MAX=1500000;
   function presPicOf(p){
-    if(!p||p.kind||!Array.isArray(p.slides)||!p.slides.length) return null;
+    if(!p||(p.kind&&p.kind!=='logbook'&&p.kind!=='starboard')
+       ||!Array.isArray(p.slides)||!p.slides.length) return null;
     var d={},s=p.slides[0];
     Object.keys(p).forEach(function(k){if(k!=='slides') d[k]=p[k];});
     function heavy(a){
@@ -1661,10 +1679,19 @@
     if(!p) return '';
     var bits=[];
     /* a binder has no slides of its own, so it must not read "0 slides" */
+    /* a project holds logbooks and notes too: documents, as its row on
+       Home says; a row that brings its own words (where) has the count */
     if(p.binder){
       var nb=(p.members||[]).length;
-      bits.push(nb+' presentation'+(nb===1?'':'s'));
-    } else if(p.kind&&typeof kindCount==='function')
+      if(p.members) bits.push(nb+' document'+(nb===1?'':'s'));
+    }
+    /* nor a collection, which holds items, nor a custom view, which is its
+       notebook shown another way and has nothing of its own to count */
+    else if(p.col){
+      var ni=p.items||0;
+      bits.push(ni+' item'+(ni===1?'':'s'));
+    } else if(p.view){}
+    else if(p.kind&&typeof kindCount==='function')
       bits.push(kindCount(p.kind,p.slides||0));
     else if(p.slides!=null) bits.push(p.slides+' slide'+(p.slides===1?'':'s'));
     /* and what is grouped with it */
@@ -1715,7 +1742,7 @@
     if((h&&h.name)||m.file)
       return {kind:'file',text:(h&&h.name)||m.file};
     if(projectPres.some(function(p){return p.name===name;}))
-      return {kind:'project',text:'beside the notebooks'};
+      return {kind:'project',text:'in the notebooks\u2019 folder'};
     var nb=nbPres.filter(function(p){return p.name===name;})[0];
     if(nb&&nb.origin) return {kind:'notebook',text:'in '+nb.origin};
     /* the rest are in this browser, and the row says so. Deciding which
@@ -1730,7 +1757,8 @@
         +((typeof deckDirName!=='undefined'&&deckDirName)
           ?deckDirName:'a file')};
     if(home==='project'&&APP.mode==='app')
-      return {kind:'waiting',text:'this browser, not yet beside the notebooks'};
+      return {kind:'waiting',
+        text:'this browser, not yet in the notebooks\u2019 folder'};
     return {kind:'browser',text:'this browser'};
   }
   /* ---- Every deck has a home from the moment it is kept ----
@@ -2228,6 +2256,17 @@
     if(!b||!inp) return;
     var was=nameOnScreen();
     inp.value=was;
+    /* with the open files as tabs the title row shows no name, so the box
+       opens over this file's own tab, not in the middle of the row */
+    var tab=getComputedStyle(b).display==='none'
+      &&document.querySelector('.top-pres-tab.current');
+    var tr=tab&&tab.getBoundingClientRect();
+    if(tr&&tr.width){
+      inp.style.cssText='position:fixed;z-index:60;min-width:0;left:'
+        +Math.round(tr.left)+'px;top:'+Math.round(tr.top)+'px;width:'
+        +Math.max(90,Math.round(tr.width))+'px;height:'
+        +Math.round(tr.height)+'px;';
+    }
     b.hidden=true;inp.hidden=false;
     inp.focus();inp.select();
     var done=false;
@@ -2244,10 +2283,13 @@
       inp.removeEventListener('keydown',onKey);
       inp.hidden=true;b.hidden=false;
       var v=inp.value.trim();
+      var kept=inp.style.cssText;
+      inp.style.cssText='';
       /* a name refused (taken, say: the message says why) stays to be
          changed, not thrown away */
       if(ok&&v&&v!==was&&!renameOnScreen(v)&&nameOnScreen()===was){
-        done=false;b.hidden=true;inp.hidden=false;inp.value=v;
+        done=false;b.hidden=true;inp.style.cssText=kept;inp.hidden=false;
+        inp.value=v;
         inp.addEventListener('blur',onBlur);
         inp.addEventListener('keydown',onKey);
         setTimeout(function(){if(!done){inp.focus();inp.select();}},0);
@@ -2333,12 +2375,8 @@
         :'unsaved \u2014 click Save to keep writing '+(fileName||fileInto());
       el.className='deck-status unsaved';
       el.title=fileWaits==='pick'
-        ?'No file has been chosen yet, and an autosave never opens a '
-          +'file dialog. Press Save once and pick the file; every '
-          +'autosave after that writes to it.'
-        :'After a reload the browser waits for one click before it lets '
-          +'a page write to a file again. Press Save once; every '
-          +'autosave after that writes '
+        ?'Press Save to choose a file. After that it saves by itself.'
+        :'Press Save once to carry on saving '
           +(fileName?('to '+fileName):fileInto())+'.';
       markSaveClickable(el);
       return;
@@ -2525,7 +2563,7 @@
   /* A new deck is a change to the project. A deck made and kept (the
      importer's draft) reached junoview_project.json only if something
      marked it dirty. Create slides' decks got slide ids minted as they
-     opened, and a deck made with its ids in hand (Make as presentation)
+     opened, and a deck made with its ids in hand (Make slides)
      never did: it lived in this browser's drafts and the readout said
      "unsaved" until some other save carried it. So the deck on screen,
      just made, counts as edited for the readout, the close guard and the
@@ -2781,6 +2819,8 @@
       lbver:(pres.lbver&&Object.keys(pres.lbver).length)?pres.lbver:null,
       /* its page numbers (left out when they are 1, 2, 3) */
       lbpn:(pres.lbpn&&Object.keys(pres.lbpn).length)?pres.lbpn:undefined,
+      /* a section's own page set-up */
+      lbsp:(pres.lbsp&&Object.keys(pres.lbsp).length)?pres.lbsp:undefined,
       lbeo:pres.lbeo||undefined,
       lbhy:pres.lbhy||undefined,lblang:pres.lblang||undefined,
       lbln:pres.lbln||undefined,
@@ -2789,6 +2829,7 @@
          no step, and Ctrl+Z after it would take back whatever was done
          before */
       lbhn:pres.lbhn||undefined,lbtrack:pres.lbtrack||undefined,
+      lbfont:pres.lbfont||undefined,
       /* what Proofread ignores, so that Ignore can be undone */
       lbok:(pres.lbok&&pres.lbok.length)?pres.lbok:undefined,
       lbwc:pres.lbwc||undefined,
@@ -2800,6 +2841,7 @@
       ntypes:(pres.kind==='notes'&&pres.ntypes)||undefined,
       nboard:(pres.kind==='notes'&&pres.nboard)||undefined,
       nviews:(pres.kind==='notes'&&pres.nviews)||undefined,
+      ntbl:(pres.kind==='notes'&&pres.ntbl)||undefined,
       /* the cut names are content; which cut is being rehearsed is not,
          and lives in a session variable */
       cuts:(pres.cuts&&Object.keys(pres.cuts).length)?pres.cuts:null,
@@ -3157,7 +3199,7 @@
     histHead=p.h||null;histBranch=p.br||'';
     histPtrSave(pres.name);
     var chip=$('#deck-history .dh-onbr');
-    if(chip) chip.innerHTML=bic('route')+' on '+esc(histBranch||'main');
+    if(chip) chip.innerHTML=bic('route')+' Branch: '+esc(histBranch||'main');
   }
   function histRestore(snap){
     var d;try{d=histParse(snap);}catch(e){return;}
@@ -3213,7 +3255,7 @@
     if(d.lecs) pres.lecs=d.lecs; else delete pres.lecs;
     if(d.eqno) pres.eqno=d.eqno; else delete pres.eqno;
     ['flows','lbm','sbv','sbl','lbfn','lbver','lbpn','lbeo','lbhy','lblang',
-     'lbln','lbhn','lbtrack'].forEach(function(k){
+     'lbln','lbhn','lbtrack','lbfont','lbsp'].forEach(function(k){
       if(d[k]) pres[k]=d[k]; else delete pres[k];});
     if(d.lbok) pres.lbok=d.lbok; else delete pres.lbok;
     if(d.lbwc) pres.lbwc=d.lbwc; else delete pres.lbwc;
@@ -3225,6 +3267,7 @@
       if(d.ntypes) pres.ntypes=d.ntypes; else delete pres.ntypes;
       if(d.nboard) pres.nboard=d.nboard; else delete pres.nboard;
       if(d.nviews) pres.nviews=d.nviews; else delete pres.nviews;
+      if(d.ntbl) pres.ntbl=d.ntbl; else delete pres.ntbl;
       /* a step kept from before a rename may hold old names in links */
       if(typeof jnNamesSoon==='function') jnNamesSoon();
     }
@@ -4512,13 +4555,16 @@
       +','+f(p2[0]-(p3[0]-p1[0])/6)+' '+f(p2[1]-(p3[1]-p1[1])/6)
       +','+f(p2[0])+' '+f(p2[1]);
   }
-  function drawPathD(pts){
+  /* `sharp`: straight lines between the points (a PowerPoint freeform),
+     not the curve a pen stroke is drawn as */
+  function drawPathD(pts,sharp){
     if(!pts||!pts.length) return '';
     var P=pts.map(function(q){return [q[0]*100,q[1]*100];});
     var f=drawRound;
     if(P.length===1) return 'M'+f(P[0][0])+' '+f(P[0][1])+'l0 0';
     var d='M'+f(P[0][0])+' '+f(P[0][1]);
-    for(var i=0;i<P.length-1;i++) d+=drawSegC(P,i);
+    for(var i=0;i<P.length-1;i++)
+      d+=sharp?'L'+f(P[i+1][0])+' '+f(P[i+1][1]):drawSegC(P,i);
     return d;
   }
   /* ---- The paintbrush ----
@@ -4602,7 +4648,7 @@
         for(var i=0;i<P.length-1;i++)
           stroke('M'+drawRound(P[i][0])+' '+drawRound(P[i][1])+drawSegC(P,i),
             base*pressK((+pw[i]+(+pw[i+1]))/2));
-      } else stroke(drawPathD(pts),base);
+      } else stroke(drawPathD(pts,!!a.sharp),base);
     });
     svg.appendChild(g);
     return svg;
@@ -4681,7 +4727,11 @@
          path. */
       p.setAttribute('d',SHAPE_PATHS[shp]||(shp==='ellipse'
         ?'M1 50 A49 49 0 1 0 99 50 A49 49 0 1 0 1 50 Z'
-        :shp==='rect'?'M1 1 H99 V99 H1 Z':''));
+        :shp==='rect'?'M1 1 H99 V99 H1 Z'
+        :(shp==='free'&&typeof shbRingsD==='function')?shbRingsD(a.rings):''));
+      /* a merged shape (35b): its rings, a hole inside an outline left
+         unfilled */
+      if(shp==='free') p.setAttribute('fill-rule','evenodd');
       var fillVal='none';
       if(SHAPE_OPEN[shp]){
         /* a bracket is a stroke; a fill would paint between its arms */

@@ -36,7 +36,7 @@ def test_the_button_is_the_common_case_and_the_caret_the_rest(out):
     assert "      if(animOut(a)!=null) delete a.out;" in out
     assert "      else a.out=nextAnimOrder(s);" in out
     assert "  function animOutMenu(m){" in out
-    assert "    menuHead(m,'when it goes');" in out
+    assert "    menuHead(m,'when this object leaves');" in out
     # the clicks it can go on are every arrival, a bullet on a click of its
     # own included, read off the list of clicks
     assert "    var idx=selAnnot,ac=arrivalClicks(s,idx,'out'),hit=false;" in out

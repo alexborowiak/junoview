@@ -73,8 +73,11 @@ def test_what_a_rows_picture_is_painted_from():
         "light:presPicOf({slides:[deck.slides[1]]}).slides[0]"
         "===deck.slides[1]};"
         "console.log('@'+JSON.stringify(out));")
-    # only what has slides to show
-    assert got["kinds"] == [None] * 6 and got["none"] == [None] * 3
+    # only what has a page to show: a logbook's first page and a board, but
+    # not a notes page, a project, a view or a collection
+    assert [k and k["kind"] for k in got["kinds"][:2]] == ["logbook",
+                                                         "starboard"]
+    assert got["kinds"][2:] == [None] * 4 and got["none"] == [None] * 3
     # the first slide, with what a slide is painted with, nothing copied
     assert got["n"] == 1 and got["name"] == "talk" and got["same"]
     assert got["kept"] and got["light"]

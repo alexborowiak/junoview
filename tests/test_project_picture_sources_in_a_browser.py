@@ -347,7 +347,7 @@ def test_replace_refresh_all_and_untie(page):
     pg.evaluate("SemApp.projSrcRefreshAll()")
     _wait_toast(pg, "Read 1 file again")
     assert pg.evaluate("id=>SemApp.projBlob(id)", fid) == _data(SMALL)
-    # Untie: the picture stays, its source and handle go
+    # Unlink: the picture stays, its source and handle go
     pg.evaluate("id=>SemApp.projSrcUntie(id)", fid)
     time.sleep(0.4)
     f = [x for x in pg.evaluate("SemApp.projFiles()") if x["id"] == fid][0]
@@ -586,7 +586,7 @@ def test_what_a_project_refuses(page):
       return SemApp.projUploadInto('Notes','',
         [{file:new File([u],'g.png',{type:'image/png'})}]);}""", [B64["small"]])
     assert keys == []
-    _wait_toast(pg, "Files need a project")
+    _wait_toast(pg, "Make a project first")
     time.sleep(0.5)
     assert pg.evaluate(BLOB_KEYS) == n
     # a .bib kept in step with a file can still be typed in (which unties
@@ -596,7 +596,7 @@ def test_what_a_project_refuses(page):
     fid = pg.evaluate("__jvUp('src/refs.bib','')")
     _show(pg, "f:" + fid)
     assert not pg.evaluate("document.getElementById('pfp-src').readOnly")
-    assert "Kept in step with refs.bib" in pg.inner_text("#pfp-from")
+    assert "Updates from refs.bib" in pg.inner_text("#pfp-from")
     pg.evaluate("""()=>{const t=document.getElementById('pfp-src');
       t.value='WIPED';t.dispatchEvent(new Event('input'));}""")
     pg.evaluate("([p])=>__jvPut(p,null,'@misc{two,title={Two}}')", ["src/refs.bib"])
@@ -849,7 +849,7 @@ def test_files_found_in_a_folder_on_disk_are_taken_in_with_care(page):
       __jvPut('big.junoview/data/run.csv',null,'1,'.repeat(3000000)),
       __jvPut('big.junoview/notes/small.txt',null,'a note')])""")
     pg.evaluate("SemApp.projDiskRecheck()")
-    said = _said(pg, "too big to keep as text")
+    said = _said(pg, "too large")
     assert "data/run.csv" in said
     pg.wait_for_function("SemApp.projFiles().some(f=>f.path==='notes/small.txt')",
                          timeout=8000)
@@ -1109,9 +1109,9 @@ def test_a_tied_bibs_own_buttons_change_that_file_and_untie_it(page, tmp_path):
     more = pg.evaluate("__jvUp('src/more.bib','')")
     drop = pg.evaluate("__jvUp('src/drop.bib','')")
     assert all(_text(pg, i)["from"]["k"] == "file" for i in (hand, more, drop))
-    # Add source on hand.bib's page (the Add source form)
+    # Add reference on hand.bib's page (the Add reference form)
     _show(pg, "f:" + hand)
-    click(pg, "#deck-pfile .pfp-acts .dbtn", 0, "Add source")
+    click(pg, "#deck-pfile .pfp-acts .dbtn", 0, "Add reference")
     pg.wait_for_function("!document.getElementById('src-dlg').hidden")
     pg.fill("#src-title", "Typed in by hand")
     pg.fill("#src-key", "byhand1")
@@ -1121,9 +1121,9 @@ def test_a_tied_bibs_own_buttons_change_that_file_and_untie_it(page, tmp_path):
     _said(pg, "cite it as [@byhand1] (in the project’s references file)")
     # the button's own message says the file was untied, as typing does
     # (the untie message alone was replaced at once by "Added — …")
-    got = _said(pg, "“hand.bib” is no longer kept in step with hand.bib")
+    got = _said(pg, "“hand.bib” no longer updates from hand.bib")
     assert "cite it as [@byhand1]" in got
-    assert got.count("no longer kept in step") == 1
+    assert got.count("no longer") == 1
     assert not [f["path"] for f in pg.evaluate("SemApp.projFiles()")
                 if f["id"] != hand and "byhand1" in (f.get("text") or "")]
     assert not pg.evaluate("!!(SemApp.deckPres().bib||{}).byhand1")
@@ -1138,8 +1138,8 @@ def test_a_tied_bibs_own_buttons_change_that_file_and_untie_it(page, tmp_path):
     pg.wait_for_function("""(id)=>{const f=SemApp.projFiles().find(x=>x.id===id);
       return f&&f.text.includes('extra1')&&f.text.includes('two')&&!f.from;}""",
                          arg=more, timeout=8000)
-    got = _said(pg, "“more.bib” is no longer kept in step with more.bib")
-    assert "Read 1 entry from extra.bib" in got
+    got = _said(pg, "“more.bib” no longer updates from more.bib")
+    assert "Read 1 source from extra.bib" in got
     assert not pg.evaluate("!!(SemApp.deckPres().bib||{}).extra1")
     # Remove, in the Citations pane, of an entry of drop.bib
     _show(pg, "d:Climate - Intro")
@@ -1156,10 +1156,10 @@ def test_a_tied_bibs_own_buttons_change_that_file_and_untie_it(page, tmp_path):
       return f&&!f.text.includes('gone')&&f.text.includes('stay')&&!f.from;}""",
                          arg=drop, timeout=8000)
     # Remove says nothing of its own: the untie message stands, said once
-    got = _said(pg, "Changed here, so “drop.bib” is no longer kept in step")
+    got = _said(pg, "Changed here, so “drop.bib” no longer updates from")
     time.sleep(0.3)
     assert [t for t in pg.evaluate("window.__toasts")
-            if "“drop.bib” is no longer kept" in t] == [got]
+            if "“drop.bib” no longer updates" in t] == [got]
     assert not pg.evaluate("""()=>[...document.querySelectorAll(
       '#citepane-body .ct-entry .ct-ref')].some(r=>r.title==='gone')""")
 

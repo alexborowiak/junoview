@@ -9,7 +9,7 @@ rules themselves are run in a JS engine by tests/test_clone_link_switches.py.
    keeps its own crop.
 3. A set with the old "Same place" kind shows Size and Position pressed;
    switched to Rotation only, a resize stays put and a turn follows.
-The Linked copies pane keeps its source while the author travels to another
+The Clones pane keeps its source while the author travels to another
 slide, and can add more than one copy there.
 """
 
@@ -261,9 +261,9 @@ def test_a_source_survives_slide_changes_and_adds_repeated_copies(pg):
     texts = pg.evaluate(
         "[...document.querySelectorAll('#linkpane button')]"
         ".map(b=>b.textContent.trim())")
-    assert any("linked copy" in text for text in texts), texts
+    assert any("Add a clone" in text for text in texts), texts
     add = ("[...document.querySelectorAll('#linkpane button')]"
-           ".find(b=>b.textContent.includes('linked copy'))")
+           ".find(b=>b.textContent.includes('Add a clone'))")
     pg.evaluate(add + ".click()")
     pg.wait_for_timeout(350)
     pg.evaluate(add + ".click()")

@@ -58,6 +58,7 @@
     alignRowBoot();             /* the Align group on the row */
     weightBoot();               /* a weight in points of your own */
     shpBoot();                  /* a shape's words and handles */
+    shbBoot();                  /* Merge shapes, on the Object tab */
     diagramBoot();              /* Diagram, and its dialog */
     mermaidBoot();              /* a diagram typed as text */
     imgPaneBoot();
@@ -87,6 +88,8 @@
     flipFxBoot();               /* how a flip book's page turns */
     motionBoot();               /* wobble / float / pulse */
     webBoot();                  /* a live web page on a slide */
+    camBoot();                  /* Insert > Camera */
+    prmBoot();                  /* the show's Phone remote */
     codeBoot();                 /* the Code tab's controls */
     cwBoot();                   /* a code walkthrough's pane */
     htmlBoot();                 /* a box of HTML on a slide */
@@ -195,6 +198,7 @@
   cpsBoot();                  /* a collection as a presentation, and back */
   commentsBoot();             /* Comments: the pane, its button, Ctrl+Alt+M */
   narrationBoot();            /* Record narration, and its switch in the Talk panel */
+  tvBoot();                   /* the talk as a video */
   partsBoot();                /* the Parts view's buttons */
   projectListBoot();          /* every presentation, beside the editor */
   shtBoot();                  /* the sheet tabs along the editor's foot */
@@ -209,6 +213,7 @@
   kindInsertBoot();           /* a logbook's Text box and Equation on Insert */
   lbBoot();                   /* a logbook's buttons */
   lbSecBoot();                /* its sections */
+  lbSpBoot();                 /* a section's own page, and columns */
   lbHfBoot();                 /* its header and footer */
   lbFnBoot();                 /* its footnotes */
   lbEnBoot();                 /* its endnotes */
@@ -224,6 +229,7 @@
   rpBoot();                   /* the References pane, New .bib file and Export .bib */
   refBoot();                  /* \ref and Insert reference */
   lbReviewBoot();             /* its comments on words, tracked changes */
+  lbMergeBoot();              /* Merge a branch, from git */
   lbProofBoot();              /* Proofread */
   valBoot();                  /* named values */
   lbWcBoot();                 /* its word count and word limit */
@@ -238,6 +244,7 @@
   splitBoot();                /* Split: one presentation into several */
   fszBoot();                  /* File size: what the file weighs */
   spBoot();                   /* a slide as a picture */
+  pdfFileBoot();              /* a PDF file written here */
   omBoot();                   /* equations as Office maths */
   fillsBoot();                /* picture and pattern fills, blending */
   advShowBoot();              /* a show that runs by itself */

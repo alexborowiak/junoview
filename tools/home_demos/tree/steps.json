@@ -4,31 +4,31 @@
   "caption": "Click Projects on Home, then New project",
   "alt": "Home with Projects chosen: the New project and Open a project buttons, and the Sea ice study project in the list.",
   "ring": [
-   6,
-   210,
-   227,
-   82
+   9,
+   236,
+   215,
+   70
   ],
   "zoom": [
    0,
-   41,
+   61,
    560,
    420
   ]
  },
  {
   "img": "step-2.webp",
-  "caption": "Click New to add a presentation, logbook or starboard",
-  "alt": "The Sea ice study project's files beside the editor, in the folders images, notes and talks, with the New menu open: Presentation, Logbook, Starboard, References (.bib) and Text file.",
+  "caption": "Click Logbook to add a logbook to the project",
+  "alt": "The Sea ice study project open in File control: the folders images, notes and talks, under the buttons that add a presentation, logbook, starboard, notes page, photo album or folder.",
   "ring": [
-   12,
-   102,
-   516,
-   400
+   153,
+   87,
+   131,
+   84
   ],
   "zoom": [
    0,
-   72,
+   0,
    612,
    459
   ]
@@ -36,18 +36,18 @@
  {
   "img": "step-3.webp",
   "caption": "Double-click Field notes to open the logbook as a tab",
-  "alt": "Field notes, a logbook in the notes folder, open as a tab beside the Sea ice talk tab, with the logbook's first page of headings and paragraphs.",
+  "alt": "Field notes, a logbook in the notes folder of the project's files, open as a tab beside Sea ice study, with the logbook's title, subtitle and first heading.",
   "ring": [
    2,
-   547,
-   498,
-   55
+   768,
+   627,
+   69
   ],
   "zoom": [
    0,
-   358,
-   576,
-   432
+   403,
+   707,
+   530
   ]
  }
 ]

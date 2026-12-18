@@ -126,14 +126,16 @@ def test_every_presentation_heads_the_thumbnails():
 def test_headings_off_is_no_headings_and_none_merges():
     """With headings off there are no headings, and no presentation merges
     into another. The heading's remove-divider button is not offered: it
-    would merge two presentations. The rename one stays, since a heading
-    names a presentation, not a section."""
+    would merge two presentations. The rename one stays, and its words say
+    what the heading is: a linked one is a presentation, any other the
+    section that Add section made."""
     out = assets.deck_js()
     film = lift_fn(out, "renderFilm")
     assert "var heads=typeof pzThumbsOn!=='function'||pzThumbsOn();" in film
     assert "if(heads) runs.forEach(function(r){" in film
     sec = lift_fn(out, "secRow")
     assert "'Rename this presentation'" in sec
+    assert "'Rename this section'" in sec
     menu = lift_fn(out, "openFilmMenu")
-    assert "menuHead(m,'this presentation');" in menu
-    assert "menuHead(m,'this section')" not in menu
+    assert "menuHead(m,'this '+rw);" in menu
+    assert "?'presentation':'section';" in menu

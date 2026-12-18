@@ -1,7 +1,8 @@
 """Saving says what is true.
 
 Discard edits made here must do something in the case it is offered for;
-Save > The whole group says "Saved" only when something was written;
+Save > All the open presentations
+together says "Saved" only when something was written;
 toasts and tooltips do not name removed Save-menu rows; a deleted
 presentation's versions do not become the history of the next one given its
 name; and a rename does not add a key listener that is never removed.

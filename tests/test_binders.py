@@ -368,7 +368,7 @@ console.log(JSON.stringify([deckRowWords({binder:true,members:[1,2,3],
   slides:0,where:'this browser'}),deckRowWords({binder:true,members:[1],
   slides:0}),deckRowWords({slides:4})]));
 """)
-    assert out == ["3 presentations, this browser", "1 presentation",
+    assert out == ["3 documents, this browser", "1 document",
                    "4 slides"]
 
 

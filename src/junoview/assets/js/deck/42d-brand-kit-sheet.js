@@ -199,6 +199,8 @@
     var st=kitNow,host=$('#kit-body'),k=st.work;
     var y=host.scrollTop;
     host.textContent='';
+    /* with no kit open the window is only as big as its few words */
+    st.ov.classList.toggle('kit-none',!k);
     if(!k){
       host.appendChild(kitEl('div','selpane-empty','Colours, fonts, text styles, logos and pictures, shared by presentations. A change to the kit can reach all of them.'));
       return;
@@ -266,7 +268,8 @@
     return key;
   }
   function kitColourSect(left,k){
-    var s=kitSect(left,'Colours','Colours with a use build every slide. Extra colours appear in every colour menu.');
+    var s=kitSect(left,'Colours','These colours are used on every slide. '
+      +'Extra colours appear in every colour menu.');
     var g=kitEl('div','kit-colours');
     k.colours.forEach(function(c){
       var r=kitEl('div','kit-row kit-crow');
@@ -302,7 +305,9 @@
       }));
   }
   function kitFontSect(left,k){
-    var s=kitSect(left,'Fonts','Name a font as installed. If it is missing, the next installed font in its list is used.');
+    var s=kitSect(left,'Fonts','Type the font’s name as it appears on your '
+      +'computer. '
+      +'If it is missing, the next installed font in its list is used.');
     k.fonts=k.fonts||[];
     if(!$('#kit-fonts')){
       var dl=kitEl('datalist');dl.id='kit-fonts';
@@ -576,7 +581,7 @@
     var older=mine&&!kitSame(pres.kit,k);
     if(!mine||older){
       var g=kitBtn('styles',mine?'Update this presentation'
-        :'Give to this presentation',mine?'Take what has changed in the kit':'Its '
+        :'Give to this presentation',mine?'Update from the kit':'Its '
         +'colours, fonts and text styles become this presentation’s',kitGo,
         'primary');
       g.id='kit-give';

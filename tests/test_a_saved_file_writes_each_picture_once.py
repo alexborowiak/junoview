@@ -659,24 +659,24 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
     # "these settings"; and a section for what this browser keeps of the
     # versions
     assert got["heads"] == [
-        ["talk.junoview.html, as Junoview would write the file now", ""],
-        ["How Junoview writes files",
-         "Kept in this browser, for every file Junoview writes from this "
-         "browser. The next save writes talk.junoview.html with these "
+        ["talk.junoview.html, if saved now", ""],
+        ["This file", ""], ["Every file saved from this browser",
+         "These settings are kept in this browser, for every file "
+         "Junoview writes from it, not for this file alone. "
+         "The next save writes talk.junoview.html with these "
          "settings."], KEPT, PROJ, SMALL]
     assert got["picked"][0][0] == (
-        "picked name.junoview.html, as Junoview would write the file now")
+        "picked name.junoview.html, if saved now")
     # where Save writes no file of the presentation, the dialog says so,
     # and says which file the figures are of
     assert got["projfile"] == [
-        ["talk.junoview.html, as File › Download a copy would write the "
-         "file now",
+        ["talk.junoview.html, if downloaded now",
          "This presentation is kept in the project file, "
          "junoview_project.json. Save writes the project file, not "
          "measured here. The figures are for File › Download a copy."],
-        ["How Junoview writes files",
-         "Kept in this browser, for every file Junoview writes from this "
-         "browser."], KEPT, PROJ, SMALL]
+        ["This file", ""], ["Every file saved from this browser",
+         "These settings are kept in this browser, for every file "
+         "Junoview writes from it, not for this file alone."], KEPT, PROJ, SMALL]
     assert got["browser"][0][1] == (
         "This presentation is kept in this browser only. Save writes no "
         "file of this presentation. The figures are for File › Download a "
@@ -688,14 +688,16 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
     # review). The words say what is so: each file when that file is
     # saved, and every file at the next save once a setting has changed
     assert got["folder"] == [
-        ["talk.junoview.html, as Junoview would write the file now", ""],
-        ["How Junoview writes files",
-         "Kept in this browser, for every file Junoview writes from this "
-         "browser. Each file in “Proj” uses these settings when saved."],
+        ["talk.junoview.html, if saved now", ""],
+        ["This file", ""], ["Every file saved from this browser",
+         "These settings are kept in this browser, for every file "
+         "Junoview writes from it, not for this file alone. "
+         "Each file in “Proj” uses these settings when saved."],
         KEPT, PROJ, SMALL]
-    assert got["folderdue"][1][1] == (
-        "Kept in this browser, for every file Junoview writes from this "
-        "browser. A setting has changed: the next save rewrites every "
+    assert got["folderdue"][2][1] == (
+        "These settings are kept in this browser, for every file "
+        "Junoview writes from it, not for this file alone. "
+        "A setting has changed: the next save rewrites every "
         "file in “Proj”.")
     assert got["projbrowser"][0][1].startswith(
         "This presentation is kept in this browser only, in the project "
@@ -703,7 +705,7 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
     assert got["figs"] == ["The whole file", "Pictures, video and sound",
                            "Versions kept in the file", "Everything else"]
     assert got["labels"] == ["Write each picture once",
-                             "Indent the file’s text",
+                             "Put each value on a separate line",
                              "Keep a pasted or dropped picture as a picture "
                              "of the project",
                              "Keep each picture of a project once, in the "
@@ -744,11 +746,11 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
         "No versions"]
     assert r["says"] == [
         "A deleted or replaced picture stays in the file while a version "
-        "shows the picture. This file would weigh 900 B.",
+        "shows the picture. This file would be 900 B.",
         "Old versions show a small placeholder for deleted pictures. This "
-        "file weighs 500 B.",
+        "file is 500 B.",
         "Opened in another browser, History starts empty. This file would "
-        "weigh 300 B."]
+        "be 300 B."]
     assert all(not b.endswith("B.") for b in r["bare"])
     # kept with the other settings, under the one key; what a browser
     # starts with is not written down, and a value nobody wrote is that
@@ -768,7 +770,7 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
         "“talk”: 1 version, 900 B",
         "Every presentation: 21 versions of 2 presentations, 5000 B"]
     assert ln["old"][2] == (
-        "Kept the older, larger way: 40 versions of 1 presentation, at "
+        "Old versions taking too much space: 40 versions of 1 presentation, at "
         "least 2.42 GB. Junoview moves these versions over while the page "
         "is idle.")
     assert got["move"] == [
@@ -798,10 +800,10 @@ KEPT = ["Versions kept in this browser",
         "figure can stay higher for a while after deleting."]
 #: the switch for a picture pasted or dropped in a project
 PROJ = ["Pictures in a project", "Kept in this browser, for every project."]
-#: Make pictures smaller, and its switch for new pictures
-SMALL = ["Making pictures smaller",
-         "A picture changes only if smaller; the original stays for "
-         "exports and Undo."]
+#: the switch for new pictures
+SMALL = ["New pictures",
+         "Kept in this browser, for every file. A picture changes only "
+         "if smaller; the original stays for exports and Undo."]
 
 FORMS = r"""
 var KEYS={};
@@ -986,23 +988,21 @@ def test_the_door_the_dialog_and_every_writer():
     js = assets.deck_js()
     html = (Path(assets.__file__).parent / "html" / "deck.html").read_text(
         encoding="utf-8")
-    # the row: an icon and words, in the Save control's own menu
-    menu = html.split('id="target-menu"')[1].split(
-        '<span class="dc-savegrp qat-playgrp">')[0]
+    # the row: in the File menu, by what it is for
+    menu = html.split('id="dc-menu"')[1].split('id="target-menu"')[0]
     assert ('<button class="dc-mi" id="sv-size"' in menu
-            and '><i data-ic="doc"></i> File size</button>' in menu)
+            and '>Make this file smaller</button>' in menu)
     # the dialog: built hidden, inside the editor, before the question
     assert '<div class="aa-dlg" id="fsz-dlg" hidden role="dialog"' in html
     assert html.index('id="fsz-dlg"') < html.index('id="ask-dlg"')
     assert html.index('id="fsz-dlg"') > html.index('id="pz-dlg"')
-    assert '<i data-ic="reload"></i> Refresh</button>' in html
+    assert '<i data-ic="reload"></i> Measure again</button>' in html
     # Escape and Enter are the shared dialog keys
     assert "+'#fsz-dlg,'   /* File size */" in js
     # wired from the boot sequence, and found by the command search
     boot = (Path(assets.__file__).parent / "js" / "deck"
             / "99-boot.js").read_text(encoding="utf-8")
     assert "  fszBoot();" in boot
-    assert "add($('#sv-size'),'Save ▾',null,null);" in js
     assert "'sv-size':'file size how big megabytes mb" in js
     # weighed when it opens, on Refresh and on a switch -- nowhere else
     # (its declaration, fszOpen, and a switch's change)
@@ -1023,8 +1023,8 @@ def test_the_door_the_dialog_and_every_writer():
     words = js.split("'sv-size':'")[1].split(",\n    'mi-live'")[0]
     for other in ("indent", "history", "compact", "duplicate", "version"):
         assert other not in words, other
-    # focus goes back to Save's arrow, which opened the menu the row is in
-    assert "fszOpen($('#dc-target'));" in js
+    # focus goes back to File, which opened the menu the row is in
+    assert "fszOpen($('#dc-file'));" in js
     assert ("if(was&&from&&dlgShown(from))\n"
             "      try{from.focus({preventScroll:true});}catch(e){}"
             ) in lift_fn(js, "fszClose")

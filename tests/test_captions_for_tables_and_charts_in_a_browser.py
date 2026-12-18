@@ -35,7 +35,7 @@ ANNOTS = ("window.SemDeckParse("
 def pick(pg, i):
     p = pg.evaluate("(i)=>{const r=document.querySelector('.annot-layer "
                     ".an-item[data-idx=\"'+i+'\"]').getBoundingClientRect();"
-                    "return [r.x+8,r.y+8];}", i)
+                    "return [r.right-12,r.bottom-12];}", i)
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(150)
     pg.mouse.click(p[0], p[1])

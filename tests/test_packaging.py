@@ -173,7 +173,8 @@ def test_the_asset_loaders_and_the_files_agree():
               "html/third-party-notices.html",
               "html/web-loader.html",
               "html/home-trail.html",
-              "html/home-doors.html"}
+              "html/home-doors.html",
+              "html/remote.html"}
     loaded |= {f"js/deck/{p}.js" for p in assets.DECK_PARTS}
     on_disk = {p.relative_to(PKG / "assets").as_posix()
                for p in (PKG / "assets").rglob("*")

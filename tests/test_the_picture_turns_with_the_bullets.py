@@ -34,7 +34,7 @@ def test_the_turns_box_is_offered_for_a_box_in_pieces(out):
     html = assets.deck_html()
     assert 'id="anim-synccell" hidden' in html
     assert 'id="anim-sync"' in html
-    assert "<option value=\"\">no flip book</option>" in html
+    assert "<option value=\"\">nothing</option>" in html
     assert ("        var books=(st.text&&st.by&&!armed)\n"
             "          ?flipsOn(s2).filter(function(p){"
             "return flipFrames(p.a).length>1;})") in out

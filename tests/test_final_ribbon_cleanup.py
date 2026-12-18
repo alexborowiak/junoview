@@ -138,7 +138,7 @@ def test_shared_colours_does_not_change_layout(out):
     assert 'id="dsg-layout"' in out
     assert "Corner radius" in layout
     assert "Space between arranged boxes" in layout
-    assert "Deck layout</button>" in out
+    assert "Corners and gaps</button>" in out
 
 
 def test_style_family_shows_the_base_specimen_once(out):

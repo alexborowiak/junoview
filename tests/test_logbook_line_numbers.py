@@ -85,7 +85,7 @@ def test_the_number_each_page_begins_after():
 def test_kept_undone_and_read_everywhere():
     dk = assets.load("js/deck/10-decks.js")
     assert "if(lln) out.lbln=lln;" in dk and "lbln:pres.lbln||undefined," in dk
-    assert "'lbln','lbhn','lbtrack'].forEach" in dk
+    assert "'lbln','lbhn','lbtrack','lbfont','lbsp'].forEach" in dk
     notes = assets.load("js/deck/20-notes-and-tables.js")
     for bit in ("if(p.nl) s+=' data-nl=\"1\"';", "put('data-nl',p.nl?1:'');",
                 "if(e.getAttribute('data-nl')==='1') at.nl=1;",

@@ -100,8 +100,9 @@ def test_every_show_site_uses_the_owner_and_the_hand_lists_are_gone():
 
 def test_the_context_menu_folds_and_speaks_menu():
     out = _out()
-    assert "function cmFold(m,keep){" in out
-    assert ("cmFold(m,n?null:{'guides':1,'review':1});\n"
+    assert "function cmFold(m,keep,fold){" in out
+    assert ("cmFold(m,n?null:{'guides':1,'review':1},"
+            "txOnly?CM_TX_FOLD:null);\n"
             "    if(dry){m.removeAttribute('id');return m;}\n"
             "    floatAt(m,ev);") in out
     assert "m.setAttribute('role','menu');" in out
@@ -170,8 +171,9 @@ def test_the_file_menu_has_named_sections_and_a_warned_tail():
     # The count covers the visible rows plus #mi-autosave (hidden unless
     # the build has a project to save to) and the rows that are hidden
     # unless the document kind applies (a logbook, a notes page, a folder,
-    # a binder on screen, or a deck linked to a collection).
-    assert menu.count('class="dc-mi') == 49, menu.count('class="dc-mi')
+    # a binder on screen, or a deck linked to a collection), and Export's
+    # PDF file and Video.
+    assert menu.count('class="dc-mi') == 58, menu.count('class="dc-mi')
     assert menu.count('class="dc-mcol"') == 2
     for gone in ("mi-refresh-img", "mi-refresh-figs", "mi-auto-figs",
                  "mi-auto-figdocs", "mi-nums", "mi-hist", "mi-check"):

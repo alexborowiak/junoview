@@ -184,7 +184,9 @@ def fetch_url_bytes(url: str) -> tuple[str, bytes]:
 def url_notebook(url: str, data: bytes) -> dict:
     """Downloaded bytes as notebook JSON, or ValueError if they are not."""
     nb = json.loads(data.decode("utf-8-sig"))   # tolerates a byte-order mark
-    if not isinstance(nb, dict) or "cells" not in nb:
+    # an old Jupyter's notebook (format 3) keeps its cells in worksheets
+    if not isinstance(nb, dict) or ("cells" not in nb
+                                    and "worksheets" not in nb):
         raise ValueError(f"{normalize_nb_url(url)} does not look like a "
                          "notebook")
     return nb

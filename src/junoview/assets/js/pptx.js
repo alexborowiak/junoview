@@ -752,7 +752,8 @@ window.JunoPptx = (function () {
         + Math.round((+item.colGapEm || 0) * colPt * 12700) + '"';
     }
     return '<p:sp>' + nvSp(id, item.name || ('Shape ' + id), '', item._link)
-      + '<p:spPr>' + xfrm(geo, page) + presetGeom(item.geom, item.adj)
+      + '<p:spPr>' + xfrm(geo, page)
+      + (item.rings ? ringsGeom(item.rings) : presetGeom(item.geom, item.adj))
       + shapeFillXml({ grad: item.grad, fill: item.fill, op: item.op,
         bgop: item.bgop, fp: item.fp })
       + ln + shadowXml(item, page) + '</p:spPr><p:txBody><a:bodyPr'
@@ -1167,6 +1168,7 @@ window.JunoPptx = (function () {
         : solidFill(item.color, item.op, 'FF6B57') + dashXml(item.dash))
       + (item.prst ? joinXml(item) : open ? '<a:round/>' : '') + '</a:ln>';
     var geom = item.icon ? iconGeom(item.icon, !!(item.fill || item.grad))
+      : item.rings ? ringsGeom(item.rings)
       : item.prst ? presetGeom(item.prst, item.adj)
       : open ? freeformGeom(open)
       : '<a:prstGeom prst="' + (SHAPE_GEOM[item.shape] || 'rect')
@@ -1201,6 +1203,27 @@ window.JunoPptx = (function () {
       var pt = '<a:pt x="' + x + '" y="' + y + '"/>';
       path += i === 0 ? '<a:moveTo>' + pt + '</a:moveTo>'
         : '<a:lnTo>' + pt + '</a:lnTo>';
+    });
+    path += '</a:path>';
+    return '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/>'
+      + '<a:rect l="0" t="0" r="r" b="b"/><a:pathLst>' + path
+      + '</a:pathLst></a:custGeom>';
+  }
+  /* A merged shape's outline (Merge shapes): every ring closed, all in one
+     path, so a hole inside an outline stays a hole. Rings are 0..1 in the
+     shape's box, as freehand points are. */
+  function ringsGeom(rings) {
+    var path = '<a:path w="' + FREE_N + '" h="' + FREE_N + '">';
+    rings.forEach(function (r) {
+      if (!r || r.length < 3) return;
+      r.forEach(function (q, i) {
+        var x = Math.round(Math.max(0, Math.min(1, q[0])) * FREE_N);
+        var y = Math.round(Math.max(0, Math.min(1, q[1])) * FREE_N);
+        var pt = '<a:pt x="' + x + '" y="' + y + '"/>';
+        path += i === 0 ? '<a:moveTo>' + pt + '</a:moveTo>'
+          : '<a:lnTo>' + pt + '</a:lnTo>';
+      });
+      path += '<a:close/>';
     });
     path += '</a:path>';
     return '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/>'

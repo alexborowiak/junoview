@@ -23,7 +23,7 @@ def test_drawing_still_stays_on_the_page(out):
     assert ("    return {x:Math.max(0,Math.min(100,"
             "(ev.clientX-r.left)/r.width*100)),") in out
     assert ("      if(tool!=='select') "
-            "startDraw(layer,s,tool,pctPoint(layer,ev));") in out
+            "startDraw(layer,s,tool,pctPoint(layer,ev),ev);") in out
 
 
 def test_a_stray_is_reachable_and_the_show_clips_it(out):

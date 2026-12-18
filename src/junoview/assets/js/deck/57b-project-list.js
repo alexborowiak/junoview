@@ -174,9 +174,9 @@
     b.appendChild(pjEl('span','nm',it.name));
     b.appendChild(pjEl('span','pj-tag','part'));
     b.title=it.missing
-      ?'“'+it.name+'” is a part of “'+it.of+'”, and is missing. The talk keeps its '
+      ?'“'+it.name+'” is linked into “'+it.of+'”, and is missing. The talk keeps its '
         +'last copy'
-      :'A part of “'+it.of+'”: its slides are “'+it.name
+      :'Linked into “'+it.of+'”: its slides are “'+it.name
         +'”';
     /* lit as its own row is, but aria-current stays that row's: one
        presentation on screen, said once */
@@ -193,10 +193,10 @@
     b.appendChild(pjEl('span','nm',binderShort(it.of,{deck:it.name,own:it.own})));
     b.appendChild(pjEl('span','pj-tag',it.own?'copy':'linked'));
     b.title=it.missing
-      ?'“'+it.name+'” is in the group “'+it.of+'”, but '
+      ?'“'+it.name+'” is in the project “'+it.of+'”, but '
         +'is not here any more'
-      :'“'+it.name+'” in the group “'+it.of+'”'
-        +(it.own?' — a copy kept in the group'
+      :'“'+it.name+'” in the project “'+it.of+'”'
+        +(it.own?' — a copy kept in the project'
           :' — linked: '+deckWhere(it.name).text);
     return b;
   }
@@ -221,8 +221,8 @@
     if(n!=null) b.appendChild(pjEl('span','rp-n',String(n)));
     var words=deckRowWords(r);
     b.title='“'+it.name+'”'+(words?' — '+words:'')
-      +(it.parts?(it.binder?', a group of '+it.parts+' presentation'
-        :', a talk of '+it.parts+' part')+(it.parts===1?'':'s'):'')
+      +(it.parts?(it.binder?', a project of '+it.parts+' presentation'
+        :', with '+it.parts+' linked presentation')+(it.parts===1?'':'s'):'')
       +(it.cur?', on screen':it.open?', open in a tab':'');
     if(it.cur) b.setAttribute('aria-current','true');
     var acts=pjEl('span','pj-acts'),pinned=isPinnedPresentation(it.name);
@@ -294,8 +294,8 @@
         return el;
       });
       if(!nodes.length) nodes=[pjEl('div','selpane-empty',pjQ
-        ?'No presentation is called anything like “'+pjQ+'”.'
-        :'No presentations yet — New makes one.')];
+        ?'No presentation matches “'+pjQ+'”.'
+        :'No presentations yet. Press New.')];
       var want=new Set(nodes),ch=host.firstChild,nx;
       nodes.forEach(function(n){
         while(ch&&ch!==n&&!want.has(ch)){
@@ -439,10 +439,10 @@
       row('Open the presentation “'+b.dataset.of+'”',function(){
         choosePresentation(b.dataset.of);});
     } else if(b.classList.contains('pj-member')){
-      menuHead(m,'in the group “'+b.dataset.of+'”');
-      row('Show in the group',function(){pjOpen(b,null);});
+      menuHead(m,'in the project “'+b.dataset.of+'”');
+      row('Show in the project',function(){pjOpen(b,null);});
       row('Open in a tab of its own',function(){choosePresentation(nm);},
-        'Out of the group');
+        'Out of the project');
     } else {
       var r=null;
       libraryRows().forEach(function(x){if(x.name===nm) r=x;});
@@ -476,7 +476,7 @@
       });
       menuHead(m,'');
       row('Delete  (Del)',function(){pjDeleteDeck(nm);},
-        'Asks first','warn');
+        'You will be asked to confirm','warn');
     }
     overlayMount(null,m);
     /* opened from the Files pane, which floats over the editor: on the

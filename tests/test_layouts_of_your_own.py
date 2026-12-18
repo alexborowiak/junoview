@@ -1,7 +1,7 @@
 """Layouts of your own.
 
-The built-in catalogue is a fixed table in the source, and "Save this
-slide's layout" records an arrangement of a slide that already exists.
+The built-in catalogue is a fixed table in the source, and "Save current
+layout" records an arrangement of a slide that already exists.
 Neither lets you design the shape you want and then fill it, so the
 layout builder does.
 

@@ -13,7 +13,8 @@
        items: [{id, k:'cell', ref, src, title, cap, meta, under, fold, box}
                {id, k:'note', md, under, fold, box}
                {id, k:'text', md, bgc, color, box, on}
-               {id, k:'shape', shape, color, fillc, box, on}]
+               {id, k:'shape', shape, color, fillc, box, on}
+               {id, k:'pic', src, ar, title, box, on}]
        layout: absent (the feed) or 'canvas' (see the canvas below)
        play: how a canvas plays its boxes in (colPlayNorm)
        and on any top-level item, its own animations: anim, motion, out
@@ -48,7 +49,8 @@
      an arrow or a ring round one point of a figure. A function, not a
      table (see colPlayNorm). */
   function colBoxMin(k){
-    return k==='shape'?[24,24]:k==='text'?[80,32]:[200,80];}
+    return k==='shape'?[24,24]:k==='text'?[80,32]:k==='pic'?[40,40]
+      :[200,80];}
   function colBoxNorm(b,k){
     if(!b||typeof b!=='object') return null;
     if(!colFin(b.x)||!colFin(b.y)||!colFin(b.w)) return null;
@@ -102,8 +104,11 @@
        a shape     {k:'shape', shape, color, fillc}: one of the editor's
                    own shapes (SHAPE_LIST), its line and its fill (absent:
                    the editor's coral line; no fill);
+       a picture   {k:'pic', src, ar, title}: its bytes as a data:image
+                   URI, its height over its width, and a title (a slide's
+                   picture or chart, or one from the computer);
      colours as '#rrggbb', nothing else (a collection has no deck colours
-     to name). Either may ride a box it was put on: `on` {id, x, y}, that
+     to name). Any of them may ride a box it was put on: `on` {id, x, y}, that
      box's id and where on it it sits, px from its top-left at 100%, so it
      follows that box wherever it goes. Any top-level box may carry its own
      animations, the deck's own: `anim` its entrance (absent: the canvas's,
@@ -121,13 +126,14 @@
   function colHex(v){
     return (typeof v==='string'&&/^#[0-9a-fA-F]{6}$/.test(v))?v.toLowerCase()
       :'';}
-  function colIsFurn(it){return !!it&&(it.k==='text'||it.k==='shape');}
+  function colIsFurn(it){
+    return !!it&&(it.k==='text'||it.k==='shape'||it.k==='pic');}
   function colNormItem(it,ns,top){
     if(!it||typeof it!=='object') return null;
     var o={id:(typeof it.id==='string'&&it.id)?it.id:colId()};
     if(it.k==='note'){
       o.k='note';o.md=typeof it.md==='string'?it.md:'';
-    } else if(it.k==='text'||it.k==='shape'){
+    } else if(it.k==='text'||it.k==='shape'||it.k==='pic'){
       /* on the canvas, or in the feed's column, never linked under
          another item */
       if(!top) return null;
@@ -135,6 +141,14 @@
       if(it.k==='text'){
         o.md=typeof it.md==='string'?it.md:'';
         if(colHex(it.bgc)) o.bgc=colHex(it.bgc);
+      } else if(it.k==='pic'){
+        /* a picture is its own bytes: nothing fetched from anywhere */
+        if(typeof it.src!=='string'||it.src.lastIndexOf('data:image/',0)!==0)
+          return null;
+        o.src=it.src;
+        if(typeof it.ar==='number'&&isFinite(it.ar)&&it.ar>0)
+          o.ar=Math.round(Math.max(0.05,Math.min(20,it.ar))*1e4)/1e4;
+        if(typeof it.title==='string'&&it.title) o.title=it.title;
       } else {
         o.shape=colShapeIds().indexOf(it.shape)>=0?it.shape:'rect';
         if(colHex(it.fillc)) o.fillc=colHex(it.fillc);
@@ -260,9 +274,14 @@
     var e={title:it.title||'',kind:it.kind||'',html:b.outerHTML};
     var cc=cloneCode(ref);
     if(cc) e.code=cc.outerHTML;
+    /* the copy kept already, unchanged: 'same' (still a capture, but not
+       an update for colUpdate to count) */
+    var was=EMBED[normRef(ref)||ref];
+    var same=!!was&&sameCardHtml(was.html,e.html)
+      &&(was.code||'')===(e.code||'')&&(was.title||'')===e.title;
     embStore(normRef(ref)||ref,e);
     embSaveSoon();
-    return true;
+    return same?'same':true;
   }
   function colItemFromCard(stem,card){
     if(!stem||!card||!card.dataset.anchor) return null;
@@ -738,8 +757,8 @@
     var md=String(it.md||'');
     var lead=/^\s*#{1,4}\s+[^\n]*\n?/.exec(md);
     if(lead) md=md.slice(lead[0].length);
-    nt.innerHTML=md.trim()?notesHtml(md)
-      :(it.md?'':'<p class="col-hint">An empty note — Edit to write it.</p>');
+    /* an empty note shows nothing: no words stand in for yours */
+    nt.innerHTML=md.trim()?notesHtml(md):'';
     body.appendChild(nt);c.appendChild(body);
     /* a double-click is the quick way in, as on a slide's text */
     nt.addEventListener('dblclick',function(){colEditNote(c,it,model);});
@@ -767,8 +786,9 @@
     box.appendChild(ta);box.appendChild(row);
     if(nt) nt.hidden=true;
     body.appendChild(box);
-    var was=it.md||'';
+    var was=it.md||'',bx=null;
     function done(keep){
+      if(bx) bx.classList.remove('col-editing');
       if(keep){it.md=ta.value;colCommit(model);return;}
       /* a new note left empty is not left behind */
       var w=!was&&!String(it.md||'').trim()?colWhere(model,it.id):null;
@@ -802,10 +822,11 @@
       card.classList.add('expanded');
     /* On the canvas the box being written in comes to the front, so a
        note opened under one box does not have its editor under the next.
-       The boxes below it are moved as it grows (THE PASS) and the focus
-       scrolls the editor into view. */
-    var bx=sh&&sh._cv&&card.closest('.col-box');
-    if(bx) colFront(sh._cv,bx);
+       While it is written in it pushes nothing (col-editing: the editor
+       is not the note's size, and a Cancel would leave the boxes below
+       where they were pushed); the focus scrolls the editor into view. */
+    bx=sh&&sh._cv&&card.closest('.col-box');
+    if(bx){colFront(sh._cv,bx);bx.classList.add('col-editing');}
     ta.focus();
   }
   /* where an item sits: its list and its place in it */
@@ -999,9 +1020,13 @@
   /* "Update from notebooks": every collected cell whose notebook is open
      takes that notebook's current copy -- on purpose, never by itself */
   function colUpdate(model){
-    var n=0,miss={};
-    colRefsOf(model).forEach(function(ref){
-      if(cardEl(ref)){if(colCapture(ref)) n++;}
+    var n=0,miss={},seen=0,refs=colRefsOf(model);
+    if(!refs.length){
+      colToast('There are no notebook cells here to update.');return;}
+    refs.forEach(function(ref){
+      if(cardEl(ref)){var c=colCapture(ref);
+        if(c) seen++;
+        if(c===true) n++;}
       else miss[splitRef(ref)[0]||'?']=1;
     });
     colRefresh(model.name);
@@ -1011,9 +1036,10 @@
     var sh=n&&A.shells&&A.shells[colKey(model.name)],cv=sh&&sh._cv;
     if(cv){colStaleAll(cv);if(cv.stale) colSettleSoon(cv);}
     var m=Object.keys(miss);
-    colToast(n?('Updated '+n+' cell'+(n===1?'':'s')+' from '
-      +'their notebooks'+(m.length?(' — '+m.join(', ')+' '
+    colToast(n?('Updated '+n+' cell'+(n===1?' from its notebook'
+      :'s from their notebooks')+(m.length?(' — '+m.join(', ')+' '
         +(m.length===1?'is':'are')+' not open'):'')+'.')
+      :seen?'Every cell is up to date.'
       :('Nothing to update — open the notebooks these cells came '
         +'from first.'));
   }
@@ -1031,12 +1057,15 @@
         var sh=A.shells[colKey(model.name)];
         var card=sh&&sh.el.querySelector('#card-col-'+it.id);
         if(card) colEditNote(card,it,model);}));
-    /* a text box's Edit, Colour; a shape's Colour, Shape (64d) */
+    /* a text box's Edit, Colour; a shape's Colour, Shape; a picture's
+       Title (64d) */
     if(colIsFurn(it)) colFurnDoorsOn(bar,model,it);
     else if(top){
       bar.appendChild(colBtn(bic('newnote'),'Note','Add a note of your own '
         +'under this',function(){colAddNote(model,it.id);}));
       if(it.k==='cell'){
+        /* a notebook's own Markdown note has no code behind it */
+        if(!(it.meta&&it.meta.note==='1'))
         bar.appendChild(colBtn(bic('code'),'Its code','Link the cells Plot '
           +'trace finds behind this, under it',function(){
             colAttachCode(model,it);}));
@@ -1051,11 +1080,11 @@
     if(top&&colIsCanvas(model)) colSayDoor(bar,model,it);
     var sp=document.createElement('span');sp.className='col-bar-sp';
     bar.appendChild(sp);
-    /* On the canvas a box's place is where you drag it, so these two change
-       only its order: the order the outline reads, and the one a
-       presentation made from the collection follows. They say so. What is
-       linked under a box is still a column in it, so there Up and Down are
-       what they look like. */
+    /* Earlier and Later move it in the reading order, the one the outline
+       reads and a presentation made from the collection follows: one name
+       in the feed and on the canvas. On the canvas a box's place is where
+       you drag it, so there they change only its order, and say so. In the
+       feed, and under a box, the order is the column: it moves up or down. */
     if(top&&colIsCanvas(model)){
       bar.appendChild(colBtn(bic('up'),'Earlier','Earlier in the reading '
         +'order (the box stays put)',
@@ -1064,10 +1093,10 @@
         +'order (the box stays put)',
         function(){colMove(model,it.id,1);}));
     } else {
-      bar.appendChild(colBtn(bic('up'),'Up','Move this up',function(){
-        colMove(model,it.id,-1);}));
-      bar.appendChild(colBtn(bic('down'),'Down','Move this down',function(){
-        colMove(model,it.id,1);}));
+      bar.appendChild(colBtn(bic('up'),'Earlier','Earlier in the order: up '
+        +'one',function(){colMove(model,it.id,-1);}));
+      bar.appendChild(colBtn(bic('down'),'Later','Later in the order: down '
+        +'one',function(){colMove(model,it.id,1);}));
     }
     bar.appendChild(colBtn(bic('exit'),'Remove','Take this out of the '
       +'collection (its notebook keeps it)',function(){
@@ -1112,7 +1141,8 @@
     nav.setAttribute('aria-label','Collection');
     items.forEach(function(it){
       var a=document.createElement('a');
-      a.className='navitem '+(colIsFurn(it)?'k-'+it.k:it.k==='note'?'k-note'
+      a.className='navitem '+(it.k==='pic'?'k-figure'
+        :colIsFurn(it)?'k-'+it.k:it.k==='note'?'k-note'
         :((it.meta||{}).cls||'').split(' ').filter(function(c){
           return /^k-/.test(c);})[0]||'k-code');
       a.href='#card-col-'+it.id;a.dataset.col=it.id;
@@ -1633,7 +1663,10 @@
           var bs=en.borderBoxSize&&en.borderBoxSize[0];
           var hh=Math.round(bs?bs.blockSize:en.contentRect.height);
           var id=t.dataset.col;
+          /* (a box being written in stands in front of the rest and
+             pushes nothing: its editor is not its size) */
           if(!hh||hh===cv.hts[id]||t.classList.contains('col-hset')
+             ||t.classList.contains('col-editing')
              ||t===cv.wg) return;   /* half drawn: measured when done */
           /* set aside off screen, it is the size it was last drawn at:
              nothing new -- but a box with no height at all takes it,
@@ -1821,6 +1854,8 @@
     if(cv.placing) return;   /* the chain under way picks it up */
     var todo=colPending(cv);
     if(!todo.length) return;
+    /* nothing placed yet: once all are, they fill the view (colFillView) */
+    var fresh=!cv.model.items.some(function(it){return !!it.box;});
     cv.placing=true;
     /* every picture of what is waiting starts to arrive now */
     todo.forEach(function(it){
@@ -1835,6 +1870,7 @@
       n=COL_PLACEN;
       if(!list.length){
         cv.placing=false;
+        if(total&&fresh) colFillView(cv);
         /* kept, and the canvas worked out with them in it */
         if(total){colAdoptPlaced(cv.model,cv);colSettle(cv);}
         return;
@@ -1994,7 +2030,8 @@
         (cv.stale||(cv.stale={}))[id]=1;
         if(cv.real[id]) return;
       } else delete st[id];
-      if(!hh||g.classList.contains('col-hset')) return;
+      if(!hh||g.classList.contains('col-hset')
+         ||g.classList.contains('col-editing')) return;
       if(cv.hts[id]!==hh) n++;
       cv.hts[id]=hh;cv.real[id]=1;
       /* and the width it was drawn at: a narrower box is a taller one
@@ -2067,8 +2104,8 @@
     return colClamp(Math.floor((cv.vw/cv.z-2*COL_M+COL_GAP)
       /(COL_W+COL_GAP)),1,4);
   }
-  function colPlaceStart(cv,list,fromTop){
-    var n=colCols(cv),base=COL_M,ys=[],c;
+  function colPlaceStart(cv,list,fromTop,cols){
+    var n=cols||colCols(cv),base=COL_M,ys=[],c;
     /* below everything placed: so how tall everything is must be known
        -- what is owed a measuring is measured, and the canvas settled,
        first */
@@ -2098,8 +2135,47 @@
       var g=cv.boxes[it.id]; if(g) colBoxStyle(cv,g,it);});
     return list.length;
   }
-  function colPlace(cv,list,fromTop){
-    return colPlaceInto(cv,colPlaceStart(cv,list,fromTop),list);}
+  function colPlace(cv,list,fromTop,cols){
+    return colPlaceInto(cv,colPlaceStart(cv,list,fromTop,cols),list);}
+  /* How many columns lay `list` out to fill the view: as many as the view
+     holds at 100% when they all fit there; otherwise the count whose
+     layout, fitted to the view, is drawn largest -- more columns, zoomed
+     out, so a long collection is not two endless columns. From the
+     measured heights, as the masonry would place them. */
+  var COL_FILLN=12;
+  function colFillCols(cv,list){
+    var n0=colClamp(Math.floor((cv.vw-2*COL_M+COL_GAP)/(COL_W+COL_GAP)),1,4);
+    var top=Math.max(n0,Math.min(COL_FILLN,list.length)),best=n0,bz=-1,n;
+    if(!cv.vw||!cv.vh) return n0;
+    for(n=n0;n<=top;n++){
+      var ys=[],c,k,h=0;
+      for(c=0;c<n;c++) ys.push(COL_M);
+      list.forEach(function(it){
+        for(k=0,c=1;c<n;c++) if(ys[c]<ys[k]) k=c;
+        ys[k]=Math.ceil(ys[k]/COL_SNAP)*COL_SNAP+colHt(cv,it)+COL_GAP;
+      });
+      for(c=0;c<n;c++) h=Math.max(h,ys[c]);
+      var w=2*COL_M+Math.min(n,list.length)*(COL_W+COL_GAP)-COL_GAP;
+      var z=Math.min(cv.vw/w,cv.vh/(h-COL_GAP+COL_M));
+      if(z>=1) return n;
+      if(z>bz+1e-6){bz=z;best=n;}
+    }
+    return best;
+  }
+  /* A canvas laid out for the first time, or Arranged: its boxes (those
+     that show and ride nothing) in the columns that fill the view, and
+     the view fitted to them (colFitAll) */
+  function colFillView(cv){
+    var R=cv.ride||{host:{}};
+    var list=cv.model.items.filter(function(it){
+      var g=cv.boxes[it.id];
+      return !!it.box&&!!g&&!g.classList.contains('col-gone')
+        &&!R.host[it.id];});
+    if(!list.length||!cv.vw) return;
+    var n=colFillCols(cv,list);
+    if(n!==colCols(cv)) colPlace(cv,list,true,n);
+    colFitAll(cv);
+  }
   /* ---- The canvas settles ----
      Only one thing moves a box the user did not move: the pass (colPass),
      which separates overlapping boxes. Nothing springs back: a box that
@@ -2576,7 +2652,26 @@
       if(COL_ZSTEPS[i]>z+0.005){next=COL_ZSTEPS[i];break;}}
     else {for(i=COL_ZSTEPS.length-1;i>=0;i--)
       if(COL_ZSTEPS[i]<z-0.005){next=COL_ZSTEPS[i];break;}}
-    colZoomAt(cv,next);
+    var p=colZoomPoint(cv);
+    colZoomAt(cv,next,p[0],p[1]);
+  }
+  /* the point a zoom button zooms about: the middle of the view, or,
+     where the boxes on show do not reach it, the middle of them, so a
+     zoom in after Fit all is not into empty canvas */
+  function colZoomPoint(cv){
+    var x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,z=cv.z;
+    cv.model.items.forEach(function(it){
+      var b=it.box,g=cv.boxes[it.id];
+      if(!b||(g&&g.classList.contains('col-gone'))) return;
+      x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);
+      x1=Math.max(x1,b.x+b.w);y1=Math.max(y1,b.y+colHt(cv,it));
+    });
+    var cx=cv.vw/2,cy=cv.vh/2;
+    if(x0===Infinity) return [cx,cy];
+    var l=Math.max(0,(x0-cv.sx)*z),t=Math.max(0,(y0-cv.sy)*z),
+      r=Math.min(cv.vw,(x1-cv.sx)*z),b2=Math.min(cv.vh,(y1-cv.sy)*z);
+    if(r<=l||b2<=t) return [cx,cy];
+    return [cx>=l&&cx<=r?cx:(l+r)/2,cy>=t&&cy<=b2?cy:(t+b2)/2];
   }
   /* every box on screen (boxes hidden by the filters aside), no closer
      than 100%: Fit all is for seeing the whole, not for magnifying. A
@@ -2815,7 +2910,8 @@
     zg.appendChild(colBtn(bic('minus'),'Out','Zoom out (or Ctrl+wheel '
       +'over the canvas)',now(function(cv){colZoomStep(cv,-1);})));
     var zr=colBtn(bic('find'),'100%','The zoom — click for 100%',
-      now(function(cv){colZoomAt(cv,1);}),'col-zoom');
+      now(function(cv){var p=colZoomPoint(cv);colZoomAt(cv,1,p[0],p[1]);}),
+      'col-zoom');
     sh._colZlab=zr.querySelector('span');
     zg.appendChild(zr);
     zg.appendChild(colBtn(bic('plus'),'In','Zoom in (or Ctrl+wheel over '
@@ -2897,15 +2993,19 @@
     if(cv.mo) cv.mo.takeRecords();
     var A=window.SemApp||{};
     if(A.filterSig) cv.fsig=A.filterSig(colKey(cv.name));
-    colPlace(cv,list,true);
+    /* in the columns that fill the view, and the view fitted to them */
+    colPlace(cv,list,true,colFillCols(cv,list));
     cv.hold=null;   /* every box placed anew: none is where you put it */
     colExtent(cv);
-    colScrollTo(cv,0,0);
     colSaveQuiet(model,true);
     colPass(cv);   /* The PASS, as everywhere: here it finds nothing */
+    colFitAll(cv);
     if(A.resizeEmbeds) A.resizeEmbeds(cv.plane);
     var after=model===pres?histSnap:null;
-    colToast('Arranged '+list.length+' box'+(list.length===1?'':'es')
+    /* every box on show is counted: one riding another went with it */
+    var nAll=list.length+model.items.filter(function(it){
+      return !hid(it)&&rides(it);}).length;
+    colToast('Arranged '+nAll+' box'+(nAll===1?'':'es')
       +(held?'; the box you were '+held+' went back first'
         :' in columns, in their order')+'.',[['Undo',function(){
         /* the step itself when nothing has happened since; otherwise the
@@ -3140,6 +3240,14 @@
       if(colPlaying(cv.sh)) return;
       var box=e.target;
       if(!box.classList||!box.classList.contains('col-box')) return;
+      /* Delete (or Backspace) on a picked box takes it out, as Remove */
+      if((e.key==='Delete'||e.key==='Backspace')&&!e.ctrlKey&&!e.metaKey
+         &&!e.altKey&&box.dataset.col){
+        e.preventDefault();e.stopPropagation();
+        colNudgeFlushAll();
+        colRemove(colModel(cv.model.name)||cv.model,box.dataset.col);
+        return;
+      }
       var d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],
         ArrowDown:[0,1]}[e.key];
       if(!d||e.altKey) return;
@@ -3295,7 +3403,21 @@
     show:colBringIntoView,
     /* play a canvas: (name, 'start'|'next'|'back'|'all'|'none'|'to'|
        'stop'|'state', id). Returns where it has got to. */
-    play:colPlayDo
+    play:colPlayDo,
+    /* Create slides on a collection's tab: its Make slides */
+    slides:function(name){
+      if(typeof cpsMakeDialog==='function') cpsMakeDialog(name);},
+    /* File's rows on a collection's tab */
+    rename:function(name){
+      var m=colModel(name); if(m) colRename(m);},
+    remove:function(name){
+      if(typeof askDeleteDeck!=='function'
+         ||typeof deletePresByName!=='function') return;
+      askDeleteDeck(name,function(){
+        deletePresByName(name);
+        renderPresTabs();
+      });
+    }
   };
   function colBoot(){
     var nb=$('#pr-newcol');

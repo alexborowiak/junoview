@@ -267,7 +267,7 @@ def test_a_boards_design_tab_is_about_a_board(pg):
     words = pg.evaluate("""() => [...document.querySelectorAll(
       '#edit-tools button')].filter(e=>e.offsetParent!==null)
       .map(e=>e.textContent.replace(/\\s+/g,' ').trim())""")
-    assert "Background ▾" in words and "Deck colours" in words
+    assert "Background ▾" in words and "Theme colours" in words
     for gone in ("Match slide ▾", "Copy layout", "Header", "Footer",
-                 "Page numbers", "This slide", "Deck layout"):
+                 "Page numbers", "This slide", "Corners and gaps"):
         assert gone not in words, gone

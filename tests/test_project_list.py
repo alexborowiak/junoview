@@ -271,9 +271,12 @@ def test_the_editor_has_its_door_and_steps_aside_for_the_pane():
 def test_one_pane_one_pressed_state_and_the_editor_opens_it_on_the_list():
     app = assets.load("js/app.js")
     fp = lift_fn(app, "fpSet")
-    # only the editor's button is pressed by it; the notebook's ribbon
-    # button opens a repository's tab
-    assert "var b=$('#vw-files');" in fp and "#files-btn" not in fp
+    # only the editor's button is pressed by it (fpLit: lit while the
+    # list can be seen); the notebook's ribbon button opens a
+    # repository's tab
+    lit = lift_fn(app, "fpLit")
+    assert "fpLit();" in fp and "#files-btn" not in fp
+    assert "var b=$('#vw-files')" in lit and "#files-btn" not in lit
     # the list is the editor's: a pane opened before it loads asks for it
     assert ("if(open) jvDeck.then(function(){if(APP.pjRender) "
             "APP.pjRender();});") in fp

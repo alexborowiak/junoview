@@ -195,7 +195,7 @@ console.log('@'+JSON.stringify([nos,S('\\ref{sec:m}'),S('\\autoref{sec:m}'),
 """)
     assert got == [["1", "1.1", "1.2", "1.2.1", "2", "2.0.1", ""], "2.1",
                    "Section 2.1", "section 2.1", "Section 2.1", "Methods",
-                   "sections 2.1 and 3", "2.1"]
+                   "sections 2.1 and 3", "(2.1)"]
 
 
 def test_a_multi_line_equation_numbers_each_line():

@@ -80,7 +80,7 @@ def press(pg, words, within="#rf-body"):
 
 
 def src_fill(pg, ok="#src-ok", **fields):
-    """The Add source form: its kind pressed by name, its fields typed by
+    """The Add reference form: its kind pressed by name, its fields typed by
     BibTeX name, "Cite it as" last; then Add (or `ok`)."""
     pg.wait_for_function("!document.getElementById('src-dlg').hidden")
     kind = fields.pop("kind", None)
@@ -111,7 +111,7 @@ def test_global_references_the_tab_and_a_file_carrying_its_copy(app):
     assert pg.evaluate("document.getElementById('ot-refs').classList"
                        ".contains('current')")
     assert pg.evaluate("location.hash") == "#/references"
-    press(pg, "Add source")
+    press(pg, "Add reference")
     src_fill(pg, kind="Journal article", author="Smith, Jo",
              title="Sea ice", year="2020", journal="Nature", key="smith2020")
     assert "@article{smith2020," in pg.evaluate("SemDeckRefs.text()")

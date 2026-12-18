@@ -185,7 +185,7 @@ def test_the_ribbon_has_the_kinds_and_a_direction(open_deck):
     assert pg.evaluate("document.getElementById('trans-dir').title"
                        ) == "Direction: from the top left"
     assert pg.evaluate("document.getElementById('deck-toast').textContent"
-                       ) == "This slide arrives: cover from the top left"
+                       ) == "Slide animation: cover from the top left"
     # the same kind again keeps its direction; another kind has its own
     pg.click("#trans-cover")
     pg.wait_for_timeout(150)
@@ -205,7 +205,7 @@ def test_the_ribbon_has_the_kinds_and_a_direction(open_deck):
         "Opening up and down", "Closing from top and bottom"]
     pg.click("#trans-dir-menu [data-dir='ho']")
     pg.wait_for_timeout(200)
-    # its natural length, and Give it to with the direction
+    # its natural length, and Apply to with the direction
     assert pg.evaluate("document.getElementById('trans-dur').value") == "0.7"
     pg.click("#trans-scope")
     pg.wait_for_timeout(250)

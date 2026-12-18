@@ -421,7 +421,7 @@ def test_the_pane_and_its_doors(out):
     assert "if(typeof chartPaneSync==='function') chartPaneSync();" in out
     pane = out.split("function chartPaneSync(now){")[1].split(
         "\n  function chartBoot(){")[0]
-    for word in ("Stacking", "Logarithmic value axis", "Data labels",
+    for word in ("A stacked chart", "Logarithmic value axis", "Data labels",
                  "Axis titles", "'Series'", "'Trend'", "'Line'", "'Right'",
                  "Edit numbers", "Refresh from table"):
         assert word in pane, word

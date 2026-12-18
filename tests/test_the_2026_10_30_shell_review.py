@@ -319,7 +319,9 @@ def test_each_tab_closes_by_its_own_close_and_more_than_three_ask():
     # and a repository's page closes its notebooks, staying open itself
     shell = lift_fn(src, "rpShell")
     assert "fpBtn('','exit','Close notebooks','Close every notebook '" in shell
-    assert "return k.indexOf('nb:')===0;}),'notebook');" in shell
+    # (its notebooks: the group's tabs and the ones it opened)
+    assert "return k.indexOf('nb:')===0;});" in shell
+    assert "tcClose(ks,'notebook');" in shell
     line = lift_fn(src, "rpGroupLine")
     assert "rt.grpClose.disabled=!n;" in line
 
@@ -525,9 +527,10 @@ def test_the_side_lists_new_menu_is_presentation_and_collection():
     menu = page[page.index('id="pr-newmenu"'):]
     menu = menu[:menu.index("</div>")]
     rows = re.findall(r'data-for="([^"]+)">([^<]+)</button>', menu)
-    # the two kinds of deck beside Presentation (a logbook, an endless
-    # starboard), each a thing of its own to make, not a choice inside New
-    # presentation as a poster is
-    assert rows == [("pr-new", "Presentation"), ("pr-newlog", "Logbook"),
+    # the kinds File's New and Home's New offer, each pressing its own
+    # real button
+    assert rows == [("welcome-newfolder", "Project"),
+                    ("pr-new", "Presentation"), ("pr-newpost", "Poster"),
+                    ("pr-newlog", "Logbook"),
                     ("pr-newstar", "Starboard"), ("pr-newnotes", "Notes"),
                     ("pr-newcol", "Collection")]

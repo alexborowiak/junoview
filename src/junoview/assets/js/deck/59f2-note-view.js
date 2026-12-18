@@ -332,7 +332,7 @@
         sp.setAttribute('contenteditable','false');
         sp.setAttribute('data-tex',m[0]);
         sp.textContent=m[1]!=null?'\\['+m[1]+'\\]':'\\('+m[2]+'\\)';
-        sp.title='A formula: press to change the formula';
+        sp.title='A formula. Click to change the formula';
         f.appendChild(sp);made.push(sp);
         last=m.index+m[0].length;any=true;
       }
@@ -353,6 +353,271 @@
     r.collapse(true);
     var s=getSelection();s.removeAllRanges();s.addRange(r);
     try{body.focus({preventScroll:true});}catch(e){}
+  }
+  /* ---- code blocks: a language, a theme, line numbers ------------------
+     A note's code is a run of code lines (<p data-st="pre">). The run says
+     its language, its theme and line numbers on its lines (data-cb,
+     "language,theme,1": 20 PARA_CB); unsaid, the language is guessed as a
+     pasted code box's is and the theme is the one a new code box gets. It
+     is coloured by the code boxes' highlighter (53b cbLines): on a card's
+     face, which is drawn afresh and never read back, and, while it is
+     written, in a copy laid over the words (jnCodeLayer), so the words
+     written stay plain. A line holding a link, a picture or a formula
+     keeps its own markup and is not coloured. */
+  function jnCbCan(){
+    return typeof cbLines==='function'&&typeof cbTheme==='function'
+      &&typeof cbGuess==='function';
+  }
+  /* {lang, th, ln} from a line's data-cb; pure */
+  function jnCbParse(v){
+    var m=/^([a-z0-9_-]{0,20}),([a-z0-9_-]{0,20}),(1?)$/.exec(String(v||''));
+    return m?{lang:m[1],th:m[2],ln:!!m[3]}:{lang:'',th:'',ln:false};
+  }
+  /* and back again: '' when nothing is said; pure */
+  function jnCbStr(o){
+    var s=String((o&&o.lang)||'')+','+String((o&&o.th)||'')+','+(o&&o.ln?'1':'');
+    return s===',,'?'':s;
+  }
+  /* the runs of code lines in el, each a list of its <p>s */
+  function jnCbRuns(el){
+    var runs=[],run=null;
+    $$('[data-st="pre"]',el).forEach(function(p){
+      if(run&&run[run.length-1].nextElementSibling===p) run.push(p);
+      else {run=[p];runs.push(run);}
+    });
+    return runs;
+  }
+  /* a code line's words, a break in it a "\n" (the break the browser
+     keeps at the end of a line is none) */
+  function jnCbText(p){
+    var out='';
+    function walk(n){
+      for(var c=n.firstChild;c;c=c.nextSibling){
+        if(c.nodeType===3) out+=c.nodeValue;
+        else if(c.nodeName==='BR') out+='\n';
+        else if(c.nodeType===1) walk(c);
+      }
+    }
+    walk(p);
+    out=out.replace(/\u200b/g,'');
+    return /\n$/.test(out)?out.slice(0,-1):out;
+  }
+  /* what a run says, from the first of its lines that says it */
+  function jnCbOf(run){
+    for(var i=0;i<run.length;i++){
+      var v=run[i].getAttribute('data-cb');
+      if(v) return jnCbParse(v);
+    }
+    return jnCbParse('');
+  }
+  /* how a run is drawn: {o (what it says), lang, T (its theme), parts
+     (each line's words), src} */
+  function jnCbLook(run){
+    var o=jnCbOf(run),parts=run.map(jnCbText),src=parts.join('\n');
+    var lang=(o.lang&&typeof cbLangId==='function'&&cbLangId(o.lang))||cbGuess(src);
+    var th=o.th&&cbTheme(o.th).id===o.th?o.th
+      :(typeof cbThemeNew==='function'?cbThemeNew():'');
+    return {o:o,lang:lang,T:cbTheme(th),parts:parts,src:src};
+  }
+  /* a line's coloured lines, numbered from `from` (0: not numbered) */
+  function jnCbLinesHtml(lines,from){
+    if(!from) return lines.join('\n');
+    return lines.map(function(h,i){
+      return '<span class="jn-cbln" data-n="'+(from+i)+'">'+h+'</span>';
+    }).join('\n');
+  }
+  /* each line of a run, coloured: fn(p, html, numbered) */
+  function jnCbEach(run,k,fn){
+    var lines=cbLines(k.src,k.lang,k.T.id),at=0,num=1;
+    run.forEach(function(p,i){
+      var n=k.parts[i].split('\n').length;
+      fn(p,jnCbLinesHtml(lines.slice(at,at+n),k.o.ln?num:0),
+        !p.querySelector('a,img,.jn-math'));
+      at+=n;num+=n;
+    });
+  }
+  function jnCbCopy(src){
+    try{
+      navigator.clipboard.writeText(src).then(function(){toast('Code copied');},
+        function(){toast('The browser did not allow the copy');});
+    }catch(e){toast('The browser did not allow the copy');}
+  }
+  /* The row over a run's first line: its language and Copy, and, while
+     it is written, its language, theme and line numbers to choose
+     (o.set). */
+  function jnCbHead(k,o){
+    var h=jnEl('div','jn-cbh');
+    h.setAttribute('contenteditable','false');
+    h.style.color=k.T.fg;
+    function sel(label,items,now,fn){
+      var s=jnEl('select','jn-cbsel');
+      s.setAttribute('aria-label',label);s.title=label;
+      items.forEach(function(x){
+        var op=jnEl('option','',x[1]);op.value=x[0];
+        if(x[0]===now) op.selected=true;
+        s.appendChild(op);
+      });
+      s.addEventListener('change',function(){fn(s.value);});
+      h.appendChild(s);
+    }
+    function btn(ic,words,title,fn,cls){
+      var b=jnEl('button','jn-cbb'+(cls?' '+cls:''));b.type='button';
+      b.innerHTML=bic(ic);b.appendChild(jnEl('span','',words));b.title=title;
+      b.addEventListener('mousedown',function(e){e.preventDefault();e.stopPropagation();});
+      b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();fn(b);});
+      h.appendChild(b);
+      return b;
+    }
+    if(o&&o.set&&typeof CB_LANGS!=='undefined'&&typeof CB_THEMES!=='undefined'){
+      sel('The code\u2019s language',CB_LANGS.map(function(L){return [L.id,L.name];}),
+        k.lang,function(v){o.set({lang:v});});
+      sel('The code\u2019s colours',CB_THEMES.map(function(T){return [T.id,T.name];}),
+        k.T.id,function(v){o.set({th:v});});
+      var nb=btn('numlist','Line numbers','Number the lines of this code',
+        function(){o.set({ln:!k.o.ln});},'jn-cbb-ln');
+      nb.setAttribute('aria-pressed',String(!!k.o.ln));
+    } else {
+      var L=typeof cbLangOr==='function'?cbLangOr(k.lang):null;
+      h.appendChild(jnEl('span','jn-cbh-l',L?L.name:k.lang));
+    }
+    btn('copy','Copy','Copy this code',function(){jnCbCopy(k.src);});
+    return h;
+  }
+  /* A card's code, coloured: its words drawn afresh in the run's colours,
+     with its language and Copy over it */
+  function jnCodeFace(el){
+    if(!jnCbCan()) return;
+    jnCbRuns(el).forEach(function(r){
+      var k=jnCbLook(r);
+      if(!k.src.trim()) return;
+      jnCbEach(r,k,function(p,h,ok){
+        if(ok) p.innerHTML=h||'<br>';
+        p.classList.add('jn-cbf');
+        if(k.o.ln) p.classList.add('jn-cbn');
+        p.style.background=k.T.bg;p.style.color=k.T.fg;
+      });
+      r[r.length-1].classList.add('jn-cbl');
+      var hd=jnCbHead(k,null);
+      hd.style.background=k.T.bg;
+      r[0].parentNode.insertBefore(hd,r[0]);
+    });
+  }
+  /* The code being written, coloured. Under the words, each run's
+     background; over them, each line's coloured copy, the words' own ink
+     clear while it is there (deck.css .jn-cb-on), and the run's row of
+     choices. The words themselves are never touched, so nothing coloured
+     is written into the note; a choice is said on the run's lines, one
+     step of the words' undo. o: {ro} */
+  function jnCodeLayer(body,host,o){
+    if(!jnCbCan()) return null;
+    var under=jnEl('div','jn-cbly jn-cbly-u'),over=jnEl('div','jn-cbly jn-cbly-o');
+    under.setAttribute('aria-hidden','true');
+    host.appendChild(under);host.appendChild(over);
+    var raf=0,ro=null,lastSig='';
+    function soon(){
+      if(!raf) raf=requestAnimationFrame(function(){raf=0;paint();});
+    }
+    function stop(){
+      if(ro){ro.disconnect();ro=null;}
+      if(!host.querySelector('.jn-cbly')) host.classList.remove('jn-cb-on');
+      body.removeEventListener('input',soon);
+      window.removeEventListener('resize',soon);
+    }
+    /* the run a choice was made on, as the words are now */
+    function runOf(p0){
+      return jnCbRuns(body).filter(function(r){return r.indexOf(p0)>=0;})[0]||null;
+    }
+    function set(p0,ch){
+      var r=runOf(p0);if(!r) return;
+      var was=jnCbOf(r),now={lang:was.lang,th:was.th,ln:was.ln},x;
+      for(x in ch) now[x]=ch[x];
+      var v=jnCbStr(now);
+      function put(){r.forEach(function(p){
+        if(v) p.setAttribute('data-cb',v); else p.removeAttribute('data-cb');});}
+      if(body.__jvJ&&typeof edOp==='function') edOp(body,put); else put();
+      body.dispatchEvent(new Event('input',{bubbles:true}));
+      lastSig='';soon();
+    }
+    /* the caret's colour, the theme's ink of the run it is in */
+    function caret(looks){
+      var s=getSelection(),n=s&&s.rangeCount?s.getRangeAt(0).startContainer:null;
+      var fg='';
+      looks.forEach(function(x){
+        if(n&&x.run.some(function(p){return p===n||p.contains(n);})) fg=x.k.T.fg;});
+      if(!fg&&looks.length) fg=looks[0].k.T.fg;
+      host.style.setProperty('--jn-cb-caret',fg||'currentColor');
+    }
+    function paint(){
+      if(!body.isConnected){stop();return;}
+      var runs=jnCbRuns(body);
+      /* a line new to a block (typed, pasted, joined) says what the
+         block says, so its gutter is the block's */
+      if(!(o&&o.ro&&o.ro())) runs.forEach(function(r){
+        var v=jnCbStr(jnCbOf(r));
+        r.forEach(function(p){
+          if((p.getAttribute('data-cb')||'')===v) return;
+          if(v) p.setAttribute('data-cb',v); else p.removeAttribute('data-cb');
+        });
+      });
+      host.classList.toggle('jn-cb-on',runs.length>0);
+      var hr=host.getBoundingClientRect(),ox=hr.left+host.clientLeft,
+        oy=hr.top+host.clientTop,looks=[],sig=[];
+      runs.forEach(function(r){
+        var k=jnCbLook(r),a=r[0].getBoundingClientRect(),
+          z=r[r.length-1].getBoundingClientRect();
+        looks.push({run:r,k:k});
+        sig.push(jnCbStr(k.o),k.lang,k.T.id,k.src,
+          Math.round(a.left-ox),Math.round(a.top-oy),Math.round(a.width),
+          Math.round(z.bottom-a.top),r.map(function(p){
+            return Math.round(p.getBoundingClientRect().height);}).join(','));
+      });
+      var s=sig.join('\u0001');
+      if(s===lastSig){caret(looks);return;}
+      lastSig=s;
+      under.textContent='';over.textContent='';
+      var inks=[];
+      looks.forEach(function(x){
+        var r=x.run,k=x.k,a=r[0].getBoundingClientRect(),
+          z=r[r.length-1].getBoundingClientRect();
+        var bg=jnEl('div','jn-cbbg');
+        bg.style.cssText='left:'+(a.left-ox)+'px;top:'+(a.top-oy)+'px;width:'
+          +a.width+'px;height:'+(z.bottom-a.top)+'px;background:'+k.T.bg;
+        under.appendChild(bg);
+        jnCbEach(r,k,function(p,h,ok){
+          inks.push([p,ok]);
+          if(!ok) return;
+          var q=p.getBoundingClientRect(),cs=getComputedStyle(p),ln=jnEl('div','jn-cbline');
+          ln.style.cssText='left:'+(q.left-ox)+'px;top:'+(q.top-oy)+'px;width:'
+            +q.width+'px;height:'+q.height+'px;color:'+k.T.fg+';font:'+cs.font
+            +';letter-spacing:'+cs.letterSpacing+';tab-size:'+cs.tabSize
+            +';padding:'+cs.paddingTop+' '+cs.paddingRight+' '+cs.paddingBottom
+            +' '+cs.paddingLeft+';text-indent:'+cs.textIndent+';white-space:'
+            +cs.whiteSpace+';overflow-wrap:'+cs.overflowWrap+';word-break:'
+            +cs.wordBreak+';text-align:'+cs.textAlign;
+          if(k.o.ln) ln.classList.add('jn-cbn');
+          ln.innerHTML=h||'\u200b';
+          over.appendChild(ln);
+        });
+        var hd=jnCbHead(k,o&&o.ro&&o.ro()?null:{set:function(ch){set(r[0],ch);}});
+        hd.style.left=(a.left-ox)+'px';hd.style.top=(a.top-oy)+'px';
+        hd.style.width=a.width+'px';
+        over.appendChild(hd);
+      });
+      /* a plain line's own ink goes clear under its copy; marked out of
+         the words' undo, and never written (paraAttrs reads no class) */
+      function ink(){inks.forEach(function(x){
+        if(x[0].classList.contains('jn-cb-ink')!==x[1])
+          x[0].classList.toggle('jn-cb-ink',x[1]);});}
+      if(typeof eqQuiet==='function') eqQuiet(body,ink); else ink();
+      caret(looks);
+    }
+    body.addEventListener('input',soon);
+    ['keyup','mouseup','focus'].forEach(function(t){body.addEventListener(t,soon);});
+    window.addEventListener('resize',soon);
+    if(typeof ResizeObserver==='function'){ro=new ResizeObserver(soon);ro.observe(body);}
+    if(document.fonts&&document.fonts.ready) document.fonts.ready.then(soon);
+    soon();
+    return {paint:soon};
   }
   /* ---- the page's words: blocks, maths and embeds as they are written ---- */
   /* jnEdLinks's, for a note being written as a page (o.layout 'page'):
@@ -459,8 +724,8 @@
     where.title='This note is on the notes page “'+jnPageName(page)+'”';
     top.appendChild(where);
     /* the Outline, folded into a menu button on a narrow page */
-    var olDoor=jnBtn(bic('outline'),'Outline ▾','The note’s headings: a press '
-      +'goes to one',function(b){olMenu(b);},'jn-pgv-oldoor');
+    var olDoor=jnBtn(bic('outline'),'Outline ▾','The note’s headings: click '
+      +'one to go to it',function(b){olMenu(b);},'jn-pgv-oldoor');
     olDoor.hidden=true;
     top.appendChild(jnEl('span','jn-spring'));top.appendChild(olDoor);
     el.appendChild(top);
@@ -482,6 +747,7 @@
       if(roomRO) roomRO.disconnect();
       if(jnPgNow===V) jnPgNow=null;
       side.removeEventListener('click',sideClick,true);
+      document.removeEventListener('pointerdown',offPage,true);
       B.drawSoon();
       jnPageFocus();
       jnTabsRedraw();   /* its tab stays, no longer lit */
@@ -508,11 +774,11 @@
       clearTimeout(outT);
       outT=setTimeout(function(){
         aside.innerHTML='';
-        aside.appendChild(jnEl('h2','jn-pgv-oh','Outline'));
         var hs=heads();
-        if(!hs.length){
-          var none=jnEl('p','jn-none-s',OL_NONE);none.title=OL_HOW;
-          aside.appendChild(none);return;}
+        /* a note with no headings has no Outline: no heading over nothing
+           (the column keeps its room, so the first heading moves nothing) */
+        if(!hs.length) return;
+        aside.appendChild(jnEl('h2','jn-pgv-oh','Outline'));
         var ol=jnEl('ol','jn-pgv-out');
         olPairs=[];
         hs.forEach(function(h){
@@ -618,6 +884,28 @@
       if(side!==host&&side.contains(e.target)) V.close();
     }
     side.addEventListener('click',sideClick,true);
+    /* and a press off the note -- on the page around it, or on the bars
+       above where there is no control -- goes back to the notes, as it
+       closes a note open over them; not while a menu or a note over the
+       page takes that press */
+    function offPage(e){
+      var t=e.target;
+      if(e.button!==0||done||!t||!t.closest||V.ed.el.contains(t)) return;
+      /* (a menu or pop-up still showing takes the press itself) */
+      if((jnOpenNow&&jnOpenNow.el.isConnected)||document.querySelector('.jn-modal')
+         ||(typeof overlayStack!=='undefined'&&overlayStack.some(function(o){
+           return !o.menu.hidden&&o.menu.isConnected;}))) return;
+      var around=t===el||t===cols||t===mainCol||t===top||t===aside;
+      if(!around&&!t.closest('#edit-tools,.deck-qat,#apptop,.open-tabs-row,'
+        +'#rbn-tabs')) return;
+      /* a control pressed is used, not a way out (the notes page holding
+         the note is a region, and is no control) */
+      var ctl=t.closest('button,input,select,textarea,a,label,[role],[tabindex],'
+        +'[contenteditable]');
+      if(ctl&&!ctl.contains(el)) return;
+      V.close();
+    }
+    document.addEventListener('pointerdown',offPage,true);
     host.appendChild(el);
     host.classList.add('jn-paging');
     jnPgNow=V;

@@ -669,7 +669,7 @@ def test_the_review_reports_only_the_undecided_pictures(out):
     described, one decorative, one neither -- the review named exactly
     one."""
     # charts are asked too, so the noun is the object's own
-    assert "head:'This '+what+' does not say what it shows'," in out
+    assert "head:'This '+what+' has no description'," in out
     assert "if(a.dec||(a.alt&&String(a.alt).trim())) return;" in out
 
 

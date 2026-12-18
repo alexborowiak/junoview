@@ -2,16 +2,16 @@
  {
   "img": "step-1.webp",
   "caption": "Click Logbooks on Home, then New logbook",
-  "alt": "Home with Logbooks chosen: the New logbook, Open a Word file and Open/Import buttons above the list of logbooks.",
+  "alt": "Home with Logbooks chosen: the New logbook and Open/Import buttons above the list of logbooks, which holds Field notes.",
   "ring": [
-   6,
-   210,
-   240,
-   82
+   9,
+   236,
+   228,
+   70
   ],
   "zoom": [
    0,
-   41,
+   61,
    560,
    420
   ]
@@ -21,13 +21,13 @@
   "caption": "Click Title or Heading 1 on the Home tab, then type",
   "alt": "A new logbook called Field notes: a title, a subtitle, the heading Why September and a paragraph, under the Home tab's styles Normal, Title, Heading 1 and Heading 2.",
   "ring": [
-   514,
-   5,
-   291,
-   103
+   995,
+   93,
+   288,
+   102
   ],
   "zoom": [
-   380,
+   859,
    0,
    560,
    420
@@ -38,14 +38,14 @@
   "caption": "Paste a chart into the text: the words below move down",
   "alt": "A chart of September sea ice extent placed in the running text of the logbook, between a paragraph and the heading What drives the loss.",
   "ring": [
-   548,
-   271,
+   563,
+   332,
    492,
    302
   ],
   "zoom": [
-   508,
-   208,
+   523,
+   268,
    572,
    429
   ]
@@ -53,16 +53,16 @@
  {
   "img": "step-4.webp",
   "caption": "Write past the foot of a page and the next page begins",
-  "alt": "The foot of page 1, numbered 1, and the top of page 2 with the heading Next steps, beside the Pages list showing both pages.",
+  "alt": "The foot of page 1, numbered 1, and the top of page 2 with the heading Next steps and the paragraphs under the heading.",
   "ring": [
-   601,
-   723,
-   185,
-   57
+   340,
+   512,
+   210,
+   71
   ],
   "zoom": [
-   414,
-   436,
+   165,
+   338,
    560,
    420
   ]

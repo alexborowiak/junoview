@@ -18,7 +18,8 @@ from junoview import assets
 
 def test_a_flip_mirrors_the_content():
     js = assets.load("js/deck/35-arranging.js")
-    assert "var FLIPPABLE={image:1,cell:1,flip:1,rect:1,video:1};" in js
+    assert ("var FLIPPABLE={image:1,cell:1,flip:1,rect:1,video:1,camera:1};"
+            in js)
     body = js.split("function flipSel(axis){")[1].split("\n  }\n")[0]
     assert "var key=horiz?'flipH':'flipV';" in body
     assert "if(a[key]) delete a[key]; else a[key]=1;" in body

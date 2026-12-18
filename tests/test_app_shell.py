@@ -22,7 +22,7 @@ def test_ribbon_group_counts(out):
     """The reader's ribbon is tabs over one band. Every group is named; each
     belongs to the Filters tab or the View tab.
     """
-    assert out.count('class="fgrp"') == 10
+    assert out.count('class="fgrp"') == 11
     assert out.count('class="fgrp fgrp-h"') == 2
     # View (the verbs on the tab strip, unnamed there), Show, Apply to,
     # Custom view, Tree (tree view only), Panels, Show as, Pages, Size,
@@ -213,7 +213,7 @@ def test_filter_panel_keeps_size_stepper_and_right_view_actions(out):
     ) in out
     # on the tab strip, at its end, where the editor's are
     assert ".ab-tabs #ab-view .abgrp-row,.ab-tabs #ab-view .btn-grp," in out
-    assert '<span class="btxt">Match document</span></button>' in out
+    assert '<span class="btxt">Match notebook</span></button>' in out
 
 
 def test_view_group_stays_one_unit_and_present_bar_is_one_flow(out):
@@ -457,7 +457,7 @@ def test_lineage_sidebar_and_restorable_hash_routing(out):
     flood); a new view pushes, so Back returns to the previous one. A
     late-mounting tab (web restore) satisfies a still-pending initial route.
     """
-    assert "aria-label','Plot lineage'" in out.replace('"', "'")
+    assert "aria-label','Plot trace'" in out.replace('"', "'")
     # URL routing: a unique, restorable hash per view (#/doc/<stem>, #/pres/…)
     assert "function applyHash" in out and "APP.updateHash=updateHash" in out
     assert "'#/doc/'" in out and "'#/pres/'" in out

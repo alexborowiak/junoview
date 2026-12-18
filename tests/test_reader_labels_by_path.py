@@ -29,7 +29,8 @@ def run(body):
     src = ("var APP={shells:{'a.ipynb':{path:'/one/a.ipynb'},"
            "'b.ipynb':{path:'/two/a.ipynb'},'s':{}}};\n"
            + "".join(lift_fn(JS, n) + "\n" for n in
-                     ("markKey", "keyedGet", "keyedPut", "viewExportName"))
+                     ("markKey", "keyedGet", "keyedPut", "viewExportName",
+                      "vxTitle"))
            + "console.log(JSON.stringify((function(){" + body + "})()));")
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
@@ -63,9 +64,10 @@ def test_an_old_store_is_read_until_the_path_has_its_own():
 
 def test_the_file_is_named_for_the_notebook():
     got = run("""return [viewExportName('Climate analysis.ipynb'),
-      viewExportName('a/b:c'),viewExportName('')];""")
+      viewExportName('a/b:c'),viewExportName(''),
+      viewExportName('col::Best bits')];""")
     assert got == ["Climate analysis (view).html", "a b c (view).html",
-                   "notebook (view).html"]
+                   "notebook (view).html", "Best bits (view).html"]
 
 
 def test_the_door_is_on_the_ribbon_with_its_two_rows():

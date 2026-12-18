@@ -37,7 +37,7 @@ it came from. <b>Run the scripts in this notebook&rsquo;s figures</b> runs
 them in place, and that notebook is not asked about again. Your own files,
 folders and projects run as they are.</li>
 <li>Every open notebook is a <b>tab</b> along the top (or down the
-side: <b>Tabs at side</b>, at the right of the tabs): click to switch,
+side: <b>Tabs at the side</b>, at the right of the tabs): click to switch,
 <b><i data-ic="exit"></i></b> closes. <b>Info</b> &rsaquo;
 <b><i data-ic="reload"></i> Reload</b> reads the notebook again after
 you re-run the notebook in Jupyter &mdash; in the web version too, for a
@@ -240,7 +240,7 @@ selected box</span>
 <span>Superscript / subscript the highlighted characters</span>
 <span><kbd>Ctrl</kbd>+<kbd>K</kbd></span>
 <span>Link to a web page or slide (nothing selected: find a notebook or
-deck)</span>
+presentation)</span>
 <span><kbd>Ctrl</kbd>+<kbd>Space</kbd></span>
 <span>Clear formatting &mdash; the highlighted words, or the whole box
 back to its text style</span>
@@ -299,8 +299,8 @@ one.</li>
 keeps it), <b>Its code</b> links the code that makes it, <b>Link a
 cell</b> links any cell from an open notebook. What is linked hangs
 under the card behind <b>Linked: &hellip;</b>, which folds it away and
-brings it back. <b>Up</b>, <b>Down</b> and <b>Remove</b> (with Undo)
-arrange it.</li>
+brings it back. <b>Earlier</b>, <b>Later</b> and <b>Remove</b> (with
+Undo) arrange it.</li>
 <li>A collection keeps its own copy of every cell, so it opens without
 the notebooks and does not change when you re-run one. <b>Update from
 notebooks</b> takes the current copy of every cell whose notebook is
@@ -309,7 +309,8 @@ open. It saves, opens, renames and deletes like a presentation.</li>
 The feed is one column you scroll down. The <b>canvas</b> is an endless
 board you scroll both ways (Shift+wheel goes sideways; drag where there
 is no box to pan; the arrow keys pan it too): each card, with what is
-linked under it, is a box. Drag a box by its head to move it and by its
+linked under it, is a box. It first opens fitted to the window, in as
+many columns as fill it. Drag a box by its head to move it and by its
 bottom-right corner to resize it &mdash; it snaps to an 8px grid, and
 holding <kbd>Alt</kbd> lets it go anywhere; double-click the corner and
 it is as tall as its content again. With a box selected the arrow keys
@@ -318,7 +319,8 @@ move it (<kbd>Shift</kbd> for bigger steps) and
 back, and so does pressing Arrange, Fit all or a zoom button meanwhile.
 <b>Out</b>, <b>In</b> and the percentage (click it for 100%), or
 <kbd>Ctrl</kbd>+wheel over the canvas, zoom; <b>Fit all</b> shows every
-box, however far apart; <b>Arrange</b> puts them back in neat columns.
+box, however far apart; <b>Arrange</b> puts them back in neat columns
+that fill the window, and fits them to it.
 Boxes never cover each other unless you put one there. A box that
 grows &mdash; <b>Show code</b>, a note being written, a bigger <b>Text
 size</b>, a taller window &mdash; moves the boxes it would cover down out
@@ -371,6 +373,11 @@ over it and goes with it wherever the box goes &mdash; dragged, moved
 down by a box that grew, arranged &mdash; and goes when the Filters hide
 the box. Drag it off and it stands on its own. The Filters never hide
 a text box or shape. In the feed each is a card in its place.</li>
+<li><b><i data-ic="image"></i> Add a picture</b> puts a picture from your
+computer in the collection, with its file's name as its title (its
+<b>Title</b> button changes the words under it). It is a box like a
+text box: dragged by itself, sized by its corner, made into a slide of
+its own by <b>Make slides</b>.</li>
 <li><b><i data-ic="appear"></i> Animate</b>, on every box's bar on the
 canvas, gives that box its own way in when the canvas plays (the slide
 editor's entrances, and <b>Typewriter</b> for a text box's or a note's
@@ -384,7 +391,7 @@ lists the sections the cells came from in their notebooks (and your
 notes), so one chapter's code can show while another's stays folded.
 A cell collected before keeps its notebook's section once that notebook
 is open.</li>
-<li><b>Make as presentation</b> (at the top of a collection) makes each
+<li><b>Make slides</b> (at the top of a collection) makes each
 ticked box a slide of a new presentation: untick to leave one out,
 <b>Up</b>/<b>Down</b> or drag to reorder. The presentation keeps the
 copies, so it opens without the notebooks. A text box or shape on a
@@ -394,16 +401,17 @@ animations: a box's way in is its slide's, a text box or shape on it
 comes in on a click of its own, and movements keep moving. <b>Make as
 collection</b> brings a slide's shapes and filled text boxes back as
 text boxes and shapes. In a narrow window the top's
-buttons say less (<b>Make slides</b>), and those with no room go under
+buttons say less (<b>Update</b>), and those with no room go under
 <b>More</b>.</li>
 <li>The two stay linked, the same boxes underneath:
 <b><i data-ic="newcol"></i> Collection</b>, beside the slide count, goes
 <b>back to the
-collection</b>, and its <b>Open as slides</b> comes back. <b>Update from the
+collection</b>, and its <b>Open slides</b> comes back. <b>Update from the
 collection</b> (Home &rsaquo; <b>Update &#9662;</b>, or <b>File &#9662;</b>)
 brings its changes over and keeps your edits to the slides. <b>File
 &#9662;</b> &rsaquo; <b>Make a collection of its figures</b> goes the other
-way.</li>
+way: a notebook's figures become collected cells, the slides' pictures
+and charts become pictures, and words become notes.</li>
 </ul>
 
 <h3 id="help-custom-views">Custom views &mdash; a styled, filtered copy of the notebook</h3>
@@ -437,20 +445,20 @@ document to its normal styling.</li>
 <ul>
 <li>Open notebooks and presentations are <b>one list</b>: tabs along
 the top bar, with <b>Home</b> before them &mdash; or, if you prefer, a
-list down the left side &mdash; <b>Tabs at side</b>, at the right end of that bar,
+list down the left side &mdash; <b>File &rsaquo; Tabs at the side</b>
 switches, and <b>Tabs on top</b>, at the foot of that list, switches
 back. Never both. <b>File &#9662;</b> is where you make something new, open a
 presentation, <b>Save</b> the one on screen, and choose the theme. The top is laid out as PowerPoint's
-is: the title row has your tabs on the left, the command search in the
-middle and Save, Autosave and undo on the right; File starts the row
-under it, with Find, Full screen and Present at that row's end. As a
+is: the title row has your tabs on the left and the command search in
+the middle; File starts the row under it, with Save, Autosave and
+Present at that row's end. Undo is at the bottom right. As a
 side list, the <b><i data-ic="autohide"></i></b> buttons at its foot
 collapse or auto-hide it.</li>
 <li><b>File &#9662; &rsaquo; Presentation</b> (under New) makes one and
 asks one question over it: its <b>name</b>, what it <b>starts as</b> and,
 the first time, where files are <b>kept</b> (a folder on this computer, or
 this browser for now). It starts as <b>Blank</b> (marked, and Enter keeps
-it), or as a deck already laid out the way that kind of talk runs &mdash; a
+it), or as a presentation already laid out the way that kind of talk runs &mdash; a
 <b>conference talk</b>, a <b>lab meeting</b>, a <b>thesis defence</b> with a
 section per chapter, an A0 <b>poster</b>, or a template of yours. Press a
 card and the presentation behind the question becomes it. Section names
@@ -473,10 +481,10 @@ file that is not kept unless you change it afterwards. The first time you
 open a presentation, a logbook or a starboard, its basics play by
 themselves.</li>
 <li>A presentation opens straight in the <b>slide editor</b>. Add
-content with <b><i data-ic="cellcard"></i> From notebook</b> (Objects tab, under Place)
+content with <b><i data-ic="cellcard"></i> From notebook</b> (Insert tab)
 &mdash; a draggable, resizable frame
 that holds any notebook card: drop it on the slide, then click a card in
-your notebook (from <i>any</i> open tab, so one deck can mix several
+your notebook (from <i>any</i> open tab, so one presentation can mix several
 notebooks) to fill it; swap later with <b><i data-ic="swap"></i>
 Replace</b>. With no notebook open, <b>From notebook</b> opens one first. Pick a slide
 layout from the diagrams (full, halves, rows, quarters, a
@@ -494,7 +502,7 @@ flowchart shapes, callouts, stars, brackets) and <b><i data-ic="image"></i> Imag
 alignment, bold / italic / underline, line thickness, dash, fill and a
 smooth opacity slider. <b>Highlight</b> part of a text box to recolour just
 that run.</li>
-<li><b><i data-ic="pen"></i> Draw</b> (<i>Objects &rsaquo; Draw</i>) stays on
+<li><b><i data-ic="pen"></i> Draw</b> (<i>Insert &rsaquo; Draw</i>) stays on
 until <kbd>Esc</kbd>, and the ribbon&rsquo;s Drawing group holds the pen: its
 colour and thickness, the brush &mdash; <b>Pen</b>, <b>Pencil</b>,
 <b>Marker</b> or <b>Highlighter</b> &mdash; and how much each stroke is
@@ -513,10 +521,14 @@ links on words travel to and from <code>.pptx</code>.</li>
 <li><b>AutoCorrect</b> tidies as you type, the way PowerPoint does:
 straight quotes curl, a double hyphen becomes an en dash (a third makes
 an em dash), (c) (r) (tm) become &copy; &reg; &trade;, three dots an
-ellipsis, and -&gt; &lt;- =&gt; become arrows. <kbd>Ctrl</kbd>+<kbd>Z</kbd>
+ellipsis, and -&gt; &lt;- =&gt; become arrows. A space or a full
+stop after a common slip puts it right (teh, adn, recieve, a lone i), and
+a space after a web address makes it a link. <kbd>Ctrl</kbd>+<kbd>Z</kbd>
 straight after puts back what you typed. It leaves Markdown boxes, code,
-equations and <code>$maths$</code> alone, and <i>Text &rsaquo;
-AutoCorrect</i> turns it off (or on again) for this browser. In a
+equations and <code>$maths$</code> alone. <i>Text &rsaquo; AutoCorrect &#9662;</i>
+(<i>Review</i> in a logbook, <i>Insert</i> in notes) lists every correction: untick the ones you do
+not want, add replacements of your own (omw for on my way), or turn it all
+off. The list is kept in this browser. In a
 logbook&rsquo;s text, Markdown&rsquo;s marks at the start of a line make what
 they mean: <code>#</code> and a space is Heading 1, <code>##</code> and
 <code>###</code> the two under it, and <code>&gt;</code> a quotation, as
@@ -558,8 +570,8 @@ New slide makes, and to the empty slots a new layout makes; Create slides
 can borrow it too, by the presentation&rsquo;s name under <b>Add
 animations</b>. In the slide sorter, pick slides and press
 <b>Animate</b>. One Ctrl+Z undoes it.</li>
-<li><b>Text effects.</b> With a text box selected, <i>Style &rsaquo; Text
-effects &#9662;</i> has character spacing (very tight to very loose, or a number), and
+<li><b>Text effects.</b> With a text box selected, <i>Text box &rsaquo;
+Effects &#9662;</i> has character spacing (very tight to very loose, or a number), and
 the words&rsquo; own outline, shadow and glow, each with a colour and numbers
 of its own. Highlight some words first and the effects are those
 words&rsquo; alone; the panel says which. A .pptx has them as
@@ -577,7 +589,7 @@ a push, a wipe, a cover or an uncover comes from, corners too, and which way
 a split goes. <b>Duration</b> is how long the transition takes, in seconds;
 picking a kind or a direction plays it over the slide, and <b>Preview</b>
 beside it plays it again;
-<i>Give it to</i> passes the transition, its direction and its length to
+<i>Apply to</i> passes the transition, its direction and its length to
 other slides. A thumbnail's right-click has the same choices for a slide and
 for a section. A standalone HTML page plays them, and a .pptx keeps each as
 PowerPoint's own, with its direction and its length (Move as Morph).</li>
@@ -644,8 +656,8 @@ the selected item reaches; <b><i data-ic="grid"></i> Grid</b>
 (<kbd>G</kbd>) a 20mm print
 margin plus twelve columns that items <b>snap</b> to;
 <b><i data-ic="dockright"></i> Side toolbar</b> to move this toolbar
-to the right edge, which a tall poster wants. <b><i data-ic="expand"></i> Full screen</b>, on the top bar
-beside Present, edits with the browser chrome gone &mdash; unlike Present,
+to the right edge, which a tall poster wants. <b><i data-ic="expand"></i> Full screen</b>, on the
+<i>View</i> tab, edits with the browser chrome gone &mdash; unlike Present,
 every tool stays.
 Guides never print or export.</li>
 <li>Dragging <b>snaps</b> to the page's edges and centre (cyan guides), to
@@ -688,9 +700,9 @@ side, a range or a section), what on them (headings, text, figures and
 pictures, tables, shapes and lines) and whether they show as outlines or
 faint copies. The overlay is never printed, exported or presented.</li>
 <li><b>Lines and arrows.</b> <i>Style</i> sets solid, dashed, dotted,
-dash-dot or long dash. <i>Ends</i> picks the head at <b>each end
+dash-dot or long dash. <i>Start</i> and <i>End</i> pick the head at <b>each end
 separately</b> &mdash; triangle, stealth, open, diamond, round or bar, in
-four sizes &mdash; so a double-headed arrow is just picking a head at
+four sizes under <i>Arrow size</i> &mdash; so a double-headed arrow is just picking a head at
 both. <i>Curve</i> makes it curved either way, elbowed round
 a corner, or straight again. Drop an arrow's endpoint <b>onto an item</b> and it attaches:
 the arrow then follows that item around, sliding along its border as
@@ -721,8 +733,7 @@ works as it does with the mouse: touch something to select it, drag it
 to move it, drag a handle to size or turn it, tap twice to type in a
 box, and hold a finger still for the menu a right-click opens. While
 presenting, swipe left for the next step and right for the last.</li>
-<li><b>Slide sorter.</b> <i>View &rsaquo; Slide sorter</i> (or the
-<i>Slide 3 of 14</i> readout at the head of the slide list) shows every slide as
+<li><b>Slide sorter.</b> <i>View &rsaquo; Slide sorter</i> shows every slide as
 a tile. Click to pick one, <kbd>Ctrl</kbd>+click to add or take out,
 <kbd>Shift</kbd>+click for a run, <kbd>Ctrl</kbd>+<kbd>A</kbd> for all;
 drag the picked slides to a new place (they join the section they land
@@ -748,7 +759,7 @@ away, <b>Merge cells</b> joins the rectangle into one cell with their
 words gathered in it, <b>Split</b> unmerges a merged cell or divides
 one cell into two columns or two rows, and <b>Cell fill</b> colours the
 chosen cells (the words turn dark on a light fill so they still read).
-<b>Table style</b> gives the whole table a look in this deck's own
+<b>Table style</b> gives the whole table a look in this presentation's own
 colours, with <i>Header row</i>, <i>Banded rows</i> and <i>First
 column</i> saying where it shows. Merged cells and fills export to a
 <code>.pptx</code> as PowerPoint's own and come back when one is
@@ -763,7 +774,7 @@ becomes a list as you type: <kbd>Tab</kbd> indents it,
 <kbd>Shift</kbd>+<kbd>Tab</kbd> takes it back out. Code pasted into an
 empty box becomes a code block, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>
 pastes it as plain text instead.</li>
-<li><b>Find a shape.</b> <i>Objects &rsaquo; Shapes &rsaquo; All shapes</i>
+<li><b>Find a shape.</b> <i>Insert &rsaquo; Shapes &rsaquo; All shapes</i>
 has every shape in its group, with a search at the top: type
 <i>circle</i>, <i>callout</i> or <i>arrow</i> (a shape is found by the
 words people use for it, not only its name) and press <kbd>Enter</kbd>
@@ -778,7 +789,7 @@ it is a shape again.</li>
 the corners are, an arrow's head, where a callout points (drag the pointer
 onto what it speaks of). On the Object tab <i>Corners</i> is the radius as a
 number, for a plain rectangle too, and <i>Adjust</i> has every value.</li>
-<li><b>Icons.</b> <i>Objects &rsaquo; Icons</i> holds simple line icons
+<li><b>Icons.</b> <i>Insert &rsaquo; Icons</i> holds simple line icons
 &mdash; a tick, arrows, a warning, a lightbulb, people, charts, a
 calendar and more. Click one, then drag on the slide (it stays square),
 or just click the slide for one of the usual size. An icon is a shape:
@@ -786,7 +797,7 @@ its line colour, weight, fill, rotation, flip and shadow are the
 shape's, it keeps its proportions when resized, and a .pptx carries it
 as a freeform PowerPoint can edit. Search finds them by the words people
 use (<i>lightbulb</i>, <i>settings</i>, <i>refresh</i>).</li>
-<li><b>Diagrams.</b> <i>Objects &rsaquo; Diagram</i> makes a
+<li><b>Diagrams.</b> <i>Insert &rsaquo; Diagram</i> makes a
 <b>process</b> (steps in a row with arrows), a <b>cycle</b> (steps round
 a ring), a <b>list</b> or a <b>hierarchy</b> from steps typed one to a
 line &mdash; <kbd>Tab</kbd> puts a line under the one above it, which is
@@ -795,7 +806,7 @@ how a hierarchy branches and a list gets sub-points. The preview is what
 is ordinary boxes and arrows in one group: double-click a box to type in
 it, move a box and its arrows follow, recolour or delete any of it, and
 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> ungroups it. It wears the
-deck&rsquo;s colours, so a new theme restyles it, and a .pptx carries
+presentation&rsquo;s colours, so a new theme restyles it, and a .pptx carries
 it as boxes and connectors PowerPoint can edit.</li>
 <li><b>Code walkthrough.</b> Select a code box and press <i>Code &rsaquo;
 Walkthrough</i> (or <i>Animation &rsaquo; Code walkthrough</i>): drag over
@@ -808,7 +819,7 @@ whole code, or the code&rsquo;s output, which then appears on that click.
 keeps a box short: the code moves to the lines that are lit. The steps
 follow the code as you edit it. A PDF with a page for each click has a page
 a step, and a .pptx has them as animations.</li>
-<li><b>Mermaid diagrams.</b> <i>Objects &rsaquo; Diagram</i>, then
+<li><b>Mermaid diagrams.</b> <i>Insert &rsaquo; Diagram</i>, then
 <b>Mermaid text</b>: a flowchart, a sequence, class, state or entity
 diagram, a Gantt chart, a pie, a mind map, a timeline, a git graph and
 more, drawn from a few lines of <a href="https://mermaid.js.org/"
@@ -825,7 +836,8 @@ diagram</b> on Shift+right-click. A <code>```mermaid</code> block in a
 notebook&rsquo;s Markdown is drawn too. Drawing needs the internet the
 first time; what is drawn does not. A .pptx has the diagram as a drawing
 with its text in the alt text.</li>
-<li><b>Typefaces.</b> The typeface list on <i>Style</i> draws every name
+<li><b>Typefaces.</b> The typeface list (on <i>Text box</i>, with a text box
+selected) draws every name
 in its own face, and the faces you used last are at the top under
 <b>Recently used</b>. <i>Other</i> takes any font installed on
 this computer by name.</li>
@@ -838,16 +850,16 @@ for Ctrl+Z. The corrections are settings over the picture, and the
 picture file is never altered, so <i>Reset picture</i> puts the picture
 back as it came. A .pptx keeps brightness, contrast and greyscale as
 PowerPoint's own corrections; any other colour saturation stays in the
-deck, and the export says so.
+presentation, and the export says so.
 <i>Blur</i> and <i>Sharpen</i> are sliders there too. <i>Recolour</i> draws
-the picture between two colours: sepia, black and white, a deck colour, or
+the picture between two colours: sepia, black and white, a theme colour, or
 the two you choose. Under <i>Transparent colour</i>, <i>Pick from the
 picture</i> makes the colour you click see-through, and <i>Near</i> says how
 near a colour has to be to go with it. A .pptx has a recolour, and a
 transparent colour picked exactly, as PowerPoint's own; the rest is drawn
 into the picture there.</li>
 <li><b>Picture and pattern fills.</b> <i>Picture or pattern</i>, in a
-shape's <i>Fill</i> menu or a text box's <i>Box style</i>, fills with a
+shape's <i>Fill</i> menu or a text box's <i>Box colour</i>, fills with a
 picture from this computer, cropped to fit (<i>Across</i> and <i>Down</i>
 say which part shows) or tiled at the size you give, or with one of
 PowerPoint's patterns in two colours. A table's <i>Fill</i> menu and
@@ -855,15 +867,15 @@ PowerPoint's patterns in two colours. A table's <i>Fill</i> menu and
 PowerPoint's own fills.</li>
 <li><b>Blend.</b> <i>Style &rsaquo; Blend &#9662;</i> mixes what you have
 selected with what is under it: Multiply, Screen, Overlay, Darken, Lighten
-and more. A text box's is in <i>Box style</i>, beside Opacity. PowerPoint
+and more. A text box's is on its <i>Text box</i> tab, beside Opacity. PowerPoint
 mixes nothing, so a .pptx has a picture of the object and what is under
 it.</li>
 
 <li><b>Shadow.</b> <i>Style &rsaquo; Shadow &#9662;</i> puts a shadow
 under what you have selected: <b>soft</b> (just off the page),
 <b>hard</b> (a flat offset copy), <b>lifted</b> (a card held up) or
-none. Under those, <b>Shadow options</b> set the shadow's colour (a deck
-colour follows the deck), opacity, blur, distance and angle; blur and
+none. Under those, <b>Shadow options</b> set the shadow's colour (a theme
+colour follows the theme), opacity, blur, distance and angle; blur and
 distance are in points on this page. With no shadow, changing a shadow
 option starts from soft, and picking soft, hard or lifted keeps the
 shadow's colour. A drawn shape's shadow follows the shape and a
@@ -879,7 +891,7 @@ figure, a flip book or a clip is mirrored; a text box's words never are.
 With several selected, their places mirror across the selection too.
 A .pptx keeps the flips as PowerPoint's own.</li>
 <li><b>Check accessibility.</b> <i>Review</i> (on View) lists six
-checks; <b>Accessibility</b> goes through the whole deck for pictures
+checks; <b>Accessibility</b> goes through the whole presentation for pictures
 and charts with no alt text, slides whose heading is not the first thing
 a screen reader reads, and words too faint against what is behind them
 (below 4.5:1, or 3:1 for large words). Each finding has its fix beside it
@@ -895,8 +907,7 @@ words &mdash; and it is skipped. The button's tooltip says what is written
 so far, and <i>Review</i> lists every picture and chart nobody has
 decided about.</li>
 <li><b>Match.</b> <i>Object &rsaquo; Match</i> stays pressed until you
-click the object to match, on any slide. Its caret: <i>Match next
-object</i> or <i>Match current object</i>, <i>Multi-select</i>, and what
+click the object to match, on any slide. Its caret: <i>Copy this look to the next object</i> or <i>Copy the next object&rsquo;s look to this</i>, <i>Multi-select</i>, and what
 is matched (the look alone to start with).</li>
 <li><b>Lay these out like those.</b> Select some objects, choose
 <i>Arrange these like a group you click</i> under <i>Object &rsaquo;
@@ -950,7 +961,7 @@ the same list from the ribbon.</li>
 ever see. <b>Formatting</b> is the other kind of replace: pick an object
 as an example, tick which parts of its description to match (its type,
 typeface, size, colour, fill, line thickness), tick which fields to
-change, and sweep this slide or the whole deck. It tells you how many
+change, and sweep this slide or the whole presentation. It tells you how many
 objects on how many slides will change before you do it. Placed notebook
 cards are never rewritten by the text half &mdash; those words belong to
 the notebook.</li>
@@ -967,15 +978,15 @@ locked items too.</li>
 <b>Overview map</b>: every slide as a tile, grouped into its sections,
 with the current one ringed, optional ones labelled and anything the
 current version leaves out dimmed. Click a tile to go there; <kbd>Esc</kbd>
-closes it. It is a way of <i>looking</i> at the deck and moving around
+closes it. It is a way of <i>looking</i> at the presentation and moving around
 it &mdash; not a canvas you author on.</li>
 <li><b>Scroll view.</b> <i>View &rsaquo; Scroll view</i> puts every slide one
-under the next while you build, so you scroll through the deck instead of
+under the next while you build, so you scroll through the presentation instead of
 clicking from slide to slide. The slide that settles in the middle of the
 view is the one you are editing, and a click on any slide edits it there
 (with what you clicked selected). The tile beside it says what sits
-between the slides &mdash; <i>Faint line</i>, <i>Strong line</i>,
-<i>No line</i> or <i>Spaced</i>; click it for the next. It is the same choice
+between the slides &mdash; <i>Faint divider</i>, <i>Strong divider</i>,
+<i>No divider</i> or <i>Gap, no divider</i>; click it for the next. It is the same choice
 as the scrolling page&rsquo;s, and it is remembered.</li>
 <li><b>Slides across.</b> <i>View &rsaquo; Slides across</i> lays the slides side by side
 instead, left to right (it turns Scroll view on if it was off); click it
@@ -999,7 +1010,7 @@ grouping, so there are nine. <i>File &rsaquo; Ribbon layouts</i>
 whole arrangements, headed by family. Some favour familiar ways of
 working &mdash; a classic menu bar, tabbed ribbon, compact options bar,
 inspector, design panel or workspace strip. Others are built on a single
-idea: <i>Deck, slide, object</i> if you want to know
+idea: <i>Presentation, slide, object</i> if you want to know
 what a button will change before you click it, <i>Sources tab</i> if
 your figures come from a live notebook, <i>Everything in one row</i> if
 tabs themselves are the problem. A whole family differs by one decision
@@ -1016,15 +1027,15 @@ through. Nothing is ever lost: every layout holds the same controls, and
 Tuning individual buttons (right-click the ribbon) still works on top,
 and is remembered per layout.</li>
 <li><b>Have the content read.</b> <i>File &rsaquo; For review
-(.md)</i> writes the deck out as markdown &mdash; every slide's
+(.md)</i> writes the presentation out as markdown &mdash; every slide's
 words in reading order, its figures with the notebook anchor each came
 from, captions, notes and timings &mdash; so a colleague or a language
 model can review what it <i>says</i>. Copy it or save it as a
 <code>.md</code>; junoview stays offline, the text is what travels.
 Beside it are four checks on the content: a figure nothing mentions, a
-caption tied to no figure, two spellings of one thing, and a slide with
+caption with no figure, two spellings of one thing, and a slide with
 a lot on it. Each says what it counted, so you can disagree with it.
-(<i>Before you print</i> is the other list &mdash; that one is about ink
+(<i>Print check</i> is the other list &mdash; that one is about ink
 and millimetres.) Private notes never go into the export. A logbook is
 written as the document it is: headings, lists, tables, quotes and code as
 Markdown has them, footnotes at the foot of the file, a citation as
@@ -1033,7 +1044,7 @@ Quarto read them. The list beside a logbook&rsquo;s Markdown is what
 <i>Proofread</i> finds, and a press on a line goes to its words.</li>
 <li><b>Every version, and what changed.</b> <i>Home &rsaquo;
 History</i> lists a snapshot from every time you opened or saved
-this deck, and shows the one you pick beside the deck as it is now
+this presentation, and shows the one you pick beside the presentation as it is now
 &mdash; slide by slide, marked <i>changed</i>, <i>new</i>, <i>gone</i> or
 <i>moved</i>. The small diagrams keep a long history quick; use <b>Show
 full slides</b> on any row to see both slides in full, read only. Slides are
@@ -1058,7 +1069,7 @@ have drawn and pick <i>Only me</i>. It stays on your screen and in the
 presenter view, marked with a dashed amber edge so you can tell at a
 glance, and it is never drawn for the audience, never in an exported PDF
 and never in an exported <code>.pptx</code>. Like your speaker notes it <i>is</i> stored in
-the deck, so a deck file you hand to somebody contains it.</li>
+the presentation, so a presentation file you hand to somebody contains it.</li>
 <li><b>Comments.</b> <i>View &rsaquo; Comments</i> opens a pane of notes
 left <i>on</i> the work &mdash; &ldquo;this axis needs units&rdquo;,
 &ldquo;cut this?&rdquo;. Select an object and write to pin the comment to
@@ -1068,8 +1079,8 @@ spot you clicked. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd> starts one
 from anywhere in the editor. Each open comment shows as a small amber
 marker while you edit and as a count on its slide in the strip; answer it
 with <i>Reply</i>, and <i>Resolve</i> files it under <i>Resolved</i> and
-takes its marker away. <i>All slides</i> lists the whole deck&rsquo;s.
-Comments are kept by a project save and a <code>.junoview</code> file,
+takes its marker away. <i>All slides</i> lists the whole presentation&rsquo;s.
+Comments are kept by a project save and a <code>.junoview.html</code> file,
 like your notes, and are never in the show, a print, a <code>.pptx</code>
 or the exported web page.</li>
 <li><b>Find a slide mid-talk.</b> Press <kbd>/</kbd> while presenting
@@ -1131,20 +1142,20 @@ puts it again. While one
 is up a small bar in the bottom-left corner holds the three tools, six
 colours, <i>Undo</i>, <i>Erase all</i> and <i>Done</i>, and a click draws instead of
 moving on (the arrow keys still do). Ink stays on its slide for the rest
-of the talk and is never part of the deck by itself: when the show ends
+of the talk and is never part of the presentation by itself: when the show ends
 you are asked whether to <i>Keep ink</i> &mdash; each stroke then becomes
 a drawing on its slide, all taken back by one <kbd>Ctrl</kbd>+<kbd>Z</kbd>
 &mdash; or <i>Discard</i> it. <i>Keep for a PDF</i> leaves the slides alone and
 keeps the ink, what you cleared too: <i>Present &rsaquo; Lecture ink</i> prints
 the slides as at the end of the lecture, for students.</li>
-<li><b>Rehearse, and the deck remembers.</b> Every run of Present mode
+<li><b>Rehearse, and the presentation remembers.</b> Every run of Present mode
 that reaches a second slide and lasts half a minute is recorded, per
 slide and per section. The Speaker notes pane then tells you what you
 <i>actually</i> take beside the target you set, the presenter view shows
 &ldquo;usually 3:42&rdquo; under the clock, and the <i>Rehearsals</i> tab
 lists the lot with the sections totalled &mdash; a section is the unit
 you cut. The last twelve runs are kept, and they stay on this computer:
-sending someone your deck does not send them your rehearsal.</li>
+sending someone your presentation does not send them your rehearsal.</li>
 <li><b>Record narration.</b> <i>Present &rsaquo; Narrate</i>
 asks for the microphone and starts the show from this slide; whatever
 you say on each slide is kept as that slide&rsquo;s own recording, split
@@ -1155,17 +1166,17 @@ show</i>; the presenter view&rsquo;s Pause pauses it too. When the show
 ends you are asked whether to <i>Keep narration</i> &mdash;
 <kbd>Esc</kbd> keeps it as well; only <i>Discard</i> throws it away
 &mdash; and one <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it all back off.
-Unlike a rehearsal, narration belongs to the deck: it is saved with the
-project and in a <code>.junoview</code> file, the strip marks the slides
+Unlike a rehearsal, narration belongs to the presentation: it is saved with the
+project and in a <code>.junoview.html</code> file, the strip marks the slides
 that speak, and each one speaks when it comes up in the show. The Talk
 panel turns narration off for a talk you give yourself, and the Speaker
 notes pane plays or deletes a slide&rsquo;s recording.
-Your clicks are recorded too, so the deck presents itself: played back,
+Your clicks are recorded too, so the presentation presents itself: played back,
 each build comes when you clicked it and the next slide follows when
 the recording ends. Your own key or click on a speaking slide takes it
 back, and the Talk panel&rsquo;s <i>Recorded clicks</i> turns the clicks
 off for a talk while keeping the voice. The same recording runs a page
-from <i>Export as a web page</i> (<i>Play with narration</i>, beside
+from <i>Standalone HTML</i> (<i>Play with narration</i>, beside
 <i>Present</i>) and a <code>.pptx</code>, where it plays by itself with
 its clicks timed and the slide moving on.</li>
 <li><b>Speaker notes are markdown.</b> <code>**bold**</code>,
@@ -1177,11 +1188,11 @@ presenter view; and <code>{fig:id}</code> prints that figure&rsquo;s
 number, so a note that cites a figure stays right when the figures are
 renumbered. <i>Bigger editor</i> in the Speaker notes pane puts the slide, the
 text and the rendered result side by side.</li>
-<li><b>One deck, several lengths.</b> Right-click a slide to mark it
+<li><b>One presentation, several lengths.</b> Right-click a slide to mark it
 <b>optional</b>, or to put it in a named <b>custom show</b> (a 20-minute
-talk, a 5-minute one) &mdash; make one from <i>Present &rsaquo; Custom show
+talk, a 5-minute one) &mdash; make one from <i>Present &rsaquo; Custom shows
 &#9662; &rsaquo; New</i>. A slide that names no
-custom shows is in <b>all</b> of them, so an existing deck is already a
+custom shows is in <b>all</b> of them, so an existing presentation is already a
 complete "everything" show and turning one on excludes nothing until
 you say so. Pick which custom show to play, rename it or delete it from the
 same menu; deleting a custom show never deletes a slide, and a slide left
@@ -1194,7 +1205,7 @@ top of the screen to bring the bar (End show, Open now, Running
 late) for a moment, or click the tab to keep it until <i>Hide</i>.
 <kbd>Esc</kbd> stops presenting either way.</li>
 <li><b>Hide a slide.</b> <i>Present &rsaquo; Hide slide</i> (or right-click
-it in the strip) keeps a slide in the deck, in its place and with its
+it in the strip) keeps a slide in the presentation, in its place and with its
 number, and the show goes straight past it &mdash; PowerPoint's Hide
 Slide. The strip strikes its number through and says <b>hidden</b>. It is
 left out of a PDF and a scrolling page; a .pptx keeps it, hidden there
@@ -1208,11 +1219,12 @@ up and a click anywhere else moves the talk on; with it off,
 pointer. Pictures set to <i>Zoom together</i> all come up when one
 does.</li>
 <li><b>Versions of a slide.</b> A slide can have versions: the talk shows
-the starred one, and right-clicking a version makes it the main one.</li>
-<li><b>Linked copies.</b> <i>Object &rsaquo; Linked copy</i> creates a copy of the
+the main version, the one with the star, and right-clicking another
+makes that one the main version.</li>
+<li><b>Clones.</b> <i>Object &rsaquo; Clone</i> creates a clone of the
 selection: change one and the others follow. The &#9662; beside it says
 what stays linked (the same look, the same place, the style only, an exact
-set, or everything) and where the copy goes (beside it, on every slide, or
+set, or everything) and where the clone goes (beside it, on every slide, or
 on every slide after this one); the button does what you picked last.
 <i>Unlink</i> makes one an ordinary object again.</li>
 <li><b>Linked objects.</b> Select two or more objects and click
@@ -1232,9 +1244,9 @@ original is linked to, and keeps a clone in its set of clones.</li>
 &rsaquo; Link</i>'s caret or in Object info, draws an arrow for each link on
 the selected object, pointing to what it is linked to, the object the
 others were matched to; a link to another slide ends at a label naming that
-slide. <i>Link lines</i> on the View tab has <i>Show all links</i>, for every
-link on the slide with nothing selected, and <i>Show only</i>, for the types
-you choose.
+slide. <i>Link lines</i> on the View tab has <i>Entire slide</i>, an arrow
+for every link on the slide whatever is selected, and <i>Show only</i>, for
+the types you choose.
 Click a line to change what it links, reverse it or snip it.
 <i>Link graph</i> shows every object linked to the selected object, and
 the objects linked to those, in lanes; click an object to go to it.
@@ -1244,11 +1256,11 @@ the objects linked to those, in lanes; click an object to go to it.
 everything about the selected object in one place: what it is, where it
 is and how big, the file or notebook it came from, what it is linked to,
 and buttons for its history.</li>
-<li><b>Code that runs.</b> <i>Objects &rsaquo; Runnable code</i> places
+<li><b>Code that runs.</b> <i>Insert &rsaquo; Runnable code</i> places
 Python, R or JavaScript with a Run button down its side; what it prints, and
 any plot, appears under it and is kept with the presentation. A
 <i>Text &rsaquo; Code text</i> box is coloured code that does not run.
-Its language is on <i>Code</i> and its colour theme is on <i>Style</i>.
+Its language and its colour theme are on <i>Code</i>.
 The Code tab is always on the ribbon: <i>Code &rsaquo; Run all</i> and
 <i>Code &rsaquo; Clear all output</i> act on every runnable code box in the
 presentation with nothing selected. In the show, code is a picture of
@@ -1264,7 +1276,7 @@ like any plot.</li>
 <li><b>Scripts.</b> <i>Code &rsaquo; Scripts</i> opens a pane of the presentation&rsquo;s own <code>.py</code>, <code>.js</code> and <code>.R</code> files: <b>New script</b>, <b>Add files</b>, or drop files on the pane. Click one to edit it beside the slide, or <b>Full screen</b>. A script runs in the same variables as the code boxes, so the functions it defines are there for every box once it has run. A Python script whose name can be imported (<code>helpers.py</code>) is also a module: <code>import helpers</code> in any box finds it, as it is now. Tick <b>Run at start</b> and it runs before any other code: the first time code runs after the presentation is opened, and again after Restart. <b>Add button</b> puts a button on the slide that runs the script when you click it in the show; in the editor, <b>Run</b> beside the button runs it.</li>
 <li><b>Data folder.</b> <i>Code &rsaquo; Data folder</i> links a folder on this computer: Python code reads its files as a notebook reads the files beside it (<code>pd.read_csv("sales.csv")</code>), read again before every run and never copied into the presentation. Click it again to choose another folder or unlink it. Tick <b>Save what the code writes into this folder</b> there and the files a run makes or changes in the folder are written to disk after it, and the output says which; nothing is deleted, and the tick is kept on this computer only. Firefox and Safari can read a folder but not save into one.</li>
 <li><b>References.</b> The <i>References</i> tab, on every presentation
-and logbook. <b>Add source</b> keeps a journal article, book, chapter,
+and logbook. <b>Add reference</b> keeps a journal article, book, chapter,
 thesis, report or web page, typed in or filled in from its DOI, in this
 file, in the project&rsquo;s <code>.bib</code> or in the Global
 references; <b>Import .bib</b> reads one exported from Zotero, Mendeley or
@@ -1333,13 +1345,24 @@ i to viii, with the first chapter on page 1. Double-click the top or the
 bottom of a page to type its header or footer: <b>Different odd and even
 pages</b> there gives the even pages one of their own, <b>Different first
 page</b> the first page (or leaves it with none), and <b>Bottom of page,
-outside edge</b> on the menu numbers the pages as a book does.</li>
+outside edge</b> on the menu numbers the pages as a book does. On a later
+section&rsquo;s first page the box says <b>Different first page in this
+section</b>, for a chapter that opens without the running header.</li>
+<li><b>One section landscape, or in columns.</b> With sections in a logbook,
+<i>Layout</i> has a button beside <b>Columns</b> that says what Margins,
+Portrait, Landscape, Size and Columns change: <b>Whole logbook</b> or
+<b>This section</b>, the one the caret is in. So a wide table can have a
+landscape section of its own, with narrow margins, and the rest stays
+upright. <b>Columns</b> sets one, two or three columns of text; a page
+break in them starts the next column. <b>Size</b> has A4, A5, A3, B5,
+Letter, Legal and Tabloid. Print, PDF and the Word file keep each
+section&rsquo;s own page.</li>
 <li><b>A section is one thing.</b> Right-click a section divider in the
 strip to <b>move the whole run</b> up or down, or <b>duplicate every
 slide in it</b> &mdash; the copy gets its own name, because two runs
 called "Methods" is a puzzle rather than a section. Header and footer
-text can now number within the section as well as within the deck:
-<code>{n}</code> and <code>{N}</code> are the deck's, and
+text can now number within the section as well as within the presentation:
+<code>{n}</code> and <code>{N}</code> are the presentation's, and
 <code>{sn}</code>, <code>{sN}</code> and <code>{sec}</code> are the
 section's number, size and name &mdash; useful for a talk that runs in
 parts.</li>
@@ -1474,6 +1497,15 @@ least or exactly. A row taller than a page goes on over the next.
 <b>Bullets</b> and <b>Numbering</b> make a list of a cell&rsquo;s lines, and in
 a list Enter starts the next item. With <i>Review &rsaquo; Track changes</i> on, rows
 and columns put in or deleted are changes to accept or reject.</li>
+<li><b>Track changes in a logbook.</b> With <i>Review &rsaquo; Track
+changes</i> on, words typed are marked as put in and words deleted stay,
+struck through. A paragraph put in or joined is marked where it starts.
+A change of look is a change too: words made bold, italic, a colour or a
+size are underlined with dots, and a paragraph given a new style or
+alignment gets a purple &para;. <b>Accept</b> keeps a change and
+<b>Reject</b> undoes it, putting back the look words had before; both
+move on to the next change. The Word file keeps every change as Word&rsquo;s
+own.</li>
 <li><b>Projects: files in folders, like Overleaf.</b> A project keeps
 presentations, logbooks, starboards, notes, pictures and references
 (<code>.bib</code>) together. While one of its files is on screen, its files are listed beside
@@ -1486,15 +1518,15 @@ right-click it to open, rename, move or delete it. <b>Open</b>
 adds a presentation you already have: <b>Copy into project</b> (the
 original is left as it is) or <b>Move into project</b> (the original goes,
 and only the project's copy is left). <b>Insert &rsaquo;
-Project image</b> puts one of the project's pictures on the slide, tied to
-its file. <b>All images</b> lists each picture, its size, where it is used,
+Project image</b> puts one of the project's pictures on the slide, linked
+to its file. <b>All images</b> lists each picture, its size, where it is used,
 its path, and <b>Refresh</b>. In a project, <b>Image</b> opens the
 project's pictures too (<b>This computer only</b> keeps a picture in the
 presentation alone). <b>Copy</b> on a picture of the project &mdash; in that
 picker, on All images, or on the picture's right-click in the list &mdash;
 and <b>Ctrl+V</b> in any file of the project puts the picture on the slide
-tied to the same file, so the picture is kept once in the project; a
-picture copied off a slide stays tied the same way. A picture pasted or
+linked to the same file, so the picture is kept once in the project; a
+picture copied off a slide stays linked the same way. A picture pasted or
 dropped from your computer becomes a file of the project's
 <code>images</code> folder under the file's own name (a screenshot, which
 has no name, is named for the moment it was pasted); a browser never tells
@@ -1518,8 +1550,8 @@ is only inside a presentation a file of the project, so it too is kept
 once; File size has the switch. Every
 presentation in the project cites from its <code>.bib</code> files: type
 <code>[@key]</code>, or press <b>Cite</b> on the references file's page or in
-the Citations pane.
-<b>Look at another tab.</b> Rest the mouse on a tab, along the bottom or the
+the References pane.
+<b>Look at another tab.</b> Point at a tab, along the bottom or the
 top, and its page is shown: your notes over the talk, a notebook over the
 slides. Move off the tab and you are back where you were, the slide, the
 selection and the text cursor as they were; nothing was opened or saved.
@@ -1578,8 +1610,8 @@ under them. The note's words are written as a logbook's: Home has <b>Text
 style</b> for every colour and <b>Highlight</b> beside it, and highlighted
 words bring up <b>Format</b>, which opens bold, size, typeface, colours and
 styles beside the words.
-<b>Paste in, or link in.</b> In a presentation or a starboard, <b>Objects
-&rsaquo; From notes</b>, in a logbook <b>Insert &rsaquo; From notes</b>: the
+<b>Paste in, or link in.</b> <b>Insert &rsaquo; From notes</b>, in a
+presentation, a starboard or a logbook: the
 Notes pane opens down the side with the project's notes first. <b>Paste
 in</b> adds an independent copy. <b>Link in</b> stays connected: when the note
 changes, so do its words and pictures in the presentation or logbook. Double-click a
@@ -1711,8 +1743,9 @@ Keys on a notes page: <kbd>C</kbd> a note, <kbd>L</kbd> a checklist,
 <kbd>X</kbd> select, <kbd>F</kbd> pin, <kbd>E</kbd> archive,
 <kbd>Delete</kbd> to the bin, <kbd>Ctrl</kbd>+<kbd>G</kbd> grid or list.</li>
 <li><b>One talk made of parts.</b> Like <code>\input</code> in a LaTeX
-document. <b>Add &rsaquo; New presentation</b> (under the slide, or on the
-Home tab, <b>New section</b>) adds a new part to this one, as a section of its own. <b>New presentation</b>, beside it, moves the section on screen to a presentation of its own, a file in the project.
+document. <b>Add &rsaquo; New presentation</b> (under the slide, or
+<b>New section</b> beside the slide list and on <i>View &rsaquo;
+Sections</i>) adds a new part to this one, as a section of its own. <b>New presentation</b>, beside it, moves the section on screen to a presentation of its own, a file in the project.
 <b>Link a presentation in</b> shows another presentation's slides here,
 <i>read only</i>, and changes when that presentation does. Click a linked
 slide for the two ways to change it: <b>Enable edits here</b> (what you
@@ -1740,7 +1773,7 @@ the page at a size the screen can actually use, and its <b>full-size
 original is kept aside</b>. Crop is a view over the whole picture rather
 than a cut &mdash; it always was &mdash; so cropping into one corner and
 exporting now gives you that corner at the photograph's own
-resolution. The full bytes are kept out of the deck's autosave,
+resolution. The full bytes are kept out of the presentation's autosave,
 which is what used to fill the browser's storage and silently discard
 later edits.</li>
 <li><b>Where a figure came from.</b> Right-click a frame and choose
@@ -1748,36 +1781,36 @@ later edits.</li>
 cell in its lineage (click one to go there), a way into the full plot
 trace, and whether the notebook has <b>moved on</b> since &mdash; which
 is answered by comparing the live card against the copy saved with the
-deck, not by guessing at dates. When it has, <b>Take the notebook's
+presentation, not by guessing at dates. When it has, <b>Take the notebook's
 version of this figure</b> updates that one figure. Where it sits, its
 size and its crop live on the frame rather than in the snapshot, so none
 of them change. Junoview never runs your notebook: you re-run it, and
 this picks up what it wrote.</li>
 <li><b>Lock figure</b> on the Object tab pins a figure to its notebook&rsquo;s git commit: refreshes stop changing it, and it is drawn from that commit even with the notebook closed (<i>Unlock figure</i> lets it follow again). The Junoview app asks the notebook&rsquo;s own git; the web app can lock a figure from a notebook opened from GitHub, reading that commit from GitHub.</li>
-<li><b>Figure numbers that renumber themselves.</b> A tied caption can
-carry <code>{fig}</code> &mdash; right-click it and choose <i>Number
-it</i> &mdash; and any text box can carry a reference to a figure. The
+<li><b>Figure numbers that renumber themselves.</b> An attached
+caption can carry its figure's number: right-click it and choose <i>Add the
+figure number</i>. Any text box can carry a reference to a figure. The
 number is <b>never stored</b>: it is worked out from where the figure
-sits in the deck, every time the page is drawn, in reading order, over
+sits in the presentation, every time the page is drawn, in reading order, over
 the numbered captions only. Move
 slide 9 above slide 4 and every number and every "see Figure 7" is
 already right. A reference to a figure you have deleted says so in words
 rather than showing a wrong number.</li>
 <li><b>A figure and its caption.</b> Select a figure and a text box
-and press <i>Object &rsaquo; Tie as caption</i> (or right-click, <b>Make this
-the figure's caption</b>). The caption then
+and press <i>Object &rsaquo; Attach as caption</i> (or right-click, <b>Attach as
+caption</b>). The caption then
 moves with the figure &mdash; dragged, nudged, tidied or laid out &mdash;
 and takes the figure's width when you resize it, which is the one
 dimension the two should share. It is <i>not</i> a group: the caption is
 still an ordinary text box you can select, restyle and edit on its own.
-The tie is one-way on purpose &mdash; the caption belongs to the figure,
-not the other way round. <i>Object &rsaquo; Caption</i> adds one or
-removes it; with a caption selected, <i>Object &rsaquo; Number it</i> and
-<i>Object &rsaquo; Untie caption</i>; with any other text box, <i>Object
-&rsaquo; Figure number</i>. On Style, first, <i>Save style</i> and <i>Apply style</i> (its caret:
+The caption belongs to the figure, so the figure does not move when you
+drag the caption. <i>Object &rsaquo; Caption</i> adds one or
+removes it; with a caption selected, <i>Object &rsaquo; Add number</i> and
+<i>Object &rsaquo; Detach caption</i>; with any other text box, <i>Object
+&rsaquo; Figure number</i>. On <i>Text box</i>, first, <i>Save style</i> and <i>Apply style</i> (its caret:
 this slide, some slides or the whole presentation) sit by the type.</li>
 <li><b>Pinned to a corner.</b> Everything on a slide is already stored
-as a percentage of the page, which is why one deck renders at 16:9, on
+as a percentage of the page, which is why one presentation renders at 16:9, on
 A4 and on an A0 poster. What that does not fix is the <i>relationship</i>
 between things when the page changes <b>shape</b>. <i>Object &rsaquo;
 Pinned</i> (or right-click an object) pins it to a corner or an edge: a footer pinned <b>bottom left</b>
@@ -1786,13 +1819,13 @@ right</b> stays in its corner, a title pinned <b>top, centred</b> stays
 centred. Pinning never moves anything &mdash; it only changes what
 happens next. One pin per object, deliberately: this is not a constraint
 solver.</li>
-<li><b>Components.</b> Select a group, right-click, and <b>Make a
-component</b> &mdash; a figure with its caption, a labelled callout, a
-footer block. Place it again from the same menu and every copy stays
-<b>linked</b>: change one and <i>Push this look to it</i> updates the
+<li><b>Clones.</b> Select a group, right-click, and <b>Add a clone</b>
+&mdash; a figure with its caption, a labelled callout, a
+footer block. Every clone stays
+<b>linked</b>: change one and <i>Push this look to its clones</i> updates the
 rest. Each copy keeps its <b>own words and its own figure</b>, because
-only the arrangement and the look travel, never the content. <i>Detach
-this one</i> turns a copy back into ordinary objects. A component has
+only the arrangement and the look travel, never the content. <i>Unlink</i>
+turns a copy back into ordinary objects. A clone has
 one size &mdash; copies are placed, not stretched.</li>
 <li><b>Text that will not fit (AutoFit).</b> <i>Text box &#9662;
 &rsaquo; Autofit</i> (or the right-click menu) says what happens when the
@@ -1815,13 +1848,13 @@ on the screen and uses it straight away; <kbd>Esc</kbd> cancels, and it
 needs Chrome or Edge. With words highlighted, a colour goes on those
 words, and pointing at a swatch previews it on them. <i>Text colour</i>
 on the little bar beside highlighted words opens the same menu.</li>
-<li><b>The deck's own colours.</b> A deck carries a small set of named
+<li><b>The presentation's own colours.</b> A presentation carries a small set of named
 colours &mdash; Accent, Warm, Lift, Calm, Ink, Muted &mdash; plus its
 corner radius and the gap the arrange commands space things at. Give an
-object one from the <b>Deck</b> row at the top of any colour menu
-(<i>Text style</i>, <i>Box style</i>, <i>Fill colour</i>&hellip;) and it
+object one from the <b>Theme colours</b> row at the top of any colour menu
+(<i>Text colour</i>, <i>Box colour</i>, <i>Fill colour</i>&hellip;) and it
 <b>follows</b> that colour: change it once with
-<i>Design &rsaquo;</i> <i data-ic="palette"></i> <i>Deck colours</i> and
+<i>Design &rsaquo;</i> <i data-ic="palette"></i> <i>Theme colours</i> and
 everything wearing it changes, because nothing kept a copy. A style set
 can bring its own palette with it, and a <b>colour theme</b>
 (<i>Text &rsaquo; Style sets &rsaquo; Colour themes</i>) is exactly
@@ -1835,7 +1868,7 @@ Make one from the presentation you are in, or a new one, and give it to any
 presentation, poster or board. Change it and press <b>Save</b>, and you are
 asked whether the open presentations using it change too; a colour or a style
 changed in a presentation since stays as it is there. Its pictures are under
-<i>Objects &rsaquo; Image</i>. A presentation carries the kit it uses, so the
+<i>Insert &rsaquo; Image</i>. A presentation carries the kit it uses, so the
 file opens the same anywhere, and <b>Export</b> makes a file of the kit for
 another computer. In a project a kit can be a file of the project, which its
 new presentations start with.</li>
@@ -1846,7 +1879,9 @@ made, as a picture of its first slide, with Rename and Remove under it.</li>
 <li><b>Maths in a text box.</b> Type LaTeX between dollars anywhere in
 your words &mdash; <code>$z = x - \bar{x}$</code> inside a sentence, or
 <code>$$&hellip;$$</code> on its own for a display equation &mdash; and it
-renders as soon as you click away. <i>Text &rsaquo; Equation</i> opens a
+renders as soon as the caret leaves its line. While you type, only the line
+with the caret shows its LaTeX; click an equation to change it. <i>Text
+&rsaquo; Equation</i> opens a
 proper editor with a preview and a symbol palette if you would rather not
 type it blind; pressed while you are typing in a box, it puts the
 equation into your words at the caret. Between single dollars is maths
@@ -1869,7 +1904,7 @@ once. A copy of an equation has a number of its own.</li>
 buttons you never use and to move the ones you do within their group. It
 shows the tab you are looking at, buttons never move between tabs, and
 the row still never wraps &mdash; it compacts, exactly as it always did.
-Your layout is remembered for <b>you</b>, not for the deck, so it follows
+Your layout is remembered for <b>you</b>, not for the presentation, so it follows
 you from one presentation to the next. <i>Put the ribbon back to
 normal</i> undoes the lot.</li>
 <li><b>History of this object</b> (right-click it) lists every state it
@@ -1891,7 +1926,8 @@ alone.</li>
 print shop will: figures
 that will print soft, anything off the page or inside the 20mm margin,
 text without enough contrast to read, and empty frames. Click any finding
-to select the item it is about. <i>File &rsaquo; Crop marks</i> adds trim
+to select the item it is about. <i>File &rsaquo; Crop marks</i>, there
+once a slide has a poster page, adds trim
 marks for the printer &mdash; the sheet grows 5mm on each side to hold
 them and the page keeps its exact size.</li>
 <li>Text is <b>spell-checked while you edit</b> (and only then, so nothing
@@ -1906,9 +1942,9 @@ drag), <kbd>Ctrl+Shift+D</kbd> duplicate without its source (the copy
 points at no notebook cell, ready to aim at a different figure),
 <kbd>Ctrl+G</kbd> group, <kbd>Del</kbd>
 remove, <b>arrow keys</b> nudge (hold <kbd>Shift</kbd> for bigger steps).
-<i>File &rsaquo; PDF / print</i> saves the whole deck as a PDF (or prints
+<i>File &rsaquo; PDF / print</i> saves the whole presentation as a PDF (or prints
 it) at the page's <b>true size</b> &mdash; an A0 poster comes out as an
-841&#215;1189mm page, ready for the print shop, and a deck of different
+841&#215;1189mm page, ready for the print shop, and a presentation of different
 sizes as pages of those sizes. A .pptx file has one page size, the first
 slide's, so a slide of another size is fitted inside it.</li>
 <li><i>Create slides</i>, beside <i>Present</i> in a notebook, opens one
@@ -1918,7 +1954,7 @@ whether its objects should arrive one at a time. Each section heading is a
 slide title and its markdown and figures are placed beneath it. It is
 always a <b>new</b> presentation: the one you were building is never
 replaced.</li>
-<li><i>Objects &rsaquo; Chart</i> shows every type of chart as a
+<li><i>Insert &rsaquo; Chart</i> shows every type of chart as a
 picture: bars and horizontal bars (side by side, stacked, or as shares of
 100%), lines, areas, scatter, pie, doughnut, waterfall, histogram and box
 plot. The one you press is made of the selected table's numbers, or of
@@ -1940,24 +1976,24 @@ confidence bands come in through the numbers: a column <i>Name
 band. All of it exports as a <code>.pptx</code> chart except the band; a
 histogram, a box plot and a waterfall leave as PowerPoint's own, over the
 same values, and come back the same way.</li>
-<li><i>Objects &rsaquo; Video / audio</i> places a clip from your computer
+<li><i>Insert &rsaquo; Video / audio</i> places a clip from your computer
 (so does dropping one on the slide). It plays in the show &mdash; click
 it, or tick <i>Play when it arrives</i> &mdash; and the <i>Clip
 options</i> pane on the Object tab trims it, picks its poster frame and
 sets controls, loop and mute. The clip is kept in this browser and in
-every self-contained save, so the deck plays with no file beside it, and
+every self-contained save, so the presentation plays with no file beside it, and
 it exports as a media shape in the <code>.pptx</code> and plays in the standalone
 HTML.</li>
 <li><i>Import .pptx</i>, in the Open dialog (<i>File &rsaquo;
 Presentation</i>, under Open), brings a <code>.pptx</code>
-IN as a new presentation (so does dropping one on the window, and the
-launcher's <i>New &rsaquo; Import .pptx</i>). Text stays <b>editable</b>
+IN as a new presentation (so does dropping one on the window, and
+<i>Presentation or PowerPoint file</i> in the Home page&rsquo;s <i>Open</i>). Text stays <b>editable</b>
 &mdash; bold, colour and bullets inside a box included &mdash; shapes,
 lines, pictures, tables, charts, speaker notes, sections, links and
-builds come across, and whatever cannot is listed <i>before</i> the deck
+builds come across, and whatever cannot is listed <i>before</i> the presentation
 lands. The <code>.pptx</code> itself is never changed.</li>
 <li><i>File &rsaquo; Import a PDF</i> (also in Open&rsquo;s Presentations,
-in Home&rsquo;s Open/Import, under <i>Objects &rsaquo; Image</i> and for a PDF
+in Home&rsquo;s Open/Import, under <i>Insert &rsaquo; Image</i> and for a PDF
 dropped on the window) brings in pages of a PDF. Choose the pages from pictures of them &mdash; click, Shift
 and click, or type <i>1-5, 8</i> &mdash; and where they go: new slides after
 this one, pictures on this slide or board or in a logbook&rsquo;s text, or a
@@ -1975,7 +2011,7 @@ colours and legend, ready to restyle &mdash; and speaker notes land on each slid
 page. <b>Builds travel</b>: each click reveals the same objects it does
 here (rise and zoom arrive as fades &mdash; the click timing is exact).
 <b>Links travel</b>: a click action opens its page or jumps to its
-slide in the exported deck too, and so does a link on words. Cropped pictures keep their trim and
+slide in the exported presentation too, and so does a link on words. Cropped pictures keep their trim and
 their shape, and slide transitions come across with their direction and length
 (<i>Move matching objects</i> becomes PowerPoint's Morph). <b>Equations travel</b> as
 PowerPoint's own maths, with their numbers, to edit there (one it cannot say
@@ -2003,14 +2039,15 @@ per screen, in execution order &mdash; and &uarr; climbs back out.</li>
 
 <h3>Saving</h3>
 <ul>
-<li>The <b>&#9662;</b> chevron beside <b>Save</b> (top bar) opens
-the save-to menu &mdash; it says where this presentation lives, and
-lets you change it:
+<li>The <b>&#9662;</b> chevron beside <b>Save</b> opens
+the save menu &mdash; <b>File name</b>, <b>Location</b>, <b>Default
+folder</b>, <b>Autosave</b> and <b>File size</b>. It says where this
+presentation lives, and lets you change it:
 <ul>
 <li><b>Browser</b> &mdash; kept in this browser, autosaving as you edit.
-Fine for a quick deck, but it is tied to this browser on this machine.</li>
+Fine for a quick talk, but it is tied to this browser on this machine.</li>
 <li><b>A file on your computer</b> &mdash; pick a spot once and Junoview
-writes a <code>.junoview</code> file there. It <b>remembers that file
+writes a <code>.junoview.html</code> file there. It <b>remembers that file
 between visits</b>, so Save (and autosave) go straight back to it &mdash;
 no re-picking, no downloads folder full of near-identical JSON.</li>
 <li><b>Beside the notebooks</b> (desktop app) &mdash;
@@ -2041,7 +2078,7 @@ list say where each one is and when you last worked on it &mdash;
 your computer opens in a browser, with the presentation inside it.
 <b>Double-click it</b> and press <b>Open in Junoview</b> &mdash; a
 Junoview tab opens, asks once, and opens it for editing. Or drop the
-file onto a Junoview window: in Chrome and Edge that keeps it tied to
+file onto a Junoview window: in Chrome and Edge that keeps it linked to
 the file, so Save writes back to it. Keep one next to its notebook as
 <code><i>notebook</i>.junoview.html</code> and it loads itself the next
 time you open that notebook.</li>
@@ -2057,7 +2094,7 @@ for every file Junoview writes from this browser: <b>Write each picture
 once</b> (on; turn Write each picture once off only for a file that has
 to open in an older Junoview, which has no File size in Save&rsquo;s
 menu: an older Junoview does not open a file whose pictures are written
-once) and <b>Indent the file&rsquo;s text</b> (off; for comparing two
+once) and <b>Put each value on a separate line</b> (off; for comparing two
 files line by line). A file saved before File size existed opens as it
 always did, and is written with each picture once the next time it is
 saved. A project kept as a folder on this computer is one file for each
@@ -2080,8 +2117,7 @@ version. Versions an older Junoview kept, each a whole copy of the
 presentation, are moved into the smaller form while Junoview is open and
 nobody is working, one version at a time; each moved version is checked
 against the older copy before the older copy is deleted. File size counts
-the versions kept in this browser and has <b>Move the older versions
-now</b>, which moves the rest at once and can be stopped. A project
+the versions kept in this browser and has <b>Shrink old versions now</b>, which moves the rest at once and can be stopped. A project
 sets a presentation aside when the project's own files take its place
 (the older of two copies, or a file split into one presentation each);
 such presentations are listed nowhere, so File size lists them with what
@@ -2116,7 +2152,7 @@ size can also make each new picture smaller as it is added (off).</li>
 <code>.junoview.html</code> file to keep or send; <i>File &rsaquo;
 Presentation</i> (under Open) opens the file again later, or on
 another computer.</li>
-<li>Decks are robust to notebook edits: slides reference cells by
+<li>Presentations are robust to notebook edits: slides reference cells by
 <b>stable ids</b>, never position &mdash; re-upload an edited notebook
 and everything still resolves; a deleted cell just leaves an empty
 frame you can refill.</li>

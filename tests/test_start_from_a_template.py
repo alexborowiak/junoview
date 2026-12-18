@@ -107,9 +107,10 @@ def test_a_template_is_made_by_the_layouts_new_slide_uses():
     fn = js[js.index("  function tplSlide(spec){"):]
     fn = fn[:fn.index("\n  }\n") + 4]
     assert "applyLayout(s,layoutById(spec[0]));" in fn
-    # words are content; prompts are placeholders, never shown
+    # words are content; prompts are placeholders, faint while editing
+    # and never shown in the show or a print
     assert "if(typeof w==='string'){a.text=w;delete a.ph;}" in fn
-    assert "else if(w.ph){a.text=w.ph;a.ph=1;}" in fn
+    assert "else if(w.ph){a.text=w.ph;a.ph=2;}" in fn
     build = js[js.index("  function tplBuild(t){"):]
     build = build[:build.index("\n  }\n") + 4]
     # built against the new deck, and the deck in hand put back after

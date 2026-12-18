@@ -202,15 +202,16 @@ def test_the_summary_counts_sections_in_a_word():
       function $(s){return s==='#auto-slides-summary'?SUM
         :s.indexOf(':checked')>=0?{value:SCOPE}:null;}
       var autoDialogStem='nb',autoDialogSection='s1';
+      var autoExtra={table:false,code:false};
       function autoPlan(stem,scope,sid,countOnly){
-        return N<0?null:{sections:new Array(N+1).join(',').split(',')
-          .slice(0,N)};}
+        var ss=[];for(var i=0;i<N;i++) ss.push({items:[1,2]});
+        return N<0?null:{sections:ss};}
       var said=[];
       [[9,'all'],[1,'section'],[0,'marks'],[-1,'all']].forEach(function(c){
         N=c[0];SCOPE=c[1];autoSlidesDialogSummary();said.push(SUM.textContent);});
       console.log(JSON.stringify({said:said}));
     """)
-    assert out["said"] == ["9 sections", "1 section",
+    assert out["said"] == ["9 sections, 18 cells", "1 section, 2 cells",
                            "Nothing to make slides from",
                            "Nothing to make slides from"]
 

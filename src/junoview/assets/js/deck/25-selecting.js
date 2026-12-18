@@ -128,6 +128,7 @@
     +'#fmt-numberswrap #fmt-numbers-caret #fmt-numbers-menu '
     +'#fmt-dup #fmt-group #fmt-ungroup #fmt-front #fmt-back '
     +'#fmt-shdwrap #fmt-rotl #fmt-rotr #fmt-rotwrap #fmt-arline #fmt-argrid #fmt-samewrap '
+    +'#fmt-mergewrap '   /* Merge shapes, from two shapes (35b) */
     +'#fmt-alignwrap #fmt-opwrap #fmt-blendwrap #fmt-blend #fmt-blend-menu #fmt-txcol-btn '
     /* the wrappers around the two colour dropdowns. They have ids so a
        ribbon layout can move a button and its swatch menu as one thing,
@@ -567,7 +568,7 @@
        runnable code has its own Objects tool. The presentation's controls
        stay on Code, selection or none. */
     show('#cb-exe',isNum&&kind==='code'&&cbExe(a));
-    show('#cb-runclick',isNum&&kind==='code'&&cbExe(a));
+    show('#cb-runclick',isNum&&kind==='code'&&cbRunnable(a));
     /* beside Run, Walkthrough; alone (code that does not run), its group is
        called what it is */
     var cbRl=$('.rbn-cb-run>.rbn-lab'),
@@ -636,6 +637,8 @@
        verb handles. A gate stricter than its own verb hides a feature. */
     /* ...counted, not measured (selRectCount) */
     show('#fmt-samewrap',selRectCount(true)>=2);
+    /* Merge shapes, once two of the picked things are shapes */
+    show('#fmt-mergewrap',typeof shbPicked==='function'&&shbPicked().length>=2);
     /* the menu now covers single-item actions (order, rotate) too */
     show('#fmt-alignwrap',isNum);
     var plainText=isText&&typeof selAnnot==='number';
@@ -679,7 +682,7 @@
     if(tcb) tcb.title=(isText||kind==='cell')
       ?'Every colour for the words \u2014 and this '
         +(isLogbook()?'logbook':'deck')+'\u2019s own colours, which '
-        +(isLogbook()?'everything':'every box')+' wearing one follows'
+        +(isLogbook()?'everything':'every box')+' using one follows'
       :isIcon?'Every colour for this icon’s lines'
       :kind==='rect'?'Every colour for this shape\u2019s outline'
       :(kind==='arrow'||kind==='draw')?'Every colour for this line'
@@ -765,8 +768,12 @@
     show('#fmt-mmd',isNum&&isMmd(a));
     show('#fmt-locate',kind==='cell'&&!!a.ref);
     /* for anything that came out of a notebook, which means a flip book as
-       well as a placed cell */
-    show('#fmt-prov',isNum&&!!provRef(a));
+       well as a placed cell. Beside Source, which opens the same pane for
+       the same objects, it is not shown twice; a layout that moves it to
+       a group of its own keeps it. */
+    var provB=$('#fmt-prov');
+    show('#fmt-prov',isNum&&!!provRef(a)
+      &&!(provB&&provB.closest&&provB.closest('#fmt-srcwrap')));
     /* Size, shape and position, for anything that is a box. An arrow is two
        endpoints and has neither; it has a length and an angle instead, so a
        scale bar can be made exactly 50 mm. */
@@ -968,9 +975,8 @@
         fo.innerHTML=bic(pgF.own?'link':'width')+'<span>'
           +(pgF.own?'Back in book':'Resize page')+'</span>';
         fo.title=pgF.own
-          ?('Page '+(pgAt+1)+' goes back into the book\u2019s box as an '
-            +'ordinary page')
-          :('Takes page '+(pgAt+1)+' out of the book as a separately sized object');
+          ?('Make page '+(pgAt+1)+' the same size as the other pages again')
+          :('Let page '+(pgAt+1)+' have its own size');
       }
     }
     /* pressed for the position lock only. A fully locked item (reached
@@ -1832,6 +1838,11 @@
       return m&&m.k==='arrow';});
     var movedAny=false;
     function mm(ev){
+      /* a press is a click until the pointer has gone 5px: a hand's slip
+         while clicking into words is not a move (and a snap would make
+         it a jump) */
+      if(!movedAny&&Math.abs(ev.clientX-ev0.clientX)<5
+         &&Math.abs(ev.clientY-ev0.clientY)<5) return;
       /* the selection's frame would stay behind; mouseup redraws it */
       if(!movedAny) $$('.an-selframe',layer).forEach(function(f){f.remove();});
       movedAny=true;
@@ -2009,10 +2020,12 @@
     /* A tied caption keeps the figure's width. It is the one dimension a
        caption shares with its figure, and the only one, because a
        caption's height is its words. */
-    var capA=null,capO=null,figO=null;
+    var capA=null,capO=null,figO=null,capR0=null,figR0=null;
     if(a.cap){
       var ci0=capOfFig(s,a);
-      if(ci0>=0){capA=s.annots[ci0];capO=deep(capA);figO=deep(a);}
+      if(ci0>=0){capA=s.annots[ci0];capO=deep(capA);figO=deep(a);
+        /* and where it sits beside it, drawn: under it or over it */
+        figR0=annotRectPct(layer,s,idx);capR0=annotRectPct(layer,s,ci0);}
     }
     corner=corner||'se';
     var east=corner.indexOf('e')>=0,west=corner.indexOf('w')>=0;
@@ -2219,7 +2232,22 @@
       if(movedAny&&picFree&&wentFree) a.stretch=1;
       /* the one rebuild per gesture; a moveless mousedown keeps the old
          no-render path */
-      if(movedAny){renderAnnots(layer,s);selectAnnot(layer,idx);}
+      if(movedAny){
+        renderAnnots(layer,s);
+        /* ...and keeps the gap it had under (or over) the figure, which a
+           new height moves */
+        if(capA&&capR0&&figR0&&!pinned(capA)){
+          var fr1=annotRectPct(layer,s,idx);
+          var dy=!fr1?0:capR0.t>=figR0.b-1?fr1.b-figR0.b
+            :capR0.b<=figR0.t+1?fr1.t-figR0.t:0;
+          if(Math.abs(dy)>0.01){
+            var cq=anchorPos(capA,capA.w,capA.h);
+            anchorSet(capA,cq.x,cq.y+dy,capA.w,capA.h);
+            renderAnnots(layer,s);
+          }
+        }
+        selectAnnot(layer,idx);
+      }
       markDirty();
     }
     document.addEventListener('mousemove',mm);
@@ -2480,7 +2508,26 @@
     document.addEventListener('mousemove',mm);
     document.addEventListener('mouseup',mu);
   }
-  function startDraw(layer,s,kind,p0){
+  /* A tool armed from the keyboard is put down from it: Enter on the
+     tool's own button again drops one in the middle of the slide at its
+     usual size, as PowerPoint inserts from the keyboard (the same as a
+     click on the slide, startDraw). A mouse press on the armed button
+     still puts the tool away. Lines need a drag, so they are not here. */
+  var TOOL_MIDDLE={text:1,rect:1,table:1,code:1,runcode:1,html:1,cell:1};
+  function toolPlaceMiddle(f){
+    if(!f||!f.getAttribute||!TOOL_MIDDLE[tool]) return false;
+    if(f.getAttribute('aria-pressed')!=='true') return false;
+    var own=f.dataset.tool===tool
+      ||(tool==='rect'&&f.classList.contains('shape-tile'))
+      ||(tool==='text'&&f.classList.contains('tx-tile'));
+    if(!own) return false;
+    var layer=stage.querySelector('.annot-layer'),s=pres.slides[cur];
+    if(!layer||!s) return false;
+    startDraw(layer,s,tool,{x:tool==='text'?40:50,y:45},null);
+    document.dispatchEvent(new MouseEvent('mouseup'));
+    return true;
+  }
+  function startDraw(layer,s,kind,p0,ev0){
     /* the eraser rubs out; it draws nothing */
     if(kind==='draw'&&penGet().b==='eraser'){penErase(layer,s,p0);return;}
     /* A line is an arrow with no head, so it keeps k:'arrow' and inherits
@@ -2563,6 +2610,11 @@
     var startQ=(a.k==='arrow')?lineEndNear(layer,s,-1,p0.x,p0.y):null;
     if(startQ){a.x1=a.x2=startQ.x;a.y1=a.y2=startQ.y;
       a.c1={i:startQ.i,end:startQ.end};}
+    /* ...and one started on a shape or a text box is tied to it */
+    else if(a.k==='arrow'&&!(ev0&&ev0.altKey)){
+      var tie0=lineTieAt(layer,s,-1,p0.x,p0.y);
+      if(tie0>=0) a.c1={i:tie0};
+    }
     var endQ=null;
     s.annots.push(a);
     var idx=s.annots.length-1;
@@ -2610,6 +2662,9 @@
         /* a line is drawn the way its end is dragged */
         endQ=lineEndAt(layer,s,idx,a,'2',ev);
         a.x2=endQ.x;a.y2=endQ.y;
+        /* drawn tied while it is over a shape, so its end shows where it
+           will meet that shape */
+        if(endQ.tie!=null) a.c2={i:endQ.tie}; else delete a.c2;
         if(endQ.join) drawSnapGuides(layer,endQ.x,endQ.y);
         else clearSnapGuides(layer);
       }
@@ -2632,6 +2687,13 @@
       if(a.k==='arrow'){
         clearSnapGuides(layer);
         if(endQ) lineEndLet(layer,s,idx,a,'2',endQ);
+        /* a line drawn from inside a shape to another place inside it is
+           a mark on that shape, not a link from it (lineTieAt) */
+        if(a.c1&&a.c1.end==null){
+          var r1=annotRectPct(layer,s,a.c1.i);
+          if(!r1||(a.x2>=r1.l&&a.x2<=r1.r&&a.y2>=r1.t&&a.y2<=r1.b)
+             ||(a.c2&&a.c2.end==null&&a.c2.i===a.c1.i)) delete a.c1;
+        }
       }
       /* the item about to be selected is one you just drew, so the tab
          must not follow the selection this time — otherwise placing five
@@ -2788,12 +2850,41 @@
       return lineSnap45(f.x,f.y,p.x,p.y);
     }
     var n=ev.altKey?null:lineEndNear(layer,s,idx,p.x,p.y);
-    return n?{x:n.x,y:n.y,join:n}:{x:p.x,y:p.y};
+    if(n) return {x:n.x,y:n.y,join:n};
+    var oe=ep==='1'?'2':'1';
+    var ti=ev.altKey?-1:lineTieAt(layer,s,idx,p.x,p.y,a['x'+oe],a['y'+oe]);
+    /* never to the item the other end is tied to: a line from a box to
+       itself has nowhere to go */
+    var oc=a['c'+oe];
+    if(ti>=0&&!(oc&&oc.end==null&&oc.i===ti)) return {x:p.x,y:p.y,tie:ti};
+    return {x:p.x,y:p.y};
+  }
+  /* The shape or text box under a line's end. The end ties to it
+     (a.c1/a.c2 = {i}, 10 arrowEnds) and follows it from then on, as a
+     diagram's arrows do; Alt leaves it free. Not a picture or a figure:
+     an arrow drawn into one points at a place in it, and rides with it as
+     it is (35 tips). The topmost wins. Nor one that holds the line's
+     other end (ox,oy) as well, as a panel does an arrow drawn on it, or
+     one that is locked in place, which a background is. */
+  function lineTieAt(layer,s,skip,x,y,ox,oy){
+    var an=s.annots||[];
+    function inR(r,px,py){
+      return px>=r.l&&px<=r.r&&py>=r.t&&py<=r.b;}
+    for(var i=an.length-1;i>=0;i--){
+      var t=an[i];
+      if(i===skip||!t||t.hide||(t.k!=='rect'&&t.k!=='text')) continue;
+      var r=annotRectPct(layer,s,i);
+      if(!r||!inR(r,x,y)) continue;
+      if(pinned(t)||(ox!=null&&inR(r,ox,oy))) return -1;
+      return i;
+    }
+    return -1;
   }
   /* let go: joined, unless that end is joined to this line already,
      which would be a ring with nothing to stand on */
   function lineEndLet(layer,s,idx,a,ep,q){
     delete a['c'+ep];
+    if(q&&q.tie!=null){a['c'+ep]={i:q.tie};return;}
     var n=q&&q.join; if(!n) return;
     var t=(s.annots||[])[n.i],back=t&&t['c'+n.end];
     if(back&&back.i===idx) return;
@@ -2809,6 +2900,7 @@
       delete a['c'+ep];
       q=lineEndAt(layer,s,idx,a,ep,ev);
       a['x'+ep]=q.x;a['y'+ep]=q.y;
+      if(q.tie!=null) a['c'+ep]={i:q.tie};
       renderAnnots(layer,s);selectAnnot(layer,idx);
       if(q.join) drawSnapGuides(layer,q.x,q.y);
       else clearSnapGuides(layer);
@@ -2974,7 +3066,8 @@
     ctLast={x:x,y:y,idx:next};
     if(!ctHinted){
       ctHinted=true;
-      toast('Object underneath \u2014 click again to go deeper',5000);
+      toast('Selected the object underneath. Click again for the one below '
+        +'it',5000);
     }
   }
   /* ---- Touch and pen ----
@@ -3228,7 +3321,8 @@
     var was=a.link?(a.link.to==='url'?a.link.href
       :a.link.to==='slide'?('slide '+(linkSlideIdx(a.link.sid)+1)):''):'';
     askText({title:'Link this object',
-      label:LINK_LABEL,value:was,placeholder:'https://\u2026 or 7',
+      label:isLogbook()?LINK_LABEL.replace('a slide\u2019s number','a page number')
+        :LINK_LABEL,value:was,placeholder:'https://\u2026 or 7',
       check:linkCheck,
       note:'Empty removes the link',ok:'Link'},function(got){
     if(got===null) return;
@@ -3324,6 +3418,11 @@
     var el=activeTextEditable(),sel=window.getSelection();
     if(el&&sel&&sel.rangeCount&&el.contains(sel.anchorNode)
        &&(!sel.isCollapsed||wordLinkAt(el))) return linkWords(el);
+    /* a logbook's caret links its word, never the whole logbook
+       (20 lbCaretWord) */
+    var cw=lbCaretWord();
+    if(cw==='none'){toast('Highlight the words to link');return true;}
+    if(cw==='word') return linkWords(el);
     if(selAnnot==='t'||selAnnot==='s'){setObjLink(selAnnot);return true;}
     var ids=selIdxs();
     if(ids.length===1){setObjLink(ids[0]);return true;}
@@ -3434,7 +3533,7 @@
     }
     repeatOnto(targets);
     function repeatOnto(targets){
-    if(!targets.length){toast('There are no other slides in that scope');return;}
+    if(!targets.length){toast('No other slides there');return;}
     var n=0;
     targets.forEach(function(ti){
       var target=pres.slides[ti];
@@ -3476,8 +3575,8 @@
     });
     if(!n) return;
     markDirty();renderSlide();presenterSync&&presenterSync();
-    toast(on?(n===1?'Yours \u2014 the audience will not see it'
-        :(n+' items are yours \u2014 the audience will not see them'))
+    toast(on?(n===1?'Only you will see this object while presenting'
+        :(n+' objects: only you will see them while presenting'))
       :(n===1?'Back on the slide for everyone'
         :(n+' items are back on the slide for everyone')));
   }
@@ -3517,9 +3616,9 @@
          in the clones section of 30-format-bar.js. */
       if(selIdxs().some(function(i){
         return hasContext((pres.slides[cur].annots||[])[i]);}))
-        row('Duplicate without its source','Ctrl+Shift+D',function(){
+        row('Duplicate without the notebook link','Ctrl+Shift+D',function(){
           duplicateSel(1);},
-          'A copy that points at no figure','unlink');
+          'This copy will not update from the notebook','unlink');
       row('Cut','Ctrl+X',function(){
         cutSel();});
       row('Copy','Ctrl+C',function(){
@@ -3624,7 +3723,7 @@
       if(selIdxs().length===1){
         var lk0=(pres.slides[cur].annots||[])[selIdxs()[0]];
         menuHead(m,'link');
-        row(lk0&&lk0.link?'Change where this goes':'Make this a link',
+        row(lk0&&lk0.link?'Change the link':'Make this a link',
           '',function(){setObjLink(selIdxs()[0]);},
           'In the show, a click opens a web page or slide','link');
         if(lk0&&lk0.link)
@@ -3691,10 +3790,10 @@
           :((f1&&f1.k==='text')?capSel[1]:-1);
         if(figI>=0&&txI>=0&&figI!==txI){
           menuHead(m,'figure');
-          row('Make this the figure’s caption','',function(){
+          row('Attach as caption','',function(){
             if(tieCaption(figI,txI))
-              toast('Tied \u2014 {fig} in the caption writes its '
-                +'number');},
+              toast('Caption attached. Its figure number updates when slides '
+                +'move');},
             'It moves and resizes with the figure','link');
         }
       } else if(capSel.length===1){
@@ -3708,16 +3807,17 @@
         }
         if(one&&(one.cap||one.capOf)){
           menuHead(m,'figure');
-          if(one.capOf) row('Number it — put “Figure N” in front','',
+          if(one.capOf&&String(one.text||'').indexOf('{fig}')<0)
+            row('Add the figure number','',
             function(){numberCaption(capSel[0]);},
-            'Writes {fig} into the caption, which renders as the '
-            +'figure’s number and renumbers itself when slides move',
+            'Puts “Figure N” in front of the caption. The number updates '
+              +'when slides move',
             'numbers');
-          row(one.capOf?'Untie this caption'
-            :'Untie this figure’s caption','',
+          row(one.capOf?'Detach this caption'
+            :'Detach this figure’s caption','',
             function(){
               if(untieCaption(capSel[0]))
-                toast('Untied — they are two ordinary objects');},
+                toast('Caption detached');},
             null,'unlink');
         }
         /* a reference from any text box to a figure. One row opens Insert
@@ -3970,18 +4070,20 @@
       if(selIdxs().length===1){
         var anI=selIdxs()[0];
         var anA=(pres.slides[cur].annots||[])[anI];
-        if(anA&&anA.k!=='arrow'){
+        /* (a board's page never changes shape: nothing to pin to) */
+        if(anA&&anA.k!=='arrow'
+           &&!(typeof isStarboard==='function'&&isStarboard())){
           menuHead(m,'pinned to');
           var nowAn=anA.anch||'';
           row('Top left, not pinned','',
             function(){setAnchor(anI,'');},
-            'Measured from the top left, as every object is unless pinned')
+            'Not pinned: measured from the top left')
             .classList.toggle('on',!nowAn);
           ['tl','tc','tr','cl','c','cr','bl','bc','br']
             .forEach(function(k){
               if(k==='tl') return;   /* same as no anchor */
               row(ANCHORS[k][0],'',function(){setAnchor(anI,k);},
-                'Stays this far from there when the page changes shape')
+                'Keeps its distance from here if the page size changes')
                 .classList.toggle('on',nowAn===k);
             });
         }
@@ -4164,17 +4266,16 @@
                 window.SemDeckApplyDlg();
             },'Pick all slides, a section or some slides',
               'inherit');
-            row('Save as a named variation','',function(){
+            row('New style based on '+styleDef(fa.style).label,'',function(){
               var base=fa.style,p=styleDef(base);
-              askText({title:'A variation of '+p.label,
-                label:'Call this variation',value:'',ok:'Save',
-                note:'It follows '+p.label+' for every property you '
-                  +'did not change'},function(nm){
+              askText({title:'New style based on '+p.label,
+                label:'Name',value:'',ok:'Save',
+                note:'Changes to '+p.label+' still reach this style'},function(nm){
               if(nm===null) return;
               nm=String(nm).trim();
-              if(!nm){toast('A variation needs a name');return;}
+              if(!nm){toast('The style needs a name');return;}
               var v=addVariant(nm,base);
-              if(!v){toast('Could not make that variation');return;}
+              if(!v){toast('Could not make that style');return;}
               var delta=variantDeltaFrom(fa,base,null);
               if(Object.keys(delta).length) deckStyles()[v.id]=delta;
               applyStyleTo(fa,v.id);
@@ -4200,10 +4301,10 @@
          needs. */
       /* the two ways a look goes, in the Match menu's words */
       menuHead(m,'match');
-      row('Next object takes this look','',
+      row('Copy this look to the next object','',
         function(){armMatch('to');},
         'Next object you click takes this look','swap');
-      row('This takes the next object\u2019s look','',
+      row('Copy the next object’s look to this','',
         function(){armMatch('from');},
         'Take the look of the next object you click','swap');
       if(n>=2)
@@ -4227,7 +4328,8 @@
          because each row shows how many it will take. */
       var sby=selectByRows();
       if(sby.length){
-        menuHead(m,'select on this slide');
+        menuHead(m,(typeof isStarboard==='function'&&isStarboard())
+          ?'select on the board':'select on this slide');
         sby.forEach(function(r){
           row(r.label,String(r.n),function(){selectBy(r.key,r.val);});
         });
@@ -4253,7 +4355,7 @@
        deck-wide and the click point is the menu's own), so these rows live
        here, where an empty canvas can reach them too. */
     /* the deck's word for these is clones; the ribbon has the same entry
-       (Object > Linked copy) */
+       (Object > Clone) */
     var cAll=cmpList();
     if(cAll.length){
       menuHead(m,'add a clone of');
@@ -4285,11 +4387,13 @@
     }
     /* the slide's sequence: always offered, because reading order is a
        property of the slide, not of a selection */
-    menuHead(m,'slide');
-    row('Order on this slide','',function(){
+    /* a board is one page, with no master behind it */
+    var bOne=typeof isStarboard==='function'&&isStarboard();
+    menuHead(m,bOne?'board':'slide');
+    row(bOne?'Order on the board':'Order on this slide','',function(){
       if(window.SemDeckReadingOrder) window.SemDeckReadingOrder();},
       'The order things are numbered and revealed in','stagger');
-    row((function(){
+    if(!bOne) row((function(){
       var mm=(typeof mastOf==='function')
         &&mastOf(pres.slides[cur]);
       return 'Master: '+((mm&&mm.name)||'none');
@@ -4369,9 +4473,12 @@
         h.remove();
       });
     }
-    /* on the bare page, guides and comments stay in sight too */
+    /* on the bare page, guides and comments stay in sight too; on text
+       boxes alone the rarer sections fold as well (CM_TX_FOLD) */
+    var txOnly=n&&selIdxs().every(function(i){
+      var ta=(pres.slides[cur].annots||[])[i];return ta&&ta.k==='text';});
     cmPasteUp(m);
-    cmFold(m,n?null:{'guides':1,'review':1});
+    cmFold(m,n?null:{'guides':1,'review':1},txOnly?CM_TX_FOLD:null);
     if(dry){m.removeAttribute('id');return m;}
     floatAt(m,ev);
     function pasteRows(){
@@ -4540,7 +4647,7 @@
     row('Layout ideas','',door('#hm-lay-ideas'),
       'Tidier arrangements of what is here','grid');
     row('Slide master','',door('#dsg-masters'),
-      'A background and furniture shared by many slides','inherit');
+      'A background, logo or footer shared by many slides','inherit');
     /* (the order things are revealed in is a presentation's) */
     row('Order on this slide','',presKind(pres)?null:function(){
       if(window.SemDeckReadingOrder) window.SemDeckReadingOrder();},
@@ -4549,7 +4656,7 @@
     row('Layers','',door('#hm-layers'),'Every object on this slide',
       'objects');
     row('Speaker notes','',door('#hm-notes'),'Speaker notes and timing','doc');
-    row('Comments','',door('#comments-btn'),'Comments on this deck',
+    row('Comments','',door('#comments-btn'),'Comments on this presentation',
       'comment');
     row('History','',door('#hm-history'),'Versions of this presentation',
       'history');
@@ -4633,14 +4740,14 @@
      it holds. The rows keep their handlers. Menus small enough to read
      whole never fold, but the bare page's does: its order, master, chart
      and clone rows go behind More. */
-  /* 'shows with' is not foldable: it exists to make the tie discoverable,
-     and folding it would hide it again. */
+  /* 'shows with' stays in sight on a picture or a shape: it exists to make
+     the tie discoverable. */
   /* 'animation' is kept for the same reason: its one row, Disappear, is
      there because the verb is hard to find on the tab */
   /* 'table' is kept: its rows and columns are what its menu is for */
   var CM_KEEP={'this object':1,'2 objects':1,'arrange':1,'link':1,'links':1,
     'what it shows':1,'figure':1,'refer to a figure':1,'paste':1,
-    'chart':1,'shows with':1,'flip book':1,'repeat on slides':1,
+    'chart':1,'shows with':1,'repeat on slides':1,
     'diagram':1,'code':1,'table':1,
     'linked note':1,
     'this slide':1,'this section':1,'animation':1,
@@ -4648,7 +4755,13 @@
     'add to this slide':1,'add to this board':1,'shapes and lines':1,
     /* Join and Split are the drawing's only menu verbs */
     'drawing':1};
-  function cmFold(m,keep){
+  /* A text box is right-clicked to cut, copy, paste, stack or link it, so
+     its menu leads with those: its pages ('flip book'), copies on other
+     slides, Disappear, the ties to a flip book and its default look fold
+     behind More, which keeps every row. */
+  var CM_TX_FOLD={'flip book':1,'repeat on slides':1,'animation':1,
+    'shows with':1,'default style':1};
+  function cmFold(m,keep,fold){
     m.setAttribute('role','menu');
     $$('button',m).forEach(function(b){
       b.setAttribute('role','menuitem');});
@@ -4659,19 +4772,19 @@
     kids.forEach(function(k){
       if(k.classList&&k.classList.contains('hd-lab')){
         var t=(k.textContent||'').trim().toLowerCase();
-        /* Repeat and make-default are right-click workflows, so folding
-           them behind More would make a working command look absent. */
-        folding=!CM_KEEP[t]&&!(keep&&keep[t])
+        /* Repeat and make-default are right-click workflows, so on other
+           objects they stay in sight. */
+        folding=(fold&&fold[t])||(!CM_KEEP[t]&&!(keep&&keep[t])
           &&t!=='default style'
           &&!/objects?$/.test(t)
           &&!/^slide \d+$/.test(t)&&!/^version \d+ of slide \d+$/.test(t)
           &&!/^\d+ slides$/.test(t)
-          &&t!=='this page';
+          &&t!=='this page');
       }
       if(folding) more.appendChild(k);
     });
-    cmMoreRow(m,more,
-      'pinning, clones, matching, who sees it, order, master, chart, guides');
+    cmMoreRow(m,more,(fold?'pages, repeat on slides, animation, ':'')
+      +'pinning, clones, matching, who sees it, order, master, chart, guides');
     cmFill(m);
   }
   /* Every row of a section fills the menu's width. The three columns are
@@ -5015,7 +5128,7 @@
       }
       /* Every insert tool draws the same way: you drag out the shape you
          want. */
-      if(tool!=='select') startDraw(layer,s,tool,pctPoint(layer,ev));
+      if(tool!=='select') startDraw(layer,s,tool,pctPoint(layer,ev),ev);
     });
     /* The selected object's grips win the press. The grips are drawn
        wherever the selected object is, but a press would otherwise go to
@@ -5125,7 +5238,9 @@
       if(l&&pres.slides[cur]) renderAnnots(l,pres.slides[cur]);
     }
     var hint=$('#et-hint'),hintWas=hint?hint.textContent:'';
-    var pw='the slide';
+    /* what the tool draws on, in the open file's own word */
+    var pk=presKind(pres);
+    var pw=pk==='starboard'?'the board':pk?'the page':'the slide';
     if(hint) hint.textContent=
       t==='text'?('Drag on '+pw+' to draw a'
         +(pendingStyle&&styleDef(pendingStyle)
@@ -5202,11 +5317,59 @@
     var cg=$('.rbn-grp.rbn-cancel',$('#edit-tools')||deckEl);   /* the ribbon's */
     if(cg&&t!=='select'&&typeof activeTab==='function'){
       var at=activeTab();
-      if(at==='images'||at==='text') cg.setAttribute('data-tab',at);
+      if(at==='images'||at==='text'||at==='code') cg.setAttribute('data-tab',at);
     }
     penSync();   /* the pen shows while Freehand is on */
+    drawingPlace(t);
     /* the group appeared or went, so the row is re-judged */
     if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+  }
+  /* ---- Where the armed tool's name and Cancel stand ----
+     While a tool other than Freehand is armed, its name and Cancel stand
+     in the tab strip in the place of the long hint, which becomes their
+     tooltip. There they cost the ribbon no room, so arming a tool never
+     folds or unfolds a group. Where the strip has no room for them
+     either, or the ribbon stands on its side, they stay in the ribbon's
+     Drawing group, which then makes its room as any group does. Freehand
+     keeps them in the ribbon beside its pen. The nodes are moved, never
+     copied, and only from the Drawing group of the ribbon as it ships: a
+     ribbon layout that put Cancel in a group of its own keeps it there. */
+  var drawHome=null;
+  function drawingPlace(t){
+    var slot=$('#et-armed'),strip=$('#rbn-tabs');
+    var stc=$('#et-status'),cx=$('#et-cancel');
+    if(!slot||!strip||!stc||!cx) return;
+    function home(){
+      var r=drawHome.row;drawHome=null;
+      r.insertBefore(stc,r.firstChild);r.appendChild(cx);
+    }
+    var up=t!=='select'&&t!=='draw'&&!strip.hidden&&strip.clientWidth>0
+      &&!deckEl.classList.contains('rbn-side');
+    if(up&&!drawHome){
+      var row=cx.parentNode;
+      if(row&&stc.parentNode===row&&row.closest&&row.closest('.rbn-cancel')){
+        drawHome={row:row};
+        slot.appendChild(stc);slot.appendChild(cx);
+      }
+    } else if(!up&&drawHome) home();
+    slot.hidden=!drawHome;
+    strip.classList.toggle('rt-armed',!!drawHome);
+    strip.classList.remove('rt-armed-short');
+    var hint=$('#et-hint');
+    stc.title=drawHome&&hint?hint.textContent:'';
+    if(!drawHome||typeof fitTabStrip!=='function') return;
+    fitTabStrip();
+    /* short of room: Cancel alone, before the tabs' words would shrink
+       (the armed tile is pressed, so it still says what is armed) */
+    if(strip.classList.contains('rt-c2')){
+      strip.classList.add('rt-armed-short');fitTabStrip();}
+    /* no room in the strip either: back into the ribbon's group */
+    if(strip.classList.contains('rt-scroll')){
+      home();
+      slot.hidden=true;stc.title='';
+      strip.classList.remove('rt-armed','rt-armed-short');
+      fitTabStrip();
+    }
   }
   /* ---- The pen ----
      While Freehand is on, the ribbon's Drawing group holds the pen: a
@@ -5602,7 +5765,7 @@
        half-worked for no reason */
     if(held) toast(held+' fully locked item'+(held===1?'':'s')+' kept');
     else if(untied) toast(untied+' caption'+(untied===1?'':'s')
-      +' untied — the text is still there');
+      +' detached. The text is still there');
   }
   /* does this figure already have a caption on this slide */
   function capHasOne(a){

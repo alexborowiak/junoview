@@ -240,4 +240,4 @@ def test_both_normalisers_keep_it_and_drop_the_malformed():
 def test_the_help_says_it_travels():
     helpp = assets.load("html/help.html")
     assert "<li><b>Record narration.</b>" in helpp
-    assert "narration belongs to the deck" in helpp
+    assert "narration belongs to the presentation" in helpp

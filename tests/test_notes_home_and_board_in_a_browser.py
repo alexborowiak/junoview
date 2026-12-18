@@ -464,9 +464,10 @@ def test_a_columns_own(browser, site, tmp_path):
 
 def test_an_empty_page_imports_and_says_where_imports_went(browser, site,
                                                           tmp_path):
-    """Design pass 23: a page with no notes has Notes from Google Keep and
-    Notes from text files on it; and the toast after an import says how many
-    of the notes went to Archive and to Bin, as Keep had them."""
+    """A page with no notes keeps its imports on the ribbon (Home >
+    Import), not on the page under the note being written; and the toast
+    after an import says how many of the notes went to Archive and to Bin,
+    as Keep had them."""
     ctx, pg, errors = _page(browser, site, tmp_path)
     _files(pg, False)
     pg.evaluate("p=>SemApp.notesDo(p,[{k:'del',ids:SemApp.notesOf(p)"
@@ -474,7 +475,10 @@ def test_an_empty_page_imports_and_says_where_imports_went(browser, site,
     time.sleep(.6)
     doors = "[...document.querySelectorAll('#deck-notes .jn-empty-in button')]" \
         ".map(b=>b.textContent.trim())"
-    assert pg.evaluate(doors) == ["Notes from Google Keep", "Notes from text files"]
+    assert pg.evaluate(doors) == []
+    assert pg.evaluate("[...document.querySelectorAll('.rbn-jnimport button')]"
+                       ".map(b=>b.textContent.trim())") == [
+                           "Google Keep", "Text files"]
     keep = [{"title": "Kept", "textContent": "a"},
             {"title": "Put away", "textContent": "b", "isArchived": True},
             {"title": "Thrown", "textContent": "c", "isTrashed": True}]
@@ -1265,7 +1269,8 @@ def test_the_views_are_calm(browser, site, tmp_path):
     pg.evaluate("document.querySelector('#jn-views [data-view=table]')"
                 ".click()")
     time.sleep(.9)
-    assert "rbn-jnpick" not in pg.evaluate(SHOWN)
+    # a table's rows are selected as cards are: Select is there
+    assert "rbn-jnpick" in pg.evaluate(SHOWN)
     pg.mouse.move(5, 790)
     time.sleep(.3)
     sel = "#deck-notes .jn-tbl tbody tr .rbn-sel.jn-prop-sel"

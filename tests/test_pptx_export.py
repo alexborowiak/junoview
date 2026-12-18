@@ -207,8 +207,8 @@ def test_anchored_boxes_export_at_their_page_position(out):
     # narrowed to the square it is drawn in, still resolved from the same
     # box. A chart is made by chartSpecItem (a logbook's Word file asks it
     # too) and given its box here, and a Plotly figure's picture takes the
-    # part of the frame its shape has (figBox).
-    assert items.count("x:box.x,y:box.y,w:box.w,h:box.h") == 9
+    # part of the frame its shape has (figBox). A camera goes as its words.
+    assert items.count("x:box.x,y:box.y,w:box.w,h:box.h") == 10
     assert "['x','y','w','h'].forEach(function(k){cit[k]=box[k];});" in items
     assert "var ibox=box;" in items
     assert "x:ibox.x,y:ibox.y,w:ibox.w,h:ibox.h" in items

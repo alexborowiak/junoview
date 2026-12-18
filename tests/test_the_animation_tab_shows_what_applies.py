@@ -11,7 +11,7 @@
 At 1500x900: nothing selected and a plain text box both show Build order |
 Add animation | Whole slide; after Fade, Timing and Exit join them; the
 Timing group opens one 37px line with its three labelled sections; Present
-shows Play | Custom show | During the talk | Slide transition.
+shows Play | Custom shows | During the talk | Slide transition.
 """
 
 from __future__ import annotations

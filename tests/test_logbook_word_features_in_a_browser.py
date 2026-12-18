@@ -1214,7 +1214,7 @@ def test_a_logbooks_own_right_click_menu(page):
     assert "Insert" in heads
     text = pg.evaluate("document.getElementById('lb-menu').textContent")
     assert "Animation" not in text and "Bring to front" not in text
-    assert "Increase indent" in text and "Heading 1" in text
+    assert "Outdent" in text and "Heading 1" in text
     # nothing highlighted: Cut and Copy are there, greyed
     assert pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')]"
                        ".find(b=>b.textContent.trim()==='Cut').disabled")

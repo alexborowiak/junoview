@@ -342,7 +342,7 @@
       var g=document.createElement('span');
       g.className='an-adj';g.dataset.adj=String(n);
       var ptr=/^(wedge|cloudCallout|.*[cC]allout[123]$)/.test(a.shape);
-      g.title=ptr?'Drag to point at what this speaks of'
+      g.title=ptr?'Drag to aim the speech bubble'
         :'Drag to change the '+(shpHandName(d,h)||'shape');
       el.appendChild(g);
     });
@@ -509,7 +509,7 @@
       });
       var b=document.createElement('button');
       b.type='button';b.className='dbtn adj-reset';
-      b.innerHTML=bic('reset')+' As first drawn';
+      b.innerHTML=bic('reset')+' Reset shape';
       b.title='Put every handle back where it started';
       b.addEventListener('click',function(e){
         e.stopPropagation();
@@ -662,6 +662,8 @@
       adj:shpAdjAll(shpNow(a.shape),a.adj),join:'round'};
     /* (the words of an older shape are in the whole box's rectangle) */
     ti.geom=g.prst;ti.adj=g.adj;ti.join=g.join;
+    /* a merged shape (35b) has no preset: it goes as its own outline */
+    if(a.shape==='free'){ti.geom='rect';ti.adj=null;ti.rings=a.rings;}
     var col=strokeCol(a,s);
     ti.grad=tokenGradient(a.grad,col);
     ti.fill=ti.grad?'':a.fill?(fpOf(a)?fpFlat(fpOf(a))

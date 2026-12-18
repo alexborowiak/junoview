@@ -104,7 +104,7 @@ def test_the_menu_has_both_columns_and_every_place():
     out = assets.deck_js()
     assert "m.className='sh-menu match-menu cmp-menu cmp-pop cmp-add-pop';" in out
     assert "    menuHead(what,'what stays linked');" in out
-    assert "    menuHead(where,'add a linked copy');" in out
+    assert "    menuHead(where,'add a clone');" in out
     # a slide in no section is offered no section row
     assert "      if(w==='section'&&!secId) return;" in out
     # the list row asks; the remembered button asks again if it must

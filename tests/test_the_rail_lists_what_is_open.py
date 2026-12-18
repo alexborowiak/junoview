@@ -58,7 +58,8 @@ def test_the_rail_is_built_from_the_open_list_not_the_library(out):
     assert "explicitFolders()" not in body
     assert "draggable" not in body
     # the x closes the row; it does not delete the presentation
-    assert "del.title='Close \"'+nm+'\" (it stays saved)';" in body
+    assert "del.title='Close \"'+lbl.textContent+'\" (it stays saved)';" \
+        in body
     assert "closeOpenPresentation(nm);" in body
     assert "deletePresByName" not in body
     assert "none.textContent='nothing open';" in body

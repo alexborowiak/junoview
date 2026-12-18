@@ -94,7 +94,8 @@ def test_where_a_deck_lives_is_read_in_the_order_it_is_true():
     assert got["m"] == {"kind": "file", "text": "moved.junoview.html"}
     # a project is the file tree; this is the desktop app's file beside the
     # notebooks
-    assert got["p"] == {"kind": "project", "text": "beside the notebooks"}
+    assert got["p"] == {"kind": "project",
+                        "text": "in the notebooks\u2019 folder"}
     assert got["n"] == {"kind": "notebook", "text": "in analysis"}
     assert got["b"] == {"kind": "browser", "text": "this browser"}
     assert got["x"] == {"kind": "browser", "text": "this browser"}
@@ -108,8 +109,9 @@ def test_where_a_deck_lives_is_read_in_the_order_it_is_true():
                          "text": "this browser, not yet in Talks"}
     # the project is a home only in the app
     assert got["q"] == {"kind": "browser", "text": "this browser"}
-    assert got["q2"] == {"kind": "waiting",
-                         "text": "this browser, not yet beside the notebooks"}
+    assert got["q2"] == {
+        "kind": "waiting",
+        "text": "this browser, not yet in the notebooks\u2019 folder"}
 
 
 def test_each_deck_saves_where_it_lives():

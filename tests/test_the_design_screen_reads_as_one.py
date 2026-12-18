@@ -160,8 +160,8 @@ def test_apply_is_for_the_selection_and_has_no_scope_of_its_own(out):
     assert "      return {ws:wear,how:'all'};" in out
     assert "    function putWhat(){" in out
     assert "      if(m.how==='ticked') return m.ws.length+' ticked box'" in out
-    assert "          ?'No boxes wear this style'" in out
-    assert "          :'None of what you selected wears this style')" in out
+    assert "          ?'No boxes use this style'" in out
+    assert "          :'None of what you selected uses this style')" in out
     # ...and the put row is the button alone now
     assert "    putRow.appendChild(put);" in out
     assert "    putSync();" in out

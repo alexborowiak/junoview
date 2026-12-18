@@ -53,7 +53,7 @@
     if(c&&c.cm) return 'on “'+(c.q||'words')+'”';
     var i=cmtIdx(s,c);
     if(i>=0) return 'on '+itemLabel(s,i);
-    return c&&c.oid?'on an object since removed':'on the slide';
+    return c&&c.oid?'on an object since removed':'on the '+cmtUnit();
   }
   function cmtWhen(t){
     var d=Date.now()-(+t||0);
@@ -75,7 +75,8 @@
     if(ix.length===1){
       ensureOids(s);
       var a=(s.annots||[])[ix[0]];
-      if(a&&a.oid) return {s:s,oid:a.oid,i:ix[0]};
+      /* (a logbook's running text is the page itself, not an object on it) */
+      if(a&&a.oid&&!a.flow) return {s:s,oid:a.oid,i:ix[0]};
     }
     return {s:s};
   }
@@ -90,6 +91,7 @@
   }
   /* a logbook has pages, so its Comments pane says page, not slide */
   function cmtUnit(){
+    if(typeof isStarboard==='function'&&isStarboard()) return 'board';
     return (typeof isLogbook==='function'&&isLogbook())?'page':'slide';
   }
   /* Who wrote it. A deck shared live is many people's, and a comment and
@@ -160,8 +162,7 @@
   function cmtRestore(s,c,at){
     /* the slide went, or an undo or another deck replaced it */
     if((pres.slides||[]).indexOf(s)<0){
-      toast('That slide has changed since \u2014 Ctrl+Z steps back '
-        +'through every edit');
+      toast('The comment could not be put back. Use Ctrl+Z instead');
       return;
     }
     var l=cmtList(s).slice();
@@ -262,9 +263,13 @@
     var tabs=document.createElement('div');
     tabs.className='anim-tabs cmt-tabs';tabs.setAttribute('role','tablist');
     var cu=cmtUnit();
-    [['slide',cu==='page'?'This page':'This slide',cmtOpen(s)],
+    /* (a board is one page: its comments are all of them, one tab) */
+    if(cu==='board') cmtScope='slide';
+    [['slide',cu==='page'?'This page':cu==='board'?'The board':'This slide',
+      cmtOpen(s)],
      ['all',cu==='page'?'All pages':'All slides',(pres.slides||[]).reduce(function(n,x){
-       return n+cmtOpen(x);},0)]].forEach(function(t){
+       return n+cmtOpen(x);},0)]].filter(function(t){
+       return !(cu==='board'&&t[0]==='all');}).forEach(function(t){
       var b=document.createElement('button');
       b.type='button';b.className='anim-tab';b.setAttribute('role','tab');
       b.setAttribute('aria-selected',(cmtScope===t[0]).toString());
@@ -277,8 +282,11 @@
     var tg=cmtTarget();
     var comp=document.createElement('div');comp.className='cmt-compose';
     var lab=document.createElement('div');lab.className='cmt-on';
-    lab.textContent='New comment '+cmtTargetWords(tg);
-    if(cmtPending){
+    var tw=cmtTargetWords(tg);
+    lab.textContent='New comment '+tw;
+    /* the way back to the whole page only while the comment is aimed at
+       something on it */
+    if(cmtPending&&tg===cmtPending&&tw!=='on the '+cu&&tw!=='on this '+cu){
       var clr=document.createElement('button');
       clr.type='button';clr.className='cmt-link';clr.textContent='on the '+cu+' instead';
       clr.addEventListener('click',function(){cmtPending=null;cmtRender(true);});
@@ -348,8 +356,10 @@
       lastSi=r.si;
       var h=document.createElement('button');
       h.type='button';h.className='cmt-slide';
-      h.textContent='Slide '+slideNo(r.si)+': '+(filmText(r.s)||'');
-      h.title='Go to this slide';
+      var U=cmtUnit();
+      h.textContent=U.charAt(0).toUpperCase()+U.slice(1)+' '+slideNo(r.si)+': '
+        +(U==='page'?'':(filmText(r.s)||''));
+      h.title='Go to this '+U;
       h.addEventListener('click',function(){
         if(r.si!==cur){go(r.si);}
       });
@@ -497,7 +507,7 @@
         cmtRender(true);});
     act(c.done?'Reopen':'Resolve',c.done
       ?'Bring this back as an open comment'
-      :'Mark it dealt with: it leaves the slide and waits under Resolved',
+      :'Mark as resolved. Resolved comments stay listed below',
       function(){cmtEdit(c.id,function(cc){
         if(cc.done) delete cc.done; else cc.done=1;},s);});
     act('Delete','Delete this comment and its replies',function(){

@@ -224,7 +224,7 @@
 
     var add=document.createElement('div');add.className='lb-bar';
     var al=document.createElement('span');
-    al.className='cell-lab';al.textContent='Add a slot';
+    al.className='cell-lab';al.textContent='Add a box';
     add.appendChild(al);
     LB_SLOTS.forEach(function(pr){
       var b=document.createElement('button');
@@ -235,7 +235,7 @@
         star:bic('star'),fill:bic('fill'),footer:bic('footer'),
         numbers:bic('numbers')}[pr[3]]||bic('text');
       b.innerHTML=ic+' '+esc(pr[1]);
-      b.title='Put a '+pr[1].toLowerCase()+' on the layout';
+      b.title='Add a box for '+pr[1].toLowerCase();
       b.addEventListener('click',function(){
         var base=pr[2],y=6;
         lbItems.forEach(function(it){
@@ -270,9 +270,9 @@
     });
     var del=document.createElement('button');
     del.className='dbtn dg-b dbtn-warn';
-    del.innerHTML=bic('exit')+' Remove slot';
+    del.innerHTML=bic('exit')+' Remove box';
     del.disabled=lbSel<0;
-    del.title='Take the highlighted slot off the layout';
+    del.title='Take the highlighted box off the layout';
     del.addEventListener('click',function(){
       if(lbSel<0) return;
       lbItems.splice(lbSel,1);lbSel=-1;lbRender();
@@ -329,7 +329,7 @@
       ml.appendChild(document.createTextNode('Master '));
       var sel=document.createElement('select');sel.className='pz-sel';
       sel.id='lb-mast';
-      sel.title='The master the slides made from this layout wear';
+      sel.title='The slide master that slides made from this layout use';
       [['','None']].concat(mk.map(function(id){
         return [id,ms[id].name||'Master '+id];})).forEach(function(x){
         var o=document.createElement('option');o.value=x[0];
@@ -344,7 +344,7 @@
     save.disabled=!lbItems.length;
     save.title=lbItems.length
       ?'Keep it. It joins the New slide gallery and Change layout.'
-      :'Put at least one slot on it first';
+      :'Add at least one box first';
     save.addEventListener('click',function(){
       if(!lbItems.length) return;
       var label=(lbName||'').trim()||'My layout';

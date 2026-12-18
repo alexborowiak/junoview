@@ -80,7 +80,7 @@ def test_the_references_tab_is_words_and_full_buttons(open_deck):
                         ["ref-add", "ref-import", "ref-file", "lb-refs-tab",
                          "ref-export", "lb-cite", "lb-bib", "ref-cap",
                          "lb-ref"])
-    assert words == ["Add source", "Import .bib", "New .bib file",
+    assert words == ["Add reference", "Import .bib", "New .bib file",
                      "All references", "Export .bib", "Insert citation",
                      "Bibliography", "Insert caption", "Cross-reference"], words
     # a logbook's lists of figures and tables are a logbook's
@@ -228,7 +228,7 @@ def test_new_bib_file_is_named_and_shown_in_the_pane(project):
         == "p:" + files[0][0]
     assert "sea ice.bib" in pg.inner_text("#refp-bibbar")
     shot(pg, "r5-new-bib")
-    # Add source from the pane keeps it in that file
+    # Add reference from the pane keeps it in that file
     pg.click("#refp-add")
     pg.wait_for_function("!document.getElementById('src-dlg').hidden")
     # the form puts the caret in its DOI box a tick after it opens
@@ -252,6 +252,6 @@ def test_new_bib_file_is_named_and_shown_in_the_pane(project):
     pg.wait_for_timeout(500)
     acts = pg.evaluate("[...document.querySelectorAll('#deck-pfile .pfp-acts "
                        ".dbtn')].map(b=>b.textContent.trim())")
-    assert acts[:3] == ["Add source", "Add by DOI", "Import .bib"], acts
+    assert acts[:3] == ["Add reference", "Add by DOI", "Import .bib"], acts
     assert "All references" in acts, acts
     shot(pg, "r8-bib-tab")

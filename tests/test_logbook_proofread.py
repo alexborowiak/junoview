@@ -279,3 +279,17 @@ def test_the_parts_and_the_door():
     html = assets.deck_html()
     assert 'id="lb-proof"' in html and 'id="proofpane"' in html
     assert "lbProofBoot();" in assets.load("js/deck/99-boot.js")
+
+
+def test_small_slips_are_found_and_labels_are_left_alone():
+    got = _found([
+        "It was a apple and an university, a a test. we went home. "
+        "Use e.g this.",
+        "Group A included an hour and a one-off. Send mail ,and wait. "
+        "It rose 5 % here.",
+        "Smith et al. found it. See Fig. 3, i.e. the end. An MRI and a "
+        "NASA probe."])
+    fixes = [(k, fix) for k, _w, fix in got if k in ("slip", "rep", "space")]
+    assert fixes == [("slip", "an"), ("slip", "a"), ("rep", "a"),
+                     ("slip", "W"), ("slip", "e.g."), ("space", ", "),
+                     ("space", "")]

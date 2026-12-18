@@ -32,6 +32,7 @@ PURE = ("jnColors", "jnColor", "jnIdOk", "jnId", "jnDueOk", "jnLabelOf",
         "jnAliasesOf", "jnLinkAttrs",
         "jnNormCards", "jnNumber", "jnBoardNorm",
         "jnViewsNorm", "jnViewKinds", "jnEmpty", "jnLive", "jnWords", "jnName",
+        "jnTblLayNorm", "jnTblNorm", "jnThWords",
         "jnHasLink", "jnMatch", "jnPick", "jnSorted", "jnDueAt", "jnDayOf",
         "jnPad", "jnDueStr", "jnDueSay", "jnDueGone", "jnOp", "jnFromKeep",
         "jnFromText", "jnSig", "jnWash",
@@ -117,6 +118,8 @@ SIZED = [
     {"id": "d", "title": "not sizes", "span": "3", "ht": True,
      "made": 5, "at": 5},
     {"id": "e", "title": "one column", "span": 1, "ht": -4, "made": 5, "at": 5},
+    {"id": "f", "title": "and a half", "span": 1.7, "made": 5, "at": 5},
+    {"id": "g", "title": "two and a half", "span": 2.5, "made": 5, "at": 5},
 ]
 
 
@@ -127,10 +130,10 @@ def test_a_notes_size_is_kept_the_same_both_sides():
     py, _ = note_cards({"cards": json.loads(json.dumps(SIZED))})
     assert py == js
     got = [(n.get("span"), n.get("ht")) for n in js]
-    # whole columns from 2 to 6, a height clamped to 60-1600 px; anything
-    # else is no size of its own
+    # columns from 1.5 to 6 in halves, a height clamped to 60-1600 px;
+    # anything else is no size of its own
     assert got == [(2, 300), (6, None), (None, 1600), (None, None),
-                   (None, None)]
+                   (None, None), (1.5, None), (2.5, None)]
 
 
 @needs_js
@@ -299,12 +302,13 @@ def test_a_notes_page_is_the_fourth_kind_of_file():
     assert ":k==='notes'?'notes page':'';" in lift_fn(deck, "kindWord")
     assert "if(k==='notes') return bic('notes');" in lift_fn(deck, "kindIconOf")
     # its ribbon is its own groups and a logbook's Clipboard, Font and
-    # Paragraph, in tabs: Home, Insert, Organise, View
+    # Paragraph, and AutoCorrect, in tabs: Home, Insert, Organise, View
     assert "KIND_LABELS.notes={images:'Insert'};" in kinds
     assert ("KIND_TABS.notes=[['.rbn-fontgrp','home'],['.rbn-colourgrp',"
-            "'home'],\n    ['.rbn-paragrp','home']];") in kinds
+            "'home'],\n    ['.rbn-paragrp','home'],['.rbn-typing','images']"
+            "];") in kinds
     assert ("var JN_TEXT_GRPS='.rbn-clip,.rbn-fontgrp,.rbn-colourgrp,"
-            ".rbn-paragrp';") in kinds
+            ".rbn-paragrp,'\n    +'.rbn-typing';") in kinds
     html = assets.deck_html()
     for grp, tab in (("rbn-jnnew", "home"), ("rbn-jnins", "images"),
                      ("rbn-jnlinks", "images"), ("rbn-jnfind", "jnorg"),

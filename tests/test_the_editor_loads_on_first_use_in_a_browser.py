@@ -294,8 +294,11 @@ WAYS_IN = {
         "pg.locator('.nbshell:not([hidden]) .plot-trace-btn').first.click()",
         "!!document.querySelector('.nbshell.tracetab:not([hidden]) .card')"
         "&&String(window.SemApp.active).indexOf('trace::')===0"),
+    # its name is asked first, in the editor's dialog
     "Save as view": ("pg.click('#ab-newview')",
-                     "document.body.classList.contains('styling')"),
+                     "!document.getElementById('ask-dlg').hidden"
+                     "&&document.getElementById('ask-t').textContent"
+                     "==='Save as view'"),
     "Home": ("pg.click('#ot-home')",
              "!document.getElementById('welcome').hidden"
              "&&document.body.classList.contains('welcoming')"),

@@ -187,6 +187,24 @@
         toast('A page break cannot go in a table. Put the caret after it',5000);
         return true;
       }
+      /* at the very start of a table with no line above it, a line above,
+         as Word's Enter there gives: otherwise nothing can go before a
+         table that starts the text */
+      var rows0=lbTblRows(at.p),top=rows0[0],above=top.previousElementSibling;
+      var pre0=document.createRange();
+      pre0.selectNodeContents(at.cell);
+      pre0.setEnd(r.startContainer,r.startOffset);
+      if(s.isCollapsed&&at.p===top&&at.i===0
+         &&!pre0.toString().replace(/\u200b/g,'').length
+         &&(!above||above.hasAttribute('data-tbl'))){
+        var lp=document.createElement('p');
+        lp.appendChild(document.createElement('br'));
+        edOp(tx,function(){tx.insertBefore(lp,top);});
+        var r1=document.createRange();r1.setStart(lp,0);r1.collapse(true);
+        s.removeAllRanges();s.addRange(r1);
+        lbTblDone(tx);
+        return true;
+      }
       /* a new line inside the cell */
       edOp(tx,function(){document.execCommand('insertLineBreak');});
       lbSettleSoon();

@@ -230,6 +230,14 @@
     try{all=JSON.parse(lsGet(LB_DAY_KEY)||'{}')||{};}catch(e){all={};}
     var r=all[name];
     if(r&&r.d===day&&typeof r.w==='number') return r.w;
+    /* a logbook named after it opened (a new one is named once it is
+       made) keeps the count it opened with, held on it, never saved */
+    var mem=pres&&pres.__lbDay;
+    if(mem&&mem.d===day&&typeof mem.w==='number') w=mem.w;
+    else{
+      try{Object.defineProperty(pres,'__lbDay',{value:{d:day,w:w},
+        enumerable:false,writable:true,configurable:true});}catch(e){}
+    }
     /* a day begun: the days before it are let go */
     Object.keys(all).forEach(function(k){
       if(!all[k]||all[k].d!==day) delete all[k];});

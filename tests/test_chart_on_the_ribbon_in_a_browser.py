@@ -104,7 +104,7 @@ def test_command_search_finds_the_chart_and_runs_it(open_deck):
       '#rbn-search-list [role=option],#rbn-search-list button,'
       +'#rbn-search-list li');return r?r.textContent:'';})()""")
     assert first.startswith("Chart"), first
-    assert "Objects" in first
+    assert "Insert" in first
     pg.keyboard.press("Enter")
     _pick(pg)
     deck = pg.evaluate(ANNOTS)

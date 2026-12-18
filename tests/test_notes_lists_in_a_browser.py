@@ -3,7 +3,7 @@
 A project's notes page of forty-five notes with long titles and three books:
 in a note opened as a page, Notes list on the page's row asks what the list
 shows; Book as a table shows the three books with Author, Year and Read;
-Change makes it cards by Year, the other way; a book renamed and a book added
+Change makes it cards by Year, reversed; a book renamed and a book added
 are in the list at once, on the page and on the card; a press on a book opens
 it; /list and Enter asks too, and Cancel leaves no list and no /list; Ctrl+Z
 takes an inserted list back. The list is kept as a line of the note's text and
@@ -172,16 +172,16 @@ def test_a_notes_list_kept_up_to_date(browser, site, tmp_path):
     assert [r[:4] for r in b["rows"]] == [["Hyperion", "Simmons", "1989", "Yes"],
                                           ["Foundation", "Asimov", "1951", ""],
                                           ["Dune", "Herbert", "1965", "Yes"]]
-    # Change: cards, by Year, the other way
+    # Change: cards, by Year, reversed
     click(pg, ".jn-pgv .jn-nq .jn-nq-ch")
     time.sleep(.6)
-    _ask(pg, {"Show as": "cards", "In the order of": "year",
-              "The other way": True})
+    _ask(pg, {"Show as": "cards", "Sort by": "year",
+              "Reverse order": True})
     pg.evaluate("document.getElementById('ask-ok').click()")
     time.sleep(.6)
     b = pg.evaluate(BOX, ".jn-pgv .jn-nq")
     assert b["cards"] == ["Hyperion", "Dune", "Foundation"]
-    assert b["say"] == "Books, by Year, the other way"
+    assert b["say"] == "Books, by Year, reversed"
     # a book renamed, and a book added: in the list at once
     pg.evaluate("window.__box=document.querySelector('.jn-pgv .jn-nq')")
     pg.evaluate("p => SemApp.notesDo(p,[{k:'set',ids:['k4'],"

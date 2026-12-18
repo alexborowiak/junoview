@@ -29,7 +29,7 @@ from .deck_pack import (
     is_packed,
     unpack,
 )
-from .notes_page import note_board, note_cards, note_types, note_views
+from .notes_page import note_board, note_cards, note_tables, note_types, note_views
 
 _LAYOUT_PANES = {"full": 1, "halves": 2, "rows": 2, "quarters": 4,
                  "title": 0, "blank": 0}
@@ -152,6 +152,8 @@ def _collection_box_min(k: Any) -> tuple[float, float]:
         return 24.0, 24.0
     if k == "text":
         return 80.0, 32.0
+    if k == "pic":
+        return 40.0, 40.0
     return 200.0, 80.0
 
 
@@ -281,6 +283,40 @@ def page_numbers(v: Any) -> dict[str, Any] | None:
         if (isinstance(s, (int, float)) and not isinstance(s, bool)
                 and 0 <= s <= 9999 and s == int(s)):
             o["s"] = int(s)
+        if o:
+            out[sid] = o
+    return out or None
+
+
+def _margin(v: Any) -> bool:
+    return (isinstance(v, (int, float)) and not isinstance(v, bool)
+            and math.isfinite(v) and 0 <= v <= 500)
+
+
+def section_pages(v: Any) -> dict[str, Any] | None:
+    """A logbook's sections' own page set-up, shape-checked as the editor's
+    ``lbSpNorm`` checks it: ``pg`` a page id, ``m`` the margins in mm,
+    ``cols`` 2 or 3 columns, ``fp`` 1 for a first page of its own."""
+    if not isinstance(v, dict):
+        return None
+    out: dict[str, Any] = {}
+    for sid, e in v.items():
+        if not (isinstance(sid, str) and isinstance(e, dict)
+                and re.fullmatch(r"[A-Za-z0-9_-]{0,40}", sid)):
+            continue
+        o: dict[str, Any] = {}
+        pg = e.get("pg")
+        if isinstance(pg, str) and re.fullmatch(r"[A-Za-z0-9.]{1,24}", pg):
+            o["pg"] = pg
+        m = e.get("m")
+        if isinstance(m, dict) and all(_margin(m.get(k)) for k in "trbl"):
+            o["m"] = {k: m[k] for k in "trbl"}
+        cols = e.get("cols")
+        if cols in (2, 3) and not isinstance(cols, bool):
+            o["cols"] = int(cols)
+        fp = e.get("fp")
+        if fp is True or (_margin(fp) and fp == 1):
+            o["fp"] = 1
         if o:
             out[sid] = o
     return out or None
@@ -460,8 +496,9 @@ def _collection_ride_norm(items: list[dict[str, Any]]) -> None:
 def _collection_item(it: Any, top: bool) -> dict[str, Any] | None:
     """One collection item, shape-checked: a collected cell (a ref, with
     the card's own facts in `meta`), a note of your own (`md`), or, at the
-    top level only, a text box or a shape. `under`, what is linked beneath
-    an item, is one level deep."""
+    top level only, a text box, a shape or a picture (its bytes as a
+    data:image URI in `src`, `ar` its height over its width, `title`).
+    `under`, what is linked beneath an item, is one level deep."""
     if not isinstance(it, dict):
         return None
     out: dict[str, Any] = {}
@@ -470,7 +507,7 @@ def _collection_item(it: Any, top: bool) -> dict[str, Any] | None:
     if it.get("k") == "note":
         out["k"] = "note"
         out["md"] = it["md"] if isinstance(it.get("md"), str) else ""
-    elif it.get("k") in ("text", "shape"):
+    elif it.get("k") in ("text", "shape", "pic"):
         if not top:
             return None
         out["k"] = it["k"]
@@ -478,6 +515,17 @@ def _collection_item(it: Any, top: bool) -> dict[str, Any] | None:
             out["md"] = it["md"] if isinstance(it.get("md"), str) else ""
             if _col_hex(it.get("bgc")):
                 out["bgc"] = _col_hex(it.get("bgc"))
+        elif it["k"] == "pic":
+            # its own bytes only: nothing is fetched from anywhere
+            src = it.get("src")
+            if not (isinstance(src, str) and src.startswith("data:image/")):
+                return None
+            out["src"] = src
+            ar = _col_num(it.get("ar"))
+            if ar is not None and ar > 0:
+                out["ar"] = _col_round(min(20.0, max(0.05, ar)) * 1e4) / 1e4
+            if isinstance(it.get("title"), str) and it["title"]:
+                out["title"] = it["title"]
         else:
             out["shape"] = it["shape"] if it.get("shape") in _COL_SHAPES \
                 else "rect"
@@ -502,9 +550,9 @@ def _collection_item(it: Any, top: bool) -> dict[str, Any] | None:
                 out["meta"] = meta
     else:
         return None
-    # a text box or shape has nothing linked under it
+    # a text box, shape or picture has nothing linked under it
     if top and isinstance(it.get("under"), list) \
-            and out["k"] not in ("text", "shape"):
+            and out["k"] not in ("text", "shape", "pic"):
         under = [u for u in (_collection_item(x, False)
                              for x in it["under"]) if u]
         if under:
@@ -1303,6 +1351,9 @@ def as_presentations(obj: Any, limit: int | None = UNPACKED_CAP) -> list:
             nviews = note_views(p)          # its saved views
             if nviews:
                 entry["nviews"] = nviews
+            ntbl = note_tables(p)           # its tables' layouts
+            if ntbl:
+                entry["ntbl"] = ntbl
         flow = p.get("flow")
         if isinstance(flow, dict):
             fl: dict[str, Any] = {"k": "text", "text": str(flow.get("text") or "")}
@@ -1326,9 +1377,19 @@ def as_presentations(obj: Any, limit: int | None = UNPACKED_CAP) -> list:
             entry["lbtrack"] = 1
         if p.get("lbhn"):   # its headings are numbered
             entry["lbhn"] = 1
+        fonts = p.get("lbfont")   # its typefaces: words', headings'
+        if isinstance(fonts, dict):
+            faces = {k: v.strip()[:80] for k, v in fonts.items()
+                     if k in ("t", "h") and isinstance(v, str)
+                     and v.strip()}
+            if faces:
+                entry["lbfont"] = faces
         numbers = page_numbers(p.get("lbpn"))   # page numbering
         if numbers:
             entry["lbpn"] = numbers
+        own = section_pages(p.get("lbsp"))   # a section's own page set-up
+        if own:
+            entry["lbsp"] = own
         if p.get("lbeo"):   # odd and even pages' headers
             entry["lbeo"] = 1
         if p.get("lbhy"):   # hyphenated text

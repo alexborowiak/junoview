@@ -22,6 +22,7 @@ from ..notebook.directives import split_directives
 from ..notebook.model import Document, Item
 from ..notebook.outputs import as_text, render_outputs
 from ..notebook.parser import parse_notebook
+from ..notebook.presentations import plain_presentations
 from ..render.markdown import md_to_html
 from ..render.sanitize import sanitize_html
 
@@ -30,6 +31,8 @@ from ..render.sanitize import sanitize_html
 CELL_HISTORY_COMMITS = 25
 CELL_HISTORY_BLOB_CAP = 64 * 1024 * 1024
 CELL_HISTORY_OUTPUT_CAP = 12 * 1024 * 1024
+#: The largest project file a merge reads from one commit.
+MERGE_BLOB_CAP = 128 * 1024 * 1024
 
 
 def _github_web_url(remote: str) -> str:
@@ -601,3 +604,102 @@ def _git_commit_file(f: Path, message: str) -> dict:
                 "url": f"{gh}/commit/{sha}" if gh else ""}
     except Exception as e:                  # noqa: BLE001 -- surfaced in UI
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+
+def _git_refs(f: Path) -> dict[str, str]:
+    """Every branch of the repository holding ``f``'s folder but the one
+    checked out, local and remote, by the name it is shown under:
+    {"draft": "refs/heads/draft", "origin/main": "refs/remotes/origin/main"}.
+    A remote's HEAD is a pointer to one of its branches, not a branch.
+
+    Only these full names are ever handed to git, so nothing the page
+    sends becomes an option or a revision of its own choosing."""
+    r = _git_run(f, "for-each-ref", "--format=%(refname)",
+                 "refs/heads", "refs/remotes")
+    if r.returncode != 0:
+        return {}
+    on = _git_run(f, "symbolic-ref", "-q", "HEAD").stdout.strip()
+    out: dict[str, str] = {}
+    for ref in r.stdout.splitlines():
+        ref = ref.strip()
+        if not ref or ref == on or ref.endswith("/HEAD"):
+            continue
+        for head in ("refs/heads/", "refs/remotes/"):
+            if ref.startswith(head):
+                out.setdefault(ref[len(head):], ref)
+    return out
+
+
+def _git_branches(f: Path) -> dict:
+    """The branches a merge into ``f`` can take from: {repo, branch (the
+    one checked out), branches (every other one, local ones first)}."""
+    info = _git_info(f)
+    if not info.get("repo"):
+        return {"repo": False}
+    refs = _git_refs(f)
+    names = sorted(refs, key=lambda n: (refs[n].startswith("refs/remotes/"),
+                                        n.lower()))
+    return {"repo": True, "branch": info.get("branch", ""),
+            "branches": names}
+
+
+def _git_blob_text(f: Path, rev: str, rel: str,
+                   cap: int = MERGE_BLOB_CAP) -> str | None:
+    """The file at ``rel`` (from the top of the work tree) in commit
+    ``rev``, as text; None when that commit has no such file."""
+    size = _git_run(f, "cat-file", "-s", f"{rev}:{rel}")
+    if size.returncode != 0:
+        return None
+    if int(size.stdout.strip() or 0) > cap:
+        raise ValueError("that version of the file is too large to merge")
+    r = subprocess.run(["git", "-C", str(f.parent), "cat-file", "blob",
+                        f"{rev}:{rel}"], capture_output=True, timeout=60)
+    if r.returncode != 0:
+        return None
+    return r.stdout.decode("utf-8-sig", "replace")
+
+
+def _git_merge_sides(f: Path, branch: str) -> dict:
+    """What a three-way merge of ``f`` with ``branch`` reads: the file as
+    it was where the branch checked out and ``branch`` parted (``base``)
+    and as ``branch`` has it now (``theirs``), each as text. Either is None
+    where that commit has no such file; ``base`` is None too when the two
+    branches share no commit. The third side is the file being merged
+    into, which the caller holds. Nothing is written or committed."""
+    ref = _git_refs(f).get(branch)
+    if not ref:
+        raise ValueError(f"there is no branch called {branch}")
+    repo = _repo(f)
+    if repo is None:
+        raise ValueError("not in a git repository")
+    rel = f.resolve().relative_to(Path(repo.top).resolve()).as_posix()
+    tip = _git_run(f, "rev-parse", "--verify", "-q", ref + "^{commit}")
+    if tip.returncode != 0:
+        raise ValueError(f"there is no branch called {branch}")
+    mb = _git_run(f, "merge-base", "HEAD", ref)
+    base_id = mb.stdout.strip() if mb.returncode == 0 else ""
+    return {"branch": branch,
+            "base": _git_blob_text(f, base_id, rel) if base_id else None,
+            "theirs": _git_blob_text(f, tip.stdout.strip(), rel)}
+
+
+def _git_logbook_sides(project: Path, name: str, branch: str) -> dict:
+    """The presentation called ``name`` in the project file ``project``,
+    as it was where this branch and ``branch`` parted and as ``branch``
+    has it: {branch, base, theirs}, each a presentation or None. Read the
+    way the app reads its project file (plain_presentations)."""
+    sides = _git_merge_sides(project, branch)
+
+    def pick(text: str | None) -> dict | None:
+        if text is None:
+            return None
+        try:
+            d = json.loads(text)
+        except ValueError:
+            return None
+        held = plain_presentations(
+            d.get("presentations") if isinstance(d, dict) else None)
+        return next((p for p in held if p.get("name") == name), None)
+
+    return {"branch": branch, "base": pick(sides["base"]),
+            "theirs": pick(sides["theirs"])}

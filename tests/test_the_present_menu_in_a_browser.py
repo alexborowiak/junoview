@@ -55,13 +55,13 @@ def test_the_ways_to_play_come_first_under_no_heading(open_deck):
     assert not any(r["h"] for r in rows[:4])
     assert "Play" not in words
     # then the custom shows, then what the talk is set to, each headed
-    assert [r["t"] for r in rows if r["h"]] == ["Custom show",
+    assert [r["t"] for r in rows if r["h"]] == ["Custom shows",
                                                 "During the talk"]
-    assert words.index("Custom show") == 4
+    assert words.index("Custom shows") == 4
     assert words.index("Every slide") == 5
     assert words.index("New custom show") < words.index("During the talk")
     assert words[words.index("During the talk") + 1:] == [
-        "Notes & timing", "Talk settings", "Enlarge on click: off",
+        "Speaker notes", "Talk settings", "Enlarge on click: off",
         "Code trail: on", "Run by itself: off"]
 
 

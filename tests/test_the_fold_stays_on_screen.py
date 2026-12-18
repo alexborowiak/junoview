@@ -11,8 +11,8 @@ from __future__ import annotations
 
 def test_opening_the_fold_refits_the_menu(out):
     # cmFold folds the rows; cmMoreRow makes the More row that opens them
-    assert "    cmMoreRow(m,more,\n" in out.split(
-        "function cmFold(m,keep){")[1].split("\n  }")[0]
+    assert "    cmMoreRow(m,more,(fold?" in out.split(
+        "function cmFold(m,keep,fold){")[1].split("\n  }")[0]
     body = out.split("function cmMoreRow(m,more,what){")[1].split("\n  }")[0]
     assert ("      more.hidden=!more.hidden;\n"
             "      t2.setAttribute('aria-expanded',(!more.hidden).toString());\n"

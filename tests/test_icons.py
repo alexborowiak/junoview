@@ -145,7 +145,7 @@ def test_search_finds_them_by_their_words():
 def test_export_hands_the_writer_the_parts_in_a_square():
     js = assets.load("js/deck/60-saving-and-export.js")
     assert "var side=Math.min(wmm,hmm);" in js
-    assert "icon:lic?lic[3]:null});" in js
+    assert "icon:lic?lic[3]:null," in js
     assert "op:a.op,color:lineCol,fill:lic&&!a.fill?'':fillCol," in js
 
 
@@ -188,4 +188,4 @@ def test_the_format_and_help_say_so():
         .read_text(encoding="utf-8")
     assert "or a line icon, `ic-NAME`" in fmt
     help_ = assets.load("html/help.html")
-    assert "<li><b>Icons.</b> <i>Objects &rsaquo; Icons</i>" in help_
+    assert "<li><b>Icons.</b> <i>Insert &rsaquo; Icons</i>" in help_

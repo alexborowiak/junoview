@@ -49,7 +49,7 @@ def test_the_panel_holds_the_whole_thing(out):
     for fn in ("cfgArrival", "cfgMotion", "cfgLife", "cfgSeq", "cfgRange"):
         assert f"  function {fn}(" in out, fn
     # the six numbers
-    for lab in ("'Speed'", "'How far'", "'Easing'", "'Starts after'",
+    for lab in ("'Speed'", "'How far'", "'Easing'", "'Delay'",
                 "'Repeat'"):
         assert lab in out, lab
     assert "    cfgChip(dr,bic('rotl'),'The other way',o.dir<0," in out

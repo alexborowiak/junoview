@@ -67,18 +67,20 @@ def test_an_unlit_tab_gives_its_x_room_to_its_name():
                   " .tab-b,")
     media = css[i:css.index("\n}\n", i)]
     rest = _block(media, ".tab-b{\n    --tab-chip:")
-    # out of the flow, so it takes no width, and invisible until wanted
+    # out of the flow, so it takes no width, and faint at rest on a chip of
+    # the row's own colour over the name's end: no tab has an empty end
     assert "position:absolute;" in rest
-    assert "opacity:0;pointer-events:none;" in rest
-    # on a chip of the hovered tab's own colour, over the name's end
-    assert "var(--tab-row,var(--chrome-0,#0b141d))" in rest
+    assert "--tab-chip:var(--tab-row,var(--chrome-0,#0b141d));" in rest
     assert "background:var(--tab-chip);" in rest
-    # the pointer or the keyboard brings it back
+    assert ".top-tabstrip .tab:not(.current) .tab-b>*," in media
+    assert "opacity:.4;}" in media
+    # the pointer or the keyboard brightens it, on the hovered tab's chip
     assert (".top-tabstrip .tab:not(.current):is(:hover,:focus-within) "
             ".tab-b,") in media
-    assert "opacity:.75;pointer-events:auto;" in media
-    # a touch screen keeps every X in its place: only hover hides one
-    assert css.count(".top-tabstrip .tab:not(.current) .tab-b") == 1
+    assert "opacity:.75;}" in media
+    # a touch screen keeps every X in its place: only hover moves one (the
+    # X and its icon, both inside the hover rule)
+    assert css.count(".top-tabstrip .tab:not(.current) .tab-b") == 2
 
 
 def test_each_title_row_names_its_colour():
@@ -95,9 +97,9 @@ def test_tabs_at_side_is_a_button_not_a_tab():
 def test_the_search_gives_up_width_before_the_tabs():
     css = assets.deck_css()
     rule = _block(css, ".deck-qat .rbn-search{")
-    # ...down to where its words are whole: they need a 146px box, and
-    # the old 140px floor cut "Search commands" to "Search command"
-    assert "flex:0 4 260px;min-width:150px;" in rule
+    # ...down to where "Search" is whole beside Advanced: a 150px floor
+    # cut it to "Sear"
+    assert "flex:0 4 260px;min-width:168px;" in rule
     # the readout beside it shrinks at the same rate, so neither one
     # holds width while the strip scrolls a tab away
     assert ".deck-qat .deck-status{flex:0 4 34ch;" in css

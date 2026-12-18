@@ -289,14 +289,14 @@ def deck_slides() -> tuple[list[dict], int]:
 
     # --- your notebook, on slides
     add(slide("nb", "Your notebook’s figures, live on the slide",
-              "Objects › From notebook, then click a figure, or Copy "
+              "Insert › From notebook, then click a figure, or Copy "
               "on any figure and Ctrl+V here",
               cell("clim_map", 5, 23, 44, 58),
               cell("block_freq", 51, 23, 44, 58),
               text(5, 83, 90, "Both frames are live links to this notebook. "
                    "Re-run it, press Home › Update, and every slide "
                    "catches up. A frame that is not live keeps its own copy, "
-                   "so a deck opens anywhere.", "small", color="@quiet")))
+                   "so a presentation opens anywhere.", "small", color="@quiet")))
     add(slide("nb", "The code behind every figure",
               "Present › Code trail, then Show code under the slide "
               "while you talk",
@@ -307,8 +307,8 @@ def deck_slides() -> tuple[list[dict], int]:
                   "In the notebook, Trace on any figure opens just its "
                   "lineage, with a graph"])))
     add(slide("nb", "Create slides from a whole notebook",
-              "Notebook ribbon › Create slides: pick the sections, "
-              "a layout and how things arrive",
+              "Notebook ribbon › Create slides: the whole notebook, "
+              "one section or the cells you marked",
               screenshot("create-slides", 51, 21, 44,
                          "The Create slides dialog over the example notebook"),
               bullets(5, 25, 42, [
@@ -325,9 +325,9 @@ def deck_slides() -> tuple[list[dict], int]:
                   "A column to read, or boxes you place anywhere",
                   "Keeps its own copies: opens without the notebooks"])))
     add(slide("nb", "From a collection to a talk",
-              "At the top of a collection › Make as presentation",
+              "At the top of a collection › Make slides",
               screenshot("make-presentation", 36, 22, 59,
-                         "The Make as presentation dialog"),
+                         "The Make slides dialog"),
               bullets(5, 25, 28, [
                   "Tick the boxes to make into slides; drag to reorder",
                   "What is linked under a box becomes its own slides or "
@@ -403,14 +403,14 @@ def deck_slides() -> tuple[list[dict], int]:
         mo.append(shape(ic, x + 2, y, 8, color=hues[col], sw=3, motion=m))
         mo.append(text(x - 2, y + 16.5, 16, lab, "small", align="center"))
     add(slide("anim", "Motion that keeps going",
-              "Animation › Motion: its speed, size and timing in "
-              "the Animation panel", *mo))
+              "Animation panel › Configure › Motion, with its speed, "
+              "size and timing", *mo))
     frames = [{"ref": ref("block_freq"), "label": "Blocking"},
               {"ref": ref("nino34"), "label": "ENSO index"},
               {"ref": ref("enso_comp"), "label": "Teleconnection"},
               {"ref": ref("enso_spec"), "label": "Spectrum"}]
     add(slide("anim", "Flip books",
-              "Objects › Flip book, then + Add for each page",
+              "Insert › Flip book, then + Add for each page",
               {"k": "flip", "x": 5, "y": 23, "w": 56, "h": 68, "fid": "fbBook",
                "frames": frames, "at": 0, "fbtn": 1, "oid": oid()},
               bullets(65, 25, 30, [
@@ -440,7 +440,7 @@ def deck_slides() -> tuple[list[dict], int]:
                    "place on the same click.", "caption", align="center")))
     add(slide("anim", "Quick animate, and one rule for every slide",
               "Animation › Quick animate; Animation › Apply "
-              "to slides…",
+              "to slides",
               screenshot("anim-rule", 40, 22, 55,
                          "The Apply to slides dialog: how each kind of thing "
                          "arrives"),
@@ -449,9 +449,10 @@ def deck_slides() -> tuple[list[dict], int]:
                   "arrive",
                   "The rule: say once how titles, words, figures and "
                   "tables arrive",
-                  "This deck has one: New slide here animates itself"])))
+                  "This presentation has one: a new slide here animates "
+                  "itself"])))
     add(slide("anim", "The animation story",
-              "Animation › Whole slide ▾ › Story",
+              "Animation › Story",
               screenshot("story", 36, 22, 59,
                          "The animation story: the slide at every click"),
               bullets(5, 25, 28, [
@@ -478,7 +479,7 @@ def deck_slides() -> tuple[list[dict], int]:
                    "carries each one across.", "body"), trans="move", opt=1))
 
     # --- things on a slide
-    looks = ["Same look", "Same place", "Both"]
+    looks = ["Same look", "Same place", "Same look and place"]
     says = ["Colour, size and type follow; each sits where you put it",
             "One spot on every slide; each keeps its own look",
             "Change any one, every other one matches"]
@@ -490,13 +491,13 @@ def deck_slides() -> tuple[list[dict], int]:
                       "bdc": "@accent", "color": "@ink", "cmp": "c2", "ci": 0,
                       "cinst": f"ic{i + 1}", "oid": oid()})
     add(slide("obj", "Clones",
-              "Select › Object › Add a clone, here or on every slide; "
-              "Objects › Clone places one of a set",
+              "Select › Object › Clone, here or on every slide; "
+              "Insert › Clone places one of a set",
               *cards,
               text(5, 56, 90, "These three are one set: restyle one and the "
-                   "others follow. The badge in the corner of every slide is "
-                   "a Same place set: drag it on any slide and it moves "
-                   "on all of them.", "body")))
+                   "others follow. “Junoview feature showcase”, at the foot "
+                   "of every slide, is a Same place set: drag it on any "
+                   "slide and it moves on all of them.", "body")))
     chart = {"k": "chart", "x": 5, "y": 23, "w": 56, "h": 66, "ct": "bar",
              "cats": ["2016/17", "2017/18", "2018/19", "2019/20", "2020/21",
                       "2021/22"],
@@ -510,8 +511,8 @@ def deck_slides() -> tuple[list[dict], int]:
                     "index as a line on a second axis",
              "oid": oid()}
     add(slide("obj", "Charts you can type into",
-              "Right-click the slide › Insert a chart; right-click "
-              "it › Edit numbers…",
+              "Insert › Chart; click it, then Object › Chart options "
+              "› Edit numbers",
               chart,
               bullets(65, 25, 30, [
                   "Bars, lines, scatter or pie, from numbers you type",
@@ -522,8 +523,8 @@ def deck_slides() -> tuple[list[dict], int]:
                    tie={"to": "series", "id": chart["oid"], "at": "ENSO index",
                         "m": "from"})))
     add(slide("obj", "Tables that do the sums",
-              "Text › Table; Object › Table style; "
-              "click a column for its type and footer",
+              "Text › Table; then Object › Table style and "
+              "Column types",
               {"k": "table", "x": 5, "y": 24, "w": 60, "h": 52,
                "rows": [["Summer", "Blocked days", "Longest (days)", "ENSO"],
                         ["2016/17", "14", "5", "-0.4"],
@@ -555,7 +556,7 @@ def deck_slides() -> tuple[list[dict], int]:
                      "c2": {"i": 4 + i}, "color": "@line", "sw": 3,
                      "grp": 1, "oid": oid()})
     add(slide("obj", "Diagrams",
-              "Objects › Diagram, then type one step per line",
+              "Insert › Diagram, then type one step per line",
               *diag,
               text(5, 66, 90, "A process, a cycle, a list or a hierarchy, from "
                    "lines you type. It is ordinary boxes and arrows: move a "
@@ -572,7 +573,7 @@ def deck_slides() -> tuple[list[dict], int]:
                    "carried into a .pptx. $\\sigma$ inline works in any text "
                    "box.", "body")))
     add(slide("obj", "Citations",
-              "Text › Citations…: import a .bib, then type "
+              "References › Import .bib, then type "
               "[@key] in any text",
               text(5, 25, 52, "Blocking is a persistent, quasi-stationary "
                    "high that diverts the westerlies [@pelly2003]; the "
@@ -582,7 +583,7 @@ def deck_slides() -> tuple[list[dict], int]:
               {"k": "text", "x": 61, "y": 25, "w": 34, "h": 60, "size": 1.9,
                "bib": 1, "text": "", "oid": oid()},
               text(5, 72, 52, "Numbers come from where the slide sits: move "
-                   "it and the deck renumbers.", "small", color="@quiet")))
+                   "it and the presentation renumbers.", "small", color="@quiet")))
     # a gradient's ends are colours, not deck tokens
     shp = [("star", "#ffd166", {"grad": {"to": "#ff6b57", "dir": 90}}),
            ("cloud", "@calm", {"shadow": "soft"}),
@@ -598,12 +599,12 @@ def deck_slides() -> tuple[list[dict], int]:
                  ("ic-data", "@accent"), ("ic-target", "@calm"),
                  ("ic-trophy", "@lift"), ("ic-code", "#c792ea")])]
     add(slide("obj", "Shapes and icons",
-              "Objects › Shapes ▾ and Icons ▾: fill, gradient "
+              "Insert › Shapes ▾ and Icons ▾: fill, gradient "
               "and shadow on the Style tab", *shapes, *icons))
     pic, ar = picture_uri(notebook_png("#| id: clim_map"), 720)
     ph = round(40 * PAGE_AR / ar, 2)
     add(slide("obj", "Pictures: crop, zoom in, correct",
-              "Select a picture › Object: Crop to a shape, Zoom callout, "
+              "Select a picture › Style: Crop, Zoom callout and "
               "Corrections ▾",
               {"k": "image", "x": 5, "y": 24, "w": 40, "h": ph, "src": pic,
                "alt": "DJF mean Z500 over the Southern Hemisphere",
@@ -623,7 +624,7 @@ def deck_slides() -> tuple[list[dict], int]:
                    "which is never altered: Reset picture puts it back.",
                    "small", color="@quiet")))
     add(slide("obj", "A live web page",
-              "Objects › Web page: live in the show and in an "
+              "Insert › Web page: live in the show and in an "
               "exported page",
               {"k": "web", "x": 5, "y": 23, "w": 60, "h": 68,
                "url": "https://en.wikipedia.org/wiki/Block_(meteorology)",
@@ -656,58 +657,59 @@ def deck_slides() -> tuple[list[dict], int]:
         chips.append(tile(5 + i * 18.4, 30, 17, 13, nm, size=2.1,
                           bgc="@surface", bdc=col, color=col))
     add(slide("struct", "Sections",
-              "Right-click a slide in the strip › Start a section here; "
-              "§ Section under the strip",
+              "Right-click a slide in the list › New section from here; "
+              "§ Add section under the list",
               *chips,
-              text(5, 52, 90, "This deck is in five sections. The small "
-                   "heading on every slide wears its section’s colour "
+              text(5, 52, 90, "This presentation is in sections. The name at "
+                   "the foot of every slide wears its section’s colour "
                    "(@section): move a slide to another section and it "
                    "changes by itself. A section can carry its own "
-                   "transition, fold away in the strip, and move or "
+                   "transition, fold away in the list, and move or "
                    "duplicate as one.", "body")))
     add(slide("struct", "Versions of a slide",
               "Home › New version; right-click a version › "
-              "Make main",
+              "Make this the main version",
               cell("enso_comp", 5, 23, 46, 64),
               bullets(55, 25, 40, [
                   "Two ways to show one thing? Keep both",
-                  "The strip stacks them under one slide",
-                  "Only the main one is presented and exported",
-                  "The next one in the strip is this slide’s other "
+                  "The slide list stacks them under one slide",
+                  "Only the main version is presented and exported",
+                  "The next one in the list is this slide’s other "
                   "version"]), alt="vers"))
     add(slide("struct", "Versions of a slide: the other take",
               "Home › New version; right-click a version › "
-              "Make main",
+              "Make this the main version",
               cell("enso_comp", 5, 23, 90, 64),
               text(5, 89, 90, "Just the figure, full width. Right-click this "
-                   "one in the strip and Make main to present it instead.",
+                   "one in the list › Make this the main version, to "
+                   "present it instead.",
                    "caption", align="center"), alt="vers"))
-    add(slide("struct", "One deck, several lengths",
-              "Present › Custom show ▾ › New…; "
+    add(slide("struct", "One presentation, several lengths",
+              "Present › Custom shows › New; "
               "right-click a slide › put it in a show, or Optional",
               bullets(5, 25, 52, [
                   "A slide that names no show is in every show",
-                  "This deck has a Quick tour: Present › Custom show "
-                  "▾ › Quick tour plays {QUICK} of its slides",
+                  "This presentation has a Quick tour of {QUICK} slides: "
+                  "Present › Custom shows › Quick tour",
                   "Optional slides (the two transition slides here) are "
                   "skipped when you press L for Running late",
                   "No second file to keep in step"]),
               shape("ic-clock", 70, 28, 16, color="@accent", sw=2.5,
                     motion="breathe")))
     add(slide("struct", "A talk made of parts",
-              "The strip’s view menu › Parts › Make it a part…, or add a "
-              "presentation as one",
+              "Thumbnails ▾ over the slide list › Parts › Link a "
+              "presentation in",
               bullets(5, 25, 52, [
                   "A section can show another presentation’s slides",
                   "Edit the part on its own; the talk catches up when it "
                   "opens",
                   "The next section is one: it shows “" + PART + "”,"
-                  " the other presentation in this notebook"]),
+                  " a presentation of its own"]),
               shape("ic-book", 70, 28, 16, color="#9ccc65", sw=2.5)))
     # the part's slides come in here (section "part"), as copies
     PART_AT = len(S)
     add(slide("struct", "The overview map",
-              "The slide list’s view menu › Overview map; "
+              "Thumbnails ▾ over the slide list › Overview map; "
               "/ while presenting to search",
               screenshot("overview", 36, 22, 59,
                          "The overview map: every slide as a tile, by "
@@ -718,13 +720,13 @@ def deck_slides() -> tuple[list[dict], int]:
                   "notes",
                   "Click a tile to go there"])))
     add(slide("struct", "History, and checkpoints",
-              "Home › Checkpoint…; Home › History",
+              "Home › Checkpoint; Home › History",
               screenshot("history", 5, 22, 90,
                          "History: checkpoints as a graph, a version beside "
-                         "the deck as it is now"),
+                         "the presentation as it is now"),
               *[text(5 + i * 31, 74, 28, said, "small")
                 for i, said in enumerate([
-                    "A snapshot every time you open or save the deck",
+                    "A snapshot every time you open or save",
                     "Name a checkpoint, and branch from any version",
                     "See what changed, slide by slide, and put one back"])]))
     add(slide("struct", "Undo just this box",
@@ -747,7 +749,7 @@ def deck_slides() -> tuple[list[dict], int]:
 
     # --- presenting
     add(slide("talk", "Present, with tools for the room",
-              "Present › From the start (F5); N opens the "
+              "Present › From start (F5); N opens the "
               "presenter view",
               screenshot("talk-tools", 36, 22, 59,
                          "A slide being presented, the magnifier held over "
@@ -766,7 +768,7 @@ def deck_slides() -> tuple[list[dict], int]:
                   "This slide and the next, with your Only me boxes",
                   "Notes, a clock that starts with the talk, and the pace"])))
     keys = [("P", "Laser pointer"), ("M", "Magnifier"), ("B", "Black screen"),
-            ("I", "Pen"), ("H", "Highlighter"), ("Z", "Enlarge what is under "
+            ("I", "Pen"), ("H", "Highlighter"), ("Z", "Spotlight what is under "
                                                     "the pointer"),
             ("/", "Find a slide"), ("L", "Running late")]
     kk = []
@@ -777,8 +779,8 @@ def deck_slides() -> tuple[list[dict], int]:
                        color="@accent"))
         kk.append(text(x + 9, y + 2.4, 34, lab, "body"))
     add(slide("talk", "Every key in the show",
-              "While presenting, press the key, or open Talk "
-              "settings… on the Present tab", *kk))
+              "While presenting, press the key, or open "
+              "Present › Talk settings", *kk))
     out = [("ic-doc", "PowerPoint", "File › PowerPoint (.pptx): words, "
             "builds and charts stay editable"),
            ("ic-book", "PDF and handouts", "File › PDF / print: "
@@ -798,7 +800,7 @@ def deck_slides() -> tuple[list[dict], int]:
               "Present › Scrolling page", *oo))
     add({"layout": "blank", "panes": [], "sec": "talk", "annots": [
         text(5, 24, 70, "Make it yours", "title"),
-        text(5, 41, 62, "This deck lives inside the example notebook. Change "
+        text(5, 41, 62, "This presentation is an example. Change "
              "anything: nothing is saved until you choose to.", "subtitle"),
         text(5, 60, 62, "File › New › Presentation starts one of "
              "your own, or open any notebook and press Create slides.",
@@ -940,6 +942,26 @@ EXAMPLES = [("Overview", "Overview"), (NAME, "Showcase"),
             ("Refreshing figures", "Refreshing figures")]
 
 
+def _ink(pic: dict):
+    """Whether a point of the page (%) is over something drawn on a still:
+    words, a button's edge, a line of a chart."""
+    from PIL import Image, ImageFilter
+
+    raw = base64.b64decode(pic["src"].split(",", 1)[1])
+    im = Image.open(io.BytesIO(raw)).convert("L")
+    # edges, spread a little, so a line close beside words counts too
+    im = im.filter(ImageFilter.FIND_EDGES).filter(ImageFilter.MaxFilter(9))
+    px = im.load()
+
+    def at(x: float, y: float) -> int:
+        u = (x - pic["x"]) / pic["w"]
+        v = (y - pic["y"]) / pic["h"]
+        if not (0 <= u < 1 and 0 <= v < 1):
+            return 0
+        return int(px[int(u * im.width), int(v * im.height)] > 48)
+    return at
+
+
 class Deck:
     """One example presentation's slides, objects named with its prefix."""
 
@@ -992,6 +1014,43 @@ class Deck:
         n = math.hypot(dx * PAGE_AR, dy) or 1
         back = 1.2
         return self.arrow(x1, y1, tx - dx / n * back, ty - dy / n * back)
+
+    def point_at(self, pic: dict, r: list[float], top: float) -> dict:
+        """An arrow to the control r = [x, y, w, h] (page %) on a still:
+        its point on the control's edge, its line where the still has no
+        words, buttons or lines under it. It starts in the still's own
+        empty part or above the still (no higher than `top`, where the
+        slide's words end), whichever way is clearest."""
+        ink = _ink(pic)
+        x, y, w, h = r
+        ends = [(x + w * t, e) for t in (0.5, 0.3, 0.7)
+                for e in (y + h, y)]
+        ends += [(e, y + h * t) for t in (0.5, 0.3, 0.7)
+                 for e in (x, x + w)]
+        best: tuple[float, list[float]] | None = None
+        for ex, ey in ends:
+            for deg in range(0, 360, 15):
+                dx = math.cos(math.radians(deg))
+                dy = math.sin(math.radians(deg))
+                for far in (9, 12, 15, 18, 22, 26):
+                    # `far` is in % of the page's width, the same on screen
+                    # whichever way it goes
+                    sx, sy = ex + dx * far, ey + dy * far * PAGE_AR
+                    if not (3 <= sx <= 97 and top <= sy <= 95):
+                        continue
+                    if any(x < ex + dx * k < x + w
+                           and y < ey + dy * k * PAGE_AR < y + h
+                           for k in (0.5, 2, 5, far)):
+                        continue        # it would run over the control
+                    n = round(far * 4)
+                    hit = sum(ink(sx + (ex - sx) * k / n,
+                                  sy + (ey - sy) * k / n)
+                              for k in range(n - 2))
+                    score = hit * 10 + abs(far - 14) * 0.3
+                    if best is None or score < best[0] - 1e-9:
+                        best = (score, [sx, sy, ex, ey])
+        assert best is not None
+        return self.arrow(*best[1])
 
     def code(self, x, y, w, src, lang="python", size=3.0, **kw):
         """Runnable code: Run down its side, its output under it.
@@ -1047,16 +1106,20 @@ class Deck:
         a, at = self.picture(DEMOS / name / st["img"], x, y, w, st["alt"])
         return a, (at(st["ring"]) if st.get("ring") else None), at
 
-    def shot(self, name, x, y, w, alt, part=None):
+    def shot(self, name, x, y, w, alt, part=()):
         """A tools/showcase/<name>.webp crop and its controls, page %;
-        part = (left, right) in its pixels keeps only that much of it, so
-        a wide ribbon's buttons stay big enough to read."""
+        part names the first and the last control to keep, with nothing
+        of the ribbon before or after them, so a wide ribbon's buttons
+        stay big enough to read."""
         from PIL import Image
 
         src: Path | bytes = SHOTS / f"{name}.webp"
         marks = json.loads((SHOTS / f"{name}.json").read_text("utf-8"))
         if part:
             im = Image.open(src)
+            ends = [marks[k] for k in part]
+            part = (max(0, min(m[0] for m in ends) - 5),
+                    min(im.width, max(m[0] + m[2] for m in ends) + 5))
             im = im.crop((part[0], 0, part[1], im.height))
             buf = io.BytesIO()
             im.save(buf, "WEBP", quality=82, method=6)
@@ -1100,7 +1163,7 @@ def runnable_deck() -> dict:
                   "print(random.randint(1, 100))", size=4.0,
                   focus={"at": 0, "fx": "run"})
     pic, m = d.shot("rb-code", 25, 36, 50, "The Code tab's buttons for "
-                    "code in the show", part=(1010, 1400))
+                    "code in the show", part=("live", "runclick"))
     d.add(anim, pic,
           d.note(20, 74, 70, "Run as animation: runs on a click in the "
                  "show", size=3.0),
@@ -1116,17 +1179,17 @@ def runnable_deck() -> dict:
     js = d.code(6, 22, 42, "console.log('Hello from JavaScript')",
                 lang="javascript", size=2.6)
     r = d.code(56, 22, 38, "print('Hello from R')", lang="r", size=2.6)
-    pic, m = d.shot("rb-code", 8, 44, 30, "The Code tab's Language menu",
-                    part=(195, 380))
+    pic, m = d.shot("rb-lang", 8, 44, 30, "The Code tab's Language menu",
+                    part=("lang", "lang"))
     d.add(js, r,
           d.note(4, 6, 92, "JavaScript and R work too", size=4.0),
           pic,
           d.note(44, 60, 40, "Pick the language here", size=3.0),
           d.to_rect(43, 61, m["lang"]))
 
-    pic, m = d.shot("rb-objects", 8, 30, 84, "The Objects tab of the "
-                    "ribbon, with Runnable code at its right")
-    d.add(d.note(6, 8, 88, "Add your own: Objects, then Runnable code",
+    pic, m = d.shot("rb-objects", 8, 30, 84, "The Insert tab of the "
+                    "ribbon, with Runnable code")
+    d.add(d.note(6, 8, 88, "Add your own: Insert, then Runnable code",
                  size=3.8),
           pic,
           d.to_rect(m["tab"][0] + m["tab"][2] / 2, 20, m["tab"]),
@@ -1233,16 +1296,14 @@ def typewriter_deck() -> dict:
 
 def steps_deck(name: str, prefix: str, steps, notes: str) -> dict:
     """One home-page still a slide, a short line over it and an arrow to
-    what to click: steps are (still, step, words[, spot]), spot a box in
-    the still's pixels for when its own ring is not the thing to point
-    at."""
+    what to click, where the still's own ring is: steps are (still, step,
+    words)."""
     d = Deck(name, prefix)
-    for name_, step, said, *spot in steps:
-        pic, ring, at = d.demo(name_, step, 6, 22, 88)
-        target = at(spot[0]) if spot else ring
+    for name_, step, said in steps:
+        pic, ring, _ = d.demo(name_, step, 6, 18, 88)
         parts = [pic, d.note(6, 6, 88, said, size=3.6)]
-        if target:
-            parts.append(d.to_rect(target[0] + target[2] / 2, 19, target))
+        if ring:
+            parts.append(d.point_at(pic, ring, 14))
         d.add(*parts)
     return d.done(notes=notes)
 
@@ -1250,10 +1311,8 @@ def steps_deck(name: str, prefix: str, steps, notes: str) -> dict:
 def layers_deck() -> dict:
     return steps_deck("Layers", "ly", [
         ("layers", 1, "The Layers tab beside the slide lists everything"),
-        ("layers", 2, "Click the eye to hide something",
-         [1446, 197, 24, 24]),
-        ("layers", 3, "Click the lock so it can't move",
-         [1482, 370, 24, 24]),
+        ("layers", 2, "Click the eye to hide something"),
+        ("layers", 3, "Click the lock so it can't move"),
         ("layers", 4, "Pick a row, then Object › Bring to front")],
         "Layers, step by step.")
 
@@ -1306,10 +1365,11 @@ def starboards_deck() -> dict:
 
 def refresh_deck() -> dict:
     return steps_deck("Refreshing figures", "rf", [
-        ("update", 1, "Slides from a notebook keep their figures linked"),
+        ("update", 1, "Create slides keeps the figures linked"),
         ("update", 2, "Re-run the notebook, then Info › Reload"),
-        ("update", 4, "Home › Update shows what changed"),
-        ("update", 5, "Use new version puts it on the slide")],
+        ("update", 4, "Home › Update › The whole presentation"),
+        ("update", 5, "Use new version puts the new figure in"),
+        ("update", 6, "The slide has the new figure")],
         "Figures that keep up with your notebook.")
 
 
@@ -1327,7 +1387,7 @@ def overview_deck() -> dict:
             ("Version history", "history", 1),
             ("Layers", "layers", 1),
             ("Figures from your Jupyter notebooks", "update", 1),
-            ("Figures that refresh after a re-run", "update", 4),
+            ("Figures that refresh after a re-run", "update", 5),
             ("Hide the code, keep the figures", "filters", 3),
             ("Trace the cells behind a figure", "trace", 2),
             ("Objects that move between slides", "move", 3),
@@ -1337,7 +1397,7 @@ def overview_deck() -> dict:
         parts = [d.words(6, 4, 88, title, "h1"),
                  d.note(6, 13, 88, steps[step - 1]["caption"], size=2.8), pic]
         if ring:
-            parts.append(d.to_rect(ring[0] + ring[2] / 2, 19, ring))
+            parts.append(d.point_at(pic, ring, 19))
         d.add(*parts)
     return d.done(notes="One slide a feature.")
 

@@ -67,24 +67,22 @@ def test_the_tab_row_carries_the_side_panels_doors():
     # words plus icons, never icon-only (the UI invariant)
     assert ('>{logo}<span class="btxt" data-t="Home">Home</span></button>'
             in row)
-    # New presses the one real button for each thing it makes, from File. In
-    # the reader only Presentation and Poster are offered
+    # New presses the one real button for each thing it makes, from File;
+    # both Files offer the same kinds (a project is Home's New project)
     menu = nav[nav.index('id="app-file-menu"'):]
     menu = menu[:menu.index("</span>")]
-    for real in ("pr-new", "pr-newpost"):
+    deck = assets.deck_html()
+    for real in ("welcome-newfolder", "pr-new", "pr-newpost", "pr-newcol"):
         assert f'data-for="{real}"' in menu, real
-    for gone in ("pr-newview", "pr-newcol", "pr-newfold"):
+        assert real == "pr-new" or f'data-for="{real}"' in deck, real
+    for gone in ("pr-newview", "pr-newfold"):
         assert f'data-for="{gone}"' not in menu, gone
-    # none of the three lost its way in: Filters' Save as view and Collect
-    # showing in the reader, the presentations library's New folder; the
-    # editor's File keeps Collection only
+        assert f'data-for="{gone}"' not in deck, gone
+    # Filters' Save as view and Collect showing in the reader, the
+    # presentations library's New folder
     assert 'id="ab-newview" type="button" data-for="pr-newview"' in page
     assert 'id="ab-collect"' in page
     assert 'id="presentation-hub-folder"' in page
-    deck = assets.deck_html()
-    assert 'data-for="pr-newcol"' in deck
-    for gone in ("pr-newview", "pr-newfold", "pr-newpost"):
-        assert f'data-for="{gone}"' not in deck, gone
     assert ">Presentation</button>" in menu
     # the tabs' row is the tabs alone: Info is beside File, Find beside Full
     # screen

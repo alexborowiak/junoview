@@ -634,6 +634,9 @@
       var v=paraTc(el.getAttribute('data-rc'));
       if(!v) return;
       if((v.charAt(0)==='i')===!!accept){el.removeAttribute('data-rc');return;}
+      /* a paragraph put in and rejected, or a join accepted: it becomes
+         part of the one before (57q) */
+      if(!el.hasAttribute('data-tbl')){lbJoinPara(el);return;}
       var rows=lbTblRows(el);
       if(rows.length<2){el.remove();return;}
       lbTblDelRow(lbTblGrid(lbTblFixed(rows)),rows.indexOf(el));

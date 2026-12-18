@@ -64,9 +64,10 @@ def test_the_attributes_go_everywhere_a_row_does():
     src = assets.load("js/deck/20-notes-and-tables.js")
     for bit in ("if(paraRh(at.rh)) p.rh=paraRh(at.rh);",
                 "put('data-rh',tb?paraRh(p.rh):'');",
-                "put('data-rc',tb?paraTc(p.rc):'');",
+                # (a plain paragraph made or joined is marked too)
+                "put('data-rc',paraTc(p.rc));",
                 "s+=' data-rh=\"'+paraRh(p.rh)+'\"'",
-                "p.eqn?1:0,p.rh||'',p.rc||''].join('|')",
+                "p.eqn?1:0,p.rh||'',p.rc||'',p.pf||'',",
                 "if((v=paraTc(e.getAttribute('data-cc')))) o['data-cc']=v;",
                 "function tpLook(e){",
                 "data-rh|data-rc|data-rsp|data-eqn|spellcheck)$/;",
@@ -122,7 +123,8 @@ def test_table_steps_are_changes():
     assert ("if(snap) lbTrkNew(rows.filter(function(p){"
             "return p.parentNode;})[0],snap);") in tbl
     q = assets.load("js/deck/57q-logbook-review.js")
-    assert "var LB_CHANGES='ins,del,p[data-rc],span[data-cc]';" in q
+    assert ("var LB_CHANGES='ins,del,p[data-rc],span[data-cc],span[data-fc],"
+            "p[data-pf]';") in q
     assert ("if(ch.tagName!=='INS'&&ch.tagName!=='DEL')"
             "{lbTrkSettle(ch,accept);return;}") in q
 

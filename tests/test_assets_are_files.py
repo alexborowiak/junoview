@@ -118,7 +118,7 @@ def test_the_page_is_what_one_icons_pass_over_the_whole_page_gave(doc):
     for mode in ("static", "app", "web"):
         page = render_page([doc], mode=mode)
         old = icons(assets.page_template().format(
-            **_first_layout(True),
+            **_first_layout(True, mode),
             title=__import__("html").escape(doc.title),
             head_extra=('<link rel="manifest" href="manifest.webmanifest">'
                         f'\n<meta name="theme-color" content="{SITE_INK}">'

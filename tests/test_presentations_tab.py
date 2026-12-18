@@ -137,10 +137,10 @@ def test_settings_is_a_dialog_with_a_sentence_for_each_choice():
     # show, and the way into the next one, join them. Each set names what it
     # is about
     assert legends == [
-        "Show the parts as",
+        "Show the sections as",
         # where one ends and the next begins, and on every slide
-        "Between presentations", "On every slide",
-        "Thumbnail headings, while you move between presentations",
+        "Between sections", "On every slide",
+        "Thumbnail headings, while you move between sections",
         "Moving to the next presentation while presenting",
         "Keyboard shortcut for the next presentation",
         "Linked presentations", "This group of presentations"]
@@ -148,8 +148,8 @@ def test_settings_is_a_dialog_with_a_sentence_for_each_choice():
     # under it only where the bold ones leave a question
     for iid, kind, words, why in [
             ("pz-fold-always", "radio",
-             "Expand only the presentation being edited",
-             "The other presentations collapse to their heading."),
+             "Expand only the section being edited",
+             "The other sections collapse to their heading."),
             ("pz-fold-never", "radio", "Do not collapse automatically",
              "Each presentation stays as you expand or collapse it."),
             ("pz-fold-big", "radio", "Collapse large presentations", None),
@@ -158,7 +158,7 @@ def test_settings_is_a_dialog_with_a_sentence_for_each_choice():
             ("pz-show-thumbs", "checkbox", "Headings in the thumbnails",
              None),
             ("pz-xcard", "checkbox",
-             "Show the presentation&rsquo;s name in the corner",
+             "Show the section&rsquo;s name in the corner",
              "For a few seconds, as it begins."),
             ("pz-bplay", "checkbox", "Play straight through",
              "When presenting, each presentation runs on into the next.")]:
@@ -451,8 +451,8 @@ console.log(JSON.stringify({asked:asked,did:did,said:said}));
     q = out["asked"][0]
     # linking in
     assert q["title"] == "Link “Methods” in?"
-    assert q["what"] == ("Its 4 slides go at the end, read only here and "
-                         "kept in step with “Methods”.")
+    assert q["what"] == ("Its 4 slides go at the end, read only here. "
+                         "It updates from “Methods”.")
     assert q["ok"] == "Link it in"
     relink = out["asked"][2]
     assert relink["title"] == ("Link “Other” in place of "

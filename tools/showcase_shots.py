@@ -294,7 +294,14 @@ def serve(root: Path) -> tuple[ThreadingHTTPServer, int]:
 
 
 # ------------------------------------------------------------- the shots
+#: Before the page's own scripts: no first-visit tour, which would sit on
+#: top of what the picture is of.
+INIT = ("try{['plotline-tour','plotline-tour-editor','junoview:intro']"
+        ".forEach(function(k){localStorage.setItem(k,'1');});}catch(e){}")
+
+
 def open_page(t: Tab, url: str) -> None:
+    t.send("Page.addScriptToEvaluateOnNewDocument", source=INIT)
     t.send("Page.navigate", url=url)
     t.wait("document.readyState==='complete'", 60)
     time.sleep(1.5)
@@ -423,8 +430,7 @@ def shot_editor(t: Tab, url: str, only: set[str]) -> None:
     if "story" in only:
         go(t, slide_no("Entrances"))
         tab(t, "animation")
-        t.click_text("button", "/^Whole slide/")
-        t.click_text("button", "/^Story$/")
+        t.click("#anim-story")
         time.sleep(1.5)
         strip = t.rect("document.querySelector('#story-strip')")
         stage = t.rect("document.querySelector('.deck-stage .slide')")
@@ -557,47 +563,59 @@ def shot_marks(t: Tab, name: str, box: list[float],
                                       encoding="utf-8")
 
 
+def resize(t: Tab, w: int, h: int) -> None:
+    t.send("Emulation.setDeviceMetricsOverride", width=w, height=h,
+           deviceScaleFactor=SCALE, mobile=False)
+    time.sleep(1.2)
+
+
 def shot_ribbons(t: Tab, url: str, only: set[str]) -> None:
-    """The parts of the window the example presentations point at: the
-    Objects tab with Runnable code, and the Code tab."""
-    q = "document.querySelector(%s)"
+    """The parts of the ribbon the example presentations point at: the
+    Insert tab with Runnable code, the Code tab's Language menu, and its
+    buttons for code in the show."""
+    def q(sel: str) -> str:
+        return f"document.querySelector({json.dumps(sel)})"
+
     open_page(t, url)
     open_deck(t, showcase_deck.CODE, 1)
     if "rb-objects" in only:
         tab(t, "images")
         time.sleep(0.8)
-        tb = t.rect(q % "'#rbn-tab-images'")
-        rc = t.rect(q % "'#et-runcode'")
-        shot_marks(t, "rb-objects", [0, tb[1] - 1, rc[2] + 30, rc[3] + 8],
-                   {"tab": q % "'#rbn-tab-images'",
-                    "runcode": q % "'#et-runcode'"})
-    if "rb-code" in only:
-        # the first slide's code; the second slide is the Objects crop and
-        # has none
+        tb = t.rect(q("#rbn-tab-images"))
+        rc = t.rect(q("#et-runcode"))
+        shot_marks(t, "rb-objects", [0, tb[1] - 1, rc[2] + 12, rc[3] + 8],
+                   {"tab": q("#rbn-tab-images"),
+                    "runcode": q("#et-runcode")})
+    if only & {"rb-code", "rb-lang"}:
         go(t, 1)
-        box = q % "'.deck-stage .an-item.an-code'"
-        x0, y0, x1, y1 = t.rect(box)
+        x0, y0, x1, y1 = t.rect(q(".deck-stage .an-item.an-code"))
         for kind in ("mousePressed", "mouseReleased"):
             t.send("Input.dispatchMouseEvent", type=kind, x=(x0 + x1) / 2,
                    y=y0 + 12, button="left", clickCount=1)
         time.sleep(0.6)
         tab(t, "code")
         time.sleep(0.8)
-        tb = t.rect(q % "'#rbn-tab-code'")
-        # to the selected code's Run group (Run as animation), the last thing
-        # the Runnable code example points at
-        lv = t.rect(q % "'.rbn-grp.rbn-cb-run'")
-        shot_marks(t, "rb-code", [0, tb[1] - 1, lv[2] + 16, lv[3] + 2],
-                   {"tab": q % "'#rbn-tab-code'", "run": q % "'#cb-run'",
-                    "lang": q % "'#cb-langwrap'",
-                    "runclick": q % "'#cb-runclick'",
-                    "live": q % "'#cb-live'"})
+        tb = t.rect(q("#rbn-tab-code"))
+        if "rb-lang" in only:
+            # Theme and Language, in a window wide enough for both
+            lw = t.rect(q("#cb-langwrap"))
+            shot_marks(t, "rb-lang", [0, tb[1] - 1, lw[2] + 12, lw[3] + 8],
+                       {"lang": q("#cb-langwrap")})
+        if "rb-code" in only:
+            # a narrower window folds Style into one tile, which leaves
+            # the show's buttons and the selected code's on the row
+            resize(t, 1060, H)
+            rn = t.rect(q("#cb-runclick"))
+            shot_marks(t, "rb-code", [0, tb[1] - 1, rn[2] + 12, rn[3] + 8],
+                       {"live": q("#cb-live"), "run": q("#cb-run"),
+                        "runclick": q("#cb-runclick")})
+            resize(t, W, H)
         t.key("Escape", 27)
 
 
 EDITOR = ("anim-rule", "story", "overview", "talk-tools", "object-history",
           "history")
-RIBBONS = ("rb-objects", "rb-code")
+RIBBONS = ("rb-objects", "rb-code", "rb-lang")
 SHOTS = ("create-slides", "canvas", "make-presentation", *EDITOR,
          "presenter", "poster-versions", *RIBBONS)
 

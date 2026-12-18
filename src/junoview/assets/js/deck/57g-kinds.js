@@ -44,6 +44,8 @@
       '.rbn-rule','.rbn-order','#anim-timing-group','.rbn-trans','.rbn-transpv',
       '.rbn-slides','.rbn-this','.rbn-layout','.rbn-version',
       '#mi-unlinked','#mi-pptx','#mi-pptx-some','#pz-new','#pz-add','#pz-split','#hm-tofile',
+      /* a video is of a talk */
+      '#mi-video',
       '#vw-versions','#vw-sorter','#vw-scroll','#vw-scroll-lines',
       '#vw-scroll-dir','#vw-scroll-rail','#hm-notes',
       /* Layout's Page has its own Size, beside Margins */
@@ -61,7 +63,16 @@
          a page's border, its furniture or its thumbnails */
       '.rbn-apply','#bg-border-btn','#bg-scope','.rbn-furn','#dsg-layout',
       '.rbn-vover','#vw-film-side',
-      '#cb-walk','.rbn-cwfx']};   /* there are no clicks */
+      '#cb-walk','.rbn-cwfx',   /* there are no clicks */
+      /* Spacing lays a slide out in its page, which a board has not; a
+         board's show always starts at its starting point (so no This
+         slide beside From start), and nothing of it is hidden, optional
+         (Running late skips those), a scrolling page of slides, a handout
+         or some of its slides */
+      '.rbn-spacing','#pr-here','#pl-here','#pr-hide','#hm-optional',
+      '#pr-scroll','.rbn-handouts','#mi-pptx-some','#deck-late',
+      /* nor a phone's Next and Back */
+      '#deck-phone']};
   /* A logbook's ribbon follows Word's: Home is Clipboard, Font, Paragraph
      and Styles; Objects is Insert; Design, Layout, References, Review and
      View follow, in Word's order. Text, Combine, Present and Code are not
@@ -73,7 +84,7 @@
        text styles (Insert has Text box, Equation, Link and Table) */
     '.rbn-write','.rbn-decktype','.rbn-contents',
     /* Insert: what a presentation shows, not a document */
-    '#et-web','#et-flip','#et-runcode',
+    '#et-web','#et-flip','#et-runcode','#et-camera',
     /* Design: the slides' layouts and a talk's furniture (a logbook has
        its own header and footer, on Layout); the watermark stays */
     '.rbn-apply','#dc-head','#dc-foot','#dc-nums','#dc-pzlabel',
@@ -113,7 +124,7 @@
      Home, which it calls Notes), and File leaves out what needs a
      slide. */
   KIND_OFF.notes=['#mi-unlinked','#mi-tocol','#mi-colupd','#mi-pdf','#mi-pptx',
-    '#mi-pptx-some','#mi-html','#mi-pic','#mi-pic-copy',
+    '#mi-pptx-some','#mi-html','#mi-pic','#mi-pic-copy','#mi-pdffile','#mi-video',
     '#mi-review','#mi-crop','#mi-live','#rbn-layouts',
     /* Home has a logbook's Clipboard, Font and Paragraph for a note's
        words (JN_TEXT_GRPS), and none of what is a box's: its style, fill,
@@ -124,7 +135,8 @@
     '#fmt-stylewrap-tx','#fmt-tfxwrap','#lb-tfxwrap','#hm-copylook',
     '#hm-paste-place','#hm-paste-look'];
   /* the groups of the ribbon a notes page shares with a logbook's Home */
-  var JN_TEXT_GRPS='.rbn-clip,.rbn-fontgrp,.rbn-colourgrp,.rbn-paragrp';
+  var JN_TEXT_GRPS='.rbn-clip,.rbn-fontgrp,.rbn-colourgrp,.rbn-paragrp,'
+    +'.rbn-typing';
   /* ...and what moves to another tab on a logbook: the Font and
      Paragraph groups to Home (Word's Home is the text's look), the
      Navigation pane to View, a table, a link and the Insert group's own
@@ -136,9 +148,10 @@
     ['.rbn-lbnav','view'],['.rbn-lbtbl','images'],['.rbn-links','images'],
     ['.rbn-static>.rbn-vers','lbreview'],['.rbn-typing','lbreview'],
     ['.rbn-handouts','lbreview']]};
-  /* a notes page's Home is a logbook's, with New first */
+  /* a notes page's Home is a logbook's, with New first; AutoCorrect, which
+     its notes have too, is on Insert, where there is room */
   KIND_TABS.notes=[['.rbn-fontgrp','home'],['.rbn-colourgrp','home'],
-    ['.rbn-paragrp','home']];
+    ['.rbn-paragrp','home'],['.rbn-typing','images']];
   /* ...and which of those folds before the groups that were already
      there: on a logbook's Insert, Links (three buttons) before Text
      (six) */
@@ -197,6 +210,26 @@
         b.removeAttribute('data-tip0');
       }
     });
+    /* A logbook's ribbon has no Paragraph window, so Justify stands on
+       the row with Left, Centre and Right, as Word's does; elsewhere it
+       goes back into the window */
+    var jb=$('#fmt-al-justify'),jRow=$('#tx-run-align'),jHome=$('#fmt-para-al');
+    if(jb&&jRow&&jHome){
+      var jTo=(k==='logbook'&&dflt)?jRow:jHome;
+      if(jb.parentNode!==jTo){
+        jTo.appendChild(jb);
+        /* it carries the window's "not on a logbook" tag from boot, which
+           does not hold on the row */
+        if(jTo===jRow){
+          jb.setAttribute('data-nokinds0',jb.getAttribute('data-nokinds')||'');
+          jb.setAttribute('data-nokinds',(jb.getAttribute('data-nokinds')||'')
+            .split(' ').filter(function(w){return w&&w!=='logbook';}).join(' '));
+        } else if(jb.hasAttribute('data-nokinds0')){
+          jb.setAttribute('data-nokinds',jb.getAttribute('data-nokinds0'));
+          jb.removeAttribute('data-nokinds0');
+        }
+      }
+    }
     /* a tab a kind does not have is not the one you stand on */
     if(typeof activeTab==='function'&&typeof applyTab==='function'){
       applyTab();
@@ -241,7 +274,13 @@
     ['#tx-strip .fx-tile',{swap:1}]],
     /* a notes page has no slides for Search to read */
     notes:[['#rbn-search-in',{tip:'Search the commands (Alt+Q). Notes are '
-      +'found with Search notes, on Home'}]]};
+      +'found with Search notes, on Home'}]],
+    /* a board is one plane: its speaker notes are the board's */
+    starboard:[['.rbn-deckwide>.rbn-lab',{w:'Whole starboard'}],
+      ['.np-tab[data-np="slide"]',{w:'Board',
+      tip:'What you want to say on this board'}],
+      ['.np-tab[data-np="time"]',{tip:'How long the board and the talk '
+        +'should take'}]]};
   /* the words a control says: its last run of text, after any icon */
   function kindWordNode(el){
     var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n,last=null;
@@ -330,12 +369,18 @@
       if(attr){if(e.getAttribute(attr)!==t) e.setAttribute(attr,t);}
       else if(e.textContent!==t) e.textContent=t;
     }
-    say('mi-this','this '+w);
-    say('mi-del','Delete '+w);
+    /* under File control or a project's page the file is out of sight, so
+       its rows name it */
+    var hid=!!(document.getElementById('deck-folder')
+      ||deckEl.classList.contains('pfp-open'));
+    var me=hid?((bn&&typeof binderShort==='function'
+      &&binderShort(bn,{deck:pres.name}))||pres.name):'';
+    say('mi-this',hid?'the '+w+' \u201c'+me+'\u201d':'this '+w);
+    say('mi-del',hid?'Delete \u201c'+me+'\u201d':'Delete '+w);
     say('mi-dl','This '+w+' as one .junoview.html file','title');
     say('mi-review',presKind(pres)==='logbook'
-      ?'The logbook as Markdown, with what Proofread finds, to copy or save'
-      :'Save the deck’s words as Markdown','title');
+      ?'Copy or save the logbook as Markdown, with what Proofread finds'
+      :'Save the file’s words as Markdown','title');
     say('mi-live','Share this '+w+' through a live server: everyone with the link '
       +'sees each edit. '
       +'A prototype','title');
@@ -385,8 +430,19 @@
     valKind();
     if(k===kindWas){
       if(k==='logbook'&&typeof lbArrive==='function'&&lbArrived!==pres){
+        /* one logbook after another: each at its own zoom */
+        if(typeof lbZoomBack==='function'&&!lbZoomBack()){
+          deckZoom=0;lbOpenZoom();}
         lbArrive();lbNavSync();}
+      /* back on the same logbook (from Home, another tab): its caret too */
+      else if(k==='logbook'&&typeof lbCaretArrive==='function') lbCaretArrive();
       return;
+    }
+    /* a logbook opens at its paper's width (57h lbOpenZoom); whatever
+       comes after it fits its own page again */
+    if(kindWas==='logbook'){
+      deckZoom=0;
+      if(typeof lbAutoZoom!=='undefined') lbAutoZoom=null;
     }
     kindWas=k;
     deckEl.classList.toggle('kind-logbook',k==='logbook');
@@ -509,6 +565,18 @@
         +'exports.');
     if(asks) help.push('Keep it in: where this file, and the files made '
       +'after it, are saved.\n\n'+saveWhereHelp());
+    /* named already (Home's New asks first, newAskFirst): what it starts
+       as goes in, and the name is taken as Create takes it */
+    if(typeof nfGiven!=='undefined'&&nfGiven){
+      var g=nfGiven;nfGiven=null;
+      if(g.t||g.kit){
+        if(isLogbook()){if(g.t) lbTplApply(g.t,false);}
+        else tplApply(g.t,kind,g.kit,false);
+      }
+      where=g.where?function(){return g.where;}:null;
+      answer(g.name);
+      return;
+    }
     askText({title:NEW_SAYS[kind]||'New file',label:'Name',value:old,
       ok:'Create',help:help.join('\n\n'),
       /* a name that is taken is said in the question, which keeps what
@@ -520,8 +588,8 @@
       more:(strip||asks)?function(h){
         if(strip) strip(h);
         if(asks) where=nfWhere(h);
-      }:null},
-      function(v,why){
+      }:null},answer);
+    function answer(v,why){
       /* cancelled (another question taking this one's place is no answer) */
       if(v==null&&why!=='replaced'&&deckFresh()){newFileDrop(old,back);return;}
       var name=v&&String(v).trim();
@@ -547,7 +615,53 @@
       if(v!=null&&deckFresh()) deckMadeNew();
       if(APP.updateHash) APP.updateHash();
       if(isLogbook()) lbCaretStart();
-    });
+    }
+  }
+  /* ---- New from Home: the name first ----
+     Home's New asks the name (what it starts as, and where files are kept
+     until that has been answered once) before anything is made, as a
+     project's New does: no tab of a "presentation" stands there while it
+     is asked, and Cancel leaves Home as it was. Create makes the file by
+     the editor's own New, named at once (nfGiven, askNewFileName). */
+  var nfGiven=null;
+  function newAskFirst(kind){
+    if(['poster','logbook','starboard','notes'].indexOf(kind)<0) kind='deck';
+    var first=kindFreeName(kind==='deck'?'presentation':kind);
+    var pick={kind:kind,t:null,kit:null,name:function(t){
+      return t?kindFreeName(t.stem||t.label):first;}};
+    var strip=kind==='logbook'?function(h){lbTplStrip(h,false,false,pick);}
+      :kind==='notes'?null:function(h){tplStrip(h,false,pick);};
+    var where=null,asks=typeof saveWhereAsks==='function'&&saveWhereAsks();
+    var help=[];
+    if(kind==='deck'||kind==='poster')
+      help.push('Start blank or from a template.\n\nA template’s faint words are '
+        +'prompts: they go when you type and never show in the show or '
+        +'exports.');
+    if(asks) help.push('Keep it in: where this file, and the files made '
+      +'after it, are saved.\n\n'+saveWhereHelp());
+    askText({title:NEW_SAYS[kind]||'New file',label:'Name',value:first,
+      ok:'Create',help:help.join('\n\n'),
+      check:function(v){
+        var n=String(v||'').trim();
+        return (n&&(savedByName(n)||loadDraft(n)))
+          ?'There is already a file called \u201c'+n+'\u201d':'';},
+      more:(strip||asks)?function(h){
+        if(strip) strip(h);
+        if(asks) where=nfWhere(h);
+      }:null},
+      function(v){
+        var name=v==null?'':String(v).trim();
+        if(!name) return;
+        nfGiven={name:name,where:where?where():'',t:pick.t,kit:pick.kit};
+        try{
+          if(kind==='logbook') newLogbook();
+          else if(kind==='starboard') newStarboard();
+          else if(kind==='notes'&&typeof newNotes==='function') newNotes();
+          else if(kind==='poster') newPoster();
+          else newBlankPresentation();
+        }finally{nfGiven=null;}
+        if(APP.goHome) APP.goHome(false);
+      });
   }
   /* like a new presentation: nothing persists until the first edit
      (deckFresh), and the first one asks where it is going to live */
@@ -661,8 +775,8 @@
       binderCtx={name:root};
       shtWas='';
       if(typeof renderFilm==='function') renderFilm();
-      toast(added===1?'Added to the group: it has a tab of its own'
-        :added+' added to the group, each with a tab of its own',4000);
+      toast(added===1?'Added to the project: it has a tab of its own'
+        :added+' added to the project, each with a tab of its own',4000);
     }
     return added;
   }

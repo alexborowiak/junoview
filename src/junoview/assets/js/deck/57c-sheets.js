@@ -11,10 +11,10 @@
      left and right). A drag moves the tab and its slides. Add makes the
      talk a talk of parts, from an existing or a new presentation. Zoom
      sits at the right. The Combine tab's Settings dialog holds how parts
-     fold and the bar's Auto-hide. Every slide deck has the bar (a deck
-     with no sections shows one tab and Add), and it stays when the
-     ribbon is hidden (Ctrl+F1). The choices are per browser, like the
-     ribbon's. */
+     fold and the bar's Auto-hide. Every slide deck has the bar, and it
+     stays when the ribbon is hidden (Ctrl+F1). The choices are per
+     browser, like the ribbon's. A deck of one run shows Add alone: its
+     one tab would name the file its tab along the top names already. */
   var SHT_KEY='junoview:sheets';
   var shtAt={},shtWas='',shtPeekT=null,shtDrag=null,shtMarkEl=null;
   /* File colours are a browser preference, independent of project content. */
@@ -182,12 +182,17 @@
     var tabs=shtList();
     var mem=shtAt[pres.name]||(shtAt[pres.name]={});
     if(!bn&&!projOn()) tabs.forEach(function(t){if(t.on) mem[t.key]=cur-t.at;});
+    /* a file of one run is its own tab along the top already: the bar
+       holds Add alone (its verbs, Rename and Split, are on File and the
+       strip's menu) */
+    if(!bn&&!projOn()&&tabs.length===1&&!tabs[0].id&&!tabs[0].note) tabs=[];
     var where=tabs.map(function(t){
       if(t.member) return t.own?'a file in this project'
         :(typeof deckWhere==='function'?deckWhere(t.deck).text:'');
       return (t.part&&typeof deckWhere==='function')?deckWhere(t.deck).text:'';});
     var key=JSON.stringify([bn,pres.name,tabs,where]);
-    host.setAttribute('aria-label',projOn()?'Open project files':'Parts and sections');
+    host.setAttribute('aria-label',projOn()?'Open project files':'Sections '
+      +'and linked presentations');
     if(key===shtWas&&host.firstChild) return;
     shtWas=key;
     /* Tabs are kept by what they show and remade only when that changes.
@@ -337,7 +342,7 @@
     more.hidden=!n;
     var t=more.querySelector('.sht-more-t');
     if(t) t.textContent=n+' more';
-    more.title=n+' tab'+(n===1?'':'s')+' out of sight \u2014 a list of '
+    more.title='Show '+n+' more tab'+(n===1?'':'s')+' \u2014 a list of '
       +(n===1?'it':'them')+', to go to one';
   }
   function shtMoreMenu(btn){
@@ -530,7 +535,7 @@
       else shtMenuRow(m,'Enable edits here',function(){partEditAsk(t.id);},
         'Your edits here change “'+t.deck+'” too');
       shtMenuRow(m,'Make a copy here',function(){partEmbedAsk(t.id);},
-        'Its slides are copied into this file and stop following “'
+        'Its slides are copied into this file and stop updating from “'
           +t.deck+'”');
     } else if(t.id){
       shtMenuRow(m,'Rename',function(){renameSection(t.id);});
@@ -573,9 +578,10 @@
      the menu's own type */
   function foldRuleWords(){
     var c=partFoldCfg();
-    return c.rule==='never'?'the rule (never collapse)'
-      :c.rule==='big'?'the rule (over '+c.slides+' slides or '+c.mb+' MB)'
-      :'the rule (collapse)';
+    return c.rule==='never'?'the setting (never collapse)'
+      :c.rule==='big'?'the setting (collapse over '
+        +c.slides+' slides or '+c.mb+' MB)'
+      :'the setting (collapse)';
   }
   function shtFoldRows(m,t){
     var key=foldKeyOf(t),now=foldEachOf(key);
@@ -583,7 +589,7 @@
     h.textContent='When not on screen';
     m.appendChild(h);
     [['always','Collapse the slides'],
-     ['','Follow '+foldRuleWords()],
+     ['','Use '+foldRuleWords()],
      ['never','Keep the slides expanded']]
       .forEach(function(x){
         var r=shtMenuRow(m,(now===x[0]?'✓ ':'')+x[1],function(){
@@ -592,7 +598,7 @@
         r.setAttribute('role','menuitemradio');
       });
     shtMenuRow(m,'Collapse settings',function(){pzSettings();},
-      'The rule for every presentation, and each one’s own choice');
+      'Change when slides collapse');
   }
   /* a menu from the bar is shut by its own button's second press */
   function shtShut(cls){
@@ -936,7 +942,8 @@
     /* copies off for a live presentation (66-live.js) */
     if(typeof liveNoCopy==='function'&&liveNoCopy()) return '';
     if(!pres||!partIds().length){
-      toast('This talk has no parts — Duplicate copies it as it is',6000);
+      toast('This presentation has no linked slides. Use Duplicate '
+        +'instead',6000);
       return '';
     }
     var base=pres.name+' (embedded)',name=base,n2=1;
@@ -1218,7 +1225,7 @@
     var live=partKeysArrows();
     var nx=$('#deck-next'),dn=$('#deck-down'),up=$('#deck-up');
     if(nx) nx.title='Next slide ('+(live?'↓ or Page Down':'→')+')';
-    if(dn) dn.title='Scroll down to the code trace ('
+    if(dn) dn.title='Scroll down to the code trail ('
       +(live?'Shift+↓':'↓')+')';
     if(up) up.title='Back to the slide ('+(live?'Shift+↑':'↑')+')';
   }

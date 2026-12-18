@@ -144,7 +144,9 @@ def _infer_kind(item_outputs: list[RenderedOutput]) -> str:
         return "figure"
     if any(o.has_xarray for o in item_outputs):
         return "dataset"
-    text_like = [o for o in item_outputs if o.kind in ("text", "html", "error")]
+    # a warning a library wrote does not make the cell one that prints
+    text_like = [o for o in item_outputs
+                 if o.kind in ("text", "html", "error") and o.ot != "warning"]
     if text_like:
         # any printed output is "print": a bare expression (len(x)), a
         # print(), a repr

@@ -67,7 +67,7 @@ def test_configure_says_which_clicks_the_object_is_on(out):
             " return;") in out
     assert "(p[0]==='run'?'play':'find')" in out
     # the whole-slide presets sit under a rule of their own
-    assert ("    cfgHead(host,'whole slide: make it come alive')"
+    assert ("    cfgHead(host,'the whole slide')"
             ".classList.add('cfg-slide');") in out
 
 

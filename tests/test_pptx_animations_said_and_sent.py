@@ -22,7 +22,7 @@ JS = assets.load("js/deck/60-saving-and-export.js")
 
 def test_the_losses_name_every_animation_the_writer_drops():
     body = JS.split("  function pptxLosses(")[1].split("\n  function ")[0]
-    for words in ("fly-in build", "page-turn build", "typewriter build",
+    for words in ("Fly in animation", "Page turn animation", "Typewriter animation",
                   "looping motion", "focus effect",
                   "the words are there from the start, without the "
                   "highlight", "bullet by bullet, without the highlight"):

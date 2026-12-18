@@ -284,8 +284,11 @@ def test_search_view_and_order_on_the_ribbon(browser, site, tmp_path):
         time.sleep(.3)
     # the views: pressed one at a time, the board shows each
     assert _pressed(pg) == ["grid"]
-    assert pg.evaluate("['gallery','dates','table'].every(v=>document."
+    assert pg.evaluate("['gallery','dates'].every(v=>document."
                        "querySelector('#jn-views [data-view='+v+']').hidden)")
+    # Table is always there: with no type shown it is the tasks' table
+    assert not pg.evaluate("document.querySelector('#jn-views "
+                           "[data-view=table]').hidden")
     ribbon_click(pg, "#jn-vw-list")
     time.sleep(.6)
     assert _pressed(pg) == ["list"]

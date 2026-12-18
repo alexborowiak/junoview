@@ -130,8 +130,8 @@
      [bic('link'),'From web','','web',picFromWeb],
      [bic('doc'),'From a PDF','Pick pages','pdf',function(){
         openPdfFile(isLogbook()?'text':'here');}],
-     [bic('folder'),'From files',bn?('Already in “'+bn+'”')
-      :'Already in this '+(kindWord(presKind(pres))||'presentation'),
+     [bic('folder'),'From files',bn?('Pictures already in “'+bn+'”')
+      :'Pictures already in this '+(kindWord(presKind(pres))||'presentation'),
       'files',function(){picFilesOpen();}]
     ].concat(kitPics().length?[[bic('brandkit'),'From the brand kit',
       'A logo or a picture of “'+pres.kit.name+'”','kit',
@@ -225,7 +225,7 @@
     if(!a||!s||(s.annots||[]).indexOf(a)<0){
       toast('That flip book is no longer on this slide');return;}
     (r.k==='file'?projBlobGet(r.f.id):Promise.resolve(r.src)).then(function(src){
-      if(!src){toast('The picture’s bytes are not in this browser');return;}
+      if(!src){toast('This picture is not stored in this browser');return;}
       var fr={src:src};
       var nm=flipNameOf(r.k==='file'?r.f.path:(r.fname||''));
       if(nm) fr.label=nm;
@@ -417,6 +417,7 @@
     picFilesDraw();
     setTimeout(function(){
       overlayShow(null,d);
+      floatBelowRibbon(d);
       try{d.querySelector('#pic-pick-q').focus({preventScroll:true});}catch(e){}
     },0);
   }

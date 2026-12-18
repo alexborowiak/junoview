@@ -436,7 +436,12 @@
       markDirty(true);
       if(!deckEl.hidden){
         if(isLogbook()){lbRerender();lbSettleSoon(0);}
-        else if(!activeTextEditable()) renderSlide();
+        else {
+          /* the note editor's words are an .an-tx too: typing there
+             still redraws the slide behind it */
+          var ae=activeTextEditable();
+          if(!ae||ae.closest('.jn-ed')) renderSlide();
+        }
       }
       refreshThumb(cur);
     }
@@ -651,7 +656,14 @@
         var ps=[];
         list.forEach(function(g,k){
           if(ps.length) ps.push(paraNew({},''));
-          ps=ps.concat(jnLbParas(g,linked,s0));
+          var lp=jnLbParas(g,linked,s0),t=String(g.note.title||'').trim();
+          /* each note's title a Heading 1, not a bold line: the logbook
+             then has Headings and can have Contents */
+          if(t) lp.some(function(p){
+            if(p.h!=='<b>'+esc(t)+'</b>') return false;
+            p.h=esc(t);p.st='h1';return true;
+          });
+          ps=ps.concat(lp);
         });
         ps.push(paraNew({},''));
         lbSecStore('',ps);
@@ -729,7 +741,7 @@
   }
 
   /* ---- The notes pane ----
-     Down the side as Layers is (Objects or Insert > From notes): the notes
+     Down the side as Layers is (Insert > From notes): the notes
      of every notes page, the project's first, each with Paste in and Link
      in. A note can be taken, opened and changed there, and dragged onto a
      slide. */

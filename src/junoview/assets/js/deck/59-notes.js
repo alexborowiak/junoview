@@ -19,7 +19,8 @@
        The page (59c)  the notes page in the editor, its ribbon, the
          reminders, and notes brought in and taken out as files.
        In a document (59d)  Paste in and Link in.
-     A note: {id, title, made, at} and, where present, `text` (and `html`
+     A note: {id, title, made, at} and, where present, `th` (its title's
+     words with a look of their own, as rich words), `text` (and `html`
      when the text carries formatting: a text box's two fields, so a note's
      text and a slide's are the same thing), or `items` ({id, t, c, l}: a
      checklist, ticked, under another; and `h`, an item's text with its
@@ -65,6 +66,11 @@
        (notes_page.py _num) */
     function num(v){v=+v;return v>0&&isFinite(v)?v:0;}
     var o={id:jnIdOk(n.id)?n.id:jnId(),title:String(n.title||'').slice(0,2000)};
+    /* its title with a look of its own (`th`): the same words as rich
+       words, put on screen only through sanitizeRich (jnTitleHtml), and
+       left out when its words are not the title's */
+    if(typeof n.th==='string'&&n.th&&n.th.length<=20000
+       &&jnThWords(n.th)===o.title.replace(/\s+/g,' ').trim()) o.th=n.th;
     if(Array.isArray(n.items)){
       var seen={};
       o.items=n.items.filter(function(x){
@@ -99,11 +105,11 @@
     if(n.pin) o.pin=1;
     if(n.arch) o.arch=1;
     if(n.fold) o.fold=1;             /* its heading only, on a board */
-    /* its size on a notes page: columns wide (2 to 6; 6 is the page's
-       width) and its height in px (absent: as tall as its words).
-       notes_page.py _note is the same. */
-    if(typeof n.span==='number'&&isFinite(n.span)&&n.span>=2&&n.span<=6)
-      o.span=Math.floor(n.span);
+    /* its size on a notes page: columns wide (1.5 to 6, in halves; 6 is
+       the page's width) and its height in px (absent: as tall as its
+       words). notes_page.py _note is the same. */
+    if(typeof n.span==='number'&&isFinite(n.span)&&n.span>=1.5&&n.span<=6)
+      o.span=Math.floor(n.span*2)/2;
     if(typeof n.ht==='number'&&isFinite(n.ht)&&n.ht>0)
       o.ht=Math.max(60,Math.min(1600,Math.round(n.ht)));
     /* its number among its type's notes (like TASK-12): jnNumber */
@@ -175,6 +181,14 @@
     out+=words(h.slice(at));
     return any&&out.length<=40000?out:'';
   }
+  /* The words of a title's rich words, one line: its tags taken out and
+     the characters sanitizeRich writes as entities put back. Pure;
+     notes_page.py _th_words is the same. */
+  function jnThWords(h){
+    return String(h||'').replace(/<[^>]*>/g,'').replace(/&nbsp;|\u00a0/g,' ')
+      .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+      .replace(/&#39;/g,"'").replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+  }
   /* normPres's half: a notes page's notes and labels, checked */
   function jnNormCards(p,out){
     var seen={};
@@ -195,6 +209,8 @@
     if(nb) out.nboard=nb; else delete out.nboard;
     var nv=jnViewsNorm(p.nviews);
     if(nv.length) out.nviews=nv; else delete out.nviews;
+    var tl=jnTblNorm(p.ntbl);           /* its types' tables' layouts (59h) */
+    if(tl) out.ntbl=tl; else delete out.ntbl;
   }
   /* A note of a type is numbered among its type's notes, as a Jira issue
      is (TASK-12): a note given a type, or one whose number another note of
@@ -203,12 +219,13 @@
      true when it changed one. notes_page.py _number is the same. */
   function jnNumber(cards){
     var max={},used={},any=false;
+    /* (a template takes no number: the first note made from it is 1) */
     (cards||[]).forEach(function(n){
-      if(!n.type){if(n.num){delete n.num;any=true;}return;}
+      if(!n.type||n.tpl){if(n.num){delete n.num;any=true;}return;}
       if(n.num>=1) max[n.type]=Math.max(max[n.type]||0,n.num);
     });
     (cards||[]).forEach(function(n){
-      if(!n.type) return;
+      if(!n.type||n.tpl) return;
       var u=used[n.type]=used[n.type]||{};
       if(!(n.num>=1)||u[n.num]){max[n.type]=(max[n.type]||0)+1;n.num=max[n.type];any=true;}
       u[n.num]=1;
@@ -365,7 +382,9 @@
       ps=jnNqExpand(ps,gq&&gq.page,n.id);
     }
     if(t&&!(o&&o.noTitle)){
-      var h=paraNew({},'<b>'+esc(t)+'</b>');
+      /* (with its look, when it has one: 59b jnTitleHtml) */
+      var h=paraNew({},'<b>'+(n.th&&typeof jnTitleHtml==='function'
+        ?jnTitleHtml(n):esc(t))+'</b>');
       ps=ps.length?[h].concat(ps):[h];
     }
     return ps;
@@ -381,9 +400,12 @@
         /* a heading, a quote or code is a <p data-st>, which is how its
            style is read back (paraAttrs) */
         /* a heading keeps its label, which a link to it goes by */
+        /* ...and code its language, colours and line numbers (59f2) */
         out+=p.st&&/^(h1|h2|h3|quote|pre)$/.test(p.st)
           ?'<p data-st="'+p.st+'"'+(p.lbl&&/^h[123]$/.test(p.st)
             &&/^[A-Za-z0-9:._\/+-]{1,64}$/.test(p.lbl)?' data-lbl="'+p.lbl+'"':'')
+            +(p.st==='pre'&&/^[a-z0-9_-]{0,20},[a-z0-9_-]{0,20},1?$/.test(p.cb||'')
+              ?' data-cb="'+p.cb+'"':'')
             +'>'+(p.h||'<br>')+'</p>'
           :'<div>'+(p.h||'<br>')+'</div>';
         return;
@@ -466,13 +488,15 @@
      {k:'board', by, col, set}  a board column's own: its limit, fold,
                                 order, old (59k), each null to clear
      {k:'views', list}          the page's saved views (59l)
+     {k:'tbl', type, lay}       how a type's table is laid out (59h), all
+                                of it; none takes it back to as it starts
      Pure: `d` is the page's record. True when something changed. */
   function jnOp(d,op){
     if(!d||!op) return false;
     if(!Array.isArray(d.cards)) d.cards=[];
     function said(){
       return JSON.stringify([d.cards,d.labels||null,d.ntypes||null,
-        d.nboard||null,d.nviews||null],function(k,v){
+        d.nboard||null,d.nviews||null,d.ntbl||null],function(k,v){
         return k==='src'&&typeof v==='string'?v.length+v.slice(-40):v;});
     }
     var was=said(),i;
@@ -556,6 +580,12 @@
     } else if(op.k==='views'){
       var nvs=jnViewsNorm(op.list);
       if(nvs.length) d.nviews=nvs; else delete d.nviews;
+    } else if(op.k==='tbl'){
+      if(!jnIdOk(op.type)) return false;
+      var tb2=JSON.parse(JSON.stringify(d.ntbl||{})),lay=jnTblLayNorm(op.lay);
+      if(lay) tb2[op.type]=lay; else delete tb2[op.type];
+      var tbn=jnTblNorm(tb2);
+      if(tbn) d.ntbl=tbn; else delete d.ntbl;
     } else return false;
     jnNumber(d.cards);
     return said()!==was;

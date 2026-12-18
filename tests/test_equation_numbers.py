@@ -169,7 +169,7 @@ def test_a_paragraphs_number_is_said_wherever_its_label_is():
                  "put('data-eqn',(p.eqn&&paraEqnOk(p,e))?1:'');",
                  "if(p.eqn&&paraEqnOk(p)) s+=' data-eqn=\"1\"';"):
         assert line in notes, line
-    assert "p.eqn?1:0,p.rh||'',p.rc||''].join('|')" in notes   # paraKey
+    assert "p.eqn?1:0,p.rh||'',p.rc||''," in notes   # paraKey
     assert "&&!p.eqn" in notes                         # parasPlain
     assert "p[data-eqn]" in (DECK / "15-annotations.js").read_text("utf-8")
 

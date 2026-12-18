@@ -1025,7 +1025,7 @@
   function cbKeep(k,v){try{localStorage.setItem(k,v);}catch(e){}}
   function cbLangName(v){return cbLangOr(v).name;}
   /* Code that runs is an object of its own. A code box (Text > Code) is
-     coloured code and nothing more. Runnable code (Objects > Runnable code)
+     coloured code and nothing more. Runnable code (Insert > Runnable code)
      is a code box with `run: 1`: Run down its side, its output under it, and
      the Code tab's Run group. A box made before this distinction never said
      which it was: one that has run (it keeps an output) or runs on a click
@@ -1214,7 +1214,10 @@
         &&cbShowRan.get(a)!==cur+':'+revealCount) hold=true;
     }
     var out=cbOutEl(a,editing,hold);
-    if(out) d.appendChild(out);
+    if(out){
+      d.appendChild(out);
+      if(typeof cbOutFit==='function') cbOutFit(d,layer);
+    }
     /* Run, down its side. Code that runs wears the button in the editor
        whether or not it is selected, and in the show when it can be typed
        in there (Edit during presentation) or run there (Run during
@@ -1505,7 +1508,10 @@
         ls.appendChild(o);});
       ls.addEventListener('change',function(){
         var v=ls.value;cbKeep(CB_LANG_KEY,v);
-        if(cbSelCode()) fmtApply(cbCodeOnly(function(x){x.lang=v;}));
+        /* the old language's answer does not belong under the new code */
+        if(cbSelCode()) fmtApply(cbCodeOnly(function(x){
+          if(cbLangOr(x.lang).id!==v&&x.out) delete x.out;
+          x.lang=v;}));
         else{
           if(CB_RUNS[v]) cbKeep(CB_RUN_LANG_KEY,v);
           toast('The next code box you add is '+cbLangName(v));
@@ -1590,8 +1596,8 @@
       cbRestart();
       toast((typeof scrList==='function'&&scrList().some(function(sc){
         return sc&&sc.init;}))
-        ?'Variables forgotten. Run at start scripts run again first'
-        :'Variables forgotten');
+        ?'Variables cleared. Run at start scripts run again first'
+        :'Variables cleared');
     });
     /* Escape in a code box being typed in while presenting leaves the box,
        not the show. The editor's Escape ladder reads keys at capture and
@@ -1622,7 +1628,7 @@
         :'This code is no longer a step of the animation');
     });
     /* Runnable code may be made display-only, but ordinary code text cannot
-       be made executable here. Execution starts only from Objects >
+       be made executable here. Execution starts only from Insert >
        Runnable code. Turning it off is one undo step. */
     var ex=$('#cb-exe');
     if(ex) ex.addEventListener('click',function(){
@@ -1699,7 +1705,7 @@
       markDirty();
       sh.setAttribute('aria-pressed',String(!pres.cbIso));
       toast(pres.cbIso
-        ?'Each code box now runs on its own, its variables forgotten after'
+        ?'Each code box now runs separately; its variables are not shared'
         :'Code boxes now share their variables, as a notebook’s cells do');
     });
   }

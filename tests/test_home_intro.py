@@ -56,10 +56,11 @@ def test_the_full_stop_is_the_play_button():
     assert "Intro<" not in hero and 'class="lp-intro"' not in hero
     # the heading still reads as the name
     assert '<h1 class="lp-logo" aria-label="junoview">' in h1
-    # the app's own start screen has no site hero, so no button either
-    for mode in ("app", "static"):
-        other = render_page([], mode=mode)
-        assert re.search(r'class="lp-hero"[^>]* hidden', other), mode
+    # the local app's Home is the site's, button and all; a rendered
+    # notebook keeps its own start screen, with no hero and no button
+    assert '<div class="lp-hero">' in render_page([], mode="app")
+    other = render_page([], mode="static")
+    assert re.search(r'class="lp-hero"[^>]* hidden', other)
     css = assets.load("css/app.css")
     # the dot's size and place: on the baseline, about a fifth of the
     # wordmark's size, in the logo's amber
@@ -216,7 +217,7 @@ def test_skip_and_stop_split_out_of_the_full_stop():
     # that is read out -- the scene itself is not
     built = lift_fn(sec, "ctlBuild")
     assert "[SKIP_IC,'Skip','Skip the introduction" in built
-    assert "var CTL_STOP=[STOP_IC,'Stop'," in sec
+    assert "var CTL_STOP=[STOP_IC,'Pause'," in sec
     assert "var CTL_PLAY=[PLAY_IC,'Play'," in sec
     assert "e.appendChild(document.createTextNode(v[1]));" in lift_fn(
         sec, "ctlWords")

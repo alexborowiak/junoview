@@ -211,7 +211,8 @@
   function lbBrkObjects(c){
     var out={};
     for(var j=0;j<c.n;j++){
-      var s=pres.slides[c.at0+j],o='';
+      /* (in columns, a page of the layout is a column of page j / cols) */
+      var s=pres.slides[c.at0+Math.floor(j/(c.cols||1))],o='';
       ((s&&s.annots)||[]).forEach(function(a){
         var w=lbWrapOf(a);
         if((w==='square'||w==='tb')&&a.w>0)

@@ -728,7 +728,7 @@
     mastClose();
     var p=document.createElement('div');
     p.className='sh-menu mast-panel';p.id='mast-panel';
-    var head=menuHead(p,'masters');
+    var head=menuHead(p,'slide master');
     /* what a master is, behind the heading's "?" */
     head.appendChild(qBtn('A background and objects (a logo, a footer) drawn behind every slide that uses it. Change the master and they all follow.',
       'Slide master'));
@@ -754,7 +754,12 @@
       var s2=pres.slides[cur];
       var state=document.createElement('div');state.className='rd-state';
       var cm=mastOf(s2);
-      state.textContent='Master: '+(cm?(cm.name||'a master'):'none');
+      /* with none made yet, the panel says what a master is */
+      state.textContent=!Object.keys(st).length
+        ?'A slide master is a background, logo or footer drawn behind '
+          +'every slide that uses it.'
+        :'This slide uses '+(cm?'\u201c'+(cm.name||'a master')+'\u201d'
+          :'no slide master');
       body.appendChild(state);
       Object.keys(st).forEach(function(id){
         var m=st[id];
@@ -789,7 +794,7 @@
           host.appendChild(b);
           return b;
         }
-        opt(run,'None',!m.cmp,'Nothing drawn behind the wearers',
+        opt(run,'None',!m.cmp,'Nothing behind the slides',
           function(){delete m.cmp;mastRepaint();render();});
         cl.forEach(function(c){
           opt(run,c.name,m.cmp===c.id,c.n+(c.n===1?' thing':' things'),
@@ -840,13 +845,13 @@
             }
           }
         }
-        body.appendChild(act('Wear it \u2014 this slide','',
+        body.appendChild(act('Use on this slide','',
           function(){
             var s3=pres.slides[cur]; if(!s3) return;
             s3.mast=id;mastRepaint();render();
             toast('\u201c'+(m.name||'Master')+'\u201d on this slide');
           }));
-        body.appendChild(act('Wear it \u2014 whole section',
+        body.appendChild(act('Use on this section',
           'Every slide in this slide\u2019s section',
           function(){
             var s3=pres.slides[cur]; if(!s3) return;
@@ -854,18 +859,19 @@
             (pres.slides||[]).forEach(function(q){
               if((q.sec||'')===(s3.sec||'')){q.mast=id;n++;}});
             mastRepaint();render();
-            toast(n+' slide'+(n===1?'':'s')+' wear \u201c'
-              +(m.name||'Master')+'\u201d now');
+            toast((n===1?'1 slide now uses':n+' slides now use')+' \u201c'
+              +(m.name||'Master')+'\u201d');
           }));
-        body.appendChild(act('Wear it \u2014 every slide','',
+        body.appendChild(act('Use on every slide','',
           function(){
             (pres.slides||[]).forEach(function(q){q.mast=id;});
             mastRepaint();render();
-            toast('The whole deck wears \u201c'
+            toast('Every slide now uses \u201c'
               +(m.name||'Master')+'\u201d');
           }));
         body.appendChild(act('Delete this master',
-          'Wearers keep their own content; the inherited look goes',
+          'Slides that use it keep their own content; the master\u2019s '
+            +'background and pieces go',
           function(){
             delete mastStore()[id];
             (pres.slides||[]).forEach(function(q){
@@ -903,6 +909,7 @@
     ((typeof deckEl!=='undefined'&&deckEl)||document.body).appendChild(p);
     p.hidden=true;
     overlayShow($('#dsg-masters'),p);
+    if(typeof floatBelowRibbon==='function') floatBelowRibbon(p);
     new MutationObserver(function(){
       if(p.hidden&&p.parentNode) p.remove();
     }).observe(p,{attributes:true,attributeFilter:['hidden']});
@@ -1448,8 +1455,8 @@
      question. */
   function cmpAskSlides(){
     var L=cmpLast(),n=slideCount();   /* as the strip numbers them */
-    askText({title:'Add a linked copy to these slides',value:L.list||'',
-      label:'Slide numbers',ok:'Add copies',
+    askText({title:'Add a clone to these slides',value:L.list||'',
+      label:'Slide numbers',ok:'Add clones',
       note:'Such as 2-5, 8, 11. Slides with one already are skipped.'},function(txt){
       if(txt===null) return;
       var p=cmpParseSlides(txt,n);
@@ -1491,8 +1498,8 @@
     m.className='sh-menu match-menu cmp-menu cmp-pop cmp-add-pop';
     m.id='cmp-add-menu';
     var h=document.createElement('div');h.className='cmp-pop-h';
-    h.textContent=def?('Linked copies of \u201c'+(def.name||'this')+'\u201d')
-      :'New linked copy';
+    h.textContent=def?('Clones of \u201c'+(def.name||'this')+'\u201d')
+      :'New clone';
     m.appendChild(h);
     var cols=document.createElement('div');cols.className='cmp-add-cols';
     var what=document.createElement('div');what.className='cmp-add-what';
@@ -1557,7 +1564,7 @@
     }
     drawGrid();
     /* ---- where the copy goes ---- */
-    menuHead(where,'add a linked copy');
+    menuHead(where,'add a clone');
     var free=def?cmpFreeSlides(a.cmp)
       :(pres.slides||[]).map(function(_,si){return si;}).filter(
         function(si){return si!==cur;});
@@ -1571,7 +1578,7 @@
         ?('On every slide in \u201c'+secName(secId)+'\u201d')
         :CMP_WHERE[w][0];
       if(go>=0) txt+=' \u2014 '+go+' to go';
-      var b=row(where,txt,CMP_WHERE[w][1]+'. Linked copy will then do this',function(){
+      var b=row(where,txt,CMP_WHERE[w][1]+'. Clone will then do this',function(){
           if(w==='list') cmpAskSlides(); else cmpCloneNow(w);
         },'plus',L.where===w?'last':'');
       b.disabled=go===0;
@@ -1584,8 +1591,8 @@
         :(keys.indexOf('x')>=0&&keys.indexOf('y')>=0);
       whereRows.here.disabled=on;
       whereRows.here.title=on
-        ?'These copies share one spot, so a second would sit on top'
-        :CMP_WHERE.here[1]+'. Linked copy will then do this';
+        ?'These clones share one spot, so a second would sit on top'
+        :CMP_WHERE.here[1]+'. Clone will then do this';
     }
     if(def){
       menuHead(where,'this set');
@@ -1756,9 +1763,9 @@
     overlayMount(btn,m);
     if(!btn) cmpMenuAtStage(m);
   }
-  /* ---- Linked copies pane ----
+  /* ---- Clones pane ----
      The source is durable state, not the live selection: choose something,
-     go to another slide, and keep pressing Linked copy without
+     go to another slide, and keep pressing Clone without
      rebuilding the relationship. */
   var cmpPaneSource=null,cmpPaneTab='create',cmpPaneDraft=null;
   var CMP_COPY_DEFAULT=['content','font','textSize','textColor','textOpacity',
@@ -1794,7 +1801,7 @@
     var idxs=cmpSelIdxs();
     if(!s||!idxs.length){toast('Select the object or objects to link first');return;}
     if(idxs.some(function(i){return s.annots[i].cmp;})){
-      toast('Select one existing linked copy, or ordinary objects');return;
+      toast('Select one existing clone, or ordinary objects');return;
     }
     var objects=idxs.map(function(i){return s.annots[i];});
     var id=cmpDefine(cmpAutoName(idxs),idxs,
@@ -1802,7 +1809,7 @@
     if(!id){toast('Nothing selected can be copied');return;}
     cmpPaneSource={id:id,si:cur,inst:s.annots[idxs[0]].cinst};
     markDirty();refresh();renderLinkPane();
-    toast('Source kept. Go to any slide and press Linked copy');
+    toast('Source kept. Go to any slide and press Clone');
   }
   function cmpPaneAdd(){
     var active=cmpPaneActive();
@@ -1821,7 +1828,7 @@
     var made=cmpPlace(cmpPaneSource.id,at,cur,cmpPaneSource,false);
     if(!made){toast('Nothing was added');return;}
     renderLinkPane();
-    toast('Linked copy added');
+    toast('Clone added');
   }
   function cmpPaneSetType(id,k,on){
     var def=cmpStore()[id];if(!def) return;
@@ -1846,14 +1853,14 @@
       return cmpInstances(id).length;});
     if(!ids.length){
       var e=document.createElement('div');e.className='lp-empty';
-      e.textContent='No linked copies yet.';body.appendChild(e);return;
+      e.textContent='No clones yet.';body.appendChild(e);return;
     }
     ids.forEach(function(id){
       var def=cmpStore()[id],gs=cmpInstances(id);
       var set=document.createElement('section');set.className='lp-set';
       var h=document.createElement('div');h.className='lp-set-h';
-      h.innerHTML='<strong>'+esc(def.name||'Linked copies')+'</strong><span>'
-        +gs.length+' cop'+(gs.length===1?'y':'ies')+'</span>';set.appendChild(h);
+      h.innerHTML='<strong>'+esc(def.name||'Clones')+'</strong><span>'
+        +gs.length+' clone'+(gs.length===1?'':'s')+'</span>';set.appendChild(h);
       gs.forEach(function(g,n){
         var b=cmpPaneButton(set,'Slide '+(g.si+1)+(n===0?', source':''),
           'locate',function(){cmpPaneGo(id,g);},'lp-copy');
@@ -1879,10 +1886,10 @@
     body.appendChild(intro);
     if(active){
       var source=document.createElement('div');source.className='lp-source';
-      source.innerHTML='<strong>'+esc(active.def.name||'Linked copies')
+      source.innerHTML='<strong>'+esc(active.def.name||'Clones')
         +'</strong><span>Source: slide '+(cmpPaneSource.si+1)+'</span>';
       body.appendChild(source);
-      cmpPaneButton(body,'Add linked copy to slide '+(cur+1),'plus',cmpPaneAdd);
+      cmpPaneButton(body,'Add a clone to slide '+(cur+1),'plus',cmpPaneAdd);
       cmpPaneButton(body,'Use current selection instead','target',
         cmpPaneUseSelection,'lp-secondary');
     } else cmpPaneButton(body,'Use selection as source','target',cmpPaneUseSelection);
@@ -1979,13 +1986,13 @@
     var def=a.cmp&&a.cinst&&cmpStore()[a.cmp],sc=lnkScan();
     var says=cmpChipSays(sc,a);
     /* Say what is there, never what is not. Linked copies with no other
-       copy say nothing; with some, how many: "One linked copy", "3 linked
-       copies". A box that is neither copied nor linked has no label. */
+       copy say nothing; with some, how many: "One clone", "3 clones". A
+       box that is neither copied nor linked has no label. */
     var others=def?cmpInstances(a.cmp).length-1:0;
     if(!others&&!says) return;
     var r=annotRectPct(layer,s,selAnnot); if(!r) return;
     cmpPillsDraw(layer,a,def,sc,r);
-    var txt=!others?'':others===1?'One linked copy':(others+' linked copies');
+    var txt=!others?'':others===1?'One clone':(others+' clones');
     if(says) txt=txt?(txt+', '+says):says;
     /* View > Links > Show only can hide every line this object has. The
        label says so, and a click shows every type again. */
@@ -1996,7 +2003,7 @@
     c.type='button';c.className='an-cmpchip';
     c.innerHTML=bic('link')+'<span></span>';
     c.lastChild.textContent=txt;
-    c.title=others?'Open Linked copies':hid?'Show link lines of every type'
+    c.title=others?'Open Clones':hid?'Show link lines of every type'
       :(lnkLinesOn?'Hide link lines':'Show link lines');
     c.style.left=r.l+'%';c.style.top=r.b+'%';
     ['mousedown','pointerdown','dblclick'].forEach(function(t){
@@ -2160,9 +2167,11 @@
     var n=cmpList().length;
     b.disabled=!n;
     b.title=n
-      ?('Put a clone of one of this deck\u2019s '+n+' clone set'
+      ?('Put a clone of one of this '+(kindWord(presKind(pres))||'presentation')
+        +'\u2019s '+n+' clone set'
         +(n===1?'':'s')+' on this slide')
-      :('Make a clone set first: select something, then Object → Add a clone');
+      :('Make a clone first: select an object, then press Object › '
+        +'Clone');
   }
   function cmpPickMenu(btn){
     var old=$('#cmp-pick-menu'); if(old){overlayDrop(old);return;}
@@ -2590,7 +2599,8 @@
         toast('Lay something out on this slide first');return;}
       askText({title:'Save this slide\u2019s layout',label:'Call this layout',
         value:slideTitle(sl).slice(0,30)||'Layout',ok:'Save',
-        note:'Kept in this browser, for every deck you open here'},function(nm){
+        note:'Kept in this browser, for every presentation you open here'},
+      function(nm){
       if(nm==null) return;
       nm=nm.trim(); if(!nm) return;
       var l=arrList();
@@ -2600,7 +2610,7 @@
          not contain this yet — and on the first save that library was
          empty, so nothing was suggested at all */
       seed();buildLib();buildSug();sync();
-      toast('“'+nm+'” saved — offered on every deck you open here');
+      toast('“'+nm+'” saved — offered on every presentation you open here');
       });
     });
     $('#ar-all').addEventListener('click',function(){
@@ -2829,9 +2839,11 @@
     });
     $('#ss-save').addEventListener('click',function(e){
       e.stopPropagation();
-      askText({title:'Save this deck\u2019s type as a set',
+      askText({title:'Save this '+(kindWord(presKind(pres))||'presentation')
+        +'\u2019s type as a style set',
         label:'Call this style set',value:'My set',ok:'Save',
-        note:'Kept in this browser, for every deck you open here'},function(nm){
+        note:'Kept in this browser, for every presentation you open here'},
+      function(nm){
       if(nm==null) return;
       nm=nm.trim(); if(!nm) return;
       var st={};
@@ -2851,12 +2863,12 @@
          palette, so every name is present even on a deck that changed only
          one. applyStyleSet honours a set's tokens. */
       list.push({id:'ss'+Date.now().toString(36),label:nm,
-        note:'Saved from “'+(pres.name||'a deck')+'”.',styles:st,
+        note:'Saved from “'+(pres.name||'a presentation')+'”.',styles:st,
         tokens:deep(tokens())});
       saveMyStyleSets(list);
       build();
       showSaved($('#ss-grid'));
-      toast('“'+nm+'” saved for every deck');
+      toast('“'+nm+'” saved for every presentation');
       });
     });
     /* saved looks, out and in */
@@ -2869,15 +2881,17 @@
     var cs=$('#ss-csave');
     if(cs) cs.addEventListener('click',function(e){
       e.stopPropagation();
-      askText({title:'Save this deck\u2019s colours as a theme',
+      askText({title:'Save this '+(kindWord(presKind(pres))||'presentation')
+        +'\u2019s colours as a theme',
         label:'Call this colour theme',value:'My colours',ok:'Save',
-        note:'Kept in this browser, for every deck you open here'},function(nm){
+        note:'Kept in this browser, for every presentation you open here'},
+      function(nm){
       if(nm==null) return;
       nm=nm.trim(); if(!nm) return;
       saveColourTheme(nm);
       build();
       showSaved($('#ss-cgrid'));
-      toast('\u201c'+nm+'” saved for every deck');
+      toast('\u201c'+nm+'” saved for every presentation');
       });
     });
     /* the button on the row. The gallery would otherwise be reachable only
@@ -3038,7 +3052,7 @@
     var push=document.createElement('button');
     push.className='dbtn vw-opt';
     push.innerHTML=bic('inherit')+' Copy layout to';
-    push.title='Pick slides from a list to take this arrangement';
+    push.title='Pick slides from a list to take this layout';
     push.addEventListener('click',function(e){
       e.stopPropagation();overlayDrop(m);
       if(typeof window.SemDeckMatchMany==='function')
@@ -3466,13 +3480,13 @@
     if(cs.length!==2) return;
     var fi=capTarget(an[cs[0]])?cs[0]:cs[1],ti=(fi===cs[0])?cs[1]:cs[0];
     if(tieCaption(fi,ti))
-      toast('Tied \u2014 {fig} in the caption writes its number');
+      toast('Caption attached. Its figure number updates when slides move');
   });
   capBtnWire('#fmt-capnum',function(s3,cs){
     if(cs.length===1) numberCaption(cs[0]);});
   capBtnWire('#fmt-capuntie',function(s3,cs){
     if(cs.length===1&&untieCaption(cs[0]))
-      toast('Untied \u2014 they are two ordinary objects');});
+      toast('Caption detached');});
   /* the caret in the box, noted as the button is pressed, by the note the
      Text tab's Reference takes. It includes the words before the caret, so
      "...and Figure" takes the number alone and does not read "Figure
@@ -3512,12 +3526,11 @@
     var hl=host.previousElementSibling; if(hl) hl.hidden=false;
     var now=a.anch||'';
     optChip(host,'Top left, not pinned',!now,
-      'Measured from the top left, as every '
-      +'object is unless pinned',function(){setAnchor(cs[0],'');buildPinRows();
+      'Not pinned: measured from the top left',function(){setAnchor(cs[0],'');buildPinRows();
         showFmt();});
     ['tc','tr','cl','c','cr','bl','bc','br'].forEach(function(k){
       optChip(host,ANCHORS[k][0],now===k,
-        'Stays this far from there when the page changes shape',function(){
+        'Keeps its distance from here if the page size changes',function(){
           setAnchor(cs[0],k);buildPinRows();showFmt();});
     });
   }
@@ -3741,6 +3754,47 @@
       ['derivative','\\frac{\\partial u}{\\partial t}',''],
       ['integral','\\int_{a}^{b} f(x)\\,dx','']]]
   ];
+  /* What a key says until the maths is set, and for good where the
+     renderer cannot be reached: the symbol itself, never its LaTeX. */
+  var EQ_UNI={alpha:'\u03b1',beta:'\u03b2',gamma:'\u03b3',delta:'\u03b4',
+    epsilon:'\u03b5',zeta:'\u03b6',eta:'\u03b7',theta:'\u03b8',
+    kappa:'\u03ba',lambda:'\u03bb',mu:'\u03bc',nu:'\u03bd',xi:'\u03be',
+    pi:'\u03c0',rho:'\u03c1',sigma:'\u03c3',tau:'\u03c4',phi:'\u03c6',
+    chi:'\u03c7',psi:'\u03c8',omega:'\u03c9',Gamma:'\u0393',
+    Delta:'\u0394',Theta:'\u0398',Lambda:'\u039b',Sigma:'\u03a3',
+    Phi:'\u03a6',Psi:'\u03a8',Omega:'\u03a9',times:'\u00d7',
+    div:'\u00f7',pm:'\u00b1',mp:'\u2213',cdot:'\u00b7',ast:'\u2217',
+    circ:'\u2218',leq:'\u2264',geq:'\u2265',neq:'\u2260',
+    approx:'\u2248',equiv:'\u2261',sim:'\u223c',propto:'\u221d',
+    ll:'\u226a',gg:'\u226b','in':'\u2208',notin:'\u2209',
+    subset:'\u2282',cup:'\u222a',cap:'\u2229',forall:'\u2200',
+    exists:'\u2203',nabla:'\u2207',partial:'\u2202',infty:'\u221e',
+    to:'\u2192',gets:'\u2190',Rightarrow:'\u21d2',Leftarrow:'\u21d0',
+    Leftrightarrow:'\u21d4',mapsto:'\u21a6',uparrow:'\u2191',
+    downarrow:'\u2193',sum:'\u2211',prod:'\u220f','int':'\u222b',
+    iint:'\u222c',oint:'\u222e'};
+  /* the marks put over or under a letter */
+  var EQ_OVER={overline:'\u0304',bar:'\u0304',hat:'\u0302',
+    tilde:'\u0303',dot:'\u0307',ddot:'\u0308',vec:'<sup>\u2192</sup>',
+    underline:'\u0332'};
+  /* As HTML, for the raised and lowered letters (the labels are ours), in
+     one span: a key lays its children out as boxes in a row. */
+  function eqUni(t){
+    return '<span>'+String(t)
+      .replace(/\\frac\x7b(\w+)\x7d\x7b(\w+)\x7d/g,'$1\u2044$2')
+      .replace(/\\binom\x7b(\w+)\x7d\x7b(\w+)\x7d/g,'($1 $2)')
+      .replace(/\\sqrt\[(\w)\]\x7b(\w+)\x7d/g,'<sup>$1</sup>\u221a$2')
+      .replace(/\\sqrt\x7b(\w+)\x7d/g,'\u221a$1')
+      .replace(/\\mathbb\x7bR\x7d/g,'\u211d')
+      .replace(/\\mathcal\x7bL\x7d/g,'\u2112')
+      .replace(/\\(\w+)\x7b(\w+)\x7d/g,function(m,w,x){
+        return x+(EQ_OVER[w]||'');})
+      .replace(/\^\\circ/g,'\u00b0')
+      .replace(/\^\x7b?(\w)\x7d?/g,'<sup>$1</sup>')
+      .replace(/_\x7b?(\w)\x7d?/g,'<sub>$1</sub>')
+      .replace(/\\([A-Za-z]+)/g,function(m,w){return EQ_UNI[w]||w;})
+      .replace(/\\;/g,' ').replace(/\\/g,'')+'</span>';
+  }
   (function(){
     var dlg=$('#eq-dlg'); if(!dlg) return;
     var src=$('#eq-src'),prev=$('#eq-prev'),warn=$('#eq-warn'),
@@ -3846,7 +3900,7 @@
              reading. Labels that are ordinary words stay words. */
           if(/[\\^_]/.test(it[0])){
             b.className+=' eq-key-tex';
-            b.textContent='\\('+it[0]+'\\)';
+            b.dataset.tex=it[0];b.innerHTML=eqUni(it[0]);
           } else b.textContent=it[0];
           b.title=(it[2]||it[1].trim())+'  →  '+it[1].trim();
           b.addEventListener('click',function(e){
@@ -3857,13 +3911,15 @@
       });
       /* One typeset pass over the whole palette, once it is built --
          loading MathJax first when this page has not needed it yet */
-      mathsRun(function(){return MathJax.typesetPromise([pal]);})
-        .catch(function(){
-          /* no renderer reachable: fall back to the LaTeX, which is at
-             least readable and is what you would have typed anyway */
-          $$('.eq-key-tex',pal).forEach(function(b){
-            b.textContent=b.textContent.replace(/^\\\(|\\\)$/g,'');});
-        });
+      function keys(say){
+        $$('.eq-key-tex',pal).forEach(function(b){
+          b.innerHTML=say(b.dataset.tex);});
+      }
+      mathsRun(function(){
+        keys(function(t){return '\\('+t+'\\)';});
+      }).then(function(){
+        return mathsRun(function(){return MathJax.typesetPromise([pal]);});
+      }).catch(function(){keys(eqUni);});
     }
     /* Where the user is typing. Pressed with a caret in a text box, the
        equation goes into those words at the caret, inline ($ ... $, which a
@@ -3882,12 +3938,38 @@
       if(!a0||a0.k!=='text'||isMaths(a0)) return null;
       return {idx:String(ix),o:runOffsets(el,r)};
     }
+    /* The equation in the words that the caret (or the selection) is in:
+       {s, e, tex, display}, or null. Offsets count the box's text. */
+    function eqSpanAt(txt,o){
+      var re=/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$/g,m;
+      while((m=re.exec(txt))){
+        if(m.index>0&&txt.charAt(m.index-1)==='\\') continue;
+        var s=m.index,e=s+m[0].length;
+        if(s<=o.s&&o.e<=e){
+          var big=/^\$\$|^\\\[/.test(m[0]);
+          var cut=(big||/^\\\(/.test(m[0]))?2:1;
+          return {s:s,e:e,display:big,
+            tex:m[0].slice(cut,m[0].length-cut).trim()};
+        }
+      }
+      return null;
+    }
     function open(idx,at){
       editIdx=(typeof idx==='number')?idx:null;
       inlineAt=(editIdx==null&&at)?at:null;
       var s2=pres.slides[cur];
       var a=(editIdx!=null)?(s2.annots||[])[editIdx]:null;
-      var u=a?unwrap(a.text):{tex:'E = mc^2',display:!inlineAt};
+      var u=a?unwrap(a.text):{tex:'',display:!inlineAt};
+      /* with the caret in an equation in the words, that equation opens,
+         and Update puts it back in its place */
+      if(inlineAt&&inlineAt.o&&typeof keptBox==='function'){
+        var kb=keptBox(inlineAt),sp=kb&&eqSpanAt(String(kb.textContent||''),
+          inlineAt.o);
+        if(sp){
+          inlineAt.o={s:sp.s,e:sp.e};inlineAt.rep=1;
+          u={tex:sp.tex,display:sp.display};
+        }
+      }
       src.value=u.tex;disp.checked=u.display;
       /* numbered when it has a label, or says so (one put in the words can
          be its paragraph's) */
@@ -3899,8 +3981,8 @@
       dlg.dispatchEvent(new CustomEvent('eqno'));
       if(!pal.childNodes.length) buildPal();
       dlg.hidden=false;
-      $('#eq-ok').textContent=(editIdx!=null)?'Update it'
-        :(inlineAt?'Insert in the words':'Insert');
+      $('#eq-ok').textContent=(editIdx!=null||(inlineAt&&inlineAt.rep))
+        ?'Update it':(inlineAt?'Insert in the text':'Insert');
       src.focus();src.select();
       render();
     }
@@ -3933,8 +4015,9 @@
         var at=inlineAt;inlineAt=null;close();
         if(fontRunPut(at)){
           var r0=window.getSelection().getRangeAt(0);
-          r0.collapse(false);
-          try{document.execCommand('insertText',false,' '+txt+' ');}catch(e){}
+          if(!at.rep) r0.collapse(false);
+          try{document.execCommand('insertText',false,
+            at.rep?txt:' '+txt+' ');}catch(e){}
           var ed=activeTextEditable();
           if(ed&&num) edOp(ed,function(){
             paraTouched(ed,true).filter(eqIsPara).slice(-1).forEach(function(p){
@@ -3946,7 +4029,7 @@
           if(num){refIdxMemo=null;refOpenMemo=null;}
           /* leaving the box commits the words and sets the maths */
           if(ed) ed.blur();
-          toast('Equation added where you were typing');
+          toast(at.rep?'Equation updated':'Equation added where you were typing');
           return;
         }
       }
@@ -4021,6 +4104,19 @@
     if(eb) eb.addEventListener('click',function(){
       if(typeof selAnnot==='number') open(selAnnot);});
     window.SemDeckEquation=open;
+    /* a double-click on an equation drawn in the words opens it */
+    window.SemDeckEquationIn=function(ix,el,n){
+      var re=/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$/g;
+      var txt=String(el.textContent||''),m,k=0;
+      while((m=re.exec(txt))){
+        if(m.index>0&&txt.charAt(m.index-1)==='\\') continue;
+        if(k++===n){
+          open(null,{idx:String(ix),o:{s:m.index,e:m.index+m[0].length}});
+          return true;
+        }
+      }
+      return false;
+    };
   })();
   /* ---- The Markdown editor ----
      The equation editor's shape, because both answer the same question:
@@ -4339,7 +4435,7 @@
       if(ok&&lab)
         lab.textContent=wholeType(scopeIdxs())
           ?('Make this the '+styleDef(srcA.style).label+' look')
-          :('Keep them tied to '+styleDef(srcA.style).label);
+          :('Keep them linked to '+styleDef(srcA.style).label);
     }
     function commit(){
       if(!srcA) return;
@@ -4394,9 +4490,9 @@
     function commitAsVariation(idxs,want,samp){
       var base=srcA.style,p=styleDef(base);
       if(wholeType(idxs)){commitToStyle(want,samp);return;}
-      askText({title:'A variation of '+p.label,label:'Call this variation',
-        value:'',ok:'Save',note:'It follows '+p.label+' for every '
-          +'property you did not change'},function(nm){
+      askText({title:'New style based on '+p.label,label:'Name',
+        value:'',ok:'Save',note:'Changes to '+p.label+' still reach this '
+          +'style'},function(nm){
       if(nm===null) return;                    /* cancelled: stay open */
       nm=String(nm).trim();
       if(!nm){toast('A variation needs a name');return;}
@@ -4418,7 +4514,8 @@
       markDirty();refresh();
       close();
       toast(hits.length+' '+typeLabel(srcKey,hits.length!==1,samp)
-        +' now wear \u201c'+nm+'\u201d \u2014 Ctrl+Z undoes',7000);
+        +(hits.length===1?' now uses':' now use')+' \u201c'+nm
+        +'\u201d \u2014 Ctrl+Z undoes',7000);
       });
     }
     /* The type list closes on a press off it, heard once for the dialog (not

@@ -152,7 +152,7 @@ def test_the_variables_pane_neither_covers_nor_squeezes():
     assert ".var-controls .var-chips{order:3;flex:1 0 100%;" in css
     # a class app.js sets with the pane, not a body:has() (speed)
     assert ("  body.vars-open .stage{\n"
-            "    padding-right:calc(14px + 280px + 12px);}}") in css
+            "    padding-right:calc(14px + 320px + 12px);}}") in css
 
 
 def test_small_rows_that_overran():

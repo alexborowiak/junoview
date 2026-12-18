@@ -222,8 +222,8 @@ def test_a_types_table_in_the_notes_pane(browser, site, tmp_path):
     geo = pg.evaluate("""(()=>{const s=document.querySelector(
       '#jnpane .jn-tbl-scroll'),p=document.getElementById('jnpane');
       const r=s.getBoundingClientRect(),q=p.getBoundingClientRect();
-      return {rows:[...s.querySelectorAll('tbody .jn-tbl-open')].map(b=>
-        b.textContent),sideways:s.scrollWidth>s.clientWidth,
+      return {rows:[...s.querySelectorAll('tbody .jn-tbl-ti')].map(b=>
+        b.value),sideways:s.scrollWidth>s.clientWidth,
         inside:r.left>=q.left&&r.right<=q.right+1,
         pressed:document.querySelector('#jnpane .jn-tblb')
           .getAttribute('aria-pressed')};})()""")
@@ -243,7 +243,7 @@ def test_a_types_table_in_the_notes_pane(browser, site, tmp_path):
     pg.keyboard.type("Dune")
     time.sleep(.4)
     assert pg.evaluate("[...document.querySelectorAll('#jnpane tbody "
-                       ".jn-tbl-open')].map(b=>b.textContent)") == ["Dune"]
+                       ".jn-tbl-ti')].map(b=>b.value)") == ["Dune"]
     assert pg.evaluate("SemApp.deckState().name") == sel
     pg.keyboard.press("Escape")
     time.sleep(.3)

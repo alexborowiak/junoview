@@ -283,6 +283,20 @@ body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);
    trackpad), and app.js keeps the tab on screen in view. */
 .top-tabstrip{display:flex;align-items:flex-end;gap:2px;min-width:0;
   align-self:stretch;overflow-x:auto;scrollbar-width:none;}
+/* a narrow window: the reader's bar scrolls sideways rather than squeeze
+   the open file's tab to nothing */
+@media (max-width:700px){
+  .nb-filebar .open-tabs-row{min-width:min-content;}
+  .nb-filebar .top-tabstrip{min-width:110px;}
+}
+/* more tabs past an end: that end fades out (app.js tabEdges) */
+.top-tabstrip.more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);
+  mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);}
+.top-tabstrip.more-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);
+  mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);}
+.top-tabstrip.more-l.more-r{
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);
+  mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);}
 /* Home before the tabs, shaped like one */
 .open-tabs-row .ot-home,.top-tabstrip .tab{height:29px;box-sizing:border-box;
   border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;
@@ -319,16 +333,22 @@ body.tabs-lg .top-tabstrip .tg-project .tg-ic .bic{width:18px;height:18px;}
   box-shadow:inset 0 2px 0 var(--accent);color:var(--chrome-ink,#e6edf3);
   font-weight:600;}
 /* at Home no tab is the one on screen, and in the slide editor the
-   presentation is, not the notebook that was last active behind it */
+   presentation is, not the notebook that was last active behind it; with
+   a custom view open the view's tab is lit, not its notebook's */
 body.welcoming .top-tabstrip .tab.current,
-body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab){
+body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab),
+body.styling .top-tabstrip .tab.current:not(.top-pres-tab),
+body.slide-editing .open-tabs-row .ot-home.current{
   background:none;box-shadow:none;color:var(--chrome-ink-2,#8ba0b2);
   border-color:transparent;font-weight:400;}
 /* its icon keeps its colour, as an unlit tab's does */
 body.welcoming .top-tabstrip .tab.current .tab-ico,
-body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-ico{
+body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-ico,
+body.styling .top-tabstrip .tab.current:not(.top-pres-tab) .tab-ico{
   color:var(--cyan);}
 .top-tabstrip .tab-t{max-width:170px;}
+/* the open tab among All tabs' rows */
+.tm-row[aria-current]{font-weight:600;}
 /* A tab is as wide unlit as lit. Its name is bold while it is the one on
    screen, and bold words are wider, so lighting a tab moved every tab and
    button after it. The name is repeated in data-t (app.js tabBoldRoom;
@@ -363,10 +383,11 @@ body.tabs-row-on .nb-filebar{border-bottom-width:0;
    - a wider step, with the hairline across it, where notebooks end and
      presentations begin (app.js draws the notebooks first and
      50-review-and-overview.js appends the decks);
-   - the X is in place on the lit tab only. An unlit tab gives that room
-     to its name and shows the X on hover or keyboard focus, laid over the
-     tab's end on a chip of the hovered tab's colour, so no tab changes
-     width. A touch screen (no hover) keeps every X;
+   - the X is in place on the lit tab. An unlit tab gives that room to
+     its name and lays a faint X over the tab's end on a chip of the row's
+     colour, brighter on hover or keyboard focus, so no tab changes width
+     and none has an empty end. A touch screen (no hover) keeps every X in
+     its place;
    - Tabs at side has a button edge, like Save and Autosave in the same
      row.
    --tab-row is the title row's colour, set where --tab-on is. */
@@ -398,21 +419,40 @@ body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab):not(:hover)
 .top-tabstrip>.tab:not(.top-pres-tab):not(.tg-in)+.tab.top-pres-tab:not(.tg-in)::before,
 .top-tabstrip>.tab.top-pres-tab:not(.tg-in)+.tab:not(.top-pres-tab):not(.tg-in)::before
   {left:-5px;top:6px;bottom:6px;opacity:1;}
+/* faint at rest, on a chip of the row's own colour, so a tab has no empty
+   end where its X will come; brighter on the hovered tab's chip */
 @media (hover:hover){
   .top-tabstrip .tab:not(.current) .tab-b,
   body.welcoming .top-tabstrip .tab.current .tab-b,
-  body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b{
-    --tab-chip:color-mix(in srgb,var(--chrome-ink,#d7e3ec) 7%,
-      var(--tab-row,var(--chrome-0,#0b141d)));
+  body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b,
+  body.styling .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b{
+    --tab-chip:var(--tab-row,var(--chrome-0,#0b141d));
     position:absolute;right:4px;top:50%;translate:0 -50%;
-    opacity:0;pointer-events:none;background:var(--tab-chip);
+    opacity:1;background:var(--tab-chip);
     box-shadow:-10px 0 8px -2px var(--tab-chip);}
+  .top-tabstrip .tab:not(.current) .tab-b>*,
+  body.welcoming .top-tabstrip .tab.current .tab-b>*,
+  body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b>*,
+  body.styling .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b>*{
+    opacity:.4;}
   .top-tabstrip .tab:not(.current):is(:hover,:focus-within) .tab-b,
   body.welcoming .top-tabstrip .tab.current:is(:hover,:focus-within) .tab-b,
   body.slide-editing .top-tabstrip
+    .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b,
+  body.styling .top-tabstrip
     .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b{
-    opacity:.75;pointer-events:auto;}
-  .top-tabstrip .tab .tab-b:hover{opacity:1;}
+    --tab-chip:color-mix(in srgb,var(--chrome-ink,#d7e3ec) 7%,
+      var(--tab-row,var(--chrome-0,#0b141d)));}
+  .top-tabstrip .tab:not(.current):is(:hover,:focus-within) .tab-b>*,
+  body.welcoming .top-tabstrip .tab.current:is(:hover,:focus-within) .tab-b>*,
+  body.slide-editing .top-tabstrip
+    .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b>*,
+  body.styling .top-tabstrip
+    .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b>*{
+    opacity:.75;}
+  body .top-tabstrip .tab .tab-b:hover>*{opacity:1;}
+  /* the name (and its unsaved dot) ends before the X */
+  .top-tabstrip .tab:not(.current) .tab-t{margin-right:14px;}
 }
 /* ---- Tab groups ----
    A group's colour is one token, --tg, set by its tg-c-<colour> class on
@@ -497,6 +537,12 @@ body.presrail-min .presrail .tg-head .tg-name,
 body.presrail-min .presrail .tg-head .tg-chev{display:none;}
 body.presrail-min .presrail .tabstrip .tg-head{justify-content:center;}
 body.presrail-min .presrail .tabstrip .tg-in{margin-left:0;width:100%;}
+/* collapsed to icons, an open file is its icon, as a presentation's row
+   is: a name broken a letter to a line in 33px stood the tab up as a
+   tall bar. Its name stays in its tooltip. */
+body.presrail-min .presrail .tab .tab-t,
+body.presrail-min .presrail .tab .tab-b{display:none;}
+body.presrail-min .presrail .tab{justify-content:center;padding:7px 0;}
 /* the decks' rows in the one side list sit as the notebooks' do */
 .presrail .tabstrip .pr-item{padding:5px 7px;border:1px solid transparent;}
 /* a drag: the tab picked up dims, a line shows where it will land, and
@@ -539,6 +585,8 @@ body.tabs-dragging,body.tabs-dragging *{cursor:grabbing!important;
 .tg-row input{margin:0;flex:none;accent-color:var(--tg,var(--accent));}
 .tg-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .tg-p-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px;}
+/* a project's chip: its files are its members, not tabs put in a group */
+.tg-panel.tg-proj :is(#tg-tabs-h,#tg-tabs,#tg-ungroup){display:none;}
 /* Close tabs: a row of its own under Collapse and Ungroup */
 .tg-p-btn.tg-p-wide{flex-basis:100%;}
 .tg-p-btn:disabled{opacity:.5;cursor:default;}
@@ -870,6 +918,8 @@ body.group-viewing #doc-present,body.group-viewing #doc-autoslides{
 .op-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
 .op-panel[hidden]{display:none;}
 .op-link{display:flex;gap:6px;margin-bottom:8px;}
+/* Repositories' way back to Notebooks, a row apart from the box below */
+#op-repo-back{margin-bottom:10px;}
 .op-in{flex:1;min-width:0;box-sizing:border-box;padding:5px 8px;
   border:1px solid var(--chrome-line,#ffffff1f);border-radius:6px;
   background:var(--chrome-1,#0f1b26);color:var(--chrome-ink,#d7e3ec);
@@ -886,6 +936,7 @@ body.group-viewing #doc-present,body.group-viewing #doc-autoslides{
 .op-h{margin:12px 0 4px 6px;font:600 11px var(--sans);letter-spacing:0;
   color:var(--chrome-ink-2,#8ba0b2);}
 .op-list{display:flex;flex-direction:column;gap:1px;}
+.op-list[hidden],.op-h[hidden]{display:none;}
 /* a row and its pin, side by side (a button cannot hold a button) */
 .op-item{display:flex;align-items:center;gap:2px;min-width:0;}
 .op-row{display:flex;align-items:center;gap:9px;flex:1;min-width:0;
@@ -1095,7 +1146,9 @@ body:not(.light) .col-btn:hover{color:#fff;border-color:var(--cyan);}
 .col-fold[aria-expanded="true"] .chev{transform:rotate(90deg);}
 .col-fold:hover{color:var(--cyan-deep);}
 .col-note .note .col-hint{color:var(--ink-3);font-style:italic;}
-.col-edit textarea{width:100%;box-sizing:border-box;font:12.5px/1.5 var(--mono);
+/* an empty note is still a place to double-click into */
+.col-note .note:empty{min-height:1.6em;}
+.col-edit textarea{width:100%;box-sizing:border-box;font:13.5px/1.5 var(--sans);
   padding:8px 10px;border:1px solid var(--line);border-radius:6px;
   background:var(--paper);color:var(--ink);resize:vertical;}
 .col-edit-row{display:flex;justify-content:flex-end;gap:6px;margin-top:6px;}
@@ -1202,6 +1255,9 @@ body:not(.light) .col-btn[aria-pressed="true"]{color:var(--chrome-ink);
 .col-box.col-unplaced.col-measuring{display:block;visibility:hidden;}
 .col-box.col-gone{display:none;}
 .col-box-in>.card{margin:0;}
+/* on the canvas a note is a box of its own: its ground stops the dots
+   running through its words (a view's own note look still wins) */
+.coltab .col-box-in>.card[data-note="1"]{background:var(--md-bg,var(--paper));}
 /* a box off screen skips its cards' rendering, as the feed does (the
    cards' own content-visibility) -- the canvas costs what is in view.
    A box being measured is drawn in full (colMeasure): a placeholder
@@ -1260,6 +1316,9 @@ body:not(.light) .col-btn[aria-pressed="true"]{color:var(--chrome-ink);
 .col-view.col-playing .col-grip{display:none;}
 .col-view.col-playing .col-box-in>.col-card>.cardhead{cursor:auto;}
 .col-view.col-playing .col-space{cursor:pointer;}
+/* while it plays, Full screen is the play's own (the canvas filling the
+   display): the header's stands aside, so it is there once */
+body.col-play-on #doc-full{display:none;}
 /* the row while it plays: the editing doors stand aside, the play's come
    in, and "3 of 12" between Back and Next */
 .col-tools>.col-pk-off{display:none!important;}
@@ -1285,9 +1344,10 @@ body:not(.light) .col-btn[aria-pressed="true"]{color:var(--chrome-ink);
    the seconds as a field */
 .col-pmenu{min-width:260px;}
 .col-pm-fx{display:grid;grid-template-columns:1fr 1fr;gap:2px;}
-.col-pmenu .col-pm-ck{margin-left:auto;display:flex;visibility:hidden;
-  color:var(--accent);}
-.col-pmenu [aria-checked="true"]>.col-pm-ck{visibility:visible;}
+.col-pmenu .col-pm-ck,.col-tmenu .col-pm-ck{margin-left:auto;display:flex;
+  visibility:hidden;color:var(--accent);}
+.col-pmenu [aria-checked="true"]>.col-pm-ck,
+.col-tmenu [aria-checked="true"]>.col-pm-ck{visibility:visible;}
 .col-pmenu [aria-checked="true"]{color:var(--chrome-ink);font-weight:600;}
 .col-pm-w{display:flex;align-items:center;gap:8px;padding:2px 8px 6px 29px;
   font:12px var(--sans);color:var(--chrome-ink-2);}
@@ -1308,6 +1368,9 @@ body:not(.light) .col-btn[aria-pressed="true"]{color:var(--chrome-ink);
 .col-tx>.col-face{padding:10px 13px;border-radius:8px;
   font:15px/1.4 var(--sans);overflow-wrap:anywhere;}
 .col-tx>.col-face.col-tx-bare{padding:4px 2px;color:var(--ink);}
+/* an empty one shows no words, and is still a box to take hold of */
+.col-tx>.col-face:empty{min-height:2.6em;}
+.col-tx>.col-face.col-tx-bare:empty{outline:1px dashed var(--line);}
 .col-tx>.col-face>:first-child{margin-top:0;}
 .col-tx>.col-face>:last-child{margin-bottom:0;}
 .col-tx>.col-face h3{font-size:1.45em;line-height:1.2;margin:.1em 0 .3em;
@@ -1321,6 +1384,17 @@ body:not(.light) .col-btn[aria-pressed="true"]{color:var(--chrome-ink);
 .col-sh>.col-face{display:block;max-width:100%;}
 .col-sh-svg{display:block;width:100%;height:100%;overflow:visible;}
 .col-sh-svg text{font-family:var(--sans);}
+/* a picture: in the feed no taller than most of the view, centred; on the
+   canvas drawn whole at its box's width, and given a height of its own, it
+   fits inside that. Its title is under it. */
+.col-pic>.col-face{display:flex;flex-direction:column;gap:4px;}
+.col-pic>.col-face>img{display:block;max-width:100%;max-height:min(70vh,640px);
+  align-self:center;height:auto;min-height:0;flex:0 1 auto;
+  object-fit:contain;border-radius:6px;}
+.col-box-in>.col-pic>.col-face>img{width:100%;max-height:none;
+  align-self:stretch;}
+.col-pic>.col-face>.col-pic-t{font:13px/1.35 var(--sans);color:var(--ink-2);
+  overflow-wrap:anywhere;}
 .col-group>.col-fx{margin:0;}
 .col-box.col-fxbox{border-radius:8px;}
 .col-box-in>.col-fx>.col-face{cursor:grab;touch-action:none;}
@@ -1339,6 +1413,9 @@ body:not(.light) .col-btn[aria-pressed="true"]{color:var(--chrome-ink);
 .col-box>.col-fbar>.col-bar-sp{display:none;}
 .col-box>.col-fbar>.col-bar-sp+.col-btn{margin-left:0;}
 .col-view.col-playing .col-fbar{display:none;}
+/* nor a card's own doors (Edit, Note, Animate, Remove): the show is
+   what the boxes hold */
+.col-view.col-playing .col-bar{display:none;}
 .col-view.col-playing .col-box-in>.col-fx>.col-face{cursor:auto;}
 /* a box that comes in, moves or leaves in its own way says so on its
    Animate door */
@@ -1403,7 +1480,7 @@ html.deck-on .apptop{padding-right:var(--jv-sbw,0px);}
   .col-box.col-unplaced:not(.col-gone){display:block;visibility:visible;}
   .col-box.col-hset>.col-box-in{height:auto;overflow:visible;}
 }
-/* ---- Make as presentation ----
+/* ---- Make slides ----
    The collection pickers' shade and box, taller: the boxes to tick and
    order scroll in the middle while the options and Create stay in view on a
    600px laptop. */
@@ -1436,7 +1513,7 @@ html.deck-on .apptop{padding-right:var(--jv-sbw,0px);}
 .cps-under{flex:none;font:10.5px var(--mono);color:var(--chrome-ink-2);}
 .cps-row .col-btn{padding:2px 7px;}
 .col-btn:disabled{opacity:.4;cursor:default;}
-/* a button with nothing behind it yet (Open as slides, before a deck is
+/* a button with nothing behind it yet (Open slides, before a deck is
    made) is not drawn: .col-btn's own display outranks the browser's
    [hidden] */
 .col-btn[hidden]{display:none!important;}
@@ -1711,6 +1788,8 @@ body.creating-docs .apptop{
 .nbshell.tab-look-up.nb-asleep{display:block!important;}
 .tab-look{pointer-events:none;scroll-behavior:auto;}
 .tab-look-nap{display:flex;align-items:center;justify-content:center;}
+/* the open file's Add slide would stand half out from under the look */
+body.tab-look-on #film-adds{visibility:hidden;}
 .top-tabstrip .tab.tab-looking,.sht-tab.tab-looking{
   box-shadow:inset 0 0 0 1.5px var(--cyan);}
 /* ---------- welcome (app mode, nothing open) ---------- */
@@ -1825,9 +1904,9 @@ body.welcoming .welcome-top{min-height:calc(100vh - 30px);}
 #wj-pres[data-kind="star"] #welcome-servers,
 #wj-pres:not([data-kind="log"]) #welcome-newlog,
 #welcome-opendocx,
+#welcome-newpost,#welcome-newcol,
 #wj-pres:not([data-kind="star"]) #welcome-newstar,
 #wj-pres[data-kind="notes"] #welcome-new,
-#wj-pres[data-kind="notes"] #welcome-guides,
 #wj-pres[data-kind="notes"] #welcome-servers,
 #wj-pres:not([data-kind="notes"]) #welcome-newnotes,
 #wj-pres:not([data-kind="notes"]) #welcome-keep{display:none!important;}
@@ -1843,6 +1922,10 @@ body.welcoming .welcome-top{min-height:calc(100vh - 30px);}
 .wk-door:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
 .wk-door[aria-pressed="true"]{color:var(--ink);font-weight:700;
   cursor:default;}
+/* each door is as wide as its name in bold, pressed or not, so pressing
+   one does not move the others along the row */
+.wk-door::before{content:attr(data-t);display:block;height:0;
+  margin-bottom:-7px;overflow:hidden;visibility:hidden;font-weight:700;}
 .wk-door[aria-pressed="true"] .wk-ic{color:var(--accent);}
 .wk-door[aria-pressed="true"]::after{content:"";position:absolute;left:0;
   right:0;bottom:-1px;height:3px;background:var(--accent);}
@@ -1862,6 +1945,7 @@ body.welcoming .welcome-top{min-height:calc(100vh - 30px);}
   .wk-pick{flex-wrap:wrap;justify-content:center;gap:0 2px;}
   .wk-door{flex:none;flex-direction:row;padding:9px 10px 12px;
     font-size:14.5px;}
+  .wk-door::before{display:none;}
   .wk-ic{height:auto;}
   .wk-door .bic{width:18px;height:18px;}}
 @media (prefers-reduced-motion:reduce){.wk-door{transition:none;}}
@@ -1976,6 +2060,16 @@ button.wj-exitem{border:0;background:none;cursor:pointer;text-align:left;}
 .wj-none{font-family:var(--sans);font-size:13.5px;color:var(--ink-3);
   padding:11px 8px;}
 .wj-none[hidden]{display:none;}
+/* Find and Sort over Home's list */
+.wj-tools{display:flex;align-items:center;gap:22px;padding:12px 8px 6px;
+  font-family:var(--sans);font-size:13px;color:var(--ink-3);}
+.wj-tools[hidden]{display:none;}
+.wj-find,.wj-sort{display:flex;align-items:center;gap:8px;}
+.wj-find{flex:1 1 auto;max-width:360px;}
+.wj-find input,.wj-sort select{font:inherit;color:var(--ink);
+  background:var(--paper);border:1px solid var(--line);border-radius:6px;
+  padding:5px 8px;}
+.wj-find input{flex:1 1 auto;min-width:0;}
 body:not(.light) .wj-new{background:var(--paper);}
 body:not(.light) .wj-none{color:var(--ink-3);}
 .recent,.wpres{display:flex;flex-direction:column;min-width:0;}
@@ -2079,18 +2173,24 @@ body:not(.light) .wj-none{color:var(--ink-3);}
   background:var(--paper);border:1px solid var(--line);border-radius:9px;
   padding:6px 8px;box-shadow:0 10px 30px #0000002e;}
 .docfind[hidden]{display:none;}
+/* while it is open the notebook's first lines start below it */
+body.find-open .nbshell:not(.coltab) .content{padding-top:76px;}
 /* the Variables pane docks in the same corner (top 170px, right 14px, above
    this bar in z-order), so the bar steps left of the pane while it is
    open. This uses a class, not body:has(#varspane:not([hidden])): a :has()
    on body is re-checked on every DOM change and walks the whole document.
    set() in app.js sets body.vars-open beside the pane's `hidden`. */
-body.vars-open .docfind{right:calc(14px + 280px + 12px);}
+body.vars-open .docfind{right:calc(14px + 320px + 12px);}
 /* and the document makes room for it. Where the window is at least 1100px
    wide the stage gives the pane room, as the editor's stage does for its
    panes; below that the pane floats over the notebook's right edge. */
 @media (min-width:1100px){
   body.vars-open .stage{
-    padding-right:calc(14px + 280px + 12px);}}
+    padding-right:calc(14px + 320px + 12px);}}
+/* Presenting shows the page alone, in the middle: the pane waits until
+   the show ends */
+body.doc-presenting.vars-open .stage{padding-right:0;}
+body.doc-presenting .selpane.varspane{display:none;}
 .docfind>.bic{width:14px;height:14px;opacity:.6;flex:none;}
 .docfind-in{width:210px;border:none;background:none;outline:none;
   font-family:var(--sans);font-size:13px;color:var(--ink);}
@@ -2177,7 +2277,7 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .tour-text{font-size:15.5px;line-height:1.6;color:var(--chrome-ink-2);
   margin-bottom:15px;}
 .tour-btns{display:flex;align-items:center;gap:8px;}
-.tour-btns button{font-family:var(--sans);font-size:13.5px;border-radius:16px;
+.tour-btns button{font-family:var(--sans);font-size:13.5px;border-radius:7px;
   padding:7px 16px;cursor:pointer;border:1px solid var(--btn-border);
   background:var(--btn-bg);color:var(--btn-ink);}
 .tour-btns button:hover{background:var(--surface-active);}
@@ -2230,6 +2330,23 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .help-body td{border:1px solid var(--paper-3);padding:6px 10px;
   vertical-align:top;}
 .help-body td:first-child{white-space:nowrap;}
+/* the row under Help's title: a part to go to, words to find */
+.help-nav{display:flex;align-items:center;gap:12px;padding:8px 18px;
+  border-bottom:1px solid var(--chrome-line);font-size:12.5px;
+  color:var(--chrome-ink-2);}
+.help-nav-l{display:flex;align-items:center;gap:7px;min-width:0;}
+.help-nav select,.help-nav input{font:13px var(--sans);
+  color:var(--chrome-ink);background:var(--chrome-1);
+  border:1px solid var(--btn-border);border-radius:6px;padding:4px 7px;}
+.help-nav select{max-width:230px;}
+.help-find-l{flex:1;}
+.help-find-l input{flex:1;min-width:0;}
+.help-find-n{flex:none;font-family:var(--mono);font-size:11.5px;}
+/* a find's hits, and the one in hand */
+.help-body .help-hit{background:color-mix(in srgb,var(--accent) 12%,
+  transparent);border-radius:4px;}
+.help-body .help-hit.on{outline:2px solid color-mix(in srgb,var(--accent)
+  55%,transparent);outline-offset:2px;}
 
 /* ---------- create slides: every choice before one commit ------------ */
 .auto-slides-dialog{position:fixed;inset:0;z-index:230;
@@ -2596,6 +2713,7 @@ body.rail-dragging,body.rail-dragging *{cursor:col-resize !important;
 .ckf-dot.ot-sw-dataset{background:#4d90c0;}
 .ckf-dot.ot-sw-result{background:#9a7cc0;}
 .ckf-dot.ot-sw-error{background:#cf6a5a;}
+.ckf-dot.ot-sw-warning{background:#c99a3a;}
 /* finer text/plain repr types */
 .ckf-dot.ot-sw-numeric{background:#4fae8f;}
 .ckf-dot.ot-sw-string{background:#c9a24b;}
@@ -2893,6 +3011,14 @@ body.light .tab{border-color:var(--chrome-line);
 body.light .tab:hover{background:var(--surface-active);
   color:var(--chrome-ink);}
 body.light .tab.current{background:var(--paper);color:var(--ink);}
+/* the title row's tabs look as they do in the dark themes, in light
+   colours: unlit ones unfilled with a hairline between, whatever file
+   they are */
+body.light .top-tabstrip .tab:not(.current){background:none;
+  border-color:transparent;color:var(--chrome-ink-2);}
+body.light .top-tabstrip .tab:not(.current):hover{
+  background:color-mix(in srgb,var(--chrome-ink) 7%,transparent);
+  color:var(--chrome-ink);}
 body.light .presrail{background:var(--chrome-0);
   border-right-color:var(--chrome-line);}
 body.light .pr-item{color:var(--chrome-ink-3);}
@@ -3065,6 +3191,10 @@ body:not(.light) .content>.section>.card.note-untitled:not(.collapsed)>.cardhead
 body:not(.light) .caption{color:var(--ink-2);}
 body:not(.light) pre.result,body:not(.light) pre.stream{
   background:var(--paper-2);border-color:var(--paper-3);color:var(--ink-2);}
+body:not(.light) pre.stream.ot-warning{
+  background:color-mix(in srgb,#c99a3a 10%,var(--paper));
+  border-color:color-mix(in srgb,#c99a3a 40%,var(--line));
+  color:#dcbc78;}
 body:not(.light) pre.error{
   background:color-mix(in srgb,var(--danger) 12%,var(--paper));
   border-color:color-mix(in srgb,var(--danger) 45%,var(--line));
@@ -3543,6 +3673,9 @@ body.jv-site.welcoming.light .apptip{background:#141414;color:#f4f5f5;
   display:none;align-items:center;gap:6px;}
 .tree-canvas.has-hidden ~ .tt-hidden-note,
 .tree-toolbar .tt-hidden-note.show{display:inline-flex;}
+/* a box the outline was clicked for */
+.tree-node.target-flash{box-shadow:0 0 0 3px
+  color-mix(in srgb,var(--accent) 45%,transparent);}
 .tree-scroll{overflow:auto;position:relative;
   border:1px solid var(--line);border-radius:12px;background:
   radial-gradient(circle at 1px 1px,var(--line) 1px,transparent 0) 0 0/22px 22px,
@@ -3574,8 +3707,8 @@ body.jv-site.welcoming.light .apptip{background:#141414;color:#f4f5f5;
 .tree-canvas.tw-l .tree-node.expanded{width:min(540px,88vw);}
 .tree-canvas .tree-node.tn-off{width:auto;}
 .tree-node.active{border-color:var(--cyan);box-shadow:0 3px 14px color-mix(in srgb,var(--accent) 20%,transparent);}
-.tree-node-head .tn-title{overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap;min-width:0;}
+/* a long name takes the second line .tn-title allows before it is cut */
+.tree-node-head .tn-title{min-width:0;overflow-wrap:anywhere;}
 .tree-node-head{display:flex;align-items:center;gap:7px;padding:9px 9px 9px 11px;
   cursor:pointer;}
 .tn-dot{width:8px;height:8px;border-radius:50%;background:var(--nc);
@@ -3605,6 +3738,9 @@ body.jv-site.welcoming.light .apptip{background:#141414;color:#f4f5f5;
 .tree-node.tn-off .tn-chev{display:none;}
 .tree-empty{padding:40px 10px;text-align:center;color:var(--ink-3);
   font-size:13px;}
+/* a notebook with no cells, or one never run (nbEmptyNote) */
+.nb-emptynote{margin:24px 0;color:var(--ink-2);font-size:14px;
+  line-height:1.6;}
 /* per-cell resize corner (shows on hover) */
 .tn-resize{position:absolute;right:2px;bottom:2px;width:13px;height:13px;
   cursor:nwse-resize;opacity:0;border-right:2px solid var(--ink-3);
@@ -3908,10 +4044,18 @@ body.doc-presenting .presrail-show{display:none!important;}
 body.doc-presenting #doc-present{display:none;}
 body.doc-presenting .docs{position:fixed;inset:0;z-index:82;overflow:auto;
   background:var(--paper-2);}
+/* it holds the focus so the keys scroll it; no ring round the screen */
+.docs:focus{outline:none;}
 body.doc-presenting .shell{grid-template-columns:1fr;display:block;}
 /* ...the open one only: every other tab stays hidden in the show */
 body.doc-presenting .shell[hidden]{display:none;}
 body.doc-presenting .nbshell .rail{display:none;}
+/* a collection in the show: its items without their editing doors, and
+   its head row down to Play, the zoom and Fit all */
+body.doc-presenting .coltab .col-bar,
+body.doc-presenting .coltab .col-grip,
+body.doc-presenting .coltab .col-tools>:not([data-play="keep"]):not(.col-play):not(.col-pk):not(.ct-more){
+  display:none;}
 /* the sidebar can slide back in while presenting (⚌ Sections) */
 body.doc-presenting.present-rail .nbshell .rail{display:block;
   position:fixed;left:0;top:0;bottom:0;width:290px;z-index:84;
@@ -4108,17 +4252,17 @@ body.pbpos-right.pb-folded .present-bar{transform:translateX(101%)!important;}
 /* the document view's Variables pane: same shell as the editor panes,
    fixed to the window because the document scrolls under it */
 .selpane.varspane{position:fixed;top:170px;right:14px;bottom:auto;
-  height:min(62vh,560px);width:280px;z-index:220;}
+  height:min(62vh,560px);width:320px;z-index:220;}
 .varspane .varpanel{padding:8px 10px;}
 .var-chips{display:flex;flex-wrap:wrap;gap:4px;padding:6px 0 2px;}
 /* the chips are a row of their own under the filter and the order switch.
-   With all three on one line the 280px pane squeezed the filter field to
+   With all three on one line the narrow pane squeezed the filter field to
    an empty 18px box and stacked the chips in a column. */
 .var-controls{flex-wrap:wrap;align-items:center;}
 .var-controls .var-chips{order:3;flex:1 0 100%;padding-top:0;}
 .var-chip{font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;
   border:1px solid #ffffff2e;background:none;color:#7e93a4;
-  border-radius:9px;padding:2px 8px;cursor:pointer;}
+  border-radius:4px;padding:2px 8px;cursor:pointer;}
 .var-chip.on{border-color:color-mix(in srgb,var(--accent) 60%,transparent);
   color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,
   transparent);}
@@ -4352,6 +4496,11 @@ body.files-right .filespane-tab{left:auto;right:0;border-left:1px solid
 body.doc-presenting .filespane-tab{display:none!important;}
 /* an editor menu is open: the tab would sit over it (overlaySync) */
 body.deck-menu-open .filespane-tab{visibility:hidden;}
+/* a window over the editor dims it all, but the tab is above the editor's
+   layer: a press on it would shut the window and lose what was typed. It
+   stands down while one is open (fpUnder in app.js; a class, not a :has()
+   on body, which would walk the document after every change). */
+.filespane-tab.fp-under{visibility:hidden;}
 body.slide-editing:not(.files-open):not(.files-right),
 body.slide-editing.files-auto:not(.files-right){--deck-tab-w:24px;}
 /* narrower still, it floats over the editor -- under the editor's own
@@ -4402,6 +4551,8 @@ body.slide-editing.files-auto:not(.files-right){--deck-tab-w:24px;}
   flex:none;background:transparent;border:0;color:var(--chrome-ink-2);cursor:pointer;
   padding:2px;border-radius:4px;}
 .pr-find-x:hover{background:var(--surface-active);color:var(--chrome-ink);}
+/* only while something is typed (railFilter) */
+.pr-find-x[hidden]{display:none;}
 .pr-find-x svg{width:11px;height:11px;}
 .pr-find-none{font:600 11px var(--sans);color:#6b8496;padding:8px 10px;}
 /* hidden, not removed: clearing the field costs no re-render */
@@ -4549,6 +4700,31 @@ body.light .top-tabstrip .tg-head .tg-pill{color:var(--chrome-ink);}
 body.proj-on.proj-hide-top-tabs #top-tabstrip>.top-pres-tab.tg-in{display:none!important;}
 
 .top-tabstrip .project-empty-lead,body.proj-on .tg-repo-close{display:none!important;}
+/* A repository's chip is drawn as the notebooks' tabs are: the tab's
+   shape and size, unfilled until it is the one on screen, its group's
+   line along its foot, and its X inside its end. */
+.top-tabstrip .tg-head.tg-repo{padding:0;align-items:flex-end;max-width:220px;}
+.top-tabstrip .tg-repo .tg-pill{height:29px;gap:6px;padding:0 30px 0 12px;
+  border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;
+  background:none;color:var(--chrome-ink-2,#8ba0b2);font:400 12px var(--sans);}
+.top-tabstrip .tg-repo:hover .tg-pill{filter:none;
+  background:color-mix(in srgb,var(--chrome-ink,#d7e3ec) 7%,transparent);
+  color:var(--chrome-ink,#d7e3ec);}
+.top-tabstrip .tg-repo.current .tg-pill{
+  background:var(--tab-on,var(--chrome-0,#0b141d));
+  border-color:var(--chrome-line,#ffffff1f);
+  box-shadow:inset 0 2px 0 var(--accent);color:var(--chrome-ink,#e6edf3);
+  font-weight:600;}
+.top-tabstrip .tg-repo .tg-ric{color:var(--cyan);}
+.top-tabstrip .tg-repo.current .tg-ric{color:currentColor;}
+.top-tabstrip .tg-repo .tg-ric .bic{width:12px;height:12px;}
+.top-tabstrip .tg-repo .tg-chev{box-shadow:none;width:14px;margin:0 0 0 2px;
+  border-radius:4px;align-self:center;height:18px;}
+.top-tabstrip .tg-repo.current::after{height:2px;}
+.top-tabstrip .tg-repo + .tg-repo-close{position:relative;z-index:1;
+  margin-left:-28px;margin-right:6px;align-self:flex-end;height:29px;
+  padding:0 6px;font-size:14px;line-height:1;opacity:.6;background:none;}
+.top-tabstrip .tg-repo + .tg-repo-close:hover{opacity:1;}
 
 .open-pop{width:min(712px,calc(100vw - 16px));}
 

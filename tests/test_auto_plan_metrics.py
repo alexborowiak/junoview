@@ -98,7 +98,7 @@ var APP={shells:{demo:{el:{dataset:{path:'C:/work/demo.ipynb'}},data:{
   title:'Demo',sections:[{id:'s1',title:'First'},{id:'s2',title:'Second'}],
   items:[{anchor:'a',card:'a',kind:'note',section:'s1'},
     {anchor:'b',card:'b',kind:'note',section:'s2'}]}}}};
-function $$(selector,root){return notes;}
+function $$(selector,root){return selector==='.card.cell-off'?[]:notes;}
 function markOf(stem,id){return {p:id==='b'};}
 console.log(JSON.stringify([autoPlan('demo','all'),
   autoPlan('demo','section','s1'),autoPlan('demo','marks')]));
@@ -111,3 +111,21 @@ console.log(JSON.stringify([autoPlan('demo','all'),
     assert item["nbpath"] == "C:/work/demo.ipynb"
     assert item["words"] == 2
     assert item["sourceHeight"] == 72
+
+
+def test_a_cell_hidden_with_its_eye_gets_no_slide():
+    result = _run("""
+var notes=[card('a',node('DIV',[node('P',[text('First note.')])])),
+  card('b',node('DIV',[node('P',[text('Second note.')])]))];
+var APP={shells:{demo:{el:{dataset:{path:''}},data:{
+  title:'Demo',sections:[{id:'s1',title:'First'},{id:'s2',title:'Second'}],
+  items:[{anchor:'a',card:'a',kind:'note',section:'s1'},
+    {anchor:'b',card:'b',kind:'note',section:'s2'}]}}}};
+function $$(selector,root){
+  return selector==='.card.cell-off'?[notes[0]]:notes;}
+function markOf(stem,id){return {};}
+console.log(JSON.stringify([autoPlan('demo','all'),
+  autoPlan('demo','all','',true)]));
+""")
+    for plan in result:
+        assert [s["title"] for s in plan["sections"]] == ["Second"]

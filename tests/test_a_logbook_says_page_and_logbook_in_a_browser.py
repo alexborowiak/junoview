@@ -31,7 +31,8 @@ SAYS = """() => {const t=s=>{const e=document.querySelector(s);
     comments:t('#comments-btn')[1],search:t('#rbn-search-in')[1],
     home:t('#rbn-tab-home')[1],
     stage:document.getElementById('deck-stage').getAttribute('aria-label'),
-    sheet:t('#sht-tabs .sht-tab')[1],swatch:t('.qk-sw')[1]};}"""
+    sheet:document.querySelector('#sht-tabs .sht-tab'),
+    swatch:t('.qk-sw')[1]};}"""
 
 
 def _found(pg, words):
@@ -65,7 +66,8 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     assert "the logbook" in got["search"] and "slide" not in got["search"]
     assert "slide" not in got["home"] and "styles" in got["home"]
     assert got["stage"] == "Page"
-    assert got["sheet"].endswith(", 1 page")
+    # a file of one run is its tab along the top: no second tab below
+    assert got["sheet"] is None
     assert "this logbook" in got["swatch"] and "deck" not in got["swatch"]
     # Search lists a logbook's commands, and none a logbook has no use for
     assert any(r.startswith("Code block") for r in _found(pg, "code block"))
@@ -82,11 +84,12 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     time.sleep(0.5)
     assert pg.evaluate("SemApp.deckPres().kind||''") == ""
     got = pg.evaluate(SAYS)
-    assert got["colours"][0] == "Deck colours" and got["group"] == "Whole deck"
+    assert got["colours"][0] == "Theme colours"
+    assert got["group"] == "Whole presentation"
     assert got["tight"] == "Close up the gaps between what is on this slide"
     assert "this presentation" in got["history"]
     assert "the slides" in got["search"] and "slides" in got["home"]
-    assert got["stage"] == "Slide" and got["sheet"].endswith(" slide")
+    assert got["stage"] == "Slide" and got["sheet"] is None
     assert "this deck" in got["swatch"]
     # ...and none of a logbook's own furniture
     assert pg.evaluate("document.getElementById('sht-words').hidden")

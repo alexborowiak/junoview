@@ -254,7 +254,7 @@ def test_the_diff_pairs_slides_by_name_not_by_position(out):
     assert "var byName=A.every(function(s2){return s2&&s2.sid;})" in out
     assert ":ai!==i?'moved':'same'" in out
     # the positional-pairing note has a line of its own under the summary
-    assert "Compared by position: this version is older " in out
+    assert "Compared by position: in a version this old, " in out
 
 
 def test_the_old_deck_is_drawn_by_the_renderer_that_draws_the_new_one(out):
@@ -338,7 +338,7 @@ def test_the_two_histories_do_not_pretend_to_be_each_other(out):
     lists and opens. The panel names that rather than duplicating it.
     """
     # said in the app's history "?", not a standing paragraph
-    assert "(APP.mode==='app'?'\\n\\nThis is the deck\\u2019s own history. Git '" \
+    assert "(APP.mode==='app'?'\\n\\nThis is the file\\u2019s own history. Git '" \
         in out
     assert "+'Info \\u25be \\u203a Version history.':'')" in out
 

@@ -32,11 +32,12 @@ PURE = ("jnColors", "jnColor", "jnIdOk", "jnId", "jnDueOk", "jnLabelOf",
         "jnAliasesOf", "jnLinkAttrs",
         "jnNormCards", "jnNumber", "jnBoardNorm",
         "jnViewsNorm", "jnViewKinds", "jnWords", "jnName", "jnHasLink", "jnMatch",
+        "jnTblLayNorm", "jnTblNorm", "jnThWords",
         "jnPick", "jnSorted", "jnPad", "jnDueStr", "jnOp", "jnDayMs",
         "jnDayTitle", "jnMonthName", "jnPropsNorm", "jnPropDefsNorm", "jnTypeNorm",
         "jnTypesNorm", "jnTypeIcons", "jnPropKinds", "jnTypesStart",
         "jnTypesFrom", "jnPropSay", "jnTypeGroups", "jnTableRows",
-        "jnTypeDropOps", "jnEmpty")
+        "jnTypeDropOps", "jnChoiceRenameOps", "jnEmpty")
 
 
 def _run(body: str):
@@ -183,12 +184,15 @@ def test_the_table_filters_and_sorts():
     out = _run("""
 var T={id:'book',name:'Book',props:[{id:'author',name:'Author',k:'text'},
   {id:'year',name:'Year',k:'num'},{id:'read',name:'Read',k:'tick'},
-  {id:'shelf',name:'Shelf',k:'choice',opts:['Home','Work']}]};
+  {id:'shelf',name:'Shelf',k:'choice',opts:['Home','Work']},
+  {id:'pri',name:'Priority',k:'choice',opts:['Low','High','Urgent']}]};
 function x(id,t,p){return {page:'P',note:{id:id,title:t,text:'',type:'book',
   props:p,made:1,at:+id}};}
-var L=[x('1','Dune',{author:'Herbert',year:1965,read:1,shelf:'Home'}),
- x('2','Emma',{author:'Austen',year:1815}),
- x('3','Beloved',{author:'Morrison',year:1987,read:1,shelf:'Work'}),
+var L=[x('1','Dune',{author:'Herbert',year:1965,read:1,shelf:'Home',
+   pri:'Urgent'}),
+ x('2','Emma',{author:'Austen',year:1815,pri:'Low'}),
+ x('3','Beloved',{author:'Morrison',year:1987,read:1,shelf:'Work',
+   pri:'High'}),
  x('4','Atlas',{})];
 function ids(st){return jnTableRows(L,T,st).map(function(r){return r.note.id;});}
 console.log(JSON.stringify({
@@ -198,8 +202,16 @@ console.log(JSON.stringify({
  home:ids({f:{shelf:'home'}}),nochoice:ids({f:{shelf:'-'}}),
  words:ids({f:{author:'ON'}}),after:ids({f:{year:'>1900'}}),
  upto:ids({f:{year:'<=1815'}}),exact:ids({f:{year:'1987'}}),
- two:ids({f:{read:'yes',year:'<1970'}})}));
+ two:ids({f:{read:'yes',year:'<1970'}}),pri:ids({by:'pri',dir:1}),
+ priDown:ids({by:'pri',dir:-1}),
+ then:ids({by:'read',dir:-1,by2:'pri',dir2:1})}));
 """)
+    # a second order within the rows the first ties: read first, and of
+    # those High before Urgent
+    assert out["then"] == ["3", "1", "2", "4"]
+    # a choice sorts in the order its choices are listed, not A to Z
+    assert out["pri"] == ["2", "3", "1", "4"]
+    assert out["priDown"] == ["1", "3", "2", "4"]
     assert out["all"] == ["1", "2", "3", "4"]
     assert out["title"] == ["4", "3", "1", "2"]
     assert out["down"] == ["2", "1", "3", "4"]
@@ -211,6 +223,26 @@ console.log(JSON.stringify({
     assert out["words"] == ["3"]          # Morrison: "on", any case
     assert out["after"] == ["1", "3"] and out["upto"] == ["2"]
     assert out["exact"] == ["3"] and out["two"] == ["1"]
+
+
+@needs_js
+def test_a_renamed_choice_follows_on_the_notes():
+    out = _run("""
+var N=[{id:'a',type:'task',props:{pri:'Urgent',est:2}},
+  {id:'b',type:'task',props:{pri:'Low'}},
+  {id:'c',type:'book',props:{pri:'Urgent'}}];
+var was=['Low','High','Urgent'];
+console.log(JSON.stringify([
+  jnChoiceRenameOps(N,'task','pri',was,['Low','High','Very high']),
+  jnChoiceRenameOps(N,'task','pri',was,['Low','High']),
+  jnChoiceRenameOps(N,'task','pri',was,['Urgent','High','Low'])]));
+""")
+    # in its place: the task that chose it says the new word, its other
+    # fields kept; a book's field of the same id is not touched
+    assert out[0] == [{"k": "set", "ids": ["a"],
+                       "f": {"props": {"pri": "Very high", "est": 2}}}]
+    # a choice taken away, or the choices put in another order: no change
+    assert out[1] == [] and out[2] == []
 
 
 @needs_js

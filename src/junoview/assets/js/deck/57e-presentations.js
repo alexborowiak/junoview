@@ -513,7 +513,7 @@
       nm.textContent=t.name;row.appendChild(nm);
       var sel=document.createElement('select');sel.className='pz-sel';
       sel.setAttribute('aria-label','When “'+t.name+'” is not on screen');
-      [['','Follow the rule'],['always','Always collapse'],
+      [['','Use the setting'],['always','Always collapse'],
        ['never','Keep expanded']].forEach(function(x){
         var o=document.createElement('option');o.value=x[0];
         o.textContent=x[1];o.selected=foldEachOf(key)===x[0];
@@ -607,7 +607,7 @@
     on('pz-update',function(){
       var up=partsRefresh(true);
       if(up.length){markDirty();refresh();}
-      toast(up.length?(partNames(up)+' back to the original')
+      toast(up.length?(partNames(up)+' now matches the original')
         :'Nothing to discard',5000);
     });
     on('pz-embed',function(){

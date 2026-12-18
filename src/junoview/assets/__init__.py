@@ -106,6 +106,7 @@ DECK_PARTS = (
     "30-format-bar",
     "32-mini-toolbar",
     "35-arranging",
+    "35b-merge-shapes",
     "36-diagrams", "36b-mermaid",
     "40-captions-and-components",
     "41-refs", "41b-equation-numbers", "41c-values",
@@ -144,6 +145,7 @@ DECK_PARTS = (
     "53c-code-run",
     "53d-html-box",
     "53e-scripts", "53f-code-walk",
+    "53g-camera",
     "54-scroll-show",
     "54b-scroll-view",
     "54c-thumb-rail",
@@ -163,6 +165,7 @@ DECK_PARTS = (
     "57h4-logbook-line-numbers",
     "57h5-logbook-templates",
     "57h6-logbook-word-count",
+    "57h7-logbook-page-setup",
     "57i-starboard",
     "57j-logbook-out",
     "57j2-word-lines",
@@ -188,6 +191,7 @@ DECK_PARTS = (
     "57q2-logbook-proof-rules",
     "57q3-logbook-proof",
     "57q4-logbook-focus",
+    "57q5-logbook-merge",
     "57r-logbook-versions",
     "57s-logbook-docx-in",
     "57t-logbook-both",
@@ -217,6 +221,7 @@ DECK_PARTS = (
     "60b-slide-picture",
     "60c-slide-svg",
     "60d-office-maths",
+    "60e-pdf-file",
     "62-pptx-import", "62b-pdf-in",
     "63-comments",
     "64-collections",
@@ -224,7 +229,9 @@ DECK_PARTS = (
     "64c-canvas-play",
     "64d-presentation-tools",
     "65-narration",
+    "65b-talk-video",
     "66-live",
+    "66b-phone-remote",
     "67-interactive-guides",
     "99-boot",
 )
@@ -307,6 +314,12 @@ def home_doors_html() -> str:
 def mathjax_html() -> str:
     """MathJax configuration and CDN script tag."""
     return load("html/mathjax.html")
+
+
+def remote_html() -> str:
+    """The phone remote's page, served as it is to a phone on the
+    presenter's network (server/remote.py)."""
+    return load("html/remote.html")
 
 
 def third_party_notices() -> str:

@@ -309,14 +309,14 @@
     if(rule.kind==='scale2'){
       well('color2',rule.color2||'#f0a848','The colour of the lowest value');
       well('color',rule.color,'The colour of the highest value');
-    } else well('color',rule.color,'The colour it paints');
+    } else well('color',rule.color,'Colour');
     lab('It changes');
     var rr3=row();
     TBL_RULE_FX.forEach(function(f){
       btn(rr3,f[1],(rule.fx||'fill')===f[0],function(){
         setR('fx',f[0]==='fill'?'':f[0]);},
-        f[0]==='fill'?'The cell\u2019s ground':(f[0]==='ink'
-          ?'The words, in the rule\u2019s colour':'The words, in bold'));
+        f[0]==='fill'?'Cell background':(f[0]==='ink'
+          ?'Text colour':'Bold text'));
     });
   }
   /* the cell's fill for a rule, or '' (through tableRuleLook) */
@@ -611,7 +611,7 @@
      Precedence, cell by cell: a cell's own fill, then its column's colour
      rule, then the look. */
   var TBL_STYLES=[
-    ['','Plain','No fills: the rules and the words'],
+    ['','Plain','Lines only, no background'],
     ['soft','Soft','A pale accent header and pale bands'],
     ['accent','Accent','The header in the accent colour'],
     ['ink','Strong','The header in the ink colour, words in the page colour'],
@@ -878,7 +878,7 @@
     var set=(a.ctype&&a.ctype[tablePaneCol])||{};
     lab('Holds');
     var tr2=row();
-    [['','Whatever it looks like'],['num','Numbers'],['text','Text']]
+    [['','Automatic'],['num','Numbers'],['text','Text']]
       .forEach(function(o){
         btn(tr2,o[1],(set.t||'')===o[0],function(){
           tablePaneWrite(function(){
@@ -886,14 +886,14 @@
           o[0]?'':'Read from the cells: a column of numbers is numeric');
       });
     if(m.t==='num'){
-      lab('Every number gets the same decimals, so the points line up','tp-hint');
+      lab('The same number of decimals in every cell','tp-hint');
       var nr=row();
       field(nr,set.dp,String(m.dp),false,function(v){
         tableSetCol(a,tablePaneCol,'dp',v===''?'':(v|0));});
       btn(nr,'Thousands',!!m.thou,function(){
         tablePaneWrite(function(){
           tableSetCol(a,tablePaneCol,'thou',m.thou?'':1);});},
-        'A mark every three digits');
+        'A comma after every three digits');
       /* which mark, and how the number reads */
       if(m.thou){
         lab('Thousands mark');
@@ -907,7 +907,7 @@
               +'the decimals':'');
         });
       }
-      lab('Reads as');
+      lab('Show as');
       var fr0=row();
       [['','Number','The number as it is'],
        ['pct','Percent','0.25 reads 25%; a cell typed 25% stays 25%'],

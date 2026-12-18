@@ -12,7 +12,7 @@ def _js():
 
 def test_the_review_centre_has_a_sixth_check():
     js = _js()
-    assert "cat('Accessibility','whole deck',a11yFindings().length," in js
+    assert "cat('Accessibility','whole presentation',a11yFindings().length," in js
     # six categories, one count line over them all ("1 to look at")
     assert js.count("    cat('") == 6
     assert "?(total+' to look at')" in js

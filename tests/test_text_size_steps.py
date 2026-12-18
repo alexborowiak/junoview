@@ -112,7 +112,8 @@ def test_every_a_plus_and_a_minus_takes_the_same_steps():
     mini = assets.load("js/deck/32-mini-toolbar.js")
     code = assets.load("js/deck/53b-code-box.js")
     assert "ptSize(ptStep(\n      sizePt(a.size" in fmt
-    assert "sizeSelection(ptStep(now,p[1]))" in mini
+    # (each highlighted run steps from its own size: p[1])
+    assert "sizeSelection(ptStep(now,p[1]),p[1])" in mini
     assert "ptSize(ptStep(sizePt(cbSize(x)),dir))" in code
     assert "/1.25" not in fmt and "*1.25" not in fmt
     assert "1.25" not in mini and "1.15" not in code

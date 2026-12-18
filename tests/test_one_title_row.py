@@ -156,14 +156,14 @@ def test_file_holds_new_open_and_the_app_in_both_views():
                     "Notebook"):
             assert row in menu, row
     assert "Poster" in reader
-    # Collection is the editor's File's only; the reader has its own button.
-    # Poster (New presentation's choice), Custom view and Folder are not in
-    # the editor's File
-    assert ">Collection</button>" in editor
-    assert ">Collection</button>" not in reader
-    for row in (">Poster</button>", ">Custom view</button>",
-                ">Folder</button>"):
-        assert row not in editor, row
+    # both Files make the same kinds: a project, a poster and a collection
+    # too. Custom view is Filters' Save as view, and not in either
+    for menu in (reader, editor):
+        for row in (">Project</button>", ">Poster</button>",
+                    ">Collection</button>"):
+            assert row in menu, row
+        for row in (">Custom view</button>", ">Folder</button>"):
+            assert row not in menu, row
     # the editor's File is two columns, the dangerous pair still last
     assert 'class="dc-menu dc-menu-cols" id="dc-menu"' in deck
     css = assets.deck_css()

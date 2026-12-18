@@ -415,7 +415,7 @@
     var au=$('#md-auto'),forced=!!a.audio&&a.ctrl===0;
     if(au){
       au.checked=mediaAutoOf(a);au.disabled=forced;
-      au.title=forced?'A sound with no controls plays when it arrives':'';
+      au.title=forced?'With its controls hidden, a sound starts by itself':'';
     }
     mediaTrimSync(a);
     var pv=$('#md-preview');
@@ -429,11 +429,11 @@
     }
     var info=$('#md-info'),rec=mediaStore()[a.vkey];
     if(info) info.textContent=rec
-      ?('Stored offline in this deck — '
+      ?('Stored offline in this file — '
         +Math.round(rec.src.length*0.75/1024)+' KB'
         +(rec.mime?', '+rec.mime:''))
       :(a.vkey?'Loading the clip from this browser’s store'
-        :'This clip has no bytes — place the file again');
+        :'The clip’s file is missing. Insert it again');
   }
   function mediaPaneWrite(fn){
     var a=mediaPaneItem(); if(!a) return;
@@ -640,11 +640,11 @@
     var pn=$('#md-poster-now');
     if(pn) pn.addEventListener('click',function(){
       var pv=$('#md-preview'),f=pv?mediaFrame(pv):'';
-      if(!f){toast('Scrub the preview to the frame you want first');return;}
+      if(!f){toast('Move the preview to the frame you want first');return;}
       /* and where it is, for the trim bar's mark */
       var at=Math.round((pv.currentTime||0)*10)/10;
       mediaPaneWrite(function(a){a.poster=f;a.posterT=at;});
-      toast('Poster set to this frame');
+      toast('This frame is now the cover picture');
     });
     var pf=$('#md-poster-file'),pi=$('#md-poster-input');
     if(pf&&pi) pf.addEventListener('click',function(){pi.value='';pi.click();});

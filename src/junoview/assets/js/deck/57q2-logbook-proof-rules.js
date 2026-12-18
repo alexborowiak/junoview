@@ -23,6 +23,9 @@
     ['rep','Repeated words','The same word twice in a row'],
     ['space','Spacing and punctuation',
       'Two spaces, a space before a comma, a bracket that is never closed'],
+    ['slip','Small slips',
+      'A or an before the wrong sound, a sentence starting with a small '
+      +'letter, “e.g” without its last full stop'],
     ['two','Written two ways',
       'One term spelled, hyphenated, capitalised or shortened in two ways'],
     ['abbr','Abbreviations',
@@ -109,7 +112,9 @@
     var toks=lbProofToks(t),out=[];
     for(var i=1;i<toks.length;i++){
       var p=toks[i-1],q=toks[i],lo=q.w.toLowerCase();
-      if(q.w.length<2||p.w.toLowerCase()!==lo||LB_PROOF_TWICE[lo]) continue;
+      /* "a a" counts; other single letters are labels (x and y, a b c) */
+      if((q.w.length<2&&lo!=='a')||p.w.toLowerCase()!==lo
+         ||LB_PROOF_TWICE[lo]) continue;
       if(!/^\s+$/.test(t.slice(p.b,q.a))) continue;
       out.push({k:'rep',a:p.a,b:q.b,say:'Twice in a row',fix:p.w});
     }
@@ -152,6 +157,19 @@
         say:'After “'+lbProofNear(t,m.index+1,-1)+'”',fix:'',
         key:'space:before'});
     }
+    /* " ,and": the space on the wrong side of the comma */
+    re=/[A-Za-zÀ-ɏ0-9] ([,;])(?=[A-Za-zÀ-ɏ])/g;
+    while((m=re.exec(t)))
+      out.push({k:'space',a:m.index+1,b:m.index+3,
+        w:'a space before “'+m[1]+'” and none after',
+        say:'After “'+lbProofNear(t,m.index+1,-1)+'”',fix:m[1]+' ',
+        key:'space:wrongside'});
+    /* "5 %" (French sets the space) */
+    re=/\d( )%/g;
+    while(!fr&&(m=re.exec(t)))
+      out.push({k:'space',a:m.index+1,b:m.index+2,w:'a space before “%”',
+        say:'After “'+lbProofNear(t,m.index+1,-1)+'”',fix:'',
+        key:'space:percent'});
     re=/[A-Za-zÀ-ɏ]{2}([,;])(?=[A-Za-zÀ-ɏ]{2})/g;
     while((m=re.exec(t)))
       out.push({k:'space',a:m.index+2,b:m.index+3,
@@ -167,6 +185,49 @@
         key:'space:doubled'});
     }
     return out.concat(lbProofBrackets(t));
+  }
+  /* Small slips, in English: "a" or "an" before the wrong sound, a
+     sentence that starts with a small letter, "e.g" or "i.e" without its
+     last full stop. The sound is judged by the spelling, so the words
+     that break the rule (an hour, a university, a one-off) are listed,
+     and a word in capitals (an MRI, a NASA) is left alone. */
+  var LB_PROOF_AN=/^(hour|honest|honou?r|heir|herb)/;
+  var LB_PROOF_A=/^(uni|use|usu|uti|ura|ure|eu|ewe|one|once|ubiq)/;
+  function lbProofSlip(t){
+    var out=[],m,re=/(^|[^A-Za-z])(a|an|A|An)\s+([A-Za-z][a-z]+)/g;
+    while((m=re.exec(t))){
+      var art=m[2].toLowerCase(),w=m[3],lo=w.toLowerCase();
+      /* a capital A inside a sentence is a label (Group A included) */
+      if(m[2].charAt(0)==='A'){
+        var pre=t.slice(0,m.index+m[1].length).replace(/\s+$/,'');
+        if(pre&&!/[.!?:"“(\[]$/.test(pre)) continue;
+      }
+      var vow=/^[aeiou]/.test(lo);
+      var wantAn=(vow&&!LB_PROOF_A.test(lo))||LB_PROOF_AN.test(lo);
+      if((art==='an')===wantAn) continue;
+      var a=m.index+m[1].length,fix=wantAn?m[2]+'n':m[2].charAt(0);
+      out.push({k:'slip',a:a,b:a+m[2].length,
+        w:'“'+m[2]+' '+w+'”',say:'Before “'+w+'”',fix:fix,
+        key:'slip:article:'+art+' '+lo});
+      re.lastIndex=m.index+m[0].length-w.length;
+    }
+    re=/([A-Za-z]+)\. +([a-z])/g;
+    while((m=re.exec(t))){
+      var before=t.slice(0,m.index+m[1].length);
+      if(LB_PROOF_NOEND.test(before)||LB_PROOF_MAYEND.test(before)) continue;
+      var at=m.index+m[0].length-1;
+      out.push({k:'slip',a:at,b:at+1,w:'a small letter starting a sentence',
+        say:'After “'+m[1]+'.”',fix:m[2].toUpperCase(),
+        key:'slip:capital'});
+    }
+    re=/(^|[^A-Za-z.])(e\.g|i\.e)(?=[\s,:;])/g;
+    while((m=re.exec(t))){
+      var a2=m.index+m[1].length;
+      out.push({k:'slip',a:a2,b:a2+m[2].length,w:'“'+m[2]+'”',
+        say:'Without its last full stop',fix:m[2]+'.',
+        key:'slip:'+m[2]});
+    }
+    return out;
   }
   /* the word beside place `at`, for a line that says where */
   function lbProofNear(t,at,dir){
@@ -962,6 +1023,7 @@
       if(!off.todo) got=got.concat(lbProofTodo(t));
       if(!off.rep) got=got.concat(lbProofRep(t));
       if(!off.space&&!p.tb) got=got.concat(lbProofSpace(t,lang));
+      if(!off.slip&&!p.tb&&!p.head&&en) got=got.concat(lbProofSlip(t));
       if(!p.head&&!p.tb){
         if(!off.long) got=got.concat(lbProofLong(t));
         if(en) got=got.concat(lbProofStyle(t,off));

@@ -1,6 +1,6 @@
 """A collection becomes a presentation, and back.
 
-"Make as presentation" options: pick and order boxes, each becomes a slide;
+"Make slides" options: pick and order boxes, each becomes a slide;
 view it as a deck and go back and forth between the two modes, the same
 boxes underneath.
 
@@ -28,7 +28,7 @@ from junoview.notebook.presentations import as_presentations
 PART = "js/deck/64b-collection-slides.js"
 
 CPS_FNS = (
-    "cpsHash", "cpsPlain", "cpsNoteParts", "cpsTitle", "cpsWant",
+    "cpsHash", "cpsPlain", "cpsNoteParts", "cpsTitle", "cpsEmpty", "cpsWant",
     "cpsById", "cpsWanted", "cpsUnderNotes", "cpsSayOf", "cpsKnownIds", "cpsColSig",
     "cpsSlideItem", "cpsShows", "cpsTextHash", "cpsCtSet", "cpsEdited",
     "cpsGeom",
@@ -191,7 +191,11 @@ def test_the_collection_carries_only_small_hooks():
     col = assets.load("js/deck/64-collections.js")
     # ...and a fourth: a collected cell with no `meta` is read the way
     # Make as collection reads one
-    assert col.count("cps") == 4
+    # ...and a fifth: Create slides on a collection's tab is its Make as
+    # presentation
+    assert col.count("cps") == 6
+    assert ("if(typeof cpsMakeDialog==='function') cpsMakeDialog(name);"
+            in col)
     assert "    var m=it.meta||cpsMetaOf(it.ref);" in col
     assert ("    cpsTools(tools,model);") in col
     assert "var m2=colModel(model.name)||model,w2=colWhere(m2,it.id);" in col
@@ -205,8 +209,8 @@ def test_every_door_is_there_with_words():
     js = assets.load(PART)
     tools = lift_fn(js, "cpsTools")
     # the collection's head: icon and words, never an icon alone
-    assert "colBtn(bic('newdeck'),'Make as presentation'" in tools
-    assert "colBtn(bic('present'),'Open as slides'" in tools
+    assert "colBtn(bic('newdeck'),'Make slides'" in tools
+    assert "colBtn(bic('present'),'Open slides'" in tools
     deck = assets.deck_html()
     where = deck.split('id="deck-where"')[1].split("</span>\n")[0]
     # Back to the collection sits in the corner the deck already gives its
@@ -307,7 +311,7 @@ def test_a_notes_heading_is_its_title_and_a_name_keeps_its_underscore():
 
 
 # ---------------------------------------------------------------------------
-# Make as presentation
+# Make slides
 # ---------------------------------------------------------------------------
 
 def test_make_builds_one_slide_per_box_in_the_chosen_order():
@@ -406,7 +410,7 @@ console.log(JSON.stringify({
     assert out["diff"]["fresh"] == ["e", "n"]
     assert out["cis"] == [None, "a", "e", "b", None, "n"]
     assert out["did"]["added"] == 2 and out["did"]["marked"] == 1
-    # the slide whose box left is kept, unlinked, with your added text and
+    # the slide removed from the collection is kept, unlinked, with your added text and
     # a comment that says why
     c = out["c"]
     assert "ci" not in c
@@ -671,10 +675,10 @@ def test_the_format_is_written_down():
 def test_the_help_says_how():
     help_ = assets.load("html/help.html")
     col = help_.split("<h3>Collections &mdash;")[1].split("<h3>")[0]
-    for words in ("<b>Make as presentation</b>",
+    for words in ("<b>Make slides</b>",
                   "<b>back to the\ncollection</b>",
                   "<b><i data-ic=\"newcol\"></i> Collection</b>",
-                  "<b>Open as slides</b>",
+                  "<b>Open slides</b>",
                   "<b>Update from the\ncollection</b>",
                   "<b>Make a collection of its figures</b>"):
         assert words in col, words
@@ -785,7 +789,7 @@ console.log(JSON.stringify(deck.slides.map(function(s){{
 
 
 def test_open_as_slides_shows_the_parked_editor():
-    """The reviewer's 360-550 ms Open as slides: Back parks the editor
+    """The reviewer's 360-550 ms Open slides: Back parks the editor
     (laid out, not drawn: deck.css) and the way back, while nothing it
     shows has changed, only puts back what closing it took away."""
     css = assets.load("css/deck.css")
@@ -1011,9 +1015,9 @@ console.log(JSON.stringify(r));
 
 
 def test_open_as_slides_is_asked_whenever_a_link_comes_or_goes():
-    """The reviewer's missing door: Make as presentation, then Escape
+    """The reviewer's missing door: Make slides, then Escape
     (edit, the docked editor, closed) showed the collection without the
-    feed being drawn or shown again, and Open as slides -- asked only
+    feed being drawn or shown again, and Open slides -- asked only
     then -- stayed hidden beside the very deck it opens. Every open
     collection's door is asked when a deck is made, linked, unlinked or
     taken back."""
@@ -1029,7 +1033,7 @@ def test_open_as_slides_is_asked_whenever_a_link_comes_or_goes():
     # drawn where Escape docks the editor beside the collection
     made = lift_fn(js, "cpsMadeOpened")
     assert "', linked to “'" in made
-    assert "Collection, beside" not in made and "Open as slides" not in made
+    assert "Collection, beside" not in made and "Open slides" not in made
 
 
 def test_a_linked_decks_corner_keeps_its_count():
@@ -1171,7 +1175,7 @@ console.log(JSON.stringify([
 
 def test_a_collection_written_outside_its_tab_goes_lean_and_its_copies_follow():
     """The reviewer's long task in the first Make: a collection left with
-    edits (Make as presentation is a switch away from it) was written to
+    edits (Make slides is a switch away from it) was written to
     the project file a second and a half later with every box's kept copy
     -- each cloned and serialised, a request megabytes long: 160-270 ms at
     4x, in the middle of whatever came next. The write is lean now and
@@ -1301,13 +1305,14 @@ def test_back_restyles_only_what_it_must():
 # ---------------------------------------------------------------------------
 
 # the six doors as Chromium measured them (1366x657, the app's own font):
-# long words, short words, the More door and the gap
-ROW_M = {"L": [104.234375, 104.234375, 177.078125, 77.75, 170.453125,
-               130.71875],
+# long words, short words, the More door and the gap. Make slides and
+# Open slides have no shorter word: they fold, last.
+ROW_M = {"L": [104.234375, 104.234375, 177.078125, 77.75, 110.859375,
+               110.859375],
          "S": [64.5, 64.5, 77.75, 77.75, 110.859375, 110.859375],
          "M": 64.5, "gap": 6}
 ROW_WORDS = ["Add a note", "Add a cell", "Update from notebooks", "Rename",
-             "Make as presentation", "Open as slides"]
+             "Make slides", "Open slides"]
 
 
 def _decide(widths, m=None, ranks=None):
@@ -1346,22 +1351,20 @@ def test_the_heads_row_takes_short_words_then_folds_into_more():
     beside the editor at 1280x600), 689 (tabs at the side, docked, at
     1366x657), 603 (both, at 1280x600) -- and narrower than any laptop
     gives it. Short words go a rank at a time, the least used first and
-    Add a note with Add a cell; then doors fold, Open as slides last."""
+    Add a note with Add a cell; then doors fold, Open slides last."""
     got = {g["w"]: g for g in _decide([864, 794, 779, 689, 603, 423, 283,
                                        143])}
     assert got[864]["sh"] == [] and got[864]["fold"] == []
     assert got[794]["sh"] == [] and got[794]["fold"] == []
-    assert got[779]["sh"] == ["Update from notebooks"]
-    assert got[689]["sh"] == ["Add a note", "Add a cell",
-                              "Update from notebooks"]
+    assert got[779]["sh"] == []
+    assert got[689]["sh"] == ["Update from notebooks"]
     assert got[603]["sh"] == ["Add a note", "Add a cell",
-                              "Update from notebooks",
-                              "Make as presentation"]
+                              "Update from notebooks"]
     for w in (779, 689, 603):
         assert got[w]["fold"] == [], got[w]
     assert got[423]["fold"] == ["Add a cell", "Update from notebooks",
                                 "Rename"]
-    assert "Open as slides" not in got[283]["fold"]
+    assert "Open slides" not in got[283]["fold"]
     assert got[143]["fold"] == ROW_WORDS
     for g in got.values():
         assert g["tot"] <= g["w"] + 0.5 or g["fold"] == ROW_WORDS, g
@@ -1374,7 +1377,7 @@ def test_the_heads_row_fits_every_width_and_folds_in_rank_order():
     ws = list(range(60, 900, 3))
     got = _decide(ws)
     rank = ["Rename", "Update from notebooks", "Add a cell", "Add a note",
-            "Make as presentation", "Open as slides"]
+            "Make slides", "Open slides"]
     prev = None
     for g in got:
         assert g["tot"] <= g["w"] + 0.5 or g["fold"] == ROW_WORDS, g
@@ -1385,7 +1388,7 @@ def test_the_heads_row_fits_every_width_and_folds_in_rank_order():
     # ...and a door that says nothing about itself (data-fold, a rank in
     # CT_WORDS) folds at 3, among the rest
     r = _decide([500], ranks=[3, 3, 3, 3, 3, 3])[0]
-    assert r["tot"] <= 500.5 and "Open as slides" in r["fold"]
+    assert r["tot"] <= 500.5 and "Open slides" in r["fold"]
 
 
 def test_the_heads_row_is_fitted_once_per_change_and_never_wraps():
@@ -1427,7 +1430,7 @@ def test_the_heads_row_is_fitted_once_per_change_and_never_wraps():
 # ---------------------------------------------------------------------------
 
 def test_a_new_deck_is_written_soon_by_both_makers():
-    """The reviewer's high finding: a deck made by Make as presentation
+    """The reviewer's high finding: a deck made by Make slides
     with nothing else edited never reached junoview_project.json -- no
     edit marked it, so no write was armed (Create slides' decks were
     written only because ensureSids happened to mint their slide ids). A

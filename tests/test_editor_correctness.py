@@ -279,7 +279,9 @@ def test_controls_that_cannot_act_say_so(out):
 
 
 def test_the_hint_names_the_slide(out):
-    assert "var pw='the slide';" in out
+    # a board's hint says the board, a logbook's or notes page's the page
+    assert "var pw=pk==='starboard'?'the board':pk?'the page':'the slide';" \
+        in out
     # the text hint now names the armed type ("draw a Heading 1 box") --
     # the pw half, which is what this test is about, is unchanged
     assert "'Drag on '+pw+' to draw a'" in out
@@ -1117,6 +1119,8 @@ def test_the_equation_editor_is_real(out):
     # words-where-a-picture-belongs problem the fill menu had
     assert "b.className+=' eq-key-tex';" in out
     assert "MathJax.typesetPromise([pal])" in out
+    # and a key says its symbol while the maths is not set, never its LaTeX
+    assert "}).catch(function(){keys(eqUni);});" in out
     # MathJax fails two different ways and neither of them throws
     assert "var setOk=prev.querySelector('mjx-container');" in out
     assert "if(setOk&&!bad) return;" in out
@@ -1293,7 +1297,8 @@ def test_typing_a_dash_makes_a_bullet(out):
 
 def test_requested_right_click_workflows_are_not_hidden_behind_more(out):
     """Repeat and default are right-click workflows that must be easy to
-    find."""
+    find. On a text box alone they wait behind More (CM_TX_FOLD), so its
+    menu leads with cut, copy, paste and stacking."""
     assert "'repeat on slides':1" in out
     # the heading is "Default style" (not "Make default / style for Title"),
     # and it is still kept out of More
@@ -1576,7 +1581,7 @@ def test_the_export_is_markdown_because_it_has_to_travel(out):
     structure out of it untold, and because a colleague can read it as
     it stands -- which is the difference between an export and a dump.
     """
-    assert "L.push('# '+(pres.name||'Untitled deck'));" in out
+    assert "L.push('# '+(pres.name||'Untitled presentation'));" in out
     assert "L.push('### '+(i+1)+'. '+(revHeading(sl)||'(untitled)'));" in out
     assert "a.download=(pres.name||'deck')+'.review.md';" in out
     # in reading order, not storage order

@@ -68,7 +68,7 @@
   /* ---- The pane's bones, made once --------------------------------------- */
   var RP_VIEWS=[['used','Used here','Sources this file cites, in order of first citation'],
     ['unused','Not used','Sources this file can cite and does not yet'],
-    ['all','All','Every source this file can cite: used and not']];
+    ['all','All','Every reference this file can cite, used or not']];
   var RP_SHOWS=[['cite','Citation','Each as it is cited: Smith et al. 2020'],
     ['title','Title','Each by its title'],
     ['key','Key','Each by the key [@key] cites it by']];
@@ -100,7 +100,7 @@
       +'<div class="refp-foot">'
       +'<div class="refp-acts">'
       +'<button type="button" class="dbtn refp-act" id="refp-add" title="Add an article, book, thesis or web page, typed or from its DOI">'
-      +bic('plus')+' Add source</button>'
+      +bic('plus')+' Add reference</button>'
       +'<button type="button" class="dbtn refp-act" id="refp-import" title="Import sources from a BibTeX file (.bib)">'+bic('upload')+' Import .bib</button>'
       +'<button type="button" class="dbtn refp-act" id="refp-export" title="Save these sources as a BibTeX file (.bib)">'+bic('download')+' Export .bib</button>'
       +'<button type="button" class="dbtn refp-act" id="refp-newbib" hidden title="A new .bib file in this project">'
@@ -249,7 +249,7 @@
       none.textContent=R.q?('No source matches “'+R.q+'”.')
         :rpView==='used'?(any?'Nothing cited yet. Not used lists what you can cite.'
           :'Nothing cited yet.')
-        :rpView==='unused'?'Every source here is cited.'
+        :rpView==='unused'?'Every reference here is cited.'
         :bf?(projBase(bf.path)+' has no sources yet.')
         :rpIn==='global'?'No global references yet.'
         :'No sources yet.';
@@ -432,7 +432,7 @@
     if(!b) return;
     askText({title:'A new .bib file in “'+bn+'”',
       label:'Name',
-      value:projFreePath(b,'references.bib'),ok:'Make it'},function(v){
+      value:projFreePath(b,'references.bib'),ok:'Create'},function(v){
       if(v==null) return;
       var nm=String(v).trim().replace(/[\\/:*?"<>|]+/g,' ').trim();
       if(!nm) return;
@@ -440,7 +440,8 @@
       var f=rlProjMakeBib(bn,nm);
       if(!f) return;
       refPaneOpen({in:'p:'+f.id,view:'all'});
-      toast('Made '+f.path+': Add source and Import .bib keep sources in it',6000);
+      toast('Made '+f.path+': Add reference '
+        +'and Import .bib keep sources in it',6000);
     });
   }
   /* the doors that change with the file: New .bib file needs a project;

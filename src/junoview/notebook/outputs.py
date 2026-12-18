@@ -421,10 +421,13 @@ def render_outputs(outputs: list[dict],
         if otype == "stream":
             text = _strip_ansi(as_text(out.get("text", "")))
             if text.strip():
+                # the error stream carries warnings and tracebacks a library
+                # wrote, not what the cell printed
+                ot = "warning" if out.get("name") == "stderr" else "print"
                 rendered.append(RenderedOutput(
                     "text",
-                    f'<pre class="stream ot-print">{html.escape(text)}</pre>',
-                    ot="print"))
+                    f'<pre class="stream ot-{ot}">{html.escape(text)}</pre>',
+                    ot=ot))
         elif otype in ("execute_result", "display_data"):
             data = out.get("data", {})
             plotly_key = "application/vnd.plotly.v1+json"

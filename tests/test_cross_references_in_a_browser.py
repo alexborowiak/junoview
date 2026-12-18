@@ -762,7 +762,7 @@ def test_duplicate_this_presentation_takes_no_label(page):
     assert _box(pg, 2) == "See (1) on Slide 2."
     click(pg, "#film-list .film-sec .film-sec-t", text="Equations part",
           button="right")
-    click(pg, "#film-menu .vw-opt", text="Duplicate this presentation")
+    click(pg, "#film-menu .vw-opt", text="Duplicate this section")
     time.sleep(0.8)
     sl = _slide_lbls(pg, INTRO)
     assert len(sl) == 4, sl
@@ -774,7 +774,7 @@ def test_duplicate_this_presentation_takes_no_label(page):
     # whose number is the second of the two now
     click(pg, "#film-list .film-sec .film-sec-t", text="Equations part copy",
           button="right")
-    click(pg, "#film-menu .vw-opt", text="Move this presentation up")
+    click(pg, "#film-menu .vw-opt", text="Move this section up")
     time.sleep(0.8)
     sl = _slide_lbls(pg, INTRO)
     assert sl[1] == ["", [""]] and sl[2] == ["slide:eq", ["eq:ab"]], sl

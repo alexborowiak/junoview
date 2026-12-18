@@ -109,7 +109,7 @@ def test_the_notes_a_list_shows_in_its_order():
     assert _pick({"t": "book", "p": "author", "v": "simm"}) == ["h"]
     # a label, and the tags under it
     assert _pick({"l": "Paper"}) == ["h", "d"]
-    # sorted by a property, the other way; by title
+    # sorted by a property, reversed; by title
     assert _pick({"t": "book", "s": "year"}) == ["f", "d", "h"]
     assert _pick({"t": "book", "s": "year", "r": 1}) == ["h", "d", "f"]
     assert _pick({"s": "title"}) == ["d", "f", "h", "x"]

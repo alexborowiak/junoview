@@ -108,6 +108,8 @@ src/junoview/
 │   ├── notebook_edit.py   writing notes back into an .ipynb, with snapshots
 │   ├── exports.py         a .pptx the page built, written unmarked into
 │   │                      Downloads (no Protected View), and opened
+│   ├── remote.py          the phone remote: its own small server, on the
+│   │                      network only once the presenter says so
 │   └── vcs.py             optional git awareness
 │
 ├── web.py             the client-side (Pyodide) build
@@ -283,4 +285,8 @@ Things that are load-bearing and easy to break by accident:
     `javascript:` link and no class, id or style of the page's own.
 - **The local server is not a web server.** It binds to localhost and guards
   mutating requests with a per-session token, because it can read and write
-  files anywhere the user can.
+  files anywhere the user can. The phone remote (`server/remote.py`) is a
+  second server, not this one opened up: it listens on the network only
+  after the presenter presses "Let a phone on this network connect",
+  answers only its own random key, reads and writes no file, and can only
+  move the show and pass on the current slide's notes.

@@ -55,7 +55,7 @@ def test_who_gets_this_transition_is_a_menu_of_scopes(out):
     assert 'id="trans-all"' not in html
     assert 'class="sh-drop rbn-tall" id="trans-scopewrap"' in html
     assert 'class="fx-tile" id="trans-scope"' in html
-    assert "Give it to &#9662;" in html
+    assert "Apply to &#9662;" in html
     assert "    var door=$('#trans-scope');" in out
     # the effective transition, so a scope means what you can see on
     # this slide -- inside a section that may be the section's

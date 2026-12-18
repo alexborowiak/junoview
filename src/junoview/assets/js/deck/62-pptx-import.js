@@ -380,6 +380,7 @@
       if(!it.pts||it.pts.length<2) return null;
       a={k:'draw',x:it.x,y:it.y,w:it.w,h:it.h,pts:it.pts,
         color:it.color||'#000000',sw:pptSw(it.swPct)};
+      if(it.sharp) a.sharp=1;
       st=PPT_DASH[it.dash];
       if(st&&st!=='solid') a.style=st;
     } else if(it.t==='table'){

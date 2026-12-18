@@ -422,9 +422,9 @@
        expandable dependency Tree (the docs tree, reused) */
     var isTree=(traceView==='tree');
     [[bic('menu')+' Cells','cells',
-      'The lineage as a readable list of steps'],
-     [bic('tree')+' Tree','tree','The lineage as an expandable dependency '
-      +'tree — columns by step']].forEach(function(bv){
+      'The trace as a list of cells'],
+     [bic('tree')+' Tree','tree','The trace as a tree, one column for each '
+       +'step']].forEach(function(bv){
       var b=document.createElement('button');
       b.className='vo-xall'+((traceView===bv[1])?' on':'');
       b.innerHTML=bv[0];b.title=bv[2];
@@ -472,7 +472,7 @@
         var th=plotThumb(x.g,i===traceSel);
         th.classList.add('vo-thumb-btn');
         if(i===traceSel) th.classList.add('sel');
-        th.title='Show the code trace for “'+x.g.it.title+'”';
+        th.title='Show the code trail for “'+x.g.it.title+'”';
         th.addEventListener('click',function(){
           if(traceSel!==i){traceSel=i;doRebuild();}});
         strip.appendChild(th);
@@ -571,6 +571,9 @@
     });
     v.appendChild(cols);
     applyTraceFilter(v);   /* reflect the current trail filters on rebuild */
+    /* in the show the room sees the code, every step open, one per screen;
+       folded titles are for the editor's trail */
+    if(mode==='view') setAllSteps(v,true);
     return v;
   }
   function updateVNav(){
@@ -887,7 +890,7 @@
     }
     if(!s){
       stage.innerHTML='<div class="slide slide-empty"><p>No slides yet.'
-        +'<br>Use <b>Create</b> to build some.</p></div>';
+        +'<br>Press <b>+ Add slide</b> to make one.</p></div>';
     } else if(s.layout==='title'){
       /* title + sub are movable items drawn by the annotation layer */
       var ts=document.createElement('div');
@@ -2441,6 +2444,14 @@
     /* Plain text belongs to Body too: changing its default must affect
        the next box, not only boxes created through the type picker. */
     applyStyleTo(a,pendingStyle&&styleDef(pendingStyle)?pendingStyle:'body');
+    /* in a logbook, the page's own words: their size, and no box behind */
+    if(typeof isLogbook==='function'&&isLogbook()){
+      var fl=null;
+      (pres.slides||[]).some(function(s){
+        (s.annots||[]).some(function(x){if(x&&x.flow) fl=x;return !!fl;});
+        return !!fl;});
+      a.size=(fl&&fl.size)||1.31;a.bg=0;
+    }
     return a;
   }
   function titleProps(s,which){
@@ -2489,7 +2500,7 @@
       el.setAttribute('tabindex','0');
     }
     el.title=(l.to==='script'
-      ?(mode==='edit'?'In the show, clicking this runs ':'Run ')
+      ?(mode==='edit'?'While presenting, clicking this runs ':'Run ')
       :(mode==='edit'?'Links to ':'Go to '))+linkLabel(l);
   }
   function applyCommon(el,a,extraTransform){
@@ -2620,6 +2631,26 @@
        commitNow/blur as a growing pile of bare <span>s in a.html. It is
        done here, the choke point every caller goes through, rather than at
        each caller. */
+    /* ...nor does a caption's number drawn for typing (20 figAtoms): it is
+       its token again */
+    (function(){
+      var f=tpl.content.querySelectorAll('span.an-figno'),j;
+      for(j=0;j<f.length;j++){
+        var rw=f[j].querySelector('.lb-ref-raw');
+        f[j].parentNode.replaceChild(document.createTextNode(
+          rw?rw.textContent:''),f[j]);
+      }
+    })();
+    /* ...nor an equation drawn while its box is typed in (20 eqAtom): it
+       is its code again */
+    (function(){
+      var q=tpl.content.querySelectorAll('span.an-eqat'),j;
+      for(j=0;j<q.length;j++){
+        var rw=q[j].querySelector('.lb-ref-raw');
+        q[j].parentNode.replaceChild(document.createTextNode(
+          rw?rw.textContent:''),q[j]);
+      }
+    })();
     (function(){
       var w=tpl.content.querySelectorAll('[data-part]'),j,e;
       for(j=0;j<w.length;j++){
@@ -2755,6 +2786,12 @@
           ?String(n.getAttribute('data-a')||'').replace(/[^\w .'-]/g,'').slice(0,40):'';
         var chT=(tag==='ins'||tag==='del')
           ?String(n.getAttribute('data-t')||''):'';
+        /* words given a new look with changes tracked: who and when, and
+           the words as they looked before (57q), kept as text until a
+           Reject puts them back through this function */
+        var fcSt=(tag==='span')?String(n.getAttribute('data-fc')||''):'';
+        if(!/^f\d{1,15}(?::[\w .\x27-]{1,40})?$/.test(fcSt)) fcSt='';
+        var fcWas=fcSt?String(n.getAttribute('data-was')||'').slice(0,20000):'';
         if(!/^\d{1,15}$/.test(chT)) chT='';
         if(!/^[A-Za-z0-9_-]{1,40}$/.test(fnId)) fnId='';
         var names=[],k;
@@ -2772,6 +2809,7 @@
         if(cmId) n.setAttribute('data-cm',cmId);
         if(chA) n.setAttribute('data-a',chA);
         if(chT) n.setAttribute('data-t',chT);
+        if(fcSt){n.setAttribute('data-fc',fcSt);n.setAttribute('data-was',fcWas);}
         if(color) n.style.color=color;
         if(runEm) n.style.fontSize=runEm;
         if(runFont){n.setAttribute('data-font',runFont);
@@ -2805,12 +2843,12 @@
       'p[data-st],p[data-al],p[data-pb],p[data-cont],p[data-tbl],'
       +'p[data-lh],p[data-sb],p[data-sa],p[data-obj],p[data-ver],p[data-lbl],'
       +'p[data-ln],p[data-kn],p[data-kl],p[data-nw],p[data-nl],p[data-ph],'
-      +'p[data-dc],p[data-eqn],p[data-rh],p[data-rc]');
+      +'p[data-dc],p[data-eqn],p[data-rh],p[data-rc],p[data-pf]');
     if(!hasList&&!String(tpl.content.textContent||'').trim())
       tpl.innerHTML='';
     var richMore=!!tpl.content.querySelector(
       'ins,del,span[data-cm],span[data-td],span[data-cs],span[data-bm],'
-      +'span[data-tfx],span[data-hh],span[data-tp]');
+      +'span[data-tfx],span[data-hh],span[data-tp],span[data-fc]');
     return {html:tpl.innerHTML,
       /* a list is structure worth keeping even with no inline styling in
          it. Without ul/ol here a plain bullet list reported rich:false and
@@ -3042,7 +3080,7 @@
      near-white and dark ones) and changes with the theme. On paper it is
      white with dark words, as Word prints a dark-mode document: while a
      PDF, a web page, a .pptx or a .docx is written (paperOut). A chosen
-     page colour (Background > Page colour, Deck colours, a colour theme) is
+     page colour (Background > Page colour, Theme colours, a colour theme) is
      that colour everywhere. A new logbook has no page colour stamped on it,
      and normPres lets an old one go (lbPageAuto). */
   var paperOut=0,appPaperC=null;
@@ -3073,6 +3111,19 @@
   function onPaper(fn){
     paperOut++;
     try{return fn();}finally{paperOut--;}
+  }
+  /* a dark deck printed on white paper (the print window's Paper row):
+     while its pages are drawn the page is white and the words take the
+     light set's inks; the accents stay */
+  var paperWhite=0;
+  function onWhitePaper(on,fn){
+    if(!on) return fn();
+    paperWhite++;
+    try{return fn();}finally{paperWhite--;}
+  }
+  function deckIsDark(){
+    var pg=tokens().c.page;
+    return typeof pageIsLight==='function'&&!pageIsLight(pg);
   }
   function tokDefaults(){
     var t=(pres&&pres.tokens)||{};
@@ -3117,6 +3168,12 @@
       if(t.c[k]) out.c[k]=t.c[k];});
     if(t.rad!=null&&isFinite(t.rad)) out.rad=+t.rad;
     if(t.gap!=null&&isFinite(t.gap)&&+t.gap>0) out.gap=+t.gap;
+    /* typeof: a test lifts tokens() alone */
+    if(typeof paperWhite!=='undefined'&&paperWhite
+       &&typeof pageIsLight==='function'&&!pageIsLight(out.c.page)){
+      out.c.page='#ffffff';
+      Object.keys(TOKENS_LIGHT).forEach(function(k){out.c[k]=TOKENS_LIGHT[k];});
+    }
     return out;
   }
   /* A shade of a deck colour. A reference may carry a shade after a ~:
@@ -3178,7 +3235,13 @@
     return sh?tokShade(base,sh):base;
   }
   /* the deck's corner radius, written where CSS can see it */
-  /* ---- Deck colours govern what has no colour of its own ----
+  /* the name of Design's colours button, which a logbook calls its own
+     (57g KIND_SAYS) */
+  function deckColWord(){
+    return typeof isLogbook==='function'&&isLogbook()?'Logbook colours'
+      :'Theme colours';
+  }
+  /* ---- Theme colours govern what has no colour of its own ----
      A colour follows a token only if the object carries '@ink' in its own
      field, which happens only if you pick from the Deck row in a colour
      menu. So the five base colours are also written onto the slide and the
@@ -3328,7 +3391,7 @@
     var bits=[];
     if(u.boxes) bits.push(u.boxes+' box'+(u.boxes===1?'':'es'));
     if(u.slides) bits.push(u.slides+' slide'+(u.slides===1?'':'s'));
-    if(u.other) bits.push('the deck');
+    if(u.other) bits.push('the presentation');
     /* one of the five base colours is never unused: it is what everything
        falls back to. A base colour shows only its real counts, or nothing,
        rather than "not used yet" beside a slide full of colour. */
@@ -3365,10 +3428,11 @@
       var isFill=(sel==='#fmt-fillcol-menu');
       var lab=document.createElement('span');
       lab.className='fmt-lab';
-      /* One name, Deck colours: the row, the chips and the panel all use the
+      /* One name, Theme colours: the row, the chips and the panel all use the
          name of the ribbon button. */
-      lab.textContent='Deck colours';
-      lab.title='Change these under Design → Deck colours; everything using one follows';
+      lab.textContent=deckColWord();
+      lab.title='Change these under Design → '+deckColWord()
+        +'; everything using one follows';
       row.appendChild(lab);
       var t=tokens(),seen={},shadeKeys=[];
       Object.keys(t.c).forEach(function(k){
@@ -3382,7 +3446,8 @@
         b.setAttribute('data-c','@'+k);
         b.style.background=t.c[k];
         var nm=TOKEN_LABELS[k]||k;
-        b.title=nm+' — deck colour. Change it under Design → Deck colours';
+        b.title=nm+' — '+deckColWord().toLowerCase().replace(/s$/,'')
+          +'. Change it under Design → '+deckColWord();
         b.setAttribute('aria-label',nm+' (shared colour)');
         /* Wired here, not by the boot-time sweep. That sweep takes one
            snapshot of $$('#et-fmt .sw...') at load, so a chip built
@@ -3418,8 +3483,9 @@
           b.setAttribute('data-c',ref);
           b.style.background=tokVal(ref);
           var nm=TOKEN_LABELS[k]||k;
-          b.title=nm+', '+tokShadeSay(sh)+' \u2014 follows the deck colour: '
-            +'change '+nm+' under Design \u2192 Deck colours and this '
+          b.title=nm+', '+tokShadeSay(sh)+' \u2014 follows the '
+            +deckColWord().toLowerCase().replace(/s$/,'')+': '
+            +'change '+nm+' under Design \u2192 '+deckColWord()+' and this '
             +'changes with it';
           b.setAttribute('aria-label',nm+', '+tokShadeSay(sh));
           b.addEventListener('mousedown',function(e){
@@ -3457,9 +3523,9 @@
     var m=document.createElement('div');
     m.className='sh-menu canvas-menu tok-pop';m.id='tok-pop';
     /* what the panel is, behind its heading's "?" */
-    menuHead(m,'deck colours').appendChild(qBtn('The five colours every '
+    menuHead(m,deckColWord().toLowerCase()).appendChild(qBtn('The five colours every '
       +'slide is built from. Change one and everything without its own '
-      +'colour follows. A saved style set carries them.','Deck colours'));
+      +'colour follows. A saved style set carries them.',deckColWord()));
     var t=tokens();
     /* A picture of what the rows are. The five rows below are the page, its
        words, its headings, its boxes and its lines; the preview is a slide
@@ -3480,11 +3546,6 @@
     }
     paintPv();
     m.appendChild(pv);
-    /* the note is one line, and only appears when it is what you need: on a
-       deck where nothing wears a colour, the useful sentence is that
-       nothing is wearing one yet. */
-    var anyUse=Object.keys(t.c).some(function(k){
-      var u=tokUses(k);return !!(u.boxes||u.slides||u.other);});
     /* what the panel is, not how the mechanism works */
     /* ...and what is true of style sets. The six built-in sets carry type,
        not colour (none defines `tokens`). A set you save does capture this
@@ -3507,7 +3568,8 @@
       use.textContent=tokUsesLabel(u,base);
       use.title=base
         ?('Used by everything without a colour of its own')
-        :'Not used yet: pick it from a colour menu’s Deck colours row';
+        :'Not used yet: pick it from a colour menu’s '
+          +deckColWord()+' row';
       row.appendChild(use);
       var inp=document.createElement('input');
       inp.type='color';inp.className='ff-in';
@@ -3530,26 +3592,28 @@
       (TOKEN_SPARE[k]?spare:jobs).push(k);});
     jobs.forEach(function(k){m.appendChild(tokRow(k));});
     if(spare.length){
-      menuHead(m,'extra colours');
-      var note2=document.createElement('div');
-      note2.className='ff-none';
-      note2.textContent=anyUse
-        ?'Put one on any box from the Deck colours row of its colour '
-          +'menu; change it here and every box wearing it follows.'
-        :'None used yet.';
-      m.appendChild(note2);
       var used=[],idle=[];
       spare.forEach(function(k){
         var u=tokUses(k);
         ((u.boxes||u.slides||u.other)?used:idle).push(k);});
+      /* a heading and its note only over extra colours something wears */
+      if(used.length){
+        menuHead(m,'extra colours');
+        var note2=document.createElement('div');
+        note2.className='ff-none';
+        note2.textContent='Put an extra colour on any box from the '
+          +deckColWord()+' row of its colour menu; a change here reaches '
+          +'every box using that colour.';
+        m.appendChild(note2);
+      }
       used.forEach(function(k){m.appendChild(tokRow(k));});
-      /* the ones nothing wears are hidden until asked for -- a list of
-         "not used yet" is the clutter the user keeps pointing at */
+      /* the ones nothing wears wait behind one button, so the list holds
+         only what is in use and they can still be set */
       if(idle.length){
         var more=document.createElement('button');
         more.className='ff-more';more.type='button';
-        more.textContent=idle.length+' more, unused';
-        more.title='Colours nothing in this deck is using yet';
+        more.textContent=used.length?'More extra colours':'Extra colours';
+        more.title='Colours no box uses yet';
         more.addEventListener('click',function(e){
           e.stopPropagation();
           more.remove();
@@ -3558,12 +3622,13 @@
         m.appendChild(more);
       }
     }
-    /* Corner and spacing settings have their own Deck layout door. A
+    /* Corner and spacing settings have their own Corners and gaps door. A
        panel called Shared colours ends when the colours end. */
     ((typeof deckEl!=='undefined'&&deckEl)||document.body).appendChild(m);
     m.hidden=true;
     overlayShow(anchor,m);
     floatMenu(anchor||$('#dsg-styles')||$('#edit-tools'),m);
+    if(typeof floatBelowRibbon==='function') floatBelowRibbon(m);
     new MutationObserver(function(){
       if(m.hidden&&m.parentNode) m.remove();
     }).observe(m,{attributes:true,attributeFilter:['hidden']});
@@ -3579,7 +3644,7 @@
     var m=document.createElement('div');
     m.className='sh-menu canvas-menu tok-pop deck-layout-pop';
     m.id='deck-layout-pop';
-    menuHead(m,'deck layout defaults');
+    menuHead(m,'corners and gaps');
     var t=tokens();
     menuHead(m,'box corners');
     var rr=document.createElement('div');rr.className='ff-row';
@@ -3624,6 +3689,7 @@
     m.hidden=true;
     overlayShow(anchor,m);
     floatMenu(anchor||$('#dsg-styles')||$('#edit-tools'),m);
+    if(typeof floatBelowRibbon==='function') floatBelowRibbon(m);
     new MutationObserver(function(){
       if(m.hidden&&m.parentNode) m.remove();
     }).observe(m,{attributes:true,attributeFilter:['hidden']});
@@ -3673,7 +3739,7 @@
        h3:{size:3.0,b:1},body:{size:3.9},small:{size:2.0},
        caption:{size:1.7,i:1,color:'@quiet'}}},
     {id:'editorial',label:'Editorial',
-     note:'Serif headings over a sans body, and room to breathe.',
+     note:'Serif headings, sans body text, wide spacing.',
      styles:{
        title:{size:7.6,b:1,font:'serif'},
        subtitle:{size:3.4,i:1,font:'serif',color:'@quiet'},
@@ -3701,7 +3767,7 @@
        small:{size:1.9,font:'serif',lh:1.4},
        caption:{size:1.6,i:1,font:'serif',color:'@quiet'}}},
     {id:'minimal',label:'Minimal',
-     note:'Light weights and small headings. Lets the figures talk.',
+     note:'Light weights and small headings, so the figures stand out.',
      styles:{
        title:{size:5.6},subtitle:{size:2.8,color:'@quiet'},
        h1:{size:4.0},h2:{size:3.1},h3:{size:2.6},
@@ -3744,7 +3810,7 @@
        small:{color:'@ink',bg:'@surface',bdc:'@line'},
        caption:{color:'@quiet',bg:'none',bdc:'none'}}},
     {id:'exciting',label:'Exciting',
-     note:'A dark page, hot headings, nothing boxed in.',
+     note:'A dark page, coral headings, no boxes.',
      page:'@page',
      tokens:{c:{page:'#120a1f',surface:'#1f1233',heading:'#ff6b57',
        ink:'#f6f0ff',accent:'#ffb347',line:'#5a3d8a',quiet:'#b39ddb',
@@ -3951,7 +4017,7 @@
       if(Object.keys(o).length) st[id]=o;
     });
     var t={id:'ct'+Date.now().toString(36),label:nm,
-      note:'Saved from \u201c'+(pres.name||'a deck')+'\u201d.',
+      note:'Saved from \u201c'+(pres.name||'a presentation')+'\u201d.',
       page:tokens().c.page||'',tokens:{c:tokens().c,rad:tokens().rad,
       gap:tokens().gap},styles:st};
     var list=myColourThemes();list.push(t);saveMyColourThemes(list);
@@ -3992,7 +4058,8 @@
   function libExport(){
     var d=libData();
     if(!d.styleSets.length&&!d.colourThemes.length&&!d.layouts.length){
-      toast('Nothing saved yet: use Save type, Save colours or Save this slide’s layout');
+      toast('Nothing saved yet: use Save type, Save colours or Save current '
+        +'layout');
       return;
     }
     var a=document.createElement('a');
@@ -4050,7 +4117,7 @@
         var n=s1.added+c1.added+l1.added;
         toast(n?'Added '+libCount({styleSets:new Array(s1.added),
           colourThemes:new Array(c1.added),layouts:new Array(l1.added)})
-          +' — offered on every deck you open in this browser'
+          +' — offered in every presentation you open in this browser'
           :'Everything in that file is here already',7000);
         if(n&&typeof done==='function') done();
       },function(){toast('That file could not be read',6000);});
@@ -4828,7 +4895,7 @@
       }
       if(wnum&&/^\d+$/.test(wnum)){
         if(+wnum>=1&&+wnum<=(pres.slides||[]).length) go(+wnum-1);
-        else toast('There is no slide '+wnum+' in this deck');
+        else toast('There is no slide '+wnum+' in this presentation');
         return true;
       }
       var wh=mdHref(el.getAttribute('href')||'');
@@ -5125,7 +5192,7 @@
       +'<div class="nse-left">'
       +'<span class="nse-lab">this slide</span>'
       +'<div class="nse-slide" id="nse-slide"></div>'
-      +'<span class="nse-lab">what markdown does here</span>'
+      +'<span class="nse-lab">formatting you can use</span>'
       +'<div class="nse-help">'
       +'<code>**bold**</code> <code>*italic*</code> <code>`code`</code>'
       +' <code># heading</code> <code>- bullet</code> <code>1. step</code>'

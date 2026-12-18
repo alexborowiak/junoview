@@ -29,7 +29,7 @@ def pane_button(pg, words, nth=0):
 
 
 def src_fill(pg, ok="#src-ok", **fields):
-    """The Add source form: its kind pressed by name, its fields typed by
+    """The Add reference form: its kind pressed by name, its fields typed by
     BibTeX name, "Cite it as" last; then Add (or `ok`)."""
     pg.wait_for_function("!document.getElementById('src-dlg').hidden")
     kind = fields.pop("kind", None)
@@ -49,7 +49,7 @@ def test_add_edit_and_export_a_reference(open_deck):
     pg = open_deck(DECK)
     pg.evaluate("document.getElementById('dsg-cites').click()")
     pg.wait_for_selector("#citepane-body")
-    pane_button(pg, "Add source")
+    pane_button(pg, "Add reference")
     src_fill(pg, kind="Journal article", author="Smith, Jo\nDoe, Ann",
              title="Slides that think", year="2020",
              journal="Journal of Talks", doi="10.1000/xyz123",
@@ -71,7 +71,7 @@ def test_add_edit_and_export_a_reference(open_deck):
     assert "title = {Slides that really think}" in bib
     assert "journal = {Journal of Talks}" in bib
     # a bad key is refused, and nothing is added
-    pane_button(pg, "Add source")
+    pane_button(pg, "Add reference")
     src_fill(pg, kind="Other", title="A title", key="no spaces allowed")
     # said in the form, which stays open with what was typed
     assert "no spaces" in pg.inner_text("#src-warn")

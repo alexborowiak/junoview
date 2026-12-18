@@ -424,7 +424,8 @@
       +' aria-label="Find a source"></div>'
       +'<div class="cp-list" id="cite-pick-list" role="listbox"></div>'
       +'<div class="cp-foot"><button class="dbtn" id="cite-pick-add" type="button">'
-      +bic('plus')+' Add source</button><button class="dbtn" id="cite-pick-all" type="button">'
+      +bic('plus')+' Add reference</button>'
+      +'<button class="dbtn" id="cite-pick-all" type="button">'
       +bic('quote')+' All references</button></div>';
     p.addEventListener('mousedown',function(e){
       if(!(e.target.closest&&e.target.closest('input'))) e.preventDefault();});

@@ -3,7 +3,7 @@
 A talk of four presentations is shown with only the bottom tabs. Hiding the
 ribbon (Ctrl+F1) leaves the bottom tabs up. With the thumbnail headings
 off, Divider lines draws a line with each next presentation's name in the
-strip, and a band with it in Scroll view. Show one presentation at a time
+strip, and a band with it in Scroll view. Show one section at a time
 keeps the strip, Scroll view and the arrow keys inside the presentation on
 screen, with the bottom tabs going to another. The presentation's name goes
 in a corner of every slide (the Design ribbon's button and the dialog's
@@ -81,7 +81,7 @@ def page(site):
     _ctx, pg, errors = open_page(browser, url)
     import_library(pg, lib)
     pg.evaluate("(n) => SemApp.deckChoose(n)", TALK)
-    pg.wait_for_function("document.querySelector('#sht-tabs .sht-tab.on')",
+    pg.wait_for_function("document.querySelector('#deck-sheets:not([hidden])')",
                          timeout=20000)
     time.sleep(0.8)
     yield pg

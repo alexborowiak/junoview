@@ -580,7 +580,7 @@
   function binderAddDialog(nm,how){
     var rows=binderCandidates(nm);
     if(!rows.length&&how!=='open'){
-      toast('Every presentation you have is in the project “'+nm
+      toast('Every file you have is in the project “'+nm
         +'” already',6000);
       return;
     }
@@ -608,8 +608,8 @@
     var col=document.createElement('div');col.className='bp-col';
     var find=document.createElement('input');
     find.type='search';find.className='bp-find';find.id='bp-find';
-    find.placeholder='Find a presentation';
-    find.setAttribute('aria-label','Find a presentation');
+    find.placeholder='Find a file';
+    find.setAttribute('aria-label','Find a file');
     col.appendChild(find);
     var list=document.createElement('div');list.className='bp-list';
     list.id='bp-list';list.setAttribute('role','listbox');
@@ -617,12 +617,12 @@
     list.setAttribute('aria-label','Your presentations');
     col.appendChild(list);
     var none=document.createElement('p');none.className='bp-none';
-    none.textContent='No presentation matches';none.hidden=true;
+    none.textContent='No file matches';none.hidden=true;
     col.appendChild(none);
     body.appendChild(col);
     var pv=document.createElement('div');pv.className='bp-pv';pv.id='bp-pv';
     var hint=document.createElement('div');hint.className='pv-note';
-    hint.textContent='Point at a presentation to see its slides.';
+    hint.textContent='Point at a file to see what is in it.';
     pv.appendChild(hint);
     body.appendChild(pv);
     dlg.appendChild(body);
@@ -755,7 +755,7 @@
     if(!bpState) return;
     var n=Object.keys(bpState.picked).length;
     var c=$('#bp-count');
-    if(c) c.textContent=n?n+' ticked':'Tick the presentations to add';
+    if(c) c.textContent=n?n+' ticked':'Tick the files to add';
     var ln=$('#bp-link'),cp=$('#bp-copy'),mv=$('#bp-move');
     /* Each button says what it will do and to how many; Find a linked
        file's "Use in place of" keeps its words. */
@@ -877,7 +877,7 @@
     /* the originals of the files moved in are removed (57w-projects.js) */
     if(moved.length&&typeof projMoveIn==='function')
       moved.forEach(function(x){projMoveIn(nm,x[0],x[1]);});
-    toast(added.length+' presentation'+(added.length===1?'':'s')
+    toast(added.length+' file'+(added.length===1?'':'s')
       +(move?' moved into “':copy?' copied into “':' linked into “')+nm+'”'
       +(ro?', read only':''),5000);
     if(!binderOn()) binderOpen(nm,added[0].deck);
@@ -984,8 +984,7 @@
     var b=binderNorm(rec),ms=b.members,W=Math.min((opts&&opts.w)||164,164);
     var note=document.createElement('div');note.className='pv-note';
     note.textContent=ms.length?('A project of '+ms.length+' file'
-      +(ms.length===1?'':'s')):'An empty project — Add puts files '
-      +'in it.';
+      +(ms.length===1?'':'s')):'No files in this project yet';
     host.appendChild(note);
     if(!ms.length) return 0;
     var list=document.createElement('div');list.className='pv-list pv-project';
@@ -1009,8 +1008,12 @@
         var cap=document.createElement('figcaption');
         var nb=document.createElement('b');nb.textContent=binderShort(b.name,m);
         cap.appendChild(nb);
-        cap.appendChild(document.createTextNode(' '+(d?sl.length+' slide'
-          +(sl.length===1?'':'s'):'not here any more')));
+        /* counted as its kind counts: pages, boards, notes or slides */
+        var kk=d?(presKind(d)||''):'';
+        var cn=d&&typeof fdpCountOf==='function'?fdpCountOf(d,kk):sl.length;
+        cap.appendChild(document.createTextNode(' '+(d?cn+' '
+          +(typeof fdpUnit==='function'?fdpUnit(kk,cn)
+            :'slide'+(cn===1?'':'s')):'not here any more')));
         fig.appendChild(cap);
         list.appendChild(fig);
       });
@@ -1150,13 +1153,18 @@
      presentations of their own, as the user chooses; presentations it
      only links to are never touched */
   function binderAskDelete(nm,own,go){
-    var n=own.length;
+    var n=own.length,pre=nm+' - ',files=n===1?'file':n+' files';
+    /* its files by the names the project shows them by */
+    var shown=own.map(function(d){
+      return d.indexOf(pre)===0&&d.length>pre.length?d.slice(pre.length):d;});
+    var disk=typeof folderDiskName==='function'?folderDiskName(nm):'';
     askYes({title:'Delete the project “'+nm+'”?',
-      what:'It keeps '+n+' cop'+(n===1?'y':'ies')+' of its own: '
-        +own.slice(0,4).map(function(d){return '“'+d+'”';}).join(', ')
-        +(n>4?' and '+(n-4)+' more':'')+'. The presentations it links '
-        +'to are not touched. This cannot be undone.',
-      ok:'Delete project and its '+(n===1?'copy':n+' copies'),
+      what:'Its '+files+': '
+        +shown.slice(0,4).map(function(d){return '“'+d+'”';}).join(', ')
+        +(n>4?' and '+(n-4)+' more':'')+'. Files it only links to are '
+        +'not touched'+(disk?', nor its folder '+disk+' on your computer':'')
+        +'. This cannot be undone.',
+      ok:'Delete with its '+files,
       alt:'Delete only the project',cancel:'Keep project',danger:true},
       function(y){
         if(y!==true&&y!=='alt') return;
@@ -1167,8 +1175,9 @@
         binderAtSet(nm,'');
         renderPresTabs();
         if(!deckEl.hidden) renderFilm();
-        if(y===true) toast('Deleted “'+nm+'” and the '
-          +(n===1?'copy':n+' copies')+' kept in it',6000);
+        toast(y===true?('Deleted “'+nm+'” and its '+files)
+          :('Deleted the project “'+nm+'”; its '+files
+            +(n===1?' is kept':' are kept')),6000);
       });
   }
   /* ---- The strip in a binder ----

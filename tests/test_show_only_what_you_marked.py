@@ -67,7 +67,7 @@ def test_one_labels_control_only_appears_when_the_notebook_has_labels():
     assert "  function markCounts(shell,stem){" in app
     assert "    host.hidden=!have.any;" in app
     assert "b.id='marks-filter';b.className='toggle sub mark-filter';" in app
-    assert "Filter cells by reactions and categories" in app
+    assert "Filter cells by label" in app
     # ...and the whole group goes when the notebook has no labels
     assert "    host.hidden=!have.any;" in app
     # counted off the outline, so a mark from another notebook does not

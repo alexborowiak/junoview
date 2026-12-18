@@ -2,7 +2,7 @@
 
 - "Presentation type" held the deck's text styles, A- / A+, Re-apply,
   Style sets and Citations, and read as "what kind of presentation". It
-  is Deck text.
+  is Presentation text.
 - "Page furniture" held Header, Footer, Watermark and Page numbers, a
   printer's term; PowerPoint calls the same group Header & footer. Every
   ribbon layout that names the group says the same.
@@ -20,7 +20,7 @@ from __future__ import annotations
 
 
 def test_the_two_names(out):
-    assert '<span class="rbn-lab">Deck text</span>' in out
+    assert '<span class="rbn-lab">Presentation text</span>' in out
     assert '<span class="rbn-lab">Header &amp; footer</span>' in out
     assert "Presentation type</span>" not in out
     assert "Page furniture</span>" not in out

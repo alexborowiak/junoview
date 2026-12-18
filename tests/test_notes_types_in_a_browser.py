@@ -134,8 +134,8 @@ def _texts(page, sel):
 
 
 def _rows(page):
-    return page.evaluate("[...document.querySelectorAll('.jn-tbl tbody tr')]"
-                         ".map(r=>r.dataset.id)")
+    return page.evaluate("[...document.querySelectorAll('.jn-tbl tbody "
+                         "tr[data-id]')].map(r=>r.dataset.id)")
 
 
 def _menu_pick(page, words):
@@ -341,7 +341,7 @@ def test_types_at_the_owners_widths(browser, site, tmp_path, light):
             inside:t.right<=m.getBoundingClientRect().right+1};})()""")
         assert geo["one"] and geo["inside"], geo
         pg.screenshot(path=str(shots / f"table-{w}.png"))
-        click(pg, '.jn-tbl-open', text="Dune")
+        click(pg, '.jn-tbl tr[data-id="dune"] .jn-tbl-open')
         time.sleep(.5)
         pg.screenshot(path=str(shots / f"book-{w}.png"))
         pg.keyboard.press("Escape")

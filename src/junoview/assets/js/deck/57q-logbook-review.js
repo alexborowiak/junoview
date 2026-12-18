@@ -32,6 +32,7 @@
   }
   /* lit words, dim once resolved */
   function lbCmtDecorate(tx){
+    lbFcDecorate(tx);
     var spans=$$('span[data-cm]',tx);
     if(!spans.length) return;
     var m=lbCmtMap();
@@ -265,8 +266,33 @@
     }
     var r=s.getRangeAt(0).cloneRange();
     if(r.collapsed) return;
-    /* across a paragraph's end only the words are marked; the paragraphs
-       stay two */
+    /* across a paragraph's end with no words between: the join is marked
+       on the second paragraph (accepted, the two become one), or made at
+       once when that paragraph is one you put in yourself */
+    var pa=paraAt(tx,r.startContainer,r.startOffset),
+      pb=paraAt(tx,r.endContainer,r.endOffset);
+    if(pa&&pb&&pa!==pb&&!String(r.toString()).replace(/[\s\u200b]/g,'')
+       &&!r.cloneContents().querySelector('img,[contenteditable="false"]')){
+      var c0=document.createRange();
+      try{
+        if(back) c0.setStart(r.endContainer,r.endOffset);
+        else c0.setStart(r.startContainer,r.startOffset);
+      }catch(e){c0=r;}
+      c0.collapse(true);
+      if(pa.hasAttribute('data-tbl')||pb.hasAttribute('data-tbl')){
+        s.removeAllRanges();s.addRange(c0);
+        toast('Track changes does not join a table to its words. Turn it '
+          +'off to join them',5000);
+        return;
+      }
+      edOp(tx,function(){
+        if(lbTrkMine(pb.getAttribute('data-rc'),'i')) lbJoinPara(pb);
+        else pb.setAttribute('data-rc',lbTrkStamp('d'));
+      });
+      try{s.removeAllRanges();s.addRange(c0);}catch(e){}
+      lbTracked(tx,'del');
+      return;
+    }
     edOp(tx,function(){lbTrackDelRange(tx,r);lbTrackMerge(tx);});
     var c=document.createRange();
     try{
@@ -276,6 +302,25 @@
     c.collapse(true);
     s.removeAllRanges();s.addRange(c);
     lbTracked(tx);
+  }
+  /* a paragraph joined to the one before it: its words go on the end of
+     that one, which keeps its own style */
+  function lbJoinPara(p){
+    var prev=p&&p.previousElementSibling;
+    if(!prev||prev.tagName!=='P'||prev.hasAttribute('data-tbl')){
+      if(p) p.removeAttribute('data-rc');
+      return;
+    }
+    var last=prev.lastChild;
+    /* an empty paragraph's <br> is not words */
+    if(last&&last.nodeType===1&&last.tagName==='BR') prev.removeChild(last);
+    while(p.firstChild){
+      var c=p.firstChild;
+      if(c.nodeType===1&&c.tagName==='BR'&&!c.nextSibling){p.removeChild(c);break;}
+      prev.appendChild(c);
+    }
+    if(!prev.firstChild) prev.appendChild(document.createElement('br'));
+    p.parentNode.removeChild(p);
   }
   /* changes side by side by the same person are one change: a word
      deleted a letter at a time is one deletion */
@@ -293,6 +338,9 @@
     });
   }
   /* wired on the running text's element (lbWire) */
+  var lbTrackSaid=false;
+  /* a run command marking its own change of look (richSelectionEdit) */
+  var lbFcBusy=false;
   function lbTrackWire(tx){
     if(tx._lbTrackWired) return;
     tx._lbTrackWired=true;
@@ -309,6 +357,30 @@
         lbTrackDelete(tx,t);
       }
     });
+    /* a new paragraph is marked as put in (rejected, it joins the one
+       before again); a change of format goes in unmarked, which is said
+       once a visit */
+    tx.addEventListener('input',function(e){
+      if(!lbTrackOn()) return;
+      var t=e.inputType||'';
+      if(t==='insertParagraph'){
+        var s=window.getSelection();
+        var p=s&&s.rangeCount?paraAt(tx,s.anchorNode,s.anchorOffset):null;
+        /* (a split copies the old paragraph's mark: the new half is new) */
+        var was=p&&paraTc(p.getAttribute('data-rc')),pv=p&&p.previousElementSibling;
+        if(p&&pv&&!p.hasAttribute('data-tbl')
+           &&(!was||was===paraTc(pv.getAttribute('data-rc')))){
+          p.setAttribute('data-rc',lbTrkStamp('i'));
+          if(tx.__jvSoon) tx.__jvSoon();
+        }
+        return;
+      }
+      /* a look the browser gave by itself, not through the ribbon or
+         the keys (richSelectionEdit marks those) */
+      if(lbTrackSaid||!/^format/.test(t)||lbFcBusy) return;
+      lbTrackSaid=true;
+      toast('Track changes did not mark this change of format',6000);
+    });
     /* a paste goes in as an insertion, its words only */
     tx.addEventListener('paste',function(e){
       if(!lbTrackOn()) return;
@@ -318,12 +390,180 @@
       lbTrackInsert(tx,text.replace(/\r?\n/g,' '));
     },true);
   }
+  /* ---- Tracked changes of format ----
+     With changes tracked, a change of look is a change too, as in Word.
+     Words given a new look (B, I, U, S, a colour, a highlight, a font, a
+     size, Clear: every run command goes through richSelectionEdit) are
+     wrapped in <span data-fc data-was>, `fc` saying who and when and `was`
+     the words as they looked before, so Reject puts that back and Accept
+     keeps the new look. A paragraph given a new style, alignment, level,
+     marker or spacing (paraEdit) says so with `pf`, and `pfw` keeps its
+     settings before. A run or a paragraph changed again keeps the first
+     look it had; one changed back to that look is no change. Your own
+     insertion takes a new look without a mark. */
+  var LB_FC=/^f\d{1,15}(?::[\w .\x27-]{1,40})?$/;
+  function lbFcOk(v){return LB_FC.test(String(v||''))?String(v):'';}
+  function lbFcHtml(r){
+    var d=document.createElement('div');d.appendChild(r.cloneContents());
+    return d.innerHTML;
+  }
+  /* what a run looked like first: a part already marked is what its own
+     mark says it was */
+  function lbFcFirst(html){
+    var t=document.createElement('template');t.innerHTML=html;
+    $$('span[data-fc]',t.content).forEach(function(sp){
+      var o=document.createElement('template');
+      o.innerHTML=sanitizeRich(sp.getAttribute('data-was')||'').html;
+      sp.parentNode.replaceChild(o.content,sp);
+    });
+    return sanitizeRich(t.innerHTML).html;
+  }
+  function lbFcCut(r,p){
+    var q=document.createRange();q.selectNodeContents(p);
+    if(r.compareBoundaryPoints(Range.START_TO_START,q)>0)
+      q.setStart(r.startContainer,r.startOffset);
+    if(r.compareBoundaryPoints(Range.END_TO_END,q)<0)
+      q.setEnd(r.endContainer,r.endOffset);
+    return q;
+  }
+  /* ...widened to the whole of each element whose words it covers, up to
+     the paragraph or a mark: a command leaves the selection inside the
+     <b> it made, and the mark goes round the <b> */
+  function lbFcLift(q,p){
+    for(;;){
+      var a=q.commonAncestorContainer;
+      if(a===p||!p.contains(a)) return q;
+      if(a.nodeType===1&&a.matches('span[data-fc],ins,del')) return q;
+      if(q.toString()!==a.textContent) return q;
+      q.selectNode(a);
+    }
+  }
+  /* before a run command: each paragraph's part of the selection */
+  function lbFcBefore(el){
+    if(!el||!el.classList.contains('lb-tx')||!lbTrackOn()) return null;
+    var s=window.getSelection();
+    if(!s||!s.rangeCount||s.isCollapsed) return null;
+    var r=s.getRangeAt(0),ps=[];
+    paraEls(el).forEach(function(p){
+      if(!r.intersectsNode(p)) return;
+      var q=lbFcCut(r,p);
+      if(!q.collapsed) ps.push({p:p,h:lbFcHtml(q)});
+    });
+    return ps.length?{ps:ps}:null;
+  }
+  /* ...and after it: the parts marked, the selection kept */
+  function lbFcAfter(el,fc){
+    var s=window.getSelection();
+    if(!s||!s.rangeCount) return;
+    var r=s.getRangeAt(0),made=[];
+    fc.ps.forEach(function(x){
+      var p=x.p;
+      if(!p.isConnected||!r.intersectsNode(p)) return;
+      var q=lbFcCut(r,p);
+      if(q.collapsed) return;
+      lbFcLift(q,p);
+      var top=q.commonAncestorContainer;
+      top=top.nodeType===1?top:top.parentNode;
+      var sp=top.closest&&top.closest('span[data-fc],ins,del');
+      if(sp&&p.contains(sp)){
+        if(sp.tagName==='SPAN') made.push(sp);
+        return;
+      }
+      var was=lbFcFirst(x.h);
+      var f=q.extractContents();
+      $$('span[data-fc]',f).forEach(function(o){
+        while(o.firstChild) o.parentNode.insertBefore(o.firstChild,o);
+        o.parentNode.removeChild(o);
+      });
+      var w=document.createElement('span');
+      w.setAttribute('data-fc',lbTrkStamp('f'));
+      w.setAttribute('data-was',was);
+      /* on the page before the words go in, so the words' undo records
+         them going into it and a redo brings them back inside */
+      q.insertNode(w);
+      w.appendChild(f);
+      made.push(w);
+    });
+    /* a look put back as it was is no change */
+    var keep=made.filter(function(w){
+      if(sanitizeRich(w.innerHTML).html!==w.getAttribute('data-was')) return true;
+      while(w.firstChild) w.parentNode.insertBefore(w.firstChild,w);
+      w.parentNode.removeChild(w);
+      return false;
+    });
+    if(!keep.length) return;
+    try{
+      var r2=document.createRange();
+      r2.setStart(keep[0],0);
+      var z=keep[keep.length-1];r2.setEnd(z,z.childNodes.length);
+      s.removeAllRanges();s.addRange(r2);
+    }catch(e){}
+    lbFcDecorate(el);
+  }
+  /* a paragraph's settings changed (paraEdit): `old` is what they were */
+  function lbPfMark(e,old){
+    var o={};
+    try{o=JSON.parse(old)||{};}catch(x){o={};}
+    var now=paraAttrs(e);
+    ['rc','pf','pfw'].forEach(function(k){delete o[k];delete now[k];});
+    /* (a mark of its own that changed is no change of look, and your own
+       paragraph put in takes a look without one) */
+    if(paraKey(paraNew(o,''))===paraKey(paraNew(now,''))) return;
+    if(lbTrkMine(e.getAttribute('data-rc'),'i')) return;
+    if(!e.hasAttribute('data-pf')){
+      e.setAttribute('data-pf',lbTrkStamp('f'));
+      e.setAttribute('data-pfw',JSON.stringify(o));
+      return;
+    }
+    var first={};
+    try{first=JSON.parse(e.getAttribute('data-pfw')||'{}')||{};}catch(x){}
+    if(paraKey(paraNew(first,''))===paraKey(paraNew(now,''))){
+      e.removeAttribute('data-pf');e.removeAttribute('data-pfw');
+    }
+  }
+  function lbPfOn(el){
+    return !!el&&el.classList.contains('lb-tx')&&lbTrackOn();
+  }
+  /* settled: Accept keeps the new look, Reject puts the first one back */
+  function lbFcSettle(ch,accept){
+    if(ch.tagName==='SPAN'){
+      if(!ch.parentNode) return;
+      if(accept){
+        while(ch.firstChild) ch.parentNode.insertBefore(ch.firstChild,ch);
+      } else {
+        var t=document.createElement('template');
+        t.innerHTML=sanitizeRich(ch.getAttribute('data-was')||'').html;
+        ch.parentNode.insertBefore(t.content,ch);
+      }
+      ch.parentNode.removeChild(ch);
+      return;
+    }
+    if(!accept){
+      var o={};
+      try{o=JSON.parse(ch.getAttribute('data-pfw')||'{}')||{};}catch(x){}
+      var p=paraNew(o,'');p.rc=paraAttrs(ch).rc;
+      paraAttrsSet(ch,p);
+    }
+    ch.removeAttribute('data-pf');ch.removeAttribute('data-pfw');
+  }
+  /* who changed the look, and when, on the words */
+  function lbFcDecorate(tx){
+    $$('span[data-fc],p[data-pf]',tx).forEach(function(e){
+      var v=lbFcOk(e.getAttribute(e.tagName==='P'?'data-pf':'data-fc'));
+      var who=v.split(':')[1]||'',when=+(v.slice(1).split(':')[0])||0;
+      var t='Format changed'+(who?' by '+who:'')
+        +(when?', '+new Date(when).toLocaleString():'')
+        +'. Reject puts back the look it had';
+      if(e.title!==t) e.title=t;
+    });
+  }
   /* every change in the live section, in order */
-  /* (a row or a column's cells put in or deleted are changes too) */
-  var LB_CHANGES='ins,del,p[data-rc],span[data-cc]';
+  /* (a row or a column's cells put in or deleted are changes too, and a
+     change of look) */
+  var LB_CHANGES='ins,del,p[data-rc],span[data-cc],span[data-fc],p[data-pf]';
   function lbChanges(tx){return tx?$$(LB_CHANGES,tx):[];}
   function lbHasChanges(h){
-    return /<ins|<del|data-rc=|data-cc=/.test(String(h||''));
+    return /<ins|<del|data-rc=|data-cc=|data-fc=|data-pf=/.test(String(h||''));
   }
   /* the change at the caret, or those the selection touches */
   function lbChangesAt(tx){
@@ -338,6 +578,12 @@
     return out;
   }
   function lbSettleChange(ch,accept){
+    /* a change of look (with a paragraph's own mark, if it has one) */
+    if(ch.hasAttribute('data-fc')){lbFcSettle(ch,accept);return;}
+    if(ch.hasAttribute('data-pf')){
+      lbFcSettle(ch,accept);
+      if(!ch.hasAttribute('data-rc')) return;
+    }
     /* (a cell settled with its column earlier in the list has no mark left,
        and stays) */
     if(ch.tagName!=='INS'&&ch.tagName!=='DEL'){lbTrkSettle(ch,accept);return;}

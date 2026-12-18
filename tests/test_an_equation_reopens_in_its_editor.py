@@ -20,11 +20,12 @@ def test_a_double_click_opens_the_editor(out):
             "         &&isMaths(ag)&&window.SemDeckEquation){\n"
             "        window.SemDeckEquation(idx);return;\n"
             "      }") in fn
-    # the dialog reopens on the box's own LaTeX; a new equation is inline
-    # when it goes into the words you are typing
-    assert ("      var u=a?unwrap(a.text):{tex:'E = mc^2',"
+    # the dialog reopens on the box's own LaTeX; a new equation starts
+    # empty, and is inline when it goes into the words you are typing
+    assert ("      var u=a?unwrap(a.text):{tex:'',"
             "display:!inlineAt};") in out
-    assert "      $('#eq-ok').textContent=(editIdx!=null)?'Update it'" in out
+    assert ("      $('#eq-ok').textContent=(editIdx!=null||(inlineAt&&inlineAt.rep))"
+            "\n        ?'Update it'") in out
 
 
 def test_the_right_click_menu_offers_it(out):

@@ -168,7 +168,7 @@
       day:'day'}[s];
     if(!sn) types.forEach(function(x){x.props.forEach(function(p){
       if(p.id===s&&!sn) sn=p.name;});});
-    parts.push('by '+(sn||'when edited')+(q.r?', the other way':''));
+    parts.push('by '+(sn||'when edited')+(q.r?', reversed':''));
     return parts.join(', ');
   }
   /* ---- drawn ---------------------------------------------------------------- */
@@ -380,14 +380,14 @@
       note:'A daily note’s day, or the day a note was made'});
     rows.push({k:'d2',label:'To the day',type:'date',value:q.d2||''});
     rows.push({k:'q',label:'With the words',value:q.q||''});
-    var sorts=[['edited','When edited, the last first'],
-      ['made','When made, the last first'],['title','Title, A to Z'],
-      ['day','Day, the last first']];
+    var sorts=[['edited','Last edited, newest first'],
+      ['made','Date made, newest first'],['title','Title, A to Z'],
+      ['day','Day, newest first']];
     types.forEach(function(t){t.props.forEach(function(p){
       sorts.push([p.id,p.name+' ('+t.name+')']);});});
-    rows.push({k:'s',label:'In the order of',type:'select',value:q.s||'edited',
+    rows.push({k:'s',label:'Sort by',type:'select',value:q.s||'edited',
       options:sorts});
-    rows.push({k:'r',label:'The other way',type:'check',value:!!q.r});
+    rows.push({k:'r',label:'Reverse order',type:'check',value:!!q.r});
     rows.push({k:'w',label:'Show as',type:'select',value:q.w||'list',
       options:[['list','A list'],['cards','Cards'],['table','A table'],
         ['board','A board, in columns']]});

@@ -35,7 +35,7 @@ def test_the_cards_are_drawn_once_for_pane_and_view(out):
 
 def test_layout_ideas_is_full_screen_and_on_the_overlay_stack(out):
     assert ".sh-menu.lay-ideas{display:block;position:fixed;inset:0;" in out
-    assert "ht.textContent='Ways to lay this slide out';" in out
+    assert "ht.textContent='Layout ideas';" in out
     # the view is a sheet (at most 1180px wide), and the cards are a third
     # of that, so all three candidates share one row
     assert ("var W=Math.max(220,Math.min(420,Math.floor(\n"

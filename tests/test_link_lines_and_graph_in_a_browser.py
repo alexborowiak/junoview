@@ -309,7 +309,7 @@ def test_snip_cuts_the_lines_you_drag_across(app):
     pg.mouse.move(x + 4, y + 40, steps=4)
     pg.mouse.up()
     pg.wait_for_timeout(500)
-    assert _toast(pg) == "Snipped 3 links"
+    assert _toast(pg) == "Removed 3 links"
     assert len(pg.evaluate(LINES)) == 0
     # nothing on the slide moved
     assert pg.evaluate("document.querySelector('.annot-layer .an-item"

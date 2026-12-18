@@ -14,7 +14,7 @@ def test_boot_says_where_the_deck_is(out):
     assert ("          fileWaits='reopen';status();") in fn
     # (a binder's file by its own name, not "<binder> - <name>")
     assert ("toast('\\u201c'+deckShownName(forName)+'\\u201d is in its "
-            "file '\n            +'\\u2014 reopen it '\n"
+            "file '\n            +'\\u2014 open it again '\n"
             "            +'beside Save',12000);") in fn
 
 

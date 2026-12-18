@@ -242,6 +242,12 @@ _ICON_PATHS = {
     "film": '<rect x="2" y="3" width="12" height="10" rx="1.2"/>'
             '<path d="M4.6 3v10M11.4 3v10M2 6h2.6M2 10h2.6M11.4 6H14'
             'M11.4 10H14"/><path d="M7 6.3v3.4L9.7 8Z"/>',
+    # a video camera: the computer's camera, live on a slide
+    "camera": '<rect x="1.8" y="4.2" width="8.6" height="7.6" rx="1.2"/>'
+              '<path d="m10.4 7 3.8-2.2v6.4L10.4 9"/>',
+    # a phone: the phone remote
+    "phone": '<rect x="4.4" y="1.6" width="7.2" height="12.8" rx="1.4"/>'
+             '<path d="M7 12.2h2"/>',
     "layouts": '<rect x="2" y="2.6" width="5.2" height="4.6" rx=".8"/>'
                '<rect x="8.8" y="2.6" width="5.2" height="4.6" rx=".8"/>'
                '<rect x="2" y="8.8" width="12" height="4.6" rx=".8"/>',
@@ -471,6 +477,8 @@ _ICON_PATHS = {
     "ungroup": '<path d="M1.6 5.2V1.6h3.6"/><path d="M14.4 10.8v3.6h-3.6"/>'
                '<rect x="3" y="3" width="4.6" height="4.6" rx=".8"/>'
                '<circle cx="11" cy="11" r="2.3"/>',
+    # merge shapes: a square and a circle joined into one outline
+    "unite": '<path d="M2 2h7v3.3a4.6 4.6 0 1 1-3.7 3.7H2Z"/>',
     # One place, not all the way: front/back's arrow against a short
     # step instead of the full bar. Reusing front/back here put the
     # same icon on two neighbouring buttons that do different things.

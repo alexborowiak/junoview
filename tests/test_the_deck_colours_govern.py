@@ -15,7 +15,7 @@ def test_the_base_colours_are_written_onto_the_slide(out):
     renders exactly as it did."""
     assert "  var TOK_BASE={ink:1,page:1,surface:1,heading:1,line:1};" in out
     # the default is the page's own (dark ink on a light page, light ink on
-    # a dark one), so a white poster's Deck colours read true
+    # a dark one), so a white poster's Theme colours read true
     assert ("    var t=tokens(),d=tokDefaults();   "
             "/* the page's own defaults */") in out
     assert "  var TOKENS_LIGHT={ink:'#1b2733',heading:'#16222c',quiet:'#5f6f7d'," in out

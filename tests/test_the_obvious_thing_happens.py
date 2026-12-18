@@ -18,9 +18,9 @@ def test_the_browser_is_offered_as_a_temporary_answer(out):
     assert "      'Not a file \\u2014 clearing site data loses it']);" in out
     assert "l.className='nf-opt'+(o[0]==='browser'?' sa-warn':'');" in out
     assert ".nf-opt.sa-warn .sa-t{color:var(--warning);}" in out
-    # the two that do keep a file are not marked ("Beside the notebooks": a
-    # project is the file tree)
-    assert "l.push(['project','Beside the notebooks'," in out
+    # the two that do keep a file are not marked ("In the notebooks'
+    # folder": a project is the file tree)
+    assert "l.push(['project','In the notebooks\\u2019 folder'," in out
 
 
 def test_ctrl_p_prints_the_deck_not_the_editor(out):

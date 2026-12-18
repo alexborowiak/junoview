@@ -164,6 +164,14 @@ def _follow(page, until: str = "", most: int = 16) -> list[str]:
             break
         c = page.evaluate(RING)
         say = st["say"]
+        if say.startswith("Wait for"):
+            # the code is running: the guide ends when its answer (or, with
+            # Python's download refused here, its error) is under it
+            page.wait_for_function(
+                "s=>{const n=SemApp.guideState();"
+                "return !n||n.ended||n.say!==s;}", arg=say, timeout=60000)
+            page.wait_for_timeout(600)
+            continue
         if sign["next"]:
             if say.startswith("Type a few"):
                 page.mouse.click(c[0], c[1])
@@ -175,6 +183,12 @@ def _follow(page, until: str = "", most: int = 16) -> list[str]:
             page.keyboard.up("Shift")
         elif say.startswith("Type"):
             page.keyboard.type("print(2 + 2)")
+        elif say.startswith("Drag the clone"):
+            # the clone lands on top of its first: dragged off to the right
+            page.mouse.move(c[0], c[1])
+            page.mouse.down()
+            page.mouse.move(c[0] + c[4] + 20, c[1], steps=8)
+            page.mouse.up()
         elif say.startswith("Drag a corner"):
             # select it, then drag its corner handle (a second go if the
             # first press only selected it)
@@ -314,7 +328,7 @@ def test_an_address_starts_a_guide(chromium, site):
         page.goto(site + "#/guide/code", wait_until="load")
         page.wait_for_function("!!window.SemApp&&!!SemApp.guideState")
         _wait_drawn(page, "code")
-        assert page.evaluate(STATE)["say"] == "Click Objects"
+        assert page.evaluate(STATE)["say"] == "Click Insert"
         assert errors == []
     finally:
         ctx.close()
@@ -349,6 +363,16 @@ def test_the_first_presentation_opened_plays_the_basics(chromium, site):
         assert page.evaluate(STATE) is None
         page.keyboard.press("Enter")
         _wait_drawn(page, "tour-pres")
+        # the first sign has no Back; the second goes back to it
+        assert not page.evaluate("()=>!!document.getElementById('gd-back')")
+        page.evaluate("()=>document.getElementById('gd-go').click()")
+        page.wait_for_function(
+            "()=>SemApp.guideState().say==='Your slides'", timeout=5000)
+        page.evaluate("()=>document.getElementById('gd-back').click()")
+        page.wait_for_function(
+            "()=>SemApp.guideState().say==='This is the slide'",
+            timeout=5000)
+        page.wait_for_timeout(900)
         met = _follow(page)
         assert met[0] == "This is the slide" and len(met) == 6
         assert page.evaluate("()=>document.getElementById('gd-more')"

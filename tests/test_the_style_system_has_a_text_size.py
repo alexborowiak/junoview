@@ -28,7 +28,9 @@ def test_the_table_bar_has_a_size_for_all_of_them(out):
 def test_the_size_cell_speaks_points_and_shows_the_effective_size(out):
     assert "  function dgNum(r,key,step,pt){" in out
     assert "      inp.value=(v0!=null)?Math.round(sizePt(v0)):'';" in out
-    assert "      var eff=(st&&st.size)||(r.a.k==='table'?2.2:2.6);" in out
+    # the effective size is what the slide draws an unsized box at
+    # (fontPx's 2.6), not its type's size
+    assert "      var eff=r.a.k==='table'?2.2:2.6;" in out
     assert "      inp.placeholder=String(Math.round(sizePt(eff)));" in out
     assert ("      else r.a[key]=pt?Math.round(ptSize(v)*100)/100"
             ":Math.round(v*10)/10;") in out

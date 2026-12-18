@@ -601,11 +601,11 @@
     var to=jnQuickTo();
     if(!to) return 'Where a quick note goes';
     var g=to.id?jnFind(to.id,to.page):null;
-    return (g?'Quick note opens “'+jnName(g.note)+'” in “'
-      +jnPageName(to.page)+'”, to add '+JN_QUICK_HOW.filter(function(h){
+    return (g?'Quick notes go into “'+jnName(g.note)+'” in “'
+      +jnPageName(to.page)+'”: '+JN_QUICK_HOW.filter(function(h){
         return h[0]===to.how;})[0][1].toLowerCase()
       :'Quick notes go into a new note in “'+jnPageName(to.page)+'”')
-      +'. Press to change it';
+      +'. Click to change it';
   }
   function jnQuick(){
     if(jnQuickNow){jnQuickNow.focus();return;}
@@ -679,8 +679,15 @@
     function pressed(e){
       if(!box.contains(e.target)&&!(e.target.closest
          &&e.target.closest('.sh-menu,#ask-dlg,#deck-toast,.mini-tb,.mini-bubble,'
-           +'.jn-modal:not(.jn-quick)')))
+           +'.jn-modal:not(.jn-quick),#edit-tools')))
         ed.close();
+    }
+    /* Under the ribbon, whose text tools act on the note's words (as for a
+       note opened, jnOpen): a press there is not a press outside. */
+    var et=deckEl&&!deckEl.hidden?$('#edit-tools'):null;
+    if(et&&et.offsetParent){
+      var eb=et.getBoundingClientRect().bottom;
+      if(eb>0) sh.style.top=Math.round(eb)+'px';
     }
     document.addEventListener('mousedown',pressed,true);
     sh.addEventListener('click',function(e){e.stopPropagation();});
@@ -703,9 +710,12 @@
       e.preventDefault();e.stopPropagation();
       jnQuick();
     },true);
-    var b=document.getElementById('ot-note');
-    if(b) b.addEventListener('click',function(e){
-      e.stopPropagation();setTimeout(jnQuick,0);});
+    /* the title row's, and the side list's when the tabs are down the side */
+    ['ot-note','pr-note'].forEach(function(id){
+      var b=document.getElementById(id);
+      if(b) b.addEventListener('click',function(e){
+        e.stopPropagation();setTimeout(jnQuick,0);});
+    });
     var c=document.getElementById('ot-note-caret');
     if(c){
       c.title=jnQuickSaid();

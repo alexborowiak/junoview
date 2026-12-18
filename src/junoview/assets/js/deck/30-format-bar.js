@@ -793,7 +793,8 @@
     if(!rec.length) return;
     var lab=document.createElement('span');
     lab.className='fmt-lab';lab.textContent='Recently used';
-    lab.title='Colours last used in this deck';
+    lab.title='Colours last used in this '
+      +(kindWord(presKind(pres))||'presentation');
     box.appendChild(lab);
     rec.forEach(function(str){
       var b=document.createElement('button');
@@ -879,6 +880,8 @@
     }
     function modeTabs(a){
       var old=menu.querySelector('.sw-targets');if(old) old.remove();
+      /* one target is no choice: no tab row, the heading names it */
+      if(modesFor(a).length<2) return;
       var tabs=document.createElement('div');
       tabs.className='sw-targets'+(modesFor(a).length>2?' is-3':'');
       tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',
@@ -911,7 +914,11 @@
       if(hd) hd.textContent=mode==='highlight'?'Highlight colour'
         :mode==='border'?'Border colour'
         :gp?'Colour of gradient stop '+(gradSelIdx(gp)+1)
-        :mode==='fill'?(code?'Background colour':'Fill colour'):'Text colour';
+        :mode==='fill'?(code?'Background colour':'Fill colour')
+        /* the words the Colour button wears for this object */
+        :(a&&a.k==='rect')?((typeof lineIcon==='function'&&lineIcon(a.shape))
+          ?'Icon colour':'Border colour')
+        :(a&&(a.k==='arrow'||a.k==='draw'))?'Line colour':'Text colour';
       var no=menu.querySelector('.sw.trans');
       if(no){
         no.hidden=(mode==='text');
@@ -1030,9 +1037,11 @@
     b.addEventListener('mousedown',function(e){
       if(activeTextEditable()) e.preventDefault();});
     b.addEventListener('click',function(){
+      /* a logbook's caret sizes its word (20 lbCaretWord) */
+      if(lbCaretWord()==='none'){toast('Highlight the words to size');return;}
       if(wordsHeld()){
         var now=selRunPt();
-        if(now>0&&sizeSelection(ptStep(now,p[1]))){
+        if(now>0&&sizeSelection(ptStep(now,p[1]),p[1])){
           if(typeof showFmt==='function') showFmt();
           return;
         }
@@ -2666,8 +2675,12 @@
              ['fmt-under','underline'],['fmt-strike','strikeThrough']]
               .forEach(function(x){
                 var b=document.getElementById(x[0]);
-                if(b) b.setAttribute('aria-pressed',
-                  String(document.queryCommandState(x[1])));
+                /* (a note's semibold title asks at normal weight: 59b) */
+                var on=typeof jnTitleWeigh==='function'
+                  ?jnTitleWeigh(el,function(){
+                    return document.queryCommandState(x[1]);})
+                  :document.queryCommandState(x[1]);
+                if(b) b.setAttribute('aria-pressed',String(on));
               });
         } else listSyncSig='';
       });
@@ -2924,7 +2937,7 @@
       g.appendChild(b);
     });
     m.appendChild(g);
-    menuHead(m,'where it shows');
+    menuHead(m,'rows and columns');
     [['thead','Header row','The first row is the headings'],
      ['band','Banded rows','Every other row shaded, to follow a row across'],
      ['first','First column','The first column bold and tinted']].forEach(function(o){
@@ -3031,9 +3044,8 @@
           if(col) t.style.color=col;
           specimenGround(t,{bg:dd.bg,bdc:dd.bdc});
           b.appendChild(t);
-          b.title='Make \u201c'+look.label+'\u201d a variation of '
-            +(d.label||base)+' and give it to the selected box. It keeps '
-            +'following '+(d.label||base)+' for everything else.';
+          b.title='Make the style \u201c'+look.label+'\u201d, based on '
+            +(d.label||base)+', and use it on the selected box';
           b.addEventListener('click',function(e){
             e.stopPropagation();
             var vid=ensurePresetLook(base,look);
@@ -3102,11 +3114,10 @@
       if(curId){
         var mkv=document.createElement('button');
         mkv.className='dbtn vw-opt';
-        mkv.innerHTML=bic('plus')+' New variation of '
+        mkv.innerHTML=bic('plus')+' New style based on '
           +esc(styleDef(curId).label);
-        mkv.title='Name this box\u2019s look as a variation of '
-          +styleDef(curId).label+'. It keeps following '
-          +styleDef(curId).label+' for everything you have not changed.';
+        mkv.title='Save this box\u2019s look as a style. Changes to '
+          +styleDef(curId).label+' still reach it';
         mkv.addEventListener('click',function(e){
           e.stopPropagation();
           menu.hidden=true;
@@ -3134,7 +3145,7 @@
         });
         menu.appendChild(mkv);
       }
-      menuHead(menu,'this deck');
+      menuHead(menu,'this '+(kindWord(presKind(pres))||'presentation'));
       /* "Update style from this box" is Save as ... style on the row,
          beside this button, so it is not offered twice */
       var all=document.createElement('button');
@@ -3270,7 +3281,7 @@
   /* every box of the type on these slides takes this box's look */
   function styleApplyAll(scope,from,to){
     var s=pres.slides[cur],a=s&&annotByIdx(s,selAnnot),k=styleKin(a);
-    if(!k||!k.id){toast('Select a text box that wears a text style first');
+    if(!k||!k.id){toast('Select a text box that uses a text style first');
       return;}
     var n=0,N=(pres.slides||[]).length;
     (pres.slides||[]).forEach(function(sl,si){
@@ -4338,7 +4349,7 @@
       :target==='border'?'Custom border colour'
       :target==='highlight'?'Custom highlight':'Custom colour';
     /* a field with an opacity of its own has no opacity row, and
-       the Deck colours row is for a field that can hold a token */
+       the Theme colours row is for a field that can hold a token */
     cpEl.classList.toggle('cp-opaque',target==='for'&&!!cpFor&&!!cpFor.opaque);
     var tkr=cpEl.querySelector('.cp-tokrow');
     if(tkr) tkr.hidden=!(target==='for'&&cpFor&&cpFor.tokens);
@@ -4376,7 +4387,7 @@
      what the colour is for: head (the picker's heading), cur() (the colour
      as stored now), mut(c) (what a pick does to an object: for fmtApply,
      and for the preview through pvShow, so a close without Apply puts the
-     colour back), tokens (a Deck colours row, for a field that can hold
+     colour back), tokens (a Theme colours row, for a field that can hold
      @name), opaque (no opacity row: the field has an opacity of its own)
      and fallback (the colour to start from when there is none). The menu
      holding the button stays open under the picker: Apply, a deck colour
@@ -4422,8 +4433,9 @@
       }
       row.innerHTML='';
       var lab=document.createElement('span');
-      lab.className='fmt-lab';lab.textContent='Deck colours';
-      lab.title='Change these under Design → Deck colours; everything using one follows';
+      lab.className='fmt-lab';lab.textContent=deckColWord();
+      lab.title='Change these under Design → '+deckColWord()
+        +'; everything using one follows';
       row.appendChild(lab);
       var t=tokens(),seen={};
       Object.keys(t.c).forEach(function(k){
@@ -4435,7 +4447,8 @@
         b.setAttribute('data-c','@'+k);
         b.style.background=t.c[k];
         var nm=TOKEN_LABELS[k]||k;
-        b.title=nm+' — deck colour. Change it under Design → Deck colours';
+        b.title=nm+' — '+deckColWord().toLowerCase().replace(/s$/,'')
+          +'. Change it under Design → '+deckColWord();
         b.setAttribute('aria-label',nm+' (shared colour)');
         b.addEventListener('click',function(e){
           e.stopPropagation();
@@ -4709,7 +4722,11 @@
     fontSelEl.addEventListener('mousedown',function(){fontKeep=fontRunKeep();});
     fontSelEl.addEventListener('change',function(){
       var v=this.value,fk=fontKeep;fontKeep=null;
-      if(v!=='__custom'&&fk&&fontRunPut(fk)&&fontSelection(v)){
+      /* a logbook's caret takes its word's font (20 lbCaretWord) */
+      var putOk=v!=='__custom'&&fk&&fontRunPut(fk);
+      if(putOk&&lbCaretWord()==='none'){
+        toast('Highlight the words for this font');renderControls();return;}
+      if(putOk&&fontSelection(v)){
         pushRecentFont(v);
         if(typeof miniSync==='function') miniSync();
         return;
@@ -5149,16 +5166,15 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectMany(l,made);}
-    if(freed) toast('Copied as a free object');
+    if(freed) toast('Copied. The copy is not a clone');
     /* Say so. A stripped picture looks identical to the original at the
        moment it lands -- only its Refresh link is gone -- so the one
        difference that matters is the one thing nobody can see. The
        stripped FRAME does go visibly empty, and the toast is what says
        that was on purpose rather than a figure that failed to load. */
     if(bare) toast(made.length===1
-      ?'Copied without its source — it tracks nothing now'
-      :made.length+' copied without their sources — they track '
-        +'nothing now');
+      ?'Copied. This copy will not update from the notebook'
+      :made.length+' copied. These copies will not update from the notebook');
   }
   /* ---- copy / cut / paste ------------------------------------------
      Ctrl+D duplicates in place, which is not the same thing: it cannot
@@ -5318,7 +5334,84 @@
       ?'Click the object to restyle. Esc stops'
       :'Copy one object’s look to another';
   }
+  /* ---- Paint style for words ----
+     With words highlighted (or, in a logbook, a caret in a word: 20
+     lbCaretWord), Paint style takes their look -- bold, italic, underline,
+     strike, colour, size, font -- and gives it to the next words
+     highlighted with the mouse, as Word's does. Esc puts it down. An
+     object's look is formatPainter's, below. */
+  var wordPaint=null;
+  function wordPaintQ(c){
+    function q(){try{return document.queryCommandState(c);}catch(e){return false;}}
+    /* (a note's semibold title asks at normal weight: 59b) */
+    return typeof jnTitleWeigh==='function'?jnTitleWeigh(activeTextEditable(),q):q();
+  }
+  function wordPaintCopy(){
+    var el=activeTextEditable();
+    if(!el||lbCaretWord()==='none'||!selectionInside(el)) return false;
+    var r=window.getSelection().getRangeAt(0),n=r.startContainer;
+    if(n.nodeType===3&&r.startOffset>=n.length&&n.nextSibling) n=n.nextSibling;
+    if(n.nodeType===3) n=n.parentNode;
+    var fe=n.closest?n.closest('[data-font]'):null,
+      ce=n.closest?n.closest('[style*="color"]'):null,a=txBoxOf(el);
+    wordPaint={b:wordPaintQ('bold'),i:wordPaintQ('italic'),
+      u:wordPaintQ('underline'),s:wordPaintQ('strikeThrough'),
+      color:ce&&el.contains(ce)?ce.style.color:'',
+      pt:typeof selRunPt==='function'?selRunPt():0,
+      font:fe&&el.contains(fe)?fe.getAttribute('data-font')
+        :((a&&a.font)||'sans')};
+    return true;
+  }
+  function wordPaintSync(on){
+    ['#hm-copylook','#lb-paint'].forEach(function(id){
+      var b=$(id);
+      if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));}
+    });
+  }
+  function wordPaintOff(){
+    if(!wordPaint) return;
+    wordPaint=null;wordPaintSync(false);
+    document.removeEventListener('mouseup',wordPaintUp,true);
+    document.removeEventListener('keydown',wordPaintKey,true);
+  }
+  function wordPaintKey(e){
+    if(e.key!=='Escape') return;
+    e.preventDefault();e.stopPropagation();wordPaintOff();
+  }
+  function wordPaintUp(){
+    setTimeout(function(){
+      var w=wordPaint,el=activeTextEditable();
+      if(!w||!el||!selectionInside(el)) return;
+      wordPaintOff();
+      wordPaintPut(w);
+    },0);
+  }
+  function wordPaintPut(w){
+    richSelectionEdit(function(){
+      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
+      [['bold','b'],['italic','i'],['underline','u'],['strikeThrough','s']]
+        .forEach(function(c){
+          if(wordPaintQ(c[0])!==w[c[1]]){
+            try{document.execCommand(c[0]);}catch(e){}
+          }
+        });
+      if(w.color){try{document.execCommand('foreColor',false,w.color);}catch(e){}}
+    });
+    if(w.pt>0) sizeSelection(w.pt);
+    if(w.font) fontSelection(w.font);
+    if(typeof showFmt==='function') showFmt();
+  }
   function formatPainter(){
+    if(wordPaint){wordPaintOff();return;}
+    if(activeTextEditable()&&wordPaintCopy()){
+      if(matchArm) cancelMatch();
+      wordPaintSync(true);
+      document.addEventListener('mouseup',wordPaintUp,true);
+      document.addEventListener('keydown',wordPaintKey,true);
+      toast('Highlight the words that should look like these. Esc stops',
+        5000);
+      return;
+    }
     if(matchArm&&matchArm.what){cancelMatch();return;}
     if(matchArm) cancelMatch();
     if(!copyLook()){
@@ -5361,7 +5454,7 @@
         +'Paste');return;}
       var nl=pasteLook();
       toast(nl?('Look pasted onto '+nl+' object'+(nl===1?'':'s')
-        +' \u2014 Ctrl+Z undoes it'):'Select what should wear the look');
+        +' \u2014 Ctrl+Z undoes it'):'Select what should get the look');
       return;
     }
     if(which==='place'){

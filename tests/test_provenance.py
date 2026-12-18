@@ -506,7 +506,7 @@ def test_there_is_a_deck_wide_figure_update_and_not_only_a_per_figure_one(out):
         in out
     # saying nothing is stale is an answer too, and it says "source",
     # because a .tex or a .csv is as refreshable as a notebook
-    assert "Every figure on this deck already matches its source" in out
+    assert "Every figure in this file already matches its source" in out
     # ...and the click re-reads each referenced tab from DISK first, so
     # "update" means the file, not whatever the open tab happened to hold
     assert "function refSourceStems(only){" in out
@@ -521,7 +521,7 @@ def test_a_failed_source_read_is_never_reported_as_up_to_date(out):
     `resyncAllFigures` must not count truthiness. Otherwise a run whose
     every disk read threw would compare the saved snapshots against the
     same cached cards they were taken from, find nothing stale, and toast
-    "Every figure on this deck already matches its source". A false
+    "Every figure in this file already matches its source". A false
     "matches its source" is worse than a visible refresh failure, because
     the user stops looking.
     """
@@ -555,7 +555,7 @@ def test_a_failed_source_read_is_never_reported_as_up_to_date(out):
     body = out[out.index("function resyncMsg(read,bad,n,tried){"):]
     body = body[:body.index("function resyncAllFigures(only,quiet){")]
     assert body.index("else if(fail) rest=read") < \
-        body.index("Every figure on this deck already matches its source")
+        body.index("Every figure in this file already matches its source")
     # both toasts route through it, and a failure outlasts the default.
     # Both sit behind `if(!quiet)`: the merged Update verb runs this half
     # silently and writes one sentence covering both halves, because there
@@ -596,8 +596,13 @@ def test_the_provenance_pane_has_a_ribbon_door_and_wears_icons(out):
     icon-plus-words convention every other pane follows.
     """
     assert 'id="fmt-prov"' in out
-    assert "show('#fmt-prov',isNum&&!!provRef(a));" in out
+    assert "show('#fmt-prov',isNum&&!!provRef(a)" in out
     assert "if(pb) pb.addEventListener('click',showProvPane);" in out
+    # beside Source it is not shown twice: Source opens the same pane
+    assert "&&!(provB&&provB.closest&&provB.closest('#fmt-srcwrap')));" \
+        in out
+    assert "if(typeof provRef==='function'&&provRef(a)) showProvPane();" \
+        in out
     # icons on the three kinds of button the pane builds
     assert "b.innerHTML=bic('locate')+' ';" in out
     assert "jump.innerHTML=bic('route')+' Open the plot trace';" in out

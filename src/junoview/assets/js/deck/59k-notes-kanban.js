@@ -159,7 +159,7 @@
       var none=mine.filter(function(x){
         return !(x.note.props||{})[by.prop.id];});
       if(none.length) col('','No '+by.prop.name.toLowerCase());
-      (by.prop.opts||[]).forEach(function(o){col(o,o);});
+      (by.prop.opts||[]).forEach(function(o){col(o,o,(by.prop.oc||{})[o]);});
       mine.forEach(function(x){
         var v=String((x.note.props||{})[by.prop.id]||'');
         (at[v]||col(v,v)).items.push(x);});
@@ -197,7 +197,7 @@
       v=Array.isArray(v)?String(v[0]||''):String(v==null?'':v);
       if(v&&!at[v]){
         var g=rp.k==='link'?jnFind(v,page):null;
-        row(v,rp.k==='link'?(g?jnName(g.note):'A note not here'):v);
+        row(v,rp.k==='link'?(g?jnName(g.note):'Missing note'):v);
       }
       (at[v]||row('',rp.k==='link'?'No '+rp.name.toLowerCase()
         :'No '+rp.name.toLowerCase())).items.push(x);
@@ -369,10 +369,10 @@
         if(!o.fold&&(away.length||(o.old&&B.kbShow[sk]))){
           var a=away.length;
           k.appendChild(jnBtn(bic(a?'eye':'collapse'),a?a+' not changed for two '
-            +'weeks':'Put away the notes not changed for two weeks',
+            +'weeks':'Hide old notes',
             a?'Show the notes of “'+c.words
-            +'” not changed for two weeks':'Put away again the notes not '
-            +'changed for two weeks',function(){
+            +'” not changed for two weeks':'Hide again the notes not changed '
+            +'for two weeks',function(){
               B.kbShow[sk]=!B.kbShow[sk];B.drawSoon();},'jn-kb-old'));
         }
         row.appendChild(k);

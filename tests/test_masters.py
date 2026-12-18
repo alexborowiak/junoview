@@ -69,10 +69,10 @@ def test_the_masters_panel_has_doors_where_layouts_live():
     assert "window.SemDeckMasters=openMasters;" in out
     fn = out[out.index("function openMasters(){"):]
     fn = fn[:fn.index("window.SemDeckMasters")]
-    # the verbs: wear one slide / a section / the deck, and the escape
-    for label in ("Wear it \\u2014 this slide",
-                  "Wear it \\u2014 whole section",
-                  "Wear it \\u2014 every slide",
+    # the verbs: use on one slide / a section / every slide, and the escape
+    for label in ("Use on this slide",
+                  "Use on this section",
+                  "Use on every slide",
                   "Take the master off this slide",
                   "Delete this master"):
         assert label in fn, label

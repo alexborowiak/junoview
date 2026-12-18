@@ -197,7 +197,8 @@ def test_the_menu_and_its_rows(open_deck):
         "[...document.querySelectorAll('#ask-rows select')].filter("
         "s=>s.offsetParent).map(s=>[s.labels[0].textContent.trim(),"
         "[...s.options].map(o=>o.textContent)])")
-    assert [r[0] for r in rows] == ["Each sheet", "Lecture ink",
+    assert [r[0] for r in rows] == ["Each sheet", "Dark slides",
+                                    "Lecture ink",
                                     "Which slides", "Ink cleared during the "
                                     "show"]
     assert pg.evaluate("document.getElementById('ask-t').textContent") \

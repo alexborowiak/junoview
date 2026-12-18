@@ -1072,6 +1072,13 @@
     var a={k:'chart',ct:o.ct||'bar',
       x:o.x!=null?o.x:34,y:o.y!=null?o.y:30,w:o.w||32,h:o.h||34,
       cats:data.cats,series:data.series};
+    /* the shape it has on a wide slide, on any page: on a tall one (a
+       logbook's) the same share of each side would be tall and narrow */
+    var pgC=pageOf(),rC=pgC.aw/pgC.ah,lbC=typeof isLogbook==='function'&&isLogbook();
+    if(!o.w&&!o.h&&(lbC||Math.abs(rC-16/9)>0.05)){
+      if(lbC){a.w=60;if(o.x==null) a.x=20;}
+      a.h=Math.min(60,Math.round(a.w*rC/1.65*10)/10);
+    }
     if(o.stack) a.stack=o.stack==='pct'?'pct':1;
     if(o.ref) a.ref=o.ref;
     if(o.title) a.title=o.title;
@@ -1151,7 +1158,7 @@
      chartCsvOf writes and chartFromRows reads, helper columns (Name +-,
      lo, hi) included, so the two views cannot drift. */
   function chartRowsOf(a){return chartCsvRows(chartCsvOf(a));}
-  function chartDataDlg(idx){
+  function chartDataDlg(idx,fresh){
     chartDlgClose();
     var s=pres.slides[cur];
     var a=s&&(s.annots||[])[idx];
@@ -1174,11 +1181,11 @@
     modes.appendChild(gridB);modes.appendChild(textB);
     p.appendChild(modes);
     var note=document.createElement('div');note.className='rd-note';
-    note.textContent='The first column is the category (numbers make a '
-      +'numeric axis for line and scatter); each other column is a '
-      +'series, named at its head. A column \u201cName \u00b1\u201d '
-      +'is Name\u2019s error bar; \u201cName lo\u201d and \u201cName hi\u201d '
-      +'are its band. Paste a block from a spreadsheet into any cell.';
+    note.textContent='The first column holds the categories (numbers make '
+      +'a number axis for line and scatter). Each other column is a '
+      +'series, named in its top cell. Error bars: add a column called '
+      +'\u201cName \u00b1\u201d. A shaded band: add \u201cName lo\u201d and '
+      +'\u201cName hi\u201d. Paste a block from a spreadsheet into any cell.';
     if(chartGridNote(ct)) note.textContent=chartGridNote(ct);
     p.appendChild(note);
     if(ct==='hist'){
@@ -1296,8 +1303,19 @@
           inp.setAttribute('aria-label',ri===0?(ci===0?'':'Name of series '+ci)
             :(ci===0?'Category '+ri:(rows[0][ci]||'Series '+ci)+', '
               +(r[0]||'row '+ri)));
+          /* a value cell holding words is left out of the chart: marked,
+             with its reason on hover */
+          function cdBad(){
+            var bad=ri>0&&ci>0&&/\S/.test(inp.value)
+              &&!isFinite(Number(inp.value.trim()));
+            if(bad){inp.setAttribute('aria-invalid','true');
+              inp.title='Not a number, so the chart leaves it out';}
+            else if(inp.hasAttribute('aria-invalid')){
+              inp.removeAttribute('aria-invalid');inp.removeAttribute('title');}
+          }
+          cdBad();
           inp.addEventListener('input',function(){
-            rows[ri][ci]=inp.value;preview();});
+            rows[ri][ci]=inp.value;cdBad();preview();});
           inp.addEventListener('keydown',function(e){
             var to=null;
             if(e.key==='Enter'||e.key==='ArrowDown') to=[ri+1,ci];
@@ -1456,7 +1474,19 @@
     var no=document.createElement('button');
     no.className='dbtn';no.textContent='Cancel';
     no.addEventListener('click',function(e){
-      e.stopPropagation();chartDlgClose();});
+      e.stopPropagation();chartDlgClose();
+      /* Cancel on the numbers of a chart just added takes the chart away
+         again: the step that added it is undone when nothing came after */
+      var h=fresh&&holder();
+      if(h){
+        var now=histState();
+        if(undoStack.length&&(now===histSnap
+           ||histNoIds(now)===histNoIds(histSnap))) undo();
+        else{h.annots.splice(h.annots.indexOf(a),1);
+          selAnnot=null;selSet=[];
+          markDirty();refresh();}
+      }
+    });
     /* Cancel on the left and the verb on the right, as in every other
        dialog; Ctrl+Enter applies */
     no.id='chart-data-cancel';
@@ -1599,7 +1629,7 @@
         :(mine.length+' items show with'));
       var now=tieNow();
       var b0=rowIn(m,'Nothing — always shown',function(){setTie(null);},
-        'Shown from the moment its own build shows it','none');
+        'Shown from its own click','none');
       if(!now) b0.classList.add('on');
       /* every series, in a box that scrolls when there are many */
       var box=document.createElement('div');
@@ -1820,7 +1850,7 @@
         return function(a2){
           var lo=k===lk?v:chartNum(a2[lk]),hi=k===hk?v:chartNum(a2[hk]);
           if(lo!=null&&hi!=null&&!(hi>lo)){
-            toast('The least has to be below the most');
+            toast('The minimum must be smaller than the maximum');
             i.value=a2[k]==null?'':a2[k];return;
           }
           if(log&&v!=null&&!(v>0)){
@@ -1894,8 +1924,8 @@
       check('Logarithmic value axis',a.ylog,function(a2,on){
         if(on) a2.ylog=1; else delete a2.ylog;});
       if(a.ylog&&a.stack&&ct!=='line'&&ct!=='scatter')
-        lab('Stacking rules out a log axis, so the axis stays '
-          +'linear.').className='np-lab cp-hint';
+        lab('A stacked chart cannot use a log '
+          +'axis.').className='np-lab cp-hint';
       if(ct==='scatter'&&d.numeric)
         check('Logarithmic horizontal axis',a.xlog,function(a2,on){
           if(on) a2.xlog=1; else delete a2.xlog;});
@@ -1940,8 +1970,8 @@
         var pd=document.createElement('span');
         pd.className='cp-tags';
         pd.textContent=ct==='doughnut'
-          ?'a ring; the slices take the deck\u2019s chart palette'
-          :'slices take the deck\u2019s chart palette';
+          ?'a ring; the slices take the chart colours in turn'
+          :'slices take the chart colours in turn';
         r.appendChild(pd);
       }
       var ci=document.createElement('input');ci.type='color';
@@ -1971,7 +2001,7 @@
       r.appendChild(ci);
       var nm=document.createElement('input');nm.type='text';
       nm.className='np-goal cp-name';nm.value=se.name||('Series '+(si+1));
-      nm.title='Rename the series (ties and builds follow the name)';
+      nm.title='Rename the series';
       nm.addEventListener('keydown',function(e){
         e.stopPropagation();if(e.key==='Enter') nm.blur();});
       nm.addEventListener('change',function(){
@@ -1987,7 +2017,7 @@
           chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
             if(s2.axis==='y2') delete s2.axis; else s2.axis='y2';},
             'ax-'+si);},
-          'Which value axis this series is read against','ax-'+si);
+          'Left or right axis','ax-'+si);
         if(isBar) btn(r,'Line',se.ct==='line',function(){
           chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
             if(s2.ct==='line') delete s2.ct; else s2.ct='line';},'ln-'+si);},
@@ -2018,9 +2048,8 @@
       lab('Bands and trend lines are not drawn on a stacked '
         +'chart.').className='np-lab cp-hint';
     if(chartY2Ok(ct)||isH)
-      lab('Error bars and bands come from the numbers: a column '
-        +'\u201cName \u00b1\u201d is Name\u2019s error bar, \u201cName lo\u201d '
-        +'and \u201cName hi\u201d its band.').className='np-lab cp-hint';
+      lab('Error bars: add a column called “Name ±”. Band: “Name lo” and '
+        +'“Name hi”.').className='np-lab cp-hint';
     body.scrollTop=down;
   }
   /* ---- A chart from the ribbon ----
@@ -2057,7 +2086,7 @@
     var l=stage.querySelector('.annot-layer');
     if(l&&idx>=0) selectAnnot(l,idx);
     if(data) toast('Chart added, linked to the table');
-    else chartDataDlg(idx);
+    else chartDataDlg(idx,true);
     return na;
   }
   function chartBoot(){

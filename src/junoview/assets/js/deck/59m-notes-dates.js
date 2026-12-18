@@ -358,7 +358,10 @@
     var head=jnEl('div','jn-dt-scale');
     for(var i=0;i<n;i++){
       var day=jnDayShift(lo,i),dm=new Date(jnDayMs(day));
-      if(dm.getDate()===1||i===0){
+      /* the first day's month is named only with room before the next
+         month's name (72 px), or the two are printed over each other */
+      if(dm.getDate()===1||(i===0&&(new Date(dm.getFullYear(),dm.getMonth()+1,0)
+         .getDate()-dm.getDate()+1)*ppd>=72)){
         var mk=jnEl('span','jn-dt-mon',jnMonthName(dm.getMonth()).slice(0,3)+' '
           +dm.getFullYear());
         mk.style.left=(i*ppd)+'px';head.appendChild(mk);

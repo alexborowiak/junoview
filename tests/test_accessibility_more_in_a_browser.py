@@ -102,7 +102,7 @@ def test_titles_links_and_a_drafted_alt_text(page):
     found = pg.evaluate("SemDeckA11y()")
     what = [(f["si"], f["what"]) for f in found]
     assert (0, "A chart with no alt text") in what, what
-    assert (1, "Link words that say nothing") in what, what
+    assert (1, "Unclear link words") in what, what
     assert (1, "No title") in what, what
     assert (2, "The same title as slide 1") in what, what
     # the draft comes from the chart's own numbers and its caption

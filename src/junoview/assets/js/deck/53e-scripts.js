@@ -188,8 +188,8 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
-    toast('A button on this slide runs '+sc.name+' when clicked in the '
-      +'show; Run beside it runs the script here');
+    toast('A button on this slide runs '+sc.name+' when clicked while '
+      +'presenting. Run beside it runs the script here');
   }
   /* in the editor, a Run tag beside each button that runs a script --
      the button itself is selected by a click, as every object is */
@@ -267,10 +267,9 @@
     }
     if(!list.length){
       var e=document.createElement('p');e.className='selpane-empty';
-      e.textContent='No scripts in this presentation. New script starts an '
-        +'empty .py file; Add files, or .py, .js and .R files dropped on '
-        +'this pane, bring yours in. Once a script has run, every code box '
-        +'can use the functions and variables it defines.';
+      e.textContent='No scripts yet. Press New script, or drop .py, .js or '
+        +'.R files here. Once a script has run, every code box can use what '
+        +'it defines.';
       body.appendChild(e);
       return;
     }
@@ -331,7 +330,7 @@
     run.classList.add('scr-run');
     acts.appendChild(run);
     acts.appendChild(scrBtn('plus','Add button','Put a button on this '
-      +'slide that runs '+sc.name+' when clicked in the show',function(){
+      +'slide that runs '+sc.name+' when clicked while presenting',function(){
         scrAddButton(scrById(sc.id));}));
     acts.appendChild(scrBtn('expand',scrFull?'Exit full screen':'Full screen',
       scrFull?'Back to the pane beside the slide (Escape)'
@@ -464,6 +463,18 @@
     scrFull=!!on;
     var p=scrPane(); if(!p) return;
     p.classList.toggle('scr-full',scrFull);
+    /* the Files tab on the window's edge would lie over the script's name:
+       it stands down while the script fills the window (app.css fp-under),
+       however the pane is later shut */
+    var ft=document.getElementById('filespane-tab');
+    if(ft&&scrFull&&!ft.classList.contains('fp-under')){
+      ft.classList.add('fp-under');
+      var t=setInterval(function(){
+        var q=scrPane();
+        if(q&&!q.hidden&&q.classList.contains('scr-full')) return;
+        clearInterval(t);ft.classList.remove('fp-under');
+      },500);
+    }
     var had=scrBusy();
     scrRender(true);
     if(had||scrFull) scrFocusEd();

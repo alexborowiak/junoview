@@ -446,7 +446,8 @@ def test_nothing_the_check_finds_is_reported_as_an_error(out):
         "function renderStdPane(){")[0]
     assert "sev:'err'" not in std
     assert "No text formatting differences found." in out
-    assert "No clear differences found. Use Style system to name text types." in out
+    assert ("No clear differences found. Use Style system to give boxes "
+            "text styles.") in out
 
 
 # ------------------------------------------------------------- the strip
@@ -694,7 +695,7 @@ def test_a_named_cut_has_a_complete_lifecycle(out):
     assert "if(!Object.keys(pres.cuts).length) delete pres.cuts;" in delete
     assert "if(wasActive) showCut='';" in delete
     assert delete.count("markDirty();") == 1
-    assert "in no other custom show will be in every one again." in delete
+    assert "' will now be in every custom show.'" in delete
 
 
 def test_a_cut_filter_belongs_to_one_deck_and_one_run(out):

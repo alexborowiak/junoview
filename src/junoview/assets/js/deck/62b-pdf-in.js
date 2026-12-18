@@ -484,7 +484,8 @@
         bindFile(pres.name,null);
         fileName=pr.name+'.junoview.html';
         if(canPickFile) setTarget('file');
-        toast(word+(n===1?' is':' are')+' a new presentation',6000);
+        toast('A new presentation from \u201c'+o.file+'\u201d, '+n
+          +' slide'+(n===1?'':'s'),6000);
       });
     }
     if(o.to==='slides'){

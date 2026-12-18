@@ -2,16 +2,16 @@
  {
   "img": "step-1.webp",
   "caption": "Double-click references.bib in the project's files",
-  "alt": "The references.bib page: the file's BibTeX on the left and three references on the right, notz2016, serreze2015 and stroeve2012, each with a Cite button.",
+  "alt": "File control of Sea ice study: the images, notes and talks folders, with Sea ice talk open, and references.bib at the foot of the list.",
   "ring": [
-   893,
-   188,
-   653,
-   449
+   92,
+   668,
+   181,
+   53
   ],
   "zoom": [
-   854,
-   138,
+   0,
+   188,
    732,
    549
   ]
@@ -19,16 +19,16 @@
  {
   "img": "step-2.webp",
   "caption": "Click Cite beside notz2016: the slide reads [1]",
-  "alt": "Slide 4 of Sea ice talk, What comes next, where the selected sentence about CO2 and September sea ice now ends in the citation [1].",
+  "alt": "The references.bib page: the file's BibTeX on the left and three sources on the right, notz2016, serreze2015 and stroeve2012, each with a Cite button.",
   "ring": [
-   130,
-   284,
-   68,
-   62
+   1388,
+   182,
+   94,
+   47
   ],
   "zoom": [
+   944,
    0,
-   105,
    560,
    420
   ]
@@ -36,18 +36,18 @@
  {
   "img": "step-3.webp",
   "caption": "Click References › Cross-reference, then Figure 1",
-  "alt": "Insert a reference in the Field notes logbook: the logbook's sections, then the slides and the two numbered figures of Sea ice talk, Figure 1 labelled fig:extent.",
+  "alt": "Cross-reference in the Field notes logbook: the logbook's sections, then the slides and the two numbered figures of Sea ice talk, Figure 1 labelled fig:extent.",
   "ring": [
-   44,
-   812,
-   776,
-   92
+   158,
+   595,
+   1053,
+   73
   ],
   "zoom": [
-   4,
-   358,
-   856,
-   642
+   118,
+   150,
+   1133,
+   850
   ]
  },
  {
@@ -55,14 +55,14 @@
   "caption": "See Figure 1 in Sea ice talk: renumbered if slides move",
   "alt": "A paragraph of Field notes ending See Figure 1 in Sea ice talk, a reference to the chart on slide 2 of the presentation.",
   "ring": [
-   264,
-   308,
-   304,
-   56
+   756,
+   362,
+   250,
+   46
   ],
   "zoom": [
-   136,
-   126,
+   601,
+   175,
    560,
    420
   ]

@@ -26,7 +26,7 @@
   function kitKeep(fn){
     idbPut(KIT_KEY,JSON.stringify(kitMine)).then(function(){if(fn) fn(true);},
       function(e){
-        toast('This browser had no room for the brand kit: '
+        toast('Could not save the brand kit: '
           +((e&&e.message)||e),8000);
         if(fn) fn(false);
       });

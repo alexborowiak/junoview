@@ -1359,16 +1359,16 @@ def test_the_review_says_what_its_right_column_is_from_one_map():
                   [["sea_ice", "sea_ice"], {"sea_ice": "sea_ice.ipynb"}],
                   [["a", "b"], {"b": "b.ipynb"}],
                   [["a", "b"], {"a": "a.ipynb", "b": "b.ipynb"}]])
-    assert got[0] == ("Saved in the deck is on the left; the source now is "
+    assert got[0] == ("Saved in the file is on the left; the source now is "
                       "on the right. Position, size and crop stay unchanged.")
-    assert got[1] == ("Saved in the deck is on the left; on the right, the "
+    assert got[1] == ("Saved in the file is on the left; on the right, the "
                       "notebook as Junoview last read sea_ice.ipynb. "
                       "Position, size and crop stay unchanged.")
-    assert got[2] == ("Saved in the deck is on the left; on the right, the "
+    assert got[2] == ("Saved in the file is on the left; on the right, the "
                       "source now, or for b.ipynb, the notebook as Junoview "
                       "last read the file. Position, size and crop stay "
                       "unchanged.")
-    assert got[3].startswith("Saved in the deck is on the left; on the "
+    assert got[3].startswith("Saved in the file is on the left; on the "
                              "right, the notebook as Junoview last read "
                              "a.ipynb and b.ipynb.")
     review = lift_fn(deck, "reviewFigureUpdates")
@@ -1682,8 +1682,8 @@ def test_an_unloaded_tab_is_said_unloaded_at_every_door():
             in pane)
     assert "+(asleep.length===1?' is':' are')+' unloaded';" in pane
     prov = lift_fn(deck, "renderProvPane")
-    assert "figAsleepSays(p.asleep)+'. This is the copy saved with the " \
-        "deck.']," in prov
+    assert "figAsleepSays(p.asleep)+'. This is the copy saved in this " \
+        "file.']," in prov
 
 
 def test_putting_figures_back_draws_the_check_pane_again():

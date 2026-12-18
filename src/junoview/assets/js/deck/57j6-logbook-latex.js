@@ -364,8 +364,23 @@
     setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
     var figs=(tex.match(/\\includegraphics/g)||[]).length,
       bib=/\\bibliography[{]/.test(tex);
-    toast('Saved the .tex file'+(figs?'. It names '+figs+(figs===1
+    /* the sources it cites go with it, under the name the file looks for */
+    var bibOut=false;
+    if(bib&&typeof citeBibText==='function'&&typeof citeUsed==='function'){
+      var lib=bibLib(),keys=citeUsed().filter(function(k){return !!lib[k];});
+      if(keys.length){
+        bibOut=true;
+        var bb=document.createElement('a');
+        bb.href=URL.createObjectURL(new Blob([citeBibText(keys,lib)],
+          {type:'application/x-bibtex'}));
+        bb.download='references.bib';
+        setTimeout(function(){bb.click();
+          setTimeout(function(){URL.revokeObjectURL(bb.href);},2000);},400);
+      }
+    }
+    toast('Saved the .tex file'+(bibOut?' and references.bib beside it':'')
+      +(figs?'. It names '+figs+(figs===1
       ?' picture':' pictures')+' to save beside it':'')
-      +(bib?'. Its sources: References, Export .bib, as references.bib':''),
+      +(bib&&!bibOut?'. Its sources: References, Export .bib, as references.bib':''),
       (figs||bib)?9000:undefined);
   }

@@ -6,13 +6,13 @@ Opt-in like the theme matrix (it needs Playwright's Chromium): set
 and apply, Make as collection's items and links) run in the ordinary
 suite: tests/test_collection_to_slides.py.
 
-1. A collection of cells and notes; Make as presentation with one box
+1. A collection of cells and notes; Make slides with one box
    left out and two reordered: the deck has those slides, in that order,
    with their figures drawn from the kept copies.
 2. A slide edited; a note added in the collection; Update from the
    collection keeps the edit, adds the note's slide at its place, and is
    one Ctrl+Z.
-3. Back to the collection and Open as slides switch tabs, and neither
+3. Back to the collection and Open slides switch tabs, and neither
    draws again what is already drawn.
 4. A reload keeps the links both ways.
 5. Make as collection from a deck: a new collection, linked back; renamed,
@@ -21,7 +21,7 @@ suite: tests/test_collection_to_slides.py.
 
 Also covered:
 - A button with nothing behind it is not drawn; the dialog keeps the
-  keyboard; Back parks the editor and Open as slides shows it again without
+  keyboard; Back parks the editor and Open slides shows it again without
   drawing it, while a change made while it was parked draws it again; Make
   is one Ctrl+Z; a collection edited away from its own tab, or made by Make
   as collection, reaches junoview_project.json and the readout says so
@@ -239,12 +239,12 @@ def test_a_collection_becomes_a_presentation_and_back(app):
     items = _model(pg)["items"]
     assert len(items) > 10
     assert [i["k"] for i in items[-2:]] == ["note", "note"]
-    # nothing made from it yet: Open as slides waits until there is -- not
+    # nothing made from it yet: Open slides waits until there is -- not
     # drawn at all, so the head's row holds the five that do something
-    assert _door_box(pg, "Open as slides") == [0, 0]
-    assert _door_box(pg, "Make as presentation")[0] > 0
-    # -- Make as presentation: one box left out, two moved ------------------
-    assert _col_btn(pg, "Make as presentation")
+    assert _door_box(pg, "Open slides") == [0, 0]
+    assert _door_box(pg, "Make slides")[0] > 0
+    # -- Make slides: one box left out, two moved ------------------
+    assert _col_btn(pg, "Make slides")
     pg.wait_for_timeout(400)
     rows = pg.evaluate("[...document.querySelectorAll('.cps-row')]"
                        ".map(r=>r.dataset.id)")
@@ -350,8 +350,8 @@ def test_a_collection_becomes_a_presentation_and_back(app):
         outside.append(pg.evaluate("!document.querySelector('#deck')"
                                    ".contains(document.activeElement)"))
     assert all(outside)
-    # -- Open as slides: the deck in hand, its slide where you left it -----
-    assert _col_btn(pg, "Open as slides")
+    # -- Open slides: the deck in hand, its slide where you left it -----
+    assert _col_btn(pg, "Open slides")
     pg.wait_for_timeout(600)
     assert pg.evaluate("SemApp.deckState()") == {"name": COL + " — slides",
                                                  "slide": k}
@@ -372,7 +372,7 @@ def test_a_collection_becomes_a_presentation_and_back(app):
     pg.wait_for_timeout(600)
     pg.evaluate("[..." + COLTAB + ".querySelectorAll('.card')]"
                 ".forEach(c=>c.__mark=1)")
-    assert _col_btn(pg, "Open as slides")
+    assert _col_btn(pg, "Open slides")
     pg.wait_for_timeout(600)
     assert pg.evaluate("[...document.querySelectorAll('#film-list .film-row"
                        "')].every(r=>r.__mark)")
@@ -383,7 +383,7 @@ def test_a_collection_becomes_a_presentation_and_back(app):
     # -- a note added in the collection, then Update -------------------------
     _add_note(pg, "# Added later\n\nA note added after the slides.")
     late = _model(pg)["items"][-1]["id"]
-    assert _col_btn(pg, "Open as slides")
+    assert _col_btn(pg, "Open slides")
     pg.wait_for_timeout(700)
     pg.evaluate("document.querySelector('#mi-colupd').click()")
     pg.wait_for_timeout(500)
@@ -391,7 +391,7 @@ def test_a_collection_becomes_a_presentation_and_back(app):
                         ".ask-row-lab')].map(l=>l.textContent)")
     assert asked[0] == "Add 1 new slide"
     # the box left out is offered, never assumed
-    assert "Add 1 left out before" in asked
+    assert "Add 1 not added last time" in asked
     n0 = len(d2["slides"])
     pg.click("#ask-ok")
     pg.wait_for_timeout(800)
@@ -427,7 +427,7 @@ def test_a_collection_becomes_a_presentation_and_back(app):
     pg.wait_for_timeout(800)
     assert pg.evaluate("SemApp.active") == "col::" + COL
     assert not pg.evaluate("[..." + COLTAB + ".querySelectorAll('.col-tools"
-                           " .col-btn')].find(b=>/Open as slides/.test("
+                           " .col-btn')].find(b=>/Open slides/.test("
                            "b.textContent)).hidden")
     assert errs == [], errs
     ctx.close()
@@ -498,8 +498,8 @@ def test_a_deck_becomes_a_collection_linked_back(app):
 
 
 def _make(pg, name=COL, untick=()):
-    """Make as presentation from the head's door, through the dialog"""
-    assert _col_btn(pg, "Make as presentation")
+    """Make slides from the head's door, through the dialog"""
+    assert _col_btn(pg, "Make slides")
     pg.wait_for_timeout(600)
     for i in untick:
         pg.click(f".cps-row:nth-child({i + 1}) .cps-ck")
@@ -513,7 +513,7 @@ def _make(pg, name=COL, untick=()):
 
 def test_back_parks_the_editor_and_a_change_draws_it_again(app):
     """Back to the collection parks the editor (laid out, not drawn) and
-    Open as slides shows it as it was -- unless something it shows changed
+    Open slides shows it as it was -- unless something it shows changed
     while it was parked: then it is the editor's own resume, drawn again
     for the window and the theme it comes back to."""
     ctx, pg, errs = _page(app)
@@ -530,7 +530,7 @@ def test_back_parks_the_editor_and_a_change_draws_it_again(app):
     pg.wait_for_timeout(600)
     pg.set_viewport_size({"width": 1280, "height": 600})
     pg.wait_for_timeout(400)
-    assert _col_btn(pg, "Open as slides")
+    assert _col_btn(pg, "Open slides")
     pg.wait_for_timeout(800)
     assert pg.evaluate("SemApp.deckState()") == {"name": made, "slide": 2}
     assert not pg.evaluate("window.__stage===document.querySelector('#deck "
@@ -544,7 +544,7 @@ def test_back_parks_the_editor_and_a_change_draws_it_again(app):
     pg.evaluate("window.__stage=document.querySelector('#deck .annot-layer')")
     pg.evaluate("SemTheme.applyScheme('light')")
     pg.wait_for_timeout(300)
-    assert _col_btn(pg, "Open as slides")
+    assert _col_btn(pg, "Open slides")
     pg.wait_for_timeout(800)
     assert not pg.evaluate("window.__stage===document.querySelector('#deck "
                            ".annot-layer')")
@@ -590,7 +590,7 @@ TAB_MARKS = ("sel=>[...document.querySelectorAll(sel)].filter(t=>"
 
 
 def test_open_as_slides_marks_the_decks_tab(app):
-    """After Back and Open as slides the tabs must mark the deck as the one
+    """After Back and Open slides the tabs must mark the deck as the one
     on screen, not the collection, without waiting for a slide move. Back
     draws them with the editor down and the quick way back (cpsResume) never
     draws them again, so they are marked after the switch's first frame, as
@@ -607,7 +607,7 @@ def test_open_as_slides_marks_the_decks_tab(app):
         pg.click("#where-col")
         pg.wait_for_timeout(700)
         assert made not in pg.evaluate(TAB_MARKS, sel), at
-        assert _col_btn(pg, "Open as slides")
+        assert _col_btn(pg, "Open slides")
         pg.wait_for_timeout(900)
         assert not pg.evaluate("document.querySelector('#deck').hidden")
         # no slide moved: the deck on screen is the one marked
@@ -628,7 +628,7 @@ def test_back_makes_the_page_live_a_frame_after_the_switch(app):
     """Back to the collection makes the page behind live again (un-inerting
     it restyles all of it) after the switch's first frame, at idle, and
     hands it the keyboard then. It always comes back live, and an editor
-    shown again before then (Back and Open as slides in one go) keeps the
+    shown again before then (Back and Open slides in one go) keeps the
     page inert behind it."""
     ctx, pg, errs = _page(app)
     _collection(pg)
@@ -644,13 +644,13 @@ def test_back_makes_the_page_live_a_frame_after_the_switch(app):
         assert pg.evaluate("!document.querySelector('#deck')"
                            ".contains(document.activeElement)")
         # and the page answers a click: the collection's own door
-        assert _col_btn(pg, "Open as slides")
+        assert _col_btn(pg, "Open slides")
         pg.wait_for_timeout(700)
         assert pg.evaluate(DOCS_INERT) == [True, "true"]
     # Back, and straight back to the slides before the page was made live
     pg.evaluate("()=>{document.querySelector('#where-col').click();"
                 "const el=" + COLTAB + ";[...el.querySelectorAll("
-                "'.col-tools .col-btn')].find(b=>/Open as slides/.test("
+                "'.col-tools .col-btn')].find(b=>/Open slides/.test("
                 "b.textContent)).click();}")
     pg.wait_for_timeout(900)
     assert not pg.evaluate("document.querySelector('#deck').hidden")
@@ -660,7 +660,7 @@ def test_back_makes_the_page_live_a_frame_after_the_switch(app):
 
 
 def test_make_is_one_ctrl_z_and_the_door_waits(app):
-    """Make as presentation is a step Ctrl+Z takes back, from the new deck
+    """Make slides is a step Ctrl+Z takes back, from the new deck
     as it was made: the deck goes, the collection is on screen, no other
     deck is opened in its place -- and the toast's Undo does the same."""
     ctx, pg, errs = _page(app, 1280, 600, "light")
@@ -680,7 +680,7 @@ def test_make_is_one_ctrl_z_and_the_door_waits(app):
     assert pg.evaluate("SemColSlides.decksOf(" + json.dumps(COL) + ")") == []
     assert "is deleted" in pg.evaluate(
         "document.querySelector('#doc-toast').textContent")
-    assert _door_box(pg, "Open as slides") == [0, 0]
+    assert _door_box(pg, "Open slides") == [0, 0]
     # no other deck put on the tab strip in its place
     assert pg.evaluate(tabs) == tabs0
     # the toast's Undo: the same, and the editor holds the collection
@@ -730,7 +730,7 @@ def test_the_collection_reaches_the_project_file(app):
     assert "“" + COL + "” has changes" not in pg.evaluate(owed)[1]
     assert any("Added after Back" in (it.get("md") or "")
                for it in _model(pg)["items"])
-    assert _col_btn(pg, "Open as slides")
+    assert _col_btn(pg, "Open slides")
     pg.wait_for_timeout(600)
     pg.click("#where-col")
     pg.wait_for_timeout(600)
@@ -754,7 +754,7 @@ LEAVE_ASKS = ("(()=>{const e=new Event('beforeunload',{cancelable:true});"
 
 @pytest.mark.parametrize("how", ["saved", "just made"])
 def test_a_made_deck_reaches_the_project_file_on_its_own(app, how):
-    """A deck made by Make as presentation with nothing else edited must
+    """A deck made by Make slides with nothing else edited must
     reach junoview_project.json. A new deck is a change and is written soon:
     within 10 s the file holds the deck (linked, every slide) and the
     collection, the readout says saved and leaving the page does not ask.
@@ -809,9 +809,10 @@ def test_a_made_deck_reaches_the_project_file_on_its_own(app, how):
 
 
 def test_the_update_dialog_fits_a_laptop(app):
-    """Every row Update can ask -- new boxes, slides whose box left, words
-    changed on both sides, boxes left out before, the order -- inside its
-    box at 1280x600, and its title readable in the light theme."""
+    """Every row Update can ask -- new boxes, slides removed from the
+    collection, words changed on both sides, boxes not added last time,
+    the order -- inside its box at 1280x600, and its title readable in
+    the light theme."""
     ctx, pg, errs = _page(app, 1280, 600, "light")
     _collection(pg)
     _add_note(pg, "# Findings\n\nThe ridge persists.")
@@ -855,18 +856,18 @@ def test_the_update_dialog_fits_a_laptop(app):
     _add_note(pg, "# Later\n\nA new one.")
     pg.evaluate("""(()=>{const el=""" + COLTAB + """;
       const c=el.querySelectorAll('.card')[5];
-      const b=[...c.querySelectorAll('.col-btn')].find(b=>/^Up/
+      const b=[...c.querySelectorAll('.col-btn')].find(b=>/^Earlier/
         .test(b.textContent.trim()));b&&b.click();})()""")
     pg.wait_for_timeout(500)
-    assert _col_btn(pg, "Open as slides")
+    assert _col_btn(pg, "Open slides")
     pg.wait_for_timeout(900)
     pg.evaluate("document.querySelector('#mi-colupd').click()")
     pg.wait_for_timeout(600)
     labs = pg.evaluate("[...document.querySelectorAll('#ask-rows "
                        ".ask-row-lab')].map(l=>l.textContent)")
     assert any(x.startswith("Add 1 new slide") for x in labs), labs
-    assert any("whose box left" in x for x in labs), labs
-    assert any("left out before" in x for x in labs), labs
+    assert any("removed from the collection" in x for x in labs), labs
+    assert any("not added last time" in x for x in labs), labs
     assert any("changed on both sides" in x for x in labs), labs
     # one line over the rows, the rest behind the title's "?"
     said = pg.evaluate("""(()=>{const q=document.querySelector('#ask-q');
@@ -983,7 +984,7 @@ def test_a_closed_deck_follows_its_collection_with_no_draft(app):
 
 
 def test_open_as_slides_is_there_after_going_back(app):
-    """After Make as presentation and then back to the collection, Open as
+    """After Make slides and then back to the collection, Open as
     slides must be on the collection's head (not only when its feed is drawn
     or shown again), since the deck exists. The way back is the corner's
     Collection chip."""
@@ -1002,10 +1003,10 @@ def test_open_as_slides_is_there_after_going_back(app):
     pg.wait_for_timeout(1000)
     assert pg.evaluate("document.querySelector('#deck').hidden")
     assert pg.evaluate("SemApp.active") == "col::" + COL
-    w, h = _door_box(pg, "Open as slides")
+    w, h = _door_box(pg, "Open slides")
     assert w > 0 and h > 0
     # and it opens the deck
-    assert _col_btn(pg, "Open as slides")
+    assert _col_btn(pg, "Open slides")
     pg.wait_for_timeout(900)
     assert pg.evaluate("SemApp.deckState().name") == made
     assert errs == [], errs
@@ -1206,7 +1207,7 @@ def _one_row(pg, where):
 def test_the_heads_tool_row_is_one_row_in_every_layout(app, size, scheme):
     """A toolbar row never wraps. With a deck made, the head's six controls
     need 794px, and with the tabs at the side at 1366x657 the row has less,
-    so Open as slides must not go to a second line. The row fits as the
+    so Open slides must not go to a second line. The row fits as the
     ribbons do: short words first (the least used first), then a More
     button, an icon and its word, whose menu holds the folded controls by
     their whole names. Tabs on top and at the side, light and dark, at both
@@ -1222,9 +1223,9 @@ def test_the_heads_tool_row_is_one_row_in_every_layout(app, size, scheme):
     pg.click("#where-col")
     pg.wait_for_timeout(700)
     seen["side linked"] = _one_row(pg, "side linked")
-    # the Feed | Canvas pair first, then the eight buttons (Text and Shape
-    # after Note)
-    assert len(seen["side linked"]["words"]) == 9
+    # the Feed | Canvas pair first, then the nine buttons (Text, Shape and
+    # Picture after Note)
+    assert len(seen["side linked"]["words"]) == 10
     assert seen["side linked"]["words"][0] == "Feed\nCanvas"
     pg.evaluate("SemApp.setFilesAt('top')")
     pg.wait_for_timeout(700)
@@ -1238,12 +1239,13 @@ def test_the_heads_tool_row_is_one_row_in_every_layout(app, size, scheme):
     pg.set_viewport_size({"width": 860, "height": size[1]})
     pg.wait_for_timeout(700)
     narrow = _one_row(pg, "narrow")
-    # Add text and Add a shape share Add a note's rank and sit after it, so
-    # they fold after Add a cell and before it
-    rank = ["Rename", "Update from notebooks", "Add a cell", "Add a shape",
-            "Add text", "Add a note", "Make as presentation", "Open as slides"]
+    # Add text, Add a shape and Add a picture share Add a note's rank and
+    # sit after it, so they fold after Add a cell and before it
+    rank = ["Rename", "Update from notebooks", "Add a cell", "Add a picture",
+            "Add a shape", "Add text", "Add a note", "Make slides",
+            "Open slides"]
     folded = narrow["folded"]
-    assert folded and "Open as slides" not in folded, narrow
+    assert folded and "Open slides" not in folded, narrow
     assert sorted(folded, key=rank.index) == rank[:len(folded)], narrow
     # More's menu: the folded doors by their whole names; a row presses
     # the door itself

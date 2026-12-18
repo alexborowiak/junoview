@@ -49,7 +49,7 @@ def test_the_catalogue_is_a_pile_not_a_handful(out):
                    "journey-poster-first", "density-one-row",
                    "web-canvas-rail", "radical-ten-then-more"], ids
     # a stored id from the old hundred lands on Default, said out loud
-    assert "Your ribbon layout was retired \\u2014 back to " in out
+    assert "That ribbon layout no longer exists. Using " in out
 
 
 def test_every_layout_places_exactly_the_same_controls(out):

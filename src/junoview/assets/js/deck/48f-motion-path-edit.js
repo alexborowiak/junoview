@@ -85,7 +85,7 @@
     var idxs=t.idxs.filter(function(i){return mopMovable(t.s.annots[i]);});
     if(!idxs.length){
       toast(t.a.k==='arrow'&&(t.a.c1||t.a.c2)
-        ?'This line is joined to something, so it goes where that goes'
+        ?'This line is attached to an object and moves with it'
         :'This is locked, so it stays where it is');
       return;
     }
@@ -765,7 +765,7 @@
     var armed=typeof seqOn==='function'&&seqOn();
     b.disabled=!can||armed;
     b.title=can?'Move this along a path on a click'
-      :(t?'This line is joined to something, so it goes where that goes'
+      :(t?'This line is attached to an object and moves with it'
         :'Select something on the slide first');
     var on=!!(t&&t.p)&&!armed,o=on?mopOpt(t.p):null;
     b.setAttribute('aria-pressed',on?'true':'false');
@@ -883,9 +883,9 @@
     if(st.mode==='after') cfgRange(host,'Wait',st.after||1,0.1,
       Math.max(10,st.after),0.1,function(v){return animAfterSay(v);},
       'Seconds after what is before it',function(v){mopStartSet('after',v);});
-    cfgRange(host,'Starts after',o.dl,0,Math.max(10,o.dl),0.1,function(v){
-      return v?(+(+v).toFixed(2)+' s'):'straight away';},
-      'Seconds it waits on its click before it moves',function(v){
+    cfgRange(host,'Delay',o.dl,0,Math.max(10,o.dl),0.1,function(v){
+      return v?(+(+v).toFixed(2)+' s'):'none';},
+      'Seconds to wait after the click before it moves',function(v){
         mopSet1('dl',Math.round(v*100)/100);});
     cfgRange(host,'Repeat',o.rep,0,Math.max(20,o.rep),1,function(v){
       return v?(v+(+v===1?' time':' times')):'until the slide ends';},
@@ -913,7 +913,7 @@
     }
     act('Play it here','Goes along this path on the slide',function(){
       mopPreview(true);});
-    act('Other way round','The same path, gone along the other way',mopOther);
+    act('Reverse','The same path, from its end to its start',mopOther);
     act('Remove path','The object stays on the slide',function(){
       mopRemove(null);});
   }

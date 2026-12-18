@@ -14,7 +14,10 @@ def test_draw_shape_svg_has_an_outline_for_the_css_shapes():
     body = js.split("function drawShapeSvg(")[1].split("\n  }\n")[0]
     assert "p.setAttribute('d',SHAPE_PATHS[shp]||(shp==='ellipse'" in body
     assert "'M1 50 A49 49 0 1 0 99 50 A49 49 0 1 0 1 50 Z'" in body
-    assert "shp==='rect'?'M1 1 H99 V99 H1 Z':''" in body
+    assert "shp==='rect'?'M1 1 H99 V99 H1 Z'" in body
+    # ...and a merged shape draws its own rings
+    assert "(shp==='free'&&typeof shbRingsD==='function')?shbRingsD(a.rings):''" \
+        in body
 
 
 def test_the_css_shapes_really_are_absent_from_the_path_table():

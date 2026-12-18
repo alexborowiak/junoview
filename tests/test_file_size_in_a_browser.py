@@ -234,11 +234,15 @@ def test_a_save_writes_each_picture_once_and_the_file_opens_again(pg):
 
 
 def _open_file_size(pg):
-    pg.click("#dc-target")
+    """Opens File > Make this file smaller, and its More."""
+    pg.click("#dc-file")
     pg.wait_for_timeout(250)
     pg.click("#sv-size")
     pg.wait_for_selector("#fsz-dlg:not([hidden])")
-    return _weighed(pg, "m=>!!m")
+    m = _weighed(pg, "m=>!!m")
+    pg.evaluate("document.getElementById('fsz-more').open=true")
+    pg.wait_for_timeout(100)
+    return m
 
 
 def _weighed(pg, test):
@@ -254,25 +258,27 @@ def test_file_size_weighs_the_file_and_holds_the_two_switches(pg):
     pg.click("#dc-save")
     pg.wait_for_function("window.__writes.length>=2")
     pg.wait_for_timeout(900)
-    # the door: a row of Save's own menu, an icon and its words
-    pg.click("#dc-target")
+    # the door: a row of the File menu, by what it is for
+    pg.click("#dc-file")
     pg.wait_for_timeout(250)
     row = pg.evaluate("""(()=>{const b=document.querySelector('#sv-size');
       const r=b.getBoundingClientRect();
-      return {t:b.textContent.trim(),icon:!!b.querySelector('svg'),
+      return {t:b.textContent.trim(),
         w:r.width,h:r.height,
-        in:!!b.closest('#target-menu')};})()""")
-    assert row == {"t": "File size", "icon": True, "w": row["w"],
+        in:!!b.closest('#dc-menu')};})()""")
+    assert row == {"t": "Make this file smaller", "w": row["w"],
                    "h": row["h"], "in": True}
     assert row["w"] > 60 and row["h"] > 16
     _shot(pg, "file-size-menu")
     pg.click("#sv-size")
     pg.wait_for_selector("#fsz-dlg:not([hidden])")
     m = _weighed(pg, "m=>!!m")
+    pg.evaluate("document.getElementById('fsz-more').open=true")
+    pg.wait_for_timeout(100)
     # the menu went, the dialog is inside the editor, the focus on Done
     state = pg.evaluate("""(()=>{const d=document.querySelector('#fsz-dlg');
       const b=d.querySelector('.aa-box').getBoundingClientRect();
-      return {menu:document.querySelector('#target-menu').hidden,
+      return {menu:document.querySelector('#dc-menu').hidden,
         inDeck:!!d.closest('#deck'),focus:document.activeElement.id,
         fits:b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=innerHeight,
         once:document.querySelector('#fsz-once').checked,
@@ -330,7 +336,7 @@ def test_file_size_weighs_the_file_and_holds_the_two_switches(pg):
     on = _weighed(pg, "m=>m.once===true")
     assert on["whole"] == m["whole"]
 
-    # Indent the file's text, on: a value a line, and the cost it said
+    # Put each value on a separate line, on: a value a line, and the cost it said
     pg.click("#fsz-indent")
     ind = _weighed(pg, "m=>m.indent===true")
     assert abs(ind["whole"] - (m["whole"] + m["indentAdds"])) < 32
@@ -355,11 +361,11 @@ def test_file_size_weighs_the_file_and_holds_the_two_switches(pg):
     pg.keyboard.type("file size")
     pg.wait_for_function(
         "[...document.querySelectorAll('#rbn-search-list .rbn-search-row')]"
-        ".some(r=>/File size/.test(r.textContent))")
+        ".some(r=>/Make this file smaller/.test(r.textContent))")
     first_row = pg.evaluate(
         "document.querySelector('#rbn-search-list .rbn-search-row')"
         ".textContent")
-    assert "File size" in first_row and "Save" in first_row
+    assert "Make this file smaller" in first_row and "File" in first_row
     pg.keyboard.press("Enter")
     pg.wait_for_selector("#fsz-dlg:not([hidden])")
     _weighed(pg, "m=>!!m")
@@ -403,39 +409,38 @@ def test_file_size_names_the_file_and_says_where_save_writes_none(pg):
     now -- and names the file once the presentation saves to one."""
     m = _open_file_size(pg)
     said = _said(pg)
-    assert said[0]["head"] == ("talk.junoview.html, as File › Download a "
-                               "copy would write the file now")
+    assert said[0]["head"] == ("talk.junoview.html, if downloaded now")
     assert said[0]["why"] == (
         "This presentation is kept in the project file, "
         "junoview_project.json. Save writes the project file, not "
         "measured here. The figures are for File › Download a copy.")
-    assert said[1] == {
-        "head": "How Junoview writes files",
-        "why": "Kept in this browser, for every file Junoview writes from "
-               "this browser."}
+    assert said[2] == {
+        "head": "Every file saved from this browser",
+        "why": "These settings are kept in this browser, for every file "
+               "Junoview writes from it, not for this file alone."}
     # ...and they are: the copy's bytes
     assert m["whole"] == pg.evaluate(
         "new Blob([window.SemDeckFileHtml()]).size")
     _shot(pg, "file-size-project-file")
-    # Escape closes, and the focus is back on Save's arrow, which opened
-    # the menu File size is in (it was left on the page, at the top)
+    # Escape closes, and the focus is back on File, which opened the menu
+    # the row is in (it was left on the page, at the top)
     pg.keyboard.press("Escape")
-    assert _closed(pg) == "dc-target"
+    assert _closed(pg) == "dc-file"
     _save_to_a_file(pg, "my talk.junoview.html")
     _open_file_size(pg)
     said = _said(pg)
-    assert said[0] == {"head": "my talk.junoview.html, as Junoview would "
-                               "write the file now", "why": ""}
-    assert said[1]["why"] == (
-        "Kept in this browser, for every file Junoview writes from this "
-        "browser. The next save writes my talk.junoview.html with these "
+    assert said[0] == {"head": "my talk.junoview.html, if saved now", "why": ""}
+    assert said[2]["why"] == (
+        "These settings are kept in this browser, for every file "
+        "Junoview writes from it, not for this file alone. "
+        "The next save writes my talk.junoview.html with these "
         "settings.")
     # Done and a click on the shade hand the focus back the same way
     pg.click("#fsz-done")
-    assert _closed(pg) == "dc-target"
+    assert _closed(pg) == "dc-file"
     _open_file_size(pg)
     pg.mouse.click(6, 6)
-    assert _closed(pg) == "dc-target"
+    assert _closed(pg) == "dc-file"
 
 
 def test_the_two_switches_are_kept_across_a_reload(pg):
@@ -497,7 +502,8 @@ def test_the_search_words_of_file_size_are_no_other_commands(pg):
         rows = pg.evaluate(
             "[...document.querySelectorAll('#rbn-search-list > *')]"
             ".map(r=>r.textContent)")
-        assert not [r for r in rows if "File size" in r], (word, rows)
+        assert not [r for r in rows if "Make this file smaller" in r], (
+            word, rows)
         if word == "indent":
             assert rows and rows[0].startswith("Indent"), rows
         pg.keyboard.press("Escape")
@@ -543,13 +549,13 @@ def test_in_a_project_file_size_names_the_projects_file_of_the_presentation(
     # the project is in this browser only: no save writes a file
     _open_file_size(pg)
     said = _said(pg)
-    assert said[0]["head"] == ("Alpha.junoview.html, as File › Download a "
-                               "copy would write the file now")
+    assert said[0]["head"] == ("Alpha.junoview.html, if downloaded now")
     assert said[0]["why"].startswith(
         "This presentation is kept in this browser only, in the project "
         "“Proj”. Save writes no file of this presentation.")
-    assert said[1]["why"] == ("Kept in this browser, for every file "
-                              "Junoview writes from this browser.")
+    assert said[2]["why"] == (
+        "These settings are kept in this browser, for every file "
+        "Junoview writes from it, not for this file alone.")
     pg.keyboard.press("Escape")
     _closed(pg)
     # saved as a folder on this computer: a file for each presentation
@@ -564,9 +570,8 @@ def test_in_a_project_file_size_names_the_projects_file_of_the_presentation(
     pg.wait_for_timeout(1500)
     m = _open_file_size(pg)
     said = _said(pg)
-    assert said[0] == {"head": "Alpha.junoview.html, as Junoview would "
-                               "write the file now", "why": ""}
-    assert said[1]["why"] == EACH
+    assert said[0] == {"head": "Alpha.junoview.html, if saved now", "why": ""}
+    assert said[2]["why"] == EACH
     # the figure is that file's: what the project wrote for Alpha
     disk = pg.evaluate("window.__ls()")
     assert abs(m["whole"] - disk[name]) < 400, (m["whole"], disk)
@@ -578,10 +583,12 @@ def test_in_a_project_file_size_names_the_projects_file_of_the_presentation(
 #: what File size says of a project kept as a folder on this computer:
 #: while the folder is written as the settings are, and once a setting
 #: has changed since the folder was last written
-EACH = ("Kept in this browser, for every file Junoview writes from this "
-        "browser. Each file in “Proj” uses these settings when saved.")
-EVERY = ("Kept in this browser, for every file Junoview writes from this "
-         "browser. A setting has changed: the next save rewrites every "
+EACH = ("These settings are kept in this browser, for every file "
+        "Junoview writes from it, not for this file alone. "
+        "Each file in “Proj” uses these settings when saved.")
+EVERY = ("These settings are kept in this browser, for every file "
+         "Junoview writes from it, not for this file alone. "
+         "A setting has changed: the next save rewrites every "
          "file in “Proj”.")
 FILES = ["Proj.junoview/Alpha.junoview.html",
          "Proj.junoview/Beta.junoview.html",
@@ -611,7 +618,7 @@ def _switch(pg, box, test):
     _open_file_size(pg)
     pg.click(box)
     _weighed(pg, test)
-    why = _said(pg)[1]["why"]
+    why = _said(pg)[2]["why"]
     pg.click("#fsz-done")
     _closed(pg)
     return why
@@ -655,7 +662,7 @@ def test_a_changed_switch_takes_every_file_of_the_project_with_it(pg):
     assert pg.evaluate("SemApp.deckState().name") == "Proj - Alpha"
     # the settings as the folder was written: each file when it is saved
     _open_file_size(pg)
-    assert _said(pg)[1]["why"] == EACH
+    assert _said(pg)[2]["why"] == EACH
     pg.click("#fsz-done")
     _closed(pg)
 
@@ -681,7 +688,7 @@ def test_a_changed_switch_takes_every_file_of_the_project_with_it(pg):
     # the folder is as the settings are, and the dialog says so
     pg.wait_for_timeout(600)
     _open_file_size(pg)
-    assert _said(pg)[1]["why"] == EACH
+    assert _said(pg)[2]["why"] == EACH
     pg.click("#fsz-done")
     _closed(pg)
     assert pg.evaluate(

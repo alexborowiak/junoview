@@ -494,11 +494,14 @@ body.light .navitem.ckmain-print .dot,body.light .nk.ckmain-print .dot{
   border-radius:4px;transition:transform .15s,color .15s;}
 .var-chev:hover{color:var(--chrome-ink);}
 .varrow.open .var-chev{transform:rotate(90deg);}
-.var-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+/* the name takes its whole width, up to half the row; the kind beside
+   it gives way first */
+.var-name{flex:1 0 auto;min-width:min(6ch,40%);max-width:50%;
+  overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;font-family:var(--mono);font-size:12px;
   color:var(--chrome-ink);text-decoration:none;}
 .var-name:hover{color:var(--chrome-ink);text-decoration:underline;}
-.var-type{flex:none;font-family:var(--mono);font-size:9.5px;
+.var-type{flex:0 1 auto;min-width:3em;font-family:var(--mono);font-size:9.5px;
   color:var(--chrome-ink-2);background:var(--surface-hover);border-radius:4px;
   padding:1px 5px;max-width:92px;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
@@ -653,6 +656,14 @@ body.light .navitem.ckmain-print .dot,body.light .nk.ckmain-print .dot{
 .sectionhead-l3 h2{font-size:calc(17px * var(--hd-size,1));}
 .sectionhead-l3{padding-top:10px;border-bottom:none;padding-bottom:2px;}
 .sectionhead-l3 .eyebrow{font-size:11px;margin-bottom:3px;}
+/* a narrow window: the eye and Hide all, shown on hover, sit in the
+   head's top corner instead of taking the heading's width */
+@media(max-width:700px){
+  .sectionhead{position:relative;}
+  .sectionhead>.sec-eye,.sectionhead>.sec-hideall{position:absolute;top:0;}
+  .sectionhead>.sec-hideall{right:0;}
+  .sectionhead>.sec-eye{right:86px;}
+}
 .section.sec-l2 .sectionhead{margin-left:14px;}
 .section.sec-l3 .sectionhead{margin-left:28px;}
 /* main-view section controls: a collapse chevron (left) + a hide eye (right,
@@ -1225,6 +1236,9 @@ pre.result,pre.stream,pre.error{font-family:var(--mono);font-size:12px;
 /* one thing printed after another: a gap, not two boxes back to back */
 .cb-out>pre+pre{margin-top:8px;}
 pre.error{background:#fbf0ee;border-color:#f0d2cc;color:#8a3221;}
+/* what a library wrote to the error stream: a warning, quieter than an
+   error */
+pre.stream.ot-warning{background:#fbf6ea;border-color:#ecdcb4;color:#6e5212;}
 /* a huge printout (1000s of lines) scrolls inside a capped box in the
    document + raw views instead of running the whole page on. Short
    outputs are unaffected; slide frames keep their own sizing. */
@@ -1356,6 +1370,8 @@ pre.code .op{color:#9fb1c0;}
 /* ---------- focus ---------- */
 a:focus-visible,button:focus-visible,.toggle:focus-visible{
   outline:2px solid var(--focus);outline-offset:2px;}
+/* pressed with the pointer: no ring until a key moves to it (app.js) */
+[data-jvpf]:focus-visible{outline:none!important;}
 
 /* ---------- responsive ---------- */
 @media (max-width:860px){
@@ -1379,6 +1395,16 @@ a:focus-visible,button:focus-visible,.toggle:focus-visible{
   .sectionhead-l3 h2{font-size:16px;}
   .section.sec-l2 .sectionhead{margin-left:8px;}
   .section.sec-l3 .sectionhead{margin-left:16px;}
+}
+/* a phone: a card's title has a line of its own above the card's
+   buttons, which wrap. On one line the buttons squeezed the title to
+   nothing and ran under Show code. */
+@media (max-width:599.98px){
+  .cardhead{flex-wrap:wrap;row-gap:6px;}
+  .cardhead .cardtitle{order:-1;flex:1 1 100%;}
+  .section>.card[data-noout="1"]>.cardhead{grid-column:1/-1;}
+  .section>.card[data-noout="1"]>.codewrap>.codetoggle{grid-column:1/-1;
+    grid-row:auto;justify-self:start;}
 }
 
 @media (prefers-reduced-motion:reduce){

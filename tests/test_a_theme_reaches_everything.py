@@ -765,8 +765,8 @@ def test_a_slide_border_is_born_without_a_colour():
     assert "+'px '+(tokVal(s.border.c||'@accent')||'#39a9c0');" in js  # print
     assert "color:tokVal(ent.s.border.c||'@accent')||'#39a9c0'," in js  # pptx
     # the first chip of the border's colours is the deck's Accent
-    assert ("    var ac=bgSw(m,'','Accent \\u2014 the deck\\u2019s, follows "
-            "the theme','bg-acc');") in js
+    assert ("    var ac=bgSw(m,'','Accent \\u2014 the presentation\\u2019s, "
+            "follows the theme','bg-acc');") in js
 
 
 def test_a_chart_series_picked_in_the_pane_is_the_author_s():

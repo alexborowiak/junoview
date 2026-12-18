@@ -125,7 +125,7 @@ def test_a_copy_with_every_part_unlinked_leaves_the_talk_linked():
 def test_a_talk_with_no_parts_is_told_so():
     body = _STUB.replace("link:{deck:'methods',sig:'x'}", "x:1")
     out = _run(("partsUnlinkedCopy", "partFree", "partUnlockAnnot"), body)
-    assert out["made"] == "" and "no parts" in out["said"]
+    assert out["made"] == "" and "no linked slides" in out["said"]
 
 
 def test_the_bar_sits_under_the_slide_with_words_and_icons():

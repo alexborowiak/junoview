@@ -198,12 +198,12 @@ def test_the_angle_has_two_buttons_you_can_hit(pg):
     assert box[0] >= 24 and box[1] >= 24
     pg.click("#rb-rot-up")
     pg.wait_for_timeout(200)
-    assert pg.input_value("#rb-rot") == "0.1"
+    assert pg.input_value("#rb-rot") == "1"
     pg.keyboard.down("Shift")
     pg.click("#rb-rot-up")
     pg.keyboard.up("Shift")
     pg.wait_for_timeout(200)
-    assert pg.input_value("#rb-rot") == "15.1"
+    assert pg.input_value("#rb-rot") == "16"
     pg.click("#rb-rot-dn")
     pg.wait_for_timeout(200)
     assert pg.input_value("#rb-rot") == "15"
@@ -334,11 +334,14 @@ def test_the_colour_menu_reads_and_highlight_is_for_words(pg):
     labs = pg.evaluate("[...document.querySelectorAll('#fmt-txcol-menu "
                        ".fmt-lab,#fmt-txcol-menu .cp-head')].filter(e=>"
                        "e.getClientRects().length).map(e=>e.textContent)")
-    assert labs[-3:] == ["Deck colours", "Standard colours",
+    assert labs[-3:] == ["Theme colours", "Standard colours",
                          "Any other colour"]
     # a colour menu's target is picked at its top, and a line has no text to
-    # highlight
-    assert pg.evaluate(TARGETS) == ["Colour"]
+    # highlight: one target is no choice, so no tab row, and the heading
+    # names what it colours
+    assert pg.evaluate(TARGETS) == []
+    assert pg.evaluate("document.getElementById('fmt-txcol-head')"
+                       ".textContent") == "Line colour"
     tops = pg.evaluate("[...new Set([...document.querySelectorAll("
                        "'#fmt-txcol-menu .sw-tokrow .sw')].map(s=>"
                        "Math.round(s.getBoundingClientRect().top)))]")
@@ -635,5 +638,6 @@ def test_font_stays_open_on_a_1300px_window(pg):
         if w < 1280:
             continue
         assert not pg.evaluate("[...document.querySelectorAll('#edit-tools "
-                               ".rbn-grp.rbn-folded')].filter(g=>"
+                               ".rbn-grp.rbn-folded:not(.rbn-foldfirst)')]"
+                               ".filter(g=>"
                                "g.getClientRects().length).length"), w

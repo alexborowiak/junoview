@@ -234,7 +234,7 @@ def test_tying_acts_on_the_whole_selection(out):
     same rule fmtApply follows."""
     assert "function selIdxs(){" in out
     assert "function tieSel(a,frame,mode){" in out
-    # a flip book cannot be tied to itself
+    # a flip book cannot be linked to itself
     assert "if(!x||x.k==='flip') return;" in out
 
 
@@ -375,10 +375,11 @@ def test_a_page_can_be_added_and_taken_away(out):
     assert "a.pg.push({t:'',h:''});" in out
     assert "function textDropPage(idx,n){" in out
     assert "if(!a.pg.length) delete a.pg;" in out
-    # offered for one text box at a time, and never folded away
+    # offered for one text box at a time; a text box's menu leads with
+    # cut, copy, paste and stacking, so the pages wait behind More
     assert "if(pgA&&pgA.k==='text'&&typeof textAddPage==='function'){" in out
     assert "menuHead(m,'flip book');" in out
-    assert "'chart':1,'shows with':1,'flip book':1," in out
+    assert "var CM_TX_FOLD={'flip book':1,'repeat on slides':1," in out
 
 
 def test_text_pages_and_figures_walk_in_pairs(out):

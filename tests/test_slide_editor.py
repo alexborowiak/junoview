@@ -51,7 +51,7 @@ def test_presentation_opens_in_editor_with_one_mode_toggle(out):
     # One mode toggle (dc-edit) swaps slide-editor <-> notebook view; the old
     # separate "et-notebook" button, "Done" and the "Back to slide" pill are
     # gone
-    assert "Swap to notebooks" in out and "Swap to edit view" in out
+    assert "Swap to notebooks" in out and "Edit slides" in out
     assert 'id="et-notebook"' not in out
     assert 'id="et-done"' not in out and 'id="slide-return"' not in out
 
@@ -374,7 +374,7 @@ def test_slides_have_their_own_background_and_border(out):
     assert 'id="bg-colour-btn"' in out and 'id="bg-scope"' in out
     # slide > master > deck: the slide's colour still wins
     # The last fallback is the deck's own Page background token, not a
-    # literal, so changing it in Deck colours takes effect. Its default is
+    # literal, so changing it in Theme colours takes effect. Its default is
     # this colour, so nothing moves by default.
     # One resolver for the page's colour: the token is the store, and a
     # saved pres.pageBg is absorbed into it by normPres
@@ -461,7 +461,7 @@ def test_linked_copies_are_a_persistent_side_pane_not_ribbon_tiles(out):
     assert "show('#fmt-cmp-addwrap',isNum&&selCount>=1);" in out
     assert "show('#fmt-cmp-find',false);" in out
     # a count of the other copies, never "no others yet"
-    assert "others===1?'One linked copy':(others+' linked copies')" in out
+    assert "others===1?'One clone':(others+' clones')" in out
     assert ":'no others yet')" not in out
 
 
@@ -1058,7 +1058,7 @@ def test_paste_here_is_reachable_from_where_you_clicked(out):
     # ("Make every Caption box match this")
     assert "row('Make every '+typeLabel(typeKeyOf(fa),false,fa)" in out
     assert "Apply this look to other objects" not in out
-    assert "row('Save as a named variation'" in out
+    assert "row('New style based on '+styleDef(fa.style).label" in out
     # a right-click picks but never drags; otherwise the menu would open on
     # top of a move gesture this handler had already started
     assert ('if(ev.button===2\n           '
@@ -1328,7 +1328,7 @@ def test_select_by_has_two_doors_and_neither_costs_ribbon_width(out):
     assert "row('Select objects like this on this slide','Select objects " \
         "of the same kind, style or colour'," in out
     assert "'objects',function(){openSelectByMenu(btn);});" in out
-    assert "menuHead(m,'select on this slide');" in out
+    assert "?'select on the board':'select on this slide');" in out
     # a long menu scrolls vertically and never horizontally; it is three
     # word columns at about the same width
     assert (".canvas-menu{display:grid;grid-template-columns:repeat(3,"
@@ -1938,13 +1938,13 @@ def test_shared_colours_have_a_permanent_home_door(out):
     assert 'id="dsg-tokens"' in out
     tokens = out[out.index('id="dsg-tokens"'):]
     tokens = tokens[:tokens.index("</button>")]
-    assert '<svg class="bic"' in tokens and "Deck colours" in tokens
+    assert '<svg class="bic"' in tokens and "Theme colours" in tokens
     # the tooltip names the five colours the rows are
     assert "page, words, headings, boxes, lines" in tokens
     assert "var b=$('#dsg-tokens');" in out
     assert "openTokenPicker(this);" in out
     assert "['k:tokens','This deck" not in out
-    assert "Deck colours" in out
+    assert "Theme colours" in out
 
 
 def test_the_deck_registry_survives_a_save(out):
@@ -2241,7 +2241,7 @@ def test_everything_that_moves_an_item_goes_through_one_inverse(out):
 
 
 def test_a_caption_is_tied_to_its_figure_not_grouped_with_it(out):
-    """A caption is tied to its figure, not grouped with it. Grouping makes
+    """A caption is linked to its figure, not grouped with it. Grouping makes
     several things move together, but it is the wrong model:
 
     * a group is symmetric and this relationship is not: the caption
@@ -2571,7 +2571,7 @@ def test_the_figure_lint_is_honest_about_what_it_can_read(out):
     assert "var svg=body.querySelector&&body.querySelector('svg');" in out
     # the deck-wide question, in the pane that already asks it
     assert "function appendFigLint(list){" in out
-    assert "menuHead(list,'figures across the deck');" in out
+    assert "menuHead(list,'figures across the '" in out
 
 
 def test_the_typeface_finding_has_no_fix_button(out):
@@ -2581,7 +2581,7 @@ def test_the_typeface_finding_has_no_fix_button(out):
     """
     assert "list:fams[fk[fk.length-1]],\n        act:null});" in out
     assert "if(f.act&&f.fix){" in out
-    assert "+'rcParams.'," in out
+    assert "+'notebook (matplotlib: rcParams).'," in out
     # ...and it says how many figures could even be asked
     assert "+read+' SVG figure'" in out
 
@@ -2710,14 +2710,14 @@ def test_deleting_a_figure_unties_its_caption(out):
     # nothing left to say and would render where a number had been
     assert "fmapDel=fmapDel||figNumbers();" in out
     assert r"c.text=String(c.text||'').replace(/\{fig\}/g,nDel);" in out
-    assert "+' untied — the text is still there');" in out
+    assert "+' detached. The text is still there');" in out
 
 
 def test_the_caption_rows_carry_icons_like_their_neighbours(out):
     """Every caption row carries an icon, like its neighbours in the menu.
     """
     assert "'It moves and resizes with the figure','link');" in out
-    assert "+'figure’s number and renumbers itself when slides move',\n" \
+    assert "+'when slides move',\n" \
         "            'numbers');" in out
     assert "            null,'unlink');" in out
     # one row for every figure of the project (its words name the figure or
@@ -3112,11 +3112,12 @@ def test_reading_order_has_a_door_where_you_would_look(out):
     """The canvas right-click (order is a slide property, offered with
     or without a selection) and the Timeline pane (builds follow it)."""
     # named for what the panel is: the order on this slide
-    ellipsis = "row('Order on this slide'"   # no "..."
+    ellipsis = "'Order on this slide',''"   # no "..."
     # (the pane has no copy of its own; the canvas menu keeps the button,
-    # and the double-click quick menu has one too)
+    # and the double-click quick menu has one too; a board's says "the
+    # board")
     assert out.count(ellipsis) == 2, out.count(ellipsis)
-    assert "menuHead(m,'slide');" in out
+    assert "menuHead(m,bOne?'board':'slide');" in out
 
 
 def test_rord_is_schema_and_survives_the_python_rebuild():
@@ -3366,7 +3367,7 @@ def test_the_flip_book_tie_has_a_door_from_the_thing_being_tied(out):
     sweep = "if(x.k==='flip'&&flipFrames(x).length)"
     assert sweep + "{tieBooks.push(xi);return;}" in out
     assert "if(tieBooks.length&&tieMine.length" in out
-    # a flip book is not tied to itself
+    # a flip book is not linked to itself
     assert "var x=(tieS.annots||[])[i];return x&&x.k!=='flip';});" in out
     # the row reflects the tie that already exists rather than lying
     assert "var tied=one&&one.fb===bk.fid&&one.fbf!=null;" in out
@@ -3396,7 +3397,7 @@ def test_the_slide_mark_counts_the_clicks_the_space_bar_will_take(out):
     names a button that exists ("Timeline" is retired).
     """
     assert "var nbuild=slideStops(s);" in out
-    assert "' to walk this slide'" in out
+    assert "' on this slide'" in out
     # (the tab is Animation now; the live mark says so too)
     assert "'\\nOpen Animation to see the order');" in out
     assert "Insert \u25b8 Animations" not in out
@@ -3421,7 +3422,7 @@ def test_removing_animations_says_what_is_left(out):
     # two-page text box would take "0 clicks" while the strip said 1)
     assert "var left=slideStops(s);" in out
     # Remove all takes exits and movements too, and says so
-    assert "'Nothing here has an entrance, exit or movement, but the '" in out
+    assert "'Nothing here is animated. The slide still takes '" in out
     assert "        if(animOut(a)!=null){delete a.out;nx++;}" in out
     assert "        if(a.motion){delete a.motion;delete a.mo;nm++;}" in out
     assert "' left, stepping the flip book')" in out
@@ -3438,10 +3439,12 @@ def test_removing_animations_says_what_is_left(out):
 
 
 def test_the_shows_with_section_is_not_folded_away(out):
-    """The "shows with" section is not foldable: a foldable section would put
-    the button behind another button.
+    """The "shows with" section stays in sight on a picture or a shape: a
+    foldable section would put the button behind another button. A text
+    box's menu leads with the everyday rows and folds it with the pages.
     """
-    assert "'chart':1,'shows with':1,'flip book':1," in out
+    assert "'chart':1,'shows with':1,'repeat on slides':1," in out
+    assert "'shows with':1,'default style':1};" in out
 
 
 def test_the_build_list_shows_every_stop_not_only_the_builds(out):

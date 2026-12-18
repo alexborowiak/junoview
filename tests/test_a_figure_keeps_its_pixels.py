@@ -231,7 +231,7 @@ def test_a_figure_update_is_reviewed_before_it_writes(out):
     assert "  function reviewFigureUpdates(list,unread){" in out
     # figReviewNote supplies the line, and it says what the right column is
     # from the same map as the captions
-    assert "return 'Saved in the deck is on the left; the source '" in out
+    assert "return 'Saved in the file is on the left; the source '" in out
     assert "intro.textContent=figReviewNote(" in out
     assert "keep.innerHTML=bic('none')+' Keep current'" in out
     assert "?'new version':('all '+rows.length+' new versions')" in out
@@ -254,8 +254,8 @@ def test_the_live_switch_says_what_it_will_do_on_hover(out):
     """Both states of the live switch explain themselves on hover: either
     one can be the surprising one."""
     assert ("          ?('Reloads from the notebook each time. Click to "
-            "keep the deck’s copy instead.')") in out
-    assert ("          :('The deck’s copy is shown. Click to make it a "
+            "keep the file’s copy instead.')") in out
+    assert ("          :('The file’s copy is shown. Click to make it a "
             "live link to the notebook.')") in out
     assert "      act(live?'Live link':'Kept'," in out
 
@@ -1078,7 +1078,7 @@ def test_the_door_promises_only_what_this_mode_can_do(out):
     assert "  function picCanEmbed(){return APP.mode==='app';}" in out
     assert "      picCanEmbed()\n        ? 'A file path or web address" in out
     # read and kept even here; a refusing site leaves it a link
-    assert "        : 'A web address. It is read and kept in the deck," in out
+    assert "        : 'A web address. The picture is saved in the file" in out
     # the editor's own question, not the browser's prompt()
     assert ("          label:picCanEmbed()?"
             "'A path on this computer, or a web address'") in out

@@ -25,6 +25,7 @@ PURE = ("jnColors", "jnColor", "jnIdOk", "jnId", "jnDueOk", "jnLabelOf",
         "jnAliasesOf", "jnLinkAttrs",
         "jnNorm", "jnNormCards", "jnNumber", "jnBoardNorm",
         "jnViewsNorm", "jnViewKinds", "jnPropsNorm",
+        "jnTblLayNorm", "jnTblNorm", "jnThWords",
         "jnPropDefsNorm", "jnTypeNorm",
         "jnTypesNorm", "jnTypeIcons", "jnPropKinds", "jnLinkRe",
         "jnLinkHtmlOf", "jnLinksOf")

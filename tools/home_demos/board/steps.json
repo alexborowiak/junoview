@@ -4,14 +4,14 @@
   "caption": "Click Starboards on Home, then New starboard",
   "alt": "Home with Starboards chosen: the New starboard and Open/Import buttons above the list of starboards.",
   "ring": [
-   6,
-   210,
-   253,
-   82
+   9,
+   236,
+   241,
+   70
   ],
   "zoom": [
    0,
-   41,
+   61,
    560,
    420
   ]
@@ -19,15 +19,15 @@
  {
   "img": "step-2.webp",
   "caption": "On the Home tab, click See everything to zoom out",
-  "alt": "The Ideas board starboard zoomed out: a chart, coloured notes and a reading list, with the starting star between the chart and the notes.",
+  "alt": "The Ideas board starboard zoomed out: the question, a chart, coloured notes and a reading list, with See everything on the Home tab.",
   "ring": [
-   415,
-   28,
-   92,
-   74
+   411,
+   73,
+   90,
+   70
   ],
   "zoom": [
-   181,
+   176,
    0,
    560,
    420
@@ -38,14 +38,14 @@
   "caption": "Scroll to move across the board; Ctrl+scroll zooms in",
   "alt": "The same board zoomed in on four coloured notes about why September sea ice is shrinking, beside the chart of the difference from the 1981 to 2010 mean.",
   "ring": [
-   405,
-   179,
-   919,
-   395
+   647,
+   344,
+   792,
+   333
   ],
   "zoom": [
-   364,
-   1,
+   543,
+   88,
    1000,
    750
   ]
@@ -53,15 +53,15 @@
  {
   "img": "step-4.webp",
   "caption": "Click Starting point to go back to where the board opens",
-  "alt": "The board back at the starting point: the question Why is September ice shrinking?, the chart and the notes, with the star in the middle of the view.",
+  "alt": "The board back at the starting point: the question Why is September ice shrinking?, the chart and the four notes, with Starting point on the Home tab.",
   "ring": [
-   245,
-   28,
-   92,
-   74
+   238,
+   73,
+   87,
+   70
   ],
   "zoom": [
-   11,
+   2,
    0,
    560,
    420

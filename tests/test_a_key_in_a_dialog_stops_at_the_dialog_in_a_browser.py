@@ -186,11 +186,12 @@ def _diff(a: str, b: str) -> str:
 
 
 def _open_file_size(pg):
-    pg.click("#dc-target")
+    pg.click("#dc-file")
     pg.wait_for_timeout(250)
     pg.click("#sv-size")
     pg.wait_for_selector("#fsz-dlg:not([hidden])")
     pg.wait_for_function("!!(window.SemDeckFileSize()||{}).whole")
+    pg.evaluate("document.getElementById('fsz-more').open=true")
     pg.wait_for_timeout(150)
 
 
@@ -212,11 +213,12 @@ def test_file_size_from_its_own_door_keeps_the_slide_and_its_own_keys(
     # walks back
     pg.focus("#fsz-close")
     order = pg.evaluate("""[...document.querySelectorAll(
-      '#fsz-dlg button,#fsz-dlg input,#fsz-dlg select')]
+      '#fsz-dlg button,#fsz-dlg input,#fsz-dlg select,#fsz-dlg summary')]
       .filter(e=>e.getClientRects().length&&!e.disabled&&e.id
         &&!(e.type==='radio'&&!e.checked))
       .map(e=>e.id)""")
-    assert order[:3] == ["fsz-close", "fsz-once", "fsz-indent"], order
+    assert order[:5] == ["fsz-close", "fsz-small", "fsz-moresum", "fsz-once",
+                         "fsz-indent"], order
     assert order[-2:] == ["fsz-refresh", "fsz-done"], order
     n = len(order) - 1
     seen = []

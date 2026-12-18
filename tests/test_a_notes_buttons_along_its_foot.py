@@ -76,8 +76,7 @@ def test_the_buttons_say_what_the_note_has():
                 "fold:1},true)")
     assert [r[3] for r in rows] == [True, None, None, True, None, True, None]
     assert rows[0][4].startswith("This note is pinned to the top.")
-    assert rows[1][4] == ("This note is green. Press to change the colour "
-                          "of the note")
+    assert rows[1][4] == ("This note is green. Click to change the colour of the note")
     assert "on 2030-01-02" in rows[3][4]
     assert rows[5][4].startswith("Show the whole note on the board")
     # a page with no types to give has no Type
@@ -170,12 +169,16 @@ def test_this_notes_buttons_are_along_its_foot(browser, site, tmp_path):
         "Labels " + DOWN, "Date " + DOWN, "Type " + DOWN, "Collapse",
         "Other names", "Archive", "Copy, move or delete " + DOWN,
         "Open as page", "Close"]
-    # This note's buttons are one row, and what is done with the whole note
-    # the row under it
+    # the buttons are a column down the note's right, beside its words, in
+    # that order from the top, Close at the foot
     tops = pg.evaluate(TOPS)
-    assert len({tops[k] for k in ("Add " + DOWN, "Pin", "Other names")}) == 1
-    assert tops["Archive"] > tops["Pin"] + 20 and tops["Close"] == tops[
-        "Archive"], tops
+    order = ["Add " + DOWN, "Pin", "Other names", "Archive", "Close"]
+    assert [tops[k] for k in order] == sorted(tops[k] for k in order), tops
+    assert pg.evaluate("""() => {
+      const a=document.querySelector('.jn-modal .jn-ed-acts'),
+        w=document.querySelector('.jn-modal .jn-ed-in');
+      return a.getBoundingClientRect().left>=w.getBoundingClientRect().right-1;
+    }""")
     # the note's colour, from its own button, which wears it
     click(pg, ".jn-modal .jn-o-color")
     click(pg, '.jn-colors .jn-sw[title="Green"]')

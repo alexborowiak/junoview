@@ -223,7 +223,7 @@
     }
     /* the whole slide is a card, the first one: the ordinary editor,
        everything on it */
-    var wc=card('whole','Whole slide','everything, to edit as usual',
+    var wc=card('whole','Whole slide','every object, to edit as usual',
       'Edit the slide with everything on it, the ordinary way');
     wc.className='story-stop story-whole'+(storyAt==null?' on':'');
     wc.setAttribute('aria-pressed',(storyAt==null).toString());
@@ -261,8 +261,8 @@
           +' later'):('Click '+k));
         var c=card(k,title,what,
           k===0?'Edit the slide as it is before the first click'
-          :(wait?('Step '+k+' comes by itself, '+animAfterSay(wait)
-            +' after the one before it -- no click: '+what)
+          :(wait?('Step '+k+' starts by itself, '+animAfterSay(wait)
+            +' after the step before: '+what)
             :('Edit the slide as it is after click '+k+': '+what)));
         c.className='story-stop'+(storyAt===k?' on':'')
           +(wait?' story-auto':'');
@@ -499,13 +499,13 @@
       col.appendChild(b);
       return b;
     }
-    btn('story-play','play','Play from here','Play the slide from the lit stop. A '
-      +'click or Esc stops it',storyPlay);
+    btn('story-play','play','Play from here','Play from the step you '
+      +'selected. A click or Esc stops it',storyPlay);
     btn('story-in','appear','Arrives here','The selected objects arrive '
-      +'on the click that is lit',function(){
+      +'on the selected click',function(){
         storyPlace('in',selIdxs());});
-    btn('story-out','exit','Leaves here','The selected objects leave on '
-      +'the click that is lit',function(){
+    btn('story-out','exit','Leaves here','The selected objects leave on the '
+      +'selected click',function(){
         storyPlace('out',selIdxs());});
     setTimeout(storyActsSync,0);
     return col;
@@ -525,8 +525,8 @@
       if(!b) return;
       b.disabled=!can;
       var verb=b===bi?'arrive':'leave';
-      b.title=(k==null||k<1)?('Pick a click in the story first, then the '
-        +'objects to '+verb+' on it')
+      b.title=(k==null||k<1)?('Select a click first, then the objects to '
+        +verb+' on it')
         :(!sel.length?('Select what should '+verb+' on click '+k)
           :('The selected objects '+verb+' on click '+k));
     });

@@ -108,7 +108,7 @@
     var b=projRec(bn);
     if(!b) return Promise.resolve([]);
     if(b.group){
-      toast('Files need a project: a group of documents keeps none',7000);
+      toast('Make a project first, then add files to it',7000);
       return Promise.resolve([]);
     }
     var list=(items||[]).filter(function(it){return it&&it.file;});
@@ -133,7 +133,7 @@
       return new Promise(function(res){
         askYes({title:'Add '+ok.length+' files ('+projSizeWords(bytes)
           +') to the project?',
-          what:'This many pictures take room and time.',
+          what:'This is a lot of files. Adding them may be slow.',
           ok:'Add the files',cancel:'Not now'},function(y){
           res(y===true?projUploadGo(bn,dir,ok,o):[]);
         });
@@ -204,7 +204,7 @@
     var kind=it.kind||projUploadKind(name)||'text';
     if(kind==='deck') return projUploadDeck(bn,dir,file);
     if(kind!=='image'&&file.size>PROJ_TEXT_MAX){
-      toast('“'+name+'” is too big to keep as text in the project ('
+      toast('“'+name+'” was not added: it is too large ('
         +projSizeWords(file.size)+')',7000);
       return Promise.resolve('');
     }
@@ -442,8 +442,8 @@
         return;
       }
       if(!img&&file.size>PROJ_TEXT_MAX){
-        toast('Not replaced: '+file.name+' is too big to keep as text in the '
-          +'project ('+projSizeWords(file.size)+')',8000);
+        toast('Not replaced: '+file.name+' is too large ('
+          +projSizeWords(file.size)+')',8000);
         return;
       }
       return projReplaceGo(bn,id,file,h);
@@ -491,11 +491,11 @@
           after();
           var n=projUsesOf(bn,id).length;
           if(!n){toast('Replaced “'+nm+'” with '+file.name,5000);return;}
-          askYes({title:'Refresh the '+n+' place'+(n===1?'':'s')
-            +' the picture is used?',
+          askYes({title:'Update the picture in the '+n+' place'+(n===1?'':'s')
+            +' it is used?',
             what:'Each use of “'+nm+'” takes the new picture, keeping the '
               +'place and size on the slide.',
-            ok:'Refresh the pictures',cancel:'Not now'},function(y){
+            ok:'Update the pictures',cancel:'Not now'},function(y){
             if(y===true) projRefreshUses(bn,id);});
         });
       });
@@ -515,12 +515,12 @@
       r.files.forEach(function(x){if(x.id===id) delete x.from;});});
     projSrcHandleDel(id);
     delete projSrcSt[id];
-    if(typed) toast('Changed here, so “'+projBase(f.path)+'” is no longer kept '
-      +'in step with '+was,6000);
+    if(typed) toast('Changed here, so “'+projBase(f.path)+'” no longer '
+      +'updates from '+was,6000);
     else{
       projPageNoKeep=true;
-      toast('“'+projBase(f.path)+'” is no longer tied to '+was
-        +(projKindOf(f)==='image'?'':' — the words can be changed here now'),6000);
+      toast('“'+projBase(f.path)+'” is no longer linked to '+was
+        +(projKindOf(f)==='image'?'':'. The words can be changed here now'),6000);
     }
     if(projPageKey) projPageDraw();
     pjtRender();
@@ -595,7 +595,7 @@
       var big=!img&&file.size>PROJ_TEXT_MAX;
       if(big||(img?k!=='image':(k!=='bib'&&k!=='text'))){
         projSrcSet(id,'unreadable');
-        if(!quiet) toast(src+(big?' is too big to keep as text in the project ('
+        if(!quiet) toast(src+(big?' is too large ('
           +projSizeWords(file.size)+')':img?' is not a picture now':' is not text now')
           +': '+projBase(f.path)+' was left unchanged',8000);
         return {bad:1};
@@ -1179,8 +1179,8 @@
         +'on your computer in place of '+nm+'; the new file becomes the '
         +'source',function(){projReplaceAsk(bn,f.id);}));
     }
-    acts.appendChild(pfBtn(bic('unlink'),'Untie','Keep '+nm+' unchanged, no '
-      +'longer tied to '+projSrcWhat(f),function(){projSrcUntie(bn,f.id);}));
+    acts.appendChild(pfBtn(bic('unlink'),'Unlink','Keep '+nm+' unchanged, no '
+      +'longer linked to '+projSrcWhat(f),function(){projSrcUntie(bn,f.id);}));
     line.appendChild(acts);
     col.appendChild(line);
     projSrcCheck(bn,f.id,false,f);
@@ -1193,16 +1193,16 @@
     line.id='pfp-from';
     var ic=pfEl('span','pfp-from-ic');ic.innerHTML=bic('link');
     line.appendChild(ic);
-    line.appendChild(pfEl('span','pfp-from-w','Kept in step with '
-      +(f.from.name||projBase(f.path))+' on your computer until the words '
-      +'are changed here — '));
+    line.appendChild(pfEl('span','pfp-from-w','Updates from '
+      +(f.from.name||projBase(f.path))+' on your computer, until its words '
+      +'are changed here. '));
     var st=projSrcBadge(f.id);
     if(st&&projSrcState(f.id)!=='same'){line.appendChild(st);
       line.appendChild(document.createTextNode(' '));}
     var acts=pfEl('span','pfp-from-acts');
     acts.appendChild(pfBtn(bic('reload'),'Refresh from source','Read '
       +(f.from.name||'the file')+' again',function(){projSrcRefresh(bn,f.id);}));
-    acts.appendChild(pfBtn(bic('unlink'),'Untie','Keep the words unchanged, '
+    acts.appendChild(pfBtn(bic('unlink'),'Unlink','Keep the words unchanged, '
       +'no longer read again from '+(f.from.name||'the file'),
       function(){projSrcUntie(bn,f.id);}));
     line.appendChild(acts);
@@ -1279,7 +1279,7 @@
     bn=bn||projOn()||(typeof fdpName==='function'?fdpName():'');
     var b=projRec(bn);
     if(!b){toast('A notebook figure goes into a project: open a project first');return;}
-    if(b.group){toast('Files need a project: a group of documents keeps none',7000);
+    if(b.group){toast('Make a project first, then add files to it',7000);
       return;}
     var old=$('#pjt-nbpick');
     if(old) old.remove();
@@ -1370,7 +1370,18 @@
         sec.appendChild(hd);
         body.appendChild(sec);any=true;
       });
-      if(!any) body.appendChild(pfEl('p','pfp-hint','No notebook is open.'));
+      if(!any){
+        /* nothing to pick from: say so and offer the Open window's
+           notebook tab, which is where one is opened */
+        var none=pfEl('div','pjt-nbnone');
+        none.appendChild(pfEl('p','pfp-hint','No notebook is open. Open one '
+          +'to take its figures into the project.'));
+        var tb=$('#tab-open');
+        if(tb) none.appendChild(pfBtn(bic('nb'),'Open a notebook',
+          'Open a notebook, then pick the notebook’s figures here',function(){
+            ov.hidden=true;tb.click();}));
+        body.appendChild(none);
+      }
       filter();
     }
     draw();
@@ -1422,7 +1433,7 @@
         +'the figure from the notebook again';
     } else {
       st.textContent='Add to the project';
-      t.title='Add “'+name+'” to the project, tied to the notebook';
+      t.title='Add “'+name+'” to the project, linked to the notebook';
     }
     t.addEventListener('click',function(e){
       e.stopPropagation();

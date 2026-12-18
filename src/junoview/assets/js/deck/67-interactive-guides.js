@@ -40,6 +40,26 @@
     var o=gdObj(name);
     return o?$('#deck-stage .annot-layer .an-item[data-idx="'+o.i+'"]'):null;
   }
+  /* the clone of a named object on this slide (one of its set, placed
+     apart from it), and what draws it */
+  function gdCloneOf(name){
+    var o=gdObj(name),s=pres&&pres.slides[cur],as=(s&&s.annots)||[];
+    if(!o||!o.a.cmp) return null;
+    for(var i=0;i<as.length;i++){
+      var a=as[i];
+      if(i!==o.i&&a&&a.cmp===o.a.cmp&&a.cinst!==o.a.cinst) return {a:a,i:i};
+    }
+    return null;
+  }
+  function gdCloneEl(name){
+    var c=gdCloneOf(name);
+    return c?$('#deck-stage .annot-layer .an-item[data-idx="'+c.i+'"]'):null;
+  }
+  /* two boxes, in page percent, that do not overlap */
+  function gdApart(a,b){
+    return a.x+a.w<=b.x+0.5||b.x+b.w<=a.x+0.5
+      ||a.y+a.h<=b.y+0.5||b.y+b.h<=a.y+0.5;
+  }
   function gdPicked(names){
     var sel=cmpSelIdxs();
     return names.every(function(n){
@@ -57,6 +77,10 @@
     if(!e||e.hidden||e.closest('[hidden]')) return false;
     var r=e.getBoundingClientRect();
     return r.width>0&&r.height>0;
+  }
+  /* a logbook's Focus keeps a paragraph or a sentence lit (not Everything) */
+  function gdFocusOn(){
+    return typeof lbFocusMode==='function'&&!!lbFocusMode();
   }
   /* a row of the Style system's side list, and the Reset under it */
   function gdStyleRow(label){
@@ -98,6 +122,11 @@
     var c=gdCodeBox();
     var el=c?$('#deck-stage .annot-layer .an-item[data-idx="'+c.i+'"]'):null;
     return (el&&q)?$(q,el):el;
+  }
+  /* the practice code box is running (53c's runs in hand) */
+  function gdCodeRunning(){
+    var c=gdCodeBox();
+    return !!(c&&typeof cbOuts!=='undefined'&&cbOuts.get(c.a));
   }
   /* where on the empty slide to click: its middle, as a rect */
   function gdSlideSpot(){
@@ -198,6 +227,88 @@
        needs:function(){return gdPicked([name]);},
        done:function(){return gdOnTab(tab);}}];
   }
+  /* a notes page's board, and the note being written: in the box at the
+     top of the page, or open over it */
+  function gdJn(){return typeof jnPageB!=='undefined'&&jnUp()?jnPageB:null;}
+  function gdJnEd(){
+    var B=gdJn();
+    if(B&&B.take) return B.take;
+    return (B&&typeof jnOpenNow!=='undefined'&&jnOpenNow&&jnOpenNow.ed)||null;
+  }
+  function gdJnIn(q){var e=gdJnEd();return e?$(q,e.el):null;}
+  /* the note being written, else the first one kept (a practice page
+     starts with none), and its type */
+  function gdJnKept(){
+    var cs=(pres&&pres.cards)||[];
+    for(var i=0;i<cs.length;i++) if(cs[i]&&!cs[i].bin&&!cs[i].arch) return cs[i];
+    return null;
+  }
+  function gdJnNote(){var e=gdJnEd();return e?e.note():gdJnKept();}
+  function gdJnType(){
+    var n=gdJnNote();
+    return n&&n.type&&pres?jnTypeOf(pres.name,n.type):null;
+  }
+  /* a field added: the note's own, or one more on its type than the type
+     starts with (Add field puts a typed note's on its type). Pure. */
+  function gdJnGrown(n,t,start){
+    if(n&&Array.isArray(n.fields)&&n.fields.length) return true;
+    if(!t) return false;
+    var s=(start||[]).filter(function(x){return x.id===t.id;})[0];
+    return (t.props||[]).length>(s?(s.props||[]).length:0);
+  }
+  function gdJnField(){return gdJnGrown(gdJnNote(),gdJnType(),jnTypesStart());}
+  /* the field added, and where its value is written in the note */
+  function gdJnNewField(){
+    var n=gdJnNote(),t=gdJnType();
+    if(n&&Array.isArray(n.fields)&&n.fields.length)
+      return n.fields[n.fields.length-1];
+    return t&&gdJnField()?t.props[t.props.length-1]:null;
+  }
+  function gdJnFieldEl(){
+    var n=gdJnNote(),f=gdJnNewField();
+    return n&&f&&gdJnEd()?document.getElementById('jnp-'+f.id+'-'+n.id):null;
+  }
+  function gdJnView(v){var B=gdJn();return !!B&&B.host.classList.contains('is-'+v);}
+  /* a row of the Type menu, by its name; the type's row down the side */
+  function gdJnTypeRow(name){
+    return $$('.jn-typemenu button').filter(function(b){
+      return b.textContent.trim()===name;})[0]||null;
+  }
+  function gdJnSideRow(){
+    var t=gdJnType();
+    return t?$$('#deck-notes .jn-nav-type').filter(function(b){
+      return b.textContent.trim().indexOf(t.name)===0;})[0]||null:null;
+  }
+  /* the board shows the note's type on its own */
+  function gdJnShows(){
+    var B=gdJn(),t=gdJnType();
+    return !!B&&!!t&&B.st.view==='type'&&B.st.ntype===t.id;
+  }
+  /* the question on screen is this one ("New project") */
+  function gdAsked(t){
+    var a=$('#ask-t');
+    return gdShown('#ask-dlg')&&!!a&&a.textContent===t;
+  }
+  /* the Projects guide's practice project, while it is the one in hand,
+     the last file made in it, and that file's name in File control */
+  function gdProjIn(){
+    var r=gdRun;
+    return r&&r.proj&&binderOn()===r.proj?r.proj:'';
+  }
+  function gdProjFileNow(){
+    var m=(gdRun&&gdRun.made)||[];
+    return m.length?m[m.length-1]:'';
+  }
+  function gdProjRow(){
+    var f=gdProjFileNow();
+    var r=f?$$('#deck-folder .fdp-row').filter(function(x){
+      return x.dataset.deck===f;})[0]:null;
+    return r?$('.ct-go',r):null;
+  }
+  function gdProjOpen(){
+    var f=gdProjFileNow();
+    return !!f&&!!pres&&pres.name===f&&!$('#deck-folder')&&!projPageKey;
+  }
 
   /* ---- what a practice slide or file starts with ---- */
   function gdWords(x,y,w,said,style,name,more){
@@ -228,16 +339,18 @@
   }
   function gdTitle(said){return gdWords(5,6,90,said,'h1');}
   /* the text a practice logbook starts with: headings to list, a word
-     twice, a sentence that runs on */
-  var GD_LOG_TEXT='<h1>Blocking over the Tasman Sea</h1>'
+     twice, a sentence that runs on. A logbook's heading is a paragraph
+     wearing a heading style (data-st), as its templates write them: an
+     <h1> comes in as a plain line and Contents would list nothing. */
+  var GD_LOG_TEXT='<p data-st="h1">Blocking over the Tasman Sea</p>'
     +'<p>A block is a high that sits still for days and turns the weather '
     +'aside. This note looks at how often it happens in summer and what '
-    +'it does to the rain.</p><h2>How often</h2>'
+    +'it does to the rain.</p><p data-st="h2">How often</p>'
     +'<p>Blocked days vary from from year to year, with no clear trend '
     +'over the last forty summers, although the wettest summers were '
     +'nearly all ones with few blocked days and the driest were nearly all '
     +'ones with many, which is the pattern this note sets out to explain '
-    +'in the sections that follow.</p><h2>What it does</h2>'
+    +'in the sections that follow.</p><p data-st="h2">What it does</p>'
     +'<p>A blocked week is dry and still. The rain goes round it.</p>';
   function gdBoardTiles(){
     return [gdTile(8,14,24,16,'Question','Question','#3c7a89'),
@@ -247,14 +360,21 @@
   }
 
   /* ---- the guides, by kind ----
-     kind: pres (presentations and posters), log (logbooks) or star
-     (starboards). app.js GUIDE_MENU names the same guides, in the same
-     order, with what the list says about each. */
+     kind: pres (presentations and posters), log (logbooks), star
+     (starboards), notes (notes pages) or proj (projects). A project is no
+     file of its own: its guide runs on a practice presentation and goes
+     on in the practice project made from there (`here`), which is put
+     away as the guide ends (gdProjAway). app.js GUIDE_MENU names the same
+     guides, in the same order, with what the list says about each. */
   var GUIDES=[
     {id:'tour-pres',kind:'pres',name:'The basics',tour:1,
      end:'That is the editor',
      steps:[
-      {say:'This is the slide',sub:'Click anything on it to change it',
+      /* an empty slide has nothing on it to click: it is added to */
+      {say:'This is the slide',sub:function(){
+         var s=pres&&pres.slides[cur];
+         return (s&&(s.annots||[]).length)?'Click anything on it to change it'
+           :'Double-click it to add something';},
        at:'#deck-stage .slide',side:'right',next:1},
       {say:'Your slides',sub:'Drag one to move it',at:'#film-list',
        side:'right',next:1},
@@ -296,7 +416,7 @@
      end:'The answer shows under the code',
      practice:function(){return [gdTitle('Code that runs on the slide')];},
      steps:[
-      {say:'Click Objects',at:'#rbn-tab-images',
+      {say:'Click Insert',at:'#rbn-tab-images',
        done:function(){return gdOnTab('images')||!!gdCodeBox();}},
       {say:'Click Runnable code',at:'#et-runcode',
        needs:function(){return gdOnTab('images')||!!gdCodeBox();},
@@ -319,13 +439,16 @@
          if(ta) t=ta.value;
          if(t!==m.t){m.t=t;m.at=Date.now();return false;}
          return t.trim().length>2&&Date.now()-m.at>900;}},
-      {say:'Click Run',side:'left',
+      /* over once the answer is there, not as Run is pressed: Python can
+         take a while to start the first time */
+      {say:function(){return gdCodeRunning()?'Wait for the answer':'Click Run';},
+       side:'left',
        at:function(){return gdCodeEl('.an-code-run');},
        needs:function(){return !!gdCodeBox();},
-       done:function(){
-         var c=gdCodeBox();
-         return (gdHit('.an-code-run')&&!gdRun.down)
-           ||!!(c&&c.a.out&&typeof c.a.out==='object');}}]},
+       done:function(m){
+         var c=gdCodeBox(),on=gdCodeRunning();
+         if(on!==!!m.on){m.on=on;gdRun.key='';}
+         return !!(c&&c.a.out&&typeof c.a.out==='object');}}]},
     {id:'link',kind:'pres',name:'Link two pictures',
      end:'These two pictures stay the same size',
      practice:function(){
@@ -379,25 +502,51 @@
        done:function(){return gdOnTab('view')||gdShown('#selpane');}},
       {say:'Click Layers',at:'#objects-btn',
        done:function(){return gdShown('#selpane');}},
-      {say:'Hide Front',sub:'Click its eye',side:'left',
+      {say:'Hide Front',sub:'Click its eye',side:'left',clear:'#selpane',
        at:function(){return gdLayerRow('Front','eye');},
        needs:function(){return gdShown('#selpane');},
        done:function(){var o=gdObj('Front');return !!(o&&o.a.hide);}},
-      {say:'Lock Middle',sub:'Click its lock',side:'left',
+      {say:'Lock Middle',sub:'Click its lock',side:'left',clear:'#selpane',
        at:function(){return gdLayerRow('Middle','lock');},
        needs:function(){return gdShown('#selpane');},
        done:function(){
          var o=gdObj('Middle');return !!(o&&lockMode(o.a));}}]},
-    {id:'clone',kind:'pres',name:'Linked copies',
-     end:'Change one and every copy follows',
+    {id:'clone',kind:'pres',name:'Clones',
+     end:'Change one and every clone follows',
+     /* the box sits left of the middle: its clone, which lands on top of
+        it, has room to be dragged off to the right */
      practice:function(){
        return [gdTitle('One box, used again'),
-         gdTile(34,34,32,22,'Our project','Logo','#3c7a89')];
+         gdTile(10,34,30,22,'Our project','Logo','#3c7a89')];
      },
      steps:gdPickSteps('Logo','box','object','Object').concat([
-      {say:'Click Linked copy',at:'#fmt-cmp-add',
+      {say:'Click Clone',at:'#fmt-cmp-add',
        needs:function(){return gdPicked(['Logo'])&&gdOnTab('object');},
-       done:function(){var o=gdObj('Logo');return !!(o&&o.a.cmp);}}])},
+       done:function(){var o=gdObj('Logo');return !!(o&&o.a.cmp);}},
+      /* then one is changed, to see the other follow. A set that keeps
+         one spot puts its clones on the other slides: nothing here to
+         move, and these two steps are passed over. */
+      {say:'Drag the clone off the first one',
+       at:function(){return gdCloneEl('Logo');},
+       needs:function(){var o=gdObj('Logo');return !!(o&&o.a.cmp);},
+       done:function(){
+         var o=gdObj('Logo'),c=gdCloneOf('Logo');
+         return !c||(!gdRun.down&&gdApart(o.a,c.a));}},
+      {say:'Drag a corner of the clone',
+       sub:function(){
+         var o=gdObj('Logo'),d=o&&o.a.cmp&&typeof cmpStore==='function'
+           &&cmpStore()[o.a.cmp];
+         return d&&typeof cmpLinks==='function'&&cmpLinks(d).size
+           ?'The first one follows':'';},
+       at:function(){return gdCloneEl('Logo');},
+       needs:function(){var o=gdObj('Logo');return !!(o&&o.a.cmp);},
+       enter:function(m){
+         var c=gdCloneOf('Logo'),l=$('#deck-stage .annot-layer');
+         m.w=c?c.a.w:0;
+         if(c&&l) selectAnnot(l,c.i);},
+       done:function(m){
+         var c=gdCloneOf('Logo');
+         return !c||(Math.abs(c.a.w-m.w)>0.5&&!gdRun.down);}}])},
     {id:'anim',kind:'pres',name:'Animation',
      end:'It arrives on a click now',
      practice:function(){
@@ -417,7 +566,8 @@
          gdTile(6,34,26,22,'First','First','#3c7a89'),
          gdTile(37,34,26,22,'Second','Second','#7a5c9e'),
          gdTile(68,34,26,22,'Third','Third','#b5651d')]
-         .map(function(a,i){if(i) a.anim={type:'fade'};return a;});
+         /* one click each: a build step is one anim.order */
+         .map(function(a,i){if(i) a.anim={type:'fade',order:i};return a;});
      },
      steps:[
       {say:'Click Animation',opt:1,at:'#rbn-tab-animation',
@@ -428,7 +578,7 @@
        at:function(){return $$('#story-strip .story-stop')[2]||null;},
        needs:function(){return storyOpen();},click:1}]},
     {id:'versions',kind:'pres',name:'Slide versions',
-     end:'Present shows the master version',
+     end:'Present shows the main version',
      practice:function(){
        return [gdTitle('A slide to try two ways'),
          gdTile(30,36,40,26,'The first way','Way','#3c7a89')];
@@ -445,8 +595,22 @@
      steps:[
       {say:'Click Home',opt:1,at:'#rbn-tab-home',
        done:function(){return gdOnTab('home');}},
-      {say:'Click History',at:'#hm-history',click:1,
-       needs:function(){return gdOnTab('home');}}]},
+      {say:'Click History',at:'#hm-history',
+       needs:function(){return gdOnTab('home');},
+       done:function(){return !!$('#deck-history');}},
+      /* over once the list is there to read, not as the window opens:
+         the versions take a moment to be read. The sign goes under the
+         list, off the buttons beside it. */
+      {say:function(){return $('#dh-list .dh-snap')?'Each row is a version'
+         :'Versions show here';},
+       sub:function(){return $('#dh-list .dh-snap')
+         ?'Click one to see what changed':'';},
+       at:'#dh-list',side:'below',next:1,
+       needs:function(){return !!$('#deck-history');},
+       done:function(m){
+         var on=!!$('#dh-list .dh-snap');
+         if(on!==!!m.on){m.on=on;gdRun.key='';}
+         return !!m.next||(on&&gdHit('.dh-snap')&&!gdRun.down);}}]},
     {id:'scroll',kind:'pres',name:'Scroll view',
      end:'One long page of every slide',
      steps:[
@@ -473,11 +637,17 @@
        done:function(){return gdOnTab('lbreview')||gdShown('#proofpane');}},
       {say:'Click Proofread',at:'#lb-proof',
        done:function(){return gdShown('#proofpane');}},
-      {say:'Click a line to go to it',side:'left',
+      /* a text with nothing to find says so, and Next ends the guide */
+      {say:function(){
+         return $('#proofpane-body .cmt-empty')?'Nothing to look at in this text'
+           :'Click a line to go to it';},side:'left',next:1,
        at:function(){
          return $('#proofpane-body button,#proofpane-body .pf-row')
            ||$('#proofpane-body');},
-       needs:function(){return gdShown('#proofpane');},click:1}]},
+       needs:function(){return gdShown('#proofpane');},click:1,
+       done:function(m){
+         if(m.next) return true;
+         return !$('#proofpane-body .cmt-empty')&&!!m.pressed&&!gdRun.down;}}]},
     {id:'track',kind:'log',name:'Track changes',own:1,
      end:'Accepted changes are plain text again',
      steps:[
@@ -506,15 +676,18 @@
       {say:'Click View',opt:1,at:'#rbn-tab-view',
        done:function(){return gdOnTab('view')||gdShown('#lb-focus-menu');}},
       {say:'Click Focus',at:'#lb-focus',
-       done:function(){return gdShown('#lb-focus-menu');}},
-      {say:'Pick one',side:'left',
-       at:function(){return $('#lb-focus-menu button')||null;},
-       needs:function(){return gdShown('#lb-focus-menu');},click:1}]},
+       done:function(){return gdShown('#lb-focus-menu')||gdFocusOn();}},
+      /* the first row, Everything, is Focus off: the guide rings the
+         paragraph, and either part kept lit finishes it */
+      {say:'Click The paragraph being written',side:'left',
+       at:'#lb-focus-menu [data-focus="para"]',
+       needs:function(){return gdShown('#lb-focus-menu')||gdFocusOn();},
+       done:gdFocusOn}]},
 
     {id:'tour-star',kind:'star',name:'The basics',tour:1,
      end:'That is the starboard',
      steps:[
-      {say:'One board with no edges',sub:'Drag to pan, Ctrl+scroll to zoom',
+      {say:'One board with no edges',sub:'Scroll to pan, Ctrl+scroll to zoom',
        at:'#deck-stage',side:'right',next:1},
       {say:'See everything at once',at:'#sb-fit',next:1},
       {say:'Back to where it starts',at:'#sb-start-go',next:1},
@@ -528,15 +701,95 @@
        at:'#deck-stage',side:'right',next:1},
       {say:'Click Set starting point',at:'#sb-start-set',click:1},
       {say:'Click See everything',at:'#sb-fit',click:1},
-      {say:'Click Starting point',at:'#sb-start-go',click:1}]}];
+      {say:'Click Starting point',at:'#sb-start-go',click:1}]},
+
+    {id:'notes',kind:'notes',name:'Notes',own:1,
+     end:'Notes of one type, as a table',
+     steps:[
+      {say:'Click Take a note',at:'#deck-notes .jn-take-in',
+       done:function(){return !!gdJnNote();}},
+      /* the title, which the table's first column shows */
+      {say:'Give it a title',sub:'Click here and type',next:1,
+       at:function(){return gdJnIn('.jn-ed-title');},
+       needs:function(){return !!gdJnNote();}},
+      /* a narrow note keeps its options behind This note */
+      {say:function(){return gdJnIn('.jn-o-type')&&gdShown('.jn-o-type')
+         ?'Click Type':'Click This note';},
+       at:function(){return gdJnIn('.jn-o-type')&&gdShown('.jn-o-type')
+         ?gdJnIn('.jn-o-type'):gdJnIn('.jn-ed-opts');},
+       needs:function(){return !!gdJnEd()||!!gdJnType();},
+       done:function(){return gdShown('.jn-typemenu')||!!gdJnType();}},
+      {say:'Click Idea',sub:'Or another type',side:'right',
+       at:function(){return gdJnTypeRow('Idea');},
+       needs:function(){return gdShown('.jn-typemenu')||!!gdJnType();},
+       done:function(){return !!gdJnType();}},
+      {say:'Click Add field',
+       at:function(){return gdJnIn('.jn-prop-new');},
+       needs:function(){return (!!gdJnEd()&&!!gdJnType())||gdJnField();},
+       done:function(){return gdShown('.jn-fieldask')||gdJnField();}},
+      {say:'Name it, then click Add field',side:'right',
+       at:'.jn-fieldask .jn-fa-add',
+       needs:function(){return gdShown('.jn-fieldask')||gdJnField();},
+       done:gdJnField},
+      /* a field's column shows in the table once a note says something
+         for it */
+      {say:'Write something in it',next:1,at:gdJnFieldEl,
+       needs:function(){return !!gdJnEd()&&gdJnField();}},
+      {say:'Click Close',
+       at:function(){return gdJnIn('.jn-close');},
+       needs:function(){return !!gdJnEd()||(!!gdJnKept()&&!!gdJnType());},
+       done:function(){return !gdJnEd()&&!!gdJnKept()&&!!gdJnType();}},
+      {say:function(){var t=gdJnType();return 'Click '+(t?t.name:'its type');},
+       sub:'Under Types',side:'right',at:gdJnSideRow,
+       needs:function(){return !gdJnEd()&&!!gdJnType();},
+       done:gdJnShows},
+      {say:'Click Board',at:'#jn-vw-board',needs:gdJnShows,
+       done:function(){return gdJnView('board');}},
+      {say:'Click Table',at:'#jn-vw-table',needs:gdJnShows,
+       done:function(){return gdJnView('table');}}]},
+
+    {id:'project',kind:'proj',name:'Projects',
+     end:'Every file in the project, in one place',
+     here:function(run){return !!run.proj&&binderOn()===run.proj;},
+     steps:[
+      {say:'Click File',at:'#dc-file',
+       done:function(){return gdShown('#dc-menu')||gdAsked('New project')
+         ||!!gdProjIn();}},
+      {say:'Click Project',sub:'Under New',side:'right',
+       at:'#dc-menu .dc-mi[data-for="welcome-newfolder"]',
+       needs:function(){return gdShown('#dc-menu')||gdAsked('New project')
+         ||!!gdProjIn();},
+       done:function(){return gdAsked('New project')||!!gdProjIn();}},
+      {say:'Name it, then click Create',at:'#ask-ok',
+       needs:function(){return gdAsked('New project')||!!gdProjIn();},
+       done:function(){return !!gdProjIn();}},
+      {say:'Click File control',opt:1,at:'#rbn-tab-folder',
+       needs:function(){return !!gdProjIn();},
+       done:function(){return gdOnTab('folder');}},
+      {say:'Click Presentation',sub:'A new file in the project',
+       at:'#fc-new-pres',
+       needs:function(){return !!gdProjIn()&&(gdOnTab('folder')
+         ||gdAsked('New presentation')||!!gdProjFileNow());},
+       done:function(){return gdAsked('New presentation')||!!gdProjFileNow();}},
+      {say:'Click Create',at:'#ask-ok',
+       needs:function(){return gdAsked('New presentation')||!!gdProjFileNow();},
+       done:function(){return !!gdProjFileNow();}},
+      {say:'Click its name to open it',at:gdProjRow,
+       needs:function(){return !!gdProjFileNow();},
+       done:gdProjOpen},
+      {say:'Click File control',sub:'To come back to every file',side:'above',
+       at:'#sht-contents',
+       needs:function(){return !!gdProjIn();},
+       done:function(){return !!$('#deck-folder');}}]}];
 
   function gdFind(id){
     return GUIDES.filter(function(g){return g.id===id;})[0]||null;
   }
-  /* which guides a file is for: '' for a notes page, which has none */
+  /* which guides a file is for */
   function gdKindOf(p){
     var k=presKind(p);
-    return k==='logbook'?'log':k==='starboard'?'star':k==='notes'?'':'pres';
+    return k==='logbook'?'log':k==='starboard'?'star':k==='notes'?'notes'
+      :'pres';
   }
   function gdTourOf(kind){
     return GUIDES.filter(function(g){return g.kind===kind&&g.tour;})[0]
@@ -633,8 +886,10 @@
       if(p.x>=M&&p.y>=M&&p.x+w<=W-M&&p.y+h<=H-M)
         return {x:p.x,y:p.y,side:order[i]};
     }
-    /* no side has room (the target fills the window): inside its top */
-    return {x:cl(cx-w/2,M,W-w-M),y:cl(r.top+16,M,H-h-M),side:''};
+    /* no side has room (the target fills the window): inside the foot of
+       what shows of it, clear of the first lines, where typing starts */
+    return {x:cl(cx-w/2,M,W-w-M),y:cl(Math.min(r.bottom,H)-h-16,M,H-h-M),
+      side:''};
   }
   /* a sign with nothing to point at sits low over the middle of the page */
   function gdOverPage(w,h){
@@ -679,9 +934,10 @@
     note.setAttribute('role','status');   /* read out as it comes */
     var t=document.createElement('span');t.className='gd-t';
     t.textContent=gdSays(step);note.appendChild(t);
-    if(step.sub){
+    var sub=typeof step.sub==='function'?step.sub():step.sub;
+    if(sub){
       var s=document.createElement('span');s.className='gd-s';
-      s.textContent=step.sub;note.appendChild(s);
+      s.textContent=sub;note.appendChild(s);
     }
     var foot=document.createElement('span');foot.className='gd-foot';
     var n=document.createElement('span');n.className='gd-n';
@@ -689,12 +945,23 @@
     foot.appendChild(n);
     foot.appendChild(gdButton('gd-stop','gd-stop',
       run.guide.tour?'Skip':'Stop guide',gdStop));
+    var back=gdBackTo(run);
+    if(back>=0) foot.appendChild(gdButton('gd-stop','gd-back','Back',
+      function(){if(gdRun===run&&!run.ended) gdEnter(back);}));
     if(step.next) foot.appendChild(gdButton('gd-next','gd-go','Next',
       function(){if(gdRun===run) run.m.next=true;gdTick();}));
     note.appendChild(foot);
     sign.appendChild(note);layer.appendChild(sign);
     var w=note.offsetWidth,h=note.offsetHeight;
-    var p=r?gdPlace(r,w,h,step.side):gdOverPage(w,h);
+    /* `clear`: a panel the sign keeps off as a whole (the names in it
+       are what to read), the arrow still reaching in to the target */
+    var pr=r,ce=r&&step.clear?$(step.clear):null,cr=ce&&ce.getBoundingClientRect();
+    if(cr&&cr.width>1){
+      var L=Math.min(r.left,cr.left),T=Math.min(r.top,cr.top),
+        R=Math.max(r.right,cr.right),B=Math.max(r.bottom,cr.bottom);
+      pr={left:L,top:T,right:R,bottom:B,width:R-L,height:B-T};
+    }
+    var p=r?gdPlace(pr,w,h,step.side):gdOverPage(w,h);
     note.style.left=gdF(p.x)+'px';note.style.top=gdF(p.y)+'px';
     var svg=gdSvg('svg',{class:'gd-ink'});
     var rnd=gdSeeded(1325+run.i);
@@ -759,6 +1026,19 @@
     if(g.steps[i].opt) at++;
     return Math.min(at,all)+' of '+all;
   }
+  /* Back: the sign before this one, when it waits for a press or for Next.
+     One that waits for something to be so (a tab open, a box picked) is
+     done already and would be passed over again, so Back stops there; an
+     opening step with nothing left to open is stepped past. -1: none. */
+  function gdBackTo(run){
+    var steps=run.guide.steps;
+    for(var j=run.i-1;j>=0;j--){
+      var st=steps[j];
+      if(st.opt&&gdDone(st,{})) continue;
+      return (!st.done&&(st.next||st.click))?j:-1;
+    }
+    return -1;
+  }
   function gdClear(){
     if(!gdRun) return;
     if(gdRun.sign) gdRun.sign.remove();
@@ -819,6 +1099,8 @@
     } else if(g.kind==='star'){
       var b=emptySlide();b.annots=gdBoardTiles();
       d=sbDress({name:name,kind:'starboard',slides:[b]});
+    } else if(g.kind==='notes'){
+      d={kind:'notes',cards:[],slides:[emptySlide()]};
     } else {
       var s=emptySlide();
       s.annots=g.practice?g.practice():[gdTitle(g.name)];
@@ -911,10 +1193,54 @@
     activePane=-1;selAnnot=null;selSet=[];
     normSections();markDirty();refresh();
   }
+  /* ---- the Projects guide's practice project ----
+     New project, pressed while the guide waits for it, makes a project
+     kept in this browser with no folder (57v folderNew asks
+     gdProjPractice). The project and the files made in it while the guide
+     runs are put away as it ends, unless kept; a file copied or moved in
+     stays, as a file of its own. */
+  function gdProjPractice(){
+    return !!gdRun&&!gdRun.ended&&gdRun.guide.id==='project'&&!gdRun.proj;
+  }
+  function gdProjMade(bn){
+    if(gdProjPractice()){gdRun.proj=bn;gdRun.made=[];}
+  }
+  /* a file made in a project (57w projNewMake, 59c's notes page) */
+  function gdProjFile(bn,name){
+    if(gdRun&&gdRun.proj&&gdRun.proj===bn) gdRun.made.push(name);
+  }
+  function gdProjAway(run){
+    var bn=run.proj;
+    run.proj='';
+    /* renamed or deleted meanwhile: not the guide's to put away */
+    if(!bn||!projRec(bn)) return;
+    var gone=(run.made||[]).concat([bn]);
+    var onIt=!!pres&&(gone.indexOf(pres.name)>=0||binderOn()===bn);
+    if(typeof flushTextEdits==='function') flushTextEdits();
+    if($('#deck-folder')) folderPageClose();
+    if(projPageKey) projPageClose(true);
+    if(binderCtx&&binderCtx.name===bn) binderCtx=null;
+    /* the practice presentation the guide began on, back in their place */
+    if(onIt&&run.deck){
+      var shown=!deckEl.hidden;
+      if(shown) deckLeaving();
+      pres=JSON.parse(run.deck);
+      tplWas='blank';source='auto';cur=0;activePane=-1;selAnnot=null;selSet=[];
+      if(shown) openDeck('edit');
+    }
+    gone.forEach(function(n){
+      closeOpenPresentation(n);
+      if(n!==(pres&&pres.name)&&presentationByName(n)) deletePresByName(n);
+    });
+    renderPresTabs();
+    toast('The practice project is put away',5000);
+  }
 
   /* ---- running ---- */
+  /* the file the guide runs in is on screen, or (`here`) where it goes on */
   function gdHere(run){
-    return !deckEl.hidden&&mode==='edit'&&!!pres&&pres.name===run.name;
+    return !deckEl.hidden&&mode==='edit'&&!!pres
+      &&(pres.name===run.name||!!(run.guide.here&&run.guide.here(run)));
   }
   /* the pointer, while a guide runs: a step about a drag waits for the
      button to come up, and one about a control that is redrawn as it is
@@ -997,6 +1323,8 @@
     } else {
       if(run.practice) foot.appendChild(gdButton('gd-stop','gd-keep',
         'Keep this slide',function(){run.keep=true;gdStop();}));
+      else if(run.proj) foot.appendChild(gdButton('gd-stop','gd-keep',
+        'Keep this project',function(){run.keep=true;gdStop();}));
       var next=gdNextOf(run.guide.src||run.guide);
       if(next) foot.appendChild(gdButton('gd-next','gd-next',
         'Next guide: '+next.name,function(){gdStart(next.id);}));
@@ -1013,6 +1341,44 @@
     gdInk(box,360,0);
     run.sign=sign;
   }
+  /* the panes and views a guide may open, open or shut now */
+  function gdOpenNow(){
+    return {story:typeof storyOpen==='function'&&storyOpen(),
+      sel:gdShown('#selpane'),proof:gdShown('#proofpane'),
+      sv:typeof svOn!=='undefined'&&!!svOn,hist:!!$('#deck-history'),
+      focus:gdFocusOn(),jnv:typeof jnPref==='function'?jnPref('view','grid'):''};
+  }
+  /* A guide leaves the editor as it found it: what it opened is shut
+     again as it ends, so the next guide starts on the same page */
+  function gdPutBack(was){
+    if(!was||deckEl.hidden||mode!=='edit') return;
+    var now=gdOpenNow();
+    if(now.hist&&!was.hist&&typeof histPanelClose==='function')
+      histPanelClose();
+    if(now.story&&!was.story&&typeof storyShow==='function') storyShow(false);
+    if(now.sel&&!was.sel&&typeof paneHide==='function') paneHide('selpane');
+    if(now.proof&&!was.proof&&typeof paneHide==='function')
+      paneHide('proofpane');
+    if(now.sv&&!was.sv&&typeof svToggle==='function') svToggle();
+    /* Focus is kept for every logbook: one the guide turned on goes off */
+    if(now.focus&&!was.focus&&typeof LB_FOCUS_KEY!=='undefined'
+       &&typeof lbFocusSync==='function'){
+      lsSet(LB_FOCUS_KEY,'',true);lbFocusSync();}
+    /* how notes are shown is kept for every notes page: back as it was */
+    if(was.jnv&&now.jnv!==was.jnv&&typeof jnBoardsDraw==='function'){
+      jnPrefSet('view',was.jnv);jnBoardsDraw();}
+  }
+  /* Escape ends a guide, once nothing else on screen takes it: a menu, a
+     window, a pane's own Escape or leaving the text being typed in comes
+     first */
+  function gdKey(e){
+    if(e.key!=='Escape'||!gdRun||e.defaultPrevented) return;
+    if(overlayNow||$('#deck-history,#deck-design')) return;
+    var t=e.target;
+    if(t&&t.nodeType===1&&(t.isContentEditable
+       ||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    gdStop();
+  }
   function gdStop(){
     clearTimeout(gdWait);gdWait=0;
     if(!gdRun) return;
@@ -1021,12 +1387,15 @@
     window.removeEventListener('resize',gdResize);
     window.removeEventListener('pointerdown',gdPress,true);
     window.removeEventListener('pointerup',gdPress,true);
+    window.removeEventListener('keydown',gdKey);
     gdClear();
     gdRun=null;
     if(gdLayerEl) gdLayerEl.remove();
     gdLayerEl=null;
+    gdPutBack(run.was);
     if(run.practice&&!run.keep) gdPracticeDrop(run);
     else if(run.before) gdBeforeForget();
+    if(run.proj&&!run.keep) gdProjAway(run);
     if(gdScratch[run.name]==='guide'){
       gdScratch[run.name]='done';gdScratchSave();
     }
@@ -1037,12 +1406,16 @@
     gdRun={guide:gdExpand(g),name:pres.name,practice:practice||'',i:0,m:{},key:'',
       sign:null,ring:null,ended:false,timer:0,down:false,hit:null,
       keep:false,before:practice&&gdBefore&&gdBefore.name===pres.name
-        ?gdBefore:null};
+        ?gdBefore:null,was:gdOpenNow(),
+      /* the Projects guide's: its practice project, the files made in it,
+         and the practice presentation it began on */
+      proj:'',made:[],deck:g.kind==='proj'?JSON.stringify(pres):''};
     gdFirstSeen(g.kind);
     gdRun.timer=setInterval(gdTick,140);
     window.addEventListener('resize',gdResize);
     window.addEventListener('pointerdown',gdPress,true);
     window.addEventListener('pointerup',gdPress,true);
+    window.addEventListener('keydown',gdKey);
     gdEnter(0);
   }
   /* Start a guide. A file of its kind being edited is where it runs (a
@@ -1052,8 +1425,9 @@
     var g=gdFind(id);
     if(!g) return false;
     gdStop();
-    /* nothing left open from the last go */
+    /* nothing left open from the last go: History is a window of its own */
     dgClose();overlayCloseAll();
+    if(typeof histPanelClose==='function') histPanelClose();
     var here=!deckEl.hidden&&mode==='edit'&&!!pres
       &&gdKindOf(pres)===g.kind;
     var practice='';

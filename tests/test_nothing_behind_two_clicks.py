@@ -138,7 +138,7 @@ def test_insert_is_images_and_text(out):
     # a browser that remembers the old tab lands on the half with the
     # galleries rather than on Home
     assert "      if(t==='insert') t='images';" in out
-    assert ("      tabs:[{id:'home',label:'Home'},{id:'images',label:'Objects'},\n"
+    assert ("      tabs:[{id:'home',label:'Home'},{id:'images',label:'Insert'},\n"
             "            {id:'text',label:'Text'},") in out
 
     def group(label):
@@ -168,7 +168,8 @@ def test_insert_is_images_and_text(out):
     # the Drawing group follows whichever half armed the tool
     assert 'class="rbn-grp rbn-cancel" data-tab="images"' in html
     assert "    var cg=$('.rbn-grp.rbn-cancel',$('#edit-tools')||deckEl);" in out
-    assert "if(at==='images'||at==='text') cg.setAttribute('data-tab',at);" in out
+    assert ("if(at==='images'||at==='text'||at==='code') "
+            "cg.setAttribute('data-tab',at);") in out
 
 
 def test_a_text_box_can_be_inserted_by_kind_again(out):

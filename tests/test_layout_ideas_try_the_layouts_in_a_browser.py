@@ -96,7 +96,7 @@ def test_layout_ideas_offers_the_layouts_and_one_click_lays_it_out(
                          "'#lay-ideas .li-lab')).map(l=>l.textContent)")
     lays = [x for x in labels if x.startswith(("Layout:", "Your layout:"))]
     # the deck's own layout fits all three things: it leads the layouts
-    assert lays[0] == "Your layout: Picture + table, 100%", labels
+    assert lays[0] == "Your layout: Picture + table, 100% fit", labels
     assert any(x.startswith("Layout: ") for x in lays), labels
     # each is a preview of this slide: the card draws its things
     assert pg.evaluate("""(()=>{const c=Array.from(document.querySelectorAll(

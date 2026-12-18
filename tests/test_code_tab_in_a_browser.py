@@ -557,15 +557,16 @@ def test_run_on_a_click_holds_the_output_until_its_click(show):
 
 def test_edit_in_present_refuses_a_locked_box_and_says_so(locked_show):
     """A fully locked code box is not typed into in the show either, and
-    with Edit in Present on, its tooltip says so rather than inviting a
-    click it then refuses."""
+    with Edit in Present on, its name says so rather than inviting a
+    click it then refuses (no tooltip: the audience would see it)."""
     pg = locked_show["pg"]
     pg.evaluate("document.querySelector('#dc-play').click()")
     pg.wait_for_timeout(1000)
     assert pg.evaluate(SHOWN)["live"]
-    title = pg.evaluate("[...document.querySelectorAll('.an-code')].filter("
-                        "x=>x.getClientRects().length)[0].title")
-    assert title == "This code box is locked; Run still runs it", title
+    said = pg.evaluate("(()=>{const e=[...document.querySelectorAll("
+                       "'.an-code')].filter(x=>x.getClientRects().length)[0];"
+                       "return [e.getAttribute('aria-label'),e.title]})()")
+    assert said == ["This code box is locked; Run still runs it", ""], said
     c = pg.evaluate(
         "(()=>{const e=[...document.querySelectorAll('.an-code .an-code-pre')]"
         ".filter(x=>x.getClientRects().length)[0];const r=e.getBoundingClientRect();"

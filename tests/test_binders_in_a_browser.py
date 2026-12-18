@@ -339,7 +339,7 @@ def test_copies_kept_in_it_live_under_it(page):
         +r.textContent)""")
     assert not [r for r in rows if r.startswith("Term 1 - ")]
     assert [r for r in rows if r.startswith("Term 1 |")][0].count(
-        "3 presentations") == 1
+        "3 documents") == 1
     page.keyboard.press("Escape")
     time.sleep(0.4)
     # the Files pane: under the binder; pointed at, the binder's preview
@@ -411,8 +411,8 @@ def test_renamed_it_renames_its_copies_and_deleted_it_asks(page):
       '#ask-dlg button')].filter(b=>b.getClientRects().length&&
         b.textContent.trim()).map(b=>b.textContent.trim())""")
     assert sorted(btns) == sorted(["Delete only the project", "Keep project",
-                                   "Delete project and its 3 copies"])
-    click(page, "#ask-dlg button", 0, "Delete project and its 3 copies")
+                                   "Delete with its 3 files"])
+    click(page, "#ask-dlg button", 0, "Delete with its 3 files")
     time.sleep(1.2)
     names = _names(page)
     assert not [n for n in names if n.startswith("Spring term")]

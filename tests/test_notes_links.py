@@ -121,8 +121,8 @@ def test_the_doors():
     links = assets.load("js/deck/59e-notes-links.js")
     assert "var m=/\\[\\[([^\\[\\]\\n]{0,120})$/.exec(t);" in links
     assert "(e.key==='k'||e.key==='K')" in links
-    assert "if(typeof jnLinkRows==='function') jnLinkRows(m,g);" in lift_fn(
-        deck, "jnNoteMenu")
+    assert ("if(typeof jnLinkRows==='function') jnLinkRows(m,g,!!o.pgDoor);"
+            in lift_fn(deck, "jnNoteMenu"))
     assert "'Copy link'" in links
     assert "'jn-link':'link to note" in deck
 

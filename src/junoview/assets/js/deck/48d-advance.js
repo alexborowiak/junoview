@@ -303,10 +303,10 @@
     var on=!(pres.auto&&pres.auto.on);
     advAutoPut({on:on?1:0});
     /* a setting for the show, not the start of one */
-    toast(on?(mode==='view'?'The show runs by itself, round and round, '
-        +'until Esc':'When you present, the show runs by itself, round '
-        +'and round, until Esc')
-      :'The show waits for you');
+    toast(on?(mode==='view'?'Slides advance and loop until Esc'
+      :'When you present, slides advance and loop until '
+        +'Esc')
+      :'Slides wait for a click');
     if(mode==='view'){advTalk=null;autoArm();advAwake(advTimed());}
   }
   /* once through, in seconds, as it would run now */

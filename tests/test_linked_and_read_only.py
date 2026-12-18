@@ -142,7 +142,7 @@ def test_save_offers_this_one_or_the_whole_group():
     html = assets.deck_html()
     menu = html[html.index('id="target-menu"'):html.index('id="sv-name"')]
     assert ">Just this presentation</button>" in menu
-    assert ">The whole group</button>" in menu
+    assert ">All the open presentations together</button>" in menu
     out = assets.deck_js()
     names = lift_fn(out, "saveGroupNames")
     assert "binderRec(bn)" in names and "partLinksOf(pres)" in names

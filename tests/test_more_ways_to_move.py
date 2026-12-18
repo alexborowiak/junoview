@@ -282,7 +282,7 @@ def test_a_master_is_chosen_from_swatches_and_pressed_runs(out):
     Furniture / Corner from a list, rather than typing a hex into a prompt
     or cycling by clicking a row."""
     assert "        bgChips(chips,m.bg||'',function(v){" in out
-    assert "        opt(run,'None',!m.cmp,'Nothing drawn behind the wearers'," in out
+    assert "        opt(run,'None',!m.cmp,'Nothing behind the slides'," in out
     assert "          none.textContent='No clone sets yet';" in out
     assert "          lab3.textContent='where it sits';" in out
     assert "Click to cycle through the deck" not in out

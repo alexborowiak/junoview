@@ -39,7 +39,7 @@ def test_no_built_in_set_claims_a_palette_it_does_not_have():
     assert len(ids) == 6, ids
     assert "tokens:" not in blk, (
         "a built-in style set now carries a palette -- say so in the "
-        "Deck colours note, which was narrowed to saved sets only")
+        "Theme colours note, which was narrowed to saved sets only")
     # ...and the machinery that would apply one is still there for the
     # sets a user saves
     assert "    if(t.tokens) pres.tokens=deep(t.tokens);" in js

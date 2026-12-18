@@ -132,7 +132,7 @@ def test_saved_layouts_says_what_it_is_for(out):
     assert 'class="dbtn ar-savebtn" id="ar-save"' in dlg
     assert ">Tick all</button>" in dlg and ">Untick all</button>" in dlg
     assert "Your saved layouts" not in dlg and "Apply it to these slides" not in dlg
-    # one line each; Save this slide's layout is the button under it
+    # one line each; Save current layout is the button under it
     assert '<div class="selpane-empty">None saved yet.</div>' in out
     assert "<div class=\"selpane-empty\">Save a layout first.'" in out
     assert "'No slides ticked'" in out and "'Nothing chosen'" not in out

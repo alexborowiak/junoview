@@ -371,7 +371,7 @@ def test_its_numbers_on_the_ribbon_and_in_the_panel(open_deck):
     assert _a(pg, 1)["paths"][0] == {
         "at": 2, "k": "line", "after": 0.4,
         "pts": _a(pg, 1)["paths"][0]["pts"]}
-    # the panel has them all, with Starts after, and the order has its row
+    # the panel has them all, with Delay, and the order has its row
     pg.evaluate("document.getElementById('vw-anim').click()")
     pg.wait_for_timeout(400)
     rows = pg.evaluate("[...document.querySelectorAll('#animpane-body "
@@ -383,12 +383,12 @@ def test_its_numbers_on_the_ribbon_and_in_the_panel(open_deck):
     pg.wait_for_timeout(300)
     words = pg.evaluate("document.getElementById('animpane-cfg').innerText")
     for w in ("Moves along a path", "Line, click 3.", "Duration",
-              "Starts after", "Repeat", "Back and forth", "Other way round",
+              "Delay", "Repeat", "Back and forth", "Reverse",
               "Remove path", "Draw a path"):
         assert w.lower() in words.lower(), (w, words)
     was = _a(pg, 1)["paths"][0]["pts"]
     pg.evaluate("[...document.querySelectorAll('#animpane-cfg .anim-mini')]"
-                ".find(b=>b.textContent==='Other way round').click()")
+                ".find(b=>b.textContent==='Reverse').click()")
     pg.wait_for_timeout(300)
     now = _a(pg, 1)["paths"][0]["pts"]
     assert now == [[0, 0], [-was[1][0], -was[1][1]]]

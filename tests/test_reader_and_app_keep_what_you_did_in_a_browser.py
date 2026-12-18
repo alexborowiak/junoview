@@ -148,6 +148,10 @@ def test_save_as_view_makes_the_view_and_nothing_throws(served):
     errors: list[str] = []
     pg = _open(ctx, url, errors)
     pg.click("#ab-newview")          # a door: the editor loads for it
+    # its name is asked first; the one offered is taken
+    pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
+                         timeout=15000)
+    pg.keyboard.press("Enter")
     pg.wait_for_function("document.body.classList.contains('styling')",
                          timeout=15000)
     # its first change -- the layout save it schedules -- is made

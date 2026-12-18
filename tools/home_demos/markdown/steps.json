@@ -4,14 +4,14 @@
   "caption": "On the Text tab, click Markdown and type the Markdown",
   "alt": "The Markdown editor over a slide: a heading and a sentence in Markdown, with a preview beside the Markdown.",
   "ring": [
-   170,
-   197,
-   671,
-   300
+   196,
+   338,
+   643,
+   302
   ],
   "zoom": [
-   130,
-   133,
+   142,
+   276,
    751,
    427
   ]
@@ -21,14 +21,14 @@
   "caption": "Start lines with - for a list; the preview shows the list",
   "alt": "The preview pane showing the heading, the sentence with bold words, and a three-item list.",
   "ring": [
-   844,
-   200,
-   586,
-   412
+   843,
+   348,
+   561,
+   394
   ],
   "zoom": [
-   704,
-   160,
+   691,
+   299,
    865,
    492
   ]
@@ -38,16 +38,16 @@
   "caption": "Click Insert to put the text on the slide",
   "alt": "The heading, the sentence and the list on the slide, above a bar chart.",
   "ring": [
-   228,
-   163,
-   830,
-   213
+   252,
+   200,
+   778,
+   190
   ],
   "zoom": [
-   188,
-   11,
+   186,
+   36,
    910,
-   518
+   517
   ]
  }
 ]

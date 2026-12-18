@@ -10,7 +10,7 @@ from junoview import assets
 
 def _dlg():
     js = assets.load("js/deck/47-charts.js")
-    return js.split("function chartDataDlg(idx){")[1].split(
+    return js.split("function chartDataDlg(idx,fresh){")[1].split(
         "/* ---- Which series does this belong to")[0]
 
 

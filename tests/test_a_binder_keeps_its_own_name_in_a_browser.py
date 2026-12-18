@@ -67,7 +67,8 @@ def page(site):
     ctx, pg, errors = open_page(browser, url)
     import_library(pg, lib)
     pg.evaluate("(n) => SemApp.deckChoose(n)", TALK)
-    pg.wait_for_function("document.querySelector('#sht-tabs .sht-tab.on')",
+    pg.wait_for_function("(n) => SemApp.deckState().name===n"
+                         "&&document.getElementById('deck-sheets')", arg=TALK,
                          timeout=20000)
     time.sleep(0.6)
     yield pg

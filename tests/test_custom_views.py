@@ -71,7 +71,7 @@ def test_view_styles_its_own_notebook_with_override_buttons(out):
     # per-target buttons + the override affordance
     assert "function ensureStyBtns" in out and "b.className='sty-btn'" in out
     assert "function markStyOwn" in out and "sty-own" in out
-    assert "'Override those '+narrow+' individual style'" in out
+    assert ":'Clear those '+narrow+' cell styles';" in out
 
 
 def test_custom_view_round_trips_through_saved_presentations():

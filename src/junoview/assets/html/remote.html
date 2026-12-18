@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- The phone remote's page (server/remote.py serves it as it is, to a
+     phone on the presenter's network). Next and Back move the show; the
+     slide number and the speaker notes follow it. It loads nothing from
+     anywhere, and the notes are written as text, never as HTML. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport"
+  content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Junoview remote</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column;
+    background: #101418; color: #e8edf2;
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  header {
+    display: flex; align-items: baseline; gap: 12px;
+    padding: 14px 16px 10px; border-bottom: 1px solid #ffffff1f;
+  }
+  #count { font-size: 28px; font-weight: 600; white-space: nowrap;
+    font-variant-numeric: tabular-nums; }
+  #title { flex: 1; min-width: 0; overflow: hidden; color: #aab6c2;
+    text-overflow: ellipsis; white-space: nowrap; }
+  #notes { flex: 1; overflow: auto; padding: 14px 16px; font-size: 19px;
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+  #notes.quiet { color: #8592a0; }
+  #say { margin: 0; padding: 0 16px 6px; color: #f0b35a; min-height: 1.45em; }
+  .keys { display: flex; gap: 10px;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
+  .keys button {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    gap: 10px; min-height: 88px; border: 1px solid #ffffff2e;
+    border-radius: 12px; background: #1d252d; color: #e8edf2;
+    font: 600 22px system-ui, -apple-system, "Segoe UI", sans-serif;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .keys #next { flex: 1.6; background: #2b5f8f; border-color: #3a77ad; }
+  .keys button:active { filter: brightness(1.25); }
+  .keys button:disabled { opacity: .45; }
+  .keys svg { width: 26px; height: 26px; fill: none; stroke: currentColor;
+    stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<header><span id="count">&ndash;</span><span id="title"></span></header>
+<div id="notes" class="quiet">Waiting for the computer</div>
+<p id="say" role="status"></p>
+<div class="keys">
+  <button id="back" type="button" disabled><svg viewBox="0 0 24 24"
+    aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
+  <button id="next" type="button" disabled>Next<svg viewBox="0 0 24 24"
+    aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+<script>
+(function () {
+  var base = location.pathname.replace(/\/+$/, '');
+  function el(id) { return document.getElementById(id); }
+  var timer = 0, misses = 0;
+  function say(t) { el('say').textContent = t || ''; }
+  function draw(s) {
+    var on = !!s.on, notes = el('notes');
+    el('count').textContent = on && s.of ? s.n + ' / ' + s.of : '\u2013';
+    el('title').textContent = s.title || '';
+    el('back').disabled = el('next').disabled = !on;
+    if (!on) {
+      notes.className = 'quiet';
+      notes.textContent = 'Not presenting now. Next and Back work once ' +
+        'the show starts on the computer.';
+    } else if (String(s.notes || '').trim()) {
+      notes.className = '';
+      notes.textContent = s.notes;
+    } else {
+      notes.className = 'quiet';
+      notes.textContent = 'No speaker notes on this slide';
+    }
+  }
+  function ask() {
+    clearTimeout(timer);
+    fetch(base + '/state', { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) { throw new Error('HTTP ' + r.status); }
+      return r.json();
+    }).then(function (s) {
+      misses = 0; say(''); draw(s);
+    }, function () {
+      misses += 1;
+      if (misses > 2) {
+        el('back').disabled = el('next').disabled = true;
+        say('The computer cannot be reached. Is the phone on the same ' +
+          'network, and is the remote still on?');
+      }
+    }).then(function () { timer = setTimeout(ask, 800); });
+  }
+  function press(go) {
+    if (navigator.vibrate) { navigator.vibrate(12); }
+    fetch(base + '/go', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ go: go })
+    }).then(function (r) {
+      if (!r.ok) { throw new Error('HTTP ' + r.status); }
+      setTimeout(ask, 250);
+    }).catch(function () { say('That press did not reach the computer.'); });
+  }
+  el('next').addEventListener('click', function () { press('next'); });
+  el('back').addEventListener('click', function () { press('back'); });
+  ask();
+})();
+</script>
+</body>
+</html>

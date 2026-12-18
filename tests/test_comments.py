@@ -242,5 +242,5 @@ def test_undo_on_the_toast_puts_back_that_comment_and_nothing_else():
     one, twice, dirty, said, kept, t_has = _run(src)
     assert one == ["a", "b", "c"]          # back where it was
     assert twice == 3 and dirty == 1        # a second press does nothing
-    assert said.startswith("That slide has changed")
+    assert said.startswith("The comment could not be put back")
     assert kept == 1 and t_has is False     # nothing else touched

@@ -324,7 +324,7 @@
             :st==='path'?String(a.psrc)
             :st==='file'?(a.fname||'a file on this computer')
             :a.mmd?'drawn from its Mermaid text'   /* a Mermaid diagram */
-            :'pasted or dropped — the deck holds the only copy'});
+            :'pasted or dropped — the file holds the only copy'});
       }
       /* A notebook cell can be prose, code, output or a figure. Only the
          last is an image; counting auto-generated markdown frames would
@@ -482,8 +482,8 @@
       act(r.pic==='link'?'Link only':'Embedded',
         r.pic==='link'
           ?('Only the address is kept; missing if '+r.from+' cannot be '
-            +'reached. Click to read it into the deck.')
-          :('Stored in the deck. Click to keep only the address (smaller, loaded from '+r.from+' every time).'),
+            +'reached. Click to read it into the file.')
+          :('Stored in the file. Click to keep only the address (smaller, loaded from '+r.from+' every time).'),
         function(){
           var s2=pres.slides[r.si],a2=s2&&(s2.annots||[])[r.ai];
           if(a2) picSetLink(a2,r.pic!=='link');
@@ -492,16 +492,16 @@
     act('Refresh',ref
       ?('Re-read only this figure from ' + r.from)
       :r.pic==='path'?('Re-read only this picture from '+r.from)
-      :r.pic==='link'?('Loaded from '+r.from+' each time; nothing to refresh. Press to store it in the deck.')
+      :r.pic==='link'?('Loaded from '+r.from+' each time; nothing to refresh. Press to store it in the file.')
       :r.pic==='file'?('Re-read this picture from '+r.from)
-      :'Pasted or dropped, so the deck holds the only copy',
+      :'Pasted or dropped, so the file holds the only copy',
       function(){imgRefreshRow(r);});
     if(ref){
       var live=(typeof refIsLive==='function')&&refIsLive(ref);
       act(live?'Live link':'Kept',
         live
-          ?('Reloads from the notebook each time. Click to keep the deck’s copy instead.')
-          :('The deck’s copy is shown. Click to make it a live link to the notebook.'),
+          ?('Reloads from the notebook each time. Click to keep the file’s copy instead.')
+          :('The file’s copy is shown. Click to make it a live link to the notebook.'),
         function(){
           setRefLive(ref,!refIsLive(ref));
           markDirty();
@@ -624,7 +624,8 @@
     if(sub) sub.textContent=total?(total+' on '+withAny+' slide'
       +(withAny===1?'':'s')):'';
     if(!total)
-      body.innerHTML='<div class="selpane-empty">None in this deck.</div>';
+      body.innerHTML='<div class="selpane-empty">No pictures in this '
+        +(kindWord(presKind(pres))||'presentation')+'.</div>';
   }
   function imgPaneBoot(){
     var btn=$('#hm-images'),pane=$('#imgpane');
@@ -665,7 +666,7 @@
       [['Just this slide',true,
         'Re-read the figures and pictures on the slide you are on'],
        ['The whole presentation',false,
-        'Re-read every figure and picture in the deck']]
+        'Re-read every figure and picture in the file']]
         .forEach(function(r){
           var b=document.createElement('button');
           b.className='dbtn vw-opt';
@@ -763,7 +764,7 @@
       a.src=addr;delete a.psrc;
       if(a.okey){try{idbDel(a.okey);}catch(e){}delete a.okey;}
       markDirty();refresh();imgPaneRefresh();
-      toast('Link only \u2014 missing when '+midElide(addr,40)
+      toast('Linked only. The picture will be missing when '+midElide(addr,40)
         +' is offline',9000);
       return Promise.resolve(true);
     }
@@ -771,7 +772,8 @@
     var si=cur,ai=(pres.slides[cur].annots||[]).indexOf(a);
     return refreshImagesReport([{si:si,ai:ai,a:a}],true).then(function(r){
       var ok=!!(r&&r.ok);
-      toast(ok?'Kept in the deck \u2014 it remembers '+midElide(addr,40)
+      toast(ok?'Saved in this file. Refresh reads it again from '
+        +midElide(addr,40)
         :('Could not read '+midElide(addr,40)+' \u2014 still a link'),6000);
       imgPaneRefresh();
       return ok;
@@ -790,7 +792,8 @@
           /* the address lands after placeImage selected the picture,
              so the Object tab is re-judged with it */
           if(a&&a.k==='image'){a.psrc=addr;markDirty();showFmt();}
-          toast('Kept in the deck, and it remembers '+midElide(addr,40));
+          toast('Saved in this file. Refresh reads it again from '
+            +midElide(addr,40));
           imgPaneRefresh();
         });
       }).catch(function(){
@@ -800,7 +803,7 @@
       return;
     }
     if(!picCanEmbed()){
-      toast('Choose the file with Objects \u203a Image',7000);
+      toast('Choose the file with Insert \u203a Image',7000);
       placeImage(addr,0);
       return;
     }
@@ -818,7 +821,8 @@
           if(r.name) a.fname=r.name;
           markDirty();showFmt();   /* the tab sees the address */
         }
-        toast('Kept in the deck, and it remembers '+(r.name||addr));
+        toast('Saved in this file. Refresh reads it again from '
+          +(r.name||addr));
         imgPaneRefresh();
       });
     }).catch(function(e){
@@ -1028,8 +1032,8 @@
         acts.appendChild(b);
       }
       if(f&&f.own)
-        act(bic('link')+' Back in book','Page '+(i+1)+' goes back into the '
-          +'book\u2019s box as an ordinary page',function(){flipRelink(a,i);},
+        act(bic('link')+' Back in book','Make page '+(i+1)+' the same size '
+          +'as the other pages again',function(){flipRelink(a,i);},
           'fp-own');
       else if(f&&(f.src||f.ref))
         act(bic('width')+' Resize page','Take page '+(i+1)+' out of the '
@@ -1570,10 +1574,9 @@
       function(){objInto=idx;pasteObjImage();}],
      [bic('link'),'A picture by its path or web address',
       picCanEmbed()
-        ? 'A file path or web address, stored in the deck and re-readable'
-        : 'A web address. It is read and kept in the deck, and remembers '
-          +'where it came from so you can re-read it; a site that '
-          +'refuses the read leaves it as a link, and that is said.',
+        ? 'A file path or web address, stored in the file and re-readable'
+        : 'A web address. The picture is saved in the file, and Refresh '
+          +'reads it again. If the site blocks it, only the link is kept.',
       function(){
         askText({title:'A picture by address',
           label:picCanEmbed()?'A path on this computer, or a web address'
@@ -1715,6 +1718,21 @@
     var top=down?r.bottom+4:Math.max(8,r.top-4-mh);
     menu.style.top=top+'px';
   }
+  /* A panel opened from the ribbon (a window of settings, not a short
+     list) starts under the ribbon, so the ribbon's own buttons stay in
+     view. Called once the panel is showing. */
+  function floatBelowRibbon(menu){
+    var rb=$('#edit-tools');
+    if(!menu||!rb||!rb.getClientRects().length) return;
+    var b=rb.getBoundingClientRect().bottom;
+    if(menu.getBoundingClientRect().top>=b+4) return;
+    menu.style.top=(b+4)+'px';
+    var room=window.innerHeight-b-16;
+    if(menu.offsetHeight>room){
+      menu.style.maxHeight=Math.max(120,Math.floor(room))+'px';
+      menu.style.overflowY='auto';
+    }
+  }
   /* ---- The overlay owner ----
      At most one transient menu shows. Showing a second closes the first,
      and hiding always resets the trigger's aria-expanded. The outside
@@ -1799,6 +1817,9 @@
     for(var i=overlayStack.length-1;i>=0;i--){
       var o=overlayStack[i];
       if(o.menu.contains(t)) break;
+      /* a panel worked beside the page (Find & replace: find, fix a word
+         by hand, go on) stays; another menu opening still closes it */
+      if(o.menu.hasAttribute('data-stays')) continue;
       var b=o.btn;
       if(b&&(t===b||(b.contains&&b.contains(t)))) break;
       out.push(o);
@@ -1900,6 +1921,34 @@
       /* keyboard dismissal returns focus to the trigger */
       if(b&&b.focus) b.focus();
     },true);
+    document.addEventListener('keydown',overlayArrowKey,true);
+  }
+  /* Up and Down move through the open menu's rows, Home and End to its
+     ends, as in any program's menus; from the menu's own button Down goes
+     to the first row. A field in the menu keeps its own arrows. */
+  function overlayArrowKey(e){
+    var k=e.key;
+    if(!overlayNow||e.altKey||e.ctrlKey||e.metaKey) return;
+    if(k!=='ArrowDown'&&k!=='ArrowUp'&&k!=='Home'&&k!=='End') return;
+    var m=overlayNow.menu,a=document.activeElement;
+    if(!m||m.hidden||!a) return;
+    var inMenu=m.contains(a);
+    if(!inMenu&&a!==overlayNow.btn) return;
+    if(inMenu&&(a.isContentEditable||(/^(textarea|select)$/i.test(a.tagName))
+       ||(a.tagName==='INPUT'&&!/^(radio|checkbox|button)$/.test(a.type))))
+      return;
+    if(!inMenu&&(k==='Home'||k==='End')) return;
+    var rows=[].slice.call(m.querySelectorAll('button,[role^="menuitem"],'
+      +'input[type=radio],input[type=checkbox]')).filter(function(r){
+      return !r.disabled&&r.getClientRects().length>0;});
+    if(!rows.length) return;
+    e.preventDefault();e.stopPropagation();
+    var i=rows.indexOf(a),n=rows.length;
+    if(k==='Home') i=0;
+    else if(k==='End') i=n-1;
+    else if(i<0) i=(k==='ArrowUp')?n-1:0;
+    else i=(i+(k==='ArrowDown'?1:n-1))%n;
+    rows[i].focus();
   }
   /* ---- A sheet closes on a press outside it ----
      The work views are sheets over a dimmed editor, and the dimmed part
@@ -2987,8 +3036,8 @@
     var dl=act('trash','Delete the cropped regions',
       'Delete the hidden parts for good; the slide looks the same',function(){overlayHide(menu);picCropDelete(false);});
     var da=act('trash','Delete the cropped regions of every picture',
-      'The same for every cropped picture of this presentation; the saving '
-      +'is worked out and asked first',
+      'The same for every cropped picture of this presentation. Shows how '
+        +'much space you save first',
       function(){overlayHide(menu);picCropDelete(true);});
     /* ---- The frame's shape ----
        A row of ratios: each trims two opposite edges, centred, so the box
@@ -3980,6 +4029,8 @@
     if(presWin&&!presWin.closed) presenterPush();
     /* ...and a live presentation's followers */
     if(typeof liveLeadSoon==='function') liveLeadSoon();
+    /* ...and a phone used as the remote (66b) */
+    if(typeof prmSoon==='function') prmSoon();
   }
   function buildsForSlide(i){
     /* stepping backwards into a slide shows it as you left it: fully
@@ -4008,7 +4059,7 @@
         and removed by restoring the original string, never by clearing
         it. Clearing it would un-rotate every rotated object mid-talk. */
   var TRANS=[
-    ['','Cut','Nothing — the next slide is simply there.'],
+    ['','Cut','No transition: the next slide appears at once.'],
     ['fade','Fade','The old slide fades into the new slide.'],
     ['black','Fade through black','The old slide fades to black, then the new one appears.'],
     ['push','Push','The new slide pushes the old slide off.'],
@@ -4313,9 +4364,9 @@
     markDirty();
     if(typeof transRibbonSync==='function') transRibbonSync();
     toast(kind==null
-      ?('This slide arrives however its section says: '
+      ?('This slide uses its section’s animation: '
         +transLabel(transFor(i)).toLowerCase())
-      :('This slide arrives: '+transLabel(kind).toLowerCase()));
+      :('Slide animation: '+transLabel(kind).toLowerCase()));
     if(i===cur) transPreview();
   }
   /* ---- The ribbon's controls for the above ----
@@ -4437,7 +4488,7 @@
         :(n+' slide'+(n===1?'':'s')+' will arrive '
           +transLabel(kind).toLowerCase());
       if(ok){ok.disabled=!n;
-        ok.textContent=n?('Give it to '+n+' slide'+(n===1?'':'s')):'Give it';}
+        ok.textContent=n?('Apply to '+n+' slide'+(n===1?'':'s')):'Apply';}
     }
     function build(){
       var w=$('#ts-what');
@@ -5425,11 +5476,11 @@
     var how=fszHist();
     if(saveTarget==='file'){
       if(how==='none')
-        return keep+'are kept in this browser only (Save ▾ › File size writes no versions into the file).';
+        return keep+'are kept in this browser only (File › Make this file smaller writes no versions into the file).';
       return keep+'are kept in this browser, and each save writes the versions into the file'
         +(how==='all'?', with every picture'
           :', without removed pictures')
-        +'. Anyone you send the file to can see the versions. Save ▾ › File size changes this.';
+        +'. Anyone you send the file to can see the versions. File › Make this file smaller changes this.';
     }
     if(saveTarget==='project')
       return keep+'are kept in this browser only; the project file does not carry the versions.';

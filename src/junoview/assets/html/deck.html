@@ -13,7 +13,7 @@
          Its label says where it goes: a bare "Back" beside an armed drawing
          tool looks like the way out of that tool, which is Cancel. -->
     <button class="dbtn" id="deck-exit"
-      title="End the show and return to the builder (Esc)."><i data-ic="return"></i>
+      title="End the show and go back to editing (Esc)"><i data-ic="return"></i>
         End show</button>
     <!-- The global rail is intentionally inert while a deck fills the
          screen. This is its working, deck-owned replacement: what is open
@@ -32,6 +32,26 @@
     <!-- Controls needed during the talk live in the bar that stays visible
          during it. Running late is here, not in Present's edit-only menu. -->
     <span class="deck-topright" id="deck-topright">
+      <!-- a board's ways about while it is shown, as its keys are
+           (57i-starboard.js sbBoot) -->
+      <button class="dbtn" id="sb-pv-start" type="button"
+        data-kinds="starboard" title="Back to where the board starts (Home)"
+        ><i data-ic="star"></i> Starting point</button>
+      <button class="dbtn" id="sb-pv-fit" type="button"
+        data-kinds="starboard" title="See everything on the board (End)"
+        ><i data-ic="expand"></i> See everything</button>
+      <button class="dbtn" id="sb-pv-out" type="button"
+        data-kinds="starboard" title="Zoom out (&minus;)"
+        ><i data-ic="minus"></i> Zoom out</button>
+      <button class="dbtn" id="sb-pv-in" type="button"
+        data-kinds="starboard" title="Zoom in (+)"
+        ><i data-ic="plus"></i> Zoom in</button>
+      <!-- a phone on this network as the remote, while presenting
+           (66b-phone-remote.js) -->
+      <button class="dbtn" id="deck-phone" type="button" hidden
+        aria-haspopup="dialog" aria-expanded="false"
+        title="Move the slides and read your notes on a phone"
+        ><i data-ic="phone"></i> Phone remote</button>
       <button class="dbtn" id="deck-late" type="button" hidden
         aria-pressed="false"
         title="Skip the remaining optional slides from here (L)">
@@ -79,7 +99,7 @@
         title="Presentations you used recently, in any session"
         ><i data-ic="history"></i> Recents</button>
       <button class="dbtn" id="deck-pres-browse" type="button"
-        title="Every saved presentation, folders, new decks and imports"
+        title="Every saved presentation, folders, new presentations and imports"
         ><i data-ic="open"></i> All</button>
     </div>
   </aside>
@@ -163,7 +183,7 @@
   </div>
   <aside class="deck-create" id="deck-create" hidden>
       <div class="dc-resize" id="dc-resize"
-        title="Drag to resize the builder panel"></div>
+        title="Drag to resize this side"></div>
       <!-- Nothing above the thumbnails. Refreshing is Home > Update, and
            the rail is the way to a notebook. -->
       <!-- The name lives outside .dc-controls, which is display:none while
@@ -178,7 +198,7 @@
       <div class="dc-block dc-controls">
         <button class="dbtn" id="dc-edit"
           title="Swap to the slide editor — add text, arrows and boxes">
-          <i data-ic="pen"></i> Swap to edit view</button>
+          <i data-ic="pen"></i> Edit slides</button>
         <div class="lay-picker" id="layout-row"
           aria-label="Slide layouts"></div>
         <div class="title-editor" id="title-editor" hidden>
@@ -244,7 +264,7 @@
         <div class="film-pickbar" id="film-pickbar" hidden>
           <span class="film-pick-n" id="film-pick-n"></span>
           <button class="dbtn rbn-sm" id="film-pick-clear" type="button"
-            title="Pick no slides (Esc)">Clear</button>
+            title="Clear selection (Esc)">Clear</button>
           <button class="dbtn rbn-sm" id="film-pick-dup" type="button"
             title="A copy of every picked slide, after the last"
             ><i data-ic="copy"></i> Duplicate</button>
@@ -311,16 +331,18 @@
            warning. -->
       <div class="dc-menu dc-menu-cols" id="dc-menu" hidden>
         <div class="dc-mcol">
-        <!-- New offers the same four kinds as the side panel's New; the
-             three after Presentation press the one real button for each -->
+        <!-- New offers the same kinds as Home's New and the reader's File;
+             a row with data-for presses the one real button for its kind -->
         <!-- Siblings of one kind share a row of boxed choices, so a heading
              reads as a heading and there are fewer rows -->
         <div class="dc-mhead">new</div>
         <div class="dc-mchips">
-        <!-- Presentation and Collection only. A poster is one of New
-             presentation's choices, and folders are made where they are
-             listed. -->
+        <button class="dc-mi" type="button" data-for="welcome-newfolder"
+          title="Presentations, logbooks, starboards and notes kept
+ together">Project</button>
         <button class="dc-mi" id="mi-new">Presentation</button>
+        <button class="dc-mi" type="button" data-for="pr-newpost"
+          title="An A0 page to print">Poster</button>
         <!-- the other two kinds of deck -->
         <button class="dc-mi" id="mi-newlog"
           title="Running text on A4 pages, like a word
@@ -336,10 +358,27 @@
         </div>
         <div class="dc-mhead">open</div>
         <div class="dc-mchips">
+        <!-- a project's folder: Home's Open a project, pressed in this
+             press so its folder picker opens (hidden where a browser has
+             none, tabRowBoot) -->
+        <button class="dc-mi" type="button" id="mi-openproj"
+          data-for="welcome-openfolder"
+          title="A project saved as a .junoview folder on this computer"
+          >Project</button>
         <!-- the library: recents, everything saved here, a file -->
         <button class="dc-mi" id="mi-open" aria-label="Open a presentation"
           title="The recent ones, everything saved here, or a file from
  this computer (Ctrl+K)">Presentation</button>
+        <!-- the Open pop-up at each kind's own list (tabRowBoot) -->
+        <button class="dc-mi" type="button" data-op="logbook"
+          title="A recent logbook, any saved one, or a file from this
+ computer">Logbook</button>
+        <button class="dc-mi" type="button" data-op="starboard"
+          title="A recent starboard, any saved one, or a file from this
+ computer">Starboard</button>
+        <button class="dc-mi" type="button" data-op="notes"
+          title="A recent notes page, any saved one, or a file from this
+ computer">Notes</button>
         <!-- Opens a notebook from the editor, as the reader's File does. It
              presses the one real button (#tab-open). -->
         <button class="dc-mi" type="button" id="mi-open-nb" data-for="tab-open"
@@ -410,6 +449,12 @@
         <button class="dc-mi" id="mi-autosave" hidden></button>
         <button class="dc-mi" id="mi-dl"
           title="This presentation as one .junoview.html file">Download a copy</button>
+        <!-- What the file weighs, and the ways it is made smaller. No dots
+             after the words: a label never ends in an ellipsis
+             (test_no_label_ends_in_an_ellipsis). -->
+        <button class="dc-mi" id="sv-size"
+          title="What this file weighs, and making it smaller"
+          >Make this file smaller</button>
         <!-- the New question of its kind then offers it -->
         <button class="dc-mi" id="mi-lbtpl" data-kinds="deck starboard logbook"
           title="Use this file as a starting point for new files"
@@ -432,8 +477,14 @@
         <div class="dc-mhead">export</div>
         <div class="dc-mchips">
         <button class="dc-mi" id="mi-pdf"
-          title="Save as PDF at the page's TRUE size (A0: 841&#215;1189mm)">PDF /
+          title="Through the print window, with words that can be selected:
+ save as PDF at the page's TRUE size (A0: 841&#215;1189mm)">PDF /
  print</button>
+        <!-- the .pdf written here, a picture a page, with no print window
+             (60e-pdf-file.js) -->
+        <button class="dc-mi" id="mi-pdffile"
+          title="A .pdf file made now, with no print window: each slide is a
+ picture in it">PDF file (.pdf)</button>
         <button class="dc-mi" id="mi-pptx"
           title="Save as .pptx (placed code and tables need PDF)"
           >PowerPoint (.pptx)</button>
@@ -458,9 +509,14 @@
         <button class="dc-mi" id="mi-pic-copy"
           title="What is on screen, on the clipboard as a picture to paste
  anywhere">Copy as a picture</button>
+        <!-- the talk as a video with its narration (65b-talk-video.js),
+             also beside Present > Narrate -->
+        <button class="dc-mi" id="mi-video"
+          title="The talk as a video file: each slide held for its narration
+ or its timing, with the narration as the sound">Video (.mp4, .webm)</button>
         <!-- The content, as text. -->
         <button class="dc-mi" id="mi-review"
-          title="Save the deck's words as Markdown, for a colleague or an AI">For review
+          title="Save the presentation's words as Markdown, for a colleague or an AI">For review
  (.md)</button>
         <!-- The choices "Use notes in" offers: a new presentation, a slide
              for each note, or a new logbook of them -->
@@ -542,14 +598,14 @@
       aria-selected="true"
       title="Add, duplicate and delete slides, and keep figures and
  pictures up to date">Home</button>
-    <!-- Insert is two tabs: Objects, which keeps the galleries, and Text,
-         which has one tile per kind of box. -->
-    <!-- Objects, not Images: lines and diagrams are not images. The tab's
-         id stays `images`, so a remembered tab and every layout still find
-         it. -->
+    <!-- Putting things on the page is two tabs: Insert, which keeps the
+         galleries, and Text, which has one tile per kind of box. -->
+    <!-- Insert, as in a logbook and in PowerPoint, and not Objects beside
+         the selection's Object tab. The tab's id stays `images`, so a
+         remembered tab and every layout still find it. -->
     <button class="rbn-tab" id="rbn-tab-images" role="tab" data-tab="images"
       aria-selected="false"
-      title="Figures, pictures, clips, shapes, lines, diagrams and code that runs">Objects</button>
+      title="Figures, pictures, clips, shapes, lines, diagrams and code that runs">Insert</button>
     <button class="rbn-tab" id="rbn-tab-text" role="tab" data-tab="text"
       aria-selected="false"
       title="Text boxes, tables, equations and Markdown">Text</button>
@@ -625,6 +681,9 @@
       title="How what is selected looks: font, colour, paragraphs, lines, shapes, opacity and shadow">Style</button>
     </span>
     <span class="deck-spring"></span>
+    <!-- the armed tool's name and Cancel, moved here from the ribbon's
+         Drawing group while they fit (drawingPlace, 25-selecting.js) -->
+    <span class="et-armed" id="et-armed" hidden></span>
     <span class="et-hint" id="et-hint"></span>
     <!-- A calmer row. Beside the tabs stand only the two things used on
          every tab: Present and the zoom. Find is reached by the Search box
@@ -651,7 +710,7 @@
                (presentations linked in, or a group's). Shown only then. -->
           <div class="dc-mhead" id="sv-head" hidden>Save</div>
           <button class="dc-mi" id="sv-this" hidden>Just this presentation</button>
-          <button class="dc-mi" id="sv-group" hidden>The whole group</button>
+          <button class="dc-mi" id="sv-group" hidden>All the open presentations together</button>
           <!-- Three rows, each a label, the value and its Change: the name
                (typed; it renames the presentation and its file), where this
                file saves, and the default folder new presentations save
@@ -672,6 +731,8 @@
               id="sv-name" spellcheck="false" autocomplete="off"
               aria-label="Name"><span class="sv-ext" id="sv-ext"
               >.junoview.html</span></span>
+            <span class="sv-lab" id="sv-file-lab" hidden>File</span>
+            <span class="sv-where sv-filename" id="sv-file" hidden></span>
             <span class="sv-lab">Location</span>
             <span class="sv-where" id="sv-where"></span>
             <span class="sv-btns"><button class="dbtn sv-chg" id="tg-here"
@@ -712,13 +773,6 @@
               id="sv-am-off" value="off"> Off: only when you press
               Save</label>
           </div>
-          <!-- What the file weighs, and how it is written. No dots after the
-               words: a label never ends in an ellipsis
-               (test_no_label_ends_in_an_ellipsis). -->
-          <div class="dc-mhead">File</div>
-          <button class="dc-mi" id="sv-size"
-            title="This file's size: pictures, versions and the rest"
-            ><i data-ic="doc"></i> File size</button>
         </div>
       </span>
     </span>
@@ -751,11 +805,11 @@
             ><i data-ic="dockright"></i> <span>Presenter view</span></button>
           <div class="dc-mhead" id="pl-opts">During the talk</div>
           <button class="dc-mi" id="pl-notes"
-            ><i data-ic="style"></i> <span>Notes &amp; timing</span></button>
+            ><i data-ic="style"></i> <span>Speaker notes</span></button>
           <!-- the Talk panel's entry before the talk starts -->
           <button class="dc-mi" id="pl-talk"
-            title="Play from this slide with talk settings: skip animations or
- enlarge text"><i data-ic="theme"></i> <span>Talk settings</span></button>
+            title="How the talk runs: skip animations, enlarge text,
+ narration. Set here, used when you present"><i data-ic="theme"></i> <span>Talk settings</span></button>
           <!-- a setting: a plain click moving the talk on stands -->
           <button class="dc-mi" id="pl-tap">Enlarge on click: off</button>
           <!-- the code trail, on or off -->
@@ -908,6 +962,29 @@
             </span>
             <span class="rbn-lab">Spacing</span>
           </span>
+          <!-- A logbook's typefaces, for every page (57h lbFontBoot) -->
+          <span class="rbn-grp rbn-lbfonts" data-tab="design"
+            data-kinds="logbook" data-fold-ic="types">
+            <span class="rbn-row">
+              <span class="sh-drop" id="lb-fontwrap">
+                <button class="dbtn rbn-sm" id="lb-font" aria-haspopup="true"
+                  aria-expanded="false"
+                  title="The typeface of the words on every page"
+                  ><i data-ic="types"></i> Words: <span id="lb-font-t">Default</span>
+                  &#9662;</button>
+                <div class="dc-menu lb-menu" id="lb-font-menu" hidden></div>
+              </span>
+              <span class="sh-drop" id="lb-hfontwrap">
+                <button class="dbtn rbn-sm" id="lb-hfont" aria-haspopup="true"
+                  aria-expanded="false"
+                  title="The typeface of the title and headings on every page"
+                  ><i data-ic="types"></i> Headings: <span id="lb-hfont-t">As the
+                  words</span> &#9662;</button>
+                <div class="dc-menu lb-menu" id="lb-hfont-menu" hidden></div>
+              </span>
+            </span>
+            <span class="rbn-lab">Fonts</span>
+          </span>
           <span class="rbn-grp rbn-apply" data-tab="design" data-fold-ic="forward">
             <span class="rbn-row">
               <button class="dbtn rbn-sm" id="hm-match"
@@ -1048,19 +1125,19 @@
             <span class="rbn-row">
               <button class="dbtn rbn-sm" id="dsg-tokens"
                 aria-haspopup="true" aria-expanded="false"
-                title="The deck's colours: page, words, headings, boxes, lines
+                title="The presentation's colours: page, words, headings, boxes, lines
  and extras"
-                ><i data-ic="palette"></i> Deck colours</button>
+                ><i data-ic="palette"></i> Theme colours</button>
               <button class="dbtn rbn-sm" id="dsg-layout"
                 aria-haspopup="true" aria-expanded="false"
-                title="Box corner shape and Arrange spacing for the whole deck"
-                ><i data-ic="layouts"></i> Deck layout</button>
+                title="Box corner shape and Arrange spacing for the whole presentation"
+                ><i data-ic="layouts"></i> Corners and gaps</button>
               <button class="dbtn rbn-sm" id="dsg-kit" aria-pressed="false"
                 title="Colours, fonts, text styles, logos and pictures to
  share across presentations"
                 ><i data-ic="brandkit"></i> Brand kit</button>
             </span>
-            <span class="rbn-lab">Whole deck</span>
+            <span class="rbn-lab">Whole presentation</span>
           </span>
           <!-- The deck's type, editable without selecting anything. -->
           <!-- Presentation styles live on Home. They shape text, pictures,
@@ -1069,15 +1146,15 @@
           <!-- The style system, alone and never folded: rbn-stylesys is
                excluded from the fold ladder. Text styles, Style sets and
                Citations are on the Text tab (they are about words); Deck
-               colours and Deck layout are on Design (they are about the
+               colours and Corners and gaps are on Design (they are about the
                whole page); the consistency check is part of the screen
                itself. -->
           <span class="rbn-grp rbn-type rbn-stylesys" data-tab="home"
             data-fold-ic="outline">
             <span class="rbn-row">
               <button class="fx-tile big-tile rbn-tall" id="dsg-design-btn"
-                title="The deck's type on one screen: its styles and who wears
- them"><i data-ic="outline"></i><span>Style system</span></button>
+                title="Every text style in this presentation on one screen,
+ and which boxes use each"><i data-ic="outline"></i><span>Style system</span></button>
               <!-- The consistency check's entry, kept for the screen's own
                    button and the pane owner; it has no tile of its own -->
               <button class="dbtn rbn-sm" id="dsg-std" hidden
@@ -1121,10 +1198,10 @@
                 ><i data-ic="scrollview"></i> Scroll view</button>
               <button class="fx-tile view-tile rbn-tall" id="vw-scroll-lines"
                 hidden
-                title="The line between slides in Scroll view: faint, strong,
- none or spaced"
+                title="The divider between slides in Scroll view: faint,
+ strong, none, or a gap. Click to change"
                 ><i data-ic="hline"></i> <span id="vw-scroll-lines-t">Faint
-                line</span></button>
+                divider</span></button>
               <button class="dbtn rbn-sm view-sm" id="vw-scroll-dir"
                 aria-pressed="false"
                 title="Scroll view with the slides side by side, left to right"
@@ -1164,7 +1241,7 @@
                 ><i data-ic="export"></i> New presentation</button>
               <button class="dbtn rbn-sm" id="pz-split"
                 aria-haspopup="dialog"
-                title="Split this presentation every so many slides or MB,
+                title="Split this section every so many slides or MB,
  with a preview"
                 ><i data-ic="cut"></i> Split by size</button>
               <button class="dbtn rbn-sm" id="pz-settings"
@@ -1248,7 +1325,7 @@
  place"
                 ><i data-ic="flag"></i> Review</button>
               <button class="dbtn rbn-sm view-sm" id="vw-preflight"
-                title="Print check: soft figures, items off the page, low
+                title="Print check: blurry figures, items off the page, low
  contrast, empty frames"
                 ><i data-ic="doc"></i> Print check</button>
             </span>
@@ -1275,7 +1352,7 @@
                 Speaker notes</button>
               <button class="fx-tile view-tile rbn-tall" id="vw-linked-pane"
                 aria-pressed="false" aria-controls="linkpane"
-                title="Show linked copies"><i data-ic="link"></i> Links</button>
+                title="Show clones"><i data-ic="link"></i> Links</button>
               <button class="fx-tile view-tile rbn-tall" id="comments-btn"
                 aria-pressed="false"
                 title="Comments on this slide (Ctrl+Alt+M for a new one);
@@ -1303,7 +1380,7 @@
                    contract as #pr-loop (pressed = auto-hide is ON). -->
               <button class="fx-tile view-tile rbn-tall" id="rbn-auto"
                 aria-pressed="false"
-                title="Roll the tools up until you reach the tab strip"
+                title="Hide the ribbon until you point at the tabs"
                 ><i data-ic="autohide"></i> Auto-hide</button>
               <button class="fx-tile view-tile rbn-tall" id="vw-compact"
                 aria-pressed="false"
@@ -1319,7 +1396,7 @@
               <!-- a tab's page while the mouse rests on the tab -->
               <button class="fx-tile view-tile rbn-tall" id="vw-tablook"
                 aria-pressed="true"
-                title="Rest the mouse on a tab to peek at its page"
+                title="Point at a tab to see a preview"
                 ><i data-ic="eye"></i> Look at tabs</button>
               <!-- how big the tabs are, top and bottom: this browser's
                    (app.js tabSize) -->
@@ -1394,7 +1471,7 @@
  something else arrives"
                   ><i data-ic="exit"></i><span>Disappear</span><span
                   class="rbn-foldval" id="anim-out-say" hidden
-                  title="Leaving takes a click, like any other step"></span></button>
+                  title="Disappears on a click"></span></button>
                 <button class="dbtn rbn-sm tx-caret" id="anim-out-caret"
                   aria-label="When it goes" aria-haspopup="true"
                   aria-expanded="false"
@@ -1474,7 +1551,7 @@
                   role="group" aria-label="Focus on it, on a click">
                 <button class="fx-tile" id="anim-focus-none"
                   aria-pressed="false" disabled
-                  title="No click makes this the point"
+                  title="No focus effect"
                   ><i data-ic="none"></i><span>None</span></button>
                 <button class="fx-tile" id="anim-focus-spot"
                   aria-pressed="false" disabled
@@ -1530,8 +1607,7 @@
                   role="group" aria-label="How this slide arrives">
                 <button class="fx-tile" id="trans-cut"
                   aria-pressed="false"
-                  title="Nothing &mdash; the next slide is simply
- there"><i data-ic="none"></i><span>Cut</span></button>
+                  title="No slide animation"><i data-ic="none"></i><span>Cut</span></button>
                 <button class="fx-tile" id="trans-fade"
                   aria-pressed="false"
                   title="The old slide fades into the new slide"
@@ -1605,7 +1681,7 @@
                 <button class="fx-tile" id="trans-scope"
                   aria-haspopup="true" aria-expanded="false"
                   title="Which slides get this transition"
-                  ><i data-ic="scope"></i><span>Give it to &#9662;</span></button>
+                  ><i data-ic="scope"></i><span>Apply to &#9662;</span></button>
               </span>
               </span>
             </span>
@@ -1767,8 +1843,7 @@
               <span class="sh-drop" id="adv-scopewrap">
                 <button class="dbtn rbn-sm" id="adv-scope" type="button"
                   aria-haspopup="true" aria-expanded="false"
-                  title="Give this slide's times to every slide, a section,
- or slides you choose"><i data-ic="scope"></i> Apply to &#9662;</button>
+                  title="Apply this slide's times to every slide, a section, or slides you choose"><i data-ic="scope"></i> Apply to &#9662;</button>
               </span>
             </span>
             <span class="rbn-lab">Slide timing</span>
@@ -1830,28 +1905,27 @@
               <!-- tiles, like Effect and Transition -->
               <span class="rbn-tall strip-frame" id="anim-start">
                 <span class="fx-strip trans-strip" id="anim-start-strip"
-                  role="group" aria-label="When this build starts">
+                  role="group" aria-label="When this animation starts">
                 <button class="fx-tile" id="anim-onclick"
                   aria-pressed="false"
                   title="Starts on its own click"
                   ><i data-ic="locate"></i><span>On click</span></button>
                 <button class="fx-tile" id="anim-withprev"
                   aria-pressed="false"
-                  title="Starts on the same click as the build before it"
+                  title="Starts on the same click as the animation before it"
                   ><i data-ic="together"></i><span>With previous</span></button>
                 <button class="fx-tile" id="anim-afterprev"
                   aria-pressed="false"
-                  title="Starts by itself this many seconds after the build
- before it"
+                  title="Starts by itself this many seconds after the animation before it"
                   ><i data-ic="reload"></i><span>After previous</span></button>
                 </span>
               </span>
               <span class="rbn-cell" id="anim-delaycell">
                 <span class="fmt-szwrap anim-delaywrap" id="anim-delaywrap"
-                  title="Seconds after the previous build, in tenths: 0.2 is a quick cascade"><span class="cell-lab">Delay</span>
+                  title="Seconds after the previous animation, in tenths"><span class="cell-lab">Delay</span>
                   <input class="fmt-num" id="anim-delay" type="number"
                     min="0.1" max="60" step="0.1" value="1"
-                    aria-label="Seconds after the previous build">
+                    aria-label="Seconds after the previous animation">
                   <span class="fmt-unit">s</span></span>
               </span>
             </span>
@@ -1901,7 +1975,7 @@
                   ><span class="cell-lab">Turns</span>
                   <select class="fp-tiesel anim-syncsel" id="anim-sync"
                     aria-label="Flip book that turns with each piece">
-                    <option value="">no flip book</option>
+                    <option value="">nothing</option>
                   </select></span>
               </span>
             </span>
@@ -1991,8 +2065,7 @@
               <!-- a picture from the project's own files (its images
                    folder), shown while a project's file is on screen -->
               <button class="fx-tile big-tile rbn-tall" id="et-pimage"
-                title="Add a picture from the project's images folder, tied to
- its file"
+                title="Add a picture from the project's images folder, linked to its file"
                 ><i data-ic="folder"></i><span>Project image</span></button>
               <button class="fx-tile big-tile rbn-tall et" id="et-flip" data-tool="flip"
                 aria-pressed="false"
@@ -2006,7 +2079,7 @@
                    (cmpDoorSync). -->
               <button class="fx-tile big-tile rbn-tall" id="et-clone" hidden
                 aria-haspopup="true" aria-expanded="false" disabled
-                title="Put a clone from this deck's clone sets on this slide"
+                title="Put a clone from this presentation's clone sets on this slide"
                 ><i data-ic="group"></i><span>Clone</span></button>
             </span>
             <span class="rbn-lab">Pictures</span>
@@ -2024,6 +2097,11 @@
               <button class="fx-tile big-tile rbn-tall" id="et-web"
                 title="Put a live web page on the slide (not kept in .pptx)"
                 ><i data-ic="link"></i><span>Web page</span></button>
+              <!-- this computer's camera, live in a box on the slide
+                   (53g-camera.js); it asks for the camera when shown -->
+              <button class="fx-tile big-tile rbn-tall" id="et-camera"
+                title="Show this computer's camera, live, in a box on the slide"
+                ><i data-ic="camera"></i><span>Camera</span></button>
             </span>
             <span class="rbn-lab">Media</span>
           </span>
@@ -2072,9 +2150,9 @@
                   role="group" aria-label="Kinds of text box"></span>
                 <span class="strip-nav">
                   <button class="strip-prev" type="button" id="tx-strip-prev"
-                    title="Previous text types" aria-label="Previous text types">&#9666;</button>
+                    title="Previous text styles" aria-label="Previous text styles">&#9666;</button>
                   <button class="strip-next" type="button" id="tx-strip-next"
-                    title="More text types" aria-label="More text types">&#9656;</button>
+                    title="More text styles" aria-label="More text styles">&#9656;</button>
                   <button class="strip-more" type="button" id="tx-strip-more"
                     aria-expanded="false" title="Show all"
                     aria-label="Show every kind of text box">&#9662;</button></span></span>
@@ -2142,14 +2220,14 @@
               <span class="sh-drop rbn-tall" id="dsg-stylewrap">
                 <button class="fx-tile big-tile" id="dsg-styles"
                   aria-haspopup="true" aria-expanded="false"
-                  title="The deck's text styles: Title, Heading, Body, Caption
+                  title="The presentation's text styles: Title, Heading, Body, Caption
  and your own"><i data-ic="styles"></i><span>Text
                   styles &#9662;</span></button>
                 <div class="sh-menu style-mgr" id="dsg-style-menu"
                   hidden>
                   <!-- the per-style rows, built on open -->
                   <div id="dsg-style-list"></div>
-                  <div class="hd-lab">the whole deck&rsquo;s type</div>
+                  <div class="hd-lab">the whole presentation&rsquo;s type</div>
                   <div class="opt-row">
                     <button class="dbtn rbn-sm" id="dsg-scale-down"
                       title="Make every text style one step smaller"
@@ -2158,7 +2236,7 @@
                       title="Make every text style one step bigger"
                       >A&#43; Bigger</button>
                     <button class="dbtn rbn-sm" id="dsg-restyle"
-                      title="Re-apply the text styles to every box wearing one"
+                      title="Re-apply the text styles to every box using one"
                       ><i data-ic="reload"></i> Re-apply</button>
                   </div>
                   <!-- Standardise checks a deck against its own type; this
@@ -2169,7 +2247,7 @@
                 </div>
               </span>
               <button class="fx-tile big-tile rbn-tall" id="dsg-sets"
-                title="Ready-made type and colour themes for the whole deck"
+                title="Ready-made type and colour themes for the whole presentation"
                 ><i data-ic="theme"></i><span>Style sets</span></button>
               <button class="fx-tile big-tile rbn-tall" id="dsg-cites"
                 title="The References pane: sources to cite as [@key]"
@@ -2177,7 +2255,7 @@
             </span>
             <!-- it holds the deck's text styles, not a kind of
                  presentation, which "Presentation type" would suggest -->
-            <span class="rbn-lab">Deck text</span>
+            <span class="rbn-lab">Presentation text</span>
           </span>
           <!-- Contents: every text box of the presentation in one table, and
                the project's All images narrowed to this presentation (in a
@@ -2194,15 +2272,17 @@
             </span>
             <span class="rbn-lab">Contents</span>
           </span>
-          <!-- Autocorrect's one switch, on the row, lit while it is on. -->
+          <!-- AutoCorrect's list and switch, lit while it is on. -->
           <span class="rbn-grp rbn-typing" data-tab="text"
             data-fold-ic="autocorrect">
             <span class="rbn-row">
               <button class="fx-tile big-tile rbn-tall" id="tx-autocorrect"
-                aria-pressed="true"
-                title="AutoCorrect as you type: quotes, dashes, symbols and
- lists. Click to turn on or off"
-                ><i data-ic="autocorrect"></i><span>AutoCorrect</span></button>
+                aria-pressed="true" aria-haspopup="true"
+                aria-expanded="false"
+                title="What is corrected as you type: turn it on or off, and
+ add replacements of your own"
+                ><i data-ic="autocorrect"></i><span>AutoCorrect
+                  &#9662;</span></button>
             </span>
             <span class="rbn-lab">Typing</span>
           </span>
@@ -2370,23 +2450,25 @@
                chosen one lit and shown on the button, and New version
                beside it. Built by versionStripSync from the same list the
                Play menu's rows come from, so the two cannot disagree. -->
+          <!-- its button names the one show being played, so it says the
+               word once: "Custom show", over the show's name -->
           <span class="rbn-grp rbn-version rbn-compact" data-tab="present"
-            data-fold-ic="versions">
+            data-fold-ic="versions" data-fold-name="Custom show">
             <span class="rbn-row">
               <span class="rbn-tall strip-frame" id="pr-version">
                 <span class="fx-strip trans-strip" id="pr-version-strip"
                   role="group" aria-label="Which custom show to play"></span>
               </span>
               <button class="fx-tile big-tile rbn-tall" id="pr-newversion"
-                title="Name a shorter talk from this deck; right-click slides
- to add them"
+                title="A shorter talk from this presentation. A new custom
+ show has every slide; right-click a slide to leave that slide out"
                 aria-label="New custom show"
                 ><i data-ic="plus"></i><span>New</span></button>
             </span>
             <!-- A named subset of the deck for a shorter talk is
                  PowerPoint's Custom show. It is not called Version, which
                  also names a slide's alternatives and a saved snapshot. -->
-            <span class="rbn-lab">Custom show</span>
+            <span class="rbn-lab">Custom shows</span>
           </span>
           <!-- a folder's Present all and custom shows -->
           <span class="rbn-grp rbn-folderplay" data-tab="present"
@@ -2406,8 +2488,8 @@
           <span class="rbn-grp rbn-talk" data-tab="present" data-fold-ic="theme">
             <span class="rbn-row">
               <button class="dbtn rbn-sm" id="pr-talk"
-                title="Play from this slide with talk settings: skip
- animations or enlarge text"
+                title="How the talk runs: skip animations, enlarge text,
+ narration. Set here, used when you present"
                 ><i data-ic="theme"></i> Talk settings</button>
               <!-- two buttons, not one: they open the same pane on
                    different tabs -->
@@ -2426,7 +2508,7 @@
                    the show goes straight past it. Optional, beside it, is
                    the other kind of skip, played unless running late. -->
               <button class="dbtn rbn-sm" id="pr-hide" aria-pressed="false"
-                title="Keep this slide in the deck but never play it"
+                title="Keep this slide in the presentation but never play it"
                 ><i data-ic="hideslide"></i> Hide slide</button>
               <!-- Optional: played unless the talk runs late (Running
                    late skips it) -->
@@ -2442,6 +2524,11 @@
               <button class="dbtn rbn-sm" id="pr-narrate"
                 title="Present and record your voice and clicks on each slide"
                 ><i data-ic="mic"></i> Narrate</button>
+              <!-- PowerPoint's Export to video, beside its recording -->
+              <button class="dbtn rbn-sm" id="pr-video" type="button"
+                title="Save the talk as a video file, each slide with its
+ narration"
+                ><i data-ic="film"></i> Save as video</button>
               <!-- a show for a screen nobody is at -->
               <span class="sh-drop tx-split" id="pr-loopwrap">
                 <button class="dbtn rbn-sm" id="pr-loop" type="button"
@@ -2579,7 +2666,7 @@
                 hidden title="Make a new folder and put the ticked files in it"
                 ><span class="fc-new-icon"><i data-ic="plus"></i><i data-ic="folder"></i></span> Into a new folder</button>
               <button class="fx-tile view-tile rbn-tall" id="fc-sel-del"
-                hidden title="Delete the ticked files, asked first"
+                hidden title="Delete the ticked files (you will be asked to confirm)"
                 ><i data-ic="trash"></i> Delete selection</button>
             </span>
             <span class="rbn-lab" id="fc-sel-lab">Selected</span>
@@ -2649,19 +2736,19 @@
             data-kinds="logbook notes" data-fold-ic="styles">
             <span class="rbn-row">
               <button class="dbtn rbn-sm lb-st" data-st="" aria-pressed="false"
-                title="Normal text"><i data-ic="text"></i> Normal</button>
+                title="Normal text (Ctrl+Alt+0)"><i data-ic="text"></i> Normal</button>
               <button class="dbtn rbn-sm lb-st" data-st="title" aria-pressed="false"
                 title="A title, the largest style"><i data-ic="textcase"></i> Title</button>
               <button class="dbtn rbn-sm lb-st" data-st="subtitle" aria-pressed="false"
                 title="A line under the title"><i data-ic="textcase"></i> Subtitle</button>
               <button class="dbtn rbn-sm lb-st" data-st="h1" aria-pressed="false"
-                title="Heading 1 &mdash; listed in Headings and in Contents"
+                title="Heading 1 (Ctrl+Alt+1) &mdash; listed in Headings and in Contents"
                 ><i data-ic="styles"></i> Heading 1</button>
               <button class="dbtn rbn-sm lb-st" data-st="h2" aria-pressed="false"
-                title="Heading 2 &mdash; listed in Headings and in Contents"
+                title="Heading 2 (Ctrl+Alt+2) &mdash; listed in Headings and in Contents"
                 ><i data-ic="styles"></i> Heading 2</button>
               <button class="dbtn rbn-sm lb-st" data-st="h3" aria-pressed="false"
-                title="Heading 3 &mdash; listed in Headings and in Contents"
+                title="Heading 3 (Ctrl+Alt+3) &mdash; listed in Headings and in Contents"
                 ><i data-ic="styles"></i> Heading 3</button>
               <button class="dbtn rbn-sm lb-st" data-st="quote" aria-pressed="false"
                 title="A quotation, set in from both sides"
@@ -2679,8 +2766,9 @@
                 aria-pressed="false" title="Term on the highlighted words: a
  word the text defines"><i data-ic="tag"></i> Term</button>
               <button class="dbtn rbn-sm rbn-cs" data-cs="code"
-                aria-pressed="false" title="Code on the highlighted words"
-                ><i data-ic="code"></i> Code</button>
+                aria-pressed="false" title="Inline code: the highlighted words
+ in code type, inside a line (Code block makes whole lines a box)"
+                ><i data-ic="code"></i> Inline code</button>
               <!-- every style, as Word's gallery has a More -->
               <span class="sh-drop" id="lb-stmorewrap">
                 <button class="dbtn rbn-sm" id="lb-stmore"
@@ -2721,23 +2809,37 @@
               <span class="sh-drop rbn-tall" id="lb-marginswrap">
                 <button class="fx-tile" id="lb-margins"
                   aria-haspopup="true" aria-expanded="false"
-                  title="The space round the text on every page"
+                  title="The space round the text on the pages"
                   ><i data-ic="rulers"></i><span><span id="lb-margins-t">Margins:
                   Normal</span> &#9662;</span></button>
                 <div class="dc-menu lb-menu" id="lb-margins-menu" hidden></div>
               </span>
               <button class="fx-tile big-tile rbn-tall" id="lb-portrait" aria-pressed="true"
-                title="Every page upright"><i data-ic="pagep"></i><span>Portrait</span></button>
+                title="The pages upright"><i data-ic="pagep"></i><span>Portrait</span></button>
               <button class="fx-tile big-tile rbn-tall" id="lb-landscape" aria-pressed="false"
-                title="Every page on its side"><i data-ic="width"></i><span>Landscape</span></button>
+                title="The pages on their side"><i data-ic="width"></i><span>Landscape</span></button>
               <span class="sh-drop rbn-tall" id="lb-sizewrap">
                 <button class="fx-tile" id="lb-size"
                   aria-haspopup="true" aria-expanded="false"
-                  title="The paper every page is on"
+                  title="The paper the pages are on"
                   ><i data-ic="pagep"></i><span><span id="lb-size-t">Size: A4</span>
                   &#9662;</span></button>
                 <div class="dc-menu lb-menu" id="lb-size-menu" hidden></div>
               </span>
+              <!-- Word's Columns: one, two or three columns of text (57h7) -->
+              <span class="sh-drop rbn-tall" id="lb-colswrap">
+                <button class="fx-tile" id="lb-cols"
+                  aria-haspopup="true" aria-expanded="false"
+                  title="The text in one, two or three columns"
+                  ><i data-ic="kanban"></i><span><span id="lb-cols-t">Columns: One</span>
+                  &#9662;</span></button>
+                <div class="dc-menu lb-menu" id="lb-cols-menu" hidden></div>
+              </span>
+              <!-- what the buttons before it change, while there are
+                   sections: the section the caret is in, or every page -->
+              <button class="fx-tile big-tile rbn-tall" id="lb-spscope" hidden
+                aria-pressed="false" title="What Margins, Orientation, Size and Columns change"
+                ><i data-ic="pages"></i><span>Whole logbook</span></button>
               <!-- Word's Hyphenation -->
               <span class="sh-drop rbn-tall" id="lb-hyphwrap">
                 <button class="fx-tile" id="lb-hyph"
@@ -3003,7 +3105,7 @@
             <span class="rbn-row">
               <button class="fx-tile big-tile rbn-tall" id="ref-add"
                 title="A source to cite, typed in or filled in from its DOI"
-                ><i data-ic="plus"></i><span>Add source</span></button>
+                ><i data-ic="plus"></i><span>Add reference</span></button>
               <button class="dbtn rbn-sm" id="ref-import"
                 title="Import sources from a BibTeX (.bib) file"
                 ><i data-ic="upload"></i> Import .bib</button>
@@ -3152,6 +3254,19 @@
             </span>
             <span class="rbn-lab">Tracking</span>
           </span>
+          <!-- Word's Compare: another version of the logbook merged in,
+               here a git branch's (57q5) -->
+          <span class="rbn-grp rbn-lbmerge" data-tab="lbreview"
+            data-kinds="logbook" data-fold-ic="merge">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="lb-merge"
+                title="Merge a branch into this logbook: what changed there
+ comes in, and where both changed the same words both versions show, to
+ Accept or Reject"
+                ><i data-ic="merge"></i><span>Merge a branch</span></button>
+            </span>
+            <span class="rbn-lab">Compare</span>
+          </span>
           <!-- A logbook's Review -->
           <span class="rbn-grp rbn-lbproof" data-tab="lbreview"
             data-kinds="logbook" data-fold-ic="doc">
@@ -3257,6 +3372,20 @@
             </span>
             <span class="rbn-lab">New</span>
           </span>
+          <!-- Notes brought in from Google Keep or from text files, as
+               File > Import does (59c jnImportKeep, jnImportText) -->
+          <span class="rbn-grp rbn-jnimport" data-tab="home"
+            data-kinds="notes" data-fold-ic="download">
+            <span class="rbn-row">
+              <button class="dbtn rbn-sm" id="jn-imp-keep" type="button"
+                title="Import notes from a Google Keep Takeout .zip or .json
+ files"><i data-ic="download"></i> Google Keep</button>
+              <button class="dbtn rbn-sm" id="jn-imp-text" type="button"
+                title="Import text and Markdown files, a note for each"
+                ><i data-ic="download"></i> Text files</button>
+            </span>
+            <span class="rbn-lab">Import</span>
+          </span>
           <!-- Search and View (and Order, on the View tab) are the board's
                own controls, on the ribbon, so Take a note is at the top of
                the page. They act on the board on screen (59c jnHomeBoot,
@@ -3307,7 +3436,8 @@
                   ><i data-ic="calendar"></i><span>Dates</span></button>
                 <button class="fx-tile big-tile" id="jn-vw-table" type="button"
                   data-view="table" aria-pressed="false" hidden
-                  title="This type's notes as a table, sorted and filtered"
+                  title="A type's notes as a table, sorted and filtered. With
+ no type chosen, the tasks: a to-do table"
                   ><i data-ic="table"></i><span>Table</span></button>
                 <button class="fx-tile big-tile" id="jn-vw-graph" type="button"
                   data-view="graph" aria-pressed="false"
@@ -3340,8 +3470,7 @@
                    works on a touch screen; the bar over the notes says how
                    many are selected -->
               <button class="dbtn rbn-sm" id="jn-c-pick" type="button"
-                aria-pressed="false" title="Show a tick on every note, to
- select notes with a press"><i data-ic="tick"></i> Select notes</button>
+                aria-pressed="false" title="Show a tick on every note, to select notes with a click"><i data-ic="tick"></i> Select notes</button>
               <button class="dbtn rbn-sm" id="jn-c-all" type="button"
                 title="Select every note shown (Ctrl+A)"><i data-ic="tick"></i> Select all</button>
               <button class="dbtn rbn-sm" id="jn-c-fold" type="button"
@@ -3581,13 +3710,14 @@
                   <button class="dc-mi" id="hm-cloneslide"
                     title="Objects stay linked both ways; new ones stay on
  their own slide">
-                    <i data-ic="link"></i> Clone slide &mdash; linked objects</button>
+                    <i data-ic="link"></i> Clone slide</button>
                   <button class="dc-mi" id="hm-dupslide-empty"
                     title="The same boxes in the same places, with nothing in
  them">
                     <i data-ic="copy"></i> Duplicate, empty</button>
                   <button class="dc-mi" id="hm-cloneslide-empty"
-                    title="The same empty boxes, in the same place and look">
+                    title="The same boxes, empty. Their place, size and look stay linked
+ to this slide">
                     <i data-ic="link"></i> Clone, empty</button>
                 </div>
               </span>
@@ -3595,10 +3725,9 @@
                    under itself; the star appears only when the slide is
                    grouped, and is pressed on the main. -->
               <button class="dbtn rbn-sm" id="hm-version"
-                title="Add a version of this slide; the talk shows the starred
- one"><i data-ic="versions"></i> New version</button>
+                title="Add a version of this slide; presenting shows the main one"><i data-ic="versions"></i> New version</button>
               <button class="dbtn rbn-sm" id="hm-main" hidden
-                aria-pressed="false"><i data-ic="star"></i> Master version</button>
+                aria-pressed="false"><i data-ic="star"></i> Main version</button>
               <button class="dbtn rbn-sm dbtn-warn" id="hm-delslide"
               title="Delete this slide"><i data-ic="exit"></i> Delete</button>
               <span class="sh-drop rbn-tall" id="hm-picwrap">
@@ -3658,7 +3787,7 @@
                 aria-label="Saved versions">
                 <button class="fx-tile big-tile" id="hm-history"
                   title="Earlier versions of this presentation: restore a slide
- or the whole deck"><i data-ic="history"></i><span>History</span></button>
+ or the whole presentation"><i data-ic="history"></i><span>History</span></button>
                 <button class="fx-tile big-tile" id="hm-check"
                   title="Save this version under a name; it is never dropped"
                   ><i data-ic="pin"></i><span>Checkpoint</span></button>
@@ -3694,7 +3823,7 @@
                tab. -->
           <span class="rbn-grp rbn-cb-cells" data-tab="code" data-fold-ic="play">
             <span class="rbn-row">
-              <!-- the Objects tab's Runnable code tool, from here too: click
+              <!-- the Insert tab's Runnable code tool, from here too: click
                    on the slide where it goes, or drag -->
               <button class="fx-tile big-tile rbn-tall et" id="cb-add"
                 data-tool="runcode" aria-pressed="false"
@@ -3931,6 +4060,16 @@
                 <div class="sh-menu same-menu" id="fmt-same-menu"
                   hidden></div>
               </span>
+              <!-- Merge shapes: Union, Subtract, Intersect and Exclude, shown
+                   with two or more shapes picked (35b-merge-shapes.js) -->
+              <span class="sh-drop" id="fmt-mergewrap" hidden>
+                <button class="dbtn etm" id="fmt-merge" aria-haspopup="true"
+                  aria-expanded="false"
+                  title="Join or cut the selected shapes into one shape"><i data-ic="unite"></i>
+                  Merge shapes &#9662;</button>
+                <div class="sh-menu merge-menu" id="fmt-merge-menu"
+                  hidden></div>
+              </span>
             </span>
             <span class="rbn-lab">Arrange</span>
           </span>
@@ -4009,7 +4148,8 @@
                 ><i data-ic="hline"></i> Top and bottom</button>
               <button class="dbtn rbn-sm lb-wrap" data-wrap="behind" hidden
                 aria-pressed="false"
-                title="The text runs over it"
+                title="The text runs over it. Alt+click it, or click it between
+ the words, to pick it up again"
                 ><i data-ic="back"></i> Behind text</button>
               <button class="dbtn rbn-sm lb-wrap" data-wrap="front" hidden
                 aria-pressed="false"
@@ -4182,7 +4322,7 @@
                   <div class="hd-lab sw-sec" id="fmt-txcol-head">Colour</div>
                   <span class="sw-recrow" hidden></span>
                   <span class="fmt-lab sw-stdlab" id="fmt-txlab" hidden
-                    title="Colours every deck has">Standard colours</span>
+                    title="Colours every presentation has">Standard colours</span>
                   <button class="sw trans" id="fmt-noborder" data-c="none"
                     hidden title="No border" aria-label="No border"></button>
                   <!-- a true red: Coral reads as close enough until an
@@ -4228,7 +4368,7 @@
                   <div class="hd-lab sw-sec" id="fmt-fill-head">Fill</div>
                   <span class="sw-recrow" hidden></span>
                   <span class="fmt-lab sw-stdlab" id="fmt-bglab" hidden
-                    title="Colours every deck has">Standard colours</span>
+                    title="Colours every presentation has">Standard colours</span>
                   <button class="sw swbg trans" data-c="none" hidden
                     title="No fill (transparent)" aria-label="No fill, transparent"></button>
                   <button class="sw swbg" data-c="#0e1926" hidden
@@ -4398,7 +4538,7 @@
               <span class="sh-drop" id="fmt-stylewrap-tx">
                 <button class="dbtn etm fmt-typebox" id="fmt-style-tx"
                   aria-haspopup="true" aria-expanded="false"
-                  title="The text style this box wears"><i data-ic="styles"></i>
+                  title="The text style this box uses"><i data-ic="styles"></i>
                   <span class="fmt-typename">Plain</span><span
                   class="fmt-typecaret" aria-hidden="true">&#9662;</span></button>
                 <div class="sh-menu style-tx-menu" id="fmt-style-menu-tx"
@@ -4571,22 +4711,26 @@
                   role="group" aria-label="Size, in millimetres">
                   <label class="geo" title="Width in mm"
                     ><span>W</span><input id="rb-w" type="number" step="0.5"
-                    inputmode="decimal" aria-label="Width"></label>
+                    inputmode="decimal" aria-label="Width"><span
+                    class="geo-unit" aria-hidden="true">mm</span></label>
                   <label class="geo" title="Height in mm. A text box&rsquo;s
  height follows its words"
                     ><span>H</span><input id="rb-h" type="number" step="0.5"
-                    inputmode="decimal" aria-label="Height"></label>
+                    inputmode="decimal" aria-label="Height"><span
+                    class="geo-unit" aria-hidden="true">mm</span></label>
                 </span>
                 <span class="rbn-cell rbn-geom" id="fmt-geom-xy" hidden
                   role="group" aria-label="Position, in millimetres">
                   <label class="geo" title="Left edge, in mm from the left of
  the page"
                     ><span>X</span><input id="rb-x" type="number" step="0.5"
-                    inputmode="decimal" aria-label="X"></label>
+                    inputmode="decimal" aria-label="X"><span
+                    class="geo-unit" aria-hidden="true">mm</span></label>
                   <label class="geo" title="Top edge, in mm from the top of
  the page"
                     ><span>Y</span><input id="rb-y" type="number" step="0.5"
-                    inputmode="decimal" aria-label="Y"></label>
+                    inputmode="decimal" aria-label="Y"><span
+                    class="geo-unit" aria-hidden="true">mm</span></label>
                 </span>
               </span>
             </span>
@@ -4642,7 +4786,7 @@
               <span class="sh-drop opt-drop src-flat" id="fmt-srcwrap"
                 data-flat="1">
                 <button class="dbtn etm" id="fmt-src"
-                  title="Where this figure came from, and keeping it in step with its notebook"
+                  title="Where this figure came from, and updating it from its notebook"
                   ><i data-ic="tree"></i> Source</button>
                 <div class="sh-menu opt-panel opt-list" id="fmt-src-menu">
               <button class="dbtn etm" id="fmt-locate"
@@ -4710,15 +4854,14 @@
                    caption, Refer for any other text box. -->
               <button class="dbtn etm" id="fmt-captie" hidden
                 title="Make the selected text box this picture's caption"
-                ><i data-ic="link"></i> Tie as caption</button>
+                ><i data-ic="link"></i> Attach as caption</button>
               <button class="dbtn etm" id="fmt-capnum" hidden
                 title="Put &ldquo;Figure N&rdquo; before this caption"
-                ><i data-ic="numbers"></i> Number it</button>
+                ><i data-ic="numbers"></i> Add number</button>
               <button class="dbtn etm" id="fmt-capuntie" hidden
-                title="Untie this caption: it stays where it is as an ordinary
- text box"><i data-ic="unlink"></i> Untie caption</button>
+                title="Detach this caption: it stays where it is as an ordinary text box"><i data-ic="unlink"></i> Detach caption</button>
               <button class="dbtn etm" id="fmt-capref" hidden
-                title="Add &ldquo;Figure N&rdquo; for one of this deck's
+                title="Add &ldquo;Figure N&rdquo; for one of this presentation's
  figures to this box"
                 ><i data-ic="locate"></i> Figure number</button>
               <span class="rbn-partslot" id="fmt-parts" hidden></span>
@@ -4872,12 +5015,12 @@
                 ><i data-ic="copy"></i><span>Duplicate</span></button>
               <span class="sh-drop tx-split rbn-tall" id="fmt-cmp-addwrap" hidden>
                 <button class="fx-tile big-tile" id="fmt-cmp-add"
-                  title="Add a linked copy: change one and the other follows"
-                  ><i data-ic="plus"></i><span>Linked copy</span></button>
+                  title="Add a clone: change one and the other follows"
+                  ><i data-ic="plus"></i><span>Clone</span></button>
                 <button class="dbtn rbn-sm tx-caret" id="fmt-cmp-add-caret"
-                  aria-label="What stays linked, and where the copy goes"
+                  aria-label="What stays linked, and where the clone goes"
                   aria-haspopup="true" aria-expanded="false"
-                  title="What stays linked, and where the copy goes"
+                  title="What stays linked, and where the clone goes"
                   >&#9662;</button>
               </span>
               <!-- Link two different objects. The choices are what to
@@ -5017,7 +5160,7 @@
               <span class="sh-drop" id="fmt-tbl-stylewrap" hidden>
                 <button class="dbtn etm" id="fmt-tbl-style"
                   aria-haspopup="true" aria-expanded="false"
-                  title="A table style in this deck's colours, with header and
+                  title="A table style in this presentation's colours, with header and
  banded rows"
                   ><i data-ic="table"></i> Table style &#9662;</button>
               </span>
@@ -5062,7 +5205,7 @@
            row's button opens the full surface. The pane owner guarantees
            the panes cannot stack. -->
       <aside class="selpane preflight" id="reviewpane" hidden>
-        <div class="selpane-h"><span>Is this ready?</span>
+        <div class="selpane-h"><span>Review</span>
           <button class="dbtn dc-icon" id="reviewpane-rerun"
             aria-label="Check again"
             title="Run the checks again"><i data-ic="reload"></i></button>
@@ -5094,7 +5237,7 @@
         <div class="selpane-list" id="a11ypane-list"></div>
       </aside>
       <aside class="selpane preflight" id="preflight" hidden>
-        <div class="selpane-h"><span>Before you print</span>
+        <div class="selpane-h"><span>Print check</span>
           <button class="dbtn dc-icon" id="preflight-rerun" aria-label="Check again"
             title="Check again"><i data-ic="reload"></i></button>
           <button class="dbtn dc-icon" id="preflight-close" aria-label="Close"
@@ -5114,7 +5257,7 @@
         <div class="selpane-h"><span>Check consistency</span>
           <button type="button" class="jv-q" aria-expanded="false"
           aria-label="Help: Check consistency"
-          data-q="Finds text and figures that look as if they should match but do not; the odd ones out are marked. Nothing changes until you press a card&rsquo;s button, and Ctrl+Z puts it back.&#10;&#10;Zoom: a frame&rsquo;s zoom scales everything inside it, so frames at different zooms cannot have matching labels.&#10;&#10;Trim: a trimmed and an untrimmed figure at the same width draw their axes at different sizes. The trim is the deck&rsquo;s own, not the file&rsquo;s.">?</button>
+          data-q="Finds text and figures that look as if they should match but do not; the odd ones out are marked. Nothing changes until you press a card&rsquo;s button, and Ctrl+Z puts it back.&#10;&#10;Zoom: a frame&rsquo;s zoom scales everything inside it, so frames at different zooms cannot have matching labels.&#10;&#10;Trim: a trimmed and an untrimmed figure at the same width draw their axes at different sizes. The trim is the presentation&rsquo;s own, not the file&rsquo;s.">?</button>
           <button class="dbtn dc-icon" id="stdpane-rerun" aria-label="Check again"
             title="Check again"><i data-ic="reload"></i></button>
           <button class="dbtn dc-icon" id="stdpane-close" aria-label="Close"
@@ -5131,7 +5274,7 @@
         <div class="selpane-h"><span>Images</span>
           <button type="button" class="jv-q" aria-expanded="false"
           aria-label="Help: Images"
-          data-q="The pictures and figures on this slide, where each came from, and whether it is locked. Click a row to select it; the pin locks or unlocks it. Every slide lists the whole deck.">?</button>
+          data-q="The pictures and figures on this slide, where each came from, and whether it is locked. Click a row to select it; the pin locks or unlocks it. Every slide lists the whole presentation.">?</button>
           <button class="dbtn rbn-sm" id="imgpane-all" aria-expanded="false"
             title="Every picture and figure, full screen, by slide"
             ><i data-ic="objects"></i> Every slide</button>
@@ -5191,15 +5334,15 @@
         <div class="img-ov-h"><span class="img-ov-t">Check consistency</span>
           <button type="button" class="jv-q" aria-expanded="false"
           aria-label="Help: Check consistency"
-          data-q="Finds text and figures that look as if they should match but do not; the odd ones out are marked. Nothing changes until you press a card&rsquo;s button, and Ctrl+Z puts it back.&#10;&#10;Zoom: a frame&rsquo;s zoom scales everything inside it, so frames at different zooms cannot have matching labels.&#10;&#10;Trim: a trimmed and an untrimmed figure at the same width draw their axes at different sizes. The trim is the deck&rsquo;s own, not the file&rsquo;s.">?</button>
+          data-q="Finds text and figures that look as if they should match but do not; the odd ones out are marked. Nothing changes until you press a card&rsquo;s button, and Ctrl+Z puts it back.&#10;&#10;Zoom: a frame&rsquo;s zoom scales everything inside it, so frames at different zooms cannot have matching labels.&#10;&#10;Trim: a trimmed and an untrimmed figure at the same width draw their axes at different sizes. The trim is the presentation&rsquo;s own, not the file&rsquo;s.">?</button>
           <span class="img-ov-sub" id="std-ov-sub"></span>
           <!-- export the deck's fonts and colours as a matplotlib style or
                Plotly template -->
           <button class="dbtn rbn-sm" id="std-ov-mpl"
-            title="Save the deck's colours and font as a matplotlib style"
+            title="Save the presentation's colours and font as a matplotlib style"
             ><i data-ic="plots"></i> Matplotlib style</button>
           <button class="dbtn rbn-sm" id="std-ov-plotly"
-            title="Save the deck's colours and font as a Plotly template"
+            title="Save the presentation's colours and font as a Plotly template"
             ><i data-ic="plots"></i> Plotly template</button>
           <button class="dbtn rbn-sm" id="std-ov-rerun" title="Check again"
             ><i data-ic="reload"></i> Check again</button>
@@ -5223,11 +5366,11 @@
       <!-- Before you print, full screen: the third card list of the same
            shape. -->
       <div class="img-ov" id="pf-ov" hidden role="dialog"
-        aria-label="Before you print">
-        <div class="img-ov-h"><span class="img-ov-t">Before you print</span>
+        aria-label="Print check">
+        <div class="img-ov-h"><span class="img-ov-t">Print check</span>
           <button type="button" class="jv-q" aria-expanded="false"
-          aria-label="Help: Before you print"
-          data-q="Checks this page for soft figures, things off the page or inside the margin, low contrast and empty frames. Click a row to select the thing.">?</button>
+          aria-label="Help: Print check"
+          data-q="Checks this page for blurry figures, things off the page or inside the margin, low contrast and empty frames. Click a row to select the thing.">?</button>
           <span class="img-ov-sub" id="pf-ov-sub"></span>
           <!-- the page as it will be read: actual size, or read at a
                distance -->
@@ -5364,7 +5507,7 @@
             title="The References page on its own tab"
             ><i data-ic="window"></i> Open as a tab</button>
           <button class="dbtn dc-icon" id="citepane-close" aria-label="Close"
-            title="Minimize to its side tab"><i data-ic="exit"></i></button>
+            title="Minimise to its side tab"><i data-ic="exit"></i></button>
           </span></div>
         <div class="selpane-list" id="citepane-body"></div>
       </aside>
@@ -5374,7 +5517,7 @@
         <div class="selpane-h"><span>Notes</span>
           <span class="pane-head-actions">
           <button class="dbtn dc-icon" id="jnpane-close" aria-label="Close"
-            title="Minimize to its side tab"><i data-ic="exit"></i></button>
+            title="Minimise to its side tab"><i data-ic="exit"></i></button>
           </span></div>
         <p class="jn-pane-how"><b>Paste in</b> adds an independent copy.
           <b>Link in</b> stays connected and updates when the note
@@ -5485,7 +5628,7 @@
           ><i data-ic="pulse"></i> Animation</button>
         <button class="pane-tab" type="button" data-pane="linkpane"
           aria-pressed="false"
-          title="Linked copies. View &rsaquo; Side tabs hides these tabs"
+          title="Links: clones of objects. View &rsaquo; Side tabs hides these tabs"
           ><i data-ic="link"></i> Links</button>
         <button class="pane-tab" type="button" data-pane="citepane"
           aria-pressed="false"
@@ -5500,19 +5643,19 @@
            pane of its own and not a ribbon button that appears only when
            the right thing is selected. -->
       <aside class="selpane side-pane linkpane" id="linkpane" hidden>
-        <div class="selpane-h"><span>Linked copies</span>
+        <div class="selpane-h"><span>Links</span>
           <span class="pane-head-actions">
           <button class="dbtn dc-icon pane-auto" data-pane-auto="linkpane"
-            aria-pressed="false" aria-label="Auto-hide Linked copies"
+            aria-pressed="false" aria-label="Auto-hide Links"
             title="Auto-hide this pane"><i data-ic="pin"></i></button>
           <button class="dbtn dc-icon pane-pop" data-pane-pop="linkpane"
-            aria-label="Pop out Linked copies" title="Pop this pane out"
+            aria-label="Pop out Links" title="Pop this pane out"
             ><i data-ic="expand"></i></button>
           <button class="dbtn dc-icon" id="linkpane-close" aria-label="Close"
-            title="Minimize to its side tab"><i data-ic="exit"></i></button>
+            title="Minimise to its side tab"><i data-ic="exit"></i></button>
           </span></div>
         <div class="anim-tabs linkpane-tabs" role="tablist"
-          aria-label="Linked copies pane">
+          aria-label="Clones pane">
           <button class="anim-tab linkpane-tab" type="button" data-linktab="create"
             role="tab" aria-selected="true">Create</button>
           <button class="anim-tab linkpane-tab" type="button" data-linktab="copies"
@@ -5530,7 +5673,7 @@
             aria-label="Pop out Layers" title="Pop this pane out"
             ><i data-ic="expand"></i></button>
           <button class="dbtn dc-icon" id="selpane-close" aria-label="Close"
-            title="Minimize to its side tab"><i data-ic="exit"></i></button>
+            title="Minimise to its side tab"><i data-ic="exit"></i></button>
           </span></div>
         <div class="selpane-list" id="selpane-list"></div>
       </aside>
@@ -5595,7 +5738,7 @@
         <div class="selpane-list scr-body" id="scrpane-body"></div>
       </aside>
       <aside class="selpane notespane side-pane" id="notespane" hidden>
-        <div class="selpane-h"><span>Notes &amp; timing</span>
+        <div class="selpane-h"><span>Speaker notes</span>
           <span class="pane-head-actions">
           <button class="dbtn dc-icon pane-auto" data-pane-auto="notespane"
             aria-pressed="false" aria-label="Auto-hide Notes"
@@ -5604,7 +5747,7 @@
             aria-label="Pop out Notes" title="Pop this pane out"
             ><i data-ic="expand"></i></button>
           <button class="dbtn dc-icon" id="notespane-close" aria-label="Close"
-            title="Minimize to its side tab"><i data-ic="exit"></i></button>
+            title="Minimise to its side tab"><i data-ic="exit"></i></button>
           </span></div>
         <!-- Timing is its own tab: the target, the rehearsal readout, the
              running total and the talk's length. -->
@@ -5699,7 +5842,7 @@
         <div class="selpane-h"><span>Animation</span>
           <span class="pane-head-actions">
           <button class="dbtn dc-icon" id="animpane-close" aria-label="Close"
-            title="Minimize to its side tab"><i data-ic="exit"></i></button>
+            title="Minimise to its side tab"><i data-ic="exit"></i></button>
           </span></div>
         <!-- Two tabs. Configure is what the selected object does. Order is
              the list of clicks, and Quick animate belongs with it because
@@ -5758,7 +5901,7 @@
  heading and every linked presentation"
           ><i data-ic="outline"></i> Contents</button>
         <div class="sht-tabs" id="sht-tabs" role="tablist"
-          aria-label="Parts and sections"></div>
+          aria-label="Sections and linked presentations"></div>
         <!-- tabs past the bar's end are listed here -->
         <button class="dbtn sht-btn sht-more" id="sht-more" type="button"
           hidden aria-haspopup="true" aria-expanded="false"
@@ -5790,8 +5933,8 @@
         aria-label="Back up to the slide">
         <span class="cp-arr">&#8593;</span> Back to the slide</button>
       <button class="deck-codepill" id="deck-down" hidden
-        title="Scroll down to the code trace (&#8595;)"
-        aria-label="Show the code trace that made this slide">
+        title="Scroll down to the code trail (&#8595;)"
+        aria-label="Show the code trail that made this slide">
         <span class="cp-arr">&#8595;</span> Show code</button>
       <span class="deck-count" id="deck-count"></span>
       <!-- The talk panel. Only while presenting: these settings are about
@@ -5807,7 +5950,7 @@
         <div class="tk-h"><span>This talk</span>
           <button type="button" class="jv-q" aria-expanded="false"
           aria-label="Help: This talk"
-          data-q="None of this is saved with the deck. It is for the room you are in, so nothing here reaches a PDF, a .pptx or anyone else&rsquo;s copy.">?</button>
+          data-q="None of this is saved with the presentation. It is for the room you are in, so nothing here reaches a PDF, a .pptx or anyone else&rsquo;s copy.">?</button>
           <button class="dbtn dc-icon" id="talkpane-close" aria-label="Close"
             title="Close"><i data-ic="exit"></i></button></div>
         <div class="tk-row">
@@ -5820,7 +5963,7 @@
         </div>
         <!-- Running late, in the talk panel. It uses the same runLate as
              the top-bar button and the L key. -->
-        <div class="tk-row">
+        <div class="tk-row tk-live">
           <span class="tk-lab" id="tk-lab-late">Running late</span>
           <button class="dbtn tk-b" id="talk-late" aria-pressed="false"
             aria-labelledby="tk-lab-late talk-late"
@@ -5870,19 +6013,19 @@
              keys, and the keys' switch. Shown only where there are parts
              (57c-sheets.js). -->
         <div class="tk-row" id="tk-parts" hidden>
-          <span class="tk-lab" id="tk-lab-parts">Part</span>
+          <span class="tk-lab" id="tk-lab-parts">Go to</span>
           <select class="tk-sel" id="talk-part"
             aria-labelledby="tk-lab-parts"></select>
         </div>
         <div class="tk-row" id="tk-pkeys" hidden>
-          <span class="tk-lab" id="tk-lab-pkeys">Part keys</span>
+          <span class="tk-lab" id="tk-lab-pkeys">Arrow keys</span>
           <button class="dbtn tk-b" id="talk-pkeys" aria-pressed="false"
             aria-labelledby="tk-lab-pkeys talk-pkeys"><i data-ic="swap"></i>
             <span class="tk-state">Slide by slide</span></button>
         </div>
         <!-- the talk's tools: a laser dot, a magnifier, a black screen.
              Each has one key and none is stored. -->
-        <div class="tk-row">
+        <div class="tk-row tk-live">
           <span class="tk-lab">Pointer</span>
           <span class="tk-grp">
             <button class="dbtn tk-b" id="talk-laser" aria-pressed="false"
@@ -5895,7 +6038,7 @@
         </div>
         <!-- ink on the slide while talking, kept for the run and offered
              to the slides when the show ends -->
-        <div class="tk-row">
+        <div class="tk-row tk-live">
           <span class="tk-lab">Ink</span>
           <span class="tk-grp">
             <button class="dbtn tk-b" id="talk-pen" aria-pressed="false"
@@ -5909,7 +6052,7 @@
  slide's ink"><i data-ic="eraser"></i> Eraser</button>
           </span>
         </div>
-        <div class="tk-row">
+        <div class="tk-row tk-live">
           <span class="tk-lab">Screen</span>
           <span class="tk-grp">
           <button class="dbtn tk-b" id="talk-black" aria-pressed="false"
@@ -5925,7 +6068,7 @@
           </span>
         </div>
         <!-- every key the show answers, on ? as well -->
-        <div class="tk-row">
+        <div class="tk-row tk-live">
           <span class="tk-lab">Keys</span>
           <button class="dbtn tk-b" id="talk-keys" type="button"
             title="Every key the show answers (?)"><i data-ic="info"></i>
@@ -5941,7 +6084,7 @@
             <!-- shows the current size and resets it -->
             <button class="dbtn rbn-sm" id="talk-reset" disabled
               aria-live="polite"
-              title="Back to the size the deck was made at (0)"
+              title="Back to the size the presentation was made at (0)"
               >100%</button>
             <button class="dbtn rbn-ico" id="talk-bigger"
               aria-label="Bigger text"
@@ -5959,7 +6102,7 @@
             <button class="dbtn rbn-ico" id="talk-h-minus"
               aria-label="Smaller headings">&#8722;</button>
             <button class="dbtn rbn-sm" id="talk-h-val" disabled
-              title="Back to the deck&rsquo;s heading size">100%</button>
+              title="Back to the presentation&rsquo;s heading size">100%</button>
             <button class="dbtn rbn-ico" id="talk-h-plus"
               aria-label="Bigger headings">+</button>
           </span>
@@ -5970,7 +6113,7 @@
             <button class="dbtn rbn-ico" id="talk-b-minus"
               aria-label="Smaller body text">&#8722;</button>
             <button class="dbtn rbn-sm" id="talk-b-val" disabled
-              title="Back to the deck&rsquo;s body size">100%</button>
+              title="Back to the presentation&rsquo;s body size">100%</button>
             <button class="dbtn rbn-ico" id="talk-b-plus"
               aria-label="Bigger body text">+</button>
           </span>
@@ -5981,7 +6124,7 @@
             <button class="dbtn rbn-ico" id="talk-c-minus"
               aria-label="Smaller captions">&#8722;</button>
             <button class="dbtn rbn-sm" id="talk-c-val" disabled
-              title="Back to the deck&rsquo;s caption size">100%</button>
+              title="Back to the presentation&rsquo;s caption size">100%</button>
             <button class="dbtn rbn-ico" id="talk-c-plus"
               aria-label="Bigger captions">+</button>
           </span>
@@ -6059,10 +6202,9 @@
            while it is open (openParts). -->
       <div class="pz-body" id="pz-body">
         <fieldset class="pz-set">
-          <legend>Show the parts as</legend>
+          <legend>Show the sections as</legend>
           <label class="pz-opt"><input type="checkbox" id="pz-show-tabs"><span
-            ><b>Tabs along the top</b><span class="pz-why">One tab per
-            part, grouped under this file&rsquo;s name.</span></span></label>
+            ><b>Tabs along the top</b><span class="pz-why">One tab per section, grouped under this file&rsquo;s name.</span></span></label>
           <label class="pz-opt"><input type="checkbox" id="pz-show-thumbs"><span
             ><b>Headings in the thumbnails</b></span></label>
           <label class="pz-opt"><input type="checkbox" id="pz-show-bottom"><span
@@ -6074,41 +6216,37 @@
         </fieldset>
         <!-- how presentations are kept apart -->
         <fieldset class="pz-set">
-          <legend>Between presentations</legend>
+          <legend>Between sections</legend>
           <label class="pz-opt"><input type="checkbox" id="pz-lines"><span
-            ><b>Divider lines between presentations</b><span
-            class="pz-why">A line with each presentation&rsquo;s name where it
-            begins.</span></span></label>
+            ><b>Divider lines between sections</b><span
+            class="pz-why">A line with each section&rsquo;s name where it begins.</span></span></label>
           <label class="pz-opt"><input type="checkbox" id="pz-apart"><span
-            ><b>Show one presentation at a time</b><span
-            class="pz-why">Only the presentation being edited shows; the bottom
-            tabs open another.</span></span></label>
+            ><b>Show one section at a time</b><span
+            class="pz-why">Only the section being edited shows; the bottom tabs open another.</span></span></label>
         </fieldset>
         <fieldset class="pz-set">
           <legend>On every slide</legend>
           <p class="pz-why">Saved in this file, and printed and exported
             with the slides.</p>
           <label class="pz-opt"><input type="checkbox" id="pz-label"><span
-            ><b>Show the presentation&rsquo;s name</b></span></label>
+            ><b>Show the section&rsquo;s name</b></span></label>
           <label class="pz-opt pz-row pz-sub"><span><b>Corner</b></span>
-            <select class="pz-sel" id="pz-label-at" aria-label="Corner of the slide for the presentation&rsquo;s name">
+            <select class="pz-sel" id="pz-label-at" aria-label="Corner of the slide for the section&rsquo;s name">
               <option value="bl">Bottom left</option>
               <option value="br">Bottom right</option>
               <option value="tl">Top left</option>
               <option value="tr">Top right</option>
             </select></label>
           <label class="pz-opt"><input type="checkbox" id="pz-renum"><span
-            ><b>Start the page numbers at 1 in each presentation</b><span
+            ><b>Start the page numbers at 1 in each section</b><span
             class="pz-why">Turns Page numbers on (Design &rsaquo; Header &amp;
             footer).</span></span></label>
         </fieldset>
         <fieldset class="pz-set">
           <!-- named in the editor's own words -->
-          <legend>Thumbnail headings, while you move between presentations</legend>
+          <legend>Thumbnail headings, while you move between sections</legend>
           <label class="pz-opt"><input type="radio" name="pz-fold"
-            id="pz-fold-always" value="always"><span><b>Expand only the
-            presentation being edited</b><span class="pz-why">The other
-            presentations collapse to their heading.</span></span></label>
+            id="pz-fold-always" value="always"><span><b>Expand only the section being edited</b><span class="pz-why">The other sections collapse to their heading.</span></span></label>
           <label class="pz-opt"><input type="radio" name="pz-fold"
             id="pz-fold-never" value="never"><span><b>Do not collapse
             automatically</b><span class="pz-why">Each presentation stays
@@ -6146,7 +6284,7 @@
               ></select></span></label>
           <span class="pz-why">Slides with their own transition keep it.</span>
           <label class="pz-opt"><input type="checkbox" id="pz-xcard"><span
-            ><b>Show the presentation&rsquo;s name in the corner</b><span
+            ><b>Show the section&rsquo;s name in the corner</b><span
             class="pz-why">For a few seconds, as it begins.</span></span></label>
         </fieldset>
         <!-- which keys: one of three alternatives -->
@@ -6203,7 +6341,7 @@
     aria-labelledby="spl-dlg-t">
     <div class="aa-box pz-box spl-box">
       <div class="aa-head">
-        <span class="eq-t" id="spl-dlg-t">Split a presentation</span>
+        <span class="eq-t" id="spl-dlg-t">Split a section</span>
         <span class="deck-spring"></span>
         <button class="dbtn dc-icon" id="spl-close" aria-label="Close"
           title="Close (Esc)"><i data-ic="exit"></i></button>
@@ -6346,7 +6484,7 @@
     aria-labelledby="fsz-dlg-t">
     <div class="aa-box pz-box fsz-box">
       <div class="aa-head">
-        <span class="eq-t" id="fsz-dlg-t">File size</span>
+        <span class="eq-t" id="fsz-dlg-t">Make this file smaller</span>
         <span class="deck-spring"></span>
         <button class="dbtn dc-icon" id="fsz-close" aria-label="Close"
           title="Close (Esc)"><i data-ic="exit"></i></button>
@@ -6355,7 +6493,7 @@
       <div class="aa-foot">
         <button class="dbtn" id="fsz-refresh" type="button"
           title="Measure the file again, as Junoview would write the file now"
-          ><i data-ic="reload"></i> Refresh</button>
+          ><i data-ic="reload"></i> Measure again</button>
         <span class="deck-spring"></span>
         <button class="dbtn primary" id="fsz-done" type="button">Done</button>
       </div>
@@ -6544,7 +6682,7 @@
       <label class="aa-tie" id="aa-tiewrap" hidden
         title="Save this look as a variation, so these boxes keep following
  their style"><input type="checkbox" id="aa-tie" checked>
-        <span id="aa-tielab">Keep them tied</span></label>
+        <span id="aa-tielab">Keep them linked</span></label>
       <span class="aa-count" id="aa-count"></span>
       <span class="deck-spring"></span>
       <button class="dbtn" id="aa-cancel">Cancel</button>
@@ -6568,7 +6706,7 @@
       <span class="eq-t">Saved layouts</span>
       <button type="button" class="jv-q" aria-expanded="false"
           aria-label="Help: Saved layouts"
-          data-q="A saved layout is how one slide is arranged, kept under a name. Give it to other slides and their boxes move into that arrangement; the words and figures stay as they are.">?</button>
+          data-q="A saved layout is how one slide is arranged, kept under a name. Apply it to other slides and their boxes move into that arrangement; the words and figures stay as they are.">?</button>
       <span class="deck-spring"></span>
       <button class="dbtn dc-icon" id="ar-close" aria-label="Cancel" title="Cancel (Esc)"
         ><i data-ic="exit"></i></button>
@@ -6628,6 +6766,9 @@
         ><i data-ic="exit"></i></button>
     </div>
     <div class="aa-what" id="ss-what"></div>
+    <!-- both galleries scroll as one, so no card is cut in half by a
+         second scrolling box -->
+    <div class="ss-scroll">
     <div class="ss-band">Type</div>
     <div class="ss-grid" id="ss-grid"></div>
     <!-- Colour is the other axis. A set is type; a theme is a palette plus
@@ -6640,6 +6781,7 @@
       ><input type="checkbox" id="ss-bg" checked>
       Change the slide background too</label>
     <div class="ss-grid" id="ss-cgrid"></div>
+    </div>
     <div class="aa-foot">
       <!-- the switch that makes this work on a deck that has never used a
            named style: name the boxes by what they already look like
@@ -6657,9 +6799,9 @@
         title="Import saved type sets, themes and layouts from a file"
         ><i data-ic="open"></i> Import</button>
       <button class="dbtn" id="ss-csave"
-        title="Save this deck&#8217;s colours as a theme">Save colours</button>
+        title="Save this presentation&#8217;s colours as a theme">Save colours</button>
       <button class="dbtn" id="ss-save"
-        title="Save this deck&#8217;s type as a set">Save type</button>
+        title="Save this presentation&#8217;s type as a set">Save type</button>
       <button class="dbtn" id="ss-cancel">Close</button>
     </div>
   </div>
@@ -6683,7 +6825,7 @@
     <div class="aa-what" id="ms-what"></div>
     <div class="aa-col">
       <div class="aa-colh">
-        <span class="eq-t">Give it to</span>
+        <span class="eq-t">Apply to</span>
         <span class="deck-spring"></span>
         <button class="dbtn aa-b" id="ms-all">Tick all</button>
         <button class="dbtn aa-b" id="ms-none">Untick all</button>
@@ -6715,7 +6857,7 @@
     <div class="aa-what" id="ts-what"></div>
     <div class="aa-col">
       <div class="aa-colh">
-        <span class="eq-t">Give it to</span>
+        <span class="eq-t">Apply to</span>
         <span class="deck-spring"></span>
         <button class="dbtn aa-b" id="ts-all">Use all</button>
         <button class="dbtn aa-b" id="ts-none">None</button>
@@ -6741,14 +6883,14 @@
   aria-labelledby="anr-title">
   <div class="aa-box anr-box">
     <div class="aa-head">
-      <span class="eq-t" id="anr-title">Animate slides</span>
+      <span class="eq-t" id="anr-title">Apply to slides</span>
       <button class="dbtn anr-q" id="anr-q" type="button"
         aria-expanded="false" aria-controls="anr-help"
         title="How the rule works"><i data-ic="info"></i> How it
         works</button>
       <span class="deck-spring"></span>
       <button class="dbtn" id="anr-copy" type="button"
-        title="Fill the rule in from what this slide already does"
+        title="Copy this slide’s animations into the rule"
         ><i data-ic="copy"></i> <span id="anr-copy-t">Copy this
         slide</span></button>
       <button class="dbtn dc-icon" id="anr-close" type="button"
@@ -6853,7 +6995,7 @@
      (every text box, slide title and list item on every slide), not the
      one slide the browser has rendered. Ctrl+F opens it, Enter walks the
      hits, and picking one goes to that slide and selects the item. -->
-<div class="find-pop" id="find-pop" hidden role="dialog"
+<div class="find-pop" id="find-pop" hidden role="dialog" data-stays
   aria-label="Find and replace">
   <div class="find-head">
     <span class="find-t">Find &amp; replace</span>

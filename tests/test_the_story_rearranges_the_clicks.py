@@ -17,7 +17,7 @@ from junoview import assets
 
 
 def test_the_whole_slide_is_the_first_card(out):
-    assert ("    var wc=card('whole','Whole slide','everything, to edit as usual',"
+    assert ("    var wc=card('whole','Whole slide','every object, to edit as usual',"
             in out)
     assert "    wc.className='story-stop story-whole'+(storyAt==null?' on':'');" \
         in out

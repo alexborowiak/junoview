@@ -284,13 +284,11 @@
       b.classList.toggle('on',on);b.setAttribute('aria-pressed',on.toString());
     });
   }
-  /* another kind keeps the words you typed -- trying your steps as a
-     cycle instead of a process is the point of the choice -- and swaps
-     an untouched example for its own */
+  /* another kind keeps the words you typed: trying your steps as a cycle
+     instead of a process is the point of the choice. The steps start
+     empty; the samples draw only the kinds' tiles. */
   function diagPick(kind){
     var ta=$('#dgm-text'); if(!ta) return;
-    var now=ta.value;
-    if(!now.trim()||now===DIAG_SAMPLE[diagKind]) ta.value=DIAG_SAMPLE[kind];
     diagKind=kind;
     diagSync();
   }
@@ -342,7 +340,6 @@
       box.appendChild(mb);
     }
     var ta=$('#dgm-text');
-    if(ta&&!ta.value.trim()) ta.value=DIAG_SAMPLE[diagKind];
     d.hidden=false;
     diagSync();
     setTimeout(function(){

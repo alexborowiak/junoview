@@ -95,7 +95,8 @@ def test_line_is_drawn_like_a_shape(out):
     # every insert tool goes through startDraw, cells and text boxes
     # included, so there is no list of "the ones that are drawn" to fall out
     # of date
-    assert "if(tool!=='select') startDraw(layer,s,tool,pctPoint(layer,ev));" in out
+    assert ("if(tool!=='select') "
+            "startDraw(layer,s,tool,pctPoint(layer,ev),ev);") in out
     assert "tool==='rect'||tool==='arrow'||tool==='line'" not in out
     assert "?{k:'arrow',x1:p0.x,y1:p0.y,x2:p0.x,y2:p0.y,nohead:1," in out
     # heads are a choice of shapes; `nohead` is still what makes a Line a
@@ -158,7 +159,7 @@ def test_freehand_drawing_is_a_first_class_stroke(out):
     assert 'id="dc-draw" data-tool="draw"' in out
     assert ("var TOOLS={select:1,text:1,arrow:1,rect:1,line:1,cell:1,draw:1,\n"
             "    table:1,flip:1,guide:1,code:1,html:1,runcode:1};") in out
-    assert "function drawPathD(pts){" in out
+    assert "function drawPathD(pts,sharp){" in out
     assert "function drawFreeSvg(a,layer,s){" in out
     # normalised into its own box, with a floor on each axis so a dead
     # straight stroke neither divides by zero nor becomes ungrabbable

@@ -2,7 +2,7 @@
    back. Part of the deck editor's single IIFE (see 00-page.js); it does
    not parse on its own. */
   /* ---- A collection as a presentation, and back ----
-     Make as presentation lets the user pick and order a collection's
+     Make slides lets the user pick and order a collection's
      boxes, each of which becomes a slide. The deck can be viewed and
      edited, and the user can go back and forth between the two modes
      with the same boxes underneath.
@@ -25,7 +25,7 @@
         made from it are found by name (presFacts).
      3. Back and forth without a rebuild. "Back to the collection" shows
         the collection's tab with the deck still in hand (hidden, not
-        closed), so "Open as slides" is the editor's own resume: same
+        closed), so "Open slides" is the editor's own resume: same
         strip, slide and undo history. The collection's feed is redrawn
         only when what it shows changed (colDrawSig).
      4. Update keeps the user's edits. "Update from the collection" offers
@@ -64,6 +64,12 @@
     if(it.k==='shape') return '';
     return (it.k==='note'||it.k==='text')?cpsNoteParts(it.md).title
       :colCellTitle(it);
+  }
+  /* a note or text box with no words and nothing linked under it makes
+     no slide, so it is not counted as one either */
+  function cpsEmpty(it){
+    return !!it&&(it.k==='note'||it.k==='text')&&!String(it.md||'').trim()
+      &&!(it.under&&it.under.length);
   }
   /* What a box takes from its item, by what it shows (a.cr). Both the
      making and Update read this one answer, so a box is never rewritten
@@ -113,9 +119,12 @@
   /* the boxes a deck has taken from its collection, made into slides or
      left out on purpose: what Update calls new is what is not among them */
   function cpsKnownIds(model,under){
-    return cpsWanted(model,under).map(function(it){return it.id;});
+    /* not an empty note or text box: it made no slide and was not left
+       out, so once it has words Update calls it new */
+    return cpsWanted(model,under).filter(function(it){
+      return !cpsEmpty(it);}).map(function(it){return it.id;});
   }
-  /* what the deck took from the collection, as one hash: Open as slides
+  /* what the deck took from the collection, as one hash: Open slides
      says so when the collection has changed since */
   function cpsColSig(model){
     return cpsHash(JSON.stringify(cpsWanted(model,'slides').map(function(it){
@@ -257,7 +266,7 @@
     });
     list.forEach(function(it){
       var got=by[it.id];
-      if(colIsFurn(it)) got=[cpsFurnSlide(it)];
+      if(colIsFurn(it)) got=cpsEmpty(it)?null:[cpsFurnSlide(it)];
       if(!(got&&got.length)){
         /* a note that is only a heading is a section's opening slide; the
            builder skips a section with nothing under its title */
@@ -265,6 +274,15 @@
         got=[{layout:'blank',panes:[],annots:[{k:'text',x:5,y:40,w:90,
           h:14,text:t,size:7.2,b:1,style:'title',ci:it.id,cr:'title'}]}];
       }
+      /* a note of one short line and no heading is said big in the
+         middle of its slide, not as a small line at the top left */
+      var np=it.k==='note'?cpsNoteParts(it.md):null;
+      if(np&&!np.title&&np.body&&np.body.indexOf('\n')<0
+         &&np.body.split(/\s+/).length<=20&&got.length===1)
+        (got[0].annots||[]).forEach(function(a){
+          if(!a||a.ci!==it.id||a.cr!=='text') return;
+          a.x=8;a.y=42;a.w=84;a.h=16;a.size=6;a.align='center';a.va='m';
+        });
       got.forEach(function(s){s.ci=it.id;out.push(s);});
     });
     /* what rides a box goes onto that box's first slide, where it lies on
@@ -307,7 +325,8 @@
     return slides;
   }
   function cpsTitleSlide(model){
-    var srcs={},n=(model.items||[]).length;
+    var srcs={},n=(model.items||[]).filter(function(it){
+      return !cpsEmpty(it);}).length;
     colRefsOf(model).forEach(function(r){
       var st=splitRef(r)[0]; if(st) srcs[st]=1;});
     var from=Object.keys(srcs);
@@ -354,7 +373,9 @@
      taken as the box less its head (COL_BODY_TOP), and mapped onto the
      object the slide shows it with. One standing alone becomes a slide
      of its own, as a note does. Colours and animations come along.
-     Each is linked like any made object (a.ci, a.cr 'tbox' or 'shape'),
+     A picture is the editor's picture, under its title when on its own.
+     Each is linked like any made object (a.ci, a.cr 'tbox', 'shape' or
+     'pic'),
      so Update takes a text box's later words and adds a new rider. A
      box's own entrance is its slide's arrival (cpsTransOf). A rider
      comes in on a click of its own, in reading order, as Play brings it
@@ -365,9 +386,27 @@
   function cpsTransOf(fx){
     return {fade:'fade',rise:'fade',zoom:'zoom',slide:'push',turn:'wipe'}[fx]
       ||'';}
-  /* a text box's or a shape's own slide: it, in the middle */
+  /* a picture as big as the room under its title, in its own proportions,
+     on a 16:9 page: [x, y, w, h] in percent */
+  function cpsPicRect(ar,top){
+    var mh=94-top,w=88,h=w*(ar||0.75)*16/9;
+    if(h>mh){h=mh;w=h/((ar||0.75)*16/9);}
+    function r(v){return +v.toFixed(2);}
+    return [r(50-w/2),r(top+(mh-h)/2),r(w),r(h)];
+  }
+  /* a text box's or a shape's own slide: it, in the middle; a picture's:
+     its title over it */
   function cpsFurnSlide(it){
     var a,b=it.box||colFurnSize(it);
+    if(it.k==='pic'){
+      var t=String(it.title||'').trim(),an=[];
+      if(t) an.push({k:'text',x:5,y:4,w:90,h:12,text:t,size:5.4,b:1,
+        style:'title',ci:it.id,cr:'title'});
+      var pr=cpsPicRect(it.ar,t?18:6);
+      an.push({k:'image',x:pr[0],y:pr[1],w:pr[2],h:pr[3],src:it.src,
+        ci:it.id,cr:'pic'});
+      return {layout:'blank',panes:[],annots:an};
+    }
     if(it.k==='text'){
       a={k:'text',x:12,y:34,w:76,text:String(it.md||'').trim(),md:1,
         size:4.6,ci:it.id,cr:'tbox'};
@@ -392,6 +431,7 @@
     var cv=sh&&sh._cv,g=cv&&cv.boxes[h.id],b=h.box||{w:COL_W};
     if(g&&!g.classList.contains('col-unplaced')&&!sh.el.hidden){
       var body=g.querySelector('.col-box-in>.col-card>.cardbody')
+        ||g.querySelector('.col-box-in>.col-pic>.col-face>img')
         ||g.querySelector('.col-box-in>.col-card>.col-face');
       var gr=g.getBoundingClientRect(),br=body&&body.getBoundingClientRect();
       if(br&&br.width&&gr.width){
@@ -400,6 +440,8 @@
           h:br.height/z};
       }
     }
+    /* a picture not drawn yet: as tall as its proportions say */
+    if(h.k==='pic'&&h.ar&&!b.h) return {x:0,y:0,w:b.w,h:Math.round(b.w*h.ar)};
     var hh=(cv&&colHt(cv,h))||b.h||Math.round(b.w*0.75)+COL_BODY_TOP;
     var top=colIsFurn(h)?0:COL_BODY_TOP;
     return {x:0,y:top,w:b.w,h:Math.max(40,hh-top-(colIsFurn(h)?0:72))};
@@ -408,7 +450,7 @@
   function cpsHostObj(s,id){
     var an=(s&&s.annots)||[],hit=null;
     an.forEach(function(a){
-      if(!hit&&a&&a.ci===id&&/^(cell|text|note|tbox|shape)$/.test(a.cr||''))
+      if(!hit&&a&&a.ci===id&&/^(cell|text|note|tbox|shape|pic)$/.test(a.cr||''))
         hit=a;});
     return hit;
   }
@@ -436,7 +478,7 @@
     var rb=r.box||colFurnSize(r);
     var A=window.SemApp||{},sh=A.shells&&A.shells[colKey(model.name)];
     var cv=sh&&sh._cv;
-    var rh=rb.h||(cv&&cv.hts[r.id])||48;
+    var rh=rb.h||(cv&&cv.hts[r.id])||(r.ar?rb.w*r.ar:48);
     var on=r.on||{x:0,y:0};
     var k=F.w/(G.w||1),kv=k/AR;
     function cl(v){return Math.max(0,Math.min(100,v));}
@@ -452,6 +494,10 @@
       if(r.bgc) a.bgc=r.bgc;
       var ink=r.color||colInkOn(r.bgc);
       if(ink) a.color=ink;
+    } else if(r.k==='pic'){
+      a={k:'image',x:+cl(x).toFixed(2),y:+cl(y).toFixed(2),
+        w:+Math.max(1,w).toFixed(2),h:+Math.max(1,hh).toFixed(2),src:r.src,
+        ci:r.id,cr:'pic'};
     } else {
       a={k:'rect',x:+cl(x).toFixed(2),y:+cl(y).toFixed(2),
         w:+Math.max(1,w).toFixed(2),h:+Math.max(1,hh).toFixed(2),sw:SW_DEFAULT,
@@ -488,9 +534,9 @@
         var tr=cpsTransOf(own.anim); if(tr) s.trans=tr;}
       (s.annots||[]).forEach(function(a){
         var it=a&&a.ci&&byId[a.ci]; if(!it) return;
-        if(it.motion&&!a.motion&&/^(cell|tbox|shape|text|note)$/.test(a.cr||''))
+        if(it.motion&&!a.motion&&/^(cell|tbox|shape|text|note|pic)$/.test(a.cr||''))
           a.motion=it.motion;
-        if(!(own&&it===own)&&(a.cr==='tbox'||a.cr==='shape'))
+        if(!(own&&it===own)&&(a.cr==='tbox'||a.cr==='shape'||a.cr==='pic'))
           cpsRiderAnim(s,a,it);
       });
     });
@@ -522,18 +568,24 @@
       var f=presFacts(n);
       if(f&&f.kind!=='collection'&&f.kind!=='view'&&f.col===name) out.push(n);
     });
-    var meta=deckMetaAll();
+    /* the decks made from it (named after it) before the one it was made
+       from, which is linked to it the same way; the latest first */
+    var meta=deckMetaAll(),mk=cpsMadeName(name);
     out.sort(function(a,b){
-      return ((meta[b]||{}).edited||0)-((meta[a]||{}).edited||0);});
+      return ((b.indexOf(mk)===0?1:0)-(a.indexOf(mk)===0?1:0))
+        ||(((meta[b]||{}).edited||0)-((meta[a]||{}).edited||0));});
     return out;
   }
-  /* ---- the collection's head: Make as presentation, Open as slides ---- */
+  /* the name Make slides gives a deck made from collection `name`
+     (cpsBuildDeck), before any -2 that keeps it free */
+  function cpsMadeName(name){return name+' — slides';}
+  /* ---- the collection's head: Make slides, Open slides ---- */
   function cpsTools(tools,model){
     var name=model.name;
-    tools.appendChild(colBtn(bic('newdeck'),'Make as presentation','Each '
+    tools.appendChild(colBtn(bic('newdeck'),'Make slides','Each '
       +'box becomes a slide of a new, linked presentation',
       function(){cpsMakeDialog(name);},'cps-make'));
-    tools.appendChild(colBtn(bic('present'),'Open as slides','The '
+    tools.appendChild(colBtn(bic('present'),'Open slides','The '
       +'presentation made from this collection',
       function(b){cpsOpenSlides(name,b);},'cps-open'));
     cpsToolsSync(tools,name);
@@ -552,12 +604,12 @@
     var A=window.SemApp||{},sh=A.shells&&A.shells[colKey(name)];
     if(sh&&sh.el) cpsToolsSync(sh.el.querySelector('.col-tools'),name);
   }
-  /* Asks every open collection to refresh its Open as slides button when
+  /* Asks every open collection to refresh its Open slides button when
      a link comes or goes. The button was only updated when a feed was
      drawn or shown by Back to the collection, but making, linking or
      unlinking a deck changes nothing a feed draws, and Escape from a deck
      just made shows the collection without drawing it again, leaving
-     Open as slides hidden beside the deck it opens. Whatever makes,
+     Open slides hidden beside the deck it opens. Whatever makes,
      links, unlinks or takes back a deck calls this at once. It costs a
      few shells and a lookup of names each. */
   function cpsToolsSyncOpen(){
@@ -570,7 +622,7 @@
   }
   /* ---- The head's tool row is one row ----
      A toolbar row never wraps. The head's six buttons (the four the
-     collection draws, Make as presentation and Open as slides) need
+     collection draws, Make slides and Open slides) need
      794px, and in narrow windows or with the editor docked beside the
      collection the row has less. So the row fits as the ribbons do
      (fitRibbon in app.js, fitEditRibbon): first the least used buttons
@@ -592,8 +644,7 @@
      and the room it may take is its head's (ctRoom). */
   var CT_WORDS={'Add a note':['Note',3],'Add a cell':['Cell',3],
     'Update from notebooks':['Update',2],'Rename':['',1],
-    'Make as presentation':['Make slides',4],
-    'Open as slides':['Open slides',6]};
+    'Make slides':['',4],'Open slides':['',6]};
   var ctRO=null,ctMO=null,ctRows=[],ctOwed=null;
   /* how often it ran, measured and wrote (the browser test's count) */
   var ctStats={fits:0,measured:0,written:0};
@@ -961,7 +1012,7 @@
       else setTimeout(fn,0);
     });
   }
-  /* ---- Open as slides shows what is already there ----
+  /* ---- Open slides shows what is already there ----
      Going back to the collection hid the editor with display:none, which
      throws away the style and layout of the whole editor, so Open as
      slides had to build them again and redraw the slide, the strip and
@@ -1056,11 +1107,11 @@
   }
   function cpsGoneAsk(name){
     askYes({title:'“'+name+'” is gone',
-      what:'Unlink these slides from it? They stay as they are.',
+      what:'Unlink these slides? They stay, but no longer update.',
       ok:'Unlink',cancel:'Keep the link'},function(y){
       if(y!==true) return;
       cpsUnlink(pres);markDirty();refresh();cpsChipSync();cpsToolsSyncOpen();
-      toast('Unlinked — the slides are yours now');
+      toast('Unlinked. The slides stay, but no longer update');
     });
   }
   /* the deck's corner and its File row */
@@ -1094,7 +1145,7 @@
     if(b.title!==tip) b.title=tip;
     b.classList.toggle('gone',!ok);
   }
-  /* ---- Make as presentation: the dialog ----
+  /* ---- Make slides: the dialog ----
      Every box is ticked, in the collection's order; untick to leave one
      out, and use Up and Down (or drag) to reorder. What is linked under a
      box goes to its own slides, to its slide's speaker notes, or
@@ -1115,6 +1166,7 @@
     if(it.k==='note') return 'your note';
     if(it.k==='text') return 'text box';
     if(it.k==='shape') return 'shape';
+    if(it.k==='pic') return 'picture';
     var m=it.meta||{};
     return m.badge||m.kind||'cell';
   }
@@ -1139,13 +1191,15 @@
       +'words under its heading. Untick to leave one out; Up and Down, or '
       +'drag, to reorder.\n\nThe presentation stays linked to this '
       +'collection: Update from the collection brings its later changes '
-      +'over, and keeps what you did to the slides.','Make as presentation'));
+      +'over, and keeps what you did to the slides.','Make slides'));
     box.appendChild(hd);
     var made=cpsDecksOf(name);
     if(made.length){
       var mn=document.createElement('div');mn.className='cps-made';
-      mn.appendChild(document.createTextNode('Made already: “'+made[0]
-        +'” '));
+      /* a deck made from it, or only the one it was made from */
+      mn.appendChild(document.createTextNode((made[0].indexOf(
+        cpsMadeName(name))===0?'Made already':'Linked already')+': “'
+        +made[0]+'” '));
       var ob=document.createElement('button');ob.type='button';
       ob.className='col-btn';ob.innerHTML=bic('present')+'<span>Open it</span>';
       ob.addEventListener('click',function(){cpsDlgClose();cpsOpenDeck(made[0]);});
@@ -1291,7 +1345,9 @@
       sum();
     }
     function sum(){
-      var ids=chosen(),n=ids.length,byId=cpsById(model);
+      var ids=chosen(),byId=cpsById(model);
+      /* an empty note or text box makes no slide */
+      var n=ids.filter(function(id){return !cpsEmpty(byId[id]);}).length;
       if(under()==='slides') ids.forEach(function(id){
         n+=((byId[id]||{}).under||[]).length;});
       if(ids.length&&tck.checked) n++;
@@ -1607,7 +1663,7 @@
           if(it.ref&&a.ref!==it.ref) writes.push({si:si,ai:ai,ref:it.ref});
           return;
         }
-        if(a.cr==='shape') return;
+        if(a.cr==='shape'||a.cr==='pic') return;
         /* the collection's words are written only where the collection
            changed them since this box took them, so words retyped on the
            slide stay until then. A part the item no longer has (a heading
@@ -1972,7 +2028,7 @@
       note:names(d.fresh.map(function(it){return colTitleOf(it,true);}))});
     if(d.gone.length) rows.push({k:'gone',type:'select',value:'mark',
       label:d.gone.length+' slide'+(d.gone.length===1?'':'s')
-        +' whose box left',
+        +' removed from the collection',
       options:[['mark','Keep, marked'],['remove','Remove '
         +(d.gone.length===1?'it':'them')],['keep','Keep as is']],
       note:slideNames(d.gone)});
@@ -1982,10 +2038,10 @@
       note:slideNames(d.clash.map(function(w){return w.si;})
         .filter(function(si,i,a){return a.indexOf(si)===i;}))});
     if(nun) rows.push({k:'old',type:'check',value:false,
-      label:'Add '+nun+' left out before',
+      label:'Add '+nun+' not added last time',
       note:names(d.unshown.map(function(it){return colTitleOf(it,true);}))});
     if(!d.ordered) rows.push({k:'order',type:'check',value:false,
-      label:'Order as the collection'});
+      label:'Use the collection’s order'});
     var mine=d.notes.filter(function(n){return n.kept||n.added;}).length;
     var nsh=d.shapes.length;
     /* one line; what is kept, and why a row is there, goes behind the
@@ -2008,8 +2064,13 @@
       ok:'Update'},function(v){if(v&&typeof v==='object') go(v);});
   }
   function cpsUpdate(model,d,v){
+    /* the slide on screen stays on screen when slides come in before it */
+    var onSid=(pres.slides[cur]||{}).sid;
     var did=cpsApply(pres,model,d,v,function(list){
       return cpsSlidesFor(list,false,null,model);});
+    var onAt=onSid?pres.slides.findIndex(function(s){
+      return s&&s.sid===onSid;}):-1;
+    if(onAt>=0) cur=onAt;
     if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
     normSections();
     markDirty();refresh();cpsChipSync();
@@ -2126,6 +2187,36 @@
       .filter(Boolean)[0]||'';
     return t.replace(/\s+/g,' ').trim();
   }
+  /* A slide's picture or chart as a collection's picture: {src, ar}, its
+     bytes and its height over its width, or null. A chart is drawn as the
+     slide draws it, on the slide's own page colour, so its words read
+     wherever it is shown. */
+  function cpsPicFrom(a,s,deck){
+    var src='',ar=0;
+    try{
+      if(a.k==='image'){
+        src=String(picSrc(a,s)||'');
+        ar=(+a.h||0)/(+a.w||1)*cpsPageAr(deck);
+      } else if(a.k==='chart'){
+        var svg=chartSvg(a,s),vb=String(svg.getAttribute('viewBox')||'')
+          .split(/\s+/),W=+vb[2]||400,H=+vb[3]||300,NS=svg.namespaceURI;
+        svg.setAttribute('xmlns',NS);
+        /* drawn 960 wide where nothing else sizes it, as a slide would be */
+        svg.setAttribute('width',960);
+        svg.setAttribute('height',Math.round(960*H/W));
+        svg.setAttribute('font-family','system-ui,"Segoe UI",Arial,sans-serif');
+        var bg=document.createElementNS(NS,'rect');
+        bg.setAttribute('x',+vb[0]||0);bg.setAttribute('y',+vb[1]||0);
+        bg.setAttribute('width',W);bg.setAttribute('height',H);
+        bg.setAttribute('fill',pageBgOf(s)||'#ffffff');
+        svg.insertBefore(bg,svg.firstChild);
+        src=mmdUriOf(new XMLSerializer().serializeToString(svg));
+        ar=H/W;
+      }
+    }catch(e){return null;}
+    if(src.lastIndexOf('data:image/',0)!==0) return null;
+    return {src:src,ar:ar>0&&isFinite(ar)?ar:0};
+  }
   /* the slide's boxes in reading order: its authored order, else top to
      bottom and left to right */
   function cpsReading(s){
@@ -2135,6 +2226,9 @@
         var a=x.a;
         if(!a||a.hide) return false;
         if(a.k==='cell') return !!a.ref;
+        /* a picture (not one marked as decoration) and a chart */
+        if(a.k==='image') return !a.dec&&!!a.src;
+        if(a.k==='chart') return true;
         if(a.k==='text') return !a.ph&&!a.bib&&!!String(a.text||'').trim();
         /* a shape (an icon is not one of the editor's shapes) */
         if(a.k==='rect') return !/^ic-/.test(a.shape||'');
@@ -2165,7 +2259,9 @@
       if(!tbox&&boxes[0].a.k==='text'&&(+boxes[0].a.y||0)<16
          &&boxes.length>1) tbox=boxes[0];
       var title=tbox?cpsPlainTitle(tbox.a):'';
-      var hasCell=boxes.some(function(x){return x.a.k==='cell';});
+      /* a figure takes the slide's title: a notebook's, a picture, a chart */
+      var hasCell=boxes.some(function(x){
+        return /^(cell|image|chart)$/.test(x.a.k);});
       var titleTaken=false;
       /* a slide's shapes and filled text boxes come back as text boxes and
          shapes, after the rest of the slide (cpsFurnFrom) */
@@ -2175,7 +2271,17 @@
         var a=x.a,it;
         var fu=cpsFurnFrom(a);
         if(fu){furn.push({x:x,it:fu});return;}
-        if(a.k==='cell'){
+        if(a.k==='image'||a.k==='chart'){
+          /* a picture or a chart is a picture of the collection's own */
+          var pc=cpsPicFrom(a,s,deck); if(!pc) return;
+          it={id:colId(),k:'pic',src:pc.src,at:now};
+          if(pc.ar) it.ar=Math.round(Math.max(0.05,Math.min(20,pc.ar))*1e4)/1e4;
+          if(!titleTaken&&title){
+            it.title=title;titleTaken=true;
+            links.push({si:si,ai:tbox.ai,id:it.id,cr:'title'});
+          } else if(a.alt) it.title=String(a.alt).slice(0,200);
+          links.push({si:si,ai:x.ai,id:it.id,cr:'pic'});
+        } else if(a.k==='cell'){
           var ref=normRef(a.ref)||a.ref;
           var e=embFor(ref)||{},ri=resolveRef(ref)||{};
           it={id:colId(),k:'cell',ref:ref,src:splitRef(ref)[0]||'',
@@ -2208,7 +2314,8 @@
         var a=f.x.a,it=f.it,best=null,ba=0;
         it.id=colId();it.at=now;
         boxes.forEach(function(y){
-          var c=y.a; if(c.k!=='cell'||!made[y.ai]) return;
+          var c=y.a;
+          if(!/^(cell|image|chart)$/.test(c.k)||!made[y.ai]) return;
           var ix=Math.min(+a.x+(+a.w||0),+c.x+(+c.w||0))-Math.max(+a.x,+c.x);
           var iy=Math.min(+a.y+(+a.h||4),+c.y+(+c.h||0))-Math.max(+a.y,+c.y);
           if(ix>0&&iy>0&&ix*iy>ba){ba=ix*iy;best=y;}
@@ -2221,8 +2328,9 @@
             Math.round((+a.w||20)/fw*COL_W))};
           if(it.k==='shape') it.box.h=Math.max(colBoxMin('shape')[1],
             Math.round((+a.h||10)/fh*bh));
+          /* (a picture has no head: what it shows starts at its top) */
           it.on={id:host.id,x:Math.round((+a.x-+c.x)/fw*COL_W),
-            y:COL_BODY_TOP+Math.round((+a.y-+c.y)/fh*bh)};
+            y:(host.k==='pic'?0:COL_BODY_TOP)+Math.round((+a.y-+c.y)/fh*bh)};
           var at=items.indexOf(host)+1;
           while(at<items.length&&items[at].on&&items[at].on.id===host.id) at++;
           items.splice(at,0,it);
@@ -2244,6 +2352,10 @@
       if(sn&&!colIsFurn(first)){
         first.under=[{id:colId(),k:'note',md:sn,at:now}];
         links.push({si:si,id:first.id,notes:1});
+      } else if(sn&&first.k==='pic'){
+        /* a picture's are its own speaker notes, as the canvas plays */
+        first.say=sn.slice(0,4000);
+        links.push({si:si,id:first.id,notes:1});
       }
     });
     return {items:items,links:links};
@@ -2262,10 +2374,13 @@
     var base=pres.name+' — collection',nm=base,k=1;
     while(presFacts(nm)){k++;nm=base+' '+k;}
     function ask(){
-      askText({title:'Make as collection',
+      askText({title:'Make a collection of its figures',
         what:built.items.length+' box'+(built.items.length===1?'':'es')
-          +', in slide order, linked to these slides.',
-        help:'Figures become collected cells and words become notes.',
+          +(typeof isStarboard==='function'&&isStarboard(pres)
+            ?', linked to this board.'
+            :', in slide order, linked to these slides.'),
+        help:'Figures become collected cells, pictures and charts become '
+          +'pictures, and words become notes.',
         value:nm,ok:'Make collection'},function(v){
         v=String(v==null?'':v).trim();
         if(!v) return;
@@ -2639,7 +2754,7 @@
       }
     });
   }
-  /* Make as presentation is a step Ctrl+Z takes back. The new deck starts
+  /* Make slides is a step Ctrl+Z takes back. The new deck starts
      with no history of its own, so without this its first Ctrl+Z would
      have nothing to undo. Ctrl+Z on a deck made from a collection this
      session, while it is still as it was made, goes back to the

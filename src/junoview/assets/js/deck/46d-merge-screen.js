@@ -28,8 +28,7 @@
   function mgMenuRow(row,i){
     row('Merge from another branch',function(){
       mgOpen({sid:((pres.slides||[])[i]||{}).sid,at:i});},
-      'See this '+mgWord()+' as another branch has it, and take the whole '
-        +mgWord()+', objects of it, or one thing about an object','merge');
+      'Copy this '+mgWord()+', or parts of it, from another branch','merge');
   }
   function mgClose(){
     var st=mgNow;

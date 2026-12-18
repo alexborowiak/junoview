@@ -702,6 +702,7 @@ function webUnnote(u){log.push('unnote:'+u);}
 function noteRestoreMiss(){log.push('miss');}
 function hideDlg(){}
 function jvTell(m){log.push('tell');}
+function netSays(e){return String((e&&e.message)||e||'');}
 var responses={};
 function fetch(u,o){log.push('fetch:'+u+(o&&o.cache?':'+o.cache:''));
   var r=responses[u]||{status:200,text:'{}'};

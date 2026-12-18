@@ -88,7 +88,7 @@ def _owner_talk(page):
     """sea-ice, with work-and-future-organisation linked in
     through the sheet bar's Add and moved to its front."""
     page.evaluate("(n) => SemApp.deckChoose(n)", TALK)
-    page.wait_for_function("document.querySelector('#sht-tabs .sht-tab.on')",
+    page.wait_for_function("document.querySelector('#deck-sheets:not([hidden])')",
                            timeout=20000)
     time.sleep(0.6)
     # the sheet bar's Add makes files in a folder; linking a presentation
@@ -153,7 +153,7 @@ def test_both_presentations_head_the_strip_and_fold_as_you_move(site):
     # only here until you say
     assert q["t"] == f"Link “{PART}” in?"
     assert "Its 14 slides go at the end" in q["w"]
-    assert f"read only here and kept in step with “{PART}”" in q["w"]
+    assert f"read only here. It updates from “{PART}”" in q["w"]
     assert q["ok"] == "Link it in"
     h = _heads(pg)
     # both: the part, then the talk's own slides, each a heading
@@ -367,9 +367,9 @@ def test_a_binder_has_its_own_add_settings_and_file(site):
       'legend').textContent)""")
     # its own, and nothing for live copies the member has not got. The
     # keys are a choice of three, in a set of their own.
-    assert sets == ["Show the parts as", "Between presentations",
+    assert sets == ["Show the sections as", "Between sections",
                     "On every slide",
-                    "Thumbnail headings, while you move between presentations",
+                    "Thumbnail headings, while you move between sections",
                     "Moving to the next presentation while presenting",
                     "Keyboard shortcut for the next presentation",
                     "This group of presentations"]

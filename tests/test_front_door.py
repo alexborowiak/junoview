@@ -148,8 +148,12 @@ def test_the_tagline_leads_with_presenting():
 def test_a_deck_can_exist_with_no_notebook_behind_it(out):
     """Every tool except the cell frame works on an empty deck, so this is
     a real way in and not a shortcut to a dead end."""
-    assert "window.SemApp.deckNew=function(){newPresentation();};" in out
-    assert "APP.deckNew()" in out
+    # Home's New asks the name first (newAskFirst); the editor's own New
+    # opens the deck and asks over it
+    assert ("window.SemApp.deckNew=function(o){\n"
+            "    if(o&&o.askFirst) newAskFirst('deck'); else newPresentation();};"
+            ) in out
+    assert "APP.deckNew({askFirst:true})" in out
     # refreshChrome already knew a deck owns the window on its own
     assert "var deckOn=!!(APP.deckState&&APP.deckState());" in out
 

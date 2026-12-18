@@ -31,6 +31,11 @@
   function lkHere(s){
     var w=lkWhat(s);
     if(!w) return true;
+    /* a collection's feed on screen is its tab's page: a look at it would
+       lie over itself and stay lit beside the next file opened */
+    if(deckEl.hidden&&w.name&&typeof colKey==='function'
+       &&(window.SemApp||{}).active===colKey(w.name)
+       &&!document.body.classList.contains('welcoming')) return true;
     if(deckEl.hidden) return false;
     if(w.run) return !!w.run.on;
     if($('#deck-folder')) return false;   /* File control is over the file */

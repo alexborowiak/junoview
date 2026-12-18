@@ -1985,6 +1985,10 @@ class _SlideReader:
                       "swPct": self.ctx.sw(EMU_PER_PT), "dash": "solid"}
         item.update({"t": "draw", "pts": pts, "color": ln["color"],
                      "swPct": ln["swPct"], "dash": ln["dash"]})
+        # straight lines between the points, as PowerPoint drew them (a
+        # pen stroke is drawn as a curve through its points)
+        if not curved:
+            item["sharp"] = 1
         self._push(el, item)
 
     # -- pictures -------------------------------------------------------------

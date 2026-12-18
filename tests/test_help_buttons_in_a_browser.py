@@ -442,7 +442,7 @@ EDITOR = (
      "#std-ov .jv-q", "#std-ov", "#std-ov .img-ov-t", True),
     ("Q9 Tidy page", lambda pg: _review_btn(pg, "Tidy page"),
      "#tidy-ov .jv-q", "#tidy-ov", "#tidy-ov .img-ov-t", True),
-    ("Q10 Before you print", lambda pg: _review_btn(pg, "Before you print"),
+    ("Q10 Print check", lambda pg: _review_btn(pg, "Print check"),
      "#pf-ov .jv-q", "#pf-ov", "#pf-ov .img-ov-t", True),
     ("Q11 Saved layouts", lambda pg: pg.evaluate("window.SemDeckArrange()"),
      "#ar-dlg .aa-head .jv-q", "#ar-dlg", "#ar-dlg .aa-head .eq-t", True),
@@ -453,7 +453,7 @@ EDITOR = (
      "#ms-dlg .jv-q", "#ms-dlg", "#ms-dlg .aa-head .eq-t", True),
     ("Q14 Header", lambda pg: _js_click(pg, "#dc-head"),
      "#ask-q", "#ask-dlg", "#ask-t", True),
-    ("Q15 Deck colours", lambda pg: _js_click(pg, "#dsg-tokens"),
+    ("Q15 Theme colours", lambda pg: _js_click(pg, "#dsg-tokens"),
      "#tok-pop .jv-q", "#tok-pop", "#tok-pop .tok-preview", True),
     ("Q16 Markdown", lambda pg: pg.evaluate("window.SemDeckMarkdown()"),
      "#md-dlg .md-help .jv-q", "#md-dlg", "#md-dlg .md-help", True),
@@ -596,6 +596,11 @@ def test_the_reader_help_buttons(browser, page_file, w, h, scheme):
         _check_q(pg, "Q27 New collection", "#ask-q", "#ask-dlg", "#ask-t",
                  w, h, True, editor=False, sweep=sweep)
         _js_click(pg, "#pr-newview")
+        # its name is asked first; the one offered is taken
+        pg.wait_for_function("!document.getElementById('ask-dlg').hidden"
+                             "&&document.getElementById('ask-t')"
+                             ".textContent==='Save as view'")
+        pg.keyboard.press("Enter")
         pg.wait_for_selector("#stylebar:not([hidden])")
         _check_q(pg, "Q3 Custom view", "#stylebar .jv-q", "#stylebar",
                  "#sb-name", w, h, False, editor=False, sweep=sweep)

@@ -77,7 +77,8 @@
       n.can+' change'+(n.can===1?'':'s')+' that only '+mgThere()+' made',
       function(){mgEvery();mgChosen(true);}));
     var wh=mgBtn('copy','Take the whole '+w,
-      'Put this '+w+' on '+mgThere()+', with its notes, builds, comments and links',
+      'Put this '+w+' on '+mgThere()+', with its notes, animations, comments '
+        +'and links',
       function(){st.pick.whole=st.pick.whole?0:1;mgChosen(true);});
     wh.id='mg-whole';
     tog(wh,st.pick.whole);
@@ -242,7 +243,7 @@
         var d=document.createElement('div');
         d.className='mg-words';
         d.innerHTML=mgDiffHtml(w.a,w.t);
-        d.title='As '+mgHere()+' has it, with what '+T+' has in its place';
+        d.title=mgHere()+'’s words, and '+T+'’s';
         el.appendChild(d);
       }
     }
@@ -317,7 +318,7 @@
     });
     if(words&&w.chunk!=null){
       var both=mgBtn('objects','Keep both, one under the other',
-        'The passage as '+mgHere()+' has it, and then as '+mgThere()+' has it',
+        mgHere()+'’s words, then '+mgThere()+'’s words',
         function(){st.pick[w.id]='both';mgChosen();});
       both.classList.add('mg-both');both.dataset.v='both';
       host.appendChild(both);
@@ -415,8 +416,7 @@
       else {
         t=n.take?n.take+' change'+(n.take===1?'':'s')+' taken':'';
         if(n.open) t+=(t?'. ':'')+n.open+' conflict'+(n.open===1?'':'s')
-          +' not chosen: '+(n.open===1?'it stays':'they stay')+' as '
-          +mgHere()+' has '+(n.open===1?'it':'them');
+          +' left. '+mgHere()+'’s version is kept';
       }
     }
     go.disabled=!ok||!!st.busy;
@@ -472,7 +472,7 @@
         :!c.ms?'Put '+w+' '+(slideNo(at))+' in from '+there
         :made.whole?'Took the whole of '+no+' from '+there
         :n.take?'Took '+n.take+' change'+(n.take===1?'':'s')+' into '+no+' from '
-          +there:'Kept '+no+' as '+mgHere()+' has it';
+          +there:'Kept '+mgHere()+'’s '+no;
       /* the version this makes says which version it took from */
       var cap=histCapture();
       if(cap&&e) cap.mg=[{v:e.id,s:sid}];
@@ -534,6 +534,6 @@
       if(undoStack.length<=st.depth) return;
       undo();
     }
-    st.said=again?'Done again':'Taken back';
+    st.said=again?'Redone':'Undone';
     mgAgain(true);
   }

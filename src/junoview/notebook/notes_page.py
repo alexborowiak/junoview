@@ -2,7 +2,8 @@
 
 A notes page is a kind of deck (``kind`` "notes"). Its notes are ``cards``
 and their labels ``labels``; ``ntypes`` are the types a note may have,
-``nboard`` the board columns and ``nviews`` the saved views. This is the
+``nboard`` the board columns, ``nviews`` the saved views and ``ntbl`` how
+each type's table is laid out. This is the
 Python half of ``jnNorm`` in ``assets/js/deck/59-notes.js`` (and of
 ``jnPropsNorm`` and ``jnTypeNorm`` in ``59h-notes-types.js``): the same
 input gives the same shape, so a page written by the project file comes
@@ -132,6 +133,12 @@ def _prop_defs(v: Any) -> list[dict[str, Any]]:
                 if lab and lab not in opts:
                     opts.append(lab)
             q["opts"] = opts[:40]
+            # a choice's colour, for the choices that have one
+            raw = p.get("oc")
+            oc: dict[str, Any] = raw if isinstance(raw, dict) else {}
+            cols = {w: oc[w] for w in q["opts"] if oc.get(w) in NOTE_COLORS}
+            if cols:
+                q["oc"] = cols
         props.append(q)
     return props
 
@@ -185,7 +192,50 @@ def note_board(p: dict[str, Any]) -> dict[str, Any] | None:
     return out or None
 
 
-_VIEW_KINDS = ("grid", "list", "gallery", "board", "dates", "table", "graph")
+def _tbl_lay(x: Any) -> dict[str, Any] | None:
+    """How a type's table is laid out (``jnTblLayNorm``): ``show`` {a field
+    or 'text': 1 or 0}, ``w`` {a column: px, 60 to 2000} and ``grp``, the
+    field its rows are grouped by; sixty of each at the most."""
+    if not isinstance(x, dict):
+        return None
+    o: dict[str, Any] = {}
+    sh: dict[str, int] = {}
+    for k, v in (x["show"].items() if isinstance(x.get("show"), dict) else ()):
+        if (len(sh) < 60 and isinstance(k, str) and _ID.fullmatch(k)
+                and (isinstance(v, bool) or (isinstance(v, (int, float))
+                                             and v in (0, 1)))):
+            sh[k] = 1 if v else 0
+    w: dict[str, int] = {}
+    for k, v in (x["w"].items() if isinstance(x.get("w"), dict) else ()):
+        if (len(w) < 60 and isinstance(k, str) and _ID.fullmatch(k)
+                and isinstance(v, (int, float)) and not isinstance(v, bool)
+                and _finite(v) and v > 0):
+            w[k] = max(60, min(2000, math.floor(v + 0.5)))
+    if sh:
+        o["show"] = sh
+    if w:
+        o["w"] = w
+    if isinstance(x.get("grp"), str) and _ID.fullmatch(x["grp"]):
+        o["grp"] = x["grp"]
+    return o or None
+
+
+def note_tables(p: dict[str, Any]) -> dict[str, Any] | None:
+    """A notes page's tables (``jnTblNorm``): {a type's id: its table's
+    layout}, sixty at the most."""
+    t = p.get("ntbl")
+    if not isinstance(t, dict):
+        return None
+    out: dict[str, Any] = {}
+    for k, x in t.items():
+        lay = (_tbl_lay(x) if len(out) < 60 and isinstance(k, str)
+               and _ID.fullmatch(k) else None)
+        if lay:
+            out[k] = lay
+    return out or None
+
+
+_VIEW_KINDS =("grid", "list", "gallery", "board", "dates", "table", "graph")
 _VIEW_DATE = re.compile(r"due|day|made|f:[A-Za-z0-9_-]{1,40}:[A-Za-z0-9_-]{1,40}")
 _VIEW_BOARD = re.compile(r"color|type|f:[A-Za-z0-9_-]{1,40}:[A-Za-z0-9_-]{1,40}")
 
@@ -252,6 +302,13 @@ def note_views(p: dict[str, Any]) -> list[dict[str, Any]]:
                 ot["by"] = t["by"]
             if t.get("dir") == -1 and not isinstance(t.get("dir"), bool):
                 ot["dir"] = -1
+            # the second order, within the rows the first ties
+            by2 = t.get("by2")
+            if ("by" in ot and isinstance(by2, str) and _ID.fullmatch(by2)
+                    and by2 != ot["by"]):
+                ot["by2"] = by2
+                if t.get("dir2") == -1 and not isinstance(t.get("dir2"), bool):
+                    ot["dir2"] = -1
             tf: dict[str, str] = {}
             for k, x in (t["f"].items() if isinstance(t.get("f"), dict) else ()):
                 if (len(tf) < 30 and isinstance(k, str) and _ID.fullmatch(k)
@@ -259,6 +316,7 @@ def note_views(p: dict[str, Any]) -> list[dict[str, Any]]:
                     tf[k] = x[:100]
             if tf:
                 ot["f"] = tf
+            ot.update(_tbl_lay(t) or {})    # its columns, widths, groups
             if ot:
                 o["tbl"] = ot
         out.append(o)
@@ -322,11 +380,36 @@ def _item_h(h: Any) -> str:
     return out if k and len(out) <= 40000 else ""
 
 
+_SPACES = re.compile(r"[\s\ufeff]+")
+
+
+def _one_line(w: str) -> str:
+    """Words as one line: each run of spaces one space, none at the ends
+    (JavaScript's ``replace(/\\s+/g, ' ').trim()``)."""
+    return _SPACES.sub(" ", w).strip(" ")
+
+
+def _th_words(h: str) -> str:
+    """The words of a title's rich words (``jnThWords``): its tags taken
+    out and the characters written as entities put back."""
+    w = re.sub(r"<[^>]*>", "", h)
+    w = re.sub(r"&nbsp;|\u00a0", " ", w)
+    for ent, ch in (("&lt;", "<"), ("&gt;", ">"), ("&quot;", '"'),
+                    ("&#39;", "'"), ("&amp;", "&")):
+        w = w.replace(ent, ch)
+    return _one_line(w)
+
+
 def _note(n: Any, at: int) -> dict[str, Any] | None:
     if not isinstance(n, dict):
         return None
     out: dict[str, Any] = {"id": _ident(n.get("id"), f"n{at}"),
                            "title": str(n.get("title") or "")[:2000]}
+    # its title with a look of its own, kept while its words are the title's
+    th = n.get("th")
+    if (isinstance(th, str) and th and len(th) <= 20000
+            and _th_words(th) == _one_line(out["title"])):
+        out["th"] = th
     if isinstance(n.get("items"), list):
         items: list[dict[str, Any]] = []
         seen: set[str] = set()
@@ -380,11 +463,13 @@ def _note(n: Any, at: int) -> dict[str, Any] | None:
     for key in ("pin", "arch", "fold"):     # fold: its heading only, on a board
         if n.get(key):
             out[key] = 1
-    # its size on a notes page: columns wide (2-6), and its height in px
+    # its size on a notes page: columns wide (1.5-6, in halves), and its
+    # height in px; a whole number of columns stays an int, as in JSON
     span = n.get("span")
     if isinstance(span, (int, float)) and not isinstance(span, bool) \
-            and _finite(span) and 2 <= span <= 6:
-        out["span"] = math.floor(span)
+            and _finite(span) and 1.5 <= span <= 6:
+        halves = math.floor(span * 2)
+        out["span"] = halves // 2 if halves % 2 == 0 else halves / 2
     ht = _num(n.get("ht"))
     if ht > 0:
         out["ht"] = max(60, min(1600, round(ht)))

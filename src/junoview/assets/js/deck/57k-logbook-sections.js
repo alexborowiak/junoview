@@ -57,6 +57,8 @@
     /* numbered on in the format of the section it was part of */
     var pn=(pres.lbpn||{})[key];
     if(pn&&pn.f) lbPnPut(pres,nid,pn.f,null);
+    /* ...on the paper, in the margins and columns it had (57h7) */
+    if(typeof lbSpCopy==='function') lbSpCopy(key,nid);
     var run=lbRunOf(key);
     pg=Math.max(run.at,Math.min(run.at+run.n-1,pg));
     /* the page the break is on stays the old section's last; the new one
@@ -137,8 +139,11 @@
     var k=a.length;
     /* the joined section's first paragraph starts a page, as it did */
     if(b[0]) b[0].pb=1;
+    /* (its pages on the paper of the section they join, lbEnsure) */
+    var ownPg=typeof lbSpOf==='function'&&lbSpOf(me.id).pg;
     for(var j=me.at;j<me.at+me.n;j++){
       if(prev.id) pres.slides[j].sec=prev.id; else delete pres.slides[j].sec;
+      if(ownPg) delete pres.slides[j].page;
     }
     lbSecStore(prev.id,a.concat(b));
     if(pres.flows) delete pres.flows[id];
@@ -184,6 +189,8 @@
         delete pres.flows[nx.id];delete pres.sections[nx.id];
         if(pres.lbpn) delete pres.lbpn[''];
         lbPnMove(nx.id,'');
+        if(pres.lbsp) delete pres.lbsp[''];
+        if(typeof lbSpMove==='function') lbSpMove(nx.id,'');
       }
     }
     if(cur>=pres.slides.length) cur=pres.slides.length-1;
@@ -218,6 +225,16 @@
       }
     });
     if(!made){
+      /* each Heading 1 already starting its own section is not "none" */
+      var heads=0;
+      lbSecList().forEach(function(r1){
+        var p0=lbSecParas(r1.id)[0];
+        if(p0&&(p0.st==='h1'||p0.st==='title')) heads++;
+      });
+      if(heads){
+        toast('Each Heading 1 already starts its own section',5000);
+        return;
+      }
       toast('No Heading 1 found. Give chapter titles the Heading 1 style first',7000);
       return;
     }

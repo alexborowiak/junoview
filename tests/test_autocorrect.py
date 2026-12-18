@@ -5,8 +5,9 @@ Straight quotes curl, -- is an en dash (a third hyphen an em dash), (c) (r)
 last character is typed, through the browser's own insertText, so Ctrl+Z
 straight after puts back what was typed. Never in a Markdown box, a mono
 (code) box or an equation, nor inside $maths$ or `code` on the line being
-typed. One switch, Text > AutoCorrect, kept in this browser; the first
-correction ever says so and offers to turn it off.
+typed. Text > AutoCorrect lists every correction, each with a tick, takes
+replacements of the person's own and holds the one switch, all kept in this
+browser; the first correction ever says so and offers to turn it off.
 
 Driven at 1440x900 with one input event per character: `start "hi" -- it's
 (c) -> x...` becomes `start “hi” – it’s © → x…`. Ctrl+Z straight after `a--`
@@ -117,7 +118,7 @@ def test_one_switch_on_the_row(out):
     grp = deck.split('<span class="rbn-grp rbn-typing" data-tab="text"')[1]
     grp = grp.split('<span class="rbn-lab">Typing</span>')[0]
     assert 'id="tx-autocorrect"' in grp and 'aria-pressed="true"' in grp
-    assert '<i data-ic="autocorrect"></i><span>AutoCorrect</span>' in grp
+    assert '<i data-ic="autocorrect"></i><span>AutoCorrect\n' in grp
     assert icon_svg("autocorrect")
     assert ".rbn-typing{order:7;}" in assets.load("css/deck.css")
     # every ribbon layout places it with the deck's text, none leaves it
@@ -128,3 +129,83 @@ def test_one_switch_on_the_row(out):
     assert "'Turn AutoCorrect off'" in out
     helptext = assets.load("html/help.html")
     assert "<b>AutoCorrect</b> tidies as you type" in helptext
+
+
+WORDS = [
+    ("x teh", {"len": 3, "fix": "the"}),
+    ("Teh", {"len": 3, "fix": "The"}),
+    ("so i", {"len": 1, "fix": "I"}),
+    ("(i", None),                          # a list's own i is not I
+    ("I", None),
+    ("tehx", None),                        # whole words only
+    ("see www.example.com.", {"len": 16, "cut": 1,
+                              "url": "https://www.example.com",
+                              "text": "www.example.com"}),
+    ("at https://a.org/x", {"len": 15, "cut": 0, "url": "https://a.org/x",
+                            "text": "https://a.org/x"}),
+    ("plain words", None),
+    ("the constructor", None),             # a name every object has
+]
+
+
+# what the store held, broken rows and all
+MINE = {"add": [["omw", "on my way"], ["CO2", "CO\u2082"], ["omw", "twice"],
+                ["same", "same"], ["", "x"], "junk",
+                [" asap ", "as  soon as possible"]],
+        "off": ["(c)", "alot", 7, "alot"]}
+OWN = [
+    ("so omw", " ", "on my way"),
+    ("Omw", ".", "On my way"),             # a capital stays a capital
+    ("xomw", " ", None),                   # whole words only
+    ("of CO2", ",", "CO\u2082"),
+    ("of co2", " ", None),                 # with capitals: as written
+    ("has alot", " ", None),               # turned off
+    ("teh", "!", "the"),
+    ("i", ".", None),                      # i.e.
+    ("i", ")", None),                      # a list's own i
+    ("so i", ",", "I"),
+    ("www.example.com", ".", None),        # the address may go on
+]
+
+
+def test_the_list_is_one_press_from_the_tile():
+    src = assets.deck_js()
+    assert "e.stopPropagation();acPanel(b);" in src
+    assert "tick(m,'Correct as you type',acOn(),acSet);" in src
+    assert "acBuiltIn().forEach(function(r){" in src
+
+
+def test_a_space_puts_slips_right_and_makes_links():
+    from helpers_js import js_engine, lift_fn
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    src = assets.deck_js()
+    m = re.search(r"var AC_WORDS=\{.*?\};", src, re.S)
+    assert m
+    body = "\n".join([m.group(0), *(lift_fn(src, f) for f in (
+        "acOwn", "acWord", "acRule", "acQuote", "acMineNorm"))])
+    script = (body + "\n" + _rules(src) + "\nconst t="
+              + json.dumps([w[0] for w in WORDS]) + ",own="
+              + json.dumps(OWN) + ",mine=acMineNorm(" + json.dumps(MINE)
+              + ");\nconsole.log(JSON.stringify([t.map(x=>acWord(x)),"
+              "own.map(o=>acWord(o[0],mine,o[1])),"
+              "acRule('(c)',mine.off),acRule('x->',mine.off),mine]));\n")
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "run.js"
+        p.write_text(script, encoding="utf-8")
+        r = subprocess.run(cmd + [str(p)], capture_output=True,
+                           encoding="utf-8", env=env, timeout=60)
+        assert r.returncode == 0, r.stderr[:2000]
+        got, own, sign, arrow, mine = json.loads(
+            [ln for ln in r.stdout.splitlines() if ln.startswith("[")][-1])
+    for (txt, want), g in zip(WORDS, got, strict=True):
+        assert g == want, (txt, g, want)
+    # the person's own list, and the built-in ones it turns off
+    for (txt, end, fix), g in zip(OWN, own, strict=True):
+        assert (g and g["fix"]) == fix, (txt, end, g)
+    assert sign is None and arrow == [2, "\u2192"]
+    assert mine["add"] == [["omw", "on my way"], ["CO2", "CO\u2082"],
+                           ["asap", "as soon as possible"]]
+    assert mine["off"] == ["(c)", "alot"]

@@ -36,7 +36,7 @@ def _norm(s: str) -> str:
 def _paths() -> list[list[str]]:
     src = assets.load("html/help.html")
     src = re.sub(r'<i data-ic="[a-z0-9-]+"></i>', "", src)
-    src = re.sub(r"</i>\s*<i>", " ", src)          # "Design ->" + "Deck colours"
+    src = re.sub(r"</i>\s*<i>", " ", src)          # "Design ->" + "Theme colours"
     src = re.sub(r"</b>\s*&rsaquo;\s*<b>", " &rsaquo; ", src)
     out = []
     for m in re.finditer(r"<(i|b)>([^<]*&rsaquo;[^<]*)</\1>", src):
@@ -50,10 +50,15 @@ def _paths() -> list[list[str]]:
 
 
 def _tab_texts(deck: str) -> dict[str, str]:
-    tabs = dict((_norm(lab), key) for key, lab in re.findall(
+    # a label two tabs share (a logbook's Insert and a presentation's)
+    # counts the groups of both
+    found = re.findall(
         # the two a selection brings are marked rbn-ctx
         r'<button class="rbn-tab(?: rbn-ctx)?" id="rbn-tab-[a-z]+" role="tab"\s+'
-        r'data-tab="([a-z]+)"[^>]*>(.*?)</button>', deck, flags=re.S))
+        r'data-tab="([a-z]+)"[^>]*>(.*?)</button>', deck, flags=re.S)
+    tabs: dict[str, list[str]] = {}
+    for key, lab in found:
+        tabs.setdefault(_norm(lab), []).append(key)
     groups: dict[str, str] = {}
     for m in re.finditer(r'<span class="rbn-grp[^"]*"[^>]*?data-tab="([a-z]+)"',
                          deck):
@@ -62,7 +67,8 @@ def _tab_texts(deck: str) -> dict[str, str]:
         body = rest[:nxt if nxt > 0 else len(rest)]
         body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
         groups[m.group(1)] = groups.get(m.group(1), "") + " " + _norm(body)
-    return {lab: groups.get(key, "") for lab, key in tabs.items()}
+    return {lab: " ".join(groups.get(k, "") for k in keys)
+            for lab, keys in tabs.items()}
 
 
 def _menu(src: str, menu_id: str) -> str:
@@ -76,7 +82,7 @@ def _menu(src: str, menu_id: str) -> str:
 def test_every_help_path_names_a_real_control(out):
     deck = assets.deck_html()
     tabs = _tab_texts(deck)
-    assert "home" in tabs and "design" in tabs and "objects" in tabs
+    assert "home" in tabs and "design" in tabs and "insert" in tabs
     # File is a menu in both views, the editor's (#dc-menu) and the
     # reader's (#app-file-menu), and a row may press a real button
     # (data-for) rather than wear an mi- id, so every row of either counts
@@ -92,9 +98,11 @@ def test_every_help_path_names_a_real_control(out):
     for p in paths:
         head, rest = p[0], p[1:]
         if head in tabs:
-            # (View is the notebook's tab as well as the editor's)
+            # (View is the notebook's tab as well as the editor's, and a
+            # logbook's Insert gathers its Bookmark and Table from other
+            # tabs while it is open)
             if rest[0] not in tabs[head] and not (
-                    head == "view" and rest[0] in anywhere):
+                    head in ("view", "insert") and rest[0] in anywhere):
                 bad.append((p, f"{rest[0]!r} is not on the {head} tab"))
             for s in rest[1:]:
                 if s not in tabs[head] and s not in anywhere:

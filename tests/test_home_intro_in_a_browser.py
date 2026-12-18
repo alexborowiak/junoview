@@ -109,10 +109,12 @@ def test_a_first_visit_plays_the_scene_into_the_full_stop(chromium, site):
     try:
         # the full stop is the play button, there from the start
         assert page.evaluate("""(()=>{const b=document.querySelector(
-          '#welcome-intro'),w=document.querySelector('.lp-word')
-          .getBoundingClientRect(),r=b.getBoundingClientRect();
-          return b.closest('h1.lp-logo')!==null&&r.left>=w.right-2
-            &&Math.abs(r.bottom-w.bottom)<w.height*0.35;})()""")
+          '#welcome-intro'),w=document.querySelector('.lp-word');
+          // (where they are laid out: the scene may be moving the word)
+          return b.closest('h1.lp-logo')!==null
+            &&b.offsetLeft>=w.offsetLeft+w.offsetWidth-2
+            &&Math.abs(b.offsetTop+b.offsetHeight-w.offsetTop
+              -w.offsetHeight)<w.offsetHeight*0.35;})()""")
         page.wait_for_function("!!document.querySelector('.jvi-layer')",
                                timeout=5000)
         page.wait_for_timeout(1500)
@@ -241,7 +243,7 @@ def test_skip_and_stop_come_out_of_the_full_stop(chromium, site):
         ctl = page.evaluate(_CTL)
         # two buttons, a mark and a word each, in the top right corner,
         # clear of the heading
-        assert ctl["words"] == ["Skip", "Stop"], ctl
+        assert ctl["words"] == ["Skip", "Pause"], ctl
         assert ctl["icons"] == 2 and ctl["right"] <= ctl["W"] - 10, ctl
         assert ctl["top"] < 60 and ctl["left"] > ctl["W"] / 2, ctl
         assert ctl["clear"], ctl
@@ -263,7 +265,7 @@ def test_skip_and_stop_come_out_of_the_full_stop(chromium, site):
         assert _now(page)["layer"]
         # Play: on from there
         page.click(".jvi-stop")
-        assert page.evaluate(_CTL)["words"] == ["Skip", "Stop"]
+        assert page.evaluate(_CTL)["words"] == ["Skip", "Pause"]
         page.wait_for_timeout(1200)
         assert page.evaluate(_FRAME) != held
         # Skip: everything into the full stop, which is home again, and the

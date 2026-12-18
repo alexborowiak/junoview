@@ -25,6 +25,7 @@ needs_js = pytest.mark.skipif(js_engine() is None, reason="no JS engine")
 PURE = ("jnColors", "jnColor", "jnIdOk", "jnId", "jnDueOk", "jnLabelOf",
         "jnNorm", "jnItemH", "jnAliasesOf", "jnLinkAttrs", "jnNormCards",
         "jnNumber", "jnBoardNorm", "jnViewsNorm", "jnViewKinds", "jnDayMs",
+        "jnTblLayNorm", "jnTblNorm", "jnThWords",
         "jnPropsNorm", "jnPropDefsNorm", "jnTypeNorm", "jnTypesNorm",
         "jnTypeIcons", "jnPropKinds", "jnTypesStart", "jnTypesFrom", "jnOp",
         "jnKeyOf", "jnParentField", "jnStatusField", "jnSubsOf", "jnSubDone",

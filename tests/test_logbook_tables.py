@@ -131,7 +131,7 @@ def test_the_attributes_go_everywhere_the_table_does():
     for bit in ("put('data-ts',tb?paraTs(p.ts):'');",
                 "put('data-tb',tb?paraBd(p.tb):'');",
                 "s+=' data-ts=\"'+paraTs(p.ts)+'\"'",
-                "p.ts||'',p.tb||'',p.ph||'',p.eqn?1:0,p.rh||'',p.rc||''].join('|')",
+                "p.ts||'',p.tb||'',p.ph||'',p.eqn?1:0,p.rh||'',p.rc||'',p.pf||'',",
                 "if(paraTs(at.ts)) p.ts=paraTs(at.ts);"):
         assert bit in src, bit
     ann = assets.load("js/deck/15-annotations.js")

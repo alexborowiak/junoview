@@ -68,7 +68,10 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                   "."),
     "cards": (list, "A notes page's notes, in your order: {id, "
                     "title, text, html} -- words exactly as a text box "
-                    "keeps them -- or {id, title, items: [{id, t, c, l, h}]} "
+                    "keeps them; a code line (data-st=\"pre\") may say "
+                    "data-cb, its block's language and colours as a code "
+                    "box's ids and 1 for line numbers, 'python,monokai,1' "
+                    "-- or {id, title, items: [{id, t, c, l, h}]} "
                     "for a checklist (c 1 ticked, l 1 under the item "
                     "above, h its words with its links to notes as "
                     "<a data-jn=\"ID\">, when it holds one; a "
@@ -77,9 +80,14 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                     "a line <a data-nq=\"QUERY\">Notes list</a> is a "
                     "list of the notes QUERY picks, its fields t, l, p, v, "
                     "d1, d2, q, s, r, w, c and pg); and, "
-                    "as a note has them, `pics` [{id, src, "
+                    "as a note has them, `th` (its title's words with a "
+                    "look of their own: bold, italic, a colour, a "
+                    "highlight, a face or a size, as a text box's rich "
+                    "words; kept only while its words are `title`'s, "
+                    "which stays the plain title), `pics` [{id, src, "
                     "w, h}], `color`, `labels`, `pin`, `arch`, `span` "
-                    "(2 to 6: how many columns wide it is on the page) and "
+                    "(1.5 to 6, in halves: how many columns wide it is on "
+                    "the page) and "
                     "`ht` (its height in px, 60 to 1600; absent: as tall as "
                     "its words), `bin` (when "
                     "it was put in the bin, ms), `due` ('2026-11-30' or "
@@ -116,12 +124,20 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                      "`group` 'type', a board's `board` (its columns) and "
                      "`rows` (a field's id), `f` what is shown ({view, "
                      "label, ntype, tag, type, color, q}), a table's `tbl` "
-                     "({by, dir, f})."),
+                     "({by, dir, by2, dir2, f}, and its layout {show, w, "
+                     "grp} as `ntbl` keeps it)."),
+    "ntbl": (dict, "How a notes page's tables are laid out, by type: {a "
+                   "type's id: {show, w, grp}}; `show` {a field's id, or "
+                   "'text' for the note's words: 1 shown, 0 hidden}, `w` "
+                   "{a column (title, text, at or a field's id): its width "
+                   "in px, 60 to 2000}, `grp` the choice field its rows are "
+                   "grouped by. The order and the filters are not kept."),
     "ntypes": (list, "The types a notes page's notes may be of, made there "
                      "or changed from the starting ones: {id, name, "
-                     "ic, color, props: [{id, name, k, opts, many}]}, `k` "
-                     "text, num, date, tick, choice (its `opts`) or link "
-                     "(`many` 1 for notes)."),
+                     "ic, color, props: [{id, name, k, opts, oc, many}]}, "
+                     "`k` text, num, date, tick, choice (its `opts`, and "
+                     "`oc` {choice: a note colour} for the choices that "
+                     "have one) or link (`many` 1 for notes)."),
     "flow": (dict, "A logbook's running text: {k: \"text\", text, html}, "
                    "words exactly as a text box keeps them; each page's "
                    "`flow` box shows its share of them."),
@@ -137,11 +153,20 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                   "through every section: the numbers are drawn "
                   "beside the headings, never stored in the words, and a "
                   "reference to a heading reads its number."),
+    "lbfont": (dict, "A logbook's typefaces for every page: {t, h}, the "
+                     "words' and the headings' (a font id or a family "
+                     "name); a page's own `font` comes before `t`."),
     "lbpn": (dict, "A logbook's page numbers, by section id ('' for pages "
                    "with no `sec`): {id: {f, s}} -- f \"i\", \"I\", \"a\" or "
                    "\"A\" for i, ii or I, II or a, b or A, B (absent: 1, 2), "
                    "s the number the section's first page has (absent: one "
                    "more than the page before)."),
+    "lbsp": (dict, "A logbook's sections' own page set-up, by section id "
+                   "('' for pages with no `sec`): {id: {pg, m, cols, fp}} "
+                   "-- pg a page id (absent: `page`), m the margins "
+                   "{t, r, b, l} in mm (absent: `lbm`), cols 2 or 3 "
+                   "columns of text, fp 1 when the section's first page "
+                   "wears the first-page header and footer."),
     "lbeo": (int, "1 when a logbook's even pages have a header and a footer "
                   "of their own, `even` {text, align} on `head` and `foot`; "
                   "the pages whose number is odd wear the header and footer "
@@ -199,14 +224,17 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                     "src, title, cap, meta}) and notes ({k: \"note\", "
                     "md}), in order; each may carry `under`, what is "
                     "linked beneath it, and `fold`. At the top level, "
-                    "text boxes ({k: \"text\", md, bgc, color}) and the "
+                    "text boxes ({k: \"text\", md, bgc, color}), the "
                     "editor's shapes ({k: \"shape\", shape, color, "
-                    "fillc}) too. On a canvas a "
+                    "fillc}) and pictures ({k: \"pic\", src, ar, "
+                    "title}: a data:image URI, its height over its "
+                    "width, the words under it) too. On a canvas a "
                     "top-level item may carry `box` {x, y, w, h}: where "
                     "it sits and how big, in px at 100% (no h: as tall "
                     "as it needs), and `over`, the boxes you put it "
-                    "over -- the only ones it may cover; a text box or "
-                    "shape put on a box rides it (`on` {id, x, y}). Any "
+                    "over -- the only ones it may cover; a text box, "
+                    "shape or picture put on a box rides it (`on` "
+                    "{id, x, y}). Any "
                     "top-level item may carry its own animations: "
                     "`anim`, `motion`, `out`. The order "
                     "stays the reading order."),
@@ -701,8 +729,8 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                 "heading), 'note' (a note's whole Markdown), 'cell' (a "
                 "collected cell's kept copy), 'name' (the "
                 "collection's own name, on a title slide), 'tbox' (a "
-                "collection's text box) or 'shape' (a collection's "
-                "shape)."),
+                "collection's text box), 'shape' (a collection's "
+                "shape) or 'pic' (a collection's picture)."),
     "cs": (str, "A hash of the words this object last took from its "
                 "box: Update writes them again only when the collection "
                 "changed them, so a title retyped on the slide stays "
@@ -788,6 +816,12 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                    "read from them. A .pptx carries every stop, the angle "
                    "and the centre as PowerPoint's own gradient, both "
                    "ways."),
+    "rings": (list, "A merged shape's outline (`shape` \"free\", made by "
+                    "Merge shapes): a list of closed rings, each a list "
+                    "of three or more [x, y] points from 0 to 1 across "
+                    "and down its box. A ring inside another is a hole "
+                    "(drawn even-odd). A .pptx gets it as a freeform "
+                    "shape. On any other shape it is dropped."),
     "chs": ((int, float), "Text boxes: character spacing, in em of the "
                   "words: less than 0 is tighter, from -0.5 to 2. Absent is "
                   "the face's own. Words can have their own: a span's "
@@ -811,7 +845,8 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                             "from 0 (clear) to 1 (solid)."),
     "flipH": (int, "1 when what this shows is mirrored left to right — "
                    "a picture, a shape, a notebook figure's picture, a "
-                   "flip book's pages, a clip. The box and a text box's "
+                   "flip book's pages, a clip, a camera. The box and a "
+                   "text box's "
                    "words are never mirrored. A .pptx carries it as "
                    "PowerPoint's own flipH, both ways."),
     "flipV": (int, "1 when what this shows is mirrored top to bottom, as "
@@ -1025,7 +1060,9 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                          "isoTriangle, rhombus, pentagonReg, hexagonReg, "
                          "heartShape and cloudShape are its triangle, "
                          "diamond, pentagon, hexagon, heart and cloud (those "
-                         "names being the editor's older shapes)."),
+                         "names being the editor's older shapes). Or "
+                         "`free`, a shape made by Merge shapes, whose "
+                         "outline is its `rings`."),
     "image": (("x", "y"), "A placed picture, carried as a data URI. One "
                           "drawn from Mermaid text has `mmd`."),
     "video": (("x", "y"), "A video or audio clip. `vkey` names its bytes "
@@ -1044,6 +1081,12 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                         "stands in for it offline, in print and PDF, "
                         "and in a .pptx -- which has no shape for a "
                         "live page and leaves out a box without one."),
+    "camera": (("x", "y"), "The computer's camera, live in its box on "
+                           "the slide on screen, asked for when the box "
+                           "is first shown. Only the box is stored, and "
+                           "`flipH`, which mirrors it (a new camera box "
+                           "starts mirrored). A thumbnail, a print, a PDF "
+                           "and a .pptx draw a box that says Camera."),
     "code": (("x", "y"), "A box of code, coloured as its language: "
                          "`text` is the source and the only copy stored, "
                          "`lang` its language (python, r, julia, matlab, "
@@ -1056,7 +1099,7 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                          "run printed, kept and drawn under the code -- "
                          "`img` its plots, [{k, w, h}], k a key in the "
                          "deck's `media`. `run` 1 makes it "
-                         "runnable code (Objects > Runnable code): "
+                         "runnable code (Insert > Runnable code): "
                          "Run down its side and its output under it; "
                          "without it a box that has an `out` or runs as "
                          "an animation step still runs, as in older "
@@ -1093,7 +1136,9 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                          "pen's pressure at each point (0..1, absent for a "
                          "mouse), and `more` the other strokes of a drawing "
                          "joined from several, each `{pts, pw}` in "
-                         "the same box."),
+                         "the same box. `sharp` draws straight lines "
+                         "between the points instead of a curve through "
+                         "them (a freeform from PowerPoint)."),
     "table": (("x", "y"), "Rows of plain strings, not HTML. A column "
                           "may say what it HOLDS in `ctype[i]` -- `t` "
                           "('num' or 'text', absent means read it from "

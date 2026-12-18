@@ -27,7 +27,7 @@ from junoview import assets
 
 PART = "js/deck/64b-collection-slides.js"
 WORDS = ["Add a note", "Add a cell", "Update from notebooks", "Rename",
-         "Make as presentation", "Open as slides"]
+         "Make slides", "Open slides"]
 
 
 def _run(body: str):

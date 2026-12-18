@@ -277,11 +277,15 @@
     var items=selRects();
     if(!items.length){toast('Select something first');return;}
     var bb=selBBox(items);
-    var dx=(how==='vmiddle')?0:(50-(bb.l+bb.r)/2);
-    var dy=(how==='hcenter')?0:(50-(bb.t+bb.b)/2);
+    /* a board has no page: the middle of what the window shows */
+    var sb=typeof isStarboard==='function'&&isStarboard()
+      &&typeof sbViewRect==='function';
+    var vr=sb?sbViewRect():{x:0,y:0,w:100,h:100};
+    var dx=(how==='vmiddle')?0:(vr.x+vr.w/2-(bb.l+bb.r)/2);
+    var dy=(how==='hcenter')?0:(vr.y+vr.h/2-(bb.t+bb.b)/2);
     items.forEach(function(x){placeAt(x,x.r.l+dx,x.r.t+dy);});
     rerenderSel();
-    toast('Centred on the page');
+    toast(sb?'Centred on the screen':'Centred on the page');
   }
   /* ---- close the gaps -------------------------------------------------
      The opposite of "space them evenly": push everything up against its
@@ -313,7 +317,7 @@
   /* the kinds whose content can be mirrored. A text box, a table, a chart
      and a web page are not: their words would read backwards, and
      PowerPoint does not mirror them either. */
-  var FLIPPABLE={image:1,cell:1,flip:1,rect:1,video:1};
+  var FLIPPABLE={image:1,cell:1,flip:1,rect:1,video:1,camera:1};
   /* what a flip can mirror: the kinds above, and the two whose points
      are their geometry -- a freehand stroke and a line */
   function canFlip(a){
@@ -507,6 +511,12 @@
       &&lbLive())?lbLive()._lb:null;
     if(lbc&&lbc.W&&lbc.H) return {l:lbc.bx/lbc.W*100,r:(lbc.bx+lbc.bw)/lbc.W*100,
       t:lbc.by/lbc.H*100,b:(lbc.by+lbc.bh)/lbc.H*100};
+    /* a board has no page: the edges of what the window shows */
+    if(typeof isStarboard==='function'&&isStarboard()
+       &&typeof sbViewRect==='function'){
+      var vr=sbViewRect();
+      return {l:vr.x,r:vr.x+vr.w,t:vr.y,b:vr.y+vr.h};
+    }
     var mg=guides.grid?marginPct():{x:0,y:0};
     return {l:mg.x,r:100-mg.x,t:mg.y,b:100-mg.y};
   }
@@ -543,9 +553,7 @@
        them */
     var ah=$('#ar-h-align',menu);
     if(ah){
-      var say=n===1?((guides.grid||(typeof isLogbook==='function'&&isLogbook()))
-        ?'Align to the margins':'Align to the page')
-        :'Align';
+      var say=n===1?'Align to the '+alignTo():'Align';
       if(ah.textContent!==say) ah.textContent=say;
     }
     $$('.hd-lab',menu).forEach(function(h){
@@ -569,10 +577,16 @@
     bottom:'Move it to the bottom edge of the ',
     hcenter:'Centre it left to right on the ',
     vmiddle:'Centre it top to bottom on the '};
+  /* what one thing lines up with: the margins, the page, or on a board
+     (which has no page) the screen (alignFrame) */
+  function alignTo(){
+    if(typeof isStarboard==='function'&&isStarboard()) return 'screen';
+    return (guides.grid||(typeof isLogbook==='function'&&isLogbook()))
+      ?'margins':'page';
+  }
   function alignRowSync(n){
     var lab=$('#al-lab'); if(!lab) return;
-    var to=(guides.grid||(typeof isLogbook==='function'&&isLogbook()))
-      ?'margins':'page';
+    var to=alignTo();
     $$('.al-sm[data-al-do]').forEach(function(b){
       var v=b.getAttribute('data-al-do'),gaps=v.indexOf('d:')===0;
       var hide=n<(gaps?3:1);
@@ -1270,6 +1284,8 @@
     var majors=[],texts=[],minors=[],arrows=[];
     annots.forEach(function(a,i){
       if(!a||a.hide) return;
+      /* a logbook's running words are laid out by its pages, never moved */
+      if(a.flow) return;
       if(a.k==='arrow'){arrows.push(i);return;}
       var r=rects[i]; if(!r) return;
       if(a.k==='text'&&!isShapeText(a)){texts.push(i);return;}
@@ -1518,13 +1534,14 @@
       /* the ribbon's word for it is layout, not arrangement */
       askText({title:'Save this slide\u2019s layout',label:'Call this layout',
         value:slideTitle(sl).slice(0,30)||'Layout',ok:'Save',
-        note:'Kept in this browser, for every deck you open here'},function(nm){
+        note:'Kept in this browser, for every presentation you open here'},
+      function(nm){
       if(nm==null) return;
       nm=nm.trim(); if(!nm) return;
       var l=arrList();
       l.push(arrFromSlide(sl,nm));
       arrSave(l);
-      toast('“'+nm+'” saved — offered on every deck you '
+      toast('“'+nm+'” saved — offered on every presentation you '
         +'open here');
       });
     });
@@ -1650,7 +1667,7 @@
     p.className='sh-menu lay-ideas';p.id='lay-ideas';
     var h=document.createElement('div');h.className='img-ov-h';
     var ht=document.createElement('span');ht.className='img-ov-t';
-    ht.textContent='Ways to lay this slide out';h.appendChild(ht);
+    ht.textContent='Layout ideas';h.appendChild(ht);
     /* no sub-line: the cards are plainly ideas to click, and Ctrl+Z undoes
        one like any other change */
     var hc=document.createElement('button');hc.className='dbtn rbn-sm';
@@ -1713,7 +1730,8 @@
       .slice(0,3)
       .forEach(function(o){
         card(ideaPreviewArr(o.arr,sl),
-          (o.arr.label||o.arr.name||'Arrangement')+', '+Math.round(o.fit*100)+'%',
+          (o.arr.label||o.arr.name||'Arrangement')+', '+Math.round(o.fit*100)
+            +'% fit',
           'Your saved arrangement, simulated on this slide\u2019s '
           +'objects',
           function(){
@@ -1730,7 +1748,7 @@
       var mine=(pres.layouts||[]).indexOf(o.l)>=0;
       card(ideaPreviewLayout(o.l,sl),
         (mine?'Your layout: ':'Layout: ')+(o.l.label||o.l.id)+', '
-          +Math.round(o.fit*100)+'%',
+          +Math.round(o.fit*100)+'% fit',
         'This slide laid out as \u201c'+(o.l.label||o.l.id)+'”. Ctrl+Z undoes it.',
         function(){
           var s=pres.slides[cur]; if(!s) return;
@@ -2019,7 +2037,7 @@
           +matchArm.name+'”. Esc stops'
         :'“'+matchArm.name+'” takes the look of the next '
           +'object you click. Esc stops')
-      :'The next object you click takes this look; ▾ for more';
+      :'Give this look to the next object you click; ▾ for more';
     if(on){
       if(w&&w.hidden) w.hidden=false;
       if(b.hidden) b.hidden=false;
@@ -2103,8 +2121,10 @@
       return lab;
     }
     menuHead(m,'which way');
-    row('Next object takes this look','The next object you click takes this look','swap',function(){armMatch('to');});
-    row('This takes the next object’s look','The selected object takes the look of the next one you click, once','swap',function(){armMatch('from');});
+    row('Copy this look to the next object',
+      'Give this look to the next object you click','swap',function(){armMatch('to');});
+    row('Copy the next object’s look to this',
+      'The selected object takes the look of the next one you click, once','swap',function(){armMatch('from');});
     check('Multi-select','Keep matching each object you click until Esc',L.multi,
       function(on){
         matchLastSet('multi',on);
@@ -2623,9 +2643,16 @@
         e.stopPropagation();
         var s=pres.slides[cur]; if(!s) return;
         var lm=$('#lay-menu'); if(lm) overlayHide(lm);
+        var was=JSON.stringify(s.annots||[]);
           var n=arrangeSlide(s,stage.querySelector('.annot-layer'),
           arrangeOpts(b.getAttribute('data-tidy')));
-        if(!n){toast('There is nothing on this slide to arrange');return;}
+        var lbk=typeof isLogbook==='function'&&isLogbook();
+        if(!n){toast(lbk?'Spacing moves the pictures and boxes on a page, '
+          +'and this page has none':'There is nothing on this slide to arrange');
+          return;}
+        /* nothing moved: no step, and no "arranged" */
+        if(JSON.stringify(s.annots||[])===was){
+          toast('Already spaced like that');return;}
         markDirty();refresh();
         toast(n+' item'+(n===1?'':'s')+' arranged. Ctrl+Z undoes it.');
       });
@@ -2847,7 +2874,7 @@
     else rest=read
       ?('Re-read '+read+' source'+(read===1?'':'s')
         +' \u2014 every figure already matches')
-      :'Every figure on this deck already matches its source';
+      :'Every figure in this file already matches its source';
     return fail?(fail+'. '+rest):rest;
   }
   /* `only` limits it to one slide. `quiet` leaves the reporting to the
@@ -3022,6 +3049,10 @@
     var rp=document.getElementById('reviewpane');
     if(rp&&!rp.hidden&&typeof renderReviewPane==='function')
       renderReviewPane();
+    /* ...and Where this came from, whose words say whether the figure is
+       in step with its notebook */
+    var pp=document.getElementById('provpane');
+    if(pp&&!pp.hidden) renderProvPane();
   }
   /* the sources the last Update could not read that the slides still
      name, by file (Source freshness, deck/00 renderReviewPane) */
@@ -3283,11 +3314,11 @@
       else if(files.indexOf(f)<0) files.push(f);
     });
     var keep=' Position, size and crop stay unchanged.';
-    if(!files.length) return 'Saved in the deck is on the left; the source '
+    if(!files.length) return 'Saved in the file is on the left; the source '
       +'now is on the right.'+keep;
     var nm=files.length===1?files[0]
       :files.slice(0,-1).join(', ')+' and '+files[files.length-1];
-    return 'Saved in the deck is on the left; on the right, '+(now
+    return 'Saved in the file is on the left; on the right, '+(now
       ?'the source now, or for '+nm+', the notebook as Junoview last read '
         +(files.length===1?'the file':'the files')
       :'the notebook as Junoview last read '+nm)+'.'+keep;
@@ -3379,11 +3410,11 @@
         item.appendChild(lab);
         var pair=document.createElement('div');pair.className='fig-review-pair';
         if(r.chart){
-          pair.appendChild(frame('Saved in the deck',chartSvg(r.old),''));
+          pair.appendChild(frame('Saved in the file',chartSvg(r.old),''));
           pair.appendChild(frame(now,chartSvg(r.newer),''));
         } else {
           var part=r.p.a.k==='cell'?partOf(r.p.a):'figure';
-          pair.appendChild(frame('Saved in the deck',r.old
+          pair.appendChild(frame('Saved in the file',r.old
             ?framePartFromSnap(r.old,part):null,'No copy has been kept yet'));
           pair.appendChild(frame(now,
             framePartFromSnap(r.newer,part),'Nothing to show'));
@@ -3537,7 +3568,7 @@
       if(ttl) ttl.textContent='Where this came from';
       var g=document.createElement('div');
       g.className='pf-ok';
-      g.textContent='Select a frame showing a notebook card.';
+      g.textContent='Select a figure from a notebook.';
       list.appendChild(g);
       return;
     }
@@ -3557,17 +3588,18 @@
       return d;
     }
     var msg={
-      same:['In step with its notebook',
-        'The notebook and the deck’s copy match.'],
-      stale:['The notebook has moved on',
-        'The notebook differs from the deck’s copy; re-run it or take the live version below.'],
-      nolive:['Showing the deck\u2019s saved copy',
-        'Notebook not open; this is the deck’s copy.'],
+      same:['Same as the notebook',
+        'The notebook and the saved copy match.'],
+      stale:['The notebook has changed',
+        'The notebook differs from the saved copy. Re-run it, or press '
+          +'Take the notebook\u2019s version below.'],
+      nolive:['Showing the saved copy',
+        'The notebook is not open; this is the copy saved in this file.'],
       /* the tab is open, only unloaded */
-      asleep:['Showing the deck\u2019s saved copy',
-        figAsleepSays(p.asleep)+'. This is the copy saved with the deck.'],
+      asleep:['Showing the saved copy',
+        figAsleepSays(p.asleep)+'. This is the copy saved in this file.'],
       nosaved:['Live from the notebook',
-        'Not saved in the deck yet; the next save keeps a copy.'],
+        'Not saved in this file yet; the next save keeps a copy.'],
       missing:['Nothing to show',
         'Neither the notebook nor a saved copy was found.']
     }[st]||['Unknown',''];
@@ -3695,7 +3727,7 @@
       up.className='dbtn vw-opt';
       up.innerHTML=bic('reload')
         +' Take the notebook\u2019s version of this figure';
-      up.title='Replace the deck’s copy; position, size and crop stay';
+      up.title='Replace the saved copy; position, size and crop stay';
       up.addEventListener('click',function(){
         /* the tab it was compared with, when not the slides' own, reported
            as the Images panel's Refresh reports it (figOneDone), with the
@@ -4354,12 +4386,12 @@
       var dpi=(typeof figDpiOf==='function')
         ?figDpiOf(fe,fe.closest('.slide'),null):0;
       if(dpi) row('Prints at','≈'+dpi+' dpi at this size'+(dpi<150
-        ?' — soft: aim for 200 or more (save it at dpi=300, or as SVG)':''));
+        ?' — may look blurred in print: aim for 200 or more (save it at dpi=300, or as SVG)':''));
       if(fe.getAttribute('data-lockwords')) row('Version',fe.getAttribute('data-lockwords'));
       if(fe.classList.contains('an-frozen'))
-        row('Figure','From before the last notebook refresh — Live figure catches up');
+        row('Figure','Older than the notebook. Press Live figure to update it');
       if(fe.classList.contains('an-embedded'))
-        row('Figure','The copy saved with the deck — its notebook is not open');
+        row('Figure','The copy saved in this file — its notebook is not open');
     }
     if((a.k==='video')&&typeof mediaLabel==='function') row('Clip',mediaLabel(a));
     if(lockedAll(a)) row('Locked','Fully');

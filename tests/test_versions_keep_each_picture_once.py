@@ -696,7 +696,7 @@ def test_history_says_what_the_file_carries():
     assert ("each save writes the versions into the file, without "
             "removed pictures" in got["lean"]["file"])
     assert "into the file, with every picture" in got["all"]["file"]
-    assert ("File size writes no versions into the file"
+    assert ("Make this file smaller writes no versions into the file"
             in got["none"]["file"])
     for h in ("all", "lean", "none"):
         assert got[h]["project"].endswith(

@@ -28,7 +28,7 @@ PURE = ("jnColors", "jnColor", "jnIdOk", "jnLabelOf", "jnPad", "jnDueStr",
         "jnTypeIcons", "jnPropKinds", "jnTypesStart", "jnTypesFrom",
         "jnDtSources", "jnDtSource", "jnDtOf", "jnDtCan", "jnDtSetOp",
         "jnDtSeed", "jnDtTos", "jnDtAny", "jnDtDays", "jnViewKinds",
-        "jnViewsNorm")
+        "jnViewsNorm", "jnTblLayNorm", "jnTblNorm")
 
 
 def _run(body: str):

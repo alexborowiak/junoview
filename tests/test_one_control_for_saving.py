@@ -76,7 +76,8 @@ def test_search_is_on_the_right_and_advanced_opens_find():
     assert "cmdFindWords(q);" in lift_fn(out, "cmdFindRow")
     assert "if(window.SemDeckFind) window.SemDeckFind(q);" in lift_fn(
         out, "cmdFindWords")
-    assert "if(q) list.appendChild(cmdFindRow(q));" in lift_fn(out, "cmdPaint")
+    assert "if(q){list.appendChild(cmdFindRow(q));cmdProjRows(list,q);}" in \
+        lift_fn(out, "cmdPaint")
     assert "if(typeof q==='string'&&q) qi.value=q;" in out
     for iid in ("find-range", "find-from", "find-to", "find-case",
                 "find-word", "find-rep", "find-repall"):

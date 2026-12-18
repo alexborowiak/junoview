@@ -51,7 +51,7 @@
   function rlWrite(text){
     rlText=String(text||'');rlMemo=null;
     idbPut(RL_KEY,rlText).catch(function(e){
-      rlSay('This browser would not keep the global references: '
+      rlSay('Could not save the global references: '
         +((e&&e.message)||e),8000);
     });
     if(typeof winPost==='function') winPost({t:'refs',text:rlText});
@@ -464,7 +464,7 @@
       c.title='In the project “'+pl.bn+'”, in '+pl.path;
     } else {
       c.innerHTML=bic('newdeck')+' ';
-      c.appendChild(document.createTextNode(pl.nm+(pl.k==='carried'?' (carried)':'')));
+      c.appendChild(document.createTextNode(pl.nm+(pl.k==='carried'?' (copy)':'')));
       c.title=pl.k==='carried'
         ?'A copy kept by “'+pl.nm+'”; Global no longer has it'
         :'One of “'+pl.nm+'”’s own references';
@@ -531,7 +531,8 @@
 
   /* -- All -- */
   function rlDrawAll(host,sc){
-    rlHint(host,'Every source. When two share a key, a file uses its own first, then its project’s, then Global’s.');
+    rlHint(host,'Every reference. When two share a key, a file uses its own '
+      +'first, then its project’s, then Global’s.');
     var rows=rlAllRows(sc).filter(function(v){return rlMatch(v.key,v.ent);});
     var list=rlEl('div','rf-list');
     if(!rows.length) rlHint(list,rlv.q?'No reference matches “'+rlv.q+'”.'
@@ -628,15 +629,19 @@
     }
     var into=where==='global'?'the global references'
       :where==='proj'?'“'+arg+'”':'“'+arg+'”’s own references';
-    acts.appendChild(rlBtn('plus','Add source','Add an article, book or web page to '+into,
+    acts.appendChild(rlBtn('plus','Add reference',
+      'Add an article, book or web page to '+into,
       function(){
         citeEntryForm(null,null,{say:rlSay,taken:taken},function(k,ent){
           put([[k,ent]]);rlSay('Added — cite it as [@'+k+']');});}));
     var doi=rlBtn('link','Add by DOI','Look up a DOI and add it to '+into,function(){
         citeDoiAsk(function(ents){
-          var ks=Object.keys(ents);
-          put(ks.map(function(k){return [k,ents[k]];}));
-          rlSay('Added '+ks.join(', ')+' — cite it as [@'+ks[0]+']',6000);
+          /* a DOI already here is not added twice: it says where it is */
+          var t=bibTake(had(),ents,'',0);
+          if(!t.put.length){rlSay(t.said,t.ms);return;}
+          put(t.put);
+          rlSay('Added '+t.put.map(function(p){return p[0];}).join(', ')
+            +' — cite it as [@'+t.put[0][0]+']',6000);
         },rlSay);});
     acts.appendChild(doi);
     acts.appendChild(rlBtn('upload','Import .bib','Read the entries of a BibTeX '
@@ -676,7 +681,7 @@
   }
 
   /* the list to pick a project or a file from, with its own Find */
-  function rlPicker(host,items,cur,word,pick){
+  function rlPicker(host,items,cur,word,pick,none){
     var col=rlEl('div','rf-pick');
     var f=rlEl('input','rf-find rf-pick-find');
     f.id='rf-pick-find';f.type='search';f.spellcheck=false;f.autocomplete='off';
@@ -693,7 +698,7 @@
       return !q||it.name.toLowerCase().indexOf(q)>=0;});
     if(!shown.length) list.appendChild(rlEl('div','rf-hint',items.length
       ?'No '+word+' is called anything like “'+rlv.lq+'”.'
-      :(word==='project'?'No projects yet.':'No files yet.')));
+      :(none||(word==='project'?'No projects yet.':'No files yet.'))));
     shown.forEach(function(it){
       var b=document.createElement('button');
       b.type='button';b.className='rf-pick-row'+(it.name===cur?' is-on':'');
@@ -724,8 +729,9 @@
     var side=rlEl('div','rf-side');
     var p=sc.projs.filter(function(x){return x.bn===rlv.proj;})[0];
     if(!p){
-      rlHint(side,sc.projs.length?'Pick a project to see its references.'
-        :'No projects yet.','rf-empty');
+      /* with none, the list beside it already says so */
+      if(sc.projs.length)
+        rlHint(side,'Pick a project to see its references.','rf-empty');
     } else {
       side.appendChild(rlEl('h3','rf-h',p.bn));
       rlHint(side,p.bibs.length?'Every file of “'+p.bn+'” cites from '
@@ -765,13 +771,19 @@
   /* -- By file -- */
   function rlDrawFile(host,sc){
     var two=rlEl('div','rf-two');
+    /* the files that keep references of their own; one with none is
+       listed when it is the one picked or Find names it */
     rlPicker(two,sc.files.map(function(f){
       var bb=rlDeckBib(f.name),n=Object.keys(bb.own).length;
       return {name:f.name,icon:f.kind?kindIconOf(f.kind):bic('newdeck'),n:n,
         tip:f.name+': '+n+' reference'+(n===1?'':'s')+' of its own'
           +(f.projs.length?', in '+f.projs.join(', '):'')};
+    }).filter(function(it){
+      return it.n>0||it.name===rlv.file||String(rlv.lq||'').trim();
     }),rlv.file,'file',function(nm){
-      rlv.file=nm;rlv.add='';rlStateKeep();rlPageDraw();});
+      rlv.file=nm;rlv.add='';rlStateKeep();rlPageDraw();},
+      sc.files.length?'No file keeps references of its own. Find one '
+        +'by name to add some.':'');
     var side=rlEl('div','rf-side');
     var f=sc.files.filter(function(x){return x.name===rlv.file;})[0];
     if(!f){
@@ -817,7 +829,7 @@
           rlAddAct(id),g[k]?null:rlGlobalAct(k,ent)],id);
         r.classList.add('rf-carried');
         r.title=g[k]?'A copy of a global reference, kept so the file reads anywhere'
-          :'A copy of a global reference Global no longer has';
+          :'A copy saved in this file. Global no longer has this reference';
       });
       if(!n) rlHint(list,rlv.q?'No reference of “'+f.name+'” matches “'+rlv.q+'”.'
         :'“'+f.name+'” keeps no references of its own.','rf-empty');

@@ -326,8 +326,9 @@
       +'#pr-newlog,#pr-newstar,#pr-newnotes,'
       +'#deckfile,#pptxfile,#docxfile,#pdffile,#welcome-pres,#welcome-new,'
       +'#welcome-newlog,#welcome-newstar,#welcome-newnotes,#welcome-keep,'
+      +'#welcome-newpost,#welcome-newcol,'
       +'#welcome-newfolder,#welcome-folders,#welcome-folders-pins,'
-      +'#auto-slides-create,#filespane,#ot-note,#ot-note-caret,'
+      +'#auto-slides-create,#filespane,#ot-note,#ot-note-caret,#pr-note,'
       +'.top-pres-tab,#tabstrip .ptab';
     function pending(){return state==='waiting'||state==='loading';}
     function drain(){
@@ -1386,6 +1387,54 @@
     });
     return t;
   }
+  /* ---- A middle click closes a tab ----
+     As in a browser: the middle button on any tab that has a close
+     button presses that button, so every tab strip (notebooks, files,
+     project and note tabs) closes the same way and asks what its x asks. */
+  document.addEventListener('auxclick',function(e){
+    if(e.button!==1||!e.target||!e.target.closest) return;
+    var tab=e.target.closest('.sht-tab-wrap,.pz-rtab,.tab')
+      ||e.target.closest('[role="tab"]');
+    if(!tab) return;
+    /* the tab itself, or the wrapper made for that one tab */
+    var up=tab.parentNode,hosts=[tab];
+    if(up&&up.classList&&(up.classList.contains('sht-tab-wrap')
+       ||up.classList.contains('pz-rtab'))) hosts.push(up);
+    for(var i=0;i<hosts.length;i++){
+      var h=hosts[i];
+      for(var j=0;j<h.children.length;j++){
+        var c=h.children[j],w=(c.getAttribute('aria-label')||c.title||'');
+        if(c.tagName==='BUTTON'&&/^Close\b/.test(w)){
+          e.preventDefault();e.stopPropagation();
+          c.click();
+          return;
+        }
+      }
+    }
+  },true);
+  /* ---- A press with the pointer draws no focus ring ----
+     Chrome rings a clicked button as soon as any key goes down, Ctrl
+     alone or a shortcut included. The pressed control wears data-jvpf
+     until a key that moves to it or presses it is used, and core.css
+     draws no ring on it meanwhile. Words being written are left alone:
+     the mark must not be saved with a link in a text. */
+  var PF_KEYS=/^(Tab|Enter| |Escape|F6|Home|End|PageUp|PageDown|Arrow[A-Za-z]+)$/;
+  document.addEventListener('pointerdown',function(e){
+    var b=e.target&&e.target.closest
+      &&e.target.closest('button,a[href],[role="tab"]');
+    if(b&&!b.closest('[contenteditable]')) b.setAttribute('data-jvpf','');
+  },true);
+  document.addEventListener('keydown',function(e){
+    if(!PF_KEYS.test(e.key)) return;
+    var a=document.activeElement;
+    if(a&&a.hasAttribute&&a.hasAttribute('data-jvpf'))
+      a.removeAttribute('data-jvpf');
+  },true);
+  document.addEventListener('focusout',function(e){
+    var t=e.target;
+    if(t&&t.hasAttribute&&t.hasAttribute('data-jvpf'))
+      t.removeAttribute('data-jvpf');
+  },true);
   /* ---- The rail filter ----
      Applied to the DOM after each render, not folded into the two
      renderers: renderTabs lives here and renderPresTabs in the deck's own
@@ -1693,6 +1742,52 @@
     if(window.MutationObserver) new MutationObserver(sync)
       .observe(menu,{attributes:true,attributeFilter:['hidden']});
   }
+  /* File's Open rows that are app.js's own, not held for the editor.
+     Project presses Home's Open a project in this press, so its folder
+     picker is one that was asked for (a browser that cannot open a folder
+     is offered neither); Logbook, Starboard and Notes open the Open
+     pop-up at that kind's list. */
+  function fileOpenRowsBoot(){
+    var menu=$('#app-file-menu');
+    if(!menu) return;
+    var op=$('#file-openproj'),opReal=$('#welcome-openfolder');
+    if(op){
+      if(!opReal||!window.showDirectoryPicker) op.hidden=true;
+      else op.addEventListener('click',function(){opReal.click();});
+    }
+    $$('.dc-mi[data-op]',menu).forEach(function(r){
+      r.addEventListener('click',function(e){
+        /* (the pop-up shuts on a click outside it, this one included) */
+        e.stopPropagation();
+        opDoor(null,r.dataset.op);
+      });
+    });
+  }
+  /* The collection on screen has rows of its own in File: Rename and
+     Delete. Set in capture on File, before its own click opens and
+     places the menu, so the menu is measured with them. */
+  function fileColRowsBoot(){
+    var btn=$('#app-file'),menu=$('#app-file-menu');
+    if(!btn||!menu) return;
+    btn.addEventListener('click',function(){
+      if(!menu.hidden) return;
+      var sh=APP.active&&APP.shells[APP.active];
+      var nm=(sh&&sh.collection&&sh.el&&!sh.el.hidden&&window.SemCollect
+        &&!document.body.classList.contains('welcoming'))
+        ?(sh.el.dataset.col||''):'';
+      menu.dataset.col=nm;
+      $$('.jv-col-head,.jv-col-rename,.jv-col-del',menu).forEach(
+        function(e){e.hidden=!nm;});
+    },true);
+    $$('.jv-col-rename,.jv-col-del',menu).forEach(function(r){
+      r.addEventListener('click',function(){
+        var nm=menu.dataset.col,C=window.SemCollect;
+        if(!nm||!C) return;
+        var f=r.classList.contains('jv-col-del')?C.remove:C.rename;
+        if(f) f(nm);
+      });
+    });
+  }
   /* ---- The tabs sit in the title row ----
      The tabs are not a row of their own: they sit in whichever title row
      is on screen, the reader's (File, Info, Reload, the tabs, Find) or,
@@ -1729,19 +1824,37 @@
     var raf=window.requestAnimationFrame||function(f){return setTimeout(f,16);};
     tabViewFrame=raf(function(){
       tabViewFrame=0;
+      syncDocTitle();
       var strip=topTabstrip; if(!strip) return;
       var cur=strip.querySelector(
         document.body.classList.contains('slide-editing')
           ?'.top-pres-tab.current:not(.pz-lead)':'.tab.current');
-      if(!cur) return;
+      if(!cur){tabEdges();return;}
       /* nothing to scroll when the strip holds all its tabs */
-      if(strip.scrollWidth<=strip.clientWidth&&!strip.scrollLeft) return;
+      if(strip.scrollWidth<=strip.clientWidth&&!strip.scrollLeft){
+        tabEdges();return;}
       var sr=strip.getBoundingClientRect();
-      if(!sr.width) return;
+      if(!sr.width){tabEdges();return;}
       var cr=cur.getBoundingClientRect();
+      /* a tab half in sight is left where it is: one pressed at the edge
+         would otherwise slide the row from under the pointer */
+      var seen=Math.min(cr.right,sr.right)-Math.max(cr.left,sr.left);
+      if(cr.width&&seen>=cr.width/2){tabEdges();return;}
       if(cr.left<sr.left) strip.scrollLeft-=sr.left-cr.left;
       else if(cr.right>sr.right) strip.scrollLeft+=cr.right-sr.right;
+      tabEdges();
     });
+  }
+  /* the tab row fades at an end with more tabs past it (it has no
+     scrollbar, so nothing else says they are there) */
+  function tabEdges(){
+    var s=topTabstrip; if(!s) return;
+    var l=s.scrollLeft>1,r=s.scrollLeft+s.clientWidth<s.scrollWidth-1;
+    if(s.classList.contains('more-l')!==l) s.classList.toggle('more-l',l);
+    if(s.classList.contains('more-r')!==r) s.classList.toggle('more-r',r);
+    /* All tabs, while some tab is out of sight */
+    var ob=$('#ot-all');
+    if(ob&&ob.hidden!==!(l||r)) ob.hidden=!(l||r);
   }
   /* Home is lit while it is on screen -- the tab row stays up at Home
      whenever something is open, so there is a way back to it */
@@ -1753,6 +1866,23 @@
     var on=document.body.classList.contains('welcoming')&&!atServers&&!atRefs;
     h.classList.toggle('current',on);
     h.setAttribute('aria-pressed',on.toString());
+    syncDocTitle();
+  }
+  /* The browser's own tab names the file on screen, as other apps' do;
+     at Home, or with nothing open, it keeps the page's own title. */
+  var docTitle0='';
+  function syncDocTitle(){
+    if(!(APP.mode==='app'||APP.mode==='web')) return;
+    if(!docTitle0) docTitle0=document.title||'Junoview';
+    var b=document.body.classList,strip=tabsStrip(),nm='';
+    if(strip&&!b.contains('welcoming')){
+      var cur=strip.querySelector(b.contains('slide-editing')
+        ?'.top-pres-tab.current:not(.pz-lead)':'.tab.current');
+      var t=cur&&cur.querySelector('.tab-t');
+      nm=t?(t.getAttribute('data-t')||t.textContent||'').trim():'';
+    }
+    var want=nm?nm+' \u2014 Junoview':docTitle0;
+    if(document.title!==want) document.title=want;
   }
   /* Each tab's name, repeated where the stylesheet can read it: the room
      its bold form needs is kept under it (.tab-t::before), so a tab is as
@@ -1799,6 +1929,7 @@
        click there means leave the editor for that notebook, rather than
        leaving two competing document surfaces on screen. Create mode is
        deliberately excluded: it still uses the notebook as a live source. */
+    var offPage=atHome||document.body.classList.contains('slide-editing');
     if(document.body.classList.contains('slide-editing')&&APP.deckClose
        &&!reloadUnderDeck)
       APP.deckClose();
@@ -1816,8 +1947,20 @@
        (napLater) */
     var napWas=APP.active!==stem?APP.active:null;
     if(napWas) napNote(napWas);
+    /* Every tab scrolls the one page, so one notebook's place would be
+       another's. The place left is read before its tab is hidden (the
+       page's height changes with it), and each tab is put back where it
+       was left; one new to the screen starts at its top. Instant: a
+       caller that goes on to a card (Locate in notebook) scrolls from
+       there. */
+    var shWas=napWas&&APP.shells[napWas];
+    if(shWas&&!offPage&&shWas.el&&!shWas.el.hidden)
+      shWas.scrollAt=window.scrollY;
     APP.active=stem;
     tabList().forEach(function(s){APP.shells[s].el.hidden=(s!==stem);});
+    if(napWas)
+      window.scrollTo({top:APP.shells[stem].scrollAt||0,left:0,
+        behavior:'instant'});
     if(napWas) napLater(napWas);
     wakeShell(stem);   /* first time on screen: wire it now, visible */
     napShown(stem);    /* a sleeping tab is opened again */
@@ -2247,6 +2390,15 @@
       pic.setAttribute('aria-hidden','true');pic.innerHTML=bic('folder');
       h.querySelector('.tg-pill').insertBefore(pic,h.querySelector('.tg-name'));
     } else if(!isProj&&pic) pic.parentNode.removeChild(pic);
+    /* a repository's chip is its tab: drawn as a tab, with its icon */
+    var isRepo=!isProj&&!!tgRepoStem(g.id);
+    h.classList.toggle('tg-repo',isRepo);
+    var ric=h.querySelector('.tg-ric');
+    if(isRepo&&!ric){
+      ric=document.createElement('span');ric.className='tg-ric tab-ico';
+      ric.setAttribute('aria-hidden','true');ric.innerHTML=bic('repo');
+      h.querySelector('.tg-pill').insertBefore(ric,h.querySelector('.tg-name'));
+    } else if(!isRepo&&ric) ric.parentNode.removeChild(ric);
     function put(sel,txt){
       var s=h.querySelector(sel);
       if(s.textContent!==txt) s.textContent=txt;
@@ -2446,6 +2598,21 @@
       if(lay.of[key]!==id){lay=tabsJoin(lay,key,id);changed=true;}
     });
     if(changed) tabsKeep(lay);
+  };
+  /* ...and a project renamed keeps its group, with its colour and place,
+     under the new name, rather than a new group of another colour */
+  APP.tabsProjectRenamed=function(old,nm){
+    var from='project:'+encodeURIComponent(old),
+        to='project:'+encodeURIComponent(nm),lay=tabsLay();
+    if(!lay.groups.some(function(g){return g.id===from;})
+       ||lay.groups.some(function(g){return g.id===to;})) return;
+    var of={};
+    Object.keys(lay.of).forEach(function(k){
+      of[k]=lay.of[k]===from?to:lay.of[k];});
+    tabsKeep(tabsNorm({order:lay.order,of:of,
+      groups:lay.groups.map(function(g){
+        return g.id!==from?g:{id:to,name:nm,colour:g.colour,
+          folded:g.folded};})}));
   };
   /* the editor's hooks: its tabs close and are renamed by name */
   APP.tabsForget=function(key){
@@ -2743,7 +2910,22 @@
   }
   function tgPanelOutside(e){
     var p=$('#tg-panel'),t=e.target;
-    if(p&&!p.contains(t)&&!(tgAnchor&&tgAnchor.contains(t))) tgPanelShut(false);
+    if(p&&!p.contains(t)&&!(tgAnchor&&tgAnchor.contains(t))){
+      tgProjRename(tgPanelId);tgPanelShut(false);}
+  }
+  /* A project's chip opens this panel too, but the name there is the
+     project's: it is renamed on Enter or a click away, not the group as
+     each letter is typed (its group follows the project's name). Its
+     files are its members, so the panel has no tab list or Ungroup. */
+  function tgProjName(id){
+    if(!id||id.indexOf('project:')!==0) return '';
+    try{return decodeURIComponent(id.slice(8));}catch(e){return '';}
+  }
+  function tgProjRename(id){
+    var old=tgProjName(id),nm=$('#tg-name');
+    var v=nm?nm.value.trim():'';
+    if(!old||!v||v===old) return;
+    jvDeck.then(function(){if(APP.projectRename) APP.projectRename(old,v);});
   }
   function tgPanelKey(e){
     var p=$('#tg-panel');
@@ -2756,6 +2938,7 @@
     }
     if(e.key==='Enter'&&ae&&ae.id==='tg-name'){
       e.preventDefault();e.stopImmediatePropagation();
+      tgProjRename(tgPanelId);
       tgPanelShut(true);
       return;
     }
@@ -2772,13 +2955,14 @@
     var lay=tabsLay(),id=tgPanelId;
     var g=lay.groups.filter(function(x){return x.id===id;})[0];
     if(!g){tgPanelShut(false);return;}
-    p.className='tg-panel tg-c-'+g.colour;
+    p.className='tg-panel tg-c-'+g.colour+(tgProjName(id)?' tg-proj':'');
     var nm=$('#tg-name');
     if(nm&&document.activeElement!==nm&&nm.value!==g.name) nm.value=g.name;
     if(nm&&!nm.__jvWired){
       nm.__jvWired=true;
       nm.addEventListener('input',function(){
-        if(tgPanelId) tabsChange(tabsSetGroup(tabsLay(),tgPanelId,
+        if(tgPanelId&&!tgProjName(tgPanelId))
+          tabsChange(tabsSetGroup(tabsLay(),tgPanelId,
           {name:nm.value.slice(0,60)}));
       });
     }
@@ -2885,6 +3069,18 @@
       });
     });
     window.addEventListener('keydown',tgKey,true);
+    /* The wheel turns the tab row along, as a browser's tab strip does: it
+       has no scrollbar, and an up-and-down wheel moved nothing. */
+    if(topTabstrip){
+      topTabstrip.addEventListener('wheel',function(e){
+        var s=topTabstrip;
+        if(e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)
+           ||s.scrollWidth<=s.clientWidth) return;
+        e.preventDefault();
+        s.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1);
+      },{passive:false});
+      topTabstrip.addEventListener('scroll',tabEdges,{passive:true});
+    }
     var fold=$('#tg-fold');
     if(fold) fold.addEventListener('click',function(){
       if(tgPanelId) tgFold(tgPanelId);});
@@ -2933,6 +3129,8 @@
   function tmShut(back){
     if(!tmEl||tmEl.hidden) return;
     tmEl.hidden=true;
+    var ob=$('#ot-all');
+    if(ob) ob.setAttribute('aria-expanded','false');
     document.removeEventListener('pointerdown',tmOutside,true);
     window.removeEventListener('keydown',tmKey,true);
     var f=tmFrom;tmFrom=null;
@@ -2986,14 +3184,19 @@
         e.stopPropagation();tmShut(false);fn();});
       tmEl.appendChild(b);
     }
-    row('group','Add to new group',function(){tgNewWith(strip,k);});
-    tabsGroupsOpen(lay,now0.u.keys,cur).forEach(function(g){
+    /* a project's group is its files: a file is put in or taken out of
+       the project in File control, never by moving its tab, so a file of
+       one has no group rows and no tab is offered a project's group */
+    var inProj=!!tgProjName(cur);
+    if(!inProj) row('group','Add to new group',function(){tgNewWith(strip,k);});
+    if(!inProj) tabsGroupsOpen(lay,now0.u.keys,cur).forEach(function(g){
+      if(tgProjName(g.id)) return;
       row('','Add to “'+(g.name||'unnamed')+'”',function(){
         var now=tabsNow(strip);
         tabsChange(tabsPlace(now.lay,now.u.keys,k,0,g.id,now.lit));
       },g.colour);
     });
-    if(mine) row('ungroup','Remove from “'+(mine.name||'unnamed')+'”',
+    if(mine&&!inProj) row('ungroup','Remove from “'+(mine.name||'unnamed')+'”',
       function(){
         var now=tabsNow(strip);
         tabsChange(tabsLeave(now.lay,now.u.keys,k,now.lit));
@@ -3010,7 +3213,7 @@
     if(el.querySelector('.tab-b,.pr-del')){
       var sep=document.createElement('div');
       sep.className='tm-sep';sep.setAttribute('role','separator');
-      tmEl.appendChild(sep);
+      if(tmEl.firstChild) tmEl.appendChild(sep);
       row('exit','Close tab',function(){tcClose([k],'tab',strip);});
       if(tcOthers(now0.u.keys,k).length)
         row('exit','Close other tabs',function(){
@@ -3039,6 +3242,61 @@
     if(first) try{first.focus({preventScroll:true});}catch(e){}
   }
 
+  /* ---- Every open tab, when they do not all fit ----
+     All tabs lists them in the tab menu's box; a row goes to its tab and
+     brings it into the row. */
+  function otAllOpen(btn){
+    var strip=topTabstrip; if(!strip) return;
+    if(!tmEl){
+      tmEl=document.createElement('div');
+      tmEl.className='tm-menu';tmEl.hidden=true;
+      tmEl.setAttribute('role','menu');
+      document.body.appendChild(tmEl);
+    }
+    tmEl.setAttribute('aria-label','All tabs');
+    tmEl.innerHTML='';
+    var seen=[];
+    $$('.tab-t',strip).forEach(function(t){
+      var el=t.closest('.top-pres-tab,.tab');
+      if(!el||seen.indexOf(el)>=0||!el.getClientRects().length) return;
+      seen.push(el);
+      var nm=(t.getAttribute('data-t')||t.textContent||'').trim();
+      if(!nm) return;
+      var b=document.createElement('button');
+      b.type='button';b.className='tm-row';b.setAttribute('role','menuitem');
+      var ic=el.querySelector('i[data-ic],svg');
+      b.innerHTML=ic?ic.outerHTML:bic('doc');
+      var s=document.createElement('span');s.textContent=nm;b.appendChild(s);
+      if(el.classList.contains('current')) b.setAttribute('aria-current','page');
+      b.addEventListener('click',function(e){
+        e.stopPropagation();tmShut(false);
+        el.click();
+        try{el.scrollIntoView({block:'nearest',inline:'nearest'});}catch(x){}
+        keepTabInView();
+      });
+      tmEl.appendChild(b);
+    });
+    if(!tmEl.firstChild) return;
+    tmFrom=btn;
+    tmEl.hidden=false;
+    btn.setAttribute('aria-expanded','true');
+    var r=btn.getBoundingClientRect(),st=tmEl.style,w=tmEl.offsetWidth;
+    st.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';
+    st.top=(r.bottom+4)+'px';
+    document.addEventListener('pointerdown',tmOutside,true);
+    window.addEventListener('keydown',tmKey,true);
+    var cur=tmEl.querySelector('[aria-current]')||tmEl.querySelector('.tm-row');
+    if(cur) try{cur.focus({preventScroll:true});}catch(e){}
+  }
+  (function(){
+    var ob=$('#ot-all');
+    if(!ob) return;
+    ob.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(tmEl&&!tmEl.hidden&&tmFrom===ob){tmShut(false);return;}
+      otAllOpen(ob);
+    });
+  })();
   /* ---- Looking at another tab ----
      Resting the mouse on a tab shows its page over this one until the
      mouse leaves the tab. Nothing is opened: the file on screen stays the
@@ -3142,8 +3400,17 @@
       }
       var foot=(ft&&ft.getClientRects().length)
         ?ft.getBoundingClientRect().top:r.bottom;
-      return {l:left,t:r.top,w:Math.max(200,W-left),
-        h:Math.max(120,Math.min(H,foot>r.top+120?foot:r.bottom)-r.top)};
+      /* from under the title row: the ribbon is the open file's, and left
+         showing over another file's page it reads as half a switch. Add
+         slide under the thumbnails is hidden while the look is up
+         (app.css), so the look runs on down to the bar under the slide. */
+      var qa=$('#deck-qat'),y0=r.top;
+      if(qa&&qa.getClientRects().length){
+        var qb=qa.getBoundingClientRect().bottom;
+        if(qb>0&&qb<r.top) y0=qb;
+      }
+      return {l:left,t:y0,w:Math.max(200,W-left),
+        h:Math.max(120,Math.min(H,foot>r.top+120?foot:r.bottom)-y0)};
     }
     var top=$('#apptop'),b=top?top.getBoundingClientRect():null,
       rail=$('.presrail'),x=0;
@@ -3153,6 +3420,12 @@
       else W=Math.min(W,q.left);
     }
     var y=b&&b.height?Math.max(0,b.bottom):0;
+    /* under the title row, over the notebook's ribbon too */
+    var fb=$('#nb-filebar');
+    if(fb&&fb.getClientRects().length){
+      var fy=fb.getBoundingClientRect().bottom;
+      if(fy>0&&fy<y) y=fy;
+    }
     return {l:x,t:y,w:Math.max(200,W-x),h:Math.max(120,H-y)};
   }
   function lookPlace(el,r){
@@ -4165,7 +4438,7 @@
   /* The image is not public until it has been built, so the steps cannot
      be followed yet. The parts that do not work yet are marked with this
      text. Set '' once the image pulls signed out. */
-  var SV_SOON='Launch Nov 30';
+  var SV_SOON='Coming soon';
   var svGuide=false,svFromGuide=false,svKeyMade='';
   /* a host key made here (crypto.getRandomValues works on plain http,
      unlike crypto.subtle), kept for the page's life so the steps and the
@@ -4850,7 +5123,8 @@
       repoHere(here,function(){opShut(false);});
       here.hidden=!here.firstChild;
     }
-    if(!APP.deckRecentNames){opNone(prp,'Loading');opNone(pr,'Loading');return;}
+    if(!APP.deckRecentNames){opNone(prp,'Loading');opNone(pr,'Loading');
+      opPinsShown([nbp,rpp]);return;}
     var list=[];
     try{list=APP.deckRecentNames()||[];}catch(e){}
     function deckRow(host,p){
@@ -4870,21 +5144,67 @@
           list.push({name:f.name,binder:true,pinned:!!f.pinned,where:f.words});
       });}catch(e){}
     }
-    list=list.filter(function(p){
+    function ofKind(p){
       if(kind==='project') return !!p.binder;
       if(kind==='logbook'||kind==='starboard'||kind==='notes')
         return p.kind===kind;
       return !p.binder&&!p.kind;
-    });
-    var pPins=list.filter(function(p){return p.pinned;});
-    pPins.forEach(function(p){deckRow(prp,p);});
+    }
+    list=list.filter(ofKind);
     var noun=kind==='project'?'projects':kind==='logbook'?'logbooks'
       :kind==='starboard'?'starboards':kind==='notes'?'notes pages'
       :'presentations';
+    /* in a project, its own files of this kind lead under its name, and
+       Pinned and Recent are the other files: not one list of both */
+    var pj='',pjFiles=[];
+    try{pj=(APP.projOn&&APP.projOn())||'';}catch(e){}
+    if(pj&&kind!=='project'&&APP.deckProjectFiles){
+      try{pjFiles=(APP.deckProjectFiles()||[]).filter(function(p){
+        return p.proj===pj&&ofKind(p);});}catch(e){}
+    }
+    opProjFill(pj&&kind!=='project'?pj:'',pjFiles,deckRow);
+    var pjNames=pjFiles.map(function(p){return p.name;});
+    list=list.filter(function(p){return pjNames.indexOf(p.name)<0;});
+    var pPins=list.filter(function(p){return p.pinned;});
+    pPins.forEach(function(p){deckRow(prp,p);});
     if(!pPins.length) opNone(prp,'No pinned '+noun);
     var pRec=list.filter(function(p){return !p.pinned;}).slice(0,8);
     pRec.forEach(function(p){deckRow(pr,p);});
     if(!pRec.length) opNone(pr,'No recent '+noun);
+    opPinsShown([nbp,prp,rpp]);
+  }
+  /* The open project's own files of the tab's kind, above Pinned: a
+     heading with the project's name and its rows. With no project open,
+     or none of its files of the kind, there is neither. */
+  function opProjFill(pj,files,row){
+    var panel=$('#op-p-pres'),pins=$('#op-pres-pins');
+    if(!panel||!pins) return;
+    var g=panel.querySelector('.op-proj');
+    if(!pj||!files.length){if(g) g.hidden=true;return;}
+    if(!g){
+      g=document.createElement('div');g.className='op-proj';
+      var h=document.createElement('h3');h.className='op-h';
+      var l=document.createElement('div');l.className='op-list';
+      g.appendChild(h);g.appendChild(l);
+      var at=pins.previousElementSibling;
+      panel.insertBefore(g,at&&at.classList.contains('op-h')?at:pins);
+    }
+    var hd=g.querySelector('.op-h'),host=g.querySelector('.op-list');
+    hd.textContent='In \u201c'+pj+'\u201d';
+    host.innerHTML='';
+    files.forEach(function(p){row(host,p);});
+    g.hidden=false;
+  }
+  /* Pinned, its heading with it, shows only with a pin in it: empty, it
+     was a heading over nothing taking the room of the Recent rows */
+  function opPinsShown(hosts){
+    hosts.forEach(function(h){
+      var none=!h.firstElementChild
+        ||(h.children.length===1&&h.firstElementChild.className==='op-none');
+      h.hidden=none;
+      var hd=h.previousElementSibling;
+      if(hd&&hd.classList.contains('op-h')) hd.hidden=none;
+    });
   }
   /* `tab`: the kind to show, for a door that names one (opDoor); `btn`
      null: no anchor on screen, so it opens at the top of the window */
@@ -5108,7 +5428,11 @@
       var gid=parts[1];
       lastView=null;
       jvDeck.then(function(){
-        if(!(APP.guideStart&&APP.guideStart(gid))) updateHash();
+        if(APP.guideStart&&APP.guideStart(gid)) return;
+        updateHash();
+        /* a link to a guide there is not: said, not just Home */
+        docToast('No guide is called \u201c'+String(gid).slice(0,40)
+          +'\u201d. Interactive guides on Home lists them all');
       });
       return;
     }
@@ -6026,6 +6350,22 @@
        but a collection's cells keep their notebooks' */
     var sc=$('#sec-scope-btn');
     if(sc) sc.hidden=isTrace&&!(sh&&sh.secList);
+    /* a collection is not a notebook: it has no raw cells, no tree of how
+       its cells connect and no sections of its own to page through */
+    var col=!!(sh&&sh.collection);
+    ['#ab-look','#ab-pages'].forEach(function(s){
+      var g=$(s);if(g) g.hidden=col;});
+    /* On a collection, Present shows it full screen with the tools put
+       away, and its canvas's Play is the show: the header's door is named
+       by what it does there */
+    var dpw=dp&&dp.querySelector('.btxt'),dpn=col?'Hide tools':'Present';
+    if(dpw&&dpw.textContent!==dpn){
+      dpw.textContent=dpn;
+      dp.title=col?'The collection full screen, with the tools put away '
+        +'(Esc to leave)':'Present this notebook full screen (Esc to leave)';
+      var dpi=dp.querySelector('svg'),dps=bic(col?'autohide':'play');
+      if(dpi&&dps) dpi.outerHTML=dps;
+    }
   }
   function renderTypeButtons(){
     setTvBtn('tv-markdown','Markdown',readF('md'));
@@ -6035,8 +6375,14 @@
     renderFilterExtras();
     var count=$('#filters-count');
     if(count){
+      /* the filters moved off where a fresh notebook starts (Code at
+         Fold), in any section, whatever "Apply to" picks */
+      var fst=activeStem(),fsh=APP.shells&&APP.shells[fst];
+      var base=newF(!!(fsh&&fsh.trace&&!fsh.collection)),fids=allSids();
       var n=['md','code','plot','out'].filter(function(k){
-        return readF(k)!=='visible';}).length;
+        if(FDEFof(fst)[k]!==base[k]) return true;
+        return fids.some(function(id){return stateFor(fst,id)[k]!==base[k];});
+      }).length;
       count.hidden=!n;count.textContent=n?String(n):'';
     }
     /* "Apply to" with nothing ticked: the filters have no target, so say
@@ -6794,7 +7140,7 @@
      after these so the menu never drops a type it doesn't already know */
   var OT_TYPES=['print','numeric','string','bool','none','list','tuple','set',
     'dict','array','series','dataframe','dataset','function','class','module',
-    'object','value','result','error'];
+    'object','value','result','warning','error'];
   /* how many outputs of each type the ACTIVE notebook holds — filled by
      presentOtTypes, read by the menu labels ("dataset (3)") */
   var otCounts={};
@@ -7043,9 +7389,15 @@
      view keeps it with the user's files. */
   /* PURE. The file's name: the notebook's, said to be a view */
   function viewExportName(stem){
-    var s=String(stem||'notebook').replace(/\.ipynb$/i,'')
+    var s=vxTitle(stem)
       .replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()||'notebook';
     return s+' (view).html';
+  }
+  /* PURE. The name a person knows it by: a collection's or a
+     repository's tab key without its inside prefix (col::, repo::) */
+  function vxTitle(stem){
+    return String(stem||'notebook').replace(/^(?:col|repo)::/,'')
+      .replace(/\.ipynb$/i,'');
   }
   var VX_DROP={SCRIPT:1,TEMPLATE:1,BUTTON:1,NOSCRIPT:1,DIALOG:1};
   /* the live element, copied with only what is drawn */
@@ -7056,9 +7408,25 @@
       if(n.nodeType!==1||VX_DROP[n.tagName]) continue;
       if(n.classList&&(n.classList.contains('jv-q')
          ||n.classList.contains('jv-qpop'))) continue;
+      /* a collection's rows of doors and resize corners: nothing to
+         press on a saved page, so not an empty strip either */
+      if(n.classList&&(n.classList.contains('col-bar')
+         ||n.classList.contains('col-grip')
+         ||n.classList.contains('col-tools'))) continue;
       var cs=null;
       try{cs=getComputedStyle(n);}catch(e){}
       if(cs&&cs.display==='none') continue;
+      /* folded code loses its button on a saved page (VX_DROP): it opens
+         on a click as a details box, not an empty strip */
+      if(n.classList&&n.classList.contains('codewrap')
+         &&!n.hasAttribute('data-open')){
+        var ci=n.querySelector('.codeinner');
+        if(!ci) continue;
+        var dt=document.createElement('details');dt.className='jv-vxcode';
+        var sm=document.createElement('summary');sm.textContent='Show code';
+        dt.appendChild(sm);dt.appendChild(vxClone(ci));c.appendChild(dt);
+        continue;
+      }
       if(n.tagName==='CANVAS'){
         var im=document.createElement('img');
         try{im.src=n.toDataURL('image/png');}catch(e){continue;}
@@ -7089,6 +7457,10 @@
       var own=sh.ownerNode;
       if(own&&own.textContent&&own.textContent.indexOf('.deck-stagewrap')>=0)
         return;
+      /* the local app links it as a file (deck.<hash>.css): known by its
+         name, or its slide-sized @page and dark print ground come too */
+      if(sh.href&&/(^|\/)deck\.(?:[\w-]+\.)?css([?#]|$)/.test(sh.href))
+        return;
       try{
         out.push([].map.call(sh.cssRules,function(r){return r.cssText;})
           .join('\n'));
@@ -7108,12 +7480,30 @@
     +'.jv-viewpage .card,.jv-viewpage .section{content-visibility:visible'
     +'!important;contain-intrinsic-size:none!important;}'
     +'.jv-vxhead{font:12px system-ui,sans-serif;opacity:.7;margin:0 0 18px;}'
+    /* a saved canvas is its feed, as printed: the boxes in their order,
+       one under the next, with no gaps where the buttons were */
+    +'.jv-viewpage .col-view{overflow:visible!important;height:auto!important;'
+    +'border:0;}.jv-viewpage .col-space{display:none!important;}'
+    +'.jv-viewpage .col-plane{position:static!important;width:auto!important;'
+    +'height:auto!important;transform:none!important;}'
+    +'.jv-viewpage .col-box{position:static!important;width:auto!important;'
+    +'height:auto!important;margin:0 0 18px;}'
+    +'.jv-viewpage .col-box.col-hset>.col-box-in{height:auto;overflow:visible;}'
+    +'.jv-vxcode{margin:13px 0 0;border-top:1px solid var(--line);'
+    +'padding-top:11px;}.jv-vxcode>summary{cursor:pointer;'
+    +'font:500 12.5px var(--sans);color:var(--ink-3);}'
     +'@media print{.jv-viewpage .stage{padding:0!important;max-width:none;}'
-    +'.jv-vxhead{display:none;}}';
+    +'.jv-vxhead{display:none;}'
+    /* a card is not split over two pages, and a heading or a card's title
+       is not left alone at the foot of one */
+    +'.jv-viewpage .card,.jv-viewpage .col-card{break-inside:avoid-page;}'
+    +'.jv-viewpage h1,.jv-viewpage h2,.jv-viewpage h3,.jv-viewpage .cardhead,'
+    +'.jv-viewpage .sectionhead{break-after:avoid-page;}}';
   /* the file, as text (a promise) */
   function viewExportHtml(stem){
     var sh=APP.shells&&APP.shells[stem];
-    if(!sh||!sh.el) return Promise.resolve('');
+    /* a repository's tab lists files: it has no cells to make a page of */
+    if(!sh||!sh.el||sh.repo) return Promise.resolve('');
     var raw=sh.el.classList.contains('raw');
     var live=raw?sh.el.querySelector('.rawview')
       :sh.el.querySelector('.stage>.content');
@@ -7123,7 +7513,7 @@
     if(!raw) shell.classList.remove('raw');
     var stage=document.createElement('main');stage.className='stage';
     var body=vxClone(live);
-    var title=String(stem||'').replace(/\.ipynb$/i,'');
+    var title=vxTitle(stem);
     var head=document.createElement('p');head.className='jv-vxhead';
     head.textContent=title+', exported from Junoview '
       +new Date().toISOString().slice(0,10);
@@ -7554,16 +7944,47 @@
     applyTreeZoomLabel();
     return true;   /* handled: do not also zoom the figures */
   };
+  /* Fit: the zoom at which the tree's whole width shows in its frame,
+     never larger than 100%, measured from the boxes themselves (the
+     canvas is at least as wide as its frame) */
+  function treeFit(host){
+    var sc=host&&$('.tree-scroll',host),cv=host&&$('.tree-canvas',host);
+    if(!sc||!cv) return;
+    var z=parseFloat(cv.style.zoom||'1')||1,cr=cv.getBoundingClientRect();
+    var right=0;
+    $$('.tree-node',cv).forEach(function(n){
+      var r=n.getBoundingClientRect();
+      if(r.width&&r.right-cr.left>right) right=r.right-cr.left;});
+    if(!right) return;
+    var natural=right/z+26;
+    treeZoomSet(host,Math.min(1,(sc.clientWidth-4)/natural));
+    sc.scrollLeft=0;
+    applyTreeZoomLabel();
+  }
   function toggleTree(){
     var sh=APP.active&&APP.shells[APP.active];
     if(!sh||sh.repo) return;   /* it is a tree and nothing else */
+    var tv=$('.treeview',sh.el),fresh=!(tv&&tv.dataset.built);
+    /* the tree starts at the top of the page, and the document is given
+       back where it was left (read before the page gets shorter) */
+    var y0=window.scrollY;
     var on=sh.el.classList.toggle('tree');
-    if(on){ sh.el.classList.remove('raw'); buildTree(sh); }
+    if(on){
+      sh.docY=y0;
+      sh.el.classList.remove('raw'); buildTree(sh);
+    }
+    window.scrollTo({top:on?0:(sh.docY||0),left:0,behavior:'instant'});
     renderRawBtn();renderViewBtns();
     if(on) relayoutActiveTree();
+    /* the first time, fitted to its frame */
+    if(on&&fresh) requestAnimationFrame(function(){
+      treeFit($('.treeview',sh.el));});
     findFollow();   /* Raw left for the Tree */
   }
   if(treeBtn) treeBtn.addEventListener('click',toggleTree);
+  var treeFitBtn=$('#tree-fit');
+  if(treeFitBtn) treeFitBtn.addEventListener('click',function(){
+    treeFit(activeTreeHost());});
 
   /* the code-kind palette — the single JS statement of it. Exported as
      window.SemView.kindFill so deck.js's NODE_FILL shares this table;
@@ -7832,6 +8253,7 @@
         var el=document.createElement('div');el.className='tree-node';
         if(ro) ro.observe(el);
         el.dataset.ti=ti;
+        el.dataset.card=nd.card.id;   /* the outline finds its box by it */
         el.dataset.parents=g.parents[ti].join(',');
         el.style.setProperty('--nc',treeColor(nd.it));
         var head=document.createElement('div');head.className='tree-node-head';
@@ -8036,7 +8458,16 @@
   }
   function enterDocPresent(){
     var sh=APP.active&&APP.shells[APP.active]; if(!sh) return;
+    var y0=window.scrollY;
     document.body.classList.add('doc-presenting');
+    /* while presenting the document scrolls in #docs, not the window: it
+       carries on from where you were reading, and has the focus, so the
+       arrows, Page Down and Space move it */
+    if(docsEl){
+      docsEl.scrollTop=y0;
+      if(!docsEl.hasAttribute('tabindex')) docsEl.tabIndex=-1;
+      docsEl.focus({preventScroll:true});
+    }
     document.body.classList.remove('pb-folded');
     pbTakeTools();
     /* the controls must live inside #docs: when #docs goes fullscreen it is
@@ -8056,7 +8487,9 @@
   }
   function exitDocPresent(){
     if(!document.body.classList.contains('doc-presenting')) return;
+    var y1=docsEl?docsEl.scrollTop:0;
     document.body.classList.remove('doc-presenting');
+    window.scrollTo({top:y1,left:0,behavior:'instant'});
     document.body.classList.remove('pb-folded');
     document.body.classList.remove('present-rail');
     pbReturnTools();
@@ -8278,9 +8711,9 @@
     ['light','light','Light','Everyday',
       ['#eef2f6','#ffffff','#16202b','#0e6174']],
     /* the look of the home page, for the whole app (core.css) */
-    ['ink','th-ink','Ink and amber','Everyday',
+    ['ink','th-ink','Amber','Everyday',
       ['#15130f','#25221c','#f4f0e6','#f2ad4b']],
-    ['paper','light th-paper','Paper and amber','Everyday',
+    ['paper','light th-paper','Amber light','Everyday',
       ['#f4f5f5','#ffffff','#141414','#7a4900']],
     ['forest','th-forest','Forest','Everyday',
       ['#08130f','#14271f','#e5f1eb','#61d3a4']],
@@ -8536,8 +8969,8 @@
       var name=document.createElement('span');name.className='jv-scheme-name';
       name.textContent=sc[2];
       /* and which of its four it is wearing now */
-      if(sc[0]==='time') name.textContent=sc[2]+', '
-        +TIME_PHASES[timePhase()][1]+' now';
+      if(sc[0]==='time') name.textContent=sc[2]+' ('
+        +TIME_PHASES[timePhase()][1]+')';
       /* one line, the name. The swatches beside it already show light or
          dark, and the names say it themselves (Forest light, High contrast
          light). */
@@ -9114,6 +9547,13 @@
   function findOpen(on){
     var bar=$('#docfind'); if(!bar) return;
     bar.hidden=!on;
+    /* the notebook's first lines move down clear of the bar (app.css
+       body.find-open); further down the page the words stay where they
+       are */
+    var fw=document.body.classList.contains('find-open');
+    document.body.classList.toggle('find-open',!!on);
+    if(fw!==!!on&&window.scrollY>0)
+      window.scrollBy({top:on?46:-46,behavior:'instant'});
     var b=$('#doc-find');
     if(b) b.setAttribute('aria-pressed',on?'true':'false');
     if(on){
@@ -9451,7 +9891,7 @@
     tipTarget=t;
     clearTimeout(tipTimer);
     tipTimer=setTimeout(function(){
-      if(tipTarget!==t||!document.contains(t)){return;}
+      if(tipTarget!==t||!document.contains(t)||!t.getClientRects().length){return;}
       tipEl.textContent=tip;
       /* a control with a shortcut says so in its tooltip: the key is
          only discoverable where you'd already be looking */
@@ -9477,6 +9917,10 @@
   });
   document.addEventListener('mousedown',hideTip,true);
   document.addEventListener('scroll',hideTip,true);
+  /* a key changes what is on screen (Esc shuts a view), and the control
+     the tip was about may be gone from under the pointer */
+  document.addEventListener('keydown',function(){
+    if(tipTarget||tipTimer) hideTip();},true);
 
   /* ---- Keyboard shortcuts ----
      Conventional keys only: the four filters by their initials, R/T for
@@ -9580,7 +10024,7 @@
      text:'Select something and the Style and Object tabs appear. ▴ folds '
        +'the ribbon away.'},
     {sel:'#rbn-tab-images',title:'Your figures',
-     text:'Objects › From notebook places a figure that stays linked — '
+     text:'Insert › From notebook places a figure that stays linked — '
        +'Home › Update refreshes it.'},
     {sel:'#film-list',title:'Your slides',
      text:'Drag to reorder; right-click for more.'},
@@ -9588,13 +10032,26 @@
      text:'Double-click words to type; right-click for more.'},
     {sel:'#rbn-search',title:'Find any command',
      text:'Alt+Q, then type any command.'},
-    {sel:'#dc-save',title:'Saving',
+    /* the button and its ▾ together: the step talks about both */
+    {sel:'.qat-savegrp,#dc-save',title:'Saving',
      text:'Saves this presentation. ▾ chooses where it is kept.'},
     /* Esc ends the show and returns here, not to a notebook */
-    {sel:'#dc-play',title:'Present',
+    {sel:'.qat-playgrp,#dc-play',title:'Present',
      text:'▾ has presenter view. Esc ends the show.'}
   ];
   var EDITOR_TOUR_KEY='plotline-tour-editor';
+  /* A notes page has no slides, no Style or Object tab and no Present:
+     its tour is the three things it shares with the editor */
+  var NOTES_TOUR_STEPS=[
+    {title:'A notes page',
+     text:'Notes, kept with the project. Skip any time.'},
+    {sel:'#rbn-tabs',title:'The ribbon',
+     text:'Every tool for notes is on these tabs.'},
+    {sel:'#rbn-search',title:'Find any command',
+     text:'Alt+Q, then type any command.'},
+    {sel:'.qat-savegrp,#dc-save',title:'Saving',
+     text:'It saves as you work.'}
+  ];
   /* ---- Home's tour ----
      The notebook's tour points at things only an open notebook has, so on
      Home every step after the first would be skipped. Home's tour covers
@@ -9704,9 +10161,20 @@
       &&document.body.classList.contains('slide-editing'));
     var home=!ed&&(which==='home'||(which!=='notebook'
       &&document.body.classList.contains('welcoming')));
-    tourSteps=ed?EDITOR_TOUR_STEPS:home?HOME_TOUR_STEPS:TOUR_STEPS;
-    tourKey=ed?EDITOR_TOUR_KEY:home?'':'plotline-tour';
     var hd=$('#helpdlg'); if(hd) hd.hidden=true;
+    /* (the editor's own guides need the editor booted) */
+    if(ed&&jvDeck.pending()){jvDeck.then(function(){tourStart(which);});
+      return;}
+    /* a logbook or a starboard tours as its own basics (the editor's
+       interactive guide of that kind); a notes page has a short tour of
+       its own. The slide tour is for slides. */
+    var kind=ed&&APP.guideKind?APP.guideKind():'pres';
+    if(ed&&(kind==='log'||kind==='star')&&APP.guideStart
+       &&APP.guideStart('tour-'+kind)) return;
+    var notes=ed&&kind==='';
+    tourSteps=notes?NOTES_TOUR_STEPS:ed?EDITOR_TOUR_STEPS
+      :home?HOME_TOUR_STEPS:TOUR_STEPS;
+    tourKey=ed?EDITOR_TOUR_KEY:home?'':'plotline-tour';
     tourI=0;tourShow(0);
   }
   function tourEnd(){
@@ -9761,7 +10229,7 @@
      'Keep two text boxes looking the same'],
     ['layers','pres','objects','Layers',
      'Hide and lock what is on a slide, from one list'],
-    ['clone','pres','group','Linked copies',
+    ['clone','pres','group','Clones',
      'One box in several places: change one and the rest follow'],
     ['anim','pres','rise','Animation','Make something arrive on a click'],
     ['story','pres','story','The Story',
@@ -9785,7 +10253,11 @@
     ['tour-star','star','play','The basics',
      'Pan, zoom, see everything, present'],
     ['start','star','star','Starting point',
-     'Where the board opens and presents from']];
+     'Where the board opens and presents from'],
+    ['notes','notes','notes','Notes',
+     'Take a note, give it a type and a field, see it on a board and a table'],
+    ['project','proj','folder','Projects',
+     'Make a project, add a file, open File control and open the file']];
   /* the example presentations the web build's example notebook carries,
      listed under the presentations' guides: deck, icon, name, what it is */
   var GUIDE_EXAMPLES=[
@@ -10009,10 +10481,73 @@
   function showHelp(id){
     if(!helpDlg) return;
     helpDlg.hidden=false;
+    helpNavBoot();
     var h=typeof id==='string'&&id?document.getElementById(id):null;
+    /* opened from the slide editor, at its part: the page starts with
+       notebooks, and the editor's part is ten screens down */
+    if(!h&&document.body.classList.contains('slide-editing'))
+      h=helpHeads().filter(function(x){
+        return /^Presentations$/.test(x.textContent.trim());})[0]||null;
     if(h&&helpDlg.contains(h)){try{h.scrollIntoView({block:'start'});}catch(e){}}
+    /* Go to names the part it opened at */
+    var toc=$('#help-toc'),at=h?helpHeads().indexOf(h):-1;
+    if(toc&&at>=0) toc.value=String(at);
   }
   APP.showHelp=showHelp;
+  /* ---- Help's Go to and Find ----
+     Help is one long page. Go to lists its parts (its headings); Find
+     marks every paragraph and row with all the words typed, goes to the
+     first, and Enter goes on to the next. */
+  function helpHeads(){return $$('.help-body h3',helpDlg);}
+  var helpNavDone=false,helpHits=[],helpAt=-1;
+  function helpNavBoot(){
+    if(helpNavDone) return;
+    helpNavDone=true;
+    var toc=$('#help-toc'),fi=$('#help-find'),fn=$('#help-find-n');
+    if(!toc||!fi) return;
+    var heads=helpHeads();
+    heads.forEach(function(h,i){
+      var o=document.createElement('option');
+      o.value=String(i);o.textContent=h.textContent.replace(/\s+/g,' ').trim();
+      toc.appendChild(o);
+    });
+    toc.addEventListener('change',function(){
+      var h=heads[+toc.value];
+      if(h) try{h.scrollIntoView({block:'start'});}catch(e){}
+    });
+    function go(i){
+      if(helpAt>=0&&helpHits[helpAt]) helpHits[helpAt].classList.remove('on');
+      helpAt=i;
+      var el=helpHits[i];
+      if(fn) fn.textContent=helpHits.length?(i+1)+' of '+helpHits.length
+        :(fi.value.trim()?'none':'');
+      if(!el) return;
+      el.classList.add('on');
+      try{el.scrollIntoView({block:'center'});}catch(e){}
+    }
+    function find(){
+      helpHits.forEach(function(el){el.classList.remove('help-hit','on');});
+      helpHits=[];helpAt=-1;
+      var words=fi.value.toLowerCase().split(/\s+/).filter(Boolean);
+      if(words.length) $$('.help-body li,.help-body p,.help-body tr',helpDlg)
+        .forEach(function(el){
+          /* the innermost: a row in a list is a hit, not the list's own row */
+          if(el.querySelector('li,p,tr')) return;
+          var t=el.textContent.toLowerCase();
+          if(words.every(function(w){return t.indexOf(w)>=0;})){
+            el.classList.add('help-hit');helpHits.push(el);}
+        });
+      go(helpHits.length?0:-1);
+    }
+    var ft=0;
+    fi.addEventListener('input',function(){clearTimeout(ft);ft=setTimeout(find,180);});
+    fi.addEventListener('keydown',function(e){
+      if(e.key!=='Enter') return;
+      e.preventDefault();
+      if(!helpHits.length){find();return;}
+      go((helpAt+(e.shiftKey?helpHits.length-1:1))%helpHits.length);
+    });
+  }
   function hideHelp(){if(helpDlg) helpDlg.hidden=true;}
   /* Two ways in: the app bar's Help, and the deck editor's. Editing hides
      the app bar, so without the second the help would be unreachable from
@@ -10114,7 +10649,7 @@
     btn.setAttribute('aria-expanded','false');
     var t=document.createElement('span');t.className='btxt';
     t.textContent=name+'\u00a0\u25be';btn.appendChild(t);
-    btn.title=name+', folded to fit the window';
+    btn.title=name+' \u2014 click to choose';
     var menu=document.createElement('div');
     menu.className='ab-foldmenu';menu.hidden=true;
     menu.appendChild(row);
@@ -10543,6 +11078,17 @@
     m=m.split('\n')[0].slice(0,160);
     return 'Could not open '+(nm||'that file')+(m?': '+m:'.');
   };
+  /* A fetch that never reached a server, in words. The browser says only
+     "Failed to fetch" for no connection and for a site that keeps its
+     files to itself alike, so both are named. */
+  function netSays(e){
+    var m=String((e&&e.message)||e||'');
+    if(!/failed to fetch|networkerror|load failed|network request failed/i
+      .test(m)) return m;
+    return navigator.onLine===false?'This computer is offline.'
+      :'No answer: there is no connection, or the site does not let '
+        +'other pages read its files.';
+  }
   function jvTell(msg){
     msg=String(msg==null?'':msg);
     var title=/^(Could not|Open failed|Import failed)|is not a (complete|Power|Word|Junoview)|is damaged|could not be read/
@@ -10598,6 +11144,15 @@
       tr=pr?t.getBoundingClientRect():null;
     if(tr&&tr.bottom>pr.top&&tr.top<pr.bottom)
       t.style.bottom=Math.round(window.innerHeight-pr.top+8)+'px';
+    /* ...and at Home never over its way down, See what Junoview does */
+    var dn=document.body.classList.contains('welcoming')
+        ?document.querySelector('.lp-down'):null,
+      dr=dn&&dn.getClientRects().length?dn.getBoundingClientRect():null;
+    if(dr&&dr.top<window.innerHeight&&dr.bottom>0){
+      var tr2=t.getBoundingClientRect();
+      if(tr2.bottom>dr.top-4&&tr2.top<dr.bottom)
+        t.style.bottom=Math.round(window.innerHeight-dr.top+8)+'px';
+    }
     clearTimeout(t._tm);
     t._tm=setTimeout(function(){t.hidden=true;},ms||6500);
   }
@@ -12602,7 +13157,7 @@
     b.title=only.length
       ?('Filtering by '+only.length+' label'+(only.length===1?'':'s')
         +' — click to change or clear')
-      :'Filter cells by reactions and categories';
+      :'Filter cells by label';
     b.innerHTML=bic('tag')+'<span class="btxt">Labels'
       +(only.length?' '+only.length:'')+' ▾</span>';
     b.addEventListener('click',function(e){
@@ -12676,7 +13231,7 @@
         mb.title=tags.length
           ?('Labels: '+tags.map(function(k){return tagInfo(k).lab;})
             .join(', ')+' — click to change')
-          :'Label this cell with reactions or categories';
+          :'Label this cell';
       }
     }
   }
@@ -13673,7 +14228,7 @@
         e.stopPropagation();e.preventDefault();fn();});
       bar.appendChild(b);
     }
-    btn('image','Load picture','Draw this figure -- View > Images is Off',
+    btn('image','Load picture','Load this figure (View \u203a Images is Off)',
       function(){jvqLoadOne(img);});
     btn('reload','Load all in this notebook','Draw every figure in this '
       +'notebook, for this visit',function(){jvqLoadAll(jvqShellOf(img));});
@@ -14005,8 +14560,8 @@
         on:v==='high',go:function(){jvqSetLevel('high');}},
       {label:'Off',sub:'Figures load only when you click them',on:v==='off',go:function(){jvqSetLevel('off');}}
     ].concat(v==='off'&&APP.shells[APP.active]?[
-      {label:'Load every picture in this notebook',sub:'For this visit; '
-        +'View > Images stays Off',on:false,
+      {label:'Load every picture in this notebook',sub:'For this visit; View '
+        +'› Images stays Off',on:false,
         go:function(){jvqLoadAll(APP.shells[APP.active]);}}]:[]),
       'Each figure’s Quality button can override this.');
   }
@@ -14033,8 +14588,8 @@
       {label:'Low',sub:shown('low'),on:own==='low',go:pick('low')},
       {label:'Medium',sub:shown('medium'),on:own==='medium',
         go:pick('medium')},
-      {label:'Always high quality',sub:'Full resolution, whatever View '
-        +'says',on:own==='high',go:pick('high')}
+      {label:'Always high quality',sub:'Full resolution, whatever View › '
+        +'Images is set to',on:own==='high',go:pick('high')}
     ]);
   }
   (function(){
@@ -14304,9 +14859,13 @@
     var key=[gh.owner,gh.repo,gh.ref,gh.path].join('/');
     var cached=ghCommitCache.get(key);
     if(cached&&Date.now()-cached.at<60000) return cached.promise;
+    /* the path comes from the address, already coded ("Running%20Code"):
+       coded once more it named no file, and GitHub listed no commits */
+    var gpath=gh.path;
+    try{gpath=decodeURIComponent(gh.path);}catch(e){}
     var url='https://api.github.com/repos/'+encodeURIComponent(gh.owner)
       +'/'+encodeURIComponent(gh.repo)+'/commits?per_page=25&sha='
-      +encodeURIComponent(gh.ref)+'&path='+encodeURIComponent(gh.path);
+      +encodeURIComponent(gh.ref)+'&path='+encodeURIComponent(gpath);
     var promise=fetch(url,{headers:{'Accept':'application/vnd.github+json'}})
       .then(function(r){
         if(r.status===403)
@@ -14820,8 +15379,15 @@
       if(card.dataset.anchor) cardsByAnchor[card.dataset.anchor]=card;
     });
     var nbpath=sh.el&&sh.el.dataset.path||'';
+    /* a cell hidden with its eye gets no slide */
+    var offCell=Object.create(null);
+    if(sh.el) $$('.card.cell-off',sh.el).forEach(function(card){
+      offCell[card.id]=1;
+      if(card.dataset.anchor) offCell[card.dataset.anchor]=1;
+    });
     /* tables and code cells too, when the dialog asks; off unless ticked */
     function keep(it){
+      if(offCell[it.anchor]||offCell['card-'+it.card]) return false;
       if(it.kind==='note'||it.kind==='figure'||it.kind==='diagnostic')
         return true;
       if(autoExtra.table&&it.kind==='dataset') return true;
@@ -14939,8 +15505,26 @@
     var plan=autoPlan(autoDialogStem,scope,
       scope==='section'?autoDialogSection:'',true);   /* counted only */
     var n=plan?(plan.sections||[]).length:0;
-    summary.textContent=n?(n+' section'+(n===1?'':'s'))
-      :'Nothing to make slides from';
+    /* the cells too, so ticking Tables or Code cells shows in the count */
+    var nc=0;
+    if(plan) plan.sections.forEach(function(s){nc+=(s.items||[]).length;});
+    /* nothing, but tables or code cells are there to tick */
+    var could=false;
+    if(!n&&!(autoExtra.table&&autoExtra.code)){
+      var was={table:autoExtra.table,code:autoExtra.code};
+      autoExtra.table=autoExtra.code=true;
+      var p2=autoPlan(autoDialogStem,scope,
+        scope==='section'?autoDialogSection:'',true);
+      autoExtra.table=was.table;autoExtra.code=was.code;
+      could=!!(p2&&p2.sections.length);
+    }
+    summary.textContent=n?(n+' section'+(n===1?'':'s')+', '+nc+' cell'
+        +(nc===1?'':'s'))
+      :'Nothing to make slides from'
+        +(could?': tick Tables or Code cells to use those':'');
+    /* and Create waits until there is something to make */
+    var cr=$('#auto-slides-create');
+    if(cr) cr.disabled=!n;
   }
   function autoSlidesDialogOpen(){
     var d=$('#auto-slides-dialog'); if(!d) return;
@@ -14950,6 +15534,12 @@
         +'sections.');
       return;
     }
+    /* a collection has no sections to make slides from: its boxes are
+       made into slides by its own Make slides */
+    var csh=APP.shells[stem];
+    if(csh&&csh.collection&&csh.el&&window.SemCollect
+       &&window.SemCollect.slides){
+      window.SemCollect.slides(csh.el.dataset.col);return;}
     var sec=autoCurrentSection(stem);
     autoDialogStem=stem;autoDialogSection=sec?sec.id:'';
     var sectionInput=$('#auto-scope-section');
@@ -15057,11 +15647,30 @@
      and re-rendered the tabs, so boot grew as the square of the number
      open) */
   var BOOTING=false;
+  /* A notebook with no cells, or one never run (code, and no output
+     anywhere), says so at the top of its page rather than opening blank
+     or as folded code with no word */
+  function nbEmptyNote(shell,data){
+    var ct=$('.content',shell);
+    if(!ct||$('.nb-emptynote',ct)||!$('.nb-data',shell)
+       ||shell.classList.contains('coltab')) return;
+    var items=(data&&data.items)||[],say='';
+    if(!items.length) say='This notebook has no cells.';
+    else if(items.some(function(it){return it.hasCode;})
+       &&!$('.card .cb-fig,.card .cb-out',shell))
+      say='This notebook has not been run, so it has no outputs. Run it in '
+        +'Jupyter and save it to see what it makes.';
+    if(!say) return;
+    var p=document.createElement('p');
+    p.className='nb-emptynote';p.textContent=say;
+    ct.insertBefore(p,ct.firstChild);
+  }
   function initShell(shell){
     var id=shellIdent(shell),data=id.data,stem=id.stem;
     mdClampWatch(shell);
     wireFileInfo(shell,stem);
     if(stem===(APP.active||'')) dockFileBar();
+    nbEmptyNote(shell,data);
 
     /* (no reveal-on-scroll: cards are visible from the first paint) */
     var cards=$$('.card',shell);
@@ -15111,6 +15720,19 @@
         litEdges.forEach(function(p){p.classList.add('lit');});
       }
     }
+    /* A row clicked in the outline is lit at once, and the spy waits while
+       the page travels there: where the row's heading lands, the cell
+       above it is still in the spy's band and would win. Each change seen
+       on the way keeps the wait a moment longer. */
+    var navHoldT=0;
+    function navHold(el){
+      var sec=el.closest('.section');
+      if(sec&&sec.dataset.sec) setActiveSection(sec.dataset.sec);
+      var card=el.classList.contains('card')?el:$('.card',el);
+      if(card&&card.id&&card.id.indexOf('card-')===0)
+        setActiveItem(card.id.slice(5));
+      navHoldT=Date.now()+900;
+    }
     if('IntersectionObserver' in window){
       var visible={};
       var spy=new IntersectionObserver(function(es){
@@ -15118,6 +15740,8 @@
           if(e.isIntersecting) visible[e.target.id]=e.intersectionRatio;
           else delete visible[e.target.id];
         });
+        if(Date.now()<navHoldT){
+          navHoldT=Math.max(navHoldT,Date.now()+250);return;}
         var bestC=null,bc=0;
         Object.keys(visible).forEach(function(k){
           if(k.indexOf('card-')===0&&visible[k]>=bc){bc=visible[k];bestC=k;}
@@ -15147,6 +15771,22 @@
            (wireCardBehaviors) and must not also jump to the cell */
         if(e.target.closest&&e.target.closest('.navitem-eye')) return;
         e.preventDefault();
+        /* in the tree, the row's box is brought into view and lit, and
+           the tree stays */
+        if(shell.classList.contains('tree')){
+          var tid=(a.getAttribute('href')||'').slice(1);
+          var tel=tid?$('[id="'+tid+'"]',shell):null;
+          var tc=tel&&(tel.classList.contains('card')?tel:$('.card',tel));
+          var tn=tc&&tc.id?$('.treeview .tree-node[data-card="'+tc.id+'"]',
+            shell):null;
+          if(tn){
+            tn.scrollIntoView({block:'center',inline:'center'});
+            tn.classList.add('target-flash');
+            setTimeout(function(){tn.classList.remove('target-flash');},1400);
+            if(window.innerWidth<=860) closeRail();
+            return;
+          }
+        }
         if(shell.classList.contains('raw')||shell.classList.contains('tree')){
           shell.classList.remove('raw');shell.classList.remove('tree');
           renderRawBtn();renderViewBtns();findFollow();
@@ -15162,7 +15802,10 @@
             if(pi>=0) setPage(stem,pr[pi].sid,false);
           }
         }
-        if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
+        if(el){
+          el.scrollIntoView({behavior:'smooth',block:'start'});
+          navHold(el);
+        }
         if(window.innerWidth<=860) closeRail();
       });
     }
@@ -15820,7 +16463,7 @@
     if(ov){
       var n=countNarrow();
       ov.hidden=!n;
-      ov.textContent='Override '+n+' individual style'+(n===1?'':'s');
+      ov.textContent='Clear '+n+' cell style'+(n===1?'':'s');
     }
   }
   function ensureStyBtns(){
@@ -15978,13 +16621,13 @@
         return !!(STY.cell||{})[a];}).length:0;
     if(narrow){
       var w=document.createElement('div');w.className='sp-warn';
-      w.textContent=narrow+' item'+(narrow===1?'':'s')+' inside have their own '
-        +'style and ignore this.';
+      w.textContent=narrow+(narrow===1?' cell has its own style and will '
+        +'not change.':' cells have their own style and will not change.');
       p.appendChild(w);
       var ob=document.createElement('button');ob.className='toggle';
       ob.type='button';ob.style.width='100%';
-      ob.textContent='Override those '+narrow+' individual style'
-        +(narrow===1?'':'s');
+      ob.textContent=narrow===1?'Clear that cell style'
+        :'Clear those '+narrow+' cell styles';
       ob.addEventListener('click',function(){
         if(t.kind==='sec'){
           cellsInSection(t.id).forEach(function(a){
@@ -16347,7 +16990,7 @@
     rmeta.textContent=lineage.length+' steps, from '+stem;
     rh.appendChild(rt);rh.appendChild(rmeta);rail.appendChild(rh);
     var nav=document.createElement('nav');nav.className='nav';
-    nav.setAttribute('aria-label','Plot lineage');
+    nav.setAttribute('aria-label','Plot trace');
     lineage.forEach(function(it){nav.appendChild(traceNavItem(it));});
     nav.addEventListener('click',function(e){
       var a=e.target.closest?e.target.closest('.navitem'):null;
@@ -16377,11 +17020,11 @@
     var bList=document.createElement('button');
     bList.className='dbtn tvw';bList.type='button';
     bList.innerHTML=bic('menu')+' Cells';
-    bList.title='The lineage as a readable list of cells';
+    bList.title='The trace as a list of cells';
     var bTree=document.createElement('button');
     bTree.className='dbtn tvw';bTree.type='button';
     bTree.innerHTML=bic('tree')+' Tree';
-    bTree.title='The lineage as a tree; click a node to open its cell';
+    bTree.title='The trace as a tree; click a step to open its cell';
     function syncVsw(){
       var on=shell.classList.contains('tree');
       bList.classList.toggle('on',!on);
@@ -16855,13 +17498,13 @@
       p.textContent=text;box.appendChild(p);return p;
     }
     if(files.length)
-      line('Code from '+files.length+' file'+(files.length===1?'':'s')
-        +' of '+label+' is in this trace, each ahead of the cell that '
-        +'brings it in: '+rtAnd(files.map(function(f){return f.path;}))+'.');
+      line('This trace includes code from '+files.length+' file'
+        +(files.length===1?'':'s')+' of '+label+': '
+        +rtAnd(files.map(function(f){return f.path;}))+'.');
     else line('Nothing in this trace comes from the files of '+label+'.');
     if((res.external||[]).length)
-      line('Installed packages and Python’s own library are named, not '
-        +'followed: '+rtAnd(res.external)+'.');
+      line('Not included (installed packages and Python’s own library): '
+        +rtAnd(res.external)+'.');
     (res.notes||[]).forEach(function(t){line(t);});
     (res.problems||[]).forEach(function(t){line(t,true);});
   }
@@ -17204,7 +17847,7 @@
         {type:'application/pdf'}));
     }).catch(function(e){
       setDlgBusy(false);
-      jvTell('Could not read '+path+'\n'+((e&&e.message)||e)
+      jvTell('Could not read '+path+'\n'+netSays(e)
         +(url?'\nIf that host blocks it, download the PDF and drop it here.':''));
     });
   }
@@ -17232,7 +17875,7 @@
       importDeckTextSafe(txt,webFileName(url));
     }).catch(function(e){
       setDlgBusy(false);
-      jvTell('Could not fetch '+url+'\n'+((e&&e.message)||e)
+      jvTell('Could not fetch '+url+'\n'+netSays(e)
         +'\nIf that host blocks it, download the file and drop it here.');
     });
   }
@@ -19323,7 +19966,7 @@
         else noteRestoreMiss();
         return '';
       }
-      jvTell('Could not fetch '+url+'\n'+((e&&e.message)||e)
+      jvTell('Could not fetch '+url+'\n'+netSays(e)
         +'\nIf that host blocks it, download the file and drop it here.');
       return '';
     });
@@ -19884,8 +20527,10 @@
     var grpClose=fpBtn('','exit','Close notebooks','Close every notebook '
       +'from this repository. The repository stays open',function(){
       var g=rpGroupOf(rt); if(!g) return;
-      tcClose(tcGroupKeys(g).filter(function(k){
-        return k.indexOf('nb:')===0;}),'notebook');
+      var ks=tcGroupKeys(g).filter(function(k){return k.indexOf('nb:')===0;});
+      rpOpenNbs(rt,g).forEach(function(s){
+        var k=tabKeyOfStem(s); if(k&&ks.indexOf(k)<0) ks.push(k);});
+      tcClose(ks,'notebook');
     });
     var grpSoloW=fpEl('label','rpv-grp-solo');
     grpSoloW.title='Ticked, each notebook has its own filters; unticked, they '
@@ -20254,12 +20899,25 @@
     rpPaintLoad(rt);
   }
   /* its group's line on its page */
+  /* the open notebooks from this repository: its group's, and any opened
+     from a link or a file before it was, which its lists mark open too */
+  function rpOpenNbs(rt,g){
+    var out=g?tgfMembers(g):[],r=rt.r,pre='';
+    if(r.kind==='gh') pre=repoSame('https://raw.githubusercontent.com/'
+      +r.owner+'/'+r.repo)+'/';
+    else if(r.root) pre=repoSame(r.root)+'/';
+    if(pre) APP.order.forEach(function(s){
+      if(out.indexOf(s)<0&&tgfHas(APP.shells[s])
+         &&repoSame(shellPath(s)).indexOf(pre)===0) out.push(s);
+    });
+    return out;
+  }
   function rpGroupLine(rt){
     if(!rt||!rt.grp) return;
     var g=rpGroupOf(rt);
     if(rt.grp.hidden!==!g) rt.grp.hidden=!g;
     if(!g) return;
-    var n=tgfMembers(g).length;
+    var n=rpOpenNbs(rt,g).length;
     var t=!n?'No notebook from this repository is open'
       :n===1?'1 notebook from this repository is open'
       :n+' notebooks from this repository are open';
@@ -20433,7 +21091,12 @@
     }
     var row=rpRowFor(rt,rel);
     if(!row) return;
-    try{row.scrollIntoView({block:'center'});}catch(e){}
+    /* from the top, only as far as the row needs: the repository's name
+       and its buttons stay in sight whenever the row fits below them */
+    try{
+      window.scrollTo({top:0,left:0,behavior:'instant'});
+      row.scrollIntoView({block:'nearest',behavior:'instant'});
+    }catch(e){}
     row.classList.add('is-shown');
     setTimeout(function(){row.classList.remove('is-shown');},1800);
   }
@@ -21176,22 +21839,13 @@
     rtvRender(rt);
   }
   function rtvBoot(){
-    /* Every tab scrolls the one page, so a notebook opened from a long list
-       would begin where the list had been scrolled to. Into a repository's
-       tab and out of one, each tab is put back where it was left, and one
-       new to the screen starts at its top. Between notebooks nothing
-       changes. */
-    var lastStem=APP.active,scrollOf={};
+    /* each tab, a repository's too, is put back where it was left by
+       activate itself (shell.scrollAt) */
     document.addEventListener('sem:activate',function(e){
-      var stem=(e.detail||{}).stem,was=lastStem;
-      lastStem=stem;
+      var stem=(e.detail||{}).stem;
       var nrt=APP.shells[stem]&&APP.shells[stem].rtv;
       if(nrt) rpPaintOpen(nrt);
       if(nrt&&nrt.due&&!atHome) rpList(nrt,true);
-      if(!was||was===stem) return;
-      scrollOf[was]=window.scrollY;
-      var wrt=APP.shells[was]&&APP.shells[was].rtv;
-      if(nrt||wrt) window.scrollTo(0,scrollOf[stem]||0);
     });
     /* after the mount has finished, so a notebook opened behind the tree
        is behind it again before its map is drawn */
@@ -21228,6 +21882,17 @@
     var p=$('#filespane');
     return !!(p&&!p.hidden);
   }
+  /* View > Presentations is lit while the list can be seen: tucked away,
+     only while it is out */
+  function fpLit(){
+    var b=$('#vw-files'),body=document.body;
+    if(!b) return;
+    b.setAttribute('aria-pressed',String(fpShown()
+      &&(!body.classList.contains('files-auto')
+        ||body.classList.contains('files-peek'))));
+  }
+  /* the press that brings the tucked list out and holds it (repoBoot) */
+  var fpHoldFn=null;
   function fpSet(open){
     var p=$('#filespane');
     if(!p) return;
@@ -21235,8 +21900,7 @@
     p.hidden=!open;
     /* app.css makes room for it on this class, as vars-open does */
     document.body.classList.toggle('files-open',!!open);
-    var b=$('#vw-files');
-    if(b) b.setAttribute('aria-pressed',String(!!open));
+    fpLit();
     try{localStorage.setItem(repoScope()+':files-pane',open?'1':'');}
     catch(e){}
     /* a presentation's preview goes with the pane */
@@ -21249,6 +21913,9 @@
     if(was!==!!open) try{window.dispatchEvent(new Event('resize'));}catch(e){}
   }
   function fpToggle(){
+    var bd=document.body;
+    if(fpHoldFn&&bd.classList.contains('files-auto')
+       &&bd.classList.contains('slide-editing')){fpHoldFn();return;}
     var open=!fpShown();
     /* shut while a project's file is on screen, it stays shut in projects
        until it is opened again (57w-projects.js opens it on the way into
@@ -21355,7 +22022,7 @@
       try{right=localStorage.getItem('junoview:files-side')==='right';}catch(e){}
       document.body.classList.toggle('files-right',right);
       document.body.classList.toggle('files-auto',auto);
-      document.body.classList.remove('files-peek');
+      document.body.classList.remove('files-peek');fpHeld=false;fpLit();
       var sideWord=fsSide&&fsSide.querySelector('span');
       if(sideWord) sideWord.textContent=right?'Move left':'Move right';
       if(fsAuto){fsAuto.setAttribute('aria-pressed',String(auto));
@@ -21379,24 +22046,53 @@
       var right=body.classList.contains('files-right');
       var peek=body.classList.contains('files-peek');
       if(!peek&&(right?e.clientX>=innerWidth-4:e.clientX<=4)){
-        fpFoot();body.classList.add('files-peek');return;}
+        fpFoot();body.classList.add('files-peek');fpLit();return;}
       /* out of the pane, its doors and a file's menu it tucks away after
          a moment, which a pointer crossing a gap on its way back cancels */
       var inside=pane.contains(e.target)
         ||(e.target.closest&&e.target.closest(FP_DOORS+',.pj-menu'));
-      if(!peek||inside){clearTimeout(fpTuck);fpTuck=0;return;}
+      if(!peek||inside||fpHeld){clearTimeout(fpTuck);fpTuck=0;return;}
       if(!fpTuck) fpTuck=setTimeout(function(){
-        fpTuck=0;body.classList.remove('files-peek');},350);
+        fpTuck=0;body.classList.remove('files-peek');fpLit();},350);
     });
-    var fpTuck=0;
+    var fpTuck=0,fpHeld=false;
+    /* View > Presentations: the press brings the list out and holds it
+       there until the next press, a click elsewhere or Esc */
+    function fpLetGo(){
+      fpHeld=false;document.body.classList.remove('files-peek');fpLit();
+    }
+    fpHoldFn=function(){
+      var body=document.body;
+      if(body.classList.contains('files-peek')){fpLetGo();return;}
+      if(fpUnder()) return;
+      if(!fpShown()){
+        if(body.classList.contains('proj-on'))
+          try{localStorage.setItem('junoview:project-pane','');}catch(e){}
+        fpSet(true);
+      }
+      fpFoot();body.classList.add('files-peek');fpHeld=true;fpLit();
+    };
+    document.addEventListener('pointerdown',function(e){
+      if(!fpHeld||!e.target.closest) return;
+      var pane=$('#filespane');
+      if((pane&&pane.contains(e.target))
+         ||e.target.closest(FP_DOORS+',.pj-menu,#vw-files')) return;
+      fpLetGo();
+    },true);
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&fpHeld) fpLetGo();});
     /* the keyboard brings it out too (a click's focus, left behind, does
        not keep it there) */
-    var fpEl=$('#filespane');
+    var fpEl=$('#filespane'),fpTabAt=0;
+    /* only Tab brings it: a row focused by code after a name typed in a
+       box (a folder made, a file deleted) is :focus-visible too */
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Tab') fpTabAt=Date.now();},true);
     if(fpEl) fpEl.addEventListener('focusin',function(e){
       var t=e.target;
       if(document.body.classList.contains('files-auto')&&t.matches
-         &&t.matches(':focus-visible')){
-        fpFoot();document.body.classList.add('files-peek');}
+         &&t.matches(':focus-visible')&&Date.now()-fpTabAt<600){
+        fpFoot();document.body.classList.add('files-peek');fpLit();}
     });
     /* out over the editor it stops at the bar under the slide, whose
        height follows the tab size, so File control there stays a door */
@@ -21409,14 +22105,32 @@
     /* File control's own page lists the same files: a click on its button
        puts the pane away */
     document.addEventListener('click',function(e){
-      if(e.target.closest&&e.target.closest('#sht-contents'))
-        document.body.classList.remove('files-peek');
+      if(e.target.closest&&e.target.closest('#sht-contents')){
+        fpHeld=false;document.body.classList.remove('files-peek');fpLit();}
     },true);
     syncFilePlacement();
     /* the edge tab: the pane opened, or, tucked away, brought out (and
        out on a hover, as at the edge itself) */
     var ftab=$('#filespane-tab');
+    /* a window open over the editor: the tab stands down until it shuts
+       (looked for only when the tab is hovered or pressed, then each
+       half second while it is down) */
+    var FP_WINDOWS='.aa-dlg:not([hidden]),.eq-dlg:not([hidden]),'
+      +'.ts-dlg:not([hidden]),.img-ov:not([hidden]),.vfull:not([hidden]),'
+      +'.jn-modal,.bnd-pick,.pjt-pick,.scrpane.scr-full';
+    function fpUnder(){
+      if(!ftab||!document.querySelector(FP_WINDOWS)) return false;
+      if(!ftab.classList.contains('fp-under')){
+        ftab.classList.add('fp-under');
+        var t=setInterval(function(){
+          if(document.querySelector(FP_WINDOWS)) return;
+          clearInterval(t);ftab.classList.remove('fp-under');
+        },500);
+      }
+      return true;
+    }
     function fpPeek(){
+      if(fpUnder()) return;
       var body=document.body;
       if(!fpShown()){
         if(body.classList.contains('proj-on'))
@@ -21424,7 +22138,7 @@
         fpSet(true);
       }
       if(body.classList.contains('files-auto')){
-        fpFoot();body.classList.add('files-peek');}
+        fpFoot();body.classList.add('files-peek');fpLit();}
     }
     if(ftab){
       ftab.addEventListener('click',fpPeek);
@@ -21928,8 +22642,15 @@
   function renderWelcomePres(){
     var host=$('#welcome-pres'),pinHost=$('#welcome-pres-pins');
     if(!host||!pinHost) return;
+    /* the kind this side shows: the pressed one, or with another side in
+       front (All, after a file was made there), the one it last showed,
+       so it is not filled with presentations behind the scenes */
+    var wpk=$('#wj-pres'),sideNow=homeSide();
+    var kindNow=(sideNow==='pres'||sideNow==='log'||sideNow==='star'
+      ||sideNow==='notes')?sideNow:((wpk&&wpk.getAttribute('data-kind'))
+      ||'pres');
     var hkw=homeKindWords((function(s){
-      return (s==='log'||s==='star'||s==='notes')?s:'pres';})(homeSide()));
+      return (s==='log'||s==='star'||s==='notes')?s:'pres';})(kindNow));
     var waitP=homeListsWait('#wj-none-pres','No '+hkw.low+' yet',
       !APP.deckRecentNames,renderWelcomePres);
     if(waitP){
@@ -21940,7 +22661,7 @@
     var list=[];
     try{list=(APP.deckRecentNames&&APP.deckRecentNames())||[];}catch(e){}
     /* the kind whose button is pressed, and only that kind */
-    var side=homeSide(),
+    var side=kindNow,
       want=(side==='log'||side==='star'||side==='notes')?side:'pres';
     /* a folder is on the Folders side, not among presentations */
     list=list.filter(function(p){return !p.binder&&homeKindOf(p)===want;});
@@ -21956,19 +22677,39 @@
       x[0].innerHTML='';x[0].hidden=!x[1].length;
       x[1].forEach(function(p){x[0].appendChild(homeDeckRow(p));});
     });
-    if(side==='folder') renderWelcomeFolders();
+    if(sideNow==='folder') renderWelcomeFolders();
     syncJump();
     homeAllAgain();
   }
-  /* the files kept in projects that `have` does not list already */
+  /* the files kept in projects that `have` does not list already, less
+     those taken off the list by their row's x (homeHiddenAdd) */
   function homeProjectFiles(have){
     var seen={},out=[];
     (have||[]).forEach(function(p){if(p) seen[p.name]=1;});
+    homeHidden().forEach(function(n){seen[n]=1;});
     var pf=[];
     try{pf=(APP.deckProjectFiles&&APP.deckProjectFiles())||[];}catch(e){}
     pf.forEach(function(p){
       if(p&&!seen[p.name]){seen[p.name]=1;out.push(p);}});
     return out;
+  }
+  /* A project's file is listed on Home because its project holds it, so
+     taking it off Recent alone left the row where it was: its x keeps it
+     off the list in this browser. Opened again, it is on Recent again. */
+  var HOME_OFF_FILES_KEY='junoview:home-off-files';
+  function homeHidden(){
+    var o=null;
+    try{o=JSON.parse(localStorage.getItem(HOME_OFF_FILES_KEY)||'[]');}
+    catch(e){o=null;}
+    return Array.isArray(o)?o:[];
+  }
+  function homeHiddenAdd(name){
+    var o=homeHidden();
+    if(o.indexOf(name)>=0) return;
+    o.push(name);
+    try{localStorage.setItem(HOME_OFF_FILES_KEY,
+      JSON.stringify(o.slice(-200)));}
+    catch(e){}
   }
   /* a file's name as its project shows it: a copy kept in a project is
      "<project> - name", and the row says the project beside it */
@@ -22036,9 +22777,10 @@
       :p.kind==='starboard'?bic('starboard')
       :p.kind==='notes'?bic('notes')
       :p.poster?bic('pagep'):bic('present');
-    /* a presentation or a poster wears its first slide in place of the
-       icon, once its row is near the screen */
-    if(!p.binder&&!p.col&&!p.view&&!p.kind) homeRowPic(ic,p);
+    /* a presentation, poster, logbook or starboard wears its first page
+       in place of the icon, once its row is near the screen (a notes
+       page is a list, with no page to draw) */
+    if(!p.binder&&!p.col&&!p.view&&p.kind!=='notes') homeRowPic(ic,p);
     var nm=document.createElement('span');nm.className='recent-nm';
     nm.textContent=p.name;
     /* where it lives and when: not a path repeated on every row, but what
@@ -22107,15 +22849,32 @@
       var x=document.createElement('button');
       x.type='button';x.className='recent-x';
       x.innerHTML=bic('exit');
-      x.title='Remove “'+p.name+'” from Recent (it is not deleted)';
+      var inProj=folds.length>0;
+      x.title='Remove “'+nm.textContent+'” from '+(inProj?'this list':'Recent')
+        +' (it is not deleted)';
       x.setAttribute('aria-label',x.title);
       x.addEventListener('click',function(e){
         e.stopPropagation();e.preventDefault();
         pvCardHide();
         APP.deckRecentDrop(p.name);
+        if(inProj) homeHiddenAdd(p.name);
         renderWelcomePres();
       });
       b.appendChild(x);
+    }
+    /* every row has a bin, as a project's does, fixed beside the x */
+    if(APP.deckDelete){
+      var bin=document.createElement('button');
+      bin.type='button';bin.className='recent-x recent-bin';
+      bin.innerHTML=bic('trash');
+      bin.title='Delete the '+kind+' “'+nm.textContent+'”';
+      bin.setAttribute('aria-label',bin.title);
+      bin.addEventListener('click',function(e){
+        e.stopPropagation();e.preventDefault();
+        pvCardHide();
+        APP.deckDelete(p.name,renderWelcomePres);
+      });
+      b.appendChild(bin);
     }
     b.addEventListener('click',function(){
       pvCardHide();
@@ -22392,14 +23151,22 @@
     }
     host.__jvKept=!!kept;
     homeKeptWire(host);
+    /* a project's files not opened lately are reached through its own
+       row here: listed too, they pushed the project past Show all. They
+       stay on their kinds' sides, and Find here still finds them; a
+       pinned one stays. */
+    var fqAll=String(($('#wj-all-find')||{}).value||'').trim();
+    if(!fqAll) files=files.filter(function(p){return p.pinned||!p.proj;});
     decks.concat(files).forEach(function(p){
       if(!p.binder) items.push({pin:!!p.pinned,at:p.at||0,key:'d:'+p.name,
+        nm:p.short||p.name,kind:p.kind||'presentation',
         row:function(){return homeDeckRow(p);}});
     });
     var hid=homeHiddenFolders();
     folds.forEach(function(f){
       if(hid.indexOf(f.name)<0) items.push({pin:!!f.pinned,at:f.at||0,
-        key:'f:'+f.name,row:function(){return homeFolderRow(f,hid);}});
+        key:'f:'+f.name,nm:f.name,kind:'project',
+        row:function(){return homeFolderRow(f,hid);}});
     });
     var pins=nbPinned(),at=nbAtAll(),seen={};
     pins.concat(repoRecent().slice(0,3),
@@ -22407,25 +23174,64 @@
       if(!p||seen[p]) return;
       seen[p]=1;
       items.push({pin:pins.indexOf(p)>=0,at:at[p]||0,
+        nm:String(p).split(/[\\/]/).pop(),kind:'notebook',
         row:function(){return homeNbRow(p,pins);}});
     });
-    items.sort(function(a,b){return (b.pin-a.pin)||(b.at-a.at);});
+    /* Find and Sort, once there are enough files to look through: a word
+       of the name shows every file with it, past the newest twelve */
+    homeAllToolsWire();
+    var fq=String(($('#wj-all-find')||{}).value||'').trim().toLowerCase(),
+      so=String(($('#wj-all-sort')||{}).value||''),tools=$('#wj-all-tools');
+    if(tools) tools.hidden=items.length<=6&&!fq;
+    var allN=items.length;
+    if(fq) items=items.filter(function(it){
+      return String(it.nm||'').toLowerCase().indexOf(fq)>=0;});
+    function byName(a,b){
+      return String(a.nm||'').localeCompare(String(b.nm||''),undefined,
+        {numeric:true,sensitivity:'base'});}
+    if(so==='name') items.sort(byName);
+    else if(so==='kind') items.sort(function(a,b){
+      return String(a.kind||'').localeCompare(String(b.kind||''))||byName(a,b);});
+    else items.sort(function(a,b){return (b.pin-a.pin)||(b.at-a.at);});
+    var nof=$('#wj-all-nofind');
+    if(nof) nof.hidden=!(fq&&allN&&!items.length);
     var N=12;
     host.innerHTML='';
     host.hidden=!items.length;
-    (homeAllMore?items:items.slice(0,N)).forEach(function(it){
+    (homeAllMore||fq?items:items.slice(0,N)).forEach(function(it){
       var el=it.row();
       if(it.key) el.dataset.homeKey=it.key;
       host.appendChild(el);
     });
     var none=$('#wj-none-all');
     /* (kept rows shown: the editor's are on their way, not "Loading") */
-    if(none) none.hidden=!!items.length||(!!kept&&!items.length);
+    if(none) none.hidden=!!items.length||(!!kept&&!items.length)||!!allN;
     if(more){
-      more.hidden=items.length<=N;
+      more.hidden=items.length<=N||!!fq;
       more.textContent=homeAllMore?'Show the newest '+N
         :'Show all '+items.length+' files';
     }
+  }
+  var HOME_SORT_KEY='junoview:home-sort';
+  function homeAllToolsWire(){
+    var f=$('#wj-all-find'),s=$('#wj-all-sort');
+    if(!f||!s||f.__jvW) return;
+    f.__jvW=1;
+    try{s.value=localStorage.getItem(HOME_SORT_KEY)||'';}catch(e){}
+    if(s.selectedIndex<0) s.value='';
+    f.addEventListener('input',renderWelcomeAll);
+    f.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&f.value){e.stopPropagation();f.value='';renderWelcomeAll();}
+      /* Enter opens the first file found */
+      if(e.key==='Enter'){
+        var first=$('#welcome-all [data-home-key], #welcome-all .recent-i');
+        if(first){e.preventDefault();first.click();}
+      }
+    });
+    s.addEventListener('change',function(){
+      try{localStorage.setItem(HOME_SORT_KEY,s.value);}catch(e){}
+      renderWelcomeAll();
+    });
   }
   /* a button on Home that opens a menu under itself. A choice, a click
      anywhere else or Escape closes it. Returns the closer. */
@@ -22460,6 +23266,17 @@
     appPressOffMenu(menu,btn,shut);
     document.addEventListener('keydown',function(e){
       if(e.key==='Escape'&&!menu.hidden){shut();btn.focus();}
+      /* Up and Down step through the rows, as in any menu; left to the
+         page they scrolled Home behind the open menu */
+      if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!menu.hidden){
+        var rows=$$('.wj-exitem:not([hidden])',menu),
+          i=rows.indexOf(document.activeElement);
+        if(!rows.length) return;
+        e.preventDefault();
+        i=(i<0?(e.key==='ArrowUp'?rows.length-1:0)
+          :i+(e.key==='ArrowDown'?1:rows.length-1))%rows.length;
+        rows[i].focus();
+      }
     });
     return shut;
   }
@@ -23178,12 +23995,15 @@
     var SKIP_IC='<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
       +'<path d="M3 3.2v9.6l7-4.8z"/><rect x="11" y="3.2" width="2.2" '
       +'height="9.6" rx=".7"/></svg>';
+    /* it holds the scene and Play carries on: a pause, so it says Pause
+       and wears two bars */
     var STOP_IC='<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
-      +'<rect x="3.6" y="3.6" width="8.8" height="8.8" rx="1.6"/></svg>';
+      +'<rect x="3.8" y="3.2" width="3" height="9.6" rx=".9"/>'
+      +'<rect x="9.2" y="3.2" width="3" height="9.6" rx=".9"/></svg>';
     var PLAY_IC='<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
       +'<path d="M4.6 3v10l8-5z"/></svg>';
-    var CTL_STOP=[STOP_IC,'Stop','Stop the introduction where it is, to read '
-      +'it; Play carries on'];
+    var CTL_STOP=[STOP_IC,'Pause','Pause the introduction where it is, to '
+      +'read it; Play carries on'];
     var CTL_PLAY=[PLAY_IC,'Play','Carry on with the introduction from here'];
     function ctlBuild(host){
       var w=document.createElement('div');w.className='jvi-ctlw';
@@ -23211,8 +24031,8 @@
       e.appendChild(document.createTextNode(v[1]));
       e.title=v[2];
     }
-    /* Stop: the scene held where it is -- every move paused and every
-       timer kept with what is left of it -- and Stop becomes Play */
+    /* Pause: the scene held where it is -- every move paused and every
+       timer kept with what is left of it -- and Pause becomes Play */
     function hold(){
       var r=run;
       if(!r||r.sucking||r.held) return;
@@ -23506,7 +24326,7 @@
     },true);
     window.addEventListener('keydown',function(e){
       if(!run||run.sucking) return;
-      /* Tab reaches Skip and Stop, and their own keys press them */
+      /* Tab reaches Skip and Pause, and their own keys press them */
       var t=e.target&&e.target.closest?e.target:null;
       if((t&&t.closest('.jvi-ctl'))||e.key==='Tab'
          ||/^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
@@ -23575,15 +24395,15 @@
     var wNew=$('#welcome-new');
     if(wNew) wNew.addEventListener('click',function(){
       if(!APP.deckNew) return;
-      APP.deckNew();
-      goHome(false);
+      /* its name is asked first, over Home; Create opens it and leaves
+         Home, Cancel stays here */
+      APP.deckNew({askFirst:true});
     });
     /* a logbook and a starboard, the same way */
     var wNewLog=$('#welcome-newlog');
     if(wNewLog) wNewLog.addEventListener('click',function(){
       if(!APP.deckNewLogbook) return;
-      APP.deckNewLogbook();
-      goHome(false);
+      APP.deckNewLogbook({askFirst:true});
     });
     /* a Word file opened as a logbook, from the Logbooks side. The picker
        opens in the press itself (the editor may still be loading, and a
@@ -23637,15 +24457,25 @@
     var wNewStar=$('#welcome-newstar');
     if(wNewStar) wNewStar.addEventListener('click',function(){
       if(!APP.deckNewStarboard) return;
-      APP.deckNewStarboard();
-      goHome(false);
+      APP.deckNewStarboard({askFirst:true});
+    });
+    /* a poster, and a collection (which asks its name of its own), for
+       All's New */
+    var wNewPost=$('#welcome-newpost');
+    if(wNewPost) wNewPost.addEventListener('click',function(){
+      if(!APP.deckNewPoster) return;
+      APP.deckNewPoster({askFirst:true});
+    });
+    var wNewCol=$('#welcome-newcol');
+    if(wNewCol) wNewCol.addEventListener('click',function(){
+      var real=$('#pr-newcol');
+      if(real) real.click();
     });
     /* a notes page, and one made of notes from Google Keep */
     var wNewNotes=$('#welcome-newnotes');
     if(wNewNotes) wNewNotes.addEventListener('click',function(){
       if(!APP.deckNewNotes) return;
-      APP.deckNewNotes();
-      goHome(false);
+      APP.deckNewNotes({askFirst:true});
     });
     var wKeep=$('#welcome-keep');
     if(wKeep) wKeep.addEventListener('click',function(){
@@ -24001,8 +24831,13 @@
   if(wGd) wGd.addEventListener('click',function(e){
     e.stopPropagation();
     var sd=homeSide();
+    if(sd==='notes'){guidePanel(wGd,'notes');return;}
     guidePanel(wGd,sd==='log'?'log':sd==='star'?'star':'pres');
   });
+  /* the Projects side's own (its section is not the kinds' one) */
+  var wGp=$('#welcome-guides-proj');
+  if(wGp) wGp.addEventListener('click',function(e){
+    e.stopPropagation();guidePanel(wGp,'proj');});
   var hGd=$('#help-guides');
   if(hGd) hGd.addEventListener('click',function(e){
     e.stopPropagation();
@@ -24012,7 +24847,9 @@
      entry presses its kind's own button, in this press, so a picker that
      button opens is still one the visitor asked for. An entry whose button
      is not here (a browser that cannot open a folder) is not offered
-     either. A notebook's Open is the Open pop-up, under All's Open. */
+     either. A notebook's Open is the Open pop-up, under All's Open, and
+     so are a logbook's, a starboard's and a notes page's: the pop-up at
+     the tab it names. */
   homeMenu($('#welcome-allnew'),$('#welcome-newmenu'));
   var allOpen=$('#welcome-allopen'),
     shutOpen=homeMenu(allOpen,$('#welcome-openmenu'));
@@ -24023,6 +24860,13 @@
       if(to.id==='welcome-open'){
         e.stopPropagation();shutOpen();opDoor(allOpen,'nb');return;
       }
+      if(to.classList.contains('op-tab')){
+        e.stopPropagation();shutOpen();opDoor(allOpen,to.dataset.op);return;
+      }
+      /* this row names a file, so a file picker; the Presentations
+         side's Open/Import keeps its folder */
+      var impF=to.id==='welcome-import'&&$('#openimportfile');
+      if(impF){impF.click();return;}
       to.click();
     });
   });
@@ -24149,7 +24993,11 @@
       var K=WEBKEY+':offline-ready';
       try{if(localStorage.getItem(K)) return;
         localStorage.setItem(K,'1');}catch(e){}
-      docToast('Ready to use offline');
+      /* what is held is the app, Python and MathJax: R, Mermaid and a
+         Python package not used here yet are fetched when first used */
+      docToast('Ready to use offline. R, diagrams from text and Python '
+        +'packages you have not used yet still need the internet',
+        null,null,9000);
     }
     if(window.__jvOffline) offlineReady();
     else document.addEventListener('sem:offline',offlineReady);
@@ -24172,6 +25020,8 @@
   initRailAuto();
   initFilesAt();              /* tabs or the side list, not both */
   fileMenuBoot();             /* File opens before the editor is here */
+  fileColRowsBoot();          /* ...with a collection's rows on its tab */
+  fileOpenRowsBoot();         /* ...and its Open rows that need no editor */
   pagesBoot();                /* one section at a time */
   repoBoot();                 /* repositories' tabs, the editor's pane */
   tabsBoot();                 /* drag, keys and Group, wired once */

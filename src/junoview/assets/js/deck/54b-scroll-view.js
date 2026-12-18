@@ -59,6 +59,8 @@
     'pzMark','ownName',
     /* a logbook's page numbers; odd and even pages */
     'lbpn','lbeo','lbhy','lblang','lbln',
+    /* a section's own page set-up and columns */
+    'lbsp',
     'eqno'];
   function svActive(){
     /* a logbook is always its pages one under the next, like paper; a
@@ -551,8 +553,8 @@
     if(at>=0&&at!==cur) svGoTo(at);
   }
   /* the View tab's tiles, and the settings the scrolling page shares */
-  var SV_SEP_TILE={faint:'Faint line',strong:'Strong line',none:'No line',
-    gap:'Spaced'};
+  var SV_SEP_TILE={faint:'Faint divider',strong:'Strong divider',
+    none:'No divider',gap:'Gap, no divider'};
   function svSyncBtns(){
     var b=$('#vw-scroll'),l=$('#vw-scroll-lines'),t=$('#vw-scroll-lines-t');
     if(b) b.setAttribute('aria-pressed',svOn?'true':'false');

@@ -70,6 +70,8 @@
     if(k==='flip'||k==='chart') return 'figure';
     /* an HTML box arrives as a web page does */
     if(k==='image'||k==='video'||k==='web'||k==='html') return 'image';
+    /* ...and a camera as a picture does */
+    if(k==='camera') return 'image';
     if(k==='code') return 'code';
     if(k==='table') return 'table';
     return 'shape';
@@ -678,7 +680,7 @@
         :(things?(things+(things===1?' thing':' things')+' on '+slides
           +(slides===1?' slide':' slides')+(off?', '+off:''))
           :(off?(off+' on '+goneOn+(goneOn===1?' slide':' slides'))
-            :(had?'All of it is animated already \u2014 Replace redoes it'
+            :(had?'Everything is animated already. Replace animates it again'
               :'Nothing here to animate')))
         +(parts?(', '+parts+' part slide'+(parts===1?'':'s')+' left'):'');
       sum.classList.toggle('anr-sum-warn',!!gone);
@@ -1061,7 +1063,8 @@
       if(!said.length&&changed.length) said.push('Clicks put in order on '
         +changed.length+(changed.length===1?' slide':' slides'));
       toast(said.length?(said.join(', ')+' \u2014 Ctrl+Z undoes it')
-        :(rule.nw?'Rule kept for new slides \u2014 nothing new to animate here'
+        :(rule.nw?'New slides will use these animations. Nothing new to '
+          +'animate here'
           :'Rule forgotten for new slides \u2014 Ctrl+Z undoes it'));
       if(done) done({things:n,slides:slides,gone:gone});
     }

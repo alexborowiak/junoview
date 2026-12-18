@@ -135,7 +135,7 @@ def test_the_strip_collapses_versions_under_their_main(out):
     assert "          if(open) delete altOpen[ar.gid]; else altOpen[ar.gid]=1;" in film
     assert "        mark('alt',s.label||('Version '+(i-ar.at+1))," in film
     # Version 1 is the master, and a version can be promoted from its row
-    assert "(s.label||'Version 1')+' (master)'" in film
+    assert "(s.label||'Version 1')+' (main)'" in film
     assert "prm.className='film-mark alt-pill alt-promote';" in film
     # fold state is session-only: never on pres, never in the undo stack
     assert "  var altSeq=0,altOpen={};" in out
@@ -178,7 +178,7 @@ def test_the_doors(out):
     assert "    if(b) b.addEventListener('click',function(){addVersion(cur);});" in out
     assert "      st.hidden=!r;\n      st.disabled=!!(r&&!isA);" in out
     assert "    row('New version of this slide',function(){addVersion(i);}," in out
-    assert ("      row('Promote to master',"
+    assert ("      row('Make this the main version',"
             "function(){starVersion(i);},") in out
     # every ribbon layout lists the two new buttons beside Duplicate
     assert out.count("'hm-newslide','hm-dupslidewrap','hm-version','hm-main',") >= 8
@@ -257,7 +257,7 @@ def test_deleting_the_master_promotes_the_next():
     got = _del(_GROUP, 1, 1, "delSlide")
     assert got["slides"][1:3] == [["v2", "g", ""], ["v3", "g", "Version 2"]]
     assert got["cur"] == 1
-    assert "is the master now" in got["said"][0]
+    assert "is the main version now" in got["said"][0]
 
 
 def test_deleting_the_last_alternative_leaves_a_plain_slide():

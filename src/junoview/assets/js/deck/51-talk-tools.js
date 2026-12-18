@@ -161,14 +161,29 @@
     ['M','Magnifier'],
     ['Z','Spotlight what the pointer is over'],
     ['I  H  X','Pen, highlighter, eraser'],
-    ['E','Wipe this slide\u2019s ink'],
+    ['E','Erase all ink on this slide'],
     ['Ctrl+Z  Ctrl+Y','Undo, redo the ink'],
     ['B','Black screen'],
     ['N','Presenter window'],
     ['T','Talk settings'],
     ['+  \u2212  0','Text bigger, smaller, as it was'],
     ['\u2193  \u2191','The code under the slide, and back'],
-    ['Esc','Put a tool down; again to end the show'],
+    ['Esc','Stop using the tool; press again to end the show'],
+    ['?','This list']];
+  /* a board's: it has no slides, and the arrows move it (57i sbKey) */
+  var SB_TALK_KEYS=[
+    ['\u2190  \u2192  \u2191  \u2193','Move about the board'],
+    ['+  \u2212','Zoom in, zoom out'],
+    ['Home','Back to where the board starts'],
+    ['End  0','See everything on the board'],
+    ['P','Laser pointer'],
+    ['M','Magnifier'],
+    ['I  H  X','Pen, highlighter, eraser'],
+    ['Ctrl+Z  Ctrl+Y','Undo, redo the ink'],
+    ['B','Black screen'],
+    ['N','Presenter window'],
+    ['T','Talk settings'],
+    ['Esc','Stop using the tool; press again to end the show'],
     ['?','This list']];
   var talkKeysEl=null;
   function talkKeys(on){
@@ -181,7 +196,8 @@
     var h=document.createElement('div');h.className='jv-keys-h';
     h.textContent='Keys in the show';box.appendChild(h);
     var list=document.createElement('div');list.className='jv-keys-list';
-    TALK_KEYS.forEach(function(r){
+    (typeof isStarboard==='function'&&isStarboard()?SB_TALK_KEYS:TALK_KEYS)
+      .forEach(function(r){
       var k=document.createElement('span');k.className='jv-keys-k';
       r[0].split('  ').forEach(function(w){
         var kb=document.createElement('kbd');kb.textContent=w;k.appendChild(kb);});
@@ -569,9 +585,10 @@
       sw.appendChild(x);
     });
     inkBar.appendChild(sw);
-    b('undo',bic('undo'),'Undo','Take back the last stroke, rub-out or wipe '
+    b('undo',bic('undo'),'Undo','Undo the last stroke or erase '
       +'(Ctrl+Z; Ctrl+Y again)',function(){inkUndo();});
-    b('clear',bic('exit'),'Erase all','Wipe this slide’s ink (E)',inkClearHere);
+    b('clear',bic('exit'),'Erase all','Erase all ink on this '
+      +'slide (E)',inkClearHere);
     b('done',bic('tick'),'Done','Put the ink down (Esc); what you drew stays '
       +'until the show ends',function(){setInkTool('');});
     return inkBar;
@@ -654,9 +671,9 @@
         +(files>1?' of '+files+' presentations':'')
         +(wiped?', and '+wiped+' page'+(wiped===1?'':'s')+' of ink you cleared'
           :''),
-      help:'Keep puts each stroke on its slide as a drawing (Ctrl+Z undoes). '
-        +'Keep for a PDF leaves the slides as they are: print them from '
-        +'Present, Lecture ink.',
+      help:'Keep ink adds your drawing to the slides (Ctrl+Z undoes). Keep '
+        +'for a PDF leaves the slides alone; print it from Present › Lecture '
+        +'ink.',
       alt:'Keep for a PDF',
       ok:'Keep ink',cancel:'Discard'},function(yes){
       if(!yes) return;

@@ -164,7 +164,7 @@ def test_a_name_typed_is_its_value_and_remove_leaves_the_words(page):
     assert pg.evaluate("document.querySelectorAll("
                        "'.lb-body.lb-live .lb-tx .lb-val').length") == 0
     assert pg.evaluate("document.getElementById('deck-toast').textContent") \
-        == "“n_ships” is no longer a value. 2 places keep the words"
+        == "“n_ships” removed. Its 2 places are now plain text"
     assert not errors, errors
 
 

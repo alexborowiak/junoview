@@ -2,6 +2,136 @@
 
 ## Unreleased
 
+### Equations, tracked changes, PDF files, videos, Home
+
+- File > Export > PDF file writes a .pdf at once, one page per slide at
+  its own size, with no print window. Export > Video records a talk with
+  its narration as an MP4 or WebM; Save as video is also beside Narrate.
+- Merge shapes, on the Object tab when two or more shapes are picked,
+  joins, cuts, intersects or excludes them into one shape, which a .pptx
+  keeps as its own geometry.
+- Insert > Camera puts a live camera picture on a slide, mirrored, asked
+  for only while its slide is on screen.
+- Phone remote, on the show's top bar in the app, lets a phone on the
+  same network step the show and read the notes, once you allow it.
+- A logbook section can have its own paper size, orientation, margins
+  and one to three columns (Layout > Page), and a later section its own
+  first-page header; the Word file keeps both.
+- Review > Merge a branch brings a git branch's version of a logbook in,
+  paragraph by paragraph; where both changed a paragraph, the two are left
+  as tracked changes to accept or reject.
+- A note's title takes bold, italics, colour and size. Code blocks in
+  notes say their language, colours and line numbers, are coloured as you
+  type and have Copy. The notes table's grouping, columns and widths are
+  kept, and a saved view keeps its own.
+- A starboard saved as a web page can be moved, zoomed and presented.
+- Interactive guides for Notes and for Projects.
+- AutoCorrect opens its list: untick any correction, add replacements of
+  your own, or turn it all off. It also runs at a full stop or comma.
+- A picture pasted over File control goes into the project, also when a
+  logbook is open under it.
+- A starboard opened after a logbook starts in the middle of the window.
+- In File control, dropping a file under the list takes it out of its
+  folder, also when no other file lies outside one.
+- Typing "constructor" no longer writes a line of code in its place.
+- Deck colours is now Theme colours and Deck layout is Corners and gaps,
+  and Help and the tooltips say presentation in place of deck.
+- Around 270 buttons, tooltips and messages say what they do in plain
+  words. Some names changed: a slide's main version (was master), Attach
+  and Detach caption (was Tie and Untie), Unlink (was Untie), Add
+  reference (was Add source), and Apply to (was Give it to).
+- The equation window's keys say their symbols before the maths renderer
+  has loaded, and offline, in place of LaTeX.
+- Equations are drawn while you type. Only the line with the caret shows
+  its LaTeX; leave the line and it renders. Click an equation to change
+  it. The arrow keys, Backspace, Delete, undo and redo all work across
+  drawn equations.
+- With Track changes on in a logbook, a change of look is a change: words
+  made bold, italic, a colour or a size are underlined with dots, and a
+  paragraph given a new style or alignment is marked with a purple ¶.
+  Reject puts back the look it had. The Word file keeps them as Word's
+  own format changes.
+- Every Home row has a bin, and logbooks and boards show their first page
+  as presentations do. The app's Home is the website's, with the same
+  wordmark and the links in the same corner.
+- A presentation with no sections shows only Add in the bar under the
+  slide, since its tab along the top already names it.
+- Help names Effects, Box colour, Entire slide and .junoview.html files
+  as the app does.
+
+### Saving, pasting and writing
+
+- Make this file smaller is in the File menu, with one button first and
+  the settings behind More. The Save menu names the project and the file,
+  and renaming a project there asks first.
+- Paste keeps headings, titles, quotes and centred lines, from a web
+  page, Word or the same logbook, so a section can be moved by cut and
+  paste.
+- AutoCorrect works as a space is typed: "teh", a lone "i", and a web
+  address becomes a link.
+- The Headings pane lights the heading the caret is under. A logbook
+  keeps its zoom, puts the caret back on return, and zooms about the
+  caret. Justify is on a logbook's Home row, and Ctrl+Alt+0 makes a
+  paragraph Normal.
+- A text box set to shrink shrinks while you type, does not jump on a
+  click in or out, and a slip of the mouse no longer moves it.
+- A middle click closes a tab. Two citations side by side read [2, 3].
+- An equation in a logbook's words opens on a double-click, and Insert
+  equation with the caret in one edits it instead of putting a new one
+  inside it.
+- Home's list of all files has Find and Sort once it is long. File
+  control sorts by File, Kind, Contents or Size, and a file's menu copies
+  or moves it to another project.
+- In a project, Search also finds words in every file of it, with the
+  words around, and opens the file at them.
+- All tabs lists every open tab once they no longer fit in the row.
+- A logbook's Design tab sets the typeface of the words and of the
+  headings on every page. A heading dragged in the Headings list (or
+  moved with Alt+Up and Alt+Down) takes its part of the logbook with it.
+- File control: buttons work over a picture page, a project renames from
+  its chip, right-click lights its row, Join uses the ticked files, a
+  deleted file's tab closes, and the boxes say Name and Create.
+
+### Printing, PowerPoint, boards and keys
+
+- A dark presentation can print on white paper to save ink. Handouts
+  number each slide, and an empty notes page has lines to write on.
+- A PowerPoint file gets the watermark, header, footer and slide
+  number, and links in a text box's words. A straight-edged shape read
+  back from PowerPoint keeps its corners.
+- Track changes marks a paragraph put in or joined, and Accept or Reject
+  settles it.
+- Starboards: Space presses a focused button, Esc ends Pan, new things
+  land beside what is there, Align and Centre line up with the screen,
+  and the board keeps its size when a shelf opens.
+- Collections: the tab works after visiting another, Rename and Delete
+  are in the File menu, Space and Delete work while playing, and a saved
+  page prints its code folded.
+- On a phone the slide is larger and notebook cards show their titles.
+  F6 moves between the ribbon, the thumbnails and the slide; F1 and ?
+  open Help; the arrow keys work in menus; Enter places a tool picked
+  from the keyboard. Open panes are remembered for each file.
+- Many words are plainer: presentation in place of deck, nothing typed
+  in for you in the equation, diagram and watermark boxes, and messages
+  that stay long enough to read.
+
+### Home, notes, collections and names
+
+- Home's New asks the file's name first, and New and Open offer the same
+  kinds everywhere. Saved views are named and listed with collections,
+  and each has its own tab.
+- Notes: renaming a choice renames it on every note; choices are rows to
+  drag and can have colours. The table numbers its rows, picks several,
+  has row and heading menus, renames titles in place, adds a note from
+  its last row, groups rows, and shows, hides, adds or widens columns.
+  A note can be a half column wide, and Daily notes fill the page.
+- Collections hold pictures, and the canvas opens fitted to the window.
+  Guides have Back.
+- The text box's right-click menu is shorter, every ribbon group is
+  named, the second Objects tab is Insert, and Clone is the one word for
+  a linked copy.
+- A notebook's warnings are marked as warnings, not printed output.
+
 ### Work is kept, and Undo brings it back
 
 - A logbook's Undo no longer empties the page, and its Undo and Redo
@@ -75,6 +205,19 @@
   joining every show, and a new show is named for you.
 - The file control's Replace says Replace the open file unless it is a
   notebook.
+- A template's or a poster's boxes show their hints faintly while you
+  edit; the show, print and export leave them out.
+- The size readouts give the size the words are drawn at.
+- A new presentation opens at its own zoom, not a logbook's.
+- A line drawn from or to a shape or a text box holds on to it when the
+  shape moves. Alt draws it free.
+- A caption stays the same distance from its figure when the figure is
+  resized, and shows its figure's number rather than {fig}, on the slide
+  and in the thumbnails.
+- A+, A−, Shift+F3 and Ctrl+K take the word the caret is in, and A+ and
+  A− step each size of words by its own step.
+- Paint style copies the look of highlighted words (bold, italic,
+  underline, colour, size, font) onto the next words you highlight.
 
 ### The show
 
@@ -91,6 +234,9 @@
   presentation is on.
 - Present shows only the file in front, never every open tab at once,
   and a repository has no Present button.
+- Talk settings opens beside the slide while you edit, and what is set
+  there is used when you present.
+- Show code opens every step of a figure's code.
 
 ### Opening, printing and exporting
 
@@ -101,7 +247,49 @@
   "figures" where it said "placed cells".
 - Print check gives its trimming advice on posters only, and says what an
   empty frame can take.
-- Home's Open names .md, .tex and .csv.
+- Home's Open names .md, .tex and .csv, and its Presentation or
+  PowerPoint file opens a file window. The Presentations side's
+  Open/Import still opens a folder.
+- Open › Project asks before making a project of a folder with none in
+  it.
+- PDF and print keep every arrow's own head and colour, on every page.
+- The web page export steps through every slide with the arrow keys,
+  and it and a saved file's own page wear Junoview's colours.
+- File › Rename opens over the file's tab, so nothing in the title row
+  moves.
+- Save as template shows its last row of slides whole.
+- A PDF opened as a new presentation says how many slides it made.
+
+### Logbooks
+
+- Clicking into a logbook and pressing Esc no longer marks it unsaved.
+- Home's Logbooks lists the logbooks made from All, not "No presentations
+  yet".
+- Proofread finds "a apple" and "an university", "a a", a sentence that
+  starts with a small letter, "e.g" without its last full stop, "mail
+  ,and" and "5 %".
+- History's Go back says what it replaces in words that fit a logbook or
+  one slide, and By page says when only the words changed.
+- A picture behind the text can be picked up with Alt+click, or a click
+  between the words.
+- Square and Top and bottom keep the words off a picture's caption.
+- Changing a picture's wrap is one Ctrl+Z.
+- Header and Footer opens in sight, and the Headings pane's rows keep
+  their height.
+- End goes past a reference at the end of a line, and Ctrl+Z works after
+  a click in Pages or Headings.
+- Enter on an empty line of a quote leaves the quote. After a checklist
+  line the new line has its box, and Enter on a line that is only a box
+  ends the checklist.
+- Enter at the start of a table at the top of a page puts a line above
+  it.
+- Find & replace stays open while you click in the page to fix a word,
+  and its rows no longer each start with "Text".
+- Cross-reference is called that, lists only the kinds there are,
+  shows equations as maths, and "with brackets" gives brackets.
+- With Track changes on, Junoview says that a new paragraph, a join of
+  two paragraphs and a change of format are not marked.
+- Today's words count the first words of a new logbook.
 
 ### Photo albums, and notes on each picture
 

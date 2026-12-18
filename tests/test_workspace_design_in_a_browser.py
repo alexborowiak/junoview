@@ -61,10 +61,11 @@ def test_binder_controls_fit_and_do_what_they_say(page, tmp_path):
     assert pg.evaluate(f"document.querySelector('{row}.fdp-ro input').checked")
     click(pg, "#dc-target")
     assert pg.evaluate("document.querySelector('#sv-name-label').textContent"
-                       ) == "Name"
-    # which project it saves into is stated; there is no default folder
-    assert pg.evaluate("document.querySelector('#sv-proj').textContent"
-                       ).startswith("Saving into the project “")
+                       ) == "Project"
+    # the project and the file in hand, a row each, with no sentence over
+    # them; there is no default folder
+    assert pg.evaluate("document.querySelector('#sv-proj').hidden")
+    assert pg.evaluate("document.querySelector('#sv-file').textContent")
     assert pg.evaluate("document.querySelector('#tg-dhead').hidden")
     assert pg.evaluate("document.querySelector('.sv-now-label').textContent"
                        ) == "Save project now"

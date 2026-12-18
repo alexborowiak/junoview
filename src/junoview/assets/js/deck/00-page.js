@@ -520,7 +520,7 @@
         while(pool.length&&!got){var p0=pool.shift();if(!taken.has(p0)) got=p0;}
         var to=(want==='bg')?back:next;
         if(got){taken.add(got);slotFit(got,it,s);got.slot=slot;to.push(got);}
-        else to.push(layoutSlotBox(it,slot));
+        else to.push(layoutSlotBox(it,slot,layout));
         return;
       }
       if(it.k==='text'&&it.role){
@@ -532,7 +532,7 @@
             rb=r;});
         if(rb){taken.add(rb);rb.x=it.x;rb.y=it.y;rb.w=it.w;rb.slot=slot;
           next.push(rb);}
-        else next.push(layoutSlotBox(it,slot));
+        else next.push(layoutSlotBox(it,slot,layout));
         return;
       }
       if(it.k==='cell'){
@@ -553,7 +553,7 @@
           /* a box that had nothing in it gets the slot's words as a
              placeholder, not as content, the same as a fresh one below.
              Without the flag the words would print. */
-          if(!t.text){t.text=it.text||'Text';t.ph=1;}
+          if(!t.text){t.text=it.text||'Text';t.ph=phOf(layout,it);}
           next.push(t);
         } else {
           var nb={k:'text',x:it.x,y:it.y,w:it.w,
@@ -567,7 +567,7 @@
                are not drawn on the slide or thumbnail: the box's outline
                shows its shape. One flag, set where a template's boxes are
                born, so every layout gets it. */
-            ph:1};
+            ph:phOf(layout,it)};
           /* and what the slot says it is. Written straight onto the box
              rather than through applyStyleTo, which would overwrite the
              template's own size, align and weight with the style's
@@ -633,15 +633,23 @@
     return near(a.x,it.x)&&near(a.y,it.y)&&near(a.w,it.w)
       &&(a.k==='text'||near(a.h,it.h));
   }
-  function layoutSlotBox(it,slot){
+  /* A placeholder's flag. 1: the slot's own name ("Title", "Body text"),
+     a label never drawn, so an empty box shows nothing. 2: a prompt a
+     poster's layout or a starting deck wrote for that box ("Why this
+     matters..."), drawn faint while editing so each box says what it is
+     for; never in the show, a print or an export. */
+  function phOf(layout,it){
+    return layout&&layout.poster&&it&&it.text?2:1;
+  }
+  function layoutSlotBox(it,slot,layout){
     if(it.k==='cell'){
       var fr={k:'cell',ref:null,x:it.x,y:it.y,w:it.w,h:it.h,slot:slot};
       if(slotWantOf(it)) fr.want=it.want;
       return fr;
     }
     var nb={k:'text',x:it.x,y:it.y,w:it.w,text:it.text||'Text',
-      size:it.size||2.8,bg:0,align:it.align||'left',b:it.b?1:0,ph:1,
-      slot:slot};
+      size:it.size||2.8,bg:0,align:it.align||'left',b:it.b?1:0,
+      ph:phOf(layout,it),slot:slot};
     var sid=it.style;
     if(sid&&pres.slot&&pres.slot[sid]&&styleDef(pres.slot[sid]))
       sid=pres.slot[sid];
@@ -703,7 +711,7 @@
       (layout.items||[]).forEach(function(it,j){
         var k=layoutSlotId(layout,j);
         if(have[k]||oldIds[k]) return;
-        out.push(layoutSlotBox(it,k));hit=true;
+        out.push(layoutSlotBox(it,k,layout));hit=true;
       });
       if(layout.mast!==oldMast&&(s.mast||'')===(oldMast||'')){
         if(layout.mast&&pres.masters&&pres.masters[layout.mast])
@@ -1491,6 +1499,16 @@
      round it in the scroll view */
   var pageRoom=null;
   function pageFit(pg,zoom){
+    /* a logbook's pages are all at one scale, as Word's are: a section's
+       own paper (57h7) is as much wider or taller as the paper is, by the
+       fit of the logbook's own */
+    var ref=(pres&&pres.lbsp&&pres.page&&typeof isLogbook==='function'
+      &&isLogbook())?pageById(pres.page):null;
+    if(ref&&ref.id!==pg.id&&ref.mm&&pg.mm){
+      var w0=Math.min(pageRoom[0],pageRoom[1]*ref.aw/ref.ah)*(zoom||1)
+        *pg.mm[0]/ref.mm[0];
+      return [w0,w0*pg.ah/pg.aw];
+    }
     var w=Math.min(pageRoom[0],pageRoom[1]*pg.aw/pg.ah)*(zoom||1);
     return [w,w*pg.ah/pg.aw];
   }
@@ -1508,7 +1526,10 @@
     if(deckZoom===zoomSized&&key===zoomFitPage&&zoomFitW>120&&fit1>120
        &&Math.abs(fit1-zoomFitW)>0.5&&!zoomAnchored){
       var was=deckZoom;
-      deckZoom=Math.min(12,Math.max(0.1,deckZoom*zoomFitW/fit1));
+      /* (a board zooms out further than a page: SB_ZMIN, 57i) */
+      var lo=(typeof isStarboard==='function'&&isStarboard()
+        &&typeof SB_ZMIN==='number')?SB_ZMIN:0.1;
+      deckZoom=Math.min(12,Math.max(lo,deckZoom*zoomFitW/fit1));
       /* a logbook still on its opening zoom is still on it (57h) */
       if(typeof lbAutoZoom!=='undefined'&&lbAutoZoom===was) lbAutoZoom=deckZoom;
     }
@@ -1564,8 +1585,9 @@
     }
     if(!slideEl||aw<=60||ah<=60) return;
     pageRoom=[aw,ah];
-    if(mode==='edit'&&zoom===(deckZoom||1)
-       &&!(typeof isStarboard==='function'&&isStarboard())){
+    /* a board too: a row that opens over it (Shapes, Icons) does not
+       shrink it (sbPlace keeps its middle) */
+    if(mode==='edit'&&zoom===(deckZoom||1)){
       zoomKeepSize(Math.min(aw,ah*pg.aw/pg.ah),pg);
       zoom=deckZoom||1;
     }
@@ -1750,10 +1772,19 @@
     }
     zoomFrame=requestAnimationFrame(step);
   }
-  /* the buttons and keys hold the middle of the view */
+  /* the buttons and keys hold the middle of the view, or, while words
+     are being written, the caret, as Word's zoom does: zoomed about the
+     middle, the line being written went off the screen */
   function zoomStep(k){
-    var b=stage.getBoundingClientRect();
-    zoomGlide(zoomNow()*k,b.left+b.width/2,b.top+b.height/2);
+    var b=stage.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2;
+    var ed=typeof activeTextEditable==='function'?activeTextEditable():null,
+      sl=window.getSelection();
+    if(ed&&sl&&sl.rangeCount&&ed.contains(sl.focusNode)){
+      var qs=sl.getRangeAt(0).getClientRects(),q=qs.length?qs[qs.length-1]:null;
+      if(q&&q.top>=b.top&&q.bottom<=b.bottom&&q.left>=b.left&&q.right<=b.right){
+        cx=q.left;cy=q.top+q.height/2;}
+    }
+    zoomGlide(zoomNow()*k,cx,cy);
   }
   function zoomFit(){
     if(zoomFrame){cancelAnimationFrame(zoomFrame);zoomFrame=0;}
@@ -1957,7 +1988,16 @@
     if(rl&&wrap){
       var on=(mode==='edit'&&guides.rulers&&!!slideEl&&!deckEl.hidden);
       rl.hidden=!on;
-      if(on) drawRulers(slideEl,wrap);
+      if(on){
+        drawRulers(slideEl,wrap);
+        /* they stop where the stage does: a tall page ran the side ruler
+           on over the bar of tabs below it */
+        var wr0=wrap.getBoundingClientRect(),st0=stage.getBoundingClientRect();
+        var cutB=Math.max(0,Math.round(wr0.bottom-st0.bottom)),
+          cutR=Math.max(0,Math.round(wr0.right-st0.right));
+        var cp=(cutB||cutR)?'inset(-40px '+cutR+'px '+cutB+'px -40px)':'';
+        if(rl.style.clipPath!==cp) rl.style.clipPath=cp;
+      }
     }
     drawGrid(slideEl);
     drawCustomGuides(slideEl);
@@ -2018,7 +2058,9 @@
     var mm=Math.round(v/100*pageOf().mm[axis==='x'?0:1]);
     toast((axis==='x'?'Vertical':'Horizontal')+' guide at '+mm+' mm'
       +(guides.lock?' — guides are locked, press L to move it'
-        :' — drag to move, or off the page to remove'));
+        :(typeof isStarboard==='function'&&isStarboard())
+          ?' — drag to move, or out of view to remove'
+          :' — drag to move, or off the page to remove'));
   }
   /* One opener for the doors onto the guide-box tool that are not the
      ribbon button (the canvas row, the ruler corner): neither of them
@@ -2225,7 +2267,7 @@
          was meant to select) */
       if(idx<cg.b.length){
         gbPick(idx);
-        toast('Guide box drawn (not shown in the show)',5000);
+        toast('Guide box drawn. It does not show while presenting',5000);
       }
     }
     document.addEventListener('mousemove',mv);
@@ -2312,7 +2354,7 @@
        so Clear can be undone. */
     if(n>1){
       askYes({title:'Clear '+n+' guides?',
-        what:(boxesOnly?'Every guide box on this deck.'
+        what:(boxesOnly?'Every guide box in this presentation.'
                        :'Every guide box and every line dragged off a ruler.')
           +' Ctrl+Z brings them back.',
         ok:'Clear guides',cancel:'Keep them'},function(y){
@@ -2366,8 +2408,16 @@
       document.removeEventListener('mousemove',mv);
       document.removeEventListener('mouseup',up);
       var v=cg[axis][idx];
-      /* dropped back outside the page: that is how you delete one */
-      if(v==null||v<0||v>100){cg[axis].splice(idx,1);}
+      /* dropped back outside the page: that is how you delete one. A
+         board's page is far bigger than the view, so there it is dropped
+         outside the view. */
+      var gone=v==null||v<0||v>100;
+      if(!gone&&e&&stage&&typeof isStarboard==='function'&&isStarboard()){
+        var vr=stage.getBoundingClientRect();
+        gone=axis==='x'?(e.clientX<vr.left||e.clientX>vr.right)
+          :(e.clientY<vr.top||e.clientY>vr.bottom);
+      }
+      if(gone){cg[axis].splice(idx,1);}
       else cg[axis][idx]=Math.round(v*100)/100;
       setCustomGuides(cg);drawCustomGuides(slideEl);
     }
@@ -2511,7 +2561,8 @@
       var r=layer?annotSeenPct(layer,s,i):null;
       if(!r&&a.w!=null&&a.h!=null)
         r={l:a.x,r:a.x+a.w,t:a.y,b:a.y+a.h};
-      if(r){
+      /* a board has no page edge: it prints whole, so nothing is off it */
+      if(r&&!(typeof isStarboard==='function'&&isStarboard())){
         if(r.l<-0.5||r.t<-0.5||r.r>100.5||r.b>100.5)
           add(i,'err',label+' runs off the page',
             'Part of this is outside the page and will be cut off.');
@@ -2519,8 +2570,8 @@
         else if(pg.poster&&(r.l<m.x-0.5||r.t<m.y-0.5||r.r>100-m.x+0.5
                 ||r.b>100-m.y+0.5))
           add(i,'warn',label+' is inside the margin',
-            'It sits within '+MARGIN_MM+'mm of the edge. Trimming and '
-            +'frames eat that strip.');
+            'Less than '+MARGIN_MM+' mm from the page edge, where a printer '
+            +'may trim.');
       }
       if(a.k==='text'){
         if(!String(a.text||'').trim()&&!boxHasList(a))
@@ -2549,8 +2600,9 @@
     /* the pictures that print soft (measured here; nothing on the slide
        says so) */
     if(slideEl) figDpiList(slideEl).forEach(function(w){
-      add(w.idx,'err','Figure prints soft ('+w.dpi+' dpi)',
-        'Re-save it at a higher dpi or as SVG, then refresh notebooks.');
+      add(w.idx,'err','Figure will look blurred in print ('+w.dpi+' dpi)',
+        'Save the figure at a higher dpi or as SVG, then press Home \u203a '
+        +'Update.');
     });
     return out;
   }
@@ -2567,6 +2619,9 @@
     /* `none`: what the badge says when nothing is counted but the row is
        not clear either (a source Update could not read) */
     function cat(name,scope,count,btnLabel,fn,tip,none){
+      /* a board is one plane, with no slides and no deck */
+      if(typeof isStarboard==='function'&&isStarboard())
+        scope=scope.replace(/^(this slide|whole deck)/,'the board');
       total+=count||(none?1:0);
       var row=document.createElement('div');row.className='rv-cat';
       var h=document.createElement('div');h.className='rv-cat-h';
@@ -2589,24 +2644,24 @@
       list.appendChild(row);
     }
     cat('Print & export readiness','this slide',preflight().length,
-      bic('flag')+' Open Before you print',
+      bic('flag')+' Open Print check',
       function(){showPreflight();},
-      'Soft figures, items off the page, low contrast, empty frames');
+      'Blurry figures, items off the page, low contrast, empty frames');
     cat('Layout & spacing','this slide',tidyFindings().length,
       bic('align')+' Open Tidy page',
       function(){showTidyPane();},
       'Near-miss alignments, uneven gaps and duplicates');
     var r=standardise();
-    cat('Check consistency','whole deck',
+    cat('Check consistency','whole presentation',
       r.findings.filter(function(f){return f.sev==='warn';}).length+figLint().length,
       bic('scope')+' Open Check consistency',
       function(){var b2=$('#dsg-std'); if(b2) b2.click();},
       'Things that should match but do not');
-    cat('Content & wording','whole deck',reviewLints().length,
-      bic('doc')+' Export for review',
+    cat('Content & wording','whole presentation',reviewLints().length,
+      bic('doc')+' Open For review',
       function(){var b3=$('#mi-review'); if(b3) b3.click();},
-      'The deck as Markdown for a reviewer, with points to check');
-    cat('Accessibility','whole deck',a11yFindings().length,
+      'The words as Markdown for a reviewer, with points to check');
+    cat('Accessibility','whole presentation',a11yFindings().length,
       bic('alttext')+' Open the accessibility check',
       function(){showA11y();},
       'Missing alt text, headings not read first and faint words, each '
@@ -2618,12 +2673,12 @@
     /* an unloaded tab is "not compared" (its page is let go, nothing on it
        to compare), never "clear" */
     var asleep=(typeof updAsleep==='function')?updAsleep():[];
-    var scope='whole deck';
-    if(unread.length) scope+=', Update could not read '+unread.join(', ');
-    if(asleep.length) scope+=', the tab'+(asleep.length===1?' ':'s ')
+    var scope='whole presentation';
+    if(unread.length) scope+='. Could not read '+unread.join(', ');
+    if(asleep.length) scope+='. The tab'+(asleep.length===1?' ':'s ')
       +asleep.map(function(x){return x.stem;}).join(', ')
       +(asleep.length===1?' is':' are')+' unloaded';
-    cat('Source freshness',scope,staleFigures().length,
+    cat('Figures out of date',scope,staleFigures().length,
       bic('reload')+' Update figures',
       function(){resyncAllFigures();},
       'Figures whose notebook or file has changed; one click re-reads '
@@ -2780,8 +2835,8 @@
     var txt=String(a.text||''),m,re=/\[([^\]]+)\]\(([^)\s]+)\)/g;
     while((m=re.exec(txt))){
       var lab=m[1].trim();
-      if(A11Y_VAGUE.test(lab)) return {what:'Link words that say nothing',
-        why:'\u201c'+lab+'\u201d says nothing: name what is there, '
+      if(A11Y_VAGUE.test(lab)) return {what:'Unclear link words',
+        why:'Say where \u201c'+lab+'\u201d goes, '
           +'e.g. \u201cthe ERA5 data\u201d.'};
       if(/^(https?:\/\/|www\.)/i.test(lab)) return {what:'A web address as link words',
         why:'\u201c'+lab.slice(0,48)+'\u201d is read out letter by '
@@ -2794,9 +2849,9 @@
     if(a.link&&a.link.to==='url'){
       var w=txt.trim();
       if(A11Y_VAGUE.test(w)||/^(https?:\/\/|www\.)/i.test(w))
-        return {what:'Link words that say nothing',
+        return {what:'Unclear link words',
           why:'This box links to '+String(a.link.href||'a page').slice(0,48)
-            +', and its words do not say so.'};
+            +', but the box\u2019s words do not say where.'};
     }
     return null;
   }
@@ -3011,11 +3066,9 @@
     var natural=pg.mm[0]/25.4*96;
     var fitW=Math.min(pageRoom[0],pageRoom[1]*pg.aw/pg.ah)||natural;
     setZoom((natural/fitW)*(d>0?0.6/d:1));
-    toast(d>0?'The page as it reads from '+d+' m: words too small to '
-      +'read here are too small there'
-      :'The page at its printed size'+(pg&&pg.mm?' ('+pg.mm[0]+' \u00d7 '
-        +pg.mm[1]+' mm)':'')+': scroll to walk across it (close, not '
-      +'exact)',7000);
+    toast(d>0?'This is how the page looks from '+d+' m away'
+      :'This is about the printed size'+(pg&&pg.mm?', '+pg.mm[0]+' \u00d7 '
+        +pg.mm[1]+' mm':'')+'. Scroll to see the rest.',7000);
   }
   /* opens the full-screen view; the pane is kept for the pane owner */
   function showPreflight(){
@@ -3103,12 +3156,12 @@
     x1:'moved',y1:'moved',x2:'moved',y2:'moved',mid:'re-routed',
     size:'text size',color:'colour',bg:'background',bgc:'background',
     txcol:'colour',bgcol:'background',
-    font:'typeface',style:'named type',text:'text',rot:'rotation',
+    font:'typeface',style:'text style',text:'text',rot:'rotation',
     fill:'fill',fillc:'fill',grad:'fill',fp:'fill',sw:'line weight',
-    blend:'blend',pfx:'picture corrections',
+    blend:'blend',pfx:'picture corrections',cw:'column widths',
     align:'alignment',lh:'line spacing',pspace:'paragraph spacing',
-    ref:'the card it shows',crop:'crop',op:'see-through',
-    lock:'lock',hide:'hidden',grp:'grouping',anim:'build',
+    ref:'figure',crop:'crop',op:'opacity',
+    lock:'lock',hide:'hidden',grp:'grouping',anim:'animation',
     b:'bold',i:'italic',u:'underline',strike:'strike'};
   function ohChanges(prev,now){
     if(!prev) return 'created';
@@ -3119,7 +3172,8 @@
     Object.keys(keys).forEach(function(k){
       if(k==='oid') return;
       if(JSON.stringify(prev[k])===JSON.stringify(now[k])) return;
-      var w=OH_WORDS[k]||k;
+      /* a key with no word of its own is never shown raw */
+      var w=OH_WORDS[k]||'other settings';
       if(!seen[w]){seen[w]=1;words.push(w);}
     });
     if(!words.length) return 'no visible change';
@@ -3421,10 +3475,10 @@
   }
   var TIDY_EDGES=[
     ['l','left edges',function(r){return r.l;},true],
-    ['cx','centres, side to side',function(r){return (r.l+r.r)/2;},true],
+    ['cx','centres',function(r){return (r.l+r.r)/2;},true],
     ['r','right edges',function(r){return r.r;},true],
     ['t','top edges',function(r){return r.t;},false],
-    ['cy','middles, top to bottom',function(r){return (r.t+r.b)/2;},false],
+    ['cy','middles',function(r){return (r.t+r.b)/2;},false],
     ['b','bottom edges',function(r){return r.b;},false]
   ];
   function tidyFindings(){
@@ -3448,8 +3502,8 @@
         var target=tidyMedian(cl.map(function(m){return m.v;}));
         var f={kind:'align',sev:'warn',sp:sp,
           list:cl.map(function(m){return {si:cur,ai:m.x.i,a:m.x.a};}),
-          head:cl.length+' objects nearly share their '+e[1],
-          why:gapMm(sp,e[3])+' apart across '+e[1]+'.',
+          head:cl.length+' objects are not quite lined up',
+          why:'Their '+e[1]+' are '+gapMm(sp,e[3])+' apart.',
           act:'Line up their '+e[1],
           fix:(function(cl2,rd,horiz,tgt){return function(){
             cl2.forEach(function(m){

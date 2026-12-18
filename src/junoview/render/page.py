@@ -418,11 +418,15 @@ def _first_layout(has_docs: bool, mode: str = "static") -> dict[str, str]:
 
     The web build's body also wears ``jv-site`` permanently: its Home is
     junoview.com's landing page, whose own look (paper and ink, the site's
-    home page section of app.css) must be there at the first paint and must
-    never reach the app's start screen. It is never added or removed later,
-    so it costs no restyle.
+    home page section of app.css) must be there at the first paint. The
+    local app's body wears it too, so its Home is the same page: the same
+    wordmark and its play button, and the links in the same corner
+    (``home_hidden`` shows them). It is never added or removed later, so
+    it costs no restyle. A rendered notebook keeps its own start screen.
     """
+    site = mode in ("web", "app")
     hidden = {"welcome_hidden": " hidden", "web_hidden": " hidden",
+              "home_hidden": "" if site else " hidden",
               "welcome_reveal": ""}
     if not has_docs:
         if mode == "web":
@@ -432,11 +436,14 @@ def _first_layout(has_docs: bool, mode: str = "static") -> dict[str, str]:
                     "body_attrs": ' class="files-top welcoming jv-site"',
                     "bar_hidden": " hidden",
                     "welcome_hidden": " hidden", "web_hidden": "",
+                    "home_hidden": "",
                     "welcome_reveal": WELCOME_REVEAL}
-        return {"html_attrs": "", "body_attrs": "", "bar_hidden": " hidden",
-                **hidden}
+        return {"html_attrs": "",
+                "body_attrs": ' class="jv-site"' if site else "",
+                "bar_hidden": " hidden", **hidden}
     return {"html_attrs": f' style="--chrome-h:{FIRST_CHROME_H}px"',
-            "body_attrs": ' class="files-top tabs-row-on"',
+            "body_attrs": ' class="files-top tabs-row-on'
+            + (' jv-site"' if site else '"'),
             "bar_hidden": "", **hidden}
 
 

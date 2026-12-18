@@ -404,10 +404,16 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
                                            else [v] for k, v in {
     # a figure's Trace, and View > Variables' Trace this variable
     "SemTrace": [("door", ".plot-trace-btn"), ("door", ".var-trace")],
-    "SemCollect": ("door", ".cell-collect"),
+    # a cell's Collect; and Create slides on a collection's tab, which
+    # only the editor draws
+    "SemCollect": [("door", ".cell-collect"),
+                   ("absent", "a collection's tab is drawn only by the "
+                              "editor, so Create slides on one has it")],
     "deckNew": ("door", "#welcome-new"),
     "deckNewLogbook": ("door", "#welcome-newlog"),
     "deckNewStarboard": ("door", "#welcome-newstar"),
+    # All's New's Poster
+    "deckNewPoster": ("door", "#welcome-newpost"),
     # a notes page, and one to bring Google Keep's notes into
     "deckNewNotes": [("door", "#welcome-newnotes"),
                      ("door", "#welcome-keep")],
@@ -433,12 +439,18 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     "deckOpenFolderDir": ("waits", ""),
     # the x beside an open project's name on the tab strip
     "projectClose": ("waits", ""),
+    # ...and renames it, from the name on its chip's panel
+    "projectRename": ("waits", ""),
     "deckFolders": ("absent", "Home's rows, as deckPreview"),
     "deckFolderOf": ("absent", "Home's rows, as deckPreview"),
     # the files kept in projects, on Home's lists
     "deckProjectFiles": ("absent", "Home's rows, as deckPreview"),
     "deckPinToggle": ("door", "#welcome-pres"),
     "deckRecentDrop": ("door", "#welcome-pres"),
+    "deckDelete": ("door", "#welcome-pres"),
+    # the Open pop-up leads with the open project's files; no project is
+    # open before the editor is
+    "projOn": ("absent", "no project is open before the editor is"),
     "deckChoose": ("door", "#welcome-pres"),
     "deckLastTab": ("absent", "no deck's or collection's tab is open, so "
                               "closing the last notebook goes Home"),

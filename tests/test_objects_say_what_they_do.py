@@ -92,7 +92,9 @@ def test_arrange_lines_up_spaces_out_and_stacks_under_headings():
     # a heading stands down with its rows, and says what one object lines
     # up with
     sync = lift_fn(assets.deck_js(), "arrangeMenuSync")
-    assert "'Align to the margins':'Align to the page'" in sync
+    assert "var say=n===1?'Align to the '+alignTo():'Align';" in sync
+    to = lift_fn(assets.deck_js(), "alignTo")
+    assert "?'margins':'page';" in to and "return 'screen';" in to
     assert "if(h.hidden!==!any) h.hidden=!any;" in sync
     assert "if(one&&n<1) hide=true;" in sync
 
@@ -111,8 +113,8 @@ def test_every_size_match_is_in_same_size():
 def test_match_holds_every_make_these_match_verb():
     fn = lift_fn(assets.deck_js(), "matchMenuAt")
     # the wording for the two directions, then the rest
-    for row in ("row('Next object takes this look',",
-                "row('This takes the next object’s look',",
+    for row in ("row('Copy this look to the next object',",
+                "row('Copy the next object’s look to this',",
                 "check('Multi-select',",
                 "menuHead(m,'what is matched');",
                 "row('Make every '+kind+' match this',",
@@ -279,8 +281,8 @@ def test_the_review_wording():
                 "chart, guides'",
                 "menuHead(m,'link');", "menuHead(m,'default style');",
                 "return 'Master: '+((mm&&mm.name)||'none');",
-                "row('Next object takes this look',",
-                "row('This takes the next object\\u2019s look',",
+                "row('Copy this look to the next object',",
+                "row('Copy the next object’s look to this',",
                 "row('Arrange these like a group you click',"):
         assert say in sel, say
     for gone in ("'component'", "Detach this one", "' instance'",

@@ -33,6 +33,7 @@ PURE = ("jnColors", "jnColor", "jnIdOk", "jnId", "jnDueOk", "jnLabelOf",
         "jnNorm", "jnItemH", "jnAliasesOf",
         "jnLinkAttrs", "jnNormCards", "jnNumber", "jnBoardNorm",
         "jnViewsNorm", "jnViewKinds",
+        "jnTblLayNorm", "jnTblNorm", "jnThWords",
         "jnDayMs", "jnPropsNorm", "jnPropDefsNorm", "jnTypeNorm",
         "jnTypesNorm", "jnTypeIcons", "jnPropKinds", "jnTypesStart",
         "jnTypesFrom", "jnEmpty", "jnKbChoices", "jnKbBy", "jnKbCols",
@@ -174,7 +175,8 @@ def test_the_doors_are_wired():
     assert 'id="jn-c-fold"' in html
     assert "else if(k==='fold') field('fold',note.fold?null:1);" in deck
     card = lift_fn(deck, "jnCard")
-    assert "if(fold) words.appendChild(jnEl('h3','jn-title',jnName(n)));" in card
+    assert ("if(fold) words.appendChild(t&&n.th?titleEl()"
+            ":jnEl('h3','jn-title',jnName(n)));") in card
     assert "if(chips.firstChild&&!fold) inn.appendChild(chips);" in card
 
 

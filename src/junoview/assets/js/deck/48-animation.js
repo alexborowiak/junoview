@@ -372,13 +372,13 @@
     var ac=arrivalClicks(s,selAnnot,'focus');
     var own=!ac.list.some(function(x){return x.c===ac.now;});
     cfgChip(row,bic('locate'),'On a click of its own',own,
-      'Adds a click on which this is the point',function(){
+      'Adds one click to highlight this object',function(){
         if(!own){claimSet(s,ac.tl,selAnnot,'focus',null);put();}});
     ac.list.forEach(function(x){
       var who=x.who;
       if(who.length>26) who=who.slice(0,25)+'…';
       cfgChip(row,bic('together'),'When '+who+' arrives',ac.now===x.c,
-        'On the click that arrives',function(){
+        'Highlights on that object’s click',function(){
           claimSet(s,ac.tl,selAnnot,'focus',x.c);put();});
     });
   }
@@ -452,16 +452,16 @@
       });
       m.appendChild(b);
     }
-    menuHead(m,'when it goes');
+    menuHead(m,'when this object leaves');
     row('Stays on the slide',
-      'What every object did before this existed','none',now==null,
+      'It does not leave until the slide changes','none',now==null,
       function(){delete a.out;});
     /* every click something arrives on, bullets included */
     var idx=selAnnot,ac=arrivalClicks(s,idx,'out'),hit=false;
     ac.list.forEach(function(x){
       if(ac.now===x.c) hit=true;
       row('Goes when '+x.who.slice(0,34)+' arrives',
-        'On one click, that arrives and this goes','exit',ac.now===x.c,
+        'On one click, that appears and this leaves','exit',ac.now===x.c,
         function(){claimSet(s,ac.tl,idx,'out',x.c);});
     });
     row('Goes on one more click at the end',
@@ -1181,7 +1181,7 @@
           var cur3=(a2&&a2.anim&&a2.anim.sync)||'';
           ss.innerHTML='';
           var o0=document.createElement('option');
-          o0.value='';o0.textContent='no flip book';ss.appendChild(o0);
+          o0.value='';o0.textContent='nothing';ss.appendChild(o0);
           books.forEach(function(p){
             if(!p.a.fid) p.a.fid=flipId();
             var o=document.createElement('option');
@@ -1778,7 +1778,7 @@
             function(){a.paths.splice(cl.j,1);
               if(!a.paths.length) delete a.paths;
               renumber(s);commit(s);},false]);
-          else if(cl.k==='page') acts.push(['\u21ba Back to book',
+          else if(cl.k==='page') acts.push(['↺ Show all pages together again',
             'Put the pages back as a run straight after the book arrives',
             function(){delete a.pgAt;renumber(s);commit(s);},false]);
           else if(first) acts.push(['\u2715 Remove','Take the animation off \u2014 the object '
@@ -1884,7 +1884,8 @@
       });
       mopLate(s2);
       revealCount=0;commit(s2);
-      toast(order.length+' items, one per click');
+      toast(order.length===1?'1 object, 1 click'
+        :order.length+' objects, one per click');
     });
     var tog=$('#anim-together');
     if(tog) tog.addEventListener('click',function(){
@@ -1936,9 +1937,9 @@
       var all=n+nx+nm+nf+np;
       if(!all){
         toast(left
-          ?('Nothing here has an entrance, exit or movement, but the '
-            +'slide still takes '+left+' more click'+(left===1?'':'s')
-            +' — that is its flip book')
+          ?('Nothing here is animated. The slide still takes '
+            +left+' more click'+(left===1?'':'s')
+            +' for its flip book')
           :'Nothing on this slide is animated');
         return;
       }

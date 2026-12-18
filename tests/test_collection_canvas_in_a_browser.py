@@ -6,7 +6,8 @@ Chromium): set ``JUNOVIEW_BROWSER_TESTS=1``. The pure halves (the shape
 checks, the masonry, the zoom about a point, the edge shift, undo's
 snapshot) run in the ordinary suite (test_collections.py).
 
-1. Canvas places every box without overlap. A drag moves one box and a
+1. Canvas places every box without overlap, fitted to the view in the
+   columns that fill it (Arrange too). A drag moves one box and a
    corner resizes it without drawing the collection again (a mark on
    another box survives). Ctrl+Z undoes the resize and the move and
    Ctrl+Y redoes. The zoom buttons and Fit all work, the filters hide a box
@@ -238,11 +239,26 @@ def _boxes(pg):
 
 
 def _placed(pg):
-    # a box the Filters hide is placed when it first shows
+    # a box the Filters hide is placed when it first shows; a canvas laid
+    # out for the first time is done once its boxes fill the view
+    # (colFillView), when the placing is over
     pg.wait_for_function(
-        "s=>{const v=document.querySelector(s+' .col-view');return !!v"
+        "s=>{const v=document.querySelector(s+' .col-view');const A=window"
+        ".SemApp||{},sh=A.shells&&A.shells[A.active],cv=sh&&sh._cv;"
+        "return !!v&&!(cv&&cv.placing)"
         "&&!document.querySelector(s+' .col-box.col-unplaced:not(.col-gone)"
         "')}", arg=_COL, timeout=8000)
+
+
+def _at_100(pg):
+    """the canvas at 100%, scrolled to its top left: where a canvas laid
+    out for the first time is fitted to the view, the drags and clicks
+    below are measured at 100%"""
+    _click(pg, r"^\d+%$")
+    pg.evaluate("s=>{const v=document.querySelector(s+' .col-view');"
+                "v.scrollTop=0;v.scrollLeft=0}", _COL)
+    pg.wait_for_timeout(200)
+    assert _zoom(pg)[0] == "100%"
 
 
 def _overlaps(boxes):
@@ -310,6 +326,13 @@ def test_the_canvas_moves_sizes_zooms_and_keeps_it(app):
     assert pg.evaluate("s=>document.querySelector(s+' .col-seg-b[aria-"
                        "pressed=\"true\"]').textContent.trim()",
                        _COL) == "Canvas"
+    # it opens fitted, in columns that fill the view: more than the two
+    # the view holds at 100%, every box on screen
+    assert int(_zoom(pg)[0].rstrip("%")) < 100
+    assert len({b["x"] for b in bx}) > 2
+    assert pg.evaluate(_ALL_IN_VIEW, _COL) == []
+    # (the drags below are measured at 100%)
+    _at_100(pg)
     # ---- a drag by the head moves that box and draws nothing again
     pg.evaluate("s=>{document.querySelectorAll(s+' .col-box')[1].__mark=1}",
                 _COL)
@@ -427,6 +450,7 @@ def test_at_1280_by_600_the_canvas_has_the_window(app, theme):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.evaluate("t=>document.body.classList.toggle('light',t==='light')",
                 theme)
     for outline in (False, True):
@@ -824,6 +848,7 @@ def test_a_kept_plotly_figure_fits_its_box(make_app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     fit = ("s=>[...document.querySelectorAll(s+' .col-box .plotly-embed')]"
            ".map(d=>{const v=d.querySelector('.main-svg');return [d.__jvDrawn"
            "||0,d.clientWidth,v?+v.getAttribute('width'):0]})")
@@ -891,6 +916,7 @@ def test_arrange_just_after_the_filters_leaves_no_box_on_another(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.wait_for_timeout(1500)
     _code_to(pg, "hidden")
     pg.wait_for_timeout(150)
@@ -924,6 +950,7 @@ def test_an_undo_after_a_box_grew_leaves_no_box_on_another(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.wait_for_timeout(1500)
     # the highest box with code, in view
     cid = pg.evaluate(
@@ -983,6 +1010,7 @@ def test_the_header_stays_put_when_a_canvas_takes_the_window(app):
         nm = _collection(pg)
         _click(pg, "^Canvas$")
         _placed(pg)
+        _at_100(pg)
         pg.wait_for_timeout(600)
         ids = ["doc-find", "doc-full", "doc-present", "doc-autoslides",
                "filters-toggle"]
@@ -1045,6 +1073,7 @@ def test_arrange_at_once_after_code_on_measures_where_the_folds_end(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.wait_for_timeout(1500)
     for wait in (0, 300):
         _code_to(pg, "collapsed")
@@ -1075,6 +1104,7 @@ def test_the_filters_changed_on_the_feed_are_measured_on_the_canvas(app):
     nm = _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.wait_for_timeout(1500)
     _code_to(pg, "hidden")
     _settled(pg)
@@ -1118,6 +1148,7 @@ def test_arrange_after_a_reload_waits_for_no_picture(app):
     nm = _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.wait_for_timeout(2500)
     pg.reload(wait_until="load")
     _loaded(pg)
@@ -1164,6 +1195,7 @@ def test_arrange_while_a_box_is_held_lets_it_go(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.wait_for_timeout(1500)
     ids = [b["id"] for b in _boxes(pg) if not b["gone"]]
     # ---- a box held mid-drag
@@ -1237,6 +1269,7 @@ def test_what_is_fixed_to_the_right_stays_put_across_a_switch(app):
         nm = _collection(pg)
         _click(pg, "^Canvas$")
         _placed(pg)
+        _at_100(pg)
         pg.wait_for_timeout(600)
         pg.locator("[role=tab]").filter(
             has_text="example_climate").first.click()
@@ -1359,6 +1392,7 @@ def test_text_size_leaves_no_box_on_another(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.wait_for_timeout(1500)
     pg.evaluate(_ARRANGE, _COL)
     _settled(pg)
@@ -1397,6 +1431,7 @@ def test_boxes_the_filters_bring_back_lie_on_no_box(app):
     nm = _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.wait_for_timeout(1200)
     for feed in (False, True):
         _filter_to(pg, "tv-code", "visible")
@@ -1443,6 +1478,7 @@ def test_undoing_an_arrange_made_after_a_box_grew(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.wait_for_timeout(1200)
     _filter_to(pg, "tv-markdown", "collapsed")
     _settled(pg)
@@ -1543,6 +1579,7 @@ def test_a_short_fuzz_leaves_no_box_on_another_that_is_not_yours(app):
     nm = _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.wait_for_timeout(1200)
     nb = pg.locator("[role=tab]").filter(has_text="example_climate").first
     filt = ("tv-code", "tv-markdown", "tv-output", "tv-plots")
@@ -1775,6 +1812,7 @@ def test_a_box_grown_while_its_linked_cards_are_hidden_is_measured(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     _settled(pg)
     _filter_to(pg, "tv-code", "hidden", gap=150)
     _settled(pg)
@@ -1839,6 +1877,7 @@ def test_a_box_you_drop_is_exactly_where_you_put_it(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     _settled(pg)
     t0 = _true(pg)
     col0 = sorted((v["y"], k) for k, v in t0.items() if v["x"] == 24)
@@ -1872,7 +1911,9 @@ def test_a_box_you_drop_is_exactly_where_you_put_it(app):
     _settled(pg)
     t3 = _true(pg)
     col = sorted((v["y"], k) for k, v in t3.items() if v["x"] == 24)
-    a_, b_ = col[3][1], col[4][1]
+    # (the column's last two: the columns fill the view, so a column holds
+    # only a few boxes)
+    a_, b_ = col[-2][1], col[-1][1]
     ty = (t3[a_]["y"] + t3[a_]["h"] - 40) // 8 * 8   # on its last 40px
     before = _still(pg)
     _head_to(pg, b_, 24, ty)
@@ -1894,6 +1935,7 @@ def test_a_new_note_covers_nothing_and_shows_whatever_the_filters(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     _settled(pg)
     _cvq(pg, "cv.view.scrollTop=300*cv.z")
     pg.wait_for_timeout(300)
@@ -1942,6 +1984,7 @@ def test_a_width_alone_names_nothing_new(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     _settled(pg)
     t0 = _true(pg)
     col = sorted((v["y"], k) for k, v in t0.items() if v["x"] == 24)
@@ -1988,6 +2031,7 @@ def test_text_size_on_a_canvas_measures_in_short_tasks(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     _settled(pg)
     pg.click("#ab-tab-view")
     pg.wait_for_timeout(200)
@@ -2025,6 +2069,7 @@ def test_a_box_shown_again_is_measured_before_arrange_places_it(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     _settled(pg)
     _code_to(pg, "collapsed")
     _settled(pg)
@@ -2063,6 +2108,7 @@ def test_a_box_moved_before_the_canvas_settles_stays_where_you_put_it(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     _filter_to(pg, "tv-code", "collapsed", gap=150)
     _settled(pg)
     t0 = _true(pg)
@@ -2126,6 +2172,7 @@ def test_a_narrowing_undone_moves_nothing(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     before = _settled(pg)
     t0 = _true(pg)
     col = sorted((v["y"], k) for k, v in t0.items() if v["x"] == 24)
@@ -2173,6 +2220,7 @@ def test_a_window_made_taller_is_measured_off_screen_too(app, w, h0, h1):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     pg.evaluate(_ARRANGE, _COL)
     _settled(pg)
     t0 = _true(pg)
@@ -2210,6 +2258,7 @@ def test_a_box_changed_since_it_was_drawn_is_measured_when_drawn_again(
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     _filter_to(pg, "tv-code", "visible", gap=150)
     _settled(pg)
     a = _cvq(pg, "return cv.model.items.map(i=>i.id).find(i=>!!cv.boxes[i]"
@@ -2265,6 +2314,7 @@ def test_a_drop_just_after_a_growth_stays_and_names_nothing(app, w, h, delay):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     _filter_to(pg, "tv-code", "collapsed", gap=150)
     _settled(pg)
     t0 = _true(pg)
@@ -2314,6 +2364,7 @@ def test_a_box_widened_across_a_higher_one_stays_where_it_is(app, by):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     _settled(pg)
     t0 = _true(pg)
     col0 = sorted((v["y"], k) for k, v in t0.items() if v["x"] == 24)
@@ -2360,6 +2411,7 @@ def test_the_heads_count_is_whole_or_not_drawn(app, w, h):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     for outline in (False, True, False):
         pg.evaluate("o=>document.body.classList.toggle('tocshow',o)",
                     outline)
@@ -2384,6 +2436,7 @@ def test_the_heads_row_unfolds_when_the_window_grows_back(app):
     _collection(pg)
     _click(pg, "^Canvas$")
     _placed(pg)
+    _at_100(pg)
     row = ("s=>{const t=document.querySelector(s+' .col-tools');return {"
            "fold:t.querySelectorAll('.ct-fold').length,more:!!t.querySelector("
            "'.ct-more:not([hidden])'),over:t.scrollWidth-t.clientWidth}}")

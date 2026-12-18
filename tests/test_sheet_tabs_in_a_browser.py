@@ -74,7 +74,7 @@ def _open(site, deck="Course overview", **kw):
     # opened from their rows there
     if pg.evaluate("SemApp.projPage&&SemApp.projPage()==='empty'"):
         open_from_file_control(pg)
-    pg.wait_for_function("document.querySelector('#sht-tabs .sht-tab.on')",
+    pg.wait_for_function("document.querySelector('#deck-sheets:not([hidden])')",
                          timeout=20000)
     time.sleep(0.8)
     return pw, browser, pg, errors
@@ -271,9 +271,14 @@ def test_a_projects_bar_shows_open_files(site):
           '#pjt-list .pjt-deck .nm')].map(e=>e.textContent)""") == [
             "Week 1 lecture", "Week 2 lecture", "Week 3 lecture",
             "Week 4 lecture"]
+        # the Files list is folded at the side until it is pointed at
+        page.mouse.move(12, 180, steps=3)
+        time.sleep(0.8)
         c = center(page, "#pjt-list .pjt-row", 0, "Week 3 lecture")
+        assert c[0] - c[2] / 2 >= 0, c
         page.mouse.move(c[0], c[1], steps=3)
         page.mouse.dblclick(c[0], c[1])
+        page.mouse.move(700, 400, steps=3)
         time.sleep(0.8)
         assert _names(page) == ["Week 1 lecture", "Week 3 lecture"]
         assert (_lit(page) or "").strip() == "Week 3 lecture"

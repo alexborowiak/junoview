@@ -89,9 +89,15 @@ def _open(site, light=False, w=1366):
     return pw, browser, pg, errors
 
 
+#: the tabs under the slide of a presentation in one piece: none, since its
+#: own tab at the top names it
+ONE: list = []
+
+
 def _choose(page, name):
     page.evaluate("(n) => SemApp.deckChoose(n)", name)
-    page.wait_for_function("document.querySelector('#sht-tabs .sht-tab.on')",
+    page.wait_for_function("(n)=>SemApp.deckState().name===n&&"
+                           "document.querySelector('#deck-sheets')", arg=name,
                            timeout=20000)
     time.sleep(0.6)
 
@@ -152,7 +158,7 @@ def _undo(page):
 
 
 def test_combine_split_every_ten_slides_and_ctrl_z(page):
-    assert _tabs(page) == [[LONG, 25]]
+    assert _tabs(page) == ONE
     click(page, "#rbn-tab-home")
     # Home's Sections (no Parts tab)
     row = page.evaluate("""() => [...document.querySelectorAll(
@@ -172,21 +178,21 @@ def test_combine_split_every_ten_slides_and_ctrl_z(page):
         "slides 1–10", "slides 11–20", "slides 21–25"]
     assert d["ok"] == "Split into 3" and not d["okOff"]
     assert "The first keeps its name" in d["says"]
-    assert _tabs(page) == [[LONG, 25]]
+    assert _tabs(page) == ONE
     # the number is the plan: 30 is one presentation, nothing to split
     page.fill("#spl-slides", "30")
     time.sleep(0.3)
     d = _dlg(page)
     assert d["list"] == [] and d["okOff"]
     assert d["says"] == (f"“{LONG}” is 25 slides, not over 30: it stays "
-                         "one presentation.")
+                         "one section.")
     page.fill("#spl-slides", "12")
     time.sleep(0.3)
     assert _dlg(page)["ok"] == "Split into 3"
     # Escape is Cancel: nothing changed
     page.keyboard.press("Escape")
     time.sleep(0.3)
-    assert not _dlg(page)["open"] and _tabs(page) == [[LONG, 25]]
+    assert not _dlg(page)["open"] and _tabs(page) == ONE
     # kept for the next time; Enter in the box is Split
     page.evaluate("document.getElementById('pz-split').click()")
     time.sleep(0.45)
@@ -203,7 +209,7 @@ def test_combine_split_every_ten_slides_and_ctrl_z(page):
     assert _heads(page) == [f"{LONG} (2)", f"{LONG} (3)"]
     # one Ctrl+Z puts it back
     _undo(page)
-    assert _tabs(page) == [[LONG, 25]]
+    assert _tabs(page) == ONE
 
 
 def test_split_by_size_counts_the_pictures(site):
@@ -232,14 +238,14 @@ def test_split_by_size_counts_the_pictures(site):
         time.sleep(0.4)
         d = _dlg(pg)
         assert d["okOff"] and " MB, not over 50 MB: it stays one " \
-            "presentation." in d["says"]
+            "section." in d["says"]
         pg.fill("#spl-mb", "0.4")
         time.sleep(0.4)
         click(pg, "#spl-ok")
         assert len(_tabs(pg)) == 6
         assert [t[1] for t in _tabs(pg)] == [2] * 6
         _undo(pg)
-        assert _tabs(pg) == [[HEAVY, 12]]
+        assert _tabs(pg) == ONE
         assert not errors, errors
     finally:
         browser.close()
@@ -286,7 +292,7 @@ def test_a_thumbnails_right_click_makes_the_rest_a_new_presentation(page):
     c = center(page, "#film-list .film-sec:not(.film-talk)")
     page.mouse.click(c[0], c[1], button="right")
     time.sleep(0.4)
-    click(page, "#film-menu .vw-opt", 0, "Split this presentation")
+    click(page, "#film-menu .vw-opt", 0, "Split this section")
     d = _dlg(page)
     assert d["t"] == "Split “Second half”" and d["whichShown"]
     assert [o[0] for o in d["opts"]] == [f"{LONG} — 5 slides",
@@ -308,7 +314,7 @@ def test_a_thumbnails_right_click_makes_the_rest_a_new_presentation(page):
     assert not _dlg(page)["open"]
     # one Ctrl+Z: one presentation again
     _undo(page)
-    assert _tabs(page) == [[LONG, 25]]
+    assert _tabs(page) == ONE
 
 
 def test_a_linked_presentation_is_split_where_it_lives(site):

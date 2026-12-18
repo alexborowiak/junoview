@@ -37,7 +37,7 @@
       .then(function(r){
         return r.json().catch(function(){return {};}).then(function(j){
           if(r.ok) return j;
-          var e=new Error(j.error||('the server said '+r.status));
+          var e=new Error(j.error||('the server did not answer properly ('+r.status+')'));
           e.status=r.status;e.body=j;throw e;
         });
       });
@@ -135,8 +135,8 @@
   /* the pictures a save named that the server does not hold, sent */
   function liveAssetsUp(L,missing){
     return Promise.all((missing||[]).map(function(h){
-      if(!liveBlobs[h]) return Promise.reject(new Error('a picture this '
-        +'save names is no longer here'));
+      if(!liveBlobs[h]) return Promise.reject(new Error('a picture is '
+        +'missing, so the last change was not sent'));
       return liveApi(L.srv,'PUT','/rooms/'+L.room+'/assets/'+h,
         {data:liveBlobs[h]},L.token);
     }));
@@ -1111,7 +1111,7 @@
       {me:LIVE.me,leaving:true},LIVE.token).catch(function(){});
     LIVE=null;livePill();liveCopiesGate();livePanelClose();
     liveFollowStop();
-    if(!quiet) toast('Stopped sharing live here. The presentation stays on the server');
+    if(!quiet) toast('You left live share. The presentation stays on the server');
   }
   function liveHere(){
     /* a follower is never on the list of who is here */
@@ -1697,7 +1697,7 @@
       liveApi(L.srv,'POST','/rooms/'+L.room+'/settings',
         {copies:ck.checked},L.token).then(function(j){
         if(LIVE===L){L.copies=j.copies!==false;livePanelDraw();}
-      }).catch(function(e){toast('Could not change it: '+e.message);});
+      }).catch(function(e){toast('Could not change the setting: '+e.message);});
     });
     cp.appendChild(ck);
     cp.appendChild(liveEl('span','',' Allow copies (download, print, '
@@ -1767,7 +1767,7 @@
         liveCopy(liveLinkOf(L.at||{base:'',tail:''},L.room,inv.id));
         liveLinksLoad();
         if(inv.role==='follow') liveWhoAmI();
-      }).catch(function(e){toast('Could not make it: '+e.message);});
+      }).catch(function(e){toast('Could not make the link: '+e.message);});
     });
   }
   /* the server's log: who changed what, newest first; a slide named in
@@ -1948,7 +1948,7 @@
           liveLinksLoad();
           copy(inv.id);
         });
-      }).catch(function(e){toast('Could not make it: '+e.message);});
+      }).catch(function(e){toast('Could not make the link: '+e.message);});
   }
   /* The chat page: a window of its own. It uses this browser's sign-in
      for the room when it has one (a new window), else the link's
@@ -2681,7 +2681,7 @@
           liveLeadLast='';liveLeadSoon();
           toast('Started again: followers keep only what you show from '
             +'now',6000);
-        }).catch(function(e){toast('Could not do it: '+e.message,8000);});
+        }).catch(function(e){toast('Could not start again: '+e.message,8000);});
     });
   }
   /* whether this page may send where it is: nobody holds control, this
@@ -2742,11 +2742,12 @@
         L.paused=!!j.paused;liveAirDraw();livePill();livePanelDraw();
         if(!L.paused){liveLeadLast='';liveLeadSoon();}
         toast(L.paused?'Paused: the people following along see a paused '
-          +'screen':'Live: the people following along see this again',5000);
+          +'screen':'Sharing again: the people following along see your '
+          +'slides',5000);
       }).catch(function(e){
         if(LIVE!==L) return;
         L.paused=!want;liveAirDraw();livePill();
-        toast('Could not change it: '+e.message,8000);
+        toast('Could not '+(want?'pause':'carry on')+': '+e.message,8000);
       });
   }
   function liveTakeControl(){

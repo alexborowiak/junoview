@@ -434,7 +434,7 @@
       what:(n===1?'Its slide ':'Its '+partCount(n)+' ')+(was
         ?(n===1?'takes':'take')+' the place of “'+was.deck+'”’s'
         :(n===1?'goes':'go')+' at the end')
-        +', read only here and kept in step with “'+name+'”.',
+        +', read only here. It updates from “'+name+'”.',
       ok:'Link it in'},function(y){
       if(y!==true){then(null);return;}
       then(relink?partRelink(relink,name):partAdd(name));
@@ -529,7 +529,7 @@
   }
   /* Choose another: a part that cannot be found, pointed somewhere else */
   function partRelink(id,name){
-    var l=partLink(id); if(!l) return 'That part is gone';
+    var l=partLink(id); if(!l) return 'That linked presentation is gone';
     var was=l.deck;
     delete pres.sections[id].link;
     var why=partRefusal(name);
@@ -645,7 +645,9 @@
   function partGuardMove(i,toSec){
     /* a copy kept read only in a folder */
     if(typeof folderRoOf==='function'&&pres&&folderRoOf(pres.name)){
-      toast('“'+pres.name+'” is a read-only copy in this project',6000);
+      toast('“'+((typeof binderShort==='function'&&binderOn()
+        &&binderShort(binderOn(),{deck:pres.name}))||pres.name)
+        +'” is read only in this project',6000);
       return true;
     }
     var s=(pres.slides||[])[i],id=partOfSlide(s);
@@ -987,8 +989,8 @@
     body.appendChild(ul);
     /* the add buttons sit under the list they add to */
     var adds=document.createElement('div');adds.className='ct-add';
-    var nw=partBtn('plus','New presentation','A new presentation in this '
-      +'one, at the end',function(){
+    var nw=partBtn('plus',bn?'New presentation':'New section',bn
+      ?'A new presentation in this project':'A new section, at the end',function(){
         if(bn){partsClose();projNewIn(bn,'','presentation');return;}
         partNewHere(function(why){
           renderParts();
@@ -997,7 +999,7 @@
       });
     nw.id='prt-new';adds.appendChild(nw);
     var add=partBtn('newdeck','Link a presentation in','Add one of your '
-      +'presentations at the end, kept in step',function(){
+      +'presentations at the end, linked',function(){
         if(bn){binderAddDialog(bn,'link');return;}
         partsPicking={};renderParts();partsSay('');});
     add.id='prt-add';adds.appendChild(add);
@@ -1148,7 +1150,7 @@
         var up=partsRefresh(true);
         if(up.length){markDirty();refresh();}
         renderParts();
-        partsSay(up.length?(partNames(up)+' back to the original')
+        partsSay(up.length?(partNames(up)+' now matches the original')
           :'Nothing to discard');
       },'prt-headbtn');
     upAll.id='prt-upall';head.appendChild(upAll);

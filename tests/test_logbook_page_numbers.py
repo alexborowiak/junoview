@@ -18,7 +18,7 @@ from junoview.notebook.presentations import furniture, page_numbers
 
 FNS = ("lbEnRoman", "lbPnNorm", "lbPnText", "lbPageNoIn", "lbPnPut", "lbPnTake",
        "lbPageNoOf", "lbEoOn", "lbEoEven", "lbHfOn", "lbHfFirst",
-       "lbHfAs", "lbHfMirror", "lbEoSet",
+       "lbHfAs", "lbHfSame", "lbEoSet",
        "lbHfTidy", "lbEvenNorm", "lbNoNumber")
 
 
@@ -157,15 +157,15 @@ def test_the_first_page_wears_its_own_words_or_none():
     assert [w[0] for w in _wears(p)] == ["F", "A"]
 
 
-def test_the_switch_starts_the_even_pages_as_the_odd_mirrored():
+def test_the_switch_starts_the_even_pages_as_the_odd():
     got = _run("(function(){pres={slides:[],head:{text:'H'},foot:{text:'{n}',"
                "align:'right'}};lbEoSet(true);var a=JSON.parse(JSON.stringify(pres));"
                "pres.head.even.text='mine';lbEoSet(false);lbEoSet(true);"
                "return [a,pres.head.even.text,"
-               "lbHfMirror({text:'x',align:'center'})];})()")
+               "lbHfSame({text:'x',align:'center'})];})()")
     assert got[0]["lbeo"] == 1
-    assert got[0]["head"]["even"] == {"text": "H", "align": "right"}
-    assert got[0]["foot"]["even"] == {"text": "{n}"}
+    assert got[0]["head"]["even"] == {"text": "H"}
+    assert got[0]["foot"]["even"] == {"text": "{n}", "align": "right"}
     assert got[1] == "mine" and got[2] == {"text": "x", "align": "center"}
 
 

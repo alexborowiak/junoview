@@ -2,8 +2,13 @@
  {
   "img": "step-1.webp",
   "caption": "Go to slide 2, the slide whose layout should change",
-  "alt": "Two slides side by side: on slide 1 the title is top left, on slide 2 the title is at the bottom and the chart is on the right.",
-  "ring": null,
+  "alt": "Slide 2 of the Arctic talk picked in the thumbnails: the title at the bottom and the chart on the right, where slide 1 has the title top left.",
+  "ring": [
+   41,
+   357,
+   188,
+   102
+  ],
   "zoom": null
  },
  {
@@ -11,14 +16,14 @@
   "caption": "Design tab: click Match slide, then Match this to another",
   "alt": "The Design tab's Match slide menu open on slide 2, with Match this to another picked.",
   "ring": [
-   837,
-   171,
-   344,
-   62
+   844,
+   149,
+   281,
+   46
   ],
   "zoom": [
-   729,
-   40,
+   704,
+   10,
    560,
    325
   ]
@@ -28,14 +33,14 @@
   "caption": "Click the slide whose layout slide 2 should take",
   "alt": "A bar across the top asks which thumbnail's layout slide 2 should take; slide 1's thumbnail is outlined.",
   "ring": [
-   12,
-   221,
-   267,
-   139
+   41,
+   190,
+   188,
+   102
   ],
   "zoom": [
    0,
-   128,
+   78,
    560,
    325
   ]
@@ -45,10 +50,10 @@
   "caption": "After the click, slide 2 is laid out like slide 1",
   "alt": "Slide 2 rearranged: title top left, chart large at left, note at right, as on slide 1.",
   "ring": [
-   402,
-   274,
-   1077,
-   568
+   279,
+   186,
+   1265,
+   716
   ],
   "zoom": null
  }

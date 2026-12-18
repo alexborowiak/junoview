@@ -1,7 +1,7 @@
 """A flip-book page can be its own object.
 
 A book's pages share one box (see the letterbox note in renderAnnots). A
-page that needs its own place is taken out of the box and tied to it: the
+page that needs its own place is taken out of the box and linked to it: the
 picture becomes an ordinary object on the slide that shows with this page
 only (the a.fb/a.fbf tie captions already use), and the page stays in the
 book as a blank leaf ({own:1}) so the click stops, the numbering and every
@@ -42,9 +42,9 @@ def test_the_doors_are_the_pane_row_and_the_object_tab(out):
     assert "        act(bic('width')+' Resize page','Take page '+(i+1)+' out of the '" \
         in out
     assert "          function(){flipUnlink(a,i);},'fp-own');" in out
-    assert ("        act(bic('link')+' Back in book','Page '+(i+1)+' goes back "
-            "into the '") in out
-    assert "box as an ordinary page',function(){flipRelink(a,i);}," in out
+    assert ("        act(bic('link')+' Back in book','Make page '+(i+1)+"
+            "' the same size '") in out
+    assert "as the other pages again',function(){flipRelink(a,i);}," in out
     assert "        +(f&&f.own?' own':'');" in out
     # the Object tab's button for the page showing, named for the direction
     # it goes

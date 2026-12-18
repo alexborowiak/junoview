@@ -84,7 +84,7 @@
         out.push({kind:'figscale',sev:'warn',
           head:odd.length+' figure'+(odd.length===1?' is':'s are')
             +' shown at a different size',
-          why:'Most of this deck\u2019s figures are about '
+          why:'Most of this presentation\u2019s figures are about '
             +med.toFixed(0)+'% of the page wide; '
             +(odd.length===1?'this one is':'these are')+' '
             +odd.map(function(p){
@@ -158,8 +158,8 @@
       out.push({kind:'figsize',sev:'info',
         head:odds.length+' figure'+(odds.length===1?' uses':'s use')
           +' different type sizes from the rest',
-        why:'Most are set at '+szk[0].replace(/\|/g,', ')+'. Fix it in '
-          +'the notebook with one rcParams font size.',
+        why:'Most are set at '+szk[0].replace(/\|/g,', ')+'. Set one font '
+          +'size for every figure in the notebook (matplotlib: rcParams).',
         list:odds,
         act:null});
     }
@@ -170,8 +170,8 @@
         why:fk.map(function(nm){
           return nm+' ('+fams[nm].length+')';}).join(', ')
           +'. Read from the '+read+' SVG figure'+(read===1?'':'s')
-          +'; PNGs carry no font. Fix it in the notebook with one '
-          +'rcParams.',
+          +'; PNGs carry no font. Use one typeface for every figure in the '
+          +'notebook (matplotlib: rcParams).',
         list:fams[fk[fk.length-1]],
         act:null});
     }
@@ -585,11 +585,12 @@
       ['x','w'].forEach(function(k){
         var g=stdGeom(b.boxes,k,k==='x'?STD_POS_TOL:STD_W_TOL);
         if(g) out.push({kind:'geom',band:b,g:g,sev:'warn',
-          head:(k==='x'?'These move sideways between slides'
-                       :'These are different widths between slides'),
-          why:g.odd.length+' of '+g.all.length+' sit at a different '
+          head:(k==='x'?'Boxes not lined up between slides'
+                       :'Boxes of different widths between slides'),
+          why:g.odd.length+' of '+g.all.length+' boxes have a different '
             +(k==='x'?'left edge':'width')+' from the other '
-            +(g.all.length-g.odd.length)+'. Paging through, they jump.'});
+            +(g.all.length-g.odd.length)
+            +', so the boxes seem to jump as the slides change.'});
       });
     });
     return {findings:out,boxes:boxes.length,bands:bands,named:named,
@@ -822,7 +823,7 @@
         ?'No text boxes yet.'
         :r.styled
         ?'No text formatting differences found.'
-        :'No clear differences found. Use Style system to name text types.';
+        :'No clear differences found. Use Style system to give boxes text styles.';
       list.appendChild(msg);
       /* say what was checked: "No differences found" over an empty screen
          reads as a check that did not run. Show one line per group
@@ -893,7 +894,8 @@
   function appendFigLint(list){
     var fl=figLint();
     if(!fl.length) return;
-    menuHead(list,'figures across the deck');
+    menuHead(list,'figures across the '
+      +(kindWord(presKind(pres))||'presentation'));
     fl.forEach(function(f){list.appendChild(figRow(f));});
   }
   (function(){
@@ -1020,8 +1022,8 @@
     if(p) p.addEventListener('click',function(){
       var nm=figSafe(pres&&pres.name);
       figSave(figStylePlotly(),nm+'.plotly.json','application/json','Saved '
-        +nm+'.plotly.json: pio.templates["deck"]=json.load(open(...)) and '
-        +'pio.templates.default="deck", and Plotly figures match the slides');});
+        +nm+'.plotly.json. Load the file as a Plotly template in your '
+        +'notebook so Plotly figures match the slides');});
   }
   window.SemDeckFigStyle=function(){
     return {mpl:figStyleMpl(),plotly:figStylePlotly()};};   /* test hook */
@@ -1393,6 +1395,11 @@
     /* a tab the user chose stays when the selection is cleared (showFmt's
        way back) */
     tabCarriedTo=transient?t:'';
+    /* the Story strip is Animation's: a tab chosen for other work shuts it
+       rather than leaving it over the slide. Object stays with it, for
+       editing the slide at a stop (56-story.js). */
+    if(!transient&&t!=='animation'&&t!=='object'
+       &&typeof storyOpen==='function'&&storyOpen()) storyShow(false);
     var hadShelf=!!rbnShelfFor;
     rbnTileLines();   /* a name changed since: its tile's two lines */
     applyTab();
@@ -1486,7 +1493,7 @@
       /* the title says what clicking will do, the way #pb-auto's does */
       b.title=rbnAuto
         ?'Auto-hide is on. Click to keep the tools in place'
-        :'Roll the tools up until you reach the tab strip';
+        :'Hide the ribbon until you point at the tabs';
     });
     lsSet(RBNAUTOKEY+SCOPE,rbnAuto?'1':'0');
     applyZoom();            /* the stage just changed height */
@@ -1702,7 +1709,7 @@
   /* the editor's own state on the page: the document behind moved aside
      or covered, its rail and top bar restyled (deck.css, app.css), and
      nothing in the bar. It is left out of the key so that a fit made while
-     the editor is parked (Make as presentation fits it while its dialog
+     the editor is parked (Make slides fits it while its dialog
      is up) is the one found when the editor is shown. .parked, above, only
      moves the editor off the page and skips its drawing. */
   function ribbonBodyVolatile(c){
@@ -3051,11 +3058,60 @@
       if(body.scrollWidth<=body.clientWidth+1) return;
       body.scrollLeft+=e.deltaY;e.preventDefault();
     },{passive:false});
+    var bar=$('#edit-tools');
+    if(bar) bar.addEventListener('keydown',rbnShelfKey);
+  }
+  /* the shelf's buttons that Tab can reach, in order */
+  function rbnShelfTabbable(){
+    var body=$('#rbn-shelf-body');
+    if(!body) return [];
+    return $$('button,input,select,textarea,[tabindex]',body)
+      .filter(function(el){
+        return !el.disabled&&el.tabIndex>=0&&el.getClientRects().length>0;
+      });
+  }
+  /* The keys of an open shelf. It stands at the end of the ribbon but
+     belongs right after its fold button in the Tab order: Tab on the
+     button goes into it, Tab past its last button goes on to the control
+     after the fold button, and Shift+Tab walks the same way back.
+     Escape closes it and puts the focus on the button again. A menu open
+     inside the shelf takes Escape first (overlayBoot). */
+  function rbnShelfKey(e){
+    var g=rbnShelfFor;
+    if(!g||e.ctrlKey||e.metaKey||e.altKey) return;
+    var sh=$('#rbn-shelf'),btn=g.querySelector('.rbn-foldbtn');
+    if(!sh||!btn) return;
+    var t=e.target,inShelf=sh.contains(t);
+    if(e.key==='Escape'&&(inShelf||t===btn)){
+      e.preventDefault();e.stopPropagation();
+      rbnShelfDismiss();rbnShelfRefit();
+      btn.focus();
+      return;
+    }
+    if(e.key!=='Tab') return;
+    var list=rbnShelfTabbable();
+    if(!list.length) return;
+    /* the control after the fold button, the shelf left out */
+    function after(){
+      var all=$$('button,input,select,textarea,[tabindex]',$('#edit-tools'))
+        .filter(function(el){
+          return !sh.contains(el)&&!el.disabled&&el.tabIndex>=0
+            &&el.getClientRects().length>0;
+        });
+      return all[all.indexOf(btn)+1]||null;
+    }
+    var go=null;
+    if(inShelf){
+      if(e.shiftKey&&t===list[0]) go=btn;
+      else if(!e.shiftKey&&t===list[list.length-1]) go=after();
+    } else if(t===btn&&!e.shiftKey) go=list[0];
+    else if(e.shiftKey&&t===after()) go=list[list.length-1];
+    if(go){e.preventDefault();go.focus();}
   }
   function rbnFoldTitle(name,compact){
     return compact
       ?(name+' \u2014 click to choose')
-      :(name+' \u2014 folded while the window is narrow');
+      :(name+' \u2014 click to show its buttons');
   }
   /* the fold button's name: the group's, unless the group names it itself
      (data-fold-name: Code > Selected code folds into More) */
@@ -3110,7 +3166,15 @@
          to give a shelf either: the shelf would be a 711px block at the
          foot of the column */
       if(compact&&!deckEl.classList.contains('rbn-side')&&rbnShelfOpen(g)){
-        rbnShelfRefit();return;}
+        rbnShelfRefit();
+        /* opened from the keyboard (a click with no mouse press): the
+           focus goes into the shelf, which stands at the far end of the
+           ribbon, so Tab reaches its buttons next and not last */
+        if(!e.detail&&rbnShelfFor===g){
+          var first=rbnShelfTabbable()[0];
+          if(first) first.focus();
+        }
+        return;}
       if(!menu.hidden){overlayHide(menu);return;}
       overlayShow(btn,menu);floatMenu(btn,menu);
     });
@@ -3748,9 +3812,14 @@
     /* a name the user gave wins over the guessed kind, since a dozen rows
        saying "Shape - box" cannot be navigated */
     if(a.name) return a.name;
-    if(a.k==='image') return 'Image';
+    /* its description or file name, which tell two pictures apart */
+    if(a.k==='image'){
+      var inm=String(a.alt||a.fname||'').trim().slice(0,26);
+      return inm?'Image \u2014 '+inm:'Image';
+    }
     if(a.k==='video') return mediaLabel(a);
     if(a.k==='web') return 'Web page \u2014 '+webHost(a.url);
+    if(a.k==='camera') return 'Camera';
     /* the language and first line, which tell two code boxes apart */
     if(a.k==='code')
       return cbLangName(a.lang)+' code \u2014 '
@@ -3869,6 +3938,35 @@
     if(el) el.hidden=true;
     paneSyncBtns();
     syncPaneDock();
+  }
+  /* Each file keeps its own side panes for the session. A pane opened in
+     one file does not follow into the next file opened, where it would
+     take room from a slide it was never opened for; going back puts the
+     side tabs' panes back. Called on every arrival (openDeck). */
+  var panesFile='',panesOfFile={};
+  var PANES_BACK=['selpane','notespane','linkpane','citepane','jnpane',
+    'animpane'];
+  function panesArriving(nm){
+    if(!nm||nm===panesFile) return;
+    var open=PANE_IDS.filter(function(p){
+      var el=$('#'+p);return !!el&&!el.hidden;});
+    if(panesFile) panesOfFile[panesFile]=open;
+    panesFile=nm;
+    var want=panesOfFile[nm]||[];
+    open.forEach(function(p){if(want.indexOf(p)<0) paneHide(p);});
+    want.forEach(function(p){
+      var el=$('#'+p);
+      if(!el||!el.hidden||PANES_BACK.indexOf(p)<0) return;
+      /* drawn as its side tab draws it */
+      paneShow(p);
+      if(p==='selpane') renderSelPane();
+      else if(p==='notespane'&&typeof renderNotesPane==='function')
+        renderNotesPane();
+      else if(p==='linkpane'&&typeof renderLinkPane==='function')
+        renderLinkPane();
+      else if(p==='citepane'&&typeof rpDraw==='function') rpDraw();
+      else if(p==='jnpane'&&typeof jnPaneDraw==='function') jnPaneDraw();
+    });
   }
   /* the open pane still in its default place, if any (syncPaneDock) */
   function dockedPane(){
@@ -4205,11 +4303,10 @@
        playback order does the animation pane's job in place, so it is a
        toggle and not a fourth panel to keep in step. */
     tool(bic(spByBuild?'objects':'play')
-      +(spByBuild?' By layer':' By build'),
+      +(spByBuild?' By layer':' By click'),
       spByBuild
-        ? 'Back to stacking order — what is in front of what'
-        : 'Read the slide in playback order instead, one heading per '
-          +'click',
+        ? 'Show what is in front of what'
+        : 'Show in the order things appear, one heading per click',
       true,
       function(){spByBuild=!spByBuild;renderSelPane();});
     /* the click-everything mode, reachable from the list of the things
@@ -4323,7 +4420,7 @@
         if(!grp.items.length){
           var e2=document.createElement('div');
           e2.className='selpane-empty';
-          e2.textContent='nothing arrives here';
+          e2.textContent='Nothing appears on this click';
           list.appendChild(e2);
           return;
         }
@@ -4654,7 +4751,7 @@
               commit();
             },
             f[0]==='none'
-              ?'No build: there from the start of the slide'
+              ?'No animation: on the slide from the start'
               :('Arrives on its own click, '+f[1].toLowerCase()),
             fxIcon(f[0]),isNow);
         });
@@ -4668,7 +4765,7 @@
       rowIn('Stays on the slide',function(){
         delete live().out;
         commit();
-      },'What every object did before this existed',bic('none'),
+      },'It does not leave until the slide changes',bic('none'),
         nowOut==null);
       /* every click something arrives on, bullets included */
       var s4=pres.slides[cur],ac=arrivalClicks(s4,idx,'out'),hit=false;

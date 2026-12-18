@@ -86,10 +86,12 @@ from .state import (
 )
 from .vcs import (
     CELL_HISTORY_COMMITS,
+    _git_branches,
     _git_cell_version,
     _git_commit_file,
     _git_file_log,
     _git_info,
+    _git_logbook_sides,
     _git_rel_path,
     _git_repo_files,
     _git_show_bytes,
@@ -506,6 +508,12 @@ def _make_handler(state: _AppState):
                     from .live import local_status, local_stop
                     self._json(local_stop() if url.path == "/api/livestop"
                                else local_status())
+                elif url.path.startswith("/api/remote"):
+                    # the phone remote (server/remote.py): a server of its
+                    # own, on the network only once the presenter presses
+                    # "Let a phone on this network connect"; this one stays
+                    # on 127.0.0.1 and the phone never reaches it
+                    self._json(self._remote(url.path, body))
                 elif url.path == "/api/parse":
                     self._json(self._parse_nb(body))
                 elif url.path == "/api/save":
@@ -561,12 +569,36 @@ def _make_handler(state: _AppState):
                     self._json(self._cell_history(body))
                 elif url.path == "/api/cellversion":
                     self._json(self._cell_version(body))
+                elif url.path == "/api/gitbranches":
+                    # Merge a branch into a logbook: what it can take from
+                    self._json(_git_branches(state.project_path))
+                elif url.path == "/api/gitmerge":
+                    self._json(self._git_merge(body))
                 else:
                     self._json({"error": "not found"}, 404)
             except FileNotFoundError as e:
                 self._json({"error": str(e)}, 404)
             except Exception as e:          # noqa: BLE001 -- surfaced in UI
                 self._json({"error": f"{type(e).__name__}: {e}"}, 400)
+
+        def _remote(self, path: str, body: dict) -> dict:
+            """The phone remote's three verbs: start listening for a
+            phone, say where the show is and take its presses, stop."""
+            from .remote import (
+                remote_start,
+                remote_status,
+                remote_stop,
+                remote_sync,
+            )
+            if path == "/api/remotestart":
+                return remote_start()
+            if path == "/api/remotesync":
+                return remote_sync(body.get("show"))
+            if path == "/api/remotestop":
+                return remote_stop()
+            if path == "/api/remotestatus":
+                return remote_status()
+            raise FileNotFoundError("not found")
 
         def _read_image(self, body: dict) -> dict:
             return read_image_at(state.root, body.get("path"))
@@ -901,6 +933,17 @@ def _make_handler(state: _AppState):
             if not any(e["id"].lower() == commit.lower() for e in entries):
                 raise FileNotFoundError("commit is not in this cell history")
             return _git_cell_version(f, commit, anchor, entries)
+
+        def _git_merge(self, body: dict) -> dict:
+            """A logbook in the project file, as a branch has it and as it
+            was where that branch and this one parted: the page merges the
+            three. Read only; the merge is the page's, and is not
+            committed."""
+            name = str(body.get("name") or "")
+            branch = str(body.get("branch") or "")
+            if not name or not branch:
+                raise ValueError("say which logbook and which branch")
+            return _git_logbook_sides(state.project_path, name, branch)
 
         def _versions(self, body: dict) -> dict:
             raw = str(body.get("path") or "").strip().strip('"')

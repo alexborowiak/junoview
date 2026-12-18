@@ -34,13 +34,10 @@ door copy: Duplicate
 door copy: Duplicate here
 door copy: Duplicate “
 door copy: Make a copy
-door doc: Export for review
+door doc: Open For review
 door doc: From a PDF
-door down: Down
 door down: Later
 door download: Download
-door download: Notes from Google Keep
-door download: Notes from text files
 door download: Save
 door download: Save a copy elsewhere
 door eraser: Eraser
@@ -57,11 +54,11 @@ door exit: Disappear
 door exit: Erase all
 door exit: Forget these rehearsals
 door exit: Hide tab
-door exit: It leaves when the next box comes
+door exit: Disappears when the next box appears
 door exit: No limit
 door exit: Remove
 door exit: Remove caption
-door exit: Remove slot
+door exit: Remove box
 door exit: Remove the reminder
 door expand: Fit
 door expand: Fit all
@@ -73,7 +70,7 @@ door eye: Only the
 door eye: Show all
 door eye: Show other objects
 door find: 100%
-door flag: Open Before you print
+door flag: Open Print check
 door flyin: One way
 door folder: Add a folder here
 door folder: Every picture as a file
@@ -140,7 +137,7 @@ door minus: Take out of the project
 door minus: Zoom out
 door nb: Notebook figure here
 door nb: Open the notebook
-door newdeck: Make as presentation
+door newdeck: Make slides
 door newdeck: Presentation
 door newnote: Add a note
 door newnote: Note
@@ -194,7 +191,7 @@ door plus: Add a clone
 door plus: Add a field
 door plus: Add drawing
 door plus: Add field
-door plus: Add source
+door plus: Add reference
 door plus: Add to slide
 door plus: Add ▾
 door plus: Field
@@ -205,12 +202,12 @@ door plus: New file here
 door plus: New note
 door plus: New note here
 door plus: New type
-door plus: New variation of
+door plus: New style based on
 door plus: Write a note for this day
 door plus: Zoom in
 door plus: primary
 door present: New presentation
-door present: Open as slides
+door present: Open slides
 door present: Presentation
 door present: Slides
 door prev: Back
@@ -234,7 +231,7 @@ door reload: Update to what is shown
 door reload: Use
 door reload: Wake
 door repo: Open repository
-door reset: As first drawn
+door reset: Reset shape
 door reset: Back to the built-in "
 door reset: Previous figure
 door reset: Reset sizes
@@ -248,7 +245,7 @@ door route: Branch from here
 door route: Follow
 door route: Follow each box
 door route: Open the plot trace
-door route: on
+door route: Branch:
 door scope: Open Check consistency
 door settings: Change
 door settings: Edit
@@ -309,17 +306,15 @@ door undo: Restore
 door undo: Undo
 door undo: Untick every item
 door unlink: Unlink
-door unlink: Untie
-door unlink: Untie from source
+door unlink: Unlink from the notebook
 door unlock: Unlock figure
 door up: Earlier
-door up: Up
 door upload: Add files here
 door upload: From computer
 door upload: Import .bib
 door upload: Replace
 door upload: Upload pictures
-door versions: Move the older versions now
+door versions: Shrink old versions now
 door width: Resize page
 door width: Size ▾
 door window: Open in a new window
@@ -706,6 +701,7 @@ id deck-notesed
 id deck-overview
 id deck-parts
 id deck-pfile
+id deck-phone
 id deck-pres-browse
 id deck-pres-close
 id deck-pres-dock
@@ -804,6 +800,7 @@ id eq-prev
 id eq-src
 id eq-warn
 id et-arrow
+id et-camera
 id et-cancel
 id et-cell
 id et-clone
@@ -1042,6 +1039,9 @@ id fmt-matchwrap
 id fmt-mdedit
 id fmt-media
 id fmt-mediawrap
+id fmt-merge
+id fmt-merge-menu
+id fmt-mergewrap
 id fmt-mmd
 id fmt-noborder
 id fmt-numbers
@@ -1201,7 +1201,9 @@ id grp-dlg-h
 id help-btn
 id help-close
 id help-custom-views
+id help-find
 id help-guides
+id help-toc
 id help-tour
 id helpdlg
 id hm-check
@@ -1289,6 +1291,8 @@ id jn-f-save
 id jn-f-type
 id jn-goto
 id jn-goto-list
+id jn-imp-keep
+id jn-imp-text
 id jn-ins-draw
 id jn-ins-field
 id jn-ins-items
@@ -1434,6 +1438,10 @@ id lb-cmpane
 id lb-count
 id lb-count-menu
 id lb-count-t
+id lb-cols
+id lb-cols-menu
+id lb-cols-t
+id lb-colswrap
 id lb-date
 id lb-date-menu
 id lb-datewrap
@@ -1474,6 +1482,7 @@ id lb-margins-t
 id lb-marginswrap
 id lb-mast
 id lb-menu
+id lb-merge
 id lb-nav
 id lb-pagebreak
 id lb-paint
@@ -1495,6 +1504,7 @@ id lb-size
 id lb-size-menu
 id lb-size-t
 id lb-sizewrap
+id lb-spscope
 id lb-stmore
 id lb-stmore-menu
 id lb-stmorewrap
@@ -1674,6 +1684,7 @@ id mi-open
 id mi-open-nb
 id mi-parts
 id mi-pdf
+id mi-pdffile
 id mi-pdfin
 id mi-pic
 id mi-pic-copy
@@ -1687,6 +1698,7 @@ id mi-tex
 id mi-this
 id mi-tocol
 id mi-unlinked
+id mi-video
 id mini-bubble
 id mini-tb
 id mmd-dlg
@@ -1988,6 +2000,7 @@ id pr-newpost
 id pr-newstar
 id pr-newversion
 id pr-newview
+id pr-note
 id pr-notes
 id pr-plus
 id pr-presenter
@@ -2002,6 +2015,7 @@ id pr-timing
 id pr-trace
 id pr-version
 id pr-version-strip
+id pr-video
 id preflight
 id preflight-close
 id preflight-count
@@ -2480,6 +2494,8 @@ id trans-wipe
 id trans-zoom
 id tree-collapse
 id tree-expand
+id tree-fit
+id tree-fit-grp
 id tree-fold-grp
 id tree-unhide
 id tree-width
@@ -2573,6 +2589,7 @@ id welcome-folders
 id welcome-folders-pins
 id welcome-full
 id welcome-guides
+id welcome-guides-proj
 id welcome-help
 id welcome-import
 id welcome-install

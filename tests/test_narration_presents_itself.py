@@ -139,7 +139,7 @@ def test_the_hooks_in_the_show():
     # a slide recorded alone in a deck that presents itself
     one = lift_fn(js, "narrOneStop")
     assert "if(runs&&!built) R.s.narr.clk=[];" in one
-    assert "Narrate records them too" in one
+    assert "without clicks. Present › Narrate" in one
 
 
 def test_the_talk_panel_switch_and_the_words():
@@ -157,7 +157,7 @@ def test_the_talk_panel_switch_and_the_words():
         lift_fn(js, "syncTalk")
     words = lift_fn(js, "narrClkWords")
     assert "' click'+(c===1?'':'s')" in words
-    assert "', goes on by itself'" in words
+    assert "', moves to the next slide by '" in words
     assert "narrClkTitle(narrOf(s))" in js      # the strip's mark
 
 

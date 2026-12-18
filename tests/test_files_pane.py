@@ -525,10 +525,12 @@ def test_the_keyboard_walks_the_lists():
 
 def test_into_and_out_of_a_repository_each_tab_keeps_its_place():
     """Every tab scrolls the one page: a notebook opened from far down a
-    list began half way down itself (found live)."""
-    boot = lift_fn(_app(), "rtvBoot")
-    assert "scrollOf[was]=window.scrollY;" in boot
-    assert "if(nrt||wrt) window.scrollTo(0,scrollOf[stem]||0);" in boot
+    list began half way down itself (found live), and two notebooks shared
+    one place. activate reads the place before the tab is hidden."""
+    act = lift_fn(_app(), "activate")
+    assert "shWas.scrollAt=window.scrollY;" in act
+    assert "window.scrollTo({top:APP.shells[stem].scrollAt||0" in act
+    assert act.index("shWas.scrollAt=") < act.index(".el.hidden=(s!==stem)")
 
 
 def test_the_ribbon_on_a_repositorys_tab():
@@ -595,7 +597,10 @@ def test_the_side_pane_is_the_editors_list_of_presentations():
     assert "body.files-open:not(.doc-presenting):not(.creating-docs)" \
         not in css
     fp = lift_fn(_app(), "fpSet")
-    assert "var b=$('#vw-files');" in fp and "'#files-btn'" not in fp
+    lit = lift_fn(_app(), "fpLit")
+    # the button it presses is the editor's, lit while the list is seen
+    assert "fpLit();" in fp and "'#files-btn'" not in fp
+    assert "var b=$('#vw-files')" in lit and "files-btn" not in lit
 
 
 def test_the_edge_is_seen_and_drags_the_pane_to_most_of_the_window():

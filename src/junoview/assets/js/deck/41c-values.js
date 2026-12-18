@@ -371,7 +371,7 @@
     if(!n){toast('A value needs a name: letters and numbers, a letter '
       +'first, as n_ships');return false;}
     if(valGet(n)){toast('“'+n+'” is a value already');return false;}
-    if(!say){toast('A value needs what it says: a number or a few words');
+    if(!say){toast('Type a number or a few words for the value');
       return false;}
     if(valList().length>=VAL_MOST){
       toast('A file holds '+VAL_MOST+' values at most');return false;}
@@ -406,8 +406,8 @@
     refresh();
     if(c) lbCaretPut(c);
     valDraw();
-    toast(k+(k===1?' more place holds':' more places hold')+' “'+name
-      +'”. Ctrl+Z undoes it.');
+    toast('“'+name+'” is now used in '+k+(k===1?' more place':' more places')
+      +'. Ctrl+Z undoes it.');
   }
   /* what a value says, changed: every place follows. One step of Ctrl+Z,
      among the column's own when a logbook's words are being written. */
@@ -446,8 +446,8 @@
     refresh();
     if(c) lbCaretPut(c);
     valDraw();
-    toast('“'+name+'” is no longer a value'+(k?'. '+k
-      +(k===1?' place keeps':' places keep')+' the words':''));
+    toast('“'+name+'” removed'+(!k?'':k===1?'. Its place is now plain text'
+      :'. Its '+k+' places are now plain text'));
   }
   function valEl(tag,cls,text){
     var e=document.createElement(tag);
@@ -528,8 +528,8 @@
         'Puts this value where the caret is in the text',
         function(){valPut(x.n,false);valDraw();}));
       acts.appendChild(valBtn('dbtn cmt-act val-rm','trash','Remove',
-        'Takes “'+x.n+'” off the list'+(n?('. The '
-          +(n===1?'place keeps':n+' places keep')+' the words'):''),
+        'Remove “'+x.n+'”'+(!n?'':n===1?'. Its place becomes plain text'
+          :'. Its '+n+' places become plain text'),
         function(){valRemove(x.n);}));
       card.appendChild(acts);
       body.appendChild(card);

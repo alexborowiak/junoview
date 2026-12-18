@@ -24,7 +24,7 @@ def test_a_slide_row_is_a_slide_not_a_toolbar(out):
     assert "row('Move it up'" not in out
     assert "row('Move it down'" not in out
     assert "    row('Duplicate',function(){dupSlide(i);}," in out
-    assert ("    row('Clone slide \\u2014 linked objects',"
+    assert ("    row('Clone slide',"
             "function(){cloneSlide(i);},") in out
     # the section rows keep their own controls
     assert ".film-sec:hover .film-ctr{display:flex;}" in out
@@ -89,7 +89,7 @@ def test_the_history_is_a_table(out):
 def test_the_two_old_clone_doors_are_retired_for_one_side_pane(out):
     html = assets.deck_html()
     assert 'id="fmt-cmp-add"' in html and 'id="fmt-cmp-find"' in html
-    assert "<span>Linked copy</span></button>" in html
+    assert "<span>Clone</span></button>" in html
     assert "  function cloneDoorsBoot(){" in out
     assert "  cloneDoorsBoot();" in out
     # the button clones at once; its caret holds the choices

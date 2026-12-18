@@ -42,7 +42,7 @@ def test_web_mode_page_chrome_and_welcome_hero(out):
         and 'id="welcome-open"' in web_page
     # ...and "New presentation" is the first section's door, ahead of both
     assert 'id="welcome-new"' in web_page and "'#welcome-new'" in out
-    assert "APP.deckNew()" in out
+    assert "APP.deckNew({askFirst:true})" in out
     # Open/Import, a folder's files in the library's dialog
     assert 'id="welcome-import"' in web_page
     assert 'id="presentation-hub-poster"' in web_page

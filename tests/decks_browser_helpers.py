@@ -299,7 +299,7 @@ def make_talk(page, talk: str = "Thesis defence",
     library: the talk's own slides 0-7, Methods 8-10, Results 11-14,
     Discussion 15-19."""
     page.evaluate("(n) => SemApp.deckChoose(n)", talk)
-    page.wait_for_function("document.querySelector('#sht-tabs .sht-tab.on')",
+    page.wait_for_function("document.querySelector('#deck-sheets:not([hidden])')",
                            timeout=20000)
     time.sleep(0.6)
     # the sheet bar's Add makes files in a folder; linking a presentation in

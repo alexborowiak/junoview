@@ -333,8 +333,8 @@
     var takes=[];
     R.takes.forEach(function(v,s){takes.push([s,v]);});
     if(!takes.length){
-      toast('Nothing kept \u2014 each slide needs '+NARR_MIN
-        +' s of talking');
+      toast('Nothing was kept: record at least '+NARR_MIN
+        +' seconds on a slide');
       return;
     }
     /* after the ink's question, never over it */
@@ -347,7 +347,7 @@
       what:takes.length+' slide'
         +(takes.length===1?'':'s')+', '+mediaClock(total)
         +(clicks?', '+clicks+' click'+(clicks===1?'':'s'):''),
-      help:'Kept, the deck presents itself with your voice and clicks. Ctrl+Z '
+      help:'Kept, the presentation plays itself with your voice and clicks. Ctrl+Z '
         +'undoes it.',
       ok:'Keep narration',alt:'Discard'},
       function(v){
@@ -500,8 +500,8 @@
         if(typeof renderFilm==='function') renderFilm();
         narrPaneSync(true);
         toast(runs&&built
-          ?'Narration kept on this slide. Its clicks are yours: Present › '
-            +'Narrate records them too'
+          ?'Narration kept on this slide, without clicks. Present › Narrate '
+            +'records voice and clicks'
           :'Narration kept on this slide',
           runs&&built?6000:undefined);
       });
@@ -536,9 +536,10 @@
     }
     var rec=document.createElement('button');
     rec.type='button';rec.className='dbtn np-narr-rec';
-    rec.innerHTML=bic('mic')+(n?' Record again':' Record this slide');
-    rec.title='Record this slide\u2019s narration now, without running the '
-      +'show; Stop keeps it';
+    var unit=typeof isStarboard==='function'&&isStarboard()?'board':'slide';
+    rec.innerHTML=bic('mic')+(n?' Record again':' Record this '+unit);
+    rec.title='Record this '+unit+'\u2019s narration now, without running '
+      +'the show; Stop keeps it';
     rec.addEventListener('click',function(){narrOneStart(s);});
     if(!n){
       lab.textContent='No narration';
@@ -587,7 +588,8 @@
   function narrClkWords(n){
     if(!narrRuns(n)) return '';
     var c=n.clk.length;
-    return c?', '+c+' click'+(c===1?'':'s'):', goes on by itself';
+    return c?', '+c+' click'+(c===1?'':'s'):', moves to the next slide by '
+      +'itself';
   }
   function narrClkTitle(n){
     if(!narrRuns(n)) return 'Recorded without clicks: you click through the '
@@ -620,8 +622,8 @@
       var cs=c.querySelector('.tk-state');
       if(cs) cs.textContent=off?'Off':'Playing';
       c.title=narrMute?'Narration is off, so nothing moves by itself'
-        :narrClkOff?'You click while the recording plays. Press to use its clicks'
-        :'The recording makes its clicks. Press to click yourself';
+        :narrClkOff?'Your own clicks are used. Click to use the recorded clicks'
+        :'Recorded clicks are used. Click to do the clicks yourself';
     }
   }
   function narrationBoot(){

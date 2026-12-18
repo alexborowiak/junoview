@@ -129,9 +129,9 @@ def test_names_under_the_groups_at_full_size():
     assert ".deck:not(.rbn-side) .edit-tools .rbn-grp>.rbn-lab{" not in css
     assert ".deck.rbn-dense:not(.rbn-side) .edit-tools .rbn-grp>.rbn-lab{" \
         "position:absolute;" in css
-    # a fold's door says its name itself, so the name under it is not shown
-    assert (".deck:not(.rbn-dense):not(.rbn-side) .edit-tools .rbn-grp"
-            ".rbn-folded>.rbn-lab{\n  visibility:hidden;}") in css
+    # every group is named under it, a folded group under its menu button
+    # too, as the unfolded ones are
+    assert ".rbn-folded>.rbn-lab{\n  visibility:hidden;}" not in css
 
 
 def test_the_thumbnail_row_is_up_when_it_is_on():

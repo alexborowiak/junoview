@@ -21,7 +21,7 @@ def test_the_review_centre_and_toasts_use_current_names(out):
                  "guides and the print check lead"):
         assert gone not in out, gone
     # (the check is "Fix mismatched text", on its own tile)
-    for now in ("' Open Before you print'", "' Open Check consistency'",
+    for now in ("' Open Print check'", "' Open Check consistency'",
                 "Shared colours",
                 "guides and Review lead"):
         assert now in out, now
@@ -35,8 +35,8 @@ def test_help_uses_current_names():
     # one name, the button's
     assert "Fix mismatched text</i>" not in help_html
     assert "Check consistency</i>" in help_html
-    # Deck colours lives under Design; the help page names it so
-    assert "<i>Deck colours</i>" in help_html
+    # Theme colours lives under Design; the help page names it so
+    assert "<i>Theme colours</i>" in help_html
     assert "Shared colours</i>" not in help_html
 
 

@@ -321,7 +321,7 @@ def test_one_thing_about_an_object_and_nothing_else(pg):
     # the words there, and where the picture is there; nothing else
     _pick(pg, rows[("body", "Words", "Changed on Short version")], "take")
     _pick(pg, rows[("pic", "Place", "Changed on Short version")], "take")
-    assert _say(pg).startswith("2 changes taken. 3 conflicts not chosen")
+    assert _say(pg).startswith("2 changes taken. 3 conflicts left")
     _shot(pg, "two-taken")
     # the last frame shows it before anything is merged
     after = pg.evaluate("""()=>document.querySelector('.mg-after')

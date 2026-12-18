@@ -50,8 +50,9 @@ def test_the_three_functions_sit_where_the_slice_reads_them():
     assert i < a < b < c < js.index("var SCRAPE_ROWS")
     # the figure, the scraped table and the words still resolve one box; the
     # counts also include a web page's kept picture, a Plotly figure's, and
-    # a chart's, which is given its box outside this function's text
-    assert _items(js).count("x:box.x,y:box.y,w:box.w,h:box.h") == 9
+    # a chart's, which is given its box outside this function's text, and
+    # a camera's stand-in words
+    assert _items(js).count("x:box.x,y:box.y,w:box.w,h:box.h") == 10
     cell = js[b:c]
     assert "items.push({t:'image',x:box.x,y:box.y,w:box.w,h:box.h," in cell
     assert "items.push({t:'table',x:box.x,y:box.y,w:box.w,h:box.h," in cell

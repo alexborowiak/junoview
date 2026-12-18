@@ -63,12 +63,23 @@
     /* only for the window: a zoom (a glide, Starting point) places the
        board itself, and a room that changed in the same moment is not a
        reason to move it again */
-    if(sbLast&&sbLast.pres===pres&&sbLast.z===deckZoom&&sbLast.w&&sbLast.h
-       &&w&&h&&(Math.abs(sbLast.rw-rw)>0.5||Math.abs(sbLast.rh-rh)>0.5)){
+    var moved=sbLast&&sbLast.pres===pres&&sbLast.w&&sbLast.h&&w&&h
+       &&(Math.abs(sbLast.rw-rw)>0.5||Math.abs(sbLast.rh-rh)>0.5);
+    if(moved&&sbLast.z===deckZoom){
       var fx=(sbLast.rw/2-sbX)/sbLast.w,fy=(sbLast.rh/2-sbY)/sbLast.h;
       sbX=rw/2-fx*w;sbY=rh/2-fy*h;
+    } else if(moved&&Math.abs(sbLast.w-w)<0.5){
+      /* the room changed and the zoom was restated to keep the board's
+         size (zoomKeepSize): its middle stays in the middle */
+      sbX+=(rw-sbLast.rw)/2;sbY+=(rh-sbLast.rh)/2;
     }
     sbLast={pres:pres,rw:rw,rh:rh,w:w,h:h,z:deckZoom};
+    /* the buttons drawn beside things (a code box's Run) shrink with the
+       board when it is zoomed out, down to a third, so they do not cover
+       what is next to them (deck.css) */
+    var ui=Math.max(0.33,Math.min(1,deckZoom||1)).toFixed(2);
+    if(slideEl._sbUi!==ui){slideEl._sbUi=ui;
+      slideEl.style.setProperty('--sb-ui',ui);}
     slideEl.style.margin='0';
     slideEl.style.position='absolute';
     slideEl.style.left='0';slideEl.style.top='0';
@@ -175,7 +186,12 @@
     var z=Math.min((rm.w-gap)/(rc.w/100*f1.w),(rm.h-gap)/(rc.h/100*f1.h));
     z=Math.max(SB_ZMIN,Math.min(SB_ZMAX,z));
     var fw=f1.w*z,fh=f1.h*z;
-    return {z:z,x:rm.w/2-(rc.x+rc.w/2)/100*fw,y:rm.h/2-(rc.y+rc.h/2)/100*fh};
+    var x=rm.w/2-(rc.x+rc.w/2)/100*fw,y=rm.h/2-(rc.y+rc.h/2)/100*fh;
+    /* wider or taller than the smallest zoom can show: its first edge
+       stays in view, not its empty middle */
+    if(rc.w/100*fw>rm.w-gap+1) x=gap/2-rc.x/100*fw;
+    if(rc.h/100*fh>rm.h-gap+1) y=gap/2-rc.y/100*fh;
+    return {z:z,x:x,y:y};
   }
   var sbGlideF=0;
   function sbGlideTo(v,instant){
@@ -187,6 +203,9 @@
       /* the frame's corner, interpolated where the zoom is: log in z */
       var z=Math.exp(Math.log(z0)+(Math.log(v.z)-Math.log(z0))*k);
       sbX=x0+(v.x-x0)*k;sbY=y0+(v.y-y0)*k;
+      /* worked out for the room as it is now: sbPlace has no change of
+         room to make up for (a logbook's scroll bar just gone) */
+      sbLast=null;
       setZoom(z);
     }
     if(instant||reduce){at(1);return;}
@@ -250,7 +269,7 @@
     pres.sbv={x:+(cx-w/2).toFixed(3),y:+(cy-w/2).toFixed(3),w:+w.toFixed(3)};
     markDirty();
     sbStartPaint();
-    toast('The board now starts here: Starting point (Home) comes back to it',5000);
+    toast('Starting point set. Press Home to come back to it',5000);
   }
   /* The starting star. A star stands in the middle of the starting view:
      one size on screen however far the board is zoomed, gone while an
@@ -491,13 +510,26 @@
        Done. */
     if(dlgOwnKey(e)||(e.target&&e.target.closest
        &&e.target.closest('[role="dialog"]'))) return;
-    if(e.key===' '&&mode==='edit'&&!e.ctrlKey&&!e.metaKey){
+    /* Escape puts the Pan tool down, as it does any other tool */
+    if(e.key==='Escape'&&sbPan&&mode==='edit'){sbPan=false;sbPanSync();}
+    /* Space on a control reached by the keyboard presses it; a control
+       last pressed by the mouse keeps Space for panning */
+    var fv=false;
+    if(e.key===' '&&e.target&&e.target.closest&&e.target.closest('button,'
+       +'a[href],summary,[role="button"],[role="tab"],[role="menuitem"],'
+       +'[role="option"],[role="checkbox"],[role="radio"],[role="switch"]')){
+      try{fv=e.target.matches(':focus-visible');}catch(x){fv=true;}
+    }
+    if(e.key===' '&&mode==='edit'&&!e.ctrlKey&&!e.metaKey&&!fv){
       if(!sbSpace){sbSpace=true;deckEl.classList.add('sb-space');}
       e.preventDefault();e.stopPropagation();
       return;
     }
     if(e.key==='Home'&&!e.ctrlKey){
       e.preventDefault();e.stopPropagation();sbGoStart();return;
+    }
+    if((e.key==='End'||e.key==='0')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+      e.preventDefault();e.stopPropagation();sbFitAll();return;
     }
     if(mode!=='view') return;
     var step=Math.max(40,stage.clientHeight*0.12),h=true;
@@ -509,7 +541,6 @@
       zoomGlide(zoomNow()*1.25,r.left+r.width/2,r.top+r.height/2);}
     else if(e.key==='-'){var r2=stage.getBoundingClientRect();
       zoomGlide(zoomNow()/1.25,r2.left+r2.width/2,r2.top+r2.height/2);}
-    else if(e.key==='End'||e.key==='0') sbFitAll();
     else h=false;
     if(h){e.preventDefault();e.stopPropagation();sbApplyPos();}
   }
@@ -575,10 +606,11 @@
     var on=sbLookSame(here,was||plain);
     var b=document.createElement('button');
     b.type='button';b.className='dbtn sb-foot';
-    b.innerHTML=bic('star')+' ';
-    b.appendChild(document.createTextNode(on?'New starboards look like this'
-      :'Use for new starboards'));
+    /* one name either way; a tick says it is in use already */
+    b.innerHTML=bic(on?'tick':'star')+' ';
+    b.appendChild(document.createTextNode('Use for new starboards'));
     b.disabled=on;
+    b.setAttribute('aria-pressed',on?'true':'false');
     b.title=on?'A new starboard starts with this background, grid and star'
       :'A new starboard will start with this background, grid and star';
     b.addEventListener('click',function(e){
@@ -671,19 +703,16 @@
       e.stopPropagation();sbLookPut(key,'');sbMenuAgain(m);});
     m.appendChild(au);
     bgColourRows(m,now,false);
-    var w=document.createElement('label');
-    w.className='sb-well';
-    w.appendChild(document.createTextNode('Any other colour'));
-    var inp=document.createElement('input');
-    inp.type='color';inp.className='sb-col';
-    inp.value=toHex(parseColor(tokVal(now)||auto)||{r:255,g:255,b:255,a:1});
-    inp.addEventListener('click',function(e){e.stopPropagation();});
-    inp.addEventListener('input',function(){sbLookPut(key,inp.value,true);});
-    inp.addEventListener('cancel',function(){sbLookPut(key,now,true);});
-    inp.addEventListener('change',function(){
-      sbLookPut(key,inp.value);sbMenuAgain(m);});
-    w.appendChild(inp);
-    m.appendChild(w);
+    /* Any other colour, the eye dropper: the picker the Background menu
+       has (bgColourMenu); Apply puts it on and closes the menu */
+    cpFor={bg:1,head:'Any other colour',anchor:null,
+      cur:function(){return sbLook()[key]||auto;},
+      put:function(c){sbLookPut(key,c);},
+      pv:function(){},
+      mut:function(){return function(){};},
+      fallback:auto,opaque:true};
+    cpMountInline(m,'for');
+    if(cpEl) cpEl.classList.add('cp-opaque');
   }
   function sbMenuAgain(m){
     var top=m.scrollTop;
@@ -743,8 +772,8 @@
       sbHead(m,'Size',true);
       sbPick(m,'Size',[['s','Small'],['','Medium'],['l','Large']],l.sz,
         function(v){put('sz',v);});
-      sbHead(m,'Where it stands',true);
-      sbPick(m,'Where it stands',[['','Middle of the starting view'],
+      sbHead(m,'Position',true);
+      sbPick(m,'Position',[['','Middle of the starting view'],
         ['tl','Top left of the starting view']],l.sp,function(v){put('sp',v);});
       sbHead(m,'Star colour',true);
       sbColours(m,'sc',sbStarAuto(),'the app\u2019s colour');
@@ -815,8 +844,18 @@
         b.r=Math.max(b.r,r);b.b=Math.max(b.b,bt);}
     });
     if(!b) return;
-    if(b.r>v.x&&b.l<v.x+v.w&&b.b>v.y&&b.t<v.y+v.h) return;
-    var dx=(v.x+v.w/2)-(b.l+b.r)/2,dy=(v.y+v.h/2)-(b.t+b.b)/2;
+    var dx=0,dy=0;
+    if(!(b.r>v.x&&b.l<v.x+v.w&&b.b>v.y&&b.t<v.y+v.h)){
+      dx=(v.x+v.w/2)-(b.l+b.r)/2;dy=(v.y+v.h/2)-(b.t+b.b)/2;}
+    /* a door's new object that would land on what is there goes beside
+       it; one drawn, dropped or pasted after a press on the board stays
+       where it was put */
+    if(!(sbPressOn&&sbPressOn.stage)){
+      var f=sbFree({l:b.l+dx,t:b.t+dy,r:b.r+dx,b:b.b+dy},
+        sbOldRects(s,fresh),v);
+      if(f){dx+=f[0];dy+=f[1];}
+    }
+    if(!dx&&!dy) return;
     fresh.forEach(function(a){
       if(a.k==='arrow'||a.k==='line'){
         a.x1+=dx;a.x2+=dx;a.y1+=dy;a.y2+=dy;
@@ -827,6 +866,53 @@
       }
     });
     setTimeout(function(){if(isStarboard()&&mode==='edit') renderSlide();},0);
+  }
+  /* where the last press was: on the board, or on a door */
+  var sbPressOn=null;
+  /* the objects already on the board, in the frame's percent */
+  function sbOldRects(s,fresh){
+    var lay=stage.querySelector('.annot-layer'),out=[];
+    (s.annots||[]).forEach(function(a,i){
+      if(!a||a.hide||fresh.indexOf(a)>=0) return;
+      var r=null;
+      if(lay&&typeof annotRectPct==='function'){
+        try{r=annotRectPct(lay,s,i);}catch(e){r=null;}
+      }
+      if(!(r&&isFinite(r.l))&&isFinite(a.x)&&isFinite(a.y))
+        r={l:a.x,t:a.y,r:a.x+(a.w||8),b:a.y+(a.h||a.fh||6)};
+      if(r&&isFinite(r.l)&&isFinite(r.t)) out.push(r);
+    });
+    return out;
+  }
+  /* the nearest move that takes rectangle b off every one of `old`, in
+     view where it can be; null when it is already clear */
+  function sbFree(b,old,v){
+    var w=b.r-b.l,h=b.b-b.t,gx=2,gy=3.5,cand=[],pick=null,n;
+    function hits(d){
+      return old.some(function(o){
+        return b.l+d[0]<o.r&&b.r+d[0]>o.l&&b.t+d[1]<o.b&&b.b+d[1]>o.t;});
+    }
+    function seen(d){
+      return b.l+d[0]>=v.x&&b.r+d[0]<=v.x+v.w&&b.t+d[1]>=v.y
+        &&b.b+d[1]<=v.y+v.h;
+    }
+    if(!hits([0,0])) return null;
+    /* beside each object's edges, and steps of its own size; nearest
+       first (a percent of the height is 9/16 of one of the width) */
+    var xs=[0],ys=[0];
+    old.forEach(function(o){
+      if(!(b.l<o.r&&b.r>o.l&&b.t<o.b&&b.b>o.t)) return;
+      xs.push(o.r+gx-b.l,o.l-gx-b.r);ys.push(o.b+gy-b.t,o.t-gy-b.b);});
+    for(n=1;n<=8;n++){xs.push(n*(w+gx),-n*(w+gx));ys.push(n*(h+gy),-n*(h+gy));}
+    xs.forEach(function(x){ys.forEach(function(y){cand.push([x,y]);});});
+    cand.sort(function(p,q){
+      return Math.abs(p[0])+Math.abs(p[1])*9/16-Math.abs(q[0])
+        -Math.abs(q[1])*9/16;});
+    cand.some(function(d){if(seen(d)&&!hits(d)){pick=d;return true;}
+      return false;});
+    if(!pick) cand.some(function(d){if(!hits(d)){pick=d;return true;}
+      return false;});
+    return pick;
   }
   /* ---- the whole board, exported ------------------------------------- */
   /* a page the size of everything on it; mm from the frame's */
@@ -943,6 +1029,191 @@
     });
     return items;
   }
+  /* ---- the board in a page saved as a web page ----
+     The page is the whole board, wider than most windows, so in the saved
+     page it is a plane as in the editor: it opens fitted to the window, a
+     drag moves it, the wheel and a pinch zoom it about the pointer, and
+     its buttons and keys set it (0 or End see everything, 1 is 100%, + and
+     - zoom, the arrows move, Home is the starting point). Present (F5)
+     shows it full screen from its starting point. START is the starting
+     view, {x, y, w} in the frame's percent (sbStart). Turned into text and
+     run in the page, as htmlPlayer is: it uses nothing from this closure. */
+  function htmlBoard(W,START){
+    var d=W.document,de=d.documentElement;
+    var pg=d.querySelector('#print-root>.print-page');
+    if(!pg) return;
+    var sl=pg.querySelector('.slide');
+    var x=0,y=0,k=1,keep='fit',ZMIN=0.02,ZMAX=8;
+    pg.classList.add('jv-bview');de.classList.add('jv-bdoc');
+    function vw(){return de.clientWidth||W.innerWidth;}
+    function vh(){return de.clientHeight||W.innerHeight;}
+    var bar=d.createElement('div');bar.className='jv-bbar';
+    bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','The board');
+    function svg(p){
+      return '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"'
+        +' fill="none" stroke="currentColor" stroke-width="1.5"'
+        +' stroke-linecap="round" stroke-linejoin="round">'+p+'</svg> ';
+    }
+    function button(ic,words,tip,fn){
+      var b=d.createElement('button');b.type='button';
+      b.innerHTML=svg(ic)+words;b.title=tip;
+      /* (a press with the mouse leaves no ring on it) */
+      b.addEventListener('click',function(e){
+        e.stopPropagation();fn();if(e.detail) b.blur();});
+      bar.appendChild(b);return b;
+    }
+    button('<path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"></path>',
+      'Starting point','Back to where the board starts (Home)',function(){goStart();});
+    button('<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"></path>',
+      'See everything','Fit the whole board in the window (0)',function(){fit();});
+    button('<circle cx="7" cy="7" r="4.5"></circle><path d="M10.4 10.4L14 14"></path>',
+      '100%','Show the board at its own size (1)',function(){actual();});
+    var pct=d.createElement('span');pct.className='jv-bpct';
+    pct.title='Zoom: the wheel or a pinch, + and -';
+    bar.appendChild(pct);
+    d.body.appendChild(bar);
+    var pb=d.createElement('button');
+    pb.type='button';pb.id='jv-present';
+    pb.innerHTML='<svg viewBox="0 0 16 16" width="14" height="14" '
+      +'aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor">'
+      +'</path></svg> Present';
+    pb.title='Show the board full screen, from its starting point (F5)';
+    pb.addEventListener('click',function(e){e.stopPropagation();present();});
+    d.body.appendChild(pb);
+    function put(){
+      pg.style.transform='translate('+x+'px,'+y+'px) scale('+k+')';
+      pct.textContent=Math.round(k*100)+'%';
+    }
+    function clampK(v){return Math.max(ZMIN,Math.min(ZMAX,v));}
+    /* zoom to k2 keeping the board's point under (px, py) where it is */
+    function zoomAt(k2,px,py){
+      k2=clampK(k2);
+      x=px-(px-x)*k2/k;y=py-(py-y)*k2/k;k=k2;keep=null;put();
+    }
+    /* a rectangle of the page, in its own px, in the middle of the window */
+    function view(l,t,w,h,pad){
+      var vW=vw(),vH=vh();
+      k=clampK(Math.min((vW-2*pad)/Math.max(1,w),(vH-2*pad)/Math.max(1,h)));
+      x=vW/2-(l+w/2)*k;y=vH/2-(t+h/2)*k;put();
+    }
+    function fit(){view(0,0,pg.offsetWidth,pg.offsetHeight,24);keep='fit';}
+    function actual(){zoomAt(1,vw()/2,vh()/2);}
+    function goStart(){
+      if(!sl||!START||!(START.w>0)){fit();return;}
+      var fw=sl.offsetWidth,fh=sl.offsetHeight;
+      view(sl.offsetLeft+START.x/100*fw,sl.offsetTop+START.y/100*fh,
+        START.w/100*fw,START.w/100*fh,0);
+      keep='start';
+    }
+    function present(){
+      try{
+        if(!d.fullscreenElement&&de.requestFullscreen)
+          de.requestFullscreen().catch(function(){});
+      }catch(e){}
+      goStart();
+    }
+    /* a window made bigger or smaller keeps what was fitted fitted, and
+       otherwise what was in its middle in its middle */
+    var was=[vw(),vh()];
+    W.addEventListener('resize',function(){
+      var now=[vw(),vh()];
+      if(keep==='fit') fit();
+      else if(keep==='start') goStart();
+      else{x+=(now[0]-was[0])/2;y+=(now[1]-was[1])/2;put();}
+      was=now;
+    });
+    d.addEventListener('wheel',function(e){
+      if(e.target.closest&&e.target.closest('textarea,select,.jv-bbar')) return;
+      e.preventDefault();
+      var dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?vh():1);
+      /* a pinch on a trackpad comes as a wheel with Ctrl, in small steps */
+      zoomAt(k*Math.exp(-dy*(e.ctrlKey?0.01:0.0015)),e.clientX,e.clientY);
+    },{passive:false});
+    /* a drag with one finger or the mouse moves it, two fingers pinch */
+    var pts={},moved=false;
+    function n(){return Object.keys(pts).length;}
+    d.addEventListener('pointerdown',function(e){
+      if(e.pointerType==='mouse'&&e.button!==0&&e.button!==1) return;
+      if(e.target.closest&&e.target.closest('a,button,input,textarea,select,'
+        +'video,audio,iframe,.jv-bbar')) return;
+      if(!n()) moved=false;
+      pts[e.pointerId]={x:e.clientX,y:e.clientY};
+      if(e.pointerType==='mouse') e.preventDefault();
+    });
+    d.addEventListener('pointermove',function(e){
+      var p=pts[e.pointerId];
+      if(!p) return;
+      var ids=Object.keys(pts);
+      if(ids.length===1){
+        var dx=e.clientX-p.x,dy=e.clientY-p.y;
+        if(!moved&&Math.abs(dx)+Math.abs(dy)<4) return;
+        if(!moved){
+          moved=true;de.classList.add('jv-bgrab');
+          try{de.setPointerCapture(e.pointerId);}catch(err){}
+        }
+        x+=dx;y+=dy;keep=null;put();
+      } else if(ids.length===2){
+        var o=pts[ids[0]===String(e.pointerId)?ids[1]:ids[0]];
+        var d0=Math.hypot(p.x-o.x,p.y-o.y),
+          d1=Math.hypot(e.clientX-o.x,e.clientY-o.y);
+        x+=(e.clientX-p.x)/2;y+=(e.clientY-p.y)/2;moved=true;
+        if(d0>0) zoomAt(k*d1/d0,(e.clientX+o.x)/2,(e.clientY+o.y)/2);
+        else put();
+      }
+      p.x=e.clientX;p.y=e.clientY;
+    });
+    function up(e){
+      delete pts[e.pointerId];
+      if(!n()) de.classList.remove('jv-bgrab');
+    }
+    d.addEventListener('pointerup',up);
+    d.addEventListener('pointercancel',up);
+    /* the click that ends a drag is not a click on what it ended over */
+    d.addEventListener('click',function(e){
+      if(!moved) return;
+      moved=false;e.preventDefault();e.stopPropagation();
+    },true);
+    d.addEventListener('keydown',function(e){
+      if(e.altKey||e.ctrlKey||e.metaKey) return;
+      if(e.target.closest&&e.target.closest('input,textarea,select')) return;
+      var key=e.key,cx=vw()/2,cy=vh()/2,step=Math.min(vw(),vh())*0.15;
+      var pan={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
+      if(key==='+'||key==='=') zoomAt(k*1.25,cx,cy);
+      else if(key==='-'||key==='_') zoomAt(k/1.25,cx,cy);
+      else if(key==='0'||key==='End') fit();
+      else if(key==='1') actual();
+      else if(key==='Home') goStart();
+      else if(key==='F5') present();
+      else if(pan[key]){x+=pan[key][0]*step;y+=pan[key][1]*step;keep=null;put();}
+      else return;
+      e.preventDefault();e.stopImmediatePropagation();
+    },true);
+    fit();
+    /* again once the pictures and fonts are in, which the size does not
+       depend on but the first layout may have been read before */
+    W.addEventListener('load',function(){if(keep==='fit') fit();});
+  }
+  var HTML_BOARD_CSS='html.jv-bdoc,html.jv-bdoc body{overflow:hidden;'
+    +'height:100%;touch-action:none;}'
+    /* the page's own stylesheet keeps a scrollbar's room at the right */
+    +'html.jv-bdoc{scrollbar-gutter:auto!important;}'
+    +'html.jv-bdoc{cursor:grab;}html.jv-bdoc.jv-bgrab{cursor:grabbing;}'
+    +'html.jv-bgrab *{user-select:none;}'
+    +'.print-page.jv-bview{position:fixed!important;left:0;top:0;'
+    +'margin:0!important;transform-origin:0 0;}'
+    +'.jv-bbar{position:fixed;top:14px;left:16px;z-index:20;display:flex;'
+    +'align-items:center;gap:6px;cursor:default;}'
+    +'.jv-bbar button{display:inline-flex;align-items:center;gap:7px;'
+    +'padding:8px 14px;font:600 14px system-ui,sans-serif;color:#dbe7ef;'
+    +'background:#2b3640;border:1px solid #4a5a68;border-radius:8px;'
+    +'cursor:pointer;box-shadow:0 4px 18px #0008;}'
+    +'.jv-bbar button:hover{background:#34424e;border-color:#e8a33d;}'
+    +'.jv-bpct{min-width:44px;padding:8px 10px;text-align:center;'
+    +'font:600 13px system-ui,sans-serif;color:#dbe7ef;background:#2b3640cc;'
+    +'border-radius:8px;box-shadow:0 4px 18px #0008;}'
+    +'@media print{html.jv-bdoc,html.jv-bdoc body{overflow:visible!important;'
+    +'height:auto!important;}.print-page.jv-bview{position:relative!important;'
+    +'transform:none!important;}.jv-bbar{display:none!important;}}';
   /* ---- wired once ------------------------------------------------------ */
   function sbBoot(){
     stage.addEventListener('wheel',function(e){
@@ -950,6 +1221,9 @@
       if(mode==='view') sbShowWheel(e); else sbWheel(e);
     },{passive:false});
     stage.addEventListener('mousedown',sbPress,true);
+    document.addEventListener('mousedown',function(e){
+      sbPressOn={stage:stage.contains(e.target)};},true);
+    stage.addEventListener('drop',function(){sbPressOn={stage:true};},true);
     document.addEventListener('mouseup',sbStarSoon);
     document.addEventListener('focusout',sbStarSoon);
     stage.addEventListener('contextmenu',sbForward,true);
@@ -967,5 +1241,18 @@
     var pan=$('#sb-pan');
     if(pan) pan.addEventListener('click',function(){
       sbPan=!sbPan;sbPanSync();});
+    /* the presenting bar's: what Home, End, + and - do while it is shown
+       (a click there is not a click on the board, so the show stays) */
+    [['#sb-pv-start',function(){sbGoStart();}],['#sb-pv-fit',sbFitAll],
+     ['#sb-pv-out',1/1.25],['#sb-pv-in',1.25]].forEach(function(p){
+      var b=$(p[0]); if(!b) return;
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        if(typeof p[1]==='function'){p[1]();return;}
+        var r=stage.getBoundingClientRect();
+        zoomGlide(zoomNow()*p[1],r.left+r.width/2,r.top+r.height/2);
+        sbApplyPos();
+      });
+    });
     sbLookBoot();
   }

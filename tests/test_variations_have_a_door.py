@@ -1,11 +1,11 @@
 """Variations have a ribbon or menu entry, and a family reads as a family.
 
 The Text styles menu groups each type with its own variations, offers "New
-variation of <type>…" against the selected box, and previews each row in
+style based on <type>" against the selected box, and previews each row in
 the look it names.
 
 Driven end to end at 1440x900 on two Heading 1 boxes:
-  * "New variation of Heading 1…" on the first writes exactly
+  * "New style based on Heading 1" on the first writes exactly
     {id:'t1', label:'Navy', of:'h1'}, a delta with nothing baked in;
   * making the second bigger and pushing it to Heading 1 moves both boxes
     to 6.25, through inheritance;
@@ -52,7 +52,7 @@ def test_a_variation_is_born_from_the_box_you_are_looking_at(out):
     the only moment "a variation of Heading 1" means anything -- and it
     records only what differs, so the look still follows its parent for
     everything you did not change."""
-    assert "        mkv.innerHTML=bic('plus')+' New variation of '" in out
+    assert "        mkv.innerHTML=bic('plus')+' New style based on '" in out
     assert "          var v=addVariant(nm,base);" in out
     # both places that build a variation read the delta from one helper,
     # so they cannot drift apart

@@ -165,7 +165,13 @@
       return tw||((REF_KW[k]||REF_KW.figure)[2]+' '+n);
     }
     if(cmd==='ref') return sec?q:String((k==='equation'&&t.no)||n);
-    if(cmd==='eqref') return sec?q:(k==='equation'?refEqDrawn(t):('('+n+')'));
+    /* in brackets, whatever is referred to (an equation's own say them),
+       but a heading with no number, which is its words in quotes */
+    if(cmd==='eqref'){
+      if(sec&&!t.sn) return q;
+      var qv=sec?q:(k==='equation'?refEqDrawn(t):String(n));
+      return /^[(\[]/.test(qv)?qv:'('+qv+')';
+    }
     var num=sec?q:(k==='equation'?refEqDrawn(t):String(n));
     return (REF_KW[k]||REF_KW.figure)[cmd==='cref'?0:2]+' '+num;
   }
@@ -969,8 +975,8 @@
         if(x.id===id) x.lbl=refNamesPut(x.lbl,nm);});});
       refIdxMemo=null;refMemCache=null;
       if(typeof projPageDraw==='function') projPageDraw();
-      toast('Refer to it as \\autoref\x7b'+nm+'\x7d: until it is placed the '
-        +'reference says so',6000);
+      toast('Type \\autoref\x7b'+nm+'\x7d to refer to it. The '
+        +'number appears once the picture is in the file',6000);
     });
   }
   /* placing a picture of the project: the label it was given comes off
@@ -1315,7 +1321,8 @@
     } else if(a&&refIsEq(a)){to=a;kind='equation';what='the equation';}
     else if(!lb){to=s;kind='slide';what='Slide '+slideNo(cur);}
     if(!to){
-      toast('\\label needs a caption, equation, heading or slide to name',5000);
+      toast('Click a caption, equation or heading first, then add '
+        +'the label',5000);
       return false;
     }
     got.slice().reverse().forEach(function(nm){to.lbl=refNamesPut(to.lbl,nm);});
@@ -1365,7 +1372,7 @@
         var p=ps[i],to=refLbTarget(ps,i);
         var w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT),n,hits=[];
         while((n=w.nextNode())){
-          if(n.parentNode&&n.parentNode.closest&&n.parentNode.closest('.lb-ref,.lb-cite')) continue;
+          if(n.parentNode&&n.parentNode.closest&&n.parentNode.closest('.lb-ref,.lb-cite,.an-eqat')) continue;
           if(n.nodeValue.indexOf('\\label')>=0) hits.push(n);
         }
         /* not one on a line of a multi-line equation */
@@ -1397,7 +1404,8 @@
       refLbSaid(done[0].to,done[0].name);
       if(el.__jvSoon) el.__jvSoon();
       if(typeof lbSettleSoon==='function') lbSettleSoon(0);
-    } else if(bad) toast('\\label needs a caption, equation, heading or slide to name',5000);
+    } else if(bad) toast('Click a caption, equation or heading first, then '
+      +'add the label',5000);
     return done.length>0;
   }
 
@@ -1457,7 +1465,7 @@
         walk=document.createTreeWalker(tx,NodeFilter.SHOW_TEXT),hits=[],n;
       while((n=walk.nextNode())){
         var pe=n.parentNode;
-        if(pe&&pe.closest&&pe.closest('.lb-cite,.lb-ref')) continue;
+        if(pe&&pe.closest&&pe.closest('.lb-cite,.lb-ref,.an-eqat')) continue;
         re.lastIndex=0;
         if(re.test(n.nodeValue)) hits.push(n);
       }
@@ -1788,7 +1796,7 @@
     if(!refPopRows.length){
       var none=document.createElement('div');none.className='ref-pop-none';
       none.textContent=(q.cmd==='@'||/^cite/.test(q.cmd))
-        ?'No source in the library matches “'+q.last+'”'
+        ?'No reference matches “'+q.last+'”'
         :'Nothing numbered matches “'+q.last+'”';
       p.appendChild(none);
       return;
@@ -1878,7 +1886,8 @@
         edOp(el,function(){
           try{document.execCommand('insertText',false,tok);}catch(e){}
         },function(){cut();document.execCommand('delete',false,null);});
-        toast('\\label needs a caption, equation, heading or slide to name',5000);
+        toast('Click a caption, equation or heading first, then add '
+          +'the label',5000);
         return true;
       }
       edOp(el,function(){
@@ -1973,7 +1982,7 @@
     d=document.createElement('div');
     d.id='ref-dlg';d.className='sh-menu ref-dlg';d.hidden=true;
     d.setAttribute('role','dialog');
-    d.setAttribute('aria-label','Insert a reference');
+    d.setAttribute('aria-label','Cross-reference');
     d.addEventListener('mousedown',function(e){
       if(!(e.target.closest&&e.target.closest('input,textarea,select'))) e.preventDefault();});
     d.addEventListener('keydown',function(e){
@@ -2067,7 +2076,7 @@
       return b;
     }
     var head=el('div','ref-dlg-head');
-    el('span','ref-dlg-t','Insert a reference',head);
+    el('span','ref-dlg-t','Cross-reference',head);
     var q=el('input','ref-dlg-q',null,head);
     q.type='search';q.placeholder='Find by number, words or label';
     q.value=o.q||'';
@@ -2075,8 +2084,13 @@
     q.addEventListener('input',function(){o.q=q.value;o.sel=0;refDlgRows();});
     btn(head,'exit','Close','Close without inserting (Esc)',refDlgClose,'ref-dlg-x');
     var chips=el('div','ref-dlg-chips');
+    /* the kinds there are, and no others (a logbook has no slides) */
+    var have={};
+    refCandidates('','','').forEach(function(t){have[t.kind]=1;});
     [['all','All'],['figure','Figures'],['table','Tables'],['equation','Equations'],
-     ['listing','Listings'],['section','Sections'],['slide','Slides']].forEach(function(c){
+     ['listing','Listings'],['section','Sections'],['slide','Slides']].filter(function(c){
+      return c[0]==='all'||have[c[0]]||o.only===c[0];
+    }).forEach(function(c){
       var on=o.only===c[0]||(o.only==='figtab'
         &&(c[0]==='figure'||c[0]==='table'||c[0]==='listing'));
       var b=btn(chips,'',c[1],'Show '+(c[0]==='all'?'everything numbered':c[1].toLowerCase()),
@@ -2146,7 +2160,12 @@
         :refOne('autoref',t);
       r.appendChild(n);
       var w=document.createElement('span');w.className='ref-dlg-w';
-      w.textContent=refWords(t);r.appendChild(w);
+      /* an equation as it reads, not its TeX */
+      var ww=refWords(t);
+      if(t.kind==='equation'&&typeof texPlain==='function')
+        ww=texPlain(String(ww||'').replace(/^\s*\$\$?/,'')
+          .replace(/\$\$?\s*$/,''));
+      w.textContent=ww;r.appendChild(w);
       var l=document.createElement('span');l.className='ref-dlg-lbl';
       l.textContent=t.lbls[0]||(t.kind==='figure'||t.kind==='table'?'':'');
       r.appendChild(l);

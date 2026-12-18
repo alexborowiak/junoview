@@ -71,6 +71,13 @@
         askText({multi:true,title:'Speaker notes',
           label:'What you say while this box is on screen',
           value:x.it.say||'',ok:'Keep',okIc:'tick'},function(v){
+          /* the box stays picked, as it was when its bar was used */
+          setTimeout(function(){
+            var A=window.SemApp||{},sh=A.shells&&A.shells[colKey(model.name)];
+            var g=sh&&sh._cv&&sh._cv.boxes[it.id];
+            if(g&&g.isConnected) try{g.focus({preventScroll:true});}
+              catch(e){g.focus();}
+          },0);
           if(v===null) return;
           var y=colItemNow(model.name,it.id); if(!y) return;
           colItemSet(y.m,it.id,function(o){
@@ -211,6 +218,8 @@
     colPlaySh=sh;
     colPlayListen(true);
     cv.view.classList.add('col-playing');
+    /* the header's Full screen stands aside while a canvas plays (app.css) */
+    document.body.classList.add('col-play-on');
     colPlayBar(sh);
     colPlayGo(sh,'next');
     var nx=sh.el.querySelector('.col-tools .col-pk-next');
@@ -220,7 +229,8 @@
     var P=sh&&sh._colPlay; if(!P) return;
     colPlayCancel(P);
     sh._colPlay=null;
-    if(colPlaySh===sh){colPlaySh=null;colPlayListen(false);}
+    if(colPlaySh===sh){colPlaySh=null;colPlayListen(false);
+      document.body.classList.remove('col-play-on');}
     var cv=sh._cv;
     if(cv){
       cv.view.classList.remove('col-playing');
@@ -442,6 +452,9 @@
     if(tag==='input'||tag==='textarea'||tag==='select'
        ||t.isContentEditable) return;
     var k=e.key,btn=/^(button|a|summary)$/.test(tag);
+    /* a button last pressed by the mouse (Full screen) does not keep
+       Space: Space shows the next box; one reached by Tab presses it */
+    if(btn){try{btn=t.matches(':focus-visible');}catch(x){}}
     var step={ArrowRight:'next',ArrowDown:'next',PageDown:'next',
       ArrowLeft:'back',ArrowUp:'back',PageUp:'back',Backspace:'back',
       Home:'none',End:'all'}[k];
@@ -477,7 +490,7 @@
         if(fold) el.setAttribute('data-fold',fold);
         row.insertBefore(el,more);
       };
-      add(colBtn(bic('prev'),'Back','The last box goes again (←)',
+      add(colBtn(bic('prev'),'Back','Back one box (←)',
         function(){colPlayGo(sh,'back');},'col-pk-back'),'7');
       var n=document.createElement('span');
       n.className='col-pk-n';n.setAttribute('role','status');
@@ -524,7 +537,7 @@
     var n=row.querySelector('.col-pk-n');
     var t=r.n+' of '+r.of;
     if(n&&n.textContent!==t){n.textContent=t;
-      n.title=r.n+' of the '+r.of+' boxes on show have come in';}
+      n.title=r.n+' of the '+r.of+' boxes have appeared';}
     function dis(q,v){
       var b=row.querySelector(q); if(!b) return;
       var s=v?'true':'false';
@@ -561,7 +574,10 @@
     var again=colMenuEl&&colMenuEl._for===anchor;
     colMenuClose();
     if(again||!sh._cv) return;
-    var r=anchor.getBoundingClientRect();
+    /* a door folded into More opens under More, not at the window's
+       corner (ctAnchor, 64b) */
+    var r=(typeof ctAnchor==='function'?ctAnchor(anchor):anchor)
+      .getBoundingClientRect();
     var m=document.createElement('div');
     m.className='col-menu col-pmenu';m.setAttribute('role','menu');
     m.setAttribute('aria-label','Play options');
@@ -618,8 +634,8 @@
       function(md){colPlaySet(md,'follow',colPlayOpt(md).follow?0:1);});
     if(!motionOK()){
       var q=document.createElement('div');q.className='col-pm-calm';
-      q.textContent='Less motion is on here: boxes appear, and the view '
-        +'jumps.';
+      q.textContent='Animations are off because this computer is set to '
+        +'reduce motion.';
       m.appendChild(q);
     }
     m._sync=function(){
@@ -637,11 +653,14 @@
     document.body.appendChild(m);
     colMenuEl=m;
     m._sync();
+    m.style.maxHeight='none';   /* measured whole, then given its room */
     var mh=m.offsetHeight,mw=m.offsetWidth;
     var top=r.bottom+4,room=window.innerHeight-8-top;
     /* under its door, all the room there is (the menus' 60vh would hide
        Follow at 600px tall); above it only where there is more */
     if(mh>room&&r.top-12>room){top=Math.max(8,r.top-4-mh);room=r.top-12;}
+    if(mh>room){top=Math.max(8,window.innerHeight-8-mh);
+      room=window.innerHeight-16;}
     m.style.maxHeight=Math.max(160,Math.round(room))+'px';
     m.style.top=Math.round(top)+'px';
     m.style.left=Math.round(Math.max(6,Math.min(r.left,

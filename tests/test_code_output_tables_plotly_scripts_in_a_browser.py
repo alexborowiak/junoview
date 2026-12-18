@@ -101,7 +101,11 @@ def test_a_script_imports_and_a_dataframe_is_a_table(app):
 def test_a_plotly_figure_comes_back_as_a_picture(app):
     pg = app
     out = _run(pg, 1)
-    if "Could not install plotly" in out or "Could not reach PyPI" in out:
+    if ("Could not install plotly" in out or "Could not reach PyPI" in out
+            or "plotly could not be downloaded" in out
+            or "No internet connection" in out
+            or "plotly was not found" in out
+            or "plotly does not work" in out):
         pytest.skip("Plotly could not be installed here: " + out)
     if "Plotly could not be loaded" in out:
         pytest.skip("plotly.js could not be fetched here: " + out)

@@ -185,7 +185,7 @@
     menuHead(m,g.v[g.on].name);
     row('Rename this version',function(){lbVerRename(gid,g.on);});
     row('Delete this version',function(){lbVerDelete(gid,g.on);});
-    row('Keep this one, let the others go',function(){lbVerKeep(gid,g.on);});
+    row('Keep only this version',function(){lbVerKeep(gid,g.on);});
     floatAt(m,ev);
   }
   /* the rows the page's right-click menu adds (57k) */

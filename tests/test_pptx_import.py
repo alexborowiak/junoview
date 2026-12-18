@@ -620,7 +620,7 @@ _FNS = ("pptFontId", "pptPagePreset", "pptEsc", "pptRunHtml",
         # a box is its paragraphs, each with its level and marker
         "listKind", "listIsOrdered", "paraNew", "paraRing", "paraBaseKind",
         "paraOpen", "parasHtml",
-        "paraLh", "paraPt",
+        "paraLh", "paraPt", "paraTc", "paraPfw",
         # line spacing, insets, sized runs, master, theme
         "pptLh", "pptIns", "pptRunEm", "sids0", "pptMastersInto",
         "pptThemeInto", "paraDrawH", "pptStackArrows", "animAfterSec",
@@ -635,6 +635,7 @@ _FNS = ("pptFontId", "pptPagePreset", "pptEsc", "pptRunHtml",
         # a picture or a pattern as a fill, a picture's filters
         "fpNorm", "pfxTidy")
 _VARS = ("LIST_KINDS", "PARA_LVL_MAX", "PARA_RINGS", "PARA_LC", "PPT_LH",
+         "PARA_PF",
          "PAGE_OWN", "PAGE_OWN_MIN", "PAGE_OWN_MAX", "CHART_GALLERY",
          "CHART_PALETTE", "CHART_WF", "TFX_KEYS", "TFX_COL")
 

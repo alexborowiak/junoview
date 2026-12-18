@@ -97,12 +97,18 @@
       if(!got) return;
       var r=p.getBoundingClientRect();
       var t=(r.top-top)/c.k,pg=Math.max(0,Math.floor((t+1)/c.pitch));
-      pg=Math.min(pg,c.n-1);
+      /* in columns (57h7) a row of them is a page, and the line is in
+         one of them, so far across */
+      pg=Math.min(pg,(c.rows||c.n)-1);
       var y=t-pg*c.pitch;
       var a=got.a,wpx=(a.w||20)/100*c.W;
       var al=p.getAttribute('data-al')||'';
       var off=al==='c'?(c.bw-wpx)/2:al==='r'?(c.bw-wpx):0;
       off=Math.max(0,off);
+      if(c.cols>1){
+        var ci0=Math.floor((r.left-tx.getBoundingClientRect().left)/c.k/(c.bw+c.cg)+0.01);
+        off+=Math.max(0,Math.min(c.cols-1,ci0))*(c.bw+c.cg);
+      }
       var nx=Math.round((c.bx+off)/c.W*100*1000)/1000;
       var ny=Math.round((c.by+y)/c.H*100*1000)/1000;
       /* Its caption goes with it. A caption is tied to its figure on the

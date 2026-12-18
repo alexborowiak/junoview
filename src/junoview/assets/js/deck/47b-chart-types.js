@@ -10,7 +10,7 @@
      waterfall types:
 
        - The gallery: every type as a drawn picture with its name, used on
-         Objects > Chart, in the Chart pane and from a right click on a
+         Insert > Chart, in the Chart pane and from a right click on a
          chart.
        - The legend, laid out wherever the author puts it, and axis
          limits, for every type that has axes.
@@ -889,7 +889,7 @@
       l.appendChild(ci);l.appendChild(document.createTextNode(k[1]));
       r.appendChild(l);
     });
-    btn(r,'Deck colours',!a.wfc,function(){
+    btn(r,'Theme colours',!a.wfc,function(){
       chartPaneWrite(function(a2){delete a2.wfc;},'wfc');},
       'The colours this presentation gives its charts','wfc');
   }

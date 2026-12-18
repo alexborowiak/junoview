@@ -127,7 +127,7 @@
           w.appendChild(jnEl('span','jn-goto-l',h.note.labels.join(', ')));
         r.appendChild(w);
         r.appendChild(jnEl('span','jn-goto-p',jnPageName(h.page)));
-        r.title='Open “'+jnName(h.note)+'” (Ctrl and a press: as a page)';
+        r.title='Open “'+jnName(h.note)+'” (Ctrl+click opens it as a page)';
         r.addEventListener('mousedown',function(e){e.preventDefault();});
         r.addEventListener('click',function(e){
           e.stopPropagation();go(h,e.ctrlKey||e.metaKey);});

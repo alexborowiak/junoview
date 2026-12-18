@@ -557,7 +557,10 @@
           var cv=document.createElement('canvas');
           cv.width=Math.max(1,Math.round(r.w*k));
           cv.height=Math.max(1,Math.round(r.h*k));
-          cv.getContext('2d').drawImage(im,-r.x*k,-r.y*k,w*k,h*k);
+          var g=cv.getContext('2d');
+          /* `fill`: under the page, for a picture kept with no see-through */
+          if(o.fill){g.fillStyle=o.fill;g.fillRect(0,0,cv.width,cv.height);}
+          g.drawImage(im,-r.x*k,-r.y*k,w*k,h*k);
           return {cv:cv,k:k};
         });
     });
@@ -767,8 +770,14 @@
     var px=spPagePx(pres.slides[spNow.i],spBoardOf());
     var sel=spEl('pic-size'),had=+sel.value||c.k;
     sel.textContent='';
+    var seen={};
     [1,2,3].forEach(function(k){
       var kk=spScale(px[0],px[1],k),o=document.createElement('option');
+      /* a size the browser's limit makes the same as a smaller one is not
+         offered twice */
+      var wh=Math.round(px[0]*kk)+'x'+Math.round(px[1]*kk);
+      if(seen[wh]) return;
+      seen[wh]=1;
       o.value=String(k);
       o.textContent=Math.round(px[0]*kk)+' \u00d7 '+Math.round(px[1]*kk)
         +' pixels'+(kk<k-0.001?' (the largest a browser can draw)'
@@ -777,6 +786,7 @@
       sel.appendChild(o);
     });
     sel.value=String(had);
+    if(sel.selectedIndex<0) sel.selectedIndex=sel.options.length-1;
     spEl('pic-size-row').hidden=svg;
     spEl('pic-svg-why').hidden=!svg;
     var one=isStarboard()||spEl('pic-this').checked;

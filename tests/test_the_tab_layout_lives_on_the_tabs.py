@@ -1,8 +1,8 @@
 """Where the open files are listed is switched on the list itself.
 
-Each list carries the one button that leads to the other: "Tabs at side"
-after the tabs, "Tabs on top" at the foot of the side list. Tabs at side is
-at the title row's far right, in the reader and, moved there with the tabs,
+Each list carries the one button that leads to the other: "Tabs at the
+side" after the tabs, "Tabs on top" at the foot of the side list. Tabs at the
+side is at the title row's far right, in the reader and, moved there with the tabs,
 in the slide editor. A switch inside the File menus would be unreachable at
 Home with the side list, where there is no File menu on screen.
 
@@ -22,7 +22,7 @@ def test_each_list_carries_the_way_to_the_other():
     row = page.split('id="open-tabs-row"', 1)[1].split("</nav>", 1)[0]
     side = row.split('id="ot-files-side"', 1)[1].split("</button>", 1)[0]
     assert 'data-at="side"' in side
-    assert '<i data-ic="dockleft"></i><span class="btxt">Tabs at side</span>' \
+    assert '<i data-ic="dockleft"></i><span class="btxt">Tabs at the side</span>' \
         in side
     foot = page.split('class="pr-foot"', 1)[1].split("</div>", 1)[0]
     top = foot.split('id="pr-files-top"', 1)[1].split("</button>", 1)[0]
@@ -57,7 +57,8 @@ def test_it_can_be_found_and_the_help_says_where():
     assert "'ot-files-side':'vertical tabs side list" in js
     assert "'pr-files-top':'horizontal tabs top" in js
     helpp = assets.load("html/help.html")
-    assert "<b>Tabs at side</b>, at the right end of that bar," in helpp
+    # the button on the tab row is not shown; File's row is the way there
+    assert "<b>File &rsaquo; Tabs at the side</b>" in helpp
     assert "<b>Tabs on top</b>, at the foot of that list" in helpp
     assert "<i>Open files</i>" not in helpp
 

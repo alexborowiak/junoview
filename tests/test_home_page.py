@@ -151,15 +151,25 @@ def test_the_first_screen_says_what_junoview_is_in_the_owners_words():
     assert "lp-foot-ver" not in page
 
 
-def test_the_app_keeps_its_own_start_screen():
-    for mode in ("app", "static"):
-        page = render_page([], mode=mode)
-        body = page[page.index("<body"):page.index(">", page.index("<body"))]
-        assert "jv-site" not in body, mode
-        for cls in ("lp-ver", "lp-hero", "lp-down"):
-            assert re.search(rf'class="{cls}"[^>]* hidden', page), (mode, cls)
-    # every rule that restyles what the app's start screen already had
-    # is scoped to the site's body, so none of it reaches the app
+def test_the_app_wears_the_sites_home_and_a_notebook_keeps_its_own():
+    # the local app's Home is the site's: the same wordmark and version,
+    # the links in the same corner (the trail of stills stays the site's)
+    page = render_page([], mode="app")
+    at = page.index("<body", page.index("</head>"))
+    body = page[at:page.index(">", at)]
+    assert "jv-site" in body
+    for cls in ("lp-ver", "lp-hero"):
+        assert f'class="{cls}">' in page, cls
+    assert re.search(r'class="lp-down"[^>]* hidden', page)
+    # a rendered notebook keeps its own start screen
+    page = render_page([], mode="static")
+    at = page.index("<body", page.index("</head>"))
+    body = page[at:page.index(">", at)]
+    assert "jv-site" not in body
+    for cls in ("lp-ver", "lp-hero", "lp-down"):
+        assert re.search(rf'class="{cls}"[^>]* hidden', page), cls
+    # every rule that restyles what that start screen already had is
+    # scoped to the site's body, so none of it reaches a notebook
     css = assets.load("css/app.css")
     block = css[css.index("/* ---- The site's home page"):
                 css.index("/* ---------- drag-drop hint")]
@@ -751,12 +761,12 @@ RIBBON = {
     ("Home", "Update"): "hm-update",
     ("Object", "Bring to front"): "fmt-front",
     ("Object", "Refresh from file"): "fmt-imgrefresh",
-    ("Object", "Linked copy"): "fmt-cmp-add",
+    ("Object", "Clone"): "fmt-cmp-add",
     ("Text", "Code text"): "dc-code", ("Text", "Markdown"): "dc-md",
     ("Text", "Equation"): "dc-maths", ("Text", "References"): "dsg-cites",
-    ("Objects", "Image"): "et-image",
+    ("Insert", "Image"): "et-image",
     # code that runs is an object of its own
-    ("Objects", "Runnable code"): "et-runcode", ("Design", "Match slide"): "hm-match",
+    ("Insert", "Runnable code"): "et-runcode", ("Design", "Match slide"): "hm-match",
     ("Present", "Presenter view"): "pr-presenter",
     ("View", "Split by size"): "pz-split",   # Sections are on View
     # the Code tab: a menu named by the caption beside it
@@ -769,8 +779,8 @@ RIBBON = {
     # a group that folds into one button named by its label
     ("Design", "Page size"): None, ("Present", "Slide transition"): None,
     # a project's picture, and a starboard's Board group
-    ("Objects", "Project image"): "et-pimage",
-    ("Objects", "From notes"): "et-notes",
+    ("Insert", "Project image"): "et-pimage",
+    ("Insert", "From notes"): "et-notes",
     ("Home", "See everything"): "sb-fit",
     ("Home", "Set starting point"): "sb-start-set",
     ("Home", "Starting point"): "sb-start-go",
@@ -778,7 +788,7 @@ RIBBON = {
 
 #: the buttons the Logbooks part names, on the tab a logbook shows them
 #: on: Word's ribbon (deck/57g-kinds.js). KIND_TABS moves some groups to
-#: another tab and KIND_LABELS calls Objects Insert
+#: another tab
 LOGBOOK = {
     ("Insert", "Project image"): "et-pimage",
     ("Insert", "Table"): "lb-tbl",
@@ -839,7 +849,7 @@ def test_every_button_the_page_names_is_on_that_tab():
     # Button, is a pair above (or Info › Reload, the notebook's own)
     text = html.unescape(_flat(re.sub(r"<[^>]+>", " ", home_trail())))
     named = set()
-    for m in re.finditer(r"\b(Home|Objects|Object|Text|Design|Present|"
+    for m in re.finditer(r"\b(Home|Insert|Object|Text|Design|Present|"
                          r"Parts|Code|Style|Info|References) › "
                          r"(?=(.{1,40}))", text):
         hits = [lb for (t, lb) in NAMED if t == m.group(1)
@@ -868,7 +878,7 @@ def test_every_button_the_page_names_is_on_that_tab():
                 and rest.startswith(lb)], m.group(0)[:60]
         if tab == "Code":
             assert f"name:'{item}'" in code_box, item
-    assert named >= {"Home", "Object", "Text", "Objects", "Design",
+    assert named >= {"Home", "Object", "Text", "Insert", "Design",
                      "Present", "Info"}
     # the notebook's own: Info, then Reload in the panel it opens (a
     # re-run is read back into the same tab, so the page names them)
@@ -895,7 +905,7 @@ def test_every_button_the_page_names_is_on_that_tab():
     assert '<span class="btxt">Create slides</span>' in page
     assert re.search(r"<span\s*>Move</span>",
                      deck[deck.index('id="trans-move"'):][:600])
-    assert "><span>Linked copy</span></button>" in deck
+    assert "><span>Clone</span></button>" in deck
     assert "Match this to another" in assets.load(
         "js/deck/40-captions-and-components.js")
 
@@ -942,9 +952,9 @@ def test_the_words_match_what_the_editor_does():
     assert "top edge" not in feats["code"]
     # only the languages in CB_RUNS run (deck/53c-code-run.js); the output
     # is drawn under the code, and Run as animation is the show's. Code
-    # that runs is Objects > Runnable code, with Run beside it
+    # that runs is Insert > Runnable code, with Run beside it
     run = feats["run"]
-    assert ("<b>Objects &rsaquo; Runnable code</b>, type Python, R or "
+    assert ("<b>Insert &rsaquo; Runnable code</b>, type Python, R or "
             "JavaScript") in run
     assert ("CB_RUNS={python:'Python',javascript:'JavaScript',r:'R'};"
             in assets.load("js/deck/53c-code-run.js"))
@@ -987,14 +997,14 @@ def test_and_much_more_is_a_plain_list_of_real_features():
     more = more[:more.index("</section>")]
     assert 'id="lp-h-more">And much more</h2>' in more
     items = re.findall(r"<li><b>([^<]+)</b>", more)
-    assert items == ["Linked copies", "Sections", "Equations", "Citations",
+    assert items == ["Clones", "Sections", "Equations", "Citations",
                      "Presenter view", "Posters", ".pptx", "Export",
                      "File size", "Works offline", "Installs as an app"]
     assert "hp" not in re.findall(r'class="([a-z-]+)"', more)
     assert "Running late" in more and "A0" in more
     # the clone sets' own words (deck.html Make clones): same look, same
     # place on every slide, or both
-    assert ("copies of an object that keep the same look, the same place "
+    assert ("Copies of an object that keep the same look, the same place "
             "on every slide, or both") in more
 
 

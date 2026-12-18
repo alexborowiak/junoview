@@ -74,8 +74,8 @@
   }
   /* why run `t` cannot be split, or '' */
   function splitRefusal(t){
-    if(!pres) return 'Choose a presentation';
-    if(!t) return 'Choose a presentation';
+    if(!pres) return 'Choose a section';
+    if(!t) return 'Choose a section';
     if(t.part) return '“'+t.name+'” is linked from “'+t.deck
       +'”: split it there';
     return '';
@@ -224,7 +224,7 @@
     var p=splPlanNow(); if(!p) return;
     var says=splEl('spl-says'),list=splEl('spl-list'),ok=splEl('spl-ok');
     var ti=splEl('spl-dlg-t');
-    if(ti) ti.textContent=p.t?'Split “'+p.t.name+'”':'Split a presentation';
+    if(ti) ti.textContent=p.t?'Split “'+p.t.name+'”':'Split a section';
     if(list) list.innerHTML='';
     var n=p.pieces.length;
     if(ok){
@@ -238,11 +238,10 @@
         ?partFmtBytes(p.pieces[0]?p.pieces[0].bytes:0)+', not over '
           +p.c.mb+' MB'
         :partCount(slideNo(p.t.at+p.t.n-1)-slideNo(p.t.at)+1)+', not over '
-          +p.c.slides)+': it stays one presentation.';
+          +p.c.slides)+': it stays one section.';
       return;
     }
-    says.textContent='Makes '+n+' presentations in this file. The first keeps its '
-      +'name.';
+    says.textContent='Makes '+n+' sections. The first keeps its name.';
     p.pieces.forEach(function(pc,k){
       var li=document.createElement('li');
       var b=document.createElement('b');b.textContent=p.names[k];

@@ -106,8 +106,12 @@ DECK_SENTINELS = {
     "lbfn": {"n1": {"t": "A note"}},
     "lbtrack": 1,
     "lbhn": 1,
+    "lbfont": {"t": "georgia", "h": "arial"},
     # its page numbers, i, ii and from a number, by section
     "lbpn": {"": {"f": "i"}, "s1": {"s": 1}},
+    # a section's own paper, margins, columns and first page
+    "lbsp": {"s1": {"pg": "a4l", "m": {"t": 12.7, "r": 12.7, "b": 12.7,
+                                       "l": 12.7}, "cols": 2, "fp": 1}},
     "lbeo": 1,
     "lbhy": 1, "lblang": "en-GB",
     "lbln": {"m": "page", "n": 5},

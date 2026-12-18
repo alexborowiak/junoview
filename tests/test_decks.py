@@ -331,6 +331,7 @@ Date.now=function(){return 7;};
         "colIsFurn", "colShapeIds", "colAnimFxs", "colMotionIds", "colHex",
         "jnNormCards", "jnNumber", "jnBoardNorm",
         "jnViewsNorm", "jnViewKinds", "jnNorm", "jnItemH",
+        "jnTblLayNorm", "jnTblNorm", "jnThWords",
         "jnAliasesOf", "jnLinkAttrs", "jnLabelOf", "jnIdOk", "jnDueOk",
         # a note's properties and the page's types are checked too
         "jnPropsNorm", "jnPropDefsNorm", "jnTypesNorm", "jnTypeNorm", "jnTypeIcons",
@@ -383,7 +384,7 @@ def test_deck_editor_ships_the_embedded_snapshot_machinery(out):
     assert "return embItem(ref);" in out
     # said in Object info, never on the frame
     assert "c.classList.add('an-embedded')" in out
-    assert "The copy saved with the deck" in out and "an-embchip" not in out
+    assert "The copy saved in this file" in out and "an-embchip" not in out
     # preflight names both failure modes: no copy at all, and copy-only
     assert "no copy is saved" in out
     assert "shows its saved copy" in out

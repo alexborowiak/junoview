@@ -736,7 +736,7 @@
     var sel=idxs.map(function(i){return s.annots[i];});
     var sc=lnkScan(),st=lnkStateOf(lnkAmong(sc,sel),sel);
     if(!keys.length&&!Object.keys(st).length){
-      toast('Choose at least one thing to match');return;}
+      toast('Choose what to match');return;}
     var src=cmpLinkOrder(idxs)[from==='first'?'first':'last'];
     var L={si:cur,i:src,a:s.annots[src]},made=0,got={},gone=[];
     function drop(k){
@@ -1195,10 +1195,10 @@
       if(L&&F) (h.k||!p.only?[h.k]:p.only).forEach(function(k){
         n+=lnkDrop(sc,L,F,k);});
     });
-    if(!n){toast('Nothing to snip there');return;}
+    if(!n){toast('No link there');return;}
     if(typeof cmpDoorSync==='function') cmpDoorSync();
     markDirty();refresh();
-    toast('Snipped '+n+' link'+(n===1?'':'s'));
+    toast('Removed '+n+' link'+(n===1?'':'s'));
     if(typeof showFmt==='function') showFmt();
   }
   function lnkFind(sc,a){
@@ -1311,14 +1311,15 @@
       'An arrow for each link on the selected object',function(){
         lnkLinesSet(!lnkLinesOn);again();});
     if(withSel) lnkCheckRow(box,lnkGroupOn,'#a78bfa','Connected group',
-      'Every link in the family connected to the selected object',function(){
+      'All objects linked to the selected one, directly or through '
+        +'others',function(){
         lnkGroupSet(!lnkGroupOn);again();});
     var all=lnkCheckRow(box,lnkAllOn,LNK_LINE,'Entire slide',
       'An arrow for every link on this slide, whatever is selected',
       function(){lnkAllSet(!lnkAllOn);again();});
     all.id='lnk-show-all';
     var consolidate=lnkActRow(box,'route','Consolidate links',
-      'Connect every linked property directly to its original source',
+      'Link every copy straight to the original',
       lnkConsolidateStart);
     consolidate.id='lnk-consolidate';
     menuHead(box,'Show only');

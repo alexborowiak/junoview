@@ -291,7 +291,37 @@
       if(f.va) x+='<w:vertAlign w:val="'+f.va+'"/>';
       x+=dxFxRun(f.tfx);
       if(f.link) x='<w:rStyle w:val="Hyperlink"/>'+x;
+      /* a change of look, Word's own: what the run looked like, last */
+      if(f.fc&&cx.rev) x+='<w:rPrChange w:id="'+(cx.rev.n++)+'" w:author="'
+        +dxEsc(f.fc.who)+'"'+(f.fc.iso?' w:date="'+f.fc.iso+'"':'')+'>'
+        +(rpr(f.fc.old)||'<w:rPr/>')+'</w:rPrChange>';
       return x?'<w:rPr>'+x+'</w:rPr>':'';
+    }
+    /* the look of a change's words before it (data-was): its first words'
+       own tags, over what they are in */
+    function fcOld(html,f){
+      var o={},k;
+      for(k in f) if(k!=='fc') o[k]=f[k];
+      var t=document.createElement('template');t.innerHTML=String(html||'');
+      var w=document.createTreeWalker(t.content,NodeFilter.SHOW_TEXT),n,up=[];
+      while((n=w.nextNode())&&!n.nodeValue.trim()){}
+      for(var e=n&&n.parentNode;e&&e.nodeType===1;e=e.parentNode) up.unshift(e);
+      up.forEach(function(e){
+        var tg=e.tagName.toLowerCase();
+        if(tg==='b'||tg==='strong') o.b=1;
+        if(tg==='i'||tg==='em') o.i=1;
+        if(tg==='u') o.u=1;
+        if(tg==='s') o.s=1;
+        if(tg==='sup') o.va='superscript';
+        if(tg==='sub') o.va='subscript';
+        if(e.style&&e.style.color) o.color=dxHex(e.style.color)||o.color;
+        if(e.style&&/em$/.test(e.style.fontSize||''))
+          o.em=(o.em||1)*parseFloat(e.style.fontSize);
+        if(e.getAttribute('data-hl')==='1'&&e.style)
+          o.hl=dxHex(e.style.backgroundColor)||o.hl;
+        if(e.getAttribute('data-font')) o.font=fontPpt(e.getAttribute('data-font'));
+      });
+      return o;
     }
     /* a field of ours: its code kept where Word does not show it, what it
        reads as its result (an empty result: a label) */
@@ -415,6 +445,14 @@
               +cid+'"/></w:r>';
             continue;
           }
+        }
+        /* words given a new look with changes tracked (57q) */
+        if(tg==='span'&&c.getAttribute('data-fc')&&cx.rev){
+          var fv=String(c.getAttribute('data-fc')),ft=+(fv.slice(1).split(':')[0])||0;
+          g.fc={who:fv.split(':')[1]||'Junoview',old:fcOld(c.getAttribute('data-was'),f),
+            iso:ft?new Date(ft).toISOString().replace(/\.\d+Z$/,'Z'):''};
+          walk(c,g);
+          continue;
         }
         /* a tracked change, Word's own */
         if((tg==='ins'||tg==='del')&&cx.rev){
@@ -654,7 +692,10 @@
   function dxFurn(tag,f,base){
     var txt=String((f&&f.text)||'');
     var jc=f&&f.align==='center'?'center':f&&f.align==='right'?'right':'left';
-    var sz=Math.max(12,Math.round((f&&f.size?f.size/100*pageOf().mm[1]/25.4*72:base*0.85)*2));
+    /* (sizes are the logbook's paper's, whichever section is on screen) */
+    var fpg=typeof lbSpOf==='function'&&lbSpOf(lbKey((pres.slides||[])[cur])).pg
+      ?pageById(pres.page):pageOf();
+    var sz=Math.max(12,Math.round((f&&f.size?f.size/100*fpg.mm[1]/25.4*72:base*0.85)*2));
     var runs='',rp='<w:rPr><w:sz w:val="'+sz+'"/></w:rPr>';
     function fld(code){
       return '<w:r>'+rp+'<w:fldChar w:fldCharType="begin"/></w:r><w:r>'+rp
@@ -828,7 +869,7 @@
   /* the whole document's paragraphs, section after section, with the
      deck's page each starts on and where each section ends */
   function lbDocParas(){
-    var ps=[],pages=[],secEnd={},secOf={},at=[],tx=lbTx();
+    var ps=[],pages=[],secEnd={},secOf={},at=[],inSec=[],tx=lbTx();
     var live=tx?lbParaPages(tx):null;
     var secs=lbSecList();
     secs.forEach(function(r,si){
@@ -838,11 +879,11 @@
         :(lbLayoutOf(r.id).pp||[]).map(function(v){
           return r.at+Math.min(r.n-1,v||0);});
       mine.forEach(function(p,k){
-        at.push(r.id+'|'+k);
+        at.push(r.id+'|'+k);inSec.push(r.id);
         ps.push(p);pages.push(pp[k]==null?r.at:pp[k]);});
       if(si<secs.length-1){secEnd[ps.length-1]=1;secOf[ps.length-1]=r.id;}
     });
-    return {ps:ps,pages:pages,secEnd:secEnd,secOf:secOf,at:at,
+    return {ps:ps,pages:pages,secEnd:secEnd,secOf:secOf,at:at,inSec:inSec,
       first:secs.length?secs[0].id:'',last:secs.length?secs[secs.length-1].id:''};
   }
   /* a picture as Word's drawing: floating on its page (anchor) or held in
@@ -872,9 +913,10 @@
   }
   /* the references to a header's or footer's parts: the odd pages' (every
      page's, with no odd and even) and the even pages' */
-  function dxHfRef(tag,v,rid,first){
+  function dxHfRef(tag,v,rid,first,fid){
     var out='',even=pres.lbeo&&v&&v.even&&String(v.even.text||'').trim();
-    if(first) out+='<w:'+tag+'Reference w:type="first" r:id="'+rid+'F"/>';
+    /* (`fid`: a later section's first page's part, header4 or footer4) */
+    if(first) out+='<w:'+tag+'Reference w:type="first" r:id="'+(fid||rid+'F')+'"/>';
     if(even) out+='<w:'+tag+'Reference w:type="even" r:id="'+rid+'E"/>';
     if(v&&String(v.text||'').trim())
       out+='<w:'+tag+'Reference w:type="default" r:id="'+rid+'"/>';
@@ -895,6 +937,29 @@
     var e=v&&v.even;
     return e?{text:e.text,align:e.align,size:v.size}:null;
   }
+  /* does a section after the first have a first page of its own (57h7)?
+     Its first page then wears header4 and footer4: the first page's
+     header and footer, or none */
+  function dxLaterFirst(){
+    var m=pres.lbsp||{},runs=lbSecList();
+    return runs.slice(1).some(function(r){return !!(m[r.id]&&m[r.id].fp);});
+  }
+  function dxFirstLater(k){
+    var v=pres[k],w=v&&v.first;
+    return {text:(w&&w.text)||'',align:w&&w.align,size:v&&v.size};
+  }
+  /* a section's paper, which way up, and its margins */
+  function dxPageXml(mm,m){
+    return '<w:pgSz w:w="'+dxTw(mm[0])+'" w:h="'+dxTw(mm[1])+'"'
+      +(mm[0]>mm[1]?' w:orient="landscape"':'')+'/><w:pgMar w:top="'+dxTw(m.t)
+      +'" w:right="'+dxTw(m.r)+'" w:bottom="'+dxTw(m.b)+'" w:left="'
+      +dxTw(m.l)+'" w:header="'+dxTw(Math.min(12.5,m.t/2))+'" w:footer="'
+      +dxTw(Math.min(12.5,m.b/2))+'" w:gutter="0"/>';
+  }
+  /* its columns, with Word's 1.27 cm between them (none for one) */
+  function dxColsXml(n){
+    return n>1?'<w:cols w:num="'+n+'" w:space="'+dxTw(LB_SP_GAP)+'"/>':'';
+  }
   /* a page number's format, Word's name for it */
   var DX_PNF={i:'lowerRoman',I:'upperRoman',a:'lowerLetter',A:'upperLetter'};
   function dxIso(t){
@@ -904,7 +969,10 @@
   function lbDocxBuild(orig){
     var dp=lbDocParas(),ps=dp.ps;
     var body0=lbBodyOf(pres.slides[0])||{};
-    var pg=pageOf(pres.slides[0]),m=lbMarg();
+    var pg=pageOf(pres.slides[0]);
+    /* (a first section on paper of its own: sizes are the logbook's
+       paper's, and so is the paper of the sections with none, 57h7) */
+    if(typeof lbSpOf==='function'&&lbSpOf(dp.first).pg) pg=pageById(pres.page);
     var base=Math.round(((body0.size||LB_SIZE)/100*pg.mm[1]/25.4*72)*2)/2;
     var tx=lbTx(),font='';
     if(tx){
@@ -970,8 +1038,10 @@
           var gz=picDims(g.uri);
           bx=figBox(pres.slides[g.j],bx,gz[0],gz[1]);
         }
-        var emu={w:Math.round(bx.w/100*pg.mm[0]*DX_EMU_MM),
-          h:Math.round(bx.h/100*pg.mm[1]*DX_EMU_MM)};
+        /* (sized on its own page's paper: a section may have its own) */
+        var gpg=pageOf(pres.slides[g.j]);
+        var emu={w:Math.round(bx.w/100*gpg.mm[0]*DX_EMU_MM),
+          h:Math.round(bx.h/100*gpg.mm[1]*DX_EMU_MM)};
         if(g.shape){
           var sn=++nPic,sxml=dxShapeXml(o,pres.slides[g.j],sn,emu);
           if(o.wrap==='inline'&&o.oid){
@@ -995,8 +1065,8 @@
         if(!rid) return;
         if(g.chart) nPic++;
         var ap=anchorPos(o,o.w,o.h||(g.shape&&o.fh)||o.w);
-        emu.x=Math.round((ap.x+bx.x)/100*pg.mm[0]*DX_EMU_MM);
-        emu.y=Math.round((ap.y+bx.y)/100*pg.mm[1]*DX_EMU_MM);
+        emu.x=Math.round((ap.x+bx.x)/100*gpg.mm[0]*DX_EMU_MM);
+        emu.y=Math.round((ap.y+bx.y)/100*gpg.mm[1]*DX_EMU_MM);
         var host=-1;
         for(var k=0;k<pages.length;k++)
           if(pages[k]===g.j&&!ps[k].tbl&&!ps[k].obj){host=k;break;}
@@ -1013,31 +1083,38 @@
       });
       var marks=parasMarks(ps),starts=[],runNum={},lnNum={},nextNum=3;
       var bodyXml='';
-      var textW=dxTw(pg.mm[0]-m.l-m.r);
+      /* the width a line of section `sec` has: its paper's less its
+         margins, or a column's (57h7) */
+      function secW(sec){
+        var sp=typeof lbSpOf==='function'?lbSpOf(sec):{};
+        var spg=sp.pg?pageById(sp.pg):pg,sm=lbMarg(sec),nc=sp.cols||1;
+        return dxTw((spg.mm[0]-sm.l-sm.r-(nc-1)*LB_SP_GAP)/nc);
+      }
+      var textW=secW(dp.first);
       if(!ps.length) ps=[paraNew({},'')];
       /* the page set-up, at the end of the body, and at the end of every
-         section but the last, as a break to a new page */
+         section but the last, as a break to a new page: each section's
+         own paper, margins and columns (57h7) */
       function sectPr(brk,sec){
-        var land=pg.aw>pg.ah;
+        var sp=typeof lbSpOf==='function'?lbSpOf(sec):{};
         /* this section's page numbers, Word's own */
         var pn=(pres.lbpn||{})[sec]||{},num='';
         if(pn.f||pn.s!=null) num='<w:pgNumType'
           +(pn.f?' w:fmt="'+DX_PNF[pn.f]+'"':'')
           +(pn.s!=null?' w:start="'+pn.s+'"':'')+'/>';
-        /* and the even pages' */
-        var one=sec===dp.first;
-        return '<w:sectPr>'+dxHfRef('header',pres.head,'rIdH',one&&dxFirst('head'))
-        +dxHfRef('footer',pres.foot,'rIdF',one&&dxFirst('foot'))
+        /* Different first page: the first section's is the header's and
+           footer's own switch; a later section's is its own, and its
+           first page then has the first page's header and footer (or
+           none) of its own, not the first section's, which Word would
+           carry on into it */
+        var one=sec===dp.first,tp=one?dxTitlePg():!!sp.fp;
+        return '<w:sectPr>'
+        +dxHfRef('header',pres.head,'rIdH',one?dxFirst('head'):tp,one?'':'rIdHF2')
+        +dxHfRef('footer',pres.foot,'rIdF',one?dxFirst('foot'):tp,one?'':'rIdFF2')
         +(brk?'<w:type w:val="nextPage"/>':'')
-        +'<w:pgSz w:w="'+dxTw(pg.mm[0])+'" w:h="'+dxTw(pg.mm[1])+'"'
-        +(land?' w:orient="landscape"':'')+'/><w:pgMar w:top="'+dxTw(m.t)
-        +'" w:right="'+dxTw(m.r)+'" w:bottom="'+dxTw(m.b)+'" w:left="'
-        +dxTw(m.l)+'" w:header="'+dxTw(Math.min(12.5,m.t/2))+'" w:footer="'
-        +dxTw(Math.min(12.5,m.b/2))+'" w:gutter="0"/>'+lbLnDx()+num
-        /* Different first page is the document's, so the first section's
-           alone (Word reads one on every section as the first page of
-           each) */
-        +(one&&dxTitlePg()?'<w:titlePg/>':'')
+        +dxPageXml((sp.pg?pageById(sp.pg):pg).mm,lbMarg(sec))+lbLnDx()+num
+        +dxColsXml(sp.cols||1)
+        +(tp?'<w:titlePg/>':'')
         +'</w:sectPr>';
       }
       /* a paragraph's own spacing */
@@ -1055,6 +1132,8 @@
       var dxHn=[0,0,0];   /* the headings' numbers, in order */
       for(var k=0;k<ps.length;k++){
         var p=ps[k];
+        /* a line as wide as its own section's (57h7) */
+        if(dp.inSec&&dp.inSec[k]!=null) textW=secW(dp.inSec[k]);
         if(p.tbl){
           var rows=[p];
           while(k+1<ps.length&&ps[k+1].tbl===p.tbl&&!dp.secEnd[k]){k++;rows.push(ps[k]);}
@@ -1070,7 +1149,12 @@
         /* where a page may end in it (in Word's order) */
         if(p.kn) ppr+='<w:keepNext/>';
         if(p.kl) ppr+='<w:keepLines/>';
-        if(p.pb&&k>0) ppr+='<w:pageBreakBefore/>';
+        /* (in a section in columns a break goes on to the next column, as
+           it does on the page: lbCtx, 57h7) */
+        var colIn=typeof lbSpOf==='function'&&dp.inSec
+          &&(lbSpOf(dp.inSec[k]).cols||1)>1;
+        var colBrk=p.pb&&k>0&&colIn&&dp.inSec[k-1]===dp.inSec[k];
+        if(p.pb&&k>0&&!colIn) ppr+='<w:pageBreakBefore/>';
         if(p.nw) ppr+='<w:widowControl w:val="0"/>';
         if(p.list){
           var mk=marks[k]||{},ord=listIsOrdered(p.list),id=ord?2:1;
@@ -1100,6 +1184,22 @@
         var sect=dp.secEnd[k]?sectPr(true,dp.secOf[k]):'',
           capEnds=!!(sect&&p.obj&&capUnder[p.obj]);
         if(sect&&!capEnds) ppr+=sect;
+        /* a change of the paragraph's look, Word's own (57q): its style,
+           spacing, indent and alignment before, written last in its pPr */
+        var pChg='';
+        if(p.pf){
+          var po={};
+          try{po=JSON.parse(p.pfw||'{}')||{};}catch(e){po={};}
+          var pv=String(p.pf),pt=+(pv.slice(1).split(':')[0])||0,
+            ps2=DX_STYLE[po.st],old=(ps2?'<w:pStyle w:val="'+ps2+'"/>':'')
+              +spacing(po)+(!po.list&&po.lvl?'<w:ind w:left="'
+                +Math.round(base*20*1.5*po.lvl)+'"/>':'')
+              +(DX_JC[po.al]?'<w:jc w:val="'+DX_JC[po.al]+'"/>':'');
+          pChg='<w:pPrChange w:id="'+(cx.rev.n++)+'" w:author="'
+            +dxEsc(pv.split(':')[1]||'Junoview')+'"'
+            +(pt?' w:date="'+new Date(pt).toISOString().replace(/\.\d+Z$/,'Z')+'"':'')
+            +'><w:pPr>'+old.replace(/\u0001/g,'')+'</w:pPr></w:pPrChange>';
+        }
         var h=p.h;
         /* a contents line: its words, a tab and its page */
         if(/^(toc[123]|lof|lot)$/.test(p.st)){
@@ -1156,7 +1256,8 @@
           if(ppr.indexOf('<w:keepNext/>')<0) ppr=sty
             ?ppr.replace(/(<w:pStyle [^>]*>)/,'$1<w:keepNext/>'):'<w:keepNext/>'+ppr;
         }
-        bodyXml+='<w:p>'+(ppr?'<w:pPr>'+ppr+'</w:pPr>':'')+(anchors[k]||'')
+        bodyXml+='<w:p>'+(ppr||pChg?'<w:pPr>'+ppr+pChg+'</w:pPr>':'')+(anchors[k]||'')
+          +(colBrk?'<w:r><w:br w:type="column"/></w:r>':'')
           +runs+'</w:p>'+under;
       }
       bodyXml+=lbBmDxRest(cx);
@@ -1229,6 +1330,9 @@
         +'<Override PartName="/word/footer2.xml" ContentType="'+OX+'footer+xml"/>'
         +'<Override PartName="/word/header3.xml" ContentType="'+OX+'header+xml"/>'
         +'<Override PartName="/word/footer3.xml" ContentType="'+OX+'footer+xml"/>'
+        +(dxLaterFirst()
+          ?'<Override PartName="/word/header4.xml" ContentType="'+OX+'header+xml"/>'
+          +'<Override PartName="/word/footer4.xml" ContentType="'+OX+'footer+xml"/>':'')
         +'<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
         +'<Default Extension="json" ContentType="application/json"/>';
       var cp=dxChartParts(zip,book);
@@ -1259,6 +1363,11 @@
       zip.addText('word/footer2.xml',dxFurn('ftr',dxEven(pres.foot),base));
       zip.addText('word/header3.xml',dxFurn('hdr',dxFirst('head'),base));
       zip.addText('word/footer3.xml',dxFurn('ftr',dxFirst('foot'),base));
+      /* a later section's first page's, when one has its own (57h7) */
+      if(dxLaterFirst()){
+        zip.addText('word/header4.xml',dxFurn('hdr',dxFirstLater('head'),base));
+        zip.addText('word/footer4.xml',dxFurn('ftr',dxFirstLater('foot'),base));
+      }
       var rx='<Relationship Id="rId1" Type="'+DX_R+'/styles" Target="styles.xml"/>'
         +'<Relationship Id="rId2" Type="'+DX_R+'/numbering" Target="numbering.xml"/>'
         +'<Relationship Id="rId3" Type="'+DX_R+'/settings" Target="settings.xml"/>'
@@ -1270,6 +1379,9 @@
         +'<Relationship Id="rIdFE" Type="'+DX_R+'/footer" Target="footer2.xml"/>'
         +'<Relationship Id="rIdHF" Type="'+DX_R+'/header" Target="header3.xml"/>'
         +'<Relationship Id="rIdFF" Type="'+DX_R+'/footer" Target="footer3.xml"/>'
+        +(dxLaterFirst()
+          ?'<Relationship Id="rIdHF2" Type="'+DX_R+'/header" Target="header4.xml"/>'
+          +'<Relationship Id="rIdFF2" Type="'+DX_R+'/footer" Target="footer4.xml"/>':'')
         +cp.rels;
       rels.imgs.forEach(function(im){
         rx+='<Relationship Id="'+im.id+'" Type="'+DX_R+'/image" Target="media/'

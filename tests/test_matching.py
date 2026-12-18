@@ -98,10 +98,10 @@ def test_an_object_match_can_be_armed_in_both_directions(out):
     assert "function armMatch(dir,opts){" in out
     # the button always goes one way, as a format painter does; the other
     # way round is in its menu, for one match, and never remembered
-    assert "row('Next object takes this look','The next object you click "\
-        "takes" in out
-    assert "row('This takes the next object’s look','The selected object "\
-        "takes" in out
+    assert "row('Copy this look to the next object',\n      'Give this look "\
+        "to the next object you click'" in out
+    assert "row('Copy the next object’s look to this',\n      'The selected "\
+        "object takes" in out
     assert "    if(matchArm) cancelMatch();\n    armMatch('to');\n" in out
     assert "matchLastSet('dir'" not in out
     # one click, one match -- unless Multi-select keeps it waiting

@@ -160,7 +160,7 @@ def test_a_new_clones_label_never_covers_the_codes_output(app):
     _clone(pg)
     # the clone is selected, a step up and across, over the first box
     i, r = _check_under(pg)
-    assert i == 4 and r["text"] == "One linked copy", (i, r)
+    assert i == 4 and r["text"] == "One clone", (i, r)
     assert _meet(r["items"]["4"]["box"], r["items"]["0"]["box"])
     out = r["items"]["0"]["out"]
     assert not _meet(r["chip"], out), (r["chip"], out)
@@ -173,7 +173,7 @@ def test_a_new_clones_label_never_covers_the_codes_output(app):
         "[data-idx=\"0\"] .an-code-out'),r=o.getBoundingClientRect(),"
         "h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);"
         "return !!h&&o.contains(h);})()")
-    # the first one, chosen from the label's list (Linked copies > Copies):
+    # the first one, chosen from the label's list (Clones > Copies):
     # its label is under its own output, and close
     pg.click(".annot-layer .an-cmpchip")
     pg.wait_for_timeout(300)

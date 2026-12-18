@@ -125,7 +125,7 @@ def test_arranges_toast_is_short_too():
     (colArrange needs a whole canvas to run): about eight words either
     way"""
     arr = lift_fn(assets.deck_js(), "colArrange")
-    assert ("colToast('Arranged '+list.length+' box'+(list.length===1?'':'es')"
+    assert ("colToast('Arranged '+nAll+' box'+(nAll===1?'':'es')"
             "\n      +(held?'; the box you were '+held+' went back first'"
             "\n        :' in columns, in their order')+'.'") in arr
     for said in ("Arranged 30 boxes in columns, in their order.",

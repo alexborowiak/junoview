@@ -352,8 +352,8 @@
         e.stopPropagation();overlayHide(m);hohGo(x);});
       box.appendChild(b);
     });
-    row('eye','Show everything in handouts','Take every mark off: nothing is '
-      +'blank, boxed or left out',function(){
+    row('eye','Show everything in handouts','Nothing is blank, boxed or left '
+      +'out of the handouts',function(){
         overlayHide(m);hohClearAll();});
   }
   function hohClearAll(){

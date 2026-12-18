@@ -142,7 +142,7 @@
       m.appendChild(it);
       return it;
     }
-    menuHead(m,'what stays lit');
+    menuHead(m,'keep bright');
     var modes=[['','Everything','No dimming'],
       ['para','The paragraph being written','Every other paragraph is dimmed'],
       ['sent','The sentence being written','Every other sentence is dimmed']]

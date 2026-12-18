@@ -104,7 +104,7 @@ RUNTIME_IDS = {
     # Insert reference (refDlgEl), made when first shown
     "ref-pop", "ref-dlg",
     "lb-bmdlg",
-    # Add source (23d-cite-ui.js srcEl) and Insert citation's list
+    # Add reference (23d-cite-ui.js srcEl) and Insert citation's list
     # (citePickEl), made when first shown
     "src-dlg", "src-key", "src-said", "src-warn", "cite-pick",
     # Insert > Image's pop-up (45b-insert-picture.js picSrcEl) and From
@@ -128,7 +128,7 @@ RUNTIME_IDS = {
     # address and host key boxes, when Connect an online server is clicked
     "sv-addr", "sv-key",
     # 15-annotations.js builds the deck-wide corner/spacing panel when
-    # Home -> Deck layout is opened and removes it when the overlay closes.
+    # Home -> Corners and gaps is opened and removes it when the overlay closes.
     "deck-layout-pop",
     # 05-figures-and-ribbon.js builds this popover on demand from the
     # Layers pane build column and removes it on close
@@ -244,6 +244,7 @@ RUNTIME_IDS = {
     "prt-back", "prt-upall",
     # The deck-token editor, built on demand: deck.js, design tokens.
     "tok-pop",
+    "ac-pop",
     # The animation story's off-screen paint host, built the first time a
     # stop is pictured (56-story.js).
     "story-paint",

@@ -11,7 +11,8 @@
          `group` 'type'; a board's `board` (its columns, as
          jnPref('board')) and `rows`; `f` what is shown (the side's `view`:
          arch, label, type, due, days, tpl; `label`, `ntype`, and the
-         filters `tag`, `type`, `color`, `q`); a table's `tbl` {by, dir, f}.
+         filters `tag`, `type`, `color`, `q`); a table's `tbl` {by, dir, by2,
+         dir2, f} and its layout {show, w, grp} (59h jnTblLayNorm).
          jnViewsNorm; notes_page.py note_views is the same. Changed by the
          `views` op (59 jnOp), one step of Ctrl+Z.
        Entry points: Home > Filter > Save view; View > Saved views (Save
@@ -67,6 +68,8 @@
         var ot={};
         if(jnIdOk(t.by)) ot.by=t.by;
         if(t.dir===-1) ot.dir=-1;
+        if(ot.by&&jnIdOk(t.by2)&&t.by2!==t.by){
+          ot.by2=t.by2;if(t.dir2===-1) ot.dir2=-1;}
         if(t.f&&typeof t.f==='object'&&!Array.isArray(t.f)){
           var tf={},n=0;
           Object.keys(t.f).forEach(function(k){
@@ -76,6 +79,9 @@
           });
           if(n) ot.f=tf;
         }
+        /* and how it is laid out: its columns, their widths, its groups */
+        var lay=jnTblLayNorm(t);
+        if(lay) Object.assign(ot,lay);
         if(Object.keys(ot).length) o.tbl=ot;
       }
       return o;
@@ -88,7 +94,7 @@
   /* what board B shows now, as a view keeps it (no id or name) */
   function jnViewNow(B){
     var graph=typeof jnGraphOnFor==='function'&&jnGraphOnFor(B);
-    var v={id:'now',name:'now',view:graph?'graph':jnPref('view','grid'),
+    var v={id:'now',name:'now',view:graph?'graph':(B.vShown||jnPref('view','grid')),
       sort:jnPref('sort','mine'),group:jnPref('group','')},st=B.st,f={};
     if(v.view==='board'){v.board=jnPref('board','');v.rows=jnPref('board-rows','');}
     if(v.view==='dates') v.dt={mode:jnPref('dates-mode','month'),
@@ -98,7 +104,8 @@
       if(st[k]) f[k]=st[k];});
     v.f=f;
     var t=v.view==='table'&&st.ntype&&B.tbl?B.tbl[st.ntype]:null;
-    if(t) v.tbl={by:t.by,dir:t.dir,f:t.f};
+    if(t) v.tbl={by:t.by,dir:t.dir,by2:t.by2,dir2:t.dir2,f:t.f,show:t.show,w:t.w,
+      grp:t.grp};
     var o=jnViewsNorm([v])[0];
     delete o.id;delete o.name;
     return o;
@@ -127,8 +134,10 @@
     return jnLabelOf(w);
   }
   /* a view opened on board B: its view, order, grouping, columns and rows
-     (the board's own), what is shown and a table's order and filters */
-  function jnViewOpen(B,v){
+     (the board's own), what is shown and a table's order and filters, and
+     its layout, which the page then keeps as the table's (quietly: opening
+     a view is not an edit) */
+  function jnViewOpen(B,v,page){
     if(!B||!v) return;
     jnPrefSet('view',v.view==='graph'?(jnPref('view','grid')==='graph'?'grid'
       :jnPref('view','grid')):v.view);
@@ -143,8 +152,12 @@
     var f=v.f||{};
     if(v.tbl&&f.ntype){
       B.tbl=B.tbl||{};
-      B.tbl[f.ntype]={by:v.tbl.by||'',dir:v.tbl.dir===-1?-1:1,
+      var ts=B.tbl[f.ntype]={by:v.tbl.by||'',dir:v.tbl.dir===-1?-1:1,
+        by2:v.tbl.by2||'',dir2:v.tbl.dir2===-1?-1:1,
         f:Object.assign({},v.tbl.f||{})};
+      var lay={show:v.tbl.show||{},w:v.tbl.w||{},grp:v.tbl.grp||''};
+      if(page&&!jnRo(page)) jnDo(page,[{k:'tbl',type:f.ntype,lay:lay}],true);
+      else{ts.show=deep(lay.show);ts.w=deep(lay.w);ts.grp=lay.grp;ts.own=1;}
     }
     B.apply(f);
     if(typeof jnGraphSet==='function'&&jnGraphOnFor(B)!==(v.view==='graph'))
@@ -159,8 +172,8 @@
     if(!B||!page||jnRo(page)) return;
     var v=jnViewNow(B),l=jnViewsOf(page);
     var same=l.filter(function(x){return jnViewSame(x,v);})[0];
-    askText({title:'Save view',label:'Call this view',
-      what:same?'The view “'+same.name+'” already shows this.'
+    askText({title:'Save view',label:'Name',
+      what:same?'The view “'+same.name+'” is the same as this.'
         :'Saves the layout, filters and order shown now ('+jnViewSay(v)
         +') under Views.',
       value:jnViewName(v,page),ok:'Save view',okIc:'bookmark'},function(t){
@@ -184,7 +197,7 @@
   function jnViewRename(page,id,cb){
     var v=jnViewsOf(page).filter(function(x){return x.id===id;})[0];
     if(!v) return;
-    askText({title:'Rename the view',label:'Call this view',value:v.name,
+    askText({title:'Rename the view',label:'Name',value:v.name,
       ok:'Rename'},function(t){
       var name=jnLabelOf(t||'');
       if(!name||name===v.name) return;
@@ -206,7 +219,7 @@
   function jnViewMenu(btn,B,page,v,ev){
     var m=jnMenu('jn-viewmenu2');
     menuHead(m,v.name);
-    pjtMenuRow(m,bic('open'),'Open',function(){jnViewOpen(B,v);});
+    pjtMenuRow(m,bic('open'),'Open',function(){jnViewOpen(B,v,page);});
     if(!jnRo(page)){
       pjtMenuRow(m,bic('text'),'Rename',function(){jnViewRename(page,v.id);});
       pjtMenuRow(m,bic('reload'),'Update to what is shown',function(){
@@ -228,8 +241,14 @@
       var k=jnViewKinds().filter(function(x){return x[0]===v.view;})[0];
       var f=v.f||{},st={view:f.view||'notes',label:f.label,ntype:f.ntype,
         tag:f.tag,type:f.type,color:f.color,q:f.q};
-      var b=nav(bic(k?k[1]:'grid'),v.name,count(st),jnViewSame(v,now),
-        function(){jnViewOpen(B,v);},'Open the view “'+v.name+'” ('
+      /* a table's view counts the rows its own filters leave, as it
+         opens with */
+      var n=count(st),tt=v.view==='table'&&f.ntype&&v.tbl&&v.tbl.f
+        ?jnTypeOf(page,f.ntype):null;
+      if(tt) n=jnTableRows(jnPick(jnNotesOf(page),st).map(function(x){
+        return {page:page,note:x};}),tt,{f:v.tbl.f},page).length;
+      var b=nav(bic(k?k[1]:'grid'),v.name,n,jnViewSame(v,now),
+        function(){jnViewOpen(B,v,page);},'Open the view “'+v.name+'” ('
           +jnViewSay(v)+'). Right-click to rename, update or delete the view');
       b.classList.add('jn-nav-view');
       b.dataset.view=v.id;
@@ -250,10 +269,13 @@
     box.appendChild(jnEl('h3','jn-labs-h','Edit views'));
     var add=jnEl('div','jn-labs-row jn-labs-add');
     var ai=jnEl('input');ai.type='text';
-    ai.placeholder=jnViewName(jnViewNow(B),page);
-    ai.setAttribute('aria-label','The name of a view of what is shown');
+    /* the name it would get, written in the box as words that can be
+       typed over, not grey words that read as typed */
+    ai.value=jnViewName(jnViewNow(B),page);
+    ai.addEventListener('focus',function(){try{ai.select();}catch(e){}});
+    ai.setAttribute('aria-label','Name of the new view');
     function create(){
-      var name=jnLabelOf(ai.value)||jnLabelOf(ai.placeholder);
+      var name=jnLabelOf(ai.value);
       if(!name) return;
       var v=jnViewNow(B);v.id=jnPropId();v.name=name;
       jnViewsPut(page,jnViewsOf(page).concat([v]));
@@ -264,7 +286,8 @@
     if(!ro){
       add.appendChild(ai);
       add.appendChild(jnBtn(bic('bookmark'),'Save what is shown',
-        'Keep what the notes are shown as now by this name',create,'jn-views-save'));
+        'Save the current layout, filters and order as a '
+          +'view',create,'jn-views-save'));
       box.appendChild(add);
     }
     var list=jnEl('div','jn-labs-list');box.appendChild(list);
@@ -292,12 +315,12 @@
           if(e.key==='Enter'){e.preventDefault();i.blur();}});
         r.appendChild(i);
         r.appendChild(jnBtn(bic('open'),'Open','Show the notes as “'+v.name+'” shows '
-          +'them',function(){jnViewOpen(B,v);shut();},'jn-views-open'));
+          +'them',function(){jnViewOpen(B,v,page);shut();},'jn-views-open'));
         if(!ro){
           var up=jnBtn(bic('reload'),'Update','“'+v.name+'” keeps what is shown now',
             function(){jnViewUpdate(B,page,v.id);draw();},'jn-views-up');
           up.disabled=jnViewSame(v,now);
-          if(up.disabled) up.title='“'+v.name+'” is what is shown';
+          if(up.disabled) up.title='“'+v.name+'” is up to date';
           r.appendChild(up);
           r.appendChild(jnBtn(bic('trash'),'Delete','Delete the view “'+v.name
             +'”. The notes stay as they are',function(){

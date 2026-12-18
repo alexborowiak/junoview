@@ -37,11 +37,15 @@
   var CB_PY_LIMIT=30000;
   /* R has Python's longer limit, and is downloaded as Python is */
   function cbLimit(lang){return lang==='javascript'?CB_RUN_LIMIT:CB_PY_LIMIT;}
+  /* A box stopped by its limit is given five minutes from its next run on
+     (the stop says so): a long fit can finish, and a loop that never ends
+     is still stopped. cbTimedOut holds the runs the limit stopped. */
+  var CB_LONG_LIMIT=300000,cbLong=new WeakSet(),cbTimedOut={};
   function cbBig(lang){return lang!=='javascript';}
   var CB_PY_BASE='https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
   var CB_R_BASE='https://webr.r-wasm.org/v0.5.9/';
   var CB_RUNS={python:'Python',javascript:'JavaScript',r:'R'};
-  /* code that runs (cbExe: Objects > Runnable code) in a language that
+  /* code that runs (cbExe: Insert > Runnable code) in a language that
      runs; a plain code box never does */
   function cbRunnable(a){return cbExe(a)&&!!CB_RUNS[cbLangOr(a.lang).id];}
 
@@ -67,8 +71,9 @@
        plot, and so does this, so neither is said */
     'warnings.filterwarnings("ignore", message=".*(non-interactive|cannot show the figure).*")',
     /* pandas 2.2 warns, on its first import, that Pyarrow will be needed by
-       pandas 3, which a code box cannot act on */
-    'warnings.filterwarnings("ignore", message=".*Pyarrow will become a required dependency.*")',
+       pandas 3, which a code box cannot act on; the message starts with a
+       newline, so the pattern lets the dot match one (?s) */
+    'warnings.filterwarnings("ignore", message="(?s).*Pyarrow will become a required dependency.*")',
     'def _jv_missing(src):',
     '    import importlib.util',
     '    try:',
@@ -297,6 +302,15 @@
           messageCallback:function(m){if(/^Loading /.test(m)) say(m+'…');},
           errorCallback:function(m){notes.push(String(m));}});
       }catch(err){notes.push(String(err&&err.message||err));}
+      /* with no network every package says "Failed to fetch" in a line of
+         its own: one plain line says it instead */
+      var NET=/failed to fetch|networkerror|load failed|network request failed/i;
+      if(notes.some(function(n){return NET.test(n);})){
+        notes=notes.filter(function(n){return !NET.test(n);});
+        notes.unshift('No internet connection: the packages this code '
+          +'imports could not be downloaded. A package works offline once '
+          +'it has been used here online.');
+      }
       var miss=[];
       try{miss=JSON.parse(f.missing(String(job.src)));}catch(err){}
       if(miss.length){
@@ -307,12 +321,25 @@
           for(var i=0;i!==miss.length;i++){
             try{await mp.install(miss[i]);}
             catch(err){
-              notes.push('Could not install '+miss[i]+': '
-                +String(err&&err.message||err).split('\n').filter(Boolean).pop());
+              /* micropip's own words are for programmers: a package with
+                 no pure Python build cannot run in a browser at all */
+              var em=String(err&&err.message||err);
+              notes.push(NET.test(em)
+                ?miss[i]+' could not be downloaded: no internet connection.'
+                :/wheel|keep_going/i.test(em)
+                ?miss[i]+' does not work in the browser: it has no build '
+                  +'that runs here.'
+                :/metadata|not found|404/i.test(em)
+                  ?miss[i]+' was not found on PyPI.'
+                  :'Could not install '+miss[i]+': '
+                    +em.split('\n').filter(Boolean).pop());
             }
           }
         }catch(err){
-          notes.push('Could not reach PyPI: '+String(err&&err.message||err));
+          var pe=String(err&&err.message||err);
+          notes.push(NET.test(pe)
+            ?'Could not reach PyPI: no internet connection.'
+            :'Could not reach PyPI: '+pe);
         }
       }
       return notes;
@@ -372,10 +399,14 @@
           tabs:r[3]||[],plots:r[4]||[],files:files},
           files.map(function(x){return x.b;}));
       },function(err){
-        self.postMessage({id:job.id,type:'done',ok:false,
-          out:'Python could not load: '+String(err&&err.message||err)
-            +(self.navigator&&navigator.onLine===false
-              ?'\nNo internet. Python works offline once it has run here online.':'')});
+        /* a failed start is kept by this worker: the page starts anew */
+        var le=String(err&&err.message||err);
+        var off=(self.navigator&&navigator.onLine===false)
+          ||/failed to fetch|networkerror|load failed|importScripts/i.test(le);
+        self.postMessage({id:job.id,type:'done',ok:false,fatal:true,
+          out:off?'Python could not load: no internet connection. '
+              +'Python works offline once it has run here online.'
+            :'Python could not load: '+le});
       });
     };
   }
@@ -525,7 +556,9 @@
       try{
         var res=await sh.captureR('.jv_run('+q(job.src)+','+q(job.ns||'')+')',{
           captureConditions:false,throwJsException:false,
-          captureGraphics:{width:FIG_W,height:FIG_H}});
+          /* on white paper, as matplotlib draws: the device's own
+             transparent ground leaves black axes on a dark slide */
+          captureGraphics:{width:FIG_W,height:FIG_H,bg:'white'}});
         var out=res.output.filter(function(o){
           return o.type==='stdout'||o.type==='stderr';
         }).map(function(o){return String(o.data)+'\n';}).join('');
@@ -557,11 +590,16 @@
             out:'R stopped: '+String(err&&err.message||err)});
         });
       },function(err){
-        self.postMessage({id:job.id,type:'done',ok:false,
-          out:'R could not load: '+String(err&&err.message||err)
-            +(self.navigator&&navigator.onLine===false
-              ?'\nNo internet. R is downloaded each session, so it needs one.'
-              :'')});
+        /* a failed start is kept by this worker (its import too), so the
+           page throws the runner away and the next run starts afresh */
+        var le=String(err&&err.message||err);
+        var off=(self.navigator&&navigator.onLine===false)
+          ||/failed to fetch|networkerror|load failed|importScripts|dynamically imported/i
+            .test(le);
+        self.postMessage({id:job.id,type:'done',ok:false,fatal:true,
+          out:off?'R could not load: no internet connection. '
+              +'R is downloaded each session, so it needs one.'
+            :'R could not load: '+le});
       });
     };
   }
@@ -966,7 +1004,8 @@
         try{w=new Worker(url);}
         catch(err){
           tell({id:job.id,type:'done',ok:false,
-            out:'This browser could not start a worker: '+String(err&&err.message||err)});
+            out:'This browser could not start the code: '
+              +String(err&&err.message||err)});
           return;
         }
         ws[key]=w;
@@ -1038,10 +1077,13 @@
       var J=R.jobs[m.id]; if(!J) return;
       if(m.type==='start'){
         clearTimeout(J.timer);J.t0=Date.now();
+        var lim=J.limit||cbLimit(R.lang);
         J.timer=setTimeout(function(){
-          cbRunnerStop(R,J.id,'Stopped after '+(cbLimit(R.lang)/1000)
-            +' seconds \u2014 the code was still running.');
-        },cbLimit(R.lang));
+          cbTimedOut[J.id]=1;
+          cbRunnerStop(R,J.id,J.limit?'Stopped after five minutes: the code '
+            +'was still running.':'Stopped after '+(lim/1000)+' seconds: the '
+            +'code was still running. Run it again to give it five minutes.');
+        },lim);
         if(J.onStart) J.onStart();
       } else if(m.type==='status'){
         /* a package is being fetched: say so in the box and restart the
@@ -1660,6 +1702,24 @@
     var l=stage.querySelector('.annot-layer');
     return (i<0||!l)?null:l.querySelector('.an-item.an-code[data-idx="'+i+'"]');
   }
+  /* Output longer than the room left under the box stops at the slide's
+     foot and scrolls inside the box, measured once the box is on the page.
+     A rotated box is left as it is. */
+  function cbOutFit(d,layer){
+    requestAnimationFrame(function(){
+      var o=d.querySelector('.an-code-out');
+      if(!o||!layer||!d.isConnected||/rotate/.test(d.style.transform||''))
+        return;
+      o.style.maxHeight='';o.style.overflowY='';
+      var L=layer.getBoundingClientRect(),r=o.getBoundingClientRect();
+      var k=layer.offsetHeight?L.height/layer.offsetHeight:1;
+      var room=(L.bottom-r.top)/(k||1);
+      if(r.height/(k||1)<=room+1) return;
+      var line=parseFloat(getComputedStyle(o).fontSize)||12;
+      o.style.maxHeight=Math.max(room,line*3)+'px';
+      o.style.overflowY='auto';
+    });
+  }
   /* redraw the output and the Run buttons in place: a whole renderAnnots
      would close the textarea being typed in */
   function cbOutPaint(a){
@@ -1672,6 +1732,7 @@
         var tab=box.querySelector('.an-code-tab');
         box.insertBefore(now,tab||null);
       }
+      if(now) cbOutFit(box,box.closest('.annot-layer'));
       var b=box.querySelector('.an-code-run');
       if(b) cbRunLook(b,a);
     }
@@ -1749,16 +1810,23 @@
       lang:lang};
     var job=cbRunCode(lang,String(a.text||''),function(){
       var R3=cbRunners[lang]; if(R3) R3.warm=true;
-      if(cbOuts.get(a)===run&&run.state!=='running'){
+      /* a word left from before the start (the data folder being read)
+         goes too, so a long run says Running */
+      if(cbOuts.get(a)===run&&(run.state!=='running'||run.status)){
         run.state='running';run.status='';cbOutPaint(a);}
     },cbNs(),function(text){
       /* show "Loading numpy, matplotlib..." in the box while it waits */
       if(cbOuts.get(a)===run){run.status=text;cbOutPaint(a);}
     },lang==='python'?cbDataPrep:null);
     run.id=job.id;
+    var Rj=cbRunners[lang];
+    if(cbLong.has(a)&&Rj&&Rj.jobs[job.id]) Rj.jobs[job.id].limit=CB_LONG_LIMIT;
     cbOuts.set(a,run);
     cbOutPaint(a);
     return job.done.then(function(r){
+      if(cbTimedOut[job.id]){delete cbTimedOut[job.id];cbLong.add(a);}
+      return r;
+    }).then(function(r){
       /* save what it wrote into the folder first, and say so under its
          output */
       if(!r.files||!r.files.length||!pres.cbDir) return r;
@@ -1823,7 +1891,7 @@
     /* the Code tab exists with no code in the deck, so a Run all with
        nothing to run says why nothing happened */
     if(!list.length&&!opts.quiet)
-      toast('No runnable code in this presentation yet. Add some from Objects › '
+      toast('No runnable code in this presentation yet. Add some from Insert › '
         +'Runnable code');
     if(!list.length||cbAllBusy)
       return Promise.resolve({ran:0,total:list.length,failed:0});

@@ -50,7 +50,7 @@
          +lbTp('Results','data-st="h1"')+lbTph('What was found')
          +lbTp('Discussion','data-st="h1"')+lbTph('What the results mean, and how sure they are')
          +lbTp('Conclusions','data-st="h1"')+lbTph('What follows, and what is to be done')
-         +lbTp('References','data-st="bibh"')+lbTph('References › Reference list puts the sources here');
+         +lbTp('References','data-st="bibh"')+lbTph('References › Bibliography lists your sources here');
      }},
     {id:'lab',label:'Lab notebook',stem:'lab notebook',
      blurb:'An entry with its day and time, readings in a table, a checklist',
@@ -86,7 +86,7 @@
          +lbTp('Results','data-st="h1"')+lbTph('What was found, a section for each finding')
          +lbTp('Discussion','data-st="h1"')+lbTph('What it means, beside what others have found')
          +lbTp('Summary','data-st="h1"')+lbTph('What the chapter has shown, and what the next one does')
-         +lbTp('References','data-st="bibh"')+lbTph('References › Reference list puts the sources here');
+         +lbTp('References','data-st="bibh"')+lbTph('References › Bibliography lists your sources here');
      }},
     {id:'meeting',label:'Meeting notes',stem:'meeting notes',
      blurb:'When, where and who, then the agenda, decisions and actions',
@@ -236,7 +236,8 @@
     return d;
   }
   function lbTplSave(){
-    if(!isLogbook()){toast('A template here is made of a logbook',4000);return;}
+    if(!isLogbook()){toast('Open a logbook to save it as a '
+      +'template',4000);return;}
     flushTextEdits();
     var d=lbTplOf(pres),at={to:kitProj()?'proj':'mine'};
     askText({title:'Save as template',

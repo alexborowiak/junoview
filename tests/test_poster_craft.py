@@ -238,7 +238,8 @@ def test_custom_guides_belong_to_the_presentation(out):
     # (T4's guide boxes nearly were born that way)
     assert "function liveGuides(g){" in out
     assert "if(pres) pres.guides=liveGuides(cg);" in out
-    assert "if(v==null||v<0||v>100){cg[axis].splice(idx,1);}" in out
+    assert "var gone=v==null||v<0||v>100;" in out
+    assert "if(gone){cg[axis].splice(idx,1);}" in out
     # the ruler bars take clicks; the rest of the overlay stays transparent
     assert ".ruler{position:absolute;" in out and "pointer-events:auto;}" in out
 
@@ -562,10 +563,12 @@ def test_both_layout_doors_are_called_the_same_thing(out):
 
 
 def test_cancel_is_last_so_arming_a_tool_shifts_nothing(out):
-    """#et-cancel is a static node whose `hidden` bit is all that changes.
+    """#et-cancel is a static node whose `hidden` bit is what changes.
     Placed between Line and Arrow, arming a tool would un-hide it and push
     every control after it along. At the end of the group, un-hiding
-    appends.
+    appends. While a tool other than Freehand is armed, the mode's name and
+    Cancel stand in the tab strip where they fit (drawingPlace), so the
+    ribbon's groups do not refold.
     """
     # it is a group of its own, after Draw, with the mode's name and a
     # short hint over it, so it appears beside nothing and shifts nothing

@@ -33,7 +33,7 @@ GUIDES = [("tour-pres", "pres", "The basics"),
           ("link", "pres", "Link two pictures"),
           ("linktext", "pres", "Link text styles"),
           ("layers", "pres", "Layers"),
-          ("clone", "pres", "Linked copies"),
+          ("clone", "pres", "Clones"),
           ("anim", "pres", "Animation"),
           ("story", "pres", "The Story"),
           ("versions", "pres", "Slide versions"),
@@ -45,7 +45,9 @@ GUIDES = [("tour-pres", "pres", "The basics"),
           ("contents", "log", "Contents"),
           ("focus", "log", "Focus"),
           ("tour-star", "star", "The basics"),
-          ("start", "star", "Starting point")]
+          ("start", "star", "Starting point"),
+          ("notes", "notes", "Notes"),
+          ("project", "proj", "Projects")]
 
 
 def _part() -> str:
@@ -274,6 +276,24 @@ def test_a_step_is_done_passed_over_or_handed_back():
         "1 of 5", "1 of 5", "5 of 5")
     assert got["drawn"] == ["tab", "open", "grow", "open", "grow", "press",
                             "read", "close"]
+
+
+BACK = """
+world={tab:true,open:true,size:5};
+gdRun={guide:G,i:0,m:{},key:'',sign:null,ended:false,down:false};
+var got=[0,1,2,3,4,5].map(function(i){gdRun.i=i;return gdBackTo(gdRun);});
+console.log(JSON.stringify({back:got}));
+"""
+
+
+def test_back_goes_to_a_sign_that_waits_for_a_press_or_next():
+    # a step done by something being so (the tab open, the size grown) is
+    # passed over again, so Back never goes to it or past it; an opening
+    # step already done is stepped past
+    part = _part()
+    got = _run("\n".join([PRELUDE] + [lift_fn(part, f) for f in
+                                      ("gdBackTo", "gdDone")] + [BACK]))
+    assert got["back"] == [-1, -1, -1, -1, 3, 4]
 
 
 SCRATCH = """

@@ -30,7 +30,7 @@ def test_the_tie_is_offered_only_where_there_is_a_parent(out):
     # it names the parent, so the checkbox is not a riddle. Over every box
     # of the type, the tie edits the type itself
     assert "        lab.textContent=wholeType(scopeIdxs())" in out
-    assert "          :('Keep them tied to '+styleDef(srcA.style).label);" \
+    assert "          :('Keep them linked to '+styleDef(srcA.style).label);" \
         in out
 
 

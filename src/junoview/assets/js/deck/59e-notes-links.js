@@ -69,7 +69,8 @@
     q=String(q||'').trim().toLowerCase();
     var ws=q.split(/\s+/).filter(Boolean),hits=[];
     jnLinkable(page).forEach(function(g,i){
-      if(g.note.id===self) return;
+      /* (a template is a starting note, not one to link to) */
+      if(g.note.id===self||g.note.tpl) return;
       /* by its name or another name of it; g.as, the other name */
       var s=null;g.as='';
       [jnName(g.note)].concat(g.note.aliases||[]).forEach(function(n0,k){
@@ -1002,11 +1003,13 @@
       if(b2) jnLinkStart(b2);
     },40);
   }
-  /* More's Copy link: a link to this note, to paste where it is wanted */
-  function jnLinkRows(m,g){
+  /* More's Copy link: a link to this note, to paste where it is wanted;
+     and Open as page, unless the open note has it along its foot
+     (`noPage`) */
+  function jnLinkRows(m,g,noPage){
     pjtMenuRow(m,bic('link'),'Copy link',function(){jnCopyLink(g);},
       'Copy a link to this note');
-    if(!g.note.items) pjtMenuRow(m,bic('expand'),'Open as page',function(){
+    if(!g.note.items&&!noPage) pjtMenuRow(m,bic('expand'),'Open as page',function(){
       jnPageOpen(g.page,g.note.id);},
       'Open this note on its own page');
   }

@@ -953,9 +953,9 @@ def test_a_closed_tab_is_answered_by_its_rerun_download(session, files):
 
 # ---- Update says one thing one way, and compares only what it read --
 
-# the Check pane's Source freshness row: its badge and its scope line
+# the Check pane's Figures out of date row: its badge and its scope line
 FRESH = """(()=>{const r=[...document.querySelectorAll('#reviewpane .rv-cat')]
-  .find(x=>x.querySelector('.rv-cat-nm').textContent==='Source freshness');
+  .find(x=>x.querySelector('.rv-cat-nm').textContent==='Figures out of date');
   return r?{n:r.querySelector('.rv-cat-n').textContent,
     scope:r.querySelector('.rv-cat-scope').textContent}:null;})()"""
 NOTE = ("document.querySelector('dialog.fig-review[open] .fig-review-note')"
@@ -973,10 +973,10 @@ def _check_pane(page):
 
 
 def _source_freshness(page):
-    """the Check pane's Source freshness › Update figures"""
+    """the Check pane's Figures out of date › Update figures"""
     _check_pane(page)
     page.evaluate("document.getElementById('deck-toast').textContent=''")
-    page.locator("#reviewpane .rv-cat", has_text="Source freshness") \
+    page.locator("#reviewpane .rv-cat", has_text="Figures out of date") \
         .locator(".rv-cat-open").click()
 
 
@@ -1077,10 +1077,10 @@ def test_an_update_from_an_unread_source_is_said_one_way(session):
     _source_freshness(page)
     page.wait_for_selector("dialog.fig-review[open]", timeout=30000)
     assert page.evaluate(NOTE) == (
-        "Saved in the deck is on the left; on the right, the notebook as "
+        "Saved in the file is on the left; on the right, the notebook as "
         "Junoview last read sea_ice.ipynb. Position, size and crop stay "
         "unchanged.")
-    assert page.evaluate(CAPS) == ["Saved in the deck",
+    assert page.evaluate(CAPS) == ["Saved in the file",
                                    "As Junoview last read sea_ice.ipynb"]
     _review(page)
     said = _said(page, "Could not read 1 source")
@@ -1098,7 +1098,7 @@ def test_an_update_from_an_unread_source_is_said_one_way(session):
     _update(page, deck)
     page.wait_for_selector("dialog.fig-review[open]", timeout=30000)
     assert page.evaluate(NOTE).startswith(
-        "Saved in the deck is on the left; on the right, the notebook as "
+        "Saved in the file is on the left; on the right, the notebook as "
         "Junoview last read sea_ice.ipynb.")
     _review(page)
     assert _said(page, "Could not read 1 source") == want + " " + btn
@@ -1112,10 +1112,10 @@ def test_an_update_from_an_unread_source_is_said_one_way(session):
     _refresh_one(page)
     page.wait_for_selector("dialog.fig-review[open]", timeout=30000)
     assert page.evaluate(NOTE) == (
-        "Saved in the deck is on the left; on the right, the notebook as "
+        "Saved in the file is on the left; on the right, the notebook as "
         "Junoview last read sea_ice.ipynb. Position, size and crop stay "
         "unchanged.")
-    assert page.evaluate(CAPS) == ["Saved in the deck",
+    assert page.evaluate(CAPS) == ["Saved in the file",
                                    "As Junoview last read sea_ice.ipynb"]
     _review(page)
     one = _said(page, "Junoview last read")

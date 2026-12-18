@@ -1,6 +1,6 @@
 """Ribbon and menu layout and wording: group order, the Present tab, Layers
 on Home, Full screen beside Present, names such as "Animation" and "Page
-numbers", and plain wording for Deck colours and mismatched text.
+numbers", and plain wording for Theme colours and mismatched text.
 """
 
 from __future__ import annotations
@@ -41,14 +41,14 @@ def test_the_words_the_review_asked_for(out):
     assert '<i data-ic="numbers"></i> Page numbers</button>' in html
     assert '><i data-ic="play"></i> Animation panel</button>' in html
     assert "<span>Animation</span>" in out   # the pane's own name
-    assert "Deck colours</button>" in out
+    assert "Theme colours</button>" in out
     assert "Palette</button>" not in out
-    assert "menuHead(m,'deck colours').appendChild(qBtn(" in out
+    assert "menuHead(m,deckColWord().toLowerCase()).appendChild(qBtn(" in out
     # the note says what the panel is, not how the cascade works: it names
     # the five colours the rows are, over a preview made of exactly those
     # five, and the explanation is the heading's "?"
-    assert ("    menuHead(m,'deck colours').appendChild(qBtn('The five colours "
-            "every '") in out
+    assert ("    menuHead(m,deckColWord().toLowerCase()).appendChild("
+            "qBtn('The five colours every '") in out
     assert "    var pv=document.createElement('div');pv.className='tok-preview';" \
         in out
 

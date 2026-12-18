@@ -569,7 +569,7 @@
         var b=document.createElement('button');
         b.type='button';b.className='fp-sw'+(fp[key]==='@'+k?' on':'');
         b.style.background=tokVal('@'+k);
-        b.title=(TOKEN_LABELS[k]||k)+', a deck colour';
+        b.title=(TOKEN_LABELS[k]||k)+', a theme colour';
         b.setAttribute('aria-label',b.title);
         b.addEventListener('click',function(e){
           e.stopPropagation();set('@'+k);});

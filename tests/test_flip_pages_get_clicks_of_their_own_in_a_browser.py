@@ -52,7 +52,7 @@ def test_a_page_moves_past_another_click_and_back_to_its_book(open_deck):
     assert annots[2]["pgAt"] == [2, 4], annots[2]
     assert annots[3]["anim"]["order"] == 3
     # and back to a run after the book
-    _press(pg, "Picture 2", "↺ Back to book")
+    _press(pg, "Picture 2", "↺ Show all pages together again")
     assert "pgAt" not in pg.evaluate("SemApp.deckPres().slides[0].annots[2]")
 
 

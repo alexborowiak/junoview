@@ -238,6 +238,12 @@
     lab.appendChild(all);
     host.appendChild(lab);host.appendChild(grid);
     sync();
+    /* a last row cut by a sliver reads as cut off, not as more below:
+       then the grid shows whole, and a real overflow keeps its scroll */
+    requestAnimationFrame(function(){
+      var f=grid.firstElementChild,over=grid.scrollHeight-grid.clientHeight;
+      if(f&&over>0&&over<f.offsetHeight*0.5) grid.style.maxHeight='none';
+    });
   }
   /* Rename and Remove, under a template of yours (a logbook's too) */
   function tplTools(t,redraw){
@@ -353,7 +359,9 @@
       tplList(kind).concat(also?tplList(also):[])];
   }
   /* "7 slides", "1 page": what a card says beside its name */
-  function tplCount(t,d){
+  function tplCount(t,d,kind){
+    /* a board is one endless page: nothing to count */
+    if(kind==='starboard'||(t&&t.kind==='starboard')) return '';
     var n=d.slides.length,pg=t&&(t.page||t.kind==='poster');
     return n+(pg?' page':' slide')+(n===1?'':'s');
   }
@@ -441,7 +449,7 @@
       nm.textContent=t?t.label:'Blank';
       /* how much it is, and in a line what it is for */
       var cn=document.createElement('span');cn.className='nt-n';
-      cn.textContent=tplCount(t,d);
+      cn.textContent=tplCount(t,d,kind);
       nm.appendChild(cn);
       b.appendChild(nm);
       var say=t?(t.blurb||('Saved '+(t.when||'')+(t.proj?' in this project':'')))

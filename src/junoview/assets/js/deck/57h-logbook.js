@@ -73,7 +73,14 @@
   var lbFnBy={};                  /* the live section's notes, by section */
   var lbSettleT=null,lbGoT=null,lbBusy=false;
   var lbKeepTx=null;             /* the element typed in, kept over a redraw */
-  function lbMarg(){
+  /* the margins of section `key`: its own (57h7), else the logbook's;
+     with no key, those of the section of the page on screen */
+  function lbMarg(key){
+    if(key==null) key=lbKey(((pres&&pres.slides)||[])[cur]);
+    var own=typeof lbSpOf==='function'?lbSpOf(key).m:null;
+    return own||lbMargLb();
+  }
+  function lbMargLb(){
     var m=pres&&pres.lbm;
     if(m&&isFinite(m.t)&&isFinite(m.r)&&isFinite(m.b)&&isFinite(m.l))
       return m;
@@ -144,6 +151,7 @@
       sl.forEach(function(s){delete s.sec;});
       delete pres.flows[id];
       lbPnMove(id,'');
+      if(typeof lbSpMove==='function') lbSpMove(id,'');
       if(pres.sections) delete pres.sections[id];
       if(pres.sections&&!Object.keys(pres.sections).length) delete pres.sections;
       if(pres.flows&&!Object.keys(pres.flows).length) delete pres.flows;
@@ -160,6 +168,7 @@
       if(fl.html) pres.flows[nid].html=fl.html;
       pres.flow={k:'text',text:''};
       lbPnMove('',nid);   /* its page numbers go with it */
+      if(typeof lbSpMove==='function') lbSpMove('',nid);   /* and its page */
       sl.forEach(function(s){if(!s.sec) s.sec=nid;});
       var tx=lbTx();
       if(tx&&!tx._lbKey&&lbTxMine(tx)){tx._lbKey=nid;}
@@ -168,8 +177,10 @@
     }
     return false;
   }
-  function lbBodyNew(){
-    var g=lbGeom(pageOf(),lbMarg());
+  function lbBodyNew(key){
+    /* (a page of section `key`, on that section's paper) */
+    var g=lbGeom(key!=null&&typeof lbSpPage==='function'?lbSpPage(key):pageOf(),
+      lbMarg(key));
     var a={k:'text',flow:1,x:g.x,y:g.y,w:g.w,h:0,fh:g.h,size:LB_SIZE,
       bg:0,lock:'pos',text:'',lh:LB_LH,paft:LB_PAFT,name:'Running text'};
     var src=null;
@@ -180,8 +191,11 @@
   }
   function lbPageNew(key){
     var s=emptySlide();
-    s.annots=[lbBodyNew()];
+    s.annots=[lbBodyNew(key||'')];
     if(key) s.sec=key;
+    /* on its section's own paper, if it has one */
+    var own=typeof lbSpOf==='function'?lbSpOf(key||'').pg:'';
+    if(own) s.page=own;
     /* a border or a colour every page wears (Background, Apply to All
        pages) is worn by the page the words run onto next */
     var all=(pres&&pres.slides)||[],f=all[0];
@@ -205,7 +219,7 @@
      anything. */
   function lbEnsure(styleFrom){
     if(!isLogbook()) return false;
-    var changed=false,m=lbMarg();
+    var changed=false;
     if(!pres.slides.length){pres.slides.push(lbPageNew());changed=true;}
     var src=styleFrom||lbBodyOf(pres.slides[cur])||null;
     pres.slides.forEach(function(s){
@@ -221,7 +235,11 @@
       /* a second one (a copy pasted) is words of its own, not the text */
       for(var j=1;j<s.annots.length;j++)
         if(s.annots[j]&&s.annots[j].flow){delete s.annots[j].flow;changed=true;}
-      var a=s.annots[0],g=lbGeom(pageOf(s),m);
+      /* a section with its own paper has every page on it (57h7), and its
+         own margins round the text */
+      var sp=pres.lbsp&&pres.lbsp[lbKey(s)];
+      if(sp&&sp.pg&&s.page!==sp.pg){s.page=sp.pg;changed=true;}
+      var a=s.annots[0],g=lbGeom(pageOf(s),lbMarg(lbKey(s)));
       ['x','y','w'].forEach(function(k){
         if(Math.abs((+a[k]||0)-g[k])>0.01){a[k]=g[k];changed=true;}});
       if(Math.abs((+a.fh||0)-g.h)>0.01){a.fh=g.h;changed=true;}
@@ -252,6 +270,14 @@
       pres.slides.forEach(function(s){secs[lbKey(s)]=1;});
       Object.keys(pres.lbpn).forEach(function(id){
         if(!secs[id]){lbPnPut(pres,id);changed=true;}});
+    }
+    /* ...nor its own page set-up */
+    if(pres.lbsp&&typeof pres.lbsp==='object'){
+      var secs2={};
+      pres.slides.forEach(function(s){secs2[lbKey(s)]=1;});
+      Object.keys(pres.lbsp).forEach(function(id){
+        if(!secs2[id]){delete pres.lbsp[id];changed=true;}});
+      if(!Object.keys(pres.lbsp).length) delete pres.lbsp;
     }
     if(lbSecShape()) changed=true;
     if(!pres.slides.some(function(s){return !s.sec;})
@@ -286,6 +312,26 @@
     if(o.k==='text'||o.k==='arrow'||o.k==='line') return 'front';
     return 'square';
   }
+  /* the box (page percent) of the caption tied to a picture, when it sits
+     against it (above or below, within 6% of the page); its height is its
+     words', measured on the page in sight, otherwise a line of them */
+  function lbCapBox(s,o,y0,y1){
+    if(!o.cap||typeof capOfFig!=='function') return null;
+    var ci=capOfFig(s,o);
+    var cp=ci>=0?s.annots[ci]:null;
+    if(!cp||cp.hide||!(cp.w>0)) return null;
+    var h=cp.h>0?cp.h:0;
+    if(!h&&s===pres.slides[cur]){
+      var L=stage.querySelector('.annot-layer'),
+        e=L&&L.querySelector('.an-item[data-idx="'+ci+'"]'),
+        lr=L&&L.getBoundingClientRect();
+      if(e&&lr&&lr.height) h=e.getBoundingClientRect().height/lr.height*100;
+    }
+    if(!(h>0)) h=(cp.size||1.8)*1.4;
+    var ap=anchorPos(cp,cp.w,h);
+    if(ap.y>y1+6||ap.y+h<y0-6) return null;
+    return {x:ap.x,y:ap.y,w:cp.w,h:h};
+  }
   /* the rectangles text keeps out of, in the column's px from its top
      left: c = {W, H, bx, by, bw, bh, pitch, n} -- the page's size, the
      margins' box, the page step, the pages there are */
@@ -295,7 +341,10 @@
     for(var j=0;j<c.n+LB_EXTRA;j++){
       var oy=j*c.pitch;
       ex.push({t:oy+c.bh,b:oy+c.pitch,s:'F'});
-      var s=j<c.n?pres.slides[c.at0+j]:null;
+      /* in columns, a page of the layout is one column of a page: its
+         page, and how far across that page the column starts */
+      var nc=c.cols||1,cx=(j%nc)*(c.bw+(c.cg||0));
+      var s=j<c.n?pres.slides[c.at0+Math.floor(j/nc)]:null;
       if(!s) continue;
       (s.annots||[]).forEach(function(o){
         var wm=lbWrapOf(o);
@@ -304,8 +353,13 @@
         var h=o.h>0?o.h:(o.k==='text'&&o.fh>0?o.fh:0);
         if(!(h>0)) return;
         var ap=anchorPos(o,o.w,h);
-        var l=ap.x/100*c.W-c.bx-gap,r=(ap.x+o.w)/100*c.W-c.bx+gap;
-        var t=ap.y/100*c.H-c.by-gap+oy,b=(ap.y+h)/100*c.H-c.by+gap+oy;
+        var x0=ap.x,x1=ap.x+o.w,y0=ap.y,y1=ap.y+h;
+        /* a caption tied to it is kept clear with it */
+        var cb=lbCapBox(s,o,y0,y1);
+        if(cb){x0=Math.min(x0,cb.x);x1=Math.max(x1,cb.x+cb.w);
+          y0=Math.min(y0,cb.y);y1=Math.max(y1,cb.y+cb.h);}
+        var l=x0/100*c.W-c.bx-cx-gap,r=x1/100*c.W-c.bx-cx+gap;
+        var t=y0/100*c.H-c.by-gap+oy,b=y1/100*c.H-c.by+gap+oy;
         t=Math.max(t,oy);b=Math.min(b,oy+c.bh);
         if(b<=t||r<=0||l>=c.bw) return;
         l=Math.max(0,l);r=Math.min(c.bw,r);
@@ -401,12 +455,21 @@
     else if(live||(lbPic&&lbPic.key===key)){
       forced=lbForcedBy[key]||(lbForcedBy[key]=[]);fnp=lbFnBy[key]||[];}
     else{var L0=lbLayoutOf(key);forced=L0.forced;fnp=L0.fnp||[];}
+    /* A section in columns (57h7) is laid out as one column a column
+       wide, every page of it `cols` pages of that layout (n), and drawn
+       a page's columns side by side (lbFloat). bwAll is the margins'
+       width, cg the gap between columns; `at` and `rows` count pages. */
+    var cols=typeof lbSpCols==='function'?lbSpCols(key):1;
+    var bwAll=a.w/100*W0,cg=cols>1?LB_SP_GAP/25.4*96:0;
+    var rows=Math.max(1,run.n);
     return {W:W0,H:H0,k:k,mmW:pg.mm[0],bx:a.x/100*W0,by:a.y/100*H0,
-      bw:a.w/100*W0,bh:(a.fh||80)/100*H0,
+      bw:cols>1?(bwAll-(cols-1)*cg)/cols:bwAll,bwAll:bwAll,cols:cols,cg:cg,
+      bh:(a.fh||80)/100*H0,
       pitch:live&&lbPitch>H*0.5?lbPitch/k:H0,
-      n:Math.max(1,run.n),at:Math.max(0,idx-run.at),at0:run.at,key:key,
+      n:rows*cols,rows:rows,at:Math.max(0,idx-run.at),at0:run.at,key:key,
       forced:forced,fnp:fnp,fn0:lbFnOffset(key),
-      font:H0*(a.size||LB_SIZE)/100,live:live};
+      font:H0*(a.size||LB_SIZE)/100*(typeof lbSpFontK==='function'?lbSpFontK(key):1),
+      live:live};
   }
   /* ---- A section laid out on its own, off the page ----
      A section you are not writing in, an export, or a contents page's
@@ -419,7 +482,10 @@
     var run=lbRunOf(key),fl=lbFlowOf(key),o=[fl.text||'',fl.html||'',
       pres.lbm||null,pres.page||'',run.n,pres.lbfn||null,
       pres.lbhy||0,pres.lblang||'',
-      pres.lbln?1:0];   /* line numbers */
+      pres.lbln?1:0,   /* line numbers */
+      /* its own page set-up and columns (57h7) */
+      (pres.lbsp&&pres.lbsp[key])||null,
+      typeof lbSpCols==='function'?lbSpCols(key):1];
     for(var j=0;j<run.n;j++){
       var s=pres.slides[run.at+j];
       o.push(s.page||'');
@@ -493,7 +559,11 @@
     var c=d2._lb,wrap=d2.firstElementChild;
     if(!c||!wrap) return;
     var x=lbExclusions(c);
-    var html=lbFloatHtml(lbSlabs(x.ex,x.total,c.bw),c.bw);
+    /* columns: the floats a hair narrower than a column, which the
+       browser's own division of the width may make a 64th of a px less
+       than the column's sum (the right half would drop below the left) */
+    var fw=c.cols>1?c.bw-0.1:c.bw;
+    var html=lbFloatHtml(lbSlabs(x.ex,x.total,fw),fw);
     if(wrap._fl!==html){
       $$('.lb-fl,.lb-fr',wrap).forEach(function(n){n.remove();});
       wrap.insertAdjacentHTML('afterbegin',html);
@@ -506,11 +576,16 @@
     /* the paper's column, scaled to the page and moved up to this
        page's share */
     wrap.style.transformOrigin='0 0';
-    wrap.style.width=c.bw.toFixed(2)+'px';
+    /* a section in columns is drawn in them, a row of them a page, unless
+       it is being measured (lbSettleCore) */
+    var multi=c.cols>1&&!c.flat;
+    wrap.style.width=(multi?c.cols*+c.bw.toFixed(2)+(c.cols-1)*+c.cg.toFixed(2)
+      :c.bw).toFixed(2)+'px';
+    if(typeof lbColsStyle==='function') lbColsStyle(wrap,c,multi);
     wrap.style.fontSize=c.font.toFixed(3)+'px';
     /* Extra float bands let text grow, but must not extend the scroller
        beyond the pages that exist. Their layout remains measurable. */
-    wrap.style.height=Math.max(c.bh,c.n*c.pitch-c.by).toFixed(2)+'px';
+    wrap.style.height=Math.max(c.bh,(multi?c.rows:c.n)*c.pitch-c.by).toFixed(2)+'px';
     /* a letter in the margin is outside the column */
     var marg=!!wrap.querySelector('p[data-dc^="m"]')||!!lbLnOn();
     wrap.style.overflow=marg?'visible clip':'clip';
@@ -601,7 +676,10 @@
     if(a.b) d2.style.fontWeight='700';
     if(a.i) d2.style.fontStyle='italic';
     if(a.align) d2.style.textAlign=a.align;
-    if(a.font) d2.style.fontFamily=fontCss(a.font);
+    /* the page's own typeface, else the logbook's (Design › Fonts) */
+    var lbf=pres.lbfont||{};
+    if(a.font||lbf.t) d2.style.fontFamily=fontCss(a.font||lbf.t);
+    if(lbf.h) d2.style.setProperty('--lb-hfont',fontCss(lbf.h));
     if(a.lh) d2.style.lineHeight=a.lh;
     if(a.pspace) d2.style.setProperty('--an-pspace',a.pspace+'em');
     if(a.paft) d2.style.setProperty('--an-paft',a.paft+'em');
@@ -713,7 +791,9 @@
       if(!sl||!sl.el||!sl.el.isConnected) return false;
       var r=sl.el.getBoundingClientRect();
       if(!r.height) return false;
-      best=Math.abs(r.top-lr.top);
+      /* the page before may be another section's, on other paper: the
+         step is this page's height and the gap after it */
+      best=k>cur?r.top-lr.top:lr.top-r.top-r.height+lr.height;
       return true;
     });
     if(!best){
@@ -801,6 +881,8 @@
     lbFnBy[c.key]=r.fnp;
     lbLnTake(d2,r.lns);
     lbCountSync();
+    /* Layout's buttons say the page set-up of the section now on screen */
+    if(typeof lbSpSync==='function') lbSpSync();
     if(typeof lbNavSoon==='function') lbNavSoon();
     if(typeof lbProofSoon==='function') lbProofSoon();
     valDrawSoon();
@@ -837,6 +919,14 @@
   function lbSettleCore(d2){
     var c=d2._lb,wrap=d2.firstElementChild,tx=wrap&&wrap.querySelector('.lb-tx');
     if(!c||!tx) return null;
+    /* A section in columns is measured as the one column it is laid out
+       as, then drawn in its columns again: all in this task, so the
+       browser paints only the columns. */
+    if(c.cols>1&&!c.flat){
+      c.flat=1;
+      try{lbFloat(d2);return lbSettleCore(d2);}
+      finally{c.flat=0;lbFloat(d2);lbFnPaint(d2,c.fnp);}
+    }
     var ps=paraEls(tx),forced=c.forced,M=null;
     lbPbMark(tx);
     lbRsp(tx,c);       /* a row taller than a page, over pages */
@@ -880,6 +970,12 @@
     }
     /* ...and a page holding only notes (a mark on the last line) */
     fnp.forEach(function(e){if(e.p+1>n) n=e.p+1;});
+    /* in columns, a page is every `cols` pages of the layout */
+    var nc=c.cols||1;
+    if(nc>1){
+      n=Math.ceil(n/nc);
+      pp=pp.map(function(v){return Math.floor(v/nc);});
+    }
     return {n:Math.max(1,n),pp:pp,fnp:fnp,
       lns:lbLnOn()&&M?lbLnLines(M,c):null};
   }
@@ -1128,7 +1224,7 @@
      the words have no step left, Ctrl+Z goes on into the file's, the
      caret staying where it is. */
   var LB_FILE_KEYS=['lbm','page','head','foot','lbpn','lbeo','lbhy','lblang',
-    'lbln'];
+    'lbln','lbfont','lbsp'];
   var lbFileWas=null;
   function lbFileNow(){
     var o={};
@@ -1265,7 +1361,8 @@
        first line the caret's top is a pixel above the page's start and
        would count for the previous page */
     var mid=rr.top+(rr.height||0)/2;
-    return c.at0+Math.max(0,Math.min(c.n-1,
+    /* (in columns a row of them is a page: rows, not the layout's n) */
+    return c.at0+Math.max(0,Math.min((c.rows||c.n)-1,
       Math.floor(((mid-top)/c.k+1)/c.pitch)));
   }
   /* go to page k with the caret and the column as they are */
@@ -1313,6 +1410,23 @@
       if(e.button!==0) return;
       if(e.target.closest&&e.target.closest('.lb-fnarea')){
         e.stopPropagation();return;}
+      /* A picture behind the text lies under the words, which take every
+         press. Alt+click on it, or a press on it where no letter is (a
+         margin, between lines, past a line's end), picks it up. */
+      var bh=lbBehindAt(d2,e.clientX,e.clientY);
+      if(bh>=0&&(e.altKey||!lbOnWords(e.clientX,e.clientY))){
+        e.preventDefault();e.stopPropagation();
+        flushTextEdits();
+        /* the keys are the picture's now (Delete, the arrows) */
+        var fe=document.activeElement;
+        if(fe&&tx.contains(fe)&&fe.blur) fe.blur();
+        var bL=d2.parentNode,bS=pres.slides[cur];
+        selectAnnot(bL,bh,false);
+        /* (not Alt's drag, which copies) */
+        startMove(bL,bS,bh,{clientX:e.clientX,clientY:e.clientY,
+          preventDefault:function(){}});
+        return;
+      }
       var hit=lbObjectAt(e.clientX,e.clientY);
       if(hit<0) return;
       e.preventDefault();e.stopPropagation();
@@ -1327,6 +1441,13 @@
     if(tx._lbWired) return;
     tx._lbWired=true;
     tx.addEventListener('keydown',function(e){
+      /* End stops in front of a reference that ends the line (the browser
+         keeps out of an atom): it goes on past it */
+      if(e.key==='End'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)
+        setTimeout(function(){lbEndPastAtom(tx,e.shiftKey);},0);
+      /* Enter in a quote or a checklist (lbEnterBlock) */
+      if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey
+         &&!e.defaultPrevented&&lbEnterBlock(tx,e)) return;
       /* Backspace and Delete beside a gap reach the letter past it */
       lbGapKey(e,tx);
       /* a table row's own keys first */
@@ -1353,6 +1474,15 @@
       if(hk&&e.ctrlKey&&e.altKey&&!e.shiftKey&&!e.metaKey){
         e.preventDefault();e.stopPropagation();
         lbStyle('h'+hk[1]);
+        return;
+      }
+      /* ...and Normal: Ctrl+Alt+0 beside them, and Word's Ctrl+Shift+N
+         where the browser lets a page have it (Chrome keeps it for a
+         private window) */
+      if((e.code==='Digit0'&&e.ctrlKey&&e.altKey&&!e.shiftKey&&!e.metaKey)
+         ||(e.code==='KeyN'&&e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey)){
+        e.preventDefault();e.stopPropagation();
+        lbStyle('');
         return;
       }
       /* and Ctrl+Shift+G for Word count (the words button that is shown) */
@@ -1491,6 +1621,92 @@
     });
     tx.addEventListener('keyup',function(){lbFollowCaret();});
     tx.addEventListener('mouseup',function(){lbFollowCaret();});
+  }
+  /* Enter leaves a quote from an empty line of it, as it leaves a list.
+     After a checklist line the new line has its box, and Enter on a line
+     that is only a box takes the box off and ends the checklist. True when
+     the key was taken here. */
+  function lbEnterBlock(tx,e){
+    var s=window.getSelection();
+    if(!s||!s.rangeCount||!s.isCollapsed) return false;
+    var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
+    if(!p) return false;
+    if(p.getAttribute('data-st')==='quote'&&paraEmpty(p)){
+      e.preventDefault();e.stopImmediatePropagation();
+      paraEdit(tx,[p],function(q){q.st='';});
+      return true;
+    }
+    var w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT),n=null,k;
+    while((k=w.nextNode())) if(k.nodeValue.length){n=k;break;}
+    if(!n||!/^[\u2610\u2611]/.test(n.nodeValue)) return false;
+    if(!String(p.textContent||'').replace(/^[\u2610\u2611]/,'').trim()){
+      e.preventDefault();e.stopImmediatePropagation();
+      edOp(tx,function(){
+        n.nodeValue=n.nodeValue.replace(/^[\u2610\u2611]\s?/,'');
+      });
+      if(tx.__jvSoon) tx.__jvSoon();
+      return true;
+    }
+    /* the line made by this Enter gets its box once it is there */
+    setTimeout(function(){
+      var s2=window.getSelection();
+      if(!s2.rangeCount) return;
+      var r2=s2.getRangeAt(0),p2=paraAt(tx,r2.startContainer,r2.startOffset);
+      if(!p2||p2===p||/^[\u2610\u2611]/.test(String(p2.textContent||'')))
+        return;
+      var t=document.createTextNode(LB_CHK_OPEN+' ');
+      edOp(tx,function(){p2.insertBefore(t,p2.firstChild);});
+      var r3=document.createRange();r3.setStart(t,2);r3.collapse(true);
+      s2.removeAllRanges();s2.addRange(r3);
+      if(tx.__jvSoon) tx.__jvSoon();
+    },0);
+    return false;
+  }
+  /* the caret (or, with Shift, the end of the highlight) right in front of
+     an atom the caret steps over -- a reference, a citation -- goes past it */
+  function lbEndPastAtom(tx,ext){
+    var sel=window.getSelection();
+    if(!sel||!sel.rangeCount) return;
+    var n=sel.focusNode,o=sel.focusOffset,nx=null;
+    if(!n||!tx.contains(n)) return;
+    if(n.nodeType===3){
+      if(o<n.length) return;
+      var up=n;nx=n.nextSibling;
+      while(!nx&&up.parentNode&&up.parentNode!==tx
+            &&up.parentNode.tagName!=='P'){up=up.parentNode;nx=up.nextSibling;}
+    } else nx=n.childNodes[o];
+    if(!nx||nx.nodeType!==1||nx.getAttribute('contenteditable')!=='false')
+      return;
+    var p=nx.parentNode,k=Array.prototype.indexOf.call(p.childNodes,nx)+1;
+    if(ext) sel.extend(p,k); else sel.collapse(p,k);
+  }
+  /* the live page's picture behind its text at the point, the top one, or
+     -1 */
+  function lbBehindAt(body,x,y){
+    var L=body&&body.parentNode;
+    if(!L||!L.querySelectorAll) return -1;
+    var its=$$('.an-item.lb-behind[data-idx]',L);
+    for(var j=its.length-1;j>=0;j--){
+      var r=its[j].getBoundingClientRect();
+      if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)
+        return +its[j].getAttribute('data-idx');
+    }
+    return -1;
+  }
+  /* whether a letter of the text is at the point */
+  function lbOnWords(x,y){
+    var r=null;
+    try{r=document.caretRangeFromPoint?document.caretRangeFromPoint(x,y)
+      :null;}catch(err){r=null;}
+    var n=r&&r.startContainer;
+    if(!n||n.nodeType!==3||!n.length) return false;
+    var o=Math.min(r.startOffset,n.length-1),k,rg=document.createRange();
+    for(k=Math.max(0,o-1);k<=o;k++){
+      rg.setStart(n,k);rg.setEnd(n,k+1);
+      var b=rg.getBoundingClientRect();
+      if(x>=b.left-1&&x<=b.right+1&&y>=b.top&&y<=b.bottom) return true;
+    }
+    return false;
   }
   /* the page whose picture (not the live one) holds an object at the
      point, or -1 */
@@ -1688,7 +1904,7 @@
       [['add-sb','Add space before paragraph'],['rm-sb','Remove space before paragraph'],
        ['add-sa','Add space after paragraph'],['rm-sa','Remove space after paragraph']]
         .forEach(function(e,i){
-          if(!i) menuHead(m,'space round the paragraph');
+          if(!i) menuHead(m,'space before and after');
           var it=document.createElement('button');it.type='button';
           it.className='dc-mi';it.textContent=e[1];
           it.addEventListener('mousedown',function(ev){ev.preventDefault();});
@@ -1717,10 +1933,18 @@
       s.addEventListener('change',function(){lbSpacing(e[1],s.value);});
     });
   }
-  /* margins: every page's box, and the text laid out again */
+  /* margins: the boxes of the pages of the section the caret is in, or
+     of every page (Layout's This section / Whole logbook, 57h7), and the
+     text laid out again */
   function lbSetMargins(m){
     lbFileBefore();
-    pres.lbm={t:m.t,r:m.r,b:m.b,l:m.l};
+    var v={t:m.t,r:m.r,b:m.b,l:m.l};
+    if(typeof lbSpScope==='function'&&lbSpScope()==='sec') lbSpSetM(lbLiveKey(),v);
+    else {
+      pres.lbm=v;
+      if(typeof lbSpPut==='function')
+        lbSecList().forEach(function(r){lbSpPut(r.id,{m:null});});
+    }
     lbEnsure();
     markDirty();
     lbRelayoutAll();
@@ -1735,31 +1959,117 @@
     var t=$('#lb-margins-t');
     if(t) t.textContent=hit?('Margins: '+hit):'Margins: Custom';
   }
-  /* portrait or landscape, every page */
-  function lbOrient(land){lbPaper(lbPaperOf(),land);}
-  /* the page's own pair (A4, Letter) */
-  function lbPaperOf(){
-    var id0=String(pageOf().id||'a4p'),base=id0.slice(0,-1);
-    if(!/[pl]$/.test(id0)||pageById(base+'l').id!==base+'l') base='a4';
-    return base;
+  /* portrait or landscape: the paper of the page on screen, turned */
+  function lbOrient(land){
+    var base=lbPaperOf();
+    if(base){lbPaper(base,land);return;}
+    var mm=pageOf().mm,a=Math.min(mm[0],mm[1]),b=Math.max(mm[0],mm[1]);
+    lbPaperSet(land?pageOwnId(b,a):pageOwnId(a,b));
   }
-  /* the paper size, on Layout beside Margins (Word's Size) */
-  var LB_PAPERS=[['a4','A4','21 \u00d7 29.7 cm'],
-    ['lt','Letter','21.59 \u00d7 27.94 cm (US)']];
+  /* which paper the page on screen is on, either way up ('' for a size
+     of its own) */
+  function lbPaperOf(){
+    var mm=pageOf().mm,hit='';
+    LB_PAPERS.forEach(function(e){
+      if(!hit&&((Math.abs(mm[0]-e[3])<0.6&&Math.abs(mm[1]-e[4])<0.6)
+         ||(Math.abs(mm[0]-e[4])<0.6&&Math.abs(mm[1]-e[3])<0.6))) hit=e[0];});
+    return hit;
+  }
+  /* the paper size, on Layout beside Margins (Word's Size): [key, name,
+     size, width, height in mm] */
+  var LB_PAPERS=[['a4','A4','21 \u00d7 29.7 cm',210,297],
+    ['a5','A5','14.8 \u00d7 21 cm',148,210],
+    ['a3','A3','29.7 \u00d7 42 cm',297,420],
+    ['b5','B5','17.6 \u00d7 25 cm',176,250],
+    ['lt','Letter','21.59 \u00d7 27.94 cm (US)',215.9,279.4],
+    ['lg','Legal','21.59 \u00d7 35.56 cm (US)',215.9,355.6],
+    ['tb','Tabloid','27.94 \u00d7 43.18 cm (US)',279.4,431.8]];
   function lbPaperName(base){
     for(var i=0;i<LB_PAPERS.length;i++)
       if(LB_PAPERS[i][0]===base) return LB_PAPERS[i][1];
-    return 'A4';
+    return 'Custom';
   }
-  function lbPaper(base,land){
+  /* paper `base`'s page id one way up: A4 and Letter are page presets,
+     the others a size of their own in mm (pageOwn) */
+  function lbPaperId(base,land){
+    if(base==='a4'||base==='lt') return base+(land?'l':'p');
+    var e=null;
+    LB_PAPERS.forEach(function(x){if(x[0]===base) e=x;});
+    if(!e) return land?'a4l':'a4p';
+    return land?pageOwnId(e[4],e[3]):pageOwnId(e[3],e[4]);
+  }
+  function lbPaper(base,land){lbPaperSet(lbPaperId(base,land));}
+  /* the paper of the section the caret is in, or of every page */
+  function lbPaperSet(id){
     lbFileBefore();
-    pres.page=base+(land?'l':'p');
-    pres.slides.forEach(function(s){delete s.page;});
+    if(typeof lbSpScope==='function'&&lbSpScope()==='sec') lbSpSetPg(lbLiveKey(),id);
+    else {
+      pres.page=id;
+      pres.slides.forEach(function(s){delete s.page;});
+      if(typeof lbSpPut==='function')
+        lbSecList().forEach(function(r){lbSpPut(r.id,{pg:null});});
+    }
     lbEnsure();
     markDirty();
     lbRelayoutAll();
     lbRerender();
     lbOrientSync();
+  }
+  /* ---- Fonts for the whole logbook ----
+     Design › Fonts: one typeface for every page's words and one for its
+     headings (Title to Heading 3), kept on the logbook (`lbfont`), so a
+     page added later has them too. Picking the words' typeface clears a
+     page's own. One step of Undo. */
+  function lbFontSet(k,v){
+    lbFileBefore();
+    var f={};
+    if(pres.lbfont) Object.keys(pres.lbfont).forEach(function(x){
+      f[x]=pres.lbfont[x];});
+    if(v) f[k]=v; else delete f[k];
+    if(f.t||f.h) pres.lbfont=f; else delete pres.lbfont;
+    if(k==='t') pres.slides.forEach(function(s){
+      (s.annots||[]).forEach(function(a){if(a.flow) delete a.font;});});
+    markDirty();
+    lbRelayoutAll();
+    lbRerender();
+    lbFontSync();
+    toast((k==='h'?'Headings':'The words')+' are in '
+      +(v?fontLabel(v):(k==='h'?'the words’ typeface':'the default typeface'))
+      +' on every page');
+  }
+  function lbFontSync(){
+    var f=pres.lbfont||{};
+    var t=$('#lb-font-t'),h=$('#lb-hfont-t');
+    if(t) t.textContent=f.t?fontLabel(f.t):'Default';
+    if(h) h.textContent=f.h?fontLabel(f.h):'As the words';
+  }
+  function lbFontBoot(){
+    [['t','#lb-font','#lb-font-menu','Default'],
+     ['h','#lb-hfont','#lb-hfont-menu','As the words']].forEach(function(x){
+      var b=$(x[1]),m=$(x[2]);
+      if(!b||!m) return;
+      [{id:'',label:x[3],css:''}].concat(FONTS).forEach(function(fo){
+        var r=document.createElement('button');r.type='button';
+        r.className='dc-mi lb-mi lb-tickmi';r.dataset.font=fo.id;
+        r.setAttribute('role','menuitemradio');
+        r.textContent=fo.label;
+        if(fo.css) r.style.fontFamily=fo.css;
+        r.addEventListener('click',function(){
+          overlayHide(m);b.setAttribute('aria-expanded','false');
+          lbFontSet(x[0],fo.id);});
+        m.appendChild(r);
+      });
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        var open=m.hidden;
+        if(open){
+          var now=(pres.lbfont||{})[x[0]]||'';
+          $$('.dc-mi[data-font]',m).forEach(function(r){
+            r.setAttribute('aria-checked',String(r.dataset.font===now));});
+          overlayShow(b,m);b.setAttribute('aria-expanded','true');
+        } else {overlayHide(m);b.setAttribute('aria-expanded','false');}
+      });
+    });
   }
   function lbOrientSync(){
     var land=pageOf().aw>pageOf().ah;
@@ -1783,7 +2093,10 @@
     /* in line with the text, or out of it */
     if(w==='inline'){lbObjWrapInline();return;}
     var s0=pres.slides[cur],a0=s0&&typeof selAnnot==='number'?s0.annots[selAnnot]:null;
-    if(a0&&a0.wrap==='inline'&&w.indexOf('side:')!==0) lbObjOutOfLine(a0);
+    /* out of its line and wrapped are one undo step: the history settled
+       first, then both changes, then one step */
+    var out=!!(a0&&a0.wrap==='inline'&&w.indexOf('side:')!==0);
+    if(out){histSettle();lbObjOutOfLine(a0);}
     fmtApply(function(o){
       if(o.flow) return;
       if(w.indexOf('side:')===0){
@@ -1791,7 +2104,8 @@
         if(sd) o.wside=sd; else delete o.wside;
         if(lbWrapOf(o)!=='square') o.wrap='square';
       } else o.wrap=w;
-    });
+    },out);
+    if(out) markDirty();
     lbWrapSync();
     lbSettleSoon(0);
   }
@@ -1845,7 +2159,7 @@
     var h=document.createElement('div');h.className='lb-nav-h';
     h.setAttribute('role','tablist');
     [['pages','film','Pages','Every page, under its section'],
-     ['heads','outline','Headings','The headings, a click going to one']]
+     ['heads','outline','Headings','Every heading; click one to go to it']]
       .forEach(function(t){
         var b=document.createElement('button');b.type='button';
         b.className='lb-nav-tab';b.dataset.navtab=t[0];
@@ -1873,7 +2187,12 @@
     opt.appendChild(ck);
     opt.appendChild(document.createTextNode(' First sentences'));
     el.appendChild(h);el.appendChild(opt);el.appendChild(list);
-    el.addEventListener('keydown',function(e){e.stopPropagation();});
+    /* its keys are its own (the arrows, Enter), but the file's still reach
+       the file: undo, redo, save */
+    el.addEventListener('keydown',function(e){
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zZyYsS]$/.test(e.key)) return;
+      e.stopPropagation();
+    });
     var col=$('#deck-create')||deckEl,film=col.querySelector('.dc-film');
     if(film) col.insertBefore(el,film); else col.appendChild(el);
     return el;
@@ -1994,7 +2313,7 @@
     var say=typeof lbWcNavSay==='function'?lbWcNavSay():null;
     var rows=lbNavRows(heads);
     var sig=JSON.stringify(rows)+(say?JSON.stringify(say):'');
-    if(sig===lbNavSig&&list.firstChild) return;
+    if(sig===lbNavSig&&list.firstChild){lbNavHere();return;}
     lbNavSig=sig;
     list.innerHTML='';
     if(!rows.length){
@@ -2025,9 +2344,134 @@
       b.textContent=(hd.no?hd.no+String.fromCharCode(8194):'')
         +(hd.t||'(empty heading)');
       b.title='Go to “'+(hd.t||'heading')+'”';
+      b.dataset.i=hd.i;b.dataset.key=hd.key||'';
       b.addEventListener('click',function(){lbGoPara(hd.i,hd.key);});
+      lbNavDragWire(b,hd);
       if(say) lbWcNavMark(b,hd,say);
       list.appendChild(b);
+    });
+    lbNavHere();
+  }
+  /* ---- A heading moves its part ----
+     A heading dragged in the Headings list onto another moves with
+     everything under it (its words and lower headings) to before that one;
+     dropped on the list's foot it goes to the end. Alt+Up and Alt+Down on
+     a heading's row move it past the part before or after. Within one
+     section's words; one step of Undo. */
+  var LB_HLV={title:0,subtitle:1,h1:1,h2:2,h3:3},lbNavDrag=null;
+  function lbPartEnd(ps,i){
+    var lv=LB_HLV[ps[i].getAttribute('data-st')||''];
+    if(lv==null) return i+1;
+    var e=i+1;
+    while(e<ps.length){
+      var s=ps[e].getAttribute('data-st')||'';
+      if(LB_HEADS[s]&&LB_HLV[s]<=lv) break;
+      e++;
+    }
+    return e;
+  }
+  function lbMovePart(key,i,to){
+    if(!lbEnterSection(key)) return false;
+    var tx=lbTx();
+    if(!tx) return false;
+    var ps=paraEls(tx);
+    if(!ps[i]) return false;
+    var e=lbPartEnd(ps,i);
+    if(to>=i&&to<=e) return false;
+    var name=valSubst(paraPlain(ps[i].innerHTML)).replace(/\u200b/g,'').trim();
+    edOp(tx,function(){
+      var frag=document.createDocumentFragment();
+      ps.slice(i,e).forEach(function(p){frag.appendChild(p);});
+      var before=ps[to]||null;
+      if(before) tx.insertBefore(frag,before);
+      else tx.appendChild(frag);
+    });
+    paraDecorate(tx);
+    if(tx.__jvSoon) tx.__jvSoon();
+    if(typeof tx.__jvFlush==='function') tx.__jvFlush();
+    var at=to>i?to-(e-i):to;
+    lbNavSig='';
+    setTimeout(function(){lbNavSync();lbGoPara(at,key);},0);
+    toast('Moved “'+(name||'the heading')+'” and what is under it');
+    return true;
+  }
+  /* the heading before or after at the same level or above, for the keys */
+  function lbMovePartBy(key,i,dir){
+    if(!lbEnterSection(key)) return;
+    var tx=lbTx(),ps=tx?paraEls(tx):[];
+    if(!ps[i]) return;
+    var lv=LB_HLV[ps[i].getAttribute('data-st')||''];
+    if(dir>0){
+      var e=lbPartEnd(ps,i);
+      if(e>=ps.length) return;
+      var s=ps[e].getAttribute('data-st')||'';
+      if(LB_HLV[s]!==lv) return;
+      lbMovePart(key,i,lbPartEnd(ps,e));
+    } else {
+      for(var j=i-1;j>=0;j--){
+        var sj=ps[j].getAttribute('data-st')||'';
+        if(LB_HEADS[sj]&&LB_HLV[sj]<=lv){
+          if(LB_HLV[sj]===lv) lbMovePart(key,i,j);
+          return;
+        }
+      }
+    }
+  }
+  function lbNavDragWire(b,hd){
+    b.draggable=true;
+    b.addEventListener('dragstart',function(e){
+      lbNavDrag={i:hd.i,key:hd.key||''};
+      try{e.dataTransfer.effectAllowed='move';
+        e.dataTransfer.setData('text/plain',hd.t||'');}catch(x){}
+      b.classList.add('lb-nav-dragging');
+    });
+    b.addEventListener('dragend',function(){
+      lbNavDrag=null;b.classList.remove('lb-nav-dragging');
+      $$('.lb-nav-drop').forEach(function(x){x.classList.remove('lb-nav-drop');});
+    });
+    b.addEventListener('dragover',function(e){
+      if(!lbNavDrag||lbNavDrag.key!==(hd.key||'')) return;
+      e.preventDefault();b.classList.add('lb-nav-drop');
+    });
+    b.addEventListener('dragleave',function(){b.classList.remove('lb-nav-drop');});
+    b.addEventListener('drop',function(e){
+      if(!lbNavDrag||lbNavDrag.key!==(hd.key||'')) return;
+      e.preventDefault();b.classList.remove('lb-nav-drop');
+      var d=lbNavDrag;lbNavDrag=null;
+      lbMovePart(d.key,d.i,hd.i);
+    });
+    b.addEventListener('keydown',function(e){
+      if(!e.altKey||e.ctrlKey||e.metaKey) return;
+      if(e.key!=='ArrowUp'&&e.key!=='ArrowDown') return;
+      e.preventDefault();e.stopPropagation();
+      lbMovePartBy(hd.key||'',hd.i,e.key==='ArrowDown'?1:-1);
+    });
+    b.title=b.title+'. Drag onto another heading to move this part there '
+      +'(Alt+Up, Alt+Down)';
+  }
+  /* The heading the caret is under, lit in the list, as Word's
+     Navigation pane shows where you are. Kept as it was while the caret
+     is out of the words (a click in the list itself). */
+  var lbNavHereF=0;
+  function lbNavHereSoon(){
+    if(lbNavHereF) return;
+    lbNavHereF=requestAnimationFrame(function(){lbNavHereF=0;lbNavHere();});
+  }
+  function lbNavHere(){
+    var el=$('#lb-nav'); if(!el||el.hidden||lbNavTab!=='heads') return;
+    var bs=$$('.lb-nav-i[data-i]',el); if(!bs.length) return;
+    var c=lbCaretGet(); if(!c) return;
+    var key=lbLiveKey(),order=lbSecList().map(function(r){return r.id||'';});
+    var kAt=order.indexOf(key),hit=null;
+    bs.forEach(function(b){
+      var bk=b.dataset.key||'',at=order.indexOf(bk);
+      if(at<kAt||(bk===key&&+b.dataset.i<=c.a)) hit=b;
+    });
+    bs.forEach(function(b){
+      var on=b===hit;
+      b.classList.toggle('here',on);
+      if(on) b.setAttribute('aria-current','location');
+      else b.removeAttribute('aria-current');
     });
   }
   /* into section `key`: its first page becomes the one you are on, so its
@@ -2145,6 +2589,43 @@
   /* a logbook opens with its page about the width it would be on paper
      at 100%, not shrunk to fit its height into the window */
   var lbArrived=null;
+  /* the page's width fitted to the window, as lbOpenZoom measures it, or 0 */
+  function lbFitW(){
+    var pg=pageOf(),cs=getComputedStyle(stage);
+    var rw=stage.clientWidth-(parseFloat(cs.paddingLeft)||0)
+      -(parseFloat(cs.paddingRight)||0)-16;
+    var rh=stage.clientHeight-(parseFloat(cs.paddingTop)||0)
+      -(parseFloat(cs.paddingBottom)||0)-16;
+    if(rw<200||rh<200) return 0;
+    return Math.min(rw,rh*pg.aw/pg.ah);
+  }
+  /* The zoom a logbook was left at, by name, for the visit and across a
+     reload, as a size of the page on paper: coming back to it from
+     another tab or after a refresh shows its page as large as it was. A
+     zoom still the one it opened with is not kept, and it opens as new. */
+  var LB_ZOOM_KEY='jv-lbzoom';
+  function lbZoomAll(){
+    try{return JSON.parse(lsGet(LB_ZOOM_KEY)||'{}')||{};}catch(e){return {};}
+  }
+  function lbZoomKeep(){
+    if(typeof isLogbook!=='function'||!isLogbook()||!pres||!pres.name) return;
+    var cw=lbCaretGet();
+    if(cw) lbCaretWas[pres.name]=cw;
+    lbCaretFor=null;
+    var f=lbFitW(),nat=pageOf().mm[0]/25.4*96,all=lbZoomAll();
+    if(!f||!nat) return;
+    if(!deckZoom||(lbAutoZoom!==null&&deckZoom===lbAutoZoom)) delete all[pres.name];
+    else all[pres.name]=Math.round(deckZoom*f/nat*1000)/1000;
+    lsSet(LB_ZOOM_KEY,JSON.stringify(all),true);
+  }
+  function lbZoomBack(){
+    var s=+lbZoomAll()[String(pres&&pres.name||'')];
+    var f=lbFitW(),nat=pageOf().mm[0]/25.4*96;
+    if(!(s>0)||!f||!nat) return false;
+    deckZoom=Math.min(6,Math.max(0.1,s*nat/f));
+    lbAutoZoom=null;
+    return true;
+  }
   function lbOpenZoom(){
     var pg=pageOf(),cs=getComputedStyle(stage);
     var rw=stage.clientWidth-(parseFloat(cs.paddingLeft)||0)
@@ -2177,7 +2658,7 @@
     lbNavT=setTimeout(lbNavSync,400);
   }
   function lbKindIn(on){
-    if(on&&lbArrived!==pres) lbOpenZoom();
+    if(on&&!lbZoomBack()&&(lbArrived!==pres||!deckZoom)) lbOpenZoom();
     if(on) lbArrive();
     lbNavSync();
     lbWrapSync();
@@ -2190,10 +2671,41 @@
      whose pages' boxes are not where its margins say is corrected. */
   function lbArrive(){
     lbArrived=pres;
+    /* the day's words count from here: the count it opened with, the
+       first time today (57h6 lbDayStart), before a word is typed */
+    if(typeof lbDayStart==='function') lbDayStart(lbWordsNow());
     lbForcedBy={};lbFnBy={};lbCache={};lbPitch=0;
     if(lbEnsure()) markDirty(true);
-    lbMarginsSync();lbOrientSync();lbCountSync();
+    lbMarginsSync();lbOrientSync();lbCountSync();lbFontSync();
     if(typeof lbReviewSync==='function') lbReviewSync();
+    lbCaretArrive();
+  }
+  /* A logbook always has a caret, as Word's document does: arriving with
+     nothing selected puts it back where it was left, or at the start, so
+     the Home tab's words groups are there at once rather than appearing
+     on the first click. (lbZoomKeep keeps where it was.) */
+  var lbCaretWas={},lbCaretFor=null;
+  function lbCaretArrive(){
+    /* once an arrival: a new file, or this one again after it was left
+       (lbZoomKeep clears lbCaretFor), never on every redraw */
+    if(lbCaretFor===pres) return;
+    lbCaretFor=pres;
+    var p0=pres;
+    setTimeout(function(){
+      if(pres!==p0||mode!=='edit'||!isLogbook()||deckEl.hidden) return;
+      /* a page of the project is over the logbook: the keys and a paste are
+         that page's, and the caret waits until the logbook shows */
+      if($('#deck-folder')||(typeof projPageKey==='string'&&projPageKey)){
+        lbCaretFor=null;return;}
+      if(activeTextEditable()||typeof selAnnot==='number'
+         ||(selSet&&selSet.length)) return;
+      var ae=document.activeElement;
+      if(ae&&ae!==document.body&&!deckEl.contains(ae)) return;
+      if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      var keepTop=stage.scrollTop;
+      lbCaretPut(lbCaretWas[pres.name]||{a:0,ao:0,b:0,bo:0});
+      if(stage.scrollTop!==keepTop) stage.scrollTop=keepTop;
+    },60);
   }
   /* ---- A logbook's own right-click menu ----
      A writer's menu for the caret or the highlighted words, as Word's is:
@@ -2259,16 +2771,16 @@
         function(){lbStyle(p[0]);},st!==null&&st===p[0]);
     });
     var para=sect('Paragraph');
-    btn(para,'bullets','Bullets','Bullets on or off',press('#fmt-bullets'));
-    btn(para,'numlist','Numbering','Numbering on or off',press('#fmt-numbers'));
+    btn(para,'bullets','List','Bullets on or off',press('#fmt-bullets'));
+    btn(para,'numlist','Numbered','Numbering on or off',press('#fmt-numbers'));
     /* in a numbered list, its three */
     var atN=tx?listNumAt(tx):-1;
     if(atN>=0&&listRunOf(paraEls(tx).map(paraAttrs),atN))
       LIST_NUMS.forEach(function(k){
         btn(para,'numlist',k[1],k[2],function(){listNumDo(k[0]);});});
-    btn(para,'outdent','Decrease indent','Move the paragraph left '
+    btn(para,'outdent','Outdent','Move the paragraph left '
       +'(Ctrl+Alt+[)',function(){lbEnsureEditor();listIndent(true);});
-    btn(para,'indent','Increase indent','Move the paragraph right '
+    btn(para,'indent','Indent','Move the paragraph right '
       +'(Ctrl+Alt+])',function(){lbEnsureEditor();listIndent(false);});
     var al=sect('Align');
     [['left','alignleft','Left'],['center','aligncentre','Centre'],
@@ -2295,8 +2807,8 @@
       var cs=typeof selRunWordStyle==='function'?selRunWordStyle():'';
       Object.keys(TSTYLE_WORD).forEach(function(id){
         var lab=TSTYLE_WORD[id].label;
-        btn(w,'',lab,lab+': the deck’s word style (press again to '
-          +'take it off)',function(){wordStyleSelection(id);},cs===id);
+        btn(w,'',lab,lab+' word style. Click again to remove '
+          +'it',function(){wordStyleSelection(id);},cs===id);
       });
       btn(w,'link','Link','Link the highlighted words (Ctrl+K)',
         press('#tx-link'));
@@ -2911,7 +3423,8 @@
     if(zb&&zm){
       LB_PAPERS.forEach(function(e){
         var b=document.createElement('button');b.type='button';
-        b.className='dc-mi lb-mi';
+        b.className='dc-mi lb-mi lb-tickmi';b.dataset.paper=e[0];
+        b.setAttribute('role','menuitemradio');
         b.textContent=e[1]+' \u2014 '+e[2];
         b.addEventListener('click',function(){
           overlayHide(zm);zb.setAttribute('aria-expanded','false');
@@ -2921,6 +3434,9 @@
       zb.addEventListener('click',function(e){
         e.stopPropagation();
         var open=zm.hidden;
+        /* a tick beside the paper the pages have */
+        if(open) $$('.dc-mi[data-paper]',zm).forEach(function(x){
+          x.setAttribute('aria-checked',String(x.dataset.paper===lbPaperOf()));});
         if(open){overlayShow(zb,zm);zb.setAttribute('aria-expanded','true');}
         else{overlayHide(zm);zb.setAttribute('aria-expanded','false');}
       });
@@ -2929,8 +3445,9 @@
     if(mb&&mm){
       LB_MARGINS.forEach(function(e){
         var b=document.createElement('button');b.type='button';
-        b.className='dc-mi lb-mi';
-        var v=e[1];
+        b.className='dc-mi lb-mi lb-tickmi';
+        b.setAttribute('role','menuitemradio');
+        var v=e[1];b._lbm=v;
         var cm=function(x){return (x/10).toFixed(2).replace(/\.?0+$/,'');};
         b.textContent=e[0]+' — '+(v.t===v.l?cm(v.t)+' cm all round'
           :cm(v.t)+' cm top and bottom, '+cm(v.l)+' cm sides');
@@ -2942,6 +3459,14 @@
       mb.addEventListener('click',function(e){
         e.stopPropagation();
         var open=mm.hidden;
+        /* a tick beside the margins the pages have */
+        if(open){
+          var m0=lbMarg();
+          $$('.dc-mi',mm).forEach(function(x){
+            var w=x._lbm;
+            x.setAttribute('aria-checked',String(!!w&&w.t===m0.t&&w.r===m0.r
+              &&w.b===m0.b&&w.l===m0.l));});
+        }
         if(open){overlayShow(mb,mm);mb.setAttribute('aria-expanded','true');}
         else{overlayHide(mm);mb.setAttribute('aria-expanded','false');}
       });
@@ -2973,8 +3498,10 @@
       if(!isLogbook()) return;
       lbStyleSync();
       lbSpacingSync();
+      lbNavHereSoon();
     });
     lbSpacingBoot();
+    lbFontBoot();
     lbKeepBoot();
     lbHyphBoot();lbDcBoot();
     lbLnBoot();

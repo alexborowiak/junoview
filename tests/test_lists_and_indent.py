@@ -38,10 +38,12 @@ _FNS = ("listKind", "listIsOrdered", "paraRing", "paraDrawKind",
         "parasPlain", "paraMarkText", "parasLines", "paraCss",
         # a paragraph's own spacing, checked as it is read
         "paraLh", "paraPt",
+        # a paragraph's track-changes marks
+        "paraTc", "paraPfw",
         # a code block's edges; restart and continue
         "parasCodeEdges", "listRunOf", "listRenumber")
 _VARS = ("LIST_KINDS", "PARA_RINGS", "PARA_LVL_MAX", "PARA_CH", "PARA_LST",
-         "PARA_LN")
+         "PARA_LN", "PARA_PF")
 
 
 def _run(expr: str):

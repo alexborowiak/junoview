@@ -139,7 +139,8 @@ def test_every_door_is_there():
     deck = assets.load("html/deck.html")
     # File > New in the editor, and the side panel's New (not the reader's
     # File, where Collect showing and a cell's Collect are)
-    assert page.count('data-for="pr-newcol"') == 1
+    # the reader's File and the rail's New both offer it
+    assert page.count('data-for="pr-newcol"') == 2
     assert deck.count('data-for="pr-newcol"') == 1
     assert 'id="pr-newcol"' in page
     # Collect showing on the Filters tab, beside Save as view
@@ -1459,7 +1460,9 @@ def test_placing_waits_for_the_filters_and_shows_a_viewful_first():
     # Add a cell on the canvas travels to the box once it is placed
     assert "if(n) colShowWhenPlaced(name,o.id);" in lift_fn(js, "colRender")
     # the editor of a note comes to the front
-    assert "if(bx) colFront(sh._cv,bx);" in lift_fn(js, "colEditNote")
+    # ...and pushes nothing while it is written in (col-editing)
+    assert ("if(bx){colFront(sh._cv,bx);bx.classList.add('col-editing');}"
+            in lift_fn(js, "colEditNote"))
 
 
 def test_a_kept_plotly_figure_is_drawn_live_on_the_canvas():

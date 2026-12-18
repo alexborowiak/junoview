@@ -672,7 +672,7 @@ def test_a_link_that_goes_nowhere_is_reported(out):
     """`sid` stops a reorder repointing a link; deleting the target
     still can, and silently. The one lint here that reports a broken
     thing rather than a debatable one, so it is the only err."""
-    assert "head:'This link goes nowhere'," in out
+    assert "head:'This link is broken'," in out
     assert "if(linkSlideIdx(l.sid)>=0) return;" in out
 
 
@@ -733,7 +733,12 @@ def test_the_talk_panel_has_a_row_in_the_present_menu(out):
     are already presenting -- the wrong side of the decision."""
     assert 'id="pl-talk"' in out
     assert "mi('#pl-talk',function(){" in out
-    assert "window.SemDeckTalk.open(true);},200);});" in out
+    # it opens the settings over the editor, not the show: the talk's own
+    # tools (.tk-live) wait for the show
+    assert "      tp.classList.add('tk-early');" in out
+    assert ".talkpane.tk-early .tk-live{" in out
+    assert "$('#dc-play').click();\n      setTimeout(function(){\n" \
+        "        if(window.SemDeckTalk)" not in out
 
 
 def test_skip_animations_means_transitions_too(out):

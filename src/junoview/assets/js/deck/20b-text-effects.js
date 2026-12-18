@@ -601,7 +601,7 @@
       btn.type='button';btn.className='dbtn shd-col';btn.id=id;
       btn.setAttribute('aria-haspopup','true');
       btn.setAttribute('aria-expanded','false');
-      btn.title=label+': a deck colour, a recent colour or any other colour';
+      btn.title=label+': a theme colour, a recent colour or any other colour';
       var sw=document.createElement('span');
       sw.className='shd-colsw';sw.setAttribute('aria-hidden','true');
       var nm=document.createElement('span');nm.className='shd-colname';

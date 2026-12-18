@@ -544,8 +544,8 @@
         return b;
       }
       var row=document.createElement('div');row.className='stm-erow';
-      row.appendChild(toggle('B','b','Bold — everywhere in this deck'));
-      row.appendChild(toggle('I','i','Italic — everywhere in this deck'));
+      row.appendChild(toggle('B','b','Bold — everywhere in this file'));
+      row.appendChild(toggle('I','i','Italic — everywhere in this file'));
       /* "counts as a heading" stopped being a fixed list of four the
          moment types could be invented: only you know whether your
          "Section label" is one */
@@ -591,8 +591,8 @@
         /* a deck colour shows as what it resolves to, not the fallback */
         var rv=tokVal(v);
         ci.value=(v&&v!=='none'&&/^#[0-9a-f]{6}$/i.test(rv))?rv:fallback;
-        ci.title=label+' \u2014 everywhere in this deck'
-          +(tokRef(v)?(' (a deck colour: '+tokRef(v)+'; a change here '
+        ci.title=label+' \u2014 everywhere in this file'
+          +(tokRef(v)?(' (a theme colour: '+tokRef(v)+'; a change here '
             +'unhooks it)'):'');
         ci.addEventListener('click',function(e){e.stopPropagation();});
         ci.addEventListener('change',function(){
@@ -695,13 +695,13 @@
           if(a&&a.k==='text'&&a.style) worn[a.style]=1;});});
       var ids=styleOrder().filter(function(id){return worn[id]||id===openEdit;});
       /* a list of what is in use: no heading over nothing */
-      if(ids.length) menuHead(list,'in this deck');
+      if(ids.length) menuHead(list,'in this file');
       /* Smaller, Bigger and Re-apply act on boxes wearing a style, so they
          are disabled until there is something to move */
       ['#dsg-scale-down','#dsg-scale-up','#dsg-restyle'].forEach(function(s){
         var b=$(s); if(!b) return;
         b.disabled=!ids.length;
-        if(!ids.length) b.title='Nothing wears a named style yet';
+        if(!ids.length) b.title='No box uses a text style yet';
         else if(b.dataset.tt) b.title=b.dataset.tt;
         if(!b.dataset.tt) b.dataset.tt=b.title;
       });
@@ -814,7 +814,7 @@
       e.stopPropagation();
       var n=restyleAll(null);
       toast(n?('Re-applied the styles to '+n+' box'+(n===1?'':'es'))
-        :'Nothing on this deck is wearing a named style yet');
+        :'No box uses a text style yet');
       if(styleMgrSync) styleMgrSync();
     });
   })();
@@ -969,6 +969,15 @@
   /* A row or a column's cell added or deleted with changes tracked: `rc`
      on the row, data-cc on the cell. "i" or "d", then the time (ms since
      1970), then the author, e.g. "i1764000000000:Ann" */
+  /* a paragraph's change of look: "f", the time, the author; and its
+     settings before, as JSON */
+  var PARA_PF=/^f\d{1,15}(?::[\w .\x27-]{1,40})?$/;
+  function paraPfw(v){
+    v=String(v||'');
+    if(v.length>2000) return '{}';
+    try{var o=JSON.parse(v);return o&&typeof o==='object'?v:'{}';}
+    catch(e){return '{}';}
+  }
   function paraTc(v){
     var m=/^([id])(\d{1,15})(?::([\w .'-]{1,40}))?$/.exec(String(v||''));
     return m?m[1]+m[2]+(m[3]?':'+m[3]:''):'';
@@ -1053,6 +1062,11 @@
   /* Drop cap: "d" dropped into its lines or "m" in the margin, then how
      many lines tall */
   var PARA_DC=/^[dm][2-4]$/;
+  /* `cb`: a code line's block, "language,theme,1" -- a code box's language
+     and theme ids, either empty for the one guessed or given a new box,
+     and 1 for line numbers (59f2 jnCbOf). Kept only on a code line. */
+  var PARA_CB=/^[a-z0-9_-]{0,20},[a-z0-9_-]{0,20},1?$/;
+  function paraCbOk(v,st){return st==='pre'&&PARA_CB.test(String(v||''))&&v!==',,';}
   /* `nl`: the paragraph's lines are left out of line numbering */
   /* A heading's or equation's label: the names a \ref finds it by
      (41-refs.js), separated by spaces, the one in use first. Kept only on
@@ -1104,6 +1118,7 @@
     if(typeof at.lbl==='string'&&at.lbl) p.lbl=at.lbl;
     if(at.eqn) p.eqn=1;
     if(at.nt&&/^[A-Za-z0-9_-]{1,40}$/.test(at.nt)) p.nt=at.nt;   /* a linked note's id */
+    if(at.cb&&paraCbOk(at.cb,at.st)) p.cb=at.cb;
     if(at.tbl&&PARA_TBL.test(at.tbl)){
       p.tbl=at.tbl;
       if(paraCw(at.cw)) p.cw=paraCw(at.cw);
@@ -1111,8 +1126,11 @@
       if(paraTs(at.ts)) p.ts=paraTs(at.ts);
       if(paraBd(at.tb)) p.tb=paraBd(at.tb);
       if(paraRh(at.rh)) p.rh=paraRh(at.rh);
-      if(paraTc(at.rc)) p.rc=paraTc(at.rc);
     }
+    if(paraTc(at.rc)) p.rc=paraTc(at.rc);
+    /* a change of its look, tracked: who and when, and its settings before
+       (57q Tracked changes of format) */
+    if(PARA_PF.test(String(at.pf||''))){p.pf=at.pf;p.pfw=paraPfw(at.pfw);}
     if(paraPt(at.sb)!=null) p.sb=paraPt(at.sb);
     if(paraPt(at.sa)!=null) p.sa=paraPt(at.sa);
     return p;
@@ -1137,6 +1155,8 @@
     }
     var st=e.getAttribute('data-st')||'';
     if(PARA_ST.test(st)) at.st=st;
+    var cb=e.getAttribute('data-cb')||'';
+    if(cb&&paraCbOk(cb,at.st)) at.cb=cb;
     var al=e.getAttribute('data-al')||'';
     if(PARA_AL.test(al)&&al!=='l') at.al=al;
     if(e.getAttribute('data-pb')==='1') at.pb=1;
@@ -1170,10 +1190,15 @@
       var ts=paraTs(e.getAttribute('data-ts')),tb=paraBd(e.getAttribute('data-tb'));
       if(ts) at.ts=ts;
       if(tb) at.tb=tb;
-      var rh=paraRh(e.getAttribute('data-rh')),rc=paraTc(e.getAttribute('data-rc'));
+      var rh=paraRh(e.getAttribute('data-rh'));
       if(rh) at.rh=rh;
-      if(rc) at.rc=rc;
     }
+    /* a tracked change of the paragraph itself: a table's row put in or
+       deleted, or a paragraph made (i) or joined to the one before (d) */
+    var rc=paraTc(e.getAttribute('data-rc'));
+    if(rc) at.rc=rc;
+    var pf=e.getAttribute('data-pf')||'';
+    if(PARA_PF.test(pf)){at.pf=pf;at.pfw=paraPfw(e.getAttribute('data-pfw'));}
     var sb=paraPt(e.getAttribute('data-sb')),sa=paraPt(e.getAttribute('data-sa'));
     if(sb!=null) at.sb=sb;
     if(sa!=null) at.sa=sa;
@@ -1191,6 +1216,7 @@
     put('data-lc',p.list&&p.lc?p.lc:'');
     put('data-ls',p.list&&p.ls?p.ls:'');
     put('data-st',p.st&&PARA_ST.test(p.st)?p.st:'');
+    put('data-cb',p.cb&&paraCbOk(p.cb,p.st)?p.cb:'');
     put('data-al',p.al&&PARA_AL.test(p.al)&&p.al!=='l'?p.al:'');
     put('data-pb',p.pb?1:'');
     put('data-cont',p.cont?1:'');
@@ -1213,7 +1239,10 @@
     put('data-ts',tb?paraTs(p.ts):'');
     put('data-tb',tb?paraBd(p.tb):'');
     put('data-rh',tb?paraRh(p.rh):'');
-    put('data-rc',tb?paraTc(p.rc):'');
+    put('data-rc',paraTc(p.rc));
+    var pfOn=PARA_PF.test(String(p.pf||''));
+    put('data-pf',pfOn?p.pf:'');
+    put('data-pfw',pfOn?paraPfw(p.pfw):'');
     /* 0 points is said, as Word's "remove space after" is */
     var sb=paraPt(p.sb),sa=paraPt(p.sa);
     if(sb!=null){if(e.getAttribute('data-sb')!==String(sb)) e.setAttribute('data-sb',String(sb));}
@@ -1226,7 +1255,8 @@
       p.cont?1:0,p.lh||0,p.sb==null?'':p.sb,p.sa==null?'':p.sa,
       p.tbl||'',p.cw||'',p.th?1:0,p.obj||'',p.ver||'',p.lbl||'',
       p.nt||'',(p.kn?1:0)+(p.kl?2:0)+(p.nw?4:0)+(p.nl?8:0),p.dc||'',
-      p.ts||'',p.tb||'',p.ph||'',p.eqn?1:0,p.rh||'',p.rc||''].join('|');
+      p.ts||'',p.tb||'',p.ph||'',p.eqn?1:0,p.rh||'',p.rc||'',p.pf||'',
+      p.pfw||'',p.cb||''].join('|');
   }
   /* The reader. `box` is the box-wide list of an older deck ({list, lc,
      ls, start}); its items arrive wrapped in a root list so they are read
@@ -1462,6 +1492,7 @@
       if(+p.ls>=0.5&&+p.ls<=3&&+p.ls!==1) s+=' data-ls="'+(+p.ls)+'"';
     }
     if(p.st&&PARA_ST.test(p.st)) s+=' data-st="'+p.st+'"';
+    if(p.cb&&paraCbOk(p.cb,p.st)) s+=' data-cb="'+p.cb+'"';
     if(p.al&&PARA_AL.test(p.al)&&p.al!=='l') s+=' data-al="'+p.al+'"';
     if(p.pb) s+=' data-pb="1"';
     if(p.cont) s+=' data-cont="1"';
@@ -1486,8 +1517,10 @@
       if(paraTs(p.ts)) s+=' data-ts="'+paraTs(p.ts)+'"';
       if(paraBd(p.tb)) s+=' data-tb="'+paraBd(p.tb)+'"';
       if(paraRh(p.rh)) s+=' data-rh="'+paraRh(p.rh)+'"';
-      if(paraTc(p.rc)) s+=' data-rc="'+paraTc(p.rc)+'"';
     }
+    if(paraTc(p.rc)) s+=' data-rc="'+paraTc(p.rc)+'"';
+    if(PARA_PF.test(String(p.pf||''))) s+=' data-pf="'+p.pf+'" data-pfw="'
+      +esc(paraPfw(p.pfw)).replace(/"/g,'&quot;')+'"';
     return s+'>';
   }
   function parasHtml(ps){
@@ -1523,7 +1556,7 @@
   function parasPlain(ps,a){
     function bare(p){return !p.lvl&&!p.list&&!p.st&&!p.al&&!p.pb&&!p.cont
       &&!p.lh&&p.sb==null&&p.sa==null&&!p.tbl&&!p.obj&&!p.ver&&!p.lbl&&!p.nt
-      &&!p.eqn
+      &&!p.eqn&&!p.rc&&!p.pf
       &&!p.kn&&!p.kl&&!p.nw&&!p.nl&&!p.ph&&!p.dc
       &&p.h.indexOf('<')<0;}
     if(a&&a.maths&&ps.length===1&&bare(ps[0])) return true;
@@ -2295,9 +2328,51 @@
     var t=document.createElement('template');t.innerHTML=String(html||'');
     $$('style,script,meta,title,head,link,xml',t.content).forEach(function(n){
       n.remove();});
+    pasteStyles(t.content);
     $$('[style],[color]',t.content).forEach(function(n){
       n.removeAttribute('style');n.removeAttribute('color');});
     return sanitizeRich(t.innerHTML).html;
+  }
+  /* A web page's or Word's paragraph styles, made ours before the styling
+     is stripped: its headings, a Word title, subtitle or quote, a
+     blockquote, and lines set centred, right or justified. */
+  function pasteStyles(root){
+    var HS={h1:'h1',h2:'h2',h3:'h3',h4:'h3',h5:'h3',h6:'h3'};
+    function al(n){
+      var m=/text-align\s*:\s*(center|right|justify)/i
+        .exec(n.getAttribute('style')||'');
+      var a=(m?m[1]:(n.getAttribute('align')||'')).toLowerCase();
+      return a==='center'?'c':a==='right'?'r':a==='justify'?'j':'';
+    }
+    $$('h1,h2,h3,h4,h5,h6',root).forEach(function(h){
+      var p=document.createElement('p');
+      p.setAttribute('data-st',HS[h.tagName.toLowerCase()]);
+      if(al(h)) p.setAttribute('data-al',al(h));
+      while(h.firstChild) p.appendChild(h.firstChild);
+      h.parentNode.replaceChild(p,h);
+    });
+    $$('p[class]',root).forEach(function(p){
+      var c=p.getAttribute('class')||'';
+      var st=/\bMsoTitle\b/.test(c)?'title':/\bMsoSubtitle\b/.test(c)?'subtitle'
+        :/\bMso(Intense)?Quote\b/.test(c)?'quote':'';
+      if(st&&!p.hasAttribute('data-st')) p.setAttribute('data-st',st);
+    });
+    $$('blockquote',root).forEach(function(b){
+      var ps=$$('p',b);
+      if(ps.length) ps.forEach(function(p){
+        if(!p.hasAttribute('data-st')) p.setAttribute('data-st','quote');});
+      else{
+        var q=document.createElement('p');q.setAttribute('data-st','quote');
+        while(b.firstChild) q.appendChild(b.firstChild);
+        b.appendChild(q);
+      }
+      while(b.firstChild) b.parentNode.insertBefore(b.firstChild,b);
+      b.parentNode.removeChild(b);
+    });
+    $$('p,div',root).forEach(function(p){
+      var a=al(p);
+      if(a&&!p.hasAttribute('data-al')) p.setAttribute('data-al',a);
+    });
   }
   /* A word keeps the run it sits in. cloneContents holds only what the
      range holds, and a word inside a coloured <span> holds no span, so the
@@ -2340,6 +2415,10 @@
       var empty0=paraEmpty(p0);
       if(empty0) while(p0.firstChild) p0.removeChild(p0.firstChild);
       var at0=paraAttrs(p0),last=p0,made=[p0],ids={};
+      /* in a logbook, a paste that brings its paragraph styles (a copy of
+         ours, a page, a document) keeps each paragraph's own, as Word's
+         does; plain lines take the caret's */
+      var ownSt=!!ps.own&&el.classList.contains('lb-tx');
       /* a table's rows pasted into a logbook's text are a table */
       var rowsIn=el.classList.contains('lb-tx')&&!p0.hasAttribute('data-tbl')
         &&ps.some(function(q){return q.tbl;});
@@ -2365,6 +2444,12 @@
           var at=paraNew(q,'');
           at.lvl=Math.min(PARA_LVL_MAX,(at0.lvl||0)+(q.lvl||0));
           paraAttrsSet(e,at);
+        }
+        else if(ownSt&&(i||empty0)){
+          if(q.st&&PARA_ST.test(q.st)) e.setAttribute('data-st',q.st);
+          else e.removeAttribute('data-st');
+          if(q.al) e.setAttribute('data-al',q.al);
+          else e.removeAttribute('data-al');
         }
         var tp=document.createElement('template');tp.innerHTML=q.h;
         e.appendChild(tp.content);
@@ -2737,7 +2822,10 @@
       if(el.classList.contains('lb-tx')) lbHistOn(back);
       return;
     }
-    if(top.put){to.push(top);top.put(back);return;}
+    /* the records name the lines as typed: every equation is its code
+       again first, and drawn again after (Equations drawn while typing) */
+    eqOpenAll(el);
+    if(top.put){to.push(top);top.put(back);eqSoon();return;}
     j.mute++;
     try{
       var i;
@@ -2765,6 +2853,7 @@
     /* (what was brought back may stand for something that changed while it
        was out of the words: a note's embed, 59b jnTxWire) */
     if(txOwnA(el)) try{el.dispatchEvent(new CustomEvent('jvhistory'));}catch(e){}
+    eqSoon();
   }
   /* One change to some of the editor's paragraphs: fn(p, i, element) on
      each one's attributes. `loud` is a ribbon command -- a step of the
@@ -2773,11 +2862,16 @@
   function paraEdit(el,ps,fn,loud){
     if(!el||!ps||!ps.length) return false;
     if(loud) histSettle();
+    /* with changes tracked, a logbook's paragraph says its look changed */
+    var pf=typeof lbPfOn==='function'&&lbPfOn(el);
     var did=edOp(el,function(){
       ps.forEach(function(e,i){
-        var p=paraAttrs(e),was=paraKey(p);
+        var p=paraAttrs(e),was=paraKey(p),old=pf?JSON.stringify(p):'';
         fn(p,i,e);
-        if(paraKey(p)!==was) paraAttrsSet(e,p);
+        if(paraKey(p)!==was){
+          paraAttrsSet(e,p);
+          if(pf) lbPfMark(e,old);
+        }
       });
     });
     paraDecorate(el);
@@ -2829,6 +2923,34 @@
        &&ae.contentEditable!=='plaintext-only') return ae;
     return null;
   }
+  /* With only a caret in a logbook's words, a command for words (A+, a
+     font, Case, Shift+F3, a link) takes the word the caret is in, as
+     Word's do, never the whole logbook: the word is highlighted here.
+     'word' when one is highlighted now, 'none' when the caret is between
+     words, '' where this does not apply (no caret in a logbook's words). */
+  var CW_LETTER=/[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF'\u2019_-]/;
+  function lbCaretWord(){
+    if(typeof isLogbook!=='function'||!isLogbook()) return '';
+    var el=activeTextEditable();
+    if(!el||!el.classList.contains('lb-tx')) return '';
+    var sel=window.getSelection();
+    if(!sel||!sel.rangeCount||!sel.isCollapsed) return '';
+    var r=sel.getRangeAt(0),n=r.startContainer,o=r.startOffset;
+    if(!el.contains(n)) return '';
+    if(n.nodeType!==3){
+      var after=n.childNodes[o],before=n.childNodes[o-1];
+      if(after&&after.nodeType===3){n=after;o=0;}
+      else if(before&&before.nodeType===3){n=before;o=before.length;}
+      else return 'none';
+    }
+    var t=n.data,a=o,b=o;
+    while(a>0&&CW_LETTER.test(t.charAt(a-1))) a--;
+    while(b<t.length&&CW_LETTER.test(t.charAt(b))) b++;
+    if(a===b) return 'none';
+    var nr=document.createRange();nr.setStart(n,a);nr.setEnd(n,b);
+    sel.removeAllRanges();sel.addRange(nr);
+    return 'word';
+  }
   function selectionInside(el){
     var sel=window.getSelection();
     if(!sel||sel.rangeCount===0||sel.isCollapsed) return false;
@@ -2870,6 +2992,320 @@
   function editorText(el){
     return parasText(parasParse(el.innerHTML,null));
   }
+  /* A caption opened for typing shows its number as the number, not as
+     "{fig}": an atom the caret steps over, which holds the token as
+     its words (hidden, as a logbook's reference atom holds its own, 41
+     lbRefAtom) so the caption still renumbers. sanitizeRich turns it back
+     into the token. */
+  var FIG_TOK='\u007bfig\u007d';
+  function figAtoms(el,a){
+    if(!el||String(el.textContent||'').indexOf(FIG_TOK)<0) return;
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),n,hits=[];
+    while((n=w.nextNode())){
+      if(n.data.indexOf(FIG_TOK)>=0&&!(n.parentNode.closest
+         &&n.parentNode.closest('.an-figno'))) hits.push(n);
+    }
+    var show=typeof figSubst==='function'?figSubst(FIG_TOK,a):'';
+    hits.forEach(function(tn){
+      var parts=tn.data.split(FIG_TOK),frag=document.createDocumentFragment();
+      parts.forEach(function(p,k){
+        if(p) frag.appendChild(document.createTextNode(p));
+        if(k===parts.length-1) return;
+        var at=document.createElement('span');
+        at.className='an-figno mathjax_ignore';
+        at.setAttribute('contenteditable','false');
+        at.setAttribute('data-show',show);
+        at.title='The figure number: it follows the figure';
+        var rw=document.createElement('span');rw.className='lb-ref-raw';
+        rw.textContent=FIG_TOK;at.appendChild(rw);
+        frag.appendChild(at);
+      });
+      tn.parentNode.replaceChild(frag,tn);
+    });
+  }
+  /* ---- Equations drawn while typing ----
+     A box of paragraphs being typed in shows its equations as maths, and
+     only the lines the caret or the selection is in as their code. An
+     equation on any other line is an atom the caret steps over: its code
+     is kept underneath (hidden, as a caption's number keeps its token,
+     figAtoms) and sanitizeRich turns it back into the code, so what is
+     committed, saved and copied is the code. A click on one opens its line
+     with the caret in its code.
+     The atoms are drawing, not typing: made and taken away outside the
+     box's undo (eqQuiet). Nothing the browser or a command moves is ever
+     an atom: the lines a selection touches are open, Backspace or Delete
+     at a line's edge opens the line it would join, and undo and redo run
+     with every line open (edHistory). Opening a line gives the text node
+     each equation was cut from its words back, so the undo's records,
+     which name that node, still apply. */
+  var EQ_MADE={};     /* an equation's code -> its drawing, cloned again */
+  var EQ_LINE='p,li,td,th,h1,h2,h3,h4,h5,h6';
+  var EQ_SKIP='.an-eqat,.lb-ref,.lb-cite,.an-figno,code,pre,'
+    +'[contenteditable="false"]';
+  var eqWired=false,eqT=0;
+  function eqQuiet(el,fn){
+    var j=el&&el.__jvJ;
+    if(!j){fn();return;}
+    edFlush(el);j.mute++;
+    try{fn();}finally{try{j.mo.takeRecords();}catch(e){}j.mute--;}
+  }
+  /* the line a node is on: a paragraph, an item or a table cell */
+  function eqLine(el,n){
+    var e=n&&(n.nodeType===1?n:n.parentNode);
+    var b=e&&e.closest?e.closest(EQ_LINE):null;
+    return b&&b!==el&&el.contains(b)?b:null;
+  }
+  function eqLines(el){
+    return [].slice.call(el.querySelectorAll(EQ_LINE)).filter(function(b){
+      return !b.querySelector(EQ_LINE);});
+  }
+  function eqRaw(a){
+    var rw=a.querySelector('.lb-ref-raw');
+    return rw?rw.textContent||'':'';
+  }
+  function eqAtom(raw,d,todo){
+    var a=document.createElement('span');
+    a.className='an-eqat mathjax_ignore'+(d?' is-d':'');
+    a.setAttribute('contenteditable','false');
+    a.setAttribute('aria-label',raw);
+    a.title='Click to change the equation';
+    var rw=document.createElement('span');rw.className='lb-ref-raw';
+    rw.textContent=raw;a.appendChild(rw);
+    var v=document.createElement('span');v.className='an-eqat-v';
+    var got=EQ_MADE[raw];
+    if(got) v.appendChild(got.cloneNode(true));
+    else {v.setAttribute('data-raw',raw);todo.push({raw:raw,v:v});}
+    a.appendChild(v);
+    return a;
+  }
+  /* a line's equations into atoms */
+  function eqCut(B,todo){
+    var s=B.textContent||'';
+    if(s.indexOf('$')<0&&s.indexOf('\\')<0) return;
+    var w=document.createTreeWalker(B,NodeFilter.SHOW_TEXT,null),n,ts=[];
+    while((n=w.nextNode())){
+      var pe=n.parentNode,sk=pe!==B&&pe.closest?pe.closest(EQ_SKIP):null;
+      if(sk&&B.contains(sk)) continue;
+      ts.push(n);
+    }
+    ts.forEach(function(T){
+      var D=T.data,fs=texFind(D);
+      if(!fs.length) return;
+      var par=T.parentNode,ref=T.nextSibling,made=[];
+      T.data=D.slice(0,fs[0].at);
+      fs.forEach(function(f,k){
+        var at=eqAtom(D.slice(f.at,f.end),f.d,todo);
+        par.insertBefore(at,ref);made.push(at);
+        var tail=D.slice(f.end,k+1<fs.length?fs[k+1].at:D.length);
+        if(tail){
+          var tn=document.createTextNode(tail);tn.__eqW=tail;
+          par.insertBefore(tn,ref);made.push(tn);
+        }
+      });
+      T.__eqD=D;T.__eqN=made;
+    });
+  }
+  /* a line's atoms back into its code: the text node each was cut from
+     gets its words back when its pieces are as they were made */
+  function eqOpen(B){
+    if(!B||!B.querySelector('.an-eqat')) return;
+    var w=document.createTreeWalker(B,NodeFilter.SHOW_TEXT,null),n,cut=[];
+    while((n=w.nextNode())) if(n.__eqN) cut.push(n);
+    cut.forEach(function(T){
+      var ok=true,prev=T;
+      T.__eqN.forEach(function(m){
+        if(prev.nextSibling!==m||(m.nodeType===3&&m.data!==m.__eqW)) ok=false;
+        prev=m;
+      });
+      if(ok){
+        T.data=T.__eqD;
+        T.__eqN.forEach(function(m){m.parentNode.removeChild(m);});
+      }
+      delete T.__eqN;delete T.__eqD;
+    });
+    [].slice.call(B.querySelectorAll('.an-eqat')).forEach(function(a){
+      a.parentNode.replaceChild(document.createTextNode(eqRaw(a)),a);});
+  }
+  /* drawn off the page, all at once, then moved into their atoms */
+  function eqDraw(todo){
+    if(!todo.length) return;
+    var st=document.createElement('div');
+    st.className='an-eqat-stage';st.setAttribute('aria-hidden','true');
+    todo.forEach(function(t){
+      t.s=document.createElement('span');t.s.textContent=t.raw;
+      st.appendChild(t.s);
+    });
+    document.body.appendChild(st);
+    Promise.resolve(typeset(st)).then(function(){
+      todo.forEach(function(t){
+        var c=t.s.querySelector('mjx-container');
+        if(!c) return;
+        /* (its spoken copy would read twice to whatever walks the words;
+           the atom's label says it) */
+        var m=c.querySelector('mjx-assistive-mml');
+        if(m) m.parentNode.removeChild(m);
+        EQ_MADE[t.raw]=c.cloneNode(true);
+        if(!t.v.isConnected) return;
+        eqQuiet(t.v.closest('.an-tx'),function(){
+          t.v.textContent='';t.v.removeAttribute('data-raw');
+          t.v.appendChild(c);
+        });
+      });
+      if(st.parentNode) st.parentNode.removeChild(st);
+    });
+  }
+  /* a place in a line as the count of its characters before it, an atom
+     counting as its code: the same place once the line is open */
+  function eqOff(B,node,off){
+    try{
+      var r=document.createRange();r.setStart(B,0);r.setEnd(node,off);
+      var f=r.cloneContents();
+      [].slice.call(f.querySelectorAll('.an-eqat')).forEach(function(a){
+        a.parentNode.replaceChild(document.createTextNode(eqRaw(a)),a);});
+      return f.textContent.length;
+    }catch(e){return -1;}
+  }
+  function eqAt(B,k){
+    var w=document.createTreeWalker(B,NodeFilter.SHOW_TEXT,null),n;
+    while((n=w.nextNode())){
+      var len=n.data.length,pe=n.parentNode;
+      var lock=pe!==B&&pe.closest?pe.closest('[contenteditable="false"]'):null;
+      if(lock&&!B.contains(lock)) lock=null;
+      if(k<=len){
+        if(!lock) return {n:n,o:k};
+        var p=lock.parentNode;
+        return {n:p,o:[].indexOf.call(p.childNodes,lock)+1};
+      }
+      k-=len;
+    }
+    return {n:B,o:B.childNodes.length};
+  }
+  function eqSel(a,b){
+    var r=document.createRange();
+    r.setStart(a.n,a.o);r.setEnd(b.n,b.o);
+    var s=window.getSelection();s.removeAllRanges();s.addRange(r);
+  }
+  function eqSync(){
+    var el=activeTextEditable();
+    if(!el||!el.__eqOn) return;
+    var sel=window.getSelection();
+    if(!sel||!sel.rangeCount) return;
+    var r=sel.getRangeAt(0);
+    if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return;
+    var a=eqLine(el,r.startContainer),
+      b=r.collapsed?a:eqLine(el,r.endContainer),open=[];
+    if(a===b){if(a) open=[a];}
+    else{
+      var ls=eqLines(el),i=ls.indexOf(a),k=ls.indexOf(b);
+      open=(i<0||k<0)?ls:ls.slice(Math.min(i,k),Math.max(i,k)+1);
+    }
+    var was=el.__eqOpen||[];
+    if(!el.__eqAll&&open.length===was.length
+       &&open.every(function(B,q){return B===was[q];})) return;
+    var shut=open.some(function(B){return B.querySelector('.an-eqat');});
+    var ka=shut&&a?eqOff(a,r.startContainer,r.startOffset):-1,
+      kb=shut&&b?eqOff(b,r.endContainer,r.endOffset):-1;
+    eqQuiet(el,function(){
+      var todo=[];
+      open.forEach(eqOpen);
+      (el.__eqAll?eqLines(el):was).forEach(function(B){
+        if(open.indexOf(B)<0&&el.contains(B)) eqCut(B,todo);});
+      el.__eqAll=false;el.__eqOpen=open;
+      if(ka>=0&&kb>=0) eqSel(eqAt(a,ka),eqAt(b,kb));
+      eqDraw(todo);
+    });
+  }
+  function eqSoon(){
+    if(eqT) return;
+    eqT=requestAnimationFrame(function(){eqT=0;eqSync();});
+  }
+  /* every line open (an undo, the box left) */
+  function eqOpenAll(el){
+    if(!el.querySelector('.an-eqat')) return;
+    eqQuiet(el,function(){
+      var seen=[];
+      [].slice.call(el.querySelectorAll('.an-eqat')).forEach(function(a){
+        var B=eqLine(el,a);
+        if(B&&seen.indexOf(B)<0){seen.push(B);eqOpen(B);}
+      });
+    });
+    el.__eqAll=true;el.__eqOpen=[];
+  }
+  /* Backspace or Delete at a line's edge joins two lines: the other one is
+     opened first, so what the browser moves is never an atom. An arrow
+     key leaving a line opens the one it goes to, so a line that is only
+     an equation is not stepped over. */
+  var EQ_KEYS={Backspace:-1,ArrowLeft:-1,ArrowUp:-1,
+    Delete:1,ArrowRight:1,ArrowDown:1};
+  function eqKey(e){
+    var dir=EQ_KEYS[e.key];
+    if(!dir||e.shiftKey&&e.key.indexOf('Arrow')<0) return;
+    var el=e.currentTarget;
+    if(!el.__eqOn) return;
+    var sel=window.getSelection();
+    if(!sel||!sel.rangeCount||!sel.isCollapsed) return;
+    var r=sel.getRangeAt(0),B=eqLine(el,r.startContainer);
+    if(!B) return;
+    var back=dir<0;
+    if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+      /* only from the line's first row up, or its last row down */
+      var rc=r.getClientRects()[0],lb=B.getBoundingClientRect();
+      if(rc&&rc.height&&(back?rc.top-lb.top>rc.height*0.6
+                         :lb.bottom-rc.bottom>rc.height*0.6)) return;
+    } else {
+      var k=eqOff(B,r.startContainer,r.startOffset);
+      if(back?k!==0:k!==eqOff(B,B,B.childNodes.length)) return;
+    }
+    var ls=eqLines(el),i=ls.indexOf(B),O=ls[back?i-1:i+1];
+    if(!O||!O.querySelector('.an-eqat')) return;
+    eqQuiet(el,function(){eqOpen(O);});
+    if((el.__eqOpen||[]).indexOf(O)<0) (el.__eqOpen||[]).push(O);
+  }
+  /* a click on an equation: its line opens with the caret in its code,
+     before the mark that closes it */
+  function eqPress(e){
+    var at=e.target&&e.target.closest&&e.target.closest('.an-eqat');
+    if(!at) return;
+    var el=at.closest('.an-tx');
+    if(!el||!el.isContentEditable||!el.__eqOn) return;
+    e.preventDefault();
+    if(e.type!=='pointerdown') return;
+    var B=eqLine(el,at);
+    if(!B) return;
+    var raw=eqRaw(at),p=at.parentNode,
+      k=eqOff(B,p,[].indexOf.call(p.childNodes,at));
+    var end=/(\$\$|\\\]|\\\))$/.test(raw)?2:/\$$/.test(raw)?1
+      :(/\\end\s*\x7b[^\x7d]*\x7d$/.exec(raw)||[''])[0].length;
+    eqQuiet(el,function(){eqOpen(B);});
+    var pt=eqAt(B,k+raw.length-end);
+    eqSel(pt,pt);
+  }
+  /* the box opened for typing: its equations drawn now, before the caret
+     is placed, so a click lands where the equation was seen */
+  function eqStart(el){
+    if(el.__eqOn) return;
+    if(!eqWired){
+      eqWired=true;
+      document.addEventListener('selectionchange',eqSoon);
+      document.addEventListener('pointerdown',eqPress,true);
+      document.addEventListener('mousedown',eqPress,true);
+    }
+    if(!el.__eqKey){el.__eqKey=1;el.addEventListener('keydown',eqKey);}
+    el.__eqOn=true;el.__eqOpen=[];el.__eqAll=false;
+    var s=el.textContent||'';
+    if(s.indexOf('$')<0&&s.indexOf('\\')<0) return;
+    eqQuiet(el,function(){
+      var todo=[];
+      eqLines(el).forEach(function(B){eqCut(B,todo);});
+      eqDraw(todo);
+    });
+    eqSoon();
+  }
+  function eqStop(el){
+    if(!el.__eqOn) return;
+    eqOpenAll(el);
+    el.__eqOn=false;el.__eqOpen=null;
+  }
   /* an editor's words into the page it is turned to */
   function paraCommit(a,n,el){
     parasStore(a,n,parasParse(sanitizeRich(el.innerHTML).html,null));
@@ -2886,7 +3322,15 @@
     var el=activeTextEditable();
     if(!el||!(selectionInside(el)||txOwnCaret(el))) return false;
     histSettle();   /* the typing is its own history entry, under this one */
-    run();
+    /* with changes tracked, a logbook's words say their look changed: one
+       step of the words' undo with the command (57q) */
+    var fc=typeof lbFcBefore==='function'?lbFcBefore(el):null;
+    if(fc){
+      lbFcBusy=true;
+      try{edOneStep(el,function(){run();lbFcAfter(el,fc);});}
+      finally{lbFcBusy=false;}
+    } else if(typeof jnTitleWeigh==='function') jnTitleWeigh(el,run);  /* 59b */
+    else run();
     if(txOwnA(el)){txCommitTo(el);return true;}   /* a note's words */
     var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
     if(a){
@@ -2964,7 +3408,9 @@
     try{document.execCommand('hiliteColor',false,
       col?(tokVal(col)||col):'transparent');}
     catch(e){}
-    $$('span',el).forEach(function(sp){
+    /* (a run that was all one bold or italic takes the background on
+       that tag itself, not on a span) */
+    $$('span,b,strong,i,em,u,s,strike,sub,sup,font,a',el).forEach(function(sp){
       var bg=sp.style.backgroundColor; if(!bg) return;
       if(/transparent|rgba\(0, 0, 0, 0\)/.test(bg)){
         sp.style.backgroundColor='';sp.removeAttribute('data-hl');}
@@ -3194,8 +3640,11 @@
     var s=window.getSelection();
     s.removeAllRanges();s.addRange(r);
   }
-  function sizeSelection(pt){
-    if(lbTblEach(function(){sizeSelection(pt);})) return true;
+  /* `step` (A+ / A-: 1 or -1) steps each run from its own size, so a
+     heading highlighted with its text stays the larger; without it every
+     highlighted word takes `pt` */
+  function sizeSelection(pt,step){
+    if(lbTblEach(function(){sizeSelection(pt,step);})) return true;
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     var s=pres.slides[cur],a=txBoxOf(el); if(!a) return false;
@@ -3217,6 +3666,13 @@
         sp.style.fontSize='';
         var par=parseFloat(getComputedStyle(sp.parentNode).fontSize)||bx;
         var em=Math.round(want/par*10000)/10000;
+        if(step){
+          /* its own size, as the words around it draw it, one step on */
+          var own=parseFloat(getComputedStyle(sp).fontSize)||par;
+          var ptOwn=own/bx*boxPt;
+          var ptTo=sizePt(sizeClamp(ptSize(ptStep(ptOwn,step))));
+          em=ptOwn>0?Math.round(ptTo/ptOwn*own/par*10000)/10000:1;
+        }
         if(Math.abs(em-1)<0.001){
           /* back to the size around it: no run needed */
           if(!sp.getAttribute('style')){
@@ -3610,6 +4066,9 @@
     var el=liveTextEditable();
     if(el){
       var sel=window.getSelection(),rg=null;
+      /* (a logbook's caret: its word, lbCaretWord) */
+      var cw=lbCaretWord();
+      if(cw==='none'){toast('Highlight the words to change');return true;}
       if(sel&&sel.rangeCount&&!sel.isCollapsed){
         var r=sel.getRangeAt(0);
         if(el.contains(r.startContainer)&&el.contains(r.endContainer)) rg=r;
@@ -3774,6 +4233,7 @@
       /* ...and nor can IndexedDB: what it has not confirmed goes where
          the next page reads it before it opens anything (10-decks.js) */
       try{draftsLastChance();}catch(e){}
+      try{if(typeof lbZoomKeep==='function') lbZoomKeep();}catch(err){}
       if(e&&e.type==='pagehide'){
         try{rehStop();}catch(err){}
         /* the microphone goes down with the page */
@@ -3836,10 +4296,13 @@
       var hasTok=tokHas(srcTok);
       if(!el.querySelector('mjx-container')&&!hasTok) return;
       /* a box of paragraphs is drawn again from them, markers and all */
+      var aF=typeof idx==='number'&&pres.slides[cur]
+        ?annotByIdx(pres.slides[cur],idx):null;
       if(paraOn){
         el.innerHTML='';parasDraw(el,getParas());
         /* a logbook's column draws its own things over the words */
         if(el._redress) el._redress();
+        if(aF) figAtoms(el,aF);
         return;
       }
       var h=getHtml&&getHtml();
@@ -3848,6 +4311,7 @@
         var raw=getVal();
         if(raw) el.textContent=raw;
       }
+      if(aF) figAtoms(el,aF);
     }
     /* An empty box opens empty. A box of paragraphs keeps one, with its
        marker: an empty bullet is not an empty element, since the dot is
@@ -3917,10 +4381,14 @@
          opened with; a double-click inside a box being typed in keeps
          the one it has */
       if(paraOn&&!el.__jvJ) edStart(el);
+      /* its equations drawn but on the caret's line (Equations drawn
+         while typing) */
+      if(paraOn) eqStart(el);
       var host=el.closest?el.closest('.an-item'):null;
       if(host) host.classList.add('an-editing');
     }
     function endEdit(){
+      eqStop(el);
       /* (a note's words keep their own undo while the note is open, through
          a dialog or a press on the ribbon: they are not a box left) */
       if(!txOwnA(el)) edStop(el);
@@ -3935,6 +4403,12 @@
        focus() on a non-editable span silently does nothing, so focusText
        could never land the caret. */
     el._beginEdit=beginEdit;
+    el.addEventListener('pointerdown',function(e){
+      var mj=e.target&&e.target.closest?e.target.closest('mjx-container'):null;
+      if(mj&&el.contains(mj)) el.__jvMj={t:Date.now(),
+        n:[].indexOf.call(el.querySelectorAll('mjx-container'),mj)};
+      else if(el.__jvMj&&Date.now()-el.__jvMj.t>900) el.__jvMj=null;
+    },true);
     el.addEventListener('dblclick',function(e){
       if(tool!=='select') return;
       /* a member of a Layers group opens like any other box: a group only
@@ -3953,8 +4427,16 @@
          already being edited: caretRangeFromPoint returns a collapsed
          range, which would discard the word the browser just selected and
          leave a bare caret. */
+      /* an equation drawn in the words opens in the equation editor, on
+         that equation: the n-th drawn is the n-th written. The first click
+         of the two has already opened the words and taken the drawing
+         away, so the press noted which one it was. */
+      var mjN=(el.__jvMj&&Date.now()-el.__jvMj.t<900)?el.__jvMj.n:-1;
+      el.__jvMj=null;
       var wasEditing=el.isContentEditable;
       beginEdit();
+      if(mjN>=0&&typeof idx==='number'&&window.SemDeckEquationIn
+         &&window.SemDeckEquationIn(idx,el,mjN)) return;
       if(wasEditing) return;   /* let the browser select the word */
       /* put the caret where the words were double-clicked, not at the end,
          with the word there selected, as a double-click does in PowerPoint
@@ -4085,6 +4567,16 @@
         var s5=pres.slides[cur];
         autoCorrect(el,e,s5&&annotByIdx(s5,idx));
       }
+      /* a box set to shrink its words shrinks them as they are typed,
+         not all at once when the box is left */
+      var s6=pres.slides[cur],a6=s6&&typeof idx==='number'?(s6.annots||[])[idx]:null;
+      if(a6&&a6.k==='text'&&a6.fit==='shrink'&&a6.fh&&!txOwnA(el)){
+        clearTimeout(el.__jvFitT);
+        el.__jvFitT=setTimeout(function(){
+          var s7=pres.slides[cur];
+          if(s7===s6&&layer.isConnected) fitTexts(layer,s7,true);
+        },120);
+      }
     });
     el.addEventListener('blur',function(){
       clearTimeout(typeT);
@@ -4100,6 +4592,13 @@
       delete el.__jvSoon;
       /* an auto-list sets the paragraph's marker in place and does not
          replace this node, so there is no stale blur to skip */
+      /* what was stored before this commit: a click in and out that
+         changed nothing leaves the file saved */
+      function storedNow(){
+        try{return JSON.stringify([getVal(),getHtml?getHtml():null,
+          getParas?getParas():null]);}catch(e){return null;}
+      }
+      var wasStored=storedNow();
       var w=readNow();
       setVal(w.v,w.r,w.ps);
       /* A typed \label is lifted onto what it names (a caption's figure, an
@@ -4115,7 +4614,8 @@
          explicit way to remove it. */
       var s2=pres.slides[cur],a2=s2&&(s2.annots||[])[idx];
       /* a shape with no words in it is a shape again */
-      if(isShapeText(a2)&&shpLeft(layer,idx,el)) a2=null;
+      var shpGone=false;
+      if(isShapeText(a2)&&shpLeft(layer,idx,el)){a2=null;shpGone=true;}
       if(lifted&&!paraOn) el.textContent=getVal();
       /* Markdown just typed. Committing a text box writes into the element
          in place, so renderAnnots (the only thing that turns source into
@@ -4185,7 +4685,8 @@
       /* (a note's words are the note's: its own hook kept them) */
       if(txOwnA(el)) return;
       fitTexts(layer,s2,true);
-      markDirty();
+      if(lifted||shpGone||wasStored===null||storedNow()!==wasStored)
+        markDirty();
     });
     /* Auto-bullets on any paragraph. "- ", "* " or "• " typed at the start
        of a paragraph makes it a bullet, "1. " a number and "1) " a 1) 2) 3)
@@ -4293,7 +4794,8 @@
            of its own, so Ctrl+Z straight after puts back what was typed.
            Only for a key that can end a rule; a letter costs nothing here. */
         var ch5=String(e.data||'');ch5=ch5.charAt(ch5.length-1);
-        if(ch5&&AC_LAST.indexOf(ch5)>=0){
+        /* (a space ends a word: a slip put right, an address made a link) */
+        if(acMay(ch5)){
           var s5=pres.slides[cur],a5=s5&&annotByIdx(s5,idx);
           edOp(el,function(){autoCorrect(el,e,a5);});
         }
@@ -4627,13 +5129,16 @@
         if(tbIn===true) return true;
         if(tbIn&&!mine) html=tbIn;
       }
-      if(mine) ps=paraTrim(deep(lastTextCopy.ps));
-      else if(html&&/<(p|div|li|br|h[1-6]|tr|pre)\b/i.test(html))
-        ps=paraTrim(parasParse(pasteClean(html),null));
+      var own=false;
+      if(mine){ps=paraTrim(deep(lastTextCopy.ps));own=true;}
+      else if(html&&/<(p|div|li|br|h[1-6]|tr|pre|blockquote)\b/i.test(html)){
+        ps=paraTrim(parasParse(pasteClean(html),null));own=true;}
       if((!ps||ps.length<2)&&(txt.trim().indexOf('\n')>=0
-         ||(!ps&&txt.indexOf('\n')>=0)))
+         ||(!ps&&txt.indexOf('\n')>=0))){
         ps=txt.replace(/\n+$/,'').split('\n').map(function(l){
           return paraNew({},esc(l));});
+        own=false;
+      }
       /* Pasted words are just the words, with no extra lines around them. A
          page or a document puts its words in a block, often with a blank
          line at either end. One paragraph was left to the browser, which
@@ -4660,7 +5165,8 @@
          &&ps.every(function(q){
            return !q.list&&!q.lvl&&!q.st&&!q.tbl&&q.h.indexOf('<')<0;}))
         pj=pdfJoin(ps.map(function(q){return paraPlain(q.h);}).join('\n'));
-      if(pj) ps=pj.paras.map(function(l){return paraNew({},esc(l));});
+      if(pj){ps=pj.paras.map(function(l){return paraNew({},esc(l));});own=false;}
+      ps.own=own;
       e.preventDefault();e.stopPropagation();
       paraPaste(el,ps);
       if(pj) pdfJoinTell(el,pj,raw);
@@ -4854,6 +5360,7 @@
     else layer.appendChild(z);
     return z;
   }
+  var anMkSeq=0;
   function drawArrow(layer,s,a,i,svg,svgTop,defs,editing){
     var col=strokeCol(a,s);   /* and an arrow follows it too */
     /* inside a render, measured up front with the rest (paintAnnots) */
@@ -4873,7 +5380,10 @@
     function mkHead(which,type){
       var h=HEAD_BY[type];
       if(!h||type==='none'||!h.path) return '';
-      var id='an-h'+which+'-'+i;
+      /* named per drawn slide: a printed or scrolled page holds many
+         slides, and a head named by place alone would be another slide's */
+      if(!layer._mkId) layer._mkId=++anMkSeq;
+      var id='an-h'+which+'-'+layer._mkId+'-'+i;
       var mk=document.createElementNS(AN_NS,'marker');
       mk.setAttribute('id',id);
       mk.setAttribute('viewBox','0 0 10 10');
@@ -4976,8 +5486,8 @@
         ep.setAttribute('data-idx',i);
         ep.setAttribute('data-ep',which);
         ep.title=tied
-          ?(tied.end?'Joined to another line. Drag away to part them'
-            :'Attached — it follows that item. Drag it to let go')
+          ?(tied.end?'Joined to another line. Drag away to separate'
+            :'Attached to an object. Drag to detach')
           :'Drag to move this end (Ctrl: 45° steps). Drop on another line’s end to join';
         layer.appendChild(ep);
       });
@@ -5857,6 +6367,8 @@
      a flip book's page turns and would disagree. Entrances, code runs,
      focuses and exits all get a number. */
   function clickBadge(el,a,steps,plan){
+    /* an arrow's badge goes on its stroke, not its grab path too */
+    if(el.classList.contains('an-arrow-hit')) return;
     var cs=annotClicks(a,steps,plan);
     if(!cs.length) return;
     var bd=document.createElement('span');
@@ -5864,8 +6376,24 @@
     bd.textContent=cs.map(function(c){return c.mark+c.n;}).join(' ');
     bd.title=cs.map(function(c){return 'Click '+c.n+' \u2014 '+c.say;})
       .join('\n')+'\n(objects on the same click happen together)';
-    el.appendChild(bd);
+    badgeHost(el).appendChild(bd);
     partBadges(el,a,steps,plan);
+  }
+  /* An arrow's stroke is SVG, where a span is never drawn, so its badges
+     hang off a holder on the layer at the stroke's top-left corner. The
+     holder goes with the svg layers when the slide is drawn again. */
+  function badgeHost(el){
+    if(!(el instanceof SVGElement)) return el;
+    var svg=el.ownerSVGElement,lay=svg&&svg.parentNode;
+    if(!lay) return el;
+    var lr=lay.getBoundingClientRect(),br=el.getBoundingClientRect();
+    if(!lr.width||!lr.height) return el;
+    var h=document.createElement('span');
+    h.className='an-lineno';
+    h.style.left=((br.left-lr.left)/lr.width*100)+'%';
+    h.style.top=((br.top-lr.top)/lr.height*100)+'%';
+    lay.appendChild(h);
+    return h;
   }
   /* A box arriving bullet by bullet: every bullet after the first that
      has a click of its own wears that click's number, as the box does.
@@ -5958,7 +6486,8 @@
          through a detached fragment would restart it as well. */
       Array.from(layer.children).forEach(function(el){
         if(el.tagName.toLowerCase()==='svg'||el.classList.contains('an-lens')
-           ||el.classList.contains('an-endpt'))
+           ||el.classList.contains('an-endpt')
+           ||el.classList.contains('an-lineno'))
           el.remove();
       });
       layer.removeAttribute('data-focus');layer.classList.remove('an-spotlit');
@@ -6105,7 +6634,7 @@
         var col=strokeCol(a,s);
         var r=document.createElement('div');
         var svgShape=!!(SHAPE_PATHS[shp]||SHAPE_GLYPH[shp]
-          ||(shp!=='rect'&&shp!=='ellipse'&&shpHas(shp))
+          ||(shp!=='rect'&&shp!=='ellipse'&&shpHas(shp))||shp==='free'
           ||(typeof lineIcon==='function'&&lineIcon(shp)));
         r.className='an-item an-rect'+(svgShape?' an-svgshape':'')
           +(selAnnot===i?' sel':'');
@@ -6277,7 +6806,7 @@
         d2.className='an-item an-text'+(a.bg===0?' nobg':'')
           +(selAnnot===i?' sel':'')
           /* a heading wears the deck's Heading text colour (the CSS reads
-             --tk-heading off the class), so Deck colours' Heading text
+             --tk-heading off the class), so Theme colours' Heading text
              governs text boxes as well as .an-title */
           +((a.style&&typeof isHeadingStyle==='function'
              &&isHeadingStyle(a.style))?' an-head':'');
@@ -6461,10 +6990,13 @@
           :'References appear here once a box cites [@key]';
         var showHtml=(a.bib||!_pg.h)?null:figSubst(_pg.h,a,_figMap,true);
         /* a placeholder is metadata about the shape of the slide, not words.
-           Its box stays visible while editing, but no ghost copy of the
-           words is drawn. */
+           Its box stays visible while editing; only a prompt a template
+           wrote (ph 2, 00 phOf) is drawn there, faint. A slot's bare name
+           is not, and nothing of either is drawn outside the editor. */
         var _isPh=!!a.ph||_bibHint;
-        if(a.ph||(_isPh&&mode!=='edit')){showTx='';showHtml=null;}
+        var _phSay=a.ph===2&&mode==='edit'&&!printAll;
+        if(_phSay){showTx=String(a.text||'');showHtml=null;}
+        else if(a.ph||(_isPh&&mode!=='edit')){showTx='';showHtml=null;}
         /* The box as its paragraphs (see The paragraph): one <p> each with
            its level and marker, the same in the editor and in the show.
            Using a block means the browser makes a paragraph per Enter;
@@ -6514,7 +7046,7 @@
              words of its own to edit; otherwise the editor would open blank
              on a double-click and the list would vanish */
           if(a.bib){
-            tx2.title='The deck’s references. Cite with [@key] in any text box';
+            tx2.title='This file’s references. Cite with [@key] in any text box';
             /* where it stops, and the slide the rest runs on to */
             if(!_bibHint) bibFitSoon(d2,tx2,a);
           } else
@@ -6758,6 +7290,10 @@
         /* a box of HTML, drawn as it renders in a sealed frame
            (53d-html-box.js) */
         placeAnnot(htmlBoxEl(layer,s,a,i,editing));
+      } else if(a.k==='camera'){
+        /* the computer's camera, live on the slide on screen and its
+           face anywhere else (53g-camera.js) */
+        placeAnnot(camBoxEl(layer,s,a,i,editing));
       } else if(a.k==='web'){
         /* a live page. Sandboxed, lazy, and covered while editing so the box
            can be picked up, since an iframe eats the pointer. */
@@ -7112,10 +7648,12 @@
           var raw=el.getAttribute('data-idx');
           if(raw==='t'||raw==='s') return;
           if(rmap[+raw]==null) return;
+          /* an arrow's badge goes on its stroke, not its grab path too */
+          if(el.classList.contains('an-arrow-hit')) return;
           var rb=document.createElement('span');
           rb.className='an-readno';rb.textContent=rmap[+raw];
           rb.title='Reading order: '+rmap[+raw];
-          el.appendChild(rb);
+          badgeHost(el).appendChild(rb);
         });
     }
     /* an exit is a build too, so a slide whose only animation is something

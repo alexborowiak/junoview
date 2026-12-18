@@ -125,7 +125,7 @@ def test_a_figures_trace_shows_the_helpers_code(app):
     assert "brought in by" in helpers and "from helpers import wave" \
         in helpers
     note = page.inner_text(f"{TRACE} .trace-repo")
-    assert "Code from 5 files of wave-repo is in this trace" in note
+    assert "This trace includes code from 5 files of wave-repo" in note
     assert "matplotlib and numpy" in note
     got = page.evaluate("""(()=>{
       var t=document.querySelector('.nbshell.tracetab:not([hidden])');
@@ -191,7 +191,7 @@ def test_trace_this_variable_on_an_imported_name(app):
         f"{TRACE} .repo-card[data-repo='notebooks/helpers.py']")
     assert "def wave(x):" in helpers and "unused_helper" not in helpers
     note = page.inner_text(f"{TRACE} .trace-repo")
-    assert "Code from 2 files of wave-repo is in this trace" in note
+    assert "This trace includes code from 2 files of wave-repo" in note
     # the step label's names keep their case under the capitals
     assert page.evaluate("""getComputedStyle(document.querySelector(
       '.nbshell.tracetab:not([hidden]) .repo-card .rt-names'))

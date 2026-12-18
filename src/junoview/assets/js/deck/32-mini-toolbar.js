@@ -136,7 +136,7 @@
           return;
         }
         var now=selRunPt(); if(!(now>0)) return;
-        if(sizeSelection(ptStep(now,p[1]))) miniSize();
+        if(sizeSelection(ptStep(now,p[1]),p[1])) miniSize();
       });
     });
     MINI_BTNS.slice(6).forEach(function(p){btn(p,r1);});

@@ -3,7 +3,7 @@
  "bib": "\n@article{smith2020,\n  author = {Smith, Jane A. and Doe, John and Lee, Kim},\n  title = {Sea ice in a warming world}, journal = {Journal of Climate},\n  volume = {33}, number = {4}, pages = {101--120}, year = {2020},\n  doi = {10.1000/xyz123}}\n@article{smith2020b,\n  author = {Smith, Jane A. and Doe, John and Lee, Kim},\n  title = {Another paper}, journal = {Polar Science}, volume = {1},\n  pages = {1--2}, year = {2020}}\n@book{brown1999,\n  author = {Brown, Ann}, title = {Blocking}, publisher = {CUP},\n  address = {Cambridge}, year = {1999}, edition = {2}}\n@article{many2021,\n  author = {Al Ames and Bo Best and Cy Cole and Di Dunn and Ed Eyre and Fi Ford and Gu Gale},\n  title = {Many hands}, journal = {Nature}, volume = {590}, pages = {1--5}, year = {2021}}\n@misc{who2022,\n  author = {World Health Organization}, title = {Report on things},\n  year = {2022}, url = {https://who.int/x}}\n@inproceedings{chap2018,\n  author = {Lee, Kim}, title = {A chapter}, booktitle = {Proceedings of Things},\n  editor = {Ed Itor}, pages = {5--9}, publisher = {ACM}, year = {2018}}\n",
  "expected": {
   "apa7": {
-   "words": "Ice (Smith et al., 2020b) thins (Ames et al., 2021; Brown, 1999) and (World Health Organization, 2022) (Smith et al., 2020a) (Lee, 2018) Smith et al. (2020b) Brown 1999 (?nope)",
+   "words": "Ice (Smith et al., 2020b) thins (Ames et al., 2021; Brown, 1999) and (Lee, 2018; Smith et al., 2020a; World Health Organization, 2022) Smith et al. (2020b) Brown 1999 (?nope)",
    "list": [
     "Ames, A., Best, B., Cole, C., Dunn, D., Eyre, E., Ford, F., & Gale, G. (2021). Many hands. Nature, 590, 1–5.",
     "Brown, A. (1999). Blocking (2nd ed.). CUP.",
@@ -14,7 +14,7 @@
    ]
   },
   "harvard": {
-   "words": "Ice (Smith, Doe and Lee, 2020b) thins (Ames et al., 2021; Brown, 1999) and (World Health Organization, 2022) (Smith, Doe and Lee, 2020a) (Lee, 2018) Smith, Doe and Lee (2020b) Brown 1999 (?nope)",
+   "words": "Ice (Smith, Doe and Lee, 2020b) thins (Ames et al., 2021; Brown, 1999) and (Lee, 2018; Smith, Doe and Lee, 2020a; World Health Organization, 2022) Smith, Doe and Lee (2020b) Brown 1999 (?nope)",
    "list": [
     "Ames, A. et al. (2021) ‘Many hands’, Nature, 590, pp. 1–5.",
     "Brown, A. (1999) Blocking. 2nd edn. Cambridge: CUP.",
@@ -25,7 +25,7 @@
    ]
   },
   "chicago": {
-   "words": "Ice (Smith, Doe, and Lee 2020b) thins (Ames et al. 2021; Brown 1999) and (World Health Organization 2022) (Smith, Doe, and Lee 2020a) (Lee 2018) Smith, Doe, and Lee (2020b) Brown 1999 (?nope)",
+   "words": "Ice (Smith, Doe, and Lee 2020b) thins (Ames et al. 2021; Brown 1999) and (Lee 2018; Smith, Doe, and Lee 2020a; World Health Organization 2022) Smith, Doe, and Lee (2020b) Brown 1999 (?nope)",
    "list": [
     "Ames, Al, Bo Best, Cy Cole, Di Dunn, Ed Eyre, Fi Ford, and Gu Gale. 2021. “Many hands.” Nature 590: 1–5.",
     "Brown, Ann. 1999. Blocking. 2nd ed. Cambridge: CUP.",
@@ -36,7 +36,7 @@
    ]
   },
   "mla9": {
-   "words": "Ice (Smith et al., “Sea ice in”) thins (Ames et al.; Brown) and (World Health Organization) (Smith et al., “Another paper”) (Lee) Smith et al., “Sea ice in” Brown 1999 (?nope)",
+   "words": "Ice (Smith et al., “Sea ice in”) thins (Ames et al.; Brown) and (Lee; Smith et al., “Another paper”; World Health Organization) Smith et al., “Sea ice in” Brown 1999 (?nope)",
    "list": [
     "Ames, Al, et al. “Many hands.” Nature, vol. 590, 2021, pp. 1–5.",
     "Brown, Ann. Blocking. 2nd ed., CUP, 1999.",
@@ -47,7 +47,7 @@
    ]
   },
   "nature": {
-   "words": "Ice¹ thins²,³ and⁴,⁵,⁶ Smith et al.¹ Brown 1999 ?nope",
+   "words": "Ice¹ thins²,³ and⁴⁻⁶ Smith et al.¹ Brown 1999 ?nope",
    "list": [
     "1. Smith, J. A., Doe, J. & Lee, K. Sea ice in a warming world. Journal of Climate 33, 101–120 (2020).",
     "2. Brown, A. Blocking (CUP, 1999).",
@@ -58,7 +58,7 @@
    ]
   },
   "science": {
-   "words": "Ice (1) thins (2, 3) and (4) (5) (6) Smith et al. (1) Brown 1999 ?nope",
+   "words": "Ice (1) thins (2, 3) and (4–6) Smith et al. (1) Brown 1999 ?nope",
    "list": [
     "1. J. A. Smith, J. Doe, K. Lee, Sea ice in a warming world. Journal of Climate 33, 101–120 (2020).",
     "2. A. Brown, Blocking (CUP, 1999).",
@@ -69,7 +69,7 @@
    ]
   },
   "ieee": {
-   "words": "Ice [1] thins [2], [3] and [4] [5] [6] Smith et al. [1] Brown 1999 ?nope",
+   "words": "Ice [1] thins [2], [3] and [4]–[6] Smith et al. [1] Brown 1999 ?nope",
    "list": [
     "[1] J. A. Smith, J. Doe, and K. Lee, “Sea ice in a warming world,” Journal of Climate, vol. 33, no. 4, pp. 101–120, 2020, doi: 10.1000/xyz123.",
     "[2] A. Brown, Blocking, 2nd ed. Cambridge: CUP, 1999.",
@@ -80,7 +80,7 @@
    ]
   },
   "vancouver": {
-   "words": "Ice (1) thins (2,3) and (4) (5) (6) Smith et al. (1) Brown 1999 ?nope",
+   "words": "Ice (1) thins (2,3) and (4–6) Smith et al. (1) Brown 1999 ?nope",
    "list": [
     "1. Smith JA, Doe J, Lee K. Sea ice in a warming world. Journal of Climate. 2020;33(4):101-120. doi:10.1000/xyz123",
     "2. Brown A. Blocking. 2nd ed. Cambridge: CUP; 1999.",

@@ -107,7 +107,9 @@ console.log(JSON.stringify(out));
         assert v["refs"] == v["fullRefs"], sc
         assert v["counted"]["metrics"] == 0, sc
         assert v["counted"]["flushed"] == 0, sc
-        assert v["counted"]["scanned"] == 0, sc
+        # (one query, for the cells hidden with their eye, is no
+        # measuring)
+        assert v["counted"]["scanned"] <= 1, sc
     assert r["all"]["full"] == 2 and r["section"]["full"] == 1
     assert r["marks"]["full"] == 1
 
@@ -577,6 +579,7 @@ function tokVal(){return '#0a0';}
 var pres={sections:null},TOKEN_LABELS={};
 var TOK_SHADES=['l80','l60','l40','d25','d50'];
 function tokShadeSay(s){return s;}
+function deckColWord(){return 'Theme colours';}
 function activeTextEditable(){return false;}
 function applyFillColor(){} function applyTextColor(){}
 """

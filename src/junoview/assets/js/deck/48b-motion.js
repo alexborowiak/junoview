@@ -18,7 +18,7 @@
     ['bob','Float',2.6,'ease-in-out','Floats up and down'],
     ['pulse','Pulse',1.8,'ease-in-out','Grows and shrinks'],
     ['sway','Sway',3,'ease-in-out','Slides left and right'],
-    ['shake','Shake',0.6,'ease-in-out','A quick nervous shake'],
+    ['shake','Shake',0.6,'ease-in-out','Shakes quickly'],
     ['spin','Spin',6,'linear','Turns all the way round'],
     ['swing','Swing',2.4,'ease-in-out','Swings from its top edge'],
     ['breathe','Breathe',3.4,'ease-in-out','Fades softly in and out'],
@@ -26,7 +26,7 @@
     ['drift','Drift',9,'linear','Wanders slowly in a small circle'],
     ['glow','Glow',2.2,'ease-in-out','Its edge brightens and fades'],
     ['tilt','Tilt',2.8,'ease-in-out','Leans one way and back'],
-    ['flicker','Flicker',2.4,'linear','Blinks like a faulty light']];
+    ['flicker','Flicker',2.4,'linear','Flickers on and off']];
   function moBase(k){
     var r=null;
     MOTIONS.forEach(function(m){if(m[0]===k) r=m;});
@@ -155,10 +155,10 @@
      each kind of object a suitable movement or arrival. Each is a single
      undo step. */
   var LIFE=[
-    ['calm','Gentle life',
-     'Pictures float, headings breathe, shapes sway \u2014 all slow and '
-     +'small'],
-    ['drift','Calm drift','Everything wanders very slowly'],
+    ['calm','Gentle movement',
+     'Slow, small movement on every object: pictures float, words fade '
+     +'softly, shapes sway'],
+    ['drift','Calm drift','Every object drifts very slowly'],
     ['attention','Attention','The biggest words pulse; nothing else moves'],
     ['cascade','Cascade in',
      'Every object arrives on its own click, floating up'],
@@ -199,7 +199,7 @@
       live.forEach(function(a){delete a.motion;delete a.mo;});
     }
     var said='';
-    if(id==='still'){stillAll();said='Everything is still again';}
+    if(id==='still'){stillAll();said='Movement removed';}
     else if(id==='drift'){
       live.forEach(function(a){moveIt(a,'drift',0.6,0.6);});
       said='Everything drifts';
@@ -219,7 +219,7 @@
         /* a table, a chart, a clip, a web page: the quietest of them */
         else moveIt(a,'breathe',0.3,0.6);
       });
-      said='The slide is alive, gently';
+      said='Movement added';
     } else {
       /* the three arrival treatments: reading order, one click each */
       var order=(typeof orderedIdx==='function')
@@ -235,14 +235,15 @@
       if(!n){toast('Nothing on this slide yet');return;}
       mopLate(s);
       revealCount=0;
-      said=(id==='auto')
+      said=(n===1)?(id==='auto'?'1 object plays by itself':'1 object, 1 click')
+        :(id==='auto')
         ?(n+' objects play themselves, a second apart')
         :(n+' objects arrive one per click');
     }
     markDirty();repaintAnimation();
     if(typeof animPaneSync==='function') animPaneSync();
     animCfgSync();
-    toast(said+' \u2014 Ctrl+Z undoes the lot');
+    toast(said+' \u2014 Ctrl+Z undoes it');
   }
   /* ---- The animation panel ----
      Everything about the selected object's animation, and the slide's, in
@@ -258,7 +259,7 @@
     var cur_=a.anim.hlcol||'@accent';
     HL_TOKENS.forEach(function(t){
       var c=cfgChip(row,'<i class="cfg-dot"></i>',t[1],cur_===t[0],
-        'Deck colour '+t[1]+' \u2014 follows the deck colours',
+        'Theme colour '+t[1]+' \u2014 follows the theme colours',
         function(){animSetHl('hlcol',t[0]==='@accent'?'':t[0]);animCfgSync();});
       var dot=c.querySelector('.cfg-dot');
       if(dot) dot.style.background=tokVal(t[0]);
@@ -456,7 +457,7 @@
       var fine=sec<=10;
       cfgRange(host,'Wait',sec,fine?0.1:1,fine?10:60,fine?0.1:1,
         function(v){return animAfterSay(v);},
-        'Seconds after the build before this one',function(v){
+        'Seconds after the animation before this one',function(v){
         var di=$('#anim-delay');
         if(di){di.value=v;di.dispatchEvent(new Event('change'));}
         animCfgSync();
@@ -584,8 +585,7 @@
     cfgHead(host,'on a later click');
     var row=cfgRow(host);
     var f=animFocus(a),now=f?f.fx:'';
-    cfgChip(row,bic('none'),'Nothing',!f,'No click of its own after it '
-      +'arrives',
+    cfgChip(row,bic('none'),'Nothing',!f,'No highlight',
       function(){focusSet('');animCfgSync();});
     FOCUS_FX.forEach(function(p){
       /* Run the code applies only to a runnable code box, as on the
@@ -627,8 +627,8 @@
       function(v){motionOpt('amp',v);});
     cfgSelect(host,'Easing',MO_EASE,o.ease,function(v){
       motionOpt('ease',v);});
-    cfgRange(host,'Starts after',o.dl,0,20,0.25,function(v){
-      return v?(v+'s'):'straight away';},
+    cfgRange(host,'Delay',o.dl,0,20,0.25,function(v){
+      return v?(v+'s'):'none';},
       'Seconds after it arrives before it moves',function(v){motionOpt('dl',v);});
     cfgRange(host,'Repeat',o.n,0,50,1,function(v){
       return v?(v+(v===1?' time':' times')):'for ever';},
@@ -656,7 +656,7 @@
   function cfgLife(host){
     /* the whole slide, under its own heading, separate from the selected
        object's settings */
-    cfgHead(host,'whole slide: make it come alive').classList.add('cfg-slide');
+    cfgHead(host,'the whole slide').classList.add('cfg-slide');
     var row=cfgRow(host,'cfg-life');
     LIFE.forEach(function(p){
       cfgChip(row,lifeIcon(p[0]),p[1],false,p[2],function(){

@@ -249,7 +249,8 @@ def test_logbooks_and_starboards_each_have_their_own_side():
             assert f'#wj-pres[data-kind="{kind}"] #{i}' in css, (kind, i)
     assert '#wj-pres:not([data-kind="log"]) #welcome-newlog' in css
     assert "\n#welcome-opendocx,\n" in css
-    assert '#wj-pres[data-kind="notes"] #welcome-guides' in css
+    # notes have their guide (tests/test_notes_and_projects_guides.py)
+    assert '#wj-pres[data-kind="notes"] #welcome-guides' not in css
     assert '#wj-pres:not([data-kind="star"]) #welcome-newstar' in css
     app = assets.app_js()
     rp = app[app.index("  function renderWelcomePres(){"):]
@@ -285,9 +286,10 @@ def test_all_is_every_file_pinned_first_then_the_newest():
     al = web[web.index('id="wj-all"'):]
     al = al[:al.index("</section>")]
     pressed = re.findall(r'data-press="([\w-]+)"', al)
-    assert pressed == ["welcome-newfolder", "welcome-new", "welcome-newlog",
-                       "welcome-newstar", "welcome-newnotes",
-                       "welcome-openfolder", "welcome-import",
+    assert pressed == ["welcome-newfolder", "welcome-new", "welcome-newpost",
+                       "welcome-newlog", "welcome-newstar", "welcome-newnotes",
+                       "welcome-newcol", "welcome-openfolder", "welcome-import",
+                       "op-tab-logbook", "op-tab-starboard", "op-tab-notes",
                        "welcome-opendocx", "welcome-open"]
     for p in pressed:
         assert web.count(f'id="{p}"') == 1, p

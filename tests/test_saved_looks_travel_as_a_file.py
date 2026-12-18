@@ -102,8 +102,8 @@ def test_an_import_adds_what_is_new_and_says_how_much():
 def test_the_notes_say_where_they_are_kept_and_both_dialogs_have_the_doors():
     js = assets.deck_js()
     assert "Shared across decks" not in js
-    assert js.count("note:'Kept in this browser, for every deck you open "
-                    "here'") == 4
+    assert js.count("note:'Kept in this browser, for every presentation "
+                    "you open here'") == 4
     page = assets.load("html/deck.html")
     for door in ("ss-export", "ss-import", "ar-export", "ar-import"):
         i = page.index('id="' + door + '"')

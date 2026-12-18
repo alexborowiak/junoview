@@ -53,7 +53,7 @@ def test_an_equation_goes_into_the_words(open_deck):
     pg.evaluate(PRESS)
     pg.wait_for_timeout(400)
     assert pg.evaluate("document.getElementById('eq-ok').textContent") \
-        == "Insert in the words"
+        == "Insert in the text"
     assert pg.evaluate("!document.getElementById('eq-display')||"
                        "!document.getElementById('eq-display').checked")
     type_tex(pg, "x^2")

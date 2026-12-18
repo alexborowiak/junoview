@@ -37,8 +37,8 @@
      up, Grow, Fly in, Page turn, and Typewriter for words), a movement
      while it is on (the thirteen of MOTIONS, kept going while the canvas
      plays) and whether it leaves when the next box comes (the deck's
-     Disappear). Play reads them (64c colPlayFxOf); Make as presentation
-     carries them onto the slides (64b).
+     Disappear). Play reads them (64c colPlayFxOf); Make slides carries
+     them onto the slides (64b).
 
      The sections. A collected cell keeps the notebook section it came
      from (meta.sec, meta.secT, taken when it is collected; for an older
@@ -78,6 +78,7 @@
   /* a text box's outline row: its first line, as a note's is read */
   function colFurnTitle(it){
     if(it.k==='shape') return colShapeName(it.shape||'rect');
+    if(it.k==='pic') return String(it.title||'').trim()||'Picture';
     var first=String(it.md||'').split('\n').filter(function(l){
       return l.trim();})[0]||'';
     first=first.replace(/^\s*#+\s*/,'').replace(/[*_`]/g,'').trim();
@@ -87,6 +88,8 @@
      a shape's box -- the brackets tall and thin, as the editor draws them */
   function colFurnSize(it){
     if(it.k==='text') return {w:240};
+    /* a picture is a card's width, as tall as it is drawn */
+    if(it.k==='pic') return {w:COL_W};
     var s=it.shape;
     if(/^(langle|rangle|lbrace|rbrace|lbracket|rbracket)$/.test(s))
       return {w:48,h:160};
@@ -109,8 +112,20 @@
       face.style.color=it.color||colInkOn(it.bgc);
       face.classList.toggle('col-tx-bare',!it.bgc);
       var md=String(it.md||'');
-      face.innerHTML=md.trim()?notesHtml(md)
-        :'<p class="col-hint">An empty text box — Edit to write in it.</p>';
+      /* an empty one shows nothing: no words stand in for yours */
+      face.innerHTML=md.trim()?notesHtml(md):'';
+    } else if(it.k==='pic'){
+      /* the picture, and its title under it when it has one; the face
+         moves the box, so the picture itself is not dragged out */
+      face.innerHTML='';
+      var im=document.createElement('img');
+      im.src=it.src||'';im.alt='';im.draggable=false;
+      face.appendChild(im);
+      var t=String(it.title||'').trim();
+      if(t){
+        var cap=document.createElement('div');cap.className='col-pic-t';
+        cap.textContent=t;face.appendChild(cap);
+      }
     } else {
       face.innerHTML='';
       face.appendChild(colShapeSvg(it.shape||'rect',it.color,it.fillc));
@@ -118,13 +133,14 @@
   }
   function colFurnCard(it,model){
     var c=document.createElement('article');
-    c.className='col-card col-fx '+(it.k==='text'?'col-tx':'col-sh');
+    c.className='col-card col-fx '+(it.k==='text'?'col-tx'
+      :it.k==='pic'?'col-pic':'col-sh');
     c.id='card-col-'+it.id;c.dataset.col=it.id;
     var face=document.createElement('div');
     face.className='col-face';
     face.setAttribute('role','img');
-    face.setAttribute('aria-label',(it.k==='text'?'Text box: ':'Shape: ')
-      +colFurnTitle(it));
+    face.setAttribute('aria-label',(it.k==='text'?'Text box: '
+      :it.k==='pic'?'Picture: ':'Shape: ')+colFurnTitle(it));
     colFurnPaint(face,it);
     /* in the feed a shape keeps its shape: as wide as its box, the column
        at most, and as tall for that width as its box is (on the canvas it
@@ -148,6 +164,20 @@
     var bar=card.querySelector(':scope>.col-bar'); if(!bar) return;
     bar.classList.add('col-fbar');
     g.appendChild(bar);
+    /* a box near the right edge: its bar moves left until it ends inside
+       the canvas, every door in reach (the plane may be zoomed, so the
+       shift is in its own pixels) */
+    function inView(){
+      bar.style.left='';
+      var r=bar.getBoundingClientRect(),w=bar.offsetWidth;
+      var vw=g.closest('.col-view'),vr=vw?vw.getBoundingClientRect():null;
+      var edge=Math.min(vr?vr.right:window.innerWidth,window.innerWidth)-8;
+      var over=r.right-edge,room=r.left-(vr?vr.left:0)-8;
+      if(over>0&&w&&r.width) bar.style.left=-Math.round(
+        Math.min(over,Math.max(0,room))*w/r.width)+'px';
+    }
+    g.addEventListener('mouseenter',inView);
+    g.addEventListener('focusin',inView);
   }
   /* ---- one change to an item, kept quietly where it can be: drawn in
      place, one undo step, nothing drawn again (colSaveQuiet) ---- */
@@ -199,6 +229,7 @@
     card.insertBefore(box,face?face.nextSibling:null);
     function done(keep){
       box.remove();if(face) face.hidden=false;
+      if(bx) bx.classList.remove('col-editing');
       if(keep){
         var m2=colModel(model.name)||model;
         colItemSet(m2,it.id,function(x){x.md=ta.value;},true);
@@ -212,7 +243,8 @@
     });
     var A=window.SemApp||{},sh=A.shells&&A.shells[colKey(model.name)];
     var bx=sh&&sh._cv&&card.closest('.col-box');
-    if(bx) colFront(sh._cv,bx);
+    /* in front, and pushing nothing while it is written in (64 col-editing) */
+    if(bx){colFront(sh._cv,bx);bx.classList.add('col-editing');}
     ta.focus();
   }
   /* ---- the bar's doors: Edit, Colour, Shape (and Animate, on the canvas,
@@ -223,6 +255,12 @@
         var A=window.SemApp||{},sh=A.shells[colKey(model.name)];
         var card=sh&&sh.el.querySelector('#card-col-'+it.id);
         if(card) colTextEdit(card,it,model);}));
+    /* a picture has no colours: its title is what can change */
+    if(it.k==='pic'){
+      bar.appendChild(colBtn(bic('pen'),'Title','The words under the '
+        +'picture',function(){colPicTitle(model.name,it.id);},'col-pictitle'));
+      return;
+    }
     bar.appendChild(colBtn(bic('palette'),'Colour',it.k==='text'
       ?'Its fill and its words':'Its line and its fill',
       function(b){colPaintMenu(b,model.name,it.id);},'col-paint'));
@@ -268,13 +306,22 @@
     return b;
   }
   function colToolShow(m,anchor){
-    var r=anchor.getBoundingClientRect();
+    /* (a door folded into More opens under More: ctAnchor, 64b) */
+    var at=typeof ctAnchor==='function'?ctAnchor(anchor):anchor;
+    var r=at.getBoundingClientRect();
     document.body.appendChild(m);
     colMenuEl=m;
     if(m._sync) m._sync();
+    /* measured whole, not at the menus' 60vh: the room it gets is set
+       below */
+    m.style.maxHeight='none';
     var mh=m.offsetHeight,mw=m.offsetWidth;
     var top=r.bottom+4,room=window.innerHeight-8-top;
     if(mh>room&&r.top-12>room){top=Math.max(8,r.top-4-mh);room=r.top-12;}
+    /* taller than the room on either side of its door: over the door,
+       whole, rather than cut off with room to spare */
+    if(mh>room){top=Math.max(8,window.innerHeight-8-mh);
+      room=window.innerHeight-16;}
     m.style.maxHeight=Math.max(160,Math.round(room))+'px';
     m.style.top=Math.round(top)+'px';
     m.style.left=Math.round(Math.max(6,Math.min(r.left,
@@ -393,12 +440,12 @@
     colToolHead(m,'Then');
     colToolRow(m,null,bic('pin'),'It stays',function(){return !cur().out;},
       function(){set('out',0);});
-    colToolRow(m,null,bic('exit'),'It leaves when the next box comes',
+    colToolRow(m,null,bic('exit'),'Disappears when the next box appears',
       function(){return !!cur().out;},function(){set('out',1);});
     if(!motionOK()){
       var q=document.createElement('div');q.className='col-pm-calm';
-      q.textContent='Less motion is on here: boxes appear, and nothing '
-        +'moves.';
+      q.textContent='Animations are off because this computer is set to '
+        +'reduce motion.';
       m.appendChild(q);
     }
     colToolSync(m);
@@ -428,10 +475,16 @@
      On the canvas, onto the box you last picked when it is in view --
      inside its top right, next after it (and what rides it already) in
      the reading order -- else where you are looking, at the end. In the
-     feed, at the end. A text box opens to be written in. */
-  function colFurnAdd(model,k,shape,pid){
+     feed, at the end. A text box opens to be written in. A picture (`pic`:
+     {src, ar, title}) is a figure of its own: it goes where there is room,
+     never onto the picked box. */
+  function colFurnAdd(model,k,shape,pid,pic){
     var it={id:colId(),k:k,at:Date.now()};
     if(k==='text'){it.md='';it.bgc=COL_TX_FILL;}
+    else if(k==='pic'){
+      it.src=pic.src;if(pic.ar) it.ar=pic.ar;
+      if(pic.title) it.title=pic.title;
+    }
     else {it.shape=shape||'rect';it.color=COL_SH_LINE;}
     var sz=colFurnSize(it);
     var A=window.SemApp||{};
@@ -442,8 +495,11 @@
       if(pid===undefined) pid=colPicked(cv);
       var p=pid&&colItemById(model,pid);
       var pg=p&&cv.boxes[p.id];
-      if(p&&p.box&&pg&&!pg.classList.contains('col-gone')&&!p.on
-         &&colOnScreen(cv,p)&&!(cv.ride&&cv.ride.riders[p.id]&&colIsFurn(p)))
+      /* it rides a picked cell (a label on a figure); beside a picked
+         note or text box it would hide the words, so it goes where there
+         is room */
+      if(k!=='pic'&&p&&p.k==='cell'&&p.box&&pg
+         &&!pg.classList.contains('col-gone')&&!p.on&&colOnScreen(cv,p))
         host=p;
       if(host){
         /* on what the box shows -- its picture, a note's words -- inside
@@ -460,7 +516,8 @@
       } else {
         colMeasure(cv,colOwed(cv,{only:cv.model.items.filter(function(x){
           return colOnScreen(cv,x);})}));
-        it.box=colFreeSpot(cv,sz.w,sz.h||96);
+        /* (a picture's room is as tall as it will be drawn) */
+        it.box=colFreeSpot(cv,sz.w,sz.h||(it.ar?Math.round(sz.w*it.ar)+28:96));
         if(sz.h) it.box.h=sz.h;
       }
     }
@@ -489,7 +546,7 @@
     var A=window.SemApp||{},sh=A.shells&&A.shells[colKey(name)];
     return sh&&sh._cv?colPicked(sh._cv):null;
   }
-  /* the head's two doors, beside Add a note */
+  /* the head's three doors, beside Add a note */
   function colFurnDoors(tools,model){
     var t=colBtn(bic('text'),'Add text',colIsCanvas(model)
       ?'A coloured text box, on the picked box or where you look'
@@ -508,6 +565,52 @@
     s.setAttribute('aria-haspopup','menu');
     s.setAttribute('data-short','Shape');
     tools.appendChild(s);
+    var p=colBtn(bic('image'),'Add a picture',colIsCanvas(model)
+      ?'A picture from this computer, where you look'
+      :'A picture from this computer, at the end',
+      function(b){colPicAsk(b,model.name);},'col-addpic');
+    p.setAttribute('data-short','Picture');
+    tools.appendChild(p);
+  }
+  /* a picture from this computer: read, made no bigger than a slide's
+     picture is (IMG_VIEW_EDGE), and added */
+  function colPicAsk(btn,name){
+    var pid=colPickedOf(name);
+    var inp=document.createElement('input');
+    inp.type='file';inp.accept='image/*';inp.style.display='none';
+    inp.addEventListener('change',function(){
+      var f=inp.files&&inp.files[0];
+      inp.remove();
+      if(!f) return;
+      readAsDataURL(f).then(function(src){
+        var im=new Image();
+        im.onload=function(){
+          var w=im.naturalWidth||0,h=im.naturalHeight||0;
+          var small=/^data:image\/svg/.test(src)?src
+            :shrinkImage(im,src,IMG_VIEW_EDGE);
+          var m=colModel(name); if(!m) return;
+          colFurnAdd(m,'pic',null,pid,{src:small,ar:w&&h?h/w:0,
+            title:String(f.name||'').replace(/\.[^.]+$/,'')});
+        };
+        im.onerror=function(){colToast('That picture could not be read');};
+        im.src=src;
+      },function(){colToast('That picture could not be read');});
+    });
+    document.body.appendChild(inp);
+    inp.click();
+  }
+  /* a picture's title, the words under it */
+  function colPicTitle(name,id){
+    var now=colItemNow(name,id); if(!now) return;
+    askText({title:'Picture title',label:'The words under the picture',
+      value:now.it.title||'',ok:'Save'},function(v){
+      if(v==null) return;
+      var x=colItemNow(name,id); if(!x) return;
+      v=String(v).trim();
+      if(v===(x.it.title||'')) return;
+      if(v) x.it.title=v; else delete x.it.title;
+      colCommit(x.m);
+    });
   }
   /* ---- What rides what ----
      {host: {riderId: the item it rides}, riders: {hostId: [items]}}, from

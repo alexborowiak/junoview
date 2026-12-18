@@ -45,6 +45,11 @@
       +'cut into parts pieces every slides size megabytes mb',
     'pr-narrate':'record narration narrate voice over voiceover record '
       +'slide show microphone mic audio',
+    'pr-video':'save as video export video mp4 webm movie film create a '
+      +'video with narration recording youtube',
+    'mi-video':'video mp4 webm movie export to video',
+    'mi-pdffile':'pdf file save as pdf download pdf no print dialog '
+      +'without printing export pdf',
     'dc-chart':'chart graph bar chart column chart line chart pie chart '
       +'plot insert chart turn table into chart scatter horizontal bar '
       +'stacked area histogram distribution box plot box and whisker '
@@ -71,7 +76,7 @@
       +'remove from slide vanish',
     'tx-link':'hyperlink insert link url web address jump to slide',
     'tx-autocorrect':'autocorrect auto correct smart quotes curly quotes '
-      +'dashes autoformat as you type',
+      +'dashes autoformat as you type replace text own words abbreviations',
     'fmt-clear':'clear formatting clear all formatting remove formatting '
       +'plain text reset',
     'fmt-case-btn':'change case uppercase lowercase sentence case '
@@ -158,6 +163,9 @@
     'rbn-auto':'auto hide autohide ribbon roll up toolbar',
     'vw-compact':'compact dense density smaller shorter ribbon less space',
     'fmt-group':'group objects',
+    'fmt-merge':'merge shapes union combine subtract intersect exclude '
+      +'fragment join shapes cut shapes boolean',
+    'et-camera':'camera webcam web cam live video of me presenter cameo',
     /* a caption's verbs and Pinned to */
     'fmt-captie':'tie caption make caption figure caption link text',
     'fmt-capnum':'number caption figure number figure n numbering',
@@ -256,7 +264,7 @@
       +'shrink pictures written once',
     'mi-live':'live share collaborate together server link passcode',
     'deck-howto':'how to use help docs documentation',
-    'pr-talk':'play with talk settings',
+    'pr-talk':'talk settings before presenting',
     'pr-tap':'click to enlarge figures zoom',
     'pl-tap':'click to enlarge figures zoom',
     'pl-trace':'show code trail',
@@ -296,12 +304,12 @@
       'Select a table first'],
     ['Add a caption','caption figure picture label title under',
       'Select a picture first'],
-    ['Make this the figure’s caption','tie caption figure text box',
+    ['Attach as caption','tie make this the figure’s caption text box',
       'Select a picture and a text box first'],
-    ['Number it — put “Figure N” in front',
+    ['Add the figure number',
       'number caption figure numbering figure n','Select a caption first'],
-    ['Untie this caption','untie caption unlink figure',
-      'Select a caption first',/^untie this/],
+    ['Detach this caption','untie caption unlink figure',
+      'Select a caption first',/^detach this/],
     ['Insert a reference to a figure',
       'reference cross-reference cross reference refer figure number',
       'Select a text box first — the figure needs a numbered caption',
@@ -312,7 +320,7 @@
     ['Paste with links','paste links linked keep links',
       'Copy an object first'],
     ['Make this a link','hyperlink link url web address jump to slide',
-      'Select one object first',/^(make this a link|change where this goes)$/],
+      'Select one object first',/^(make this a link|change the link)$/],
     ['Alt text','alt text alternative description screen reader decorative '
       +'accessibility','Select a picture first',/^alt text/],
     ['Edit the equation','equation formula latex maths math edit',
@@ -328,7 +336,8 @@
       'Select one object first',/^(disappear on a click|stay on the slide)$/],
     ['All other slides','repeat on slides every slide all slides copy to',
       'Select an object first'],
-    ['Duplicate without its source','duplicate source copy without figure',
+    ['Duplicate without the notebook link',
+      'duplicate source copy without figure',
       'Select a notebook figure first'],
     ['Link these objects','link objects connect join',
       'Select two or more objects first',/^link these/],
@@ -484,13 +493,20 @@
       if(!b||seen.indexOf(b)>=0||!cmdLive(b)) return;
       var lab=cmdLabel(b); if(!lab||lab.length<2) return;
       seen.push(b);
+      /* one command with two doors on the ribbon (a logbook's
+         Cross-reference on Insert and on References) is listed once:
+         the same words and the same icon */
+      var icn=b.querySelector&&b.querySelector('[data-ic]');
+      var ic=icn?icn.getAttribute('data-ic'):'';
+      if(tab&&ic&&out.some(function(o){
+        return o.tab&&o.ic===ic&&o.lab===lab.toLowerCase();})) return;
       /* a gallery tile's data-find is the words people use for it:
          "lightbulb" finds the Idea icon */
       var hay=(lab+' '+(b.title||'')+' '+where+' '
         +(CMD_ALIASES[b.id]||'')+' '+((b.dataset&&b.dataset.find)||''))
         .toLowerCase();
       out.push({el:b,label:lab,where:where,tab:tab,g:g,hay:hay,
-        lab:lab.toLowerCase()});
+        lab:lab.toLowerCase(),ic:ic});
     }
     var bar=$('#edit-tools');
     if(bar) $$('button',bar).concat($$('#rbn-shelf button')).forEach(function(b){
@@ -529,8 +545,7 @@
        under Home and View */
     ['#dc-save','#dc-play','#dc-undo','#dc-redo']
       .forEach(function(id){add($(id),'Top bar',null,null);});
-    /* File size, a row of the Save control's own menu */
-    add($('#sv-size'),'Save ▾',null,null);
+
     /* the zoom, in the tab row */
     add($('#zoom-val'),'Tab row',null,null);
     /* the open files' layout controls, on the list */
@@ -707,6 +722,7 @@
         none.textContent='No command';
         list.appendChild(none);
         list.appendChild(cmdFindRow(q));
+        cmdProjRows(list,q);
         cmdPlace(list,inp);
       } else list.hidden=true;
       inp.setAttribute('aria-expanded',(!list.hidden).toString());
@@ -738,8 +754,8 @@
         e.stopPropagation();cmdClose();cmdRun(c);});
       list.appendChild(r);
     });
-    /* and the words in the slides */
-    if(q) list.appendChild(cmdFindRow(q));
+    /* and the words in the slides, and in the project's other files */
+    if(q){list.appendChild(cmdFindRow(q));cmdProjRows(list,q);}
     var rr=inp.getBoundingClientRect();
     list.style.top=Math.round(rr.bottom+4)+'px';
     list.style.left=Math.round(Math.max(8,
@@ -765,6 +781,88 @@
   function cmdFindWords(q){
     if(cmdOnNotes()&&typeof jnPageFind==='function'&&jnPageFind(q)) return;
     if(window.SemDeckFind) window.SemDeckFind(q);
+  }
+  /* ---- Words in every file of the project ----
+     In a project, what is typed is also looked for in the words of all its
+     files: slides and their notes, a logbook's text, notes cards, and its
+     text and references files. A row per file found goes to the file and
+     finds the words there. The words are read once a few seconds. */
+  var cmdProjMemo=null;
+  function cmdPlainOf(h){
+    return String(h||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ')
+      .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+      .replace(/&amp;/g,'&').replace(/\s+/g,' ');
+  }
+  function cmdProjTexts(bn){
+    var now=Date.now();
+    if(cmdProjMemo&&cmdProjMemo.bn===bn&&now-cmdProjMemo.t<8000)
+      return cmdProjMemo.list;
+    var b=typeof projRec==='function'?projRec(bn):null,list=[];
+    if(!b) return list;
+    (b.members||[]).forEach(function(m){
+      var d=(pres&&pres.name===m.deck)?pres
+        :(typeof folderDeck==='function'?folderDeck(m.deck):null);
+      if(!d) return;
+      var parts=[];
+      (d.slides||[]).forEach(function(s){
+        (s.annots||[]).forEach(function(a){parts.push(a.html||a.text||'');});
+        if(s.notes) parts.push(s.notes);
+      });
+      if(d.flow) parts.push(d.flow.html||d.flow.text||'');
+      if(d.flows&&typeof d.flows==='object') Object.keys(d.flows)
+        .forEach(function(k){var f=d.flows[k];
+          if(f) parts.push(f.html||f.text||'');});
+      (d.cards||[]).forEach(function(c){
+        parts.push((c.title||'')+' '+(c.html||c.text||''));});
+      list.push({key:'d:'+m.deck,deck:1,name:binderShort(bn,m),
+        text:cmdPlainOf(parts.join(' \n '))});
+    });
+    (b.files||[]).forEach(function(f){
+      if(typeof f.text==='string') list.push({key:'f:'+f.id,
+        name:projBase(f.path),text:f.text.replace(/\s+/g,' ')});
+    });
+    cmdProjMemo={bn:bn,t:now,list:list};
+    return list;
+  }
+  function cmdProjRows(list,q){
+    var bn=typeof projOn==='function'?projOn():'';
+    if(!bn||q.length<2) return;
+    var ql=q.toLowerCase(),hits=[];
+    cmdProjTexts(bn).forEach(function(f){
+      var tl=f.text.toLowerCase(),at=tl.indexOf(ql),n=0,i=at;
+      if(at<0) return;
+      while(i>=0){n++;i=tl.indexOf(ql,i+ql.length);}
+      hits.push({f:f,at:at,n:n});
+    });
+    if(!hits.length) return;
+    var hd=document.createElement('div');
+    hd.className='rbn-search-head';hd.textContent='In the files of “'+bn+'”';
+    list.appendChild(hd);
+    hits.slice(0,8).forEach(function(h){
+      var r=document.createElement('button');
+      r.type='button';r.className='rbn-search-row rbn-search-file';
+      r.innerHTML=bic(h.f.deck?'present':'text')||bic('find');
+      var t=document.createElement('span');t.className='rbn-search-t';
+      var nm=document.createElement('b');nm.textContent=h.f.name;
+      t.appendChild(nm);
+      /* the words around, from the start of a word */
+      var a=Math.max(0,h.at-28),sp0=a?h.f.text.indexOf(' ',a):-1;
+      if(sp0>=0&&sp0<h.at) a=sp0+1;
+      var sn=h.f.text.slice(a,h.at+q.length+48).trim();
+      var sp=document.createElement('span');sp.className='rbn-search-snip';
+      sp.textContent=(a?'…':'')+sn+'…';
+      t.appendChild(sp);r.appendChild(t);
+      var w=document.createElement('span');w.className='rbn-search-w';
+      w.textContent=h.n===1?'Found once':'Found '+h.n+' times';r.appendChild(w);
+      r.title='Open '+h.f.name+' and find “'+q+'” there';
+      r.addEventListener('mousedown',function(e){e.preventDefault();});
+      r.addEventListener('click',function(e){
+        e.stopPropagation();cmdClose();
+        if(typeof projTabShow==='function') projTabShow(bn,h.f.key);
+        if(h.f.deck) setTimeout(function(){cmdFindWords(q);},700);
+      });
+      list.appendChild(r);
+    });
   }
   function cmdFindRow(q){
     var r=document.createElement('button');

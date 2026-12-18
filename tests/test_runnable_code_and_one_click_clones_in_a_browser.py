@@ -203,7 +203,7 @@ def test_runnable_code_is_placed_from_the_objects_tab(app):
         "[data-idx=\"3\"] .an-code-out');return o&&o.innerText==='42'})()",
         timeout=20000)
     assert pg.evaluate("document.getElementById('rbn-tab-images')"
-                       ".textContent.trim()") == "Objects"
+                       ".textContent.trim()") == "Insert"
     _tab(pg, "images")
     pg.click("#et-runcode")
     assert _pressed(pg, "et-runcode") == "true"
@@ -261,7 +261,7 @@ def test_add_a_clone_clones_on_the_first_click(app):
                        ".trim())")
     # the bundles are quick picks above the full link grid, left of the
     # places a copy can go
-    assert rows.index("what stays linked") < rows.index("add a linked copy") \
+    assert rows.index("what stays linked") < rows.index("add a clone") \
         < rows.index("On every slide — 1 to go")
     assert pg.evaluate("[...document.querySelectorAll('#cmp-add-menu "
                        ".cmp-quick-b')].map(e=>e.innerText.trim())[0]"
@@ -279,7 +279,7 @@ def test_add_a_clone_clones_on_the_first_click(app):
     pg.click("#fmt-cmp-add")
     pg.wait_for_timeout(400)
     assert _toast(pg) == "Every slide has one already"
-    # the Linked copies pane's Copies tab says where each one is; the label
+    # the Clones pane's Copies tab says where each one is; the label
     # under the selected copy opens the pane
     assert not _shown(pg, "fmt-cmp-find")
     pg.click(".annot-layer .an-cmpchip")

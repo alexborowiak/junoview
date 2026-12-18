@@ -136,7 +136,7 @@ def test_the_palette_door_says_what_a_named_colour_is():
     i = html.index('id="dsg-tokens"')
     btn = html[i:html.index("</button>", i)]
     # This is the shared palette, not a whole presentation theme.
-    assert "Deck colours" in btn and "&#9662;" not in btn
+    assert "Theme colours" in btn and "&#9662;" not in btn
     # the count is left out of the sentence rather than kept true by hand:
     # page, box, heading and edge join the base colours so a colour theme can
     # say where each comes from
@@ -147,12 +147,14 @@ def test_the_palette_door_says_what_a_named_colour_is():
     assert "overlayShow(anchor,m);" in js
     assert "if(open){overlayHide(open);return;}" in js
     # the note names the five colours the rows are, and the heading's "?"
-    # names them too; the extra colours get their own note, which depends on
-    # whether any is worn
-    assert ("    menuHead(m,'deck colours').appendChild(qBtn('The five colours "
-            "every '") in js
-    assert "      menuHead(m,'extra colours');" in js
-    assert "        :'None used yet.';" in js
+    # names them too; the extra colours get a heading and a note only when
+    # one is worn, and the rest wait behind one button
+    assert ("    menuHead(m,deckColWord().toLowerCase()).appendChild("
+            "qBtn('The five colours every '") in js
+    assert "        menuHead(m,'extra colours');" in js
+    assert "None used yet." not in js
+    assert ("        more.textContent=used.length?'More extra colours'"
+            ":'Extra colours';") in js
     # ...and each row says what that colour is on
     assert "  function tokUses(k){" in js
     # the five base colours are told apart: they are what everything without

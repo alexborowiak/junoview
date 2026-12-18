@@ -168,8 +168,8 @@
     ['bgc','background'],['bgcol','background'],['fillc','fill'],['fp','fill'],
     ['blend','blend mode'],
     ['size','text size'],['font','typeface'],['style','named style'],
-    ['align','alignment'],['op','see-through'],['rot','rotation'],
-    ['ref','the card it shows'],['b','bold'],['i','italic'],
+    ['align','alignment'],['op','opacity'],['rot','rotation'],
+    ['ref','figure'],['b','bold'],['i','italic'],
     ['chs','character spacing'],['tol','text outline'],
     ['tsh','text shadow'],['tgl','text glow'],
     ['hoh','what handouts show']];
@@ -318,8 +318,13 @@
       var k=c.verb==='changed'?(c.field||'changed'):c.verb;
       kinds[k]=(kinds[k]||0)+1;
     });
+    /* "1 reworded, 2 added, 1 colour change": a count reads with its verb,
+       or with "change" after the thing changed */
     return Object.keys(kinds).slice(0,4).map(function(k){
-      return kinds[k]+' '+k;}).join(', ')
+      var n=kinds[k];
+      if(k==='words') return n+' reworded';
+      if(/^(added|removed|moved|resized|changed)$/.test(k)) return n+' '+k;
+      return n+' '+k+(n===1?' change':' changes');}).join(', ')
       +(Object.keys(kinds).length>4?', and more':'');
   }
 
@@ -358,8 +363,7 @@
     var rail=ov.querySelector('#dh-list');
     rail.innerHTML='';
     if(!ix.length){
-      rail.innerHTML='<div class="selpane-empty">Nothing yet \u2014 the '
-        +'history starts filling from now.</div>';
+      rail.innerHTML='<div class="selpane-empty">No versions yet.</div>';
       return;
     }
     var rows=ix.slice().reverse();
@@ -398,7 +402,9 @@
           :'');
       var l2=document.createElement('span');
       l2.className='dh-why';
-      l2.textContent=(e.br||'main')+', '+e.why+', '
+      /* the branch is named on a row only when there is more than one;
+         the heading names the one you are on */
+      l2.textContent=(lanes>1?'Branch '+(e.br||'main')+', ':'')+e.why+', '
         +histWhen(e.at)
         +((kids[e.id]||0)>1?(', '+kids[e.id]+' branches'):'');
       b.appendChild(l1);b.appendChild(l2);
@@ -407,7 +413,7 @@
         +(e.mk?'\nA checkpoint: kept even when older versions are '
           +'dropped':'')
         +(e.id===histHead
-          ?'\nThis is where the deck you are editing came from'
+          ?'\nThis is where the file you are editing came from'
             +(histLiveAtHead===false?', and it has been edited since':'')
           :'');
       b.addEventListener('click',function(){
@@ -663,8 +669,8 @@
       if(!d.byName){
         var warn=document.createElement('span');
         warn.className='dh-h2note';
-        warn.textContent='Compared by position: this version is older '
-          +'than slide names, so an inserted slide shifts the ones below.';
+        warn.textContent='Compared by position: in a version this old, '
+          +'an added slide can shift the ones below.';
         head.appendChild(warn);
       }
       body.appendChild(head);
@@ -675,10 +681,12 @@
       restoreAll.className='dbtn dh-all';
       restoreAll.innerHTML=bic('reload')+' Go back to this version';
       restoreAll.addEventListener('click',function(){
+        var nNow=(pres.slides||[]).length,nThen=(then.slides||[]).length;
         askYes({title:'Go back to this version?',
-          what:'All '+(pres.slides||[]).length+' slides are replaced with '
-            +'the '+((then.slides||[]).length)+' from '+histLabel(ent)
-            +'. This can be undone.',
+          what:(lbk?'The logbook goes back to how it was at '+histLabel(ent)
+            :(nNow===1?'This slide is':'These '+nNow+' slides are')
+              +' replaced with '+(nThen===1?'the one':'the '+nThen)
+              +' from '+histLabel(ent))+'. This can be undone.',
           ok:'Go back',cancel:'Stay here'},function(y){
           if(y!==true) return;
           snapTake('before going back').then(function(){
@@ -787,7 +795,9 @@
            "nothing is different between these two" on a screen whose two
            ends cannot be seen makes the panel feel broken */
         list2.innerHTML='<div class="selpane-empty">'
-          +(histAgainst
+          +(wd&&(wd.ins||wd.del)
+            ?'Only the words changed. Words shows them.'
+            :histAgainst
             ?'These two versions are the same.'
             :'No changes since. Pick an older version.')
           +'</div>';
@@ -857,16 +867,19 @@
     wrap.appendChild(cap);
     var sel=document.createElement('select');
     sel.className='etm dh-vssel';
-    sel.title='Compare with the open deck or another version';
+    sel.title='Compare with now or another version';
     var o0=document.createElement('option');
-    o0.value='';o0.textContent='now (the deck you are editing)';
-    if(isLogbook()) o0.textContent='now (the logbook you are editing)';
+    o0.value='';o0.textContent='Now';
     sel.appendChild(o0);
+    /* a version names its branch only when there is more than one */
+    var brs={};
+    histIxCache.forEach(function(e){brs[e.br||'']=1;});
+    var manyBr=Object.keys(brs).length>1;
     histIxCache.slice().reverse().forEach(function(e){
       if(e.id===ent.id) return;
       var o=document.createElement('option');
       o.value=e.id;
-      o.textContent=histLabel(e)+', '+(e.br||'main');
+      o.textContent=histLabel(e)+(manyBr?', branch '+(e.br||'main'):'');
       sel.appendChild(o);
     });
     sel.value=histAgainst;
@@ -891,7 +904,7 @@
     }
     cur=at;selAnnot=null;selSet=[];
     markDirty();refresh();
-    toast(r.bi>=0?'Slide '+(at+1)+' is the older one again'
+    toast(r.bi>=0?'Slide '+(at+1)+' put back to the older version'
       :'Slide '+(at+1)+' is back');
   }
   function histRestoreDeck(then,fromId,branch){
@@ -905,6 +918,10 @@
     if(fromId!==undefined) histHead=fromId||null;
     if(branch!==undefined) histBranch=branch||'';
     if(fromId!==undefined||branch!==undefined) histPtrSave(pres.name);
+    /* the open panel's heading says the branch you are on now */
+    var brChip=$('#deck-history .dh-onbr');
+    if(brChip) brChip.innerHTML=bic('route')+' Branch: '
+      +esc(histBranch||'main');
     var pageWas=pres.page||null;
     var copy=JSON.parse(JSON.stringify(then));
     copy.name=pres.name;      /* the NAME is where you are, not where it was */
@@ -931,7 +948,7 @@
      branching from it use the buttons that already exist. */
   function histCheckpoint(ov){
     askText({title:'Checkpoint',label:'Call this checkpoint',
-      value:'before the rewrite',ok:'Save',note:'Kept for good'},
+      value:'',ok:'Save',note:'Kept for good'},
       function(nm){
     if(nm===null) return;
     nm=nm.trim()||'checkpoint';
@@ -955,13 +972,13 @@
     var ov=document.createElement('div');
     ov.className='deck-history';ov.id='deck-history';
     ov.innerHTML='<div class="dh-head">'
-      +'<span class="dh-t">History of \u201c'+esc(pres.name||'this deck')
+      +'<span class="dh-t">History of \u201c'+esc(pres.name||'Untitled')
       +'\u201d</span>'
-      +'<span class="dh-onbr">'+bic('route')+' on '
+      +'<span class="dh-onbr">'+bic('route')+' Branch: '
       +esc(histBranch||'main')+'</span>'
       +'<span class="deck-spring"></span>'
       +'<button class="dbtn primary" id="dh-check">'+bic('flag')
-      +' Save a checkpoint\u2026</button>'
+      +' Save a checkpoint</button>'
       +'<button class="dbtn" id="dh-close">'+bic('exit')+' Close</button>'
       +'</div><div class="dh-where" id="dh-where">'+esc(histWhereLine())
       +'</div><div class="dh-main">'
@@ -981,7 +998,7 @@
       +'open, save or take a checkpoint, and after five '
       +'minutes of work. A session of work is one dot, not one per change.'
       +'\n\n'+histWhere()
-      +(APP.mode==='app'?'\n\nThis is the deck\u2019s own history. Git '
+      +(APP.mode==='app'?'\n\nThis is the file\u2019s own history. Git '
         +'commits of the file are in the notebook\u2019s '
         +'Info \u25be \u203a Version history.':''),'History'),
       dht.nextSibling);

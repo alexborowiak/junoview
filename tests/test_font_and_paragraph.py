@@ -26,11 +26,11 @@ def test_the_presentation_style_system_is_on_home(out):
     assert ('class="rbn-grp rbn-type rbn-stylesys" data-tab="home"') in out
     assert 'class="rbn-grp rbn-type" data-tab="design"' not in out
     assert '<span class="rbn-lab">Style system</span>' in out
-    assert '<span class="rbn-lab">Deck text</span>' in out
-    assert '<span class="rbn-lab">Whole deck</span>' in out
+    assert '<span class="rbn-lab">Presentation text</span>' in out
+    assert '<span class="rbn-lab">Whole presentation</span>' in out
     for cid in ("dsg-styles", "dsg-tokens", "dsg-std", "dsg-design-btn"):
         assert f'id="{cid}"' in out, cid
-    assert "if(ids.length) menuHead(list,'in this deck');" in out
+    assert "if(ids.length) menuHead(list,'in this file');" in out
     assert ("var ids=styleOrder().filter(function(id){return "
             "worn[id]||id===openEdit;});") in out
     # Design keeps the four groups that are about the page itself
@@ -140,8 +140,11 @@ def test_the_small_things_the_screenshots_showed(out):
 def test_the_colour_popup_says_whose_colours_they_are(out):
     """It headed one row "Deck" and the next "Text", which read as a
     difference in what they colour rather than in where they come from."""
-    # one name everywhere: the ribbon's own "Deck colours"
-    assert "lab.textContent='Deck colours';" in out
+    # one name everywhere: the ribbon's own "Theme colours" (Logbook
+    # colours in a logbook)
+    assert "lab.textContent=deckColWord();" in out
+    assert ("return typeof isLogbook==='function'&&isLogbook()?'Logbook colours'"
+            "\n      :'Theme colours';") in out
     assert "Home \\u2192 " not in out
     assert ">Standard colours</span>" in out
     assert out.count("lab.textContent='Deck';") == 0

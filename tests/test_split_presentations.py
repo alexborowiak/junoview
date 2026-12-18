@@ -178,7 +178,7 @@ def test_the_dialog_says_what_it_will_make_before_it_makes_it():
     # the verb says how many, and is off when there is nothing to split
     assert "ok.disabled=n<2;" in draw
     assert "'Split into '+n" in draw and "bic('cut')" in draw
-    assert "it stays one presentation." in draw
+    assert "it stays one section." in draw
     assert "partFmtBytes(pc.bytes)" in draw
     # a number typed is that way chosen, and kept
     boot = lift_fn(deck, "splitBoot")
@@ -225,8 +225,8 @@ def test_a_thumbnail_a_heading_and_a_bottom_tab_each_split():
     # a heading's: a new presentation in the binder
     assert "row('Make it a new presentation in the project',function(){" \
         in menu
-    # a heading's: this presentation, into several
-    assert "row('Split this presentation',function(){splitOpen(run.at);}," \
+    # a heading's: this section, into several
+    assert "row('Split this '+rw,function(){splitOpen(run.at);}," \
         in menu
     # a bottom tab's
     sm = lift_fn(deck, "shtMenu")

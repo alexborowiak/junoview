@@ -954,7 +954,7 @@
         g.appendChild(b);
       });
     m.appendChild(g);
-    menuHead(m,'how thick');
+    menuHead(m,'line thickness');
     var w=document.createElement('div');w.className='lb-tblwt';
     LB_TBL_WTS.forEach(function(v){
       var b=document.createElement('button');b.type='button';b.className='dbtn lb-tblwt-b';

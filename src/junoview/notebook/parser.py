@@ -33,6 +33,64 @@ from .outputs import as_text, render_outputs
 from .presentations import plain_presentations
 from .variables import collect_variables
 
+# An nbformat 3 output names each kind of data by a short key; version 4
+# by its MIME type.
+_V3_MIME = {"text": "text/plain", "html": "text/html",
+            "svg": "image/svg+xml", "png": "image/png",
+            "jpeg": "image/jpeg", "latex": "text/latex",
+            "json": "application/json",
+            "javascript": "application/javascript"}
+
+
+def _v3_output(o: dict) -> dict | None:
+    """One nbformat 3 output in version 4's shape, or None if unknown."""
+    kind = o.get("output_type")
+    if kind == "stream":
+        return {"output_type": "stream", "name": o.get("stream", "stdout"),
+                "text": o.get("text", "")}
+    if kind == "pyerr":
+        return {"output_type": "error", "ename": o.get("ename", ""),
+                "evalue": o.get("evalue", ""),
+                "traceback": o.get("traceback", [])}
+    if kind in ("pyout", "display_data"):
+        out = {"output_type": "display_data",
+               "data": {m: o[k] for k, m in _V3_MIME.items() if k in o},
+               "metadata": o.get("metadata", {})}
+        if kind == "pyout":
+            out["output_type"] = "execute_result"
+            out["execution_count"] = o.get("prompt_number")
+        return out
+    return None
+
+
+def upgrade_notebook(nb: dict) -> dict:
+    """An nbformat 3 notebook (its cells inside worksheets) in the shape of
+    version 4, which is all the parser reads; any other notebook as it is.
+    Heading cells become Markdown headings."""
+    if "cells" in nb or not isinstance(nb.get("worksheets"), list):
+        return nb
+    cells: list[dict] = []
+    for ws in nb["worksheets"]:
+        for c in (ws.get("cells") if isinstance(ws, dict) else None) or []:
+            kind = c.get("cell_type")
+            if kind == "heading":
+                lv = c.get("level")
+                lv = min(6, max(1, lv)) if isinstance(lv, int) else 1
+                cells.append({"cell_type": "markdown", "metadata": {},
+                              "source": "#" * lv + " "
+                              + as_text(c.get("source", ""))})
+            elif kind == "code":
+                outs = [v for v in (_v3_output(o) for o in
+                                    c.get("outputs", []) or []) if v]
+                cells.append({"cell_type": "code",
+                              "metadata": c.get("metadata", {}),
+                              "source": c.get("input", ""),
+                              "outputs": outs,
+                              "execution_count": c.get("prompt_number")})
+            else:
+                cells.append(c)
+    return {**nb, "cells": cells, "nbformat": 4}
+
 
 def _finalize_item(item: Item, used_slugs: set[str],
                    cell_by_id: dict[str, dict]) -> None:
@@ -174,6 +232,7 @@ def parse_notebook(nb: dict, title: str | None = None,
     the raw view is rendered again by the real parse moments later.
     """
     used_slugs: set[str] = set()
+    nb = upgrade_notebook(nb)
     nb_title = title or nb.get("metadata", {}).get("title")
     # an explicit --title or a notebook metadata title wins over an H1
     title_locked = nb_title is not None

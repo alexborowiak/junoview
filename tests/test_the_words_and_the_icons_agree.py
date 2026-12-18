@@ -35,7 +35,7 @@ def test_the_filters_are_described_in_the_words_they_show():
     for text in (page, helpdoc):
         assert "Visible -> Collapsed -> Hidden" not in text
         assert "Visible &rarr; Collapsed &rarr; Hidden" not in text
-    assert "Click to cycle: On -> Fold -> Off" in page
+    assert "Click to show, fold or hide them" in page
     assert "<i>On</i>, <i>Fold</i>, <i>Off</i>" in helpdoc
     assert "Visible → " not in app.split("TOUR")[-1]
     # the STORED values are untouched -- saved layouts depend on them

@@ -59,7 +59,7 @@ def test_update_figures_re_reads_the_chart_numbers_too():
     assert "var cn=(typeof chartResyncAll==='function')" not in out
     assert "if(!list.length){" in out
     # hand-edited numbers unlink: the dialog deletes ref on apply
-    fn = out[out.index("function chartDataDlg(idx){"):]
+    fn = out[out.index("function chartDataDlg(idx,fresh){"):]
     fn = fn[:fn.index("function chartResyncAll")]
     assert "delete a.ref;" in fn
 

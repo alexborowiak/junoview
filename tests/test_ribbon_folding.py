@@ -91,7 +91,8 @@ def test_insert_is_tiles_a_named_cell_and_a_drawing_group(out):
     # (Images by default; setTool moves it to whichever of Images and Text
     # armed the tool)
     assert 'class="rbn-grp rbn-cancel" data-tab="images"' in out
-    assert "if(at==='images'||at==='text') cg.setAttribute('data-tab',at);" in out
+    assert ("if(at==='images'||at==='text'||at==='code') "
+            "cg.setAttribute('data-tab',at);") in out
     assert "var drawing='<span><b>Drawing: '+esc(word)+'</b></span>'" in out
     assert "if(stc.innerHTML!==drawing) stc.innerHTML=drawing;" in out
     assert ".deck.erc-tight .et-status span+span{display:none;}" in out
@@ -114,7 +115,7 @@ def test_the_page_size_is_tiles_and_tokens_have_a_plain_name(out):
     assert "function closePageMenu(){}" in out
     # ...and it is the Palette, with a tooltip that says what a named colour
     # is
-    assert "Deck colours</button>" in out
+    assert "Theme colours</button>" in out
     assert ".page-ico{display:block;border:1.5px solid currentColor;" in out
 
 

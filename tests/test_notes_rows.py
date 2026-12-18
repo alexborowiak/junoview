@@ -115,7 +115,9 @@ def test_the_ribbon_says_what_the_board_shows():
     board = lift_fn(deck, "jnBoard")
     # pressed and shown as the board is drawn; a tile come or gone, or
     # another order, fits the ribbon again
-    assert "var w=b.dataset.view,off={table:!tt," in board
+    # (a notes page's Table is always there)
+    assert ("var w=b.dataset.view,off={table:o.kind==='page'\n"
+            "            ?/^(bin|tpl)$/.test(B.st.view):!tt,") in board
     assert "if(off!==undefined&&b.hidden!==off){b.hidden=off;moved=true;}" \
         in board
     assert "say.textContent=jnSortWords(jnPref('sort','mine'));moved=true;}" \

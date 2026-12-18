@@ -490,10 +490,10 @@
   function albNew(bn,dir,then){
     var taken=albList(bn).map(function(a){return a.name.toLowerCase();});
     askText({title:dir?('New photo album in “'+dir+'”'):'New photo album',
-      label:'Its name',value:'',
+      label:'Name',value:'',
       what:'A photo album holds pictures only. A picture put in it stays '
         +'where it is in the project and in All images, and can be in any '
-        +'number of albums.',ok:'Make the album'},function(v){
+        +'number of albums.',ok:'Create'},function(v){
       var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,80);
       if(!nm) return;
       if(taken.indexOf(nm.toLowerCase())>=0){
@@ -712,8 +712,10 @@
       var im=document.createElement('img');im.alt='';im.loading='lazy';
       box.appendChild(im);t.appendChild(box);
       t.appendChild(pfEl('span','pjt-tile-nm',picName(bn,r)));
-      t.appendChild(pfEl('span','pjt-tile-in',r.k==='file'?r.f.path
-        :'Only inside a presentation'));
+      /* under the name, where it is used, as Project image says it: the
+         path would say the name a second time */
+      t.appendChild(pfEl('span','pjt-tile-in',typeof picWhere==='function'
+        ?picWhere(bn,r):r.k==='file'?r.f.path:'Only inside a presentation'));
       t.title='Pick '+picName(bn,r);
       if(r.k==='file') projBlobGet(r.f.id).then(function(v){if(v) im.src=v;});
       else im.src=r.src;
@@ -740,6 +742,7 @@
     (deckEl||document.body).appendChild(d);
     setTimeout(function(){
       overlayShow(null,d);
+      if(typeof floatBelowRibbon==='function') floatBelowRibbon(d);
       try{d.focus({preventScroll:true});}catch(e){}
     },0);
   }
@@ -785,14 +788,14 @@
     Object.keys(dirs).sort().forEach(function(dd){
       var row=pjtMenuRow(m,bic('folder'),dd,function(){picToFolder(bn,r,dd);},
         r.k==='file'?(here===dd?(name+' is in '+dd):('Move '+name+' to '+dd
-          +'; every use stays tied to it')):('Keep '+name+' as a file in '+dd
-          +', every use tied to the file'));
+          +'; every use stays linked to it')):('Keep '+name+' as a file in '+dd
+          +', every use linked to the file'));
       row.classList.add('pic-keep-dir');
       if(dd===here) row.classList.add('on');
     });
     pjtMenuRow(m,bic('plus'),'New folder',function(){
-      askText({title:'Save '+picQuoted(bn,r)+' to a new folder',label:'The folder’s name',
-        value:'',ok:'Make the folder'},function(v){
+      askText({title:'Save '+picQuoted(bn,r)+' to a new folder',label:'Name',
+        value:'',ok:'Create'},function(v){
         var p=projPathNorm(v||'');
         if(!p) return;
         if((projRec(bn).dirs||[]).indexOf(p)<0)
@@ -843,7 +846,7 @@
     }
     picFileOf(bn,r,dir).then(function(fid){
       var f=fid?projFile(bn,fid):null;
-      if(f) toast('Kept as '+f.path+', every use tied to it',5000);
+      if(f) toast('Kept as '+f.path+', every use linked to it',5000);
       albPicDraw();
     });
   }

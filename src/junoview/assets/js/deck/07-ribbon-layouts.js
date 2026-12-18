@@ -143,11 +143,11 @@
      the same": because they are a family whose members differ by one
      decision, which is a thing that was asked for by name. */
   var RBN_FAMILIES=[
-    ['default','As it ships'],
-    ['familiar','Shapes you already know'],
-    ['principles','Organised by one idea'],
-    ['web','Web tools'],
-    ['radical','Experiments']
+    ['default','Default'],
+    ['familiar','Like other programs'],
+    ['principles','Grouped by task'],
+    ['web','Like web apps'],
+    ['radical','Different ways']
   ];
   function rbnFamilyLabel(k){
     var hit='Other';
@@ -158,7 +158,7 @@
     return [{id:'default',name:'Default',
       blurb:'',
       selTab:'object',fromMarkup:true,family:'default',
-      tabs:[{id:'home',label:'Home'},{id:'images',label:'Objects'},
+      tabs:[{id:'home',label:'Home'},{id:'images',label:'Insert'},
             {id:'text',label:'Text'},
             /* a logbook's three */
             {id:'lblayout',label:'Layout'},{id:'lbrefs',label:'References'},
@@ -189,8 +189,8 @@
         try{localStorage.removeItem(RIBBON_LAYOUT_KEY);}catch(e){}
         setTimeout(function(){
           if(typeof toast==='function')
-            toast('Your ribbon layout was retired \u2014 back to '
-              +'Default');},600);
+            toast('That ribbon layout no longer exists. Using '
+              +'Default.');},600);
         s='';
       }
       rbnLayoutId=s||'default';
@@ -226,7 +226,9 @@
     /* with no gallery open, show a toast: the same sentence as the
        gallery's warning, with the same button. applyRibbonLayout asks for
        quiet because it says it in its own words. */
-    if(clipped&&!note&&!quiet&&!rbnClipTold
+    /* not on a phone-wide window: the side toolbar would take the room
+       the slide has left, and the row there scrolls sideways instead */
+    if(clipped&&!note&&!quiet&&!rbnClipTold&&window.innerWidth>=700
        &&typeof toastUndo==='function'){
       rbnClipTold=true;
       toastUndo('Ribbon wider than the window',
@@ -379,7 +381,7 @@
        in one group that the horizontal ribbon still cannot fit; say so
        and name the existing remedy instead of clipping buttons silently. */
     var clipped=rbnOverflowNotice(bar,true);
-    if(clipped&&!$('#rbn-gal-warn'))
+    if(clipped&&!$('#rbn-gal-warn')&&window.innerWidth>=700)
       toastUndo('Ribbon wider than the window','Use Side toolbar',
         function(){var side=$('#vw-side'); if(side) side.click();});
     else if(!quiet) toast('Ribbon layout: '+lay.name);
@@ -494,15 +496,30 @@
       var mine=shown.filter(function(l){
         return (l.family||'radical')===fam;});
       if(!mine.length) return;
+      /* a family stands beside the next when there is room (deck.css
+         .rbn-gfamw), as wide as its cards: one family of one or two cards
+         to a row would leave most of the window empty */
+      var w=document.createElement('div');
+      w.className='rbn-gfamw';
+      w.style.flex=mine.length+' 1 '+(mine.length*260-10)+'px';
+      host.appendChild(w);
       var h=document.createElement('div');
       h.className='rbn-gfam';
       h.textContent=rbnFamilyLabel(fam);
-      host.appendChild(h);
+      w.appendChild(h);
       var grid=document.createElement('div');
       grid.className='rbn-ggrid';
-      host.appendChild(grid);
+      w.appendChild(grid);
       mine.forEach(function(lay){rbnCard(grid,lay,now);});
     });
+  }
+  /* Default's card lists the tabs this file can have: a logbook's own
+     only on a logbook, File control only in a project */
+  function rbnTabFits(id){
+    if(/^lb(layout|review|table)$/.test(id))
+      return typeof isLogbook==='function'&&!!isLogbook();
+    if(id==='folder') return tabHasContent('folder');
+    return true;
   }
   /* One card. Split out of the fill loop when the gallery grew family
      headings: the cards are built into a per-family grid now, not into
@@ -520,6 +537,7 @@
     var prev=document.createElement('span');
     prev.className='rbn-cprev';
     (lay.tabs||[]).forEach(function(t){
+      if(lay.fromMarkup&&!rbnTabFits(t.id)) return;
       var trow=document.createElement('span');
       trow.className='rbn-ctab';
       var tl=document.createElement('span');
@@ -653,7 +671,7 @@
          'al-gaps-h','al-gaps-v',
          'fmt-front','fmt-back','fmt-forward','fmt-backward',
          'fmt-rotwrap','fmt-rotl','fmt-rotr','fmt-arline','fmt-argrid',
-         'fmt-samewrap','fmt-pinwrap']},
+         'fmt-samewrap','fmt-mergewrap','fmt-pinwrap']},
       {id:'of-text',label:'Text',tab:'insert',
        items:['tx-strip','dc-maths','dc-md','dc-code','dc-html']},
       {id:'of-illus',label:'Illustrations',tab:'insert',
@@ -680,7 +698,7 @@
       {id:'of-rest',label:'Everything else',tab:'home',rest:1,items:[]},
      ]},
     {id:'scope-deck-slide-object',
-     name:'Deck, slide, object',
+     name:'Presentation, slide, object',
      blurb:'Tabs by what a button changes',
      family:'principles',
      selTab:'object',
@@ -690,7 +708,7 @@
        items:['page-strip-frame','bg-drop']},
       {id:'dk-furn',label:'Header & footer',tab:'deck',
        items:['dc-wmark','dc-head','dc-foot','dc-nums','dc-pzlabel']},
-      {id:'dk-type',label:'Type styles',tab:'deck',
+      {id:'dk-type',label:'Text styles',tab:'deck',
        items:['dsg-sets','dsg-cites','dsg-stylewrap','dsg-tokens','dsg-layout','tx-autocorrect','tx-link','tx-ref','dsg-kit','dsg-scale-down','dsg-scale-up',
          'dsg-restyle','dsg-design-btn','dsg-std']},
       {id:'dk-view',label:'View',tab:'deck',rest:1,
@@ -712,7 +730,7 @@
        items:['objects-btn','fmt-dup','fmt-group','fmt-ungroup',
          'fmt-alignwrap',
          'al-left','al-top','al-hcenter','al-vmiddle','al-right','al-bottom',
-         'al-gaps-h','al-gaps-v','fmt-samewrap','fmt-pinwrap','fmt-arline','fmt-argrid',
+         'al-gaps-h','al-gaps-v','fmt-samewrap','fmt-mergewrap','fmt-pinwrap','fmt-arline','fmt-argrid',
          'fmt-front','fmt-back','fmt-forward','fmt-backward',
          'fmt-rotwrap','fmt-rotl','fmt-rotr']},
       {id:'ob-text',label:'Text',tab:'object',
@@ -786,7 +804,7 @@
          'al-gaps-h','al-gaps-v',
          'fmt-front','fmt-back','fmt-forward','fmt-backward',
          'fmt-rotwrap','fmt-rotl','fmt-rotr','fmt-arline','fmt-argrid',
-         'fmt-samewrap','fmt-pinwrap']},
+         'fmt-samewrap','fmt-mergewrap','fmt-pinwrap']},
       {id:'s1-table',label:'Table',tab:'format',
        items:['fmt-tbl-rowplus','fmt-tbl-rowminus','fmt-tbl-colplus',
          'fmt-tbl-colminus','fmt-tbl-merge','fmt-tbl-splitwrap',
@@ -813,7 +831,7 @@
       {id:'day-insert',label:'Insert',tab:'start',
        items:['tx-strip','et-image','et-media','shape-all','shape-strip-frame','icon-strip-frame','dc-diagram','dc-line','et-table',
          'et-flip','et-clone','et-arrow','et-cancel']},
-      {id:'day-look',label:'Deck look',tab:'start',
+      {id:'day-look',label:'Presentation look',tab:'start',
        items:['lay-drop','dsg-tidy','bg-drop','dsg-sets','dsg-cites','dsg-stylewrap','dsg-tokens','dsg-layout','tx-autocorrect','tx-link','tx-ref','dsg-kit']},
       {id:'day-show',label:'Present',tab:'start',
        items:['vw-full','notes-btn','comments-btn']},
@@ -833,7 +851,7 @@
          'al-gaps-h','al-gaps-v',
          'fmt-front','fmt-back','fmt-forward','fmt-backward',
          'fmt-rotwrap','fmt-rotl','fmt-rotr','fmt-arline','fmt-argrid',
-         'fmt-samewrap','fmt-pinwrap']},
+         'fmt-samewrap','fmt-mergewrap','fmt-pinwrap']},
       {id:'day-sources',label:'Frames and sources',tab:'format',
        items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref','fmt-locate',
          'fmt-prov','fmt-imgrefresh','fmt-imglink','fmt-revert','fmt-lockver',
@@ -847,7 +865,7 @@
        items:['vw-anim','anim-strip-frame','anim-stagger','anim-together','anim-rule','anim-clear']},
       {id:'day-page',label:'Page, header & footer',tab:'more',
        items:['page-strip-frame','dc-wmark','dc-head','dc-foot','dc-nums','dc-pzlabel']},
-      {id:'day-deck-styling',label:'Deck styling',tab:'more',
+      {id:'day-deck-styling',label:'Presentation styling',tab:'more',
        items:['dsg-scale-down','dsg-scale-up','dsg-restyle','dsg-design-btn','dsg-std',
          'hm-match']},
       {id:'day-maths',label:'Other inserts',tab:'more',
@@ -900,7 +918,7 @@
          'al-left','al-top','al-hcenter','al-vmiddle','al-right','al-bottom',
          'al-gaps-h','al-gaps-v',
          'fmt-front','fmt-back','fmt-forward','fmt-backward','fmt-rotwrap','fmt-rotl',
-         'fmt-rotr','fmt-arline','fmt-argrid','fmt-samewrap','fmt-pinwrap']},
+         'fmt-rotr','fmt-arline','fmt-argrid','fmt-samewrap','fmt-mergewrap','fmt-pinwrap']},
       {id:'j3-table',label:'Table',tab:'content',
        items:['fmt-tbl-rowplus','fmt-tbl-rowminus','fmt-tbl-colplus',
          'fmt-tbl-colminus','fmt-tbl-merge','fmt-tbl-splitwrap',
@@ -950,7 +968,7 @@
          'al-gaps-h','al-gaps-v',
          'fmt-front','fmt-back','fmt-forward','fmt-backward',
          'fmt-rotwrap','fmt-rotl','fmt-rotr','fmt-arline','fmt-argrid',
-         'fmt-samewrap','fmt-pinwrap']},
+         'fmt-samewrap','fmt-mergewrap','fmt-pinwrap']},
       {id:'one-table',label:'Table',tab:'all',
        items:['fmt-tbl-rowplus','fmt-tbl-rowminus','fmt-tbl-colplus',
          'fmt-tbl-colminus','fmt-tbl-merge','fmt-tbl-splitwrap',
@@ -997,7 +1015,7 @@
        items:['fmt-alignwrap',
          'al-left','al-top','al-hcenter','al-vmiddle','al-right','al-bottom',
          'al-gaps-h','al-gaps-v','fmt-arline','fmt-argrid',
-         'fmt-samewrap','fmt-pinwrap','fmt-rotwrap','fmt-rotl','fmt-rotr']},
+         'fmt-samewrap','fmt-mergewrap','fmt-pinwrap','fmt-rotwrap','fmt-rotl','fmt-rotr']},
       {id:'mi-bub-fig',label:'Figure',tab:'mi-sel',
        items:['fmt-figures','fmt-flip-imgs','fmt-flip-proj','fmt-flip-pages','fmt-flip-own','fmt-imgrefresh','fmt-imglink','fmt-replace','fmt-caption','fmt-alt','fmt-captie','fmt-capnum','fmt-capuntie','fmt-capref',
          'fmt-locate','fmt-prov','fmt-revert','fmt-lockver',
@@ -1049,7 +1067,7 @@
        items:['fmt-dup','fmt-alignwrap',
          'al-left','al-top','al-hcenter','al-vmiddle','al-right','al-bottom',
          'al-gaps-h','al-gaps-v','fmt-front','fmt-back',
-         'fmt-group','fmt-ungroup','fmt-samewrap','fmt-pinwrap','fmt-forward',
+         'fmt-group','fmt-ungroup','fmt-samewrap','fmt-mergewrap','fmt-pinwrap','fmt-forward',
          'fmt-backward','fmt-rotwrap','fmt-rotl','fmt-rotr','fmt-arline',
          'fmt-argrid']},
       {id:'tt-fig',label:'Figure',tab:'tt-fmt',

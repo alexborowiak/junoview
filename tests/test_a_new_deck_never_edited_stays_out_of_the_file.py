@@ -126,6 +126,8 @@ function deckEdited(){return !!(pres&&editedDecks[pres.name]);}
 function deckMetaSet(n,p){meta[n]=Object.assign(meta[n]||{},p);}
 function emptySlide(){return {layout:'blank',annots:[]};}
 function openCustomView(){}
+/* Save as view asks the name first; the name it offers is taken */
+function askText(o,cb){cb(o.value);}
 setTimeout=function(f,ms){T.push({f:f,ms:ms});return T.length;};
 clearTimeout=function(){};
 var requestIdleCallback=function(f){I.push(f);};

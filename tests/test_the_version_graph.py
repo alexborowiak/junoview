@@ -117,7 +117,7 @@ def test_any_two_versions_can_be_compared(out):
     """It could only ever read a version against the deck you were
     editing."""
     assert "  function histAgainstPicker(ov,ent){" in out
-    assert "    o0.value='';o0.textContent='now (the deck you are editing)';" in out
+    assert "    o0.value='';o0.textContent='Now';" in out
     # picking one is recorded as a choice, so the auto-default cannot
     # reinstate itself on the next click
     assert "      histAgainst=sel.value;histAgainstPicked=true;" in out

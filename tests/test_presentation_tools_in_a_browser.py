@@ -143,7 +143,8 @@ def test_what_is_put_on_a_box_rides_it(app):
                        "const r=cv.boxes[a].querySelector('.cardhead "
                        ".cardtitle').getBoundingClientRect();"
                        "return [r.x+8,r.y+r.height/2,it.box.x,cv.z]", fig)
-    _drag(pg, x, y, (1100 - bx) * z, 0)
+    clear = max(b["x"] + b["w"] for b in _true(pg).values()) + 40
+    _drag(pg, x, y, (clear - bx) * z, 0)
     _settled(pg)
     after = {i["id"]: i["box"] for i in _items(pg)}
     d = [after[fig]["x"] - before[fig]["x"], after[fig]["y"] - before[fig]["y"]]
@@ -213,7 +214,7 @@ def test_colour_shape_and_animate_and_play(app):
     first = _items(pg)[0]["id"]
     _bar(pg, first, "Animate")
     pg.wait_for_timeout(200)
-    _menu(pg, "It leaves when the next box comes")
+    _menu(pg, "Disappears when the next box appears")
     pg.keyboard.press("Escape")
     its = {i["id"]: i for i in _items(pg)}
     assert its[t["id"]]["anim"] == "type" and its[s["id"]]["motion"] == "pulse"
@@ -240,9 +241,14 @@ def test_colour_shape_and_animate_and_play(app):
         pg.evaluate("n=>SemCollect.play(n,'next')", nm)
         pg.wait_for_timeout(250)
     assert seen == {"typing": True, "pulse": True}, seen
-    assert _true(pg) == pos                        # nothing moved
+    # nothing moved: a box's own buttons are away while it plays, so the box
+    # is shorter, where it was and as wide
+    def at(boxes):
+        return {k: (b["x"], b["y"], b["w"]) for k, b in boxes.items()}
+    assert at(_true(pg)) == at(pos)
     pg.evaluate("n=>SemCollect.play(n,'stop')", nm)
     pg.wait_for_timeout(300)
+    assert _true(pg) == pos
     assert _cvq(pg, "return Object.keys(cv.boxes).filter(id=>cv.boxes[id]"
                 ".classList.contains('col-left')||/an-move-/.test(cv.boxes[id]"
                 ".className))") == []

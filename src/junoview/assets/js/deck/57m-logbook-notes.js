@@ -99,16 +99,26 @@
     var keep=(lbFnOpen&&lbFnOpen.ed.isConnected&&wrap.contains(lbFnOpen.ed))
       ?lbFnOpen.ed.closest('.lb-fnarea'):null;
     $$('.lb-fnarea',wrap).forEach(function(n){if(n!==keep) n.remove();});
+    /* in columns (57h7), drawn in them: a column's notes at its own foot */
+    var nc=(c.cols>1&&!c.flat)?c.cols:1;
+    function at(el,e){
+      el.style.top=(Math.floor(e.p/nc)*c.pitch+c.bh-e.h+LB_FN_SEP_PX/2)
+        .toFixed(2)+'px';
+      if(nc>1){
+        el.style.left=((e.p%nc)*(c.bw+c.cg)).toFixed(2)+'px';
+        el.style.right='auto';el.style.width=c.bw.toFixed(2)+'px';
+      }
+    }
     (fnp||[]).forEach(function(e){
       if(e.p>=c.n+LB_EXTRA) return;
       if(keep&&keep.dataset.p===String(e.p)){
-        keep.style.top=(e.p*c.pitch+c.bh-e.h+LB_FN_SEP_PX/2).toFixed(2)+'px';
+        at(keep,e);
         return;
       }
       var a=document.createElement('div');
       a.className='lb-fnarea';
       a.dataset.p=String(e.p);
-      a.style.top=(e.p*c.pitch+c.bh-e.h+LB_FN_SEP_PX/2).toFixed(2)+'px';
+      at(a,e);
       a.innerHTML=lbFnHtml(e);
       wrap.appendChild(a);
     });

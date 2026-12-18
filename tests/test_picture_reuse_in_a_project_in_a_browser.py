@@ -5,7 +5,7 @@ Image opens the project's pictures (with This computer only beside Upload
 into). Copy on a picture of the project and Ctrl+V in another file of the
 project pastes the picture tied to the project's file. A picture pasted
 from this computer becomes a file of the images folder under its own name
-(a screenshot is named for the moment) and goes on the slide tied to it.
+(a screenshot is named for the moment) and goes on the slide linked to it.
 Pasting the same picture again, or another picture of the same name, asks
 first. File size's switch turns the filing off, and the pasted picture
 keeps the name its file had.
