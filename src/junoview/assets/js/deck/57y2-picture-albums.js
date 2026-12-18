@@ -543,13 +543,24 @@
   function albTake(bn,id,fid){
     var a=albGet(bn,id),f=projFile(bn,fid);
     if(!a) return;
+    var at=-1;
     albEdit(bn,id,function(al){
       var i=al.pics.indexOf(fid);
       if(i<0) return false;
-      al.pics.splice(i,1);
+      at=i;al.pics.splice(i,1);
     });
-    toast((f?'“'+projBase(f.path)+'”':'The picture')+' is out of the album “'
-      +a.name+'”; it is still in the project',5000);
+    /* put back where it was in the album, from the message or by Undo */
+    function back(){
+      albEdit(bn,id,function(al){
+        if(al.pics.indexOf(fid)>=0) return false;
+        al.pics.splice(Math.min(at,al.pics.length),0,fid);
+      });
+      albPicDraw();
+    }
+    if(at>=0) folderUndoKeep({label:'Take out of the album',run:back});
+    toastActs((f?'“'+projBase(f.path)+'”':'The picture')+' is out of the album “'
+      +a.name+'”; it is still in the project',
+      at>=0?[['Undo',back]]:[],5000);
     albPicDraw();
   }
   function albRename(bn,id,then){

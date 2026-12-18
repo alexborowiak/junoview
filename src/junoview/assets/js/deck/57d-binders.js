@@ -284,7 +284,11 @@
       if(!m.own||m.src) return;
       var tw=binderTwinOf(nm,m.deck);
       if(!tw||kept[tw]) return;
-      var newer=(+deckMeta(tw).edited||0)>=(+deckMeta(m.deck).edited||0);
+      /* the one open is the one being typed in, whatever the dates say:
+         the other going would take the next words with it */
+      var onIn=!!(pres&&pres.name===m.deck),onOut=!!(pres&&pres.name===tw);
+      var newer=onOut||(!onIn
+        &&(+deckMeta(tw).edited||0)>=(+deckMeta(m.deck).edited||0));
       binderEdit(nm,function(x){
         var at=-1;
         x.members.forEach(function(y,i){if(y.deck===m.deck) at=i;});
@@ -297,9 +301,12 @@
         } else x.gone.push(tw);
       });
       kept[tw]=1;
+      /* (the copy open stays as it is, and so does the file outside) */
+      if(onIn) return;
       said='“'+tw+'” and the copy of it kept in the project “'+nm+'” are one '
-        +'file now: the project keeps the '+(newer?'one outside it, which was '
-        +'changed last':'copy, which was changed last')+'.';
+        +'file now: the project keeps the '+(onOut?'one that is open'
+        :newer?'one outside it, which was changed last'
+        :'copy, which was changed last')+'.';
     });
     if(said) toast(said,9000);
     return said;
@@ -1031,12 +1038,17 @@
     });
     /* in the file every member is the file's own: it opens as a binder
        of the copies the file carries */
-    var locOf={};
-    b.members.forEach(function(m){if(m.loc) locOf[m.deck]=m.loc;});
+    var locOf={},roOf={};
+    b.members.forEach(function(m){
+      if(m.loc) locOf[m.deck]=m.loc;
+      if(m.own&&m.ro) roOf[m.deck]=1;
+    });
     var rec={name:b.name,kind:'binder',slides:[],play:b.play,at:b.at,
       members:decks.map(function(d){
-        return locOf[d.name]?{deck:d.name,own:1,loc:locOf[d.name]}
-          :{deck:d.name,own:1};})};
+        var o={deck:d.name,own:1};
+        if(locOf[d.name]) o.loc=locOf[d.name];
+        if(roOf[d.name]) o.ro=1;   /* Read only comes back ticked */
+        return o;})};
     /* the project's folders, and its files with their bytes, so the one
        file opens as the whole project */
     if(b.dirs&&b.dirs.length) rec.dirs=b.dirs.slice();

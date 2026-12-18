@@ -44,6 +44,7 @@ var editsThisVisit=false,editedDecks={},saveKind='',autosaves=0,edits=0;
 function isColPres(){return false;}
 function secNames(){return null;}
 function updateUndoBtns(){}
+function histOnFiles(){return false;}
 function histHeadTo(){}
 function histIdleTick(){}
 function scheduleDraftWrite(){}

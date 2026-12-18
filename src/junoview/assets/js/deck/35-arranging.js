@@ -2950,7 +2950,7 @@
         /* each copy is taken from the tab compared (nbTabOf) under the
            figure's own ref, the notebook's name, so its live link, kept
            copy and Put them back are unaffected */
-        var n=0,touched=[],old=0;
+        var n=0,touched=[],old=0,hfrom=histEmbBegin();
         list.forEach(function(p){
           if(!resyncFigure(p.a,p.ref)) return;
           n++;
@@ -2960,6 +2960,8 @@
           var s0=splitRef(k||'')[0];
           if(s0&&unread[nbTabOf(s0)]) old++;
         });
+      /* the whole update is one step of Ctrl+Z */
+      if(touched.length) histEmbStep(touched,hfrom);
       /* `touched`: what Home > Update's own sentence offers to put back,
          as this action does */
       var r1=out({n:n,tried:list.length,old:old,touched:touched});
@@ -2971,10 +2973,9 @@
          more, resyncMsg. */
       var said1=(bad.length||tail)?updSays(r1,null,'the presentation')
         :resyncMsg(reread,badNames,n,list.length);
-      /* This rewrites every stale figure in the deck at once and leaves no
-         undo entry, so Ctrl+Z afterwards rewinds the previous slide edit
-         instead. The message announcing it therefore ends with a way
-         out. */
+      /* This rewrites every stale figure in the deck at once, one step of
+         Ctrl+Z (histEmbStep); the message announcing it also ends with
+         the way back */
       if(!quiet){
         if(touched.length)
           toastUndo(said1,

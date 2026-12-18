@@ -122,7 +122,7 @@ def test_the_refresh_record_counts_the_lost_and_the_route_falls_back():
         in front
     assert "activate(pick);" in front
     say = lift_fn(src, "napLostSay")
-    assert "docToast(napLostSays(n),null,null,9000);" in say
+    assert "docToast(napLostSays(n),null,null,15000);" in say
 
 
 @needs_js

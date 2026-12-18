@@ -839,8 +839,12 @@ def test_undo_and_history_after_the_third_pass_19_to_22(out):
     assert "      histMarkHead(headWas,{h:histHead,br:histBranch});" in restore
     assert "  var undoStack=[],redoStack=[],histSnap=null,histHeadMarks=[];" in out
     assert "    if(undoStack.length>50){undoStack.shift();histMarksShift();}" in out
-    assert "      if(m.depth===undoStack.length+1) histHeadTo(m.from);});" in out
-    assert "      if(m.depth===undoStack.length) histHeadTo(m.to);});" in out
+    assert "      if(m.depth!==undoStack.length+1) return;" in out
+    assert ("      if(m.emb) histEmbPut(m.emb.was,true); "
+            "else histHeadTo(m.from);});") in out
+    assert "      if(m.depth!==undoStack.length) return;" in out
+    assert ("      if(m.emb) histEmbPut(m.emb.now,false); "
+            "else histHeadTo(m.to);});") in out
     assert "    histSnap=histState();undoStack=[];redoStack=[];histHeadMarks=[];" in out
     # [22] the strip's Section button is one entry: a quiet creation,
     #      the name is the entry, and a declined name commits the creation

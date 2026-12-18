@@ -124,16 +124,21 @@ def test_an_explicit_type_beats_the_inference():
 
 
 def test_the_decimals_are_what_line_the_column_up():
-    """Every number in a column shows the same places, so right-aligned
-    they stack on the point. That is the decimal alignment."""
+    """A number is shown as it was typed until the column's decimals are
+    set; then every number shows the same places, so right-aligned they
+    stack on the point. That is the decimal alignment."""
     got = _run("""
       var a={thead:1,rows:[['x'],['1'],['2.5'],['10.25'],['0.1']]};
       var m=tableColMeta(a)[0];
+      a.ctype=[{dp:2}];
+      var m2=tableColMeta(a)[0];
+      var vs=['1','2.5','10.25','0.1'];
       console.log(JSON.stringify({dp:m.dp,
-        out:['1','2.5','10.25','0.1'].map(function(v){
-          return tableFmtCell(v,m);})}));
+        typed:vs.map(function(v){return tableFmtCell(v,m);}),
+        out:vs.map(function(v){return tableFmtCell(v,m2);})}));
     """)
     assert got["dp"] == 2
+    assert got["typed"] == ["1", "2.5", "10.25", "0.1"]
     assert got["out"] == ["1.00", "2.50", "10.25", "0.10"]
     assert len({len(s.split(".")[1]) for s in got["out"]}) == 1
 

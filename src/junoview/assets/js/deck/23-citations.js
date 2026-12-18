@@ -46,20 +46,78 @@
      string swallows everything after it. Naming them keeps every
      literal in this file balanced. */
   var BIB_OPEN='{',BIB_CLOSE='}';
-  function bibUnbrace(s){
+  /* the TeX that turns up in names and titles, as the letters it stands
+     for: accents, the letters with a command of their own, and the
+     commands that only style their words */
+  function bibTex(s){
+    var mark={'"':'\u0308',"'":'\u0301','`':'\u0300','^':'\u0302',
+      '~':'\u0303','=':'\u0304','.':'\u0307',c:'\u0327',v:'\u030c',
+      u:'\u0306',H:'\u030b',k:'\u0328',r:'\u030a',d:'\u0323',b:'\u0331'};
+    var sign={ss:'ß',ae:'æ',AE:'Æ',oe:'œ',OE:'Œ',o:'ø',O:'Ø',aa:'å',AA:'Å',
+      l:'ł',L:'Ł',i:'i',j:'j',dh:'ð',DH:'Ð',th:'þ',TH:'Þ'};
+    function acc(all,m,a,b){
+      var ch=String(a||b||'').replace(/^\\/,'');
+      return (ch+mark[m]).normalize('NFC');
+    }
+    return String(s||'')
+      .replace(/\\(["'`^~=.])\s*(?:\{\s*(\\?[A-Za-z])\s*\}|(\\?[A-Za-z]))/g,acc)
+      .replace(/\\([cvuHkrdb])(?:\s*\{\s*(\\?[A-Za-z])\s*\}|\s+([A-Za-z]))/g,acc)
+      .replace(/\\(ss|ae|AE|oe|OE|aa|AA|dh|DH|th|TH|o|O|l|L|i|j)(?![A-Za-z])(?:\{\}|\s+)?/g,
+        function(all,w){return sign[w];})
+      .replace(/\\(?:emph|text[a-z]*|math[a-z]+|uppercase|lowercase|url|bibinfo)(?![A-Za-z])\s*/g,'')
+      .replace(/\\(?:em|it|bf|sc|rm|tt|sl|itshape|bfseries|scshape)(?![A-Za-z])\s*/g,'')
+      .replace(/\\([&%$#_])/g,'$1');
+  }
+  /* A value without its braces. `names` (an author or editor field): a name
+     of several words in braces of its own is one name (an organisation),
+     and keeps them, which is how the styles know. */
+  function bibUnbrace(s,names){
     var t=String(s||'').trim();
+    function bare(x){
+      return x.replace(/[{}]/g,'').replace(/~/g,' ').replace(/\s+/g,' ').trim();}
+    if(names){
+      if(/^\{[\s\S]*\}$/.test(t)||/^"[\s\S]*"$/.test(t)) t=t.slice(1,-1);
+      return bibNamesCut(bibTex(t)).map(function(one){
+        one=one.trim();
+        return /^\{[^{}]*\s[^{}]*\}$/.test(one)&&one.indexOf(',')<0
+          ?'{'+bare(one)+'}':bare(one);
+      }).filter(Boolean).join(' and ');
+    }
     while(/^\{[\s\S]*\}$/.test(t)||/^"[\s\S]*"$/.test(t))
       t=t.slice(1,-1).trim();
-    /* the TeX that actually turns up in a title */
-    t=t.replace(/\\&/g,'&').replace(/\\%/g,'%').replace(/\\\$/g,'$')
-      .replace(/\\_/g,'_').replace(/\{\\"([aouAOU])\}/g,'$1')
-      .replace(/\\['`^"~=.]\{?([A-Za-z])\}?/g,'$1')
-      .replace(/[{}]/g,'').replace(/~/g,' ')
-      .replace(/\s+/g,' ').trim();
-    return t;
+    return bare(bibTex(t));
+  }
+  /* the names of an author field: cut at each "and" outside braces */
+  function bibNamesCut(s){
+    var out=[],d=0,at=0,i,m;
+    s=String(s||'');
+    for(i=0;i<s.length;i++){
+      if(s[i]===BIB_OPEN) d++;
+      else if(s[i]===BIB_CLOSE) d--;
+      else if(d<=0&&(m=/^\s+and\s+/i.exec(s.slice(i,i+12)))){
+        out.push(s.slice(at,i));i+=m[0].length-1;at=i+1;}
+    }
+    out.push(s.slice(at));
+    return out;
   }
   function bibParse(text){
-    var src=String(text||''),out={},bad=0,i=0;
+    var src=String(text||''),out={},bad=0,i=0,macro={};
+    /* a field's value: pieces joined by #, a bare word being a @string */
+    function value(v,names){
+      v=String(v||'').trim();
+      if(/^[A-Za-z][\w:.-]*$/.test(v)) return macro[v.toLowerCase()]||v;
+      /* quoted or braced, and not joined by # (the braces spelled as
+         escapes: see BIB_OPEN) */
+      if(/^["\u007b]/.test(v)&&!/["\u007d]\s*#|#\s*["\u007b]/.test(v))
+        return bibUnbrace(v,names);
+      if(v.indexOf('#')<0) return bibUnbrace(v,names);
+      return v.split(/\s*#\s*/).map(function(x){
+        if(/^[A-Za-z][\w:.-]*$/.test(x)) return macro[x.toLowerCase()]||x;
+        /* the space a piece ends or begins with joins it to the next */
+        var t=x.slice(1,-1);
+        return (/^\s/.test(t)?' ':'')+bibUnbrace(x,names)+(/\s$/.test(t)?' ':'');
+      }).join('').trim();
+    }
     while(i<src.length){
       var at=src.indexOf('@',i);
       if(at<0) break;
@@ -73,9 +131,23 @@
         if(src[j]===BIB_OPEN) depth++;
         else if(src[j]===BIB_CLOSE){depth--;if(!depth){end=j;break;}}
       }
-      if(end<0){bad++;break;}
+      if(end<0){
+        /* never closed: that entry is lost, and reading goes on from the
+           next line that starts one */
+        bad++;
+        var nx=new RegExp('\\n[ \\t]*@[A-Za-z]+[ \\t]*\\'+BIB_OPEN,'g');
+        nx.lastIndex=open;
+        var hit=nx.exec(src);
+        if(!hit) break;
+        i=hit.index+1;
+        continue;
+      }
       var body=src.slice(open+1,end);
       i=end+1;
+      if(type==='string'){
+        var eqs=body.indexOf('=');
+        if(eqs>0) macro[body.slice(0,eqs).trim().toLowerCase()]=value(body.slice(eqs+1));
+      }
       if(type==='comment'||type==='preamble'||type==='string') continue;
       var comma=body.indexOf(',');
       var key=(comma<0?body:body.slice(0,comma)).trim();
@@ -98,7 +170,7 @@
         if(eq<0) return;
         var name=p.slice(0,eq).trim().toLowerCase();
         if(!/^[a-z]+$/.test(name)) return;
-        ent[name]=bibUnbrace(p.slice(eq+1));
+        ent[name]=value(p.slice(eq+1),name==='author'||name==='editor');
       });
       out[key]=ent;
     }
@@ -113,10 +185,12 @@
   function bibAuthors(ent){
     var raw=String((ent&&ent.author)||(ent&&ent.editor)||'').trim();
     if(!raw) return [];
-    return raw.split(/\s+and\s+/i).map(function(one){
+    return bibNamesCut(raw).map(function(one){
       var s=one.trim();
+      if(/^\{.*\}$/.test(s)) return s.slice(1,-1).trim();
       if(s.indexOf(',')>=0) return s.split(',')[0].trim();
       var bits=s.split(/\s+/);
+      if(bits.length>1&&typeof CS_CORP!=='undefined'&&CS_CORP.test(s)) return s;
       return bits[bits.length-1];
     }).filter(Boolean);
   }
@@ -150,7 +224,8 @@
     }
     if(ent.doi) bits.push('doi:'+ent.doi);
     else if(ent.url) bits.push(ent.url);
-    return bits.join('. ')+'.';
+    return bits.map(function(b){return String(b).replace(/\.\s*$/,'');})
+      .join('. ')+'.';
   }
   /* ---- Where the citations are ----
      `[@key]`, `[@a;@b]` and `\cite{a,b}`: Pandoc's spelling and LaTeX's.
@@ -191,19 +266,25 @@
      marker on every slide renumbers itself. Alternative versions of a slide
      are skipped, so a version nobody shows cannot claim reference [1]. */
   function citeOrder(){
-    var map={},n=0;
+    var map={},n=0,lost=[],lib=bibLib();
+    /* A source that is not in the library reads "?key" and is not in the
+       list, so it takes no number from those that are: the missing ones
+       are numbered after all the rest. */
+    function take(k){
+      if(k in map) return;
+      if(lib[k]) map[k]=++n; else {map[k]=0;lost.push(k);}
+    }
     /* a logbook's running text first, section by section */
     if(typeof lbCiteTexts==='function') lbCiteTexts().forEach(function(t){
-      citeKeysIn(t).forEach(function(k){if(!(k in map)) map[k]=++n;});
+      citeKeysIn(t).forEach(take);
     });
     (pres.slides||[]).forEach(function(sl,i){
       if(typeof slideIsAlt==='function'&&slideIsAlt(i)) return;
       citeTextsOf(sl).forEach(function(t){
-        citeKeysIn(t).forEach(function(k){
-          if(!(k in map)) map[k]=++n;
-        });
+        citeKeysIn(t).forEach(take);
       });
     });
+    lost.forEach(function(k){map[k]=++n;});
     return map;
   }
   /* the cited keys in order, for the bibliography and the checks */
@@ -492,18 +573,25 @@
      the pane, and a logbook's citations and list of references) */
   function citeStyleSet(id){
     if(!pres) return;
-    pres.cite=pres.cite||{};
-    if(id==='num') delete pres.cite.style; else pres.cite.style=citeStyleOf(id).id;
-    markDirty();
-    if(typeof isLogbook==='function'&&isLogbook()){
-      var tx=(typeof lbTx==='function')?lbTx():null;
-      if(tx&&typeof lbCiteDecorate==='function') lbCiteDecorate(tx);
-      if(typeof lbBibRefresh==='function') lbBibRefresh();
+    var lb=isLogbook(),of=pres,was=citeCfg().style,now=citeStyleOf(id).id,el;
+    function put(st){
+      pres.cite=pres.cite||{};
+      if(st==='num') delete pres.cite.style; else pres.cite.style=st;
+      if(lb) lbBibStyled(st===now?was:now);
+      citePaneSync();
     }
+    /* In a logbook the marks and the list are the text's, and Ctrl+Z there
+       is the text's own: the style is one step of it, list and all. */
+    if(lb) lbFileBefore();
+    put(now);
+    markDirty();
+    el=lb&&lbEditor();
+    if(el&&was!==now) edSwitch(el,function(back){
+      if(pres!==of) return;
+      put(back?was:now);
+      markDirty(true);histTyped();
+    });
     renderSlide();
-    citePaneSync();
-    var ls=$('#lb-cite-style');
-    if(ls&&ls.value!==citeCfg().style) ls.value=citeCfg().style;
     toast('References in '+citeStyleOf(citeCfg().style).name);
   }
   /* how a style reads, on a made-up article */
@@ -584,8 +672,54 @@
     srcFormOpen({key:key||'',old:old||null,taken:o.taken},function(k,ent){cb(k,ent);});
   }
   /* the library as BibTeX, back out (what bibParse reads in) */
-  function bibValue(v){
-    return BIB_OPEN+String(v).replace(/[{}]/g,'')+BIB_CLOSE;
+  function bibValue(v,f){
+    var names=f==='author'||f==='editor',s=String(v);
+    if(names) s=bibNamesCut(s).map(function(one){
+      one=one.trim();
+      return /^\{[^{}]*\}$/.test(one)?one:one.replace(/[{}]/g,'');}).join(' and ');
+    else s=s.replace(/[{}]/g,'');
+    /* what LaTeX would stop at; an address is read as it is */
+    if(!/^(url|doi|eprint|file)$/.test(f||''))
+      s=s.replace(/(^|[^\\])([&%#])/g,'$1\\$2');
+    return BIB_OPEN+s+BIB_CLOSE;
+  }
+  /* Two entries for one work: the same DOI or, where either has none, the
+     same title and year. */
+  function bibDoiOf(e){
+    return String((e&&e.doi)||'').trim().toLowerCase()
+      .replace(/^https?:\/\/(dx\.)?doi\.org\//,'');}
+  function bibSameWork(a,b){
+    var x=bibDoiOf(a),y=bibDoiOf(b);
+    if(x&&y) return x===y;
+    function n(e,f){return String((e&&e[f])||'').toLowerCase().replace(/[^a-z0-9]+/g,'');}
+    return n(a,'title')===n(b,'title')&&bibYear(a)===bibYear(b)
+      &&(!!n(a,'title')||n(a,'author')===n(b,'author'));
+  }
+  /* Entries read from a file, against the library they are for. A key the
+     library has for another work is never written over: the new one takes
+     the key with a letter after it. A work already there under another key
+     is left out. {put: [[key, entry]], said: what to tell} */
+  function bibTake(lib,ents,name,bad){
+    var put=[],moved=[],same=[],byDoi={},keys=Object.keys(ents),fresh=0;
+    Object.keys(lib).forEach(function(k){
+      var d=bibDoiOf(lib[k]);if(d) byDoi[d]=k;});
+    keys.forEach(function(k){
+      var e=ents[k],d=bibDoiOf(e),to=k,i;
+      if(lib[k]&&!bibSameWork(lib[k],e)){
+        for(i=0;i<26&&(lib[to]||ents[to]);i++) to=k+String.fromCharCode(97+i);
+        moved.push([k,to]);
+      } else if(!lib[k]&&d&&byDoi[d]){same.push([k,byDoi[d]]);return;}
+      if(!lib[to]) fresh++;
+      put.push([to,e]);
+    });
+    var n=keys.length,say='Read '+n+' source'+(n===1?'':'s')+(name?' from '+name:'');
+    if(fresh!==n) say+=', '+fresh+' new';
+    if(moved.length) say+='. '+moved.map(function(m){
+      return m[0]+' was another source here, so the new one is '+m[1];}).join('; ');
+    if(same.length) say+='. Already here: '+same.map(function(m){
+      return m[0]+' (as '+m[1]+')';}).join(', ');
+    if(bad) say+='. '+bad+' could not be read';
+    return {put:put,said:say,ms:moved.length||same.length||bad?12000:6000};
   }
   /* any keys of any library: the pane exports what it lists */
   function citeBibText(keys,lib){
@@ -595,7 +729,7 @@
       var e=lib[k]||{},fs=Object.keys(e).filter(function(f){
         return f!=='type'&&e[f]!=null&&String(e[f]).trim();});
       return '@'+(e.type||'misc')+BIB_OPEN+k+',\n'
-        +fs.map(function(f){return '  '+f+' = '+bibValue(e[f]);}).join(',\n')
+        +fs.map(function(f){return '  '+f+' = '+bibValue(e[f],f);}).join(',\n')
         +'\n'+BIB_CLOSE;
     }).join('\n\n')+'\n';
   }
@@ -603,7 +737,7 @@
     lib=lib||bibOf();
     keys=(keys||Object.keys(lib)).filter(function(k){return !!lib[k];});
     var n=keys.length;
-    if(!n){toast('No sources to export yet');return;}
+    if(!n){toast('No references to export yet');return;}
     var blob=new Blob([citeBibText(keys,lib)],{type:'application/x-bibtex'});
     var a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
@@ -615,16 +749,17 @@
   window.SemDeckBibText=function(){return citeBibText();};   /* test hook */
   function citeAddByDoi(){
     citeDoiAsk(function(ents){
-      var keys=Object.keys(ents);
-      var lib=bibLib(),added=[];
-      keys.forEach(function(k){
-        if(!lib[k]) added.push(k);
-        citeKeep(k,ents[k]);
+      var lib=bibLib(),added=[],t=bibTake(lib,ents,'',0);
+      t.put.forEach(function(p){
+        if(!lib[p[0]]) added.push(p[0]);
+        citeKeep(p[0],p[1]);
       });
-      markDirty();renderSlide();citePaneSync();
+      if(t.put.length) markDirty();
+      renderSlide();citePaneSync();
       toast(added.length
-        ?('Added '+added.join(', ')+' — cite it as [@'+added[0]+']')
-        :'Already in the library; the entry was refreshed',6000);
+        ?('Added '+added.join(', ')+'. Cite it as [@'+added[0]+']')
+        :t.put.length?'Already in your references. Its details were updated'
+        :t.said.replace(/^Read [^.]*\. /,''),6000);
     });
   }
   /* the DOI asked for and looked up; cb(entries) with what came back,
@@ -646,10 +781,10 @@
     citeDoiBib(doi).then(function(text){
       var got=bibParse(text);
       if(!Object.keys(got.entries).length){
-        say('doi.org sent nothing this could read');return;}
+        say('No details found for that DOI. Check it, or type them in');return;}
       cb(got.entries);
     }).catch(function(e){
-      say('DOI lookup failed: '+((e&&e.message)||e),6000);
+      say(citeNetSay(e),6000);
     });
     });
   }
@@ -657,6 +792,14 @@
      name); with none, it goes to the Citations pane's import
      (citeImportText). Every caller sets it, so a picker closed unanswered
      leaves nothing set for the next one. */
+  /* a lookup that failed, in words: with no network the browser says only
+     "Failed to fetch" */
+  function citeNetSay(e){
+    var m=String((e&&e.message)||e||'');
+    return /fetch|network|load failed/i.test(m)||navigator.onLine===false
+      ?'Could not reach doi.org. Check your connection, or type the details in'
+      :'The DOI could not be looked up: '+m;
+  }
   var citeFileTo=null;
   function citeFilePick(to){
     citeFileTo=to||null;
@@ -670,16 +813,10 @@
       toast('No BibTeX entries in '+(name||'that file'));
       return 0;
     }
-    var lib=bibLib(),fresh=0;
-    keys.forEach(function(k){
-      if(!lib[k]) fresh++;
-      citeKeep(k,got.entries[k]);
-    });
+    var t=bibTake(bibLib(),got.entries,name||'the file',got.bad);
+    t.put.forEach(function(p){citeKeep(p[0],p[1]);});
     markDirty();renderSlide();citePaneSync();
-    toast('Read '+keys.length+' entr'+(keys.length===1?'y':'ies')
-      +' from '+(name||'the file')+(fresh!==keys.length
-        ?(' ('+fresh+' new)'):'')
-      +(got.bad?(' — '+got.bad+' could not be read'):''),6000);
+    toast(t.said,t.ms);
     return keys.length;
   }
   function citeBoot(){

@@ -29,7 +29,8 @@ _STUBS = """
 var pres={slides:[]},cur=0;
 function slideIsAlt(){return false;}
 """
-_FNS = ("bibOf", "citeCfg", "bibUnbrace", "bibParse", "bibAuthors",
+_FNS = ("bibOf", "citeCfg", "bibTex", "bibNamesCut", "bibUnbrace",
+        "bibParse", "bibAuthors",
         "bibYear", "bibShort", "bibFormat", "citeKeysIn", "citeTextsOf",
         "citeOrder", "citeUsed", "citeSubst", "citeMissing", "bibListText",
         "citeFootFor",

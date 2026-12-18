@@ -179,6 +179,7 @@
     /* edited here, with a change still to write: this window's stands */
     if(winHold===pres.name&&draftT) return;
     var nm=pres.name,c=cur,d=loadDraft(nm);
+    if(!d&&roTicked(nm)&&savedByName(nm)) d=normPres(deep(savedByName(nm)));
     if(!d) return;
     winBusy=true;winReloadAt=Date.now();
     try{
@@ -332,18 +333,32 @@
     else if(m.t==='opok') winOpOk(m);
   }
   /* ---- Read only here ---------------------------------------------- */
-  /* markDirty's first question: an edit to a file another window is
-     editing is not kept -- the file is put back as it is, and the bar
-     says why (the slide's cover stops most of them before they start) */
+  /* A file on screen that may not be changed here: another window edits
+     it, or it is ticked Read only in its project (File control). */
+  function roTicked(name){
+    return !!name&&!winReadOnly(name)&&typeof folderRoOf==='function'
+      &&folderRoOf(name);
+  }
+  function roHere(){
+    return !!pres&&(winReadOnly(pres.name)||roTicked(pres.name));
+  }
+  /* why, said once in a while */
+  function roSay(){
+    if(!pres||Date.now()-winSaidAt<3000) return;
+    winSaidAt=Date.now();
+    toast(roTicked(pres.name)
+      ?'“'+winName(pres.name)+'” is read only. Choose Allow edits to change it'
+      :'“'+winName(pres.name)+'” is open in another window. Choose Edit here '
+        +'to edit it in this one',7000);
+  }
+  /* markDirty's first question: an edit to a file that is read only here
+     is not kept -- the file is put back as it is, and the bar says why
+     (the slide's cover stops most of them before they start) */
   function winRefuse(quiet){
-    if(!pres||!winReadOnly(pres.name)) return false;
+    if(!roHere()) return false;
     /* a quiet change (a slide id minted as it is drawn) is only not kept */
     if(winBusy||quiet) return true;
-    if(Date.now()-winSaidAt>3000){
-      winSaidAt=Date.now();
-      toast('“'+winName(pres.name)+'” is open in another window. Choose Edit here '
-        +'to edit it in this one',7000);
-    }
+    roSay();
     /* put back as the store has it -- once: never a loop of reloads */
     if(Date.now()-winReloadAt>500) winReloadSoon();
     return true;
@@ -393,7 +408,7 @@
   function winBar(){
     var bar=$('#win-bar');
     var d=winShown();
-    var on=!!(d&&winReadOnly(d));
+    var tick=roTicked(d),on=!!(d&&(winReadOnly(d)||tick));
     deckEl.classList.toggle('win-ro',on);
     if(!on){
       if(bar) bar.hidden=true;
@@ -410,17 +425,25 @@
       var b=document.createElement('button');
       b.type='button';b.className='dbtn win-bar-take';b.id='win-bar-take';
       b.innerHTML=bic('pen')+' <span>Edit here</span>';
-      b.addEventListener('click',function(e){e.stopPropagation();winTake();});
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        var dd=winShown();
+        if(roTicked(dd)&&typeof folderRoSet==='function'){
+          folderRoSet(binderOn(),dd,false);winBar();}
+        else winTake();
+      });
       bar.appendChild(b);
       deckEl.appendChild(bar);
     }
     var nm=winName(d);
-    $('.win-bar-t',bar).textContent=winTaking===d
-      ?'Asking the other window to let go of “'+nm+'”'
+    $('.win-bar-t',bar).textContent=tick?'“'+nm+'” is read only.'
+      :winTaking===d?'Asking the other window to let go of “'+nm+'”'
       :'“'+nm+'” is open in another window, so it is read only here.';
     var tb=$('#win-bar-take');
-    tb.disabled=winTaking===d;
-    tb.title='Change “'+nm+'” in this window instead';
+    tb.disabled=!tick&&winTaking===d;
+    tb.querySelector('span').textContent=tick?'Allow edits':'Edit here';
+    tb.title=tick?'Untick Read only for “'+nm+'”'
+      :'Change “'+nm+'” in this window instead';
     bar.hidden=false;
     winBarFit();
   }

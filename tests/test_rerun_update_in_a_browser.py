@@ -700,11 +700,12 @@ def test_slides_made_in_a_second_tab_open_tomorrow(session, files):
     page.reload(wait_until="load")
     page.wait_for_function("window.SemApp&&SemApp.openPop", timeout=60000)
     page.wait_for_function(
-        f"({TOAST}).indexOf('cannot come back after a refresh')>=0",
+        f"({TOAST}).indexOf('closed by the refresh')>=0",
         timeout=15000)
+    # the message, and Open again beside it
     assert page.evaluate(TOAST) == (
-        "sea_ice.ipynb, opened from this computer, cannot come back after a "
-        "refresh: open sea_ice.ipynb again")
+        "sea_ice.ipynb, opened from this computer, was closed by the "
+        "refreshOpen again")
     # the notebook not open yet: Update names the file to open, never the
     # key "sea_ice-2" (a key no session will give again)
     page.evaluate("SemApp.deckLoad()")

@@ -2038,6 +2038,26 @@
     while(n&&n.parentNode!==el) n=n.parentNode;
     return (n&&n.nodeType===1&&n.tagName==='P')?n:null;
   }
+  /* A triple click's line, held to its own paragraph. The browser's runs
+     on to the start of the next one, so what is typed over it, or Delete,
+     would take that paragraph's break and join the two. */
+  function paraLineOnly(el){
+    var s=window.getSelection();
+    if(!s||!s.rangeCount||s.isCollapsed) return;
+    var r=s.getRangeAt(0),p0=paraAt(el,r.startContainer,r.startOffset),
+      p1=paraAt(el,r.endContainer,r.endOffset);
+    if(!p0||!p1||p0===p1||!paraAtStart(p1,r.endContainer,r.endOffset))
+      return;
+    var q=p1.previousSibling;
+    while(q&&q.nodeType!==1) q=q.previousSibling;
+    if(!q) return;
+    var last=q.lastChild;
+    var r2=r.cloneRange();
+    if(last&&last.nodeName==='BR') r2.setEndBefore(last);
+    else r2.setEnd(q,q.childNodes.length);
+    if(r2.collapsed) return;
+    s.removeAllRanges();s.addRange(r2);
+  }
   /* nothing but empty markup between the paragraph's start and (n,off) */
   function paraAtStart(p,n,off){
     var r=document.createRange();
@@ -2506,7 +2526,9 @@
     var t=r.target;
     return t===el||(t.parentNode===el&&ED_DRAWN.test(r.attributeName))
       ||(t.nodeName==='SUP'&&ED_DRAWN_MARK.test(r.attributeName)
-        &&(t.hasAttribute('data-en')||t.hasAttribute('data-fn')));
+        &&(t.hasAttribute('data-en')||t.hasAttribute('data-fn')))
+      /* what a citation reads as */
+      ||(t.nodeName==='SPAN'&&t.classList.contains('lb-cite'));
   }
   function edStart(el){
     edStop(el);
@@ -2921,7 +2943,9 @@
     if(!el||!selectionInside(el)) return false;
     histSettle();
     try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-    try{document.execCommand('hiliteColor',false,col||'transparent');}
+    /* a deck colour (@lift) is resolved here, as colorSelection does */
+    try{document.execCommand('hiliteColor',false,
+      col?(tokVal(col)||col):'transparent');}
     catch(e){}
     $$('span',el).forEach(function(sp){
       var bg=sp.style.backgroundColor; if(!bg) return;
@@ -3831,6 +3855,8 @@
       paraDecorate(el);
     }
     function beginEdit(){
+      /* nothing is typed into a file that is read only here */
+      if(typeof roHere==='function'&&roHere()){roSay();return;}
       /* a shape left with no words is a shape again, and what is pressed
          may still be the box it was: it opens as one does */
       var shA=typeof idx==='number'&&pres.slides[cur]
@@ -3934,6 +3960,7 @@
        "select everything in here" is the one people reach for before
        restyling a caption. `detail` counts the clicks in a run. */
     el.addEventListener('click',function(e){
+      if(e.detail===3&&el.isContentEditable){paraLineOnly(el);return;}
       if(e.detail<4||!el.isContentEditable) return;
       e.preventDefault();e.stopPropagation();
       try{
@@ -4009,11 +4036,18 @@
          the deck's undo (histTyped, 10-decks.js) */
       if(quiet&&!histHeld&&el.classList.contains('lb-tx')
          &&typeof histTyped==='function'){
-        if(typeof lbSettleNow==='function') lbSettleNow();
+        /* what the layout writes of its own (a total, the reference list)
+           is part of this step */
+        histHeld++;
+        try{if(typeof lbSettleNow==='function') lbSettleNow();}
+        finally{histHeld--;}
         histTyped(walk);
         /* ...and of the text's own undo, so the two keep in step */
         if(!walk&&j) edPause(el);
       }
+      /* a slide's box: a pause in the typing ends a step of its own undo
+         too, as in Word (the deck's step is the box, made as it is left) */
+      else if(quiet&&!walk&&j) edPause(el);
     }
     el.__jvFlush=function(walk){commitNow(true,walk===1||walk===-1?walk:0);};
     var typeT=null;

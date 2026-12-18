@@ -279,7 +279,8 @@ def test_a_figure_hash_and_a_file_name_from_words():
 
 @needs_js
 def test_a_reference_is_written_into_its_bib_file_and_read_back():
-    fns = ("bibParse", "bibUnbrace", "projBibSpans", "projBibEntryText",
+    fns = ("bibParse", "bibTex", "bibNamesCut", "bibUnbrace", "projBibSpans",
+           "projBibEntryText",
            "bibValue")
     text = ("% refs\n\n@article{smith2020,\n  author = {Smith, Jo},\n"
             "  title = {Old {title}}\n}\n\n@book{doe,\n  title={Ice}\n}\n")
@@ -302,7 +303,8 @@ def test_a_reference_is_written_into_its_bib_file_and_read_back():
 
 _BIB_FNS = ("projBibInto", "projBibPut", "projBibDrop", "projBibWrote",
             "projBibEntries", "projBibFiles", "projBibSpans",
-            "projBibEntryText", "bibParse", "bibUnbrace", "bibValue",
+            "projBibEntryText", "bibParse", "bibTex", "bibNamesCut",
+            "bibUnbrace", "bibValue",
             "projKindOf", "projExt", "projBase")
 _BIB_PRE = """var BIB_OPEN='{',BIB_CLOSE='}';
 var projBibMemo=null,projBibTarget='',projPageKey='',projPageNoKeep=false;
@@ -548,7 +550,7 @@ def test_the_wiring():
     assert "if(link&&link.pf) img.pf=link.pf;" in deck
     # citations read the project's .bib files; new ones are written there
     assert "return (typeof bibAll==='function')?bibAll():bibOf();" in deck
-    assert "citeKeep(k,got.entries[k]);" in deck
+    assert "t.put.forEach(function(p){citeKeep(p[0],p[1]);});" in deck
     # Move into project, beside Copy into project
     assert "partBtn('folder','Move into project'" in deck
     assert "projMoveIn(nm,x[0],x[1])" in deck

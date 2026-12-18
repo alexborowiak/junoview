@@ -1821,6 +1821,14 @@
     /* a guide's practice file has a tab, and no place among the recent */
     if(typeof gdScratchIs==='function'&&gdScratchIs(name)){
       noteSessionOpen(name);return;}
+    noteRecentPresentation(name);
+    noteSessionOpen(name);
+    if(typeof renderDeckPresentationDrawer==='function')
+      renderDeckPresentationDrawer();
+    if(typeof renderPresentationHub==='function') renderPresentationHub();
+  }
+  /* first among the recent files, which Home lists, with no tab opened */
+  function noteRecentPresentation(name){
     var recent=[];
     try{recent=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
     if(!Array.isArray(recent)) recent=[];
@@ -1828,10 +1836,6 @@
     recent.unshift(name);
     lsSet(PRESENT_RECENT_KEY,JSON.stringify(recent.slice(0,12)));
     deckMetaSet(name,{opened:Date.now()});
-    noteSessionOpen(name);
-    if(typeof renderDeckPresentationDrawer==='function')
-      renderDeckPresentationDrawer();
-    if(typeof renderPresentationHub==='function') renderPresentationHub();
   }
   function renameRememberedPresentation(oldName,newName){
     function rename(names){
@@ -2240,7 +2244,15 @@
       inp.removeEventListener('keydown',onKey);
       inp.hidden=true;b.hidden=false;
       var v=inp.value.trim();
-      if(ok&&v&&v!==was){renameOnScreen(v);}
+      /* a name refused (taken, say: the message says why) stays to be
+         changed, not thrown away */
+      if(ok&&v&&v!==was&&!renameOnScreen(v)&&nameOnScreen()===was){
+        done=false;b.hidden=true;inp.hidden=false;inp.value=v;
+        inp.addEventListener('blur',onBlur);
+        inp.addEventListener('keydown',onKey);
+        setTimeout(function(){if(!done){inp.focus();inp.select();}},0);
+        return;
+      }
       syncQatName();
     }
     inp.addEventListener('blur',onBlur);
@@ -2256,7 +2268,7 @@
   function saveMirror(){
     var el=$('#deck-status'),b=$('#dc-save'); if(!el||!b) return;
     var t=el.textContent||'';
-    var dirty=/^(unsaved|NOT saved)/.test(t);
+    var dirty=/^(unsaved|Not saved)/.test(t);
     if(b.classList.contains('sv-dirty')!==dirty)
       b.classList.toggle('sv-dirty',dirty);
     var say=t?t.charAt(0).toUpperCase()+t.slice(1)+'. ':'';
@@ -2290,7 +2302,9 @@
        browser's */
     if(draftsFull()&&(saveTarget==='browser'
        ||(pres&&deckWhere(pres.name).kind==='waiting'))){
-      el.textContent='NOT saved — browser full';
+      /* short enough for the readout at its narrowest; the why and the
+         fix are its tooltip and the message Save gives */
+      el.textContent='Not saved';
       el.className='deck-status unsaved lsfull';
       el.title='Browser storage full: edits are not kept. File › Download a copy, or Save ▾ › Choose a default folder.';
       return;
@@ -3096,8 +3110,48 @@
     /* the merge screen's Undo goes back to where the screen opened */
     if(typeof mgNow!=='undefined'&&mgNow&&mgNow.depth) mgNow.depth--;
     histHeadMarks=histHeadMarks.map(function(m){
-      return {depth:m.depth-1,from:m.from,to:m.to};
+      return {depth:m.depth-1,from:m.from,to:m.to,emb:m.emb};
     }).filter(function(m){return m.depth>0;});
+  }
+  /* ---- A step for figures' kept copies ----
+     Update replaces figures' kept copies (EMBED), which live beside the
+     deck and are in no snapshot. Its figures make one step together: the
+     deck as it was before them, and a mark at that depth holding the
+     copies before and after, so undo across it puts the old copies back
+     and redo the new ones. histEmbBegin is taken before the figures
+     change; what they pushed on the stack meanwhile is this one step. */
+  function histEmbBegin(){return {snap:histSnap,n:undoStack.length};}
+  function histEmbStep(keys,from){
+    var was={},now={},any=false;
+    function plain(e){
+      return {title:e.title,kind:e.kind,html:e.html,code:e.code||''};}
+    (keys||[]).forEach(function(k){
+      var p=EMBPREV[k],e=EMBED[k];
+      if(!p||!p.html||!e) return;
+      was[k]=plain(p);now[k]=plain(e);any=true;
+    });
+    if(!any||!from||from.snap==null||undoStack.length<from.n) return;
+    undoStack.length=from.n;
+    undoStack.push(from.snap);
+    if(undoStack.length>50){undoStack.shift();histMarksShift();}
+    redoStack.length=0;histSnap=histState();
+    histHeadMarks=histHeadMarks.filter(function(m){
+      return m.depth<undoStack.length;});
+    histHeadMarks.push({depth:undoStack.length,emb:{was:was,now:now}});
+    updateUndoBtns();
+  }
+  /* copies put back by an undo or redo across that mark. A live link
+     draws from the notebook, so one put back by undo is a kept copy
+     again, as Put the old figures back leaves it (embRestore) */
+  function histEmbPut(map,back){
+    Object.keys(map).forEach(function(k){
+      var e=map[k];
+      delete embWeak[k];delete embItems[k];
+      EMBED[k]={title:e.title,kind:e.kind,html:e.html,code:e.code||''};
+      if(back&&refIsLive(k)) setRefLive(k,0);
+      dropFrameCache(k);
+    });
+    embSaveSoon();
   }
   function histHeadTo(p){
     histHead=p.h||null;histBranch=p.br||'';
@@ -3294,8 +3348,18 @@
     if(typeof dgHistSync==='function') dgHistSync();
     /* ...and so does All text */
     if(typeof atxHistSync==='function') atxHistSync();
+    /* ...and the References pane, a source removed or added back */
+    if(typeof citePaneSync==='function') citePaneSync();
+  }
+  /* File control on screen: Undo is its own (a move, a rename or a delete
+     there, 57v folderUndos), never the file behind it, which may be
+     another project's */
+  function histOnFiles(){
+    return typeof folderUndos!=='undefined'&&!deckEl.hidden
+      &&!!document.getElementById('deck-folder');
   }
   function undo(){
+    if(histOnFiles()){if(folderUndos.length) fdpUndo();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
     /* a deck's first step can be its creation from a collection */
     if(!undoStack.length){
@@ -3303,21 +3367,30 @@
       return;
     }
     redoStack.push(histSnap);histSnap=undoStack.pop();
-    /* stepping back over a whole-deck restore moves the head back */
+    /* stepping back over a whole-deck restore moves the head back; over
+       an Update, the figures' old copies come back */
     histHeadMarks.forEach(function(m){
-      if(m.depth===undoStack.length+1) histHeadTo(m.from);});
+      if(m.depth!==undoStack.length+1) return;
+      if(m.emb) histEmbPut(m.emb.was,true); else histHeadTo(m.from);});
     updateUndoBtns();histRestore(histSnap);
   }
   function redo(){
+    if(histOnFiles()) return;
     if(typeof nudgeSettle==='function') nudgeSettle();
     if(!redoStack.length) return;
     undoStack.push(histSnap);histSnap=redoStack.pop();
     histHeadMarks.forEach(function(m){
-      if(m.depth===undoStack.length) histHeadTo(m.to);});
+      if(m.depth!==undoStack.length) return;
+      if(m.emb) histEmbPut(m.emb.now,false); else histHeadTo(m.to);});
     updateUndoBtns();histRestore(histSnap);
   }
   function updateUndoBtns(){
     var u=$('#dc-undo'),r=$('#dc-redo');
+    if(histOnFiles()){
+      if(u) u.disabled=!folderUndos.length;
+      if(r) r.disabled=true;
+      return;
+    }
     if(u) u.disabled=!undoStack.length
       &&!(typeof cpsCanUnmake==='function'&&cpsCanUnmake());
     if(r) r.disabled=!redoStack.length;

@@ -2340,6 +2340,29 @@
           }
           head.setAttribute('aria-expanded',shown?'true':'false');
         }
+        /* a project closes from its chip too, from inside it (57w
+           projClose) */
+        if(head.classList.contains('tg-project')&&strip===topTabstrip){
+          if(!head._projClose){
+            var pc=document.createElement('button');pc.type='button';
+            pc.className='tg-repo-close';pc.textContent='×';
+            pc.addEventListener('click',function(ev){
+              ev.stopPropagation();
+              var bn='';
+              try{bn=decodeURIComponent(String(head.dataset.tgHead).slice(8));}
+              catch(x){return;}
+              jvDeck.then(function(){
+                if(APP.projectClose) APP.projectClose(bn);});
+            });
+            head._projClose=pc;
+          }
+          var pt='Close the project “'+(gs[e.g].name||'')+'”';
+          if(head._projClose.title!==pt){
+            head._projClose.title=pt;
+            head._projClose.setAttribute('aria-label',pt);
+          }
+          want.push(head._projClose);
+        } else if(head._projClose){head._projClose.remove();head._projClose=null;}
         var repo=tgRepoStem(e.g);
         if(repo){
           if(!head._repoClose){
@@ -2374,6 +2397,7 @@
       var h=heads[id];
       if(h.parentNode) h.parentNode.removeChild(h);
       if(h._repoClose) h._repoClose.remove();
+      if(h._projClose) h._projClose.remove();
       if(h._projectFold) h._projectFold.remove();
       delete heads[id];
     });
@@ -16174,7 +16198,11 @@
     tgfJoin(stem);
     /* refreshed from a group's page, which stays where it is: the notebook
        behind it may be the one being refreshed */
-    if(behind&&(atGroup||(APP.active&&APP.active!==stem
+    /* a tab read again after a refresh (napWake) lands under a
+       presentation opened meanwhile, which stays in front */
+    if(napWaking[stem]&&document.body.classList.contains('slide-editing'))
+      activateBehind(stem);
+    else if(behind&&(atGroup||(APP.active&&APP.active!==stem
        &&APP.shells[APP.active])))
       activateBehind(stem);
     else activate(stem);
@@ -17257,6 +17285,8 @@
      ('' when it did not open; nothing at all while the same file is still
      opening). */
   function openPath(path,keep,behind){
+    /* a notebook opened from this computer, in Recent */
+    if(localKeyName(path)){localAgain([localKeyName(path)]);return;}
     if(isPdfPath(path)){fetchPdfPath(path);return;}
     /* a .pptx presentation imports from the same places, as a copy */
     if(isPptxPath(path)){
@@ -17662,16 +17692,19 @@
   }
   APP.napShell=napShell;   /* browser-verification hook */
   /* opened again: in front when it is the tab shown, else behind */
+  var napWaking={};   /* stems being read again (mountShellHTML) */
   function napWake(stem,behind){
     var sh=APP.shells[stem];
     /* a wake already under way answers with its own promise */
     if(sh&&sh.asleep&&sh.napBusy) return sh.napP;
     if(!sh||!sh.asleep) return;
     sh.napBusy=true;
+    napWaking[stem]=1;
     sh.el.classList.add('nap-busy');
     var pr=APP.mode==='web'?webOpenUrl(sh.path,true,!!behind)
       :openPath(sh.path,true,!!behind);
     function back(stemNow){
+      delete napWaking[stem];
       var s2=APP.shells[stem];
       if(s2&&s2.asleep&&stemNow&&stemNow!==stem&&APP.shells[stemNow]){
         var wasFront=APP.active===stem;
@@ -17735,9 +17768,9 @@
           +' more notebooks'
         :x.length===1?x[0]
         :x.slice(0,-1).join(', ')+' and '+x[x.length-1];
-      return nm+', opened from this computer, cannot come back after a '
-        +'refresh: open '+(x.length>4?'the '+x.length+' files':nm)
-        +' again';
+      /* Open again, beside it, opens them (napLostAct) */
+      return nm+', opened from this computer, '
+        +(x.length===1?'was':'were')+' closed by the refresh';
     }
     var n=+x||0;
     return n===1?'1 notebook opened from this computer cannot come back '
@@ -17753,13 +17786,29 @@
   function napLostSay(){
     var n=napLost;napLost=0;
     if(!(Array.isArray(n)?n.length:n>0)) return;
-    docToast(napLostSays(n),null,null,9000);
+    docToast(napLostSays(n),null,null,15000);
     /* the toast goes once those files are open again (napLostFound) */
     napLostLeft=Array.isArray(n)?n.slice():null;
+    napLostAct();
+  }
+  /* Open again on the message: the files' kept handles (localAgain) */
+  function napLostAct(){
+    var t=$('#doc-toast'); if(!t||!napLostLeft) return;
+    t._jvLost=napLostSays(napLostLeft);
+    var b=document.createElement('button');
+    b.type='button';b.className='toast-act';b.textContent='Open again';
+    b.title='Open these notebooks from this computer again';
+    b.addEventListener('click',function(e){
+      e.stopPropagation();
+      var l=(napLostLeft||[]).slice();
+      t.hidden=true;napLostLeft=null;
+      if(l.length) localAgain(l);
+    });
+    t.appendChild(b);
   }
   function napLostShown(t){
     return !!t&&!t.hidden&&!!napLostLeft
-      &&t.textContent===napLostSays(napLostLeft);
+      &&t._jvLost===napLostSays(napLostLeft);
   }
   /* a file from this computer opened: take it off the refresh toast, which
      goes when nothing is left on it */
@@ -17769,7 +17818,7 @@
     var k=nbKey(name);
     napLostLeft=napLostLeft.filter(function(x){return nbKey(x)!==k;});
     if(!napLostLeft.length){t.hidden=true;napLostLeft=null;}
-    else t.textContent=napLostSays(napLostLeft);
+    else{t.textContent=napLostSays(napLostLeft);napLostAct();}
   }
   function napKeep(now){
     if(!(APP.mode==='app'||APP.mode==='web')) return;
@@ -18667,7 +18716,100 @@
   function webOpenLocal(f,hp,door){
     var run=localQ.then(function(){return localOpenOne(f,hp,door);});
     localQ=run.then(function(){},function(){});
+    /* opened: kept for after a refresh, and listed in Recent */
+    run.then(function(stem){
+      if(!stem) return;
+      Promise.resolve(hp).then(function(h){
+        localRemember(f.name,h&&h.kind==='file'?h:null);
+      },function(){localRemember(f.name,null);});
+    },function(){});
     return run;
+  }
+  /* ---- Notebooks from this computer, after a refresh ----
+     A file chosen in the browser's file window comes with a handle, which
+     a page may keep: it goes in IndexedDB (the editor's 'handles' store,
+     under 'nbfile:' and the file's name), so the message a refresh leaves
+     (napLostSay) opens those files again with one press, and Recent lists
+     them as 'local:' and the name. The browser asks for leave to read a
+     file again. A file with no handle (dropped, or a browser without the
+     file window) is chosen again in the file window. */
+  var LOCAL_KEY='local:';
+  function localKeyName(p){
+    p=String(p||'');
+    return p.indexOf(LOCAL_KEY)===0?p.slice(LOCAL_KEY.length):'';
+  }
+  function localDb(){
+    return new Promise(function(res,rej){
+      if(!window.indexedDB){rej(new Error('no IndexedDB'));return;}
+      var r;
+      try{r=indexedDB.open('junoview',2);}catch(e){rej(e);return;}
+      /* the editor's own stores (10-decks.js), made the same way */
+      r.onupgradeneeded=function(){
+        var db=r.result;
+        ['handles','drafts'].forEach(function(n){
+          try{if(!db.objectStoreNames.contains(n)) db.createObjectStore(n);}
+          catch(e){}
+        });
+      };
+      r.onsuccess=function(){res(r.result);};
+      r.onerror=function(){rej(r.error);};
+      r.onblocked=function(){rej(new Error('blocked'));};
+    });
+  }
+  function localStore(mode,fn){
+    return localDb().then(function(db){
+      return new Promise(function(res){
+        var q=null;
+        try{
+          var tx=db.transaction('handles',mode);
+          q=fn(tx.objectStore('handles'));
+          tx.oncomplete=function(){db.close();res(q&&q.result);};
+          tx.onerror=tx.onabort=function(){db.close();res(null);};
+        }catch(e){try{db.close();}catch(e2){}res(null);}
+      });
+    });
+  }
+  function localRemember(name,h){
+    if(APP.mode!=='web'||!name) return;
+    var key=LOCAL_KEY+name;
+    try{
+      var rec=JSON.parse(localStorage.getItem(WEBKEY+':recent')||'[]');
+      rec=[key].concat(rec.filter(function(r){
+        return r!==key&&nbKey(localKeyName(r))!==nbKey(name);})).slice(0,6);
+      localStorage.setItem(WEBKEY+':recent',JSON.stringify(rec));
+      APP.project.recent=rec;
+      renderRecent();
+    }catch(e){}
+    if(h) localStore('readwrite',function(st){
+      return st.put(h,'nbfile:'+nbKey(name));}).catch(function(){});
+  }
+  /* these files opened again, inside the press that asked (the browser's
+     leave is asked while the press still counts); one with no handle, or
+     refused, is chosen in the file window */
+  function localAgain(names){
+    var hs=[];
+    return names.reduce(function(p,nm){
+      return p.then(function(){
+        return localStore('readonly',function(st){
+          return st.get('nbfile:'+nbKey(nm));
+        }).catch(function(){return null;}).then(function(h){
+          if(!h) return null;
+          return localFileOf(h).then(function(f){hs.push([f,h]);},
+            function(){return null;});
+        });
+      });
+    },Promise.resolve()).then(function(){
+      hs.forEach(function(x){webOpenLocal(x[0],x[1],'again');});
+      if(hs.length<names.length){
+        var miss=names.filter(function(nm){
+          return !hs.some(function(x){return nbKey(x[0].name)===nbKey(nm);});});
+        jvTell((miss.length===1?miss[0]:miss.join(', '))
+          +' cannot be opened from here: choose '
+          +(miss.length===1?'it':'them')+' again in the file window.');
+        var inp=$('#fileinput');
+        if(inp) try{inp.click();}catch(e){}
+      }
+    });
   }
   function localOpenOne(f,hp,door){
     return Promise.resolve(hp).then(function(h){
@@ -21336,6 +21478,7 @@
   /* remembered files: name-over-path, reopen anything you've had open */
   function splitPath(p){
     var s=String(p||'');
+    if(localKeyName(s)) return {name:localKeyName(s),path:'From this computer'};
     var parts=s.split(/[\/\\]/);
     var nm=parts[parts.length-1]||s;
     nm=nm.split('?')[0].split('#')[0];
@@ -21878,7 +22021,7 @@
     nm.textContent=p.name;
     /* where it lives and when: not a path repeated on every row, but what
        tells two decks apart */
-    var words=APP.deckRowWords?APP.deckRowWords(p):'';
+    var words=APP.deckRowWords?APP.deckRowWords(p):(p.words0||'');
     if(words){
       var tx=document.createElement('span');tx.className='recent-txt';
       var sub=document.createElement('span');sub.className='recent-sub';
@@ -21897,8 +22040,8 @@
     }
     /* in a folder, the row says so, and its folder opens from the badge
        while the row itself opens this file alone */
-    var folds=[];
-    try{folds=(APP.deckFolderOf&&APP.deckFolderOf(p.name))||[];}catch(e){}
+    var folds=APP.deckFolderOf?[]:(p.folds0||[]).slice();
+    try{folds=(APP.deckFolderOf&&APP.deckFolderOf(p.name))||folds;}catch(e){}
     if(p.proj&&folds.indexOf(p.proj)<0) folds.unshift(p.proj);
     if(folds.length){
       /* its name as the project shows it: the project is said beside it */
@@ -21978,12 +22121,22 @@
        on first use (jvDeck), so until it has booted the list is not known
        and should not say there are no files. */
     var pinHost=$('#welcome-folders-pins');
+    var kept=null;
     homeListsWait('#wj-none-folder-pins','No pinned projects',
       !APP.deckFolders,renderWelcomeFolders);
     if(homeListsWait('#wj-none-folder','No projects yet',
-      !APP.deckFolders,renderWelcomeFolders)) return;
+      !APP.deckFolders,renderWelcomeFolders)){
+      /* the projects Home drew last, until the editor has them */
+      kept=homeRowsKept();
+      if(!kept||!kept.folds.length){host.__jvKept=false;return;}
+      $$('#wj-none-folder,#wj-none-folder-pins').forEach(function(n){
+        n.hidden=true;});
+    }
+    host.__jvKept=!!kept;homeKeptWire(host);
+    if(pinHost){pinHost.__jvKept=!!kept;homeKeptWire(pinHost);}
     var list=[];
-    try{list=(APP.deckFolders&&APP.deckFolders())||[];}catch(e){}
+    if(kept) list=kept.folds.slice();
+    else try{list=(APP.deckFolders&&APP.deckFolders())||[];}catch(e){}
     /* Remove from list: hidden from Home, not deleted; "Show N hidden"
        under the list brings them back */
     var hid=homeHiddenFolders(),hiddenN=0;
@@ -22003,7 +22156,9 @@
     }
     (pinHost?pinned.concat(rest):list).forEach(function(f){
       var into=(pinHost&&f.pinned)?pinHost:host;
-      into.appendChild(homeFolderRow(f,hid));
+      var el=homeFolderRow(f,hid);
+      el.dataset.homeKey='f:'+f.name;
+      into.appendChild(el);
     });
     if(hiddenN||homeShowHidden){
       var more=document.createElement('button');
@@ -22130,26 +22285,99 @@
       .forEach(function(k){keep[k]=m[k];});
     try{localStorage.setItem(NB_AT_KEY,JSON.stringify(keep));}catch(e){}
   }
+  /* ---- Home's rows before the editor has them ----
+     Home's files and projects come from the editor, which loads on first
+     use and then reads every file kept in this browser: seconds, for a
+     large store on a slow computer. So the rows Home drew last are kept
+     here and drawn at once until the editor has its own. A click on one
+     of those waits for the editor, then presses the same control of the
+     same row drawn again. */
+  var HOME_ROWS_KEY='junoview:home-rows:'+location.pathname;
+  function homeRowsKept(){
+    try{
+      var v=JSON.parse(localStorage.getItem(HOME_ROWS_KEY)||'null');
+      return v&&Array.isArray(v.decks)&&Array.isArray(v.folds)
+        &&Array.isArray(v.files)?v:null;
+    }catch(e){return null;}
+  }
+  function homeRowsKeep(decks,folds,files){
+    /* each row's words and projects as the editor says them now */
+    function with0(p){
+      var o=Object.assign({},p);
+      try{o.words0=APP.deckRowWords?APP.deckRowWords(p):'';}catch(e){}
+      try{o.folds0=(APP.deckFolderOf&&APP.deckFolderOf(p.name))||[];}
+      catch(e){}
+      return o;
+    }
+    var s=JSON.stringify({decks:decks.slice(0,200).map(with0),
+      folds:folds.slice(0,200),files:files.slice(0,200).map(with0)});
+    if(s.length>500000) return;
+    try{
+      if(localStorage.getItem(HOME_ROWS_KEY)!==s)
+        localStorage.setItem(HOME_ROWS_KEY,s);
+    }catch(e){}
+  }
+  /* a list drawn from the kept rows (host.__jvKept): a click on a file's
+     or a project's row is held until the editor's own rows are drawn */
+  function homeKeptWire(host){
+    if(host.__jvKeptWired) return;
+    host.__jvKeptWired=true;
+    host.addEventListener('click',function(e){
+      if(!host.__jvKept) return;
+      var row=e.target.closest&&e.target.closest('[data-home-key]');
+      if(!row||!host.contains(row)||!/^[df]:/.test(row.dataset.homeKey))
+        return;
+      e.preventDefault();e.stopPropagation();
+      var k=row.dataset.homeKey,sub=e.target.closest('button'),
+        cls=sub&&sub!==row?sub.className:'';
+      row.classList.add('wj-waiting');
+      jvDeck.load();
+      var t0=Date.now();
+      (function again(){
+        if(host.__jvKept){
+          if(Date.now()-t0<60000) setTimeout(again,150);
+          return;
+        }
+        var r2=$$('[data-home-key]',host).filter(function(x){
+          return x.dataset.homeKey===k;})[0];
+        if(!r2) return;
+        var b2=cls?$$('button',r2).filter(function(x){
+          return x.className===cls;})[0]:null;
+        (b2||r2).click();
+      })();
+    },true);
+  }
   function renderWelcomeAll(){
     var host=$('#welcome-all'),more=$('#welcome-all-more');
     if(!host) return;
+    var kept=null;
     if(homeListsWait('#wj-none-all','No files yet',
       !APP.deckRecentNames||!APP.deckFolders,renderWelcomeAll)){
-      host.hidden=true;
-      if(more) more.hidden=true;
-      return;
+      kept=homeRowsKept();
+      if(!kept){
+        host.hidden=true;host.__jvKept=false;
+        if(more) more.hidden=true;
+        return;
+      }
     }
-    var items=[],decks=[],folds=[];
-    try{decks=(APP.deckRecentNames&&APP.deckRecentNames())||[];}catch(e){}
-    try{folds=(APP.deckFolders&&APP.deckFolders())||[];}catch(e){}
-    decks.concat(homeProjectFiles(decks)).forEach(function(p){
-      if(!p.binder) items.push({pin:!!p.pinned,at:p.at||0,
+    var items=[],decks=[],folds=[],files=[];
+    if(kept){decks=kept.decks;folds=kept.folds;files=kept.files;}
+    else {
+      try{decks=(APP.deckRecentNames&&APP.deckRecentNames())||[];}catch(e){}
+      try{folds=(APP.deckFolders&&APP.deckFolders())||[];}catch(e){}
+      files=homeProjectFiles(decks);
+      homeRowsKeep(decks,folds,files);
+    }
+    host.__jvKept=!!kept;
+    homeKeptWire(host);
+    decks.concat(files).forEach(function(p){
+      if(!p.binder) items.push({pin:!!p.pinned,at:p.at||0,key:'d:'+p.name,
         row:function(){return homeDeckRow(p);}});
     });
     var hid=homeHiddenFolders();
     folds.forEach(function(f){
       if(hid.indexOf(f.name)<0) items.push({pin:!!f.pinned,at:f.at||0,
-        row:function(){return homeFolderRow(f,hid);}});
+        key:'f:'+f.name,row:function(){return homeFolderRow(f,hid);}});
     });
     var pins=nbPinned(),at=nbAtAll(),seen={};
     pins.concat(repoRecent().slice(0,3),
@@ -22164,9 +22392,13 @@
     host.innerHTML='';
     host.hidden=!items.length;
     (homeAllMore?items:items.slice(0,N)).forEach(function(it){
-      host.appendChild(it.row());});
+      var el=it.row();
+      if(it.key) el.dataset.homeKey=it.key;
+      host.appendChild(el);
+    });
     var none=$('#wj-none-all');
-    if(none) none.hidden=!!items.length;
+    /* (kept rows shown: the editor's are on their way, not "Loading") */
+    if(none) none.hidden=!!items.length||(!!kept&&!items.length);
     if(more){
       more.hidden=items.length<=N;
       more.textContent=homeAllMore?'Show the newest '+N

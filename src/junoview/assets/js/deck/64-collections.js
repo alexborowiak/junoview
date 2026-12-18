@@ -762,20 +762,31 @@
     save.title='Keep this note (Ctrl+Enter)';
     var cancel=document.createElement('button');cancel.type='button';
     cancel.className='col-btn';cancel.textContent='Cancel';
-    cancel.title='Leave the note as it was (Esc)';
+    cancel.title='Leave the note as it was';
     row.appendChild(cancel);row.appendChild(save);
     box.appendChild(ta);box.appendChild(row);
     if(nt) nt.hidden=true;
     body.appendChild(box);
+    var was=it.md||'';
     function done(keep){
-      if(keep){it.md=ta.value;colCommit(model);}
-      else colRefresh(model.name);
+      if(keep){it.md=ta.value;colCommit(model);return;}
+      /* a new note left empty is not left behind */
+      var w=!was&&!String(it.md||'').trim()?colWhere(model,it.id):null;
+      if(w){
+        w.list.splice(w.i,1);
+        if(w.parent&&!w.parent.under.length) delete w.parent.under;
+        colCommit(model);return;
+      }
+      colRefresh(model.name);
     }
     save.addEventListener('click',function(e){e.stopPropagation();done(true);});
     cancel.addEventListener('click',function(e){e.stopPropagation();done(false);});
+    /* Esc keeps what was typed, as a slide's text box does; Cancel is the
+       way back to the note as it was */
     ta.addEventListener('keydown',function(e){
       if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();done(true);}
-      else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false);}
+      else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();
+        done(ta.value!==was);}
     });
     /* a note the Filters hide is shown while it is written, or it is
        typed into unseen (verify5: Add a note with Markdown Hidden focused

@@ -72,8 +72,9 @@
         dp=Math.max(dp,tableDp(raw));
       }
       var t=set.t||((nums&&!words)?'num':'text');
-      var m={t:t,
-        dp:(set.dp!=null&&set.dp!=='')?Math.max(0,Math.min(9,set.dp|0)):dp,
+      var dpSet=set.dp!=null&&set.dp!=='';
+      var m={t:t,dpSet:dpSet,
+        dp:dpSet?Math.max(0,Math.min(9,set.dp|0)):dp,
         thou:set.thou?1:0,
         /* how a number reads (as it is, a percentage where 0.25 is 25%, or
            scientific, 1.2 × 10⁴) and which mark groups the thousands (a thin
@@ -112,15 +113,19 @@
     return cs+(e?' \u00d7 10'+String(e).split('').map(function(d){
       return TBL_SUP[d]||d;}).join(''):'');
   }
-  /* one cell, as it is READ. A number becomes its own column's number:
-     the same decimals, so the points line up under one another; the
-     separator and the unit if the column wears them. Anything the
-     column cannot read as a number is left exactly as it was typed --
-     a footnote marker in a numeric column is still a footnote marker. */
+  /* one cell, as it is READ. A number becomes its own column's number
+     once the column says how numbers read (its decimals, a percentage,
+     a separator, a unit): the same decimals, so the points line up under
+     one another. Until then (dpSet false) a number is shown as it was
+     typed. Anything the column cannot read as a number is left exactly
+     as it was typed -- a footnote marker in a numeric column is still a
+     footnote marker. */
   function tableFmtCell(v,m){
     if(!m||m.t!=='num') return v==null?'':String(v);
     var n=tableNum(v);
     if(n==null) return v==null?'':String(v);
+    if(m.dpSet===false&&!m.fmt&&!m.thou&&!m.sep&&!m.pre&&!m.suf)
+      return String(v);
     /* a percentage reads the cell as a share: a cell typed "12%" is
        already one, and stays 12% */
     var pct=m.fmt==='pct'&&!/%\s*\)?\s*$/.test(String(v));
@@ -167,11 +172,10 @@
       var got=tableCalcOne(vals,fn);
       if(got==null) return '';
       if(fn==='count') return String(got);
-      var mm=m;
-      if(fn==='mean'&&Math.abs(got-Math.round(got))>1e-9&&m.dp<2){
-        mm={};for(var k in m) mm[k]=m[k];
-        mm.dp=2;
-      }
+      /* a computed number always reads at the column's decimals */
+      var mm={};for(var k in m) mm[k]=m[k];
+      mm.dpSet=true;
+      if(fn==='mean'&&Math.abs(got-Math.round(got))>1e-9&&m.dp<2) mm.dp=2;
       return tableFmtCell(String(got),mm);
     });
   }

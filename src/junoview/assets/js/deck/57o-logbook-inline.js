@@ -213,19 +213,26 @@
        words are stored, so a count would name a line that is not there. */
     if(caret){
       var gen=++lbInlineGen;
-      lbCaretAfterObj(a.oid,i+1);
+      if(!lbFocusAway()) lbCaretAfterObj(a.oid,i+1);
       /* ...and again once the page has settled round the picture (the
          settle draws the words again and the line went with it), unless
          another picture has gone in since: the caret is after that one,
          and a line made here would come between the two */
       [0,80,240].forEach(function(ms){
         setTimeout(function(){
-          if(gen===lbInlineGen&&!lbCaretIsAfter(a.oid))
+          if(gen===lbInlineGen&&!lbCaretIsAfter(a.oid)&&!lbFocusAway())
             lbCaretAfterObj(a.oid,i+1);},ms);
       });
     }
     lbSettleSoon(0);
     return true;
+  }
+  /* the keyboard is in a window opened over the page (a chart's numbers,
+     say), which the caret must not take it from */
+  function lbFocusAway(){
+    var ae=document.activeElement,tx=lbTx();
+    return !!(ae&&ae!==document.body&&!(tx&&tx.contains(ae))
+      &&ae.closest&&ae.closest('.sh-menu,[role=dialog],.ask-dlg'));
   }
   /* the caret on the line after object `oid`'s, that line made when the
      text has none after it yet */

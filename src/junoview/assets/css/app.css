@@ -2844,6 +2844,11 @@ body.light .ckf-row:hover{background:var(--surface-hover);}
    stands over, a dialog's row or the foot of a slide. Its link, and a
    reply in it, .toast-act, are pressed) */
 .doc-toast a{color:var(--accent);pointer-events:auto;}
+.doc-toast .toast-act{font:inherit;font-size:11px;margin-left:8px;
+  padding:2px 8px;border:1px solid var(--accent);border-radius:5px;
+  background:transparent;color:var(--accent);cursor:pointer;
+  pointer-events:auto;}
+.doc-toast .toast-act:hover{background:var(--accent);color:var(--chrome-1);}
 .doc-toast[hidden]{display:none;}
 body.light .ckf-h{color:var(--ink-3);}
 

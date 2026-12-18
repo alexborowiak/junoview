@@ -431,6 +431,8 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     "deckFolderRename": ("door", "#welcome-folders"),
     "deckFolderDelete": ("door", "#welcome-folders"),
     "deckOpenFolderDir": ("waits", ""),
+    # the x beside an open project's name on the tab strip
+    "projectClose": ("waits", ""),
     "deckFolders": ("absent", "Home's rows, as deckPreview"),
     "deckFolderOf": ("absent", "Home's rows, as deckPreview"),
     # the files kept in projects, on Home's lists

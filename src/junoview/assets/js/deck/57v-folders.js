@@ -335,8 +335,12 @@
   /* ---- Undo across files ----
      A move changes two files, but the editor's undo covers only the file
      on screen. Each move therefore keeps both files as they were, and
-     Undo on the folder's page (its button, Ctrl+Z) restores both. */
-  var folderUndos=[];
+     Undo on the folder's page (its button, Ctrl+Z) restores both. A
+     rename, a delete and a move within the project are its steps too:
+     a step is the files as they were, or a `run` that puts one back.
+     While the page is up, Undo is only this (10-decks.js histOnFiles):
+     the file behind it may be another project's. */
+  var folderUndos=[],folderUndoHold=0;
   function folderSnap(name){
     if(pres&&pres.name===name) return JSON.stringify(pres);
     var raw=draftGet(name);
@@ -347,12 +351,19 @@
   function folderUndoPush(label,names){
     var snaps={};
     names.forEach(function(n){var j=folderSnap(n);if(j) snaps[n]=j;});
-    folderUndos.push({label:label,snaps:snaps});
+    folderUndoKeep({label:label,snaps:snaps});
+  }
+  function folderUndoKeep(u){
+    if(folderUndoHold) return;
+    folderUndos.push(u);
     if(folderUndos.length>20) folderUndos.shift();
+    updateUndoBtns();
   }
   function folderUndo(){
     var u=folderUndos.pop();
     if(!u) return '';
+    updateUndoBtns();
+    if(u.run){try{u.run();}catch(e){}return u.label;}
     Object.keys(u.snaps).forEach(function(n){
       var d=null;
       try{d=JSON.parse(u.snaps[n]);}catch(e){d=null;}
@@ -364,6 +375,8 @@
       } else {
         draftSet(n,u.snaps[n],true);
         folderOweDeck(n);
+        /* a project kept on disk writes its record, and its files, again */
+        if(isBinderPres(d)){folderOweFiles(n);folderOwe(n);}
       }
     });
     if(typeof pvForget==='function') pvForget();
@@ -613,10 +626,17 @@
      becomes a folder the first time it is opened. The folder holds that
      document and the ones grouped with it, all linked (nothing is copied
      or moved), and the document loses its list. */
-  function folderNew(withDeck,then){
+  /* `named`: the name typed before the folder window was closed, asked
+     again with it */
+  function folderNew(withDeck,then,named){
     askText({title:'New project',
-      value:binderFreeName(withDeck?withDeck+' project':'Project'),ok:'Choose location',
-      what:'Choose where to create the project folder. Its files are saved inside it.'},
+      value:named||binderFreeName(withDeck?withDeck+' project':'Project'),
+      ok:'Choose location',
+      what:'Choose where to create the project folder. Its files are saved inside it.',
+      check:function(v){
+        v=String(v||'').trim();
+        return v&&presentationByName(v)
+          ?'There is already something called “'+v+'”':'';}},
     function(v){
       v=(v==null)?'':String(v).trim();
       if(!v) return;
@@ -664,7 +684,8 @@
         }).catch(function(e){
           if(created) draftDel(v);
           if(made){draftDel(made);fileForget(made);}
-          if(e&&e.name==='AbortError') return;
+          /* no folder chosen: the name is asked again, as it was typed */
+          if(e&&e.name==='AbortError'){folderNew(withDeck,then,v);return;}
           toast('Could not create the project folder: '+((e&&e.message)||e),8000);
         });
     });
@@ -824,6 +845,7 @@
       });
     });
     if(typeof refresh==='function') refresh();
+    if(typeof winBar==='function') winBar();
   }
   function folderRoShield(slideEl){
     if(!pres||!folderRoOf(pres.name)) return false;
@@ -2046,6 +2068,7 @@
     if(ff) ff.remove();
     fdpFor='';
     fdpPick=null;fdpDragEnd();
+    updateUndoBtns();
     document.removeEventListener('keydown',folderPageKey,true);
     document.removeEventListener('pointerdown',folderPageOutside,true);
     document.removeEventListener('paste',fdpPaste,true);
@@ -2224,6 +2247,7 @@
       }
     });
     folderPageDraw();
+    updateUndoBtns();
     document.addEventListener('keydown',folderPageKey,true);
     document.addEventListener('pointerdown',folderPageOutside,true);
     document.addEventListener('paste',fdpPaste,true);
@@ -2767,8 +2791,13 @@
   }
   /* the ticked files into folder `dir` ('' the top) */
   function fdpTickMove(nm,dir){
-    var keys=fdpTicked(),n=0;
-    keys.forEach(function(k){if(projMoveTo(nm,k,dir)) n++;});
+    var keys=fdpTicked(),n=0,was=folderSnap(nm);
+    /* the ticked files' moves are one step */
+    folderUndoHold++;
+    try{keys.forEach(function(k){if(projMoveTo(nm,k,dir)) n++;});}
+    finally{folderUndoHold--;}
+    if(n&&was){var sn={};sn[nm]=was;
+      folderUndoKeep({label:'Move of '+n+' file'+(n===1?'':'s'),snaps:sn});}
     fdpTicks={};
     if(dir) pjtShutSet(nm,dir,false);
     fdpSay=n?('Moved '+n+' file'+(n===1?'':'s')+' to '+(dir?'“'+dir+'”'
@@ -2839,11 +2868,18 @@
     askYes({title:'Delete '+(n===1?'“'+names[0]+'”':n+' files')+'?',
       what:(n>1?names.slice(0,5).map(function(x){return '“'+x+'”';}).join(', ')
         +(n>5?' and '+(n-5)+' more':'')+'. ':'')
-        +(n===1?'It is':'They are')+' deleted for good'
-        +(out?', here and among your files':'')+'. This cannot be undone.',
+        +(n===1?'It is':'They are')+' deleted'
+        +(out?', here and among your files':'')+'. '
+        /* a project's own file goes with its bytes */
+        +(files.length?'This cannot be undone.'
+          :'Undo on this page brings '+(n===1?'it':'them')+' back.'),
       ok:'Delete',cancel:'Keep '+(n===1?'it':'them'),danger:true},function(y){
       if(y!==true) return;
       flushTextEdits();
+      /* the project and its files as they were (a file of the project's
+         own, its bytes gone with it, does not come back) */
+      folderUndoPush('Delete of '+(n===1?'“'+names[0]+'”':n+' files'),
+        [nm].concat(decks.map(function(m){return m.deck;})));
       var gone={};decks.forEach(function(m){gone[m.deck]=1;});
       var here=!!(pres&&gone[pres.name]);
       var nx=here?(b.members.filter(function(x){return !gone[x.deck]
@@ -3775,8 +3811,8 @@
   }
   /* A file's other settings: its name once, and only what the row does
      not do already. Open is a click on the row and Show the slides is the
-     arrow, so the menu holds Save as own file and Delete, which asks
-     first and offers Save as own file instead. */
+     arrow, so the menu holds Take out of the project and Delete, which
+     asks first and offers taking it out instead. */
   function fdpFileMenu(nm,m,chip){
     var mm=document.createElement('div');mm.className='sh-menu sht-menu';
     var sn=binderShort(nm,m);
@@ -3809,8 +3845,9 @@
     if(m.own&&here){
       /* the two ways of duplicating, side by side */
       fdpDupRows(mm,nm,m);
-      fdpMenuRow(mm,'export','Save as own file',function(){fdpSaveOwn(nm,m);},
-        '\u201c'+sn+'” leaves the project as a file of its own');
+      fdpMenuRow(mm,'minus','Take out of the project',function(){
+        fdpSaveOwn(nm,m);},
+        '\u201c'+sn+'” leaves the project and stays among your files');
       fdpMenuRow(mm,'eraser','Delete',function(){fdpDelete(nm,m);},
         'Delete \u201c'+sn+'\u201d, asked first','fdp-del');
     } else {
@@ -3834,30 +3871,31 @@
         svSaveAlone(m.deck);},
         'A copy of \u201c'+sn+'” as a separate file');
   }
-  /* out of the binder, a presentation of its own, named as it read here */
+  /* out of the binder, a presentation of its own, named as it read here,
+     and among the recent files Home lists */
   function fdpSaveOwn(nm,m){
     var sn=binderShort(nm,m),to=binderFreeName(sn);
     flushTextEdits();
     if(typeof fileForget==='function') fileForget(m.deck);
     binderRemove(nm,m.deck,true);
-    var why=(to!==m.deck)?renamePresByName(m.deck,to):false;
-    if(why&&typeof why==='string') toast(why,6000);
+    if(to!==m.deck) renamePresByName(m.deck,to,true);
     var now=(savedByName(to)||draftGet(to))?to:m.deck;
-    fdpSay='\u201c'+now+'” is its own file now, out of this project';
+    noteRecentPresentation(now);
+    fdpSay='\u201c'+now+'” is out of the project, among your files on Home';
     setTimeout(folderPageDraw,0);
   }
-  /* Deleted for good, asked first. A file kept in the project can be
-     saved as its own file instead; one kept outside it (linked in) is
-     deleted there too, or only taken out. */
+  /* Deleted for good, asked first, or only taken out of the project. A
+     file kept outside it (linked in) is deleted there too. */
   function fdpDelete(nm,m){
     var sn=binderShort(nm,m),d=folderDeck(m.deck);
     var lb=d&&presKind(d)==='logbook',nt=d&&presKind(d)==='notes',
       n=nt?(d.cards||[]).length:d?(d.slides||[]).length:0;
     askYes({title:'Delete \u201c'+sn+'\u201d?',
       what:'\u201c'+sn+'\u201d and its '+n+' '+(nt?'note':lb?'page':'slide')
-        +(n===1?'':'s')+' are deleted for good'
-        +(m.own?'':', here and among your files')+'. This cannot be undone.',
-      ok:'Delete',alt:m.own?'Save as own file':'Only take out of project',
+        +(n===1?'':'s')+' are deleted'
+        +(m.own?'':', here and among your files')
+        +'. Undo on this page brings it back.',
+      ok:'Delete',alt:'Take out of the project',
       cancel:'Keep '+(nt?'notes page':lb?'logbook':d&&presKind(d)==='starboard'
         ?'starboard':'presentation'),danger:true},
       function(y){
@@ -3873,6 +3911,8 @@
         var here=!!(pres&&pres.name===m.deck),page=!!$('#deck-folder');
         var nx=here?fdpNextFile(nm,m.deck):'';
         if(nx) binderShow(nx);
+        /* the project and the file as they were: Undo puts both back */
+        folderUndoPush('Delete of “'+sn+'”',[nm,m.deck]);
         binderRemove(nm,m.deck,true);
         deletePresByName(m.deck,sn);
         fdpSay='Deleted \u201c'+sn+'\u201d';
@@ -3893,7 +3933,7 @@
     return ((vis[0]||ok[0])||{}).deck||'';
   }
   /* FILE > DELETE in a binder: its own file on screen goes as File
-     control's Delete does (Save as own file offered); a file linked in
+     control's Delete does (taking it out offered); a file linked in
      is a presentation of its own and is asked about as one */
   function fdpDeleteHere(){
     var bn=binderOn(),r=bn&&binderRec(bn);
@@ -3906,13 +3946,23 @@
   /* `then`: called once the question has closed, whatever the answer */
   function fdpRename(nm,m,then,more){
     var sn=binderShort(nm,m);
-    askText({title:'Rename “'+sn+'”',value:sn,ok:'Rename',more:more},
+    askText({title:'Rename “'+sn+'”',value:sn,ok:'Rename',more:more,
+      /* a file linked in keeps the name typed for it, which may be taken */
+      check:function(v){
+        v=String(v||'').trim();
+        return !m.own&&v&&v!==sn&&(savedByName(v)||draftGet(v))
+          ?'There is already a file called “'+v+'”':'';}},
       function(v,how){
         v=(v==null)?'':String(v).trim();
         if(v&&v!==sn){
-          var to=m.own?binderFreeName(nm+' - '+v):v;
-          var why=renamePresByName(m.deck,to);
+          var to=m.own?binderFreeName(nm+' - '+v):v,from=m.deck;
+          var why=renamePresByName(from,to);
           if(why&&typeof why==='string') toast(why,6000);
+          else folderUndoKeep({label:'Rename of “'+sn+'”',
+            run:function(){
+              renamePresByName(to,from,true);
+              if(typeof renderPresTabs==='function') renderPresTabs();
+            }});
           folderPageDraw();
           if(typeof renderPresTabs==='function') renderPresTabs();
         }

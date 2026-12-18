@@ -54,7 +54,7 @@
     "3. Ames, A. et al. Many hands. Nature 590, 1–5 (2021).",
     "4. World Health Organization. Report on things (2022). https://who.int/x",
     "5. Smith, J. A., Doe, J. & Lee, K. Another paper. Polar Science 1, 1–2 (2020).",
-    "6. Lee, K. in Proceedings of Things (eds Itor, E.) 5–9 (ACM, 2018)."
+    "6. Lee, K. A chapter. In Proceedings of Things (eds Itor, E.) 5–9 (ACM, 2018)."
    ]
   },
   "science": {
@@ -65,7 +65,7 @@
     "3. A. Ames et al., Many hands. Nature 590, 1–5 (2021).",
     "4. World Health Organization, Report on things (2022). https://who.int/x",
     "5. J. A. Smith, J. Doe, K. Lee, Another paper. Polar Science 1, 1–2 (2020).",
-    "6. K. Lee, in Proceedings of Things, E. Itor, Ed. (ACM, 2018), pp. 5–9."
+    "6. K. Lee, A chapter, in Proceedings of Things, E. Itor, Ed. (ACM, 2018), pp. 5–9."
    ]
   },
   "ieee": {

@@ -753,6 +753,8 @@
       +st('BibliographyHeading','Bibliography Heading',1.35,'<w:b/>','<w:keepNext/>')
       +st('Bibliography','Bibliography',1,'','<w:ind w:left="'+Math.round(base*2*20)
         +'" w:hanging="'+Math.round(base*2*20)+'"/>')
+      +st('Caption','caption',0.9,'','<w:spacing w:before="60" w:after="'
+        +Math.max(after,120)+'"/>')
       /* a list of figures' line, and an endnote */
       +st('TableofFigures','table of figures',1,'',whole)
       +st('EndnoteText','endnote text',0.9,'','<w:ind w:left="'+Math.round(base*1.6*20)
@@ -793,6 +795,24 @@
     });
     return DX_XML+'<w:numbering xmlns:w="'+DX_W+'">'+lv(0,false)+lv(1,true)
       +nums+'</w:numbering>';
+  }
+  /* A caption's words as one line of markup, its figure's number in them */
+  function dxCapHtml(c){
+    return figSubst(parasFrom(c,c.text,c.html||'').map(function(p){
+      return p.h;}).filter(Boolean).join('<br>'),c,null,true);
+  }
+  /* A text box as a shape with words in it and no outline, which Word has
+     too. Its height is what its words take, when it has none of its own. */
+  function dxTextBox(o,s){
+    var words=paraPlain(dxCapHtml(o)).trim();
+    if(!words) return null;
+    var pg=pageOf(s),size=o.size||2.6,w=o.w||40,ground=o.bg!==0&&o.bgc,
+      per=Math.max(4,w/100*pg.mm[0]/(size/100*pg.mm[1]*0.5)),
+      n=words.split('\n').reduce(function(a,l){
+        return a+Math.max(1,Math.ceil(l.length/per));},0);
+    return Object.assign({},o,{shape:'rect',text:words,bdc:'none',grad:null,
+      fill:ground?1:0,fillc:ground?o.bgc:'',w:w,
+      h:o.fh||o.h||(n*size*1.35+size)});
   }
   function lbDocxExport(){
     if(!isLogbook()){toast('Word files are for logbooks');return;}
@@ -902,11 +922,17 @@
     /* every picture of every page: those in line by their id, the rest by
        the paragraph each hangs from (the first that starts on its page;
        Word puts an anchored picture on its paragraph's page) */
-    var jobs=[];
+    var jobs=[],capUnder={};
     pres.slides.forEach(function(s,j){
       (s.annots||[]).forEach(function(o){
         if(!o||o.flow||o.hide||(o.priv&&!privShown())) return;
-        if(o.k==='image'||o.k==='cell'){
+        var tb=o.k==='text'&&!isShapeText(o)&&!o.maths?dxTextBox(o,s):null;
+        if(tb){
+          /* the caption of a picture in line is a line under it */
+          var of=figOfCap(s,o),fig=of>=0?s.annots[of]:null;
+          if(fig&&fig.wrap==='inline'&&fig.oid) capUnder[fig.oid]=o;
+          else jobs.push(Promise.resolve({j:j,o:tb,shape:1}));
+        } else if(o.k==='image'||o.k==='cell'){
           jobs.push(dxPicture(o,orig).then(function(uri){
             if(!uri){skipped[o.k==='cell'?'figure':'picture']
               =(skipped[o.k==='cell'?'figure':'picture']||0)+1;return null;}
@@ -1069,7 +1095,11 @@
         if(!p.list&&p.lvl)
           ppr+='<w:ind w:left="'+Math.round(base*20*1.5*p.lvl)+'"/>';
         if(DX_JC[p.al]) ppr+='<w:jc w:val="'+DX_JC[p.al]+'"/>';
-        if(dp.secEnd[k]) ppr+=sectPr(true,dp.secOf[k]);
+        /* a section ends in its last paragraph, which is the caption when
+           a picture in line ends it */
+        var sect=dp.secEnd[k]?sectPr(true,dp.secOf[k]):'',
+          capEnds=!!(sect&&p.obj&&capUnder[p.obj]);
+        if(sect&&!capEnds) ppr+=sect;
         var h=p.h;
         /* a contents line: its words, a tab and its page */
         if(/^(toc[123]|lof|lot)$/.test(p.st)){
@@ -1114,8 +1144,20 @@
         });
         if(paraLh(p.lh)) ppr=ppr.replace('\u0001',
           dxParaLine(p.lh,dxMainFont(runs,dxStyleFont(p.st,font))));
+        var under='';
+        if(p.obj&&capUnder[p.obj]){
+          var cb=capUnder[p.obj],cj={center:'center',right:'right',
+            justify:'both'}[cb.align]||DX_JC[p.al];
+          cx.szk=0.9;
+          under='<w:p><w:pPr><w:pStyle w:val="Caption"/>'
+            +(cj?'<w:jc w:val="'+cj+'"/>':'')+(capEnds?sect:'')+'</w:pPr>'
+            +dxRuns(dxCapHtml(cb),base,cx)+'</w:p>';
+          cx.szk=1;
+          if(ppr.indexOf('<w:keepNext/>')<0) ppr=sty
+            ?ppr.replace(/(<w:pStyle [^>]*>)/,'$1<w:keepNext/>'):'<w:keepNext/>'+ppr;
+        }
         bodyXml+='<w:p>'+(ppr?'<w:pPr>'+ppr+'</w:pPr>':'')+(anchors[k]||'')
-          +runs+'</w:p>';
+          +runs+'</w:p>'+under;
       }
       bodyXml+=lbBmDxRest(cx);
       var sect=sectPr(false,dp.last);

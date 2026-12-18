@@ -290,7 +290,7 @@ def test_an_album_is_a_door_of_the_tree_and_its_page():
     assert "albRows(bn,alb,rows)" in lift_fn(deck, "projImagesPage")
     # a picture dropped on an album goes in and stays where it is
     assert ("albDropOn(bn,pjtFileKey(key),dir.slice(2))"
-            in lift_fn(deck, "projMoveTo"))
+            in lift_fn(deck, "projMoveDo"))
     assert "album:d.slice(2)" in lift_fn(deck, "projDropDirAt")
 
 

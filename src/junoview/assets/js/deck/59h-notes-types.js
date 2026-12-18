@@ -322,7 +322,7 @@
             if(typing){
               if(o) x.note().props=o; else delete x.note().props;
               x.soon();
-            } else {x.set('props',o);draw();}
+            } else {x.set('props',o);drawKeep();}
           }}));
         if(f.own&&!x.ro){
           var xb=jnEl('button','jn-chip-x jn-prop-del','×');xb.type='button';
@@ -346,6 +346,27 @@
       box.appendChild(g);
       foot();
       if(t) jnEdSubs(box,x,t,n,draw);
+    }
+    /* drawn again once a value is kept, after the key that kept it (Tab)
+       has moved the focus, which is put back where it went: drawn at once,
+       the field Tab went to would be gone and the next words typed lost */
+    function drawKeep(){
+      setTimeout(function(){
+        var a=document.activeElement,id='',at=-1,sel=null;
+        var sel0='input,select,button,textarea';
+        if(a&&box.contains(a)){
+          id=a.id;at=$$(sel0,box).indexOf(a);
+          try{if(a.selectionStart!=null) sel=[a.selectionStart,a.selectionEnd];}
+          catch(e){}
+        }
+        draw();
+        var f=(id&&document.getElementById(id))||(at>=0?$$(sel0,box)[at]:null);
+        if(!f) return;
+        try{
+          f.focus();
+          if(sel&&f.setSelectionRange) f.setSelectionRange(sel[0],sel[1]);
+        }catch(e){}
+      },0);
     }
     /* Add field, under the fields */
     function foot(){
@@ -1115,6 +1136,17 @@
           var c=deep(t);c.props[i].name=v;keep(c);
         });
         row.appendChild(pn);
+        /* a change that takes the field's values off the notes asks first
+           when a note says something for it */
+        function lose(title,ok,fn,no){
+          var n=jnTypeDropOps(jnNotesOf(page),t.id,[p.id]).length;
+          if(!n){fn();return;}
+          askYes({title:title,
+            what:(n===1?'What one note says':'What '+n+' notes say')
+              +' for \u201c'+p.name+'\u201d goes too.',
+            ok:ok,cancel:'Cancel',danger:true},function(y){
+            if(y===true) fn(); else if(no) no();});
+        }
         var ks=jnEl('select','rbn-sel jn-type-pk');
         ks.setAttribute('aria-label','What '+p.name+' holds');
         ks.dataset.k='pk:'+p.id;ks.disabled=ro;
@@ -1128,13 +1160,19 @@
           if(q.k==='choice'&&!q.opts) q.opts=['One','Two'];
           if(q.k!=='choice') delete q.opts;
           /* the values a note had are another kind's: taken off */
-          keep(c,p.k!==q.k?jnTypeDropOps(jnNotesOf(page),t.id,[p.id]):[]);
+          if(p.k===q.k){keep(c,[]);return;}
+          lose('Change what \u201c'+p.name+'\u201d holds?','Change it',
+            function(){keep(c,jnTypeDropOps(jnNotesOf(page),t.id,[p.id]));},
+            function(){ks.value=p.k==='link'&&p.many?'links':p.k;});
         });
         row.appendChild(ks);
         row.appendChild(jnBtn(bic('trash'),'Delete','Delete the field “'+p.name
           +'” and what each note says for it',function(){
-            var c=deep(t);c.props.splice(i,1);
-            keep(c,jnTypeDropOps(jnNotesOf(page),t.id,[p.id]));
+            lose('Delete the field \u201c'+p.name+'\u201d?','Delete field',
+              function(){
+                var c=deep(t);c.props.splice(i,1);
+                keep(c,jnTypeDropOps(jnNotesOf(page),t.id,[p.id]));
+              });
           },'jn-type-pdel'));
         pl.appendChild(row);
         if(p.k==='choice'){
@@ -1363,14 +1401,14 @@
     var t=jnTplTypeOf(page,n.type);
     return t?jnTplApply(t,n):n;
   }
-  /* a new note from a template, over the board: kept once something is
-     changed in it */
+  /* a new note from a template, over the board: kept when it is closed,
+     since it was asked for and already holds the template's words */
   function jnTplNew(page,tpl){
     if(!page||!tpl) return null;
     if(tpl.tday) return jnDayOpen([page],page,jnDayToday());
     var n=jnTplApply(tpl,{id:jnId(),title:'',text:'',made:Date.now(),
       at:Date.now()});
-    return jnOpen(page,n.id,{note:n,fresh:true,unsaid:true});
+    return jnOpen(page,n.id,{note:n,fresh:true});
   }
   /* a starting template put on the page, to be changed there */
   function jnTplAdd(page,t,open){

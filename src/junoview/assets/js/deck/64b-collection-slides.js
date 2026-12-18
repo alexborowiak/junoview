@@ -100,12 +100,16 @@
     return out;
   }
   /* what is linked under an item, as the speaker notes of its slide */
+  /* a box's speaker notes (it.say, written on the canvas) and then its
+     linked items, as its slide's speaker notes */
   function cpsUnderNotes(it){
-    return ((it&&it.under)||[]).map(function(u){
+    var under=((it&&it.under)||[]).map(function(u){
       if(u.k==='note') return String(u.md||'').trim();
       return '• '+(u.title||'a cell')+(u.src?(' ('+u.src+')'):'');
     }).filter(Boolean).join('\n\n');
+    return [cpsSayOf(it),under].filter(Boolean).join('\n\n');
   }
+  function cpsSayOf(it){return String((it&&it.say)||'').trim();}
   /* the boxes a deck has taken from its collection, made into slides or
      left out on purpose: what Update calls new is what is not among them */
   function cpsKnownIds(model,under){
@@ -145,8 +149,11 @@
              the box gains gets a box of its own, and a deleted box is not
              put back. */
   function cpsTextHash(a){return cpsHash(a&&a.text);}
+  /* (a chart's ct is its type, and a chart has no words to hash) */
+  function cpsCtSet(a){if(a&&a.k!=='chart') a.ct=cpsTextHash(a);}
   function cpsEdited(a){
-    return !!a&&typeof a.ct==='string'&&!!a.ct&&a.ct!==cpsTextHash(a);}
+    return !!a&&a.k!=='chart'&&typeof a.ct==='string'&&!!a.ct
+      &&a.ct!==cpsTextHash(a);}
   function cpsGeom(a){
     return ['x','y','w','h','fh'].map(function(k){
       return a[k]==null?'':(+a[k]||0).toFixed(2);}).join(',');
@@ -292,7 +299,7 @@
       (s.annots||[]).forEach(function(a){
         if(!a||!a.ci) return;
         var w=cpsWant(byId[a.ci],a.cr);
-        if(w!=null){a.cs=cpsHash(w);a.ct=cpsTextHash(a);}
+        if(w!=null){a.cs=cpsHash(w);cpsCtSet(a);}
         a.cg=cpsGeom(a);
       });
       if(s.ci) s.cp=cpsPartsOf(s,s.ci);
@@ -320,10 +327,14 @@
       if(under==='slides') (it.under||[]).forEach(function(u){list.push(u);});
     });
     var slides=cpsSlidesFor(list,opts.anim,warm,model);
-    if(under==='notes') chosen.forEach(function(it){
-      var t=cpsUnderNotes(it); if(!t) return;
+    /* the speaker notes: the box's own, and its linked items' when they
+       go there (then kept up by Update, which knows them by cs) */
+    chosen.forEach(function(it){
+      var t=under==='notes'?cpsUnderNotes(it):cpsSayOf(it); if(!t) return;
       var s=slides.filter(function(x){return cpsSlideItem(x)===it.id;})[0];
-      if(s){s.notes=t;s.cs=cpsHash(t);}
+      if(!s) return;
+      s.notes=t;
+      if(under==='notes') s.cs=cpsHash(t);
     });
     if(opts.title){
       var ts=cpsTitleSlide(model);
@@ -1748,7 +1759,8 @@
   }
   function cpsUnlinkBox(a){
     if(!a) return;
-    delete a.ci;delete a.cr;delete a.cs;delete a.ct;delete a.cg;
+    delete a.ci;delete a.cr;delete a.cs;delete a.cg;
+    if(a.k!=='chart') delete a.ct;
   }
   function cpsUnlinkSlide(s){
     if(!s) return;
@@ -1778,7 +1790,7 @@
         if(w.md&&!a.md){a.md=1;delete a.list;}
         did.text++;
       }
-      a.cs=w.cs;a.ct=cpsTextHash(a);
+      a.cs=w.cs;cpsCtSet(a);
     }
     d.writes.forEach(put);
     /* words changed on the slide and in the collection: yours stay unless
@@ -2288,7 +2300,7 @@
       /* what it shows now is what it was given (ct); where it sits is
          yours, laid out by you, so it has no made place (cg) to go back
          to when its box changes shape */
-      if(w!=null){a.cs=cpsHash(w);a.ct=cpsTextHash(a);}
+      if(w!=null){a.cs=cpsHash(w);cpsCtSet(a);}
     });
     (deck.slides||[]).forEach(function(s){
       if(s.ci) s.cp=cpsPartsOf(s,s.ci);});

@@ -979,10 +979,10 @@ def test_renaming_is_one_committed_action(out):
     just the label: the browser draft, the project entry and the embedded
     copies, with a collision guard in front.
     """
-    assert "function renamePresentation(nm){" in out
+    assert "function renamePresentation(nm,quiet){" in out
     assert "if(taken.indexOf(nm)>=0){" in out
     # The new draft must be durable before the only old copy is removed.
-    rename = out[out.index("function renamePresentation(nm){"):
+    rename = out[out.index("function renamePresentation(nm,quiet){"):
                  out.index("menuAction('#mi-del'")]
     # (the draft store keeps it whatever its size, so the old key is dropped
     # only once the new one holds the deck)
@@ -1475,10 +1475,10 @@ def test_a_failed_browser_save_is_not_reported_as_a_save(out):
     """
     assert "function lsIsFull(){return lsFull;}" in out
     # and it names the fix as well as the failure
-    assert ("      toast('NOT saved \\u2014 browser full. File \\u203a Download '"
-            "\n        +'.junoview',11000);") in out
+    assert ("      toast('Not saved: the browser is full. File \\u203a Download '"
+            "\n        +'a copy',11000);") in out
     # ...and the readout outranks every other reading while it is true
-    assert "el.textContent='NOT saved — browser full';" in out
+    assert "el.textContent='Not saved';" in out
     # an image is the thing that fills it, so cap what can arrive
     assert "var IMG_MAX_EDGE=2400;" in out
     # the cap stays, with a second, smaller edge for the copy shown on the

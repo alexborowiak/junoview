@@ -511,6 +511,12 @@
       +'after it, are saved.\n\n'+saveWhereHelp());
     askText({title:NEW_SAYS[kind]||'New file',label:'Name',value:old,
       ok:'Create',help:help.join('\n\n'),
+      /* a name that is taken is said in the question, which keeps what
+         was typed and chosen */
+      check:function(v){
+        var n=String(v||'').trim();
+        return (n&&n!==old&&(savedByName(n)||loadDraft(n)))
+          ?'There is already a file called \u201c'+n+'\u201d':'';},
       more:(strip||asks)?function(h){
         if(strip) strip(h);
         if(asks) where=nfWhere(h);
@@ -524,7 +530,7 @@
           toast('There is already a file called “'+name+'”');
           askNewFileName(tpl);return;
         }
-        /* Naming a fresh document is not an edit or a reason to save it. */
+        /* naming a fresh document is no undo step */
         if(deckFresh()&&!draftGet(old)){
           pres.name=name;
           if(typeof renameOpenPresentation==='function')
@@ -536,6 +542,10 @@
       }
       /* (v null: a kept file's question cancelled, and nothing chosen) */
       if(where&&v!=null) saveWhereTake(where());
+      /* Create keeps the file, typed in or not, and its address is its
+         name from now on, so a refresh comes back to it */
+      if(v!=null&&deckFresh()) deckMadeNew();
+      if(APP.updateHash) APP.updateHash();
       if(isLogbook()) lbCaretStart();
     });
   }

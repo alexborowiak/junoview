@@ -1196,12 +1196,22 @@
       rows.forEach(function(r){while(r.length<w) r.push('');});
       if(!rows.length) rows.push(['','Series 1']);
     }
+    /* the page the chart is on now: a logbook's text can carry it on to
+       the next page while its numbers are being typed */
+    function holder(){
+      if((s.annots||[]).indexOf(a)>=0&&(pres.slides[cur]===s||isLogbook()))
+        return s;
+      if(!isLogbook()) return null;
+      return pres.slides.filter(function(x){
+        return (x.annots||[]).indexOf(a)>=0;})[0]||null;
+    }
     function preview(){
       clearTimeout(previewT);
       previewT=setTimeout(function(){
         /* the slide moved on under the dialog: nothing to preview on */
-        if(pres.slides[cur]!==s||(s.annots||[]).indexOf(a)<0){
-          chartDlgClose();return;}
+        var h=holder();
+        if(!h){chartDlgClose();return;}
+        s=h;
         var data=chartFromRows(rows.filter(function(r){
           return r.join('')!=='';}),ct);
         if(!data) return;
@@ -1287,6 +1297,18 @@
             var to=null;
             if(e.key==='Enter'||e.key==='ArrowDown') to=[ri+1,ci];
             else if(e.key==='ArrowUp') to=[ri-1,ci];
+            /* Tab runs along a row and on to the next, as in a
+               spreadsheet; past the last cell it makes a row */
+            else if(e.key==='Tab'&&!e.ctrlKey&&!e.altKey){
+              var cs=[].slice.call(host.querySelectorAll('input.cd-in'))
+                .filter(function(x){return !x.disabled;}),
+                k=cs.indexOf(inp)+(e.shiftKey?-1:1);
+              if(k<0) return;
+              e.preventDefault();e.stopPropagation();
+              if(k>=cs.length){addRow();build(rows.length-1,raw?1:0);return;}
+              cs[k].focus();cs[k].select();
+              return;
+            }
             if(!to) return;
             e.preventDefault();e.stopPropagation();
             if(to[0]>=rows.length&&e.key==='Enter'){addRow();to=[ri+1,ci];}
@@ -1315,6 +1337,8 @@
           if(ri===0&&ci>0&&w>2&&!(steps&&ci===totalCol())){
             var xc=document.createElement('button');
             xc.type='button';xc.className='cd-x';xc.textContent='\u00d7';
+            /* (a click's: Tab goes from cell to cell) */
+            xc.tabIndex=-1;
             xc.title='Take this series out';
             xc.setAttribute('aria-label','Remove series '+(r[ci]||ci));
             xc.addEventListener('click',function(e){
@@ -1329,6 +1353,7 @@
         if(ri>0&&rows.length>2){
           var xr=document.createElement('button');
           xr.type='button';xr.className='cd-x';xr.textContent='\u00d7';
+          xr.tabIndex=-1;
           xr.title='Take this row out';
           xr.setAttribute('aria-label','Remove row '+(r[0]||ri));
           xr.addEventListener('click',function(e){
@@ -1411,6 +1436,7 @@
         if(se&&se.name) old[se.name]=se;});
       var nowNm={};data.series.forEach(function(se){nowNm[se.name]=1;});
       var orph=0;
+      s=holder()||s;
       (s.annots||[]).forEach(function(x){
         if(!x||!x.tie||x.tie.to!=='series'||x.tie.id!==a.oid) return;
         if(old[x.tie.at]!==undefined&&!nowNm[x.tie.at]) orph++;});

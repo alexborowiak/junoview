@@ -478,7 +478,7 @@
          return $('#proofpane-body button,#proofpane-body .pf-row')
            ||$('#proofpane-body');},
        needs:function(){return gdShown('#proofpane');},click:1}]},
-    {id:'track',kind:'log',name:'Track changes',
+    {id:'track',kind:'log',name:'Track changes',own:1,
      end:'Accepted changes are plain text again',
      steps:[
       {say:'Click Review',opt:1,at:'#rbn-tab-lbreview',
@@ -491,7 +491,7 @@
        needs:function(){return lbTrackOn();}},
       {say:'Click Accept all',at:'#lb-accall',click:1,
        needs:function(){return gdOnTab('lbreview');}}]},
-    {id:'contents',kind:'log',name:'Contents',
+    {id:'contents',kind:'log',name:'Contents',own:1,
      end:'The contents follow the headings',
      steps:[
       {say:'Click in the text where it goes',at:'#deck-stage',
@@ -520,7 +520,7 @@
       {say:'Back to where it starts',at:'#sb-start-go',next:1},
       {say:'Every tool is on these tabs',at:gdTabRow,next:1},
       {say:'Present from the starting point',at:'#dc-play',next:1}]},
-    {id:'start',kind:'star',name:'Starting point',
+    {id:'start',kind:'star',name:'Starting point',own:1,
      end:'It opens and presents from there',
      steps:[
       {say:'Click See everything',at:'#sb-fit',click:1},
@@ -832,8 +832,62 @@
     openDeck('edit');
     return name;
   }
+  /* ---- a practice slide leaves nothing behind ----
+     A guide on a practice slide may change more than the slide: a style
+     every heading wears, a linked copy's definition, the undo steps. The
+     file as it was is kept as the guide starts and put back as it ends
+     (unless the slide is kept), when the file is left for another, and
+     after a reload in the middle of a guide (the copy waits in IndexedDB
+     under GD_BEFORE_KEY, its file's name in localStorage). */
+  var GD_BEFORE_KEY='junoview:guide-before',gdBefore=null;
+  function gdBeforeTake(){
+    gdBefore={name:pres.name,deck:JSON.stringify(pres),cur:cur,
+      u:undoStack.slice(),r:redoStack.slice(),h:histSnap,
+      m:histHeadMarks.slice()};
+    try{localStorage.setItem(GD_BEFORE_KEY,pres.name);}catch(e){}
+    if(typeof idbPut==='function')
+      idbPut(GD_BEFORE_KEY,{name:gdBefore.name,deck:gdBefore.deck})
+        .catch(function(){});
+    return gdBefore;
+  }
+  function gdBeforeForget(){
+    gdBefore=null;
+    try{localStorage.removeItem(GD_BEFORE_KEY);}catch(e){}
+    if(typeof idbDel==='function') idbDel(GD_BEFORE_KEY).catch(function(){});
+  }
+  /* the file put back as it was before the guide: on screen in place, with
+     its undo steps; otherwise its browser copy */
+  function gdBeforeBack(b){
+    if(!b) return;
+    if(pres&&pres.name===b.name){
+      pres=JSON.parse(b.deck);
+      if(b.u){undoStack=b.u;redoStack=b.r;histSnap=b.h;histHeadMarks=b.m;}
+      cur=Math.max(0,Math.min(b.cur||0,pres.slides.length-1));
+      activePane=-1;selAnnot=null;selSet=[];
+      normSections();markDirty(true);refresh();
+    } else if(typeof draftSet==='function') draftSet(b.name,b.deck,true);
+    gdBeforeForget();
+  }
+  /* a practice slide is on screen while its guide runs: no versions of it */
+  function gdPracticeOn(){
+    return !!(gdRun&&gdRun.practice&&pres&&pres.name===gdRun.name);
+  }
+  /* the file is being left (deckLeaving): its guide ends first */
+  function gdLeaving(){if(gdPracticeOn()) gdStop();}
+  /* a file opened after a reload in the middle of its guide (deckArriving) */
+  function gdArriving(){
+    var nm;
+    try{nm=localStorage.getItem(GD_BEFORE_KEY);}catch(e){nm=null;}
+    if(!nm||gdRun||!pres||pres.name!==nm||typeof idbGet!=='function') return;
+    idbGet(GD_BEFORE_KEY).then(function(rec){
+      if(gdRun) return;
+      if(!rec||rec.name!==nm){gdBeforeForget();return;}
+      gdBeforeBack({name:rec.name,deck:rec.deck,cur:cur});
+    }).catch(function(){});
+  }
   /* a presentation's practice slide, after the one on screen */
   function gdPracticeAdd(g){
+    gdBeforeTake();
     var s=emptySlide();
     s.annots=g.practice();
     s.sid='gd'+mintOid();
@@ -845,6 +899,7 @@
     return s.sid;
   }
   function gdPracticeDrop(run){
+    if(run.before){gdBeforeBack(run.before);return;}
     if(!pres||pres.name!==run.name) return;
     var i=-1;
     pres.slides.forEach(function(s,j){if(s&&s.sid===run.practice) i=j;});
@@ -971,6 +1026,7 @@
     if(gdLayerEl) gdLayerEl.remove();
     gdLayerEl=null;
     if(run.practice&&!run.keep) gdPracticeDrop(run);
+    else if(run.before) gdBeforeForget();
     if(gdScratch[run.name]==='guide'){
       gdScratch[run.name]='done';gdScratchSave();
     }
@@ -980,7 +1036,8 @@
     gdStop();
     gdRun={guide:gdExpand(g),name:pres.name,practice:practice||'',i:0,m:{},key:'',
       sign:null,ring:null,ended:false,timer:0,down:false,hit:null,
-      keep:false};
+      keep:false,before:practice&&gdBefore&&gdBefore.name===pres.name
+        ?gdBefore:null};
     gdFirstSeen(g.kind);
     gdRun.timer=setInterval(gdTick,140);
     window.addEventListener('resize',gdResize);
@@ -1008,6 +1065,9 @@
         draftDel(old);closeOpenPresentation(old);renderPresTabs();}
     } else if(here){
       if(g.practice&&!gdScratchHeld()) practice=gdPracticeAdd(g);
+      /* a guide that changes a logbook or a board runs on a practice
+         file: the file open is not its to change */
+      else if(g.own&&!gdScratchHeld()) gdScratchOpen(g);
     } else gdScratchOpen(g);
     var tries=0,name=pres.name;
     (function wait(){

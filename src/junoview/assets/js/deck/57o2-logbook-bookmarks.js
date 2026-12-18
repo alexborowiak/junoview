@@ -309,13 +309,22 @@
       what:'“'+words.slice(0,60)+(words.length>60?'…':'')+'”. Ctrl+click follows '
         +'the link.',
       rows:[{k:'where',label:'Goes to',type:'select',options:opts,value:was.where},
-        {k:'url',label:'Address or page',value:was.url,placeholder:'https://… or 7',
+        {k:'url',label:'Address or page',value:was.url,focus:true,
+          placeholder:'https://… or 7',
           when:function(v){return v.where==='url';}},
         {k:'h',label:'Heading',type:'select',value:was.h,options:heads.map(function(h,i){
           return [String(i),(h.st==='h2'?'  ':h.st==='h3'?'    ':'')+h.t];}),
           when:function(v){return v.where==='h';}},
         {k:'b',label:'Bookmark',type:'select',value:was.b,options:bms.map(function(b){
           return [b.name,b.name];}),when:function(v){return v.where==='b';}}],
+      check:function(v){
+        if(v.where!=='url') return null;
+        var u=String(v.url||'').trim();
+        if(!u) return inA?null:{k:'url',say:'Type an address or a page number'};
+        if(lbPageByNo(u.replace(/^page\s+/i,''))>=0) return null;
+        var t=linkTarget(u);
+        return t&&t.err?{k:'url',say:t.err}:null;
+      },
       ok:'Link'},function(v){
       if(!v){done(undefined);return;}
       if(v.where==='none'){done(null);return;}

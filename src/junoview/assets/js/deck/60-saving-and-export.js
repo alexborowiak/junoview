@@ -126,7 +126,13 @@
      third button; it closes the question and calls back (null,'alt').
      Type 'password' shows dots as it is typed. `r.when(values)` makes a
      row shown only while it holds, asked again on every change. */
-  var askRows=null,askChk=null;
+  var askRows=null,askChk=null,askSay='',askWas=null;
+  /* what the question's fields hold now, to tell an answer begun */
+  function askRaw(){
+    return JSON.stringify($$('#ask-dlg input,#ask-dlg textarea,#ask-dlg select')
+      .map(function(f){
+        return /^(checkbox|radio)$/.test(f.type)?f.checked:f.value;}));
+  }
   function askRowsWhen(){
     if(!askRows) return;
     var v=askRowsRead();
@@ -377,7 +383,10 @@
     inp.hidden=multi||rows||yes;area.hidden=!multi||rows||yes;
     if(rowsEl){rowsEl.hidden=!rows;if(rows) askRowsBuild(rowsEl,o.rows);
       else askRows=null;}
-    var field=yes?okb:rows?(askRows[0]&&askRows[0].el):multi?area:inp;
+    /* (a form opens on its first row, or on the one that says `focus`) */
+    var first=rows?(askRows.filter(function(x){
+      return x.r.focus&&!x.cell.hidden;})[0]||askRows[0]):null;
+    var field=yes?okb:rows?(first&&first.el):multi?area:inp;
     if(!rows&&!yes){
       field.value=(o.value==null)?'':String(o.value);
       field.placeholder=o.placeholder||'';
@@ -399,7 +408,9 @@
        reloaded. */
     var was=askCb;
     askCb=cb;
-    askChk=rows&&typeof o.check==='function'?o.check:null;
+    askChk=typeof o.check==='function'?o.check:null;
+    askSay=o.note||'';askWas=yes?null:askRaw();
+    note.classList.remove('ask-row-bad');
     dlg.classList.toggle('over-design',!!$('#deck-design')||!!askOver());
     dlg.classList.toggle('ask-form',!!rows);
     dlg.hidden=false;
@@ -435,9 +446,22 @@
     }
     function ok(){
       /* an answer that is not one is reported, and the question stays */
+      var one=area.hidden?inp:area;
       if(askRows&&!rowsEl.hidden&&askRowsBad(askChk)) return;
-      done(askRows?askRowsRead():(area.hidden?inp:area).value);
+      var say=!askRows&&!one.hidden&&askChk?askChk(one.value):'';
+      if(say){
+        note.textContent=say;note.classList.add('ask-row-bad');
+        try{one.focus();}catch(e){}
+        return;
+      }
+      done(askRows?askRowsRead():one.value);
     }
+    [inp,area].forEach(function(f){
+      f.addEventListener('input',function(){
+        if(!note.classList.contains('ask-row-bad')) return;
+        note.classList.remove('ask-row-bad');note.textContent=askSay;
+      });
+    });
     if(alt) alt.addEventListener('click',function(e){
       e.stopPropagation();done(null,'alt');});
     $('#ask-ok').addEventListener('click',function(e){
@@ -447,11 +471,12 @@
     $('#ask-close').addEventListener('click',function(e){
       e.stopPropagation();done(null);});
     dlg.addEventListener('click',function(e){
-      /* the box, not the shade: a click on the shade cancels; a click
-         inside must not reach the overlay owner underneath, which would
-         pop the menu the question was asked from */
+      /* the box, not the shade: a click on the shade cancels, unless an
+         answer has been typed, which only Cancel or Escape throws away; a
+         click inside must not reach the overlay owner underneath, which
+         would pop the menu the question was asked from */
       e.stopPropagation();
-      if(e.target===dlg) done(null);
+      if(e.target===dlg&&(askWas==null||askRaw()===askWas)) done(null);
     });
     dlg.addEventListener('mousedown',function(e){e.stopPropagation();});
     /* On window, in capture. A question asked from inside a menu sits over
@@ -511,6 +536,18 @@
     +'#mmd-dlg,'    /* a diagram typed as text */
     +'#pdfin-dlg,'  /* the pages of a PDF */
     +'#dgm-dlg,#chart-data';
+  /* A click on a dialog's shade closes it only while nothing in it has
+     been typed: words typed are not thrown away by a click that missed
+     the box (Cancel and Esc still close it). shadeWatch(d) once, as the
+     dialog is wired; shadeTyped(d) as its shade is clicked. */
+  function shadeWatch(d){
+    if(!d||d.__jvShade) return;
+    d.__jvShade=1;
+    d.addEventListener('input',function(){d.__jvTyped=1;},true);
+    new MutationObserver(function(){if(d.hidden) d.__jvTyped=0;})
+      .observe(d,{attributes:true,attributeFilter:['hidden']});
+  }
+  function shadeTyped(d){return !!(d&&d.__jvTyped);}
   function dlgShown(el){
     if(!el||el.hidden||el.closest('[hidden]')) return false;
     var r=el.getBoundingClientRect();
@@ -2695,6 +2732,8 @@
     flushTextEdits();
   }
   function deckLeaving(){
+    /* a guide's practice slide goes before the file is left */
+    if(typeof gdLeaving==='function') gdLeaving();
     /* (typeof: tests run this lifted, with no editor around it) */
     deckLeft=(pres&&pres.name&&typeof deckOnStage==='function'
       &&deckOnStage())?pres.name:'';
@@ -2712,6 +2751,7 @@
   function deckArriving(){
     var nm=pres&&pres.name;
     if(!nm) return;
+    if(typeof gdArriving==='function') gdArriving();
     /* a folder's page follows the file on screen, and goes when that file
        is not in the folder */
     if(typeof folderPageFollow==='function') folderPageFollow();
@@ -3040,8 +3080,8 @@
       /* Do not stamp a save that did not happen. A write that threw on
          quota must not render "saved to browser". */
       status();
-      toast('NOT saved \u2014 browser full. File \u203a Download '
-        +'.junoview',11000);
+      toast('Not saved: the browser is full. File \u203a Download '
+        +'a copy',11000);
       return;
     }
     /* Every explicit save is a version worth keeping, as with the
@@ -6837,12 +6877,13 @@
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
   }
-  function pptxProtectedHelp(){
-    askTell({title:'Why PowerPoint opens it in Protected View',
-      what:'Windows marks downloads as from the internet, so PowerPoint opens '
+  function pptxProtectedHelp(app){
+    app=app||'PowerPoint';
+    askTell({title:'Why '+app+' opens it in Protected View',
+      what:'Windows marks downloads as from the internet, so '+app+' opens '
         +'them read-only until you press Enable Editing. The file is '
         +'fine.\n\nTo stop it, either:\n'
-        +'\u2022 in PowerPoint, File \u203a Options \u203a Trust Center '
+        +'\u2022 in '+app+', File \u203a Options \u203a Trust Center '
         +'\u203a Trust Center Settings\u2026 \u203a Trusted Locations '
         +'\u203a Add new location\u2026, and add your Downloads folder; or\n'
         +'\u2022 right-click the file \u203a Properties \u203a tick '
@@ -6874,8 +6915,9 @@
     var windows=/Windows/i.test(String(navigator.userAgent||''));
     if(windows&&lsGet(PV_TOLD_KEY)!=='1'){
       lsSet(PV_TOLD_KEY,'1',true);
-      toastActs(msg+' \u2014 press Enable Editing in PowerPoint',
-        [['Why?',pptxProtectedHelp]],14000);
+      var app=/\.docx$/i.test(fname)?'Word':'PowerPoint';
+      toastActs(msg+' \u2014 press Enable Editing in '+app,
+        [['Why?',function(){pptxProtectedHelp(app);}]],14000);
       return;
     }
     toast(msg);
@@ -7523,8 +7565,9 @@
   }
   /* A file of a deck that is already here asks, in the editor's dialog,
      before the import; the import itself never asks. The answer goes back
-     in as `choice`. No answer (a caller that did not ask) keeps both,
-     which never destroys anything. */
+     in as `choice`; Cancel, Esc or the window's x opens nothing. No
+     answer (a caller that did not ask) keeps both, which never destroys
+     anything. */
   function importDeckTextAsk(txt){
     var obj=parseDeckText(txt);
     var list=(obj&&Array.isArray(obj.presentations))?obj.presentations
@@ -7536,14 +7579,22 @@
       if(clash&&!sameDeck((pres&&pres.name===nm)?pres:clash,np))
         return new Promise(function(res){
           askYes({title:'\u201c'+nm+'\u201d is already here',
-            what:'Replace the copy in this browser, or keep both under new names.',
-            ok:'Replace it',cancel:'Keep both',danger:true},function(y){
+            what:'Replace the copy in this browser with the file, or open '
+              +'the file as a copy under a new name.',
+            ok:'Replace it',alt:'Keep both',cancel:'Cancel',danger:true},
+            function(y){
+            if(y!==true&&y!=='alt'){res(0);return;}
             res(importDeckText(txt,false,y===true?'replace':'keep'));});
         });
     }
     return Promise.resolve(importDeckText(txt,false));
   }
+  /* the last import opened its deck as a copy under a new name: the deck
+     already here keeps the file, so the copy is not bound to it (two decks
+     saving to one file would each write over the other) */
+  var deckImportCopy=false;
   function importDeckText(txt,silent,choice){
+    deckImportCopy=false;
     var obj=parseDeckText(txt);
     /* a .junoview folder, read by the desktop app's server */
     if(obj&&obj.junoviewFolder&&typeof folderImportObj==='function')
@@ -7601,6 +7652,7 @@
       while(savedByName(nm)||draftGet(nm)){
         k++;nm=base+'-'+k;
       }
+      if(nm!==base&&!silent&&list.length===1) deckImportCopy=true;
       np.name=nm;
       adopt(nm);   /* under the name it opens as: "talk-2"'s, not "talk"'s */
       /* the store reports whether it kept the deck, so this cannot lie (in
@@ -7858,6 +7910,7 @@
     function landed(n,f,h){
             opened++;
             if(bundleOpened(n,f.name||'')) return;
+            if(deckImportCopy){importCopySay();return;}
             /* the handle is what makes Save write back to this very file.
                It is bound to the deck it opened, under HKEY and not
                'deckFile', so the next visit remembers it. */
@@ -7873,6 +7926,10 @@
   }
   /* a dropped file with a handle goes through the same path */
   APP.deckOpenHandles=openDeckHandles;
+  function importCopySay(){
+    toast('Opened a copy, \u201c'+pres.name+'\u201d, kept in this browser',
+      7000);
+  }
   function openDeckFile(){
     if(window.showOpenFilePicker){
       window.showOpenFilePicker({
@@ -7919,6 +7976,7 @@
     /* the input path's landing, after any question */
     function landedInput(n,nm){
         if(bundleOpened(n,nm)) return;
+        if(deckImportCopy){importCopySay();return;}
         /* An <input> gives no handle, so we cannot write back to the file
            itself, but the destination is still "a file on your computer"
            and the first Save asks where once. It is bound to the deck it
@@ -8200,7 +8258,7 @@
     toast('Not renamed: figures are still loading. Try again in a moment.',7000);
     return true;
   }
-  function renamePresentation(nm){
+  function renamePresentation(nm,quiet){
     nm=String(nm||'').trim();
     var old=pres&&pres.name;
     if(!nm||!old||nm===old) return false;
@@ -8254,7 +8312,7 @@
     /* a talk of parts heads its own slides, and names their sheet tab,
        with its name */
     if(!deckEl.hidden) renderFilm();
-    toast('Renamed to “'+nm+'”');
+    if(!quiet) toast('Renamed to “'+nm+'”');
     return true;
   }
   /* ---- Renaming a deck that is not on screen ----
@@ -8264,10 +8322,10 @@
      dirty mark and the title bar. Everything else is the same moves
      without them: the draft, the project entries, the history, the
      remembered name and the file binding. */
-  function renamePresByName(old,nm){
+  function renamePresByName(old,nm,quiet){
     old=String(old||'');nm=String(nm||'').trim();
     if(!old||!nm||nm===old) return false;
-    if(pres&&pres.name===old) return renamePresentation(nm);
+    if(pres&&pres.name===old) return renamePresentation(nm,quiet);
     if(renameNeedsCopies()) return false;
     var taken=allSaved().map(function(p){return p.name;})
       .concat(draftNames());
@@ -8304,7 +8362,7 @@
     saveProject({from:old,to:nm});
     fileRename(old,nm);
     status();renderPresTabs();renderPresRow();
-    toast('Renamed \u201c'+old+'\u201d to \u201c'+nm+'\u201d');
+    if(!quiet) toast('Renamed \u201c'+old+'\u201d to \u201c'+nm+'\u201d');
     return true;
   }
   window.SemDeckRename=renamePresByName;   /* library rows + tests */

@@ -945,6 +945,9 @@
          selected whose style it is (cpNext) */
       cpNext=(opt&&opt.put)?{a:opt.a,put:opt.put}:null;
       if(opt&&opt.mode) mode=opt.mode;
+      /* Text colour opens on the words' colour: a Highlight used before
+         is not where the next pick lands */
+      else if(target==='text') mode='text';
       else if(target==='fill'&&!cpNext){
         /* open on the tab of the fill the object has */
         var ps=pres.slides[cur],pa=ps&&annotByIdx(ps,selAnnot);

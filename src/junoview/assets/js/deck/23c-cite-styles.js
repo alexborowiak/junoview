@@ -59,6 +59,7 @@
     var s=String(raw||'').replace(/\s+/g,' ').trim();
     if(!s) return null;
     if(/^others$/i.test(s)) return {others:1};
+    if(/^\{.*\}$/.test(s)) return {family:s.slice(1,-1).trim(),given:'',corp:1};
     var parts=s.split(',').map(function(x){return x.trim();});
     if(parts.length>=2&&parts[0])
       return {family:parts[0],given:parts[parts.length-1],
@@ -74,7 +75,7 @@
     var raw=String((ent&&ent[field||'author'])||'').trim();
     if(!raw) return [];
     var out=[],more=false;
-    raw.split(/\s+and\s+/i).forEach(function(one){
+    bibNamesCut(raw).forEach(function(one){
       var n=bibNameSplit(one);
       if(!n) return;
       if(n.others) more=true; else out.push(n);
@@ -286,6 +287,13 @@
       doi=csDoi(e),url=csF(e,'url'),au=bibNameList(e,'author'),
       eds=bibNameList(e,'editor'),h='';
     var L=letter||'';
+    /* a thesis says what it is, before its university */
+    if(k==='thesis'&&st!=='apa7')
+      pub=[/master/i.test(e.type||'')?'Master’s thesis':'PhD thesis',pub]
+        .filter(Boolean).join(', ');
+    /* a paper given at a conference keeps its title in every style; a
+       chapter of a book does not in Nature's and Science's */
+    var paper=/^(inproceedings|conference)$/i.test(e.type||'');
     if(st==='apa7'){
       var A=au.length>20?csNames(au.slice(0,19),{max:99,keep:19,f:'fi',sep:', ',
         last:', ',two:', ',etal:''})+', … '+csName(au[au.length-1],'fi')
@@ -373,7 +381,8 @@
         var EN=eds.length?' (eds '+csNames(eds,{max:5,keep:1,f:'fi',sep:', ',last:' & ',
           two:' & ',etal:' et al.'})+')':'';
         /* Nature names the book, not the chapter */
-        h=hn+'in '+csI(wh)+csEsc(EN)+(pg?' '+csEsc(pg):'')+' ('
+        h=hn+(paper?csEsc(csEnd(ti))+' In ':'in ')+csI(wh)+csEsc(EN)
+          +(pg?' '+csEsc(pg):'')+' ('
           +csEsc([pub,y].filter(Boolean).join(', '))+').';
       } else
         h=hn+csI(ti)+' ('+csEsc([pub,y].filter(Boolean).join(', '))+').'
@@ -389,7 +398,7 @@
       else if(k==='chapter'){
         var ES=eds.length?', '+csNames(eds,{max:5,keep:1,f:'if',sep:', ',last:', ',two:', ',
           etal:' et al.'})+(eds.length>1?', Eds.':', Ed.'):'';
-        h=hs+'in '+csI(wh)+csEsc(ES)+' ('
+        h=hs+(paper?csEsc(ti)+', ':'')+'in '+csI(wh)+csEsc(ES)+' ('
           +csEsc([pub,y].filter(Boolean).join(', '))+')'+(pg?', pp. '+csEsc(pg):'')+'.';
       } else
         h=hs+csI(ti)+' ('+csEsc([pub,y].filter(Boolean).join(', '))+').'
@@ -426,13 +435,13 @@
         var EV=eds.length?csNames(eds,{max:6,keep:6,f:'v',sep:', ',last:', ',two:', ',etal:''})
           +(eds.length>1?', editors. ':', editor. '):'';
         h=hv+csEsc(csEnd(ti))+' In: '+csEsc(EV)+csEsc(csEnd(wh))+' '+(addr?csEsc(addr)+': ':'')
-          +csEsc(pub)+'; '+csEsc(y)+(pgV?'. p. '+csEsc(pgV):'')+'.';
+          +(pub?csEsc(pub)+'; ':'')+csEsc(y)+(pgV?'. p. '+csEsc(pgV):'')+'.';
       } else if(k==='other'&&url)
         h=hv+csEsc(ti)+' [Internet]. '+(pub?csEsc(pub)+'; ':'')+csEsc(y)
           +(y?'. ':'')+'Available from: '+csEsc(url);
       else
         h=hv+csEsc(csEnd(ti))+' '+(ed?csEsc(csOrd(ed))+' ed. ':'')+(addr?csEsc(addr)+': ':'')
-          +csEsc(pub)+'; '+csEsc(y)+'.';
+          +(pub?csEsc(pub)+'; ':'')+csEsc(y)+'.';
       return h.replace(/;\s*\./,'.');
     }
     return csEsc(bibFormat(e));
@@ -448,7 +457,8 @@
       return csSortKey(st,lib[a]).localeCompare(csSortKey(st,lib[b]))
         ||String(letters[a]||'').localeCompare(String(letters[b]||''));});
     return keys.map(function(k,i){
-      var h=citeStyleEntry(st,lib[k],letters[k]);
+      /* (a name that ends in a full stop takes the sentence's) */
+      var h=citeStyleEntry(st,lib[k],letters[k]).replace(/\.(<\/[ib]>)\./g,'.$1');
       if(S.kind==='num')
         h=(st==='ieee'?'['+(i+1)+'] ':(i+1)+'. ')+h;
       return {key:k,html:h,text:csText(h)};

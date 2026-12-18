@@ -4001,7 +4001,9 @@
     $('#eq-ok').addEventListener('click',commit);
     $('#eq-cancel').addEventListener('click',close);
     $('#eq-close').addEventListener('click',close);
-    dlg.addEventListener('click',function(e){if(e.target===dlg) close();});
+    shadeWatch(dlg);
+    dlg.addEventListener('click',function(e){
+      if(e.target===dlg&&!shadeTyped(dlg)) close();});
     var mb=$('#dc-maths');
     if(mb){
       mb.addEventListener('mousedown',function(){caretSeen=caretKeep();});
@@ -4088,7 +4090,9 @@
     $('#md-ok').addEventListener('click',commit);
     $('#md-cancel').addEventListener('click',close);
     $('#md-close').addEventListener('click',close);
-    dlg.addEventListener('click',function(e){if(e.target===dlg) close();});
+    shadeWatch(dlg);
+    dlg.addEventListener('click',function(e){
+      if(e.target===dlg&&!shadeTyped(dlg)) close();});
     var mb=$('#dc-md');
     if(mb) mb.addEventListener('click',function(){open(null);});
     var eb=$('#fmt-mdedit');

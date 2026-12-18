@@ -30,6 +30,13 @@
     return /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³]) *(\.|$)/i
       .test(s)?'_'+s:s;
   }
+  /* what is wrong with a typed file or folder name, said in its question:
+     the characters a computer's files cannot have would otherwise be
+     dropped without a word */
+  function projNameSays(v){
+    return /[\/\\<>:"|?*]/.test(String(v||''))
+      ?'Names cannot have / \\ < > : " | ? *':'';
+  }
   function projPathNorm(p){
     if(typeof p!=='string') return '';
     var out=[];
@@ -720,6 +727,26 @@
     /* after the file beside it has come forward, which keeps them */
     if(key.indexOf('d:')===0) histForget(key.slice(2));
   }
+  /* The project closed from inside it, by its chip's × (app.js tgHead),
+     as its own tab's × closes it from Home: the file on screen is let go
+     first, and asked about if it has changes nothing has kept. */
+  function projClose(bn){
+    var cur=pres&&pres.name;
+    var go=(cur&&!deckEl.hidden&&typeof closeGuard==='function')
+      ?closeGuard(cur):Promise.resolve(true);
+    go.then(function(ok){
+      if(!ok) return;
+      if(typeof flushTextEdits==='function') flushTextEdits();
+      if($('#deck-folder')) folderPageClose();
+      if(projPageKey) projPageClose(true);
+      if(!deckEl.hidden) closeDeck();
+      closeOpenPresentation(bn);
+      if(binderCtx&&binderCtx.name===bn) binderCtx=null;
+      renderPresTabs();
+      if(APP.goHome) APP.goHome(true);
+    });
+  }
+  APP.projectClose=projClose;
   /* what an asset tab is called in the strip's order (tabKeyOf reads
      data-pres); a member's tab is its deck's name, as everywhere */
   function projTabPres(bn,key){
@@ -1258,7 +1285,15 @@
   /* a file or member to folder `dir` ('' the top); `dir` 'a:'+id is a
      photo album, which a picture goes into and stays where it is (a
      folder's path never holds a colon) */
+  /* a move is a step of File control's undo: the project's record as it
+     was (57v folderUndos) */
   function projMoveTo(bn,key,dir){
+    var was=folderSnap(bn),ok=projMoveDo(bn,key,dir);
+    if(ok&&was){var sn={};sn[bn]=was;
+      folderUndoKeep({label:'Move',snaps:sn});}
+    return ok;
+  }
+  function projMoveDo(bn,key,dir){
     if(dir&&dir.indexOf('a:')===0)
       return albDropOn(bn,pjtFileKey(key),dir.slice(2));
     if(key.indexOf('a:')===0) return albMove(bn,key.slice(2),dir);
@@ -1304,7 +1339,7 @@
     if(key.indexOf('p:')===0){
       var from=key.slice(2);
       askText({title:'Rename the folder “'+projBase(from)+'”',
-        value:projBase(from),ok:'Rename'},function(v){
+        value:projBase(from),ok:'Rename',check:projNameSays},function(v){
         var nm=projPathNorm(v||'');
         if(!nm||nm===projBase(from)) return;
         if(nm.indexOf('/')>=0){toast('A name, without a slash');return;}
@@ -1315,7 +1350,7 @@
     var id=key.slice(2),f=projFile(bn,id);
     if(!f) return;
     askText({title:'Rename “'+projBase(f.path)+'”',value:projBase(f.path),
-      ok:'Rename'},function(v){
+      ok:'Rename',check:projNameSays},function(v){
       var nm=projPathNorm(v||'');
       if(!nm||nm===projBase(f.path)) return;
       if(nm.indexOf('/')>=0){toast('A name, without a slash');return;}
@@ -2011,7 +2046,25 @@
      the project in hand on File control, over whatever the editor holds. */
   function projEmptyHand(bn){
     if(!bn||!projRec(bn)) return;
+    var before=deckEl.hidden?rawOpenNames().slice():null;
     if(deckEl.hidden&&typeof openDeck==='function') openDeck('edit');
+    /* What the editor loaded under the page is not opened by this: no
+       tab for the last file used (another project's, say), and the empty
+       presentation a first visit starts with (in no store yet) is not
+       kept. */
+    if(before) rawOpenNames().forEach(function(n){
+      if(n===bn||before.indexOf(n)>=0) return;
+      closeOpenPresentation(n);
+      if(pres&&pres.name===n&&!savedByName(n)
+         &&!loadDraft(n)){
+        cancelDraftWrite();
+        var rc=[];
+        try{rc=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
+        if(Array.isArray(rc)) lsSet(PRESENT_RECENT_KEY,JSON.stringify(
+          rc.filter(function(x){return x!==n;})));
+        deckMetaDrop(n);
+      }
+    });
     noteSessionOpen(bn);
     /* the file under the page, so that opening another one ends it */
     binderCtx={name:bn,under:pres&&pres.name};
@@ -2137,13 +2190,23 @@
     /* The references page keeps its field (and the caret in it) while the
        list beside it is redrawn, but not text that Refresh from source
        has just replaced. */
-    var keep=projPageNoKeep?null:$('#pfp-src');
+    var keep=projPageNoKeep||ov.__jvKey!==key?null:$('#pfp-src');
     projPageNoKeep=false;
     /* a picture's notes being typed into keep their field and caret too */
     var pnKeep=(keepFocus&&keepFocus.classList&&ov.contains(keepFocus)
       &&keepFocus.classList.contains('pn-text'))?keepFocus:null;
+    /* the field being typed in is never taken out of the page, even for a
+       moment: a field taken out and put back has lost its undo. The page
+       around it is drawn anew instead (pfpAround). */
+    var newSrc=col.querySelector('#pfp-src'),oldCol=$('#pfp-col');
+    if(keep&&newSrc&&keepFocus===keep&&!newSrc.readOnly&&oldCol
+       &&oldCol.parentNode===ov&&pfpAround(oldCol,col,keep,newSrc)){
+      ov.scrollTop=keepTop;
+      return;
+    }
     ov.innerHTML='';
     ov.appendChild(col);
+    ov.__jvKey=key;   /* the field kept only on its own file's page */
     if(pnKeep){
       var pnNew=[].filter.call(col.querySelectorAll('.pn-text'),function(t){
         return t.dataset.pn===pnKeep.dataset.pn;})[0];
@@ -2158,6 +2221,29 @@
       try{keep.focus({preventScroll:true});}catch(e){}
     }
     ov.scrollTop=keepTop;
+  }
+  /* The new page's nodes put around the old page's field `keep`, in the
+     place the new page has its own field `put`; false (and nothing
+     changed) when the two are not at the same depth. */
+  function pfpAround(oldCol,newCol,keep,put){
+    var np=[],op=[],n;
+    for(n=put;n&&n!==newCol;n=n.parentNode) np.unshift(n);
+    for(n=keep;n&&n!==oldCol;n=n.parentNode) op.unshift(n);
+    if(!n||np.length!==op.length) return false;
+    var oP=oldCol,nP=newCol;
+    np.forEach(function(nk,i){
+      var ok=op[i],after=false;
+      [].slice.call(oP.childNodes).forEach(function(c){
+        if(c!==ok) oP.removeChild(c);});
+      [].slice.call(nP.childNodes).forEach(function(c){
+        if(c===nk){after=true;return;}
+        if(after) oP.appendChild(c); else oP.insertBefore(c,ok);
+      });
+      if(ok!==keep) ok.className=nk.className;
+      oP=ok;nP=nk;
+    });
+    oldCol.className=newCol.className;
+    return true;
   }
   function projPageHead(col,icon,title,sub){
     var head=pfEl('div','prt-head pfp-head');
@@ -3520,7 +3606,7 @@
     var fs=Object.keys(e||{}).filter(function(x){
       return x!=='type'&&e[x]!=null&&String(e[x]).trim();});
     return '@'+((e&&e.type)||'misc')+BIB_OPEN+k+',\n'
-      +fs.map(function(x){return '  '+x+' = '+bibValue(e[x]);}).join(',\n')
+      +fs.map(function(x){return '  '+x+' = '+bibValue(e[x],x);}).join(',\n')
       +'\n'+BIB_CLOSE;
   }
   /* where each entry's text is in a .bib: [{key, a, b}] */

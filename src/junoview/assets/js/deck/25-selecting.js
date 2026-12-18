@@ -3200,17 +3200,21 @@
     if(n){
       var idx=parseInt(n[1],10)-1;
       if(idx<0||idx>=(pres.slides||[]).length)
-        return {err:'There is no slide '+n[1]};
+        return {err:'There is no '+(isLogbook()?'page ':'slide ')+n[1]};
       ensureSids();
       return {to:'slide',sid:pres.slides[idx].sid};
     }
-    if(/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[\/?#]\S*)?$/i.test(got))
+    if(/^[^\s@\/:]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(got)) got='mailto:'+got;
+    else if(/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[\/?#]\S*)?$/i.test(got))
       got='https://'+got;
     var h=mdHref(got);
     if(!h||h.charAt(0)==='#')
-      return {err:'Links must be http, https or mailto'};
+      return {err:'Type a web address, an email address or a '
+        +(isLogbook()?'page':'slide')+' number'};
     return {to:'url',href:h};
   }
+  /* the link question's answer, refused while the question is still up */
+  function linkCheck(v){var t=linkTarget(v);return (t&&t.err)||'';}
   var LINK_LABEL='A link (https://\u2026 or mailto:\u2026), or a slide\u2019s '
     +'number, like 7';
   /* `i` is an item's index, or 't' / 's' for a title slide's two lines,
@@ -3221,8 +3225,9 @@
        an address or a slide replaces it, empty removes it */
     var was=a.link?(a.link.to==='url'?a.link.href
       :a.link.to==='slide'?('slide '+(linkSlideIdx(a.link.sid)+1)):''):'';
-    askText({title:'Where clicking this goes, while you present',
+    askText({title:'Link this object',
       label:LINK_LABEL,value:was,placeholder:'https://\u2026 or 7',
+      check:linkCheck,
       note:'Empty removes the link',ok:'Link'},function(got){
     if(got===null) return;
     var t=linkTarget(got);
@@ -3282,8 +3287,9 @@
     }
     askText({title:'Link these words',
       what:'\u201c'+words.slice(0,60)+(words.length>60?'\u2026':'')
-        +'” opens the page or slide when clicked in the show.',
+        +'” opens the page or slide when clicked while presenting.',
       label:LINK_LABEL,value:was,placeholder:'https://\u2026 or 7',
+      check:linkCheck,
       note:'Empty removes the link',ok:'Link'},function(got){
       if(got===null){again();return;}
       linkPut(linkTarget(got));
@@ -3525,6 +3531,21 @@
             +' \u2014 Ctrl+Z undoes it');},
           'The look you copied, on everything selected','palette');
       row('Delete','Del',deleteSel,null,'exit');
+      /* a table's rows and columns, as Object > Table has them (its
+         buttons are pressed, so the picked cell says where) */
+      var tbA=n===1?annotByIdx(pres.slides[cur],selIdxs()[0]):null;
+      if(tbA&&tbA.k==='table'){
+        menuHead(m,'table');
+        [['#fmt-tbl-rowplus','Add row','plus'],
+         ['#fmt-tbl-colplus','Add column','plus'],
+         ['#fmt-tbl-rowminus','Remove row','minus'],
+         ['#fmt-tbl-colminus','Remove column','minus'],
+         ['#fmt-tbl-merge','Merge cells','table']].forEach(function(t){
+          var tb=$(t[0]);
+          if(tb&&!tb.disabled) row(t[1],'',function(){tb.click();},
+            tb.title||'',t[2]);
+        });
+      }
       /* stacking is a common context action: both absolute moves and the
          one-step pair are on the menu */
       /* a linked note's own rows */
@@ -4607,10 +4628,11 @@
      and folding it would hide it again. */
   /* 'animation' is kept for the same reason: its one row, Disappear, is
      there because the verb is hard to find on the tab */
+  /* 'table' is kept: its rows and columns are what its menu is for */
   var CM_KEEP={'this object':1,'2 objects':1,'arrange':1,'link':1,'links':1,
     'what it shows':1,'figure':1,'refer to a figure':1,'paste':1,
     'chart':1,'shows with':1,'flip book':1,'repeat on slides':1,
-    'diagram':1,'code':1,
+    'diagram':1,'code':1,'table':1,
     'linked note':1,
     'this slide':1,'this section':1,'animation':1,
     /* the bare page's two, which only it has */
@@ -5597,7 +5619,15 @@
     var ci=s2.annots.length-1;
     tieCaption(i,ci);
     var l2=stage.querySelector('.annot-layer');
-    if(l2){selectAnnot(l2,ci);focusText(l2,ci);}
+    if(l2){
+      selectAnnot(l2,ci);focusText(l2,ci);
+      /* after the figure's number, which typing must not replace */
+      var ct=activeTextEditable(),sl2=window.getSelection();
+      if(ct&&sl2){
+        sl2.selectAllChildren(ct);
+        sl2.collapseToEnd();
+      }
+    }
     toast('Caption added');
     return 1;
   }

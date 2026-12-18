@@ -110,5 +110,5 @@ def test_the_full_browser_names_the_fix(out):
     """The toast states the fact and offers the one action that saves the
     work now. The folder is a row in the save-where prompt, and its "?"
     explains why."""
-    assert ("      toast('NOT saved \\u2014 browser full. File \\u203a Download '"
-            "\n        +'.junoview',11000);") in out
+    assert ("      toast('Not saved: the browser is full. File \\u203a Download '"
+            "\n        +'a copy',11000);") in out

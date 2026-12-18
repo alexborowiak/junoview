@@ -168,7 +168,9 @@
       +'<button class="dbtn" id="src-cancel" type="button">Cancel</button>'
       +'<button class="dbtn" id="src-ok" type="button"></button>'
       +'<button class="dbtn primary" id="src-cite" type="button"></button></div></div>';
-    d.addEventListener('mousedown',function(e){if(e.target===d) srcClose();});
+    shadeWatch(d);
+    d.addEventListener('mousedown',function(e){
+      if(e.target===d&&!shadeTyped(d)) srcClose();});
     d.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(e.key==='Escape'){e.preventDefault();srcClose();}
@@ -277,14 +279,14 @@
     srcSay('Asking doi.org…');
     citeDoiBib(v).then(function(text){
       var got=bibParse(text),ks=Object.keys(got.entries);
-      if(!ks.length){srcSay('doi.org sent nothing this could read',true);return;}
+      if(!ks.length){srcSay('No details found for that DOI. Check it, or type them in',true);return;}
       var e=got.entries[ks[0]];
       srcState.ent=Object.assign({},e);
       /* the key made the way every other is (smith2020), not doi.org's */
       if(!srcState.o.key&&!srcState.keyTyped) srcState.key=srcKeyFor(e);
       srcDraw();
       srcSay('Filled in from doi.org: check it, then add it');
-    }).catch(function(e){srcSay((e&&e.message)||String(e),true);});
+    }).catch(function(e){srcSay(citeNetSay(e),true);});
   }
   /* o: {key (editing one: kept), old, places, place, cite (offer Add and
      cite), title, ok}; cb(key, entry, place, andCite) */
@@ -458,9 +460,19 @@
       var e=lib[k],hay=(k+' '+(e.author||'')+' '+(e.title||'')+' '+bibYear(e)+' '
         +(e.journal||e.booktitle||e.publisher||'')).toLowerCase();
       return q.split(/\s+/).every(function(w){return hay.indexOf(w)>=0;});
-    }).sort(function(a,b){
+    });
+    /* the first author typed comes before a co-author of that name, and
+       both before a word found elsewhere */
+    var w0=q.split(/\s+/)[0],rank={};
+    if(q) keys.forEach(function(k){
+      var au=bibAuthors(lib[k]).map(function(n){return n.toLowerCase();});
+      rank[k]=au[0]&&au[0].indexOf(w0)===0||k.toLowerCase().indexOf(w0)===0?0
+        :au.some(function(n){return n.indexOf(w0)===0;})?1:2;
+    });
+    keys.sort(function(a,b){
       var ua=used[a]?0:1,ub=used[b]?0:1;
-      return ua-ub||bibShort(lib[a]).localeCompare(bibShort(lib[b]));
+      return (rank[a]||0)-(rank[b]||0)
+        ||ua-ub||bibShort(lib[a]).localeCompare(bibShort(lib[b]));
     });
     if(!keys.length){
       var none=document.createElement('div');none.className='cp-none';
@@ -534,10 +546,10 @@
     citeFilePick(function(text,name){
       var got=bibParse(text),ks=Object.keys(got.entries);
       if(!ks.length){toast('No BibTeX entries in '+(name||'that file'));return;}
-      var where=citeUiKeep(bn?'project':'file',ks.map(function(k){return [k,got.entries[k]];}));
+      var t=bibTake(bibLib(),got.entries,name,got.bad);
+      if(t.put.length) citeUiKeep(bn?'project':'file',t.put);
       renderSlide();citePaneSync();
-      toast('Read '+ks.length+' source'+(ks.length===1?'':'s')+' from '+name+' into '+where
-        +(got.bad?(' — '+got.bad+' could not be read'):''),6000);
+      toast(t.said,t.ms);
     });
   }
   function citeUiBoot(){

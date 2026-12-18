@@ -6,8 +6,9 @@ therefore not carry the deck on screen (mergedPresentations) unless it
 qualifies, for New presentation > Blank, a template, New poster and New
 custom view alike.
 
-A deck the New routes made and nobody has edited (source 'auto', in no saved
-list) is left out of every write but a deliberate Save. One the project
+A deck the New routes made and nobody has edited or named with Create
+(source 'auto', in no saved list) is left out of every write but a
+deliberate Save. One the project
 already holds still goes in, its first edit saves it as any deck's does, and
 projectSaved says nothing about a deck it did not send.
 
@@ -38,15 +39,18 @@ FNS = ("allSaved", "savedByName", "deckFresh", "mergedPresentations",
 VARS = ("projSaving", "projAsked", "cpsColOwed", "cpsColCopies")
 
 
-def test_naming_a_fresh_file_does_not_save_it():
+def test_create_names_a_fresh_file_in_place_and_keeps_it():
+    # the name is no rename of a draft; Create is what keeps the file, so
+    # a file named and left before it was typed in is not lost
     from test_collections import _node
 
     if js_engine() is None:
         pytest.skip("no JS engine")
     fn = lift_fn(assets.deck_js(), "askNewFileName")
     body = """
-    var pres={name:'presentation'},writes=0;
+    var pres={name:'presentation'},writes=0,made=0,APP={};
     function askText(o,cb){cb('Renamed');}
+    function deckMadeNew(){made++;}
     function savedByName(){return null;}
     function loadDraft(){return null;}
     function draftGet(){return null;}
@@ -62,9 +66,9 @@ def test_naming_a_fresh_file_does_not_save_it():
     var NEW_SAYS={deck:'New presentation'};
     """ + fn + """
     askNewFileName();
-    console.log(JSON.stringify({name:pres.name,writes:writes}));
+    console.log(JSON.stringify({name:pres.name,writes:writes,made:made}));
     """
-    assert _node(body) == {"name": "Renamed", "writes": 0}
+    assert _node(body) == {"name": "Renamed", "writes": 0, "made": 1}
 
 PRELUDE = """
 function askNewFileName(){}

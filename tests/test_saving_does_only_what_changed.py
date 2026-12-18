@@ -432,8 +432,8 @@ def test_a_rename_waits_for_the_copies_it_has_to_carry():
     # the project keeps a deck's copies under its NAME: a rename written
     # before the lean boot's copies arrived dropped every one of them
     js = assets.deck_js()
-    for head in ("  function renamePresentation(nm){",
-                 "  function renamePresByName(old,nm){"):
+    for head in ("  function renamePresentation(nm,quiet){",
+                 "  function renamePresByName(old,nm,quiet){"):
         body = js.split(head, 1)[1].split("\n  }\n", 1)[0]
         assert "if(renameNeedsCopies()) return false;" in body, head
     need = js.split("  function renameNeedsCopies(){", 1)[1].split("\n  }", 1)[0]

@@ -151,7 +151,9 @@
         else lbSumPut(x.el,x.want);
       });
     });
-    /* the words the file keeps are the words on the page */
+    /* the words the file keeps are the words on the page (a total is no
+       step, so nothing else says they changed) */
+    if(tx.__jvJ) tx.__jvJ.dirty=true;
     if(tx.__jvFlush) tx.__jvFlush();
     return true;
   }

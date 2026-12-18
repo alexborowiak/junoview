@@ -11,9 +11,8 @@
      Insert citation opens the Citations pane, and its Cite puts the
      citation where the caret was in the text, not at the end of a box.
      References › Bibliography puts the reference list (a "References"
-     heading and an entry a paragraph, hanging) where the caret is, and
-     pressing it again brings the list up to date in place, as Contents is
-     brought up to date. */
+     heading and an entry a paragraph, hanging) where the caret is. From
+     then on the list follows the citations (lbBibFollow). */
   /* every section's words, for the numbering */
   function lbCiteTexts(){
     if(!isLogbook()) return [];
@@ -23,9 +22,21 @@
       return textPage(lbFlowOf(r.id),0).t||'';
     });
   }
+  /* What the page writes into the words to draw them joins the step of
+     their undo it was for (lbGapQuiet). The steps ahead stay: drawing is
+     the same again when a redo comes to it. */
+  function lbDrawJoin(tx,fn){
+    var j=tx.__jvJ,re=j?j.re.slice():null;
+    lbGapQuiet(tx,fn);
+    if(j) j.re=re;
+  }
   /* each [@key] in a column drawn as what it reads */
   function lbCiteDecorate(tx){
-    if(!tx||String(tx.textContent).indexOf('[@')<0&&String(tx.textContent).indexOf('\\cite')<0){
+    lbCiteStyleShow();
+    if(tx) lbDrawJoin(tx,function(){lbCiteDraw(tx);});
+  }
+  function lbCiteDraw(tx){
+    if(String(tx.textContent).indexOf('[@')<0&&String(tx.textContent).indexOf('\\cite')<0){
       $$('.lb-cite',tx).forEach(lbCiteLabel);
       return;
     }
@@ -124,7 +135,107 @@
     lbSettleSoon(0);
     return true;
   }
-  /* Bibliography: the reference list at the caret, or brought up to date
+  /* ---- The list follows the citations ----
+     A citation added, moved or deleted changes the numbers in the text, and
+     the list changes with it. It is drawing rather than typing, so it joins
+     the step of the words' undo that moved the citation. An entry that has
+     been edited by hand is not one the library gives, and a list holding
+     one is left as it is; the Bibliography button still writes it afresh. */
+  var LB_BIB_NONE='Cite a source (References › Insert citation), then press Bibliography again';
+  /* an entry less its number and the letter after its year */
+  function lbBibKey(t){
+    return String(t||'').replace(/^\s*(?:\[\d+\]|\d+\.)\s*/,'')
+      .replace(/(\d{4})[a-z](?![a-z0-9])/g,'$1').replace(/\s+/g,' ').trim();
+  }
+  /* the entries a list should hold, given the ones it has (their words),
+     or null to leave it; `st`: the style they were written in */
+  function lbBibWant(have,st){
+    var want=bibListParts(),lib=bibLib(),known={};
+    function same(a,b){
+      return String(a||'').replace(/\s+/g,' ').trim()
+        ===String(b||'').replace(/\s+/g,' ').trim();}
+    if(!want.length) want=[{text:LB_BIB_NONE,html:esc(LB_BIB_NONE)}];
+    if(want.length===have.length
+       &&want.every(function(w,i){return same(w.text,have[i]);})) return null;
+    known[lbBibKey(LB_BIB_NONE)]=1;
+    [citeCfg().style,st].forEach(function(s){
+      if(s) Object.keys(lib).forEach(function(k){
+        known[lbBibKey(citeStyleHouse(s)?csText(citeStyleEntry(s,lib[k],''))
+          :bibFormat(lib[k]))]=1;});
+    });
+    return have.every(function(h){return known[lbBibKey(h)];})?want:null;
+  }
+  function lbBibFollow(tx,st){
+    var ps=tx?$$('p[data-st="bib"]',tx):[],did=false;
+    if(ps.length){
+      var s=window.getSelection(),
+        at=s&&s.rangeCount&&document.activeElement===tx?s.anchorNode:null,
+        want=at&&ps.some(function(p){return p.contains(at);})?null
+          :lbBibWant(ps.map(function(p){return p.textContent;}),st);
+      if(want){
+        lbDrawJoin(tx,function(){
+          var last=null;
+          want.forEach(function(w,i){
+            var p=ps[i];
+            if(!p){
+              p=document.createElement('p');p.className=ps[0].className;
+              p.setAttribute('data-st','bib');
+              last.parentNode.insertBefore(p,last.nextSibling);
+            }
+            if(p.textContent!==w.text) p.innerHTML=w.html;
+            last=p;
+          });
+          ps.slice(want.length).forEach(function(p){p.remove();});
+        });
+        if(tx.__jvJ) tx.__jvJ.dirty=true;
+        did=true;
+      }
+    }
+    lbBibOthers(tx?tx._lbKey:null,st);
+    return did;
+  }
+  /* ...and in the sections that are not on the page */
+  function lbBibOthers(live,st){
+    lbSecList().forEach(function(r){
+      if(r.id===live) return;
+      var fl=lbFlowOf(r.id);
+      if(String(fl.html||'').indexOf('data-st="bib"')<0) return;
+      var ps=parasFrom(fl,fl.text,fl.html),f=-1,n=0;
+      ps.forEach(function(p,k){if(p.st==='bib'){if(f<0) f=k;n++;}});
+      if(f<0) return;
+      var want=lbBibWant(ps.filter(function(p){return p.st==='bib';})
+        .map(function(p){return paraPlain(p.h);}),st);
+      if(!want) return;
+      ps=ps.filter(function(p,k){return p.st!=='bib'||k===f;});
+      ps.splice.apply(ps,[f,1].concat(want.map(function(w){
+        return paraNew({st:'bib'},w.html);})));
+      parasStore(fl,0,ps);
+      markDirty(true);
+    });
+  }
+  /* the style changed, from `st`: the marks and the list in the new one */
+  function lbBibStyled(st){
+    var tx=lbTx();
+    if(!tx){lbBibOthers(null,st);return;}
+    lbCiteDecorate(tx);
+    if(lbBibFollow(tx,st)&&tx.__jvFlush) tx.__jvFlush();
+    else if(!tx.isContentEditable) lbBibStore(tx);
+    lbSettleSoon(0);
+  }
+  /* (a text that is not being typed in has no commit of its own) */
+  function lbBibStore(tx){
+    if(!tx.querySelector('p[data-st="bib"]')) return;
+    var c=lbCaretGet();
+    if(tx._beginEdit) tx._beginEdit();
+    if(tx.__jvJ) tx.__jvJ.dirty=true;
+    if(tx.__jvFlush) tx.__jvFlush();
+    if(c) lbCaretPut(c);
+  }
+  function lbCiteStyleShow(){
+    var ls=$('#lb-cite-style'),st=citeCfg().style;
+    if(ls&&ls.options.length&&ls.value!==st) ls.value=st;
+  }
+  /* Bibliography: the reference list at the caret, or written afresh
      where it is */
   function lbBibInsert(){
     var tx=lbEnsureEditor();
@@ -136,7 +247,7 @@
     var head=(typeof citeStyleOf==='function'&&citeStyleOf(citeCfg().style).head)||'References';
     var html='<p data-st="bibh">'+esc(head)+'</p>'+(lines.length
       ?lines.map(function(l){return '<p data-st="bib">'+l+'</p>';}).join('')
-      :'<p data-st="bib">Cite a source (References › Insert citation), then press Bibliography again</p>');
+      :'<p data-st="bib">'+esc(LB_BIB_NONE)+'</p>');
     var ps=paraEls(tx),f=-1,l=-1;
     ps.forEach(function(p,k){
       var st=p.getAttribute('data-st')||'';
@@ -160,19 +271,8 @@
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
     lbSettleSoon(0);
-    toast(f<0?'References added — press Bibliography again to bring them up to date'
-      :'References brought up to date',5000);
-  }
-  /* a list already in the words is brought up to date (the style
-     changed), never one put in where there was none */
-  function lbBibRefresh(){
-    var tx=lbTx();
-    if(!tx||!tx.querySelector('p[data-st="bibh"],p[data-st="bib"]')) return;
-    var s=window.getSelection(),keep=null;
-    try{keep=(typeof lbCaretGet==='function')?lbCaretGet():null;}catch(e){keep=null;}
-    lbBibInsert();
-    if(keep&&typeof lbCaretPut==='function') try{lbCaretPut(keep);}catch(e){}
-    void s;
+    toast(f<0?'References added. The list changes as you cite'
+      :'References written again',5000);
   }
   function lbCiteBoot(){
     /* References › Citations › Style */

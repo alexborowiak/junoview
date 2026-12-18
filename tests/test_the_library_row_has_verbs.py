@@ -45,8 +45,8 @@ def test_renaming_one_you_are_not_in(out):
     `pres`. The deck on screen still goes through it (only it carries
     the unflushed edits, the dirty mark and the title bar); everything
     else makes the same moves without them."""
-    assert "  function renamePresByName(old,nm){" in out
-    assert "    if(pres&&pres.name===old) return renamePresentation(nm);" in out
+    assert "  function renamePresByName(old,nm,quiet){" in out
+    assert "    if(pres&&pres.name===old) return renamePresentation(nm,quiet);" in out
     # the same collision guard as the live rename
     assert ("    var taken=allSaved().map(function(p){return p.name;})\n"
             "      .concat(draftNames());") in out

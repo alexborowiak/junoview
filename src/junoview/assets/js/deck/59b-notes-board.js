@@ -467,7 +467,7 @@
   function jnSaveSay(pending){
     var el=document.getElementById('deck-status'),t=el?el.textContent||'':'';
     var full=t?t.charAt(0).toUpperCase()+t.slice(1):'';
-    if(/^NOT saved/.test(t)) return ['Not saved: the browser is full','bad',full];
+    if(/^Not saved/.test(t)) return ['Not saved: the browser is full','bad',full];
     if(/^click to reopen/.test(t)) return ['','',''];
     if(pending||/^unsaved — saving/.test(t))
       return ['Saving…','busy',full||'On their way'];
@@ -594,8 +594,43 @@
       saveSay();
     }
     function field(f,v){
+      if(NOTE_OWN&&NOTE_OWN.indexOf(f)>=0) ownStep();
       if(v===null||v===''||v===0) delete note[f]; else note[f]=v;
       commit(true);drawChips();drawActs();
+    }
+    /* ---- What is not words: steps of its own while it is open ----
+       A picture added or taken away, a colour, a label, a pin, a reminder:
+       each is a step, which Ctrl+Z takes back and Ctrl+Y gives again. The
+       words keep their own steps (itemsKey, the text's journal), which
+       come first while the focus is in them. */
+    var NOTE_OWN=['color','labels','pin','due','told','pics','fold'];
+    var ownWas=[],ownNext=[];
+    function ownState(){
+      var s={};
+      NOTE_OWN.forEach(function(f){if(note[f]!=null) s[f]=note[f];});
+      return JSON.stringify(s);
+    }
+    function ownStep(){
+      ownWas.push(ownState());
+      if(ownWas.length>100) ownWas.shift();
+      ownNext=[];
+      /* the button pressed may be drawn away: the note keeps the keys */
+      setTimeout(function(){
+        if(done||root.contains(document.activeElement)) return;
+        if(!root.hasAttribute('tabindex')) root.tabIndex=-1;
+        try{root.focus({preventScroll:true});}catch(e){}
+      },0);
+    }
+    function ownHistory(back){
+      var from=back?ownWas:ownNext,to=back?ownNext:ownWas;
+      if(!from.length) return false;
+      to.push(ownState());
+      var s=JSON.parse(from.pop());
+      NOTE_OWN.forEach(function(f){
+        if(s[f]!=null) note[f]=s[f]; else delete note[f];});
+      jnPaint(root,note.color);
+      drawPics();drawChips();drawActs();commit(true);
+      return true;
     }
     /* pictures */
     function drawPics(){
@@ -614,6 +649,7 @@
         x.title='Remove this picture';x.setAttribute('aria-label',x.title);
         x.addEventListener('click',function(e){
           e.stopPropagation();
+          ownStep();
           note.pics=note.pics.filter(function(q){return q!==p;});
           if(!note.pics.length) delete note.pics;
           drawPics();commit(true);
@@ -626,6 +662,7 @@
       Promise.all(list).then(function(got){
         got=got.filter(Boolean);
         if(!got.length){toast('That picture could not be read');return;}
+        ownStep();
         note.pics=(note.pics||[]).concat(got);
         drawPics();commit(true);
       },function(){toast('That picture could not be read');});
@@ -984,12 +1021,14 @@
       field('due',v||null);
     }
     function labelSet(l,on){
+      ownStep();
       var ls=(note.labels||[]).filter(function(x){return x!==l;});
       if(on) ls.push(l);
       if(ls.length) note.labels=ls; else delete note.labels;
       commit(true);drawChips();
     }
     function togglePin(){
+      ownStep();
       if(note.pin) delete note.pin; else {note.pin=1;delete note.arch;}
       commit(true);drawActs();
     }
@@ -1277,6 +1316,14 @@
       if((e.ctrlKey||e.metaKey)&&!e.altKey){
         var k=e.key.toLowerCase();
         if(k==='s'){commit(true);return;}        /* the file's own save */
+        /* off the words (a field undoes its own typing): the note's
+           other steps (ownHistory) */
+        var t=e.target,typing=!!t&&(t.isContentEditable||t.tagName==='TEXTAREA'
+          ||(t.tagName==='INPUT'&&/^(text|search|number|date|url|email)$/
+            .test(t.type)));
+        if(!ro&&!typing&&!e.defaultPrevented&&(k==='z'||k==='y')
+           &&ownHistory(k==='z'&&!e.shiftKey)){
+          e.preventDefault();e.stopPropagation();return;}
         if(k==='enter'){e.preventDefault();e.stopPropagation();close();return;}
       }
       if(e.key==='Escape'&&!e.defaultPrevented){
@@ -1495,7 +1542,8 @@
     }
     var foot=jnEl('div','jn-dr-foot');
     foot.appendChild(jnEl('span','jn-spring'));
-    foot.appendChild(jnBtn('','Cancel','Close without adding the drawing (Esc)',shut));
+    foot.appendChild(jnBtn('','Cancel','Close without adding the drawing (Esc)',
+      leave));
     var add=jnBtn(bic('plus'),'Add drawing','Add the drawing to the note',function(){
       /* the part drawn on, with a margin, not the whole sheet */
       var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -1515,9 +1563,17 @@
     },'primary');
     foot.appendChild(add);
     function shut(){sh.remove();}
+    /* lines drawn are asked about before they go: nothing brings them back */
+    function leave(){
+      if(!strokes.length){shut();return;}
+      askYes({title:'Throw the drawing away?',
+        what:'It is not in the note yet.',ok:'Throw away',
+        cancel:'Keep drawing',danger:true},function(y){
+        if(y===true) shut(); else try{sh.focus();}catch(e){}});
+    }
     sh.addEventListener('keydown',function(e){
       e.stopPropagation();
-      if(e.key==='Escape'){e.preventDefault();shut();}
+      if(e.key==='Escape'){e.preventDefault();leave();}
       var k=e.key.toLowerCase();
       if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();un.click();}
       if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();re.click();}

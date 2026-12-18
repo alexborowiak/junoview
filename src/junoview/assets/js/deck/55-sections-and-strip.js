@@ -3838,10 +3838,21 @@
   var playBtn=$('#dc-play');
   if(playBtn) playBtn.addEventListener('click',function(){
     setUIMode('view');});
-  var undoBtn=$('#dc-undo');
-  if(undoBtn) undoBtn.addEventListener('click',undo);
-  var redoBtn=$('#dc-redo');
-  if(redoBtn) redoBtn.addEventListener('click',redo);
+  /* A press leaves the keyboard where it was. In a logbook the caret stays
+     in the words, whose own undo answers; anywhere else the button lets go
+     of the focus, or the next space typed would press it again. */
+  function histBtnWire(b,back){
+    if(!b) return;
+    b.addEventListener('mousedown',function(e){
+      if(lbEditor()) e.preventDefault();});
+    b.addEventListener('click',function(e){
+      var ed=histOnFiles()?null:lbEditor();
+      if(ed) edHistory(ed,back); else if(back) undo(); else redo();
+      if(e.detail) b.blur();
+    });
+  }
+  histBtnWire($('#dc-undo'),true);
+  histBtnWire($('#dc-redo'),false);
   var exitBtn=$('#deck-exit');
   if(exitBtn) exitBtn.addEventListener('click',function(){
     setUIMode('edit');});

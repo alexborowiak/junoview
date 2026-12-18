@@ -816,6 +816,11 @@
     /* a table's totals follow the numbers above them; what one now
        says may be wider, so the text is settled once more */
     if(txc&&lbSumSync(txc)) lbSettleSoon(0);
+    /* and the reference list its citations */
+    if(txc&&lbBibFollow(txc)){
+      if(txc.__jvFlush) txc.__jvFlush();
+      lbSettleSoon(0);
+    }
     var changed=lbPageCount(r.n,c.key);
     /* the pictures in line are drawn where their lines now are */
     var moved=!changed&&lbObjPlace(d2);

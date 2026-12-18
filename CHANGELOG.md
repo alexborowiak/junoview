@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+### Work is kept, and Undo brings it back
+
+- A logbook's Undo no longer empties the page, and its Undo and Redo
+  buttons no longer press again with every space typed.
+- In File control, Undo takes back a rename, a delete, a move and a
+  picture taken out of an album. While File control is open, Undo acts on
+  it, never on the file behind it.
+- Undo brings back a note's colour, labels, pin, reminder and pictures,
+  the first words typed into a project's text file, a recolour of a
+  picture, an Update of figures and the References pane after an undo. A
+  pause while typing in a slide box makes its own step.
+- Read only protects a file: it cannot be typed into, slides cannot be
+  added or deleted, and a bar says so with Allow edits. Read only stays
+  ticked in a project downloaded as one file.
+- A name that is already taken keeps what you typed and says why, in New
+  presentation, Rename, a new project and a project's files.
+- A click outside, or Esc, no longer throws away an equation, Markdown, a
+  source or a drawing being written; a drawing asks first.
+- A notebook opened from this computer can be opened again after a
+  refresh, from the message or from Home.
+- A presentation in front stays in front after a refresh with no network.
+- Speaker notes go onto the slides made from a collection.
+- Storage full says Not saved and names the right button.
+
+### Projects and Home
+
+- A project can be closed from inside it, by the × beside its name.
+- A new project no longer opens another project too, or leaves an empty
+  "presentation" beside it.
+- Home shows your projects and files at once, from the last time, while
+  the rest of Junoview starts.
+
+### Slides
+
+- Highlight takes the presentation's own colours.
+- Text colour always opens on the words' colour.
+- A table shows numbers as you typed them until you set its decimals.
+- A table's right-click has Add row, Add column, Remove row, Remove
+  column and Merge cells.
+
 ### Photo albums, and notes on each picture
 
 - A photo album is a set of a project's pictures. Each picture stays where

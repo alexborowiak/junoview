@@ -219,7 +219,7 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
       .map(e=>e.innerText.trim())""")
     assert menu == ["sea-ice", "Present", "Rename", "Open without the project",
                     "Duplicate here", "Save a copy elsewhere\u2026",
-                    "Save as own file", "Delete"], menu
+                    "Take out of the project", "Delete"], menu
     # an icon on every row
     assert pg.evaluate("""()=>[...document.querySelectorAll(
       '.sh-menu .vw-opt')].filter(e=>e.offsetParent).every(
@@ -283,7 +283,7 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
     time.sleep(0.8)
     assert "sea-ice" not in _top(pg), _top(pg)
     assert [r[0] for r in _rows(pg)] == want, _rows(pg)
-    # Delete asks, and offers Save as own file instead
+    # Delete asks, and offers taking it out of the project instead
     click(pg, "#deck-folder .fdp-row .fdp-more", 2)    # the logbook
     time.sleep(0.3)
     click(pg, ".sh-menu .fdp-del")
@@ -293,8 +293,8 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
       .textContent,[...document.querySelectorAll('#ask-dlg button')]
       .filter(b=>b.offsetParent).map(b=>b.textContent.trim())]""")
     assert q[0] == "Delete \u201cpost-doc\u201d?", q
-    assert "Save as own file" in q[1] and "Delete" in q[1], q
-    click(pg, "#ask-dlg button", text="Save as own file")
+    assert "Take out of the project" in q[1] and "Delete" in q[1], q
+    click(pg, "#ask-dlg button", text="Take out of the project")
     time.sleep(1.0)
     assert "post-doc" not in [r[0] for r in _rows(pg)], _rows(pg)
     # out of the binder, named as it read there ("post-doc" is taken by

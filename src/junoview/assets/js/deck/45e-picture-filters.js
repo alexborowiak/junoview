@@ -289,44 +289,58 @@
     }
     [hb,hs,hr,ht].forEach(function(h){optSection(h,true);});
     if(pfxRows) pfxRows.forEach(function(r){r.sync();});
-    /* recolour: drawn chips, each the picture in those two colours */
-    hr.innerHTML='';
-    var g=document.createElement('div');g.className='pfx-duos';
-    function duo(words,d){
-      var b=document.createElement('button');
-      b.type='button';b.className='pfx-duo'+((d?pfxSame(p.du,d):!p.du)?' on':'');
-      b.title=words;b.setAttribute('aria-label',words);
-      b.setAttribute('aria-pressed',String(d?pfxSame(p.du,d):!p.du));
-      if(d) b.style.background='linear-gradient(90deg,'+tokVal(d[0])+','+tokVal(d[1])+')';
-      else b.classList.add('is-none');
-      b.addEventListener('mouseenter',function(){
-        pvShow(function(x){pfxSet(x,function(q){if(d) q.du=d; else delete q.du;});});});
-      b.addEventListener('mouseleave',function(){pvEnd(false);});
-      b.addEventListener('click',function(e){
-        e.stopPropagation();pvEnd(true);
-        picApply(function(q){if(d) q.du=d.slice(); else delete q.du;});});
-      g.appendChild(b);
+    /* recolour: drawn chips, each the picture in those two colours. A
+       hover's preview draws this panel again, so the chips are kept and
+       only marked: built again, the one under the pointer would be gone
+       before its click, and the preview would stay with no undo step */
+    var rec=pfxRecolours();
+    var rk=rec.map(function(r){return r[0]+tokVal(r[1][0])+tokVal(r[1][1]);}).join('|');
+    if(hr.__jvKey===rk&&hr.querySelector('.pfx-duos')){
+      $$('.pfx-duo',hr).forEach(function(b){
+        var on=b.__jvDuo?pfxSame(p.du,b.__jvDuo):!p.du;
+        b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
+      var dw=Array.isArray(p.du)?p.du:['#000000','#ffffff'];
+      $$('.pfx-well input',hr).forEach(function(w,i){
+        w.value=toHex(parseColor(tokVal(dw[i]))||{r:0,g:0,b:0});});
+    } else {
+      hr.innerHTML='';hr.__jvKey=rk;
+      var g=document.createElement('div');g.className='pfx-duos';
+      var duo=function(words,d){
+        var b=document.createElement('button');
+        b.type='button';b.className='pfx-duo'+((d?pfxSame(p.du,d):!p.du)?' on':'');
+        b.title=words;b.setAttribute('aria-label',words);b.__jvDuo=d;
+        b.setAttribute('aria-pressed',String(d?pfxSame(p.du,d):!p.du));
+        if(d) b.style.background='linear-gradient(90deg,'+tokVal(d[0])+','+tokVal(d[1])+')';
+        else b.classList.add('is-none');
+        b.addEventListener('mouseenter',function(){
+          pvShow(function(x){pfxSet(x,function(q){if(d) q.du=d; else delete q.du;});});});
+        b.addEventListener('mouseleave',function(){pvEnd(false);});
+        b.addEventListener('click',function(e){
+          e.stopPropagation();pvEnd(true);
+          picApply(function(q){if(d) q.du=d.slice(); else delete q.du;});});
+        g.appendChild(b);
+      };
+      duo('No recolour',null);
+      rec.forEach(function(r){duo(r[0],r[1]);});
+      hr.appendChild(g);
+      [['Dark',0],['Light',1]].forEach(function(q){
+        var l=document.createElement('label');l.className='pfx-well';
+        l.appendChild(document.createTextNode(q[0]+' '));
+        var w=document.createElement('input');w.type='color';w.className='fp-well';
+        var d=Array.isArray(p.du)?p.du:['#000000','#ffffff'];
+        w.value=toHex(parseColor(tokVal(d[q[1]]))||{r:0,g:0,b:0});
+        w.title=q[0]==='Dark'?'The colour the dark parts are drawn in'
+          :'The colour the light parts are drawn in';
+        w.setAttribute('aria-label',w.title);
+        function put(quiet){
+          picApply(function(x){
+            var e=(Array.isArray(x.du)?x.du:['#000000','#ffffff']).slice();
+            e[q[1]]=w.value;x.du=e;},null,quiet);}
+        w.addEventListener('input',function(){put(true);});
+        w.addEventListener('change',function(){put(false);});
+        l.appendChild(w);hr.appendChild(l);
+      });
     }
-    duo('No recolour',null);
-    pfxRecolours().forEach(function(r){duo(r[0],r[1]);});
-    hr.appendChild(g);
-    [['Dark',0],['Light',1]].forEach(function(q){
-      var l=document.createElement('label');l.className='pfx-well';
-      l.appendChild(document.createTextNode(q[0]+' '));
-      var w=document.createElement('input');w.type='color';w.className='fp-well';
-      var d=Array.isArray(p.du)?p.du:['#000000','#ffffff'];
-      w.value=toHex(parseColor(tokVal(d[q[1]]))||{r:0,g:0,b:0});
-      w.title=q[0]==='Dark'?'The colour the dark parts are drawn in'
-        :'The colour the light parts are drawn in';
-      w.setAttribute('aria-label',w.title);
-      function put(quiet){
-        picApply(function(x){
-          var e=(Array.isArray(x.du)?x.du:['#000000','#ffffff']).slice();
-          e[q[1]]=w.value;x.du=e;},null,quiet);}
-      w.addEventListener('input',function(){put(true);});
-      w.addEventListener('change',function(){put(false);});
-      l.appendChild(w);hr.appendChild(l);
-    });
     /* the see-through colour: picked from the picture */
     ht.innerHTML='';
     var pk=document.createElement('button');

@@ -31,7 +31,8 @@ def test_only_a_marked_run_keeps_its_background(out):
 
 def test_the_highlighter_and_its_doors(out):
     fn = out.split("  function highlightSelection(col){")[1].split("\n  }\n")[0]
-    assert "document.execCommand('hiliteColor',false,col||'transparent');" in fn
+    assert ("document.execCommand('hiliteColor',false,\n"
+            "      col?(tokVal(col)||col):'transparent');") in fn
     assert "else sp.setAttribute('data-hl','1');" in fn
     assert "return [['text','Text'],['highlight','Highlight']];" in out
     assert "applyColourTarget(mode,rc.dataset.c);" in out

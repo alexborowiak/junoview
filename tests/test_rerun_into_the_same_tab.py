@@ -464,15 +464,13 @@ def test_the_refresh_toast_names_each_file_once():
                  [[["sea_ice.ipynb"]], [["sea_ice.ipynb", "other.ipynb"]],
                   [["a.ipynb", "b.ipynb", "c.ipynb"]],
                   [["a", "b", "c", "d", "e", "f"]], [1], [2]])
-    assert got[0] == ("sea_ice.ipynb, opened from this computer, cannot "
-                      "come back after a refresh: open sea_ice.ipynb again")
+    assert got[0] == ("sea_ice.ipynb, opened from this computer, was "
+                      "closed by the refresh")
     assert got[1] == ("sea_ice.ipynb and other.ipynb, opened from this "
-                      "computer, cannot come back after a refresh: open "
-                      "sea_ice.ipynb and other.ipynb again")
+                      "computer, were closed by the refresh")
     assert got[2].startswith("a.ipynb, b.ipynb and c.ipynb, opened from")
     assert got[3] == ("a, b, c and 3 more notebooks, opened from this "
-                      "computer, cannot come back after a refresh: open the "
-                      "6 files again")
+                      "computer, were closed by the refresh")
     # an older record, a count only: no "it" or "them"
     assert got[4].endswith("open the notebook again")
     assert got[5].endswith("open the notebooks again")

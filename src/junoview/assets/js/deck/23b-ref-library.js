@@ -611,6 +611,12 @@
         return !!rlBibOf(f.text)[k];});
       return !!rlDeckBib(arg).own[k];
     }
+    function had(){
+      if(where==='global') return rlEntries();
+      if(where!=='proj') return rlDeckBib(arg).own;
+      return rlProjBibs(arg).reduce(function(o,f){
+        return Object.assign(o,rlBibOf(f.text));},{});
+    }
     function put(pairs){
       if(where==='global') rlPutAll(pairs);
       else if(where==='proj') rlProjPutAll(arg,pairs);
@@ -638,9 +644,9 @@
         citeFilePick(function(text,name){
           var got=bibParse(text),ks=Object.keys(got.entries);
           if(!ks.length){rlSay('No BibTeX entries in '+(name||'that file'));return;}
-          put(ks.map(function(k){return [k,got.entries[k]];}));
-          rlSay('Read '+ks.length+' entr'+(ks.length===1?'y':'ies')+' from '
-            +name+(got.bad?(' — '+got.bad+' could not be read'):''),6000);
+          var t=bibTake(had(),got.entries,name,got.bad);
+          if(t.put.length) put(t.put);
+          rlSay(t.said,t.ms);
         });}));
     acts.appendChild(rlBtn('download','Export .bib','Save '+into+' as a BibTeX '
       +'file',function(){rlExport(where,arg);}));

@@ -492,8 +492,8 @@ def test_the_folder_on_disk_follows_edits_and_files_taken_out(page):
     click(pg, "#sht-contents")
     _on_page(pg)
     click(pg, "#deck-folder .fdp-row[data-deck='Climate - Results'] .fdp-more")
-    # the menu entry reads "Save as own file"
-    click(pg, ".sh-menu .vw-opt", text="Save as own file")
+    # the menu entry reads "Take out of the project"
+    click(pg, ".sh-menu .vw-opt", text="Take out of the project")
     pg.wait_for_function("""async()=>{const d=await (await navigator.storage
       .getDirectory()).getDirectoryHandle('Climate.junoview');
       try{await d.getFileHandle('Results.junoview.html');return false;}
@@ -1114,7 +1114,7 @@ def test_a_binders_file_menu_and_label_say_what_is_on_screen(page):
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
                          timeout=5000)
     ask = pg.evaluate("document.getElementById('ask-dlg').innerText")
-    assert "Delete “Intro”?" in ask and "Save as own file" in ask
+    assert "Delete “Intro”?" in ask and "Take out of the project" in ask
     click(pg, "#ask-ok")
     time.sleep(1.5)
     assert pg.evaluate("SemApp.deckState().name") == "Climate - Methods"

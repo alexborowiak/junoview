@@ -29,8 +29,9 @@ PART = "js/deck/64b-collection-slides.js"
 
 CPS_FNS = (
     "cpsHash", "cpsPlain", "cpsNoteParts", "cpsTitle", "cpsWant",
-    "cpsById", "cpsWanted", "cpsUnderNotes", "cpsKnownIds", "cpsColSig",
-    "cpsSlideItem", "cpsShows", "cpsTextHash", "cpsEdited", "cpsGeom",
+    "cpsById", "cpsWanted", "cpsUnderNotes", "cpsSayOf", "cpsKnownIds", "cpsColSig",
+    "cpsSlideItem", "cpsShows", "cpsTextHash", "cpsCtSet", "cpsEdited",
+    "cpsGeom",
     "cpsPartsOf", "cpsPartsWant", "cpsMetrics", "cpsSection", "cpsCellKind",
     "cpsSlidesFor", "cpsStamp", "cpsTitleSlide", "cpsBuildDeck",
     "cpsDiff", "cpsRankOf", "cpsOrdered", "cpsInsertAt", "cpsUnlinkBox",
@@ -134,6 +135,40 @@ var model={name:'blocking',kind:'collection',slides:[],items:[
 # ---------------------------------------------------------------------------
 # the part, its place and its doors
 # ---------------------------------------------------------------------------
+
+def test_a_chart_keeps_its_type_through_link_and_unlink():
+    # a chart's ct is its type; the collection's word hash is a text box's
+    out = _run("""
+var deck={slides:[{annots:[
+  {k:'chart',ct:'pie',ci:'a',cr:'body',cats:['x'],series:[]},
+  {k:'text',text:'hi',ci:'b',cr:'body',ct:'zz'}]}]};
+cpsCtSet(deck.slides[0].annots[0]);
+var kept=deck.slides[0].annots[0].ct;
+var edited=[cpsEdited(deck.slides[0].annots[0]),
+  cpsEdited(deck.slides[0].annots[1])];
+cpsUnlink(deck);
+console.log(JSON.stringify({kept:kept,edited:edited,
+  after:deck.slides[0].annots.map(function(a){return a.ct||null;})}));
+""")
+    assert out == {"kept": "pie", "edited": [False, True],
+                   "after": ["pie", None]}
+
+
+def test_a_box_speaker_notes_go_onto_its_slide():
+    # a box's own speaker notes (written on the canvas) reach its slide,
+    # before its linked items, and alone when those are left out
+    out = _run(MODEL + """
+model.items[0].say='Say this first';
+model.items[2].say='Only words';
+var d=make(model,['a','c']);
+var e=make(model,['a','c'],{under:'none',title:false});
+console.log(JSON.stringify({a:byCi(d,'a').notes,c:byCi(d,'c').notes,
+  none:byCi(e,'a').notes,cs:byCi(e,'a').cs||null}));
+""")
+    assert out == {"a": "Say this first\n\nwhy it matters",
+                   "c": "Only words", "none": "Say this first",
+                   "cs": None}
+
 
 def test_it_is_a_deck_part_right_after_collections():
     parts = assets.DECK_PARTS
