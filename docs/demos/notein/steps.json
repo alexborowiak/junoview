@@ -1,16 +1,16 @@
 [
  {
   "img": "step-1.webp",
-  "caption": "Objects tab: click From notes",
+  "caption": "Insert tab: click From notes",
   "alt": "The Sea ice talk with the Notes pane beside the slide: each note has a Paste in and a Link in button.",
   "ring": [
-   215,
-   92,
-   112,
-   99
+   688,
+   73,
+   87,
+   70
   ],
   "zoom": [
-   0,
+   352,
    0,
    760,
    570
@@ -21,14 +21,14 @@
   "caption": "Click Link in under the note",
   "alt": "The note Opening line on the slide in a pale yellow box, and the Link in button pressed under the same note in the Notes pane.",
   "ring": [
-   1300,
-   677,
-   242,
-   50
+   1399,
+   590,
+   179,
+   40
   ],
   "zoom": [
    840,
-   372,
+   325,
    760,
    570
   ]
@@ -38,14 +38,14 @@
   "caption": "Double-click the note on the slide and type",
   "alt": "The note Opening line open over the slide, with new words typed in the note.",
   "ring": [
-   212,
-   76,
-   1149,
-   389
+   262,
+   229,
+   1076,
+   552
   ],
   "zoom": [
-   182,
-   0,
+   196,
+   35,
    1209,
    907
   ]
@@ -55,14 +55,14 @@
   "caption": "The slide changes with the note",
   "alt": "The slide and the Notes pane both showing the new words of the note Opening line.",
   "ring": [
-   309,
-   392,
-   383,
-   91
+   529,
+   467,
+   368,
+   85
   ],
   "zoom": [
-   120,
-   152,
+   333,
+   224,
    760,
    570
   ]

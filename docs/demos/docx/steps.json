@@ -2,16 +2,16 @@
  {
   "img": "step-1.webp",
   "caption": "Click Logbooks on Home, then Open/Import",
-  "alt": "Home with Logbooks chosen: the New logbook, Open a Word file and Open/Import buttons above the list of logbooks.",
+  "alt": "Home with Logbooks chosen: the New logbook and Open/Import buttons above the list of logbooks, which holds Field notes.",
   "ring": [
-   234,
-   210,
-   275,
-   82
+   241,
+   236,
+   226,
+   70
   ],
   "zoom": [
-   92,
-   41,
+   74,
+   61,
    560,
    420
   ]
@@ -19,16 +19,16 @@
  {
   "img": "step-2.webp",
   "caption": "Pick Melt season report.docx to open the file as a logbook",
-  "alt": "The Word file opened as a logbook: the title Melt season report, a heading, a sentence with footnote 1, and a table of September sea ice extent by decade.",
+  "alt": "Open/Import listing the files in the folder Reports: Field notes and Sea ice talk, and Melt season report, a Word file.",
   "ring": [
-   201,
-   691,
-   1197,
-   355
+   39,
+   490,
+   752,
+   133
   ],
   "zoom": [
-   162,
-   103,
+   0,
+   78,
    1276,
    957
   ]
@@ -36,16 +36,16 @@
  {
   "img": "step-3.webp",
   "caption": "Click the comment mark to read Sam's comment",
-  "alt": "The Comments pane beside the logbook, holding Sam's comment from the Word file on the words the last fifteen years, which are highlighted on the page under the comment mark.",
+  "alt": "The Word file opened as a logbook, Melt season report, with the Comments pane beside the page holding Sam's comment on the highlighted words the last fifteen years.",
   "ring": [
-   1140,
-   346,
-   420,
-   140
+   977,
+   28,
+   52,
+   49
   ],
   "zoom": [
-   1040,
-   206,
+   723,
+   0,
    560,
    420
   ]
@@ -53,16 +53,16 @@
  {
   "img": "step-4.webp",
   "caption": "Click File › Word (.docx) to save the logbook for Word",
-  "alt": "The File menu of the logbook, with Word (.docx) under Export beside PDF / print, Open a Word file and Standalone HTML.",
+  "alt": "The File menu of the logbook, with Word (.docx) under Export beside PDF / print, PDF file (.pdf), LaTeX (.tex) and Standalone HTML.",
   "ring": [
-   660,
-   188,
-   190,
-   72
+   813,
+   100,
+   152,
+   58
   ],
   "zoom": [
-   475,
-   14,
+   609,
+   0,
    560,
    420
   ]

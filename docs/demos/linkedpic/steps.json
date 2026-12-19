@@ -1,13 +1,13 @@
 [
  {
   "img": "step-1.webp",
-  "caption": "Click Objects › Image and pick the chart's file",
-  "alt": "A chart picture selected on a slide after Objects › Image; the Object tab above the chart says From sea-ice-september.png.",
+  "caption": "Click Insert › Image and pick the chart's file",
+  "alt": "The Image button on the Insert tab, with the Insert a picture list open under the button: From computer, From notebook, From web, From a PDF and From files.",
   "ring": [
-   6,
-   47,
-   237,
-   67
+   15,
+   73,
+   87,
+   70
   ],
   "zoom": [
    0,
@@ -24,14 +24,14 @@
   "zoom": null
  },
  {
-  "img": "step-1.webp",
+  "img": "step-3.webp",
   "caption": "Select the picture, then click Object › Refresh from file",
   "alt": "The Object tab's Refresh from file button, under the From sea-ice-september.png label.",
   "ring": [
-   6,
-   101,
-   237,
-   64
+   10,
+   105,
+   151,
+   39
   ],
   "zoom": [
    0,
@@ -45,10 +45,10 @@
   "caption": "After Refresh from file: the new chart, same place and size",
   "alt": "The slide's chart now runs to 2024 and has the trend line.",
   "ring": [
-   231,
-   363,
-   1178,
-   526
+   356,
+   342,
+   1110,
+   491
   ],
   "zoom": null
  }

@@ -4,14 +4,14 @@
   "caption": "Click Home › History to see recent saves and checkpoints",
   "alt": "The History panel of a talk called Sea ice talk: a timeline of saves and checkpoints, the newest marked you are here.",
   "ring": [
-   11,
-   258,
-   517,
-   486
+   1358,
+   73,
+   87,
+   70
   ],
   "zoom": [
+   872,
    0,
-   228,
    728,
    546
   ]
@@ -19,15 +19,15 @@
  {
   "img": "step-2.webp",
   "caption": "Click First draft: By slide lists the changes since then",
-  "alt": "History comparing the First draft checkpoint with now: a chart added on slide 2 and a new slide 4.",
+  "alt": "History comparing the First draft checkpoint with now: a picture added on slide 2 and a new slide 4.",
   "ring": [
-   578,
-   467,
-   1011,
-   172
+   56,
+   430,
+   311,
+   71
   ],
   "zoom": [
-   512,
+   0,
    26,
    1088,
    816
@@ -36,18 +36,18 @@
  {
   "img": "step-3.webp",
   "caption": "Click Branch from here and name the branch: Short version",
-  "alt": "A branch called Short version in the History timeline, starting from an older save.",
+  "alt": "The box that Branch from here opens over the History panel, with Short version typed as the name of the branch.",
   "ring": [
-   22,
-   163,
-   492,
-   209
+   354,
+   493,
+   891,
+   85
   ],
   "zoom": [
-   0,
-   53,
-   572,
-   429
+   314,
+   114,
+   971,
+   728
   ]
  },
  {
@@ -55,14 +55,14 @@
   "caption": "Click Pictures, then Put it back beside the deleted slide",
   "alt": "History in the Pictures view, showing slide 3 removed in the newer version, with a Put it back button beside the removed slide.",
   "ring": [
-   1365,
-   457,
-   212,
-   51
+   1342,
+   492,
+   207,
+   50
   ],
   "zoom": [
    1040,
-   272,
+   307,
    560,
    420
   ]

@@ -18,7 +18,7 @@
 .deck[hidden]{display:none!important;}
 /* Parked editor. Back to the collection hides the editor with its deck
    still in hand; display:none would throw away its whole style and layout
-   for Open as slides to rebuild. Parked, it keeps them: hidden to the
+   for Open slides to rebuild. Parked, it keeps them: hidden to the
    page's scripts ([hidden]); its contents skipped (not styled, laid out,
    drawn, focused, found or read out) until shown (content-visibility);
    and its own empty box off the page, where nothing is hit. Nothing
@@ -291,7 +291,7 @@ body.deck-open{overflow:hidden;}
 .deck-qat.qat-c1 .qat-short{display:inline;}
 .deck-qat.qat-c2 .deck-status{display:none;}
 .deck-qat.qat-scroll{overflow-x:auto;overflow-y:hidden;
-  scrollbar-width:thin;}
+  scrollbar-width:thin;overscroll-behavior-x:contain;}
 /* ---- The title row ----
    This bar is the title row, split as PowerPoint splits it. Left: app.js
    moves #open-tabs-row in (Home and the open files, as tabs). Middle: the
@@ -319,11 +319,16 @@ body.deck-open{overflow:hidden;}
    fixed slot); the full words are its tooltip */
 .deck-qat .deck-status{flex:0 4 34ch;width:auto;min-width:11ch;}
 .deck-qat.qat-c1 .open-tabs-row{min-width:160px;}
+/* At the last rung the bar scrolls, so the tabs need not give up their
+   room: the open file's tab stays in sight (squeezed, the strip went to
+   nothing and the file's name was nowhere) and Quick note's caret stays
+   clear of the button after it. */
+.deck-qat.qat-scroll .open-tabs-row{min-width:min-content;}
+.deck-qat.qat-scroll .top-tabstrip{min-width:110px;}
 /* the command search, centred between the tabs and the saving corner. It
    gives up its width before the tabs do (shrink 4, as the readout's). Its
-   floor is where "Search commands" is still whole: the words need a 146px
-   box. */
-.deck-qat .rbn-search{flex:0 4 260px;min-width:150px;height:var(--rbn-btn-h);
+   floor is where "Search" is still whole beside Advanced. */
+.deck-qat .rbn-search{flex:0 4 260px;min-width:168px;height:var(--rbn-btn-h);
   box-sizing:border-box;margin:0 8px;}
 /* building: no ribbon to search, and the panel is narrow */
 .deck.creating .deck-qat .rbn-search{display:none;}
@@ -375,7 +380,10 @@ body.tabs-row-on .deck.creating .deck-qat .qat-name{display:none;}
 .rbn-tabs.rt-c2 .rbn-tab{padding:0 6px;font-size:12px;}
 /* closer again, before the strip gives up and scrolls */
 .rbn-tabs.rt-c3 .rbn-tab{padding:0 3px;}
-.rbn-tabs.rt-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;}
+/* a swipe past the row's start stays in the row: passed on to the page,
+   a touch screen takes it as Back and leaves the file */
+.rbn-tabs.rt-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+  overscroll-behavior-x:contain;}
 /* ---- The zoom, in the tab row ----
    In the tab row it costs no height and is on every tab. Button-high for
    the 28px strip, like Find and Present beside it; editing only, since the
@@ -536,10 +544,14 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
   border:1px solid var(--chrome-line);border-radius:6px;cursor:pointer;
   background:var(--chrome-1);font:12px var(--sans);color:var(--chrome-ink-2);
   white-space:nowrap;}
+/* a readout that asks for a click shows whole: the guides give up the
+   margin that lines them up with the row below (qatAlign), so the readout
+   comes after them instead of over them */
+.deck-qat:has(> .deck-status.unsaved:not(:empty)) .rbn-guides{
+  margin-right:6px!important;}
 .rbn-guides:hover{background:var(--surface-active);color:var(--chrome-ink);}
 .rbn-guides:focus-visible{outline:2px solid var(--cyan);}
 .rbn-guides .bic{width:12px;height:12px;opacity:.8;}
-.deck.kind-notes .rbn-guides{display:none;}
 .rbn-search-find{border-top:1px solid var(--chrome-line);margin-top:3px;}
 .find-where{align-items:center;flex-wrap:wrap;row-gap:4px;}
 .find-sel,.find-num{font:inherit;font-size:12px;padding:2px 4px;
@@ -575,7 +587,10 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
 .print-comments h2{font-size:18pt;margin:0 0 12px;}
 .print-comments h3{font-size:12.5pt;margin:14px 0 4px;}
 .print-comments ul{margin:0 0 6px;padding-left:1.3em;}
-.cmt-name{margin-right:auto;font-size:11.5px;}
+/* the name comments carry: as small and quiet as the words round it
+   (.cmt-link, later in the file, would set the pane's font and accent) */
+.cmt-row .cmt-name{margin-right:auto;font:11.5px var(--sans);
+  color:var(--chrome-ink-2);}
 .cmt-reedit{font-size:11px;margin-left:6px;}
 /* a custom show's length beside its name */
 .pl-cutlen{color:var(--chrome-ink-3);font-size:11px;margin-left:4px;}
@@ -630,6 +645,20 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
 .rbn-tabs .et-hint{align-self:center;font-family:var(--sans);
   font-size:11px;color:var(--chrome-ink-3);white-space:nowrap;padding:0 8px;}
 .deck.erc-nohint .rbn-tabs .et-hint{display:none;}
+/* The armed tool's name and Cancel, in the place of the long hint (which
+   is their tooltip there): one line, Cancel as high as Save and Present */
+.rbn-tabs .et-armed{display:flex;align-items:center;gap:8px;flex:none;
+  padding:0 8px;}
+.rbn-tabs .et-armed[hidden]{display:none;}
+.rbn-tabs.rt-armed .et-hint{display:none;}
+.rbn-tabs .et-armed .et-status{flex-direction:row;align-items:baseline;
+  gap:6px;height:auto;min-width:0;font-size:11px;}
+.rbn-tabs .et-armed .dbtn{height:22px;box-sizing:border-box;padding:0 9px;
+  font-size:12px;line-height:1;white-space:nowrap;display:inline-flex;
+  align-items:center;gap:5px;}
+.rbn-tabs .et-armed .dbtn.dbtn-warn{color:var(--danger);}
+.rbn-tabs .et-armed .bic{width:12px;height:12px;}
+.rbn-tabs.rt-armed-short .et-armed .et-status{display:none;}
 
 /* ---------- find & replace -------------------------------------------- */
 .find-pop{position:fixed;top:96px;right:22px;z-index:220;width:308px;
@@ -692,6 +721,25 @@ body.light .find-mode.on{color:var(--ink);}
 .sh-menu.canvas-menu.tok-pop[hidden]{display:none;}
 .tok-nm{flex:1;min-width:0;font-size:11.5px;color:var(--chrome-ink);}
 body.light .tok-nm{color:var(--ink-2);}
+/* AutoCorrect's list (22): the person's own rows, then every built-in one
+   in two columns of ticks */
+.sh-menu.canvas-menu.ac-pop{width:min(380px,94vw);}
+.ac-pop .find-ck{padding:2px 4px;border-radius:5px;color:var(--chrome-ink);
+  min-width:0;}
+.ac-pop .find-ck:hover{background:var(--surface-hover);}
+.ac-pop .find-ck span{min-width:0;overflow-wrap:anywhere;}
+.ac-new{display:flex;align-items:flex-end;gap:6px;padding:0 4px;}
+.ac-f{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;
+  font-size:11.5px;color:var(--chrome-ink-2);}
+.canvas-menu .ac-f .ff-in{width:100%;box-sizing:border-box;}
+.canvas-menu .ac-new .ac-add,.canvas-menu .ac-row .vw-opt{width:auto;
+  flex:none;}
+.ac-row{display:flex;align-items:center;gap:8px;padding:2px 4px;}
+.ac-pair{display:flex;flex:1;gap:8px;font-size:11.5px;min-width:0;}
+.ac-pair>span{flex:1;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;}
+.ac-all .ac-pair>span:first-child{flex:none;width:86px;}
+.ac-all{display:grid;grid-template-columns:1fr 1fr;gap:1px 8px;}
 /* a deck colour reads as a chip you can point at, not a preset: the
    ring says "this one has a name" */
 .sw.sw-tok{box-shadow:0 0 0 1px #ffffff40 inset,0 0 0 2px #ffffff1a;}
@@ -723,7 +771,7 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
 .find-ck{font-size:11px;color:var(--chrome-ink-2);display:flex;align-items:center;
   gap:4px;cursor:pointer;}
 .find-foot{display:flex;align-items:center;gap:5px;}
-.find-count{font-family:var(--mono);font-size:10px;color:var(--chrome-ink-2);}
+.find-count{font-family:var(--sans);font-size:11px;color:var(--chrome-ink-2);}
 .find-list{max-height:210px;overflow-y:auto;display:flex;
   flex-direction:column;gap:2px;}
 .find-hit{text-align:left;font-size:11.5px;line-height:1.35;
@@ -732,7 +780,7 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
 .find-hit:hover{background:#ffffff0f;color:#fff;}
 .find-hit.cur{border-color:var(--cyan);color:var(--chrome-ink);
   background:color-mix(in srgb,var(--accent) 12%,transparent);}
-.find-hit .fh-n{font-family:var(--mono);font-size:9.5px;color:var(--chrome-ink-2);
+.find-hit .fh-n{font-family:var(--sans);font-size:11px;color:var(--chrome-ink-2);
   margin-right:6px;}
 .find-hit mark{background:var(--cyan);color:var(--on-accent);border-radius:2px;
   padding:0 1px;}
@@ -848,8 +896,11 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
   font:11px/1.1 var(--sans);writing-mode:vertical-rl;
   display:flex;align-items:center;justify-content:center;gap:6px;}
 .pane-tab .bic{width:14px;height:14px;transform:rotate(90deg);}
+/* the tint is see-through: laid on the tab's own ground, so a white
+   board behind it does not show through its words */
 .pane-tab:hover,.pane-tab[aria-pressed="true"]{color:var(--chrome-ink);
-  background:var(--surface-active);border-color:var(--accent);}
+  background:linear-gradient(var(--surface-active),var(--surface-active)),
+    var(--chrome-2);border-color:var(--accent);}
 .linkpane-body{display:flex;flex-direction:column;gap:8px;
   padding:9px;overflow:auto;}
 .lp-intro,.lp-empty{font:12px/1.45 var(--sans);color:var(--chrome-ink-2);}
@@ -869,6 +920,18 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
    would sit over the slide's right edge); View > Side tabs hides them and
    the stage takes back the strip they kept */
 .deck:not(.editing) .pane-tabs,.deck.no-pane-tabs .pane-tabs{display:none;}
+/* never taller than the stage beside them: on a short window (a page
+   zoomed to 150%) the last tab ran under the zoom buttons. They tighten
+   there, and the column scrolls if even that is too tall. */
+.deck.editing .pane-tabs{max-height:calc(100% - 8px);overflow-y:auto;
+  overflow-x:hidden;scrollbar-width:thin;}
+/* centred on a height that takes in the bar under the slide: kept clear
+   of that bar at both ends */
+.deck.editing.sheets-on .pane-tabs{
+  max-height:calc(100% - 2 * var(--sht-h,42px) - 8px);}
+@media (max-height:640px){
+  .pane-tab{min-height:0;padding-top:5px;padding-bottom:5px;}
+  .pane-tab-wrap .pane-tab{padding-top:21px;}}
 .deck.editing.no-pane-tabs:not(.pane-open) .deck-stage{padding-right:26px;}
 .deck.pane-open .pane-tabs{right:var(--pane-w);}
 .deck.rbn-side .pane-tabs{right:var(--rbn-side-w);}
@@ -1178,8 +1241,9 @@ body.light .sp-act:hover{color:var(--ink);background:var(--surface-active);}
 .cp-arr{font-size:14px;line-height:1;}
 .deck-arrow.up{left:50%;top:12px;transform:translateX(-50%);
   width:44px;height:44px;font-size:24px;}
-/* the way back up is the same worded button as the way down */
-.deck-codepill.up{top:12px;bottom:auto;}
+/* the way back up is the same worded button as the way down, below the
+   show's Controls tab at the top edge (.deck-top-handle) */
+.deck-codepill.up{top:30px;bottom:auto;}
 .deck-count{position:absolute;right:18px;bottom:12px;z-index:7;
   font-family:var(--mono);font-size:11.5px;color:var(--chrome-ink-2);}
 .deck.creating .deck-count,.deck.editing .deck-count{display:none;}
@@ -1486,7 +1550,7 @@ a.dc-mi{display:block;text-decoration:none;}
   border-top:1px solid var(--chrome-line,#ffffff14);}
 #dc-menu .dc-mcol>.dc-mhead:first-child{margin-top:0;border-top:0;
   padding-top:5px;}
-#dc-menu .dc-mhead-warn{color:var(--coral,#ff6b57);}
+#dc-menu .dc-mhead-warn{color:var(--danger,var(--coral,#ff6b57));}
 .dc-mchips{display:flex;flex-wrap:wrap;gap:5px;padding:2px 9px 6px;
   max-width:300px;}
 .dc-mchips>.dc-mi{padding:5px 9px;font-size:12px;border-radius:6px;
@@ -1746,6 +1810,14 @@ body.creating-docs:not(.slide-editing) .card:hover{
 /* a shape's outline sits on its edge, half outside: clipped, a thin
    rectangle lost its bottom edge in the strip */
 .mini-it.is-shape{overflow:visible;}
+/* past the last slide in the show */
+.show-end{position:fixed;inset:0;z-index:9000;background:#000;
+  color:#b8c4ce;display:flex;align-items:center;justify-content:center;
+  font:16px var(--sans);cursor:pointer;}
+.show-end[hidden]{display:none;}
+.mini-it.is-media{display:flex;align-items:center;justify-content:center;
+  background:#0e1620;color:#e8eef5;border-radius:2px;container-type:size;}
+.mini-it.is-media .bic{width:min(50cqh,30cqw);height:min(50cqh,30cqw);}
 /* a shape's text, in its rectangle of it */
 .mini-it.mini-shw{box-sizing:border-box;display:flex;align-items:flex-start;
   overflow:visible;}
@@ -2057,9 +2129,7 @@ body.slide-editing .presrail,body.slide-editing .presrail-show{z-index:134;}
    display:none either, which would hide the name from screen readers. The
    fade is an animation, since the box only gets its size as it is shown. */
 /* Compact's. At full size the name stands under its group, in the stack,
-   except under a folded group's menu button, which says its name itself */
-.deck:not(.rbn-dense):not(.rbn-side) .edit-tools .rbn-grp.rbn-folded>.rbn-lab{
-  visibility:hidden;}
+   a folded group's under its menu button too, so every group is named */
 .deck.rbn-dense:not(.rbn-side) .edit-tools .rbn-grp{justify-content:center;}
 .deck.rbn-dense:not(.rbn-side) .edit-tools .rbn-grp>.rbn-lab{position:absolute;
   left:50%;top:calc(100% - 4px);transform:translateX(-50%);z-index:5;
@@ -2164,7 +2234,7 @@ body.slide-editing .presrail,body.slide-editing .presrail-show{z-index:134;}
 /* the box takes its column's width and gives the column none of its own,
    or its default 20 characters set the width of both columns */
 .bg-scope>.bg-range{width:0;min-width:100%;padding:2px 5px;}
-/* Watermark and Deck colours in a logbook are full tiles by the general
+/* Watermark and Theme colours in a logbook are full tiles by the general
    rule (.rbn-lone, sizeRibbonGroups) */
 .bg-scope>.bg-sc{justify-content:flex-start;}
 /* ...and in the side toolbar's column (225px) the block wraps: Page colour
@@ -2601,6 +2671,14 @@ body.light .img-row{color:var(--ink-2);}
 .fmt-path i{display:block;max-width:170px;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;font-style:normal;
   font-size:10px;color:var(--chrome-ink-3);}
+/* "From" beside the name and the folder under both: two lines, one
+   ribbon row high. Three lines stood taller than the row, and the group
+   was pushed up over the ribbon's top edge. */
+.rbn-row .fmt-path:not([hidden]){display:grid;
+  grid-template-columns:auto minmax(0,1fr);column-gap:4px;
+  align-content:center;}
+.rbn-row .fmt-path>span:last-child{display:contents;}
+.rbn-row .fmt-path i{grid-column:1/-1;}
 /* three page sizes in sight, the rest a scroll or the chevron away.
    Design has to seat Layout in front of this group. */
 .page-strip .fx-tile{flex:0 0 var(--rbn-tile-w);scroll-snap-align:start;}
@@ -3181,6 +3259,13 @@ body.light .dbtn.opt-chip[aria-pressed="true"]{color:var(--ink);}
 .sh-menu.same-menu{display:block;width:196px;padding:6px;}
 .same-menu .sh-opt{flex-direction:row;justify-content:flex-start;
   width:100%;padding:7px 9px;font-size:12px;text-align:left;}
+/* Merge shapes: a picture of what each one keeps, then its word */
+.sh-menu.merge-menu{display:block;width:168px;padding:6px;}
+.merge-menu .sh-opt{flex-direction:row;justify-content:flex-start;gap:10px;
+  width:100%;padding:6px 9px;text-align:left;}
+.merge-menu .sh-opt-t{font-size:12.5px;letter-spacing:0;}
+.shb-ic{display:inline-flex;flex:none;}
+.shb-ic svg{width:20px;height:20px;}
 /* the animation pane: effect picker + build-order sequence */
 /* The animation pane's body. The pane is docked, so it takes the pane's
    width and scroll rather than carrying its own. */
@@ -3634,6 +3719,33 @@ input.fmt-opval:focus{outline:none;border-color:var(--accent);
   background:linear-gradient(transparent 72%,#0009);}
 .an-webcover span{font:10.5px var(--mono);color:#fff;background:#0b141dcc;
   padding:2px 6px;border-radius:4px;}
+/* A camera (53g-camera.js). Its picture fills the box; the face under it,
+   the sign and the word Camera, is what shows wherever no picture can be
+   (a thumbnail, a print, a PDF), or why the camera cannot be had. */
+.an-camera{position:absolute;overflow:hidden;background:#10151c;
+  border-radius:var(--tk-rad,4px);}
+.an-cam-face{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:4%;padding:6%;
+  box-sizing:border-box;text-align:center;color:#c9d3de;
+  container-type:size;}
+.an-cam-face .bic{width:22cqmin;height:22cqmin;opacity:.8;}
+.an-cam-face span{font:500 clamp(8px,7cqmin,28px)/1.3 var(--sans);
+  max-width:100%;}
+.an-camvid{position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;display:block;background:#10151c;}
+/* the show's Phone remote pop-up (66b-phone-remote.js) */
+.prm-pop{width:300px;max-width:calc(100vw - 24px);padding:12px;gap:8px;
+  text-align:left;}
+.prm-h{font:600 13px var(--sans);color:var(--chrome-ink);}
+.prm-say{margin:0;font:12.5px/1.45 var(--sans);color:var(--chrome-ink);}
+.prm-say.prm-quiet{font-size:11.5px;color:var(--chrome-ink-2);}
+.prm-say.prm-warn{color:var(--warn,#f0a848);}
+.prm-say.prm-state{font-weight:600;}
+.prm-go{justify-content:center;width:100%;}
+.prm-qrbox{display:flex;justify-content:center;}
+.prm-qr{width:200px;height:200px;display:block;border-radius:4px;}
+.prm-url{font:12px var(--mono);color:var(--chrome-ink);text-align:center;
+  overflow-wrap:anywhere;user-select:all;}
 /* A box of code. Its fill, ink and edge are the theme's, written inline;
    the face is a <pre>. While typing, a transparent textarea lies over it
    with the same font, size, padding and wrapping, so the caret and
@@ -3954,7 +4066,7 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
   background:color-mix(in srgb,var(--cyan) 38%,transparent);outline:none;}
 .an-html-ph{position:absolute;inset:0;display:none;align-items:center;
   justify-content:center;text-align:center;padding:6px;
-  font:12px/1.3 var(--sans);color:var(--tk-ink,#cdd9e3);opacity:.65;
+  font:12px/1.3 var(--sans);color:inherit;opacity:.65;
   border:1px dashed currentColor;border-radius:4px;}
 .deck.editing .an-html.an-html-empty .an-html-ph{display:flex;}
 .an-html.an-editing .an-htmlframe,.an-html.an-editing .an-html-ph{
@@ -4032,10 +4144,20 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
    drags and selects like a picture. */
 .an-video{position:absolute;background:#000;border-radius:2px;
   overflow:hidden;}
-.an-video.an-audio{background:#16273a;}
+.an-video.an-audio{background:#16273a;display:flex;flex-direction:column;
+  container-type:size;}
 .an-mediael{width:100%;height:100%;display:block;object-fit:contain;}
-.an-audio .an-mediael{height:auto;position:absolute;left:0;right:0;
-  bottom:0;width:100%;}
+/* the face fills the box; the player (shown only outside editing) takes
+   the lower part */
+.an-audface{flex:1 1 0;min-height:0;display:flex;align-items:center;
+  justify-content:center;gap:.4em;padding:0 .6em;color:#e8eef5;
+  font-size:min(38cqh,7cqw);white-space:nowrap;overflow:hidden;}
+.an-audio:has(>audio[controls]) .an-audface{font-size:min(24cqh,6cqw);}
+.an-audface .bic{width:1.2em;height:1.2em;flex:none;}
+.an-audface span{overflow:hidden;text-overflow:ellipsis;}
+.an-audface span:empty{display:none;}
+.an-audio .an-mediael{flex:0 0 auto;height:55%;min-height:28px;
+  max-height:54px;width:100%;}
 .deck.editing .an-mediael{pointer-events:none;}
 .deck.editing .an-video{cursor:move;}
 .deck.editing .an-video.sel{outline:2px solid var(--cyan);outline-offset:1px;}
@@ -4233,6 +4355,8 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
 .refp-foot{border-top:1px solid var(--chrome-line);padding:8px 10px;
   display:flex;flex-direction:column;gap:7px;}
 .refp-acts{display:flex;flex-wrap:wrap;gap:5px;}
+/* the buttons share the row's width, each line of them filled */
+.refp-acts>.refp-act{flex:1 1 auto;justify-content:center;}
 .refp-act{font-size:11.5px;padding:4px 9px;gap:5px;}
 .refp-act .bic{width:12px;height:12px;}
 .refp-act[hidden]{display:none;}
@@ -4551,6 +4675,9 @@ body.slide-editing .an-item.sel[class*="an-move-"]:not(.an-mo-preview){
   align-items:center;justify-content:center;padding:0 3px;pointer-events:none;
   white-space:nowrap;}
 .deck-stagewrap:has(>#animpane:not([hidden])) .an-buildno{display:flex;}
+/* the point an arrow's badges hang from: a span inside its SVG stroke
+   would never be drawn */
+.an-lineno{position:absolute;width:0;height:0;z-index:5;pointer-events:none;}
 /* pointing at a row of the Order list lights its object */
 .an-item.an-rowhot,.an-arrow-line.an-rowhot{
   outline:2px solid #cf9a4e;outline-offset:3px;}
@@ -4920,7 +5047,11 @@ body.light #fmt-crop-menu>.hd-lab{border-top-color:var(--chrome-line);}
   padding-top:8px;}
 .ho-line{border-bottom:1px solid #bbb;height:1px;}
 .ho-sheet .ho-notes{width:600px;font-size:13px;line-height:1.5;color:#111;}
-.ho-sheet .ho-notes.ho-nonotes{color:#666;font-style:italic;}
+.ho-sheet .ho-notes.ho-nonotes{display:flex;flex-direction:column;
+  gap:20px;padding-top:8px;}
+/* the slide's number under its picture */
+.ho-cell{flex:none;display:flex;flex-direction:column;gap:4px;}
+.ho-num{font-size:10.5px;color:#555;}
 @media print{
   .ho-sheet{page-break-after:always;break-after:page;}
   .ho-sheet:last-child{page-break-after:auto;break-after:auto;}
@@ -5027,6 +5158,9 @@ body.light #fmt-crop-menu>.hd-lab{border-top-color:var(--chrome-line);}
 .cguide.cg-h{left:0;right:0;height:0;border-top:1px solid #46a892cc;
   cursor:row-resize;padding:3px 0;margin-top:-3px;}
 .cguide:hover{border-color:#46a892;box-shadow:0 0 6px #46a89299;}
+/* a board has no page edge: its guide lines run across the whole board */
+.deck.kind-starboard .cguide.cg-v{top:-5000vh;bottom:-5000vh;}
+.deck.kind-starboard .cguide.cg-h{left:-5000vw;right:-5000vw;}
 /* Locked: the lines go on drawing and snapping but stop taking the
    pointer, so a press that lands on one lands on the page under it. A
    locked box has no handles in its markup at all. */
@@ -5385,9 +5519,14 @@ body.light .fp-tielab{color:var(--ink-3);}
 .rbn-gwarn[hidden]{display:none!important;}
 .rbn-gwarn b{color:#f0d39f;font-weight:650;}
 .rbn-gwarn .dbtn{margin-left:auto;flex:none;}
-.rbn-gal{flex:1;min-height:0;overflow-y:auto;padding:8px 16px 20px;}
+.rbn-gal{flex:1;min-height:0;overflow-y:auto;padding:8px 16px 20px;
+  display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;
+  column-gap:16px;}
+/* a family's heading and cards; its width is set from its number of
+   cards (rbnGalleryFill), so small families share a row */
+.rbn-gfamw{min-width:0;max-width:100%;}
 .rbn-ggrid{display:grid;gap:10px;margin-bottom:6px;
-  grid-template-columns:repeat(auto-fill,minmax(250px,1fr));}
+  grid-template-columns:repeat(auto-fit,minmax(250px,1fr));}
 /* a family heading. A hundred cards without them is a wall; with them
    it is a list you can skim to the part you care about. */
 .rbn-gfam{font:600 11.5px var(--sans);color:var(--chrome-ink-2);margin:12px 0 6px 2px;}
@@ -5599,7 +5738,7 @@ body.light .dh-fullframe,body.light .dh-fullmissing{
   min-width:62px;text-align:right;}
 .np-rehrow.over .np-rehnum,.np-rehrow.over .np-rehex{color:var(--warning);}
 body.light .np-rehrow{color:var(--ink-2);}
-body.light .np-rehrow.sec{color:var(--ink);border-top-color:var(--rule);}
+body.light .np-rehrow.sec{color:var(--ink);border-top-color:var(--line);}
 
 /* ---------- the roomy notes editor ----------
    An overlay, like the spotlight, the presenter view and the overview
@@ -5725,8 +5864,10 @@ body.light .ovw-find{background:var(--input-bg);color:var(--ink);
    the squeeze with the title, and the title's share, a fraction of a
    pixel, is enough to cut its last letters. */
 .ovw-head .ovw-find{flex:1000 0 120px;min-width:120px;max-width:210px;}
+/* two lines of a slide's name under its picture before it is cut */
 .ovw-lab{font-size:10.5px;color:#b9cad8;line-height:1.25;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
 body.light .deck-overview{background:var(--chrome-0);}
 body.light .ovw-t{color:var(--ink);}
 body.light .ovw-lab{color:var(--ink-2);}
@@ -5924,6 +6065,15 @@ body.light .std-chip{background:var(--surface-hover);border-color:var(--line);
    arrow and the Objects pane cannot drift apart. 226px is the width at
    which Print check and Present sit side by side instead of stacking. */
 .deck.rbn-side{--rbn-side-w:226px;}
+/* the bar of tabs under the page stops at the rail, which would cover its
+   word count, Undo, Redo and zoom */
+.deck.editing.rbn-side .deck-sheets{margin-right:var(--rbn-side-w);}
+/* the styles in two columns, with More as a line of its own under them */
+.deck.rbn-side:is(.kind-logbook,.kind-notes) .rbn-lbstyles>.rbn-row{
+  grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-flow:row;}
+.deck.rbn-side:is(.kind-logbook,.kind-notes) .rbn-lbstyles .lb-st{min-width:0;}
+.deck.rbn-side:is(.kind-logbook,.kind-notes) #lb-stmorewrap{grid-row:auto;
+  grid-column:1/-1;}
 .deck.rbn-side .edit-tools.ribbon{position:absolute;top:0;right:0;bottom:0;
   width:var(--rbn-side-w);height:auto;flex-direction:column;flex-wrap:nowrap;
   align-items:stretch;align-content:flex-start;min-height:0;
@@ -6380,6 +6530,9 @@ body:not(.light) .deck.editing .deck-stage .slide.page-light{
 /* never measured as part of a box (fitTexts) */
 .annot-layer.an-fitting .an-resize,
 .annot-layer.an-fitting .an-rotate{display:none!important;}
+/* nor the selected box's press margin, which reaches 5px past its foot
+   and would be counted as words, shrinking a box that fits its words */
+.deck.editing .annot-layer.an-fitting .an-item.sel::before{display:none;}
 .deck.editing .an-item.grpsel .an-rotate{display:none!important;}
 /* Several selected objects wear one frame, whose handles scale, stretch
    and turn the whole selection (selFramePaint). The frame takes no
@@ -6579,8 +6732,9 @@ body:not(.light) .deck.editing .deck-stage .slide.page-light{
 .an-cell.empty{align-items:center;justify-content:center;
   border-style:dashed;background:color-mix(in srgb,var(--chrome-1,#0e1926) 60%,transparent);}
 .an-cellpick{background:none;border:none;color:#7fb6c6;
-  font-family:var(--mono);font-size:11px;letter-spacing:.05em;
-  cursor:pointer;padding:14px;text-align:center;line-height:1.5;}
+  font-family:var(--sans);font-size:11px;
+  cursor:pointer;padding:14px;text-align:center;line-height:1.5;
+  max-width:100%;overflow-wrap:anywhere;}
 .an-cellpick:hover{color:#fff;}
 .an-cellbtn{position:absolute;top:5px;right:5px;z-index:3;display:none;
   background:color-mix(in srgb,var(--chrome-1,#0e1926) 93%,transparent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:6px;
@@ -6797,6 +6951,11 @@ body.light .ar-row:hover,body.light .ar-srow:hover{
 .ss-grid{display:grid;gap:9px;overflow-y:auto;max-height:62vh;
   grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
   padding:1px;}
+/* the two galleries scroll together in one box, each at its full height;
+   the line above them shows only when it has something to say */
+.ss-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:1px;}
+.ss-scroll>.ss-grid{max-height:none;overflow:visible;}
+#ss-what:empty{display:none;}
 .ss-card{position:relative;text-align:left;display:flex;
   flex-direction:column;gap:7px;padding:11px 12px 10px;cursor:pointer;
   background:var(--chrome-0,#0b141d);border:1px solid #ffffff1f;
@@ -6849,7 +7008,7 @@ body.light .mp-menu .find-ck:hover{background:var(--surface-hover);}
 .pane.empty.active{border-color:var(--cyan);border-style:solid;
   background:color-mix(in srgb,var(--accent) 9%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent) inset;}
 .pane.empty.active .pane-t{color:var(--cyan);}
-.pane-t{font-size:10.5px;line-height:1.35;color:var(--chrome-ink);text-align:center;
+.pane-t{font-size:10.5px;line-height:1.35;color:var(--chrome-ink);text-align:center;overflow-wrap:anywhere;
   overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;
   -webkit-box-orient:vertical;}
 .pane.empty .pane-t{color:var(--chrome-ink-3);font:600 11.5px var(--sans);}
@@ -6883,7 +7042,7 @@ body.light .mp-menu .find-ck:hover{background:var(--surface-hover);}
   flex:none;}
 .film-mark{font-family:var(--mono);font-size:7.5px;letter-spacing:.04em;
   line-height:1;padding:2px 4px;border:1px solid currentColor;
-  border-radius:8px;white-space:nowrap;}
+  border-radius:3px;white-space:nowrap;}
 .film-row.opt .film-mark.opt{color:var(--warning);}
 .film-mark.cut{color:var(--chrome-ink-2);}
 /* ▸N: this slide has N builds. Deliberately the same amber as
@@ -7032,6 +7191,14 @@ body.th-colorful .edit-tools #trans-opts>.rbn-cell.rbn-seg{
   background:var(--cyan);}
 .fsz-say{color:var(--chrome-ink);font-size:12.5px;}
 .fsz-say[hidden]{display:none;}
+/* the settings fold under More; its line reads as a control */
+.fsz-more{margin:6px 0 2px;}
+.fsz-more>summary{cursor:pointer;font-size:13px;font-weight:600;
+  color:var(--chrome-ink);padding:6px 0;}
+.fsz-more>summary:hover{color:var(--cyan);}
+/* the window's scroll bar in the window's own colours (Chrome drops the
+   -webkit-scrollbar styling where scrollbar-color is set) */
+#fsz-dlg .fsz-body{scrollbar-color:var(--chrome-line,#ffffff33) transparent;}
 /* one of several (what a file carries of the versions), its heading in
    the weight of a switch's; and what this browser keeps of the versions,
    a line each, with the button that moves the older ones */
@@ -7082,6 +7249,9 @@ body.th-colorful .edit-tools #trans-opts>.rbn-cell.rbn-seg{
 .mini-pane.is-code{font-family:var(--mono);font-size:8.5px;
   color:#6f8ba3;background:#101d2a;}
 .mini-pane.is-fig{background:#2a4761;}
+.mini-pane.is-figpic{background:transparent;}
+.mini-pane.is-figpic img{width:auto;height:auto;max-width:100%;
+  max-height:100%;}
 .mini-pane.empty{background:var(--tk-surface,var(--chrome-4));}
 .page-light .mini-pane.empty,.page-light .mini-pane.is-title{
   background:var(--tk-surface,#0000000d);}
@@ -7702,6 +7872,8 @@ body.light .deck-toast{color:var(--chrome-ink);}
 .deck.live-nocopy #mi-pic,.deck.live-nocopy #mi-pic-copy,
 .deck.live-nocopy #hm-picwrap,.deck.live-nocopy #sb-picwrap,
 .deck.live-nocopy #mi-review,.deck.live-nocopy #mi-bdl,
+.deck.live-nocopy #mi-pdffile,.deck.live-nocopy #mi-video,
+.deck.live-nocopy #pr-video,
 .deck.live-nocopy #mi-tocol,.deck.live-nocopy #mi-unlinked{display:none;}
 /* Follow along: the follower's bar under the slide, and the presenter's
    pointer on it. Above the stage and the column (the z ladder), beside
@@ -7776,6 +7948,20 @@ body.light .eq-head .eq-t{color:var(--chrome-ink);}
   .deck-drawer{padding:12px 20px 18px;}
   .slide-grid.halves,.slide-grid.quarters{grid-template-columns:1fr;
     grid-template-rows:none;grid-auto-rows:1fr;}
+}
+/* A phone-wide window: the slide gets the width. The column keeps the
+   narrowest width its controls fit, the stage's margins shrink, and the
+   side tabs give back their strip: Home's Layers and Speaker notes tiles
+   stand in for them (homeShowSync), and View opens every pane. */
+@media (max-width:699.98px){
+  .deck.editing .deck-create{width:150px;}
+  .film-resize{left:calc(var(--deck-left,var(--presrail-w)) + 147px);}
+  /* the thumbnails keep the slide's shape, shorter than their usual floor */
+  .film-list .film-row:not(.current) .mini-diagram{min-height:0;}
+  .deck .pane-tabs{display:none;}
+  .deck.editing .deck-stage{padding-top:12px;}
+  .deck.editing:not(.pane-left-open) .deck-stage{padding-left:10px;}
+  .deck.editing:not(.pane-open) .deck-stage{padding-right:10px;}
 }
 @media (prefers-reduced-motion:reduce){.slide{animation:none;}}
 
@@ -7859,10 +8045,12 @@ body.light .eq-head .eq-t{color:var(--chrome-ink);}
    A FLIP, not a fade: the clone starts exactly over the original and is
    transformed to the centre, so it grows out of where it was and the
    original never moves. */
+/* the cover's darkness is its colour's, not the wrap's opacity, which
+   would fade the picture held inside it too */
 .jv-spot-wrap{position:fixed;inset:0;z-index:400;
-  background:#000000;opacity:0;transition:opacity .2s ease;
+  background:#000000ed;opacity:0;transition:opacity .2s ease;
   cursor:zoom-out;}
-.jv-spot-wrap.on{opacity:.93;}
+.jv-spot-wrap.on{opacity:1;}
 .jv-spot-inner{position:fixed;transform-origin:50% 50%;
   transition:transform .26s cubic-bezier(.22,.8,.3,1);
   will-change:transform;}
@@ -8051,11 +8239,14 @@ body.light .eq-box{background:var(--chrome-2);
 .ask-rows .ask-date{flex:0 0 auto;width:auto;min-width:150px;color-scheme:dark;}
 body.light .ask-rows .ask-date{color-scheme:light;}
 .ask-rows .ask-in[aria-invalid="true"]{border-color:var(--danger);}
-.ask-row-note.ask-row-bad{color:var(--danger);}
+.ask-row-bad{color:var(--danger);}
 .ask-dlg.ask-form .ask-box{width:min(520px,94vw);}
 /* a yes/no or a notice keeps the paragraph breaks and bullets of what it
    is asking about ("this will not come across: • …") */
 .ask-dlg.ask-yes .aa-what{white-space:pre-line;}
+/* a long address or path with no spaces breaks inside the box rather
+   than running out of it */
+.ask-dlg .aa-what{overflow-wrap:anywhere;min-width:0;}
 /* the question's own width: `.aa-box` (760px, declared later at the same
    weight) would win over `.ask-box`, putting a one-line name field in a
    box the width of the Apply dialog */
@@ -8114,8 +8305,10 @@ body.light .ask-rows .ask-date{color-scheme:light;}
   font:600 11.5px var(--sans);color:var(--accent);}
 .aa-slide-n{font-family:var(--mono);font-size:9.5px;color:var(--chrome-ink-3);
   width:16px;flex:none;text-align:right;}
-.aa-slide-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  min-width:0;}
+/* a long slide name takes a second line before it is cut */
+.aa-slide-t{overflow:hidden;text-overflow:ellipsis;min-width:0;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow-wrap:anywhere;}
 .aa-foot{display:flex;align-items:center;gap:8px;}
 /* a dialog's verbs keep their text on one line; the note beside them is
    what wraps */
@@ -8387,6 +8580,8 @@ body.light .np-ftitle,body.light .np-ntitle{color:var(--ink);}
    row would centre every block side by side and turn a heading, a
    sentence and a list into three narrow centred columns. */
 .md-prev{overflow:auto;display:block;text-align:left;}
+/* a link reads in the preview's own colour, as it does on the slide */
+.md-prev a{color:inherit;text-decoration:underline;}
 
 /* The talk panel. Present mode only: .deck is neither .creating nor
    .editing then, the same test .deck-count uses one line up. Never
@@ -8404,8 +8599,15 @@ body.light .np-ftitle,body.light .np-ntitle{color:var(--ink);}
   border-radius:10px;padding:10px;box-shadow:0 18px 44px #000a;
   display:flex;flex-direction:column;gap:8px;}
 .talkpane[hidden]{display:none;}
+/* opened from Talk settings before the show: over the editor, under the
+   ribbon, with the settings only (its tools are the show's) */
+/* (its top and height are set from the stage when it opens) */
+.deck.editing .talkpane.tk-early{display:flex;position:fixed;
+  right:64px;bottom:auto;z-index:60;overflow:auto;}
+.deck.editing .talkpane.tk-early[hidden],.talkpane.tk-early .tk-live{
+  display:none;}
 .tk-h{display:flex;align-items:center;justify-content:space-between;
-  font:600 11px var(--sans);color:var(--cyan-deep);}
+  font:600 11px var(--sans);color:var(--chrome-ink,#e8eef5);}
 .tk-row{display:flex;align-items:center;gap:8px;
   justify-content:space-between;}
 .tk-lab{font-size:11px;color:var(--chrome-ink-2);flex:none;}
@@ -8967,7 +9169,7 @@ body.light .dg-swatch{border-color:#00000026;}
 .dg-b{min-width:30px;}
 .dg-size{font-family:var(--mono);font-size:11px;color:var(--chrome-ink);
   min-width:112px;text-align:center;white-space:nowrap;}
-.dg-family-name{margin:7px 8px 1px;color:var(--muted);font-size:10px;
+.dg-family-name{margin:7px 8px 1px;color:var(--chrome-ink-2);font-size:10px;
   font-weight:700;}
 .jv-style-family{display:block;border:1px solid #ffffff14;
   border-radius:7px;margin:4px 0;background:#ffffff04;}
@@ -9122,7 +9324,8 @@ body.light .seq-cell b{color:var(--ink);}
    a fallback that body.light .dc-mi / .dc-mhead outrank, and in Light
    Discard changes and Delete presentation would be plain grey rows */
 .dc-mhead-warn,body.light .dc-mhead-warn{color:var(--danger,#ff6b57);}
-.dc-mi-warn,body.light .dc-mi-warn{color:var(--danger,#ff6b57);}
+.dc-mi-warn,
+body.light .dc-mi.dc-mi-warn:not([aria-pressed="true"]){color:var(--danger,#ff6b57);}
 .dc-mi-warn:hover{background:color-mix(in srgb,var(--danger,#ff6b57) 14%,
   transparent);}
 /* the tab wrapper is semantic only */
@@ -9196,7 +9399,7 @@ body.light .seq-cell b{color:var(--ink);}
   z-index:420;width:320px;max-height:70vh;overflow-y:auto;
   padding:10px 12px 14px;}
 .mast-panel .rd-note{font-size:12px;line-height:1.5;}
-.mast-panel .rd-state{font-size:11px;margin:6px 0;}
+.mast-panel .rd-state{font-family:var(--sans);font-size:11.5px;margin:6px 0;}
 .mast-name{font:600 11.5px var(--sans);color:var(--cyan);margin:10px 0 4px;}
 .mast-row{display:block;width:100%;text-align:left;font-family:var(--sans);
   font-size:12.5px;
@@ -9273,6 +9476,9 @@ body.light .cd-in.cd-head,body.light .cd-in:disabled{
 body.light .cd-grid th,body.light .cd-grid td:not(.cd-rowx){
   border-color:var(--line);}
 .cd-in:focus{outline:2px solid var(--accent);outline-offset:-2px;}
+/* a value that is not a number: the chart leaves it out, and says so */
+.cd-in[aria-invalid="true"]{color:var(--danger);
+  box-shadow:inset 0 0 0 1px var(--danger);}
 .cd-x{position:absolute;right:1px;top:3px;width:16px;height:16px;
   padding:0;border:0;border-radius:3px;background:transparent;
   color:var(--chrome-ink-2,#93a8ba);font-size:12px;line-height:16px;
@@ -9503,11 +9709,17 @@ body.light .img-ov .img-row{border-color:var(--line);}
   gap:10px;}
 .fig-review-col{min-width:0;display:flex;flex-direction:column;gap:5px;}
 .fig-review-cap{font-size:11px;font-weight:600;color:#dbe7ef;}
-.fig-review-frame{height:290px;box-sizing:border-box;overflow:auto;
-  display:flex;align-items:center;justify-content:center;padding:10px;
+/* As tall as the window leaves room for, and a picture is fitted inside
+   it by pixels (a percentage of a box with no set height caps nothing, so
+   a tall plot was cut off). What is still taller scrolls from its top
+   ("safe" centring). */
+.fig-review-frame{--frh:max(290px,min(70vh,calc(100vh - 290px)));
+  height:var(--frh);box-sizing:border-box;overflow:auto;
+  display:flex;align-items:safe center;justify-content:safe center;padding:10px;
   background:#fff;color:#18232d;border:1px solid #ffffff26;border-radius:7px;}
-.fig-review-frame>.cardbody{width:100%;max-height:100%;}
-.fig-review-frame img,.fig-review-frame svg{max-width:100%;max-height:100%;}
+.fig-review-frame>.cardbody{width:100%;}
+.fig-review-frame img,.fig-review-frame svg{max-width:100%;
+  max-height:calc(var(--frh) - 22px);}
 .fig-review-frame>.an-chartsvg{width:100%;height:100%;}
 .fig-review-empty{font-family:var(--mono);font-size:11px;color:var(--chrome-ink-3);}
 body.light .fig-review{color:var(--ink-2);background:var(--chrome-2);
@@ -9544,6 +9756,9 @@ body.light .ls-bar{background:var(--border-strong);}
    here renders content: a layout is a shape. */
 .lb-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
   margin:2px 0 12px;}
+/* the window is as wide as its board, not the screen, so no empty band
+   stands to the right of it */
+#lay-make.img-ov{width:min(820px,calc(100vw - 48px));}
 .lb-board{position:relative;width:min(100%,760px);margin:0 0 14px;
   background:var(--chrome-0,#0b141d);border:1px solid #ffffff22;
   border-radius:10px;overflow:hidden;}
@@ -10425,6 +10640,7 @@ body.light .deck-notesed,body.light .img-ov,body.light .vfull{
 ::highlight(lb-proof-todo){background-color:rgba(232,72,85,.3);}
 ::highlight(lb-proof-rep){background-color:rgba(232,72,85,.3);}
 ::highlight(lb-proof-space){background-color:rgba(232,72,85,.3);}
+::highlight(lb-proof-slip){background-color:rgba(232,72,85,.3);}
 ::highlight(lb-proof-two){background-color:rgba(64,150,255,.3);}
 ::highlight(lb-proof-abbr){background-color:rgba(64,150,255,.3);}
 ::highlight(lb-proof-long){background-color:rgba(233,185,60,.22);}
@@ -10696,6 +10912,12 @@ body.light .lk-menu .lk-say{color:var(--ink-2,#555);}
 .ct-cols{padding-top:4px;padding-bottom:6px;font-size:11px;font-weight:600;
   color:var(--chrome-ink-3,#6f8293);}
 .ct-cols .ct-c-n,.ct-cols .ct-c-sz{font-size:11px;color:inherit;}
+/* File control's column heads sort the list */
+.fdp-sort{background:none;border:0;padding:2px 0;margin:0;font:inherit;
+  color:inherit;cursor:pointer;text-align:inherit;white-space:nowrap;}
+.fdp-sort:hover,.fdp-sort:focus-visible{color:var(--cyan);}
+.fdp-sort[aria-pressed="true"]{color:var(--chrome-ink,#fff);}
+.fdp-sort-dir{margin-left:4px;font-size:9px;}
 .ct-total{min-height:40px;margin-bottom:8px;border-radius:9px;
   border:1px solid transparent;
   background:color-mix(in srgb,var(--accent) 9%,transparent);}
@@ -10886,6 +11108,9 @@ body.light .fdp-pick{background:#fff;}
    custom shows, not a single presentation's own. */
 .deck.fdp-open #edit-tools .rbn-grp[data-tab="present"]:not(#pr-folder){
   display:none;}
+/* The zoom and its undo pair are the slide's, and no slide is on screen
+   under File control (Ctrl+Z there undoes a file's move, fdpUndo) */
+.deck.fdp-open #deck-zoombar{display:none;}
 /* See it: actual size, and from a distance */
 .pf-see{display:inline-flex;align-items:center;gap:6px;margin-left:auto;}
 .pf-see-l{font-size:12px;color:var(--chrome-ink-2,#93a8ba);}
@@ -11166,6 +11391,13 @@ body.light .film-contents{color:var(--ink);}
 .dc-mi .dc-kbd{margin-left:auto;padding-left:18px;font-size:11px;
   color:var(--chrome-ink-3,#6f8293);}
 #sv-now{display:flex;align-items:center;}
+/* Save now is the menu's button: boxed as a button is, not a line of text */
+#target-menu #sv-now{width:auto;margin:6px 8px 8px;
+  border:1px solid var(--btn-border,#ffffff22);border-radius:6px;
+  background:var(--btn-bg,#ffffff0a);font-weight:600;}
+#target-menu #sv-now:hover{border-color:var(--cyan);}
+/* in a project, the file in hand under the project's name */
+.sv-grid .sv-filename{grid-column:2/4;}
 #sv-auto{display:flex;flex-direction:column;}
 /* Where it is saved, in words; the autosave choice */
 .sv-where{white-space:pre-line;padding:2px 11px 6px;font-size:12.5px;
@@ -11606,6 +11838,22 @@ body.light .sw,body.light .sw.sw-tok,body.light .sw-rc{border-color:#0000002e;}
 .deck.rbn-dense .edit-tools .rbn-row>.dbtn.rbn-odd .bic,
 .deck.rbn-dense .edit-tools .rbn-row>:is(.sh-drop,.dc-menuwrap).rbn-odd>.dbtn .bic{
   width:20px;height:20px;}
+/* ...but a group opened on the shelf or from its folded button is one
+   line, so there is no column for the odd one to fill: it is a small
+   button like the rest */
+:is(.rbn-shelf-body,.rbn-foldmenu)>.rbn-row>.sh-drop.rbn-odd,
+:is(.rbn-shelf-body,.rbn-foldmenu)>.rbn-row>.dc-menuwrap.rbn-odd{height:auto;}
+.deck .edit-tools :is(.rbn-shelf-body,.rbn-foldmenu)>.rbn-row>.dbtn.rbn-odd,
+.deck .edit-tools :is(.rbn-shelf-body,.rbn-foldmenu)>.rbn-row>.sh-drop.rbn-odd>.dbtn:not(.tx-caret),
+.deck .edit-tools :is(.rbn-shelf-body,.rbn-foldmenu)>.rbn-row>.dc-menuwrap.rbn-odd>.dbtn{
+  flex-direction:row;justify-content:flex-start;gap:var(--rbn-btn-gap);
+  min-width:0;height:auto;padding:3px var(--rbn-btn-px);font-size:12px;
+  line-height:1.4;}
+.deck .edit-tools :is(.rbn-shelf-body,.rbn-foldmenu)>.rbn-row>.sh-drop.tx-split.rbn-odd>.tx-caret{
+  height:auto;}
+.deck .edit-tools :is(.rbn-shelf-body,.rbn-foldmenu)>.rbn-row>.dbtn.rbn-odd .bic,
+.deck .edit-tools :is(.rbn-shelf-body,.rbn-foldmenu)>.rbn-row>:is(.sh-drop,.dc-menuwrap).rbn-odd>.dbtn .bic{
+  width:15px;height:15px;}
 /* Compact: the tiles' own icon and gap, so two lines of words fit */
 .deck.rbn-dense .edit-tools .rbn-grp.rbn-lone .dbtn .bic{width:20px;height:20px;}
 .deck.rbn-dense .edit-tools .rbn-grp.rbn-lone>.rbn-row>.dbtn,
@@ -11743,6 +11991,9 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 /* what is on a page draws over its words; Behind text, under them */
 .annot-layer>.lb-body~.an-item{z-index:2;}
 .annot-layer>.an-item.lb-behind{z-index:0;}
+/* picked up (Alt+click, 57h lbBehindAt), it comes over the words while it
+   is moved, sized or deleted */
+.deck.editing .annot-layer>.an-item.lb-behind.sel{z-index:2;}
 .deck.editing .annot-layer>.lb-body~.an-item.sel{z-index:30!important;}
 /* the live page above the other pages' pictures, so its words are */
 /* ---- No scroll anchoring on a logbook's pages ----
@@ -11820,11 +12071,26 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .lb-nav-x:hover{background:color-mix(in srgb,var(--cyan) 14%,transparent);}
 .lb-nav-list{overflow-y:auto;min-height:0;display:flex;flex-direction:column;
   gap:1px;}
-.lb-nav-i{text-align:left;background:none;border:0;border-radius:5px;
+/* (flex:none: a long list scrolls; its rows keep their height) */
+.lb-nav-i{flex:none;text-align:left;background:none;border:0;border-radius:5px;
   color:var(--ink,#dfe7ee);font:13px/1.3 var(--sans);padding:5px 8px;
   cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .lb-nav-i:hover,.lb-nav-i:focus-visible{
   background:color-mix(in srgb,var(--cyan) 14%,transparent);}
+/* a heading dragged to move its part, and the one it would go before */
+/* a file of the project the words were found in, with the words around */
+.rbn-search-file .rbn-search-t{display:flex;flex-direction:column;gap:2px;
+  min-width:0;}
+.rbn-search-snip{font-size:11.5px;color:var(--ink-3,#9aa7b4);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:440px;}
+/* a logbook's heading typeface (Design › Fonts) */
+.lb-body .an-p:is([data-st=title],[data-st=subtitle],[data-st=h1],
+  [data-st=h2],[data-st=h3]){font-family:var(--lb-hfont,inherit);}
+.lb-nav-i.lb-nav-dragging{opacity:.5;}
+.lb-nav-i.lb-nav-drop{box-shadow:inset 0 2px 0 var(--cyan);}
+/* the heading the caret is under */
+.lb-nav-i.here{background:color-mix(in srgb,var(--cyan) 24%,transparent);
+  color:var(--chrome-ink,#fff);}
 .lb-nav-title,.lb-nav-h1{font-weight:600;}
 .lb-nav-subtitle,.lb-nav-h2{padding-left:20px;}
 .lb-nav-h3{padding-left:34px;font-size:12px;}
@@ -11855,7 +12121,22 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 /* Tracked changes styled as Word shows them; a comment's text is
    highlighted while editing (never in print) */
 .lb-tx ins{color:#1a7f37;background:#e8f6ec;text-decoration:underline;}
+/* a paragraph put in, or joined to the one before: its mark where it
+   starts */
+.lb-tx p[data-rc]:not([data-tbl]):not([data-hno])::before{content:"\00b6";
+  margin-right:.25em;font-weight:400;}
+.lb-tx p[data-rc^=i]:not([data-tbl]):not([data-hno])::before{color:#1a7f37;
+  background:#e8f6ec;}
+.lb-tx p[data-rc^=d]:not([data-tbl]):not([data-hno])::before{color:#b3261e;
+  background:#fcebea;text-decoration:line-through;}
 .lb-tx del{color:#b3261e;background:#fcebea;text-decoration:line-through;}
+/* a change of look: the words keep their new look, underlined dotted, and
+   a paragraph's mark where it starts */
+.lb-tx span[data-fc]{text-decoration:underline dotted #7340c8;
+  text-decoration-thickness:1.5px;text-underline-offset:3px;}
+.lb-tx p[data-pf]:not([data-rc]):not([data-tbl]):not([data-hno])::before{
+  content:"\00b6";margin-right:.25em;font-weight:400;color:#7340c8;
+  background:#f3edfc;}
 .deck .lb-tx span[data-cm]{background:rgba(255,196,0,.32);border-radius:2px;}
 .deck .lb-tx span[data-cm].cm-done{background:rgba(255,196,0,.1);}
 .deck .lb-tx span[data-cm].cm-gone{background:none;}
@@ -11869,7 +12150,19 @@ body.cp-dropping .an-tx::selection{background:transparent;}
    underneath; one that leads nowhere is red while editing; a labelled
    equation's number sits at the right of its line (drawn, not stored). */
 .lb-ref-raw{display:none;}
-.lb-ref::after{content:attr(data-show);}
+/* an equation drawn while its box is typed in: a click opens its code */
+.an-eqat{display:inline-block;cursor:text;border-radius:3px;
+  vertical-align:baseline;}
+.an-eqat:hover{background:rgba(127,127,127,.14);}
+.an-eqat.is-d{display:block;text-align:center;}
+.an-eqat-v[data-raw]::before{content:attr(data-raw);opacity:.6;
+  font-family:ui-monospace,Consolas,monospace;font-size:.9em;}
+.an-eqat-stage{position:absolute;left:-10000px;top:0;visibility:hidden;}
+.lb-ref::after,.an-figno::after{content:attr(data-show);}
+/* a caption's number while it is typed (20 figAtoms): the number, marked
+   as one thing the caret steps over */
+.an-figno{border-radius:2px;cursor:default;
+  background:color-mix(in srgb,var(--cyan) 14%,transparent);}
 .deck.editing .lb-body.lb-live .lb-ref{border-radius:2px;cursor:default;
   background:color-mix(in srgb,#8a6fd6 12%,transparent);}
 .deck.editing .lb-body.lb-live .lb-ref.is-miss{
@@ -12024,6 +12317,8 @@ body.cp-dropping .an-tx::selection{background:transparent;}
   box-shadow:0 0 0 1px var(--accent,var(--cyan)) inset;}
 .tpl-pic{display:grid;place-items:center;}
 .tpl-pic .mini-diagram{border-radius:3px;pointer-events:none;}
+/* a card narrower than the picture's set width (a phone) keeps it inside */
+.tpl-pic>.mini-diagram{max-width:100%;}
 .tpl-tools{display:flex;gap:4px;}
 .tpl-tools .lb-tplx{flex:1;min-width:0;}
 .tpl-ren{flex:1;min-width:0;width:100%;font:12px var(--sans);}
@@ -12035,7 +12330,8 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .tpl-pickh{display:flex;align-items:center;gap:10px;}
 .tpl-pickh .dbtn{margin-left:auto;}
 .tpl-pickgrid{display:grid;gap:8px;overflow-y:auto;min-height:0;max-height:38vh;
-  grid-template-columns:repeat(auto-fill,minmax(128px,1fr));}
+  grid-template-columns:repeat(auto-fill,minmax(128px,1fr));
+  scrollbar-width:thin;scrollbar-color:var(--chrome-ink-3) transparent;}
 .tpl-pick{display:flex;flex-direction:column;gap:4px;padding:5px;text-align:left;
   border:1px solid var(--chrome-line);border-radius:7px;cursor:pointer;
   background:var(--chrome-1);color:var(--chrome-ink);font:11.5px var(--sans);}
@@ -12047,6 +12343,10 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .tpl-pick[aria-pressed="true"] .mini-diagram{opacity:1;}
 
 .deck-history.deck-kit{height:calc(100vh - 48px);}
+/* no kit open: the window fits its buttons and its one sentence */
+.deck-history.deck-kit.kit-none{height:fit-content;
+  width:min(720px,calc(100vw - 48px));}
+.deck-kit.kit-none .kit-main{min-height:220px;}
 .kit-main{flex:1;min-height:0;display:grid;
   grid-template-columns:216px minmax(0,1fr);}
 .kit-rail{overflow-y:auto;border-right:1px solid #ffffff14;padding:10px 8px;
@@ -12293,7 +12593,6 @@ body.light .kit-card.on{background:#0000000d;}
   margin-bottom:.35em;}
 .lb-fn{margin:0 0 .25em;}
 .lb-fnn{font-size:.8em;vertical-align:super;line-height:0;margin-right:.15em;}
-.lb-fnph{opacity:.45;font-style:italic;}
 /* Endnotes: marks numbered i, ii, iii (drawn, not stored), and the Notes at
    the logbook's end, each hanging from its number */
 .lb-tx sup[data-en]{font-size:.68em;line-height:0;padding:0 .08em;
@@ -12315,8 +12614,8 @@ body.light .kit-card.on{background:#0000000d;}
 .lb-hf-ed{position:absolute;z-index:40;transform:translateY(-50%);
   min-height:1.3em;line-height:1.3;padding:1px 3px;outline:none;
   border:1px dashed color-mix(in srgb,var(--cyan) 75%,transparent);
-  border-radius:3px;background:#eef7fb;
-  color:#1b2733;white-space:nowrap;cursor:text;}
+  border-radius:3px;background:color-mix(in srgb,var(--cyan) 10%,transparent);
+  color:inherit;white-space:nowrap;cursor:text;}
 .lb-hf-ed-foot{transform:translateY(50%);}
 .lb-code{display:inline-block;padding:0 .3em;margin:0 .05em;border-radius:3px;
   background:color-mix(in srgb,var(--cyan) 22%,transparent);
@@ -12413,6 +12712,12 @@ body.light .lb-hf-bar{background:#fff;color:#1b2733;border-color:#d5dde5;}
   box-shadow:none!important;border:0!important;border-radius:0!important;
   animation:none!important;overflow:visible;}
 .deck.kind-starboard .deck-stage .annot-layer{overflow:visible;}
+/* a code box's Run beside it shrinks with a zoomed-out board (--sb-ui,
+   sbPlace), from the corner that touches the box */
+.deck.kind-starboard .an-code-run.an-code-side{
+  transform:scale(var(--sb-ui,1));transform-origin:top right;}
+.deck.kind-starboard .an-code-run.an-code-side.an-code-side-r{
+  transform-origin:top left;}
 /* A starboard has no page edge (its frame is only a starting point), so
    nothing on it counts as stray off the page (.an-offpage) */
 .deck.kind-starboard.editing .an-item.an-offpage{outline:none;}
@@ -12439,11 +12744,6 @@ body.light .lb-hf-bar{background:#fff;color:#1b2733;border-color:#d5dde5;}
   font:12px var(--sans);color:var(--chrome-ink-2);}
 .bg-menu .sb-range input{flex:1;min-width:0;accent-color:var(--accent);}
 .bg-menu .sb-range span{flex:0 0 38px;text-align:right;}
-.bg-menu .sb-well{flex:0 0 100%;display:flex;align-items:center;
-  justify-content:space-between;gap:9px;font:12px var(--sans);
-  color:var(--chrome-ink-2);padding-top:4px;}
-.bg-menu .sb-col{width:46px;height:24px;padding:1px;border-radius:6px;
-  border:1px solid var(--chrome-line);background:var(--input-bg);cursor:pointer;}
 .bg-menu .sb-foot{flex:0 0 100%;margin-top:6px;}
 #sb-bg{width:auto;padding-left:6px;padding-right:6px;}
 #sb-bg>span{white-space:nowrap;}
@@ -12587,8 +12887,9 @@ lb-gap{display:inline-block;height:0;vertical-align:baseline;
    A picture, a references file, a text file or All images, shown in place
    of the slide. */
 body:not(.proj-on) #et-pimage{display:none!important;}
-.deck.pfp-open #edit-tools .rbn-grp{opacity:.38;pointer-events:none;
-  filter:grayscale(1);}
+/* File control shown over one of these pages has its own buttons live */
+.deck.pfp-open:not(.fdp-open) #edit-tools .rbn-grp{opacity:.38;
+  pointer-events:none;filter:grayscale(1);}
 /* References > Sources concerns the project's references files, so it stays
    active on their pages */
 .deck.pfp-open #edit-tools .rbn-grp.rbn-refsrc{opacity:1;pointer-events:auto;
@@ -12599,6 +12900,10 @@ body:not(.proj-on) #et-pimage{display:none!important;}
 /* A page that is not a presentation (no file open, a picture, All images, a
    references file) shows no slides down the side */
 .deck.pfp-open .dc-film{visibility:hidden;}
+/* ...nor a logbook's Pages and Headings or its word count, left from the
+   logbook opened before it */
+.deck.pfp-open :is(.lb-nav,.film-resize){visibility:hidden;}
+.deck.pfp-open #sht-words{display:none!important;}
 /* No file open shows File control rather than one of these pages, and the
    presentation loaded under it shows no slides either */
 .deck.pfp-empty .dc-film{visibility:hidden;}
@@ -12706,6 +13011,8 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .pjt-nbbody{flex:1;overflow:auto;padding:4px 0 16px;}
 .pjt-nbsec{padding:10px 16px 0;}
 .pjt-nbsec[hidden]{display:none;}
+.pjt-nbnone{padding:16px;display:flex;flex-direction:column;
+  align-items:flex-start;gap:10px;}
 .pjt-nbhd{display:flex;align-items:center;gap:8px;font-weight:600;
   font-size:13px;margin:4px 0;}
 .pjt-nbsub{font-size:11.5px;color:var(--chrome-ink-2);margin:10px 0 2px;}
@@ -12741,7 +13048,9 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .pjt-thumb{display:flex;align-items:center;justify-content:center;height:100px;
   border-radius:5px;background:color-mix(in srgb,var(--chrome-ink) 6%,transparent);}
 .pjt-thumb img{max-width:100%;max-height:100px;object-fit:contain;}
-.pjt-tile-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* a long picture name takes a second line before it is cut */
+.pjt-tile-nm{overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
 .pjt-tile-in{font-family:var(--mono);font-size:10px;color:var(--chrome-ink-3);}
 .pjt-pick .pfp-hint{grid-column:1/-1;}
 /* A file being edited in another window of this browser: a plain bar over
@@ -12770,7 +13079,7 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .pfp-uses{flex-direction:column;align-items:flex-start;}
 .pfp-thumb-c{width:190px;}
 .pfp-thumb{width:180px;height:120px;}
-.deck.pfp-images-open #edit-tools{display:none!important;}
+.deck.pfp-images-open:not(.fdp-open) #edit-tools{display:none!important;}
 .deck.kind-logbook .rbn-lbstyles .lb-st[aria-pressed="true"]{
   color:var(--page-ink,#1f2328);border-color:var(--page-ink,#1f2328);
   box-shadow:0 0 0 1px var(--page-ink,#1f2328) inset;}
@@ -12795,10 +13104,13 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .side-pane .pane-head-actions{flex:0 0 auto;min-width:auto;flex-wrap:nowrap;}
 .pane-footer{display:flex;gap:4px;padding:8px;border-top:1px solid var(--chrome-line);
   flex-wrap:wrap;margin-top:auto;}
+.pane-footer>.dbtn{flex:1 1 auto;justify-content:center;}
 
-/* The project name is the primary door to its files. */
+/* The project name is the primary door to its files. Its accent border
+   is for while its page is open (.fdp-open): at rest it would read as the
+   tab on screen beside the file that is. */
 .deck-sheets .sht-contents{min-height:42px;padding:7px 14px;
-  font-weight:600;border-color:var(--accent);}
+  font-weight:600;}
 
 /* the slides picked with Ctrl or Shift, and what to do to them */
 .film-pickbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;
@@ -12878,6 +13190,7 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
 
 .fdp-files .ct-go,.fdp-files .pjt-row:not(.pjt-gen){cursor:grab;}
 .fdp-files .pjt-row.fdp-drop-in{outline:2px solid var(--accent);}
+.fdp-files.fdp-drop-in{outline:2px solid var(--accent);outline-offset:4px;}
 /* A single tree column keeps every expander beside the item it controls. */
 .fdp-files .ct-hd,.fdp-cols{grid-template-columns:minmax(180px,1fr)
   96px 92px 62px 190px 108px;column-gap:12px;padding-left:12px;}
@@ -13228,7 +13541,12 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
    Size, storage and editing details are shown on request. Large icons show
    a preview on hover. See 57v-folders.js fdpViewBar, fdpIcons and
    fdpPeekShow. */
-.fdp-viewbar{display:flex;align-items:center;gap:8px;margin:4px 0 8px;}
+.fdp-viewbar{display:flex;align-items:center;gap:8px;margin:0 0 4px;}
+/* held under the head as the files scroll, as the head itself is: the
+   views are for the files, so they stay beside them. One layer under the
+   head, so the head's "?" opens over it. */
+.fdp-viewbar{position:sticky;top:62px;z-index:1;padding:4px 0 4px;
+  background:var(--chrome-0,#0b141d);}
 .fdp-viewseg{display:inline-flex;border:1px solid var(--chrome-line);
   border-radius:8px;overflow:hidden;}
 .fdp-viewseg .fdp-viewb{border:0;border-radius:0;margin:0;}
@@ -13415,8 +13733,10 @@ body.light .src-place:hover{background:var(--surface-hover);}
 .cite-pick .cp-none{padding:10px 8px;color:var(--chrome-ink-2);line-height:1.45;}
 .cite-pick .cp-foot{display:flex;gap:6px;justify-content:space-between;padding-top:8px;
   border-top:1px solid var(--chrome-line);}
-/* ---- Insert > Image pop-up (#pic-src) and From files (#pic-pick, nearly
-   the whole screen, as All images is, its pictures in All images' sizes)
+/* ---- Insert > Image pop-up (#pic-src) and From files (#pic-pick, and an
+   album's Add pictures, #alb-pick: a wide window, as tall as its pictures
+   need, its pictures in All images' sizes). It opens under the ribbon
+   (floatBelowRibbon), so the tabs stay in sight.
    ---- */
 .sh-menu.pic-src{width:340px;max-width:calc(100vw - 16px);padding:6px;}
 .pic-src .vw-opt.pic-src-row{align-items:flex-start;gap:10px;padding:8px 10px;
@@ -13425,9 +13745,11 @@ body.light .src-place:hover{background:var(--surface-hover);}
 .pic-src-w{display:flex;flex-direction:column;gap:2px;min-width:0;}
 .pic-src-t{font:600 13px/1.25 var(--sans);color:var(--chrome-ink);}
 .pic-src-h{font:11.5px/1.35 var(--sans);color:var(--chrome-ink-2);}
-.sh-menu.pic-pick{position:fixed;left:24px;right:24px;top:24px;bottom:24px;
+.sh-menu.pic-pick{position:fixed;left:0;right:0;top:24px;bottom:auto;
+  margin:0 auto;box-sizing:border-box;
   z-index:420;display:flex;flex-direction:column;gap:10px;
-  width:auto;max-width:none;max-height:none;padding:14px 16px;
+  width:min(1040px,calc(100vw - 48px));max-width:none;
+  max-height:calc(100vh - 48px);padding:14px 16px;
   color:var(--chrome-ink);font:12.5px/1.35 var(--sans);outline:none;}
 #pic-pick-sz{display:inline-flex;gap:4px;}
 .pic-pick[data-isz="m"] .pp-grid{
@@ -13474,7 +13796,7 @@ body.light .src-place:hover{background:var(--surface-hover);}
    control's, which belong to the project. */
 /* A logbook's Clipboard, Font and Paragraph groups are also shown, for a
    note's text (57g JN_TEXT_GRPS). */
-.deck.kind-notes #edit-tools .rbn-grp:not([data-kinds~="notes"]):not(.rbn-lay):not([data-tab="folder"]):not(.rbn-clip):not(.rbn-fontgrp):not(.rbn-colourgrp):not(.rbn-paragrp),
+.deck.kind-notes #edit-tools .rbn-grp:not([data-kinds~="notes"]):not(.rbn-lay):not([data-tab="folder"]):not(.rbn-clip):not(.rbn-fontgrp):not(.rbn-colourgrp):not(.rbn-paragrp):not(.rbn-typing),
 .deck.kind-notes #edit-tools .rbn-lay>.rbn-row>:not([data-kinds~="notes"]):not([id^="fc-"]):not(#pz-join){
   display:none!important;}
 /* With no note open, Home shows the notes' groups (Notes and Filter); with
@@ -13483,6 +13805,7 @@ body.light .src-place:hover{background:var(--surface-hover);}
   .rbn-colourgrp,.rbn-paragrp),
 .deck.kind-notes.jn-oncard #edit-tools :is(.rbn-jnnew,.rbn-jnsearch,.rbn-jnview,.rbn-jnfilt,.rbn-jnpick){
   display:none!important;}
+.deck.kind-notes.jn-oncard #edit-tools .rbn-jnimport{display:none!important;}
 /* Home's Search: a field two buttons tall, in the middle of the band. It
    is wider where the row has room (erc-roomy) and narrower on the rungs
    that tighten the row (erc2, erc3, erc-tight), never past its
@@ -13681,6 +14004,11 @@ body.light .jn,body.light .jn-modal{--jn-mix:22%;}
 /* (design pass 25: List is one column under Take a note, as wide as it and
    with its edges -- not a column at the left under a box in the middle) */
 .jn-k-page.is-list .jn-sec{max-width:620px;margin-left:auto;margin-right:auto;}
+/* Daily notes' journal uses the page's width as Grid, Board and Table do:
+   each day a row as wide as the page, Take a note with the same edges */
+.jn-k-page.is-list.is-days .jn-sec{max-width:none;}
+.jn-k-page.is-list.is-days .jn-take,.jn-k-page.is-list.is-days .jn-take.is-on{
+  max-width:none;}
 .jn-sec-h{display:flex;align-items:center;gap:9px;margin:0 0 8px;}
 .jn-sec-t{margin:0;font:600 12px var(--sans);color:var(--chrome-ink-2);}
 .jn-sec-n{font:12px var(--sans);color:var(--chrome-ink-3);}
@@ -13715,10 +14043,12 @@ body.light .jn,body.light .jn-modal{--jn-mix:22%;}
 .jn-card.is-fold .jn-title{margin:0 22px 0 0;font-size:14px;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;}
 .jn-body,.jn-ci-t{font:13.5px/1.5 var(--sans);overflow-wrap:anywhere;}
-.jn-body{max-height:21em;overflow:hidden;
+/* spaces kept as written, as in the open note: code's indents */
+.jn-body{max-height:21em;overflow:hidden;white-space:pre-wrap;}
+/* faded at its foot only when words are cut off there (59b jnCutSay) */
+.jn-body.is-cut,.jn-card.has-ht .jn-words.is-cut{
   -webkit-mask-image:linear-gradient(#000 calc(100% - 26px),#0006);
   mask-image:linear-gradient(#000 calc(100% - 26px),#0006);}
-.jn-body:not(:has(>:nth-child(9))){-webkit-mask-image:none;mask-image:none;}
 .jn-k-page.is-list .jn-body{max-height:34em;}
 /* ---- A note's size ----
    A note of its own height (has-ht) shows what fits; its corner (the grip,
@@ -13771,8 +14101,9 @@ body.light .jn,body.light .jn-modal{--jn-mix:22%;}
 .jn-chip .bic{width:11px!important;height:11px!important;opacity:.8;}
 button.jn-chip{cursor:pointer;}
 button.jn-chip:hover{background:color-mix(in srgb,var(--chrome-ink) 20%,transparent);}
+/* a reminder past its time is red, not struck through: a line through it
+   reads as done */
 .jn-chip-due.gone{color:var(--danger);}
-.jn-chip-due.gone>span{text-decoration:line-through;}
 .jn-chip-x{border:0;background:transparent;color:inherit;cursor:pointer;
   padding:0 0 0 2px;font:13px/1 var(--sans);opacity:.75;}
 .jn-chip-x:hover{opacity:1;}
@@ -13834,7 +14165,11 @@ button.jn-chip:hover{background:color-mix(in srgb,var(--chrome-ink) 20%,transpar
 .jn-ed-pics.is-tiles .jn-ed-pic img{height:min(26vh,220px);max-height:none;
   object-fit:cover;}
 .jn-ed-pic img{display:block;width:100%;max-height:44vh;object-fit:contain;
-  background:#00000014;}
+  background:#00000014;cursor:zoom-in;}
+/* a note's picture shown whole (jnPicView) */
+.jn-modal.jn-picview{align-items:center;padding:24px;cursor:zoom-out;}
+.jn-picview img{max-width:100%;max-height:100%;object-fit:contain;
+  border-radius:6px;box-shadow:0 18px 60px #00000080;}
 .jn-x{border:0;background:transparent;color:inherit;cursor:pointer;
   font:17px/1 var(--sans);width:24px;height:24px;border-radius:50%;opacity:.7;}
 .jn-x:hover{opacity:1;background:color-mix(in srgb,var(--chrome-ink) 16%,transparent);}
@@ -13842,8 +14177,16 @@ button.jn-chip:hover{background:color-mix(in srgb,var(--chrome-ink) 20%,transpar
   background:#000000a8;color:#fff;}
 .jn-ed-title{display:block;box-sizing:border-box;width:100%;resize:none;
   overflow:hidden;border:0;outline:0;background:transparent;color:inherit;
-  font:600 17px/1.35 var(--sans);padding:14px 44px 4px 18px;}
-/* A note's other names, the line under its title */
+  font:600 17px/1.35 var(--sans);padding:14px 44px 4px 18px;
+  white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;}
+/* (an empty title keeps its line: a character with no width, not words) */
+.jn-ed-title:empty::before{content:'\200b';}
+/* a title is semibold already: its bold words are heavier still */
+:is(.jn-ed-title,.jn-title) :is(b,strong){font-weight:800;}
+/* the open note's title stands apart from its words: larger, with a line
+   under it, so an empty one is still seen to be the title */
+.jn-modal .jn-ed-title{font-size:19px;padding-bottom:8px;margin-bottom:8px;
+  border-bottom:1px solid color-mix(in srgb,var(--chrome-ink) 16%,transparent);}
 .jn-ed-alias{display:block;box-sizing:border-box;width:100%;border:0;outline:0;
   background:transparent;color:var(--chrome-ink-2);
   font:12.5px/1.4 var(--sans);padding:0 44px 2px 18px;}
@@ -13896,6 +14239,18 @@ button.jn-chip:hover{background:color-mix(in srgb,var(--chrome-ink) 20%,transpar
 div.jn-it-t{min-height:1.45em;white-space:pre-wrap;overflow-wrap:anywhere;
   cursor:text;}
 .jn-it.on .jn-it-t{text-decoration:line-through;color:var(--chrome-ink-3);}
+/* A list item's words are plain, as in a textarea: the ribbon's paragraph
+   and word styles stand greyed while one has the caret (jnPlainFocus sets
+   the class; a :has() on #deck would walk the editor after every change). */
+#deck.jn-it-caret .rbn-lbstyles :is(.lb-st,.rbn-cs){opacity:.4;
+  cursor:default;pointer-events:none;}
+/* A note's title is one line: its words take a face, a size, B I U and a
+   colour (the Font and Colour groups), and the paragraph and style
+   controls stand greyed while it has the caret (a heading pressed there
+   made a new note) */
+#deck.jn-title-caret #edit-tools :is(.rbn-paragrp,.rbn-txstyle,
+  .rbn-lbstyles) :is(button,select,input,.lb-st){
+  opacity:.4;cursor:default;pointer-events:none;}
 .jn-it .jn-x{opacity:0;}
 .jn-it:hover .jn-x,.jn-it:focus-within .jn-x{opacity:.75;}
 .jn-it-add,.jn-done-h{display:flex;align-items:center;gap:9px;width:100%;
@@ -13915,6 +14270,22 @@ div.jn-it-t{min-height:1.45em;white-space:pre-wrap;overflow-wrap:anywhere;
    Close with it) */
 .jn-modal>.jn-ed{width:min(720px,100%);max-height:min(80vh,100%);
   background:var(--jn-bg,var(--jn-paper));}
+/* its buttons in a column down its right, beside the words rather than
+   under them, where they ran into the note and wrapped */
+.jn-modal>.jn-ed:not(.jn-ed-pg){width:min(880px,100%);flex-direction:row;}
+.jn-modal>.jn-ed:not(.jn-ed-pg)>.jn-ed-in{flex:1 1 auto;min-width:0;
+  border-radius:11px 0 0 11px;}
+.jn-modal>.jn-ed:not(.jn-ed-pg)>.jn-ed-acts{flex:0 0 172px;box-sizing:border-box;
+  flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:2px;
+  overflow-y:auto;padding:12px 8px 10px;border-top:0;
+  border-left:1px solid color-mix(in srgb,var(--chrome-ink) 13%,transparent);}
+.jn-modal>.jn-ed:not(.jn-ed-pg)>.jn-ed-acts>.jn-btn{justify-content:flex-start;
+  margin:0;padding-left:8px;padding-right:8px;gap:6px;}
+.jn-modal>.jn-ed:not(.jn-ed-pg)>.jn-ed-acts>.jn-ed-brk{flex:0 0 auto;height:1px;
+  margin:5px 2px;background:color-mix(in srgb,var(--chrome-ink) 13%,transparent);}
+.jn-modal>.jn-ed:not(.jn-ed-pg)>.jn-ed-acts>.jn-ed-when{padding:6px 8px 2px;
+  justify-content:flex-start;}
+.jn-modal>.jn-ed:not(.jn-ed-pg)>.jn-ed-acts>.jn-close{justify-content:center;}
 @keyframes jn-in{from{opacity:0;}}
 .jn-modal .dbtn.primary{background:var(--accent);color:var(--on-accent);
   border-color:var(--accent);}
@@ -13925,14 +14296,18 @@ div.jn-it-t{min-height:1.45em;white-space:pre-wrap;overflow-wrap:anywhere;
 .jn-drawing{padding-top:5vh;}
 .jn-dr-bar,.jn-dr-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
 .jn-dr-bar [aria-pressed="true"]{border-color:var(--accent);
-  background:color-mix(in srgb,var(--accent) 24%,transparent);}
+  background:color-mix(in srgb,var(--accent) 24%,transparent);
+  color:var(--chrome-ink);}
 .jn-dr-cols{margin:0 8px;}
+/* each pen colour ringed in the bar's ink, so the black one shows on a
+   dark bar */
+.jn-dr-cols .jn-sw{border-color:color-mix(in srgb,var(--chrome-ink) 55%,transparent);}
 .jn-dr-w{display:inline-flex;align-items:center;gap:7px;font:12px var(--sans);
   color:var(--chrome-ink-2);margin-right:8px;}
 .jn-dr-w input{width:110px;}
 .jn-dr-cv{display:block;width:100%;min-height:0;aspect-ratio:3/2;max-height:66vh;
   object-fit:contain;border-radius:8px;background:#fff;cursor:crosshair;
-  touch-action:none;}
+  touch-action:none;box-sizing:border-box;border:1px solid var(--chrome-line);}
 .jn-labs{width:min(420px,100%);max-height:80vh;display:flex;flex-direction:column;
   gap:8px;padding:16px;box-sizing:border-box;border-radius:12px;
   background:var(--chrome-2);border:1px solid var(--border-strong);
@@ -13940,8 +14315,10 @@ div.jn-it-t{min-height:1.45em;white-space:pre-wrap;overflow-wrap:anywhere;
 .jn-labs-h{margin:0 0 4px;font:600 16px var(--sans);}
 .jn-labs-list{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:4px;}
 .jn-labs-row{display:flex;align-items:center;gap:8px;}
+/* each name in a box, as a field: it shows the name can be typed over */
 .jn-labs-row input{flex:1;min-width:0;height:32px;box-sizing:border-box;
-  border:1px solid transparent;border-radius:7px;background:transparent;
+  border:1px solid color-mix(in srgb,var(--chrome-line) 70%,transparent);
+  border-radius:7px;background:transparent;
   color:inherit;font:13px var(--sans);padding:0 9px;}
 .jn-labs-row input:hover,.jn-labs-row input:focus,.jn-labs-add input{
   border-color:var(--chrome-line);background:var(--chrome-0);outline:0;}
@@ -14172,7 +14549,8 @@ body.light .jn-due-pick input{color-scheme:light;}
   background-color:color-mix(in srgb,var(--accent) 12%,transparent);}
 .jn-nav-sub{padding-left:calc(10px + var(--jn-d,1) * 16px);}
 /* --- A note's type and properties, the board by type, the table --- */
-.jn-col.jn-nav-type .bic,.jn-typemenu .jn-col .bic,.jn-sec-ic.jn-col,
+.jn-col.jn-nav-type .bic,.jn-typemenu .jn-col .bic,.jn-filtmenu .jn-col .bic,
+.jn-sec-ic.jn-col,
 .jn-ctype.jn-col .bic,.jn-type-h .bic,.jn-tbl-h.jn-col .bic,.jn-title-ic.jn-col .bic,
 .jn-type-ics.jn-col .jn-type-ic.on{color:var(--jn);}
 .jn-ed-props{padding:2px 18px 6px;}
@@ -14191,7 +14569,8 @@ body.light .jn-due-pick input{color-scheme:light;}
 .jn-prop-v .jn-prop-del{margin-left:4px;flex:none;}
 .jn-prop-foot{display:flex;margin:4px 0 0 -6px;}
 .jn-prop-foot .dbtn{font-size:12.5px;}
-.jn-fieldask{min-width:280px;}
+/* wide enough for the name box's hint whole */
+.jn-fieldask{min-width:330px;}
 .jn-fa-row{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;
   gap:8px;padding:4px 10px;font:12.5px var(--sans);color:var(--chrome-ink-2);}
 .jn-fa-row[hidden]{display:none;}
@@ -14327,6 +14706,8 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 /* Gallery: each note is a tile of one height, with its first picture as the
    cover, else its first text larger */
 .jn.is-gallery .jn-list .jn-card{height:286px;}
+/* a note collapsed to its heading is a heading's height there too */
+.jn.is-gallery .jn-list .jn-card.is-fold{height:auto;}
 .jn.is-gallery .jn-card-in{display:flex;flex-direction:column;height:100%;}
 .jn.is-gallery .jn-pics{flex:0 0 160px;height:160px;overflow:hidden;flex-wrap:nowrap;}
 .jn.is-gallery .jn-pics img{width:100%!important;height:100%!important;max-height:none;
@@ -14473,30 +14854,91 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
   font:600 12px var(--sans);padding:9px 10px;text-align:left;}
 .jn-tbl-sort:hover{color:var(--chrome-ink);}
 .jn-tbl-sort .bic{width:12px;height:12px;}
-.jn-tbl th[aria-sort] .jn-tbl-sort{color:var(--chrome-ink);}
+/* every heading keeps room for the sort arrow (12px and its 5px gap), so
+   sorting by another column moves no column */
+.jn-tbl-sort{padding-right:27px;}
+.jn-tbl th[aria-sort] .jn-tbl-sort{color:var(--chrome-ink);padding-right:10px;}
+.jn-tbl th.jn-by2 .jn-tbl-sort{padding-right:10px;}
 .jn-tbl-f td{padding:4px 6px 6px;background:color-mix(in srgb,var(--chrome-ink) 4%,transparent);}
 .jn-tbl-fi{width:100%;min-width:70px;box-sizing:border-box;height:26px;
   border:1px solid var(--chrome-line);border-radius:6px;background:var(--chrome-0);
   color:var(--chrome-ink);font:12px var(--sans);padding:0 6px;}
 .jn-tbl-fi:focus{outline:0;border-color:var(--accent);}
-.jn-tbl-open{border:0;background:transparent;color:var(--chrome-ink);
-  cursor:pointer;font:600 13px var(--sans);padding:5px 4px;text-align:left;
-  max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.jn-tbl-open:hover{color:var(--accent);text-decoration:underline;}
-.jn-tbl td.jn-tbl-title{min-width:160px;}
+/* a title is written in its cell; Open beside it opens the note */
+.jn-tbl-tw{display:flex;align-items:center;gap:4px;}
+.jn-tbl-ti{flex:1;min-width:140px;width:100%;box-sizing:border-box;height:28px;
+  border:1px solid transparent;border-radius:6px;background:transparent;
+  color:var(--chrome-ink);font:600 13px var(--sans);padding:0 4px;
+  text-overflow:ellipsis;}
+.jn-tbl-ti:hover:not(:disabled){border-color:var(--chrome-line);}
+.jn-tbl-ti:focus{outline:0;border-color:var(--accent);background:var(--chrome-0);}
+.jn-tbl-ti:disabled{opacity:1;}
+.jn-tbl-open{display:inline-flex;align-items:center;gap:4px;flex:none;
+  border:1px solid var(--chrome-line);border-radius:6px;background:transparent;
+  color:var(--chrome-ink-2);cursor:pointer;font:12px var(--sans);
+  padding:3px 7px;white-space:nowrap;}
+.jn-tbl-open .bic{width:12px;height:12px;}
+.jn-tbl-open:hover{color:var(--chrome-ink);background:var(--surface-hover);}
+.jn-tbl td.jn-tbl-title{min-width:200px;}
+/* the row's number, pressed to select the row */
+.jn-tbl th.jn-tbl-nh,.jn-tbl td.jn-tbl-num,.jn-tbl td.jn-tbl-nf{width:1%;
+  padding:0 2px 0 4px;text-align:right;}
+.jn-tbl-nb{min-width:26px;height:24px;border:1px solid transparent;
+  border-radius:6px;background:transparent;color:var(--chrome-ink-3);
+  cursor:pointer;font:12px var(--sans);font-variant-numeric:tabular-nums;
+  padding:0 5px;}
+.jn-tbl-nb:hover{border-color:var(--chrome-line);color:var(--chrome-ink);}
+.jn-tbl tbody tr.is-sel{background:color-mix(in srgb,var(--accent) 14%,transparent);}
+.jn-tbl tbody tr.is-sel:hover{background:color-mix(in srgb,var(--accent) 20%,transparent);}
+.jn-tbl tr.is-sel .jn-tbl-nb{background:var(--accent);border-color:var(--accent);
+  color:var(--on-accent,#fff);}
+/* a column's edge, dragged to widen it */
+.jn-tbl th{position:relative;}
+.jn-tbl-rz{position:absolute;top:0;right:-3px;width:7px;height:100%;
+  cursor:col-resize;z-index:1;}
+.jn-tbl-rz:hover{background:color-mix(in srgb,var(--accent) 45%,transparent);}
+.jn-tbl td.jn-tbl-words{max-width:320px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:var(--chrome-ink-2);}
+/* a group of rows: its choice, how many, folded by a press */
+.jn-tbl tr.jn-tbl-grp th{padding:0;background:color-mix(in srgb,var(--chrome-ink) 5%,transparent);}
+.jn-tbl-gb{display:flex;align-items:center;gap:8px;width:100%;border:0;
+  background:transparent;color:var(--chrome-ink);cursor:pointer;
+  font:600 13px var(--sans);padding:7px 10px;text-align:left;}
+.jn-tbl-gb:hover{background:var(--surface-hover);}
+.jn-tbl-car{width:12px;color:var(--chrome-ink-3);}
+.jn-tbl-gn.jn-col::before{content:"";display:inline-block;width:9px;height:9px;
+  border-radius:50%;background:var(--jn);margin-right:7px;vertical-align:0;}
+/* the row under the last, for a new note's title */
+.jn-tbl-addl{display:flex;align-items:center;gap:6px;color:var(--chrome-ink-3);
+  padding-left:4px;}
+.jn-tbl-addl .bic{width:13px;height:13px;flex:none;}
+.jn-tbl-addin{flex:1;height:28px;border:1px solid transparent;border-radius:6px;
+  background:transparent;color:var(--chrome-ink);font:13px var(--sans);
+  padding:0 4px;}
+.jn-tbl-addin:hover{border-color:var(--chrome-line);}
+.jn-tbl-addin:focus{outline:0;border-color:var(--accent);background:var(--chrome-0);}
+.jn-tbl tbody tr.jn-tbl-add:hover{background:transparent;}
+.jn-tbl-menu .vw-opt.on{font-weight:600;}
+.jn-tbl-menu .vw-opt.on::after{content:"\2713";margin-left:auto;padding-left:14px;}
+.jn-tbl-menu .vw-opt.jn-tbl-empty{color:var(--chrome-ink-3);}
+.jn-tbl-dot{display:inline-block;width:9px;height:9px;border-radius:50%;
+  box-sizing:border-box;border:1.5px dashed var(--chrome-ink-3);flex:none;
+  margin-right:4px;}
+.jn-tbl-dot.jn-col{border:0;background:var(--jn);}
 .jn-tbl td.jn-tbl-at{white-space:nowrap;color:var(--chrome-ink-3);font-size:12px;}
 .jn-tbl .jn-prop-in,.jn-tbl .jn-prop-sel{min-width:110px;}
 .jn-tbl-none{padding:22px 12px!important;text-align:center!important;
   color:var(--chrome-ink-3);}
 .jn-tbl :focus-visible{outline:2px solid var(--focus);outline-offset:-2px;}
 /* (design pass 59: a table reads as a table of words -- every row's
-   choices' arrows, its + Link a note and its date's calendar made twelve
-   rows a form; they are on the row pointed at, or with the keys in it.
+   choices' arrows, its + Link a note, its date's calendar and its Open made
+   twelve rows a form; they are on the row pointed at, or with the keys in it.
    Not on a screen without a pointer to point with) */
 @media (hover:hover){
   .jn-tbl tbody tr:not(:hover):not(:focus-within) td .rbn-sel.jn-prop-sel{
     appearance:none;}
-  .jn-tbl tbody tr:not(:hover):not(:focus-within) td .jn-prop-add{opacity:0;}
+  .jn-tbl tbody tr:not(:hover):not(:focus-within) td .jn-prop-add,
+  .jn-tbl tbody tr:not(:hover):not(:focus-within) td .jn-tbl-open{opacity:0;}
   .jn-tbl tbody tr:not(:hover):not(:focus-within) td
     .jn-prop-in[type=date]::-webkit-calendar-picker-indicator{opacity:0;}
 }
@@ -14538,6 +14980,30 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .jn-type-prop.is-moving .jn-type-grip{cursor:grabbing;}
 .jn-type-pk{flex:0 0 150px;height:32px!important;}
 .jn-type-optrow{padding-left:12px;}
+/* a choice field's choices, one row each: grip, colour, word, Delete */
+.jn-type-optrow{align-items:flex-start;}
+.jn-type-optrow>.jn-type-lab{line-height:30px;}
+.jn-type-chs{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px;}
+.jn-type-ch{display:flex;align-items:center;gap:8px;}
+.jn-type-ch.is-moving{opacity:.55;}
+.jn-type-ch.is-moving .jn-type-grip{cursor:grabbing;}
+.jn-type-chn{flex:1 1 auto;min-width:0;height:30px;box-sizing:border-box;
+  border:1px solid var(--chrome-line);border-radius:7px;background:var(--chrome-0);
+  color:inherit;font:13px var(--sans);padding:0 9px;}
+.jn-type-chn:focus{outline:0;border-color:var(--accent);}
+.jn-type-chc{flex:none;width:18px;height:18px;padding:0;border-radius:50%;
+  cursor:pointer;border:1px dashed var(--chrome-ink-3);background:transparent;}
+.jn-type-chc.jn-col{border:1px solid var(--jn);background:var(--jn);}
+.jn-type-chc:hover{transform:scale(1.12);}
+.jn-type-chc:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}
+.jn-type-chs .jn-type-chadd{align-self:flex-start;}
+/* a choice shown with its colour: a dot before its word, the word tinted
+   (a select keeps room for the dot at its left) */
+.jn-chv.jn-col{color:color-mix(in srgb,var(--jn) 62%,var(--chrome-ink));}
+select.jn-chv.jn-col{background-image:radial-gradient(circle at 11px 50%,
+  var(--jn) 0 4px,transparent 4.6px);background-repeat:no-repeat;padding-left:21px;}
+span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
+  margin-right:6px;border-radius:50%;background:var(--jn);vertical-align:1px;}
 .jn-type-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   padding-top:6px;border-top:1px solid var(--chrome-line);}
 @media (max-width:640px){
@@ -14636,6 +15102,61 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .jn-ed-body [data-st="pre"]:not([data-st="pre"]+[data-st="pre"]){
   margin-top:4px;border-top-left-radius:6px;border-top-right-radius:6px;
   padding-top:5px;}
+/* a card's code, in a code box's theme (59f2 jnCodeFace): its last line
+   rounds the box off */
+.jn-body .jn-cbl{margin-bottom:4px;padding-bottom:5px;
+  border-bottom-left-radius:6px;border-bottom-right-radius:6px;}
+/* A code block's row, over its first line (59f2 jnCbHead): its language
+   and Copy on a card; its language, colours, line numbers and Copy while
+   it is written. In the block's own ink. */
+.jn-cbh{display:flex;align-items:center;justify-content:flex-end;gap:4px;
+  box-sizing:border-box;min-height:30px;padding:4px 6px 2px 10px;
+  font:12px/1.2 var(--sans);border-radius:6px 6px 0 0;}
+.jn-body .jn-cbh{margin-top:4px;}
+.jn-body .jn-cbh+[data-st="pre"]{margin-top:0!important;
+  border-top-left-radius:0!important;border-top-right-radius:0!important;}
+.jn-cbh>:first-child{margin-right:auto;}
+.jn-cbh-l{opacity:.75;}
+.jn-cbsel,.jn-cbb{box-sizing:border-box;height:22px;border-radius:5px;
+  border:1px solid color-mix(in srgb,currentColor 30%,transparent);
+  background:transparent;color:inherit;font:inherit;cursor:pointer;}
+/* a narrow note's row gives its room up from the lists, never a line */
+.jn-cbh{overflow:hidden;}
+.jn-cbsel{flex:0 1 10.5em;min-width:4.5em;max-width:10.5em;padding:0 2px;}
+.jn-cbb{flex:none;}
+.jn-cbsel option{color:#16202b;background:#fff;}
+.jn-cbb{display:inline-flex;align-items:center;gap:4px;padding:0 7px;}
+.jn-cbb:hover,.jn-cbsel:hover{background:color-mix(in srgb,currentColor 12%,transparent);}
+.jn-cbb[aria-pressed="true"]{background:color-mix(in srgb,currentColor 22%,transparent);}
+.jn-cbb .bic{width:13px;height:13px;}
+/* line numbers: a gutter, each line's number in it (jnCbLinesHtml) */
+.jn-body .jn-cbn,.jn-ed-body [data-st="pre"][data-cb$=",1"]{
+  padding-left:3.4em!important;}
+.jn-cbln::before{content:attr(data-n);display:inline-block;width:2.5em;
+  margin:0 .5em 0 -3em;text-align:right;opacity:.45;user-select:none;}
+/* the code being written, coloured (59f2 jnCodeLayer): the background
+   under the words, a coloured copy of each line over them and the words'
+   own ink clear; the caret in the theme's ink */
+.jn-ed-main.jn-cb-on{position:relative;}
+.jn-cbly{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;}
+.jn-cbly-u{z-index:0;}
+.jn-cbly-o{z-index:2;}
+.jn-ed-main.jn-cb-on>.jn-ed-body{position:relative;z-index:1;}
+.jn-cbbg,.jn-cbline,.jn-cbly .jn-cbh{position:absolute;box-sizing:border-box;}
+.jn-cbbg{border-radius:6px;}
+.jn-cbline{margin:0;overflow:hidden;}
+.jn-cbly .jn-cbh>*{pointer-events:auto;}
+.jn-ed-main.jn-cb-on .jn-ed-body [data-st="pre"]{background:transparent!important;}
+/* room for the row; the first line's own padding is inline (20 paraCss).
+   A line with a link, a picture or maths keeps its own ink: jnCodeLayer
+   marks the others jn-cb-ink, which its coloured copy covers */
+.jn-ed-main.jn-cb-on .jn-ed-body [data-st="pre"]:not([data-st="pre"]+[data-st="pre"]){
+  padding-top:32px!important;}
+.jn-ed-main.jn-cb-on .jn-ed-body [data-st="pre"].jn-cb-ink{
+  color:transparent;caret-color:var(--jn-cb-caret,currentColor);}
+.jn-ed-main.jn-cb-on .jn-ed-body [data-st="pre"].jn-cb-ink::selection,
+.jn-ed-main.jn-cb-on .jn-ed-body [data-st="pre"].jn-cb-ink ::selection{
+  color:transparent;}
 .jn-math{display:inline-block;cursor:pointer;border-radius:3px;padding:0 1px;}
 .jn-math:hover{background:color-mix(in srgb,var(--accent) 16%,transparent);}
 .jn-math.is-block{display:block;text-align:center;margin:4px 0;}
@@ -14902,9 +15423,11 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 /* a long note cut short on its card says so, and that a press opens it */
 .jn-cut{display:block;margin-top:6px;font:500 11.5px/1.3 var(--sans);
   color:var(--chrome-ink-2);}
-/* the open note: its title and words show where the caret is */
+/* the open note: its title and words show where the caret is, by a faint
+   wash (an upright bar beside the words read as a second caret) */
 .jn-modal .jn-ed-title:focus-visible,.jn-modal .jn-ed-body:focus-visible{
-  box-shadow:-10px 0 0 -8px color-mix(in srgb,var(--chrome-ink) 34%,transparent);}
+  background-color:color-mix(in srgb,var(--chrome-ink) 4%,transparent);
+  border-radius:6px;}
 /* Under the note: Add and This note's buttons, then, on a row of its own
    while those are out, what is done with the whole note, whether it is
    saved, and Close. */
@@ -15045,6 +15568,11 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .gd-stop:hover{background:var(--surface-active);}
 .gd-next{background:var(--accent);border-color:var(--accent);
   color:var(--on-accent);}
+/* a button's words stay on one line; the last sign, with three buttons,
+   is wider, and on a narrow window its buttons take a second row */
+.gd-stop,.gd-next{white-space:nowrap;}
+.gd-foot{flex-wrap:wrap;row-gap:6px;}
+.gd-end .gd-note{max-width:min(480px,calc(100vw - 20px));}
 .gd-box{fill:none;stroke:var(--chrome-ink-2);stroke-width:1.6;opacity:.85;
   stroke-linecap:round;stroke-linejoin:round;filter:url(#gd-pencil);}
 .gd-arrow{fill:none;stroke:var(--accent);stroke-width:2.8;
