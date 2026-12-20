@@ -965,9 +965,9 @@ class _TextReader:
         sides, a twentieth above and below), and whether the text wraps at
         all. The editor's em-based padding and wrapping box would otherwise
         break lines where PowerPoint does not."""
-        cands = [bp] + [s.find("./p:txBody/a:bodyPr", NS)
+        found = [bp] + [s.find("./p:txBody/a:bodyPr", NS)
                         for s in chain_shapes if s is not None]
-        cands = [c for c in cands if c is not None]
+        cands = [c for c in found if c is not None]
 
         def attr(k: str) -> str | None:
             for c in cands:
