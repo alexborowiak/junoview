@@ -929,6 +929,22 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
    of that bar at both ends */
 .deck.editing.sheets-on .pane-tabs{
   max-height:calc(100% - 2 * var(--sht-h,42px) - 8px);}
+/* ...and with the thumbnails along the bottom, clear of their row */
+.deck.editing.svr-on.svr-kept .pane-tabs{
+  top:calc((100% - var(--svr-h)) / 2);
+  max-height:calc(100% - var(--svr-h) - 8px);}
+.deck.editing.svr-on.svr-kept.sheets-on:not(.sheets-auto) .pane-tabs{
+  top:calc((100% - var(--svr-h) - var(--sht-h,42px)) / 2);
+  max-height:calc(100% - var(--svr-h) - var(--sht-h,42px) - 8px);}
+/* more tabs than the height takes: their words alone, so every one of
+   them is in sight */
+@media (max-height:820px){
+  .pane-tabs:has(>:nth-child(6 of :not([hidden]))) .pane-tab,
+  .svr-on.svr-kept .pane-tabs:has(>:nth-child(5 of :not([hidden]))) .pane-tab{
+    min-height:0;padding-bottom:6px;}
+  .pane-tabs:has(>:nth-child(6 of :not([hidden]))) .pane-tab .bic,
+  .svr-on.svr-kept .pane-tabs:has(>:nth-child(5 of :not([hidden])))
+    .pane-tab .bic{display:none;}}
 @media (max-height:640px){
   .pane-tab{min-height:0;padding-top:5px;padding-bottom:5px;}
   .pane-tab-wrap .pane-tab{padding-top:21px;}}
@@ -954,10 +970,6 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
 .sp-tool{font-size:10.5px;padding:4px 9px;white-space:nowrap;}
 .sp-tool .bic{width:11px;height:11px;vertical-align:-2px;}
 .sp-tool[disabled]{opacity:.4;cursor:default;}
-.sp-quick{display:flex;gap:3px;align-items:center;}
-.sp-quick-b{width:29px;height:27px;padding:5px;display:grid;place-items:center;}
-.sp-quick-b .bic{width:13px;height:13px;}
-.sp-quick-b[disabled]{opacity:.35;cursor:default;}
 .sw-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   gap:5px;margin:0 0 8px;}
 .sw-target{justify-content:center;font-size:11px;padding:6px 10px;}
@@ -1543,11 +1555,20 @@ a.dc-mi{display:block;text-decoration:none;}
 /* File's headings are set apart from its rows (a rule above, the accent's
    ink, a little more room), and a kind's choices are one row of boxes
    (.dc-mchips) */
-#dc-menu .dc-mhead,#target-menu .dc-mhead,#play-menu .dc-mhead{
+#dc-menu .dc-mhead,#app-file-menu .dc-mhead,#target-menu .dc-mhead,
+#play-menu .dc-mhead{
   color:color-mix(in srgb,var(--accent) 70%,
   var(--chrome-ink));font-size:11.5px;font-weight:700;
   margin-top:6px;padding:9px 11px 5px;
   border-top:1px solid var(--chrome-line,#ffffff14);}
+/* the rows of the file on screen, in its section of the menu, and none of
+   them while a page of the project's own is up */
+div.dc-mfile{display:contents;}
+.deck.proj-up #dc-menu .dc-mfile :is(.dc-mhead,.dc-mi),
+.deck.proj-up #dc-menu .dc-mi.dc-mfile{display:none!important;}
+#dc-menu .dc-mcol>.dc-mfile:first-child>.dc-mhead:first-child,
+.deck.proj-up #dc-menu .dc-mfile:first-child+.dc-mhead,
+#app-file-menu .dc-mcol>:nth-child(1 of :not([hidden])),
 #dc-menu .dc-mcol>.dc-mhead:first-child{margin-top:0;border-top:0;
   padding-top:5px;}
 #dc-menu .dc-mhead-warn{color:var(--danger,var(--coral,#ff6b57));}
@@ -1908,6 +1929,13 @@ body.slide-editing .presrail,body.slide-editing .presrail-show{z-index:134;}
 .deck.editing.strip-off>.deck-main{padding-left:var(--deck-tab-w,0px);}
 .deck.editing.film-right>.deck-create{grid-column:2;border-right:0;
   border-left:1px solid var(--chrome-line);}
+/* ...inside the side toolbar, which stands over the window's right edge:
+   the column steps in by its width, and what is left of the column needs
+   no room for the toolbar */
+.deck.editing.film-right.rbn-side:not(.film-auto)>.deck-create{
+  margin-right:var(--rbn-side-w);}
+.deck.editing.film-right.rbn-side:not(.film-auto)>.deck-main{
+  --rbn-side-w:0px;--svr-right:0px;}
 .deck.editing.film-right.film-auto{grid-template-columns:minmax(0,1fr) 0;}
 .deck.editing.film-right.film-auto>.deck-create{transform:translateX(100%);}
 .deck.editing.film-right.film-auto.film-peek>.deck-create{transform:none;}
@@ -3199,6 +3227,8 @@ body.light .img-row{color:var(--ink-2);}
    source row shows Source / Where it came from… / Lock figure with
    nothing selected */
 #fmt-srcwrap.src-flat[hidden]{display:none!important;}
+/* its rows are on the ribbon, so it has no button of its own */
+#fmt-srcwrap.src-flat>#fmt-src{display:none!important;}
 #fmt-srcwrap.src-flat #fmt-src-menu>.dbtn{width:auto;min-height:26px;
   padding:4px 7px!important;font-size:11px!important;}
 /* a chip: one of several answers, and it shows which one is on */
@@ -3347,7 +3377,7 @@ body.light .dbtn.opt-chip[aria-pressed="true"]{color:var(--ink);}
   text-align:left;}
 .anim-cfg .cfg-chip>span{white-space:normal;text-overflow:clip;}
 /* no Animation side tab where nothing animates */
-.deck:is(.kind-logbook,.kind-notes) .pane-tab-wrap:has(>.pane-tab[data-pane="animpane"]){
+.deck:is(.kind-logbook,.kind-notes,.kind-starboard) .pane-tab-wrap:has(>.pane-tab[data-pane="animpane"]){
   display:none!important;}
 .cfg-range,.cfg-sel{display:flex;align-items:center;gap:6px;
   margin:0 2px 6px;font-size:11px;color:var(--chrome-ink-2);}
@@ -4324,6 +4354,9 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
 .refp-bibnm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;font-weight:600;}
 .refp-list{flex:1;overflow-y:auto;padding:4px 6px;}
+.refp-bare :is(.refp-qwrap,.refp-views,.refp-opts,.refp-style,.refp-preview,
+  #refp-export,#refp-newbib),
+.refp-bare .refp-top:has(>.refp-bibbar[hidden]){display:none;}
 .refp-none{padding:14px 8px;font:12.5px/1.5 var(--sans);color:var(--chrome-ink-2);}
 .refp-row{display:grid;grid-template-columns:minmax(0,1fr) auto;
   align-items:center;column-gap:6px;border-radius:7px;padding:0 4px 0 0;}
@@ -7408,7 +7441,9 @@ body.light .pf-rule{color:var(--ink-2);}
 .sht-tab.on{background:var(--chrome-0,#0b141d);color:var(--chrome-ink);
   font-weight:600;border-color:#ffffff1c;
   box-shadow:inset 0 -2px 0 var(--sht-c,var(--accent));}
-.sht-tab.part{box-shadow:inset 0 -2px 0 var(--sht-c,var(--accent));}
+/* only the section on screen is underlined: the others have their colour
+   in the icon */
+.sht-tab:is(.part,[style*="--sht-c"]):not(.on,.member){box-shadow:none;}
 .sht-tab.part.on{box-shadow:inset 0 -3px 0 var(--sht-c,var(--accent));}
 /* the row clips: a ring outside the tab would be cut off */
 .sht-tab:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;}
@@ -7624,6 +7659,13 @@ body.light .bnd-head{background:#00000006;border-color:#00000022;}
   flex:0 0 100%;box-sizing:border-box;padding-left:31px;margin-left:0;
   flex-wrap:wrap;row-gap:3px;}
 .film-row.current .film-marks{flex-wrap:wrap;row-gap:3px;}
+/* In the headings, a version's tags go under its words: beside them they
+   run past the column's edge */
+#film-list[data-fv="head"] .film-row:is(.alt,.has-alt) .film-label{flex-wrap:wrap;row-gap:3px;}
+#film-list[data-fv="head"] .film-row:is(.alt,.has-alt) .film-t{flex:1 1 0;min-width:0;}
+#film-list[data-fv="head"] .film-row:is(.alt,.has-alt) .film-marks{
+  flex:0 0 100%;box-sizing:border-box;padding-left:31px;margin-left:0;
+  flex-wrap:wrap;row-gap:3px;}
 /* The current slide remains in a collapsed section so its live thumbnail
    can refresh. It is a real, readable row -- dimming it made the current
    slide look disabled and its controls needlessly hard to hit. */
@@ -7718,6 +7760,8 @@ body.light .canvas-menu .vw-opt.on{color:var(--ink);}
 .deck.editing .film-resize{display:block;}
 .deck.editing.film-right .film-resize{left:auto;
   right:clamp(150px,var(--film-w,min(var(--dc-w),200px)),var(--film-max,46vw));}
+.deck.editing.film-right.rbn-side:not(.film-auto) .film-resize{
+  margin-right:var(--rbn-side-w);}
 .deck.editing.strip-off .film-resize{display:none;}
 /* the handle sits at the column's rendered edge, so it goes where the
    column goes: gone while it is parked, back while it is peeking */
@@ -9009,6 +9053,7 @@ body.jv-lens .deck-stage{cursor:crosshair;}
 .dh-onbr{display:inline-flex;align-items:center;gap:5px;margin-left:10px;
   font-family:var(--mono);font-size:10px;color:var(--cyan);
   border:1px solid #ffffff26;border-radius:999px;padding:2px 9px;}
+.dh-onbr[hidden]{display:none;}
 .dh-onbr svg{width:11px;height:11px;}
 .dh-branch{margin-left:8px;}
 
@@ -11044,10 +11089,6 @@ body.light .ct-total .ct-c-n,body.light .ct-total .ct-c-sz{color:var(--ink);}
   width:fit-content;max-width:100%;}
 .fdp-sub{margin-top:5px;font:13px/1.5 var(--sans);
   color:var(--chrome-ink-2,#93a8ba);}
-.fdp-acts{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 12px;
-  border-bottom:1px solid var(--chrome-line,#ffffff1a);margin-bottom:6px;}
-.fdp-acts #fdp-present{background:var(--accent);color:var(--on-accent,#04121c);
-  border-color:var(--accent);font-weight:600;}
 .fdp-h{margin:16px 0 8px;font-size:12px;font-weight:600;color:var(--chrome-ink-3,#6f8293);}
 .fdp-none{margin:4px 0;font-size:13px;line-height:1.45;
   color:var(--chrome-ink-2,#93a8ba);}
@@ -11101,7 +11142,8 @@ body.light .fdp-pick{background:#fff;}
 /* File control over the thumbnails and the slide; the ribbon's editing
    tabs rest while it is up, Present and Combine are its own */
 /* Keep focused previews clear of the sticky title and selection actions. */
-.deck-parts.deck-folder{z-index:126;scroll-padding:100px 0 70px;}
+.deck-parts.deck-folder{z-index:126;
+  scroll-padding:100px 0 var(--fdp-pv-h,70px);}
 .deck.fdp-open #edit-tools .rbn-grp:not([data-tab="present"]):not([data-tab="folder"]){
   opacity:.38;pointer-events:none;filter:grayscale(1);}
 /* On a binder's page, Present shows the binder's groups: All files and the
@@ -11189,13 +11231,6 @@ body.light .fdp-opt b{color:var(--ink);}
 body.light .fdp-why{color:var(--ink-2,#555);}
 /* a file's menu names the file as it reads, its first letter as typed */
 .hd-lab.fdp-mh::first-letter{text-transform:none;}
-.sh-menu .vw-opt.fdp-del{color:var(--danger,#e06c6c);}
-/* hidden from the tabs: last in the list, quieter, and said */
-.fdp-row.fdp-hid{opacity:.72;}
-.fdp-hidtag{flex:none;margin-left:8px;padding:1px 7px;border-radius:8px;
-  font-size:11px;font-weight:500;color:var(--chrome-ink-2,#93a8ba);
-  border:1px solid var(--chrome-line,#ffffff24);}
-/* Linked or copy, on each file's row */
 /* The table columns: handle, arrow, file, kind, slides, size, link,
    options. The head and every row share one set of columns. */
 /* Stored has room for where the file is kept, with Read only beside it;
@@ -11212,8 +11247,6 @@ body.light .fdp-why{color:var(--ink-2,#555);}
   padding-bottom:72px;}
 .fdp-tree{max-height:45vh;overflow:auto;border:1px solid var(--chrome-line);
   border-radius:6px;margin:8px 0;}
-.fdp-col:has(>.fdp-file-details[open]) .fdp-tree{display:none;}
-.fdp-file-details>summary{cursor:pointer;padding:8px 0;font-weight:600;}
 /* The project tree sits beside the page, so the table responds to its own
    width, not the window's. Kind goes first (its icon precedes the name),
    then Storage. */
@@ -11230,25 +11263,10 @@ body.light .fdp-why{color:var(--ink-2,#555);}
 #deck.deck.fdp-open .film-resize{display:none!important;}
 .fdp-files .ct-go{gap:10px;}
 .fdp-files .ct-go .bic{width:24px;height:24px;}
-/* New (its menu the three kinds) and Open, two buttons at the top */
-.fdp-add{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 16px;}
-.fdp-add .ct-cv{margin-left:2px;font-size:10px;}
 /* a file's menu: an icon before each row's words */
 .sh-menu .vw-opt.fdp-mi{display:flex;align-items:center;gap:8px;}
 .sh-menu .vw-opt.fdp-mi .bic{flex:none;width:14px;height:14px;
   color:var(--chrome-ink-2,#93a8ba);}
-.sh-menu .vw-opt.fdp-del .bic{color:inherit;}
-/* the eye after Read only: hidden from the tabs or not */
-.fdp-eye{all:unset;cursor:pointer;flex:none;min-height:28px;
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  padding:0 8px;border-radius:6px;font-size:12px;white-space:nowrap;
-  color:var(--chrome-ink-2,#93a8ba);border:1px solid transparent;}
-.fdp-eye .bic{width:15px;height:15px;}
-.fdp-eye:hover{background:#ffffff14;color:var(--chrome-ink,#d7e3ec);}
-.fdp-eye.off{color:var(--accent);
-  border-color:color-mix(in srgb,var(--accent) 40%,transparent);}
-.fdp-eye:focus-visible{outline:2px solid var(--accent);}
-body.light .fdp-eye:hover{background:#0000000d;color:var(--ink);}
 .fdp-how .fdp-ro{margin-left:6px;}
 /* a message said while the page is up is said over it, not under it
    (its edge showed above the tabs) */
@@ -11257,19 +11275,13 @@ body.light .fdp-eye:hover{background:#0000000d;color:var(--ink);}
 .deck-folder-foot{position:fixed;z-index:126;
   background:var(--chrome-0,#0b141d);}
 .ct-c-kind{font-size:12.5px;color:var(--chrome-ink-2,#93a8ba);
-  text-transform:capitalize;white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis;}
-.ct-cols .ct-c-kind{font-size:11px;color:inherit;text-transform:inherit;}
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ct-c-kind::first-letter{text-transform:uppercase;}
+.ct-cols .ct-c-kind{font-size:11px;color:inherit;}
 .ct-c-opt{display:flex;align-items:center;justify-content:flex-end;gap:10px;}
 /* Storage, edit protection and tab visibility each have their own place.
    Two short lines per file keep names readable at 1100 CSS pixels. */
 .fdp-files .ct-hd{min-height:78px;padding-top:8px;padding-bottom:8px;}
-.fdp-files .ct-ex{width:auto;min-height:30px;display:flex;
-  align-items:center;justify-content:center;gap:4px;font-size:11px;
-  border:1px solid var(--chrome-line);}
-.fdp-files .ct-ex .bic{width:12px;height:12px;}
-.fdp-files .ct-ex[aria-expanded="true"]{color:var(--accent);
-  border-color:var(--accent);}
 .fdp-files .ct-c-opt{flex-direction:column;align-items:stretch;gap:3px;}
 .fdp-files .fdp-how{align-items:flex-start;flex-direction:column;gap:6px;}
 .fdp-files .fdp-ro{margin-left:0;white-space:nowrap;}
@@ -11279,7 +11291,6 @@ body.light .fdp-eye:hover{background:#0000000d;color:var(--ink);}
 .fdp-unit{display:block;margin-top:2px;font-size:11px;
   color:var(--chrome-ink-3);}
 .fdp-set>.fdp-none{margin-bottom:16px;}
-.fdp-files .fdp-hidtag{white-space:normal;font-size:10px;}
 @container (max-width:720px){
   .fdp-files .ct-hd,.fdp-cols{grid-template-columns:18px 74px minmax(0,1fr)
     48px 64px;}
@@ -11313,8 +11324,6 @@ body.light .fdp-linked,body.light .fdp-linked-x:hover{color:var(--ink);}
   border-radius:10px;}
 .fdp-ro{display:inline-flex;align-items:center;gap:4px;font-size:12px;
   cursor:pointer;}
-.fdp-fh{display:flex;align-items:center;gap:8px;margin-top:6px;}
-.fdp-fh .fdp-h{margin:10px 0 8px;}
 /* The bar's Add menu as tiles: New (three kinds), then Open */
 .sht-add-tiles{min-width:412px;max-height:min(70vh,600px);
   overflow-y:auto;padding:8px 10px 10px;}
@@ -11941,9 +11950,9 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 /* ---- Logbooks, starboards and groups ----
    57g-kinds.js sets data-kind on #deck to the kind of deck on screen; a
    control tagged for a kind, or excluded from one, follows it. */
-.deck[data-kind="logbook"] [data-nokinds~="logbook"],
+:is(.deck,.find-pop)[data-kind="logbook"] [data-nokinds~="logbook"],
 .deck[data-kind="starboard"] [data-nokinds~="starboard"],
-.deck:not([data-kind="logbook"]) [data-kinds="logbook"],
+:is(.deck,.find-pop):not([data-kind="logbook"]) [data-kinds="logbook"],
 .deck:not([data-kind="starboard"]) [data-kinds="starboard"]{
   display:none!important;}
 /* a logbook page's running text: no box of its own -- the margins are
@@ -12119,24 +12128,30 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .lb-verb .bic{width:11px;height:11px;}
 .film-row .film-label{position:relative;}
 /* Tracked changes styled as Word shows them; a comment's text is
-   highlighted while editing (never in print) */
-.lb-tx ins{color:#1a7f37;background:#e8f6ec;text-decoration:underline;}
+   highlighted while editing (never in print). Their colours are mixed
+   with the page's own ink and paper, so they read on a dark page. */
+.lb-tx ins{color:color-mix(in srgb,#1a7f37 70%,currentColor);
+  background:color-mix(in srgb,#2da44e 15%,transparent);text-decoration:underline;}
 /* a paragraph put in, or joined to the one before: its mark where it
    starts */
 .lb-tx p[data-rc]:not([data-tbl]):not([data-hno])::before{content:"\00b6";
   margin-right:.25em;font-weight:400;}
-.lb-tx p[data-rc^=i]:not([data-tbl]):not([data-hno])::before{color:#1a7f37;
-  background:#e8f6ec;}
-.lb-tx p[data-rc^=d]:not([data-tbl]):not([data-hno])::before{color:#b3261e;
-  background:#fcebea;text-decoration:line-through;}
-.lb-tx del{color:#b3261e;background:#fcebea;text-decoration:line-through;}
+.lb-tx p[data-rc^=i]:not([data-tbl]):not([data-hno])::before{
+  color:color-mix(in srgb,#1a7f37 70%,currentColor);
+  background:color-mix(in srgb,#2da44e 15%,transparent);}
+.lb-tx p[data-rc^=d]:not([data-tbl]):not([data-hno])::before{
+  color:color-mix(in srgb,#b3261e 70%,currentColor);
+  background:color-mix(in srgb,#d1453b 15%,transparent);text-decoration:line-through;}
+.lb-tx del{color:color-mix(in srgb,#b3261e 70%,currentColor);
+  background:color-mix(in srgb,#d1453b 15%,transparent);text-decoration:line-through;}
 /* a change of look: the words keep their new look, underlined dotted, and
    a paragraph's mark where it starts */
 .lb-tx span[data-fc]{text-decoration:underline dotted #7340c8;
   text-decoration-thickness:1.5px;text-underline-offset:3px;}
 .lb-tx p[data-pf]:not([data-rc]):not([data-tbl]):not([data-hno])::before{
-  content:"\00b6";margin-right:.25em;font-weight:400;color:#7340c8;
-  background:#f3edfc;}
+  content:"\00b6";margin-right:.25em;font-weight:400;
+  color:color-mix(in srgb,#7340c8 70%,currentColor);
+  background:color-mix(in srgb,#7340c8 15%,transparent);}
 .deck .lb-tx span[data-cm]{background:rgba(255,196,0,.32);border-radius:2px;}
 .deck .lb-tx span[data-cm].cm-done{background:rgba(255,196,0,.1);}
 .deck .lb-tx span[data-cm].cm-gone{background:none;}
@@ -12177,6 +12192,9 @@ body.cp-dropping .an-tx::selection{background:transparent;}
   text-decoration:underline wavy #b3261e;text-decoration-skip-ink:none;}
 /* A numbered heading's number is drawn, not stored */
 .lb-tx p[data-hno]::before{content:attr(data-hno);margin-right:.6em;}
+/* A table's caption: the line over the table, its number drawn the same */
+.an-p[data-st=tcap]{font-size:.92em;margin:.7em 0 .3em;}
+.lb-tx p[data-st=tcap]::before{font-weight:700;margin-right:.4em;}
 /* The equation number sits at the right of its line, as in a paper, or at
    the left, with the formula centred in the whole column. It is placed
    beside the formula once typeset, not the surrounding text. */
@@ -12683,6 +12701,8 @@ body.light .lb-hf-bar{background:#fff;color:#1b2733;border-color:#d5dde5;}
 .rbn-shelf .page-tile{padding-left:5px!important;padding-right:5px!important;
   min-width:0;gap:4px;font-size:10.5px;}
 .rbn-shelf .page-strip{gap:3px;}
+.rbn-shelf #page-scope:not([hidden]){display:inline-flex;flex-direction:row;
+  align-items:center;gap:4px;height:30px;padding:0 8px;font-size:10.5px;}
 .rbn-shelf .page-tile .page-ico{transform:scale(.8);margin:0 -2px;}
 /* ---- Another file's page, shown for reference (57z-tab-look.js) ---- */
 .tab-look-slides,.tab-look-board,.tab-look-notes,.tab-look-file,
@@ -12777,6 +12797,8 @@ body.light .grp-dlg .deck-dlg-box{background:#fff;color:#1b2733;
 /* a board's show has no slides to step through */
 .deck.kind-starboard #deck-prev,.deck.kind-starboard #deck-next,
 .deck.kind-starboard #deck-count{display:none!important;}
+/* ...nor clicks, a time for each slide, or slides that turn themselves */
+.deck.kind-starboard .not-board{display:none!important;}
 /* ---- logbook ribbon (57g-kinds.js KIND_TABS) -----------------------
    Text and paragraph tools lead, with clipboard actions at the end.
    The tabs and the groups are flex
@@ -12823,8 +12845,11 @@ body.light .grp-dlg .deck-dlg-box{background:#fff;color:#1b2733;
 .deck.kind-logbook #rbn-shelf{order:30;}
 /* a logbook is not presented: no Present beside Save; and it has no
    Layers, speaker notes or Links pane down the right */
-.deck.kind-logbook .qat-playgrp,.deck.kind-logbook .pane-tabs{
+.deck.kind-logbook:not(.proj-up) .qat-playgrp,.deck.kind-logbook .pane-tabs{
   display:none!important;}
+/* ...so no Hide tab in a pane, and no R and G, which are letters typed */
+.deck.kind-logbook .pane-tabhide,.deck.kind-logbook .rbn-vguides kbd{
+  display:none;}
 /* the running text is the page, not an object: no Object tab for it */
 .deck.kind-logbook.lb-flowsel #rbn-tab-object{display:none!important;}
 /* The styles are a gallery, as in Word: each name is set in its own style
@@ -12887,26 +12912,28 @@ lb-gap{display:inline-block;height:0;vertical-align:baseline;
    A picture, a references file, a text file or All images, shown in place
    of the slide. */
 body:not(.proj-on) #et-pimage{display:none!important;}
-/* File control shown over one of these pages has its own buttons live */
-.deck.pfp-open:not(.fdp-open) #edit-tools .rbn-grp{opacity:.38;
-  pointer-events:none;filter:grayscale(1);}
-/* References > Sources concerns the project's references files, so it stays
-   active on their pages */
-.deck.pfp-open #edit-tools .rbn-grp.rbn-refsrc{opacity:1;pointer-events:auto;
-  filter:none;}
 .deck-parts.deck-pfile{z-index:126;}
 /* a message said while a project's page is up is said over it */
 .deck.pfp-open .deck-toast{z-index:127;}
-/* A page that is not a presentation (no file open, a picture, All images, a
-   references file) shows no slides down the side */
-.deck.pfp-open .dc-film{visibility:hidden;}
-/* ...nor a logbook's Pages and Headings or its word count, left from the
-   logbook opened before it */
-.deck.pfp-open :is(.lb-nav,.film-resize){visibility:hidden;}
-.deck.pfp-open #sht-words{display:none!important;}
+/* A page of the project's own has the whole width: the parts of the file
+   under it (its slides or Pages down the side, its notes, its side tabs,
+   the rulers) take no room beside it */
+.deck.proj-up>.deck-create,
+.deck.proj-up :is(.deck-notes,.pane-tabs,.selpane,.sv-rail,.rulers){
+  display:none!important;}
 /* No file open shows File control rather than one of these pages, and the
    presentation loaded under it shows no slides either */
 .deck.pfp-empty .dc-film{visibility:hidden;}
+/* With a page of the project's own up, the count of a logbook's words and
+   the ways to start one file's show are the hidden file's */
+.deck.proj-up :is(#sht-words,#dc-playmore){display:none!important;}
+.deck.proj-up #dc-play{border-radius:6px;}
+.deck.proj-up:is(.proj-noshow,.pfp-open:not(.fdp-open)) .qat-playgrp{
+  display:none!important;}
+/* A picture, a text file, a references file or an album has its buttons on
+   its own page: the ribbon keeps File and Save alone */
+.deck.pfp-open:not(.fdp-open) :is(#edit-tools,.rbn-tabset,#rbn-auto-top,
+  #rbn-fold,#deck-zoombar){display:none!important;}
 /* a project opening on File control: nothing of the file under it shows
    (57v folderPageSoon) */
 .deck.pj-veil :is(.deck-stage,.dc-film,.deck-sheets,.thumb-rail){visibility:hidden;}
@@ -13079,7 +13106,6 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .pfp-uses{flex-direction:column;align-items:flex-start;}
 .pfp-thumb-c{width:190px;}
 .pfp-thumb{width:180px;height:120px;}
-.deck.pfp-images-open:not(.fdp-open) #edit-tools{display:none!important;}
 .deck.kind-logbook .rbn-lbstyles .lb-st[aria-pressed="true"]{
   color:var(--page-ink,#1f2328);border-color:var(--page-ink,#1f2328);
   box-shadow:0 0 0 1px var(--page-ink,#1f2328) inset;}
@@ -13168,7 +13194,6 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
 .fdp-files .ct-row{border-radius:0;border:0;border-bottom:1px solid var(--chrome-line);
   background:transparent;}
 .fdp-files .ct-hd{min-height:42px;padding-top:3px;padding-bottom:3px;}
-.fdp-files .ct-ex{width:24px;min-height:24px;border:0;font-size:16px;}
 .fdp-files .ct-c-opt{flex-direction:row;align-items:center;}
 .fdp-files .fdp-how{flex-direction:row;align-items:center;gap:8px;}
 .fdp-unit{display:inline;margin:0 0 0 4px;}
@@ -13186,9 +13211,7 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
   .fdp-files .ct-hd,.fdp-cols{grid-template-columns:18px 24px
     minmax(0,1fr) 92px 62px;}}
 
-.fdp-rename{margin-top:4px;}
-
-.fdp-files .ct-go,.fdp-files .pjt-row:not(.pjt-gen){cursor:grab;}
+.fdp-files .ct-go,.fdp-files .pjt-row:not(.pjt-gen){cursor:pointer;}
 .fdp-files .pjt-row.fdp-drop-in{outline:2px solid var(--accent);}
 .fdp-files.fdp-drop-in{outline:2px solid var(--accent);outline-offset:4px;}
 /* A single tree column keeps every expander beside the item it controls. */
@@ -13197,6 +13220,7 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
 .fdp-cols>.ct-c-name{grid-column:auto;}
 .fdp-files .ct-c-name{position:relative;align-self:stretch;gap:6px;}
 .fdp-files .ct-go{padding:2px 0;}
+.fdp-files .ct-go:hover .ct-nm{text-decoration:none;}
 .fdp-files>.pjt-row{min-height:42px;box-sizing:border-box;font-size:13px;
   gap:6px;border-radius:0;border-bottom:1px solid var(--chrome-line);}
 .fdp-files>.pjt-dir{background:color-mix(in srgb,var(--accent) 5%,transparent);}
@@ -13237,13 +13261,9 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
   white-space:nowrap;}
 
 /* File control: one quiet status column and a compact, optional settings area. */
-.fdp-total{font-weight:600;color:var(--chrome-ink);}
 .fdp-files .ct-hd,.fdp-files>.fdp-tree-file,.fdp-cols{
   grid-template-columns:minmax(140px,1fr)
   70px 78px 82px 75px 55px 190px 100px;}
-.fdp-files .ct-ex{width:auto;min-height:26px;padding:0 6px;border:1px solid var(--chrome-line);
-  background:var(--chrome-1);font-size:11px;white-space:nowrap;}
-.fdp-files .ct-ex:hover{background:var(--surface-hover);}
 .fdp-images .ct-c-name{padding-left:30px;}
 .fdp-files .fdp-row.fdp-drop-in{outline:2px solid var(--accent);outline-offset:-2px;}
 .pjt-dropzone{display:none;min-height:30px;box-sizing:border-box;
@@ -13265,10 +13285,6 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
 .fdp-open-close:hover{color:var(--chrome-ink);background:var(--surface-hover);}
 .fdp-open-close:focus-visible{outline:2px solid var(--accent);}
 .fdp-images .ct-go{cursor:pointer;}
-.fdp-image-preview{display:flex;align-items:center;gap:8px;overflow-x:auto;
-  padding:8px 12px 12px 42px;}
-.fdp-image-preview img{flex:none;width:72px;height:54px;object-fit:contain;
-  border:1px solid var(--chrome-line);border-radius:4px;background:var(--chrome-2);}
 .fdp-settings-title{cursor:pointer;font-size:13px;font-weight:600;
   color:var(--chrome-ink);padding:8px 0;}
 .fdp-set{margin-top:20px;border-top:1px solid var(--chrome-line);}
@@ -13282,14 +13298,12 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
   .fdp-files .fdp-open-cell{grid-column:3;grid-row:1;}
   .fdp-files .ct-c-name,.fdp-tree-main{grid-column:1/3;grid-row:1;}
   .fdp-files .ct-c-kind{grid-column:4;grid-row:1;}
-  .fdp-files .ct-ex{grid-column:5;grid-row:1;}
   .fdp-files .ct-hd .ct-c-n{grid-column:1;grid-row:2;text-align:left;
     padding-left:30px;}
   .fdp-files .ct-hd .ct-c-sz{grid-column:2;grid-row:2;}
   .fdp-files .ct-hd .ct-c-where{grid-column:3/5;grid-row:2;display:flex;}
   .fdp-files .ct-hd .ct-c-opt{grid-column:5;grid-row:2;}
   .fdp-cols{display:none;}
-  .fdp-tree-file .ct-c-preview{display:none;}
   .fdp-tree-file .ct-c-n,.fdp-tree-file .ct-c-sz,
   .fdp-tree-file .ct-c-where,.fdp-tree-file .ct-c-opt{display:none;}}
 @container (max-width:560px){
@@ -13298,7 +13312,6 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
   .fdp-files .ct-c-name,.fdp-tree-main{grid-column:1;grid-row:1;}
   .fdp-files .fdp-open-cell{grid-column:2;grid-row:1;}
   .fdp-files .ct-c-kind{grid-column:1;grid-row:2;}
-  .fdp-files .ct-ex{grid-column:2;grid-row:2;}
   .fdp-files .ct-hd .ct-c-n{grid-column:1;grid-row:3;}
   .fdp-files .ct-hd .ct-c-sz{grid-column:2;grid-row:3;}
   .fdp-files .ct-hd .ct-c-where{grid-column:1/-1;grid-row:4;}
@@ -13395,18 +13408,9 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
 .pfp-pop-info dt{color:var(--chrome-ink-2);}
 .pfp-pop-info dd{margin:0;overflow-wrap:anywhere;}
 @media (max-width:640px){.pfp-pop-body{grid-template-columns:1fr;}}
-/* Duplicate, beside Options on a File control row */
-.fdp-files .fdp-dup{display:flex;align-items:center;justify-content:center;
-  gap:5px;min-height:28px;font-size:12px;}
-.fdp-dup .bic{width:13px;height:13px;}
-/* Duplicate beside Options: the last column holds both. At 100px Duplicate
-   overflowed over Read only. */
-.fdp-files .ct-hd,.fdp-files>.fdp-tree-file,.fdp-cols{
-  grid-template-columns:minmax(140px,1fr)
-  70px 78px 82px 75px 55px 190px 210px;}
 .fdp-files .ct-c-opt{flex-direction:row;align-items:center;gap:6px;
   justify-content:flex-end;}
-.fdp-files .fdp-dup,.fdp-files .fdp-more{box-sizing:border-box;height:28px;
+.fdp-files .fdp-more{box-sizing:border-box;height:28px;
   min-height:0;}
 
 /* The rule between ribbon groups uses the theme's line colour; a fixed
@@ -13554,8 +13558,8 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
 .fdp-viewb[aria-pressed="true"],.fdp-detbtn[aria-pressed="true"]{
   background:color-mix(in srgb,var(--accent) 18%,transparent);
   color:var(--chrome-ink);}
-/* the list without its details: the file, whether it is open, its kind,
-   its preview and what it holds */
+/* the list without its details: the file, whether it is open, its kind and
+   what it holds */
 .deck-folder:not(.fdp-detailed) .fdp-files .ct-c-sz,
 .deck-folder:not(.fdp-detailed) .fdp-files .ct-c-where,
 .deck-folder:not(.fdp-detailed) .fdp-files .ct-c-opt,
@@ -13565,7 +13569,7 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
 .deck-folder:not(.fdp-detailed) .fdp-files .ct-hd,
 .deck-folder:not(.fdp-detailed) .fdp-files>.fdp-tree-file,
 .deck-folder:not(.fdp-detailed) .fdp-cols{
-  grid-template-columns:minmax(160px,1fr) 70px 110px 90px 90px;}
+  grid-template-columns:minmax(160px,1fr) 70px 110px 90px;}
 .deck-folder:not(.fdp-detailed) .fdp-files .ct-hd>*,
 .deck-folder:not(.fdp-detailed) .fdp-files>.fdp-tree-file>*{
   grid-column:auto;grid-row:auto;}
@@ -13575,13 +13579,13 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
   .deck-folder:not(.fdp-detailed) .fdp-files .ct-hd,
   .deck-folder:not(.fdp-detailed) .fdp-files>.fdp-tree-file,
   .deck-folder:not(.fdp-detailed) .fdp-cols{
-    grid-template-columns:minmax(0,1fr) 64px 84px 70px;}}
+    grid-template-columns:minmax(0,1fr) 64px 70px;}}
 /* From 860px wide a file is on one line, with Actions wide enough for
    Duplicate and Options side by side. Narrower, its details go on a second
    line and its Actions on a third. */
 @container (min-width:860px){
   .fdp-files .ct-hd,.fdp-files>.fdp-tree-file,.fdp-cols{
-    grid-template-columns:minmax(110px,1.4fr) 56px 76px 74px 62px 56px
+    grid-template-columns:minmax(110px,1.4fr) 56px 90px 62px 56px
     minmax(120px,1fr) minmax(206px,1fr);}}
 .deck-folder.fdp-detailed .fdp-files .ct-c-opt{display:flex;gap:6px;
   justify-content:flex-end;}
@@ -13595,11 +13599,8 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
   .deck-folder.fdp-detailed .fdp-tree-main{grid-column:1;grid-row:1;}
   .deck-folder.fdp-detailed .fdp-files .fdp-open-cell{grid-column:2;
     grid-row:1;}
-  .deck-folder.fdp-detailed .fdp-files .ct-c-kind{grid-column:3;grid-row:1;
+  .deck-folder.fdp-detailed .fdp-files .ct-c-kind{grid-column:3/5;grid-row:1;
     display:flex;}
-  .deck-folder.fdp-detailed .fdp-files .ct-ex,
-  .deck-folder.fdp-detailed .fdp-files .ct-c-preview{grid-column:4;
-    grid-row:1;}
   .deck-folder.fdp-detailed .fdp-files .ct-c-n{grid-column:1;grid-row:2;
     padding-left:30px;text-align:left;display:block;}
   .deck-folder.fdp-detailed .fdp-files .ct-c-sz{grid-column:2;grid-row:2;
@@ -13803,9 +13804,8 @@ body.light .src-place:hover{background:var(--surface-hover);}
    one open, its text groups. 59c jnHomeSync sets jn-oncard. */
 .deck.kind-notes:not(.jn-oncard) #edit-tools :is(.rbn-clip,.rbn-lbstyles,.rbn-fontgrp,
   .rbn-colourgrp,.rbn-paragrp),
-.deck.kind-notes.jn-oncard #edit-tools :is(.rbn-jnnew,.rbn-jnsearch,.rbn-jnview,.rbn-jnfilt,.rbn-jnpick){
+.deck.kind-notes.jn-oncard #edit-tools :is(.rbn-jnnew,.rbn-jnplace,.rbn-jnsearch,.rbn-jnview,.rbn-jnfilt,.rbn-jnorder,.rbn-jnpick){
   display:none!important;}
-.deck.kind-notes.jn-oncard #edit-tools .rbn-jnimport{display:none!important;}
 /* Home's Search: a field two buttons tall, in the middle of the band. It
    is wider where the row has room (erc-roomy) and narrower on the rungs
    that tighten the row (erc2, erc3, erc-tight), never past its
@@ -13838,9 +13838,15 @@ body.light .src-place:hover{background:var(--surface-hover);}
 /* (the selected notes' Pin, Colour and Labels are the bar over them on the
    page, and an open note's are along its foot: Filter makes way while
    notes are selected, its Label, Type and Colour the bar's again. 59c
-   jnHomeSync sets jn-picked; jn-bare is a page with no notes yet) */
-.deck.kind-notes.jn-picked:not(.jn-oncard) #edit-tools .rbn-jnfilt,
-.deck.kind-notes.jn-bare:not(.jn-oncard) #edit-tools .rbn-jnfilt,
+   jnHomeSync sets jn-picked; jn-bare and jn-nonotes are a page with no
+   notes yet. On View, Calendar and the saved views are the board's, and
+   Backlinks an open note's.) */
+.deck.kind-notes.jn-picked:not(.jn-oncard) #edit-tools :is(.rbn-jnfilt,.rbn-jnorder),
+.deck.kind-notes.jn-nonotes:not(.jn-oncard) #edit-tools :is(.rbn-jnview,.rbn-jnsearch),
+.deck.kind-notes.jn-oncard #edit-tools :is(.rbn-jnviews,#jn-cal),
+.deck.kind-notes:not(.jn-oncard) #edit-tools #jn-backlinks,
+.deck.kind-notes.jn-oneplace:not(.jn-oncard) #edit-tools .rbn-jnplace,
+.deck.kind-notes.jn-bare:not(.jn-oncard) #edit-tools :is(.rbn-jnfilt,.rbn-jnorder),
 .deck.kind-notes.jn-nocards:not(.jn-oncard) #edit-tools .rbn-jnpick{
   display:none!important;}
 /* the selected notes' own group, there only while notes are selected */
@@ -13883,10 +13889,7 @@ body.light .jn,body.light .jn-modal{--jn-mix:22%;}
 .jn-btn{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
   font:500 12px/1.2 var(--sans);}
 .jn-btn[hidden]{display:none;}
-/* --- the side --- */
-.jn-side{flex:0 0 178px;min-width:0;padding:16px 8px 16px 12px;overflow-y:auto;
-  display:flex;flex-direction:column;gap:1px;
-  border-right:1px solid var(--chrome-line);}
+/* --- a list of names with counts: Edit types' own --- */
 .jn-nav{display:flex;align-items:center;gap:10px;width:100%;
   border:0;border-radius:8px;background:transparent;color:var(--chrome-ink-2);
   font:500 13px/1.25 var(--sans);text-align:left;padding:8px 10px;cursor:pointer;}
@@ -13898,20 +13901,11 @@ body.light .jn,body.light .jn-modal{--jn-mix:22%;}
 .jn-nav-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
 .jn-nav-n{font:500 11px var(--sans);color:var(--chrome-ink-3);}
-/* (design pass 63: on the page being looked at, the count in the row's
-   own ink -- the third on the row's tint was 3.2:1 in the light theme, and
-   the second 4.3:1, under the 4.5:1 small words need) */
 .jn-nav.on .jn-nav-n{color:inherit;}
-.jn-side-h{padding:12px 10px 4px;font:600 11px var(--sans);
-  color:var(--chrome-ink-3);}
-.jn-side-h:empty{padding:5px 0;border-bottom:1px solid var(--chrome-line);
-  margin:0 8px 6px;}
-/* (design pass 9: a section's heading collapses it) */
-.jn-side-hb{display:flex;align-items:center;gap:6px;width:100%;border:0;
-  background:none;text-align:left;cursor:pointer;border-radius:6px;}
-.jn-side-hb:hover{color:var(--chrome-ink-2);}
-.jn-side-hb:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;}
-.jn-side-car{font-size:10px;}
+/* Show's counts (Home), faint after each place's name */
+#edit-tools .jn-pn:not(:empty){margin-left:6px;color:var(--chrome-ink-3);
+  font-weight:500;font-variant-numeric:tabular-nums;}
+#edit-tools [aria-pressed="true"]>.jn-pn{color:inherit;}
 /* --- the main column --- */
 .jn-main{flex:1 1 auto;min-width:0;min-height:0;}
 .jn-k-page .jn-main{overflow-y:auto;padding:0 22px 60px;}
@@ -13938,27 +13932,19 @@ body.light .jn,body.light .jn-modal{--jn-mix:22%;}
    small editor button to 3px, which would squeeze Grid, List, Table and
    Graph off their row beside a project's files at 1100px. */
 .jn-seg .dbtn.fdp-viewb{padding:5px 6px;gap:4px;}
-/* File control's bar and the selection's bar stay on one row; 59b's
-   barFit and selFit step them down as the board narrows, never to a
-   second row. */
-.jn-k-control .jn-bar,.jn-selbar{flex-wrap:nowrap;}
-.jn-k-control .jn-q{min-width:120px;}
-.jn-k-control .jn-bar>:not(.jn-q):not(.jn-spring){flex:none;}
+/* the selection's bar stays on one row; 59b's selFit steps it down as the
+   board narrows, never to a second row */
+.jn-selbar{flex-wrap:nowrap;}
 .jn-selbar>*{flex:none;}
-.jn-bar-s1 .jn-sort-t{display:none;}
-/* 112px, as wide as "Custom order": longer names are cut off until the
-   list is opened. */
-.jn-bar-s1 .jn-sort .rbn-sel{max-width:112px;}
-.jn-bar.jn-bar-s1{gap:7px;}
-.jn-bar-s1 .jn-seg .dbtn.fdp-viewb{padding:5px 5px;gap:3px;}
-.jn-bar-s3 .jn-sort{display:none;}
-.jn-viewmenu .vw-opt.on,.jn-sortmenu .vw-opt.on{font-weight:600;}
-.jn-viewmenu .vw-opt.on::after,.jn-sortmenu .vw-opt.on::after{content:"\2713";
+.jn-viewsmenu .vw-opt.on,.jn-sortmenu .vw-opt.on{font-weight:600;}
+.jn-viewsmenu .vw-opt.on::after,.jn-sortmenu .vw-opt.on::after{content:"\2713";
   margin-left:auto;padding-left:14px;}
 .jn-selbar{gap:6px;}
 .jn-selbar .jn-seln{font-weight:600;border-color:transparent;background:transparent;}
 .jn-filt{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 0 10px;}
 .jn-filt[hidden]{display:none;}
+.jn-k-page .jn-fchip{border-radius:7px;}
+.jn-k-page .jn-fsay{margin-left:4px;font:12.5px var(--sans);color:var(--chrome-ink-2);}
 .jn-fchip{display:inline-flex;align-items:center;gap:5px;cursor:pointer;
   border:1px solid var(--chrome-line);border-radius:999px;background:transparent;
   color:var(--chrome-ink-2);font:12px var(--sans);padding:4px 10px;}
@@ -14534,7 +14520,6 @@ body.light .jn-due-pick input{color-scheme:light;}
 .jn-k-page.jn-graphing .jn-graph-hold{flex:1 1 auto;min-height:0;display:flex;
   flex-direction:column;}
 .jn-k-page.jn-graphing .jn-graph-hold>.jn-graph{flex:1 1 auto;height:auto;}
-.jn-k-control.jn-graphing .jn-graph-hold>.jn-graph{height:480px;}
 .jn-k-pane.jn-graphing .jn-graph-hold>.jn-graph{height:380px;}
 /* the graph wants the room: the calendar steps aside on a narrow window */
 @media (max-width:1250px){.jn-graphing>.jn-cal{display:none;}}
@@ -14688,8 +14673,6 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
   border-radius:2px;}
 /* design pass 38: when a note in the bin goes */
 .jn-binwhen{padding:0 14px 10px;font:12px/1.3 var(--sans);color:var(--chrome-ink-3);}
-/* design pass 23: an empty page's imports */
-.jn-empty-in{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
 /* design pass 5: how to begin, under an empty board's words */
 .jn-empty-how{margin:-4px 0 0;max-width:420px;text-align:center;
   font:13px/1.45 var(--sans);color:var(--chrome-ink-3);}
@@ -14835,8 +14818,13 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .jn-kb-old{align-self:flex-start;margin-top:8px;font-size:12px;}
 .jn-tbl-wrap{display:flex;flex-direction:column;gap:8px;}
 .jn-tbl-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-/* (design pass 16: the same row over a type's or a label's cards) */
+/* the same row over a place's notes (Reminders, Archive, the Bin) */
 .jn-view-top{margin:0 0 10px;}
+.jn-tbl-type{display:inline-flex;align-items:center;gap:7px;margin:0 0 0 -8px;
+  padding:4px 8px;border:0;border-radius:7px;background:none;color:inherit;
+  font:inherit;cursor:pointer;}
+.jn-tbl-type:hover,.jn-tbl-type:focus-visible{
+  background:color-mix(in srgb,var(--chrome-ink) 10%,transparent);}
 .jn-tbl-h{display:inline-flex;align-items:center;gap:7px;margin:0;
   font:600 15px var(--sans);color:var(--chrome-ink);}
 .jn-tbl-h .bic{width:16px;height:16px;}
@@ -15235,6 +15223,7 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 .jn-pgv-main{flex:1 1 auto;min-width:0;min-height:0;display:flex;
   justify-content:center;}
 .jn-pgv-main>.jn-ed{width:min(820px,100%);height:100%;box-shadow:none;}
+.jn-pgv-cols.no-ol>.jn-pgv-side{display:none;}
 .jn-pgv-side{flex:0 0 220px;min-width:0;overflow-y:auto;padding-top:4px;}
 .jn-pgv-oh{margin:0 0 6px;font:600 12px var(--sans);color:var(--chrome-ink-2);}
 .jn-pgv-out{list-style:none;margin:0;padding:0;}
@@ -15250,6 +15239,8 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 .jn-ed-pg .jn-ed-title{font-size:24px;padding:22px 52px 8px 28px;}
 .jn-ed-pg .jn-ed-main{padding:4px 28px 16px;}
 .jn-ed-pg .jn-ed-body{font-size:15.5px;line-height:1.65;min-height:12em;}
+/* what links to the note is in sight under it, not under the fold */
+.jn-ed-pg .jn-ed-in:has(>.jn-refs:not([hidden])) .jn-ed-body{min-height:4em;}
 /* A note as a page looks like a logbook page: a sheet in the page's own
    colour and ink between margins, with the ribbon as its toolbar. The
    note's colour is a strip along its top, not a card colour over the
@@ -15280,10 +15271,8 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 .jn-pgv-main>.jn-ed-pg .jn-chips{order:-1;padding-bottom:6px;}
 .jn-pgv-main>.jn-ed-pg .jn-ed-acts{border-top:1px solid var(--chrome-line);
   padding:6px 12px;}
-/* The page uses its room (59f2 room): first the Outline narrows, then the
-   side list folds, and last the Outline is reduced to a button over the
-   note. */
-.jn-paging.jn-pg-noside>.jn-side{display:none;}
+/* The page uses its room (59f2 room): first the Outline narrows, then it
+   is a button over the note. */
 .jn-pgv-slim .jn-pgv-side{flex-basis:180px;}
 .jn-pgv-nool .jn-pgv-side{display:none;}
 .jn-pgv-top .jn-pgv-oldoor{border-color:var(--chrome-line);}
@@ -15297,26 +15286,6 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 .jn-ed-top .jn-btn:hover{
   background:color-mix(in srgb,var(--chrome-ink) 12%,transparent);}
 .jn-ed-top .jn-ed-back{padding:0;min-width:0;}
-/* --- File control's Notes: between the files and Settings --- */
-.fdp-notes-set{margin-top:20px;padding-top:6px;
-  border-top:1px solid var(--chrome-line);}
-.fdp-notes-title{display:flex;align-items:center;gap:8px;cursor:pointer;
-  font-size:13px;font-weight:600;color:var(--chrome-ink);padding:8px 0;}
-.fdp-notes-title::before{content:"";flex:none;width:0;height:0;
-  border-style:solid;border-width:4px 0 4px 7px;
-  border-color:transparent transparent transparent currentColor;}
-.fdp-notes-set[open]>.fdp-notes-title::before{border-width:7px 4px 0 4px;
-  border-color:currentColor transparent transparent transparent;}
-.fdp-notes-n{font-weight:400;color:var(--chrome-ink-2);}
-.fdp-notes-open{margin-left:auto;font-weight:400;}
-.fdp-notes-open[hidden]{display:none;}
-.fdp-notes{padding:4px 0 18px;}
-.fdp-notes .jn-bar{padding:2px 0 10px;}
-.fdp-notes .jn-take{max-width:none;margin:2px 0 16px;padding:5px 6px 5px 4px;
-  border:1px solid var(--chrome-line);border-radius:11px;background:var(--chrome-2);}
-.fdp-notes .jn-take.is-on{padding:0;border:0;background:none;}
-.fdp-notes .jn-sec{margin-bottom:16px;}
-.fdp-notes .jn-sec:last-child{margin-bottom:0;}
 /* --- the pane --- */
 #jnpane{width:330px;}
 #jnpane-body{padding:10px;}
@@ -15358,7 +15327,44 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
   grid-template-columns:repeat(auto-fill,minmax(120px,1fr));}
 .pv-card .jn-mini-c,.presentation-hub .jn-mini-c{font-size:10px;}
 .pv-card .jn-mini-c b,.presentation-hub .jn-mini-c b{font-size:11px;}
-.fdp-tiles-notes{display:block;height:200px;}
+/* File control's preview: what the picked file holds, held at the foot of
+   the page (57v2) */
+#fdp-pv{position:sticky;bottom:0;z-index:3;margin-top:20px;
+  padding:0 14px 12px;border:1px solid var(--chrome-line);
+  border-radius:10px 10px 0 0;background:var(--chrome-1);}
+.fdp-pv-grip{height:12px;margin:0 -14px;cursor:ns-resize;touch-action:none;}
+.fdp-pv-grip::before{content:"";display:block;width:36px;height:3px;
+  margin:0 auto;border-radius:2px;background:var(--border-strong);
+  position:relative;top:5px;}
+.fdp-pv-h{display:flex;align-items:center;gap:10px;min-height:34px;
+  font:13px var(--sans);color:var(--chrome-ink);}
+.fdp-pv-h b{font-weight:600;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;}
+.fdp-pv-say{flex:none;color:var(--chrome-ink-2);font-size:12px;}
+.fdp-pv-in{max-height:180px;overflow:auto;padding:6px 2px 2px;
+  scrollbar-width:thin;}
+.fdp-pv-in>.fdp-pv-h:not(:first-child){margin-top:12px;
+  border-top:1px solid var(--chrome-line);padding-top:8px;}
+.fdp-pv-in .fdp-tiles{padding:2px;gap:10px;}
+.fdp-pv-in .fdp-tile .mini-diagram{width:100%;height:auto;min-height:0;
+  aspect-ratio:16/9;}
+.fdp-pv-pics{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+.fdp-pv-pics img{max-width:100%;max-height:120px;object-fit:contain;
+  border:1px solid var(--chrome-line);border-radius:6px;}
+.fdp-pv-pics img:only-child{max-height:none;height:166px;}
+.fdp-pv-notes .jn-mini{height:auto;padding:0;background:none;gap:10px;
+  grid-template-columns:repeat(auto-fill,minmax(170px,1fr));}
+.fdp-pv-notes .jn-mini-c{font-size:12px;padding:9px 11px;}
+.fdp-pv-notes .jn-mini-c b{font-size:12.5px;}
+.fdp-pv-notes .jn-mini-c img{max-height:90px;}
+.fdp-pv-refs p{margin:0 0 8px;font:13px/1.5 var(--sans);
+  color:var(--chrome-ink);}
+.fdp-pv-text{margin:0;font:12px/1.55 var(--mono);color:var(--chrome-ink);
+  white-space:pre-wrap;overflow-wrap:anywhere;}
+.fdp-pv-kit{max-width:420px;}
+.fdp-pv-tpl{display:flex;flex-wrap:wrap;gap:10px;}
+#fdp-pv .fdp-pick{position:static;margin-top:10px;}
+.fdp-empty{margin:26px 0;}
 .fdp-peek-big .jn-mini{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));
   min-width:340px;}
 .fdp-peek-big .jn-mini-c{font-size:9.5px;}
@@ -15370,10 +15376,6 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
   box-shadow:-10px 0 0 -8px color-mix(in srgb,var(--accent) 70%,transparent);}
 @media (max-width:820px){
   .deck-notes{flex-direction:column;}
-  .jn-side{flex:0 0 auto;flex-direction:row;overflow-x:auto;padding:8px;
-    border-right:0;border-bottom:1px solid var(--chrome-line);}
-  .jn-nav{width:auto;white-space:nowrap;}
-  .jn-side-h{display:none;}
   .jn-k-page .jn-main{padding:0 12px 60px;}
   .jn-k-page .jn-selbar{margin:0 -12px;padding:0 12px;}}
 /* ---- Notes page refinements ----
@@ -15390,8 +15392,7 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 70%,transparent);}
 .jn-seg .fdp-viewb[aria-pressed="true"]:first-child{border-radius:7px 0 0 7px;}
 .jn-seg .fdp-viewb[aria-pressed="true"]:last-child{border-radius:0 7px 7px 0;}
-/* the place being looked at, down the side: its fill, heavier words and a
-   line round it */
+/* the row chosen: its fill, heavier words and a line round it */
 .jn-nav.on{background:color-mix(in srgb,var(--accent) 16%,transparent);
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 38%,transparent);}
 .jn-nav-n{min-width:1.6em;text-align:right;font-variant-numeric:tabular-nums;}
@@ -15484,8 +15485,6 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 /* an empty place: its second line reads, and is not a wall of grey */
 .jn-empty p:first-of-type{color:var(--chrome-ink-2);font-weight:600;}
 .jn-empty-how{color:var(--chrome-ink-2);font-size:13px;}
-/* what Labels, Types and Views are, where they are first met */
-.jn-side-hb[title]{cursor:pointer;}
 /* the Notes pane's one line on Paste in and Link in */
 .jn-pane-how{margin:0;padding:8px 12px 2px;font:12px/1.45 var(--sans);
   color:var(--chrome-ink-2);}
@@ -15497,27 +15496,10 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 .jn-sh-what{margin:-2px 0 10px;}
 .jn-place-top{margin:0 0 12px;}
 .jn-place-top .jn-tbl-h .bic{opacity:.8;}
-/* All places: only where the side is a row (below) */
-.jn-side .jn-nav-more{display:none;}
-.jn-navmenu .vw-opt.on{font-weight:600;}
-.jn-navmenu .vw-opt.on::after{content:"\2713";margin-left:auto;padding-left:14px;}
 /* the title row's Search on a notes page finds commands (59c
    jnSearchWords): Advanced, which finds words in slides, is not there */
 .deck.kind-notes .rbn-search-adv{display:none;}
 @media (max-width:820px){
-  /* the side as a row: no scroll bar of the system's across the page (a
-     light one on the dark theme); it still scrolls by touch and the keys,
-     and All places at its end lists every place */
-  .jn-side{position:relative;gap:2px;padding:6px 0 6px 8px;align-items:center;
-    scrollbar-width:none;scroll-padding:0 120px 0 8px;}
-  .jn-side::-webkit-scrollbar{display:none;}
-  .jn-nav{flex:none;padding:7px 10px;}
-  .jn-nav-n{min-width:0;}
-  .jn-side .jn-nav-more{display:inline-flex;flex:none;position:sticky;right:0;
-    margin-left:auto;padding:7px 10px;border:1px solid var(--chrome-line);
-    border-right:0;border-radius:8px 0 0 8px;
-    background:var(--chrome-0);color:var(--chrome-ink);
-    box-shadow:-14px 0 12px -4px var(--chrome-0);}
   .jn-k-page .jn-selbar{min-height:48px;}
   .jn-k-page .jn-main{padding-top:12px;}
   .jn-take{margin:2px auto 14px;}
@@ -15645,14 +15627,6 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 #deck-folder .fdp-cols{font-size:12px;}
 #deck-folder .fdp-images .ct-c-name,#deck-folder .fdp-cols>.ct-c-name{
   padding-left:54px;position:relative;}
-/* a file's preview, shown on the row pointed at or picked */
-#deck-folder .fdp-files .ct-ex{opacity:0;border-color:transparent;
-  background:transparent;}
-#deck-folder .fdp-files>:is(.ct-row:hover,.is-sel) .ct-ex,
-#deck-folder .fdp-files .ct-ex:focus-visible,
-#deck-folder .fdp-files .ct-ex[aria-expanded="true"]{opacity:1;
-  border-color:var(--chrome-line);}
-#deck-folder .fdp-files .ct-ex:hover{background:var(--surface-hover);}
 /* the ticks: a column down the left, quiet until a row is pointed at or
    one is ticked */
 #deck-folder .fdp-tick{position:absolute;left:10px;top:50%;margin:0;

@@ -2,7 +2,7 @@
  {
   "img": "step-1.webp",
   "caption": "Click Notes on Home, then New notes page",
-  "alt": "Home with Notes chosen: the New notes page, Import from Google Keep and Open/Import buttons, with no notes pages yet.",
+  "alt": "Home with Notes chosen: the New notes page, Import from Google Keep and Open buttons, with no notes pages yet.",
   "ring": [
    9,
    236,
@@ -21,16 +21,16 @@
   "caption": "Click Take a note and type",
   "alt": "The Sea ice notes page with a new note being typed at the top, and the other notes in colours under the new note.",
   "ring": [
-   267,
+   51,
    166,
-   1312,
+   1527,
    221
   ],
   "zoom": [
-   208,
-   -51,
-   1392,
-   1044
+   1,
+   -128,
+   1599,
+   1199
   ]
  },
  {
@@ -38,13 +38,13 @@
   "caption": "Click Colour to show the notes of one colour",
   "alt": "The notes page with the Colour menu open on the Home tab: Any colour, No colour, Red, Yellow, Green, Blue and Purple.",
   "ring": [
-   1385,
-   105,
-   105,
-   39
+   442,
+   73,
+   87,
+   70
   ],
   "zoom": [
-   840,
+   106,
    0,
    760,
    570
@@ -55,13 +55,13 @@
   "caption": "Search notes by word, label or colour",
   "alt": "The notes page searched for september: three notes match, Opening line, Reviewer 2 and Why September, with the word marked in each.",
   "ring": [
-   382,
+   1264,
    92,
-   206,
+   242,
    33
   ],
   "zoom": [
-   105,
+   840,
    0,
    760,
    570
