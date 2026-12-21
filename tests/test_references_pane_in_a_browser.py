@@ -86,10 +86,8 @@ def test_the_references_tab_is_words_and_full_buttons(open_deck):
     # a logbook's lists of figures and tables are a logbook's
     assert pg.evaluate("[document.getElementById('lb-lof').offsetWidth,"
                        "document.getElementById('lb-lot').offsetWidth]") == [0, 0]
-    # no project: a .bib has nowhere to be kept, and the button says why
-    assert pg.evaluate("document.getElementById('ref-file').disabled")
-    assert "not in one" in pg.evaluate(
-        "document.getElementById('ref-file').title")
+    # no project: a .bib has nowhere to be kept, so there is no New .bib file
+    assert pg.evaluate("document.getElementById('ref-file').hidden")
     # one row, nothing folded, at a laptop's window and narrower
     for w in (1320, 1200, 1100):
         pg.set_viewport_size({"width": w, "height": 800})
@@ -212,7 +210,7 @@ def test_new_bib_file_is_named_and_shown_in_the_pane(project):
                          timeout=20000)
     pg.wait_for_timeout(800)
     refs_tab(pg)
-    assert not pg.evaluate("document.getElementById('ref-file').disabled")
+    assert not pg.evaluate("document.getElementById('ref-file').hidden")
     pg.evaluate("document.getElementById('ref-file').click()")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden")
     assert pg.evaluate("document.getElementById('ask-in').value") \

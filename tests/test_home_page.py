@@ -763,7 +763,8 @@ RIBBON = {
     ("Object", "Refresh from file"): "fmt-imgrefresh",
     ("Object", "Clone"): "fmt-cmp-add",
     ("Text", "Code text"): "dc-code", ("Text", "Markdown"): "dc-md",
-    ("Text", "Equation"): "dc-maths", ("Text", "References"): "dsg-cites",
+    ("Text", "Equation"): "dc-maths",
+    ("References", "All references"): "lb-refs-tab",
     ("Insert", "Image"): "et-image",
     # code that runs is an object of its own
     ("Insert", "Runnable code"): "et-runcode", ("Design", "Match slide"): "hm-match",
@@ -906,7 +907,7 @@ def test_every_button_the_page_names_is_on_that_tab():
     assert re.search(r"<span\s*>Move</span>",
                      deck[deck.index('id="trans-move"'):][:600])
     assert "><span>Clone</span></button>" in deck
-    assert "Match this to another" in assets.load(
+    assert "Take the layout of" in assets.load(
         "js/deck/40-captions-and-components.js")
 
 

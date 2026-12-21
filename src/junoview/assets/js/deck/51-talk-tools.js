@@ -333,19 +333,23 @@
       window.SemDeckTalk.tool=setTalkTool;
       window.SemDeckTalk.black=talkBlack;
     }
-    /* Escape puts a tool down before the editor's own Escape ladder can
-       read it as "stop presenting". The ladder runs at capture, so this has
-       to as well, and it only acts when a tool is up. It is registered on
-       the window, not the document: on the document the first registered
-       listener runs first, which is the ladder, and Escape with the pen,
-       laser or magnifier up would end the whole show. The window's capture
-       phase runs before any of the document's. */
+    /* Escape closes the Talk panel or puts a tool down before the editor's
+       own Escape ladder can read it as "stop presenting". The ladder runs at
+       capture, so this has to as well, and it only acts when one is up. It is
+       registered on the window, not the document: on the document the first
+       registered listener runs first, which is the ladder, and Escape with
+       the pen, laser or magnifier up would end the whole show. The window's
+       capture phase runs before any of the document's. */
     window.addEventListener('keydown',function(e){
-      if(e.key!=='Escape'||!(talkTool||talkBlackEl||inkTool||talkKeysEl))
+      var pane=$('#talkpane'),paneOn=!!(pane&&!pane.hidden);
+      if(e.key!=='Escape'
+         ||!(talkTool||talkBlackEl||inkTool||talkKeysEl||paneOn))
         return;
       if(mode!=='view'||deckEl.hidden) return;
       e.preventDefault();e.stopPropagation();
       if(talkKeysEl){talkKeys(false);return;}
+      /* the Talk panel lies over the slide, so it is what closes first */
+      if(paneOn){$('#talkpane-close').click();return;}
       talkToolsReset();
     },true);
   }
@@ -392,7 +396,7 @@
     inkCur=null;
     inkMount();inkSync();
     var at=(pres.slides||[]).indexOf(e.s);
-    if(at>=0&&at!==cur) toast('Ink changed back on slide '+(at+1));
+    if(at>=0&&at!==cur) toast('Ink changed back on slide '+slideNo(at));
     return true;
   }
   function inkUndo(){return inkStep(inkPast,inkFuture,'No ink to undo');}

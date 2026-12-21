@@ -300,6 +300,14 @@ def test_the_reference_style_rewrites_the_citations_and_the_list(page):
                                   "warming world.” Journal of Climate, vol. 33"), entry
     assert "<i>Journal of Climate</i>" in entry[0][1], entry
     assert _deck(pg, "p.cite.style") == "mla9"
+    # one Ctrl+Z in the text puts the style, the list and its heading back
+    pg.evaluate("document.querySelector('.lb-body.lb-live .lb-tx').focus()")
+    pg.keyboard.press("Control+z")
+    time.sleep(0.8)
+    assert pg.evaluate("document.querySelector('.lb-body.lb-live "
+                       "p[data-st=bibh]').textContent") == "References"
+    assert pg.evaluate(
+        "document.querySelector('.lb-cite').dataset.show") == "[1]"
 
 
 def test_a_label_picked_from_the_list_is_one_undo_step(page):

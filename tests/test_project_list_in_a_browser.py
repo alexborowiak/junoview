@@ -1,13 +1,13 @@
 """The side pane's list of every presentation, in a real Chromium.
 
 A library of thirty-one presentations opened from one file. The pane is
-opened from the slide editor's View > Presentations. A real mouse drag of a
+opened from the slide editor's View > Files. A real mouse drag of a
 deck onto a folder (the browser's own drag and drop did nothing here, so
 the list's drag is the pointer's). The keyboard walks the tree without
 losing its place when the list is drawn again. The right-click menu's Move
 to. A row's slides show beside the pane when it is pointed at. An autosave
-leaves the row under the pointer alone. In narrow windows the pane does not
-cover the editor's File button.
+leaves the row under the pointer alone. The pane is over the slide, which
+keeps its place, and at no width does it cover the editor's File button.
 
 Opt-in: set ``JUNOVIEW_BROWSER_TESTS=1``; needs ``playwright`` (or
 tests/pwshim) and a Chromium, and skips cleanly without them.
@@ -81,7 +81,7 @@ def test_every_deck_is_listed_in_its_folders_in_the_pane(page):
     # own), with the count on its title, and the list its height
     view = page.evaluate("""() => ({tab:document.querySelector(
         '#filespane .fs-title').textContent.trim()
-        .indexOf('Presentations')===0,
+        .indexOf('Files')===0,
       n:document.getElementById('pj-pres-n').textContent,
       list:Math.round(document.getElementById('pj-pres-list')
         .getBoundingClientRect().height),
@@ -89,11 +89,9 @@ def test_every_deck_is_listed_in_its_folders_in_the_pane(page):
         .getBoundingClientRect().height)})""")
     assert view["tab"] is True and view["n"] == "31", view
     assert view["list"] > view["pane"] * 0.6, view
-    # the editor stands beside the pane
-    assert page.evaluate("""() => Math.round(document.getElementById('deck')
-      .getBoundingClientRect().left)""") == page.evaluate(
-        "Math.round(document.getElementById('filespane')"
-        ".getBoundingClientRect().right)")
+    # the pane is over the editor, which does not move for it
+    assert page.evaluate("Math.round(document.getElementById('deck')"
+                         ".getBoundingClientRect().left)") == 0
     # the how-to is behind the "?", and a row's own tooltip is one line
     assert page.evaluate("""() => !!document.querySelector(
       '#pj-pres-h .jv-q[data-q]')""")
@@ -102,6 +100,9 @@ def test_every_deck_is_listed_in_its_folders_in_the_pane(page):
 
 
 def test_a_real_drag_files_a_deck_and_escape_calls_one_off(page):
+    # tall enough for the row and the folder both, neither scrolled to
+    page.set_viewport_size({"width": 1366, "height": 1100})
+    time.sleep(0.6)
     assert not _folder_of(page, "Scratch")
     src = center(page, "#pj-pres-list .pj-row", 0, "Scratch")
     dst = center(page, "#pj-pres-list .pj-dir", 0, "Teaching")
@@ -214,16 +215,13 @@ def test_an_autosave_leaves_the_row_under_the_pointer_alone(page):
 
 
 def test_narrow_windows_never_cover_the_editors_bars(page):
-    page.set_viewport_size({"width": 940, "height": 700})
-    time.sleep(0.8)
-    # 900 and wider: the editor steps aside, as it does at 1000
-    geo = page.evaluate("""() => ({deck:Math.round(document.getElementById('deck')
-      .getBoundingClientRect().left),pane:Math.round(document.getElementById(
-      'filespane').getBoundingClientRect().right)})""")
-    assert geo["deck"] == geo["pane"]
-    # narrower: the pane floats over the editor, under its bars
-    page.set_viewport_size({"width": 820, "height": 700})
-    time.sleep(0.8)
+    for w in (940, 820):
+        page.set_viewport_size({"width": w, "height": 700})
+        time.sleep(0.8)
+        _under_the_bars(page)
+
+
+def _under_the_bars(page):
     hit = page.evaluate("""() => {const b=document.getElementById('dc-file');
       const r=b.getBoundingClientRect();
       const el=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);

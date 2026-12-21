@@ -419,6 +419,22 @@
     lbTblDone(tx);
     lbTblTabOpen();   /* the table's own tab, as Word opens its */
   }
+  /* Insert caption, with the caret in the table `t` (lbTblAt): a line over
+     the table that begins with its number, the caret in it */
+  function lbTblCaption(t){
+    var top=lbTblRows(t.p)[0],p=top.previousElementSibling,
+      has=!!p&&p.getAttribute('data-st')==='tcap';
+    if(!has) edOp(t.tx,function(){
+      p=document.createElement('p');p.setAttribute('data-st','tcap');
+      p.appendChild(document.createElement('br'));
+      t.tx.insertBefore(p,top);
+    });
+    try{t.tx.focus({preventScroll:true});}catch(e){}
+    lbTblCaretIn(p);
+    if(has){toast('This table already has a caption; the caret is now in it',5000);return;}
+    lbTblDone(t.tx);
+    refRelabel(t.tx);
+  }
   /* the tools, with the caret in a table: on the cells highlighted (as
      many rows or columns as they are), or the caret's one */
   function lbTblOp(op){

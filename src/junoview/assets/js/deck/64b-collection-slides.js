@@ -1991,7 +1991,7 @@
     }
     function slideNames(sis){
       return names(sis.map(function(si){
-        return slideTitle(pres.slides[si])||('slide '+(si+1));}));
+        return slideTitle(pres.slides[si])||('slide '+slideNo(si));}));
     }
     var nun=d.unshown.length,ncl=d.clash.length;
     if(!d.fresh.length&&!d.gone.length&&!d.changed&&!d.deadBoxes.length

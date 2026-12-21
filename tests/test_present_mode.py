@@ -218,7 +218,7 @@ def test_every_real_rehearsal_exit_records_and_repaints(out):
     # the same test, held so the show's tools and ink are ended on this
     # door too
     assert "var wasTalk=(mode==='view');" in close
-    assert "if(wasTalk){rehStop();talkToolsReset();}" in close
+    assert "if(wasTalk){rehStop();presTimerStop();talkToolsReset();}" in close
 
 
 def test_speaker_notes_and_time_goals(out):
@@ -301,15 +301,11 @@ def test_not_every_run_counts_as_a_rehearsal(out):
     present mode to check a colour and pressing Escape would be averaged in
     and skew every number on the page.
 
-    The kept run says so in a few words. A short run that went past the
-    first slide (it looks like a rehearsal) says in six why it was not
-    kept. One that never left the first slide says nothing.
+    The kept run says so in a few words. One that is dropped says nothing:
+    nobody who looked at two slides asked to be timed.
     """
-    assert "if(rehSeen<2||total<REH_MIN_SEC){" in out
-    assert ("    if(rehSeen<2||total<REH_MIN_SEC){\n"
-            "      if(rehSeen>=2&&total>2) toast('Too short to count as a "
-            "rehearsal');\n      return;\n    }") in out
-    assert "toast('Too short to record as a rehearsal')" not in out
+    assert "    if(rehSeen<2||total<REH_MIN_SEC) return;" in out
+    assert "Too short to count" not in out
     assert "toast('Rehearsal: '+fmtMins(total/60)+', '" in out
 
 
@@ -320,7 +316,8 @@ def test_the_clock_starts_and_stops_where_present_mode_does(out):
     is taken in go() before the render rather than after it.
     """
     assert "var startingTalk=(m==='view'&&mode!=='view');" in out
-    assert "    if(startingTalk){\n      rehStart();" in out
+    start = out.index("    if(startingTalk){\n      /* the room is not shown")
+    assert "      rehStart();" in out[start:start + 160]
     # and the presenter's clock, a different number: it starts when Play is
     # pressed, not when the presenter window opens, because the behind/ahead
     # badge reads off it
@@ -328,7 +325,10 @@ def test_the_clock_starts_and_stops_where_present_mode_does(out):
     assert "  function presTimerStart(){" in out
     assert ("    if(!presStart&&typeof rehOn!=='undefined'&&rehOn) "
             "presStart=Date.now();") in out
-    assert "else if(endingTalk){\n      rehStop();lateFrom=-1;" in out
+    # both clocks: the presenter's reads 0:00 again for the next talk
+    assert ("else if(endingTalk){\n      rehStop();presTimerStop();"
+            "lateFrom=-1;") in out
+    assert "presStart=0;presPaused=0;presPauseAt=0;" in out
     assert "rehSlideChanged();" in out
     assert out.index("rehSlideChanged();") < out.index("    refreshNav();\n"
                                                       "    playFlip();")

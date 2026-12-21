@@ -309,19 +309,5 @@ def test_go_to_a_note_from_a_slide_and_file_control(browser, site, tmp_path):
         "sea-ice", "")
     pg.keyboard.press("Escape")
     time.sleep(.5)
-    # File control's Notes: a card focused there, Ctrl+O
-    pg.evaluate("SemApp.deckFolderOpen('post-doc')")
-    time.sleep(1.5)
-    pg.evaluate("document.querySelector('.fdp-notes-set').open=true;"
-                "document.querySelector('.fdp-notes .jn-card').focus()")
-    time.sleep(.4)
-    _ctrl_o(pg)
-    assert _box(pg)["focus"]
-    pg.keyboard.type("mooring")
-    pg.keyboard.press("Enter")
-    time.sleep(.8)
-    assert _title(pg) == "Mooring recovery"
-    pg.keyboard.press("Escape")
-    time.sleep(.4)
     assert not errors, errors
     ctx.close()

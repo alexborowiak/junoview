@@ -1126,7 +1126,9 @@
     same:'unchanged'};
   function projSrcBadge(id){
     var s=projSrcState(id);
-    if(!s) return null;
+    /* only what has happened to it: how Refresh would read it again is
+       said when it is pressed */
+    if(!/^(changed|gone|unreadable|missing)$/.test(s)) return null;
     var b=pfEl('span','pfp-srcst pfp-st-'+s,PROJ_SRC_WORDS[s]||s);
     return b;
   }
@@ -1160,8 +1162,8 @@
     line.appendChild(words);
     var st=projSrcBadge(f.id);
     if(st&&projSrcState(f.id)!=='same'){
-      line.appendChild(document.createTextNode(', '));
-      line.appendChild(st);
+      words.appendChild(document.createTextNode(', '));
+      words.appendChild(st);
     }
     var acts=pfEl('span','pfp-from-acts');
     var nm=projBase(f.path);

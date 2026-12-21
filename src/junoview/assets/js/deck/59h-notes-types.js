@@ -851,23 +851,6 @@
   }
 
   /* ---- The board by type (59b jnBoard) ------------------------------------ */
-  /* down the side of a notes page: the types its notes are of */
-  function jnTypeNav(side,nav,count,B,page){
-    var ts=jnTypesOf(page).filter(function(t){
-      return count({view:'type',ntype:t.id});});
-    /* (on a notes page Edit types is on the ribbon, Organise: no heading
-       over nothing) */
-    var own=B.o.kind!=='page';
-    if((ts.length||own)&&!jnSideHead(side,'types','Types',B)){ts=[];own=false;}
-    ts.forEach(function(t){
-      var b=nav(bic(t.ic||'notes'),t.name,count({view:'type',ntype:t.id}),
-        B.st.view==='type'&&B.st.ntype===t.id,function(){B.showType(t.id);},
-        'The notes that are of the type '+t.name);
-      jnPaint(b,t.color);b.classList.add('jn-nav-type');
-    });
-    if(own) nav(bic('types'),'Edit types',0,false,function(){jnTypesEdit(page);},
-      'Make types, and change their icons, colours and fields');
-  }
   /* search's chips, beside the labels' */
   function jnTypeChips(chip,has,B,draw,page){
     jnTypesOf(page).forEach(function(t){
@@ -877,10 +860,35 @@
         'Only the notes that are of the type '+t.name);
     });
   }
-  /* the type a board shows, when it shows one (the side's, or a chip's) */
+  /* notes of no type, in a table: their titles, their words and when they
+     changed. ('note' is their name in a filter too, and a table's layout
+     is kept under it.) */
+  var JN_PLAIN={id:'note',name:'Note',ic:'notes',color:'',props:[],plain:1};
+  /* the type a board shows, when it shows one */
   function jnBoardType(B,page){
-    var id=B.st.ntype||'';
-    return id?jnTypeOf(page,id):null;
+    var id=B.st.ntype||'',pg=B.o.kind==='page';
+    if(pg&&id==='note') return JN_PLAIN;
+    if(id||B.o.kind!=='page') return id?jnTypeOf(page,id):null;
+    /* a page's table with no type filtered by: the type chosen on it, else
+       the first type a note shown has, else any note's, else plain notes */
+    var u={};
+    if(B.ttype==='note'&&jnTableKinds(page).indexOf(JN_PLAIN)>=0) return JN_PLAIN;
+    if(B.ttype&&jnTypeOf(page,B.ttype)) return jnTypeOf(page,B.ttype);
+    jnPick(jnNotesOf(page),B.st).forEach(function(n){u[n.type||'']=1;});
+    var l=jnTypesUsed(page);
+    return l.filter(function(t){return u[t.id];})[0]||l[0]||JN_PLAIN;
+  }
+  /* the page's types some note of it has, and `cur` */
+  function jnTypesUsed(page,cur){
+    var u={};
+    jnNotesOf(page).forEach(function(n){if(!n.bin&&!n.tpl) u[n.type||'']=1;});
+    return jnTypesOf(page).filter(function(t){return u[t.id]||t.id===cur;});
+  }
+  /* what a page can have a table of: those, and its plain notes */
+  function jnTableKinds(page,cur){
+    var plain=cur==='note'||jnNotesOf(page).some(function(n){
+      return !n.bin&&!n.tpl&&!n.type;});
+    return jnTypesUsed(page,cur).concat(plain?[JN_PLAIN]:[]);
   }
 
   /* ---- A type's notes as a table -------------------------------------------
@@ -960,6 +968,8 @@
       st.show=lay.show||{};st.w=lay.w||{};st.grp=lay.grp||'';
     }
     st.show=st.show||{};st.w=st.w||{};st.fold=st.fold||{};st.grp=st.grp||'';
+    /* (a plain note is its words: their column shows until it is hidden) */
+    if(t.plain&&st.show.text==null) st.show.text=true;
     /* the layout changed: kept with the page, one step of undo */
     function layOf(){return {show:st.show,w:st.w,grp:st.grp};}
     function layKeep(){
@@ -984,6 +994,30 @@
     jnPaint(head,t.color);
     head.innerHTML=bic(t.ic||'notes');
     head.appendChild(jnEl('span','',t.name));
+    /* on a notes page the heading chooses the type, where there is another */
+    var kinds=B.tableOf&&B.o.kind==='page'?jnTableKinds(page,t.id):[];
+    if(kinds.length>1){
+      var hb=jnEl('button','jn-tbl-type');hb.type='button';
+      hb.title='Show the notes of another type';
+      hb.setAttribute('aria-haspopup','true');
+      while(head.firstChild) hb.appendChild(head.firstChild);
+      hb.lastChild.textContent=t.name+' \u25be';
+      hb.addEventListener('click',function(e){
+        e.stopPropagation();
+        var m=jnMenu('jn-typemenu'),live=jnNotesOf(page);
+        menuHead(m,'A table of');
+        kinds.forEach(function(k){
+          var n=live.filter(function(q){
+            return (q.type||'note')===k.id&&jnLive(q)&&!q.tpl;}).length;
+          var r=pjtMenuRow(m,bic(k.ic||'notes'),k.name,function(){B.tableOf(k.id);});
+          jnPaint(r,k.color);
+          if(k.id===t.id){r.classList.add('on');r.setAttribute('aria-current','true');}
+          if(n) r.appendChild(jnEl('span','jn-due-s',n===1?'1 note':n+' notes'));
+        });
+        jnMenuAt(hb,m);
+      });
+      head.appendChild(hb);
+    }
     top.appendChild(head);
     var cnt=jnEl('span','jn-sec-n');top.appendChild(cnt);
     top.appendChild(jnEl('span','jn-spring'));
@@ -994,14 +1028,14 @@
       gb.setAttribute('aria-haspopup','true');
       top.appendChild(gb);
     }
-    var cb=jnBtn(bic('newcol'),'Columns \u25be','Show or hide columns, or add a '
-      +'field',function(b){colsMenu(b);},'jn-tbl-cols-b');
+    var cb=jnBtn(bic('newcol'),'Columns \u25be','Show or hide columns'
+      +(t.plain?'':', or add a field'),function(b){colsMenu(b);},'jn-tbl-cols-b');
     cb.setAttribute('aria-haspopup','true');
     top.appendChild(cb);
     if(!ro0) top.appendChild(jnBtn(bic('plus'),'New '+t.name.toLowerCase(),
-      'A new note of the type '+t.name,function(){jnTypeNew(page,t.id);},
-      'jn-tbl-new'));
-    top.appendChild(jnBtn(bic('settings'),'Edit '+t.name.toLowerCase(),
+      t.plain?'A new note, of no type':'A new note of the type '+t.name,
+      function(){jnTypeNew(page,t.plain?'':t.id);},'jn-tbl-new'));
+    if(!t.plain) top.appendChild(jnBtn(bic('settings'),'Edit '+t.name.toLowerCase(),
       'Change the fields of '+t.name,function(){jnTypesEdit(page,t.id);}));
     wrap.appendChild(top);
     var scroll=jnEl('div','jn-tbl-scroll');
@@ -1227,11 +1261,11 @@
       });
       row('Text',!!st.show.text,false,function(){
         st.show.text=!st.show.text;layKeep();});
-      if(Object.keys(st.w).length||!ro0) menuHead(m,'');
+      if(Object.keys(st.w).length||!(ro0||t.plain)) menuHead(m,'');
       if(Object.keys(st.w).length)
         pjtMenuRow(m,bic('width'),'Columns as wide as their words',function(){
           st.w={};layKeep();});
-      if(!ro0){
+      if(!ro0&&!t.plain){
         pjtMenuRow(m,bic('plus'),'Add a field',function(){
           jnFieldAsk(cb,null,function(def){
             var c2=deep(t);c2.props.push(def);
@@ -1248,8 +1282,9 @@
        value, and (as a sub-task is) the first Status; kept at the end */
     function addNote(title,val){
       var now=Date.now(),sf=jnStatusField(t);
-      var n=jnTplForNew(page,{id:jnId(),title:title,text:'',type:t.id,made:now,
-        at:now});
+      var n=t.plain?{id:jnId(),text:'',made:now,at:now}
+        :jnTplForNew(page,{id:jnId(),title:title,text:'',type:t.id,made:now,
+          at:now});
       n.title=title;
       var pr=Object.assign({},n.props||{});
       if(sf&&pr[sf.id]==null&&!(gp&&gp.id===sf.id)) pr[sf.id]=sf.opts[0];
@@ -1372,8 +1407,8 @@
       }
       function none(){
         var tr=jnEl('tr'),td=jnEl('td','jn-tbl-none',items.length
-          ?'No '+t.name.toLowerCase()+' matches':'No notes of the type '+t.name
-            +' yet');
+          ?'No '+t.name.toLowerCase()+' matches':t.plain?'No plain notes here'
+            :'No notes of the type '+t.name+' yet');
         td.colSpan=cols.length+1;tr.appendChild(td);body.appendChild(tr);
       }
       /* a group: its name, how many, folded by a press; its rows and its
@@ -1442,8 +1477,8 @@
   /* a new note of a type, over the board: kept once written in */
   function jnTypeNew(page,id){
     if(!page) return;
-    var n=jnTplForNew(page,{id:jnId(),title:'',text:'',type:id,
-      made:Date.now(),at:Date.now()});
+    var n={id:jnId(),title:'',text:'',made:Date.now(),at:Date.now()};
+    if(id){n.type=id;n=jnTplForNew(page,n);}
     jnOpen(page,n.id,{note:n,fresh:true,unsaid:true,focus:'title'});
   }
 
@@ -1850,23 +1885,6 @@
       var b=document.getElementById(id);
       if(b) b.addEventListener('click',function(e){e.stopPropagation();fn(b);});
     }
-    on('jn-types-table',function(b){
-      if(!jnPageB||!pres) return;
-      var m=jnMenu('jn-typemenu');
-      menuHead(m,'A type as a table');
-      var notes=jnNotesOf(pres.name);
-      jnTypesOf(pres.name).forEach(function(t){
-        var n=notes.filter(function(q){return q.type===t.id&&jnLive(q)&&!q.tpl;})
-          .length;
-        var r=pjtMenuRow(m,bic(t.ic||'notes'),t.name,function(){
-          jnFoldShut(b);jnPrefSet('view','table');jnPageB.showType(t.id);});
-        jnPaint(r,t.color);
-        /* a type no note has yet is offered (its table's New begins one)
-           without a count of nothing */
-        if(n) r.appendChild(jnEl('span','jn-due-s',n===1?'1 note':n+' notes'));
-      });
-      jnMenuAt(b,m);
-    });
     on('jn-types-group',function(b){
       jnFoldShut(b);
       jnPrefSet('group',jnPref('group','')==='type'?'':'type');
@@ -1881,7 +1899,7 @@
 
   /* ---- Templates ----
      A template is a note with `tpl`, its name ('Meeting'): kept on its
-     page with the notes, shown only under Templates down the side, written
+     page with the notes, shown only under Templates (Home's Show), written
      in as any note is. What it says becomes a new note's: its title, text
      or checklist, pictures, colour, labels, type and properties. {{date}}
      in any of them is the day in words (weekday, day, month, year), a date
@@ -2001,7 +2019,9 @@
     if(tpl.tday) return jnDayOpen([page],page,jnDayToday());
     var n=jnTplApply(tpl,{id:jnId(),title:'',text:'',made:Date.now(),
       at:Date.now()});
-    return jnOpen(page,n.id,{note:n,fresh:true});
+    /* (a person or a book has its name to be written first) */
+    return jnOpen(page,n.id,{note:n,fresh:true,
+      focus:n.type&&!n.title?'title':''});
   }
   /* a starting template put on the page, to be changed there */
   function jnTplAdd(page,t,open){
@@ -2075,7 +2095,7 @@
     row.appendChild(jnEl('span','jn-tplrow-hint','{{date}} and {{time}} are '
       +'filled in'));
   }
-  /* Templates down the side: the page's own as cards, the starting ones
+  /* Templates: the page's own as cards, the starting ones
      to add under them (59b draw) */
   function jnTplStrip(list,page){
     var start=jnTplAll(page).filter(function(x){return !x.note;});

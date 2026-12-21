@@ -194,7 +194,8 @@ def test_a_loaded_notebook_is_a_quiet_tab_behind_the_tree():
     op = lift_fn(src, "openPath")
     assert "function openPath(path,keep,behind)" in op
     assert "return webOpenUrl(path,false,behind)" in op
-    assert "mountShellHTML(j.shell,j.path||path,false,behind)" in op
+    assert "came=j.path||path;" in op
+    assert "mountShellHTML(j.shell,came,false,behind)" in op
     assert "if(!behind) activate(j.stem)" in op
     web = lift_fn(src, "webOpenUrl")
     # Python's tab, the build's rendering, and one kept before
@@ -205,7 +206,7 @@ def test_a_loaded_notebook_is_a_quiet_tab_behind_the_tree():
     # wired and laid out on screen for one task, then what was in front
     # is in front again; the address replaced, never pushed; the slide
     # editor and Home left as they were
-    assert "activate(stem);activate(back);" in ab
+    assert "activate(stem);if(back&&APP.shells[back]) activate(back);" in ab
     assert "applyingRoute=true" in ab and "reloadUnderDeck=true" in ab
     assert "atHome=true" in ab
     # its arrival, however it was opened, is what loads the node

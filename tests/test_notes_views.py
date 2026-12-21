@@ -109,18 +109,17 @@ def test_the_doors_are_wired():
     deck = assets.deck_js()
     html = assets.load("html/deck.html")
     assert "59l-notes-views" in assets.DECK_PARTS
-    # Home > Filter > Save view; View > Saved views
-    for door in ('id="jn-f-save"', 'id="jn-view-save"', 'id="jn-view-edit"'):
+    # Home > Filter > Views; View > Saved views
+    for door in ('id="jn-f-views"', 'id="jn-view-save"', 'id="jn-view-edit"'):
         assert door in html, door
-    assert ("'jn-f-save':function(){if(jnPageB) jnViewSave(jnPageB,"
+    assert ("'jn-f-views':function(b){if(jnPageB) jnViewsMenu(b,jnPageB,"
             "pres.name);},") in deck
     assert ("'jn-view-edit':function(){if(jnPageB) jnEditViews(jnPageB,"
             "pres.name);}") in deck
-    # down the side under Types; a right-click its own menu
-    side = lift_fn(deck, "jnBoard")
-    assert "if(typeof jnViewNav==='function') jnViewNav(side,nav,count,B,p);" in side
-    nav = lift_fn(deck, "jnViewNav")
-    assert "jnViewMenu(b,B,page,v,e);" in nav
+    # a press on one opens it; a right-click its own menu
+    nav = lift_fn(deck, "jnViewsMenu")
+    assert "jnViewOpen(B,v,page);" in nav
+    assert "jnViewMenu(btn,B,page,v,e);" in nav
     menu = lift_fn(deck, "jnViewMenu")
     for words in ("'Open'", "'Rename'", "'Update to what is shown'", "'Delete'"):
         assert words in menu, words
@@ -138,8 +137,8 @@ def test_a_view_may_be_a_gallery():
     assert out == v and note_views({"nviews": v}) == v
     deck = assets.deck_js()
     board = lift_fn(deck, "jnBoard")
-    assert "['gallery',bic('image'),'Gallery'," in board
+    assert "['gallery','image','Gallery']" in lift_fn(deck, "jnViewKinds")
     # shown while a note has a picture: on a notes page's Home, a tile
-    assert "dates:!dtAny,gallery:!galAny}[w];" in board
+    assert "dates:!dtAny,gallery:!galAny," in board
     assert 'data-view="gallery" aria-pressed="false" hidden' in assets.deck_html()
     assert "host.classList.contains('is-gallery')?250:224" in board

@@ -45,6 +45,8 @@ def test_words_order_and_no_present_button():
         # a notes page's Home has them in the same order
         assert (f".deck:is(.kind-logbook,.kind-notes) #edit-tools "
                 f".{g}{{order:{n};}}") in css
-    assert ".deck.kind-logbook .qat-playgrp,.deck.kind-logbook .pane-tabs{" in css
+    # (a project's own page over it has the project's Present)
+    assert (".deck.kind-logbook:not(.proj-up) .qat-playgrp,"
+            ".deck.kind-logbook .pane-tabs{") in css
     assert ".deck.kind-logbook.lb-flowsel #rbn-tab-object{display:none!important;}" \
         in css

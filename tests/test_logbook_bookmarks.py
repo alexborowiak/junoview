@@ -92,7 +92,7 @@ def test_a_box_opened_again_commits_again():
     src = assets.load("js/deck/20-notes-and-tables.js")
     open_ = src[src.index("    function beginEdit(){"):]
     open_ = open_[:open_.index("    function endEdit(){")]
-    assert "if(!el.__jvFlush) el.__jvFlush=function(){commitNow(true);};" in open_
+    assert "if(!el.__jvFlush) el.__jvFlush=flushWalk;" in open_
     assert "if(!el.__jvSoon) el.__jvSoon=function(){" in open_
 
 

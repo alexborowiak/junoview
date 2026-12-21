@@ -29,7 +29,8 @@ var pres={slides:[]},cur=0;
 # these read any deck (a reference to another file's slide); the old
 # names read `pres`
 _FNS = ("altRun", "altRunOf", "slideIsAlt", "slideIsAltOf", "slideNo",
-        "slideNoOf", "slideCount", "normAlts")
+        "slideNoOf", "slideCount", "slidesNumbered", "slideNosOf",
+        "exportRangeParse", "slideAtNumber", "normAlts")
 
 
 def _run(script: str):
@@ -280,3 +281,21 @@ def test_every_version_has_a_delete_door(out):
     assert "vdl.textContent='\u2715 Delete';" in out
     assert out.count("      row('Delete this version',"
                      "function(){delSlide(i);},") == 2
+
+
+def test_a_typed_number_is_the_one_on_the_thumbnail():
+    """Slide 2 has two versions: 2 is both of them, and 3 is the slide
+    after them, whatever place they have in the list."""
+    got = _run("""
+      pres.slides=[{},{alt:'g'},{alt:'g'},{},{}];
+      console.log(JSON.stringify({
+        two:slidesNumbered([2]), last:exportRangeParse('3-4'),
+        past:exportRangeParse('5'), all:exportRangeParse('all'),
+        nos:slideNosOf([0,1,2,3]), at:slideAtNumber(3)}));
+    """)
+    assert got == {"two": [1, 2], "last": [3, 4], "past": False,
+                   "all": None, "nos": [1, 2, 3], "at": 3}
+    # a link asks for the same number it shows
+    sel = assets.load("js/deck/25-selecting.js")
+    assert "var idx=slideAtNumber(+n[1]);" in sel
+    assert "('slide '+slideNo(linkSlideIdx(a.link.sid)))" in sel

@@ -739,7 +739,8 @@
         });
         /* a paragraph's page, estimated from the words before it (refPageOf
            asks the layout when it is on screen) */
-        var sps=refSecParas(d,sec.key,o),tot=0,run=0,np=Math.max(1,sec.sis.length);
+        var sps=refSecParas(d,sec.key,o),tot=0,run=0,np=Math.max(1,sec.sis.length),
+          tcs=0;
         sps.forEach(function(p){tot+=String(p.words||'').length+40;});
         sps.forEach(function(p,pi){
           var at=run;run+=String(p.words||'').length+40;
@@ -747,9 +748,18 @@
             eqBox(inl[p.obj][0],inl[p.obj][1],inl[p.obj][2],inl[p.obj][1]+1);
             inl[p.obj][3]=1;
           }
-          if(!p.eq&&!p.head) return;
+          var tc=p.st==='tcap';
+          if(!p.eq&&!p.head&&!tc) return;
           if(p.st==='h1') eqc.sec=++h1n;
           var pgi=sec.sis[Math.min(np-1,Math.floor(tot?at/tot*np:0))];
+          /* a table's caption is what names and numbers it */
+          if(tc){
+            var tn=fmap['#'+sec.key+'|'+(tcs++)];
+            out.paras[sec.key+'|'+pi]=add({kind:'table',n:tn?tn.n:0,words:p.words,
+              si:sec.sis[0],pg:(pgi==null?sec.sis[0]:pgi)+1,
+              loc:{sec:sec.key,pi:pi,words:p.words.slice(0,40),dom:p.dom?1:0}},p.lbl);
+            return;
+          }
           /* a multi-line equation's labelled lines, each its own */
           var pl=p.eq?refEqLines(p.words):[];
           if(pl.length){
@@ -853,7 +863,8 @@
   }
   var refOpenMemo=null,refMemMemo={},refIdxMemo=null;
   function refMarks(tx){
-    return [].map.call(tx.querySelectorAll('p[data-eqn],p[data-lbl],p[data-st="h1"]'),
+    return [].map.call(tx.querySelectorAll(
+      'p[data-eqn],p[data-lbl],p[data-st="h1"],p[data-st="tcap"]'),
       function(p){
         return (p.getAttribute('data-eqn')||'')+(p.getAttribute('data-lbl')||'')
           +(p.getAttribute('data-st')||'');}).join(',');
@@ -871,7 +882,7 @@
        moves every paragraph after it without adding a letter, so a target's
        paragraph read from the old walk would be the wrong one, with the
        wrong page and number. */
-    /* and which paragraphs are numbered, labelled or a Heading 1, so an undo
+    /* and which paragraphs are numbered, labelled, a Heading 1 or a caption, so an undo
        of one of those moves nothing else */
     var k=deckGen+'|'+here+'|'+(tx?(tx._lbKey+':'+String(tx.textContent||'').length
       +':'+tx.childElementCount+':'+refMarks(tx)):'');
@@ -1144,7 +1155,7 @@
       if(!p||(want&&words(p)!==want)){
         p=null;
         ps.some(function(q){
-          if(words(q)===want&&(/^h[123]$/.test(q.st||'')
+          if(words(q)===want&&(/^(h[123]|tcap)$/.test(q.st||'')
              ||paraPlain(q.h).indexOf('$$')>=0)){p=q;return true;}
           return false;
         });
@@ -1495,8 +1506,9 @@
     refHnSync();
     var atoms=tx.querySelectorAll('.lb-ref'),
       lbl=tx.querySelector('p[data-lbl],p[data-eqn],p[data-eqno]');
-    /* and each heading's number, while the logbook numbers them */
-    var hn=!!pres.lbhn||!!tx.querySelector('p[data-hno]');
+    /* and each heading's number, while the logbook numbers them, and the
+       "Table 2." a table's caption begins with */
+    var hn=!!pres.lbhn||!!tx.querySelector('p[data-hno],p[data-st="tcap"]');
     if(!atoms.length&&!lbl&&!hn) return;
     var I=refIndex(),key=tx._lbKey||'';
     refQuiet(tx,function(){
@@ -1506,7 +1518,8 @@
         var t=I.open.paras[key+'|'+pi];
         var want=(t&&t.kind==='equation'&&t.n&&!t.lines)?refEqDrawn(t):'';
         refEqPut(p,want,(pres.eqno&&pres.eqno.s==='l')?'l':'');
-        var hw=(pres.lbhn&&t&&t.kind==='section'&&t.sn)?t.sn:'';
+        var hw=(pres.lbhn&&t&&t.kind==='section'&&t.sn)?t.sn
+          :(t&&t.kind==='table'&&t.n)?refOne('autoref',t)+'.':'';
         if((p.getAttribute('data-hno')||'')!==hw){
           if(hw) p.setAttribute('data-hno',hw);
           else p.removeAttribute('data-hno');
@@ -1958,7 +1971,7 @@
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)) return;
     if(el.classList.contains('lb-tx')){
-      if(typeof lbCiteNote==='function') lbCiteNote();
+      if(typeof lbCaretNote==='function') lbCaretNote();
       var p=paraAt(el,r.startContainer,r.startOffset),pre=document.createRange();
       var before='';
       if(p){try{pre.setStart(p,0);pre.setEnd(r.startContainer,r.startOffset);
@@ -2028,7 +2041,7 @@
             var h=refLook(I,n);
             if(h.t||seen['m'+n]) return;
             seen['m'+n]=1;
-            out.push({say:refMissWords(h)+' on '+(isLogbook()?'page ':'slide ')+(si+1),
+            out.push({say:refMissWords(h)+' on '+(isLogbook()?'page ':'slide ')+slideNo(si),
               si:si,name:''});
           });
         }
@@ -2120,8 +2133,8 @@
       });
     }
     el('div','ref-dlg-body');
-    el('div','ref-dlg-foot','Not listed? Give the picture a numbered caption '
-      +'(Object › Caption).');
+    el('div','ref-dlg-foot','Not listed? Give the picture or table a numbered '
+      +'caption (References › Insert caption).');
     refDlgRows();
   }
   function refDlgRows(){
@@ -2135,7 +2148,8 @@
     if(!ts.length){
       var e=document.createElement('p');e.className='ref-dlg-none';
       e.textContent=o.q?'Nothing numbered matches “'+o.q+'”'
-        :'Nothing of this kind is numbered in this project yet.';
+        :'Nothing of this kind is numbered in this '
+          +(I.bn?'project':'file')+' yet.';
       body.appendChild(e);
       return;
     }
@@ -2304,21 +2318,11 @@
     if(l2){renderAnnots(l2,s);selectAnnot(l2,s.annots.length-1);}
     toast(said+'in a new text box: drag the text box into place',5000);
   }
-  /* ...in a logbook's text, where the caret was (lbCiteRange), as an atom:
+  /* ...in a logbook's text, where the caret was (57p lbCiteOpen), as an atom:
      one step of its undo */
   function refLbInsert(tok){
-    var k=lbCiteRange;
-    if(k&&k.pres===pres&&k.key!==lbLiveKey()) lbEnterSection(k.key);
-    var tx=lbTx();
+    var tx=lbCiteOpen();
     if(!tx) return false;
-    if(!tx.isContentEditable&&tx._beginEdit) tx._beginEdit();
-    var ps=paraEls(tx);
-    if(k&&k.pres===pres&&k.key===tx._lbKey&&ps[k.a])
-      lbCaretPut({a:k.a,ao:k.ao,b:k.a,bo:k.ao});
-    else if(ps.length){
-      var lp=ps.length-1,ll=(ps[lp].textContent||'').length;
-      lbCaretPut({a:lp,ao:ll,b:lp,bo:ll});
-    }
     var s=window.getSelection();
     if(!s.rangeCount) return false;
     edOp(tx,function(){
@@ -2334,7 +2338,7 @@
     });
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
-    if(typeof lbCiteNote==='function') lbCiteNote();
+    if(typeof lbCaretNote==='function') lbCaretNote();
     if(typeof lbSettleSoon==='function') lbSettleSoon(0);
     return true;
   }

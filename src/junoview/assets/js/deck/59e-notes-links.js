@@ -867,7 +867,10 @@
         e.preventDefault();e.stopPropagation();pick(on);
       } else if(k==='Escape'){
         /* the list's, not the note's: the note stays open */
-        e.preventDefault();shut();
+        e.preventDefault();
+        var asked=jnLinkAsked===body;
+        shut();
+        if(asked) jnLinkUnstart(body);
       }
     });
     /* a link copied (Copy link) pasted into the words: the link, at the
@@ -968,6 +971,20 @@
     var c2=s.rangeCount?s.getRangeAt(0).startContainer:null;
     return c2&&c2.nodeType===3?c2.previousSibling:null;
   }
+  /* the words a button or Ctrl+K began a link in: Esc takes its [[ out
+     again (one typed by hand is the writer's own) */
+  var jnLinkAsked=null;
+  function jnLinkUnstart(body){
+    var s=getSelection(),r=s.rangeCount?s.getRangeAt(0):null,
+      n=r&&r.startContainer;
+    jnLinkAsked=null;
+    if(!n||n.nodeType!==3||!body.contains(n)) return;
+    var at=r.startOffset,i=n.nodeValue.lastIndexOf('[[',at);
+    if(i<0) return;
+    s.setBaseAndExtent(n,i,n,i+2);
+    document.execCommand('delete');
+    if(n.isConnected&&at-2<=n.nodeValue.length&&at>=2) s.collapse(n,at-2);
+  }
   /* a link begun at the caret: [[ and, if words were highlighted, them */
   function jnLinkStart(body){
     if(!body||!body.isContentEditable) return;
@@ -981,6 +998,7 @@
     }
     var words=String(getSelection()||'').replace(/\s+/g,' ').trim().slice(0,120);
     document.execCommand('insertText',false,'[['+words);
+    jnLinkAsked=body;
   }
   /* the words of the note being written on the page: an open note's, or
      the one being taken on the board */
@@ -1207,8 +1225,8 @@
     return true;
   }
   /* the presentations, logbooks and starboards note `id` is in: Linked in
-     ('in'), or linked to from their words ('link'). [{name, kind, si, ai,
-     key, how, words}] */
+     ('in'), or linked to from their words ('link'). [{name, kind, si, no,
+     ai, key, how, words}], `no` the slide's number as its file shows it */
   function jnUsesOf(id){
     var out=[],seen={},nt='data-nt="'+id+'"',jn='data-jn="'+id+'"';
     savedNameList().concat(draftNames()).forEach(function(nm){
@@ -1229,7 +1247,7 @@
             :typeof a.html==='string'&&a.html.indexOf(jn)>=0?'link':'';
           if(!how||(how==='in'&&a.note.pic&&out.some(function(u){
             return u.name===nm&&u.si===si&&u.how==='in';}))) return;
-          out.push({name:nm,kind:kind,si:si,ai:ai,how:how,
+          out.push({name:nm,kind:kind,si:si,no:slideNoOf(d,si),ai:ai,how:how,
             words:String(a.text||'').split('\n')[0].slice(0,120)});
         });
       });
@@ -1377,7 +1395,7 @@
         uses.forEach(function(u){
           row(ul,bic(u.kind==='logbook'?'logbook':u.kind==='starboard'
             ?'starboard':'present'),u.name,u.kind==='logbook'?'In the text'
-            :u.kind==='starboard'?'On the board':'Slide '+(u.si+1),
+            :u.kind==='starboard'?'On the board':'Slide '+u.no,
             u.words?[esc((u.how==='link'?'A link in: ':'')+u.words)]:[],
             'Open “'+u.name+'” where this note is',function(){jnUseGo(u,n.id);});
         });
@@ -1392,7 +1410,7 @@
      page if it is new (jnOp's addLabels), and drawn as a tag: a press on
      one shows the notes with it. A tag starts with a letter (#2026 is a
      number, not a tag), and #project/alpha is a tag under #project, listed
-     under it down the side and with it when #project is pressed.
+     under it in Home's Label ▾ and with it when #project is pressed.
        The labels a note's text gives it are its labels like any other, and
        go when the text does: what the text said as it was opened, or last
        kept, and no longer says, comes off (jnTagsSync); a label given with

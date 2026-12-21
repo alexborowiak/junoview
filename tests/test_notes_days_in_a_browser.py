@@ -33,6 +33,7 @@ from decks_browser_helpers import (
     click,
     deck,
     launch,
+    notes_show,
     ribbon_click,
     serve,
 )
@@ -284,7 +285,7 @@ def test_today_the_days_either_side_and_the_calendar(browser, site, tmp_path):
     assert pg.evaluate("document.activeElement.dataset.day") == _iso(
         TODAY - dt.timedelta(days=1))
     # Daily notes: newest first
-    click(pg, ".jn-nav", text="Daily notes")
+    notes_show(pg, "days")
     time.sleep(.5)
     assert pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-card')]"
                        ".map(c=>c.dataset.id)") == [

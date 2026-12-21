@@ -299,7 +299,7 @@ def test_the_parts_view_has_its_doors(out):
     deck = assets.deck_html()
     assert 'id="mi-parts"' in deck and ">Contents<" in deck
     assert 'id="where-part"' in deck
-    assert "['parts','Parts']" in out
+    assert "['parts','Contents']" in out
     assert "      if(m==='parts'){openParts();return;}" in out
     assert "  partsBoot();" in out
     # the divider of a part says "linked" in words: a live copy, not the chain

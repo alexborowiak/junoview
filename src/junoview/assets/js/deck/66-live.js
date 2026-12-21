@@ -751,7 +751,7 @@
           ?', '+LIVE_ROLES[LIVE.role]:'')
         +(LIVE.unread?', '+LIVE.unread+' new':'');
     b.title='Live share (prototype) — '+(ppl.length?ppl.map(function(p){
-      return (p.me===LIVE.me?'You':p.name)+' on slide '+(p.slide+1);})
+      return (p.me===LIVE.me?'You':p.name)+' on slide '+slideNo(p.slide);})
       .join(', '):'connecting')+'. Click for people, links, changes and '
       +'chat';
   }
@@ -1582,7 +1582,7 @@
     (L.people||[]).forEach(function(p){
       var row=liveEl('div','live-row');
       row.appendChild(liveEl('span','live-who',(p.me===L.me?'You':p.name)));
-      row.appendChild(liveBtn('slide '+(p.slide+1),function(){
+      row.appendChild(liveBtn('slide '+slideNo(p.slide),function(){
         if(pres.name===L.name&&pres.slides[p.slide]){
           cur=p.slide;refresh();}
       }));
@@ -2456,8 +2456,8 @@
       L.paused?'Sharing is paused'
       :!st||typeof st.n!=='number'?'Waiting for '+who+' to start'
       :st.away||!t?who+' is not showing this presentation right now'
-      :L.following?'Following '+who+', slide '+(t.i+1)
-      :'Looking on your own, '+who+' is on slide '+(t.i+1)));
+      :L.following?'Following '+who+', slide '+slideNo(t.i)
+      :'Looking on your own, '+who+' is on slide '+slideNo(t.i)));
     var row=liveEl('span','live-follow-row');
     function away(fn){
       return function(){L.following=false;fn();liveFollowBar();liveLeadDot();};
@@ -2482,7 +2482,7 @@
   function liveFollowComment(){
     var L=LIVE,s=pres&&pres.slides[cur];
     if(!L||!s) return;
-    askText({title:'Comment on slide '+(cur+1),label:'Comment',value:'',
+    askText({title:'Comment on slide '+slideNo(cur),label:'Comment',value:'',
       ok:'Send'},function(text){
       text=String(text||'').trim();
       if(!text||LIVE!==L||!pres.slides[cur]) return;

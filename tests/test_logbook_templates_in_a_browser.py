@@ -19,7 +19,7 @@ import zipfile
 import pytest
 
 import test_logbook_word_features_in_a_browser as _word
-from decks_browser_helpers import answer_new_project, click
+from decks_browser_helpers import click, in_a_project
 
 site = _word.site
 page = _word.page
@@ -280,10 +280,10 @@ def test_a_projects_new_has_them(page):
     time.sleep(1)
     pg.keyboard.press("Escape")
     time.sleep(0.5)
+    in_a_project(pg, "Station project")
     click(pg, "#sht-add")
     time.sleep(0.5)
     click(pg, "#sht-new-log")
-    answer_new_project(pg)
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden"
                          "&&document.getElementById('ask-t').textContent"
                          ".startsWith('New logbook')"

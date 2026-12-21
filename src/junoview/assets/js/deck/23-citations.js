@@ -828,9 +828,6 @@
     return keys.length;
   }
   function citeBoot(){
-    var b=$('#dsg-cites');
-    if(b) b.addEventListener('click',function(){
-      var p=$('#citepane');showCitePane(!p||p.hidden);});
     var cl=$('#citepane-close');
     if(cl) cl.addEventListener('click',function(){showCitePane(false);});
     var fi=$('#bibfile');

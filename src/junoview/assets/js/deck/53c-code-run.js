@@ -1906,7 +1906,7 @@
         if(failed) return;
         return cbExec(e.a,true).then(function(r){
           ran++;
-          if(!r.ok) failed=e.si+1;
+          if(!r.ok) failed=slideNo(e.si);
         });
       });
     });

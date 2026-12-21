@@ -60,7 +60,7 @@ def test_a_notes_page_has_guides_and_a_practice_page():
     for sel in ("'#deck-notes .jn-take-in'", "'.jn-ed-title'",
                 "'.jn-o-type'", "gdJnTypeRow('Idea')", "'.jn-prop-new'",
                 "'.jn-fieldask .jn-fa-add'", "gdJnFieldEl", "'.jn-close'",
-                "gdJnSideRow", "'#jn-vw-board'", "'#jn-vw-table'"):
+                "gdJnFiltRow", "'#jn-vw-board'", "'#jn-vw-table'"):
         assert sel in notes, sel
     # the selectors are the notes page's own
     deck = assets.load("html/deck.html")
@@ -71,7 +71,6 @@ def test_a_notes_page_has_guides_and_a_practice_page():
     types = assets.load("js/deck/59h-notes-types.js")
     for cls in ("jnMenu('jn-typemenu')", "jnMenu('jn-fieldask')",
                 "'jn-prop-new'", "'jn-fa-add'",
-                "b.classList.add('jn-nav-type')",
                 "var id='jnp-'+p.id+'-'+n.id;"):
         assert cls in types, cls
     # a press on the sign (its Next) does not close the note being taken

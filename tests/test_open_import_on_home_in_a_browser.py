@@ -224,7 +224,7 @@ def test_the_first_screen_and_the_open_import_door(chromium, site):
         hub = pg.evaluate(_HUB)
         assert hub["open"] and not hub["folder"]
         assert hub["recent"] and hub["all"]
-        assert hub["title"] == "Open a presentation"
+        assert hub["title"] == "Open a file"
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(300)
 

@@ -36,13 +36,12 @@ def test_file_control_stands_while_nothing_is_open():
     js = _deck()
     holds = lift_fn(js, "fdpHolds")
     assert "projPageKey==='empty'" in holds
-    # a press outside, Escape and its own button leave it up
-    assert "if(fdpHolds()) return;" in lift_fn(js, "folderPageOutside")
+    # Escape and its own button leave it up
     key = lift_fn(js, "folderPageKey")
     assert key.index("if(fdpHolds()) return;") < key.index(
         "folderPageClose();", key.index("if(e.key==='Escape'){"))
-    assert ("if($('#deck-folder')){if(!fdpHolds()) folderPageClose();return;}"
-            in lift_fn(js, "folderPage"))
+    # and its button pressed while it is up changes nothing
+    assert "if($('#deck-folder')) return;" in lift_fn(js, "folderPage")
 
 
 def test_opening_a_project_opens_nothing():
@@ -51,9 +50,11 @@ def test_opening_a_project_opens_nothing():
     assert "projTabsSet(bn,[]);" in bare and "projEmptyOpen(bn);" in bare
     soon = lift_fn(js, "folderPageNow")
     # (veiled from the press that opens it until File control is up)
-    assert "if(!keep) deckEl.classList.add('pj-veil');" in lift_fn(
+    assert "if(keep!==true) deckEl.classList.add('pj-veil');" in lift_fn(
         js, "folderPageSoon")
     assert "projOpenBare(nm);" in soon
-    # a file deleted from File control keeps the page and the other tabs
-    assert "if(page) folderPageSoon(nm,true);" in js
-    assert soon.index("if(keep){") < soon.index("projOpenBare(nm);")
+    # a project come back to is File control too, its open files still tabs
+    assert "if(keep==='back') projEmptyOpen(nm);" in soon
+    # a project come back to, and one opened, say which of the two it is
+    assert "folderPageSoon(nm,back?'back':false,tabs);" in js
+    assert "else if(!keep) projOpenBare(nm);" in soon

@@ -3286,7 +3286,7 @@
     var n=0,N=(pres.slides||[]).length;
     (pres.slides||[]).forEach(function(sl,si){
       if(scope==='slide'&&si!==cur) return;
-      if(scope==='range'&&(si<from||si>to)) return;
+      if(scope==='range'&&(slideNo(si)<from||slideNo(si)>to)) return;
       (sl.annots||[]).forEach(function(x){
         if(x===a||!k.has(x)) return;
         STYLE_LOOK.forEach(function(p){matchProp(a,x,p);});
@@ -3296,7 +3296,7 @@
     });
     if(!n){
       toast('No other '+k.word+' '+(scope==='slide'?'on this slide'
-        :scope==='range'?('on slides '+(from+1)+' to '+(to+1))
+        :scope==='range'?('on slides '+from+' to '+to)
         :'in this presentation'));
       return;
     }
@@ -3304,7 +3304,7 @@
     toast(n+' '+(n===1?k.one:k.word)
       +' now look like this one'
       +(scope==='slide'?' on this slide':scope==='range'
-        ?(' on slides '+(from+1)+'–'+(to+1)):(N>1?' across the '
+        ?(' on slides '+from+'–'+to):(N>1?' across the '
         +'presentation':''))+'. Ctrl+Z undoes it.',6000);
   }
   function styleKinCount(k,scope){
@@ -3349,7 +3349,7 @@
       menu.innerHTML='';
       var s=pres.slides[cur],a=s&&annotByIdx(s,selAnnot),k=styleKin(a);
       if(!k||!k.id) return;
-      var N=(pres.slides||[]).length;
+      var N=slideCount();
       menuHead(menu,'Give this look to the other '+k.word);
       /* only the choices that reach a box: no greyed rows */
       function row(txt,tip,fn,dis){
@@ -3363,13 +3363,13 @@
       }
       var nS=styleKinCount(k,'slide'),nD=styleKinCount(k,'deck');
       row('On this slide','The '+nS+' other '+(nS===1?k.one:k.word)
-        +' on slide '+(cur+1),
+        +' on slide '+slideNo(cur),
         function(){styleApplyAll('slide');},!nS);
       row('On some slides','The '+k.word+' on the slides you choose',function(){
           askText({title:'Apply to the '+k.word+' in a range of slides',
             what:'Every '+k.label+' box on these slides takes this box’s '
               +'look.',
-            rows:[{k:'from',label:'From slide',type:'number',value:cur+1,
+            rows:[{k:'from',label:'From slide',type:'number',value:slideNo(cur),
                 min:1,max:N,step:1},
               {k:'to',label:'To slide',type:'number',value:N,
                 min:1,max:N,step:1}],ok:'Apply'},function(v){
@@ -3377,7 +3377,7 @@
             var f=Math.max(1,Math.min(N,Math.round(+v.from||1)));
             var t=Math.max(1,Math.min(N,Math.round(+v.to||N)));
             if(t<f){var sw=f;f=t;t=sw;}
-            styleApplyAll('range',f-1,t-1);
+            styleApplyAll('range',f,t);
           });
         },N<2);
       row('In the whole presentation','The '+nD+' other '
@@ -5059,9 +5059,9 @@
      command empties the frame. An emptied frame is not a broken state: a
      cell with no ref draws the "Click to add from notebook" button.
 
-     hasContext decides whether the command is offered; stripContext takes
-     the context away. They must name the same fields, so they live
-     together.
+     hasContext decides whether the command is offered: for what came from
+     a notebook. stripContext takes the context away, and the file a
+     picture was read from with it. They must agree, so they live together.
 
      Deliberately not stripped: a component instance (cmp/ci/cinst) keeps
      its link, because its content lives in the definition and cutting it
@@ -5071,7 +5071,6 @@
   function hasContext(a){
     if(!a) return false;
     if(a.k==='cell') return !!(a.ref||a.part||a.lockver);
-    if(a.k==='image') return !!a.fkey;
     if(a.k==='flip') return !!(a.frames&&a.frames.length);
     return false;
   }

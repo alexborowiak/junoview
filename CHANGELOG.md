@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Each kind of file shows only its own
+
+- Notes have no side bar. New, Filter, Sort, Group and the views are all
+  on the ribbon, and a filter lists only what the notes hold. Table shows
+  plain notes too.
+- A file open on its own has no tabs or Add along its foot; those are a
+  project's. Opening a file beside a project keeps the tabs in order.
+- A project opens on File control. Picking a file there shows it in a
+  preview under the list, which can be resized or switched off, and which
+  is not drawn when there is nothing to show. Duplicate, on the ribbon,
+  copies every ticked file at once.
+- Menus, panels, Search and Help show a logbook, starboard, notes file or
+  project only what works in it, in its own words.
+- Undo leaves the ribbon on the tab you are on. A second clone on a slide
+  goes beside the first. Escape in a talk shuts the Talk panel first.
+- Some names changed: Find & replace (was Advanced), Add section, Animate
+  slides, Edit numbers, Contents, Copy this layout to and Take the layout
+  of.
+
 ### Equations, tracked changes, PDF files, videos, Home
 
 - File > Export > PDF file writes a .pdf at once, one page per slide at

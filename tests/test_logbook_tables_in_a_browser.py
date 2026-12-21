@@ -568,10 +568,8 @@ def test_the_right_click_menu_and_the_row_fits(page):
     xy = pg.evaluate("""() => {const r=document.querySelectorAll(
       '.lb-live .lb-tx p[data-tbl]')[2].children[1].getBoundingClientRect();
       return [r.left+8,r.top+9];}""")
-    # Shift+right-click: a plain right-click on words is the browser's
-    pg.keyboard.down("Shift")
+    # a plain right-click: in a table the menu is for its rows and columns
     pg.mouse.click(xy[0], xy[1], button="right")
-    pg.keyboard.up("Shift")
     time.sleep(0.4)
     words = pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')]"
                         ".map(b=>b.textContent.trim())")

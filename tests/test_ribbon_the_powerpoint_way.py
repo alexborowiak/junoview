@@ -53,7 +53,9 @@ def test_the_kinds_of_text_box_are_tiles_again(out):
 def test_x_y_width_and_height_sit_on_the_object_tab(out):
     for cid in ("fmt-geom-xy", "fmt-geom-wh", "rb-x", "rb-y", "rb-w", "rb-h"):
         assert f'id="{cid}"' in out, cid
-    assert "show('#fmt-geom-xy',hasBox);show('#fmt-geom-wh',hasBox);" in out
+    # (an object in line with a logbook's words has no place of its own)
+    assert "show('#fmt-geom-xy',hasBox&&!inLine);show('#fmt-geom-wh',hasBox);" \
+        in out
     # (the ribbon's alone: the pane they were mirrored in is gone, and its
     # angle is #rb-rot beside them)
     assert "var GEO_HOSTS=['#rb-'];" in out

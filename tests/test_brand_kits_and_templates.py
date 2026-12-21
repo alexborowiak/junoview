@@ -172,7 +172,7 @@ def test_the_parts_and_the_doors():
                  "57g2-templates"):
         assert part in assets.DECK_PARTS
     assert 'id="dsg-kit"' in html
-    assert 'id="mi-lbtpl" data-kinds="deck starboard logbook"' in html
+    assert 'id="mi-lbtpl" data-nokinds="notes"' in html
     # the naming questions: a new one's, and a project's
     assert ":typeof tplMore==='function'?tplMore():null;" in js
     assert ":kind==='notes'?null:function(h){tplStrip(h,false,pick);};" \

@@ -163,7 +163,7 @@ def test_combine_split_every_ten_slides_and_ctrl_z(page):
     # Home's Sections (no Parts tab)
     row = page.evaluate("""() => [...document.querySelectorAll(
       '.rbn-pzsec .rbn-row button')].map(b=>b.textContent.trim())""")
-    assert row.index("New section") < row.index("Split by size") \
+    assert row.index("Add section") < row.index("Split by size") \
         < row.index("Settings")
     page.evaluate("document.getElementById('pz-split').click()")
     time.sleep(0.45)
@@ -308,7 +308,7 @@ def test_a_thumbnails_right_click_makes_the_rest_a_new_presentation(page):
     c = center(page, "#sht-tabs .sht-tab", 1)
     page.mouse.click(c[0], c[1], button="right")
     time.sleep(0.4)
-    click(page, ".sht-menu .vw-opt", 0, "Split this presentation")
+    click(page, ".sht-menu .vw-opt", 0, "Split this section")
     assert _dlg(page)["t"] == "Split “Second half”"
     click(page, "#spl-close")
     assert not _dlg(page)["open"]

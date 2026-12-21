@@ -13,6 +13,7 @@ tests/pwshim) and a Chromium, and skips cleanly without them.
 
 from __future__ import annotations
 
+import json
 import os
 import time
 
@@ -217,7 +218,16 @@ def test_no_door_makes_a_binder(page):
     # presentation in
     assert page.evaluate("!document.getElementById('pz-binder')")
     assert page.evaluate("!document.getElementById('pz-add')")
-    # the sheet bar's Add: no binder (New and Open tiles, files in a folder)
+    # a loose file has no Add along its foot; a project's has the kinds of
+    # file and Open, and no binder
+    bar = "[...document.querySelectorAll('#sht-add')].filter(b=>b.offsetWidth)"
+    assert page.evaluate(bar + ".length") == 0
+    page.evaluate("t=>window.SemDeckImport(t,false)", json.dumps(
+        {"junoview": 1, "presentations": [
+            {"name": "Shelf - One", "slides": [{"items": [], "annots": []}]},
+            {"name": "Shelf", "kind": "binder", "slides": [],
+             "members": [{"deck": "Shelf - One", "own": 1}]}]}))
+    open_from_file_control(page, "Shelf - One")
     click(page, "#sht-add")
     rows = page.evaluate("""() => [...document.querySelectorAll(
       '.sht-add-menu .sht-add-tile')].map(b=>b.textContent.trim())""")

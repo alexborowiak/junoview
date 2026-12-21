@@ -73,6 +73,8 @@
     }
     lbSecStore(key,before);
     lbSecStore(nid,after);
+    lbObjGather(key,before);
+    lbObjGather(nid,after);
     if(!key&&pres.sections&&!Object.keys(pres.sections).length)
       delete pres.sections;
     return nid;
@@ -108,7 +110,8 @@
     toast('Section break: “'+secName(nid)+'” starts on a new page. Rename it in the thumbnails',6000);
   }
   /* after any change of sections: one undo step, every section's pages
-     fitted to its words, and the caret in `goKey` at paragraph `goPara` */
+     fitted to its words, and the caret in `goKey` at paragraph `goPara`
+     (its start, or the place {a, ao, b, bo} it was at, lbCaretGet) */
   function lbAfterSecChange(goKey,goPara){
     normSections();
     lbEnsure();
@@ -122,7 +125,10 @@
         var keep=svFromScroll;svFromScroll=false;
         try{go(run.at);}finally{svFromScroll=keep;}
         if(goPara!=null) setTimeout(function(){
-          if(lbLiveKey()===goKey) lbCaretTo(goPara,0);},30);
+          if(lbLiveKey()!==goKey) return;
+          if(typeof goPara==='object'){lbCaretPut(goPara);lbCaretReveal(true);}
+          else lbCaretTo(goPara,0);
+        },30);
       }
     }
     refresh();
@@ -200,15 +206,17 @@
   /* A section per Heading 1: a long document in one piece is cut where
      each chapter starts, each section named after its heading. Pages go
      with the words they hold (its own layout says which page each
-     paragraph is on), so a picture stays beside its text. */
+     paragraph is on), so a picture stays beside its text, and the caret
+     with the words it was in. */
   function lbSplitAtHeadings(){
     flushTextEdits();
-    var made=0,lastId=null;
+    var made=0,lc=lbCaretKept(),
+      at=lc?Object.assign({key:lc.key},lc.c||{a:lc.i,ao:0,b:lc.i,bo:0}):null;
     lbSecList().forEach(function(r0){
       var key=r0.id;
       for(var guard=0;guard<500;guard++){
         var ps=lbSecParas(key),k=-1;
-        for(var i=1;i<ps.length;i++) if(ps[i].st==='h1'||ps[i].st==='title'){k=i;break;}
+        for(var i=1;i<ps.length;i++) if(ps[i].st==='h1'){k=i;break;}
         if(k<0) break;
         var L=lbLayoutOf(key),pp=L.pp||[],run=lbRunOf(key);
         var pIn=pp[k]==null?run.n-1:pp[k];
@@ -219,7 +227,8 @@
         var nm=paraPlain(ps[k].h).replace(/​/g,'').trim();
         var nid=lbSecSplit(key,k,pg,nm);
         if(!nid) break;
-        made++;lastId=nid;
+        made++;
+        if(at&&at.key===key&&at.a>=k){at.key=nid;at.a-=k;at.b-=k;}
         lbCache={};
         key=nid;
       }
@@ -229,7 +238,7 @@
       var heads=0;
       lbSecList().forEach(function(r1){
         var p0=lbSecParas(r1.id)[0];
-        if(p0&&(p0.st==='h1'||p0.st==='title')) heads++;
+        if(p0&&p0.st==='h1') heads++;
       });
       if(heads){
         toast('Each Heading 1 already starts its own section',5000);
@@ -238,7 +247,7 @@
       toast('No Heading 1 found. Give chapter titles the Heading 1 style first',7000);
       return;
     }
-    lbAfterSecChange(lbLiveKey(),null);
+    lbAfterSecChange(at?at.key:lbLiveKey(),at);
     toast(made+' new section'+(made===1?'':'s')+', one at each Heading 1',6000);
   }
   /* one section at a time: the presentations' setting (57e), said in a
@@ -248,13 +257,20 @@
     pzCfgSet({apart:!lbApartOn()});
     lbSecDoorsSync();
     refresh();
+    /* the other sections' pages came or went round the one you are on: it
+       is brought back into view */
+    var live=stage.querySelector('.slide.sv-live');
+    if(live) svReveal(live);
     toast(lbApartOn()
       ?'One section at a time. Click another in the thumbnails to go to it'
       :'Every section’s pages, one after another',6000);
   }
+  /* (one section has no others to put away) */
   function lbSecDoorsSync(){
     var b=$('#lb-apart');
-    if(b) b.setAttribute('aria-pressed',String(lbApartOn()));
+    if(!b) return;
+    b.setAttribute('aria-pressed',String(lbApartOn()));
+    b.disabled=!lbApartOn()&&lbSecList().length<2;
   }
   /* ---- The thumbnails' right-click menu, in a logbook's words --------- */
   function lbFilmMenu(i,ev,run){
@@ -297,13 +313,14 @@
         'Take the section break away: its words follow the section above',
         'together');
     }
-    row('A section at each Heading 1',lbSplitAtHeadings,
+    row('A section per Heading 1',lbSplitAtHeadings,
       'Cut the logbook where each chapter starts','cut');
-    row(lbApartOn()?'Show every section':'One section at a time',
+    if(lbApartOn()||lbSecList().length>1)
+      row(lbApartOn()?'Show every section':'One section at a time',
       lbApartToggle,'Only the section you are in shows in the pages','film');
     /* a logbook of its own in the project */
     if(key&&lbSecList().length>1&&typeof folderMakeFrom==='function')
-      row('Make it a new logbook in the project',function(){
+      row('Move to a new logbook'+(binderOn()?' in the project':''),function(){
         folderMakeSection(key);},
         'Move its pages to a new logbook','export');
     if(lbSecList().length>1)

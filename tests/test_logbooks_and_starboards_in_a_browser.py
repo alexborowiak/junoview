@@ -32,7 +32,7 @@ from decks_browser_helpers import (
     INIT,
     ROOT,
     answer_name,
-    answer_new_project,
+    in_a_project,
     launch,
     serve,
 )
@@ -431,19 +431,17 @@ def test_a_starboard_has_no_edges_and_a_starting_point(page):
 
 def test_a_talk_goes_in_a_folder_with_a_logbook_and_a_starboard(page):
     """A talk goes in a folder with a logbook and a starboard, each a file of
-    its own. + Add under the slide makes a logbook beside the talk, in a
-    folder named "<talk> folder", and a starboard in it. Making the project
-    asks what to call it and where to keep it, and each file made asks its
-    name."""
+    its own. A project's + Add under the slide makes a logbook beside the
+    talk, and a starboard; each file made asks its name."""
     pg, ctx, _ = page
     pg.evaluate("SemApp.deckNew()")
     time.sleep(1.5)
     pg.keyboard.press("Enter")       # the question a new file asks: Create
     talk = pg.evaluate("SemApp.deckState().name")
+    in_a_project(pg, talk + " project")
     # a new file is made with + Add under the slide
     _click(pg, "#sht-add")
     _click(pg, "#sht-new-log")
-    answer_new_project(pg)
     answer_name(pg)
     time.sleep(1)
     assert (pg.evaluate("document.getElementById('deck').dataset.kind")
@@ -457,11 +455,11 @@ def test_a_talk_goes_in_a_folder_with_a_logbook_and_a_starboard(page):
     top = "#top-tabstrip .top-pres-tab"
     tabs = pg.evaluate("""(s) => [...document.querySelectorAll(s)]
       .filter(t=>t.offsetWidth).map(t=>t.textContent.trim())""", top)
-    assert tabs == [talk, "Logbook", "Starboard"], tabs
+    assert tabs[-3:] == [talk, "Logbook", "Starboard"], tabs
     icons = pg.evaluate("""(s) => [...document.querySelectorAll(s)]
       .filter(t=>t.offsetWidth&&t.querySelector('.tab-ico svg')).length""",
                         top)
-    assert icons == 3
+    assert icons == len(tabs)
     _click(pg, top, "Logbook")
     time.sleep(1.5)
     assert (pg.evaluate("document.getElementById('deck').dataset.kind")

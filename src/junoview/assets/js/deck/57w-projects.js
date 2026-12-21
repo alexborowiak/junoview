@@ -607,6 +607,21 @@
     if(typeof shtRender==='function') setTimeout(function(){
       shtWas='';shtRender();},0);
   }
+  /* the project's tabs in the order they were put in along the top; `keys`
+     are that strip's own (projTabPres) */
+  APP.projTabsOrder=function(bn,keys){
+    var b=projRec(bn);
+    if(!b) return;
+    var raw=projTabsRaw(bn,b),at=[],mine=[];
+    raw.forEach(function(k,i){
+      var j=keys.indexOf('pres:'+projTabPres(bn,k));
+      if(j>=0){at.push(i);mine.push([j,k]);}
+    });
+    mine.sort(function(x,y){return x[0]-y[0];});
+    if(!at.some(function(i,n){return raw[i]!==mine[n][1];})) return;
+    at.forEach(function(i,n){raw[i]=mine[n][1];});
+    projTabsSet(bn,raw);
+  };
   function projTabAdd(bn,key){
     var t=projTabsRaw(bn,projRec(bn));
     /* the first list is made from the file shown last, which changes
@@ -624,6 +639,7 @@
     if(APP&&APP.routeRenamed) APP.routeRenamed(old,nm);
     if(APP&&APP.tabsProjectRenamed) APP.tabsProjectRenamed(old,nm);
     if(projPageBn===old) projPageBn=nm;
+    projUpWas='';projUpSync();
     var colors={};
     try{colors=JSON.parse(lsGet('junoview:tab-colors')||'{}');}catch(e){}
     if(colors&&typeof colors==='object'){
@@ -661,7 +677,8 @@
     if(pjtSel==='d:'+old) pjtSel='d:'+nm;
   }
   function projTabsSig(){
-    return projOn()?(lsGet(PROJ_TABS_KEY)||'')+'\u0001'+projPageKey:'';
+    return projOn()?(lsGet(PROJ_TABS_KEY)||'')+'\u0001'+projPageKey
+      +'\u0001'+projUp():'';
   }
   /* the deck names of the open tabs, for the strip (presentationTabNames) */
   function projTabDecks(bn){
@@ -688,8 +705,10 @@
     if(key.indexOf('d:')===0){
       var deck=key.slice(2);
       if(jnPgNow) jnPgNow.close();
-      if(projPageKey) projPageClose(true);
+      /* (File control first: closed over no page of the project's, it
+         draws the file loaded behind it, which would get a tab) */
       if(typeof folderPageClose==='function'&&$('#deck-folder')) folderPageClose();
+      if(projPageKey) projPageClose(true);
       if(binderCtx&&binderCtx.name===bn&&!deckEl.hidden) binderShow(deck);
       else binderOpen(bn,deck);
       renderPresTabs();
@@ -729,6 +748,32 @@
     }
     /* after the file beside it has come forward, which keeps them */
     if(key.indexOf('d:')===0) histForget(key.slice(2));
+  }
+  /* Files of project `bn` going (`gone`, by name; `act` deletes them or
+     takes them out). With the one on screen among them the project is left
+     on File control, with the tabs it had: another of its files is loaded
+     under the page, with no tab, since deleting the one on screen would
+     load whichever file came first, in the project or not. */
+  function projFilesGo(bn,gone,act){
+    var b=projRec(bn);
+    if(!b||deckEl.hidden||!pres||gone.indexOf(pres.name)<0
+       ||binderOn()!==bn){act();return;}
+    var tabs=projTabsRaw(bn,b).filter(function(k){
+      return k.indexOf('d:')!==0||gone.indexOf(k.slice(2))<0;});
+    var nx=b.members.filter(function(m){
+      return gone.indexOf(m.deck)<0&&binderMemberHere(m.deck)
+        &&!folderIsOne(m.deck);})[0];
+    flushTextEdits();flushDraftWrite();
+    if(nx) binderShow(nx.deck);
+    else {
+      pres=defaultPres();pres.name=binderFreeName(pres.name);
+      source='auto';histReset();cur=0;activePane=-1;status();refresh();
+    }
+    act();
+    if(nx) projTabsSet(bn,tabs);
+    else {projEmptyHand(bn);projTabsSet(bn,tabs);}
+    projEmptyOpen(bn);
+    if($('#deck-folder')) folderPageDraw();
   }
   /* The project closed from inside it, by its chip's × (app.js tgHead),
      as its own tab's × closes it from Home: the file on screen is let go
@@ -902,14 +947,13 @@
     var lib=$('#pj-pres'),tree=$('#pjt');
     if(lib) lib.hidden=!!bn;
     if(tree) tree.hidden=!bn;
-    var t=$('#fs-title-w'),ic=$('#fs-title-ic');
+    var t=$('#fs-title-w');
     if(t){
-      t.textContent=bn||'Presentations';
+      t.textContent=bn||'Files';
       t.title=bn?'The project “'+bn+'”. Double-click to rename it':'';
     }
-    if(ic) ic.innerHTML=bic(bn?'folder':'present');
     var pane=$('#filespane');
-    if(pane) pane.setAttribute('aria-label',bn?('Project “'+bn+'”'):'Presentations');
+    if(pane) pane.setAttribute('aria-label',bn?('Project “'+bn+'”'):'Files');
     var n=$('#pj-pres-n');
     if(n) n.hidden=!!bn;
     /* a group of documents keeps no files */
@@ -918,10 +962,10 @@
       var e=$(id);if(e&&e.hidden!==grp) e.hidden=grp;});
     var close=$('#filespane-close');
     if(close) close.title=bn?'Close the project’s files (View › Project files opens them again)'
-      :'Close the list of presentations';
+      :'Close the list of files (View › Files opens it again)';
     var door=$('#vw-files');
     if(door&&door.lastChild&&door.lastChild.nodeType===3)
-      door.lastChild.nodeValue=bn?' Project files':' Presentations';
+      door.lastChild.nodeValue=bn?' Project files':' Files';
     /* the Text tab's All images is the project's page */
     var vai=$('#dsg-allimages');
     if(vai&&vai.hidden!==!bn) vai.hidden=!bn;
@@ -1083,7 +1127,8 @@
   function pjtSelect(row,focus){
     var host=$('#pjt-list');
     if(!row||!host) return;
-    pjtSel=row.dataset.key;
+    if($('#deck-folder')) fdpPicked(row.dataset.key);
+    else pjtSel=row.dataset.key;
     $$('.pjt-row',host).forEach(function(r){
       r.classList.toggle('is-sel',r===row);r.tabIndex=r===row?0:-1;});
     if(focus) try{row.focus({preventScroll:false});}catch(e){}
@@ -1636,10 +1681,23 @@
       var mm=b.members.filter(function(x){return x.deck===deck;})[0]||{};
       var dsn=binderShort(bn,mm),dhere=binderMemberHere(deck);
       menuHead(m,'“'+dsn+'”');
-      pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
-      pjtWinRow(m,bn,key,dsn);
-      /* what File control's Options has, so neither menu lacks a row */
-      if(dhere&&typeof folderPresent==='function')
+      if(dhere){
+        pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
+        pjtWinRow(m,bn,key,dsn);
+      } else if(!mm.own){
+        /* a file kept outside the project that cannot be found */
+        m.appendChild(pfEl('div','lk-say','Not in this browser: renamed, or '
+          +'kept on another computer.'));
+        pjtMenuRow(m,bic('find'),'Find it among your files',function(){
+          binderAddDialog(bn,'relink:'+deck);});
+        pjtMenuRow(m,bic('find'),'Find it on this computer',function(){
+          folderRelinkFromComputer(bn,deck);});
+      } else if(window.showDirectoryPicker){
+        pjtMenuRow(m,bic('open'),'Open the project’s folder',folderOpenDisk,
+          'The project’s files on this computer come into this browser');
+      }
+      /* (notes are read and written, never presented) */
+      if(dhere&&(presFacts(deck)||{}).kind!=='notes')
         pjtMenuRow(m,bic('play'),'Present',function(){
           folderPresent(bn,'',deck);},
           'Present “'+dsn+'” from its first slide');
@@ -1680,9 +1738,9 @@
       menuHead(m,'“'+projBase(f.path)+'”');
       pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
       pjtWinRow(m,bn,key,projBase(f.path));
-      if(projKindOf(f)==='image'&&pres&&!deckEl.hidden)
-        pjtMenuRow(m,bic('image'),'Put on the slide',function(){
-          projPlaceImage(bn,f.id);});
+      var pp=projKindOf(f)==='image'&&projPutOn(bn);
+      if(pp) pjtMenuRow(m,bic('image'),'Put on the '+pp.word,function(){
+        projPlaceImage(bn,f.id);},'Put '+projBase(f.path)+' on '+pp.where);
       /* Copy, to paste into any file of the project */
       if(projKindOf(f)==='image')
         pjtMenuRow(m,bic('copy'),'Copy',function(){projPicCopy(bn,f.id);},
@@ -1706,7 +1764,7 @@
           projSrcRefresh(bn,f.id);},'Read '+projSrcWhat(f)+' again'
           +(projKindOf(f)==='image'?'; every use of '+projBase(f.path)
             +' takes the new picture':'')).id='pjt-refresh-src';
-        pjtMenuRow(m,bic('unlink'),'Unlink from the notebook',function(){
+        pjtMenuRow(m,bic('unlink'),'Unlink',function(){
           projSrcUntie(bn,f.id);},'Keep '+projBase(f.path)+' unchanged, no '
           +'longer linked to '+projSrcWhat(f)).id='pjt-untie';
       }
@@ -1843,16 +1901,14 @@
     projectKeepNew(copy);
     binderEdit(to,function(r){r.members.push({deck:nm,own:1});});
     if(move){
-      var here=!!(pres&&pres.name===deck);
-      var nx=here&&typeof fdpNextFile==='function'?fdpNextFile(bn,deck):'';
-      if(nx) binderShow(nx);
-      binderRemove(bn,deck,true);
-      deletePresByName(deck,sn);
+      projFilesGo(bn,[deck],function(){
+        binderRemove(bn,deck,true);
+        deletePresByName(deck,sn);
+      });
       projSendUndo('Move of “'+sn+'” to “'+to+'”',snaps,function(){
         deletePresByName(nm,nm);});
-      if(here&&!nx) binderOpen(bn);
-    }
-    toast((move?'Moved “':'Copied “')+sn+'” to the project “'+to+'”',5000);
+      toastUndo('Moved “'+sn+'” to the project “'+to+'”','Undo',fdpUndo);
+    } else toast('Copied “'+sn+'” to the project “'+to+'”',5000);
     projAfterDup();
   }
   function projSendFile(bn,id,to,move){
@@ -2181,6 +2237,42 @@
      picture are pages, not decks: each opens over the editor (the ribbon
      rests, as it does under File control) and is a tab of its own. */
   var projPageKey='',projPageBn='',projPageNoKeep=false;
+  /* A page of the project's own on screen: 'files' with File control up,
+     'page' with a picture, a references file, a text file or an album up;
+     '' with a file open. The file the editor holds under such a page is
+     out of sight, so nothing outside the page acts on it or speaks of it:
+     the ribbon, File, Present, the save menu, Search, the word count and
+     the guides all ask here. */
+  function projUp(){
+    if(deckEl.hidden) return '';
+    return $('#deck-folder')?'files'
+      :(projPageKey&&projPageKey!=='empty')?'page':'';
+  }
+  /* what is on screen, for a page of the app's own to come back to */
+  if(APP) APP.deckHere=function(){
+    if(deckEl.hidden||!pres) return null;
+    return {proj:projUp()==='files'?binderOn()||projPageBn:'',name:pres.name};
+  };
+  /* ...and what is drawn from it, as such a page comes or goes */
+  var projUpWas='';
+  function projUpSync(){
+    var up=projUp();
+    deckEl.classList.toggle('proj-up',!!up);
+    /* (a notes page's rules hide the stage these pages are placed by) */
+    deckEl.classList.toggle('kind-notes',!up&&presKind(pres)==='notes');
+    /* File control up: the project's name is the tab on screen (app.js
+       tgHead), and none of its files is */
+    var fc=up==='files'?fdpName():'';
+    document.body.classList.toggle('proj-files',!!fc);
+    if(fc) document.body.dataset.projFiles=fc;
+    else delete document.body.dataset.projFiles;
+    if(up===projUpWas) return;
+    projUpWas=up;
+    setTimeout(renderPresTabs,0);
+    if(typeof syncRibbonGroups==='function') syncRibbonGroups();
+    if(typeof syncTabStrip==='function') syncTabStrip();
+    if(typeof renderTargetBtn==='function') renderTargetBtn();
+  }
   /* No file open means File control. The state is still `empty` (the
      presentation loaded under it is no tab and shows no slides), but the
      page over the editor is File control. It stays up until a file or a
@@ -2251,6 +2343,7 @@
     }
     projPageKey=key;projPageBn=bn;
     projTabAdd(bn,key);
+    projUpSync();
     deckEl.classList.add('pfp-open');
     deckEl.classList.toggle('pfp-images-open',key==='g:images'
       ||key.indexOf('a:')===0);
@@ -2268,6 +2361,7 @@
     deckEl.classList.remove('pfp-open','pfp-images-open','pfp-empty');
     var was=projPageKey;
     projPageKey='';projPageBn='';
+    projUpSync();
     if(was){shtWas='';shtRender();}
     if(was&&!quiet) renderPresTabs();
   }
@@ -2420,10 +2514,9 @@
     projPageHead(col,bic('image'),projBase(f.path),f.path
       +(f.w?(', '+f.w+' × '+f.h+' px'):'')+(f.size?(', '+projSizeWords(f.size)):''));
     var acts=pfEl('div','pfp-acts');
-    var pgW=typeof isLogbook==='function'&&isLogbook()?'page':'slide';
-    if(pres&&pres.name) acts.appendChild(pfBtn(bic('image'),'Put on the '+pgW,
-      'Add the picture to the '+pgW+' of “'+binderShort(bn,{deck:pres.name})
-      +'” you were on, linked to this file',
+    var pp=projPutOn(bn);
+    if(pp) acts.appendChild(pfBtn(bic('image'),'Put on the '+pp.word,
+      'Put the picture on '+pp.where+', linked to this file',
       function(){projPlaceImage(bn,f.id);}));
     /* (a file taken from your computer has Replace… on its source's line) */
     if(!f.from||f.from.k!=='file')
@@ -3243,7 +3336,7 @@
           :('Every use of '+f.path+' takes the file as it is now'),function(){
             if(f.from) projSrcRefresh(bn,f.id); else projRefreshUses(bn,f.id);});
         if(f.from||r.uses.length) c5.appendChild(rb);
-        /* Add to slide puts it on the slide behind this page; Copy, to
+        /* Put on the slide puts it on the slide behind this page; Copy, to
            paste into any file of the project */
         var add1=projImgAddBtn(bn,r);
         if(add1) c5.insertBefore(add1,c5.firstChild);
@@ -3390,15 +3483,23 @@
     ov.appendChild(bg);
     try{x.focus({preventScroll:true});}catch(e){}
   }
-  /* Add to slide: the picture onto the slide of the file behind the
-     page, a file of the project tied to the file. None with no slide to
-     put it on (the project's files with none open). */
+  /* The file of the project that was on screen before this page, for a
+     picture to be put on: {word:'slide', where:'slide 3 of “Talk”'}. Null
+     with none of its files open, or with notes, which have no slide. */
+  function projPutOn(bn){
+    if(!pres||!pres.slides||!pres.slides.length||deckEl.hidden
+       ||presKind(pres)==='notes'
+       ||projTabs(bn).indexOf('d:'+pres.name)<0) return null;
+    var w=isLogbook()?'page':isStarboard()?'board':'slide';
+    return {word:w,where:(w==='board'?'':w+' '+(cur+1)+' of ')
+      +'“'+binderShort(bn,{deck:pres.name})+'”'};
+  }
+  /* PUT ON THE SLIDE: the picture onto the slide of the file behind the
+     page, a file of the project tied to the file */
   function projImgAddBtn(bn,r,before){
-    if(!pres||!pres.slides||!pres.slides.length) return null;
-    var pw=typeof isLogbook==='function'&&isLogbook()?'page':'slide';
-    var where=pw+' '+(cur+1)+' of “'+(typeof binderShort==='function'
-      ?binderShort(bn,{deck:pres.name}):pres.name)+'”';
-    var b=pfBtn(bic('plus'),'Add to '+pw,'Put this picture on '+where
+    var pp=projPutOn(bn);
+    if(!pp) return null;
+    var b=pfBtn(bic('image'),'Put on the '+pp.word,'Put this picture on '+pp.where
       +(r.k==='file'?', linked to the file':''),function(){
         if(before) before();
         projImgAdd(bn,r);
@@ -3686,7 +3787,7 @@
       setTool('select');
       var l=stage.querySelector('.annot-layer');
       if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
-      toast('Cited in a new text box on slide '+(cur+1)+' — drag it where it '
+      toast('Cited in a new text box on slide '+slideNo(cur)+' — drag it where it '
         +'belongs',5000);
     },40);
   }

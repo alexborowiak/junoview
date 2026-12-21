@@ -291,7 +291,7 @@ def test_run_all_goes_in_reading_order_and_is_one_undo_step():
     assert "return cbExec(e.a,true).then(function(r){" in src
     assert "      if(ran) markDirty();   /* one undo step" in src
     # it stops at the first error, as a notebook's Run all does
-    assert "if(!r.ok) failed=e.si+1;" in src
+    assert "if(!r.ok) failed=slideNo(e.si);" in src
 
 
 def test_the_pptx_runs_every_box_first():

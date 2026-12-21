@@ -135,8 +135,9 @@
   }
   /* what each day holds, from [{page, note}]: {day: {note, due, made}} --
      its daily note (the first made), the notes due on it (soonest first),
-     and the other notes made on it. Pure. */
-  function jnCalFacts(list){
+     and the other notes made on it. `dueOf` says when a note is due by a
+     field of its type (jnFieldDue). Pure. */
+  function jnCalFacts(list,dueOf){
     var out={};
     function at(d){return out[d]||(out[d]={note:null,due:[],made:[]});}
     (list||[]).forEach(function(x){
@@ -147,12 +148,23 @@
         if(!f.note||(n.made||0)<(f.note.note.made||0)) f.note=x;
       } else if(n.made) at(jnDueStr(n.made,false)).made.push(x);
       if(jnDueOk(n.due)) at(n.due.slice(0,10)).due.push(x);
+      var f2=dueOf?dueOf(x):'';
+      if(f2&&f2!==String(n.due||'').slice(0,10)) at(f2).due.push(x);
     });
     Object.keys(out).forEach(function(d){
       out[d].due.sort(function(a,b){
-        return String(a.note.due).localeCompare(String(b.note.due));});
+        return String(a.note.due||'~').localeCompare(String(b.note.due||'~'));});
     });
     return out;
+  }
+  /* the day a note is due by its type's own field (a task's Due), or '' */
+  function jnFieldDue(x){
+    var t=x.note.type&&jnTypeOf(x.page,x.note.type),d='';
+    if(t) t.props.forEach(function(p){
+      var v=(x.note.props||{})[p.id];
+      if(!d&&p.k==='date'&&/^(due|deadline)\b/i.test(p.name||'')&&jnDayMs(v||''))
+        d=v;});
+    return d;
   }
   /* The board keeps its room: beside a project's files (or in a narrow
      window) a page under 1150 px wide has no calendar unless Calendar is
@@ -177,7 +189,7 @@
      and the page's 22 px either side), and where the window's own rules
      hide the column (under 900 px; under 1250 px while the graph shows).
      Asked for there, it is Calendar ▾ in Home's View, opening the same
-     month under itself (jnCalPop), as File control's Notes has it on its
+     month under itself (jnCalPop), as the Notes pane has it on its
      bar. Measured as if the column were there, so it does not come and go
      as it steps aside (the notes then have its 268 px). */
   var JN_CAL_BOARD=2*224+12+2*22,JN_KB_COL=248;
@@ -185,10 +197,10 @@
     var m=B.main,w=m&&m.clientWidth;
     if(w) w-=el.offsetWidth?0:268;
     else {
-      /* not laid out yet: the page's place, less the side list's */
+      /* not laid out yet: the page's place */
       var h=B.host.clientWidth||(B.host.parentNode&&B.host.parentNode.clientWidth);
       if(!h) return true;
-      w=h-178-268;
+      w=h-268;
     }
     /* A board's columns, every one, are given room before the calendar,
        and Dates is a month of its own, so no second one is shown beside
@@ -229,9 +241,8 @@
     }
     return C;
   }
-  /* The calendar as a pop-up, in the narrower places a board is drawn:
-     File control's Notes (whose page beside the files has no room for a
-     column) and the Notes pane beside a slide or a logbook. Calendar on
+  /* The calendar as a pop-up, where the page has no room for its column
+     and in the Notes pane beside a slide or a logbook. Calendar on
      the board's bar opens the same month, marks and day list under itself;
      a press that opens or begins a note shuts it. */
   function jnCalPop(B,btn){
@@ -283,7 +294,7 @@
     var pages=jnCalPages(B),all=[];
     pages.forEach(function(p){jnNotesOf(p).forEach(function(n){
       all.push({page:p,note:n});});});
-    var F=jnCalFacts(all),today=jnDayToday();
+    var F=jnCalFacts(all,jnFieldDue),today=jnDayToday();
     var mine=pages.filter(function(p){return !jnRo(p);})[0]||'';
     /* a daily note opened elsewhere (Today, Previous day) is the day
        chosen here, and its month the one shown */
@@ -430,7 +441,7 @@
         +' more'));
     }
     list('Due',f.due,bic('clock'),function(n){
-      return n.due.length>10?n.due.slice(11):'';});
+      return String(n.due||'').length>10?n.due.slice(11):'';});
     list('Made on this day',f.made,bic('notes'),function(){return '';});
     el.appendChild(p);
     if(fd){
@@ -523,14 +534,16 @@
     if(!o||typeof o!=='object'||!o.page||jnPages().indexOf(o.page)<0
        ||jnRo(o.page)) return null;
     var g=o.id?jnFind(o.id,o.page):null;
-    var ok=!!(g&&g.page===o.page&&!g.note.bin&&!g.note.items);
+    var ok=!!(g&&g.page===o.page&&!g.note.bin&&!g.note.items&&!g.note.arch
+      &&!g.note.tpl);
     var how=JN_QUICK_HOW.some(function(h){return h[0]===o.how;})?o.how:'line';
     return {page:o.page,id:ok?o.id:'',how:how};
   }
   function jnQuickToSet(o){jnPrefSet('quick-to',JSON.stringify(o));}
   /* the notes a quick note can go on to: written ones, newest first */
   function jnQuickNotes(page){
-    return jnNotesOf(page).filter(function(n){return !n.bin&&!n.items;})
+    return jnNotesOf(page).filter(function(n){
+      return !n.bin&&!n.items&&!n.arch&&!n.tpl;})
       .slice().sort(function(a,b){return (b.at||0)-(a.at||0);});
   }
   /* the caret's menu */

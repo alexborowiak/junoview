@@ -673,7 +673,7 @@
   function lnkPickHit(idx){
     if(!lnkPickArm) return false;
     if(cur!==lnkPickArm.slide){
-      toast('Finish this link on slide '+(lnkPickArm.slide+1)
+      toast('Finish this link on slide '+slideNo(lnkPickArm.slide)
         +', or press Esc to stop');return true;}
     var s=pres.slides[cur],layer=stage.querySelector('.annot-layer');
     if(!s||!s.annots[idx]||!layer) return true;
@@ -1016,7 +1016,7 @@
       var one=st.list.length===1;
       var lb=document.createElement('button');
       lb.type='button';lb.className='an-lnkstub';
-      lb.textContent='Slide '+(st.si+1)
+      lb.textContent='Slide '+slideNo(st.si)
         +(one?'':(', '+st.list.length+' objects'));
       lb.title=st.list.map(function(q){return lnkShort(q.o.a);}).join(', ')
         +' \u2014 click to go there';
@@ -1055,7 +1055,7 @@
     var m=document.createElement('div');
     m.className='sh-menu match-menu cmp-menu lnk-menu';m.id='lnk-menu';
     list.forEach(function(q){
-      lnkActRow(m,'locate',lnkShort(q.o.a),'Go to slide '+(q.o.si+1)
+      lnkActRow(m,'locate',lnkShort(q.o.a),'Go to slide '+slideNo(q.o.si)
         +' with this object selected',function(){
           overlayDrop(m);lnkGoTo(q.o);});
     });
@@ -1314,7 +1314,8 @@
       'All objects linked to the selected one, directly or through '
         +'others',function(){
         lnkGroupSet(!lnkGroupOn);again();});
-    var all=lnkCheckRow(box,lnkAllOn,LNK_LINE,'Entire slide',
+    var all=lnkCheckRow(box,lnkAllOn,LNK_LINE,
+      isStarboard()?'Entire board':'Entire slide',
       'An arrow for every link on this slide, whatever is selected',
       function(){lnkAllSet(!lnkAllOn);again();});
     all.id='lnk-show-all';
@@ -1331,6 +1332,7 @@
       var rows=[];
       group[1].forEach(function(k){
         var r=lnkTypeRow(k);
+        if(k==='anim'&&(isLogbook()||isStarboard())) return;
         if(r&&(!r[3]||r[0]===r[3])) rows.push(r);
       });
       var active=rows.filter(function(r){
@@ -1338,7 +1340,7 @@
       var fold=document.createElement('details');fold.className='lnk-filter';
       fold.open=active.length>0;
       var sum=document.createElement('summary');
-      sum.textContent=group[0]+(active.length?', '+active.length:'');
+      sum.textContent=lnkGroupName(group)+(active.length?', '+active.length:'');
       fold.appendChild(sum);
       var grid=document.createElement('div');grid.className='cmp-grid';
       fold.appendChild(grid);
@@ -1484,7 +1486,7 @@
       });
       if(!rows.length) return;
       var head=document.createElement('div');head.className='hd-lab cmp-group-h';
-      head.textContent=group[0];grid.appendChild(head);
+      head.textContent=lnkGroupName(group);grid.appendChild(head);
       rows.forEach(function(r){
         /* an edge row sits under its axis's own heading, so it says which
            edge ("Left edges"), not the axis again */
@@ -1566,7 +1568,7 @@
       });
     [L,F].forEach(function(x){
       if(x.si===cur) return;
-      lnkActRow(m,'locate','Go to slide '+(x.si+1),'Go to slide '+(x.si+1)
+      lnkActRow(m,'locate','Go to slide '+slideNo(x.si),'Go to slide '+slideNo(x.si)
         +' with \u201c'+lnkShort(x.a)+'\u201d selected',function(){
           overlayDrop(m);
           var g=$('#lnk-graph'); if(g) overlayDrop(g);
@@ -1774,10 +1776,10 @@
         var nm=lnkName(n.x.a);
         b.innerHTML='<span class="lnk-g-sl"></span><span class="lnk-g-nm">'
           +'</span>';
-        b.firstChild.textContent='Slide '+(n.x.si+1)
+        b.firstChild.textContent='Slide '+slideNo(n.x.si)
           +(n.d===0?', selected':'');
         b.lastChild.textContent=nm;
-        b.title='Go to slide '+(n.x.si+1)+' with \u201c'+nm+'\u201d selected';
+        b.title='Go to slide '+slideNo(n.x.si)+' with \u201c'+nm+'\u201d selected';
         b.addEventListener('click',function(e){
           e.stopPropagation();overlayDrop(m);lnkGoTo(n.x);});
         pane.appendChild(b);

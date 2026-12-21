@@ -1021,8 +1021,44 @@
     });
     return any?bb:null;
   }
-  /* Places more clones in one go. 'here' is a second one on this slide, a
-     little offset. 'every' and 'after' put one on each slide that has none
+  /* The middle a clone of the set is placed by, so that its top left
+     corner is at (l, t). The set's own size counts, as a text box's height
+     is measured and not stored. */
+  function cmpMid(def,l,t){
+    return {x:l+(def.w||20)/2,y:t+(def.h||20)/2};
+  }
+  /* Where a second clone goes on this slide: beside the first, on the
+     right, else on the left, below or above, wherever it fits on the page
+     and is clear of the set's other clones, and of everything else there if
+     one of those is. With no such room it goes over the first, a little
+     offset. */
+  function cmpBeside(id,def,bb){
+    var W=def.w||20,H=def.h||20,gap=2;
+    var taken=cmpInstances(id).filter(function(g){return g.si===cur;})
+      .map(function(g){return cmpInstBox(cur,id,g.inst);}).filter(Boolean);
+    var spots=[[bb.l+W+gap,bb.t],[bb.l-W-gap,bb.t],
+      [bb.l,bb.t+H+gap],[bb.l,bb.t-H-gap]].filter(function(p){
+      return p[0]>=0&&p[1]>=0&&p[0]+W<=100&&p[1]+H<=100
+        &&!taken.some(function(b){
+          return p[0]<b.l+W&&p[0]+W>b.l&&p[1]<b.t+H&&p[1]+H>b.t;});});
+    /* the slide's other objects, as drawn */
+    var l=stage.querySelector('.annot-layer'),
+      o=l&&l.getBoundingClientRect(),busy=[];
+    if(o&&o.width) l.querySelectorAll('.an-item').forEach(function(el){
+      var a=pres.slides[cur].annots[+el.dataset.idx];
+      if(!a||a.cmp===id) return;
+      var r=el.getBoundingClientRect();
+      busy.push([(r.left-o.left)/o.width*100,(r.top-o.top)/o.height*100,
+        (r.right-o.left)/o.width*100,(r.bottom-o.top)/o.height*100]);});
+    var free=spots.filter(function(p){return !busy.some(function(b){
+      return p[0]<b[2]&&p[0]+W>b[0]&&p[1]<b[3]&&p[1]+H>b[1];});});
+    var at=free[0]||spots[0];
+    if(at) return cmpMid(def,at[0],at[1]);
+    var off=(typeof CLONE_OFF==='number')?CLONE_OFF:3;
+    return cmpMid(def,bb.l+off,bb.t+off);
+  }
+  /* Places more clones in one go. 'here' is a second one on this slide,
+     beside the first. 'every' and 'after' put one on each slide that has none
      yet, in the same spot as the one being added from. One history entry
      covers all of them. Every other `where` (CMP_WHERE) is the same loop
      over the slides cmpWhereSlides picks; `list` is the typed slide numbers
@@ -1030,11 +1066,10 @@
   function cmpPlaceMany(id,where,from,list){
     var def=cmpStore()[id]; if(!def) return 0;
     var bb=cmpInstBox(from.si,id,from.inst);
-    var at=bb?{x:(bb.l+bb.r)/2,y:(bb.t+bb.b)/2}:null;
+    var at=bb?cmpMid(def,bb.l,bb.t):null;
     var n=0,made=[];
     if(where==='here'){
-      var off=(typeof CLONE_OFF==='number')?CLONE_OFF:3;
-      var at2=at?{x:at.x+off,y:at.y+off}:null;
+      var at2=bb?cmpBeside(id,def,bb):null;
       var k=cmpPlace(id,at2,cur,from,true);
       if(k){n=1;var s2=pres.slides[cur];
         for(var j=s2.annots.length-k;j<s2.annots.length;j++) made.push(j);}
@@ -1256,6 +1291,10 @@
     ['Picture',['picture','crop']],
     ['Size and rotation',['w','h','turn']],
     ['Position',['x','xc','xr','y','yc','yb']]];
+  function lnkGroupName(g){
+    return g[1].indexOf('anim')>=0&&(isLogbook()||isStarboard())
+      ?'Content':g[0];
+  }
   /* Each type wears an icon, drawn in the type's line colour (LNK_COL) so
      the colour the link lines use is still on the row. Height is Width
      turned. */
@@ -1267,6 +1306,9 @@
     picture:'picfix',crop:'crop',w:'width',h:'width',turn:'rotr'};
   var CMP_LINKABLE=LNK_TYPES.map(function(r){return r[0];});
   function lnkTypeRelevant(k,objects,anyRelevant){
+    /* nothing on a logbook's page is animated */
+    if(k==='anim'&&typeof isLogbook==='function'
+       &&(isLogbook()||isStarboard())) return false;
     objects=(objects||[]).filter(Boolean);
     if(!objects.length) return true;
     var text={text:1,cell:1,table:1,code:1};
@@ -1341,7 +1383,7 @@
   /* Where a copy can go. Every row but `here` puts one on each chosen slide
      that has none yet, in the same spot as the copy being added from. */
   var CMP_WHERE={
-    here:['On this slide, beside it','A second one here, slightly offset'],
+    here:['On this slide, beside it','A second one here, in the room next to it'],
     next:['On the next slide','One on the next slide, in the same spot'],
     after:['On every slide after this one','One on each later slide that has none, same spot'],
     before:['On every slide before this one','One on each earlier slide that has none, same spot'],
@@ -1693,7 +1735,7 @@
      });
      if(!rs.length) return;
      var gh=document.createElement('div');gh.className='hd-lab cmp-group-h';
-     gh.textContent=group[0];grid.appendChild(gh);
+     gh.textContent=lnkGroupName(group);grid.appendChild(gh);
      rs.forEach(function(r){
       var b=opt('cmp-chk',keys.indexOf(r[0])>=0,
         r[3]?arIc(LNK_AXIS_IC[r[0]]):lnkSwatch(LNK_COL[r[0]]),
@@ -1819,12 +1861,10 @@
       toast('These copies share one position; untick Left and Top to add another here');return;
     }
     var bb=cmpInstBox(cmpPaneSource.si,cmpPaneSource.id,cmpPaneSource.inst);
-    var at=bb?{x:(bb.l+bb.r)/2,y:(bb.t+bb.b)/2}:{x:50,y:50};
-    var n=gs.filter(function(g){return g.si===cur;}).length;
-    if(n){
-      var off=(typeof CLONE_OFF==='number'?CLONE_OFF:3)*Math.max(1,n);
-      at.x+=off;at.y+=off;
-    }
+    var at=!bb?{x:50,y:50}
+      :gs.some(function(g){return g.si===cur;})
+        ?cmpBeside(cmpPaneSource.id,active.def,bb)
+        :cmpMid(active.def,bb.l,bb.t);
     var made=cmpPlace(cmpPaneSource.id,at,cur,cmpPaneSource,false);
     if(!made){toast('Nothing was added');return;}
     renderLinkPane();
@@ -1862,7 +1902,7 @@
       h.innerHTML='<strong>'+esc(def.name||'Clones')+'</strong><span>'
         +gs.length+' clone'+(gs.length===1?'':'s')+'</span>';set.appendChild(h);
       gs.forEach(function(g,n){
-        var b=cmpPaneButton(set,'Slide '+(g.si+1)+(n===0?', source':''),
+        var b=cmpPaneButton(set,'Slide '+slideNo(g.si)+(n===0?', source':''),
           'locate',function(){cmpPaneGo(id,g);},'lp-copy');
         if(cmpPaneSource&&cmpPaneSource.id===id
            &&cmpPaneSource.si===g.si&&cmpPaneSource.inst===g.inst)
@@ -1887,9 +1927,9 @@
     if(active){
       var source=document.createElement('div');source.className='lp-source';
       source.innerHTML='<strong>'+esc(active.def.name||'Clones')
-        +'</strong><span>Source: slide '+(cmpPaneSource.si+1)+'</span>';
+        +'</strong><span>Source: slide '+slideNo(cmpPaneSource.si)+'</span>';
       body.appendChild(source);
-      cmpPaneButton(body,'Add a clone to slide '+(cur+1),'plus',cmpPaneAdd);
+      cmpPaneButton(body,'Add a clone to slide '+slideNo(cur),'plus',cmpPaneAdd);
       cmpPaneButton(body,'Use current selection instead','target',
         cmpPaneUseSelection,'lp-secondary');
     } else cmpPaneButton(body,'Use selection as source','target',cmpPaneUseSelection);
@@ -2228,17 +2268,17 @@
       b.className='dbtn vw-opt';
       var first=(sl.annots||[])[g.idxs[0]];
       var t=document.createElement('span');
-      t.textContent='Slide '+(g.si+1)+', '
+      t.textContent='Slide '+slideNo(g.si)+', '
         +(first?annotLabel(first):slideTitle(sl))
         +(g.idxs.length>1?(' and '+(g.idxs.length-1)+' more'):'');
       b.appendChild(t);
       if(g.si===cur&&(selSet.indexOf(g.idxs[0])>=0
          ||selAnnot===g.idxs[0])) b.classList.add('here');
-      b.title='Go to slide '+(g.si+1)+' with this instance selected';
+      b.title='Go to slide '+slideNo(g.si)+' with this instance selected';
       b.addEventListener('click',function(e){
         e.stopPropagation();m.remove();
         cmpGoTo(g);
-        toast('Slide '+(g.si+1)+' — this instance is selected');
+        toast('Slide '+slideNo(g.si)+' — this instance is selected');
       });
       m.appendChild(b);
     });
@@ -2537,7 +2577,7 @@
           buildSug();sync();});
         row.appendChild(ck);
         var n=document.createElement('span');
-        n.className='aa-slide-n';n.textContent=(i+1);
+        n.className='aa-slide-n';n.textContent=slideNo(i);
         row.appendChild(n);
         var t=document.createElement('span');
         t.className='ar-st';t.textContent=slideTitle(sl);
@@ -2933,7 +2973,7 @@
     function build(){
       var w=$('#ms-what');
       if(w) w.innerHTML='Takes the layout of '
-        +'<span class="aa-chip">slide '+(cur+1)+'</span>.';
+        +'<span class="aa-chip">slide '+slideNo(cur)+'</span>.';
       var host=$('#ms-scope'); if(!host) return;
       host.innerHTML='';
       sectionRuns().forEach(function(r){
@@ -2975,7 +3015,7 @@
             sync();});
           lab.appendChild(ck);
           var n2=document.createElement('span');
-          n2.className='aa-slide-n';n2.textContent=(i2+1);
+          n2.className='aa-slide-n';n2.textContent=slideNo(i2);
           lab.appendChild(n2);
           var t=document.createElement('span');
           t.className='aa-slide-t';
@@ -3030,15 +3070,14 @@
     var old=$('#match-menu'); if(old) old.remove();
     var m=document.createElement('div');
     m.className='sh-menu match-menu';m.id='match-menu';
-    /* the other direction first, because it is the one that scales: the
-       current slide looks right and the rest should follow. Pulling one
-       slide's layout onto this one is below it. */
-    /* Point at the thumbnail, first and second, so the user needs no cross
-       referencing. The dialog and the by-name list below both stay, since
-       knowing the number is faster than hunting in a long strip. */
-    [['to','Match others to this',
+    /* Giving this slide's layout first, because it is the one that scales:
+       the current slide looks right and the rest should follow. Both point
+       at thumbnails, so no number has to be looked up; the list below is
+       for a number you know, and the dialog ticks the slides from a
+       list. */
+    [['to','Copy this layout to',
       'Then click each slide in the strip that should take this arrangement'],
-     ['from','Match this to another',
+     ['from','Take the layout of',
       'Then click the slide in the strip to copy']].forEach(function(o){
       var b=document.createElement('button');
       b.className='dbtn vw-opt';
@@ -3049,16 +3088,6 @@
         e.stopPropagation();overlayDrop(m);armSlideMatch(o[0]);});
       m.appendChild(b);
     });
-    var push=document.createElement('button');
-    push.className='dbtn vw-opt';
-    push.innerHTML=bic('inherit')+' Copy layout to';
-    push.title='Pick slides from a list to take this layout';
-    push.addEventListener('click',function(e){
-      e.stopPropagation();overlayDrop(m);
-      if(typeof window.SemDeckMatchMany==='function')
-        window.SemDeckMatchMany();
-    });
-    m.appendChild(push);
     /* the saved-arrangements library, in the same menu: matching to another
        slide and matching to a saved layout are the same action with a
        different model, so they sit one click apart */
@@ -3071,7 +3100,7 @@
       if(typeof window.SemDeckArrange==='function') window.SemDeckArrange();
     });
     m.appendChild(arr);
-    menuHead(m,'take the layout of');
+    menuHead(m,'or take it from');
     var any=false;
     (pres.slides||[]).forEach(function(sl,i){
       if(i===cur) return;
@@ -3079,7 +3108,7 @@
       var b=document.createElement('button');
       b.className='dbtn vw-opt';
       var n=document.createElement('span');n.className='fh-n';
-      n.textContent=(i+1);b.appendChild(n);
+      n.textContent=slideNo(i);b.appendChild(n);
       var t=document.createElement('span');
       t.textContent=slideTitle(sl);b.appendChild(t);
       b.addEventListener('click',function(e){
@@ -3092,7 +3121,7 @@
         }
         markDirty();refresh();
         var note='Matched '+r.moved+' item'+(r.moved===1?'':'s')
-          +' to slide '+(i+1);
+          +' to slide '+slideNo(i);
         if(r.missing.length)
           note+=' — '+r.missing.length+' kind'
             +(r.missing.length===1?'':'s')+' here had nothing to match';
@@ -3834,6 +3863,7 @@
            whose notebooks hold no maths fetches it here, the first time
            the editor opens, and the preview waits for it */
         mathsThen(preview,function(){
+          if(!tex) return;
           /* MathJax comes from a CDN. Offline, or on a network that blocks
              it, there is no renderer at all, and a blank preview would read
              as "your LaTeX is wrong" rather than "nothing here can draw
@@ -3849,6 +3879,7 @@
        the page's own typesetting of the notebook behind this dialog */
     function preview(){
       warn.hidden=true;
+      if(!src.value.trim()) return;       /* nothing typed, nothing wrong */
       mathsRun(function(){return MathJax.typesetPromise([prev]);})
         .then(function(){
         /* MathJax never rejects on bad input, and fails in two ways: a
@@ -3986,7 +4017,11 @@
       src.focus();src.select();
       render();
     }
-    function close(){dlg.hidden=true;editIdx=null;}
+    function close(){
+      dlg.hidden=true;editIdx=null;
+      /* the keys go back to a logbook's words, as after a question */
+      if(typeof lbCaretBack==='function') lbCaretBack();
+    }
     function commit(){
       absorb();
       var tex=src.value.trim();
@@ -4016,9 +4051,11 @@
         if(fontRunPut(at)){
           var r0=window.getSelection().getRangeAt(0);
           if(!at.rep) r0.collapse(false);
+          var ed=activeTextEditable(),
+            p0=ed&&paraAt(ed,r0.startContainer,r0.startOffset),
+            first=p0&&paraAtStart(p0,r0.startContainer,r0.startOffset);
           try{document.execCommand('insertText',false,
-            at.rep?txt:' '+txt+' ');}catch(e){}
-          var ed=activeTextEditable();
+            at.rep?txt:(first?'':' ')+txt+' ');}catch(e){}
           if(ed&&num) edOp(ed,function(){
             paraTouched(ed,true).filter(eqIsPara).slice(-1).forEach(function(p){
               p.setAttribute('data-eqn','1');
@@ -4027,7 +4064,9 @@
             });
           });
           if(num){refIdxMemo=null;refOpenMemo=null;}
-          /* leaving the box commits the words and sets the maths */
+          /* leaving the box commits the words and sets the maths; a
+             logbook's next letters go on after it (57o lbTypeBack) */
+          if(typeof lbCaretNote==='function') lbCaretNote();
           if(ed) ed.blur();
           toast(at.rep?'Equation updated':'Equation added where you were typing');
           return;
@@ -4378,7 +4417,7 @@
             scopeSet(sl,ck.checked);buildScope();syncWords();});
           lab.appendChild(ck);
           var n=document.createElement('span');
-          n.className='aa-slide-n';n.textContent=(i2+1);
+          n.className='aa-slide-n';n.textContent=slideNo(i2);
           lab.appendChild(n);
           var t=document.createElement('span');
           t.className='aa-slide-t';t.textContent=slideTitle(sl);

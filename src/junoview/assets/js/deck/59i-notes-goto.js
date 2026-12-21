@@ -11,8 +11,7 @@
      note does), Ctrl+Enter opens it as a page on its notes page; a name no
      note has is offered as a new note.
        Keys: Ctrl+O where the notes have the keys (a notes page: its board,
-       a note being written, a note as a page; File control's Notes and the
-       Notes pane; a note open over anything), which the browser's own
+       a note being written, a note as a page; the Notes pane; a note open over anything), which the browser's own
        Ctrl+O (open a file) never sees there. Elsewhere Ctrl+O opens a
        notebook (app.js). Alt+Shift+O, anywhere, as Alt+Shift+N is a quick
        note. Go to note is on the notes ribbon, in the Links group. */

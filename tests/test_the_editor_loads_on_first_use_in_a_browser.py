@@ -572,10 +572,9 @@ def test_a_deck_opens_at_the_size_it_stays(app):
         assert not pg.evaluate(EDITOR_UP)
         pg.evaluate("location.hash='#/pres/talk'")
         pg.wait_for_function(EDITING, timeout=20000)
-        # the strip's rows and the bar's tabs, a task after the slide
+        # the strip's rows, a task after the slide
         pg.wait_for_function(
-            "!!document.querySelector('#sht-tabs .sht-tab')"
-            "&&!!document.querySelector('#film-list .film-row')",
+            "!!document.querySelector('#film-list .film-row')",
             timeout=20000)
         pg.wait_for_timeout(500)
         frames = pg.evaluate("window.__jvFit")

@@ -424,6 +424,7 @@ def test_the_print_question(open_deck):
     pg.evaluate("document.getElementById('mi-pdf').click()")
     pg.wait_for_timeout(400)
     assert rows() == [["Each sheet", "Slides"],
+                      ["Dark slides", "As on screen"],
                       ["Hidden in handouts (1)", "Everything, as on the "
                        "slides"]]
     assert ok() == [0, 0, True]
@@ -434,6 +435,7 @@ def test_the_print_question(open_deck):
     assert pg.evaluate("document.getElementById('ask-t').textContent") \
         == "Handouts"
     assert rows() == [["Each sheet", "Handout, 3 a page, with note lines"],
+                      ["Dark slides", "As on screen"],
                       ["Hidden in handouts (1)", "Blanks to fill in"]]
     _shot(pg, "hoh-dialog.png")
     got = ok()
@@ -448,9 +450,9 @@ def test_the_print_question(open_deck):
     pg.evaluate("document.getElementById('mi-pdf').click()")
     pg.wait_for_timeout(400)
     assert rows()[0][1] == "Notes pages"
-    assert rows()[1][1] == "Blanks to fill in, then a copy with the answers"
+    assert rows()[-1][1] == "Blanks to fill in, then a copy with the answers"
     pick("Each sheet", "slides")
-    assert rows()[1][1] == "Everything, as on the slides"
+    assert rows()[-1][1] == "Everything, as on the slides"
     pg.keyboard.press("Escape")
 
 
@@ -561,7 +563,7 @@ def test_a_logbooks_words_its_word_file_and_its_contents(page):
     assert seen == [True, False, False]
     pg.click("#pr-hoh")
     time.sleep(0.3)
-    _press(pg, "Left blank in handouts")
+    _press(pg, "Left blank in a copy to fill in")
     assert pg.evaluate("getSelection().toString()") == "evaporation"
     assert '<span data-hh="1">evaporation</span>' in pg.evaluate(
         "SemApp.deckPres().flow.html")

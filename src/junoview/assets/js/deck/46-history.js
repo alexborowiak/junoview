@@ -275,7 +275,7 @@
   function deckChanges(then,now){
     var d=deckDiff(then,now),out=[];
     d.rows.forEach(function(r){
-      var no=(r.bi>=0?r.bi:r.ai)+1;
+      var no=r.b?slideNoOf(now,r.bi):slideNoOf(then,r.ai);
       var nm=r.b?slideTitle(r.b):(r.a?slideTitle(r.a):'');
       if(r.st==='added'){
         out.push({no:no,name:nm,role:'slide',verb:'added'});return;}
@@ -560,7 +560,7 @@
         var cap=document.createElement('span');
         cap.className='dh-cap';
         cap.textContent=side[1]
-          ?(side[0]+', '+((side[0]==='then'?r.ai:r.bi)+1))
+          ?(side[0]+', '+slideNoOf(side[2],side[0]==='then'?r.ai:r.bi))
           :(side[0]+' \u2014 not there');
         cell.appendChild(cap);
         if(side[1])
@@ -904,8 +904,8 @@
     }
     cur=at;selAnnot=null;selSet=[];
     markDirty();refresh();
-    toast(r.bi>=0?'Slide '+(at+1)+' put back to the older version'
-      :'Slide '+(at+1)+' is back');
+    toast(r.bi>=0?'Slide '+slideNo(at)+' put back to the older version'
+      :'Slide '+slideNo(at)+' is back');
   }
   function histRestoreDeck(then,fromId,branch){
     /* Where you now are in the tree. Restoring puts the live deck at that
@@ -918,10 +918,7 @@
     if(fromId!==undefined) histHead=fromId||null;
     if(branch!==undefined) histBranch=branch||'';
     if(fromId!==undefined||branch!==undefined) histPtrSave(pres.name);
-    /* the open panel's heading says the branch you are on now */
-    var brChip=$('#deck-history .dh-onbr');
-    if(brChip) brChip.innerHTML=bic('route')+' Branch: '
-      +esc(histBranch||'main');
+    histBrChip();
     var pageWas=pres.page||null;
     var copy=JSON.parse(JSON.stringify(then));
     copy.name=pres.name;      /* the NAME is where you are, not where it was */
@@ -960,9 +957,26 @@
       toast('Checkpoint \u201c'+nm+'\u201d saved');
       histLiveAtHead=true;   /* the deck is the checkpoint, just taken */
       if(ov&&document.body.contains(ov))
-        histIndex().then(function(ix){histIxCache=ix;histRows(ov,ix);});
+        histIndex().then(function(ix){histIxCache=ix;histRows(ov,ix);
+          histIdle(ov,ix);});
     });
     });
+  }
+  /* the open panel's heading says the branch you are on, once the file has
+     more than the one */
+  function histBrChip(ix){
+    var c=$('#deck-history .dh-onbr'); if(!c) return;
+    c.innerHTML=bic('route')+' Branch: '+esc(histBranch||'main');
+    c.hidden=!histBranch
+      &&!(ix||histIxCache||[]).some(function(e){return !!e.br;});
+  }
+  /* what the right side says before a version is picked */
+  function histIdle(ov,ix){
+    if(ix.some(function(e){return e.id===histSel;})) return;
+    ov.querySelector('#dh-body').innerHTML='<div class="selpane-empty">'
+      +(ix.length?'Pick a version on the left.'
+        :'A version is kept when you save, and after five minutes of work.')
+      +'</div>';
   }
   /* openHistory(wantId) opens on that version (the open-items bar's rows
      ask for the one they name); without it the newest is shown */
@@ -974,8 +988,7 @@
     ov.innerHTML='<div class="dh-head">'
       +'<span class="dh-t">History of \u201c'+esc(pres.name||'Untitled')
       +'\u201d</span>'
-      +'<span class="dh-onbr">'+bic('route')+' Branch: '
-      +esc(histBranch||'main')+'</span>'
+      +'<span class="dh-onbr" hidden></span>'
       +'<span class="deck-spring"></span>'
       +'<button class="dbtn primary" id="dh-check">'+bic('flag')
       +' Save a checkpoint</button>'
@@ -983,9 +996,7 @@
       +'</div><div class="dh-where" id="dh-where">'+esc(histWhereLine())
       +'</div><div class="dh-main">'
       +'<div class="dh-rail" id="dh-list"></div>'
-      +'<div class="dh-body" id="dh-body">'
-      +'<div class="selpane-empty">Pick a version on the left.</div>'
-      +'</div></div>';
+      +'<div class="dh-body" id="dh-body"></div></div>';
     /* Where git is. A deck is not a file on disk (it lives inside the
        notebook or the project file), so its own history is this local
        store, and the repository's history of the file it is saved into is
@@ -1020,7 +1031,7 @@
     },500);
     histIndex().then(function(ix){
       histIxCache=ix;
-      histRows(ov,ix);
+      histRows(ov,ix);histBrChip(ix);histIdle(ov,ix);
       /* the most recent one is the one you meant, unless the caller
          named one that exists */
       var want=null;

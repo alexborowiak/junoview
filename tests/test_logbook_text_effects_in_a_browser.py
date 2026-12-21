@@ -442,8 +442,8 @@ def test_the_ribbon_folds_nothing_for_the_door(page):
     pg.keyboard.type("Words to dress.")
     time.sleep(0.5)
     # what folds without the door too
-    for w, folded in ((1300, {"Clipboard"}), (1200, {"Styles"}),
-                      (1100, {"Clipboard", "Styles"})):
+    for w, folded in ((1300, {"Clipboard"}), (1200, {"Clipboard", "Styles"}),
+                      (1100, {"Styles", "Colour"})):
         pg.set_viewport_size({"width": w, "height": 800})
         time.sleep(0.8)
         pg.evaluate("document.getElementById('rbn-tab-home').click()")

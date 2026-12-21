@@ -338,7 +338,8 @@ def test_a_reference_reuses_what_the_deck_already_knows(out):
     command."""
     assert "var src=figSubst(" in out
     assert "class=\"jvn-goto\" data-slide=" in out
-    assert "send({jv:'cmd',do:'goto',n:(+a.dataset.slide||1)-1});" in out
+    # by the number on the thumbnail
+    assert "      var at=slideAtNumber(+a.dataset.slide);" in out
 
 
 def test_the_presenter_view_reads_the_notes_as_markdown(out):

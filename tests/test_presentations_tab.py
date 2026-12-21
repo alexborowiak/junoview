@@ -93,7 +93,7 @@ def test_the_tab_has_its_groups_in_words_and_icons():
                 in row[j:j + 2400]), gid
         assert "data-fold-ic=" in row[row.rindex('<span', 0, j):j], gid
     # every button on both is words plus an icon, saying what it does
-    for bid, words in [("pz-new", "New section"),
+    for bid, words in [("pz-new", "Add section"),
                        ("hm-tofile", "New presentation"),
                        ("pz-split", "Split by size"),
                        ("pz-settings", "Settings"),
@@ -106,6 +106,7 @@ def test_the_tab_has_its_groups_in_words_and_icons():
                        ("fc-new-folder", "Folder"),
                        ("fc-upload", "Add files"),
                        ("fc-sel-open", "Open selection"),
+                       ("fc-sel-dup", "Duplicate"),
                        ("fc-sel-move", "Move to"),
                        ("fc-sel-group", "Into a new folder"),
                        ("fc-sel-del", "Delete selection"),

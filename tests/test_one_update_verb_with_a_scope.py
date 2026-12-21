@@ -29,14 +29,14 @@ def test_the_two_tiles_are_one_door():
     assert 'class="rbn-grp rbn-sources"' in html
 
 
-def test_the_menu_offers_a_scope_and_the_inventory(out):
+def test_the_menu_offers_a_scope(out):
     assert "      menuHead(hum,'update from sources');" in out
-    assert "      [['Just this slide',true," in out
+    assert "[['Just this slide',true," in out
     assert "       ['The whole presentation',false," in out
-    # ..."take you to the images tab": the inventory that answers which
-    # of these even has a source
-    assert "      inv.innerHTML=bic('image')+' Sources';" in out
-    assert "        var ib=$('#hm-images'); if(ib) ib.click();" in out
+    # the inventory that answers which of these even has a source is the
+    # Images button beside this one, so the menu has no row for it
+    assert "ib.click();" not in out
+    assert 'id="hm-images"' in assets.deck_html()
 
 
 def test_both_halves_run_quiet_and_one_sentence_is_written(out):

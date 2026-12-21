@@ -121,8 +121,12 @@ def test_each_page_is_lit_for_itself():
 def test_scrolling_settles_on_the_middle_slide_but_not_while_typing():
     fn = PART.split("  function svSettle(){")[1].split("\n  }\n")[0]
     assert "    if(!svActive()||svPointer) return;" in fn
-    assert "    if(ae&&ae.isContentEditable&&stage.contains(ae)) return;" in fn
-    assert "    if(at>=0&&at!==cur) svGoTo(at);" in fn
+    assert "    if(ae&&ae.isContentEditable&&stage.contains(ae)&&!inLb) return;" \
+        in fn
+    assert "    if(at<0||at===cur) return;\n    if(!inLb) svGoTo(at);" in fn
+    # in a logbook's words the page follows the scrolling, and the caret
+    # stays in them
+    assert "lbGoPage(at,true);" in fn
     # a scroll the view made itself is not one to settle
     assert "    if(performance.now()<svIgnoreUntil) return;" in PART
     go = PART.split("  function svGoTo(k,x,y){")[1].split("\n  }\n")[0]

@@ -21,7 +21,7 @@ def test_the_type_doors_are_on_text(out):
     grp = out.split('<span class="rbn-grp rbn-decktype rbn-nofold"'
                     ' data-tab="text"')[1] \
         .split('<span class="rbn-lab">Presentation text</span>')[0]
-    for cid in ("dsg-stylewrap", "dsg-sets", "dsg-cites"):
+    for cid in ("dsg-stylewrap", "dsg-sets"):
         assert f'id="{cid}"' in grp, cid
 
 

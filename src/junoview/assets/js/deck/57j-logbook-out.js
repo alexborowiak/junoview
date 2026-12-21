@@ -8,26 +8,44 @@
      goes into the .docx like any other words. Each line is a link to its
      page (a slide link), so a click in the show or the PDF goes there.
      Pressed again, anywhere, it is brought up to date in place, as Word's
-     Update table is. */
-  var LB_TOC_LV={title:1,h1:1,h2:2,h3:3};
+     Update table is. The title is not a line of it, and with no heading
+     to list nothing goes in the text. */
+  var LB_TOC_LV={h1:1,h2:2,h3:3};
+  /* where a new list goes: {at, before}, among the paragraphs `ps`. On the
+     caret's empty line, before its paragraph when it is at the start, and
+     after it anywhere else (always after a title) */
+  function lbListSpot(tx,ps){
+    var s=window.getSelection(),r=s&&s.rangeCount?s.getRangeAt(0):null;
+    var cp=r?paraAt(tx,r.startContainer,r.startOffset):null;
+    return {at:cp?ps.indexOf(cp):0,
+      before:!!(cp&&!paraEmpty(cp)&&cp.getAttribute('data-st')!=='title'
+        &&paraAtStart(cp,r.startContainer,r.startOffset))};
+  }
+  /* ...and the paragraphs `frag` put there (an empty line at the end of
+     the text stays, under the list, to go on from) */
+  function lbListPut(tx,frag,q,before){
+    if(q&&paraEmpty(q)){tx.insertBefore(frag,q);if(q.nextSibling) q.remove();}
+    else tx.insertBefore(frag,q?(before?q:q.nextSibling):null);
+  }
+  /* the caret after a list just put in (paragraphs whose data-st `re`
+     matches), so what is typed next is under it */
+  function lbListAfter(tx,re){
+    var all=paraEls(tx),end=-1;
+    all.forEach(function(p,k){if(re.test(p.getAttribute('data-st')||'')) end=k;});
+    if(end>=0&&all[end+1]) lbCaretTo(end+1,0);
+    else if(end>=0) lbCaretTo(end,(all[end].textContent||'').length);
+  }
   function lbTocInsert(){
     var tx=lbEnsureEditor();
     if(!tx) return;
     flushTextEdits();
     var ps=paraEls(tx);
-    /* where it goes: the contents already there, or before the caret's
-       paragraph */
-    var first=-1,last=-1;
+    /* where it goes: the contents already there, or where the caret is */
+    var first=-1;
     ps.forEach(function(p,k){
-      var st=p.getAttribute('data-st')||'';
-      if(/^toc/.test(st)){if(first<0) first=k;last=k;}
-    });
-    var at;
-    if(first<0){
-      var s=window.getSelection(),r=s&&s.rangeCount?s.getRangeAt(0):null;
-      var cp=r?paraAt(tx,r.startContainer,r.startOffset):null;
-      at=cp?ps.indexOf(cp):0;
-    }
+      if(/^toc/.test(p.getAttribute('data-st')||'')&&first<0) first=k;});
+    var spot=first<0?lbListSpot(tx,ps):null;
+    var found=0;
     /* every section's headings, in order, each with the page it is on:
        the live section's from its column, the others' from their own
        layouts */
@@ -60,9 +78,8 @@
           h.t=refHeadNo(hc,h.st)+'\u2002'+h.t;
         });
       }
+      found=heads.length;
       out.push('<p data-st="toch">Contents</p>');
-      if(!heads.length)
-        out.push('<p data-st="toc1">Give paragraphs a heading style (Home › Styles), then press Contents again</p>');
       heads.forEach(function(h){
         var pg=h.pg,s2=pres.slides[pg]||pres.slides[0];
         var sid=s2&&s2.sid?String(s2.sid):'';
@@ -83,25 +100,30 @@
           var anchor=cur2[l].nextSibling;
           for(var k=f;k<=l;k++) cur2[k].remove();
           tx.insertBefore(tpl.content,anchor);
-        } else {
-          tx.insertBefore(tpl.content,cur2[at]||null);
-        }
+        } else lbListPut(tx,tpl.content,cur2[spot.at],spot.before);
       });
       paraDecorate(tx);
       edRun(tx,run,true);
     }
     if(typeof ensureSids==='function') ensureSids();
+    var html0=build(null);
+    if(!found&&first<0){
+      toast('There are no headings to list. Give some lines a heading style '
+        +'first (Home › Styles)',6000);
+      return;
+    }
     /* written twice, taken back in one */
     var run='toc'+Date.now();
     histHeld++;
     try{
-      put(build(null));
+      put(html0);
       /* the pages, once the contents are in: they push the text on */
       var d2=lbLive();
       if(d2) lbSettle(d2,false);
       tx=lbTx()||tx;
       put(build(lbParaPages(tx)));
     }finally{histHeld--;}
+    if(first<0) lbListAfter(tx,/^toc/);
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
     lbSettleSoon(0);
@@ -129,15 +151,7 @@
       var st=p.getAttribute('data-st')||'';
       if((st===K.h||st===K.l)&&first<0) first=k;
     });
-    var at=0,before=false;
-    if(first<0){
-      var s=window.getSelection(),r=s&&s.rangeCount?s.getRangeAt(0):null;
-      var cp=r?paraAt(tx,r.startContainer,r.startOffset):null;
-      at=cp?ps.indexOf(cp):0;
-      /* at the start of a paragraph it goes in before it, as Contents does;
-         at its end, after it */
-      before=!!(cp&&!paraEmpty(cp)&&paraAtStart(cp,r.startContainer,r.startOffset));
-    }
+    var spot=first<0?lbListSpot(tx,ps):null;
     function items(){
       if(typeof refIndex!=='function') return [];
       refOpenMemo=null;refIdxMemo=null;
@@ -147,15 +161,15 @@
     }
     function build(paged){
       var out=['<p data-st="'+K.h+'">'+esc(K.head)+'</p>'],its=items();
-      if(!its.length)
-        out.push('<p data-st="'+K.l+'">Give '+K.what+' a numbered caption (select it, '
-          +'then References › Insert caption), then press '+K.door+' again</p>');
       its.forEach(function(t){
-        var s2=pres.slides[t.si],sid=s2&&s2.sid?String(s2.sid):'';
+        var inTx=paged&&t.loc&&t.loc.pi!=null,
+          s2=pres.slides[inTx?refPageOf(t)-1:t.si]||pres.slides[t.si],
+          sid=s2&&s2.sid?String(s2.sid):'';
         /* the caption's own words: a picture's file name is not its
            caption, and a caption of only its number lists as "Figure 2" */
         var a=s2&&t.loc?(s2.annots||[])[t.loc.i]:null,ci=a?capOfFig(s2,a):-1;
-        var words=ci>=0?refPlain(s2.annots[ci].html||s2.annots[ci].text):'';
+        var words=ci>=0?refPlain(s2.annots[ci].html||s2.annots[ci].text)
+          :t.loc&&t.loc.pi!=null?refWords(t):'';
         var label=esc(K.word+' '+t.n+(words?'\u2002'+words:''));
         var pg=paged?lbPageNoOf((refPageOf(t)||((t.si|0)+1))-1).text:0;
         out.push('<p data-st="'+K.l+'">'
@@ -174,16 +188,15 @@
           var anchor=cur2[l].nextSibling;
           for(var k=f;k<=l;k++) cur2[k].remove();
           tx.insertBefore(tpl.content,anchor);
-        } else if(cur2[at]&&paraEmpty(cur2[at])){
-          var e0=cur2[at];tx.insertBefore(tpl.content,e0);e0.remove();
-        } else if(before){
-          tx.insertBefore(tpl.content,cur2[at]||null);
-        } else {
-          tx.insertBefore(tpl.content,cur2[at]?cur2[at].nextSibling:null);
-        }
+        } else lbListPut(tx,tpl.content,cur2[spot.at],spot.before);
       });
       paraDecorate(tx);
       edRun(tx,run,true);
+    }
+    if(first<0&&!items().length){
+      toast('There is nothing to list yet. '+(kind==='table'?'Click in ':'Select ')
+        +K.what+' and press Insert caption first',6000);
+      return;
     }
     if(typeof ensureSids==='function') ensureSids();
     /* written twice, taken back in one */
@@ -198,15 +211,7 @@
     }finally{histHeld--;}
     /* the caret after the list, as after anything typed, so a second
        list goes in under the first */
-    var end=-1;
-    paraEls(tx).forEach(function(p,k){
-      var st=p.getAttribute('data-st')||'';
-      if(st===K.h||st===K.l) end=k;});
-    if(end>=0&&first<0){
-      var nx=paraEls(tx)[end+1];
-      if(nx) lbCaretTo(end+1,0);
-      else lbCaretTo(end,(paraEls(tx)[end].textContent||'').length);
-    }
+    if(first<0) lbListAfter(tx,kind==='table'?/^lot/:/^lof/);
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
     lbSettleSoon(0);
@@ -548,6 +553,7 @@
   DX_STYLE.lof='TableofFigures';DX_STYLE.lot='TableofFigures';
   /* ...and the list of abbreviations' heading */
   DX_STYLE.abbh='TOCHeading';
+  DX_STYLE.tcap='Caption';
   var DX_JC={c:'center',r:'right',j:'both'};
   /* the image bytes of an object on a page, as Word takes them (PNG,
      JPEG, GIF) -- a picture of another type drawn into a PNG first */
@@ -1227,6 +1233,13 @@
         /* a numbered heading's number, as words before it */
         if(pres.lbhn&&!p.obj&&/^h[123]$/.test(p.st||'')&&typeof refHeadNo==='function')
           h=esc(refHeadNo(dxHn,p.st))+'\u2002'+h;
+        /* and the number a table's caption begins with; its table stays
+           under it */
+        if(p.st==='tcap'){
+          if(eqT&&eqT.kind==='table'&&eqT.n) h=esc(refOne('autoref',eqT))+'. '+h;
+          if(ppr.indexOf('<w:keepNext/>')<0)
+            ppr=ppr.replace(/(<w:pStyle [^>]*>)/,'$1<w:keepNext/>');
+        }
         /* its drop cap, in a frame before it */
         if(p.dc&&!p.obj&&!p.list&&p.st!=='pre'){
           var cap=lbDcXml(p,h,base,paraLh(p.lh)?paraLh(p.lh)*1.2

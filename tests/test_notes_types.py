@@ -259,20 +259,18 @@ def test_a_note_with_only_properties_is_kept():
 
 def test_types_are_on_the_notes_ribbon_and_carried_everywhere():
     html = assets.deck_html()
-    # the ribbon is in tabs: Edit types (and From a template) on Organise;
-    # Group by type and a type's Table on View, how the notes are shown
+    # Edit types (and From a template) are on Organise; Group by type is on
+    # Home beside Sort, and a type's table is View's Table
     at = html.index('class="rbn-grp rbn-jntypes"')
     grp = html[at:html.index('<span class="rbn-lab">', at)]
     assert 'data-kinds="notes"' in grp and 'data-tab="jnorg"' in grp
     b = grp[grp.index('id="jn-types-edit"'):]
     assert "</i><span>Edit types</span>" in b[:b.index("</button>")]
-    at = html.index('class="rbn-grp rbn-jnshow"')
+    at = html.index('class="rbn-grp rbn-jnorder"')
     grp = html[at:html.index('<span class="rbn-lab">', at)]
-    assert 'data-tab="view"' in grp
-    for door, words in (('id="jn-types-table"', "</i> Table &#9662;"),
-                        ('id="jn-types-group"', "</i> Group by type")):
-        b = grp[grp.index(door):]
-        assert words in b[:b.index("</button>")], door
+    b = grp[grp.index('id="jn-types-group"'):]
+    assert "</i> Group by type" in b[:b.index("</button>")]
+    assert 'id="jn-vw-table"' in html
     assert "59h-notes-types" in assets.DECK_PARTS
     deck = assets.deck_js()
     assert "jnTypesBoot();" in lift_fn(deck, "jnBoot")
@@ -289,7 +287,5 @@ def test_types_are_on_the_notes_ribbon_and_carried_everywhere():
     assert "var more=jnEdTypes(root,scroll,x);" in lift_fn(deck, "jnEdExtra")
     assert "jnTypeMenu(" in lift_fn(deck, "jnNoteMenu")
     board = lift_fn(deck, "jnBoard")
-    assert "jnTypeNav(side,nav,count,B,p);" in board
     assert "jnTable(list,B,tt,rows,ps[0],tf);" in board
-    assert "['','None'],['type','By type']" in board
     assert "jnTypeGroups(pins.concat(others),jnTypesOf(ps[0]))" in board

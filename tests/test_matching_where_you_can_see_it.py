@@ -24,9 +24,9 @@ def test_the_object_tab_has_a_match_tile():
 
 
 def test_the_thumbnail_menu_arms_match_slide_both_ways(out):
-    assert "      row('Match this slide to another',function(){" in out
+    assert "      row('Take the layout of',function(){" in out
     assert "        goTo();armSlideMatch('from');}," in out
-    assert "      row('Copy layout to',function(){" in out
+    assert "      row('Copy this layout to',function(){" in out
     assert "        goTo();armSlideMatch('to');}," in out
     # the slide you right-clicked is the one that takes, or gives
     assert ("        if(cur!==i){cur=i;activePane=-1;selAnnot=null;"

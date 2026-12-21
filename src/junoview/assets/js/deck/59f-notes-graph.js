@@ -303,7 +303,7 @@
     cv.addEventListener('mouseleave',function(){V.hot=-1;tip.hidden=true;paint();});
     /* the wheel: closer or further, round the pointer */
     if(!o.small) cv.addEventListener('wheel',function(e){
-      /* in a page that scrolls (File control, the pane) the wheel scrolls
+      /* in a page that scrolls (the pane) the wheel scrolls
          it, and Ctrl and the wheel come closer */
       if(o.ctrlWheel&&!e.ctrlKey&&!e.metaKey) return;
       e.preventDefault();
@@ -359,7 +359,10 @@
      (jnPref 'graph-page', 'graph-control', 'graph-pane'): drawn in the
      cards' place by the board's own draw (jnGraphBoard, 59b), over a bar
      of its own. */
-  function jnGraphOnFor(B){return jnPref('graph-'+B.o.kind,'')==='on';}
+  function jnGraphOnFor(B){
+    return jnPref('graph-'+B.o.kind,'')==='on'
+      &&!(B.o.kind==='page'&&jnNoNotes(pres.name));
+  }
   function jnGraphSet(B,on){
     jnPrefSet('graph-'+B.o.kind,on?'on':'');
     B.graphFit=true;
@@ -389,7 +392,7 @@
     if(B.o.kind==='pane'&&B.st.page&&ps.indexOf(B.st.page)>=0) ps=[B.st.page];
     var G=B.gst||{};
     if(B.o.kind==='page'&&G.scope==='all'&&ps[0]) ps=jnLinkPages(ps[0]);
-    var st={view:B.st.view==='label'?'label':'notes',label:B.st.label,
+    var st={view:B.st.view||'notes',label:B.st.label,
       q:B.st.q,color:B.st.color,tag:B.st.tag,type:B.st.type,
       ntype:B.st.ntype};             /* (Home's Filter > Type, design pass 12) */
     /* (design pass 12: on a notes page Home's Filter is the one filter --
@@ -490,7 +493,7 @@
   /* 59b draw's: the graph in the cards' place, when the board shows it.
      True when it drew it. */
   function jnGraphBoard(B,list){
-    var on=jnGraphOnFor(B)&&B.st.view!=='bin'&&B.st.view!=='arch';
+    var on=jnGraphOnFor(B)&&!/^(bin|arch|tpl)$/.test(B.st.view);
     B.host.classList.toggle('jn-graphing',on);
     if(B.graphB){
       B.graphB.setAttribute('aria-pressed',String(on));

@@ -57,8 +57,18 @@ def test_just_enough_is_the_fewest_longest_first():
     assert f is None              # ahead
 
 
+def test_running_late_is_there_only_with_optional_slides():
+    src = ("var lateFrom=-1,pres={slides:[{},{}]};\n" + _lift("lateCan")
+           + "var a=lateCan();pres.slides[1].opt=1;var b=lateCan();\n"
+           # on, it stays for turning off
+           "pres.slides=[{}];lateFrom=0;\n"
+           "console.log(JSON.stringify([a,b,lateCan()]));\n")
+    assert _run(src) == [False, True, True]
+
+
 def test_the_names_and_the_clock():
-    src = _lift("lateNames", "lateClock") + (
+    src = "function slideNo(i){return i+1;}\n" + _lift(
+        "lateNames", "lateClock") + (
         "console.log(JSON.stringify([lateNames([{i:6}]),"
         "lateNames([{i:1},{i:4}]),lateNames([{i:1},{i:4},{i:8}]),"
         "lateClock(210),lateClock(59.6),lateClock(-3)]));\n")
@@ -71,6 +81,7 @@ DECKSRC = (
     "presPaused=0,presPauseAt=0;\n"
     "var NOW=1000+200000;Date.now=function(){return NOW;};\n"
     "function activeCut(){return '';}function slideIsAlt(){return false;}\n"
+    "function slideNo(i){return i+1;}\n"
     "function inCut(){return true;}\n"
     "function slideGoal(sl){return sl.goal||0;}\n"
     "function rehStats(){return {by:{b:{n:2,mean:100}}}};\n"

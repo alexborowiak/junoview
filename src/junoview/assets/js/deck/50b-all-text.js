@@ -69,25 +69,28 @@
     var el;
     if(a.md||a.maths){
       el=document.createElement('textarea');
-      el.className='atx-w atx-src';el.value=String(a.text||'');
+      el.className='atx-w atx-src';el.value=a.ph?'':String(a.text||'');
       el.rows=Math.min(12,Math.max(2,el.value.split('\n').length));
       el.addEventListener('change',function(){
-        a.text=el.value;markDirty();refresh();renderFilm();});
+        a.text=el.value;delete a.ph;markDirty();refresh();renderFilm();});
     } else {
       el=document.createElement('div');
       el.className='atx-w';el.contentEditable='true';el.spellcheck=true;
-      parasDraw(el,parasOf(a,0));
+      /* a placeholder's prompt is not words on the slide: its row is
+         empty, and stands for the box to be filled from here */
+      if(!a.ph) parasDraw(el,parasOf(a,0));
       var was=el.innerHTML;
       el.__jvA=a;
       el.__jvFlush=function(){
-        if(el.innerHTML===was) return;
+        if(el.innerHTML===was||(a.ph&&!el.textContent.trim())) return;
+        delete a.ph;
         paraCommit(a,0,el);
         was=el.innerHTML;
         markDirty();refresh();renderFilm();
       };
       el.addEventListener('focusout',function(){el.__jvFlush();});
     }
-    el.setAttribute('aria-label','The words of this box, slide '+(r.si+1));
+    el.setAttribute('aria-label','The words of this box, slide '+slideNo(r.si));
     el.style.color=tokVal(col||'@ink');
     if(fam) el.style.fontFamily=fontCss(fam);
     if(a.b||(st&&st.b)) el.style.fontWeight='700';
@@ -140,8 +143,8 @@
       }
       var gb=document.createElement('button');
       gb.type='button';gb.className='dbtn atx-go';
-      gb.innerHTML=bic('next')+' '+(r.si+1);
-      gb.title='Go to this box on slide '+(r.si+1);
+      gb.innerHTML=bic('next')+' '+slideNo(r.si);
+      gb.title='Go to this box on slide '+slideNo(r.si);
       gb.addEventListener('click',function(e){e.stopPropagation();atxGo(r);});
       td(gb,'atx-si');
       td(atxWords(r),'atx-wc');

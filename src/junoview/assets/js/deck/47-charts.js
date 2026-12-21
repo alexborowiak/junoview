@@ -393,7 +393,7 @@
     var more=shown.length?chartExtra(a,d,shown,pal):null;
     if(!shown.length||(more&&more.none)){
       svg.appendChild(svgText(W/2,H/2,'No data — right-click '
-        +'→ Edit data',12,dim,'middle'));
+        +'→ Edit numbers',12,dim,'middle'));
       return svg;
     }
     /* the legend first: where it stands is room the plot does not have */

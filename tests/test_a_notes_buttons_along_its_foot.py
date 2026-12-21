@@ -65,9 +65,10 @@ def test_the_buttons_say_what_the_note_has():
     assert [r[0] for r in rows] == ["pin", "color", "labels", "due", "type",
                                     "fold", "names"]
     assert [r[2] for r in rows] == [
-        "Pin", "Colour " + DOWN, "Labels " + DOWN, "Date " + DOWN,
+        "Pin", "Colour " + DOWN, "Labels " + DOWN,
+        "Reminder " + DOWN,
         "Type " + DOWN, "Collapse", "Other names"]
-    # Pin, Date and Collapse are switches, off on a plain note
+    # Pin, Reminder and Collapse are switches, off on a plain note
     assert [r[3] for r in rows] == [False, None, None, False, None, False,
                                     None]
     assert rows[1][4] == "A colour for this note"
@@ -166,7 +167,8 @@ def test_this_notes_buttons_are_along_its_foot(browser, site, tmp_path):
     _open_note(pg, "k1")
     assert pg.evaluate(FOOT) == [
         "Add " + DOWN, "This note " + LEFT, "Pin", "Colour " + DOWN,
-        "Labels " + DOWN, "Date " + DOWN, "Type " + DOWN, "Collapse",
+        "Labels " + DOWN,
+        "Reminder " + DOWN, "Type " + DOWN, "Collapse",
         "Other names", "Archive", "Copy, move or delete " + DOWN,
         "Open as page", "Close"]
     # the buttons are a column down the note's right, beside its words, in

@@ -79,40 +79,25 @@
     if(s.getAttribute('data-show')!==shown) s.setAttribute('data-show',shown);
     s.title=raw;
   }
-  /* the caret's last place in the running text, kept as a range, for a
-     Cite pressed in the pane (which takes the focus) */
-  /* ...as its paragraph and the place in its words, which survive the
-     column being drawn again (a pane opening refits the page) */
-  var lbCiteRange=null;
-  function lbCiteNote(){
-    var tx=lbEditor();
-    if(!tx) return;
-    var s=window.getSelection();
-    if(!s||!s.rangeCount) return;
-    var r=s.getRangeAt(0);
-    if(!tx.contains(r.startContainer)) return;
-    var p=paraAt(tx,r.startContainer,r.startOffset);
-    if(!p) return;
-    lbCiteRange={key:tx._lbKey,pres:pres,a:paraEls(tx).indexOf(p),
-      ao:lbOffIn(p,r.startContainer,r.startOffset)};
+  /* The running text open where the caret last was, in its section; with
+     none known, at the end of its last paragraph. A press in the
+     References pane, a pop-up or a dialog has taken the focus by now. */
+  function lbCiteOpen(){
+    if(lbEditor()||lbCaretLast(true)) return lbTx();
+    var tx=lbTx(),lp=tx?paraEls(tx).length-1:-1;
+    if(!tx) return null;
+    if(lp>=0){
+      var ll=(paraEls(tx)[lp].textContent||'').length;
+      lbCaretPut({a:lp,ao:ll,b:lp,bo:ll});
+    } else if(!tx.isContentEditable&&tx._beginEdit) tx._beginEdit();
+    return tx;
   }
   /* CITE: the citation where the caret was; true when it went into the
      running text */
   function lbCiteInsert(key){
     if(!isLogbook()) return false;
-    var k=lbCiteRange;
-    if(k&&k.pres===pres&&k.key!==lbLiveKey()) lbEnterSection(k.key);
-    var tx=lbTx();
+    var tx=lbCiteOpen();
     if(!tx) return false;
-    var ps=paraEls(tx);
-    if(k&&k.pres===pres&&k.key===tx._lbKey&&ps[k.a])
-      lbCaretPut({a:k.a,ao:k.ao,b:k.a,bo:k.ao});
-    else if(ps.length){
-      /* nowhere known: at the end of the last paragraph */
-      var lp=ps.length-1;
-      lbCaretPut({a:lp,ao:(ps[lp].textContent||'').length,b:lp,
-        bo:(ps[lp].textContent||'').length});
-    } else if(!tx.isContentEditable&&tx._beginEdit) tx._beginEdit();
     var s=window.getSelection();
     if(!s.rangeCount) return false;
     var atom=null;
@@ -131,7 +116,7 @@
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
     lbCiteDecorate(tx);
-    lbCiteNote();
+    lbCaretNote();
     lbSettleSoon(0);
     return true;
   }
@@ -140,7 +125,9 @@
      the list changes with it. It is drawing rather than typing, so it joins
      the step of the words' undo that moved the citation. An entry that has
      been edited by hand is not one the library gives, and a list holding
-     one is left as it is; the Bibliography button still writes it afresh. */
+     one is left as it is; the Bibliography button still writes it afresh.
+     With nothing cited the list keeps one empty line, which the next
+     citation fills. (LB_BIB_NONE is that line as older files have it.) */
   var LB_BIB_NONE='Cite a source (References › Insert citation), then press Bibliography again';
   /* an entry less its number and the letter after its year */
   function lbBibKey(t){
@@ -154,16 +141,28 @@
     function same(a,b){
       return String(a||'').replace(/\s+/g,' ').trim()
         ===String(b||'').replace(/\s+/g,' ').trim();}
-    if(!want.length) want=[{text:LB_BIB_NONE,html:esc(LB_BIB_NONE)}];
+    if(!want.length) want=[{text:'',html:''}];
     if(want.length===have.length
        &&want.every(function(w,i){return same(w.text,have[i]);})) return null;
-    known[lbBibKey(LB_BIB_NONE)]=1;
+    known['']=known[lbBibKey(LB_BIB_NONE)]=1;
     [citeCfg().style,st].forEach(function(s){
       if(s) Object.keys(lib).forEach(function(k){
         known[lbBibKey(citeStyleHouse(s)?csText(citeStyleEntry(s,lib[k],''))
           :bibFormat(lib[k]))]=1;});
     });
     return have.every(function(h){return known[lbBibKey(h)];})?want:null;
+  }
+  /* the words over the list: the style's own, or References */
+  function lbBibHead(st){
+    return (typeof citeStyleOf==='function'&&citeStyleOf(st).head)
+      ||'References';
+  }
+  /* what the heading `was` becomes now the style has changed from `st`:
+     only a heading in that style's own words changes, never your own */
+  function lbBibHeadNow(was,st){
+    var now=lbBibHead(citeCfg().style);
+    return st&&String(was||'').trim()===lbBibHead(st)&&lbBibHead(st)!==now
+      ?now:'';
   }
   function lbBibFollow(tx,st){
     var ps=tx?$$('p[data-st="bib"]',tx):[],did=false;
@@ -182,10 +181,15 @@
               p.setAttribute('data-st','bib');
               last.parentNode.insertBefore(p,last.nextSibling);
             }
-            if(p.textContent!==w.text) p.innerHTML=w.html;
+            if(p.textContent!==w.text) p.innerHTML=w.html||'<br>';
             last=p;
           });
           ps.slice(want.length).forEach(function(p){p.remove();});
+        });
+        lbDrawJoin(tx,function(){
+          $$('p[data-st="bibh"]',tx).forEach(function(p){
+            var h=lbBibHeadNow(p.textContent,st);
+            if(h) p.textContent=h;});
         });
         if(tx.__jvJ) tx.__jvJ.dirty=true;
         did=true;
@@ -206,6 +210,9 @@
       var want=lbBibWant(ps.filter(function(p){return p.st==='bib';})
         .map(function(p){return paraPlain(p.h);}),st);
       if(!want) return;
+      ps.forEach(function(p){
+        var h=p.st==='bibh'&&lbBibHeadNow(paraPlain(p.h),st);
+        if(h) p.h=esc(h);});
       ps=ps.filter(function(p,k){return p.st!=='bib'||k===f;});
       ps.splice.apply(ps,[f,1].concat(want.map(function(w){
         return paraNew({st:'bib'},w.html);})));
@@ -244,30 +251,29 @@
     /* in the deck's style, its titles in italics, under the style's own
        heading ("Works Cited" in MLA) */
     var lines=bibListParts().map(function(x){return x.html;});
-    var head=(typeof citeStyleOf==='function'&&citeStyleOf(citeCfg().style).head)||'References';
-    var html='<p data-st="bibh">'+esc(head)+'</p>'+(lines.length
-      ?lines.map(function(l){return '<p data-st="bib">'+l+'</p>';}).join('')
-      :'<p data-st="bib">'+esc(LB_BIB_NONE)+'</p>');
+    var html='<p data-st="bibh">'+esc(lbBibHead(citeCfg().style))+'</p>'+(lines.length?lines:['<br>'])
+      .map(function(l){return '<p data-st="bib">'+l+'</p>';}).join('');
     var ps=paraEls(tx),f=-1,l=-1;
     ps.forEach(function(p,k){
       var st=p.getAttribute('data-st')||'';
       if(st==='bibh'||st==='bib'){if(f<0) f=k;l=k;}
     });
-    var s=window.getSelection(),r=s&&s.rangeCount?s.getRangeAt(0):null;
-    var cp=r?paraAt(tx,r.startContainer,r.startOffset):null;
+    if(f<0&&!lines.length){
+      toast('There is nothing to list yet. Cite a source first '
+        +'(References › Insert citation)',6000);
+      return;
+    }
+    var spot=f<0?lbListSpot(tx,ps):null;
     var tpl=document.createElement('template');tpl.innerHTML=html;
     edOp(tx,function(){
       if(f>=0){
         var anchor=ps[l].nextSibling;
         for(var k=f;k<=l;k++) ps[k].remove();
         tx.insertBefore(tpl.content,anchor);
-      } else if(cp&&paraEmpty(cp)){
-        tx.insertBefore(tpl.content,cp);cp.remove();
-      } else {
-        tx.insertBefore(tpl.content,cp?cp.nextSibling:null);
-      }
+      } else lbListPut(tx,tpl.content,ps[spot.at],spot.before);
     });
     paraDecorate(tx);
+    if(f<0) lbListAfter(tx,/^bib/);
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
     lbSettleSoon(0);
@@ -294,11 +300,4 @@
       b.addEventListener('click',function(){
         if(isLogbook()) lbBibInsert(); else citeBibDoor();});
     }
-    document.addEventListener('selectionchange',function(){
-      if(isLogbook()) lbCiteNote();
-    });
-    /* ...and at the press in the pane, before the focus leaves the text */
-    document.addEventListener('mousedown',function(e){
-      if(isLogbook()&&e.target.closest&&e.target.closest('#citepane')) lbCiteNote();
-    },true);
   }

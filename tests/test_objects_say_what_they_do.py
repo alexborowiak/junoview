@@ -279,7 +279,7 @@ def test_the_review_wording():
                 "' other clone'+(k===1?'':'s')+' updated'",
                 "'pinning, clones, matching, who sees it, order, master, "
                 "chart, guides'",
-                "menuHead(m,'link');", "menuHead(m,'default style');",
+                "menuHead(m,'web link');", "menuHead(m,'default style');",
                 "return 'Master: '+((mm&&mm.name)||'none');",
                 "row('Copy this look to the next object',",
                 "row('Copy the next object’s look to this',",

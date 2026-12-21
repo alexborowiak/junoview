@@ -33,8 +33,10 @@ from decks_browser_helpers import (
     ROOT,
     center,
     click,
+    dblclick,
     deck,
     launch,
+    notes_show,
     serve,
 )
 from junoview.web import build_web
@@ -246,7 +248,6 @@ def test_notes_are_coloured_labelled_searched_archived_and_dragged(pg, tmp_path)
     assert not pg.evaluate("!!document.querySelector('.jn-modal')")
     n3 = [n for n in _notes(pg) if n["id"] == "n3"][0]
     assert n3["color"] == "green" and n3["labels"] == ["Reviewers"]
-    assert "Reviewers1" in _text(pg, ".jn-nav")
     # search reads titles, words, items and labels
     for q, want in (("september", ["n1"]), ("train", ["n2"]),
                     ("reviewers", ["n3"]), ("zzz", [])):
@@ -281,7 +282,7 @@ def test_notes_are_coloured_labelled_searched_archived_and_dragged(pg, tmp_path)
     state = {n["id"]: ("arch" if n.get("arch") else "bin" if n.get("bin")
                        else "") for n in _notes(pg)}
     assert state["n1"] == "arch" and state["n3"] == "bin"
-    click(pg, ".jn-nav", text="Bin")
+    notes_show(pg, "bin")
     time.sleep(.3)
     assert "30 days" in _text(pg, ".jn-binbar")[0]
     pg.keyboard.press("Escape")
@@ -311,55 +312,34 @@ def test_notes_are_coloured_labelled_searched_archived_and_dragged(pg, tmp_path)
     assert not pg.evaluate("!!document.querySelector('.jn-modal')")
 
 
-def test_file_control_shows_the_projects_notes(pg, tmp_path):
+def test_file_control_previews_a_notes_file(pg, tmp_path):
     _open(pg, tmp_path, "sea-ice")
     pg.evaluate("SemApp.deckFolderOpen('post-doc')")
     time.sleep(1.5)
     assert _text(pg, ".fdp-viewbar .fdp-viewb") == ["List", "Large icons"]
-    assert "4 notes" in pg.evaluate("document.querySelector('.fdp-name')"
-                                    ".title")
-    # between the files and Settings
-    assert pg.evaluate("""()=>[...document.querySelectorAll('#fdp-col>*')]
-      .map(e=>e.className).slice(-3)""") == [
-          "ct-list fdp-files", "fdp-notes-set", "fdp-set"]
-    assert len(_text(pg, ".fdp-notes .jn-card")) == 4
-    click(pg, ".fdp-notes .jn-take-in")
-    time.sleep(.4)
-    pg.keyboard.type("From File control")
-    time.sleep(1.2)                   # kept as you pause: the page is not
-    pg.keyboard.type(", and more")    # drawn again under the words
-    time.sleep(.2)
-    # (the note being written is not a card as well)
-    assert len(_text(pg, ".fdp-notes .jn-card")) == 4
-    pg.keyboard.press("Escape")
-    time.sleep(.6)
-    assert _notes(pg, "Notes")[0]["text"] == "From File control, and more"
-    assert pg.evaluate("!!document.getElementById('deck-folder')")
-    # (Escape was the note's, not the page's)
-    assert not pg.evaluate("!!document.querySelector('.fdp-notes .jn-ed')")
-    assert "5 notes" in pg.evaluate("document.querySelector('.fdp-name')"
-                                    ".title")
-    # a press on something else closes the note and is heard
-    click(pg, ".fdp-notes .jn-take-in")
-    time.sleep(.3)
-    pg.keyboard.type("Sixth")
-    pg.evaluate("document.querySelector('#deck-folder .fdp-row .ct-ex')"
-                ".scrollIntoView({block:'center'})")
-    time.sleep(.2)
-    click(pg, "#deck-folder .fdp-row .ct-ex")
+    # the page is about files: no notes are written on it, and with no file
+    # picked there is no preview
+    assert not pg.evaluate("!!document.querySelector('#deck-folder .jn-take-in')")
+    row = '#deck-folder .fdp-row[data-deck="post-doc - Notes"]'
+    if not pg.evaluate("s=>!!document.querySelector(s)", row):
+        row = '#deck-folder .fdp-row[data-deck="Notes"]'
+    # one press picks it and shows what is in it
+    click(pg, row + " .ct-go")
     time.sleep(.9)
-    assert _text(pg, "#deck-folder .fdp-row .ct-ex")[0] == "Preview ▴"
-    assert _notes(pg, "Notes")[0]["text"] == "Sixth"
-    # folded, it stays folded; its own button goes to the notes page
-    pg.evaluate("document.querySelector('.fdp-notes-set>summary').click()")
-    time.sleep(.4)
-    pg.evaluate("document.querySelector('.fdp-viewbar [data-view=icons]').click()")
-    time.sleep(.8)
-    assert not pg.evaluate("document.querySelector('.fdp-notes-set').open")
-    pg.evaluate("document.querySelector('.fdp-notes-set>summary').click()")
-    time.sleep(.6)
-    assert len(_text(pg, ".fdp-notes .jn-card")) == 6
-    pg.evaluate("document.querySelector('.fdp-notes-open').click()")
+    assert pg.evaluate("!!document.getElementById('deck-folder')")
+    assert "4 notes" in pg.evaluate("document.getElementById('fdp-pv')"
+                                    ".innerText.replace(/\\s+/g,' ')")
+    # Preview puts it away, and it stays away
+    ribbon_was = pg.evaluate("document.getElementById('fdp-pv-btn')"
+                             ".getAttribute('aria-pressed')")
+    click(pg, "#fdp-pv-btn")
+    time.sleep(.5)
+    assert ribbon_was == "true"
+    assert not pg.evaluate("!!document.getElementById('fdp-pv')")
+    click(pg, "#fdp-pv-btn")
+    time.sleep(.5)
+    # two presses open it
+    dblclick(pg, row + " .ct-go")
     time.sleep(1.2)
     assert pg.evaluate("SemApp.deckState().name") == "Notes"
     # File control's ribbon is there with a notes page open
@@ -368,39 +348,6 @@ def test_file_control_shows_the_projects_notes(pg, tmp_path):
     seen = ("(q)=>[...document.querySelectorAll(q)].filter(e=>e.offsetWidth)"
             ".map(e=>e.textContent.trim())")
     assert "Add files" in pg.evaluate(seen, "#edit-tools .fx-tile")
-    assert pg.evaluate(seen, "#rbn-tabs .rbn-tab") == ["File control"]
-
-
-def test_a_projects_first_note_makes_its_notes_page(pg, tmp_path):
-    lib = tmp_path / "lib.json"
-    lib.write_text(json.dumps({"junoview": 1, "presentations": [
-        deck("sea-ice", 2),
-        {"name": "Fieldwork", "kind": "binder", "slides": [], "at": "sea-ice",
-         "play": "one", "dirs": [], "files": [],
-         "members": [{"deck": "sea-ice", "own": 1}]}]}), encoding="utf-8")
-    with pg.expect_file_chooser() as fc:
-        pg.evaluate("document.getElementById('deckfile').click()")
-    fc.value.set_files(str(lib))
-    time.sleep(1.5)
-    pg.evaluate("SemApp.deckFolderOpen('Fieldwork')")
-    time.sleep(1.5)
-    files = ("[...document.querySelectorAll('#deck-folder .fdp-row .ct-nm')]"
-             ".map(e=>e.textContent)")
-    # opened and left empty, nothing is made
-    click(pg, ".fdp-notes .jn-take-in")
-    time.sleep(.3)
-    pg.keyboard.press("Escape")
-    time.sleep(.6)
-    assert pg.evaluate(files) == ["sea-ice"]
-    click(pg, ".fdp-notes .jn-take-in")
-    time.sleep(.3)
-    pg.keyboard.type("The first one")
-    time.sleep(.8)
-    pg.keyboard.press("Escape")
-    time.sleep(.9)
-    assert sorted(pg.evaluate(files)) == ["Notes", "sea-ice"]
-    assert _notes(pg, "Fieldwork - Notes")[0]["text"] == "The first one"
-    assert pg.evaluate("!!document.getElementById('deck-folder')")
 
 
 def test_a_note_is_pasted_in_and_linked_in_on_a_slide(pg, tmp_path):

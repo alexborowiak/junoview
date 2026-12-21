@@ -114,7 +114,7 @@
     if(typeof isLogbook==='function'&&isLogbook()) return lbMarkdown();
     var L=[],map=figNumbers();
     var runs=sectionRuns();
-    var n=(pres.slides||[]).length;
+    var n=slideCount();
     var mins=goalTotal();
     L.push('# '+(pres.name||'Untitled presentation'));
     L.push('');
@@ -140,7 +140,7 @@
           var sl=pres.slides[i];
           if(!sl) return;
           L.push('');
-          L.push('### '+(i+1)+'. '+(revHeading(sl)||'(untitled)'));
+          L.push('### '+slideNo(i)+'. '+(revHeading(sl)||'(untitled)'));
           var tags=[];
           if(sl.opt) tags.push('optional');
           if(sl.cuts&&sl.cuts.length)
@@ -254,7 +254,7 @@
           ||(nm&&all.toLowerCase().indexOf(nm.toLowerCase())>=0);
         if(named) return;
         out.push({sev:'warn',si:si,i:i,
-          head:'Slide '+(si+1)+': a figure with no caption',
+          head:'Slide '+slideNo(si)+': a figure with no caption',
           why:'No caption, and no words on the slide name it.'});
       });
       /* --- 2. a caption with no figure --- */
@@ -265,11 +265,11 @@
         if(a.capOf){
           if(figOfCap(sl,a)>=0) return;
           out.push({sev:'err',si:si,i:i,
-            head:'Slide '+(si+1)+': a caption with no figure',
+            head:'Slide '+slideNo(si)+': a caption with no figure',
             why:'“'+t.slice(0,60)+'” — its figure was deleted.'});
         } else if(looks){
           out.push({sev:'warn',si:si,i:i,
-            head:'Slide '+(si+1)+': a caption that is not attached to '
+            head:'Slide '+slideNo(si)+': a caption that is not attached to '
               +'anything',
             why:'“'+t.slice(0,60)+'” is not attached to a figure.'});
         }
@@ -280,7 +280,7 @@
         return a&&!a.hide&&!a.priv&&!a.capOf;}).length;
       if(wc>DENSE_WORDS||ic>DENSE_ITEMS)
         out.push({sev:'warn',si:si,i:null,
-          head:'Slide '+(si+1)+': a lot on one slide',
+          head:'Slide '+slideNo(si)+': a lot on one slide',
           why:wc+' words, '+ic+' thing'+(ic===1?'':'s')+'.'});
       /* Collect the surfaces for lint 3: single words and adjacent pairs.
          "sea-level" is one token and "sea level" is two, so looking only
@@ -397,7 +397,7 @@
       if(seen[key]!=null){
         out.push({sev:'warn',si:si,i:null,
           head:'This slide is a copy of an earlier one',
-          why:'Same as slide '+(seen[key]+1)+'.'});
+          why:'Same as slide '+slideNo(seen[key])+'.'});
       } else seen[key]=si;
     });
     return out;
@@ -411,7 +411,7 @@
     if(!lints.length) return text;
     var head='## What this review found\n\n';
     var body=lints.map(function(l){
-      var where=(l.si!=null)?('Slide '+(l.si+1)+' \u2014 '):'';
+      var where=(l.si!=null)?('Slide '+slideNo(l.si)+' \u2014 '):'';
       return '- **'+(l.sev==='err'?'':'')+where+l.head+'.** '+l.why;
     }).join('\n');
     return head+body+'\n\n---\n\n'+text;
@@ -421,7 +421,7 @@
       deck:pres.name||'',
       slides:(pres.slides||[]).length,
       findings:lints.map(function(l){
-        return {severity:l.sev,slide:(l.si==null?null:l.si+1),
+        return {severity:l.sev,slide:(l.si==null?null:slideNo(l.si)),
           object:(l.i==null?null:l.i),title:l.head,detail:l.why};
       })
     },null,2);
@@ -497,7 +497,7 @@
       w.className='rv-lw';w.textContent=l.why;
       b.appendChild(h);b.appendChild(w);
       if(l.si!=null){
-        b.title='Go to slide '+(l.si+1);
+        b.title='Go to slide '+slideNo(l.si);
         b.addEventListener('click',function(){
           reviewClose();
           cur=l.si;selAnnot=(l.i==null?null:l.i);
@@ -723,7 +723,7 @@
       if(ovwIO){ovwIO.disconnect();ovwIO=null;}
       var copyOf=filmThumbSource();
       var runs=sectionRuns();
-      var n=(pres.slides||[]).length;
+      var n=slideCount();
       /* the name and the count; the sections are the groups below, each
          with its own heading */
       t.textContent=(pres.name||'This presentation')+', '+n+' slide'
@@ -749,7 +749,7 @@
               +(sl&&sl.hide?' hid':'')
               +(slideSkipped(i)?' cut':'');
             var num=document.createElement('span');
-            num.className='ovw-n';num.textContent=String(i+1);
+            num.className='ovw-n';num.textContent=String(slideNo(i));
             tile.appendChild(num);
             tile.dataset.i=String(i);
             tile.appendChild(ovwThumb(sl,i,copyOf,body));
@@ -758,9 +758,9 @@
             lab.textContent=filmText(sl)||'';
             tile.appendChild(lab);
             tile.dataset.i=String(i);
-            tile.title=sorting?('Slide '+(i+1)+' \u2014 click to pick, '
+            tile.title=sorting?('Slide '+slideNo(i)+' \u2014 click to pick, '
                 +'double-click to open, drag to move')
-              :((sl&&sl.opt?'Optional \u2014 ':'')+'Go to slide '+(i+1));
+              :((sl&&sl.opt?'Optional \u2014 ':'')+'Go to slide '+slideNo(i));
             /* the strip's whole slide menu, over the sorter, and the
                sorter drawn again once it has done its work */
             tile.addEventListener('contextmenu',function(e){
@@ -1348,7 +1348,7 @@
   }
   /* "slides 7 and 9", by the numbers the strip shows */
   function lateNames(pick){
-    var n=pick.map(function(x){return String(x.i+1);});
+    var n=pick.map(function(x){return String(slideNo(x.i));});
     return (n.length===1?'slide ':'slides ')
       +(n.length<3?n.join(' and ')
         :n.slice(0,-1).join(', ')+' and '+n[n.length-1]);
@@ -1376,11 +1376,16 @@
     var en=(lateFrom<0&&b!=null)?lateEnough(list,b):null;
     return {saves:words,sec:sec,n:n,behind:bw,enough:en};
   }
+  /* Running late skips the optional slides: with none it has nothing to
+     do, and its buttons stay away */
+  function lateCan(){
+    return lateFrom>=0||(pres.slides||[]).some(function(s){return s&&s.opt;});
+  }
   function syncLateButton(){
     var b=$('#deck-late'); if(!b) return;
     var on=lateFrom>=0;
     var say=(mode==='view')?lateSays():{saves:'',behind:'',enough:null};
-    b.hidden=(mode!=='view');
+    b.hidden=(mode!=='view')||!lateCan();
     b.setAttribute('aria-pressed',on?'true':'false');
     b.innerHTML=bic('flag')+(on?' Running late: on':' Running late');
     b.title=(on?'Show the remaining optional slides again (L)'
@@ -1391,6 +1396,7 @@
     var tb=$('#talk-late');
     if(tb){
       tb.setAttribute('aria-pressed',on?'true':'false');
+      tb.parentNode.hidden=!lateCan();
       var st=tb.querySelector('.tk-state');
       if(st) st.textContent=on
         ?(lateOnly?'On — skipping '+Object.keys(lateOnly).length
@@ -1718,6 +1724,9 @@
       /* a binder set to play straight through goes on into the next
          presentation */
       else if(typeof binderPlayOn==='function'&&binderPlayOn(1)){}
+      /* a board is one place, looked over until Esc: it has no end to come
+         to, so a click on it is not one */
+      else if(mode==='view'&&typeof isStarboard==='function'&&isStarboard()){}
       /* and a show that runs by itself goes round to its start */
       else if(!advLoop()&&mode==='view'&&typeof showEndIs==='function'){
         /* past the end: the end screen, and one more Next leaves */
@@ -1887,7 +1896,8 @@
     /* another project, or a file of none, open beside the project in hand
        is a tab of its own: it opens and closes as itself */
     if(pb&&!binderHas(pb,nm)) pb='';
-    var isCur=pb?(nm===pres.name&&!projPageKey):bOn?nm===bOn:nm===pres.name;
+    var isCur=pb?(nm===pres.name&&!projPageKey&&!projUp())
+      :bOn?nm===bOn:nm===pres.name;
     var t=document.createElement(top?'div':'button');
     if(!top) t.type='button';
     /* The same item has a rail and a regular-tab skin. Both call the same
@@ -2021,6 +2031,11 @@
           ||t.classList.contains('project-empty-lead')
           ||!presFacts(t.dataset.pres);})
         .map(function(t){return 'pres:'+t.dataset.pres;});
+      var order=projTabs(bn).map(function(k){
+        return 'pres:'+projTabPres(bn,k);});
+      keys.sort(function(x,y){
+        var i=order.indexOf(x),j=order.indexOf(y);
+        return (i<0?1e4:i)-(j<0?1e4:j);});
       APP.tabsProject(bn,keys);
     }
     /* the talk's group of tabs, with Top tabs on */
@@ -2389,7 +2404,7 @@
         /* a logbook's words run through its pages, so a page is not an
            "empty slide" */
         if(t==='empty slide'&&typeof isLogbook==='function'&&isLogbook()) t='';
-        var num=document.createElement('b');num.textContent=String(i+1);
+        var num=document.createElement('b');num.textContent=String(slideNo(i));
         cap.appendChild(num);
         cap.appendChild(document.createTextNode(' '+t));
         cap.title=t;
@@ -2708,9 +2723,14 @@
       if(!name||seen[name]) return;
       seen[name]=1;names.push(name);
     }
-    allSaved().forEach(function(p){add(p.name);});
+    /* (the presentations the example notebook demonstrates with are the
+       example's: not among your files unless one is open) */
+    var ex=APP.exampleDecks?APP.exampleDecks():[],open=rawOpenNames();
+    allSaved().forEach(function(p){
+      if(ex.indexOf(p.name)<0||open.indexOf(p.name)>=0) add(p.name);});
     draftNames().forEach(add);
-    if(pres) add(pres.name);
+    /* (with the editor shut, a file nothing keeps is no file) */
+    if(pres&&!deckEl.hidden) add(pres.name);
     return names.map(presentationSummary).filter(Boolean);
   }
   /* A modifier click on a library row puts the presentation on the open
@@ -3118,7 +3138,7 @@
     /* Ctrl+K with nothing selected comes here to find a file: it says so */
     if(ttl) ttl.textContent=folder?'Open/Import'
       :(opts&&opts.find)?'Find a file to open'
-      :create?'Open or create':'Open a presentation';
+      :create?'Open or create':'Open a file';
     var form=$('#presentation-hub-folderform');
     if(form&&!create) form.hidden=true;
     presentationHubDeckInert(true);
@@ -4659,7 +4679,8 @@
     if(!sc||sc.kind==='all') return true;
     if(sc.kind==='sec')
       return ((pres.slides||[])[si]||{}).sec===sc.sec;
-    return (si+1)>=sc.from&&(si+1)<=sc.to;
+    var no=slideNo(si);
+    return no>=sc.from&&no<=sc.to;
   }
   function dgScopeLabel(sc){
     if(!sc||sc.kind==='all') return 'on every slide';
@@ -5446,7 +5467,7 @@
         dgBodyKeep(ov);
       });
       cell(ck,'dgt-ckc');
-      cell(String(r.si+1),'dgt-si');
+      cell(String(slideNo(r.si)),'dgt-si');
       if(r.a.k==='text'&&!boxHasList(r.a)){
         var ti=document.createElement('input');
         ti.type='text';ti.className='dgt-tx';
@@ -5508,7 +5529,7 @@
             dgMatchArm=false;
             if(n){dgWrite();
               toast(n+' box'+(n===1?'':'es')+' now match slide '
-                +(r.si+1)+' — Ctrl+Z undoes it');}
+                +slideNo(r.si)+' — Ctrl+Z undoes it');}
             else dgBodyKeep(ov);
             return;
           }
@@ -5681,7 +5702,7 @@
       /* the slide's name, not just its number, since hovering is for
          finding out which slide you are looking at */
       var nm=slideTitle(sl);
-      cell.title='Slide '+(i+1)+(nm?' \u2014 '+nm:'')
+      cell.title='Slide '+slideNo(i)+(nm?' \u2014 '+nm:'')
         +' \u2014 click to go there';
       var mini=miniDiagram(sl);
       cell.appendChild(mini);
@@ -5720,7 +5741,7 @@
         px.className='dg-drag'+(a.k==='arrow'?' is-arrow':'');
         px.style.left=bx+'%';px.style.top=by+'%';
         px.style.width=bw+'%';px.style.height=bh+'%';
-        px.title=(annotLabel(a)||a.k)+' \u2014 slide '+(i+1)
+        px.title=(annotLabel(a)||a.k)+' \u2014 slide '+slideNo(i)
           +(nm?' ('+nm+')':'')+'. Drag to move it from here.';
         px.addEventListener('pointerdown',function(e){
           var sx=e.clientX,sy=e.clientY,dragging=false;
@@ -5748,7 +5769,7 @@
             if(i===cur) refresh();
             renderFilm();
             dgBodyKeep(ov);
-            toast('Moved on slide '+(i+1)+' \u2014 Ctrl+Z undoes it');
+            toast('Moved on slide '+slideNo(i)+' \u2014 Ctrl+Z undoes it');
           }
           px.addEventListener('pointermove',mv);
           px.addEventListener('pointerup',up);
@@ -5773,7 +5794,7 @@
         mini.appendChild(px);
       });
       var n=document.createElement('span');
-      n.className='dg-celln';n.textContent=(i+1);
+      n.className='dg-celln';n.textContent=slideNo(i);
       cell.appendChild(n);
       /* ...and the slide itself narrows the table to it rather than
          walking you out of the screen. Click it again for all of them. */
@@ -5854,7 +5875,7 @@
         var s=document.createElement('button');
         s.className='dg-slidechip';
         s.textContent=(w.s+1);
-        s.title='Slide '+(w.s+1)+' \u2014 go to it';
+        s.title='Slide '+slideNo(w.s)+' \u2014 go to it';
         s.addEventListener('click',function(e){
           e.stopPropagation();dgClose();go(w.s);});
         list.appendChild(s);
@@ -6246,7 +6267,7 @@
            dgBoard). */
         b.dataset.si=e.si;
         b.dataset.what=(mine?((styleDef(id)||{}).label||id):annotLabel(a))
-          +' — slide '+(e.si+1)
+          +' — slide '+slideNo(e.si)
           +(bad?' — no longer matches this style':'');
         board.appendChild(b);
       });
@@ -7447,10 +7468,13 @@
     /* the slides merge upwards into whatever section is above — removing
        a divider must never delete work, which is why the destructive form
        is a separate and differently-worded verb */
-    else for(i=r.at;i<r.at+r.n;i++){
-      if(r.at>0&&pres.slides[r.at-1].sec)
-        pres.slides[i].sec=pres.slides[r.at-1].sec;
-      else delete pres.slides[i].sec;
+    else {
+      var up=(r.at>0&&pres.slides[r.at-1].sec)||'';
+      /* never into a linked presentation, whose slides are its own */
+      if(up&&typeof partLink==='function'&&partLink(up)) up='';
+      for(i=r.at;i<r.at+r.n;i++){
+        if(up) pres.slides[i].sec=up; else delete pres.slides[i].sec;
+      }
     }
     if(pres.sections) delete pres.sections[id];
     if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);

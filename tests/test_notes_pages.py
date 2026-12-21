@@ -313,7 +313,8 @@ def test_a_notes_page_is_the_fourth_kind_of_file():
     for grp, tab in (("rbn-jnnew", "home"), ("rbn-jnins", "images"),
                      ("rbn-jnlinks", "images"), ("rbn-jnfind", "jnorg"),
                      ("rbn-jntypes", "jnorg"), ("rbn-jnlabs", "jnorg"),
-                     ("rbn-jnshow", "view"), ("rbn-jnpanes", "view")):
+                     ("rbn-jnplace", "home"), ("rbn-jnviews", "view"),
+                     ("rbn-jnpanes", "view")):
         at = html.index(f'class="rbn-grp {grp}"')
         assert f'data-tab="{tab}"' in html[at:at + 160], grp
         assert 'data-kinds="notes"' in html[at:at + 160], grp
@@ -329,7 +330,8 @@ def test_a_notes_page_is_the_fourth_kind_of_file():
     # it is never shown as a talk, joined into one, or linked in as a part
     assert "&&presKind(pres)==='notes') m='edit';" in deck
     assert "p.kind!=='notes'" in lift_fn(deck, "partSource")
-    assert "presKind(x.d)!=='notes'" in lift_fn(deck, "folderJoin")
+    assert "f.kind!=='notes'" in lift_fn(deck, "folderJoinable")
+    assert "folderJoinable(nm)" in lift_fn(deck, "folderJoin")
     # undo reaches a note, and only a notes page's snapshot holds notes
     assert "cards:(pres.kind==='notes'&&pres.cards)||undefined," in deck
     for icon in ("notes", "checklist", "archive"):
@@ -382,35 +384,20 @@ def test_paste_in_and_link_in_are_the_owners_words():
     assert "jnLinksFollow();" in lift_fn(deck, "jnChanged")
 
 
-def test_file_control_has_the_projects_notes_between_the_files_and_settings():
-    """Every project has the project's notes in File control between the
-    files and settings, in List and in Large icons. The page has no back to
-    file button, the saved location is on hover over the title, and the add
-    files button is in the ribbon."""
-    deck, html = assets.deck_js(), assets.deck_html()
+def test_file_control_is_about_files():
+    """A project's page lists its files. Notes are written on a notes page
+    or with Quick note: there is no board of notes there, and a notes file
+    is looked at in the preview, as any other file is."""
+    deck = assets.deck_js()
     draw = lift_fn(deck, "folderPageDraw")
-    foot = draw[draw.index("function foot(){"):]
-    assert (foot.index("col.appendChild(jnControl(nm));")
-            < foot.index("col.appendChild(fdpSettings());"))
-    assert draw.count("foot();") == 2
-    # a note being written there is not drawn over
-    assert "if(typeof jnControlBusy==='function'&&jnControlBusy(nm)){" in draw
-    # the board makes a project its notes page as the first note is kept
-    assert "lazy:function(){return jnProjNewPage(nm);}," in lift_fn(
-        deck, "jnControl")
-    assert "if(!page) page=(o.makePage&&o.makePage())||'';" in lift_fn(
-        deck, "jnEditor")
+    assert "jnBoard" not in draw and "fdp-notes" not in draw
+    assert "57v2-file-preview" in assets.DECK_PARTS
+    part = lift_fn(deck, "fdpPvPart")
+    assert "'notes'" in part
     # List and Large icons, and no third view to find the notes in
     assert "'notes'" not in lift_fn(deck, "fdpViewBar")
-    # said on hover over the title, with the project's counts; nothing of
-    # either on the page
-    assert "h.title=fdpCountWords(b)+'\\n'+kept+" in draw
-    assert "fdpEl('div','fdp-sub')" not in draw
-    for gone in ("Back to file", "fdp-location", "fdpAddHereBtn",
-                 "fdp-pastehint", "fdp-addbtn"):
-        assert f"'{gone}" not in deck and f"{gone}(" not in deck, gone
-    at = html.index('id="fc-upload"')
-    assert "Add files" in html[at:html.index("</button>", at)]
+    # a quick note kept while the page is up is counted there
+    assert "fdpNotesSoon" in lift_fn(deck, "jnBoardsDraw")
 
 
 def test_file_controls_ribbon_is_there_whatever_file_is_open():

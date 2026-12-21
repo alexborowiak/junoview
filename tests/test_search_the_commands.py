@@ -27,7 +27,8 @@ def test_the_field_is_in_the_strip_markup():
     assert 'id="rbn-search-in"' in qat
     # the key is in the tooltip, not the words
     assert 'placeholder="Search"' in qat
-    assert 'title="Search the commands, or the slides\' words (Alt+Q)"' in qat
+    assert ('title="Search the commands, or the words in this file (Alt+Q)"'
+            in qat)
     # ...and Advanced, Find & replace in the slides with what is typed
     assert 'id="rbn-search-adv"' in qat
     assert (qat.index('id="qat-name"') < qat.index('id="rbn-search"')

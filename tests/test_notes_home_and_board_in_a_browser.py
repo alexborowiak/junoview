@@ -24,7 +24,7 @@ import time
 
 import pytest
 
-from decks_browser_helpers import ROOT, launch, serve
+from decks_browser_helpers import ROOT, launch, notes_filter, notes_show, serve
 from junoview.web import build_web
 from test_notes_rows_in_a_browser import PAGE, _files, _page
 
@@ -33,7 +33,7 @@ pytestmark = pytest.mark.skipif(
     reason="set JUNOVIEW_BROWSER_TESTS=1 for real-browser checks")
 
 TEXT = ("rbn-clip", "rbn-lbstyles", "rbn-fontgrp", "rbn-paragrp")
-NOTES = ("rbn-jnpick", "rbn-jnfilt")
+NOTES = ("rbn-jnfilt", "rbn-jnorder", "rbn-jnview", "rbn-jnsearch")
 
 
 @pytest.fixture(scope="module")
@@ -63,7 +63,8 @@ SHOWN = """(()=>[...document.querySelectorAll('#edit-tools .rbn-grp')]
   .filter(c=>!/^rbn-(grp|folded|foldfirst|kindff|static)$/.test(c))[0]))()"""
 # greyed
 OFF = """(()=>Object.fromEntries([...document.querySelectorAll(
-  '.rbn-jnpick button,.rbn-jnfilt button')].map(b=>[b.id,b.disabled])))()"""
+  '.rbn-jnpick button,.rbn-jnfilt button,.rbn-jnorder button')]
+  .map(b=>[b.id,b.disabled])))()"""
 # the buttons of a group that show
 BTNS = """g => [...document.querySelectorAll('#edit-tools .'+g+' button')]
   .filter(b=>b.offsetParent).map(b=>b.id)"""
@@ -78,6 +79,12 @@ def _tab(pg, t):
 def _press(pg, sel):
     pg.evaluate("s => document.querySelector(s).click()", sel)
     time.sleep(.5)
+
+
+def _clear(pg):
+    """the row over the notes has its Clear, there while they are filtered"""
+    return pg.evaluate("!!(document.getElementById('jn-f-clear')||{})"
+                       ".offsetParent")
 
 
 def _notes(pg):
@@ -102,7 +109,7 @@ def test_home_is_the_notes_with_no_note_open(browser, site, tmp_path):
     off = pg.evaluate(OFF)
     assert not off["jn-c-all"] and not off["jn-c-fold"]
     # (Clear is not there at all with nothing to clear)
-    assert pg.evaluate("document.getElementById('jn-f-clear').hidden")
+    assert not _clear(pg)
     for gone in ("jn-c-col", "jn-c-arch", "jn-c-copy", "jn-c-del"):
         assert not pg.evaluate(f"!!document.getElementById('{gone}')"), gone
     # New's are a + and a word, as every New is
@@ -114,13 +121,13 @@ def test_home_is_the_notes_with_no_note_open(browser, site, tmp_path):
     # no bar over the notes says them again
     _press(pg, "#deck-notes .jn-card .jn-tick")
     shown = pg.evaluate(SHOWN)
-    assert "rbn-jnpick" in shown and "rbn-jnfilt" not in shown, shown
-    assert "rbn-jnsel" in shown and "rbn-jncards" not in shown, shown
+    assert "rbn-jnsel" in shown and "rbn-jnfilt" not in shown, shown
+    assert "rbn-jncards" not in shown, shown
     assert pg.evaluate("document.getElementById('jn-sel-lab').textContent"
                        ) == "1 selected"
     bar = pg.evaluate("[...document.querySelectorAll('#jn-sel-row .jn-btn')]"
                       ".map(b=>b.textContent.trim())")
-    assert "Colour ▾" in bar and "Labels ▾" in bar and bar[-1] == "Unselect", bar
+    assert "Colour ▾" in bar and "Labels ▾" in bar and bar[-1] == "Unselect 1", bar
     assert pg.evaluate("document.querySelector('#deck-notes .jn-selbar')"
                        ".hidden")
     pg.keyboard.press("Escape")
@@ -141,7 +148,7 @@ def test_home_is_the_notes_with_no_note_open(browser, site, tmp_path):
                        ".jn-ed-acts .jn-btn')].filter(b=>b.offsetParent)"
                        ".map(b=>b.textContent.trim())")
     assert foot[:9] == ["Add ▾", "This note ◂", "Pin", "Colour ▾", "Labels ▾",
-                        "Date ▾", "Type ▾", "Collapse", "Other names"], foot
+                        "Reminder ▾", "Type ▾", "Collapse", "Other names"], foot
     pg.keyboard.press("Escape")
     pg.wait_for_function("!document.getElementById('deck').classList"
                          ".contains('jn-oncard')", timeout=5000)
@@ -262,10 +269,10 @@ def test_notes_selected_collapsed_and_filtered(browser, site, tmp_path):
     time.sleep(.5)
     assert pg.evaluate("document.getElementById('jn-f-col')"
                        ".getAttribute('aria-pressed')") == "true"
-    assert not pg.evaluate("document.getElementById('jn-f-clear').hidden")
+    assert _clear(pg)
     assert not pg.evaluate("document.querySelector('#deck-notes .jn-filt').hidden")
     _press(pg, "#jn-f-clear")
-    assert pg.evaluate("document.getElementById('jn-f-clear').hidden")
+    assert not _clear(pg)
     assert pg.evaluate("document.querySelectorAll('#deck-notes .jn-card').length") == n
     assert not errors, errors
     ctx.close()
@@ -640,15 +647,15 @@ def test_every_column_of_the_board_before_the_calendar(browser, site, tmp_path):
     pg.evaluate(f"({seg})('dates')")
     time.sleep(.9)
     assert not pg.evaluate(cal)
-    # (design pass 33: a Table of every field of Task, wider than the room
-    # beside the calendar: the calendar steps aside for it too)
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-nav-type')]"
-                ".find(b=>/Task/.test(b.textContent)).click()")
+    # (a Table's columns, every one, have the room they need: the calendar
+    # is beside them only where they all fit)
+    notes_filter(pg, "#jn-f-type", "Task")
     time.sleep(.6)
     pg.evaluate(f"({seg})('table')")
     time.sleep(.9)
-    assert pg.evaluate("!!document.querySelector('#deck-notes .jn-tbl')")
-    assert not pg.evaluate(cal)
+    assert pg.evaluate("(()=>{const s=document.querySelector('#deck-notes "
+                       ".jn-tbl-scroll');return s.scrollWidth<=s.clientWidth+4;"
+                       "})()")
     pg.evaluate(f"({seg})('grid')")
     time.sleep(.9)
     assert pg.evaluate(cal)
@@ -670,10 +677,8 @@ def test_daily_notes_is_a_journal(browser, site, tmp_path):
     lst = "document.querySelector('#deck-notes').classList.contains('is-list')"
     seg = "v=>[...document.querySelectorAll('#jn-views [data-view]')]" \
         ".find(b=>b.dataset.view===v).click()"
-    nav = "w=>[...document.querySelectorAll('#deck-notes .jn-nav')]" \
-        ".find(b=>b.textContent.trim().startsWith(w)).click()"
     assert not pg.evaluate(lst)
-    pg.evaluate(f"({nav})('Daily notes')")
+    notes_show(pg, "days")
     time.sleep(.7)
     assert pg.evaluate(lst)
     heads = pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-card')]"
@@ -684,17 +689,17 @@ def test_daily_notes_is_a_journal(browser, site, tmp_path):
     pg.evaluate(f"({seg})('grid')")
     time.sleep(.6)
     assert not pg.evaluate(lst)
-    pg.evaluate(f"({nav})('Notes')")
+    notes_show(pg, "notes")
     time.sleep(.6)
     assert not pg.evaluate(lst)
     pg.evaluate(f"({seg})('list')")
     time.sleep(.6)
-    pg.evaluate(f"({nav})('Daily notes')")
+    notes_show(pg, "days")
     time.sleep(.6)
     assert not pg.evaluate(lst), "Grid, chosen in Daily notes, kept there"
     pg.evaluate(f"({seg})('list')")
     time.sleep(.4)
-    pg.evaluate(f"({nav})('Notes')")
+    notes_show(pg, "notes")
     time.sleep(.4)
     pg.evaluate(f"({seg})('grid')")
     time.sleep(.4)
@@ -725,8 +730,7 @@ def test_reminders_due_together_are_said_together(browser, site, tmp_path):
     pg.evaluate("[...document.querySelectorAll('#deck-toast .toast-act')]"
                 ".find(b=>b.textContent==='Show reminders').click()")
     time.sleep(.6)
-    assert pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-nav')]"
-                       ".find(b=>b.textContent.includes('Reminders'))"
+    assert pg.evaluate("document.getElementById('jn-p-due')"
                        ".getAttribute('aria-pressed')") == "true"
     # said once: the next tick says nothing more
     pg.evaluate("document.getElementById('deck-toast').hidden=true")
@@ -788,8 +792,7 @@ def test_templates_says_where_and_has_no_board(browser, site, tmp_path):
     board = "!(document.querySelector('#jn-views [data-view=board]')" \
         "||{hidden:true}).hidden"
     assert pg.evaluate(board)
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-nav')]"
-                ".find(b=>b.textContent.trim().startsWith('Templates')).click()")
+    notes_show(pg, "tpl")
     time.sleep(.7)
     assert not pg.evaluate(board)
     words = pg.evaluate("document.querySelector('#deck-notes .jn-empty p')"
@@ -798,8 +801,7 @@ def test_templates_says_where_and_has_no_board(browser, site, tmp_path):
     starts = pg.evaluate("document.querySelector('#deck-notes .jn-main')"
                          ".innerText")
     assert "Task" in starts.split("Starting templates", 1)[1], starts
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-nav')]"
-                ".find(b=>b.textContent.trim().startsWith('Notes')).click()")
+    notes_show(pg, "notes")
     time.sleep(.5)
     assert pg.evaluate(board)
     assert not errors, errors
@@ -820,16 +822,14 @@ def test_the_bin_says_when_and_archive_says_what(browser, site, tmp_path):
     pg.evaluate("([p,ns])=>SemApp.notesDo(p,ns.map(n=>({k:'put',note:n})))",
                 [PAGE, ns])
     time.sleep(.5)
-    nav = "w=>[...document.querySelectorAll('#deck-notes .jn-nav')]" \
-        ".find(b=>b.textContent.trim().startsWith(w)).click()"
-    pg.evaluate(f"({nav})('Bin')")
+    notes_show(pg, "bin")
     time.sleep(.6)
     when = pg.evaluate("Object.fromEntries([...document.querySelectorAll("
                        "'#deck-notes .jn-card')].map(c=>[c.dataset.id,"
                        "(c.querySelector('.jn-binwhen')||{}).textContent]))")
     assert when.get("b1") == "Deleted in 3 days", when
     assert when.get("b2") == "Deleted in 30 days", when
-    pg.evaluate(f"({nav})('Archive')")
+    notes_show(pg, "arch")
     time.sleep(.6)
     say = pg.evaluate("document.querySelector('#deck-notes .jn-binbar')"
                       ".textContent")
@@ -933,8 +933,9 @@ def test_a_search_says_how_many_and_marks_the_words(browser, site, tmp_path):
     pg.keyboard.type("wednesday")
     time.sleep(.7)
     assert pg.evaluate("document.querySelector('#deck-notes .jn-fsay').textContent") \
-        == "3 notes with “wednesday”"
-    assert pg.evaluate("document.querySelectorAll('#deck-notes .jn-fchip').length") == 0
+        == "3 notes"
+    assert pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-fchip')]"
+                       ".map(b=>b.textContent)") == ["“wednesday” ×"]
     marks = pg.evaluate("[...document.querySelectorAll('#deck-notes mark.jn-hit')]"
                         ".map(m=>m.textContent)")
     assert marks == ["Wednesday"] * 3, marks
@@ -1249,6 +1250,12 @@ def test_the_views_are_calm(browser, site, tmp_path):
                     ".find(b=>b.dataset.view===v).click()", v)
         time.sleep(.9)
 
+    def selects():                  # Organise has Select
+        _tab(pg, "jnorg")
+        s = "rbn-jnpick" in pg.evaluate(SHOWN)
+        _tab(pg, "home")
+        return s
+
     view("dates")
     got = pg.evaluate("""(()=>{
       const c=document.querySelector('#deck-notes .jn-dt-cell'),
@@ -1256,21 +1263,20 @@ def test_the_views_are_calm(browser, site, tmp_path):
       return [s.backgroundColor,s.borderTopWidth,getComputedStyle(g).columnGap];})()""")
     assert got[0] in ("rgba(0, 0, 0, 0)", "transparent") and got[1] == "1px", got
     assert got[2] in ("0px", "normal"), got
-    assert "rbn-jnpick" not in pg.evaluate(SHOWN)
+    assert not selects()
     view("board")
-    assert "rbn-jnpick" in pg.evaluate(SHOWN)
+    assert selects()
     assert pg.evaluate("getComputedStyle(document.querySelector('#deck-notes "
                        ".jn-kb-new')).backgroundColor") in ("rgba(0, 0, 0, 0)",
                                                            "transparent")
     view("grid")
-    pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-nav-type')]"
-                ".find(b=>/Task/.test(b.textContent)).click()")
+    notes_filter(pg, "#jn-f-type", "Task")
     time.sleep(.6)
     pg.evaluate("document.querySelector('#jn-views [data-view=table]')"
                 ".click()")
     time.sleep(.9)
     # a table's rows are selected as cards are: Select is there
-    assert "rbn-jnpick" in pg.evaluate(SHOWN)
+    assert selects()
     pg.mouse.move(5, 790)
     time.sleep(.3)
     sel = "#deck-notes .jn-tbl tbody tr .rbn-sel.jn-prop-sel"
@@ -1329,27 +1335,24 @@ def test_a_note_taken_over_a_board_is_on_the_board(browser, site, tmp_path):
     ctx.close()
 
 
-def test_a_side_section_collapses(browser, site, tmp_path):
-    """Design pass 9: Labels' heading collapses the labels down the side and
-    expands them again; Types' its own."""
+def test_show_lists_only_the_places_in_use(browser, site, tmp_path):
+    """Home's Show has a place once it holds a note, with how many; with
+    one place there is nothing to choose, and no Show."""
     ctx, pg, errors = _page(browser, site, tmp_path)
     _files(pg, False)
-    pg.evaluate("p=>SemApp.notesDo(p,[{k:'put',note:{id:'l1',title:'Labelled',"
-                "text:'',labels:['Paper'],made:1,at:1}}])", PAGE)
-    time.sleep(.5)
-    head = "w=>[...document.querySelectorAll('#deck-notes .jn-side-hb')]" \
-        ".find(b=>b.textContent.startsWith(w))"
-    labels = "document.querySelectorAll('#deck-notes .jn-nav[data-label]').length"
-    assert pg.evaluate(labels) >= 1
-    assert pg.evaluate(f"({head})('Labels').getAttribute('aria-expanded')") == "true"
-    pg.evaluate(f"({head})('Labels').click()")
-    time.sleep(.4)
-    assert pg.evaluate(labels) == 0
-    assert pg.evaluate(f"({head})('Labels').getAttribute('aria-expanded')") == "false"
-    # Types are still there
-    assert pg.evaluate("document.querySelectorAll('#deck-notes .jn-nav-type').length")
-    pg.evaluate(f"({head})('Labels').click()")
-    time.sleep(.4)
-    assert pg.evaluate(labels) >= 1
+    shown = """()=>[...document.querySelectorAll('#jn-places [data-place]')]
+      .filter(b=>b.getClientRects().length).map(b=>b.dataset.place)"""
+    pg.evaluate("document.querySelector('#rbn-tabs [data-tab=home]').click()")
+    time.sleep(.3)
+    before = pg.evaluate(shown)
+    assert "arch" not in before and "bin" not in before, before
+    pg.evaluate("p=>SemApp.notesDo(p,[{k:'put',note:{id:'a1',title:'Old',"
+                "text:'x',arch:1,made:1,at:1}}])", PAGE)
+    time.sleep(.6)
+    now = pg.evaluate(shown)
+    assert "notes" in now and "arch" in now and "bin" not in now, now
+    notes_show(pg, "arch")
+    assert pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-card')]"
+                       ".map(c=>c.dataset.id)") == ["a1"]
     assert not errors, errors
     ctx.close()

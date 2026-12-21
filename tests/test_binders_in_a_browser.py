@@ -339,7 +339,7 @@ def test_copies_kept_in_it_live_under_it(page):
         +r.textContent)""")
     assert not [r for r in rows if r.startswith("Term 1 - ")]
     assert [r for r in rows if r.startswith("Term 1 |")][0].count(
-        "3 documents") == 1
+        "3 files") == 1
     page.keyboard.press("Escape")
     time.sleep(0.4)
     # the Files pane: under the binder; pointed at, the binder's preview
@@ -403,6 +403,7 @@ def test_renamed_it_renames_its_copies_and_deleted_it_asks(page):
         "Spring term - Week 2 lecture", "Spring term - Week 3 lecture"]
     assert "Spring term" in [t.rstrip(" *") for t in _tabs(page)]
     # deleted: asked, three ways
+    peek_files(page)        # the question took the pane away
     click(page, '#pj-pres-list .rp-row[data-key="p:Spring term"]',
           button="right")
     click(page, ".pj-menu .vw-opt", 0, "Delete")

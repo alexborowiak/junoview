@@ -731,7 +731,7 @@ def test_there_is_a_door_for_something_that_is_not_a_person(out):
     disagree with what you were looking at."""
     assert "function reviewJson(lints){" in out
     assert "findings:lints.map(function(l){" in out
-    assert "severity:l.sev,slide:(l.si==null?null:l.si+1)," in out
+    assert "severity:l.sev,slide:(l.si==null?null:slideNo(l.si))," in out
     assert "'.review.json'" in out
     assert 'id="rv-json"' in out
     # words and an icon, like every other control here

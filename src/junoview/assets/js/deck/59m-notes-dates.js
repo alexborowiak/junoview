@@ -5,7 +5,7 @@
   /* ---- Dates ----
      Dates, beside Board over a notes page's notes (shown when a note has a
      date to show), is
-       Month     the notes on their days by one date (a note's own Date, a
+       Month     the notes on their days by one date (a note's Reminder, a
                  type's date field such as a task's Start or Due, a daily
                  note's day or the day it was made), a note dragged to
                  another day taking it (one step of Ctrl+Z), a double-click
@@ -22,7 +22,7 @@
          field's id, 'dates-month' YYYY-MM, 'dates-zoom' day | week |
          month. */
   function jnDtSources(page,shownType){
-    var out=[{key:'due',words:'Date',say:'the note’s own date'}];
+    var out=[{key:'due',words:'Reminder',say:'the day of the note’s reminder'}];
     jnTypesOf(page).forEach(function(t){
       if(shownType&&t.id!==shownType) return;
       t.props.forEach(function(p){
@@ -34,7 +34,7 @@
     out.push({key:'made',words:'Made on',say:'the day the note was made',ro:1});
     return out;
   }
-  /* the source asked for, else the first a shown note has, else Date. Pure
+  /* the source asked for, else the first a shown note has, else Reminder. Pure
      but for the page's types. */
   function jnDtSource(page,items,key,shownType){
     var l=jnDtSources(page,shownType);
@@ -118,7 +118,11 @@
       seg.appendChild(b);
     });
     top.appendChild(seg);
-    var srcs=jnDtSources(page,shownType);
+    /* (the dates the notes here have, the two any note has, and what is on) */
+    var srcs=jnDtSources(page,shownType).filter(function(s){
+      return s.key===src.key||/^(due|made)$/.test(s.key)
+        ||items.some(function(x){return s.type?x.note.type===s.type.id
+          :!!jnDtOf(x.note,s);});});
     top.appendChild(jnKbSelect('jn-dt-by',mode==='timeline'?'From':'By',
       'Which date the notes are put on',srcs.map(function(s){
         return [s.key,s.words];}),src.key,function(v){

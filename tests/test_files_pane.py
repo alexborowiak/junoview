@@ -584,10 +584,10 @@ def test_the_side_pane_is_the_editors_list_of_presentations():
     page = _page()
     pane = page[page.index('id="filespane"') - 60:]
     pane = pane[:pane.index("</aside>")]
-    assert 'aria-label="Presentations"' in pane
+    assert 'aria-label="Files"' in pane
     head = pane[pane.index('class="fs-head"'):]
     head = head[:head.index("</div>")]
-    assert "Presentations" in head and 'id="pj-pres-n"' in head
+    assert "Files" in head and 'id="pj-pres-n"' in head
     assert 'id="filespane-close"' in head
     css = assets.load("css/app.css")
     # only while the editor is open, and the notebook's page never steps

@@ -33,6 +33,7 @@ from decks_browser_helpers import (
     click,
     deck,
     launch,
+    notes_show,
     ribbon_click,
     serve,
 )
@@ -158,10 +159,10 @@ def test_templates_daily_and_typed_and_a_quick_note(browser, site, tmp_path):
     assert pg.evaluate("document.querySelector('#jn-modal input[aria-label="
                        "\"Date\"]').value") == TODAY.isoformat()
     assert "Agenda" in _modal(pg, ".jn-ed-body")
-    # looked at only: not kept
+    # asked for, and it holds the template's words: kept as it is closed
     pg.keyboard.press("Escape")
     time.sleep(.5)
-    assert len(_notes(pg)) == n0
+    assert len(_notes(pg)) == n0 + 1
     ribbon_click(pg, "#jn-tpl-new")
     time.sleep(.4)
     _pick(pg, "Meeting")
@@ -169,11 +170,12 @@ def test_templates_daily_and_typed_and_a_quick_note(browser, site, tmp_path):
     pg.keyboard.press("Escape")
     time.sleep(.6)
     meet = [n for n in _notes(pg) if n.get("type") == "meeting"]
-    assert len(meet) == 1 and meet[0]["title"] == f"Meeting {TITLE}"
-    assert meet[0]["props"]["date"] == TODAY.isoformat()
-    assert "Budget first." in meet[0]["text"] and "tpl" not in meet[0]
-    # Templates down the side: none of the page's own yet
-    click(pg, "#deck-notes .jn-nav", text="Templates")
+    assert [n["title"] for n in meet] == [f"Meeting {TITLE}"] * 2
+    assert {n["props"]["date"] for n in meet} == {TODAY.isoformat()}
+    assert ["Budget first." in n["text"] for n in meet].count(True) == 1
+    assert not any("tpl" in n for n in meet)
+    # Templates: none of the page's own yet
+    notes_show(pg, "tpl")
     time.sleep(.5)
     assert pg.evaluate("document.querySelectorAll('#deck-notes .jn-card')"
                        ".length") == 0
@@ -208,16 +210,15 @@ def test_templates_daily_and_typed_and_a_quick_note(browser, site, tmp_path):
     day = [n for n in _notes(pg) if n.get("day")][0]
     assert day["text"] == "Morning\nEvening late" and "tpl" not in day
     # Person's template, and a new person starts from it
-    click(pg, "#deck-notes .jn-nav", text="Templates")
+    notes_show(pg, "tpl")
     time.sleep(.4)
     click(pg, ".jn-tplstart-b", text="Person")
     time.sleep(.5)
     pg.keyboard.press("Escape")
     time.sleep(.4)
-    ribbon_click(pg, "#jn-types-table")
+    ribbon_click(pg, "#jn-tpl-new")
     time.sleep(.3)
     _pick(pg, "Person")
-    click(pg, ".jn-tbl-new")
     time.sleep(.5)
     assert "How we met" in _modal(pg, ".jn-ed-body")
     pg.keyboard.type("Rosalind Franklin")
@@ -226,7 +227,7 @@ def test_templates_daily_and_typed_and_a_quick_note(browser, site, tmp_path):
     ros = [n for n in _notes(pg) if n.get("title") == "Rosalind Franklin"][0]
     assert ros["type"] == "person" and "How we met" in ros["text"]
     # a template taken under Templates, named, and offered
-    click(pg, "#deck-notes .jn-nav", text="Templates")
+    notes_show(pg, "tpl")
     time.sleep(.4)
     click(pg, "#deck-notes .jn-take-in")
     time.sleep(.4)
@@ -256,7 +257,7 @@ def test_templates_daily_and_typed_and_a_quick_note(browser, site, tmp_path):
     pg.keyboard.press("Escape")
     time.sleep(.4)
     # templates are not among the notes
-    click(pg, "#deck-notes .jn-nav", text="Notes")
+    notes_show(pg, "notes")
     time.sleep(.4)
     shown = pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-card')]"
                         ".map(c=>c.dataset.id)")
@@ -306,7 +307,7 @@ def test_templates_at_the_owners_widths(browser, site, tmp_path, light):
     _gone_toasts(pg)
     shots = tmp_path / "shots"
     shots.mkdir()
-    click(pg, "#deck-notes .jn-nav", text="Templates")
+    notes_show(pg, "tpl")
     time.sleep(.4)
     click(pg, ".jn-tplstart-b", text="Meeting")
     time.sleep(.5)

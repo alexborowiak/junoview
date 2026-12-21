@@ -122,6 +122,11 @@
     f.k='text';
     return f;
   }
+  /* is this box a section's running text? */
+  function lbFlowIs(a){
+    return a===pres.flow||Object.keys(pres.flows||{}).some(function(k){
+      return pres.flows[k]===a;});
+  }
   /* where a section's pages are: {at, n} */
   function lbRunOf(key){
     var sl=pres.slides||[],at=-1,n=0;
@@ -881,6 +886,8 @@
     lbFnBy[c.key]=r.fnp;
     lbLnTake(d2,r.lns);
     lbCountSync();
+    lbReviewSync();
+    if(typeof lbSecDoorsSync==='function') lbSecDoorsSync();
     /* Layout's buttons say the page set-up of the section now on screen */
     if(typeof lbSpSync==='function') lbSpSync();
     if(typeof lbNavSoon==='function') lbNavSoon();
@@ -1365,8 +1372,9 @@
     return c.at0+Math.max(0,Math.min((c.rows||c.n)-1,
       Math.floor(((mid-top)/c.k+1)/c.pitch)));
   }
-  /* go to page k with the caret and the column as they are */
-  function lbGoPage(k){
+  /* go to page k with the caret and the column as they are (`still`: the
+     page is where it was scrolled to, and stays there) */
+  function lbGoPage(k,still){
     if(k<0||k===cur||k>=pres.slides.length) return;
     var c=lbCaretGet(),t=lbTx(),j=t&&t.__jvJ;
     flushTextEdits();
@@ -1375,7 +1383,9 @@
     try{go(k);}finally{svFromScroll=keep;lbKeepTx=null;}
     if(t) delete t.__lbMoving;
     if(c){lbCaretPut(c);if(!(t&&t.__lbDead)) lbJournalBack(lbTx(),j);}
-    if(c) lbCaretReveal();
+    if(!c) return;
+    /* (the caret put back is not the caret moved: lbFollowCaret) */
+    if(still) clearTimeout(lbGoT); else lbCaretReveal();
   }
   function lbFollowCaret(){
     clearTimeout(lbGoT);
@@ -1553,6 +1563,13 @@
           if(tx.__jvSoon) tx.__jvSoon();
           lbSettleSoon(0);
         }
+        /* and at the start of a table's caption: its number, then the line */
+        else if(p&&p.getAttribute('data-st')==='tcap'
+           &&paraAtStart(p,r.startContainer,r.startOffset)){
+          e.preventDefault();e.stopPropagation();
+          paraEdit(tx,[p],function(q){q.st='';});
+          lbSettleSoon(0);
+        }
       }
     },true);
     tx.addEventListener('input',function(e){
@@ -1570,6 +1587,9 @@
           p.removeAttribute('data-ph');   /* one paragraph's prompt */
           if(LB_HEADS[p.getAttribute('data-st')]&&paraEmpty(p))
             p.removeAttribute('data-st');
+          /* a table has one caption: the half with the words, or the first */
+          if(p.getAttribute('data-st')==='tcap'&&prev.getAttribute('data-st')==='tcap')
+            (paraEmpty(prev)&&!paraEmpty(p)?prev:p).removeAttribute('data-st');
           /* a drop cap belongs to one paragraph, the one its letter is in */
           if(p.hasAttribute('data-dc')&&prev.hasAttribute('data-dc'))
             (paraEmpty(prev)&&!paraEmpty(p)?prev:p).removeAttribute('data-dc');
@@ -1610,6 +1630,8 @@
       if(bd&&(bd._lbBoth&&bd._lbBoth.length||tx.querySelector('lb-gap')))
         lbGaps(bd,true);
       lbSettleSoon();
+      /* a folded group's pop-up is not left open over the line typed */
+      $$('.rbn-foldmenu:not([hidden])',deckEl).forEach(overlayHide);
     });
     /* typing in it selects its box, so the ribbon's text tools (the
        font, its size and colour, bold) are the ones on show */
@@ -1622,7 +1644,8 @@
     tx.addEventListener('keyup',function(){lbFollowCaret();});
     tx.addEventListener('mouseup',function(){lbFollowCaret();});
   }
-  /* Enter leaves a quote from an empty line of it, as it leaves a list.
+  /* Enter leaves a quote from an empty line of it, as it leaves a list,
+     and an empty caption of a table.
      After a checklist line the new line has its box, and Enter on a line
      that is only a box takes the box off and ends the checklist. True when
      the key was taken here. */
@@ -1631,7 +1654,7 @@
     if(!s||!s.rangeCount||!s.isCollapsed) return false;
     var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
     if(!p) return false;
-    if(p.getAttribute('data-st')==='quote'&&paraEmpty(p)){
+    if(/^(quote|tcap)$/.test(p.getAttribute('data-st')||'')&&paraEmpty(p)){
       e.preventDefault();e.stopImmediatePropagation();
       paraEdit(tx,[p],function(q){q.st='';});
       return true;
@@ -1740,16 +1763,16 @@
     var ae=activeTextEditable();
     return (ae&&ae.classList.contains('lb-tx'))?ae:null;
   }
-  /* the caret in the running text, putting it there (at the start of the
-     page on screen) when it is not -- the doors act on what you are
+  /* the caret in the running text, putting it there when it is not (where
+     it last was, else at the start) -- the doors act on what you are
      writing, as a word processor's always do */
   function lbEnsureEditor(){
     var tx=lbEditor();
     if(tx) return tx;
     var t2=lbTx();
     if(!t2) return null;
-    t2._beginEdit();
-    return t2;
+    if(!lbCaretLast()) t2._beginEdit();
+    return lbTx();
   }
   function lbPageBreak(tx){
     tx=tx||lbEnsureEditor();
@@ -2114,6 +2137,12 @@
     if(!g) return;
     var s=pres.slides[cur],o=s&&typeof selAnnot==='number'?s.annots[selAnnot]:null;
     var on=!!(isLogbook()&&o&&!o.flow);
+    /* the styles are the words': with an object selected they would change
+       a paragraph that is out of sight */
+    $$('.rbn-lbstyles .lb-st,#lb-stmore',deckEl).forEach(function(b){
+      if(b.disabled!==on) b.disabled=on;});
+    /* a caption goes where its picture goes */
+    if(on&&o.capOf&&capTargetOf(s,o)) on=false;
     var w=on?lbWrapOf(o):'';
     $$('.lb-wrap',g).forEach(function(b){
       b.hidden=!on;
@@ -2609,8 +2638,6 @@
   }
   function lbZoomKeep(){
     if(typeof isLogbook!=='function'||!isLogbook()||!pres||!pres.name) return;
-    var cw=lbCaretGet();
-    if(cw) lbCaretWas[pres.name]=cw;
     lbCaretFor=null;
     var f=lbFitW(),nat=pageOf().mm[0]/25.4*96,all=lbZoomAll();
     if(!f||!nat) return;
@@ -2683,8 +2710,8 @@
   /* A logbook always has a caret, as Word's document does: arriving with
      nothing selected puts it back where it was left, or at the start, so
      the Home tab's words groups are there at once rather than appearing
-     on the first click. (lbZoomKeep keeps where it was.) */
-  var lbCaretWas={},lbCaretFor=null;
+     on the first click. (Where it was is lbCaretWas, 57o.) */
+  var lbCaretFor=null;
   function lbCaretArrive(){
     /* once an arrival: a new file, or this one again after it was left
        (lbZoomKeep clears lbCaretFor), never on every redraw */
@@ -2703,7 +2730,8 @@
       if(ae&&ae!==document.body&&!deckEl.contains(ae)) return;
       if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
       var keepTop=stage.scrollTop;
-      lbCaretPut(lbCaretWas[pres.name]||{a:0,ao:0,b:0,bo:0});
+      if(lbCaretLast()){lbCaretReveal(true);return;}
+      lbCaretPut({a:0,ao:0,b:0,bo:0});
       if(stage.scrollTop!==keepTop) stage.scrollTop=keepTop;
     },60);
   }
@@ -2713,8 +2741,10 @@
      the words' style and link, and what goes in at the caret. Every button
      presses the ribbon's own control. A right-click on the words is the
      browser's, for its spelling; this menu comes from a right-click beside
-     them (the margin), Shift+right-click on them, or the menu key. */
-  function lbMenu(ev){
+     them (the margin), Shift+right-click on them, or the menu key. In a
+     table it is the other way round: a right-click there is for its rows
+     and columns, and Shift has the spelling. */
+  function lbMenu(ev,inTbl){
     var old=$('#lb-menu'); if(old) old.remove();
     var m=document.createElement('div');
     m.className='sh-menu lb-ctx';m.id='lb-menu';
@@ -2846,16 +2876,16 @@
     btn(ins,'pagep','Page break','Start a new page here',
       press('#lb-pagebreak'));
     var ft=document.createElement('div');ft.className='lb-ctx-foot';
-    ft.textContent='Right-click the words for spelling, Shift+right-click '
-      +'for this menu';
+    ft.textContent=inTbl?'Shift+right-click for spelling'
+      :'Right-click the words for spelling, Shift+right-click for this menu';
     m.appendChild(ft);
     floatAt(m,ev);
     return m;
   }
   /* A right-click on the words, or on a note being typed, is the
-     browser's: its menu has the spelling. On the page around them, with
-     Shift, or from the menu key or Shift+F10 (no mouse button), it is the
-     logbook's menu. A picture or box on the page keeps the object menu. */
+     browser's: its menu has the spelling. In a table, on the page around
+     them, with Shift, or from the menu key or Shift+F10 (no mouse button),
+     it is the logbook's menu. A picture or box on the page keeps the object menu. */
   function lbMenuEvent(ev){
     if(mode!=='edit'||deckEl.hidden||!isLogbook()) return;
     var t=ev.target;
@@ -2871,7 +2901,9 @@
     if(nq){ev.preventDefault();ev.stopPropagation();jnLbMenu(nq,ev);return;}
     var tx=t.closest('.lb-tx');
     /* (a touch held still sends one of its own, with no browser menu) */
-    if(ev.isTrusted&&ev.button===2&&!ev.shiftKey&&(tx||t.isContentEditable)){
+    var inTbl=!!(tx&&t.closest('p[data-tbl]'));
+    if(ev.isTrusted&&ev.button===2&&ev.shiftKey===inTbl
+       &&(tx||t.isContentEditable)){
       ev.stopPropagation();
       /* words not open for typing are opened at the point, so the menu is
          the one for words being typed */
@@ -2879,7 +2911,8 @@
       return;
     }
     ev.preventDefault();ev.stopPropagation();
-    lbMenu(ev);
+    if(inTbl&&!tx.isContentEditable) lbCaretAtPoint(ev.clientX,ev.clientY,false);
+    lbMenu(ev,inTbl);
   }
   /* ---- A press beside the words is a press in the words ----
      The running text's box is the column between the margins, so a press
@@ -3374,7 +3407,13 @@
     lbNavBoot();
     $$('.lb-st',deckEl).forEach(function(b){
       b.addEventListener('mousedown',function(e){e.preventDefault();});
-      b.addEventListener('click',function(){lbStyle(b.dataset.st);});
+      b.addEventListener('click',function(){
+        lbStyle(b.dataset.st);
+        /* folded away, the gallery hangs over the page: a style picked
+           puts it away, and so does typing (lbWire) */
+        var m=b.closest('.rbn-foldmenu');
+        if(m) overlayHide(m);
+      });
     });
     /* the gallery's More: every style, by name */
     var smb=$('#lb-stmore'),smm=$('#lb-stmore-menu');

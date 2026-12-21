@@ -189,8 +189,11 @@ def test_escape_closes_the_window_and_nothing_else(out):
     """
     # the overlay owner keeps a stack; Escape peels the innermost
     i = out.index("if(e.key!=='Escape'||!overlayStack.length) return;")
-    block = out[i:i + 520]
+    block = out[i:i + 720]
     assert "e.preventDefault();e.stopPropagation();" in block
+    # in a logbook the caret goes back to the words, not to the button
+    assert block.index("overlayClose();") < block.index(
+        "if(typeof lbCaretBack==='function'&&lbCaretBack()) return;")
     assert "},true);" in block
     assert "if(typeof overlayNow!=='undefined'&&overlayNow) return;" in out
 

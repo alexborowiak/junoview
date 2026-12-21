@@ -205,7 +205,7 @@ def test_the_row_is_the_everyday_and_says_what_each_does(page):
     assert not page.evaluate("!!document.getElementById('rbn-tab-parts')")
     row = page.evaluate("""() => [...document.querySelectorAll(
       '.rbn-pzsec .rbn-row button')].map(b=>b.textContent.trim())""")
-    assert row == ["New section", "New presentation", "Split by size",
+    assert row == ["Add section", "New presentation", "Split by size",
                    "Settings"], row
     # outside a folder there is no File control tab in the strip
     assert page.evaluate("""() => document.getElementById('rbn-tab-folder')

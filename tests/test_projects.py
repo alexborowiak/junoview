@@ -533,7 +533,9 @@ def test_a_projects_folder_on_disk_carries_its_pictures_and_text(tmp_path):
 def test_the_wiring():
     deck = _deck()
     names = list(assets.DECK_PARTS)
-    assert names.index("57w-projects") == names.index("57v-folders") + 1
+    at = names.index("57v-folders")
+    assert names[at:at + 3] == ["57v-folders", "57v2-file-preview",
+                                "57w-projects"]
     boot = (ASSETS / "js" / "deck" / "99-boot.js").read_text(encoding="utf-8")
     assert "projectsBoot();" in boot
     # the tabs are the project's open files, its pictures and references

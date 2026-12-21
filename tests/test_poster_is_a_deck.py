@@ -95,6 +95,14 @@ console.log(JSON.stringify(out));""")
     assert got == ["all", "slide", "slide", "all", "slide"]
 
 
+def test_the_folded_size_button_names_the_size_alone(tmp_path):
+    got = _run(tmp_path, lift_fn(assets.load("js/deck/00-page.js"),
+                                 "pageShort") + """
+console.log(JSON.stringify(['Poster A0 portrait','Slides 16:9','Own size']
+  .map(function(l){return pageShort({label:l});})));""")
+    assert got == ["A0 portrait", "16:9", "Own size"]
+
+
 def test_a_pptx_fits_a_slide_of_another_size_unstretched(tmp_path):
     src = assets.load("js/pptx.js")
     got = _run(tmp_path, "var EMU_PER_MM=36000;\n" + lift_fn(src, "fitPage")

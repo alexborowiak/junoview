@@ -88,7 +88,7 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     assert got["group"] == "Whole presentation"
     assert got["tight"] == "Close up the gaps between what is on this slide"
     assert "this presentation" in got["history"]
-    assert "the slides" in got["search"] and "slides" in got["home"]
+    assert "this file" in got["search"] and "slides" in got["home"]
     assert got["stage"] == "Slide" and got["sheet"] is None
     assert "this deck" in got["swatch"]
     # ...and none of a logbook's own furniture

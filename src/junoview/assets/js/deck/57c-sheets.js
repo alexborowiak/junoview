@@ -175,6 +175,11 @@
     var bar=$('#deck-sheets'),host=$('#sht-tabs');
     if(!bar||!host) return;
     if(shtShow()) return;
+    /* Add puts another file in the project; a file of no project is by
+       itself and has none (File's Move to project makes it one of a
+       project's) */
+    var add=$('#sht-add'),alone=!binderOn();
+    if(add&&add.hidden!==alone) add.hidden=alone;
     /* a project's tabs are along the top (shtProjFiles), not here */
     var bn=shtProjFiles();
     /* ...each with its headings as tabs of their own (folderTabs) */
@@ -182,9 +187,8 @@
     var tabs=shtList();
     var mem=shtAt[pres.name]||(shtAt[pres.name]={});
     if(!bn&&!projOn()) tabs.forEach(function(t){if(t.on) mem[t.key]=cur-t.at;});
-    /* a file of one run is its own tab along the top already: the bar
-       holds Add alone (its verbs, Rename and Split, are on File and the
-       strip's menu) */
+    /* a file of one run is its own tab along the top already, so it has
+       none here (Rename and Split are on File and the strip's menu) */
     if(!bn&&!projOn()&&tabs.length===1&&!tabs[0].id&&!tabs[0].note) tabs=[];
     var where=tabs.map(function(t){
       if(t.member) return t.own?'a file in this project'
@@ -504,6 +508,12 @@
         shtMenuRow(m,'Rename',function(){projRename(project,t.key);});
       shtMenuRow(m,'Close tab',function(){
         projTabClose(project,t.key);shtWas='';shtRender();});
+      var rest=projTabs(project).filter(function(k){return k!==t.key;});
+      if(rest.length) shtMenuRow(m,'Close other tabs',function(){
+        /* the one kept comes forward first, so none of the rest does */
+        projTabShow(project,t.key);
+        rest.forEach(function(k){projTabClose(project,k);});
+        shtWas='';shtRender();});
       shtMenuRow(m,'Tab colour',function(){shtColorMenu(project,t,anchor);});
     } else if(bn){
       /* A file's tab offers moves and nothing else. Whether a file is
@@ -544,16 +554,21 @@
       /* a new presentation in the binder, a file of its own after this
          one, never a file linked back in here as a part */
       if(!isLogbook()&&!isStarboard())
-        shtMenuRow(m,'Make it a new presentation in the project',
+        shtMenuRow(m,binderOn()?'Move to a new presentation in the project'
+          :'Move to a new presentation',
           function(){folderMakeSection(t.id);},
           'Move its slides to a new presentation');
+      if(!isLogbook()&&!isStarboard())
+        shtMenuRow(m,'Remove the section, keep the slides',
+          function(){removeSection(t.id);},'Its slides join the section above');
     }
     /* the talk's own slides have their own name */
     else shtMenuRow(m,'Rename',partOwnRename);
     /* split into several presentations (a linked one is split in its own
        file) */
     if(!t.part&&!isLogbook()&&!isStarboard())
-      shtMenuRow(m,'Split this presentation',function(){splitOpen(t.at);},
+      shtMenuRow(m,t.id||all.length>1?'Split this section'
+        :'Split this presentation',function(){splitOpen(t.at);},
         'Into several: every so many slides, or every so many MB');
     if(all.length>1) moves();
     if(all.length>1&&!isLogbook()&&!isStarboard()) shtFoldRows(m,t);
@@ -568,9 +583,18 @@
     m.style.position='fixed';m.style.zIndex='240';
     var mw=m.offsetWidth||180,mh=m.offsetHeight||0;
     m.style.left=Math.max(8,Math.min(ev.clientX,innerWidth-mw-8))+'px';
-    /* the bar is at the foot of the window: the menu opens upward */
-    m.style.top=Math.max(8,Math.min(ev.clientY-mh-4,innerHeight-mh-8))+'px';
+    /* the bar is at the foot of the window: the menu opens upward (and
+       down from the tabs along the top) */
+    m.style.top=(ev.down?Math.min(ev.clientY+4,innerHeight-mh-8)
+      :Math.max(8,Math.min(ev.clientY-mh-4,innerHeight-mh-8)))+'px';
   }
+  /* the same menu on a project's tab along the top (app.js tmOpen) */
+  APP.projTabMenu=function(key,x,y){
+    var t=shtTabFor(key);
+    if(!t||!t.project) return false;
+    shtMenu(t,{clientX:x,clientY:y,down:1});
+    return true;
+  };
   /* Whether the slides of the presentation a tab stands for collapse in
      the thumbnails when it is not on screen: always, by the rule
      (Settings), or never. The one in force is ticked. */
@@ -739,7 +763,7 @@
       if(from<0) return null;
       var target=visible[to],before=target?raw.indexOf(target):raw.length;
       raw.splice(from,1);raw.splice(before>from?before-1:before,0,key);
-      projTabsSet(project,raw);shtWas='';shtRender();
+      projTabsSet(project,raw);shtWas='';shtRender();renderPresTabs();
       return {key:key};
     }
     if(bn){

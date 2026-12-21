@@ -283,13 +283,14 @@ def test_the_doi_route_is_wired_behind_the_token():
 
 def test_the_doors(out):
     html = assets.deck_html()
-    assert 'id="dsg-cites"' in html
+    # one door to the pane, on the References tab every file has
+    assert 'id="lb-refs-tab"' in html and 'id="dsg-cites"' not in html
     assert 'id="citepane" hidden' in html and 'id="citepane-body"' in html
     assert '<input type="file" id="bibfile" accept=".bib' in html
     assert "23-citations" in assets.DECK_PARTS
     assert "  citeBoot();" in (SRC / "assets" / "js" / "deck"
                                / "99-boot.js").read_text("utf-8")
-    assert out.count("'dsg-sets','dsg-cites','dsg-stylewrap'") >= 8
+    assert out.count("'dsg-sets','dsg-stylewrap'") >= 8
     assert "'imgpane','mediapane','chartpane','tablepane','citepane'," in out
     # One funnel: a citation resolves wherever a figure number does
     fs = out.split("function figSubst(txt,a,map,html){")[1].split("\n  }")[0]

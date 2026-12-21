@@ -131,10 +131,9 @@ def test_dates_is_wired():
     deck = assets.deck_js()
     assert "59m-notes-dates" in assets.DECK_PARTS
     board = lift_fn(deck, "jnBoard")
-    assert "['dates',bic('calendar'),'Dates'," in board
     assert "jnDates(list,B,dt,ps[0]);" in board
     # shown while a note has a date to show: on a notes page's Home, a tile
-    assert "dates:!dtAny,gallery:!galAny}[w];" in board
+    assert "dates:!dtAny,gallery:!galAny," in board
     assert 'id="jn-vw-dates" type="button"\n                  data-view="dates"' \
         in assets.deck_html()
     # a drop is one jnDo: a day's chip, a bar moved or stretched

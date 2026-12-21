@@ -257,8 +257,9 @@ def test_the_scopes_are_this_slide_some_and_all(out):
     assert '<option value="some">Some slides</option>' in out
     assert '<option value="all" id="anr-scope-all">All slides</option>' in out
     assert "if(v==='all'){var all=[];for(var i=0;i<n;i++) all.push(i);" in out
-    assert "if(v==='some') return arParseRange(($('#anr-range')||{}).value,n);" \
-        in out
+    # the typed numbers are the ones on the thumbnails
+    assert "return slidesNumbered(arParseRange(($('#anr-range')||{}).value," \
+        "slideCount())" in out
     # the slide sorter's picked slides are the "some" of the rule
     assert "['anim','stagger','Animate','Give the picked slides an '" \
         in out
@@ -494,7 +495,7 @@ def test_the_door_is_on_the_animation_tab_in_words_and_an_icon(out):
                   out, re.S)
     assert m, "the Many slides group"
     assert 'id="anim-rule"' in m.group(1)
-    assert re.search(r"Apply to\s+slides", m.group(1))
+    assert re.search(r"Animate\s+slides", m.group(1))
     assert 'class="bic' in m.group(1) or 'data-ic="sorter"' in m.group(1)
     assert ".rbn-rule{order:9;}" in assets.deck_css()
     # the door stands down while Quick animate has the row
@@ -861,7 +862,7 @@ def test_every_open_starts_on_this_slide_and_keep_theirs():
     open only -- with Keep theirs. What is remembered is the rule."""
     fn = lift_fn(PART, "animRuleOpen")
     assert "if(sc) sc.value='cur';" in fn
-    assert "if(rg) rg.value=String(cur+1);" in fn
+    assert "if(rg) rg.value=String(slideNo(cur));" in fn
     assert "if(hw) hw.value='new';" in fn
     assert "sc.value!=='all'" not in fn
 
@@ -895,7 +896,7 @@ def test_the_preview_and_copy_read_a_slide_the_apply_reaches():
         in lift_fn(PART, "arPreview")
     boot = lift_fn(PART, "animRuleBoot")
     assert "var nwWas=arRule.nw,at=arPvIdx();" in boot
-    assert "toast('Copied from slide '+(at+1));" in boot
+    assert "toast('Copied from slide '+slideNo(at));" in boot
 
 
 @needs_js

@@ -945,8 +945,9 @@
      again). Each is a data-* attribute on the <p>, checked here so the
      sanitizer passes them as it passes the level. */
   /* Also endnotes (enh the Notes heading, en a note), and the lists of
-     figures (lofh, lof) and of tables (loth, lot) */
-  var PARA_ST=/^(title|subtitle|h1|h2|h3|quote|pre|toch|toc1|toc2|toc3|bibh|bib|enh|en|lofh|lof|loth|lot|abbh|abb)$/;
+     figures (lofh, lof) and of tables (loth, lot), and a table's caption
+     (tcap), the line over it that wears its number */
+  var PARA_ST=/^(title|subtitle|h1|h2|h3|quote|pre|toch|toc1|toc2|toc3|bibh|bib|enh|en|lofh|lof|loth|lot|abbh|abb|tcap)$/;
   var PARA_AL=/^(l|c|r|j)$/;
   /* Spacing, as in Word's Line and Paragraph Spacing: `lh` is the line
      spacing as a multiple of single (1, 1.15, 1.5, 2, 2.5, 3; a single
@@ -1070,12 +1071,13 @@
   /* `nl`: the paragraph's lines are left out of line numbering */
   /* A heading's or equation's label: the names a \ref finds it by
      (41-refs.js), separated by spaces, the one in use first. Kept only on
-     a heading (h1-h3) or a paragraph holding "$$", the things a reference
-     can point at, so a paragraph typed after one (which the browser copies)
+     a heading (h1-h3), a table's caption or a paragraph holding "$$", the
+     things a reference can point at, so a paragraph typed after one (which the browser copies)
      does not inherit it. */
   var PARA_LBL=new RegExp('^[A-Za-z0-9:._/+-]{1,64}( [A-Za-z0-9:._/+-]{1,64}){0,7}$');
   function paraLblOk(p,e){
-    return /^h[123]$/.test((p&&p.st)||'')||String((p&&p.h)||'').indexOf('$$')>=0
+    return /^(h[123]|tcap)$/.test((p&&p.st)||'')
+      ||String((p&&p.h)||'').indexOf('$$')>=0
       ||!!(e&&String(e.textContent||'').indexOf('$$')>=0);
   }
   /* `eqn`: the display formula is numbered, with a label or without. Kept
@@ -1598,7 +1600,9 @@
   /* write one page's paragraphs (an editor's commit) */
   function parasStore(a,n,ps){
     parasMigrate(a,n||0);
-    ps=parasTrim(ps);
+    /* (a logbook's empty lines at its end stay, as a document's do: the
+       caret is often on one) */
+    if(!(typeof lbFlowIs==='function'&&lbFlowIs(a))) ps=parasTrim(ps);
     /* A label belongs to one thing. Enter at a heading's end or start
        copies its paragraph, label included, so the label stays on the first
        copy that has words in it. */
@@ -4361,7 +4365,7 @@
       /* opened again after it was left, it commits again (leaving takes its
          hooks off). Otherwise a page break, note or bookmark inserted by a
          command would not be in the file until the next key. */
-      if(!el.__jvFlush) el.__jvFlush=function(){commitNow(true);};
+      if(!el.__jvFlush) el.__jvFlush=flushWalk;
       if(!el.__jvSoon) el.__jvSoon=function(){
         clearTimeout(typeT);
         typeT=setTimeout(function(){commitNow(true);},900);};
@@ -4551,7 +4555,11 @@
          too, as in Word (the deck's step is the box, made as it is left) */
       else if(quiet&&!walk&&j) edPause(el);
     }
-    el.__jvFlush=function(walk){commitNow(true,walk===1||walk===-1?walk:0);};
+    /* `walk`: the text's own undo (-1) or redo (1) changed the words, so
+       they are no new step of the file's (histTyped). Blur takes this off
+       the box and typing in it again puts it back (beginEdit). */
+    function flushWalk(walk){commitNow(true,walk===1||walk===-1?walk:0);}
+    el.__jvFlush=flushWalk;
     var typeT=null;
     /* a commit owed, as typing owes one: an undo or a redo */
     el.__jvSoon=function(){
@@ -5889,7 +5897,8 @@
     td.contentEditable='plaintext-only';
     liveEdOn(td);   /* the open editors (flushTextEdits) */
     td.spellcheck=true;
-    td.focus();
+    td.focus({preventScroll:true});
+    tblPaint();
     try{
       var r=document.createRange();r.selectNodeContents(td);
       var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
@@ -5992,6 +6001,21 @@
         +'[data-r="'+nr+'"][data-c="'+nc+'"]');
       if(nxt) startTableEdit(layer,s,a,idx,nxt,nr,nc);
     });
+  }
+  /* The caret in the selected table's picked cell, or in its first: a new
+     table is ready for its words, and a character typed with a table
+     selected goes in it (55 typeIntoSelected). The caret is after what the
+     cell holds. Returns whether a cell took it. */
+  function tableTypeIn(layer,idx){
+    var s=pres.slides[cur],a=s&&(s.annots||[])[idx];
+    if(!a||a.k!=='table'||lockedAll(a)) return false;
+    var p=tblPick(a),at='.an-item[data-idx="'+idx+'"] ';
+    var td=(p&&layer.querySelector(at+'[data-r="'+p.r0+'"][data-c="'
+      +p.c0+'"]'))||layer.querySelector(at+'[data-r]');
+    if(!td) return false;
+    startTableEdit(layer,s,a,idx,td,+td.dataset.r,+td.dataset.c);
+    try{window.getSelection().collapseToEnd();}catch(e){}
+    return document.activeElement===td;
   }
   /* drag a column boundary. Only the two columns either side of the grip
      change, so the table's own width never moves. */
@@ -6987,7 +7011,7 @@
         var _bibHint=!!(a.bib&&!showTx&&mode==='edit');
         if(_bibHint) showTx=a.bibCont
           ?'The references run on here once the box before is full'
-          :'References appear here once a box cites [@key]';
+          :'The sources you cite are listed here';
         var showHtml=(a.bib||!_pg.h)?null:figSubst(_pg.h,a,_figMap,true);
         /* a placeholder is metadata about the shape of the slide, not words.
            Its box stays visible while editing; only a prompt a template

@@ -259,8 +259,9 @@
   function lbMergeBoot(){
     var b=$('#lb-merge');
     if(!b) return;
-    if(APP.mode!=='app')
-      b.title='Merge a branch into this logbook: needs the Junoview app, '
-        +'which reads the branch with git';
     b.addEventListener('click',lbMergeOpen);
+    /* the branch is read with git, by the local app: anywhere else the
+       group is for no kind of file (57g kindHides) */
+    if(APP.mode!=='app') [b,b.closest('.rbn-grp')].forEach(function(e){
+      if(e) e.setAttribute('data-kinds','none');});
   }

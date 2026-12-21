@@ -180,7 +180,7 @@ def test_global_references_the_tab_and_a_file_carrying_its_copy(app):
     assert carried and carried["smith2020"]["title"] == "Sea ice"
     # the References pane lists it as Global, finds by name, and opens the
     # References page on Global from its Open as a tab
-    pg.evaluate("document.getElementById('dsg-cites').click()")
+    pg.evaluate("document.getElementById('lb-refs-tab').click()")
     pg.wait_for_selector("#citepane-body .ct-entry")
     froms = pg.evaluate("[...document.querySelectorAll('#citepane-body "
                         ".ct-entry')].map(r=>[r.querySelector('.ct-ref').title,"

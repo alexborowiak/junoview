@@ -23,13 +23,12 @@ def _group(html, cls):
 def test_a_notes_page_has_no_bar_over_its_notes():
     deck = assets.deck_js()
     board = lift_fn(deck, "jnBoard")
-    # the bar is File control's and the pane's; a page's search and views
-    # are the ribbon's own controls
+    # the bar is the pane's; a page's search and views are the ribbon's own
+    # controls
     assert "var bar=jnEl('div','jn-bar');\n    if(!onPage) main.appendChild(bar);" \
         in board
     assert "var qw=null,q=onPage?document.getElementById('jn-q'):null;" in board
-    assert "if(onPage) seg=document.getElementById('jn-views');" in board
-    assert "if(seg&&!onPage){" in board
+    assert "var seg=onPage?document.getElementById('jn-views'):null;" in board
     # the ribbon's controls are bound once (a board is drawn again for each
     # page opened) and act on the board on screen
     boot = lift_fn(deck, "jnHomeSearchBoot")
@@ -65,7 +64,7 @@ def test_a_notes_page_has_no_bar_over_its_notes():
     assert ".jn-k-page .jn-bar" not in css
 
 
-def test_search_and_view_are_on_home_and_order_on_view():
+def test_everything_about_the_notes_shown_is_on_home():
     html = assets.deck_html()
     search = _group(html, "rbn-jnsearch")
     # a field two buttons tall, which keeps its row (Ctrl+F types in it)
@@ -81,20 +80,21 @@ def test_search_and_view_are_on_home_and_order_on_view():
     words = ["Grid", "List", "Gallery", "Board", "Dates", "Table", "Graph"]
     at = [view.index(f"<span>{w}</span>") for w in words]
     assert at == sorted(at)
-    assert view.count('class="fx-tile big-tile"') == 8
+    # ...with Calendar and Saved views, there only when they have something
+    assert view.count('class="fx-tile big-tile"') == 9
     for w in ("gallery", "dates", "table"):
         tile = view[view.index(f'data-view="{w}"'):]
         assert tile.index("hidden") < tile.index(">"), w
-    # New first, then Search and View, then Select and Filter
+    # New, the places (Show), Filter, Sort and arrange, View, then Search;
+    # the selected notes' own group stands where Filter does
     order = [html.index(f'class="rbn-grp {c}') for c in (
-        "rbn-jnnew", "rbn-jnsearch", "rbn-jnview", "rbn-jnpick",
-        "rbn-jnfilt")]
+        "rbn-jnnew", "rbn-jnplace", "rbn-jnsel", "rbn-jnfilt",
+        "rbn-jnorder", "rbn-jnview", "rbn-jnsearch")]
     assert order == sorted(order)
-    # Order is the View tab's first group: a tile that wears the order on now
+    for grp in ("rbn-jnplace", "rbn-jnfilt", "rbn-jnorder"):
+        assert 'data-tab="home"' in _group(html, grp), grp
+    # Sort is a tile that wears the order on now
     order_g = _group(html, "rbn-jnorder")
-    assert 'data-tab="view"' in order_g
-    assert html.index('class="rbn-grp rbn-jnorder"') < html.index(
-        'class="rbn-grp rbn-jnshow"')
     assert 'class="fx-tile big-tile rbn-tall has-val" id="jn-sort"' in order_g
     assert 'class="rbn-foldval" id="jn-sort-say"' in order_g
     # one control per thing: nothing of the old row is left a second copy
@@ -102,7 +102,8 @@ def test_search_and_view_are_on_home_and_order_on_view():
     css = assets.deck_css()
     # with a note open, Home is its words' Font and Paragraph
     assert (".deck.kind-notes.jn-oncard #edit-tools :is(.rbn-jnnew,"
-            ".rbn-jnsearch,.rbn-jnview,.rbn-jnfilt,.rbn-jnpick)") in css
+            ".rbn-jnplace,.rbn-jnsearch,.rbn-jnview,.rbn-jnfilt,"
+            ".rbn-jnorder,.rbn-jnpick)") in css
     # the field narrows on the rungs that tighten the row
     for rung in (".deck.erc2 .edit-tools .jn-rq{width:210px;}",
                  ".deck.erc3 .edit-tools .jn-rq{width:180px;}",
@@ -123,10 +124,8 @@ def test_the_ribbon_says_what_the_board_shows():
     assert "say.textContent=jnSortWords(jnPref('sort','mine'));moved=true;}" \
         in board
     assert "if(moved&&onPage) scheduleRibbonFit();" in board
-    # the same orders in File control's list and View's Order ▾
     assert "var JN_SORTS=[['mine','Custom order'],['edited','Last edited']," \
         in deck
-    assert "JN_SORTS.forEach(function(s){" in board
     menu = lift_fn(deck, "jnSortMenu")
     assert "jnFoldShut(b);jnPrefSet('sort',s[0]);jnBoardsDraw();});" in menu
     assert "if(s[0]===cur){r.classList.add('on');" in menu
@@ -134,44 +133,18 @@ def test_the_ribbon_says_what_the_board_shows():
 
 def test_the_rows_never_wrap():
     css = assets.deck_css()
-    assert ".jn-k-control .jn-bar,.jn-selbar{flex-wrap:nowrap;}" in css
+    assert ".jn-selbar{flex-wrap:nowrap;}" in css
     assert ".jn-take:not(.is-on){flex-wrap:nowrap;}" in css
-    # the search gives way first; nothing else is squeezed narrower than
-    # its words (Grid, List, Table and Graph were once cut off in their box)
-    assert ".jn-k-control .jn-q{min-width:120px;}" in css
-    assert ".jn-k-control .jn-bar>:not(.jn-q):not(.jn-spring){flex:none;}" \
-        in css
-
-
-def test_the_bar_steps_down_as_the_ribbon_does():
+    # fitted as they change size
     board = lift_fn(assets.deck_js(), "jnBoard")
-    # 1. Order's word goes, 2. a View door, 3. the order in the door too
-    assert "bar.classList.toggle('jn-bar-s1',s>=1);" in board
-    assert "if(viewDoor){seg.hidden=s>=2;viewDoor.hidden=s<2;}" in board
-    assert "bar.classList.toggle('jn-bar-s3',s>=3);" in board
-    assert "if(!jnRowOver(bar)&&qw.getBoundingClientRect().width>=150) break;" \
-        in board
-    assert "if(barStep>=3) [[sortSel,'Order'],[groupSel,'Group']]" in board
-    css = assets.deck_css()
-    assert ".jn-bar-s1 .jn-sort-t{display:none;}" in css
-    assert ".jn-bar-s3 .jn-sort{display:none;}" in css
-    # the lists keep their names with the words gone
-    assert "sortSel.setAttribute('aria-label','Order');" in board
-    # fitted as the board is drawn and as it changes size, and as Calendar ▾
-    # comes and goes on File control's bar
-    assert "if(!viewDoor||bar.hidden||!bar.isConnected) return;" in board
-    assert board.count("barFit(true);") == 3
-    assert "if(onPage) scheduleRibbonFit(); else barFit(true);" in board
-    assert "barFit();selFit();takeFit();" in board
     assert "ro.observe(list);ro.observe(selbar);ro.observe(takeH);" in board
-    assert "if(!onPage) ro.observe(bar);" in board
 
 
 def test_what_does_not_fit_is_under_more():
     deck = assets.deck_js()
     board = lift_fn(deck, "jnBoard")
-    # the selection's bar (File control's and the pane's; a notes page has
-    # the ribbon's Selected group): Copy first, then Archive, Type, Labels,
+    # the selection's bar (the pane's; a notes page has the ribbon's
+    # Selected group): Copy first, then Archive, Type, Labels,
     # Colour, Pin, each at the top of More, opening at More
     assert "if(!onRbn) selFolds.unshift({b:b,ic:ic,lab:lab.replace(' ▾','')," \
         in board

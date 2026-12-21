@@ -445,6 +445,7 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     "deckFolderOf": ("absent", "Home's rows, as deckPreview"),
     # the files kept in projects, on Home's lists
     "deckProjectFiles": ("absent", "Home's rows, as deckPreview"),
+    "deckRename": ("absent", "Home's rows, as deckPreview"),
     "deckPinToggle": ("door", "#welcome-pres"),
     "deckRecentDrop": ("door", "#welcome-pres"),
     "deckDelete": ("door", "#welcome-pres"),
@@ -466,6 +467,16 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
                                 "drew"),
     "projTopTabsSet": ("absent", "a project's tab group only the editor "
                                  "drew"),
+    # a project's open files in the order their tabs were put in, and one
+    # of those tabs' menu
+    "projTabsOrder": ("absent", "a project's tab group only the editor "
+                                "drew"),
+    "projTabMenu": ("absent", "a project's tab group only the editor "
+                              "drew"),
+    # what References was opened over, and a shared control's tip in the
+    # file's own words
+    "deckHere": ("absent", "no file is on screen before the editor is"),
+    "deckTip": ("absent", "a starboard's words, on the editor's controls"),
     "deckRecentNames": ("absent", "Home's rows, as deckPreview"),
     "deckRowWords": ("absent", "Home's rows, as deckPreview"),
     # a presentation's row wears its first slide

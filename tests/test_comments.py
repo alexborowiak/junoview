@@ -53,7 +53,8 @@ def test_the_door_the_pane_and_every_ribbon_layout():
     assert ('<aside class="selpane compane" id="compane" hidden'
             in html)
     js = assets.deck_js()
-    assert "compane:'#comments-btn'" in js
+    # lit on View and on a logbook's Review while the pane is open
+    assert "compane:'#comments-btn,#lb-cmpane'" in js
     # (the Scripts pane follows it in the list)
     assert "'reviewpane','a11ypane','compane','scrpane','jnpane'];" in js
     # wherever a layout puts the Notes door, Comments is beside it

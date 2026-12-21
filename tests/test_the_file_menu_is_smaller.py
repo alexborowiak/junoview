@@ -87,7 +87,8 @@ def test_file_reads_as_headings_over_rows_of_choices():
     import junoview.assets as A
     css = A.load("css/deck.css")
     # Save's and Present's headings take the same look
-    assert ("#dc-menu .dc-mhead,#target-menu .dc-mhead,#play-menu .dc-mhead{\n"
+    assert ("#dc-menu .dc-mhead,#app-file-menu .dc-mhead,"
+            "#target-menu .dc-mhead,\n#play-menu .dc-mhead{\n"
             "  color:color-mix(in srgb,var(--accent) 70%,") in css
     assert ".dc-mchips{display:flex;flex-wrap:wrap;gap:5px;" in css
     out = A.deck_js()

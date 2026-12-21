@@ -302,7 +302,8 @@ def test_hovering_a_sheet_cell_names_the_slide(out):
     Apply dialog already used it -- the whole point of hovering is
     finding out which slide you are looking at."""
     assert "var nm=slideTitle(sl);" in out
-    assert ("cell.title='Slide '+(i+1)+(nm?' " + "\\" + "u2014 '+nm:'')") in out
+    assert ("cell.title='Slide '+slideNo(i)+(nm?' " + "\\"
+            + "u2014 '+nm:'')") in out
 
 
 def test_objects_can_be_moved_from_the_outline_sheet(out):

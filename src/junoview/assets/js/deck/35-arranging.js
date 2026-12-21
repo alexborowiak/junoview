@@ -2304,7 +2304,7 @@
          Keep the mode armed: going back to the named slide is the safe,
          predictable way to finish the gesture. */
       if(matchArm.slide!==cur){
-        toast('Match layout works on its own slide; go back to slide '+(matchArm.slide+1));
+        toast('Match layout works on its own slide; go back to slide '+slideNo(matchArm.slide));
         return;
       }
       /* the reference is the group (or the run) the clicked object is
@@ -2531,10 +2531,10 @@
       var w0=$('#match-what');
       if(w0) w0.innerHTML=(slideArm.dir==='to')
         ? (bic('swap')+' Click the thumbnails that should be laid out '
-          +'like <b>slide '+(slideArm.slide+1)+'</b>'
+          +'like <b>slide '+slideNo(slideArm.slide)+'</b>'
           +(slideArm.n?(', '+slideArm.n+' done'):''))
         : (bic('swap')+' Click the thumbnail whose layout <b>slide '
-          +(slideArm.slide+1)+'</b> should take');
+          +slideNo(slideArm.slide)+'</b> should take');
       return;
     }
     if(!matchArm) return;
@@ -3404,7 +3404,7 @@
         item.className='fig-review-item';
         var lab=document.createElement('div');lab.className='fig-review-label';
         var pr=splitRef(r.p.ref||''),tb=pr[0]?nbTabOf(pr[0]):'';
-        lab.textContent='Slide '+(r.p.si+1)+', '
+        lab.textContent='Slide '+slideNo(r.p.si)+', '
           +(tb?tb+', ':'')+(pr[1]||'chart');
         var now=stale[tb]?'As Junoview last read '+stale[tb]:'Source now';
         item.appendChild(lab);
@@ -3869,11 +3869,7 @@
     var pb=$('#fmt-prov');
     if(pb) pb.addEventListener('click',showProvPane);
     var source=$('#fmt-src');
-    if(source) source.addEventListener('click',function(){
-      var a=pres.slides[cur]&&annotByIdx(pres.slides[cur],selAnnot);
-      if(typeof provRef==='function'&&provRef(a)) showProvPane();
-      else toast('The source path and refresh actions are beside this label');
-    });
+    if(source) source.addEventListener('click',showProvPane);
   })();
   /* ---- Size and position, in numbers ----
      Shown in millimetres, because a percentage of an A0 page means nothing
@@ -4247,6 +4243,7 @@
      the deck while it is drawn). */
   function figNumbersOf(d,mint,live){
     var map={},n=0,nt=0,nl=0;   /* listings counted on their own */
+    var tabs=[];                /* a logbook's tables: [cap, section] */
     ((d&&d.slides)||[]).forEach(function(sl,si){
       if(!sl) return;
       var on=figNumbered(sl);
@@ -4262,9 +4259,35 @@
         var ck=capKind(a);
         if(ck==='table') nt++; else if(ck==='listing') nl++; else n++;
         map[a.cap]={n:ck==='table'?nt:ck==='listing'?nl:n,si:si,kind:ck};
+        if(ck==='table') tabs.push({k:a.cap,oid:a.oid||'',sec:sl.sec||''});
       });
     });
+    if(d&&d.kind==='logbook') tcapNumber(d,map,tabs);
     return map;
+  }
+  /* A logbook's tables are mostly in its words, each with its caption in
+     the line over it (style tcap). They are counted with the tables that
+     are objects, in the order the words have them: an object in line where
+     its line is, one that floats after its section's words. A caption in
+     the words goes in `map` as "#section|nth in that section". */
+  function tcapNumber(d,map,tabs){
+    var all=[];
+    refLbSections(d).forEach(function(sec,s){
+      var f=sec.key?(d.flows&&d.flows[sec.key]):d.flow,
+        h=String((f&&f.html)||''),at={},k=0,m,re=/<p\b[^>]*>/g;
+      if(h.indexOf('"tcap"')>=0) while((m=re.exec(h))){
+        var o=/ data-obj="([^"]+)"/.exec(m[0]);
+        if(o) at[o[1]]=m.index;
+        if(m[0].indexOf(' data-st="tcap"')<0) continue;
+        var id='#'+sec.key+'|'+(k++);
+        map[id]={n:0,si:sec.sis[0],kind:'table'};
+        all.push([s,m.index,id]);
+      }
+      tabs.forEach(function(t){
+        if(t.sec===sec.key) all.push([s,at[t.oid]!=null?at[t.oid]:h.length,t.k]);});
+    });
+    all.sort(function(a,b){return a[0]-b[0]||a[1]-b[1];})
+      .forEach(function(t,i){map[t[2]].n=i+1;});
   }
   /* the words a figure token resolves to. `{fig}` in a caption means
      "the number of the figure I am tied to"; `{fig:id}` anywhere means
@@ -4355,10 +4378,12 @@
       (host||m).appendChild(e);
       return e;
     }
-    var kind=objKindName(a),N=(pres.slides||[]).length;
+    var kind=objKindName(a),N=slideCount();
     var own=a.name||(a.k==='text'?figSubst(lnkShort(a),a):'');
     el('oi-title',own||kind);
-    el('oi-sub',(own?(kind+', slide '):'Slide ')+(cur+1)+' of '+N);
+    var pgw=isLogbook()?'page ':'slide ';
+    el('oi-sub',(own?kind+', '+pgw:pgw.charAt(0).toUpperCase()+pgw.slice(1))
+      +slideNo(cur)+' of '+N);
     var tb=el('oi-rows');
     function row(k,v){
       if(v==null||v==='') return;
@@ -4398,8 +4423,8 @@
     else if(pinned(a)) row('Locked','Position');
     if(a.grp!=null) row('Group','In a group');
     if(a.fold) row('Folder',a.fold);
-    if(a.hide) row('Hidden','Hidden on the slide');
-    if(hohOf(a)) row('In handouts',hohSay(hohOf(a)));   /* handouts */
+    if(a.hide) row('Hidden','Hidden on the '+(isLogbook()?'page':'slide'));
+    if(hohOf(a)) row('In '+hohWhere(),hohSay(hohOf(a)));   /* handouts */
     if(a.op!=null&&+a.op<1) row('Opacity',Math.round(+a.op*100)+'%');
     var an=[];
     if(a.anim) an.push('arrives on a click');
@@ -4432,7 +4457,7 @@
       hd.appendChild(sh);
       var ol=el('oi-list','',sec);
       others.forEach(function(x){
-        goRow(ol,'Slide '+(x.o.si+1)+', '
+        goRow(ol,'Slide '+slideNo(x.o.si)+', '
           +figSubst(lnkShort(x.o.a),x.o.a),lnkTypesSay(x.ks)
           +'. Go to this object',function(){lnkGoTo(x.o);});
       });
@@ -4449,7 +4474,7 @@
       var cl=el('oi-list','',cs);
       list.forEach(function(g){
         var sl=pres.slides[g.si],o=(sl.annots||[])[g.idxs[0]];
-        goRow(cl,'Slide '+(g.si+1)+', '+(o?figSubst(lnkShort(o),o):''),
+        goRow(cl,'Slide '+slideNo(g.si)+', '+(o?figSubst(lnkShort(o),o):''),
           'Go to this clone',function(){cmpGoTo(g);});
       });
     }

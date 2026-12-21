@@ -7,13 +7,9 @@ door appear: Animate
 door appear: Play options
 door appear: Quick animate
 door archive: Archive
-door bookmark: Save what is shown
 door brandkit: From the brand kit
 door calendar: Calendar ▾
 door calendar: Daily notes
-door calendar: Date
-door calendar: Date ▾
-door calendar: Dates
 door calendar: Month
 door caption: Caption
 door cellcard: A figure from a notebook
@@ -34,7 +30,6 @@ door copy: Duplicate
 door copy: Duplicate here
 door copy: Duplicate “
 door copy: Make a copy
-door doc: Open For review
 door doc: From a PDF
 door down: Later
 door download: Download
@@ -80,8 +75,6 @@ door folder: New folder here
 door folder: Save as file
 door folder: The top of the project
 door graph: Graph
-door grid: Grid
-door grid: Grid ▾
 door highlighter: Highlighter
 door history: History
 door history: Timeline
@@ -89,15 +82,10 @@ door history: Version history
 door history: Versions
 door image: A picture from this computer
 door image: All images
-door image: Gallery
 door image: Picture
 door image: Pictures
-door image: Put on the slide
 door image: Quality
-door image: Sources
 door inherit: Apply to all headings
-door inherit: Copy layout to
-door kanban: Board
 door layouts: Arrangements
 door layouts: Ribbon layouts
 door link: A picture by its path or web address
@@ -118,11 +106,8 @@ door locate: On a click of its own
 door lock: Lock figure
 door logbook: Logbook
 door logbook: New logbook
-door menu: All places ▾
 door menu: Cells
 door menu: Clone options
-door menu: Copy, move or delete ▾
-door menu: List
 door menu: More
 door menu: More ▾
 door merge: Merge
@@ -152,8 +137,6 @@ door none: Still
 door notes: New notes page
 door notes: Note, of no type
 door notes: Notes
-door notes: Open
-door notes: Open notes page
 door notes: Open the notes page
 door notes: This note
 door open: Add an existing presentation here
@@ -192,14 +175,12 @@ door plus: Add a field
 door plus: Add drawing
 door plus: Add field
 door plus: Add reference
-door plus: Add to slide
 door plus: Add ▾
 door plus: Field
 door plus: In
 door plus: Into a new folder
 door plus: New
 door plus: New file here
-door plus: New note
 door plus: New note here
 door plus: New type
 door plus: New style based on
@@ -249,7 +230,6 @@ door route: Branch:
 door scope: Open Check consistency
 door settings: Change
 door settings: Edit
-door settings: Edit labels
 door settings: Edit types
 door settings: Options
 door shapes: Add a shape
@@ -268,7 +248,6 @@ door table: Table
 door tag: Labels
 door tag: Labels ▾
 door template: Edit templates
-door template: Templates
 door text: Add text
 door text: Edit the note
 door text: Open
@@ -285,7 +264,6 @@ door today: For daily notes
 door today: This month
 door today: Today
 door together: When
-door trash: Bin
 door trash: Delete
 door trash: Delete for good
 door trash: Delete the folder
@@ -297,7 +275,6 @@ door trash: Remove from this logbook
 door trash: Remove the picture
 door tree: Tree
 door tree: Where from
-door types: Edit types
 door types: Type
 door types: Type ▾
 door undo: Back to the default
@@ -306,7 +283,6 @@ door undo: Restore
 door undo: Undo
 door undo: Untick every item
 door unlink: Unlink
-door unlink: Unlink from the notebook
 door unlock: Unlock figure
 door up: Earlier
 door upload: Add files here
@@ -768,7 +744,6 @@ id docxfile
 id drophint
 id dsg-allimages
 id dsg-alltext
-id dsg-cites
 id dsg-design-btn
 id dsg-kit
 id dsg-layout
@@ -1287,7 +1262,6 @@ id jn-f-clear
 id jn-f-col
 id jn-f-has
 id jn-f-lab
-id jn-f-save
 id jn-f-type
 id jn-goto
 id jn-goto-list
@@ -1318,7 +1292,6 @@ id jn-today
 id jn-tpl-new
 id jn-types-edit
 id jn-types-group
-id jn-types-table
 id jn-view-edit
 id jn-view-save
 id jn-views
@@ -2670,3 +2643,78 @@ id pic-row-keep
 id pic-row-menu
 id pjt-keep
 id pjt-new-album
+door copy: Copy to project
+door exit: No sort
+door folder: Move to project
+door graph: A chart
+door hideslide: Hide the column
+door image: Add a picture
+door image: Put on the
+door nb: Open a notebook
+door newdeck: Open without the project
+door pen: Title
+door play: Present
+door plus: Add a choice
+door settings: Edit views
+door sortaz: Sort ascending
+door sortza: Sort descending
+door table: A table
+door text: Words
+door ungroup: No groups
+door width: As wide as its words
+door width: Columns as wide as their words
+id ac-pop
+id back
+id count
+id et-armed
+id fdp-pv
+id fdp-pv-btn
+id file-openproj
+id help-find-n
+id jn-f-views
+id jn-p-arch
+id jn-p-bin
+id jn-p-days
+id jn-p-due
+id jn-p-notes
+id jn-p-tpl
+id jn-places
+id lb-font
+id lb-font-menu
+id lb-font-t
+id lb-fontwrap
+id lb-hfont
+id lb-hfont-menu
+id lb-hfont-t
+id lb-hfontwrap
+id mi-openproj
+id next
+id notes
+id ot-all
+id say
+id sb-pv-fit
+id sb-pv-in
+id sb-pv-out
+id sb-pv-start
+id show-end
+id sv-file
+id sv-file-lab
+id tg-tabs-h
+id title
+id welcome-newcol
+id welcome-newpost
+id wj-all-find
+id wj-all-nofind
+id wj-all-sort
+id wj-all-tools
+door bookmark: Save view
+door clock: Reminder
+door clock: Reminder ▾
+door copy: Make copies
+door doc: Open the words for review
+door find: Find it among your files
+door find: Find it on this computer
+door open: Open the project’s folder
+door paste: Paste as a note
+door width: Size
+id mi-projname

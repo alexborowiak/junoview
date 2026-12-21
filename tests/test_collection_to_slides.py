@@ -1457,6 +1457,7 @@ var projAsked=0,projAnswered=0;
 var pres={name:'made',slides:[]},source='saved',editsThisVisit=false;
 var editedDecks={},deckGen=0,said=0;
 function deckChanged(){deckGen++;}
+function scheduleDraftWrite(){}
 function status(){said++;}
 function cancelAutosave(){clearTimeout(autoTimer);autoTimer=null;autoDue=0;}
 function renderAutoTick(){ticks++;}

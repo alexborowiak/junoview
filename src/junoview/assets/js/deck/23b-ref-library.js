@@ -494,8 +494,7 @@
   }
   /* "Add to project": the projects it is not in, as buttons, under it */
   function rlAddStrip(host,key,ent,places){
-    var sc=rlScan(),inP={};
-    (places||[]).forEach(function(pl){if(pl.k==='proj') inP[pl.bn]=1;});
+    var sc=rlScan(),inP=rlInProj(places);
     var s=rlEl('div','rf-addto');
     s.appendChild(rlEl('span','rf-addto-t','Add [@'+key+'] to:'));
     var any=false;
@@ -516,7 +515,17 @@
     s.appendChild(rlBtn('exit','Cancel','',function(){rlv.add='';rlPageDraw();}));
     host.appendChild(s);
   }
-  function rlAddAct(rowId){
+  /* the projects a reference is in already: those of its row, and the one
+     whose references are on screen */
+  function rlInProj(places){
+    var inP={};
+    (places||[]).forEach(function(pl){if(pl.k==='proj') inP[pl.bn]=1;});
+    if(rlv.view==='proj'&&rlv.proj) inP[rlv.proj]=1;
+    return inP;
+  }
+  function rlAddAct(rowId,places,sc){
+    var inP=rlInProj(places);
+    if(!sc.projs.some(function(p){return !inP[p.bn];})) return null;
     return ['folder','Add to project','Put this reference in another project',
       function(){rlv.add=(rlv.add===rowId)?'':rowId;rlPageDraw();}];
   }
@@ -542,7 +551,7 @@
       rlRow(list,v.key,v.ent,v.places,[
         ['pen','Edit','Change what it says, everywhere this version is kept',
           function(){rlEditAll(v);}],
-        rlAddAct(id),rlGlobalAct(v.key,v.ent)],id);
+        rlAddAct(id,v.places,sc),rlGlobalAct(v.key,v.ent)],id);
     });
     host.appendChild(list);
   }
@@ -591,7 +600,7 @@
         ['pen','Edit','Change what it says',function(){
           citeEntryForm(k,g[k],{say:rlSay},function(k2,ent){
             rlPut(k,ent);rlSay('Saved [@'+k+']');});}],
-        rlAddAct(id),
+        rlAddAct(id,inP[k],sc),
         ['trash','Remove','Take it out of the global references',function(){
           askYes({title:'Remove “'+k+'” from Global?',
             what:'Files that cite it keep their copy. Other files will not find it.',
@@ -752,7 +761,7 @@
             ['pen','Edit','Change what it says in '+projBase(b.path),function(){
               citeEntryForm(k,ent,{say:rlSay},function(k2,e2){
                 rlProjPutAll(p.bn,[[k,e2]],b.id);rlSay('Saved [@'+k+']');rlPageDraw();});}],
-            rlAddAct(id),rlGlobalAct(k,ent),
+            rlAddAct(id,pl,sc),rlGlobalAct(k,ent),
             ['trash','Remove','Take it out of '+projBase(b.path),function(){
               askYes({title:'Remove “'+k+'” from “'+p.bn+'”?',
                 what:'It is taken out of '+projBase(b.path)+'. Files citing it will show ?'+k+' unless Global has it.',
@@ -816,7 +825,7 @@
             citeEntryForm(k,ent,{say:rlSay},function(k2,e2){
               var set={};set[k]=e2;rlFileOp(f.name,{set:set});
               rlSay('Saved [@'+k+']');rlPageDraw();});}],
-          rlAddAct(id),rlGlobalAct(k,ent),
+          rlAddAct(id,null,sc),rlGlobalAct(k,ent),
           ['trash','Remove','Take it out of this file’s own references',function(){
             rlFileOp(f.name,{del:[k]});rlPageDraw();}]],id);
       });
@@ -826,7 +835,7 @@
         n++;
         var id='c:'+k;
         var r=rlRow(list,k,ent,[{k:'carried',nm:f.name}],[
-          rlAddAct(id),g[k]?null:rlGlobalAct(k,ent)],id);
+          rlAddAct(id,null,sc),g[k]?null:rlGlobalAct(k,ent)],id);
         r.classList.add('rf-carried');
         r.title=g[k]?'A copy of a global reference, kept so the file reads anywhere'
           :'A copy saved in this file. Global no longer has this reference';

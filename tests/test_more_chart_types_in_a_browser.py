@@ -427,7 +427,7 @@ def test_the_axis_takes_limits_and_keeps_the_bars_inside(open_deck):
         assert y0 >= got["top"] - 0.01 and y1 <= 252.01, got
     # a least that is not below the most is refused, and said
     _type(pg, "Least, value axis", "30")
-    assert "below the most" in _toast(pg)
+    assert "must be smaller than the maximum" in _toast(pg)
     assert pg.evaluate(f"{ANNOTS}[1].ymin") == 4
     _type(pg, "Least, value axis", "lots")
     assert "Type a number" in _toast(pg)

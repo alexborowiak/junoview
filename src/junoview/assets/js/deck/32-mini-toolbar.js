@@ -265,14 +265,29 @@
     menu.style.left=Math.round(best)+'px';
     menu.style.top=Math.round(top)+'px';
   }
-  /* a run as character offsets into its box, and back (the typed size) */
+  /* A run as character offsets into its box, and back (the typed size).
+     In a box of paragraphs each end is kept as its paragraph and the place
+     in it as well (`p`): an empty line has no characters, and counted by
+     those alone a caret on one comes back at the end of the line above. */
   function runOffsets(el,r){
     var pre=document.createRange();pre.selectNodeContents(el);
     pre.setEnd(r.startContainer,r.startOffset);
     var s=pre.toString().length;
-    return {s:s,e:s+r.toString().length};
+    var o={s:s,e:s+r.toString().length};
+    var a=paraAt(el,r.startContainer,r.startOffset),
+      b=paraAt(el,r.endContainer,r.endOffset),ps=a&&b?paraEls(el):null;
+    if(ps) o.p=[ps.indexOf(a),lbOffIn(a,r.startContainer,r.startOffset),
+      ps.indexOf(b),lbOffIn(b,r.endContainer,r.endOffset)];
+    return o;
   }
   function runRange(el,o){
+    var ps=o.p?paraEls(el):null;
+    if(ps&&ps[o.p[0]]&&ps[o.p[2]]){
+      var a=lbPoint(ps[o.p[0]],o.p[1]),b=lbPoint(ps[o.p[2]],o.p[3]),
+        q=document.createRange();
+      q.setStart(a[0],a[1]);q.setEnd(b[0],b[1]);
+      return q;
+    }
     var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null);
     var n,pos=0,r=document.createRange(),gotS=false;
     while((n=w.nextNode())){

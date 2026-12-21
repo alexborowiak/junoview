@@ -14,7 +14,8 @@
      afterwards */
   function toastLift(t){
     if(!t) return;
-    var over=askOver();
+    /* (Home over the editor hides what is in it) */
+    var over=askOver()||!deckEl||deckEl.hidden;
     if(!t.jvHome) t.jvHome=t.parentNode;
     var host=over?document.body:t.jvHome;
     if(host&&t.parentNode!==host) host.appendChild(t);
@@ -456,6 +457,7 @@
     dlg.classList.toggle('over-design',!!$('#deck-design')||!!askOver());
     dlg.classList.toggle('ask-form',!!rows);
     dlg.hidden=false;
+    if(APP.filesPaneTuck) APP.filesPaneTuck();
     /* Focus now, and again a tick later only if the focus went. Chrome runs
        queued key input ahead of timers, so an answer typed straight after
        Ctrl+K would land in the text box being edited, over the highlighted
@@ -2092,9 +2094,11 @@
     var sp=$('#sv-proj');
     if(sp) sp.hidden=true;
     var sfl=$('#sv-file-lab'),sf=$('#sv-file');
-    if(sfl) sfl.hidden=!(bn&&pres);
+    /* (a page of the project's own is no file to save by itself) */
+    var ofFile=!!(bn&&pres)&&!projUp();
+    if(sfl) sfl.hidden=!ofFile;
     if(sf){
-      sf.hidden=!(bn&&pres);
+      sf.hidden=!ofFile;
       var sfw=bn&&pres?binderShort(bn,{deck:pres.name,own:1}):'';
       if(sf.textContent!==sfw) sf.textContent=sfw;
     }
@@ -2115,8 +2119,8 @@
     if(ol) ol.hidden=!loc.open||!window.showOpenFilePicker;
     var sa=$('#sv-alone');
     if(sa){
-      sa.hidden=!bn||!pres||!canPickFile;
-      if(bn&&pres){
+      sa.hidden=!ofFile||!canPickFile;
+      if(ofFile){
         var sn=binderShort(bn,{deck:pres.name,own:1});
         var saw='Save \u201c'+sn+'\u201d outside the project\u2026';
         if(sa.textContent!==saw) sa.textContent=saw;
@@ -2763,7 +2767,7 @@
   /* the presentation that was on screen in the editor when another took
      its place: what a new file that is not made after all goes back to
      (57g newFileDrop) */
-  var deckLeft='';
+  var deckLeft='',deckLeftAt=0;
   function deckOnStage(){return mode==='edit'&&!deckEl.hidden;}
   /* The words being typed are the file's they were typed in: their box is
      left before the file is. A menu keeps the caret where it was, so New
@@ -2783,6 +2787,7 @@
     /* (typeof: tests run this lifted, with no editor around it) */
     deckLeft=(pres&&pres.name&&typeof deckOnStage==='function'
       &&deckOnStage())?pres.name:'';
+    deckLeftAt=typeof cur==='number'?cur:0;
     if(!pres||!pres.name) return;
     if(typeof deckEndTyping==='function') deckEndTyping();
     flushDraftWrite();
@@ -4544,7 +4549,7 @@
       /* the slide's number, as the show counts it, under its picture */
       var se=ents[i],si=se&&se.s?(pres.slides||[]).indexOf(se.s):-1;
       var num=document.createElement('div');num.className='ho-num';
-      num.textContent='Slide '+(si>=0?si+1:i+1);
+      num.textContent='Slide '+(si>=0?slideNo(si):i+1);
       var cell=document.createElement('div');cell.className='ho-cell';
       cell.appendChild(slot);cell.appendChild(num);
       row.appendChild(cell);
@@ -4751,6 +4756,9 @@
     /* a board is one sheet: no handouts, no slides to pick */
     var board=typeof isStarboard==='function'&&isStarboard();
     function notBoard(){return !board;}
+    /* a logbook's sheets are its pages: no handouts of slides */
+    var book=isLogbook(),them=book?'pages':'slides';
+    if(book) last='slides';
     /* PDF file (60e) writes the .pdf at once, a picture a page, beside the
        print window's, whose words can be selected */
     var direct=!o.handout&&!o.lec&&typeof pdfFileAsk==='function';
@@ -4758,21 +4766,26 @@
       what:'For a PDF file, choose \u201cSave as PDF\u201d in the print '
         +'dialog, and its words can be selected.'
         +(direct?' PDF file makes one at once, each '+(board?'board'
-          :isLogbook()?'page':'slide')+' a picture.':''),
+          :book?'page':'slide')+' a picture.':''),
       alt:direct?'PDF file':'',altIc:direct?'download':'',
       rows:[{k:'lay',label:'Each sheet',type:'select',
-        value:board?'slides':last,options:PRINT_LAYOUTS,when:notBoard},
+        value:board?'slides':last,options:PRINT_LAYOUTS,
+        when:function(){return !board&&!book;}},
         /* all of them, or some */
-        {k:'range',label:'Slides (all, or e.g. 2-6, 9)',value:'all',
+        {k:'range',label:(book?'Pages':'Slides')+' (all, or e.g. 2-6, 9)',
+          value:'all',
           when:notBoard}]
-        .concat(dark?[{k:'paper',label:board?'A dark board':'Dark slides',
+        .concat(dark?[{k:'paper',label:board?'A dark board':'Dark '+them,
           type:'select',
           value:lastPaper,options:[['screen','As on screen'],
             ['white','On white paper (saves ink)']]}]:[])
         .concat(hid?[{k:'hoh',label:'Hidden in handouts ('+hid+')',
           type:'select',value:lastHoh,options:PRINT_HOH,when:ho},
-          {k:'hohs',label:'Hidden in handouts ('+hid+')',type:'select',
-          value:'show',options:PRINT_HOH,when:function(v){return !ho(v);}}]:[])
+          {k:'hohs',label:(book?'Blanks to fill in':'Hidden in handouts')
+            +' ('+hid+')',type:'select',value:'show',
+          options:PRINT_HOH.map(function(p){
+            return [p[0],p[1].replace('slides',them)];}),
+          when:function(v){return !ho(v);}}]:[])
         .concat(lecs.length?[{k:'lec',label:'Lecture ink',type:'select',
           value:o.lec||'',options:[['','No ink']].concat(lecs.map(function(L){
             return [L.id,lecName(L)];}))},
@@ -4789,12 +4802,12 @@
           +'animations',type:'check',value:lastSteps,
           when:function(v){return !v.lec;}}]:[])
         .concat(pdfCommentCount()?[{k:'cm',
-        label:'With the comments ('+pdfCommentCount()+'), after the slides',
+        label:'With the comments ('+pdfCommentCount()+'), after the '+them,
         type:'check',value:false}]:[]),ok:'Print'},function(v,why){
       /* after this question has closed, so the next one is its own */
       if(why==='alt'){setTimeout(pdfFileAsk,0);return;}
       if(!v) return;
-      try{if(!board) localStorage.setItem('jv-print-layout',v.lay);
+      try{if(!board&&!book) localStorage.setItem('jv-print-layout',v.lay);
         if(dark) localStorage.setItem('jv-print-paper',v.paper);
         if(v.lay!=='slides') localStorage.setItem('jv-print-handout',v.lay);
         if(hid&&v.lay!=='slides') localStorage.setItem('jv-print-hoh',v.hoh);
@@ -4802,8 +4815,8 @@
           localStorage.setItem('jv-print-steps',v.steps?'1':'0');}
       catch(e){}
       var rg=exportRangeParse(v.range);
-      if(rg===false){toast('Slides are numbers and ranges, like 2-6, 9',6000);
-        return;}
+      if(rg===false){toast((book?'Pages':'Slides')
+        +' are numbers and ranges, like 2-6, 9',6000);return;}
       exportOnly=rg;
       try{printDeck(v.lay,!!v.cm,!!v.steps&&!v.lec,
         {hoh:hid?(v.lay==='slides'?v.hohs:v.hoh):'',lec:v.lec||'',
@@ -5882,9 +5895,9 @@
       var ws=n.getAttribute('data-sid'),wh=mdHref(n.getAttribute('href')||'');
       /* a Markdown box's [words](#7) says its slide by number */
       var wn=n.getAttribute('data-slide');
+      var wat=(wn&&/^\d+$/.test(wn))?slideAtNumber(+wn):-1;
       if(ws){var wi=linkSlideIdx(ws); if(wi>=0) s2.link={to:'slide',si:wi};}
-      else if(wn&&/^\d+$/.test(wn)&&+wn>=1&&+wn<=(pres.slides||[]).length)
-        s2.link={to:'slide',si:+wn-1};
+      else if(wat>=0) s2.link={to:'slide',si:wat};
       else if(wh&&wh.charAt(0)!=='#') s2.link={to:'url',href:wh};
     }
     return s2;
@@ -7317,7 +7330,7 @@
       if(!rg){
         toast(rg===null?'Type the '+u+'s first, like 2-5, 8'
           :u.charAt(0).toUpperCase()+u.slice(1)+'s are numbers and ranges, '
-            +'like 2-5, 8 (this file has '+n+')',6000);
+            +'like 2-5, 8 (this file has '+slideCount()+')',6000);
         if(inp) inp.focus();
         return null;
       }
@@ -7715,7 +7728,7 @@
   /* some slides as a .pptx; the ordinary export stays one click */
   menuAction('#mi-pptx-some',function(){
     askText({title:'Some slides as PowerPoint',
-      label:'Slides (e.g. 2-6, 9)',value:String(cur+1),ok:'Export .pptx'},
+      label:'Slides (e.g. 2-6, 9)',value:String(slideNo(cur)),ok:'Export .pptx'},
     function(raw){if(raw!=null) exportSomePptx(raw);});
   });
   function exportSomePptx(raw){
@@ -8895,7 +8908,7 @@
         var fl=String(h.f.label||''),fw='';
         try{fw=String(h.f.get()||'').replace(/\s+/g,' ').trim();}catch(e){}
         if(fl&&fw.indexOf(fl.replace(/\u2026$/,'').trim())===0) fl='';
-        n.textContent=(h.f.flow?'':(h.f.si+1)+'.'+(fl?' ':''))+fl;
+        n.textContent=(h.f.flow?'':slideNo(h.f.si)+'.'+(fl?' ':''))+fl;
         /* a logbook's words before its first section have no name */
         if(n.textContent) b.appendChild(n);
         b.appendChild(preview(h));
@@ -9121,6 +9134,7 @@
       var scope=document.createElement('select');
       scope.className='ff-in';scope.style.width='100%';
       (isLogbook()?[['deck','The whole logbook'],['slide','This page only']]
+        :isStarboard()?[['deck','The whole board']]
         :[['deck','The whole presentation'],['slide','This slide only']])
         .forEach(function(o){
           var e=document.createElement('option');
@@ -9234,7 +9248,7 @@
       /* a re-open re-reads the selection: the whole find half is
          seeded by example, and a stale example is worse than none */
       if(mode==='fmt') fmtBuild();
-      if(mode==='go'&&!(typeof isLogbook==='function'&&isLogbook())) setMode('text');
+      if(mode===(isLogbook()?'fmt':'go')) setMode('text');
       /* seed from whatever text box you had selected — the thing you were
          looking at is usually the thing you want to find */
       qi.focus();qi.select();

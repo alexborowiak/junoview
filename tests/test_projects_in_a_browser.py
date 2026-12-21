@@ -29,7 +29,16 @@ import zlib
 
 import pytest
 
-from decks_browser_helpers import INIT, ROOT, center, deck, launch, serve
+from decks_browser_helpers import (
+    INIT,
+    ROOT,
+    center,
+    dblclick,
+    deck,
+    launch,
+    ribbon_click,
+    serve,
+)
 from decks_browser_helpers import click as _click
 from junoview.web import build_web
 
@@ -406,8 +415,7 @@ def test_project_button_opens_folder_view_without_side_panel(page):
     assert pg.evaluate("""() => {
       const row=document.querySelector('.fdp-row');
       return row.querySelector('.ct-hd').getBoundingClientRect().height<60
-        && !row.textContent.includes('Show tab')
-        && row.querySelector('.ct-ex').textContent.trim()==='Preview ▾';
+        && !row.textContent.includes('Show tab');
     }""")
     names = pg.evaluate("""() => [...document.querySelectorAll(
       '.fdp-files .pjt-row .nm, .fdp-files .fdp-row .ct-nm')]
@@ -415,10 +423,10 @@ def test_project_button_opens_folder_view_without_side_panel(page):
     assert "chapters" in names and "Methods" in names and "map.png" in names
     assert pg.evaluate("""() => {
       const r=document.querySelector('.fdp-row[data-deck="Climate - Methods"]');
-      return !!r.querySelector('.ct-ex') && !!r.querySelector('.ct-c-sz')
+      return !!r.querySelector('.ct-c-sz')
         && parseInt(r.querySelector('.ct-c-name').style.paddingLeft)>0;
     }""")
-    click(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
+    dblclick(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
     assert _state(pg)["name"] == "Climate - Methods"
 
 
@@ -435,7 +443,7 @@ def test_new_project_logbook_asks_for_a_name(page):
     # made, not opened: File control shows it, its row picked
     assert pg.evaluate("document.querySelector('#deck-folder .fdp-row.is-sel')"
                        ".dataset.deck") == "Climate - Research notes"
-    click(pg, "#deck-folder .fdp-row.is-sel .ct-go")
+    dblclick(pg, "#deck-folder .fdp-row.is-sel .ct-go")
     time.sleep(0.5)
     assert _state(pg)["name"] == "Climate - Research notes"
 
@@ -532,11 +540,12 @@ def test_rename_project_and_its_open_file(page):
     time.sleep(1)
     pg.wait_for_function("SemApp.projOn && SemApp.projOn()==='New project'",
                          timeout=3000)
-    # opened again, it opens with nothing open, on File control, which
-    # lists the renamed file under its new name
+    # opened again it is on File control, with the tabs it had, and lists
+    # the renamed file under its new name
     pg.wait_for_function("!!document.getElementById('deck-folder')",
                          timeout=5000)
-    assert pg.evaluate("SemApp.projTabs('New project')") == []
+    assert pg.evaluate("SemApp.projTabs('New project')") == [
+        'd:New project - New intro']
     assert 'New intro' in pg.evaluate(
         "document.querySelector('#fdp-col').textContent")
 
@@ -586,7 +595,7 @@ def test_project_group_and_drag_files_into_folders(page):
     pg.set_viewport_size({'width': 900, 'height': 800})
     assert pg.evaluate("""() => {
       const row=document.querySelector('.fdp-row[data-deck="Climate - Intro"]');
-      return ['.ct-ex','.ct-c-kind','.ct-c-where','.fdp-ro','.fdp-more']
+      return ['.ct-c-kind','.ct-c-where','.fdp-ro','.fdp-more']
         .every(s=>{const e=row.querySelector(s);return e && e.offsetWidth>0;});
     }""")
     pg.set_viewport_size({'width': 1320, 'height': 800})
@@ -685,8 +694,8 @@ def test_file_control_details_and_large_icons(page):
     assert pg.evaluate("document.querySelector('#deck-folder .fdp-detbtn')"
                        ".textContent.trim()") == "Show details"
     assert pg.evaluate("localStorage.getItem('junoview:fdp-details')") == ""
-    # the file, its kind, its preview and what it holds are still there
-    assert pg.evaluate("""()=>['.ct-c-kind','.ct-ex','.ct-c-n'].every(s=>{
+    # the file, its kind and what it holds are still there
+    assert pg.evaluate("""()=>['.ct-c-kind','.ct-c-n'].every(s=>{
       const e=document.querySelector('#deck-folder .fdp-row '+s);
       return !!e&&getComputedStyle(e).display!=='none';})""")
     click(pg, "#deck-folder .fdp-detbtn")
@@ -707,12 +716,15 @@ def test_file_control_details_and_large_icons(page):
     assert "Empty folder" in pg.inner_text(
         "#deck-folder .fdp-ig[data-path='drafts']")
     # no Show details there, and the choice is remembered
-    assert not pg.evaluate("!!document.querySelector('#deck-folder "
-                           ".fdp-detbtn')")
+    assert not pg.evaluate("[...document.querySelectorAll('#deck-folder "
+                           ".fdp-detbtn')].some(b=>/details/.test("
+                           "b.textContent))")
     assert pg.evaluate("localStorage.getItem('junoview:fdp-view')") == \
         "icons"
-    # pointing at a presentation brings its bigger preview, gone again
-    # when the pointer leaves
+    # with the preview under the files off, pointing at a presentation
+    # brings its bigger preview, gone again when the pointer leaves
+    click(pg, "#fdp-pv-btn")
+    assert not pg.evaluate("!!document.getElementById('fdp-pv')")
     c = center(pg, "#deck-folder .fdp-icon[data-deck='Climate - Methods']")
     pg.mouse.move(c[0], c[1], steps=4)
     pg.wait_for_function("!!document.querySelector('.fdp-peek')",
@@ -729,6 +741,7 @@ def test_file_control_details_and_large_icons(page):
     pg.mouse.move(5, 5, steps=3)
     time.sleep(0.3)
     assert not pg.evaluate("!!document.querySelector('.fdp-peek')")
+    click(pg, "#fdp-pv-btn")
     # a double-click opens the file
     c = center(pg, "#deck-folder .fdp-icon[data-deck='Climate - Results']")
     pg.mouse.dblclick(c[0], c[1])
@@ -751,13 +764,13 @@ def test_file_control_settings_images_and_open_status(page):
     }""")
     click(pg, '.fdp-settings-title')
     assert pg.evaluate("document.querySelector('.fdp-set').open")
-    click(pg, '.fdp-images .ct-ex')
-    pg.wait_for_function("document.querySelectorAll('.fdp-image-preview img').length>0")
+    click(pg, '.fdp-images .ct-go')
+    pg.wait_for_function("document.querySelectorAll('#fdp-pv img').length>0")
     assert pg.evaluate("document.querySelector('.fdp-set').open")
     row='.fdp-row[data-deck="Climate - Intro"]'
     assert pg.evaluate(
         f"document.querySelector('{row} .fdp-open-label').textContent") == 'Open'
-    click(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
+    dblclick(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
     click(pg, '#top-tabstrip .tg-project')
     assert pg.evaluate("!!document.querySelector("
                        "'.fdp-row[data-deck=\"Climate - Methods\"] .fdp-open-label')")
@@ -768,7 +781,7 @@ def test_file_control_settings_images_and_open_status(page):
     click(pg, '.fdp-row[data-deck="Climate - Methods"] .fdp-open-close')
     assert pg.evaluate("!!document.getElementById('deck-folder')")
     assert not pg.evaluate("SemApp.projTabs('Climate').includes('d:Climate - Methods')")
-    click(pg, '.fdp-images .ct-go')
+    dblclick(pg, '.fdp-images .ct-go')
     assert pg.evaluate("SemApp.projPage()==='g:images'")
     click(pg, '#top-tabstrip .tg-project')
     assert pg.evaluate("!!document.querySelector('.fdp-images .fdp-open-label')")
@@ -813,7 +826,7 @@ def test_project_remains_reachable_when_all_files_are_closed(page):
     assert pg.evaluate("!!document.getElementById('deck-folder')")
     # ...and a file opens from File control again ("you can't open things
     # from the file control anymore"): its tab, the editor, its slides
-    click(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
+    dblclick(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
     pg.wait_for_function("SemApp.projPage()===''", timeout=5000)
     assert _state(pg)["name"] == "Climate - Methods"
     assert pg.evaluate("SemApp.projTabs('Climate')"
@@ -1205,21 +1218,27 @@ def test_project_move_does_not_overwrite_an_untracked_file(page):
     }""", project)
 
 
-def test_adding_a_file_to_a_standalone_presentation_chooses_a_project_folder(page):
+def test_splitting_a_standalone_presentation_chooses_a_project_folder(page):
     pg = page
     project = 'Together ' + uuid.uuid4().hex[:8]
     pg.evaluate("SemApp.deckChoose('Loose talk')")
     pg.wait_for_function("SemApp.deckState().name==='Loose talk'", timeout=10000)
     pg.evaluate("window.showDirectoryPicker=()=>navigator.storage.getDirectory()")
-    click(pg, '#sht-add')
-    click(pg, '#sht-new-pres')
+    # its second slide a file of its own: named, then the project the two
+    # go into, and where that is kept
+    click(pg, '#film-list .film-row', 1, button='right')
+    pg.evaluate("[...document.querySelectorAll('#film-menu .vw-opt')].find("
+                "b=>b.textContent.includes('new presentation from here'))"
+                ".click()")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden", timeout=5000)
+    pg.fill('#ask-in', 'Presentation')
+    pg.keyboard.press('Enter')
+    pg.wait_for_function("document.getElementById('ask-t').textContent"
+                         "==='New project'", timeout=5000)
     pg.fill('#ask-in', project)
     click(pg, '#ask-ok')
     pg.wait_for_function("name => SemApp.projOn && SemApp.projOn()===name",
                          project, timeout=15000)
-    pg.wait_for_function("!document.getElementById('ask-dlg').hidden", timeout=5000)
-    pg.keyboard.press('Enter')      # the new presentation's name: Create
     pg.wait_for_function("""async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
@@ -1339,22 +1358,27 @@ def test_all_images_views_duplicate_and_tab_colours(page):
     # the tab shown last keeps its colour under File control
     assert pg.evaluate("""() => getComputedStyle(document.querySelector(
       '#sht-tabs .sht-tab.on')).boxShadow""") != "none"
-    # Duplicate here, from the row's own button
-    click(pg, '.fdp-row[data-deck="Climate - Methods"] .fdp-dup')
-    pg.wait_for_function("[...document.querySelectorAll('.sht-menu .dbtn,"
-                         ".sht-menu button')].some(b=>/Duplicate here/"
-                         ".test(b.textContent))", timeout=5000)
-    pg.evaluate("[...document.querySelectorAll('.sht-menu button')]"
-                ".find(b=>/Duplicate here/.test(b.textContent)).click()")
-    pg.wait_for_function("SemApp.deckPres&&true", timeout=2000)
+    # Duplicate, on the ribbon while a file is ticked
+    assert not pg.evaluate("!!document.getElementById('fc-sel-dup')"
+                           ".offsetParent")
+    click(pg, '.fdp-row[data-deck="Climate - Methods"] input[type=checkbox]')
+    assert pg.evaluate("document.getElementById('fc-sel-dup').textContent"
+                       ".trim()") == "Duplicate"
+    ribbon_click(pg, "#fc-sel-dup")
     time.sleep(0.6)
     assert pg.evaluate("!!document.querySelector("
                        "'.fdp-row[data-deck=\"Climate - Methods copy\"]')")
+    # done, nothing is ticked and the group has gone
+    assert pg.evaluate("document.getElementById('fc-sel').hidden")
+    # ...and Duplicate here, in the file's own Options
+    click(pg, '.fdp-row[data-deck="Climate - Results"] .fdp-more')
+    assert pg.evaluate("[...document.querySelectorAll('.sh-menu .vw-opt')]"
+                       ".some(b=>/Duplicate here/.test(b.textContent))")
+    pg.keyboard.press("Escape")
     # All images: no slides down the side, and its two views
-    click(pg, '.fdp-images .ct-go')
+    dblclick(pg, '.fdp-images .ct-go')
     pg.wait_for_function("SemApp.projPage()==='g:images'", timeout=5000)
-    assert pg.evaluate("getComputedStyle(document.querySelector("
-                       "'.dc-film')).visibility") == "hidden"
+    assert pg.evaluate("!document.querySelector('.dc-film').offsetParent")
     pg.evaluate("[...document.querySelectorAll('.pfp-imgview .prt-b')]"
                 ".find(b=>b.textContent.trim()==='Large').click()")
     time.sleep(0.3)
@@ -1382,7 +1406,7 @@ def test_each_tab_keeps_its_slide_zoom_and_place(page):
     and position."""
     pg = page
     click(pg, '#top-tabstrip .tg-project')
-    click(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
+    dblclick(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
     pg.wait_for_function("SemApp.deckState().name==='Climate - Methods'",
                          timeout=5000)
     pg.evaluate("SemApp.deckGo(2)")
@@ -1400,12 +1424,12 @@ def test_each_tab_keeps_its_slide_zoom_and_place(page):
     assert before[2] > 0, before
     # to another file's tab, and back
     click(pg, '#top-tabstrip .tg-project')
-    click(pg, '.fdp-row[data-deck="Climate - Intro"] .ct-go')
+    dblclick(pg, '.fdp-row[data-deck="Climate - Intro"] .ct-go')
     pg.wait_for_function("SemApp.deckState().name==='Climate - Intro'",
                          timeout=5000)
     time.sleep(0.4)
     click(pg, '#top-tabstrip .tg-project')
-    click(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
+    dblclick(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
     pg.wait_for_function("SemApp.deckState().name==='Climate - Methods'",
                          timeout=5000)
     time.sleep(0.8)

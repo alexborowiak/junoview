@@ -1102,7 +1102,8 @@
     return FONTPPT[v]||String(v);
   }
   var tool='select', selAnnot=null, picking=-1;
-  /* set for the one showFmt that follows a fresh draw — see startDraw */
+  /* set for the one showFmt that follows a fresh draw (startDraw) or an
+     undo (histRestore): the tab does not follow the selection then */
   var justDrew=false;
   /* selSet = every item in the current selection (a group, or a shift-click
      multi-select); selAnnot is the primary one that drives the format bar */
@@ -4860,7 +4861,7 @@
     }
     var i=linkSlideIdx(l.sid);
     return i<0?'a slide that is no longer here'
-      :('slide '+(i+1)+' — '+(slideTitle(pres.slides[i])||'untitled'));
+      :('slide '+slideNo(i)+' — '+(slideTitle(pres.slides[i])||'untitled'));
   }
   /* Following one. The URL half opens in a new tab with `noopener`,
      because a presentation is a window you do not want a linked page
@@ -4894,7 +4895,8 @@
         return true;
       }
       if(wnum&&/^\d+$/.test(wnum)){
-        if(+wnum>=1&&+wnum<=(pres.slides||[]).length) go(+wnum-1);
+        var wat=slideAtNumber(+wnum);
+        if(wat>=0) go(wat);
         else toast('There is no slide '+wnum+' in this presentation');
         return true;
       }
@@ -5141,9 +5143,9 @@
   function notesEdFill(){
     var ov=$('#deck-notesed'); if(!ov) return;
     var sl=(pres.slides||[])[notesEdIdx];
-    var n=(pres.slides||[]).length;
+    var n=slideCount();
     var ttl=ov.querySelector('.nse-t');
-    if(ttl) ttl.textContent='Slide '+(notesEdIdx+1)+' of '+n
+    if(ttl) ttl.textContent='Slide '+slideNo(notesEdIdx)+' of '+n
       +(filmText(sl)?(' — '+filmText(sl)):'');
     var ta=ov.querySelector('#nse-ta');
     if(ta&&document.activeElement!==ta) ta.value=(sl&&sl.notes)||'';
@@ -5235,8 +5237,8 @@
       var a=e.target.closest&&e.target.closest('.jvn-goto');
       if(!a) return;
       e.preventDefault();
-      var to=(+a.dataset.slide||1)-1;
-      if((pres.slides||[])[to]){notesEdIdx=to;cur=to;refresh();
+      var to=slideAtNumber(+a.dataset.slide);
+      if(to>=0){notesEdIdx=to;cur=to;refresh();
         notesEdFill();}
     });
     notesEdFill();
@@ -5350,12 +5352,8 @@
     var total=0;
     Object.keys(spent).forEach(function(k){total+=spent[k];});
     /* a run that never left the first slide, or lasted under half a minute,
-       is someone checking a colour, not a rehearsal. One that moved through
-       the slides says why it was not kept */
-    if(rehSeen<2||total<REH_MIN_SEC){
-      if(rehSeen>=2&&total>2) toast('Too short to count as a rehearsal');
-      return;
-    }
+       is a look at the slides, not a rehearsal, and is dropped unsaid */
+    if(rehSeen<2||total<REH_MIN_SEC) return;
     var runs=rehRuns();
     var run={at:Date.now(),total:total,s:spent},sc=rehShow();
     if(sc) run.cut=sc;

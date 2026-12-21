@@ -150,7 +150,9 @@
           x.note.color)).items.push(x);});
     } else if(by.key==='type'){
       col('','Note');
-      jnTypesOf(page).forEach(function(t){col(t.id,t.name,t.color);});
+      jnTypesOf(page).forEach(function(t){
+        if(items.some(function(x){return x.note.type===t.id;}))
+          col(t.id,t.name,t.color);});
       items.forEach(function(x){
         var v=x.note.type&&at[x.note.type]?x.note.type:'';
         at[v].items.push(x);});
@@ -263,12 +265,15 @@
     if(tin) tin.textContent=jnTakeWords(B);
     var rp=jnKbRowBy(jnPref('board-rows',''),by);
     var wrap=jnEl('div','jn-kb');
-    var top=jnEl('div','jn-kb-top');
+    var top=jnEl('div','jn-kb-top'),used=jnTypesUsed(page);
     top.appendChild(jnKbSelect('jn-kb-by','Columns','What the columns are: a '
       +'field with choices, the colours, or the types',
+      /* (what the notes here have, and what is on now) */
       jnKbChoices(page).filter(function(c){
-        return !shownType||c.type.id===shownType;}).map(function(c){
-        return [c.key,c.words];}).concat([['color','Colour'],['type','Type']]),
+        return c.key===by.key||(shownType?c.type.id===shownType
+          :used.some(function(t){return t.id===c.type.id;}));}).map(function(c){
+        return [c.key,c.words];}).concat([['color','Colour']],
+          used.length||by.key==='type'?[['type','Type']]:[]),
       by.key,function(v){jnPrefSet('board',v);jnBoardsDraw();}));
     var rf=jnKbRowFields(by);
     if(rf.length) top.appendChild(jnKbSelect('jn-kb-rows','Rows','Split the board '

@@ -27,10 +27,12 @@ from decks_browser_helpers import (
     answer_name,
     center,
     click,
+    dblclick,
     deck,
     import_library,
     launch,
     library_file,
+    peek_files,
     serve,
 )
 from junoview.web import build_web
@@ -210,16 +212,17 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
       sz.left-n.right];}""")
     # the columns are 12px apart, Storage's words 12px further in
     assert gap[0] >= 22 and gap[1] >= 12, gap
-    # a row's Other settings: its name once, as it reads; only what the
-    # row does not do already (the name opens it, the arrow its slides)
+    # a row's Options: its name once, as it reads, then what the file's own
+    # menu in the Files pane has
     click(pg, _row("sea-ice") + ".fdp-more")
     time.sleep(0.4)
     menu = pg.evaluate("""()=>[...document.querySelectorAll(
       '.sh-menu .hd-lab, .sh-menu .vw-opt')].filter(e=>e.offsetParent)
       .map(e=>e.innerText.trim())""")
-    assert menu == ["sea-ice", "Present", "Rename", "Open without the project",
-                    "Duplicate here", "Save a copy elsewhere\u2026",
-                    "Take out of the project", "Delete"], menu
+    assert menu == ["“sea-ice”", "Open", "Open in a new window", "Present",
+                    "Open without the project", "Rename", "Duplicate here",
+                    "Save a copy elsewhere", "Take out of the project",
+                    "Delete"], menu
     # an icon on every row
     assert pg.evaluate("""()=>[...document.querySelectorAll(
       '.sh-menu .vw-opt')].filter(e=>e.offsetParent).every(
@@ -268,7 +271,7 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
     click(pg, "#rbn-tab-folder")
     assert "sea-ice" not in _top(pg), _top(pg)
     assert not pg.evaluate("!!document.querySelector('#deck-folder .fdp-eye')")
-    click(pg, _row("sea-ice") + ".ct-go")
+    dblclick(pg, _row("sea-ice") + ".ct-go")
     pg.wait_for_function("!document.getElementById('deck-folder')",
                          timeout=10000)
     time.sleep(0.6)
@@ -286,7 +289,7 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
     # Delete asks, and offers taking it out of the project instead
     click(pg, "#deck-folder .fdp-row .fdp-more", 2)    # the logbook
     time.sleep(0.3)
-    click(pg, ".sh-menu .fdp-del")
+    click(pg, "#pjt-menu .vw-opt", text="Delete")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
                          timeout=5000)
     q = pg.evaluate("""()=>[document.querySelector('#ask-dlg .eq-t,#ask-t')
@@ -304,7 +307,7 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
     # ...and Delete, said yes to, deletes
     click(pg, _row("sea-ice") + ".fdp-more")
     time.sleep(0.3)
-    click(pg, ".sh-menu .fdp-del")
+    click(pg, "#pjt-menu .vw-opt", text="Delete")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
                          timeout=5000)
     click(pg, "#ask-dlg button", text="Delete")
@@ -450,20 +453,23 @@ def test_the_tabs_under_the_slide_are_whole(page):
     time.sleep(0.8)
     names = ["era5-verification", "mean and var", "post-doc", "sea-ice",
              "work-and-future-organisation"]
-    for n in names:
+    def from_the_pane(n):
+        """opened from its row in the Files pane, brought out for it"""
+        peek_files(pg)
         at = center(pg, "#pjt-list .pjt-row", 0, n)
         pg.mouse.move(at[0], at[1], steps=3)
         pg.mouse.dblclick(at[0], at[1])
         time.sleep(0.8)
+        pg.mouse.move(700, 400, steps=3)
+
+    for n in names:
+        from_the_pane(n)
         assert whole(n)["on"] == n
     for w in (1300, 1000):
         pg.set_viewport_size({"width": w, "height": 760})
         time.sleep(0.8)
         for n in names:
-            at = center(pg, "#pjt-list .pjt-row", 0, n)
-            pg.mouse.move(at[0], at[1], steps=3)
-            pg.mouse.dblclick(at[0], at[1])
-            time.sleep(0.6)
+            from_the_pane(n)
             got = whole(w, n)
             assert got["on"] == n and got["hid"] > 0, (w, n, got)
         _shot(pg, f"6-tabs-{w}")

@@ -255,7 +255,7 @@ def test_match_slide_does_not_follow_a_presentation_switch(app):
     pg.wait_for_timeout(300)
     pg.click("#hm-match")
     pg.wait_for_timeout(200)
-    pg.click("#match-menu .vw-opt")       # Match others to this
+    pg.click("#match-menu .vw-opt")       # Copy this layout to
     pg.wait_for_timeout(300)
     assert pg.evaluate(
         "document.getElementById('deck').classList.contains('slide-matching')")

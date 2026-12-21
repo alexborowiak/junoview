@@ -36,7 +36,7 @@ def test_the_style_list_changes_every_citation_and_the_list(open_deck):
     pg.evaluate("(b)=>window.SemDeckCite.importText(b,'lib.bib')", BIB)
     pg.wait_for_timeout(400)
     assert drawn(pg)[0]["t"] == "Ice is thinning [1]."
-    pg.evaluate("document.getElementById('dsg-cites').click()")
+    pg.evaluate("document.getElementById('lb-refs-tab').click()")
     pg.wait_for_selector("#ct-style")
     names = pg.evaluate("[...document.querySelectorAll('#ct-style option')]"
                         ".map(o=>o.textContent)")

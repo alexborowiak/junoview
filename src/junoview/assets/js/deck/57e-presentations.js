@@ -550,12 +550,9 @@
       var i=pzEl(id);
       if(i) i.addEventListener('change',function(){if(pres) fn(i.checked);});
     }
-    /* A new section is part of this presentation, in a folder too. A file
-       of the folder is made with + Add under the slide, or in File
-       control. */
-    on('pz-new',function(){
-      partNewHere(function(why){if(why) toast(why,6000);});
-    });
+    /* the thumbnails' own Add section: at this slide, in this
+       presentation. A file of a project is made in File control. */
+    on('pz-new',function(){$('#film-sec').click();});
     /* no Link a section, Add to a folder, Sections to files or In
        thumbnails on Parts; Top tabs and Bottom tabs belong to File
        control */

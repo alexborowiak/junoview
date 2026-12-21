@@ -29,7 +29,7 @@ from pathlib import Path
 import pytest
 
 import test_logbook_word_features_in_a_browser as _word
-from decks_browser_helpers import answer_new_project, click
+from decks_browser_helpers import click, in_a_project
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import SQUARE
 from test_slide_merge_in_a_browser import _slide, _text
 
@@ -618,10 +618,10 @@ def test_a_board_and_a_poster_with_no_example(page):
 def test_a_projects_own(page):
     pg, _, _ = page
     _import(pg, _deck())
+    in_a_project(pg, "talk project")
     click(pg, "#sht-add")
     time.sleep(0.5)
     click(pg, "#sht-new-star")
-    answer_new_project(pg)
     # its name is asked first; Cancel makes no starboard
     _ask(pg, "New starboard")
     pg.keyboard.press("Escape")

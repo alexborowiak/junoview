@@ -32,6 +32,7 @@ from decks_browser_helpers import (
     click,
     deck,
     launch,
+    notes_filter,
     ribbon_click,
     serve,
 )
@@ -115,7 +116,7 @@ def _open(page, tmp_path):
     fc.value.set_files(str(path))
     time.sleep(2)
     page.evaluate("n => SemApp.deckChoose(n)", "Field notes")
-    page.wait_for_function("!!document.querySelector('#deck-notes .jn-side')",
+    page.wait_for_function("!!document.querySelector('#deck-notes .jn-main')",
                            timeout=15000)
     time.sleep(1)
 
@@ -146,9 +147,13 @@ def _menu_pick(page, words):
 def test_types_properties_the_table_and_edit_types(browser, site, tmp_path):
     ctx, pg, errors = _page(browser, site)
     _open(pg, tmp_path)
-    # down the side, the types the notes are of
-    side = _texts(pg, "#deck-notes .jn-nav-type")
-    assert side == ["Person2", "Meeting1", "Book3"]
+    # Home's Type lists the types the notes are of
+    ribbon_click(pg, "#jn-f-type")
+    time.sleep(.4)
+    assert _texts(pg, ".jn-filtmenu .vw-opt") == [
+        "Any type", "Note, of no type", "Person", "Meeting", "Book"]
+    pg.keyboard.press("Escape")
+    time.sleep(.3)
     # a plain note made a Person, its Role written at its top
     click(pg, '.jn-card[data-id="n0"] .jn-title')
     time.sleep(.5)
@@ -187,7 +192,7 @@ def test_types_properties_the_table_and_edit_types(browser, site, tmp_path):
     pg.keyboard.press("Escape")
     time.sleep(.4)
     # Book, and its table
-    click(pg, "#deck-notes .jn-nav-type", text="Book")
+    notes_filter(pg, "#jn-f-type", "Book")
     time.sleep(.5)
     assert sorted(pg.evaluate("[...document.querySelectorAll('#deck-notes "
                               ".jn-card')].map(c=>c.dataset.id)")) == [
@@ -238,7 +243,9 @@ def test_types_properties_the_table_and_edit_types(browser, site, tmp_path):
                                                  "Emma"]
     assert len(_rows(pg)) == 4
     # Group by type, from the ribbon
-    click(pg, ".jn-nav", text="Notes")
+    ribbon_click(pg, "#jn-f-clear")
+    time.sleep(.3)
+    ribbon_click(pg, "#jn-vw-grid")
     time.sleep(.3)
     ribbon_click(pg, "#jn-types-group")
     time.sleep(.5)
@@ -280,12 +287,15 @@ def test_types_properties_the_table_and_edit_types(browser, site, tmp_path):
     pg.keyboard.press("Escape")
     time.sleep(.5)
     assert _notes(pg)["n1"]["props"] == {rec["props"][0]["id"]: 4}
-    # Serves made words: the number is taken off
+    # Serves made words: the number is taken off, once that is agreed to
     ribbon_click(pg, "#jn-types-edit")    # on Organise
     time.sleep(.5)
     click(pg, ".jn-types-list .jn-nav", text="Recipe")
     time.sleep(.3)
     pg.select_option(".jn-types .jn-type-pk", "text")
+    time.sleep(.4)
+    assert "props" in _notes(pg)["n1"]
+    click(pg, "#ask-ok")
     time.sleep(.4)
     assert "props" not in _notes(pg)["n1"]
     # deleted: the note stays, plain
@@ -325,7 +335,7 @@ def test_types_at_the_owners_widths(browser, site, tmp_path, light):
     _open(pg, tmp_path)
     shots = tmp_path / "shots"
     shots.mkdir()
-    click(pg, "#deck-notes .jn-nav-type", text="Book")
+    notes_filter(pg, "#jn-f-type", "Book")
     time.sleep(.4)
     ribbon_click(pg, '#jn-views [data-view="table"]')
     time.sleep(.4)
@@ -351,7 +361,7 @@ def test_types_at_the_owners_widths(browser, site, tmp_path, light):
     pg.screenshot(path=str(shots / "edit-types-1100.png"))
     click(pg, ".jn-types-done")
     time.sleep(.3)
-    click(pg, ".jn-nav", text="Notes")
+    ribbon_click(pg, "#jn-f-clear")
     time.sleep(.3)
     ribbon_click(pg, "#jn-types-group")
     time.sleep(.5)

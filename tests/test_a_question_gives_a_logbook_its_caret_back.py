@@ -134,7 +134,7 @@ def test_a_question_gives_a_logbook_its_caret_back(page):
     assert not errors, errors
 
 
-# the editor around the three functions, as they read it: st is the state
+# the editor around the functions, as they read it: st is the state
 # a case sets, put() what lbCaretPut was asked for
 _AROUND = """
 var st,puts,tx={isContentEditable:true},stage={contains:function(n){
@@ -144,6 +144,8 @@ var document={body:body,querySelector:function(){return st.dialog||null;}};
 Object.defineProperty(document,'activeElement',{get:function(){
   return st.active;}});
 var mode,tool,cur=0,pres,selAnnot,overlayNow,lbLastCaret,slidePicked;
+var lbCaretWas={},entered=[];
+function lbEnterSection(k){entered.push(k);return true;}
 function isLogbook(){return st.logbook;}
 function selIdxs(){return st.sel||[];}
 function askOver(){return st.panel||null;}
@@ -153,7 +155,8 @@ function lbCaretPut(c){puts.push(c);if(!st.deaf) st.active=tx;return true;}
 function set(o){
   st={logbook:true,active:body};puts=[];
   mode='edit';tool='select';selAnnot=null;overlayNow=null;slidePicked=false;
-  pres={slides:[{annots:[{k:'text',flow:1},{k:'image'}]}]};
+  pres={name:'A',slides:[{annots:[{k:'text',flow:1},{k:'image'}]}]};
+  lbCaretWas={};entered=[];
   lbLastCaret={pres:pres,key:'k1',i:2,c:{a:2,ao:5,b:2,bo:5}};
   for(var k in o) st[k]=o[k];
 }
@@ -170,8 +173,10 @@ def _decide(body: str):
     js = assets.load("js/deck/57o-logbook-inline.js")
     code = (_AROUND + lift_var(js, "LB_KEY_HOLDERS") + "\n"
             + lift_var(js, "LB_WORD_KEYS") + "\n"
+            + lift_var(js, "LB_BAR_BUTTONS") + "\n"
             + "\n".join(lift_fn(js, n) for n in (
-                "lbKeysNowhere", "lbCaretBack", "lbTypeBack")) + "\n" + body)
+                "lbCaretKept", "lbCaretLast", "lbKeysNowhere", "lbCaretBack",
+                "lbTypeBack")) + "\n" + body)
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
         p.write_text(code, encoding="utf-8")
@@ -256,6 +261,34 @@ console.log(JSON.stringify(out));
         "if(e.key==='Delete'||e.key==='Backspace'){"
     ) < edit.index("else if(typeIntoSelected(e)){}") < edit.index(
         "else if(!e.ctrlKey&&!e.metaKey&&(e.key==='r'||e.key==='R')){")
+
+
+def test_the_caret_is_kept_by_paragraph_and_by_file():
+    """One place keeps the caret: every door goes back to it. A letter typed
+    at a button of the ribbon is the words' next letter, a field that has
+    gone holds no keys, and a file come back to has its own caret."""
+    got = _decide("""
+var out=[],btn={closest:function(q){return q===LB_BAR_BUTTONS?btn:null;}};
+// a letter at a ribbon button; Space and Enter are the button's
+set({active:btn});out.push([lbTypeBack(key('a',{target:btn})),puts[0]]);
+set({active:btn});out.push(lbTypeBack(key(' ',{target:btn}))+':'+puts.length);
+set({active:btn});out.push(lbTypeBack(key('Enter',{target:btn}))+':'+puts.length);
+// a pop-up's field that is no longer drawn
+var gone={closest:function(){return null;},getClientRects:function(){return [];}};
+set({active:gone});out.push([lbCaretBack(),puts[0]]);
+// the same file read again: another object of the same name
+set();lbCaretWas.A={pres:{},key:'k1',i:3,c:{a:3,ao:1,b:3,bo:1}};lbLastCaret=null;
+out.push([lbCaretLast(),puts[0]]);
+// a caret in another section is gone to only when asked
+set();lbLastCaret.key='k2';out.push([lbCaretLast(),lbCaretLast(true),entered]);
+// a picture put in keeps its paragraph alone
+set();lbLastCaret.c=null;lbCaretLast();out.push(puts[0]);
+console.log(JSON.stringify(out));
+""")
+    at = {"a": 2, "ao": 5, "b": 2, "bo": 5}
+    assert got == [[True, at], "false:0", "false:0", [True, at],
+                   [True, {"a": 3, "ao": 1, "b": 3, "bo": 1}],
+                   [False, True, ["k2"]], {"a": 2, "ao": 0, "b": 2, "bo": 0}]
 
 
 @browser

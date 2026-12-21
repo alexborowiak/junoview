@@ -2,7 +2,8 @@
 """The ribbon's size box and the pop-up's say the same size, in a browser.
 
 With words highlighted both show, and set, the words' size; with a caret
-alone both show the box's. A style applied to a box takes every word to
+alone both show the box's, the smallest with a plus where its words are of
+several sizes. A style applied to a box takes every word to
 its size, words sized by hand included. A caret in a text box brings up
 the pop-up bar for the whole box.
 
@@ -30,8 +31,9 @@ DECK = [{"layout": "blank", "sid": "s0", "annots": [
      "text": "alpha beta gamma",
      "html": 'alpha <span style="font-size: 1.5em">beta</span> gamma'}]}]
 
-SIZES = """()=>[document.getElementById('fmt-size').value,
-  document.querySelector('#mini-tb .mini-szin').value]"""
+SIZES = """()=>[document.getElementById('fmt-size'),
+  document.querySelector('#mini-tb .mini-szin')]
+  .map(e=>e.value||e.placeholder)"""
 
 CARET = """()=>{const tx=[...document.querySelectorAll('.annot-layer .an-tx')].pop();
   const w=document.createTreeWalker(tx,NodeFilter.SHOW_TEXT);
@@ -51,9 +53,9 @@ def test_both_size_boxes_say_the_words_size_then_the_boxs(open_deck):
     pg.evaluate(CARET)
     pg.wait_for_timeout(500)
     rb2, mini2 = pg.evaluate(SIZES)
-    assert rb2 == mini2
+    assert rb2 == mini2 and rb2.endswith("+")
     # the words are half as big again as the box
-    assert abs(float(rb) / float(rb2) - 1.5) < 0.05
+    assert abs(float(rb) / float(rb2[:-1]) - 1.5) < 0.05
 
 
 def test_the_ribbons_size_box_sizes_the_highlighted_words(open_deck):

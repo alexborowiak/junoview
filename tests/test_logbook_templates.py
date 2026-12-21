@@ -135,5 +135,5 @@ def test_your_own_are_this_browsers():
     # read back through the reader every saved file goes through
     assert "keep=normPres(t.deck);" in tpl
     # likewise for a presentation and a board
-    assert 'id="mi-lbtpl" data-kinds="deck starboard logbook"' \
+    assert 'id="mi-lbtpl" data-nokinds="notes"' \
         in assets.deck_html()

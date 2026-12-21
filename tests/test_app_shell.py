@@ -525,7 +525,7 @@ def test_icon_tokens_cannot_fail_silently():
     root = _pl.Path(__file__).resolve().parent.parent         / "src/junoview/assets"
     for f in root.rglob("*"):
         if f.suffix in (".html", ".js"):
-            used |= set(_re.findall(r'data-ic="([^"]+)"',
+            used |= set(_re.findall(r'data-(?:fold-)?ic="([^"]+)"',
                                     f.read_text(encoding="utf-8")))
     assert not used - set(_ICON_PATHS), sorted(used - set(_ICON_PATHS))
 

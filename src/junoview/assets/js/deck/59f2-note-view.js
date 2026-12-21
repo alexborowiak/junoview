@@ -7,7 +7,7 @@
      maths beside lists, an Outline of its headings beside it, and under it
      what links to it and its own graph. "Long" is more than a card shows
      well (jnLong). Open as page (a note's More, the top of an open note)
-     opens any note so; All notes, Escape or a press down the side goes
+     opens any note so; Back to notes, Escape or a press off the page goes
      back to the board.
        Blocks are the paragraph styles the text already knows (h1, h2, h3,
        quote, pre: PARA_ST), written <p data-st> in the text being written
@@ -743,10 +743,9 @@
     function gone(){
       done=true;
       el.remove();
-      host.classList.remove('jn-paging','jn-pg-noside');
+      host.classList.remove('jn-paging');
       if(roomRO) roomRO.disconnect();
       if(jnPgNow===V) jnPgNow=null;
-      side.removeEventListener('click',sideClick,true);
       document.removeEventListener('pointerdown',offPage,true);
       B.drawSoon();
       jnPageFocus();
@@ -775,8 +774,8 @@
       outT=setTimeout(function(){
         aside.innerHTML='';
         var hs=heads();
-        /* a note with no headings has no Outline: no heading over nothing
-           (the column keeps its room, so the first heading moves nothing) */
+        /* a note with no headings has no Outline, nor a column for one */
+        cols.classList.toggle('no-ol',!hs.length);
         if(!hs.length) return;
         aside.appendChild(jnEl('h2','jn-pgv-oh','Outline'));
         var ol=jnEl('ol','jn-pgv-out');
@@ -828,19 +827,13 @@
       });
       jnMenuAt(b,m);
     }
-    /* The page has its room. Beside a project's files at 1100 px a note
-       would be 365 px wide between the side list and the Outline, with its
-       two rows of buttons (B to Maths over it, Colour to Close under it)
-       each on two lines. As the board's place narrows the Outline narrows,
-       then the side list folds (All notes goes back) and the Outline is
-       wide again, then narrow, then a menu over the note: the first step
-       where the note's row of buttons is one line and the note at least
-       560 px wide. (The row under This note's buttons, which start a row
-       of their own at jn-ed-brk: those are many, and go onto a second line
-       before the side list gives way to them.) Each step is [side list
-       folded, Outline narrow, Outline a menu button]. */
-    var roomW=0,roomRO=null,
-      STEPS=[[0,0,0],[0,1,0],[1,0,0],[1,1,0],[1,0,1]];
+    /* The page has its room. As the notes' place narrows the Outline
+       narrows, then becomes a menu over the note: the first step where the
+       note's row of buttons is one line and the note at least 560 px wide.
+       (The row under This note's buttons, which start a row of their own at
+       jn-ed-brk: those are many, and go onto a second line first.) Each
+       step is [Outline narrow, Outline a menu button]. */
+    var roomW=0,roomRO=null,STEPS=[[0,0],[1,0],[0,1]];
     function oneLine(row){
       var tops=[];
       if(row) [].forEach.call(row.children,function(k){
@@ -856,10 +849,9 @@
       roomW=W;
       for(var i=0;i<STEPS.length;i++){
         var st=STEPS[i];
-        host.classList.toggle('jn-pg-noside',!!st[0]);
-        el.classList.toggle('jn-pgv-slim',!!st[1]);
-        el.classList.toggle('jn-pgv-nool',!!st[2]);
-        olDoor.hidden=!st[2];
+        el.classList.toggle('jn-pgv-slim',!!st[0]);
+        el.classList.toggle('jn-pgv-nool',!!st[1]);
+        olDoor.hidden=!st[1];
         if(mainCol.clientWidth>=560
            &&oneLine(V.ed.el.querySelector('.jn-ed-acts'))) break;
       }
@@ -878,13 +870,7 @@
       return true;
     };
     if(hd) setTimeout(function(){if(!done) V.goHead(hd);},60);
-    /* a press down the side is a press on the board: the page goes */
-    var side=host.querySelector('.jn-side')||host;
-    function sideClick(e){
-      if(side!==host&&side.contains(e.target)) V.close();
-    }
-    side.addEventListener('click',sideClick,true);
-    /* and a press off the note -- on the page around it, or on the bars
+    /* a press off the note -- on the page around it, or on the bars
        above where there is no control -- goes back to the notes, as it
        closes a note open over them; not while a menu or a note over the
        page takes that press */

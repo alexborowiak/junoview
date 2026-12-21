@@ -1679,11 +1679,9 @@
     if(!p) return '';
     var bits=[];
     /* a binder has no slides of its own, so it must not read "0 slides" */
-    /* a project holds logbooks and notes too: documents, as its row on
-       Home says; a row that brings its own words (where) has the count */
     if(p.binder){
       var nb=(p.members||[]).length;
-      if(p.members) bits.push(nb+' document'+(nb===1?'':'s'));
+      if(p.members) bits.push(nb+' file'+(nb===1?'':'s'));
     }
     /* nor a collection, which holds items, nor a custom view, which is its
        notebook shown another way and has nothing of its own to count */
@@ -1961,6 +1959,9 @@
     /* the same tab, in the same place and group */
     if(typeof APP!=='undefined'&&APP.tabsRekey)
       APP.tabsRekey('pres:'+oldName,'pres:'+newName);
+    /* a notes page keeps its filter and place under its new name */
+    if(typeof jnPageKept!=='undefined'&&jnPageKept[oldName]){
+      jnPageKept[newName]=jnPageKept[oldName];delete jnPageKept[oldName];}
     if(typeof undoKept!=='undefined') undoKept.forEach(function(k){
       if(k.name===oldName) k.name=newName;});
     var names=rawOpenNames().map(function(n){return n===oldName?newName:n;});
@@ -2576,6 +2577,9 @@
     if(!pres||!pres.name) return;
     source='draft';editsThisVisit=true;editedDecks[pres.name]=1;
     deckChanged();
+    /* this browser's copy is written now: until there is one, a file left
+       before its first edit is in no store and is gone */
+    scheduleDraftWrite();
     status();
     scheduleAutosave(2000);
   }
@@ -3198,8 +3202,7 @@
   function histHeadTo(p){
     histHead=p.h||null;histBranch=p.br||'';
     histPtrSave(pres.name);
-    var chip=$('#deck-history .dh-onbr');
-    if(chip) chip.innerHTML=bic('route')+' Branch: '+esc(histBranch||'main');
+    histBrChip();
   }
   function histRestore(snap){
     var d;try{d=histParse(snap);}catch(e){return;}
@@ -3339,8 +3342,11 @@
         if(!a||!a.oid) return;
         if(had[a.oid]) kept++; else came.push(i);
       });
+      /* Undo shows what it brought back or changed and leaves the ribbon
+         on the tab it was pressed from (showFmt reads justDrew once) */
       if(came.length&&(kept||!old.length)){
-        selSet=came;selAnnot=came[came.length-1];}
+        selSet=came;selAnnot=came[came.length-1];
+        justDrew=undoHeldTab=true;}
       /* ...and with nothing come back, what the step changed: an undone
          move, resize, restyle or typing leaves that thing in hand, even
          from another slide or after a click away */
@@ -3350,7 +3356,8 @@
         sNow.annots.forEach(function(a,i){
           if(a&&a.oid&&oldJ[a.oid]&&oldJ[a.oid]!==JSON.stringify(a))
             chg.push(i);});
-        if(chg.length){selSet=chg;selAnnot=chg[chg.length-1];}
+        if(chg.length){selSet=chg;selAnnot=chg[chg.length-1];
+          justDrew=undoHeldTab=true;}
       }
     }
     /* the styles come back as definitions only. Every text box already

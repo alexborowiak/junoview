@@ -33,7 +33,8 @@ def test_search_finds_it_by_the_words_people_use():
 
 
 def test_the_right_click_menu_has_it_in_sight(out):
-    assert "      if(swapN.length===1){" in out
+    # not on a page with no animation: a logbook, a starboard, a notes page
+    assert "      if(swapN.length===1&&!presKind(pres)){" in out
     assert "          menuHead(m,'animation');" in out
     assert ("          row(dGone?'Stay on the slide':'Disappear on a click',"
             "'',function(){") in out

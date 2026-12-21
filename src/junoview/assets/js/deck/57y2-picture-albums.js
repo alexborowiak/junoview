@@ -228,11 +228,6 @@
     var id=pnCur[key];
     return tabs.some(function(t){return t.id===id;})?id:tabs[0].id;
   }
-  /* a file of the project open under the page, to put a picture on */
-  function pnUnder(bn){
-    return !!(pres&&pres.name&&projTabs(bn).indexOf('d:'+pres.name)>=0
-      &&!(typeof isStarboard==='function'&&isStarboard()));
-  }
   function pnEditor(bn,r,o){
     o=o||{};
     var key=pnKeyOf(r),tabs=pnShown(bn,key),cid=pnTabIn(bn,key,tabs);
@@ -298,10 +293,10 @@
     delB.hidden=pnBlank(tabs);
     acts.appendChild(delB);
     var capB=null;
-    if(pnUnder(bn)){
+    var pp=projPutOn(bn);
+    if(pp&&pp.word!=='board'){
       capB=pfBtn(bic('caption'),'Insert with this caption','Put '+name
-        +' on the slide of “'+binderShort(bn,{deck:pres.name})+'” you '
-        +'were on, its caption the words of “'+tab.name+'”',function(){
+        +' on '+pp.where+', its caption the words of “'+tab.name+'”',function(){
           if(o.close) o.close();
           pnPlace(bn,r,ta.value);});
       capB.hidden=!tab.text.trim();
@@ -870,8 +865,9 @@
         'Ctrl+V puts the picture on a slide of any file of the project, tied '
         +'to '+r.f.path);
     }
-    if(pnUnder(bn)) pjtMenuRow(m,bic('plus'),'Add to slide',function(){
-      projImgAdd(bn,r);});
+    var pp=projPutOn(bn);
+    if(pp) pjtMenuRow(m,bic('image'),'Put on the '+pp.word,function(){
+      projImgAdd(bn,r);},'Put '+name+' on '+pp.where);
     var a=albId?albGet(bn,albId):null;
     if(a&&r.k==='file') pjtMenuRow(m,bic('minus'),'Take out of the album',
       function(){albTake(bn,a.id,r.f.id);},

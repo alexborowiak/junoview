@@ -23,9 +23,9 @@
     return !!pres&&!isLogbook()&&!isViewPres(pres)&&presKind(pres)!=='notes'
       &&!(typeof isColPres==='function'&&isColPres(pres));
   }
-  /* the row a menu has: up among the everyday ones where there is a branch
-     to take from, with the versions otherwise */
+  /* the row a menu has, where there is a branch to take from */
   function mgMenuRow(row,i){
+    if(!mgHasBranches()) return;
     row('Merge from another branch',function(){
       mgOpen({sid:((pres.slides||[])[i]||{}).sid,at:i});},
       'Copy this '+mgWord()+', or parts of it, from another branch','merge');

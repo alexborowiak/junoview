@@ -19,7 +19,15 @@ import time
 
 import pytest
 
-from decks_browser_helpers import INIT, ROOT, click, launch, ribbon_click, serve
+from decks_browser_helpers import (
+    INIT,
+    ROOT,
+    click,
+    launch,
+    notes_filter,
+    ribbon_click,
+    serve,
+)
 from junoview.web import build_web
 
 pytestmark = pytest.mark.skipif(
@@ -157,14 +165,19 @@ def test_a_tag_on_a_card_shows_its_notes(pg):
     time.sleep(.5)
     assert pg.evaluate("[...document.querySelectorAll('.jn-card')]"
                        ".map(c=>c.dataset.id)") == ["k3"]
-    # down the side, #project/alpha under #project; #project shows both
-    side = pg.evaluate("""() => [...document.querySelectorAll('.jn-side .jn-nav')]
-        .filter(b=>b.dataset.label).map(b=>[b.dataset.label,
-          b.classList.contains('jn-nav-sub')])""")
-    assert side == [["Paper", False], ["project", False],
-                    ["project/alpha", True], ["ideas", False]]
-    click(pg, ".jn-side .jn-nav[data-label=project]")
-    time.sleep(.5)
+    # Home's Label: #project/alpha set in under #project; #project shows both
+    ribbon_click(pg, "#jn-f-clear")
+    ribbon_click(pg, "#jn-f-lab")
+    time.sleep(.4)
+    rows = pg.evaluate("""() => [...document.querySelectorAll(
+        '.jn-filtmenu .vw-opt')].map(b=>[b.textContent.trim(),
+          parseFloat(getComputedStyle(b).paddingLeft)])""")
+    at = {r[0]: r[1] for r in rows}
+    assert list(at)[-4:] == ["Paper", "project", "alpha", "ideas"], rows
+    assert at["alpha"] > at["project"]
+    pg.keyboard.press("Escape")
+    time.sleep(.3)
+    notes_filter(pg, "#jn-f-lab", "project")
     assert sorted(pg.evaluate("[...document.querySelectorAll('.jn-card')]"
                               ".map(c=>c.dataset.id)")) == ["k3", "k4"]
 

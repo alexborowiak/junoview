@@ -493,7 +493,10 @@
     if(!host) return;
     host.textContent='';
     var k=kitNorm(st.work);
-    if(!k) return;
+    if(k) kitPage(host,k);
+  }
+  /* a page in kit `k`, drawn into `host` */
+  function kitPage(host,k){
     var pal=kitTokens(k),sty=kitStyles(k);
     function col(v,d){
       if(!v) return d;

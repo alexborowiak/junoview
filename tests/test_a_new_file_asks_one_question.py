@@ -89,13 +89,14 @@ def test_cancel_is_no_answer_to_keep():
     ask = lift_fn(js, "askNewFileName")
     # a file nobody has touched is not made after all; one already kept
     # stays, and a question that took this one's place is no answer
-    assert ("if(v==null&&why!=='replaced'&&deckFresh()){newFileDrop(old,back);"
-            "return;}") in ask
+    assert "if(v==null&&why!=='replaced'&&deckFresh()){" in ask
+    # back at the slide that was on screen when New was pressed
+    assert "newFileDrop(old,back,backAt);return;}" in ask
     drop = lift_fn(js, "newFileDrop")
     # back to the presentation that was on screen, or out of the editor
-    assert ("if(back&&back!==name&&presFacts(back)) choosePresentation(back);"
-            in drop)
-    assert "else closeDeck();" in drop
+    assert "if(back&&back!==name&&presFacts(back)){" in drop
+    assert "choosePresentation(back);" in drop
+    assert "closeDeck();" in drop[drop.index("else {"):]
     assert "forgetRememberedPresentation(name);" in drop
     # nothing asks where a file is kept on its own any more
     assert "askWhereToSave" not in js and "save-ask" not in js

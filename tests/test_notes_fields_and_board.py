@@ -138,9 +138,8 @@ console.log(JSON.stringify({{
     # colours: No colour first, then those in use
     assert [c[0] for c in out["bycolor"]] == ["", "red"]
     assert out["bycolor"][1][2] == ["n1"]
-    # types: Note first, then every type
-    assert [c[0] for c in out["bytype"]] == ["", "person", "meeting", "book",
-                                            "idea", "project", "task"]
+    # types: Note first, then every type a note on the page is of
+    assert [c[0] for c in out["bytype"]] == ["", "project", "task"]
     assert out["bytype"][0][1] == ["n1", "n2"]
     assert out["set"] == [
         {"k": "set", "ids": ["t1"], "f": {"props": {"status": "Done"}}},
@@ -154,9 +153,9 @@ console.log(JSON.stringify({{
 def test_the_doors_are_wired():
     deck = assets.deck_js()
     html = assets.load("html/deck.html")
-    # Board beside Grid and List; drawn by 59k; a page's only
+    # Board beside Grid and List on Home; drawn by 59k; a page's only
     board = lift_fn(deck, "jnBoard")
-    assert "['board',bic('kanban'),'Board'," in board
+    assert 'id="jn-vw-board"' in html
     assert "jnKanban(list,B,kb,ps[0],mine);" in board
     assert "if(v==='board'&&(o.kind!=='page'||" in board
     assert "59k-notes-kanban" in assets.DECK_PARTS

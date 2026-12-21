@@ -2,7 +2,7 @@
 browser.
 
 A notes page of forty-five notes with long titles in a project, with the
-project's files down the side and without them, at 1300, 1100 and 950 px,
+project's files down the side and without them, at 1300, 1100 and 900 px,
 dark and light, Calendar pressed on the ribbon: the calendar is a column where
 the notes beside it keep 450 px, and otherwise Calendar ▾ in Home's View on
 the ribbon, which opens the month under itself; the notes are two columns of
@@ -150,7 +150,7 @@ def test_the_calendar_at_the_owners_widths(browser, site, tmp_path, light):
     seen = {}
     for files in (True, False):
         _files(pg, files)
-        for w in (1300, 1100, 950):
+        for w in (1300, 1100, 900):
             pg.set_viewport_size({"width": w, "height": 820})
             time.sleep(.8)
             _ask(pg)
@@ -167,9 +167,9 @@ def test_the_calendar_at_the_owners_widths(browser, site, tmp_path, light):
             pg.screenshot(path=str(shots / f"calendar-{w}-{int(files)}.png"))
     # the Files pane floats over the editor and takes no room: with it or
     # without, the calendar is a column at 1300 and 1100 px and steps aside
-    # at 950
+    # at 900
     for files in (True, False):
-        assert [seen[(files, w)]["col"] for w in (1300, 1100, 950)] == [
+        assert [seen[(files, w)]["col"] for w in (1300, 1100, 900)] == [
             True, True, False], seen
     assert not errors, errors
     print("screenshots in", shots)

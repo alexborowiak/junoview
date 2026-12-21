@@ -200,7 +200,7 @@
     flushTextEdits();
     var dp=lbDocParas(),ps=dp.ps,host=document.createElement('div'),
       cx={pk:{},en:{},cell:false,figs:0},body=[],open=[],lst=[],
-      title='',sub='',once={};
+      title='',sub='',once={},tcap='';
     function words(p){host.innerHTML=p.h||'';return lbTexInline(host,cx).trim();}
     /* a list is one block: its lines are kept until its last one closes */
     function shut(to){
@@ -241,7 +241,9 @@
         while(ps[i+1]&&ps[i+1].tbl===p.tbl) rows.push(ps[++i]);
         shut(0);
         var tb=lbTexTable(rows,cx);
-        if(tb) body.push(tb);
+        if(tb) body.push(tcap?tb.replace('\\begin{center}',function(){return tcap;})
+          .replace(/\\end[{]center[}]$/,'\\end{table}'):tb);
+        tcap='';
         continue;
       }
       if(st==='pre'){
@@ -299,7 +301,9 @@
         continue;
       }
       shut(0);
-      if(st==='title'){if(!title) title=t; else body.push(t);}
+      if(st==='tcap'&&ps[i+1]&&ps[i+1].tbl)
+        tcap='\\begin{table}[htbp]\n\\centering\n\\caption{'+t+'}'+label(p);
+      else if(st==='title'){if(!title) title=t; else body.push(t);}
       else if(st==='subtitle'){if(!sub&&title) sub=t; else body.push('\\emph{'+t+'}');}
       else if(LB_TEX_SEC[st])
         body.push('\\'+LB_TEX_SEC[st]+'{'+t+'}'+label(p));

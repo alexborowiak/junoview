@@ -83,7 +83,7 @@ def _ribbon_tab_of(deck: str, label: str) -> set:
 
 def test_help_sends_you_to_the_tab_the_button_is_on():
     """A Help sentence that names a ribbon tab must name the tab the button
-    sits on in the ribbon as shipped (for example #dsg-cites lives on Text,
+    sits on in the ribbon as shipped (for example #dsg-sets lives on Text,
     not Design). Checked for every "<i>Tab › ...</i>" path Help gives
     (Present › is the Present ▾ menu, File › and New › are menus)."""
     import re
@@ -112,6 +112,6 @@ def test_help_sends_you_to_the_tab_the_button_is_on():
         assert tabs[word] in where, (word, label, where)
         checked += 1
     assert checked >= 1
-    # the pane's button on Text is called what the pane is
-    assert "<i>Text &rsaquo; References</i>" in help_html
-    assert _ribbon_tab_of(deck, "References") == {"text"}
+    # the References pane has one button, on the tab of that name
+    assert "<b>All references</b>" in help_html
+    assert _ribbon_tab_of(deck, "All references") == {"lbrefs"}

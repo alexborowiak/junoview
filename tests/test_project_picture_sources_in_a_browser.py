@@ -360,6 +360,8 @@ DROP = """async ([sel,text,name,b64,both])=>{
   const pick=()=>[...document.querySelectorAll(sel)].find(e=>
     !text||e.textContent.includes(text));
   let el=pick();
+  /* (not under File control's preview, which holds the page's foot) */
+  el.scrollIntoView({block:'center'});
   const bin=atob(b64),u=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
   const dt=new DataTransfer();
@@ -389,6 +391,7 @@ DROP = """async ([sel,text,name,b64,both])=>{
 DECLINE = """([sel,text,name])=>{
   const el=[...document.querySelectorAll(sel)].find(e=>
     e.textContent.includes(text));
+  el.scrollIntoView({block:'center'});
   const r=el.getBoundingClientRect(),x=r.left+20,y=r.top+r.height/2;
   const dt=new DataTransfer();
   dt.items.add(new File(['# words'],name));
@@ -673,7 +676,10 @@ def test_a_project_on_disk_never_writes_over_a_change_made_there(page):
       for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
       const k=await SemApp.projUploadMany('images',
         [{file:new File([u],'lost.png',{type:'image/png'})}]);
-      const id=k[0].slice(2);await SemApp.projBlobDrop(id);return id;}""",
+      const id=k[0].slice(2);await SemApp.projBlobDrop(id);
+      /* (the Files pane may have been reading it as it went) */
+      await new Promise(r=>setTimeout(r,250));
+      await SemApp.projBlobDrop(id);return id;}""",
                       [_pic_for("lost.png")])
     assert fid
     _wait_toast(pg, "images/lost.png was not saved", timeout=12000)

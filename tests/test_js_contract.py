@@ -50,6 +50,8 @@ RUNTIME_IDS = {
     # the Match bar's parts and its "What is matched" pop-up, made the first
     # time a match waits (35 matchDockBuild)
     "md-keys-t", "md-multi", "md-say", "md-swap", "objmatch-dock-menu",
+    # File control's preview, there while a file is picked (57v2)
+    "fdp-pv",
     # the Quick note caret's menu, made each time it opens (59g jnQuickMenu)
     "jn-quick-menu",
     # the label riding with a picture dragged from the project's list onto

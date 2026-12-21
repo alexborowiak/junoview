@@ -601,8 +601,7 @@ def test_the_provenance_pane_has_a_ribbon_door_and_wears_icons(out):
     # beside Source it is not shown twice: Source opens the same pane
     assert "&&!(provB&&provB.closest&&provB.closest('#fmt-srcwrap')));" \
         in out
-    assert "if(typeof provRef==='function'&&provRef(a)) showProvPane();" \
-        in out
+    assert "#fmt-srcwrap.src-flat>#fmt-src" in out
     # icons on the three kinds of button the pane builds
     assert "b.innerHTML=bic('locate')+' ';" in out
     assert "jump.innerHTML=bic('route')+' Open the plot trace';" in out

@@ -141,8 +141,7 @@ def test_opening_one_opens_its_presentation_under_its_tab():
     # only the binder's tab is lit, not the member's own tab too. In a
     # project its open files are tabs of their own, lit while on screen with
     # no page of the project over them
-    assert ("var isCur=pb?(nm===pres.name&&!projPageKey):bOn?nm===bOn"
-            ":nm===pres.name;") in item
+    assert "var isCur=pb?(nm===pres.name&&!projPageKey&&!projUp())" in item
     assert "bic('folder')" in item   # a binder is a folder
     assert "binderCtx.name" in lift_fn(deck, "presTabsInputs")
     # a binder's tab closed leaves the binder
@@ -368,7 +367,7 @@ console.log(JSON.stringify([deckRowWords({binder:true,members:[1,2,3],
   slides:0,where:'this browser'}),deckRowWords({binder:true,members:[1],
   slides:0}),deckRowWords({slides:4})]));
 """)
-    assert out == ["3 documents, this browser", "1 document",
+    assert out == ["3 files, this browser", "1 file",
                    "4 slides"]
 
 

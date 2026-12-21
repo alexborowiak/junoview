@@ -59,9 +59,15 @@ def _tab(pg, t):
     time.sleep(.35)
 
 
-SIDE = """[...document.querySelectorAll('#deck-notes .jn-nav-view')]
-  .map(b=>[b.querySelector('.jn-nav-t').textContent,
-    b.getAttribute('aria-pressed')==='true'])"""
+def _views(pg):
+    """Home's Views: each view and whether it is the one shown."""
+    _tab(pg, "home")
+    _press(pg, "#jn-f-views")
+    got = pg.evaluate("""[...document.querySelectorAll('.jn-viewsmenu [data-view]')]
+      .map(b=>[b.textContent.trim(),b.classList.contains('on')])""")
+    pg.keyboard.press("Escape")
+    time.sleep(.3)
+    return got
 
 
 def test_a_view_saved_opened_renamed_and_deleted(browser, site, tmp_path):
@@ -71,7 +77,7 @@ def test_a_view_saved_opened_renamed_and_deleted(browser, site, tmp_path):
       note:{id:'t'+i,title:'Task '+i,text:'',type:'task',props:{status:s},
       made:1,at:1}})))""", PAGE)
     time.sleep(.5)
-    assert pg.evaluate(SIDE) == []
+    assert _views(pg) == []
     # a board of the tasks: Board, and Filter > Type > Task
     _press(pg, "#jn-views [data-view=board]")
     _tab(pg, "home")
@@ -79,26 +85,28 @@ def test_a_view_saved_opened_renamed_and_deleted(browser, site, tmp_path):
     pg.evaluate("[...document.querySelectorAll('.jn-filtmenu button')]"
                 ".find(b=>b.textContent.trim()==='Task').click()")
     time.sleep(.5)
-    # Save view, by the name it suggests
-    _press(pg, "#jn-f-save")
+    # Save view, on View, by the name it suggests
+    _press(pg, "#jn-view-save")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden", timeout=5000)
     assert pg.evaluate("document.getElementById('ask-in').value") == "Task board"
     pg.evaluate("document.getElementById('ask-ok').click()")
     time.sleep(.6)
-    assert pg.evaluate(SIDE) == [["Task board", True]]
+    assert _views(pg) == [["Task board", True]]
     # another view: not it
     _press(pg, "#jn-views [data-view=grid]")
     _press(pg, "#jn-f-clear")
-    assert pg.evaluate(SIDE) == [["Task board", False]]
+    assert _views(pg) == [["Task board", False]]
     assert not pg.evaluate("!!document.querySelector('#deck-notes .jn-kb')")
     # a press on it: the board of tasks again
-    _press(pg, "#deck-notes .jn-nav-view")
-    assert pg.evaluate(SIDE) == [["Task board", True]]
+    _press(pg, "#jn-f-views")
+    _press(pg, ".jn-viewsmenu [data-view]")
+    assert _views(pg) == [["Task board", True]]
     assert pg.evaluate("!!document.querySelector('#deck-notes .jn-kb')")
     assert pg.evaluate("document.getElementById('jn-f-type')"
                        ".getAttribute('aria-pressed')") == "true"
     # its right-click menu
-    pg.evaluate("""(()=>{const b=document.querySelector('#deck-notes .jn-nav-view');
+    _press(pg, "#jn-f-views")
+    pg.evaluate("""(()=>{const b=document.querySelector('.jn-viewsmenu [data-view]');
       const r=b.getBoundingClientRect();b.dispatchEvent(new MouseEvent('contextmenu',
       {bubbles:true,clientX:r.left+20,clientY:r.top+8}));})()""")
     time.sleep(.4)
@@ -117,10 +125,10 @@ def test_a_view_saved_opened_renamed_and_deleted(browser, site, tmp_path):
     assert pg.evaluate("document.querySelectorAll('.jn-views-row').length") == 0
     pg.keyboard.press("Escape")
     time.sleep(.5)
-    assert pg.evaluate(SIDE) == []
+    assert _views(pg) == []
     pg.evaluate("document.activeElement&&document.activeElement.blur()")
     pg.keyboard.press("Control+z")
     time.sleep(.6)
-    assert [r[0] for r in pg.evaluate(SIDE)] == ["Sprint board"]
+    assert [r[0] for r in _views(pg)] == ["Sprint board"]
     assert not errors, errors
     ctx.close()

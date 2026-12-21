@@ -114,7 +114,12 @@ def test_every_door_that_renames_the_one_on_screen_goes_through_it():
     assert "var nm=nameOnScreen();" in lift_fn(src, "syncQatName")
     # the tab's double-click and File > Rename are startQatRename
     assert "e.preventDefault();startQatRename();" in src
-    assert "menuAction('#mi-rename',startQatRename);" in src
+    # (in a project File's row renames the file as File control does, and the
+    # project has a row of its own)
+    row = src[src.index("menuAction('#mi-rename',function(){"):]
+    row = row[:row.index("menuAction('#mi-projname'")]
+    assert "projRename(bn,'d:'+pres.name);" in row
+    assert "else startQatRename();" in row
 
 
 def test_a_rename_redraws_the_strip_that_heads_the_talk_by_its_name():

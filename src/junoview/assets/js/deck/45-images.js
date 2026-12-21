@@ -146,7 +146,7 @@
         return r;
       }
       var names=r.lost.slice(0,4).map(function(l){
-        return l.name+' (slide '+(l.si+1)+')';}).join(', ');
+        return l.name+' (slide '+slideNo(l.si)+')';}).join(', ');
       if(r.lost.length>4) names+=' and '+(r.lost.length-4)+' more';
       toast((r.ok?(r.ok+' refreshed. '):'')
         +r.lost.length+' could not be read and '
@@ -277,6 +277,13 @@
        permission again, its notebook is not open) is not said to match */
     else if((p.ask||[]).length||(p.closed||[]).length)
       msg='Everything on '+where+' that was compared already matches its source';
+    /* a picture whose file is missing is said first, and only the rest is
+       said to match */
+    else if(p.lost&&p.lost.length&&!(p.ask||[]).length&&!(p.closed||[]).length)
+      return p.lost.length+' picture file'+(p.lost.length===1?'':'s')
+        +' could not be found, and '+(p.lost.length===1?'was':'were')
+        +' left as before'
+        +(cmp?'. Everything else on '+where+' already matches its source':'');
     else msg='Everything on '+where+' already matches its source';
     if(bad.length) msg='Could not read '+bad.length+' source'
       +(bad.length===1?'':'s')+': '+badNm.join(', ')+'. '+msg;
@@ -609,7 +616,7 @@
       var d=document.createElement('details');d.className='img-sec';
       d.open=true;
       var sm=document.createElement('summary');
-      sm.textContent='Slide '+(si+1)+' — '
+      sm.textContent='Slide '+slideNo(si)+' — '
         +(String(slideTitle(s)||'').trim()||'untitled').slice(0,60)
         +', '+rows.length;
       d.appendChild(sm);
@@ -655,18 +662,21 @@
   }
   (function(){
     /* the Home tab's buttons call the update verb directly */
-    /* One tile with a menu: the scope to update, and the route to the
-       inventory showing which figures have a source. */
+    /* One tile with a menu: the scope to update, and the locks. Which
+       figures have a source is in the Images pane, beside it. */
     var hub=$('#hm-update'),hum=$('#hm-upd-menu');
     if(hub&&hum) hub.addEventListener('click',function(e){
       e.stopPropagation();
       if(!hum.hidden){overlayHide(hum);return;}
       hum.innerHTML='';
       menuHead(hum,'update from sources');
-      [['Just this slide',true,
+      /* a file of one page has the one scope */
+      (((pres.slides||[]).length>1&&!isLogbook())?[['Just this slide',true,
         'Re-read the figures and pictures on the slide you are on'],
        ['The whole presentation',false,
         'Re-read every figure and picture in the file']]
+       :[['Every figure and picture',false,
+        'Re-read every figure and picture in the file']])
         .forEach(function(r){
           var b=document.createElement('button');
           b.className='dbtn vw-opt';
@@ -676,17 +686,6 @@
             overlayHide(hum);updateFromSources(r[1]);});
           hum.appendChild(b);
         });
-      /* the house pattern for a second section in a menu is another
-         heading, not a rule (menuHead / .hd-lab) */
-      var inv=document.createElement('button');
-      inv.className='dbtn vw-opt';
-      inv.innerHTML=bic('image')+' Sources';
-      inv.title='This slide’s pictures and figures, their sources and locks';
-      inv.addEventListener('click',function(){
-        overlayHide(hum);
-        var ib=$('#hm-images'); if(ib) ib.click();
-      });
-      hum.appendChild(inv);
       /* the three lock verbs: a locked figure is one an update leaves
          alone. App mode only, with the reason in the title. */
       var appMode=(APP.mode==='app');
@@ -1707,9 +1706,10 @@
     menu.style.left=Math.max(8,Math.min(r.left,vw-mw-8))+'px';
     var mh=menu.offsetHeight||0,below=window.innerHeight-r.bottom-12,
       above=r.top-12;
-    /* Use the larger side for a menu too tall for either. The old rule
-       always flipped it above, where the app's tab strip covered its top. */
-    var down=below>=Math.min(mh,240)||below>=above;
+    /* below, or above where it fits whole only there; a menu too tall for
+       either takes the larger side. The app's tab strip is over the top of
+       the page, so the room above starts under it. */
+    var down=below>=mh||below>=above||(below>=240&&above-44<mh);
     var room=Math.max(120,down?below:above);
     if(menu.scrollHeight>room){
       menu.style.maxHeight=Math.floor(room)+'px';menu.style.overflowY='auto';
@@ -1918,6 +1918,8 @@
       /* except while text is being edited: focus leaving the box closes
          the menu and takes the highlighted text with it */
       if(cpRunBack()||activeTextEditable()) return;
+      /* in a logbook the words had the caret, and have it back (57o) */
+      if(typeof lbCaretBack==='function'&&lbCaretBack()) return;
       /* keyboard dismissal returns focus to the trigger */
       if(b&&b.focus) b.focus();
     },true);
@@ -3253,6 +3255,12 @@
   function presTimerStart(){
     presStart=Date.now();presPaused=0;presPauseAt=0;
   }
+  /* ...and reads 0:00 again when the talk ends, for the next one */
+  function presTimerStop(){
+    if(!presStart) return;
+    presStart=0;presPaused=0;presPauseAt=0;
+    presenterPush();
+  }
   /* the clock's seconds, from the state the window is handed. A window
      opened before Present has start 0, so it reads 0:00 until the talk
      starts instead of the time since the epoch. */
@@ -3479,6 +3487,7 @@
     var lb2=doc.getElementById('jvp-late');
     if(lb2){
       var lateOn=(typeof lateFrom==='number'&&lateFrom>=0);
+      lb2.hidden=!lateCan();
       lb2.textContent=lateOn?'Running late: on':'Running late';
       lb2.setAttribute('aria-pressed',lateOn?'true':'false');
       lb2.title=lateOn?'Show the remaining optional slides again'
@@ -3782,7 +3791,7 @@
           var th=d.createElement('div');th.className='jvp-thumb';
           c.appendChild(th);
           var cap=d.createElement('span');
-          var nb=d.createElement('b');nb.textContent=String(at+1);
+          var nb=d.createElement('b');nb.textContent=String(slideNo(ix));
           cap.appendChild(nb);
           cap.appendChild(d.createTextNode(filmText(pres.slides[ix])||''));
           c.appendChild(cap);
@@ -3862,7 +3871,7 @@
         var b=d.createElement('button');
         b.className='jvp-hit';
         var num=d.createElement('b');
-        num.textContent=(h.i+1);
+        num.textContent=slideNo(h.i);
         b.appendChild(num);
         if(h.where){
           var wh=d.createElement('i');
@@ -3892,7 +3901,8 @@
       var a=e.target.closest&&e.target.closest('.jvn-goto');
       if(!a) return;
       e.preventDefault();
-      send({jv:'cmd',do:'goto',n:(+a.dataset.slide||1)-1});
+      var at=slideAtNumber(+a.dataset.slide);
+      if(at>=0) send({jv:'cmd',do:'goto',n:at});
     });
     /* the arrow keys work in the presenter window too - you will have the
        clicker pointed at whichever window has focus */
@@ -4527,7 +4537,7 @@
             build();sync();});
           lab.appendChild(ck);
           var n2=document.createElement('span');
-          n2.className='aa-slide-n';n2.textContent=(i2+1);lab.appendChild(n2);
+          n2.className='aa-slide-n';n2.textContent=slideNo(i2);lab.appendChild(n2);
           var t2=document.createElement('span');
           t2.className='aa-slide-t';
           t2.textContent=(typeof slideTitle==='function')?slideTitle(sl):'';
@@ -5524,6 +5534,20 @@
       return k==='oid'?undefined:v;});}
     catch(e){return '';}
   }
+  /* The longest run of these places that still rises, as {index: 1}: what
+     kept its order while others were moved round it. -1 is no place. */
+  function deckInOrder(at){
+    var len=[],from=[],best=-1,keep={};
+    at.forEach(function(v,i){
+      if(v<0) return;
+      len[i]=1;from[i]=-1;
+      for(var j=0;j<i;j++)
+        if(at[j]>=0&&at[j]<v&&len[j]+1>len[i]){len[i]=len[j]+1;from[i]=j;}
+      if(best<0||len[i]>len[best]) best=i;
+    });
+    for(;best>=0;best=from[best]) keep[best]=1;
+    return keep;
+  }
   /* What changed, as rows in reading order: every slide that is in
      either version, paired by name where both versions have names. */
   function deckDiff(then,now){
@@ -5545,6 +5569,11 @@
     var posB={};
     B.forEach(function(s2,i){posB[s2.sid]=i;});
     var seen={};
+    /* only a slide taken out of its order has moved; one that others were
+       put before or taken from before has not */
+    var stay=deckInOrder(B.map(function(b){
+      for(var j=0;j<A.length;j++) if(A[j].sid===b.sid) return j;
+      return -1;}));
     B.forEach(function(b,i){
       var ai=-1;
       A.forEach(function(a,j){if(a.sid===b.sid) ai=j;});
@@ -5553,7 +5582,7 @@
       rows.push({a:a,b:b,ai:ai,bi:i,
         st:!a?'added'
           :slideSig(a)!==slideSig(b)?'changed'
-          :ai!==i?'moved':'same'});
+          :stay[i]?'same':'moved'});
     });
     /* the ones that are gone, put back where they used to be so the list
        still reads like the old deck at the point they vanished */

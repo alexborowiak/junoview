@@ -175,13 +175,15 @@ def test_a_finding_in_another_section_is_gone_to_and_typing_is_followed(page):
     pg.evaluate("document.getElementById('lb-proof').click()")
     time.sleep(1.0)
     assert pg.evaluate(KINDS) == ["rep:2"]
-    assert pg.evaluate("SemApp.deckState().slide") == 0
-    # the second one is in the other section: its page, its words selected
-    _press(pg, "rep", ".proof-go", 1)
-    time.sleep(1.0)
+    # (cut into sections, the caret and the page on screen stay where the
+    # words were being typed)
     assert pg.evaluate("SemApp.deckState().slide") == 1
+    # the first one is in the other section: its page, its words selected
+    _press(pg, "rep", ".proof-go", 0)
+    time.sleep(1.0)
+    assert pg.evaluate("SemApp.deckState().slide") == 0
     assert pg.evaluate("String(getSelection())") == "and and"
-    _press(pg, "rep", ".proof-fix", 1)
+    _press(pg, "rep", ".proof-fix", 0)
     time.sleep(1.5)
     texts = _deck(pg, "Object.values(p.flows).map(f=>f.text)")
     assert sorted(t.count("and and") for t in texts) == [0, 1]

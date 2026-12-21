@@ -513,9 +513,11 @@ def test_the_words_name_the_thing():
         assert want in flat, want
     # four entry points to one dialog, one name (the editor's File > Open
     # keeps its short Presentation); Home's is Open/Import, a folder's files
-    for door in ("pr-library", "pj-library"):
+    # and the Files pane's list every kind, so they are Open
+    for door, words in (("pr-library", "All presentations"),
+                        ("pj-library", "</i> Open")):
         b = page[page.index(f'id="{door}"'):]
-        assert "All presentations" in b[:b.index("</button>")], door
+        assert words in b[:b.index("</button>")], door
     rt = assets.load("js/web-runtime.js")
     assert "Python could not start in this browser. Reload to try again." \
         in rt

@@ -1,7 +1,7 @@
 """A logbook's odd and even pages have their own headers and footers.
 
 Driven in a real Chromium: the switch in the header's bar starts the even
-pages' header as the odd one with left and right swapped; a header opened on
+pages' header as the odd one is; a header opened on
 an even page is the even one and the bar says so; the page number shown says
 which kind a page is; Page number has "Bottom of page, outside edge"; the
 switch is one Ctrl+Z step; the Word file and the standalone page have both.
@@ -131,9 +131,9 @@ def test_the_switch_the_bar_and_undo(page):
     head = _deck(pg, "p.head")
     assert _deck(pg, "p.lbeo") == 1
     assert head["text"] == "Cruise report" and not head.get("align")
-    assert head["even"] == {"text": "Cruise report", "align": "right"}
-    assert _wears(pg, ".slide-head") == [
-        ("Cruise report", "l"), ("Cruise report", "r"), ("Cruise report", "l")]
+    # (the even pages' starts as the odd pages' is, so nothing moves)
+    assert head["even"] == {"text": "Cruise report"}
+    assert _wears(pg, ".slide-head") == [("Cruise report", "l")] * 3
     # opened on an even page: the even one, and the bar says so
     _go(pg, 1)
     _open(pg)
@@ -143,7 +143,7 @@ def test_the_switch_the_bar_and_undo(page):
     pg.keyboard.press("Escape")
     time.sleep(0.6)
     assert _wears(pg, ".slide-head") == [
-        ("Cruise report", "l"), ("RRS Discovery", "r"), ("Cruise report", "l")]
+        ("Cruise report", "l"), ("RRS Discovery", "l"), ("Cruise report", "l")]
     # off: every page wears the odd pages'; the even pages' are kept
     _open(pg)
     _switch(pg)
@@ -177,6 +177,7 @@ def test_the_number_shown_says_odd_or_even_and_the_outside_edge(page):
     _format(pg, "1", start=2)
     assert _wears(pg, ".slide-foot") == [("2", "l"), ("3", "r"), ("4", "l")]
     # the footer opened on an even page keeps its side
+    _go(pg, 0)
     _open(pg, "foot")
     assert _bar(pg) == "Even page footer"
     pg.keyboard.press("Escape")

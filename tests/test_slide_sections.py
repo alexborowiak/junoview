@@ -719,7 +719,8 @@ def test_a_cut_filter_belongs_to_one_deck_and_one_run(out):
     assert mode.index("if(slideSkipped(cur)){") < mode.index("rehStart();")
     assert "if(to>=0) cur=to;" in mode
     assert "has no slides — showing every slide" in mode
-    assert "else if(endingTalk){\n      rehStop();lateFrom=-1;" in mode
+    assert ("else if(endingTalk){\n      rehStop();presTimerStop();"
+            "lateFrom=-1;") in mode
     assert "if(startingTalk||endingTalk) presenterSync();" in mode
     # Back on the first shown slide is a no-op, never raw cur-1.
     assert "go(pv>=0?pv:cur);" in out

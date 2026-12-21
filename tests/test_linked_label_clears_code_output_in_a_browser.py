@@ -158,10 +158,11 @@ def test_a_new_clones_label_never_covers_the_codes_output(app):
     pg = app
     _item(pg, 0)
     _clone(pg)
-    # the clone is selected, a step up and across, over the first box
+    # the clone is selected, beside the first box and over nothing
     i, r = _check_under(pg)
     assert i == 4 and r["text"] == "One clone", (i, r)
-    assert _meet(r["items"]["4"]["box"], r["items"]["0"]["box"])
+    for k, it in r["items"].items():
+        assert k == "4" or not _meet(r["items"]["4"]["box"], it["box"]), (k, r)
     out = r["items"]["0"]["out"]
     assert not _meet(r["chip"], out), (r["chip"], out)
     assert pg.evaluate("document.querySelector('.annot-layer .an-item"
@@ -193,7 +194,12 @@ def test_a_caption_and_a_shape_keep_the_label_just_under(app, idx):
     _item(pg, idx)
     _clone(pg)
     i, r = _check_under(pg)
-    assert r["chip"][1] <= r["items"][str(i)]["box"][3] + 14, r
+    # just under it, or under the code box its place is over
+    under = [b["box"][3] for k, b in r["items"].items()
+             if int(k) == i or b["out"] is not None
+             and b["box"][0] < r["chip"][2] and b["box"][2] > r["chip"][0]
+             and b["box"][3] <= r["chip"][1]]
+    assert r["chip"][1] <= max(under) + 14, r
 
 
 def test_the_label_follows_a_run_and_a_new_line(app):

@@ -691,11 +691,9 @@ def _slide_lbls(pg, name):
 def _project_page(pg):
     """the project's own page (File control), its files' slides shown"""
     if not pg.evaluate("!!document.querySelector('#deck-folder')"):
-        click(pg, "#pjt-settings")
+        click(pg, "#sht-contents")
     pg.wait_for_function("!!document.querySelector('#deck-folder')",
                          timeout=10000)
-    pg.evaluate("""() => {const d=document.querySelector('.fdp-file-details');
-      if(d) d.open=true;}""")
     time.sleep(0.3)
 
 
@@ -715,8 +713,9 @@ def test_copy_to_another_file_takes_no_label(page):
     n0 = len(_slide_lbls(pg, INTRO))
     _project_page(pg)
     row = f"#deck-folder .fdp-row[data-deck='{METHODS}']"
-    click(pg, row + " .ct-ex")
-    click(pg, row + " .fdp-tile", 2)
+    click(pg, row + " .ct-go")
+    time.sleep(.6)
+    click(pg, "#fdp-pv .fdp-tile", 2)
     assert pg.evaluate("document.querySelector('.fdp-pick-t').textContent"
                        ).startswith("1 slide picked")
     click(pg, "#deck-folder .fdp-pick button", text="Copy to")

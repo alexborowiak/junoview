@@ -130,7 +130,7 @@ def test_the_presentations_are_the_panes_alone():
     # its title carries the count, and no repository is in it
     head = pane[pane.index('class="fs-head"'):]
     head = head[:head.index("</div>")]
-    assert "Presentations" in head and 'id="pj-pres-n"' in head
+    assert "Files" in head and 'id="pj-pres-n"' in head
     for gone in ("fs-tab", "fs-repo", "rp-tree", "rp-head", "pj-pres-fold",
                  "pj-repo-fold", "pj-repo-h"):
         assert gone not in pane, gone
@@ -246,11 +246,11 @@ def test_the_editor_has_its_door_and_steps_aside_for_the_pane():
     # ~1300px where Window is a button
     win = deck_html[deck_html.index('class="rbn-grp rbn-vpanels"'):]
     win = win[:win.index('<span class="rbn-lab">Panels</span>')]
-    assert 'id="vw-files"' in win and 'data-ic="present"' in win
+    assert 'id="vw-files"' in win and 'data-ic="folder"' in win
     assert win.index('id="vw-files"') < win.index('id="objects-btn"')
     # words plus an icon, never icon-only, and the word says what the pane
     # holds
-    assert "> Presentations</button>" in win
+    assert "> Files</button>" in win
     app_css = assets.load("css/app.css")
     assert "body{--deck-left:var(--presrail-w);}" in app_css
     wide = re.search(r"@media \(min-width:1000px\)\{\s*body\.files-open"

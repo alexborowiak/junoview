@@ -190,7 +190,7 @@ def test_from_a_template_and_a_quick_note_have_their_doors():
     assert "if(!n.due||n.bin||n.tpl) return;" in lift_fn(deck, "jnDueTick")
     assert "!n.arch&&!n.bin&&!n.tpl" in deck
     board = lift_fn(deck, "jnBoard")
-    assert "'Templates',count({view:'tpl'})" in board
+    assert 'data-place="tpl"' in assets.deck_html()
     assert "jnTplStrip(list,ps[0]);" in board
     # a daily note begins from the page's daily template; a type's new note
     # from the type's; an empty note given a type takes the type's

@@ -365,14 +365,17 @@ def test_the_bar_fits_light_and_narrow(site, light, w):
     try:
         bar = page.evaluate("""() => {const b=document.getElementById(
           'deck-sheets').getBoundingClientRect(),out=[];
-          for(const id of ['sht-more','sht-add','zoom-val','zoom-out','zoom-in']){
+          for(const id of ['sht-more','zoom-val','zoom-out','zoom-in']){
             const r=document.getElementById(id).getBoundingClientRect();
             out.push([id,Math.round(r.top),Math.round(r.right)]);}
           return {h:Math.round(b.height),right:Math.round(b.right),
             top:Math.round(b.top),btns:out,
+            add:!document.getElementById('sht-add').hidden,
             light:document.body.classList.contains('light')};}""")
         # The larger project tabs also give the bar a larger click target.
         assert bar["light"] == light and bar["h"] == 42
+        # Add puts a file in a project: a presentation of none has no Add
+        assert not bar["add"], bar
         # one row: every button on the bar's row and inside the window
         for _id, top, right in bar["btns"]:
             assert bar["top"] <= top <= bar["top"] + 36 and right <= w, bar

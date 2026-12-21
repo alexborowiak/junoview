@@ -61,7 +61,7 @@ def test_create_names_a_fresh_file_in_place_and_keeps_it():
     function renderPresRow(){}
     function renderFilm(){}
     function isLogbook(){return false;}
-    var deckLeft='';
+    var deckLeft='',deckLeftAt=0;
     function newKindOf(){return 'deck';}
     var NEW_SAYS={deck:'New presentation'};
     """ + fn + """

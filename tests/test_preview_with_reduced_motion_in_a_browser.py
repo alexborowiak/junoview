@@ -3,7 +3,7 @@
 
 On a computer that asks for reduced motion: Animation > Preview plays an
 entrance and a movement, Play from here plays a slide's clicks with their
-entrances, Apply to slides plays its preview, and a slide with a movement
+entrances, Animate slides plays its preview, and a slide with a movement
 on it stays still until it is asked to play.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
@@ -106,7 +106,7 @@ def test_apply_to_slides_plays_its_preview(open_deck):
     _tab(pg, "animation")
     pg.evaluate("[...document.querySelectorAll('#edit-tools button')].find("
                 r"b=>b.textContent.replace(/\s+/g,' ').trim()"
-                "==='Apply to slides').click()")
+                "==='Animate slides').click()")
     pg.wait_for_function("!document.getElementById('anr-dlg').hidden")
     pg.wait_for_timeout(500)
     pg.evaluate("document.getElementById('anr-play').click()")

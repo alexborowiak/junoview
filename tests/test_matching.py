@@ -59,9 +59,10 @@ def test_one_slide_can_be_given_to_several(out):
     """
     assert 'id="ms-dlg"' in out and 'id="ms-scope"' in out
     assert "window.SemDeckMatchMany=open;" in out
-    # it is the first row of the Match menu, above the existing pull
-    assert "push.innerHTML=bic('inherit')+' Copy layout to';" in out
-    assert "menuHead(m,'take the layout of');" in out
+    # it is the first row of the Match menu, above taking one from a slide
+    assert "    [['to','Copy this layout to'," in out
+    assert "     ['from','Take the layout of'," in out
+    assert "menuHead(m,'or take it from');" in out
 
 
 def test_the_model_slide_cannot_also_be_a_destination(out):
@@ -142,7 +143,7 @@ def test_layout_match_refuses_a_different_slide_without_disarming(out):
     branch = branch.split("if(matchArm.dir==='to'){")[0]
     guard = "if(matchArm.slide!==cur){"
     assert guard in branch
-    assert "back to slide '+(matchArm.slide+1)" in branch
+    assert "back to slide '+slideNo(matchArm.slide)" in branch
     # Refuse before reading current-slide geometry or applying captured
     # indexes, and do not cancel from the guard.
     assert branch.index(guard) < branch.index("var layer2=")
@@ -164,7 +165,7 @@ def test_the_bar_says_which_object_on_which_slide(out):
     assert 'id="match-cancel"' in out
     assert ("bar.hidden=!(matchArm&&matchArm.dir==='layout')&&!slideArm;"
             in out)
-    assert "'like <b>slide '+(slideArm.slide+1)+'</b>'" in out
+    assert "'like <b>slide '+slideNo(slideArm.slide)+'</b>'" in out
     # a sibling of .deck, which is fixed at z-index 100
     assert ".matchbar{position:fixed;top:0;left:0;right:0;z-index:150;}" in out
 

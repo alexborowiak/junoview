@@ -1075,6 +1075,8 @@
   function pageScopeSync(){
     var b=$('#page-scope'); if(!b) return;
     var one=pageScope()==='slide';
+    /* on a page alone there is nothing to choose */
+    b.hidden=((pres&&pres.slides)||[]).length<2;
     var t=b.querySelector('span');
     if(t) t.textContent=one?'This slide':'Every slide';
     b.setAttribute('aria-pressed',one.toString());
@@ -1214,7 +1216,7 @@
       if(!shows) return;
       var gl=document.createElement('div');
       gl.className='deck-ghost-slide'+(pf.as==='copies'?' is-content':'');
-      gl.dataset.slide='Slide '+(si+1);
+      gl.dataset.slide='Slide '+slideNo(si);
       gl.style.setProperty('--ghost',GHOST_COL[si%GHOST_COL.length]);
       /* ...and with nothing selected. renderAnnots keys `sel` on the
          global selAnnot whichever slide it is drawing, so the ghost of
@@ -1459,12 +1461,19 @@
     /* the chips live in the Background dropdown now, and it rebuilds
        itself each time it opens - nothing to sync here */
   }
+  /* a size by its short name, as its tile has it */
+  function pageShort(pg){
+    return String(pg.label||'').replace(/^(Poster|Slides)\s+/,'');
+  }
   function applyPage(){
     /* the editor dressed for the kind of deck on screen */
     if(typeof kindApply==='function') kindApply();
     /* a notes page's notes, as every render draws them */
     if(typeof jnPageSync==='function') jnPageSync();
     var pg=pageOf();
+    /* the folded button names the size, not which slides it is for */
+    var pz=deckEl.querySelector('.rbn-pagesize');
+    if(pz) pz.setAttribute('data-say',pageShort(pg));
     deckEl.style.setProperty('--page-ar',pg.aw+' / '+pg.ah);
     deckEl.classList.toggle('custom-page',pg.id!=='16x9');
     deckEl.classList.toggle('poster-page',!!pg.poster);
@@ -1664,7 +1673,8 @@
         /* written only when it changed: a rewritten label is a new text
            node to restyle and lay out again, on every slide change */
         if(zl.textContent!=='Zoom '+pct+'%') zl.textContent='Zoom '+pct+'%';
-        var ztt=deckZoom
+        var ztt=typeof isStarboard==='function'&&isStarboard()
+          ? 'Click to see everything on the board':deckZoom
           ? 'Click to fit the whole page in the window'
           : 'Fitted to the window — click to re-fit after scrolling';
         if(zl.title!==ztt) zl.title=ztt;
@@ -2658,7 +2668,7 @@
       function(){var b2=$('#dsg-std'); if(b2) b2.click();},
       'Things that should match but do not');
     cat('Content & wording','whole presentation',reviewLints().length,
-      bic('doc')+' Open For review',
+      bic('doc')+' Open the words for review',
       function(){var b3=$('#mi-review'); if(b3) b3.click();},
       'The words as Markdown for a reviewer, with points to check');
     cat('Accessibility','whole presentation',a11yFindings().length,
@@ -2983,8 +2993,8 @@
       row.className='pf-row pf-'+f.sev+' a11y-row';
       var go=document.createElement('button');
       go.type='button';go.className='a11y-go';
-      go.title='Go to slide '+(f.si+1);
-      go.innerHTML='<span class="pf-what">'+esc('Slide '+(f.si+1)+': '
+      go.title='Go to slide '+slideNo(f.si);
+      go.innerHTML='<span class="pf-what">'+esc('Slide '+slideNo(f.si)+': '
         +f.what)+'</span><span class="pf-why">'+esc(f.why)+'</span>';
       go.addEventListener('click',function(){a11yGo(f.si,f.i);});
       row.appendChild(go);

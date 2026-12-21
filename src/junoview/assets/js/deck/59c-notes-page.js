@@ -1,5 +1,5 @@
-/* 59c-notes-page.js: the notes page in the editor, File control's Notes,
-   the reminders, and notes brought in and taken out as files.
+/* 59c-notes-page.js: the notes page in the editor, the reminders,
+   and notes brought in and taken out as files.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
   /* ---- The notes page ----
@@ -39,6 +39,9 @@
     return true;
   }
   /* every render of a notes page (applyPage) */
+  /* each notes page's board as it was left, by the page's name: its place,
+     filters and table are there when its tab is come back to */
+  var jnPageKept={};
   function jnPageSync(){
     if(!isNotesPage()) return;
     var h=jnHostEl();
@@ -48,9 +51,12 @@
       jnPurge();
       jnPageFor=pres.name;
       h.className='deck-notes';
-      jnPageB=jnBoard(h,{kind:'page',ribbon:true,pages:function(){
+      var kept=jnPageKept[pres.name];
+      jnOver=(kept&&kept.over)||null;
+      jnPageB=jnBoard(h,{kind:'page',ribbon:true,like:kept,pages:function(){
         return isNotesPage()?[pres.name]:[];},
         taken:jnPageFocus,drawn:function(){jnHomeSync();}});
+      jnPageKept[pres.name]=jnPageB;
       jnPageFocus();
       jnHomeSync();
       return;
@@ -81,7 +87,7 @@
     var keep=(pres.cards||[]).filter(function(n){return !n.bin||n.bin>old;});
     if(keep.length!==(pres.cards||[]).length) pres.cards=keep;
   }
-  /* Search's Advanced, with what was typed there: true on a notes page */
+  /* Search's Find & replace, with what was typed there: true on a notes page */
   function jnFindOpen(words){
     if(!jnUp()) return false;
     jnPageB.find(typeof words==='string'?words:'');
@@ -111,7 +117,10 @@
     if(typeof jnPgOwns==='function'&&jnPgOwns(e)) return;
     if(t.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]')
        ||t.closest('.jn-ed')) return;      /* the note being taken's own keys */
-    var mine=h.contains(t)||t===document.body||t===deckEl||t===stage
+    /* (a ribbon button just pressed leaves the keys to the notes, unless a
+       note is being written) */
+    var rbn=!!t.closest('#edit-tools,.edit-tabs')&&!jnOnCard();
+    var mine=h.contains(t)||t===document.body||t===deckEl||t===stage||rbn
       ||(stage.contains&&stage.contains(t));
     if(!mine) return;
     var k=e.key,low=String(k).toLowerCase(),got=true;
@@ -140,9 +149,9 @@
          shut, say) */
       if(jnPageB.take) jnPageB.take.close();
       else if(jnPageB.sel.length) jnPageB.unsel();
-      /* a type's table stays: nothing is open over it to close */
-      else if(jnPageB.host.querySelector('.jn-tbl')) got=false;
-      else if(jnPageB.st.view!=='notes'||jnPageB.st.q) jnPageB.go('notes');
+      /* the filters first, then the place */
+      else if(jnPageB.filtered()) jnPageB.filt('clear');
+      else if(jnPageB.st.view!=='notes') jnPageB.go('notes');
       else got=false;
     }
     else if(low==='c') jnPageB.takeOpen('text');
@@ -168,7 +177,7 @@
     if(got){e.preventDefault();e.stopPropagation();return;}
     /* Tab, Enter on a card or a button, Page Down: theirs; nothing of it
        reaches the slide that is not on screen */
-    if(!h.contains(t)&&!/^(Tab|F\d+)$/.test(k)) e.stopPropagation();
+    if(!h.contains(t)&&!rbn&&!/^(Tab|F\d+)$/.test(k)) e.stopPropagation();
   }
   function jnPagePaste(e){
     if(!jnUp()||$('.jn-modal')) return;
@@ -204,12 +213,16 @@
   }
   /* Home's Import from Google Keep: a notes page, and what to choose */
   function newNotesKeep(){
-    deckLeaving();
-    pres={name:kindFreeName('Google Keep notes'),kind:'notes',cards:[],
-      slides:[emptySlide()]};
-    source='auto';cur=0;activePane=-1;
-    openDeck('edit');
-    setTimeout(jnImportKeep,60);
+    jnAskKeep(function(fs){
+      if(!fs||!fs.length) return;
+      deckLeaving();
+      var back=deckLeft,at=deckLeftAt,name=kindFreeName('Google Keep notes');
+      pres={name:name,kind:'notes',cards:[],slides:[emptySlide()]};
+      source='auto';cur=0;activePane=-1;
+      openDeck('edit');
+      Promise.resolve(jnImport(fs)).then(function(n){
+        if(!n&&pres&&pres.name===name) newFileDrop(name,back,at);});
+    });
   }
   /* ---- what a listing draws for one: its first notes as small cards ---- */
   function jnMini(d,max){
@@ -232,69 +245,7 @@
     return w;
   }
 
-  /* ---- File control's Notes ----
-     Under the files, over Settings, in every project: every note of every
-     notes page in it, and Take a note, which makes the project its notes
-     page when the first note is kept. The board is kept while the page is
-     drawn again round it. */
-  var jnCtl=null;
-  function jnControl(nm){
-    var ov=$('#deck-folder');
-    if(!jnCtl||jnCtl.nm!==nm||jnCtl.ov!==ov){
-      var el=jnEl('div','fdp-notes');
-      jnCtl={nm:nm,el:el,ov:ov,B:null,n:null,open:null};
-      jnCtl.B=jnBoard(el,{kind:'control',
-        pages:function(){return jnProjPages(nm);},
-        lazy:function(){return jnProjNewPage(nm);},
-        open:function(p){jnControlOpen(nm,p);},
-        drawn:function(){jnControlSay(nm);},
-        /* the page's own list of the files */
-        taken:function(){if($('#deck-folder')) folderPageDraw();}});
-    }
-    var C=jnCtl,sec=jnEl('details','fdp-notes-set');
-    sec.open=fdpPref('notes')!=='shut';
-    var s=jnEl('summary','fdp-notes-title','Notes');
-    C.n=jnEl('span','fdp-notes-n');s.appendChild(C.n);
-    C.open=jnBtn(bic('notes'),'Open notes page','',function(){
-      var p=jnProjPages(nm);
-      if(p.length===1) jnControlOpen(nm,p[0]);},'fdp-notes-open');
-    /* a button in a heading that folds: the press is the button's */
-    C.open.addEventListener('click',function(e){e.preventDefault();});
-    s.appendChild(C.open);
-    sec.appendChild(s);
-    sec.appendChild(C.el);
-    sec.addEventListener('toggle',function(){
-      fdpPrefSet('notes',sec.open?'':'shut');
-      if(sec.open) C.B.laySoon();
-    });
-    /* on the page before it is drawn: its columns are measured */
-    setTimeout(function(){
-      if(jnCtl===C&&C.el.isConnected&&!C.B.take) C.B.draw();},0);
-    jnControlSay(nm);
-    return sec;
-  }
-  function jnControlOpen(nm,p){folderPageClose();projTabShow(nm,'d:'+p);}
-  /* how many, in the heading and on the notes pages' own rows */
-  function jnControlSay(nm){
-    var C=jnCtl;
-    if(!C||C.nm!==nm||!C.n) return;
-    var ps=jnProjPages(nm),all=0;
-    ps.forEach(function(p){
-      var n=jnPick(jnNotesOf(p),{view:'notes'}).length;
-      all+=n;
-      $$('#deck-folder .fdp-row[data-deck]').forEach(function(r){
-        if(r.dataset.deck!==p) return;
-        var c=r.querySelector('.ct-c-n'),t=c&&c.firstChild,
-          ex=r.querySelector('.ct-ex'),u=c&&c.querySelector('.fdp-unit');
-        if(t&&t.nodeType===3&&t.nodeValue!==String(n)) t.nodeValue=String(n);
-        if(u) u.textContent=n===1?'note':'notes';
-        if(ex) ex.disabled=!n;
-      });
-    });
-    C.n.textContent=all?String(all):'';
-    C.open.hidden=ps.length!==1;
-    if(ps.length===1) C.open.title='Open the notes page “'+jnPageName(ps[0])+'”';
-  }
+  /* ---- A project's own notes page ---- */
   /* a notes page made in project `nm`, without leaving what is on screen */
   function jnProjNewPage(nm){
     var name=binderFreeName(nm+' - Notes');
@@ -306,11 +257,6 @@
     if(typeof gdProjFile==='function') gdProjFile(nm,name);
     return name;
   }
-  /* a note being written there: the page is not drawn again under it */
-  function jnControlBusy(nm){
-    return !!(jnCtl&&jnCtl.nm===nm&&jnCtl.el.isConnected&&jnCtl.B&&jnCtl.B.take);
-  }
-
   /* ---- The reminders ------------------------------------------------------
      Said while Junoview is open, once each: a toast with the note behind
      it. A note says when it was told (`told`), so a reminder is not said
@@ -534,6 +480,10 @@
       /* the newest at the top, in the order they were edited */
       jnDo(page,r.notes.slice().reverse().map(function(n){
         return {k:'put',note:n};}));
+      /* in sight: neither a place nor a filter hides what came in */
+      if(jnUp()&&pres.name===page&&(jnPageB.st.view!=='notes'||jnPageB.filtered()))
+        jnPageB.go('notes');
+      setTimeout(pjRender,450);       /* its count, once it is kept */
       /* (design pass 23: 12 imported and 10 on the page -- the toast says
          where the other notes are) */
       var ar=r.notes.filter(function(n){return n.arch&&!n.bin;}).length,
@@ -554,12 +504,13 @@
     i.addEventListener('change',function(){fn(i.files);i.remove();});
     i.click();
   }
-  function jnImportKeep(){
+  function jnImportKeep(){jnAskKeep(jnImport);}
+  function jnAskKeep(fn){
     askYes({title:'Import from Google Keep',
       what:'At takeout.google.com, choose Keep only and download the .zip. Choose '
         +'that .zip here, or the .json files inside it.',
       ok:'Choose the files',cancel:'Cancel'},function(y){
-      if(y===true) jnAskFiles('.zip,.json,image/*',function(fs){jnImport(fs);});
+      if(y===true) jnAskFiles('.zip,.json,image/*',function(fs){fn(fs);});
     });
   }
   function jnImportText(){
@@ -777,6 +728,10 @@
     if(!jnPageB) return [];
     return jnPageB.sel.length?jnPageB.sel.slice():jnPageB.shown();
   }
+  /* a notes page with nothing on it (what is in its bin aside) */
+  function jnNoNotes(page){
+    return !jnNotesOf(page).some(function(n){return !n.bin;});
+  }
   function jnHomeSync(){
     if(!deckEl) return;
     var on=jnOnCard(),B=jnPageB;
@@ -787,19 +742,22 @@
        select -- Dates, the graph, an empty page -- not two greyed buttons;
        a table's rows are selected as cards are) */
     var nocards=!on&&!!B&&isNotesPage()&&!B.shown().length;
-    /* and Filter makes way on a page with no notes yet: four menus of
-       nothing to filter */
-    var bare=nocards&&B.st.view!=='bin'&&!jnNotesOf(pres.name).some(
-      function(n){return !n.bin;});
+    /* no layouts and no Search over a page with no notes */
+    var nonotes=!!B&&isNotesPage()&&jnNoNotes(pres.name);
+    /* and Filter and Arrange make way where there is nothing to filter or
+       put in order: a page with no notes yet */
+    var bare=nonotes&&nocards;
     /* the ribbon's Selected group: any notes selected, the bin's too */
     var selon=!on&&!!B&&isNotesPage()&&B.sel.length>0;
     if(deckEl.classList.contains('jn-oncard')!==on
        ||deckEl.classList.contains('jn-picked')!==picked
        ||deckEl.classList.contains('jn-selon')!==selon
        ||deckEl.classList.contains('jn-nocards')!==nocards
+       ||deckEl.classList.contains('jn-nonotes')!==nonotes
        ||deckEl.classList.contains('jn-bare')!==bare){
       deckEl.classList.toggle('jn-oncard',on);
       deckEl.classList.toggle('jn-bare',bare);
+      deckEl.classList.toggle('jn-nonotes',nonotes);
       deckEl.classList.toggle('jn-picked',picked);
       deckEl.classList.toggle('jn-selon',selon);
       deckEl.classList.toggle('jn-nocards',nocards);
@@ -824,6 +782,7 @@
     }
     /* (a note open: none of these groups shows) */
     if(on) return;
+    jnPlacesSync(B);
     var sel=B.sel,bin=B.st.view==='bin';
     var shown=B.shown(),all=!!shown.length&&sel.length===shown.length;
     set('jn-c-all',!shown.length,all,all?'Unselect every note (Esc)'
@@ -836,34 +795,60 @@
     set('jn-c-fold',!fl.length||bin,folded,(folded?'Show the whole of ':
       'Show only the headings of ')+(sel.length?'the selected notes'
       :'every note shown (or select some first)'));
-    var st=B.st,tv=st.view==='type';
-    set('jn-f-lab',bin,!!st.tag,st.tag?'Only the notes labelled \u201c'+st.tag
+    var st=B.st;
+    set('jn-f-lab',false,!!st.tag,st.tag?'Only the notes labelled \u201c'+st.tag
       +'\u201d: click to change':'Only the notes with a label');
-    var ty=st.ntype&&!tv?(st.ntype==='note'?{name:'Note'}
+    var ty=st.ntype?(st.ntype==='note'?{name:'Note'}
       :jnTypeOf(pres.name,st.ntype)):null;
-    set('jn-f-type',bin||tv,!!ty,ty?'Only the notes of the type '+ty.name
-      +': click to change':tv?'Notes of one type. Notes, at the side, shows '
-        +'all':'Only the notes of a type');
+    set('jn-f-type',false,!!ty,ty?'Only the notes of the type '+ty.name
+      +': click to change':'Only the notes of a type');
     var has=jnHasKinds().filter(function(k){return k[0]===st.type;})[0];
-    set('jn-f-has',bin,!!has,has?'Only the '+has[2].toLowerCase()
-      +': click to change':'Only notes with a checklist, pictures, links or a '
-        +'reminder');
+    set('jn-f-has',false,!!has,has?'Only the '+has[2].toLowerCase()
+      +': click to change':'Only notes with a checklist, pictures or links');
     var col=st.color?(st.color==='none'?'No colour':jnColor(st.color)[1]):'';
-    set('jn-f-col',bin,!!col,col?'Only the notes: '+col.toLowerCase()
+    set('jn-f-col',false,!!col,col?'Only the notes: '+col.toLowerCase()
       +': click to change':'Only the notes of a colour');
-    /* Clear is there only with a filter on to clear: a greyed Clear is a
-       button waiting for nothing */
-    var clr=document.getElementById('jn-f-clear'),
-      none=!(st.q||st.tag||st.type||st.color||(st.ntype&&!tv));
-    if(clr&&clr.hidden!==none){clr.hidden=none;rbnRegroupFor(clr);}
+    /* a filter is there while some note has what it filters by, and Saved
+       views while there is one */
+    var live=jnNotesOf(pres.name).filter(function(n){
+      return !n.tpl&&(bin||!n.bin);}),moved=false;
+    function some(f){return live.some(f);}
+    [['jn-f-lab',st.tag||some(function(n){return (n.labels||[]).length;})],
+     ['jn-f-type',st.ntype||some(function(n){return n.type;})],
+     ['jn-f-has',st.type||some(function(n){return n.items||(n.pics||[]).length
+       ||jnHasLink(n);})],
+     ['jn-f-col',st.color||some(function(n){return n.color;})],
+     ['jn-f-views',jnViewsOf(pres.name).length]].forEach(function(x){
+      var b=document.getElementById(x[0]);
+      if(b&&b.hidden===!!x[1]){b.hidden=!x[1];moved=true;}
+    });
+    if(moved) rbnRegroupFor(document.getElementById('jn-f-lab'));
+  }
+  /* Show: the places with a note in them, how many, and the one on screen
+     pressed. A page whose notes are all in Notes has nothing to choose, so
+     the group makes way (deck.css jn-oneplace). */
+  function jnPlacesSync(B){
+    var all=jnNotesOf(pres.name),any=false,moved=false;
+    $$('#jn-places [data-place]').forEach(function(b){
+      var v=b.dataset.place,n=jnPick(all,{view:v}).length,
+        on=(B.st.view===v),off=v!=='notes'&&!n&&!on;
+      if(v!=='notes'&&!off) any=true;
+      if(b.hidden!==off){b.hidden=off;moved=true;}
+      b.setAttribute('aria-pressed',String(on));
+      var c=b.querySelector('.jn-pn'),w=n?String(n):'';
+      if(c&&c.textContent!==w){c.textContent=w;moved=true;}
+    });
+    if(deckEl.classList.contains('jn-oneplace')===any){
+      deckEl.classList.toggle('jn-oneplace',!any);moved=true;}
+    if(moved) rbnRegroupFor(document.getElementById('jn-p-notes'));
   }
   /* A filter's pop-up lists what the page's notes use, and the one on:
      a row for a type, colour or kind no note has finds nothing. A test
      for its rows ([value, ...]) by `what`: ntype, color or type (Has). */
   function jnFiltUsed(what,cur){
-    var u={};
+    var u={},bin=!!jnPageB&&jnPageB.st.view==='bin';
     jnNotesOf(pres.name).forEach(function(n){
-      if(n.bin||n.tpl) return;
+      if(!!n.bin!==bin||n.tpl) return;
       if(what==='ntype') u[n.type||'note']=1;
       else if(what==='color') u[n.color||'none']=1;
       else {
@@ -882,6 +867,12 @@
       ['link','link','Web links'],['due','clock','Reminders'],
       ['day','calendar','Daily notes']];
   }
+  /* the ones Home's Has offers: Reminders and Daily notes are places there
+     (Show), and a saved view may still keep one */
+  function jnHasOffered(cur){
+    return jnHasKinds().filter(function(k){
+      return k[0]===cur||!/^(due|day)$/.test(k[0]);});
+  }
   /* a filter's pop-up: `rows` [[value, icon html, words, paint]], the one
      on now marked, and "Any" first */
   function jnFiltMenu(btn,head,any,rows,cur,fn){
@@ -897,9 +888,18 @@
       q.setAttribute('aria-label',say);
       m.appendChild(q);
     }
+    if(!rows.length){
+      m.appendChild(jnEl('p','jn-none-s',{Label:'No note has a label yet',
+        Type:'No note has a type yet',Colour:'No note has a colour yet'}[head]
+        ||'Nothing to filter by yet'));
+      jnMenuAt(btn,m);
+      return;
+    }
     [['',bic('exit'),any,null]].concat(rows).forEach(function(r){
       var b=pjtMenuRow(m,r[1],r[2],function(){fn(r[0]);});
       if(r[3]) jnPaint(b,r[3]);
+      /* a tag under another (#project/alpha) is under it here too */
+      if(r[4]){b.classList.add('jn-nav-sub');b.style.setProperty('--jn-d',r[4]);}
       if(r[0]===(cur||'')){b.classList.add('on');b.setAttribute('aria-current','true');}
       bs.push([b,String(r[2]).toLowerCase()]);
     });
@@ -921,8 +921,8 @@
     jnMenuAt(btn,m);
     if(q) setTimeout(function(){try{q.focus();}catch(e){}},30);
   }
-  /* Home's Search and View, and View's Order, are the board's own
-     controls, on the ribbon. A notes page's board is drawn again for each
+  /* Home's Search, View and Sort are the board's own controls, on the
+     ribbon. A notes page's board is drawn again for each
      page opened, and the ribbon's controls are there for good, so they are
      bound once, here, and act on the board on screen (59b jnBoard: qInput,
      qKey, qFocus, qBlur, view). */
@@ -944,11 +944,10 @@
     if(jnGraphOnFor(B)) jnGraphSet(B,false);
     B.view(v);
   }
-  /* View's Order ▾: the orders File control's Notes has in a list (59b
-     JN_SORTS), the one on now ticked */
+  /* Home's Sort ▾: the orders (59b JN_SORTS), the one on now ticked */
   function jnSortMenu(b){
     var m=jnMenu('jn-sortmenu'),cur=jnPref('sort','mine');
-    menuHead(m,'Order');
+    menuHead(m,'Sort by');
     JN_SORTS.forEach(function(s){
       var r=pjtMenuRow(m,'',s[1],function(){
         jnFoldShut(b);jnPrefSet('sort',s[0]);jnBoardsDraw();});
@@ -981,11 +980,11 @@
         if(!jnPageB) return;
         /* only the labels some note wears */
         var live=jnNotesOf(pres.name).filter(function(n){return !n.bin&&!n.tpl;});
-        jnFiltMenu(b,'Label','Any label',jnPageB.labels().filter(function(l){
-          return l===jnPageB.st.tag||live.some(function(n){
-            return typeof jnWears==='function'?jnWears(n,l)
-              :(n.labels||[]).indexOf(l)>=0;});}).map(function(l){
-          return [l,bic('tag'),l,null];}),jnPageB.st.tag,function(v){
+        jnFiltMenu(b,'Label','Any label',jnLabelTree(jnPageB.labels())
+          .filter(function(t){
+            return t.l===jnPageB.st.tag||live.some(function(n){
+              return jnWears(n,t.l);});}).map(function(t){
+          return [t.l,bic('tag'),t.name,null,t.d];}),jnPageB.st.tag,function(v){
           jnPageB.filt('tag',v);});
       },
       'jn-f-type':function(b){
@@ -998,7 +997,7 @@
       },
       'jn-f-has':function(b){
         if(!jnPageB) return;
-        jnFiltMenu(b,'Has','Any note',jnHasKinds().map(function(k){
+        jnFiltMenu(b,'Has','Any note',jnHasOffered(jnPageB.st.type).map(function(k){
           return [k[0],bic(k[1]),k[2],null];}).filter(jnFiltUsed('type',
             jnPageB.st.type)),jnPageB.st.type,function(v){
           jnPageB.filt('type',v);});
@@ -1010,9 +1009,8 @@
             jnFiltUsed('color',jnPageB.st.color)),
           jnPageB.st.color,function(v){jnPageB.filt('color',v);});
       },
-      'jn-f-clear':function(){if(jnPageB) jnPageB.filt('clear');},
       /* saved views (59l) */
-      'jn-f-save':function(){if(jnPageB) jnViewSave(jnPageB,pres.name);},
+      'jn-f-views':function(b){if(jnPageB) jnViewsMenu(b,jnPageB,pres.name);},
       'jn-view-save':function(){if(jnPageB) jnViewSave(jnPageB,pres.name);},
       'jn-view-edit':function(){if(jnPageB) jnEditViews(jnPageB,pres.name);},
       /* Home's Calendar ▾, while the calendar steps aside (59g), and
@@ -1020,6 +1018,11 @@
       'jn-calpop':function(b){if(jnPageB) jnCalPop(jnPageB,b);},
       'jn-sort':function(b){jnSortMenu(b);}
     };
+    /* Show's places (jnPlacesSync) */
+    $$('#jn-places [data-place]').forEach(function(b){
+      acts[b.id]=function(){
+        jnFoldShut(b);if(jnPageB) jnPageB.go(b.dataset.place);};
+    });
     $$('#jn-views [data-view]').forEach(function(b){
       acts[b.id]=function(){jnFoldShut(b);jnHomeView(b.dataset.view);};
     });

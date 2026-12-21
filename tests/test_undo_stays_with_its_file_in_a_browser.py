@@ -210,8 +210,9 @@ def test_a_slide_moved_between_files_ends_their_steps(page, shown):  # noqa: F81
     assert _undo_on(pg)
     _control(pg)
     row = "#deck-folder .fdp-row[data-deck='Climate - %s'] "
-    click(pg, row % "Intro" + ".ct-ex")
-    click(pg, row % "Intro" + ".fdp-tile", 0)
+    click(pg, row % "Intro" + ".ct-go")
+    time.sleep(0.6)
+    click(pg, "#fdp-pv .fdp-tile", 0)
     time.sleep(0.4)
     click(pg, "#deck-folder .fdp-pick button", text="Move to")
     click(pg, ".sh-menu .vw-opt", text="Methods")

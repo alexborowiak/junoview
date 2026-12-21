@@ -1724,10 +1724,10 @@
       s.position='fixed';s.zIndex='240';s.right='auto';s.bottom='auto';
       var r=btn.getBoundingClientRect(),mw=menu.offsetWidth||170;
       s.left=Math.max(8,Math.min(r.left,window.innerWidth-mw-8))+'px';
-      var mh=menu.offsetHeight||0,top=r.bottom+4;
-      if(mh&&top+mh>window.innerHeight-8)
-        top=Math.max(8,Math.min(r.top-4-mh,window.innerHeight-mh-8));
+      /* under its button always: a window too short scrolls it */
+      var top=r.bottom+4;
       s.top=top+'px';
+      s.maxHeight=Math.max(120,window.innerHeight-top-8)+'px';
     }
     btn.addEventListener('click',function(){
       if(!menu.hidden){shut();return;}
@@ -1764,7 +1764,7 @@
     });
   }
   /* The collection on screen has rows of its own in File: Rename and
-     Delete. Set in capture on File, before its own click opens and
+     Delete; so has a notebook. Set in capture on File, before its own click opens and
      places the menu, so the menu is measured with them. */
   function fileColRowsBoot(){
     var btn=$('#app-file'),menu=$('#app-file-menu');
@@ -1778,7 +1778,19 @@
       menu.dataset.col=nm;
       $$('.jv-col-head,.jv-col-rename,.jv-col-del',menu).forEach(
         function(e){e.hidden=!nm;});
+      var nb=!!(sh&&sh.el&&!sh.el.hidden&&!sh.collection&&!sh.repo&&!sh.trace
+        &&!document.body.classList.contains('welcoming'));
+      $$('.jv-nb-head,.jv-nb-row',menu).forEach(
+        function(e){e.hidden=!nb;});
     },true);
+    $$('.jv-nb-row',menu).forEach(function(r){
+      r.addEventListener('click',function(){
+        var to=r.dataset.press&&document.getElementById(r.dataset.press);
+        if(!r.dataset.press){closeNotebook(APP.active);return;}
+        /* (after this click: what it opens shuts on a click outside it) */
+        if(to) setTimeout(function(){to.click();},0);
+      });
+    });
     $$('.jv-col-rename,.jv-col-del',menu).forEach(function(r){
       r.addEventListener('click',function(){
         var nm=menu.dataset.col,C=window.SemCollect;
@@ -1827,7 +1839,8 @@
       syncDocTitle();
       var strip=topTabstrip; if(!strip) return;
       var cur=strip.querySelector(
-        document.body.classList.contains('slide-editing')
+        document.body.classList.contains('proj-files')?'.tg-head.current'
+          :document.body.classList.contains('slide-editing')
           ?'.top-pres-tab.current:not(.pz-lead)':'.tab.current');
       if(!cur){tabEdges();return;}
       /* nothing to scroll when the strip holds all its tabs */
@@ -1849,7 +1862,8 @@
      scrollbar, so nothing else says they are there) */
   function tabEdges(){
     var s=topTabstrip; if(!s) return;
-    var l=s.scrollLeft>1,r=s.scrollLeft+s.clientWidth<s.scrollWidth-1;
+    /* (a group's line reaches 2px past its last tab) */
+    var l=s.scrollLeft>1,r=s.scrollLeft+s.clientWidth<s.scrollWidth-3;
     if(s.classList.contains('more-l')!==l) s.classList.toggle('more-l',l);
     if(s.classList.contains('more-r')!==r) s.classList.toggle('more-r',r);
     /* All tabs, while some tab is out of sight */
@@ -1879,7 +1893,8 @@
       var cur=strip.querySelector(b.contains('slide-editing')
         ?'.top-pres-tab.current:not(.pz-lead)':'.tab.current');
       var t=cur&&cur.querySelector('.tab-t');
-      nm=t?(t.getAttribute('data-t')||t.textContent||'').trim():'';
+      nm=b.contains('proj-files')?projFilesName()
+        :t?(t.getAttribute('data-t')||t.textContent||'').trim():'';
     }
     var want=nm?nm+' \u2014 Junoview':docTitle0;
     if(document.title!==want) document.title=want;
@@ -2061,9 +2076,25 @@
       var g=own.call(lay.of,k)?lay.of[k]:'';
       return own.call(gs,g)?g:'';
     }
+    /* A project has one place on the row, whichever way it is shown: its
+       own tab ("pres:" and its name) while another file is on screen, the
+       group of its open files while it is. Both stand at the first place
+       either was given, so the row keeps its order as you go in and out
+       of the project. */
+    function proj(k){
+      if(grp(k).indexOf('project:')===0) return grp(k);
+      var id=k.indexOf('pres:')===0
+        ?'project:'+encodeURIComponent(k.slice(5)):'';
+      return own.call(gs,id)?id:'';
+    }
+    var first={};
+    lay.order.forEach(function(k,i){
+      var p=proj(k);if(p&&!own.call(first,p)) first[p]=i;});
     var sorted=keys.map(function(k,i){
-      return {k:k,i:own.call(at,k)?at[k]:n+i};
-    }).sort(function(a,b){return a.i-b.i;}).map(function(x){return x.k;});
+      var p=proj(k),j=own.call(at,k)?at[k]:n+i;
+      return {k:k,i:p&&own.call(first,p)?first[p]:j,j:j};
+    }).sort(function(a,b){return a.i-b.i||a.j-b.j;})
+      .map(function(x){return x.k;});
     var out=[],done={};
     sorted.forEach(function(k){
       var g=grp(k);
@@ -2101,9 +2132,14 @@
     return tabsNorm({order:lay.order.concat(add),groups:lay.groups,
       of:lay.of});
   }
-  /* a tab closed: out of the order, still in its group for next time */
+  /* a tab closed: out of the order, still in its group for next time. A
+     project's tab closed takes its files' places with it (tabsSeq gives
+     them one), so it opens again at the end, as any file does. */
   function tabsForget(lay,key){
-    return tabsNorm({order:lay.order.filter(function(k){return k!==key;}),
+    var id=key.indexOf('pres:')===0
+      ?'project:'+encodeURIComponent(key.slice(5)):'';
+    return tabsNorm({order:lay.order.filter(function(k){
+      return k!==key&&!(id&&lay.of[k]===id);}),
       groups:lay.groups,of:lay.of});
   }
   /* a presentation renamed is the same tab: its place and group go too */
@@ -2412,7 +2448,10 @@
        presentation opened over it is (its tab is the lit one then) */
     var rs=tgRepoStem(g.id);
     var on=(atGroup===g.id||(!!rs&&APP.active===rs&&!atHome&&!atGroup))
-      &&!document.body.classList.contains('slide-editing');
+      &&!document.body.classList.contains('slide-editing')
+      /* (a project's name while its File control is up) */
+      ||(isProj&&document.body.classList.contains('proj-files')
+        &&g.name===projFilesName());
     if(h.classList.contains('current')!==on) h.classList.toggle('current',on);
     if(on) h.setAttribute('aria-current','page');
     else h.removeAttribute('aria-current');
@@ -2430,6 +2469,9 @@
     if(ch&&ch.title!==ct) ch.title=ct;
     return h;
   }
+  /* the project whose File control is on screen (the editor writes it on
+     the body, 57w projUpSync), '' with none */
+  function projFilesName(){return document.body.dataset.projFiles||'';}
   /* A repository's tab in the group named after it says Repository: the
      chip before it already names it, and the name twice reads as two
      things. Anywhere else it carries the repository's name. */
@@ -2508,6 +2550,7 @@
             });
             head._projClose=pc;
           }
+          tgColour(head._projClose,gs[e.g]);
           var pt='Close the project “'+(gs[e.g].name||'')+'”';
           if(head._projClose.title!==pt){
             head._projClose.title=pt;
@@ -2597,8 +2640,25 @@
     keys.forEach(function(key){
       if(lay.of[key]!==id){lay=tabsJoin(lay,key,id);changed=true;}
     });
+    /* `keys` is the project's own order, the one along the bottom too */
+    var at=[],order=lay.order.slice(),want;
+    order.forEach(function(k,i){if(keys.indexOf(k)>=0) at.push(i);});
+    want=keys.filter(function(k){return order.indexOf(k)>=0;});
+    if(at.some(function(i,j){return order[i]!==want[j];})){
+      at.forEach(function(i,j){order[i]=want[j];});
+      lay=tabsNorm({order:order,of:lay.of,groups:lay.groups});
+      changed=true;
+    }
     if(changed) tabsKeep(lay);
   };
+  /* ...and a project's tab moved along the top moves along the bottom */
+  function tabsProjTell(lay){
+    if(!APP.projTabsOrder) return;
+    lay.groups.forEach(function(g){
+      if(g.id.indexOf('project:')===0) APP.projTabsOrder(g.name,
+        lay.order.filter(function(k){return lay.of[k]===g.id;}));
+    });
+  }
   /* ...and a project renamed keeps its group, with its colour and place,
      under the new name, rather than a new group of another colour */
   APP.tabsProjectRenamed=function(old,nm){
@@ -2666,7 +2726,8 @@
       tabsChange(tabsUngroup(tabsLay(),id));
   };
   /* a change made here, and the strip it was made in kept in view */
-  function tabsChange(lay){tabsKeep(lay);tabsArrange();keepTabInView();}
+  function tabsChange(lay){
+    tabsKeep(lay);tabsProjTell(tabsLay());tabsArrange();keepTabInView();}
   function tabsNow(strip){
     var u=tabsUnits(strip);
     return {u:u,lay:tabsSeen(tabsLay(),u.keys),lit:tabsLit(u)};
@@ -3188,6 +3249,8 @@
        the project in File control, never by moving its tab, so a file of
        one has no group rows and no tab is offered a project's group */
     var inProj=!!tgProjName(cur);
+    if(inProj&&APP.projTabMenu
+       &&APP.projTabMenu(el.dataset.pfile||'d:'+el.dataset.pres,x,y)) return;
     if(!inProj) row('group','Add to new group',function(){tgNewWith(strip,k);});
     if(!inProj) tabsGroupsOpen(lay,now0.u.keys,cur).forEach(function(g){
       if(tgProjName(g.id)) return;
@@ -3242,6 +3305,69 @@
     if(first) try{first.focus({preventScroll:true});}catch(e){}
   }
 
+  /* the same box with rows of its own ([icon, words, what it does], or
+     null for a line), at the pointer; `from` has the keyboard back */
+  function tmRows(from,rows,x,y,label){
+    tmShut(false);
+    if(!tmEl){
+      tmEl=document.createElement('div');
+      tmEl.className='tm-menu';document.body.appendChild(tmEl);
+      tmEl.setAttribute('role','menu');
+    }
+    tmEl.setAttribute('aria-label',label);
+    tmEl.innerHTML='';
+    rows.forEach(function(r){
+      var b=document.createElement(r?'button':'div');
+      if(!r){b.className='tm-sep';b.setAttribute('role','separator');}
+      else {
+        b.type='button';b.className='tm-row';
+        b.setAttribute('role','menuitem');
+        b.innerHTML=bic(r[0]);
+        var t=document.createElement('span');t.textContent=r[1];
+        b.appendChild(t);
+        b.addEventListener('click',function(e){
+          e.stopPropagation();tmShut(false);r[2]();});
+      }
+      tmEl.appendChild(b);
+    });
+    tmFrom=from;tmEl.hidden=false;
+    var s=tmEl.style,w=tmEl.offsetWidth,h=tmEl.offsetHeight;
+    s.left=Math.max(8,Math.min(x,window.innerWidth-w-8))+'px';
+    s.top=Math.max(8,Math.min(y,window.innerHeight-h-8))+'px';
+    document.addEventListener('pointerdown',tmOutside,true);
+    window.addEventListener('keydown',tmKey,true);
+    var first=tmEl.querySelector('.tm-row');
+    if(first) try{first.focus({preventScroll:true});}catch(e){}
+  }
+  /* ---- A Home row's menu ----
+     What its own buttons do, in words, with Rename. */
+  function homeRowMenu(row,x,y){
+    function press(q){
+      var b=row.querySelector(q);
+      return b?function(){b.click();}:null;}
+    var file=row.dataset.file,proj=row.dataset.project,rows=[],
+      ren=file?APP.deckRename:proj?APP.deckFolderRename:null,
+      fold=row.querySelector('.recent-fold'),pin=press('.recent-pin'),
+      off=row.querySelector('.recent-x:not(.recent-bin)'),
+      bin=press('.recent-bin');
+    rows.push(['open','Open',function(){
+      if(proj&&APP.deckFolderOpen){APP.deckFolderOpen(proj,'');goHome(false);}
+      else row.click();}]);
+    if(fold) rows.push(['folder','Open its project',press('.recent-fold')]);
+    if(ren) rows.push(['text','Rename',function(){
+      ren(file||proj,function(){
+        if(proj) renderWelcomeFolders(); else renderWelcomePres();});}]);
+    if(pin) rows.push(['pin',row.classList.contains('pinned')?'Unpin':'Pin',
+      pin]);
+    if(off||bin) rows.push(null);
+    if(off) rows.push([/^Show/.test(off.title)?'eye':'exit',
+      /^Show/.test(off.title)?'Show on this list again'
+        :'Remove from this list',function(){off.click();}]);
+    if(bin) rows.push(['trash','Delete',bin]);
+    pvCardHide();
+    tmRows(row,rows,x,y,'File');
+  }
+
   /* ---- Every open tab, when they do not all fit ----
      All tabs lists them in the tab menu's box; a row goes to its tab and
      brings it into the row. */
@@ -3256,16 +3382,19 @@
     tmEl.setAttribute('aria-label','All tabs');
     tmEl.innerHTML='';
     var seen=[];
-    $$('.tab-t',strip).forEach(function(t){
-      var el=t.closest('.top-pres-tab,.tab');
+    $$('.tab-t,.tg-head:is(.tg-project,.tg-repo)',strip).forEach(function(t){
+      var isHead=t.classList.contains('tg-head');
+      var el=isHead?t:t.closest('.top-pres-tab,.tab');
+      if(isHead) t=t.querySelector('.tg-name');
       if(!el||seen.indexOf(el)>=0||!el.getClientRects().length) return;
       seen.push(el);
       var nm=(t.getAttribute('data-t')||t.textContent||'').trim();
       if(!nm) return;
       var b=document.createElement('button');
       b.type='button';b.className='tm-row';b.setAttribute('role','menuitem');
-      var ic=el.querySelector('i[data-ic],svg');
-      b.innerHTML=ic?ic.outerHTML:bic('doc');
+      var ic=isHead?null:el.querySelector('i[data-ic],svg');
+      b.innerHTML=ic?ic.outerHTML
+        :bic(!isHead?'doc':el.classList.contains('tg-repo')?'repo':'folder');
       var s=document.createElement('span');s.textContent=nm;b.appendChild(s);
       if(el.classList.contains('current')) b.setAttribute('aria-current','page');
       b.addEventListener('click',function(e){
@@ -3548,8 +3677,13 @@
     return $$('.tm-menu:not([hidden]),.sh-menu:not([hidden]),.tab-dragging,'
       +'.sht-dragging').some(function(m){return m.getClientRects().length>0;});
   }
+  var lookPress=null;
   function lookMove(e){
     if(e.pointerType&&e.pointerType!=='mouse') return;
+    /* a press moved the tabs under a mouse that is where it was: the tab
+       it is over now was not pointed at */
+    if(lookPress&&lookPress[0]===e.clientX&&lookPress[1]===e.clientY) return;
+    lookPress=null;
     var s=lookTabOf(e.target);
     if(!s){
       lookOver=null;lookMute='';
@@ -3575,6 +3709,8 @@
   }
   function lookBoot(){
     document.addEventListener('pointerover',lookMove,true);
+    document.addEventListener('pointerdown',function(e){
+      lookPress=[e.clientX,e.clientY];},true);
     /* out of the window altogether */
     document.documentElement.addEventListener('pointerleave',function(){
       lookOver=null;lookDrop();});
@@ -4698,9 +4834,17 @@
     atRefs=false;
     rfTabSync();
   }
+  /* the file or project the page was opened over: Close goes back to it */
+  var rfFrom=null;
   function rfOff(){
     if(!atRefs) return;
-    var a=APP.active;
+    var a=APP.active,f=rfFrom;rfFrom=null;
+    if(f&&f.proj?APP.deckFolderOpen:f&&APP.deckChoose){
+      rfLeave();
+      if(f.proj) APP.deckFolderOpen(f.proj,''); else APP.deckChoose(f.name);
+      goHome(false);
+      return;
+    }
     if(a&&APP.shells[a]){rfLeave();activate(a);}
     else {rfLeave();goHome(true);}
   }
@@ -4708,6 +4852,8 @@
   function rfShow(o){
     if(!rfPlace()) return;
     var cl=document.body.classList;
+    if(!atRefs) rfFrom=(cl.contains('slide-editing')&&APP.deckHere)
+      ?APP.deckHere():null;
     if(cl.contains('slide-editing')&&APP.deckClose) APP.deckClose();
     gpLeave();svLeave();
     atHome=false;
@@ -5614,6 +5760,10 @@
       &&Object.prototype.hasOwnProperty.call(APP.web.pre,nb))
       ?APP.web.pre[nb]:null;
   }
+  APP.exampleDecks=function(){
+    var pre=examplePre();
+    return (pre&&Array.isArray(pre.decks))?pre.decks:[];
+  };
   function exampleCarries(name){
     var pre=examplePre();
     return !!(pre&&Array.isArray(pre.decks)&&pre.decks.indexOf(name)>=0
@@ -9888,10 +10038,14 @@
     }
     var tip=t.getAttribute&&t.getAttribute('data-tip');
     if(!tip){hideTip();return;}
+    if(APP.deckTip) tip=APP.deckTip(tip,t);
     tipTarget=t;
     clearTimeout(tipTimer);
     tipTimer=setTimeout(function(){
-      if(tipTarget!==t||!document.contains(t)||!t.getClientRects().length){return;}
+      /* (a ribbon group folded for a moment as the ribbon is fitted puts
+         its own button under the pointer, and is gone again) */
+      if(tipTarget!==t||!document.contains(t)||!t.getClientRects().length
+         ||!t.matches(':hover')) return;
       tipEl.textContent=tip;
       /* a control with a shortcut says so in its tooltip: the key is
          only discoverable where you'd already be looking */
@@ -16866,6 +17020,10 @@
        presentation opened meanwhile, which stays in front */
     if(napWaking[stem]&&document.body.classList.contains('slide-editing'))
       activateBehind(stem);
+    else if(openMovedOn(path)){
+      openCame(path);activateBehind(stem);
+      docToast('“'+(shell.dataset.title||stem)+'” is open in its tab');
+    }
     else if(behind&&(atGroup||(APP.active&&APP.active!==stem
        &&APP.shells[APP.active])))
       activateBehind(stem);
@@ -16890,7 +17048,7 @@
     var back=APP.active,home=atHome,was=applyingRoute;
     applyingRoute=true;reloadUnderDeck=true;behindNow=true;
     try{
-      activate(stem);activate(back);
+      activate(stem);if(back&&APP.shells[back]) activate(back);
       if(home){atHome=true;refreshChrome();updateHash();}
     }finally{applyingRoute=was;reloadUnderDeck=false;behindNow=false;}
   }
@@ -17994,6 +18152,7 @@
     }
     if(OPENBUSY[path]) return;
     OPENBUSY[path]=1;setDlgBusy(true);
+    openFrom(path,splitPath(path).name,false);
     var openTab=tabForPath(path),wasActive=!!openTab&&APP.active===openTab;
     /* MathJax loads while the server parses -- unless this is a Reload
        of a tab that has no maths waiting (often unchanged, then nothing
@@ -18001,7 +18160,8 @@
     if(!openTab||jvMath.pending(APP.shells[openTab].el)) jvMath.warm();
     return openShell({path:path},openTab).then(function(j){
       delete OPENBUSY[path];setDlgBusy(false);
-      var stem;
+      var stem,came=j.path||path;
+      openWas[came]=openWas[path];
       if(j.unchanged){
         /* what mounting the identical shell would have done, minus the
            rebuild: the recent list and the tab coming forward */
@@ -18010,11 +18170,12 @@
         stem=j.stem;
         /* a Reload that changes nothing remounts nothing, so say so */
         if(wasActive) docToast('Already up to date',null,null,3500);
-      } else stem=mountShellHTML(j.shell,j.path||path,false,behind);
+      } else stem=mountShellHTML(j.shell,came,false,behind);
+      openCame(path);openCame(came);
       if(!keep) hideDlg();
       return stem||'';
     }).catch(function(e){
-      delete OPENBUSY[path];setDlgBusy(false);
+      delete OPENBUSY[path];setDlgBusy(false);openCame(path);
       jvTell('Open failed: '+e.message);
       return '';
     });
@@ -19836,6 +19997,27 @@
   }
   /* `behind` is as in openPath; the promise of the tab's key comes back,
      '' when it did not open */
+  /* ---- A notebook on its way ----
+     Reading one takes seconds. Home says so, and a notebook that arrives
+     once you have gone on to a file opens in its tab, not over the file. */
+  var openWas={};
+  function openInDeck(){
+    return document.body.classList.contains('slide-editing');}
+  function openFrom(path,name,silent){
+    openWas[path]={deck:openInDeck(),say:''};
+    if(silent||!document.body.classList.contains('welcoming')) return;
+    openWas[path].say='Opening “'+name+'”';
+    docToast(openWas[path].say,null,null,90000);
+  }
+  function openCame(path){
+    var w=openWas[path],t=$('#doc-toast');
+    delete openWas[path];
+    if(w&&w.say&&t&&!t.hidden&&t.textContent===w.say) t.hidden=true;
+  }
+  function openMovedOn(path){
+    var w=path&&openWas[path];
+    return !!w&&!w.deck&&openInDeck();
+  }
   function webOpenUrl(url,silent,behind){
     if(isDeckPath(url)){fetchDeckUrl(url);return;}
     url=normNbUrl(url);
@@ -19850,7 +20032,9 @@
     }
     pend=OPENBUSY[url]={s:silent};
     if(!silent) setDlgBusy(true);
-    function done(){delete OPENBUSY[url];if(!pend.s) setDlgBusy(false);}
+    openFrom(url,webFileName(url),silent);
+    function done(){delete OPENBUSY[url];if(!pend.s) setDlgBusy(false);
+      openCame(url);}
     /* reloading: exclude the tab that already holds this URL from the
        "taken" names so the parser reproduces its stem and we replace
        that tab in place instead of minting a new one */
@@ -21882,7 +22066,7 @@
     var p=$('#filespane');
     return !!(p&&!p.hidden);
   }
-  /* View > Presentations is lit while the list can be seen: tucked away,
+  /* View > Files is lit while the list can be seen: tucked away,
      only while it is out */
   function fpLit(){
     var b=$('#vw-files'),body=document.body;
@@ -21925,7 +22109,7 @@
       catch(e){}
     fpSet(open);
   }
-  /* the slide editor's View > Presentations */
+  /* the slide editor's View > Files */
   APP.filesPaneToggle=fpToggle;
   APP.filesPaneSet=fpSet;
   /* the project's All projects: Home, on the projects' side */
@@ -22056,11 +22240,13 @@
         fpTuck=0;body.classList.remove('files-peek');fpLit();},350);
     });
     var fpTuck=0,fpHeld=false;
-    /* View > Presentations: the press brings the list out and holds it
+    /* View > Files: the press brings the list out and holds it
        there until the next press, a click elsewhere or Esc */
     function fpLetGo(){
       fpHeld=false;document.body.classList.remove('files-peek');fpLit();
     }
+    /* a question is asked over the page: the pane does not stay over it */
+    APP.filesPaneTuck=fpLetGo;
     fpHoldFn=function(){
       var body=document.body;
       if(body.classList.contains('files-peek')){fpLetGo();return;}
@@ -22424,8 +22610,14 @@
         var intro=$('#wj-pres-intro');
         if(intro) intro.textContent=hk.intro;
         var imp=$('#welcome-import');
-        if(imp) imp.title='Choose a folder on this computer and open a '
-          +hk.one+(s==='pres'?' or import a PowerPoint file':'');
+        if(imp){
+          imp.title=s==='pres'?'Choose a folder on this computer and open a '
+            +'presentation or import a PowerPoint file'
+            :'Open a '+hk.one+': a recent one, any saved one, or a file from '
+            +'this computer';
+          if(imp.lastChild&&imp.lastChild.nodeType===3)
+            imp.lastChild.nodeValue=s==='pres'?' Open/Import':' Open';
+        }
         var nn=$('#wj-none-pres');
         if(nn) nn.textContent='No '+hk.low+' yet';
         renderWelcomePres();
@@ -22665,10 +22857,14 @@
       want=(side==='log'||side==='star'||side==='notes')?side:'pres';
     /* a folder is on the Folders side, not among presentations */
     list=list.filter(function(p){return !p.binder&&homeKindOf(p)===want;});
-    /* ...and every file of the kind kept in a project, after the recent
-       ones: the row says its project */
+    /* ...and every other file of the kind, after the recent ones: one
+       kept in a project says so */
     homeProjectFiles(list).forEach(function(p){
       if(homeKindOf(p)===want) list.push(p);});
+    /* those taken off the list, under it */
+    var off=homeProjectFiles(list,true).filter(function(p){
+      return homeKindOf(p)===want;});
+    if(homeShowOff) off.forEach(function(p){p.off=1;list.push(p);});
     /* one list: the pinned ones first, then every recent one (the registry
        keeps twelve) */
     var pins=list.filter(function(p){return p.pinned;});
@@ -22677,25 +22873,38 @@
       x[0].innerHTML='';x[0].hidden=!x[1].length;
       x[1].forEach(function(p){x[0].appendChild(homeDeckRow(p));});
     });
+    if(off.length){
+      var mo=document.createElement('button');
+      mo.type='button';mo.className='wj-hidden-toggle';
+      mo.textContent=homeShowOff?'Hide the removed '+hkw.low
+        :'Show '+off.length+' removed '+(off.length===1?hkw.one:hkw.low);
+      mo.addEventListener('click',function(e){
+        e.stopPropagation();homeShowOff=!homeShowOff;renderWelcomePres();});
+      host.appendChild(mo);host.hidden=false;
+    }
     if(sideNow==='folder') renderWelcomeFolders();
     syncJump();
     homeAllAgain();
   }
-  /* the files kept in projects that `have` does not list already, less
-     those taken off the list by their row's x (homeHiddenAdd) */
-  function homeProjectFiles(have){
-    var seen={},out=[];
+  /* the files `have` (the recent ones) does not list already, a project's
+     and your others, less those taken off the list by their row's x
+     (homeHiddenAdd); with `off`, those alone */
+  function homeProjectFiles(have,off){
+    var seen={},out=[],hid=homeHidden();
     (have||[]).forEach(function(p){if(p) seen[p.name]=1;});
-    homeHidden().forEach(function(n){seen[n]=1;});
+    /* opened again: on the list again */
+    if(hid.some(function(n){return seen[n];}))
+      homeHiddenSet(hid=hid.filter(function(n){return !seen[n];}));
     var pf=[];
     try{pf=(APP.deckProjectFiles&&APP.deckProjectFiles())||[];}catch(e){}
     pf.forEach(function(p){
-      if(p&&!seen[p.name]){seen[p.name]=1;out.push(p);}});
+      if(p&&!seen[p.name]&&(hid.indexOf(p.name)>=0)===!!off){
+        seen[p.name]=1;out.push(p);}});
     return out;
   }
-  /* A project's file is listed on Home because its project holds it, so
-     taking it off Recent alone left the row where it was: its x keeps it
-     off the list in this browser. Opened again, it is on Recent again. */
+  /* Home lists every file, so a row's x keeps its file off the list in
+     this browser as well as off Recent. Opened again it is back, and the
+     line under the list shows them. */
   var HOME_OFF_FILES_KEY='junoview:home-off-files';
   function homeHidden(){
     var o=null;
@@ -22703,14 +22912,16 @@
     catch(e){o=null;}
     return Array.isArray(o)?o:[];
   }
-  function homeHiddenAdd(name){
-    var o=homeHidden();
-    if(o.indexOf(name)>=0) return;
-    o.push(name);
+  function homeHiddenSet(o){
     try{localStorage.setItem(HOME_OFF_FILES_KEY,
       JSON.stringify(o.slice(-200)));}
     catch(e){}
   }
+  function homeHiddenAdd(name){
+    var o=homeHidden();
+    if(o.indexOf(name)<0) homeHiddenSet(o.concat([name]));
+  }
+  var homeShowOff=false;
   /* a file's name as its project shows it: a copy kept in a project is
      "<project> - name", and the row says the project beside it */
   function homeShortName(name,proj){
@@ -22783,6 +22994,7 @@
     if(!p.binder&&!p.col&&!p.view&&p.kind!=='notes') homeRowPic(ic,p);
     var nm=document.createElement('span');nm.className='recent-nm';
     nm.textContent=p.name;
+    b.dataset.file=p.name;
     /* where it lives and when: not a path repeated on every row, but what
        tells two decks apart */
     var words=APP.deckRowWords?APP.deckRowWords(p):(p.words0||'');
@@ -22848,16 +23060,16 @@
     if(!p.pinned&&APP.deckRecentDrop){
       var x=document.createElement('button');
       x.type='button';x.className='recent-x';
-      x.innerHTML=bic('exit');
-      var inProj=folds.length>0;
-      x.title='Remove “'+nm.textContent+'” from '+(inProj?'this list':'Recent')
-        +' (it is not deleted)';
+      x.innerHTML=bic(p.off?'eye':'exit');
+      x.title=p.off?'Show “'+nm.textContent+'” on this list again'
+        :'Remove “'+nm.textContent+'” from this list (it is not deleted)';
       x.setAttribute('aria-label',x.title);
       x.addEventListener('click',function(e){
         e.stopPropagation();e.preventDefault();
         pvCardHide();
-        APP.deckRecentDrop(p.name);
-        if(inProj) homeHiddenAdd(p.name);
+        if(p.off) homeHiddenSet(homeHidden().filter(function(n){
+          return n!==p.name;}));
+        else {APP.deckRecentDrop(p.name);homeHiddenAdd(p.name);}
         renderWelcomePres();
       });
       b.appendChild(x);
@@ -22967,6 +23179,7 @@
     sub.textContent=f.words||'';
     tx.appendChild(nm);tx.appendChild(sub);
     b.appendChild(ic);b.appendChild(tx);
+    b.dataset.project=f.name;
     b.title='Open the project “'+f.name+'”'+String.fromCharCode(10)
       +(f.words?f.words+String.fromCharCode(10):'')
       +'Double-click the project name to rename the project (or F2)';
@@ -24479,9 +24692,16 @@
     });
     var wKeep=$('#welcome-keep');
     if(wKeep) wKeep.addEventListener('click',function(){
-      if(!APP.deckNewNotes) return;
-      APP.deckNewNotes(true);
-      goHome(false);
+      if(APP.deckNewNotes) APP.deckNewNotes(true);
+    });
+    /* a right-click on a row (or the menu key): what its buttons do */
+    var wEl=$('#welcome');
+    if(wEl) wEl.addEventListener('contextmenu',function(e){
+      var row=e.target.closest&&e.target.closest('.recent-i');
+      if(!row) return;
+      e.preventDefault();
+      var r=row.getBoundingClientRect();
+      homeRowMenu(row,e.clientX||r.left+40,e.clientY||r.bottom);
     });
     /* Open/Import: a folder's presentations and PowerPoint files. The
        folder picker opens in the press itself, so this is not one of
@@ -24523,7 +24743,10 @@
         };
       });
     }
-    if(wImp) wImp.addEventListener('click',function(){
+    if(wImp) wImp.addEventListener('click',function(e){
+      /* a logbook, a starboard or a notes page is opened from its own list */
+      var ok={log:'logbook',star:'starboard',notes:'notes'}[homeSide()];
+      if(ok){e.stopPropagation();opDoor(wImp,ok);return;}
       if(!window.showDirectoryPicker){if(impIn) impIn.click();return;}
       jvDeck.load();
       var refused=false;

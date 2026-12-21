@@ -227,7 +227,7 @@ def test_a_rule_for_three_slides_then_all_then_undo(app, w, h, light):
         ic:!!b.querySelector('svg,i[data-ic]')}})()""")
     assert door["w"] > 0 and door["right"] <= door["bar"] + 1
     # no label ends in an ellipsis
-    assert door["txt"] == "Apply to slides" and door["ic"]
+    assert door["txt"] == "Animate slides" and door["ic"]
     # ---- three slides picked in the slide sorter, then Animate...
     tab(pg, "view")
     click(pg, "#vw-sorter")
@@ -609,7 +609,7 @@ def test_the_door_among_small_buttons_is_one_of_them(app, w, h, light):
         txt:b.textContent.replace(/\s+/g,' ').trim()};})()""")
     assert geo == {"small": True, "tile": False, "inside": True,
                    "overLabel": False, "hit": False,
-                   "txt": "Apply to slides"}
+                   "txt": "Animate slides"}
     assert errs == []
     ctx.close()
 

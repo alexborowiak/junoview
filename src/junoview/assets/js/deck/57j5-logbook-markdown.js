@@ -138,6 +138,8 @@
       else if(st==='subtitle') blocks.push('*'+t+'*');
       else if(/^h[123]$/.test(st)) blocks.push(hashes(+st.charAt(1)+down)+t);
       else if(st==='bibh'||st==='enh'||st==='abbh') blocks.push(hashes(1+down)+t);
+      /* a table's caption, as Pandoc reads one */
+      else if(st==='tcap') blocks.push('Table: '+t);
       else if(st==='quote') blocks.push({quote:'> '+t.replace(/\n/g,'\n> ')});
       else if(st==='en'){
         /* an endnote: the note its mark names */

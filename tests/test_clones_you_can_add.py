@@ -7,6 +7,12 @@ changing the original changes all of them without a separate push.
 
 from __future__ import annotations
 
+import json
+import subprocess
+
+import pytest
+
+from helpers_js import js_engine, lift_fn
 from junoview import assets
 
 
@@ -41,7 +47,7 @@ def test_exact_links_can_be_chosen_before_the_copy_is_created(out):
     assert "var LNK_TYPE_GROUPS=[" in out
     assert "if(r[0]==='text') return 'All text settings';" in out
     assert "if(LNK_OVERLAPS[k]) return LNK_OVERLAPS[k].slice();" in out
-    assert "var down=below>=Math.min(mh,240)||below>=above;" in out
+    assert "var down=below>=mh||below>=above||" in out
     assert "menu.style.maxHeight=Math.floor(room)+'px'" in out
     assert "menu.style.overflowY='auto'" in out
 
@@ -146,3 +152,43 @@ def test_the_format_says_what_link_means():
     assert "link, x, y}}" in src
     assert "'place' (one spot, x/y, on every " in src
     assert text is not None
+
+
+def test_a_second_clone_goes_beside_the_first(tmp_path):
+    """Whole and clear of the others: right, else left, below, above, and
+    clear of the slide's other objects if one of those is. With no such room
+    it goes over the first, a little offset."""
+    engine = js_engine()
+    if engine is None:
+        pytest.skip("JavaScript engine unavailable")
+    cmd, env = engine
+    js = assets.load("js/deck/40-captions-and-components.js")
+    script = tmp_path / "check.js"
+    script.write_text(
+        "var cur=0,boxes=[],pres={slides:[{annots:[{k:'rect'}]}]},other=null;"
+        "\nfunction at(l,t,r,b){return {left:l,top:t,right:r,bottom:b,"
+        "width:r-l,height:b-t};}\n"
+        "var layer={getBoundingClientRect:function(){return at(0,0,100,100);},"
+        "querySelectorAll:function(){return other?[{dataset:{idx:'0'},"
+        "getBoundingClientRect:function(){return other;}}]:[];}};\n"
+        "var stage={querySelector:function(){return layer;}};\n"
+        "function cmpInstances(){return boxes.map(function(b,i){"
+        "return {si:0,inst:i};});}\n"
+        "function cmpInstBox(si,id,i){return boxes[i];}\n"
+        + lift_fn(js, "cmpMid") + "\n" + lift_fn(js, "cmpBeside") + """
+function go(w,h,list,o){boxes=list;other=o||null;
+  var p=cmpBeside('a',{w:w,h:h},list[0]);
+  return [p.x-w/2,p.y-h/2];}
+console.log(JSON.stringify([
+  go(20,20,[{l:10,t:10}]),
+  go(20,20,[{l:75,t:10}]),
+  go(20,20,[{l:10,t:10},{l:32,t:10}]),
+  go(90,30,[{l:5,t:65}]),
+  go(90,90,[{l:2,t:2}]),
+  go(20,20,[{l:40,t:40}],at(65,40,80,60)),
+  go(20,20,[{l:40,t:40}],at(0,0,100,100))]));""", encoding="utf-8")
+    done = subprocess.run(cmd + [str(script)], env=env, capture_output=True,
+                          text=True, encoding="utf-8", timeout=30)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == [
+        [32, 10], [53, 10], [10, 32], [5, 33], [5, 5], [18, 40], [62, 40]]

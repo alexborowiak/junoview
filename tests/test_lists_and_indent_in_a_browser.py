@@ -1057,13 +1057,17 @@ def test_a_display_formula_over_several_lines_stays_one_paragraph(
     go(pg, 1)
     pg.wait_for_timeout(400)
     assert typeset() == 1
-    # and double-clicked, it is LaTeX again, the formula one paragraph
+    # and double-clicked, it is LaTeX again, the formula one paragraph (with
+    # the formula as it will be drawn under its code)
     bb = pg.locator("#deck-stage .annot-layer .an-item[data-idx='0']") \
         .bounding_box()
     pg.mouse.dblclick(bb["x"] + 20, bb["y"] + 8)
     pg.wait_for_timeout(300)
-    assert shape(pg) == ["Area of a circle:|0|", "$$\nA = \\pi r^2\n$$|0|"]
+    now = shape(pg)
+    assert len(now) == 2 and now[0] == "Area of a circle:|0|", now
+    assert now[1].startswith("$$\nA = \\pi r^2\n$$"), now
     away(pg)
+    assert model(pg, 0)["text"] == "Area of a circle:\n$$\nA = \\pi r^2\n$$"
     pg.click("#dc-play")
     pg.wait_for_timeout(1200)
     assert typeset() == 1

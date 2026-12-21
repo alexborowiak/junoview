@@ -711,6 +711,11 @@ function fetch(u,o){log.push('fetch:'+u+(o&&o.cache?':'+o.cache:''));
     text:function(){return Promise.resolve(r.text);},
     arrayBuffer:function(){
       return Promise.resolve(new TextEncoder().encode(r.text).buffer);}});}
+/* what an open says and where it lands is Home's business, not this file's */
+var openWas={};
+function openFrom(){}
+function openCame(){}
+function openMovedOn(){return false;}
 var parsed='<python>';
 window={semPy:{parse:function(n,t,taken){log.push('parse:'+n+':'+
   JSON.stringify(taken));return Promise.resolve(parsed);},

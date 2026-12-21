@@ -135,7 +135,9 @@ def test_new_presentation_is_part_of_this_one():
     # presentation is the strip's Section button
     for where in ("partContents",):
         assert "partNewHere(" in lift_fn(out, where), where
-    assert "partNewHere(" in lift_fn(out, "pzBoot")
+    # the ribbon's Section is that same button
+    assert "on('pz-new',function(){$('#film-sec').click();});" \
+        in lift_fn(out, "pzBoot")
 
 
 def test_save_offers_this_one_or_the_whole_group():
@@ -186,7 +188,7 @@ def test_the_combine_tab_has_no_list_and_each_tab_menu_says_read_only():
     assert "say.textContent=partEditable(t.id)" in menu
     # Saved here -> Linked, from the menu now the Kind choice is gone. A
     # new presentation goes in the binder and is never linked back in.
-    assert "'Make it a new presentation in the project'" in menu
+    assert ":'Move to a new presentation'," in menu
     assert "folderMakeSection(t.id);" in menu and "partMake(" not in menu
 
 

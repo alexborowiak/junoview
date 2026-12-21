@@ -47,7 +47,7 @@ def src_fill(pg, ok="#src-ok", **fields):
 
 def test_add_edit_and_export_a_reference(open_deck):
     pg = open_deck(DECK)
-    pg.evaluate("document.getElementById('dsg-cites').click()")
+    pg.evaluate("document.getElementById('lb-refs-tab').click()")
     pg.wait_for_selector("#citepane-body")
     pane_button(pg, "Add reference")
     src_fill(pg, kind="Journal article", author="Smith, Jo\nDoe, Ann",

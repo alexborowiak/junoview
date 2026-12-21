@@ -26,6 +26,7 @@ from pathlib import Path
 
 import pytest
 
+from decks_browser_helpers import open_from_file_control
 from junoview.notebook import deck_pack
 from junoview.notebook.presentations import as_presentations, deck_json
 from junoview.server.routes import _make_handler
@@ -545,7 +546,9 @@ def test_in_a_project_file_size_names_the_projects_file_of_the_presentation(
     assert pg.evaluate("t=>window.SemDeckImport(t,false)",
                        json.dumps(PROJECT)) == 3
     pg.wait_for_timeout(1500)
-    assert pg.evaluate("SemApp.deckState().name") == "Proj - Alpha"
+    # the project opens on File control, where no file is this one
+    assert not pg.evaluate("document.getElementById('sv-size').offsetWidth")
+    open_from_file_control(pg, "Proj - Alpha")
     # the project is in this browser only: no save writes a file
     _open_file_size(pg)
     said = _said(pg)

@@ -61,14 +61,16 @@ def test_a_step_where_the_notebooks_end_and_the_presentations_begin():
             ) in js
 
 
-def test_an_unlit_tab_gives_its_x_room_to_its_name():
+def test_an_unlit_tab_is_as_wide_as_a_lit_one():
     css = assets.app_css()
     i = css.index("@media (hover:hover){\n  .top-tabstrip .tab:not(.current)"
                   " .tab-b,")
     media = css[i:css.index("\n}\n", i)]
     rest = _block(media, ".tab-b{\n    --tab-chip:")
-    # out of the flow, so it takes no width, and faint at rest on a chip of
-    # the row's own colour over the name's end: no tab has an empty end
+    # out of the flow and faint at rest on a chip of the row's own colour;
+    # the name ends before it, by the room the X has on the lit tab
+    assert (".top-tabstrip .tab:not(.current) .tab-t{margin-right:24px;}"
+            in media)
     assert "position:absolute;" in rest
     assert "--tab-chip:var(--tab-row,var(--chrome-0,#0b141d));" in rest
     assert "background:var(--tab-chip);" in rest

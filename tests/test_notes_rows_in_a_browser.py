@@ -11,8 +11,8 @@ are each one row with nothing past their end. Search notes finds the notes
 and Escape clears it; Ctrl+F and / bring Home up and type in it; Grid, List,
 Board and Graph change the view and say which is on; a type's Table is among
 them, and Board is not in the Bin; Order ▾ changes the order and wears it.
-Narrower (a window of 900 px beside the files) Home's groups fold into doors
-that work, and Search keeps its row. The selection's bar puts its buttons
+Narrower (a window of 900 px beside the files) Home is still one row with
+every group on it. The selection's bar puts its buttons
 at the top of More, where they work. Screenshots under the test's own folder.
 
 Opt-in: set ``JUNOVIEW_BROWSER_TESTS=1``; needs ``playwright`` (or
@@ -33,6 +33,8 @@ from decks_browser_helpers import (
     ROOT,
     click,
     launch,
+    notes_filter,
+    notes_show,
     ribbon_click,
     serve,
 )
@@ -240,7 +242,7 @@ def test_the_rows_at_the_owners_widths(browser, site, tmp_path, light):
                        ) == "2 selected"
     words = pg.evaluate("[...document.querySelectorAll('#jn-sel-row .jn-btn')]"
                         ".map(b=>b.textContent.trim())")
-    assert "Copy" in words and words[-2:] == ["Delete", "Unselect"], words
+    assert "Copy" in words and words[-2:] == ["Delete", "Unselect 2"], words
     _ribbon(pg)
     pg.screenshot(path=str(shots / "selected-1100.png"))
     n0 = len(pg.evaluate("n => SemApp.notesOf(n)", PAGE))
@@ -263,8 +265,9 @@ def test_search_view_and_order_on_the_ribbon(browser, site, tmp_path):
     pg.keyboard.type("Note 44")
     time.sleep(.6)
     assert _shown(pg) == ["k44"]
-    assert pg.evaluate("document.querySelector('#deck-notes .jn-fsay')"
-                       ".textContent") == "1 note with “Note 44”"
+    assert pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-fchip"
+                       ".on,#deck-notes .jn-fsay')].map(e=>e.textContent)"
+                       ) == ["“Note 44” ×", "1 note"]
     pg.screenshot(path=str(shots / "search.png"))
     pg.keyboard.press("Escape")
     time.sleep(.5)
@@ -286,7 +289,8 @@ def test_search_view_and_order_on_the_ribbon(browser, site, tmp_path):
     assert _pressed(pg) == ["grid"]
     assert pg.evaluate("['gallery','dates'].every(v=>document."
                        "querySelector('#jn-views [data-view='+v+']').hidden)")
-    # Table is always there: with no type shown it is the tasks' table
+    # Table is always there: with no type shown it is one of those in use,
+    # or the plain notes'
     assert not pg.evaluate("document.querySelector('#jn-views "
                            "[data-view=table]').hidden")
     ribbon_click(pg, "#jn-vw-list")
@@ -308,7 +312,7 @@ def test_search_view_and_order_on_the_ribbon(browser, site, tmp_path):
     assert _pressed(pg) == ["grid"]
     assert len(_shown(pg)) == 45
     # a type's notes: Table among the views; the Bin: no Board
-    click(pg, "#deck-notes .jn-nav-type", text="Book")
+    notes_filter(pg, "#jn-f-type", "Book")
     time.sleep(.5)
     assert not pg.evaluate("document.getElementById('jn-vw-table').hidden")
     ribbon_click(pg, "#jn-vw-table")
@@ -318,13 +322,20 @@ def test_search_view_and_order_on_the_ribbon(browser, site, tmp_path):
     pg.screenshot(path=str(shots / "table.png"))
     ribbon_click(pg, "#jn-vw-grid")
     time.sleep(.5)
-    click(pg, "#deck-notes .jn-nav", text="Bin")
+    # (the Bin is among the places once something is in it)
+    pg.evaluate("p=>{const n=SemApp.notesOf(p)[0];"
+                "SemApp.notesDo(p,[{k:'set',ids:[n.id],f:{bin:Date.now()}}]);"
+                "}", PAGE)
+    time.sleep(.5)
+    notes_show(pg, "bin")
     time.sleep(.5)
     assert pg.evaluate("document.getElementById('jn-vw-board').hidden")
-    click(pg, "#deck-notes .jn-nav", text="Notes")
+    pg.evaluate("p=>{const n=SemApp.notesOf(p).find(n=>n.bin);"
+                "SemApp.notesDo(p,[{k:'set',ids:[n.id],f:{bin:null}}]);}", PAGE)
+    notes_show(pg, "notes")
     time.sleep(.5)
     assert not pg.evaluate("document.getElementById('jn-vw-board').hidden")
-    assert pg.evaluate("document.getElementById('jn-vw-table').hidden")
+    assert not pg.evaluate("document.getElementById('jn-vw-table').hidden")
     # Order ▾, on View: the orders, the one on now ticked; another chosen is
     # the notes' order, and the tile wears it
     ribbon_click(pg, "#jn-sort")
@@ -354,22 +365,22 @@ def test_search_view_and_order_on_the_ribbon(browser, site, tmp_path):
     ctx.close()
 
 
-def test_narrower_still_home_folds_and_its_doors_work(browser, site, tmp_path):
+def test_narrower_still_every_group_of_home_works(browser, site, tmp_path):
     ctx, pg, errors = _page(browser, site, tmp_path, w=900)
     shots = tmp_path / "shots"
     shots.mkdir()
     _files(pg, True)
     rb = _ribbon(pg)
-    # Search keeps its row; Filter and the rest fold into doors
-    assert "rbn-jnsearch" not in rb["folded"], rb
-    assert "rbn-jnfilt" in rb["folded"], rb
+    # one row, and nothing of it folded away
+    assert rb["one"] and rb["folded"] == [], rb
+    assert "rbn-jnsearch" in rb["shown"] and "rbn-jnfilt" in rb["shown"], rb
     assert _search_w(pg) >= 150
     take = _one(pg, "#deck-notes .jn-take")
     # a notes page's take-a-note row is its text alone: Checklist, Picture,
     # Drawing and Today are the ribbon's New and Today
     assert take["words"] == ["Take a note"], take
     pg.screenshot(path=str(shots / "folded-900.png"))
-    # View's door: its tiles, which change the view
+    # View's tiles change the view
     ribbon_click(pg, "#jn-vw-list")
     time.sleep(.6)
     assert pg.evaluate("document.getElementById('deck-notes').classList"

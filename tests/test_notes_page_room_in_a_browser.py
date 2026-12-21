@@ -70,7 +70,7 @@ ROOM = """(()=>{const q=s=>document.querySelector(s);
     if(b>=0) ks=ks.slice(b+1);
     const m=ks.filter(k=>k.offsetParent).map(k=>{const r=k.getBoundingClientRect();
     return (r.top+r.bottom)/2;});return Math.max(...m)-Math.min(...m)<4;};
-  return {note:w('.jn-pgv-main>.jn-ed'),side:w('#deck-notes .jn-side'),
+  return {note:w('.jn-pgv-main>.jn-ed'),
     outline:w('.jn-pgv-side'),door:!!(q('.jn-pgv-oldoor')||{}).offsetParent,
     fmt:one(q('.jn-pgv .jn-ed-fmt')),acts:one(q('.jn-pgv .jn-ed-acts'))};})()"""
 
@@ -105,20 +105,15 @@ def test_a_note_as_a_page_has_its_room(browser, site, tmp_path, light):
             pg.screenshot(path=str(shots / f"page-{w}-{int(files)}.png"))
             click(pg, ".jn-pgv-top .jn-btn", text="Back to notes")
             time.sleep(.6)
-            # back on the board, the side list is there again
             assert pg.evaluate("!document.querySelector('.jn-pgv')")
-            assert pg.evaluate("!!document.querySelector('#deck-notes .jn-side')"
-                               ".offsetParent")
     # the Files pane floats over the editor, so it takes no room
     for w in (1300, 1100, 1000, 800):
-        assert {k: seen[(True, w)][k] for k in ("side", "outline", "door")} \
-            == {k: seen[(False, w)][k] for k in ("side", "outline", "door")}, w
-    # wide: the side list and the Outline both
-    assert seen[(False, 1300)]["side"] and seen[(False, 1300)]["outline"]
-    # narrower the side list folds first, then the Outline becomes a door
-    assert not seen[(False, 1000)]["side"] and seen[(False, 1000)]["outline"]
+        assert {k: seen[(True, w)][k] for k in ("outline", "door")} \
+            == {k: seen[(False, w)][k] for k in ("outline", "door")}, w
+    # wide: the Outline is a column; narrow, a door
+    assert seen[(False, 1300)]["outline"]
     r = seen[(False, 800)]
-    assert not r["side"] and r["door"] and r["note"] >= 700, r
+    assert r["door"] and r["note"] >= 700, r
     assert not errors, errors
     print("screenshots in", shots)
     ctx.close()
@@ -148,6 +143,6 @@ def test_the_outline_door_goes_to_a_heading(browser, site, tmp_path):
     pg.set_viewport_size({"width": 1300, "height": 820})
     time.sleep(.8)
     r = pg.evaluate(ROOM)
-    assert r["outline"] and not r["door"] and r["side"], r
+    assert r["outline"] and not r["door"], r
     assert not errors, errors
     ctx.close()

@@ -75,12 +75,11 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
         aria-haspopup="menu" aria-expanded="false"
         title="Every open tab, to go to one that does not fit in the row"
         ><i data-ic="outline"></i><span class="btxt">All tabs</span></button>
-      <!-- a quick note, kept in the project's notes page, over whatever is
-           open (the editor's 59g jnQuick; Alt+Shift+N). It is the open
-           project's, so it comes first after its tabs. -->
+      <!-- a quick note, kept in the project's notes page (or a page of its
+           own), over whatever is open (the editor's 59g jnQuick;
+           Alt+Shift+N). It comes first after the tabs. -->
       <button class="toggle ot-plus ot-note" id="ot-note" type="button"
-        title="Write a quick note into the project's notes page
- (Alt+Shift+N)"
+        title="Write a quick note, kept with your notes (Alt+Shift+N)"
         ><i data-ic="newnote"></i><span class="btxt">Quick note</span></button>
       <button class="toggle ot-plus ot-note-caret" id="ot-note-caret"
         type="button" aria-label="Quick note options" aria-haspopup="true"
@@ -122,11 +121,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
           aria-expanded="false" aria-controls="app-file-menu"
           title="New and open; the colour theme, help and
  support">File &#9662;</button>
-        <div class="dc-menu" id="app-file-menu" hidden>
+        <div class="dc-menu dc-menu-cols" id="app-file-menu" hidden>
+          <div class="dc-mcol">
           <!-- New presses the real button for each thing it makes: the
                same kinds as Home's New and the editor's File. A custom
                view is Filters' Save as view. -->
           <div class="dc-mhead">new</div>
+          <div class="dc-mchips">
           <button class="dc-mi" type="button" data-for="welcome-newfolder"
             title="Presentations, logbooks, starboards and notes kept
  together">Project</button>
@@ -144,14 +145,16 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
           <button class="dc-mi" type="button" data-for="pr-newcol"
             title="Cells from any of your notebooks, with your own notes"
             >Collection</button>
+          </div>
           <div class="dc-mhead">open</div>
+          <div class="dc-mchips">
           <!-- its folder picker opens in the press itself, so it is app.js's
                own row (fileOpenRowsBoot), not one held for the editor -->
           <button class="dc-mi" type="button" id="file-openproj"
             title="A project saved as a .junoview folder on this computer"
             >Project</button>
           <button class="dc-mi" type="button" id="ot-open"
-            aria-label="Open a presentation"
+            aria-label="Open a file"
             title="A recent presentation, any saved one, or a file from
  this computer (Ctrl+K)">Presentation</button>
           <!-- the Open pop-up at each kind's own list (fileOpenRowsBoot) -->
@@ -173,12 +176,36 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
             title="A GitHub repository in its own tab, every file listed;
  nothing loads until you open a file"
             >Repository</button>
+          <!-- a Word file opens as a logbook; a PDF's pages come in as
+               slides or pictures (the Open dialog's own buttons) -->
+          <button class="dc-mi" type="button" data-for="welcome-opendocx"
+            title="Open a Word document (.docx) as a new logbook"
+            >Word file</button>
+          <button class="dc-mi" type="button" data-for="presentation-hub-pdf"
+            title="Bring in PDF pages as slides, pictures or a new
+ presentation">Import a PDF</button>
           <!-- every reference in Junoview, on a page of its own (app.js
                REFERENCES) -->
           <button class="dc-mi jv-rf-page" type="button" hidden
             title="Every reference in Junoview: the global ones every file
  can cite, each project's .bib files and each file's own"
             >References</button>
+          </div>
+          </div>
+          <div class="dc-mcol">
+          <!-- the notebook on screen, shown only on its tab (app.js
+               fileColRowsBoot); its Info is beside File -->
+          <div class="dc-mhead jv-nb-head" hidden>this notebook</div>
+          <button class="dc-mi jv-nb-row" type="button" hidden
+            data-press="doc-autoslides"
+            title="Make a presentation from this notebook">Create slides</button>
+          <button class="dc-mi jv-nb-row" type="button" hidden
+            data-press="ab-export"
+            title="Save what is showing as a web page, or print it or save
+ it as a PDF">Export view</button>
+          <button class="dc-mi jv-nb-row" type="button" hidden
+            title="Close this notebook's tab; its file is not touched"
+            >Close notebook</button>
           <!-- the collection on screen, shown only on its tab (app.js
                fileMenuBoot): its name and deleting it -->
           <div class="dc-mhead jv-col-head" hidden>this collection</div>
@@ -189,7 +216,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
  from are not touched">Delete collection</button>
           <!-- live sharing's server, started and stopped here; the Servers
                page has the rest (app.js LIVE SERVERS) -->
-          <div class="dc-mhead jv-sv-head">live sharing</div>
+          <div class="dc-mhead jv-sv-head">share</div>
           <button class="dc-mi jv-sv-start" type="button" hidden
             title="Run a live server on this computer to share presentations
  live; it stops when Junoview closes"
@@ -199,6 +226,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
  what each server is sharing"
             >Live servers</button>
           <div class="dc-mhead">app</div>
+          <div class="dc-mchips">
           <button class="dc-mi" id="scheme-btn" aria-haspopup="menu"
             aria-expanded="false" aria-controls="jv-scheme-menu"
             title="Choose a colour scheme">Theme</button>
@@ -212,6 +240,8 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
           <a class="dc-mi" id="support-btn" href="{kofi}"
             target="_blank" rel="noopener" title="Support Junoview on Ko-fi"
             >Support &#9829;</a>
+          </div>
+          </div>
         </div>
       </span>
       <!-- this notebook's Info, beside File (the docked .railfile; its
@@ -585,8 +615,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
     <span class="pr-t">Open</span></button>
   <!-- the title row's Quick note, in this list's shape (59g jnQuickBoot) -->
   <button class="pr-item pr-door" id="pr-note" type="button"
-    title="Write a quick note into the project's notes page
- (Alt+Shift+N)">
+    title="Write a quick note, kept with your notes (Alt+Shift+N)">
     <span class="pr-ico"><i data-ic="newnote"></i></span>
     <span class="pr-t">Quick note</span></button>
   <!-- the Servers tab, in this list's shape -->
@@ -954,7 +983,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
                 type="search" autocomplete="off" spellcheck="false"
                 aria-label="Find a file by name"></label>
               <label class="wj-sort"><span>Sort</span><select id="wj-all-sort"
-                aria-label="Sort the files"><option value="">Newest first</option
+                aria-label="Sort the files"><option value="">Recent first</option
                 ><option value="name">By name</option
                 ><option value="kind">By kind</option></select></label>
             </div>
@@ -1359,9 +1388,8 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
            without opening each one -->
       <label class="presentation-hub-find"><i data-ic="find"></i><input
         type="search" id="presentation-hub-find" autocomplete="off"
-        spellcheck="false" placeholder="Find in names and slides"
-        aria-label="Find a presentation by its name or by words on its
- slides"></label>
+        spellcheck="false" placeholder="Find in names and words"
+        aria-label="Find a file by its name or by words in it"></label>
     </div>
     <form class="presentation-hub-folderform" id="presentation-hub-folderform"
       hidden>
@@ -1585,22 +1613,21 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
 <!-- the side pane's tab, on the window's edge while the pane is shut or
      tucked away (auto-hide): the way back to it is on screen -->
 <button class="filespane-tab" id="filespane-tab" type="button"
-  title="Show the files: the presentations, the project's files and its
- pictures to drag onto a slide"><i data-ic="folder"></i> Files</button>
-<aside class="filespane" id="filespane" hidden aria-label="Presentations">
+  title="Your files, or the project's while one is open: click one to open
+ it"><i data-ic="folder"></i> Files</button>
+<aside class="filespane" id="filespane" hidden aria-label="Files">
   <div class="fs-head">
     <span class="fs-title"><span class="fs-title-ic" id="fs-title-ic"
-      ><i data-ic="present"></i></span> <span class="fs-title-w"
-      id="fs-title-w">Presentations</span>
+      ><i data-ic="folder"></i></span> <span class="fs-title-w"
+      id="fs-title-w">Files</span>
       <span class="pj-n" id="pj-pres-n"></span></span>
     <button class="dbtn dc-icon" id="filespane-close" aria-label="Close"
-      title="Close the list of presentations"><i data-ic="exit"></i></button>
+      title="Close the list of files"><i data-ic="exit"></i></button>
   </div>
   <section class="fs-view pj-sec" id="pj-pres">
-    <div class="pj-h" id="pj-pres-h" title="Drop a presentation here to
- take it out of its folder">
+    <div class="pj-h" id="pj-pres-h">
       <button class="dbtn rp-btn" id="pj-new" type="button"
-        title="A new presentation"><i data-ic="newdeck"></i> New</button>
+        title="A new presentation"><i data-ic="present"></i> Presentation</button>
       <button class="dbtn rp-btn" id="pj-newlog" type="button"
         title="A new logbook: running text on pages, like a word processor"
         ><i data-ic="logbook"></i> Logbook</button>
@@ -1611,30 +1638,30 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
         title="A new notes page: notes and checklists"
         ><i data-ic="notes"></i> Notes</button>
       <button class="dbtn rp-btn" id="pj-folder" type="button"
-        title="A new folder: drag presentations onto it to file them"
-        ><i data-ic="open"></i> Folder</button>
+        title="A new project: files of any kind kept together"
+        ><i data-ic="folder"></i> Project</button>
       <button class="dbtn rp-btn" id="pj-library" type="button"
-        title="Every presentation, with its slides: recent ones, imports and
- files on this computer"
-        ><i data-ic="present"></i> All presentations</button>
+        title="Every file with a picture of it, imports, and files on this
+ computer"
+        ><i data-ic="open"></i> Open</button>
       <!-- how to use the list, once, behind a "?", and not in every row's
            tooltip -->
       <button type="button" class="jv-q" aria-expanded="false"
-        aria-label="Help: Presentations"
-        data-q="Every presentation you have, in its folders, open or not. A click opens one; Ctrl+click puts it in the tabs and keeps you where you are. Point at one to see its slides.
+        aria-label="Help: Files"
+        data-q="Every file you have, open or not. A click opens one; Ctrl+click puts it in the tabs and keeps you where you are. Point at one to see what is in it.
 
-Drag a presentation onto a folder to file it there, or onto this row of buttons to take it out of its folder. Right-click a presentation for everything else: rename, duplicate, pin, move to a folder, delete.
+Right-click a file for everything else: rename, duplicate, pin, move to a project, delete. Drag it onto a project to put it there, or onto this row of buttons to take it out.
 
-With the keyboard: the arrows walk the list (Right opens a folder, Left closes it), Enter opens, F2 renames, Delete deletes, the menu key or Shift+F10 opens the menu, Escape goes back to the slide."
+With the keyboard: the arrows walk the list (Right opens a project, Left closes it), Enter opens, F2 renames, Delete deletes, the menu key or Shift+F10 opens the menu, Escape goes back to the file on screen."
         >?</button>
     </div>
     <div class="pj-tools" id="pj-tools">
       <input class="rp-find" id="pj-find" type="search" spellcheck="false"
-        autocomplete="off" placeholder="Find a presentation"
-        aria-label="Find a presentation">
+        autocomplete="off" placeholder="Find a file"
+        aria-label="Find a file">
     </div>
     <div class="pj-list" id="pj-pres-list" role="tree"
-      aria-label="Presentations"><div class="selpane-empty"
+      aria-label="Files"><div class="selpane-empty"
       >Listing</div></div>
   </section>
   <!-- A project's files, while one of them is on screen: a regular file

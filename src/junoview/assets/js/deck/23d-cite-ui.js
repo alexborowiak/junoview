@@ -317,6 +317,7 @@
     var d=$('#src-dlg');
     if(d) d.hidden=true;
     srcState=null;
+    if(typeof lbCaretBack==='function') lbCaretBack();
   }
   function srcDone(andCite){
     var st=srcState;
@@ -343,7 +344,7 @@
   function citeNoteCaret(){
     citeAt=null;
     if(typeof isLogbook==='function'&&isLogbook()){
-      if(typeof lbCiteNote==='function') lbCiteNote();
+      if(typeof lbCaretNote==='function') lbCaretNote();
       citeAt={lb:1};
       return;
     }
@@ -535,11 +536,18 @@
       (sl.annots||[]).forEach(function(a,j){
         if(at<0&&a&&a.bib&&!a.bibCont){at=i;ai=j;}});
     });
-    if(at<0){citeInsertBibBox();return;}
+    if(at<0){
+      /* the list is made of what is cited, so there is none before that */
+      if(!citeUsed().length)
+        toast('Nothing is cited yet. Insert citation cites a source in a text '
+          +'box',5000);
+      else citeInsertBibBox();
+      return;
+    }
     if(at!==cur) go(at);
     var l=stage.querySelector('.annot-layer');
     if(l) selectAnnot(l,ai);
-    toast('The list of references is on slide '+(at+1)
+    toast('The list of references is on slide '+slideNo(at)
       +': it keeps itself up to date as you cite',5000);
   }
   function citeImportAsk(){

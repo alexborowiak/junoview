@@ -119,6 +119,21 @@
       if(!slideIsAltOf(d,k)) n++;
     return n;
   }
+  /* The slides a person means by these numbers, each with its versions,
+     and the numbers of some slides, each once. */
+  function slidesNumbered(nos){
+    var n=0,out=[];
+    (pres.slides||[]).forEach(function(s,i){
+      if(!slideIsAlt(i)) n++;
+      if(nos.indexOf(n)>=0) out.push(i);});
+    return out;
+  }
+  function slideNosOf(idxs){
+    var out=[];
+    (idxs||[]).forEach(function(i){
+      var no=slideNo(i);if(out.indexOf(no)<0) out.push(no);});
+    return out;
+  }
   function slideCount(){
     var n=0;
     (pres.slides||[]).forEach(function(s,k){if(!slideIsAlt(k)) n++;});
@@ -1586,7 +1601,9 @@
         'All its slides, in order, below the '+rw+' after it');
       /* a file of its own in the binder */
       if(typeof folderMakeSection==='function')
-        row('Make it a new presentation in the project',function(){
+        row(typeof binderOn==='function'&&binderOn()
+          ?'Move to a new presentation in the project'
+          :'Move to a new presentation',function(){
           folderMakeSection(run.id);},
           'Move its slides to a new presentation','export');
       row('Duplicate this '+rw,function(){
@@ -1607,6 +1624,10 @@
         (function(k){return transBase(k)?transLabel(k):'';})(
           ((pres.sections||{})[run.id]||{}).trans));
       menuHead(m,'this '+rw);
+      if(rw==='section')
+        row('Remove the section, keep the slides',function(){
+          removeSection(run.id);},
+          'Its slides join the section before it','minus');
       row('Delete this '+rw+' and its '+run.n+' slide'
         +(run.n===1?'':'s'),function(){
           askYes({title:'Delete '+run.n+' slide'+(run.n===1?'':'s')+'?',
@@ -1615,6 +1636,7 @@
             ok:'Delete slides',cancel:'Keep them',danger:true},function(y){
             if(y===true) removeSection(run.id,true);});
         },null,'exit');
+      cmFill(m);
       floatAt(m,ev);
       return;
     }
@@ -1780,11 +1802,11 @@
         if(cur!==i){cur=i;activePane=-1;selAnnot=null;selSet=[];refresh();}
       };
       menuHead(m,'layout');
-      row('Match this slide to another',function(){
+      row('Take the layout of',function(){
         goTo();armSlideMatch('from');},
         'Then click the thumbnail this slide should sit like. Positions '
         +'and sizes travel; the words and figures stay','swap');
-      row('Copy layout to',function(){
+      row('Copy this layout to',function(){
         goTo();armSlideMatch('to');},
         'Then click each thumbnail that should sit like this one; Esc '
         +'when you are done','swap');
@@ -1848,8 +1870,8 @@
     });
     sm.open();
   }
-  /* Add section's ▾: start one, and the settings of the section the slide
-     you are on is in */
+  /* Add section's ▾: the settings of the section the slide you are on is
+     in, or, in none, the start of one */
   function filmSecRunHere(){
     var r=null;
     sectionRuns().forEach(function(x){
@@ -1857,13 +1879,12 @@
     return r;
   }
   function filmSecOptsMenu(ev){
-    var sm=filmSubMenu(ev,'new section');
-    sm.row('Start a section here',function(){
+    var r=filmSecRunHere();
+    var sm=filmSubMenu(ev,r?'“'+r.name+'”':'new section');
+    if(!r) sm.row('Start a section here',function(){
       var b=$('#film-sec'); if(b) b.click();},
       'Start a new section at this slide');
-    var r=filmSecRunHere();
-    if(r){
-      menuHead(sm.m,'“'+r.name+'”');
+    else {
       sm.row('Rename',function(){renameSection(r.id);});
       var t=((pres.sections||{})[r.id]||{}).trans;
       sm.row('Slide animation'+(transBase(t)?': '+transLabel(t):''),
@@ -2324,7 +2345,7 @@
     /* the slide's own words go on the system clipboard (see sysClipWrite),
        not a marker */
     var words=(s.annots||[]).map(annotWords).filter(Boolean).join('\n\n');
-    sysClipWrite([],words||('Junoview slide '+(i+1)));
+    sysClipWrite([],words||('Junoview slide '+slideNo(i)));
     return true;
   }
   function slideCut(i){
@@ -2535,7 +2556,7 @@
         var cap=document.createElement('span');cap.className='rs-cap';
         var tt='';
         try{tt=slideHeading(s)||slideTitle(s)||'';}catch(err){tt='';}
-        cap.textContent=(i+1)+'  '+tt;b.appendChild(cap);
+        cap.textContent=slideNoOf(d,i)+'  '+tt;b.appendChild(cap);
         b.title=(on?'Picked: click to leave it out':'Click to pick this slide')
           +' (Shift: every slide from the last one clicked)';
         b.addEventListener('click',function(e){rsTile(i,e);});
@@ -2816,6 +2837,10 @@
   }
   var talkPanesKept=[];
   function setUIMode(m){
+    /* a page of the project's own is up: the file under it is out of
+       sight, so the show is the project's */
+    if(m==='view'&&mode!=='view'&&typeof projUp==='function'&&projUp()){
+      folderPresentHere();return;}
     /* the Talk pane opened early (Talk settings) is the show's pane again */
     var tpE=$('#talkpane');
     if(tpE&&tpE.classList.contains('tk-early')){
@@ -2885,13 +2910,15 @@
     /* a rehearsal is exactly "present mode, from when it starts to when it
        ends", so it begins and ends where the mode does */
     if(startingTalk){
+      /* the room is not shown a message of the editor's */
+      toastAway();
       rehStart();
       /* and the presenter's own clock, which is a different number from
          the rehearsal's */
       if(typeof presTimerStart==='function') presTimerStart();
     }
     else if(endingTalk){
-      rehStop();lateFrom=-1;
+      rehStop();presTimerStop();lateFrom=-1;
       /* the saves the talk held back (60-saving autoSaveNow), at idle */
       releaseSaves();
       /* the panel belongs to the run; the settings survive it, because a
@@ -3433,17 +3460,17 @@
   function exportRangeParse(raw){
     var t=String(raw||'').trim().toLowerCase();
     if(!t||t==='all') return null;
-    var n=(pres.slides||[]).length,set=[],bad=false;
+    var n=slideCount(),set=[],bad=false;
     t.split(/\s*,\s*/).forEach(function(part){
       var m=/^(\d+)\s*(?:-|\u2013|\.\.)\s*(\d+)$/.exec(part),one=/^(\d+)$/.exec(part);
       if(m){
         var lo=Math.max(1,Math.min(+m[1],+m[2])),hi=Math.min(n,Math.max(+m[1],+m[2]));
-        for(var k=lo;k<=hi;k++) if(set.indexOf(k-1)<0) set.push(k-1);
+        for(var k=lo;k<=hi;k++) if(set.indexOf(k)<0) set.push(k);
       } else if(one&&+one[1]>=1&&+one[1]<=n){
-        if(set.indexOf(+one[1]-1)<0) set.push(+one[1]-1);
+        if(set.indexOf(+one[1])<0) set.push(+one[1]);
       } else bad=true;
     });
-    return (bad||!set.length)?false:set;
+    return (bad||!set.length)?false:slidesNumbered(set);
   }
   function outputSlides(withHidden){
     var all=[];
@@ -3500,7 +3527,7 @@
        not in the hidden deck (otherwise the ink bar would stay over the
        notebook and the question wait for the next deck) */
     var wasTalk=(mode==='view');
-    if(wasTalk){rehStop();talkToolsReset();}
+    if(wasTalk){rehStop();presTimerStop();talkToolsReset();}
     /* the saves the talk held back (60-saving autoSaveNow), at idle */
     if(wasTalk) releaseSaves();
     try{
@@ -4163,6 +4190,11 @@
         b.addEventListener('click',function(e){
           e.stopPropagation();
           var pm=$('#play-menu'); if(pm&&!pm.hidden) overlayHide(pm);
+          /* lit with this slide's notes up: pressed again, it shuts them */
+          var np=$('#notespane'),
+            on=$('#np-tabs .np-tab[aria-selected="true"]');
+          if(p[0]==='pr-notes'&&np&&!np.hidden&&on&&on.dataset.np==='slide'){
+            paneHide('notespane');return;}
           row.click();
           /* Notes and Timing share the pane and differ by the tab they
              land on */
@@ -4773,7 +4805,7 @@
     if(e.shiftKey&&(k==='<'||e.code==='Comma')) return pptClick('#fmt-smaller');
     return false;
   }
-  /* Typing with a text box selected types in the box. One click on a text
+  /* Typing with a text box or a table selected types in it. One click on a text
      box selects it and a second opens it. In between, a letter typed would
      go to the editor's plain keys instead (switching the guides and rulers
      on and off, and locking the guides). As in PowerPoint, the box you have
@@ -4798,6 +4830,7 @@
       /* a letter typed with a shape selected is typed in it */
       if(shpTakesWords(a)) return shpOpen(layer,selAnnot)
         &&!!document.activeElement&&document.activeElement.isContentEditable;
+      if(a&&a.k==='table') return tableTypeIn(layer,selAnnot);
       if(!a||a.k!=='text'||a.flow||a.bib||lockedAll(a)) return false;
       if(a.note) return false;
       if(typeof isMaths==='function'&&isMaths(a)) return false;
@@ -5006,7 +5039,7 @@
         e.preventDefault();lnkPickCancel(false);return;
       }
       /* A dialog is the innermost thing of all. Style sets, Apply look,
-         Arrange, Copy layout to slides and the transition's give-to are
+         Arrange, Copy this layout to and the transition's give-to are
          modal boxes whose own Escape listeners sit on the box. Focus is
          still on the button that opened them, so the key would come here
          and step the ladder: the first Escape would drop the selection, the
@@ -5134,8 +5167,7 @@
         }
         /* a logbook has no slide to delete; what Backspace was meant for is
            the words */
-        else if(typeof isLogbook==='function'&&isLogbook())
-          toast('Nothing is selected',6000);
+        else if(isLogbook()||isStarboard()) toast('Nothing is selected');
         else toast('Nothing is selected. To delete a slide, click its thumbnail '
           +'first',5000);
       }
@@ -5148,6 +5180,10 @@
          above), so Ctrl+A still means "select these words" while typing. */
       else if((e.ctrlKey||e.metaKey)&&(e.key==='a'||e.key==='A')){
         e.preventDefault();
+        /* in a logbook with no object picked it is the words that are
+           meant: the caret goes back to them, and they are all selected */
+        if(typeof lbCaretBack==='function'&&lbCaretBack()){
+          document.execCommand('selectAll');return;}
         var sA=pres.slides[cur],lA=stage.querySelector('.annot-layer');
         var allA=[];
         ((sA&&sA.annots)||[]).forEach(function(a,i){
@@ -5332,6 +5368,11 @@
       /* Z spotlights whatever the pointer is over. Alt+click does the same
          with the mouse alone; this is the version you can use from a
          lectern with a clicker in one hand. */
+      /* With a tool in hand a letter is a word begun too soon, so it
+         switches none of the view's marks. B still puts the guide box
+         down. */
+      else if(tool!=='select'&&tool!=='guide'&&!e.ctrlKey&&!e.metaKey
+              &&/^[a-z]$/i.test(e.key)){}
       /* R rulers, G grid: plain keys, so Ctrl+G still groups. H and B join
          them for the guides you drew yourself: H shows or hides them
          (Photoshop's Ctrl+H, without the Ctrl this row does not use), B
@@ -5826,7 +5867,19 @@
      bar. #pres-name lives in .dc-controls, a block that is display:none
      the whole time you are editing, so it cannot be focused; renaming
      must not rely on un-hiding it. */
-  menuAction('#mi-rename',startQatRename);
+  /* a project's file is renamed as File control renames it; the project
+     has a row of its own */
+  menuAction('#mi-rename',function(){
+    var bn=typeof projOn==='function'?projOn():'';
+    if(bn&&binderHas(bn,pres.name)) projRename(bn,'d:'+pres.name);
+    else startQatRename();
+  });
+  menuAction('#mi-projname',function(){
+    var bn=binderOn();
+    if(bn&&window.SemApp.deckFolderRename)
+      window.SemApp.deckFolderRename(bn,function(){
+        if($('#deck-folder')) folderPageDraw();});
+  });
   var qatName=$('#qat-name');
   if(qatName) qatName.addEventListener('click',startQatRename);
   /* no Auto-build rows: they would replace pres.slides wholesale, losing

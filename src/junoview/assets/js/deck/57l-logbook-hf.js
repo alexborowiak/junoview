@@ -22,8 +22,8 @@
      {text, align}, a book's left-hand pages with the page numbers at the
      outside edge, and the others wear the header and footer themselves.
      Opened on an even page, the even one is typed in, and the bar says
-     which. Turning the switch on starts the even pages' as the odd pages',
-     left and right swapped; turned off, they are kept for the next time.
+     which. Turning the switch on starts the even pages' as the odd pages'
+     are; turned off, they are kept for the next time.
      The first page's own, as Word's Different First Page has: with
      `skipFirst` on, the first page wears head.first / foot.first {text,
      align}, or nothing; opened there, the first page's is typed in. */

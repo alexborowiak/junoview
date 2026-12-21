@@ -192,14 +192,21 @@
     'jn-backlinks':'backlinks linked from mentions linked mentions '
       +'unlinked mentions references to this note',
     'jn-vw-graph':'graph view network map of notes links obsidian graph',
+    'rbn-search-adv':'find and replace search words change words swap '
+      +'match case whole words ctrl+f ctrl+h',
     'jn-vw-board':'board kanban columns status tasks swimlanes',
     'jn-sort':'sort order arrange newest first last edited title a to z '
       +'reminder',
+    'jn-c-fold':'collapse expand headings only arrange',
+    'jn-f-lab':'filter label tag','jn-f-type':'filter type',
+    'jn-f-has':'filter checklist picture link reminder',
+    'jn-f-col':'filter colour color',
+    'jn-f-views':'saved views filter bookmark',
     'jn-tag':'tag hashtag # label tags in the words',
     'jn-nq':'notes list query dataview list of notes kept up to date '
       +'capacities',
-    'jn-types-table':'table type properties columns spreadsheet database '
-      +'person meeting book project idea',
+    'jn-vw-table':'table type properties columns spreadsheet database '
+      +'person meeting book project idea to do',
     'jn-types-group':'group by type sections',
     'jn-types-edit':'edit types properties new type object types fields',
     'jn-tpl-new':'template templates new from a template meeting daily',
@@ -319,8 +326,8 @@
       /^not pinned$/],
     ['Paste with links','paste links linked keep links',
       'Copy an object first'],
-    ['Make this a link','hyperlink link url web address jump to slide',
-      'Select one object first',/^(make this a link|change the link)$/],
+    ['Add a web link','hyperlink link url web address jump to slide',
+      'Select one object first',/^(add a|change the) web link$/],
     ['Alt text','alt text alternative description screen reader decorative '
       +'accessibility','Select a picture first',/^alt text/],
     ['Edit the equation','equation formula latex maths math edit',
@@ -329,7 +336,7 @@
       /^add a page/],
     ['Refresh from its table','refresh chart table update linked chart',
       'Select a chart made from a table first'],
-    ['Edit data','chart data numbers edit','Select a chart first'],
+    ['Edit numbers','chart data numbers edit','Select a chart first'],
     ['Chart type','change chart type kind bar line area pie doughnut '
       +'histogram box plot waterfall','Select a chart first'],
     ['Disappear on a click','exit disappear hide go away leave',
@@ -385,9 +392,16 @@
     return 'Select '+(w.length>1?w.slice(0,-1).join(', ')+' or '+w[w.length-1]
       :w[0])+' first';
   }
+  /* the right-click menu is a slide's or a board's: a notes page has cards,
+     a logbook has words, and a page of the project's own has files */
+  function cmdOnSlide(){
+    var k=kindHere();
+    return k==='deck'||k==='starboard';
+  }
   /* 5. the right-click menu for this selection, built and not shown */
   function cmdCtxIndex(out){
-    if(mode!=='edit'||typeof openCanvasMenu!=='function') return;
+    if(mode!=='edit'||typeof openCanvasMenu!=='function'||!cmdOnSlide())
+      return;
     var layer=stage&&stage.querySelector('.annot-layer'),s0=pres.slides[cur];
     if(!layer||!s0) return;
     var r=layer.getBoundingClientRect();
@@ -418,6 +432,7 @@
   }
   /* 6. the right-click commands this selection does not offer */
   function cmdCtxNeeds(out){
+    if(!cmdOnSlide()) return;
     CMD_CTX.forEach(function(e){
       if(out.some(function(c){return cmdCtxSame(e,c.label);})) return;
       out.push({el:null,label:e[0],where:'Right-click',need:e[2],ctx:1,
@@ -508,7 +523,11 @@
       out.push({el:b,label:lab,where:where,tab:tab,g:g,hay:hay,
         lab:lab.toLowerCase(),ic:ic});
     }
-    var bar=$('#edit-tools');
+    /* File's rows say what is on screen as the menu opens */
+    if(typeof kindMenuWords==='function') kindMenuWords();
+    /* a page of the project's own: File control's ribbon, and no more */
+    var up=projUp();
+    var bar=up==='page'?null:$('#edit-tools');
     if(bar) $$('button',bar).concat($$('#rbn-shelf button')).forEach(function(b){
       var c=b.classList;
       if(c.contains('strip-prev')||c.contains('strip-next')
@@ -519,6 +538,7 @@
       var g=cmdGroupOf(b);
       if(cmdOtherKind(b,g)) return;
       var tab=g&&g.getAttribute('data-tab');
+      if(up&&tab!=='folder'&&!(g&&g.id==='pr-folder')) return;
       var tb=tab&&$('#rbn-tab-'+tab);
       var where=(tb?tb.textContent.replace(/\s+/g,' ').trim():'Ribbon')
         +(g?' › '+rbnGroupName(g):'');
@@ -538,16 +558,14 @@
     $$('#dc-menu .dc-mi').forEach(function(b){
       var h=cmdHeadOf(b);
       add(b,'File'+(h?' \u203a '+h:''),null,null);});
-    $$('#play-menu .dc-mi').forEach(function(b){
+    if(!up&&!kindHides($('#dc-play'))) $$('#play-menu .dc-mi').forEach(function(b){
       var h=cmdHeadOf(b);
       add(b,'Present ▾'+(h?' \u203a '+h:''),null,null);});
-    /* Find and Full screen are ribbon controls, found by the scan above
-       under Home and View */
-    ['#dc-save','#dc-play','#dc-undo','#dc-redo']
+    ['#dc-save','#dc-play','#dc-undo','#dc-redo','#rbn-search-adv']
       .forEach(function(id){add($(id),'Top bar',null,null);});
 
     /* the zoom, in the tab row */
-    add($('#zoom-val'),'Tab row',null,null);
+    if(!up) add($('#zoom-val'),'Tab row',null,null);
     /* the open files' layout controls, on the list */
     ['#ot-files-side','#pr-files-top'].forEach(function(id){
       add($(id),'Open files',null,null);});
@@ -870,10 +888,10 @@
     r.innerHTML=bic('find');
     var t=document.createElement('span');t.className='rbn-search-t';
     t.textContent='Find “'+q+'” in the '
-      +(cmdOnNotes()?'notes':isLogbook()?'logbook':'slides');
+      +(cmdOnNotes()?'notes':kindWord(presKind(pres))||'slides');
     r.appendChild(t);
     var w=document.createElement('span');w.className='rbn-search-w';
-    w.textContent=cmdOnNotes()?'Search notes':'Advanced';r.appendChild(w);
+    w.textContent=cmdOnNotes()?'Search notes':'Find & replace';r.appendChild(w);
     r.addEventListener('mousedown',function(e){e.preventDefault();});
     r.addEventListener('click',function(e){
       e.stopPropagation();cmdClose();
@@ -958,7 +976,7 @@
     },true);
     /* ...and by the mouse, before the box being typed in loses the focus */
     inp.addEventListener('mousedown',paraHintNote);
-    /* Advanced: Find & replace in the slides, with what is typed */
+    /* Find & replace, with what is typed */
     var adv=$('#rbn-search-adv');
     if(adv){
       adv.addEventListener('mousedown',function(e){e.preventDefault();});

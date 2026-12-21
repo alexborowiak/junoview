@@ -197,6 +197,7 @@ DECK_PARTS = (
     "57t-logbook-both",
     "57u-logbook-docx-draw",
     "57v-folders",
+    "57v2-file-preview",
     "57w-projects",
     "57x-windows",
     "57y-project-sources",

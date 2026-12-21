@@ -61,10 +61,6 @@
   }
   function lbAbbrHtml(lines){
     var out=['<p data-st="abbh">Abbreviations</p>'];
-    if(!lines.length)
-      out.push('<p data-st="abb">Spell an abbreviation out where it is first '
-        +'used, as in “sea surface temperature (SST)”, then press '
-        +'Abbreviations again</p>');
     lines.forEach(function(x){
       out.push('<p data-st="abb"><b>'+esc(x.ab)+'</b> '+esc(x.full)+'</p>');});
     return out.join('');
@@ -75,16 +71,14 @@
     if(!isNew&&home!==lbLiveKey()&&!lbEnterSection(home)) return;
     var tx=lbEnsureEditor();
     if(!tx) return;
-    var ps=paraEls(tx),at=0,before=false;
-    if(isNew){
-      var s=window.getSelection(),r=s&&s.rangeCount?s.getRangeAt(0):null;
-      var cp=r?paraAt(tx,r.startContainer,r.startOffset):null;
-      at=cp?ps.indexOf(cp):0;
-      /* at the start of a paragraph the list goes in before it, as
-         Contents does; at its end, after it */
-      before=!!(cp&&!paraEmpty(cp)&&paraAtStart(cp,r.startContainer,r.startOffset));
-    }
+    /* a new one goes where the caret is, as Contents does (57j) */
+    var ps=paraEls(tx),spot=isNew?lbListSpot(tx,ps):null;
     var lines=lbAbbrLines(lbAbbrTyped(tx)),f=-1,l=-1;
+    if(isNew&&!lines.length){
+      toast('There are no abbreviations to list. Spell one out where it is '
+        +'first used, as in “sea surface temperature (SST)”',7000);
+      return;
+    }
     ps.forEach(function(p,k){
       if(LB_ABBR_ST.test(p.getAttribute('data-st')||'')){if(f<0) f=k;l=k;}});
     var tpl=document.createElement('template');
@@ -94,20 +88,10 @@
         var anchor=ps[l].nextSibling;
         for(var k=f;k<=l;k++) ps[k].remove();
         tx.insertBefore(tpl.content,anchor);
-      } else if(ps[at]&&paraEmpty(ps[at])){
-        var e0=ps[at];tx.insertBefore(tpl.content,e0);e0.remove();
-      } else if(before) tx.insertBefore(tpl.content,ps[at]||null);
-      else tx.insertBefore(tpl.content,ps[at]?ps[at].nextSibling:null);
+      } else lbListPut(tx,tpl.content,ps[spot.at],spot.before);
     });
     paraDecorate(tx);
-    /* a new list: the caret after it, so what is typed next is under it */
-    if(isNew){
-      var all=paraEls(tx),end=-1;
-      all.forEach(function(p,k){
-        if(LB_ABBR_ST.test(p.getAttribute('data-st')||'')) end=k;});
-      if(end>=0&&all[end+1]) lbCaretTo(end+1,0);
-      else if(end>=0) lbCaretTo(end,(all[end].textContent||'').length);
-    }
+    if(isNew) lbListAfter(tx,LB_ABBR_ST);
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
     lbSettleSoon(0);

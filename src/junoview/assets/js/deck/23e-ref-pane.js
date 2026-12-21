@@ -185,7 +185,12 @@
   }
 
   /* ---- The pane, drawn ---- */
+  /* no source anywhere the file cites from, and nothing cited */
+  function rpNone(){
+    return !Object.keys(bibLib()||{}).length&&!Object.keys(citeOrder()).length;
+  }
   function rpDraw(){
+    rpExportSync();
     var p=$('#citepane'),body=$('#citepane-body');
     if(!p||p.hidden||!body) return;
     rpSkel(body);
@@ -213,6 +218,9 @@
     var tabB=$('#citepane-tab');
     if(tabB) tabB.title=bf?('Open '+projBase(bf.path)+' on a tab of its own')
       :'Open the References page on its own tab';
+    /* with no sources the pane is that, and the two ways to add one: the
+       search, the views and the style are for a list */
+    body.classList.toggle('refp-bare',rpNone());
     var R=rpRows(),cfg=citeCfg(),st=cfg.style;
     var num=citeStyleOf(st).kind==='num',house=citeStyleHouse(st);
     var letters=house?csLetters(st,Object.keys(R.used),R.lib):{};
@@ -247,8 +255,8 @@
       var none=document.createElement('div');none.className='refp-none';
       var any=Object.keys(R.lib).length;
       none.textContent=R.q?('No source matches “'+R.q+'”.')
-        :rpView==='used'?(any?'Nothing cited yet. Not used lists what you can cite.'
-          :'Nothing cited yet.')
+        :!any?(bf?projBase(bf.path)+' has no sources yet.':'No sources yet.')
+        :rpView==='used'?'Nothing cited yet. Not used lists what you can cite.'
         :rpView==='unused'?'Every reference here is cited.'
         :bf?(projBase(bf.path)+' has no sources yet.')
         :rpIn==='global'?'No global references yet.'
@@ -444,16 +452,22 @@
         +'and Import .bib keep sources in it',6000);
     });
   }
-  /* the doors that change with the file: New .bib file needs a project;
-     the pane follows the file on screen */
+  /* Export .bib on the ribbon: there when there is something to save, as
+     the pane's */
+  function rpExportSync(){
+    var ex=$('#ref-export'),none=!Object.keys(bibLib()||{}).length;
+    if(ex&&ex.hidden!==none){ex.hidden=none;rbnRegroupFor(ex);}
+  }
+  /* the doors that change with the file: New .bib file is there in a
+     project, where one can be kept; the pane follows the file on screen */
   function rpDoorsSync(){
     var bn=(typeof projOn==='function')?projOn():'';
     var nb=$('#ref-file');
     if(nb){
-      nb.disabled=!bn;
-      nb.title=bn?('A new BibTeX file (.bib) in “'+bn+'”')
-        :'A .bib file needs a project, and this file is not in one';
+      if(nb.hidden!==!bn){nb.hidden=!bn;rbnRegroupFor(nb);}
+      if(bn) nb.title='A new BibTeX file (.bib) in “'+bn+'”';
     }
+    rpExportSync();
     var p=$('#citepane');
     if(p&&!p.hidden&&rpPres!==pres) rpDraw();
   }
@@ -475,7 +489,8 @@
     /* the ribbon's doors: All references is this pane, never another page */
     var all=$('#lb-refs-tab');
     if(all) all.addEventListener('click',function(e){
-      e.stopPropagation();refPaneOpen({});});
+      e.stopPropagation();
+      if(p.hidden) refPaneOpen({}); else paneHide('citepane');});
     var nb=$('#ref-file');
     if(nb) nb.addEventListener('click',function(e){e.stopPropagation();citeNewBib();});
     var ex=$('#ref-export');
@@ -492,7 +507,13 @@
       e.stopPropagation();
       var s3=pres.slides[cur],a=(typeof selAnnot==='number'&&s3)?(s3.annots||[])[selAnnot]:null;
       if(!a||!capTarget(a)){
-        toast('Select a picture, chart, table or code box first',6000);
+        /* a logbook's table is in its words: the one the caret is in */
+        var lbk=isLogbook();
+        if(lbk&&(!a||a.flow)&&!activeTextEditable()) lbCaretLast();
+        var tb=lbk?lbTblAt():null;
+        if(tb){lbTblCaption(tb);return;}
+        toast(lbk?'Click in a table, or select a picture, chart or code box first'
+          :'Select a picture, chart, table or code box first',6000);
         return;
       }
       if(capHasOne(a)){

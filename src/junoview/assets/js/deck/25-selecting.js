@@ -178,6 +178,9 @@
      walked over to Style would be pulled back to Object by the first
      swatch hovered. The tab follows a new selection only. */
   var fmtSelSig='';
+  /* an undo selected this and left the tab alone (histRestore): a click on
+     it brings its tools, as a click on anything else does */
+  var undoHeldTab=false;
   function syncInspectorPanes(force){
     /* the numbers pane is an inspector too, and a cheap one: four value
        writes, and an immediate return when it is closed. It sits above the
@@ -331,6 +334,7 @@
       +(selSet||[]).map(String).join(',');
     var freshSel=(selSig!==fmtSelSig);
     fmtSelSig=selSig;
+    if(freshSel&&!justDrew) undoHeldTab=false;
     /* Decided here, done at the end. If the switch happened here, before
        any control had been revealed, a format tab a layout gives its own
        would still be empty, and the empty-tab fallback in syncRibbonGroups
@@ -778,7 +782,11 @@
        endpoints and has neither; it has a length and an angle instead, so a
        scale bar can be made exactly 50 mm. */
     var hasBox=isNum&&kind!=='arrow';
-    show('#fmt-geom-xy',hasBox);show('#fmt-geom-wh',hasBox);
+    /* in line with a logbook's words, the words place it and nothing is in
+       front of it: no position, pin or order of its own */
+    var inLine=isNum&&a.wrap==='inline'&&isLogbook();
+    if(inLine) show('#fmt-alignwrap',false);
+    show('#fmt-geom-xy',hasBox&&!inLine);show('#fmt-geom-wh',hasBox);
     /* the angle, beside them. The Size & position pane that once held it
        is gone, so its numbers are here. */
     show('#fmt-geom-ang',isNum);
@@ -828,7 +836,7 @@
         &&String(one.text||'').indexOf('{fig}')<0));
       show('#fmt-capuntie',!!(one&&one.capOf));
       show('#fmt-capref',!!(one&&one.k==='text'&&!one.capOf));
-      show('#fmt-pinwrap',!!(one&&one.k!=='arrow'));
+      show('#fmt-pinwrap',!!(one&&one.k!=='arrow')&&!inLine);
       var pb=$('#fmt-pin');
       if(pb&&one&&one.k!=='arrow'){
         var nowA=one.anch&&ANCHORS[one.anch];
@@ -1329,6 +1337,9 @@
         }
         n+=1;last=c;buf.push(c);
       });
+      /* [data-oddfirst]: of an odd count it is the first, the one that
+         matters most, that stands tall (a notes page's Show) */
+      if(row.hasAttribute('data-oddfirst')&&buf.length%2) last=buf.shift();
       flushPairs();
       /* --rbn-cols is not set: no stylesheet reads it. Placement is
          grid-auto-flow:column against two 30px tracks, and `n` is used
@@ -2761,6 +2772,7 @@
       if(!keep&&(!tiny||boxed)){
         selectAnnot(layer,idx);
         if(a.k==='text') focusText(layer,idx);
+        if(a.k==='table') tableTypeIn(layer,idx);
         /* ...and a code box opens ready to type, as a text box does */
         if(a.k==='code'){
           codeEditOpen(layer,idx);
@@ -3293,8 +3305,8 @@
     if(!got) return null;
     var n=got.match(/^(?:slide\s*)?(\d+)$/i);
     if(n){
-      var idx=parseInt(n[1],10)-1;
-      if(idx<0||idx>=(pres.slides||[]).length)
+      var idx=slideAtNumber(+n[1]);
+      if(idx<0)
         return {err:'There is no '+(isLogbook()?'page ':'slide ')+n[1]};
       ensureSids();
       return {to:'slide',sid:pres.slides[idx].sid};
@@ -3319,7 +3331,7 @@
     /* a link that runs a script is shown as nothing to edit here: typing
        an address or a slide replaces it, empty removes it */
     var was=a.link?(a.link.to==='url'?a.link.href
-      :a.link.to==='slide'?('slide '+(linkSlideIdx(a.link.sid)+1)):''):'';
+      :a.link.to==='slide'?('slide '+slideNo(linkSlideIdx(a.link.sid))):''):'';
     askText({title:'Link this object',
       label:isLogbook()?LINK_LABEL.replace('a slide\u2019s number','a page number')
         :LINK_LABEL,value:was,placeholder:'https://\u2026 or 7',
@@ -3365,7 +3377,7 @@
     var at=caretAt(el),words=sel.toString();
     var was='';
     if(inA) was=inA.getAttribute('data-sid')
-      ?('slide '+(linkSlideIdx(inA.getAttribute('data-sid'))+1))
+      ?('slide '+slideNo(linkSlideIdx(inA.getAttribute('data-sid'))))
       :(inA.getAttribute('href')||'');
     function again(){
       var layer=stage.querySelector('.annot-layer');
@@ -3651,12 +3663,23 @@
           if(tb&&!tb.disabled) row(t[1],'',function(){tb.click();},
             tb.title||'',t[2]);
         });
+        /* what each column holds, and everything that follows */
+        row('Columns','',function(){window.SemDeckTable.pane(true);},
+          'Column type, alignment, decimals, units, footer and colours',
+          'table');
       }
       /* stacking is a common context action: both absolute moves and the
          one-step pair are on the menu */
       /* a linked note's own rows */
       if(typeof jnObjRows==='function') jnObjRows(m,row);
       menuHead(m,'arrange');
+      var grps=selIdxs().map(function(i){
+        return ((pres.slides[cur].annots||[])[i]||{}).grp;});
+      if(n>1&&(grps[0]==null||grps.some(function(g){return g!==grps[0];})))
+        row('Group','Ctrl+G',groupSel,'Keep these together in Layers','group');
+      if(grps.some(function(g){return g!=null;}))
+        row('Ungroup','',ungroupSel,'Make them separate objects again',
+          'unlink');
       row('Bring to front','',function(){zReorder(true,false);},
         'Put the selection in front of everything else on this slide','front');
       row('Bring forward','Ctrl+]',function(){zReorder(true,true);},
@@ -3722,12 +3745,12 @@
          than on the ribbon. */
       if(selIdxs().length===1){
         var lk0=(pres.slides[cur].annots||[])[selIdxs()[0]];
-        menuHead(m,'link');
-        row(lk0&&lk0.link?'Change the link':'Make this a link',
+        menuHead(m,'web link');
+        row(lk0&&lk0.link?'Change the web link':'Add a web link',
           '',function(){setObjLink(selIdxs()[0]);},
           'In the show, a click opens a web page or slide','link');
         if(lk0&&lk0.link)
-          row('Remove the link','',function(){
+          row('Remove the web link','',function(){
             delete lk0.link;markDirty();renderSlide();
             toast('Link removed');},null,'unlink');
       }
@@ -3800,12 +3823,13 @@
         var one=capAn[capSel[0]];
         /* Add a caption, rather than only tying two existing objects. This
            gives a single picture a "caption this" command. */
-        if(one&&capTarget(one)&&!capHasOne(one)){
+        var capped=!!one&&(capHasOne(one)||!!one.capOf);
+        if(one&&capTarget(one)&&!capped){
           menuHead(m,'figure');
           row('Add a caption','',function(){addCaption(capSel[0]);},
             'A numbered caption box under it','caption');
         }
-        if(one&&(one.cap||one.capOf)){
+        if(capped){
           menuHead(m,'figure');
           if(one.capOf&&String(one.text||'').indexOf('{fig}')<0)
             row('Add the figure number','',
@@ -4040,14 +4064,25 @@
           });
         }
       }
-      /* Disappear, offered on the object itself: a click of its own at the
-         end, or back to staying. The Animation tab's caret still says
-         when, beside another arrival. */
-      if(swapN.length===1){
+      /* Appear and Disappear, offered on the object itself: a click of its
+         own at the end, or back to being there throughout. The Animation
+         tab has the rest: how it arrives, and leaving beside another
+         arrival. A board and a logbook have no clicks. */
+      if(swapN.length===1&&!presKind(pres)){
         var dA=(pres.slides[cur].annots||[])[swapN[0]];
         if(dA&&!dA.hide){
           var dGone=animOut(dA)!=null;
           menuHead(m,'animation');
+          row(dA.anim?'There from the start':'Appear on a click','',
+            function(){
+              var on=!dA.anim;
+              animSetType(on?'appear':'none');
+              if(typeof animPaneSync==='function') animPaneSync();
+              toast('\u201c'+String(annotLabel(dA)).slice(0,18)+'\u201d '
+                +(on?'appears on its own click'
+                  :'is on the slide from the start'));
+            },dA.anim?'Take its arrival off; it shows with the slide'
+              :'It arrives on its own click, after everything so far','stagger');
           row(dGone?'Stay on the slide':'Disappear on a click','',function(){
             var s6=pres.slides[cur];
             if(animOut(dA)!=null) delete dA.out;
@@ -4095,13 +4130,6 @@
         if(ci.length!==1) return;
         var ca=(pres.slides[cur].annots||[])[ci[0]];
         if(!ca) return;
-        if(ca.k==='table'){
-          /* what each column holds, and everything that follows */
-          menuHead(m,'table');
-          row('Columns','',function(){
-            window.SemDeckTable.pane(true);},
-            'Column type, alignment, decimals, units, footer and colours','table');
-        }
         if(ca.k==='chart'){
           menuHead(m,'chart');
           /* sixteen types are a gallery, not a list of rows */
@@ -4111,7 +4139,7 @@
               chartPaneSync(true);});},
             'Every type of chart, as a picture. This one is '
             +chartKindName(ca).toLowerCase()+'.','plots');
-          row('Edit data','',function(){
+          row('Edit numbers','',function(){
             window.SemDeckChart.dataDlg(ci[0]);},
             'The chart’s numbers. Editing them unlinks it from its table.','pen');
           /* everything else a chart can be asked */
@@ -4216,7 +4244,7 @@
          graph, the lines, Unlink */
       var lSel=cSel.length===1?(pres.slides[cur].annots||[])[cSel[0]]:null;
       var lOn=!!lSel&&lnkIsLinked(lSel);
-      if(cSel.length>=2||lOn||lnkAnyInDeck()) menuHead(m,'links');
+      if(cSel.length>=2||lOn||cInst) menuHead(m,'links');
       if(cSel.length>=2)
         row('Link these '+cSel.length+' objects\u2026','',
           function(){cmpLinkPop(null);},
@@ -4224,14 +4252,14 @@
       if(lOn||cInst)
         row('Link graph','',function(){lnkGraphOpen(null);},
           'Everything linked to this object, directly or not','tree');
-      if(lnkAnyInDeck())
+      if(lOn||cInst){
         row(lnkLinesOn?'Hide link lines':'Show link lines','',
           function(){lnkLinesSet(!lnkLinesOn);},
           'An arrow for each link on this slide','route');
-      if(lnkAnyInDeck())
         row(lnkAllOn?'Hide all links':'Show all links','',
           function(){lnkAllSet(!lnkAllOn);},
           'Arrows for every link on this slide','route');
+      }
       if(lOn&&!cInst)
         row('Unlink','',function(){cmpUnlinkSel();},
           'Remove every link this object has; it keeps its current look',
@@ -4329,7 +4357,8 @@
       var sby=selectByRows();
       if(sby.length){
         menuHead(m,(typeof isStarboard==='function'&&isStarboard())
-          ?'select on the board':'select on this slide');
+          ?'select on the board':isLogbook()?'select on this page'
+            :'select on this slide');
         sby.forEach(function(r){
           row(r.label,String(r.n),function(){selectBy(r.key,r.val);});
         });
@@ -4461,12 +4490,20 @@
     if(typeof cmtMenuRows==='function') cmtMenuRows(m,row,at);
     if(!n) cmPageFirst(m);
     /* A logbook is a document, not a slide, so the animation, copies on
-       other slides and flip book sections are not offered. */
+       other slides, flip book, slide (its order and master), presenter and
+       guide sections are not offered; who sees an object stays for one
+       already marked. A picture in line with the words is placed by them. */
     if(typeof isLogbook==='function'&&isLogbook()){
+      var lbOut=['repeat on slides','flip book','animation','slide','guides'],
+        lbSel=selIdxs().map(function(i){
+          return (pres.slides[cur].annots||[])[i]||{};});
+      if(!lbSel.some(function(a){return a.priv||hohOf(a);}))
+        lbOut.push('who sees it');
+      if(lbSel.some(function(a){return a.wrap==='inline';}))
+        lbOut.push('pinned to','arrange');
       $$('.hd-lab',m).forEach(function(h){
         var name=(h.textContent||'').trim().toLowerCase();
-        if(['repeat on slides','flip book','animation'].indexOf(name)<0)
-          return;
+        if(lbOut.indexOf(name)<0) return;
         var nx=h.nextSibling;
         while(nx&&!(nx.classList&&nx.classList.contains('hd-lab'))){
           var go=nx;nx=nx.nextSibling;go.remove();}
@@ -4494,16 +4531,14 @@
           function(){if(!pasteCellClip(cellClip,'here',at))
             cellNotHere(cellClip,false);},
           'Centred on the point you right-clicked');
-      } else if(!clipBuf.length&&lastTextCopy){
-        /* Words copied out of a box have no object buffer to read. This
-           goes through Home's Paste, which asks the clipboard, so words
-           copied since from anywhere else are what lands. */
-        row('Paste','Ctrl+V',function(){clipBtn('paste');},
-          'The words you copied, in a new text box');
       } else if(!clipBuf.length){
-        /* greyed, as every editor shows a Paste with nothing to paste */
-        var pz=row('Paste','Ctrl+V',function(){});
-        pz.disabled=true;pz.title='Nothing copied yet';
+        /* No object of a slide's copied here: this goes through Home's
+           Paste, which asks the clipboard, so a picture or words copied in
+           any program are what lands. It is never greyed: what another
+           program copied is not known until it is asked for. */
+        row('Paste','Ctrl+V',function(){clipBtn('paste');},
+          lastTextCopy?'The words you copied, in a new text box'
+            :'A picture or words you copied, from any program');
       } else {
         row('Paste','Ctrl+V',function(){pasteBuf('auto');},
           'Beside the original here, same place on other slides; without links');
@@ -4614,30 +4649,29 @@
       'A box here, ready to type in','text');
     row('Image','',door('#et-image'),'A picture from this computer','image');
     /* what was copied, centred where the double-click was */
-    var pz=row('Paste','Ctrl+V',function(){
+    row('Paste','Ctrl+V',function(){
       if(cellClip){
         if(!pasteCellClip(cellClip,'here',at)) cellNotHere(cellClip,false);}
       else if(clipBuf.length) pasteBuf('here',at);
       else clipBtn('paste');},
       'What you copied, here','paste');
-    if(!cellClip&&!clipBuf.length&&!lastTextCopy){
-      pz.disabled=true;pz.title='Nothing copied yet';}
     row('Chart','',function(){
       if(window.SemDeckChart) window.SemDeckChart.insert(ev,
         {x:Math.max(2,Math.min(64,(at.x||40)-16)),
          y:Math.max(2,Math.min(58,(at.y||35)-17))});},
       'Pick a type of chart: sample numbers to replace, here','plots');
-    row('Table','',door('#et-table'),'Then drag on the slide','table');
+    row('Table','',door('#et-table'),'Then drag where it goes','table');
     row('Equation','',door('#dc-maths'),'A LaTeX equation','maths');
     row('Runnable code','',door('#et-runcode'),
-      'Python, JavaScript or R that runs on the slide','code');
-    row('Web page','',door('#et-web'),'A live web page on the slide','link');
+      'Python, JavaScript or R that runs here','code');
+    row('Web page','',door('#et-web'),'A live web page, here','link');
     row('Video / audio','',door('#et-media'),'A clip from this computer',
       'film');
     var more=document.createElement('div');
     more.className='cm-more';more.hidden=true;
     box=more;
-    menuHead(box,'this slide');
+    var board=presKind(pres)==='starboard';
+    menuHead(box,'this '+(board?'board':'slide'));
     row('New slide','',door('#hm-newslide'),'A new slide after this one',
       'plus');
     row('Duplicate slide','',door('#hm-dupslide-copy'),
@@ -4652,21 +4686,22 @@
     row('Order on this slide','',presKind(pres)?null:function(){
       if(window.SemDeckReadingOrder) window.SemDeckReadingOrder();},
       'The order things are numbered and revealed in','stagger');
+    row('Set starting point','',board?door('#sb-start-set'):null,
+      'Open and present the board from this view','pin');
     menuHead(box,'show');
-    row('Layers','',door('#hm-layers'),'Every object on this slide',
-      'objects');
+    row('Layers','',door('#hm-layers'),'Every object here','objects');
     row('Speaker notes','',door('#hm-notes'),'Speaker notes and timing','doc');
-    row('Comments','',door('#comments-btn'),'Comments on this presentation',
+    row('Comments','',door('#comments-btn'),'Comments on this file',
       'comment');
-    row('History','',door('#hm-history'),'Versions of this presentation',
+    row('History','',door('#hm-history'),'Earlier versions of this file',
       'history');
     row('Grid','G',door('#vw-grid'),'The layout grid','grid');
     row('Guides','H',door('#vw-guides'),'The guides you placed','guides');
     row('Rulers','R',door('#vw-rulers'),'Rulers along the edges','rulers');
     row('Slide sorter','',door('#vw-sorter'),'Every slide at once','sorter');
     menuHead(box,'go');
-    row('Present from here','',door('#dc-play'),
-      'Start the show on this slide','present');
+    row(board?'Present':'Present from here','',door('#dc-play'),
+      'Start the show here','present');
     row('Find','Ctrl+F',function(){
       if(window.SemDeckFind) window.SemDeckFind();},
       'Find and replace words','find');
@@ -4674,11 +4709,12 @@
       var q=$('#rbn-search-in'); if(q){q.focus();q.select();}},
       'Type what you want to do','find');
     /* a heading with no row left under it goes with them */
-    $$('.hd-lab',m).forEach(function(h){
+    $$('.hd-lab',m).concat($$('.hd-lab',more)).forEach(function(h){
       var nx=h.nextElementSibling;
       if(!nx||nx.classList.contains('hd-lab')) h.parentNode.removeChild(h);
     });
-    cmMoreRow(m,more,'this slide, the panes and views, and the show');
+    cmMoreRow(m,more,'panes, views and the show');
+    cmFill(m);
     floatAt(m,ev);
   }
   /* a text box of one type, placed at the right-click, auto-sized and with
@@ -5109,7 +5145,9 @@
           /* clicking an item already in a multi-selection keeps the set and
              drags the whole group */
           if(selSet.indexOf(idx)<0) selectAnnot(layer,idx,false);
-          else {selAnnot=idx;paintSel(layer);showFmt();}
+          else {
+            selAnnot=idx;if(undoHeldTab) fmtSelSig='';
+            paintSel(layer);showFmt();}
           /* every item drags from its body, text included. The only thing
              that does not is a box you are actually typing in. */
           if(!item.classList.contains('an-editing'))
@@ -5179,6 +5217,11 @@
         /* on the bare page, the quick menu */
         var on=ev.target&&ev.target.closest&&ev.target.closest(
           '.an-item,.an-arrow-line,.an-lnk,.an-cmpchip,.an-linkpills');
+        /* on an empty panel, what can fill it, as a click on its words
+           does */
+        var pk=on&&!(ev.target.closest&&ev.target.closest('.an-cellpick'))
+          &&on.querySelector('.an-cellpick');
+        if(pk){ev.preventDefault();ev.stopPropagation();pk.click();return;}
         /* a double-click on a shape types in it */
         if(on&&on.classList.contains('an-rect')&&!(ev.target.classList
            &&/\ban-(adj|resize|rotate|rotz)\b/.test(ev.target.className))){

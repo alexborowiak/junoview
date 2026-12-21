@@ -621,6 +621,8 @@ _ICON_PATHS = {
     "kanban": '<rect x="1.8" y="2.4" width="3.6" height="11.2" rx=".7"/>'
               '<rect x="6.2" y="2.4" width="3.6" height="7.2" rx=".7"/>'
               '<rect x="10.6" y="2.4" width="3.6" height="9.2" rx=".7"/>',
+    # only some of them: a funnel
+    "filter": '<path d="M2.2 3h11.6L9.4 8.2v4.6l-2.8 1.4V8.2Z"/>',
     # slides laid out in a grid
     "sorter": '<rect x="1.6" y="2.6" width="5.6" height="4.2" rx=".6"/>'
               '<rect x="8.8" y="2.6" width="5.6" height="4.2" rx=".6"/>'

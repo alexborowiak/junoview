@@ -120,8 +120,8 @@ def import_library(page, path: Path) -> None:
 
 
 def answer_new_project(page) -> None:
-    """A file in no project put in one (+ Add, Make it a new presentation in
-    the project): the project is named, and its folder made where the folder
+    """A file in no project put in one (Move to a new presentation): the
+    project is named, and its folder made where the folder
     picker says. Here that is the page's own private file system, whose
     directories are the handles a picker gives; a headless browser cannot
     answer a real one."""
@@ -132,6 +132,22 @@ def answer_new_project(page) -> None:
                            timeout=5000)
     page.keyboard.press("Enter")
     page.wait_for_function("!!SemApp.projOn()", timeout=10000)
+
+
+def in_a_project(page, name: str) -> str:
+    """The file on screen kept in a project, `name`, and open there. Its
+    name in the project."""
+    page.evaluate("""n=>{const d=JSON.parse(JSON.stringify(
+        SemApp.deckPres()));d.name=n+' - '+d.name;
+      window.SemDeckImport(JSON.stringify({junoview:1,presentations:[d,
+        {name:n,kind:'binder',slides:[],one:1,
+          members:[{deck:d.name,own:1}]}]}),false);}""", name)
+    # (a copy the same as a file here is that file, linked in)
+    page.wait_for_selector("#deck-folder .fdp-row[data-deck] .ct-go",
+                           timeout=15000)
+    own = page.evaluate("document.querySelector('#deck-folder .fdp-row"
+                        "[data-deck]').dataset.deck")
+    return open_from_file_control(page, own)
 
 
 def answer_name(page, name: str | None = None, open_it: bool = True) -> None:
@@ -171,7 +187,9 @@ def open_from_file_control(page, deck: str | None = None) -> str:
                            timeout=15000)
     if deck is None:
         deck = page.evaluate("SemApp.deckState().name")
-    click(page, f'#deck-folder .fdp-row[data-deck="{deck}"] .ct-go')
+    row = f'#deck-folder .fdp-row[data-deck="{deck}"] .ct-go'
+    page.wait_for_selector(row, timeout=15000)
+    dblclick(page, row)
     page.wait_for_function("SemApp.projPage()===''"
                            "&&!document.getElementById('deck-folder')",
                            timeout=15000)
@@ -261,6 +279,40 @@ def ribbon_click(page, sel: str) -> None:
             "(s) => document.querySelector(s).getClientRects().length>0",
             arg=sel, timeout=5000)
     click(page, sel)
+
+
+def dblclick(page, sel: str, idx: int = 0) -> None:
+    """A real double-click: how a row of File control opens its file."""
+    x, y, *_ = center(page, sel, idx)
+    page.mouse.dblclick(x, y)
+    time.sleep(.35)
+
+
+def notes_show(page, place: str) -> None:
+    """One of a notes page's places, chosen on Home's Show: notes, due, days,
+    tpl, arch or bin. A place with nothing in it is not on the ribbon;
+    Templates is then reached from From a template."""
+    there = page.evaluate("p => { const b=document.querySelector("
+                          "'#jn-places [data-place=\"'+p+'\"]');"
+                          "return !!b&&!b.hidden; }", place)
+    if place == "tpl" and not there:
+        ribbon_click(page, "#jn-tpl-new")
+        time.sleep(.4)
+        click(page, ".jn-menu .vw-opt", text="Edit templates")
+    else:
+        ribbon_click(page, f'#jn-places [data-place="{place}"]')
+    time.sleep(.4)
+
+
+def notes_filter(page, btn: str, row: str) -> None:
+    """A row of one of Home's filters: notes_filter(pg, "#jn-f-type",
+    "Book")."""
+    ribbon_click(page, btn)
+    time.sleep(.4)
+    page.evaluate("""w => [...document.querySelectorAll(
+      '.jn-filtmenu .vw-opt,.jn-filtmenu button')].find(
+      b => b.textContent.trim().startsWith(w)).click()""", row)
+    time.sleep(.4)
 
 
 def drag(page, a, b, steps: int = 14, release: bool = True) -> None:

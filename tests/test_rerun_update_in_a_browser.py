@@ -288,8 +288,12 @@ def _editor(page, deck: str):
 
 
 def _update(page, deck: str, which="The whole presentation"):
-    """Home > Update > The whole presentation, in the slide editor."""
+    """Home > Update > The whole presentation, in the slide editor. A file
+    of one slide has the one row, Every figure and picture."""
     _editor(page, deck)
+    if page.evaluate("document.querySelectorAll('#film-list .film-row')"
+                     ".length") == 1:
+        which = "Every figure and picture"
     page.evaluate("document.getElementById('deck-toast').textContent=''")
     page.click("#hm-update")
     page.locator("#hm-upd-menu button", has_text=which).click()
@@ -1028,7 +1032,7 @@ def test_a_failed_read_of_the_tab_update_picked_is_said_and_kept(session):
     # the Check pane says the source was not read -- not "clear", nor a
     # count from the backup
     got = _check_pane(page)
-    assert got == {"n": "not read", "scope": "whole deck, Update could not "
+    assert got == {"n": "not read", "scope": "whole presentation. Could not "
                                              "read sea_ice.ipynb"}, got
     # ...and the figure's own Refresh, in Update's words
     _refresh_one(page)
@@ -1048,7 +1052,7 @@ def test_a_failed_read_of_the_tab_update_picked_is_said_and_kept(session):
     _source_freshness(page)
     _review(page)
     page.wait_for_function(f"({FRESH}).n==='clear'", timeout=15000)
-    assert page.evaluate(FRESH)["scope"] == "whole deck"
+    assert page.evaluate(FRESH)["scope"] == "whole presentation"
     assert errors == []
 
 
@@ -1163,7 +1167,8 @@ def test_an_unloaded_tabs_figures_are_not_called_a_match(session, site,
     # Source freshness says so too, never "clear"
     got = _check_pane(page)
     assert got == {"n": "not compared",
-                   "scope": "whole deck, the tab sea_ice is unloaded"}, got
+                   "scope": "whole presentation. The tab sea_ice is "
+                            "unloaded"}, got
     # ...and the figure's own Refresh calls the tab unloaded, not "not open"
     _refresh_one(page)
     one = _said(page, "unloaded")
@@ -1179,7 +1184,7 @@ def test_an_unloaded_tabs_figures_are_not_called_a_match(session, site,
     said = _said(page, "already matches")
     assert said == "Everything on the presentation already matches its " \
                    "source", said
-    assert _check_pane(page) == {"n": "clear", "scope": "whole deck"}
+    assert _check_pane(page) == {"n": "clear", "scope": "whole presentation"}
     assert errors == []
 
 

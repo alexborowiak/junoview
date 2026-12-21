@@ -223,15 +223,18 @@ def test_a_thumbnail_a_heading_and_a_bottom_tab_each_split():
         < menu.index("'Make a new presentation from here'") \
         < menu.index("menuHead(m,'versions');")
     # a heading's: a new presentation in the binder
-    assert "row('Make it a new presentation in the project',function(){" \
-        in menu
+    assert "?'Move to a new presentation in the project'" in menu
+    assert "folderMakeSection(run.id);}," in menu
     # a heading's: this section, into several
     assert "row('Split this '+rw,function(){splitOpen(run.at);}," \
         in menu
     # a bottom tab's
     sm = lift_fn(deck, "shtMenu")
-    assert ("shtMenuRow(m,'Split this presentation',function(){"
-            "splitOpen(t.at);},") in sm
+    assert ("shtMenuRow(m,t.id||all.length>1?'Split this section'\n"
+            "        :'Split this presentation',function(){splitOpen(t.at);},"
+            ) in sm
+    # and the section taken out, its slides kept
+    assert "'Remove the section, keep the slides'" in sm
     # the new one is on screen, named as you split it
     here = lift_fn(deck, "splitHere")
     assert "title:'New section from here'" in here

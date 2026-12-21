@@ -19,7 +19,15 @@ import zlib
 
 import pytest
 
-from decks_browser_helpers import INIT, ROOT, click, deck, launch, serve
+from decks_browser_helpers import (
+    INIT,
+    ROOT,
+    click,
+    dblclick,
+    deck,
+    launch,
+    serve,
+)
 from junoview.web import build_web
 
 pytestmark = pytest.mark.skipif(
@@ -128,7 +136,7 @@ def _shot(pg, name):
 
 
 def _open_logbook(pg):
-    click(pg, '#deck-folder .fdp-row[data-deck="paper - story board"] .ct-go')
+    dblclick(pg, '#deck-folder .fdp-row[data-deck="paper - story board"] .ct-go')
     pg.wait_for_function("SemApp.projPage()===''"
                          "&&!document.getElementById('deck-folder')",
                          timeout=15000)
@@ -247,7 +255,7 @@ def test_a_logbook_on_auto_wears_the_app_theme_and_prints_white(page):
 
 def test_page_colour_is_the_colour_menu_with_a_range(page):
     pg = page
-    click(pg, '#deck-folder .fdp-row[data-deck="sea-ice"] .ct-go')
+    dblclick(pg, '#deck-folder .fdp-row[data-deck="sea-ice"] .ct-go')
     pg.wait_for_function("SemApp.projPage()===''"
                          "&&!document.getElementById('deck-folder')",
                          timeout=15000)

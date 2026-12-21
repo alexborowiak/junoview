@@ -1,4 +1,4 @@
-"""One control for saving; Search on the right, with Advanced.
+"""One control for saving; Search on the right, with Find & replace.
 
 Save's menu holds the autosave settings and all the save options, merged into
 one control with a drop-down beside the autosave. The back and forward
@@ -61,7 +61,7 @@ def test_undo_and_redo_are_beside_the_zoom():
         'id="zoom-out"')
 
 
-def test_search_is_on_the_right_and_advanced_opens_find():
+def test_search_is_on_the_right_and_find_and_replace_is_beside_it():
     html = assets.deck_html()
     qat = html.split('<div class="deck-qat" id="deck-qat"')[1].split(
         '<div class="rbn-tabs" id="rbn-tabs"')[0]
@@ -69,7 +69,7 @@ def test_search_is_on_the_right_and_advanced_opens_find():
     # and Save is beside Present
     strip = html.split('<div class="rbn-tabs" id="rbn-tabs"')[1]
     assert strip.index('id="dc-save"') < strip.index('id="dc-play"')
-    assert '><i data-ic="find"></i> Advanced</button>' in qat
+    assert '><i data-ic="find"></i> Find &amp; replace</button>' in qat
     out = assets.deck_js()
     # by way of cmdFindWords: on a notes page the words go to the page's own
     # Search notes

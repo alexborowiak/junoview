@@ -823,7 +823,7 @@
       var num=document.createElement('span');num.className='ct-n';
       num.textContent=String(slideNo(i));tile.appendChild(num);
       try{tile.appendChild(miniDiagram(s));}catch(err){}
-      tile.title=ro?LK_RO:'Drag into another presentation, or click to show '
+      tile.title=ro?LK_RO:'Drag into another section, or click to show '
         +'this slide';
       tile.draggable=!ro;
       tile.addEventListener('click',function(){
@@ -853,7 +853,8 @@
       bn=(typeof binderOn==='function')?binderOn():'';
     var cols=document.createElement('div');cols.className='ct-cols';
     cols.setAttribute('aria-hidden','true');
-    cols.appendChild(ctCell('ct-c-name','Presentation'));
+    var row1=bn?'Presentation':'Section';
+    cols.appendChild(ctCell('ct-c-name',row1));
     cols.appendChild(ctCell('ct-c-n','Slides'));
     cols.appendChild(ctCell('ct-c-sz','Size'));
     cols.appendChild(ctCell('ct-c-where','Stored'));
@@ -865,7 +866,7 @@
     tnm.title='All of it';tot.appendChild(tnm);
     tot.appendChild(ctCell('ct-c-n',String(tn)));
     tot.appendChild(ctCell('ct-c-sz',partFmtBytes(tb)));
-    tot.appendChild(ctCell('ct-c-where',list.length+' presentation'
+    tot.appendChild(ctCell('ct-c-where',list.length+' '+row1.toLowerCase()
       +(list.length===1?'':'s')));
     body.appendChild(tot);
     var ul=document.createElement('div');ul.className='ct-list';
@@ -1137,7 +1138,7 @@
     head.appendChild(qBtn('In this file: the slides are stored in this '
       +'presentation. Linked file: they are stored in another presentation '
       +'and change when it does; read only here unless you allow editing. '
-      +'Drag ⠿ to reorder the presentations; open a row to drag its slides '
+      +'Drag ⠿ to reorder the sections; open a row to drag its slides '
       +'into another.','Contents'));
     var sp=document.createElement('span');sp.className='deck-spring';
     head.appendChild(sp);

@@ -163,7 +163,7 @@ def test_today_and_the_calendar_are_on_the_notes_ribbon():
     board = lift_fn(deck, "jnBoard")
     assert "['day',bic('today'),'Today'," in board
     assert "B.cal=jnCalMount(B);" in board and "if(B.cal) B.cal.draw();" in board
-    assert "'Daily notes',count({view:'days'})" in board
+    assert 'data-place="days"' in assets.deck_html()
 
 
 def test_the_calendar_gives_the_board_its_room():
@@ -193,7 +193,7 @@ def test_the_calendar_steps_aside_where_the_notes_would_be_narrow():
     assert "var JN_CAL_BOARD=2*224+12+2*22,JN_KB_COL=248;" in deck
     # measured as if the column were there, so it does not come and go
     assert "if(w) w-=el.offsetWidth?0:268;" in fits
-    assert "w=h-178-268;" in fits
+    assert "w=h-268;" in fits
     assert "var hc=B.host.classList,need=JN_CAL_BOARD;" in fits
     assert "if(w<need) return false;" in fits
     # (design passes 27 and 33: a Board's columns and a Table's, and Dates)
@@ -219,7 +219,7 @@ def test_the_calendar_steps_aside_where_the_notes_would_be_narrow():
     assert "calB.hidden=o.kind==='page';" in board
     assert ("if(!on&&B.calPop&&B.calPop.el.isConnected) "
             "overlayHide(B.calPop.menu);") in board
-    assert "if(onPage) scheduleRibbonFit(); else barFit(true);" in board
+    assert "if(onPage) scheduleRibbonFit();" in board
     html = assets.deck_html()
     at = html.index('id="jn-calpop"')
     assert html.index('id="jn-views"') < at

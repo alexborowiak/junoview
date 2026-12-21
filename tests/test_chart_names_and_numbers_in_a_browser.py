@@ -3,7 +3,7 @@
 stands beside the chart it draws, in a browser.
 
 Driven: the names along the bottom of a bar, a line and a scatter of words
-(whole, on two lines, or cut where there is no room); and Edit data on a
+(whole, on two lines, or cut where there is no room); and Edit numbers on a
 chart at each side of the slide and on one that fills it, with rows added,
 the window narrowed, and the pop-up dragged by its heading.
 

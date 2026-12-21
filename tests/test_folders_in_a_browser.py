@@ -32,9 +32,11 @@ from decks_browser_helpers import (
     answer_new_project,
     center,
     click,
+    dblclick,
     deck,
     drag,
     import_library,
+    in_a_project,
     launch,
     library_file,
     open_link_picker,
@@ -150,7 +152,7 @@ def _on_page(pg):
 def _open_from_page(pg, deck="Climate - Intro"):
     """A project opens with nothing open, so File control has no Back to
     file; a file is opened from its row instead."""
-    click(pg, f'#deck-folder .fdp-row[data-deck="{deck}"] .ct-go')
+    dblclick(pg, f'#deck-folder .fdp-row[data-deck="{deck}"] .ct-go')
     pg.wait_for_function("!document.querySelector('#deck-folder')",
                          timeout=5000)
     time.sleep(0.3)
@@ -216,7 +218,7 @@ def test_the_folder_opens_on_its_front_page(page):
     pg.keyboard.press("Escape")
     time.sleep(0.4)
     assert pg.evaluate("!!document.querySelector('#deck-folder')")
-    click(pg, "#deck-folder .fdp-row .ct-go")
+    dblclick(pg, "#deck-folder .fdp-row .ct-go")
     time.sleep(0.4)
     assert not pg.evaluate("!!document.querySelector('#deck-folder')")
     # File control's tab and buttons appear only with File control: gone
@@ -233,8 +235,9 @@ def test_the_folder_opens_on_its_front_page(page):
 def test_slides_move_between_files_and_back(page):
     pg = page
     _on_page(pg)
-    click(pg, "#deck-folder .fdp-row .ct-ex", 0)      # Intro's slides
-    tiles = "#deck-folder .fdp-row[data-deck='Climate - Intro'] .fdp-tile"
+    click(pg, "#deck-folder .fdp-row .ct-go", 0)      # Intro's slides
+    time.sleep(.6)
+    tiles = "#fdp-pv [data-key='d:Climate - Intro'] .fdp-tile"
     assert pg.evaluate(f"document.querySelectorAll(\"{tiles}\").length") == 4
     click(pg, tiles, 1)
     c = center(pg, tiles, 2)
@@ -265,10 +268,19 @@ def test_slides_move_between_files_and_back(page):
     time.sleep(0.4)
     assert _count(pg, "Climate - Intro") == 2
     assert pg.evaluate("!!document.querySelector('#fdp-say .fdp-undo')")
-    # and back, by a real drag onto Intro's first slide: the file they
-    # went into is open, and the two are still picked there, so pressing
-    # one drags both
-    rt = "#deck-folder .fdp-row[data-deck='Climate - Results'] .fdp-tile"
+    # and back, by a real drag onto Intro's first slide: with both files
+    # ticked both are in the preview; the two picked, pressing one drags both
+    for name in ("Climate - Intro", "Climate - Results"):
+        pg.evaluate("d=>document.querySelector('#deck-folder .fdp-row"
+                    "[data-deck=\"'+d+'\"] .fdp-tick').click()", name)
+        time.sleep(.3)
+    rt = "#fdp-pv [data-key='d:Climate - Results'] .fdp-tile"
+    click(pg, rt, 3)
+    c = center(pg, rt, 4)
+    pg.keyboard.down("Shift")
+    pg.mouse.click(c[0], c[1])
+    pg.keyboard.up("Shift")
+    time.sleep(0.4)
     a = center(pg, rt, 3)
     # taller file rows can put these previews on different screens. Start
     # the drag before scrolling up; measuring both centres first uses a
@@ -394,7 +406,8 @@ def test_files_join_into_one_from_file_control(page):
     pg.keyboard.press("Enter")
     time.sleep(1.0)
     st = pg.evaluate("""()=>{const s=SemApp.deckState();return s.name;}""")
-    assert st.startswith("Climate joined")
+    # (one of the project's own files, named by it)
+    assert st == "Climate - Joined"
 
 
 # the folder picker answered by the page's own private file system, whose
@@ -573,11 +586,11 @@ def test_a_linked_file_that_is_missing_is_found_again(page):
     click(pg, "#deck-folder .fdp-row[data-deck='Gone talk'] .fdp-more")
     assert pg.evaluate("document.querySelector('.sh-menu .lk-say')"
                        ".textContent").startswith("Not in this browser")
-    click(pg, ".sh-menu .vw-opt", text="among your presentations")
+    click(pg, ".sh-menu .vw-opt", text="among your files")
     pg.wait_for_function("!!document.getElementById('bnd-pick')",
                          timeout=5000)
     title = pg.evaluate("document.querySelector('#bnd-pick .ovw-t').textContent")
-    assert title == "Find “Gone talk” among your presentations"
+    assert title == "Find “Gone talk” among your files"
     click(pg, "#bp-list .bp-row", 0, "AGU 2026")
     click(pg, "#bp-link")
     time.sleep(0.8)
@@ -604,6 +617,9 @@ def test_a_logbook_added_is_one_more_file(page):
     pg = page
     pg.evaluate("SemApp.deckChoose('Course overview')")
     time.sleep(1.2)
+    # (a file by itself has no Add: it is a project's)
+    assert pg.evaluate("!document.getElementById('sht-add').offsetWidth")
+    in_a_project(pg, "Course overview project")
     click(pg, "#sht-add")
     words = pg.evaluate("""()=>[...document.querySelectorAll(
       '.sht-add-menu .sht-add-h, .sht-add-menu .sht-add-tile')].map(
@@ -611,9 +627,7 @@ def test_a_logbook_added_is_one_more_file(page):
     assert words == ["New", "Presentation", "Logbook", "Starboard",
                      "Notes", "Open", "Open"]
     click(pg, "#sht-new-log")
-    # a presentation in no project is put in a new one first; the logbook
-    # made in it asks its name
-    answer_new_project(pg)
+    # the logbook made in it asks its name
     answer_name(pg)
     # it opens ready to type, as File > New logbook does: the question
     # that names it must not leave the caret nowhere, or the first words
@@ -694,9 +708,9 @@ def test_a_heading_becomes_a_new_presentation_in_the_binder(page):
     """A section can be made a presentation of its own.
 
     From its heading's right-click menu, its slides move to a new file
-    kept in a binder with the presentation, right after it. Here a new
-    binder is made, as + Add makes one: it asks for a name and a folder,
-    and keeps a copy of the presentation, so the section is still there.
+    kept in a project with the presentation, right after it. A file by
+    itself gets a new project: it asks for a name and a folder, and keeps
+    a copy of the presentation, so the section is still there.
     """
     pg = page
     pg.evaluate("SemApp.deckChoose('Course overview')")
@@ -706,12 +720,12 @@ def test_a_heading_becomes_a_new_presentation_in_the_binder(page):
     click(pg, "#film-list .film-sec .film-sec-t", text="Topic 3: Currents",
           button="right")
     click(pg, "#film-menu .vw-opt",
-          text="Make it a new presentation in the project")
+          text="Move to a new presentation")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
                          timeout=5000)
     q = pg.evaluate("""()=>[document.querySelector('#ask-dlg .eq-t,#ask-t')
       .textContent,document.getElementById('ask-in').value]""")
-    assert q == ["Make a new presentation in the project",
+    assert q == ["Make a new presentation",
                  "Topic 3: Currents"], q
     pg.keyboard.press("Enter")
     answer_new_project(pg)
@@ -761,7 +775,7 @@ def test_a_logbooks_section_becomes_a_new_logbook(page):
     time.sleep(1.0)
     click(pg, "#film-list .film-sec .film-sec-t", text="Second",
           button="right")
-    click(pg, ".vw-opt", text="Make it a new logbook in the project")
+    click(pg, ".vw-opt", text="Move to a new logbook")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
                          timeout=5000)
     pg.keyboard.press("Enter")
@@ -831,7 +845,7 @@ def test_a_talk_of_presentations_in_a_folder_is_a_row_each(page):
     # the header separates contents from storage and file actions
     assert pg.evaluate("""()=>[...document.querySelectorAll(
       '#deck-folder .fdp-cols span')].map(e=>e.textContent).join('|')""") \
-        == "File||Kind||Contents|Size|Storage & editing|Actions"
+        == "File||Kind|Contents|Size|Storage & editing|Actions"
     # Copy into project names the action; it still asks before copying.
     row = "#deck-folder .fdp-row[data-deck='sea-ice'] "
     assert pg.evaluate(f"""()=>document.querySelector("{row}.fdp-linked")
@@ -911,7 +925,7 @@ def test_a_folder_in_a_folder(page):
     # the folder's row opens that folder, which says which folder it is in
     click(pg, "#sht-contents")
     _on_page(pg)
-    click(pg, "#deck-folder .fdp-sub .ct-go")
+    dblclick(pg, "#deck-folder .fdp-sub .ct-go")
     # the folder opens as a project, on its file; File control is the
     # tree's button
     pg.wait_for_function("SemApp.projOn()==='Climate'", timeout=8000)
@@ -993,7 +1007,7 @@ def test_a_files_tab_has_its_mark(page):
     assert not pg.evaluate("""()=>[...document.querySelectorAll(
       '#deck-folder .fdp-head button')].some(b=>/Back to file/.test(
         b.textContent))""")
-    click(pg, "#deck-folder .fdp-row .ct-go")
+    dblclick(pg, "#deck-folder .fdp-row .ct-go")
     time.sleep(0.5)
     marks = pg.evaluate("""()=>[...document.querySelectorAll(
       '#top-tabstrip .top-pres-tab')].filter(t=>t.offsetWidth).map(

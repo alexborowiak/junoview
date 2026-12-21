@@ -92,7 +92,8 @@ def test_typed_indented_left_and_undone(page):
     assert look["mid"] == 0 and look["spell"] and abs(look["gap"]) < 0.6
     assert look["bg"] != "rgba(0, 0, 0, 0)"
     # stored, and drawn the same on a reload's reading of it
-    pg.wait_for_function("!!SemApp.deckPres().flow.html", timeout=8000)
+    pg.wait_for_function("(SemApp.deckPres().flow.html||'').includes("
+                         "'After it')", timeout=8000)
     html = pg.evaluate("SemApp.deckPres().flow.html")
     assert html.count('data-st="pre"') == 4 and "spellcheck" not in html, html
     # every step goes back

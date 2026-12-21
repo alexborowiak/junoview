@@ -86,7 +86,7 @@ def test_the_doors():
     assert "tagsWas=jnTagsSync(note,tagsWas);" in lift_fn(ed, "commit")
     assert "if(typeof jnTagDress==='function') jnTagDress(el);" in lift_fn(
         deck, "jnLinkify")
-    assert "jnLabelTree(labs)" in lift_fn(deck, "jnBoard")
+    assert "jnLabelTree(jnPageB.labels())" in deck
     at = html.index('class="rbn-grp rbn-jnlinks"')
     grp = html[at:html.index('<span class="rbn-lab">Links</span>', at)]
     assert 'id="jn-tag"' in grp and '<i data-ic="hash"></i> Tag</button>' in grp

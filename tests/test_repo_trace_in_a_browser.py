@@ -408,8 +408,8 @@ def test_the_web_build_fetches_only_the_files_the_trace_reads(site):
             "cell x = np.linspace(0, 1, N_POINTS)",
             "cell fig = pks.styled(x, y)"]
         note = page.inner_text(f"{TRACE} .trace-repo")
-        assert ("Code from 5 files of jv-fixture/wave-repo is in this "
-                "trace") in note
+        assert ("This trace includes code from 5 files of "
+                "jv-fixture/wave-repo") in note
         # each file fetched once -- what y's trace read is not fetched
         # again -- and only the files the traces read: never the
         # package's __init__.py or anything else in the listing

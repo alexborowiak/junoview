@@ -324,10 +324,11 @@ def test_it_can_be_turned_off(project):
     c = _tab(pg, TOP, "Notes")
     pg.mouse.click(c[0], c[1], button="right")
     time.sleep(0.4)
-    row = pg.evaluate("""()=>{const b=[...document.querySelectorAll('.tm-row')]
-      .find(b=>b.textContent.indexOf('page on hover')>=0);b.click();
-      return b.textContent;}""")
-    assert row.endswith("off")
+    row = pg.evaluate("""()=>{const b=[...document.querySelectorAll(
+      '.tm-row,.sh-menu .vw-opt')].find(b=>b.offsetParent
+        &&b.textContent.indexOf('page on hover')>=0);
+      const say=b.textContent.trim();b.click();return say;}""")
+    assert row == "Show a tab’s page on hover"      # no tick: it is off
     _away(pg)
     _rest(pg, TOP, "Notes")
     assert "Note 1" in (_look(pg) or "")

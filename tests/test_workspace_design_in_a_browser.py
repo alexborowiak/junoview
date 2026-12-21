@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import time
 
 import pytest
 
@@ -51,10 +52,10 @@ def test_binder_controls_fit_and_do_what_they_say(page, tmp_path):
             assert not bad, (light, width, bad)
             pg.screenshot(path=str(tmp_path / f"binder-{light}-{width}.png"))
     row = '.fdp-row[data-deck="Climate - Methods"] '
-    click(pg, row + ".ct-ex")
-    assert pg.evaluate(
-        f"document.querySelectorAll('{row}.fdp-tile').length") == 5
-    click(pg, row + ".ct-ex")
+    click(pg, row + ".ct-go")
+    time.sleep(.6)
+    assert pg.evaluate("document.querySelectorAll('#fdp-pv .fdp-tile')"
+                       ".length") == 5
     # Open files have close buttons; rows no longer need a tab toggle.
     assert not pg.evaluate(f"!!document.querySelector('{row}.fdp-eye')")
     click(pg, row + ".fdp-ro input")

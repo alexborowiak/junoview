@@ -136,7 +136,7 @@ def _s(pg):
       bar:!!document.getElementById('win-bar')
         &&!document.getElementById('win-bar').hidden,
       top:[...document.querySelectorAll('#top-tabstrip > *')].filter(e=>
-        !e.classList.contains('tg-head')   /* the project's chip */
+        !/tg-(head|repo-close)/.test(e.className)  /* the project's chip */
         &&getComputedStyle(e).display!=='none'&&e.offsetWidth)
         .map(e=>e.textContent.trim()),
       tree:[...document.querySelectorAll('#pjt-list .pjt-row .nm')]

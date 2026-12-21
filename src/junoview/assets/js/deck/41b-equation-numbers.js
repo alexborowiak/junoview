@@ -99,10 +99,42 @@
       if(any) parasStore(a,n,ps);
     });
   }
+  /* An equation in line with the words ($ ... $) has no number; one that
+     is all its paragraph holds is made a display one ($$ ... $$), which
+     has. Returns what the caret is in: 'done', 'words' (an equation with
+     words round it) or ''. */
+  function eqInlineShow(el){
+    var said='',go=[];
+    paraTouched(el,true).forEach(function(p){
+      var t=String(p.textContent||'').replace(/\u200b/g,'').trim();
+      var m=/^\$([^$]+)\$$/.exec(t);
+      if(m) go.push([p,m[1].trim()]);
+      else if(/\$[^$\s][^$]*\$/.test(t)||p.querySelector('mjx-container')) said='words';
+    });
+    if(!go.length) return said;
+    edOp(el,function(){
+      go.forEach(function(x){x[0].textContent='$$ '+x[1]+' $$';});
+      var r=document.createRange();
+      r.selectNodeContents(go[go.length-1][0]);r.collapse(false);
+      var s=window.getSelection();s.removeAllRanges();s.addRange(r);
+    });
+    return 'done';
+  }
   function eqNumberDo(){
-    var pk=eqPick();
+    var pk=eqPick(),said='';
     if(!pk){
-      toast('Select an equation, or click in the paragraph it is in, to number it',5000);
+      /* the words closed as an equation went in: the caret is still where
+         it was left */
+      var o=typeof selAnnot==='number'?(pres.slides[cur].annots||[])[selAnnot]:null;
+      if(isLogbook()&&!activeTextEditable()&&(!o||o.flow)) lbCaretLast();
+      var el=activeTextEditable();
+      if(el){eqSync();pk=eqPick();}
+      if(el&&!pk){said=eqInlineShow(el);if(said==='done') pk=eqPick();}
+    }
+    if(!pk){
+      toast(said==='words'?'Only an equation on a line of its own can have a '
+        +'number: put it on its own line first'
+        :'Select an equation, or click in the paragraph it is in, to number it',5000);
       return false;
     }
     var on=!eqNumbered(pk);

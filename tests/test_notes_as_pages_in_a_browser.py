@@ -21,7 +21,14 @@ import time
 
 import pytest
 
-from decks_browser_helpers import INIT, ROOT, click, launch, ribbon_click, serve
+from decks_browser_helpers import (
+    INIT,
+    ROOT,
+    click,
+    launch,
+    ribbon_click,
+    serve,
+)
 from junoview.web import build_web
 
 pytestmark = pytest.mark.skipif(
@@ -242,8 +249,8 @@ def test_open_as_page_from_more_and_an_open_note(pg):
     assert not pg.evaluate("!!document.querySelector('.jn-modal')")
     assert pg.evaluate("document.querySelector('.jn-pgv .jn-ed-title')"
                        ".value") == "Note 4 with a long title"
-    # a press down the side goes back to the notes
-    click(pg, ".jn-side .jn-nav", text="Notes")
+    # Back to notes goes back to the notes
+    click(pg, ".jn-pgv-top .jn-btn", text="Back to notes")
     time.sleep(.6)
     assert not pg.evaluate("!!document.querySelector('#deck-notes .jn-pgv')")
     # More on a card
@@ -288,4 +295,5 @@ def test_a_note_opened_as_a_page_is_a_tab(pg):
       .filter(w=>w.textContent.includes('Field season'))[0]
       .querySelector('.sht-close').click()""")
     time.sleep(.5)
-    assert [t[0] for t in _tabs(pg)] == ["Notes"]
+    # (and a file with no page open is by itself: no tab of its own)
+    assert _tabs(pg) == []

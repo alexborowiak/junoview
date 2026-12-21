@@ -1328,7 +1328,8 @@ def test_select_by_has_two_doors_and_neither_costs_ribbon_width(out):
     assert "row('Select objects like this on this slide','Select objects " \
         "of the same kind, style or colour'," in out
     assert "'objects',function(){openSelectByMenu(btn);});" in out
-    assert "?'select on the board':'select on this slide');" in out
+    assert ("?'select on the board':isLogbook()?'select on this page'\n"
+            "            :'select on this slide');") in out
     # a long menu scrolls vertically and never horizontally; it is three
     # word columns at about the same width
     assert (".canvas-menu{display:grid;grid-template-columns:repeat(3,"
@@ -3498,7 +3499,7 @@ def test_a_chart_is_positioned_like_every_other_object(out):
     slide's top-left however it was placed. And an unpositioned element
     stacks below the arrow hit-layer (an absolute <svg> covering the whole
     canvas), so the chart could not be clicked or selected and its whole
-    right-click menu (Edit data, chart type, series build) would be
+    right-click menu (Edit numbers, chart type, series build) would be
     unreachable.
     """
     assert ".an-chart{position:absolute;overflow:hidden;}" in out

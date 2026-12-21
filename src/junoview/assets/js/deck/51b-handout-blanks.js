@@ -28,6 +28,9 @@
     if(k==='box'&&a.k==='arrow') return 'out';   /* a line has no box */
     return (k==='box'||k==='out'||(k==='words'&&hohWordy(a)))?k:'';
   }
+  /* where the blanks show: handouts of a talk, or a logbook printed for
+     someone to fill in (its PDF / print asks) */
+  function hohWhere(){return isLogbook()?'a copy to fill in':'handouts';}
   function hohSay(k){
     var r=HOH_KINDS.filter(function(x){return x[0]===k;})[0];
     return r?r[1].toLowerCase():'';
@@ -303,14 +306,15 @@
         .replace(/\s+/g,' ').trim();
       head('The highlighted words: “'+(w.length>30?w.slice(0,29)+'…':w)+'”');
       var is=hohMarked(run.el,run.o.s,run.o.e);
-      row('blanks','Left blank in handouts','A line to write on in handouts; the '
-        +'slide keeps the words',function(){hohWordsSet(!is);again();},is);
+      row('blanks','Left blank in '+hohWhere(),'A line to write on in '
+        +hohWhere()+'; the '+(isLogbook()?'page':'slide')+' keeps the words',
+        function(){hohWordsSet(!is);again();},is);
     } else if(objs.length){
       var same=objs.map(hohOf),one=same.every(function(k){return k===same[0];})
         ?same[0]:null;
-      head(objs.length===1?'This object in handouts'
-        :'These '+objs.length+' objects in handouts');
-      row('eye','Shown','As on the slide',function(){
+      head((objs.length===1?'This object':'These '+objs.length+' objects')
+        +' in '+hohWhere());
+      row('eye','Shown','As on the '+(isLogbook()?'page':'slide'),function(){
         hohObjSet('');again();},one==='');
       var wordy=objs.some(hohWordy);
       var lines=objs.every(function(a){return a.k==='arrow';});
@@ -324,14 +328,14 @@
       p.className='hoh-none';
       p.textContent=isLogbook()
         ?'Highlight words in the text, or select an object, to leave them '
-          +'blank in handouts.'
+          +'blank in '+hohWhere()+'.'
         :'Highlight words in a text box, or select an object, to leave them '
           +'blank in handouts.';
       m.appendChild(p);
     }
     var all=hohList();
     if(!all.length) return;
-    head('Hidden in handouts: '+all.length);
+    head('Hidden in '+hohWhere()+': '+all.length);
     var box=document.createElement('div');box.className='hoh-list';
     m.appendChild(box);
     all.forEach(function(x){
@@ -341,19 +345,20 @@
         +'<span class="hoh-t"></span>';
       b.children[1].textContent=isLogbook()&&x.key!=null?''
         :(isLogbook()?'Page ':isStarboard()?'':'Slide ')
-          +(isStarboard()?'':(x.si+1));
+          +(isStarboard()?'':slideNo(x.si));
       var most=x.run?44:22;
       b.lastChild.textContent=(x.t.length>most?x.t.slice(0,most-1)+'…':x.t)
         +(x.run?'':', '+hohSay(x.how));
       b.title='Go to '+(x.run?'these words':'this object')
-        +': '+(x.run?'a blank in handouts':hohSay(x.how)+' in handouts');
+        +': '+(x.run?'a blank':hohSay(x.how))+' in '+hohWhere();
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();overlayHide(m);hohGo(x);});
       box.appendChild(b);
     });
-    row('eye','Show everything in handouts','Nothing is blank, boxed or left '
-      +'out of the handouts',function(){
+    row('eye','Show everything in '+hohWhere(),'Nothing is blank, boxed or '
+      +'left out of '+(isLogbook()?'a copy to fill in':'the handouts'),
+      function(){
         overlayHide(m);hohClearAll();});
   }
   function hohClearAll(){
@@ -414,6 +419,12 @@
         e.stopPropagation();hohOpen(b);});
     }
     onBtn('#pr-handouts',function(){printAsk({handout:1});});
+    /* a logbook has no handouts: what it leaves blank is in the copy its
+       PDF / print makes with Blanks to fill in */
+    KIND_SAYS.logbook.push(['#pr-hoh',{w:'Blanks to fill in',
+      tip:'Leave words, a picture or an equation blank in a copy to fill in '
+        +'(File \u203a PDF / print)'}],
+      ['.rbn-handouts>.rbn-lab',{w:'Worksheet'}]);
   }
   /* ---- a logbook's Word file ----------------------------------------------
      The words in a content control by this name (a Word document opened and

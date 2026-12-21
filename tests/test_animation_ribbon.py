@@ -107,9 +107,9 @@ def test_the_names_say_what_the_buttons_do(out):
 
 
 def test_the_layers_pane_has_a_small_organising_strip(out):
-    """The two view tools keep words; the common Layers verbs are five
-    titled icons rather than five full-width menu rows. More contains only
-    the less frequent reuse and inspection actions. A handle down the left
+    """Every tool is words and an icon. The common Layers verbs are there
+    only while the selection can use them; More contains only the less
+    frequent reuse and inspection actions. A handle down the left
     edge resizes the pane, because a docked pane grows to the left and the
     native corner grip is invisible."""
     assert "function openSpActions(btn,acts){" in out
@@ -117,7 +117,8 @@ def test_the_layers_pane_has_a_small_organising_strip(out):
     assert "quickTool('copy','Duplicate'" in out
     assert "act(bic('swap')+' Match \u25be'" in out
     assert "tool(bic('menu')+' More ▾'" in out
-    assert ".sp-quick-b{width:29px;height:27px;" in out
+    assert "if(on) tool(bic(ic)+' '+label,title,true,fn);" in out
+    assert "sp-quick" not in out
     assert "tool3(" not in out and "var dp2=" not in out
     assert "grip.className='selpane-grip'" in out
     assert ".selpane-grip{position:absolute;left:0;top:0;bottom:0;width:7px;" in out

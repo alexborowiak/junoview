@@ -78,6 +78,25 @@ def _after(op: str, keys, cur=()):
 # ---- What a strip shows --------------------------------------------------
 
 @needs_js
+def test_a_project_keeps_its_place_as_you_go_in_and_out():
+    """A project beside a loose file: its own tab while the file is on
+    screen, the group of its open files while the project is. Either way it
+    stays on the same side of the loose file."""
+    gid = "project:Post%20doc"
+    out = _lay(["pres:Post doc", "pres:coding notes"], [_g(gid, "Post doc")])
+    assert _strip(out, ["pres:Post doc", "pres:coding notes"]) == \
+        "pres:Post doc pres:coding notes"
+    # its files, opened after the loose file, stand at the project's place
+    inn = _lay(["pres:Post doc", "pres:coding notes", "pres:Post doc - A"],
+               [_g(gid, "Post doc")], {"pres:Post doc - A": gid})
+    assert _strip(inn, ["pres:coding notes", "pres:Post doc - A"]) == \
+        f"[{gid}] pres:Post doc - A@{gid} pres:coding notes"
+    # and back out: the project's tab where its files were
+    assert _strip(inn, ["pres:Post doc", "pres:coding notes"]) == \
+        "pres:Post doc pres:coding notes"
+
+
+@needs_js
 def test_a_stored_layout_is_read_whatever_came_back():
     got = _out("[tabsNorm(null),tabsNorm('junk'),tabsNorm({order:['a','a',"
                "3,'',null,'b'],groups:[{id:'g1',name:'x',colour:'mauve'},"

@@ -746,14 +746,14 @@
     spEl('pic-which').hidden=board;
     spEl('pic-board').hidden=!board;
     spEl('pic-which-t').textContent=W+'s';
-    spEl('pic-this-t').textContent='This '+w+' ('+(i+1)+')';
+    spEl('pic-this-t').textContent='This '+w+' ('+slideNo(i)+')';
     spEl('pic-all-t').textContent='Every '+w;
     spEl('pic-sel-row').hidden=!picked.length;
     spEl('pic-sel-t').textContent='The '+picked.length+' selected '+w+'s';
     spEl('pic-range-t').textContent='These '+w+'s';
     spTick('pic-this',!picked.length);spTick('pic-sel',!!picked.length);
     spTick('pic-all',false);spTick('pic-range',false);
-    spEl('pic-range-in').value=String(i+1);
+    spEl('pic-range-in').value=String(slideNo(i));
     spTick('pic-b-all',c.board!=='start');spTick('pic-b-start',c.board==='start');
     spTick('pic-png',c.as==='png');spTick('pic-svg',c.as==='svg');
     spEl('pic-clear').checked=c.clear;

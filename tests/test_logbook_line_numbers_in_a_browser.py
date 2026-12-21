@@ -94,6 +94,10 @@ BODY = (f'<p data-st="h1">Start</p><p>{WORDS}</p><p></p>'
 def test_counted_drawn_left_out_and_undone(page, tmp_path):
     pg, ctx, _ = page
     _open(pg, tmp_path, "Lines", BODY)
+    # (the words settle first: the file's plain text is not their own)
+    pg.keyboard.press("Escape")
+    pg.evaluate("document.activeElement.blur()")
+    time.sleep(0.5)
     assert pg.evaluate("document.querySelectorAll('.lb-lnp').length") == 0
     _pick(pg, '[data-lnm="doc"]')
     assert pg.evaluate("JSON.stringify(SemApp.deckPres().lbln)") \

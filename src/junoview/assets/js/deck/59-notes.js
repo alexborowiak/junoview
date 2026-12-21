@@ -13,9 +13,8 @@
          so a change made here to a page another window is editing can be
          sent to that window and applied there.
        The board (59b)  the cards: searched, filtered, coloured, dragged
-         into order, opened to be written in. One board in three places:
-         the notes page, File control's Notes, and the Notes pane beside a
-         slide or a logbook.
+         into order, opened to be written in. One board in two places: the
+         notes page, and the Notes pane beside a slide or a logbook.
        The page (59c)  the notes page in the editor, its ribbon, the
          reminders, and notes brought in and taken out as files.
        In a document (59d)  Paste in and Link in.
@@ -239,7 +238,8 @@
   function jnEmpty(n){
     if(!n) return true;
     return !String(n.title||'').trim()
-      &&!String(n.text||'').trim()
+      /* a link, an embed or a tag begun and left is no text */
+      &&!String(n.text||'').trim().replace(/^(!?\[\[|#)$/,'')
       &&!(n.items||[]).some(function(i){return String(i.t||'').trim();})
       &&!(n.pics||[]).length
       &&!Object.keys(n.props||{}).length    /* a property is text */
@@ -298,7 +298,8 @@
           return l===st.label||l.indexOf(st.label+'/')===0;})) return false;}
         else if(v==='type'){}            /* archived too, as with a label */
         else if(v==='tpl'){}
-        else if(n.arch&&!(st.q||st.type||st.color||st.ntype)) return false;
+        else if(n.arch&&!(st.q||st.type||st.color||st.ntype||st.tag))
+          return false;
       }
       if(st.color&&(st.color==='none'?n.color:n.color!==st.color)) return false;
       if(st.tag&&!(n.labels||[]).some(function(l){

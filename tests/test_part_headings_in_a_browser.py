@@ -233,7 +233,7 @@ def test_the_parts_view_buttons_have_room_in_them(page):
         return [b.textContent.trim(),parseFloat(cs.paddingLeft),
           parseFloat(cs.columnGap)||0];})""")
     # three buttons are left on the rows
-    assert [g[0] for g in got] == ["Back to the slide", "New presentation",
+    assert [g[0] for g in got] == ["Back to the slide", "New section",
                                    "Link a presentation in"], got
     for label, pad, gap in got:
         # the ribbon's tokens came to nothing here: 0 and 0

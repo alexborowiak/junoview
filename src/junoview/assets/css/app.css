@@ -383,10 +383,10 @@ body.tabs-row-on .nb-filebar{border-bottom-width:0;
    - a wider step, with the hairline across it, where notebooks end and
      presentations begin (app.js draws the notebooks first and
      50-review-and-overview.js appends the decks);
-   - the X is in place on the lit tab. An unlit tab gives that room to
-     its name and lays a faint X over the tab's end on a chip of the row's
-     colour, brighter on hover or keyboard focus, so no tab changes width
-     and none has an empty end. A touch screen (no hover) keeps every X in
+   - the X is in place on the lit tab. An unlit tab has a faint X at its
+     end on a chip of the row's colour, brighter on hover or keyboard
+     focus, with its name ending before it, so no tab changes width and
+     none has an empty end. A touch screen (no hover) keeps every X in
      its place;
    - Tabs at side has a button edge, like Save and Autosave in the same
      row.
@@ -429,7 +429,7 @@ body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab):not(:hover)
     --tab-chip:var(--tab-row,var(--chrome-0,#0b141d));
     position:absolute;right:4px;top:50%;translate:0 -50%;
     opacity:1;background:var(--tab-chip);
-    box-shadow:-10px 0 8px -2px var(--tab-chip);}
+    box-shadow:-5px 0 5px -2px var(--tab-chip);}
   .top-tabstrip .tab:not(.current) .tab-b>*,
   body.welcoming .top-tabstrip .tab.current .tab-b>*,
   body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b>*,
@@ -451,8 +451,9 @@ body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab):not(:hover)
     .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b>*{
     opacity:.75;}
   body .top-tabstrip .tab .tab-b:hover>*{opacity:1;}
-  /* the name (and its unsaved dot) ends before the X */
-  .top-tabstrip .tab:not(.current) .tab-t{margin-right:14px;}
+  /* the name (and its unsaved dot) ends before the X, by the room the X
+     has on the lit tab: a tab is as wide unlit as lit */
+  .top-tabstrip .tab:not(.current) .tab-t{margin-right:24px;}
 }
 /* ---- Tab groups ----
    A group's colour is one token, --tg, set by its tg-c-<colour> class on
@@ -4397,7 +4398,8 @@ body.files-gripping *{cursor:col-resize!important;}
   padding:8px 10px 0;}
 .pj-n{flex:none;font-family:var(--mono);font-size:10px;font-weight:400;
   color:var(--chrome-ink-3);}
-.pj-tools{display:flex;align-items:center;gap:6px;flex:none;
+.pj-tools[hidden]{display:none;}
+.pj-tools:not([hidden]){display:flex;align-items:center;gap:6px;flex:none;
   padding:7px 10px;border-bottom:1px solid var(--chrome-line);}
 .pj-list{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 4px 12px;}
 .pj-row,.pj-dir{position:relative;}
@@ -4467,6 +4469,9 @@ body.files-auto.slide-editing .filespane{transform:translateX(-100%);
   transition:transform .18s ease;z-index:125;}
 body.files-auto.slide-editing.files-right .filespane{transform:translateX(100%);}
 body.files-auto.slide-editing.files-peek .filespane{transform:none;}
+/* (its drag edge, just outside it, is not left at the window's edge) */
+body.files-auto.slide-editing:not(.files-peek) .filespane .rp-grip{
+  display:none;}
 /* over the slide editor it comes out under the editor's bars, never over
    File, the tabs or the ribbon */
 body.files-auto.slide-editing .filespane{top:var(--deck-chrome-h,0px);
@@ -4645,10 +4650,6 @@ body.pj-dropping #drophint{display:none!important;}
 .pjt-row .pjt-stale{flex:none;width:7px;height:7px;border-radius:50%;
   margin-left:6px;background:var(--accent);}
 body.pj-drag-on #pjt-list{user-select:none;}
-body.proj-on #top-tabstrip>.tab:not(.top-pres-tab),
-body.proj-on #top-tabstrip>.tg-head:not(.tg-project),
-body.proj-on #tabstrip>.tab:not(.ptab):not(.top-pres-tab),
-body.proj-on #tabstrip>.tg-head:not(.tg-project){display:none!important;}
 /* a pane view set aside (the presentations' list while a project's files
    are listed, and back) is gone, not laid out under the other */
 .filespane .fs-view[hidden]{display:none;}
@@ -4699,7 +4700,16 @@ body.light .top-tabstrip .tg-head .tg-pill{color:var(--chrome-ink);}
 
 body.proj-on.proj-hide-top-tabs #top-tabstrip>.top-pres-tab.tg-in{display:none!important;}
 
-.top-tabstrip .project-empty-lead,body.proj-on .tg-repo-close{display:none!important;}
+.top-tabstrip .project-empty-lead{display:none!important;}
+/* a project's X, on the end of its name */
+.top-tabstrip .tg-project + .tg-repo-close{align-self:stretch;flex:none;
+  position:relative;margin:0 0 3px -2px;padding:0 9px 0 5px;font-size:15px;
+  background:color-mix(in srgb,var(--tg) 17%,var(--chrome-2));}
+.top-tabstrip .tg-project + .tg-repo-close::after{content:"";
+  position:absolute;left:0;right:0;bottom:-3px;height:3px;
+  background:var(--tg);}
+.top-tabstrip .tg-project + .tg-repo-close:hover{
+  background:color-mix(in srgb,var(--tg) 30%,var(--chrome-2));}
 /* A repository's chip is drawn as the notebooks' tabs are: the tab's
    shape and size, unfilled until it is the one on screen, its group's
    line along its foot, and its X inside its end. */

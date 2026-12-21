@@ -267,10 +267,12 @@ def test_the_words_written_today_and_an_aim_for_the_day(page):
     # the aim is the writer's, kept in the browser and not in the file
     assert pg.evaluate("localStorage.getItem('jv-lbday-aim')") == "5"
     assert _deck(pg, "JSON.stringify(p).indexOf('lbday')") == -1
-    # another day begins at the count the logbook has
+    # another day begins at the count the logbook has (the day it was
+    # counted from is kept in the browser and on the open logbook)
     pg.evaluate("""() => {const k='jv-lbday',o=JSON.parse(
       localStorage.getItem(k));for(const n in o) o[n].d='2000-1-1';
-      localStorage.setItem(k,JSON.stringify(o));}""")
+      localStorage.setItem(k,JSON.stringify(o));
+      const d=SemApp.deckPres().__lbDay;if(d) d.d='2000-1-1';}""")
     pg.keyboard.press("Escape")
     time.sleep(0.3)
     _caret_at(pg, 0, 29)

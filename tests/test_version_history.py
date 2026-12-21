@@ -12,6 +12,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+from helpers_js import run_fn
 from junoview.server.notebook_edit import _store_version, _versions_dir
 
 
@@ -242,17 +243,23 @@ def test_the_diff_pairs_slides_by_name_not_by_position(out):
     """Slides are paired by their durable `sid` name. Pairing by index would
     report "everything from slide 4 down has changed" as soon as one slide
     is inserted, which is noise rather than a diff. With a name the answer
-    is the true one: changed, moved, added, gone.
-
-    After editing slide 1 and deleting slide 2, the panel reads "1 changed,
-    1 gone, 1 moved": the third slide is reported as moved, not changed.
+    is the true one: changed, moved, added, gone. Only a slide taken out
+    of its order has moved: after editing slide 1 and deleting slide 2,
+    the third slide is the same slide, not a moved one.
 
     A snapshot older than slide names falls back to positional pairing
     and the panel says so.
     """
     assert "function deckDiff(then,now){" in out
     assert "var byName=A.every(function(s2){return s2&&s2.sid;})" in out
-    assert ":ai!==i?'moved':'same'" in out
+    got = run_fn(out, "deckInOrder", [
+        [[0, 2]],              # one gone from before it
+        [[0, -1, 1, 2]],       # one put in
+        [[3, 0, 1, 2]],        # the last taken to the front
+        [[1, 0]]])
+    if got is not None:
+        assert [sorted(map(int, g)) for g in got] == [
+            [0, 1], [0, 2, 3], [1, 2, 3], [0]]
     # the positional-pairing note has a line of its own under the summary
     assert "Compared by position: in a version this old, " in out
 

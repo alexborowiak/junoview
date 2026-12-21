@@ -181,8 +181,25 @@
   }
   /* the view that shows a rectangle of the frame (percent), whole and
      centred: {z, x, y} */
+  /* what a panel open beside the board covers of it, each side: the panel
+     lies over the board, which stays where it is */
+  function sbPanesOver(){
+    var o={l:0,r:0},st=stage.getBoundingClientRect();
+    if(mode!=='edit') return o;
+    $$('.selpane:not([hidden])',deckEl).forEach(function(p){
+      var r=p.getBoundingClientRect();
+      if(r.width<40||r.height<st.height/2) return;
+      if((r.left+r.right)/2>(st.left+st.right)/2)
+        o.r=Math.max(o.r,st.right-r.left);
+      else o.l=Math.max(o.l,r.right-st.left);
+    });
+    if(st.width-o.l-o.r<240) o={l:0,r:0};
+    return o;
+  }
   function sbViewFor(rc){
-    var f1=sbFrameAt(1),rm=sbRoom(),gap=(mode==='edit')?16:0;
+    var f1=sbFrameAt(1),rm=sbRoom(),gap=(mode==='edit')?16:0,
+      over=sbPanesOver();
+    rm.w-=over.l+over.r;
     var z=Math.min((rm.w-gap)/(rc.w/100*f1.w),(rm.h-gap)/(rc.h/100*f1.h));
     z=Math.max(SB_ZMIN,Math.min(SB_ZMAX,z));
     var fw=f1.w*z,fh=f1.h*z;
@@ -191,7 +208,7 @@
        stays in view, not its empty middle */
     if(rc.w/100*fw>rm.w-gap+1) x=gap/2-rc.x/100*fw;
     if(rc.h/100*fh>rm.h-gap+1) y=gap/2-rc.y/100*fh;
-    return {z:z,x:x,y:y};
+    return {z:z,x:x+over.l,y:y};
   }
   var sbGlideF=0;
   function sbGlideTo(v,instant){

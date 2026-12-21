@@ -32,6 +32,23 @@
     }
     return hit;
   }
+  /* The pictures in line with the words `ps` of section `key`, each on a
+     page of that section with its caption; the settle then puts it on the
+     page its line is on. For words that changed section (57k). */
+  function lbObjGather(key,ps){
+    var to=pres.slides[lbRunOf(key).at];
+    ps.forEach(function(p){
+      if(!p.obj||!to||lbObjFind(p.obj,key)) return;
+      pres.slides.some(function(s){
+        var a=(s.annots||[]).filter(function(x){return x&&x.oid===p.obj;})[0];
+        if(!a) return false;
+        var cap=(s.annots||[])[capOfFig(s,a)];
+        s.annots=s.annots.filter(function(x){return x!==a&&x!==cap;});
+        to.annots=(to.annots||[]).concat(cap?[a,cap]:[a]);
+        return true;
+      });
+    });
+  }
   /* the height a picture's line holds, in the column's paper px */
   function lbObjLineH(a,c){
     var h=a.h>0?a.h:(a.w||20);
@@ -350,10 +367,12 @@
     },0);
     return changed;
   }
-  /* the caret's last place in the running text: its paragraph, for a
-     picture put in, and the place itself (`c`, lbCaretGet), for the keys
-     to go back to */
-  var lbLastCaret=null;
+  /* The caret's last place in the running text, the one every door goes
+     back to: its section, its paragraph (`i`, for a picture put in) and
+     the place itself (`c`, lbCaretGet), a paragraph and a place in it, so
+     an empty line is a place too. Each file's is kept by name for the
+     visit, for coming back to it. */
+  var lbLastCaret=null,lbCaretWas={};
   function lbCaretNote(){
     var tx=lbEditor();
     if(!tx) return;
@@ -363,6 +382,21 @@
     if(!p) return;
     lbLastCaret={key:tx._lbKey,i:paraEls(tx).indexOf(p),pres:pres,t:Date.now(),
       c:lbCaretGet()};
+    lbCaretWas[pres.name]=lbLastCaret;
+  }
+  function lbCaretKept(){
+    var lc=lbLastCaret;
+    if(!lc||lc.pres!==pres) lc=lbCaretWas[pres.name];
+    return lc||null;
+  }
+  /* The running text open for typing with the caret where it last was;
+     false when that is not known, or is in another section (`enter` goes
+     there). */
+  function lbCaretLast(enter){
+    var lc=lbCaretKept();
+    if(!lc) return false;
+    if(lc.key!==lbLiveKey()&&!(enter&&lbEnterSection(lc.key))) return false;
+    return lbCaretPut(lc.c||{a:lc.i,ao:0,b:lc.i,bo:0});
   }
   /* Would the keys be nowhere? Nothing but the running text selected,
      nothing else open, and the focus on nothing (or, for a key typed, on
@@ -374,24 +408,26 @@
     var sl=pres.slides[cur],
       on=typeof selAnnot==='number'?((sl&&sl.annots)||[])[selAnnot]:null;
     if(selIdxs().length>1||(selAnnot!==null&&!(on&&on.flow))) return false;
-    /* (the question's own field still has the focus as it closes; a key
-       typed on the page has the page's) */
+    /* (the field of a question or a pop-up still has the focus as it
+       closes; a key typed on the page has the page's, and a letter typed
+       at a button of the ribbon has that button's) */
     var ae=document.activeElement;
     if(ae&&ae!==document.body&&!(ae.closest&&ae.closest('#ask-dlg'))
-       &&!(typed&&stage&&stage.contains(ae))) return false;
+       &&!(ae.getClientRects&&!ae.getClientRects().length)
+       &&!(typed&&((stage&&stage.contains(ae))
+         ||(ae.closest&&ae.closest(LB_BAR_BUTTONS))))) return false;
     if(overlayNow||(typeof askOver==='function'&&askOver())) return false;
     if(document.querySelector('.aa-dlg:not([hidden])')) return false;
     var tx=lbTx();
     return !!tx&&!tx.__lbDead;
   }
-  /* A question takes the keys from the words being typed (60 askText).
-     Answered or cancelled, it gives them back when they would be nowhere.
+  /* A question takes the keys from the words being typed (60 askText), and
+     so does a pop-up with a field (45 overlayBoot, a citation's list).
+     Answered or left, it gives them back when they would be nowhere.
      The caret is put where it last was, so the next key is a letter and
      not one of the editor's own (R rulers, G grid, H guides). */
   function lbCaretBack(){
-    var lc=lbLastCaret;
-    if(!lbKeysNowhere()||!lc||lc.pres!==pres||lc.key!==lbLiveKey()) return;
-    lbCaretPut(lc.c||{a:lc.i,ao:0,b:lc.i,bo:0});
+    return lbKeysNowhere()&&lbCaretLast();
   }
   /* A character typed with the keys nowhere (after Esc, a pane shut, a
      click on the bars) is typed in the words: where the caret last was,
@@ -401,6 +437,7 @@
      nothing and said to click in the text. Returns whether the words took
      the keys; the caller must not preventDefault, and the key goes on to
      them (as typeIntoSelected's does to a box, 55). */
+  var LB_BAR_BUTTONS='.edit-tools button,.rbn-tabs button';
   var LB_KEY_HOLDERS='button,a[href],summary,[role="button"],[role="tab"],'
     +'[role="checkbox"],[role="menuitem"]';
   var LB_WORD_KEYS={Backspace:1,Delete:1,Enter:1,ArrowLeft:1,ArrowRight:1,
@@ -413,14 +450,16 @@
        for) */
     if(word&&slidePicked) return false;
     var t=e.target;
-    if(t!==document.body){
+    /* (a letter means nothing to a button of the ribbon; Space, Enter and
+       the arrows are the button's) */
+    var bar=!word&&e.key!==' '&&t.closest&&t.closest(LB_BAR_BUTTONS);
+    if(t!==document.body&&!bar){
       if(!(t.closest&&t.closest('#deck-stage'))) return false;
       /* (a button on the page has the keys: Space presses it) */
       if(t.closest(LB_KEY_HOLDERS)) return false;
     }
     if(!lbKeysNowhere(true)) return false;
-    var lc=lbLastCaret,kept=lc&&lc.pres===pres&&lc.key===lbLiveKey();
-    lbCaretPut(kept?(lc.c||{a:lc.i,ao:0,b:lc.i,bo:0}):{a:0,ao:0,b:0,bo:0});
+    if(!lbCaretLast()) lbCaretPut({a:0,ao:0,b:0,bo:0});
     var tx=lbTx();
     return !!tx&&document.activeElement===tx&&tx.isContentEditable;
   }

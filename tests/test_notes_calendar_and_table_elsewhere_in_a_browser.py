@@ -1,16 +1,13 @@
-"""The calendar in File control's Notes, and a type's table in the Notes
-pane, in a browser.
+"""The calendar and a type's table in the Notes pane, in a browser.
 
 A project of a talk and a notes page of forty-five notes with long titles,
-today's daily note among them and two notes of the type Book. In File
-control's Notes, Calendar opens the month under itself: today is ringed and
-marked as having its note; a press on it opens the note and shuts the
+today's daily note among them and two notes of the type Book. In the Notes
+pane beside a slide, Calendar opens the month under itself: today is ringed
+and marked as having its note; a press on it opens the note and shuts the
 calendar; on another day, Write a note for this day begins that day's note;
-Escape and a second press on Calendar shut it. In the Notes pane beside a
-slide, the Book chip shows Table, which puts the type's notes in a table that
-scrolls sideways inside its own box, its filter narrowing it; Table again is
-the cards. Calendar opens there too. At 1300, 1200 and 1100 px, dark and
-light, File control's bar is one row.
+Escape and a second press on Calendar shut it. The Book chip shows Table,
+which puts the type's notes in a table that scrolls sideways inside its own
+box, its filter narrowing it; Table again is the cards.
 
 Opt-in: set ``JUNOVIEW_BROWSER_TESTS=1``; needs ``playwright`` (or
 tests/pwshim) and a Chromium, and skips cleanly without them.
@@ -27,7 +24,6 @@ import pytest
 
 from decks_browser_helpers import INIT, INIT_LIGHT, ROOT, click, launch, serve
 from junoview.web import build_web
-from test_notes_rows_in_a_browser import ROW
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("JUNOVIEW_BROWSER_TESTS") != "1",
@@ -112,13 +108,12 @@ def _page(browser, site, tmp_path, light=False, w=1300):
     return ctx, page, errors
 
 
-def _file_control(pg):
-    pg.evaluate("SemApp.deckFolderOpen('post-doc')")
-    time.sleep(1.5)
-    pg.evaluate("document.querySelector('.fdp-notes-set').open=true;"
-                "document.querySelector('.fdp-notes .jn-bar')"
-                ".scrollIntoView({block:'start'})")
-    time.sleep(.6)
+def _pane(pg):
+    pg.evaluate("document.querySelector('#rbn-tabs .rbn-tab[data-tab=images]')"
+                ".click()")
+    time.sleep(.4)
+    click(pg, "#et-notes")
+    time.sleep(.8)
 
 
 def _pop(pg):
@@ -134,14 +129,14 @@ def _cls(pg, d):
                        ".classList]", f'.jn-calmenu .jn-cal-d[data-day="{d}"]')
 
 
-def test_the_calendar_in_file_controls_notes(browser, site, tmp_path):
+def test_the_calendar_in_the_notes_pane(browser, site, tmp_path):
     ctx, pg, errors = _page(browser, site, tmp_path)
-    _file_control(pg)
-    click(pg, ".fdp-notes .jn-calb")
+    _pane(pg)
+    click(pg, "#jnpane .jn-calb")
     time.sleep(.6)
     p = _pop(pg)
     assert p and p["days"] == 42 and p["inside"] and p["wide"], p
-    assert pg.evaluate("document.querySelector('.fdp-notes .jn-calb')"
+    assert pg.evaluate("document.querySelector('#jnpane .jn-calb')"
                        ".getAttribute('aria-expanded')") == "true"
     today = TODAY.isoformat()
     assert {"is-today", "has-note"} <= set(_cls(pg, today))
@@ -153,9 +148,8 @@ def test_the_calendar_in_file_controls_notes(browser, site, tmp_path):
     assert _pop(pg) is None
     pg.keyboard.press("Escape")
     time.sleep(.5)
-    assert pg.evaluate("!!document.getElementById('deck-folder')")
     # another day: chosen, and its note begun from under the month
-    click(pg, ".fdp-notes .jn-calb")
+    click(pg, "#jnpane .jn-calb")
     time.sleep(.6)
     other = TODAY + dt.timedelta(days=1)
     if other.month != TODAY.month:
@@ -175,28 +169,20 @@ def test_the_calendar_in_file_controls_notes(browser, site, tmp_path):
     assert not any(n.get("day") == other.isoformat()
                    for n in pg.evaluate("n => SemApp.notesOf(n)", PAGE))
     # Escape shuts it, and so does a second press on Calendar
-    click(pg, ".fdp-notes .jn-calb")
+    click(pg, "#jnpane .jn-calb")
     time.sleep(.5)
     assert _pop(pg)
     pg.keyboard.press("Escape")
     time.sleep(.4)
     assert _pop(pg) is None
-    click(pg, ".fdp-notes .jn-calb")
+    click(pg, "#jnpane .jn-calb")
     time.sleep(.5)
     assert _pop(pg)
-    click(pg, ".fdp-notes .jn-calb")
+    click(pg, "#jnpane .jn-calb")
     time.sleep(.5)
     assert _pop(pg) is None
-    assert pg.evaluate("document.querySelector('.fdp-notes .jn-calb')"
+    assert pg.evaluate("document.querySelector('#jnpane .jn-calb')"
                        ".getAttribute('aria-expanded')") == "false"
-    # and a press on another of the board's buttons shuts it too
-    click(pg, ".fdp-notes .jn-calb")
-    time.sleep(.5)
-    click(pg, '.fdp-notes .fdp-viewb[data-view="list"]')
-    time.sleep(.5)
-    assert _pop(pg) is None
-    click(pg, '.fdp-notes .fdp-viewb[data-view="grid"]')
-    time.sleep(.4)
     assert not errors, errors
     ctx.close()
 
@@ -261,30 +247,6 @@ def test_a_types_table_in_the_notes_pane(browser, site, tmp_path):
     pg.screenshot(path=str(shots / "pane-calendar.png"))
     pg.keyboard.press("Escape")
     time.sleep(.3)
-    assert not errors, errors
-    print("screenshots in", shots)
-    ctx.close()
-
-
-@pytest.mark.parametrize("light", [False, True], ids=["dark", "light"])
-def test_file_controls_bar_at_the_owners_widths(browser, site, tmp_path, light):
-    ctx, pg, errors = _page(browser, site, tmp_path, light=light)
-    shots = tmp_path / "shots"
-    shots.mkdir()
-    _file_control(pg)
-    for w in (1300, 1200, 1100):
-        pg.set_viewport_size({"width": w, "height": 820})
-        time.sleep(.7)
-        r = pg.evaluate(ROW, ".fdp-notes .jn-bar")
-        assert r and r["one"] and r["inside"] and r["whole"], (w, r)
-        assert "Calendar ▾" in r["words"], r
-        click(pg, ".fdp-notes .jn-calb")
-        time.sleep(.5)
-        p = _pop(pg)
-        assert p and p["inside"] and p["wide"], (w, p)
-        pg.screenshot(path=str(shots / f"control-calendar-{w}.png"))
-        pg.keyboard.press("Escape")
-        time.sleep(.3)
     assert not errors, errors
     print("screenshots in", shots)
     ctx.close()

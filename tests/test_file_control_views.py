@@ -43,7 +43,7 @@ def test_details_are_hidden_until_asked_for():
                 in block), cell
     assert re.search(r"\.deck-folder:not\(\.fdp-detailed\) \.fdp-cols\{\s*"
                      r"grid-template-columns:minmax\(160px,1fr\) 70px 110px "
-                     r"90px 90px;\}", block)
+                     r"90px;\}", block)
 
 
 def test_large_icons_list_every_file_folder_by_folder():

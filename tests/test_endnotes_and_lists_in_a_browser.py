@@ -157,13 +157,14 @@ def test_lists_of_figures_and_tables_and_insert_caption(page):
     assert lines[0] == ["lofh", "Figures"], lines
     # its caption is its number alone: "Figure 1", never the file's name
     assert lines[1] == ["lof", "Figure 11"], lines
-    # List of tables, with none: it says how to get one -- under the
-    # figures', the caret having gone past them
+    # List of tables, with none: nothing goes into the text, and a message
+    # says how to get one
     pg.evaluate("document.getElementById('lb-lot').click()")
     time.sleep(1.5)
-    lines = pg.evaluate("[...document.querySelectorAll('.lb-body.lb-live .lb-tx "
-                        "p[data-st^=lo]')].map(p=>p.textContent)")
-    assert lines[2] == "Tables" and "numbered caption" in lines[3], lines
+    assert pg.evaluate("document.querySelectorAll('.lb-body.lb-live .lb-tx "
+                       "p[data-st^=lot]').length") == 0
+    assert "nothing to list" in pg.evaluate(
+        "document.getElementById('deck-toast').textContent")
     # pressed again: brought up to date in place, not a second list
     pg.evaluate("document.getElementById('lb-lof').click()")
     time.sleep(1.5)

@@ -183,6 +183,7 @@ def test_where_a_note_is_linked_in_opens_at_the_place(pg):
 
 def test_backlinks_on_the_ribbon_shows_or_hides_them(pg):
     btn = "#jn-backlinks"
+    _open(pg, "k9")                      # an open note's
     click(pg, "#rbn-tab-view")           # on View
     assert pg.evaluate(f"document.querySelector('{btn}')"
                        ".getAttribute('aria-pressed')") == "true"
@@ -190,7 +191,6 @@ def test_backlinks_on_the_ribbon_shows_or_hides_them(pg):
     time.sleep(.4)
     assert pg.evaluate(f"document.querySelector('{btn}')"
                        ".getAttribute('aria-pressed')") == "false"
-    _open(pg, "k9")
     assert pg.evaluate("document.querySelector('.jn-modal .jn-refs').hidden")
     pg.keyboard.press("Escape")
     time.sleep(.4)
@@ -203,9 +203,9 @@ def test_backlinks_on_the_ribbon_shows_or_hides_them(pg):
     time.sleep(2)
     assert pg.evaluate(f"document.querySelector('{btn}')"
                        ".getAttribute('aria-pressed')") == "false"
+    _open(pg, "k9")
     click(pg, "#rbn-tab-view")
     click(pg, btn)
     time.sleep(.3)
-    _open(pg, "k9")
     assert not pg.evaluate(
         "document.querySelector('.jn-modal .jn-refs').hidden")

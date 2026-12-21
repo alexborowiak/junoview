@@ -269,20 +269,21 @@
     return n&&f&&gdJnEd()?document.getElementById('jnp-'+f.id+'-'+n.id):null;
   }
   function gdJnView(v){var B=gdJn();return !!B&&B.host.classList.contains('is-'+v);}
-  /* a row of the Type menu, by its name; the type's row down the side */
+  /* a row of a note's Type menu, by its name; the type's row in Home's
+     Filter */
   function gdJnTypeRow(name){
     return $$('.jn-typemenu button').filter(function(b){
       return b.textContent.trim()===name;})[0]||null;
   }
-  function gdJnSideRow(){
+  function gdJnFiltRow(){
     var t=gdJnType();
-    return t?$$('#deck-notes .jn-nav-type').filter(function(b){
-      return b.textContent.trim().indexOf(t.name)===0;})[0]||null:null;
+    return t?$$('.jn-filtmenu button').filter(function(b){
+      return b.textContent.trim()===t.name;})[0]||null:null;
   }
   /* the board shows the note's type on its own */
   function gdJnShows(){
     var B=gdJn(),t=gdJnType();
-    return !!B&&!!t&&B.st.view==='type'&&B.st.ntype===t.id;
+    return !!B&&!!t&&B.st.ntype===t.id;
   }
   /* the question on screen is this one ("New project") */
   function gdAsked(t){
@@ -739,9 +740,12 @@
        at:function(){return gdJnIn('.jn-close');},
        needs:function(){return !!gdJnEd()||(!!gdJnKept()&&!!gdJnType());},
        done:function(){return !gdJnEd()&&!!gdJnKept()&&!!gdJnType();}},
-      {say:function(){var t=gdJnType();return 'Click '+(t?t.name:'its type');},
-       sub:'Under Types',side:'right',at:gdJnSideRow,
+      {say:'Click Type',sub:'Under Filter',at:'#jn-f-type',
        needs:function(){return !gdJnEd()&&!!gdJnType();},
+       done:function(){return gdShown('.jn-filtmenu')||gdJnShows();}},
+      {say:function(){var t=gdJnType();return 'Click '+(t?t.name:'its type');},
+       side:'right',at:gdJnFiltRow,
+       needs:function(){return gdShown('.jn-filtmenu')||gdJnShows();},
        done:gdJnShows},
       {say:'Click Board',at:'#jn-vw-board',needs:gdJnShows,
        done:function(){return gdJnView('board');}},
@@ -774,7 +778,7 @@
       {say:'Click Create',at:'#ask-ok',
        needs:function(){return gdAsked('New presentation')||!!gdProjFileNow();},
        done:function(){return !!gdProjFileNow();}},
-      {say:'Click its name to open it',at:gdProjRow,
+      {say:'Double-click it to open it',at:gdProjRow,
        needs:function(){return !!gdProjFileNow();},
        done:gdProjOpen},
       {say:'Click File control',sub:'To come back to every file',side:'above',
@@ -1301,7 +1305,8 @@
   /* the list of every guide for the file on screen (app.js draws it) */
   function gdListOpen(){
     var b=$('#rbn-guides');
-    if(APP.guidePanel&&pres) APP.guidePanel(b,gdKindOf(pres));
+    if(APP.guidePanel&&pres)
+      APP.guidePanel(b,projUp()?'proj':gdKindOf(pres));
   }
   /* the last sign: what was done and what next. The basics end on a
      choice: the guides to what Junoview does differently, or Skip. */
@@ -1462,7 +1467,7 @@
   }
   function gdFirstUse(m){
     if(m!=='edit'||gdRun||gdWait||!pres) return;
-    var kind=gdKindOf(pres),tour=kind&&gdTourOf(kind);
+    var kind=projUp()?'':gdKindOf(pres),tour=kind&&gdTourOf(kind);
     if(!tour) return;
     try{
       if(localStorage.getItem(gdFirstKey(kind))
@@ -1489,7 +1494,7 @@
     };
     /* the kind of the file being edited, for the list of its guides */
     window.SemApp.guideKind=function(){
-      return (!deckEl.hidden&&pres)?gdKindOf(pres):'';
+      return (!deckEl.hidden&&pres)?projUp()?'proj':gdKindOf(pres):'';
     };
     /* where a guide is, for the browser suite */
     window.SemApp.guideState=function(){

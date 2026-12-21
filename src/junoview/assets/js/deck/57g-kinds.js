@@ -118,7 +118,10 @@
     /* the words of a document are the running text's, not a box's */
     '#fmt-tfxwrap',
     /* no show, so no ink; PDF / print is File's */
-    '#pr-handouts','#pr-lecink']);
+    '#pr-handouts','#pr-lecink',
+    /* Spacing lays a slide's boxes out (a document's is on Layout), and
+       there are no side tabs to put away; Views is ways to see slides */
+    '.rbn-spacing','#vw-panetabs','.rbn-view']);
   /* A notes page has no slides, so nothing of the ribbon is for it but
      its own groups (kindHides and deck.css: the groups tagged for it, on
      Home, which it calls Notes), and File leaves out what needs a
@@ -203,7 +206,7 @@
       }
       var tip=(KIND_TIPS[k]||{})[t];
       if(tip){
-        if(!b.hasAttribute('data-tip0')) b.setAttribute('data-tip0',b.title);
+        if(!b.hasAttribute('data-tip0')) b.setAttribute('data-tip0',kindTipNow(b));
         b.title=tip;
       } else if(b.hasAttribute('data-tip0')){
         b.title=b.getAttribute('data-tip0');
@@ -280,7 +283,46 @@
       ['.np-tab[data-np="slide"]',{w:'Board',
       tip:'What you want to say on this board'}],
       ['.np-tab[data-np="time"]',{tip:'How long the board and the talk '
-        +'should take'}]]};
+        +'should take'}],
+      ['#hm-history',{tip:'Earlier versions of this starboard, to look at or '
+        +'restore'}],
+      ['#mi-pic',{tip:'PNG or SVG of the board'}],
+      ['#mi-pdffile',{tip:'A .pdf file made now, with no print window: the '
+        +'board is a picture in it'}],
+      ['#mi-video',{tip:'The board as a video file, with your narration as '
+        +'the sound'}],
+      ['#tx-link',{tip:'Link the words or object to a web page (Ctrl+K)'}],
+      ['#cb-themeto',{tip:'Give this code style to other code boxes too'}],
+      ['#mi-tocol',{tip:'A page of the board\u2019s figures and notes, linked '
+        +'to it'}],
+      ['#pr-talk,#pl-talk',{tip:'For the room you are in: bigger words, '
+        +'narration on or off'}],
+      ['#pr-start',{tip:'Show the board full screen (F5)'}],
+      ['#pr-presenter',{tip:'A second window with your notes and a clock'}],
+      ['#pr-timing',{tip:'How long the talk should take, and your rehearsal '
+        +'times'}],
+      ['#pr-trace',{tip:'Show the code trail under the board while '
+        +'presenting'}],
+      ['#pr-narrate',{tip:'Present, recording your voice'}],
+      ['#pr-video',{tip:'Save the talk as a video file, with its '
+        +'narration'}]]};
+  /* ---- A board's words, for the tips not listed above ----
+     A board is one plane: whatever a shared control says of this slide,
+     these slides or the presentation is said of the board. Only words that
+     point at the file on screen: "a new presentation" is one. */
+  function kindTip(t,el){
+    if(!t||!isStarboard()||!el||!el.closest) return t;
+    /* (File's New and Open are the app's) */
+    if(!el.closest('#deck')||el.closest('#dc-menu')) return t;
+    return t
+      .replace(/\b([Tt])h(?:ese|e) slides\b/g,'$1he board')
+      .replace(/\b([Ee]ach|[Ee]very|[Aa]ll) slides?\b/g,function(m,w){
+        return w.charAt(0)<'a'?'The board':'the board';})
+      .replace(/\b(this|the|a) slide\b/gi,'$1 board')
+      .replace(/\b(this|the|whole) presentation\b/gi,'$1 starboard')
+      .replace(/\b[Ee]very presentation has\b/,'every file has');
+  }
+  if(window.SemApp) SemApp.deckTip=kindTip;
   /* the words a control says: its last run of text, after any icon */
   function kindWordNode(el){
     var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n,last=null;
@@ -291,6 +333,9 @@
     var n=kindWordNode(el);
     if(n) n.nodeValue=/^\s*/.exec(n.nodeValue)[0]+words;
   }
+  /* a control's tip, which moves from title to data-tip once pointed at */
+  function kindTipNow(e){
+    return e.getAttribute('title')||e.getAttribute('data-tip')||'';}
   function kindSays(){
     $$('[data-kw0]',deckEl).forEach(function(e){
       kindSayWord(e,e.getAttribute('data-kw0'));e.removeAttribute('data-kw0');});
@@ -306,9 +351,10 @@
           e.setAttribute('data-kw0',n.nodeValue.trim());
           kindSayWord(e,s[1].w);
         }
-        var tip=s[1].tip||(s[1].swap&&/\bslide\b/.test(e.title)
-          ?e.title.replace(/\bslide\b/g,'page'):'');
-        if(tip){e.setAttribute('data-kt0',e.title);e.title=tip;}
+        var had=kindTipNow(e);
+        var tip=s[1].tip||(s[1].swap&&/\bslide\b/.test(had)
+          ?had.replace(/\bslide\b/g,'page'):'');
+        if(tip){e.setAttribute('data-kt0',had);e.title=tip;}
         if(s[1].al){
           e.setAttribute('data-ka0',e.getAttribute('aria-label')||'');
           e.setAttribute('aria-label',s[1].al);
@@ -369,14 +415,8 @@
       if(attr){if(e.getAttribute(attr)!==t) e.setAttribute(attr,t);}
       else if(e.textContent!==t) e.textContent=t;
     }
-    /* under File control or a project's page the file is out of sight, so
-       its rows name it */
-    var hid=!!(document.getElementById('deck-folder')
-      ||deckEl.classList.contains('pfp-open'));
-    var me=hid?((bn&&typeof binderShort==='function'
-      &&binderShort(bn,{deck:pres.name}))||pres.name):'';
-    say('mi-this',hid?'the '+w+' \u201c'+me+'\u201d':'this '+w);
-    say('mi-del',hid?'Delete \u201c'+me+'\u201d':'Delete '+w);
+    say('mi-this','this '+w);
+    say('mi-del','Delete '+w);
     say('mi-dl','This '+w+' as one .junoview.html file','title');
     say('mi-review',presKind(pres)==='logbook'
       ?'Copy or save the logbook as Markdown, with what Proofread finds'
@@ -388,14 +428,23 @@
     var bh=document.getElementById('mi-binder-head');
     if(bh&&bh.hidden===!!bn) bh.hidden=!bn;
     if(bh&&bn) say('mi-binder-head','the project \u201c'+bn+'\u201d');
+    var pn=document.getElementById('mi-projname');
+    if(pn) pn.hidden=!bn;
     /* File control is the binder's page: under the binder's heading */
     var mp=document.getElementById('mi-parts');
     var at=bn?bh:document.getElementById('mi-rename');
     if(mp&&at&&mp.previousElementSibling!==at) at.after(mp);
+    if(mp&&bn) mp.hidden=projUp()==='files';
+  }
+  /* the kind of what is on screen; a page of the project's own is of no
+     file's kind */
+  function kindHere(){
+    return (typeof projUp==='function'&&projUp())?'project'
+      :presKind(pres)||'deck';
   }
   function kindHides(n){
     if(!n||!n.getAttribute) return false;
-    var k=presKind(pres)||'deck';
+    var k=kindHere();
     /* On a notes page the ribbon's other groups are put away whole
        (another ribbon layout's groups hold controls of every kind, so
        there each control is). */
@@ -447,8 +496,13 @@
     kindWas=k;
     deckEl.classList.toggle('kind-logbook',k==='logbook');
     deckEl.classList.toggle('kind-starboard',k==='starboard');
-    deckEl.classList.toggle('kind-notes',k==='notes');
+    deckEl.classList.toggle('kind-notes',k==='notes'&&!projUp());
     deckEl.setAttribute('data-kind',k||'deck');
+    /* Find & replace lies outside the editor's box: its Formatting is not
+       a logbook's, and Go to is a logbook's only. Text is every kind's. */
+    var fp=$('#find-pop'),ft=$('#find-m-text');
+    if(fp) fp.setAttribute('data-kind',k||'deck');
+    if(ft) ft.click();
     /* (a kind with no side tabs has Home's Layers tile) */
     if(typeof homeShowSync==='function') homeShowSync();
     kindStrip(k==='starboard'||k==='notes');
@@ -487,8 +541,12 @@
   }
   /* ---- the New doors -------------------------------------------------- */
   function kindFreeName(stem){
-    var n2=1,name=stem;
-    while(savedByName(name)||loadDraft(name)){n2++;name=stem+'-'+n2;}
+    var n2=1,name=stem,has={};
+    /* ("Notes" and "notes" would read as one name) */
+    draftNames().concat(rawOpenNames()).forEach(function(x){
+      has[String(x).toLowerCase()]=1;});
+    while(savedByName(name)||loadDraft(name)||has[name.toLowerCase()]){
+      n2++;name=stem+'-'+n2;}
     return name;
   }
   /* The one question a new file asks, over the file itself: its name,
@@ -541,9 +599,20 @@
      editor is left as its own close leaves it. Home, uncovered by that
      close, listed the file before it was forgotten, so it is listed
      again without it. */
-  function newFileDrop(name,back){
-    if(back&&back!==name&&presFacts(back)) choosePresentation(back);
-    else closeDeck();
+  function newFileDrop(name,back,at){
+    if(back&&back!==name&&presFacts(back)){
+      choosePresentation(back);
+      /* on the slide it was left at */
+      if(at&&pres&&pres.name===back&&at<(pres.slides||[]).length) go(at);
+    }
+    else {
+      closeDeck();
+      /* a message said over it is still to be read */
+      var t=$('#deck-toast');
+      if(t&&!t.hidden) toastLift(t);
+    }
+    /* nor the copy its leaving kept */
+    if(!savedByName(name)) draftDel(name);
     forgetRememberedPresentation(name);
     renderPresTabs();
     if(APP.homeLists) APP.homeLists();
@@ -551,7 +620,7 @@
   function askNewFileName(tpl){
     var old=pres&&pres.name;
     if(!old) return;
-    var back=deckLeft;
+    var back=deckLeft,backAt=deckLeftAt;
     /* what a new logbook starts as, or another file */
     var strip=isLogbook()?(tpl?function(h){lbTplStrip(h,!deckFresh());}:null)
       :typeof tplMore==='function'?tplMore():null;
@@ -591,7 +660,8 @@
       }:null},answer);
     function answer(v,why){
       /* cancelled (another question taking this one's place is no answer) */
-      if(v==null&&why!=='replaced'&&deckFresh()){newFileDrop(old,back);return;}
+      if(v==null&&why!=='replaced'&&deckFresh()){
+        newFileDrop(old,back,backAt);return;}
       var name=v&&String(v).trim();
       if(name&&name!==old){
         if(savedByName(name)||loadDraft(name)){
@@ -613,6 +683,8 @@
       /* Create keeps the file, typed in or not, and its address is its
          name from now on, so a refresh comes back to it */
       if(v!=null&&deckFresh()) deckMadeNew();
+      /* a new file begins on Home, not on the tab the last one was left on */
+      if(v!=null&&typeof setTab==='function') setTab('home');
       if(APP.updateHash) APP.updateHash();
       if(isLogbook()) lbCaretStart();
     }

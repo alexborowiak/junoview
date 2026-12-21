@@ -162,7 +162,9 @@ def test_menus_are_clamped_onto_the_screen(out):
     # the open goes through the one overlay owner
     assert "overlayShow(lb,lm);floatMenu(lb,lm);" in out
     assert "var mh=menu.offsetHeight||0,below=window.innerHeight-r.bottom-12" in out
-    assert "var down=below>=Math.min(mh,240)||below>=above;" in out
+    # above the button when the whole menu fits only there
+    assert ("var down=below>=mh||below>=above||(below>=240&&above-44<mh);"
+            in out)
     assert "menu.style.maxHeight=Math.floor(room)+'px'" in out
 
 
@@ -994,7 +996,7 @@ def test_renaming_is_one_committed_action(out):
     # the per-keystroke handler is gone, and both doors call the one
     # implementation
     assert "if(old&&old!==pres.name) lsDel(PFX+old);" not in out
-    assert "menuAction('#mi-rename',startQatRename);" in out
+    assert "else startQatRename();" in out
     assert "qatName.addEventListener('click',startQatRename);" in out
 
 
@@ -1582,7 +1584,8 @@ def test_the_export_is_markdown_because_it_has_to_travel(out):
     it stands -- which is the difference between an export and a dump.
     """
     assert "L.push('# '+(pres.name||'Untitled presentation'));" in out
-    assert "L.push('### '+(i+1)+'. '+(revHeading(sl)||'(untitled)'));" in out
+    assert "L.push('### '+slideNo(i)+'. '+(revHeading(sl)||'(untitled)'));" \
+        in out
     assert "a.download=(pres.name||'deck')+'.review.md';" in out
     # in reading order, not storage order
     assert "orderedIdx(sl).forEach(function(j){" in out

@@ -128,12 +128,14 @@
     b.style.paddingLeft=(8+it.depth*14)+'px';
     return b;
   }
-  function pjRenameDeck(nm){
-    askText({title:'Rename this presentation',value:nm,ok:'Rename'},
+  function pjRenameDeck(nm,then){
+    askText({title:'Rename “'+nm+'”',value:nm,ok:'Rename'},
       function(v){
         if(!v||!v.trim()||v.trim()===nm) return;
-        renamePresByName(nm,v.trim());
+        var why=renamePresByName(nm,v.trim());
+        if(typeof why==='string') toast(why,6000);
         renderPresentationHub();
+        if(then) then();
       });
   }
   function pjRenameFolder(f){
@@ -189,15 +191,16 @@
       +(it.open?' is-open':'')+(it.cur?' is-cur':''));
     b.dataset.name=it.name;b.dataset.of=it.of;
     b.appendChild(pjEl('span','rp-chev',''));
-    var ic=pjEl('span','rp-ic');ic.innerHTML=bic('folder');b.appendChild(ic);
+    var ic=pjEl('span','rp-ic'),mf=presFacts(it.name);
+    ic.innerHTML=kindIconOf((mf&&presKind(mf))||'pres')||bic('present');
+    b.appendChild(ic);
     b.appendChild(pjEl('span','nm',binderShort(it.of,{deck:it.name,own:it.own})));
-    b.appendChild(pjEl('span','pj-tag',it.own?'copy':'linked'));
+    if(!it.own) b.appendChild(pjEl('span','pj-tag','linked'));
     b.title=it.missing
       ?'“'+it.name+'” is in the project “'+it.of+'”, but '
         +'is not here any more'
       :'“'+it.name+'” in the project “'+it.of+'”'
-        +(it.own?' — a copy kept in the project'
-          :' — linked: '+deckWhere(it.name).text);
+        +(it.own?'':' — linked: '+deckWhere(it.name).text);
     return b;
   }
   function pjPresRow(it,r){
@@ -210,7 +213,7 @@
     if(it.parts){
       b.setAttribute('aria-expanded',String(!it.shut));
       chev.title=(it.shut?'Show':'Hide')+' its '+it.parts
-        +(it.binder?' presentation':' part')+(it.parts===1?'':'s');
+        +(it.binder?' file':' part')+(it.parts===1?'':'s');
     }
     b.appendChild(chev);
     var ic=pjEl('span','rp-ic');ic.innerHTML=presentationIcon(r);
@@ -221,7 +224,7 @@
     if(n!=null) b.appendChild(pjEl('span','rp-n',String(n)));
     var words=deckRowWords(r);
     b.title='“'+it.name+'”'+(words?' — '+words:'')
-      +(it.parts?(it.binder?', a project of '+it.parts+' presentation'
+      +(it.parts?(it.binder?', a project of '+it.parts+' file'
         :', with '+it.parts+' linked presentation')+(it.parts===1?'':'s'):'')
       +(it.cur?', on screen':it.open?', open in a tab':'');
     if(it.cur) b.setAttribute('aria-current','true');
@@ -264,8 +267,11 @@
     var items=pjModel(rows,explicitFolders(),rawOpenNames(),cur,pjQ,
       pjShut());
     var n=$('#pj-pres-n');
-    if(n) n.textContent=String(rows.filter(function(r){
-      return !own[r.name];}).length);
+    var many=rows.filter(function(r){return !own[r.name];}).length;
+    if(n) n.textContent=String(many);
+    /* Find, once the list is long enough to look through */
+    var tl=$('#pj-tools');
+    if(tl) tl.hidden=many<9&&!pjQ;
     /* Rows are redrawn individually. Rebuilding the list under the
        pointer lost the row's hover, its verbs and the keyboard focus.
        Each row is keyed by what it shows (its item, and for a deck its
@@ -294,8 +300,7 @@
         return el;
       });
       if(!nodes.length) nodes=[pjEl('div','selpane-empty',pjQ
-        ?'No presentation matches “'+pjQ+'”.'
-        :'No presentations yet. Press New.')];
+        ?'No file matches “'+pjQ+'”.':'No files yet.')];
       var want=new Set(nodes),ch=host.firstChild,nx;
       nodes.forEach(function(n){
         while(ch&&ch!==n&&!want.has(ch)){
@@ -646,9 +651,7 @@
     if(nnt) nnt.addEventListener('click',function(){newNotes();});
     var fb=$('#pj-folder');
     if(fb) fb.addEventListener('click',function(){
-      askText({title:'New folder',value:'',ok:'Make the folder'},
-        function(v){if(v&&v.trim()) newFolder(v.trim());});
-    });
+      folderNew(null,function(v){projEmptyHand(v);});});
     var lib=$('#pj-library');
     if(lib) lib.addEventListener('click',function(){openPresentationHub();});
     var fi=$('#pj-find');
@@ -670,7 +673,7 @@
         }
       });
     }
-    /* the editor's own door, View > Presentations: the pane, toggled */
+    /* the editor's own door, View > Files: the pane, toggled */
     var vw=$('#vw-files');
     if(vw) vw.addEventListener('click',function(){
       if(APP.filesPaneToggle) APP.filesPaneToggle();});

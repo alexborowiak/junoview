@@ -360,6 +360,8 @@
           return [t.id,t.name];}))},
       {k:'l',label:'Label or tag',type:'select',value:q.l||'',
         options:[['','Any label']].concat(labs.map(function(l){return [l,l];}))}];
+    /* (one notes page is no choice of pages) */
+    if(q.pg!=='all'&&jnLinkPages(page).length<2) rows.shift();
     types.forEach(function(t){
       if(!t.props.length) return;
       rows.push({k:'p_'+t.id,label:'Field',type:'select',

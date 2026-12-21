@@ -346,9 +346,10 @@
         var fn=(typeof folderFromGroup==='function')?folderFromGroup(nm):'';
         if(fn){binderOpen(fn,nm);return true;}
         groupCtxFor(nm);return false;}
-      /* the file under an empty project's page (projEmptyHand), chosen by
-         its own tab: the project's page goes with the project */
-      var under=!!binderCtx&&binderCtx.under===nm;
+      /* a page of the project's own (File control, a picture) goes with
+         the project */
+      var under=projUp()||projPageKey==='empty'
+        ||!!binderCtx&&binderCtx.under===nm;
       binderCtx=null;
       if(under){
         if(typeof projPageClose==='function') projPageClose(true);
@@ -361,16 +362,14 @@
       if(typeof folderPageFollow==='function') folderPageFollow();
       return false;
     }
-    /* a project already open (its tab in the strip) is returned to as it
-       was left, tabs and all; one not open opens on File control with
-       nothing open */
-    var back=rawOpenNames().indexOf(nm)>=0;
-    /* one left with nothing open opens with nothing open again */
-    if(back&&typeof projTabs==='function'&&projRec(nm)&&!projTabs(nm).length)
-      back=false;
+    /* A project is seen on File control: one already open (its tab in the
+       strip) keeps its open files as tabs, one not open has none open */
+    var back=rawOpenNames().indexOf(nm)>=0,
+      tabs=back&&projRec(nm)?projTabsRaw(nm,projRec(nm)):null;
     binderOpen(nm);
     /* a folder opened from outside opens on its front page */
-    if(typeof folderPageSoon==='function') folderPageSoon(nm,back?'back':false);
+    if(typeof folderPageSoon==='function')
+      folderPageSoon(nm,back?'back':false,tabs);
     return true;
   }
   function binderOpen(nm,member,slide){
@@ -600,7 +599,7 @@
     var relink=(typeof how==='string'&&how.indexOf('relink:')===0)
       ?how.slice(7):'';
     var linking=how==='link'||!!relink;
-    t.textContent=relink?'Find “'+relink+'” among your presentations'
+    t.textContent=relink?'Find “'+relink+'” among your files'
       :(how==='open'?'Open in “':'Add to “')+nm+'”';
     head.appendChild(t);
     dlg.appendChild(head);
@@ -1158,12 +1157,20 @@
     var shown=own.map(function(d){
       return d.indexOf(pre)===0&&d.length>pre.length?d.slice(pre.length):d;});
     var disk=typeof folderDiskName==='function'?folderDiskName(nm):'';
+    /* its pictures, references and other added files are in no other
+       place */
+    var add=((binderRec(nm)||{}).files||[]).map(function(f){
+      return '“'+f.path.split('/').pop()+'”';}),na=add.length;
     askYes({title:'Delete the project “'+nm+'”?',
       what:'Its '+files+': '
         +shown.slice(0,4).map(function(d){return '“'+d+'”';}).join(', ')
-        +(n>4?' and '+(n-4)+' more':'')+'. Files it only links to are '
-        +'not touched'+(disk?', nor its folder '+disk+' on your computer':'')
-        +'. This cannot be undone.',
+        +(n>4?' and '+(n-4)+' more':'')+'. '
+        +(na?add.slice(0,3).join(', ')+(na>3?' and '+(na-3)+' more':'')
+          +(na===1?' is':' are')+' deleted either way. ':'')
+        +(((binderRec(nm)||{}).members||[]).length>n
+          ?'Files it only links to are not touched. ':'')
+        +(disk?'Its folder '+disk+' on your computer is not touched. ':'')
+        +'This cannot be undone.',
       ok:'Delete with its '+files,
       alt:'Delete only the project',cancel:'Keep project',danger:true},
       function(y){
@@ -1172,12 +1179,16 @@
         if(binderCtx&&binderCtx.name===nm) binderCtx=null;
         if(y===true) own.forEach(function(d){
           if(presFacts(d)) deletePresByName(d);});
+        /* kept: yours now, by the names they had in it, and on Home */
+        else own.slice().reverse().forEach(function(d){
+          if(presFacts(d)) fdpFreed(nm,d);});
         binderAtSet(nm,'');
         renderPresTabs();
         if(!deckEl.hidden) renderFilm();
         toast(y===true?('Deleted “'+nm+'” and its '+files)
           :('Deleted the project “'+nm+'”; its '+files
-            +(n===1?' is kept':' are kept')),6000);
+            +(n===1?' is':' are')+' among your files on Home'),7000);
+        if(APP.homeLists) APP.homeLists();
       });
   }
   /* ---- The strip in a binder ----

@@ -371,8 +371,10 @@ def test_clear_all_output_clears_every_slide_as_one_step(two_slides):
     assert pg.evaluate("document.querySelectorAll('.annot-layer "
                        ".an-code-side').length") == 1
     # one Ctrl+Z puts every output back (it shows the slide it was made on)
+    # and leaves the ribbon on the tab it was pressed from
     pg.keyboard.press("Control+z")
     pg.wait_for_timeout(500)
+    assert "code*" in pg.evaluate(TABS)
     assert pg.evaluate(OUTS) == ["21", None]   # printed nothing, shows nothing
     pg.keyboard.press("PageDown")
     pg.wait_for_timeout(500)

@@ -211,7 +211,7 @@
     (f.list||[]).slice(0,12).forEach(function(p){
       var c=document.createElement('button');
       c.className='std-chip';
-      c.textContent=(p.si+1)+', '+annotLabel(p.a);
+      c.textContent=slideNo(p.si)+', '+annotLabel(p.a);
       c.title='Go to it';
       c.addEventListener('click',function(){
         go(p.si);
@@ -664,7 +664,7 @@
   function stdSpecimenInto(c,p){
     var sn=document.createElement('span');
     sn.className='std-chipn';
-    sn.textContent=String(p.si+1);
+    sn.textContent=String(slideNo(p.si));
     c.appendChild(sn);
     var sp=document.createElement('span');
     sp.className='std-chiptx';
@@ -853,7 +853,7 @@
             var c=document.createElement('button');
             c.className='std-chip std-ok';
             stdSpecimenInto(c,p);
-            c.title='Slide '+(p.si+1)+' \u2014 click to go to it';
+            c.title='Slide '+slideNo(p.si)+' \u2014 click to go to it';
             c.addEventListener('click',function(){
               go(p.si);
               if(typeof p.ai==='number'){
@@ -1608,8 +1608,8 @@
     /* not a strip mode, but the same question of how to view the deck, so
        it is the same menu */
     ['overview','Overview map'],
-    /* the talk as its parts: the other presentations it shows */
-    ['parts','Parts']];
+    /* the talk as its sections and the presentations linked in */
+    ['parts','Contents']];
   var filmView=null;
   function filmMode(){
     if(filmView===null){
@@ -3763,7 +3763,7 @@
       ic.style.height=Math.max(8,Math.round(pg.ah*k))+'px';
       o.appendChild(ic);
       var t=document.createElement('span');
-      t.textContent=pg.label.replace(/^Poster\s+/,'').replace(/^Slides\s+/,'');
+      t.textContent=pageShort(pg);
       o.appendChild(t);
       o.title=pg.label+', '+pg.mm[0]+'\u00d7'+pg.mm[1]+' mm';
       o.addEventListener('click',function(e){
@@ -3855,9 +3855,9 @@
     'proofpane','valpane',
     'reviewpane','a11ypane','compane','scrpane','jnpane'];
   var PANE_BTN={selpane:'#objects-btn',animpane:'#vw-anim',
-    imgpane:'#hm-images',citepane:'#dsg-cites',
-    notespane:'#notes-btn',linkpane:'#vw-linked-pane',reviewpane:'#vw-check',stdpane:'#dsg-std',
-    compane:'#comments-btn',
+    imgpane:'#hm-images',citepane:'#lb-refs-tab',
+    notespane:'#notes-btn,#pr-notes',linkpane:'#vw-linked-pane',reviewpane:'#vw-check',stdpane:'#dsg-std',
+    compane:'#comments-btn,#lb-cmpane',
     scrpane:'#cb-scripts',
     cwpane:'#cb-walk',
     proofpane:'#lb-proof',
@@ -3865,9 +3865,9 @@
     jnpane:'#et-notes'};
   function paneSyncBtns(){
     Object.keys(PANE_BTN).forEach(function(p){
-      var b=$(PANE_BTN[p]); if(!b) return;
       var el=$('#'+p);
-      b.setAttribute('aria-pressed',(!!el&&!el.hidden).toString());
+      $$(PANE_BTN[p]).forEach(function(b){
+        b.setAttribute('aria-pressed',(!!el&&!el.hidden).toString());});
     });
     $$('.pane-tab',deckEl).forEach(function(b){
       var el=$('#'+b.dataset.pane);
@@ -4103,10 +4103,11 @@
     var m=document.createElement('div');
     m.className='sh-menu opt-panel opt-list sp-actions';
     acts.forEach(function(x){
+      if(!x.on) return;
       if(x.label==='-'){menuHead(m,x.title);return;}
       var b=document.createElement('button');
       b.type='button';b.className='dbtn vw-opt';
-      b.innerHTML=x.label;b.title=x.title;b.disabled=!x.on;
+      b.innerHTML=x.label;b.title=x.title;
       b.addEventListener('click',function(e){
         e.stopPropagation();
         overlayHide(m);
@@ -4127,8 +4128,7 @@
     var s=pres.slides[cur];
     var ann=(s&&s.annots)||[];
     if(!ann.length){
-      list.innerHTML='<div class="selpane-empty">Nothing on this '
-        +'slide yet.</div>';
+      list.innerHTML='<div class="selpane-empty">Nothing here yet.</div>';
       return;
     }
     /* handlers resolve the current slide's annot at event time (never a
@@ -4281,11 +4281,10 @@
     /* pane header actions: group/ungroup/duplicate act on the pane's
        selection, so organising happens where you are looking */
     /* ---- The bar, with a small organising strip ----
-       Twelve tool buttons in two wrapping rows read as a toolbar with a
-       list under it, but the list is the pane. The view toggle and
-       pointing mode keep their words; the five everyday organising verbs
-       are a compact, titled icon strip. The Actions menu holds only the
-       less frequent reuse tools. */
+       The list is the pane, so the bar over it holds what can be done now:
+       the view toggle and pointing mode always, the five organising verbs
+       and More with something selected, each only where it applies. More
+       holds the less frequent reuse tools. */
     var bar2=document.createElement('div');bar2.className='sp-tools';
     var selN=selSet.filter(function(i){return typeof i==='number';});
     function tool(label,title,on,fn){
@@ -4336,13 +4335,9 @@
         if(s.annots[i]) delete s.annots[i].fold;});
       markDirty();renderSelPane();
     }
-    var quick=document.createElement('span');quick.className='sp-quick';
+    /* there only while the selection can use it */
     function quickTool(ic,label,title,on,fn){
-      var b=document.createElement('button');
-      b.type='button';b.className='dbtn sp-quick-b';b.innerHTML=bic(ic);
-      b.title=title;b.setAttribute('aria-label',label);b.disabled=!on;
-      b.addEventListener('click',function(e){e.stopPropagation();fn();});
-      quick.appendChild(b);
+      if(on) tool(bic(ic)+' '+label,title,true,fn);
     }
     quickTool('group','Group','Group selected items (Ctrl+G)',selN.length>=2,
       function(){groupSel();renderSelPane();});
@@ -4354,7 +4349,6 @@
       +'folder',selN.length>=1,newFolder);
     quickTool('exit','Out of folder','Take selected items out of their folder',
       selN.some(function(i){return s.annots[i]&&s.annots[i].fold;}),outFolder);
-    bar2.appendChild(quick);
     /* Everything else is a row of the one menu: these are reuse and
        inspection verbs, not everyday Layers filing. */
     var acts=[];
@@ -4364,8 +4358,8 @@
        Components, per-object history, the provenance pane and the two
        point-at-it matching verbs are otherwise reachable only from a
        canvas right-click or the contextual Object tab. Every row calls
-       the same function its right-click row calls, and each is disabled
-       when the selection cannot answer it. */
+       the same function its right-click row calls, and a row the selection
+       cannot answer is left out. */
     act('-','reuse what is selected',true,null);
     /* the primary selection, the same subject the ribbon and the two
        inspector panes take — a group's last array member is not
@@ -4400,11 +4394,13 @@
     act(bic('swap')+' Match ▾',
       'Copy one object\u2019s look to others, and what is matched',
       selN.length>=1,function(b){matchMenuAt(b);});
-    var more=tool(bic('menu')+' More ▾',
-      'Link, clone, inspect, or match what is selected',true,
-      function(b){openSpActions(b,acts);});
-    more.setAttribute('aria-haspopup','true');
-    more.setAttribute('aria-expanded','false');
+    if(selN.length){
+      var more=tool(bic('menu')+' More ▾',
+        'Link, clone, inspect, or match what is selected',true,
+        function(b){openSpActions(b,acts);});
+      more.setAttribute('aria-haspopup','true');
+      more.setAttribute('aria-expanded','false');
+    }
     list.appendChild(bar2);
     /* in playback order. Folders and groups are ignored here: they answer
        "what is this filed under", and this view answers "when does it
@@ -4981,7 +4977,7 @@
       var foot=document.createElement('div');foot.className='pane-footer';
       foot.appendChild(b);p.appendChild(foot);
       var hide=document.createElement('button');
-      hide.type='button';hide.className='dbtn pane-side';
+      hide.type='button';hide.className='dbtn pane-side pane-tabhide';
       hide.innerHTML=bic('exit')+' Hide tab';
       hide.title='Hide this pane and its tab (View brings it back)';
       hide.addEventListener('click',function(e){

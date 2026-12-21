@@ -48,8 +48,10 @@ DOI_BIB = ("@article{Smith_2020, title={Sea ice in a warming world}, "
            "author={Smith, Jane A. and Doe, John}, year={2020}, "
            "pages={101--120}, doi={10.1000/xyz123}}")
 
-TAB_DOORS = ["ref-add", "ref-import", "ref-file", "lb-refs-tab", "ref-export",
-             "lb-cite", "lb-bib", "lb-ref"]
+#: on a file of its own with no sources: New .bib file is a project's, and
+#: Export .bib comes with the first source
+TAB_DOORS = ["ref-add", "ref-import", "lb-refs-tab", "lb-cite", "lb-bib",
+             "lb-ref"]
 
 
 def shot(pg, name):
@@ -82,14 +84,14 @@ def test_a_presentation_has_the_references_tab(open_deck):
     pg.evaluate("document.getElementById('rbn-tab-lbrefs').click()")
     pg.wait_for_timeout(500)
     assert shown(pg, TAB_DOORS) == TAB_DOORS
+    assert shown(pg, ["ref-file", "ref-export"]) == []
     # a logbook's own (Contents, Footnotes) stay a logbook's
     assert shown(pg, ["lb-toc", "lb-hnum", "lb-fn"]) == []
     # words on every button, and one row at a laptop's window
     words = pg.evaluate("(ids)=>ids.map(i=>document.getElementById(i)"
                         ".textContent.trim())", TAB_DOORS)
-    assert words == ["Add reference", "Import .bib", "New .bib file",
-                     "All references", "Export .bib", "Insert citation",
-                     "Bibliography", "Cross-reference"], words
+    assert words == ["Add reference", "Import .bib", "All references",
+                     "Insert citation", "Bibliography", "Cross-reference"], words
     shot(pg, "1-references-tab")
     # its groups side by side: the ribbon never wraps (a group may stack
     # its buttons two high to use its room)

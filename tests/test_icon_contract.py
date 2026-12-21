@@ -60,6 +60,9 @@ def _used_keys() -> set[str]:
     for rel in TEMPLATES:
         used |= set(re.findall(r'<i data-ic="([a-z][a-z0-9-]*)"></i>',
                                _read(rel)))
+        # the icon a ribbon group wears when it folds into one button
+        used |= set(re.findall(r'data-fold-ic="([a-z][a-z0-9-]*)"',
+                               _read(rel)))
     used |= set(re.findall(r'_ic\("([a-z][a-z0-9-]*)"\)',
                            _read("render/items.py", SRC)))
     for rel in SCRIPTS:

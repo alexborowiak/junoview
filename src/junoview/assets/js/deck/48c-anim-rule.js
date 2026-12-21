@@ -638,7 +638,9 @@
   function arScope(){
     var n=(pres.slides||[]).length,sc=$('#anr-scope'),v=sc?sc.value:'cur';
     if(v==='all'){var all=[];for(var i=0;i<n;i++) all.push(i);return all;}
-    if(v==='some') return arParseRange(($('#anr-range')||{}).value,n);
+    if(v==='some')
+      return slidesNumbered(arParseRange(($('#anr-range')||{}).value,slideCount())
+        .map(function(k){return k+1;}));
     return pres.slides[cur]?[cur]:[];
   }
   function arHow(){
@@ -688,7 +690,7 @@
     var go=$('#anr-apply');
     if(go) go.disabled=!idx.length;
     var all=$('#anr-scope-all');
-    if(all) all.textContent='All '+(pres.slides||[]).length+' slides';
+    if(all) all.textContent='All '+slideCount()+' slides';
   }
   /* ---- the small live preview: the current slide as boxes ------------ */
   function arPreviewStop(){
@@ -708,10 +710,10 @@
   }
   function arPvLabel(at){
     var t=$('#anr-copy-t');
-    if(t) t.textContent=at===cur?'Copy this slide':('Copy slide '+(at+1));
+    if(t) t.textContent=at===cur?'Copy this slide':('Copy slide '+slideNo(at));
     var cp=$('#anr-copy');
     if(cp) cp.title='Fill the rule in from what '+(at===cur?'this slide'
-      :('slide '+(at+1)))+' already does';
+      :('slide '+slideNo(at)))+' already does';
   }
   function arPreview(){
     var at=arPvIdx(),pv=$('#anr-pv'),s=pres.slides[at];
@@ -767,7 +769,7 @@
     });
     arPv.steps=Object.keys(byNo).map(Number).sort(function(p,q){return p-q;})
       .map(function(no){return byNo[no];});
-    if(cnt) cnt.textContent=(at===cur?'':'Slide '+(at+1)+', ')
+    if(cnt) cnt.textContent=(at===cur?'':'Slide '+slideNo(at)+', ')
       +(plan.count?(plan.count+(plan.count===1?' click':' clicks'))
         :'No clicks');
   }
@@ -878,10 +880,11 @@
     var sc=$('#anr-scope'),rg=$('#anr-range'),hw=$('#anr-how');
     if(picked&&picked.length){
       if(sc) sc.value=picked.length>=pres.slides.length?'all':'some';
-      if(rg) rg.value=arRangeText(picked);
+      if(rg) rg.value=arRangeText(slideNosOf(picked)
+        .map(function(no){return no-1;}));
     } else {
       if(sc) sc.value='cur';
-      if(rg) rg.value=String(cur+1);
+      if(rg) rg.value=String(slideNo(cur));
     }
     if(hw) hw.value='new';
     arPvAt=-1;
@@ -1173,7 +1176,7 @@
       arRule=arFromSlide(pres.slides[at],arRule);
       if(nwWas) arRule.nw=1; else delete arRule.nw;
       arToUi();arLive();
-      toast('Copied from slide '+(at+1));
+      toast('Copied from slide '+slideNo(at));
     });
     var pl=$('#anr-play');
     if(pl) pl.addEventListener('click',function(e){

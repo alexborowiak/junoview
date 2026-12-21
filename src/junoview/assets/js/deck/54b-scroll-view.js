@@ -536,9 +536,13 @@
   function svSettle(){
     svSettleT=null;
     if(!svActive()||svPointer) return;
-    /* typing in a box: the slide stays yours until you leave it */
-    var ae=document.activeElement;
-    if(ae&&ae.isContentEditable&&stage.contains(ae)) return;
+    /* typing in a box: the slide stays yours until you leave it. In a
+       logbook's words the page in the middle is the one you are on, the
+       caret staying where it is (within its section: the words of another
+       are another column) */
+    var ae=document.activeElement,
+      inLb=!!(ae&&isLogbook()&&ae.classList.contains('lb-tx'));
+    if(ae&&ae.isContentEditable&&stage.contains(ae)&&!inLb) return;
     var r=stage.getBoundingClientRect(),mid=r.top+r.height/2;
     var at=-1,best=1e9,live=stage.firstElementChild,ac=scrollAcross();
     /* across, the middle of the row */
@@ -550,7 +554,9 @@
       var d=(mid<lo)?lo-mid:(mid>hi?mid-hi:0);
       if(d<best){best=d;at=k;}
     });
-    if(at>=0&&at!==cur) svGoTo(at);
+    if(at<0||at===cur) return;
+    if(!inLb) svGoTo(at);
+    else if(lbKey(pres.slides[at])===lbLiveKey()) lbGoPage(at,true);
   }
   /* the View tab's tiles, and the settings the scrolling page shares */
   var SV_SEP_TILE={faint:'Faint divider',strong:'Strong divider',

@@ -132,20 +132,19 @@
          destination lives in the menu. -->
     <!-- Search, on the right of the title row (the middle belongs to the
          tabs). Alt+Q searches the commands, like PowerPoint's "Tell me" box;
-         its list floats, so no row can clip it. Advanced is Find & replace
+         its list floats, so no row can clip it. Beside it, Find & replace
          in the slides, with what was typed. -->
     <span class="rbn-search" id="rbn-search">
       <i data-ic="find"></i>
       <input id="rbn-search-in" type="search" autocomplete="off"
         spellcheck="false" placeholder="Search"
-        title="Search the commands, or the slides' words (Alt+Q)"
+        title="Search the commands, or the words in this file (Alt+Q)"
         aria-label="Search" role="combobox"
         aria-controls="rbn-search-list" aria-expanded="false">
       <div class="rbn-search-list" id="rbn-search-list" role="listbox"
         aria-label="Commands" hidden></div>
       <button type="button" class="rbn-search-adv" id="rbn-search-adv"
-        title="Find and replace in the slides: which slides, match case,
- whole words"><i data-ic="find"></i> Advanced</button>
+        title="Find and replace words in this file: match case, whole words"><i data-ic="find"></i> Find &amp; replace</button>
     </span>
     <!-- The guides for this kind of file, each done in the file that is
          open (67-interactive-guides.js; app.js draws the list) -->
@@ -366,7 +365,7 @@
           title="A project saved as a .junoview folder on this computer"
           >Project</button>
         <!-- the library: recents, everything saved here, a file -->
-        <button class="dc-mi" id="mi-open" aria-label="Open a presentation"
+        <button class="dc-mi" id="mi-open" aria-label="Open a file"
           title="The recent ones, everything saved here, or a file from
  this computer (Ctrl+K)">Presentation</button>
         <!-- the Open pop-up at each kind's own list (tabRowBoot) -->
@@ -409,6 +408,9 @@
              from the same place: both are Open's Presentation (its File and
              Import .pptx), not rows of their own. -->
         </div>
+        <!-- the file on screen: put away while a page of the project's own is
+             up, where no file is (57w projUp) -->
+        <div class="dc-mfile">
         <!-- Says what is on screen: this logbook, this starboard
              (kindMenuWords) -->
         <div id="mi-this" class="dc-mhead">this presentation</div>
@@ -456,12 +458,15 @@
           title="What this file weighs, and making it smaller"
           >Make this file smaller</button>
         <!-- the New question of its kind then offers it -->
-        <button class="dc-mi" id="mi-lbtpl" data-kinds="deck starboard logbook"
+        <button class="dc-mi" id="mi-lbtpl" data-nokinds="notes"
           title="Use this file as a starting point for new files"
           >Save as template</button>
+        </div>
         <!-- the binder's own rows, under a heading of their own, apart from
              the file on screen (kindMenuWords) -->
         <div id="mi-binder-head" class="dc-mhead" hidden>the project</div>
+        <button class="dc-mi" id="mi-projname" hidden
+          title="Give the project another name">Rename the project</button>
         <!-- A binder's one file, from the Combine tab: a way to save, so it
              is File's (shown in a binder) -->
         <!-- a folder, saved as a directory -->
@@ -474,6 +479,7 @@
         <!-- No "sources" section: both refresh rows have buttons on Home. -->
         </div>
         <div class="dc-mcol">
+        <div class="dc-mfile">
         <div class="dc-mhead">export</div>
         <div class="dc-mchips">
         <button class="dc-mi" id="mi-pdf"
@@ -543,9 +549,10 @@
           title="Add trim marks outside the page for the print shop (5mm a
  side)"
           >Crop marks: off</button>
+        </div>
         <div class="dc-mhead">share</div>
         <!-- Live share, a prototype, labelled so on the row -->
-        <button class="dc-mi" id="mi-live"
+        <button class="dc-mi dc-mfile" id="mi-live"
           title="Share live through your group's server: everyone sees each
  edit (prototype)">Live share <span class="live-proto">prototype</span></button>
         <!-- The server it shares through, started and stopped here as in the
@@ -581,11 +588,13 @@
         <a class="dc-mi" id="deck-support" target="_blank" rel="noopener"
           title="Support Junoview on Ko-fi">Support &#9829;</a>
         </div>
+        <div class="dc-mfile">
         <div class="dc-mhead dc-mhead-warn">careful</div>
         <button class="dc-mi dc-mi-warn" id="mi-discard">Discard
           changes</button>
         <button class="dc-mi dc-mi-warn" id="mi-del">Delete
           presentation</button>
+        </div>
         </div>
       </div>
     </div>
@@ -778,7 +787,7 @@
     </span>
     <span class="dc-savegrp qat-playgrp">
       <button class="dbtn primary qat-play" id="dc-play"
-        title="Play this full screen, from this page (Shift+F5)">
+        title="Play this full screen from here (Shift+F5)">
         <i data-ic="play"></i> Present</button>
       <span class="dc-menuwrap">
         <button class="dbtn primary dc-target" id="dc-playmore"
@@ -1144,11 +1153,10 @@
                colours and layout across the whole presentation, so they are
                not merely a kind of text to insert. -->
           <!-- The style system, alone and never folded: rbn-stylesys is
-               excluded from the fold ladder. Text styles, Style sets and
-               Citations are on the Text tab (they are about words); Deck
-               colours and Corners and gaps are on Design (they are about the
-               whole page); the consistency check is part of the screen
-               itself. -->
+               excluded from the fold ladder. Text styles and Style sets are
+               on the Text tab (they are about words); Deck colours and
+               Corners and gaps are on Design (they are about the whole
+               page); the consistency check is part of the screen itself. -->
           <span class="rbn-grp rbn-type rbn-stylesys" data-tab="home"
             data-fold-ic="outline">
             <span class="rbn-row">
@@ -1233,8 +1241,9 @@
             data-fold-ic="cut">
             <span class="rbn-row">
               <button class="dbtn rbn-sm" id="pz-new"
-                title="Add a new section to the end of this presentation"
-                ><i data-ic="plus"></i> New section</button>
+                title="Start a section at this slide, running to the next
+ divider"
+                ><i data-ic="plus"></i> Add section</button>
               <button class="dbtn rbn-sm" id="hm-tofile"
                 title="Move this slide's section to a new presentation after
  this one"
@@ -1335,12 +1344,12 @@
                not Objects, is the standard name. -->
           <span class="rbn-grp rbn-vpanels" data-tab="view" data-fold-ic="objects">
             <span class="rbn-row">
-              <!-- every presentation down the left, as a panel, on the row
-                   where Window is a button -->
+              <!-- every file down the left, as a panel, on the row where
+                   Window is a button -->
               <button class="fx-tile view-tile rbn-tall" id="vw-files"
                 aria-pressed="false" aria-controls="filespane"
-                title="Every presentation in its folders; click one to open it"
-                ><i data-ic="present"></i> Presentations</button>
+                title="Every file down the side; click one to open it"
+                ><i data-ic="folder"></i> Files</button>
               <button class="fx-tile view-tile rbn-tall" id="objects-btn"
                 aria-pressed="false"
                 title="List everything on this page, and hide or lock any
@@ -1854,7 +1863,7 @@
               <button class="fx-tile big-tile" id="anim-rule"
                 title="Set how each kind of thing arrives, then give it to
  slides"
-                ><i data-ic="sorter"></i><span>Apply to
+                ><i data-ic="sorter"></i><span>Animate
                 slides</span></button>
             </span>
             <span class="rbn-lab">Many slides</span>
@@ -2199,8 +2208,8 @@
                    caret is; in a logbook this group is on Insert
                    (KIND_TABS) -->
               <button class="fx-tile big-tile rbn-tall" id="tx-ref"
-                title="Refer to a figure, table, equation, heading or slide;
- its number follows"
+                title="Refer to a figure, table, equation or heading by its
+ number, which follows it"
                 ><i data-ic="tag"></i><span>Cross-reference</span></button>
               <!-- a logbook's bookmark, as in Word -->
               <button class="fx-tile big-tile rbn-tall" id="lb-bm"
@@ -2211,8 +2220,8 @@
             </span>
             <span class="rbn-lab">Links</span>
           </span>
-          <!-- The deck's type lives with the words: citations, text styles
-               and style sets are on the Text tab, not Home. -->
+          <!-- The deck's type lives with the words: text styles and style
+               sets are on the Text tab, not Home. -->
           <!-- Tiles, like Equation, Markdown and Table beside them. -->
           <span class="rbn-grp rbn-decktype rbn-nofold" data-tab="text"
             data-fold-ic="styles">
@@ -2249,9 +2258,6 @@
               <button class="fx-tile big-tile rbn-tall" id="dsg-sets"
                 title="Ready-made type and colour themes for the whole presentation"
                 ><i data-ic="theme"></i><span>Style sets</span></button>
-              <button class="fx-tile big-tile rbn-tall" id="dsg-cites"
-                title="The References pane: sources to cite as [@key]"
-                ><i data-ic="quote"></i><span>References</span></button>
             </span>
             <!-- it holds the deck's text styles, not a kind of
                  presentation, which "Presentation type" would suggest -->
@@ -2495,7 +2501,7 @@
                    different tabs -->
               <!-- two buttons, two names: Notes lands on the notes, Timing
                    on the pane's Timing tab -->
-              <button class="dbtn rbn-sm" id="pr-notes"
+              <button class="dbtn rbn-sm" id="pr-notes" aria-pressed="false"
                 title="Your speaker notes for each slide"
                 ><i data-ic="style"></i> Speaker notes</button>
               <button class="dbtn rbn-sm" id="pr-timing"
@@ -2658,6 +2664,9 @@
               <button class="fx-tile view-tile rbn-tall" id="fc-sel-copy"
                 hidden title="Copy the ticked pictures to paste onto a slide"
                 ><i data-ic="copy"></i> <span>Copy pictures</span></button>
+              <button class="fx-tile view-tile rbn-tall" id="fc-sel-dup"
+                hidden title="Copy the ticked files, each beside its original"
+                ><i data-ic="copy"></i> Duplicate</button>
               <button class="fx-tile view-tile rbn-tall" id="fc-sel-move"
                 hidden aria-haspopup="true"
                 title="Move the ticked files into a folder of the project"
@@ -3114,7 +3123,7 @@
  file"><i data-ic="doc"></i> New .bib file</button>
               <!-- every reference in Junoview, in a pane -->
               <button class="dbtn rbn-sm" id="lb-refs-tab"
-                title="The References pane: every source this file can cite"
+                aria-pressed="false" title="The References pane: every source this file can cite"
                 ><i data-ic="quote"></i> All references</button>
               <button class="dbtn rbn-sm" id="ref-export"
                 title="Save the sources this file cites as a BibTeX file"
@@ -3151,8 +3160,8 @@
  table or code box: Figure 1, Table 1"
                 ><i data-ic="caption"></i><span>Insert caption</span></button>
               <button class="fx-tile big-tile rbn-tall" id="lb-ref"
-                title="Refer to your own figure, table, equation, heading or
- slide"
+                title="Refer to a figure, table, equation or heading by its
+ number, which follows it"
                 ><i data-ic="tag"></i><span>Cross-reference</span></button>
               <!-- a number beside an equation, and how the file's equation
                    numbers read -->
@@ -3222,7 +3231,8 @@
                 title="Comment on the selected words (Ctrl+Alt+M). Never
  printed"><i data-ic="comment"></i> New comment</button>
               <button class="dbtn rbn-sm" id="lb-cmpane"
-                title="Every comment, to answer, resolve or go to"
+                aria-pressed="false"
+                title="The comments pane: answer, resolve or go to one"
                 ><i data-ic="comment"></i> Comments</button>
             </span>
             <span class="rbn-lab">Comments</span>
@@ -3349,12 +3359,14 @@
             <span class="rbn-lab">Look</span>
           </span>
           <!-- A notes page's ribbon (59c-notes-page.js), in tabs as a
-               logbook's is. Home is New, Search, View, Select and Filter,
+               logbook's is; the page itself is notes and nothing else.
+               Home is New, Show, Filter, Sort and arrange, View and Search,
                and a logbook's Font, Styles, Paragraph and Clipboard for the
                text of the note being written (57g KIND_TABS); Insert puts
-               things into that note; Organise finds the notes and sorts
-               them; View is their order, their groups and what is shown
-               beside them. Import, Export and making a presentation or
+               things into that note, or notes into the page; Organise
+               selects the notes and edits their types, templates and
+               labels; View is one type's table, the saved views and what is
+               shown beside the notes. Export and making a presentation or
                logbook from notes are in File, as for every other file. -->
           <span class="rbn-grp rbn-jnnew" data-tab="home"
             data-kinds="notes" data-fold-ic="plus">
@@ -3372,35 +3384,92 @@
             </span>
             <span class="rbn-lab">New</span>
           </span>
-          <!-- Notes brought in from Google Keep or from text files, as
-               File > Import does (59c jnImportKeep, jnImportText) -->
-          <span class="rbn-grp rbn-jnimport" data-tab="home"
-            data-kinds="notes" data-fold-ic="download">
-            <span class="rbn-row">
-              <button class="dbtn rbn-sm" id="jn-imp-keep" type="button"
-                title="Import notes from a Google Keep Takeout .zip or .json
- files"><i data-ic="download"></i> Google Keep</button>
-              <button class="dbtn rbn-sm" id="jn-imp-text" type="button"
-                title="Import text and Markdown files, a note for each"
-                ><i data-ic="download"></i> Text files</button>
+          <!-- Home with no note open is the notes themselves: which are
+               shown, in what order and how. These groups act on the board
+               on screen (59c jnHomeBoot, 59b jnBoard). While a note is open
+               they make way for the Font, Styles, Paragraph and Clipboard
+               groups for its text (59c jnHomeSync, the deck's jn-oncard);
+               the open note's own Pin, Colour, Labels, Date and Type are
+               along its foot (59b drawActs). -->
+          <!-- Show: the places notes are kept in. Only those with a note in
+               them are listed, and a page with nothing but its notes has
+               no Show at all (59c jnPlacesSync). -->
+          <span class="rbn-grp rbn-jnplace" data-tab="home"
+            data-kinds="notes" data-fold-ic="notes">
+            <span class="rbn-row" id="jn-places" role="group"
+              data-oddfirst aria-label="Show">
+              <button class="dbtn rbn-sm" id="jn-p-notes" type="button"
+                data-place="notes" aria-pressed="false" hidden
+                title="Every note that is not archived"><i data-ic="notes"></i> <span>Notes<span
+                class="jn-pn"></span></span></button>
+              <button class="dbtn rbn-sm" id="jn-p-due" type="button"
+                data-place="due" aria-pressed="false" hidden
+                title="The notes with a reminder"><i data-ic="clock"></i> <span>Reminders<span
+                class="jn-pn"></span></span></button>
+              <button class="dbtn rbn-sm" id="jn-p-days" type="button"
+                data-place="days" aria-pressed="false" hidden
+                title="The note of each day, the newest first"><i data-ic="today"></i> <span>Daily notes<span
+                class="jn-pn"></span></span></button>
+              <button class="dbtn rbn-sm" id="jn-p-tpl" type="button"
+                data-place="tpl" aria-pressed="false" hidden
+                title="Your templates: starting points for new notes"><i data-ic="template"></i> <span>Templates<span
+                class="jn-pn"></span></span></button>
+              <button class="dbtn rbn-sm" id="jn-p-arch" type="button"
+                data-place="arch" aria-pressed="false" hidden
+                title="The notes you have put away"><i data-ic="archive"></i> <span>Archive<span
+                class="jn-pn"></span></span></button>
+              <button class="dbtn rbn-sm" id="jn-p-bin" type="button"
+                data-place="bin" aria-pressed="false" hidden
+                title="Deleted notes, kept for 30 days"><i data-ic="trash"></i> <span>Bin<span
+                class="jn-pn"></span></span></button>
             </span>
-            <span class="rbn-lab">Import</span>
+            <span class="rbn-lab">Show</span>
           </span>
-          <!-- Search and View (and Order, on the View tab) are the board's
-               own controls, on the ribbon, so Take a note is at the top of
-               the page. They act on the board on screen (59c jnHomeBoot,
-               59b jnBoard). Search keeps its row when the window is narrow
-               (rbn-nofold): Ctrl+F and / type in it. -->
-          <span class="rbn-grp rbn-jnsearch rbn-nofold" data-tab="home"
-            data-kinds="notes" data-fold-ic="find">
+          <!-- The selected notes' actions: on the ribbon while notes are
+               selected (59b drawSel draws them; 59c jnHomeSync sets
+               jn-picked), in Filter's and Arrange's place -->
+          <span class="rbn-grp rbn-jnsel" data-tab="home"
+            data-kinds="notes" data-fold-ic="tick">
+            <span class="rbn-row" id="jn-sel-row"></span>
+            <span class="rbn-lab" id="jn-sel-lab">Selected</span>
+          </span>
+          <span class="rbn-grp rbn-jnfilt" data-tab="home"
+            data-kinds="notes" data-fold-ic="filter">
             <span class="rbn-row">
-              <label class="jn-rq rbn-tall" title="Find notes by words, labels
- and checklists (Ctrl+F or /)"><i data-ic="find"></i><input
-                id="jn-q" type="search" placeholder="Search notes"
-                aria-label="Search notes" autocomplete="off"
-                spellcheck="false"></label>
+              <button class="dbtn rbn-sm" id="jn-f-lab" type="button"
+                aria-haspopup="true" aria-pressed="false"
+                title="Only the notes with a label"><i data-ic="tag"></i> Label &#9662;</button>
+              <button class="dbtn rbn-sm" id="jn-f-type" type="button"
+                aria-haspopup="true" aria-pressed="false"
+                title="Only the notes of a type"><i data-ic="types"></i> Type &#9662;</button>
+              <button class="dbtn rbn-sm" id="jn-f-has" type="button"
+                aria-haspopup="true" aria-pressed="false"
+                title="Only notes with a checklist, pictures or links"><i data-ic="checklist"></i> Has &#9662;</button>
+              <button class="dbtn rbn-sm" id="jn-f-col" type="button"
+                aria-haspopup="true" aria-pressed="false"
+                title="Only the notes of a colour"><i data-ic="palette"></i> Colour &#9662;</button>
             </span>
-            <span class="rbn-lab">Search</span>
+            <span class="rbn-lab">Filter</span>
+          </span>
+          <!-- Arrange: the notes' order, their groups, and only their
+               headings. The Sort tile wears the order on now. -->
+          <span class="rbn-grp rbn-jnorder" data-tab="home"
+            data-kinds="notes" data-fold-ic="sortaz">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall has-val" id="jn-sort"
+                type="button" aria-haspopup="true" aria-expanded="false"
+                title="The order of the notes"><i data-ic="sortaz"></i><span>Sort
+                &#9662;</span><span class="rbn-foldval" id="jn-sort-say"
+                >Custom order</span></button>
+              <button class="dbtn rbn-sm" id="jn-types-group" type="button"
+                aria-pressed="false"
+                title="The notes in groups, one for each type"
+                ><i data-ic="types"></i> Group by type</button>
+              <button class="dbtn rbn-sm" id="jn-c-fold" type="button"
+                title="Show only the headings of the selected or shown notes"
+                ><i data-ic="collapse"></i> Collapse notes</button>
+            </span>
+            <span class="rbn-lab">Sort and arrange</span>
           </span>
           <!-- How the notes are shown, the one on now pressed. Gallery,
                Dates and Table are there while they have something to show
@@ -3436,8 +3505,7 @@
                   ><i data-ic="calendar"></i><span>Dates</span></button>
                 <button class="fx-tile big-tile" id="jn-vw-table" type="button"
                   data-view="table" aria-pressed="false" hidden
-                  title="A type's notes as a table, sorted and filtered. With
- no type chosen, the tasks: a to-do table"
+                  title="A type's notes as a table, sorted and filtered"
                   ><i data-ic="table"></i><span>Table</span></button>
                 <button class="fx-tile big-tile" id="jn-vw-graph" type="button"
                   data-view="graph" aria-pressed="false"
@@ -3447,70 +3515,39 @@
                   aria-haspopup="true" aria-expanded="false" hidden
                   title="The month: daily notes and notes due"
                   ><i data-ic="calendar"></i><span>Calendar &#9662;</span></button>
+                <!-- the views saved by a name (59l), while there is one -->
+                <button class="fx-tile big-tile" id="jn-f-views" type="button"
+                  aria-haspopup="true" hidden
+                  title="Your saved views: a layout, filters and order kept by
+ a name"><i data-ic="bookmark"></i><span>Saved views &#9662;</span></button>
               </span>
             </span>
             <span class="rbn-lab">View</span>
           </span>
-          <!-- Home with no note open is the notes themselves: what is done
-               to the selected notes, and which notes are shown. While a
-               note is open these make way for the Font, Styles, Paragraph
-               and Clipboard groups for its text (59c jnHomeSync, the deck's
-               jn-oncard); the open note's own Pin, Colour, Labels, Date and
-               Type are along its foot (59b drawActs). -->
-          <!-- The selected notes' Pin, Colour, Labels, Date, Type, Archive,
-               Copy and Delete are in a bar over the notes on the page (59b
-               selbar). The ribbon keeps Select (Select all, Collapse) and
-               Filter. Filter, whose Label, Type and Colour repeat the bar's,
-               makes way while notes are selected (59c jnHomeSync, the
-               deck's jn-picked). -->
-          <span class="rbn-grp rbn-jnpick" data-tab="home"
+          <!-- Search keeps its row when the window is narrow (rbn-nofold):
+               Ctrl+F and / type in it. -->
+          <span class="rbn-grp rbn-jnsearch rbn-nofold" data-tab="home"
+            data-kinds="notes" data-fold-ic="find">
+            <span class="rbn-row">
+              <label class="jn-rq rbn-tall" title="Find notes by words, labels
+ and checklists (Ctrl+F or /)"><i data-ic="find"></i><input
+                id="jn-q" type="search" placeholder="Search notes"
+                aria-label="Search notes" autocomplete="off"
+                spellcheck="false"></label>
+            </span>
+            <span class="rbn-lab">Search</span>
+          </span>
+          <!-- Select shows a tick on every note to press, which also works
+               on a touch screen; the Selected group says how many are -->
+          <span class="rbn-grp rbn-jnpick" data-tab="jnorg"
             data-kinds="notes" data-fold-ic="tick">
             <span class="rbn-row">
-              <!-- Select: shows a tick on every note to press, which also
-                   works on a touch screen; the bar over the notes says how
-                   many are selected -->
               <button class="dbtn rbn-sm" id="jn-c-pick" type="button"
                 aria-pressed="false" title="Show a tick on every note, to select notes with a click"><i data-ic="tick"></i> Select notes</button>
               <button class="dbtn rbn-sm" id="jn-c-all" type="button"
                 title="Select every note shown (Ctrl+A)"><i data-ic="tick"></i> Select all</button>
-              <button class="dbtn rbn-sm" id="jn-c-fold" type="button"
-                title="Show only the headings of the selected or shown notes"
-                ><i data-ic="collapse"></i> Collapse notes</button>
             </span>
             <span class="rbn-lab">Select</span>
-          </span>
-          <!-- The selected notes' actions, on the notes page: on the
-               ribbon while notes are selected (59b drawSel draws them; 59c
-               jnHomeSync sets jn-picked), in Filter's place -->
-          <span class="rbn-grp rbn-jnsel" data-tab="home"
-            data-kinds="notes" data-fold-ic="tick">
-            <span class="rbn-row" id="jn-sel-row"></span>
-            <span class="rbn-lab" id="jn-sel-lab">Selected</span>
-          </span>
-          <span class="rbn-grp rbn-jnfilt" data-tab="home"
-            data-kinds="notes" data-fold-ic="find">
-            <span class="rbn-row">
-              <button class="dbtn rbn-sm" id="jn-f-lab" type="button"
-                aria-haspopup="true" aria-pressed="false"
-                title="Only the notes with a label"><i data-ic="tag"></i> Label &#9662;</button>
-              <button class="dbtn rbn-sm" id="jn-f-type" type="button"
-                aria-haspopup="true" aria-pressed="false"
-                title="Only the notes of a type"><i data-ic="types"></i> Type &#9662;</button>
-              <button class="dbtn rbn-sm" id="jn-f-has" type="button"
-                aria-haspopup="true" aria-pressed="false"
-                title="Only notes with a checklist, pictures, links or a
- reminder, or daily notes"><i data-ic="checklist"></i> Has &#9662;</button>
-              <button class="dbtn rbn-sm" id="jn-f-col" type="button"
-                aria-haspopup="true" aria-pressed="false"
-                title="Only the notes of a colour"><i data-ic="palette"></i> Colour &#9662;</button>
-              <button class="dbtn rbn-sm" id="jn-f-clear" type="button"
-                title="Show every note again"><i data-ic="exit"></i> Clear</button>
-              <!-- what is shown, kept by a name (59l) -->
-              <button class="dbtn rbn-sm" id="jn-f-save" type="button"
-                title="Save this view, its filters and order, under Views"
-                ><i data-ic="bookmark"></i> Save view</button>
-            </span>
-            <span class="rbn-lab">Filter</span>
           </span>
           <!-- Insert: into the note being written, or a new note when none
                is (59c jnIntoNote). jn-keep: a press here leaves the note
@@ -3557,6 +3594,20 @@
             </span>
             <span class="rbn-lab">Links</span>
           </span>
+          <!-- Notes brought in from Google Keep or from text files, as
+               File > Import does (59c jnImportKeep, jnImportText) -->
+          <span class="rbn-grp rbn-jnimport" data-tab="images"
+            data-kinds="notes" data-fold-ic="download">
+            <span class="rbn-row">
+              <button class="dbtn rbn-sm" id="jn-imp-keep" type="button"
+                title="Import notes from a Google Keep Takeout .zip or .json
+ files"><i data-ic="download"></i> Google Keep</button>
+              <button class="dbtn rbn-sm" id="jn-imp-text" type="button"
+                title="Import text and Markdown files, a note for each"
+                ><i data-ic="download"></i> Text files</button>
+            </span>
+            <span class="rbn-lab">Import</span>
+          </span>
           <!-- Organise: a note found by its name, today's, the types, the
                templates and the labels (59i, 59g, 59h) -->
           <span class="rbn-grp rbn-jnfind" data-tab="jnorg"
@@ -3601,38 +3652,6 @@
             </span>
             <span class="rbn-lab">Labels</span>
           </span>
-          <!-- VIEW: the notes' order, what they are shown as, and what
-               stands beside them (59b, 59f, 59h, 59g, 59e). Order is the
-               tab's first: Home has no room for it beside Search and View
-               with a project's files down the side of a 1300 px window.
-               The tile wears the order on now under its words. -->
-          <span class="rbn-grp rbn-jnorder" data-tab="view"
-            data-kinds="notes" data-fold-ic="sortaz">
-            <span class="rbn-row">
-              <button class="fx-tile big-tile rbn-tall has-val" id="jn-sort"
-                type="button" aria-haspopup="true" aria-expanded="false"
-                title="The order of the notes"><i data-ic="sortaz"></i><span>Order
-                &#9662;</span><span class="rbn-foldval" id="jn-sort-say"
-                >Custom order</span></button>
-            </span>
-            <span class="rbn-lab">Order</span>
-          </span>
-          <span class="rbn-grp rbn-jnshow" data-tab="view"
-            data-kinds="notes" data-fold-ic="types">
-            <span class="rbn-row">
-              <!-- (Grid, List, Board and Graph are Home's View; this Table
-                   chooses the type to show as one) -->
-              <button class="dbtn rbn-sm" id="jn-types-group" type="button"
-                aria-pressed="false"
-                title="The notes in groups, one for each type"
-                ><i data-ic="types"></i> Group by type</button>
-              <button class="dbtn rbn-sm" id="jn-types-table"
-                type="button" aria-haspopup="true"
-                title="A type's notes as a table, sorted and filtered"
-                ><i data-ic="table"></i> Table &#9662;</button>
-            </span>
-            <span class="rbn-lab">Show</span>
-          </span>
           <!-- saved views (59l) -->
           <span class="rbn-grp rbn-jnviews" data-tab="view"
             data-kinds="notes" data-fold-ic="bookmark">
@@ -3640,7 +3659,7 @@
               <span class="rbn-tall fx-strip big-strip" role="group"
                 aria-label="Saved views">
                 <button class="fx-tile big-tile" id="jn-view-save" type="button"
-                  title="Save this view, its filters and order, under Views"
+                  title="Save this layout, its filters and order by a name"
                   ><i data-ic="bookmark"></i><span>Save view</span></button>
                 <button class="fx-tile big-tile" id="jn-view-edit" type="button"
                   title="Open, rename, update and delete this page's saved
@@ -5620,7 +5639,7 @@
           ><i data-ic="objects"></i> Layers</button>
         <button class="pane-tab" type="button" data-pane="notespane"
           aria-pressed="false"
-          title="Speaker notes for this slide"
+          title="Speaker notes: what to say while you present"
           ><i data-ic="style"></i> Speaker notes</button>
         <button class="pane-tab" type="button" data-pane="animpane"
           aria-pressed="false"
@@ -5786,8 +5805,8 @@
           <div class="np-narr" id="np-narr"></div>
         </div>
         <div class="selpane-list" id="notespane-time" hidden>
-          <label class="np-lab" for="np-goal">Time on this slide</label>
-          <div class="np-row">
+          <label class="np-lab not-board" for="np-goal">Time on this slide</label>
+          <div class="np-row not-board">
             <!-- minutes and seconds -->
             <input id="np-goal" class="np-goal" type="number" min="0"
               max="180" step="1" placeholder="—">
@@ -5953,7 +5972,7 @@
           data-q="None of this is saved with the presentation. It is for the room you are in, so nothing here reaches a PDF, a .pptx or anyone else&rsquo;s copy.">?</button>
           <button class="dbtn dc-icon" id="talkpane-close" aria-label="Close"
             title="Close"><i data-ic="exit"></i></button></div>
-        <div class="tk-row">
+        <div class="tk-row not-board">
           <span class="tk-lab" id="tk-lab-builds">Animations</span>
           <!-- one word for the state beside a word for the thing,
                labelled by the row's word and the button's own -->
@@ -5963,7 +5982,7 @@
         </div>
         <!-- Running late, in the talk panel. It uses the same runLate as
              the top-bar button and the L key. -->
-        <div class="tk-row tk-live">
+        <div class="tk-row tk-live not-board">
           <span class="tk-lab" id="tk-lab-late">Running late</span>
           <button class="dbtn tk-b" id="talk-late" aria-pressed="false"
             aria-labelledby="tk-lab-late talk-late"
@@ -5996,13 +6015,13 @@
         </div>
         <!-- whether this show runs by itself (the deck's own setting is
              on the Present tab), and its times, running or paused -->
-        <div class="tk-row">
+        <div class="tk-row not-board">
           <span class="tk-lab" id="tk-lab-auto">Run by itself</span>
           <button class="dbtn tk-b" id="talk-auto" aria-pressed="false"
             aria-labelledby="tk-lab-auto talk-auto"><i data-ic="reload"></i>
             <span class="tk-state">Off</span></button>
         </div>
-        <div class="tk-row" id="tk-hold" hidden>
+        <div class="tk-row not-board" id="tk-hold" hidden>
           <span class="tk-lab" id="tk-lab-hold">Slide times</span>
           <button class="dbtn tk-b" id="talk-hold" aria-pressed="false"
             aria-labelledby="tk-lab-hold talk-hold"
@@ -6348,9 +6367,9 @@
       </div>
       <div class="pz-body spl-body">
         <fieldset class="pz-set" id="spl-which-row">
-          <legend>Presentation</legend>
+          <legend>Section</legend>
           <select class="pz-sel" id="spl-which"
-            aria-label="The presentation to split"></select>
+            aria-label="The section to split"></select>
         </fieldset>
         <fieldset class="pz-set">
           <legend>Split it</legend>
@@ -6359,13 +6378,13 @@
             slides</b></span></label>
           <span class="pz-lims">Every
             <input class="pz-num" id="spl-slides" type="number" min="1"
-              step="1" aria-label="Slides in each presentation"> slides</span>
+              step="1" aria-label="Slides in each section"> slides</span>
           <label class="pz-opt"><input type="radio" name="spl-by"
             id="spl-by-mb" value="mb"><span><b>By size</b><span
             class="pz-why">Counts pictures, clips and figures.</span></span></label>
           <span class="pz-lims">Every
             <input class="pz-num" id="spl-mb" type="number" min="0.1"
-              step="0.5" aria-label="Megabytes in each presentation"> MB</span>
+              step="0.5" aria-label="Megabytes in each section"> MB</span>
         </fieldset>
         <fieldset class="pz-set">
           <legend>It makes</legend>
@@ -6811,12 +6830,12 @@
      slide's layout to many slides at once. It borrows the Apply dialog's
      shell and slide picker. -->
 <div class="aa-dlg" id="ms-dlg" hidden role="dialog"
-  aria-label="Copy layout to slides">
+  aria-label="Copy this layout to">
   <div class="aa-box ms-box">
     <div class="aa-head">
-      <span class="eq-t">Copy layout to slides</span>
+      <span class="eq-t">Copy this layout to</span>
       <button type="button" class="jv-q" aria-expanded="false"
-          aria-label="Help: Copy layout to slides"
+          aria-label="Help: Copy this layout to"
           data-q="Each item takes the position, size and styling of the matching item on that slide, matched by kind: title to title, figure to figure. Words and figures never change, and items with no match stay where they are.">?</button>
       <span class="deck-spring"></span>
       <button class="dbtn dc-icon" id="ms-close" aria-label="Cancel" title="Cancel (Esc)"
@@ -7009,7 +7028,7 @@
     <button class="dbtn find-mode on" id="find-m-text" role="tab"
       aria-selected="true">Text</button>
     <button class="dbtn find-mode" id="find-m-fmt" role="tab"
-      aria-selected="false">Formatting</button>
+      data-nokinds="logbook" aria-selected="false">Formatting</button>
     <!-- Go to, in a logbook -->
     <button class="dbtn find-mode" id="find-m-go" role="tab"
       data-kinds="logbook" aria-selected="false">Go to</button>

@@ -448,7 +448,7 @@ EDITOR = (
      "#ar-dlg .aa-head .jv-q", "#ar-dlg", "#ar-dlg .aa-head .eq-t", True),
     ("Q12 Slide master", lambda pg: pg.evaluate("window.SemDeckMasters()"),
      "#mast-panel .jv-q", "#mast-panel", "#mast-panel .hd-lab", True),
-    ("Q13 Copy layout to slides",
+    ("Q13 Copy this layout to",
      lambda pg: pg.evaluate("window.SemDeckMatchMany()"),
      "#ms-dlg .jv-q", "#ms-dlg", "#ms-dlg .aa-head .eq-t", True),
     ("Q14 Header", lambda pg: _js_click(pg, "#dc-head"),
@@ -535,7 +535,12 @@ def test_every_editor_help_button(browser, page_file, w, h, scheme):
               return q.left<r.left||q.right>r.right+0.5||q.height>40;})
             .map(b=>b.id||b.textContent.trim());}""")
         assert not out, (w, h, scheme, out)
-        # Escape ends a windowed show, back in the editor it came from
+        # Escape shuts the pane over the slide, and the next one ends a
+        # windowed show, back in the editor it came from
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(300)
+        assert pg.evaluate("document.getElementById('talkpane').hidden")
+        assert not pg.evaluate(EDITING), "the first Escape ended the show"
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(300)
         assert pg.evaluate(EDITING), "Escape did not end the windowed show"

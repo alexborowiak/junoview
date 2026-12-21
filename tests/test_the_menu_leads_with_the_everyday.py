@@ -5,8 +5,8 @@
   figure...", that opens a picker naming each figure by its number and
   title. Every figure is still reachable.
 - Paste follows the first section, beside the Cut and Copy it belongs
-  with, and with nothing copied it is a greyed Paste rather than the
-  sentence "Nothing copied yet".
+  with, and with nothing of Junoview's copied it asks the clipboard, where
+  a picture from another program may be: it is never greyed.
 
 Repeat on slides and make-default stay above More, and "shows with" stays.
 
@@ -37,5 +37,6 @@ def test_paste_sits_with_cut_and_copy(out):
     assert ("    ph.remove();\n"
             "    block.forEach(function(k){m.insertBefore(k,to);});") in fn
     assert "    cmPasteUp(m);\n    cmFold(m," in out
-    assert "pz.disabled=true;pz.title='Nothing copied yet';" in out
-    assert "row('Nothing copied yet'" not in out
+    assert "      } else if(!clipBuf.length){" in out
+    assert "row('Paste','Ctrl+V',function(){clipBtn('paste');}," in out
+    assert "title='Nothing copied yet'" not in out

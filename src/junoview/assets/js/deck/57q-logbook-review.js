@@ -157,8 +157,8 @@
   function lbTrackOn(){return !!(pres&&pres.lbtrack&&isLogbook());}
   function lbTrackToggle(){
     lbSwitch('lbtrack',lbReviewSync);
-    toast(pres.lbtrack?'Track changes is on'
-      :'Track changes is off. Marked changes stay until accepted or rejected',6000);
+    toast(pres.lbtrack?'Track changes is on':'Track changes is off'
+      +(lbAnyChange()?'. Marked changes stay until accepted or rejected':''),6000);
   }
   function lbMe(){
     var n=(typeof cmtBy==='function')?cmtBy():'';
@@ -565,6 +565,13 @@
   function lbHasChanges(h){
     return /<ins|<del|data-rc=|data-cc=|data-fc=|data-pf=/.test(String(h||''));
   }
+  /* is anything marked, in any section */
+  function lbAnyChange(){
+    var tx=lbTx(),live=tx&&!tx.__lbDead?tx._lbKey:null;
+    return lbSecList().some(function(r){
+      return r.id===live?!!tx.querySelector(LB_CHANGES)
+        :lbHasChanges(lbFlowOf(r.id).html);});
+  }
   /* the change at the caret, or those the selection touches */
   function lbChangesAt(tx){
     var s=window.getSelection();
@@ -683,6 +690,13 @@
   function lbReviewSync(){
     var b=$('#lb-track');
     if(b) b.setAttribute('aria-pressed',String(lbTrackOn()));
+    if(!isLogbook()) return;
+    /* nothing marked: nothing to accept, reject or go to */
+    var none=!lbAnyChange();
+    ['lb-accept','lb-reject','lb-accall','lb-rejall','lb-chprev','lb-chnext']
+      .forEach(function(id){
+        var c=$('#'+id);
+        if(c&&c.disabled!==none) c.disabled=none;});
   }
   function lbReviewBoot(){
     var map={'lb-track':lbTrackToggle,
