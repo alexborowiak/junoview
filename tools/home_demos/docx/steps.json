@@ -1,16 +1,16 @@
 [
  {
   "img": "step-1.webp",
-  "caption": "Click Logbooks on Home, then Open/Import",
-  "alt": "Home with Logbooks chosen: the New logbook and Open/Import buttons above the list of logbooks, which holds Field notes.",
+  "caption": "Click Logbooks on Home, then Open",
+  "alt": "Home with Logbooks chosen: the New logbook and Open buttons above the list of logbooks, which holds Field notes.",
   "ring": [
    241,
    236,
-   226,
+   148,
    70
   ],
   "zoom": [
-   74,
+   35,
    61,
    560,
    420
@@ -18,17 +18,17 @@
  },
  {
   "img": "step-2.webp",
-  "caption": "Pick Melt season report.docx to open the file as a logbook",
-  "alt": "Open/Import listing the files in the folder Reports: Field notes and Sea ice talk, and Melt season report, a Word file.",
+  "caption": "Click Open a Word file and choose Melt season report.docx",
+  "alt": "The list under Open: New logbook, From this computer and Open a Word file.",
   "ring": [
-   39,
-   490,
-   752,
-   133
+   787,
+   429,
+   253,
+   68
   ],
   "zoom": [
+   276,
    0,
-   78,
    1276,
    957
   ]

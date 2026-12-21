@@ -1185,9 +1185,20 @@ def open_project(t: Tab, name: str = "Sea ice study") -> None:
     time.sleep(3)
 
 
+def row_in_view(t: Tab, name: str) -> None:
+    """Scroll File control so a file's row is above the preview, which
+    stands on the foot of the page."""
+    t.js("(function(){var r=Array.from(document.querySelectorAll("
+         "'.fdp-files :is(.ct-row,.pjt-row)')).filter(function(e){"
+         f"return e.textContent.indexOf({json.dumps(name)})>=0}})[0];"
+         "if(r)r.scrollIntoView({block:'nearest'})})(); 1")
+    time.sleep(0.3)
+
+
 def open_file(t: Tab, name: str, deck: bool = True) -> None:
     """Double-click a file's name in File control (deck: the file is a
     presentation, logbook or board, which then is the one in hand)."""
+    row_in_view(t, name)
     r = t.text_rect(name, ".fdp-files")
     t.click_at(r[0] + r[2] / 2, r[1] + r[3] / 2, count=2)
     if deck:
@@ -1201,6 +1212,7 @@ def open_file(t: Tab, name: str, deck: bool = True) -> None:
 
 def name_ring(t: Tab, name: str, scope: str = ".fdp-files") -> list[float]:
     """A file's icon and name in File control, for a ring."""
+    row_in_view(t, name)
     x, y, w, h = t.text_rect(name, scope)
     return [x - 28, y - 6, w + 36, h + 12]
 
@@ -1395,28 +1407,13 @@ def p_docx(run: Run, pl: Player) -> None:
     t = run.fresh(study(run.raw))
     home(t, "log")
     pl.still(t, 1, [150, 268, 1020], t.rect("#welcome-import"))
-    # Open/Import asks for a folder first, then lists its files
-    talk, notes = study(run.raw)[:2]
-    t.folder("Reports", {
-        "Melt season report.docx":
-            (run.files / "Melt season report.docx").read_bytes(),
-        "Sea ice talk.junoview": json.dumps(
-            {"junoview": 1, "presentations": [talk]}).encode(),
-        "Field notes.junoview": json.dumps(
-            {"junoview": 1, "presentations": [notes]}).encode()})
+    t.file("Melt season report.docx",
+           (run.files / "Melt season report.docx").read_bytes())
     t.click("#welcome-import")
-    # the rows come in as each file is read
-    t.wait("document.querySelectorAll('#presentation-hub-dir "
-           ".presentation-hub-row').length===3")
-    time.sleep(2)
-    # pointing at a row shows the file and draws the list again: point,
-    # then click the row as drawn
-    row = t.find(".presentation-hub-row", "Melt season report")
-    x, y, w, h = t.rect(row)
-    t.move(x + w / 2, y + h / 2)
-    time.sleep(1)
-    pl.still(t, 2, [70, 240, 700], t.rect(row), park=None)
-    t.click(".presentation-hub-row", "Melt season report")
+    time.sleep(0.8)
+    pl.still(t, 2, [150, 268, 900],
+             t.rect(t.find("button", "Open a Word file")))
+    t.click("button", "Open a Word file")
     t.wait("SemApp.deckState().name==='Melt season report'")
     time.sleep(2)
     t.click(".cmt-pin")
@@ -1647,8 +1644,8 @@ def p_match(run: Run, pl: Player) -> None:
     t.click("#hm-match")
     time.sleep(1)
     pl.still(t, 2, [0, 0, W],
-             t.rect(t.find("button", "Match this to another")))
-    t.click("button", "Match this to another")
+             t.rect(t.find("button", "Take the layout of")))
+    t.click("button", "Take the layout of")
     time.sleep(1)
     first = thumb(t, 1)
     pl.still(t, 3, [0, 0, W], first)
@@ -2219,9 +2216,9 @@ def p_update(run: Run, pl: Player) -> None:
     time.sleep(0.5)
     t.click("#hm-update")
     time.sleep(0.8)
-    whole = t.find("button", "The whole presentation")
-    pl.still(t, 4, clip, t.rect(whole), park)
-    t.click("button", "The whole presentation")
+    every = t.find("button", "Every figure and picture")
+    pl.still(t, 4, clip, t.rect(every), park)
+    t.click("button", "Every figure and picture")
     t.wait(t.find("button", "Use new version"), 60)
     time.sleep(2)
     pl.still(t, 5, clip, t.rect(t.find("button", "Use new version")), park)
