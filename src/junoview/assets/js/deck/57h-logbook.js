@@ -2659,11 +2659,26 @@
       -(parseFloat(cs.paddingRight)||0)-16;
     var rh=stage.clientHeight-(parseFloat(cs.paddingTop)||0)
       -(parseFloat(cs.paddingBottom)||0)-16;
-    if(rw<200||rh<200) return;
+    if(rw<200||rh<200){lbZoomOwed();return;}
     var fit=Math.min(rw,rh*pg.aw/pg.ah);
     var want=Math.min(rw-40,pg.mm[0]/25.4*96);
     if(want>fit) deckZoom=Math.min(6,want/fit);
     lbAutoZoom=deckZoom;
+  }
+  /* Arriving from a notes page the stage is not laid out yet, so there is
+     nothing to measure: the zoom is set once it is. */
+  var lbOwedT=null;
+  function lbZoomOwed(){
+    if(lbOwedT) return;
+    var p0=pres;
+    lbOwedT=setTimeout(function(){
+      if(pres===p0&&isLogbook()&&!deckZoom&&!deckEl.hidden
+         &&stage.clientHeight>=200){
+        if(!lbZoomBack()) lbOpenZoom();
+        applyZoom();
+      }
+      lbOwedT=null;
+    },0);
   }
   /* A pane docked beside a logbook (Notes, References) takes its width
      from the stage, but the page keeps the zoom it opened with, so a line

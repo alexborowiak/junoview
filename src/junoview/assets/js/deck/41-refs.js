@@ -2017,6 +2017,11 @@
        otherwise closed by that same click reaching the document */
     setTimeout(function(){
       overlayShow(btn||null,d);
+      var et=$('#edit-tools'),rb=et?et.getBoundingClientRect():null;
+      if(rb&&rb.bottom>0&&rb.width>rb.height){
+        d.style.top=Math.round(rb.bottom+8)+'px';
+        d.style.maxHeight='calc(100vh - '+Math.round(rb.bottom+24)+'px)';
+      }
       var sr=d.querySelector('.ref-dlg-q');
       if(sr) try{sr.focus({preventScroll:true});}catch(e){}
     },0);

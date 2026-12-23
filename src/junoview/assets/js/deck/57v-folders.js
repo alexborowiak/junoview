@@ -2509,6 +2509,9 @@
     if(!nm){folderPageClose();return;}
     var b=binderRec(nm);
     if(!b){folderPageClose();return;}
+    /* Present comes with the first file it can show, and goes with the
+       last */
+    folderDoorsSync();
     if(fdpTicksFor!==nm){fdpTicks={};fdpTicksFor=nm;}
     var ticking=!!projRec(nm);
     var keepScroll=($('#deck-folder')||{}).scrollTop||0;
@@ -4138,16 +4141,34 @@
         if(e.button!==0) return;
         fdpTileDown(e,nm,m.deck,i);
       });
-      tile.addEventListener('dblclick',function(){
-        folderPageClose();projTabShow(nm,'d:'+m.deck);binderShow(m.deck,i);});
       strip.appendChild(tile);
     });
     draw(0);
     return strip;
   }
+  /* Two presses on one slide open it there. Picking redraws the tiles, so
+     the second press is on a new tile and no dblclick comes: the presses
+     are counted here. It opens after the release, whose click would
+     otherwise land on the slide that opened. */
+  var fdpTilePress=null;
+  function fdpTileTwice(e,nm,deck,i){
+    var was=fdpTilePress,at=Date.now(),
+      plain=!e.shiftKey&&!e.ctrlKey&&!e.metaKey;
+    fdpTilePress=plain?{deck:deck,i:i,at:at}:null;
+    if(!plain||!was||was.deck!==deck||was.i!==i||at-was.at>500) return false;
+    fdpTilePress=null;
+    var x=e.clientX,y=e.clientY;
+    window.addEventListener('pointerup',function(u){
+      if(Math.abs(u.clientX-x)+Math.abs(u.clientY-y)>8) return;
+      setTimeout(function(){
+        folderPageClose();projTabShow(nm,'d:'+deck);binderShow(deck,i);},0);
+    },{once:true,capture:true});
+    return true;
+  }
   function fdpTileDown(e,nm,deck,i){
     var sids=folderSids(deck),sid=sids[i];
     if(!sid) return;
+    if(fdpTileTwice(e,nm,deck,i)) return;
     var was=fdpPick&&fdpPick.deck===deck?fdpPick.sids.slice():[];
     var anchor=fdpPick&&fdpPick.deck===deck?fdpPick.anchor:sid;
     var on=was.indexOf(sid)>=0;
@@ -4857,6 +4878,8 @@
       if(!page&&typeof activeTab==='function'
          &&activeTab()==='folder'
          &&typeof setTab==='function') setTab('home',true);
+      if(page&&activeTab()==='present'&&!tabHasContent('present'))
+        setTab('folder',true);
       syncTabStrip();
     }
     if(changed&&typeof fitEditRibbon==='function') fitEditRibbon();

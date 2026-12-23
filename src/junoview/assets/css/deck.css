@@ -328,7 +328,7 @@ body.deck-open{overflow:hidden;}
 /* the command search, centred between the tabs and the saving corner. It
    gives up its width before the tabs do (shrink 4, as the readout's). Its
    floor is where "Search" is still whole beside Advanced. */
-.deck-qat .rbn-search{flex:0 4 260px;min-width:168px;height:var(--rbn-btn-h);
+.deck-qat .rbn-search{flex:0 100000 260px;min-width:168px;height:var(--rbn-btn-h);
   box-sizing:border-box;margin:0 8px;}
 /* building: no ribbon to search, and the panel is narrow */
 .deck.creating .deck-qat .rbn-search{display:none;}
@@ -2274,11 +2274,13 @@ body.slide-editing .presrail,body.slide-editing .presrail-show{z-index:134;}
 /* Along the ribbon the scope is two even columns with no word beside
    them (the group says it): This | All over Slides | its box, and the box
    only once Slides is the choice -- a box waiting to be typed in read as
-   switched off. It keeps its room, so choosing it moves nothing. */
+   switched off. Until then Slides is as wide as the two above it. */
 .deck:not(.rbn-side) .bg-scope{grid-template-columns:1fr minmax(74px,1fr);}
 .deck:not(.rbn-side) .bg-scope-lab{display:none;}
 #bg-scope:not(:has(>.bg-sc[data-sc="range"][aria-pressed="true"]))>.bg-range{
-  visibility:hidden;}
+  display:none;}
+.deck:not(.rbn-side) #bg-scope>.bg-sc[data-sc="range"]:not([aria-pressed="true"]){
+  grid-column:1/-1;}
 .bg-sc{white-space:nowrap;}
 .bg-sc[aria-pressed="true"]{border-color:var(--accent);color:var(--chrome-ink);
   background:color-mix(in srgb,var(--accent) 18%,transparent);}
@@ -2355,6 +2357,22 @@ body.light .sw-menu>.hd-lab.bg-sec2{border-top-color:var(--chrome-line);}
 .deck:not(.kind-logbook):not(.kind-notes) .rbn-txstyle{order:-1;}
 .rbn-row>.fmt-caseclear{display:flex;align-items:center;gap:3px;}
 .rbn-row>.fmt-caseclear>.sh-drop{display:flex;}
+/* the two rows of a column end together: the shorter one's buttons share
+   what the longer leaves */
+.deck:not(.rbn-side) .edit-tools .rbn-row>:is(.fmt-caseclear,#fmt-sizecell,
+  #tx-list-levels,#tx-run-align,#lb-bib,.lb-sp){justify-self:stretch;}
+.deck:not(.rbn-side) .edit-tools .fmt-caseclear>*,
+.deck:not(.rbn-side) .edit-tools .fmt-caseclear>.sh-drop>.dbtn,
+.deck:not(.rbn-side) .edit-tools :is(#fmt-sizecell>.fmt-szwrap,#fmt-sizecell .fmt-num,
+  #tx-list-levels>.dbtn,#tx-run-align>.dbtn,.lb-sp>.rbn-sel){flex:1 1 auto;
+  justify-content:center;}
+/* This slide's New version runs under Duplicate and Delete while there is
+   no Main version to stand beside it; Cut, under Paste and Copy, in a
+   note (it has no Paint style) and where Paint style stands as a tile */
+.deck:not(.rbn-side) #edit-tools #hm-version:has(+#hm-main[hidden]),
+.deck.kind-logbook:not(.rbn-side) #edit-tools #hm-cut:has(~#lb-paint.rbn-odd),
+.deck.kind-notes:not(.rbn-side) #edit-tools #hm-cut{grid-column:1/span 2;
+  grid-row:2;justify-self:stretch;}
 .rbn-linegrp{order:2;}
 /* transitions lead the Animation tab, the way the Transitions tab leads
    Animations in PowerPoint. Exit and Page turn get rungs too: without one
@@ -6196,6 +6214,30 @@ body.light .std-chip{background:var(--surface-hover);border-color:var(--line);
   align-items:center;align-content:flex-start;}
 .deck.rbn-side .rbn-geogrid>*{flex:1 0 auto;}
 .deck.rbn-side .rbn-geogrid>.sh-drop:not([hidden]){height:auto;}
+/* Every line of the rail ends at its edge: a menu's button, a split
+   button, a strip's tiles and a box with its label take the width their
+   wrapper was given. */
+.deck.rbn-side #edit-tools .rbn-row .sh-drop:not([hidden]){display:flex;}
+.deck.rbn-side #edit-tools .rbn-row .sh-drop>:is(.dbtn,.fx-tile):not(.tx-caret),
+.deck.rbn-side #edit-tools .rbn-row>.fx-strip>.fx-tile,
+.deck.rbn-side #edit-tools .rbn-row>.fx-strip>.sh-drop,
+.deck.rbn-side #edit-tools .bg-block>.fx-tile,
+.deck.rbn-side #edit-tools .rbn-foldwrap>.rbn-foldbtn,
+.deck.rbn-side #edit-tools .fmt-caseclear>*,
+.deck.rbn-side #edit-tools .rbn-cell>:is(select,.fmt-szwrap,.lb-st){
+  flex:1 1 auto;}
+.deck.rbn-side #edit-tools .strip-frame>.fx-strip:not(#tx-strip)>.fx-tile{
+  flex:1 0 var(--rbn-tile-w);}
+.deck.rbn-side #edit-tools .rbn-row>select{max-width:none;}
+/* the four alignments are wider than the rail: two and two */
+.deck.rbn-side #edit-tools #tx-run-align{flex:1 1 100%;min-width:0;
+  flex-wrap:wrap;}
+.deck.rbn-side #edit-tools #tx-run-align>.dbtn{flex:1 0 40%;}
+/* Before and After take a line each, under the paragraph's two tiles */
+.deck.rbn-side #edit-tools .lb-sp{order:1;flex:1 0 100%;}
+.deck.rbn-side #edit-tools .lb-sp>.rbn-sel{flex:1 1 auto;}
+.deck.rbn-side #bg-scope>.bg-sc[data-sc="range"]:not([aria-pressed="true"]){
+  grid-column:1/-1;}
 
 /* ---------- full-screen EDITING (not presenting) ---------- */
 /* Present hides every tool, which is wrong for a poster: there is no
@@ -7152,7 +7194,7 @@ body.th-colorful .edit-tools #trans-opts>.rbn-cell.rbn-seg{
   background:color-mix(in srgb,var(--accent) 7%,transparent);}
 /* Slide timing's two boxes, and Run by itself's menu */
 .rbn-adv{order:10;}            /* after the animations: it is the slide's */
-.rbn-adv .rbn-seg>.cell-lab{min-width:88px;}
+.rbn-adv .rbn-seg>.cell-lab{min-width:8em;box-sizing:border-box;}
 .rbn-seg>.cell-unit{align-self:center;}
 .pr-loop-menu{min-width:230px;padding:6px 10px 10px;}
 .pr-loop-row{display:flex;align-items:center;gap:6px;padding:4px 2px;
@@ -8262,8 +8304,8 @@ body.light .eq-box{background:var(--chrome-2);
   color:var(--chrome-ink-2);white-space:nowrap;}
 .ask-row-cell{display:flex;align-items:center;gap:8px;min-width:0;}
 .ask-rows .ask-in{flex:1 1 auto;}
-.ask-rows .ask-num{flex:0 0 84px;width:84px;}
-.ask-rows .ask-sel{flex:0 0 auto;width:auto;min-width:120px;padding:5px 8px;
+.ask-rows .ask-num{flex:1 1 84px;width:84px;min-width:0;}
+.ask-rows .ask-sel{flex:1 1 auto;width:auto;min-width:120px;padding:5px 8px;
   max-width:100%;}
 .ask-rows .ask-range{flex:1 1 auto;min-width:0;accent-color:var(--cyan);}
 .ask-rows .ask-check{width:16px;height:16px;accent-color:var(--cyan);
@@ -8274,6 +8316,7 @@ body.light .eq-box{background:var(--chrome-2);
 .ask-rows .ask-clear[aria-pressed="true"]{border-color:var(--cyan);
   color:var(--chrome-ink);}
 .ask-rows .ask-color:has(+.ask-clear[aria-pressed="true"]){opacity:.35;}
+.ask-rows .ask-unit{min-width:2em;}
 .ask-unit{font-family:var(--sans);font-size:11.5px;color:var(--chrome-ink-3);
   white-space:nowrap;}
 .ask-row-note{grid-column:1/-1;font-family:var(--sans);font-size:11.5px;
@@ -9443,6 +9486,7 @@ body.light .dc-mi.dc-mi-warn:not([aria-pressed="true"]){color:var(--danger,#ff6b
 .sh-menu.mast-panel{display:block;position:fixed;left:auto;right:16px;top:110px;
   z-index:420;width:320px;max-height:70vh;overflow-y:auto;
   padding:10px 12px 14px;}
+.mast-panel>.hd-lab{position:relative;padding-right:40px;}
 .mast-panel .rd-note{font-size:12px;line-height:1.5;}
 .mast-panel .rd-state{font-family:var(--sans);font-size:11.5px;margin:6px 0;}
 .mast-name{font:600 11.5px var(--sans);color:var(--cyan);margin:10px 0 4px;}
@@ -11182,6 +11226,8 @@ body.light .fdp-pick{background:#fff;}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .rs-sub{font-size:11.5px;color:var(--chrome-ink-2,#93a8ba);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.aa-box.rs-box.is-none{height:auto;width:min(440px,94vw);}
+.rs-box.is-none :is(.rs-find,.rs-main,.rs-foot){display:none;}
 .rs-none{padding:10px;font-size:12.5px;color:var(--chrome-ink-2,#93a8ba);}
 .rs-main{display:flex;flex-direction:column;min-height:0;}
 .rs-head{display:flex;align-items:center;gap:8px;padding:0 2px 8px;}
@@ -12662,6 +12708,7 @@ body.light .lb-hf-bar{background:#fff;color:#1b2733;border-color:#d5dde5;}
   font:12px var(--sans);white-space:nowrap;}
 /* Before over After, with their menus in one column */
 .rbn-lbspace .lb-sp{justify-content:space-between;min-width:8.6em;}
+.rbn-lbspace .lb-sp>.rbn-sel{flex:0 1 auto!important;}
 .lb-menu .dc-mi{display:block;width:100%;text-align:left;}
 /* A word style's padding and fill (from the deck's stylesheet, "html
    [data-cs=...]") apply to the text, not the menu row, so the row needs its
@@ -12684,17 +12731,9 @@ body.light .lb-hf-bar{background:#fff;color:#1b2733;border-color:#d5dde5;}
 .rbn-sel{font:12px var(--sans);height:26px;border-radius:6px;
   border:1px solid var(--line,#2a3a48);background:var(--chrome-1,#16222d);
   color:inherit;padding:0 6px;}
-.lb-st[aria-pressed="true"],.lb-wrap[aria-pressed="true"],
-#lb-portrait[aria-pressed="true"],#lb-landscape[aria-pressed="true"],
-#lb-headings[aria-pressed="true"],#sb-pan[aria-pressed="true"]{
+.lb-st[aria-pressed="true"],.lb-wrap[aria-pressed="true"]{
   background:color-mix(in srgb,var(--cyan) 22%,transparent);
   border-color:color-mix(in srgb,var(--cyan) 60%,transparent);}
-/* ...and the words on that tint are the chrome's own colour. A pressed
-   button's white is for the deep accent it usually sits on; on this pale
-   tint, in a light theme, it could not be read. */
-#lb-portrait[aria-pressed="true"],#lb-landscape[aria-pressed="true"],
-#lb-headings[aria-pressed="true"],#sb-pan[aria-pressed="true"]{
-  color:var(--chrome-ink,#cdd9e3);}
 /* The tile for a custom size */
 .page-ico.page-ico-own{width:26px;height:18px;border-style:dashed;}
 /* the sizes and Every slide on one row at 1300 px */
@@ -15439,6 +15478,7 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 .jn-modal .jn-ed-acts .jn-btn{padding-left:3px;padding-right:3px;gap:3px;}
 .jn-ed-acts .jn-close{border-color:var(--chrome-line);margin-left:4px;}
 .jn-ed-brk{flex:0 0 100%;height:0;}
+.jn-ed-brk[hidden]{display:none;}
 .jn-ed-acts .jn-ed-add{border-color:var(--chrome-line);font-weight:600;}
 /* This note names the buttons after it: quieter than they are */
 .jn-ed-acts .jn-ed-opts{color:var(--chrome-ink-2);}

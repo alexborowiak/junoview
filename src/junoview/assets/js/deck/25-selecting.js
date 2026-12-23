@@ -2532,6 +2532,12 @@
       ||(tool==='rect'&&f.classList.contains('shape-tile'))
       ||(tool==='text'&&f.classList.contains('tx-tile'));
     if(!own) return false;
+    return toolPutDown();
+  }
+  /* the armed tool's object, in the middle of the slide: also where a word
+     typed with a text tool in hand begins (the key then lands in the new
+     box, which has the caret) */
+  function toolPutDown(){
     var layer=stage.querySelector('.annot-layer'),s=pres.slides[cur];
     if(!layer||!s) return false;
     startDraw(layer,s,tool,{x:tool==='text'?40:50,y:45},null);

@@ -1331,6 +1331,19 @@
       var same=had?acts.querySelector('.'+had):null;
       if(same) try{same.focus({preventScroll:true});}catch(e){}
       saveSay();
+      footRow();
+    }
+    /* one row of buttons where the note is wide enough for all of them,
+       with room kept for Saving… and Copy or delete, which come later */
+    function footRow(){
+      var brk=acts.querySelector('.jn-ed-brk');
+      if(!brk||!acts.isConnected||getComputedStyle(acts).flexDirection==='column')
+        return;
+      var w=0;
+      [].forEach.call(acts.children,function(b){
+        if(b!==brk&&b!==when&&!b.classList.contains('jn-spring'))
+          w+=b.offsetWidth+4;});
+      brk.hidden=w+(acts.querySelector('.jn-ed-more')?110:240)<acts.clientWidth;
     }
     /* Whether the note's text is saved, where its last edit was: Saving…
        while it is on its way, Saved once the file or the browser has it,
@@ -1519,6 +1532,7 @@
         if(acts.querySelector('.jn-ed-opts')
            &&(optsOn()!==acts.classList.contains('is-open')||optsWrap()))
           drawActs();
+        else footRow();
       },0);
     },id:note.id,
     /* kept on another page from here on (Keep in), still being written */

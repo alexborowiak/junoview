@@ -2811,7 +2811,7 @@
           /* a sentence of its own when the page kept its colour */
           +(kept?'.':'')
           +(kept?(' The slide background stayed as it was'
-            +(themeReadsOnPage()?'.':' — these colours suit another background, so some text is hard to read. Tick “Change the slide background too” and pick the theme again.')):''),
+            +(themeReadsOnPage()?'.':' — these colours suit another background, so some text is hard to read. Tick “Change the background too” and pick the theme again.')):''),
           kept?9000:6000);
       });
       return c;

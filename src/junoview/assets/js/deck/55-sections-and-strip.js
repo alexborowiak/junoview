@@ -2453,6 +2453,8 @@
     var host=$('#rs-list'); if(!host) return;
     host.innerHTML='';
     var list=rsDecks(),q=rsNow.q;
+    /* with no other presentation there is nothing to search or insert */
+    host.closest('.rs-box').classList.toggle('is-none',!list.length);
     if(q) list=list.filter(function(x){
       return (rsNow.hits[x.name]||[]).length
         ||x.label.toLowerCase().indexOf(q.toLowerCase())>=0;});
@@ -3327,9 +3329,9 @@
   }
   function deckFocusTake(){
     var held=document.activeElement;
-    /* in the editor already -- unless it is a stage the view has hidden */
-    if(deckEl.contains(held)&&(held!==stage||stage.getClientRects().length))
-      return;
+    /* in the editor already -- unless it is on something no longer drawn: a
+       stage the view has hidden, or the row of a menu that has just shut */
+    if(deckEl.contains(held)&&held.getClientRects().length) return;
     /* The editor itself: the slide stage. Every one of the deck's keys is
        the document's (PageDown, Ctrl+Z, F5, the show's Space and arrows)
        and the stage is no field they skip, so they all work from it. A
@@ -5368,9 +5370,15 @@
       /* Z spotlights whatever the pointer is over. Alt+click does the same
          with the mouse alone; this is the version you can use from a
          lectern with a clicker in one hand. */
-      /* With a tool in hand a letter is a word begun too soon, so it
-         switches none of the view's marks. B still puts the guide box
-         down. */
+      /* With a text tool in hand a typed character begins the box: it is
+         put down in the middle of the slide and the key is its first
+         letter. Space is left alone, being the press of a focused button. */
+      else if(tool==='text'&&!e.ctrlKey&&!e.metaKey&&!e.altKey
+              &&e.key.length===1&&e.key!==' '){
+        toolPutDown();
+      }
+      /* With any other tool in hand a letter switches none of the view's
+         marks. B still puts the guide box down. */
       else if(tool!=='select'&&tool!=='guide'&&!e.ctrlKey&&!e.metaKey
               &&/^[a-z]$/i.test(e.key)){}
       /* R rulers, G grid: plain keys, so Ctrl+G still groups. H and B join

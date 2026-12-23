@@ -145,7 +145,7 @@
     d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
     d.setAttribute('aria-labelledby','src-t');
     d.innerHTML='<div class="aa-box src-box">'
-      +'<div class="aa-head"><span class="eq-t" id="src-t">Add a source</span>'
+      +'<div class="aa-head"><span class="eq-t" id="src-t">Add a reference</span>'
       +'<span class="deck-spring"></span>'
       +'<button class="dbtn dc-icon" id="src-close" type="button" aria-label="Cancel"'
       +' title="Cancel (Esc)">'+bic('exit')+'</button></div>'
@@ -297,7 +297,7 @@
       key:o.key||'',keyTyped:false,
       place:o.place||(o.places&&o.places[0]&&o.places[0].id)||''};
     if(!srcState.key) srcState.key=o.old?srcKeyFor(srcState.ent):'';
-    d.querySelector('#src-t').textContent=o.title||(o.key?'Edit “'+o.key+'”':'Add a source');
+    d.querySelector('#src-t').textContent=o.title||(o.key?'Edit “'+o.key+'”':'Add a reference');
     d.querySelector('#src-find').value=(o.old&&o.old.doi)||'';
     d.querySelector('#src-doi-row').hidden=!!o.key&&!!(o.old&&o.old.doi);
     var ok=d.querySelector('#src-ok'),ci=d.querySelector('#src-cite');

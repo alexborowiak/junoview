@@ -1337,6 +1337,12 @@
   }
   function tabHasContent(t){
     var bar=$('#edit-tools'); if(!bar) return false;
+    /* on a project's page Present holds the project's shows and nothing
+       else (deck.css puts the slides' own groups away) */
+    if(t==='present'&&deckEl.classList.contains('fdp-open')){
+      var fp=$('#pr-folder');
+      return !!fp&&!fp.hidden;
+    }
     var gs=$$('.rbn-grp[data-tab="'+t+'"]',bar);
     for(var i=0;i<gs.length;i++) if(!gs[i].hidden) return true;
     return false;

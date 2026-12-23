@@ -490,6 +490,14 @@
     }
     return '';
   }
+  /* a row of a ribbon menu is found under the button that opens it:
+     "Automatic" is Layout › Hyphenation, which its group's name (Page)
+     does not say */
+  function cmdDoorOf(b){
+    var m=b.closest('.dc-menu'),d=m&&m.parentNode&&m.parentNode.querySelector
+      ?m.parentNode.querySelector('button[aria-haspopup]'):null;
+    return d&&!m.contains(d)&&!d.classList.contains('tx-caret')?cmdLabel(d):'';
+  }
   /* A control this kind of file has none of: a logbook's paragraph styles
      in a presentation, a slide's layouts in a logbook. The ribbon puts its
      group away (57g kindHides), and it is no command here either, live or
@@ -510,11 +518,12 @@
       seen.push(b);
       /* one command with two doors on the ribbon (a logbook's
          Cross-reference on Insert and on References) is listed once:
-         the same words and the same icon */
+         the same words with the same icon or the same tip */
       var icn=b.querySelector&&b.querySelector('[data-ic]');
       var ic=icn?icn.getAttribute('data-ic'):'';
-      if(tab&&ic&&out.some(function(o){
-        return o.tab&&o.ic===ic&&o.lab===lab.toLowerCase();})) return;
+      if(tab&&out.some(function(o){
+        return o.tab&&o.lab===lab.toLowerCase()&&((ic&&o.ic===ic)
+          ||(b.title&&o.el.title===b.title));})) return;
       /* a gallery tile's data-find is the words people use for it:
          "lightbulb" finds the Idea icon */
       var hay=(lab+' '+(b.title||'')+' '+where+' '
@@ -541,7 +550,7 @@
       if(up&&tab!=='folder'&&!(g&&g.id==='pr-folder')) return;
       var tb=tab&&$('#rbn-tab-'+tab);
       var where=(tb?tb.textContent.replace(/\s+/g,' ').trim():'Ribbon')
-        +(g?' › '+rbnGroupName(g):'');
+        +(g?' › '+(cmdDoorOf(b)||rbnGroupName(g)):'');
       if(!cmdLive(b)){
         /* put away by the selection: greyed, saying what to select */
         var nd=cmdNeedOf(b),nl=nd&&cmdLabel(b);

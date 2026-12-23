@@ -564,7 +564,7 @@
       cb.type='checkbox';cb.id='kit-bg';cb.checked=themeTakesPage();
       cb.addEventListener('change',function(){setThemeTakesPage(cb.checked);});
       l.appendChild(cb);
-      l.appendChild(document.createTextNode(' Change the slide background too'));
+      l.appendChild(document.createTextNode(' Change the background too'));
       f.appendChild(l);
       var n=stdBoxes().filter(function(p){
         return !(p.a.style&&STYLE_DEFAULTS[p.a.style]);}).length;
