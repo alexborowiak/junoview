@@ -403,8 +403,8 @@
         var b=document.createElement('button');
         b.type='button';b.className='qk-sw mini-swb';
         b.style.background=tokVal(ref);
-        b.title=colorLabel(ref)+(t==='text'?', on the words'
-          :t==='highlight'?', behind the words':', the box behind them');
+        b.title=(t==='text'?'Text colour: '
+          :t==='highlight'?'Highlight: ':'Box colour: ')+colorLabel(ref);
         b.setAttribute('aria-label',b.title);
         b.addEventListener('click',function(e){
           e.stopPropagation();pvEnd(false);
@@ -542,7 +542,9 @@
     /* and while the colour menu is open: its Hex box takes the focus,
        which closes the box the bar sits over */
     if(miniEl&&!miniEl.hidden&&cpEl&&!cpEl.hidden) return 'keep';
-    if(miniHeld) return null;
+    /* an object is about to be pointed at (Match, Paint style): the bar
+       would lie over the ones beside this */
+    if(miniHeld||matchArm) return null;
     var el=activeTextEditable(); if(!el) return miniBoxAlone();
     var sel=window.getSelection();
     if(!sel||!sel.rangeCount) return null;
@@ -597,6 +599,10 @@
        the selection was made towards (the end, for Select all). */
     var mv=miniView(),view=mv.box;
     miniOwn=mv.own;
+    /* nothing of it in view (a board moved, a slide zoomed in): no bar
+       at the window's edge for it */
+    if(rr.right<=view.left||rr.left>=view.right||rr.bottom<=view.top
+       ||rr.top>=view.bottom){miniHide();return;}
     if(rr.top<view.top||rr.bottom>view.bottom){
       var vis=[].slice.call(r.getClientRects()).filter(function(x){
         return x.width&&x.bottom>view.top&&x.top<view.bottom;});
@@ -606,9 +612,6 @@
           &&sel.focusOffset===r.endOffset);
         rr=fwd?vis[vis.length-1]:vis[0];
       }
-      /* in a logbook, words scrolled out of sight take it with them: it
-         would stand at the view's edge over another page */
-      else if(isLogbook()){miniHide();return;}
     }
     var bar=$('#edit-tools');
     var floor=bar?bar.getBoundingClientRect().bottom+4:0;
@@ -627,8 +630,15 @@
       if(ln.bottom<rr.top||ln.top>rr.bottom) ln=rr;
       var bw=bb.offsetWidth,bh=bb.offsetHeight;
       var bt=ln.top-bh-6;
-      if(bt<floor) bt=ln.bottom+6;
+      /* words over several lines: above their last line is on the words
+         themselves, so it goes under that line */
+      if(bt<floor||(ln.top>rr.top+4&&lines.length>1)) bt=ln.bottom+6;
       var bl=(atEnd?ln.right:ln.left)-bw/2;
+      /* clear of the handle that turns the box, on a narrow one */
+      var turn=stage.querySelector('.annot-layer .an-item.sel>.an-rotate');
+      var tr=turn&&turn.getBoundingClientRect();
+      if(tr&&tr.width&&bl<tr.right+4&&bl+bw>tr.left-4
+         &&bt<tr.bottom+2&&bt+bh>tr.top-2) bl=tr.right+6;
       var edge0=mv.own?8:view.left+4;
       bl=Math.max(Math.max(8,edge0),Math.min(bl,window.innerWidth-bw-8));
       bt=Math.max(Math.max(8,floor),Math.min(bt,window.innerHeight-bh-8));

@@ -103,7 +103,6 @@
         } else lbListPut(tx,tpl.content,cur2[spot.at],spot.before);
       });
       paraDecorate(tx);
-      edRun(tx,run,true);
     }
     if(typeof ensureSids==='function') ensureSids();
     var html0=build(null);
@@ -112,16 +111,18 @@
         +'first (Home › Styles)',6000);
       return;
     }
-    /* written twice, taken back in one */
-    var run='toc'+Date.now();
+    /* written twice, taken back in one (with whatever the settle between
+       them changes: a picture's line, a list that follows) */
     histHeld++;
     try{
-      put(html0);
-      /* the pages, once the contents are in: they push the text on */
-      var d2=lbLive();
-      if(d2) lbSettle(d2,false);
-      tx=lbTx()||tx;
-      put(build(lbParaPages(tx)));
+      edOneStep(tx,function(){
+        put(html0);
+        /* the pages, once the contents are in: they push the text on */
+        var d2=lbLive();
+        if(d2) lbSettle(d2,false);
+        tx=lbTx()||tx;
+        put(build(lbParaPages(tx)));
+      });
     }finally{histHeld--;}
     if(first<0) lbListAfter(tx,/^toc/);
     if(tx.__jvFlush) tx.__jvFlush();
@@ -191,7 +192,6 @@
         } else lbListPut(tx,tpl.content,cur2[spot.at],spot.before);
       });
       paraDecorate(tx);
-      edRun(tx,run,true);
     }
     if(first<0&&!items().length){
       toast('There is nothing to list yet. '+(kind==='table'?'Click in ':'Select ')
@@ -199,15 +199,16 @@
       return;
     }
     if(typeof ensureSids==='function') ensureSids();
-    /* written twice, taken back in one */
-    var run='list'+Date.now();
+    /* written twice, taken back in one, as Contents is */
     histHeld++;
     try{
-      put(build(false));
-      var d2=lbLive();
-      if(d2) lbSettle(d2,false);
-      tx=lbTx()||tx;
-      put(build(true));
+      edOneStep(tx,function(){
+        put(build(false));
+        var d2=lbLive();
+        if(d2) lbSettle(d2,false);
+        tx=lbTx()||tx;
+        put(build(true));
+      });
     }finally{histHeld--;}
     /* the caret after the list, as after anything typed, so a second
        list goes in under the first */

@@ -1079,10 +1079,19 @@
       if(lbC){a.w=60;if(o.x==null) a.x=20;}
       a.h=Math.min(60,Math.round(a.w*rC/1.65*10)/10);
     }
+    if(!lbC&&!o.into&&o.x==null&&o.y==null){
+      var rm=roomSpot(a.w,a.h);a.x=rm.x;a.y=rm.y;
+      a.w=rm.w;a.h=rm.h;}
     if(o.stack) a.stack=o.stack==='pct'?'pct':1;
     if(o.ref) a.ref=o.ref;
     if(o.title) a.title=o.title;
-    s.annots.push(a);
+    /* in an empty panel's place, it keeps the panel's slot and motion */
+    var at=o.into?s.annots.indexOf(o.into):-1;
+    if(at>=0){
+      ['x','y','w','h','slot','anim','out','focus','paths','lid','oid','zk']
+        .forEach(function(k){if(o.into[k]!=null) a[k]=o.into[k];});
+      s.annots[at]=a;
+    } else s.annots.push(a);
     markDirty();refresh();
     return a;
   }
@@ -1935,6 +1944,7 @@
       function(a2,on){if(on) a2.labels=1; else delete a2.labels;});
     lab('Legend');
     var lr=row(),legNow=chartLegendNow(a,shownN);
+    lr.classList.add('ch-three');
     CHART_LEGPOS.forEach(function(o){
       btn(lr,o[1],legNow===o[0],function(){
         chartPaneWrite(function(a2){chartLegendSet(a2,shownN,o[0]);},
@@ -2080,7 +2090,8 @@
       ?placeChart(data,{x:Math.min(64,(ca.x||10)+6),
         y:Math.min(60,(ca.y||10)+6),ref:ca.k==='cell'?ca.ref:null,
         ct:k[1],stack:k[2]})
-      :placeChart(chartSample(k[1]),{x:o.x,y:o.y,ct:k[1],stack:k[2]});
+      :placeChart(chartSample(k[1]),{x:o.x,y:o.y,ct:k[1],stack:k[2],
+        into:opts?null:panelWaiting('chart')});
     if(!na) return null;
     var idx=s.annots.indexOf(na);
     var l=stage.querySelector('.annot-layer');

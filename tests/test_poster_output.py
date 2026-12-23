@@ -18,7 +18,8 @@ def test_page_background_and_light_pages(out):
     """
     assert "function applyPageBg" in out and "function pageIsLight" in out
     # born white through the page token, the one store
-    assert "pres={name:name,slides:[s],page:'a0p',tokens:{c:{page:'#ffffff'}}};" in out
+    assert "pres={name:name,slides:[s],page:'a0p',scale:posterScale()" in out
+    assert "tokens:{c:{page:'#ffffff'}}};" in out
     # the swatches are built from PAGE_BGS rather than written into the
     # markup, so the two background menus cannot drift apart and the
     # colours live in one place.

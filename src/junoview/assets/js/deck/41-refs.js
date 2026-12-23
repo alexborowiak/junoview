@@ -619,16 +619,17 @@
     var tx=o&&o.tx;
     if(tx&&tx._lbKey===key){
       /* a paragraph MathJax has set shows no TeX, so its words are read
-         from what is stored, where its lines' labels are */
+         from what is stored, where its lines' labels are (one drawn as you
+         type keeps its TeX underneath: eqAtom) */
       var kept=null;
       return paraEls(tx).map(function(p,pi){
         var st=p.getAttribute('data-st')||'',tc=String(p.textContent||'');
-        if(p.querySelector('mjx-container')){
+        if(p.querySelector('mjx-container')&&!p.querySelector('.an-eqat')){
           if(kept===null){
             var f0=key?(d.flows&&d.flows[key]):d.flow;
             try{kept=f0?parasFrom(f0,f0.text||'',f0.html||''):[];}catch(e){kept=[];}
           }
-          if(kept[pi]) tc=paraPlain(kept[pi].h)+tc;
+          if(kept[pi]) tc=paraPlain(kept[pi].h);
         }
         var eq=tc.indexOf('$$')>=0||!!p.querySelector('mjx-container[display="true"]');
         return {head:/^h[123]$/.test(st),st:st,eq:eq,lbl:p.getAttribute('data-lbl')||'',

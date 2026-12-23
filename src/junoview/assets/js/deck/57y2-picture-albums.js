@@ -590,6 +590,7 @@
     var a=albGet(bn,id);
     if(!a) return;
     function go(){
+      folderUndoPush('Delete of the photo album “'+a.name+'”',[bn]);
       projEdit(bn,function(r){
         r.albums=(r.albums||[]).filter(function(x){return x.id!==id;});
         if(!r.albums.length) delete r.albums;
@@ -597,8 +598,9 @@
       if(projTabs(bn).indexOf('a:'+id)>=0) projTabClose(bn,'a:'+id);
       if(pjtSel==='a:'+id) pjtSel='';
       pjtRender();
-      toast('Deleted the photo album “'+a.name+'”. Its pictures are still in '
-        +'the project',5000);
+      toastUndo('Deleted the photo album “'+a.name+'”. '
+        +(a.pics.length?'Its pictures are still in the project':''),
+        'Undo',fdpUndo);
     }
     if(!a.pics.length){go();return;}
     askYes({title:'Delete the photo album “'+a.name+'”?',what:'Its '

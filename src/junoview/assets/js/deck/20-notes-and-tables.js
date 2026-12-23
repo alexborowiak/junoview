@@ -247,11 +247,17 @@
       }
     }
   }
+  /* the pane opened by hand is ready to type in: without the caret, words
+     typed next are the slide's shortcuts */
+  function notesCaret(){
+    var t=$('#np-notes');
+    if(t&&t.offsetWidth) try{t.focus({preventScroll:true});}catch(e){}
+  }
   (function(){
     var btn=$('#notes-btn'),pane=$('#notespane');
     if(!btn||!pane) return;
     function set(open){
-      if(open){paneShow('notespane');renderNotesPane();}
+      if(open){paneShow('notespane');renderNotesPane();notesCaret();}
       else paneHide('notespane');
     }
     btn.addEventListener('click',function(e){
@@ -262,7 +268,11 @@
     if(cl) cl.addEventListener('click',function(){set(false);});
     var ta=$('#np-notes');
     if(ta){
-      ta.addEventListener('keydown',function(e){e.stopPropagation();});
+      ta.addEventListener('keydown',function(e){
+        /* (Save and F5 are the file's, not the browser's) */
+        if(e.key==='F5'||((e.ctrlKey||e.metaKey)&&!e.altKey
+           &&/^s$/i.test(e.key))) return;
+        e.stopPropagation();});
       /* The words at once, the bookkeeping at most every 300 ms. A whole
          markDirty per keystroke (the readout, the Objects and numbers
          panes, the thumbnail, the draft and autosave timers) competes with
@@ -1821,7 +1831,11 @@
     var mk=parasMarks(ps),cnt={v:0};
     els.forEach(function(e,i){
       var m=mk[i],css=paraCss(ps[i],m,cnt);
-      if(e.className!=='an-p') e.className='an-p';
+      /* (the space above a logbook's table is its first row's) */
+      var tb=e.getAttribute('data-tbl'),up=tb&&els[i-1],
+        cl=tb&&!(up&&up.nextElementSibling===e&&up.getAttribute('data-tbl')===tb)
+          ?'an-p tbl-first':'an-p';
+      if(e.className!==cl) e.className=cl;
       if((e.getAttribute('style')||'')!==css){
         if(css) e.setAttribute('style',css); else e.removeAttribute('style');}
       var dk=m.k||'';
@@ -2218,6 +2232,27 @@
       r.setStart(x.sc,x.so);r.setEnd(x.ec,x.eo);
       var s=window.getSelection();s.removeAllRanges();s.addRange(r);
     }catch(e){}
+  }
+  /* A step can leave the caret between two paragraphs (the one it was in
+     went), where what is typed next would be in none. It goes in the one
+     after, or the end of the last; in a table's row, its first cell. */
+  function edSelIn(el){
+    var s=window.getSelection();
+    if(!s||!s.rangeCount||!s.isCollapsed) return;
+    var ps=el.children,n=ps.length,i=s.anchorOffset,r=document.createRange(),
+      at=s.anchorNode;
+    /* (between two cells of a row: the cell a deleted column's gave way to) */
+    if(at.parentNode===el&&at.hasAttribute&&at.hasAttribute('data-tbl')
+       &&at.children.length){
+      r.selectNodeContents(at.children[Math.min(i,at.children.length-1)]);
+      r.collapse(true);s.removeAllRanges();s.addRange(r);
+      return;
+    }
+    if(at!==el) return;
+    if(!n||ps[0].nodeName!=='P') return;
+    var p=ps[Math.min(i,n-1)],td=p.querySelector(':scope>span[data-td]');
+    r.selectNodeContents(td||p);r.collapse(i<n);
+    s.removeAllRanges();s.addRange(r);
   }
   /* ...and by letters counted from the start of the words. A command that
      changes only the look (bold or a colour from the ribbon) leaves them
@@ -2848,6 +2883,7 @@
     /* a table's drawn look, which came back with its old cells */
     if(typeof lbTblDress==='function'&&el.classList.contains('lb-tx'))
       lbTblDress(el,true);
+    edSelIn(el);
     edFlush(el);
     j.mute--;
     to.push(top);
@@ -4361,6 +4397,7 @@
          is the marker and caret target. Clearing the root here removed
          that item immediately after dash-to-bullet rebuilt the editor,
          and the apparently-created box then vanished. */
+      if(!el.isContentEditable) openStored=storedNow();
       openEmpty();
       /* opened again after it was left, it commits again (leaving takes its
          hooks off). Otherwise a page break, note or bookmark inserted by a
@@ -4513,6 +4550,15 @@
        consolidation timer. Words that changed since the last commit still
        commit; the blur below always commits. */
     var lastCommit=null;
+    /* What the box held as it was opened. A click in and out that changed
+       nothing leaves the file saved; anything else is the visit's one undo
+       step, made as it is left. Compared with the opening, not with the last
+       commit: a pause in the typing has stored the words already. */
+    var openStored=null;
+    function storedNow(){
+      try{return JSON.stringify([getVal(),getHtml?getHtml():null,
+        getParas?getParas():null]);}catch(e){return null;}
+    }
     /* The editor's words, read once: the sanitised markup, its paragraphs
        and their plain lines. A commit that read the box three or four times
        (plain text, sanitiser, paragraphs, paragraphs again to store them)
@@ -4600,13 +4646,6 @@
       delete el.__jvSoon;
       /* an auto-list sets the paragraph's marker in place and does not
          replace this node, so there is no stale blur to skip */
-      /* what was stored before this commit: a click in and out that
-         changed nothing leaves the file saved */
-      function storedNow(){
-        try{return JSON.stringify([getVal(),getHtml?getHtml():null,
-          getParas?getParas():null]);}catch(e){return null;}
-      }
-      var wasStored=storedNow();
       var w=readNow();
       setVal(w.v,w.r,w.ps);
       /* A typed \label is lifted onto what it names (a caption's figure, an
@@ -4693,7 +4732,7 @@
       /* (a note's words are the note's: its own hook kept them) */
       if(txOwnA(el)) return;
       fitTexts(layer,s2,true);
-      if(lifted||shpGone||wasStored===null||storedNow()!==wasStored)
+      if(lifted||shpGone||openStored===null||storedNow()!==openStored)
         markDirty();
     });
     /* Auto-bullets on any paragraph. "- ", "* " or "• " typed at the start
@@ -5084,6 +5123,10 @@
       if(cut){
         var del=function(){
           var done=false;
+          /* (with changes tracked the words cut stay, struck through) */
+          if(el.classList.contains('lb-tx')&&lbTrackOn()){
+            lbTrackDelete(el,'deleteByCut');return true;}
+          if(el.classList.contains('lb-tx')&&lbTblMixDel(el)) return true;
           edOp(el,function(){
             done=document.execCommand('delete',false,null);
             paraNormalize(el);});

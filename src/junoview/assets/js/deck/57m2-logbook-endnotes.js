@@ -166,6 +166,8 @@
     markDirty();
     lbSettleSoon(0);
     lbFollowCaret();
+    /* the note is typed clear of the view's foot, where the message is */
+    lbCaretReveal(true);
     toast('Endnote '+lbEnRoman(n||1)+': type the note. Double-click its number to go back',5000);
   }
   /* a mark's note, or a note's mark: [section key, paragraph index] */

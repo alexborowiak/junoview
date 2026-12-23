@@ -94,9 +94,8 @@ def test_logbook_colour_and_painter_controls_are_together(page):
     pg, _, _ = page
     _new_logbook(pg)
     pg.keyboard.type("Words")
-    # the row is a button wider, and below about 1395 px the Clipboard group
-    # is folded
-    pg.set_viewport_size({"width": 1400, "height": 860})
+    # in a narrower window the Clipboard group is folded
+    pg.set_viewport_size({"width": 1600, "height": 860})
     pg.wait_for_timeout(500)
     positions = pg.evaluate("""() => {
       const rect=id=>document.getElementById(id).getBoundingClientRect();
@@ -602,14 +601,15 @@ def test_citations_in_the_text_and_a_reference_list(page):
     time.sleep(1)
     pg.keyboard.press("Escape")
     time.sleep(0.6)
-    # ...the saved words keep the keys; the list follows the numbers
+    # ...the saved words keep the keys; the list follows the numbers, and
+    # a plain line stands after it to write on from
     assert _deck(pg, "p.flow.text") == (
         "The ocean warms [@lee2019] and salinity changes [@smith2020].\n"
         "References\n1. Lee, Park (2019). Salinity.\n"
-        "2. Smith (2020). Ocean heat. Nature.")
+        "2. Smith (2020). Ocean heat. Nature.\n")
     sts = pg.evaluate("[...document.querySelectorAll('.lb-live .lb-tx p')]"
                       ".map(p=>p.dataset.st||'')")
-    assert sts == ["", "bibh", "bib", "bib"]
+    assert sts == ["", "bibh", "bib", "bib", ""]
     # Author and year: every citation and the list follow
     pg.select_option("#lb-cite-style", "ay")
     time.sleep(1)
@@ -767,7 +767,7 @@ def test_a_page_has_versions_of_its_words(page):
     # keep the one on show: the versions are gone, its words stay
     pg.evaluate("document.querySelector('#film-list .lb-verb').click()")
     time.sleep(0.4)
-    _menu_click(pg, "Keep this one")
+    _menu_click(pg, "Keep only this version")
     assert _deck(pg, "!p.lbver") and "NEW VERSION" in _deck(pg, "p.flow.text")
     assert "data-ver" not in (_deck(pg, "p.flow.html||''"))
 

@@ -4053,9 +4053,13 @@
           if(!at.rep) r0.collapse(false);
           var ed=activeTextEditable(),
             p0=ed&&paraAt(ed,r0.startContainer,r0.startOffset),
-            first=p0&&paraAtStart(p0,r0.startContainer,r0.startOffset);
+            first=p0&&paraAtStart(p0,r0.startContainer,r0.startOffset),
+            /* a display equation with a line to itself: a space after it
+               would be drawn as an empty line under it */
+            lone=disp.checked&&p0&&!String(p0.textContent||'')
+              .replace(/[\s\u200b]/g,'');
           try{document.execCommand('insertText',false,
-            at.rep?txt:(first?'':' ')+txt+' ');}catch(e){}
+            at.rep?txt:(first?'':' ')+txt+(lone?'':' '));}catch(e){}
           if(ed&&num) edOp(ed,function(){
             paraTouched(ed,true).filter(eqIsPara).slice(-1).forEach(function(p){
               p.setAttribute('data-eqn','1');

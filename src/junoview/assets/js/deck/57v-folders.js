@@ -371,8 +371,10 @@
      rename, a delete and a move within the project are its steps too:
      a step is the files as they were, or a `run` that puts one back.
      While the page is up, Undo is only this (10-decks.js histOnFiles):
-     the file behind it may be another project's. */
-  var folderUndos=[],folderUndoHold=0;
+     the file behind it may be another project's. A step undone comes back
+     with Redo, when every file it was of is there both before and after
+     (a move, a new folder; not a delete, nor a `run`). */
+  var folderUndos=[],folderRedos=[],folderUndoHold=0;
   function folderSnap(name){
     if(pres&&pres.name===name) return JSON.stringify(pres);
     var raw=draftGet(name);
@@ -387,15 +389,22 @@
   }
   function folderUndoKeep(u){
     if(folderUndoHold) return;
+    folderRedos=[];
     folderUndos.push(u);
     if(folderUndos.length>20) folderUndos.shift();
     updateUndoBtns();
   }
-  function folderUndo(){
-    var u=folderUndos.pop();
+  function folderUndo(redo){
+    var u=(redo?folderRedos:folderUndos).pop();
     if(!u) return '';
+    if(u.run){
+      folderRedos=[];updateUndoBtns();
+      try{u.run();}catch(e){}return u.label;}
+    var back={},all=Object.keys(u.snaps).every(function(n){
+      return !!(back[n]=folderSnap(n));});
+    if(all) (redo?folderUndos:folderRedos).push({label:u.label,snaps:back});
+    else folderRedos=[];
     updateUndoBtns();
-    if(u.run){try{u.run();}catch(e){}return u.label;}
     Object.keys(u.snaps).forEach(function(n){
       var d=null;
       try{d=JSON.parse(u.snaps[n]);}catch(e){d=null;}
@@ -2116,15 +2125,17 @@
      with a mouse in a list here. */
   var fdpPick=null,fdpDrag=null,fdpSay='',fdpSayUndo=false;
   var fdpSettingsOpen=false;
-  function fdpUndo(){
-    var l=folderUndo();
+  function fdpRedo(){fdpUndo(true);}
+  function fdpUndo(redo){
+    redo=redo===true;
+    var l=folderUndo(redo),did=redo?'Redone: ':'Undone: ';
     fdpPick=null;
     /* what it undid said something was done that no longer is */
     toastAway();
-    fdpSay=l?('Undone: '+l):'Nothing to undo on this page';
+    fdpSay=l?did+l:'Nothing to '+(redo?'redo':'undo')+' on this page';
     if($('#deck-folder')) folderPageDraw();
     else {
-      if(l) toast('Undone: '+l);
+      if(l) toast(did+l);
       fdpSay='';renderPresTabs();
     }
   }
@@ -2136,6 +2147,7 @@
     var ff=$('#deck-folder-foot');
     if(ff) ff.remove();
     fdpFor='';
+    ssSet(FDP_UP_KEY,'');
     fdpPick=null;fdpDragEnd();
     updateUndoBtns();
     document.removeEventListener('keydown',folderPageKey,true);
@@ -2159,6 +2171,14 @@
   }
   /* Covers the thumbnails as well as the slide: the page is about every
      file, and one file's slides beside it would suggest otherwise. */
+  /* where a page over the slide ends on the right: at the toolbar, when
+     that stands down the side, whose buttons the page needs in reach */
+  function pageRightEdge(right){
+    var et=$('#edit-tools');
+    if(!et||!deckEl.classList.contains('rbn-side')) return right;
+    var r=et.getBoundingClientRect();
+    return r.width&&r.height?Math.min(right,r.left):right;
+  }
   function folderPageFit(){
     var ov=$('#deck-folder'),st=$('#deck-stage');
     if(!ov||!st) return;
@@ -2178,7 +2198,15 @@
       if(rb.height) bottom=Math.min(bottom,rb.top); else rb=null;
     }
     ov.style.position='fixed';
-    ov.style.left=left+'px';ov.style.width=(rs.right-left)+'px';
+    ov.style.left=left+'px';
+    ov.style.width=(pageRightEdge(rs.right)-left)+'px';
+    /* its words stand clear of the Files tab on the window's edge, which
+       only a file with no thumbnails has made room for (app.css) */
+    var tw=parseFloat(getComputedStyle(document.body)
+      .getPropertyValue('--deck-tab-w'))||0;
+    ov.style.boxSizing='border-box';
+    ov.style.paddingLeft=Math.max(0,tw
+      -(left-deckEl.getBoundingClientRect().left))+'px';
     ov.style.top=top+'px';ov.style.height=(bottom-top)+'px';
     /* The thumbnails' footer (Add slide, Section) runs on beside the tabs
        and would show under the page's corner, so a patch of the page
@@ -2209,6 +2237,57 @@
     ['#edit-tools','#deck-stage','.dc-film','#deck-sheets'].forEach(
       function(sel){var e=$(sel);if(e) fdpRO.observe(e);});
   }
+  /* ---- The keys of the picked row ----
+     F2 renames it, Delete deletes it (or the ticked files; asked first),
+     Enter opens it, Up and Down pick the next, and Ctrl+Y or Ctrl+Shift+Z
+     is Redo: wherever on the page the focus is, since a press on a row
+     draws the list again and leaves the focus on none. True when the key
+     was one of these. */
+  function fdpRowKey(e){
+    var t=e.target,k=e.key,nm=fdpName();
+    if(!nm||fdpPick||fdpDrag||e.altKey) return false;
+    if(t&&t.closest&&t.closest('input:not(.fdp-tick),textarea,select,'
+      +'[contenteditable="true"],summary')) return false;
+    if(e.ctrlKey||e.metaKey){
+      if(k.toLowerCase()!==(e.shiftKey?'z':'y')||!folderRedos.length) return false;
+      fdpRedo();return true;
+    }
+    if(e.shiftKey) return false;
+    if(k==='Delete'&&fdpTicked().length){fdpTickDelete(nm);return true;}
+    var rows=$$('#deck-folder .fdp-files [data-key]').filter(function(r){
+        return r.offsetParent&&r.dataset.key!=='g:images';}),
+      at=-1,own=t&&t.closest&&t.closest('#deck-folder [data-key]');
+    /* a row the Tab key stands on has the keys, not the one picked */
+    var key=(own&&own.dataset.key)||pjtSel;
+    rows.forEach(function(r,i){if(r.dataset.key===key) at=i;});
+    if(at<0) return false;
+    if(k==='ArrowDown'||k==='ArrowUp'){
+      /* (large icons stand in a grid, where Up is not the one before) */
+      if($('#deck-folder .fdp-icons')) return false;
+      var r=rows[at+(k==='ArrowDown'?1:-1)];
+      if(!r) return true;
+      var go=r.tabIndex>=0?r:r.querySelector('.ct-go');
+      if(own&&go) go.focus({preventScroll:true}); else if(own) t.blur();
+      fdpPicked(r.dataset.key);
+      r.scrollIntoView({block:'nearest'});
+      return true;
+    }
+    var id=key.slice(2);
+    if(k==='F2'){projRename(nm,key);return true;}
+    if(k==='Delete'){
+      if(key.indexOf('d:')===0) projDeleteDeck(nm,id);
+      else if(key.indexOf('f:')===0) projDeleteFile(nm,id);
+      else if(key.indexOf('a:')===0) albDelete(nm,id);
+      else if(key.indexOf('p:')===0) projDeleteDir(nm,id);
+      else return false;
+      return true;
+    }
+    /* Enter on a button is the button's */
+    if(k==='Enter'&&key.indexOf('p:')!==0
+       &&!(t&&t.closest&&t.closest('button,a,[data-key]'))){
+      projTabShow(nm,key);return true;}
+    return false;
+  }
   function folderPageKey(e){
     var ov=$('#deck-folder');
     if(!ov) return;
@@ -2232,6 +2311,11 @@
       '.bnd-pick,.deck-dlg,.aa-dlg,[role="dialog"]'))) return;
     /* ...and the menu shut first, by its own handler, which said so */
     if(e.key==='Escape'&&e.defaultPrevented) return;
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
+       &&(e.key||'').toLowerCase()==='f'&&typeof cmdFindWords==='function'){
+      e.preventDefault();e.stopPropagation();cmdFindWords('');return;}
+    if(e.key!=='Escape'&&fdpRowKey(e)){
+      e.preventDefault();e.stopPropagation();return;}
     if(e.key==='Escape'){
       e.preventDefault();e.stopPropagation();
       if(fdpDrag){fdpDragEnd();return;}
@@ -2262,6 +2346,19 @@
   /* the folder the page shows: the one whose file is on screen, or one
      opened with none of its files in this browser (folderPageAlone) */
   var fdpFor='',fdpTabWas='';
+  /* File control up over a file comes back over it after a reload: the
+     project is noted for the visit while the page is up, and read once, by
+     the file the address opens first (55 deckOpen). */
+  var FDP_UP_KEY='sempres-files:'+SCOPE;
+  var fdpWas=/^#\/pres\//.test(location.hash)?ssGet(FDP_UP_KEY)||'':'';
+  function fdpBackSoon(name){
+    if(!fdpWas) return;
+    setTimeout(function(){
+      if(!fdpWas||deckEl.hidden||mode!=='edit'||pres.name!==name) return;
+      var nm=fdpWas;fdpWas='';
+      if(binderOn()===nm) folderPage();
+    },0);
+  }
   function fdpName(){return binderOn()||fdpFor;}
   function folderPage(nmFor){
     var nm=(typeof nmFor==='string'&&nmFor)||binderOn();
@@ -2270,6 +2367,7 @@
     /* a file of several presentations, a file for each (folderOneEach) */
     folderOneEach(nm);
     fdpFor=nm;
+    ssSet(FDP_UP_KEY,nm);
     if(typeof partsClose==='function') partsClose();
     overviewClose();
     var ov=document.createElement('div');
@@ -2312,6 +2410,13 @@
       if(fdpPick&&!(e.target.closest&&e.target.closest('input,select,textarea'))){
         if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();}
       }
+    });
+    /* a press on a row leaves the focus on the page, not on the button
+       pressed before it, which Enter would press again */
+    ov.addEventListener('click',function(e){
+      var c=$('#fdp-col'),a=document.activeElement;
+      if(c&&a&&!ov.contains(a)&&e.target.closest
+         &&e.target.closest('[data-key]')) c.focus({preventScroll:true});
     });
     folderPageDraw();
     updateUndoBtns();
@@ -2614,7 +2719,7 @@
     }
     if(none){
       col.appendChild(fdpEl('p','fdp-none fdp-empty','This project is empty. '
-        +'Make a file with the buttons above, or Add files.'));
+        +'Make a file, or press Add files.'));
       foot();
       return;
     }
@@ -3557,8 +3662,8 @@
     var ul=fdpEl('div','ct-list fdp-files');
     ul.setAttribute('role','list');
     if(!b.members.length){
-      var none=fdpEl('p','fdp-none','This project is empty. Make a file '
-        +'with the buttons above, or Add files.');
+      var none=fdpEl('p','fdp-none','This project is empty. '
+        +'Make a file, or press Add files.');
       /* in line with the files' names, past the tick and the arrow */
       none.style.paddingLeft=(FDP_TICK+FDP_CHEV)+'px';
       ul.appendChild(none);
@@ -4031,7 +4136,18 @@
   }
   /* Deleted for good, asked first, or only taken out of the project. A
      file kept outside it (linked in) is deleted there too. */
-  function fdpDelete(nm,m){
+  /* a project's own file deleted from Home or a list of files: out of the
+     project's list too, which would otherwise keep a row for a file that
+     is nowhere. False when no project has it as its own. */
+  function fdpDeleteOwned(deck,then){
+    var bn=binderOwnOf(deck),m=bn&&((binderRec(bn)||{}).members||[])
+      .filter(function(x){return x.deck===deck&&x.own;})[0];
+    if(!m) return false;
+    fdpDelete(bn,m,then);
+    return true;
+  }
+  /* `then`: once it is gone, taken out, or back again */
+  function fdpDelete(nm,m,then){
     var sn=binderShort(nm,m),d=folderDeck(m.deck);
     var lb=d&&presKind(d)==='logbook',nt=d&&presKind(d)==='notes',
       n=nt?(d.cards||[]).length:d&&presKind(d)==='starboard'?0
@@ -4046,8 +4162,10 @@
         ?'starboard':'presentation'),danger:true},
       function(y){
         if(y==='alt'&&!m.own){
-          binderRemove(nm,m.deck,true);setTimeout(folderPageDraw,0);return;}
-        if(y==='alt'){fdpSaveOwn(nm,m);return;}
+          binderRemove(nm,m.deck,true);setTimeout(folderPageDraw,0);
+          if(then) then();
+          return;}
+        if(y==='alt'){fdpSaveOwn(nm,m);if(then) then();return;}
         if(y!==true) return;
         flushTextEdits();
         /* the project and the file as they were: Undo puts both back */
@@ -4056,8 +4174,10 @@
           binderRemove(nm,m.deck,true);
           deletePresByName(m.deck,sn);
         });
-        toastUndo('Deleted \u201c'+sn+'\u201d','Undo',fdpUndo);
+        toastUndo('Deleted \u201c'+sn+'\u201d','Undo',function(){
+          fdpUndo();if(then) then();});
         setTimeout(folderPageDraw,0);
+        if(then) then();
       });
   }
   /* FILE > DELETE in a binder: its own file on screen goes as File

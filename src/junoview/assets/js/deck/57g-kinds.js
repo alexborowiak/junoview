@@ -70,7 +70,7 @@
          (Running late skips those), a scrolling page of slides, a handout
          or some of its slides */
       '.rbn-spacing','#pr-here','#pl-here','#pr-hide','#hm-optional',
-      '#pr-scroll','.rbn-handouts','#mi-pptx-some','#deck-late',
+      '#pr-scroll','#pl-scroll','.rbn-handouts','#mi-pptx-some','#deck-late',
       /* nor a phone's Next and Back */
       '#deck-phone']};
   /* A logbook's ribbon follows Word's: Home is Clipboard, Font, Paragraph
@@ -372,6 +372,9 @@
       e.stopPropagation();
       var t=$('#tx-strip [data-tool="text"]');
       if(t) t.click();
+      /* what is typed now is the box's, as on a slide, not the page's */
+      var tx=tool==='text'&&lbEditor();
+      if(tx){lbCaretNote();tx.blur();}
     });
     var eq=$('#lb-equation');
     if(eq) eq.addEventListener('click',function(e){

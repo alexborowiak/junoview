@@ -10,6 +10,13 @@
      a page without the map gets ''-icons, never a dead script. */
   var bic=function(k){return (window.SemIcons||{})[k]||'';};
 
+  /* The width a menu may use. The page keeps room for its scrollbar at the
+     right, and nothing is painted there, not even a fixed menu. */
+  function viewW(){
+    var b=document.body.getBoundingClientRect().right;
+    return b>0?Math.min(window.innerWidth,Math.round(b)):window.innerWidth;
+  }
+
   /* ================= app state ================= */
   var APP={mode:'static',token:'',root:'',project:{presentations:[],recent:[]}};
   var appEl=document.getElementById('app-data');
@@ -1177,6 +1184,7 @@
        welcome screen itself. Hiding it lets the welcome own the window. */
     var wasWelcoming=document.body.classList.contains('welcoming');
     document.body.classList.toggle('welcoming',welcoming);
+    placeDocToast();
     /* junoview.com's Home scrolls inside #welcome, so the root's stable
        gutter would be an empty strip beside its scrollbar (app.css
        html.jv-home). Use a class on the root, never html:has()
@@ -1723,7 +1731,7 @@
       var s=menu.style;
       s.position='fixed';s.zIndex='240';s.right='auto';s.bottom='auto';
       var r=btn.getBoundingClientRect(),mw=menu.offsetWidth||170;
-      s.left=Math.max(8,Math.min(r.left,window.innerWidth-mw-8))+'px';
+      s.left=Math.max(8,Math.min(r.left,viewW()-mw-8))+'px';
       /* under its button always: a window too short scrolls it */
       var top=r.bottom+4;
       s.top=top+'px';
@@ -1848,13 +1856,18 @@
         tabEdges();return;}
       var sr=strip.getBoundingClientRect();
       if(!sr.width){tabEdges();return;}
-      var cr=cur.getBoundingClientRect();
-      /* a tab half in sight is left where it is: one pressed at the edge
-         would otherwise slide the row from under the pointer */
-      var seen=Math.min(cr.right,sr.right)-Math.max(cr.left,sr.left);
-      if(cr.width&&seen>=cr.width/2){tabEdges();return;}
+      var cr=cur.getBoundingClientRect(),end=cr.right;
+      /* a project's close button stands after its name */
+      var x=cur.nextElementSibling;
+      if(x&&x.classList.contains('tg-repo-close'))
+        end=Math.max(end,x.getBoundingClientRect().right);
+      /* a tab half in sight is left where it is under the pointer: one
+         pressed at the edge would otherwise slide away from it */
+      var seen=Math.min(end,sr.right)-Math.max(cr.left,sr.left);
+      if(cr.width&&seen>=(end-cr.left)/2&&strip.matches(':hover')){
+        tabEdges();return;}
       if(cr.left<sr.left) strip.scrollLeft-=sr.left-cr.left;
-      else if(cr.right>sr.right) strip.scrollLeft+=cr.right-sr.right;
+      else if(end>sr.right) strip.scrollLeft+=end-sr.right;
       tabEdges();
     });
   }
@@ -2941,10 +2954,10 @@
     s.position='fixed';s.zIndex='240';
     var pw=p.offsetWidth||260,ph=p.offsetHeight||0;
     if(filesAt()==='side'&&anchor&&anchor.closest&&anchor.closest('.presrail')){
-      s.left=Math.min(r.right+6,window.innerWidth-pw-8)+'px';
+      s.left=Math.min(r.right+6,viewW()-pw-8)+'px';
       s.top=Math.max(8,Math.min(r.top,window.innerHeight-ph-8))+'px';
     } else {
-      s.left=Math.max(8,Math.min(r.left,window.innerWidth-pw-8))+'px';
+      s.left=Math.max(8,Math.min(r.left,viewW()-pw-8))+'px';
       s.top=Math.max(8,Math.min(r.bottom+4,window.innerHeight-ph-8))+'px';
     }
     document.addEventListener('pointerdown',tgPanelOutside,true);
@@ -3297,7 +3310,7 @@
     tmFrom=el;
     tmEl.hidden=false;
     var s=tmEl.style,w=tmEl.offsetWidth,h=tmEl.offsetHeight;
-    s.left=Math.max(8,Math.min(x,window.innerWidth-w-8))+'px';
+    s.left=Math.max(8,Math.min(x,viewW()-w-8))+'px';
     s.top=Math.max(8,Math.min(y,window.innerHeight-h-8))+'px';
     document.addEventListener('pointerdown',tmOutside,true);
     window.addEventListener('keydown',tmKey,true);
@@ -3332,7 +3345,7 @@
     });
     tmFrom=from;tmEl.hidden=false;
     var s=tmEl.style,w=tmEl.offsetWidth,h=tmEl.offsetHeight;
-    s.left=Math.max(8,Math.min(x,window.innerWidth-w-8))+'px';
+    s.left=Math.max(8,Math.min(x,viewW()-w-8))+'px';
     s.top=Math.max(8,Math.min(y,window.innerHeight-h-8))+'px';
     document.addEventListener('pointerdown',tmOutside,true);
     window.addEventListener('keydown',tmKey,true);
@@ -3410,7 +3423,7 @@
     tmEl.hidden=false;
     btn.setAttribute('aria-expanded','true');
     var r=btn.getBoundingClientRect(),st=tmEl.style,w=tmEl.offsetWidth;
-    st.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';
+    st.left=Math.max(8,Math.min(r.right-w,viewW()-w-8))+'px';
     st.top=(r.bottom+4)+'px';
     document.addEventListener('pointerdown',tmOutside,true);
     window.addEventListener('keydown',tmKey,true);
@@ -5391,7 +5404,7 @@
        + Open, at the tab row's right end, has it end there */
     var home=!!(btn&&btn.closest('#welcome'));
     s.left=Math.max(8,Math.min(side?r.right+6:home?r.left:r.right-pw,
-      window.innerWidth-pw-8))+'px';
+      viewW()-pw-8))+'px';
     s.top=Math.max(8,Math.min(side?r.top:r.bottom+4,
       window.innerHeight-ph-8))+'px';
     document.addEventListener('pointerdown',opOutside,true);
@@ -5835,6 +5848,10 @@
     if(routeTimer) clearTimeout(routeTimer);
     routeTimer=setTimeout(function(){
       if(!pendingRoute||!routeMet(pendingRoute)) return;
+      /* a presentation opened meanwhile is the newer place to be
+         (updateHash, which says so a frame after it opens) */
+      if(routeParse(pendingRoute)[0]==='doc'&&APP.deckState
+         &&APP.deckState()){pendingRoute=null;return;}
       applyHash(pendingRoute);
       if(!routeWaits) pendingRoute=null;
     },250);
@@ -6080,7 +6097,12 @@
     applyFilters(stem);renderPagesBtn();scheduleSaveLayout();
     if(scroll!==false&&sid){
       var sh=APP.shells[stem];
-      var sec=sh&&sh.el&&sh.el.querySelector('.section[data-sec="'+sid+'"]');
+      /* the first page also holds the title above its section, so a page
+         is shown from the first section it holds */
+      var on=sh&&sh.el?pageRuns(sh.el).filter(function(r){
+        return r.sid===sid;})[0]:null;
+      var sec=sh&&sh.el&&sh.el.querySelector(
+        '.section[data-sec="'+(on?on.sids[0]:sid)+'"]');
       if(sec) sec.scrollIntoView({block:'start'});
     }
   }
@@ -7734,7 +7756,7 @@
       m.hidden=false;b.setAttribute('aria-expanded','true');
       var r=b.getBoundingClientRect();
       m.style.top=(r.bottom+6)+'px';
-      m.style.left=Math.max(6,Math.min(r.left,window.innerWidth-210))+'px';
+      m.style.left=Math.max(6,Math.min(r.left,viewW()-210))+'px';
     });
     m.addEventListener('click',function(e){e.stopPropagation();});
     document.addEventListener('click',function(e){
@@ -8150,6 +8172,24 @@
     return TREE_FILL[cks[0]]||TREE_FILL[it.kind]||'#4a5564';
   }
   var TSVGNS='http://www.w3.org/2000/svg';
+  /* The lanes as drawn. A cell with no line to any other (most notes) says
+     nothing about the tree's shape, and a notebook has many: side by side
+     in the first lane they would make the map several times wider than the
+     tree, and so too small to read once fitted. They go under it, in rows
+     no wider than its widest lane. */
+  function treeLanes(g){
+    var tied=Object.create(null),lanes=[],loose=[],wide=4;
+    g.parents.forEach(function(ps,i){
+      ps.forEach(function(p){tied[p]=tied[i]=1;});});
+    g.lanes.forEach(function(lane){
+      var on=lane.filter(function(i){return tied[i];});
+      loose=loose.concat(lane.filter(function(i){return !tied[i];}));
+      if(on.length) lanes.push(on);
+      wide=Math.max(wide,on.length);
+    });
+    for(var k=0;k<loose.length;k+=wide) lanes.push(loose.slice(k,k+wide));
+    return lanes;
+  }
   /* host-scoped: works for any tree (docs shells and the deck's trace
      tree). rAF can be throttled (background tab / headless) and late
      content (MathJax, image decode) shifts nodes — the timer pass
@@ -8396,7 +8436,7 @@
     var ro=window.ResizeObserver
       ?new ResizeObserver(function(){relayoutTreeHost(host);}):null;
     mount._ro=ro;
-    g.lanes.forEach(function(lane){
+    treeLanes(g).forEach(function(lane){
       var laneEl=document.createElement('div');laneEl.className='tree-lane';
       lane.forEach(function(ti){
         var nd=nodes[ti];
@@ -10111,6 +10151,9 @@
       if(APP_KEYS[i].k!==combo) continue;
       var el=$(APP_KEYS[i].sel);
       if(!el||el.hidden||el.disabled) return;
+      /* a collection has no raw cells and no tree (renderFilterExtras) */
+      var look=el.closest('#ab-look');
+      if(look&&look.hidden) return;
       e.preventDefault();el.click();
       return;
     }
@@ -11280,6 +11323,14 @@
       t.appendChild(a);
     }
     t.hidden=false;
+    placeDocToast();
+    clearTimeout(t._tm);
+    t._tm=setTimeout(function(){t.hidden=true;},ms||6500);
+  }
+  /* how high the message sits, by what is at the foot of the page: asked
+     as it is shown, and again as Home opens or closes under it */
+  function placeDocToast(){
+    var t=$('#doc-toast'); if(!t||t.hidden) return;
     /* sits over the editor's own message when that is up, so the two do
        not overlap, and over the bar under the slide, whose tabs and + Add
        are pressed while a message is up */
@@ -11307,8 +11358,6 @@
       if(tr2.bottom>dr.top-4&&tr2.top<dr.bottom)
         t.style.bottom=Math.round(window.innerHeight-dr.top+8)+'px';
     }
-    clearTimeout(t._tm);
-    t._tm=setTimeout(function(){t.hidden=true;},ms||6500);
   }
   function closeNoteDlg(){
     var e=noteEls(); if(e.dlg) e.dlg.hidden=true;
@@ -12794,6 +12843,9 @@
      scrollTop. The readout says "Zoom N%". 100% is the plot at the size
      the viewer already fits to the screen. ---- */
   var FM_MIN=0.5,FM_MAX=8,fmZoom=1;
+  /* how far a picture is drawn up to fill the screen at 100%. A live
+     embed lays itself out, so it stays at 1. */
+  var fmBase=1;
   /* Pin the wrapper to the size the plot settles at when it is fitted, in
      px. Without this the figure keeps `max-width:100%` of a box that is
      itself shrink-to-fit, so every zoom step just re-clamps it against a
@@ -12807,17 +12859,25 @@
     var z=fmZoom; fmZoom=1;
     sc.style.removeProperty('--fmz');
     var r=sc.getBoundingClientRect();
+    fmBase=1;
     if(r.width>1&&r.height>1){
       sc.style.width=Math.ceil(r.width)+'px';
       sc.style.height=Math.ceil(r.height)+'px';
+      /* the room is the window less the bar's own band, above and below */
+      if(sc.querySelector('img,svg')&&!sc.querySelector(
+          'iframe,canvas,.js-plotly-plot,.plotly-graph-div,.vega-embed'))
+        fmBase=Math.max(1,Math.min(
+          (window.innerWidth*0.96-90)/r.width,
+          (window.innerHeight-132)/r.height));
     }
     fmZoom=z; fmApply();
   }
   function fmApply(){
     var host=$('#figmax'),sc=$('#figmax-scale'),v=$('#figmax-zval');
     if(!host||!sc) return;
-    if(fmZoom===1) sc.style.removeProperty('--fmz');
-    else sc.style.setProperty('--fmz',fmZoom);
+    var fz=fmZoom*fmBase;
+    if(fz===1) sc.style.removeProperty('--fmz');
+    else sc.style.setProperty('--fmz',fz);
     host.classList.toggle('zoomed',fmZoom>1);
     if(v){
       v.textContent=Math.round(fmZoom*100)+'%';
@@ -12864,7 +12924,7 @@
     activateOutputs(sc,true);
     /* every figure opens at 100% — a zoom carried over from the last one
        is a plot that opens already scrolled off its own edge */
-    fmZoom=1;fmApply();
+    fmZoom=1;fmBase=1;fmApply();
     box.scrollLeft=0;box.scrollTop=0;
     /* a fullscreen document keeps its own top layer — the overlay must
        live inside it or it paints underneath */
@@ -13182,7 +13242,7 @@
     document.body.appendChild(m);
     var r=owner.getBoundingClientRect();
     m.style.top=Math.min(window.innerHeight-m.offsetHeight-6,r.bottom+5)+'px';
-    m.style.left=Math.max(6,Math.min(r.left,window.innerWidth-m.offsetWidth-6))+'px';
+    m.style.left=Math.max(6,Math.min(r.left,viewW()-m.offsetWidth-6))+'px';
     labelMenu=m;labelMenuOwner=owner;
     owner.setAttribute('aria-expanded','true');
   }
@@ -14672,7 +14732,7 @@
     var top=r.bottom+6;
     if(top+mh>window.innerHeight-6) top=Math.max(6,r.top-6-mh);
     m.style.top=top+'px';
-    m.style.left=Math.max(6,Math.min(r.left,window.innerWidth-mw-6))+'px';
+    m.style.left=Math.max(6,Math.min(r.left,viewW()-mw-6))+'px';
     btn.setAttribute('aria-expanded','true');
     jvqMenuEl=m;
     var first=m.querySelector('.jvq-row.on')||m.querySelector('.jvq-row');
@@ -15674,7 +15734,8 @@
     }
     summary.textContent=n?(n+' section'+(n===1?'':'s')+', '+nc+' cell'
         +(nc===1?'':'s'))
-      :'Nothing to make slides from'
+      :(scope==='marks'&&!could?'No cell is pinned or labelled'
+        :'Nothing to make slides from')
         +(could?': tick Tables or Code cells to use those':'');
     /* and Create waits until there is something to make */
     var cr=$('#auto-slides-create');
@@ -25214,6 +25275,10 @@
        page */
     function offlineReady(){
       var K=WEBKEY+':offline-ready';
+      /* never over a file being worked on, a talk or a guide: said the
+         next time the page opens */
+      if(document.querySelector('#deck:not([hidden])')) return;
+      if(APP.guideState&&APP.guideState()) return;
       try{if(localStorage.getItem(K)) return;
         localStorage.setItem(K,'1');}catch(e){}
       /* what is held is the app, Python and MathJax: R, Mermaid and a

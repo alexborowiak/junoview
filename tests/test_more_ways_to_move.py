@@ -776,8 +776,8 @@ def test_the_ribbon_fit_after_the_third_pass(out):
     # each still fits the 76px
     assert "      if(dead) res.fin=why;" in out      # rbnReadoutCalc
     assert "    if(val.hidden!==!c.fin) val.hidden=!c.fin;" in out
-    assert "    var why=!picked?'no selection'" in out
-    assert "        +(!picked?'select something on the slide first'" in out
+    assert "      var why=own?own:!picked?'no selection'" in out
+    assert "          :!picked?'select something on the slide first'" in out
     assert "    btn.setAttribute('data-title',btn.title);" in out
     # [11] a group's name is its caption's own words, less any readout
     assert "  function rbnGroupName(g){" in out

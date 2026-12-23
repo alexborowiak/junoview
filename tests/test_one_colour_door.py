@@ -81,7 +81,8 @@ def test_the_quick_row_is_the_colours_you_last_used(out):
     assert "      if(out.length>=6||seen[ref]) return;" in out
     assert "      var row=quickRow();" in out
     assert "          b.style.background=tokVal(ref);" in out
-    assert "          b.title=colorLabel(ref)" in out
+    # ...each named by what it colours, as the button over it is
+    assert "        +': '+colorLabel(b.dataset.c);" in out
     # a deck reference stays a reference, so a recent that is the accent
     # still follows the deck
     assert "  function colorLabel(str){" in out

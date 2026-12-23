@@ -734,6 +734,7 @@
       }catch(e){}
     }
     if(Object.keys(fnStore).length) pr.lbfn=fnStore;
+    if(lbHeadNoOff(secs)) pr.lbhn=1;
     var g=lbMarginsFor(pr,pw,ph);
     var keyOf=[];
     secs.forEach(function(s,i){
@@ -783,6 +784,21 @@
     return {pr:pr,lost:Object.keys(lost).map(function(k){
       return lost[k]+' '+k+(lost[k]===1||/\(/.test(k)?'':'s');}),pics:pics,
       secs:secs.length,pend:pend};
+  }
+  /* The number a numbered heading goes out with is words before it (57j).
+     Where every heading has the one it would be given, the words go and
+     the headings are numbered (pres.lbhn), so they count on from here. */
+  function lbHeadNoOff(secs){
+    var hc=[0,0,0],hs=[];
+    var all=secs.every(function(s){return s.ps.every(function(p){
+      if(!/^h[123]$/.test(p.st||'')||p.obj) return true;
+      var no=refHeadNo(hc,p.st)+'\u2002';
+      hs.push([p,no.length]);
+      return String(p.h||'').slice(0,no.length)===no;
+    });});
+    if(!all||!hs.length) return false;
+    hs.forEach(function(x){x[0].h=x[0].h.slice(x[1]);});
+    return true;
   }
   /* the margins' box, for a logbook not yet on screen */
   function lbMarginsFor(pr,pw,ph){

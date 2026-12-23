@@ -713,9 +713,11 @@
       ownWas.push(ownState());
       if(ownWas.length>100) ownWas.shift();
       ownNext=[];
-      /* the button pressed may be drawn away: the note keeps the keys */
+      /* the button pressed may be drawn away: the note keeps the keys,
+         unless a pop-up still has them (Labels, for the next label) */
       setTimeout(function(){
-        if(done||root.contains(document.activeElement)) return;
+        var a=document.activeElement;
+        if(done||root.contains(a)||(a&&a.closest&&a.closest('.jn-menu'))) return;
         if(!root.hasAttribute('tabindex')) root.tabIndex=-1;
         try{root.focus({preventScroll:true});}catch(e){}
       },0);
@@ -2544,6 +2546,10 @@
       if(onRbn){
         var lab=document.getElementById('jn-sel-lab');
         if(lab) lab.textContent=B.sel.length?B.sel.length+' selected':'Selected';
+        /* the buttons are new ones, of the same names: the fit sizes them
+           again rather than finding nothing changed */
+        var sg=host.closest('.rbn-grp'),eb=$('#edit-tools');
+        if(B.sel.length&&sg){sg._rbnSized=null;if(eb) eb._fitKey=null;}
         if(typeof scheduleRibbonFit==='function') scheduleRibbonFit();
       }
       if(!B.sel.length) return;
@@ -2897,6 +2903,14 @@
         b.setAttribute('aria-pressed',String(w===v));
         if(off!==undefined&&b.hidden!==off){b.hidden=off;moved=true;}
       });
+      if(seg){
+        /* how many there are, for the tightest ribbon's two rows; and the
+           folded View button wears the icon of the view on now */
+        var nv=[].filter.call(seg.children,function(x){return !x.hidden;}).length;
+        seg.classList.toggle('jn-n5',nv>=5);
+        seg.classList.toggle('jn-n7',nv>=7);
+        jnViewIcon();
+      }
       var say=onPage&&document.getElementById('jn-sort-say');
       if(say&&say.textContent!==jnSortWords(jnPref('sort','mine'))){
         say.textContent=jnSortWords(jnPref('sort','mine'));moved=true;}

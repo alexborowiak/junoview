@@ -363,7 +363,7 @@ def test_every_surface_draws_the_same(open_deck, tmp_path):
     p2.wait_for_timeout(500)
     got = _differ(pg, png, p2.screenshot())
     p2.close()
-    assert got["blocks"] == 0 and got["thin"] < 0.01, got
+    assert got.get("blocks") == 0 and got["thin"] < 0.01, got
     # the standalone page's
     with pg.expect_download() as dl:
         pg.evaluate("document.getElementById('mi-html').click()")
@@ -447,8 +447,9 @@ def test_the_ribbon_keeps_to_its_row(open_deck):
     pg.set_viewport_size({"width": 1300, "height": 800})
     pg.wait_for_timeout(500)
     # a box with no text style has no Apply style (there is no style to
-    # give); Text effects is in the group, on its row
-    r = pg.evaluate("['fmt-styleall','fmt-tfx'].map(i=>{const r=document"
-                    ".getElementById(i).getBoundingClientRect();"
-                    "return [r.width,r.height]})")
-    assert r[0] == [0, 0] and r[1][0] > 0 and r[1][1] > 0, r
+    # give); Text effects is on the row, or in its group's own button there
+    r = pg.evaluate("""['fmt-styleall','fmt-tfx'].map(i=>{
+      const e=document.getElementById(i),f=e.closest('.rbn-grp')
+        .querySelector('.rbn-foldbtn'),w=e.offsetWidth;
+      return [w,f?f.offsetWidth:0]})""")
+    assert r[0][0] == 0 and max(r[1]) > 0, r

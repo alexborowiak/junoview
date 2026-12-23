@@ -374,7 +374,8 @@
     var gov=fmtGovernedSet();
     for(var a=b;a&&a!==document.body&&a.id!=='edit-tools';a=a.parentNode){
       if(!(a.id&&gov['#'+a.id])) continue;
-      if(!a.hidden) return '';
+      /* (shown itself, it can still be in a row that is put away) */
+      if(!a.hidden) continue;
       var ks=(FMT_KINDS['#'+a.id]||'').split(' ').filter(Boolean);
       var s0=pres.slides[cur],sel=selIdxs();
       if(!sel.length) return ks.length?cmdNeedSay(ks):'Select an object first';
@@ -578,9 +579,9 @@
     /* the open files' layout controls, on the list */
     ['#ot-files-side','#pr-files-top'].forEach(function(id){
       add($(id),'Open files',null,null);});
-    /* Open, on the same list */
-    ['#ot-plus','#pr-plus'].forEach(function(id){
-      add($(id),'Open files',null,null);});
+    /* Open, on the same list: one of the two that wear it */
+    var op=$('#ot-plus');
+    add(op&&cmdLive(op)?op:$('#pr-plus'),'Open files',null,null);
     /* the right-click menu's rows, then what wants a selection; a greyed
        control only where no live one has its name */
     cmdCtxIndex(out);
@@ -782,7 +783,10 @@
       list.appendChild(r);
     });
     /* and the words in the slides, and in the project's other files */
-    if(q){list.appendChild(cmdFindRow(q));cmdProjRows(list,q);}
+    if(q){
+      if(!cmdOnFiles()) list.appendChild(cmdFindRow(q));
+      cmdProjRows(list,q);
+    }
     var rr=inp.getBoundingClientRect();
     list.style.top=Math.round(rr.bottom+4)+'px';
     list.style.left=Math.round(Math.max(8,
@@ -805,7 +809,19 @@
   function cmdOnNotes(){
     return typeof isNotesPage==='function'&&isNotesPage();
   }
+  /* On File control the words are the project's: the rows below find them
+     in its files. Find & replace is of the file behind the page, out of
+     sight, so it is not offered there. */
+  function cmdOnFiles(){
+    return typeof histOnFiles==='function'&&histOnFiles();
+  }
   function cmdFindWords(q){
+    if(cmdOnFiles()){
+      var fi=$('#rbn-search-in');
+      if(fi){fi.focus();fi.value=q||'';
+        fi.dispatchEvent(new Event('input',{bubbles:true}));}
+      return;
+    }
     if(cmdOnNotes()&&typeof jnPageFind==='function'&&jnPageFind(q)) return;
     if(window.SemDeckFind) window.SemDeckFind(q);
   }
@@ -840,8 +856,10 @@
         .forEach(function(k){var f=d.flows[k];
           if(f) parts.push(f.html||f.text||'');});
       (d.cards||[]).forEach(function(c){
-        parts.push((c.title||'')+' '+(c.html||c.text||''));});
-      list.push({key:'d:'+m.deck,deck:1,name:binderShort(bn,m),
+        if(c.bin) return;
+        parts.push((c.title||'')+' '+(c.html||c.text||'')
+          +(c.items||[]).map(function(i){return ' \n '+(i.t||'');}).join(''));});
+      list.push({key:'d:'+m.deck,deck:1,kind:presKind(d),name:binderShort(bn,m),
         text:cmdPlainOf(parts.join(' \n '))});
     });
     (b.files||[]).forEach(function(f){
@@ -868,7 +886,8 @@
     hits.slice(0,8).forEach(function(h){
       var r=document.createElement('button');
       r.type='button';r.className='rbn-search-row rbn-search-file';
-      r.innerHTML=bic(h.f.deck?'present':'text')||bic('find');
+      r.innerHTML=(h.f.kind&&kindIconOf(h.f.kind))
+        ||bic(h.f.deck?'present':'text')||bic('find');
       var t=document.createElement('span');t.className='rbn-search-t';
       var nm=document.createElement('b');nm.textContent=h.f.name;
       t.appendChild(nm);

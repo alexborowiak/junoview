@@ -125,7 +125,7 @@ def test_the_collect_menu_never_runs_past_the_window():
     rule = css.split(".col-menu{", 1)[1].split("}", 1)[0]
     assert "max-width:min(320px,calc(100vw - 12px));" in rule
     menu = lift_fn(assets.deck_js(), "colMenu")
-    assert "window.innerWidth-mw-6" in menu
+    assert "-mw-6)))" in menu and "window.innerWidth" in menu
 
 
 def test_a_question_hides_what_it_does_not_ask_wherever_it_is_asked():
@@ -212,7 +212,7 @@ def test_the_summary_counts_sections_in_a_word():
       console.log(JSON.stringify({said:said}));
     """)
     assert out["said"] == ["9 sections, 18 cells", "1 section, 2 cells",
-                           "Nothing to make slides from",
+                           "No cell is pinned or labelled",
                            "Nothing to make slides from"]
 
 

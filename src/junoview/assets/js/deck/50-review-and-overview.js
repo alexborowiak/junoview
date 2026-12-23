@@ -714,7 +714,7 @@
       /* While presenting, use go() so the transition plays, the rehearsal
          clock attributes the time and the presenter view follows. Setting
          cur by hand would skip all three. */
-      if(mode==='view'){go(i);return;}
+      if(mode==='view'){goFresh(i);return;}
       cur=i;activePane=-1;selAnnot=null;selSet=[];
       refresh();
     }
@@ -1457,6 +1457,7 @@
     }
     syncLateButton();
     renderFilm();
+    updateVNav();     /* how many slides the show has now */
     presenterSync&&presenterSync();
     if(!on){toast('Running late is off: every slide will show');return 0;}
     var n=0,sec=0;
@@ -1514,6 +1515,20 @@
     if(c.length) sl.cuts=c; else delete sl.cuts;
     markDirty();renderFilm();
   }
+  /* A jump in the show (its number, the map, Home, a link): the slide from
+     its start, with nothing shown that a click brings in, even when it is
+     an earlier slide or the one already there. */
+  function goFresh(n){
+    if(mode!=='view'){go(n);return;}
+    if(n===cur){
+      showEndSet(false);
+      if(!revealCount) return;
+      revealCount=0;renderSlide();presenterSync();autoArm();
+      return;
+    }
+    advFresh=true;
+    try{go(n);}finally{advFresh=false;}
+  }
   function go(n){
     var prev=cur;
     if(typeof showEndSet==='function') showEndSet(false);
@@ -1521,12 +1536,14 @@
     autoStop();
     cur=Math.max(0,Math.min(pres.slides.length-1,n));
     if(cur===prev) return;   /* clamped no-op: keep build + selection state */
+    /* what a message said of the last slide does not follow the show */
+    if(mode==='view') toastAway();
     /* presenting: where the show now stands in this slide's part */
     if(typeof partShowNote==='function') partShowNote();
     /* and, into another presentation, the talk's way across */
     if(typeof pzCross==='function') pzCross(prev);
     /* stepping back into a slide shows it fully built; forward starts fresh */
-    /* unless the show has gone round to its start */
+    /* unless the show has gone round to its start, or jumped (goFresh) */
     revealCount=(mode==='view'&&cur<prev&&!advFresh)?buildsForSlide(cur):0;
     /* A Zoom in on the last click would stay on the stage while the next
        slide is built, and .deck-stage's transform transition would play
@@ -2814,6 +2831,7 @@
       });
     });
     hubRowAct(b,'minus','Delete \u201c'+p.name+'\u201d for good',function(){
+      if(fdpDeleteOwned(p.name,renderPresentationHub)) return;
       askDeleteDeck(p.name,function(){
         if(typeof deletePresByName==='function') deletePresByName(p.name);
         renderPresentationHub();
@@ -3368,6 +3386,7 @@
             renderPresTabs();renderDeckPresentationDrawer();
           }],
           [bic('minus'),'Delete “'+nm+'” for good',function(){
+            if(fdpDeleteOwned(nm,renderDeckPresentationDrawer)) return;
             askDeleteDeck(nm,function(){
               if(typeof deletePresByName==='function') deletePresByName(nm);
               renderDeckPresentationDrawer();
@@ -3683,6 +3702,7 @@
     window.SemApp.deckRecentDrop=dropRecentPresentation;
     /* a Home row's bin: the one delete question, as the File menu asks */
     window.SemApp.deckDelete=function(nm,then){
+      if(fdpDeleteOwned(nm,then)) return;
       askDeleteDeck(nm,function(){deletePresByName(nm);if(then) then();});
     };
     renderPresentationHub();renderDeckPresentationDrawer();
@@ -4022,7 +4042,8 @@
        put there. */
     s.annots=[];
     deckLeaving();
-    pres={name:name,slides:[s],page:'a0p',tokens:{c:{page:'#ffffff'}}};
+    pres={name:name,slides:[s],page:'a0p',scale:posterScale(),
+      tokens:{c:{page:'#ffffff'}}};
     source='auto';
     cur=0;activePane=-1;
     openDeck('edit');

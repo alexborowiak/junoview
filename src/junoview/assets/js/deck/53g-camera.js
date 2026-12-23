@@ -119,7 +119,7 @@
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
     if(typeof renderFilm==='function') renderFilm();
-    toast('Camera placed: it shows this computer\u2019s camera, live');
+    toast('Camera placed');
   }
   function camBoot(){
     var et=$('#et-camera');

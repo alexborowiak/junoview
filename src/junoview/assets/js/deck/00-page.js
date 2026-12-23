@@ -125,7 +125,8 @@
        Text `size` is a % of page height, so the landscape templates carry
        larger numbers for the same physical type size. ---- */
     {id:'poster-3col',label:'3 columns, classic',poster:1,short:'3 columns',
-      scale:{title:3.1,subtitle:1.4,h2:1.9,body:1.35,small:1.1},items:[
+      scale:{title:3.1,subtitle:1.4,h1:2.3,h2:1.9,h3:1.6,body:1.35,small:1.1,
+        caption:1.1},items:[
       /* a prompt that fits its own box: a longer one breaks onto a second
          line at this size and runs into the author line under it */
       {k:'text',x:3,y:1.4,w:94,h:3.6,
@@ -167,7 +168,8 @@
         text:'References, funding, acknowledgements, '
           +'Code and data: github.com/…',size:1.1,style:'small'}]},
     {id:'poster-2col',label:'2 columns, wide figures',poster:1,short:'2 columns',
-      scale:{title:3.3,subtitle:1.5,h2:2.1,h3:1.7,body:1.5,small:1.2},items:[
+      scale:{title:3.3,subtitle:1.5,h1:2.5,h2:2.1,h3:1.7,body:1.5,small:1.2,
+        caption:1.2},items:[
       {k:'text',x:3,y:1.4,w:94,h:3.8,text:'Poster title',size:3.3,b:1,
         align:'center',style:'title'},
       {k:'text',x:8,y:5.6,w:84,h:2.2,
@@ -193,7 +195,8 @@
         text:'References, acknowledgements, contact@institution.edu',
         size:1.2,style:'small'}]},
     {id:'poster-fig',label:'Hero figure',poster:1,short:'Hero fig',
-      scale:{title:3.1,subtitle:1.4,h1:2,h2:1.8,body:1.35,small:1},items:[
+      scale:{title:3.1,subtitle:1.4,h1:2,h2:1.8,h3:1.6,body:1.35,small:1,
+        caption:1.1},items:[
       {k:'text',x:3,y:1.4,w:94,h:3.6,text:'Poster title',size:3.1,b:1,
         align:'center',style:'title'},
       {k:'text',x:8,y:5.4,w:84,h:2.2,
@@ -218,7 +221,8 @@
         text:'References, contact@institution.edu',size:1,style:'small'}]},
     {id:'poster-flow',label:'Intro → results → conclusions',poster:1,
       short:'Flow',
-      scale:{title:3.1,subtitle:1.4,h2:1.9,body:1.4,small:1},
+      scale:{title:3.1,subtitle:1.4,h1:2.3,h2:1.9,h3:1.6,body:1.4,small:1,
+        caption:1.1},
       items:[
       {k:'text',x:3,y:1.4,w:94,h:3.6,text:'Poster title',size:3.1,b:1,
         align:'center',style:'title'},
@@ -243,7 +247,8 @@
         size:1,style:'small'}]},
     {id:'poster-billboard',label:'Billboard, one big message',poster:1,
       short:'Billboard',
-      scale:{title:2.6,subtitle:1.3,h1:4.6,h2:1.7,body:1.25,small:1.05},
+      scale:{title:2.6,subtitle:1.3,h1:4.6,h2:1.7,h3:1.45,body:1.25,small:1.05,
+        caption:1.05},
       items:[
       {k:'text',x:3,y:1.6,w:94,h:3.2,text:'Poster title',size:2.6,b:1,
         align:'center',style:'title'},
@@ -269,7 +274,8 @@
         text:'Paper, code and data: github.com/…, contact@institution.edu',
         size:1.05,align:'center',style:'small'}]},
     {id:'poster-4col',label:'4 columns, dense',poster:1,short:'4 columns',
-      scale:{title:2.9,subtitle:1.3,h2:1.7,body:1.25,small:1.05},items:[
+      scale:{title:2.9,subtitle:1.3,h1:2.1,h2:1.7,h3:1.45,body:1.25,small:1.05,
+        caption:1.05},items:[
       {k:'text',x:3,y:1.2,w:94,h:3.2,text:'Poster title',size:2.9,b:1,
         align:'center',style:'title'},
       {k:'text',x:8,y:4.9,w:84,h:2,
@@ -310,7 +316,8 @@
         text:'Acknowledgements, contact@institution.edu',size:1.05,style:'small'}]},
     {id:'poster-land3',label:'Landscape, 3 columns',poster:1,
       short:'Land 3 col',
-      scale:{title:4.4,subtitle:2,h2:2.6,body:1.85,small:1.5},land:1,
+      scale:{title:4.4,subtitle:2,h1:3.2,h2:2.6,h3:2.2,body:1.85,small:1.5,
+        caption:1.5},land:1,
       items:[
       {k:'text',x:2.5,y:2.2,w:95,h:6,text:'Poster title',size:4.4,b:1,
         align:'center',style:'title'},
@@ -343,7 +350,8 @@
         size:1.5,style:'small'}]},
     {id:'poster-land-fig',label:'Landscape, hero and notes',poster:1,
       short:'Land hero',
-      scale:{title:4.4,subtitle:1.9,h1:2.6,h2:2.4,body:1.8,small:1.6},
+      scale:{title:4.4,subtitle:1.9,h1:2.6,h2:2.4,h3:2.1,body:1.8,small:1.6,
+        caption:1.6},
       land:1,items:[
       {k:'text',x:2.5,y:2.2,w:95,h:6,text:'Poster title',size:4.4,b:1,
         align:'center',style:'title'},
@@ -445,6 +453,9 @@
     a.w=slotRound(w);a.h=slotRound(h);
     a.x=slotRound(it.x+(sw-w)/2);a.y=slotRound(it.y+(sh-h)/2);
   }
+  /* the sizes a new poster's words are typed at, before a layout is
+     chosen: the classic poster's, not a slide's */
+  function posterScale(){return deep(layoutById('poster-3col').scale);}
   function applyLayout(s,layout){
     if(!s||!layout) return;
     s.layout='blank';s.lay=layout.id;
@@ -459,7 +470,16 @@
     if(layout.poster&&layout.scale&&(!pres.scale
        ||!(pres.slides||[]).some(function(x){
          return x&&x!==s&&(x.annots||[]).length;})))
+      scaleSeed();
+    /* a box typed at its style's size takes the new size of the style, or
+       a title sized for a slide would cover the line under it */
+    function scaleSeed(){
+      var worn=(s.annots||[]).filter(function(a){
+        var d=a.k==='text'&&!a.ph&&a.style&&styleDef(a.style);
+        return d&&a.size===d.size;});
       pres.scale=deep(layout.scale);
+      worn.forEach(function(a){a.size=styleDef(a.style).size;});
+    }
     var old=s.annots||[];
     var cells=old.filter(function(a){return a.k==='cell';});
     /* A placeholder is not content, so it is not carried over. Only typed
@@ -1529,6 +1549,21 @@
      it has. Only Fit (deckZoom 0) follows the room. zoomSized is the zoom
      the page was last sized at, zoomFitW the fitted width it counted in. */
   var zoomSized=0,zoomFitW=0,zoomFitPage='';
+  /* A logbook moved onto other paper (or back, by Undo) keeps its zoom as
+     a percentage, so its words stay the size they are on screen; one still
+     on its opening zoom is fitted to the window again (57h). */
+  var zoomLb=null;
+  function zoomLbKeep(){
+    if(typeof isLogbook!=='function'||!isLogbook()||!deckZoom){
+      zoomLb=null;return;}
+    var ref=pageById(pres.page),
+      k=Math.min(pageRoom[0],pageRoom[1]*ref.aw/ref.ah)/ref.mm[0];
+    if(zoomLb&&zoomLb.nm===pres.name&&zoomLb.pg!==ref.id&&zoomLb.z===deckZoom){
+      if(lbAutoZoom===deckZoom) lbOpenZoom();
+      else deckZoom=Math.min(12,Math.max(0.1,deckZoom*zoomLb.k/k));
+    }
+    zoomLb={nm:pres.name,pg:ref.id,k:k,z:deckZoom};
+  }
   function zoomKeepSize(fit1,pg){
     if(!deckZoom){zoomSized=0;zoomFitW=0;return;}
     var key=pg.aw+':'+pg.ah;
@@ -1543,6 +1578,7 @@
       if(typeof lbAutoZoom!=='undefined'&&lbAutoZoom===was) lbAutoZoom=deckZoom;
     }
     zoomSized=deckZoom;zoomFitW=fit1;zoomFitPage=key;
+    if(zoomLb) zoomLb.z=deckZoom;
   }
   /* An open shelf (rbnShelfOpen, 05) is a line the bar grows while
      something is picked from it. A fitted page keeps its size under it:
@@ -1597,6 +1633,7 @@
     /* a board too: a row that opens over it (Shapes, Icons) does not
        shrink it (sbPlace keeps its middle) */
     if(mode==='edit'&&zoom===(deckZoom||1)){
+      zoomLbKeep();
       zoomKeepSize(Math.min(aw,ah*pg.aw/pg.ah),pg);
       zoom=deckZoom||1;
     }
@@ -3437,6 +3474,9 @@
     var out=[];
     (s.annots||[]).forEach(function(a,i){
       if(!a||a.hide||a.k==='arrow') return;
+      /* an empty box of the layout shows nothing, so nothing of it can be
+         out of line */
+      if(a.ph||(a.k==='cell'&&!a.ref&&a.slot)) return;
       /* a pinned object is not moved by anything else on the canvas, so
          offering to move it here would be a button that lies (T3) */
       if(pinned(a)) return;

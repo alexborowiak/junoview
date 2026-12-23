@@ -144,7 +144,9 @@ var document={body:body,querySelector:function(){return st.dialog||null;}};
 Object.defineProperty(document,'activeElement',{get:function(){
   return st.active;}});
 var mode,tool,cur=0,pres,selAnnot,overlayNow,lbLastCaret,slidePicked;
-var lbCaretWas={},entered=[];
+var lbCaretWas={},entered=[],held=0;
+// (a key given to the words a moment later is not this harness's)
+function setTimeout(){}
 function lbEnterSection(k){entered.push(k);return true;}
 function isLogbook(){return st.logbook;}
 function selIdxs(){return st.sel||[];}
@@ -156,11 +158,12 @@ function set(o){
   st={logbook:true,active:body};puts=[];
   mode='edit';tool='select';selAnnot=null;overlayNow=null;slidePicked=false;
   pres={name:'A',slides:[{annots:[{k:'text',flow:1},{k:'image'}]}]};
-  lbCaretWas={};entered=[];
+  lbCaretWas={};entered=[];held=0;
   lbLastCaret={pres:pres,key:'k1',i:2,c:{a:2,ao:5,b:2,bo:5}};
   for(var k in o) st[k]=o[k];
 }
-function key(k,o){var e={key:k,target:body};for(var n in (o||{})) e[n]=o[n];
+function key(k,o){var e={key:k,target:body,
+  preventDefault:function(){held++;}};for(var n in (o||{})) e[n]=o[n];
   return e;}
 """
 
@@ -204,7 +207,9 @@ set({active:stage});out.push(lbTypeBack(key('h',{target:{closest:function(q){
 // the keys that edit and move in words are the words' too, Shift with them
 out.push(['Backspace','Delete','Enter','ArrowLeft','ArrowRight','ArrowUp',
   'ArrowDown','Home','End'].map(function(k){set();
-  return lbTypeBack(key(k))&&puts.length===1;}).join());
+  // the browser's own Enter and Backspace give way to the ones handed on
+  return lbTypeBack(key(k))&&puts.length===1
+    &&held===(k==='Enter'||k==='Backspace'?1:0);}).join());
 set();out.push(lbTypeBack(key('ArrowLeft',{shiftKey:true})));
 console.log(JSON.stringify(out));
 """)

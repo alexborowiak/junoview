@@ -736,7 +736,7 @@
       if(s.hide) rowTips.push('Hidden: the show goes straight past it');
       else if(skipped) rowTips.push(filmCut&&!inCut(s,filmCut)
         ?'Not shown in the “'+((cutMap()[filmCut]||{}).name||filmCut)
-          +'” version'
+          +'” custom show'
         :'Skipped by Running late');
       row.title=rowTips.join('\n');
       row.addEventListener('contextmenu',function(ev){
@@ -853,7 +853,7 @@
          same fact twice) */
       if(skipped&&!isAlt&&!s.hide) mark('cut','not shown',filmCut&&!inCut(s,filmCut)
         ?'Not shown in the “'+((cutMap()[filmCut]||{}).name||filmCut)
-          +'” version'
+          +'” custom show'
         :'Skipped by Running late');
       /* how many open comments the slide has, with the speech bubble the
          pane and the markers wear */
@@ -1646,8 +1646,11 @@
     var pk0=filmPickIdx();
     if(pk0.length&&pk0.indexOf(i)>=0){
       menuHead(m,pk0.length+' slides');
+      row('Cut',function(){slideCut(i);},null,'cut','Ctrl+X');
+      row('Copy',function(){if(slideCopy(i)) slideClipSaid('copied');},
+        null,'copy','Ctrl+C');
       row('Duplicate',function(){dupSlides(pk0);},
-        'A copy of every picked slide, after the last one','copy');
+        'A copy of every picked slide, after the last one','copy','Ctrl+D');
       row('Delete',function(){delSlides(pk0);},
         'Every picked slide. Ctrl+Z brings them back','exit','Del');
       var allHid=pk0.every(function(k){return pres.slides[k].hide;});
@@ -1661,7 +1664,7 @@
           folderMakeFrom(pk0,'','');},
           'Move these slides to a new presentation','export');
       row('Clear selection',filmPickClear,
-        'No slide stays selected',null,'Esc');
+        'No slide stays selected','minus','Esc');
       cmFold(m);floatAt(m,ev);
       return;
     }
@@ -1673,10 +1676,10 @@
       slideCut(i);
     },null,'cut','Ctrl+X');
     row('Copy',function(){
-      if(slideCopy(i)) toast('Slide copied');
+      if(slideCopy(i)) slideClipSaid('copied');
     },null,'copy','Ctrl+C');
     var pasteSlideRow=row('Paste after',function(){
-      if(slidePaste(i)) toast('Slide pasted');
+      if(slidePaste(i)) slideClipSaid('pasted');
     },slideClip?'After this one':'Copy or cut a slide first',
     'paste','Ctrl+V');
     pasteSlideRow.disabled=!slideClip;
@@ -1915,9 +1918,11 @@
     }
     markDirty();
     if(typeof advRibbonSync==='function') advRibbonSync();
-    toast(n?'The '+r.n+' slides of “'+r.name+'” move on by '
-      +'themselves after '+n+' s':'The slides of “'+r.name
-      +'” wait for your click',5000);
+    var one=r.n===1;
+    toast((one?'The slide':n?'The '+r.n+' slides':'The slides')
+      +' of “'+r.name+'” '+(n
+        ?(one?'moves on by itself':'move on by themselves')+' after '+n+' s'
+        :(one?'waits':'wait')+' for your click'),5000);
   }
   function secAdvMenu(r,ev){
     var sm=filmSubMenu(ev,'each slide of “'+r.name+'” moves on');
@@ -2177,7 +2182,9 @@
     if(b) b.addEventListener('click',function(){
       var add=$('#film-add'); if(add) add.click();});
     b=$('#hm-dupslide');
-    if(b) b.addEventListener('click',function(){dupSlide(cur);});
+    /* every thumbnail picked, as the keys and the bar under them do */
+    if(b) b.addEventListener('click',function(){
+      var pk=filmPickIdx(); if(pk.length) dupSlides(pk); else dupSlide(cur);});
     wireMenuToggle('hm-dupslidewrap','hm-dupslide-caret',
       'hm-dupslide-menu');
     b=$('#hm-dupslide-copy');
@@ -2198,7 +2205,8 @@
     b=$('#hm-main');
     if(b) b.addEventListener('click',function(){starVersion(cur);});
     b=$('#hm-delslide');
-    if(b) b.addEventListener('click',function(){delSlide(cur);});
+    if(b) b.addEventListener('click',function(){
+      var pk=filmPickIdx(); if(pk.length) delSlides(pk); else delSlide(cur);});
     b=$('#hm-match');
     if(b) b.addEventListener('click',function(e){
       e.stopPropagation();openMatchMenu(this);});
@@ -2329,14 +2337,33 @@
     pres.slides.splice(at,0,cp);
     return at;
   }
-  function slideCopy(i){
-    var s=pres.slides[i]; if(!s||slideNone('copy')) return false;
-    slideClip=deep(s);
+  /* the slides a clipboard key or button is for: every thumbnail picked
+     when slide `i` is one of them (a master with its versions), else `i` */
+  function slidesMeant(i){
+    var p=filmPickIdx();
+    return p.indexOf(i)>=0?filmWithAlts(p):[i];
+  }
+  function slideCameFrom(s){
     var sm=s.mast&&pres.masters&&pres.masters[s.mast];
-    slideClipFrom={deck:pres.name,master:sm?deep(sm):null,
+    return {deck:pres.name,master:sm?deep(sm):null,
       tok:deep((pres.tokens&&pres.tokens.c)||{}),
       comp:(sm&&sm.cmp&&pres.components&&pres.components[sm.cmp])
         ?deep(pres.components[sm.cmp]):null};
+  }
+  /* what was done to the slides on the clipboard, in words */
+  function slideClipSaid(verb){
+    var n=(slideClipFrom&&slideClipFrom.all||[]).length;
+    toast(n>1?n+' slides '+verb:'Slide '+verb);
+  }
+  function slideCopy(i){
+    var s=pres.slides[i]; if(!s||slideNone('copy')) return false;
+    var many=slidesMeant(i).map(function(k){return pres.slides[k];});
+    if(many.length<2) many=[s];
+    s=many[0];
+    slideClip=deep(s);
+    slideClipFrom=slideCameFrom(s);
+    if(many.length>1) slideClipFrom.all=many.map(function(q){
+      return {s:deep(q),from:slideCameFrom(q)};});
     cellClip=null;
     /* The last internal copy wins. The marker lets the real paste event
        distinguish this from unrelated text or pictures on the system
@@ -2344,25 +2371,55 @@
     clipBuf=[];clipGrpMeta={};
     /* the slide's own words go on the system clipboard (see sysClipWrite),
        not a marker */
-    var words=(s.annots||[]).map(annotWords).filter(Boolean).join('\n\n');
+    var words=many.map(function(q){return (q.annots||[]).map(annotWords)
+      .filter(Boolean).join('\n\n');}).filter(Boolean).join('\n\n');
     sysClipWrite([],words||('Junoview slide '+slideNo(i)));
     return true;
   }
   function slideCut(i){
     if(!pres.slides[i]||slideNone('cut')) return false;
+    var many=slidesMeant(i);
+    if(many.length>1&&many.length>=pres.slides.length){
+      toast('A presentation keeps at least one slide',5000);return true;}
     posterWipeGuard('Cut','this poster page',pageOf().poster,function(){
       histSettle();
       if(!slideCopy(i)) return;
-      delSlide(i,true);toast('Slide cut');
+      if(many.length>1) delSlides(many); else delSlide(i,true);
+      slideClipSaid('cut');
     });
     return true;
   }
   function slidePaste(i){
     if(!slideClip) return false;
+    if(slideClipFrom&&slideClipFrom.all) return slidesPaste(i);
     var src=slideClip;
     if(slideClipFrom&&slideClipFrom.deck!==pres.name)
       src=slideForThisDeck(slideClip,slideClipFrom);
     return putSlideCopy(src,i);
+  }
+  /* Several copied together go in together, in their order, as one undo
+     step, and are left picked. A slide's versions are its versions here
+     too, in a group of their own. */
+  function slidesPaste(i){
+    if(slideNone('paste')) return false;
+    var gids={},puts=[];
+    slideClipFrom.all.forEach(function(c){
+      var src=c.from.deck!==pres.name?slideForThisDeck(c.s,c.from):c.s;
+      var at=slideCopyAt(src,i); if(at<0) return;
+      i=at;puts.push({s:pres.slides[at],was:c.s});
+    });
+    if(!puts.length) return false;
+    puts.forEach(function(p){
+      if(!p.was.alt) return;
+      if(!gids[p.was.alt]) gids[p.was.alt]=altId();
+      p.s.alt=gids[p.was.alt];
+      if(p.was.label) p.s.label=p.was.label;
+    });
+    cur=pres.slides.indexOf(puts[0].s);activePane=-1;selAnnot=null;selSet=[];
+    filmPickPres=pres;
+    filmPick=puts.slice(1).map(function(p){return p.s;});
+    normSections();markDirty();refresh();
+    return true;
   }
   /* A slide moving between decks. Its clone ties belong to its old deck
      and are left behind (an object pasted across decks is the same). Its
@@ -2913,7 +2970,7 @@
        ends", so it begins and ends where the mode does */
     if(startingTalk){
       /* the room is not shown a message of the editor's */
-      toastAway();
+      toastAway();docToastAway();
       rehStart();
       /* and the presenter's own clock, which is a different number from
          the rehearsal's */
@@ -3670,6 +3727,7 @@
   };
   window.SemApp.deckOpen=function(name,slide){
     if(!name) return false;
+    if(typeof fdpBackSoon==='function') fdpBackSoon(name);
     /* a file of the project whose File control stands with nothing open
        (Forward, or its address): it opens as its tab, over the page */
     var pb=typeof projPageKey!=='undefined'&&projPageKey==='empty'
@@ -3774,6 +3832,7 @@
        not work mid-talk. */
     function syncCuts(){
       $$('.pl-cut',menu).forEach(function(n){n.remove();});
+      if(isStarboard()) return;      /* one page: no slides to choose from */
       var list=cutList();
       var selected=activeCut();
       /* under the ways to play, not over them */
@@ -3844,6 +3903,19 @@
       add(nb);
     }
     wrap.addEventListener('click',syncCuts);
+    /* a custom show's own verbs, at the pointer, on its tile */
+    function cutMenu(c,ev){
+      var m=document.createElement('div');m.className='sh-menu sht-menu';
+      menuHead(m,'\u201c'+c.name+'\u201d');
+      shtMenuRow(m,'Rename',function(){renameCut(c.id);});
+      shtMenuRow(m,'Delete custom show',function(){delCut(c.id);});
+      overlayMount(null,m);
+      m.style.position='fixed';m.style.zIndex='240';
+      m.style.left=Math.max(8,Math.min(ev.clientX,
+        innerWidth-m.offsetWidth-8))+'px';
+      m.style.top=Math.max(8,Math.min(ev.clientY+4,
+        innerHeight-m.offsetHeight-8))+'px';
+    }
     /* The strip on the Present tab, from the same list. One published sync
        redraws both, so a rename from the menu, a New version... from the
        tab, or a cut chosen anywhere lands on both. */
@@ -3866,12 +3938,15 @@
         b.addEventListener('click',function(e){
           e.stopPropagation();setCut(id);cutsSync();});
         strip.appendChild(b);
+        return b;
       }
       tile('','Every slide','The whole presentation');
       list.forEach(function(c){
         /* and how long it is */
-        tile(c.id,c.name,c.name+': '+cutLength(c.id)+'. Rename or delete it from '
-          +'the Present menu');
+        tile(c.id,c.name,c.name+': '+cutLength(c.id)
+          +'. Right-click to rename or delete it')
+          .addEventListener('contextmenu',function(e){
+            e.preventDefault();e.stopPropagation();cutMenu(c,e);});
       });
       /* the folded group's button says the show now chosen */
       var vg=$('#edit-tools .rbn-grp.rbn-version');
@@ -4985,6 +5060,16 @@
     /* F6 and Shift+F6: the ribbon, the thumbnails, the slide (deckF6) */
     if(e.key==='F6'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&mode==='edit'
        &&deckF6(e.shiftKey)){e.preventDefault();return;}
+    /* F5 and Ctrl+S in a box of the ribbon or the notes: what is typed is
+       taken (leaving a box commits it), and the show starts or the file is
+       saved. The browser would reload the page, or save it as a web page. */
+    if((tag==='input'||tag==='select'||tag==='textarea')&&mode==='edit'
+       &&!escDlgUp()&&((e.key==='F5'&&!isLogbook())
+         ||((e.ctrlKey||e.metaKey)&&!e.altKey&&/^s$/i.test(e.key)))){
+      if(e.key==='F5') e.target.blur();
+      else e.target.dispatchEvent(new Event('change',{bubbles:true}));
+      tag='';
+    }
     if(tag==='input'||tag==='select'||tag==='textarea') return;
     /* a thumbnail reached from the keyboard: Enter or Space picks it */
     if((e.key==='Enter'||e.key===' ')&&!e.ctrlKey&&!e.metaKey&&!e.altKey
@@ -5239,7 +5324,7 @@
         if(nc){e.preventDefault();
           toast(nc+' item'+(nc===1?'':'s')+' copied');}
         else if(slideCopy(cur)){
-          e.preventDefault();toast('Slide copied');}
+          e.preventDefault();slideClipSaid('copied');}
       }
       else if((e.ctrlKey||e.metaKey)&&(e.key==='x'||e.key==='X')){
         var nx=cutSel();
@@ -5298,7 +5383,7 @@
           pendingPaste=null;
           if(cellClip&&pasteCellClip(cellClip)) return;
           if(clipBuf.length) pasteBuf();
-          else if(slidePaste(cur)) toast('Slide pasted');
+          else if(slidePaste(cur)) slideClipSaid('pasted');
         },150);
       }
       else if((e.ctrlKey||e.metaKey)&&(e.key==='g'||e.key==='G')){
@@ -5437,7 +5522,7 @@
          fire. */
       if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='z'||e.key==='Z')){
         e.preventDefault();
-        if(spotEl) closeSpot(); else if(spotHover) spotlight(spotHover);
+        if(spotEl) closeSpot(); else spotlight(spotUnder());
         return;
       }
       /* Find a slide, mid-talk. "/" is the type-to-search key everywhere
@@ -5493,7 +5578,7 @@
       if(pj){e.preventDefault();partJump(pj);}
       else if(shownHE&&shownHE.length){
         e.preventDefault();
-        go(e.key==='Home'?shownHE[0]:shownHE[shownHE.length-1]);
+        goFresh(e.key==='Home'?shownHE[0]:shownHE[shownHE.length-1]);
       }
       else if(pk&&e.key==='ArrowDown'){e.preventDefault();advance();}
       else if(pk&&e.key==='ArrowUp'){e.preventDefault();backStep();}

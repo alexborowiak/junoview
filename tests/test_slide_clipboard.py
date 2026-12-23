@@ -27,7 +27,7 @@ def test_slide_shortcuts_defer_to_an_object_selection(out):
             "        else if(filmPickIdx().length) dupSlides(filmPickIdx());\n"
             "        else if(dupSlide(cur)) toast('Slide duplicated');") in out
     assert ("        else if(slideCopy(cur)){\n"
-            "          e.preventDefault();toast('Slide copied');}") in out
+            "          e.preventDefault();slideClipSaid('copied');}") in out
     # slideCut owns its toast because a poster asks first; the key still
     # prevents the browser's native cut as soon as the action is taken.
     assert ("        else if(slideCut(cur)){\n"
@@ -46,9 +46,20 @@ def test_slide_paste_uses_both_clipboard_paths(out):
     """The real event wins; the timer covers browsers that fire none."""
     assert ("    if(slideClip&&(ours||mk.indexOf('junoview/slide')===0)){\n"
             "      e.preventDefault();"
-            "if(slidePaste(cur)) toast('Slide pasted');\n"
+            "if(slidePaste(cur)) slideClipSaid('pasted');\n"
             "      return;\n    }") in out
-    assert "          else if(slidePaste(cur)) toast('Slide pasted');" in out
+    assert "          else if(slidePaste(cur)) slideClipSaid('pasted');" in out
+
+
+def test_every_picked_thumbnail_goes_on_the_clipboard(out):
+    """Copy, Cut and the ribbon's Duplicate and Delete are for all of the
+    thumbnails picked, not only the one on screen."""
+    copy = out.split("  function slideCopy(i){")[1].split("\n  }")[0]
+    assert "slidesMeant(i)" in copy and "slideClipFrom.all=" in copy
+    cut = out.split("  function slideCut(i){")[1].split("\n  }")[0]
+    assert "if(many.length>1) delSlides(many);" in cut
+    assert "if(pk.length) dupSlides(pk); else dupSlide(cur);" in out
+    assert "if(pk.length) delSlides(pk); else delSlide(cur);" in out
 
 
 def test_pasted_slides_share_the_safe_duplicate_path(out):

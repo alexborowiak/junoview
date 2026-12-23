@@ -444,12 +444,14 @@
          take a while to start the first time */
       {say:function(){return gdCodeRunning()?'Wait for the answer':'Click Run';},
        side:'left',
-       at:function(){return gdCodeEl('.an-code-run');},
+       /* Run is Stop while it runs, so the ring moves to the box */
+       at:function(){
+         return gdCodeEl(gdCodeRunning()?'':'.an-code-run');},
        needs:function(){return !!gdCodeBox();},
        done:function(m){
          var c=gdCodeBox(),on=gdCodeRunning();
          if(on!==!!m.on){m.on=on;gdRun.key='';}
-         return !!(c&&c.a.out&&typeof c.a.out==='object');}}]},
+         return !!(c&&!on&&c.a.out&&c.a.out.ok);}}]},
     {id:'link',kind:'pres',name:'Link two pictures',
      end:'These two pictures stay the same size',
      practice:function(){
@@ -864,6 +866,25 @@
     var t=step.at;
     return typeof t==='function'?t():(t?$(t):null);
   }
+  /* in a narrow window the title row and the ribbon scroll sideways: a
+     button past their end is brought in before the sign points at it.
+     The row alone moves; scrollIntoView would shift the whole page. */
+  function gdBring(step){
+    var el=gdTarget(step);
+    if(!el||!el.getBoundingClientRect) return;
+    var r=el.getBoundingClientRect(),p=el.parentElement;
+    if(r.width<2||r.width>window.innerWidth
+       ||(r.left>=0&&r.right<=window.innerWidth)) return;
+    while(p&&p!==document.body){
+      if(p.scrollWidth>p.clientWidth+1
+         &&/auto|scroll/.test(getComputedStyle(p).overflowX)){
+        var b=p.getBoundingClientRect();
+        p.scrollLeft+=r.left+r.width/2-b.left-b.width/2;
+        return;
+      }
+      p=p.parentElement;
+    }
+  }
   function gdRectOf(step){
     var el=gdTarget(step);
     if(!el) return null;
@@ -900,7 +921,8 @@
     var sl=$('#deck-stage .slide')||$('#deck-stage'),
       st=sl?sl.getBoundingClientRect()
         :{left:0,width:window.innerWidth,bottom:window.innerHeight};
-    return {x:Math.max(10,st.left+st.width/2-w/2),
+    return {x:Math.max(10,Math.min(window.innerWidth-w-10,
+        st.left+st.width/2-w/2)),
       y:Math.max(10,Math.min(window.innerHeight-h-10,st.bottom-h-28))};
   }
   function gdInk(p,dur,delay){
@@ -922,6 +944,7 @@
      otherwise it is only moved */
   function gdDraw(fresh){
     var run=gdRun,step=run.guide.steps[run.i],layer=gdLayer();
+    if(fresh&&step.at) gdBring(step);
     var r=step.at?gdRectOf(step):null;
     var key=r?[gdF(r.left),gdF(r.top),gdF(r.width),gdF(r.height),
       window.innerWidth,window.innerHeight].join()

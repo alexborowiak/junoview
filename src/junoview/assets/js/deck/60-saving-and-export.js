@@ -58,7 +58,8 @@
   }
   function toast(msg,ms){
     docToastAway();
-    var t=$('#deck-toast');toastLift(t);t.textContent=msg;t.hidden=false;
+    var t=$('#deck-toast');toastLift(t);/* (said of a board, "this slide" is the board) */
+    t.textContent=t.classList.contains('over-panel')?msg:kindTip(msg,stage);t.hidden=false;
     clearTimeout(toastTimer);
     /* a warning about lost work has to outlast a confirmation of saved
        work, so the duration is a parameter */
@@ -5491,7 +5492,9 @@
        as a presentation program's does, and Escape again ends it */
     if(/^#present$/.test(W.location.hash)) start(0);
   }
+  /* (the padding is Present's row, over the first page) */
   var HTML_PLAYER_CSS='#jv-frames{display:none!important;}'
+    +'@media screen{body{padding-top:44px!important;}}'
     +'#jv-present{position:fixed;top:14px;right:16px;z-index:20;'
     +'display:inline-flex;align-items:center;gap:7px;padding:8px 16px;'
     +'font:600 14px system-ui,sans-serif;color:#1a1206;background:#e8a33d;'
@@ -5521,6 +5524,23 @@
     +'font:12px system-ui,sans-serif;color:#ffffff88;'
     +'text-shadow:0 1px 3px #000;pointer-events:none;}'
     +'@media print{#jv-present,#jv-show{display:none!important;}}';
+  /* Runs in the exported file, like htmlPlayer: the pages no wider than
+     the window. The browser's own zoom changes the window's width too, and
+     is left to enlarge a page rather than undone. */
+  function htmlPageFit(W){
+    var r=W.document.getElementById('print-root'),dpr=W.devicePixelRatio;
+    if(!r) return;
+    function fit(){
+      if(W.devicePixelRatio!==dpr){dpr=W.devicePixelRatio;return;}
+      r.style.zoom='';
+      var w=0,v=W.document.documentElement.clientWidth-24;
+      [].forEach.call(r.querySelectorAll('.print-page'),function(p){
+        w=Math.max(w,p.offsetWidth);});
+      if(w>v&&v>0) r.style.zoom=(v/w).toFixed(4);
+    }
+    fit();
+    W.addEventListener('resize',fit);
+  }
   function exportDeckHtml(){
     if(!(pres.slides||[]).length){toast('No slides to export yet');return;}
     if(typeof liveNoCopy==='function'&&liveNoCopy()) return;
@@ -5558,21 +5578,27 @@
         /* an HTML box whose scripts run takes the keys only once clicked,
            here as in the show: the same function, as text */
         +'<scr'+'ipt>('+String(hbKeyGuard)+')(window,{wake:1});</scr'+'ipt>';
+      /* a board fits itself (htmlBoard) */
+      var fitJs=board?'':'<scr'+'ipt>('+String(htmlPageFit)
+        +')(window);</scr'+'ipt>';
       /* lang, because a screen reader has to pick a voice and this
          file is the artefact a colleague actually receives */
       var doc='<!doctype html><html lang="en"><head><meta charset="utf-8">'
         +'<meta name="viewport" content="width=device-width">'
         +'<title>'+esc(pres.name||'presentation')+'</title>'
         +'<style>'+css+'</style>'
-        +'<style>body{margin:0;background:#20262c;}'
+        /* the padding is the app's, for its bar and its outline */
+        +'<style>body{margin:0;padding:0!important;'
+        +'background:#20262c!important;}'
         +'#print-root{position:static!important;left:auto!important;'
         +'width:auto!important;}'
         /* No max-width: the pages are fixed-px boxes and clamping the
-           width alone would break their aspect. A huge poster page scrolls,
-           and the browser's own zoom fits it. */
-        +'.print-page{margin:18px auto;box-shadow:0 8px 40px #0008;}'
-        +'@media print{body{background:none;}'
-        +'.print-page{margin:0;box-shadow:none;}}'
+           width alone would break their aspect. A page wider than the
+           window is zoomed down to it (pageFit). */
+        +'.print-page{margin:18px auto!important;box-shadow:0 8px 40px #0008;}'
+        +'@media print{#print-root{zoom:1!important;}'
+        +'body{background:none!important;}'
+        +'.print-page{margin:0!important;box-shadow:none;}}'
         +HTML_PLAYER_CSS+(board?HTML_BOARD_CSS:'')
         +'</style></head><body>'
         +nav+root.outerHTML
@@ -5581,7 +5607,7 @@
         +JSON.stringify(pics).replace(/</g,'\\u003c')+','+JSON.stringify(narr)
         +','+(pres.auto&&pres.auto.on?1:0)+','+String(transDraw)+','
         +JSON.stringify(xfk?xfk+' '+transDefMs(xfk):'')+','
-        +String(mopMove)+');</scr'+'ipt>'+boardJs
+        +String(mopMove)+');</scr'+'ipt>'+boardJs+fitJs
         /* The deck rides inside. Without it a standalone page is pictures
            of slides and cannot be opened for editing again. It is the same
            data block a .junoview.html carries, so Open a file takes it too,
@@ -6562,6 +6588,42 @@
     return [at(16),at(20)];
   }
   /* a notebook figure: its picture, else a table, else its words */
+  /* A placed cell's prose as paragraphs and runs, from the HTML the slide
+     shows, so its bold words, headings and lists go out as themselves.
+     Its formulas are blockText's marks by now: each goes back in as the
+     maths it stands for, a display one a paragraph of its own. */
+  function pptxCellParas(node,oms){
+    var el=node&&node.querySelector('.note');
+    var ps=el?pptxParasFromHtml(el.innerHTML,false):null,out=[];
+    if(!ps) return null;
+    ps.forEach(function(p){
+      var cur=[],own=true;
+      function flush(){
+        if(cur.some(function(r){return r.om||String(r.t||'').trim();}))
+          out.push(Object.assign({},p,{runs:cur},
+            own?{}:{bullet:false,num:false}));
+        cur=[];own=false;
+      }
+      p.runs.forEach(function(r){
+        String(r.t||'').split(/\ue000(\d+)\ue001/).forEach(function(t,k){
+          if(!(k%2)){if(t) cur.push(Object.assign({},r,{t:t}));return;}
+          var o=oms[+t]; if(!o) return;
+          if(!o.d){cur.push({t:o.t,om:o.om,d:0});return;}
+          flush();
+          out.push(Object.assign({},p,{runs:[{t:o.t,om:o.om,d:1}],eq:1,
+            bullet:false,num:false}));
+        });
+      });
+      flush();
+    });
+    /* the space .note p leaves; the items of one list have none between
+       them, and a display formula brings its own */
+    out.forEach(function(p,i){
+      var q=out[i-1],li=p.bullet||p.num;
+      if(q&&!p.eq&&!q.eq&&!(li&&(q.bullet||q.num))) p.spcEm=0.75;
+    });
+    return out.length?out:null;
+  }
   function pptxCellItems(a,box,items,note,ink,s){
     /* an empty frame is a slot to fill, not something left out */
     if(!a.ref) return;
@@ -6633,6 +6695,12 @@
       });
       txt=txt.replace(/(\d+)/g,function(x,i){return oms[+i].t;});
     }
+    if(!code&&txt) omP=pptxCellParas(node,oms)||omP;
+    /* the size the slide draws it at (deck.css: .an-auto-note .note,
+       .an-cell .note, pre.code), and a listing no bigger than keeps every
+       line of it in its frame, which PowerPoint does not scroll */
+    var pt=(code?12.5:a.autoNote?28:13)*(+a.ts||1)/SW_REF_H*100;
+    if(code) pt=Math.min(pt,Math.max(1,box.h/(txt.split('\n').length*1.25)));
     /* ...and maths MathJax never set goes as the TeX it was written
        in, delimiters and all -- counted (pptxMathsWait). Not in a
        code frame, where a $ or a \\( is the code's own */
@@ -6640,8 +6708,11 @@
       note.tex=(note.tex||0)+1;
     if(txt){
       items.push({t:'text',x:box.x,y:box.y,w:box.w,h:box.h,
-        rot:a.rot,op:a.op,text:txt,sizePct:code?1.3:1.8,
-        color:tokVal(a.txcol)||ink,font:code?'Consolas':'',
+        rot:a.rot,op:a.op,text:txt,sizePct:pt,
+        lh:a.autoNote?1.35:0,
+        color:tokVal(a.txcol)||ink,font:code?'Consolas'
+          :/Georgia/.test(getComputedStyle(document.body)
+            .getPropertyValue('--serif'))?'Georgia':'',
         name:(it&&it.title)||'Text',paras:omP,omk:1.04,descr:omP?txt:''});
     } else note.skipped++;
   }
@@ -8772,6 +8843,10 @@
          divide */
       if(rgSel){
         var lbk=typeof isLogbook==='function'&&isLogbook();
+        /* a board is one page: nothing to choose */
+        var one=isStarboard();
+        rgSel.parentNode.hidden=one;
+        if(one&&v!=='all'){rgSel.value='all';if(sp) sp.hidden=true;}
         var wd=lbk?['All pages','This section','Pages']
           :['All slides','This presentation','Slides'];
         rgSel.setAttribute('aria-label',lbk?'Which pages':'Which slides');
@@ -8866,8 +8941,8 @@
     function scan(){
       hits=[];paintHit(null);
       var re=rx();
-      if(re) fields().forEach(function(f){
-        var txt=f.get(),m;re.lastIndex=0;
+      if(re) fields().forEach(function(f,fi){
+        var txt=f.get(),m;re.lastIndex=0;f.ord=fi;
         while((m=re.exec(txt))){
           /* a pattern's match that runs over a paragraph's end is not
              offered: replacing it would join the paragraphs */
@@ -8960,6 +9035,17 @@
     /* one run of a field becomes v: a text box keeps its formatting
        (f.rep), and a title or a table cell is plain words anyway */
     function putRun(f,st,ln,v){
+      /* with changes tracked in a logbook, the words found stay struck
+         through beside the new ones */
+      if(f.flow&&lbTrackOn()){
+        lbRevealText(st,ln,f.key);
+        var tx=lbEditor();
+        if(tx){
+          if(v) lbTrackInsert(tx,v); else lbTrackDelete(tx,'deleteByCut');
+          flushTextEdits();
+          return;
+        }
+      }
       if(f.rep) f.rep(st,ln,v);
       else{var t=f.get();f.set(t.slice(0,st)+v+t.slice(st+ln));}
     }
@@ -8978,14 +9064,35 @@
         toast('These words come from a linked note. Edit or unlink the note',6000);
         return;
       }
-      putRun(h.f,h.start,h.len,repOf(h.f.get().substr(h.start,h.len)));
+      var v=repOf(h.f.get().substr(h.start,h.len)),to=h.start+v.length;
+      putRun(h.f,h.start,h.len,v);
       markDirty();refresh();scan();
+      /* on to the next match after the new words, which may hold the words
+         looked for themselves */
+      at=0;
+      hits.some(function(x,i){
+        if(x.f.ord<h.f.ord||(x.f.ord===h.f.ord&&x.start<to)) return false;
+        at=i;return true;});
+      caretAfter(h.f,to);
+      /* (Enter in Replace with goes on replacing, so the keys stay there) */
+      if(h.f.flow&&document.activeElement!==ri&&hits.length) goHit();
+      else render();
       toast('Replaced 1');
+    }
+    /* where the caret goes back to when Find closes: after the words last
+       replaced. The place it had is of the words before. */
+    function caretAfter(f,to){
+      if(!findLb) return;
+      var tx=lbTx();
+      if(!f.flow||!tx||tx._lbKey!==f.key){findLb=null;return;}
+      var ls=f.get().slice(0,to).split('\n'),
+        o=lbDrawnAt(tx,ls.length-1,ls[ls.length-1].length,true);
+      findLb={a:ls.length-1,ao:o,b:ls.length-1,bo:o};
     }
     function replaceAll(){
       var re=rx(); if(!re) return;
       var n=0,left=0;
-      fields().forEach(function(f){
+      function every(){fields().forEach(function(f){
         var t=f.get(),m,runs=[];re.lastIndex=0;
         while((m=re.exec(t))){
           if(!m[0].length) re.lastIndex++;
@@ -8995,8 +9102,12 @@
         }
         /* last first, so each run's place is still where it was found */
         runs.reverse().forEach(function(r){
-          putRun(f,r[0],r[1],repOf(r[2]));n++;});
-      });
+          putRun(f,r[0],r[1],repOf(r[2]));n++;
+          caretAfter(f,r[0]+repOf(r[2]).length);});
+      });}
+      /* (all of them are one step of Undo) */
+      histHeld++;
+      try{every();}finally{histHeld--;}
       var also=left?'. '+left+' in linked notes '+(left===1?'was':'were')
         +' left: edit the notes to change '+(left===1?'it':'them'):'';
       if(!n){toast(left?'Nothing replaced'+also:'Nothing to replace',6000);return;}
@@ -9245,6 +9356,8 @@
       if(typeof overlayShow==='function')
         overlayShow($('#rbn-search-in')||null,pop);
       pop.hidden=false;
+      /* clear of the ribbon, however deep it stands */
+      pop.style.top='';floatBelowRibbon(pop);
       /* a re-open re-reads the selection: the whole find half is
          seeded by example, and a stale example is worse than none */
       if(mode==='fmt') fmtBuild();

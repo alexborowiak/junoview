@@ -408,8 +408,25 @@
     lbHfBarsPlace(k,sl,ed,put,sits);
     lbHfShow(sl,ed,bar);
     lbHfOpen={k:k,ed:ed,bar:bar,skip:!!skip,slide:sl,even:even,first:first,
-      back:back,sk:sk};
+      back:back,sk:sk,was:JSON.stringify(pres[k]||null)};
+    /* What is typed is stored as it goes, so a save, an autosave or a
+       closed tab has it; closing makes it one undo step. */
+    var of=pres,typeT=null,o=lbHfOpen;
+    function keep(){
+      clearTimeout(typeT);
+      if(lbHfOpen!==o||pres!==of) return;
+      var w0=JSON.stringify(pres[k]||null);
+      lbHfStore(o);
+      if(JSON.stringify(pres[k]||null)!==w0) markDirty(true);
+    }
+    ed.__jvFlush=keep;
+    liveEdOn(ed);
+    ed.addEventListener('input',function(){
+      clearTimeout(typeT);typeT=setTimeout(keep,900);});
     ed.addEventListener('keydown',function(e){
+      /* (Save is the file's, not the header's) */
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')){
+        keep();return;}
       e.stopPropagation();
       if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
         e.preventDefault();lbHfDone();}
@@ -455,10 +472,20 @@
      one), the other between the words being typed and the text */
   function lbHfBarsPlace(k,sl,ed,put,sits){
     var s=sl.getBoundingClientRect(),e=ed.getBoundingClientRect(),
-      hp=put.offsetHeight,hs=sits.offsetHeight;
+      hp=put.offsetHeight,hs=sits.offsetHeight,
+      tx=sl.querySelector('.lb-tx'),gap=4;
+    /* a small page has less room above its text: the bar is closed up to
+       the header, and slimmer, before it would cover the first line */
+    if(k==='head'&&tx){
+      var room=tx.getBoundingClientRect().top-e.bottom;
+      if(hs+gap>room){
+        sits.classList.add('lb-hf-slim');hs=sits.offsetHeight;
+        gap=Math.max(0,Math.min(gap,room-hs));
+      }
+    }
     if(k==='head'){
       put.style.top=Math.min(4,e.top-s.top-hp-4).toFixed(1)+'px';
-      sits.style.top=(e.bottom-s.top+4).toFixed(1)+'px';
+      sits.style.top=(e.bottom-s.top+gap).toFixed(1)+'px';
     } else {
       put.style.bottom=Math.min(4,s.bottom-e.bottom-hp-4).toFixed(1)+'px';
       sits.style.bottom=(s.bottom-e.top+4).toFixed(1)+'px';
@@ -541,12 +568,20 @@
     if(!o) return;
     lbHfOpen=null;
     document.removeEventListener('mousedown',lbHfOutside,true);
-    var text=lbHfFromEl(o.ed),al=o.ed.style.textAlign,skip=o.skip;
+    liveEdOff(o.ed);
     o.ed.remove();o.bar.remove();
     $$('.slide-head,.slide-foot',o.slide).forEach(function(n){
       n.style.visibility='';});
     if(drop) return;
-    var was=JSON.stringify(pres[o.k]||null);
+    lbHfStore(o);
+    if(!quiet&&JSON.stringify(pres[o.k]||null)!==o.was){
+      markDirty();refresh();
+      if(typeof syncFurnBtns==='function') syncFurnBtns();
+    }
+  }
+  /* the words of the open header or footer, into the file */
+  function lbHfStore(o){
+    var text=lbHfFromEl(o.ed),al=o.ed.style.textAlign,skip=o.skip;
     if(!text&&!pres[o.k]) return;
     var v=pres[o.k]=pres[o.k]||{},w=v;
     ['even','first'].forEach(function(p){
@@ -554,14 +589,10 @@
     w.text=text;
     if(al&&al!=='left') w.align=al; else delete w.align;
     if(v.text==null) v.text='';
-    if(v.size==null) v.size=1.15;
+    if(v.size==null) v.size=lbPt(1.15);
     /* (a later section's switch is its own, set as it is pressed) */
     if(o.sk==null){if(skip) v.skipFirst=1; else delete v.skipFirst;}
     lbHfTidy(o.k);
-    if(!quiet&&JSON.stringify(pres[o.k]||null)!==was){
-      markDirty();refresh();
-      if(typeof syncFurnBtns==='function') syncFurnBtns();
-    }
   }
   /* Page number, where Word's menu puts it */
   var LB_PNUM=[['foot','center','{n}','Bottom of page, centre'],
@@ -599,7 +630,7 @@
       if(w&&/^(Page )?\{n\}( of \{N\})?$/.test(String(w.text||'').trim())) w.text='';});
     lbHfTidy(other);
     var v=pres[e[0]]=pres[e[0]]||{};
-    if(v.size==null) v.size=1.15;
+    if(v.size==null) v.size=lbPt(1.15);
     function put(w,al,first){
       var t=lbNoNumber(w);
       w.text=!t?e[2]:first?(e[2]+'  '+t):(t+'  '+e[2]);

@@ -418,7 +418,7 @@ def test_finding_a_slide_mid_talk_is_one_key(out):
     """
     assert "if(e.key==='/'||((e.ctrlKey||e.metaKey)&&(e.key==='f'" in out
     assert "var fi=$('#ovw-find'); if(fi) fi.focus();" in out
-    assert "if(mode==='view'){go(i);return;}" in out
+    assert "if(mode==='view'){goFresh(i);return;}" in out
 
 
 def test_the_presenter_window_searches_from_this_side(out):

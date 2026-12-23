@@ -962,7 +962,8 @@
         if(r.at===deck) r.at=(next[0]&&next[0].deck)||'';
       });
       if(pres&&pres.name===deck){
-        if(next.length) binderShow(next[0].deck);
+        /* (from Home the editor stays away) */
+        if(next.length&&!deckEl.hidden) binderShow(next[0].deck);
         else binderCtx=null;
       }
       renderPresTabs();

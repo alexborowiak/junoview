@@ -1704,7 +1704,8 @@
   }
   /* Output longer than the room left under the box stops at the slide's
      foot and scrolls inside the box, measured once the box is on the page.
-     A rotated box is left as it is. */
+     A board has no foot, so there it is a frame's height at most, wherever
+     the box is. A rotated box is left as it is. */
   function cbOutFit(d,layer){
     requestAnimationFrame(function(){
       var o=d.querySelector('.an-code-out');
@@ -1713,11 +1714,14 @@
       o.style.maxHeight='';o.style.overflowY='';
       var L=layer.getBoundingClientRect(),r=o.getBoundingClientRect();
       var k=layer.offsetHeight?L.height/layer.offsetHeight:1;
-      var room=(L.bottom-r.top)/(k||1);
+      var room=isStarboard()?layer.offsetHeight:(L.bottom-r.top)/(k||1);
       if(r.height/(k||1)<=room+1) return;
       var line=parseFloat(getComputedStyle(o).fontSize)||12;
       o.style.maxHeight=Math.max(room,line*3)+'px';
       o.style.overflowY='auto';
+      /* (an item takes no pointer in a show; the wheel scrolls this one,
+         and a click on it still moves the talk on) */
+      o.style.pointerEvents='auto';
     });
   }
   /* redraw the output and the Run buttons in place: a whole renderAnnots

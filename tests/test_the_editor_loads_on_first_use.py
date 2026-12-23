@@ -424,6 +424,7 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     # an interactive guide picked on Home or in Help starts once the
     # editor is here
     "guideStart": ("waits", ""),
+    "guideState": ("absent", "with no editor no guide is running"),
     # Help's list of guides is the kind being edited; with no editor there
     # is no file, and the list is the presentations'
     "guideKind": ("absent", "no file is being edited, so the list is the "

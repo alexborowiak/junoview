@@ -66,6 +66,11 @@ def test_a_word_twice_in_a_row_and_what_is_left_to_finish():
         "Error! Reference source not found."]
 
 
+def test_a_word_three_times_in_a_row_is_one_finding():
+    assert _found(["So The the the end came."]) == [
+        ("rep", "The the the", "The")]
+
+
 def test_spacing_and_brackets():
     got = _found(["Two  spaces here , then a comma,like this (and a bracket "
                   "left open.",

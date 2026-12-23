@@ -760,6 +760,8 @@
       jnPaneB=jnBoard(body,{kind:'pane',pages:jnPages,
         none:'No notes pages yet. A notes page holds your notes and checklists.',
         make:function(){jnPaneMake();},
+        /* with no notes page there is nothing to search or paste */
+        drawn:function(){p.classList.toggle('jn-nopages',!jnPages().length);},
         foot:function(card,page,n){
           var f=document.createElement('div');f.className='jn-use';
           f.appendChild(jnBtn(bic('paste'),'Paste in',JN_PASTE_TIP,function(){

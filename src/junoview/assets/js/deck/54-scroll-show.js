@@ -339,6 +339,8 @@
       scrollShowKey=null;
     }
     scrollShowEl.remove();scrollShowEl=null;
+    /* the keyboard goes back to the slide */
+    if(mode==='edit'&&!deckEl.hidden) stage.focus({preventScroll:true});
   }
   function openScrollShow(){
     if(!(pres.slides||[]).length){toast('No slides yet');return;}
@@ -483,6 +485,14 @@
         e.preventDefault();e.stopPropagation();scrollShowStep(1);}
       else if(e.key==='ArrowUp'||e.key==='PageUp'||e.key==='ArrowLeft'){
         e.preventDefault();e.stopPropagation();scrollShowStep(-1);}
+      else if(e.key==='Home'||e.key==='End'){
+        e.preventDefault();e.stopPropagation();
+        scrollShowStep((e.key==='End'?1:-1)*scrollShowPages().length);}
+      /* no other key is for the slide this page covers: Delete would take
+         what is selected there. A save goes through */
+      else if(!((e.ctrlKey||e.metaKey)&&/^s$/i.test(e.key))){
+        if(e.key==='F5') e.preventDefault();
+        e.stopPropagation();}
     };
     document.addEventListener('keydown',scrollShowKey,true);
     window.addEventListener('resize',scrollShowFit);

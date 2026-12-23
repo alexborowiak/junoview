@@ -690,6 +690,7 @@
     return Promise.all(jobs);
   }
   function importPptxSpec(got,name){
+    toastAway();   /* read: what comes next is a question or its result */
     if(!got||!got.spec||!Array.isArray(got.spec.slides)){
       toast('That file does not look like a .pptx presentation');
       return;
@@ -737,7 +738,8 @@
       toast('.pptx import needs the Junoview app or web build',6000);
       return true;
     }
-    toast('Reading '+name+'…');
+    /* up until the file is read, which the first time brings Python in */
+    toast('Reading '+name+'…',600000);
     return pptxFileB64(file).then(function(b64){
       if(APP.mode==='app')
         return APP.api('/api/importpptx',{name:name,b64:b64});
@@ -772,7 +774,7 @@
       toast('Opening a path needs the Junoview app');
       return;
     }
-    toast('Reading '+path+'…');
+    toast('Reading '+path+'…',600000);
     APP.api('/api/readpptx',{path:path}).then(function(got){
       importPptxSpec(got,got&&got.name||path);
     }).catch(function(e){

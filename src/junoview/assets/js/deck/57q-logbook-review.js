@@ -285,10 +285,21 @@
           +'off to join them',5000);
         return;
       }
+      /* (a paragraph joined at once leaves the page, and a caret in it goes
+         where its words went) */
+      var cn=c0.startContainer,co=c0.startOffset,pv=pb.previousElementSibling,
+        k0=pv?pv.childNodes.length:0;
+      if(pv&&pv.lastChild&&pv.lastChild.nodeName==='BR') k0--;
       edOp(tx,function(){
         if(lbTrkMine(pb.getAttribute('data-rc'),'i')) lbJoinPara(pb);
         else pb.setAttribute('data-rc',lbTrkStamp('d'));
       });
+      try{
+        if(!tx.contains(pb)){
+          if(cn===pb||!tx.contains(cn)){cn=pv;co=Math.min(k0,pv.childNodes.length);}
+          c0.setStart(cn,co);c0.collapse(true);
+        }
+      }catch(e){}
       try{s.removeAllRanges();s.addRange(c0);}catch(e){}
       lbTracked(tx,'del');
       return;
@@ -327,6 +338,8 @@
   function lbTrackMerge(tx){
     $$('ins,del',tx).forEach(function(ch){
       if(!ch.parentNode) return;
+      /* one cut in two by a comment's light can be left with nothing in it */
+      if(!ch.firstChild){ch.parentNode.removeChild(ch);return;}
       var nx=ch.nextSibling;
       while(nx&&nx.nodeType===1&&nx.tagName===ch.tagName
             &&(nx.getAttribute('data-a')||'')===(ch.getAttribute('data-a')||'')){
@@ -381,13 +394,19 @@
       lbTrackSaid=true;
       toast('Track changes did not mark this change of format',6000);
     });
-    /* a paste goes in as an insertion, its words only */
+    /* a paste goes in as an insertion, its words only, a paragraph a line */
     tx.addEventListener('paste',function(e){
       if(!lbTrackOn()) return;
       var text=(e.clipboardData&&e.clipboardData.getData('text/plain'))||'';
       e.preventDefault();e.stopImmediatePropagation();
       if(!text) return;
-      lbTrackInsert(tx,text.replace(/\r?\n/g,' '));
+      var ls=text.split(/\r?\n/).filter(function(l){return l.trim();});
+      edOneStep(tx,function(){
+        ls.forEach(function(l,i){
+          if(i) document.execCommand('insertParagraph');
+          lbTrackInsert(tx,l);
+        });
+      });
     },true);
   }
   /* ---- Tracked changes of format ----
@@ -624,6 +643,11 @@
     }
     var next=list[list.length-1];
     edOp(tx,function(){list.forEach(function(ch){lbSettleChange(ch,accept);});});
+    /* the caret's paragraph went with its change: on at the end of the one
+       before it */
+    var sl=window.getSelection();
+    if(sl&&sl.rangeCount&&sl.anchorNode===tx)
+      lbCaretTo(Math.max(0,sl.anchorOffset-1),sl.anchorOffset?1e6:0);
     var n=list.length+(all?lbSettleAllIn(accept,tx._lbKey):0);
     lbChangeDone(tx);
     if(!all) lbChangeStep(true,true);

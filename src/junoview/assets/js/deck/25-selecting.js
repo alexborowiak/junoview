@@ -114,7 +114,7 @@
     /* the type's Save and Apply to all (a split), and the run of the four
        alignments */
     +'#fmt-stylesave #fmt-styleallwrap #fmt-styleall #fmt-styleall-caret '
-    +'#fmt-styleall-menu #tx-run-align '
+    +'#fmt-styleall-menu #tx-run-align #tx-list-levels '
     +'#fmt-tbl-rowplus #fmt-tbl-rowminus #fmt-tbl-colplus '
     +'#fmt-tbl-colminus #fmt-tbl-head #fmt-tbl-grid '
     +'#fmt-tbl-merge #fmt-tbl-splitwrap #fmt-tbl-split #fmt-tbl-fillwrap '
@@ -221,6 +221,7 @@
   }
   function showFmt(){
     if(typeof miniSoon==='function') miniSoon();
+    if(typeof sbSeeSel==='function') sbSeeSel();
     var bar=$('#et-fmt'); if(!bar) return;
     var et=$('#edit-tools');
     var s=pres.slides[cur];
@@ -549,6 +550,8 @@
        every paragraph in it. */
     show('#fmt-indent',isText&&isNum);
     show('#fmt-outdent',isText&&isNum);
+    /* their cell too, or its border stands on the row by itself */
+    show('#tx-list-levels',isText&&isNum);
     /* the three alignments, in the row and showing which is on */
     var alg=isText?(a.align||'left'):'';
     show('#fmt-al-left',isText&&isNum,alg==='left');
@@ -664,7 +667,6 @@
     show('#fmt-txquick',hasInk);
     show('#fmt-highlightwrap',isText);
     show('#fmt-hlquick',isText);
-    if(typeof quickSwatchSync==='function') quickSwatchSync();
     var tcb=$('#fmt-txcol-btn');
     /* innerHTML, not textContent: this button is renamed for whatever is
        selected, and textContent would delete the icon with the old word
@@ -691,6 +693,8 @@
       :kind==='rect'?'Every colour for this shape\u2019s outline'
       :(kind==='arrow'||kind==='draw')?'Every colour for this line'
       :'Every colour for the table\u2019s words and rules';
+    /* after the button has its name, which the swatches under it say too */
+    if(typeof quickSwatchSync==='function') quickSwatchSync();
     /* a shape has one Fill control and it is the panel in Line & shape;
        this button stays for text boxes and cell frames, which have a
        background colour but no fill style */
@@ -934,7 +938,7 @@
        notebook; and the lock that keeps a thing in place */
     var pth=$('#fmt-path');
     if(pth){
-      var from='';
+      var from='',none='';
       if(kind==='image'){
         from=(typeof picAddr==='function'&&picAddr(a))
           ||a.fname||a.psrc||'';
@@ -946,8 +950,8 @@
         /* said even when there is none. A pasted picture has no path, and a
            vanishing row would read as "the tab does not show paths" rather
            than "this one has none". */
-        if(!from) from='pasted or dropped \u2014 no file behind it';
-        if(isMmd(a)) from='Mermaid text';
+        if(!from) from='pasted or dropped',none='no file behind it';
+        if(isMmd(a)){from='Mermaid text';none='';}
       }
       else if(isNum&&provRef(a)){
         var pref=provRef(a),ci2=resolveRef(pref),po=provOf(a);
@@ -969,8 +973,8 @@
         pth.innerHTML='<span>From</span><span><b></b><i></i></span>';
         pth.querySelector('b').textContent=fbase;
         pth.querySelector('i').textContent=fdir?((typeof midElide==='function')
-          ?midElide(fdir,40):fdir):'';
-        pth.title='From '+from;
+          ?midElide(fdir,40):fdir):none;
+        pth.title='From '+from+(none?': '+none:'');
       }
     }
     /* the flip book's own-object button names the page showing and which
@@ -2540,9 +2544,62 @@
   function toolPutDown(){
     var layer=stage.querySelector('.annot-layer'),s=pres.slides[cur];
     if(!layer||!s) return false;
-    startDraw(layer,s,tool,{x:tool==='text'?40:50,y:45},null);
+    startDraw(layer,s,tool,toolSpot(layer,s),null);
     document.dispatchEvent(new MouseEvent('mouseup'));
     return true;
+  }
+  /* The middle of the slide, or the first room under what is there: a
+     subtitle after a title goes below it, not over it. Empty panels and
+     anything the size of the page are not in the way. */
+  function toolSpot(layer,s){
+    var txt=tool==='text',x=txt?40:50,y=45,up=txt?1:9,dn=txt?9:9;
+    var st=txt&&typeof pendingStyle==='string'&&pendingStyle;
+    /* a title or a subtitle has the slide's width, as it is centred */
+    var wide=st==='title'||st==='subtitle';
+    var bs=(s.annots||[]).map(function(a,i){
+      return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hidden)?null
+        :annotRectPct(layer,s,i);
+    }).filter(function(r){return r&&!(r.r-r.l>70&&r.b-r.t>70);});
+    var l=wide?10:(txt?x:x-9),r=wide?90:(txt?x+20:x+9);
+    for(var n=0;n<12;n++){
+      var hit=bs.filter(function(b){
+        return b.l<r&&b.r>l&&b.t<y+dn&&b.b>y-up;})[0];
+      if(!hit) break;
+      y=hit.b+up+1;
+    }
+    if(y>88) y=45;
+    return wide?{x:10,y:y,w:80}:{x:x,y:y};
+  }
+  /* Where a new picture or chart goes: the middle of the slide, or the
+     place nearest it that covers nothing, a little smaller if that is
+     what it takes. Where there is no such place, the middle. */
+  function roomSpot(w,h){
+    var mid={x:Math.max(2,50-w/2),y:Math.max(2,50-h/2),w:w,h:h};
+    var layer=stage.querySelector('.annot-layer'),s=pres.slides[cur];
+    /* a logbook's page and a board have places of their own */
+    if(!layer||!s||(pres&&pres.kind)) return mid;
+    var bs=(s.annots||[]).map(function(a,i){
+      return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hidden)?null
+        :annotRectPct(layer,s,i);
+    }).filter(function(r){return r&&!(r.r-r.l>70&&r.b-r.t>70);});
+    var best=null,far=1e9,cx=50,cy=50,w0=w,h0=h;
+    function look(x,y){
+      if(x<2||y<2||x+w>98||y+h>98) return;
+      /* under what is there before over it */
+      var up=cy-h/2-y;
+      var d=(up>0?2:1)*Math.abs(up)+1.5*Math.abs(x+w/2-cx);
+      if(d>=far||bs.some(function(b){
+        return b.l<x+w+1&&b.r>x-1&&b.t<y+h+1&&b.b>y-1;})) return;
+      far=d;best={x:x,y:y,w:w,h:h};
+    }
+    [1,0.85,0.7,0.55].forEach(function(k){
+      if(best) return;
+      w=w0*k;h=h0*k;
+      for(var dx=0;dx<50;dx+=4) for(var dy=0;dy<50;dy+=1)
+        [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(g){
+          look(cx-w/2+g[0]*dx,cy-h/2+g[1]*dy);});
+    });
+    return best||mid;
   }
   function startDraw(layer,s,kind,p0,ev0){
     /* the eraser rubs out; it draws nothing */
@@ -2751,6 +2808,7 @@
         a.x=Math.min(p0.x,64);a.y=Math.min(p0.y,64);a.w=34;a.h=30;
       } else if(tiny&&a.k==='text'){
         delete a.w;delete a.h;          /* auto-size to its own words */
+        if(p0.w) a.w=p0.w;
       } else if(tiny&&a.k==='rect'){
         /* a shape or an icon has a usual size, as in PowerPoint: a click
            drops one, square, a seventh of the slide tall, centred where
@@ -3638,10 +3696,10 @@
           duplicateSel(1);},
           'This copy will not update from the notebook','unlink');
       row('Cut','Ctrl+X',function(){
-        cutSel();});
+        cutSel();},'','cut');
       row('Copy','Ctrl+C',function(){
         var c=copySel();
-        if(c) toast(c+' item'+(c===1?'':'s')+' copied');});
+        if(c) toast(c+' item'+(c===1?'':'s')+' copied');},'','copy');
       /* the look on its own, as PowerPoint's Ctrl+Shift+C / V */
       row('Copy look','Ctrl+Shift+C',function(){
         if(copyLook()) toast('Look copied. Select a target and press Ctrl+Shift+V');},
@@ -4536,7 +4594,7 @@
         row('Paste '+cw+' here','Ctrl+Alt+V',
           function(){if(!pasteCellClip(cellClip,'here',at))
             cellNotHere(cellClip,false);},
-          'Centred on the point you right-clicked');
+          'Centred on the point you right-clicked','paste');
       } else if(!clipBuf.length){
         /* No object of a slide's copied here: this goes through Home's
            Paste, which asks the clipboard, so a picture or words copied in
@@ -4544,10 +4602,11 @@
            program copied is not known until it is asked for. */
         row('Paste','Ctrl+V',function(){clipBtn('paste');},
           lastTextCopy?'The words you copied, in a new text box'
-            :'A picture or words you copied, from any program');
+            :'A picture or words you copied, from any program','paste');
       } else {
         row('Paste','Ctrl+V',function(){pasteBuf('auto');},
-          'Beside the original here, same place on other slides; without links');
+          'Beside the original here, same place on other slides; without links',
+          'paste');
         /* greyed, not removed, so the row stays where you expect it */
         var pl=row('Paste with links','',
           function(){pasteBuf('auto',null,true);},
@@ -4557,9 +4616,9 @@
           pl.disabled=true;pl.title='What you copied has no links';}
         row('Paste in place',lookBuf&&lookStamp>objStamp?'':'Ctrl+Shift+V',
           function(){pasteBuf('place');},
-          'In the exact place it was copied from');
+          'In the exact place it was copied from','paste');
         row('Paste here','Ctrl+Alt+V',function(){pasteBuf('here',at);},
-          'Centred on the point you right-clicked');
+          'Centred on the point you right-clicked','paste');
       }
     }
     /* The bare page's menu is for putting things on it: Paste first, then
@@ -5855,7 +5914,8 @@
         sl2.collapseToEnd();
       }
     }
-    toast('Caption added');
+    /* (a logbook's caption is typed where the message would lie) */
+    if(!isLogbook()) toast('Caption added');
     return 1;
   }
   function groupSel(){

@@ -91,6 +91,8 @@
     var sl=stage.querySelector('.slide');
     if(sl) sbPlace(sl);
     if(typeof syncGuides==='function') syncGuides();
+    /* the Format button stands beside what is selected */
+    if(mode==='edit') miniSoon();
   }
   /* ---- The board's look ----
      Home > Look, kept with the board (`sbl`), and one step for Ctrl+Z:
@@ -370,6 +372,34 @@
     document.addEventListener('mousemove',mv,true);
     document.addEventListener('mouseup',up,true);
   }
+  /* ---- What is selected is in view ----
+     A match found, a row of Layers, a link, a comment, Tab or an undo can
+     select something out of the window. The board moves to it, at the
+     zoom it has unless the object is bigger than the window. Only for a
+     new selection: a board panned away from what is selected stays. */
+  var sbSeenSel='';
+  function sbSeeSel(){
+    var s=pres&&pres.slides&&pres.slides[0],a=s&&typeof selAnnot==='number'
+      ?(s.annots||[])[selAnnot]:null;
+    if(!a||!isStarboard()||mode!=='edit'||selSet.length>1){sbSeenSel='';return;}
+    var sig=(a.oid||'#'+selAnnot);
+    if(sig===sbSeenSel) return;
+    sbSeenSel=sig;
+    requestAnimationFrame(function(){
+      var i=(s.annots||[]).indexOf(a),lay=stage.querySelector('.annot-layer');
+      if(i<0||a.hide||!lay||!isStarboard()||mode!=='edit'||sbDrag) return;
+      var r=annotRectPct(lay,s,i); if(!r||!isFinite(r.l)) return;
+      var v=sbViewRect(),o=sbPanesOver(),w=stage.clientWidth||1;
+      v.x+=o.l/w*v.w;v.w-=(o.l+o.r)/w*v.w;
+      if(r.r>v.x&&r.l<v.x+v.w&&r.b>v.y&&r.t<v.y+v.h) return;
+      var to=sbViewFor({x:r.l,y:r.t,w:Math.max(1,r.r-r.l),h:Math.max(1,r.b-r.t)}),
+        f1=sbFrameAt(1),z=deckZoom||1,rm=sbRoom();
+      if(to.z>z) to={z:z,
+        x:o.l+(rm.w-o.l-o.r)/2-(r.l+r.r)/200*f1.w*z,
+        y:rm.h/2-(r.t+r.b)/200*f1.h*z};
+      sbGlideTo(to);
+    });
+  }
   /* renderSlide's end */
   function sbAfterRender(){
     if(!isStarboard()) return;
@@ -415,21 +445,35 @@
   function sbWheel(e){
     if(!sbOn()) return;
     if(e.ctrlKey||e.metaKey) return;   /* the editor's zoom (05) */
-    if(e.target.closest&&e.target.closest('.an-tx[contenteditable="true"],'
-      +'.an-codebox,.an-cell .cell-scroll,textarea,select,.sh-menu,.dc-menu'))
-      return;
-    e.preventDefault();
+    if(e.target.closest&&e.target.closest('select,.sh-menu,.dc-menu')) return;
     var k=e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1;
     var dx=e.deltaX*k,dy=e.deltaY*k;
     if(e.shiftKey&&!dx){dx=dy;dy=0;}
+    if(sbScrolls(e.target,dx,dy)) return;
+    e.preventDefault();
     sbX-=dx;sbY-=dy;
     sbApplyPos();
+  }
+  /* something under the pointer with more of itself to show that way: a
+     long code box or its output, words being typed in. The wheel is its,
+     and the board's again at its end. */
+  function sbScrolls(t,dx,dy){
+    for(;t&&t!==stage&&t.nodeType===1;t=t.parentNode){
+      if(t.classList.contains('annot-layer')) return false;
+      var up=Math.abs(dy)>=Math.abs(dx),d=up?dy:dx,
+        room=up?t.scrollHeight-t.clientHeight:t.scrollWidth-t.clientWidth,
+        at=up?t.scrollTop:t.scrollLeft;
+      if(room<2||!d||(d>0?at>=room-1:at<=0)) continue;
+      var c=getComputedStyle(t);
+      if(/auto|scroll/.test(up?c.overflowY:c.overflowX)) return true;
+    }
+    return false;
   }
   /* the show's zoom: Ctrl+wheel there too */
   function sbShowWheel(e){
     if(!sbOn()||mode!=='view') return;
-    e.preventDefault();
     if(e.ctrlKey||e.metaKey){
+      e.preventDefault();
       zoomGlide(zoomNow()*Math.exp(-Math.max(-70,Math.min(70,e.deltaY))*0.002),
         e.clientX,e.clientY);
       return;
@@ -735,6 +779,8 @@
     var top=m.scrollTop;
     if(m.id==='sb-grid-menu') sbGridMenu(null,m);
     else if(m.id==='sb-star-menu') sbStarMenu(null,m);
+    /* longer now, or shorter: fitted to the window again */
+    overlayStack.forEach(function(o){if(o.menu===m) floatMenu(o.btn,m);});
     m.scrollTop=top;
   }
   /* press again, or build again in place (`again`, the menu itself) */

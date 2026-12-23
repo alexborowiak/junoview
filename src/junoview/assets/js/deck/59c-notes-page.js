@@ -760,6 +760,9 @@
       deckEl.classList.toggle('jn-nonotes',nonotes);
       deckEl.classList.toggle('jn-picked',picked);
       deckEl.classList.toggle('jn-selon',selon);
+      /* in a narrow window Show folds before the selected notes' actions */
+      var pl=$('#edit-tools .rbn-jnplace');
+      if(pl) pl.classList.toggle('rbn-foldfirst',selon&&innerWidth<1170);
       deckEl.classList.toggle('jn-nocards',nocards);
       if(typeof syncRibbonGroups==='function') syncRibbonGroups();
     }
@@ -1043,8 +1046,10 @@
     function sync(){
       var dk=document.getElementById('deck'),a=document.activeElement;
       if(!dk) return;
-      var it=!!(a&&a.classList&&a.classList.contains('jn-it-t'));
       var tt=!!(a&&a.classList&&a.classList.contains('jn-ed-title'));
+      /* (and while a menu or a field of a checklist note has the keys) */
+      var it=!tt&&!!(a&&a.classList&&a.classList.contains('jn-it-t')
+        ||document.querySelector('.jn-ed .jn-ed-main.is-list'));
       if(dk.classList.contains('jn-it-caret')!==it)
         dk.classList.toggle('jn-it-caret',it);
       if(dk.classList.contains('jn-title-caret')!==tt)

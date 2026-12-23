@@ -2329,6 +2329,15 @@
       if(!a||target==='highlight') return '';
       return (target==='text'?a.color:(a.fillc||a.bgc))||'';
     }
+    /* a swatch says what it colours, as the button over it does: the words,
+       the line of an arrow, the border of a shape */
+    var over={text:'#fmt-txcol-btn',fill:'#fmt-fillcol-btn'};
+    function name(b,h){
+      var o=over[h.target]&&$(over[h.target]);
+      b.title=((o&&o.textContent.replace(/\u25be/g,'').trim())||'Highlight')
+        +': '+colorLabel(b.dataset.c);
+      b.setAttribute('aria-label',b.title);
+    }
     var shown=[];
     function build(){
       var row=quickRow();
@@ -2346,9 +2355,7 @@
           b.type='button';b.className='qk-sw';
           b.dataset.c=ref;
           b.style.background=tokVal(ref);
-          b.title=colorLabel(ref)
-            +(h.target==='text'?', on the words':', behind them');
-          b.setAttribute('aria-label',b.title);
+          name(b,h);
           b.addEventListener('mousedown',function(e){
             /* keep the caret, so a highlighted run recolours */
             if(activeTextEditable()) e.preventDefault();
@@ -2376,6 +2383,7 @@
           var on=(now===b.dataset.c);
           b.classList.toggle('on',on);
           b.setAttribute('aria-pressed',on.toString());
+          name(b,h);
         });
       });
     }
@@ -5436,7 +5444,7 @@
     if(which==='copy'){
       var nc=copySel();
       if(nc) toast(nc+' item'+(nc===1?'':'s')+' copied');
-      else if(slideCopy(cur)) toast('Slide copied');
+      else if(slideCopy(cur)) slideClipSaid('copied');
       return;
     }
     if(which==='cut'){
@@ -5472,7 +5480,7 @@
     }
     if(which==='paste'&&clipBuf.length){pasteBuf('auto');return;}
     if(which==='paste'&&!ed&&typeof slideClip!=='undefined'&&slideClip){
-      if(slidePaste(cur)) toast('Slide pasted');
+      if(slidePaste(cur)) slideClipSaid('pasted');
       return;}
     var cb=navigator.clipboard;
     function outside(){
@@ -6632,7 +6640,7 @@
       e.preventDefault();pasteBuf();return;
     }
     if(slideClip&&(ours||mk.indexOf('junoview/slide')===0)){
-      e.preventDefault();if(slidePaste(cur)) toast('Slide pasted');
+      e.preventDefault();if(slidePaste(cur)) slideClipSaid('pasted');
       return;
     }
     /* a notebook figure. Ctrl+Shift+V still means plain words; a notebook

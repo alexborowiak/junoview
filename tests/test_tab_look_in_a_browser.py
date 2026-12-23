@@ -356,12 +356,20 @@ def test_a_notebook_seen_from_a_notebook_and_from_the_editor(reader):
     for _ in range(2):
         pg.keyboard.press("Escape")
         time.sleep(0.3)
-    h = pg.evaluate("document.documentElement.scrollHeight")
+    # the card at the top of the window and where it stands: the page's whole
+    # height is an estimate until each card has been drawn, so a look may
+    # settle it, but what is being read must not move
+    place = """()=>{const c=[...document.querySelectorAll('.content .card')]
+      .find(e=>e.getBoundingClientRect().bottom>0);
+      return c?[c.id,c.textContent.slice(0,40),
+        Math.round(c.getBoundingClientRect().top)]:null;}"""
+    at = pg.evaluate(place)
+    assert at
     _rest(pg, TOP, "example_climate_analysis")
     assert abs(pg.evaluate("document.querySelector('.tab-look-up').scrollTop")
                - 900) < 3
     _away(pg)
-    assert pg.evaluate("document.documentElement.scrollHeight") == h
+    assert pg.evaluate(place) == at
     assert pg.evaluate("window.scrollY") == 900
     assert pg.evaluate("document.getElementById('deck').dataset.kind") == "starboard"
     # and the board, from the notebook

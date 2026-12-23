@@ -219,7 +219,7 @@
     var row=document.createElement('div');row.className='col-edit-row';
     var cancel=document.createElement('button');cancel.type='button';
     cancel.className='col-btn';cancel.textContent='Cancel';
-    cancel.title='Leave the words as they were (Esc)';
+    cancel.title='Leave the words as they were';
     var save=document.createElement('button');save.type='button';
     save.className='col-btn primary';save.textContent='Save';
     save.title='Keep these words (Ctrl+Enter)';
@@ -239,12 +239,14 @@
     cancel.addEventListener('click',function(e){e.stopPropagation();done(false);});
     ta.addEventListener('keydown',function(e){
       if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();done(true);}
-      else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false);}
+      else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();
+        done(ta.value!==String(it.md||''));}   /* kept, as a note's is */
     });
     var A=window.SemApp||{},sh=A.shells&&A.shells[colKey(model.name)];
     var bx=sh&&sh._cv&&card.closest('.col-box');
     /* in front, and pushing nothing while it is written in (64 col-editing) */
     if(bx){colFront(sh._cv,bx);bx.classList.add('col-editing');}
+    if(bx) colEditSee(sh._cv,model,it.id);
     ta.focus();
   }
   /* ---- the bar's doors: Edit, Colour, Shape (and Animate, on the canvas,

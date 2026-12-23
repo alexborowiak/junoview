@@ -46,7 +46,7 @@ def test_the_presenter_clock_starts_when_the_talk_does(out):
     assert "  function presTimerStart(){" in out
     assert "    presStart=Date.now();presPaused=0;presPauseAt=0;" in out
     # called from the one place that knows a talk has begun
-    assert ("      toastAway();\n      rehStart();") in out
+    assert ("      toastAway();docToastAway();\n      rehStart();") in out
     assert "      if(typeof presTimerStart==='function') presTimerStart();" in out
     # opening the window does not start the clock on its own
     assert ("    if(!presStart&&typeof rehOn!=='undefined'&&rehOn) "

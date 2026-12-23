@@ -369,7 +369,7 @@
   /* ---- saying so, on the document side -------------------------------- */
   function colToast(msg,acts){
     var t=$('#doc-toast'); if(!t){toast(msg);return;}
-    t.textContent=msg+' ';
+    t.textContent=msg+' ';delete t.dataset.col;
     (acts||[]).forEach(function(a){
       var b=document.createElement('button');
       b.type='button';b.className='toast-act';b.textContent=a[0];
@@ -384,6 +384,7 @@
     if(!n){colToast('Already in “'+name+'”');return;}
     colToast((what||(n+' cell'+(n===1?'':'s')))+' added to “'
       +name+'”.',[['Open',function(){openCollection(name);}]]);
+    var t=$('#doc-toast'); if(t) t.dataset.col=name;
   }
   /* ---- The Collect menu ----
      One small menu for every entry point: a cell's Collect, the Filters
@@ -488,8 +489,10 @@
     if(top+mh>window.innerHeight-8)
       top=Math.max(8,r.top-4-mh);
     m.style.top=Math.round(top)+'px';
-    m.style.left=Math.round(Math.max(6,Math.min(r.left,
-      window.innerWidth-mw-6)))+'px';
+    /* the page's own right edge: its scrollbar's room is not painted on */
+    m.style.left=Math.round(Math.max(6,Math.min(r.left,Math.min(
+      window.innerWidth,document.body.getBoundingClientRect().right)
+      -mw-6)))+'px';
     var first=m.querySelector('.col-menu-row');
     if(first) try{first.focus({preventScroll:true});}
       catch(e){first.focus();}
@@ -550,6 +553,11 @@
     if(!deckEl.hidden) closeDeck();
     notePresentationOpen(name);
     colShow();
+    /* "3 cells added. Open", said of this one: it is open now, and the
+       toast would lie over its boxes */
+    var t=$('#doc-toast');
+    if(t&&!t.hidden&&t.dataset.col===name&&t.querySelector('.toast-act'))
+      t.hidden=true;
   }
   function colShell(name){
     var A=window.SemApp||{};
@@ -827,7 +835,15 @@
        where they were pushed); the focus scrolls the editor into view. */
     bx=sh&&sh._cv&&card.closest('.col-box');
     if(bx){colFront(sh._cv,bx);bx.classList.add('col-editing');}
+    if(bx) colEditSee(sh._cv,model,it.id);
     ta.focus();
+  }
+  /* words are written at a size you can read: zoomed out (Fit all puts a
+     long collection at 35%), the canvas goes to 100% at the box */
+  function colEditSee(cv,model,id){
+    if(cv.z>=0.75) return;
+    colZoomAt(cv,1);
+    colBringIntoView(model.name,id,{instant:true,quiet:true});
   }
   /* where an item sits: its list and its place in it */
   function colWhere(model,id){
@@ -3468,6 +3484,8 @@
          ||t.isContentEditable) return;
       if(colMenuEl||document.querySelector('.col-pick')) return;
       e.preventDefault();
+      /* what a toast still offers to undo may be undone by this */
+      docToastAway();
       colNudgeFlushAll();
       /* a box held by the pointer is let go where it was first: the
          undo is of what was done before it */

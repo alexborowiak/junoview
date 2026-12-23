@@ -341,7 +341,8 @@
   function tplBlank(kind){
     var d={name:'',slides:[emptySlide()]};
     if(kind==='poster'){
-      d.slides[0].annots=[];d.page='a0p';d.tokens={c:{page:'#ffffff'}};}
+      d.slides[0].annots=[];d.page='a0p';d.scale=posterScale();
+      d.tokens={c:{page:'#ffffff'}};}
     else if(kind==='starboard') d=sbDress({name:'',kind:'starboard',
       slides:[emptySlide()]});
     return d;

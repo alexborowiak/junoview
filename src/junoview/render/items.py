@@ -463,7 +463,7 @@ def render_varpanel(doc: Document) -> str:
     return (
         f'<div class="varpanel"{attr} hidden>'
         '<div class="var-controls">'
-        '<input class="var-filter" type="search" placeholder="filter" '
+        '<input class="var-filter" type="search" placeholder="Filter" '
         'aria-label="Filter variables by name">'
         '<div class="var-order" role="group" aria-label="Arrange variables">'
         '<button class="varord-btn active" data-vorder="order" '

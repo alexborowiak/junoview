@@ -870,13 +870,16 @@
     if(pg&&id==='note') return JN_PLAIN;
     if(id||B.o.kind!=='page') return id?jnTypeOf(page,id):null;
     /* a page's table with no type filtered by: the type chosen on it, else
-       the first type a note shown has, else any note's, else plain notes */
+       the type most of the notes shown have, else any note's, else plain
+       notes */
     var u={};
     if(B.ttype==='note'&&jnTableKinds(page).indexOf(JN_PLAIN)>=0) return JN_PLAIN;
     if(B.ttype&&jnTypeOf(page,B.ttype)) return jnTypeOf(page,B.ttype);
-    jnPick(jnNotesOf(page),B.st).forEach(function(n){u[n.type||'']=1;});
+    jnPick(jnNotesOf(page),B.st).forEach(function(n){
+      u[n.type||'']=(u[n.type||'']||0)+1;});
     var l=jnTypesUsed(page);
-    return l.filter(function(t){return u[t.id];})[0]||l[0]||JN_PLAIN;
+    return l.reduce(function(a,t){
+      return (u[t.id]||0)>((a&&u[a.id])||0)?t:a;},null)||l[0]||JN_PLAIN;
   }
   /* the page's types some note of it has, and `cur` */
   function jnTypesUsed(page,cur){

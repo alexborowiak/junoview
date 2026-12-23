@@ -855,6 +855,11 @@
        than the picture landing centred at a size of its own. objInto is
        cleared by takeObjInto either way. */
     var into=takeObjInto();
+    if(!into&&!(link&&link.kp)){
+      into=panelWaiting('picture');
+      /* the picture's own shape, as large as the panel holds */
+      if(into&&!into.want) into.want='picture';
+    }
     if(into){
       frameTake(into,src,ar,s);
       if(link&&link.key){into.fkey=link.key;into.fname=link.name||'';}
@@ -874,8 +879,8 @@
     if(ar&&lr&&lr.height){h=w*(lr.width/lr.height)*ar;}
     h=Math.max(8,Math.min(86,h));
     s.annots=s.annots||[];
-    var img={k:'image',x:Math.max(2,50-w/2),
-      y:Math.max(2,50-h/2),w:w,h:h,src:src};
+    var at=roomSpot(w,h);
+    var img={k:'image',x:at.x,y:at.y,w:at.w,h:at.h,src:src};
     /* the link, when the browser gave us a real handle to keep */
     if(link&&link.key){img.fkey=link.key;img.fname=link.name||'';}
     if(link&&link.pf) img.pf=link.pf;
@@ -1516,6 +1521,17 @@
     var a=s&&(s.annots||[])[i];
     return (a&&a.k==='cell'&&!a.ref)?a:null;
   }
+  /* The empty panel something new goes into when no frame asked for it:
+     the one selected, or else the first of the slide's layout that has
+     room for `kind`. A brand kit's logo is not put in one. */
+  function panelWaiting(kind){
+    var s=pres.slides[cur],an=(s&&s.annots)||[];
+    function ok(a){return !!a&&a.k==='cell'&&!a.ref&&!a.hidden;}
+    var on=typeof selAnnot==='number'?an[selAnnot]:null;
+    if(ok(on)) return on;
+    return an.filter(function(a){
+      return ok(a)&&a.slot&&(!a.want||a.want===kind);})[0]||null;
+  }
   /* Aim the next picture at an empty frame: frame `a` again after a wait
      (a project file being written; found by itself, as its index may have
      moved), or else the selected frame, so a picture pasted while an empty
@@ -2057,13 +2073,23 @@
     if(ended) cropFinish();
     var l=stage.querySelector('.annot-layer');
     if(l&&pres.slides[cur]){renderAnnots(l,pres.slides[cur]);paintSel(l);}
-    if(on) toast('Drag the edge handles to trim. Esc to finish.');
+    if(on) toast(CROP_SAYS);
+    cropLook();
+  }
+  var CROP_SAYS='Drag the edge handles to trim. Esc to finish.';
+  /* Crop is lit while the handles are out, and what it says to do goes
+     with them */
+  function cropLook(){
+    var b=$('#fmt-crop'),t=$('#deck-toast');
+    if(b){b.classList.toggle('on',cropMode);
+      b.setAttribute('aria-pressed',cropMode?'true':'false');}
+    if(!cropMode&&t&&t.textContent===CROP_SAYS) t.hidden=true;
   }
   /* the ways OUT that are not setCropMode -- selecting something else,
      arming a tool -- end the trim the same way; they re-render anyway */
   function cropModeOff(){
     if(!cropMode) return;
-    cropMode=false;cropFinish();
+    cropMode=false;cropFinish();cropLook();
   }
   /* ---- A finished crop is the frame ----
      A picture's trim is edited on the whole picture (cropBegin puts the
@@ -3285,7 +3311,7 @@
     if(/^(next|prev|goto|part)$/.test(msg.do)) advTouched();
     if(msg.do==='next') advance();
     else if(msg.do==='prev') backStep();
-    else if(msg.do==='goto'&&typeof msg.n==='number') go(msg.n);
+    else if(msg.do==='goto'&&typeof msg.n==='number') goFresh(msg.n);
     /* the part before or after, from the presenter window */
     else if(msg.do==='part'&&(msg.dir===1||msg.dir===-1)) partJump(msg.dir);
     else if(msg.do==='timer'){
@@ -3514,7 +3540,11 @@
       +'grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);'
       +'grid-template-rows:auto 1fr auto;gap:12px;height:100%;'
       +'box-sizing:border-box;padding:12px;}'
-      +'.jvp-bar{grid-column:1/-1;display:flex;align-items:center;gap:14px;}'
+      /* what does not fit on one row goes on to a second: in a small
+         window End show would be past its edge */
+      +'.jvp-bar{grid-column:1/-1;display:flex;flex-wrap:wrap;'
+      +'align-items:center;gap:8px 10px;}'
+      +'.jvp-bar>*{flex:none;white-space:nowrap;}'
       +'.jvp-b[aria-pressed="true"]{background:#c9573e;border-color:#c9573e;'
       +'color:#fff;}'
       /* the app's own lettering and buttons: the window is Junoview's,
@@ -3534,11 +3564,11 @@
       +'color:#7fd7c0;}'
       +'#jvp-adv{color:#fff;font-size:14px;white-space:nowrap;}'
       +'#jvp-adv:empty{display:none;}'
-      +'.jvp-sp{flex:1;}'
+      +'.jvp-sp,.jvp-bar>.jvp-sp{flex:1;}'
       +'.jvp-saves{font-size:13px;color:#8ea4b6;}'
       +'.jvp-saves:empty,#jvp-enough[hidden]{display:none;}'
       +'.jvp-b{font-family:var(--sans,system-ui);font-size:13px;'
-      +'padding:7px 13px;border-radius:7px;cursor:pointer;'
+      +'padding:7px 11px;border-radius:7px;cursor:pointer;'
       +'background:#ffffff0f;border:1px solid #ffffff2b;color:#dce6ee;}'
       +'.jvp-b:hover{border-color:var(--accent,#e8a33d);color:#fff;}'
       +'.jvp-b.primary{background:var(--accent,#e8a33d);'
@@ -3797,6 +3827,7 @@
           c.appendChild(cap);
           (function(ix0,th0){
             c.onclick=function(){gridShow(false);send({jv:'cmd',do:'goto',n:ix0});};
+            cells.appendChild(c);     /* its width is read below */
             var node=buildSlideNode(ix0,true);
             if(node){
               var im=d.importNode(node,true);th0.appendChild(im);
@@ -3804,7 +3835,6 @@
               im.style.transform='scale('+k.toFixed(4)+')';
             }
           })(ix,th);
-          cells.appendChild(c);
         }
         if(at<list.length) gridT=w.setTimeout(more,0);
         else {var cc=cells.querySelector('.jvp-cell.cur');

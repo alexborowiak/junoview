@@ -1,7 +1,8 @@
-"""Two things of the editor, in a real Chromium.
+"""Three things of the editor, in a real Chromium.
 
 A word typed with a text tool in hand starts the box and is its first
-word. In the side toolbar every line of controls ends at the rail's edge,
+word. A pause in the typing does not cost the box its undo step. In the
+side toolbar every line of controls ends at the rail's edge,
 and none runs past it.
 
 Opt-in: set ``JUNOVIEW_BROWSER_TESTS=1``.
@@ -88,6 +89,29 @@ def test_typing_with_a_text_tool_starts_the_box(page):
     assert after[-1] == "Sea ice", after
 
 
+def test_a_pause_in_the_typing_keeps_the_undo_step(page):
+    """The words are stored at a pause; leaving the box is still the step,
+    and Redo brings the last words back."""
+    words = _texts(page)[-1]
+    box = page.evaluate("""()=>{const all=document.querySelectorAll(
+      '.annot-layer .an-item'),r=all[all.length-1].getBoundingClientRect();
+      return [r.x+r.width/2,r.y+r.height/2]}""")
+    page.mouse.dblclick(*box)
+    page.keyboard.press("End")
+    page.keyboard.type(" extent")
+    time.sleep(1.3)
+    page.keyboard.press("Escape")
+    page.keyboard.press("Escape")
+    time.sleep(0.4)
+    assert _texts(page)[-1] == words + " extent"
+    page.keyboard.press("Control+z")
+    time.sleep(0.4)
+    assert _texts(page)[-1] == words
+    page.keyboard.press("Control+y")
+    time.sleep(0.4)
+    assert _texts(page)[-1] == words + " extent"
+
+
 # Each line of controls in each group of the rail: how far its last one
 # ends from the group's edge. A strip scrolls inside its own frame.
 _LINES = """()=>{const out=[];
@@ -105,6 +129,22 @@ for(const g of document.querySelectorAll('#edit-tools .rbn-grp')){
   for(const w of lines){const d=Math.round(G.right-2-w.r);
     if(d>6||d<-3) out.push([w.n.join(' | '),d]);}}
 return out;}"""
+
+
+def test_f5_in_the_notes_box_starts_the_show(page):
+    page.evaluate("document.getElementById('hm-notes').click()")
+    time.sleep(0.6)
+    page.keyboard.type("Say this first", delay=0)
+    page.keyboard.press("F5")
+    page.wait_for_function("!document.querySelector('.deck.editing')",
+                           timeout=8000)
+    assert page.evaluate("SemApp.deckPres().slides[0].notes") \
+        == "Say this first"
+    page.keyboard.press("Escape")
+    page.wait_for_function("!!document.querySelector('.deck.editing')",
+                           timeout=8000)
+    page.evaluate("document.getElementById('notespane-close').click()")
+    time.sleep(0.4)
 
 
 def test_every_line_of_the_side_toolbar_ends_at_its_edge(page):

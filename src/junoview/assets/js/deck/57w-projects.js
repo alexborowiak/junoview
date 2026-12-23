@@ -1477,7 +1477,10 @@
   }
   function projDeleteDir(bn,path){
     var b=projRec(bn),u=projUnder(b,path);
+    /* no file goes with it: the project's record as it was is all of it */
+    var back=!u.files.length&&typeof folderUndoPush==='function';
     function go(){
+      if(back) folderUndoPush('Delete of the folder “'+projBase(path)+'”',[bn]);
       u.files.forEach(function(f){projDeleteFile(bn,f.id,true);});
       projEdit(bn,function(r){
         var pre=path+'/';
@@ -1492,9 +1495,10 @@
         });
       });
       pjtSel='';
-      toast('Deleted the folder “'+path+'”'+(u.members.length?(' — '
+      var said='Deleted the folder “'+path+'”'+(u.members.length?(' — '
         +u.members.length+' file'+(u.members.length===1?'':'s')
-        +' moved up a folder'):''),6000);
+        +' moved up a folder'):'');
+      if(back) toastUndo(said,'Undo',fdpUndo); else toast(said,6000);
     }
     if(!u.files.length&&!u.members.length&&!u.dirs.length){go();return;}
     askYes({title:'Delete the folder “'+projBase(path)+'”?',
@@ -1505,7 +1509,7 @@
           +'up a folder. '
         :'The '+u.members.length+' presentations, logbooks or starboards '
           +'in it are kept and move up a folder. '):'')
-        +'This cannot be undone.',
+        +(back?'Undo brings it back.':'This cannot be undone.'),
       ok:'Delete the folder',cancel:'Keep the folder',danger:true},function(y){
       if(y===true) go();});
   }
@@ -2369,7 +2373,7 @@
     var ov=$('#deck-pfile'),st=$('#deck-stage');
     if(!ov||!st) return;
     var rs=st.getBoundingClientRect(),left=rs.left,top=rs.top,
-      bottom=rs.bottom,right=rs.right;
+      bottom=rs.bottom,right=pageRightEdge(rs.right);
     /* Keep the project tabs and thumbnails accessible beside asset pages. */
     ov.style.position='fixed';
     ov.style.left=left+'px';ov.style.width=Math.max(200,right-left)+'px';

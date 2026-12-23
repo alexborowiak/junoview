@@ -557,7 +557,9 @@
       if(!ks.length){toast('No BibTeX entries in '+(name||'that file'));return;}
       var t=bibTake(bibLib(),got.entries,name,got.bad);
       if(t.put.length) citeUiKeep(bn?'project':'file',t.put);
-      renderSlide();citePaneSync();
+      /* (a logbook's caret stays in its words) */
+      if(isLogbook()) lbRerender(); else renderSlide();
+      citePaneSync();
       toast(t.said,t.ms);
     });
   }

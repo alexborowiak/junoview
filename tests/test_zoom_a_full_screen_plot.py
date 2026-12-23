@@ -123,7 +123,7 @@ def test_each_figure_opens_at_100_percent():
     already scrolled off its own edge."""
     app = assets.app_js()
     open_fn = app.split("  function openFigMax(fig){")[1].split("\n  function ")[0]
-    assert "fmZoom=1;fmApply();" in open_fn
+    assert "fmZoom=1;fmBase=1;fmApply();" in open_fn
     assert "box.scrollLeft=0;box.scrollTop=0;" in open_fn
     close_fn = app.split("  function closeFigMax(){")[1].split("\n  function ")[0]
     assert "sc.style.removeProperty('width');" in close_fn

@@ -3431,7 +3431,7 @@
     updateUndoBtns();histRestore(histSnap);presentRowsSync();
   }
   function redo(){
-    if(histOnFiles()) return;
+    if(histOnFiles()){if(folderRedos.length) fdpRedo();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
     if(!redoStack.length) return;
     toastAway();
@@ -3445,7 +3445,7 @@
     var u=$('#dc-undo'),r=$('#dc-redo');
     if(histOnFiles()){
       if(u) u.disabled=!folderUndos.length;
-      if(r) r.disabled=true;
+      if(r) r.disabled=!folderRedos.length;
       return;
     }
     if(u) u.disabled=!undoStack.length
@@ -4891,7 +4891,7 @@
     /* a layer wider than MAXC nodes wraps onto rows of its own: ten or more
        nodes on one row would scale every label down to about 5 px */
     var NW=152,NH=30,GX=20,GY=52,GW=12,PADX=14,PADY=14,MAXC=4,maxCols=0;
-    var HALF=(NW+GX)/2,wraps=false;
+    var wraps=false;
     var rows=[];          /* {L: its layer, k: its row in the layer, nodes} */
     layers.forEach(function(l,Ld){
       for(var s0=0,k=0;s0<l.length;s0+=MAXC,k++)
@@ -4899,6 +4899,9 @@
       if(l.length>MAXC) wraps=true;
     });
     rows.forEach(function(r){if(r.nodes.length>maxCols)maxCols=r.nodes.length;});
+    /* with three or fewer side by side there is room for longer names */
+    if(maxCols<4) NW=230;
+    var HALF=(NW+GX)/2,FITS=Math.floor((NW-16)/6.2);
     /* a wrapped layer's rows are staggered by half a node, so an edge
        from its first row runs down between the nodes of the next */
     var W=PADX*2+maxCols*NW+(maxCols-1)*GX+(wraps?HALF:0),pos={},y=PADY;
@@ -4933,9 +4936,10 @@
       /* a file of the repository that the cells bring in (app.js
          rtAugment) is drawn with a dashed edge and named in full */
       g.setAttribute('class','pg-node'+(s.repo?' pg-repo':''));
-      if(s.repo){
+      var label=s.title||splitRef(s.ns)[1];
+      if(s.repo||label.length>FITS){
         var tip=document.createElementNS(SVGNS,'title');
-        tip.textContent=s.repo+' (a file of the repository)';
+        tip.textContent=s.repo?s.repo+' (a file of the repository)':label;
         g.appendChild(tip);
       }
       g.setAttribute('transform','translate('+p.x+','+p.y+')');
@@ -4947,8 +4951,7 @@
       var t=document.createElementNS(SVGNS,'text');
       t.setAttribute('x',NW/2);t.setAttribute('y',NH/2+4);
       t.setAttribute('text-anchor','middle');
-      var label=s.title||splitRef(s.ns)[1];
-      if(label.length>22) label=label.slice(0,21)+'…';
+      if(label.length>FITS) label=label.slice(0,FITS-1)+'…';
       t.textContent=label;g.appendChild(t);
       var open=function(){onNode?onNode(s):openVFull(s);};
       g.addEventListener('click',open);

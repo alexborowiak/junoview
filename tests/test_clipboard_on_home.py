@@ -28,7 +28,7 @@ def test_the_buttons_do_what_the_keys_do(out):
     fn = out.split("  function clipBtn(which){")[1].split("\n  function clipBoot")[0]
     assert "try{document.execCommand(which);}catch(e){}" in fn
     assert "var nc=copySel();" in fn and "var nx=cutSel();" in fn
-    assert "else if(slideCopy(cur)) toast('Slide copied');" in fn
+    assert "else if(slideCopy(cur)) slideClipSaid('copied');" in fn
     assert "if(which==='paste'&&clipBuf.length){pasteBuf('auto');return;}" in fn
     assert "cb.read().then(function(items){" in fn
     assert "pasteBuf('place');" in fn

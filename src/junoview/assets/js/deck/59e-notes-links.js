@@ -1107,15 +1107,31 @@
     out=out.replace(/\s+/g,' ').trim();
     return (from>0?'… ':'')+out+(to<all.length?' …':'');
   }
-  /* the notes that link to note `id`: [{page, note, lines}] */
+  /* the fields of note `n` that hold note `id`: [field ids]. Pure. */
+  function jnFieldsTo(n,id){
+    var pr=(n&&n.props)||{};
+    return Object.keys(pr).filter(function(k){
+      return Array.isArray(pr[k])?pr[k].indexOf(id)>=0:pr[k]===id;});
+  }
+  /* the notes that link to note `id`, in their words or in a field of
+     theirs: [{page, note, lines}], a field's line its name. A sub-task's
+     Parent is left out: the note lists its sub-tasks itself. */
   function jnBacklinks(id,page){
     var key='data-jn="'+id+'"',out=[];
     jnLinkable(page).forEach(function(g){
       var n=g.note;
-      if(n.id===id||jnLinkHtmlOf(n).indexOf(key)<0) return;
-      var lines=jnRefLines(n).filter(function(h){
-        return h.indexOf(key)>=0;}).map(function(h){
-        return jnRefLine(h,id);});
+      if(n.id===id) return;
+      var t=n.type?jnTypeOf(g.page,n.type):null,up=jnParentField(t);
+      var lines=jnFieldsTo(n,id).filter(function(k){
+        return !up||k!==up.id;}).map(function(k){
+        return (t?t.props:[]).concat(n.fields||[]).filter(function(p){
+          return p.id===k&&p.k==='link';})[0];}).filter(Boolean)
+        .map(function(p){return esc(p.name);});
+      if(jnLinkHtmlOf(n).indexOf(key)>=0)
+        lines=lines.concat(jnRefLines(n).filter(function(h){
+          return h.indexOf(key)>=0;}).map(function(h){
+          return jnRefLine(h,id);}));
+      if(!lines.length) return;
       out.push({page:g.page,note:n,lines:lines.slice(0,3)});
     });
     return out;
@@ -1371,7 +1387,8 @@
         ul.appendChild(li);
       }
       function noteRow(ul,b,act){
-        row(ul,bic(b.note.items?'checklist':'notes'),jnName(b.note),
+        var t=b.note.type?jnTypeOf(b.page,b.note.type):null;
+        row(ul,bic(t&&t.ic||(b.note.items?'checklist':'notes')),jnName(b.note),
           b.page!==page?jnPageName(b.page):'',b.lines,
           'Open “'+jnName(b.note)+'”',function(){
             jnFollowNote(b.note.id,{page:page,id:n.id});},act);

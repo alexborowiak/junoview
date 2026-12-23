@@ -1561,8 +1561,12 @@
   function ideaPreviewTidy(id,sl){
     var c=deep(sl);
     var scratch=Object.assign({},pres,{slides:[c]});
+    /* measured on the slide as it is drawn, as a click measures it: words
+       have no height of their own to go by */
+    var live=sl===pres.slides[cur]&&stage
+      ?stage.querySelector('.annot-layer'):null;
     withDeck(scratch,function(){
-      arrangeSlide(c,null,arrangeOpts(id));});
+      arrangeSlide(c,live,arrangeOpts(id));});
     return c;
   }
   function ideaPreviewArr(arr,sl){
@@ -2173,7 +2177,7 @@
         :matchLast().multi),
       what:opts.what||null,keys:opts.what?null:matchLast().keys};
     deckEl.classList.add('matching');
-    syncMatchBar();matchBtnSync();
+    syncMatchBar();matchBtnSync();miniSoon();
     if(!idxs.length)
       toast('Click the object to match from, then the one to change',6000);
     else if(dir==='to')
@@ -2191,7 +2195,7 @@
     var n=matchArm.n;
     matchArm=null;
     deckEl.classList.remove('matching');
-    syncMatchBar();matchBtnSync();
+    syncMatchBar();matchBtnSync();miniSoon();
     var mo=$('#objmatch-dock-menu');if(mo) overlayDrop(mo);
     /* the button was kept on screen while it waited */
     if(typeof showFmt==='function') showFmt();
@@ -4137,7 +4141,7 @@
         if(e.key!=='ArrowUp'&&e.key!=='ArrowDown') return;
         e.preventDefault();
         rot.value=String(rotStep(parseFloat(rot.value)||0,
-          e.key==='ArrowUp'?1:-1,e.shiftKey));
+          e.key==='ArrowUp'?1:-1,e.shiftKey,e.altKey));
         rot.dispatchEvent(new Event('input',{bubbles:true}));
       });
       rot.addEventListener('input',function(){
