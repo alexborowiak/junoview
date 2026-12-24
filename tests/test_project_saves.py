@@ -128,3 +128,35 @@ def test_the_route_answers_409_and_hands_the_merge_material_back():
             and '"presentations": stale.presentations}' in src)
     assert "409" in src
     assert "rev if isinstance(rev, int) else None" in src
+
+
+def _outside(tmp_path: Path, *names: str) -> None:
+    (tmp_path / _PROJECT_FILE).write_text(json.dumps(
+        {"presentations": [_deck(n) for n in names], "open": [],
+         "recent": []}), encoding="utf-8")
+
+
+def test_a_project_file_changed_outside_is_merged_not_written_over(
+        tmp_path: Path):
+    """A synced folder or a git pull changes the file under the app."""
+    st = _AppState(tmp_path)
+    rev = st.save_presentations([_deck("mine")], rev=0)
+    _outside(tmp_path, "mine", "from the other laptop")
+    with pytest.raises(StaleWrite) as caught:
+        st.save_presentations([_deck("mine"), _deck("new")], rev=rev)
+    assert [p["name"] for p in caught.value.presentations] == [
+        "mine", "from the other laptop"]
+    # opening a notebook writes the file too, and keeps what is in it
+    _outside(tmp_path, "a third")
+    st.note_open(tmp_path / "x.ipynb")
+    d = json.loads((tmp_path / _PROJECT_FILE).read_text(encoding="utf-8"))
+    assert [p["name"] for p in d["presentations"]] == ["a third"]
+
+
+def test_a_damaged_project_file_is_kept_beside_the_new_one(tmp_path: Path):
+    (tmp_path / _PROJECT_FILE).write_text('{"presentations": [{"na',
+                                          encoding="utf-8")
+    st = _AppState(tmp_path)
+    st.save_presentations([_deck("new")], rev=0)
+    kept = tmp_path / "junoview_project.damaged.json"
+    assert kept.read_text(encoding="utf-8") == '{"presentations": [{"na'

@@ -447,28 +447,40 @@
       a.fills=out;
     else delete a.fills;
   }
+  /* the per-cell lists beside a.rows, kept row for row with it */
+  function tblCellLists(a,fn){
+    ['fills','inks','bolds'].forEach(function(k){
+      if(Array.isArray(a[k])) fn(a[k],k==='bolds'?null:'');});
+  }
   /* insert one row or column before `at` (at === length appends) */
   function tblInsert(a,what,at){
     tableNormalise(a);
     var rows=a.rows,nr=rows.length,nc=(rows[0]||[]).length,i;
-    var ms=tableMerges(a),fills=a.fills;
+    var ms=tableMerges(a);
     if(what==='row'){
       at=Math.max(0,Math.min(nr,at));
       var blank=[];for(i=0;i<nc;i++) blank.push('');
       rows.splice(at,0,blank);
-      if(Array.isArray(fills)){
-        var fb=[];for(i=0;i<nc;i++) fb.push('');
-        fills.splice(at,0,fb);
-      }
+      tblCellLists(a,function(f,none){
+        var fb=[];for(i=0;i<nc;i++) fb.push(none);
+        while(f.length<at) f.push([]);
+        f.splice(at,0,fb);
+      });
       ms.forEach(function(m){
         if(m.r>=at) m.r++;
         else if(m.r+m.rs>at) m.rs++;     /* the new row runs through it */
       });
     } else {
       at=Math.max(0,Math.min(nc,at));
+      /* dragged widths keep their proportions, the new column an even
+         share */
+      if(Array.isArray(a.cols)&&a.cols.length===nc){
+        a.cols=a.cols.map(function(w){return w*nc/(nc+1);});
+        a.cols.splice(at,0,100/(nc+1));
+      }
       rows.forEach(function(row){row.splice(at,0,'');});
-      if(Array.isArray(fills)) fills.forEach(function(row){
-        if(Array.isArray(row)) row.splice(at,0,'');});
+      tblCellLists(a,function(f,none){f.forEach(function(row){
+        if(Array.isArray(row)&&row.length>at) row.splice(at,0,none);});});
       ms.forEach(function(m){
         if(m.c>=at) m.c++;
         else if(m.c+m.cs>at) m.cs++;
@@ -493,7 +505,7 @@
     tableNormalise(a);
     var rows=a.rows,nr=rows.length,nc=(rows[0]||[]).length;
     if(what==='row'?nr<=1:nc<=1) return false;
-    var ms=tableMerges(a),fills=a.fills,out=[];
+    var ms=tableMerges(a),out=[];
     if(what==='row'){
       at=Math.max(0,Math.min(nr-1,at));
       /* the words of a region's top-left cell go down a row rather than
@@ -503,7 +515,7 @@
           rows[at+1][m.c]=rows[at][m.c];
       });
       rows.splice(at,1);
-      if(Array.isArray(fills)&&fills.length>at) fills.splice(at,1);
+      tblCellLists(a,function(f){if(f.length>at) f.splice(at,1);});
       /* a region whose last row this was goes with it: kept at 0 rows it
          would read back as 1 and merge the row that moved up into its
          place */
@@ -518,9 +530,13 @@
         if(m.c===at&&m.cs>1&&!String(rows[m.r][at+1]||'').trim())
           rows[m.r][at+1]=rows[m.r][at];
       });
+      if(Array.isArray(a.cols)&&a.cols.length===nc){
+        var gone=a.cols.splice(at,1)[0];
+        a.cols=a.cols.map(function(w){return w*100/((100-gone)||1);});
+      }
       rows.forEach(function(row){row.splice(at,1);});
-      if(Array.isArray(fills)) fills.forEach(function(row){
-        if(Array.isArray(row)&&row.length>at) row.splice(at,1);});
+      tblCellLists(a,function(f){f.forEach(function(row){
+        if(Array.isArray(row)&&row.length>at) row.splice(at,1);});});
       ms.forEach(function(m){
         if(m.c>at){m.c--;out.push(m);}
         else if(m.c+m.cs>at){m.cs--;if(m.cs>0) out.push(m);}
@@ -784,6 +800,91 @@
       var r=+td.dataset.r,c=+td.dataset.c;
       if(r>=p.r0&&r<=p.r1&&c>=p.c0&&c<=p.c1) td.classList.add('tc-sel');
     });
+  }
+
+  /* ---- Cells from a spreadsheet ----
+     A block of cells copied in a spreadsheet, or a table in a page, is
+     tabs between cells and lines between rows on the clipboard, with a
+     <table> in its markup (and, from Excel, a picture of itself). Pasted
+     into a table it fills the cells from the one picked, growing the table
+     to fit; pasted on a slide it is a table. */
+  var TBL_PASTE_ROWS=100,TBL_PASTE_COLS=30;
+  /* does the markup say the clipboard is cells? */
+  function clipIsSheet(html,txt){
+    return !!String(txt||'').trim()&&/<table\b/i.test(html||'')
+      &&!/<img\b/i.test(html||'');
+  }
+  /* the words as rows of cells, or null. A cell holding a line break is in
+     quotes. Every row has as many cells as the first, which words and code
+     that happen to hold tabs do not; without the markup to say so, rows
+     that all begin with a tab are indented words. */
+  function clipRows(txt,sheet){
+    var t=String(txt||'').replace(/\r\n?/g,'\n').replace(/\n+$/,'');
+    if(!/[\t\n]/.test(t)||(!sheet&&t.indexOf('\t')<0)) return null;
+    var re=/(?:"((?:[^"]|"")*)"(?=[\t\n]|$)|([^\t\n]*))(\t|\n|$)/g;
+    var rows=[[]],m;
+    while((m=re.exec(t))){
+      rows[rows.length-1].push((m[1]!=null?m[1].replace(/""/g,'"')
+        :m[2]).trim());
+      if(!m[3]) break;
+      if(m[3]==='\n') rows.push([]);
+    }
+    var n=rows[0].length;
+    if(rows.some(function(r){return r.length!==n;})) return null;
+    if(!sheet&&(n<2||rows.every(function(r){return !r[0];}))) return null;
+    return rows;
+  }
+  /* put rows into table `a` from cell r, c */
+  function tableFillFrom(a,r,c,rows){
+    tableNormalise(a);
+    rows=rows.slice(0,TBL_PASTE_ROWS).map(function(x){
+      return x.slice(0,TBL_PASTE_COLS);});
+    while(a.rows.length<r+rows.length) tblInsert(a,'row',a.rows.length);
+    while(a.rows[0].length<c+rows[0].length)
+      tblInsert(a,'col',a.rows[0].length);
+    var cv=tableCover(a);
+    rows.forEach(function(row,i){row.forEach(function(v,j){
+      /* a cell under a merged one is drawn by nobody */
+      if(!(cv[r+i][c+j]&&cv[r+i][c+j].at)) a.rows[r+i][c+j]=v;});});
+  }
+  /* a new table of these rows */
+  function tableOfRows(rows,at){
+    var nc=Math.max.apply(null,rows.map(function(r){return r.length;}));
+    return {k:'table',x:at.x,y:at.y,w:Math.min(95-at.x,Math.max(30,nc*12)),
+      h:Math.min(95-at.y,rows.length*6),size:bornSize('small',2.2),thead:1,grid:1,sw:1,
+      rows:rows};
+  }
+  /* a paste of cells: into the selected table, else onto the slide.
+     Returns whether it was one. */
+  function pasteCells(txt,html){
+    if(isNotesPage()||isLogbook()) return false;
+    var s=pres.slides[cur],rows=clipRows(txt,clipIsSheet(html,txt));
+    if(!s||!rows) return false;
+    var a=(s.annots||[])[selAnnot],p=tblPick(a);
+    var ae=document.activeElement,
+      typing=!!(ae&&ae.isContentEditable&&ae.closest('.an-table'));
+    /* the words typed so far are their own step */
+    if(typing) ae.blur();
+    if(p&&!lockedAll(a)){
+      tableFillFrom(a,p.r0,p.c0,rows);
+      tblSel={s:s,i:selAnnot,r0:p.r0,c0:p.c0,
+        r1:Math.min(a.rows.length,p.r0+rows.length)-1,
+        c1:Math.min(a.rows[0].length,p.c0+rows[0].length)-1};
+    } else {
+      var w=Math.min(84,Math.max(30,rows[0].length*12)),
+        h=Math.min(76,rows.length*6);
+      a=tableOfRows(rows.slice(0,TBL_PASTE_ROWS).map(function(r){
+        return r.slice(0,TBL_PASTE_COLS);}),freeSpot(50-w/2,Math.max(12,50-h/2),w,h));
+      a.w=w;
+      s.annots=s.annots||[];s.annots.push(a);
+    }
+    markDirty();renderSlide();
+    var l=stage.querySelector('.annot-layer');
+    if(l) selectAnnot(l,s.annots.indexOf(a));
+    toast(rows.length>TBL_PASTE_ROWS||rows[0].length>TBL_PASTE_COLS
+      ?'Pasted the first '+TBL_PASTE_ROWS+' rows and '+TBL_PASTE_COLS
+        +' columns':'Cells pasted \u2014 Ctrl+Z undoes it');
+    return true;
   }
 
   /* ---- The table pane ----

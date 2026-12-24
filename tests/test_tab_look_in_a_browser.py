@@ -336,6 +336,10 @@ def test_it_can_be_turned_off(project):
 
 def test_a_notebook_seen_from_a_notebook_and_from_the_editor(reader):
     pg = reader
+    # every figure in first: one that loads late makes the page longer
+    pg.evaluate("document.querySelectorAll('img[loading=lazy]')"
+                ".forEach(i=>{i.loading='eager';})")
+    time.sleep(1.2)
     pg.evaluate("window.scrollTo(0,900)")
     time.sleep(0.8)
     was = _state(pg)

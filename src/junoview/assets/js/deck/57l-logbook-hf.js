@@ -302,10 +302,14 @@
     return t.replace(/ /g,' ').replace(/\s+/g,' ').trim();
   }
   var lbHfOpen=null;     /* {k, ed, bar, slide} while one is being typed in */
+  /* the caret the last one closed was to go back to: the press on Footer
+     that opens the footer has closed the header first */
+  var lbHfWas=null;
   function lbHfEdit(k,skip){
     if(!isLogbook()||mode!=='edit') return;
     /* where the caret was in the words, to go back to (lbHfDone) */
-    var back=(lbHfOpen&&lbHfOpen.back)||lbCaretGet();
+    var back=(lbHfOpen&&lbHfOpen.back)||lbCaretGet()
+      ||(lbHfWas&&lbHfWas.of===pres?lbHfWas.back:null);
     lbHfClose(true);
     var sl=stage.querySelector('.slide.sv-live')||stage.querySelector('.slide');
     if(!sl) return;
@@ -567,6 +571,7 @@
     var o=lbHfOpen;
     if(!o) return;
     lbHfOpen=null;
+    lbHfWas={of:pres,back:o.back};
     document.removeEventListener('mousedown',lbHfOutside,true);
     liveEdOff(o.ed);
     o.ed.remove();o.bar.remove();

@@ -194,7 +194,17 @@
       y:Math.max(2,(isLogbook()?50:56)-z.h/2),w:z.w,h:z.h,lockar:1};
     mmdPut(a,r,text);
     s.annots=s.annots||[];
-    s.annots.push(a);
+    /* in an empty panel's place, as large as it fits there, with the
+       panel's slot and motion */
+    var p=isLogbook()?null:panelWaiting('picture'),at=p?s.annots.indexOf(p):-1;
+    if(at>=0){
+      var k=Math.min(p.w/a.w,p.h/a.h),pp=anchorPos(p,p.w,p.h);
+      a.w*=k;a.h*=k;
+      a.x=pp.x+(p.w-a.w)/2;a.y=pp.y+(p.h-a.h)/2;
+      ['slot','anim','out','focus','paths','lid','oid','zk']
+        .forEach(function(n){if(p[n]!=null) a[n]=p[n];});
+      s.annots[at]=a;
+    } else s.annots.push(a);
     markDirty();
     setTool('select');
     var l=stage.querySelector('.annot-layer');

@@ -809,7 +809,7 @@
     });
     var cl=$('#jnpane-close');
     if(cl) cl.addEventListener('click',function(){paneHide('jnpane');});
-    if(p) p.addEventListener('keydown',function(e){e.stopPropagation();});
+    if(p) p.addEventListener('keydown',keysHeld);
     stage.addEventListener('dblclick',function(e){
       var q=jnLbAt(e.target);
       if(!q) return;

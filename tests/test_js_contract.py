@@ -156,7 +156,7 @@ RUNTIME_IDS = {
     "jvp-saves", "jvp-enough",   # what it saves; Skip just ...
     # the time of day, Black screen, End show and the notes' size
     "jvp-tod", "jvp-black", "jvp-end", "jvp-nsmall", "jvp-nbig",
-    "jvp-slideclock",
+    "jvp-slideclock", "jvp-anims",
     "jvp-talk", "jvp-find", "jvp-hits",
     # the laser, magnifier and slide grid, and the next label
     "jvp-laser", "jvp-lens", "jvp-grid", "jvp-gridbox", "jvp-gridx",

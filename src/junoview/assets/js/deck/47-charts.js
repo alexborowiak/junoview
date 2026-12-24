@@ -73,9 +73,11 @@
         if(v==null||v==='') return null;
         var n=Number(v);return isFinite(n)?n:null;});
     }
-    /* raw values and a waterfall's steps keep their blanks; in every
-       other type a blank is 0 */
+    /* raw values and a waterfall's steps keep their blanks; in a bar, an
+       area or a pie a blank is 0 */
     var kd=(a&&a.ct)||'bar',blanks=/^(hist|box|waterfall)$/.test(kd);
+    /* ...but in a line or a scatter a blank is a gap, not a point at 0 */
+    var gaps=blanks||kd==='line'||kd==='scatter';
     function lim(v){
       if(v==null||v===''||typeof v==='boolean') return null;
       var n=Number(v);return isFinite(n)?n:null;
@@ -85,7 +87,7 @@
       .map(function(se,si){
         if(!seriesOwn(se,si)&&!pal) pal=chartPalette();
         var o={name:String((se&&se.name)||('Series '+(si+1))),
-          ys:blanks?numsOrNull(se&&se.ys):nums(se&&se.ys),
+          ys:gaps?numsOrNull(se&&se.ys):nums(se&&se.ys),
           color:seriesColor(se,si,pal)};
         /* what a series may also carry: a second axis, a trend line, a
            line drawn over a bar chart, error bars, a confidence band, and
@@ -202,6 +204,7 @@
   function chartLinFit(xs,ys){
     var n=0,sx=0,sy=0,sxx=0,sxy=0;
     for(var i=0;i<xs.length&&i<ys.length;i++){
+      if(ys[i]==null) continue;
       var x=+xs[i],y=+ys[i];
       if(!isFinite(x)||!isFinite(y)) continue;
       n++;sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;
@@ -505,7 +508,7 @@
       list.forEach(function(se){
         se.ys.forEach(function(v,i){
           vals.push(v);
-          if(se.err&&se.err[i]!=null){vals.push(v-se.err[i]);vals.push(v+se.err[i]);}
+          if(v!=null&&se.err&&se.err[i]!=null){vals.push(v-se.err[i]);vals.push(v+se.err[i]);}
           if(se.band){vals.push(se.band.lo[i]);vals.push(se.band.hi[i]);}
         });
         /* the fitted ends too: a regression line runs past the points it
@@ -684,7 +687,7 @@
       var g=plotG(se.name,1);
       se.ys.forEach(function(v,i){
         var e=se.err[i];
-        if(e==null||!(e>0)) return;
+        if(v==null||e==null||!(e>0)) return;
         var y1=Y(v-e,se),y2=Y(v+e,se),x=xAt(i);
         if(!isFinite(y1)||!isFinite(y2)||!inX(x)) return;
         var ln=svgEl('path');
@@ -733,15 +736,21 @@
     }
     function lineOf(se,xAt){
       var gl2=seriesG(se.name);
-      var pl=svgEl('polyline');
-      var pts=[];
+      /* one run of points to a line: a blank breaks it */
+      var runs=[[]];
       se.ys.forEach(function(v,i){
-        var y=Y(v,se); if(isFinite(y)) pts.push(xAt(i)+','+y);});
-      pl.setAttribute('points',pts.join(' '));
-      pl.setAttribute('fill','none');
-      pl.setAttribute('stroke',se.color);
-      pl.setAttribute('stroke-width',2);
-      (lim?plotG(se.name):gl2).appendChild(pl);
+        if(v==null){runs.push([]);return;}
+        var y=Y(v,se);
+        if(isFinite(y)) runs[runs.length-1].push(xAt(i)+','+y);});
+      runs.forEach(function(pts,ri){
+        if(!pts.length&&ri) return;
+        var pl=svgEl('polyline');
+        pl.setAttribute('points',pts.join(' '));
+        pl.setAttribute('fill','none');
+        pl.setAttribute('stroke',se.color);
+        pl.setAttribute('stroke-width',2);
+        (lim?plotG(se.name):gl2).appendChild(pl);
+      });
       se.ys.forEach(function(v,i){
         var y=Y(v,se); if(!isFinite(y)||!inY(y)) return;
         var c=svgEl('circle');
@@ -948,9 +957,22 @@
   }
 
   /* ---- born from a table --------------------------------------------- */
+  /* a cell as a number, or null: as a spreadsheet copies one (1,234, £40,
+     12%, (5) for -5), with a unit after it or not */
+  function chartCellNum(v){
+    var s=String(v==null?'':v).trim();
+    if(!s) return null;
+    if(isFinite(Number(s))) return Number(s);
+    var m=/^(\()?\s*([-+\u2212]?)\s*[$\u00a3\u20ac\u00a5]?\s*(\d{1,3}(?:[, \u00a0\u2009\u202f]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)\s*(?:%|[a-zA-Z\u00b0\u00b5\/\u00b2\u00b3]{0,6})\s*(\))?$/
+      .exec(s);
+    if(!m||!m[1]!==!m[4]) return null;
+    var n=Number(m[3].replace(/[^\d.]/g,''));
+    return (m[1]||m[2]==='-'||m[2]==='\u2212')?-n:n;
+  }
   /* rows of strings -> {cats, series}: first row is the header (series
      names), first column the categories. A header the table does not
-     have (every cell numeric) is invented as Series 1..n. */
+     have (every cell numeric, and not a row of years or one with its
+     corner blank) is invented as Series 1..n. */
   function chartFromRows(rows,ct){
     rows=(rows||[]).filter(function(r){
       return Array.isArray(r)&&r.length;});
@@ -959,15 +981,18 @@
        first column has a name and numbers), one is counted out for
        them */
     var raw=/^(hist|box)$/.test(ct||''),steps=ct==='waterfall';
-    function isNum(v){return v!==''&&v!=null&&isFinite(Number(v));}
+    /* where a blank is no value rather than 0 */
+    var gaps=raw||steps||ct==='line'||ct==='scatter';
+    function isNum(v){return chartCellNum(v)!=null;}
     if(raw&&rows.length>1&&(rows[0].length===1||(String(rows[0][0]||'')!==''
       &&rows.slice(1).every(function(r){
         return r[0]===''||r[0]==null||isNum(r[0]);}))))
       rows=rows.map(function(r,i){return [i?String(i):''].concat(r);});
     if(rows.length<2||rows[0].length<2) return null;
     var head=rows[0].map(function(v){return String(v==null?'':v);});
-    var headIsData=head.slice(1).every(function(v){
-      return v!==''&&isFinite(Number(v));});
+    var headIsData=head[0].trim()!==''&&head.slice(1).every(isNum)
+      &&!head.slice(1).every(function(v){
+        return /^\s*(1[5-9]|2[01])\d\d\s*$/.test(v);});
     var body=headIsData?rows:rows.slice(1);
     var names=headIsData
       ?head.slice(1).map(function(_,i){return 'Series '+(i+1);})
@@ -979,11 +1004,8 @@
     body.forEach(function(r,ri){
       cats.push(String(r[0]==null?'':r[0])||(raw?String(ri+1):''));
       series.forEach(function(se,si){
-        var v=Number(r[si+1]);
-        /* a blank is a blank where values are counted or a total is worked
-           out */
-        if((raw||steps)&&!isNum(r[si+1])) se.ys.push(null);
-        else se.ys.push(isFinite(v)?v:0);
+        var v=chartCellNum(r[si+1]);
+        se.ys.push(v==null&&!gaps?0:v);
       });
     });
     /* a waterfall's column "Total" marks the rows that are totals (the
@@ -1316,7 +1338,7 @@
              with its reason on hover */
           function cdBad(){
             var bad=ri>0&&ci>0&&/\S/.test(inp.value)
-              &&!isFinite(Number(inp.value.trim()));
+              &&chartCellNum(inp.value)==null;
             if(bad){inp.setAttribute('aria-invalid','true');
               inp.title='Not a number, so the chart leaves it out';}
             else if(inp.hasAttribute('aria-invalid')){
@@ -1899,7 +1921,7 @@
     [].forEach.call(gal.children,function(t){
       t.dataset.ck='k-'+t.dataset.kind;});
     body.appendChild(gal);
-    var br=row();
+    var br=row();br.classList.add('cp-fill');
     btn(br,'Edit numbers',false,function(){
       if(typeof selAnnot==='number') chartDataDlg(selAnnot);},
       ct==='box'?'A column of values for each group'

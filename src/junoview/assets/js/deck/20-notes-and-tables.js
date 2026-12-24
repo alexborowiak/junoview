@@ -26,7 +26,7 @@
       var ttl=document.createElement('input');
       ttl.className='np-ntitle';ttl.type='text';
       ttl.value=n.title||'';ttl.placeholder='untitled note';
-      ttl.addEventListener('keydown',function(e){e.stopPropagation();});
+      ttl.addEventListener('keydown',keysHeld);
       ttl.addEventListener('input',function(){
         n.title=ttl.value;markDirty();});
       head.appendChild(ttl);
@@ -58,7 +58,7 @@
       var body=document.createElement('textarea');
       body.className='np-nbody';body.value=n.body||'';
       body.placeholder='…';
-      body.addEventListener('keydown',function(e){e.stopPropagation();});
+      body.addEventListener('keydown',keysHeld);
       body.addEventListener('input',function(){
         n.body=body.value;markDirty();});
       row.appendChild(body);
@@ -70,7 +70,7 @@
       var ft=document.createElement('input');
       ft.className='np-ftitle';ft.type='text';
       ft.value=f.title||'';ft.placeholder='folder name';
-      ft.addEventListener('keydown',function(e){e.stopPropagation();});
+      ft.addEventListener('keydown',keysHeld);
       ft.addEventListener('input',function(){
         f.title=ft.value;markDirty();});
       fh.appendChild(ft);
@@ -111,6 +111,7 @@
       host.innerHTML='<div class="selpane-empty">No rehearsals yet.</div>';
       return;
     }
+    /* (`cls` must not be one of the page's own, as .slide is) */
     function line(cls,label,secs,extra){
       var r=document.createElement('div');
       r.className='np-rehrow'+(cls?(' '+cls):'');
@@ -164,7 +165,7 @@
           var sl=pres.slides[i];
           var a=sl&&sl.sid&&st.by[sl.sid];
           var g=slideGoal(sl);
-          var row=line('slide',(i+1)+'. '+(filmText(sl)||'—'),
+          var row=line('of-slide',(i+1)+'. '+(filmText(sl)||'—'),
             a?a.mean:0,
             !a?'not timed'
               :g?((a.mean>g*60?'over ':'under ')+'target '+fmtMins(g))
@@ -268,11 +269,7 @@
     if(cl) cl.addEventListener('click',function(){set(false);});
     var ta=$('#np-notes');
     if(ta){
-      ta.addEventListener('keydown',function(e){
-        /* (Save and F5 are the file's, not the browser's) */
-        if(e.key==='F5'||((e.ctrlKey||e.metaKey)&&!e.altKey
-           &&/^s$/i.test(e.key))) return;
-        e.stopPropagation();});
+      ta.addEventListener('keydown',keysHeld);
       /* The words at once, the bookkeeping at most every 300 ms. A whole
          markDirty per keystroke (the readout, the Objects and numbers
          panes, the thumbnail, the draft and autosave timers) competes with
@@ -318,7 +315,7 @@
     }
     var gs=$('#np-goalsec');
     if(gs){
-      gs.addEventListener('keydown',function(e){e.stopPropagation();});
+      gs.addEventListener('keydown',keysHeld);
       gs.addEventListener('input',goalWrite);
       gs.addEventListener('blur',function(){
         if(typeof histPush==='function') histPush();
@@ -326,7 +323,7 @@
     }
     var gi=$('#np-goal');
     if(gi){
-      gi.addEventListener('keydown',function(e){e.stopPropagation();});
+      gi.addEventListener('keydown',keysHeld);
       /* Quiet, and one undo entry on blur, the rule #np-notes above
          follows. Typing "10.5" here would push four whole-deck snapshots
          and the history keeps twenty, so setting times on a few slides
@@ -345,7 +342,7 @@
     });
     var ti=$('#np-total');
     if(ti){
-      ti.addEventListener('keydown',function(e){e.stopPropagation();});
+      ti.addEventListener('keydown',keysHeld);
       /* ...and the whole-talk total beside it, which has the same
          handler and the same defect. Neither branch caught this one. */
       ti.addEventListener('blur',function(){
@@ -378,7 +375,7 @@
     });
     var dn=$('#np-decknotes');
     if(dn){
-      dn.addEventListener('keydown',function(e){e.stopPropagation();});
+      dn.addEventListener('keydown',keysHeld);
       dn.addEventListener('input',function(){
         if(dn.value.trim()) pres.notes=dn.value; else delete pres.notes;
         markDirty();
@@ -2824,6 +2821,12 @@
     edPush(j,{kind:'op',recs:[],put:put,before:j.sel,after:j.sel});
     j.re.length=0;
   }
+  /* The step just made changed something of the file's too: `put(back)`
+     goes with it, so one Ctrl+Z takes both back. */
+  function edAlso(el,put){
+    var j=el&&el.__jvJ,b=j&&j.st[j.st.length-1];
+    if(b) b.also=put;
+  }
   function edPut(r,fwd){
     if(r.type==='attributes'){
       if(!fwd) r.now=r.t.getAttribute(r.name);
@@ -2883,6 +2886,7 @@
     /* a table's drawn look, which came back with its old cells */
     if(typeof lbTblDress==='function'&&el.classList.contains('lb-tx'))
       lbTblDress(el,true);
+    if(top.also) top.also(back);
     edSelIn(el);
     edFlush(el);
     j.mute--;
@@ -3680,6 +3684,11 @@
     var s=window.getSelection();
     s.removeAllRanges();s.addRange(r);
   }
+  function txNodesIn(el){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),l=[],n;
+    while((n=w.nextNode())) l.push(n);
+    return l;
+  }
   /* `step` (A+ / A-: 1 or -1) steps each run from its own size, so a
      heading highlighted with its text stays the larger; without it every
      highlighted word takes `pt` */
@@ -3692,7 +3701,22 @@
     pt=sizePt(sizeClamp(ptSize(pt)));
     histSettle();   /* as richSelectionEdit */
     var bx=parseFloat(getComputedStyle(el).fontSize)||16;
-    var want=bx*pt/boxPt,runs=[];
+    var want=bx*pt/boxPt,had=[],lit=[],moved=false;
+    /* what the words at a place were drawn at before the browser's mark,
+       which takes the place of the size they had */
+    function hadAt(node){
+      var at=0,px=0;
+      txNodesIn(el).some(function(n){
+        if(n===node) return true;
+        at+=n.nodeValue.length;return false;});
+      had.some(function(h){px=h[1];return at<h[0];});
+      return px||bx;
+    }
+    function stepped(own,par){
+      var ptOwn=own/bx*boxPt;
+      var ptTo=sizePt(sizeClamp(ptSize(ptStep(ptOwn,step))));
+      return ptOwn>0?Math.round(ptTo/ptOwn*own/par*10000)/10000:1;
+    }
     /* the browser's mark and the run made of it are one step of the box's
        undo: apart, Ctrl+Z stopped at the mark, drawn at the largest size */
     edOp(el,function(){
@@ -3701,21 +3725,34 @@
           ||/xxx-large/.test((sp.style&&sp.style.fontSize)||'');
         if(!big) return;
         var was=sp;
+        lit=lit.concat(txNodesIn(sp));
         sp=txRunSpan(sp,'fontSize');
-        runs.push([was,sp]);
+        if(sp!==was) moved=true;
         sp.style.fontSize='';
         var par=parseFloat(getComputedStyle(sp.parentNode).fontSize)||bx;
         var em=Math.round(want/par*10000)/10000;
         if(step){
-          /* its own size, as the words around it draw it, one step on */
-          var own=parseFloat(getComputedStyle(sp).fontSize)||par;
-          var ptOwn=own/bx*boxPt;
-          var ptTo=sizePt(sizeClamp(ptSize(ptStep(ptOwn,step))));
-          em=ptOwn>0?Math.round(ptTo/ptOwn*own/par*10000)/10000:1;
+          /* its own size, one step on; words of several sizes that the
+             mark made one run each keep their own */
+          var own=txNodesIn(sp).filter(function(n){return n.nodeValue;})
+            .map(function(n){return [n,hadAt(n)];});
+          if(own.some(function(o){return Math.abs(o[1]-own[0][1])>0.01;})){
+            own.forEach(function(o){
+              var e2=stepped(o[1],par),one;
+              if(Math.abs(e2-1)<0.001) return;
+              moved=true;
+              one=document.createElement('span');
+              one.style.fontSize=e2+'em';
+              o[0].parentNode.insertBefore(one,o[0]);one.appendChild(o[0]);
+            });
+            return;
+          }
+          em=stepped(own.length?own[0][1]:par,par);
         }
         if(Math.abs(em-1)<0.001){
           /* back to the size around it: no run needed */
           if(!sp.getAttribute('style')){
+            moved=true;
             while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
             sp.parentNode.removeChild(sp);
           }
@@ -3724,10 +3761,19 @@
         sp.style.fontSize=em+'em';
       });
     },function(){
+      var end=0;
+      if(step) had=txNodesIn(el).map(function(n){
+        end+=n.nodeValue.length;
+        return [end,parseFloat(getComputedStyle(n.parentNode).fontSize)||bx];});
       try{document.execCommand('styleWithCSS',false,true);}catch(e){}
       try{document.execCommand('fontSize',false,'7');}catch(e){}
     });
-    txRunsKeep(runs);
+    /* highlighted still, whatever became of the runs: a press after this
+       one is for the same words */
+    if(moved&&lit.length){
+      var z=lit[lit.length-1];
+      edSelPut({sc:lit[0],so:0,ec:z,eo:z.nodeValue.length});
+    }
     txCommitTo(el,a);
     return true;
   }
@@ -6095,8 +6141,6 @@
     var len=what==='row'?rows.length:n;
     if(by>0) tblInsert(a,what,at==null?len:at+1);
     else tblDelete(a,what,at==null?len-1:at);
-    if(what!=='row')
-      delete a.cols;   /* equal widths again rather than a stale set */
     tableNormalise(a);
   }
   /* the fit pass itself. Called from renderAnnots and from the text
@@ -7973,17 +8017,21 @@
        Anything sitting outside the page. The stage would clip these and
        they would be unreachable, so they are marked here and the stage is
        told so it can grow scrollbars. The print check flags them too, but
-       flagging a thing you cannot get to is only half an answer. */
+       flagging a thing you cannot get to is only half an answer.
+       Every box is measured before any is marked: a mark between two
+       measures makes the browser lay the page out again for each. */
     if(editing){
-      var spill=false;
+      var spill=false,strays={};
       (s.annots||[]).forEach(function(a,i){
         if(!a||a.hide) return;
         var r=annotSeenPct(layer,s,i);
         if(!r) return;
-        var out=(r.l<-1||r.t<-1||r.r>101||r.b>101);
-        if(out) spill=true;
-        $$('.an-item[data-idx="'+i+'"]',layer).forEach(function(el){
-          el.classList.toggle('an-offpage',out);});
+        strays[i]=(r.l<-1||r.t<-1||r.r>101||r.b>101);
+        if(strays[i]) spill=true;
+      });
+      $$('.an-item[data-idx]',layer).forEach(function(el){
+        var out=strays[el.getAttribute('data-idx')];
+        if(out!==undefined) el.classList.toggle('an-offpage',out);
       });
       stage.classList.toggle('spill',spill);
     }

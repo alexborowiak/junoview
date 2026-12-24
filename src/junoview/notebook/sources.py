@@ -35,6 +35,7 @@ import io
 import json
 import posixpath
 import re
+import unicodedata
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -44,8 +45,9 @@ from xml.etree import ElementTree as ET
 # the one crossing into render/ here: what a pipe table's cells are is
 # asked of the notes' own Markdown, so a table in a .md file and the same
 # table in a notebook have the same cells
-from ..render.markdown import table_cells
+from ..render.markdown import md_words, table_cells
 from .classify import _slug
+from .directives import HEADING_RE
 from .model import CodeStep, Document, Item, Section
 from .outputs import RenderedOutput
 from .parser import parse_notebook
@@ -93,12 +95,13 @@ def _add(doc: Document, st: dict, item: Item) -> Item:
     return item
 
 
-def _note(doc: Document, st: dict, text: str, title: str = "Note") -> None:
+def _note(doc: Document, st: dict, text: str,
+          title: str = "Note") -> Item | None:
     text = text.strip()
     if not text:
-        return
+        return None
     nid = _slug("note", st["used"])
-    _add(doc, st, Item(kind="note", title=title, caption=text,
+    return _add(doc, st, Item(kind="note", title=title, caption=text,
                        is_note=True, item_id=nid, anchor=nid))
 
 
@@ -236,7 +239,6 @@ def _img_item(doc: Document, st: dict, src: str, alt: str,
 # markdown
 # ---------------------------------------------------------------------------
 
-_MD_HEAD = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 #: A line that opens a fence: the run, then anything it says after it (a
 #: language, `{python}` (how every Quarto chunk starts), a title). A fence
 #: that is not seen to open would make its own closing line open one,
@@ -335,7 +337,7 @@ def parse_markdown(text: str, title: str | None = None,
             return
         # a paragraph straight after a lone image is that image's caption
         if last_fig is not None and not last_fig.caption:
-            last_fig.caption = body
+            last_fig.caption = md_words(body)
             last_fig = None
             return
         last_fig = None
@@ -366,10 +368,10 @@ def parse_markdown(text: str, title: str | None = None,
             last_fig = None
             continue
 
-        m = _MD_HEAD.match(line)
+        m = HEADING_RE.match(line)
         if m:
             flush()
-            depth, name = len(m.group(1)), m.group(2).strip()
+            depth, name = len(m.group(1)), md_words(m.group(2))
             if depth <= 2:
                 _section(doc, st, name, level=max(1, depth))
             else:
@@ -399,8 +401,8 @@ def parse_markdown(text: str, title: str | None = None,
             _add(doc, st, Item(
                 kind="dataset", title="Table",
                 outputs=[_html_out(_table_html(rows), ot="table")],
-                caption=f"{max(0, len(rows) - 1)} rows \u00d7 "
-                        f"{max((len(r) for r in rows), default=0)} columns.",
+                caption=_shape(len(rows) - 1,
+                               max((len(r) for r in rows), default=0)),
                 labelled=True, item_id=tid, anchor=tid))
             last_fig = None
             continue
@@ -422,10 +424,15 @@ def parse_markdown(text: str, title: str | None = None,
 # ---------------------------------------------------------------------------
 
 _TEX_SEC = re.compile(r"\\(section|subsection|subsubsection|chapter)\*?"
-                      r"\s*\{(.*?)\}")
-_TEX_TITLE = re.compile(r"\\title\s*\{(.*?)\}", re.S)
+                      r"\s*(?:\[[^\]]*\])?\s*\{")
+_TEX_TITLE = re.compile(r"\\title\s*(?:\[[^\]]*\])?\s*\{")
 _TEX_ENV = re.compile(r"\\begin\{(figure|table|lstlisting|verbatim|"
-                      r"minted|equation|align)\*?\}")
+                      r"minted|equation|align|gather|multline|eqnarray|"
+                      r"tabular|tabularx|longtable)\*?\}")
+#: A display environment MathJax will not find inside $$, and its twin that
+#: it will: without it every & and \\ would print as itself.
+_TEX_DISPLAY = {"align": ("aligned", ""), "gather": ("gathered", ""),
+                "multline": ("gathered", ""), "eqnarray": ("array", "{rcl}")}
 _TEX_GRAPHIC = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\s*\{([^}]*)\}")
 _TEX_CAPTION_OPEN = re.compile(r"\\caption\s*(?:\[[^\]]*\])?\s*\{")
 
@@ -480,42 +487,119 @@ def _resolve_refs(doc: Document, labels: dict[str, tuple[str, str]]) -> None:
     for sec in doc.sections:
         for item in sec.items:
             if item.caption:
-                item.caption = _REF_RE.sub(one, item.caption)
+                # a figure's caption is plain words: the name with no link
+                item.caption = _REF_RE.sub(
+                    one if item.is_note else
+                    lambda m: (labels.get(m.group(1), ("", ""))[1]
+                               or f"[{m.group(1)}]"), item.caption)
+            if item.title:
+                item.title = _REF_RE.sub(r"[\1]", item.title)
+
+
+#: What the preamble and the layout say to LaTeX, with nothing to read.
+#: \\include and \\input are not here: they name content this cannot read,
+#: and dropping them silently would lose it without saying so.
+_TEX_QUIET = re.compile(
+    r"\\(?:documentclass|usepackage|title|author|date|maketitle|"
+    r"bibliographystyle|bibliography|pagestyle|thispagestyle|label|index|"
+    r"tableofcontents|newpage|clearpage|noindent|centering|vspace|hspace|"
+    r"newcommand|renewcommand|setlength|hypersetup|geometry)\b\*?")
+_TEX_ARG = re.compile(r"\s*(?:\[[^\]]*\]\s*)*\{")
+_TEX_FONT = {"textbf": "**", "textit": "*", "emph": "*", "textsl": "*",
+             "texttt": "`"}
+_TEX_FONT_RE = re.compile(
+    r"\\(textbf|textit|emph|textsl|texttt|textsc|textrm|textsf|text|"
+    r"underline|mbox)\s*\{([^{}]*)\}")
+_TEX_MATHS = re.compile(r"(\$\$.+?\$\$|(?<!\\)\$[^$]+(?<!\\)\$|"
+                        r"\\\(.+?\\\)|\\\[.+?\\\])", re.S)
+#: \\'e and its kind, as the combining mark each puts on its letter
+_TEX_ACCENT = {"'": "\u0301", "`": "\u0300", "^": "\u0302", '"': "\u0308",
+               "~": "\u0303", "=": "\u0304", ".": "\u0307", "c": "\u0327",
+               "v": "\u030c", "u": "\u0306", "r": "\u030a", "H": "\u030b"}
+_TEX_ACCENT_RE = re.compile(
+    r"\\(?:(['`^\"~=.])\s*\{?\\?([A-Za-z])\}?|([cvurH])\{([A-Za-z])\})")
+_TEX_SIGNS = {"ss": "ß", "ae": "æ", "AE": "Æ", "oe": "œ", "OE": "Œ",
+              "o": "ø", "O": "Ø", "aa": "å", "AA": "Å", "l": "ł", "L": "Ł",
+              "LaTeX": "LaTeX", "TeX": "TeX", "ldots": "…", "dots": "…",
+              "textdegree": "°", "S": "§", "copyright": "©"}
+_TEX_SIGN_RE = re.compile(r"\\(" + "|".join(
+    sorted(_TEX_SIGNS, key=len, reverse=True)) + r")(?![A-Za-z])(?:\{\}| )?")
+
+
+def _tex_prose(s: str) -> str:
+    """The words between two formulas."""
+    s = _TEX_ACCENT_RE.sub(
+        lambda m: unicodedata.normalize(
+            "NFC", (m.group(2) or m.group(4))
+            + _TEX_ACCENT[m.group(1) or m.group(3)]), s)
+    s = _TEX_SIGN_RE.sub(lambda m: _TEX_SIGNS[m.group(1)], s)
+    s = re.sub(r"(?<!\\)~", "\u00a0", s)
+    s = s.replace("``", "\u201c").replace("\'\'", "\u201d")
+    s = s.replace("---", "\u2014")
+    s = re.sub(r"(?<!-)--(?!-)", "\u2013", s)
+    # braces that only group: {Nature}, Gro{ss}e. Not a command's own
+    s = re.sub(r"(?<![A-Za-z\]}\\])\{([^{}\\]*)\}|\{([^{}\\]{1,2})\}",
+               lambda m: m.group(1) or m.group(2) or "", s)
+    return re.sub(r"\\([%&{}])", r"\1", s)
 
 
 def _tex_plain(s: str) -> str:
-    """Enough de-TeXing to read. Not a TeX engine and not pretending to be.
+    """Enough de-TeXing to read, as Markdown. Not a TeX engine and not
+    pretending to be.
 
-    Inline maths is left alone, delimiters and all: the page already
-    typesets ``$...$`` with MathJax, so stripping it would be throwing
-    away the one part of a LaTeX document this tool can render properly.
+    Maths is left alone, delimiters and all: the page already typesets
+    ``$...$`` with MathJax, so stripping it would be throwing away the one
+    part of a LaTeX document this tool can render properly.
     """
     s = _TEX_COMMENT.sub("", s)
-    # the preamble is instructions to LaTeX, not prose; \title in
-    # particular must not be printed as a paragraph as well as read as the
-    # document's title. \include/\input are deliberately not here: they
-    # name content this cannot read, and dropping them silently would lose
-    # it without saying so.
-    s = re.sub(r"\\(?:documentclass|usepackage|title|author|date|"
-               r"maketitle|bibliographystyle|bibliography|pagestyle)\b"
-               r"\s*(?:\[[^\]]*\])?\s*(?:\{[^{}]*\})?", "", s)
-    s = re.sub(r"\\(?:textbf|textit|emph|texttt)\s*\{([^{}]*)\}",
-               r"**\1**", s)
-    # \cite has nowhere to resolve to (a .bib is a second input file and
+    kept: list[str] = []
+    at = 0
+    for m in _TEX_QUIET.finditer(s):
+        if m.start() < at:
+            continue
+        kept.append(s[at:m.start()])
+        at = m.end()
+        arg = _TEX_ARG.match(s, at)
+        while arg:                       # \\newcommand{\\x}[1]{...} has two
+            at = arg.end() + len(_braced(s, arg.end())) + 1
+            arg = (_TEX_ARG.match(s, at)
+                   if "command" in m.group(0) else None)
+    s = "".join(kept) + s[at:]
+    # \\cite has nowhere to resolve to (a .bib is a second input file and
     # load_doc has no slot for one), so a citation stays a key in brackets.
-    # A \ref has somewhere to go, but a forward reference is ordinary, so it
+    # A \\ref has somewhere to go, but a forward reference is ordinary, so it
     # becomes a marker here and is resolved once the whole document has been
     # read.
-    s = re.sub(r"\\cite[a-z]*\s*\{([^}]*)\}", r"[\1]", s)
-    s = re.sub(r"\\(?:ref|eqref)\s*\{([^}]*)\}",
+    s = re.sub(r"\\cite[a-z]*\*?\s*(?:\[[^\]]*\]\s*)*\{([^}]*)\}", r"[\1]", s)
+    s = re.sub(r"\\(?:ref|eqref|autoref|cref|Cref)\s*\{([^}]*)\}",
                _REF_OPEN + r"\1" + _REF_CLOSE, s)
-    s = re.sub(r"\\(?:label|index)\s*\{[^}]*\}", "", s)
-    s = re.sub(r"\\(?:item)\b", "-", s)
-    s = re.sub(r"\\begin\{(itemize|enumerate|document|abstract)\}", "", s)
-    s = re.sub(r"\\end\{(itemize|enumerate|document|abstract)\}", "", s)
-    s = re.sub(r"\\\\", "\n", s)
-    s = re.sub(r"[ \t]+", " ", s)
+    s = re.sub(r"\\url\s*\{([^}]*)\}", r"\1", s)
+    s = re.sub(r"\\href\s*\{([^}]*)\}\s*\{([^{}]*)\}", r"[\2](\1)", s)
+    s = re.sub(r"\\(?:sub)?paragraph\*?\s*\{([^{}]*)\}", r"\n\n**\1** ", s)
+    s = re.sub(r"\s*\\footnote\s*\{([^{}]*)\}", r" (\1)", s)
+    was = ""
+    while was != s:                      # one font inside another
+        was, s = s, _TEX_FONT_RE.sub(
+            lambda m: (f"{(q := _TEX_FONT.get(m.group(1), ''))}"
+                       f"{m.group(2)}{q}" if m.group(2).strip() else ""), s)
+    s = re.sub(r"\s*\\item\b[ \t]*(?:\[([^\]]*)\][ \t]*)?",
+               lambda m: "\n- " + (f"**{m.group(1)}** " if m.group(1) else ""),
+               s)
+    s = re.sub(r"\s*\\(?:begin|end)\{(?:itemize|enumerate|description)\}"
+               r"(?:\[[^\]]*\])?\s*", "\n\n", s)
+    s = re.sub(r"\\(?:begin|end)\{(?:document|abstract|center|quote)\}",
+               "", s)
+    parts = _TEX_MATHS.split(s)
+    s = "".join(p if i % 2 else
+                re.sub(r"[ \t]+", " ", re.sub(
+                    r"\\\\(?:\[[^\]]*\])?", "\n", _tex_prose(p)))
+                for i, p in enumerate(parts))
     return s.strip()
+
+
+def _tex_words(s: str) -> str:
+    """The same as plain words: a title, a caption, a table's cell."""
+    return md_words(_tex_plain(s)).replace("\\$", "$")
 
 
 _TEX_TABULAR = re.compile(
@@ -546,7 +630,7 @@ def _tex_table_rows(body: str) -> list[list[str]]:
                    r"\1", inner)
     rows = []
     for raw in re.split(r"\\\\", inner):
-        cells = [_tex_plain(c) for c in raw.split("&")]
+        cells = [_tex_words(c) for c in re.split(r"(?<!\\)&", raw)]
         if any(c for c in cells):
             rows.append(cells)
     return rows
@@ -582,7 +666,7 @@ def parse_latex(text: str, title: str | None = None,
     """A ``.tex`` file into cards."""
     src = str(text).replace("\r\n", "\n").replace("\r", "\n")
     m = _TEX_TITLE.search(src)
-    doc, st = _doc(title or (_tex_plain(m.group(1)) if m else None)
+    doc, st = _doc(title or (_tex_words(_braced(src, m.end())) if m else None)
                    or "Untitled document")
     pos = 0
     prose: list[str] = []
@@ -607,14 +691,15 @@ def parse_latex(text: str, title: str | None = None,
         prose.append(src[pos:nxt])
         if sec is not None and sec.start() == nxt:
             flush()
-            name = _tex_plain(sec.group(2))
+            raw = _braced(src, sec.end())
+            name = _tex_words(raw)
             if sec.group(1) in ("chapter", "section"):
                 _section(doc, st, name,
                          level=1 if sec.group(1) == "chapter" else 2)
             else:
                 _ensure(doc, st)
                 st["sub"] = name
-            pos = sec.end()
+            pos = sec.end() + len(raw) + 1
             continue
 
         flush()
@@ -622,7 +707,7 @@ def parse_latex(text: str, title: str | None = None,
         kind = env.group(1)
         body, pos = _tex_env_body(src, env.end(), kind)
         cap_m = _TEX_CAPTION_OPEN.search(body)
-        cap = (_tex_plain(_braced(body, cap_m.end()).split("\n\n")[0])
+        cap = (_tex_words(_braced(body, cap_m.end()).split("\n\n")[0])
                if cap_m else "")
         lab_m = _TEX_LABEL.search(body)
         label = lab_m.group(1) if lab_m else ""
@@ -636,9 +721,11 @@ def parse_latex(text: str, title: str | None = None,
                 labels[label] = (item.anchor,
                                  cap or label or "Figure")
             item.labelled = bool(cap or label)
-        elif kind == "table":
+        elif kind in ("table", "tabular", "tabularx", "longtable"):
             tid = _slug(label or "table", st["used"])
-            rows = _tex_table_rows(body)
+            # one with no table round it is its own whole environment
+            rows = _tex_table_rows(body if kind == "table"
+                                   else src[env.start():pos])
             out = (_table_html(rows) if rows else
                    '<pre class="tex-table">'
                    + html.escape(_TEX_COMMENT.sub("", body).strip())
@@ -651,18 +738,20 @@ def parse_latex(text: str, title: str | None = None,
             if label:
                 labels[label] = (item.anchor or tid,
                                  cap or label or "Table")
-        elif kind in ("equation", "align"):
+        elif kind == "equation" or kind in _TEX_DISPLAY:
             # left as LaTeX on purpose: the page typesets it
-            maths = _TEX_COMMENT.sub("", body).strip()
-            if kind == "align":
-                # `align` is a display environment MathJax will not find
-                # inside $$; `aligned` is its inline-able twin, and without
-                # it every & and \\ would print as itself
-                maths = r"\begin{aligned}" + maths + r"\end{aligned}"
+            maths = _TEX_LABEL.sub("", _TEX_COMMENT.sub("", body)).strip()
+            if kind in _TEX_DISPLAY:
+                twin, spec = _TEX_DISPLAY[kind]
+                maths = (rf"\begin{{{twin}}}{spec}" + maths
+                         + rf"\end{{{twin}}}")
             # one line: md_to_html joins a multi-line paragraph with
             # <br>, and an element inside the maths stops MathJax
             maths = re.sub(r"\s*\n\s*", " ", maths)
-            _note(doc, st, "$$" + maths + "$$", title=cap or "Equation")
+            note = _note(doc, st, "$$" + maths + "$$",
+                         title=cap or "Equation")
+            if label and note:
+                labels[label] = (note.anchor, "the equation")
         else:
             cid = _slug("listing", st["used"])
             _add(doc, st, Item(
@@ -694,6 +783,13 @@ _CSV_QUOTED = re.compile(
 #: The most csv.field_size_limit can be set to everywhere: it is kept in a
 #: C long, 32 bits on Windows and in the browser.
 _CSV_FIELD_MAX = 2 ** 31 - 1
+
+
+def _shape(rows: int, cols: int) -> str:
+    """What a table's caption says of its size."""
+    rows = max(0, rows)
+    return (f"{rows} row{'' if rows == 1 else 's'} \u00d7 "
+            f"{cols} column{'' if cols == 1 else 's'}.")
 
 
 def _table_html(rows: list[list[str]], n_cols: int = 0) -> str:
@@ -767,7 +863,7 @@ def parse_table(text: str, title: str | None = None,
     _add(doc, st, Item(
         kind="dataset", title=title or "Table",
         outputs=[_html_out("".join(out), ot="table")],
-        caption=f"{n_rows} rows \u00d7 {n_cols} columns.",
+        caption=_shape(n_rows, n_cols),
         labelled=True, item_id=tid, anchor=tid))
     return doc
 
@@ -1031,7 +1127,7 @@ def parse_workbook(data: bytes, title: str | None = None,
         _add(doc, st, Item(
             kind="dataset", title=name,
             outputs=[_html_out("".join(out), ot="table")],
-            caption=f"{n_rows} rows × {n_cols} columns.",
+            caption=_shape(n_rows, n_cols),
             labelled=True, item_id=tid, anchor=tid))
     return doc
 
@@ -1116,6 +1212,18 @@ def doc_from_text(name: str | Path, text: str,
     return doc
 
 
+def _decoded(data: bytes) -> str:
+    """A text file's words. UTF-8, or what Windows programs still write:
+    UTF-16 (which says so in its first two bytes) and, for a file that is
+    neither, the Western code page Excel saves a plain .csv in."""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16", "replace")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", "replace")
+
+
 def doc_from_bytes(name: str | Path, data: bytes,
                    title: str | None = None,
                    base: Path | None = None) -> Document:
@@ -1132,6 +1240,5 @@ def doc_from_bytes(name: str | Path, data: bytes,
         doc = producer(data, title=title, base=base)
         doc.source_kind = label
         return doc
-    text = (data.decode("utf-8")
-            .replace("\r\n", "\n").replace("\r", "\n"))
+    text = _decoded(data).replace("\r\n", "\n").replace("\r", "\n")
     return doc_from_text(name, text, title=title, base=base)

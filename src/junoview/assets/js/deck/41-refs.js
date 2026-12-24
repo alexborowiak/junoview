@@ -66,6 +66,22 @@
       ||/\\(cite[a-z]*|ref|eqref|autoref|cref|Cref|nameref|pageref|cpageref|Cpageref|label)\b/.test(s);
   }
 
+  /* Part of a token's own letters, at `st` for `ln`: a figure's name in
+     \autoref{fig:a-round-thing} is not words on the slide, and changing
+     it would break the reference. A match holding the whole token is what
+     was asked for, and is not one of these. */
+  function tokInside(t,st,ln){
+    var re=/\\[a-zA-Z]+\*?\x7b[^\x7b\x7d]*\x7d|\[@[^\]\s][^\]]*\]|\x7b\x7b[^\x7b\x7d]*\x7d\x7d|\x7bfig[^\x7d]*\x7d/g;
+    var m,e=st+ln;
+    t=String(t||'');
+    while((m=re.exec(t))&&m.index<e){
+      var z=m.index+m[0].length;
+      if(z<=st||(st<=m.index&&e>=z)) continue;
+      if(m[0].charAt(0)!=='\\'||tokHas(m[0])) return true;
+    }
+    return false;
+  }
+
   /* ---- NAMES ------------------------------------------------------------ */
   /* a label's names, the one in use first, at most eight */
   function refNames(v){
@@ -599,6 +615,8 @@
       if(w){best=w;return true;}
       return false;
     });
+    /* a version with no words is told from its main slide by its name */
+    if(!best) best=String(sl.label||'');
     return best.length>80?best.slice(0,77)+'…':best;
   }
   /* a logbook's sections in order: {key, sis} (the pages each holds) */
@@ -2317,7 +2335,8 @@
       return;
     }
     s.annots=s.annots||[];
-    s.annots.push({k:'text',x:8,y:82,w:50,h:8,size:2.6,text:tok});
+    var spot=freeSpot(8,82,50,8);
+    s.annots.push({k:'text',x:spot.x,y:spot.y,w:50,h:8,size:2.6,text:tok});
     markDirty();
     setTool('select');
     var l2=stage.querySelector('.annot-layer');

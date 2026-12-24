@@ -5,15 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Junoview third-party notices</title>
 <style>
-body{margin:0;background:#0a141d;color:#d5e0e8;
+body{margin:0;background:#15130f;color:#d9d3c5;
   font:16px/1.6 system-ui,sans-serif;}
 main{max-width:720px;margin:0 auto;padding:48px 24px 72px;}
-h1{color:#8bd4e4;font-size:1.8rem;}
-h2{margin-top:2rem;color:#eaf5f8;font-size:1.2rem;}
-a{color:#8bd4e4;}
+h1{color:#f4f0e6;font-size:1.8rem;}
+h2{margin-top:2rem;color:#f4f0e6;font-size:1.2rem;}
+a{color:#f2ad4b;}
+body.light{background:#f4f5f5;color:#333;}
+.light h1,.light h2{color:#141414;}
+.light a{color:#7a4900;}
 </style>
 </head>
 <body>
+<script>
+/* light where Junoview was last light */
+try{if(localStorage.getItem('plotline-theme')==='light')
+  document.body.className='light';}catch(e){}
+</script>
 <main>
 <h1>Third-party notices</h1>
 <p>This Junoview web build requests or caches these separately supplied

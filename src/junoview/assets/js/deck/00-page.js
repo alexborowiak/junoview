@@ -456,6 +456,42 @@
   /* the sizes a new poster's words are typed at, before a layout is
      chosen: the classic poster's, not a slide's */
   function posterScale(){return deep(layoutById('poster-3col').scale);}
+  /* the figure captions a layout has no caption box for: each stays with
+     its own figure (capAfter) instead of taking a heading's place.
+     [{c: caption, f: figure, y: how far under the figure's foot, up: it
+     stands over the figure}] */
+  function capsRiding(annots,items){
+    var room=(items||[]).filter(function(it){
+      return it&&it.k==='text'&&it.style==='caption';}).length;
+    return (annots||[]).filter(function(c){
+      return c&&c.k==='text'&&c.capOf&&!c.ph&&!c.role;}).slice(room)
+      .map(function(c){
+        var f=(annots||[]).filter(function(x){
+          return x&&x.cap===c.capOf;}).pop();
+        if(!f) return null;
+        var gap=(+c.y||0)-(+f.y||0)-(+f.h||0);
+        return {c:c,f:f,y:gap>=0&&gap<12?gap:1,up:(+c.y||0)<(+f.y||0)};
+      }).filter(Boolean);
+  }
+  /* a figure has been put in a slot: its caption goes with it, and the
+     figure gives up the room, so the two stand inside the slot `it` */
+  function capAfter(r,tall,it){
+    var f=r.f,c=r.c,h=+f.h||0,y=+f.y||0;
+    var foot=Math.min(98,(+it.y||0)+(+it.h||98));
+    var over=r.up?tall-(y-(+it.y||0)):y+h+r.y+tall-foot;
+    if(over>0&&h-over>8){
+      if(f.k==='image'){
+        var w=(+f.w||0)*(h-over)/h;
+        f.x=slotRound(f.x+(f.w-w)/2);f.w=slotRound(w);
+      }
+      f.h=slotRound(h-over);
+      if(r.up) f.y=slotRound(y+over);
+    }
+    c.x=f.x;c.w=Math.max(12,+f.w||0);
+    c.y=slotRound(r.up?Math.max(1,f.y-tall)
+      :f.y+(+f.h||0)+r.y);
+    delete c.slot;
+  }
   function applyLayout(s,layout){
     if(!s||!layout) return;
     s.layout='blank';s.lay=layout.id;
@@ -491,8 +527,20 @@
        would stay at their old coordinates over the new panel. */
     /* a footer or a slide number is the layout's, not content */
     /* nor is a shape with words in it: it stays where it is */
+    var rides=capsRiding(old,layout.items);
     var texts=old.filter(function(a){return a.k==='text'&&!a.ph&&!a.role
-      &&!isShapeText(a);});
+      &&!isShapeText(a)&&!rides.some(function(r){return r.c===a;});});
+    /* a caption goes to a caption box when the layout has one */
+    function textFor(it){
+      var cap=it.style==='caption',k=-1;
+      texts.some(function(t,i){
+        var tied=!!t.capOf&&old.some(function(f){
+          return f&&f.cap===t.capOf;});
+        if(tied===cap) k=i;
+        return k>=0;});
+      if(k<0&&cap) k=0;
+      return k<0?null:texts.splice(k,1)[0]||null;
+    }
     var keep=old.filter(function(a){return a.k!=='cell'
       &&(a.k!=='text'||isShapeText(a));});
     /* ...and the slide's pictures, tables and charts, for the slots that
@@ -525,7 +573,7 @@
       });
       return got;
     }
-    var ci=0,ti=0,next=[];
+    var ci=0,next=[];
     /* a layout's master is worn by the slides made from it */
     if(layout.mast&&pres.masters&&pres.masters[layout.mast])
       s.mast=layout.mast;
@@ -568,7 +616,7 @@
         delete c.want;   /* a figure panel, whatever it was for */
         next.push(c);
       } else {
-        var t=texts[ti++];
+        var t=textFor(it);
         if(t){t.x=it.x;t.y=it.y;t.w=it.w;t.slot=slot;
           /* a box that had nothing in it gets the slot's words as a
              placeholder, not as content, the same as a fresh one below.
@@ -614,7 +662,12 @@
     });
     /* don't lose placed cards / typed text beyond the template's slots */
     for(;ci<cells.length;ci++) if(cells[ci].ref) next.push(cells[ci]);
-    for(;ti<texts.length;ti++) next.push(texts[ti]);
+    texts.forEach(function(t){next.push(t);});
+    rides.forEach(function(r){
+      next.push(r.c);
+      var at=(layout.items||[]).filter(function(it,j){
+        return layoutSlotId(layout,j)===r.f.slot;})[0];
+      if(at&&next.indexOf(r.f)>=0) capAfter(r,pageOf(s).poster?3:6,at);});
     /* a footer you typed stays where it was when the new layout has none;
        a placeholder footer and a slide number go with theirs */
     roles.forEach(function(r){
@@ -1623,7 +1676,8 @@
     var padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
     /* (the stage's own padding, while the hold has it at 0) */
     if(held) padY=stage._padY||padY; else stage._padY=padY;
-    var aw=stage.clientWidth-padX-gap,ah=stage.clientHeight-padY-gap;
+    var sw=stage.clientWidth,sh=stage.clientHeight;
+    var aw=sw-padX-gap,ah=sh-padY-gap;
     if(shH){
       ah=Math.min(ah+shH,stage.clientHeight);
       if(!held){stage.style.paddingTop='0px';stage.style.paddingBottom='0px';}
@@ -1657,7 +1711,8 @@
       :'';
     stage.classList.toggle('zoomed',w>aw+1||h>ah+1);
     /* a board's page is placed on its plane, not centred */
-    if(typeof isStarboard==='function'&&isStarboard()) sbPlace(slideEl);
+    if(typeof isStarboard==='function'&&isStarboard())
+      sbPlace(slideEl,sw,sh);
     /* the scroll view's pictures are the live page's size */
     if(mode==='edit'&&typeof svSize==='function') svSize(w,h);
   }
@@ -1801,6 +1856,7 @@
     stage.scrollTop+=(nr.top+fy*nr.height)-cy;
   }
   function zoomNow(){return zoomFrame?zoomGoal:(deckZoom||1);}
+  var zoomCost=0;
   function zoomGlide(z,cx,cy){
     if(!zoomFrame||cx!==zoomCX||cy!==zoomCY) zoomPin(cx,cy);
     /* a board zooms out to see a lot of it, and in its show too */
@@ -1809,12 +1865,17 @@
       :Math.min(6,Math.max(0.25,z));
     zoomCX=cx;zoomCY=cy;
     if(zoomFrame) return;
+    /* A page too full to redraw many times a second goes straight to the
+       zoom asked for (zoomCost: what the last step took, in ms). */
     function step(){
       zoomFrame=0;
       if(deckEl.hidden||(mode!=='edit'&&!sbz)) return;
       var now=deckZoom||1,k=Math.log(zoomGoal/now);
-      var next=Math.abs(k)<0.012?zoomGoal:now*Math.exp(k*0.4);
+      var next=Math.abs(k)<0.012||zoomCost>80?zoomGoal
+        :now*Math.exp(k*0.4);
+      var t0=performance.now();
       zoomAt(next,zoomCX,zoomCY);
+      zoomCost=performance.now()-t0;
       if(next!==zoomGoal) zoomFrame=requestAnimationFrame(step);
     }
     zoomFrame=requestAnimationFrame(step);
@@ -2938,7 +2999,7 @@
         series.forEach(function(se){
           (se.ys||[]).forEach(function(y,j){
             var v=+y;
-            if(isFinite(v)&&(!top||v>top.v)) top={v:v,se:se.name,c:cats[j]};
+            if(y!=null&&isFinite(v)&&(!top||v>top.v)) top={v:v,se:se.name,c:cats[j]};
           });
         });
         if(top&&series.length&&!/^(pie|doughnut|waterfall)$/.test(a.ct||'')

@@ -5492,13 +5492,22 @@
     if(!cb){outside();return;}
     if(which==='paste'&&cb.read){
       cb.read().then(function(items){
-        for(var i=0;i<items.length;i++){
-          var t=(items[i].types||[]).filter(function(x){
-            return x.indexOf('image/')===0;})[0];
-          if(t) return items[i].getType(t).then(function(b){
-            pasteClipboardImage({file:b});});
+        function holds(re){
+          for(var i=0;i<items.length;i++){
+            var t=(items[i].types||[]).filter(function(x){
+              return re.test(x);})[0];
+            if(t) return {it:items[i],t:t};
+          }
+          return null;
         }
-        return cb.readText().then(landText);
+        var pic=holds(/^image\//),web=holds(/^text\/html$/);
+        return Promise.all([
+          web?web.it.getType(web.t).then(function(b){return b.text();}):'',
+          cb.readText()]).then(function(r){
+            if(!pic||clipIsSheet(r[0],r[1])) return landText(r[1],r[0]);
+            return pic.it.getType(pic.t).then(function(b){
+              pasteClipboardImage({file:b});});
+          });
       }).catch(function(){
         if(cb.readText) cb.readText().then(landText).catch(outside);
         else outside();
@@ -5507,13 +5516,15 @@
     }
     if(cb.readText) cb.readText().then(landText).catch(outside);
     else outside();
-    function landText(txt){
+    function landText(txt,html){
       txt=String(txt||'');
       if(!txt.trim()){toast('The clipboard is empty');return;}
       /* a notebook figure copied in another window */
       var cc=(which==='paste')?cellClipOf({getData:function(t){
         return t==='text/plain'?txt:'';}}):null;
       if(cc){closeBox(cc);if(!pasteCellClip(cc)) cellNotHere(cc,false);return;}
+      if(which==='paste'&&(!ed||(ed.closest&&ed.closest('.an-table')))
+         &&pasteCells(txt,html)) return;
       if(ed&&document.contains(ed)){
         ed.focus({preventScroll:true});
         try{document.execCommand('insertText',false,txt);}catch(e){}
@@ -6025,9 +6036,7 @@
           rw=rw.slice(0,nc);
           while(rw.length<nc) rw.push('');
           return rw;});
-        a={k:'table',x:at.x,y:at.y,w:Math.min(95-at.x,Math.max(30,nc*12)),
-          h:Math.min(95-at.y,rows.length*6),size:2.2,thead:1,grid:1,sw:1,
-          rows:rows};
+        a=tableOfRows(rows,at);
       } else {
         a=textBorn({x:at.x,y:at.y});
         a.w=Math.min(60,95-at.x);
@@ -6299,6 +6308,10 @@
       }
     }
     na.x=Math.max(4,50-na.w/2);
+    if(!at){
+      var spot=freeSpot(na.x,na.y,na.w,wordsTall(na.text,na.w));
+      na.x=spot.x;na.y=spot.y;
+    }
     /* words dropped begin where they fell, on the slide */
     if(at){
       /* (a board has no edges to keep it inside) */
@@ -6334,7 +6347,8 @@
     /* code in a language that runs is pasted as code that runs, with its
        Run button and Shift+Enter, as Runnable code is */
     if(CB_RUNS[cbLangOr(na.lang).id]) na.run=1;
-    na.y=14;
+    var spot=freeSpot(na.x,14,na.w||30,wordsTall(src,60));
+    na.x=spot.x;na.y=spot.y;
     s.annots.push(na);
     markDirty();
     var l=stage.querySelector('.annot-layer');
@@ -6609,7 +6623,19 @@
        ||document.getElementById('deck-alltext')) return;
     var pic=clipboardImage(e);
     var cc=cellClipOf(e.clipboardData);   /* before any picture */
+    var mk='',hk='';
+    try{
+      mk=e.clipboardData?e.clipboardData.getData('text/plain')||'':'';
+      hk=e.clipboardData?e.clipboardData.getData('text/html')||'':'';
+    }catch(err){}
+    /* a spreadsheet's cells come with a picture of themselves: the words
+       are what was copied */
+    if(clipIsSheet(hk,mk)) pic=null;
     if(e.target.isContentEditable){
+      if(e.target.closest('.an-table')&&!plainPasteT&&!cc
+         &&pasteCells(mk,hk)){
+        e.preventDefault();return;
+      }
       /* a picture pasted while typing goes on the slide, beside the box,
          the way PowerPoint does it; the box closes first so its words are
          committed. Words still go into the box. */
@@ -6632,9 +6658,6 @@
     }
     /* a fresh internal copy left its marker on the OS clipboard — prefer
        the internal buffer over a stale clipboard image (see copySel) */
-    var mk='';
-    try{mk=e.clipboardData?e.clipboardData.getData('text/plain')||'':'';}
-    catch(err){}
     var ours=!!clipSig&&clipNorm(mk)===clipSig;
     if(clipBuf.length&&(ours||mk.indexOf('junoview/items')===0)){
       e.preventDefault();pasteBuf();return;
@@ -6673,13 +6696,12 @@
       if(mk){e.preventDefault();pasteTextBox(mk);}
       return;
     }
-    if(mk&&mmdPaste(mk)) e.preventDefault();
+    if(mk&&pasteCells(mk,hk)) e.preventDefault();
+    else if(mk&&mmdPaste(mk)) e.preventDefault();
     else if(mk&&looksLikeCode(mk)){e.preventDefault();pasteCodeBox(mk);}
     /* and prose lands as an ordinary text box. This is after the code
        branch, so detection still gets first look. */
     else if(mk&&mk.trim()){
-      var hk='';
-      try{hk=e.clipboardData.getData('text/html')||'';}catch(err){}
       e.preventDefault();pasteTextBox(mk,true,hk);
     }
   });

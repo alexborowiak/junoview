@@ -1797,6 +1797,12 @@
     menu.hidden=false;
     if(btn&&btn.setAttribute) btn.setAttribute('aria-expanded','true');
     overlayStack.push({btn:btn,menu:menu});
+    /* a ribbon row that slides is a scroll box, which would cut a menu
+       hung from its button; once floated a menu is always placed anew */
+    var bar=btn&&menu.closest&&menu.closest('#edit-tools');
+    if(bar&&(menu._slid||bar.classList.contains('rbn-slides')
+       &&getComputedStyle(menu).position==='absolute')){
+      menu._slid=true;floatMenu(btn,menu);}
     overlaySync();
   }
   function overlayHide(menu){
@@ -2061,7 +2067,7 @@
   /* ---- crop-to-shape dropdown (images + notebook cells) ---- */
   /* ---- Drag-to-trim ----
      Rectangle with no insets is the uncropped state, so picking it from
-     the menu would do nothing. Trim mode shows four edge handles on the
+     the menu would do nothing. Trim mode shows edge and corner handles on the
      selected frame instead; dragging writes a.crop insets live, and Esc
      or reselecting leaves the mode. ---- */
   var cropMode=false;
@@ -2076,7 +2082,7 @@
     if(on) toast(CROP_SAYS);
     cropLook();
   }
-  var CROP_SAYS='Drag the edge handles to trim. Esc to finish.';
+  var CROP_SAYS='Drag the edges or corners to trim. Enter finishes.';
   /* Crop is lit while the handles are out, and what it says to do goes
      with them */
   function cropLook(){
@@ -2912,10 +2918,11 @@
       if(a.flipV&&(v==='t'||v==='b')) return v==='t'?'b':'t';
       return v;
     }
-    ['t','r','b','l'].forEach(function(side){
+    /* a corner grip trims the two edges it joins */
+    ['t','r','b','l','tl','tr','bl','br'].forEach(function(side){
       var h=document.createElement('div');
       h.className='an-crop-h an-crop-'+side;
-      var c2=a.crop||{},key=msd(side);
+      var c2=a.crop||{};
       /* Each grip sits at the middle of the part kept: the side grips half
          way down the kept part, the top and bottom grips half way across
          it. A grip is redrawn on every move, so each follows the others'
@@ -2924,11 +2931,13 @@
         ct=+c2[msd('t')]||0,cb=+c2[msd('b')]||0;
       if(side==='t'||side==='b') h.style.left=(cl+(100-cl-cr)/2)+'%';
       if(side==='l'||side==='r') h.style.top=(ct+(100-ct-cb)/2)+'%';
-      if(side==='t') h.style.top=ct+'%';
-      if(side==='b') h.style.bottom=cb+'%';
-      if(side==='l') h.style.left=cl+'%';
-      if(side==='r') h.style.right=cr+'%';
-      h.title='Trim the '+({t:'top',r:'right',b:'bottom',l:'left'})[side]+' edge';
+      var on=side.split('');
+      on.forEach(function(e){
+        h.style[{t:'top',b:'bottom',l:'left',r:'right'}[e]]
+          ={t:ct,b:cb,l:cl,r:cr}[e]+'%';});
+      h.title='Trim the '+on.map(function(e){
+        return {t:'top',r:'right',b:'bottom',l:'left'}[e];}).join(' ')
+        +(on.length>1?' corner':' edge');
       h.addEventListener('pointerdown',function(ev){
         ev.stopPropagation();ev.preventDefault();
         /* the rect first: the shape-drop below re-renders and detaches
@@ -2945,12 +2954,14 @@
           var dx=e2.clientX-cx,dy=e2.clientY-cy;
           var lx=(dx*Math.cos(th)-dy*Math.sin(th)+bw/2)/bw*100,
             ly=(dx*Math.sin(th)+dy*Math.cos(th)+bh/2)/bh*100;
-          var v=side==='t'?ly:side==='b'?100-ly:side==='l'?lx:100-lx;
-          /* A handle may go up to the opposite trim, leaving CROP_KEEP
-             percent of the picture. */
-          v=Math.max(0,Math.min(cropRoom(a,key),Math.round(v*10)/10));
           a.crop=a.crop||{};
-          if(v) a.crop[key]=v; else delete a.crop[key];
+          on.forEach(function(e){
+            var v=e==='t'?ly:e==='b'?100-ly:e==='l'?lx:100-lx,key=msd(e);
+            /* A handle may go up to the opposite trim, leaving CROP_KEEP
+               percent of the picture. */
+            v=Math.max(0,Math.min(cropRoom(a,key),Math.round(v*10)/10));
+            if(v) a.crop[key]=v; else delete a.crop[key];
+          });
           renderAnnots(layer,s2);paintSel(layer);
         }
         function up(){
@@ -3315,7 +3326,9 @@
     /* the part before or after, from the presenter window */
     else if(msg.do==='part'&&(msg.dir===1||msg.dir===-1)) partJump(msg.dir);
     else if(msg.do==='timer'){
-      if(msg.act==='reset'){presStart=Date.now();presPaused=0;presPauseAt=0;
+      if(msg.act==='reset'){
+        if(presPauseAt&&typeof narrPause==='function') narrPause(false);
+        presStart=Date.now();presPaused=0;presPauseAt=0;
         rehResume();}
       else if(msg.act==='pause'&&!presPauseAt){
         presPauseAt=Date.now();rehPause();
@@ -3348,6 +3361,11 @@
     }
     presenterPush();
   }
+  /* the scale that fits a buildSlideNode page into a box w by h */
+  function slideNodeK(node,w,h){
+    return Math.min(w/(parseFloat(node.style.width)||960),
+      h/(parseFloat(node.style.height)||540));
+  }
   /* one slide, rendered the way every other output renders it */
   /* `priv` is opt-in, so the default is the safe one: a render path added
      later shows nothing private unless it asks for it. */
@@ -3358,16 +3376,19 @@
     if(!sl) return null;
     var savedMode=mode,savedReveal=revealCount,savedCur=cur;
     var savedPriv=privCtx;
+    var savedSel=selAnnot,savedSet=selSet;
     privCtx=!!priv;
+    selAnnot=null;selSet=[];   /* what is selected is the editor's */
     mode='view';revealCount=(rv==null?99999:rv);cur=i;
     var host=document.createElement('div');
     host.className='jvp-slidehost';
     host.style.cssText='position:fixed;left:-99999px;top:0;'
       +'width:960px;height:540px;';
     document.body.appendChild(host);
-    /* [w, h] in pixels of the page's own shape, for a caller that shows
-       any page; everything else is drawn at 960 by 540 */
-    var wh=arguments[3]||[960,540];
+    /* [w, h] in pixels; left out, 540 tall in the slide's own page shape
+       (slideNodeK fits it to a box) */
+    var pg=pageOf(sl);
+    var wh=arguments[3]||[Math.round(540*pg.aw/pg.ah)||960,540];
     host.style.width=wh[0]+'px';host.style.height=wh[1]+'px';
     var el=document.createElement('div');
     el.className=(sl.layout==='title')?'slide slide-titlefree'
@@ -3381,7 +3402,7 @@
     host.appendChild(el);
     try{attachAnnots(el,sl);paintFurniture(el,i);}catch(err){}
     mode=savedMode;revealCount=savedReveal;cur=savedCur;
-    privCtx=savedPriv;
+    privCtx=savedPriv;selAnnot=savedSel;selSet=savedSet;
     host.removeChild(el);
     host.remove();
     return el;
@@ -3434,16 +3455,16 @@
       if(node){
         var im=doc.importNode(node,true);
         box.appendChild(im);
-        /* the node is built at a fixed 960x540 so its percentage geometry
-           has something real to measure against; it is scaled into
+        /* the node is built 540 tall so its percentage geometry has
+           something real to measure against; it is scaled into
            whatever box it lands in rather than re-rendered per size */
         var bw=box.clientWidth||480,bh=box.clientHeight||270;
-        var k=Math.min(bw/960,bh/540);
+        var k=slideNodeK(im,bw,bh);
         im.style.transform='scale('+(k||0.5).toFixed(4)+')';
         im.style.flex='none';
         /* motion shown in the room is mirrored here */
         if(pr[0]==='jvp-now'&&inShow&&typeof mopCopy==='function')
-          mopCopy(im,sl,960,540);
+          mopCopy(im,sl,parseFloat(im.style.width),540);
         /* the ink on the slide the room is looking at */
         if(pr[0]==='jvp-now'&&inkL.length&&typeof inkStrokeEl==='function'){
           var sv=doc.createElementNS(SVGNS,'svg');
@@ -3509,6 +3530,8 @@
       bk.setAttribute('aria-pressed',blackOn?'true':'false');
       bk.textContent=blackOn?'Screen is black':'Black screen';
     }
+    var an=doc.getElementById('jvp-anims');
+    if(an) an.hidden=!(inShow&&talkNoBuilds);
     /* the button shows the state, like the show's own */
     var lb2=doc.getElementById('jvp-late');
     if(lb2){
@@ -3578,10 +3601,12 @@
       +'overflow:hidden;display:flex;align-items:center;'
       +'justify-content:center;min-height:0;min-width:0;}'
       +'.jvp-stage .slide{transform-origin:center center;}'
+      /* a placeholder nothing is in is not on the room's screen */
+      +'.jvp-stage .an-cell.empty,.jvp-thumb .an-cell.empty{display:none;}'
       +'.jvp-side{display:flex;flex-direction:column;gap:10px;min-height:0;'
       +'min-width:0;}'
       +'.jvp-nextwrap{flex:0 0 34%;display:flex;flex-direction:column;'
-      +'gap:4px;min-height:0;}'
+      +'gap:4px;min-height:0;}.jvp-nextwrap .jvp-stage{flex:1;}'
       +'.jvp-lab{font:600 12px system-ui,-apple-system,"Segoe UI",sans-serif;'
       +'color:#93a8ba;}.jvp-lab::first-letter{text-transform:uppercase;}'
       +'.jvp-notes{flex:1;min-height:0;overflow-y:auto;'
@@ -3655,6 +3680,8 @@
       +'<div class="jvp-bar">'
       +'<span class="jvp-clock" id="jvp-clock">0:00</span>'
       +'<span class="jvp-sub"><span id="jvp-count"></span>'
+      /* A in the show has no sign on the audience's screen: said here */
+      +'<span id="jvp-anims" hidden>Animations off</span>'
       /* how long until the slide, or its next click, comes by itself, in
          the clock's column: a separate chip pushes End show off a window
          1100 wide */
@@ -3804,6 +3831,13 @@
     });
     var gridBox=d.getElementById('jvp-gridbox'),cells=d.getElementById('jvp-cells');
     var gridT=0;
+    /* a slide in its cell, a page narrower than 16:9 in the middle */
+    function gridFit(th){
+      var im=th.querySelector('.slide'); if(!im) return;
+      var tw=th.clientWidth||200,k=slideNodeK(im,tw,tw*9/16);
+      im.style.transform='scale('+k.toFixed(4)+')';
+      im.style.left=Math.max(0,(tw-k*parseFloat(im.style.width))/2)+'px';
+    }
     function gridShow(on){
       gridBox.classList.toggle('on',!!on);
       d.getElementById('jvp-grid').setAttribute('aria-pressed',(!!on).toString());
@@ -3830,9 +3864,7 @@
             cells.appendChild(c);     /* its width is read below */
             var node=buildSlideNode(ix0,true);
             if(node){
-              var im=d.importNode(node,true);th0.appendChild(im);
-              var k=(th0.clientWidth||200)/960;
-              im.style.transform='scale('+k.toFixed(4)+')';
+              th0.appendChild(d.importNode(node,true));gridFit(th0);
             }
           })(ix,th);
         }
@@ -3864,7 +3896,6 @@
     pb.onclick=function(){
       var paused=!!(presWin.__jvState&&presWin.__jvState.pauseAt);
       send({jv:'cmd',do:'timer',act:paused?'resume':'pause'});
-      pb.textContent=paused?'Pause':'Resume';
     };
     /* Type to find a slide. Built here because the popup has no script of
        its own: everything it does is wired from this side, which keeps
@@ -3992,7 +4023,10 @@
        dragging stops is soon enough. */
     var presRzT=0;
     w.addEventListener('resize',function(){
-      w.clearTimeout(presRzT);presRzT=w.setTimeout(presenterPush,150);});
+      w.clearTimeout(presRzT);presRzT=w.setTimeout(function(){
+        cells.querySelectorAll('.jvp-thumb').forEach(gridFit);
+        presenterPush();
+      },150);});
     /* the clock ticks in the presenter window, off state the main window
        owns - so pausing on either side agrees */
     w.setInterval(function(){
@@ -4001,6 +4035,9 @@
       if(tod) tod.textContent=new Date().toLocaleTimeString([],
         {hour:'2-digit',minute:'2-digit'});
       var sec=presElapsedSec(st,Date.now());
+      /* (Reset, and the end of the talk, set a stopped clock going) */
+      var pw=st.pauseAt?'Resume':'Pause';
+      if(pb.textContent!==pw) pb.textContent=pw;
       var cl=d.getElementById('jvp-clock');
       cl.textContent=Math.floor(sec/60)+':'+('0'+(sec%60)).slice(-2);
       var over=st.talk&&sec>st.talk*60;

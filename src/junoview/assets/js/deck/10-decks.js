@@ -2932,6 +2932,7 @@
     /* the notes linked into it are as they are now, before its first
        snapshot: following them is not an edit */
     if(typeof jnLinksOnLoad==='function') jnLinksOnLoad();
+    if(typeof mastKeep==='function') mastKeep();
     histSnap=histState();undoStack=[];redoStack=[];histHeadMarks=[];
     histOf=pres;
     updateUndoBtns();
@@ -3010,6 +3011,9 @@
     catch(e){return false;}
   }
   function histPush(){
+    /* what a master draws is kept with the step that changed it, never
+       after it: a change of its own would be a step, and end the redo */
+    if(typeof mastKeep==='function') mastKeep();
     var st=histState();
     if(st===histSnap) return;         /* nothing actually changed */
     /* nor when only names were minted (an oid, a figure's id), or only a

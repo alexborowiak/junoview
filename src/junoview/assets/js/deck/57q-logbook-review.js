@@ -36,11 +36,14 @@
     var spans=$$('span[data-cm]',tx);
     if(!spans.length) return;
     var m=lbCmtMap();
-    spans.forEach(function(sp){
-      var c=m[sp.getAttribute('data-cm')];
-      sp.classList.toggle('cm-done',!!(c&&c.done));
-      sp.classList.toggle('cm-gone',!c);
-      if(c) sp.title='Comment: '+String(c.text||'').slice(0,120);
+    /* (drawing: no step of the column's undo) */
+    refQuiet(tx,function(){
+      spans.forEach(function(sp){
+        var c=m[sp.getAttribute('data-cm')];
+        sp.classList.toggle('cm-done',!!(c&&c.done));
+        sp.classList.toggle('cm-gone',!c);
+        if(c) sp.title='Comment: '+String(c.text||'').slice(0,120);
+      });
     });
   }
   /* where a new comment on words goes: the selection in the running text
@@ -92,22 +95,25 @@
     lbCmtDecorate(tx);
     return true;
   }
-  /* the light taken off a comment's words, in the column or the model */
+  /* the light taken off a comment's words, in the column or the model;
+     where they were (lbCmtMark), when it was in the column */
   function lbCmtUnmark(id){
-    var tx=lbTx(),done=false;
+    var tx=lbTx(),done=null;
     if(tx){
       var sp=tx.querySelector('span[data-cm="'+id+'"]');
       if(sp){
         if(!tx.isContentEditable&&tx._beginEdit) tx._beginEdit();
+        var pa=sp.closest('p'),k=paraEls(tx).indexOf(pa);
+        done={key:tx._lbKey,a:k,ao:pa?lbOffIn(pa,sp,0):0,
+          bo:pa?lbOffIn(pa,sp,sp.childNodes.length):0};
         edOp(tx,function(){
           while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
           sp.parentNode.removeChild(sp);
         });
         if(tx.__jvFlush) tx.__jvFlush();
-        done=true;
       }
     }
-    if(done) return;
+    if(done) return done.a>=0?done:null;
     lbSecList().forEach(function(r){
       var fl=lbFlowOf(r.id),h=String(fl.html||'');
       if(h.indexOf('data-cm="'+id+'"')<0) return;

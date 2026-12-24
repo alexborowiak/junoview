@@ -283,7 +283,7 @@ def test_a_master_is_chosen_from_swatches_and_pressed_runs(out):
     or cycling by clicking a row."""
     assert "        bgChips(chips,m.bg||'',function(v){" in out
     assert "        opt(run,'None',!m.cmp,'Nothing behind the slides'," in out
-    assert "          none.textContent='No clone sets yet';" in out
+    assert "          none.textContent='Clone an object to use it here';" in out
     assert "          lab3.textContent='where it sits';" in out
     assert "Click to cycle through the deck" not in out
 

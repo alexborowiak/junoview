@@ -145,7 +145,7 @@ def test_a_total_follows_the_numbers_above_it(page):
     # the header row is no number of the column, and the saved words say
     # which cell is the total
     assert 'data-sum="sum"' in _deck(pg, "p.flow.html")
-    assert _deck(pg, "p.flow.text").split("\n")[-1] \
+    assert _deck(pg, "p.flow.text").rstrip("\n").split("\n")[-1] \
         == "Total\t" + POUND + "2,100.00"
     # a number above is changed: the total is, too
     pg.evaluate(IN_CELL, [2, 1])
@@ -155,7 +155,7 @@ def test_a_total_follows_the_numbers_above_it(page):
     time.sleep(1.2)
     assert pg.evaluate(CELLS)[4] == ["Total", POUND + "2,299.75 <sum>"]
     # ...in the words the file keeps as on the page
-    kept = _deck(pg, "p.flow.text").split(chr(10))[-1]
+    kept = _deck(pg, "p.flow.text").rstrip(chr(10)).split(chr(10))[-1]
     assert kept == "Total" + chr(9) + POUND + "2,299.75"
     # a row put in above it is counted as soon as it has a number
     pg.evaluate(IN_CELL, [3, 1])

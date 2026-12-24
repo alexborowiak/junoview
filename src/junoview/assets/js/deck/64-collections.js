@@ -528,7 +528,12 @@
   }
   function colCollectShowing(btn){
     var s=colShowingCards();
-    if(!s){colToast('Open a notebook first');return;}
+    if(!s){
+      colToast('Collect showing adds the cells a notebook is showing.',
+        [['Open a notebook',function(){
+          var A=window.SemApp||{}; if(A.openPop) A.openPop(null,'nb');}]]);
+      return;
+    }
     if(!s.cards.length){colToast('Nothing is showing to collect');return;}
     var k=s.cards.length;
     colMenu(btn,{head:'Add '+k+' cell'+(k===1?'':'s')+' to',
@@ -772,6 +777,32 @@
     nt.addEventListener('dblclick',function(){colEditNote(c,it,model);});
     return c;
   }
+  /* Words being typed into an item are in its model as they are typed, so
+     drawing the collection again keeps them, and are saved when the typing
+     pauses, the box is left or the page goes (colWordsKeep, colBoot). Not
+     through liveEds: the editor is in view mode behind a collection's tab,
+     and flushes nothing there. The function returned puts the item back as
+     it was before the typing, and says whether the words had been saved by
+     then. */
+  var colWordsKeep=null;
+  function colWordsLive(ta,it,model){
+    var was=it.md,said=ta.value,stored=false,t=null;
+    function keep(){
+      clearTimeout(t);
+      if(ta.value===said) return;
+      said=ta.value;stored=true;colSaveQuiet(model);
+    }
+    ta.addEventListener('input',function(){
+      it.md=ta.value;clearTimeout(t);t=setTimeout(keep,600);});
+    ta.addEventListener('blur',keep);
+    colWordsKeep=keep;
+    return function(){
+      clearTimeout(t);said=ta.value;
+      if(colWordsKeep===keep) colWordsKeep=null;
+      if(was==null) delete it.md; else it.md=was;
+      return stored;
+    };
+  }
   function colEditNote(card,it,model){
     if(card.querySelector('.col-edit')) return;
     var body=card.querySelector('.cardbody');
@@ -794,8 +825,9 @@
     box.appendChild(ta);box.appendChild(row);
     if(nt) nt.hidden=true;
     body.appendChild(box);
-    var was=it.md||'',bx=null;
+    var was=it.md||'',bx=null,back=colWordsLive(ta,it,model);
     function done(keep){
+      var stored=back();
       if(bx) bx.classList.remove('col-editing');
       if(keep){it.md=ta.value;colCommit(model);return;}
       /* a new note left empty is not left behind */
@@ -805,6 +837,7 @@
         if(w.parent&&!w.parent.under.length) delete w.parent.under;
         colCommit(model);return;
       }
+      if(stored) colSaveQuiet(model,true);
       colRefresh(model.name);
     }
     save.addEventListener('click',function(e){e.stopPropagation();done(true);});
@@ -3441,6 +3474,9 @@
     var cs=$('#ab-collect');
     if(cs) cs.addEventListener('click',function(e){
       e.stopPropagation();colCollectShowing(cs);});
+    /* before the editor's own last write (20-notes-and-tables.js) */
+    window.addEventListener('pagehide',function(){
+      if(colWordsKeep) colWordsKeep();},true);
     /* a run of arrow-key moves ends, and is kept as its own step, before
        the next pointer press or other key can change the collection
        (colNudgeSoon) */

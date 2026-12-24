@@ -169,6 +169,12 @@
      Type 'password' shows dots as it is typed. `r.when(values)` makes a
      row shown only while it holds, asked again on every change. */
   var askRows=null,askChk=null,askSay='',askWas=null;
+  /* A question for the name of something new, answered with nothing, stays
+     up and says so. `o.blank` marks one where nothing is an answer. */
+  function askNeedsName(o){
+    return !o.blank&&(/^(New|Make a new|Join into) /.test(o.title||'')
+      ||/^(Name|Its name|Call this .*)$/.test(o.label||''));
+  }
   /* what the question's fields hold now, to tell an answer begun */
   function askRaw(){
     return JSON.stringify($$('#ask-dlg input,#ask-dlg textarea,#ask-dlg select')
@@ -453,6 +459,11 @@
     if(dlg.hidden||!dlg.contains(document.activeElement))
       askFocusBack=document.activeElement;
     askChk=typeof o.check==='function'?o.check:null;
+    if(!rows&&!yes&&askNeedsName(o)){
+      var chk=askChk;
+      askChk=function(v){
+        return String(v||'').trim()?(chk?chk(v):''):'Type a name';};
+    }
     askSay=o.note||'';askWas=yes?null:askRaw();
     note.classList.remove('ask-row-bad');
     dlg.classList.toggle('over-design',!!$('#deck-design')||!!askOver());
@@ -1335,6 +1346,32 @@
       .replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').slice(0,60);
     return (n?deviceSafe(n):'presentation')+'.junoview.html';
   }
+  /* The name a deck's file takes in the default folder: its own, or with a
+     number after it where that would write over another deck's file. Two
+     names can come to one file name (a/b and a-b; Talk and talk on
+     Windows; long names alike to the end), and a file already in the
+     folder that this deck has not written may be anything. */
+  function deckFileFree(dir,nm,fn0){
+    var stem=fn0.replace(/\.junoview\.html$/,''),used={};
+    var all=deckMetaAll();
+    Object.keys(all).concat(Object.keys(fileHandles)).forEach(function(n){
+      if(n===nm) return;
+      [(all[n]||{}).file,(fileHandles[n]||{}).name].forEach(function(f){
+        if(f) used[String(f).toLowerCase()]=1;});
+    });
+    var own=String((all[nm]||{}).file||(fileHandles[nm]||{}).name||'')
+      .toLowerCase();
+    function at(k){
+      var fn=stem+(k>1?' '+k:'')+'.junoview.html',low=fn.toLowerCase();
+      if(used[low]) return at(k+1);
+      if(low===own||k>99) return Promise.resolve(fn);
+      return dir.getFileHandle(fn).then(function(h){
+        return h.getFile?h.getFile():null;
+      }).then(function(f){return f&&f.size?at(k+1):fn;},
+        function(){return fn;});
+    }
+    return at(1);
+  }
   function pickSaveFolder(){
     if(!canPickDir) return Promise.resolve(null);
     return window.showDirectoryPicker({mode:'readwrite',
@@ -1361,7 +1398,10 @@
       return folderHomeFile(bo,nm,silent);
     var fn=deckFileName(nm);
     return (silent?permOK(deckDir):permAsk(deckDir)).then(function(ok){
-      if(!ok) return null;
+      return ok?deckFileFree(deckDir,nm,fn):null;
+    }).then(function(free){
+      if(!free) return null;
+      fn=free;
       /* a file made here is marked: a save that then cannot fill it takes
          it away again (fileDropFresh) */
       var fresh=false;
@@ -3108,7 +3148,7 @@
   }
   window.addEventListener('beforeunload',function(e){
     try{flushTextEdits();}catch(err){}
-    if(!unsavedWhere()) return;
+    if(!unsavedWhere()&&!narrHolding()) return;
     e.preventDefault();
     e.returnValue='';   /* the browser's own "leave site?" prompt */
   });
@@ -6262,7 +6302,12 @@
         }
       } else if(a.k==='image'){
         var pSrc=picSrc(a,s);
-        if(pSrc) items.push({t:'image',x:box.x,y:box.y,w:box.w,h:box.h,
+        /* drawn in its own shape inside its box, unless it was cropped or
+           stretched to fill it */
+        var pNat=pSrc&&!a.crop&&!a.win&&!a.stretch
+            &&(note.orig&&note.orig.$dims||{})[pSrc]||picDims(pSrc),
+          pBox=a.crop||a.win||a.stretch?box:figBox(s,box,pNat[0],pNat[1]);
+        if(pSrc) items.push({t:'image',x:pBox.x,y:pBox.y,w:pBox.w,h:pBox.h,
           rot:a.rot,op:a.op,src:pptxSrc(note,pSrc),
           svg:/^data:image\/svg/.test(pSrc)&&pptxSrc(note,pSrc)!==pSrc?pSrc:'',
           /* what the picture shows, for PowerPoint's accessibility checker
@@ -6271,11 +6316,9 @@
           /* a path crop has no preset to become, so it is not sent. A
              window onto the picture is a crop in PowerPoint's terms:
              srcRect trims the source to the window. */
-          crop:(a.crop&&!a.crop.path)?a.crop
-            :(a.win&&a.win.w>0&&a.win.h>0
-              ?{t:a.win.y||0,l:a.win.x||0,
-                r:Math.max(0,100-(a.win.x||0)-a.win.w),
-                b:Math.max(0,100-(a.win.y||0)-a.win.h)}:null),
+          crop:(a.crop&&!a.crop.path)?a.crop:null,
+          win:(a.win&&a.win.w>0&&a.win.h>0)
+            ?{x:a.win.x||0,y:a.win.y||0,w:a.win.w,h:a.win.h}:null,
           cropShape:(a.crop&&!a.crop.path)?a.crop.shape:''});
         else note.skipped++;
       } else if(a.k==='video'){
@@ -6826,6 +6869,20 @@
     var jobs=[],out={};
     var mw=pptxMathsWait();
     if(mw) jobs.push(mw);
+    /* each picture's own size, by its address */
+    var dims={};
+    Object.defineProperty(out,'$dims',{value:dims});
+    function measure(src){
+      if(!src||dims[src]) return;
+      dims[src]=[0,0];
+      jobs.push(new Promise(function(ok){
+        var im=new Image();
+        im.onload=function(){
+          dims[src]=[im.naturalWidth,im.naturalHeight];ok();};
+        im.onerror=function(){ok();};
+        im.src=src;
+      }));
+    }
     function want(o){
       if(!o||!o.okey||!o.src||out[o.src]!==undefined) return;
       out[o.src]=null;
@@ -6835,7 +6892,7 @@
     (pres.slides||[]).forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
         if(!a) return;
-        if(a.k==='image') want(a);
+        if(a.k==='image'){want(a);measure(picSrc(a,sl));}
         else if(a.k==='flip'&&Array.isArray(a.frames)) a.frames.forEach(want);
         /* a clip's bytes, keyed by its vkey */
         else if(a.k==='video'&&a.vkey&&out[a.vkey]===undefined){
@@ -7254,7 +7311,7 @@
            per master, so the pixels are right but the linkage does not
            travel. */
         var mm3=mastOf(ent.s);
-        if(mm3&&mm3.cmp){
+        if(mm3&&(mm3.cmp||mm3.cmp2)){
           var msyn3=mastSynth(mm3);
           if(msyn3) its=pptxItems(msyn3,note,look,null).concat(its);
         }
@@ -8691,6 +8748,10 @@
        ||(typeof folderDiskName==='function'&&folderDiskName(nm))))
       return Promise.resolve(false);
     var oldFile=h.name||'',newName=deckFileName(nm);
+    /* the new name makes the same file name (Talk to talk, a-b to a/b):
+       the file is already where it would go */
+    if(oldFile.toLowerCase()===newName.toLowerCase())
+      return Promise.resolve(false);
     /* The old file is let go, not written on. Where the browser cannot move
        a picked file (Chrome cannot) the deck would otherwise keep
        autosaving into the file with the old name. Instead the binding is
@@ -8890,7 +8951,15 @@
             set:function(v){s.sub=v;}});
         }
         (s.annots||[]).forEach(function(a,i){
-          if(!a) return;
+          /* (a layout's empty box holds the name of what goes in it, which
+             is not on the slide) */
+          if(!a||a.ph) return;
+          if(a.k==='code'){
+            out.push({si:si,idx:i,label:itemLabel(s,i),
+              get:function(){return String(a.text||'');},
+              set:function(v){a.text=v;}});
+            return;
+          }
           if(a.k==='table'){
             /* A table is many independent strings, not one blob: a hit
                names the exact cell, selects its table on arrival, and a
@@ -8918,7 +8987,7 @@
              back to plain text is a match across paragraphs. */
           textPages(a).forEach(function(_,n){
             out.push({si:si,idx:i,
-              label:itemLabel(s,i)+(n?', page '+(n+1):''),box:true,
+              label:itemLabel(s,i)+(n?', page '+(n+1):''),box:true,a:a,
               get:function(){return textPage(a,n).t;},
               held:linked?function(){return true;}:null,
               rep:function(st,ln,v){paraReplaceRange(a,n,st,ln,v);}});
@@ -8950,7 +9019,8 @@
             if(!m[0].length) re.lastIndex++;
             continue;
           }
-          hits.push({f:f,start:m.index,len:m[0].length});
+          if(!tokInside(txt,m.index,m[0].length))
+            hits.push({f:f,start:m.index,len:m[0].length});
           if(!m[0].length) re.lastIndex++;   /* never loop on an empty match */
         }
       });
@@ -8958,7 +9028,11 @@
       render();
     }
     function preview(h){
-      var t=h.f.get();
+      /* the words round it as they read: "Figure 1", not its source */
+      var t0=h.f.get(),say=function(x){return figSubst(x,h.f.a||null);};
+      var pre=say(t0.slice(0,h.start)),hit=t0.substr(h.start,h.len);
+      var t=pre+hit+say(t0.slice(h.start+h.len));
+      h={start:pre.length,len:hit.length};
       var a=Math.max(0,h.start-24),b=Math.min(t.length,h.start+h.len+24);
       var frag=document.createDocumentFragment();
       if(a>0) frag.appendChild(document.createTextNode('…'));
@@ -9096,6 +9170,7 @@
         var t=f.get(),m,runs=[];re.lastIndex=0;
         while((m=re.exec(t))){
           if(!m[0].length) re.lastIndex++;
+          else if(tokInside(t,m.index,m[0].length)) continue;
           else if(f.held&&f.held(m.index)) left++;
           else if(rxOn()&&m[0].indexOf('\n')>=0) continue;
           else runs.push([m.index,m[0].length,m[0]]);
@@ -9400,7 +9475,7 @@
       if(c) c.addEventListener('change',function(){
         rangeSync();at=-1;scan();});});
     [rgFrom,rgTo].forEach(function(c){
-      if(c) c.addEventListener('keydown',function(e){e.stopPropagation();});});
+      if(c) c.addEventListener('keydown',keysHeld);});
     /* Back to the words. Escape closes Find through the overlay owner,
        which hands the keys to the control Find hangs from: the Search box
        at the top. Left there, the next words typed would go into Search

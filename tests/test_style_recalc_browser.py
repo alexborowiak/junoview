@@ -67,10 +67,10 @@ def test_state_classes_in_a_real_browser(page):
     # the Variables pane: the class and the room it makes come and go
     pg.evaluate("document.getElementById('vars-btn').click()")
     assert _q(pg, body_has % "vars-open")
-    assert _q(pg, stage_pad) == "306px"
+    assert _q(pg, stage_pad) == "346px"
     pg.evaluate("document.getElementById('vars-btn').click()")
     assert not _q(pg, body_has % "vars-open")
-    assert _q(pg, stage_pad) != "306px"
+    assert _q(pg, stage_pad) != "346px"
 
     pg.evaluate("t=>window.SemDeckImport(t,false)", json.dumps(DECK))
     pg.wait_for_function("document.body.classList.contains('slide-editing')")

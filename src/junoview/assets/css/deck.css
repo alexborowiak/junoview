@@ -954,6 +954,11 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
   .pane-tabs:has(>:nth-child(6 of :not([hidden]))) .pane-tab .bic,
   .svr-on.svr-kept .pane-tabs:has(>:nth-child(5 of :not([hidden])))
     .pane-tab .bic{display:none;}}
+@media (max-height:720px){
+  .pane-tabs:has(>:nth-child(5 of :not([hidden]))) .pane-tab{
+    min-height:0;padding-bottom:6px;}
+  .pane-tabs:has(>:nth-child(5 of :not([hidden]))) .pane-tab .bic{
+    display:none;}}
 @media (max-height:640px){
   .pane-tab{min-height:0;padding-top:5px;padding-bottom:5px;}
   .pane-tab-wrap .pane-tab{padding-top:21px;}}
@@ -1789,6 +1794,7 @@ body.creating-docs:not(.slide-editing) .card:hover{
   outline-offset:1px;}
 .mini-diagram.free{display:block;position:relative;}
 .mini-diagram.free .mini-pane{position:absolute;}
+.mini-mast{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
 /* a thumbnail draws every kind of item, not just placed cells. Each sits
    at its page percentage, so the strip is a true scale model of the
    slide. */
@@ -2029,6 +2035,11 @@ body.slide-editing .presrail,body.slide-editing .presrail-show{z-index:134;}
      off at the ribbon's edge. One rule here covers every menu, including
      ones added later, instead of floatMenu() at each call site. */
   overflow-x:clip;overflow-y:visible;}
+/* A window too narrow for the tightest row (about 700px and less): the
+   row slides sideways (ribbonSlideBoot). With no scrollbar, as the row's
+   height is the buttons'; the button cut at its end says there is more. */
+.edit-tools.ribbon.rbn-slides{overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;overscroll-behavior-x:contain;}
 /* The first open of a session draws the slide before the ribbon's first
    fit (ribbonFitAfterFrame); for that frame the bar is there at its height
    and its controls are hidden, so an unfitted row is never seen. Along the
@@ -3751,7 +3762,8 @@ input.fmt-opval:focus{outline:none;border-color:var(--accent);
   table-layout:fixed;font-family:inherit;font-size:inherit;color:inherit;}
 .an-tbl td,.an-tbl th{border:var(--tbl-sw,1px) solid var(--tbl-line,
   currentColor);padding:var(--tbl-pad,.28em .45em);vertical-align:top;
-  overflow-wrap:anywhere;text-align:left;font-weight:inherit;}
+  overflow-wrap:anywhere;white-space:pre-line;text-align:left;
+  font-weight:inherit;}
 .an-tbl th{font-weight:700;
   background:color-mix(in srgb,currentColor 12%,transparent);}
 .an-table.nogrid .an-tbl td,.an-table.nogrid .an-tbl th{border-color:
@@ -4284,6 +4296,7 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
   cursor:pointer;}
 .chartpane .cp-name,.chartpane .cp-text{flex:1 1 90px;min-width:70px;}
 .chartpane .cp-btn{font-size:11px;padding:2px 7px;}
+.chartpane .cp-fill>.cp-btn{flex:1 1 auto;}
 .chartpane .cp-btn.on{background:color-mix(in srgb,var(--accent) 22%,
   transparent);border-color:color-mix(in srgb,var(--accent) 55%,
   transparent);color:var(--chrome-ink);}
@@ -5906,7 +5919,9 @@ body.light .jvn-md code,body.light .nse-help code{background:var(--chrome-1);
    a zoom-out of the strip, so it says the same things the strip does */
 .ovw-tile.opt::after{content:"optional";position:absolute;top:5px;
   right:6px;font-family:var(--mono);font-size:8px;color:var(--warning);}
-.ovw-tile.cut{opacity:.42;}
+/* its picture is dimmed and its words are not: they are what is read */
+.ovw-tile.cut .mini-diagram{opacity:.42;}
+.ovw-tile.cut{border-style:dashed;}
 /* a search hit: the tile is already the answer, so the only thing added
    is why it matched -- and where, when the word is only in the notes */
 .ovw-tile.hit{border-color:var(--cyan);}
@@ -5947,6 +5962,13 @@ body.light .ovw-find{background:var(--input-bg);color:var(--ink);
    the squeeze with the title, and the title's share, a fraction of a
    pixel, is enough to cut its last letters. */
 .ovw-head .ovw-find{flex:1000 0 120px;min-width:120px;max-width:210px;}
+/* the sorter's tools take a row of their own where one row would push
+   Close off the window */
+@media (max-width:1250px){
+  .deck-overview.sorting .ovw-head{flex-wrap:wrap;}
+  .deck-overview.sorting .ovw-tools{order:1;flex:1 0 100%;flex-wrap:wrap;
+    margin-left:0;}
+}
 /* two lines of a slide's name under its picture before it is cut */
 .ovw-lab{font-size:10.5px;color:#b9cad8;line-height:1.25;
   overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere;
@@ -6592,6 +6614,7 @@ body:not(.light) .deck.editing .deck-stage .slide.page-light{
 /* The selected box and its grips stay reachable over overlapping objects.
    This changes editing only; the saved stacking order is untouched. */
 .deck.editing .an-item.sel{z-index:30!important;}
+.deck.editing .an-item.an-mix.sel{z-index:auto!important;}
 /* ...and so does its edge: the selection line is drawn outside the box
    (3px off, 2px wide), and a press on it went to whatever lay behind (a
    picture under a title). The margin takes that press for the box, out
@@ -6736,9 +6759,9 @@ body:not(.light) .deck.editing .deck-stage .slide.page-light{
    frame and the title bar, which no slide shows */
 .print-page .an-cell:not(.empty){border:none;background:none;}
 .print-page .an-cellhead{display:none;}
-/* ...and a picture has no placeholder, as the show has none */
-#print-root.jv-pics .an-cell.empty{display:none;}
-/* ...and nothing on it is moving while it is drawn. An SVG has its ::before
+/* ...nor a placeholder nothing has been put in, as the show has none */
+.print-page .an-cell.empty{display:none;}
+/* ...and nothing on a picture is moving while it is drawn. An SVG has its ::before
    and ::after as elements (60c svPrep) */
 #print-root.jv-pics *,#print-root.jv-pics *::before,
 #print-root.jv-pics *::after{animation:none!important;
@@ -7716,7 +7739,7 @@ body.light .bnd-head{background:#00000006;border-color:#00000022;}
    drawn as a mark so it is never over the thumbnail. */
 .film-row.alt{margin-left:18px;opacity:.72;}
 .film-row.alt.current{opacity:1;}
-.film-row.alt .film-n{color:var(--chrome-ink-3);}
+.film-row.alt .film-n{color:var(--chrome-ink);}
 .film-mark.alt-pill{cursor:pointer;background:none;border:1px solid
   var(--chrome-line);color:var(--chrome-ink-2);font:inherit;padding:0 5px;}
 .film-mark.alt-pill:hover{color:var(--chrome-ink);}
@@ -8090,13 +8113,16 @@ body.light .eq-head .eq-t{color:var(--chrome-ink);}
 }
 @media (prefers-reduced-motion:reduce){.slide{animation:none;}}
 
-/* drag-to-trim: four accent edge handles; the live clip is the preview */
+/* drag-to-trim: accent edge and corner handles; the live clip is the preview */
 .an-crop-h{position:absolute;background:var(--accent);border:1px solid
   #00000055;border-radius:4px;z-index:8;}
 .an-crop-t,.an-crop-b{left:50%;margin-left:-16px;width:32px;height:9px;
   cursor:ns-resize;}
 .an-crop-l,.an-crop-r{top:50%;margin-top:-16px;width:9px;height:32px;
   cursor:ew-resize;}
+.an-crop-tl,.an-crop-tr,.an-crop-bl,.an-crop-br{width:14px;height:14px;}
+.an-crop-tl,.an-crop-br{cursor:nwse-resize;}
+.an-crop-tr,.an-crop-bl{cursor:nesw-resize;}
 .ci-trim{display:block;width:100%;text-align:left;background:none;
   border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
   color:var(--accent);border-radius:7px;padding:7px 10px;cursor:pointer;
@@ -8256,7 +8282,9 @@ body.jv-spot .deck-stage{pointer-events:none;}
   transparent);border-color:var(--accent);color:#fff;}
 .vw-more-menu .vw-opt.on::after{content:"On";margin-left:auto;
   font:600 10.5px var(--sans);opacity:.85;}
-body.light .vw-more-menu .vw-opt.on{color:var(--ink);}
+body.light .vw-more-menu .vw-opt.on,
+body.light .edit-tools .vw-more-menu .dbtn.vw-opt.on{color:var(--ink);
+  background:color-mix(in srgb,var(--accent) 22%,transparent);}
 
 /* ---- The equation editor ----
    Type on the left, see it set on the right. The palette saves
@@ -8810,6 +8838,8 @@ body.light .np-ftitle,body.light .np-ntitle{color:var(--ink);}
    things on it arrive */
 .story-play>.story-slide{position:absolute;left:0;top:0;
   animation:none!important;}
+/* (the end of the row can be scrolled clear of the side tabs) */
+.deck.editing:not(.no-pane-tabs) .story-row{padding-right:30px;}
 .story-row{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;
   padding-bottom:4px;scrollbar-width:thin;}
 .story-stop{flex:none;display:flex;flex-direction:column;gap:3px;
@@ -11258,6 +11288,35 @@ body.light .fdp-pick{background:#fff;}
 .deck.fdp-open #deck-zoombar{display:none;}
 /* See it: actual size, and from a distance */
 .pf-see{display:inline-flex;align-items:center;gap:6px;margin-left:auto;}
+/* a narrow window: the buttons of a pop-up go on to a second row, where
+   one row would leave Close or the main button outside */
+@media (max-width:640px){
+  .img-ov-h,.pf-see,.aa-foot,.dg-nums,.dg-grp{flex-wrap:wrap;}
+  .img-ov-sub{flex:1 1 120px;}
+  .pf-see{margin-left:0;}
+  #ask-note:not(:empty){flex:1 0 100%;}
+  /* and a list beside a page goes over it */
+  .dg-main{flex-direction:column;}
+  .dg-rail{width:auto;max-height:34vh;border-right:0;
+    border-bottom:1px solid #ffffff14;}
+  .dg-body{min-height:0;padding:12px 14px 24px;}
+  .dg-ctrls{grid-template-columns:minmax(0,1fr);}
+  .dh-main{grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);}
+  .dh-rail{max-height:34vh;border-right:0;border-bottom:1px solid #ffffff14;}
+  .dh-ch{grid-template-columns:minmax(0,1fr);}
+  .dh-row{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .dh-row>.dh-st,.dh-row>.dh-acts,.dh-row>.dh-full{grid-column:1/-1;}
+  .aa-box .rs-body{grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);}
+  .aa-box .rs-side{max-height:30vh;}
+  /* five menus on a row keep the width to read them in, and slide */
+  .anr-main{overflow-x:auto;}
+  .anr-heads,.anr-row{min-width:580px;}
+  .ask-rows{grid-template-columns:fit-content(45%) minmax(0,1fr);}
+  .ask-row-lab{white-space:normal;}
+  .ask-rows .ask-sel{width:100%;min-width:0;}
+}
 .pf-see-l{font-size:12px;color:var(--chrome-ink-2,#93a8ba);}
 /* "See the slide as" in the Accessibility panel */
 .a11y-cvd{display:flex;align-items:center;gap:8px;padding:2px 12px 8px;
@@ -12475,6 +12534,11 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .kit-rail{overflow-y:auto;border-right:1px solid #ffffff14;padding:10px 8px;
   display:flex;flex-direction:column;gap:6px;}
 .kit-rail .dbtn{justify-content:flex-start;}
+@media (max-width:640px){
+  .kit-main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);}
+  .kit-rail{border-right:0;border-bottom:1px solid #ffffff14;max-height:40vh;}
+  .kit-cols{grid-template-columns:1fr;}
+}
 .kit-card{flex:none;display:flex;flex-direction:column;gap:5px;padding:8px 9px;
   text-align:left;border:1px solid var(--chrome-line);border-radius:8px;
   background:transparent;color:var(--chrome-ink);cursor:pointer;
@@ -13289,6 +13353,13 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
 .sht-tight .sht-zoom .deck-zoombar .dbtn.rbn-ico{width:22px;}
 .sht-tight .sht-zoom .deck-zoombar .dbtn.rbn-sm{padding:0 4px;}
 .sht-tight .sht-zoom #zoom-val{min-width:calc(9ch + 10px);}
+/* a phone's width: the word count and the zoom both whole */
+@media (max-width:480px){
+  .deck .sht-tight .sht-words{padding:0 3px;}
+  .deck .sht-tight .sht-zoom .deck-zoombar{gap:1px;}
+  .deck .sht-tight .sht-zoom .deck-zoombar .dbtn.rbn-ico{width:19px;}
+  .deck .sht-tight .sht-zoom #zoom-val{min-width:0;padding:0 2px;}
+}
 .sht-tight .sht-tab{padding-left:8px;gap:5px;}
 /* ...and with none for the tab on screen, a logbook's word count goes */
 .deck-sheets.sht-lean .sht-words{display:none;}
@@ -14639,7 +14710,7 @@ body.light .jn-due-pick input{color-scheme:light;}
 .jn-gbar label{display:inline-flex;align-items:center;gap:6px;}
 .jn-gbar .jn-btn{padding:4px 8px;}
 .jn-gsay{margin-left:auto;color:var(--chrome-ink-3);white-space:nowrap;}
-.jn-graphing .jn-take{display:none;}
+.jn-graphing:not(.jn-taking) .jn-take{display:none;}
 .jn-k-page.jn-graphing .jn-main{display:flex;flex-direction:column;
   padding-bottom:16px;}
 .jn-k-page.jn-graphing .jn-list{flex:1 1 auto;min-height:340px;display:flex;
@@ -15192,6 +15263,8 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
   white-space:nowrap;font-size:11.5px;color:var(--chrome-ink-3);}
 .jn-goto-as,.jn-goto-l{flex:0 2 auto;min-width:0;}
 .jn-goto-p{flex:0 1 auto;max-width:34%;}
+.jn-goto-row.on :is(.jn-goto-as,.jn-goto-l,.jn-goto-p){
+  color:var(--chrome-ink-2);}
 .jn-goto-make .jn-goto-w{color:var(--accent);}
 .jn-goto-foot{padding:8px 8px 2px;font:11.5px var(--sans);
   color:var(--chrome-ink-3);border-top:1px solid var(--chrome-line);
@@ -15691,6 +15764,10 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 .gd-ghost{stroke-width:1.2;opacity:.45;}
 .gd-ring{position:absolute;box-sizing:border-box;border-radius:8px;
   border:2px solid var(--accent);}
+/* a light theme's accent is dark: over a dark slide it needs a light edge */
+body.light .gd-ring{box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff;}
+body.light .gd-arrow{filter:url(#gd-pencil) drop-shadow(0 0 1px #fff)
+  drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);}
 
 /* Labels use sentence case, not small spaced monospace capitals. A test in
    tests/ keeps new ones out. */

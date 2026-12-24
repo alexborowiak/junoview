@@ -254,6 +254,8 @@
             ?el.querySelector(':scope>.an-imgel,:scope>.an-imgwin,:scope>.an-shape-svg')
             :null;
           (on||el).style.mixBlendMode=b;
+          /* no group of its own then, or it would mix with nothing */
+          el.classList.toggle('an-mix',!!on);
         });
     });
     layer.classList.toggle('has-blend',any);

@@ -1340,6 +1340,12 @@
     texts.forEach(function(i){
       if(roles[i]!=null&&roles[i]>maxRank) maxRank=roles[i];});
     var head=-1,caps={},bodies=[];
+    /* a caption tied to its figure says so itself */
+    texts=texts.filter(function(i){
+      var id=annots[i].capOf,j=id?majors.filter(function(m1){
+        return annots[m1].cap===id;})[0]:null;
+      if(j==null||caps[j]!=null) return true;
+      caps[j]=i;return false;});
     texts.forEach(function(i){
       var rk=roles[i];
       if(rk===0&&head<0&&maxRank>0){head=i;return;}
@@ -1418,6 +1424,17 @@
         if(caps[i]!=null) setBox(caps[i],x,y+mh+gap*0.5,cw,null);
       });
     }
+    /* a picture keeps its own shape inside its place, and its caption
+       stands under the picture */
+    majors.forEach(function(i){
+      var a=annots[i],b=put[i];
+      if(a.k!=='image'||!b||b.h==null) return;
+      var f={k:'image',x:0,y:0,w:rects[i].r-rects[i].l,h:rects[i].b-rects[i].t};
+      if(+a.w&&+a.h){f.w=a.w;f.h=a.h;}
+      slotFit(f,{k:'cell',x:b.x,y:b.y,w:b.w,h:b.h},sl);
+      setBox(i,f.x,f.y,f.w,f.h);
+      if(caps[i]!=null) setBox(caps[i],f.x,f.y+f.h+gap*0.5,Math.max(12,f.w),null);
+    });
     /* ---- write it ---- */
     var moved=0;
     Object.keys(put).forEach(function(k){
@@ -1594,8 +1611,10 @@
     /* anything else on the slide (a shape, a line, a code box) has no
        slot, stays where it was and lands across the new ones */
     var other=0;
+    /* a caption that goes with its figure needs no slot */
+    var ride=capsRiding(annots,items).map(function(r){return r.c;});
     (annots||[]).forEach(function(a){
-      if(!a||a.hide) return;
+      if(!a||a.hide||ride.indexOf(a)>=0) return;
       if(a.k==='text'&&!a.ph&&!a.role&&!isShapeText(a)
          &&String(a.text||a.html||'').trim()) have.t++;
       else if(a.k==='cell'&&a.ref) have.c++;

@@ -1290,7 +1290,7 @@
        double-click open the editor */
     ['mousedown','pointerdown','click','dblclick'].forEach(function(t){
       bar.addEventListener(t,function(e){e.stopPropagation();});});
-    bar.addEventListener('keydown',function(e){e.stopPropagation();});
+    bar.addEventListener('keydown',keysHeld);
     return bar;
   }
   /* ---- The Code tab ----
@@ -1788,6 +1788,10 @@
       last=v;a.text=v;
       delete a.folds;   /* not the lines that were folded */
       markDirty(quiet);
+      /* the Walkthrough pane shows these lines. Not at once: a press on one
+         of its buttons may be what ended the typing, and drawing the pane
+         again would take the button from under it. */
+      setTimeout(cwPaneSync,250);
     }
     paint();
     ta.__jvFlush=function(){clearTimeout(typeT);commit(true);};
@@ -1948,6 +1952,8 @@
     /* in the style Code > Style set for the next one */
     var nx=cbNext();
     CB_STYLE_KEYS.forEach(function(k){if(nx[k]!=null) a[k]=nx[k];});
+    if(a.size==null&&bornSize('small',CB_SIZE)!==CB_SIZE)
+      a.size=bornSize('small',CB_SIZE);
     a.w=cbWidth(src,cbSize(a));
     a.x=Math.max(4,Math.round(50-a.w/2));
     return a;

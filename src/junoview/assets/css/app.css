@@ -1474,6 +1474,12 @@ html.col-canvas-on #doc-toast{margin-left:calc(var(--jv-sbw,0px) / -2);}
    header takes its width as padding, as for a canvas. */
 html.deck-on{scrollbar-gutter:auto;}
 html.deck-on .apptop{padding-right:var(--jv-sbw,0px);}
+/* printed from the browser's own menu, the page is without the app's bars,
+   which are fixed and would come out over the text of every sheet */
+@media print{
+  .apptop,.rail-edge,.scrim,.nbshell>.rail{display:none!important;}
+  body{padding:0!important;}
+}
 /* printed, a canvas is its feed -- the boxes in their order, one under
    the next: paper has no second direction to scroll in */
 @media print{
@@ -2055,6 +2061,11 @@ button.wj-exitem{border:0;background:none;cursor:pointer;text-align:left;}
   cursor:pointer;text-align:left;color:inherit;font:inherit;}
 .gdl-row:hover,.gdl-row:focus-visible{outline:none;
   background:color-mix(in srgb,var(--accent) 14%,transparent);}
+/* a laptop's window: every guide of the longest list in view */
+@media (max-height:760px){
+  .gdl{padding:4px 6px;gap:0;}
+  .gdl-row{padding-top:4px;padding-bottom:4px;}
+}
 .gdl-ic{flex:none;display:inline-flex;padding-top:1px;color:var(--accent);}
 .gdl-ic .bic{width:16px;height:16px;}
 .gdl-t{display:flex;flex-direction:column;gap:1px;min-width:0;}
@@ -2355,6 +2366,13 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .help-find-l{flex:1;}
 .help-find-l input{flex:1;min-width:0;}
 .help-find-n{flex:none;font-family:var(--mono);font-size:11.5px;}
+@media (max-width:520px){
+  .help-head{gap:8px;padding:10px 12px;}
+  .help-head .dbtn{white-space:nowrap;padding:5px 8px;}
+  .help-nav{flex-wrap:wrap;padding:8px 12px;}
+  .help-nav-l{flex:1 0 100%;white-space:nowrap;}
+  .help-nav select{flex:1;min-width:0;max-width:none;}
+}
 /* a find's hits, and the one in hand */
 .help-body .help-hit{background:color-mix(in srgb,var(--accent) 12%,
   transparent);border-radius:4px;}
@@ -2366,7 +2384,7 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
   display:flex;align-items:center;justify-content:center;padding:22px;
   background:var(--overlay,#061019a8);}
 .auto-slides-dialog[hidden]{display:none;}
-.auto-slides-card{width:min(540px,96vw);display:flex;flex-direction:column;
+.auto-slides-card{position:relative;width:min(540px,96vw);display:flex;flex-direction:column;
   gap:15px;padding:18px 20px 16px;border-radius:12px;
   background:var(--chrome-2,#16273a);border:1px solid var(--chrome-line);
   color:var(--chrome-ink);box-shadow:0 24px 80px var(--shadow);}

@@ -703,3 +703,17 @@ def test_a_pasted_paragraph_keeps_the_label_the_paste_kept():
     pa = src.split("    function pasteParas(cd,plainOnly,e){")[1].split("\n    }\n")[0]
     held = pa.split("if(p.lbl&&!(typeof refHeld==='function'&&!refHeld(p.lbl))){")[1]
     assert held.split("}")[0].strip().endswith("delete p.lbl;")
+
+
+def test_a_version_with_no_words_is_listed_by_its_name():
+    """Cross-reference lists every version of a slide: one with no words is
+    told from its main slide by its name, and its own words come first."""
+    from helpers_js import lift_fn
+    got = _run(
+        "function refPlain(t){return String(t||'');}\n"
+        + lift_fn(assets.deck_js(), "refSlideWords")
+        + "\nconsole.log('@'+JSON.stringify(["
+          "refSlideWords({label:'Version 2',annots:[]}),"
+          "refSlideWords({label:'Version 2',annots:[{k:'text',text:'Ice'}]}),"
+          "refSlideWords({annots:[]})]));")
+    assert got == ["Version 2", "Ice", ""]

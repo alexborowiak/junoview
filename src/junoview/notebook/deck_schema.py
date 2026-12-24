@@ -413,7 +413,9 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                          "objects, each keeping its own content and "
                          "shape, sharing only what links says. "
                          "A deck opens with each such set turned "
-                         "into links (lnk on its objects)."),
+                         "into links (lnk on its objects). "
+                         "An item's `own` is the content (picture, words) "
+                         "a master draws once no clone is on a slide."),
     "cuts": (dict, "{id: {name}}. Named subsets of one deck — a "
                    "45-minute version and a 5-minute one in the same "
                    "file. Membership is the slide's `cuts` list."),

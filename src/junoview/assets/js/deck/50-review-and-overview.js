@@ -2418,10 +2418,13 @@
         var cap=document.createElement('figcaption');
         var t='';
         try{t=slideHeading(s)||slideTitle(s)||'';}catch(err){t='';}
-        /* a logbook's words run through its pages, so a page is not an
-           "empty slide" */
-        if(t==='empty slide'&&typeof isLogbook==='function'&&isLogbook()) t='';
-        var num=document.createElement('b');num.textContent=String(slideNo(i));
+        /* a logbook's words run through its pages, and a board is one
+           page, so neither has an "empty slide" */
+        var board=typeof isStarboard==='function'&&isStarboard();
+        if(t==='empty slide'&&(board
+           ||typeof isLogbook==='function'&&isLogbook())) t='';
+        var num=document.createElement('b');
+        num.textContent=board?'':String(slideNo(i));
         cap.appendChild(num);
         cap.appendChild(document.createTextNode(' '+t));
         cap.title=t;
@@ -2746,8 +2749,9 @@
     allSaved().forEach(function(p){
       if(ex.indexOf(p.name)<0||open.indexOf(p.name)>=0) add(p.name);});
     draftNames().forEach(add);
-    /* (with the editor shut, a file nothing keeps is no file) */
-    if(pres&&!deckEl.hidden) add(pres.name);
+    /* (with the editor shut, or a project's own page over it, a file
+       nothing keeps is no file) */
+    if(pres&&!deckEl.hidden&&!projPageKey) add(pres.name);
     return names.map(presentationSummary).filter(Boolean);
   }
   /* A modifier click on a library row puts the presentation on the open
@@ -5247,7 +5251,7 @@
     sel.value=r.a.font||'';
     sel.title='Typeface of this box. Default is the style’s own';
     sel.addEventListener('click',function(e){e.stopPropagation();});
-    sel.addEventListener('keydown',function(e){e.stopPropagation();});
+    sel.addEventListener('keydown',keysHeld);
     sel.addEventListener('change',function(){
       if(sel.value) r.a.font=sel.value; else delete r.a.font;
       dgWrite();
@@ -6952,6 +6956,13 @@
        alone) and lit for its own page (the strip would otherwise take
        .page-light from whichever slide is current). */
     slideContext(d,s);
+    /* what the slide master puts behind it */
+    var ms=mastSynth(mastOf(s));
+    if(ms){
+      var md=miniDiagram(ms);
+      md.className='mini-mast';md.removeAttribute('style');
+      d.appendChild(md);
+    }
     var annots=s.annots||[];
     if(s.layout!=='title'&&!annots.length){
       var e=document.createElement('span');
@@ -7178,6 +7189,8 @@
        next one after an A1 landscape is an A1 landscape */
     var from=pres.slides[cur];
     if(from&&from.page) ns.page=from.page;
+    /* and its slide master */
+    if(mastOf(from)) ns.mast=from.mast;
     /* The layout you last chose. A new slide arrives laid out as the last
        one you picked a layout for was, and a deck that has never picked one
        starts with a title, a panel and text. Blank is still one pick

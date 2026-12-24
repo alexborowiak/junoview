@@ -684,9 +684,9 @@
   function projTabDecks(bn){
     var out=projTabs(bn).filter(function(k){return k.indexOf('d:')===0;})
       .map(function(k){return k.slice(2);});
-    /* the file on screen is a tab -- but not the one under a page that
-       stands for no file (every tab closed) */
-    if(pres&&pres.name&&out.indexOf(pres.name)<0&&projPageKey!=='empty')
+    /* the file on screen is a tab -- but not one only loaded under a page
+       of the project's (File control with every tab closed, a picture) */
+    if(pres&&pres.name&&out.indexOf(pres.name)<0&&!projPageKey)
       out.push(pres.name);
     return out;
   }
@@ -771,7 +771,11 @@
     }
     act();
     if(nx) projTabsSet(bn,tabs);
-    else {projEmptyHand(bn);projTabsSet(bn,tabs);}
+    else {
+      /* (the empty presentation under the page is never kept) */
+      cancelDraftWrite();
+      projEmptyHand(bn);projTabsSet(bn,tabs);
+    }
     projEmptyOpen(bn);
     if($('#deck-folder')) folderPageDraw();
   }
@@ -899,6 +903,9 @@
   APP.projTopTabsOn=projTopTabsOn;   /* the chip's arrow, app.js */
   APP.projTopTabsSet=projTopTabsSet;
 
+  /* the project being opened (binderOpen), for the length of that task:
+     the file loaded under the page of the one being left is no tab */
+  var projGoing='';
   function projSync(){
     var bn=projOn();
     var cl=document.body.classList;
@@ -936,7 +943,8 @@
         if(A.filesPaneSet&&pane&&!pane.hidden) A.filesPaneSet(false);
       }
     }
-    if(bn&&pres&&pres.name&&!projPageKey) projTabAdd(bn,'d:'+pres.name);
+    if(bn&&pres&&pres.name&&!projPageKey&&(!projGoing||projGoing===bn))
+      projTabAdd(bn,'d:'+pres.name);
     projPrevDeck=(pres&&!deckEl.hidden&&pres.name)||'';
     pjtPaneSync();
   }
@@ -1217,7 +1225,8 @@
     var strip=tpl?null:kind==='logbook'
       ?function(h){lbTplStrip(h,false,true,pick);}
       :kind==='notes'?null:function(h){tplStrip(h,false,pick);};
-    askText({title:NEW_SAYS[kind],label:'Name',value:free(tpl?tpl.label:word),
+    askText({title:NEW_SAYS[kind]+(dir?' in “'+dir+'”':''),
+      label:'Name',value:free(tpl?tpl.label:word),
       ok:'Create',more:strip},function(v){
       var nm=(v==null)?'':String(v).trim();
       if(nm) projNewMake(bn,dir,kind,nm,pick);
@@ -1294,7 +1303,15 @@
   }
   function projNewFolder(bn,parent){
     askText({title:parent?('New folder in “'+parent+'”'):'New folder',
-      label:'Name',value:'',ok:'Create',placeholder:'images'},function(v){
+      label:'Name',value:'',ok:'Create',placeholder:'images',
+      check:function(v){
+        /* (a / makes a folder in a folder) */
+        var say=projNameSays(String(v||'').replace(/[\/\\]/g,'')),
+          path=projJoin(parent,projPathNorm(v||'')).toLowerCase();
+        return say?'Names cannot have < > : " | ? *'
+          :(projRec(bn).dirs||[]).some(function(d){
+            return d.toLowerCase()===path;})
+            ?'There is a folder called that already':'';}},function(v){
       var nm=projPathNorm(v||'');
       if(!nm) return;
       var b=projRec(bn),path=projJoin(parent,nm);
@@ -1436,10 +1453,26 @@
       });
     });
   }
+  /* what deleting these files takes out of the store, read before it goes:
+     their bytes, and where each was taken from */
+  function projFilesHold(ids){
+    return Promise.all(ids.map(function(id){
+      return Promise.all([projBlobGet(id),projSrcHandle(id)])
+        .then(function(v){return {id:id,data:v[0],src:v[1]};});
+    }));
+  }
+  /* ...and put back, by the undo */
+  function projFilesBack(list){
+    return Promise.all(list.map(function(x){
+      if(x.src) projSrcHandlePut(x.id,x.src);
+      return x.data?projBlobPut(x.id,x.data).catch(function(){}):null;
+    })).then(projAfterDup);
+  }
   function projDeleteFile(bn,id,quiet){
     var f=projFile(bn,id);
     if(!f) return;
     function go(){
+      if(!quiet) folderUndoPush('Delete of “'+projBase(f.path)+'”',[bn],[id]);
       /* its tab goes first, while the file is still there to find it by
          (projTabs leaves out a file that is gone); under File control
          the page behind goes too, and File control stays */
@@ -1454,7 +1487,7 @@
       delete projBlobs[id];
       idbDel(projBlobKey(id)).catch(function(){});
       projSrcHandleDel(id);   /* and where it was taken from */
-      if(!quiet) toast('Deleted “'+f.path+'”');
+      if(!quiet) toastUndo('Deleted “'+f.path+'”','Undo',fdpUndo);
       albPicDraw();
     }
     if(quiet){go();return;}
@@ -1465,7 +1498,7 @@
           +'this file. '
           :'. The pictures stay there, but are no longer linked to this '
           +'file. '))
-        :'')+'This cannot be undone.',
+        :'')+'Undo brings it back.',
       ok:'Delete file',cancel:'Keep file',danger:true},function(y){
       if(y===true) go();});
   }
@@ -1477,10 +1510,9 @@
   }
   function projDeleteDir(bn,path){
     var b=projRec(bn),u=projUnder(b,path);
-    /* no file goes with it: the project's record as it was is all of it */
-    var back=!u.files.length&&typeof folderUndoPush==='function';
     function go(){
-      if(back) folderUndoPush('Delete of the folder “'+projBase(path)+'”',[bn]);
+      folderUndoPush('Delete of the folder “'+projBase(path)+'”',[bn],
+        u.files.map(function(f){return f.id;}));
       u.files.forEach(function(f){projDeleteFile(bn,f.id,true);});
       projEdit(bn,function(r){
         var pre=path+'/';
@@ -1498,7 +1530,7 @@
       var said='Deleted the folder “'+path+'”'+(u.members.length?(' — '
         +u.members.length+' file'+(u.members.length===1?'':'s')
         +' moved up a folder'):'');
-      if(back) toastUndo(said,'Undo',fdpUndo); else toast(said,6000);
+      toastUndo(said,'Undo',fdpUndo);
     }
     if(!u.files.length&&!u.members.length&&!u.dirs.length){go();return;}
     askYes({title:'Delete the folder “'+projBase(path)+'”?',
@@ -1509,7 +1541,7 @@
           +'up a folder. '
         :'The '+u.members.length+' presentations, logbooks or starboards '
           +'in it are kept and move up a folder. '):'')
-        +(back?'Undo brings it back.':'This cannot be undone.'),
+        +'Undo brings it back.',
       ok:'Delete the folder',cancel:'Keep the folder',danger:true},function(y){
       if(y===true) go();});
   }
@@ -1619,9 +1651,9 @@
       'A BibTeX file of references, cited as [@key]').id='pjt-new-bib';
     pjtMenuRow(m,bic('text'),'Text file',function(){
       askText({title:'New text file',label:'Name',value:'notes.txt',
-        ok:'Create'},function(v){
+        ok:'Create',check:projNameSays},function(v){
         var nm=projPathNorm(v||'');
-        if(nm&&nm.indexOf('/')<0) projNewText(bn,dir,nm);});
+        if(nm) projNewText(bn,dir,nm);});
     },'Plain text, Markdown or CSV, kept in the project').id='pjt-new-text';
     pjtMenuRow(m,bic('album')||bic('image'),'Photo album',function(){
       albNew(bn,dir);},
@@ -1898,7 +1930,8 @@
     if(!src){toast('“'+sn+'” is not in this browser to copy',6000);return;}
     var snaps={};
     [bn,deck,to].forEach(function(n){var j=folderSnap(n);if(j) snaps[n]=j;});
-    var nm=binderFreeName(to+' - '+sn);
+    var nm=binderFreeName(to+' - '+sn),as=nm.slice(to.length+3);
+    as=as===sn?'':' as “'+as+'”';
     var copy=deep(src);copy.name=nm;delete copy.origin;
     if(!draftSet(nm,JSON.stringify(copy),true)){
       toast('This browser had no room for the copy',8000);return;}
@@ -1911,8 +1944,8 @@
       });
       projSendUndo('Move of “'+sn+'” to “'+to+'”',snaps,function(){
         deletePresByName(nm,nm);});
-      toastUndo('Moved “'+sn+'” to the project “'+to+'”','Undo',fdpUndo);
-    } else toast('Copied “'+sn+'” to the project “'+to+'”',5000);
+      toastUndo('Moved “'+sn+'” to the project “'+to+'”'+as,'Undo',fdpUndo);
+    } else toast('Copied “'+sn+'” to the project “'+to+'”'+as,5000);
     projAfterDup();
   }
   function projSendFile(bn,id,to,move){
@@ -1941,7 +1974,8 @@
             });
         }
         toast((move?'Moved ':'Copied ')+projBase(f.path)+' to the project “'
-          +to+'”',5000);
+          +to+'”'+(projBase(path)===projBase(f.path)?''
+            :' as '+projBase(path)),5000);
         projAfterDup();
       });
     });
@@ -2298,8 +2332,11 @@
      the project in hand on File control, over whatever the editor holds. */
   function projEmptyHand(bn){
     if(!bn||!projRec(bn)) return;
-    var before=deckEl.hidden?rawOpenNames().slice():null;
+    var before=deckEl.hidden?rawOpenNames().slice():null,
+      tabs=before?projTabsAll():null;
     if(deckEl.hidden&&typeof openDeck==='function') openDeck('edit');
+    /* (nor is a file of another project a tab of that project) */
+    if(tabs) lsSet(PROJ_TABS_KEY,JSON.stringify(tabs),true);
     /* What the editor loaded under the page is not opened by this: no
        tab for the last file used (another project's, say), and the empty
        presentation a first visit starts with (in no store yet) is not

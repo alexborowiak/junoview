@@ -382,10 +382,13 @@
     var d=savedByName(name);
     return d?JSON.stringify(d):'';
   }
-  function folderUndoPush(label,names){
-    var snaps={};
+  /* `files`: the project's own files (by id) that go with it; their bytes
+     are read before they are deleted, and put back by the undo */
+  function folderUndoPush(label,names,files){
+    var snaps={},u={label:label,snaps:snaps};
     names.forEach(function(n){var j=folderSnap(n);if(j) snaps[n]=j;});
-    folderUndoKeep({label:label,snaps:snaps});
+    if(files&&files.length) u.bytes=projFilesHold(files);
+    folderUndoKeep(u);
   }
   function folderUndoKeep(u){
     if(folderUndoHold) return;
@@ -421,6 +424,7 @@
       }
     });
     if(typeof pvForget==='function') pvForget();
+    if(u.bytes) u.bytes.then(projFilesBack);
     return u.label;
   }
   function folderMoveSlides(from,sids,to,before,copy){
@@ -3170,16 +3174,14 @@
         +(n>5?' and '+(n-5)+' more':'')+'. ':'')
         +(n===1?'It is':'They are')+' deleted'
         +(out?', here and among your files':'')+'. '
-        /* a project's own file goes with its bytes */
-        +(files.length?'This cannot be undone.'
-          :'Undo brings '+(n===1?'it':'them')+' back.'),
+        +'Undo brings '+(n===1?'it':'them')+' back.',
       ok:'Delete',cancel:'Keep '+(n===1?'it':'them'),danger:true},function(y){
       if(y!==true) return;
       flushTextEdits();
-      /* the project and its files as they were (a file of the project's
-         own, its bytes gone with it, does not come back) */
+      /* the project and its files as they were */
       folderUndoPush('Delete of '+(n===1?'“'+names[0]+'”':n+' files'),
-        [nm].concat(decks.map(function(m){return m.deck;})));
+        [nm].concat(decks.map(function(m){return m.deck;})),
+        files.map(function(f){return f.id;}));
       projFilesGo(nm,decks.map(function(m){return m.deck;}),function(){
         decks.forEach(function(m){
           binderRemove(nm,m.deck,true);
@@ -3188,12 +3190,10 @@
       });
       files.forEach(function(f){projDeleteFile(nm,f.id,true);});
       fdpTicks={};
-      /* one message for all of them (each file's own named only the last),
-         with Undo where every one of them comes back */
+      /* one message for all of them (each file's own named only the last) */
       var said='Deleted '+names.slice(0,4).map(function(x){
         return '“'+x+'”';}).join(', ')+(n>4?' and '+(n-4)+' more':'');
-      if(files.length) toast(said,7000);
-      else toastUndo(said,'Undo',fdpUndo);
+      toastUndo(said,'Undo',fdpUndo);
       setTimeout(folderPageDraw,0);
     });
   }

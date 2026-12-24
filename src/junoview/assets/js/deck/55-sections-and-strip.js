@@ -4715,7 +4715,10 @@
         if(r[2]){
           t.style.fontWeight=r[2].b?'700':'400';
           if(r[2].i) t.style.fontStyle='italic';
-          if(r[2].color) t.style.color=tokVal(r[2].color);
+          /* the type's colour is for the page, which may be white while the
+             ribbon is dark: half the ribbon's own ink keeps it readable */
+          if(r[2].color) t.style.color='color-mix(in srgb,'
+            +tokVal(r[2].color)+' 50%,var(--chrome-ink))';
           if(r[2].font) t.style.fontFamily=fontCss(r[2].font);
           /* the ladder, compressed: a title still reads bigger than a
              heading, without a 40px tile */
@@ -5070,6 +5073,12 @@
       else e.target.dispatchEvent(new Event('change',{bubbles:true}));
       tag='';
     }
+    /* Find and Replace likewise, from a box */
+    if((tag==='input'||tag==='select'||tag==='textarea')&&mode==='edit'
+       &&!escDlgUp()&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
+       &&/^[fh]$/i.test(e.key)&&window.SemDeckFind){
+      e.preventDefault();window.SemDeckFind();return;
+    }
     if(tag==='input'||tag==='select'||tag==='textarea') return;
     /* a thumbnail reached from the keyboard: Enter or Space picks it */
     if((e.key==='Enter'||e.key===' ')&&!e.ctrlKey&&!e.metaKey&&!e.altKey
@@ -5112,6 +5121,12 @@
     if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&mode==='edit'
        &&window.SemApp&&window.SemApp.showHelp){
       e.preventDefault();window.SemApp.showHelp();return;
+    }
+    /* Enter keeps the crop, as Escape does (on a button it is the
+       button's own) */
+    if(e.key==='Enter'&&mode==='edit'&&cropMode
+       &&!/^(button|input|select|textarea|a)$/.test(tag)){
+      e.preventDefault();setCropMode(false);return;
     }
     if(e.key==='Escape'){
       var vf=$('#vfull');
@@ -5461,6 +5476,13 @@
       else if(tool==='text'&&!e.ctrlKey&&!e.metaKey&&!e.altKey
               &&e.key.length===1&&e.key!==' '){
         toolPutDown();
+      }
+      /* ...and so does one typed over the menu a double-click opens, with
+         only its things to add in sight: the box goes where that was */
+      else if($('#canvas-menu.quick-menu>.cm-more[hidden]')
+              &&!e.ctrlKey&&!e.metaKey&&!e.altKey
+              &&e.key.length===1&&e.key!==' '){
+        var tb=$('#canvas-menu [data-types]'); if(tb) tb.click();
       }
       /* With any other tool in hand a letter switches none of the view's
          marks. B still puts the guide box down. */

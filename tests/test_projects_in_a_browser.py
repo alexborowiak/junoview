@@ -977,18 +977,19 @@ def test_new_project_saves_files_in_the_selected_folder(page):
         await sub.getFileHandle('Presentation.junoview.html');return true;
       } catch(e){return false;}
     }""", project, timeout=15000)
-    assert pg.evaluate("""async name => {
+    # (the new file is written before the old one goes)
+    pg.wait_for_function("""async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try{await dir.getFileHandle('Presentation.junoview.html');return false;}
       catch(e){return e.name==='NotFoundError';}
-    }""", project)
-    assert pg.evaluate("""async name => {
+    }""", project, timeout=15000)
+    pg.wait_for_function("""async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       const file=await (await dir.getFileHandle('group.junoview.html')).getFile();
       return (await file.text()).includes('chapter/Presentation.junoview.html');
-    }""", project)
+    }""", project, timeout=15000)
     pg.evaluate("""() => {SemApp.projUpload('chapter',[
       new File(['alpha'],'notes.txt',{type:'text/plain'})]);}""")
     pg.wait_for_function("""() => [...document.querySelectorAll('.fdp-files .pjt-file')]

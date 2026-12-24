@@ -306,7 +306,7 @@ def test_every_door_to_another_deck_settles_the_one_left():
 def test_closing_a_deck_asks_about_that_deck():
     js = assets.deck_js()
     assert "    var w=deckUnsavedWhere();" in lift_fn(js, "closeGuard")
-    assert "    if(!unsavedWhere()) return;" in js
+    assert "    if(!unsavedWhere()&&!narrHolding()) return;" in js
 
 
 def test_a_file_write_out_at_the_switch_keeps_to_its_deck():

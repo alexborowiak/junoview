@@ -1123,6 +1123,7 @@
   function goHome(on){
     atHome=!!on&&(APP.mode==='app'||APP.mode==='web');
     if(atHome){gpLeave();svLeave();rfLeave();}
+    pvCardHide();
     /* a presentation is drawn over everything, so Home means leaving it */
     if(atHome&&APP.deckState&&APP.deckState()&&APP.deckClose) APP.deckClose();
     refreshChrome();
@@ -1268,7 +1269,7 @@
              and inline glyphs in a sentence were removed */
           docToast(toastMsg);
         }).catch(function(err){
-          jvTell('Open failed: '+err.message);});
+          jvTell(openFail(req.path,err));});
       }
       /* "Live" is live sharing, so the file as it is is the current
          file */
@@ -1871,6 +1872,10 @@
       tabEdges();
     });
   }
+  /* a row made narrower (the window, or All tabs coming in beside it)
+     would leave the tab on screen past its end */
+  if(window.ResizeObserver&&topTabstrip)
+    new ResizeObserver(function(){keepTabInView();}).observe(topTabstrip);
   /* the tab row fades at an end with more tabs past it (it has no
      scrollbar, so nothing else says they are there) */
   function tabEdges(){
@@ -1957,7 +1962,8 @@
        click there means leave the editor for that notebook, rather than
        leaving two competing document surfaces on screen. Create mode is
        deliberately excluded: it still uses the notebook as a live source. */
-    var offPage=atHome||document.body.classList.contains('slide-editing');
+    var offPage=atHome||!!atGroup||atServers||atRefs
+      ||document.body.classList.contains('slide-editing');
     if(document.body.classList.contains('slide-editing')&&APP.deckClose
        &&!reloadUnderDeck)
       APP.deckClose();
@@ -1998,6 +2004,11 @@
        not on screen (syncShellSizes) */
     if(APP.syncShellSizes) APP.syncShellSizes(APP.shells[stem].el);
     renderTabs();
+    /* back from Home, a deck or a group's page: the notebook has its
+       height again only now, and goes back to where it was read */
+    if(offPage&&!behindNow)
+      window.scrollTo({top:APP.shells[stem].scrollAt||0,left:0,
+        behavior:'instant'});
     invalidateSids();   /* the section list belongs to the new tab */
     renderRawBtn();renderViewBtns();relayoutActiveTree();
     /* Filters belong to the notebook, so the whole filter bar must be
@@ -2016,6 +2027,20 @@
       {detail:{stem:stem}}));
   }
   APP.activate=activate;
+  /* Where the notebook on screen is read, kept as it scrolls: Home, a deck
+     and the other pages each leave it their own way, and take the page's
+     scroll with them. */
+  var placeT=0;
+  window.addEventListener('scroll',function(){
+    var sh=APP.active&&APP.shells[APP.active];
+    if(!sh||!sh.el||atHome||atGroup||atServers||atRefs
+       ||document.body.classList.contains('slide-editing')
+       ||!sh.el.getClientRects().length) return;
+    sh.scrollAt=window.scrollY;
+    delete sh.napBack;   /* read since: the place kept for it is stale */
+    clearTimeout(placeT);
+    placeT=setTimeout(function(){napNote(APP.active);},200);
+  },{passive:true});
   /* the open-items bar closes a notebook from its own row */
   APP.closeNotebook=function(stem){closeNotebook(stem);};
 
@@ -5288,11 +5313,13 @@
     try{list=APP.deckRecentNames()||[];}catch(e){}
     function deckRow(host,p){
       var words=APP.deckRowWords?APP.deckRowWords(p):'';
+      /* under its project's heading, without the project's name again */
+      var nm=pj&&p.name.indexOf(pj+' - ')===0?p.name.slice(pj.length+3):p.name;
       opRow(host,p.binder?'folder':p.col?'collect':p.view?'eye'
         :p.kind==='logbook'?'logbook':p.kind==='starboard'?'starboard'
         :p.kind==='notes'?'notes'
-        :p.poster?'pagep':'present',p.name,words,
-        'Open “'+p.name+'”'+(words?String.fromCharCode(10)+words:''),
+        :p.poster?'pagep':'present',nm,words,
+        'Open “'+nm+'”'+(words?String.fromCharCode(10)+words:''),
         function(){opShut(false);if(APP.deckChoose) APP.deckChoose(p.name);},
         opDeckPin(p.name,!!p.pinned));
     }
@@ -5330,7 +5357,10 @@
     var pRec=list.filter(function(p){return !p.pinned;}).slice(0,8);
     pRec.forEach(function(p){deckRow(pr,p);});
     if(!pRec.length) opNone(pr,'No recent '+noun);
-    opPinsShown([nbp,prp,rpp]);
+    opPinsShown(pjFiles.length?[nbp,prp,rpp,pr]:[nbp,prp,rpp]);
+    /* no Recent over nothing, when the project's own files are the list */
+    if(!pjFiles.length){pr.hidden=false;
+      var rh=pr.previousElementSibling;if(rh) rh.hidden=false;}
   }
   /* The open project's own files of the tab's kind, above Pinned: a
      heading with the project's name and its rows. With no project open,
@@ -5429,7 +5459,7 @@
     var at=vis(btn)?btn:[$('#ot-plus'),$('#pr-plus')].filter(vis)[0]||null;
     opOpen(at,tab);
   }
-  APP.openPop=opDoor;   /* browser-verification hook */
+  APP.openPop=opDoor;   /* for the editor's own doors to it */
   /* into the tab's first way in: its link box, else its first button */
   function opFocus(t){
     var panel=(t==='nb'||t==='repo')?t:'pres';
@@ -5978,11 +6008,10 @@
   function seedScope(){
     var stem=String(activeStem()),ids=allSids();
     if(!ids.length) return;
-    /* A collection's sections come as cells are collected into it. A new
-       one joins the pick while every one before it is picked, so "All
-       sections" stays all of them. */
-    var sh=APP.shells[stem];
-    if(scopeSeeded[stem]&&sh&&sh.secList){
+    /* A collection's sections come as cells are collected into it, and a
+       notebook's when it is read again. A new one joins the pick while
+       every one before it is picked, so "All sections" stays all of them. */
+    if(scopeSeeded[stem]){
       var kn=scopeKnown[stem]||{},all=Object.keys(kn).every(function(id){
         return !!secScope[fkey(stem,id)];});
       ids.forEach(function(id){
@@ -5991,7 +6020,6 @@
       scopeKnown[stem]=kn;
       return;
     }
-    if(scopeSeeded[stem]) return;
     scopeSeeded[stem]=1;
     var k0={};
     ids.forEach(function(id){secScope[fkey(stem,id)]=1;k0[id]=1;});
@@ -7671,8 +7699,9 @@
     +'.jv-viewpage .card,.jv-viewpage .col-card{break-inside:avoid-page;}'
     +'.jv-viewpage h1,.jv-viewpage h2,.jv-viewpage h3,.jv-viewpage .cardhead,'
     +'.jv-viewpage .sectionhead{break-after:avoid-page;}}';
-  /* the file, as text (a promise) */
-  function viewExportHtml(stem){
+  /* the file, as text (a promise). `paper`: for the printer, where a dark
+     scheme's pale words would come out grey on white */
+  function viewExportHtml(stem,paper){
     var sh=APP.shells&&APP.shells[stem];
     /* a repository's tab lists files: it has no cells to make a page of */
     if(!sh||!sh.el||sh.repo) return Promise.resolve('');
@@ -7680,6 +7709,10 @@
     var live=raw?sh.el.querySelector('.rawview')
       :sh.el.querySelector('.stage>.content');
     if(!live) return Promise.resolve('');
+    /* figures and maths not reached yet are drawn first: the copy has
+       nothing to draw them with */
+    if(!raw){plotFlush(sh.el);mdClampScan(sh.el);}
+    jvMath.beforePrint();
     var shell=sh.el.cloneNode(false);
     shell.classList.remove('tree','styling');
     if(!raw) shell.classList.remove('raw');
@@ -7693,7 +7726,8 @@
     stage.appendChild(body);shell.appendChild(stage);
     /* the colour scheme is the body's classes: the page wears the same */
     var bodyCls='jv-viewpage';
-    (typeof ALL_TH!=='undefined'?ALL_TH:[]).forEach(function(cl){
+    if(paper&&!document.body.classList.contains('light')) bodyCls+=' light';
+    else (typeof ALL_TH!=='undefined'?ALL_TH:[]).forEach(function(cl){
       if(document.body.classList.contains(cl)) bodyCls+=' '+cl;});
     var imgs=[].filter.call(shell.querySelectorAll('img'),function(im){
       return /^blob:/.test(im.getAttribute('src')||'');});
@@ -7727,7 +7761,7 @@
   }
   /* the same page, in a frame of its own, to the print dialog */
   function viewExportPrint(stem,noDialog){
-    return viewExportHtml(stem).then(function(html){
+    return viewExportHtml(stem,true).then(function(html){
       if(!html){docToast('Nothing to print: open a notebook first');return null;}
       var old=document.getElementById('jv-vxprint'); if(old) old.remove();
       var f=document.createElement('iframe');
@@ -7767,6 +7801,16 @@
       shut();viewExportSave(APP.active);});
     if(p) p.addEventListener('click',function(){
       shut();viewExportPrint(APP.active);});
+    /* Ctrl+P on a notebook is the same Print: the browser's own would print
+       the window, ribbon and all */
+    document.addEventListener('keydown',function(e){
+      if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey
+        ||(e.key!=='p'&&e.key!=='P')||e.defaultPrevented) return;
+      var c=document.body.classList,sh=APP.active&&APP.shells[APP.active];
+      if(!sh||!sh.el||sh.el.hidden||sh.repo||c.contains('deck-open')
+        ||c.contains('welcoming')||c.contains('doc-presenting')) return;
+      e.preventDefault();shut();viewExportPrint(APP.active);
+    });
   })();
   /* for the tests: the page as text, or the print frame without its dialog */
   window.SemReaderExport=function(kind){
@@ -9994,10 +10038,11 @@
       sh=E.closest.call(a,'.nbshell'),raw=frag,el=null,q,want;
     try{raw=decodeURIComponent(frag);}catch(er){}
     q=raw.replace(/["\\]/g,'\\$&');
-    el=body.querySelector('[id="'+q+'"],[name="'+q+'"]');
+    el=body.querySelector('[id="'+q+'"],[name="'+q+'"],[data-jvid="'+q+'"]');
     if(!el&&sh){
       el=sh.querySelector('.content .cardbody [id="'+q+'"],'
-        +'.content .cardbody [name="'+q+'"]');
+        +'.content .cardbody [name="'+q+'"],'
+        +'.content [data-jvid~="'+q+'"],.content .card[data-anchor="'+q+'"]');
       want=cardLinkName(raw);
       if(!el&&want) el=$$('.content .sectionhead h2,.content .cardtitle,'
         +'.content .cardbody :is(h1,h2,h3,h4,h5,h6)',sh).filter(function(h){
@@ -10008,7 +10053,7 @@
       return;
     }
     var card=E.closest.call(el,'.card'),sec=E.closest.call(el,'.section'),
-      bd=E.closest.call(el,'.cardbody');
+      bd=E.closest.call(el,'.cardbody')||(el===card?card:null);
     if(sec&&sec.classList.contains('sec-collapsed')){
       var chev=sec.querySelector('.sec-chev');
       if(chev) chev.click();
@@ -10542,7 +10587,17 @@
     m.style.maxHeight=Math.max(160,up?above:below)+'px';
     m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8,
       Math.max(r.left,8)))+'px';
-    if(up) m.style.bottom=(innerHeight-r.top+6)+'px';
+    /* a list too long for the room under its button goes beside the
+       button, the height of the window its own; under it, the rows past
+       the foot would not be known to be there */
+    var full=m.scrollHeight+2,beside=r.right+8+w<=innerWidth-8?r.right+8
+      :r.left-w-8;
+    if(full>Math.max(160,up?above:below)&&beside>=8){
+      var tall=Math.min(full,innerHeight-16);
+      m.style.maxHeight=tall+'px';m.style.left=beside+'px';
+      m.style.top=Math.max(8,Math.min(r.top,innerHeight-8-tall))+'px';
+    }
+    else if(up) m.style.bottom=(innerHeight-r.top+6)+'px';
     else m.style.top=(r.bottom+6)+'px';
     if(btn) btn.setAttribute('aria-expanded','true');
     var first=m.querySelector('.gdl-row');
@@ -11275,6 +11330,15 @@
     m=m.split('\n')[0].slice(0,160);
     return 'Could not open '+(nm||'that file')+(m?': '+m:'.');
   };
+  /* ...and of a path opened through the local app: a damaged file as
+     above, anything else as the server says it, without the name of the
+     Python error */
+  function openFail(path,e){
+    var m=String((e&&e.message)||e||''),
+      w=APP.openFailSays(String(path||'').split(/[\\\/]/).pop(),m);
+    return /^Could not open/.test(w)
+      ?'Open failed: '+m.replace(/^[A-Za-z]*(Error|Exception|Exit): /,''):w;
+  }
   /* A fetch that never reached a server, in words. The browser says only
      "Failed to fetch" for no connection and for a site that keeps its
      files to itself alike, so both are named. */
@@ -15771,6 +15835,7 @@
     }
     autoSlidesDialogSummary();
     autoRuleChoices();
+    d.querySelector('.auto-slides-card').style.top='';
     d.hidden=false;
     var b=$('#doc-autoslides');
     if(b) b.setAttribute('aria-expanded','true');
@@ -15780,7 +15845,15 @@
        are read, so Create does not wait for it (jvDeck) */
     jvDeck.load();
     if(!APP.deckAnimRules) jvDeck.then(function(){
-      if(!d.hidden) autoRuleChoices();});
+      if(d.hidden) return;
+      /* the row this may add would move the choices above it up, from
+         under a press: the card grows downwards instead */
+      var card=d.querySelector('.auto-slides-card'),
+        was=card.getBoundingClientRect().top;
+      autoRuleChoices();
+      var r=card.getBoundingClientRect();
+      card.style.top=Math.max(0,Math.min(was-r.top,
+        innerHeight-8-r.bottom))+'px';});
   }
   (function(){
     var d=$('#auto-slides-dialog');
@@ -16423,6 +16496,13 @@
     for(var k2 in secScope){
       if(k2.indexOf(pre)===0&&secScope[k2])
         st.scope.push(k2.slice(pre.length));}
+    /* every section: a list of them would leave out one the file gains
+       before it is read again */
+    var sids=(sh.secList?sh.secList().map(function(s){return s.sid;})
+      :$$('.section',sh.el).map(function(s){return s.dataset.sec;}))
+      .filter(Boolean);
+    if(sids.length&&sids.every(function(id){return !!secScope[pre+id];}))
+      st.all=1;
     /* the size you set on individual figures is part of your layout */
     st.figs={};
     (sh.el.__jvIdx?sh.el.__jvIdx.cards.filter(function(c){
@@ -16448,15 +16528,16 @@
     for(var k2 in secScope){if(k2.indexOf(pre)===0) delete secScope[k2];}
     Object.keys(st.sec||{}).forEach(function(sid){
       secF[pre+sid]=cloneF(st.sec[sid]);});
-    if(Array.isArray(st.scope)&&st.scope.length){
+    if(st.all) scopeSeeded[String(stem)]=0;  /* seedScope picks them all */
+    else if(Array.isArray(st.scope)&&st.scope.length){
       st.scope.forEach(function(sid){secScope[pre+sid]=1;});
       scopeSeeded[String(stem)]=1;
       /* what was there to pick from is what is known (a section a
          collection gains later joins only an all-sections pick) */
       var kn={},shx=APP.shells[stem];
       (shx&&shx.secList?shx.secList().map(function(s){return s.sid;})
-        :Object.keys(st.sec||{}).concat(st.scope))
-        .forEach(function(sid){kn[sid]=1;});
+        :$$('.section',shell).map(function(s){return s.dataset.sec;}))
+        .forEach(function(sid){if(sid) kn[sid]=1;});
       scopeKnown[String(stem)]=kn;
     }
     invalidateSids();
@@ -17078,8 +17159,10 @@
     /* refreshed from a group's page, which stays where it is: the notebook
        behind it may be the one being refreshed */
     /* a tab read again after a refresh (napWake) lands under a
-       presentation opened meanwhile, which stays in front */
-    if(napWaking[stem]&&document.body.classList.contains('slide-editing'))
+       presentation opened meanwhile, which stays in front, and so does
+       Home, or another of the app's own pages, the refresh came back to */
+    if(napWaking[stem]&&(document.body.classList.contains('slide-editing')
+       ||(behind&&(atHome||atServers||atRefs))))
       activateBehind(stem);
     else if(openMovedOn(path)){
       openCame(path);activateBehind(stem);
@@ -18199,7 +18282,7 @@
         importDeckTextSafe(j.text,j.name||path);
       }).catch(function(e){
         delete OPENBUSY[path];setDlgBusy(false);
-        jvTell('Open failed: '+e.message);});
+        jvTell(openFail(path,e));});
       return;
     }
     if(APP.mode==='web'){
@@ -18237,7 +18320,7 @@
       return stem||'';
     }).catch(function(e){
       delete OPENBUSY[path];setDlgBusy(false);openCame(path);
-      jvTell('Open failed: '+e.message);
+      jvTell(openFail(path,e));
       return '';
     });
   }
@@ -18756,7 +18839,11 @@
       stem=base;
       for(var n=2;APP.shells[stem];n++) stem=base+'-'+n;
     }
-    if(APP.shells[stem]||tabForPath(t.path)) return '';
+    var up=APP.shells[stem];
+    /* the app's server sent this one back itself: only its place is ours */
+    if(up&&up.path===t.path&&t.at&&typeof t.at.anchor==='string')
+      up.napBack=t.at;
+    if(up||tabForPath(t.path)) return '';
     var sh={data:{stem:stem,title:t.title||stem,items:[]},
       path:t.path,kind:typeof t.kind==='string'?t.kind:'',
       title:String(t.title||stem),asleep:true,
@@ -19438,7 +19525,22 @@
     return what+': '+n+' figure'+(n===1?'':'s')+' changed'
       +'. Home › Update in the slide editor shows each one';
   }
-  function localBody(f){return BIN_RE.test(f.name)?fileB64(f):f.text();}
+  /* a text file's words: UTF-8, or what Windows programs still write
+     (UTF-16, and the Western code page of Excel's plain .csv) */
+  function fileText(f){
+    return f.arrayBuffer().then(function(b){
+      var u=new Uint8Array(b),n='';
+      if(u[0]===255&&u[1]===254) n='utf-16le';
+      else if(u[0]===254&&u[1]===255) n='utf-16be';
+      else{
+        try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}
+        catch(e){n='windows-1252';}
+      }
+      return new TextDecoder(n).decode(b);
+    });
+  }
+  APP.fileText=fileText;
+  function localBody(f){return BIN_RE.test(f.name)?fileB64(f):fileText(f);}
   /* `held`: 'drop' for a file dropped in (its figures' scripts wait for a
      yes) */
   function localParse(f,body,name,taken,held){
@@ -22360,8 +22462,8 @@
        out on a hover, as at the edge itself) */
     var ftab=$('#filespane-tab');
     /* a window open over the editor: the tab stands down until it shuts
-       (looked for only when the tab is hovered or pressed, then each
-       half second while it is down) */
+       (looked for as the keyboard goes into it, or the tab is hovered or
+       pressed, then each half second while it is down) */
     var FP_WINDOWS='.aa-dlg:not([hidden]),.eq-dlg:not([hidden]),'
       +'.ts-dlg:not([hidden]),.img-ov:not([hidden]),.vfull:not([hidden]),'
       +'.jn-modal,.bnd-pick,.pjt-pick,.scrpane.scr-full';
@@ -22376,6 +22478,10 @@
       }
       return true;
     }
+    document.addEventListener('focusin',function(e){
+      if(ftab&&!ftab.classList.contains('fp-under')
+         &&e.target.closest&&e.target.closest('.aa-dlg,.eq-dlg,.ts-dlg,'
+           +'.img-ov,.vfull,.jn-modal,.bnd-pick,.pjt-pick')) fpUnder();});
     function fpPeek(){
       if(fpUnder()) return;
       var body=document.body;
@@ -22825,10 +22931,19 @@
     clearTimeout(pvShowT);clearTimeout(pvHideT);
     pvHideT=setTimeout(pvCardHide,220);
   }
+  /* the row can be read: Home is up, and no menu or pop-up lies over it */
+  function pvRowSeen(row){
+    var r=row.getBoundingClientRect();
+    if(!r.width) return false;
+    var t=document.elementFromPoint(r.left+r.width/2,
+      Math.max(1,Math.min(window.innerHeight-1,r.top+r.height/2)));
+    return !!t&&(row.contains(t)||!!pvCard&&pvCard.contains(t))
+      &&!$('#open-pop:not([hidden])');
+  }
   function pvCardShow(row,name){
     clearTimeout(pvHideT);clearTimeout(pvShowT);
     pvShowT=setTimeout(function(){
-      if(!APP.deckPreview||!row.isConnected) return;
+      if(!APP.deckPreview||!row.isConnected||!pvRowSeen(row)) return;
       var c=pvCardEl();
       if(pvFor!==name){
         pvFor=name;
@@ -22857,6 +22972,9 @@
   }
   document.addEventListener('keydown',function(e){
     if(e.key==='Escape'&&pvCard&&!pvCard.hidden) pvCardHide();});
+  /* a press anywhere else is on to the next thing */
+  document.addEventListener('pointerdown',function(e){
+    if(!pvCard||!pvCard.contains(e.target)) pvCardHide();},true);
   /* the page scrolling moves the row out from under its card, so the card
      goes, but not a scroll inside the card itself. This listens in capture
      on window, so it would otherwise hear the card's own slide list scroll
@@ -23037,9 +23155,7 @@
     b.type='button';
     b.title='Open the '+kind+' “'+p.name+'”'
       +(p.draft&&p.whereKind!=='waiting'?' (unsaved changes)':'')
-      +(p.slides&&p.kind!=='starboard'?(String.fromCharCode(10)+p.slides
-        +(p.kind==='logbook'?' page':p.kind==='notes'?' note':' slide')
-        +(p.slides===1?'':'s')):'');
+;
     /* Not the newdeck/newposter/newview icons: those carry the "make a
        new one" affordance; these rows OPEN something that exists */
     var ic=document.createElement('span');ic.className='recent-ic';
@@ -25086,7 +25202,7 @@
           (bin
             ?fileB64(f).then(function(b){
               return api('/api/parse',{name:f.name,b64:b,held:1});})
-            :f.text().then(function(txt){
+            :fileText(f).then(function(txt){
               return api('/api/parse',{name:f.name,text:txt,held:1});}))
           .then(function(j){mountShellHTML(j.shell,j.path||'');})
           .catch(function(err){

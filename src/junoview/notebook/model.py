@@ -37,6 +37,8 @@ class Item:
     subsection: str = ""
     is_note: bool = False          # pure-markdown interpretation card
     note_index: int = -1           # original notebook cell for note history
+    # pictures pasted into the Markdown cell, by name: {mime: base64}
+    attachments: dict = field(default_factory=dict)
     title_echo: bool = False       # title merely repeats a code line
     labelled: bool = False         # AUTHOR-added label (`#| title:`,
                                    # caption, or a leading `#` comment) —
@@ -55,6 +57,7 @@ class Section:
     number: str = ""               # outline number ("2", "2.1", "2.1.3")
     items: list[Item] = field(default_factory=list)
     from_heading: bool = False     # authored `#`/`##`/`###` heading — keep
+    names: list[str] = field(default_factory=list)  # its `<a id="...">`s
 
 
 @dataclass

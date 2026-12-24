@@ -819,17 +819,23 @@
       +'"Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/>'
       +'</w:rPr></w:style>'+lbTblDxStyles()+'</w:styles>';
   }
-  /* Word lists: a bullet family and a numbered one, nine levels each;
-     a numbered run that starts again gets its own number with a start */
+  /* Word lists: dots and numbers, and any other kind of marker used
+     (`s.kind`), nine levels each; a numbered run that starts again gets
+     its own number with a start */
+  var DX_NF={number:'decimal',paren:'decimal',alpha:'lowerLetter',
+    'alpha-upper':'upperLetter',roman:'lowerRoman','roman-upper':'upperRoman'};
   function dxNumbering(starts){
-    var BU=['•','◦','▪'];
-    var NF=['decimal','lowerLetter','lowerRoman'];
-    function lv(k,ord){
+    var kinds=['bullet','number'];
+    starts.forEach(function(s){
+      if(kinds.indexOf(s.kind||'number')<0) kinds.push(s.kind);});
+    function lv(k,kind){
       var out='';
       for(var l=0;l<9;l++){
+        var d=paraDrawKind(kind,l),nf=DX_NF[d];
         out+='<w:lvl w:ilvl="'+l+'"><w:start w:val="1"/><w:numFmt w:val="'
-          +(ord?NF[l%3]:'bullet')+'"/><w:lvlText w:val="'
-          +(ord?'%'+(l+1)+'.':BU[l%3])+'"/><w:lvlJc w:val="left"/><w:pPr>'
+          +(nf||'bullet')+'"/><w:lvlText w:val="'
+          +(nf?'%'+(l+1)+(d==='paren'?')':'.'):PARA_CH[d]||PARA_CH.bullet)
+          +'"/><w:lvlJc w:val="left"/><w:pPr>'
           +'<w:ind w:left="'+(360*(l+1)+360)+'" w:hanging="360"/></w:pPr></w:lvl>';
       }
       return '<w:abstractNum w:abstractNumId="'+k+'">'+out+'</w:abstractNum>';
@@ -837,11 +843,12 @@
     var nums='<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
       +'<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>';
     starts.forEach(function(s){
-      nums+='<w:num w:numId="'+s.id+'"><w:abstractNumId w:val="1"/>'
-        +'<w:lvlOverride w:ilvl="'+s.lvl+'"><w:startOverride w:val="'+s.n
-        +'"/></w:lvlOverride></w:num>';
+      nums+='<w:num w:numId="'+s.id+'"><w:abstractNumId w:val="'
+        +kinds.indexOf(s.kind||'number')+'"/>'
+        +(s.n?'<w:lvlOverride w:ilvl="'+s.lvl+'"><w:startOverride w:val="'+s.n
+        +'"/></w:lvlOverride>':'')+'</w:num>';
     });
-    return DX_XML+'<w:numbering xmlns:w="'+DX_W+'">'+lv(0,false)+lv(1,true)
+    return DX_XML+'<w:numbering xmlns:w="'+DX_W+'">'+kinds.map(function(k,i){return lv(i,k);}).join('')
       +nums+'</w:numbering>';
   }
   /* A caption's words as one line of markup, its figure's number in them */
@@ -1089,6 +1096,13 @@
           :dxAnchor(put,nPic,rid,emu));
       });
       var marks=parasMarks(ps),starts=[],runNum={},lnNum={},nextNum=3;
+      /* the number of a list of plain markers: one for each kind */
+      var markNum={bullet:1};
+      function markId(kind){
+        if(!markNum[kind]){
+          markNum[kind]=nextNum++;starts.push({id:markNum[kind],kind:kind});}
+        return markNum[kind];
+      }
       var bodyXml='';
       /* the width a line of section `sec` has: its paper's less its
          margins, or a column's (57h7) */
@@ -1135,7 +1149,9 @@
       /* a run of table rows, as Word's table (57n4) */
       function table(rows){return lbTblDxOut(rows,{w:textW,base:base,cx:cx,
         /* a list in a cell counts from 1 */
-        num:function(L){var id=nextNum++;starts.push({id:id,lvl:L,n:1});return id;}});}
+        num:function(L,kind){
+          if(!listIsOrdered(kind)) return markId(kind);
+          var id=nextNum++;starts.push({id:id,lvl:L,n:1,kind:kind});return id;}});}
       var dxHn=[0,0,0];   /* the headings' numbers, in order */
       for(var k=0;k<ps.length;k++){
         var p=ps[k];
@@ -1164,15 +1180,15 @@
         if(p.pb&&k>0&&!colIn) ppr+='<w:pageBreakBefore/>';
         if(p.nw) ppr+='<w:widowControl w:val="0"/>';
         if(p.list){
-          var mk=marks[k]||{},ord=listIsOrdered(p.list),id=ord?2:1;
+          var mk=marks[k]||{},ord=listIsOrdered(p.list),id=ord?2:markId(p.list);
           if(ord){
             var L=p.lvl||0,lk=p.ln?L+'|'+p.ln:'';
             /* a list taken up again is the list it goes on from */
             if(lk&&lnNum[lk]&&mk.n>1) id=runNum[L]=lnNum[lk];
             else if(mk.n===mk.first&&mk.first!==1){
-              id=nextNum++;starts.push({id:id,lvl:L,n:mk.n});runNum[L]=id;
+              id=nextNum++;starts.push({id:id,lvl:L,n:mk.n,kind:p.list});runNum[L]=id;
             } else if(mk.n===mk.first){
-              id=nextNum++;starts.push({id:id,lvl:L,n:1});runNum[L]=id;
+              id=nextNum++;starts.push({id:id,lvl:L,n:1,kind:p.list});runNum[L]=id;
             } else id=runNum[L]||2;
             if(lk) lnNum[lk]=id;
           }

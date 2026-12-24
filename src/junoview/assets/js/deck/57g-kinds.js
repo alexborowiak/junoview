@@ -543,8 +543,10 @@
     }
   }
   /* ---- the New doors -------------------------------------------------- */
-  function kindFreeName(stem){
+  /* `own`: the name of the file being named, which it may keep */
+  function kindFreeName(stem,own){
     var n2=1,name=stem,has={};
+    if(own&&own===stem) return own;
     /* ("Notes" and "notes" would read as one name) */
     draftNames().concat(rawOpenNames()).forEach(function(x){
       has[String(x).toLowerCase()]=1;});

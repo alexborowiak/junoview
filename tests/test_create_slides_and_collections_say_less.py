@@ -106,7 +106,8 @@ def test_the_collect_menus_say_less():
     assert fig["chip"][1] == "Also collect the cells that make this figure"
     assert many == {"head": "Add 27 cells to", "chip": None}
     assert one["head"] == "Add 1 cell to"
-    assert out["toast"] == ["Open a notebook first"]
+    assert out["toast"] == [
+        "Collect showing adds the cells a notebook is showing."]
     # New collection: what a collection is lives behind the title's "?"
     (ask,) = out["ask"]
     assert ask["title"] == "New collection"

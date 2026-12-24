@@ -169,7 +169,7 @@ def test_this_notes_buttons_are_along_its_foot(browser, site, tmp_path):
         "Add " + DOWN, "This note " + LEFT, "Pin", "Colour " + DOWN,
         "Labels " + DOWN,
         "Reminder " + DOWN, "Type " + DOWN, "Collapse",
-        "Other names", "Archive", "Copy, move or delete " + DOWN,
+        "Other names", "Archive", "Copy or delete " + DOWN,
         "Open as page", "Close"]
     # the buttons are a column down the note's right, beside its words, in
     # that order from the top, Close at the foot
@@ -196,7 +196,8 @@ def test_this_notes_buttons_are_along_its_foot(browser, site, tmp_path):
     pressed = pg.evaluate("[...document.querySelectorAll('.jn-modal .jn-o"
                           "[aria-pressed]')].map(b=>b.textContent.trim()+':'"
                           "+b.getAttribute('aria-pressed'))")
-    assert pressed == ["Pin:true", "Date " + DOWN + ":false", "Collapse:true"]
+    assert pressed == ["Pin:true", "Reminder " + DOWN + ":false",
+                       "Collapse:true"]
     n = _notes(pg)["k1"]
     assert n.get("pin") == 1 and n.get("fold") == 1, n
     # Other names: the line under the title, with the keys in it
@@ -214,13 +215,14 @@ def test_this_notes_buttons_are_along_its_foot(browser, site, tmp_path):
     assert whole, "Add's rows are cut off"
     pg.keyboard.press("Escape")
     time.sleep(.3)
-    # This note puts its buttons away: one row, and the next note opened
+    # This note puts its buttons away: a shorter column, and the next note opened
     # has them away too
     click(pg, ".jn-modal .jn-ed-opts")
     shut = ["Add " + DOWN, "This note " + RIGHT, "Archive",
-            "Copy, move or delete " + DOWN, "Open as page", "Close"]
+            "Copy or delete " + DOWN, "Open as page", "Close"]
     assert pg.evaluate(FOOT) == shut
-    assert len(set(pg.evaluate(TOPS).values())) == 1
+    tops = pg.evaluate(TOPS)
+    assert [tops[k] for k in shut] == sorted(set(tops.values())), tops
     assert pg.evaluate("document.querySelector('.jn-modal .jn-ed-opts')"
                        ".getAttribute('aria-expanded')") == "false"
     pg.keyboard.press("Escape")

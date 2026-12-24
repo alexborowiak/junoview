@@ -2120,6 +2120,10 @@
     }
     ribbonFitFinish(fin,ctx);
     if(!side) ribbonGrow(ctx,fin);
+    /* a window too narrow for the tightest row: the row slides, so its
+       last buttons can be reached. Every group is folded by then, and the
+       fold menus are fixed to the window, so the scroll box cuts none. */
+    bar.classList.toggle('rbn-slides',!side&&finOver);
     bar._fitKey=key;
     ribbonFitLast={bar:bar,rungs:ribbonFitRungsOn(),view:viewFolded,
       F:fin.F.slice(),over:finOver};
@@ -2132,6 +2136,19 @@
       fam:ctx.fam,fin:fin,idx:ctx.idx,sig:fsig,r:ctx.r[fsig],
       over:finOver,check:ctx.guessed>0});
     return true;
+  }
+  /* a row that slides (.rbn-slides) follows the wheel, and starts from
+     its beginning on every tab */
+  function ribbonSlideBoot(){
+    var bar=$('#edit-tools'); if(!bar) return;
+    bar.addEventListener('wheel',function(e){
+      if(!bar.classList.contains('rbn-slides')||e.ctrlKey
+         ||Math.abs(e.deltaX)>Math.abs(e.deltaY)
+         ||(e.target.closest&&e.target.closest('.sh-menu'))) return;
+      e.preventDefault();
+      bar.scrollLeft+=e.deltaMode===1?e.deltaY*30:e.deltaY;
+    },{passive:false});
+    document.addEventListener('sem:ribbon-tab',function(){bar.scrollLeft=0;});
   }
   function ribbonFitDecideR(r,W){
     if(r>=W+2.5) return true;
@@ -3898,7 +3915,18 @@
     /* the Versions strip button repaints itself from the pane state */
     if(typeof syncStripBtn==='function') syncStripBtn();
   }
+  /* A pane or a field that keeps its keys from the slide's shortcuts lets
+     these through: F5, Save and Find are the file's, and left alone the
+     browser would answer them, with a reload or its own windows. */
+  function keysHeld(e){
+    if(e.key==='F5'||((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
+       &&/^[sfh]$/i.test(e.key))) return;
+    e.stopPropagation();
+  }
   function paneShow(id){
+    /* a folded group's pop-up that opened the pane would lie over it */
+    $$('.rbn-foldmenu',deckEl).forEach(function(m){
+      if(!m.hidden) overlayHide(m);});
     paneTabVisible(id,true);
     var target=$('#'+id),left=target&&target.classList.contains('dock-left');
     PANE_IDS.forEach(function(p){

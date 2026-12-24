@@ -445,7 +445,7 @@
     });
   }
   /* The diagrams make a forty-slide comparison cheap. A real render is
-     opt-in per row, built by the same 960x540 renderer used by presenter
+     opt-in per row, built by the same renderer used by presenter
      and notes previews, then scaled into the two comparison columns. */
   function histFullSlides(row,r,then,now,btn){
     var old=row.querySelector('.dh-full');
@@ -486,8 +486,10 @@
       });
     row.appendChild(full);
     made.forEach(function(p){
-      var k=Math.min((p.frame.clientWidth||480)/960,
-        (p.frame.clientHeight||270)/540);
+      var fw=p.frame.clientWidth||480,
+        k=slideNodeK(p.node,fw,p.frame.clientHeight||270);
+      p.node.style.left=Math.max(0,
+        (fw-k*parseFloat(p.node.style.width))/2)+'px';
       p.node.style.transform='scale('+(k||0.5).toFixed(4)+')';
       p.node.style.transformOrigin='top left';
     });
@@ -703,7 +705,7 @@
       branch.addEventListener('click',function(){
         var suggest=ent.br?(ent.br+' 2'):'alternative';
         askText({title:'Branch from '+histLabel(ent),label:'Call this branch',
-          value:suggest,ok:'Branch',note:'Your next save builds on this '
+          value:suggest,ok:'Branch',blank:true,note:'Your next save builds on this '
             +'version'},function(nm){
         if(nm===null) return;
         nm=nm.trim()||suggest;
@@ -945,7 +947,7 @@
      branching from it use the buttons that already exist. */
   function histCheckpoint(ov){
     askText({title:'Checkpoint',label:'Call this checkpoint',
-      value:'',ok:'Save',note:'Kept for good'},
+      value:'',ok:'Save',note:'Kept for good',blank:true},
       function(nm){
     if(nm===null) return;
     nm=nm.trim()||'checkpoint';

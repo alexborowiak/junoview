@@ -114,19 +114,42 @@
     var tg=cmtTarget(); if(!text||!tg) return null;
     var c={id:cmtId(),text:text,t:Date.now()};
     if(cmtBy()) c.by=cmtBy();
-    /* on words of a logbook: they are lit first */
-    if(tg.sel&&typeof lbCmtMark==='function'){
-      var mk=lbCmtId();
-      if(lbCmtMark(tg.sel,mk)){c.cm=mk;c.q=tg.sel.q;}
-    }
     if(tg.oid) c.oid=tg.oid;
     else if(tg.x!=null){c.x=+tg.x.toFixed(2);c.y=+tg.y.toFixed(2);}
-    tg.s.comments=cmtList(tg.s).concat([c]);
+    /* on words of a logbook: they are lit once the comment is in the
+       file, which makes the two one step of undo */
+    if(tg.sel&&typeof lbCmtMark==='function'){
+      c.cm=lbCmtId();c.q=tg.sel.q;
+      tg.s.comments=cmtList(tg.s).concat([c]);
+      if(lbCmtMark(tg.sel,c.cm)) cmtStep(tg.s,c,true);
+      else {delete c.cm;delete c.q;}
+    } else tg.s.comments=cmtList(tg.s).concat([c]);
     cmtPending=null;
     if(c.cm&&typeof lbCmtDecorate==='function'&&lbTx()) lbCmtDecorate(lbTx());
     markDirty();
     cmtRefresh();
     return c;
+  }
+  /* the comment goes and comes with the light on its words, in the undo of
+     the logbook's column (edAlso). `added`: the step put it in. The slide
+     is found again by its id: an undo of the file's puts new ones there. */
+  function cmtStep(s,c,added){
+    var of=pres,at=Math.max(0,pres.slides.indexOf(s)),sid=s.sid;
+    edAlso(lbTx(),function(back){
+      if(pres!==of) return;
+      var h=cmtFind(c.id);
+      if(added===!!back){
+        if(!h) return;
+        h.s.comments=cmtList(h.s).filter(function(x){return x!==h.c;});
+        if(!h.s.comments.length) delete h.s.comments;
+      } else if(!h){
+        var to=pres.slides.filter(function(x){return sid&&x.sid===sid;})[0]
+          ||pres.slides[Math.min(at,pres.slides.length-1)];
+        to.comments=cmtList(to).concat([c]);
+      }
+      if(lbTx()) lbCmtDecorate(lbTx());
+      cmtRefresh();
+    });
   }
   /* a comment by its id -- on slide `on` first, when the caller knows
      it: a duplicated slide carries copies of its comments, ids and all,
@@ -152,14 +175,16 @@
   function cmtDelete(id,on){
     var h=cmtFind(id,on); if(!h) return;
     var at=cmtList(h.s).indexOf(h.c);
-    if(h.c.cm&&typeof lbCmtUnmark==='function') lbCmtUnmark(h.c.cm);
     h.s.comments=cmtList(h.s).filter(function(c){return c!==h.c;});
     if(!h.s.comments.length) delete h.s.comments;
+    /* (after it has left the file: the two are one step of undo) */
+    var lit=h.c.cm&&typeof lbCmtUnmark==='function'?lbCmtUnmark(h.c.cm):null;
+    if(lit) cmtStep(h.s,h.c,false);
     markDirty();
     cmtRefresh();
-    toastUndo('Comment deleted','Undo',function(){cmtRestore(h.s,h.c,at);});
+    toastUndo('Comment deleted','Undo',function(){cmtRestore(h.s,h.c,at,lit);});
   }
-  function cmtRestore(s,c,at){
+  function cmtRestore(s,c,at,lit){
     /* the slide went, or an undo or another deck replaced it */
     if((pres.slides||[]).indexOf(s)<0){
       toast('The comment could not be put back. Use Ctrl+Z instead');
@@ -169,6 +194,8 @@
     if(l.indexOf(c)>=0) return;
     l.splice(Math.max(0,Math.min(at,l.length)),0,c);
     s.comments=l;
+    /* its words lit again */
+    if(lit&&lbCmtMark(lit,c.cm)) cmtStep(s,c,true);
     markDirty();
     cmtRefresh();
   }
@@ -324,7 +351,7 @@
       +(typeof liveNick==='function'&&liveNick()?' (live share\u2019s)':'');
     nm.addEventListener('click',function(){
       askText({title:'Your name on comments',label:'Name',value:cmtOwnName(),
-        placeholder:'Alex',ok:'Use it',
+        placeholder:'Alex',ok:'Use it',blank:true,
         note:'Kept in this browser and used in live share.'},function(v){
         if(v==null) return;
         v=String(v).trim().slice(0,60);

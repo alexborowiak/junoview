@@ -174,6 +174,7 @@
       var id=dxiA(a,'abstractNumId'),lv=[];
       dxiKids(a,'lvl').forEach(function(l){
         lv[+dxiA(l,'ilvl')||0]={fmt:dxiA(dxiKid(l,'numFmt'),'val')||'bullet',
+          txt:dxiA(dxiKid(l,'lvlText'),'val')||'',
           start:+dxiA(dxiKid(l,'start'),'val')||1};
       });
       abs[id]=lv;
@@ -187,6 +188,19 @@
       nums[id]=o;
     });
     return {abs:abs,nums:nums};
+  }
+  /* a bullet as Word writes it: the character, or its place in Symbol or
+     Wingdings */
+  var DXI_MARK=[['circle',/^[o\u25e6\u25cb]$/],
+    ['square',/^[\u25aa\u25a0\u25fc\uf0a7\u00a7]$/],
+    ['dash',/^[-\u2010-\u2014\u2212]$/],
+    ['arrow',/^[\u25b8\u25b6\u25ba\u2192\u27a2\uf0d8\uf0e0\u00d8]$/],
+    ['check',/^[\u2713\u2714\uf0fc\u00fc]$/]];
+  function dxiListKind(lv){
+    var k=DXI_LIST[lv.fmt]||'bullet';
+    if(k==='number'&&/\)$/.test(lv.txt)) return 'paren';
+    if(k==='bullet') DXI_MARK.forEach(function(m){if(m[1].test(lv.txt)) k=m[0];});
+    return k;
   }
   var DXI_LIST={decimal:'number',lowerLetter:'alpha',upperLetter:'alpha-upper',
     lowerRoman:'roman',upperRoman:'roman-upper',bullet:'bullet'};
@@ -544,7 +558,7 @@
           var nid=dxiA(dxiKid(np,'numId'),'val'),lvl=+dxiA(dxiKid(np,'ilvl'),'val')||0;
           var n=num.nums[nid],lv=n&&num.abs[n.abs]&&num.abs[n.abs][lvl];
           if(nid&&nid!=='0'&&lv){
-            at.list=DXI_LIST[lv.fmt]||'bullet';
+            at.list=dxiListKind(lv);
             /* the kind at the first level: the levels turn it (paraBaseKind) */
             if(typeof paraBaseKind==='function') at.list=paraBaseKind(at.list,lvl);
             at.lvl=Math.min(8,lvl);

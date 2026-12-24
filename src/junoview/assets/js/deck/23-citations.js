@@ -836,7 +836,7 @@
       this.value='';
       var to=citeFileTo;citeFileTo=null;
       if(!f) return;
-      f.text().then(function(t){
+      APP.fileText(f).then(function(t){
         if(to) to(t,f.name); else citeImportText(t,f.name);})
         .catch(function(e){
           (to&&typeof rlSay==='function'?rlSay:toast)('Could not read '+f.name

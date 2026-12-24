@@ -56,9 +56,11 @@
   /* the room and the frame the last placing saw: a window made bigger
      or smaller keeps what was in the middle of it in the middle */
   var sbLast=null;
-  function sbPlace(slideEl){
+  /* rw, rh: the room, from a caller that has just resized the board and
+     would have the browser lay it all out to be asked again */
+  function sbPlace(slideEl,rw,rh){
     if(!isStarboard()||!slideEl) return;
-    var rw=stage.clientWidth,rh=stage.clientHeight;
+    if(rw==null){rw=stage.clientWidth;rh=stage.clientHeight;}
     var w=parseFloat(slideEl.style.width)||0,h=parseFloat(slideEl.style.height)||0;
     /* only for the window: a zoom (a glide, Starting point) places the
        board itself, and a room that changed in the same moment is not a

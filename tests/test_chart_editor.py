@@ -35,7 +35,7 @@ function tokVal(v){return v;}
 _FNS = ("chartStep", "chartScale", "chartTicks", "chartPos", "chartLinFit",
         "chartStackTops", "chartFmt", "seriesOwn", "seriesColor",
         "chartParse",
-        "chartShownSeries", "chartFromRows", "chartCsvLine",
+        "chartShownSeries", "chartCellNum", "chartFromRows", "chartCsvLine",
         "chartCsvRows", "chartCsvOf", "chartRowsOf")
 
 
@@ -142,6 +142,35 @@ def test_helper_columns_become_error_bars_and_bands():
     # when it is drawn, so a later theme still reaches it (chartParse deals it,
     # in order, below)
     assert all("color" not in s for s in got["series"])
+
+
+def test_numbers_are_read_as_a_spreadsheet_copies_them():
+    got = _run("""
+      console.log(JSON.stringify({n:['1,234','\xa340','12%','(5)','\u22123.5',
+        '1e3','7 kg','1 234','abc','1,2','',null,'(5'].map(chartCellNum)}));
+    """)
+    assert got["n"] == [1234, 40, 12, -5, -3.5, 1000, 7, 1234,
+                        None, None, None, None, None]
+
+
+def test_a_row_of_years_names_the_series_and_a_blank_is_a_gap_in_a_line():
+    got = _run("""
+      function d(rows,ct){return chartFromRows(rows,ct);}
+      var line=d([['','2020','2021'],['A','1',''],['B','3','4']],'line');
+      console.log(JSON.stringify({line:line,
+        table:d([['Region','2020','2021'],['N','5','6']]),
+        none:d([['A','3','2'],['B','5','']]),
+        drawn:chartParse({k:'chart',ct:'line',cats:line.cats,
+          series:line.series}).series[1].ys,
+        fit:chartLinFit([0,1,2,3],[1,null,3,4])}));
+    """)
+    assert [s["name"] for s in got["line"]["series"]] == ["2020", "2021"]
+    assert got["line"]["series"][1]["ys"] == got["drawn"] == [None, 4]
+    assert [s["name"] for s in got["table"]["series"]] == ["2020", "2021"]
+    # no names at all, and in a bar a blank is 0
+    assert got["none"]["cats"] == ["A", "B"]
+    assert got["none"]["series"][1]["ys"] == [2, 0]
+    assert got["fit"]["m"] == pytest.approx(1)
 
 
 def test_the_csv_round_trips_the_helpers():

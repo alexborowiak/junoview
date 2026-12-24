@@ -25,7 +25,7 @@ def _run(body: str):
         "jnTagRe", "jnTagsOfText", "jnTagsIn", "jnTagsSync", "jnTagTyping",
         "jnLabelTree",
         "jnWears", "jnPick", "jnMatch", "jnWords", "jnHasLink"))
-    return _node(src + "\n" + body)
+    return _node("var jnLeaving=false;\n" + src + "\n" + body)
 
 
 @needs_js
@@ -55,6 +55,20 @@ console.log(JSON.stringify({one:one,two:two,three:n.labels,
     # a label the text no longer says when it was given stays too
     assert out["three"] == ["Mine", "b", "a"]
     assert out["list"] == ["milk"] and out["none"] == []
+
+
+@needs_js
+def test_the_last_tag_is_a_label_once_the_note_is_closed():
+    out = _run("""
+var t={nodeType:3,nodeValue:'Go to #sea',parentNode:{closest:function(){
+  return {};}}};
+globalThis.getSelection=function(){return {rangeCount:1,isCollapsed:true,
+  getRangeAt:function(){return {startContainer:t,startOffset:10};}};};
+var n={text:'Go to #sea'},was=jnTagsSync(n,[]),typing=n.labels||[];
+jnLeaving=true;jnTagsSync(n,was);
+console.log(JSON.stringify({typing:typing,closed:n.labels}));""")
+    # while the caret is at its end it may still grow; closed, it is whole
+    assert out == {"typing": [], "closed": ["sea"]}
 
 
 @needs_js

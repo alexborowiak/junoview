@@ -144,9 +144,9 @@
               var ord=listIsOrdered(k),id=1;
               if(ord){
                 for(var d=L+1;d<9;d++) delete nums[d];
-                if(!nums[L]) nums[L]=o.num?o.num(L):2;
-                id=nums[L];
-              }
+                if(!nums[L]||nums[L].k!==k) nums[L]={k:k,id:o.num?o.num(L,k):2};
+                id=nums[L].id;
+              } else if(o.num) id=o.num(L,k);
               np='<w:numPr><w:ilvl w:val="'+L+'"/><w:numId w:val="'+id+'"/></w:numPr>';
             } else if(L) ind='<w:ind w:left="'+Math.round(o.base*20*1.5*L)+'"/>';
             x+='<w:p><w:pPr>'+kn0+np+pp0+ind+(DX_JC[a2]?'<w:jc w:val="'+DX_JC[a2]+'"/>':'')

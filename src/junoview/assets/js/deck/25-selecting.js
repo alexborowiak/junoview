@@ -2601,6 +2601,34 @@
     });
     return best||mid;
   }
+  /* Where words put in at a set place go: there, or the clear place
+     nearest the middle when something is there already. On a full slide,
+     a step down from what has the place, so one is not hidden under the
+     other. h is a guess at how tall the words will be. */
+  function freeSpot(x,y,w,h){
+    var layer=stage.querySelector('.annot-layer'),s=pres.slides[cur];
+    var at={x:x,y:y};
+    if(!layer||!s||(pres&&pres.kind)) return at;
+    var bs=(s.annots||[]).map(function(a,i){
+      return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hidden||a.ph)?null
+        :annotRectPct(layer,s,i);}).filter(Boolean);
+    function taken(p){
+      return bs.some(function(b){
+        return b.l<p.x+w&&b.r>p.x&&b.t<p.y+h&&b.b>p.y;});
+    }
+    if(!taken(at)) return at;
+    var r=roomSpot(w,h);
+    if(r.w===w&&!taken(r)) return {x:r.x,y:r.y};
+    while(at.y<80&&bs.some(function(b){
+      return Math.abs(b.l-at.x)<1.5&&Math.abs(b.t-at.y)<1.5;}))
+      at={x:at.x+2,y:at.y+4};
+    return at;
+  }
+  /* that guess: lines of words in a box w wide */
+  function wordsTall(t,w){
+    return Math.min(70,4+4.5*String(t||'').split('\n').reduce(function(n,ln){
+      return n+Math.max(1,Math.ceil(ln.length/(w*1.1)));},0));
+  }
   function startDraw(layer,s,kind,p0,ev0){
     /* the eraser rubs out; it draws nothing */
     if(kind==='draw'&&penGet().b==='eraser'){penErase(layer,s,p0);return;}
@@ -2651,7 +2679,7 @@
          strings. The header row is a flag rather than a separate field, so
          turning it on or off never moves a cell of data. */
       :(kind==='table')
-      ?{k:'table',x:p0.x,y:p0.y,w:0,h:0,size:2.2,thead:1,grid:1,
+      ?{k:'table',x:p0.x,y:p0.y,w:0,h:0,size:bornSize('small',2.2),thead:1,grid:1,
         sw:1,rows:[['','',''],['','',''],['','','']]}
       /* A code box is placed like a table: where you click, or as wide as
          you drag. It has no height of its own (autoTall). */
@@ -3594,16 +3622,18 @@
         if(i!==cur&&(pres.slides[i].sec||'')===sec) targets.push(i);
     } else {
       /* the editor's own question; the copy happens in its answer */
-      askText({title:'Repeat on which slides?',label:'A range of slides',
-        value:'1-'+pres.slides.length,placeholder:'2-6',ok:'Repeat'},
+      askText({title:'Repeat on which slides?',label:'Slide numbers',
+        value:'1-'+slideCount(),ok:'Repeat',note:'Such as 2-5, 8, 11.'},
       function(raw){
         if(raw===null) return;
-        var m=String(raw).trim().match(/^(\d+)\s*(?:-|–|\.\.)\s*(\d+)$/);
-        if(!m){toast('Use a range such as 2-6');return;}
-        var lo=Math.max(1,Math.min(+m[1],+m[2]))-1;
-        var hi=Math.min(pres.slides.length,Math.max(+m[1],+m[2]));
-        for(var i2=lo;i2<hi;i2++) if(i2!==cur) targets.push(i2);
-        repeatOnto(targets);
+        var p=cmpParseSlides(raw,slideCount());
+        if(p.bad.length||!p.idx.length){
+          toast(p.bad.length?('Not a slide number: \u201c'+p.bad[0]+'\u201d. '
+            +'Type numbers like 2-5, 8')
+            :'No slide between 1 and '+slideCount()+' in that');
+          return;
+        }
+        repeatOnto(p.idx.filter(function(si){return si!==cur;}));
       });
       return;
     }
@@ -3776,12 +3806,13 @@
         }
       }
       /* (a board and a logbook have no other slides) */
-      if(!presKind(pres)){
+      if(!presKind(pres)&&(dry||pres.slides.length>1)){
         menuHead(m,'repeat on slides');
         row('All other slides','',function(){repeatSelection('all');},
           'Copy this selection to every other slide; each copy is independent',
           'copy');
-        row('Every slide in this section','',function(){repeatSelection('section');},
+        if(dry||pres.slides[cur].sec)
+          row('Every slide in this section','',function(){repeatSelection('section');},
           'Copy this selection to the other slides in the current section',
           'copy');
         row('A slide range','',function(){repeatSelection('range');},
@@ -4711,7 +4742,7 @@
        picture and what was copied lead, and the rest folds behind More */
     menuHead(m,'insert');
     row('Text box','',function(){cmAddText('body',at);},
-      'A box here, ready to type in','text');
+      'A box here, ready to type in','text').setAttribute('data-types','');
     row('Image','',door('#et-image'),'A picture from this computer','image');
     /* what was copied, centred where the double-click was */
     row('Paste','Ctrl+V',function(){

@@ -370,7 +370,7 @@
     lab.appendChild(document.createTextNode(' Every '+mgWord()));
     rail.appendChild(lab);
     var shown=rows.filter(function(r){
-      return st.every||r.sid===st.sid||(r.st!=='same'&&r.st!=='here');});
+      return st.every||r.sid===st.sid||r.st!=='same';});
     if(!shown.length){
       var no=document.createElement('div');
       no.className='selpane-empty';

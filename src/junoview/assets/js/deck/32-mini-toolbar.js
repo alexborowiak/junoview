@@ -446,7 +446,7 @@
       b.addEventListener('click',function(e){
         e.stopPropagation();
         if(!wordStyleSelection(b.dataset.cs))
-          toast('Highlight some words in a text box first',4000);
+          toast('Highlight some words first',4000);
         miniCsSync();
       });
     });

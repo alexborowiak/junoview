@@ -1475,9 +1475,12 @@
     return now;
   }
   /* the tag the caret is at the end of in words being written, in lower
-     case, or '' */
+     case, or ''. As a note is closed, or the page goes, its last tag is whole
+     (jnLeaving). Not at the words' blur: the label drawn then would move
+     the button being pressed from under the pointer. */
+  var jnLeaving=false;
   function jnTagTyping(){
-    if(typeof getSelection!=='function') return '';
+    if(jnLeaving||typeof getSelection!=='function') return '';
     var s=getSelection();
     if(!s||!s.rangeCount||!s.isCollapsed) return '';
     var r=s.getRangeAt(0),n=r.startContainer;

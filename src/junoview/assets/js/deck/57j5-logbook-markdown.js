@@ -19,7 +19,10 @@
   function lbMdEsc(t){
     var out='',re=/\$\$[\s\S]*?\$\$|\$[^$\n]+\$|`[^`\n]+`/g,at=0,m;
     function plain(s){
-      return s.replace(/\*/g,'\\*').replace(/<(?=[A-Za-z\/!])/g,'\\<');
+      return s.replace(/\*/g,'\\*').replace(/<(?=[A-Za-z\/!])/g,'\\<')
+        /* an underscore in a word is one; round words it is emphasis */
+        .replace(/(^|[\s([])(_+)(?=\S[^\n]*_)/g,function(all,a,u){
+          return a+u.replace(/_/g,'\\_');});
     }
     while((m=re.exec(t))){
       out+=plain(t.slice(at,m.index))+m[0];

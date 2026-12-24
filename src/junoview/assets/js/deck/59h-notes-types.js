@@ -616,7 +616,7 @@
       m.appendChild(r);return r;
     }
     var nm=jnEl('input','jn-lab-q jn-fa-name');nm.type='text';
-    nm.placeholder='A name: Status, Due, Priority';nm.spellcheck=false;
+    nm.placeholder='Status, for example';nm.spellcheck=false;
     row('Name',nm);
     var ks=jnEl('select','rbn-sel jn-fa-kind');
     jnPropKinds().forEach(function(k){

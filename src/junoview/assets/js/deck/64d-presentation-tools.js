@@ -227,20 +227,23 @@
     box.appendChild(ta);box.appendChild(row);
     if(face) face.hidden=true;
     card.insertBefore(box,face?face.nextSibling:null);
+    var was=it.md||'',back=colWordsLive(ta,it,model);
     function done(keep){
+      var stored=back();
       box.remove();if(face) face.hidden=false;
       if(bx) bx.classList.remove('col-editing');
       if(keep){
         var m2=colModel(model.name)||model;
         colItemSet(m2,it.id,function(x){x.md=ta.value;},true);
       }
+      if(stored&&(!keep||ta.value===was)) colSaveQuiet(model,true);
     }
     save.addEventListener('click',function(e){e.stopPropagation();done(true);});
     cancel.addEventListener('click',function(e){e.stopPropagation();done(false);});
     ta.addEventListener('keydown',function(e){
       if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();done(true);}
       else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();
-        done(ta.value!==String(it.md||''));}   /* kept, as a note's is */
+        done(ta.value!==was);}   /* kept, as a note's is */
     });
     var A=window.SemApp||{},sh=A.shells&&A.shells[colKey(model.name)];
     var bx=sh&&sh._cv&&card.closest('.col-box');

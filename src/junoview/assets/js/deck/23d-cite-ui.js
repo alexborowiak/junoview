@@ -390,7 +390,8 @@
       return;
     }
     s.annots=s.annots||[];
-    s.annots.push({k:'text',x:8,y:82,w:50,h:8,size:2.6,text:tok});
+    var spot=freeSpot(8,82,50,8);
+    s.annots.push({k:'text',x:spot.x,y:spot.y,w:50,h:8,size:2.6,text:tok});
     markDirty();
     setTool('select');
     var l=stage.querySelector('.annot-layer');

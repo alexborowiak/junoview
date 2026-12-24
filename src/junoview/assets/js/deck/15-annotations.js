@@ -765,13 +765,16 @@
        renderAnnots in view mode; the layer is inert (pointer-events none,
        no .annot-layer class), so the editor cannot select into it. */
     var mm=mastOf(pres.slides[idx]);
-    if(mm&&mm.cmp){
+    if(mm&&(mm.cmp||mm.cmp2)){
       var msyn=mastSynth(mm);
       if(msyn){
         var ml=document.createElement('div');
         ml.className='slide-mast';
+        /* what is selected is on the slide, not in here */
+        var sa0=selAnnot,ss0=selSet;selAnnot=null;selSet=[];
         var m0=mode;mode='view';
-        try{renderAnnots(ml,msyn);}finally{mode=m0;}
+        try{renderAnnots(ml,msyn);}
+        finally{mode=m0;selAnnot=sa0;selSet=ss0;}
         slideEl.insertBefore(ml,slideEl.firstChild);
       }
     }
@@ -2456,6 +2459,14 @@
      is maths, not a heading), applyLayout and the slide templates (a
      template already says what its boxes are), and paste (a pasted box
      keeps what it was copied as). */
+  /* What a table, an equation or a code box is typed at: `n` on a slide,
+     and on a poster the same share of the poster's own body or small type,
+     or a table's words would stand taller than the headings. */
+  function bornSize(style,n){
+    var sc=pres&&pres.scale&&pres.scale[style];
+    if(!(sc>0)||!pageOf().poster) return n;
+    return Math.round(n*sc/({body:3.9,small:2}[style])*100)/100;
+  }
   function textBorn(p0){
     var a={k:'text',x:p0.x,y:p0.y,w:0,h:0,text:'',size:3.9,bg:0};
     /* Plain text belongs to Body too: changing its default must affect
@@ -2572,7 +2583,7 @@
   var CROP_CLIP={
     round:'inset(0 round 14%)',
     ellipse:'ellipse(50% 50% at 50% 50%)',
-    circle:'circle(50% at 50% 50%)'};
+    circle:'circle(closest-side)'};
   Object.keys(CROP_POLY).forEach(function(k){
     CROP_CLIP[k]=polyClip(CROP_POLY[k],0,0,0,0);});
   function polyClip(pts,t,r,b,l){
@@ -2600,6 +2611,9 @@
     if(sh==='ellipse')
       return 'ellipse('+(w/2).toFixed(2)+'% '+(h/2).toFixed(2)+'% at '
         +(l+w/2).toFixed(2)+'% '+(t+h/2).toFixed(2)+'%)';
+    /* (a percent in circle() is of the box's diagonal, and would cut the
+       circle off at the shorter sides) */
+    if(sh==='circle'&&!(t||r||b||l)) return CROP_CLIP.circle;
     if(sh==='circle')
       return 'circle('+(Math.min(w,h)/2).toFixed(2)+'% at '
         +(l+w/2).toFixed(2)+'% '+(t+h/2).toFixed(2)+'%)';
@@ -5183,8 +5197,7 @@
       var node=buildSlideNode(notesEdIdx,true);
       if(node){
         box.appendChild(node);
-        var k=Math.min((box.clientWidth||420)/960,
-          (box.clientHeight||240)/540);
+        var k=slideNodeK(node,box.clientWidth||420,box.clientHeight||240);
         node.style.transform='scale('+(k||0.4).toFixed(4)+')';
         node.style.flex='none';
       }

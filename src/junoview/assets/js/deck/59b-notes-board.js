@@ -1270,7 +1270,25 @@
        wearing the note's colour. Under them, on a row of its own while
        they are out, what is done with the whole note -- Archive; Copy,
        move or delete; Open as page -- whether it is saved, and Close. */
+    /* A press on one of these buttons ends the typing in a field, and what
+       was typed draws the row again: not until the press is over, or the
+       button goes from under it and its click is lost. Nor while a menu
+       the button opened is up: it hangs from the button. */
+    var pressing=false,late=false;
+    function drawLate(){
+      pressing=false;
+      if(!late||done) return;
+      if(overlayStack.length) setTimeout(drawLate,150);
+      else drawActs();
+    }
+    acts.addEventListener('mousedown',function(){
+      pressing=true;
+      document.addEventListener('mouseup',function(){setTimeout(drawLate,30);},
+        {capture:true,once:true});
+    });
     function drawActs(){
+      late=pressing;
+      if(late) return;
       /* the button the keys were on is the same button afterwards */
       var ae=document.activeElement,open=false,
         had=ae&&acts.contains(ae)&&typeof ae.className==='string'
@@ -1426,7 +1444,8 @@
       /* the empty items of a checklist are not items */
       if(note.items&&note.items.some(function(i){return i.t.trim();}))
         note.items=note.items.filter(function(i){return i.t.trim();});
-      commit(true);
+      jnLeaving=true;
+      try{commit(true);}finally{jnLeaving=false;}
       done=true;
       if(wrote&&jnEmpty(note)) jnDo(page,[{k:'del',ids:[note.id]}]);
       else if(changed&&pres&&pres.name===page) markDirty();
@@ -1548,9 +1567,12 @@
   /* what is being written is kept at once when the window is left or shut,
      or the last half second of typing is lost */
   function jnFlush(){
-    if(jnOpenNow) jnOpenNow.commit(true);
-    if(jnQuickNow) jnQuickNow.commit(true);
-    jnBoards.forEach(function(b){if(b.take) b.take.commit(true);});
+    jnLeaving=true;
+    try{
+      if(jnOpenNow) jnOpenNow.commit(true);
+      if(jnQuickNow) jnQuickNow.commit(true);
+      jnBoards.forEach(function(b){if(b.take) b.take.commit(true);});
+    } finally {jnLeaving=false;}
   }
   function jnAskPics(fn){
     var i=jnEl('input');i.type='file';i.accept='image/*';i.multiple=true;
@@ -2726,9 +2748,10 @@
       Object.keys(seed||{}).forEach(function(k){n[k]=seed[k];});
       var page=(B.st.page&&ps.indexOf(B.st.page)>=0?B.st.page:ps[0])||'';
       /* New in a board's column: the note opens over the board, where the
-         column is, not in the box at the top of the page */
+         column is, not in the box at the top of the page. What the column
+         or day gave it is no note while nothing is written (unsaid). */
       if(kind==='text'&&seed&&host.classList.contains('is-board')){
-        jnOpen(page,n.id,{note:n,fresh:true});
+        jnOpen(page,n.id,{note:n,fresh:true,unsaid:true});
         return;
       }
       function start(){
@@ -2745,7 +2768,7 @@
           });
           lab.appendChild(s);takeH.appendChild(lab);
         }
-        B.take=jnEditor({page:page,note:n,fresh:true,
+        B.take=jnEditor({page:page,note:n,fresh:true,unsaid:!!seed,
           onDone:function(){
             B.take=null;
             document.removeEventListener('mousedown',pressed,true);

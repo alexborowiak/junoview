@@ -2667,7 +2667,9 @@ class _SlideReader:
                     if mk is not None:
                         color = self.ctx.color(mk)[0]
                 se: dict[str, Any] = {"name": name,
-                                      "ys": [_num(v) for v in ys]}
+                                      "ys": [None if v == "" and kind in (
+                                          "line", "scatter") else _num(v)
+                                          for v in ys]}
                 if color:
                     se["color"] = color
                 if on_right and not across:

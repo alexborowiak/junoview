@@ -26,7 +26,7 @@ from junoview.notebook.pptx_read import read_pptx
 
 MODEL = ("tableRows", "tableCols", "tableNormalise", "tableMerges",
          "tableCover", "tableMergeAt", "tableMergeWrite", "tableFillAt",
-         "tableFillSet", "tblInsert", "tblDelete", "tableMerge",
+         "tableFillSet", "tblCellLists", "tblInsert", "tblDelete", "tableMerge",
          "tableUnmerge", "tableSplit", "tableGrow")
 
 
@@ -44,6 +44,37 @@ def _run(script: str) -> object:
                            encoding="utf-8", env=env, timeout=60)
     assert r.returncode == 0, r.stderr[:3000]
     return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_a_line_added_or_removed_keeps_widths_and_each_cells_words():
+    got = _run("""var a={k:'table',rows:[['a','b'],['c','d']],cols:[40,60],
+      inks:[['','#111111'],['#222222','']],bolds:[[1,null],[null,0]]};
+      var o=[];function say(){o.push(JSON.parse(JSON.stringify(a)));}
+      tableGrow(a,'col',1,0);say();tableGrow(a,'col',-1,1);say();
+      tableGrow(a,'row',1,0);say();tableGrow(a,'row',-1,1);say();
+      console.log(JSON.stringify(o));""")
+    wide, back, tall, again = got
+    assert wide["cols"] == pytest.approx([80 / 3, 100 / 3, 40])
+    assert wide["inks"] == [["", "", "#111111"], ["#222222", "", ""]]
+    assert wide["bolds"] == [[1, None, None], [None, None, 0]]
+    assert back["cols"] == pytest.approx([40, 60])
+    assert tall["inks"] == [["", "#111111"], ["", ""], ["#222222", ""]]
+    assert again["inks"] == back["inks"] == [["", "#111111"], ["#222222", ""]]
+    assert again["bolds"] == [[1, None], [None, 0]]
+
+
+def test_a_block_of_cells_is_told_from_words_that_hold_tabs():
+    js = assets.deck_js()
+    texts = ['a\tb\r\n1,5\t"two\nlines ""q"""\r\n', "if x:\n\treturn 1",
+             "\ta\n\tb", "one\ntwo"]
+    got = _run(lift_fn(js, "clipIsSheet") + lift_fn(js, "clipRows")
+               + "var X=" + json.dumps(texts) + """,
+        T='<table><tr><td>x</td></tr></table>';
+      console.log(JSON.stringify([X.map(function(t){return clipRows(t);}),
+        clipRows(X[3],true),clipRows('one',true),clipIsSheet(T,'x'),
+        clipIsSheet(T,' '),clipIsSheet('<img src=a>'+T,'x')]));""")
+    assert got == [[[["a", "b"], ["1,5", 'two\nlines "q"']], None, None, None],
+                   [["one"], ["two"]], None, True, False, False]
 
 
 GRID = ("var a={k:'table',rows:[['a','b','c'],['d','e','f'],"

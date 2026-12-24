@@ -122,6 +122,13 @@
     f.k='text';
     return f;
   }
+  /* the same, only to read: a column leaving the page asks for its words
+     after an undo has taken its section away, and an empty section made by
+     asking would be an edit, which ends the redo */
+  function lbFlowSeen(key){
+    return key&&!(pres.flows&&pres.flows[key])?{k:'text',text:''}
+      :lbFlowOf(key);
+  }
   /* is this box a section's running text? */
   function lbFlowIs(a){
     return a===pres.flow||Object.keys(pres.flows||{}).some(function(k){
@@ -746,7 +753,7 @@
          section named as a second one arrives (lbSecShape) is the same
          words under a new id */
       if(!reuse) editableText(layer,tx,
-        function(){return textPage(lbFlowOf(tx._lbKey),0).t;},
+        function(){return textPage(lbFlowSeen(tx._lbKey),0).t;},
         function(v,r,ps){
           /* a column whose words were taken over by a change of sections
              (57k) writes nothing back as it goes */
@@ -754,8 +761,8 @@
           if(r) parasStore(lbFlowOf(tx._lbKey),0,ps||parasParse(r.html,null));
           else textPageSet(lbFlowOf(tx._lbKey),0,v,'');
         },i,true,
-        function(){return textPage(lbFlowOf(tx._lbKey),0).h;},
-        function(){return parasOf(lbFlowOf(tx._lbKey),0);});
+        function(){return textPage(lbFlowSeen(tx._lbKey),0).h;},
+        function(){return parasOf(lbFlowSeen(tx._lbKey),0);});
       lbWire(d2,tx,i);
     }
     place(d2);
@@ -1995,7 +2002,8 @@
       b.addEventListener('click',function(e){
         e.stopPropagation();
         lbSpacingSync();
-        if(m.hidden){overlayShow(b,m);b.setAttribute('aria-expanded','true');}
+        if(m.hidden){overlayShow(b,m);b.setAttribute('aria-expanded','true');
+          floatMenu(b,m);}
         else{overlayHide(m);b.setAttribute('aria-expanded','false');}
       });
     }
@@ -2169,6 +2177,8 @@
           $$('.dc-mi[data-font]',m).forEach(function(r){
             r.setAttribute('aria-checked',String(r.dataset.font===now));});
           overlayShow(b,m);b.setAttribute('aria-expanded','true');
+          /* the list of fonts is taller than a small window */
+          floatMenu(b,m);
         } else {overlayHide(m);b.setAttribute('aria-expanded','false');}
       });
     });
@@ -3616,7 +3626,8 @@
       smb.addEventListener('click',function(e){
         e.stopPropagation();
         var open=smm.hidden;
-        if(open){overlayShow(smb,smm);smb.setAttribute('aria-expanded','true');}
+        if(open){overlayShow(smb,smm);smb.setAttribute('aria-expanded','true');
+          floatMenu(smb,smm);}
         else{overlayHide(smm);smb.setAttribute('aria-expanded','false');}
       });
     }
@@ -3644,7 +3655,8 @@
         /* a tick beside the paper the pages have */
         if(open) $$('.dc-mi[data-paper]',zm).forEach(function(x){
           x.setAttribute('aria-checked',String(x.dataset.paper===lbPaperOf()));});
-        if(open){overlayShow(zb,zm);zb.setAttribute('aria-expanded','true');}
+        if(open){overlayShow(zb,zm);zb.setAttribute('aria-expanded','true');
+          floatMenu(zb,zm);}
         else{overlayHide(zm);zb.setAttribute('aria-expanded','false');}
       });
     }
@@ -3674,7 +3686,8 @@
             x.setAttribute('aria-checked',String(!!w&&w.t===m0.t&&w.r===m0.r
               &&w.b===m0.b&&w.l===m0.l));});
         }
-        if(open){overlayShow(mb,mm);mb.setAttribute('aria-expanded','true');}
+        if(open){overlayShow(mb,mm);mb.setAttribute('aria-expanded','true');
+          floatMenu(mb,mm);}
         else{overlayHide(mm);mb.setAttribute('aria-expanded','false');}
       });
     }

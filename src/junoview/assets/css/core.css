@@ -1207,6 +1207,23 @@ body:not(.light) .fz-btn:hover{color:#fff;border-color:var(--cyan);}
   .content>.section>.card.note-dup[class*=" mk-"]>.cardhead,
   .content>.section>.card.note-untitled[class*=" mk-"]>.cardhead{
     opacity:1;}}
+/* a heading, a quote or a rule inside a Markdown cell */
+.note :is(h2,h3,h4,h5,h6){
+  margin:1em 0 .4em;line-height:1.3;font-size:1em;font-weight:600;}
+.note h2{font-size:1.4em;}
+.note h3{font-size:1.25em;}
+.note h4{font-size:1.1em;}
+.note>:first-child,.rawmd>:first-child{margin-top:0;}
+.note blockquote,.rawmd blockquote{margin:10px 0;padding:8px 14px;
+  border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent);}
+.note blockquote>:last-child,.rawmd blockquote>:last-child{margin-bottom:0;}
+.note blockquote>:first-child,.rawmd blockquote>:first-child{margin-top:0;}
+.note hr,.rawmd hr{border:0;border-top:1px solid currentColor;opacity:.25;
+  margin:16px 0;}
+.note img,.rawmd img{max-width:100%;}
+/* the words' own colour: a browser's blue does not read on a dark page */
+.note a,.rawmd a{color:inherit;text-decoration:underline;
+  text-underline-offset:2px;}
 /* tables inside notes render as real tables, not floating rows */
 /* a table is text too: it must follow the TEXT stepper and a custom
    view's markdown size, or "make the text bigger" visibly skips it */

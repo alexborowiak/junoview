@@ -62,6 +62,8 @@ class _AppState:
         self.exported: set[str] = set()
         # (name, position) -> (the deck dict, its encoded text): see _write
         self._deck_text: dict = {}
+        # the project file as this app last read or wrote it: see _sync
+        self._seen: tuple[int, int] | None = None
         # (key, bytes) of the last boot JSON a page was built with
         self.boot_json: tuple[tuple, bytes] | None = None
         self._load()
@@ -84,8 +86,18 @@ class _AppState:
             # -sig: a project file saved with a byte-order mark must still be
             # read, or it would count as no project and the next save would
             # write one over it
-            d = json.loads(path.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
+            self._seen = self._stamp()
+            data = path.read_bytes()
+        except OSError:
+            return
+        try:
+            d = json.loads(data.decode("utf-8-sig"))
+        except ValueError:
+            # the next save writes a new project over this one: what it held
+            # is kept beside it
+            keep = path.with_suffix(".damaged.json")
+            if data.strip() and not keep.exists():
+                keep.write_bytes(data)
             return
         if not isinstance(d, dict):
             return
@@ -97,6 +109,36 @@ class _AppState:
             setattr(self, name,
                     [str(x) for x in v if isinstance(x, str)]
                     if isinstance(v, list) else [])
+
+    def _stamp(self) -> tuple[int, int] | None:
+        """The project file's time and size, or None when there is none."""
+        try:
+            st = self.project_path.stat()
+        except OSError:
+            return None
+        return st.st_mtime_ns, st.st_size
+
+    def _sync(self) -> None:
+        """Take in a project file something else wrote: a synced folder, a
+        ``git pull``, a second Junoview in the same folder. Its presentations
+        become the ones held and the revision moves on, so a page that has not
+        seen them is told to merge (:class:`StaleWrite`) and nothing is
+        written over them. A file that is gone, or cannot be read just now, is
+        left to the next write."""
+        now = self._stamp()
+        if now is None or now == self._seen:
+            return
+        try:
+            d = json.loads(self.project_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return
+        self._seen = now
+        if not isinstance(d, dict):
+            return
+        pres = plain_presentations(d.get("presentations"))
+        if pres != self.presentations:
+            self.presentations = pres
+            self.revision += 1
 
     def _write(self) -> None:
         """Write the project file: the same bytes as one ``json.dumps`` of
@@ -131,9 +173,11 @@ class _AppState:
         tail = json.dumps({"open": self.open, "recent": self.recent},
                           indent=1, ensure_ascii=False)
         write_text(self.project_path, head + tail[2:] + "\n")
+        self._seen = self._stamp()
 
     def note_open(self, path: Path | str) -> None:
         with self.lock:
+            self._sync()
             s = str(path)
             if s not in self.open:
                 self.open.append(s)
@@ -142,6 +186,7 @@ class _AppState:
 
     def note_close(self, path: str) -> None:
         with self.lock:
+            self._sync()
             self.open = [p for p in self.open if p != path]
             self._write()
 
@@ -152,6 +197,7 @@ class _AppState:
         with self.lock:
             if path not in self.recent:
                 return
+            self._sync()
             self.recent = [r for r in self.recent if r != path]
             self._write()
 
@@ -169,6 +215,7 @@ class _AppState:
         guards the file write but not the lost update.
         """
         with self.lock:
+            self._sync()
             if rev is not None and rev != self.revision:
                 raise StaleWrite(self.revision, self.presentations)
             merged = _keep_embedded(self.presentations, pres)
@@ -495,8 +542,9 @@ def _app_page(state: _AppState, *, warm: bool = False) -> bytes:
             continue
         taken.add(stem)
         shells.append(shell)
-    if pruned:                      # notebooks meanwhile deleted / moved
-        with state.lock:
+    with state.lock:
+        state._sync()               # the page boots from what is on disk now
+        if pruned:                  # notebooks meanwhile deleted / moved
             state.open = [p for p in state.open if p not in pruned]
             state._write()
     return encode_pieces(page_pieces(

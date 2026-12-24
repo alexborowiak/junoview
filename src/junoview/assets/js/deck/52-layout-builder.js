@@ -442,7 +442,8 @@
       return;
     }
     if(want==='table'){
-      n={k:'table',x:a.x,y:a.y,w:a.w,h:a.h,size:2.2,thead:1,grid:1,sw:1,
+      n={k:'table',x:a.x,y:a.y,w:a.w,h:a.h,size:bornSize('small',2.2),
+        thead:1,grid:1,sw:1,
         rows:[['','',''],['','',''],['','','']]};
     } else if(want==='chart'){
       var d=deep(CHART_SAMPLE);

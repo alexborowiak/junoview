@@ -386,12 +386,18 @@
      in the words. ([[a note]] is linked on the page, jnMdLinks.) */
   function jnMdParas(lines){
     function inl(w){
-      return esc(w).replace(/\*\*([^*]+)\*\*|__([^_]+)__/g,function(x,a,b){
+      /* a mark with a backslash before it (as lbMdEsc writes one) is only
+         itself: held out of the way until the marks are read */
+      return esc(w.replace(/\\([!-\/:-@[-`{-~])/g,function(x,c){
+        return String.fromCharCode(0xe000+c.charCodeAt(0));}))
+        .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g,function(x,a,b){
         return '<b>'+(a||b)+'</b>';})
         .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g,'$1<i>$2</i>')
         .replace(/(^|[^_\w])_([^_\s][^_]*?)_(?![_\w])/g,'$1<i>$2</i>')
         .replace(/~~([^~]+)~~/g,'<s>$1</s>')
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g,'<a href="$2">$1</a>');
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g,'<a href="$2">$1</a>')
+        .replace(/[\ue021-\ue07e]/g,function(c){
+          return esc(String.fromCharCode(c.charCodeAt(0)-0xe000));});
     }
     return lines.map(function(l){
       var m;
@@ -445,7 +451,7 @@
         }));
       },function(){bad.push(f.name);});
       if(/^image\//.test(f.type||'')) return pic(f.name,f);
-      return f.text().then(function(t){parts.push({name:f.name,text:t});},
+      return APP.fileText(f).then(function(t){parts.push({name:f.name,text:t});},
         function(){bad.push(f.name);});
     })).then(function(){
       var notes=[];

@@ -98,9 +98,9 @@ def test_a_crop_and_a_transition_are_handed_to_the_writer(out):
     carries its crop simply exports as an uncropped picture.
     """
     # a path crop has no preset to become, so it is not sent. A window onto
-    # the picture is sent as the same source-rect
+    # the picture is sent beside it: its box is already the part kept
     assert "crop:(a.crop&&!a.crop.path)?a.crop" in out
-    assert "            :(a.win&&a.win.w>0&&a.win.h>0" in out
+    assert "          win:(a.win&&a.win.w>0&&a.win.h>0)" in out
     assert "cropShape:(a.crop&&!a.crop.path)?a.crop.shape:''" in out
     # transFor is the same answer present mode uses, and ent.i is the
     # SOURCE slide, which matters because a flip book explodes one slide
@@ -206,9 +206,9 @@ def test_anchored_boxes_export_at_their_page_position(out):
     # every push resolves the box once, at this boundary. An icon is
     # narrowed to the square it is drawn in, still resolved from the same
     # box. A chart is made by chartSpecItem (a logbook's Word file asks it
-    # too) and given its box here, and a Plotly figure's picture takes the
+    # too) and given its box here, and a picture and a Plotly figure take the
     # part of the frame its shape has (figBox). A camera goes as its words.
-    assert items.count("x:box.x,y:box.y,w:box.w,h:box.h") == 10
+    assert items.count("x:box.x,y:box.y,w:box.w,h:box.h") == 9
     assert "['x','y','w','h'].forEach(function(k){cit[k]=box[k];});" in items
     assert "var ibox=box;" in items
     assert "x:ibox.x,y:ibox.y,w:ibox.w,h:ibox.h" in items

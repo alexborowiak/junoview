@@ -430,8 +430,43 @@ def test_the_notes_placeholder_is_the_body_placeholder():
     data, _ = _with_notes("hello")
     z = zipfile.ZipFile(io.BytesIO(data))
     notes = ET.fromstring(z.read("ppt/notesSlides/notesSlide1.xml"))
-    ph = next(notes.iter(q("p", "ph")))
-    assert ph.get("type") == "body" and ph.get("idx") == "1"
+    phs = [p.get("type") for p in notes.iter(q("p", "ph"))]
+    assert phs == ["sldImg", "body"]
+    body = [p for p in notes.iter(q("p", "ph")) if p.get("type") == "body"][0]
+    assert body.get("idx") == "1"
+
+
+def test_the_notes_master_has_a_theme_of_its_own():
+    """PowerPoint calls a file damaged when its notes master shares the
+    slide master's theme, so every deck with speaker notes would not open."""
+    data, _ = _with_notes("hello")
+    z = zipfile.ZipFile(io.BytesIO(data))
+    themes = [
+        r.get("Target")
+        for part in ("slideMasters/_rels/slideMaster1.xml.rels",
+                     "notesMasters/_rels/notesMaster1.xml.rels")
+        for r in ET.fromstring(z.read("ppt/" + part))
+        if r.get("Type", "").endswith("/theme")]
+    assert len(set(themes)) == 2
+    for t in themes:
+        assert t.replace("../", "ppt/") in z.namelist()
+        assert "/" + t.replace("../", "ppt/") \
+            in z.read("[Content_Types].xml").decode()
+
+
+def test_an_address_and_a_stray_control_character_are_good_xml():
+    data, _ = build_pptx({
+        "title": "n", "widthMm": W_MM, "heightMm": H_MM,
+        "slides": [{"bg": "#fff", "items": [
+            {"t": "text", "x": 1, "y": 1, "w": 90, "text": "a\x0bb"},
+            {"t": "rect", "x": 1, "y": 40, "w": 9, "h": 9,
+             "link": {"to": "url", "href": "https://a.b/?x=1&y=<2> 3"}}]}]})
+    z = zipfile.ZipFile(io.BytesIO(data))
+    rels = ET.fromstring(z.read("ppt/slides/_rels/slide1.xml.rels"))
+    assert [r.get("Target") for r in rels if r.get("TargetMode")] \
+        == ["https://a.b/?x=1&y=%3C2%3E%203"]
+    slide = ET.fromstring(z.read("ppt/slides/slide1.xml"))
+    assert "ab" in [t.text for t in slide.iter(q("a", "t"))]
 
 
 def test_the_relationship_runs_in_both_directions():
@@ -612,3 +647,16 @@ def test_click_actions_leave_as_real_hyperlinks(built):
     assert 'Target="https://example.com/x" TargetMode="External"' in rels
     assert 'Target="slide2.xml"' in rels
 
+
+
+def test_words_added_in_powerpoint_show_on_the_page():
+    """A box somebody adds in PowerPoint is written in the theme's text
+    colour, which is the light one on a dark page."""
+    for bg, ink in (("#0b141d", "lt1"), ("#ffffff", "dk1")):
+        data, _ = build_pptx({
+            "title": "n", "widthMm": W_MM, "heightMm": H_MM, "bg": bg,
+            "slides": [{"bg": bg, "items": [
+                {"t": "text", "x": 1, "y": 1, "w": 90, "text": "a"}]}]})
+        z = zipfile.ZipFile(io.BytesIO(data))
+        master = ET.fromstring(z.read("ppt/slideMasters/slideMaster1.xml"))
+        assert next(master.iter(q("p", "clrMap"))).get("tx1") == ink

@@ -376,6 +376,8 @@
     var b=binderRec(nm);
     if(!b) return;
     binderAlone='';
+    projGoing=nm;
+    setTimeout(function(){projGoing='';},0);
     /* another project's page (its File control, a picture) does not stay
        up over this one */
     if(typeof projPageBn!=='undefined'&&projPageBn&&projPageBn!==nm)
@@ -616,12 +618,14 @@
     list.setAttribute('aria-label','Your presentations');
     col.appendChild(list);
     var none=document.createElement('p');none.className='bp-none';
-    none.textContent='No file matches';none.hidden=true;
-    col.appendChild(none);
+    none.textContent=rows.length?'No file matches'
+      :'There are no other files in this browser';
+    none.hidden=!!rows.length;find.hidden=!rows.length;
+    col.insertBefore(none,list);
     body.appendChild(col);
     var pv=document.createElement('div');pv.className='bp-pv';pv.id='bp-pv';
     var hint=document.createElement('div');hint.className='pv-note';
-    hint.textContent='Point at a file to see what is in it.';
+    hint.textContent=rows.length?'Point at a file to see what is in it.':'';
     pv.appendChild(hint);
     body.appendChild(pv);
     dlg.appendChild(body);
@@ -644,11 +648,11 @@
     var mv=partBtn('folder','Move into project','Each moves into “'+nm
       +'” and is no longer kept outside it',
       function(){binderPickAdd('move');});
-    mv.id='bp-move';mv.hidden=linking;foot.appendChild(mv);
+    mv.id='bp-move';mv.hidden=linking||!rows.length;foot.appendChild(mv);
     var cp=partBtn('copy','Copy into project','A copy of each goes into “'+nm
       +'”; the original is left as it is (Enter)',
       function(){binderPickAdd(true);},'primary');
-    cp.id='bp-copy';cp.hidden=linking;foot.appendChild(cp);
+    cp.id='bp-copy';cp.hidden=linking||!rows.length;foot.appendChild(cp);
     /* Link: each stays where it is and the project shows it; finding a
        missing linked file puts the ticked one in its place */
     var ln=partBtn('link',relink?'Use in place of “'+relink+'”':'Link',
@@ -676,7 +680,8 @@
     document.body.appendChild(ov);
     document.addEventListener('keydown',binderPickDocKey,true);
     binderPickSync();
-    try{find.focus();}catch(err){}
+    if(!rows.length) cnt.textContent='';
+    try{(rows.length?find:dlg.querySelector('button')).focus();}catch(err){}
   }
   /* while it is open it is the page's: a key from outside it (the focus
      left on the page by a click on its margin) closes it on Escape and
