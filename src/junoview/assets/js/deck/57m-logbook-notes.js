@@ -29,6 +29,13 @@
     var f=(pres.lbfn||{})[id];
     return f&&typeof f.t==='string'?f.t:'';
   }
+  /* is this footnote's mark in the words, in any section? */
+  function lbFnMarked(id){
+    var tx=lbTx(),at='data-fn="'+id+'"';
+    return lbSecList().some(function(r){
+      return (tx&&tx._lbKey===r.id?tx.innerHTML
+        :String(lbFlowOf(r.id).html||'')).indexOf(at)>=0;});
+  }
   /* the marks in the sections before `key`, so its count starts after them */
   function lbFnOffset(key){
     var n=0;

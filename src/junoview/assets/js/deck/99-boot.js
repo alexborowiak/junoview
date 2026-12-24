@@ -256,6 +256,7 @@
   cpWellBoot();               /* every colour well opens the picker; before the two below, as its Escape is first */
   overlayBoot();              /* the one outside-click + Escape closer for every transient menu */
   sheetBoot();                /* a press outside a work view's sheet closes it */
+  keyBoot();                  /* Tab stays in the window that is in front */
   dlgKeysBoot();             /* every dialog: Esc cancels, Enter the verb */
   touchBoot();                /* a finger or a pen moves, sizes, turns */
   /* The saved decks' copies (10-decks.js). From here on a reader that

@@ -3987,6 +3987,9 @@
         keys(function(t){return '\\('+t+'\\)';});
       }).then(function(){
         return mathsRun(function(){return MathJax.typesetPromise([pal]);});
+      }).then(function(){
+        /* the key is the Tab stop, not the maths in it as well */
+        $$('mjx-container',pal).forEach(function(m){m.tabIndex=-1;});
       }).catch(function(){keys(eqUni);});
     }
     /* Where the user is typing. Pressed with a caret in a text box, the

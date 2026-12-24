@@ -108,6 +108,16 @@
     '                     "h": int.from_bytes(data[20:24], "big")})',
     '    plt.close("all")',
     '    return figs',
+    /* what is printed, up to a million characters: a loop that prints
+       without end meets the time limit, not the end of the memory (which
+       takes every shared variable with it) */
+    'class _JvOut(io.StringIO):',
+    '    left = 1000000',
+    '    def write(self, s):',
+    '        if self.left > 0:',
+    '            super().write(s[:self.left])',
+    '            self.left -= len(s)',
+    '        return len(s)',
     'class _JvNoInput(Exception):',
     '    pass',
     'def _jv_input(prompt=""):',
@@ -225,7 +235,7 @@
     'def _jv_run(src, ns=""):',
     '    del _jv_tabs[:]',
     '    del _jv_plots[:]',
-    '    buf = io.StringIO()',
+    '    buf = _JvOut()',
     '    old = sys.stdout, sys.stderr',
     '    sys.stdout = sys.stderr = buf',
     '    ok = True',
@@ -1185,7 +1195,16 @@
      Restart or a stop. pres.cbIso=1 (Share variables off) puts every run
      in a fresh namespace. */
   function cbNs(){
-    return (pres&&pres.cbIso)?'':'deck:'+String((pres&&pres.name)||'');
+    var nm=String((pres&&pres.name)||'');
+    return (pres&&pres.cbIso)?'':'deck:'+(cbNsNames[nm]||nm);
+  }
+  /* a renamed presentation keeps its variables, and the runs still going
+     are its own: they are held under the first name it had here */
+  var cbNsNames={},cbNsN=0;
+  function cbRenamed(old,nm){
+    cbNsNames[nm]=cbNsNames[old]||old;
+    cbNsNames[old]=old+'\u0001'+(++cbNsN);   /* a later file of that name */
+    cbGoing.forEach(function(g){if(g.file===old) g.file=nm;});
   }
   /* Restart: this presentation's variables, both languages, forgotten */
   function cbRestart(){
@@ -1492,6 +1511,32 @@
      only. */
   var CB_OUT_KEEP=10000;
   var cbOuts=new WeakMap();
+  /* The runs whose output is not on its box yet: {a, run, file, r, quiet}.
+     An undo, or another file opened and come back from, makes every object
+     anew, so a run finds its box again by its `oid`; one that ends while
+     another file is open waits here (`r`) until its box is drawn. */
+  var cbGoing=[];
+  function cbPlaced(a){
+    return !!pres&&(pres.slides||[]).some(function(s){
+      return (s.annots||[]).indexOf(a)>=0;});
+  }
+  /* one box before and after its objects were made anew: by its `oid`, or,
+     from a step kept before it had one, by its place and its code */
+  function cbSame(a,b){
+    return !!a&&!!b&&a.k==='code'&&b.k==='code'&&((!!a.oid&&a.oid===b.oid)
+      ||(a.x===b.x&&a.y===b.y&&a.text===b.text&&a.lang===b.lang));
+  }
+  /* the run a box is having, or undefined */
+  function cbRunOf(a){
+    var g=cbGoing.filter(function(x){return x.a===a;})[0];
+    if(!g&&cbGoing.length) g=cbGoing.filter(function(x){
+      return cbSame(x.a,a)&&x.file===pres.name&&!cbPlaced(x.a)
+        &&cbPlaced(a);})[0];
+    if(!g) return cbOuts.get(a);
+    if(g.a!==a){g.a=a;cbOuts.set(a,g.run);}
+    if(g.r&&!g.due){g.due=1;setTimeout(function(){cbKeepRun(g);},0);}
+    return g.run;
+  }
   function cbOutText(a){
     var o=a&&a.out;
     if(!o||typeof o!=='object') return '';
@@ -1614,7 +1659,7 @@
     if(hold) return none();
     /* a run in progress shows in the editor and in the show (Run the code
        on a click, Edit in Present), never in a print */
-    var run=(editing||(mode==='view'&&!printAll))?cbOuts.get(a):null;
+    var run=(editing||(mode==='view'&&!printAll))?cbRunOf(a):null;
     var busy=!!run&&run.state!=='done';
     var o=a.out,t=cbOutText(a),figs=busy?[]:cbFigs(a);
     var tabs=busy?[]:cbTabs(a);
@@ -1754,7 +1799,7 @@
      Down the box's side and on the Code tab: Run, or Stop while it
      runs. */
   function cbRunLook(b,a){
-    var o=cbOuts.get(a),busy=!!o&&o.state!=='done';
+    var o=cbRunOf(a),busy=!!o&&o.state!=='done';
     b.innerHTML=bic(busy?'stop':'play')+'<span>'+(busy?'Stop':'Run')+'</span>';
     var tip=busy?'Stop the code that is running'
       :'Run this '+CB_RUNS[cbLangOr(a.lang).id]+' code (Shift+Enter)';
@@ -1790,7 +1835,7 @@
   /* Run, or Stop when this box is running */
   function cbRun(a){
     if(!cbRunnable(a)) return;
-    var o=cbOuts.get(a);
+    var o=cbRunOf(a);
     if(o&&o.state!=='done'){
       var R=cbRunners[o.lang];
       if(R&&R.jobs[o.id]) cbRunnerStop(R,o.id,'Stopped.');
@@ -1802,8 +1847,8 @@
     cbExec(a,false);
   }
   /* run one box and keep what it printed: a promise of the result,
-     never rejected. quiet: the caller writes the undo step (Run all
-     makes one for every box it ran). */
+     never rejected. quiet: the caller writes the undo step ('all' is
+     Run all's, which makes one for every box it ran). */
   function cbExec(a,quiet){
     var lang=cbLangOr(a.lang).id;
     cbKeep(CB_RUN_LANG_KEY,lang);
@@ -1812,64 +1857,81 @@
     var R2=cbRunners[lang];
     var run={state:(cbBig(lang)&&!(R2&&R2.warm))?'loading':'running',
       lang:lang};
+    var g={a:a,run:run,file:pres.name,quiet:quiet,r:null},dir=pres.cbDir;
     var job=cbRunCode(lang,String(a.text||''),function(){
       var R3=cbRunners[lang]; if(R3) R3.warm=true;
       /* a word left from before the start (the data folder being read)
          goes too, so a long run says Running */
-      if(cbOuts.get(a)===run&&(run.state!=='running'||run.status)){
-        run.state='running';run.status='';cbOutPaint(a);}
+      if(cbOuts.get(g.a)===run&&(run.state!=='running'||run.status)){
+        run.state='running';run.status='';cbOutPaint(g.a);}
     },cbNs(),function(text){
       /* show "Loading numpy, matplotlib..." in the box while it waits */
-      if(cbOuts.get(a)===run){run.status=text;cbOutPaint(a);}
+      if(cbOuts.get(g.a)===run){run.status=text;cbOutPaint(g.a);}
     },lang==='python'?cbDataPrep:null);
     run.id=job.id;
     var Rj=cbRunners[lang];
     if(cbLong.has(a)&&Rj&&Rj.jobs[job.id]) Rj.jobs[job.id].limit=CB_LONG_LIMIT;
     cbOuts.set(a,run);
+    cbGoing=cbGoing.filter(function(x){return x.a!==a;}).slice(-40);
+    cbGoing.push(g);
     cbOutPaint(a);
     return job.done.then(function(r){
-      if(cbTimedOut[job.id]){delete cbTimedOut[job.id];cbLong.add(a);}
+      if(cbTimedOut[job.id]){delete cbTimedOut[job.id];cbLong.add(g.a);}
       return r;
     }).then(function(r){
       /* save what it wrote into the folder first, and say so under its
          output */
-      if(!r.files||!r.files.length||!pres.cbDir) return r;
-      return cbDataSave(pres.cbDir,r.files).then(function(line){
+      if(!r.files||!r.files.length||!dir) return r;
+      return cbDataSave(dir,r.files).then(function(line){
         if(line) r.out=String(r.out||'')+(/\n$|^$/.test(String(r.out||''))
           ?'':'\n')+line+'\n';
         return r;
       });
     }).then(function(r){
-      if(cbOuts.get(a)!==run) return r;
-      run.state='done';
-      cbOuts.delete(a);
-      /* KEPT, as one undo step -- unless the deck moved on under the
-         run (an undo, another deck), when the box it was for is gone */
-      var live=pres.slides.some(function(s){
-        return (s.annots||[]).indexOf(a)>=0;});
-      if(live){
-        var t=String(r.out||'');
-        if(t.length>CB_OUT_KEEP)
-          t=t.slice(0,CB_OUT_KEEP)+'\n… '+(t.length-CB_OUT_KEEP)
-            +' more characters not kept';
-        a.out={ok:!!r.ok,t:t};
-        a.run=1;
-        /* its plots go into the media store; the box keeps the keys */
-        var img=(r.figs||[]).filter(function(f){
-          return f&&typeof f.png==='string'&&f.png;}).map(function(f){
-          var k=mediaKeyNew();
-          mediaPut(k,{src:'data:image/png;base64,'+f.png,mime:'image/png',
-            name:'plot.png'});
-          return {k:k,w:+f.w||0,h:+f.h||0};
-        });
-        if(img.length) a.out.img=img;
-        var tab=cbTabsKeep(r.tabs);
-        if(tab.length) a.out.tab=tab;
-        markDirty(quiet);
-      }
-      cbOutPaint(a);
+      g.r=r;
+      cbKeepRun(g);
       return r;
     });
+  }
+  /* what a run printed put on its box, as one undo step (quiet: the caller
+     makes it), when the box is in the open file; until then it waits */
+  function cbKeepRun(g){
+    if(cbGoing.indexOf(g)<0) return;
+    g.due=0;
+    if(!cbPlaced(g.a)&&pres&&pres.name===g.file)
+      (pres.slides||[]).some(function(s){
+        return (s.annots||[]).some(function(x){
+          if(!cbSame(g.a,x)) return false;
+          g.a=x;cbOuts.set(x,g.run);
+          return true;});});
+    if(!cbPlaced(g.a)) return;
+    var a=g.a,r=g.r,quiet=g.quiet==='all'?cbAllBusy:g.quiet;
+    cbGoing.splice(cbGoing.indexOf(g),1);
+    g.run.state='done';
+    cbOuts.delete(a);
+    var t=String(r.out||'');
+    if(t.length>CB_OUT_KEEP)
+      t=t.slice(0,CB_OUT_KEEP)+'\n… '+(t.length-CB_OUT_KEEP)
+        +' more characters not kept';
+    a.out={ok:!!r.ok,t:t};
+    a.run=1;
+    /* its plots go into the media store; the box keeps the keys */
+    var img=(r.figs||[]).filter(function(f){
+      return f&&typeof f.png==='string'&&f.png;}).map(function(f){
+      var k=mediaKeyNew();
+      mediaPut(k,{src:'data:image/png;base64,'+f.png,mime:'image/png',
+        name:'plot.png'});
+      return {k:k,w:+f.w||0,h:+f.h||0};
+    });
+    if(img.length) a.out.img=img;
+    var tab=cbTabsKeep(r.tabs);
+    if(tab.length) a.out.tab=tab;
+    markDirty(quiet);
+    var at=-1;
+    pres.slides.forEach(function(x,n){
+      if((x.annots||[]).indexOf(a)>=0) at=n;});
+    if(at>=0&&at!==cur) refreshThumb(at);
+    cbOutPaint(a);
   }
 
   /* ---- Run all ----
@@ -1903,12 +1965,17 @@
     if(typeof flushTextEdits==='function') flushTextEdits();
     if(!opts.quiet) toast('Running '+list.length+' code box'
       +(list.length===1?'':'es')+'…');
-    var failed=0;
+    var failed=0,file=pres.name,away=false;
     var chain=Promise.resolve();
     list.forEach(function(e){
       chain=chain.then(function(){
-        if(failed) return;
-        return cbExec(e.a,true).then(function(r){
+        if(pres.name!==file) away=true;
+        if(failed||away) return;
+        /* an undo since the start made the boxes anew */
+        var a=cbPlaced(e.a)?e.a:cbAllBoxes().map(function(x){return x.a;})
+          .filter(function(x){return cbSame(e.a,x);})[0];
+        if(!a) return;
+        return cbExec(a,'all').then(function(r){
           ran++;
           if(!r.ok) failed=slideNo(e.si);
         });
@@ -1916,6 +1983,10 @@
     });
     return chain.then(function(){
       cbAllBusy=false;
+      if(pres.name!==file){
+        if(!opts.quiet) toast('Run all stopped: another file was opened');
+        return {ran:ran,total:list.length,failed:failed};
+      }
       if(ran) markDirty();   /* one undo step for every output written */
       /* ...and every slide it wrote on is redrawn in the strip, not only
          the one on screen (markDirty's) */

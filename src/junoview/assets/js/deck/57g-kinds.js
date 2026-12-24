@@ -280,6 +280,8 @@
       +'found with Search notes, on Home'}]],
     /* a board is one plane: its speaker notes are the board's */
     starboard:[['.rbn-deckwide>.rbn-lab',{w:'Whole starboard'}],
+      ['#imgpane-all',{w:'Full screen',tip:'Every picture and figure, full '
+        +'screen'}],
       ['.np-tab[data-np="slide"]',{w:'Board',
       tip:'What you want to say on this board'}],
       ['.np-tab[data-np="time"]',{tip:'How long the board and the talk '

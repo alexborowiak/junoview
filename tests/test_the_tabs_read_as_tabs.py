@@ -69,8 +69,10 @@ def test_an_unlit_tab_is_as_wide_as_a_lit_one():
     rest = _block(media, ".tab-b{\n    --tab-chip:")
     # out of the flow and faint at rest on a chip of the row's own colour;
     # the name ends before it, by the room the X has on the lit tab
-    assert (".top-tabstrip .tab:not(.current) .tab-t{margin-right:24px;}"
-            in media)
+    # (a tab still current behind Home is not lit)
+    assert "margin-right:24px;" in _block(
+        media, ".top-tabstrip .tab:not(.current) .tab-t,\n"
+        "  body.welcoming .top-tabstrip .tab.current .tab-t,")
     assert "position:absolute;" in rest
     assert "--tab-chip:var(--tab-row,var(--chrome-0,#0b141d));" in rest
     assert "background:var(--tab-chip);" in rest

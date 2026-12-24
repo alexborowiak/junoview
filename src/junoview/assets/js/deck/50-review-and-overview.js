@@ -531,7 +531,7 @@
         {type:'text/markdown'});
       var a=document.createElement('a');
       a.href=URL.createObjectURL(blob);
-      a.download=(pres.name||'deck')+'.review.md';
+      a.download=spBase('deck')+'.review.md';
       a.click();
       setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
       toast('Saved .md');
@@ -540,7 +540,7 @@
       var blob=new Blob([reviewJson(lints)],{type:'application/json'});
       var a=document.createElement('a');
       a.href=URL.createObjectURL(blob);
-      a.download=(pres.name||'deck')+'.review.json';
+      a.download=spBase('deck')+'.review.json';
       a.click();
       setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
       toast(lints.length+' finding'+(lints.length===1?'':'s')
@@ -758,9 +758,11 @@
             lab.textContent=filmText(sl)||'';
             tile.appendChild(lab);
             tile.dataset.i=String(i);
-            tile.title=sorting?('Slide '+slideNo(i)+' \u2014 click to pick, '
+            /* (the words under it are cut at two lines) */
+            tile.title=(lab.textContent?lab.textContent+'\n':'')
+              +(sorting?('Slide '+slideNo(i)+' \u2014 click to pick, '
                 +'double-click to open, drag to move')
-              :((sl&&sl.opt?'Optional \u2014 ':'')+'Go to slide '+slideNo(i));
+              :((sl&&sl.opt?'Optional \u2014 ':'')+'Go to slide '+slideNo(i)));
             /* the strip's whole slide menu, over the sorter, and the
                sorter drawn again once it has done its work */
             tile.addEventListener('contextmenu',function(e){
@@ -1811,6 +1813,7 @@
     if(nm===pres.name){apply(pres);markDirty();renderPresRow();}
     var hit=false;
     if(nm!==pres.name){
+      nbAdopt(nm);
       projectPres.forEach(function(p){
         if(p.name===nm){apply(p);hit=true;}});
       nbPres.forEach(function(p){
@@ -4553,6 +4556,10 @@
     applyCrop(b,a);
     if(a.crop) box.classList.add('an-cropped');
     box.appendChild(b);
+    /* a Plotly figure nobody has drawn yet, as a picture */
+    $$('.plotly-embed[data-plotly]',b).forEach(function(d){
+      if(!d.firstElementChild&&!d.closest('.figpage:not(.current)'))
+        plotStill(d).then(function(u){if(u) plotStillPut(d,u);});});
     /* a cell's corrections on its pictures alone */
     var pfc=pfxCss(a);
     if(pfc) $$('img',box).forEach(function(m){m.style.filter=pfc;});

@@ -974,16 +974,18 @@
   /* the words a button or Ctrl+K began a link in: Esc takes its [[ out
      again (one typed by hand is the writer's own) */
   var jnLinkAsked=null;
+  var jnAskedMark='[[';            /* what the button typed: ![[ for Embed */
   function jnLinkUnstart(body){
-    var s=getSelection(),r=s.rangeCount?s.getRangeAt(0):null,
+    var len=jnAskedMark.length,s=getSelection(),r=s.rangeCount?s.getRangeAt(0):null,
       n=r&&r.startContainer;
     jnLinkAsked=null;
     if(!n||n.nodeType!==3||!body.contains(n)) return;
-    var at=r.startOffset,i=n.nodeValue.lastIndexOf('[[',at);
+    var at=r.startOffset,i=n.nodeValue.lastIndexOf(jnAskedMark,at);
     if(i<0) return;
-    s.setBaseAndExtent(n,i,n,i+2);
+    s.setBaseAndExtent(n,i,n,i+len);
     document.execCommand('delete');
-    if(n.isConnected&&at-2<=n.nodeValue.length&&at>=2) s.collapse(n,at-2);
+    if(n.isConnected&&at-len<=n.nodeValue.length&&at>=len)
+      s.collapse(n,at-len);
   }
   /* a link begun at the caret: [[ and, if words were highlighted, them */
   function jnLinkStart(body){
@@ -998,7 +1000,7 @@
     }
     var words=String(getSelection()||'').replace(/\s+/g,' ').trim().slice(0,120);
     document.execCommand('insertText',false,'[['+words);
-    jnLinkAsked=body;
+    jnLinkAsked=body;jnAskedMark='[[';
   }
   /* the words of the note being written on the page: an open note's, or
      the one being taken on the board */

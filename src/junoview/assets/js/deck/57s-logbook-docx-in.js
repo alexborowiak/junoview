@@ -16,7 +16,7 @@
        - tables are tables in the text, widths and header rows kept;
        - pictures come in line with their paragraph, a floating one too, at
          its paragraph;
-       - footnotes, comments on words (with their author, date and replies),
+       - footnotes, endnotes, comments on words (with their author, date and replies),
          tracked insertions and deletions, and whether changes are tracked;
        - the header and footer, Word's PAGE and NUMPAGES fields as {n} and
          {N}, Different first page; the margins and orientation.
@@ -156,7 +156,8 @@
     'html preformatted':'pre','preformatted text':'pre','plain text':'pre',
     'macro text':'pre',
     'toc heading':'toch','toc 1':'toc1','toc 2':'toc2','toc 3':'toc3',
-    'bibliography heading':'bibh','bibliography':'bib'};
+    'bibliography heading':'bibh','bibliography':'bib',
+    'table of figures':'lof'};
   function dxiSt(id,sty){
     for(var g=0;id&&g<8;g++){
       var s=sty.m[id];
@@ -237,6 +238,16 @@
       var id=dxiA(f,'id');
       if(+id>0) notes[id]=dxiText(f);
     });
+    /* its endnotes: `enOf` the id one gets here, `ens` those marked, in
+       order */
+    var ends={},ens=[],enId='e'+Date.now().toString(36)+'w';
+    var ed=dxiXml(z,'word/endnotes.xml');
+    if(ed) Array.prototype.forEach.call(ed.getElementsByTagNameNS(DXI_W,'endnote'),function(f){
+      var id=dxiA(f,'id');
+      if(+id>0) ends[id]=dxiText(f);
+    });
+    function enMark(id){
+      return '<sup data-en="'+esc(id).replace(/"/g,'')+'">\u200b</sup>';}
     var cmts={};
     var cd=dxiXml(z,'word/comments.xml');
     if(cd) Array.prototype.forEach.call(cd.getElementsByTagNameNS(DXI_W,'comment'),function(c){
@@ -266,14 +277,16 @@
     if(pgp.off)
       lose('page of '+Math.round(wmm)+' × '+Math.round(hmm)+' mm (it comes in as '
         +pgp.label+')');
-    var lbm=null;
-    if(pgMar){
-      lbm={};
+    function margins(mar){
+      if(!mar) return null;
+      var m={};
       [['top','t'],['right','r'],['bottom','b'],['left','l']].forEach(function(e){
-        var v=+dxiA(pgMar,e[0]);
-        lbm[e[1]]=Math.round((isFinite(v)?Math.abs(v)/56.6929:25.4)*100)/100;
+        var v=+dxiA(mar,e[0]);
+        m[e[1]]=Math.round((isFinite(v)?Math.abs(v)/56.6929:25.4)*100)/100;
       });
+      return m;
     }
+    var lbm=margins(pgMar);
     var pw=pgp.w,ph=pgp.h;
     fxEnv.unit=ph/25.4*72/SW_REF_H;
     /* what we build */
@@ -285,6 +298,19 @@
       nObj:0,n:function(){return oidN++;},sec:function(){return secs.length-1;},
       pi:function(){return cur().ps.length;},
       paragraph:function(p){return paragraph(p);}};
+    /* The page the section being read is on: its own where it says one.
+       `spn` is its sectPr's place in allSect. */
+    var home={id:pgp.id,w:pw,h:ph,m:lbm},spn=0;
+    function onPage(q){
+      cxd.pw=pw=q.w;cxd.ph=ph=q.h;cxd.lbm=lbm=q.m;
+      cur().pg=q;
+    }
+    function pageOfSect(){
+      var sz=dxiKid(allSect[spn],'pgSz'),q=sz?dxuPage((+dxiA(sz,'w'))/56.6929,
+        (+dxiA(sz,'h'))/56.6929):null;
+      return {id:q?q.id:home.id,w:q?q.w:home.w,h:q?q.h:home.h,
+        m:margins(dxiKid(allSect[spn],'pgMar'))||home.m};
+    }
     /* bookmarks, and what links go to */
     var bmEnv={open:[],seen:{},map:{},hid:{},want:{}},bmIds={},bmPend='';
     function bmMark(el){
@@ -400,8 +426,14 @@
         if(css) wrap('<span style="'+css+'">','</span>');
         var hl=dxiA(dxiKid(pr,'highlight'),'val');
         var HL={yellow:'#fff59d',green:'#c8e6c9',cyan:'#b2ebf2',magenta:'#f8bbd0',
-          blue:'#bbdefb',red:'#ffcdd2',lightGray:'#e0e0e0',darkYellow:'#fff176'};
-        if(hl&&HL[hl]) wrap('<span data-hl="1" style="background-color:'+HL[hl]+'">','</span>');
+          blue:'#bbdefb',red:'#ffcdd2',lightGray:'#e0e0e0',darkYellow:'#fff176',
+          darkGreen:'#81c784',darkCyan:'#4dd0e1',darkMagenta:'#ce93d8',
+          darkBlue:'#90caf9',darkRed:'#ef9a9a',darkGray:'#bdbdbd'};
+        hl=HL[hl]||'';
+        /* a highlight in any other colour is the words' shading */
+        var shd=dxiA(dxiKid(pr,'shd'),'fill');
+        if(!hl&&/^[0-9a-f]{6}$/i.test(shd||'')&&!/^ffffff$/i.test(shd)) hl='#'+shd;
+        if(hl) wrap('<span data-hl="1" style="background-color:'+hl+'">','</span>');
       }
       var h='';
       dxiKids(r).forEach(function(c){
@@ -417,6 +449,9 @@
             st.fld.res=true;
             var lt=linkField(st.fld.code);
             if(lt){st.fld.a=1;mark(lt);}
+            /* an endnote's mark, or its note's number (JUNOVIEW.EN) */
+            var ce=/ADDIN JUNOVIEW\.EN\s+(\w+)\s*$/.exec(st.fld.code);
+            if(ce){mark(enMark(ce[1]));st.fld.skip=true;}
             /* and a reference of ours (JUNOVIEW.REF) as the token, a label
                (JUNOVIEW.LABEL) onto its paragraph */
             var cm2=/ADDIN JUNOVIEW\.(CITE|REF|LABEL)\s+(.+?)\s*$/.exec(st.fld.code);
@@ -467,7 +502,11 @@
             if(got2) st.pics.push(got2);
           }
         }
-        else if(ln==='endnoteReference') lose('endnote');
+        else if(ln==='endnoteReference'){
+          var eid=dxiA(c,'id');
+          if(ens.indexOf(eid)<0) ens.push(eid);
+          mark(enMark(enId+eid));
+        }
       });
       return done+(h?(o+h+cl):'');
     }
@@ -605,7 +644,7 @@
          picture are the words, then the picture's line */
       var wordless=out.length===1&&!paraPlain(out[0].h)
         .replace(/​|\u0002[^\u0002]*\u0002/g,'').trim()
-        &&!/data-fn/.test(out[0].h);
+        &&!/data-(?:fn|en)=/.test(out[0].h);
       /* a floating thing sits on its page, not on a line of its own; a
          paragraph that held only one stays, as Word keeps it */
       var inl=state.pics.filter(function(im){return !im.__float;});
@@ -615,6 +654,10 @@
         cur().imgs.push(im);
         if(!fl) out.push(paraNew({obj:im.oid,al:at.al||'c'},'​'));
       });
+      /* a caption, and an endnote's words of ours: read once all are in */
+      var snm=(sty.m[sid]||{}).name;
+      if(out[0]&&snm==='caption') out[0].cpt=1;
+      if(out[0]&&snm==='endnote text') out[0].ent=1;
       state.cms.forEach(function(cid){cur().cms.push({cid:cid,
         q:''});});
       return out;
@@ -633,8 +676,10 @@
             /* its page numbers are its own: the first's, where one runs on
                from another on the same page */
             cur().pr=cur().pr||spr;
+            colsOf(spr);spn++;
             if(runsOn(spr)) return;   /* columns' change, not a new page */
             secs.push({ps:[],imgs:[],cms:[]});
+            onPage(pageOfSect());
           }
         }
         else if(ln==='tbl') table(el).forEach(function(p){cur().ps.push(p);});
@@ -643,11 +688,29 @@
         else if(ln==='bookmarkStart'||ln==='bookmarkEnd') bmPend+=bmMark(el);
       });
     }
+    /* its columns: those of all of it, or none where they change on the way */
+    function colsOf(spr){
+      var n=Math.min(3,+dxiA(dxiKid(spr,'cols'),'num')||1),s=cur();
+      s.cols=s.cols&&s.cols!==n?1:n;
+    }
+    onPage(pageOfSect());
     walk(body);
     cur().pr=cur().pr||finalSect;
+    colsOf(finalSect);
+    pw=home.w;ph=home.h;lbm=home.m;
     secs=secs.filter(function(s,i){return s.ps.length||i===0;});
     secs.forEach(function(s){lbBmFromMarks(s.ps,bmEnv);});
     lbBmLinksIn(secs,bmEnv);
+    /* Word's endnotes at the end, under their heading, as they are here */
+    if(ens.length){
+      var endPs=secs[secs.length-1].ps;
+      endPs.push(paraNew({st:'enh'},'Notes'));
+      ens.forEach(function(id){
+        endPs.push(paraNew({st:'en'},enMark(enId+id)+'\u00a0'
+          +esc(ends[id]||'')));});
+    }
+    secs.forEach(function(s){dxiCaptions(s);dxiLists(s.ps);});
+    dxiListLinks(secs);
     /* the header and footer: the last section's, and one it does not say
        is the one of the section before, as Word reads it. `type` is
        'default' (every page's, or the odd pages'), 'even', or 'first': the
@@ -778,6 +841,13 @@
       pst=(pst!=null&&+pst>=0&&+pst<=9999)?Math.floor(+pst):null;
       if(pst===1&&!i) pst=null;
       if(pf||pst!=null) lbPnPut(pr,id,pf,pst);
+      /* its own paper, margins, columns and first page (57h7) */
+      var q=s.pg||home,own={};
+      if(q.id!==home.id){own.pg=q.id;sl.page=q.id;}
+      if(q.m&&home.m&&!lbSpSame(q.m,home.m)) own.m=q.m;
+      if(s.cols>1) own.cols=s.cols;
+      if(i&&s.pr&&dxiOn(s.pr,'titlePg')) own.fp=1;
+      if(Object.keys(own).length){pr.lbsp=pr.lbsp||{};pr.lbsp[id]=own;}
       /* the comments on this section's words, on its first page */
       s.cms.forEach(function(e){
         var c=cmts[e.cid];
@@ -787,6 +857,11 @@
         if(m) q=paraPlain(m[1]).replace(/\s+/g,' ').trim().slice(0,80);
         var cm={id:'c'+Date.now().toString(36)+e.cid,text:c.paras[0]||'(no words)',
           t:c.t,cm:cmMap[e.cid],q:q||'words'};
+        /* resolved, as it goes out (57j) */
+        if(/^\[Resolved\] /.test(cm.text)){cm.text=cm.text.slice(11);cm.done=1;}
+        /* on words since deleted, as it goes out (57j) */
+        m=/^on “([^”]*)”, since removed: ([\s\S]*)$/.exec(cm.text);
+        if(m){cm.q=m[1];cm.text=m[2];}
         if(c.by&&c.by!=='Junoview') cm.by=c.by.slice(0,60);
         if(c.paras.length>1) cm.re=c.paras.slice(1).map(function(t){return {text:t,t:c.t};});
         sl.comments=(sl.comments||[]).concat([cm]);
@@ -798,6 +873,97 @@
     return {pr:pr,lost:Object.keys(lost).map(function(k){
       return lost[k]+' '+k+(lost[k]===1||/\(/.test(k)?'':'s');}),pics:pics,
       secs:secs.length,pend:pend};
+  }
+  /* `h` with the first `n` letters of its words taken off */
+  function dxiCut(h,n){
+    var t=document.createElement('template');t.innerHTML=h;
+    var w=document.createTreeWalker(t.content,NodeFilter.SHOW_TEXT),x;
+    while(n>0&&(x=w.nextNode())){
+      var k=Math.min(n,x.nodeValue.length);
+      x.nodeValue=x.nodeValue.slice(k);n-=k;
+    }
+    return t.innerHTML;
+  }
+  /* A caption's own words follow "Table 2." or "Figure 2:", which is a
+     number here, counted and not typed. One over a table is the table's
+     caption; one under a picture in line is tied to the picture. */
+  var DXI_CAP=/^\s*[^\s\d]+\s+[\dIVXivx]+(?:[.\u2013-]\d+)*(?:\s*[.:)|\u2013\u2014-])?\s*/;
+  function dxiCaptions(s){
+    var ps=s.ps;
+    for(var i=0;i<ps.length;i++){
+      var p=ps[i],nx=ps[i+1],pv=ps[i-1],m;
+      if(!p.cpt) continue;
+      delete p.cpt;
+      m=DXI_CAP.exec(paraPlain(p.h));
+      if(!m) continue;
+      if(nx&&nx.tbl){
+        ps[i]=paraNew({st:'tcap',lbl:p.lbl,al:p.al},dxiCut(p.h,m[0].length));
+        continue;
+      }
+      var im=pv&&pv.obj&&s.imgs.filter(function(o){return o.oid===pv.obj;})[0];
+      if(!im||im.cap||/data-(?:cm|fn|en)=|\u0002/.test(p.h)) continue;
+      var h=dxiCut(p.h,m[0].length),cap={k:'text',x:im.x,y:im.y+im.h+1,w:im.w,
+        size:1.2,style:'caption',i:1,color:'@quiet',bg:0,
+        text:'Figure {fig}. '+paraPlain(h)};
+      if(/</.test(h)) cap.html='Figure {fig}. '+h;
+      if(p.al==='r') cap.align='right'; else if(p.al==='c') cap.align='center';
+      im.cap=cap.capOf=figId();
+      if(p.lbl) im.lbl=p.lbl;
+      s.imgs.push(cap);
+      ps.splice(i,1);i--;
+    }
+  }
+  /* what a list's heading heads, by what is under it: the contents, the
+     figures, the tables, the endnotes. Word has one style for them all. */
+  function dxiLists(ps){
+    for(var i=ps.length-1;i>=0;i--){
+      var p=ps[i],nx=ps[i+1]||{},w=paraPlain(p.h).replace(/\u200b/g,'');
+      if(p.st==='lof'&&(/^\s*table\b/i.test(w)||nx.st==='lot')) p.st='lot';
+      if(p.ent&&/^\s*<sup data-en=/.test(p.h)) p=ps[i]=paraNew({st:'en'},p.h);
+      delete p.ent;
+      if(p.st!=='toch') continue;
+      if(nx.st==='lof'||nx.st==='lot') p.st=nx.st+'h';
+      else if(nx.st==='en') p.st='enh';
+      else if(/^abbreviations$/i.test(w.trim())) p.st='abbh';
+    }
+  }
+  /* A line of the contents, or of a list of figures or tables, that Word
+     gave no link goes to the heading or caption it names. The link is what
+     draws its row of dots. */
+  function dxiListLinks(secs){
+    var to=[],taken={};
+    function words(h){
+      return paraPlain(h).replace(/[\s\u200b]+/g,' ').trim();}
+    function add(k,o,h){to.push({k:k,o:o,w:words(h)});}
+    secs.forEach(function(s){
+      s.ps.forEach(function(p){
+        refNames(p.lbl).forEach(function(n){taken[n]=1;});
+        if(/^h[123]$/.test(p.st||'')) add('toc',p,p.h);
+        else if(p.st==='tcap') add('lot',p,p.h);
+      });
+      s.imgs.forEach(function(o){
+        refNames(o.lbl).forEach(function(n){taken[n]=1;});
+        var c=o.cap&&s.imgs.filter(function(x){return x.capOf===o.cap;})[0];
+        if(c) add('lof',o,String(c.html||esc(c.text))
+          .replace(/^Figure \{fig\}\. /,''));
+      });
+    });
+    secs.forEach(function(s){s.ps.forEach(function(p){
+      var k=/^(toc)[123]$|^(lof|lot)$/.exec(p.st||''),m,t,n;
+      if(!k||/<a\b/.test(p.h)) return;
+      m=/^([\s\S]*\S)\s*\t\s*([^\t]*)$/.exec(paraPlain(p.h));
+      if(!m) return;
+      k=k[1]||k[2];
+      n=words(esc(k==='toc'?m[1]:m[1].replace(DXI_CAP,'')));
+      t=to.filter(function(x){return x.k===k&&x.w===n;})[0];
+      if(t&&!t.o.lbl){
+        t.o.lbl=refUnique(refSlug({toc:'sec:',lof:'fig:',lot:'tab:'}[k],[n]),
+          taken);
+        taken[t.o.lbl]=1;
+      }
+      p.h='<a data-to="h:'+(t?refNames(t.o.lbl)[0]:'sec:gone')+'">'
+        +esc(m[1].trim())+'</a>'+esc(m[2].trim());
+    });});
   }
   /* The number a numbered heading goes out with is words before it (57j).
      Where every heading has the one it would be given, the words go and

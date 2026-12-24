@@ -1165,7 +1165,7 @@
   function cbBlankOut(a,editing){
     if(editing||String(a.text||'').trim()) return false;
     if(mode==='view'&&!printAll&&pres&&pres.cbLive) return false;
-    return !(typeof cbOuts!=='undefined'&&cbOuts.get(a));
+    return !(typeof cbOuts!=='undefined'&&cbRunOf(a));
   }
   function codeBoxEl(layer,s,a,i,editing){
     var T=cbTheme(a.cth),L=cbLangOr(a.lang);
@@ -1302,6 +1302,10 @@
      step. showFmt calls cbDeckSync and cbTabSync for the values. */
   function cbCodeOnly(fn){return function(x){if(x&&x.k==='code') fn(x);};}
   function cbTabSync(a){
+    /* Run, or Stop for the box this one is */
+    var rb=$('#cb-run'),o=cbRunOf(a),busy=!!o&&o.state!=='done';
+    if(rb&&cbRunnable(a)&&rb.classList.contains('busy')!==busy)
+      cbRunLook(rb,a);
     var rc=$('#cb-runclick');
     if(rc) rc.setAttribute('aria-pressed',String(!!cbRunClick(a)));
     /* Ordinary Text > Code text never exposes this switch. For a runnable

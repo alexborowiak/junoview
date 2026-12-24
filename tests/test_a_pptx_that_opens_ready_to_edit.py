@@ -63,6 +63,8 @@ def test_it_is_written_as_the_presentation_is_called(tmp_path):
 
 def test_an_export_never_replaces_a_file(tmp_path):
     """The earlier one may be open in PowerPoint, or be last week's."""
+    slash = write_export(tmp_path, "Q1/Q2: ice.pptx", _b64(_pptx_bytes()))
+    assert slash.name == "Q1-Q2- ice.pptx"
     first = write_export(tmp_path, "talk.pptx", _b64(_pptx_bytes()))
     second = write_export(tmp_path, "talk.pptx", _b64(_pptx_bytes()))
     third = write_export(tmp_path, "talk.pptx", _b64(_pptx_bytes()))

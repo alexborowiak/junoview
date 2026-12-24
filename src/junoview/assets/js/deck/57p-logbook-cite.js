@@ -134,6 +134,9 @@
     return String(t||'').replace(/^\s*(?:\[\d+\]|\d+\.)\s*/,'')
       .replace(/(\d{4})[a-z](?![a-z0-9])/g,'$1').replace(/\s+/g,' ').trim();
   }
+  /* the entries lists have held that were the library's own: one whose
+     source has since been edited or removed is not one edited by hand */
+  var lbBibMine={};
   /* the entries a list should hold, given the ones it has (their words),
      or null to leave it; `st`: the style they were written in */
   function lbBibWant(have,st){
@@ -142,6 +145,7 @@
       return String(a||'').replace(/\s+/g,' ').trim()
         ===String(b||'').replace(/\s+/g,' ').trim();}
     if(!want.length) want=[{text:'',html:''}];
+    want.forEach(function(w){lbBibMine[lbBibKey(w.text)]=1;});
     if(want.length===have.length
        &&want.every(function(w,i){return same(w.text,have[i]);})) return null;
     known['']=known[lbBibKey(LB_BIB_NONE)]=1;
@@ -150,7 +154,8 @@
         known[lbBibKey(citeStyleHouse(s)?csText(citeStyleEntry(s,lib[k],''))
           :bibFormat(lib[k]))]=1;});
     });
-    return have.every(function(h){return known[lbBibKey(h)];})?want:null;
+    return have.every(function(h){
+      var k=lbBibKey(h);return known[k]||lbBibMine[k];})?want:null;
   }
   /* the words over the list: the style's own, or References */
   function lbBibHead(st){
@@ -167,8 +172,9 @@
   function lbBibFollow(tx,st){
     var ps=tx?$$('p[data-st="bib"]',tx):[],did=false;
     if(ps.length){
+      /* (a list with the caret in it waits, unless its style changed) */
       var s=window.getSelection(),
-        at=s&&s.rangeCount&&document.activeElement===tx?s.anchorNode:null,
+        at=!st&&s&&s.rangeCount&&document.activeElement===tx?s.anchorNode:null,
         want=at&&ps.some(function(p){return p.contains(at);})?null
           :lbBibWant(ps.map(function(p){return p.textContent;}),st);
       if(want){
@@ -220,23 +226,20 @@
       markDirty(true);
     });
   }
-  /* the style changed, from `st`: the marks and the list in the new one */
+  /* the style changed, from `st`, or the sources did: the marks and the
+     list written anew */
   function lbBibStyled(st){
     var tx=lbTx();
     if(!tx){lbBibOthers(null,st);return;}
+    var c=lbCaretGet();
+    /* a text that is not being typed in has no commit of its own. Opened
+       before the list is written, since opening draws the stored words */
+    if(!tx.isContentEditable&&tx._beginEdit
+       &&tx.querySelector('p[data-st="bib"]')) tx._beginEdit();
     lbCiteDecorate(tx);
     if(lbBibFollow(tx,st)&&tx.__jvFlush) tx.__jvFlush();
-    else if(!tx.isContentEditable) lbBibStore(tx);
-    lbSettleSoon(0);
-  }
-  /* (a text that is not being typed in has no commit of its own) */
-  function lbBibStore(tx){
-    if(!tx.querySelector('p[data-st="bib"]')) return;
-    var c=lbCaretGet();
-    if(tx._beginEdit) tx._beginEdit();
-    if(tx.__jvJ) tx.__jvJ.dirty=true;
-    if(tx.__jvFlush) tx.__jvFlush();
     if(c) lbCaretPut(c);
+    lbSettleSoon(0);
   }
   function lbCiteStyleShow(){
     var ls=$('#lb-cite-style'),st=citeCfg().style;
@@ -253,11 +256,7 @@
     var lines=bibListParts().map(function(x){return x.html;});
     var html='<p data-st="bibh">'+esc(lbBibHead(citeCfg().style))+'</p>'+(lines.length?lines:['<br>'])
       .map(function(l){return '<p data-st="bib">'+l+'</p>';}).join('');
-    var ps=paraEls(tx),f=-1,l=-1;
-    ps.forEach(function(p,k){
-      var st=p.getAttribute('data-st')||'';
-      if(st==='bibh'||st==='bib'){if(f<0) f=k;l=k;}
-    });
+    var ps=paraEls(tx),old=lbListOld(ps,/^bibh?$/,/^bib$/),f=old.length?0:-1;
     if(f<0&&!lines.length){
       toast('There is nothing to list yet. Cite a source first '
         +'(References › Insert citation)',6000);
@@ -266,11 +265,8 @@
     var spot=f<0?lbListSpot(tx,ps):null;
     var tpl=document.createElement('template');tpl.innerHTML=html;
     edOp(tx,function(){
-      if(f>=0){
-        var anchor=ps[l].nextSibling;
-        for(var k=f;k<=l;k++) ps[k].remove();
-        tx.insertBefore(tpl.content,anchor);
-      } else lbListPut(tx,tpl.content,ps[spot.at],spot.before);
+      if(f>=0) lbListSwap(tx,tpl.content,old);
+      else lbListPut(tx,tpl.content,ps[spot.at],spot.before);
     });
     paraDecorate(tx);
     if(f<0) lbListAfter(tx,/^bib/);

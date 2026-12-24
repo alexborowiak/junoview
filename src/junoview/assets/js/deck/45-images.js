@@ -598,7 +598,8 @@
     list.innerHTML='';
     var rows=imgSurvey(cur);
     if(!rows.length){
-      list.innerHTML='<div class="selpane-empty">None on this slide.</div>';
+      list.innerHTML='<div class="selpane-empty">None on this '
+        +(isStarboard()?'board':'slide')+'.</div>';
       return;
     }
     rows.forEach(function(r){list.appendChild(imgRow(r));});
@@ -616,8 +617,8 @@
       var d=document.createElement('details');d.className='img-sec';
       d.open=true;
       var sm=document.createElement('summary');
-      sm.textContent='Slide '+slideNo(si)+' — '
-        +(String(slideTitle(s)||'').trim()||'untitled').slice(0,60)
+      sm.textContent=(isStarboard()?'Board':'Slide '+slideNo(si)+' — '
+        +(String(slideTitle(s)||'').trim()||'untitled').slice(0,60))
         +', '+rows.length;
       d.appendChild(sm);
       var grid=document.createElement('div');grid.className='img-rows';
@@ -628,8 +629,8 @@
       body.appendChild(d);
     });
     var sub=$('#img-ov-sub');
-    if(sub) sub.textContent=total?(total+' on '+withAny+' slide'
-      +(withAny===1?'':'s')):'';
+    if(sub) sub.textContent=!total?'':total+' on '+(isStarboard()?'the board'
+      :withAny+' slide'+(withAny===1?'':'s'));
     if(!total)
       body.innerHTML='<div class="selpane-empty">No pictures in this '
         +(kindWord(presKind(pres))||'presentation')+'.</div>';
@@ -1798,10 +1799,12 @@
     if(btn&&btn.setAttribute) btn.setAttribute('aria-expanded','true');
     overlayStack.push({btn:btn,menu:menu});
     /* a ribbon row that slides is a scroll box, which would cut a menu
-       hung from its button; once floated a menu is always placed anew */
+       hung from its button, and one near the window's edge would run past
+       it; once floated a menu is always placed anew */
     var bar=btn&&menu.closest&&menu.closest('#edit-tools');
-    if(bar&&(menu._slid||bar.classList.contains('rbn-slides')
-       &&getComputedStyle(menu).position==='absolute')){
+    if(bar&&(menu._slid||getComputedStyle(menu).position==='absolute'
+       &&(bar.classList.contains('rbn-slides')
+         ||menu.getBoundingClientRect().right>window.innerWidth-4))){
       menu._slid=true;floatMenu(btn,menu);}
     overlaySync();
   }
@@ -1951,13 +1954,21 @@
      ends, as in any program's menus; from the menu's own button Down goes
      to the first row. A field in the menu keeps its own arrows. */
   function overlayArrowKey(e){
+    if(overlayNow) menuArrowKey(e,overlayNow.menu,overlayNow.btn);
+  }
+  /* `btn` is the menu's button. With the keyboard on the slide, or on
+     nothing, the open menu takes the arrows: they must not move what is
+     selected behind it. A menu at the pointer (floatAt) has no button and
+     takes them wherever the keyboard was. */
+  function menuArrowKey(e,m,btn){
     var k=e.key;
-    if(!overlayNow||e.altKey||e.ctrlKey||e.metaKey) return;
+    if(e.altKey||e.ctrlKey||e.metaKey) return;
     if(k!=='ArrowDown'&&k!=='ArrowUp'&&k!=='Home'&&k!=='End') return;
-    var m=overlayNow.menu,a=document.activeElement;
+    var a=document.activeElement;
     if(!m||m.hidden||!a) return;
     var inMenu=m.contains(a);
-    if(!inMenu&&a!==overlayNow.btn) return;
+    if(inMenu?!!a.closest('.ck-grid'):(btn&&a!==btn
+      &&a!==document.body&&a.id!=='deck-stage')) return;
     if(inMenu&&(a.isContentEditable||(/^(textarea|select)$/i.test(a.tagName))
        ||(a.tagName==='INPUT'&&!/^(radio|checkbox|button)$/.test(a.type))))
       return;
@@ -2021,6 +2032,100 @@
       e.preventDefault();e.stopPropagation();
       sheetClose(sh);
     },true);
+  }
+  /* ---- The keyboard stays with what is in front ----
+     The page behind an open sheet or dialog is covered but not inert, and
+     a menu or panel sits at the end of the page, far from its button in
+     Tab's order. So a Tab that lands on something the sheet covers goes to
+     the sheet's first control (Shift+Tab: its last), and Tab goes round an
+     open menu and its button. A control drawn over the sheet keeps the
+     keyboard. Escape that closes a sheet, or Enter on its Close or Cancel,
+     gives the keyboard back to the control it was opened from. */
+  var KEY_SHEETS=SHEETS+',.aa-dlg,.eq-dlg,'
+    +'.deck-overview,.deck-dlg,.col-pick,.pfp-pop,.jn-modal,'
+    +'.auto-slides-dialog,.presentation-hub,.opendlg';
+  var keyTab=0,                    /* 1 or -1 while a Tab is being done */
+    keyOut=null;                   /* the last control used behind a sheet */
+  function keyStops(box){
+    return [].slice.call(box.querySelectorAll('button,a[href],input,select,'
+      +'textarea,summary,[tabindex],[contenteditable="true"]'))
+      .filter(function(n){
+        return !n.disabled&&n.tabIndex>=0&&n.getClientRects().length>0
+          &&getComputedStyle(n).visibility!=='hidden';});
+  }
+  /* the sheet drawn over the middle of the window */
+  function keySheet(){
+    var t=document.elementFromPoint(window.innerWidth/2,window.innerHeight/2);
+    return t&&t.closest?t.closest(KEY_SHEETS):null;
+  }
+  function keyCovered(t,sheet){
+    var r=t.getBoundingClientRect(),
+      h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return !h||h===sheet||sheet.contains(h);
+  }
+  function keyFocus(e){
+    var t=e.target;
+    if(!t||t.nodeType!==1) return;
+    var sheet=keySheet(),dir=keyTab;
+    if(!sheet) keyOut=t;
+    if(!dir) return;
+    keyTab=0;
+    var o=overlayNow,to=null,st;
+    if(sheet){
+      if(sheet.contains(t)||!keyCovered(t,sheet)) return;
+      st=keyStops(sheet);
+      to=st[dir>0?0:st.length-1];
+    } else if(o&&!o.menu.hidden&&o.btn&&o.btn.isConnected
+        &&!o.menu.hasAttribute('data-stays')){
+      if(overlayStack.some(function(x){return x.menu.contains(t);})) return;
+      var was=e.relatedTarget;
+      if(was&&o.menu.contains(was)) to=o.btn;
+      else if(was===o.btn){
+        st=keyStops(o.menu);to=st[dir>0?0:st.length-1];}
+    }
+    if(to&&to!==t) try{to.focus();}catch(err){}
+  }
+  /* From the last control the browser would leave the page: round to the
+     first, or to the menu's button. (Tab is a character in a textarea.) */
+  function keyRound(e,dir){
+    var a=document.activeElement,o=overlayNow,sheet=keySheet(),
+      box=sheet||(o&&!o.menu.hidden&&o.btn&&o.btn.isConnected
+        &&!o.menu.hasAttribute('data-stays')?o.menu:null);
+    if(!box||!a||!box.contains(a)||a.tagName==='TEXTAREA'
+      ||a.isContentEditable) return;
+    var st=keyStops(box);
+    if(a!==st[dir>0?st.length-1:0]) return;
+    e.preventDefault();
+    (sheet?st[dir>0?0:st.length-1]:o.btn).focus();
+  }
+  function keyBoot(){
+    window.addEventListener('keydown',function(e){
+      if(e.key==='Tab'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+        keyTab=e.shiftKey?-1:1;
+        setTimeout(function(){keyTab=0;},0);
+        keyRound(e,keyTab);
+        return;
+      }
+      var a=document.activeElement;
+      if(e.key!=='Escape'&&!((e.key==='Enter'||e.key===' ')&&a
+        &&a.tagName==='BUTTON'&&(/-(close|cancel|x)$/.test(a.id)
+          ||/^\s*(Close|Cancel)\s*$/.test(a.getAttribute('aria-label')
+            ||a.textContent)))) return;
+      var sheet=keySheet(),to=keyOut;
+      if(!sheet||!to) return;
+      /* a button's Enter is its click, and Space clicks as it comes up */
+      setTimeout(function(){
+        /* (a control just hidden is still the active one until the page
+           is next drawn) */
+        var n=document.activeElement;
+        if((n&&n!==document.body&&n.getClientRects().length)||keySheet()
+          ||!to.isConnected||to.isContentEditable||to.disabled||!to.getClientRects().length)
+          return;
+        if(typeof lbCaretBack==='function'&&lbCaretBack()) return;
+        try{to.focus();}catch(err){}
+      },e.key===' '?160:0);
+    },true);
+    document.addEventListener('focusin',keyFocus,true);
   }
   /* Open/close for the worded dropdowns below and the drawn ones (line
      style, weight, ends, route): registration with the overlay owner,

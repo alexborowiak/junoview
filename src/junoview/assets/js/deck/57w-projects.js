@@ -1534,9 +1534,10 @@
     }
     if(!u.files.length&&!u.members.length&&!u.dirs.length){go();return;}
     askYes({title:'Delete the folder “'+projBase(path)+'”?',
-      what:(u.files.length?('The '+u.files.length+' file'
-        +(u.files.length===1?'':'s')+' in it (pictures, references) are '
-        +'deleted. '):'')+(u.members.length?(u.members.length===1
+      what:(u.files.length?(u.files.length===1
+        ?'The picture or other file in it is deleted. '
+        :'The '+u.files.length+' files in it (pictures, references) are '
+          +'deleted. '):'')+(u.members.length?(u.members.length===1
         ?'The presentation, logbook or starboard in it is kept and moves '
           +'up a folder. '
         :'The '+u.members.length+' presentations, logbooks or starboards '
@@ -1952,6 +1953,8 @@
     var f=projFile(bn,id);
     if(!f) return;
     var pic=projKindOf(f)==='image',nid=projNewId();
+    /* a picture's notes go with it (57y2) */
+    var notes=(projRec(bn).pnotes||{})['f:'+id];
     var snaps={};
     [bn,to].forEach(function(n){var j=folderSnap(n);if(j) snaps[n]=j;});
     (pic?projBlobGet(id):Promise.resolve(null)).then(function(d){
@@ -1962,6 +1965,8 @@
           var o=deep(f);o.id=nid;delete o.data;delete o.from;
           o.path=path=projFreePath(r,projBase(f.path));
           r.files.push(o);
+          if(notes){
+            r.pnotes=r.pnotes||{};r.pnotes['f:'+nid]=deep(notes);}
         });
         projDirty(to,nid);
         if(move){

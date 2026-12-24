@@ -50,7 +50,8 @@
   }
   function cmtWhere(s,c){
     /* on words of a logbook */
-    if(c&&c.cm) return 'on “'+(c.q||'words')+'”';
+    if(c&&c.cm) return 'on “'+(c.q||'words')+'”'
+      +(lbCmtSec(c.cm)==null?', since removed':'');
     var i=cmtIdx(s,c);
     if(i>=0) return 'on '+itemLabel(s,i);
     return c&&c.oid?'on an object since removed':'on the '+cmtUnit();
@@ -259,6 +260,17 @@
     if(layer) cmtMount(layer,pres.slides[cur]);
     cmtRender();
     if(typeof renderFilm==='function') renderFilm();
+  }
+  /* what each card says its comment is on, after its words were deleted
+     or brought back */
+  function cmtWhereSync(){
+    var cards=$$('#compane .cmt-card');
+    if(!cards.length) return;
+    (pres.slides||[]).forEach(function(s){cmtList(s).forEach(function(c){
+      if(c&&c.cm) cards.forEach(function(k){
+        var b=k.dataset.cm===c.id&&k.querySelector('.cmt-link'),
+          w=b?cmtWhere(s,c):'';
+        if(b&&b.textContent!==w) b.textContent=w;});});});
   }
   /* typing in the pane is not interrupted by a redraw of it */
   function cmtBusy(){

@@ -113,13 +113,20 @@
     return cs+(e?' \u00d7 10'+String(e).split('').map(function(d){
       return TBL_SUP[d]||d;}).join(''):'');
   }
+  /* the mark before a cell's number and the unit after it, as typed */
+  function tableMarks(v){
+    var m=/^[\s\u00a0]*\(?\s*[-\u2212+]?\s*([$\u00a3\u20ac]?)\s*(?:[0-9,.\s\u00a0]*[0-9])(\s*(?:%|[a-zA-Z\u00b0\u00b5\/\u00b2\u00b3]{0,6}))\s*\)?[\s\u00a0]*$/
+      .exec(String(v==null?'':v));
+    return {pre:m?m[1]:'',suf:m&&m[2].trim()?m[2]:''};
+  }
   /* one cell, as it is READ. A number becomes its own column's number
      once the column says how numbers read (its decimals, a percentage,
      a separator, a unit): the same decimals, so the points line up under
      one another. Until then (dpSet false) a number is shown as it was
      typed. Anything the column cannot read as a number is left exactly
      as it was typed -- a footnote marker in a numeric column is still a
-     footnote marker. */
+     footnote marker. A cell's own unit stays, unless the column names
+     one: 5 kg at one decimal is 5.0 kg. */
   function tableFmtCell(v,m){
     if(!m||m.t!=='num') return v==null?'':String(v);
     var n=tableNum(v);
@@ -135,7 +142,9 @@
       if(m.thou) s=tableThou(s,m.sep);
       else if(m.sep==='.') s=s.replace('.',',');
     }
-    return (n<0?'−':'')+m.pre+s+((m.fmt==='pct')?'%':'')+m.suf;
+    var own=tableMarks(v);
+    return (n<0?'−':'')+(m.pre||own.pre)+s+((m.fmt==='pct')?'%':'')
+      +(m.suf||(m.fmt==='pct'&&/%/.test(own.suf)?'':own.suf));
   }
   /* ---- The footer (the "formulas" half) ------------------------------
      Five functions, over the column's own numbers, and no expression
@@ -157,17 +166,22 @@
     return !!(a&&Array.isArray(a.calc)&&a.calc.some(function(c){return c;}));
   }
   /* the footer row as display strings, or null when no column asks for
-     one. `count` is a count and never wears the column's unit. */
+     one. `count` is a count and never wears the column's unit; the rest
+     wear the unit every cell shares. */
   function tableCalcRow(a,metas){
     if(!tableHasCalc(a)) return null;
     var rows=tableRows(a),from=tableBodyFrom(a);
     return (metas||tableColMeta(a)).map(function(m,ci){
       var fn=(a.calc||[])[ci];
       if(!fn) return '';
-      var vals=[];
+      var vals=[],mk=null;
       for(var ri=from;ri<rows.length;ri++){
-        var num=tableNum((rows[ri]||[])[ci]);
-        if(num!=null) vals.push(num);
+        var raw=(rows[ri]||[])[ci],num=tableNum(raw);
+        if(num==null) continue;
+        vals.push(num);
+        var own=tableMarks(raw);
+        mk=!mk?own:{pre:mk.pre===own.pre?mk.pre:'',
+          suf:mk.suf===own.suf?mk.suf:''};
       }
       var got=tableCalcOne(vals,fn);
       if(got==null) return '';
@@ -175,8 +189,13 @@
       /* a computed number always reads at the column's decimals */
       var mm={};for(var k in m) mm[k]=m[k];
       mm.dpSet=true;
+      if(!mm.pre) mm.pre=mk.pre;
+      /* of cells typed 12% the result is a percentage already, not a
+         share */
+      var share=m.fmt==='pct'&&/%/.test(mk.suf);
+      if(!mm.suf&&!share) mm.suf=mk.suf;
       if(fn==='mean'&&Math.abs(got-Math.round(got))>1e-9&&m.dp<2) mm.dp=2;
-      return tableFmtCell(String(got),mm);
+      return tableFmtCell(got+(share?'%':''),mm);
     });
   }
   /* ---- Conditional format --------------------------------------------
@@ -693,6 +712,12 @@
     if(tblContrast(b,ink)>=3) return '';
     return tblContrast(b,page)>tblContrast(b,ink)?page:'';
   }
+  /* a rule is a share of a colour over whatever is under it: as the one
+     plain colour a .pptx takes, mixed over the page */
+  function tableRuleFlat(a,rule){
+    var m=/color-mix\(in srgb,(.+) (\d+)%,transparent\)/.exec(rule);
+    return m?tblMix(tokVal(m[1]),tblGround(a).page,(+m[2])/100):rule;
+  }
   /* one cell's fill, words and weight under the look -- '' where the look
      says nothing, so the table's own colours show through */
   function tableCellLook(a,L,ri,ci,head){
@@ -702,6 +727,11 @@
     if(a.band&&((ri-from)%2===1)) o.bg=L.band;
     if(a.first&&ci===0){o.b=true;if(L.first) o.bg=L.first;}
     return o;
+  }
+  /* a plain header's ground, .an-tbl th's share of the ink */
+  function tableHeadTint(a,L){
+    var g=tblGround(a);
+    return L.id==='lines'?'':tblMix(g.ink,g.page,.12);
   }
   /* every cell's resolved fill, words and weight, as rows: what the
      .pptx writes, so PowerPoint shows the table the slide does */
@@ -714,19 +744,14 @@
       return row.map(function(val,ci){
         var head=!!(a.thead&&ri===0);
         var o=tableCellLook(a,L,ri,ci,head);
+        if(head&&!o.bg) o.bg=tableHeadTint(a,L);
         var own=tableFillAt(a,ri,ci);
         var rl=head?null:tableRuleLook(a,ci,val,ranges[ci]);
         var rule=(rl&&rl.bg)||'';
         var ofp=fpCell(a,own);   /* its one colour, for what has one */
         if(ofp) own=fpFlat(ofp);
-        var bg=own?tokVal(own):(rule?'':o.bg);
-        /* a rule is a share of a colour over whatever is under it; the
-           .pptx needs a plain colour, so it is mixed over the page */
-        if(!own&&rule){
-          var m=/color-mix\(in srgb,(.+) (\d+)%,transparent\)/.exec(rule);
-          if(m) bg=tblMix(tokVal(m[1]),tblGround(a).page,(+m[2])/100);
-        }
-        var ink=own?(tableInkOver(a,own)||o.ink):o.ink;
+        var bg=own?tokVal(own):(rule?tableRuleFlat(a,rule):o.bg);
+        var ink=(own||rule)?(tableInkOver(a,own||bg)||o.ink):o.ink;
         if(rl&&rl.ink) ink=tblHex(rl.ink)||ink;
         /* and a cell's own words and weight (a.inks, a.bolds), as drawTable
            puts them over all of that */

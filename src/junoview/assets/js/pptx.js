@@ -839,7 +839,8 @@ window.JunoPptx = (function () {
     });
     var looks = item.looks || null;
     var body = rows.map(function (row, ri) {
-      var head = item.thead && ri === 0 && !spans;
+      /* under the group row, the header is the second row */
+      var head = item.thead && ri === (spans ? 1 : 0);
       var groupRow = !!spans && ri === 0;
       var cells = [];
       var ci;
@@ -1481,7 +1482,7 @@ window.JunoPptx = (function () {
     var y2 = '<c:valAx><c:axId val="444444444"/>'
       + chartScaling(false, item.y2min, item.y2max)
       + '<c:delete val="0"/><c:axPos val="r"/>' + chartAxTitle(item, item.y2lab)
-      + NO_TICKS + '<c:crossAx val="333333333"/><c:crosses val="max"/></c:valAx>';
+      + NO_TICKS + ax + '<c:crossAx val="333333333"/><c:crosses val="max"/></c:valAx>';
     return x + y + x2 + y2;
   }
   /* the rules the slide draws behind the marks, when the spec says what
@@ -2079,9 +2080,16 @@ window.JunoPptx = (function () {
     var errCol = function (se) { return chartCol(series.length + idx(se)); };
     var cats = '<c:cat><c:strRef>' + chartStrCache('A', item.cats)
       + '</c:strRef></c:cat>';
+    /* a negative share is no slice on the slide; PowerPoint would draw it
+       as large as its positive */
+    var slices = function (se) {
+      return !pieish ? se.ys : se.ys.map(function (v) {
+        return v == null ? v : Math.max(0, Number(v) || 0);
+      });
+    };
     var val = function (se) {
-      return '<c:val><c:numRef>' + chartNumCache(chartCol(idx(se)), se.ys)
-        + '</c:numRef></c:val>';
+      return '<c:val><c:numRef>' + chartNumCache(chartCol(idx(se)),
+        slices(se)) + '</c:numRef></c:val>';
     };
     var body = '';
     if (item.ct === 'pie') {
@@ -2097,7 +2105,8 @@ window.JunoPptx = (function () {
           + '<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/>'
           + '<c:showSerName val="0"/><c:showPercent val="1"/>'
           + '<c:showBubbleSize val="0"/></c:dLbls>' : '')
-        + cats + '<c:val><c:numRef>' + chartNumCache(chartCol(pieAt), se0.ys)
+        + cats + '<c:val><c:numRef>' + chartNumCache(chartCol(pieAt),
+          slices(se0))
         + '</c:numRef></c:val></c:ser></c:pieChart>';
     } else if (item.ct === 'doughnut') {
       /* a ring for each series, the first innermost, in the slide's own
@@ -2139,7 +2148,10 @@ window.JunoPptx = (function () {
               + cats + val(se)
               + '</c:ser>';
           }).join('')
-          + '<c:gapWidth val="' + (item.gap == null ? 60 : item.gap) + '"/>'
+          /* PowerPoint draws the right axis's bars over the left's: thinner,
+             they leave the ones behind them in sight */
+          + '<c:gapWidth val="' + (y2 ? Math.min(500, list.length * 250)
+            : item.gap == null ? 60 : item.gap) + '"/>'
           + (item.stack ? '<c:overlap val="100"/>' : '')
           + axIds(y2) + '</c:barChart>';
       }

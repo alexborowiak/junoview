@@ -36,8 +36,8 @@ def test_the_deck_that_did_not_fit_is_the_one_that_opens(out):
 
 
 def test_a_download_is_named_after_the_deck(out):
-    assert ("    a.download=(pres.name||(APP.order.length===1"
-            "?APP.order[0]:'project'))") in out
+    assert ("    a.download=spBase(APP.order.length===1"
+            "?APP.order[0]:'project')") in out
     # a file that fits still goes through the draft, as before
     assert ("    if(first.kept){\n"
             "      lsSet(PFX+'last',first.name,true);\n"

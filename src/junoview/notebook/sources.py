@@ -1142,7 +1142,10 @@ def _from_notebook(text: str, title: str | None = None,
     # outputs inside itself, so it has no files beside it to find.
     # Every producer takes the same keyword so doc_from_text does
     # not need to know which ones care.
-    return parse_notebook(json.loads(text), title=title)
+    nb = json.loads(text)
+    if not isinstance(nb, dict):
+        raise ValueError("this is not a notebook")
+    return parse_notebook(nb, title=title)
 
 
 #: suffix -> (what to call it, producer). The one place that says which

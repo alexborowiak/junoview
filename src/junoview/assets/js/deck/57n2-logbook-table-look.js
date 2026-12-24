@@ -812,7 +812,9 @@
     });
     if(keys.every(function(k,i){return k.i===i;})){
       toast('The rows are in that order already',4000);return;}
-    var land=lbTblPick();land=land&&land.G.at[K.r0][K.c0].el;
+    /* the caret stays where it was in its cell; several cells
+       highlighted leave it in the first */
+    var land=K.one?null:G.at[K.r0][K.c0].el;
     lbTblDo(K,function(){
       var end=body[body.length-1].nextSibling,host=body[0].parentNode;
       /* a page break before a row is the place's, not the row's */

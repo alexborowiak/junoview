@@ -130,12 +130,14 @@
   }
 
   /* ---- the kits, down the left -------------------------------------------- */
+  /* what the open file is called in the sheet's words */
+  function kitHere(){return kindWord(presKind(pres))||'presentation';}
   function kitRail(){
     var st=kitNow,rail=$('#kit-rail');
     rail.textContent='';
     rail.appendChild(kitBtn('plus','New brand kit','A plain kit to start from',function(){
         kitLeave(function(){kitMake(kitBlank('Brand kit'));});}));
-    rail.appendChild(kitBtn('styles','From this presentation','Its colours, '
+    rail.appendChild(kitBtn('styles','From this '+kitHere(),'Its colours, '
       +'fonts and text styles as they are now',function(){
         kitLeave(function(){kitMake(kitFrom(pres,pres.name));});}));
     rail.appendChild(kitBtn('upload','Import a kit','A .junoview-kit file from '
@@ -161,7 +163,7 @@
       b.appendChild(sw);
       b.appendChild(kitEl('span','kit-where',e.fresh?'Not saved yet'
         :[e.mine?'this browser':'',e.proj?'this project':'',
-          e.here?'this presentation':''].filter(Boolean).join(', ')
+          e.here?'this '+kitHere():''].filter(Boolean).join(', ')
             .replace(/^./,function(x){return x.toUpperCase();})));
       b.addEventListener('click',function(){
         if(k.id===st.id) return;
@@ -446,8 +448,8 @@
         kitAddPics(list,k).then(function(){kitTouch(true);});});}));
     var here=picAddedRows().filter(function(x){return x.k==='inside'
       &&/^data:image\//.test(x.src||'');});
-    if(here.length) r.appendChild(kitBtn('film','From this presentation',
-      'The pictures on its slides, to pick from',function(){
+    if(here.length) r.appendChild(kitBtn('film','From this '+kitHere(),
+      'The pictures in it, to pick from',function(){
         kitPicsFrom(here,k);}));
     s.appendChild(r);
   }
@@ -583,13 +585,13 @@
     f.appendChild(sv);
     var older=mine&&!kitSame(pres.kit,k);
     if(!mine||older){
-      var g=kitBtn('styles',mine?'Update this presentation'
-        :'Give to this presentation',mine?'Update from the kit':'Its '
-        +'colours, fonts and text styles become this presentation’s',kitGo,
+      var g=kitBtn('styles',(mine?'Update this ':'Give to this ')+kitHere(),
+        mine?'Update from the kit':'Its colours, fonts and text styles '
+        +'become this '+kitHere()+'’s',kitGo,
         'primary');
       g.id='kit-give';
       f.appendChild(g);
-    } else f.appendChild(kitEl('span','mg-say','This presentation uses this kit'));
+    } else f.appendChild(kitEl('span','mg-say','This '+kitHere()+' uses this kit'));
   }
   function kitSave(then){
     var st=kitNow,k=kitNorm(st.work);
@@ -618,7 +620,7 @@
       var nb=$('#kit-name-boxes');
       var r=kitGive(k,{keepPage:!themeTakesPage(),name:!!(nb&&nb.checked)});
       kitDraw();
-      toast('“'+k.name+'” given to this presentation'
+      toast('“'+k.name+'” given to this '+kitHere()
         +(r.n?': '+r.n+' text box'+(r.n===1?'':'es')+' in its styles':'')
         +(r.named?', '+r.named+' styled for the first time':'')
         +'. Ctrl+Z takes the kit off again',7000);
@@ -632,7 +634,7 @@
     kitSync();
     markDirty();refresh();
     kitDraw();
-    toast('This presentation no longer uses a brand kit. Its look stays',5000);
+    toast('This '+kitHere()+' no longer uses a brand kit. Its look stays',5000);
   }
   function kitAskDelete(){
     var st=kitNow,k=st.work;

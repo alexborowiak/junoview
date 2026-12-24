@@ -1586,7 +1586,7 @@ def test_the_export_is_markdown_because_it_has_to_travel(out):
     assert "L.push('# '+(pres.name||'Untitled presentation'));" in out
     assert "L.push('### '+slideNo(i)+'. '+(revHeading(sl)||'(untitled)'));" \
         in out
-    assert "a.download=(pres.name||'deck')+'.review.md';" in out
+    assert "a.download=spBase('deck')+'.review.md';" in out
     # in reading order, not storage order
     assert "orderedIdx(sl).forEach(function(j){" in out
 

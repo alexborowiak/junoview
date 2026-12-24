@@ -647,12 +647,37 @@
     citeEntryForm(key,old,{taken:function(k){return !!lib[k];}},function(k,ent){
       /* an edited reference is written back where it is kept: the file's
          own, the project's .bib or the global references */
-      var into=key?citePutBack(key,ent):citeKeep(k,ent);
-      markDirty();renderSlide();citePaneSync();
+      var into=citeLibStep(function(){
+        return key?citePutBack(key,ent):citeKeep(k,ent);});
       toast((key?'Reference saved':('Added — cite it as [@'+k+']'))
         +(into==='bib'||into==='project'?' (in the project’s references file)'
           :into==='global'?' (in the global references)':''));
     });
+  }
+  /* The sources changed by `fn`: the citations and a logbook's list of
+     references are read again. With the caret in a logbook's words Ctrl+Z
+     is the words' own, so there the change is a step of theirs, list and
+     all, as a change of style is (citeStyleSet). */
+  function citeLibStep(fn){
+    var lb=isLogbook(),of=pres,out,el,was,now;
+    function kept(){return JSON.stringify([pres.bib||{},pres.bibg||null]);}
+    if(lb){lbFileBefore();was=kept();}
+    out=fn();
+    if(lb) lbBibStyled(citeCfg().style);
+    markDirty();
+    el=lb&&lbEditor();
+    now=el&&kept();
+    if(el&&was!==now) edSwitch(el,function(back){
+      if(pres!==of) return;
+      var o=JSON.parse(back?was:now);
+      pres.bib=o[0];
+      if(o[1]) pres.bibg=o[1]; else delete pres.bibg;
+      lbBibStyled(citeCfg().style);
+      citePaneSync();
+      markDirty(true);histTyped();
+    });
+    renderSlide();citePaneSync();
+    return out;
   }
   /* Writes a reference to where the file keeps it. A carried copy (a global
      reference this computer does not have) becomes the file's own. */
@@ -746,7 +771,7 @@
     var blob=new Blob([citeBibText(keys,lib)],{type:'application/x-bibtex'});
     var a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
-    a.download=(name||pres.name||'deck')+'.bib';
+    a.download=spSafe(name||pres.name||'deck')+'.bib';
     a.click();
     setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
     toast('Saved '+n+' source'+(n===1?'':'s')+' as '+a.download);

@@ -18,6 +18,7 @@ import pytest
 
 from helpers_js import js_engine, lift_fn
 from junoview import assets
+from junoview.notebook import chains
 from junoview.notebook.chains import _cell_names
 from junoview.notebook.model import Document, Item, Section
 from junoview.notebook.parser import parse_notebook
@@ -649,3 +650,15 @@ def test_update_figures_re_reads_the_disk_first(out):
     # File menu has no copy. The tile is "Update", with a caret, because it
     # asks where first.
     assert "<span>Update &#9662;</span></button>" in out
+
+
+def test_the_names_a_note_says_are_looked_up_not_searched_for_one_by_one(
+        monkeypatch):
+    """Every note is asked about every name in the notebook: a search for
+    each made a notebook of three thousand cells take most of a minute."""
+    names = {f"df{i}" for i in range(50)} | {"warm", "a_b", "x1", "größe_2"}
+    note = Item("note", "About df7 and df70",
+                caption="warm days: a_b, größe_2, xa_b, x1, `warm`, df3.")
+    monkeypatch.setattr(chains.re, "search", None)
+    assert chains._mentioned_names(note, names) == {
+        "df7", "df3", "a_b", "größe_2", "warm"}

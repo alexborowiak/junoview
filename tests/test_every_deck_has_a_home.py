@@ -160,7 +160,14 @@ def test_a_deck_waiting_for_its_home_goes_there():
       var fileOwed={'left':'wait'};
       var log=[];
       function draftNames(){
-        return ['for project','for folder','on screen','kept here','left'];}
+        return ['for project','for folder','on screen','kept here','left',
+          'Proj'];}
+      /* a project's record still kept here: the file has not had it */
+      var projectPres=[{name:'Proj',kind:'binder'}];
+      function savedDeck(l,n){
+        return l.filter(function(p){return p.name===n;})[0];}
+      function isBinderPres(p){return !!p&&p.kind==='binder';}
+      function loadDraft(n){return n==='Proj'?projectPres[0]:null;}
       function cpsColKept(n){log.push('project:'+n);cpsColOwed[n]=1;}
       function fileOwe(n){log.push('folder:'+n);fileOwed[n]=1;}
       function scheduleAutosave(ms){log.push('autosave:'+ms);}
@@ -186,12 +193,13 @@ def test_a_deck_waiting_for_its_home_goes_there():
       },0);
     """)
     assert got["before_drafts"] == []
-    assert got["refused"] == ["project:for project", "autosave:1500"]
+    assert got["refused"] == ["project:for project", "autosave:1500",
+                              "project:Proj"]
     # granted: the folder's decks are owed -- the one stuck at 'wait' too;
     # the deck on screen already has its countdown, so it is not asked
     # twice
-    assert got["granted"] == ["project:for project", "folder:for folder",
-                              "folder:left"]
+    assert got["granted"] == ["project:for project", "project:Proj",
+                              "folder:for folder", "folder:left"]
 
 
 # ------------------------------------------------------------ the wiring

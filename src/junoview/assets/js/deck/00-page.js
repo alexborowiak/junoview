@@ -2729,7 +2729,7 @@
     function cat(name,scope,count,btnLabel,fn,tip,none){
       /* a board is one plane, with no slides and no deck */
       if(typeof isStarboard==='function'&&isStarboard())
-        scope=scope.replace(/^(this slide|whole deck)/,'the board');
+        scope=scope.replace(/^(this slide|whole presentation)/,'the board');
       total+=count||(none?1:0);
       var row=document.createElement('div');row.className='rv-cat';
       var h=document.createElement('div');h.className='rv-cat-h';

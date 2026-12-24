@@ -309,9 +309,10 @@
      (which takes the focus and closes the box), and put back. A box of the
      slide is found again by its place there; words of an editor's own (a
      note's, 20 txOwnA) are that editor's, which stays on the page. */
-  function fontRunKeep(){
+  function fontRunKeep(caret){
     var el=activeTextEditable(),sel=window.getSelection();
-    if(!el||!sel||!sel.rangeCount||sel.isCollapsed) return null;
+    if(!el||!sel||!sel.rangeCount||sel.isCollapsed
+       &&!(caret&&edIsPage(el))) return null;
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
     var k=null;

@@ -78,7 +78,7 @@ def test_paragraphs_are_paired_and_a_rewritten_one_read_word_by_word():
         ["=", "We sailed in May and "], ["-", "June"], ["+", "July"],
         ["=", " of 2019, on "], ["-", "two"], ["+", "three"],
         ["=", " ships. The sea was calm."], ["+", " It rained twice."]]
-    assert count == {"ins": 9, "del": 6}
+    assert count == {"ins": 9, "del": 6, "look": 0}
     assert say == "9 words put in, 6 taken out"
 
 
@@ -94,6 +94,16 @@ def test_the_same_words_are_no_difference_and_all_new_is_all_put_in():
     rows, count, say = _rows(["The sea was calm all day."],
                              ["Budgets are due on Friday."])
     assert [r["k"] for r in rows] == ["+", "-"]
+
+
+def test_the_same_words_with_another_look_are_said():
+    rows, count, say = _run(
+        "(function(){var rows=hwParas([{t:'One',i:0,f:'a'},{t:'Two',i:1,"
+        "f:'a'}],[{t:'One',i:0,f:'a'},{t:'Two',i:1,f:'b'}]);"
+        "return [rows,hwCount(rows),hwSay(hwCount(rows))];})()")
+    assert [r["look"] for r in rows] == [0, 1]
+    assert count == {"ins": 0, "del": 0, "look": 1}
+    assert say == "the look of 1 paragraph changed"
 
 
 def test_the_longest_shared_run_and_its_guard():

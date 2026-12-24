@@ -61,7 +61,7 @@ def test_output_hide_rule_beats_embedded_payload_styles(out):
     assert 'class="xr-wrap ot-dataset"' not in out
     assert ".cb-out>.ot-off{display:none!important;}" in out
     # junoview's own styling followed the wrapper to its new name
-    assert ".jv-xr{font-size:13px;" in out
+    assert ".jv-xr{--xr-font-color2:" in out
 
 
 def test_output_types_menu_is_per_type_tri_state_with_counts(out):

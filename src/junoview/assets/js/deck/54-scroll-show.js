@@ -348,7 +348,7 @@
     flushTextEdits();
     var ents=outputSlides();
     /* with the show's frames, which the pages then play */
-    var root=buildPrintRoot({frames:true});
+    var root=buildPrintRoot({frames:true,nolinks:1});
     scrollFramesTake(root);
     /* it is a scrolling page now, not the print root: the id goes so a
        later print or export builds its own without deleting this one */
@@ -370,7 +370,7 @@
     ov.className='deck-scroll';ov.id='deck-scroll';
     var bar=document.createElement('div');bar.className='deck-scroll-bar';
     var t=document.createElement('span');t.className='deck-scroll-t';
-    t.textContent=pres.name||'presentation';
+    t.textContent=t.title=pres.name||'presentation';
     var n=document.createElement('span');n.className='deck-scroll-n';
     var x=document.createElement('button');x.className='dbtn';
     x.innerHTML=bic('exit')+' Close';x.title='Esc';

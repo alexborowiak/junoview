@@ -270,6 +270,9 @@
     var ta=$('#np-notes');
     if(ta){
       ta.addEventListener('keydown',keysHeld);
+      /* Escape gives the keys back to the slide */
+      ta.addEventListener('keydown',function(e){
+        if(e.key==='Escape'&&!e.isComposing) ta.blur();});
       /* The words at once, the bookkeeping at most every 300 ms. A whole
          markDirty per keystroke (the readout, the Objects and numbers
          panes, the thumbnail, the draft and autosave timers) competes with
@@ -2358,16 +2361,134 @@
     var box=t.content.querySelector('[data-jv-copy="1"]');
     return box?sanitizeRich(box.innerHTML).html:'';
   }
+  /* ---- What copied words point at ----
+     A mark in the words names something kept elsewhere in their file: a
+     citation its source, {{a value}} what it says, a footnote and an
+     endnote their words. The copy carries those too, in the clipboard's own
+     markup, and a paste puts in the ones its file does not have. */
+  function copyNeeds(ps){
+    var h=ps.map(function(p){return p.h;}).join('\n'),n=marksNeed(h)||{};
+    function put(k,id,v){if(v){n[k]=n[k]||{};n[k][id]=v;}}
+    function marks(at,fn){
+      var re=new RegExp('<sup[^>]*\\b'+at+'="([\\w-]+)"','g'),m;
+      while((m=re.exec(h))) fn(m[1]);
+    }
+    if(isLogbook()){
+      marks('data-fn',function(id){put('fn',id,lbFnText(id));});
+      marks('data-en',function(id){put('en',id,lbEnWords(id));});
+    }
+    return Object.keys(n).length?n:null;
+  }
+  /* the sources and values `t` names, null for none: words, or objects
+     and slides copied (their pictures' data left out) */
+  function marksNeed(t){
+    var n={},lib=bibLib();
+    function put(k,id,v){if(v){n[k]=n[k]||{};n[k][id]=v;}}
+    if(typeof t!=='string') t=JSON.stringify(t,function(k,v){
+      return k==='src'||k==='emb'?undefined:v;})||'';
+    citeKeysIn(t).forEach(function(k){put('bib',k,lib[k]);});
+    t.replace(new RegExp(VAL_RE.source,'g'),function(all,nm){
+      put('vals',nm,(valGet(nm)||{}).v);return all;});
+    return Object.keys(n).length?n:null;
+  }
+  /* ...read back off the clipboard, every part checked */
+  function needsRead(html){
+    if(!/data-jv-need=/.test(String(html||''))) return null;
+    var t=document.createElement('template'),o,out={};
+    t.innerHTML=String(html);
+    var box=t.content.querySelector('[data-jv-copy="1"]');
+    try{o=JSON.parse(box.getAttribute('data-jv-need'));}catch(e){return null;}
+    if(!o||typeof o!=='object') return null;
+    function each(k,ok,read){
+      var m=o[k];
+      if(m&&typeof m==='object') Object.keys(m).slice(0,2000).forEach(
+        function(id){
+          var v=ok.test(id)?read(m[id]):null;
+          if(v){out[k]=out[k]||{};out[k][id]=v;}
+        });
+    }
+    function words(v){return typeof v==='string'?v:'';}
+    each('bib',/^[^\s;,\]{}]{1,120}$/,function(v){
+      var e={};
+      if(!v||typeof v!=='object') return null;
+      Object.keys(v).forEach(function(f){
+        if(/^[A-Za-z_-]{1,40}$/.test(f)&&typeof v[f]==='string') e[f]=v[f];});
+      return Object.keys(e).length?e:null;
+    });
+    each('vals',new RegExp('^'+VAL_NAME+'$'),valSay);
+    each('fn',/^[\w-]{1,40}$/,words);
+    each('en',/^[\w-]{1,40}$/,words);
+    return out;
+  }
+  /* the sources and values `n` has and this file has not, put in it. What
+     comes back puts them in and takes them out again, for the undo step */
+  function needsPut(n){
+    var lib=bibLib(),bib={},vals=[],of=pres;
+    Object.keys((n&&n.bib)||{}).forEach(function(k){
+      if(!lib[k]) bib[k]=n.bib[k];});
+    Object.keys((n&&n.vals)||{}).forEach(function(k){
+      if(!valGet(k)&&valList().length+vals.length<VAL_MOST)
+        vals.push({n:k,v:n.vals[k]});});
+    if(!Object.keys(bib).length&&!vals.length) return null;
+    function put(on){
+      if(pres!==of) return;
+      Object.keys(bib).forEach(function(k){
+        if(on) bibOf()[k]=deep(bib[k]); else delete bibOf()[k];});
+      var left=valList().filter(function(x){
+        return !vals.some(function(v){return v.n===x.n;});});
+      if(on) left=left.concat(deep(vals));
+      if(left.length) pres.vals=left; else delete pres.vals;
+      if(typeof citePaneSync==='function') citePaneSync();
+    }
+    put(true);
+    return put;
+  }
+  /* the words of the notes whose marks are in `ps`, in a logbook. A
+     footnote copied within its file is a note of its own */
+  function needsNotes(n,ps){
+    Object.keys((n&&n.fn)||{}).forEach(function(id,i){
+      var to=id;
+      if(lbFnMarked(id)){
+        to='n'+Date.now().toString(36)+'p'+i;
+        ps.forEach(function(p){
+          p.h=p.h.split('data-fn="'+id+'"').join('data-fn="'+to+'"');});
+      }
+      lbFnStore()[to]={t:n.fn[id]};
+    });
+    var en=Object.keys((n&&n.en)||{}).filter(function(id){
+      return !lbEnFind(id,true)&&!ps.some(function(p){
+        return p.st==='en'&&p.h.indexOf('data-en="'+id+'"')>=0;});});
+    if(en.length) ps.after=function(tx){
+      lbEnTake(tx,en.map(function(id){return [id,n.en[id]];}));};
+  }
   function pasteClean(html){
     var ours=pasteOurs(html);
     if(ours) return ours;
     var t=document.createElement('template');t.innerHTML=String(html||'');
     $$('style,script,meta,title,head,link,xml',t.content).forEach(function(n){
       n.remove();});
+    pasteWordLists(t.content);
     pasteStyles(t.content);
     $$('[style],[color]',t.content).forEach(function(n){
       n.removeAttribute('style');n.removeAttribute('color');});
     return sanitizeRich(t.innerHTML).html;
+  }
+  /* Word copies a list as ordinary paragraphs, each with its level in an
+     mso-list style and its marker as words in a span of its own. */
+  function pasteWordLists(root){
+    $$('p[style*="mso-list"]',root).forEach(function(p){
+      var m=/mso-list\s*:\s*l\d+\s+level(\d+)/i.exec(p.getAttribute('style'));
+      var mk=p.querySelector('[style*="mso-list"]');
+      if(!m||!mk||!/ignore/i.test(mk.getAttribute('style'))) return;
+      var w=(mk.textContent||'').replace(/[\s\u00a0]+/g,'');
+      mk.parentNode.removeChild(mk);
+      var n=/^\(?(?:(\d+)|([ivx]+)|([IVX]+)|([a-z])|([A-Z]))([.)])$/.exec(w);
+      p.setAttribute('data-list',!n
+        ?(w==='o'?'circle':w==='\u00a7'?'square':'bullet')
+        :n[1]?(n[6]===')'?'paren':'number')
+        :n[2]?'roman':n[3]?'roman-upper':n[4]?'alpha':'alpha-upper');
+      if(+m[1]>1) p.setAttribute('data-lvl',String(+m[1]-1));
+    });
   }
   /* A web page's or Word's paragraph styles, made ours before the styling
      is stripped: its headings, a Word title, subtitle or quote, a
@@ -2526,6 +2647,7 @@
       /* pasted words that carry effects of their own keep them */
       if(ps.some(function(q){return String(q.h).indexOf('data-tfx')>=0;}))
         tfxRuns(el);
+      if(ps.after) ps.after(el);
       edSelPut({sc:last,so:at1,ec:last,eo:at1});
     },s.isCollapsed?null:function(){
       document.execCommand('delete',false,null);});
@@ -2868,6 +2990,7 @@
        again first, and drawn again after (Equations drawn while typing) */
     eqOpenAll(el);
     if(top.put){to.push(top);top.put(back);eqSoon();return;}
+    var was=el.innerHTML,idle=false;
     j.mute++;
     try{
       var i;
@@ -2887,6 +3010,7 @@
     if(typeof lbTblDress==='function'&&el.classList.contains('lb-tx'))
       lbTblDress(el,true);
     if(top.also) top.also(back);
+    else idle=el.innerHTML===was;
     edSelIn(el);
     edFlush(el);
     j.mute--;
@@ -2898,6 +3022,9 @@
        was out of the words: a note's embed, 59b jnTxWire) */
     if(txOwnA(el)) try{el.dispatchEvent(new CustomEvent('jvhistory'));}catch(e){}
     eqSoon();
+    /* a step that comes to nothing (a Delete with nothing after it) is no
+       step: the press goes on to the one before */
+    if(idle&&el.isConnected) edHistory(el,back);
   }
   /* One change to some of the editor's paragraphs: fn(p, i, element) on
      each one's attributes. `loud` is a ribbon command -- a step of the
@@ -2967,16 +3094,19 @@
        &&ae.contentEditable!=='plaintext-only') return ae;
     return null;
   }
-  /* With only a caret in a logbook's words, a command for words (A+, a
-     font, Case, Shift+F3, a link) takes the word the caret is in, as
-     Word's do, never the whole logbook: the word is highlighted here.
-     'word' when one is highlighted now, 'none' when the caret is between
-     words, '' where this does not apply (no caret in a logbook's words). */
+  /* an editor whose words are a document, not a box: a logbook's, a note's */
+  function edIsPage(el){
+    return !!el&&(el.classList.contains('lb-tx')||!!txOwnA(el));
+  }
+  /* With only a caret in such words, a command for words (A+, a font,
+     Case, Shift+F3, a link) takes the word the caret is in, as Word's do,
+     never the whole of them: the word is highlighted here. 'word' when one
+     is highlighted now, 'none' when the caret is between words, '' where
+     this does not apply. */
   var CW_LETTER=/[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF'\u2019_-]/;
   function lbCaretWord(){
-    if(typeof isLogbook!=='function'||!isLogbook()) return '';
     var el=activeTextEditable();
-    if(!el||!el.classList.contains('lb-tx')) return '';
+    if(!edIsPage(el)) return '';
     var sel=window.getSelection();
     if(!sel||!sel.rangeCount||!sel.isCollapsed) return '';
     var r=sel.getRangeAt(0),n=r.startContainer,o=r.startOffset;
@@ -2991,9 +3121,53 @@
     while(a>0&&CW_LETTER.test(t.charAt(a-1))) a--;
     while(b<t.length&&CW_LETTER.test(t.charAt(b))) b++;
     if(a===b) return 'none';
-    var nr=document.createRange();nr.setStart(n,a);nr.setEnd(n,b);
+    var nr=document.createRange(),was=edSelTxt(el);
+    nr.setStart(n,a);nr.setEnd(n,b);
     sel.removeAllRanges();sel.addRange(nr);
+    lbWordAt=was&&{el:el,at:was.a,w:edSelTxt(el)};
     return 'word';
+  }
+  /* The word a caret's command highlighted stays lit, so the command can
+     be pressed again; the next key typed goes in where the caret was, not
+     over the word. */
+  var lbWordAt=null;
+  function lbWordBack(el,e){
+    if(/^(Control|Shift|Alt|Meta)$/.test(e.key)) return;
+    var k=lbWordAt,cmd=e.ctrlKey||e.metaKey;
+    if(cmd&&!/^[vV]$/.test(e.key)) return;
+    lbWordAt=null;
+    if(!(cmd||e.key.length===1
+      ||/^(Enter|Tab|Backspace|Delete|Process)$/.test(e.key))){
+      lbNext=null;return;}
+    var now=k&&k.el===el&&edSelTxt(el);
+    if(now&&now.a===k.w.a&&now.b===k.w.b)
+      edSelTxtPut(el,{a:k.at,b:k.at});
+  }
+  /* A size, a face or a colour set with the caret between words is for the
+     words typed there next: {el, at, size, font, color, hl}. */
+  var lbNext=null;
+  function lbNextAt(el){
+    var n=lbNext,s=n&&n.el===el&&edSelTxt(el);
+    return s&&s.a===s.b&&s.a===n.at?n:null;
+  }
+  function lbNextSet(key,v){
+    var el=activeTextEditable(),s=el&&edSelTxt(el); if(!s) return;
+    var n=lbNextAt(el)||{el:el,at:s.a};
+    n[key]=v;lbNext=n;
+    if(typeof showFmt==='function') showFmt();
+  }
+  /* `txt`: what was just typed */
+  function lbNextTyped(el,txt){
+    var n=lbNext,s=n&&n.el===el&&edSelTxt(el);
+    lbNext=null;
+    if(!s||!txt||s.a!==s.b||s.a!==n.at+txt.length) return;
+    edSelTxtPut(el,{a:n.at,b:s.a});
+    if(!selectionInside(el)) return;
+    if(n.size) sizeSelection(n.size);
+    if(n.font) fontSelection(n.font);
+    if(n.color) colorSelection(n.color);
+    if(n.hl!=null) highlightSelection(n.hl);
+    edSelTxtPut(el,{a:s.a,b:s.a});
   }
   function selectionInside(el){
     var sel=window.getSelection();
@@ -3443,6 +3617,8 @@
     ['#ffb3d1','Pink'],['#ffd08a','Orange']];
   function highlightSelection(col){
     if(lbTblEach(function(){highlightSelection(col);})) return true;
+    /* (a caret in a document's words: its word, or what is typed next) */
+    if(lbCaretWord()==='none'){lbNextSet('hl',col);return true;}
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     histSettle();
@@ -3530,6 +3706,8 @@
   }
   function colorSelection(col){
     if(lbTblEach(function(){colorSelection(col);})) return true;
+    /* (a caret in a document's words: its word, or what is typed next) */
+    if(lbCaretWord()==='none'){lbNextSet('color',col);return true;}
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     histSettle();   /* as richSelectionEdit */
@@ -3569,6 +3747,7 @@
     var el=activeTextEditable(); if(!el) return 0;
     var s=pres.slides[cur],a=txBoxOf(el); if(!a) return 0;
     var sel=window.getSelection(); if(!sel||!sel.rangeCount) return 0;
+    var nx=lbNextAt(el); if(nx&&nx.size) return nx.size;
     var n=sel.getRangeAt(0).startContainer;
     if(n.nodeType===3) n=n.parentNode;
     /* a selection that starts at the very end of one run starts in the
@@ -3618,7 +3797,8 @@
     if(el&&!r&&(txOwnA(el)||(isLogbook()&&el.closest&&el.closest('.lb-tx')))){
       var cs=window.getSelection(),cn=cs&&cs.rangeCount?cs.anchorNode:null;
       if(cn&&el.contains(cn)){
-        var ce=cn.nodeType===3?cn.parentNode:cn;
+        var ce=cn.nodeType===3?cn.parentNode:cn,nx=lbNextAt(el);
+        if(nx&&nx.size) return {lo:ptShow(nx.size),hi:ptShow(nx.size)};
         var at=ptShow(base*(parseFloat(getComputedStyle(ce).fontSize)||bx)/bx);
         return {lo:at,hi:at};
       }
@@ -3827,6 +4007,7 @@
     var a=txBoxOf(el);
     var face=(a&&a.font)||'sans';
     if(!el||!sel||!sel.rangeCount) return face;
+    var nx=lbNextAt(el); if(nx&&nx.font) return nx.font;
     var n=sel.getRangeAt(0).startContainer;
     for(;n&&n!==el;n=n.parentNode)
       if(n.nodeType===1&&n.getAttribute('data-font'))
@@ -3849,6 +4030,7 @@
   function wordStyleSelection(id){
     if(!TSTYLE_WORD[id]) return false;
     if(lbTblEach(function(){wordStyleSelection(id);})) return true;
+    lbCaretWord();
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     var sel=window.getSelection();
@@ -4233,10 +4415,6 @@
     slideEl.appendChild(layer);
     renderAnnots(layer,s);
     if(mode==='edit') wireEditor(layer,s);
-    /* draw any Plotly figures cloned into cell frames (json specs only —
-       cloned scripts would clash on duplicate ids) */
-    if(window.SemActivate) window.SemActivate(layer,true);
-    plotGl(layer);
   }
   /* Commit every live on-canvas edit into the model, right now. Anything
      that is about to persist, re-render or tear down the page calls this
@@ -4312,6 +4490,8 @@
   (function(){
     function lastChance(e){
       try{flushTextEdits();}catch(e){}
+      /* a picture's notes, typed a moment ago */
+      try{pnFlush();}catch(e){}
       /* a talk's address waits for its clicks to pause; not for this */
       try{if(typeof routeFlush==='function') routeFlush();}catch(e){}
       /* the draft write is debounced now — a closing tab cannot wait */
@@ -4893,6 +5073,7 @@
           edOp(el,function(){autoCorrect(el,e,a5);});
         }
         autoList(e);
+        if(lbNext) lbNextTyped(el,e.data);
         return;
       }
       paraNormalize(el);
@@ -4923,8 +5104,10 @@
          a list is left.
        * Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z) are the box's own undo and
          redo (edHistory, see The editor's own undo). */
+    el.addEventListener('mousedown',function(){lbWordAt=lbNext=null;});
     el.addEventListener('keydown',function(e){
       if(!el.isContentEditable) return;
+      if(lbWordAt||lbNext) lbWordBack(el,e);
       /* Escape ends the edit, as it does in a table cell */
       /* (a note's own Escape closes the note: 59b) */
       if(e.key==='Escape'&&!txOwnA(el)){
@@ -5107,7 +5290,7 @@
         :((window.getSelection&&window.getSelection().toString())||''))
         .replace(/\r/g,'').trim();
       lastTextCopy=(a7&&a7.k==='text'&&sl)?{txt:sl,a:deep(a7),
-        ps:copiedParas}:null;
+        ps:copiedParas,need:copiedParas&&copyNeeds(copiedParas)}:null;
       copiedParas=null;
       if(sl) wordsCopied();             /* the newest copy wins */
     }
@@ -5161,8 +5344,11 @@
         e.clipboardData.setData('text/plain',txt);
         /* marked as ours, so a paste anywhere this page is not (another
            window, the page opened again) keeps the look */
-        e.clipboardData.setData('text/html',
-          '<div data-jv-copy="1">'+host.innerHTML+'</div>');
+        var need=copyNeeds(ps);
+        e.clipboardData.setData('text/html','<div data-jv-copy="1"'
+          +(need?' data-jv-need="'+esc(JSON.stringify(need))
+            .replace(/"/g,'&quot;')+'"':'')+'>'
+          +host.innerHTML+'</div>');
       }catch(err){return null;}
       copiedParas=ps;
       e.preventDefault();
@@ -5219,15 +5405,34 @@
          them, not the white they were drawn in, so they keep them */
       var mine=!plainOnly&&lastTextCopy&&lastTextCopy.ps
         &&lastTextCopy.txt===txt.trim();
+      var need=mine?lastTextCopy.need:needsRead(html),
+        inLb=paraOn&&el.classList.contains('lb-tx'),
+        brought=needsPut(need),mps=mine?deep(lastTextCopy.ps):null;
+      if(need&&mps&&inLb) needsNotes(need,mps);
+      function step(){
+        if(brought) edAlso(el,function(back){brought(!back);});
+        /* the marks drawn as what they read, in the paste's own step */
+        if(need&&inLb&&el._redress) lbDrawJoin(el,function(){
+          /* a node of its own keeps the caret after a mark redrawn */
+          var sl=window.getSelection(),at=document.createTextNode('');
+          if(!sl.rangeCount||!el.contains(sl.anchorNode)){
+            el._redress();return;}
+          sl.getRangeAt(0).insertNode(at);
+          el._redress();
+          var r=document.createRange();
+          r.setStartBefore(at);at.remove();
+          sl.removeAllRanges();sl.addRange(r);
+        });
+      }
       /* cells, and a table, pasted into a logbook's text */
-      if(paraOn&&el.classList.contains('lb-tx')){
+      if(inLb){
         var tbIn=lbTblPaste(el,mine?'<div data-jv-copy="1">'
-          +parasHtml(lastTextCopy.ps)+'</div>':html,txt,plainOnly,e);
-        if(tbIn===true) return true;
+          +parasHtml(mps)+'</div>':html,txt,plainOnly,e);
+        if(tbIn===true){step();return true;}
         if(tbIn&&!mine) html=tbIn;
       }
       var own=false;
-      if(mine){ps=paraTrim(deep(lastTextCopy.ps));own=true;}
+      if(mine){ps=paraTrim(mps);own=true;}
       else if(html&&/<(p|div|li|br|h[1-6]|tr|pre|blockquote)\b/i.test(html)){
         ps=paraTrim(parasParse(pasteClean(html),null));own=true;}
       if((!ps||ps.length<2)&&(txt.trim().indexOf('\n')>=0
@@ -5264,8 +5469,11 @@
         pj=pdfJoin(ps.map(function(q){return paraPlain(q.h);}).join('\n'));
       if(pj){ps=pj.paras.map(function(l){return paraNew({},esc(l));});own=false;}
       ps.own=own;
+      if(mps) ps.after=mps.after;
+      else if(need&&inLb&&!plainOnly) needsNotes(need,ps);
       e.preventDefault();e.stopPropagation();
       paraPaste(el,ps);
+      step();
       if(pj) pdfJoinTell(el,pj,raw);
       return true;
     }
@@ -5879,7 +6087,8 @@
         else if(own) td.style.background=tokVal(own);
         else if(fill) td.style.background=fill;
         else if(lk.bg) td.style.background=lk.bg;
-        var oink=own?tableInkOver(a,ofp?fpFlat(ofp):own):'';
+        var oink=own?tableInkOver(a,ofp?fpFlat(ofp):own)
+          :fill?tableInkOver(a,tableRuleFlat(a,fill)):'';
         /* a cell's own words and weight (a.inks, a.bolds), as a .pptx table
            style gives them, such as white on the header */
         var cink=tableInkAt(a,ri,ci);
@@ -8058,8 +8267,12 @@
         if(an.animationName===m.name) an.currentTime=m.time;
       });
     });
-    if(prior&&window.SemActivate) changed.forEach(function(el){
-      if(el.parentNode===layer) window.SemActivate(el,true);
+    /* draw any Plotly figures cloned into cell frames (json specs only —
+       cloned scripts would clash on duplicate ids) */
+    (prior?changed:[layer]).forEach(function(el){
+      if(prior&&el.parentNode!==layer) return;
+      if(window.SemActivate) window.SemActivate(el,true);
+      plotGl(el);
     });
   }
   function selectAnnot(layer,idx,additive){

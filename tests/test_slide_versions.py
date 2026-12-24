@@ -298,4 +298,4 @@ def test_a_typed_number_is_the_one_on_the_thumbnail():
     # a link asks for the same number it shows
     sel = assets.load("js/deck/25-selecting.js")
     assert "var idx=slideAtNumber(+n[1]);" in sel
-    assert "('slide '+slideNo(linkSlideIdx(a.link.sid)))" in sel
+    assert "return i<0?'':(isLogbook()?'page ':'slide ')+slideNo(i);" in sel

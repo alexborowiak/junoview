@@ -288,7 +288,7 @@ def test_run_all_goes_in_reading_order_and_is_one_undo_step():
     # slide by slide, and on a slide from the top, then from the left
     assert "return ((+p.y||0)-(+q.y||0))||((+p.x||0)-(+q.x||0));" in src
     # each box quietly, then one markDirty for them all
-    assert "return cbExec(e.a,true).then(function(r){" in src
+    assert "return cbExec(a,'all').then(function(r){" in src
     assert "      if(ran) markDirty();   /* one undo step" in src
     # it stops at the first error, as a notebook's Run all does
     assert "if(!r.ok) failed=slideNo(e.si);" in src
@@ -302,8 +302,7 @@ def test_the_pptx_runs_every_box_first():
 
 def test_sharing_is_one_switch_kept_with_the_deck():
     src = _part()
-    assert ("return (pres&&pres.cbIso)?'':'deck:'+String((pres&&pres.name)"
-            "||'');") in src
+    assert "return (pres&&pres.cbIso)?'':'deck:'+(cbNsNames[nm]||nm);" in src
     deck = assets.deck_js()
     assert "    if(p.cbIso) out.cbIso=1;" in deck
     assert "      cbIso:pres.cbIso||0," in deck
@@ -526,3 +525,12 @@ def test_r_runs_in_the_same_sandbox_from_a_pinned_webr():
     assert lines and not any("\\" in ln or "'" in ln for ln in lines)
     notices = assets.load("html/third-party-notices.html")
     assert "<h2>webR 0.5.9</h2>" in notices
+
+
+def test_a_print_without_end_does_not_fill_the_memory():
+    env: dict = {}
+    exec(_py_runner(), env)
+    out = env["_JvOut"]()
+    for _ in range(12):
+        assert out.write("a" * 100_000) == 100_000
+    assert len(out.getvalue()) == 1_000_000

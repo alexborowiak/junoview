@@ -140,10 +140,13 @@
     return folderSidsOf(d);
   }
   /* A deck that is not on screen and was changed here is written to its
-     file, if it has one (fileOwe). */
+     file, if it has one (fileOwe), or to the project's (cpsColKept, from
+     its browser copy). */
   function folderOweDeck(name){
     if(pres&&pres.name===name) return;
     if(typeof fileOwe==='function'&&deckMeta(name).home==='file') fileOwe(name);
+    else if(APP.mode==='app'&&draftGet(name)&&savedDeck(projectPres,name))
+      cpsColKept(name);
     if(APP.mode==='app'&&typeof scheduleAutosave==='function')
       scheduleAutosave();
   }
@@ -423,6 +426,12 @@
         if(isBinderPres(d)){folderOweFiles(n);folderOwe(n);}
       }
     });
+    /* a project's own file that is back is in junoview_project.json again,
+       beside the record that lists it */
+    Object.keys(u.snaps).forEach(function(n){
+      var d=savedDeck(projectPres,n)?null:loadDraft(n);
+      if(d&&!isBinderPres(d)&&binderOwnOf(n)) projectKeepNew(d);
+    });
     if(typeof pvForget==='function') pvForget();
     if(u.bytes) u.bytes.then(projFilesBack);
     return u.label;
@@ -528,74 +537,8 @@
     if(typeof pvForget==='function') pvForget();
     return '';
   }
-  /* ---- Headings into files, and files into one ----
-     Headings split one file that still reads as one; tabs are separate
-     files. Split into files makes a folder with a file per heading of the
-     file on screen (which is not changed). Join into one file does the
-     reverse: one file from a folder, a heading per file. A heading that
-     shows a linked presentation becomes that presentation, linked in the
-     folder. */
-  function folderSplit(){
-    if(!pres||isViewPres(pres)||isColPres(pres)||isBinderPres(pres)) return;
-    /* in a folder, the file's presentations become files of this folder,
-       in its place */
-    var inF=binderOn();
-    if(inF&&!(binderRec(inF)||{}).group&&sectionRuns().length>1){
-      folderSplitIn(inF,pres.name);return;}
-    flushTextEdits();
-    var runs=sectionRuns(),k=presKind(pres)||'';
-    if(k==='starboard'){toast('A starboard is one board, with no headings '
-      +'to split the starboard at',6000);return;}
-    if(k==='notes'){toast('A notes page has no headings to split at',6000);return;}
-    if(runs.length<2){
-      toast('No headings to split at. Right-click a thumbnail for New heading',8000);
-      return;
-    }
-    askText({title:'Split into separate files',
-      value:binderFreeName(pres.name+' project'),ok:'Make the project',
-      what:'Each of the '+runs.length+' headings of “'+pres.name+'” becomes '
-        +'a separate file in a new project. “'+pres.name+'” is not changed.'},
-    function(v){
-      v=(v==null)?'':String(v).trim();
-      if(!v) return;
-      if(presentationByName(v)){
-        toast('There is already something called “'+v+'”',6000);return;}
-      var members=[],src=pres;
-      runs.forEach(function(r){
-        var l=r.id&&partLink(r.id);
-        if(l&&presentationByName(l.deck)){members.push({deck:l.deck});return;}
-        var nm=binderFreeName(v+' - '+(r.id?secName(r.id)
-          :(src.ownName||(k==='logbook'?'Opening':'Opening slides'))));
-        var slides=src.slides.slice(r.at,r.at+r.n).map(function(s){
-          var c=deep(s);delete c.sec;delete c.cuts;
-          if(typeof partFree==='function') partFree(c);
-          return c;});
-        var d=partNewDeck(nm,slides);
-        delete d.group;delete d.flows;delete d.cuts;
-        if(k==='logbook'){
-          var fl=r.id?((src.flows||{})[r.id]):src.flow;
-          d.flow=fl?deep(fl):{k:'text',text:''};
-          lbPnTake(src,r.id,d);
-          if(typeof lbSpTake==='function') lbSpTake(src,r.id,d);   /* its own page */
-        }
-        if(!partKeep(d)){toast('This browser had no room for “'+nm+'”',
-          8000);return;}
-        projectKeepNew(d);
-        members.push({deck:nm,own:1});
-      });
-      if(!members.length) return;
-      var rec={name:v,kind:'binder',slides:[],members:members,at:'',
-        play:'through',one:1};
-      if(!draftSet(v,JSON.stringify(rec),true)){
-        toast('This browser had no room for the project',8000);return;}
-      projectKeepNew(rec);
-      renderPresentationHub();
-      binderOpen(v,members[0].deck,0);
-      setTimeout(folderPage,0);
-      toast('Made the project “'+v+'” — '+members.length+' files, one for '
-        +'each heading',7000);
-    });
-  }
+  /* ---- Files into one ----
+     Join into one file makes one file from a folder, a heading per file. */
   /* The files Join into one would join: those ticked in File control, else
      every file of the project, notes left out (they stay notes) */
   function folderJoinable(nm){
@@ -3624,6 +3567,13 @@
       open();
     });
   }
+  /* a presentation's row is dragged from anywhere on it but its controls,
+     as every other file's is */
+  function fdpRowDrag(row,key,words){
+    row.addEventListener('pointerdown',function(e){
+      if(e.button===0&&!e.target.closest('input,label,button:not(.ct-go)'))
+        fdpDragStart(e,{key:key},words);});
+  }
   function fdpImagesRow(nm){
     var row=fdpEl('div','ct-row fdp-images pjt-gen');
     row.dataset.key='g:images';row.setAttribute('role','listitem');
@@ -3694,8 +3644,7 @@
       go.title=d?'Double-click to open'
         :'“'+m.deck+'” is not in this browser';
       go.disabled=!d;
-      go.addEventListener('pointerdown',function(e){
-        if(e.button===0) fdpDragStart(e,{key:'d:'+m.deck},binderShort(nm,m));});
+      fdpRowDrag(row,'d:'+m.deck,binderShort(nm,m));
       /* binderShow alone leaves the "No file is open" page over the editor
          with no tab. The tab's own opener closes both pages and opens the
          file as a tab. */
@@ -3746,10 +3695,6 @@
     });
     return ul;
   }
-  /* a file's presentations made separate files of the folder, where the
-     file stood: a linked presentation (a part) is linked in, the file's
-     own headings become files kept in the folder. The file itself stays
-     as it was, out of the folder (asked first) */
   /* the files a file's presentations would become: a linked one (a part)
      the presentation it shows, each of the file's own headings a new
      file kept in the folder. `linked` is whether any run is another
@@ -3823,25 +3768,6 @@
       }
     });
     return made;
-  }
-  function folderSplitIn(nm,deck){
-    if(!folderDeck(deck)) return;
-    flushTextEdits();
-    var plan=folderSplitPlan(nm,deck);
-    if(!plan||plan.length<2) return;
-    askYes({title:'Make each presentation in “'+deck+'” a separate file?',
-      what:'The '+plan.length+' presentations in “'+deck+'” become files of '
-        +'their own in the project “'+nm+'”, in its place. “'+deck+'” '
-        +'itself is not changed or deleted: it stays in your presentations.',
-      ok:'Make '+plan.length+' files',cancel:'Keep one file'},function(y){
-      if(y!==true) return;
-      var made=folderSplitApply(nm,deck,plan);
-      if(!made){toast('This browser had no room for the new files',8000);
-        return;}
-      if(pres&&pres.name===deck&&made[0]) binderShow(made[0].deck,0);
-      fdpSay='“'+deck+'” is now '+made.length+' files in the project';
-      folderPageDraw();
-    });
   }
   /* ---- A folder holds files, a file is one presentation ----
      A file in a folder that holds other presentations (an old talk of live
@@ -4059,8 +3985,7 @@
     go.innerHTML=bic('folder')+' ';
     go.appendChild(fdpEl('span','ct-nm',binderShort(nm,m)));
     go.title='Double-click to open the project';
-    go.addEventListener('pointerdown',function(e){
-      if(e.button===0) fdpDragStart(e,{key:'d:'+m.deck},binderShort(nm,m));});
+    fdpRowDrag(row,'d:'+m.deck,binderShort(nm,m));
     fdpRowOpens(row,go,'d:'+m.deck,function(){
       folderPageClose();folderOpenNamed(m.deck,'');});
     var nc=fdpEl('span','ct-c-name');nc.appendChild(go);

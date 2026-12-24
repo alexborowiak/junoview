@@ -22,6 +22,7 @@ from junoview import assets
 STUBS = """
 function deep(o){return JSON.parse(JSON.stringify(o));}
 function out(v){console.log(JSON.stringify(v));}
+function needsPut(n){}
 var DARK={name:'A look',bg:'#123',cmp:'c1',pos:'br'};
 var STEP={name:'Step card',w:20,h:10,items:[{k:'rect',props:{bg:'#0af'}}]};
 var CLIP={mast:'m1',annots:[

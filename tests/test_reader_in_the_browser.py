@@ -1105,3 +1105,21 @@ def test_a_figure_in_a_section_left_closed_is_drawn_at_its_width(plots):
     assert all(w == box and w > 0 for w, box in got), got
     ctx.close()
     assert not errors, errors
+
+
+def test_a_name_cut_short_in_the_outline_is_whole_when_pointed_at(two):
+    ctx, page, errors = _page(two)
+    at = page.evaluate(
+        "()=>{const e=[...document.querySelectorAll('.navitem-t')].find("
+        "e=>e.getClientRects().length&&e.scrollWidth>e.clientWidth);"
+        "e.scrollIntoView({block:'center'});"
+        "const r=e.getBoundingClientRect();"
+        "return [r.x+20,r.y+r.height/2,e.textContent.trim()]}")
+    page.mouse.move(5, 5)
+    page.mouse.move(at[0], at[1])
+    page.wait_for_timeout(900)
+    assert at[2] == page.evaluate(
+        "()=>{const t=document.querySelector('.apptip');"
+        "return t.style.display==='block'?t.textContent:''}")
+    ctx.close()
+    assert not errors, errors

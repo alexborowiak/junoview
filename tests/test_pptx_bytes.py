@@ -592,6 +592,22 @@ def test_a_chart_leaves_as_a_real_chart_part(built):
     assert "../charts/chart1.xml" in rels
 
 
+@pytest.mark.parametrize("ct", ["pie", "doughnut"])
+def test_a_negative_share_is_no_slice_as_on_the_slide(ct):
+    data, _ = build_pptx({
+        "title": "x", "widthMm": 254, "heightMm": 190.5,
+        "slides": [{"bg": "#fff", "items": [
+            {"t": "chart", "x": 5, "y": 5, "w": 40, "h": 40, "ct": ct,
+             "cats": ["a", "b", "c"], "ink": "#111111",
+             "series": [{"name": "S", "ys": [6, -4, None],
+                         "color": "#8fd18a"}]}]}]})
+    x = zipfile.ZipFile(io.BytesIO(data)).read(
+        "ppt/charts/chart1.xml").decode("utf-8")
+    assert '<c:pt idx="0"><c:v>6</c:v>' in x
+    assert '<c:pt idx="1"><c:v>0</c:v>' in x
+    assert "-4" not in x
+
+
 def test_a_numeric_scatter_gets_two_value_axes(built):
     """Numeric categories make a real x axis (c:valAx twice), which is
     what separates a scatter from a marker-only line chart."""

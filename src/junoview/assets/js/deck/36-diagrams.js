@@ -346,6 +346,7 @@
       box.appendChild(mb);
     }
     var ta=$('#dgm-text');
+    $('#dgm-seen').textContent=isStarboard()?'On the board':'On the slide';
     d.hidden=false;
     diagSync();
     setTimeout(function(){

@@ -2791,7 +2791,10 @@
     if(h){h.style.removeProperty('min-width');
       h.style.removeProperty('box-sizing');}
     var a=$('#dc-save'),p=$('#dc-playmore'),f=$('#rbn-fold');
-    if(off||!a||!p||!h||!f||deckEl.classList.contains('rbn-side')) return;
+    /* shared live, the pill comes after the guides: the row's own flex */
+    var pill=$('#live-pill');
+    if(off||(pill&&!pill.hidden)||!a||!p||!h||!f
+       ||deckEl.classList.contains('rbn-side')) return;
     var H=h.getBoundingClientRect(),F=f.getBoundingClientRect(),
       G=g.getBoundingClientRect();
     if(!H.width||!F.width||!G.width) return;
@@ -4051,8 +4054,11 @@
     deckEl.classList.toggle('pane-open',!!docked&&mode==='edit');
     deckEl.classList.toggle('pane-left-open',!!left&&mode==='edit');
     var lw=left?Math.round(left.offsetWidth||232)+'px':'';
-    if(stage.style.getPropertyValue('--pane-left-w')!==lw)
+    var ss=$('#story-strip');
+    if(stage.style.getPropertyValue('--pane-left-w')!==lw){
       stage.style.setProperty('--pane-left-w',lw);
+      if(ss) ss.style.setProperty('--pane-left-w',lw);
+    }
     var lt=$('#pane-tabs-left');
     if(lt) lt.style.setProperty('--pane-left-w',lw);
     /* the page is fitted to the stage's width, so the stage changing size
@@ -4079,18 +4085,19 @@
       deckEl.classList.contains('pane-left-open'),
       stage.style.getPropertyValue('--pane-left-w'),paneWNow,mode].join('|');
   }
-  /* The pane's width, written on what reads it. deck.css sizes three
+  /* The pane's width, written on what reads it. deck.css sizes four
      things by --pane-w: the stage's right padding, a pane's own default
-     width, and the edge tabs beside an open pane. A custom property on
+     width, the edge tabs beside an open pane, and the end of the story
+     strip that the pane lies over. A custom property on
      the deck is inherited by every element in the editor, so each step of
      dragging a pane's edge would restyle all of them. It is written on
-     those two kinds of element instead. deck.css's .deck{--pane-w:272px}
+     those elements instead. deck.css's .deck{--pane-w:272px}
      is the value before the first write. */
   var paneWNow='';
   function paneWSet(v){
     if(v===paneWNow) return;
     paneWNow=v;
-    $$('.deck-stage,.selpane,.pane-tabs',deckEl).forEach(function(el){
+    $$('.deck-stage,.selpane,.pane-tabs,.story-strip',deckEl).forEach(function(el){
       el.style.setProperty('--pane-w',v);});
   }
   /* Five panes are opened from eight places between them, and one of them

@@ -163,7 +163,11 @@
       var host=btn.closest('.shell')||document;
       var t=host.querySelector(tpl)||document.querySelector(tpl);
       if(t&&t.content) pop.appendChild(t.content.cloneNode(true));
-    } else qText(pop,btn.getAttribute('data-q'));
+    } else {
+      /* a board's help says board where a slide's says slide */
+      var says=btn.getAttribute('data-q'),dt=(window.SemApp||{}).deckTip;
+      qText(pop,dt?dt(says,btn):says);
+    }
     /* nothing to say (a notebook with no cells has no colour key) */
     if(!pop.textContent.trim()) return;
     var more=btn.getAttribute('data-q-more');
@@ -3227,7 +3231,7 @@
   var tmEl=null,tmFrom=null;
   function tmShut(back){
     if(!tmEl||tmEl.hidden) return;
-    tmEl.hidden=true;
+    tmEl.hidden=true;tmEl.style.maxHeight='';
     var ob=$('#ot-all');
     if(ob) ob.setAttribute('aria-expanded','false');
     document.removeEventListener('pointerdown',tmOutside,true);
@@ -3247,7 +3251,12 @@
     if(!rows.length) return;
     var j=e.key==='ArrowDown'?(i+1)%rows.length
       :(i<=0?rows.length-1:i-1);
-    try{rows[j].focus({preventScroll:true});}catch(err){}
+    tmAt(rows[j]);
+  }
+  /* the keyboard on a row, and the row in sight in a list that scrolls */
+  function tmAt(row){
+    try{row.focus({preventScroll:true});
+      row.scrollIntoView({block:'nearest'});}catch(e){}
   }
   /* the groups a tab's menu offers to add it to: those with a tab open
      (the layout keeps a group for its closed tabs too, and a closed
@@ -3434,10 +3443,12 @@
       b.innerHTML=ic?ic.outerHTML
         :bic(!isHead?'doc':el.classList.contains('tg-repo')?'repo':'folder');
       var s=document.createElement('span');s.textContent=nm;b.appendChild(s);
+      b.title=nm;
       if(el.classList.contains('current')) b.setAttribute('aria-current','page');
       b.addEventListener('click',function(e){
         e.stopPropagation();tmShut(false);
-        el.click();
+        /* (a file's tab is a frame round the button that opens it) */
+        (el.querySelector('.top-pres-main')||el).click();
         try{el.scrollIntoView({block:'nearest',inline:'nearest'});}catch(x){}
         keepTabInView();
       });
@@ -3450,10 +3461,12 @@
     var r=btn.getBoundingClientRect(),st=tmEl.style,w=tmEl.offsetWidth;
     st.left=Math.max(8,Math.min(r.right-w,viewW()-w-8))+'px';
     st.top=(r.bottom+4)+'px';
+    /* more tabs than fit under the button: the list scrolls */
+    st.maxHeight=(window.innerHeight-r.bottom-12)+'px';
     document.addEventListener('pointerdown',tmOutside,true);
     window.addEventListener('keydown',tmKey,true);
     var cur=tmEl.querySelector('[aria-current]')||tmEl.querySelector('.tm-row');
-    if(cur) try{cur.focus({preventScroll:true});}catch(e){}
+    if(cur) tmAt(cur);
   }
   (function(){
     var ob=$('#ot-all');
@@ -5179,8 +5192,9 @@
     if(p&&!p.contains(t)&&!(opFrom&&opFrom.contains(t))) opShut(false);
   }
   function opKey(e){
-    if(e.key!=='Escape') return;
     var p=$('#open-pop'),ae=document.activeElement;
+    if(e.key==='Tab'&&p&&opFrom) menuKeyWalk(e,opFrom,p);
+    if(e.key!=='Escape') return;
     if(!p||(ae&&ae!==document.body&&!p.contains(ae)&&ae!==opFrom)) return;
     e.preventDefault();e.stopImmediatePropagation();
     opShut(true);
@@ -7197,6 +7211,26 @@
         var m=$(sel); if(m&&!m.hidden) m.hidden=true;
       });
   }
+  /* An open menu sits at the end of the page, far from its button in
+     Tab's order: Tab goes round the two, and Up and Down (`arrows`) step
+     through the menu's own controls. */
+  function menuKeyWalk(e,btn,menu,arrows){
+    var tab=e.key==='Tab',a=document.activeElement,
+      up=tab?e.shiftKey:e.key==='ArrowUp';
+    if(e.ctrlKey||e.altKey||e.metaKey) return;
+    if(!tab&&!(arrows&&(up||e.key==='ArrowDown'))) return;
+    var inn=menu.contains(a),st=$$('button,a[href],input,select,[tabindex]',
+      menu).filter(function(n){return !n.disabled&&n.tabIndex>=0
+        &&n.getClientRects().length;}),i=st.indexOf(a);
+    if(!st.length||(!inn&&a!==btn&&a!==document.body)) return;
+    if(!tab&&/^(SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    if(tab&&inn&&i!==(up?0:st.length-1)) return;
+    var to=!inn?st[up?st.length-1:0]:tab?btn
+      :st[(i+(up?-1:1)+st.length)%st.length];
+    if(!to) return;
+    e.preventDefault();e.stopPropagation();
+    to.focus({preventScroll:tab&&inn});
+  }
   /* Esc shuts these menus, as it shuts every other menu. Which plots,
      Which code, Which output and Apply to's section list would otherwise
      close only on a click elsewhere, and with focus still on the button
@@ -7207,10 +7241,11 @@
     '#pt-filter-menu':'#pt-filter-btn','#ot-filter-menu':'#ot-filter-btn',
     '#sec-scope-menu':'#sec-scope-btn','#ab-export-menu':'#ab-export'};
   document.addEventListener('keydown',function(e){
-    if(e.key!=='Escape') return;
     var open=Object.keys(FILTER_MENU_BTN).filter(function(sel){
       var m=$(sel);return m&&!m.hidden;});
     if(!open.length) return;
+    if(e.key!=='Escape'){
+      menuKeyWalk(e,$(FILTER_MENU_BTN[open[0]]),$(open[0]),true);return;}
     e.preventDefault();e.stopPropagation();
     closeFilterMenus();
     var b=$(FILTER_MENU_BTN[open[0]]);
@@ -9835,9 +9870,16 @@
       });
       inp.addEventListener('keydown',function(e){
         if(e.key==='Enter'){e.preventDefault();findGo(e.shiftKey?-1:1);}
-        else if(e.key==='Escape'){e.preventDefault();findOpen(false);}
       });
     }
+    /* Escape shuts it from any of its controls, and the keyboard goes
+       back to the button */
+    var bar=$('#docfind');
+    if(bar) bar.addEventListener('keydown',function(e){
+      if(e.key!=='Escape') return;
+      e.preventDefault();findOpen(false);
+      if(b&&b.getClientRects().length) b.focus({preventScroll:true});
+    });
     var pv=$('#docfind-prev');
     if(pv) pv.addEventListener('click',function(){findGo(-1);});
     var nx=$('#docfind-next');
@@ -10107,8 +10149,17 @@
     clearTimeout(tipTimer);tipTimer=null;
     tipTarget=null;tipEl.style.display='none';
   }
+  /* a name cut short with an ellipsis, with no tip of its own */
+  function cutName(el){
+    if(!el||el.nodeType!==1||el.childElementCount||el.isContentEditable
+       ||el.scrollWidth<=el.clientWidth
+       ||getComputedStyle(el).textOverflow!=='ellipsis') return '';
+    return (el.textContent||'').trim();
+  }
   document.addEventListener('mouseover',function(e){
-    var t=e.target.closest&&e.target.closest('[title],[data-tip]');
+    var t=e.target.closest&&e.target.closest('[title],[data-tip]'),
+      cut=t||e.buttons?'':cutName(e.target);
+    if(cut) t=e.target;
     /* a button held down is a drag: no tip pops up over where it lands */
     if(!t||e.buttons){hideTip();return;}
     if(t===tipTarget) return;
@@ -10121,9 +10172,9 @@
       if(tt) t.setAttribute('data-tip',tt);
       t.removeAttribute('title');
     }
-    var tip=t.getAttribute&&t.getAttribute('data-tip');
+    var tip=cut||(t.getAttribute&&t.getAttribute('data-tip'));
     if(!tip){hideTip();return;}
-    if(APP.deckTip) tip=APP.deckTip(tip,t);
+    if(APP.deckTip&&!cut) tip=APP.deckTip(tip,t);
     tipTarget=t;
     clearTimeout(tipTimer);
     tipTimer=setTimeout(function(){
@@ -12001,6 +12052,16 @@
     var a=APP.active&&APP.shells[APP.active];
     plotFlush(a&&a.el);
     if(a&&a.el) mdClampScan(a.el);
+    /* on paper a dark scheme's pale words would be grey on white: the
+       light colours, for as long as the print takes */
+    var bc=document.body.classList;
+    if(!a||bc.contains('light')||bc.contains('printing')
+      ||bc.contains('deck-open')) return;
+    var was=ALL_TH.filter(function(c){return bc.contains(c);});
+    bc.remove.apply(bc,was);bc.add('light');
+    window.addEventListener('afterprint',function(){
+      bc.remove('light');bc.add.apply(bc,was);
+    },{once:true});
   });
 
   /* ---- Mermaid ----
@@ -15311,7 +15372,8 @@
       var lname=local&&sh.local?sh.local.name:'';
       /* ...when it is one: a tab with no file of its own has no Reload */
       if(rel&&local) rel.hidden=!lname;
-      nm.textContent=baseName(path)||lname||'untitled';
+      /* (a page exported from a notebook has the tab's name only) */
+      nm.textContent=baseName(path)||lname||stem||'untitled';
       nm.title=path||lname;
       top.appendChild(nm);
       if(rel) top.appendChild(rel);
@@ -15685,7 +15747,10 @@
       return true;
     }
     var sec=secs.filter(function(s){return s.id===sid;})[0];
-    var base=String(data.title||stem||'notebook');
+    /* a notebook with no title of its own (parser.py's word for one) goes
+       by its file's name */
+    var base=String((data.title!=='Untitled analysis'&&data.title)||stem
+      ||'notebook');
     var plan={name:scope==='section'?String((sec&&sec.title)||base)
         :scope==='marks'?(base+' \u2014 marked cells'):base,
       stem:stem,scope:scope,
@@ -18885,6 +18950,10 @@
     rec.tabs.forEach(function(t){
       if(!t||typeof t.path!=='string'||!t.path||typeof t.stem!=='string'
          ||!t.stem||/^(repo|trace)::/.test(t.stem)) return;
+      /* the app has said it could not open this one again */
+      var nm=splitPath(t.path).name+' ';
+      if((APP.project.notes||[]).some(function(n){
+        return n.indexOf(nm)===0;})) return;
       if(napRegister(t)) back.push(t.stem);
     });
     if(!back.length) return;
@@ -22646,7 +22715,8 @@
      name like `paper.tex` is opened rather than listed as a directory.
      What it opens is returned, to wait on. */
   function openTyped(v){
-    v=String(v||'').trim();
+    /* Windows' Copy as path puts quotes round it */
+    v=String(v||'').trim().replace(/^"(.*)"$/,'$1').trim();
     if(!v) return null;
     if(repoParse(v)){hideDlg();openRepo(v);return null;}
     if(APP.mode==='web'){
@@ -22657,6 +22727,11 @@
     }
     if(isUrl(v)||SRC_RE.test(v)||isDeckPath(v)||isPptxPath(v)||isPdfPath(v))
       return openPath(v);
+    if(isDocxPath(v)){
+      jvTell('Drop the Word file on this window, or choose it with Open \u203a '
+        +'Word file. It opens as a logbook.');
+      return null;
+    }
     if(!dlg||dlg.hidden){dlgDir=v;showDlg();}
     else listDir(v);
     return null;
@@ -25454,6 +25529,8 @@
      loaded. */
   napPlan();
   renderRawBtn();
+  if(APP.project.notes)       /* what the app could not open again */
+    docToast(APP.project.notes.join('. ')+'.',null,null,15000);
   plotWarmLater();   /* a notebook not shown yet has Plotly figures */
   /* A saved file's Open in Junoview (saved-file.js) waits to hear that
      the tab it opened is a Junoview. This says so as soon as the page

@@ -591,11 +591,17 @@
     if(!a) return;
     function go(){
       folderUndoPush('Delete of the photo album “'+a.name+'”',[bn]);
+      /* its tab and page go first, as a deleted file's do (57w
+         projDeleteFile): projTabs leaves out an album that is gone */
+      if(projTabs(bn).indexOf('a:'+id)>=0){
+        var fc=!!$('#deck-folder');
+        if(fc&&projPageKey==='a:'+id) projPageClose(true);
+        projTabClose(bn,'a:'+id,fc);
+      }
       projEdit(bn,function(r){
         r.albums=(r.albums||[]).filter(function(x){return x.id!==id;});
         if(!r.albums.length) delete r.albums;
       });
-      if(projTabs(bn).indexOf('a:'+id)>=0) projTabClose(bn,'a:'+id);
       if(pjtSel==='a:'+id) pjtSel='';
       pjtRender();
       toastUndo('Deleted the photo album “'+a.name+'”. '

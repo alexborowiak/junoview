@@ -59,11 +59,10 @@
         return f?projBase(f.path):'the project’s references file';
       }
     }
-    pairs.forEach(function(p){
+    citeLibStep(function(){pairs.forEach(function(p){
       bibOf()[p[0]]=p[1];
       if(pres.bibg&&pres.bibg[p[0]]) delete pres.bibg[p[0]];
-    });
-    markDirty();
+    });});
     return 'this file';
   }
 

@@ -38,7 +38,8 @@ function tableRows(a){
 }
 """
 _FNS = ("tableNum", "tableDp", "tableBodyFrom", "tableColMeta", "tableThou",
-        "tableFmtCell", "tableCalcOne", "tableHasCalc", "tableCalcRow",
+        "tableMarks", "tableFmtCell", "tableCalcOne", "tableHasCalc",
+        "tableCalcRow",
         "tableRuleOf", "tableColRange", "tableRuleFill", "tableGroups",
         "tableViewRows",
         # formats, the rules' kinds and effects
@@ -180,6 +181,22 @@ def test_the_footer_wears_the_columns_own_format():
       console.log(JSON.stringify({row:tableCalcRow(a,tableColMeta(a))}));
     """)
     assert got["row"] == ["3\u2009000.6 km"]
+
+
+def test_a_typed_unit_stays_and_a_shared_one_reaches_the_footer():
+    got = _run("""
+      var a={thead:1,calc:['sum','mean','sum','sum','mean'],
+        ctype:[{dp:1},{dp:1},null,null,{fmt:'pct'}],
+        rows:[['kg','share','cost','mixed','p'],
+              ['5 kg','12%','£5','5 kg','12%'],
+              ['6.5 kg','30%','£6.25','3 m','18%']]};
+      var m=tableColMeta(a);
+      console.log(JSON.stringify({view:tableViewRows(a).slice(1)}));
+    """)
+    assert got["view"] == [
+        ["5.0 kg", "12.0%", "£5", "5 kg", "12%"],
+        ["6.5 kg", "30.0%", "£6.25", "3 m", "18%"],
+        ["11.5 kg", "21.0%", "£11.25", "8", "15%"]]
 
 
 # --------------------------------------------------- conditional format

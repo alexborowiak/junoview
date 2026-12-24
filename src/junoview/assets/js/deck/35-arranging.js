@@ -1269,6 +1269,55 @@
   function isMajorKind(a){
     return a&&(a.k==='cell'||a.k==='image'||a.k==='flip'||a.k==='table');
   }
+  /* PURE: many things in columns, as a poster reads: down one, then the
+     next. `items` in reading order: {i, h: its height at the column's
+     width, fig: it can be made smaller, tie: it stays with the next one
+     (a heading)}. Gives {i, c: its column, y, h}. Figures shrink, never
+     below a third, when all of it is taller than the page has room for. */
+  function columnFlow(items,cols,room,gap){
+    var got=[],k=1,g=gap;
+    /* figures smaller first, then the gaps closer, until it all fits */
+    while(true){
+      got=columnTry(items,cols,k,g);
+      if(columnFoot(got)<=room+0.01) break;
+      if(k>0.34) k=Math.max(0.34,k*0.93);
+      else if(g>gap*0.35) g*=0.85;
+      else break;
+    }
+    return got;
+  }
+  function columnFoot(got){
+    return got.reduce(function(n,q){return Math.max(n,q.y+q.h);},0);
+  }
+  function columnTry(items,cols,k,gap){
+    var runs=[],hold=[];
+    items.forEach(function(q){
+      /* (a heading stands close over what it heads) */
+      hold.push({i:q.i,h:q.fig?q.h*k:q.h,g:q.tie?gap*0.4:gap});
+      if(!q.tie){runs.push(hold);hold=[];}
+    });
+    if(hold.length) runs.push(hold);
+    function tall(run){
+      return run.reduce(function(n,q){return n+q.h+q.g;},0);}
+    function fill(limit){
+      var out=[],c=0,y=0,over=false;
+      runs.forEach(function(run){
+        if(y>0&&y+tall(run)-gap>limit+0.01){
+          if(c<cols-1){c++;y=0;} else over=true;
+        }
+        run.forEach(function(q){out.push({i:q.i,c:c,y:y,h:q.h});y+=q.h+q.g;});
+      });
+      return {out:out,over:over};
+    }
+    /* the shortest columns that hold it all, so they end nearly level */
+    var all=runs.reduce(function(n,run){return n+tall(run);},0);
+    var got=null;
+    for(var lim=all/cols;lim<=all+1;lim+=Math.max(0.5,all/200)){
+      got=fill(lim);
+      if(!got.over) break;
+    }
+    return got?got.out:[];
+  }
   function arrangeSlide(sl,layer,opt){
     if(!sl) return 0;
     opt=opt||arrangeOpts('normal');
@@ -1385,7 +1434,59 @@
         y+=h+gap;
       });
     }
-    if(!nm){
+    var pgA=pageOf(sl);
+    if((pgA.poster&&nb+nm>3)||(nm&&nb>4)){
+      /* more than a column beside the figures or a row under them holds */
+      var rest=majors.concat(bodies);
+      function wide(i){return rects[i].r-rects[i].l>(R-L)*0.6;}
+      function byTop(p,q){return rects[p].t-rects[q].t;}
+      /* a heading: by its style, or by being bigger than the smallest */
+      function heads(i){
+        var a=annots[i];
+        if(a.k!=='text') return false;
+        return roles[i]==null?/^(h\d|title|subtitle)$/.test(a.style||'')
+          :roles[i]<maxRank;
+      }
+      /* the lines across the top (authors, a summary) stay across it */
+      rest.sort(byTop);
+      var top=[];
+      while(rest.length&&bodies.indexOf(rest[0])>=0&&wide(rest[0]))
+        top.push(rest.shift());
+      top.forEach(function(i){
+        setBox(i,L,T,R-L,null);T+=rects[i].b-rects[i].t+gap;});
+      /* and one across the foot (the references) stays at the foot */
+      var low=0,foot=[];
+      while(rest.length>1&&bodies.indexOf(rest[rest.length-1])>=0
+          &&wide(rest[rest.length-1])){
+        var ft=rest.pop();
+        B-=rects[ft].b-rects[ft].t;foot.push([ft,B]);B-=gap;
+      }
+      var nc=Math.min(rest.length||1,pgA.mm&&pgA.mm[1]>pgA.mm[0]&&rest.length<9?2:3);
+      var colw=(R-L-gap*(nc-1))/nc;
+      function colOf(i){
+        return wide(i)?0:Math.max(0,Math.min(nc-1,Math.floor(
+          ((rects[i].l+rects[i].r)/2-L)/((R-L)/nc))));
+      }
+      rest.sort(function(p,q){return colOf(p)-colOf(q)||byTop(p,q);});
+      columnFlow(rest.map(function(i,n){
+        var r=rects[i],w=Math.max(1,r.r-r.l),h=r.b-r.t,nx=rest[n+1];
+        var fig=majors.indexOf(i)>=0;
+        return {i:i,fig:fig,
+          /* a figure keeps its shape; words take fewer lines when wider */
+          h:fig?h*colw/w+(caps[i]!=null?capH+gap*0.5:0):Math.max(3,h*w/colw),
+          tie:!fig&&nx!=null&&heads(i)&&!heads(nx)};
+      }),nc,B-T,gap).forEach(function(q){
+        low=Math.max(low,T+q.y+q.h);
+        var x=L+q.c*(colw+gap),y=T+q.y,cp=caps[q.i];
+        if(majors.indexOf(q.i)<0){setBox(q.i,x,y,colw,null);return;}
+        var mh=q.h-(cp!=null?capH+gap*0.5:0);
+        setBox(q.i,x,y,colw,mh);
+        if(cp!=null) setBox(cp,x,y+mh+gap*0.5,colw,null);
+      });
+      /* (below them, should they run longer than the page) */
+      var down=Math.max(0,low-B);
+      foot.forEach(function(f){setBox(f[0],L,f[1]+down,R-L,null);});
+    } else if(!nm){
       /* text only: one column, stacked */
       stackTexts(bodies,L,null,T);
     } else {
@@ -3464,6 +3565,8 @@
       });
       dlg.showModal();
       if(typeof typeset==='function') typeset(dlg);
+      /* a kept copy may hold a Plotly figure's numbers and no drawing */
+      if(window.SemActivate) window.SemActivate(body,true);
       /* Enter must not accept a destructive update by accident. */
       keep.focus();
     });

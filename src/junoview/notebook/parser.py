@@ -8,6 +8,9 @@ graph. Nothing downstream re-reads the raw notebook.
 
 from __future__ import annotations
 
+import re
+from typing import Any
+
 # aliased: parse_notebook grew a `render_raw` keyword of the same name
 from ..render.items import card_output_keys
 from ..render.items import render_raw as _render_raw
@@ -92,6 +95,28 @@ def upgrade_notebook(nb: dict) -> dict:
             else:
                 cells.append(c)
     return {**nb, "cells": cells, "nbformat": 4}
+
+
+_HALF_RE = re.compile("[\ud800-\udfff]")
+
+
+def _whole_text(v: Any) -> Any:
+    """``v`` with every half emoji in its strings as the replacement
+    character. A print cut through an emoji leaves one in the notebook's
+    JSON as an escape, and no UTF-8 page can hold it. What has none comes
+    back as the same object."""
+    if isinstance(v, str):
+        if v.isascii() or not _HALF_RE.search(v):
+            return v
+        return _HALF_RE.sub("\ufffd", v)
+    if isinstance(v, list):
+        li = [_whole_text(x) for x in v]
+        return li if any(a is not b for a, b in
+                         zip(li, v, strict=True)) else v
+    if isinstance(v, dict):
+        d = {_whole_text(k): _whole_text(x) for k, x in v.items()}
+        return d if any(d.get(k) is not x for k, x in v.items()) else v
+    return v
 
 
 def _finalize_item(item: Item, used_slugs: set[str],
@@ -234,7 +259,7 @@ def parse_notebook(nb: dict, title: str | None = None,
     the raw view is rendered again by the real parse moments later.
     """
     used_slugs: set[str] = set()
-    nb = upgrade_notebook(nb)
+    nb = _whole_text(upgrade_notebook(nb))
     nb_title = title or nb.get("metadata", {}).get("title")
     # an explicit --title or a notebook metadata title wins over an H1
     title_locked = nb_title is not None

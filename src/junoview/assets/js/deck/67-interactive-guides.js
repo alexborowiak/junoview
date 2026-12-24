@@ -126,7 +126,7 @@
   /* the practice code box is running (53c's runs in hand) */
   function gdCodeRunning(){
     var c=gdCodeBox();
-    return !!(c&&typeof cbOuts!=='undefined'&&cbOuts.get(c.a));
+    return !!(c&&typeof cbOuts!=='undefined'&&cbRunOf(c.a));
   }
   /* where on the empty slide to click: its middle, as a rect */
   function gdSlideSpot(){

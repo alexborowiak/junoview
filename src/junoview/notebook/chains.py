@@ -319,10 +319,10 @@ def _mentioned_names(note: Item, all_defs: set[str]) -> set[str]:
         m = re.match(r"[A-Za-z_]\w*", span.strip())
         if m and m.group(0) in all_defs:
             found.add(m.group(0))
-    for n in all_defs:
-        code_shaped = "_" in n or any(c.isdigit() for c in n)
-        if code_shaped and len(n) >= 3 \
-                and re.search(r"\b" + re.escape(n) + r"\b", text):
+    # the note's words looked up among the names, not each name searched
+    # for in the note: a long notebook has thousands of both
+    for n in all_defs.intersection(re.findall(r"\w+", text)):
+        if len(n) >= 3 and ("_" in n or any(c.isdigit() for c in n)):
             found.add(n)
     return found
 

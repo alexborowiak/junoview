@@ -699,7 +699,7 @@ body.light .navitem.ckmain-print .dot,body.light .nk.ckmain-print .dot{
   letter-spacing:0;line-height:1;padding:5px 8px;
   border-radius:5px;opacity:0;white-space:nowrap;
   transition:opacity .12s,background .12s,border-color .12s;}
-.sectionhead:hover .sec-hideall,.sec-hideall:focus-visible{opacity:.65;}
+.sectionhead:hover .sec-hideall,.sec-hideall:focus-visible{opacity:1;}
 .sec-hideall:hover{opacity:1;background:var(--paper-2);
   border-color:var(--line);color:var(--ink-2);}
 /* collapsed folds the section's cards away; the header stays clickable */
@@ -1387,7 +1387,9 @@ pre.code .op{color:#9fb1c0;}
    .xr-wrap. They must not share a class name: xarray's embedded
    `.xr-wrap{display:block !important}` would override every junoview hide
    or fold rule on the wrapper. */
-.jv-xr{font-size:13px;overflow:auto;border:1px solid var(--output-line);
+/* (its greys are the page's: xarray's own are too pale to read) */
+.jv-xr{--xr-font-color2:var(--ink-2);--xr-font-color3:var(--ink-2);
+  font-size:13px;overflow:auto;border:1px solid var(--output-line);
   border-radius:8px;padding:4px 8px;background:var(--output-paper);
   color:var(--output-ink);}
 .jv-xr .xr-array-wrap,.jv-xr .xr-var-list{font-family:var(--mono);}

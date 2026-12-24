@@ -136,3 +136,17 @@ Gr\"o{\ss}e is 50\% --- ``so''. See \ref{e}.
     assert "\n- one\n- two" in note.caption
     assert eq.caption == r"$$\begin{gathered}a \\ b\end{gathered}$$"
     assert "<th>A &amp; B</th>" in table.outputs[0].payload
+
+
+def test_an_emoji_cut_in_half_by_a_print():
+    """``print(text[:5])`` can leave half an emoji, which a page cannot
+    hold: it reads as the replacement character."""
+    nb = {"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [
+        {"cell_type": "markdown", "metadata": {}, "source": "# T \ud83d"},
+        {"cell_type": "code", "metadata": {}, "execution_count": 1,
+         "source": "print(s[:4])", "outputs": [
+             {"output_type": "stream", "name": "stdout",
+              "text": ["abc\ud83d\n"]}]}]}
+    page = render_html(parse_notebook(nb))
+    assert "abc\ufffd" in page
+    page.encode("utf-8")

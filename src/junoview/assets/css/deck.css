@@ -653,7 +653,6 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
    choice is */
 .rbn-tabs .et-hint{align-self:center;font-family:var(--sans);
   font-size:11px;color:var(--chrome-ink-3);white-space:nowrap;padding:0 8px;}
-.deck.erc-nohint .rbn-tabs .et-hint{display:none;}
 /* The armed tool's name and Cancel, in the place of the long hint (which
    is their tooltip there): one line, Cancel as high as Save and Present */
 .rbn-tabs .et-armed{display:flex;align-items:center;gap:8px;flex:none;
@@ -1001,6 +1000,7 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
    inside the same box) */
 .deck.editing:not(.rbn-side) .selpane{top:8px;}
 /* a pane's title, as a dialog's is (.eq-t) */
+#reviewpane-rerun{margin-left:auto;}
 .selpane-h{display:flex;align-items:center;justify-content:space-between;
   padding:8px 8px 7px 12px;font-family:var(--sans);font-size:12.5px;
   font-weight:600;letter-spacing:0;color:var(--chrome-ink);
@@ -1764,7 +1764,9 @@ body.creating-docs:not(.slide-editing) .card:hover{
    for it). The grid takes the short name too. */
 .lay-lb{font-family:var(--sans);font-size:9.5px;letter-spacing:0;
   color:var(--chrome-ink-2);text-align:center;line-height:1.1;
-  max-width:100%;max-height:2.2em;overflow:hidden;}
+  max-width:100%;max-height:2.4em;overflow:hidden;
+  /* the box cuts, and a p reaches below a line this close */
+  padding-bottom:.2em;box-sizing:border-box;}
 .dbtn.lay[aria-pressed="true"] .lay-lb{color:var(--on-accent-deep);}
 /* title-slide text inputs */
 .title-editor{display:flex;flex-direction:column;gap:7px;}
@@ -2598,7 +2600,7 @@ body.light .fx-tile>.rbn-foldval{color:var(--cyan-deep);}
   line-height:1;opacity:.62;background:none;border:0;padding:0;}
 /* A pair stacked two high (Rulers / Grid, Guides / Guide box) shows its key
    after its word, and drops it with the other hints. */
-.view-sm kbd{margin-left:1px;font:8.5px/1 var(--mono);opacity:.62;
+.view-sm kbd{margin-left:1px;font:8.5px/1 var(--mono);opacity:.85;
   background:none;border:0;padding:0;}
 .deck.erc-nohint .view-sm kbd{display:none;}
 /* The build numbers show whenever the Animation tab is up, not only while
@@ -3413,7 +3415,8 @@ body.light .dbtn.opt-chip[aria-pressed="true"]{color:var(--ink);}
    pane's width, an odd last one taking the whole row, so no row ends
    short; a name wraps rather than being cut */
 .anim-cfg .cfg-chips{display:grid;gap:5px;grid-template-columns:1fr 1fr;}
-.anim-cfg .cfg-chips>.cfg-chip:last-child:nth-child(odd){grid-column:1/-1;}
+.anim-cfg .cfg-chips>:is(.cfg-chip,.anim-mini):last-child:nth-child(odd){
+  grid-column:1/-1;}
 .anim-cfg .cfg-chip{min-height:28px;padding:4px 8px;font-size:11.5px;
   text-align:left;}
 .anim-cfg .cfg-chip>span{white-space:normal;text-overflow:clip;}
@@ -5097,9 +5100,9 @@ body.light #fmt-crop-menu>.hd-lab{border-top-color:var(--chrome-line);}
 .print-page .slide{position:absolute;inset:0;background:#0b141d;
   animation:none;}
 .print-page .annot-layer{pointer-events:none;}
+/* (the sheet's size and its ground are written into the print root, by
+   buildPrintRoot: a rule here would also be the sheet of a notebook) */
 @media print{
-  @page{size:1280px 720px;margin:0;}
-  html,body{background:var(--chrome-0,#0b141d);}
   /* none of the room the page keeps for the app's bars: 80px of it above
      the first sheet pushes that sheet over its own edge and adds a blank
      page to every PDF */
@@ -6314,6 +6317,10 @@ body.light .std-chip{background:var(--surface-hover);border-color:var(--line);
    smear. Deliberately not applied to .an-text/.an-tx: those are edited
    in place and must stay selectable. */
 .deck.editing .an-item.an-cell{user-select:none;-webkit-user-select:none;}
+/* a live figure in the editor is an object to select and move: its own
+   drags (Plotly's zoom, a map's pan) are for the show */
+.deck.editing .an-cell .plotly-embed,.deck.editing .an-cell .plotly-embed *,
+.deck.editing .an-cell iframe{pointer-events:none!important;}
 .deck.editing .annot-layer.tool-select{cursor:default;}
 .deck.editing .annot-layer:not(.tool-select) .an-item,
 .deck.editing .annot-layer:not(.tool-select) .an-item *{
@@ -6913,12 +6920,11 @@ body:not(.light) .deck.editing .deck-stage .slide.page-light{
 /* the Change layout gallery is the one tile, wrapped, no scrollbar */
 .sh-menu.lay-menu{display:block;width:580px;max-height:none;
   overflow:visible;padding:8px;}
-.lay-menu .lay-picker{margin:0;display:flex;flex-wrap:wrap;gap:6px;
+.lay-menu .lay-picker{margin:0;display:grid;gap:6px;
+  grid-template-columns:repeat(auto-fill,minmax(var(--rbn-tile-w),1fr));
   max-height:none;overflow:visible;}
-.lay-menu .lay-picker .dbtn.lay{flex:0 0 var(--rbn-tile-w);
-  width:var(--rbn-tile-w);height:var(--rbn-tile-h);
-  padding:3px 3px;align-items:center;}
-.lay-menu .lay-picker>.lay-sec{flex:0 0 100%;}
+.lay-menu .lay-picker .dbtn.lay{width:auto;min-width:0;
+  height:var(--rbn-tile-h);padding:3px 3px;align-items:center;}
 .lay-menu .lay-picker .layico2{width:calc(var(--rbn-tile-w) - 22px);}
 /* catalog section headings (Slide layouts / Poster layouts) */
 .lay-sec{grid-column:1/-1;font:600 11px var(--sans);color:var(--chrome-ink-3);
@@ -8795,6 +8801,13 @@ body.light .np-ftitle,body.light .np-ntitle{color:var(--ink);}
   padding:4px 6px;border-radius:6px;border:1px solid var(--border-strong);
   background:var(--input-bg);color:var(--chrome-ink);}
 @media print{.talkbtn,.talkpane{display:none !important;}}
+/* on a phone the panel has the window's width, less room round it, and
+   the Controls bar's buttons keep to one line each */
+@media (max-width:480px){
+  .talkpane{right:8px;left:8px;width:auto;max-width:none;}
+  .deck-top{gap:5px;padding:10px 8px;}
+  .deck-top .dbtn{padding:6px 7px;white-space:nowrap;}
+}
 /* ---- The animation story ----
    A strip between the ribbon and the stage. Each stop is a real render of
    the slide at that stop, scaled with zoom; the one the stage is showing
@@ -8806,6 +8819,14 @@ body.light .np-ftitle,body.light .np-ntitle{color:var(--ink);}
 .story-strip{flex:none;border-bottom:1px solid var(--chrome-line);
   background:var(--chrome-1);padding:6px 12px 6px;display:flex;gap:10px;
   align-items:flex-start;}
+/* the strip runs under a docked pane and under the ribbon at the side, so
+   its cards end where those begin and the last one can be reached */
+.deck.rbn-side .story-strip{padding-right:calc(var(--rbn-side-w) + 12px);}
+.deck.pane-open .story-strip{padding-right:calc(var(--pane-w) + 12px);}
+.deck.pane-open.rbn-side .story-strip{
+  padding-right:calc(var(--pane-w) + var(--rbn-side-w) + 12px);}
+.deck.pane-left-open .story-strip{
+  padding-left:calc(var(--pane-left-w) + 12px);}
 .story-head{flex:none;width:92px;display:flex;flex-direction:column;
   align-items:flex-start;gap:5px;padding-top:2px;}
 .story-lab{font:600 11.5px/1.25 var(--sans);color:var(--chrome-ink-2);}
@@ -9784,7 +9805,8 @@ body.light .sh-menu.lay-ideas{background:var(--chrome-2);}
 .strip-nav{flex:none;width:18px;display:flex;flex-direction:column;
   border-left:1px solid #ffffff24;background:#ffffff0a;}
 .strip-nav>button{flex:1 1 0;min-height:0;padding:0;border:0;
-  background:none;color:#c9d6e2;cursor:pointer;font-size:8px;line-height:1;
+  background:none;color:var(--chrome-ink-2);cursor:pointer;font-size:8px;
+  line-height:1;
   display:flex;align-items:center;justify-content:center;}
 .strip-nav>button+button{border-top:1px solid #ffffff14;}
 .strip-nav>.strip-more{font-size:12px;}
@@ -9798,14 +9820,13 @@ body.light .strip-frame{border-color:var(--line);
   background:var(--surface-hover);}
 body.light .strip-nav{border-left-color:var(--line);
   background:var(--surface-hover);}
-body.light .strip-nav>button{color:var(--ink-2);}
 /* the window with every tile in it: the strip itself, moved in and
    wrapped, so every tile keeps its wiring; moved back on close */
 /* block, not the menu grid: the strip must have the whole width to wrap in */
 .sh-menu.strip-all{display:block;position:fixed;z-index:60;left:0;top:0;padding:8px;
   border-radius:10px;background:var(--chrome-1,#111c26);
   border:1px solid #ffffff24;box-shadow:0 12px 32px #0009;
-  width:560px;max-width:calc(100vw - 16px);max-height:calc(100vh - 120px);
+  width:596px;max-width:calc(100vw - 16px);max-height:calc(100vh - 120px);
   overflow:auto;}
 .sh-menu.strip-all .strip-all-h{font-family:var(--sans);font-size:11px;
   color:var(--chrome-ink-2);margin:0 2px 6px;}
@@ -9815,6 +9836,13 @@ body.light .strip-nav>button{color:var(--ink-2);}
 .sh-menu.strip-all .fx-strip>*{flex:0 0 auto;height:var(--rbn-tile-h);}
 .sh-menu.strip-all .fx-strip>.hd-lab,.sh-menu.strip-all .fx-strip>.lay-sec{
   display:none;}
+/* every row ends at the window's edge: tiles of one size in columns, the
+   text boxes, as wide as their names, sharing what is left */
+:is(#layout-strip-all,#anim-strip-all) .fx-strip{display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(64px,1fr));}
+:is(#layout-strip-all,#anim-strip-all) .fx-strip>*{width:auto;min-width:0;}
+#tx-strip-all{width:640px;}
+#tx-strip-all .fx-strip>*{flex:1 0 auto;}
 body.light .sh-menu.strip-all{background:var(--chrome-2);
   border-color:var(--line);}
 
@@ -9962,7 +9990,9 @@ body.light .ls-bar{background:var(--border-strong);}
 .lb-grip{position:absolute;right:-4px;bottom:-4px;width:12px;height:12px;
   border-radius:3px;background:var(--accent,#39a9c0);cursor:nwse-resize;}
 .lb-foot{display:flex;align-items:center;gap:10px;margin:14px 0 6px;}
-.lb-name{flex:0 1 280px;height:30px;padding:0 9px;box-sizing:border-box;
+#lay-make .dg-num,#lay-make .dg-num input{flex:1;}
+#lay-make .lb-bar .dbtn{flex:1 1 auto;justify-content:center;}
+.lb-name{flex:1 1 280px;height:30px;padding:0 9px;box-sizing:border-box;
   font-family:var(--sans);font-size:13px;color:#e8f1f8;
   background:#ffffff0a;border:1px solid #ffffff26;border-radius:7px;}
 .lb-mine{margin-top:14px;max-width:620px;}
@@ -11883,6 +11913,7 @@ body.light .match-menu .match-ck:hover{background:#0000000a;}
 .cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px;}
 .cmp-pop>.cmp-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
 .cmp-grid .vw-opt{width:auto;min-width:0;}
+.cmp-grid>.vw-opt:only-child{grid-column:1/-1;}
 .cmp-grid>.cmp-group-h{grid-column:1/-1;margin:3px 0 0;padding:1px 5px;
   border-bottom:1px solid var(--chrome-line);}
 .cmp-foot{position:sticky;bottom:-5px;margin:6px -5px -5px;padding:6px 5px 5px;
@@ -14640,6 +14671,7 @@ body.light .jn-due-pick input{color-scheme:light;}
 .jn-ac-s,.jn-ac-p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   font-size:11.5px;color:var(--chrome-ink-3);}
 .jn-ac-p{flex:0 1 auto;max-width:42%;margin-top:1px;}
+.jn-ac-row.on :is(.jn-ac-s,.jn-ac-p){color:var(--chrome-ink-2);}
 .jn-ac-make .jn-ac-t{color:var(--accent);}
 .jn-ed-back{padding:8px 12px 0;}
 .jn-ed-back .jn-btn{border-color:transparent;background:transparent;

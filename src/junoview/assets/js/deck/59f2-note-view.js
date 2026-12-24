@@ -990,6 +990,7 @@
     }
     var words=String(getSelection()||'').replace(/\s+/g,' ').trim().slice(0,120);
     document.execCommand('insertText',false,'![['+words);
+    jnLinkAsked=body;jnAskedMark='![[';
   }
   /* the ribbon's Notes list (59j): in the note being written (as a page,
      or over the notes), or a new one, as Embed beside it does */

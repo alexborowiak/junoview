@@ -460,7 +460,11 @@ body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab):not(:hover)
   body .top-tabstrip .tab .tab-b:hover>*{opacity:1;}
   /* the name (and its unsaved dot) ends before the X, by the room the X
      has on the lit tab: a tab is as wide unlit as lit */
-  .top-tabstrip .tab:not(.current) .tab-t{margin-right:24px;}
+  .top-tabstrip .tab:not(.current) .tab-t,
+  body.welcoming .top-tabstrip .tab.current .tab-t,
+  body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-t,
+  body.styling .top-tabstrip .tab.current:not(.top-pres-tab) .tab-t{
+    margin-right:24px;}
 }
 /* ---- Tab groups ----
    A group's colour is one token, --tg, set by its tg-c-<colour> class on
@@ -616,12 +620,13 @@ body.tabs-dragging,body.tabs-dragging *{cursor:grabbing!important;
 body.light .presrail .tabstrip .tg-head.current{background:#0000000d;}
 /* ---- A tab's context menu (right-click) ---- */
 .tm-menu{position:fixed;z-index:245;min-width:190px;max-width:300px;
+  max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;
   box-sizing:border-box;display:flex;flex-direction:column;padding:5px;
   border-radius:9px;background:var(--chrome-0,#0b141d);
   color:var(--chrome-ink,#d7e3ec);border:1px solid var(--chrome-line,#ffffff1f);
   box-shadow:0 14px 34px #00000066;font:12px var(--sans);}
 .tm-menu[hidden]{display:none;}
-.tm-row{display:flex;align-items:center;gap:9px;width:100%;
+.tm-row{display:flex;align-items:center;gap:9px;width:100%;flex:none;
   box-sizing:border-box;padding:6px 9px;border:0;border-radius:6px;
   background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;}
 .tm-row:hover,.tm-row:focus-visible{outline:none;
@@ -1139,7 +1144,7 @@ body:not(.light) .col-btn:hover{color:#fff;border-color:var(--cyan);}
 .col-src:hover{color:var(--cyan-deep);border-color:var(--cyan);}
 .col-bar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;
   margin-top:12px;padding-top:9px;border-top:1px dashed var(--line);
-  opacity:.55;transition:opacity .15s;}
+  opacity:.8;transition:opacity .15s;}
 .col-card:hover>.col-bar,.col-bar:focus-within{opacity:1;}
 .col-bar-sp{flex:1;}
 .col-group{margin-bottom:18px;}
@@ -1149,7 +1154,7 @@ body:not(.light) .col-btn:hover{color:#fff;border-color:var(--cyan);}
   border-left:1px solid var(--line);}
 .col-under-body>.card{margin:8px 0 0;}
 .col-fold{display:inline-flex;align-items:center;gap:7px;padding:3px 2px;
-  border:0;background:none;color:var(--ink-3);font:11px var(--mono);
+  border:0;background:none;color:var(--ink-2);font:11px var(--mono);
   cursor:pointer;}
 .col-fold .chev{display:inline-block;transition:transform .15s;}
 .col-fold[aria-expanded="true"] .chev{transform:rotate(90deg);}
@@ -1478,7 +1483,24 @@ html.deck-on .apptop{padding-right:var(--jv-sbw,0px);}
    which are fixed and would come out over the text of every sheet */
 @media print{
   .apptop,.rail-edge,.scrim,.nbshell>.rail{display:none!important;}
+  /* nor anything to press */
+  .nbshell :is(.sectionhead,.cardhead)>button,.nbshell .codetoggle,
+  .nbshell .figzoom,.nbshell .col-bar{display:none!important;}
+  /* (the print root's own style, after this one, colours a slide's sheet) */
+  html,body{background:#fff!important;}
   body{padding:0!important;}
+  .nbshell .content{padding-bottom:0;}
+  /* folded code stays folded: on a sheet the grid that folds it lets the
+     code out, over whatever comes next */
+  .nbshell .codewrap:not([data-open]){display:none!important;}
+  .nbshell .codebody{display:block;}
+  /* a long line wraps: a sheet has nothing to scroll sideways */
+  .nbshell :is(pre.result,pre.stream,pre.error,.codebody pre){
+    white-space:pre-wrap;overflow-wrap:anywhere;}
+  /* a card is not split over two pages, and a heading or a card's title is
+     not left alone at the foot of one */
+  .nbshell .card{break-inside:avoid-page;}
+  .nbshell :is(.cardhead,.sectionhead){break-after:avoid-page;}
 }
 /* printed, a canvas is its feed -- the boxes in their order, one under
    the next: paper has no second direction to scroll in */
@@ -2602,6 +2624,10 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
   color:var(--chrome-ink-3);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   direction:rtl;text-align:left;}
+/* A path cut at its start (direction:rtl) keeps a / or . at either end
+   where it is written: a left-to-right mark on each side of it. */
+.odlg-path::before,.odlg-path::after,.odlg-r-p::before,.odlg-r-p::after,
+.rp-in::before,.rp-in::after{content:"\200E";}
 .odlg-list{flex:1;overflow-y:auto;padding:8px;}
 .odlg-i{display:flex;align-items:center;gap:10px;width:100%;
   background:none;border:none;font-family:var(--sans);font-size:13px;
@@ -4696,6 +4722,7 @@ body.pj-drag-on #pjt-list{user-select:none;}
 .filespane .fs-view[hidden]{display:none;}
 
 .fs-footer{display:flex;gap:6px;padding:8px;border-top:1px solid var(--chrome-line);}
+.fs-footer>.rp-btn,#pj-pres-h>.rp-btn{flex:1 1 auto;justify-content:center;}
 
 /* Group labels read as tabs; a repository has its own close action. */
 .top-tabstrip .tg-head .tg-pill{height:30px;border-radius:6px;

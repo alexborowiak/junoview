@@ -471,8 +471,10 @@
     show('#fmt-strike',isText,
       liveRun?document.queryCommandState('strikeThrough'):!!a.strike);
     /* characters, so words only: a text box's own */
-    show('#fmt-sup',isText);
-    show('#fmt-sub',isText);
+    show('#fmt-sup',isText,
+      !!liveRun&&document.queryCommandState('superscript'));
+    show('#fmt-sub',isText,
+      !!liveRun&&document.queryCommandState('subscript'));
     /* words too: a text box, a title, a subtitle */
     show('#fmt-casewrap',isText);
     show('#fmt-case-btn',isText);
@@ -3395,7 +3397,7 @@
   function linkTarget(got){
     got=String(got||'').trim();
     if(!got) return null;
-    var n=got.match(/^(?:slide\s*)?(\d+)$/i);
+    var n=got.match(/^(?:(?:slide|page)\s*)?(\d+)$/i);
     if(n){
       var idx=slideAtNumber(+n[1]);
       if(idx<0)
@@ -3412,6 +3414,11 @@
         +(isLogbook()?'page':'slide')+' number'};
     return {to:'url',href:h};
   }
+  /* a linked slide as the question shows it: empty when it is gone */
+  function linkSlideSay(sid){
+    var i=linkSlideIdx(sid);
+    return i<0?'':(isLogbook()?'page ':'slide ')+slideNo(i);
+  }
   /* the link question's answer, refused while the question is still up */
   function linkCheck(v){var t=linkTarget(v);return (t&&t.err)||'';}
   var LINK_LABEL='A link (https://\u2026 or mailto:\u2026), or a slide\u2019s '
@@ -3423,7 +3430,7 @@
     /* a link that runs a script is shown as nothing to edit here: typing
        an address or a slide replaces it, empty removes it */
     var was=a.link?(a.link.to==='url'?a.link.href
-      :a.link.to==='slide'?('slide '+slideNo(linkSlideIdx(a.link.sid))):''):'';
+      :a.link.to==='slide'?linkSlideSay(a.link.sid):''):'';
     askText({title:'Link this object',
       label:isLogbook()?LINK_LABEL.replace('a slide\u2019s number','a page number')
         :LINK_LABEL,value:was,placeholder:'https://\u2026 or 7',
@@ -3469,7 +3476,7 @@
     var at=caretAt(el),words=sel.toString();
     var was='';
     if(inA) was=inA.getAttribute('data-sid')
-      ?('slide '+slideNo(linkSlideIdx(inA.getAttribute('data-sid'))))
+      ?linkSlideSay(inA.getAttribute('data-sid'))
       :(inA.getAttribute('href')||'');
     function again(){
       var layer=stage.querySelector('.annot-layer');

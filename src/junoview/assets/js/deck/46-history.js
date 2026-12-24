@@ -226,6 +226,8 @@
       if(JSON.stringify(a[k])===JSON.stringify(b[k])) return;
       out.push({field:p[1],from:chVal(k,a[k]),to:chVal(k,b[k])});
     });
+    /* a logbook's text is as big as its page's margins leave it */
+    if(a.flow&&b.flow) return out;
     if(Math.abs((a.x||0)-(b.x||0))>0.4||Math.abs((a.y||0)-(b.y||0))>0.4)
       out.push({field:'moved'});
     if(Math.abs((a.w||0)-(b.w||0))>0.4||Math.abs((a.h||0)-(b.h||0))>0.4)
@@ -272,11 +274,38 @@
       if(a&&!usedA[i]) pairs.push({a:a,b:null});});
     return pairs;
   }
+  /* the paper: the file's, and a slide's or a section's own */
+  function chPaper(a,b,no,name,lb){
+    var out=[],nm=function(v){return v?pageById(v).label:'the file\u2019s';};
+    function put(f,from,to){
+      out.push({no:no,name:name,role:'page',verb:'changed',field:f,
+        from:from,to:to});}
+    if((a.pg||'')!==(b.pg||'')) put('size',nm(a.pg),nm(b.pg));
+    if(!lb) return out;
+    if(JSON.stringify(a.m||0)!==JSON.stringify(b.m||0)) put('margins');
+    if((a.cols||1)!==(b.cols||1)) put('columns',a.cols||1,b.cols||1);
+    if(!a.fp!==!b.fp) put('header and footer');
+    return out;
+  }
   function deckChanges(then,now){
-    var d=deckDiff(then,now),out=[];
+    var d=deckDiff(then,now),lb=presKind(now)==='logbook',
+      out=chPaper({pg:then.page||'16x9',m:then.lbm},
+        {pg:now.page||'16x9',m:now.lbm},0,'',lb);
+    if(lb){
+      var sa=then.lbsp||{},sb=now.lbsp||{};
+      Object.keys(Object.assign({},sa,sb)).forEach(function(k){
+        out=out.concat(chPaper(sa[k]||{},sb[k]||{},0,
+          k?secName(k):(now.slides||[]).some(function(s){return s.sec;})
+            ?'The first section':'',true));});
+    }
+    /* the size of a logbook's text in points: what is kept is a share of
+       its page, which a change of paper changes and the words do not */
+    function pt(a,s,of){
+      var mm=pageById((s&&s.page)||of.page).mm[1];
+      return Math.round((a.size||0)/100*mm*72/25.4*2)/2+' pt';}
     d.rows.forEach(function(r){
       var no=r.b?slideNoOf(now,r.bi):slideNoOf(then,r.ai);
-      var nm=r.b?slideTitle(r.b):(r.a?slideTitle(r.a):'');
+      var nm=lb?'':r.b?slideTitle(r.b):(r.a?slideTitle(r.a):'');
       if(r.st==='added'){
         out.push({no:no,name:nm,role:'slide',verb:'added'});return;}
       if(r.st==='removed'){
@@ -284,10 +313,16 @@
       if(r.st==='moved')
         out.push({no:no,name:nm,role:'slide',verb:'moved'});
       if(r.st!=='changed'&&r.st!=='moved') return;
+      if(!lb&&r.a&&r.b) out=out.concat(chPaper({pg:r.a.page},{pg:r.b.page},
+        no,nm));
       chPair((r.a&&r.a.annots)||[],(r.b&&r.b.annots)||[])
         .forEach(function(p){
           if(p.a&&p.b){
             annotChanges(p.a,p.b).forEach(function(c){
+              if(lb&&p.b.flow&&c.field==='text size'){
+                c.from=pt(p.a,r.a,then);c.to=pt(p.b,r.b,now);
+                if(c.from===c.to) return;
+              }
               out.push({no:no,name:nm,role:chRole(p.b),verb:'changed',
                 field:c.field,from:c.from,to:c.to});
             });
@@ -309,6 +344,7 @@
     if(c.field==='moved'||c.field==='resized')
       return c.role+' '+c.field;
     if(c.field==='words') return c.role+' reworded';
+    if(c.to==null) return c.role+' '+c.field+' changed';
     return c.role+' '+c.field+' '+c.from+' \u2192 '+c.to;
   }
   function chSummary(list){
@@ -316,6 +352,7 @@
     var kinds={};
     list.forEach(function(c){
       var k=c.verb==='changed'?(c.field||'changed'):c.verb;
+      if(c.role==='page'&&c.verb==='changed') k='page '+k;
       kinds[k]=(kinds[k]||0)+1;
     });
     /* "1 reworded, 2 added, 1 colour change": a count reads with its verb,
@@ -500,7 +537,7 @@
   /* ---- The three views ----
      By slide, by type, and the pictures: three readings of one list, so
      they share deckChanges rather than each walking the decks again. */
-  function chBySlide(body,list){
+  function chBySlide(body,list,lb){
     var by={},order=[];
     list.forEach(function(c){
       var k=c.no+'|'+c.name;
@@ -513,7 +550,8 @@
       row.className='dh-ch';
       var h=document.createElement('span');
       h.className='dh-chslide';
-      h.textContent='Slide '+no+(nm?(', '+nm):'');
+      h.textContent=+no?(lb?'Page ':'Slide ')+no+(nm?(', '+nm):'')
+        :nm||(lb?'The logbook':'Every slide');
       row.appendChild(h);
       var w=document.createElement('span');
       w.className='dh-chwhat';
@@ -522,7 +560,7 @@
       body.appendChild(row);
     });
   }
-  function chByType(body,list){
+  function chByType(body,list,lb){
     var by={},order=[];
     list.forEach(function(c){
       var k=chSentence(c);
@@ -539,8 +577,9 @@
       row.appendChild(h);
       var w=document.createElement('span');
       w.className='dh-chslide';
-      var ns=by[k].slice().sort(function(x,y){return x-y;});
-      w.textContent='slide'+(ns.length===1?' ':'s ')+ns.join(', ');
+      var ns=by[k].filter(Boolean).sort(function(x,y){return x-y;});
+      w.textContent=ns.length?(lb?'page':'slide')+(ns.length===1?' ':'s ')
+        +ns.join(', '):'';
       row.appendChild(w);
       body.appendChild(row);
     });
@@ -785,7 +824,7 @@
       var list2=document.createElement('div');
       list2.className='dh-chlist';
       if(wordsOn){
-        if(!wd.ins&&!wd.del) list2.innerHTML='<div class="selpane-empty">'
+        if(!wd.ins&&!wd.del&&!wd.look) list2.innerHTML='<div class="selpane-empty">'
           +(histAgainst?'The words of these two versions are the same.'
             :'The words are as they were in this version.')+'</div>';
         /* (to a paragraph of the logbook on screen, when that is the
@@ -797,14 +836,14 @@
            "nothing is different between these two" on a screen whose two
            ends cannot be seen makes the panel feel broken */
         list2.innerHTML='<div class="selpane-empty">'
-          +(wd&&(wd.ins||wd.del)
-            ?'Only the words changed. Words shows them.'
+          +(wd&&(wd.ins||wd.del||wd.look)
+            ?'Only the text changed. Words shows where.'
             :histAgainst
             ?'These two versions are the same.'
             :'No changes since. Pick an older version.')
           +'</div>';
-      } else if(histView==='slide') chBySlide(list2,list);
-      else if(histView==='type') chByType(list2,list);
+      } else if(histView==='slide') chBySlide(list2,list,lbk);
+      else if(histView==='type') chByType(list2,list,lbk);
       else chSlideRows(list2,d,older,newer);
       body.appendChild(list2);
     });
@@ -921,12 +960,12 @@
     if(branch!==undefined) histBranch=branch||'';
     if(fromId!==undefined||branch!==undefined) histPtrSave(pres.name);
     histBrChip();
-    var pageWas=pres.page||null;
+    var pageWas=pres.page||null,zoomWas=lbZoomHeld();
     var copy=JSON.parse(JSON.stringify(then));
     copy.name=pres.name;      /* the NAME is where you are, not where it was */
     pres=copy;              /* replace/delete every normPres key together */
     /* only another size of page is fitted again */
-    if((pres.page||null)!==pageWas) deckZoom=0;
+    if((pres.page||null)!==pageWas) lbZoomPut(zoomWas);
     cur=0;activePane=-1;selAnnot=null;selSet=[];
     /* Installs this version's custom type registry. The undo stack is
        kept: its entries are JSON text, not references into the replaced
@@ -984,6 +1023,7 @@
      ask for the one they name); without it the newest is shown */
   function openHistory(wantId){
     histPanelClose();
+    flushTextEdits();   /* what was typed just now is part of "now" */
     histAgainst='';
     var ov=document.createElement('div');
     ov.className='deck-history';ov.id='deck-history';

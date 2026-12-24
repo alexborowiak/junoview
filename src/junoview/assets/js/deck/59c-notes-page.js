@@ -190,6 +190,55 @@
     var s='';try{s=cd.getData('text/plain')||'';}catch(x){}
     jnPageB.addText(s);
   }
+  /* The ribbon's Cut, Copy and Paste on a notes page act on the words being
+     written, in the note, its title or an item of its list. Pasted with none
+     being written, it is a new note, as Ctrl+V is. The slide a notes page
+     keeps under it is never theirs. */
+  function jnClip(which){
+    var el=document.activeElement,
+      on=!!(el&&(el.isContentEditable||/^(INPUT|TEXTAREA)$/.test(el.tagName)));
+    if(which==='cut'||which==='copy'){
+      var sl=on&&el.isContentEditable?String(getSelection())
+        :on?el.value.slice(el.selectionStart,el.selectionEnd):'';
+      if(!sl){toast('Highlight words to '+which,4000);return;}
+      try{document.execCommand(which);}catch(e){}
+      return;
+    }
+    function put(html,txt,file){
+      if(!txt&&!html&&!file){toast('The clipboard is empty');return;}
+      var at=on&&el.isConnected?el:document.body;
+      if(on) el.focus({preventScroll:true});
+      var d=new DataTransfer();
+      if(html) d.setData('text/html',html);
+      if(txt) d.setData('text/plain',txt);
+      if(file) d.items.add(new File([file],'picture',{type:file.type}));
+      /* handed on as Ctrl+V would hand it */
+      var e=new ClipboardEvent('paste',
+        {clipboardData:d,bubbles:true,cancelable:true});
+      if(at.dispatchEvent(e)&&on&&txt)
+        try{document.execCommand('insertText',false,txt);}catch(x){}
+    }
+    function none(){toast('Press Ctrl+V to paste from outside',7000);}
+    var cb=navigator.clipboard;
+    function plain(){
+      if(!cb||!cb.readText){none();return;}
+      cb.readText().then(function(t){put('',t);},none);
+    }
+    if(which!=='paste'||!cb||!cb.read){plain();return;}
+    cb.read().then(function(items){
+      function get(re){
+        for(var i=0;i<items.length;i++){
+          var t=(items[i].types||[]).filter(function(x){return re.test(x);})[0];
+          if(t) return items[i].getType(t);
+        }
+        return null;
+      }
+      function words(b){return b?b.text():'';}
+      return Promise.all([Promise.resolve(get(/^text\/html$/)).then(words),
+        Promise.resolve(get(/^text\/plain$/)).then(words),get(/^image\//)])
+        .then(function(r){put(r[0],r[1],r[0]||r[1]?null:r[2]);});
+    }).catch(plain);
+  }
   /* files dropped on the window while the page is up (app.js asks first) */
   function jnDropTake(e){
     if(!jnUp()) return false;
@@ -600,7 +649,7 @@
       .join(md?'\n\n---\n\n':'\n\n\n')+'\n';
     var a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([txt],{type:md?'text/markdown':'text/plain'}));
-    a.download=(pres.name||'notes')+(md?'.md':'.txt');
+    a.download=spBase('notes')+(md?'.md':'.txt');
     a.click();
     setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
     toast('Saved '+l.length+' note'+(l.length===1?'':'s')+' as '

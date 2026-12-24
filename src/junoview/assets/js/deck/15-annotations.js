@@ -903,7 +903,9 @@
       pres.slides.push(emptySlide());
       cur=pres.slides.length-1;
       s=pres.slides[cur];
-      markDirty();
+      /* on the stand-in shown when there is no file, this is no edit: it
+         would keep a file nobody made */
+      if(deckFresh()) histReset(); else markDirty();
       renderFilm();
     }
     if(!s){

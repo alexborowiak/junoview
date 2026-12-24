@@ -1382,7 +1382,7 @@ def test_find_and_replace_has_a_formatting_half(out):
     assert "var fmtPanel=$('#find-fmt'),mode='text',fmtBuiltFor=null;" in out
     assert "?((s2.annots||[])[selAnnot]||null):null;" in out
     assert "fmtBuiltFor=ref;" in out
-    assert "if(pop.hidden||mode!=='fmt') return;" in out
+    assert "if(mode!=='fmt') return;" in out
     assert "if(fmtRef()===fmtBuiltFor) return;" in out
     # Tidy's duplicate fixer bypasses both selection entry points and
     # explicitly converges. Blank editors do not remove an object on blur,

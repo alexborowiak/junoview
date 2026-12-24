@@ -18,7 +18,7 @@ import urllib.parse
 # Pyodide bridge and the widget — with branding.py still the single
 # source of the artwork (see the icon-set comment there)
 from ..branding import icon_svg as _ic
-from ..notebook.deck_pack import script_safe
+from ..notebook.deck_pack import escape_surrogates, script_safe
 from ..notebook.model import Document, Item, Section
 from ..notebook.outputs import as_text, render_outputs
 from ..notebook.repo_trace import card_imports
@@ -543,7 +543,8 @@ def deck_payload(doc: Document) -> str:
     # titled with one) puts the parser where the block's own end tag is not
     # one. script_safe is the one escape a saved file's data has (as in
     # page.py).
-    return script_safe(json.dumps(payload, ensure_ascii=False))
+    return script_safe(escape_surrogates(
+        json.dumps(payload, ensure_ascii=False)))
 
 
 def payload_item(s: Section, it: Item) -> dict:

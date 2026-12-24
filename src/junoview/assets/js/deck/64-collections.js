@@ -812,7 +812,7 @@
     ta.value=it.md||'';ta.rows=Math.max(4,Math.min(18,
       String(it.md||'').split('\n').length+2));
     ta.setAttribute('aria-label','Your note, in Markdown');
-    ta.placeholder='Write in Markdown: **bold**, *italic*, - lists, '
+    ta.title='Write in Markdown: **bold**, *italic*, - lists, '
       +'# headings, `code`';
     var row=document.createElement('div');row.className='col-edit-row';
     var save=document.createElement('button');save.type='button';

@@ -1038,7 +1038,10 @@
       if(activeTextEditable()) e.preventDefault();});
     b.addEventListener('click',function(){
       /* a logbook's caret sizes its word (20 lbCaretWord) */
-      if(lbCaretWord()==='none'){toast('Highlight the words to size');return;}
+      if(lbCaretWord()==='none'){
+        lbNextSet('size',sizePt(sizeClamp(ptSize(ptStep(selRunPt(),p[1])))));
+        return;
+      }
       if(wordsHeld()){
         var now=selRunPt();
         if(now>0&&sizeSelection(ptStep(now,p[1]),p[1])){
@@ -3829,28 +3832,20 @@
      drawn again (the mini toolbar's typed size does this too), and the box
      is opened and the same words highlighted before anything is applied to
      them. */
-  var cpKeep=null;   /* {idx, o: the offsets} */
+  var cpKeep=null;   /* as fontRunKeep keeps them (32) */
   /* the colour well the picker is serving (cpWellOpen) */
   var cpWell=null;   /* {inp, was: its value, moved: an `input` went out} */
   function cpKeepRun(target){
     if(target!=='text'&&target!=='highlight'){cpKeep=null;return;}
     if(cpKeep) return;
-    var te=activeTextEditable();
-    if(!te||!selectionInside(te)) return;
-    var it=te.closest('.an-item[data-idx]');
-    if(it) cpKeep={idx:it.getAttribute('data-idx'),
-      o:runOffsets(te,window.getSelection().getRangeAt(0))};
+    cpKeep=fontRunKeep(true);
   }
-  function cpRunEl(){
-    if(!cpKeep) return null;
-    var l=stage.querySelector('.annot-layer');
-    return l&&l.querySelector('.an-item[data-idx="'+cpKeep.idx+'"] .an-tx');
-  }
+  function cpRunEl(){return cpKeep?keptBox(cpKeep):null;}
   /* true when the box is open with the kept words highlighted */
   function cpRunBack(){
     if(!cpKeep) return false;
     var live=activeTextEditable();
-    if(live&&selectionInside(live)) return true;
+    if(live&&(selectionInside(live)||edIsPage(live))) return true;
     var nt=cpRunEl();
     if(!nt) return false;
     if(nt._beginEdit) nt._beginEdit();
@@ -4727,13 +4722,13 @@
     buildFontList();
     /* with words highlighted, the face is theirs, as Bold is */
     var fontKeep=null;
-    fontSelEl.addEventListener('mousedown',function(){fontKeep=fontRunKeep();});
+    fontSelEl.addEventListener('mousedown',function(){fontKeep=fontRunKeep(true);});
     fontSelEl.addEventListener('change',function(){
       var v=this.value,fk=fontKeep;fontKeep=null;
       /* a logbook's caret takes its word's font (20 lbCaretWord) */
       var putOk=v!=='__custom'&&fk&&fontRunPut(fk);
       if(putOk&&lbCaretWord()==='none'){
-        toast('Highlight the words for this font');renderControls();return;}
+        lbNextSet('font',v);pushRecentFont(v);return;}
       if(putOk&&fontSelection(v)){
         pushRecentFont(v);
         if(typeof miniSync==='function') miniSync();
@@ -4814,14 +4809,21 @@
   onRun('#fmt-under','underline',setFromPrimary('u'));
   onRun('#fmt-strike','strikeThrough',setFromPrimary('strike'));
   /* superscript and subscript are about characters (a whole box raised
-     above its own baseline means nothing), so with no run highlighted they
-     say what to do instead of guessing */
+     above its own baseline means nothing): the highlighted ones, else the
+     next typed at the caret; with neither they say what to do */
   [['#fmt-sup','superscript'],['#fmt-sub','subscript']].forEach(function(p){
     var b=$(p[0]); if(!b) return;
     b.addEventListener('mousedown',function(e){
       if(activeTextEditable()) e.preventDefault();});
     b.addEventListener('click',function(){
       if(runStyleSelection(p[1])){
+        if(typeof showFmt==='function') showFmt();
+        return;
+      }
+      var el=activeTextEditable(),sl=window.getSelection();
+      if(el&&sl&&sl.isCollapsed&&el.contains(sl.anchorNode)){
+        try{document.execCommand('styleWithCSS',false,false);}catch(e){}
+        try{document.execCommand(p[1],false,null);}catch(e){}
         if(typeof showFmt==='function') showFmt();
         return;
       }
@@ -4847,9 +4849,14 @@
      back to the style it wears -- and a caret in the box is put back
      where it was */
   function clearFormatting(){
-    if(clearRunSelection()){
+    if(clearCaretLine()||clearRunSelection()){
       if(typeof showFmt==='function') showFmt();
       return;
+    }
+    /* (a logbook's text and a notes page are not a box to clear whole) */
+    if(isLogbook()&&(annotByIdx(pres.slides[cur],selAnnot)||{flow:1}).flow
+       ||typeof isNotesPage==='function'&&isNotesPage()){
+      toast('Click in the words to clear first');return;
     }
     var s=pres.slides[cur]; if(!s) return;
     var to=clearedTo();
@@ -4858,6 +4865,27 @@
         clearBoxLook(a,a===s.tprops?'t':a===s.sprops?'s':'');});
     });
     toast('Formatting cleared \u2014 back to '+to);
+  }
+  /* Only a caret, in a logbook's words or a note's: the line it is in goes
+     back to Normal, as in Word; in a table, the cell's words */
+  function clearCaretLine(){
+    var el=activeTextEditable(),sel=window.getSelection();
+    if(!edIsPage(el)
+       ||!sel||!sel.rangeCount||!sel.isCollapsed
+       ||!el.contains(sel.anchorNode)) return false;
+    var p=paraAt(el,sel.anchorNode,sel.anchorOffset);
+    if(!p) return false;
+    var n=sel.anchorNode.nodeType===1?sel.anchorNode:sel.anchorNode.parentNode,
+      cell=n.closest('[data-td]'),box=cell&&p.contains(cell)?cell:p,
+      was=edSelTxt(el);
+    if(box.textContent){
+      var r=document.createRange();r.selectNodeContents(box);
+      sel.removeAllRanges();sel.addRange(r);
+      clearRunSelection();
+      if(was) edSelTxtPut(el,was);
+    }
+    if(!cell&&p.getAttribute('data-st')) lbStyle('');
+    return true;
   }
   /* what "back to" means for the primary, said in the toast */
   function clearedTo(){
@@ -4934,14 +4962,18 @@
   /* the highlight is let go as the box takes the focus: kept here and put
      back for the words to take the size, as the pop-up's box does */
   if(szInEl) szInEl.addEventListener('mousedown',function(){
-    var k=fontRunKeep();if(k) szKeep=k;});
+    var k=fontRunKeep(true);if(k) szKeep=k;});
   if(szInEl) szInEl.addEventListener('blur',function(){
     setTimeout(function(){szKeep=null;},0);});
   if(szInEl) szInEl.addEventListener('change',function(){
     var pt=+this.value;
     if(!(pt>0)) return;
     var k=szKeep;szKeep=null;
-    if(k&&fontRunPut(k)&&sizeSelection(pt)){
+    var put=k&&fontRunPut(k);
+    /* a logbook's caret sizes its word, or what is typed next */
+    if(put&&lbCaretWord()==='none'){
+      lbNextSet('size',sizePt(sizeClamp(ptSize(pt))));return;}
+    if(put&&sizeSelection(pt)){
       if(typeof miniSize==='function') miniSize();
       return;
     }
@@ -5234,7 +5266,8 @@
      itself (a field that differs from what its own deck's style would have
      baked) is kept. Within one deck nothing changes: the definitions are
      the same. */
-  var clipDeck=null,clipOwn=[],clipTok=null;
+  var clipDeck=null,clipOwn=[],clipTok=null,
+    clipNeed=null;            /* the sources and values they name */
   /* and what a style holds besides (STYLE_MORE), so a box's own shadow or
      underline survives a theme or a paste as its colour does */
   var STYLE_BAKED=['size','b','i','font','color','align','lh','pspace',
@@ -5436,6 +5469,8 @@
      Junoview's own copy, then the system clipboard, which a button has to
      ask for (navigator.clipboard.read) where a key press is handed it. */
   function clipBtn(which){
+    if(typeof isNotesPage==='function'&&isNotesPage()&&which!=='look'){
+      jnClip(which);return;}
     var ed=activeTextEditable();
     if(ed&&(which==='cut'||which==='copy')){
       try{document.execCommand(which);}catch(e){}
@@ -5580,6 +5615,7 @@
     });
     clipDeck=pres.name;
     clipTok=deep((pres.tokens&&pres.tokens.c)||{});
+    clipNeed=marksNeed(clipBuf);
     clipOwn=clipBuf.map(styleOwnFields);
     clipGrpMeta={};
     clipBuf.forEach(function(a){
@@ -5826,6 +5862,7 @@
        clone would stay in its set and follow it. */
     var otherDeck=clipDeck!==pres.name;
     if(otherDeck&&clipTok) kitCarryColours(clipTok,pres,copies);
+    if(otherDeck&&clipTok) needsPut(clipNeed);
     if(linked) lnkPasteJoin(copies,clipBuf);
     else copies.forEach(function(cp){
       delete cp.lnk;delete cp.lid;
@@ -6271,6 +6308,8 @@
       ?lastTextCopy.a:null;
     /* words of ours copied in another window keep their look */
     var ours=(!mem&&keepType&&htmlIn)?pasteOurs(htmlIn):'';
+    /* and what they point at comes with them, in the same step */
+    if(mem||ours) needsPut(mem?lastTextCopy.need:needsRead(htmlIn));
     if(ours){
       var pso=paraTrim(parasParse(ours,null));
       if(pso.length) textPageSet(na,0,parasText(pso),

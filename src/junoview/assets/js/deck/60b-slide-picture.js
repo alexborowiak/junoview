@@ -603,10 +603,14 @@
       +' drawn as a tile');
     return t.length?'. '+t.join('. '):'';
   }
-  function spBase(){
-    return String(pres.name||'presentation').trim()
+  /* what a downloaded file is called, before its ending: the name as a
+     computer can have it, so what is said of the file is what it is
+     called. A browser changes a name it cannot write without a word. */
+  function spBase(dflt){return spSafe(pres.name||dflt);}
+  function spSafe(nm){
+    return deviceSafe(String(nm||'presentation')
       .replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'-').replace(/\s+/g,' ')
-      .slice(0,80)||'presentation';
+      .trim().replace(/^\./,'_').slice(0,80)||'presentation');
   }
   /* what one page's file is called, inside a .zip and out */
   function spFileName(e,ents,ext,inZip){

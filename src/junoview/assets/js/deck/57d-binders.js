@@ -156,8 +156,17 @@
       if(al.length) d.albums=al; else delete d.albums;
       return true;
     });
-    if(hit&&APP.mode==='app'&&typeof scheduleAutosave==='function')
+    if(hit&&APP.mode==='app'&&typeof scheduleAutosave==='function'){
       scheduleAutosave();
+      /* that saves the file on screen, which may be kept as a file of its
+         own; the project's record is owed to junoview_project.json, and
+         kept here until that has it */
+      var rec=savedDeck(projectPres,name);
+      if(rec){
+        if(!draftGet(name)) draftSet(name,JSON.stringify(rec),true);
+        cpsColKept(name);
+      }
+    }
     if(hit){
       renderPresentationHub();shtWas='';
       /* The strip shows the binder too. Without this, a change to the
@@ -729,7 +738,7 @@
           ic.innerHTML=presentationIcon(r);b.appendChild(ic);
           var tx=document.createElement('span');tx.className='bp-tx';
           var nm2=document.createElement('span');nm2.className='bp-nm';
-          nm2.textContent=r.name;tx.appendChild(nm2);
+          nm2.textContent=nm2.title=r.name;tx.appendChild(nm2);
           var sub=document.createElement('span');sub.className='bp-sub';
           sub.textContent=deckRowWords(r);tx.appendChild(sub);
           b.appendChild(tx);
@@ -1066,7 +1075,7 @@
       ?projFilesCarry(b):Promise.resolve(null);
     /* each member's versions ride along, loaded first with the
        presentation the versions' pictures are judged against */
-    var fname=b.name+'.junoview.html';
+    var fname=spSafe(b.name)+'.junoview.html';
     Promise.all(decks.map(function(d){return hfLoad(d.name,d);}))
       .catch(function(){}).then(function(){return carry;})
       .then(function(fs){
@@ -1131,6 +1140,7 @@
     if(moved) lsSet(BINDER_AT_KEY,JSON.stringify(at),true);
     /* a project's open tabs and folded folders follow the name */
     if(typeof projRenamed==='function') projRenamed(old,nm);
+    if(typeof cbRenamed==='function') cbRenamed(old,nm);
     /* a binder renamed renames the copies kept in it, which are named for
        it ("Term 1 - Week 3") */
     var b=binderRec(nm),pre=old+' - ';

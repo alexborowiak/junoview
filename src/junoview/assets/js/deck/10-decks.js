@@ -1420,6 +1420,9 @@
   function writeDraftNow(){
     draftT=null;
     if(!pres) return;
+    /* the store may hold a newer copy of this file: until it has answered,
+       nothing is written over it */
+    if(!draftsLoaded){scheduleDraftWrite();return;}
     /* a file another window is editing is never written from here */
     if(typeof winReadOnly==='function'&&winReadOnly(pres.name)) return;
     /* quiet when the browser is not where this deck lives, and only when
@@ -1528,6 +1531,14 @@
       seen[n]=1;
     }
     return null;
+  }
+  /* in the app, a notebook's deck changed from a list is the project's
+     from then on, under the name it is listed by */
+  function nbAdopt(name){
+    var p=APP.mode==='app'?savedRawByName(name):null;
+    if(!p||nbPres.indexOf(p)<0) return;
+    nbPres=nbPres.filter(function(q){return q!==p;});
+    delete p.origin;p.name=name;projectPres.push(p);
   }
   /* A change to a deck that is not open (a link following a rename or
      outliving a delete, as parts and collections do) goes into the copy
@@ -2131,8 +2142,11 @@
        can open on one of them right now... */
     draftsLoadLocal();
     var last=lsGet(PFX+'last');
-    if(last&&(loadDraft(last)||savedByName(last))) loadPresentation(last);
-    else if(allSaved().length) loadPresentation(allSaved()[0].name);
+    /* (a project's record is a list of files: it has no page to open on) */
+    var shut=allSaved().filter(function(p){return !isBinderPres(p);});
+    var lastOne=last&&(loadDraft(last)||savedByName(last));
+    if(lastOne&&!isBinderPres(lastOne)) loadPresentation(last);
+    else if(shut.length) loadPresentation(shut[0].name);
     /* the other two branches sync via histReset; this one must too —
        "every path that installs a new pres", as syncCustomTypes says */
     else {pres=defaultPres();source='auto';syncCustomTypes();}
@@ -2151,6 +2165,13 @@
     draftsLoadDb().then(function(fresh){
       if(!fresh.length) draftsDbFull=false;
       var want=lsGet(PFX+'last')||'';
+      if(fresh.indexOf(want)>=0&&isBinderPres(loadDraft(want))) want='';
+      /* the store holds a newer copy of what the page opened on: nothing
+         pending from the older one is written over it */
+      if(!bootStored&&pres&&pres.name===bootName&&fresh.indexOf(bootName)>=0){
+        cancelDraftWrite();
+        if(fresh.indexOf(want)<0) want=bootName;
+      }
       /* the deck you were on, if the lines above had to open on
          something else and you have not moved since */
       if(fresh.indexOf(want)>=0&&pres&&pres.name===bootName
@@ -2315,6 +2336,8 @@
     if(b.classList.contains('sv-dirty')!==dirty)
       b.classList.toggle('sv-dirty',dirty);
     var say=t?t.charAt(0).toUpperCase()+t.slice(1)+'. ':'';
+    /* the reason is the readout's tooltip */
+    if(t==='Not saved'&&el.title) say+=el.title+' ';
     var tip=say+'Click to save now (Ctrl+S); \u25be for how often and where';
     if(b.getAttribute('data-tip')!==tip) b.setAttribute('data-tip',tip);
     /* an open note says Saving, Saved or why not under it */
@@ -2380,6 +2403,14 @@
         :'Press Save once to carry on saving '
           +(fileName?('to '+fileName):fileInto())+'.';
       markSaveClickable(el);
+      return;
+    }
+    /* the project file refused the last write */
+    if(saveTarget==='project'&&source==='draft'
+       &&typeof projWhy!=='undefined'&&projWhy){
+      el.textContent='Not saved';
+      el.className='deck-status unsaved';
+      el.title=projWhy+'.';
       return;
     }
     /* a collection edited outside its own tab (Back to the collection) is
@@ -2547,6 +2578,7 @@
        readable (see 46-history.js) */
     if(!quiet) histIdleTick();
     renderSelPane();   /* keep the Objects pane in step (no-op if closed) */
+    if(window.SemDeckFindSync) window.SemDeckFindSync();   /* and Find */
     /* and the numbers, which are the same fact about the same slide. Same
        no-op-when-closed contract. */
     if(typeof sizePaneSync==='function') sizePaneSync();
@@ -3244,7 +3276,7 @@
     if(d.cbBtnOut) pres.cbBtnOut=1; else delete pres.cbBtnOut;
     if(d.cbDir) pres.cbDir=d.cbDir; else delete pres.cbDir;
     if(d.scripts) pres.scripts=d.scripts; else delete pres.scripts;
-    var pageWas=pageOf().id;
+    var pageWas=pageOf().id,zoomWas=lbZoomHeld();
     /* 'layouts' belongs in this list: histState snapshots it, and without
        reading it back a change to a custom slide layout could not be
        undone. d.layouts is always emitted and [] is truthy, so this assigns
@@ -3375,7 +3407,7 @@
     var pageChanged=pageOf().id!==pageWas;
     /* only another size of page is fitted again: a colour coming back
        leaves the zoom where it was */
-    if(pageChanged) deckZoom=0;
+    if(pageChanged) lbZoomPut(zoomWas);
     /* persist without recording a new history entry */
     source='draft';
     deckChanged();    /* a change all the same: see deckGen */
@@ -3780,7 +3812,10 @@
          the code, and that fallback must obey the same preference */
       b=b?applyPartFilter(b,part):frameCode(ref);
     }
-    if(b) frameNodeCache[key]=plotFit(b).cloneNode(true);
+    /* a Plotly figure its notebook has not drawn yet is asked for again
+       next time, and is drawn by then */
+    if(b&&plotFit(b)&&!$$('.plotly-embed[data-plotly]',b).some(function(d){
+      return !d.firstElementChild;})) frameNodeCache[key]=b.cloneNode(true);
     return b;
   }
   /* Makes a Plotly figure scale to its frame instead of being cut off.
@@ -4043,7 +4078,11 @@
       return h.replace(/^<div\b[^>]*>/,function(t){
         return t.replace(/\sdata-mdclamp="[^"]*"/,'')
           .replace(/\s(?:mdclamp|mdopen)(?=[\s"])/g,'');
-      });
+      })
+      /* nor the number of the notebook's cell, which one more cell above
+         changes, nor the buttons over the figure */
+        .replace(/(<[a-z][^<>]*)\sdata-jvout="[^"]*"/g,'$1')
+        .replace(/<div class="figzoom"[^]*?<\/div>/g,'');
     };
     function same(){
       if(a===b) return true;

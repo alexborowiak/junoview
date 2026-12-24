@@ -2017,6 +2017,7 @@
     m.style.top=Math.max(8,Math.min(top,vh-8-m.offsetHeight))+'px';
   }
   function floatAt(m,ev){
+    var from=document.activeElement;
     document.body.appendChild(m);
     floatMenu({getBoundingClientRect:function(){
       return {left:ev.clientX,right:ev.clientX,
@@ -2031,8 +2032,14 @@
       shut();
     }
     function esc(e){
-      if(e.key!=='Escape') return;
-      e.preventDefault();e.stopPropagation();shut();
+      if(e.key!=='Escape'){menuArrowKey(e,m,null);return;}
+      e.preventDefault();e.stopPropagation();
+      var had=m.contains(document.activeElement);
+      shut();
+      /* the keyboard goes back to what opened it (a logbook's words take
+         it by themselves, 57o) */
+      if(had&&!lbCaretBack()&&from&&from.isConnected&&!from.isContentEditable
+         &&from.getClientRects().length) from.focus();
     }
     function shut(){
       m.remove();
@@ -2288,6 +2295,8 @@
      there is no slide there to cut, copy or put another after. Said, and
      true, when that is what was asked for. */
   function slideNone(verb){
+    /* nor is the slide a notes page keeps under it anyone's to touch */
+    if(typeof isNotesPage==='function'&&isNotesPage()) return true;
     var board=isStarboard();
     if(!board&&!isLogbook()) return false;
     toast(verb==='paste'
@@ -2345,7 +2354,7 @@
   }
   function slideCameFrom(s){
     var sm=s.mast&&pres.masters&&pres.masters[s.mast];
-    return {deck:pres.name,master:sm?deep(sm):null,
+    return {deck:pres.name,master:sm?deep(sm):null,need:marksNeed(s),
       tok:deep((pres.tokens&&pres.tokens.c)||{}),
       comp:(sm&&sm.cmp&&pres.components&&pres.components[sm.cmp])
         ?deep(pres.components[sm.cmp]):null};
@@ -2428,6 +2437,7 @@
      id of this deck's own. */
   function slideForThisDeck(s,from){
     var cp=deep(s);
+    needsPut(from.need);
     if(from.tok&&typeof kitCarryColours==='function')
       kitCarryColours(from.tok,pres,[cp]);
     (cp.annots||[]).forEach(function(a){
@@ -2665,7 +2675,11 @@
     return o;
   }
   function rsSlideFor(s,src,keepLook){
-    var cp;
+    var cp,keep=pres,need;
+    /* the sources and values it names, as its own file has them */
+    pres=src;
+    try{need=marksNeed(s);} finally {pres=keep;}
+    needsPut(need);
     if(keepLook){
       var sm=s.mast&&src.masters&&src.masters[s.mast];
       cp=slideForThisDeck(s,{deck:src.name,master:sm?deep(sm):null,
@@ -5438,6 +5452,12 @@
           cur=nn;activePane=-1;selAnnot=null;selSet=[];refreshNav();
           if(fromFilm) filmFocusCur();
         }
+      }
+      /* in a logbook Ctrl+Home and Ctrl+End are the start and end of its
+         words */
+      else if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&isLogbook()
+              &&(e.key==='Home'||e.key==='End')){
+        e.preventDefault();lbGoEnd(e.key==='End');
       }
       /* ...and Home and End go to the first slide and the last, as in
          PowerPoint */

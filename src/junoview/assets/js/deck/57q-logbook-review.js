@@ -125,15 +125,19 @@
       parasStore(fl,0,parasParse(t.innerHTML,null));
     });
   }
-  /* to a comment's words: their section, them selected, in view */
-  function lbCmtReveal(id){
-    var key=null;
+  /* the section a comment's words are in, null once they are deleted */
+  function lbCmtSec(id){
+    var key=null,tx=lbTx();
     lbSecList().some(function(r){
-      var tx=lbTx();
-      if(tx&&tx._lbKey===r.id&&tx.querySelector('span[data-cm="'+id+'"]')){key=r.id;return true;}
-      if(String(lbFlowOf(r.id).html||'').indexOf('data-cm="'+id+'"')>=0){key=r.id;return true;}
+      var h=tx&&tx._lbKey===r.id?tx.innerHTML:String(lbFlowOf(r.id).html||'');
+      if(h.indexOf('data-cm="'+id+'"')>=0){key=r.id;return true;}
       return false;
     });
+    return key;
+  }
+  /* to a comment's words: their section, them selected, in view */
+  function lbCmtReveal(id){
+    var key=lbCmtSec(id);
     if(key==null||!lbEnterSection(key)) return false;
     var tx=lbTx(),sp=tx&&tx.querySelector('span[data-cm="'+id+'"]');
     if(!sp) return false;
@@ -721,6 +725,7 @@
     var b=$('#lb-track');
     if(b) b.setAttribute('aria-pressed',String(lbTrackOn()));
     if(!isLogbook()) return;
+    cmtWhereSync();
     /* nothing marked: nothing to accept, reject or go to */
     var none=!lbAnyChange();
     ['lb-accept','lb-reject','lb-accall','lb-rejall','lb-chprev','lb-chnext']

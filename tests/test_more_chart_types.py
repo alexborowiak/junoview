@@ -37,7 +37,8 @@ function chartPalette(){return CHART_PALETTE;}
 function tokVal(v){return v;}
 function deep(o){return JSON.parse(JSON.stringify(o));}
 """
-_FNS = ("chartStep", "chartScale", "chartTicks", "chartPos", "chartFmt",
+_FNS = ("chartStep", "chartScale", "chartTicks", "chartTidy", "chartPos",
+        "chartFmt",
         "chartStackTops", "seriesOwn", "seriesColor", "chartParse",
         "chartShownSeries", "chartSeriesCount", "chartSeriesNames",
         "chartCellNum", "chartFromRows", "chartCsvLine", "chartCsvRows",

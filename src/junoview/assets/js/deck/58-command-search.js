@@ -363,6 +363,8 @@
   var CMD_NEED_BY_ID={'fmt-captie':'Select a picture and a text box first',
     'fmt-capnum':'Select a caption first','fmt-capuntie':'Select a caption first',
     'fmt-capref':'Select a text box first','fmt-pin':'Select one object first'};
+  var CMD_NEED_GRPS='.rbn-anim,.rbn-exit,.rbn-mop,.rbn-focus,.rbn-motion,'
+    +'.rbn-timing';
   /* the kind a hidden ribbon control is for, from showFmt's own table */
   function cmdNeedOf(b){
     if(typeof FMT_KINDS==='undefined') return '';
@@ -371,6 +373,11 @@
         if(h.hidden) return CMD_NEED_BY_ID[b.id];
       return '';
     }
+    /* an animation is greyed with nothing selected, and so is Paint style:
+       looked for by name, each is found, with what to do first */
+    if(b.disabled&&!selIdxs().length
+       &&((kindHere()==='deck'&&b.closest(CMD_NEED_GRPS))
+        ||(cmdOnSlide()&&b.id==='hm-copylook'))) return 'Select an object first';
     var gov=fmtGovernedSet();
     for(var a=b;a&&a!==document.body&&a.id!=='edit-tools';a=a.parentNode){
       if(!(a.id&&gov['#'+a.id])) continue;
@@ -547,14 +554,18 @@
       if(!(b.id||c.contains('fx-tile')||c.contains('dc-mi'))) return;
       var g=cmdGroupOf(b);
       if(cmdOtherKind(b,g)) return;
+      /* (the Animation panel's own, which only slides have) */
+      var pan=!!g&&g.getAttribute('data-tab')==='panel';
+      if(pan&&kindHere()!=='deck') return;
       var tab=g&&g.getAttribute('data-tab');
       if(up&&tab!=='folder'&&!(g&&g.id==='pr-folder')) return;
       var tb=tab&&$('#rbn-tab-'+tab);
-      var where=(tb?tb.textContent.replace(/\s+/g,' ').trim():'Ribbon')
+      var where=(tb?tb.textContent.replace(/\s+/g,' ').trim()
+        :pan?'Animation panel':'Ribbon')
         +(g?' › '+(cmdDoorOf(b)||rbnGroupName(g)):'');
       if(!cmdLive(b)){
         /* put away by the selection: greyed, saying what to select */
-        var nd=cmdNeedOf(b),nl=nd&&cmdLabel(b);
+        var nd=!cmdOnNotes()&&cmdNeedOf(b),nl=nd&&cmdLabel(b);
         if(nl&&nl.length>1&&seen.indexOf(b)<0){
           seen.push(b);needs.push({el:b,label:nl,where:where,tab:tab,g:g,
             need:nd,lab:nl.toLowerCase(),
@@ -568,11 +579,14 @@
     $$('#dc-menu .dc-mi').forEach(function(b){
       var h=cmdHeadOf(b);
       add(b,'File'+(h?' \u203a '+h:''),null,null);});
-    if(!up&&!kindHides($('#dc-play'))) $$('#play-menu .dc-mi').forEach(function(b){
-      var h=cmdHeadOf(b);
-      add(b,'Present ▾'+(h?' \u203a '+h:''),null,null);});
+    if(!up&&!cmdOnNotes()&&!kindHides($('#dc-play')))
+      $$('#play-menu .dc-mi').forEach(function(b){
+        var h=cmdHeadOf(b);
+        add(b,'Present ▾'+(h?' \u203a '+h:''),null,null);});
     ['#dc-save','#dc-play','#dc-undo','#dc-redo','#rbn-search-adv']
-      .forEach(function(id){add($(id),'Top bar',null,null);});
+      .forEach(function(id){
+        if(id==='#dc-play'&&cmdOnNotes()) return;   /* notes have no show */
+        add($(id),'Top bar',null,null);});
 
     /* the zoom, in the tab row */
     if(!up) add($('#zoom-val'),'Tab row',null,null);
@@ -690,12 +704,17 @@
       if(c.fuzzy) s-=50;   /* below every word as typed */
       return s;
     }
+    /* the one with that very name first, greyed or not: no live command
+       has the name of a greyed one */
+    var q1=q.toLowerCase().trim();
     hits.sort(function(a,b){
-      return (a.need?1:0)-(b.need?1:0)||score(b)-score(a);});
+      return (b.lab===q1?1:0)-(a.lab===q1?1:0)
+        ||(a.need?1:0)-(b.need?1:0)||score(b)-score(a);});
     var live=hits.filter(function(c){return !c.need;}).slice(0,12);
     var dim=hits.filter(function(c){return c.need;})
       .slice(0,Math.max(2,Math.min(4,12-live.length)));
-    return live.concat(dim);
+    return dim.length&&dim[0].lab===q1
+      ?[dim[0]].concat(live,dim.slice(1)):live.concat(dim);
   }
   /* the tab it is on, a folded door opened, the control pressed and
      outlined for a moment */
@@ -705,7 +724,8 @@
     /* greyed: what to select, and where the command then is */
     if(c.need){
       toast(c.need+(c.ctx?' — then right-click it: '+c.label
-        :' — '+c.label+' is on '+c.where));
+        :' — '+c.label+' is '
+          +(c.where.indexOf('Animation panel')?'on ':'in the ')+c.where));
       return;
     }
     if(c.ctx){
