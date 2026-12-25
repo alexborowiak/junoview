@@ -3034,6 +3034,7 @@
       if(spn){spn.hidden=true;spn.classList.remove('scr-full');}
       var scb=$('#cb-scripts');
       if(scb) scb.setAttribute('aria-pressed','false');
+      if(typeof cdmClose==='function') cdmClose();
       animPaneClose();
       rbnGalleryClose();
       /* MutationObserver catches every ordinary pane toggle, but it is

@@ -198,6 +198,43 @@ The Animation tab gives objects an entrance effect and a click order. A text
 box can arrive as a whole, by bullet or by sentence; **Highlight** keeps all
 the text visible and emphasises the current step.
 
+### Movement written as code
+
+**Animation > Code animation** moves the selected object by a function you
+write in JavaScript or Python. Pick an example to start from, or write your
+own:
+
+```python
+from math import exp, pi, sin
+
+def frame(t, o):
+    # t goes from 0 to 1; x and y are percent of the slide
+    return dict(x=40 * t, y=-20 * sin(3 * pi * t) * exp(-2 * t), turn=360 * t)
+```
+
+In JavaScript it is `function frame(t, o) { return { x: 40 * t }; }`. Return
+any of:
+
+| Key | What it is | When left out |
+| --- | --- | --- |
+| `x`, `y` | percent of the slide, from the object's own place | 0 |
+| `turn` | degrees, clockwise | 0 |
+| `scale`, or `scaleX` and `scaleY` | times its own size | 1 |
+| `opacity` | 0 to 1 | 1 |
+
+`o` says what the function may need to know: `o.i` and `o.n` (which of the
+selected objects this is, and how many), `o.x`, `o.y`, `o.w` and `o.h` (its box,
+percent of the slide), `o.time` and `o.dur` (seconds) and `o.aspect` (the
+slide's width over its height).
+
+Run works the movement out once, in the same sealed-off place code boxes run,
+and keeps it with the object. Presenting plays what was kept, so it needs no
+Python and runs nobody's code, and a random movement is the same every time.
+Run it again after changing the code, or after moving an object whose code
+reads its place. It is on a click and has a duration, a start and a repeat, as
+a motion path does. In a `.pptx` it is a motion path, without its turns, sizes
+and fades.
+
 Slide transitions and object builds are used in Present mode. Compatible
 build timing and transitions are also written to `.pptx`; effects without a
 direct PowerPoint equivalent are simplified and reported during export.

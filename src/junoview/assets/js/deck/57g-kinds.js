@@ -38,7 +38,7 @@
      syncRibbonGroups asks it as it asks `hidden`, so a group with nothing
      left is taken off the row and an empty tab off the strip. */
   var KIND_OFF={
-    logbook:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-flipfx','.rbn-build','.rbn-story',
+    logbook:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-cdm','.rbn-flipfx','.rbn-build','.rbn-story',
       '.rbn-adv',
       '#pl-auto',
       '.rbn-rule','.rbn-order','#anim-timing-group','.rbn-trans','.rbn-transpv',
@@ -50,7 +50,7 @@
       '#vw-scroll-dir','#vw-scroll-rail','#hm-notes',
       /* Layout's Page has its own Size, beside Margins */
       '.rbn-pagesize'],
-    starboard:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-flipfx','.rbn-build',
+    starboard:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-cdm','.rbn-flipfx','.rbn-build',
       '.rbn-story','.rbn-adv',
       '#pr-loopwrap','#pl-auto',
       '.rbn-rule','.rbn-order','#anim-timing-group','.rbn-trans','.rbn-transpv',

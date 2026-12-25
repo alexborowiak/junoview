@@ -133,6 +133,7 @@ DECK_PARTS = (
     "48d-advance",
     "48e-motion-path",
     "48f-motion-path-edit",
+    "48g-code-motion",
     "49-media",
     "50-review-and-overview",
     "50b-all-text",

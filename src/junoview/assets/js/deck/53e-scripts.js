@@ -341,7 +341,28 @@
     acts.appendChild(scrBtn('exit','Delete','Delete '+sc.name
       +' from this presentation',function(){scrDelete(sc.id);}));
     box.appendChild(acts);
-    /* the code box's editor: a textarea over the coloured copy */
+    var lang=scrLang(sc.name)||'python',id=sc.id;
+    box.appendChild(scrTextarea({value:sc.text,lang:lang,
+      label:sc.name+', '+scrLangName(sc)+' code',
+      hint:'Type or paste '+scrLangName(sc)+' code: functions and '
+        +'variables the code boxes will use',
+      keep:function(v){
+        var x=scrById(id); if(!x) return false;
+        x.text=v;
+        return true;
+      },
+      key:function(e,ta){scrKey(e,ta,id,lang);}}));
+    var out=document.createElement('div');out.className='scr-out';
+    out.setAttribute('role','status');
+    box.appendChild(out);
+    scrPaintOut(box);
+    return box;
+  }
+  /* The code box's editor, a textarea over the coloured copy, for code a
+     pane keeps: o = {value, lang, label, hint, keep(text), key(event,
+     textarea)}. keep stores the text and says whether there was anywhere
+     to; it is asked as the typing pauses, and a visit is one undo step. */
+  function scrTextarea(o){
     var ed=document.createElement('div');ed.className='scr-ed';
     var T=cbTheme('');
     ed.style.background=T.bg;ed.style.color=T.fg;
@@ -352,28 +373,26 @@
     ta.spellcheck=false;
     ['autocomplete','autocorrect','autocapitalize'].forEach(function(k){
       ta.setAttribute(k,'off');});
-    ta.setAttribute('aria-label',sc.name+', '+scrLangName(sc)+' code');
-    ta.placeholder='Type or paste '+scrLangName(sc)+' code: functions and '
-      +'variables the code boxes will use';
+    ta.setAttribute('aria-label',o.label);
+    ta.placeholder=o.hint;
     ta.style.caretColor=T.fg;
-    ta.value=String(sc.text||'');
-    var lang=scrLang(sc.name)||'python';
+    ta.value=String(o.value||'');
     function paint(){
-      code.innerHTML=ta.value?cbHtml(ta.value,lang,'')
+      code.innerHTML=ta.value?cbHtml(ta.value,o.lang,'')
         +(/\n$/.test(ta.value)?' ':''):' ';
     }
     paint();
-    var last=ta.value,opened=ta.value,timer=null,id=sc.id;
+    var last=ta.value,opened=ta.value,timer=null;
     function commit(quiet){
       var v=ta.value.replace(/\r/g,'');
       if(v===last) return;
-      var x=scrById(id); if(!x) return;
       if(v.length>SCR_MAX){
         toast('A script keeps at most '+SCR_MAX.toLocaleString()
           +' characters: the rest was not kept');
         v=v.slice(0,SCR_MAX);
       }
-      last=v;x.text=v;
+      if(!o.keep(v)) return;
+      last=v;
       markDirty(quiet);
     }
     cbHistory(ta);
@@ -383,19 +402,14 @@
       clearTimeout(timer);
       timer=setTimeout(function(){commit(true);},900);
     });
-    ta.addEventListener('keydown',function(e){scrKey(e,ta,id,lang);});
+    ta.addEventListener('keydown',function(e){o.key(e,ta);});
     ta.addEventListener('blur',function(){
       clearTimeout(timer);commit(true);
       /* the visit is one undo step, as typing in a code box is */
       if(ta.value!==opened){opened=ta.value;markDirty();}
     });
     ed.appendChild(pre);ed.appendChild(ta);
-    box.appendChild(ed);
-    var out=document.createElement('div');out.className='scr-out';
-    out.setAttribute('role','status');
-    box.appendChild(out);
-    scrPaintOut(box);
-    return box;
+    return ed;
   }
   function scrFocusEd(){
     var ta=$('#scrpane .scr-ta');
@@ -418,6 +432,11 @@
     }
     if(e.key==='Enter'&&(e.shiftKey||mod)&&!e.altKey){
       e.preventDefault();scrRun(scrById(id));return;}
+    scrTypeKey(e,ta,lang);
+  }
+  /* undo, indent, brackets and comments, as in a code box */
+  function scrTypeKey(e,ta,lang){
+    var mod=e.ctrlKey||e.metaKey;
     if(mod&&!e.altKey&&ta.__jvHist&&/^[zy]$/i.test(e.key)){
       e.preventDefault();
       if(e.key==='y'||e.key==='Y'||e.shiftKey) ta.__jvHist.redo();

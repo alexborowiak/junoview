@@ -1545,6 +1545,18 @@
             </span>
             <span class="rbn-lab">Motion path</span>
           </span>
+          <!-- how it moves, written in JavaScript or Python: opens the pane
+               (48g-code-motion.js) -->
+          <span class="rbn-grp rbn-cdm" id="anim-code-group" data-tab="animation"
+            data-fold-ic="code">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="anim-code" disabled
+                type="button" aria-pressed="false"
+                title="Select something on the slide first"
+                ><i data-ic="code"></i><span>Code animation</span></button>
+            </span>
+            <span class="rbn-lab">Code</span>
+          </span>
           <!-- Focus, on its click. A thing already on the slide gets a click
                on which it is the point; the click is its own at the end, or
                the one something else arrives on (the Configure panel). -->
@@ -5749,6 +5761,14 @@
            list with Run at start, the selected file's editor (full screen
            on request) and its last run's output. Files dropped on it are
            added. Filled by scrRender (53e-scripts.js). -->
+      <!-- how an object moves, written as code (48g-code-motion.js) -->
+      <aside class="selpane scrpane" id="cdmpane" hidden
+        aria-label="Code animation">
+        <div class="selpane-h"><span>Code animation</span>
+          <button class="dbtn dc-icon" id="cdmpane-close" aria-label="Close"
+            title="Close"><i data-ic="exit"></i></button></div>
+        <div class="selpane-list scr-body" id="cdmpane-body"></div>
+      </aside>
       <aside class="selpane scrpane" id="scrpane" hidden
         aria-label="Scripts">
         <div class="selpane-h"><span>Scripts</span>

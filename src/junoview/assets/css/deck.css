@@ -2366,7 +2366,7 @@ body.light .sw-menu>.hd-lab.bg-sec2{border-top-color:var(--chrome-line);}
 .rbn-transpv{order:4;}    /* beside it */
 .rbn-anim{order:1;}
 .rbn-exit{order:3;}
-.rbn-mop{order:3;}        /* after Exit */
+.rbn-mop,.rbn-cdm{order:3;}   /* after Exit */
 .rbn-focus{order:3;}      /* after Leaves early, before Motion */
 .rbn-motion{order:4;}     /* after Leaves, before the slide */
 .rbn-flipfx{order:5;}
@@ -6898,6 +6898,15 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
 .cfg-chip .mop-ico{width:24px;height:15px;}
 .cfg-chip:disabled{opacity:.45;cursor:default;}
 .mop-sel select{max-width:112px;}
+/* Code animation's pane (48g-code-motion.js): the examples, then the code */
+.selpane#cdmpane{width:max(var(--pane-w),340px);}
+#cdmpane-body>*{flex:none;}
+.cdm-eg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}
+.cdm-eg .cfg-chip{justify-content:center;min-width:0;}
+.cdm-h{font:600 12.5px var(--sans);color:var(--chrome-ink);}
+.cdm-lang{display:flex;gap:4px;}
+.cdm-ref{margin:0;font-size:12px;line-height:1.5;color:var(--chrome-ink-2);}
+.cdm-ref code{font:11.5px var(--mono);color:var(--chrome-ink);}
 #anim-mop-rep{max-width:88px;}
 .matchbar .dc-menu{max-height:min(64vh,460px);overflow-y:auto;
   min-width:230px;right:0;left:auto;}

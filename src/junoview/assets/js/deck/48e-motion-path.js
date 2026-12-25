@@ -19,6 +19,11 @@
      until the slide ends), `dl` is seconds after its click, and `after`
      is a stop that runs by itself (animAfterSec).
 
+     A path of kind `code` was worked out by code its object carries
+     (48g-code-motion.js). `pts` are where it is at moments evenly spaced
+     in time, not along its length, and `tr` how it turns, grows and fades
+     at the same moments.
+
      Position is layout, and how it got there is animation. Once its click
      has been taken the renderer places the object at the path's end (a
      margin on the box; left and top stay the model's) and the movement
@@ -32,7 +37,8 @@
     ['circle','Circle','All the way round, back to where it started'],
     ['loop','Loop','Along a line with a loop in the middle'],
     ['free','Draw a path','Draw where it goes: drag for a curve, or click '
-      +'each corner']];
+      +'each corner'],
+    ['code','Code','Say how it moves in JavaScript or Python']];
   function mopKindName(k){
     var w='';
     MOP_KINDS.forEach(function(m){if(m[0]===k) w=m[1];});
@@ -53,7 +59,42 @@
     if(p.k==='line'||p.k==='poly'||p.k==='curve') return true;
     if(p.k==='arc'||p.k==='circle') return n===3;
     if(p.k==='loop') return n===4;
+    if(p.k==='code') return mopTrOk(p.tr,n);
     return p.k==='bez'&&n>=4&&(n-1)%3===0;
+  }
+  /* PURE. A code path's `tr`: {turn, sx, sy, op}, each absent or a number
+     for every point -- degrees, how many times as wide and as tall, and
+     how solid */
+  var MOP_TR={turn:0,sx:1,sy:1,op:1};
+  function mopTrOk(tr,n){
+    if(tr==null) return true;
+    if(typeof tr!=='object'||Array.isArray(tr)) return false;
+    return Object.keys(tr).every(function(c){
+      return Object.prototype.hasOwnProperty.call(MOP_TR,c)&&Array.isArray(tr[c])&&tr[c].length===n
+        &&tr[c].every(function(v){
+          return typeof v==='number'&&isFinite(v);});});
+  }
+  /* PURE. How it is turned, sized and faded at its i-th point */
+  function mopTrAt(p,i){
+    var o={};
+    Object.keys(MOP_TR).forEach(function(c){
+      o[c]=(p.k==='code'&&p.tr&&p.tr[c])?p.tr[c][i]:MOP_TR[c];});
+    return o;
+  }
+  /* PURE. ...and where the path ends, or began when it comes back */
+  function mopTrRest(p){return mopTrAt(p,p.back?0:p.pts.length-1);}
+  /* PURE. One change after another: turns add, sizes and fades multiply */
+  function mopTrThen(a,b){
+    return {turn:a.turn+b.turn,sx:a.sx*b.sx,sy:a.sy*b.sy,op:a.op*b.op};
+  }
+  /* what the paths before the j-th leave an object at, its own opacity
+     among it */
+  function mopTrBase(a,j){
+    var o={turn:0,sx:1,sy:1,op:(a&&a.op!=null&&a.op<1)?+a.op:1},past=false;
+    animPaths(a).forEach(function(q){
+      if(q.j===j) past=true;
+      if(!past) o=mopTrThen(o,mopTrRest(q.p));});
+    return o;
   }
   /* the paths an object has, [{j: its place in a.paths, p}], in the order
      they happen. One before its object arrives moves nothing (animFocus's
@@ -144,6 +185,8 @@
      how far as a share of its length on a page `asp` times as wide as it
      is tall. A corner is one of them, so it stays a corner. */
   function mopWalk(p,asp){
+    if(p.k==='code') return p.pts.map(function(q,i){
+      return [q[0],q[1],i/(p.pts.length-1)];});
     var at=p.pts[0],out=[[at[0],at[1],0]],len=0;
     function go(x,y){
       len+=Math.hypot((x-at[0])*asp,y-at[1]);
@@ -181,9 +224,22 @@
   /* ---- how it plays ----------------------------------------------------- */
   /* what an element is moved by, from where it comes to rest: the points,
      and the timing the platform's own animations are given. Plain numbers,
-     since an exported page carries it (data-jv-p). */
-  function mopSpec(p,asp,from){
-    var o=mopOpt(p),r=from||mopRest(p);
+     since an exported page carries it (data-jv-p). A path that turns, sizes
+     or fades its object has those too: `t` turns from where it comes to
+     rest, `s` sizes and `o` opacities as they are, over what the object has
+     already (`base`, mopTrBase). */
+  function mopSpec(p,asp,from,base){
+    var o=mopOpt(p),r=from||mopRest(p),m=mopSpecAt(p,asp,o,r),tr=p.tr;
+    if(p.k!=='code'||!tr) return m;
+    var b=base||{turn:0,sx:1,sy:1,op:1},t0=from?0:mopTrRest(p).turn;
+    var all=p.pts.map(function(q,i){return mopTrAt(p,i);});
+    if(tr.turn) m.t=all.map(function(v){return +(v.turn-t0).toFixed(2);});
+    if(tr.sx||tr.sy) m.s=all.map(function(v){
+      return [+(v.sx*b.sx).toFixed(4),+(v.sy*b.sy).toFixed(4)];});
+    if(tr.op) m.o=all.map(function(v){return +(v.op*b.op).toFixed(3);});
+    return m;
+  }
+  function mopSpecAt(p,asp,o,r){
     return {k:mopWalk(p,asp).map(function(q){
         return [+(q[0]-r[0]).toFixed(3),+(q[1]-r[1]).toFixed(3),
           +q[2].toFixed(5)];}),
@@ -195,11 +251,21 @@
   function mopLen(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
   /* The movement. On its own feet: the exported page's player runs this
      very function, as text. `at`: milliseconds into it. Added to what moves
-     the element already (an entrance, a Wobble). */
+     the element already (an entrance, a Wobble), but a size or an opacity
+     stands in for the element's own: opacities do not add up. */
   function mopMove(el,m,W,H,at){
-    var x=el.animate(m.k.map(function(q){
-      return {offset:q[2],translate:(q[0]*W/100).toFixed(2)+'px '
-        +(q[1]*H/100).toFixed(2)+'px'};}),
+    var fs=m.k.map(function(q,i){
+      var f={offset:q[2],translate:(q[0]*W/100).toFixed(2)+'px '
+        +(q[1]*H/100).toFixed(2)+'px'};
+      if(m.t) f.rotate=m.t[i]+'deg';
+      return f;});
+    if(m.s||m.o) m.k.forEach(function(q,i){
+      var f={offset:q[2],composite:'replace'};
+      if(m.s) f.scale=m.s[i][0]+' '+m.s[i][1];
+      if(m.o) f.opacity=m.o[i];
+      fs.push(f);});
+    fs.sort(function(a,b){return a.offset-b.offset;});
+    var x=el.animate(fs,
       {duration:m.d,delay:m.w,easing:m.e,direction:m.b?'alternate':'normal',
         iterations:m.n?m.n*(m.b?2:1):Infinity,fill:'backwards',
         composite:'add'});
@@ -274,17 +340,28 @@
     var a=(s.annots||[])[i],c=mopClicks();
     if(!el||!a||(!a.paths&&!el._mop)) return;
     var x=0,y=0,asp=mopAsp(s),ctx=layer._mopc,want={};
+    var tr={turn:0,sx:1,sy:1,op:1};
     if(c!=null) animPaths(a).forEach(function(o){
       var sp=mopStop(steps,plan,o.p);
       if(sp==null||sp>=c) return;
       var r=mopRest(o.p);
       x+=r[0];y+=r[1];
+      tr=mopTrThen(tr,mopTrRest(o.p));
       var id=mopId(a,i,o.j),t0=ctx?ctx.on[id]:null;
       if(t0==null) return;
-      var m=mopSpec(o.p,asp),at=performance.now()-t0;
+      var m=mopSpec(o.p,asp,null,mopTrBase(a,o.j)),at=performance.now()-t0;
       if(at<mopLen(m)) want[id+JSON.stringify(m)]={m:m,at:at};
     });
     var was=el._mop?el._mop.a:[];
+    mopTrSet(el,a,tr);
+    /* a line turns and grows about its own middle. Not transform-box: its
+       translate counts in shares of the page (mopSet). */
+    if(el.namespaceURI===AN_NS&&animPaths(a).some(function(o){
+      return o.p.k==='code';})) try{
+      var bb=el.getBBox();
+      el.style.transformOrigin=(bb.x+bb.width/2)+'px '
+        +(bb.y+bb.height/2)+'px';
+    }catch(e){}
     el._mop={x:x,y:y,a:was.filter(function(r){
       if(want[r.id]){delete want[r.id];return true;}
       try{r.an.cancel();}catch(e){}
@@ -307,6 +384,18 @@
     }
     el.style.marginLeft=x?(+x.toFixed(4))+'%':'';
     el.style.marginTop=y?(+(y/asp).toFixed(4))+'%':'';
+  }
+  /* how a code path leaves an object turned, sized and faded. An element
+     none has touched is left alone. */
+  function mopTrSet(el,a,tr){
+    var on=tr.turn!==0||tr.sx!==1||tr.sy!==1||tr.op!==1;
+    if(!on&&!el._mopTr) return;
+    el._mopTr=on;
+    var own=(a.op!=null&&a.op<1)?+a.op:1;
+    el.style.rotate=tr.turn?(+tr.turn.toFixed(2))+'deg':'';
+    el.style.scale=(tr.sx!==1||tr.sy!==1)
+      ?(+tr.sx.toFixed(4))+' '+(+tr.sy.toFixed(4)):'';
+    el.style.opacity=(own*tr.op)<1?String(+(own*tr.op).toFixed(3)):'';
   }
   function mopPlaceArrows(layer,s,idxs,steps,plan){
     idxs.forEach(function(i){
@@ -374,7 +463,7 @@
       animPaths(a).forEach(function(o){
         var t0=mopLive.on[mopId(a,i,o.j)];
         if(t0==null) return;
-        var m=mopSpec(o.p,asp),at=performance.now()-t0;
+        var m=mopSpec(o.p,asp,null,mopTrBase(a,o.j)),at=performance.now()-t0;
         if(at>=mopLen(m)) return;
         [].forEach.call(root.querySelectorAll('.an-item[data-idx="'+i+'"],'
           +'.an-arrow-line[data-idx="'+i+'"]'),function(el){
@@ -390,7 +479,7 @@
       if(!a||!a.paths||a.hide) return;
       var ms=animPaths(a).filter(function(o){
         return mopStop(steps,plan,o.p)===k-1;})
-        .map(function(o){return mopSpec(o.p,asp);});
+        .map(function(o){return mopSpec(o.p,asp,null,mopTrBase(a,o.j));});
       if(!ms.length) return;
       /* one of it carries it: an arrow has its stroke and its grab path */
       var el=page.querySelector((a.k==='arrow'?'.an-arrow-line':'.an-item')
@@ -519,7 +608,10 @@
      slide's, bsteps) and its place from the object's own */
   function mopPptxList(a,bsteps,bstop){
     var base=[0,0];
-    return animPaths(a).map(function(o){
+    return animPaths(a).filter(function(o){
+      /* one that only turns or fades goes nowhere there */
+      return o.p.k!=='code'||o.p.pts.some(function(q){return q[0]||q[1];});
+    }).map(function(o){
       var st=bsteps[o.p.at],v=mopOpt(o.p);
       var out={step:st,stop:(st!=null&&bstop&&bstop[st]!=null)?bstop[st]:st,
         k:o.p.k,d:mopPptx(o.p,base),dur:v.dur,ease:v.ease,back:v.back?1:0,rep:v.rep,

@@ -82,6 +82,7 @@
   function mopAdd(k,pts){
     var t=mopSel(); if(!t) return;
     if(k==='free'){mopDrawStart();return;}
+    if(k==='code'){cdmOpen(true);return;}
     var idxs=t.idxs.filter(function(i){return mopMovable(t.s.annots[i]);});
     if(!idxs.length){
       toast(t.a.k==='arrow'&&(t.a.c1||t.a.c2)
@@ -238,6 +239,8 @@
     var asp=mopAsp(t.s),W=layer.clientWidth,H=layer.clientHeight,longest=0;
     t.idxs.slice(0,8).forEach(function(i){
       var a=t.s.annots[i],list=animPaths(a);
+      if(!list.length) return;
+      var first=list[0].j;
       if(one) list=list.filter(function(o){return o.j===t.j;});
       if(!list.length) return;
       var at=0,els=$$('.an-item[data-idx="'+i+'"],'
@@ -246,7 +249,8 @@
       if(!one&&a.anim&&list[0].p.at>(a.anim.order||0))
         at=(+a.anim.dur>0?Math.min(10,+a.anim.dur):0.5)*1000;
       list.forEach(function(o){
-        var m=mopSpec(o.p,asp,[0,0]);
+        /* one alone is played from how the object is edited */
+        var m=mopSpec(o.p,asp,[0,0],mopTrBase(a,one?first:o.j));
         if(!m.n) m.n=2;
         m.w+=at;
         els.forEach(function(el){
@@ -280,6 +284,8 @@
   }
   /* which of a path's points are dragged, and what each one is */
   function mopPointsOf(p){
+    /* where code takes it is changed in the code */
+    if(p.k==='code') return [];
     var n=p.pts.length;
     return p.pts.map(function(q,i){
       var what='mid',say='Drag to bend the path. Double-click to take this '
@@ -697,6 +703,7 @@
     ['5','5 times'],['10','10 times'],['0','Until the slide ends']];
   /* a kind, drawn: its own path, small */
   function mopIcon(k){
+    if(k==='code') return bic('code');
     var p=k==='free'?{k:'curve',pts:[[0,0],[6,-9],[12,2],[18,-7],[26,-1]]}
       :{k:k,pts:mopBirth(k,50,50,1)};
     if(k==='poly'||k==='bez') p={k:'poly',pts:[[0,0],[8,-9],[16,0],[26,-8]]};
@@ -767,6 +774,7 @@
     b.title=can?'Move this along a path on a click'
       :(t?'This line is attached to an object and moves with it'
         :'Select something on the slide first');
+    cdmSync(t,can&&!armed);
     var on=!!(t&&t.p)&&!armed,o=on?mopOpt(t.p):null;
     b.setAttribute('aria-pressed',on?'true':'false');
     var say=$('#anim-mop-say');
@@ -913,7 +921,9 @@
     }
     act('Play it here','Goes along this path on the slide',function(){
       mopPreview(true);});
-    act('Reverse','The same path, from its end to its start',mopOther);
+    if(t.p.k==='code') act('Edit the code','Open the code this movement came '
+      +'from',function(){cdmOpen(false);});
+    else act('Reverse','The same path, from its end to its start',mopOther);
     act('Remove path','The object stays on the slide',function(){
       mopRemove(null);});
   }

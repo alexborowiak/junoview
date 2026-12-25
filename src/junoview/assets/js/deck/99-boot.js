@@ -46,6 +46,7 @@
     animBoot();
     animCfgBoot();              /* the Animation panel */
     mopBoot();                  /* motion paths */
+    cdmBoot();                  /* movement written as code */
     animRuleBoot();             /* one rule for many slides */
     seqBoot();       /* the sequencing mode's bar */
     galBoot();       /* the effect gallery's button */

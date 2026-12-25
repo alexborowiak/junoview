@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Movement written as code
+
+- Animation > Code animation: say how an object moves in JavaScript or
+  Python, starting from one of nine examples (bounce, orbit, pendulum, spring,
+  wave, spiral, throw, random walk, heartbeat). A function returns its place,
+  turn, size and opacity from moment to moment; several objects can each move
+  their own way from one function.
+- The movement is kept with the object and copied with it. Presenting and an
+  exported web page play what was kept and run no code. A .pptx gets it as a
+  motion path, and says what it leaves out.
+
 ### Each kind of file shows only its own
 
 - Notes have no side bar. New, Filter, Sort, Group and the views are all

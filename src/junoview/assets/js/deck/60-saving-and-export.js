@@ -6950,12 +6950,14 @@
     /* Every other thing that moves, named. The writer has two entrances,
        appear and fade, and nothing else, so looping motions, focus
        effects, Highlight-only builds and Typewriter are counted. */
-    var moreFx={slide:0,turn:0,type:0},loops=0,focus=0,hl1=0,hl2=0;
+    var moreFx={slide:0,turn:0,type:0},loops=0,focus=0,hl1=0,hl2=0,coded=0;
     (pres.slides||[]).forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
         if(!a||a.hide) return;
         if(a.anim&&a.anim.type in moreFx) moreFx[a.anim.type]++;
         if(a.motion) loops++;
+        if(typeof animPaths==='function') animPaths(a).forEach(function(o){
+          if(o.p.k==='code') coded++;});
         if(typeof animFocus==='function'&&animFocus(a)) focus++;
         if(a.anim&&a.k==='text'&&a.anim.hl===1) hl1++;
         else if(a.anim&&a.k==='text'&&a.anim.hl===2) hl2++;
@@ -6968,6 +6970,9 @@
     });
     if(loops) lost.push(loops+' looping motion'+(loops===1?'':'s')
       +' (left out: the object stays still)');
+    if(coded) lost.push(coded+' code animation'+(coded===1?'':'s')
+      +' (as a motion path at an even pace, without its turns, sizes and '
+      +'fades)');
     if(focus) lost.push(focus+' focus effect'+(focus===1?'':'s')
       +' (left out)');
     if(hl1) lost.push(hl1+' Highlight animation'+(hl1===1?'':'s')
