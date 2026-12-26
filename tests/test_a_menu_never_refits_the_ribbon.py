@@ -13,13 +13,21 @@ and test_effect_sliders_in_a_browser.py.
 A dropdown laid flat in the row (.opt-drop[data-flat], Source's menu) is the
 row, and stays in the key, because its buttons are renamed and shown per
 figure. Driven in test_a_menu_never_refits_the_ribbon_in_a_browser.py.
+
+Nor is a menu being open part of the key. overlaySync marks <body> while one
+is, and <body>'s classes are in the key. With the mark among them the first
+fit under an open menu would be a new one, which unfolds the groups to
+measure them, so the first pick in a folded group's menu would close it.
+Driven in the same file.
 """
 
 from __future__ import annotations
 
 import re
 
-from helpers_js import lift_fn
+import pytest
+
+from helpers_js import js_engine, lift_fn, run_fn
 from junoview import assets
 
 
@@ -56,13 +64,55 @@ def test_a_dropdown_laid_flat_in_the_row_is_the_row():
 
 
 def test_a_door_s_pop_up_in_use_stays_open_through_a_fit():
-    src = _src()
-    pops = lift_fn(src, "ribbonFitClosePops")
+    pops = lift_fn(_src(), "ribbonFitClosePops")
     assert "if(!m.hidden&&!ribbonPopInUse(m)) overlayHide(m);" in pops
-    use = lift_fn(src, "ribbonPopInUse")
-    assert "return o.menu!==m&&m.contains(o.menu);" in use
+
+
+@pytest.mark.skipif(js_engine() is None, reason="no JS engine")
+def test_a_pop_up_is_in_use_while_a_menu_of_its_own_is_open():
+    in_use = """function inUse(menuAt,btnAt){
+      var menu={},btn=btnAt&&{getClientRects:function(){
+        return btnAt==='gone'?[]:[{}];}};
+      var pop={contains:function(n){return n===pop
+        ||(n===menu&&menuAt==='in')||(n===btn&&btnAt!=='out');}};
+      var overlayStack=[{btn:{},menu:pop}];
+      if(menuAt) overlayStack.push({btn:btn,menu:menu});
+      """ + lift_fn(_src(), "ribbonPopInUse") + """
+      return ribbonPopInUse(pop);}"""
+    # where the menu open over the pop-up is, and the button that opened it
+    cases = [
+        (None, None, False),        # the pop-up alone
+        ("in", "in", True),         # the Shadow menu
+        ("in", None, True),
+        ("out", "in", True),        # the colour menu, lent to the deck
+        ("out", "gone", False),     # the group has left the row
+        ("out", "out", False),      # another control's menu
+        ("out", None, False),       # a menu at the pointer
+    ]
+    got = run_fn(in_use, "inUse", [[m, b] for m, b, _ in cases])
+    assert got == [used for _, _, used in cases]
 
 
 def test_a_choice_inside_a_dropdown_is_not_a_door_s_readout():
     calc = lift_fn(_src(), "rbnReadoutCalc")
     assert "if(row&&ribbonInMenu(c,row)) return false;" in calc
+
+
+@pytest.mark.skipif(js_engine() is None, reason="no JS engine")
+def test_a_menu_being_open_is_not_part_of_the_key():
+    src = _src()
+    assert ("ribbonClsLess(document.body.className,ribbonBodyVolatile),"
+            in lift_fn(src, "ribbonFitInput"))
+    sync = lift_fn(assets.load("js/deck/45-images.js"), "overlaySync")
+    mark = re.search(r"document\.body\.classList\.toggle\('([^']+)'", sync)
+    assert mark, "overlaySync no longer marks <body>"
+    in_key = ("function inKey(c){" + lift_fn(src, "ribbonBodyVolatile")
+              + lift_fn(src, "ribbonClsLess")
+              + "return ribbonClsLess(c,ribbonBodyVolatile);}")
+    shut = "files-top light slide-editing deck-open"
+    got = run_fn(in_key, "inKey", [[shut], [f"{shut} {mark[1]}"]])
+    assert got == ["files-top light"] * 2
+    # what lets the key leave the mark out: no rule of it is for the bar
+    css = assets.core_css() + assets.app_css() + assets.deck_css()
+    assert re.findall(rf"[^\n]*\.{mark[1]}\b[^\n]*", css) == [
+        "body.deck-menu-open .filespane-tab{visibility:hidden;}"]
