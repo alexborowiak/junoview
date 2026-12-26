@@ -10,8 +10,10 @@ changes must be in the key, or the row can run past the bar's right edge on
 the Object tab (1300 px, a locked figure selected after an unlocked one).
 
 A dropdown that floats leaves the fit alone, open or shut. In a folded group
-the pop-up holds the menu, and a pick in it (the first as much as any later
-one) finds the fit already made and leaves both open.
+a pick in a menu (the first as much as any later one) finds the fit already
+made, and leaves the menu and the group's pop-up open. That holds for a menu
+inside the pop-up (Text effects) and for one a button there opened that hangs
+outside it (the colour menu, lent to the deck).
 
 The text-level checks are in test_a_menu_never_refits_the_ribbon.py.
 
@@ -145,41 +147,81 @@ def test_a_flat_menu_s_buttons_refit_the_row(pg):
                for o in over), over
 
 
-def _fold(pg, ctl):
-    """Narrow the window until the group a control is in folds. The width
-    that takes depends on the interface font."""
+_TEXT = {"k": "text", "x": 5, "y": 20, "w": 60, "text": "Words"}
+_CODE = {"k": "code", "x": 5, "y": 20, "w": 50, "lang": "javascript",
+         "text": "1+1"}
+_TABLE = {"k": "table", "x": 5, "y": 20, "w": 40,
+          "rows": [["a", "b"], ["1", "2"]]}
+
+
+def _open_folded(pg, obj, tab, ctl):
+    """Open the menu of a control on a tab of the one object there is, with
+    the control's group folded. The window is narrowed until the group
+    folds, as the width that takes depends on the interface font."""
+    pg.evaluate("t=>window.SemDeckImport(t,false)", json.dumps(
+        {"name": "folded", "slides": [{"layout": "blank", "annots": [obj]}]}))
+    _settle(pg)
+    pg.click("#deck-stage .annot-layer>.an-item")
+    _settle(pg)
+    pg.click(f"#rbn-tab-{tab}")
     for w in range(1300, 780, -20):
         pg.set_viewport_size({"width": w, "height": 800})
         _settle(pg)
         if pg.evaluate("s=>!!document.querySelector(s)"
                        ".closest('.rbn-folded')", ctl):
-            return
-    raise AssertionError(f"the group of {ctl} never folds")
+            break
+    else:
+        raise AssertionError(f"the group of {ctl} never folds")
+    pg.click(f".rbn-grp:has({ctl}) .rbn-foldbtn")
+    _settle(pg)
+    pg.click(ctl)
+    _settle(pg)
 
 
-_OPEN = """(()=>{const m=document.getElementById('fmt-tfx-menu');
-  const p=m.closest('.rbn-foldmenu');
-  return {popup:!!p&&!p.hidden,menu:!m.hidden,
-    chs:SemApp.deckPres().slides[0].annots[0].chs};
-})()"""
+def _shows(pg, sel):
+    return pg.evaluate("s=>{const e=document.querySelector(s);"
+                       "return !!e&&e.getClientRects().length>0}", sel)
 
 
-def test_a_pick_in_a_folded_group_leaves_its_menu_open(pg):
-    pg.evaluate("t=>window.SemDeckImport(t,false)", json.dumps(
-        {"name": "folded", "slides": [{"layout": "blank", "annots": [
-            {"k": "text", "x": 5, "y": 20, "w": 60, "text": "Words"}]}]}))
-    _settle(pg)
-    pg.click("#deck-stage .annot-layer>.an-item.an-text")
-    _settle(pg)
-    pg.click("#rbn-tab-style")
-    _fold(pg, "#fmt-tfx")
-    pg.click(".rbn-grp:has(#fmt-tfx) .rbn-foldbtn")
-    _settle(pg)
-    pg.click("#fmt-tfx")
-    _settle(pg)
-    # the first pick, then a later one
-    for pick, chs in (("loose", 0.1), ("tight", -0.05)):
-        pg.click(f"#tfx-sp-{pick}")
+def _annots(pg):
+    return pg.evaluate("SemApp.deckPres().slides[0].annots||[]")
+
+
+@pytest.mark.parametrize("obj,tab,ctl,picks", [
+    (_TEXT, "style", "#fmt-tfx", ["#tfx-sp-loose", "#tfx-sp-tight"]),
+    (_CODE, "code", "#cb-bgbtn", ["#cp-alpha", "#cp-alpha"]),
+    (_CODE, "code", "#cb-bdbtn", ["#cp-alpha", "#cp-alpha"]),
+    # Pattern, then another pattern
+    (_TABLE, "object", "#fmt-tbl-fill",
+     [".tbl-fill-menu .fp-btn:nth-child(2)",
+      ".tbl-fill-menu .fp-pat[aria-pressed=false]"]),
+], ids=["text effects", "code background", "code border", "table fill"])
+def test_a_pick_in_a_folded_group_leaves_its_menu_open(
+        pg, obj, tab, ctl, picks):
+    _open_folded(pg, obj, tab, ctl)
+    # the first pick, then a later one, further back along a slider
+    for pick, along in zip(picks, (0.6, 0.3), strict=True):
+        was = _annots(pg)
+        x, y, w, h = pg.evaluate(
+            "s=>{const e=document.querySelector(s);"
+            "e.scrollIntoView({block:'nearest'});"
+            "const r=e.getBoundingClientRect();"
+            "return [r.x,r.y,r.width,r.height]}", pick)
+        pg.mouse.click(x + w * along, y + h / 2)
         _settle(pg)
-        assert pg.evaluate(_OPEN) == {
-            "popup": True, "menu": True, "chs": chs}, pick
+        assert _annots(pg) != was, (pick, along, "changed nothing")
+        # the control is in the pop-up and what was picked is in the menu
+        assert (_shows(pg, ctl), _shows(pg, pick)) == (True, True), (
+            pick, along)
+
+
+def test_a_menu_goes_when_its_folded_group_leaves_the_row(pg):
+    """The table is deleted with its Fill menu open. The Table group goes
+    from the row, and the menu hung outside its pop-up is not left over the
+    page."""
+    _open_folded(pg, _TABLE, "object", "#fmt-tbl-fill")
+    assert _shows(pg, ".tbl-fill-menu")
+    pg.keyboard.press("Delete")
+    _settle(pg)
+    assert _annots(pg) == []
+    assert not _shows(pg, ".tbl-fill-menu")

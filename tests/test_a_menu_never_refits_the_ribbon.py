@@ -64,11 +64,33 @@ def test_a_dropdown_laid_flat_in_the_row_is_the_row():
 
 
 def test_a_door_s_pop_up_in_use_stays_open_through_a_fit():
-    src = _src()
-    pops = lift_fn(src, "ribbonFitClosePops")
+    pops = lift_fn(_src(), "ribbonFitClosePops")
     assert "if(!m.hidden&&!ribbonPopInUse(m)) overlayHide(m);" in pops
-    use = lift_fn(src, "ribbonPopInUse")
-    assert "return o.menu!==m&&m.contains(o.menu);" in use
+
+
+@pytest.mark.skipif(js_engine() is None, reason="no JS engine")
+def test_a_pop_up_is_in_use_while_a_menu_of_its_own_is_open():
+    in_use = """function inUse(menuAt,btnAt){
+      var menu={},btn=btnAt&&{getClientRects:function(){
+        return btnAt==='gone'?[]:[{}];}};
+      var pop={contains:function(n){return n===pop
+        ||(n===menu&&menuAt==='in')||(n===btn&&btnAt!=='out');}};
+      var overlayStack=[{btn:{},menu:pop}];
+      if(menuAt) overlayStack.push({btn:btn,menu:menu});
+      """ + lift_fn(_src(), "ribbonPopInUse") + """
+      return ribbonPopInUse(pop);}"""
+    # where the menu open over the pop-up is, and the button that opened it
+    cases = [
+        (None, None, False),        # the pop-up alone
+        ("in", "in", True),         # the Shadow menu
+        ("in", None, True),
+        ("out", "in", True),        # the colour menu, lent to the deck
+        ("out", "gone", False),     # the group has left the row
+        ("out", "out", False),      # another control's menu
+        ("out", None, False),       # a menu at the pointer
+    ]
+    got = run_fn(in_use, "inUse", [[m, b] for m, b, _ in cases])
+    assert got == [used for _, _, used in cases]
 
 
 def test_a_choice_inside_a_dropdown_is_not_a_door_s_readout():
