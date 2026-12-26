@@ -27,12 +27,13 @@ from helpers_js import js_engine, lift_fn, lift_var
 
 FNS = ("deckLeaving", "deckArriving", "fileOwe", "fileOwedSoon",
        "fileOwedWrite", "fileDropFresh", "owedElsewhere", "unsavedWhere",
-       "deckUnsavedWhere",
+       "deckUnsavedWhere", "textSum", "fileNoted", "fileTheirs",
+       "fileElsewhere",
        "stillSaved", "projectSaved", "cpsColStored", "cpsColItemsSig",
        "cpsColPaid", "cpsColSoon", "cpsColIdle", "cpsColCopiesSoon",
        "cpsLeaving", "cpsColOwedName", "cpsColWrite", "cpsColsInto",
        "cpsColsSaved", "cpsDeckSig")
-VARS = ("fileOwed", "fileHolds", "cpsColOwed", "cpsColCopies")
+VARS = ("fileOwed", "fileHolds", "fileOurs", "cpsColOwed", "cpsColCopies")
 
 PRELUDE = """
 var APP={mode:'app'},calls=[],T=[],I=[],cancelled=0,draftWrites=0,
@@ -306,7 +307,7 @@ def test_every_door_to_another_deck_settles_the_one_left():
 def test_closing_a_deck_asks_about_that_deck():
     js = assets.deck_js()
     assert "    var w=deckUnsavedWhere();" in lift_fn(js, "closeGuard")
-    assert "    if(!unsavedWhere()) return;" in js
+    assert "    if(!unsavedWhere()&&!narrHolding()) return;" in js
 
 
 def test_a_file_write_out_at_the_switch_keeps_to_its_deck():

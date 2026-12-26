@@ -387,7 +387,7 @@ def test_it_resizes_both_ways_and_is_drawn_everywhere(out):
     assert "      if(a.k==='html'){miniHtml(d,a,s);return;}" in out
     # named in the Layers pane, found by Find, fenced in the review,
     # an animation kind and a Move transition's signature
-    assert "      return 'HTML box — '+(hbWords(a.html).slice(0,24)" in out
+    assert "      return 'HTML box — '+(labelCut(hbWords(a.html),24)" in out
     assert "      else if(a.k==='html') bits.push(hbWords(a.html));" in out
     assert "words.push(mdFenced('html',a.html));" in out
     assert "k==='web'||k==='html') return 'image';" in out

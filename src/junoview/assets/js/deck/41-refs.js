@@ -66,6 +66,22 @@
       ||/\\(cite[a-z]*|ref|eqref|autoref|cref|Cref|nameref|pageref|cpageref|Cpageref|label)\b/.test(s);
   }
 
+  /* Part of a token's own letters, at `st` for `ln`: a figure's name in
+     \autoref{fig:a-round-thing} is not words on the slide, and changing
+     it would break the reference. A match holding the whole token is what
+     was asked for, and is not one of these. */
+  function tokInside(t,st,ln){
+    var re=/\\[a-zA-Z]+\*?\x7b[^\x7b\x7d]*\x7d|\[@[^\]\s][^\]]*\]|\x7b\x7b[^\x7b\x7d]*\x7d\x7d|\x7bfig[^\x7d]*\x7d/g;
+    var m,e=st+ln;
+    t=String(t||'');
+    while((m=re.exec(t))&&m.index<e){
+      var z=m.index+m[0].length;
+      if(z<=st||(st<=m.index&&e>=z)) continue;
+      if(m[0].charAt(0)!=='\\'||tokHas(m[0])) return true;
+    }
+    return false;
+  }
+
   /* ---- NAMES ------------------------------------------------------------ */
   /* a label's names, the one in use first, at most eight */
   function refNames(v){
@@ -599,6 +615,8 @@
       if(w){best=w;return true;}
       return false;
     });
+    /* a version with no words is told from its main slide by its name */
+    if(!best) best=String(sl.label||'');
     return best.length>80?best.slice(0,77)+'…':best;
   }
   /* a logbook's sections in order: {key, sis} (the pages each holds) */
@@ -619,16 +637,17 @@
     var tx=o&&o.tx;
     if(tx&&tx._lbKey===key){
       /* a paragraph MathJax has set shows no TeX, so its words are read
-         from what is stored, where its lines' labels are */
+         from what is stored, where its lines' labels are (one drawn as you
+         type keeps its TeX underneath: eqAtom) */
       var kept=null;
       return paraEls(tx).map(function(p,pi){
         var st=p.getAttribute('data-st')||'',tc=String(p.textContent||'');
-        if(p.querySelector('mjx-container')){
+        if(p.querySelector('mjx-container')&&!p.querySelector('.an-eqat')){
           if(kept===null){
             var f0=key?(d.flows&&d.flows[key]):d.flow;
             try{kept=f0?parasFrom(f0,f0.text||'',f0.html||''):[];}catch(e){kept=[];}
           }
-          if(kept[pi]) tc=paraPlain(kept[pi].h)+tc;
+          if(kept[pi]) tc=paraPlain(kept[pi].h);
         }
         var eq=tc.indexOf('$$')>=0||!!p.querySelector('mjx-container[display="true"]');
         return {head:/^h[123]$/.test(st),st:st,eq:eq,lbl:p.getAttribute('data-lbl')||'',
@@ -1567,6 +1586,7 @@
       rr.insertNode(atom);
       var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
       s2.removeAllRanges();s2.addRange(r2);
+      lbTrackNew(el,atom);
     },function(){
       var r=document.createRange();r.setStart(node,off-len);r.setEnd(node,off);
       sel.removeAllRanges();sel.addRange(r);
@@ -1922,6 +1942,7 @@
           rr.insertNode(atom);
           var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
           s2.removeAllRanges();s2.addRange(r2);
+          lbTrackNew(el,atom);
         } else {
           try{document.execCommand('insertText',false,tok);}catch(e){}
         }
@@ -2017,6 +2038,11 @@
        otherwise closed by that same click reaching the document */
     setTimeout(function(){
       overlayShow(btn||null,d);
+      var et=$('#edit-tools'),rb=et?et.getBoundingClientRect():null;
+      if(rb&&rb.bottom>0&&rb.width>rb.height){
+        d.style.top=Math.round(rb.bottom+8)+'px';
+        d.style.maxHeight='calc(100vh - '+Math.round(rb.bottom+24)+'px)';
+      }
       var sr=d.querySelector('.ref-dlg-q');
       if(sr) try{sr.focus({preventScroll:true});}catch(e){}
     },0);
@@ -2311,7 +2337,8 @@
       return;
     }
     s.annots=s.annots||[];
-    s.annots.push({k:'text',x:8,y:82,w:50,h:8,size:2.6,text:tok});
+    var spot=freeSpot(8,82,50,8);
+    s.annots.push({k:'text',x:spot.x,y:spot.y,w:50,h:8,size:2.6,text:tok});
     markDirty();
     setTool('select');
     var l2=stage.querySelector('.annot-layer');
@@ -2326,15 +2353,17 @@
     var s=window.getSelection();
     if(!s.rangeCount) return false;
     edOp(tx,function(){
-      var rr=s.getRangeAt(0);rr.collapse(false);
+      var rr=s.getRangeAt(0),sp=null;rr.collapse(false);
       var atom=lbRefAtom(tok);
       var prev=rr.startContainer.nodeType===3?rr.startContainer.nodeValue
         .slice(0,rr.startOffset):'';
-      if(prev&&!/[\s~\xa0(]$/.test(prev)) rr.insertNode(document.createTextNode(' '));
+      if(prev&&!/[\s~\xa0(]$/.test(prev))
+        rr.insertNode(sp=document.createTextNode(' '));
       rr.collapse(false);
       rr.insertNode(atom);
       var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
       s.removeAllRanges();s.addRange(r2);
+      lbTrackNew(tx,atom,sp);
     });
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();

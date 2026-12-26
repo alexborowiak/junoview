@@ -133,8 +133,14 @@ window.JunoPptx = (function () {
 
   /* ------------------------------------------------------------- helpers */
 
+  /* XML cannot hold a control character (a vertical tab pasted from
+     PowerPoint) or half of a surrogate pair, not even escaped */
+  var XML_BAD = new RegExp('[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f'
+    + '\\ufffe\\uffff]|[\\ud800-\\udbff](?![\\udc00-\\udfff])'
+    + '|(^|[^\\ud800-\\udbff])[\\udc00-\\udfff]', 'g');
   function esc(str) {
     return String(str == null ? '' : str)
+      .replace(XML_BAD, '$1')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
@@ -833,7 +839,8 @@ window.JunoPptx = (function () {
     });
     var looks = item.looks || null;
     var body = rows.map(function (row, ri) {
-      var head = item.thead && ri === 0 && !spans;
+      /* under the group row, the header is the second row */
+      var head = item.thead && ri === (spans ? 1 : 0);
       var groupRow = !!spans && ri === 0;
       var cells = [];
       var ci;
@@ -885,7 +892,7 @@ window.JunoPptx = (function () {
        slide's relationship was made for it, and a self-closed cNvPr would
        leave that relationship pointing from nothing */
     return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + id
-      + '" name="' + esc('Table ' + id) + '"'
+      + '" name="' + esc(item.name || ('Table ' + id)) + '"'
       + (item._link ? '>' + item._link + '</p:cNvPr>' : '/>')
       + '<p:cNvGraphicFramePr/>'
       + '<p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="'
@@ -1028,18 +1035,39 @@ window.JunoPptx = (function () {
     return out;
   }
 
+  /* `crop` hides the edges of the box, so the box shrinks to what is left.
+     `win` is the part of the picture the box shows, and the box is already
+     that part's size. srcRect is what both leave out. A circle is as wide
+     as the box's shorter side, where PowerPoint's ellipse would fill the
+     box. */
   function picShape(item, id, rid, page) {
-    var c = cropRect(item), geo = item, src = '';
-    if (c) {
+    var c = cropRect(item) || { l: 0, r: 0, t: 0, b: 0 }, geo = item,
+      src = '', v = item.win || { x: 0, y: 0, w: 100, h: 100 };
+    if (item.cropShape === 'circle') {
+      var bw = (item.w || 0) * (100 - c.l - c.r) * page.wEmu,
+        bh = (item.h || 0) * (100 - c.t - c.b) * page.hEmu;
+      if (bw > bh && bh > 0) {
+        var dx = (100 - c.l - c.r) * (1 - bh / bw) / 2;
+        c.l += dx; c.r += dx;
+      } else if (bh > bw && bw > 0) {
+        var dy = (100 - c.t - c.b) * (1 - bw / bh) / 2;
+        c.t += dy; c.b += dy;
+      }
+    }
+    if (c.l || c.r || c.t || c.b)
       geo = { x: (item.x || 0) + (item.w || 0) * c.l / 100,
         y: (item.y || 0) + (item.h || 0) * c.t / 100,
         w: (item.w || 0) * (100 - c.l - c.r) / 100,
         h: (item.h || 0) * (100 - c.t - c.b) / 100,
         rot: item.rot, flipH: item.flipH, flipV: item.flipV };
-      src = '<a:srcRect l="' + Math.round(c.l * 1000) + '" t="'
-        + Math.round(c.t * 1000) + '" r="' + Math.round(c.r * 1000)
-        + '" b="' + Math.round(c.b * 1000) + '"/>';
-    }
+    var out = { l: v.x + v.w * c.l / 100, t: v.y + v.h * c.t / 100,
+      r: 100 - v.x - v.w + v.w * c.r / 100,
+      b: 100 - v.y - v.h + v.h * c.b / 100 };
+    Object.keys(out).forEach(function (k) {
+      out[k] = Math.max(0, Math.round(out[k] * 1000)); });
+    if (out.l || out.t || out.r || out.b)
+      src = '<a:srcRect l="' + out.l + '" t="' + out.t + '" r="' + out.r
+        + '" b="' + out.b + '"/>';
     var geom = SHAPE_GEOM[item.cropShape] || 'rect';
     return '<p:pic><p:nvPicPr><p:cNvPr id="' + id + '" name="'
       + esc(item.name || ('Picture ' + id)) + '"' + descrAttr(item)
@@ -1194,15 +1222,28 @@ window.JunoPptx = (function () {
      integral and independent of the page size. */
   var FREE_N = 100000;
   /* the custGeom for a list of 0..1 points: one open polyline (shared
-     with drawShape so an angle bracket can use it too) */
-  function freeformGeom(pts) {
+     with drawShape so an angle bracket can use it too), or, `smooth`, the
+     curve the slide draws through a pen stroke's points (drawSegC) */
+  function freeformGeom(pts, smooth) {
     var path = '<a:path w="' + FREE_N + '" h="' + FREE_N + '">';
-    pts.forEach(function (q, i) {
-      var x = Math.round(Math.max(0, Math.min(1, q[0])) * FREE_N);
-      var y = Math.round(Math.max(0, Math.min(1, q[1])) * FREE_N);
-      var pt = '<a:pt x="' + x + '" y="' + y + '"/>';
-      path += i === 0 ? '<a:moveTo>' + pt + '</a:moveTo>'
-        : '<a:lnTo>' + pt + '</a:lnTo>';
+    var P = pts.map(function (q) {
+      return [Math.max(0, Math.min(1, q[0])), Math.max(0, Math.min(1, q[1]))];
+    });
+    function pt(x, y) {
+      return '<a:pt x="' + Math.round(x * FREE_N) + '" y="'
+        + Math.round(y * FREE_N) + '"/>';
+    }
+    P.forEach(function (q, i) {
+      var to = pt(q[0], q[1]);
+      if (!i) path += '<a:moveTo>' + to + '</a:moveTo>';
+      else if (!smooth || P.length < 3) path += '<a:lnTo>' + to + '</a:lnTo>';
+      else {
+        var o = P[i - 1], b = P[i - 2] || o, n = P[i + 1] || q;
+        path += '<a:cubicBezTo>'
+          + pt(o[0] + (q[0] - b[0]) / 6, o[1] + (q[1] - b[1]) / 6)
+          + pt(q[0] - (n[0] - o[0]) / 6, q[1] - (n[1] - o[1]) / 6)
+          + to + '</a:cubicBezTo>';
+      }
     });
     path += '</a:path>';
     return '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/>'
@@ -1232,10 +1273,11 @@ window.JunoPptx = (function () {
   }
   /* a drawing joined from several strokes: one path per stroke, in the
      same box */
-  function freeformGeomAll(list) {
+  function freeformGeomAll(list, smooth) {
     var paths = list.filter(function (pts) { return pts && pts.length >= 2; })
       .map(function (pts) {
-        return freeformGeom(pts).split('<a:pathLst>')[1].split('</a:pathLst>')[0];
+        return freeformGeom(pts, smooth).split('<a:pathLst>')[1]
+          .split('</a:pathLst>')[0];
       });
     return '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/>'
       + '<a:rect l="0" t="0" r="r" b="b"/><a:pathLst>' + paths.join('')
@@ -1250,7 +1292,7 @@ window.JunoPptx = (function () {
         + '" cap="rnd">' + solidFill(item.color, item.op, '8AA0B0')
         + dashXml(item.dash) + '<a:round/></a:ln>';
       return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id))
-        + '<p:spPr>' + xfrm(item, page) + freeformGeomAll(many)
+        + '<p:spPr>' + xfrm(item, page) + freeformGeomAll(many, item.smooth)
         + '<a:noFill/>' + ln2 + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>'
         + '<a:p/></p:txBody></p:sp>';
     }
@@ -1261,7 +1303,7 @@ window.JunoPptx = (function () {
       + dashXml(item.dash) + '<a:round/></a:ln>';
     return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id))
       + '<p:spPr>' + xfrm(item, page)
-      + freeformGeom(pts) + '<a:noFill/>'
+      + freeformGeom(pts, item.smooth) + '<a:noFill/>'
       + stroke + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p/>'
       + '</p:txBody></p:sp>';
   }
@@ -1274,11 +1316,21 @@ window.JunoPptx = (function () {
     var y1 = (item.y1 || 0) / 100 * page.hEmu + oy;
     var x2 = (item.x2 || 0) / 100 * page.wEmu + ox;
     var y2 = (item.y2 || 0) / 100 * page.hEmu + oy;
-    var flipH = x2 < x1, flipV = y2 < y1;
-    var off = '<a:off x="' + Math.round(Math.min(x1, x2)) + '" y="'
-      + Math.round(Math.min(y1, y2)) + '"/><a:ext cx="'
-      + Math.max(1, Math.round(Math.abs(x2 - x1))) + '" cy="'
-      + Math.max(1, Math.round(Math.abs(y2 - y1))) + '"/>';
+    var flipH = x2 < x1, flipV = y2 < y1, turn = '';
+    var cw = Math.abs(x2 - x1), ch = Math.abs(y2 - y1);
+    /* PowerPoint's elbow goes out sideways first. One that goes up or down
+       first is the same elbow on its side, turned a quarter about its
+       middle, as PowerPoint writes an organisation chart's */
+    if (item.bend === 'v') {
+      turn = ' rot="' + (flipV ? 16200000 : 5400000) + '"';
+      flipV = flipV ? flipH : !flipH;
+      flipH = false;
+      cw = Math.abs(y2 - y1); ch = Math.abs(x2 - x1);
+    }
+    var off = '<a:off x="' + Math.round((x1 + x2 - cw) / 2) + '" y="'
+      + Math.round((y1 + y2 - ch) / 2) + '"/><a:ext cx="'
+      + Math.max(1, Math.round(cw)) + '" cy="'
+      + Math.max(1, Math.round(ch)) + '"/>';
     var ln = '<a:ln w="' + lineWidthEmu(item, page, 0.41667) + '">'
       + solidFill(item.color, item.op, 'FF6B57')
       + dashXml(item.dash)
@@ -1290,8 +1342,26 @@ window.JunoPptx = (function () {
        straight line */
     var geom = item.bend ? 'bentConnector3'
       : (item.curve ? 'curvedConnector3' : 'line');
-    return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + id + '" name="Line '
-      + id + '"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm'
+    var nm = item.name || ('Line ' + id);
+    /* corners of its own win over every route, as on the slide: a freeform
+       through them, with the line's ends */
+    if ((item.mid || []).length) {
+      var P = [[item.x1, item.y1]].concat(item.mid, [[item.x2, item.y2]]);
+      var X = P.map(function (q) { return +q[0] || 0; });
+      var Y = P.map(function (q) { return +q[1] || 0; });
+      var bx = Math.min.apply(null, X), by = Math.min.apply(null, Y);
+      var bw = Math.max(0.01, Math.max.apply(null, X) - bx);
+      var bh = Math.max(0.01, Math.max.apply(null, Y) - by);
+      return '<p:sp>' + nvSp(id, nm, '', item._link) + '<p:spPr>'
+        + xfrm({ x: bx, y: by, w: bw, h: bh }, page)
+        + freeformGeom(X.map(function (x, i) {
+          return [(x - bx) / bw, (Y[i] - by) / bh]; }), !item.sharp)
+        + '<a:noFill/>' + ln + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>'
+        + '<a:p/></p:txBody></p:sp>';
+    }
+    return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + id + '" name="' + esc(nm)
+      + '"' + (item._link ? '>' + item._link + '</p:cNvPr>' : '/>')
+      + '<p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm' + turn
       + (flipH ? ' flipH="1"' : '') + (flipV ? ' flipV="1"' : '') + '>'
       + off + '</a:xfrm><a:prstGeom prst="' + geom
       + '"><a:avLst/></a:prstGeom>'
@@ -1317,7 +1387,8 @@ window.JunoPptx = (function () {
   function chartFrame(item, id, rid, page) {
     var geo = xfrm(item, page);
     return '<p:graphicFrame><p:nvGraphicFramePr>'
-      + '<p:cNvPr id="' + id + '" name="Chart ' + id + '"' + descrAttr(item)
+      + '<p:cNvPr id="' + id + '" name="' + esc(item.name || ('Chart ' + id))
+      + '"' + descrAttr(item)
       + (item._link ? '>' + item._link + '</p:cNvPr>' : '/>')
       + '<p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
       + geo.replace('<a:xfrm', '<p:xfrm').replace('</a:xfrm>', '</p:xfrm>')
@@ -1379,15 +1450,20 @@ window.JunoPptx = (function () {
       + '<c:overlay val="0"/></c:title>' : '';
   }
   /* A chart's text is the size and the colour it is on the slide. Its
-     words are so many three-hundredths of its box (chartSvg's H), so they
-     are that share of the frame in points. Without a size PowerPoint
+     words are so many units of its drawing (chartSvg's H, from 160 to 300
+     tall by the chart's own height), so they are that share of the frame
+     in points. Without a size PowerPoint
      writes every one at 10 pt, a third of what the slide shows on a chart
      that fills it. A title's words take nothing from the chart's own text
      properties, so without a colour of their own they would be black on a
      dark slide. */
+  function chartPt(item, px) {
+    var pt = item._pt || 300;
+    return px * pt / Math.max(160, Math.min(300, Math.round(pt * 0.75)));
+  }
   function chartSz(item, px) {
     return item._pt ? ' sz="' + Math.max(500, Math.min(9600,
-      Math.round(px / 300 * item._pt) * 100)) + '"' : '';
+      Math.round(chartPt(item, px)) * 100)) + '"' : '';
   }
   function chartRun(item, px) {
     if (!item.ink && !item._pt) return '';
@@ -1449,7 +1525,7 @@ window.JunoPptx = (function () {
     var y2 = '<c:valAx><c:axId val="444444444"/>'
       + chartScaling(false, item.y2min, item.y2max)
       + '<c:delete val="0"/><c:axPos val="r"/>' + chartAxTitle(item, item.y2lab)
-      + NO_TICKS + '<c:crossAx val="333333333"/><c:crosses val="max"/></c:valAx>';
+      + NO_TICKS + ax + '<c:crossAx val="333333333"/><c:crosses val="max"/></c:valAx>';
     return x + y + x2 + y2;
   }
   /* the rules the slide draws behind the marks, when the spec says what
@@ -1482,12 +1558,12 @@ window.JunoPptx = (function () {
      trend line, custom error bars, in the schema's order, which puts all
      three between the series' look and its values */
   /* A line in the colour of its series, as thick as it is drawn (`px` of
-     the chart's 300). A line with no colour of its own (a fill is for
+     the drawing). A line with no colour of its own (a fill is for
      shapes) takes the theme's: the first colours of the deck in a .pptx,
      Office's in a Word file, and a colour somebody chose in neither. */
   function chartLine(item, color, px, dash) {
     return '<a:ln w="' + Math.max(6350, Math.round(
-      px / 300 * (item._pt || 300) * 12700)) + '" cap="rnd">'
+      chartPt(item, px) * 12700)) + '" cap="rnd">'
       + solidFill(color, null, '4FB3D9')
       + (dash ? '<a:prstDash val="' + dash + '"/>' : '') + '<a:round/></a:ln>';
   }
@@ -1900,7 +1976,8 @@ window.JunoPptx = (function () {
     var geo = xfrm(item, page);
     return '<mc:AlternateContent xmlns:mc="' + MC_NS + '"><mc:Choice '
       + 'xmlns:cx1="' + CX_REQ + '" Requires="cx1"><p:graphicFrame>'
-      + '<p:nvGraphicFramePr><p:cNvPr id="' + id + '" name="Chart ' + id + '"'
+      + '<p:nvGraphicFramePr><p:cNvPr id="' + id + '" name="'
+      + esc(item.name || ('Chart ' + id)) + '"'
       + descrAttr(item) + (item._link ? '>' + item._link + '</p:cNvPr>' : '/>')
       + '<p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
       + geo.replace('<a:xfrm', '<p:xfrm').replace('</a:xfrm>', '</p:xfrm>')
@@ -2047,9 +2124,16 @@ window.JunoPptx = (function () {
     var errCol = function (se) { return chartCol(series.length + idx(se)); };
     var cats = '<c:cat><c:strRef>' + chartStrCache('A', item.cats)
       + '</c:strRef></c:cat>';
+    /* a negative share is no slice on the slide; PowerPoint would draw it
+       as large as its positive */
+    var slices = function (se) {
+      return !pieish ? se.ys : se.ys.map(function (v) {
+        return v == null ? v : Math.max(0, Number(v) || 0);
+      });
+    };
     var val = function (se) {
-      return '<c:val><c:numRef>' + chartNumCache(chartCol(idx(se)), se.ys)
-        + '</c:numRef></c:val>';
+      return '<c:val><c:numRef>' + chartNumCache(chartCol(idx(se)),
+        slices(se)) + '</c:numRef></c:val>';
     };
     var body = '';
     if (item.ct === 'pie') {
@@ -2065,7 +2149,8 @@ window.JunoPptx = (function () {
           + '<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/>'
           + '<c:showSerName val="0"/><c:showPercent val="1"/>'
           + '<c:showBubbleSize val="0"/></c:dLbls>' : '')
-        + cats + '<c:val><c:numRef>' + chartNumCache(chartCol(pieAt), se0.ys)
+        + cats + '<c:val><c:numRef>' + chartNumCache(chartCol(pieAt),
+          slices(se0))
         + '</c:numRef></c:val></c:ser></c:pieChart>';
     } else if (item.ct === 'doughnut') {
       /* a ring for each series, the first innermost, in the slide's own
@@ -2107,7 +2192,10 @@ window.JunoPptx = (function () {
               + cats + val(se)
               + '</c:ser>';
           }).join('')
-          + '<c:gapWidth val="' + (item.gap == null ? 60 : item.gap) + '"/>'
+          /* PowerPoint draws the right axis's bars over the left's: thinner,
+             they leave the ones behind them in sight */
+          + '<c:gapWidth val="' + (y2 ? Math.min(500, list.length * 250)
+            : item.gap == null ? 60 : item.gap) + '"/>'
           + (item.stack ? '<c:overlap val="100"/>' : '')
           + axIds(y2) + '</c:barChart>';
       }
@@ -2215,8 +2303,9 @@ window.JunoPptx = (function () {
       + '</c:plotArea>'
       + chartLegend(item)
       + '<c:plotVisOnly val="1"/>'
-      /* a box with fewer outliers than another has none, not some at 0 */
-      + (item.ct === 'boxlines' ? '<c:dispBlanksAs val="gap"/>' : '')
+      /* a box with fewer outliers than another has none, not some at 0;
+         a blank in a line is a gap in it */
+      + (/^(boxlines|line|scatter)$/.test(item.ct) ? '<c:dispBlanksAs val="gap"/>' : '')
       + '</c:chart>'
       /* the deck's ink, or chart text vanishes on a dark slide */
       /* ...and its face, when the deck names one */
@@ -2535,13 +2624,27 @@ window.JunoPptx = (function () {
       + (blds ? '<p:bldLst>' + blds + '</p:bldLst>' : '') + '</p:timing>';
   }
 
+  /* an address as a package may hold one: what no address contains, as %xx */
+  function uri(a) {
+    return String(a).trim().replace(/[\s"<>\\^`{|}]/g, function (c) {
+      return encodeURIComponent(c); });
+  }
+
   function relsDoc(entries) {
     return XML_HEAD + '<Relationships xmlns="' + RELS_NS + '">'
       + entries.map(function (r) {
         return '<Relationship Id="' + r.id + '" Type="' + r.type
-          + '" Target="' + r.target + '"'
+          + '" Target="' + esc(r.mode ? uri(r.target) : r.target) + '"'
           + (r.mode ? ' TargetMode="' + r.mode + '"' : '') + '/>';
       }).join('') + '</Relationships>';
+  }
+
+  /* On a dark page the theme's light colour writes the words, or a box
+     somebody adds in PowerPoint has black words on it. */
+  function darkHex(c) {
+    var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(String(c));
+    return !!m && parseInt(m[1], 16) * 0.299 + parseInt(m[2], 16) * 0.587
+      + parseInt(m[3], 16) * 0.114 < 128;
   }
 
   function themeXml() {
@@ -2598,7 +2701,11 @@ window.JunoPptx = (function () {
   function notesSlideXml(text) {
     /* type="body" idx="1" is what makes it the notes placeholder rather
        than a stray text box on the notes page. */
-    var sp = '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes Placeholder 1"/>'
+    var sp = '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Slide Image '
+      + 'Placeholder 2"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1"'
+      + ' noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/>'
+      + '</p:nvPr></p:nvSpPr><p:spPr/></p:sp>'
+      + '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notes Placeholder 1"/>'
       + '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr>'
       + '<p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/>'
       + '<p:txBody><a:bodyPr/><a:lstStyle/>' + notesBody(text)
@@ -2610,9 +2717,36 @@ window.JunoPptx = (function () {
       + '</p:notes>';
   }
 
-  function notesMasterXml() {
+  /* the notes page, in PowerPoint's own size whatever the slide's is */
+  var NOTES_W = 6858000, NOTES_H = 9144000;
+  /* where a printed notes page puts the slide, and the words under it */
+  function notesPlaces(w, h) {
+    var iw = Math.round(w * .8), ih = Math.round(h * .36);
+    return { img: '<a:xfrm><a:off x="' + Math.round(w * .1) + '" y="'
+        + Math.round(h * .08) + '"/><a:ext cx="' + iw + '" cy="' + ih
+        + '"/></a:xfrm>',
+      body: '<a:xfrm><a:off x="' + Math.round(w * .1) + '" y="'
+        + Math.round(h * .48) + '"/><a:ext cx="' + iw + '" cy="'
+        + Math.round(h * .44) + '"/></a:xfrm>' };
+  }
+  function notesMasterXml(w, h) {
+    var at = notesPlaces(w, h);
+    var sps = '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image '
+      + 'Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1"'
+      + ' noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"'
+      + ' idx="2"/></p:nvPr></p:nvSpPr><p:spPr>' + at.img
+      + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/>'
+      + '<a:ln w="12700"><a:solidFill><a:prstClr val="black"/></a:solidFill>'
+      + '</a:ln></p:spPr></p:sp>'
+      + '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder 2"/>'
+      + '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr>'
+      + '<p:ph type="body" sz="quarter" idx="1"/></p:nvPr></p:nvSpPr><p:spPr>'
+      + at.body + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>'
+      + '<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/>'
+      + '</a:p></p:txBody></p:sp>';
     return XML_HEAD + '<p:notesMaster' + nsAttrs() + '><p:cSld>'
-      + emptyTree('Notes Master') + '</p:cSld>'
+      + emptyTree('Notes Master').replace('</p:spTree>', function () {
+        return sps + '</p:spTree>'; }) + '</p:cSld>'
       + '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2"'
       + ' accent1="accent1" accent2="accent2" accent3="accent3"'
       + ' accent4="accent4" accent5="accent5" accent6="accent6"'
@@ -2955,10 +3089,13 @@ window.JunoPptx = (function () {
         relsDoc(rels));
     });
     if (anyNotes) {
-      zip.addText('ppt/notesMasters/notesMaster1.xml', notesMasterXml());
+      zip.addText('ppt/notesMasters/notesMaster1.xml', notesMasterXml(NOTES_W, NOTES_H));
       zip.addText('ppt/notesMasters/_rels/notesMaster1.xml.rels', relsDoc([
         { id: 'rId1', type: DOC_NS + '/relationships/theme',
-          target: '../theme/theme1.xml' }]));
+          target: '../theme/theme2.xml' }]));
+      /* a theme of its own: PowerPoint calls a file whose two masters
+         share one damaged, and will not open it */
+      zip.addText('ppt/theme/theme2.xml', themeXml());
     }
     media.forEach(function (m) { zip.add('ppt/media/' + m.name, m.bytes); });
     charts.forEach(function (x, i) {
@@ -3001,7 +3138,9 @@ window.JunoPptx = (function () {
       XML_HEAD + '<p:sldMaster' + nsAttrs() + '><p:cSld>'
       + '<p:bg><p:bgPr>' + solidFill(spec.bg, null, '0B141D')
       + '<a:effectLst/></p:bgPr></p:bg>' + emptyTree('Master') + '</p:cSld>'
-      + '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1"'
+      + '<p:clrMap ' + (darkHex(spec.bg || '#0b141d')
+        ? 'bg1="dk1" tx1="lt1" bg2="dk2" tx2="lt2"'
+        : 'bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2"') + ' accent1="accent1"'
       + ' accent2="accent2" accent3="accent3" accent4="accent4"'
       + ' accent5="accent5" accent6="accent6" hlink="hlink"'
       + ' folHlink="folHlink"/><p:sldLayoutIdLst>'
@@ -3055,7 +3194,7 @@ window.JunoPptx = (function () {
           + '</p:notesMasterIdLst>' : '')
       + '<p:sldIdLst>' + sldIds + '</p:sldIdLst>'
       + '<p:sldSz cx="' + page.wEmu + '" cy="' + page.hEmu + '"/>'
-      + '<p:notesSz cx="' + page.hEmu + '" cy="' + page.wEmu + '"/>'
+      + '<p:notesSz cx="' + NOTES_W + '" cy="' + NOTES_H + '"/>'
       + secXml
       + '</p:presentation>');
 
@@ -3141,7 +3280,9 @@ window.JunoPptx = (function () {
     if (anyNotes) {
       overrides += '<Override PartName="/ppt/notesMasters/notesMaster1.xml"'
         + ' ContentType="application/vnd.openxmlformats-officedocument.'
-        + 'presentationml.notesMaster+xml"/>';
+        + 'presentationml.notesMaster+xml"/>'
+        + '<Override PartName="/ppt/theme/theme2.xml" ContentType="'
+        + 'application/vnd.openxmlformats-officedocument.theme+xml"/>';
     }
     charts.forEach(function (_, i) {
       overrides += '<Override PartName="/ppt/charts/chart' + (i + 1)

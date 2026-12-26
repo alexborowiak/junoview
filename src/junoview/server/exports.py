@@ -93,8 +93,10 @@ def write_export(folder: Path, name: str, b64: str) -> Path:
     # a .pptx is a ZIP; anything else under that name is not one
     if not data.startswith(b"PK\x03\x04"):
         raise ValueError(f"{name} is named like a {suffix} but is not one")
+    # cut from the end, not taken as a path: a slash in a presentation's
+    # name is part of the name
     path, f = create_free(folder,
-                          export_name(Path(str(name)).stem, suffix))
+                          export_name(str(name)[:-len(suffix)], suffix))
     try:
         with f:
             f.write(data)

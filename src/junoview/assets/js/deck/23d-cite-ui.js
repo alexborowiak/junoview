@@ -59,11 +59,10 @@
         return f?projBase(f.path):'the project’s references file';
       }
     }
-    pairs.forEach(function(p){
+    citeLibStep(function(){pairs.forEach(function(p){
       bibOf()[p[0]]=p[1];
       if(pres.bibg&&pres.bibg[p[0]]) delete pres.bibg[p[0]];
-    });
-    markDirty();
+    });});
     return 'this file';
   }
 
@@ -145,7 +144,7 @@
     d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
     d.setAttribute('aria-labelledby','src-t');
     d.innerHTML='<div class="aa-box src-box">'
-      +'<div class="aa-head"><span class="eq-t" id="src-t">Add a source</span>'
+      +'<div class="aa-head"><span class="eq-t" id="src-t">Add a reference</span>'
       +'<span class="deck-spring"></span>'
       +'<button class="dbtn dc-icon" id="src-close" type="button" aria-label="Cancel"'
       +' title="Cancel (Esc)">'+bic('exit')+'</button></div>'
@@ -297,7 +296,7 @@
       key:o.key||'',keyTyped:false,
       place:o.place||(o.places&&o.places[0]&&o.places[0].id)||''};
     if(!srcState.key) srcState.key=o.old?srcKeyFor(srcState.ent):'';
-    d.querySelector('#src-t').textContent=o.title||(o.key?'Edit “'+o.key+'”':'Add a source');
+    d.querySelector('#src-t').textContent=o.title||(o.key?'Edit “'+o.key+'”':'Add a reference');
     d.querySelector('#src-find').value=(o.old&&o.old.doi)||'';
     d.querySelector('#src-doi-row').hidden=!!o.key&&!!(o.old&&o.old.doi);
     var ok=d.querySelector('#src-ok'),ci=d.querySelector('#src-cite');
@@ -390,7 +389,8 @@
       return;
     }
     s.annots=s.annots||[];
-    s.annots.push({k:'text',x:8,y:82,w:50,h:8,size:2.6,text:tok});
+    var spot=freeSpot(8,82,50,8);
+    s.annots.push({k:'text',x:spot.x,y:spot.y,w:50,h:8,size:2.6,text:tok});
     markDirty();
     setTool('select');
     var l=stage.querySelector('.annot-layer');
@@ -406,7 +406,8 @@
         var where=citeUiKeep(place,[[key,ent]]);
         if(andCite) citeInsertAt(key,at);
         else {
-          renderSlide();citePaneSync();
+          if(isLogbook()) lbRerender(); else renderSlide();
+          citePaneSync();
           toast('Added [@'+key+'] to '+where+' — Insert citation puts it in',5000);
         }
       });
@@ -557,7 +558,9 @@
       if(!ks.length){toast('No BibTeX entries in '+(name||'that file'));return;}
       var t=bibTake(bibLib(),got.entries,name,got.bad);
       if(t.put.length) citeUiKeep(bn?'project':'file',t.put);
-      renderSlide();citePaneSync();
+      /* (a logbook's caret stays in its words) */
+      if(isLogbook()) lbRerender(); else renderSlide();
+      citePaneSync();
       toast(t.said,t.ms);
     });
   }
@@ -578,7 +581,7 @@
       });
     }
     door('#ref-add',function(){citeAddSource(citeAt);},true);
-    door('#ref-import',citeImportAsk);
+    door('#ref-import',citeImportAsk,true);
     door('#lb-cite',function(b){citePickOpen(b);},true);
     window.SemDeckSource={open:srcFormOpen,doiBib:citeDoiBib,pick:citePickOpen};
   }

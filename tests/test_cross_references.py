@@ -583,6 +583,7 @@ function folderDeck(n){return n===pres.name?pres:(SAVED[n]||null);}
 function isBinderPres(){return false;}
 function presKind(){return '';}
 function folderSidsOf(d){return d.slides.map(function(s){return s.sid||'';});}
+function folderSids(n){return folderSidsOf(folderDeck(n));}
 function folderUndoPush(){}
 function deep(v){return JSON.parse(JSON.stringify(v));}
 function folderCarry(){}
@@ -609,7 +610,7 @@ def test_a_move_between_closed_files_is_read_again():
     run the web build, where closedDeckEdit writes a draft string."""
     got = _run_fns(
         ("refIndex", "refForget", "refStripLabels", "refStripEq", "refIsEq",
-         "folderMoveSlides"),
+         "folderMint", "folderMoveSlides"),
         FOLDER_MOVE_STAND_INS + r"""
 var I0=refIndex(),r=[at(I0,'fig:ridges')];
 folderMoveSlides('Methods',['m2'],'Results',null,false);
@@ -703,3 +704,17 @@ def test_a_pasted_paragraph_keeps_the_label_the_paste_kept():
     pa = src.split("    function pasteParas(cd,plainOnly,e){")[1].split("\n    }\n")[0]
     held = pa.split("if(p.lbl&&!(typeof refHeld==='function'&&!refHeld(p.lbl))){")[1]
     assert held.split("}")[0].strip().endswith("delete p.lbl;")
+
+
+def test_a_version_with_no_words_is_listed_by_its_name():
+    """Cross-reference lists every version of a slide: one with no words is
+    told from its main slide by its name, and its own words come first."""
+    from helpers_js import lift_fn
+    got = _run(
+        "function refPlain(t){return String(t||'');}\n"
+        + lift_fn(assets.deck_js(), "refSlideWords")
+        + "\nconsole.log('@'+JSON.stringify(["
+          "refSlideWords({label:'Version 2',annots:[]}),"
+          "refSlideWords({label:'Version 2',annots:[{k:'text',text:'Ice'}]}),"
+          "refSlideWords({annots:[]})]));")
+    assert got == ["Version 2", "Ice", ""]

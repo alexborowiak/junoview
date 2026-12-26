@@ -15,6 +15,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import os
+import socketserver
 import sys
 from pathlib import Path
 
@@ -30,6 +31,11 @@ PWSHIM = Path(__file__).with_name("pwshim")
 if (os.environ.get("JUNOVIEW_BROWSER_TESTS") == "1"
         and importlib.util.find_spec("playwright") is None):
     sys.path.insert(0, str(PWSHIM))
+
+# The browser suites' own little servers: Windows refuses a connection past
+# the five Python lets wait, and a page that loses one of its scripts that
+# way has no editor
+socketserver.TCPServer.request_queue_size = 128
 
 # The quick tier, `pytest -m quick`: about half a minute that says whether
 # anything is gone (every control still there, every script parses) and

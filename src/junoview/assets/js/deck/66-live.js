@@ -633,10 +633,11 @@
       var pre=h?deep(h[op.f]):undefined;
       liveApply(L.base,op);
       if(op.o==='E'){liveAbsorb(L,op);drawn=true;return;}
-      if(!shown||(own&&!op.m)) return;
+      if((!shown&&!L.away)||(own&&!op.m)) return;
       var mineV;
       if(sent) sent.forEach(function(x){
         if(liveOpKey(x)===liveOpKey(op)) mineV=x.v;});
+      if(!shown){liveScreen(op,pre,mineV,L.away);return;}
       var onCur=op.o==='d'||op.o==='S='||(!!op.s&&op.s===at);
       if(typing&&onCur){
         L.held.push({op:op,pre:pre,mine:mineV});
@@ -651,7 +652,11 @@
       if(LIVE!==L){return;}
       if(pres&&pres.name===L.name&&liveTyping()) return;
       clearInterval(L.heldT);L.heldT=0;
+      if(!pres||pres.name!==L.name) return;   /* liveLeaving has them */
       liveHeldFlush(L,true);
+      /* a change of mine to the same words waited for these (livePush
+         sends none that a held change blocks) */
+      liveEdited();
     },400);
     if(!shown){L.draftOwed=true;liveDraftSoon(L);}
     if(drawn) liveRedraw(here,moved);
@@ -659,10 +664,12 @@
   /* a change onto the deck on screen. A field I have changed and not
      yet sent keeps mine (words: both edits, spliced) -- it goes up next
      and lands on theirs. `mine`: what I sent, when this is my own change
-     back spliced with someone else's. */
-  function liveScreen(op,pre,mine){
-    if(!liveIsField(op)){liveApply(pres,op);return;}
-    var h=liveHost(pres,op);
+     back spliced with someone else's. `d`: the live deck, when it is
+     not the one on screen. */
+  function liveScreen(op,pre,mine,d){
+    d=d||pres;
+    if(!liveIsField(op)){liveApply(d,op);return;}
+    var h=liveHost(d,op);
     if(!h) return;
     var now=h[op.f],js=JSON.stringify;
     function strs(){
@@ -713,15 +720,30 @@
       liveMarks();
     },30);
   }
+  /* Another file is about to be loaded (deckLeaving). The live deck left
+     takes in what was held back from it and sends what it owes: from
+     L.away, its copy as it was left, when a save is still out. Coming
+     back to it, its draft is the newest first. */
+  function liveLeaving(){
+    var L=LIVE;
+    if(!L||!pres) return;
+    if(pres.name!==L.name){liveDraftNow(L);return;}
+    if(L.held.length){liveHeldFlush(L,false);scheduleDraftWrite();}
+    L.away=deep(pres);
+    if(liveStore('unsent:'+L.name)) livePush();
+  }
+  function liveDraftNow(L){
+    clearTimeout(L.draftT);L.draftT=0;
+    if(LIVE!==L||!L.draftOwed||(pres&&pres.name===L.name)) return;
+    L.draftOwed=false;
+    var d=deep(L.away||L.base);d.name=L.name;
+    draftSet(L.name,JSON.stringify(d),true);
+  }
   /* the live deck while another is on screen: its draft follows */
   function liveDraftSoon(L){
     if(L.draftT) return;
     L.draftT=setTimeout(function(){
-      L.draftT=0;
-      if(LIVE!==L||!L.draftOwed||(pres&&pres.name===L.name)) return;
-      L.draftOwed=false;
-      var d=deep(L.base);d.name=L.name;
-      draftSet(L.name,JSON.stringify(d),true);
+      liveDraftNow(L);
     },1500);
   }
   /* ---- the readout: the pill in the title row, and the thumbnails ---- */
@@ -730,11 +752,12 @@
     if(!b) return;
     /* only over the live deck: another one on screen (its "(not shared)"
        copy, say) is not shared and must not look it */
+    var was=b.hidden?'':b.textContent;
     b.hidden=!LIVE||!pres||pres.name!==LIVE.name;
     if(people&&LIVE) LIVE.people=people;
     liveMarks();
     liveAirDraw();   /* the switch beside Present, with the pill */
-    if(b.hidden) return;
+    if(b.hidden){if(was) fitQat();return;}
     var ppl=LIVE.people||[],others=ppl.filter(function(p){
       return p.me!==LIVE.me;});
     b.classList.toggle('live-off',!!LIVE.off);
@@ -754,6 +777,7 @@
       return (p.me===LIVE.me?'You':p.name)+' on slide '+slideNo(p.slide);})
       .join(', '):'connecting')+'. Click for people, links, changes and '
       +'chat';
+    if(b.textContent!==was) fitQat();
   }
   /* Who is on which slide, shown on the slide. Each thumbnail someone
      else is on wears their initials (their names on hover). The strip
@@ -1156,18 +1180,18 @@
      (waitRev), so nothing is sent twice or against a stale copy. */
   function livePush(tries){
     livePushTimer=0;
-    var L=LIVE;
-    if(!L||pres.name!==L.name) return;
+    var L=LIVE,here=!!L&&pres.name===L.name,P=here?pres:L&&L.away;
+    if(!P) return;
     if(!L.opsOk) return livePushWhole(tries);
     if(L.busy){L.again=true;return;}
     if(L.rev<L.waitRev){livePushTimer=setTimeout(livePush,60);return;}
-    liveNameObjects(pres);
-    var ops=liveOps(L.base,pres);
+    liveNameObjects(P);
+    var ops=liveOps(L.base,P);
     if(ops===null) return livePushWhole(tries);
     /* never undo a change held back from the slide being typed on */
     if(L.held.length) ops=ops.filter(function(op){
       return !liveHeldBlocks(L,op);});
-    ops=liveCarriedOps(L).concat(ops);
+    if(here) ops=liveCarriedOps(L).concat(ops);
     /* a follower's link sends comments and nothing else: whatever else
        differs here is the show's, not theirs to send */
     if(L.role==='follow') ops=ops.filter(function(op){return op.o==='C';});
@@ -1421,7 +1445,7 @@
         12000);
       var hello={},key=where==='other'?keys[s]:'',sentTxt='';
       var started=where==='other'?Promise.resolve(null)
-        :APP.api('/api/livestart',{network:where==='lan'});
+        :APP.api('/api/livestart',{network:where==='lan',keep:true});
       started.then(function(r){
         if(r){s=r.srv;key=r.key;
           /* the Servers tab appears with it */
@@ -2266,7 +2290,12 @@
      answers and the deck takes the screen, not before. */
   function liveArriving(again){
     var nm=pres&&pres.name;
-    if(!nm||(LIVE&&LIVE.name===nm)) return;
+    if(!nm) return;
+    if(LIVE&&LIVE.name===nm){   /* back to it, still joined */
+      LIVE.away=null;
+      if(liveStore('unsent:'+nm)) liveEdited();
+      return;
+    }
     var was=liveStore('deck:'+nm);
     if(!was||!was.srv||!was.room||!was.token) return;
     liveDeckGet(was.srv,was.room,was.token)
@@ -2306,7 +2335,7 @@
            started again (same data, same rooms), then retried */
         if(!e.status&&!again&&(was.where==='here'||was.where==='lan')
           &&APP.mode==='app'&&typeof APP.api==='function'){
-          APP.api('/api/livestart',{network:was.where==='lan'})
+          APP.api('/api/livestart',{network:was.where==='lan',keep:true})
             .then(function(){liveArriving(true);}).catch(function(){});
           return;
         }

@@ -122,14 +122,16 @@ console.log(JSON.stringify({
     assert r["same"] is True
 
 
-_ALIGN = _BOX + ["selRectIdxs", "selRects", "selBBox",
-                 "arrangeFullGroups", "arrangeRects", "placeAt",
-                 "alignFrame", "alignSel"]
+_UNITS = ["selRectIdxs", "selRects", "arrangeFullGroups", "arrangeUnits",
+          "arrangeRects", "arrangeRectCount", "placeAt"]
+_ALIGN = _BOX + _UNITS + ["selBBox", "alignFrame", "alignSel", "capOfFig"]
 _ALIGN_SETUP = _PAGE + """
 var cur=0,pres,selSet=[],guides={grid:false};
 function marginPct(){return {x:5.9,y:10.47};}
 var ALIGN_EDGES=['left','hcenter','right','top','vmiddle','bottom'];
-function shiftAnnot(a,dx,dy){a.x1+=dx;a.x2+=dx;a.y1+=dy;a.y2+=dy;}
+function shiftAnnot(a,dx,dy){
+  if(a.k!=='arrow'){a.x+=dx;a.y+=dy;return;}
+  a.x1+=dx;a.x2+=dx;a.y1+=dy;a.y2+=dy;}
 var toasts=[];function toast(t){toasts.push(t);}
 function rerenderSel(){}
 """
@@ -197,6 +199,64 @@ console.log(JSON.stringify({whole:whole,
     assert r["partial"] == [[0, 15], [0, 30], [50, 15], [60, 40]]
 
 
+def test_a_figure_is_arranged_with_its_caption():
+    body = """
+function page(){
+  drawn={};
+  var a=[{k:'image',x:10,y:10,w:20,h:20,cap:'c1'},
+    {k:'text',x:10,y:31,w:20,capOf:'c1'},
+    {k:'image',x:50,y:40,w:20,h:30,cap:'c2'},
+    {k:'text',x:50,y:72,w:20,capOf:'c2'}];
+  a.forEach(function(x,i){drawn[i]=new El(x,x.h||4);});
+  pres={slides:[{annots:a}]};
+  return a;
+}
+function ys(a){return a.map(function(x){return r2(x.y);});}
+var out={},a=page();
+/* the pictures alone: each caption goes along */
+selSet=[0,2];alignSel('top');out.figures=ys(a);
+/* all four, as a box dragged round them picks: two units, not four */
+a=page();selSet=[0,1,2,3];out.count=arrangeRectCount();
+alignSel('top');out.all=ys(a);
+/* a picture and its caption and nothing else: with each other */
+a=page();a[1].x=14;selSet=[0,1];out.pair=arrangeRectCount();
+alignSel('left');out.pairX=[a[0].x,a[1].x];
+/* a caption locked in place stays */
+a=page();a[3].lock='pos';selSet=[0,2];alignSel('top');out.locked=ys(a);
+console.log(JSON.stringify(out));
+"""
+    r = _run(_ALIGN, _ALIGN_SETUP, body)
+    assert r["figures"] == [10, 31, 10, 42]
+    assert r["count"] == 2
+    assert r["all"] == [10, 31, 10, 42]
+    assert r["pair"] == 2
+    assert r["pairX"] == [10, 10]
+    assert r["locked"] == [10, 31, 10, 72]
+
+
+def test_one_step_forward_moves_each_object_one_place_forward():
+    body = """
+var L=['a','b','c','d','e','f'];
+function z(i,front,step){return zOrder(L,i,front,step).join('');}
+console.log(JSON.stringify({
+  one:z([2],true,true),back:z([2],false,true),
+  block:z([1,2],true,true),apart:z([1,4],true,true),
+  apartBack:z([1,4],false,true),top:z([0,5],true,true),
+  front:z([1,4],true,false),behind:z([1,4],false,false),
+  same:L.join('')}));
+"""
+    r = _run(["zOrder"], "", body)
+    assert r["one"] == "abdcef" and r["back"] == "acbdef"
+    assert r["block"] == "adbcef"
+    # b past c, e past f: neither goes the other way
+    assert r["apart"] == "acbdfe"
+    assert r["apartBack"] == "bacedf"
+    # f is in front already; a still has a place to go
+    assert r["top"] == "bacdef"
+    assert r["front"] == "acdfbe" and r["behind"] == "beacdf"
+    assert r["same"] == "abcdef"
+
+
 def test_a_turned_box_is_dragged_along_its_own_axes():
     body = """
 /* a 90-degree turn: a drag down the page is along the box's width */
@@ -234,15 +294,17 @@ def test_the_resize_drag_uses_them():
     assert "a.fh=Math.round(nh*100)/100;" in rs
 
 
-_WRITE = _BOX + ["sizeSubject", "sizeIdx", "sizeRect", "sizeArLocked",
-                 "sizePaneWrite", "mmPct", "geoCommit", "autoTall"]
+_WRITE = _BOX + _UNITS + [
+    "sizeSubject", "sizeIdx", "sizeRect", "sizeArLocked", "sizeOne",
+    "sizePaneWrite", "mmPct", "geoCommit", "autoTall", "capOfFig",
+    "capHold", "capsFollow", "capFollowResize", "dropTiedCaptions",
+    "shiftAnnot"]
 _WRITE_SETUP = _PAGE + """
-var cur=0,selAnnot=0,pres,inGroup=null,geoWrote=false,dirty=[];
+var cur=0,selAnnot=0,pres,inGroup=null,geoWrote=false,dirty=[],_capMoving=0;
+function deep(o){return JSON.parse(JSON.stringify(o));}
 function markDirty(q){dirty.push(q?'quiet':'commit');}
 function renderAnnots(){} function paintSel(){} function sizePaneSync(){}
-function selIdxs(){return [0];}
-function dropTiedCaptions(s,i){return i;}
-function shiftAnnot(){}
+var selSet=[0];function selIdxs(){return selSet;}
 """
 
 
@@ -278,6 +340,47 @@ console.log(JSON.stringify(out));
     assert r["fh"] == pytest.approx(20, abs=0.01)
     # quiet while typing, then one commit for the blur that followed
     assert r["dirty"].count("commit") == 1
+
+
+def test_a_typed_number_reaches_everything_selected():
+    body = """
+function page(l){
+  drawn={};pres={slides:[{annots:l}]};selSet=l.map(function(a,i){return i;});
+  l.forEach(function(a,i){if(a.k!=='arrow') drawn[i]=new El(a,a.h||8);});
+  return l;
+}
+function mix(){return page([
+  {k:'rect',x:10,y:20,w:12,h:14},{k:'rect',x:40,y:20,w:20,h:10,lock:'all'},
+  {k:'text',x:70,y:20,w:8},{k:'arrow',x1:5,y1:60,x2:25,y2:70},
+  {k:'code',x:50,y:60,w:30}]);}
+var out={},a=mix();
+sizePaneWrite('w',67.8);out.w=a.map(function(o){return r2(o.w||0);});
+a=mix();sizePaneWrite('h',38.2);
+out.h=a.map(function(o){return r2(o.fh||o.h||0);});
+a=mix();sizePaneWrite('x',67.8);
+out.x=a.map(function(o){return r2(o.k==='arrow'?o.x1:o.x);});
+/* a complete group is moved by the member the field describes */
+a=page([{k:'rect',x:10,y:20,w:10,h:10,grp:1},
+  {k:'rect',x:30,y:20,w:10,h:10,grp:1}]);
+selAnnot=1;sizePaneWrite('x',169.5);out.grp=a.map(function(o){return r2(o.x);});
+/* a figure made wider takes its caption's width along, and moved takes it
+   with it, picked with it or not */
+selAnnot=0;
+a=page([{k:'rect',x:10,y:20,w:10,h:10,cap:'c'},
+  {k:'text',x:10,y:32,w:10,capOf:'c'}]);
+selSet=[0];sizePaneWrite('w',67.8);out.cap=[r2(a[0].w),r2(a[1].w)];
+sizePaneWrite('y',95.5);out.capY=[r2(a[0].y),r2(a[1].y)];
+console.log(JSON.stringify(out));
+"""
+    r = _run(_WRITE, _WRITE_SETUP, body)
+    # 67.8 mm is 20% of the page; the locked one, the line and (for a
+    # height) the code box keep their own
+    assert r["w"] == [20, 20, 20, 0, 20]
+    assert r["h"] == [20, 10, 20, 0, 0]
+    assert r["x"] == [20, 40, 20, 20, 20]
+    assert r["grp"] == [30, 50]
+    assert r["cap"] == [20, 20]
+    assert r["capY"] == [50, 62]
 
 
 _LINE = ["arrowMids", "lineMapMm", "lineMidMm", "turnLine", "flipLine",
@@ -352,8 +455,10 @@ console.log(JSON.stringify(out));
 
 def test_nothing_that_can_be_mirrored_says_so():
     setup = """
-var toasts=[],items=[];
-function selRects(){return items;}
+var toasts=[],items=[],held=[];
+function selRects(sizes){return sizes?items.concat(held):items;}
+function pinned(a){return !!a.lock;}
+function noneToMove(){toasts.push('locked');}
 function toast(t){toasts.push(t);}
 function selBBox(){return {l:0,r:100,t:0,b:100};}
 function placeAt(){} function rerenderSel(){}
@@ -365,12 +470,18 @@ flipSel('h');
 var pic={k:'image',x:1,y:1,w:5,h:5};
 items=[{a:t,r:{l:1,t:1,r:6,b:4},w:5,h:3},{a:pic,r:{l:1,t:1,r:6,b:6},w:5,h:5}];
 flipSel('h');
-console.log(JSON.stringify({toasts:toasts,pic:!!pic.flipH,text:!!t.flipH}));
+/* locked in position: mirrored where it is. Nothing that may move: said */
+var pos={k:'image',x:1,y:1,w:5,h:5,lock:'pos'};
+items=[];held=[{a:pos,r:{l:1,t:1,r:6,b:6},w:5,h:5}];flipSel('h');
+held=[];flipSel('h');
+console.log(JSON.stringify({toasts:toasts,pic:!!pic.flipH,text:!!t.flipH,
+  pos:!!pos.flipH}));
 """
     r = _run(["var:FLIPPABLE", "canFlip", "flipSel"], setup, body)
     assert r["toasts"] == ["Text boxes, tables and charts cannot be flipped",
-                           "Flipped left to right"]
-    assert r["pic"] is True and r["text"] is False
+                           "Flipped left to right", "Flipped left to right",
+                           "locked"]
+    assert r["pic"] is True and r["text"] is False and r["pos"] is True
 
 
 def test_text_size_in_points_is_the_pages():

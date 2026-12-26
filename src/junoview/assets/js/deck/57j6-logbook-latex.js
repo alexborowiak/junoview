@@ -49,7 +49,12 @@
     [8594,'$\\rightarrow$'],[8592,'$\\leftarrow$'],[8596,'$\\leftrightarrow$'],
     [8658,'$\\Rightarrow$'],[8730,'$\\surd$'],[8721,'$\\sum$'],
     [8706,'$\\partial$'],[8733,'$\\propto$'],[8764,'$\\sim$'],
-    [8226,'\\textbullet{}'],[10003,'$\\checkmark$']];
+    [8226,'\\textbullet{}'],[10003,'$\\checkmark$'],[10007,'$\\times$'],
+    [8747,'$\\int$'],[8711,'$\\nabla$'],[8593,'$\\uparrow$'],
+    [8595,'$\\downarrow$'],[8660,'$\\Leftrightarrow$'],[8712,'$\\in$'],
+    [8242,"$'$"],[8243,"$''$"],[8315,'$^-$'],[8314,'$^+$'],
+    [9744,'$\\square$'],[9745,'$\\boxtimes$'],
+    [8201,'\\,'],[8239,'\\,'],[8209,'-']];
   var LB_TEX_UNI=null;
   function lbTexUni(){
     if(LB_TEX_UNI) return LB_TEX_UNI;
@@ -57,6 +62,10 @@
     LB_TEX_GREEK.forEach(function(n,i){
       m[String.fromCharCode(945+i)]=n==='o'?'o':'$\\'+n+'$';});
     LB_TEX_SIGNS.forEach(function(p){m[String.fromCharCode(p[0])]=p[1];});
+    for(var d=0;d<10;d++){
+      if(!d||d>3) m[String.fromCharCode(8304+d)]='$^'+d+'$';
+      m[String.fromCharCode(8320+d)]='$_'+d+'$';
+    }
     return (LB_TEX_UNI=m);
   }
   /* words with nothing of LaTeX's in them */
@@ -198,7 +207,8 @@
   var LB_TEX_SEC={h1:'section',h2:'subsection',h3:'subsubsection'};
   function lbLatex(){
     flushTextEdits();
-    var dp=lbDocParas(),ps=dp.ps,host=document.createElement('div'),
+    var dp=lbDocParas(),ps=dp.ps,marks=parasMarks(ps),
+      host=document.createElement('div'),
       cx={pk:{},en:{},cell:false,figs:0},body=[],open=[],lst=[],
       title='',sub='',once={},tcap='';
     function words(p){host.innerHTML=p.h||'';return lbTexInline(host,cx).trim();}
@@ -222,7 +232,7 @@
       if(!mk) return;
       var id=mk.getAttribute('data-en');
       mk.parentNode.removeChild(mk);
-      cx.en[id]=lbTexInline(host,cx).trim();
+      cx.en[id]=lbTexInline(host,cx).replace(/^[\s~]+/,'').trim();
     });
     for(var i=0;i<ps.length;i++){
       var p=ps[i],st=p.st||'';
@@ -283,19 +293,23 @@
           .replace(/^(?!\\item)/,'\\item '));
         continue;
       }
-      if(p.list&&!st){
-        var lv=p.lvl||0,box=/^[\u2610\u2611]\s*/.exec(t),
+      /* a checklist's line is a box and its words, in a list or not */
+      var box=st?null:/^\$\\(square|boxtimes)\$\s*/.exec(t);
+      if((p.list||box)&&!st){
+        var lv=p.lvl||0,
           env=(!box&&listIsOrdered(p.list))?'enumerate':'itemize';
         while(open.length>lv+1) shut(open.length-1);
         if(open.length===lv+1&&open[lv]!==env) shut(lv);
         while(open.length<lv+1){
           lst.push(new Array(open.length+1).join('  ')+'\\begin{'+env+'}');
           open.push(env);
+          /* one that starts at a number, or goes on from the list above */
+          var n0=env==='enumerate'&&open.length===lv+1&&marks[i]?marks[i].n:1;
+          if(n0>1) lst.push(new Array(open.length+1).join('  ')
+            +'\\setcounter{enum'+(['i','ii','iii','iv'][lv]||'iv')+'}{'+(n0-1)+'}');
         }
         if(box){
-          cx.pk.amssymb=1;
-          t='['+(box[0].charAt(0)==='\u2611'?'$\\boxtimes$':'$\\square$')+'] '
-            +t.slice(box[0].length);
+          t='[$\\'+box[1]+'$] '+t.slice(box[0].length);
         } else t=' '+t;
         lst.push(new Array(open.length+1).join('  ')+'\\item'+t);
         continue;
@@ -324,6 +338,7 @@
     if(/\\cite[a-z]*\*?(\[[^\]]*\])?[{]/.test(all)&&!once['\\bibliographystyle{plain}\n\\bibliography{references}'])
       all+='\n\n\\bibliographystyle{plain}\n\\bibliography{references}';
     if(/\\[cC]ref[{]/.test(all)) cx.pk.cleveref=1;
+    if(/\\(?:square|boxtimes|checkmark)\b/.test(all)) cx.pk.amssymb=1;
     /* \citet, \citep and their kin are natbib's, and want its style */
     if(/\\cite(?:t|p|author|year|alt|alp|num)\*?(?:\[[^\]]*\])*[{]/.test(all)){
       cx.pk.natbib=1;
@@ -331,6 +346,13 @@
     }
     var head=['\\documentclass{article}','\\usepackage[T1]{fontenc}',
       '\\usepackage{amsmath}'];
+    /* Chinese, Japanese and Korean words need fonts of their own: ctex
+       finds the computer's, and leaves the English headings as they are */
+    if(lbTexCjk(all+sub+(title||pres.name||''))){
+      head.unshift('% Compile this file with XeLaTeX, for the Chinese, '
+        +'Japanese or Korean in it.');
+      head.push('\\usepackage[scheme=plain]{ctex}');
+    }
     if(cx.pk.amssymb) head.push('\\usepackage{amssymb}');
     if(cx.pk.graphicx) head.push('\\usepackage{graphicx}');
     if(cx.pk.booktabs) head.push('\\usepackage{booktabs}');
@@ -349,6 +371,10 @@
       head.unshift('% The sources: References > Export .bib in Junoview, '
         +'saved beside this file as references.bib.');
     return head.join('\n')+all+'\n\n\\end{document}\n';
+  }
+  function lbTexCjk(t){
+    return /[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]/
+      .test(t);
   }
   /* FILE > LaTeX (.tex): the file, saved */
   function lbTexExport(){

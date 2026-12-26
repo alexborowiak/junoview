@@ -20,7 +20,9 @@
        The keys: Tab to the graph, the arrows from dot to dot, Enter opens.
      A note's own graph, its neighbours and theirs between them, stands
      beside its backlinks (jnRefsMount, 59e). */
-  /* the graph of some notes: {nodes:[{id,page,note,deg}], edges:[[i,j]]} */
+  /* the graph of some notes: {nodes:[{id,page,note,deg}], edges:[[i,j]]}.
+     A line is a link in a note's words or in one of its fields (a
+     meeting's People, a task's Assignee). */
   function jnGraphOf(list){
     var at={},nodes=[],edges=[],seen={};
     list.forEach(function(g){
@@ -29,8 +31,10 @@
       nodes.push({id:g.note.id,page:g.page,note:g.note,deg:0});
     });
     nodes.forEach(function(nd,i){
-      jnLinksOf(nd.note).forEach(function(t){
-        var j=at[t];
+      var pr=nd.note.props||{};
+      Object.keys(pr).reduce(function(l,k){return l.concat(pr[k]);},
+        jnLinksOf(nd.note)).forEach(function(t){
+        var j=typeof t==='string'?at[t]:null;
         if(j==null||j===i) return;
         var k=i<j?i+'.'+j:j+'.'+i;
         if(seen[k]) return;
@@ -499,6 +503,7 @@
       B.graphB.setAttribute('aria-pressed',String(on));
       if(on&&B.graphB.parentNode) $$('[data-view]',B.graphB.parentNode).forEach(function(x){
         x.setAttribute('aria-pressed',String(x===B.graphB));});
+      if(on) jnViewIcon();
     }
     if(!on) return false;
     if(!B.gbar) B.gbar=jnGraphBar(B);
@@ -540,7 +545,8 @@
     seen[n.id]=1;
     jnLinkable(page).forEach(function(g){
       if(seen[g.note.id]) return;
-      if(mine.indexOf(g.note.id)>=0||jnLinksOf(g.note).indexOf(n.id)>=0){
+      if(mine.indexOf(g.note.id)>=0||jnLinksOf(g.note).indexOf(n.id)>=0
+         ||jnFieldsTo(g.note,n.id).length||jnFieldsTo(n,g.note.id).length){
         seen[g.note.id]=1;list.push(g);}
     });
     list=list.slice(0,40);

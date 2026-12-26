@@ -223,3 +223,24 @@ def test_a_right_click_on_highlighted_words_opens_values_with_them(page):
     assert pg.evaluate("document.getElementById('lb-vals')"
                        ".getAttribute('aria-pressed')") == "true"
     assert not errors, errors
+
+
+def test_a_name_written_first_reads_as_its_value_and_find_opens(page):
+    pg, _ctx, errors = page
+    _new_logbook(pg)
+    pg.keyboard.type("We sampled " + NAME + " ships.", delay=0)
+    time.sleep(0.4)
+    pg.evaluate("document.getElementById('lb-vals').click()")
+    time.sleep(0.4)
+    pg.fill(".val-new-n", "n_ships")
+    pg.fill(".val-new-v", "42")
+    pg.click(".val-add")
+    time.sleep(0.8)
+    assert pg.evaluate(SHOWN) == ["We sampled <42> ships."]
+    # the form is ready for another, and Ctrl+F there is Junoview's Find
+    assert pg.evaluate("document.activeElement.className") \
+        == "val-in val-new-n"
+    pg.keyboard.press("Control+f")
+    time.sleep(0.4)
+    assert pg.evaluate("!document.getElementById('find-pop').hidden")
+    assert not errors

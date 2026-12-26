@@ -448,7 +448,10 @@
   /* to a run: the slide you left it on this session, else its first */
   function shtGo(key){
     var t=shtTabFor(key);
-    if(!t||t.on) return;
+    /* the file under File control is lit, and is gone back to by its tab */
+    var fc=!!$('#deck-folder');
+    if(!t||(t.on&&!fc)) return;
+    if(t.on&&!t.project){folderPageClose();return;}
     if(t.project){projTabShow(projOn(),key);shtWas='';shtRender();return;}
     if(t.note){jnTabShow(key);return;}
     /* the page's own tab, with a note up as a page: back to the board */
@@ -683,7 +686,8 @@
         function(){folderEnsure(function(f){binderAddDialog(f,'open');});}]]);
     var project=projOn(),record=project&&projRec(project);
     if(record){
-      var items=projTreeModel(record,{here:binderMemberHere});
+      var items=projTreeModel(record,{here:binderMemberHere,
+        kindOf:function(d){var f=presFacts(d);return f?presKind(f):'';}});
       var files=items.filter(function(x){
         return x.key&&x.k!=='dir'&&!x.missing
           &&projTabs(project).indexOf(x.key)<0;

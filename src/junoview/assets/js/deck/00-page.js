@@ -125,7 +125,8 @@
        Text `size` is a % of page height, so the landscape templates carry
        larger numbers for the same physical type size. ---- */
     {id:'poster-3col',label:'3 columns, classic',poster:1,short:'3 columns',
-      scale:{title:3.1,subtitle:1.4,h2:1.9,body:1.35,small:1.1},items:[
+      scale:{title:3.1,subtitle:1.4,h1:2.3,h2:1.9,h3:1.6,body:1.35,small:1.1,
+        caption:1.1},items:[
       /* a prompt that fits its own box: a longer one breaks onto a second
          line at this size and runs into the author line under it */
       {k:'text',x:3,y:1.4,w:94,h:3.6,
@@ -167,7 +168,8 @@
         text:'References, funding, acknowledgements, '
           +'Code and data: github.com/…',size:1.1,style:'small'}]},
     {id:'poster-2col',label:'2 columns, wide figures',poster:1,short:'2 columns',
-      scale:{title:3.3,subtitle:1.5,h2:2.1,h3:1.7,body:1.5,small:1.2},items:[
+      scale:{title:3.3,subtitle:1.5,h1:2.5,h2:2.1,h3:1.7,body:1.5,small:1.2,
+        caption:1.2},items:[
       {k:'text',x:3,y:1.4,w:94,h:3.8,text:'Poster title',size:3.3,b:1,
         align:'center',style:'title'},
       {k:'text',x:8,y:5.6,w:84,h:2.2,
@@ -193,7 +195,8 @@
         text:'References, acknowledgements, contact@institution.edu',
         size:1.2,style:'small'}]},
     {id:'poster-fig',label:'Hero figure',poster:1,short:'Hero fig',
-      scale:{title:3.1,subtitle:1.4,h1:2,h2:1.8,body:1.35,small:1},items:[
+      scale:{title:3.1,subtitle:1.4,h1:2,h2:1.8,h3:1.6,body:1.35,small:1,
+        caption:1.1},items:[
       {k:'text',x:3,y:1.4,w:94,h:3.6,text:'Poster title',size:3.1,b:1,
         align:'center',style:'title'},
       {k:'text',x:8,y:5.4,w:84,h:2.2,
@@ -218,7 +221,8 @@
         text:'References, contact@institution.edu',size:1,style:'small'}]},
     {id:'poster-flow',label:'Intro → results → conclusions',poster:1,
       short:'Flow',
-      scale:{title:3.1,subtitle:1.4,h2:1.9,body:1.4,small:1},
+      scale:{title:3.1,subtitle:1.4,h1:2.3,h2:1.9,h3:1.6,body:1.4,small:1,
+        caption:1.1},
       items:[
       {k:'text',x:3,y:1.4,w:94,h:3.6,text:'Poster title',size:3.1,b:1,
         align:'center',style:'title'},
@@ -243,7 +247,8 @@
         size:1,style:'small'}]},
     {id:'poster-billboard',label:'Billboard, one big message',poster:1,
       short:'Billboard',
-      scale:{title:2.6,subtitle:1.3,h1:4.6,h2:1.7,body:1.25,small:1.05},
+      scale:{title:2.6,subtitle:1.3,h1:4.6,h2:1.7,h3:1.45,body:1.25,small:1.05,
+        caption:1.05},
       items:[
       {k:'text',x:3,y:1.6,w:94,h:3.2,text:'Poster title',size:2.6,b:1,
         align:'center',style:'title'},
@@ -269,7 +274,8 @@
         text:'Paper, code and data: github.com/…, contact@institution.edu',
         size:1.05,align:'center',style:'small'}]},
     {id:'poster-4col',label:'4 columns, dense',poster:1,short:'4 columns',
-      scale:{title:2.9,subtitle:1.3,h2:1.7,body:1.25,small:1.05},items:[
+      scale:{title:2.9,subtitle:1.3,h1:2.1,h2:1.7,h3:1.45,body:1.25,small:1.05,
+        caption:1.05},items:[
       {k:'text',x:3,y:1.2,w:94,h:3.2,text:'Poster title',size:2.9,b:1,
         align:'center',style:'title'},
       {k:'text',x:8,y:4.9,w:84,h:2,
@@ -310,7 +316,8 @@
         text:'Acknowledgements, contact@institution.edu',size:1.05,style:'small'}]},
     {id:'poster-land3',label:'Landscape, 3 columns',poster:1,
       short:'Land 3 col',
-      scale:{title:4.4,subtitle:2,h2:2.6,body:1.85,small:1.5},land:1,
+      scale:{title:4.4,subtitle:2,h1:3.2,h2:2.6,h3:2.2,body:1.85,small:1.5,
+        caption:1.5},land:1,
       items:[
       {k:'text',x:2.5,y:2.2,w:95,h:6,text:'Poster title',size:4.4,b:1,
         align:'center',style:'title'},
@@ -343,7 +350,8 @@
         size:1.5,style:'small'}]},
     {id:'poster-land-fig',label:'Landscape, hero and notes',poster:1,
       short:'Land hero',
-      scale:{title:4.4,subtitle:1.9,h1:2.6,h2:2.4,body:1.8,small:1.6},
+      scale:{title:4.4,subtitle:1.9,h1:2.6,h2:2.4,h3:2.1,body:1.8,small:1.6,
+        caption:1.6},
       land:1,items:[
       {k:'text',x:2.5,y:2.2,w:95,h:6,text:'Poster title',size:4.4,b:1,
         align:'center',style:'title'},
@@ -445,6 +453,45 @@
     a.w=slotRound(w);a.h=slotRound(h);
     a.x=slotRound(it.x+(sw-w)/2);a.y=slotRound(it.y+(sh-h)/2);
   }
+  /* the sizes a new poster's words are typed at, before a layout is
+     chosen: the classic poster's, not a slide's */
+  function posterScale(){return deep(layoutById('poster-3col').scale);}
+  /* the figure captions a layout has no caption box for: each stays with
+     its own figure (capAfter) instead of taking a heading's place.
+     [{c: caption, f: figure, y: how far under the figure's foot, up: it
+     stands over the figure}] */
+  function capsRiding(annots,items){
+    var room=(items||[]).filter(function(it){
+      return it&&it.k==='text'&&it.style==='caption';}).length;
+    return (annots||[]).filter(function(c){
+      return c&&c.k==='text'&&c.capOf&&!c.ph&&!c.role;}).slice(room)
+      .map(function(c){
+        var f=(annots||[]).filter(function(x){
+          return x&&x.cap===c.capOf;}).pop();
+        if(!f) return null;
+        var gap=(+c.y||0)-(+f.y||0)-(+f.h||0);
+        return {c:c,f:f,y:gap>=0&&gap<12?gap:1,up:(+c.y||0)<(+f.y||0)};
+      }).filter(Boolean);
+  }
+  /* a figure has been put in a slot: its caption goes with it, and the
+     figure gives up the room, so the two stand inside the slot `it` */
+  function capAfter(r,tall,it){
+    var f=r.f,c=r.c,h=+f.h||0,y=+f.y||0;
+    var foot=Math.min(98,(+it.y||0)+(+it.h||98));
+    var over=r.up?tall-(y-(+it.y||0)):y+h+r.y+tall-foot;
+    if(over>0&&h-over>8){
+      if(f.k==='image'){
+        var w=(+f.w||0)*(h-over)/h;
+        f.x=slotRound(f.x+(f.w-w)/2);f.w=slotRound(w);
+      }
+      f.h=slotRound(h-over);
+      if(r.up) f.y=slotRound(y+over);
+    }
+    c.x=f.x;c.w=Math.max(12,+f.w||0);
+    c.y=slotRound(r.up?Math.max(1,f.y-tall)
+      :f.y+(+f.h||0)+r.y);
+    delete c.slot;
+  }
   function applyLayout(s,layout){
     if(!s||!layout) return;
     s.layout='blank';s.lay=layout.id;
@@ -459,7 +506,16 @@
     if(layout.poster&&layout.scale&&(!pres.scale
        ||!(pres.slides||[]).some(function(x){
          return x&&x!==s&&(x.annots||[]).length;})))
+      scaleSeed();
+    /* a box typed at its style's size takes the new size of the style, or
+       a title sized for a slide would cover the line under it */
+    function scaleSeed(){
+      var worn=(s.annots||[]).filter(function(a){
+        var d=a.k==='text'&&!a.ph&&a.style&&styleDef(a.style);
+        return d&&a.size===d.size;});
       pres.scale=deep(layout.scale);
+      worn.forEach(function(a){a.size=styleDef(a.style).size;});
+    }
     var old=s.annots||[];
     var cells=old.filter(function(a){return a.k==='cell';});
     /* A placeholder is not content, so it is not carried over. Only typed
@@ -471,8 +527,20 @@
        would stay at their old coordinates over the new panel. */
     /* a footer or a slide number is the layout's, not content */
     /* nor is a shape with words in it: it stays where it is */
+    var rides=capsRiding(old,layout.items);
     var texts=old.filter(function(a){return a.k==='text'&&!a.ph&&!a.role
-      &&!isShapeText(a);});
+      &&!isShapeText(a)&&!rides.some(function(r){return r.c===a;});});
+    /* a caption goes to a caption box when the layout has one */
+    function textFor(it){
+      var cap=it.style==='caption',k=-1;
+      texts.some(function(t,i){
+        var tied=!!t.capOf&&old.some(function(f){
+          return f&&f.cap===t.capOf;});
+        if(tied===cap) k=i;
+        return k>=0;});
+      if(k<0&&cap) k=0;
+      return k<0?null:texts.splice(k,1)[0]||null;
+    }
     var keep=old.filter(function(a){return a.k!=='cell'
       &&(a.k!=='text'||isShapeText(a));});
     /* ...and the slide's pictures, tables and charts, for the slots that
@@ -505,7 +573,7 @@
       });
       return got;
     }
-    var ci=0,ti=0,next=[];
+    var ci=0,next=[];
     /* a layout's master is worn by the slides made from it */
     if(layout.mast&&pres.masters&&pres.masters[layout.mast])
       s.mast=layout.mast;
@@ -548,7 +616,7 @@
         delete c.want;   /* a figure panel, whatever it was for */
         next.push(c);
       } else {
-        var t=texts[ti++];
+        var t=textFor(it);
         if(t){t.x=it.x;t.y=it.y;t.w=it.w;t.slot=slot;
           /* a box that had nothing in it gets the slot's words as a
              placeholder, not as content, the same as a fresh one below.
@@ -594,7 +662,12 @@
     });
     /* don't lose placed cards / typed text beyond the template's slots */
     for(;ci<cells.length;ci++) if(cells[ci].ref) next.push(cells[ci]);
-    for(;ti<texts.length;ti++) next.push(texts[ti]);
+    texts.forEach(function(t){next.push(t);});
+    rides.forEach(function(r){
+      next.push(r.c);
+      var at=(layout.items||[]).filter(function(it,j){
+        return layoutSlotId(layout,j)===r.f.slot;})[0];
+      if(at&&next.indexOf(r.f)>=0) capAfter(r,pageOf(s).poster?3:6,at);});
     /* a footer you typed stays where it was when the new layout has none;
        a placeholder footer and a slide number go with theirs */
     roles.forEach(function(r){
@@ -1529,6 +1602,21 @@
      it has. Only Fit (deckZoom 0) follows the room. zoomSized is the zoom
      the page was last sized at, zoomFitW the fitted width it counted in. */
   var zoomSized=0,zoomFitW=0,zoomFitPage='';
+  /* A logbook moved onto other paper (or back, by Undo) keeps its zoom as
+     a percentage, so its words stay the size they are on screen; one still
+     on its opening zoom is fitted to the window again (57h). */
+  var zoomLb=null;
+  function zoomLbKeep(){
+    if(typeof isLogbook!=='function'||!isLogbook()||!deckZoom){
+      zoomLb=null;return;}
+    var ref=pageById(pres.page),
+      k=Math.min(pageRoom[0],pageRoom[1]*ref.aw/ref.ah)/ref.mm[0];
+    if(zoomLb&&zoomLb.nm===pres.name&&zoomLb.pg!==ref.id&&zoomLb.z===deckZoom){
+      if(lbAutoZoom===deckZoom) lbOpenZoom();
+      else deckZoom=Math.min(12,Math.max(0.1,deckZoom*zoomLb.k/k));
+    }
+    zoomLb={nm:pres.name,pg:ref.id,k:k,z:deckZoom};
+  }
   function zoomKeepSize(fit1,pg){
     if(!deckZoom){zoomSized=0;zoomFitW=0;return;}
     var key=pg.aw+':'+pg.ah;
@@ -1543,6 +1631,7 @@
       if(typeof lbAutoZoom!=='undefined'&&lbAutoZoom===was) lbAutoZoom=deckZoom;
     }
     zoomSized=deckZoom;zoomFitW=fit1;zoomFitPage=key;
+    if(zoomLb) zoomLb.z=deckZoom;
   }
   /* An open shelf (rbnShelfOpen, 05) is a line the bar grows while
      something is picked from it. A fitted page keeps its size under it:
@@ -1587,7 +1676,8 @@
     var padY=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0);
     /* (the stage's own padding, while the hold has it at 0) */
     if(held) padY=stage._padY||padY; else stage._padY=padY;
-    var aw=stage.clientWidth-padX-gap,ah=stage.clientHeight-padY-gap;
+    var sw=stage.clientWidth,sh=stage.clientHeight;
+    var aw=sw-padX-gap,ah=sh-padY-gap;
     if(shH){
       ah=Math.min(ah+shH,stage.clientHeight);
       if(!held){stage.style.paddingTop='0px';stage.style.paddingBottom='0px';}
@@ -1597,6 +1687,7 @@
     /* a board too: a row that opens over it (Shapes, Icons) does not
        shrink it (sbPlace keeps its middle) */
     if(mode==='edit'&&zoom===(deckZoom||1)){
+      zoomLbKeep();
       zoomKeepSize(Math.min(aw,ah*pg.aw/pg.ah),pg);
       zoom=deckZoom||1;
     }
@@ -1620,7 +1711,8 @@
       :'';
     stage.classList.toggle('zoomed',w>aw+1||h>ah+1);
     /* a board's page is placed on its plane, not centred */
-    if(typeof isStarboard==='function'&&isStarboard()) sbPlace(slideEl);
+    if(typeof isStarboard==='function'&&isStarboard())
+      sbPlace(slideEl,sw,sh);
     /* the scroll view's pictures are the live page's size */
     if(mode==='edit'&&typeof svSize==='function') svSize(w,h);
   }
@@ -1764,6 +1856,7 @@
     stage.scrollTop+=(nr.top+fy*nr.height)-cy;
   }
   function zoomNow(){return zoomFrame?zoomGoal:(deckZoom||1);}
+  var zoomCost=0;
   function zoomGlide(z,cx,cy){
     if(!zoomFrame||cx!==zoomCX||cy!==zoomCY) zoomPin(cx,cy);
     /* a board zooms out to see a lot of it, and in its show too */
@@ -1772,12 +1865,17 @@
       :Math.min(6,Math.max(0.25,z));
     zoomCX=cx;zoomCY=cy;
     if(zoomFrame) return;
+    /* A page too full to redraw many times a second goes straight to the
+       zoom asked for (zoomCost: what the last step took, in ms). */
     function step(){
       zoomFrame=0;
       if(deckEl.hidden||(mode!=='edit'&&!sbz)) return;
       var now=deckZoom||1,k=Math.log(zoomGoal/now);
-      var next=Math.abs(k)<0.012?zoomGoal:now*Math.exp(k*0.4);
+      var next=Math.abs(k)<0.012||zoomCost>80?zoomGoal
+        :now*Math.exp(k*0.4);
+      var t0=performance.now();
       zoomAt(next,zoomCX,zoomCY);
+      zoomCost=performance.now()-t0;
       if(next!==zoomGoal) zoomFrame=requestAnimationFrame(step);
     }
     zoomFrame=requestAnimationFrame(step);
@@ -2631,7 +2729,7 @@
     function cat(name,scope,count,btnLabel,fn,tip,none){
       /* a board is one plane, with no slides and no deck */
       if(typeof isStarboard==='function'&&isStarboard())
-        scope=scope.replace(/^(this slide|whole deck)/,'the board');
+        scope=scope.replace(/^(this slide|whole presentation)/,'the board');
       total+=count||(none?1:0);
       var row=document.createElement('div');row.className='rv-cat';
       var h=document.createElement('div');h.className='rv-cat-h';
@@ -2901,7 +2999,7 @@
         series.forEach(function(se){
           (se.ys||[]).forEach(function(y,j){
             var v=+y;
-            if(isFinite(v)&&(!top||v>top.v)) top={v:v,se:se.name,c:cats[j]};
+            if(y!=null&&isFinite(v)&&(!top||v>top.v)) top={v:v,se:se.name,c:cats[j]};
           });
         });
         if(top&&series.length&&!/^(pie|doughnut|waterfall)$/.test(a.ct||'')
@@ -3437,6 +3535,9 @@
     var out=[];
     (s.annots||[]).forEach(function(a,i){
       if(!a||a.hide||a.k==='arrow') return;
+      /* an empty box of the layout shows nothing, so nothing of it can be
+         out of line */
+      if(a.ph||(a.k==='cell'&&!a.ref&&a.slot)) return;
       /* a pinned object is not moved by anything else on the canvas, so
          offering to move it here would be a button that lies (T3) */
       if(pinned(a)) return;

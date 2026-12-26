@@ -34,7 +34,8 @@ def test_escape_shuts_the_readers_filter_menus():
                  ("#sec-scope-menu", "#sec-scope-btn")):
         assert f"'{m}':'{b}'" in menus
     # in capture, so the key ends at the menu; focus goes back to its door
-    assert "    if(e.key!=='Escape') return;" in menus
+    # (the other keys walk the menu: menuKeyWalk)
+    assert "    if(e.key!=='Escape'){" in menus
     assert "    e.preventDefault();e.stopPropagation();\n" \
         "    closeFilterMenus();" in menus
     assert "    if(b) try{b.focus({preventScroll:true});}catch(err){}" \

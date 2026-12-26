@@ -42,18 +42,13 @@ def test_the_conflict_retry_writes_their_list_not_ours(out):
     assert "        return APP.api('/api/save',{presentations:merged," in out
 
 
-def test_the_window_learns_the_decks_it_had_never_heard_of(out):
-    """Resolving the conflict once is not enough. The retry wrote the
-    other window's deck back, but projectPres still did not contain it
-    -- so the next full-list write from this tab, with the revision now
-    caught up and nothing left to refuse it, erased it for good. They
-    come in through normPres, the boot list's own door, so nothing
-    carries `emb` into projectPres.
+def test_the_window_writes_what_the_other_wrote_from_then_on(out):
+    """Resolving the conflict once is not enough. The revision has caught
+    up, so nothing refuses this tab's next full-list write: it has to hold
+    the other window's list, new decks and changed ones, or it puts its
+    own older copies over them. They come in through normPres, the boot
+    list's own door, so nothing carries `emb` into projectPres.
     """
-    assert "  function adoptUnknownPresentations(theirs){" in out
-    assert ("    projectPres.forEach(function(p){"
-            "if(p&&p.name) known[p.name]=1;});") in out
-    assert "      if(!p||!p.name||known[p.name]) return;" in out
-    assert ("      known[p.name]=1;projectPres.push(normPres(deep(p)));n++;"
-            ) in out
-    assert "        adoptUnknownPresentations(merged);" in out
+    assert out.count("        projMeet(e.data,merged,") == 2
+    assert "    projectPres=projAsKnown(list).filter(function(p){" in out
+    assert "      return normPres(deep(p));});" in out

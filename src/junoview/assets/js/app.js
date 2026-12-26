@@ -10,6 +10,13 @@
      a page without the map gets ''-icons, never a dead script. */
   var bic=function(k){return (window.SemIcons||{})[k]||'';};
 
+  /* The width a menu may use. The page keeps room for its scrollbar at the
+     right, and nothing is painted there, not even a fixed menu. */
+  function viewW(){
+    var b=document.body.getBoundingClientRect().right;
+    return b>0?Math.min(window.innerWidth,Math.round(b)):window.innerWidth;
+  }
+
   /* ================= app state ================= */
   var APP={mode:'static',token:'',root:'',project:{presentations:[],recent:[]}};
   var appEl=document.getElementById('app-data');
@@ -156,7 +163,11 @@
       var host=btn.closest('.shell')||document;
       var t=host.querySelector(tpl)||document.querySelector(tpl);
       if(t&&t.content) pop.appendChild(t.content.cloneNode(true));
-    } else qText(pop,btn.getAttribute('data-q'));
+    } else {
+      /* a board's help says board where a slide's says slide */
+      var says=btn.getAttribute('data-q'),dt=(window.SemApp||{}).deckTip;
+      qText(pop,dt?dt(says,btn):says);
+    }
     /* nothing to say (a notebook with no cells has no colour key) */
     if(!pop.textContent.trim()) return;
     var more=btn.getAttribute('data-q-more');
@@ -732,6 +743,43 @@
         }
       });
     }
+    /* Maths set on another page: a kept copy on a slide or in a
+       collection holds MathJax's markup, and its letters, its stretched
+       brackets and its fractions are drawn by rules MathJax writes only for
+       what it has set itself. With the copy's notebook closed nothing has,
+       and the formula is an empty space. So what a copy uses is put on
+       MathJax's own lists, and the next pass writes the rules. True when
+       there was anything new. (MathJax 3.2.2's CHTML; the version is
+       pinned.) */
+    var glyphs={};
+    function keptGlyphs(el){
+      var O=window.MathJax&&MathJax.startup&&MathJax.startup.output,
+        F=O&&O.font,any=false;
+      if(!F||!F.charUsage||!F.delimUsage||!O.wrapperUsage||!el
+         ||!el.querySelectorAll) return false;
+      function add(list,x){if(!list.has(x)){list.add(x);any=true;}}
+      $$('mjx-container *',el).forEach(function(n){
+        var t=n.localName,c=n.getAttribute('class')||'',k=t+' '+c;
+        if(t.indexOf('mjx-')||glyphs[k]) return;
+        glyphs[k]=1;
+        /* (a run of letters is of the kind "text") */
+        var tg=/^mjx-(c|utext)$/.test(t)?'mjx-text':t;
+        O.factory.getKinds().forEach(function(kind){
+          if('mjx-'+String(kind).toLowerCase()===tg) add(O.wrapperUsage,kind);});
+        var m=/(?:^| )mjx-c([0-9A-F]+)(?: |$)/.exec(c);
+        if(!m) return;
+        var u=parseInt(m[1],16),f=(/(?:^| )TEX-(\S+)/.exec(c)||['',''])[1];
+        if(t==='mjx-c') Object.keys(F.variant).some(function(v){
+          var d=F.variant[v].chars[u];
+          if(!d||((d[3]||{}).f||'')!==f) return false;
+          add(F.charUsage,[v,u]);
+          return true;
+        });
+        else Object.keys(F.delimiters).forEach(function(q){
+          if((F.delimiters[q].c||+q)===u) add(F.delimUsage,+q);});
+      });
+      return any;
+    }
     function now(els){
       /* ready && !running */
       els=els.filter(function(el,i){
@@ -747,6 +795,7 @@
         return true;
       });
       if(!els.length) return true;
+      els.forEach(keptGlyphs);
       try{MathJax.typeset(els);}
       catch(e){
         if(e&&e.retry&&e.retry.then){
@@ -784,8 +833,11 @@
         if(pendingIn(el).length) return true;
         if(hint(el.textContent)) return true;
         /* ...and needs MathJax's stylesheet even with nothing to do */
-        if(!ready&&el.querySelector&&el.querySelector('mjx-container'))
-          ensure().then(function(){if(!running) now([el]);}).catch(noop);
+        if(!el.querySelector||!el.querySelector('mjx-container')) return false;
+        if(!ready)
+          ensure().then(function(){
+            keptGlyphs(el);if(!running) now([el]);}).catch(noop);
+        else if(keptGlyphs(el)&&!running) now([el]);
         return false;
       });
       if(!els.length) return Promise.resolve();
@@ -1116,6 +1168,7 @@
   function goHome(on){
     atHome=!!on&&(APP.mode==='app'||APP.mode==='web');
     if(atHome){gpLeave();svLeave();rfLeave();}
+    pvCardHide();
     /* a presentation is drawn over everything, so Home means leaving it */
     if(atHome&&APP.deckState&&APP.deckState()&&APP.deckClose) APP.deckClose();
     refreshChrome();
@@ -1177,6 +1230,7 @@
        welcome screen itself. Hiding it lets the welcome own the window. */
     var wasWelcoming=document.body.classList.contains('welcoming');
     document.body.classList.toggle('welcoming',welcoming);
+    placeDocToast();
     /* junoview.com's Home scrolls inside #welcome, so the root's stable
        gutter would be an empty strip beside its scrollbar (app.css
        html.jv-home). Use a class on the root, never html:has()
@@ -1260,7 +1314,7 @@
              and inline glyphs in a sentence were removed */
           docToast(toastMsg);
         }).catch(function(err){
-          jvTell('Open failed: '+err.message);});
+          jvTell(openFail(req.path,err));});
       }
       /* "Live" is live sharing, so the file as it is is the current
          file */
@@ -1723,7 +1777,7 @@
       var s=menu.style;
       s.position='fixed';s.zIndex='240';s.right='auto';s.bottom='auto';
       var r=btn.getBoundingClientRect(),mw=menu.offsetWidth||170;
-      s.left=Math.max(8,Math.min(r.left,window.innerWidth-mw-8))+'px';
+      s.left=Math.max(8,Math.min(r.left,viewW()-mw-8))+'px';
       /* under its button always: a window too short scrolls it */
       var top=r.bottom+4;
       s.top=top+'px';
@@ -1848,16 +1902,25 @@
         tabEdges();return;}
       var sr=strip.getBoundingClientRect();
       if(!sr.width){tabEdges();return;}
-      var cr=cur.getBoundingClientRect();
-      /* a tab half in sight is left where it is: one pressed at the edge
-         would otherwise slide the row from under the pointer */
-      var seen=Math.min(cr.right,sr.right)-Math.max(cr.left,sr.left);
-      if(cr.width&&seen>=cr.width/2){tabEdges();return;}
+      var cr=cur.getBoundingClientRect(),end=cr.right;
+      /* a project's close button stands after its name */
+      var x=cur.nextElementSibling;
+      if(x&&x.classList.contains('tg-repo-close'))
+        end=Math.max(end,x.getBoundingClientRect().right);
+      /* a tab half in sight is left where it is under the pointer: one
+         pressed at the edge would otherwise slide away from it */
+      var seen=Math.min(end,sr.right)-Math.max(cr.left,sr.left);
+      if(cr.width&&seen>=(end-cr.left)/2&&strip.matches(':hover')){
+        tabEdges();return;}
       if(cr.left<sr.left) strip.scrollLeft-=sr.left-cr.left;
-      else if(cr.right>sr.right) strip.scrollLeft+=cr.right-sr.right;
+      else if(end>sr.right) strip.scrollLeft+=end-sr.right;
       tabEdges();
     });
   }
+  /* a row made narrower (the window, or All tabs coming in beside it)
+     would leave the tab on screen past its end */
+  if(window.ResizeObserver&&topTabstrip)
+    new ResizeObserver(function(){keepTabInView();}).observe(topTabstrip);
   /* the tab row fades at an end with more tabs past it (it has no
      scrollbar, so nothing else says they are there) */
   function tabEdges(){
@@ -1944,7 +2007,8 @@
        click there means leave the editor for that notebook, rather than
        leaving two competing document surfaces on screen. Create mode is
        deliberately excluded: it still uses the notebook as a live source. */
-    var offPage=atHome||document.body.classList.contains('slide-editing');
+    var offPage=atHome||!!atGroup||atServers||atRefs
+      ||document.body.classList.contains('slide-editing');
     if(document.body.classList.contains('slide-editing')&&APP.deckClose
        &&!reloadUnderDeck)
       APP.deckClose();
@@ -1985,6 +2049,11 @@
        not on screen (syncShellSizes) */
     if(APP.syncShellSizes) APP.syncShellSizes(APP.shells[stem].el);
     renderTabs();
+    /* back from Home, a deck or a group's page: the notebook has its
+       height again only now, and goes back to where it was read */
+    if(offPage&&!behindNow)
+      window.scrollTo({top:APP.shells[stem].scrollAt||0,left:0,
+        behavior:'instant'});
     invalidateSids();   /* the section list belongs to the new tab */
     renderRawBtn();renderViewBtns();relayoutActiveTree();
     /* Filters belong to the notebook, so the whole filter bar must be
@@ -2003,6 +2072,20 @@
       {detail:{stem:stem}}));
   }
   APP.activate=activate;
+  /* Where the notebook on screen is read, kept as it scrolls: Home, a deck
+     and the other pages each leave it their own way, and take the page's
+     scroll with them. */
+  var placeT=0;
+  window.addEventListener('scroll',function(){
+    var sh=APP.active&&APP.shells[APP.active];
+    if(!sh||!sh.el||atHome||atGroup||atServers||atRefs
+       ||document.body.classList.contains('slide-editing')
+       ||!sh.el.getClientRects().length) return;
+    sh.scrollAt=window.scrollY;
+    delete sh.napBack;   /* read since: the place kept for it is stale */
+    clearTimeout(placeT);
+    placeT=setTimeout(function(){napNote(APP.active);},200);
+  },{passive:true});
   /* the open-items bar closes a notebook from its own row */
   APP.closeNotebook=function(stem){closeNotebook(stem);};
 
@@ -2941,10 +3024,10 @@
     s.position='fixed';s.zIndex='240';
     var pw=p.offsetWidth||260,ph=p.offsetHeight||0;
     if(filesAt()==='side'&&anchor&&anchor.closest&&anchor.closest('.presrail')){
-      s.left=Math.min(r.right+6,window.innerWidth-pw-8)+'px';
+      s.left=Math.min(r.right+6,viewW()-pw-8)+'px';
       s.top=Math.max(8,Math.min(r.top,window.innerHeight-ph-8))+'px';
     } else {
-      s.left=Math.max(8,Math.min(r.left,window.innerWidth-pw-8))+'px';
+      s.left=Math.max(8,Math.min(r.left,viewW()-pw-8))+'px';
       s.top=Math.max(8,Math.min(r.bottom+4,window.innerHeight-ph-8))+'px';
     }
     document.addEventListener('pointerdown',tgPanelOutside,true);
@@ -3189,7 +3272,7 @@
   var tmEl=null,tmFrom=null;
   function tmShut(back){
     if(!tmEl||tmEl.hidden) return;
-    tmEl.hidden=true;
+    tmEl.hidden=true;tmEl.style.maxHeight='';
     var ob=$('#ot-all');
     if(ob) ob.setAttribute('aria-expanded','false');
     document.removeEventListener('pointerdown',tmOutside,true);
@@ -3209,7 +3292,12 @@
     if(!rows.length) return;
     var j=e.key==='ArrowDown'?(i+1)%rows.length
       :(i<=0?rows.length-1:i-1);
-    try{rows[j].focus({preventScroll:true});}catch(err){}
+    tmAt(rows[j]);
+  }
+  /* the keyboard on a row, and the row in sight in a list that scrolls */
+  function tmAt(row){
+    try{row.focus({preventScroll:true});
+      row.scrollIntoView({block:'nearest'});}catch(e){}
   }
   /* the groups a tab's menu offers to add it to: those with a tab open
      (the layout keeps a group for its closed tabs too, and a closed
@@ -3297,7 +3385,7 @@
     tmFrom=el;
     tmEl.hidden=false;
     var s=tmEl.style,w=tmEl.offsetWidth,h=tmEl.offsetHeight;
-    s.left=Math.max(8,Math.min(x,window.innerWidth-w-8))+'px';
+    s.left=Math.max(8,Math.min(x,viewW()-w-8))+'px';
     s.top=Math.max(8,Math.min(y,window.innerHeight-h-8))+'px';
     document.addEventListener('pointerdown',tmOutside,true);
     window.addEventListener('keydown',tmKey,true);
@@ -3332,7 +3420,7 @@
     });
     tmFrom=from;tmEl.hidden=false;
     var s=tmEl.style,w=tmEl.offsetWidth,h=tmEl.offsetHeight;
-    s.left=Math.max(8,Math.min(x,window.innerWidth-w-8))+'px';
+    s.left=Math.max(8,Math.min(x,viewW()-w-8))+'px';
     s.top=Math.max(8,Math.min(y,window.innerHeight-h-8))+'px';
     document.addEventListener('pointerdown',tmOutside,true);
     window.addEventListener('keydown',tmKey,true);
@@ -3396,10 +3484,12 @@
       b.innerHTML=ic?ic.outerHTML
         :bic(!isHead?'doc':el.classList.contains('tg-repo')?'repo':'folder');
       var s=document.createElement('span');s.textContent=nm;b.appendChild(s);
+      b.title=nm;
       if(el.classList.contains('current')) b.setAttribute('aria-current','page');
       b.addEventListener('click',function(e){
         e.stopPropagation();tmShut(false);
-        el.click();
+        /* (a file's tab is a frame round the button that opens it) */
+        (el.querySelector('.top-pres-main')||el).click();
         try{el.scrollIntoView({block:'nearest',inline:'nearest'});}catch(x){}
         keepTabInView();
       });
@@ -3410,12 +3500,14 @@
     tmEl.hidden=false;
     btn.setAttribute('aria-expanded','true');
     var r=btn.getBoundingClientRect(),st=tmEl.style,w=tmEl.offsetWidth;
-    st.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';
+    st.left=Math.max(8,Math.min(r.right-w,viewW()-w-8))+'px';
     st.top=(r.bottom+4)+'px';
+    /* more tabs than fit under the button: the list scrolls */
+    st.maxHeight=(window.innerHeight-r.bottom-12)+'px';
     document.addEventListener('pointerdown',tmOutside,true);
     window.addEventListener('keydown',tmKey,true);
     var cur=tmEl.querySelector('[aria-current]')||tmEl.querySelector('.tm-row');
-    if(cur) try{cur.focus({preventScroll:true});}catch(e){}
+    if(cur) tmAt(cur);
   }
   (function(){
     var ob=$('#ot-all');
@@ -5141,8 +5233,9 @@
     if(p&&!p.contains(t)&&!(opFrom&&opFrom.contains(t))) opShut(false);
   }
   function opKey(e){
-    if(e.key!=='Escape') return;
     var p=$('#open-pop'),ae=document.activeElement;
+    if(e.key==='Tab'&&p&&opFrom) menuKeyWalk(e,opFrom,p);
+    if(e.key!=='Escape') return;
     if(!p||(ae&&ae!==document.body&&!p.contains(ae)&&ae!==opFrom)) return;
     e.preventDefault();e.stopImmediatePropagation();
     opShut(true);
@@ -5275,11 +5368,13 @@
     try{list=APP.deckRecentNames()||[];}catch(e){}
     function deckRow(host,p){
       var words=APP.deckRowWords?APP.deckRowWords(p):'';
+      /* under its project's heading, without the project's name again */
+      var nm=pj&&p.name.indexOf(pj+' - ')===0?p.name.slice(pj.length+3):p.name;
       opRow(host,p.binder?'folder':p.col?'collect':p.view?'eye'
         :p.kind==='logbook'?'logbook':p.kind==='starboard'?'starboard'
         :p.kind==='notes'?'notes'
-        :p.poster?'pagep':'present',p.name,words,
-        'Open “'+p.name+'”'+(words?String.fromCharCode(10)+words:''),
+        :p.poster?'pagep':'present',nm,words,
+        'Open “'+nm+'”'+(words?String.fromCharCode(10)+words:''),
         function(){opShut(false);if(APP.deckChoose) APP.deckChoose(p.name);},
         opDeckPin(p.name,!!p.pinned));
     }
@@ -5317,7 +5412,10 @@
     var pRec=list.filter(function(p){return !p.pinned;}).slice(0,8);
     pRec.forEach(function(p){deckRow(pr,p);});
     if(!pRec.length) opNone(pr,'No recent '+noun);
-    opPinsShown([nbp,prp,rpp]);
+    opPinsShown(pjFiles.length?[nbp,prp,rpp,pr]:[nbp,prp,rpp]);
+    /* no Recent over nothing, when the project's own files are the list */
+    if(!pjFiles.length){pr.hidden=false;
+      var rh=pr.previousElementSibling;if(rh) rh.hidden=false;}
   }
   /* The open project's own files of the tab's kind, above Pinned: a
      heading with the project's name and its rows. With no project open,
@@ -5391,7 +5489,7 @@
        + Open, at the tab row's right end, has it end there */
     var home=!!(btn&&btn.closest('#welcome'));
     s.left=Math.max(8,Math.min(side?r.right+6:home?r.left:r.right-pw,
-      window.innerWidth-pw-8))+'px';
+      viewW()-pw-8))+'px';
     s.top=Math.max(8,Math.min(side?r.top:r.bottom+4,
       window.innerHeight-ph-8))+'px';
     document.addEventListener('pointerdown',opOutside,true);
@@ -5416,7 +5514,7 @@
     var at=vis(btn)?btn:[$('#ot-plus'),$('#pr-plus')].filter(vis)[0]||null;
     opOpen(at,tab);
   }
-  APP.openPop=opDoor;   /* browser-verification hook */
+  APP.openPop=opDoor;   /* for the editor's own doors to it */
   /* into the tab's first way in: its link box, else its first button */
   function opFocus(t){
     var panel=(t==='nb'||t==='repo')?t:'pres';
@@ -5835,6 +5933,10 @@
     if(routeTimer) clearTimeout(routeTimer);
     routeTimer=setTimeout(function(){
       if(!pendingRoute||!routeMet(pendingRoute)) return;
+      /* a presentation opened meanwhile is the newer place to be
+         (updateHash, which says so a frame after it opens) */
+      if(routeParse(pendingRoute)[0]==='doc'&&APP.deckState
+         &&APP.deckState()){pendingRoute=null;return;}
       applyHash(pendingRoute);
       if(!routeWaits) pendingRoute=null;
     },250);
@@ -5961,11 +6063,10 @@
   function seedScope(){
     var stem=String(activeStem()),ids=allSids();
     if(!ids.length) return;
-    /* A collection's sections come as cells are collected into it. A new
-       one joins the pick while every one before it is picked, so "All
-       sections" stays all of them. */
-    var sh=APP.shells[stem];
-    if(scopeSeeded[stem]&&sh&&sh.secList){
+    /* A collection's sections come as cells are collected into it, and a
+       notebook's when it is read again. A new one joins the pick while
+       every one before it is picked, so "All sections" stays all of them. */
+    if(scopeSeeded[stem]){
       var kn=scopeKnown[stem]||{},all=Object.keys(kn).every(function(id){
         return !!secScope[fkey(stem,id)];});
       ids.forEach(function(id){
@@ -5974,7 +6075,6 @@
       scopeKnown[stem]=kn;
       return;
     }
-    if(scopeSeeded[stem]) return;
     scopeSeeded[stem]=1;
     var k0={};
     ids.forEach(function(id){secScope[fkey(stem,id)]=1;k0[id]=1;});
@@ -6080,7 +6180,12 @@
     applyFilters(stem);renderPagesBtn();scheduleSaveLayout();
     if(scroll!==false&&sid){
       var sh=APP.shells[stem];
-      var sec=sh&&sh.el&&sh.el.querySelector('.section[data-sec="'+sid+'"]');
+      /* the first page also holds the title above its section, so a page
+         is shown from the first section it holds */
+      var on=sh&&sh.el?pageRuns(sh.el).filter(function(r){
+        return r.sid===sid;})[0]:null;
+      var sec=sh&&sh.el&&sh.el.querySelector(
+        '.section[data-sec="'+(on?on.sids[0]:sid)+'"]');
       if(sec) sec.scrollIntoView({block:'start'});
     }
   }
@@ -7147,6 +7252,26 @@
         var m=$(sel); if(m&&!m.hidden) m.hidden=true;
       });
   }
+  /* An open menu sits at the end of the page, far from its button in
+     Tab's order: Tab goes round the two, and Up and Down (`arrows`) step
+     through the menu's own controls. */
+  function menuKeyWalk(e,btn,menu,arrows){
+    var tab=e.key==='Tab',a=document.activeElement,
+      up=tab?e.shiftKey:e.key==='ArrowUp';
+    if(e.ctrlKey||e.altKey||e.metaKey) return;
+    if(!tab&&!(arrows&&(up||e.key==='ArrowDown'))) return;
+    var inn=menu.contains(a),st=$$('button,a[href],input,select,[tabindex]',
+      menu).filter(function(n){return !n.disabled&&n.tabIndex>=0
+        &&n.getClientRects().length;}),i=st.indexOf(a);
+    if(!st.length||(!inn&&a!==btn&&a!==document.body)) return;
+    if(!tab&&/^(SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    if(tab&&inn&&i!==(up?0:st.length-1)) return;
+    var to=!inn?st[up?st.length-1:0]:tab?btn
+      :st[(i+(up?-1:1)+st.length)%st.length];
+    if(!to) return;
+    e.preventDefault();e.stopPropagation();
+    to.focus({preventScroll:tab&&inn});
+  }
   /* Esc shuts these menus, as it shuts every other menu. Which plots,
      Which code, Which output and Apply to's section list would otherwise
      close only on a click elsewhere, and with focus still on the button
@@ -7157,10 +7282,11 @@
     '#pt-filter-menu':'#pt-filter-btn','#ot-filter-menu':'#ot-filter-btn',
     '#sec-scope-menu':'#sec-scope-btn','#ab-export-menu':'#ab-export'};
   document.addEventListener('keydown',function(e){
-    if(e.key!=='Escape') return;
     var open=Object.keys(FILTER_MENU_BTN).filter(function(sel){
       var m=$(sel);return m&&!m.hidden;});
     if(!open.length) return;
+    if(e.key!=='Escape'){
+      menuKeyWalk(e,$(FILTER_MENU_BTN[open[0]]),$(open[0]),true);return;}
     e.preventDefault();e.stopPropagation();
     closeFilterMenus();
     var b=$(FILTER_MENU_BTN[open[0]]);
@@ -7649,8 +7775,9 @@
     +'.jv-viewpage .card,.jv-viewpage .col-card{break-inside:avoid-page;}'
     +'.jv-viewpage h1,.jv-viewpage h2,.jv-viewpage h3,.jv-viewpage .cardhead,'
     +'.jv-viewpage .sectionhead{break-after:avoid-page;}}';
-  /* the file, as text (a promise) */
-  function viewExportHtml(stem){
+  /* the file, as text (a promise). `paper`: for the printer, where a dark
+     scheme's pale words would come out grey on white */
+  function viewExportHtml(stem,paper){
     var sh=APP.shells&&APP.shells[stem];
     /* a repository's tab lists files: it has no cells to make a page of */
     if(!sh||!sh.el||sh.repo) return Promise.resolve('');
@@ -7658,6 +7785,10 @@
     var live=raw?sh.el.querySelector('.rawview')
       :sh.el.querySelector('.stage>.content');
     if(!live) return Promise.resolve('');
+    /* figures and maths not reached yet are drawn first: the copy has
+       nothing to draw them with */
+    if(!raw){plotFlush(sh.el);mdClampScan(sh.el);}
+    jvMath.beforePrint();
     var shell=sh.el.cloneNode(false);
     shell.classList.remove('tree','styling');
     if(!raw) shell.classList.remove('raw');
@@ -7671,7 +7802,8 @@
     stage.appendChild(body);shell.appendChild(stage);
     /* the colour scheme is the body's classes: the page wears the same */
     var bodyCls='jv-viewpage';
-    (typeof ALL_TH!=='undefined'?ALL_TH:[]).forEach(function(cl){
+    if(paper&&!document.body.classList.contains('light')) bodyCls+=' light';
+    else (typeof ALL_TH!=='undefined'?ALL_TH:[]).forEach(function(cl){
       if(document.body.classList.contains(cl)) bodyCls+=' '+cl;});
     var imgs=[].filter.call(shell.querySelectorAll('img'),function(im){
       return /^blob:/.test(im.getAttribute('src')||'');});
@@ -7705,7 +7837,7 @@
   }
   /* the same page, in a frame of its own, to the print dialog */
   function viewExportPrint(stem,noDialog){
-    return viewExportHtml(stem).then(function(html){
+    return viewExportHtml(stem,true).then(function(html){
       if(!html){docToast('Nothing to print: open a notebook first');return null;}
       var old=document.getElementById('jv-vxprint'); if(old) old.remove();
       var f=document.createElement('iframe');
@@ -7734,7 +7866,7 @@
       m.hidden=false;b.setAttribute('aria-expanded','true');
       var r=b.getBoundingClientRect();
       m.style.top=(r.bottom+6)+'px';
-      m.style.left=Math.max(6,Math.min(r.left,window.innerWidth-210))+'px';
+      m.style.left=Math.max(6,Math.min(r.left,viewW()-210))+'px';
     });
     m.addEventListener('click',function(e){e.stopPropagation();});
     document.addEventListener('click',function(e){
@@ -7745,6 +7877,16 @@
       shut();viewExportSave(APP.active);});
     if(p) p.addEventListener('click',function(){
       shut();viewExportPrint(APP.active);});
+    /* Ctrl+P on a notebook is the same Print: the browser's own would print
+       the window, ribbon and all */
+    document.addEventListener('keydown',function(e){
+      if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey
+        ||(e.key!=='p'&&e.key!=='P')||e.defaultPrevented) return;
+      var c=document.body.classList,sh=APP.active&&APP.shells[APP.active];
+      if(!sh||!sh.el||sh.el.hidden||sh.repo||c.contains('deck-open')
+        ||c.contains('welcoming')||c.contains('doc-presenting')) return;
+      e.preventDefault();shut();viewExportPrint(APP.active);
+    });
   })();
   /* for the tests: the page as text, or the print frame without its dialog */
   window.SemReaderExport=function(kind){
@@ -8150,6 +8292,24 @@
     return TREE_FILL[cks[0]]||TREE_FILL[it.kind]||'#4a5564';
   }
   var TSVGNS='http://www.w3.org/2000/svg';
+  /* The lanes as drawn. A cell with no line to any other (most notes) says
+     nothing about the tree's shape, and a notebook has many: side by side
+     in the first lane they would make the map several times wider than the
+     tree, and so too small to read once fitted. They go under it, in rows
+     no wider than its widest lane. */
+  function treeLanes(g){
+    var tied=Object.create(null),lanes=[],loose=[],wide=4;
+    g.parents.forEach(function(ps,i){
+      ps.forEach(function(p){tied[p]=tied[i]=1;});});
+    g.lanes.forEach(function(lane){
+      var on=lane.filter(function(i){return tied[i];});
+      loose=loose.concat(lane.filter(function(i){return !tied[i];}));
+      if(on.length) lanes.push(on);
+      wide=Math.max(wide,on.length);
+    });
+    for(var k=0;k<loose.length;k+=wide) lanes.push(loose.slice(k,k+wide));
+    return lanes;
+  }
   /* host-scoped: works for any tree (docs shells and the deck's trace
      tree). rAF can be throttled (background tab / headless) and late
      content (MathJax, image decode) shifts nodes — the timer pass
@@ -8396,7 +8556,7 @@
     var ro=window.ResizeObserver
       ?new ResizeObserver(function(){relayoutTreeHost(host);}):null;
     mount._ro=ro;
-    g.lanes.forEach(function(lane){
+    treeLanes(g).forEach(function(lane){
       var laneEl=document.createElement('div');laneEl.className='tree-lane';
       lane.forEach(function(ti){
         var nd=nodes[ti];
@@ -9330,7 +9490,14 @@
      a folded cell or one a filter has hidden. A hit unfolds what it is in
      and marks the words, so "where does it say that" is answered by
      looking rather than by turning filters off. */
-  var FIND_SKIP={SCRIPT:1,STYLE:1,SVG:1,CANVAS:1,TEXTAREA:1,INPUT:1};
+  /* what no match is marked in: a mark inside a drawing takes its letters
+     out of the picture, an equation's words are for a screen reader, and a
+     button's are Junoview's own (Show code on every cell) */
+  var FIND_SKIP={SCRIPT:1,STYLE:1,svg:1,CANVAS:1,TEXTAREA:1,INPUT:1,
+    BUTTON:1,'MJX-CONTAINER':1};
+  /* what runs on along a line, so a match can too */
+  var FIND_INLINE=new RegExp('^(SPAN|A|B|STRONG|I|EM|CODE|KBD|SAMP|VAR|SUB'
+    +'|SUP|U|S|DEL|INS|SMALL|ABBR|Q|MARK|FONT)$');
   var findHits=[],findAt=-1,findTerm='',findOpened=[];
   var findRoot=null;   /* what findRun last searched (findFollow) */
   var findStem='';     /* ...and the notebook it is (findAgain) */
@@ -9357,6 +9524,8 @@
   var findOpenedNotes=[];
   /* ...and the panels inside an output it opened (findUnfoldOut) */
   var findOpenedOut=[];
+  /* ...and the code it opened, as Show code does (findGo) */
+  var findOpenedCode=[];
   /* A panel an output folds itself. An xarray output keeps each
      variable's data and attributes, and its long sections, folded behind a
      checkbox placed before the panel (its stylesheet shows the panel only
@@ -9415,6 +9584,8 @@
     findOpenedOut.forEach(function(r){
       if(r.details) r.el.open=false; else r.el.checked=false;});
     findOpenedOut=[];
+    findOpenedCode.forEach(function(w){setCodeOpen(w,false);});
+    findOpenedCode=[];
   }
   /* Only the document's own marks. The Variables filter paints its matched
      letters with the same mark.jv-hit look, so clearing must not unwrap
@@ -9424,7 +9595,8 @@
   function findClear(){
     findTok++;     /* a run still waiting on the maths is now stale */
     var marked=findHits.length||findOpened.length||findOpenedParts.length;
-    var marks=findHits.slice();
+    var marks=[];
+    findHits.forEach(function(m){marks.push.apply(marks,findPieces(m));});
     function unwrap(m){
       var p2=m.parentNode; if(!p2) return;
       p2.replaceChild(document.createTextNode(m.textContent),m);
@@ -9439,14 +9611,25 @@
     /* maths the marks held back can be typeset again */
     if(marks.length) jvMath.kick();
   }
-  /* wrap every occurrence in the text nodes under `root` */
+  /* every mark of a match, the one that stands for it first */
+  function findPieces(m){return [m].concat(m.jvRest||[]);}
+  /* Wrap every occurrence in the text under `root`. A line of code is many
+     text nodes, one for each coloured piece, and so is a sentence with a
+     bold word in it: a match that runs over several of them has a mark in
+     each. The first stands for the match, and keeps the others (jvRest). */
   function findMark(root,term){
-    var low=term.toLowerCase(),out=[];
-    /* The walk has no filter: the term is looked for first, and only a
-       text node that has it climbs its ancestors for a skipped tag or a
-       mark. A walker filter would climb for every text node (some 10k on
-       a big notebook), each a call back into script. Same nodes either
-       way. */
+    /* one letter for each letter, or every place after it would move */
+    function low(t){
+      var l=t.toLowerCase();
+      if(l.length!==t.length) l=t.split('').map(function(c){
+        var d=c.toLowerCase();return d.length===1?d:c;}).join('');
+      return l.replace(/\s/g,' ');
+    }
+    /* The walk has no filter: the term is looked for first, in the whole
+       text, and only the text nodes that have it climb their ancestors for
+       a skipped tag or a mark. A walker filter would climb for every text
+       node (some 10k on a big notebook), each a call back into script.
+       Same nodes either way. */
     function skipped(n){
       var p2=n.parentNode;
       while(p2&&p2!==root){
@@ -9463,38 +9646,91 @@
       }
       return false;
     }
-    var walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-    var nodes=[],n2;
-    while((n2=walk.nextNode())){
-      var v=n2.nodeValue;
-      if(!v||v.toLowerCase().indexOf(low)<0) continue;
-      if(!skipped(n2)) nodes.push(n2);
+    function blockOf(n){
+      var p=n.parentNode;
+      while(p&&p!==root&&FIND_INLINE.test(p.nodeName)) p=p.parentNode;
+      return p;
     }
-    nodes.forEach(function(node){
-      var txt=node.nodeValue,at=txt.toLowerCase().indexOf(low),from=0;
-      var frag=document.createDocumentFragment();
-      while(at>=0){
-        if(at>from)
-          frag.appendChild(document.createTextNode(txt.slice(from,at)));
+    var walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    var nodes=[],starts=[],vals=[],len=0,n2;
+    while((n2=walk.nextNode())){
+      var v=n2.nodeValue; if(!v) continue;
+      nodes.push(n2);starts.push(len);vals.push(v);len+=v.length;
+    }
+    var raw=vals.join(''),txt=low(raw),want=low(term);
+    /* nodes k to j hold the match from `at` to `end`: in one block of the
+       page, and in code on one line */
+    function whole(k,j,at,end){
+      var br=/\n/.test(raw.slice(at,end));
+      if(j>k||br){
+        var b=blockOf(nodes[k]);
+        for(var i=k+1;i<=j;i++) if(blockOf(nodes[i])!==b) return false;
+        if(br&&b&&b.closest&&b.closest('pre')) return false;
+      }
+      for(var q=k;q<=j;q++) if(skipped(nodes[q])) return false;
+      return true;
+    }
+    var out=[],cut={},n=0,k=0,at=txt.indexOf(want);
+    while(at>=0){
+      var end=at+want.length;
+      while(k+1<nodes.length&&starts[k+1]<=at) k++;
+      var j=k;
+      while(j+1<nodes.length&&starts[j+1]<end) j++;
+      if(!whole(k,j,at,end)){at=txt.indexOf(want,at+1);continue;}
+      for(var i=k;i<=j;i++) (cut[i]=cut[i]||[]).push([
+        Math.max(0,at-starts[i]),
+        Math.min(vals[i].length,end-starts[i]),n]);
+      n++;at=txt.indexOf(want,end);
+    }
+    Object.keys(cut).forEach(function(i){
+      var t=vals[i],from=0,frag=document.createDocumentFragment();
+      cut[i].forEach(function(c){
+        if(c[0]>from)
+          frag.appendChild(document.createTextNode(t.slice(from,c[0])));
         var mk=document.createElement('mark');
         mk.className='jv-hit jv-doc';
-        mk.textContent=txt.slice(at,at+term.length);
-        frag.appendChild(mk);out.push(mk);
-        from=at+term.length;
-        at=txt.toLowerCase().indexOf(low,from);
-      }
-      if(from<txt.length)
-        frag.appendChild(document.createTextNode(txt.slice(from)));
-      node.parentNode.replaceChild(frag,node);
+        mk.textContent=t.slice(c[0],c[1]);
+        frag.appendChild(mk);from=c[1];
+        var first=out[c[2]];
+        if(!first) out[c[2]]=mk;
+        else{
+          (first.jvRest=first.jvRest||[]).push(mk);
+          first.classList.add('jv-run');mk.classList.add('jv-run');
+        }
+      });
+      if(from<t.length)
+        frag.appendChild(document.createTextNode(t.slice(from)));
+      nodes[i].parentNode.replaceChild(frag,nodes[i]);
     });
     return out;
+  }
+  /* a match on another page turns to it, as its row in the outline does */
+  function findTurn(m){
+    var sec=m.closest&&m.closest('.section.pg-out'),
+      sh=sec&&sec.closest('.nbshell');
+    if(!sh) return;
+    var runs=pageRuns(sh),i=pageRunOf(runs,sec.dataset.sec);
+    if(i>=0) setPage(sh.dataset.nb,runs[i].sid,false);
+  }
+  /* A match in a section that is folded, hidden or emptied by the filters:
+     the section is shown while Find is open, and of a folded one only the
+     card the match is in (or its heading). */
+  function findUnfoldSec(m,card){
+    var sec=m.closest&&m.closest('.section');
+    if(!sec) return;
+    [sec,card||m.closest('.sectionhead'),
+      card?null:m.closest('.sectionhead-txt')].forEach(function(n){
+      if(!n||getComputedStyle(n).display!=='none') return;
+      findOpenedParts.push(n);n.classList.add('jv-hitopen');
+    });
   }
   function findGo(d){
     if(!findHits.length) return;
     $$('.jv-doc.on').forEach(function(m){m.classList.remove('on');});
     findAt=(findAt+d+findHits.length)%findHits.length;
     var m=findHits[findAt];
-    m.classList.add('on');
+    findPieces(m).forEach(function(p){p.classList.add('on');});
+    findTurn(m);
     /* a hit inside something the filters folded is a hit you cannot
        read: open the card it is in, and say so by marking the card */
     var card=m.closest&&m.closest('.card');
@@ -9526,8 +9762,13 @@
           findOpenedNotes.push(bd);mdSetOpen(bd,true);
         }
       }
+      var cw=m.closest('.codewrap');
+      if(cw&&!cw.hasAttribute('data-open')){
+        findOpenedCode.push(cw);setCodeOpen(cw,true);
+      }
+      findUnfoldSec(m,card);
       if(m.getClientRects&&!m.getClientRects().length) findUnfoldOut(m);
-    }
+    } else findUnfoldSec(m);
     findShow(m);
     var nEl=$('#docfind-n');
     if(nEl) nEl.textContent=(findAt+1)+' / '+findHits.length;
@@ -9751,9 +9992,16 @@
       });
       inp.addEventListener('keydown',function(e){
         if(e.key==='Enter'){e.preventDefault();findGo(e.shiftKey?-1:1);}
-        else if(e.key==='Escape'){e.preventDefault();findOpen(false);}
       });
     }
+    /* Escape shuts it from any of its controls, and the keyboard goes
+       back to the button */
+    var bar=$('#docfind');
+    if(bar) bar.addEventListener('keydown',function(e){
+      if(e.key!=='Escape') return;
+      e.preventDefault();findOpen(false);
+      if(b&&b.getClientRects().length) b.focus({preventScroll:true});
+    });
     var pv=$('#docfind-prev');
     if(pv) pv.addEventListener('click',function(){findGo(-1);});
     var nx=$('#docfind-next');
@@ -9954,10 +10202,11 @@
       sh=E.closest.call(a,'.nbshell'),raw=frag,el=null,q,want;
     try{raw=decodeURIComponent(frag);}catch(er){}
     q=raw.replace(/["\\]/g,'\\$&');
-    el=body.querySelector('[id="'+q+'"],[name="'+q+'"]');
+    el=body.querySelector('[id="'+q+'"],[name="'+q+'"],[data-jvid="'+q+'"]');
     if(!el&&sh){
       el=sh.querySelector('.content .cardbody [id="'+q+'"],'
-        +'.content .cardbody [name="'+q+'"]');
+        +'.content .cardbody [name="'+q+'"],'
+        +'.content [data-jvid~="'+q+'"],.content .card[data-anchor="'+q+'"]');
       want=cardLinkName(raw);
       if(!el&&want) el=$$('.content .sectionhead h2,.content .cardtitle,'
         +'.content .cardbody :is(h1,h2,h3,h4,h5,h6)',sh).filter(function(h){
@@ -9968,7 +10217,7 @@
       return;
     }
     var card=E.closest.call(el,'.card'),sec=E.closest.call(el,'.section'),
-      bd=E.closest.call(el,'.cardbody');
+      bd=E.closest.call(el,'.cardbody')||(el===card?card:null);
     if(sec&&sec.classList.contains('sec-collapsed')){
       var chev=sec.querySelector('.sec-chev');
       if(chev) chev.click();
@@ -10022,8 +10271,17 @@
     clearTimeout(tipTimer);tipTimer=null;
     tipTarget=null;tipEl.style.display='none';
   }
+  /* a name cut short with an ellipsis, with no tip of its own */
+  function cutName(el){
+    if(!el||el.nodeType!==1||el.childElementCount||el.isContentEditable
+       ||el.scrollWidth<=el.clientWidth
+       ||getComputedStyle(el).textOverflow!=='ellipsis') return '';
+    return (el.textContent||'').trim();
+  }
   document.addEventListener('mouseover',function(e){
-    var t=e.target.closest&&e.target.closest('[title],[data-tip]');
+    var t=e.target.closest&&e.target.closest('[title],[data-tip]'),
+      cut=t||e.buttons?'':cutName(e.target);
+    if(cut) t=e.target;
     /* a button held down is a drag: no tip pops up over where it lands */
     if(!t||e.buttons){hideTip();return;}
     if(t===tipTarget) return;
@@ -10036,9 +10294,9 @@
       if(tt) t.setAttribute('data-tip',tt);
       t.removeAttribute('title');
     }
-    var tip=t.getAttribute&&t.getAttribute('data-tip');
+    var tip=cut||(t.getAttribute&&t.getAttribute('data-tip'));
     if(!tip){hideTip();return;}
-    if(APP.deckTip) tip=APP.deckTip(tip,t);
+    if(APP.deckTip&&!cut) tip=APP.deckTip(tip,t);
     tipTarget=t;
     clearTimeout(tipTimer);
     tipTimer=setTimeout(function(){
@@ -10111,6 +10369,9 @@
       if(APP_KEYS[i].k!==combo) continue;
       var el=$(APP_KEYS[i].sel);
       if(!el||el.hidden||el.disabled) return;
+      /* a collection has no raw cells and no tree (renderFilterExtras) */
+      var look=el.closest('#ab-look');
+      if(look&&look.hidden) return;
       e.preventDefault();el.click();
       return;
     }
@@ -10499,7 +10760,17 @@
     m.style.maxHeight=Math.max(160,up?above:below)+'px';
     m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8,
       Math.max(r.left,8)))+'px';
-    if(up) m.style.bottom=(innerHeight-r.top+6)+'px';
+    /* a list too long for the room under its button goes beside the
+       button, the height of the window its own; under it, the rows past
+       the foot would not be known to be there */
+    var full=m.scrollHeight+2,beside=r.right+8+w<=innerWidth-8?r.right+8
+      :r.left-w-8;
+    if(full>Math.max(160,up?above:below)&&beside>=8){
+      var tall=Math.min(full,innerHeight-16);
+      m.style.maxHeight=tall+'px';m.style.left=beside+'px';
+      m.style.top=Math.max(8,Math.min(r.top,innerHeight-8-tall))+'px';
+    }
+    else if(up) m.style.bottom=(innerHeight-r.top+6)+'px';
     else m.style.top=(r.bottom+6)+'px';
     if(btn) btn.setAttribute('aria-expanded','true');
     var first=m.querySelector('.gdl-row');
@@ -11232,6 +11503,15 @@
     m=m.split('\n')[0].slice(0,160);
     return 'Could not open '+(nm||'that file')+(m?': '+m:'.');
   };
+  /* ...and of a path opened through the local app: a damaged file as
+     above, anything else as the server says it, without the name of the
+     Python error */
+  function openFail(path,e){
+    var m=String((e&&e.message)||e||''),
+      w=APP.openFailSays(String(path||'').split(/[\\\/]/).pop(),m);
+    return /^Could not open/.test(w)
+      ?'Open failed: '+m.replace(/^[A-Za-z]*(Error|Exception|Exit): /,''):w;
+  }
   /* A fetch that never reached a server, in words. The browser says only
      "Failed to fetch" for no connection and for a site that keeps its
      files to itself alike, so both are named. */
@@ -11280,6 +11560,14 @@
       t.appendChild(a);
     }
     t.hidden=false;
+    placeDocToast();
+    clearTimeout(t._tm);
+    t._tm=setTimeout(function(){t.hidden=true;},ms||6500);
+  }
+  /* how high the message sits, by what is at the foot of the page: asked
+     as it is shown, and again as Home opens or closes under it */
+  function placeDocToast(){
+    var t=$('#doc-toast'); if(!t||t.hidden) return;
     /* sits over the editor's own message when that is up, so the two do
        not overlap, and over the bar under the slide, whose tabs and + Add
        are pressed while a message is up */
@@ -11307,8 +11595,6 @@
       if(tr2.bottom>dr.top-4&&tr2.top<dr.bottom)
         t.style.bottom=Math.round(window.innerHeight-dr.top+8)+'px';
     }
-    clearTimeout(t._tm);
-    t._tm=setTimeout(function(){t.hidden=true;},ms||6500);
   }
   function closeNoteDlg(){
     var e=noteEls(); if(e.dlg) e.dlg.hidden=true;
@@ -11888,6 +12174,16 @@
     var a=APP.active&&APP.shells[APP.active];
     plotFlush(a&&a.el);
     if(a&&a.el) mdClampScan(a.el);
+    /* on paper a dark scheme's pale words would be grey on white: the
+       light colours, for as long as the print takes */
+    var bc=document.body.classList;
+    if(!a||bc.contains('light')||bc.contains('printing')
+      ||bc.contains('deck-open')) return;
+    var was=ALL_TH.filter(function(c){return bc.contains(c);});
+    bc.remove.apply(bc,was);bc.add('light');
+    window.addEventListener('afterprint',function(){
+      bc.remove('light');bc.add.apply(bc,was);
+    },{once:true});
   });
 
   /* ---- Mermaid ----
@@ -12794,6 +13090,9 @@
      scrollTop. The readout says "Zoom N%". 100% is the plot at the size
      the viewer already fits to the screen. ---- */
   var FM_MIN=0.5,FM_MAX=8,fmZoom=1;
+  /* how far a picture is drawn up to fill the screen at 100%. A live
+     embed lays itself out, so it stays at 1. */
+  var fmBase=1;
   /* Pin the wrapper to the size the plot settles at when it is fitted, in
      px. Without this the figure keeps `max-width:100%` of a box that is
      itself shrink-to-fit, so every zoom step just re-clamps it against a
@@ -12807,17 +13106,25 @@
     var z=fmZoom; fmZoom=1;
     sc.style.removeProperty('--fmz');
     var r=sc.getBoundingClientRect();
+    fmBase=1;
     if(r.width>1&&r.height>1){
       sc.style.width=Math.ceil(r.width)+'px';
       sc.style.height=Math.ceil(r.height)+'px';
+      /* the room is the window less the bar's own band, above and below */
+      if(sc.querySelector('img,svg')&&!sc.querySelector(
+          'iframe,canvas,.js-plotly-plot,.plotly-graph-div,.vega-embed'))
+        fmBase=Math.max(1,Math.min(
+          (window.innerWidth*0.96-90)/r.width,
+          (window.innerHeight-132)/r.height));
     }
     fmZoom=z; fmApply();
   }
   function fmApply(){
     var host=$('#figmax'),sc=$('#figmax-scale'),v=$('#figmax-zval');
     if(!host||!sc) return;
-    if(fmZoom===1) sc.style.removeProperty('--fmz');
-    else sc.style.setProperty('--fmz',fmZoom);
+    var fz=fmZoom*fmBase;
+    if(fz===1) sc.style.removeProperty('--fmz');
+    else sc.style.setProperty('--fmz',fz);
     host.classList.toggle('zoomed',fmZoom>1);
     if(v){
       v.textContent=Math.round(fmZoom*100)+'%';
@@ -12864,7 +13171,7 @@
     activateOutputs(sc,true);
     /* every figure opens at 100% — a zoom carried over from the last one
        is a plot that opens already scrolled off its own edge */
-    fmZoom=1;fmApply();
+    fmZoom=1;fmBase=1;fmApply();
     box.scrollLeft=0;box.scrollTop=0;
     /* a fullscreen document keeps its own top layer — the overlay must
        live inside it or it paints underneath */
@@ -13182,7 +13489,7 @@
     document.body.appendChild(m);
     var r=owner.getBoundingClientRect();
     m.style.top=Math.min(window.innerHeight-m.offsetHeight-6,r.bottom+5)+'px';
-    m.style.left=Math.max(6,Math.min(r.left,window.innerWidth-m.offsetWidth-6))+'px';
+    m.style.left=Math.max(6,Math.min(r.left,viewW()-m.offsetWidth-6))+'px';
     labelMenu=m;labelMenuOwner=owner;
     owner.setAttribute('aria-expanded','true');
   }
@@ -14672,7 +14979,7 @@
     var top=r.bottom+6;
     if(top+mh>window.innerHeight-6) top=Math.max(6,r.top-6-mh);
     m.style.top=top+'px';
-    m.style.left=Math.max(6,Math.min(r.left,window.innerWidth-mw-6))+'px';
+    m.style.left=Math.max(6,Math.min(r.left,viewW()-mw-6))+'px';
     btn.setAttribute('aria-expanded','true');
     jvqMenuEl=m;
     var first=m.querySelector('.jvq-row.on')||m.querySelector('.jvq-row');
@@ -15187,7 +15494,8 @@
       var lname=local&&sh.local?sh.local.name:'';
       /* ...when it is one: a tab with no file of its own has no Reload */
       if(rel&&local) rel.hidden=!lname;
-      nm.textContent=baseName(path)||lname||'untitled';
+      /* (a page exported from a notebook has the tab's name only) */
+      nm.textContent=baseName(path)||lname||stem||'untitled';
       nm.title=path||lname;
       top.appendChild(nm);
       if(rel) top.appendChild(rel);
@@ -15561,7 +15869,10 @@
       return true;
     }
     var sec=secs.filter(function(s){return s.id===sid;})[0];
-    var base=String(data.title||stem||'notebook');
+    /* a notebook with no title of its own (parser.py's word for one) goes
+       by its file's name */
+    var base=String((data.title!=='Untitled analysis'&&data.title)||stem
+      ||'notebook');
     var plan={name:scope==='section'?String((sec&&sec.title)||base)
         :scope==='marks'?(base+' \u2014 marked cells'):base,
       stem:stem,scope:scope,
@@ -15674,7 +15985,8 @@
     }
     summary.textContent=n?(n+' section'+(n===1?'':'s')+', '+nc+' cell'
         +(nc===1?'':'s'))
-      :'Nothing to make slides from'
+      :(scope==='marks'&&!could?'No cell is pinned or labelled'
+        :'Nothing to make slides from')
         +(could?': tick Tables or Code cells to use those':'');
     /* and Create waits until there is something to make */
     var cr=$('#auto-slides-create');
@@ -15710,6 +16022,7 @@
     }
     autoSlidesDialogSummary();
     autoRuleChoices();
+    d.querySelector('.auto-slides-card').style.top='';
     d.hidden=false;
     var b=$('#doc-autoslides');
     if(b) b.setAttribute('aria-expanded','true');
@@ -15719,7 +16032,15 @@
        are read, so Create does not wait for it (jvDeck) */
     jvDeck.load();
     if(!APP.deckAnimRules) jvDeck.then(function(){
-      if(!d.hidden) autoRuleChoices();});
+      if(d.hidden) return;
+      /* the row this may add would move the choices above it up, from
+         under a press: the card grows downwards instead */
+      var card=d.querySelector('.auto-slides-card'),
+        was=card.getBoundingClientRect().top;
+      autoRuleChoices();
+      var r=card.getBoundingClientRect();
+      card.style.top=Math.max(0,Math.min(was-r.top,
+        innerHeight-8-r.bottom))+'px';});
   }
   (function(){
     var d=$('#auto-slides-dialog');
@@ -16362,6 +16683,13 @@
     for(var k2 in secScope){
       if(k2.indexOf(pre)===0&&secScope[k2])
         st.scope.push(k2.slice(pre.length));}
+    /* every section: a list of them would leave out one the file gains
+       before it is read again */
+    var sids=(sh.secList?sh.secList().map(function(s){return s.sid;})
+      :$$('.section',sh.el).map(function(s){return s.dataset.sec;}))
+      .filter(Boolean);
+    if(sids.length&&sids.every(function(id){return !!secScope[pre+id];}))
+      st.all=1;
     /* the size you set on individual figures is part of your layout */
     st.figs={};
     (sh.el.__jvIdx?sh.el.__jvIdx.cards.filter(function(c){
@@ -16387,15 +16715,16 @@
     for(var k2 in secScope){if(k2.indexOf(pre)===0) delete secScope[k2];}
     Object.keys(st.sec||{}).forEach(function(sid){
       secF[pre+sid]=cloneF(st.sec[sid]);});
-    if(Array.isArray(st.scope)&&st.scope.length){
+    if(st.all) scopeSeeded[String(stem)]=0;  /* seedScope picks them all */
+    else if(Array.isArray(st.scope)&&st.scope.length){
       st.scope.forEach(function(sid){secScope[pre+sid]=1;});
       scopeSeeded[String(stem)]=1;
       /* what was there to pick from is what is known (a section a
          collection gains later joins only an all-sections pick) */
       var kn={},shx=APP.shells[stem];
       (shx&&shx.secList?shx.secList().map(function(s){return s.sid;})
-        :Object.keys(st.sec||{}).concat(st.scope))
-        .forEach(function(sid){kn[sid]=1;});
+        :$$('.section',shell).map(function(s){return s.dataset.sec;}))
+        .forEach(function(sid){if(sid) kn[sid]=1;});
       scopeKnown[String(stem)]=kn;
     }
     invalidateSids();
@@ -16469,7 +16798,7 @@
     saveLayout(APP.active);
     /* a custom view is this snapshot plus its styling, so every filter
        or hide you change while editing one belongs to it */
-    if(APP.syncStylingView) APP.syncStylingView();
+    if(APP.syncStylingView) APP.syncStylingView(stems);
   }
   function scheduleSaveLayout(){
     if(APP.active) saveFor[APP.active]=1;
@@ -16856,14 +17185,27 @@
     measureChrome();
   };
   APP.stylingView=function(){return styView;};
-  APP.syncStylingView=function(){
-    if(!styView||!styOnChange||!APP.active) return;
-    var snap=layoutSnapshot(APP.active);
+  /* the view's own notebook alone: `stems` are the notebooks whose look
+     changed, and a filter changed in another one is not the view's */
+  APP.syncStylingView=function(stems){
+    if(!styView||!styOnChange) return;
+    var stem=styView.nb||APP.active;
+    if(!stem||(stems&&stems.indexOf(stem)<0)) return;
+    var snap=layoutSnapshot(stem);
     if(!snap) return;
     styView.view=snap;
-    styView.nb=APP.active;
+    styView.nb=stem;
     styOnChange();
   };
+  /* Another notebook brought forward puts the view's bar away; the view's
+     tab opens it again. Asked a moment later, because a tab opened behind
+     this one comes forward and goes straight back (activateBehind). */
+  document.addEventListener('sem:activate',function(){
+    if(styView) setTimeout(function(){
+      var nb=styView&&styView.nb;
+      if(nb&&APP.active&&APP.active!==nb&&APP.viewAside) APP.viewAside();
+    },0);
+  });
   (function(){
     var md=$('#sb-md'),hd=$('#sb-hd'),dc=$('#sb-doc');
     if(md) md.addEventListener('click',function(){
@@ -17017,8 +17359,10 @@
     /* refreshed from a group's page, which stays where it is: the notebook
        behind it may be the one being refreshed */
     /* a tab read again after a refresh (napWake) lands under a
-       presentation opened meanwhile, which stays in front */
-    if(napWaking[stem]&&document.body.classList.contains('slide-editing'))
+       presentation opened meanwhile, which stays in front, and so does
+       Home, or another of the app's own pages, the refresh came back to */
+    if(napWaking[stem]&&(document.body.classList.contains('slide-editing')
+       ||(behind&&(atHome||atServers||atRefs))))
       activateBehind(stem);
     else if(openMovedOn(path)){
       openCame(path);activateBehind(stem);
@@ -18138,7 +18482,7 @@
         importDeckTextSafe(j.text,j.name||path);
       }).catch(function(e){
         delete OPENBUSY[path];setDlgBusy(false);
-        jvTell('Open failed: '+e.message);});
+        jvTell(openFail(path,e));});
       return;
     }
     if(APP.mode==='web'){
@@ -18176,7 +18520,7 @@
       return stem||'';
     }).catch(function(e){
       delete OPENBUSY[path];setDlgBusy(false);openCame(path);
-      jvTell('Open failed: '+e.message);
+      jvTell(openFail(path,e));
       return '';
     });
   }
@@ -18695,7 +19039,11 @@
       stem=base;
       for(var n=2;APP.shells[stem];n++) stem=base+'-'+n;
     }
-    if(APP.shells[stem]||tabForPath(t.path)) return '';
+    var up=APP.shells[stem];
+    /* the app's server sent this one back itself: only its place is ours */
+    if(up&&up.path===t.path&&t.at&&typeof t.at.anchor==='string')
+      up.napBack=t.at;
+    if(up||tabForPath(t.path)) return '';
     var sh={data:{stem:stem,title:t.title||stem,items:[]},
       path:t.path,kind:typeof t.kind==='string'?t.kind:'',
       title:String(t.title||stem),asleep:true,
@@ -18737,6 +19085,10 @@
     rec.tabs.forEach(function(t){
       if(!t||typeof t.path!=='string'||!t.path||typeof t.stem!=='string'
          ||!t.stem||/^(repo|trace)::/.test(t.stem)) return;
+      /* the app has said it could not open this one again */
+      var nm=splitPath(t.path).name+' ';
+      if((APP.project.notes||[]).some(function(n){
+        return n.indexOf(nm)===0;})) return;
       if(napRegister(t)) back.push(t.stem);
     });
     if(!back.length) return;
@@ -19377,7 +19729,22 @@
     return what+': '+n+' figure'+(n===1?'':'s')+' changed'
       +'. Home › Update in the slide editor shows each one';
   }
-  function localBody(f){return BIN_RE.test(f.name)?fileB64(f):f.text();}
+  /* a text file's words: UTF-8, or what Windows programs still write
+     (UTF-16, and the Western code page of Excel's plain .csv) */
+  function fileText(f){
+    return f.arrayBuffer().then(function(b){
+      var u=new Uint8Array(b),n='';
+      if(u[0]===255&&u[1]===254) n='utf-16le';
+      else if(u[0]===254&&u[1]===255) n='utf-16be';
+      else{
+        try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}
+        catch(e){n='windows-1252';}
+      }
+      return new TextDecoder(n).decode(b);
+    });
+  }
+  APP.fileText=fileText;
+  function localBody(f){return BIN_RE.test(f.name)?fileB64(f):fileText(f);}
   /* `held`: 'drop' for a file dropped in (its figures' scripts wait for a
      yes) */
   function localParse(f,body,name,taken,held){
@@ -20206,6 +20573,14 @@
     return pins.concat(repoRecent().filter(free).slice(0,3),
       rec.filter(free).slice(0,n));
   }
+  /* what opens a notebook that is not open now, by its tab's name, from the
+     recent and pinned ones; null for one this browser does not know */
+  APP.nbAgain=function(stem){
+    var want=nbKey(String(stem||'')+'.ipynb');
+    var p=recentWithPins(40).filter(function(x){
+      return nbKey(localKeyName(x)||x)===want;})[0];
+    return p?function(){openPath(p);}:null;
+  };
   /* A pin's words name no place: on Home a pin goes to its own column, in
      the dialog to the top of Recent. A function, not a var, because
      refreshChrome can draw rows before this line has run. */
@@ -22299,8 +22674,8 @@
        out on a hover, as at the edge itself) */
     var ftab=$('#filespane-tab');
     /* a window open over the editor: the tab stands down until it shuts
-       (looked for only when the tab is hovered or pressed, then each
-       half second while it is down) */
+       (looked for as the keyboard goes into it, or the tab is hovered or
+       pressed, then each half second while it is down) */
     var FP_WINDOWS='.aa-dlg:not([hidden]),.eq-dlg:not([hidden]),'
       +'.ts-dlg:not([hidden]),.img-ov:not([hidden]),.vfull:not([hidden]),'
       +'.jn-modal,.bnd-pick,.pjt-pick,.scrpane.scr-full';
@@ -22315,6 +22690,10 @@
       }
       return true;
     }
+    document.addEventListener('focusin',function(e){
+      if(ftab&&!ftab.classList.contains('fp-under')
+         &&e.target.closest&&e.target.closest('.aa-dlg,.eq-dlg,.ts-dlg,'
+           +'.img-ov,.vfull,.jn-modal,.bnd-pick,.pjt-pick')) fpUnder();});
     function fpPeek(){
       if(fpUnder()) return;
       var body=document.body;
@@ -22479,7 +22858,8 @@
      name like `paper.tex` is opened rather than listed as a directory.
      What it opens is returned, to wait on. */
   function openTyped(v){
-    v=String(v||'').trim();
+    /* Windows' Copy as path puts quotes round it */
+    v=String(v||'').trim().replace(/^"(.*)"$/,'$1').trim();
     if(!v) return null;
     if(repoParse(v)){hideDlg();openRepo(v);return null;}
     if(APP.mode==='web'){
@@ -22490,6 +22870,11 @@
     }
     if(isUrl(v)||SRC_RE.test(v)||isDeckPath(v)||isPptxPath(v)||isPdfPath(v))
       return openPath(v);
+    if(isDocxPath(v)){
+      jvTell('Drop the Word file on this window, or choose it with Open \u203a '
+        +'Word file. It opens as a logbook.');
+      return null;
+    }
     if(!dlg||dlg.hidden){dlgDir=v;showDlg();}
     else listDir(v);
     return null;
@@ -22764,10 +23149,19 @@
     clearTimeout(pvShowT);clearTimeout(pvHideT);
     pvHideT=setTimeout(pvCardHide,220);
   }
+  /* the row can be read: Home is up, and no menu or pop-up lies over it */
+  function pvRowSeen(row){
+    var r=row.getBoundingClientRect();
+    if(!r.width) return false;
+    var t=document.elementFromPoint(r.left+r.width/2,
+      Math.max(1,Math.min(window.innerHeight-1,r.top+r.height/2)));
+    return !!t&&(row.contains(t)||!!pvCard&&pvCard.contains(t))
+      &&!$('#open-pop:not([hidden])');
+  }
   function pvCardShow(row,name){
     clearTimeout(pvHideT);clearTimeout(pvShowT);
     pvShowT=setTimeout(function(){
-      if(!APP.deckPreview||!row.isConnected) return;
+      if(!APP.deckPreview||!row.isConnected||!pvRowSeen(row)) return;
       var c=pvCardEl();
       if(pvFor!==name){
         pvFor=name;
@@ -22796,6 +23190,9 @@
   }
   document.addEventListener('keydown',function(e){
     if(e.key==='Escape'&&pvCard&&!pvCard.hidden) pvCardHide();});
+  /* a press anywhere else is on to the next thing */
+  document.addEventListener('pointerdown',function(e){
+    if(!pvCard||!pvCard.contains(e.target)) pvCardHide();},true);
   /* the page scrolling moves the row out from under its card, so the card
      goes, but not a scroll inside the card itself. This listens in capture
      on window, so it would otherwise hear the card's own slide list scroll
@@ -22976,9 +23373,7 @@
     b.type='button';
     b.title='Open the '+kind+' “'+p.name+'”'
       +(p.draft&&p.whereKind!=='waiting'?' (unsaved changes)':'')
-      +(p.slides&&p.kind!=='starboard'?(String.fromCharCode(10)+p.slides
-        +(p.kind==='logbook'?' page':p.kind==='notes'?' note':' slide')
-        +(p.slides===1?'':'s')):'');
+;
     /* Not the newdeck/newposter/newview icons: those carry the "make a
        new one" affordance; these rows OPEN something that exists */
     var ic=document.createElement('span');ic.className='recent-ic';
@@ -25025,7 +25420,7 @@
           (bin
             ?fileB64(f).then(function(b){
               return api('/api/parse',{name:f.name,b64:b,held:1});})
-            :f.text().then(function(txt){
+            :fileText(f).then(function(txt){
               return api('/api/parse',{name:f.name,text:txt,held:1});}))
           .then(function(j){mountShellHTML(j.shell,j.path||'');})
           .catch(function(err){
@@ -25214,6 +25609,10 @@
        page */
     function offlineReady(){
       var K=WEBKEY+':offline-ready';
+      /* never over a file being worked on, a talk or a guide: said the
+         next time the page opens */
+      if(document.querySelector('#deck:not([hidden])')) return;
+      if(APP.guideState&&APP.guideState()) return;
       try{if(localStorage.getItem(K)) return;
         localStorage.setItem(K,'1');}catch(e){}
       /* what is held is the app, Python and MathJax: R, Mermaid and a
@@ -25273,6 +25672,8 @@
      loaded. */
   napPlan();
   renderRawBtn();
+  if(APP.project.notes)       /* what the app could not open again */
+    docToast(APP.project.notes.join('. ')+'.',null,null,15000);
   plotWarmLater();   /* a notebook not shown yet has Plotly figures */
   /* A saved file's Open in Junoview (saved-file.js) waits to hear that
      the tab it opened is a Junoview. This says so as soon as the page

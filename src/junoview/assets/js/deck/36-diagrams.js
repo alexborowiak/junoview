@@ -292,22 +292,28 @@
     diagKind=kind;
     diagSync();
   }
-  /* Tab and Shift+Tab move the line the caret is on in and out, the way
-     the outline of every slide program does */
+  /* Tab and Shift+Tab move the line the caret is on, or every line
+     highlighted, in and out, the way the outline of every slide program
+     does. The lines go in as typing does, so Ctrl+Z takes it back. */
   function diagIndent(ta,out){
     var v=ta.value,a=ta.selectionStart,b=ta.selectionEnd;
-    var st=v.lastIndexOf('\n',a-1)+1;
-    if(out){
-      var cut=/^( {1,2}|\t)/.exec(v.slice(st));
-      if(!cut) return;
-      ta.value=v.slice(0,st)+v.slice(st+cut[0].length);
-      ta.selectionStart=Math.max(st,a-cut[0].length);
-      ta.selectionEnd=Math.max(st,b-cut[0].length);
-    } else {
-      ta.value=v.slice(0,st)+'  '+v.slice(st);
-      ta.selectionStart=a+2;ta.selectionEnd=b+2;
-    }
+    var st=v.lastIndexOf('\n',a-1)+1,en=v.indexOf('\n',b>a?b-1:b);
+    if(en<0) en=v.length;
+    var was=v.slice(st,en).split('\n'),now=was.map(function(ln){
+      return out?ln.replace(/^( {1,2}|\t)/,''):'  '+ln;});
+    var first=now[0].length-was[0].length,
+      all=now.join('\n').length-(en-st);
+    if(!all) return;
+    ta.setSelectionRange(st,en);
+    document.execCommand('insertText',false,now.join('\n'));
+    ta.setSelectionRange(Math.max(st,a+first),Math.max(st,b+all));
     diagSync();
+  }
+  /* Enter begins the next line as far in as this one */
+  function diagEnter(ta){
+    var v=ta.value,a=ta.selectionStart;
+    var lead=/^[ \t]*/.exec(v.slice(v.lastIndexOf('\n',a-1)+1,a))[0];
+    document.execCommand('insertText',false,'\n'+lead);
   }
   function diagOpen(){
     var d=$('#dgm-dlg'); if(!d) return;
@@ -340,6 +346,7 @@
       box.appendChild(mb);
     }
     var ta=$('#dgm-text');
+    $('#dgm-seen').textContent=isStarboard()?'On the board':'On the slide';
     d.hidden=false;
     diagSync();
     setTimeout(function(){
@@ -354,8 +361,10 @@
     if(ta){
       ta.addEventListener('input',diagSync);
       ta.addEventListener('keydown',function(e){
-        if(e.key!=='Tab'||e.ctrlKey||e.metaKey||e.altKey) return;
-        e.preventDefault();diagIndent(ta,e.shiftKey);
+        if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing) return;
+        if(e.key==='Tab'){e.preventDefault();diagIndent(ta,e.shiftKey);}
+        else if(e.key==='Enter'&&!e.shiftKey){
+          e.preventDefault();diagEnter(ta);}
       });
     }
     var c1=$('#dgm-close'),c2=$('#dgm-cancel'),go=$('#dgm-insert');

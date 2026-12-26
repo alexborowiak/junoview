@@ -61,6 +61,20 @@
         var v=Array.isArray(o[k])?o[k].join('.'):String(o[k]);
         return k+'='+encodeURIComponent(v);}).join('&');
   }
+  /* The lists in a note's words as kept, each query given to fn, which changes
+     it and returns true: the label or the choice it names is renamed. True
+     when one was. */
+  function jnNqRewrite(n,fn){
+    var any=false;
+    if(!n||!n.html||n.html.indexOf('data-nq=')<0) return false;
+    n.html=n.html.replace(/(\bdata-nq=")([^"]*)(")/g,function(m,a,q,z){
+      var o=jnNqParse(q.replace(/&amp;/g,'&'));
+      if(!fn(o)) return m;
+      any=true;
+      return a+jnNqStr(o).replace(/&/g,'&amp;')+z;
+    });
+    return any;
+  }
   /* the day a note counts as of: a daily note's day, else the day made */
   function jnNqDay(n){
     return n.day||(n.made?jnDueStr(n.made,false):'');

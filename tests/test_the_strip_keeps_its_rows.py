@@ -462,8 +462,9 @@ def test_the_sorter_draws_with_the_strip_and_draws_what_it_must():
     assert "var copyOf=filmThumbSource();" in draw[:400]
     assert "tile.appendChild(ovwThumb(sl,i,copyOf,body));" in draw[:4000]
     tile = ovw[ovw.index("  function ovwThumb(sl,i,copyOf,body){"):]
-    assert "var c=copyOf(sl);" in tile[:300]
-    assert "return miniOf(sl);" in tile[:500]
+    # (the strip's copy, but in a show never one of a private object)
+    assert "a&&a.priv;}))?null:copyOf(sl);" in tile[:400]
+    assert "return miniOf(sl);" in tile[:600]
     close = ovw[ovw.index("  function overviewClose(){"):]
     assert "if(ovwIO){ovwIO.disconnect();ovwIO=null;}" in close[:300]
 

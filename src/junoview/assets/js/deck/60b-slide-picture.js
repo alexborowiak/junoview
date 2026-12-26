@@ -41,6 +41,11 @@
     return c;
   }
   function spWord(){return isLogbook()?'page':'slide';}
+  /* an export of slides the show leaves out has nothing in it */
+  function spNone(){
+    var w=spWord();
+    toast('Those '+w+'s are hidden, or versions of another '+w,6000);
+  }
   /* the slide on screen, a flip book on the page it shows */
   function spHere(i){
     var s=(pres.slides||[])[i];
@@ -603,10 +608,14 @@
       +' drawn as a tile');
     return t.length?'. '+t.join('. '):'';
   }
-  function spBase(){
-    return String(pres.name||'presentation').trim()
+  /* what a downloaded file is called, before its ending: the name as a
+     computer can have it, so what is said of the file is what it is
+     called. A browser changes a name it cannot write without a word. */
+  function spBase(dflt){return spSafe(pres.name||dflt);}
+  function spSafe(nm){
+    return deviceSafe(String(nm||'presentation')
       .replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'-').replace(/\s+/g,' ')
-      .slice(0,80)||'presentation';
+      .trim().replace(/^\./,'_').slice(0,80)||'presentation');
   }
   /* what one page's file is called, inside a .zip and out */
   function spFileName(e,ents,ext,inZip){
@@ -694,7 +703,7 @@
   function spSave(ents,o){
     if(!spStart()) return Promise.resolve(null);
     if(!ents.length){
-      toast('Those slides are hidden, or versions of another slide',6000);
+      spNone();
       return Promise.resolve(null);
     }
     spBusy=true;

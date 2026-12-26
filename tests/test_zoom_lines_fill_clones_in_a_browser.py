@@ -81,7 +81,9 @@ def test_the_wheel_holds_what_is_under_the_pointer(open_poster, scroll_view):
     if scroll_view:
         pg.evaluate("document.getElementById('vw-scroll').click()")
         pg.wait_for_timeout(600)
-    for _ in range(3):
+    # wide enough to scroll both ways: a page narrower than the view is
+    # centred, and has nowhere to go to hold the point
+    for _ in range(6):
         pg.click("#zoom-in")
         _settle(pg)
     pg.evaluate("(()=>{const s=document.querySelector('.deck-stage');"
@@ -195,7 +197,7 @@ def test_two_line_ends_join_and_stay_joined(open_poster):
     assert "c1" not in _annots(pg)[2]
 
 
-def test_the_angle_steps_in_tenths_near_level(open_poster):
+def test_the_angle_steps_in_degrees_and_with_alt_in_tenths(open_poster):
     pg = open_poster([{"layout": "blank", "annots": [
         {"k": "arrow", "x1": 20, "y1": 50, "x2": 60, "y2": 50, "nohead": 1},
         _text(80, 80, "Words")]}], page="16x9")
@@ -212,11 +214,11 @@ def test_the_angle_steps_in_tenths_near_level(open_poster):
         pg.wait_for_timeout(100)
         return float(pg.evaluate("document.getElementById('rb-rot').value"))
 
-    assert press("ArrowUp") == pytest.approx(0.1)
-    assert press("ArrowUp", 19) == pytest.approx(2.0)
-    assert press("ArrowUp") == pytest.approx(3)
-    assert press("ArrowDown") == pytest.approx(2)
-    assert press("ArrowDown") == pytest.approx(1.9)
+    assert press("ArrowUp") == pytest.approx(1)
+    assert press("Alt+ArrowUp") == pytest.approx(1.1)
+    assert press("Alt+ArrowUp", 2) == pytest.approx(1.3)
+    assert press("ArrowUp") == pytest.approx(2)
+    assert press("ArrowDown") == pytest.approx(1)
 
 
 # ---- A shape's fill ------------------------------------------------------

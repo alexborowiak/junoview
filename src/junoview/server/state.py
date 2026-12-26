@@ -13,7 +13,8 @@ import secrets
 import threading
 from pathlib import Path
 
-from .._write import write_text
+from .._write import replace_text
+from ..notebook.deck_pack import escape_surrogates
 from ..notebook.loader import is_url, stem_for, url_stem
 from ..notebook.pptx_read import is_pptx_name
 from ..notebook.presentations import plain_presentations
@@ -34,13 +35,17 @@ class StaleWrite(Exception):
     """A save carried a revision older than the one held here.
 
     Carries the current revision and presentations so the caller can
-    hand them straight back for the client to merge against.
+    hand them straight back for the client to merge against, and the
+    revision each presentation last changed at, so it can tell one changed
+    by two windows from one only it has changed.
     """
 
-    def __init__(self, revision: int, presentations: list):
+    def __init__(self, revision: int, presentations: list,
+                 changed: dict[str, int] | None = None):
         super().__init__(f"stale write; current revision {revision}")
         self.revision = revision
         self.presentations = presentations
+        self.changed = dict(changed or {})
 
 
 class _AppState:
@@ -55,6 +60,8 @@ class _AppState:
         # last saw so a stale whole-array save can be refused rather than
         # silently clobbering another window's work
         self.revision: int = 0
+        # name -> the revision that presentation last changed at
+        self.changed: dict[str, int] = {}
         self.open: list[str] = []
         self.recent: list[str] = []
         # the files this run wrote as exports: the only ones /api/reveal will
@@ -62,6 +69,11 @@ class _AppState:
         self.exported: set[str] = set()
         # (name, position) -> (the deck dict, its encoded text): see _write
         self._deck_text: dict = {}
+        # the project file as this app last read or wrote it: see _sync
+        self._seen: tuple[int, int] | None = None
+        # said once, on the next page: a project file that could not be
+        # understood, a notebook that would not come back
+        self.notes: list[str] = []
         # (key, bytes) of the last boot JSON a page was built with
         self.boot_json: tuple[tuple, bytes] | None = None
         self._load()
@@ -84,8 +96,17 @@ class _AppState:
             # -sig: a project file saved with a byte-order mark must still be
             # read, or it would count as no project and the next save would
             # write one over it
-            d = json.loads(path.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
+            now = self._stamp()
+            data = path.read_bytes()
+        except OSError:
+            # there, and held by something else just now: `_seen` stays
+            # None, so the next write reads it first (_sync)
+            return
+        self._seen = now
+        try:
+            d = json.loads(data.decode("utf-8-sig"))
+        except ValueError:
+            self._keep_damaged(path, data)
             return
         if not isinstance(d, dict):
             return
@@ -97,6 +118,80 @@ class _AppState:
             setattr(self, name,
                     [str(x) for x in v if isinstance(x, str)]
                     if isinstance(v, list) else [])
+
+    def _keep_damaged(self, path: Path, data: bytes) -> None:
+        """A project file that cannot be understood is kept beside the new
+        one the next save writes over it. Each different one is kept."""
+        if not data.strip():
+            return
+        for n in range(1, 100):
+            keep = path.with_suffix(
+                ".damaged.json" if n == 1 else f".damaged-{n}.json")
+            try:
+                if keep.read_bytes() == data:
+                    return
+            except FileNotFoundError:
+                keep.write_bytes(data)
+                self.notes.append(
+                    f"{path.name} is damaged and could not be read. It is "
+                    f"kept as {keep.name}")
+                return
+
+    def _stamp(self) -> tuple[int, int] | None:
+        """The project file's time and size, or None when there is none."""
+        try:
+            st = self.project_path.stat()
+        except OSError:
+            return None
+        return st.st_mtime_ns, st.st_size
+
+    def _sync(self) -> None:
+        """Take in a project file something else wrote: a synced folder, a
+        ``git pull``, a second Junoview in the same folder. Its presentations
+        become the ones held and the revision moves on, so a page that has not
+        seen them is told to merge (:class:`StaleWrite`) and nothing is
+        written over them. A file that is gone is left to the next write; one
+        that is there and cannot be read just now raises ``OSError``, since
+        a write would replace what nobody has read; one that is no longer
+        a project (a half-merged ``git pull``) is kept beside the new one."""
+        now = self._stamp()
+        if now is None or now == self._seen:
+            return
+        data = self.project_path.read_bytes()
+        try:
+            d = json.loads(data.decode("utf-8-sig"))
+        except ValueError:
+            self._keep_damaged(self.project_path, data)
+            self._seen = now
+            return
+        first, self._seen = self._seen is None, now
+        if not isinstance(d, dict):
+            return
+        if first:       # not read when the app started (_load)
+            for name in ("open", "recent"):
+                held, v = getattr(self, name), d.get(name)
+                setattr(self, name, held + [
+                    x for x in (v if isinstance(v, list) else [])
+                    if isinstance(x, str) and x not in held])
+        pres = plain_presentations(d.get("presentations"))
+        if pres != self.presentations:
+            self._note_changed(pres)
+            self.presentations = pres
+            self.revision += 1
+
+    def _note_changed(self, new: list) -> None:
+        """Mark each presentation ``new`` holds that is not as it is here:
+        it changes at the next revision. Its figure copies do not count: a
+        window sends those when it has time to."""
+        def read(ps: list) -> dict:
+            # both as a file is read (plain_presentations), so one read
+            # back is not a change to one held as a window sent it
+            return {str(p.get("name")): p for p in
+                    plain_presentations([_lean(p) for p in ps])}
+        old = read(self.presentations)
+        for name, p in read(new).items():
+            if old.get(name) != p:
+                self.changed[name] = self.revision + 1
 
     def _write(self) -> None:
         """Write the project file: the same bytes as one ``json.dumps`` of
@@ -130,7 +225,22 @@ class _AppState:
                 if parts else '{\n "presentations": [],\n')
         tail = json.dumps({"open": self.open, "recent": self.recent},
                           indent=1, ensure_ascii=False)
-        write_text(self.project_path, head + tail[2:] + "\n")
+        # half an emoji, which cutting text can leave, goes as its escape:
+        # UTF-8 cannot hold one
+        replace_text(self.project_path,
+                     escape_surrogates(head + tail[2:] + "\n"))
+        self._seen = self._stamp()
+
+    def _write_lists(self) -> None:
+        """Write the open and recent lists. A folder that may not be
+        written, or a project file something is holding, is no reason to
+        refuse the notebook being opened or closed: the lists go with the
+        next write that lands."""
+        try:
+            self._sync()
+            self._write()
+        except OSError:
+            pass
 
     def note_open(self, path: Path | str) -> None:
         with self.lock:
@@ -138,12 +248,12 @@ class _AppState:
             if s not in self.open:
                 self.open.append(s)
             self.recent = ([s] + [r for r in self.recent if r != s])[:10]
-            self._write()
+            self._write_lists()
 
     def note_close(self, path: str) -> None:
         with self.lock:
             self.open = [p for p in self.open if p != path]
-            self._write()
+            self._write_lists()
 
     def note_unrecent(self, path: str) -> None:
         """Take ``path`` off the recent list (Remove from Recent on a Recent
@@ -153,7 +263,7 @@ class _AppState:
             if path not in self.recent:
                 return
             self.recent = [r for r in self.recent if r != path]
-            self._write()
+            self._write_lists()
 
     def save_presentations(self, pres: list, rev: int | None = None) -> int:
         """Replace the saved presentations. Returns the new revision.
@@ -169,8 +279,10 @@ class _AppState:
         guards the file write but not the lost update.
         """
         with self.lock:
+            self._sync()
             if rev is not None and rev != self.revision:
-                raise StaleWrite(self.revision, self.presentations)
+                raise StaleWrite(self.revision, self.presentations,
+                                 self.changed)
             merged = _keep_embedded(self.presentations, pres)
             # a write that changes nothing is not a write: a caret left in a
             # text box would otherwise autosave every 15 s, each rewriting the
@@ -179,9 +291,18 @@ class _AppState:
             # nothing happened that another window has to merge.
             if merged == self.presentations:
                 return self.revision
+            held, self.presentations = self.presentations, merged
+            try:
+                self._write()
+            except BaseException:
+                # not on disk, so not held either: the same save sent again
+                # would otherwise look like one that changes nothing
+                self.presentations = held
+                raise
+            self.presentations = held
+            self._note_changed(merged)
             self.presentations = merged
             self.revision += 1
-            self._write()
             return self.revision
 
     def stems_taken(self, skip: Path | None = None,
@@ -490,20 +611,30 @@ def _app_page(state: _AppState, *, warm: bool = False) -> bytes:
             # deckless; only a notebook that is really gone or bad is pruned
             # below
             shell = local_shell(local_source(f, stem, str(f)), lenient=True)
-        except (OSError, ValueError):
+        except (OSError, ValueError) as e:
             pruned.append(p)
+            why = ("is not there any more" if isinstance(e, FileNotFoundError)
+                   else "could not be read")
+            state.notes.append(f"{f.name} {why}, so it is closed")
             continue
         taken.add(stem)
         shells.append(shell)
-    if pruned:                      # notebooks meanwhile deleted / moved
-        with state.lock:
+    with state.lock:
+        try:
+            state._sync()           # the page boots from what is on disk now
+        except OSError:
+            pass                    # held by something else: the next write
+        if pruned:                  # notebooks meanwhile deleted / moved
             state.open = [p for p in state.open if p not in pruned]
-            state._write()
+            state._write_lists()
+    boot = _boot_json(state)
+    if not warm:
+        state.notes = []
     return encode_pieces(page_pieces(
         mode="app", title=page_title([s.title for s in shells]),
         # every notebook but the first arrives hidden (join_shells)
         shells=join_shells([s.body() for s in shells]),
-        app_data=_boot_json(state), asset_base="/static/",
+        app_data=boot, asset_base="/static/",
         math=any(s.math for s in shells),
         # the slide editor loads when it is first needed (app.js jvDeck)
         deferred=True))
@@ -518,7 +649,7 @@ def _boot_json(state: _AppState) -> bytes:
     or the recent list moves, so that is the key.
     """
     key = (state.revision, id(state.presentations), tuple(state.recent),
-           state.token, str(state.root))
+           state.token, str(state.root), tuple(state.notes))
     cached = state.boot_json
     if cached is not None and cached[0] == key:
         return cached[1]
@@ -537,6 +668,7 @@ def _boot_json(state: _AppState) -> bytes:
         # window's stale whole-array write is refused, not applied
         "rev": state.revision,
         "recent": state.recent,
+        "notes": state.notes,
     }).encode("utf-8")
     state.boot_json = (key, body)
     return body

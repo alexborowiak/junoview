@@ -51,12 +51,10 @@ def insert_note_cell(nb: dict, after_anchor: str, source: str,
         if target is not None:
             if target.members:             # code card: after its last cell
                 idx = max(m["idx"] for m in target.members) + 1
-            elif target.anchor.startswith("cell:"):   # a markdown note
-                cid = target.anchor[5:]
-                for i, c in enumerate(cells):
-                    if str(c.get("id") or "") == cid:
-                        idx = i + 1
-                        break
+            elif 0 <= target.note_index < len(cells):
+                # a markdown note, by its place: cells had no ids before
+                # nbformat 4.5
+                idx = target.note_index + 1
     new_id = _new_cell_id()
     cells.insert(idx, {"cell_type": "markdown", "id": new_id,
                        "metadata": {}, "source": source})

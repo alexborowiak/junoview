@@ -124,7 +124,7 @@ def test_the_box_sits_with_the_themes(out):
     box = html.index('<input type="checkbox" id="ss-bg" checked>')
     grid = html.index('<div class="ss-grid" id="ss-cgrid"></div>')
     assert band < box < grid
-    assert "Change the slide background too</label>" in html
+    assert "Change the background too</label>" in html
     assert "      if(keptPage) pal.page=keptPage;" in out
     assert "        keptPage=themeTakesPage()?'':tokens().c.page;" in out
     assert "      setThemeTakesPage(bgck.checked);build();});" in out

@@ -18,11 +18,38 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+#: colours, cursor moves and line clearing, and a terminal's own links
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|"
+                      r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 
 
 def _strip_ansi(text: str) -> str:
     return _ANSI_RE.sub("", text)
+
+
+def _overprint(text: str) -> str:
+    """Printed text as a terminal leaves it: what follows a carriage return
+    is written over the start of its line, so a progress bar is the one line
+    it ended as and not one for every step."""
+    if "\r" not in text:
+        return text
+    lines = []
+    for line in text.replace("\r\n", "\n").split("\n"):
+        shown = ""
+        for part in line.split("\r"):
+            shown = part + shown[len(part):]
+        lines.append(shown.rstrip() if "\r" in line else shown)
+    return "\n".join(lines)
+
+
+#: LaTeX that MathJax can draw: a formula in its own marks, or one of the
+#: environments that are maths. A tabular is not, and stays as text.
+_TEX_MATH_RE = re.compile(
+    r"\s*(?:\$|\\\(|\\\[|\\begin\{(?:equation|align|gather|multline|eqnarray|"
+    r"split|math|displaymath)\*?\})")
+
+#: Picture formats a browser draws that need no more said than their name.
+_IMAGE_MIMES = ("image/jpeg", "image/webp", "image/avif", "image/bmp")
 
 
 def as_text(value: Any) -> str:
@@ -419,7 +446,7 @@ def render_outputs(outputs: list[dict],
     for out in outputs or []:
         otype = out.get("output_type")
         if otype == "stream":
-            text = _strip_ansi(as_text(out.get("text", "")))
+            text = _overprint(_strip_ansi(as_text(out.get("text", ""))))
             if text.strip():
                 # the error stream carries warnings and tracebacks a library
                 # wrote, not what the cell printed
@@ -433,6 +460,8 @@ def render_outputs(outputs: list[dict],
             plotly_key = "application/vnd.plotly.v1+json"
             video_key = next((m for m in ("video/mp4", "video/webm",
                                           "video/ogg") if m in data), None)
+            image_key = next((m for m in _IMAGE_MIMES if m in data), None)
+            tex = as_text(data.get("text/latex", ""))
             if plotly_key in data:
                 # an interactive Plotly figure — embed the spec; the client
                 # lazily loads plotly.js and draws it
@@ -470,13 +499,13 @@ def render_outputs(outputs: list[dict],
                     f'src="data:image/gif;base64,{_b64(data["image/gif"])}">'
                     f'</div>',
                     has_image=True, pt="animation"))
-            elif "image/jpeg" in data:
+            elif image_key:
                 rendered.append(RenderedOutput(
                     "image",
                     f'<div class="figframe" data-pt="matplotlib">'
                     f'<img loading="lazy" '
                     f'alt="figure output" '
-                    f'src="data:image/jpeg;base64,{_b64(data["image/jpeg"])}">'
+                    f'src="data:{image_key};base64,{_b64(data[image_key])}">'
                     f'</div>',
                     has_image=True, pt="matplotlib"))
             elif "image/svg+xml" in data:
@@ -532,6 +561,19 @@ def render_outputs(outputs: list[dict],
                             "html",
                             f'<div class="rich ot-result">{safe}</div>',
                             ot="result"))
+            elif as_text(data.get("text/markdown", "")).strip():
+                # here, not at the top: render/ imports this module
+                from ..render.markdown import md_to_html
+                rendered.append(RenderedOutput(
+                    "html",
+                    '<div class="rich ot-result">'
+                    f'{md_to_html(as_text(data["text/markdown"]))}</div>',
+                    ot="result"))
+            elif _TEX_MATH_RE.match(tex):
+                rendered.append(RenderedOutput(
+                    "html",
+                    f'<div class="rich ot-result">{html.escape(tex)}</div>',
+                    ot="result"))
             elif "text/plain" in data:
                 text = as_text(data["text/plain"])
                 if text.strip():
@@ -543,7 +585,9 @@ def render_outputs(outputs: list[dict],
                         f'<pre class="result ot-{ot}">{html.escape(text)}</pre>',
                         ot=ot))
         elif otype == "error":
-            tb = _strip_ansi("\n".join(out.get("traceback", [])))
+            # one saved without its traceback still says what went wrong
+            tb = (_strip_ansi("\n".join(out.get("traceback") or []))
+                  or f"{out.get('ename', '')}: {out.get('evalue', '')}")
             rendered.append(RenderedOutput(
                 "error",
                 f'<pre class="error ot-error">{html.escape(tb)}</pre>',

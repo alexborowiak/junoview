@@ -601,7 +601,7 @@
     /* the deck's own shortcuts must not fire while you are typing a
        filter — `g` toggles the grid, `r` the rulers. Escape is not
        decided here; it cannot be. See rbnGalleryKey. */
-    gfind.addEventListener('keydown',function(e){e.stopPropagation();});
+    gfind.addEventListener('keydown',keysHeld);
     rbnGalleryFill();
     rbnGalleryPlace();
     /* the listeners below are attached here: Escape closes the gallery

@@ -24,6 +24,7 @@ var deep=function(o){return JSON.parse(JSON.stringify(o));};
 var STORE={logo:{w:10,h:8,items:[{k:'rect'}]},
   foot:{w:60,h:6,items:[{k:'text'},{k:'rect'}]}};
 var cmpStore=function(){return STORE;};
+var cmpInstances=function(){return [];};
 var cmpPlaceOne=function(a,it,ox,oy,W,H){a.ox=ox;a.oy=oy;};
 """
 
@@ -33,7 +34,8 @@ def synth(masters):
     if eng is None:
         pytest.skip("no JS engine")
     cmd, env = eng
-    src = (STUBS + lift_fn(JS, "mastPlace") + "\n" + lift_fn(JS, "mastSynth")
+    src = (STUBS + lift_fn(JS, "mastContent") + "\n"
+           + lift_fn(JS, "mastPlace") + "\n" + lift_fn(JS, "mastSynth")
            + "\nconsole.log(JSON.stringify(" + json.dumps(masters)
            + ".map(function(m){var s=mastSynth(m);"
            "return s?s.annots.map(function(a){return [a.k,a.ox,a.oy];}):null;})));")

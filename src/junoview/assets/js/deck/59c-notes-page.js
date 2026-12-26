@@ -42,11 +42,52 @@
   /* each notes page's board as it was left, by the page's name: its place,
      filters and table are there when its tab is come back to */
   var jnPageKept={};
+  /* The page renamed (10 renameOpenPresentation): its board, a note being
+     written on it, its notes' tabs and where a quick note goes follow the
+     name. A note still kept under the old one would lose its next words. */
+  function jnPageRenamed(old,nm){
+    if(!old||!nm||old===nm) return;
+    if(jnPageKept[old]){jnPageKept[nm]=jnPageKept[old];delete jnPageKept[old];}
+    if(jnPageFor===old) jnPageFor=nm;
+    jnMoves.forEach(function(m){
+      if(m.from===old) m.from=nm;
+      if(m.to===old) m.to=nm;});
+    $$('.jn-ed').forEach(function(r){if(r.__jnPage) r.__jnPage(old,nm);});
+    if(jnPgNow) jnPgNow.renamed(old,nm);
+    var tabs=jnTabsAll();
+    if(tabs[old]){tabs[nm]=tabs[old];delete tabs[old];
+      lsSet(JN_TABS_KEY,JSON.stringify(tabs),true);}
+    if(jnQuickLast()===old) jnQuickLastSet(nm);
+    var q=null;
+    try{q=JSON.parse(jnPref('quick-to','null'));}catch(e){}
+    if(q&&q.page===old){q.page=nm;jnQuickToSet(q);}
+  }
+  /* the note being written: over the page, or on it (as a page, or being
+     taken); null with none */
+  function jnEdNow(){
+    return $('.jn-modal .jn-ed')
+      ||(isNotesPage()?$('.jn-ed',jnHostEl()||document.body):null);
+  }
+  /* Undo and Redo, on the bar, while a note is being written: the note's own
+     steps first (59b). False when it has none. */
+  function jnUndoHere(back){
+    var r=jnEdNow();
+    return !!(r&&r.__jnUndo&&r.__jnUndo(back));
+  }
+  /* What an open note has kept since it was opened is a step of the file's
+     undo before one is taken (10 undo), or its words would go with the step
+     before them and Redo could not bring them back. */
+  function jnSettle(){
+    $$('.jn-ed').forEach(function(r){if(r.__jnSettle) r.__jnSettle();});
+  }
   function jnPageSync(){
     if(!isNotesPage()) return;
     var h=jnHostEl();
     if(!h) return;
     if(!pres.cards) pres.cards=[];
+    /* the note open as a page is no more (its making undone) */
+    if(jnPgNow&&jnPgNow.page===pres.name&&!jnFind(jnPgNow.id,pres.name))
+      jnPgNow.close();
     if(!jnPageB||jnPageFor!==pres.name||!h.firstChild){
       jnPurge();
       jnPageFor=pres.name;
@@ -105,9 +146,15 @@
     if(ask&&!ask.hidden) return;
     var t=e.target,h=$('#deck-notes');
     if(!t||!t.closest) return;
+    /* a letter with the keys on the ribbon, or nowhere, while a note is being
+       written is the note's (59b wordsBack) */
+    if(t===document.body||t.closest('.edit-tools button,.rbn-tabs button')){
+      var wr=$('.jn-modal')?$('.jn-modal .jn-ed'):$('.jn-ed',h);
+      if(wr&&wr.__jnWords&&wr.__jnWords(e)){e.stopPropagation();return;}
+    }
     if($('.jn-modal')){
       /* a note is open: its own keys, and nothing under it */
-      if(t.closest('.jn-modal')) return;
+      if(t.closest('.jn-modal')||t.id==='fmt-size') return;
       if(e.key==='Escape'&&jnOpenNow){
         e.preventDefault();e.stopPropagation();jnOpenNow.close();}
       else if(t===document.body||t===deckEl||t===stage) e.stopPropagation();
@@ -189,6 +236,55 @@
     if(jnPageB.addFiles(cd.files)) return;
     var s='';try{s=cd.getData('text/plain')||'';}catch(x){}
     jnPageB.addText(s);
+  }
+  /* The ribbon's Cut, Copy and Paste on a notes page act on the words being
+     written, in the note, its title or an item of its list. Pasted with none
+     being written, it is a new note, as Ctrl+V is. The slide a notes page
+     keeps under it is never theirs. */
+  function jnClip(which){
+    var el=document.activeElement,
+      on=!!(el&&(el.isContentEditable||/^(INPUT|TEXTAREA)$/.test(el.tagName)));
+    if(which==='cut'||which==='copy'){
+      var sl=on&&el.isContentEditable?String(getSelection())
+        :on?el.value.slice(el.selectionStart,el.selectionEnd):'';
+      if(!sl){toast('Highlight words to '+which,4000);return;}
+      try{document.execCommand(which);}catch(e){}
+      return;
+    }
+    function put(html,txt,file){
+      if(!txt&&!html&&!file){toast('The clipboard is empty');return;}
+      var at=on&&el.isConnected?el:document.body;
+      if(on) el.focus({preventScroll:true});
+      var d=new DataTransfer();
+      if(html) d.setData('text/html',html);
+      if(txt) d.setData('text/plain',txt);
+      if(file) d.items.add(new File([file],'picture',{type:file.type}));
+      /* handed on as Ctrl+V would hand it */
+      var e=new ClipboardEvent('paste',
+        {clipboardData:d,bubbles:true,cancelable:true});
+      if(at.dispatchEvent(e)&&on&&txt)
+        try{document.execCommand('insertText',false,txt);}catch(x){}
+    }
+    function none(){toast('Press Ctrl+V to paste from outside',7000);}
+    var cb=navigator.clipboard;
+    function plain(){
+      if(!cb||!cb.readText){none();return;}
+      cb.readText().then(function(t){put('',t);},none);
+    }
+    if(which!=='paste'||!cb||!cb.read){plain();return;}
+    cb.read().then(function(items){
+      function get(re){
+        for(var i=0;i<items.length;i++){
+          var t=(items[i].types||[]).filter(function(x){return re.test(x);})[0];
+          if(t) return items[i].getType(t);
+        }
+        return null;
+      }
+      function words(b){return b?b.text():'';}
+      return Promise.all([Promise.resolve(get(/^text\/html$/)).then(words),
+        Promise.resolve(get(/^text\/plain$/)).then(words),get(/^image\//)])
+        .then(function(r){put(r[0],r[1],r[0]||r[1]?null:r[2]);});
+    }).catch(plain);
   }
   /* files dropped on the window while the page is up (app.js asks first) */
   function jnDropTake(e){
@@ -386,12 +482,18 @@
      in the words. ([[a note]] is linked on the page, jnMdLinks.) */
   function jnMdParas(lines){
     function inl(w){
-      return esc(w).replace(/\*\*([^*]+)\*\*|__([^_]+)__/g,function(x,a,b){
+      /* a mark with a backslash before it (as lbMdEsc writes one) is only
+         itself: held out of the way until the marks are read */
+      return esc(w.replace(/\\([!-\/:-@[-`{-~])/g,function(x,c){
+        return String.fromCharCode(0xe000+c.charCodeAt(0));}))
+        .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g,function(x,a,b){
         return '<b>'+(a||b)+'</b>';})
         .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g,'$1<i>$2</i>')
         .replace(/(^|[^_\w])_([^_\s][^_]*?)_(?![_\w])/g,'$1<i>$2</i>')
         .replace(/~~([^~]+)~~/g,'<s>$1</s>')
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g,'<a href="$2">$1</a>');
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g,'<a href="$2">$1</a>')
+        .replace(/[\ue021-\ue07e]/g,function(c){
+          return esc(String.fromCharCode(c.charCodeAt(0)-0xe000));});
     }
     return lines.map(function(l){
       var m;
@@ -445,7 +547,7 @@
         }));
       },function(){bad.push(f.name);});
       if(/^image\//.test(f.type||'')) return pic(f.name,f);
-      return f.text().then(function(t){parts.push({name:f.name,text:t});},
+      return APP.fileText(f).then(function(t){parts.push({name:f.name,text:t});},
         function(){bad.push(f.name);});
     })).then(function(){
       var notes=[];
@@ -594,7 +696,7 @@
       .join(md?'\n\n---\n\n':'\n\n\n')+'\n';
     var a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([txt],{type:md?'text/markdown':'text/plain'}));
-    a.download=(pres.name||'notes')+(md?'.md':'.txt');
+    a.download=spBase('notes')+(md?'.md':'.txt');
     a.click();
     setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
     toast('Saved '+l.length+' note'+(l.length===1?'':'s')+' as '
@@ -760,6 +862,9 @@
       deckEl.classList.toggle('jn-nonotes',nonotes);
       deckEl.classList.toggle('jn-picked',picked);
       deckEl.classList.toggle('jn-selon',selon);
+      /* in a narrow window Show folds before the selected notes' actions */
+      var pl=$('#edit-tools .rbn-jnplace');
+      if(pl) pl.classList.toggle('rbn-foldfirst',selon&&innerWidth<1170);
       deckEl.classList.toggle('jn-nocards',nocards);
       if(typeof syncRibbonGroups==='function') syncRibbonGroups();
     }
@@ -1043,8 +1148,10 @@
     function sync(){
       var dk=document.getElementById('deck'),a=document.activeElement;
       if(!dk) return;
-      var it=!!(a&&a.classList&&a.classList.contains('jn-it-t'));
       var tt=!!(a&&a.classList&&a.classList.contains('jn-ed-title'));
+      /* (and while a menu or a field of a checklist note has the keys) */
+      var it=!tt&&!!(a&&a.classList&&a.classList.contains('jn-it-t')
+        ||document.querySelector('.jn-ed .jn-ed-main.is-list'));
       if(dk.classList.contains('jn-it-caret')!==it)
         dk.classList.toggle('jn-it-caret',it);
       if(dk.classList.contains('jn-title-caret')!==tt)

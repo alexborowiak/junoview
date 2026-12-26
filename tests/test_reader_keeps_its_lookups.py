@@ -208,6 +208,28 @@ console.log(JSON.stringify(out));
                    "flushed": ["a"], "once": ["a"]}
 
 
+def test_a_filter_changed_in_another_notebook_is_not_the_views():
+    """the open view takes its own notebook's look, whichever tab is in
+    front when the look is saved, and never another notebook's"""
+    body = assets.load("js/app.js").split("  APP.syncStylingView=function(stems){")[1]
+    fn = "APP.syncStylingView=function(stems){" + body.split("\n  };\n")[0]
+    got = _run("""
+var APP={active:'b'},told=0,styOnChange=function(){told++;},out=[];
+var styView={name:'v',nb:'a',view:'as saved'};
+function layoutSnapshot(stem){return stem==='shut'?null:'look of '+stem;}
+""" + fn + """
+};
+function go(stems){APP.syncStylingView(stems);
+  out.push([styView.nb,styView.view,told]);}
+go(['b']);go(['a','b']);styView={name:'v',nb:'shut',view:'kept'};go();
+/* an older view that names no notebook is the one in front's */
+styView={name:'v',view:'old'};go(['b']);
+console.log(JSON.stringify(out));
+""")
+    assert got == [["a", "as saved", 0], ["a", "look of a", 1],
+                   ["shut", "kept", 1], ["b", "look of b", 2]]
+
+
 def test_a_notebook_takes_the_feed_sizes_when_it_is_shown():
     """reader #15: only the notebook on screen is sized on a step; one
     shown later catches up, and one never sized wears the server's 1."""
@@ -268,7 +290,9 @@ def test_find_walks_without_a_filter_and_puts_back_what_it_recorded():
     app = assets.app_js()
     mark = lift_fn(app, "findMark")
     assert "acceptNode" not in mark
-    assert "if(!v||v.toLowerCase().indexOf(low)<0) continue;" in mark
+    # the ancestors are climbed for the text nodes a match is in, no others
+    walk = mark.split("while((n2=walk.nextNode())){")[1].split("\n    }")[0]
+    assert "skipped(" not in walk and "blockOf(" not in walk
     restore = lift_fn(app, "findRestore")
     assert "$$(" not in restore
     clear = lift_fn(app, "findClear")
@@ -280,7 +304,7 @@ def test_find_asks_the_page_for_copies_once_and_only_after_marking():
     """reader #6: what find recorded is put back without asking the page;
     copies of a mark (a tree node, a slide) are swept by one query, and
     none is run when nothing was marked since the last clear."""
-    code = _app("findSweep", "findRestore", "findClear") + r"""
+    code = _app("findSweep", "findRestore", "findPieces", "findClear") + r"""
 var queries=[],kicked=0;
 function el(tag,cls,parent){
   var e={tagName:tag,parentNode:parent||null,textContent:'w',
@@ -295,7 +319,7 @@ var document={querySelectorAll(sel){queries.push(sel);return pageCopies;},
   createTextNode(t){return {t:t};}};
 var jvMath={kick(){kicked++;}};
 var findTok=0,findHits=[],findAt=-1,findOpened=[],findOpenedParts=[],
-    findOpenedNotes=[],findOpenedOut=[],findLand=null;
+    findOpenedNotes=[],findOpenedOut=[],findOpenedCode=[],findLand=null;
 /* 1. nothing marked: no query at all */
 findClear();
 var none=queries.length;

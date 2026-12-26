@@ -116,7 +116,13 @@
       if((q.w.length<2&&lo!=='a')||p.w.toLowerCase()!==lo
          ||LB_PROOF_TWICE[lo]) continue;
       if(!/^\s+$/.test(t.slice(p.b,q.a))) continue;
-      out.push({k:'rep',a:p.a,b:q.b,say:'Twice in a row',fix:p.w});
+      /* three or more in a row are one finding, as two of them would share
+         a word */
+      var n=2;
+      while(toks[i+1]&&toks[i+1].w.toLowerCase()===lo
+            &&/^\s+$/.test(t.slice(q.b,toks[i+1].a))){q=toks[++i];n++;}
+      out.push({k:'rep',a:p.a,b:q.b,
+        say:n>2?n+' times in a row':'Twice in a row',fix:p.w});
     }
     return out;
   }

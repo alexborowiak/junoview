@@ -531,7 +531,7 @@
         {type:'text/markdown'});
       var a=document.createElement('a');
       a.href=URL.createObjectURL(blob);
-      a.download=(pres.name||'deck')+'.review.md';
+      a.download=spBase('deck')+'.review.md';
       a.click();
       setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
       toast('Saved .md');
@@ -540,7 +540,7 @@
       var blob=new Blob([reviewJson(lints)],{type:'application/json'});
       var a=document.createElement('a');
       a.href=URL.createObjectURL(blob);
-      a.download=(pres.name||'deck')+'.review.json';
+      a.download=spBase('deck')+'.review.json';
       a.click();
       setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
       toast(lints.length+' finding'+(lints.length===1?'':'s')
@@ -566,8 +566,11 @@
     if(ov) ov.remove();
     if(ovwIO){ovwIO.disconnect();ovwIO=null;}
     document.removeEventListener('keydown',overviewKey,true);
-    ovwKeys=null;
+    ovwKeys=ovwDrawSoon=null;
   }
+  /* ...and drawn again whenever the strip is (renderFilm), so what a slide's
+     menu does over it shows, whether at once or after a name is given */
+  var ovwDrawSoon=null;
   /* while the map is a sorter, its keys are the sorter's; set by
      openOverview, cleared on close */
   var ovwKeys=null;
@@ -581,7 +584,10 @@
      delete. */
   var ovwIO=null,OVW_NEAR=32;
   function ovwThumb(sl,i,copyOf,body){
-    var c=copyOf(sl);
+    /* in the show the room sees the map, without what only you may see: the
+       strip's copy has it, a slide drawn now has not (miniDiagram) */
+    var c=(mode==='view'&&sl&&(sl.annots||[]).some(function(a){
+      return a&&a.priv;}))?null:copyOf(sl);
     if(c) return c;
     if(Math.abs(i-cur)<=OVW_NEAR||!window.IntersectionObserver)
       return miniOf(sl);
@@ -607,6 +613,9 @@
   }
   function overviewKey(e){
     if(!$('#deck-overview')) return;
+    /* a menu or a question over it has the keys */
+    var ask=$('#ask-dlg');
+    if($('.film-menu')||(ask&&!ask.hidden)) return;
     if(e.key==='Escape'){
       e.preventDefault();e.stopPropagation();
       /* a search still typed is cleared first, as in the ribbon gallery;
@@ -714,11 +723,20 @@
       /* While presenting, use go() so the transition plays, the rehearsal
          clock attributes the time and the presenter view follows. Setting
          cur by hand would skip all three. */
-      if(mode==='view'){go(i);return;}
+      if(mode==='view'){goFresh(i);return;}
       cur=i;activePane=-1;selAnnot=null;selSet=[];
       refresh();
     }
+    var drawT=0;
+    if(sorting) ovwDrawSoon=function(){
+      clearTimeout(drawT);drawT=setTimeout(function(){
+        if(ov.isConnected) draw();},60);};
     function draw(){
+      clearTimeout(drawT);
+      /* the slide you are on is picked when nothing else is left, so the
+         keys go on working */
+      if(sorting&&!pickedIdx().length&&pres.slides[cur]){
+        picked=[pres.slides[cur]];anchor=picked[0];}
       body.innerHTML='';
       if(ovwIO){ovwIO.disconnect();ovwIO=null;}
       var copyOf=filmThumbSource();
@@ -758,24 +776,17 @@
             lab.textContent=filmText(sl)||'';
             tile.appendChild(lab);
             tile.dataset.i=String(i);
-            tile.title=sorting?('Slide '+slideNo(i)+' \u2014 click to pick, '
+            /* (the words under it are cut at two lines) */
+            tile.title=(lab.textContent?lab.textContent+'\n':'')
+              +(sorting?('Slide '+slideNo(i)+' \u2014 click to pick, '
                 +'double-click to open, drag to move')
-              :((sl&&sl.opt?'Optional \u2014 ':'')+'Go to slide '+slideNo(i));
-            /* the strip's whole slide menu, over the sorter, and the
-               sorter drawn again once it has done its work */
+              :((sl&&sl.opt?'Optional \u2014 ':'')+'Go to slide '+slideNo(i)));
+            /* the strip's whole slide menu, over the sorter */
             tile.addEventListener('contextmenu',function(e){
               if(!sorting) return;
               e.preventDefault();e.stopPropagation();
               if(picked.indexOf(sl)<0){picked=[sl];anchor=sl;paint();}
               openFilmMenu(i,e);
-              var fm=$('#film-menu'); if(!fm) return;
-              fm.style.zIndex='450';
-              var mo=new MutationObserver(function(){
-                if(fm.isConnected) return;
-                mo.disconnect();
-                setTimeout(function(){if($('#deck-overview')) draw();},60);
-              });
-              mo.observe(document.body,{childList:true});
             });
             tile.addEventListener('click',function(e){
               if(!sorting){openAt(i);return;}
@@ -977,6 +988,15 @@
         stop();picked=pres.slides.slice();anchor=picked[0]||null;paint();
         return;}
       if(ctrl&&(k==='d'||k==='D')){stop();act('dup');return;}
+      var p0=pickedIdx();
+      if(ctrl&&p0.length&&!e.shiftKey&&/^[cxv]$/i.test(k)){
+        stop();
+        if(/x/i.test(k)) slideCut(p0[0]);
+        else if(/c/i.test(k)){if(slideCopy(p0[0])) slideClipSaid('copied');}
+        else if(!slideClip) toast('Copy or cut a slide first');
+        else if(slidePaste(p0[p0.length-1])) slideClipSaid('pasted');
+        return;
+      }
       if(ctrl&&(k==='z'||k==='Z'||k==='y'||k==='Y')){
         stop();
         if(k==='y'||k==='Y'||e.shiftKey) redo(); else undo();
@@ -984,8 +1004,6 @@
            picked, so the keys go on working */
         picked=picked.filter(function(s2){
           return pres.slides.indexOf(s2)>=0;});
-        if(!picked.length&&pres.slides[cur]){
-          picked=[pres.slides[cur]];anchor=picked[0];}
         draw();return;
       }
       if(k==='ArrowRight'||k==='ArrowLeft'){
@@ -1447,7 +1465,6 @@
   /* `only` is the slides to skip (just enough); without it, every optional
      slide ahead */
   function runLate(on,only){
-    var cut=activeCut();
     var say=on?lateSays():null;
     lateFrom=on?cur:-1;
     lateOnly=null;
@@ -1457,11 +1474,11 @@
     }
     syncLateButton();
     renderFilm();
+    updateVNav();     /* how many slides the show has now */
     presenterSync&&presenterSync();
     if(!on){toast('Running late is off: every slide will show');return 0;}
-    var n=0,sec=0;
-    (pres.slides||[]).forEach(function(sl,i){
-      if(i>cur&&sl&&sl.opt&&inCut(sl,cut)&&(!lateOnly||lateOnly[i])) n++;});
+    var sec=0,n=lateAhead(cur).filter(function(x){
+      return !lateOnly||lateOnly[x.i];}).length;
     if(lateOnly&&say){
       (lateAhead(cur)).forEach(function(x){if(lateOnly[x.i]) sec+=x.sec;});
       toast(n?('Skipping '+lateNames(lateAhead(cur).filter(function(x){
@@ -1476,7 +1493,8 @@
     return n;
   }
   function toggleOptional(i){
-    var sl=(pres.slides||[])[i]; if(!sl) return;
+    var sl=(pres.slides||[])[i],ix=filmMeant(i); if(!sl) return;
+    if(ix.length>1){optSlides(ix);return;}
     if(sl.opt) delete sl.opt; else sl.opt=1;
     markDirty();renderFilm();
     toast(sl.opt?'Optional \u2014 "Running late" will skip it'
@@ -1486,7 +1504,8 @@
      and with its number, and the show goes straight past it. This differs
      from Optional, which plays unless you are running late. */
   function toggleSlideHidden(i){
-    var sl=(pres.slides||[])[i]; if(!sl) return;
+    var sl=(pres.slides||[])[i],ix=filmMeant(i); if(!sl) return;
+    if(ix.length>1){hideSlides(ix);return;}
     if(sl.hide) delete sl.hide; else sl.hide=1;
     markDirty();renderFilm();
     if(typeof syncHomeDoors==='function') syncHomeDoors();
@@ -1496,23 +1515,44 @@
   /* In one show, out of one show. A slide naming no shows is in every one,
      and the menu ticks every one. The toggle therefore starts from every
      show the slide is in, so clicking a ticked show removes it from that
-     show only. */
+     show only. Several picked slides all go in, or, when every one is in
+     already, all come out. */
   function toggleSlideCut(i,id){
-    var sl=(pres.slides||[])[i]; if(!sl||!id||!hasCut(id)) return;
-    var c=(sl.cuts&&sl.cuts.length)
-      ?sl.cuts.filter(function(x){return x!==CUT_NONE;})
-      :cutList().map(function(x){return x.id;});
-    var at=c.indexOf(id);
-    if(at>=0) c.splice(at,1); else c.push(id);
-    /* in every show again: back to naming none */
-    if(cutList().every(function(x){return c.indexOf(x.id)>=0;})) c=[];
-    /* in none of them (the only show, say): said so, since naming none
-       means every show */
-    else if(!c.length) c=[CUT_NONE];
-    /* an empty list means "every cut", so it is dropped rather than
-       stored — the same empty-is-absent rule sections and styles use */
-    if(c.length) sl.cuts=c; else delete sl.cuts;
+    if(!id||!hasCut(id)) return;
+    var ss=filmMeant(i).map(function(k){return (pres.slides||[])[k];})
+      .filter(Boolean);
+    var out=ss.every(function(sl){return inCut(sl,id);});
+    ss.forEach(function(sl){
+      if(inCut(sl,id)!==out) return;
+      var c=(sl.cuts&&sl.cuts.length)
+        ?sl.cuts.filter(function(x){return x!==CUT_NONE;})
+        :cutList().map(function(x){return x.id;});
+      var at=c.indexOf(id);
+      if(at>=0) c.splice(at,1); else c.push(id);
+      /* in every show again: back to naming none */
+      if(cutList().every(function(x){return c.indexOf(x.id)>=0;})) c=[];
+      /* in none of them (the only show, say): said so, since naming none
+         means every show */
+      else if(!c.length) c=[CUT_NONE];
+      /* an empty list means "every cut", so it is dropped rather than
+         stored — the same empty-is-absent rule sections and styles use */
+      if(c.length) sl.cuts=c; else delete sl.cuts;
+    });
     markDirty();renderFilm();
+  }
+  /* A jump in the show (its number, the map, Home, a link): the slide from
+     its start, with nothing shown that a click brings in, even when it is
+     an earlier slide or the one already there. */
+  function goFresh(n){
+    if(mode!=='view'){go(n);return;}
+    if(n===cur){
+      showEndSet(false);
+      if(!revealCount) return;
+      revealCount=0;renderSlide();presenterSync();autoArm();
+      return;
+    }
+    advFresh=true;
+    try{go(n);}finally{advFresh=false;}
   }
   function go(n){
     var prev=cur;
@@ -1521,12 +1561,14 @@
     autoStop();
     cur=Math.max(0,Math.min(pres.slides.length-1,n));
     if(cur===prev) return;   /* clamped no-op: keep build + selection state */
+    /* what a message said of the last slide does not follow the show */
+    if(mode==='view') toastAway();
     /* presenting: where the show now stands in this slide's part */
     if(typeof partShowNote==='function') partShowNote();
     /* and, into another presentation, the talk's way across */
     if(typeof pzCross==='function') pzCross(prev);
     /* stepping back into a slide shows it fully built; forward starts fresh */
-    /* unless the show has gone round to its start */
+    /* unless the show has gone round to its start, or jumped (goFresh) */
     revealCount=(mode==='view'&&cur<prev&&!advFresh)?buildsForSlide(cur):0;
     /* A Zoom in on the last click would stay on the stage while the next
        slide is built, and .deck-stage's transform transition would play
@@ -1741,7 +1783,7 @@
      again. */
   function showEndIs(){var e=$('#show-end');return !!e&&!e.hidden;}
   function showEndSet(on){
-    var e=$('#show-end');
+    var e=$('#show-end'),was=showEndIs();
     if(!e){
       if(!on) return;
       e=document.createElement('div');e.id='show-end';e.className='show-end';
@@ -1752,6 +1794,8 @@
       deckEl.appendChild(e);
     }
     e.hidden=!on;
+    /* the presenter window says so too, after a move that follows */
+    if(was!==!!on) setTimeout(presenterSync,0);
   }
   function backStep(){
     autoStop();
@@ -1794,6 +1838,7 @@
     if(nm===pres.name){apply(pres);markDirty();renderPresRow();}
     var hit=false;
     if(nm!==pres.name){
+      nbAdopt(nm);
       projectPres.forEach(function(p){
         if(p.name===nm){apply(p);hit=true;}});
       nbPres.forEach(function(p){
@@ -1803,6 +1848,7 @@
         try{
           var d=JSON.parse(raw);apply(d);
           draftSet(nm,JSON.stringify(d));hit=true;
+          fileStale(nm);
         }catch(e){}
       }
       if(hit&&APP.mode==='app') scheduleAutosave();
@@ -1984,7 +2030,7 @@
     t.appendChild(del);
     action.addEventListener('click',function(){
       if(isCur&&!deckEl.hidden) return;
-      if(vwOpen) return;              /* already the open custom view */
+      if(vwOpen&&(!isView||viewShown())) return;   /* already on screen */
       if(pb){projTabShow(pb,'d:'+nm);return;}
       choosePresentation(nm);
     });
@@ -2401,10 +2447,13 @@
         var cap=document.createElement('figcaption');
         var t='';
         try{t=slideHeading(s)||slideTitle(s)||'';}catch(err){t='';}
-        /* a logbook's words run through its pages, so a page is not an
-           "empty slide" */
-        if(t==='empty slide'&&typeof isLogbook==='function'&&isLogbook()) t='';
-        var num=document.createElement('b');num.textContent=String(slideNo(i));
+        /* a logbook's words run through its pages, and a board is one
+           page, so neither has an "empty slide" */
+        var board=typeof isStarboard==='function'&&isStarboard();
+        if(t==='empty slide'&&(board
+           ||typeof isLogbook==='function'&&isLogbook())) t='';
+        var num=document.createElement('b');
+        num.textContent=board?'':String(slideNo(i));
         cap.appendChild(num);
         cap.appendChild(document.createTextNode(' '+t));
         cap.title=t;
@@ -2729,8 +2778,9 @@
     allSaved().forEach(function(p){
       if(ex.indexOf(p.name)<0||open.indexOf(p.name)>=0) add(p.name);});
     draftNames().forEach(add);
-    /* (with the editor shut, a file nothing keeps is no file) */
-    if(pres&&!deckEl.hidden) add(pres.name);
+    /* (with the editor shut, or a project's own page over it, a file
+       nothing keeps is no file) */
+    if(pres&&!deckEl.hidden&&!projPageKey) add(pres.name);
     return names.map(presentationSummary).filter(Boolean);
   }
   /* A modifier click on a library row puts the presentation on the open
@@ -2814,6 +2864,7 @@
       });
     });
     hubRowAct(b,'minus','Delete \u201c'+p.name+'\u201d for good',function(){
+      if(fdpDeleteOwned(p.name,renderPresentationHub)) return;
       askDeleteDeck(p.name,function(){
         if(typeof deletePresByName==='function') deletePresByName(p.name);
         renderPresentationHub();
@@ -3368,6 +3419,7 @@
             renderPresTabs();renderDeckPresentationDrawer();
           }],
           [bic('minus'),'Delete “'+nm+'” for good',function(){
+            if(fdpDeleteOwned(nm,renderDeckPresentationDrawer)) return;
             askDeleteDeck(nm,function(){
               if(typeof deletePresByName==='function') deletePresByName(nm);
               renderDeckPresentationDrawer();
@@ -3683,6 +3735,7 @@
     window.SemApp.deckRecentDrop=dropRecentPresentation;
     /* a Home row's bin: the one delete question, as the File menu asks */
     window.SemApp.deckDelete=function(nm,then){
+      if(fdpDeleteOwned(nm,then)) return;
       askDeleteDeck(nm,function(){deletePresByName(nm);if(then) then();});
     };
     renderPresentationHub();renderDeckPresentationDrawer();
@@ -3750,7 +3803,7 @@
       lsSet(PFX+'last',nm);
       loadPresentation(nm);
       cur=openSlideOf(nm,(pres.slides||[]).length);activePane=-1;
-    }
+    } else setTimeout(fileLook,0);   /* its file may be newer */
     noteSessionOpen(nm);   /* it is open now, whichever kind it is */
     /* a custom view is edited in the document; a deck on the slide stage */
     if(isViewPres(pres)){openCustomView();return;}
@@ -3990,9 +4043,37 @@
           noteRecentPresentation(name);
       });
   }
+  /* the view is what is on screen: its bar is up, and neither Home nor a
+     group's page is over it */
+  function viewShown(){
+    var c=document.body.classList;
+    return c.contains('styling')&&!c.contains('welcoming')
+      &&!c.contains('group-viewing');
+  }
+  /* A view shows its notebook, so with that one closed there is nothing to
+     show: the message says which notebook, and opens it where it is known.
+     The view follows once the notebook is open (viewNbOpened). */
+  var viewWaits='';
+  function viewNbShut(){
+    var A=window.SemApp||{},nm=pres.name,nb=pres.nb;
+    var go=typeof A.nbAgain==='function'?A.nbAgain(nb):null;
+    var msg='\u201c'+nm+'\u201d is a view of the notebook '+nb
+      +', which is not open';
+    if(!go){toast(msg+': open the notebook first',8000);return;}
+    toastActs(msg,[['Open '+nb,function(){viewWaits=nm;go();}]]);
+  }
+  function viewNbOpened(stem){
+    if(!viewWaits||!pres||pres.name!==viewWaits||pres.nb!==stem) return;
+    viewWaits='';
+    /* after its tab is wired and wearing its own layout */
+    setTimeout(function(){
+      if(isViewPres(pres)&&pres.nb===stem) openCustomView();},0);
+  }
   function openCustomView(){
     var A=window.SemApp||{};
     closeDeck();                     /* the document, not the slide stage */
+    if(pres.nb&&!(A.shells&&A.shells[pres.nb])){
+      renderPresTabs();status();viewNbShut();return;}
     if(pres.nb&&A.shells&&A.shells[pres.nb]&&A.activate)
       A.activate(pres.nb);
     if(pres.view&&A.applySnapshot)
@@ -4007,6 +4088,11 @@
     renderPresTabs();
   }
   window.SemApp.viewClose=closeCustomView;
+  /* the bar goes and the tab stays, as any other tab does when it is left */
+  window.SemApp.viewAside=function(){
+    if(isViewPres(pres)) noteSessionOpen(pres.name);
+    closeCustomView();
+  };
   function newPoster(){
     tplWas='blank';
     var n2=1,name='poster';
@@ -4022,7 +4108,8 @@
        put there. */
     s.annots=[];
     deckLeaving();
-    pres={name:name,slides:[s],page:'a0p',tokens:{c:{page:'#ffffff'}}};
+    pres={name:name,slides:[s],page:'a0p',scale:posterScale(),
+      tokens:{c:{page:'#ffffff'}}};
     source='auto';
     cur=0;activePane=-1;
     openDeck('edit');
@@ -4528,6 +4615,10 @@
     applyCrop(b,a);
     if(a.crop) box.classList.add('an-cropped');
     box.appendChild(b);
+    /* a Plotly figure nobody has drawn yet, as a picture */
+    $$('.plotly-embed[data-plotly]',b).forEach(function(d){
+      if(!d.firstElementChild&&!d.closest('.figpage:not(.current)'))
+        plotStill(d).then(function(u){if(u) plotStillPut(d,u);});});
     /* a cell's corrections on its pictures alone */
     var pfc=pfxCss(a);
     if(pfc) $$('img',box).forEach(function(m){m.style.filter=pfc;});
@@ -5167,7 +5258,7 @@
     wellHold(ci,a,['color','txcol','bg','bgc','bgcol','fill','fillc',
       'grad','fp'],dgWrite);
     ci.addEventListener('input',function(){
-      (isFill?fillMut(ci.value):textMut(ci.value))(a);
+      (isFill?fillMut(ci.value):textMut(ci.value,inkOf(a)))(a);
       ci.classList.remove('dgt-unset','dgt-nofill');
       markDirty();refresh();
     });
@@ -5226,7 +5317,7 @@
     sel.value=r.a.font||'';
     sel.title='Typeface of this box. Default is the style’s own';
     sel.addEventListener('click',function(e){e.stopPropagation();});
-    sel.addEventListener('keydown',function(e){e.stopPropagation();});
+    sel.addEventListener('keydown',keysHeld);
     sel.addEventListener('change',function(){
       if(sel.value) r.a.font=sel.value; else delete r.a.font;
       dgWrite();
@@ -6931,6 +7022,13 @@
        alone) and lit for its own page (the strip would otherwise take
        .page-light from whichever slide is current). */
     slideContext(d,s);
+    /* what the slide master puts behind it */
+    var ms=mastSynth(mastOf(s));
+    if(ms){
+      var md=miniDiagram(ms);
+      md.className='mini-mast';md.removeAttribute('style');
+      d.appendChild(md);
+    }
     var annots=s.annots||[];
     if(s.layout!=='title'&&!annots.length){
       var e=document.createElement('span');
@@ -6946,7 +7044,7 @@
     /* arrows go last so they sit on top, exactly as on the canvas */
     var arrows=[];
     annots.forEach(function(a,i){
-      if(!a||a.hide) return;
+      if(!a||a.hide||(a.priv&&mode==='view'&&!privCtx)) return;
       if(a.k==='arrow'){arrows.push(a);return;}
       /* the slot's outline shows its shape in a thumbnail; its semantic
          label is not ghost copy on the miniature either */
@@ -7157,6 +7255,8 @@
        next one after an A1 landscape is an A1 landscape */
     var from=pres.slides[cur];
     if(from&&from.page) ns.page=from.page;
+    /* and its slide master */
+    if(mastOf(from)) ns.mast=from.mast;
     /* The layout you last chose. A new slide arrives laid out as the last
        one you picked a layout for was, and a deck that has never picked one
        starts with a title, a panel and text. Blank is still one pick

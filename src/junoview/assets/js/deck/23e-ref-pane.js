@@ -366,7 +366,6 @@
   function rpRemove(k,r){
     var kind=(typeof bibSrcKind==='function')?bibSrcKind(k):'own';
     var own=bibOf(),from=r.w.name;
-    function done(){markDirty();renderSlide();citePaneSync();}
     if(kind==='global'){
       askYes({title:'Remove “'+k+'” from Global?',
         what:'Removed from Global for every file. Files that cite it keep their copy.',
@@ -374,11 +373,13 @@
         if(y===true) rlDrop(k);});
       return;
     }
-    if(kind==='carried'){delete pres.bibg[k];done();return;}
+    if(kind==='carried'){
+      citeLibStep(function(){delete pres.bibg[k];});return;}
     function drop(){
-      if(own[k]) delete own[k];
-      else if(typeof projBibDrop==='function') projBibDrop(k);
-      done();
+      citeLibStep(function(){
+        if(own[k]) delete own[k];
+        else if(typeof projBibDrop==='function') projBibDrop(k);
+      });
     }
     if(!r.n){drop();return;}
     askYes({title:'Remove “'+k+'”?',

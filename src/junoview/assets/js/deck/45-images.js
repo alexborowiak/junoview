@@ -106,11 +106,11 @@
           /* The original moves with the picture. Only a.src was replaced, so
              a.okey would go on naming the bytes of the file as first
              inserted, and every export that swaps originals in would put
-             the old picture on the page. */
+             the old picture on the page. The old bytes stay in the store:
+             Undo brings back the picture they belong to. */
           var was=e.a.okey;
           if(r.full&&r.full!==src) keepOriginal(e.a,r.full);
           else if(was) delete e.a.okey;
-          if(was&&was!==e.a.okey){try{idbDel(was);}catch(err){}}
         }).catch(function(){
           lost.push({si:e.si,name:e.a.fname||'a picture'});
         });
@@ -598,7 +598,8 @@
     list.innerHTML='';
     var rows=imgSurvey(cur);
     if(!rows.length){
-      list.innerHTML='<div class="selpane-empty">None on this slide.</div>';
+      list.innerHTML='<div class="selpane-empty">None on this '
+        +(isStarboard()?'board':'slide')+'.</div>';
       return;
     }
     rows.forEach(function(r){list.appendChild(imgRow(r));});
@@ -616,8 +617,8 @@
       var d=document.createElement('details');d.className='img-sec';
       d.open=true;
       var sm=document.createElement('summary');
-      sm.textContent='Slide '+slideNo(si)+' — '
-        +(String(slideTitle(s)||'').trim()||'untitled').slice(0,60)
+      sm.textContent=(isStarboard()?'Board':'Slide '+slideNo(si)+' — '
+        +(String(slideTitle(s)||'').trim()||'untitled').slice(0,60))
         +', '+rows.length;
       d.appendChild(sm);
       var grid=document.createElement('div');grid.className='img-rows';
@@ -628,8 +629,8 @@
       body.appendChild(d);
     });
     var sub=$('#img-ov-sub');
-    if(sub) sub.textContent=total?(total+' on '+withAny+' slide'
-      +(withAny===1?'':'s')):'';
+    if(sub) sub.textContent=!total?'':total+' on '+(isStarboard()?'the board'
+      :withAny+' slide'+(withAny===1?'':'s'));
     if(!total)
       body.innerHTML='<div class="selpane-empty">No pictures in this '
         +(kindWord(presKind(pres))||'presentation')+'.</div>';
@@ -855,6 +856,11 @@
        than the picture landing centred at a size of its own. objInto is
        cleared by takeObjInto either way. */
     var into=takeObjInto();
+    if(!into&&!(link&&link.kp)){
+      into=panelWaiting('picture');
+      /* the picture's own shape, as large as the panel holds */
+      if(into&&!into.want) into.want='picture';
+    }
     if(into){
       frameTake(into,src,ar,s);
       if(link&&link.key){into.fkey=link.key;into.fname=link.name||'';}
@@ -874,8 +880,8 @@
     if(ar&&lr&&lr.height){h=w*(lr.width/lr.height)*ar;}
     h=Math.max(8,Math.min(86,h));
     s.annots=s.annots||[];
-    var img={k:'image',x:Math.max(2,50-w/2),
-      y:Math.max(2,50-h/2),w:w,h:h,src:src};
+    var at=(typeof sbDropTake==='function'&&sbDropTake(w,h))||roomSpot(w,h);
+    var img={k:'image',x:at.x,y:at.y,w:at.w,h:at.h,src:src};
     /* the link, when the browser gave us a real handle to keep */
     if(link&&link.key){img.fkey=link.key;img.fname=link.name||'';}
     if(link&&link.pf) img.pf=link.pf;
@@ -1516,6 +1522,17 @@
     var a=s&&(s.annots||[])[i];
     return (a&&a.k==='cell'&&!a.ref)?a:null;
   }
+  /* The empty panel something new goes into when no frame asked for it:
+     the one selected, or else the first of the slide's layout that has
+     room for `kind`. A brand kit's logo is not put in one. */
+  function panelWaiting(kind){
+    var s=pres.slides[cur],an=(s&&s.annots)||[];
+    function ok(a){return !!a&&a.k==='cell'&&!a.ref&&!a.hide;}
+    var on=typeof selAnnot==='number'?an[selAnnot]:null;
+    if(ok(on)) return on;
+    return an.filter(function(a){
+      return ok(a)&&a.slot&&(!a.want||a.want===kind);})[0]||null;
+  }
   /* Aim the next picture at an empty frame: frame `a` again after a wait
      (a project file being written; found by itself, as its index may have
      moved), or else the selected frame, so a picture pasted while an empty
@@ -1781,6 +1798,14 @@
     menu.hidden=false;
     if(btn&&btn.setAttribute) btn.setAttribute('aria-expanded','true');
     overlayStack.push({btn:btn,menu:menu});
+    /* a ribbon row that slides is a scroll box, which would cut a menu
+       hung from its button, and one near the window's edge would run past
+       it; once floated a menu is always placed anew */
+    var bar=btn&&menu.closest&&menu.closest('#edit-tools');
+    if(bar&&(menu._slid||getComputedStyle(menu).position==='absolute'
+       &&(bar.classList.contains('rbn-slides')
+         ||menu.getBoundingClientRect().right>window.innerWidth-4))){
+      menu._slid=true;floatMenu(btn,menu);}
     overlaySync();
   }
   function overlayHide(menu){
@@ -1929,13 +1954,21 @@
      ends, as in any program's menus; from the menu's own button Down goes
      to the first row. A field in the menu keeps its own arrows. */
   function overlayArrowKey(e){
+    if(overlayNow) menuArrowKey(e,overlayNow.menu,overlayNow.btn);
+  }
+  /* `btn` is the menu's button. With the keyboard on the slide, or on
+     nothing, the open menu takes the arrows: they must not move what is
+     selected behind it. A menu at the pointer (floatAt) has no button and
+     takes them wherever the keyboard was. */
+  function menuArrowKey(e,m,btn){
     var k=e.key;
-    if(!overlayNow||e.altKey||e.ctrlKey||e.metaKey) return;
+    if(e.altKey||e.ctrlKey||e.metaKey) return;
     if(k!=='ArrowDown'&&k!=='ArrowUp'&&k!=='Home'&&k!=='End') return;
-    var m=overlayNow.menu,a=document.activeElement;
+    var a=document.activeElement;
     if(!m||m.hidden||!a) return;
     var inMenu=m.contains(a);
-    if(!inMenu&&a!==overlayNow.btn) return;
+    if(inMenu?!!a.closest('.ck-grid'):(btn&&a!==btn
+      &&a!==document.body&&a.id!=='deck-stage')) return;
     if(inMenu&&(a.isContentEditable||(/^(textarea|select)$/i.test(a.tagName))
        ||(a.tagName==='INPUT'&&!/^(radio|checkbox|button)$/.test(a.type))))
       return;
@@ -2000,6 +2033,100 @@
       sheetClose(sh);
     },true);
   }
+  /* ---- The keyboard stays with what is in front ----
+     The page behind an open sheet or dialog is covered but not inert, and
+     a menu or panel sits at the end of the page, far from its button in
+     Tab's order. So a Tab that lands on something the sheet covers goes to
+     the sheet's first control (Shift+Tab: its last), and Tab goes round an
+     open menu and its button. A control drawn over the sheet keeps the
+     keyboard. Escape that closes a sheet, or Enter on its Close or Cancel,
+     gives the keyboard back to the control it was opened from. */
+  var KEY_SHEETS=SHEETS+',.aa-dlg,.eq-dlg,'
+    +'.deck-overview,.deck-dlg,.col-pick,.pfp-pop,.jn-modal,'
+    +'.auto-slides-dialog,.presentation-hub,.opendlg';
+  var keyTab=0,                    /* 1 or -1 while a Tab is being done */
+    keyOut=null;                   /* the last control used behind a sheet */
+  function keyStops(box){
+    return [].slice.call(box.querySelectorAll('button,a[href],input,select,'
+      +'textarea,summary,[tabindex],[contenteditable="true"]'))
+      .filter(function(n){
+        return !n.disabled&&n.tabIndex>=0&&n.getClientRects().length>0
+          &&getComputedStyle(n).visibility!=='hidden';});
+  }
+  /* the sheet drawn over the middle of the window */
+  function keySheet(){
+    var t=document.elementFromPoint(window.innerWidth/2,window.innerHeight/2);
+    return t&&t.closest?t.closest(KEY_SHEETS):null;
+  }
+  function keyCovered(t,sheet){
+    var r=t.getBoundingClientRect(),
+      h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return !h||h===sheet||sheet.contains(h);
+  }
+  function keyFocus(e){
+    var t=e.target;
+    if(!t||t.nodeType!==1) return;
+    var sheet=keySheet(),dir=keyTab;
+    if(!sheet) keyOut=t;
+    if(!dir) return;
+    keyTab=0;
+    var o=overlayNow,to=null,st;
+    if(sheet){
+      if(sheet.contains(t)||!keyCovered(t,sheet)) return;
+      st=keyStops(sheet);
+      to=st[dir>0?0:st.length-1];
+    } else if(o&&!o.menu.hidden&&o.btn&&o.btn.isConnected
+        &&!o.menu.hasAttribute('data-stays')){
+      if(overlayStack.some(function(x){return x.menu.contains(t);})) return;
+      var was=e.relatedTarget;
+      if(was&&o.menu.contains(was)) to=o.btn;
+      else if(was===o.btn){
+        st=keyStops(o.menu);to=st[dir>0?0:st.length-1];}
+    }
+    if(to&&to!==t) try{to.focus();}catch(err){}
+  }
+  /* From the last control the browser would leave the page: round to the
+     first, or to the menu's button. (Tab is a character in a textarea.) */
+  function keyRound(e,dir){
+    var a=document.activeElement,o=overlayNow,sheet=keySheet(),
+      box=sheet||(o&&!o.menu.hidden&&o.btn&&o.btn.isConnected
+        &&!o.menu.hasAttribute('data-stays')?o.menu:null);
+    if(!box||!a||!box.contains(a)||a.tagName==='TEXTAREA'
+      ||a.isContentEditable) return;
+    var st=keyStops(box);
+    if(a!==st[dir>0?st.length-1:0]) return;
+    e.preventDefault();
+    (sheet?st[dir>0?0:st.length-1]:o.btn).focus();
+  }
+  function keyBoot(){
+    window.addEventListener('keydown',function(e){
+      if(e.key==='Tab'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+        keyTab=e.shiftKey?-1:1;
+        setTimeout(function(){keyTab=0;},0);
+        keyRound(e,keyTab);
+        return;
+      }
+      var a=document.activeElement;
+      if(e.key!=='Escape'&&!((e.key==='Enter'||e.key===' ')&&a
+        &&a.tagName==='BUTTON'&&(/-(close|cancel|x)$/.test(a.id)
+          ||/^\s*(Close|Cancel)\s*$/.test(a.getAttribute('aria-label')
+            ||a.textContent)))) return;
+      var sheet=keySheet(),to=keyOut;
+      if(!sheet||!to) return;
+      /* a button's Enter is its click, and Space clicks as it comes up */
+      setTimeout(function(){
+        /* (a control just hidden is still the active one until the page
+           is next drawn) */
+        var n=document.activeElement;
+        if((n&&n!==document.body&&n.getClientRects().length)||keySheet()
+          ||!to.isConnected||to.isContentEditable||to.disabled||!to.getClientRects().length)
+          return;
+        if(typeof lbCaretBack==='function'&&lbCaretBack()) return;
+        try{to.focus();}catch(err){}
+      },e.key===' '?160:0);
+    },true);
+    document.addEventListener('focusin',keyFocus,true);
+  }
   /* Open/close for the worded dropdowns below and the drawn ones (line
      style, weight, ends, route): registration with the overlay owner,
      which makes every wired menu exclusive and keeps aria-expanded
@@ -2045,7 +2172,7 @@
   /* ---- crop-to-shape dropdown (images + notebook cells) ---- */
   /* ---- Drag-to-trim ----
      Rectangle with no insets is the uncropped state, so picking it from
-     the menu would do nothing. Trim mode shows four edge handles on the
+     the menu would do nothing. Trim mode shows edge and corner handles on the
      selected frame instead; dragging writes a.crop insets live, and Esc
      or reselecting leaves the mode. ---- */
   var cropMode=false;
@@ -2057,13 +2184,23 @@
     if(ended) cropFinish();
     var l=stage.querySelector('.annot-layer');
     if(l&&pres.slides[cur]){renderAnnots(l,pres.slides[cur]);paintSel(l);}
-    if(on) toast('Drag the edge handles to trim. Esc to finish.');
+    if(on) toast(CROP_SAYS);
+    cropLook();
+  }
+  var CROP_SAYS='Drag the edges or corners to trim. Enter finishes.';
+  /* Crop is lit while the handles are out, and what it says to do goes
+     with them */
+  function cropLook(){
+    var b=$('#fmt-crop'),t=$('#deck-toast');
+    if(b){b.classList.toggle('on',cropMode);
+      b.setAttribute('aria-pressed',cropMode?'true':'false');}
+    if(!cropMode&&t&&t.textContent===CROP_SAYS) t.hidden=true;
   }
   /* the ways OUT that are not setCropMode -- selecting something else,
      arming a tool -- end the trim the same way; they re-render anyway */
   function cropModeOff(){
     if(!cropMode) return;
-    cropMode=false;cropFinish();
+    cropMode=false;cropFinish();cropLook();
   }
   /* ---- A finished crop is the frame ----
      A picture's trim is edited on the whole picture (cropBegin puts the
@@ -2773,11 +2910,11 @@
     var hc=(wc/100*pw*(hmm/wmm))/ph*100;
     if(hc>60){hc=60;wc=(hc/100*ph*(wmm/hmm))/pw*100;}
     var gap=2,x,y,side;
-    if(ax+aw+gap+wc<=100){x=ax+aw+gap;side='right';}
+    if(isStarboard()||ax+aw+gap+wc<=100){x=ax+aw+gap;side='right';}
     else if(ax-gap-wc>=0){x=ax-gap-wc;side='left';}
     else {x=Math.max(0,Math.min(100-wc,ax));side='below';}
     y=(side==='below')?Math.min(100-hc,ay+ah+gap)
-      :Math.max(0,Math.min(100-hc,ay+ah/2-hc/2));
+      :pageKeep(ay+ah/2-hc/2,0,100-hc);
     var rx=ax+aw*win.x/100,ry=ay+ah*win.y/100,rw=aw*win.w/100,rh=ah*win.h/100;
     var col='#39a9c0';
     var outline={k:'rect',x:rx,y:ry,w:rw,h:rh,color:col};
@@ -2886,10 +3023,11 @@
       if(a.flipV&&(v==='t'||v==='b')) return v==='t'?'b':'t';
       return v;
     }
-    ['t','r','b','l'].forEach(function(side){
+    /* a corner grip trims the two edges it joins */
+    ['t','r','b','l','tl','tr','bl','br'].forEach(function(side){
       var h=document.createElement('div');
       h.className='an-crop-h an-crop-'+side;
-      var c2=a.crop||{},key=msd(side);
+      var c2=a.crop||{};
       /* Each grip sits at the middle of the part kept: the side grips half
          way down the kept part, the top and bottom grips half way across
          it. A grip is redrawn on every move, so each follows the others'
@@ -2898,11 +3036,13 @@
         ct=+c2[msd('t')]||0,cb=+c2[msd('b')]||0;
       if(side==='t'||side==='b') h.style.left=(cl+(100-cl-cr)/2)+'%';
       if(side==='l'||side==='r') h.style.top=(ct+(100-ct-cb)/2)+'%';
-      if(side==='t') h.style.top=ct+'%';
-      if(side==='b') h.style.bottom=cb+'%';
-      if(side==='l') h.style.left=cl+'%';
-      if(side==='r') h.style.right=cr+'%';
-      h.title='Trim the '+({t:'top',r:'right',b:'bottom',l:'left'})[side]+' edge';
+      var on=side.split('');
+      on.forEach(function(e){
+        h.style[{t:'top',b:'bottom',l:'left',r:'right'}[e]]
+          ={t:ct,b:cb,l:cl,r:cr}[e]+'%';});
+      h.title='Trim the '+on.map(function(e){
+        return {t:'top',r:'right',b:'bottom',l:'left'}[e];}).join(' ')
+        +(on.length>1?' corner':' edge');
       h.addEventListener('pointerdown',function(ev){
         ev.stopPropagation();ev.preventDefault();
         /* the rect first: the shape-drop below re-renders and detaches
@@ -2919,12 +3059,14 @@
           var dx=e2.clientX-cx,dy=e2.clientY-cy;
           var lx=(dx*Math.cos(th)-dy*Math.sin(th)+bw/2)/bw*100,
             ly=(dx*Math.sin(th)+dy*Math.cos(th)+bh/2)/bh*100;
-          var v=side==='t'?ly:side==='b'?100-ly:side==='l'?lx:100-lx;
-          /* A handle may go up to the opposite trim, leaving CROP_KEEP
-             percent of the picture. */
-          v=Math.max(0,Math.min(cropRoom(a,key),Math.round(v*10)/10));
           a.crop=a.crop||{};
-          if(v) a.crop[key]=v; else delete a.crop[key];
+          on.forEach(function(e){
+            var v=e==='t'?ly:e==='b'?100-ly:e==='l'?lx:100-lx,key=msd(e);
+            /* A handle may go up to the opposite trim, leaving CROP_KEEP
+               percent of the picture. */
+            v=Math.max(0,Math.min(cropRoom(a,key),Math.round(v*10)/10));
+            if(v) a.crop[key]=v; else delete a.crop[key];
+          });
           renderAnnots(layer,s2);paintSel(layer);
         }
         function up(){
@@ -3285,11 +3427,13 @@
     if(/^(next|prev|goto|part)$/.test(msg.do)) advTouched();
     if(msg.do==='next') advance();
     else if(msg.do==='prev') backStep();
-    else if(msg.do==='goto'&&typeof msg.n==='number') go(msg.n);
+    else if(msg.do==='goto'&&typeof msg.n==='number') goFresh(msg.n);
     /* the part before or after, from the presenter window */
     else if(msg.do==='part'&&(msg.dir===1||msg.dir===-1)) partJump(msg.dir);
     else if(msg.do==='timer'){
-      if(msg.act==='reset'){presStart=Date.now();presPaused=0;presPauseAt=0;
+      if(msg.act==='reset'){
+        if(presPauseAt&&typeof narrPause==='function') narrPause(false);
+        presStart=Date.now();presPaused=0;presPauseAt=0;
         rehResume();}
       else if(msg.act==='pause'&&!presPauseAt){
         presPauseAt=Date.now();rehPause();
@@ -3322,6 +3466,11 @@
     }
     presenterPush();
   }
+  /* the scale that fits a buildSlideNode page into a box w by h */
+  function slideNodeK(node,w,h){
+    return Math.min(w/(parseFloat(node.style.width)||960),
+      h/(parseFloat(node.style.height)||540));
+  }
   /* one slide, rendered the way every other output renders it */
   /* `priv` is opt-in, so the default is the safe one: a render path added
      later shows nothing private unless it asks for it. */
@@ -3332,16 +3481,19 @@
     if(!sl) return null;
     var savedMode=mode,savedReveal=revealCount,savedCur=cur;
     var savedPriv=privCtx;
+    var savedSel=selAnnot,savedSet=selSet;
     privCtx=!!priv;
+    selAnnot=null;selSet=[];   /* what is selected is the editor's */
     mode='view';revealCount=(rv==null?99999:rv);cur=i;
     var host=document.createElement('div');
     host.className='jvp-slidehost';
     host.style.cssText='position:fixed;left:-99999px;top:0;'
       +'width:960px;height:540px;';
     document.body.appendChild(host);
-    /* [w, h] in pixels of the page's own shape, for a caller that shows
-       any page; everything else is drawn at 960 by 540 */
-    var wh=arguments[3]||[960,540];
+    /* [w, h] in pixels; left out, 540 tall in the slide's own page shape
+       (slideNodeK fits it to a box) */
+    var pg=pageOf(sl);
+    var wh=arguments[3]||[Math.round(540*pg.aw/pg.ah)||960,540];
     host.style.width=wh[0]+'px';host.style.height=wh[1]+'px';
     var el=document.createElement('div');
     el.className=(sl.layout==='title')?'slide slide-titlefree'
@@ -3355,7 +3507,7 @@
     host.appendChild(el);
     try{attachAnnots(el,sl);paintFurniture(el,i);}catch(err){}
     mode=savedMode;revealCount=savedReveal;cur=savedCur;
-    privCtx=savedPriv;
+    privCtx=savedPriv;selAnnot=savedSel;selSet=savedSet;
     host.removeChild(el);
     host.remove();
     return el;
@@ -3374,6 +3526,8 @@
        only after the last is it the next slide. Outside the show both are
        drawn whole. */
     var inShow=(mode==='view');
+    /* past the last slide the room has the end screen, and so has this */
+    var over=inShow&&showEndIs();
     var stops=inShow?slideStops(sl):0;
     var rvNow=inShow?revealCount:null;
     var nextClick=inShow&&revealCount<stops;
@@ -3387,14 +3541,14 @@
        the main thread the audience's screen runs on. */
     var nb=doc.getElementById('jvp-now'),xb=doc.getElementById('jvp-next');
     var pairKey=[cur,next,n,filmGen,deckGen,deckViewGen,rvNow,nextClick,
-      inkSig,
+      inkSig,over,
       nb?nb.clientWidth+'x'+nb.clientHeight:'',
       xb?xb.clientWidth+'x'+xb.clientHeight:''].join('|');
     var samePair=(doc._jvPair===pairKey&&doc._jvPres===pres);
     doc._jvPair=pairKey;doc._jvPres=pres;
     /* the two slide previews */
     var nlab=doc.getElementById('jvp-nextlab');
-    if(nlab) nlab.textContent=nextClick
+    if(nlab) nlab.textContent=over?'next leaves the show':nextClick
       ?('next click \u2014 '+(revealCount+1)+' of '+stops):'next slide';
     if(!samePair) [['jvp-now',cur,rvNow],
       ['jvp-next',nextClick?cur:next,nextClick?revealCount+1:(inShow?0:null)]]
@@ -3404,20 +3558,21 @@
       box.innerHTML='';
       /* The presenter view is the private one: the same slide is drawn
          twice, and only this copy carries the speaker's notes. */
-      var node=(pr[1]>=0&&pr[1]<n)?buildSlideNode(pr[1],true,pr[2]):null;
+      var node=(!over&&pr[1]>=0&&pr[1]<n)
+        ?buildSlideNode(pr[1],true,pr[2]):null;
       if(node){
         var im=doc.importNode(node,true);
         box.appendChild(im);
-        /* the node is built at a fixed 960x540 so its percentage geometry
-           has something real to measure against; it is scaled into
+        /* the node is built 540 tall so its percentage geometry has
+           something real to measure against; it is scaled into
            whatever box it lands in rather than re-rendered per size */
         var bw=box.clientWidth||480,bh=box.clientHeight||270;
-        var k=Math.min(bw/960,bh/540);
+        var k=slideNodeK(im,bw,bh);
         im.style.transform='scale('+(k||0.5).toFixed(4)+')';
         im.style.flex='none';
         /* motion shown in the room is mirrored here */
         if(pr[0]==='jvp-now'&&inShow&&typeof mopCopy==='function')
-          mopCopy(im,sl,960,540);
+          mopCopy(im,sl,parseFloat(im.style.width),540);
         /* the ink on the slide the room is looking at */
         if(pr[0]==='jvp-now'&&inkL.length&&typeof inkStrokeEl==='function'){
           var sv=doc.createElementNS(SVGNS,'svg');
@@ -3431,15 +3586,21 @@
           im.appendChild(sv);
         }
       }
-      else box.innerHTML='<div class="jvp-end">End of the show</div>';
+      else if(!over||pr[0]==='jvp-now')
+        box.innerHTML='<div class="jvp-end">End of the show</div>';
     });
     var nt=doc.getElementById('jvp-notes');
     /* Markdown, through the same notesHtml the editor previews. It
        escapes first and whitelists URL schemes, which makes it safe to
        show a deck that came from someone else. */
-    if(nt) nt.innerHTML=(sl.notes||'').trim()
-      ?notesHtml(sl.notes)
-      :'<p class="jvp-nonotes">No notes</p>';
+    if(nt){
+      nt.innerHTML=(sl.notes||'').trim()
+        ?notesHtml(sl.notes)
+        :'<p class="jvp-nonotes">No notes</p>';
+      /* another slide's notes start at their top */
+      var ntAt=(pres.name||'')+'|'+cur;
+      if(doc._jvNotesAt!==ntAt){doc._jvNotesAt=ntAt;nt.scrollTop=0;}
+    }
     var ct=doc.getElementById('jvp-count');
     if(ct) ct.textContent=(shownAt>=0?shownAt+1:0)+' / '+shown.length
       +(stops?', click '+revealCount+' of '+stops:'');
@@ -3483,6 +3644,8 @@
       bk.setAttribute('aria-pressed',blackOn?'true':'false');
       bk.textContent=blackOn?'Screen is black':'Black screen';
     }
+    var an=doc.getElementById('jvp-anims');
+    if(an) an.hidden=!(inShow&&talkNoBuilds);
     /* the button shows the state, like the show's own */
     var lb2=doc.getElementById('jvp-late');
     if(lb2){
@@ -3514,7 +3677,11 @@
       +'grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);'
       +'grid-template-rows:auto 1fr auto;gap:12px;height:100%;'
       +'box-sizing:border-box;padding:12px;}'
-      +'.jvp-bar{grid-column:1/-1;display:flex;align-items:center;gap:14px;}'
+      /* what does not fit on one row goes on to a second: in a small
+         window End show would be past its edge */
+      +'.jvp-bar{grid-column:1/-1;display:flex;flex-wrap:wrap;'
+      +'align-items:center;gap:8px 10px;}'
+      +'.jvp-bar>*{flex:none;white-space:nowrap;}'
       +'.jvp-b[aria-pressed="true"]{background:#c9573e;border-color:#c9573e;'
       +'color:#fff;}'
       /* the app's own lettering and buttons: the window is Junoview's,
@@ -3534,11 +3701,11 @@
       +'color:#7fd7c0;}'
       +'#jvp-adv{color:#fff;font-size:14px;white-space:nowrap;}'
       +'#jvp-adv:empty{display:none;}'
-      +'.jvp-sp{flex:1;}'
+      +'.jvp-sp,.jvp-bar>.jvp-sp{flex:1;}'
       +'.jvp-saves{font-size:13px;color:#8ea4b6;}'
       +'.jvp-saves:empty,#jvp-enough[hidden]{display:none;}'
       +'.jvp-b{font-family:var(--sans,system-ui);font-size:13px;'
-      +'padding:7px 13px;border-radius:7px;cursor:pointer;'
+      +'padding:7px 11px;border-radius:7px;cursor:pointer;'
       +'background:#ffffff0f;border:1px solid #ffffff2b;color:#dce6ee;}'
       +'.jvp-b:hover{border-color:var(--accent,#e8a33d);color:#fff;}'
       +'.jvp-b.primary{background:var(--accent,#e8a33d);'
@@ -3548,10 +3715,12 @@
       +'overflow:hidden;display:flex;align-items:center;'
       +'justify-content:center;min-height:0;min-width:0;}'
       +'.jvp-stage .slide{transform-origin:center center;}'
+      /* a placeholder nothing is in is not on the room's screen */
+      +'.jvp-stage .an-cell.empty,.jvp-thumb .an-cell.empty{display:none;}'
       +'.jvp-side{display:flex;flex-direction:column;gap:10px;min-height:0;'
       +'min-width:0;}'
       +'.jvp-nextwrap{flex:0 0 34%;display:flex;flex-direction:column;'
-      +'gap:4px;min-height:0;}'
+      +'gap:4px;min-height:0;}.jvp-nextwrap .jvp-stage{flex:1;}'
       +'.jvp-lab{font:600 12px system-ui,-apple-system,"Segoe UI",sans-serif;'
       +'color:#93a8ba;}.jvp-lab::first-letter{text-transform:uppercase;}'
       +'.jvp-notes{flex:1;min-height:0;overflow-y:auto;'
@@ -3625,6 +3794,8 @@
       +'<div class="jvp-bar">'
       +'<span class="jvp-clock" id="jvp-clock">0:00</span>'
       +'<span class="jvp-sub"><span id="jvp-count"></span>'
+      /* A in the show has no sign on the audience's screen: said here */
+      +'<span id="jvp-anims" hidden>Animations off</span>'
       /* how long until the slide, or its next click, comes by itself, in
          the clock's column: a separate chip pushes End show off a window
          1100 wide */
@@ -3686,6 +3857,11 @@
       +'<button class="jvp-b" id="jvp-gridx">Close</button></div>'
       +'<div class="jvp-cells" id="jvp-cells"></div></div>'
       +'</body></html>';
+  }
+  /* the window ends with the show, and with the page that drives it */
+  function presenterClose(){
+    if(presWin&&!presWin.closed) try{presWin.close();}catch(e){}
+    presWin=null;
   }
   function openPresenter(){
     if(presWin&&!presWin.closed){presWin.focus();presenterPush();return;}
@@ -3774,6 +3950,13 @@
     });
     var gridBox=d.getElementById('jvp-gridbox'),cells=d.getElementById('jvp-cells');
     var gridT=0;
+    /* a slide in its cell, a page narrower than 16:9 in the middle */
+    function gridFit(th){
+      var im=th.querySelector('.slide'); if(!im) return;
+      var tw=th.clientWidth||200,k=slideNodeK(im,tw,tw*9/16);
+      im.style.transform='scale('+k.toFixed(4)+')';
+      im.style.left=Math.max(0,(tw-k*parseFloat(im.style.width))/2)+'px';
+    }
     function gridShow(on){
       gridBox.classList.toggle('on',!!on);
       d.getElementById('jvp-grid').setAttribute('aria-pressed',(!!on).toString());
@@ -3797,14 +3980,12 @@
           c.appendChild(cap);
           (function(ix0,th0){
             c.onclick=function(){gridShow(false);send({jv:'cmd',do:'goto',n:ix0});};
+            cells.appendChild(c);     /* its width is read below */
             var node=buildSlideNode(ix0,true);
             if(node){
-              var im=d.importNode(node,true);th0.appendChild(im);
-              var k=(th0.clientWidth||200)/960;
-              im.style.transform='scale('+k.toFixed(4)+')';
+              th0.appendChild(d.importNode(node,true));gridFit(th0);
             }
           })(ix,th);
-          cells.appendChild(c);
         }
         if(at<list.length) gridT=w.setTimeout(more,0);
         else {var cc=cells.querySelector('.jvp-cell.cur');
@@ -3834,7 +4015,6 @@
     pb.onclick=function(){
       var paused=!!(presWin.__jvState&&presWin.__jvState.pauseAt);
       send({jv:'cmd',do:'timer',act:paused?'resume':'pause'});
-      pb.textContent=paused?'Pause':'Resume';
     };
     /* Type to find a slide. Built here because the popup has no script of
        its own: everything it does is wired from this side, which keeps
@@ -3955,14 +4135,22 @@
       else if(e.key==='ArrowLeft'||e.key==='PageUp'||(pk&&e.key==='ArrowUp')){
         e.preventDefault();send({jv:'cmd',do:'prev'});}
     });
-    w.addEventListener('beforeunload',function(){presWin=null;});
+    w.addEventListener('beforeunload',function(){
+      /* what it was pointing with goes from the room's screen too */
+      if(ptool) setPtool(ptool);
+      presWin=null;
+    });
+    window.addEventListener('pagehide',presenterClose);
     /* The window may be dragged to another screen and made full size
        after the slides were scaled for its opening size. presenterPush
        redraws the pair when its boxes change size; waiting until the
        dragging stops is soon enough. */
     var presRzT=0;
     w.addEventListener('resize',function(){
-      w.clearTimeout(presRzT);presRzT=w.setTimeout(presenterPush,150);});
+      w.clearTimeout(presRzT);presRzT=w.setTimeout(function(){
+        cells.querySelectorAll('.jvp-thumb').forEach(gridFit);
+        presenterPush();
+      },150);});
     /* the clock ticks in the presenter window, off state the main window
        owns - so pausing on either side agrees */
     w.setInterval(function(){
@@ -3971,6 +4159,9 @@
       if(tod) tod.textContent=new Date().toLocaleTimeString([],
         {hour:'2-digit',minute:'2-digit'});
       var sec=presElapsedSec(st,Date.now());
+      /* (Reset, and the end of the talk, set a stopped clock going) */
+      var pw=st.pauseAt?'Resume':'Pause';
+      if(pb.textContent!==pw) pb.textContent=pw;
       var cl=d.getElementById('jvp-clock');
       cl.textContent=Math.floor(sec/60)+':'+('0'+(sec%60)).slice(-2);
       var over=st.talk&&sec>st.talk*60;
@@ -4369,14 +4560,18 @@
      would be the same write. A section needs no such distinction, since
      nothing sits above it, so setSectionTrans still deletes. */
   function setTrans(i,kind){
-    var sl=(pres.slides||[])[i]; if(!sl) return;
-    if(kind==null) delete sl.trans; else sl.trans=String(kind);
+    var ix=filmMeant(i),n=ix.length;
+    if(!(pres.slides||[])[i]) return;
+    ix.forEach(function(k){
+      var sl=pres.slides[k];
+      if(kind==null) delete sl.trans; else sl.trans=String(kind);});
     markDirty();
     if(typeof transRibbonSync==='function') transRibbonSync();
     toast(kind==null
-      ?('This slide uses its section’s animation: '
-        +transLabel(transFor(i)).toLowerCase())
-      :('Slide animation: '+transLabel(kind).toLowerCase()));
+      ?((n>1?n+' slides use their':'This slide uses its')
+        +' section’s transition: '+transLabel(transFor(i)).toLowerCase())
+      :('Slide transition'+(n>1?', '+n+' slides':'')+': '
+        +transLabel(kind).toLowerCase()));
     if(i===cur) transPreview();
   }
   /* ---- The ribbon's controls for the above ----
@@ -4993,6 +5188,34 @@
       try{return JSON.parse(t);}catch(e){return null;}
     }).catch(function(){return null;});
   }
+  /* A copy of presentation `name` that is about to be lost from where it
+     was (its file, changed elsewhere, is written again; a newer file takes
+     its place), kept among its versions: on a branch of its own, `br`, or
+     where the presentation is in its history, unless the last version is
+     that very copy. Not through the queue (histRun): a save waits for
+     this, and the queue may be waiting for that save. */
+  function histKeepCopy(name,deck,br){
+    var K=vsKey(name),d=normPres(deep(deck));
+    d.name=name;
+    var txt=JSON.stringify(d);
+    return vsTake(K).then(function(){return vsPack(txt,true);})
+      .then(function(pk){
+        return vsIndex(K).then(function(rec){
+          var at=rec.ptr&&rec.ptr.h,last=rec.ix[rec.ix.length-1];
+          var e={id:'v'+(Date.now().toString(36))
+            +Math.random().toString(36).slice(2,5),at:Date.now(),
+            why:'saved',n:d.slides.length,len:txt.length};
+          if(rec.ix.some(function(x){return x.id===at;})){
+            e.p=at;
+            if(br||rec.ptr.br) e.br=br||rec.ptr.br;
+          }
+          return (br||!last?Promise.resolve(false):vsIs(K,last.id,pk,txt))
+            .then(function(same){
+              return same?null:vsAdd(K,[{e:e,pk:pk}],{sort:true});});
+        });
+      }).then(function(){
+        if(pres&&pres.name===name) hfLoad(name);});
+  }
   /* A deleted presentation's history goes with it. Kept under its name,
      it would become the history of the next presentation given that name
      (New picks the first free "presentation-N"), whose History would list
@@ -5408,8 +5631,10 @@
     });
     return out;
   }
-  /* put what a file carries into this browser's history of `name` */
-  function hfAdopt(name,h){
+  /* put what a file carries into this browser's history of `name`.
+     `stay`: the presentation here is not the file's, so it stays where it
+     is in its history */
+  function hfAdopt(name,h,stay){
     if(!name||!h||typeof h!=='object'||!Array.isArray(h.versions))
       return Promise.resolve(0);
     return histRun(function(){
@@ -5463,6 +5688,7 @@
           return vsAdd(K,items,{sort:true,ptr:function(ptr,byId){
             /* where the deck is: the file's place when it is the newer
                (the deck that opens is the file's), else as it was */
+            if(stay&&ptr) return ptr;
             var mine=ptr&&byId[ptr.h],theirs=byId[h.head];
             return (theirs&&(!mine||theirs.at>mine.at))
               ?{h:theirs.id,br:typeof h.br==='string'?h.br:(theirs.br||'')}

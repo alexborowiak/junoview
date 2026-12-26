@@ -13,7 +13,9 @@ tools/showcase_deck.py builds.
 
 from __future__ import annotations
 
+import base64
 import importlib.util
+import io
 import json
 import re
 import subprocess
@@ -331,9 +333,32 @@ def test_the_notebook_holds_what_the_builder_builds():
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "nb.ipynb"
             assert mod.main(["-o", str(out)]) == 0
-            assert out.read_bytes() == EXAMPLE.read_bytes()
+            built, kept = (f.read_text(encoding="utf-8")
+                           for f in (out, EXAMPLE))
     finally:
         sys.modules.pop("showcase_deck", None)
+    # the words and the layout to the letter; the pictures by what they
+    # show, because each version of Pillow packs the same picture its own way
+    assert _PICTURE.sub("", built) == _PICTURE.sub("", kept)
+    pairs = list(zip(_PICTURE.findall(built), _PICTURE.findall(kept),
+                     strict=True))
+    assert pairs
+    for n, (a, b) in enumerate(pairs):
+        if a != b:
+            assert _looks_like(a, b), f"picture {n} is another picture"
+
+
+_PICTURE = re.compile(r"data:image/(?:webp|png|jpeg);base64,([A-Za-z0-9+/=]+)")
+
+
+def _looks_like(a: str, b: str) -> bool:
+    from PIL import Image, ImageChops, ImageStat
+    x, y = (Image.open(io.BytesIO(base64.b64decode(v))).convert("RGB")
+            for v in (a, b))
+    if x.size != y.size:
+        return False
+    apart = ImageStat.Stat(ImageChops.difference(x, y))
+    return max(apart.mean) < 2
 
 
 def test_the_builder_runs_as_a_script():

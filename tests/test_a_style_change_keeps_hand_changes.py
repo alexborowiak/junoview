@@ -91,8 +91,8 @@ def test_a_new_fill_and_alignment_reach_the_boxes_that_had_none():
 
 
 def test_none_takes_the_tile_off_a_box_drawn_on_the_slide():
-    """textBorn's boxes say nothing about a fill and are drawn on a tile;
-    None on their style has to take it off."""
+    """A box that says nothing about a fill is drawn on a tile; None on
+    its style has to take it off."""
     got = _get("""
       var drawn=box({});delete drawn.bg;
       var other=box({});delete other.bg;

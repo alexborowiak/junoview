@@ -66,8 +66,8 @@ def test_every_colour_you_pick_is_a_colour_you_used(out):
     assert "  function pushRecentColor(str){" in out
     assert "    quickSwatchSync(true);" in out
     assert "  function applyTextColor(c){\n    pushRecentColor(c);" in out
-    assert ("  function applyFillColor(c){pushRecentColor(c);"
-            "fmtApply(fillMut(c));}") in out
+    assert ("  function applyFillColor(c){\n    pushRecentColor(c);"
+            "fmtApply(boxesOnly(fillMut(c)));}") in out
     assert "    pushRecentColor(str);" in out
     # cpPushRecent/cpRecent were a second copy of the same store
     assert "function cpPushRecent" not in out
@@ -81,7 +81,8 @@ def test_the_quick_row_is_the_colours_you_last_used(out):
     assert "      if(out.length>=6||seen[ref]) return;" in out
     assert "      var row=quickRow();" in out
     assert "          b.style.background=tokVal(ref);" in out
-    assert "          b.title=colorLabel(ref)" in out
+    # ...each named by what it colours, as the button over it is
+    assert "        +': '+colorLabel(b.dataset.c);" in out
     # a deck reference stays a reference, so a recent that is the accent
     # still follows the deck
     assert "  function colorLabel(str){" in out

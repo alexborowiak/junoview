@@ -368,7 +368,9 @@
     if(!cwTm){
       var l=stage.querySelector('.annot-layer');
       cwPrev=cwK>=0?{a:a,k:cwK}:null;
-      if(l&&mode==='edit') cwPaint(l,pres.slides[cur]);
+      /* (never the box being typed in: its lines are the editor's) */
+      if(l&&mode==='edit'&&!l.querySelector('.an-code.an-editing'))
+        cwPaint(l,pres.slides[cur]);
     }
   }
   function cwEl(tag,cls,txt){
@@ -502,7 +504,7 @@
     ta.rows=Math.max(1,Math.min(4,String(st.t||'').split('\n').length));
     ta.value=st.t||'';ta.placeholder='under the code (optional)';
     ta.title='A few words shown under the code at this step';
-    ta.addEventListener('keydown',function(e){e.stopPropagation();});
+    ta.addEventListener('keydown',keysHeld);
     ta.addEventListener('focus',function(){
       if(cwK!==k){cwK=k;cwPick=null;cwShow(a,k);cwRowMark(k);}});
     ta.addEventListener('input',function(){
@@ -588,7 +590,8 @@
      build's own step counts builds alone, and would come between two of
      the walkthrough's */
   function cwPptxSteps(items){
-    if(!items.some(function(it){return it.cwIn!=null||it.cwOut!=null;})) return;
+    if(!items.some(function(it){
+      return it.cwIn!=null||it.cwOut!=null||it.tied;})) return;
     items.forEach(function(it){
       if(it.animStep!=null&&it.animStop!=null) it.animStep=it.animStop;
       if(it.cwIn!=null){
@@ -596,6 +599,7 @@
         delete it.after;delete it.animBy;delete it.casc;
       }
       if(it.cwOut!=null) it.exitStep=it.cwOut;
+      else if(it.exitStop!=null) it.exitStep=it.exitStop;
       /* and a path's */
       (it.mops||[]).forEach(function(m){if(m.stop!=null) m.step=m.stop;});
     });

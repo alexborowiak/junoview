@@ -22,6 +22,7 @@ from junoview import assets
 STUBS = """
 function deep(o){return JSON.parse(JSON.stringify(o));}
 function out(v){console.log(JSON.stringify(v));}
+function needsPut(n){}
 var DARK={name:'A look',bg:'#123',cmp:'c1',pos:'br'};
 var STEP={name:'Step card',w:20,h:10,items:[{k:'rect',props:{bg:'#0af'}}]};
 var CLIP={mast:'m1',annots:[
@@ -83,6 +84,6 @@ def test_no_master_there_means_none_here_rather_than_a_stranger_s():
 
 def test_the_copy_records_where_it_came_from_and_paste_reads_it():
     out = assets.deck_js()
-    assert "    slideClipFrom={deck:pres.name,master:sm?deep(sm):null," in out
+    assert "    return {deck:pres.name,master:sm?deep(sm):null," in out
     assert ("    if(slideClipFrom&&slideClipFrom.deck!==pres.name)\n"
             "      src=slideForThisDeck(slideClip,slideClipFrom);") in out

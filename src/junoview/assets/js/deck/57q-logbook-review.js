@@ -36,11 +36,14 @@
     var spans=$$('span[data-cm]',tx);
     if(!spans.length) return;
     var m=lbCmtMap();
-    spans.forEach(function(sp){
-      var c=m[sp.getAttribute('data-cm')];
-      sp.classList.toggle('cm-done',!!(c&&c.done));
-      sp.classList.toggle('cm-gone',!c);
-      if(c) sp.title='Comment: '+String(c.text||'').slice(0,120);
+    /* (drawing: no step of the column's undo) */
+    refQuiet(tx,function(){
+      spans.forEach(function(sp){
+        var c=m[sp.getAttribute('data-cm')];
+        sp.classList.toggle('cm-done',!!(c&&c.done));
+        sp.classList.toggle('cm-gone',!c);
+        if(c) sp.title='Comment: '+String(c.text||'').slice(0,120);
+      });
     });
   }
   /* where a new comment on words goes: the selection in the running text
@@ -92,22 +95,26 @@
     lbCmtDecorate(tx);
     return true;
   }
-  /* the light taken off a comment's words, in the column or the model */
+  /* the light taken off a comment's words, in the column or the model;
+     where they were (lbCmtMark), when it was in the column */
   function lbCmtUnmark(id){
-    var tx=lbTx(),done=false;
+    var tx=lbTx(),done=null;
     if(tx){
       var sp=tx.querySelector('span[data-cm="'+id+'"]');
       if(sp){
         if(!tx.isContentEditable&&tx._beginEdit) tx._beginEdit();
+        var pa=sp.closest('p'),k=paraEls(tx).indexOf(pa);
+        eqOpenAll(tx);eqSoon();
+        done={key:tx._lbKey,a:k,ao:pa?lbOffIn(pa,sp,0):0,
+          bo:pa?lbOffIn(pa,sp,sp.childNodes.length):0};
         edOp(tx,function(){
           while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
           sp.parentNode.removeChild(sp);
         });
         if(tx.__jvFlush) tx.__jvFlush();
-        done=true;
       }
     }
-    if(done) return;
+    if(done) return done.a>=0?done:null;
     lbSecList().forEach(function(r){
       var fl=lbFlowOf(r.id),h=String(fl.html||'');
       if(h.indexOf('data-cm="'+id+'"')<0) return;
@@ -119,15 +126,19 @@
       parasStore(fl,0,parasParse(t.innerHTML,null));
     });
   }
-  /* to a comment's words: their section, them selected, in view */
-  function lbCmtReveal(id){
-    var key=null;
+  /* the section a comment's words are in, null once they are deleted */
+  function lbCmtSec(id){
+    var key=null,tx=lbTx();
     lbSecList().some(function(r){
-      var tx=lbTx();
-      if(tx&&tx._lbKey===r.id&&tx.querySelector('span[data-cm="'+id+'"]')){key=r.id;return true;}
-      if(String(lbFlowOf(r.id).html||'').indexOf('data-cm="'+id+'"')>=0){key=r.id;return true;}
+      var h=tx&&tx._lbKey===r.id?tx.innerHTML:String(lbFlowOf(r.id).html||'');
+      if(h.indexOf('data-cm="'+id+'"')>=0){key=r.id;return true;}
       return false;
     });
+    return key;
+  }
+  /* to a comment's words: their section, them selected, in view */
+  function lbCmtReveal(id){
+    var key=lbCmtSec(id);
     if(key==null||!lbEnterSection(key)) return false;
     var tx=lbTx(),sp=tx&&tx.querySelector('span[data-cm="'+id+'"]');
     if(!sp) return false;
@@ -174,23 +185,46 @@
   function lbMine(el){
     return !!el&&(el.getAttribute('data-a')||'')===lbMe();
   }
-  /* the text of `r` marked deleted: words of your own insertion simply go,
-     words already deleted stay as they are */
+  /* what is in `r` marked deleted: words of your own insertion simply go,
+     words already deleted stay as they are. What the caret steps over (a
+     note's mark, a citation) is marked whole. Over several paragraphs each
+     one after the first is joined to the one before it, and a table wholly
+     inside loses its rows. */
   function lbTrackDelRange(tx,r){
+    var a=paraAt(tx,r.startContainer,r.startOffset),
+      b=paraAt(tx,r.endContainer,r.endOffset),over=[],rows=[],join=[];
+    if(a&&b&&a!==b) for(var p=a;p;p=p===b?null:p.nextElementSibling) over.push(p);
+    over.forEach(function(p){
+      if(!p.hasAttribute('data-tbl')||rows.indexOf(p)>=0) return;
+      var all=lbTblRows(p);
+      if(all.indexOf(a)<0&&all.indexOf(b)<0) rows=rows.concat(all);
+    });
+    over.slice(1).forEach(function(p){
+      var pv=p.previousElementSibling;
+      while(pv&&rows.indexOf(pv)>=0) pv=pv.previousElementSibling;
+      if(![p,pv].some(function(q){
+        return !q||q.hasAttribute('data-tbl')||q.hasAttribute('data-obj')
+          ||q.hasAttribute('data-nt');})) join.push(p);
+    });
     var walk=document.createTreeWalker(tx,NodeFilter.SHOW_TEXT),nodes=[],n;
-    while((n=walk.nextNode())) if(r.intersectsNode(n)) nodes.push(n);
+    while((n=walk.nextNode())) if(r.intersectsNode(n)
+      &&!rows.some(function(q){return q.contains(n);})) nodes.push(n);
     nodes.forEach(function(t){
       var s=(t===r.startContainer)?r.startOffset:0;
       var e=(t===r.endContainer)?r.endOffset:t.nodeValue.length;
-      if(e<=s) return;
-      /* an atom is not split */
-      var par=t.parentNode;
-      if(par.closest&&par.closest('[contenteditable="false"]')) return;
-      if(par.closest&&par.closest('del')) return;
-      var mid=t;
-      if(s>0) mid=t.splitText(s);
-      if(e-s<mid.nodeValue.length) mid.splitText(e-s);
-      var ins=mid.parentNode.closest&&mid.parentNode.closest('ins');
+      var par=t.parentNode,mid=t;
+      if(e<=s||!par||!par.closest||par.closest('del')) return;
+      for(var up=par.closest('[contenteditable="false"]');up&&tx.contains(up);
+          up=up.parentNode.closest('[contenteditable="false"]')) mid=up;
+      if(mid!==t){
+        /* (a note's own number is not its words) */
+        if(mid.parentNode.closest('p[data-st="en"]')&&mid.hasAttribute('data-en'))
+          return;
+      } else {
+        if(s>0) mid=t.splitText(s);
+        if(e-s<mid.nodeValue.length) mid.splitText(e-s);
+      }
+      var ins=mid.parentNode.closest('ins');
       if(ins&&lbMine(ins)&&tx.contains(ins)){
         mid.parentNode.removeChild(mid);
         if(!ins.textContent) ins.parentNode.removeChild(ins);
@@ -200,6 +234,48 @@
       mid.parentNode.insertBefore(d,mid);
       d.appendChild(mid);
     });
+    lbTblGroups(rows).forEach(function(g){lbTrkDelRows(g,0,g.length-1);});
+    /* a paragraph you put in yourself is joined at once: the end of the
+       range is kept by a node of its own while its words move */
+    var own=join.filter(function(p){
+      if(lbTrkMine(p.getAttribute('data-rc'),'i')) return true;
+      p.setAttribute('data-rc',lbTrkStamp('d'));
+      return false;
+    });
+    if(!own.length) return;
+    var stop=document.createTextNode(''),z=r.cloneRange();
+    z.collapse(false);z.insertNode(stop);
+    own.forEach(lbJoinPara);
+    r.setEndBefore(stop);
+    stop.parentNode.removeChild(stop);
+  }
+  /* rows, table by table */
+  function lbTblGroups(rows){
+    var out=[],at='';
+    rows.forEach(function(p){
+      var id=p.getAttribute('data-tbl');
+      if(id!==at||!out.length) out.push([]);
+      at=id;out[out.length-1].push(p);
+    });
+    return out;
+  }
+  /* what a command has just put in (a note's mark, a citation, a reference,
+     and the space before it) is an insertion too with changes tracked */
+  function lbTrackNew(tx,n,sp){
+    if(!lbTrackOn()||!n||!n.parentNode||!tx.contains(n)) return;
+    var up=n.parentNode.closest('ins,del');
+    if(up&&tx.contains(up)){
+      if(up.tagName==='INS'&&lbMine(up)) return;
+      up.parentNode.insertBefore(n,up.nextSibling);sp=null;
+    }
+    var w=lbMark('ins');
+    n.parentNode.insertBefore(w,n);
+    if(sp&&sp.parentNode===w.parentNode) w.appendChild(sp);
+    w.appendChild(n);
+    var s=window.getSelection(),r=document.createRange();
+    r.setStartAfter(w);r.collapse(true);
+    s.removeAllRanges();s.addRange(r);
+    lbTrackMerge(tx);
   }
   /* a typed or pasted run, as an insertion -- into your own insertion at
      the caret when there is one */
@@ -209,8 +285,9 @@
     var did=edOp(tx,function(){
       var r=s.getRangeAt(0);
       if(!r.collapsed){
-        var end=r.cloneRange();end.collapse(false);
+        r=r.cloneRange();
         lbTrackDelRange(tx,r);
+        var end=r.cloneRange();end.collapse(false);
         s.removeAllRanges();s.addRange(end);
         r=s.getRangeAt(0);
       }
@@ -285,10 +362,21 @@
           +'off to join them',5000);
         return;
       }
+      /* (a paragraph joined at once leaves the page, and a caret in it goes
+         where its words went) */
+      var cn=c0.startContainer,co=c0.startOffset,pv=pb.previousElementSibling,
+        k0=pv?pv.childNodes.length:0;
+      if(pv&&pv.lastChild&&pv.lastChild.nodeName==='BR') k0--;
       edOp(tx,function(){
         if(lbTrkMine(pb.getAttribute('data-rc'),'i')) lbJoinPara(pb);
         else pb.setAttribute('data-rc',lbTrkStamp('d'));
       });
+      try{
+        if(!tx.contains(pb)){
+          if(cn===pb||!tx.contains(cn)){cn=pv;co=Math.min(k0,pv.childNodes.length);}
+          c0.setStart(cn,co);c0.collapse(true);
+        }
+      }catch(e){}
       try{s.removeAllRanges();s.addRange(c0);}catch(e){}
       lbTracked(tx,'del');
       return;
@@ -304,14 +392,19 @@
     lbTracked(tx);
   }
   /* a paragraph joined to the one before it: its words go on the end of
-     that one, which keeps its own style */
+     that one, which keeps its own style unless it has no words of its own */
   function lbJoinPara(p){
     var prev=p&&p.previousElementSibling;
     if(!prev||prev.tagName!=='P'||prev.hasAttribute('data-tbl')){
       if(p) p.removeAttribute('data-rc');
       return;
     }
-    var last=prev.lastChild;
+    var last=prev.lastChild,at=paraEmpty(prev)&&!prev.hasAttribute('data-obj')
+      &&!prev.querySelector('img,[contenteditable="false"]')?paraAttrs(p):null;
+    if(at){
+      at.rc=prev.getAttribute('data-rc')||'';
+      if(prev.getAttribute('data-pb')==='1') at.pb=1;
+    }
     /* an empty paragraph's <br> is not words */
     if(last&&last.nodeType===1&&last.tagName==='BR') prev.removeChild(last);
     while(p.firstChild){
@@ -320,6 +413,7 @@
       prev.appendChild(c);
     }
     if(!prev.firstChild) prev.appendChild(document.createElement('br'));
+    if(at) paraAttrsSet(prev,at);
     p.parentNode.removeChild(p);
   }
   /* changes side by side by the same person are one change: a word
@@ -327,11 +421,19 @@
   function lbTrackMerge(tx){
     $$('ins,del',tx).forEach(function(ch){
       if(!ch.parentNode) return;
+      /* one cut in two by a comment's light can be left with nothing in it */
+      if(!ch.firstChild){ch.parentNode.removeChild(ch);return;}
       var nx=ch.nextSibling;
-      while(nx&&nx.nodeType===1&&nx.tagName===ch.tagName
-            &&(nx.getAttribute('data-a')||'')===(ch.getAttribute('data-a')||'')){
+      for(;;){
+        var gone=nx;
+        /* (a piece of text left with no letters is nothing between them) */
+        if(nx&&nx.nodeType===3&&!nx.nodeValue){
+          nx=nx.nextSibling;gone.parentNode.removeChild(gone);continue;}
+        if(!nx||nx.nodeType!==1||nx.tagName!==ch.tagName
+           ||(nx.getAttribute('data-a')||'')!==(ch.getAttribute('data-a')||''))
+          break;
         while(nx.firstChild) ch.appendChild(nx.firstChild);
-        var gone=nx;nx=nx.nextSibling;
+        nx=nx.nextSibling;
         gone.parentNode.removeChild(gone);
       }
       ch.normalize();
@@ -355,6 +457,14 @@
       } else if(/^delete/.test(t)&&t!=='deleteByCut'){
         e.preventDefault();
         lbTrackDelete(tx,t);
+      } else if((t==='insertParagraph'||t==='insertLineBreak')
+                &&!window.getSelection().isCollapsed){
+        /* Enter over words highlighted: they stay, struck through */
+        e.preventDefault();
+        edOneStep(tx,function(){
+          lbTrackDelete(tx,'deleteContentForward');
+          document.execCommand(t,false,null);
+        });
       }
     });
     /* a new paragraph is marked as put in (rejected, it joins the one
@@ -381,13 +491,19 @@
       lbTrackSaid=true;
       toast('Track changes did not mark this change of format',6000);
     });
-    /* a paste goes in as an insertion, its words only */
+    /* a paste goes in as an insertion, its words only, a paragraph a line */
     tx.addEventListener('paste',function(e){
       if(!lbTrackOn()) return;
       var text=(e.clipboardData&&e.clipboardData.getData('text/plain'))||'';
       e.preventDefault();e.stopImmediatePropagation();
       if(!text) return;
-      lbTrackInsert(tx,text.replace(/\r?\n/g,' '));
+      var ls=text.split(/\r?\n/).filter(function(l){return l.trim();});
+      edOneStep(tx,function(){
+        ls.forEach(function(l,i){
+          if(i) document.execCommand('insertParagraph');
+          lbTrackInsert(tx,l);
+        });
+      });
     },true);
   }
   /* ---- Tracked changes of format ----
@@ -610,6 +726,8 @@
   function lbAccept(all,accept){
     var tx=lbEnsureEditor();
     if(!tx) return;
+    /* (no equation is an atom while its line's words are moved) */
+    if(all){eqOpenAll(tx);eqSoon();}
     var list=all?lbChanges(tx):lbChangesAt(tx);
     if(!list.length){
       if(all){
@@ -624,6 +742,11 @@
     }
     var next=list[list.length-1];
     edOp(tx,function(){list.forEach(function(ch){lbSettleChange(ch,accept);});});
+    /* the caret's paragraph went with its change: on at the end of the one
+       before it */
+    var sl=window.getSelection();
+    if(sl&&sl.rangeCount&&sl.anchorNode===tx)
+      lbCaretTo(Math.max(0,sl.anchorOffset-1),sl.anchorOffset?1e6:0);
     var n=list.length+(all?lbSettleAllIn(accept,tx._lbKey):0);
     lbChangeDone(tx);
     if(!all) lbChangeStep(true,true);
@@ -691,6 +814,7 @@
     var b=$('#lb-track');
     if(b) b.setAttribute('aria-pressed',String(lbTrackOn()));
     if(!isLogbook()) return;
+    cmtWhereSync();
     /* nothing marked: nothing to accept, reject or go to */
     var none=!lbAnyChange();
     ['lb-accept','lb-reject','lb-accall','lb-rejall','lb-chprev','lb-chnext']

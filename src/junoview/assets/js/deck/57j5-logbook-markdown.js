@@ -19,7 +19,10 @@
   function lbMdEsc(t){
     var out='',re=/\$\$[\s\S]*?\$\$|\$[^$\n]+\$|`[^`\n]+`/g,at=0,m;
     function plain(s){
-      return s.replace(/\*/g,'\\*').replace(/<(?=[A-Za-z\/!])/g,'\\<');
+      return s.replace(/\*/g,'\\*').replace(/<(?=[A-Za-z\/!])/g,'\\<')
+        /* an underscore in a word is one; round words it is emphasis */
+        .replace(/(^|[\s([])(_+)(?=\S[^\n]*_)/g,function(all,a,u){
+          return a+u.replace(/_/g,'\\_');});
     }
     while((m=re.exec(t))){
       out+=plain(t.slice(at,m.index))+m[0];
@@ -147,7 +150,8 @@
         blocks.push({note:en?'[^'+en[1]+']: '+t.slice(en[0].length):t});
       } else if(st==='abb'){
         blocks.push({item:'- '+t.replace(/^(\*\*[^*]+\*\*)\s*/,'$1: ')});
-      } else if(p.list){
+      } else if(p.list||(!st&&/^[☐☑]/.test(t))){
+        /* (a checklist's line is a task, in a list or not) */
         var pad=new Array((p.lvl||0)+1).join('    '),mk=marks[i]||{};
         var box=/^[☐☑]\s*/.exec(t),ord=!box&&listIsOrdered(p.list);
         blocks.push({item:pad+(box?'- ['+(box[0].charAt(0)==='☑'?'x':' ')+'] '
@@ -155,7 +159,8 @@
           list:(p.lvl||0)+(ord?'n':'b')});
       } else{
         /* a line that would read as a heading, a quote or a list is a line */
-        blocks.push(t.replace(/^(#{1,6} |> |[-+] |\d+[.)] )/,'\\$1'));
+        blocks.push(t.replace(/^(#{1,6} |> |[-+] )/,'\\$1')
+          .replace(/^(\d+)([.)] )/,'$1\\$2'));
       }
     }
     cx.fn.forEach(function(id,k){

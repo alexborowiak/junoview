@@ -24,6 +24,10 @@ class _Server(http.server.ThreadingHTTPServer):
     server only ever binds 127.0.0.1, so the name is the address.
     """
 
+    #: connections that may wait to be taken. Python's own five are fewer
+    #: than the six a browser opens at once, and Windows refuses the next
+    request_queue_size = 128
+
     def server_bind(self) -> None:
         socketserver.TCPServer.server_bind(self)
         host, port = self.server_address[:2]

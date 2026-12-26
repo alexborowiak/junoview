@@ -428,8 +428,8 @@
     '#fmt-clear','#fmt-caseclear','#fmt-txlab','#fmt-txcolwrap',
     '#fmt-txcol-btn','#fmt-txquick','#fmt-highlightwrap','#fmt-hlquick',
     '#fmt-bulletswrap','#fmt-numberswrap',
-    '#fmt-bullets','#fmt-numbers','#fmt-indent','#fmt-outdent',
-    '#tx-run-align','#fmt-al-left','#fmt-al-center',
+    '#fmt-bullets','#fmt-numbers','#tx-list-levels','#fmt-indent',
+    '#fmt-outdent','#tx-run-align','#fmt-al-left','#fmt-al-center',
     '#fmt-al-right','#fmt-al-justify'];
   function jnTxFmt(){
     /* (and while a press on the ribbon -- the face's list, the size -- has
@@ -622,8 +622,10 @@
     var acts=jnEl('div','jn-ed-acts');root.appendChild(acts);
     var moreActs=[];
     var bodyEl=null;
-    /* the tags its text had as it was opened (59e) */
+    /* the tags its text had as it was opened (59e); a new note's are all
+       new */
     var tagsWas=typeof jnTagsIn==='function'?jnTagsIn(note):[];
+    if(!wrote) tagsWas=[];
     /* a daily note's Previous day and Next day (59g); a typed note's
        properties and Type (59h) */
     var ext=jnEdExtra(root,scroll,{note:function(){return note;},
@@ -636,6 +638,46 @@
       return JSON.stringify(c);
     }
     var sig=sigOf();
+    /* What changes this note from elsewhere while it is open (a label
+       renamed in Edit labels, a reminder said, a quick note's words) is
+       taken into the copy being written, or the next words kept would put
+       the note back as it was. A part changed here as well stays as it is
+       here. `seen` is the note as it was last kept or taken. */
+    var PARTS=[['title','th'],['text','html','items'],['tpl','tday']].concat(
+      ('aliases labels due told type props fields color pin arch bin fold span '
+        +'ht num day pics').split(' ').map(function(f){return [f];}));
+    var seen=wrote?jnNorm(deep(note)):null;
+    function stored(){
+      var g=wrote&&page?jnFind(note.id,page):null;
+      return g&&g.page===page?jnNorm(deep(g.note)):null;
+    }
+    function follow(){
+      var now=ro||done?null:stored();
+      if(!now) return;
+      var was=seen||now,mine=jnNorm(deep(note)),clean=!timer&&sigOf()===sig,
+        got=[];
+      PARTS.forEach(function(p){
+        function said(n){return JSON.stringify(p.map(function(f){return n[f];}));}
+        var w=said(was);
+        if(said(now)===w||said(mine)!==w) return;
+        p.forEach(function(f){
+          if(now[f]===undefined) delete note[f]; else note[f]=now[f];});
+        got.push(p[0]);
+      });
+      seen=now;
+      if(!got.length) return;
+      if(clean) sig=sigOf();
+      if(got.indexOf('title')>=0) tiDraw();
+      if(got.indexOf('aliases')>=0) alias.value=(note.aliases||[]).join(', ');
+      if(got.indexOf('text')>=0){
+        var at=main.contains(document.activeElement);
+        if(typeof jnTagsIn==='function') tagsWas=jnTagsIn(note);
+        drawBody();
+        if(at) focusWords();
+      }
+      if(got.some(function(f){return !/^(title|text|aliases|told|num)$/.test(f);})){
+        jnPaint(root,note.color);drawPics();drawChips();drawActs();ext.draw();}
+    }
     function read(){
       var tr=jnTitleRead(ti);
       note.title=tr.title;
@@ -661,6 +703,7 @@
       clearTimeout(timer);timer=null;
       if(ro) return;
       read();
+      follow();
       if(note.items) itemsStep();
       /* #tags in the text are its labels (59e) */
       if(typeof jnTagsSync==='function'){
@@ -676,6 +719,7 @@
         wrote=true;changed=true;
         note.made=note.at=Date.now();sig=sigOf();
         jnPut(page,note,quiet,0);
+        seen=stored();
         return;
       }
       var s=sigOf();
@@ -683,13 +727,14 @@
       sig=s;changed=true;
       note.at=Date.now();
       jnPut(page,note,quiet);
+      seen=stored()||seen;
       /* what the words now are, for those beside them (a page's Outline):
          a ribbon command changes them without a key */
       root.dispatchEvent(new CustomEvent('jnwords'));
     }
     function soon(){
       clearTimeout(timer);
-      timer=setTimeout(function(){commit(true);saveSay();},500);
+      timer=setTimeout(function(){commit(true);saveSay();updateUndoBtns();},500);
       saveSay();
     }
     function field(f,v){
@@ -713,9 +758,12 @@
       ownWas.push(ownState());
       if(ownWas.length>100) ownWas.shift();
       ownNext=[];
-      /* the button pressed may be drawn away: the note keeps the keys */
+      updateUndoBtns();
+      /* the button pressed may be drawn away: the note keeps the keys,
+         unless a pop-up still has them (Labels, for the next label) */
       setTimeout(function(){
-        if(done||root.contains(document.activeElement)) return;
+        var a=document.activeElement;
+        if(done||root.contains(a)||(a&&a.closest&&a.closest('.jn-menu'))) return;
         if(!root.hasAttribute('tabindex')) root.tabIndex=-1;
         try{root.focus({preventScroll:true});}catch(e){}
       },0);
@@ -1239,7 +1287,8 @@
         pgDoor:!!acts.querySelector('.jn-ed-pgbtn'),
         redraw:function(){
           var g=jnFind(note.id,page);
-          if(g){note=deep(g.note);sig=sigOf();drawAll();} else {done=true;
+          if(g){note=deep(g.note);seen=stored();sig=sigOf();drawAll();}
+          else {done=true;
             if(o.onDone) o.onDone();}
         }});
     }
@@ -1268,7 +1317,25 @@
        wearing the note's colour. Under them, on a row of its own while
        they are out, what is done with the whole note -- Archive; Copy,
        move or delete; Open as page -- whether it is saved, and Close. */
+    /* A press on one of these buttons ends the typing in a field, and what
+       was typed draws the row again: not until the press is over, or the
+       button goes from under it and its click is lost. Nor while a menu
+       the button opened is up: it hangs from the button. */
+    var pressing=false,late=false;
+    function drawLate(){
+      pressing=false;
+      if(!late||done) return;
+      if(overlayStack.length) setTimeout(drawLate,150);
+      else drawActs();
+    }
+    acts.addEventListener('mousedown',function(){
+      pressing=true;
+      document.addEventListener('mouseup',function(){setTimeout(drawLate,30);},
+        {capture:true,once:true});
+    });
     function drawActs(){
+      late=pressing;
+      if(late) return;
       /* the button the keys were on is the same button afterwards */
       var ae=document.activeElement,open=false,
         had=ae&&acts.contains(ae)&&typeof ae.className==='string'
@@ -1331,6 +1398,19 @@
       var same=had?acts.querySelector('.'+had):null;
       if(same) try{same.focus({preventScroll:true});}catch(e){}
       saveSay();
+      footRow();
+    }
+    /* one row of buttons where the note is wide enough for all of them,
+       with room kept for Saving… and Copy or delete, which come later */
+    function footRow(){
+      var brk=acts.querySelector('.jn-ed-brk');
+      if(!brk||!acts.isConnected||getComputedStyle(acts).flexDirection==='column')
+        return;
+      var w=0;
+      [].forEach.call(acts.children,function(b){
+        if(b!==brk&&b!==when&&!b.classList.contains('jn-spring'))
+          w+=b.offsetWidth+4;});
+      brk.hidden=w+(acts.querySelector('.jn-ed-more')?110:240)<acts.clientWidth;
     }
     /* Whether the note's text is saved, where its last edit was: Saving…
        while it is on its way, Saved once the file or the browser has it,
@@ -1400,6 +1480,61 @@
         document.execCommand('insertText',false,' '+e.data);
       });
     }
+    /* A letter, Backspace or Delete with the keys on one of the note's
+       buttons, on the ribbon or nowhere (Pin just pressed) goes to the words
+       being written, where the caret was: the title's, the item's or the
+       text's. Nothing is prevented, so the key goes on to them. */
+    function wordsBack(e){
+      if(ro||done||note.bin||e.defaultPrevented||e.isComposing||e.ctrlKey
+         ||e.metaKey||e.altKey||!e.key||e.key===' '
+         ||(e.key.length!==1&&e.key!=='Backspace'&&e.key!=='Delete')) return false;
+      var s=getSelection(),r=s.rangeCount?s.getRangeAt(0).cloneRange():null,
+        n=r&&r.startContainer,el=n&&(n.nodeType===1?n:n.parentNode),
+        h=el&&scroll.contains(el)&&el.closest?el.closest('.jn-ed-title,.jn-it-t'):null;
+      if(h) try{h.focus({preventScroll:true});}catch(x){}
+      else focusWords();
+      if(n&&scroll.contains(n)&&(h||main.contains(n))){
+        s.removeAllRanges();s.addRange(r);}
+      var a=document.activeElement;
+      return scroll.contains(a)&&a.isContentEditable;
+    }
+    root.__jnWords=wordsBack;
+    /* Undo and Redo on the bar: this note's own steps, the words' first when
+       the keys were last in them, its colour, labels and the like first
+       when they were not. False when it has none left. */
+    var inWords=true;
+    root.addEventListener('focusin',function(e){
+      inWords=main.contains(e.target)||ti.contains(e.target);});
+    root.__jnUndo=function(back){
+      if(ro||done) return false;
+      function words(){
+        if(document.activeElement===ti
+           &&document.execCommand(back?'undo':'redo')) return true;
+        var j=!note.items&&bodyEl&&edSeal(bodyEl);
+        if(j&&(back?j.st:j.re).some(function(t){return t.put||t.recs.length;})){
+          edHistory(bodyEl,back);soon();return true;}
+        return itemsHistory(back);
+      }
+      var did=inWords?words()||ownHistory(back):ownHistory(back)||words();
+      updateUndoBtns();
+      return did;
+    };
+    root.__jnCan=function(back){
+      var j=!note.items&&bodyEl&&bodyEl.__jvJ;
+      return !ro&&!done&&((back?ownWas:ownNext).length>0
+        ||(back?itWas:itNext).length>0
+        ||!!j&&(back?j.st:j.re).some(function(t){return t.put||t.recs.length;}));
+    };
+    /* what was kept since the last step of the file's is one, unless it has
+       all been taken back */
+    var sig0=sig;
+    function step(){
+      if(!changed||!pres||pres.name!==page||sigOf()===sig0) return;
+      changed=false;sig0=sigOf();
+      markDirty();
+    }
+    root.__jnSettle=function(){if(!ro&&!done){commit(true);step();}};
+    root.__jnPage=function(old,nm){if(page===old) page=nm;};
     function close(){
       if(done) return;
       if(ro){done=true;if(o.onDone) o.onDone();jnTxSync();return;}
@@ -1411,11 +1546,13 @@
       /* the empty items of a checklist are not items */
       if(note.items&&note.items.some(function(i){return i.t.trim();}))
         note.items=note.items.filter(function(i){return i.t.trim();});
-      commit(true);
+      jnLeaving=true;
+      try{commit(true);}finally{jnLeaving=false;}
       done=true;
       if(wrote&&jnEmpty(note)) jnDo(page,[{k:'del',ids:[note.id]}]);
-      else if(changed&&pres&&pres.name===page) markDirty();
+      else step();
       if(o.onDone) o.onDone(wrote&&!jnEmpty(note)?note:null);
+      updateUndoBtns();
     }
     ti.addEventListener('input',soon);
     /* the ribbon's Font and Colour groups for the title's words, a
@@ -1464,6 +1601,7 @@
       }
       if(e.key==='Escape'&&!e.defaultPrevented){
         e.preventDefault();e.stopPropagation();close();return;}
+      if(e.target===root||acts.contains(e.target)) wordsBack(e);
       e.stopPropagation();
     });
     root.addEventListener('paste',function(e){
@@ -1486,6 +1624,7 @@
     root.__jnRelink=function(){
       if(ro||done) return;
       read();
+      follow();
       var clean=!timer&&sigOf()===sig,any=false;
       (note.items?$$('.jn-it-t',main):bodyEl?[bodyEl]:[]).forEach(function(el){
         if(!jnLinkTextsNow(el)) return;
@@ -1519,6 +1658,7 @@
         if(acts.querySelector('.jn-ed-opts')
            &&(optsOn()!==acts.classList.contains('is-open')||optsWrap()))
           drawActs();
+        else footRow();
       },0);
     },id:note.id,
     /* kept on another page from here on (Keep in), still being written */
@@ -1532,9 +1672,12 @@
   /* what is being written is kept at once when the window is left or shut,
      or the last half second of typing is lost */
   function jnFlush(){
-    if(jnOpenNow) jnOpenNow.commit(true);
-    if(jnQuickNow) jnQuickNow.commit(true);
-    jnBoards.forEach(function(b){if(b.take) b.take.commit(true);});
+    jnLeaving=true;
+    try{
+      if(jnOpenNow) jnOpenNow.commit(true);
+      if(jnQuickNow) jnQuickNow.commit(true);
+      jnBoards.forEach(function(b){if(b.take) b.take.commit(true);});
+    } finally {jnLeaving=false;}
   }
   function jnAskPics(fn){
     var i=jnEl('input');i.type='file';i.accept='image/*';i.multiple=true;
@@ -1798,6 +1941,7 @@
     if(!g) return '';
     var c=deep(g.note);
     c.id=jnId();c.made=c.at=Date.now();delete c.pin;delete c.told;
+    delete c.day;                    /* (a day has one daily note) */
     var l=jnNotesOf(g.page),at=0;
     l.forEach(function(n,i){if(n.id===id) at=i+1;});
     if(ops){ops.push({page:g.page,op:{k:'put',note:c,at:at}});return c.id;}
@@ -1813,15 +1957,35 @@
     Object.keys(by).forEach(function(p){
       jnDo(p,by[p].sort(function(a,b){return b.at-a.at;}));});
   }
+  /* the notes moved from one page to another, as they were put there */
+  var jnMoves=[];
   function jnMoveTo(page,ids,to,quiet){
     var ns=ids.map(function(id){return jnFind(id,page);}).filter(Boolean);
     if(!ns.length||to===page) return;
     /* put there first: a note is never in neither */
     if(!jnDo(to,ns.slice().reverse().map(function(g){
       return {k:'put',note:deep(g.note)};}))) return;
+    jnNotesOf(to).forEach(function(n){
+      if(ids.indexOf(n.id)>=0)
+        jnMoves.push({id:n.id,from:page,to:to,said:JSON.stringify(n),back:null});});
     jnDo(page,[{k:'del',ids:ids}]);
     if(!quiet) toast((ids.length===1?'Note':ids.length+' notes')+' moved to “'
       +jnPageName(to)+'”',4000);
+  }
+  /* A move undone (10 histRestore): the note is back on the page it left, so
+     it is taken off the one it went to, unless it was changed there; redone,
+     it goes there again. */
+  function jnMovesSync(){
+    jnMoves.forEach(function(m){
+      if(!pres||m.from!==pres.name) return;
+      function on(p){return jnNotesOf(p).filter(function(n){
+        return n.id===m.id;})[0]||null;}
+      var here=on(m.from),there=on(m.to);
+      if(here&&there&&JSON.stringify(there)===m.said){
+        m.back=deep(there);jnDo(m.to,[{k:'del',ids:[m.id]}],true);
+      } else if(!here&&!there&&m.back){
+        jnDo(m.to,[{k:'put',note:m.back}],true);m.back=null;}
+    });
   }
   function jnCopyWords(items){
     var t=items.map(function(x){
@@ -2530,6 +2694,10 @@
       if(onRbn){
         var lab=document.getElementById('jn-sel-lab');
         if(lab) lab.textContent=B.sel.length?B.sel.length+' selected':'Selected';
+        /* the buttons are new ones, of the same names: the fit sizes them
+           again rather than finding nothing changed */
+        var sg=host.closest('.rbn-grp'),eb=$('#edit-tools');
+        if(B.sel.length&&sg){sg._rbnSized=null;if(eb) eb._fitKey=null;}
         if(typeof scheduleRibbonFit==='function') scheduleRibbonFit();
       }
       if(!B.sel.length) return;
@@ -2706,9 +2874,10 @@
       Object.keys(seed||{}).forEach(function(k){n[k]=seed[k];});
       var page=(B.st.page&&ps.indexOf(B.st.page)>=0?B.st.page:ps[0])||'';
       /* New in a board's column: the note opens over the board, where the
-         column is, not in the box at the top of the page */
+         column is, not in the box at the top of the page. What the column
+         or day gave it is no note while nothing is written (unsaid). */
       if(kind==='text'&&seed&&host.classList.contains('is-board')){
-        jnOpen(page,n.id,{note:n,fresh:true});
+        jnOpen(page,n.id,{note:n,fresh:true,unsaid:true});
         return;
       }
       function start(){
@@ -2725,7 +2894,7 @@
           });
           lab.appendChild(s);takeH.appendChild(lab);
         }
-        B.take=jnEditor({page:page,note:n,fresh:true,
+        B.take=jnEditor({page:page,note:n,fresh:true,unsaid:!!seed,
           onDone:function(){
             B.take=null;
             document.removeEventListener('mousedown',pressed,true);
@@ -2749,6 +2918,7 @@
         return !!t&&!!t.closest&&!takeH.contains(t)
           &&!t.closest('.sh-menu,.jn-modal,#ask-dlg,#deck-toast,.jn-keep,'
             +'#edit-tools,#rbn-tabs,.dc-menu,#color-pop,.mini-tb,.mini-bubble,'
+            +'#dc-undo,#dc-redo,'
             +'#gd-layer');
       }
       function pressed(e){out=off(e.target);}
@@ -2883,6 +3053,14 @@
         b.setAttribute('aria-pressed',String(w===v));
         if(off!==undefined&&b.hidden!==off){b.hidden=off;moved=true;}
       });
+      if(seg){
+        /* how many there are, for the tightest ribbon's two rows; and the
+           folded View button wears the icon of the view on now */
+        var nv=[].filter.call(seg.children,function(x){return !x.hidden;}).length;
+        seg.classList.toggle('jn-n5',nv>=5);
+        seg.classList.toggle('jn-n7',nv>=7);
+        jnViewIcon();
+      }
       var say=onPage&&document.getElementById('jn-sort-say');
       if(say&&say.textContent!==jnSortWords(jnPref('sort','mine'))){
         say.textContent=jnSortWords(jnPref('sort','mine'));moved=true;}

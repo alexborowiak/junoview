@@ -23,7 +23,7 @@ import junoview.assets as assets
 from helpers_js import js_engine, lift_fn
 
 FNS = ("fileRename", "fileStem", "deckFileName", "deviceSafe", "folderFile",
-       "bindFileOf")
+       "deckFileFree", "bindFileOf")
 
 PRELUDE = """
 var LS={},meta={},bound=[],saved=0;
@@ -33,6 +33,7 @@ function lsSet(k,v){LS[k]=v;return true;}
 function lsDel(k){delete LS[k];}
 function idbPut(){return Promise.resolve();}
 function idbDel(){return Promise.resolve();}
+function deckMetaAll(){return meta;}
 function deckMetaSet(n,p){meta[n]=Object.assign(meta[n]||{},p);}
 function renderTargetBtn(){}
 function renderSaveBtn(){}
@@ -51,6 +52,7 @@ function Dir(){this.files={};}
 function fh(d,n){return {name:n,dir:d,
   isSameEntry:function(o){return Promise.resolve(!!o&&o.dir===d
     &&o.name===this.name);},
+  getFile:function(){return Promise.resolve({size:d.files[this.name].length});},
   createWritable:function(){var h=this;return Promise.resolve({
     write:function(t){d.files[h.name]=t;},
     close:function(){return Promise.resolve();}});},
@@ -118,6 +120,17 @@ async function setup(otherHasFile){
   LS[HNKEY]='talk';
   r.mine=[await fileRename('talk','talk two'),bound,saved,
     ('talk.junoview.html' in deckDir.files),LS[HNKEY]];
+  /* 6. a name that makes another deck's file name, and one whose file is
+     in the folder already though no deck here wrote it */
+  await setup(true);
+  deckDir.files['notes.junoview.html']='SOMETHING ELSE';
+  r.free=[];
+  for(var n of ['Talk','other?','notes','new','talk'])
+    r.free.push(await deckFileFree(deckDir,n,deckFileName(n)));
+  /* 7. a rename that makes the same file name leaves the file be */
+  await setup(true);
+  r.same=[await fileRename('talk','Talk'),deckDir.files,
+    fileHandles.Talk.name];
   console.log(JSON.stringify(r));
 })().catch(function(e){console.log(JSON.stringify({err:String(e)}));});
 """
@@ -194,3 +207,18 @@ def test_the_deck_on_screen_renames_as_before(got):
     assert saved == 1
     assert old_there is False
     assert last == "talk two"
+
+
+def test_two_names_never_share_one_file(got):
+    # ("other?" makes "other-", a file of its own)
+    assert got["free"] == [
+        "Talk 2.junoview.html", "other-.junoview.html",
+        "notes 2.junoview.html", "new.junoview.html",
+        "talk.junoview.html"]
+
+
+def test_a_rename_to_the_same_file_name_keeps_the_file(got):
+    done, files, name = got["same"]
+    assert done is False
+    assert files["talk.junoview.html"] == "FILE talk"
+    assert name == "talk.junoview.html"

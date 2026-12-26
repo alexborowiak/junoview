@@ -24,7 +24,8 @@ def test_find_clears_only_its_own_marks():
     app = assets.load("js/app.js")
     clear = app.split("  function findClear(){")[1].split("\n  function ")[0]
     # the marks it made, then any copy of one, found by jv-doc
-    assert "    var marks=findHits.slice();" in clear
+    assert ("findHits.forEach(function(m){marks.push.apply(marks,"
+            "findPieces(m));});") in clear
     assert "    marks.forEach(unwrap);" in clear
     assert "    if(marked) findSweep(unwrap,marks);" in clear
     sweep = app.split("  function findSweep(unwrap,marks){")[1].split(

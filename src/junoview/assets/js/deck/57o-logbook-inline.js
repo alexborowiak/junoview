@@ -73,6 +73,11 @@
   /* each line held by a picture, as tall as its picture (render time:
      the stored paragraph is only its mark) */
   function lbObjDecorate(tx,c){
+    /* (drawing, not a step: a picture's line that grew or shrank with the
+       page would take a press of Ctrl+Z that undoes nothing) */
+    refQuiet(tx,function(){lbObjDraw(tx,c);});
+  }
+  function lbObjDraw(tx,c){
     $$('p[data-obj]',tx).forEach(function(p){
       if(p.getAttribute('contenteditable')!=='false')
         p.setAttribute('contenteditable','false');
@@ -460,8 +465,22 @@
     }
     if(!lbKeysNowhere(true)) return false;
     if(!lbCaretLast()) lbCaretPut({a:0,ao:0,b:0,bo:0});
-    var tx=lbTx();
-    return !!tx&&document.activeElement===tx&&tx.isContentEditable;
+    var tx=lbTx(),ok=!!tx&&document.activeElement===tx&&tx.isContentEditable;
+    /* The browser does not act on Enter or Backspace beside an equation
+       still drawn as maths, which the paragraph is until the caret has
+       settled in it: the key is given to the words after that. */
+    if(ok&&!e.shiftKey&&(e.key==='Enter'||e.key==='Backspace')){
+      var k=e.key;
+      e.preventDefault();
+      setTimeout(function(){
+        if(document.activeElement!==tx) return;
+        if(tx.dispatchEvent(new KeyboardEvent('keydown',
+          {key:k,code:k,bubbles:true,cancelable:true})))
+          edOneStep(tx,function(){
+            document.execCommand(k==='Enter'?'insertParagraph':'delete');});
+      },0);
+    }
+    return ok;
   }
   /* where the last picture file was dropped on a logbook's page, for
      lbObjAdopt (the picture itself comes a moment later, read) */

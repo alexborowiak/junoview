@@ -2,8 +2,8 @@
 
 m², CO₂, x₁: two buttons beside B I U S (x² and x₂), the PowerPoint keys
 Ctrl+Shift+= and Ctrl+=, and the mini toolbar. They act on highlighted
-characters; with none, they say how. The rich-text allow-list keeps them
-through a blur. The .pptx carries them both ways as PowerPoint's own run
+characters; with none, on what is typed next. The rich-text allow-list
+keeps them through a blur. The .pptx carries them both ways as PowerPoint's own run
 baseline (+30000 / -25000).
 
 Driven: F2 on the title, "Southern" highlighted, Ctrl+Shift+= wraps it in

@@ -123,6 +123,12 @@ def test_the_exported_page_presents_click_by_click(open_deck):
     assert s3["seen"] == {"Picture slide": True}
     assert s3["num"] == "2 / 2"
     assert s4["num"] == "2 / 2"             # the end stays at the end
+    # ...and the slide there is not drawn (and played) again
+    kept = "document.querySelector('#jv-show .print-page').kept"
+    p2.evaluate(kept + "=1")
+    p2.keyboard.press("ArrowRight")
+    p2.wait_for_timeout(300)
+    assert p2.evaluate(kept) == 1
     box = p2.evaluate("""(()=>{const r=document.querySelector('#jv-show .print-page')
       .getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,
       innerWidth,innerHeight];})()""")
@@ -146,3 +152,40 @@ def test_the_exported_page_presents_click_by_click(open_deck):
     assert not p2.evaluate("!!document.getElementById('jv-show')")
     assert p2.evaluate("document.documentElement.style.overflow") == ""
     assert errs == [], errs
+
+
+def test_a_linked_object_and_linked_words_are_links_in_the_page(open_deck):
+    pg = open_deck([
+        {"layout": "blank", "sid": "s0", "annots": [
+            {"k": "rect", "x": 10, "y": 10, "w": 20, "h": 20,
+             "link": {"to": "slide", "sid": "s2"}},
+            {"k": "rect", "x": 40, "y": 10, "w": 20, "h": 20,
+             "link": {"to": "url", "href": "https://example.org/x"}},
+            {"k": "rect", "x": 70, "y": 10, "w": 20, "h": 20,
+             "link": {"to": "slide", "sid": "gone"}},
+            {"k": "text", "x": 10, "y": 50, "w": 50, "text": "Go on",
+             "html": '<a data-sid="s1">Go on</a>'},
+            {"k": "image", "x": 75, "y": 50, "w": 15, "h": 27,
+             "src": SQUARE}]},
+        {"layout": "blank", "sid": "s1", "annots": []},
+        {"layout": "blank", "sid": "s2", "annots": []}])
+    with pg.expect_download() as dl:
+        pg.evaluate("document.getElementById('mi-html').click()")
+    dst = Path(os.environ.get("TMP", ".")) / "jv-linked-export.html"
+    dst.write_bytes(Path(dl.value.path()).read_bytes())
+    p2 = pg.context.new_page()
+    p2.goto(dst.as_uri())
+    p2.wait_for_timeout(1200)
+    got = p2.evaluate("""[...document.querySelectorAll('#print-root a')]
+      .map(a=>[a.getAttribute('href'),a.target,
+        getComputedStyle(a).pointerEvents])""")
+    assert sorted(got) == [["#jvp-s1", "", "auto"], ["#jvp-s2", "", "auto"],
+                           ["https://example.org/x", "_blank", "auto"]]
+    p2.click("#jv-present")
+    p2.wait_for_selector("#jv-show")
+    p2.wait_for_timeout(600)
+    p2.click('#jv-show a[href="#jvp-s2"]')
+    p2.wait_for_timeout(600)
+    assert p2.evaluate("document.querySelector('.jv-num').textContent") \
+        == "3 / 3"
+    p2.close()

@@ -226,7 +226,7 @@ def test_altgr_m_is_a_character_not_a_comment():
 def test_undo_on_the_toast_puts_back_that_comment_and_nothing_else():
     js = assets.deck_js()
     assert ("toastUndo('Comment deleted','Undo',function(){"
-            "cmtRestore(h.s,h.c,at);});") in lift_fn(js, "cmtDelete")
+            "cmtRestore(h.s,h.c,at,lit);});") in lift_fn(js, "cmtDelete")
     assert "undo()" not in lift_fn(js, "cmtDelete")
     src = (
         "var dirty=0,said='';function markDirty(){dirty++;}"

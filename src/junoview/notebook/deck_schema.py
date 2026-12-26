@@ -413,7 +413,9 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                          "objects, each keeping its own content and "
                          "shape, sharing only what links says. "
                          "A deck opens with each such set turned "
-                         "into links (lnk on its objects)."),
+                         "into links (lnk on its objects). "
+                         "An item's `own` is the content (picture, words) "
+                         "a master draws once no clone is on a slide."),
     "cuts": (dict, "{id: {name}}. Named subsets of one deck — a "
                    "45-minute version and a 5-minute one in the same "
                    "file. Membership is the slide's `cuts` list."),
@@ -1158,7 +1160,9 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                           "list of [row, col, rows, cols] regions whose "
                           "words are in the top-left cell; `fills` a "
                           "cell's own fill, rows of colours (or '') the "
-                          "shape of `rows`; `tstyle` the table's look "
+                          "shape of `rows`; `inks` and `bolds` its own "
+                          "text colour and weight, the same shape; "
+                          "`tstyle` the table's look "
                           "(soft, accent, ink, warm or lines; absent is "
                           "plain), drawn from the deck's colours where "
                           "`band` (banded rows) and `first` (the first "

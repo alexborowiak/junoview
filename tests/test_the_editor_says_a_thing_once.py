@@ -178,7 +178,7 @@ def test_contents_is_on_screen_once(browser, site):
     ctx, pg, errors = _editor(browser, site)
     pg.evaluate("SemApp.goHome&&SemApp.goHome()")
     time.sleep(.6)
-    pg.evaluate("document.getElementById('welcome-showcase').click()")
+    pg.evaluate("location.hash='#/pres/Junoview%20showcase'")
     pg.wait_for_function(
         "SemApp.deckState()&&/showcase/i.test(SemApp.deckState().name||'')",
         timeout=90000)

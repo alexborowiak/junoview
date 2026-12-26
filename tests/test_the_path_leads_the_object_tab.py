@@ -16,8 +16,8 @@ def test_source_leads_on_object(out):
 
 
 def test_a_pasted_picture_still_gets_the_row(out):
-    assert ("        if(!from) from='pasted or dropped \\u2014 no file "
-            "behind it';") in out
+    assert ("        if(!from) from='pasted or dropped',"
+            "none='no file behind it';") in out
     assert "      pth.hidden=!from;" in out
     # the readout alone keeps its group on the ribbon. The selector is in
     # SEL, because a shelved group's controls have to be counted where they

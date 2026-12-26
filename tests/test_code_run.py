@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine
+from helpers_js import js_engine, lift_fn
 from junoview import assets
 
 PART = "js/deck/53c-code-run.js"
@@ -288,7 +288,7 @@ def test_run_all_goes_in_reading_order_and_is_one_undo_step():
     # slide by slide, and on a slide from the top, then from the left
     assert "return ((+p.y||0)-(+q.y||0))||((+p.x||0)-(+q.x||0));" in src
     # each box quietly, then one markDirty for them all
-    assert "return cbExec(e.a,true).then(function(r){" in src
+    assert "return cbExec(a,'all').then(function(r){" in src
     assert "      if(ran) markDirty();   /* one undo step" in src
     # it stops at the first error, as a notebook's Run all does
     assert "if(!r.ok) failed=slideNo(e.si);" in src
@@ -302,8 +302,7 @@ def test_the_pptx_runs_every_box_first():
 
 def test_sharing_is_one_switch_kept_with_the_deck():
     src = _part()
-    assert ("return (pres&&pres.cbIso)?'':'deck:'+String((pres&&pres.name)"
-            "||'');") in src
+    assert "return (pres&&pres.cbIso)?'':'deck:'+(cbNsNames[nm]||nm);" in src
     deck = assets.deck_js()
     assert "    if(p.cbIso) out.cbIso=1;" in deck
     assert "      cbIso:pres.cbIso||0," in deck
@@ -363,6 +362,32 @@ def test_plots_ride_in_the_media_store_and_every_save():
 
 
 # -- Run the code on a click, and Edit in Present ----------------------
+
+def test_a_tool_in_hand_draws_from_the_output():
+    """a press on what the code printed selects its words and never moves
+    the box; with a tool in hand it is the tool's, or an arrow could not
+    start on the output"""
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    code = lift_fn(assets.deck_js(), "cbOutKeep") + """
+      var on={},p={addEventListener:function(k,f){on[k]=f;}},tool='select';
+      cbOutKeep(p);
+      function press(k){var held=false;
+        on[k]({stopPropagation:function(){held=true;}});return held;}
+      var out=[press('mousedown'),press('click')];
+      tool='arrow';out.push(press('mousedown'),press('click'));
+      console.log(JSON.stringify(out));"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "run.js"
+        f.write_text(code, encoding="utf-8")
+        r = subprocess.run(cmd + [str(f)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=60)
+    assert r.returncode == 0, r.stderr[:2000]
+    assert json.loads(r.stdout.strip().splitlines()[-1]) == [
+        True, True, False, False]
+
 
 def test_run_the_code_is_a_focus_only_a_code_box_may_have():
     deck = assets.deck_js()
@@ -526,3 +551,12 @@ def test_r_runs_in_the_same_sandbox_from_a_pinned_webr():
     assert lines and not any("\\" in ln or "'" in ln for ln in lines)
     notices = assets.load("html/third-party-notices.html")
     assert "<h2>webR 0.5.9</h2>" in notices
+
+
+def test_a_print_without_end_does_not_fill_the_memory():
+    env: dict = {}
+    exec(_py_runner(), env)
+    out = env["_JvOut"]()
+    for _ in range(12):
+        assert out.write("a" * 100_000) == 100_000
+    assert len(out.getvalue()) == 1_000_000

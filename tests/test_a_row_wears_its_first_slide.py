@@ -170,15 +170,16 @@ def test_a_presentations_row_wears_its_first_slide(browser, site):
     time.sleep(1.2)
     rows = _home(pg, "pres")
     assert rows["presentation"]["drawn"] > was, (was, rows["presentation"])
-    # a logbook keeps its icon, and in the list of everything its name
-    # starts where a presentation's does
+    # a logbook wears its first page, upright, and in the list of
+    # everything its name starts where a presentation's does
     pg.evaluate("document.getElementById('pr-newlog').click()")
     _answer(pg)
     pg.keyboard.type("Words", delay=0)
     time.sleep(1.0)
     rows = _home(pg, "all")
     log = [r for n, r in rows.items() if n.startswith("logbook")]
-    assert log and log[0]["pic"] is None and log[0]["icon"], rows
+    assert log and log[0]["pic"] and not log[0]["icon"], rows
+    assert log[0]["pic"][0] < log[0]["pic"][1], rows
     assert rows["presentation"]["pic"], rows
     assert log[0]["left"] == rows["presentation"]["left"], rows
     assert not errors, errors

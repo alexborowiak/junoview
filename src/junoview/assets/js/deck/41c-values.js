@@ -260,6 +260,7 @@
       rr.insertNode(atom);
       var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
       s2.removeAllRanges();s2.addRange(r2);
+      lbTrackNew(el,atom);
     },function(){
       var r=document.createRange();r.setStart(node,off-len);r.setEnd(node,off);
       sel.removeAllRanges();sel.addRange(r);
@@ -333,6 +334,18 @@
       return true;
     }
     if(!isLogbook()){
+      /* a text box that is selected takes it at the end of its words, as it
+         takes a cross-reference */
+      var a=(pres.slides[cur]&&pres.slides[cur].annots||[])[selAnnot],
+        l=stage.querySelector('.annot-layer');
+      if(l&&a&&a.k==='text'&&!isMaths(a)&&!lockedAll(a)){
+        focusText(l,selAnnot);
+        if(activeTextEditable()){
+          window.getSelection().collapseToEnd();
+          document.execCommand('insertText',false,tok);
+          return true;
+        }
+      }
       toast('Click where the value goes in a text box first, then Put here');
       return false;
     }
@@ -343,11 +356,16 @@
     if(!s||!s.rangeCount) return false;
     edOp(tx,function(){
       var rr=s.getRangeAt(0);
-      if(over) rr.deleteContents(); else rr.collapse(false);
+      if(over){
+        if(lbTrackOn()){
+          rr=rr.cloneRange();lbTrackDelRange(tx,rr);rr.collapse(false);}
+        else rr.deleteContents();
+      } else rr.collapse(false);
       var atom=lbValAtom(tok);
       rr.insertNode(atom);
       var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
       s.removeAllRanges();s.addRange(r2);
+      lbTrackNew(tx,atom);
     });
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
@@ -379,6 +397,12 @@
     if(!Array.isArray(pres.vals)) pres.vals=[];
     pres.vals.push({n:n,v:say});
     if(!(over&&valPut(n,true))) markDirty();
+    /* a name written before it had a value reads as the value from now */
+    if(isLogbook()){
+      var tx=lbTx();
+      if(tx) refQuiet(tx,function(){lbValDecorate(tx);});
+      lbSettleSoon(0);
+    } else if(valUses()['$'+n]) refresh();
     valDraw();
     /* the same words written elsewhere can be this value too */
     flushTextEdits();
@@ -498,7 +522,10 @@
     form.addEventListener('submit',function(e){
       e.preventDefault();
       var use=!!held&&valSay(fv.value)===held&&!!(valAt&&valAt.c);
-      if(valAdd(fn.value,fv.value,use)){valForm=null;valDraw();}
+      if(!valAdd(fn.value,fv.value,use)) return;
+      valForm=null;valDraw();
+      /* the form was drawn again under the caret: ready for the next */
+      if(!activeTextEditable()&&valForm) valForm.n.focus();
     });
     body.appendChild(form);
     if(!L.length){
@@ -575,7 +602,7 @@
     b.addEventListener('mousedown',function(e){e.preventDefault();});
     b.addEventListener('click',function(){valShow(pane.hidden);});
     if(x) x.addEventListener('click',function(){valShow(false);});
-    pane.addEventListener('keydown',function(e){e.stopPropagation();});
+    pane.addEventListener('keydown',keysHeld);
     /* a presentation's boxes say nothing as they change: the places are
        counted again as the pointer comes to the pane */
     pane.addEventListener('pointerenter',function(){

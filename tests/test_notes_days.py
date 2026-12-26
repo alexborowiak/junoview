@@ -153,7 +153,7 @@ def test_today_and_the_calendar_are_on_the_notes_ribbon():
     assert 'data-tab="view"' in grp
     b = grp[grp.index('id="jn-cal"'):]
     assert 'aria-pressed="false"' in b.split(">")[0]
-    assert '<i data-ic="calendar"></i> Calendar</button>' in b
+    assert '<i data-ic="calendar"></i><span>Calendar</span></button>' in b
     assert "59g-notes-days" in assets.DECK_PARTS
     deck = assets.deck_js()
     assert "jnDaysBoot();" in lift_fn(deck, "jnBoot")

@@ -77,12 +77,12 @@ def test_apply_layout_stamps_the_type_onto_a_new_box(out):
 
 def test_the_reuse_branch_deliberately_does_not_stamp(out):
     """applyLayout's other branch pairs existing boxes to new slots by
-    ordinal position (`texts[ti++]`), so stamping there would type a body
+    ordinal position (`textFor`), so stamping there would type a body
     paragraph as a Title merely because it came first. Re-laying a slide
     must not rename what is already on it."""
     i = out.index("  function applyLayout(s,layout){")
     body = out[i:out.index("  function layIcon(layout){", i)]
-    reuse = body[body.index("var t=texts[ti++];"):body.index("} else {")]
+    reuse = body[body.index("var t=textFor(it);"):body.index("} else {")]
     assert "style" not in reuse, reuse
 
 

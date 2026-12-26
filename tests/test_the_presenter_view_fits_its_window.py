@@ -70,7 +70,9 @@ def test_the_slides_follow_the_window_size():
     body = _open()
     assert ("    w.addEventListener('resize',function(){\n"
             "      w.clearTimeout(presRzT);"
-            "presRzT=w.setTimeout(presenterPush,150);});") in body
+            "presRzT=w.setTimeout(function(){\n"
+            "        cells.querySelectorAll('.jvp-thumb').forEach(gridFit);\n"
+            "        presenterPush();\n      },150);});") in body
     # presenterPush redraws the pair when its boxes change size
     push = SRC[SRC.index("  function presenterPush(){"):
                SRC.index("  function presenterHtml(){")]

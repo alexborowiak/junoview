@@ -291,8 +291,8 @@ def test_a_save_that_changes_nothing_writes_nothing(tmp_path, monkeypatch):
     assert rev == 0, "the stored decks again, lean: nothing to write"
     writes = []
     import junoview.server.state as state_mod
-    real = state_mod.write_text
-    monkeypatch.setattr(state_mod, "write_text",
+    real = state_mod.replace_text
+    monkeypatch.setattr(state_mod, "replace_text",
                         lambda p, t: (writes.append(p), real(p, t)))
     assert _save(st, _lean(decks)) == 0 and not writes
     changed = _lean(decks)
@@ -373,6 +373,6 @@ def test_every_self_contained_write_fetches_the_copies_first():
 
 def test_the_indexeddb_copy_waits_for_the_read_back():
     js = _deck_js()
-    soon = js.split("  function embSaveSoon(){", 1)[1].split("\n  }", 1)[0]
+    soon = js.split("  function embSaveSoon(", 1)[1].split("\n  }", 1)[0]
     assert "embIdbDone.then" in soon
     assert "embIdbSettle(true)" in js

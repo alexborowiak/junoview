@@ -23,9 +23,10 @@ def _run(body: str):
     js = assets.deck_js()
     src = "\n".join(lift_fn(js, f) for f in (
         "jnTagRe", "jnTagsOfText", "jnTagsIn", "jnTagsSync", "jnTagTyping",
+        "jnTagsRename",
         "jnLabelTree",
         "jnWears", "jnPick", "jnMatch", "jnWords", "jnHasLink"))
-    return _node(src + "\n" + body)
+    return _node("var jnLeaving=false;\n" + src + "\n" + body)
 
 
 @needs_js
@@ -55,6 +56,52 @@ console.log(JSON.stringify({one:one,two:two,three:n.labels,
     # a label the text no longer says when it was given stays too
     assert out["three"] == ["Mine", "b", "a"]
     assert out["list"] == ["milk"] and out["none"] == []
+
+
+@needs_js
+def test_a_label_taken_off_by_hand_stays_off():
+    out = _run("""
+var n={text:'Go #a and #b'},was=jnTagsSync(n,[]);
+n.labels=['b'];n.text='Go #a and #b, more';was=jnTagsSync(n,was);
+var kept=n.labels.slice();
+n.text='Go #b';was=jnTagsSync(n,was);n.text='Go #b #a';jnTagsSync(n,was);
+console.log(JSON.stringify([kept,n.labels]));""")
+    # its tag is still in the words: only typing the tag anew puts it on
+    assert out == [["b"], ["b", "a"]]
+
+
+@needs_js
+def test_a_label_renamed_renames_its_tags():
+    out = _run("""
+var n={text:'Go #Sea, #sea-ice and #sea.',html:'<p>Go <b>#Sea</b>, '
+  +'<a href="x.html#sea">see #sea</a></p>'},
+  l={items:[{t:'Buy #sea salt',h:'Buy <i>#sea</i> salt'},{t:'plain'}]},
+  s={text:'at #sea'};
+console.log(JSON.stringify([jnTagsRename(n,'sea','Ocean'),n.text,n.html,
+  jnTagsRename(l,'sea','Ocean'),l.items,
+  jnTagsRename(s,'sea','Deep sea'),s.text,jnTagsRename(s,'ice','Snow')]));""")
+    assert out[0] is True and out[1] == "Go #Ocean, #sea-ice and #Ocean."
+    # a link's words are its target's name, not a tag
+    assert out[2] == ('<p>Go <b>#Ocean</b>, <a href="x.html#sea">see #sea</a>'
+                      '</p>')
+    assert out[3] is True and out[4] == [
+        {"t": "Buy #Ocean salt", "h": "Buy <i>#Ocean</i> salt"}, {"t": "plain"}]
+    # a name that cannot be a tag leaves the words alone
+    assert out[5:] == [False, "at #sea", False]
+
+
+@needs_js
+def test_the_last_tag_is_a_label_once_the_note_is_closed():
+    out = _run("""
+var t={nodeType:3,nodeValue:'Go to #sea',parentNode:{closest:function(){
+  return {};}}};
+globalThis.getSelection=function(){return {rangeCount:1,isCollapsed:true,
+  getRangeAt:function(){return {startContainer:t,startOffset:10};}};};
+var n={text:'Go to #sea'},was=jnTagsSync(n,[]),typing=n.labels||[];
+jnLeaving=true;jnTagsSync(n,was);
+console.log(JSON.stringify({typing:typing,closed:n.labels}));""")
+    # while the caret is at its end it may still grow; closed, it is whole
+    assert out == {"typing": [], "closed": ["sea"]}
 
 
 @needs_js

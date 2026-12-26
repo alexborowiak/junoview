@@ -143,6 +143,7 @@
       function(v){if(v!=null) renameFolder(f,v);});
   }
   function pjDeleteDeck(nm){
+    if(fdpDeleteOwned(nm,renderPresentationHub)) return;
     askDeleteDeck(nm,function(){
       deletePresByName(nm);renderPresentationHub();});
   }

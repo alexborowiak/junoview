@@ -323,7 +323,7 @@ def test_whole_history_restore_replaces_the_whole_deck(out):
     assert restore.index("pres=copy;") < restore.index("syncCustomTypes();")
     assert restore.index("syncCustomTypes();") < restore.index("markDirty();")
     assert "pres.slides=copy.slides" not in restore
-    assert "activePane=-1" in restore and "deckZoom=0" in restore
+    assert "activePane=-1" in restore and "lbZoomPut(" in restore
 
 
 def test_saved_custom_types_are_safe_during_early_normalisation(out):

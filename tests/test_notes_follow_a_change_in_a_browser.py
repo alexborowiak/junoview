@@ -171,12 +171,12 @@ def test_an_embed_changes_in_place_and_ctrl_z_still_works(pg):
     # the same box, drawn again inside
     assert pg.evaluate(
         "window.__box===document.querySelector('.jn-modal .jn-emb')")
-    # Ctrl+Z takes back the words typed after it (in one step, or two where
-    # the browser kept a pause between them as two)
+    # Ctrl+Z takes back the words typed after it (in one step, or more where
+    # the browser kept a pause between them)
     for _ in range(3):
         pg.keyboard.press("Control+z")
         time.sleep(.5)
-        if "Then" not in pg.evaluate(BODY):
+        if pg.evaluate(BODY).endswith("]"):
             break
     assert pg.evaluate(BODY).endswith(
         "See [embed k9: Argo floats, renamed / Profiles to 2000 m, changed.]")

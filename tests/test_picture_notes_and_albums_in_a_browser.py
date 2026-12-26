@@ -462,3 +462,22 @@ def test_notes_and_albums_come_back_from_the_folder_on_disk(page):
     assert _album(pg, aid)["name"] == "Figures for the journal"
     assert _album(pg, aid)["pics"] == ["fimg1"]
     assert pg.evaluate("SemApp.projNotes()") == want
+
+
+def test_an_album_deleted_while_it_is_open_takes_its_page_and_tab(page):
+    pg = page
+    aid = _new_album(pg, "Short lived")
+    _show(pg, "a:" + aid)
+    up = "()=>(document.querySelector('#deck-pfile')||{innerText:''})" \
+        ".innerText.includes('Short lived')"
+    assert pg.evaluate(up)
+    row = "(s)=>document.querySelector(s).focus()"
+    pg.evaluate(row, f'#pjt-list .pjt-row[data-key="a:{aid}"]')
+    pg.keyboard.press("Delete")
+    time.sleep(0.8)
+    assert not [a for a in pg.evaluate("SemApp.projAlbums()")
+                if a["id"] == aid]
+    assert not pg.evaluate(up)
+    assert not pg.evaluate(
+        "()=>[...document.querySelectorAll('.sht-tab,.sht')].some(e=>"
+        "e.getClientRects().length&&e.textContent.includes('Short lived'))")
