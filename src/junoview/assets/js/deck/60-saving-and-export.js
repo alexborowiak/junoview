@@ -5530,7 +5530,9 @@
      drawings it goes through and how long each change takes (data-jv-c);
      MORPH and TWEEN are the app's chartMorph and chartTween, there when a
      chart needs them. So has an equation or a shape (data-jv-m); ITEM and
-     ITWEEN are itemMorph and itemTween (47g). */
+     ITWEEN are itemMorph and itemTween (47g). One still going when the next
+     click comes goes on as a movement does, unless what it is of has
+     another change on that click. */
   function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN,ITEM,
       ITWEEN){
     var d=W.document;
@@ -5682,7 +5684,7 @@
       over();fit();
     }
     var ro=W.ResizeObserver?new W.ResizeObserver(refit):null;
-    var going=[],wait=0;
+    var going=[],turning=[],wait=0;
     function long(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
     function glide(box,from,to){
       var lay=box.querySelector('.annot-layer'),now=W.performance.now();
@@ -5691,7 +5693,7 @@
       var step=same?(+to.getAttribute('data-jv-k')||0)
         -(+from.getAttribute('data-jv-k')||0):0;
       wait=0;
-      if(!same||0>step) going=[];
+      if(!same||0>step){going=[];turning=[];}
       try{
         if(W.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       }catch(e){}
@@ -5703,21 +5705,24 @@
             if(isFinite(long(m))) wait=Math.max(wait,long(m));
           });
         });
-      if(step===1&&MORPH) [].forEach.call(box.querySelectorAll('[data-jv-c]'),
-        function(e){
-          var ms=JSON.parse(e.getAttribute('data-jv-c')),
-            was=e.querySelector('template').content.children;
-          MORPH(e,[].slice.call(was).concat(e.querySelector('.an-chartsvg')),
-            ms,0,TWEEN);
-          wait=Math.max(wait,ms.reduce(function(a,b){return a+b;},0));
-        });
-      if(step===1&&ITEM) [].forEach.call(box.querySelectorAll('[data-jv-m]'),
-        function(e){
-          var ms=JSON.parse(e.getAttribute('data-jv-m')),
-            was=e.querySelector('template').content.children;
-          try{ITEM(e,[].slice.call(was),ms,0,ITWEEN);}catch(x){return;}
-          wait=Math.max(wait,ms.reduce(function(a,b){return a+b;},0));
-        });
+      if(step===1) ['data-jv-c','data-jv-m'].forEach(function(k){
+        [].forEach.call(box.querySelectorAll('['+k+']'),function(e){
+          var i=e.getAttribute('data-idx'),ms=JSON.parse(e.getAttribute(k)),
+            n=ms.reduce(function(a,b){return a+b;},0);
+          turning=turning.filter(function(g){return g.i!==i;});
+          turning.push({i:i,ms:ms,n:n,t0:now,chart:k==='data-jv-c',
+            was:[].slice.call(e.querySelector('template').content.children)});
+          wait=Math.max(wait,n);
+        });});
+      turning.forEach(function(g){
+        var t=now-g.t0,e=box.querySelector('.an-item[data-idx="'+g.i+'"]');
+        if(!e||t>=g.n) return;
+        try{
+          if(g.chart) MORPH(e,g.was.concat(e.querySelector('.an-chartsvg')),
+            g.ms,t,TWEEN);
+          else ITEM(e,g.was,g.ms,t,ITWEEN);
+        }catch(x){}              /* it is there as it will be */
+      });
       going.forEach(function(g){
         if(now-g.t0>=long(g.m)) return;
         [].forEach.call(box.querySelectorAll('[data-idx="'+g.i+'"]'),
@@ -5855,7 +5860,9 @@
       stage=d.createElement('div');stage.className='jv-stage';
       num=d.createElement('div');num.className='jv-num';
       ov.appendChild(stage);ov.appendChild(num);
-      d.body.appendChild(ov);
+      /* First in the page: url(#id) finds the first element of that id, and
+         a gradient or a clip in a frame that is hidden paints nothing. */
+      d.body.insertBefore(ov,d.body.firstChild);
       d.documentElement.style.overflow='hidden';   /* no page scrolling under it */
       if(ro) ro.observe(ov);
       ov.addEventListener('click',function(e){

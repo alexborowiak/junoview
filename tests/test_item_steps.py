@@ -454,6 +454,16 @@ def test_colours_and_lines_go_from_one_to_the_other():
                    [[0, 0, 255, 1], [0, 0, 0, 0], 0]]
 
 
+def test_a_fill_is_under_all_of_a_boxs_line_and_half_of_a_shapes():
+    got = run(LINE + OUT + """
+      var line={l:[0,0,0,.5],sw:8},box=face(SQ,{...line,e:4}),
+        star=face(circle(50,10),line);
+      console.log(JSON.stringify([[[box],[star]],[[],[box]]].map(function(q){
+        var P=itemTween(pic([],q[0]),pic([],q[1]),0).parts[0];
+        return [0,.5,1].map(function(k){return P.at(k,k).e;});})));""")
+    assert got == [[4, 2, 0], [4, 4, 4]]
+
+
 def test_a_picture_and_a_colour_are_never_both_half_gone():
     """What is behind the shape would show through it on the way. Together
     they are as solid as what each is, in proportion."""

@@ -61,16 +61,16 @@ def _seen(pg, area="#deck-stage"):
     return pg.evaluate(SEEN, area)
 
 
-def _ends(pg, n):
-    """Of each object on the slide shown, how many dots are another colour in
-    the first moment of its change than at rest before it, and in the last
-    than at rest after it. `n` of them change, each on a click of its own and
-    for four seconds."""
+def _ends(pg, n, area="#deck-stage"):
+    """Of each object on the slide shown in `area`, how many dots are another
+    colour in the first moment of its change than at rest before it, and in
+    the last than at rest after it. `n` of them change, each on a click of
+    its own and for four seconds."""
     def shot():
         return base64.b64encode(pg.screenshot()).decode()
 
     def differ(a, b):
-        return pg.evaluate("""async ([a,b])=>{
+        return pg.evaluate("""async ([a,b,area])=>{
           const got=await Promise.all([a,b].map(async s=>{
             const i=new Image();i.src='data:image/png;base64,'+s;
             await i.decode();
@@ -78,18 +78,18 @@ def _ends(pg, n):
               {width:i.width,height:i.height}).getContext('2d');
             c.drawImage(i,0,0);return c;}));
           return [...document.querySelectorAll(
-            '#deck-stage .an-item[data-idx]')].map(e=>{
+            area+' .an-item[data-idx]')].map(e=>{
             const r=e.getBoundingClientRect(),q=[Math.floor(r.x-6),
               Math.floor(r.y-6),Math.ceil(r.width+12),Math.ceil(r.height+12)];
             const [u,v]=got.map(c=>c.getImageData(...q).data);let n=0;
             for(let i=0;i<u.length;i+=4) if(Math.abs(u[i]-v[i])
               +Math.abs(u[i+1]-v[i+1])+Math.abs(u[i+2]-v[i+2])>40) n++;
-            return n;});}""", [a, b])
+            return n;});}""", [a, b, area])
 
     def at(ms, changing):
         pg.evaluate("ms=>{window.late=ms}", ms)
         pg.wait_for_timeout(200)
-        assert pg.locator("#deck-stage [data-morph]").count() == changing
+        assert pg.locator(f"{area} [data-morph]").count() == changing
         return shot()
     rest = shot()
     pg.evaluate("""()=>{const t=performance.now();window.late=0;

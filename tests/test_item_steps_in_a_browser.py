@@ -37,15 +37,29 @@ from test_motion_paths_in_a_browser import (
 )
 
 # As MathJax's CHTML is: a box for each symbol, whose sign is in a rule that
-# is written the first time it is drawn, and a line for a fraction. What has
-# a brace too few is left as it was typed
+# is written the first time it is drawn and stands under a padding, a line
+# for a fraction, a bar over something put together of pieces, a strike that
+# is a turned line. What has a brace too few is left as it was typed
 MATHJAX = r"""
 (function(){
   var have={},base=['mjx-math,mjx-mi,mjx-mn,mjx-mo,mjx-c{display:inline-block}',
+    'mjx-c::before{display:block;padding-top:.137em}',
     'mjx-mo{margin:0 .25em}','mjx-frac{display:inline-block;'
       +'vertical-align:middle;text-align:center}',
     'mjx-num,mjx-den,mjx-line{display:block}',
     'mjx-line{border-top:2px solid}',
+    'mjx-menclose{display:inline-block;position:relative}',
+    'mjx-menclose>mjx-ustrike{display:inline-block;left:0;bottom:0;'
+      +'position:absolute;border-top:2px solid;transform-origin:bottom left}',
+    'mjx-mover{display:inline-block;text-align:left}',
+    'mjx-over,mjx-base{display:block}',
+    'mjx-stretchy-h{display:inline-table;width:100%}',
+    'mjx-stretchy-h>mjx-ext{display:table-cell;width:100%;'
+      +'overflow:clip visible}',
+    'mjx-stretchy-h>mjx-ext>mjx-c{width:0}',
+    'mjx-stretchy-h>mjx-ext>mjx-c::before{content:"\u2013";'
+      +'transform:scalex(500)}',
+    'mjx-mphantom{visibility:hidden}',
     'mjx-container[display="true"]{display:block;text-align:center}'];
   function rule(css){
     var s=document.getElementById('MJX-CHTML-styles');
@@ -55,9 +69,23 @@ MATHJAX = r"""
   }
   function add(to,tag){
     return to.appendChild(document.createElement('mjx-'+tag));}
+  var round={
+    cancel:function(to,tex){
+      var e=add(to,'menclose'),b=add(e,'box'),s=add(e,'ustrike');
+      b.style.cssText='display:inline-block;padding:.2em';draw(b,tex);
+      s.style.cssText='width:1.4em;transform:rotate(-.7rad) translateY(.03em)';
+    },
+    overline:function(to,tex){
+      var e=add(to,'mover'),s=add(add(e,'over'),'stretchy-h');
+      s.className='mjx-c2013';add(add(s,'ext'),'c');draw(add(e,'base'),tex);
+    },
+    phantom:function(to,tex){draw(add(to,'mphantom'),tex);}};
   function draw(to,tex){
-    var re=/\\frac\{([^{}]*)\}\{([^{}]*)\}|\\textcolor\{([^{}]*)\}\{(.)\}|\S/g;
+    var re=RegExp('\\\\frac\\{([^{}]*)\\}\\{([^{}]*)\\}'
+      +'|\\\\textcolor\\{([^{}]*)\\}\\{(.)\\}'
+      +'|\\\\(cancel|overline|phantom)\\{([^{}]*)\\}|\\S','g');
     for(var m;(m=re.exec(tex));){
+      if(m[5]){round[m[5]](to,m[6]);continue;}
       if(m[1]!=null){
         var f=add(to,'frac');
         draw(add(f,'num'),m[1]);add(f,'line');draw(add(f,'den'),m[2]);
@@ -553,9 +581,10 @@ def test_the_show_plays_each_step(deck):
     # corners it had on the way
     assert _seen(pg, 1) == ["outline", "#f3a712", True]
     assert pg.evaluate("""()=>{const e=document.querySelector(
-      '#deck-stage .an-item[data-idx="1"]');return ['.an-morph path',
-        ':scope>.an-shape-svg path'].map(q=>e.querySelector(q)
-          .getAttribute('stroke-linejoin'))}""") == ["miter", "miter"]
+      '#deck-stage .an-item[data-idx="1"]');return [
+        '.an-morph path[stroke]',':scope>.an-shape-svg path'].map(q=>
+          e.querySelector(q).getAttribute('stroke-linejoin'))}""") == [
+              "miter", "miter"]
     pg.wait_for_timeout(900)
     assert _seen(pg, 1) == ["outline", "#f3a712", False]
     assert pg.evaluate("!document.querySelector('#deck-stage [data-morph]')")
@@ -630,31 +659,74 @@ AT_REST = {
     "nothing but a shadow": {"shape": "rect", "fill": 0, "color": "none",
                              "shadow": SHADE},
     "words and their shadow": {"text": "Words", "size": 6, "shadow": SHADE},
+    "a card whose line is half clear": {"text": "Card", "bg": 1, "bw": 8,
+                                        "bgc": "#cfe4ff", "bdc": "#1f3b5755"},
+    "a gradient under such a line": {
+        "shape": "rect", "sw": 12, "color": "#1f3b5755", "grad": {
+            "type": "linear", "ang": 0, "stops": [{"o": 0, "c": "#bfe0ff"},
+                                                  {"o": 1, "c": "#ffe0c0"}]}},
     "a thick line": {"shape": "rect", "sw": 14},
     "one that is turned": {"shape": "arrow", "rot": 30},
     "an equation": {"maths": 1, "text": "$$ \\frac{a}{b}=2 $$", "size": 6},
     "an equation and its shadow": {"maths": 1, "text": "$$ a+b=c $$",
                                    "size": 6, "shadow": SHADE},
+    "a term that is cancelled": {"maths": 1, "size": 6,
+                                 "text": "$$ \\cancel{x}+y $$"},
+    "a bar over two letters": {"maths": 1, "size": 6,
+                               "text": "$$ \\overline{ab}=c $$"},
+    "a letter that is not shown": {"maths": 1, "size": 6,
+                                   "text": "$$ \\phantom{x}y $$"},
+    "words beside an equation": {"maths": 1,
+                                 "text": "So $\\frac{a}{b}$ is it"},
+    "a numbered equation": {"maths": 1, "eqn": 1, "text": "$$ a=b $$"},
+    "powers and indices": {"html": "<p>m<sup>2</sup> CO<sub>2</sub></p>"},
 }
 
 
-def test_nothing_goes_missing_when_it_begins_or_when_it_is_over(deck):
+def _saved(pg, to):
+    """the web page saved from it, opened, and what goes wrong in it"""
+    with pg.expect_download() as dl:
+        pg.evaluate("document.getElementById('mi-html').click()")
+    f = to / "talk.html"
+    dl.value.save_as(str(f))
+    p2 = pg.context.new_page()
+    errs = []
+    p2.on("pageerror", lambda e: errs.append(str(e)))
+    # (a window that is full screen cannot be given another size)
+    p2.add_init_script("Element.prototype.requestFullscreen=undefined")
+    p2.goto(f.as_uri())
+    p2.wait_for_timeout(700)
+    return p2, errs
+
+
+@pytest.mark.parametrize("where", ["the show", "a saved page"])
+def test_nothing_goes_missing_when_it_begins_or_when_it_is_over(
+        deck, tmp_path, where):
     """Its first moment and its last are drawn as it is drawn at rest: what
-    is left out while it changes would go, and come back, all at once"""
+    is left out while it changes would go, and come back, all at once. In a
+    saved page each click puts up another copy of the slide, and what is on
+    its way goes on in it."""
     boxes = []
     for i, k in enumerate(AT_REST.values()):
-        x, y = 3 + i % 4 * 24, 4 + i // 4 * 24
+        x, y = 2 + i % 5 * 19, 2 + i // 5 * 19
         k = {"color": "#1f3b57", **k, "x": x, "y": y,
              "states": [{"x": x + .02, "dur": 4}]}
-        boxes.append({**_sh(), "w": 17, "h": 17, **k} if "shape" in k
-                     else {"k": "text", "w": 21, "size": 3.4, "text": "a",
+        boxes.append({**_sh(), "w": 15, "h": 14, **k} if "shape" in k
+                     else {"k": "text", "w": 17, "size": 3.4, "text": "a",
                            **k})
-    pg = deck(*boxes)
-    _present(pg)
+    pg, area = deck(*boxes), "#deck-stage"
+    if where == "the show":
+        _present(pg)
+    else:
+        (pg, errs), area = _saved(pg, tmp_path), "#jv-show"
+        pg.evaluate("document.getElementById('jv-present').click()")
+        pg.add_style_tag(content=".jv-num{display:none}")
+        pg.wait_for_timeout(500)
     # a few at an edge are the browser's own smoothing. (The last object is
     # the picture every slide here has.)
     assert not {k: n for k, n in zip([*AT_REST, "the picture"], _ends(
-        pg, len(boxes)), strict=True) if max(n) > 200}
+        pg, len(boxes), area), strict=True) if max(n) > 200}
+    assert where == "the show" or not errs
 
 
 @pytest.mark.parametrize("off", ["the computer's", "the show's"])
@@ -747,18 +819,7 @@ def test_the_story_and_the_scrolling_page(deck):
 
 
 def test_a_saved_page_plays_them(deck, tmp_path):
-    pg = deck(_eq(*SOLVE), _box(states=SHAPES))
-    with pg.expect_download() as dl:
-        pg.evaluate("document.getElementById('mi-html').click()")
-    f = tmp_path / "talk.html"
-    dl.value.save_as(str(f))
-    p2 = pg.context.new_page()
-    errs = []
-    p2.on("pageerror", lambda e: errs.append(str(e)))
-    # (a window that is full screen cannot be given another size)
-    p2.add_init_script("Element.prototype.requestFullscreen=undefined")
-    p2.goto(f.as_uri())
-    p2.wait_for_timeout(700)
+    p2, errs = _saved(deck(_eq(*SOLVE), _box(states=SHAPES)), tmp_path)
     page, show = "#print-root>.print-page", "#jv-show"
     # read and printed, they are the last
     assert _seen(p2, 0, page) == ["x=3", "#d0506b", False]

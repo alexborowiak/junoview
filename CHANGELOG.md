@@ -143,6 +143,8 @@
 - An object dragged right after typing in a side pane stays under the
   pointer, and what was typed in the Chart pane is kept when the next press
   is beside the slide.
+- In a presentation saved as a web page, a star or another drawn shape keeps
+  its gradient on a slide that has clicks.
 - Search lists each command once, says which button holds it, and finds
   "add a table", "dark mode", "undo" and "zoom out".
 - Slide animation is called Slide transition in every menu, as on the
