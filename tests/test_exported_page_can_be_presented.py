@@ -51,6 +51,26 @@ def test_the_player_has_the_shows_keys_and_ends_cleanly():
         in css
 
 
+def test_a_stroke_is_a_step_only_when_it_is_sideways_long_and_quick():
+    pl = lift_fn(assets.deck_js(), "htmlPlayer")
+    got = run_fn(pl, "stroke", [
+        # to the left is on, to the right is back
+        [-200, 10, 160], [200, -10, 160], [-60, 0, 0], [60, 40, 700],
+        # short, slow, slanting, upright, and a tap
+        [59, 0, 160], [-200, 0, 701], [90, 61, 160], [-90, -61, 160],
+        [5, 300, 160], [0, 0, 40]])
+    assert got is None or got == [1, -1, 1, -1, 0, 0, 0, 0, 0, 0]
+
+
+def test_what_a_touch_brings_up_is_words_plus_icons():
+    pl = lift_fn(assets.deck_js(), "htmlPlayer")
+    for word in ("Back", "Next", "End show"):
+        assert f"tool('{word}','M" in pl         # its word, and its icon
+    tool = lift_fn(pl, "tool")
+    assert "createTextNode(word)" in tool and "<path d=" in tool
+    assert "</" not in tool                 # the page holds it in a script
+
+
 def test_a_page_wider_than_the_window_is_zoomed_down_to_it():
     js = "function go(win, steps){\n" + lift_fn(
         assets.deck_js(), "htmlPageFit") + """

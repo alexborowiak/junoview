@@ -81,6 +81,8 @@
   their file.
 - Presenting the web page on a phone starts on the slide at the top of the
   screen, and a slide still fits once the phone is turned.
+- On a touch screen, the web page's show goes on or back a step by a swipe,
+  and a touch brings up Back and End show.
 
 ### The show, small windows and keys
 

@@ -5488,7 +5488,9 @@
      the slide in view; then the show's keys: Right, Down, Space, Page
      Down, Enter or a click for the next click; Left, Up, Page Up or
      Backspace for the one before; Home and End; F for full screen;
-     Escape to stop. The counter says the slide, and the click of it. */
+     Escape to stop. By touch, a tap is the next click, a sideways swipe
+     the next or the one before, and Back and End show come up after a
+     touch. The counter says the slide, and the click of it. */
   /* Play with narration. A deck with recorded narration is exported with
      each slide's recording (NARR: slide -> {src, dur, clk, n0}), and its
      page has a second button beside Present. The show then runs by
@@ -5791,6 +5793,7 @@
         if(sl!==heard) speak(sl);
         else if(!self&&run) run.follow=false;
       }
+      tools();
       timeSet();
     }
     /* A code walkthrough's light moves and its code scrolls from one frame
@@ -5824,8 +5827,93 @@
         else if(!on&&d.fullscreenElement) d.exitFullscreen();
       }catch(e){}
     }
+    function step(n){
+      if(n>0&&LOOP&&at===frames.length-1) round(); else show(at+n);
+    }
+    /* By touch (or with a pen). The buttons come up once the finger has
+       been off the screen for a moment, and go by themselves: so none
+       comes up under a second quick tap, and none before the tap's own
+       click, which iOS drops when something new to press has appeared. A
+       mouse or a key never brings them up. */
+    var finger=false,press=null,gone=0,bar=null,barT=0,back=null,onward=null;
+    function tool(word,path,go){
+      var b=d.createElement('button');
+      b.type='button';b.tabIndex=-1;
+      b.innerHTML='<svg viewBox="0 0 16 16" width="14" height="14" '
+        +'aria-hidden="true" fill="none" stroke="currentColor" '
+        +'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        +'<path d="'+path+'"/>';
+      b.appendChild(d.createTextNode(word));
+      b.addEventListener('click',go);
+      bar.appendChild(b);
+      return b;
+    }
+    /* A woken HTML box takes every touch on it. Is there no room beside it
+       to touch the show? */
+    function filled(){
+      var b=stage.querySelector('.an-awake'),r=b&&b.getBoundingClientRect();
+      return !!r&&40>r.left&&40>r.top&&40>fitW-r.right&&40>fitH-r.bottom;
+    }
+    /* Back from the second step on; Next only where a tap is not that */
+    function tools(){
+      back.hidden=!at;
+      onward.hidden=(!LOOP&&at===frames.length-1)
+        ||!(frames[at].getAttribute('data-jv-nc')||filled());
+    }
+    function barUp(){
+      W.clearTimeout(barT);
+      barT=W.setTimeout(function(){
+        tools();bar.className='jv-bar on';
+        barT=W.setTimeout(barDown,4000);
+      },400);
+    }
+    function barDown(){
+      if(filled()) barT=W.setTimeout(barDown,1000);
+      else bar.className='jv-bar';
+    }
+    /* what a stroke across the screen is: 1 on, -1 back, 0 neither */
+    function stroke(dx,dy,ms){
+      if(ms>700||60>Math.abs(dx)||1.5*Math.abs(dy)>Math.abs(dx)) return 0;
+      return dx>0?-1:1;
+    }
+    /* While the page is pinched bigger, one finger looks about it. Else its
+       strokes are the show's, not the browser's (touch-action). */
+    var vv=W.visualViewport;
+    function big(){return !!vv&&vv.scale>1.01;}
+    function room(){if(ov) ov.style.touchAction=big()?'auto':'';}
+    if(vv) vv.addEventListener('resize',room);
+    /* A second finger makes it no stroke. Nor is a press on a live HTML box
+       one: it is the box's, and does not get here (hbKeyGuard). */
+    function pressed(e){
+      press=null;
+      if(!finger) return;
+      W.clearTimeout(barT);
+      if(e.isPrimary&&!big()) press=[e.clientX,e.clientY,Date.now()];
+    }
+    /* Chrome lets a stroke it may not scroll by coast on unseen, and the
+       next tap only stops that, unless the stroke is taken here. A tap that
+       trembles stays a tap. */
+    function moved(e){
+      var t=e.touches[0];
+      if(press&&e.cancelable
+        &&Math.abs(t.clientX-press[0])+Math.abs(t.clientY-press[1])>6)
+        e.preventDefault();
+    }
+    function lifted(e){
+      var p=press;press=null;
+      if(!finger) return;
+      barUp();
+      if(!p||e.type!=='pointerup') return;
+      var n=stroke(e.clientX-p[0],e.clientY-p[1],Date.now()-p[2]);
+      if(n) step(n);
+    }
+    d.addEventListener('pointerdown',function(e){
+      finger=e.pointerType!=='mouse';},true);
+    d.addEventListener('fullscreenchange',function(){
+      if(ov&&finger&&!d.fullscreenElement) barUp();});
     function start(i,narrated){
-      if(ov) return;
+      /* End show is where Present is: not the second of two quick taps */
+      if(ov||(finger&&500>Date.now()-gone)) return;
       auto=!!narrated;heard=null;run=null;
       if(auto) tick=W.setInterval(follow,100);
       ov=d.createElement('div');ov.id='jv-show';
@@ -5833,9 +5921,16 @@
       ov.setAttribute('aria-label','Presentation');
       stage=d.createElement('div');stage.className='jv-stage';
       num=d.createElement('div');num.className='jv-num';
-      ov.appendChild(stage);ov.appendChild(num);
+      bar=d.createElement('div');bar.className='jv-bar';
+      back=tool('Back','M10 3 5 8l5 5',function(){step(-1);});
+      onward=tool('Next','M6 3l5 5-5 5',function(){step(1);});
+      tool('End show','M4 4l8 8M12 4l-8 8',stop);
+      ov.appendChild(stage);ov.appendChild(num);ov.appendChild(bar);
       d.body.appendChild(ov);
       d.documentElement.style.overflow='hidden';   /* no page scrolling under it */
+      /* pinched bigger, a finger that goes past the page's edge would have
+         the browser go back a page, or load this one again */
+      d.documentElement.style.overscrollBehavior='none';
       if(ro) ro.observe(ov);
       ov.addEventListener('click',function(e){
         /* a link within the file goes there in the show */
@@ -5850,9 +5945,14 @@
         if(e.target.closest&&e.target.closest('a,button,input,textarea,'
           +'select,video,iframe')) return;
         if(frames[at].getAttribute('data-jv-nc')) return;
-        if(LOOP&&at===frames.length-1) round();
-        else show(at+1);
+        step(1);
       });
+      ov.addEventListener('pointerdown',pressed);
+      ov.addEventListener('touchmove',moved,{passive:false});
+      ov.addEventListener('pointerup',lifted);
+      ov.addEventListener('pointercancel',lifted);
+      room();
+      if(finger) barUp();
       full(true);
       hands=false;still=false;pt=null;
       if(LOOP) try{W.navigator.wakeLock.request('screen').then(function(w){
@@ -5867,12 +5967,14 @@
       if(voice){try{voice.pause();}catch(e){}}
       over();
       timeOff();W.clearTimeout(handsT);
+      W.clearTimeout(barT);gone=Date.now();
       if(wake){try{wake.release();}catch(e){} wake=null;}
       full(false);
       var sl=frames[at].getAttribute('data-jv-s');
       if(ro) ro.disconnect();
       ov.remove();ov=null;stage=null;
       d.documentElement.style.overflow='';
+      d.documentElement.style.overscrollBehavior='';
       var pg=d.querySelector('#print-root>.print-page[data-jv-s="'+sl+'"]');
       if(pg&&pg.scrollIntoView) pg.scrollIntoView();
     }
@@ -5893,6 +5995,7 @@
     }
     btn.addEventListener('click',function(){start(here());});
     d.addEventListener('keydown',function(e){
+      finger=false;
       if(e.altKey||e.ctrlKey||e.metaKey) return;
       var k=e.key;
       if(!ov){
@@ -5901,10 +6004,8 @@
       }
       var next={ArrowRight:1,ArrowDown:1,' ':1,PageDown:1,Enter:1,n:1,N:1};
       var prev={ArrowLeft:1,ArrowUp:1,PageUp:1,Backspace:1,p:1,P:1};
-      if(next[k]){
-        if(LOOP&&at===frames.length-1) round(); else show(at+1);
-      }
-      else if(prev[k]) show(at-1);
+      if(next[k]) step(1);
+      else if(prev[k]) step(-1);
       else if(k==='s'||k==='S'){
         still=!still;
         if(still) timeHold();
@@ -5943,7 +6044,7 @@
     +'#jv-narrate:hover{background:#34424e;}'
     +'@media print{#jv-narrate{display:none!important;}}'
     +'#jv-show{position:fixed;inset:0;z-index:30;background:#000;'
-    +'overflow:hidden;cursor:default;}'
+    +'overflow:hidden;cursor:default;touch-action:pinch-zoom;}'
     +'#jv-show .jv-box{position:absolute;left:0;top:0;width:100%;'
     +'height:100%;overflow:hidden;}'
     +'#jv-show .jv-sheet{position:absolute;inset:0;}'
@@ -5955,6 +6056,19 @@
     +'#jv-show .jv-num{position:absolute;right:14px;bottom:10px;'
     +'font:12px system-ui,sans-serif;color:#ffffff88;'
     +'text-shadow:0 1px 3px #000;pointer-events:none;}'
+    /* Back and End show, in Present's corner. Out of sight they are still
+       a screen reader's to press. */
+    +'#jv-show .jv-bar{position:absolute;top:14px;right:16px;display:flex;'
+    +'gap:8px;opacity:0;pointer-events:none;transition:opacity .2s;}'
+    +'#jv-show .jv-bar.on{opacity:1;pointer-events:auto;}'
+    +'#jv-show .jv-bar button{display:inline-flex;align-items:center;gap:7px;'
+    +'min-height:44px;padding:8px 14px;font:600 14px system-ui,sans-serif;'
+    +'color:#dbe7ef;background:#2b3640;border:1px solid #4a5a68;'
+    +'border-radius:8px;cursor:pointer;box-shadow:0 4px 18px #0008;}'
+    +'#jv-show .jv-bar button[hidden]{display:none;}'
+    /* a phone on its side has more room beside the slide than over it */
+    +'@media (max-height:480px){#jv-show .jv-bar{'
+    +'flex-direction:column-reverse;}}'
     +'@media print{#jv-present,#jv-show{display:none!important;}}';
   /* Runs in the exported file, like htmlPlayer: the pages no wider than
      the window. The browser's own zoom changes the window's width too, and
