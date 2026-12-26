@@ -7,8 +7,13 @@ an .opt-drop[data-flat]) is laid flat in the row by deck.css
 (display:contents), and showFmt renames and shows its buttons per selection:
 Lock figure / Unlock figure, Previous figure, Locate in notebook. These
 changes must be in the key, or the row can run past the bar's right edge on
-the Object tab (1300 px, a locked figure selected after an unlocked one). The
-text-level check is in test_a_menu_never_refits_the_ribbon.py.
+the Object tab (1300 px, a locked figure selected after an unlocked one).
+
+A dropdown that floats leaves the fit alone, open or shut. In a folded group
+the pop-up holds the menu, and a pick in it (the first as much as any later
+one) finds the fit already made and leaves both open.
+
+The text-level checks are in test_a_menu_never_refits_the_ribbon.py.
 
 Set ``JUNOVIEW_BROWSER_TESTS=1`` to run it.
 """
@@ -138,3 +143,43 @@ def test_a_flat_menu_s_buttons_refit_the_row(pg):
         over.append((w, r["lock"], r["over"], probe["bad"]))
     assert all(o[1] == "Unlock figure" and o[2] <= 0 and not o[3]
                for o in over), over
+
+
+def _fold(pg, ctl):
+    """Narrow the window until the group a control is in folds. The width
+    that takes depends on the interface font."""
+    for w in range(1300, 780, -20):
+        pg.set_viewport_size({"width": w, "height": 800})
+        _settle(pg)
+        if pg.evaluate("s=>!!document.querySelector(s)"
+                       ".closest('.rbn-folded')", ctl):
+            return
+    raise AssertionError(f"the group of {ctl} never folds")
+
+
+_OPEN = """(()=>{const m=document.getElementById('fmt-tfx-menu');
+  const p=m.closest('.rbn-foldmenu');
+  return {popup:!!p&&!p.hidden,menu:!m.hidden,
+    chs:SemApp.deckPres().slides[0].annots[0].chs};
+})()"""
+
+
+def test_a_pick_in_a_folded_group_leaves_its_menu_open(pg):
+    pg.evaluate("t=>window.SemDeckImport(t,false)", json.dumps(
+        {"name": "folded", "slides": [{"layout": "blank", "annots": [
+            {"k": "text", "x": 5, "y": 20, "w": 60, "text": "Words"}]}]}))
+    _settle(pg)
+    pg.click("#deck-stage .annot-layer>.an-item.an-text")
+    _settle(pg)
+    pg.click("#rbn-tab-style")
+    _fold(pg, "#fmt-tfx")
+    pg.click(".rbn-grp:has(#fmt-tfx) .rbn-foldbtn")
+    _settle(pg)
+    pg.click("#fmt-tfx")
+    _settle(pg)
+    # the first pick, then a later one
+    for pick, chs in (("loose", 0.1), ("tight", -0.05)):
+        pg.click(f"#tfx-sp-{pick}")
+        _settle(pg)
+        assert pg.evaluate(_OPEN) == {
+            "popup": True, "menu": True, "chs": chs}, pick

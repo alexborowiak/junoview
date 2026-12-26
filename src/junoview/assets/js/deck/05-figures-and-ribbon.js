@@ -1721,9 +1721,14 @@
      nothing in the bar. It is left out of the key so that a fit made while
      the editor is parked (Make slides fits it while its dialog
      is up) is the one found when the editor is shown. .parked, above, only
-     moves the editor off the page and skips its drawing. */
+     moves the editor off the page and skips its drawing.
+     deck-menu-open is there while a menu is open (overlaySync) and only
+     hides the Files pane's tab. In the key it would make the first fit
+     under an open menu a new one, and a new fit unfolds the groups to
+     measure them, which closes the menu in use. */
   function ribbonBodyVolatile(c){
-    return c==='creating-docs'||c==='slide-editing'||c==='deck-open';
+    return c==='creating-docs'||c==='slide-editing'||c==='deck-open'
+      ||c==='deck-menu-open';
   }
   function ribbonClsLess(v,drop){
     var t=String(v||'').split(/\s+/),o=[];
