@@ -1397,6 +1397,12 @@ class Page:
             "width": w, "height": h, "screenWidth": w, "screenHeight": h,
             "deviceScaleFactor": self.context.scale,
             "mobile": self.context.mobile})
+        if self.context.touch:
+            # a window that holds the screen, bars and all: a page cannot
+            # preventDefault a touch that is below its real window
+            of = self.conn.send("Browser.getWindowForTarget")["windowId"]
+            self.conn.send("Browser.setWindowBounds", {
+                "windowId": of, "bounds": {"width": w, "height": h + 300}})
 
     def set_default_timeout(self, ms):
         self.timeout = ms

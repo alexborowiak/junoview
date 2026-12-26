@@ -330,7 +330,8 @@ named `<notebook>.junoview` loads beside its notebook.
 Export choices serve different purposes:
 
 - **Standalone HTML** is self-contained and plays without the editor or source
-  notebook.
+  notebook. On a phone or tablet a tap goes on, a swipe goes on or back, and
+  **Back** and **End show** come up after a touch.
 - **PDF** preserves exact appearance, equations and physical page size.
 - **PowerPoint (`.pptx`)** keeps compatible text, shapes, tables and charts
   editable, carries notes, links, crops, builds and transitions, and reports
