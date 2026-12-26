@@ -20,6 +20,7 @@ import pytest
 
 from test_captions_style_and_match_in_a_browser import browser  # noqa: F401
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import (  # noqa: F401
+    SQUARE,
     _click,
     open_deck,
 )
@@ -568,6 +569,120 @@ def test_the_show_plays_each_step(deck):
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(500)
     assert _a(pg)["text"] == "$$ 2x+4=10 $$" and _a(pg, 1)["x"] == 10
+
+
+def test_a_picture_it_is_filled_with_comes_in_with_the_change(deck):
+    """and not all at once when it is over: a drawn shape's picture is as
+    hidden as the shape is while its change plays"""
+    pg = deck(_box(fillc="#cc2200", states=[{"shape": "star5", "dur": 4,
+              "fp": {"k": "pic", "src": SQUARE, "w": 1, "h": 1,
+                     "c": "#000000"}}]))
+    _present(pg)
+
+    def middle():
+        x, y = pg.evaluate("""()=>{const r=document.querySelector(
+          '#deck-stage .an-item[data-idx="0"]').getBoundingClientRect();
+          return [r.x+r.width/2,r.y+r.height/2]}""")
+        dot = {"x": x, "y": y, "width": 1, "height": 1}
+        return pg.evaluate("""async b=>{const i=new Image();
+          i.src='data:image/png;base64,'+b;await i.decode();
+          const c=document.createElement('canvas').getContext('2d');
+          c.drawImage(i,0,0);
+          return [...c.getImageData(0,0,1,1).data].slice(0,3)}""",
+                           base64.b64encode(pg.screenshot(clip=dot)).decode())
+
+    def far(a, b):
+        return sum(abs(p - q) for p, q in zip(a, b, strict=True))
+    first = middle()
+    _next(pg, wait=2600)
+    late, moving = middle(), _seen(pg)[2]
+    pg.wait_for_timeout(2200)
+    last = middle()
+    assert moving and far(first, last) > 100
+    assert far(late, last) < far(late, first) / 2, (first, late, last)
+
+
+SHADE = {"ang": 45, "d": 6, "b": 8, "a": .5, "c": "#000000"}
+SUNSET = {"type": "linear", "ang": 90,
+          "stops": [{"o": 0, "c": "#ff8800"}, {"o": 1, "c": "#0044ff"}]}
+AT_REST = {
+    "a list": {"html": '<p data-list="bullet">One</p><p data-list="number">'
+                       'Two</p><p data-list="check" data-lc="#cc0000" '
+                       'data-ls="1.6">Three</p>'},
+    "marked words": {"html": '<p>Some <span data-hl="1" style="background-'
+                             'color:#ffee00">marked</span> words</p>'},
+    "lines of code": {"html": '<p data-st="pre">x = 1</p><p data-st="pre">'
+                              'y = 2</p>'},
+    "struck out": {"text": "Struck out", "strike": 1, "size": 6},
+    "on a curve": {"text": "Curved words", "arc": 40, "size": 5},
+    "a quiet line": {"html": '<p data-st="subtitle">Quiet</p>', "size": 6},
+    "a star and its shadow": {"shape": "star5", "grad": SUNSET,
+                              "shadow": SHADE},
+    "a picture and its shadow": {
+        "shape": "heart", "shadow": SHADE,
+        "fp": {"k": "pic", "src": SQUARE, "w": 1, "h": 1, "c": "#000000"}},
+    "an empty box and its shadow": {"shape": "rect", "fill": 0,
+                                    "shadow": SHADE},
+    "a thick line": {"shape": "rect", "sw": 14},
+    "one that is turned": {"shape": "arrow", "rot": 30},
+    "an equation": {"maths": 1, "text": "$$ \\frac{a}{b}=2 $$", "size": 6},
+}
+
+
+def test_nothing_goes_missing_when_it_begins_or_when_it_is_over(deck):
+    """Its first moment and its last are drawn as it is drawn at rest: what
+    is left out while it changes would go, and come back, all at once"""
+    boxes = []
+    for i, k in enumerate(AT_REST.values()):
+        x, y = 3 + i % 4 * 24, 5 + i // 4 * 31
+        at = {"x": x, "y": y, "color": "#1f3b57",
+              "states": [{"x": x + .02, "dur": 4}]}
+        boxes.append({**_sh(), "w": 17, "h": 20, **k, **at} if "shape" in k
+                     else {"k": "text", "w": 21, "size": 3.4, "text": "a",
+                           **k, **at})
+    pg = deck(*boxes)
+    _present(pg)
+
+    def shot():
+        return base64.b64encode(pg.screenshot()).decode()
+
+    def differ(a, b):
+        """of each object, how many dots are another colour"""
+        return pg.evaluate("""async ([a,b])=>{
+          const got=await Promise.all([a,b].map(async s=>{
+            const i=new Image();i.src='data:image/png;base64,'+s;
+            await i.decode();
+            const c=Object.assign(document.createElement('canvas'),
+              {width:i.width,height:i.height}).getContext('2d');
+            c.drawImage(i,0,0);return c;}));
+          return [...document.querySelectorAll(
+            '#deck-stage .an-item[data-idx]')].map(e=>{
+            const r=e.getBoundingClientRect(),q=[Math.floor(r.x-6),
+              Math.floor(r.y-6),Math.ceil(r.width+12),Math.ceil(r.height+12)];
+            const [u,v]=got.map(c=>c.getImageData(...q).data);let n=0;
+            for(let i=0;i<u.length;i+=4) if(Math.abs(u[i]-v[i])
+              +Math.abs(u[i+1]-v[i+1])+Math.abs(u[i+2]-v[i+2])>40) n++;
+            return n;});}""", [a, b])
+
+    rest = shot()
+    pg.evaluate("""()=>{const t=performance.now();window.late=0;
+      performance.now=()=>t+window.late;}""")
+    for _ in boxes:
+        _next(pg, wait=60)
+    assert pg.locator("#deck-stage .an-morph").count() == len(boxes)
+    first = differ(rest, shot())
+    pg.evaluate("window.late=3999.99")
+    pg.wait_for_timeout(200)
+    last = shot()
+    assert pg.locator("#deck-stage .an-morph").count() == len(boxes)
+    pg.evaluate("window.late=4100")
+    pg.wait_for_timeout(200)
+    assert pg.locator("#deck-stage .an-morph").count() == 0
+    last = differ(last, shot())
+    # a few at an edge are the browser's own smoothing. (The last object is
+    # the picture every slide here has.)
+    assert not {k: n for k, *n in zip([*AT_REST, "the picture"], first, last,
+                                      strict=True) if max(n) > 200}
 
 
 @pytest.mark.parametrize("off", ["the computer's", "the show's"])

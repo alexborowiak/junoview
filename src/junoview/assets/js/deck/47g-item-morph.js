@@ -24,16 +24,17 @@
 
      A drawing is
 
-       {box: {x, y, w, h, r}, op, shade, parts, leaves}
+       {box: {x, y, l, t, w, h, r}, op, shade, parts, leaves}
 
-     the box by its middle and its turn, and everything in it measured from
-     that middle, before the turn. `parts` is the outline, as the pieces it
-     is painted in: {r: [{p: [[x, y], ...], o: is it open}], f: the fill's
-     [r, g, b, a], l: the line's, sw, dash, j: [its corners, how sharp they
-     may be, its ends], x: is the fill a gradient, a pattern or a picture}. A
-     leaf is one symbol: {t: what it is, c: its kind (a letter, n digit, r
-     relation such as "=", o another sign, w word, l rule), x, y, w, h, col,
-     op}.
+     the box by its middle and its turn, and everything in it, its own left
+     and top too, measured from that middle, before the turn. `parts` is the
+     outline, as the pieces it is painted in: {r: [{p: [[x, y], ...], o: is
+     it open}], f: the fill's [r, g, b, a], l: the line's, sw, dash, j: [its
+     corners, how sharp they may be, its ends], x: is the fill a gradient, a
+     pattern or a picture}. A leaf is one symbol: {t: what it is, c: its kind
+     (a letter, n digit, r relation such as "=", o another sign, w word, l
+     rule, b what is behind words, m a list's bullet or number), x, y, w, h,
+     col, op}.
 
      `flow` is chartTween's: this change goes on from one before (1), one
      goes on from it (2), or both (3). */
@@ -54,8 +55,28 @@
         return al>0?mix(a[i]*a[3],b[i]*b[3],k)/al:b[i];}).concat(al);
     }
 
-    /* ---- which symbol becomes which ---- */
+    /* ---- which symbol becomes which ----
+       As [which of a, which of b, the first pair of the run it is in]. */
     function pairs(a,b){
+      var ia=[],ib=[],ma=[],mb=[];
+      a.forEach(function(q,i){(q.c==='m'?ma:ia).push(i);});
+      b.forEach(function(q,i){(q.c==='m'?mb:ib).push(i);});
+      var got=alike(ia.map(function(i){return a[i];}),
+        ib.map(function(i){return b[i];})).map(function(p){
+        return [ia[p[0]],ib[p[1]],p[2]];});
+      /* A bullet goes with the word after it. A number stays, whatever is
+         behind it now, and so does a bullet with new words. */
+      var by={},ua={},ub={};
+      got.forEach(function(p){by[p[0]]=p[1];});
+      [1,0].forEach(function(words){ma.forEach(function(i){
+        var j=mb.filter(function(j){
+          return !ub[j]&&a[i].t===b[j].t&&(!words||by[i+1]===j+1);})[0];
+        if(ua[i]||j==null) return;
+        ua[i]=ub[j]=1;got.push([i,j,got.length]);
+      });});
+      return got;
+    }
+    function alike(a,b){
       var ua=[],ub=[],out=[],n={a:{},b:{}};
       /* what a run of them is worth: "the" is a sign, as "+" is, and "="
          is what the two sides of a line are read from */
@@ -127,7 +148,8 @@
       /* A run that changes sides with something goes round it: over it, or
          under what goes over it. The one that ends higher goes over. */
       function firsts(){
-        return got.filter(function(p,i){return p[2]===i;});}
+        return got.filter(function(p,i){
+          return p[2]===i&&a[p[0]].c!=='m';});}
       firsts().sort(function(p,q){
         return Math.abs(dy(q))-Math.abs(dy(p))||Math.abs(dx(q))-Math.abs(dx(p));
       }).forEach(function(p){
@@ -138,7 +160,7 @@
         way[p[2]]=met.some(function(q){return way[q[2]]===up;})?-up:up;
       });
       got.forEach(function(p){
-        var u=a[p[0]],v=b[p[1]],rule=v.c==='l';
+        var u=a[p[0]],v=b[p[1]],rule=v.c==='l'||v.c==='b';
         var up=way[p[2]]&&Math.abs(dy(p))<1.5*v.h
           ?0.6*way[p[2]]*Math.max(u.h,v.h):0;
         out.push({s:1,i:p[1],at:function(k){
@@ -155,10 +177,14 @@
           return o;
         }});
       });
-      /* what comes or goes keeps to the nearest symbol that stays */
+      /* what comes or goes keeps to the nearest symbol that stays; a word,
+         to the nearest on its line */
       function beside(i,list,of){
+        var q=list[i],line=/[wmb]/.test(q.c);
+        function near(j){
+          return of[j]&&!(line&&Math.abs(list[j].y-q.y)>q.h/2)?of[j]:null;}
         for(var d=1;d<list.length;d++){
-          var p=of[i-d]||of[i+d];
+          var p=near(i-d)||near(i+d);
           if(p) return [dx(p),dy(p)];
         }
         return [0,0];
@@ -293,9 +319,9 @@
       return out;
     }
     function boxAt(k){
-      var a=A.box,b=B.box,d=((b.r-a.r)%360+540)%360-180;
-      return {x:mix(a.x,b.x,k),y:mix(a.y,b.y,k),w:mix(a.w,b.w,k),
-        h:mix(a.h,b.h,k),r:a.r+d*k};
+      var a=A.box,b=B.box,d=((b.r-a.r)%360+540)%360-180,o={r:a.r+d*k};
+      ['x','y','l','t','w','h'].forEach(function(q){o[q]=mix(a[q],b[q],k);});
+      return o;
     }
     function parts(a,b){
       var left={a:a.slice(),b:b.slice()},out=[];
@@ -396,7 +422,7 @@
         b=Math.atan2((-uy-ky)/ry,(-ux-kx)/rx),d=b-a;
       if(way&&d<0) d+=2*Math.PI;
       if(!way&&d>0) d-=2*Math.PI;
-      var n=Math.max(4,Math.ceil(Math.abs(d)*12));
+      var n=Math.max(4,Math.ceil(Math.abs(d)*16));
       for(var i=1;i<=n;i++){
         var t=a+d*i/n,px2=kx+rx*Math.cos(t),py2=ky+ry*Math.sin(t);
         put(c*px2-s*py2+(x0+x)/2,s*px2+c*py2+(y0+y)/2);
@@ -413,11 +439,11 @@
       }
       function bend(p){          /* a cubic, or a quadratic, from here */
         var q=[[x,y]].concat(p),n=q.length-1,x0=q[n][0],y0=q[n][1];
-        for(var j=1;j<=20;j++){
-          var t=j/20,v=q;
+        for(var j=1;j<=36;j++){
+          var t=j/36,v=q;
           for(var m=n;m>0;m--) v=v.slice(0,-1).map(function(a,h){
             return [a[0]+(v[h+1][0]-a[0])*t,a[1]+(v[h+1][1]-a[1])*t];});
-          put(j===20?x0:v[0][0],j===20?y0:v[0][1]);
+          put(j===36?x0:v[0][0],j===36?y0:v[0][1]);
         }
       }
       while(i<tok.length){
@@ -504,48 +530,83 @@
       finally{E.remove();}
       return out;
     }
+    /* Wherever a box is laid out, the page draws it from one whole pixel to
+       another, and what is in a thing it turns or moves from a whole one.
+       So the overlay begins on a whole pixel, near the middle of the
+       object, and a box in it is drawn to whole ones: what stays as it was
+       does not stir when the change begins, or when it is over. */
+    function whole(v,o,z){
+      var d=W.devicePixelRatio||1;
+      return (Math.round((o+v*z)*d)/d-o)/z;
+    }
     function take(E,turn,op){
       var lr=layer.getBoundingClientRect(),K=lr.width/(layer.offsetWidth||1);
       if(!(K>0)) throw new Error('not on a page');
+      /* the layer, in what is drawn as one with it: the page, or the
+         nearest thing with a transform */
+      var up=layer,z=K,o=[lr.left,lr.top];
+      while(up&&css(up).transform==='none') up=up.parentElement;
+      var ur=up&&up.getBoundingClientRect(),uk=ur&&ur.width/up.offsetWidth;
+      if(uk>0){z=K/uk;o=[(lr.left-ur.left)/uk,(lr.top-ur.top)/uk];}
       function rect(r){return {x:(r.left-lr.left)/K,y:(r.top-lr.top)/K,
         w:r.width/K,h:r.height/K};}
-      var b=rect(E.getBoundingClientRect()),mx=b.x+b.w/2,my=b.y+b.h/2;
-      function own(r){r=rect(r);r.x-=mx;r.y-=my;return r;}
-      var X={box:{x:mx,y:my,w:b.w,h:b.h,r:turn},op:op,parts:[],leaves:[],
-        nodes:[],paints:[],rest:null,shade:null};
+      var b=rect(E.getBoundingClientRect());
+      var on=[whole(b.x,o[0],z),whole(b.y,o[1],z)];
+      var at=turn?on:[b.x,b.y];
+      var mid=turn?[at[0]+b.w/2,at[1]+b.h/2]
+        :[whole(b.x+b.w/2,o[0],z),whole(b.y+b.h/2,o[1],z)];
+      /* a place in it, from there; and a box */
+      function own(r){
+        r=rect(r);r.x+=at[0]-b.x-mid[0];r.y+=at[1]-b.y-mid[1];
+        return r;}
+      function dot(v,i){
+        var c=turn?mid[i]-at[i]:mid[i];
+        return whole(v+c,turn?0:o[i],z)-c;}
+      function box(r){
+        r=own(r);
+        var x=dot(r.x,0),y=dot(r.y,1);
+        return {x:x,y:y,w:dot(r.x+r.w,0)-x,h:dot(r.y+r.h,1)-y};}
       function kid(sel){
         return [].filter.call(E.children,function(c){
           return c.matches(sel);})[0]||null;}
-      outline(E,X,kid('.an-shape-svg'));
-      var tx=kid('.an-tx');
+      var sv=kid('.an-shape-svg'),tx=kid('.an-tx');
+      var e=box(E.getBoundingClientRect());
+      if(sv){e.w=b.w;e.h=b.h;}   /* (a picture keeps its size) */
+      var X={box:{x:mid[0],y:mid[1],l:e.x,t:e.y,w:e.w,h:e.h,r:turn},op:op,
+        from:[mid[0]-at[0],mid[1]-at[1]],off:[on[0]-b.x,on[1]-b.y],
+        parts:[],leaves:[],nodes:[],paints:[],rest:null,shade:null,out:false};
+      outline(E,X,sv);
       /* a list's marks, a table, a picture, words on a curve: as one */
-      var whole=E.querySelector('.an-arc,.an-shape-svg text')
+      var one=E.querySelector('.an-arcsvg,.an-shape-svg text')
         ||(tx&&tx.querySelector('li,table,img,pre,svg,video'));
-      if(!whole){
+      if(!one){
         [tx,kid('.an-eqno')].forEach(function(n){
-          if(n) symbols(n,X,own,n===tx?+css(n).opacity:1);});
-        whole=X.leaves.length>MANY;
+          if(n) symbols(n,X,own,box);});
+        one=X.leaves.length>MANY;
       }
-      if(whole){
+      if(one){
         X.leaves=[];X.nodes=[];
-        X.rest=rest(E,b);
+        X.rest=rest(E,b,X);
       }
       return X;
     }
-    function rest(E,b){
+    function rest(E,b,X){
       var n=E.cloneNode(true);
       n.removeAttribute('data-idx');n.classList.add('an-morph-rest');
       ['visibility','opacity','transform','rotate','scale','translate']
         .forEach(function(k){n.style.removeProperty(k);});
       var sv=n.querySelector('.an-shape-svg');
       if(sv&&!sv.querySelector('text')) sv.remove();
-      n.style.left=-b.w/2+'px';n.style.top=-b.h/2+'px';
+      if(X.parts.length){        /* its box is one of the outlines */
+        n.style.background='none';n.style.borderColor='transparent';
+        n.style.boxShadow='none';}
+      n.style.left=-X.from[0]+'px';n.style.top=-X.from[1]+'px';
       n.style.width=b.w+'px';n.style.height=b.h+'px';
       n.style.minHeight='0';
       return n;
     }
     function outline(E,X,sv){
-      var w=X.box.w,h=X.box.h,cs=css(E);
+      var w=X.box.w,h=X.box.h,cx=X.box.l+w/2,cy=X.box.t+h/2,cs=css(E);
       var mx=E.classList.contains('an-flh')?-1:1,
         my=E.classList.contains('an-flv')?-1:1;
       /* a filter's blur is half a box shadow's for the same shadow */
@@ -567,8 +628,8 @@
           var f=a('fill'),l=hue(a('stroke')),fo=a('fill-opacity');
           var r=rings(a('d'));
           r.forEach(function(q){q.p=q.p.map(function(t){
-            return [((t[0]-vb[0])*sx+ox-w/2)*mx,
-              ((t[1]-vb[1])*sy+oy-h/2)*my];});});
+            return [((t[0]-vb[0])*sx+ox-w/2)*mx+cx,
+              ((t[1]-vb[1])*sy+oy-h/2)*my+cy];});});
           if(!r.length) return;
           var c=hue(f);
           if(c&&fo!=='') c[3]*=+fo;
@@ -584,16 +645,22 @@
       var bw=cs.borderTopStyle==='none'?0:px(cs.borderTopWidth);
       var line=bw?hue(cs.borderTopColor):null,fill=hue(cs.backgroundColor);
       var pic=cs.backgroundImage&&cs.backgroundImage!=='none';
+      var dot=cs.borderTopStyle==='dotted'&&bw>3;
       X.shade=shade(E.style.boxShadow,0.5);
+      X.out=!!X.shade&&!pic&&!(fill&&fill[3]===1);
       if(!line&&!fill&&!pic) return;
       var rad=String(cs.borderTopLeftRadius).split(' ').map(function(v,i){
         return /%/.test(v)?px(v)/100*(i?h:w):px(v);});
       if(rad.length<2) rad[1]=rad[0];
-      X.paints.push(pic?cssPaint(cs):null);
-      X.parts.push({r:[{o:0,p:boxRing(w-bw,h-bw,rad[0]-bw/2,rad[1]-bw/2)}],
-        f:fill,l:line,sw:line?bw:0,x:pic?1:0,j:['miter',8,'butt'],
-        dash:cs.borderTopStyle==='dashed'?bw*2.5+' '+bw*2
-          :cs.borderTopStyle==='dotted'?bw+' '+bw:''});
+      X.paints.push(pic?cssPaint(cs,bw):null);
+      X.parts.push({r:[{o:0,p:boxRing(w-bw,h-bw,rad[0]-bw/2,rad[1]-bw/2)
+          .map(function(q){return [q[0]+cx,q[1]+cy];})}],
+        f:fill,l:line,sw:line?bw:0,x:pic?1:0,
+        /* a line thicker than its corners are round */
+        j:[rad[0]>bw/4&&rad[0]<=bw/2?'round':'miter',8,dot?'round':'butt'],
+        /* (as the browser spaces them) */
+        dash:cs.borderTopStyle==='dashed'?(bw<3?bw*3+' '+bw*2:bw*2+' '+bw)
+          :dot?'0 '+bw*2:cs.borderTopStyle==='dotted'?bw+' '+bw:''});
     }
     /* a fill that is not one colour, as a box of its own to cut the outline
        out of */
@@ -603,49 +670,92 @@
         if(c.nodeName!=='defs') c.remove();});
       ['x','y','width','height'].forEach(function(k,i){
         r.setAttribute(k,vb[i]);});
-      r.setAttribute('fill',f);
+      /* by a name of its own: the object's is hidden while this plays, and a
+         pattern or a picture is hidden with what it is in */
+      [].forEach.call(n.querySelectorAll('[id]'),function(q){q.id+='-m';});
+      r.setAttribute('fill',f.replace(/(["']?\))$/,'-m$1'));
       if(fo!=='') r.setAttribute('fill-opacity',fo);
       n.appendChild(r);
       n.style.filter='none';
       n.style.transform='scale('+mx+','+my+')';
       return n;
     }
-    function cssPaint(cs){
+    function cssPaint(cs,bw){
       var n=doc.createElement('div');
       ['backgroundColor','backgroundImage','backgroundSize','backgroundRepeat',
         'backgroundPosition'].forEach(function(k){n.style[k]=cs[k];});
-      n.style.position='absolute';n.style.inset='0';
+      n.style.position='absolute';
+      n.style.inset=(cs.backgroundOrigin==='padding-box'?bw:0)+'px';
       return n;
     }
-    /* what is drawn in `host`, a symbol at a time, in reading order */
-    function symbols(host,X,own,op){
-      function put(t,c,r,n,col,o){
+    /* what is drawn in `host`, a symbol at a time, in reading order: `op`
+       is how solid each is there */
+    function symbols(host,X,own,box){
+      var count=0;
+      function put(t,c,r,n,col,op){
         if(X.leaves.length>MANY) return;
-        X.leaves.push({t:t,c:c,x:r.x,y:r.y,w:r.w,h:r.h,col:col,
-          op:o==null?1:o});
+        X.leaves.push({t:t,c:c,x:r.x,y:r.y,w:r.w,h:r.h,col:col,op:op});
         X.nodes.push(n);
       }
-      function words(n){
-        var re=/\S+/g,m,p=n.parentElement,cs=null,line='';
+      function words(n,op){
+        var re=/\S+/g,m,p=n.parentElement,cs=null,line=[];
         while((m=re.exec(n.nodeValue))){
-          var g=doc.createRange();
-          g.setStart(n,m.index);g.setEnd(n,m.index+m[0].length);
-          var r=own(g.getBoundingClientRect());
+          var g=doc.createRange(),end=m.index+m[0].length,gap='';
+          g.setStart(n,m.index);g.setEnd(n,end);
+          var at=g.getBoundingClientRect(),r=own(at);
           if(!(r.w>0)) continue;
           if(!cs){
             cs=css(p);
-            for(var q=p;q&&q!==host.parentNode;q=q.parentElement){
-              var d=css(q).textDecorationLine;
-              if(d&&d!=='none') line=d;}
+            /* a line under or through it may be the whole object's */
+            for(var q=p;q&&q!==layer;q=q.parentElement)
+              css(q).textDecorationLine.split(' ').forEach(function(d){
+                if(d!=='none'&&line.indexOf(d)<0) line.push(d);});
           }
+          if(line.length&&end<n.nodeValue.length){  /* ...and goes on */
+            g.setStart(n,end);g.setEnd(n,end+1);
+            var s=own(g.getBoundingClientRect());
+            if(s.w>0&&Math.abs(s.y-r.y)<1) gap=' ';
+          }
+          if(line.length) r.y=box(at).y;            /* ...and is sharp */
           var e=pin(inks(doc.createElement('span'),cs));
-          e.textContent=m[0];
+          e.textContent=m[0]+gap;
           e.style.lineHeight=r.h+'px';
-          if(line) e.style.textDecoration=line;
+          if(line.length) e.style.textDecoration=line.join(' ');
           put('w:'+m[0],'w',r,e,hue(cs.color),op);
         }
       }
-      function glyph(n){
+      /* a bullet, or a number: its paragraph again, with its words not
+         shown. It stands where the words begin. */
+      function mark(n,cs,op){
+        var v=/list-item (-?\d+)/.exec(cs.counterSet||''),
+          col=hue(W.getComputedStyle(n,'::marker').color);
+        count=v?+v[1]:count+1;
+        if(cs.listStyleType==='none'||!col) return;
+        /* a bullet is a box, a number is text */
+        var r=(/^(disc|circle|square)$/.test(cs.listStyleType)?box:own)(
+          n.getBoundingClientRect()),back=cs.direction==='rtl',
+          size=px(cs.fontSize),lh=px(cs.lineHeight)/size,
+          e=pin(inks(n.cloneNode(false),cs)),s=doc.createElement('span');
+        [].forEach.call(n.childNodes,function(c){
+          s.appendChild(c.cloneNode(true));});
+        s.style.visibility='hidden';
+        e.appendChild(s);
+        ['whiteSpace','textAlign','textIndent','direction',
+          'listStyleType','listStylePosition'].forEach(function(k){
+          e.style[k]=cs[k];});
+        /* (in proportion: a mark of another size has a line of its own) */
+        e.style.lineHeight=lh>0?lh:'normal';
+        e.style.boxSizing='border-box';e.style.width=r.w+'px';
+        e.style.background='none';
+        e.style.setProperty('counter-set','list-item '+count);
+        e.style.setProperty('--an-lc','currentColor');
+        if(back){r.x+=r.w;e.style.left=-r.w+'px';
+          e.style.transformOrigin='100% 0';}
+        r.w=0;r.h=size;
+        put('m:'+cs.listStyleType+(/^(disc|circle|square|["'])/
+          .test(cs.listStyleType)?'':count),'m',r,e,col,op);
+      }
+      function glyph(n,op){
         var c=n.getAttribute('class')||'',m=/mjx-c([0-9A-F]+)/.exec(c);
         var u=m?parseInt(m[1],16):0,cs=css(n);
         /* the same sign made taller is the same sign */
@@ -662,48 +772,56 @@
         put('g:'+(m?m[1]:c)+' '+face,kind,own(n.getBoundingClientRect()),e,
           hue(cs.color),op);
       }
-      function block(n,t){       /* a tall bracket, a wide brace: as one */
+      function block(n,t,op){    /* a tall bracket, a wide brace: as one */
         var cs=css(n),r=own(n.getBoundingClientRect()),
           e=pin(inks(n.cloneNode(true),cs));
         e.style.lineHeight=cs.lineHeight;e.style.display='block';
         e.style.width=r.w+'px';e.style.height=r.h+'px';
         put(t,'o',r,e,hue(cs.color),op);
       }
-      function rule(n,cs){       /* a fraction's bar, a root's, a frame */
-        var r=own(n.getBoundingClientRect()),e=pin(doc.createElement('span')),
-          col=null;
-        if(!(r.w>0)) return;
-        e.style.boxSizing='border-box';e.style.display='block';
+      /* a thing's own box: a fraction's bar, a root's, a frame; and what is
+         behind words, a box for each line of them */
+      function rule(n,cs,op){
+        var sides=[],col=null,bg=hue(cs.backgroundColor);
         ['Top','Right','Bottom','Left'].forEach(function(s){
           var w=px(cs['border'+s+'Width']),st=cs['border'+s+'Style'];
           if(!w||st==='none'||st==='hidden') return;
           col=col||hue(cs['border'+s+'Color']);
-          e.style['border'+s]=w+'px '+st+' currentColor';
+          sides.push(['border'+s,w+'px '+st+' currentColor']);
         });
-        var bg=hue(cs.backgroundColor);
-        if(bg){e.style.background=rgba(bg);col=col||bg;}
-        if(col) put('l:'+n.localName,'l',r,e,col,op);
+        if(!col&&!bg) return;
+        /* (its first line next to its first word) */
+        [].slice.call(n.getClientRects()).reverse().forEach(function(c){
+          var r=box(c),e=pin(doc.createElement('span'));
+          if(!(r.w>0)) return;
+          e.style.boxSizing='border-box';e.style.display='block';
+          e.style.width=r.w+'px';e.style.height=r.h+'px';
+          e.style.borderRadius=cs.borderRadius;
+          if(col) sides.forEach(function(q){e.style[q[0]]=q[1];});
+          if(bg) e.style.background=col?rgba(bg):'currentColor';
+          put('l:'+n.localName,bg?'b':'l',r,e,col||bg,op);
+        });
       }
-      function walk(n){
-        if(n.nodeType===3){words(n);return;}
+      function walk(n,op){
+        if(n.nodeType===3){words(n,op);return;}
         if(n.nodeType!==1) return;
         var t=n.localName;
         if(t==='mjx-assistive-mml'||t==='script'||t==='style') return;
-        if(t==='mjx-c'){glyph(n);return;}
+        if(t==='mjx-c'){glyph(n,op);return;}
         if(t.indexOf('mjx-stretchy')===0){
           var g=n.querySelector('mjx-c');
-          block(n,'s:'+(g?g.getAttribute('class').split(' ')[0]:t));return;}
-        if(t.indexOf('mjx-')===0){
-          if(n.querySelector(':scope>svg')||t==='mjx-utext'){
-            block(n,'b:'+t+n.textContent);return;}
-          var cs=css(n);
-          if(px(cs.borderTopWidth)+px(cs.borderBottomWidth)
-             +px(cs.borderLeftWidth)+px(cs.borderRightWidth)>0
-             ||hue(cs.backgroundColor)) rule(n,cs);
-        }
-        [].forEach.call(n.childNodes,walk);
+          block(n,'s:'+(g?g.getAttribute('class').split(' ')[0]:t),op);
+          return;}
+        if(t.indexOf('mjx-')===0
+           &&(n.querySelector(':scope>svg')||t==='mjx-utext')){
+          block(n,'b:'+t+n.textContent,op);return;}
+        var cs=css(n);
+        op*=+cs.opacity;
+        if(cs.display==='list-item') mark(n,cs,op);
+        rule(n,cs,op);
+        [].forEach.call(n.childNodes,function(c){walk(c,op);});
       }
-      walk(host);
+      walk(host,1);
     }
 
     /* ---- played ---- */
@@ -723,12 +841,19 @@
       if(!o) throw new Error('not drawn');
       return (read1[i]=read(doc.importNode(o,true)));
     }
-    function clip(node){
-      if(!node) return null;
+    function pane(host,node){
       var n=doc.createElement('div');
-      n.style.position='absolute';
-      n.appendChild(node);T.appendChild(n);
+      n.style.cssText='position:absolute;left:0;top:0';
+      if(node) n.appendChild(node);
+      host.appendChild(n);
       return n;
+    }
+    function drawn(host){        /* an outline: {sv, p} */
+      var o={sv:doc.createElementNS(NS,'svg'),p:doc.createElementNS(NS,'path')};
+      o.sv.setAttribute('width','1');o.sv.setAttribute('height','1');
+      o.sv.style.cssText='position:absolute;left:0;top:0;overflow:visible';
+      o.sv.appendChild(o.p);host.appendChild(o.sv);
+      return o;
     }
     function ready(i){
       var A=drawing(i),B=drawing(i+1);
@@ -738,25 +863,32 @@
       var many=M.parts.some(function(q){
         return (q.a<0?0:A.parts[q.a].r.length)>1
           ||(q.b<0?0:B.parts[q.b].r.length)>1;});
+      /* A shadow is cast by all of the object at once. A box that can be
+         seen through has one of its own, as it falls only outside. */
+      L.shade=[A.shade,B.shade];
+      L.out=[A,B].map(function(X){
+        if(!X.out) return null;
+        var n=pane(T),o=drawn(n);
+        o.n=n;return o;});
+      L.g=pane(T);
       L.parts=M.parts.map(function(q){
-        var o={at:q.at,xa:q.a<0?null:clip(A.paints[q.a]),
-          xb:q.b<0?null:clip(B.paints[q.b])};
-        o.sv=doc.createElementNS(NS,'svg');o.p=doc.createElementNS(NS,'path');
-        o.sv.setAttribute('width','1');o.sv.setAttribute('height','1');
-        o.sv.style.cssText='position:absolute;left:0;top:0;overflow:visible';
+        var n=pane(L.g),pa=q.a<0?null:A.paints[q.a],
+          pb=q.b<0?null:B.paints[q.b];
+        var xa=pa&&pane(n,pa),xb=pb&&pane(n,pb),o=drawn(n);
+        o.n=n;o.at=q.at;o.xa=xa;o.xb=xb;
         o.p.setAttribute('fill-rule',many?'evenodd':'nonzero');
-        o.sv.appendChild(o.p);T.appendChild(o.sv);
         return o;
       });
-      L.shade=[A.shade,B.shade];
       [A,B].forEach(function(X,s){
         if(!X.rest) return;
         T.appendChild(X.rest);L.rest.push([X.rest,s]);});
       L.leaves=M.leaves.map(function(q){
-        var n=(q.s?B:A).nodes[q.i];
-        T.appendChild(n);
-        return {n:n,at:q.at,was:{}};
+        var X=q.s?B:A;
+        return {n:X.nodes[q.i],at:q.at,was:{},b:X.leaves[q.i].c==='b'};
       });
+      /* what is behind the words first */
+      [true,false].forEach(function(b){L.leaves.forEach(function(q){
+        if(q.b===b) T.appendChild(q.n);});});
       live=L;
     }
     function d(list,ox,oy){
@@ -774,34 +906,40 @@
     function stand(b){
       if(!home){
         var e=read1[olds.length]||(read1[olds.length]=self()),cs=css(el);
+        /* one that nothing turns or moves may begin between two pixels */
+        var off=['transform','translate','rotate','scale'].every(function(q){
+          return !cs[q]||cs[q]==='none';})?e.off:[0,0];
+        T.style.left=off[0]+'px';T.style.top=off[1]+'px';
         home={x:e.box.x,y:e.box.y,r:e.box.r,
-          l:e.box.w/2-px(cs.borderLeftWidth),
-          t:e.box.h/2-px(cs.borderTopWidth)};
+          l:e.from[0]-px(cs.borderLeftWidth)-off[0],
+          t:e.from[1]-px(cs.borderTopWidth)-off[1]};
       }
       var f=-home.r*Math.PI/180,x=b.x-home.x,y=b.y-home.y;
       T.style.transform='translate('
-        +(home.l+x*Math.cos(f)-y*Math.sin(f)).toFixed(3)+'px,'
-        +(home.t+x*Math.sin(f)+y*Math.cos(f)).toFixed(3)+'px) rotate('
+        +(home.l+x*Math.cos(f)-y*Math.sin(f)).toFixed(6)+'px,'
+        +(home.t+x*Math.sin(f)+y*Math.cos(f)).toFixed(6)+'px) rotate('
         +(b.r-home.r).toFixed(3)+'deg)';
     }
     function shades(k){
-      var out=[],same=JSON.stringify(live.shade[0])
-        ===JSON.stringify(live.shade[1]);
-      live.shade.forEach(function(q,s){
+      var same=JSON.stringify(live.shade[0])===JSON.stringify(live.shade[1]);
+      return live.shade.map(function(q,s){
         var f=same?s:s?k:1-k;
-        if(!q||!q.c||!(f>0)) return;
-        out.push('drop-shadow('+q.x+'px '+q.y+'px '+q.b+'px '
-          +rgba([q.c[0],q.c[1],q.c[2],q.c[3]*f])+')');
+        return q&&q.c&&f>0?'drop-shadow('+q.x+'px '+q.y+'px '+q.b+'px '
+          +rgba([q.c[0],q.c[1],q.c[2],q.c[3]*f])+')':'';
       });
-      return out.join(' ');
     }
     function paint(p){
-      var k=live.M.ease(p),b=live.M.box(k),sh=shades(k);
+      var k=live.M.ease(p),b=live.M.box(k),sh=shades(k),all='',wide=0;
       stand(b);
       el.style.opacity=+live.M.op(k).toFixed(3);
+      live.g.style.filter=sh.filter(function(f,s){
+        return f&&!live.out[s];}).join(' ')||'none';
       live.parts.forEach(function(q){
-        var o=q.at(k,p);
-        q.p.setAttribute('d',d(o.r,0,0));
+        var o=q.at(k,p),way=d(o.r,0,0);
+        all+=way;
+        /* (only a line that covers all that casts its shadow) */
+        if(o.l&&o.l[3]===1&&o.op===1&&!o.dash) wide=Math.max(wide,o.sw);
+        q.p.setAttribute('d',way);
         q.p.setAttribute('fill',o.f?rgba(o.f):'none');
         q.p.setAttribute('stroke',o.l&&o.sw>0?rgba(o.l):'none');
         q.p.setAttribute('stroke-width',+o.sw.toFixed(3));
@@ -809,22 +947,30 @@
         else q.p.removeAttribute('stroke-dasharray');
         ['join','miterlimit','cap'].forEach(function(n,i){
           q.p.setAttribute(i===1?'stroke-'+n:'stroke-line'+n,o.j[i]);});
-        q.sv.style.opacity=o.op;
-        q.sv.style.filter=sh;
+        q.n.style.opacity=o.op;
         [[q.xa,o.xa],[q.xb,o.xb]].forEach(function(x){
           if(!x[0]) return;
           var n=x[0].style;
-          n.left=-b.w/2+'px';n.top=-b.h/2+'px';
+          n.left=b.l+'px';n.top=b.t+'px';
           n.width=b.w+'px';n.height=b.h+'px';
-          n.opacity=x[1]*o.op;
-          n.clipPath='path(evenodd,"'+d(o.r,b.w/2,b.h/2)+'")';
+          n.opacity=x[1];
+          n.clipPath='path(evenodd,"'+d(o.r,-b.l,-b.t)+'")';
         });
+      });
+      live.out.forEach(function(q,s){
+        if(!q) return;
+        q.sv.style.filter=sh[s]||'none';
+        q.p.setAttribute('d',sh[s]?all:'');
+        q.p.setAttribute('stroke','#000');
+        q.p.setAttribute('stroke-width',wide);
+        q.n.style.clipPath='path(evenodd,"M-1e4 -1e4H1e4V1e4H-1e4Z'+all+'")';
       });
       live.rest.forEach(function(q){
         q[0].style.opacity=q[1]?Math.max(0,p*2-1):Math.max(0,1-p*2);});
       live.leaves.forEach(function(q){
         var o=q.at(k,p);
-        set(q,'transform','translate('+o.x.toFixed(2)+'px,'+o.y.toFixed(2)
+        /* (a place is a 64th of a pixel, or some of them) */
+        set(q,'transform','translate('+o.x.toFixed(6)+'px,'+o.y.toFixed(6)
           +'px) scale('+o.sx.toFixed(4)+','+o.sy.toFixed(4)+')');
         set(q,'opacity',String(+o.op.toFixed(3)));
         if(o.col) set(q,'color',rgba(o.col));
@@ -832,7 +978,7 @@
           set(q,'height',o.h.toFixed(2)+'px');}
       });
       /* where it is, for an arrow tied to it (mopRect) */
-      el._morph={x:b.x-b.w/2,y:b.y-b.h/2,w:b.w,h:b.h};
+      el._morph={x:b.x+b.l,y:b.y+b.t,w:b.w,h:b.h};
     }
     function end(){
       if(over) return;

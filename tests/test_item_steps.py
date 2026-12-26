@@ -297,6 +297,57 @@ def test_which_symbol_becomes_which(was, now, want):
     assert got == sorted(want.split())
 
 
+# a list, as [its marks, its lines]
+LIST = """
+function list(marks,lines){
+  var out=[];
+  lines.split('/').forEach(function(l,i){
+    var m=marks==='.'?'.':marks+(i+1);
+    out.push({t:m,c:'m',x:-10,y:i*20,w:0,h:12,col:[0,0,0,1],op:1});
+    words(l).forEach(function(q){q.y=i*20;out.push(q);});});
+  return out;}
+"""
+
+
+@pytest.mark.parametrize("was,now,want", [
+    # a bullet goes with its line, and a new line brings its own
+    ("'.','one/two'", "'.','one/new/two'", ".0>0 one1>1 .2>4 two3>5"),
+    # one whose words are others now stays where it is
+    ("'.','one/two'", "'.','one/six'", ".0>0 one1>1 .2>2"),
+    # numbers stay, and the lines change places among them
+    ("'#','one/two'", "'#','two/one'", "#10>0 one1>3 #22>2 two3>1"),
+    ("'.','one/two'", "'#','one/two'", "one1>1 two3>3"),
+])
+def test_a_lists_marks(was, now, want):
+    got = run(LINE + LIST + "console.log(JSON.stringify(become("
+              f"list({was}),list({now}))))")
+    assert got == sorted(want.split())
+
+
+def test_a_new_line_comes_in_one_piece():
+    """whatever the lines round it do: a word moves with its own line"""
+    got = run(LINE + LIST + """
+var a=list('.','one/two'),b=list('.','one/quite new/two');
+console.log(JSON.stringify(itemTween(pic(a),pic(b),0).leaves.filter(
+  function(q){return q.s&&(q.i===3||q.i===4);}).map(function(q){
+    return [q.at(0,.6).y,q.at(1,1).y];})));""")
+    assert got == [[20, 20], [20, 20]]
+
+
+def test_what_is_behind_words_stretches_and_never_grows_out_of_nothing():
+    """as a fraction's bar does, which is drawn from its middle out"""
+    got = run(LINE + """
+function box(c,x,w){return {t:'l:span',c:c,x:x,y:0,w:w,h:12,
+  col:[1,1,0,1],op:1};}
+function at(a,b,k){return itemTween(pic(a),pic(b),0).leaves.map(function(q){
+  var o=q.at(k,k);return [q.s,o.x,o.w,o.op];});}
+console.log(JSON.stringify([at([box('b',0,40)],[box('b',20,80)],.5),
+  at([],[box('b',20,80)],.75),at([],[box('l',20,80)],.75)]));""")
+    assert got[0] == [[1, 10, 60, 1]]
+    assert got[1] == [[1, 20, None, 0.5]]
+    assert got[2] == [[1, 40, 40, 1]]
+
+
 def test_words_that_stay_and_words_that_change():
     got = run(LINE + "console.log(JSON.stringify(become("
               "words('the warm air rises'),words('the cold air sinks'))))")
