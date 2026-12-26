@@ -5876,12 +5876,16 @@
       var pg=d.querySelector('#print-root>.print-page[data-jv-s="'+sl+'"]');
       if(pg&&pg.scrollIntoView) pg.scrollIntoView();
     }
-    /* the slide in view, when the show starts */
+    /* the slide in view, when the show starts: the last to begin in the
+       first third of the window, but none past a slide still half in view,
+       as a tall window shows several */
     function here(){
-      var pages=d.querySelectorAll('#print-root>.print-page'),sl=null;
+      var pages=d.querySelectorAll('#print-root>.print-page'),sl=null,mid=-1;
       [].forEach.call(pages,function(p){
-        if(p.getBoundingClientRect().top<=W.innerHeight/3)
-          sl=p.getAttribute('data-jv-s');});
+        var r=p.getBoundingClientRect();
+        if(mid>=0||r.top>W.innerHeight/3) return;
+        mid=r.top+r.height/2;
+        sl=p.getAttribute('data-jv-s');});
       if(sl==null) return 0;
       for(var j=0;j!==frames.length;j++)
         if(frames[j].getAttribute('data-jv-s')===sl) return j;

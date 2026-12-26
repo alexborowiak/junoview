@@ -10,7 +10,8 @@ has not arrived is held back, a click brings it, what leaves goes, the
 counter shows the slide and the click, the frame fits the screen, and
 Escape ends it. The picture is written once and still shows. On a phone the
 slide fits the screen from the first on, turned or not, and what is moving
-as the show starts goes on.
+as the show starts goes on. Present starts on the slide in view, also where
+the window shows several.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
 """
@@ -303,3 +304,43 @@ def test_what_moves_as_the_show_starts_goes_on(browser, open_deck, tmp_path):
     assert ph.evaluate(BOXES) == 1
     _fits(ph)
     ph.context.close()
+
+
+def test_present_starts_on_the_slide_in_view(browser, open_deck, tmp_path):
+    """An upright phone shows three or four slides at once: the show starts
+    on the first of them, not on the last to begin near the top."""
+    url = _export(open_deck([{"layout": "blank", "sid": f"v{i}", "annots": [
+        {"k": "image", "x": 10, "y": 40, "w": 12, "h": 21, "src": SQUARE}]}
+        for i in range(8)]), tmp_path / "long.html")
+
+    def starts(page, slide, top):
+        """The show's counter, started with that slide so far down the
+        window. The show is ended before it goes full screen."""
+        return page.evaluate("""([n,top])=>{
+          const p=document.querySelectorAll('#print-root>.print-page')[n-1];
+          scrollBy({top:p.getBoundingClientRect().top-top,
+            behavior:'instant'});
+          document.getElementById('jv-present').click();
+          const s=document.querySelector('#jv-show .jv-num').textContent;
+          document.dispatchEvent(new KeyboardEvent('keydown',
+            {key:'Escape',bubbles:true}));
+          return s;}""", [slide, top])
+
+    # pages about 220 high
+    ph = browser.new_context(
+        **dict(PHONE, viewport={"width": 412, "height": 839})).new_page()
+    ph.goto(url)
+    ph.wait_for_timeout(600)
+    assert starts(ph, 1, 839) == "1 / 8"            # the top of the page
+    assert starts(ph, 3, 0) == "3 / 8"
+    assert starts(ph, 3, -60) == "3 / 8"            # most of it still in view
+    assert starts(ph, 3, -160) == "4 / 8"
+    ph.context.close()
+    # pages 720 high: the next one, from a third of the window up
+    p2 = browser.new_context(viewport={"width": 1400, "height": 800}).new_page()
+    p2.goto(url)
+    p2.wait_for_timeout(600)
+    assert starts(p2, 1, 800) == "1 / 8"
+    assert starts(p2, 2, 300) == "1 / 8"
+    assert starts(p2, 2, 200) == "2 / 8"
+    p2.context.close()
