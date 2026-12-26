@@ -161,13 +161,16 @@
   /* LaTeX as an equation keeps it, without the dollars and the style that a
      notebook puts round it. A command whose backslash was read as part of a
      letter ("\frac" in quotes is a form feed and "rac") is one to tell of:
-     what is left of it would only look odd. */
+     what is left of it would only look odd. LaTeX may be written over several
+     lines, and one of them may well begin with a u, an e or, after a tab, an
+     o, so those are told by what comes before them. */
   function icdTex(t){
     t=String(t==null?'':t);
     var x=eqUnwrap(t).tex.replace(/^\\displaystyle(?![a-zA-Z])\s*/,'').trim();
     var m=/([\x07\b\v\f])([a-z]*)/.exec(t)
-      ||/(\t)(heta|imes|ext\w*|an|au|o|ilde|op)\b/.exec(t)
-      ||/(\r)(ight\w*|ho|angle|m)\b/.exec(t)||/(\n)(eq|e|u|abla|ot)\b/.exec(t);
+      ||/(\t)(heta|imes|ext\w*|an|au|ilde|op)\b/.exec(t)
+      ||/(\r)(ight\w*|ho|angle|m)\b/.exec(t)||/(\n)(eq|abla|ot)\b/.exec(t)
+      ||/[^\s\\] (\n)(e|u)\b/.exec(t)||/[^\n\t](\t)(o)\b/.exec(t);
     if(m){
       var w='abtnvfr'.charAt('\x07\b\t\n\v\f\r'.indexOf(m[1]))+m[2];
       throw new Error('"\\'+w+'" lost its backslash. In quotes write "\\\\'+w
@@ -319,9 +322,9 @@
       '    letters = dict.fromkeys(',
       '        w for w in part.findall(eq) if len(w) == 1)','',
       '    def lit(one):',
-      '        lit = rf"\\textcolor{{#d0506b}}{{{one}}}"',
+      '        red = rf"\\textcolor{{#d0506b}}{{{one}}}"',
       '        return part.sub(',
-      '            lambda m: lit if m[0] == one else m[0], eq)','',
+      '            lambda m: red if m[0] == one else m[0], eq)','',
       '    return [eq, *map(lit, letters), eq]']]];
   var ICD_EG_SHP=[
     ['types','Other shapes','Another shape on each click',

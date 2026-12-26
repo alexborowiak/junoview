@@ -7010,6 +7010,8 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
 .cdm-h{font:600 12.5px var(--sans);color:var(--chrome-ink);}
 .cdm-lang{display:flex;gap:4px;}
 .chs-row{flex-wrap:wrap;}
+.chs-how{display:flex;flex-direction:column;gap:6px;}
+.chs-how>.cp-row:first-child{margin-top:6px;}
 /* the Steps pane (47h): a line of LaTeX to a step, or a shape */
 .selpane#stppane{width:max(var(--pane-w),300px);}
 #stppane-body>*{flex:none;}
@@ -7020,8 +7022,10 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
 .stp-tex{flex:1;min-width:0;min-height:28px;box-sizing:border-box;
   padding:5px 8px;resize:none;overflow:hidden;
   font:12.5px/17px var(--mono);}
-.stp-tex[aria-invalid="true"]{border-color:#c0504d;}
-.stp-rest{display:flex;flex-direction:column;gap:6px;}
+/* over the borders a field has of itself, in either theme. A line that is not
+   LaTeX yet shows it while it is typed in */
+#stppane .stp-tex:focus{border-color:var(--cyan);}
+#stppane .stp-tex[aria-invalid="true"]{border-color:var(--danger);}
 .chartpane .stp-shp{display:inline-flex;align-items:center;gap:5px;}
 .stp-shp .sh-ico{width:15px;height:15px;}
 .cdm-ref{margin:0;font-size:12px;line-height:1.5;color:var(--chrome-ink-2);}

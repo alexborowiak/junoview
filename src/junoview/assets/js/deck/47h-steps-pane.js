@@ -21,13 +21,13 @@
     if(on){paneShow('stppane');stpPaneSync(true);} else paneHide('stppane');}
   function stpPaneSync(now){
     var p=$('#stppane'),body=$('#stppane-body');
-    if(!p||p.hidden||!body) return;
+    if(!p||p.hidden||!body||chsWaits(stpPaneSync)) return;
     var a=stpPaneItem(),at=document.activeElement;
     if(!p.contains(at)) at=null;
     /* never under the caret (chartPaneSync): a line that is being typed
        stays, and what is under the lines is about the step that is lit */
     if(now!==true&&a&&a===stpPaneAt&&at&&at.classList.contains('np-goal')){
-      if(!at.closest('.stp-rest')){stpPaneLit(a);stpPaneRest(a);}
+      if(!at.closest('.chs-how')){stpPaneLit(a);stpPaneRest(a);}
       return;
     }
     $$('.stp-tex',body).forEach(function(t){t._put(true);});
@@ -54,8 +54,7 @@
       return b;
     },0,eq);
     chsActs(a,ui,acts);
-    var rest=document.createElement('div');rest.className='stp-rest';
-    body.appendChild(rest);
+    chsHowBox(body);
     stpPaneRest(a);
     $$('.stp-tex',body).forEach(function(t){t._fit();});
     body.scrollTop=down;
@@ -73,7 +72,7 @@
   }
   /* what is asked of the step that is lit */
   function stpPaneRest(a){
-    var box=$('#stppane-body .stp-rest'); if(!box) return;
+    var box=$('#stppane-body .chs-how'); if(!box) return;
     var ui=cpKit(box,function(fn){fn(a);markDirty();renderSlide();});
     box.innerHTML='';
     chsHow(a,ui);
@@ -140,7 +139,13 @@
     t.addEventListener('focus',function(){
       chsHalt();
       if(chsCur(a)!==k) chsGoTo(a,k);});
-    t.addEventListener('blur',function(){t._put(true);});
+    /* the pane is drawn again once the caret is where it was going */
+    t.addEventListener('blur',function(){
+      var held=chsHeld;
+      if(t.value===said&&said===opened) return;
+      chsHeld=held||[];
+      try{t._put(true);}finally{if(!held) chsLetGo();}
+    });
     t.addEventListener('paste',function(e){
       /* a derivation, a line of it to a step, with nothing of how the lines
          were lined up */
@@ -197,11 +202,11 @@
   /* ---- Where the steps are ----
      Each may have a place and a size of its own */
   function stpBoxKeys(a){
-    return ['x','y','w','rot'].concat(chsOf(a).some(function(st){
+    return ['x','y','w','rot'].concat(chsOf(stpBare(a)).some(function(st){
       return st&&st.k;})?[]:['h','fh']);}
   function stpPlaces(a){
     var q=stpBoxKeys(a);
-    return chsOf(a).some(function(st){
+    return chsOf(stpBare(a)).some(function(st){
       return st&&q.some(function(k){return k in st;});});
   }
   function stpGather(a){

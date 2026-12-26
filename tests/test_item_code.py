@@ -140,7 +140,8 @@ def steps(eq):
 @pytest.mark.parametrize("tex,word", [
     (r"\frac{a}{b}", "frac"), (r"\beta", "beta"), (r"x\times y", "times"),
     (r"\theta", "theta"), (r"\left(x\right)", "right"), (r"\vec v", "vec"),
-    (r"a \neq b", "neq"), (r"\text{if}", "text")])
+    (r"a \neq b", "neq"), (r"\text{if}", "text"), (r"a \ne b", "ne"),
+    (r"E = h \nu", "nu"), (r"x \to 0", "to")])
 def test_a_backslash_lost_in_a_string_is_told_of(tex, word):
     lost = json.loads('"' + tex.replace("\\", "\\\\").replace(
         "\\\\" + word, {"v": "\\u000b"}.get(word[0], "\\" + word[0])
@@ -149,8 +150,11 @@ def test_a_backslash_lost_in_a_string_is_told_of(tex, word):
             REAL, t=lost)
     assert f'"\\{word}" lost its backslash' in r and "String.raw" in r
     # and LaTeX that has them all is let be, on as many lines as it likes
-    fine = "\\begin{aligned}\n\tx &= 1 \\\\\n\ty &= 2\n\\end{aligned}"
-    assert say("icdTex(t)", REAL, t=f"$$ {fine} $$") == fine
+    for a, b in ("xy", "ue", "eu", "oo"):
+        for tab in ("", "\t", "  "):
+            fine = (f"\\begin{{aligned}}\n{tab}{a} &= 1 \\\\\n{tab}{b} &= 2\n"
+                    "\\end{aligned}")
+            assert say("icdTex(t)", REAL, t=f"$$ {fine} $$") == fine
 
 
 # --------------------------------------------------------------------------

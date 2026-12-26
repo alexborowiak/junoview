@@ -436,6 +436,34 @@
       chsPane(a,!!(p&&p.hidden));
     });
     if(c) c.addEventListener('click',function(){stpPaneShow(false);});
+    ['chartpane','cdmpane','stppane'].forEach(function(id){
+      var p=$('#'+id);
+      p.addEventListener('mousedown',function(e){
+        if(!e.button&&e.target.closest('button')) chsHeld=chsHeld||[];},true);
+      /* what the button does may draw them */
+      p.addEventListener('click',function(){chsHeld=null;},true);
+    });
+    window.addEventListener('mouseup',chsLetGo,true);
+    window.addEventListener('dragend',chsLetGo,true);
+    window.addEventListener('blur',chsLetGo);
+  }
+
+  /* ---- A button that is held down ----
+     The press may be what ends some typing, and that draws the slide and
+     these panes again; so does each step while they play. A button has to be
+     there still when it is let go, so what would draw a pane waits until the
+     click is over. In the same way it waits while the keyboard goes from a
+     line that was typed in to whatever it goes to (stpField). */
+  var chsHeld=null;              /* what waits, while something is held */
+  function chsWaits(fn){
+    if(chsHeld&&chsHeld.indexOf(fn)<0) chsHeld.push(fn);
+    return !!chsHeld;
+  }
+  function chsLetGo(){
+    var list=chsHeld;
+    if(list) setTimeout(function(){
+      if(chsHeld===list) chsHeld=null;
+      list.forEach(function(fn){fn();});},0);
   }
 
   /* ---- The strip in the pane ----
@@ -501,6 +529,7 @@
   /* the pane again, and the keyboard where it was; and the numbers in the
      code pane */
   function chsRedraw(){
+    if(chsWaits(chsRedraw)) return;
     ['chartpane','cdmpane','stppane'].forEach(function(id){
       var p=$('#'+id),at=p&&p.contains(document.activeElement)
         ?document.activeElement.getAttribute('data-ck'):null;
@@ -587,9 +616,10 @@
       },tip,'chs-'+i);
       if(i>=f) b.setAttribute('aria-label',tip);
     })(i);
-    if(chsClicks(a)) btn(r,chsPlayT?'Stop':'Play',!!chsPlayT,function(){
-      if(chsPlayT){chsHalt();chsRedraw();} else chsPlayAll(a);},
-      chsPlayT?'Stop here':'Play the steps one after another','chs-play');
+    var on=!!chsPlayT;
+    if(chsClicks(a)) btn(r,on?'Stop':'Play',on,function(){
+      if(on){chsHalt();chsRedraw();} else chsPlayAll(a);},
+      on?'Stop here':'Play the steps one after another','chs-play');
   }
   function chsStrip(a,ui){
     if(!chsOk()) return;
@@ -598,7 +628,14 @@
     r.className+=' chs-row';
     chsChips(a,r,ui.btn);
     chsActs(a,ui,r);
-    chsHow(a,ui);
+    chsHow(a,cpKit(chsHowBox(r.parentNode),chartPaneWrite));
+  }
+  /* where the lit one is asked about, in either pane */
+  function chsHowBox(host){
+    var box=document.createElement('div');
+    box.className='chs-how';
+    host.appendChild(box);
+    return box;
   }
   /* ...what can be done with all of them */
   function chsActs(a,ui,r){

@@ -234,10 +234,14 @@ def test_an_equation_is_written_a_line_at_a_time(deck):
     pg.wait_for_function("q=>document.querySelector(q).getAttribute("
                          "'aria-invalid')==='true'", arg=line % 2)
     assert "check its braces" in pg.get_attribute(line % 2, "title")
+    edge = "q=>getComputedStyle(document.querySelector(q)).borderTopColor"
+    bad = pg.evaluate(edge, line % 2)
     pg.keyboard.type("}")
     pg.wait_for_function("q=>document.querySelector(q).getAttribute("
                          "'aria-invalid')==='false'", arg=line % 2)
     assert not pg.get_attribute(line % 2, "title")
+    # seen while it is typed in, not only once it is left
+    assert pg.evaluate(edge, line % 2) != bad
     # an empty line goes with Backspace
     pg.fill(line % 2, "")
     pg.keyboard.press("Backspace")
@@ -303,6 +307,73 @@ def test_a_shape_is_changed_on_the_slide_a_step_at_a_time(deck):
     assert _a(pg)["states"] == [{}] and _a(pg)["x"] == 10
     assert pg.locator("#stppane [data-ck^='chs-']:text-matches('^\\\\d$')"
                       ).count() == 2
+
+
+def test_the_pane_hears_of_a_drag(deck):
+    """which ends with no slide drawn, and is a change to this step"""
+    pg = deck(_box(states=[{}]))
+    _pane(pg)
+    _press(pg, "chs-1")
+    pg.wait_for_timeout(1100)
+    assert "still the same as step 1" in _says(pg)
+    assert "Every step here" not in _says(pg)
+    _drag(pg, 0, 200, 0)
+    assert "Step 2 of 2 is on the slide" in _says(pg)
+    assert "Every step here" in _says(pg)
+
+
+@pytest.mark.parametrize("wait", [20, 400])
+def test_a_button_is_heard_right_after_typing(deck, wait):
+    """The press is what ends the typing, and that draws the pane again: the
+    button has to be there still when it is let go. 20 ms after its last key
+    a line is not on the slide yet; 400 ms after it, it is."""
+    pg = deck(_eq("2x+4=10", "2x=6"))
+    _pane(pg)
+
+    def typed():
+        pg.click("#stppane [data-ck='stl-1']")
+        pg.keyboard.press("End")
+        pg.keyboard.type("+0")
+        pg.wait_for_timeout(wait)
+
+    def hold(key, ms=80):
+        x, y = pg.evaluate("""q=>{const r=document.querySelector(q)
+          .getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}""",
+                           f"#stppane [data-ck='{key}']")
+        pg.mouse.move(x, y)
+        pg.mouse.down()
+        pg.wait_for_timeout(ms)
+        pg.mouse.up()
+        pg.wait_for_timeout(300)
+
+    def at():
+        pg.wait_for_timeout(200)
+        return pg.evaluate("document.activeElement.dataset.ck")
+    typed()
+    hold("chs-add")
+    assert _a(pg)["states"] == [{"text": "$$ 2x=6+0 $$"}, {}]
+    typed()
+    hold("chs-b")
+    assert _a(pg)["states"][0] == {"text": "$$ 2x=6+0+0 $$", "after": 1}
+    # and the caret goes where it was sent
+    typed()
+    pg.keyboard.press("Tab")
+    assert at() == "chs-2"
+    typed()
+    pg.keyboard.press("ArrowUp")
+    assert at() == "stl-0"
+    typed()
+    pg.click("#stppane [data-ck='stl-2']")
+    assert at() == "stl-2"
+    # Stop, held down while the steps go on
+    hold("chs-play")
+    assert pg.inner_text("#stppane [data-ck='chs-play']") == "Stop"
+    hold("chs-play", 1800)
+    assert pg.inner_text("#stppane [data-ck='chs-play']") == "Play"
+    lit = "document.querySelector('#stppane .stp-line .on').dataset.ck"
+    was = pg.evaluate(lit)
+    pg.wait_for_timeout(1900)
+    assert pg.evaluate(lit) == was
 
 
 def test_what_is_saved_is_the_first_and_what_is_different(deck):

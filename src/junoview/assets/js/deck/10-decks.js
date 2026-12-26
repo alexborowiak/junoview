@@ -2638,6 +2638,9 @@
     /* and the numbers, which are the same fact about the same slide. Same
        no-op-when-closed contract. */
     if(typeof sizePaneSync==='function') sizePaneSync();
+    /* ...and the steps of an equation or a shape: a drag ends with no slide
+       drawn, and is a change to the step that is on it */
+    if(!quiet&&typeof stpPaneSync==='function') stpPaneSync();
     /* Object history is derived on demand from undo plus the live model.
        When its pane is open, a committed edit must redraw that final
        "now" row; quiet slider/typing previews would otherwise parse 24
