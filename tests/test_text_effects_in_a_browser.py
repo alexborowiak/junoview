@@ -68,6 +68,14 @@ def _runs(pg, i=0):
         [e.textContent,JSON.parse(e.dataset.tfx)]);}""", i)]
 
 
+def _wide(pg):
+    """A window with room for the Style tab's whole row in a wide interface
+    font too. At open_deck's 1320 pixels such a font folds the Text style
+    group, and Text effects is then in the group's pop-up, not on the row."""
+    pg.set_viewport_size({"width": 1600, "height": 800})
+    pg.wait_for_timeout(500)
+
+
 def _style(pg):
     pg.evaluate("document.getElementById('rbn-tab-style').click()")
     pg.wait_for_timeout(350)
@@ -129,6 +137,7 @@ CSS = """([root,i])=>{const e=document.querySelector(root+
 
 def test_a_box_has_every_effect_from_the_style_tab(open_deck):
     pg = open_deck(_deck(_t("Words with effects", 6), _t("Second", 40)))
+    _wide(pg)
     _click(pg, 0)
     _style(pg)
     _open(pg)
@@ -201,6 +210,7 @@ def test_a_box_has_every_effect_from_the_style_tab(open_deck):
 
 def test_the_highlighted_words_alone(open_deck):
     pg = open_deck(_deck(_t("Words with effects", 6)))
+    _wide(pg)
     _click(pg, 0)
     _style(pg)
     _words(pg, 0, 6, 10)
@@ -254,6 +264,7 @@ def test_the_highlighted_words_alone(open_deck):
 
 def test_words_leave_off_what_the_box_wears_and_a_box_takes_theirs(open_deck):
     pg = open_deck(_deck(_t("Words with effects", 6, tol=RED, chs=0.1)))
+    _wide(pg)
     _click(pg, 0)
     _style(pg)
     _words(pg, 0, 6, 10)
