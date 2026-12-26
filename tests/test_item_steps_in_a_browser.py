@@ -19,6 +19,7 @@ import zipfile
 import pytest
 
 from test_captions_style_and_match_in_a_browser import browser  # noqa: F401
+from test_chart_steps_in_a_browser import _ends
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import (  # noqa: F401
     SQUARE,
     _click,
@@ -650,47 +651,10 @@ def test_nothing_goes_missing_when_it_begins_or_when_it_is_over(deck):
                            **k})
     pg = deck(*boxes)
     _present(pg)
-
-    def shot():
-        return base64.b64encode(pg.screenshot()).decode()
-
-    def differ(a, b):
-        """of each object, how many dots are another colour"""
-        return pg.evaluate("""async ([a,b])=>{
-          const got=await Promise.all([a,b].map(async s=>{
-            const i=new Image();i.src='data:image/png;base64,'+s;
-            await i.decode();
-            const c=Object.assign(document.createElement('canvas'),
-              {width:i.width,height:i.height}).getContext('2d');
-            c.drawImage(i,0,0);return c;}));
-          return [...document.querySelectorAll(
-            '#deck-stage .an-item[data-idx]')].map(e=>{
-            const r=e.getBoundingClientRect(),q=[Math.floor(r.x-6),
-              Math.floor(r.y-6),Math.ceil(r.width+12),Math.ceil(r.height+12)];
-            const [u,v]=got.map(c=>c.getImageData(...q).data);let n=0;
-            for(let i=0;i<u.length;i+=4) if(Math.abs(u[i]-v[i])
-              +Math.abs(u[i+1]-v[i+1])+Math.abs(u[i+2]-v[i+2])>40) n++;
-            return n;});}""", [a, b])
-
-    rest = shot()
-    pg.evaluate("""()=>{const t=performance.now();window.late=0;
-      performance.now=()=>t+window.late;}""")
-    for _ in boxes:
-        _next(pg, wait=60)
-    assert pg.locator("#deck-stage .an-morph").count() == len(boxes)
-    first = differ(rest, shot())
-    pg.evaluate("window.late=3999.99")
-    pg.wait_for_timeout(200)
-    last = shot()
-    assert pg.locator("#deck-stage .an-morph").count() == len(boxes)
-    pg.evaluate("window.late=4100")
-    pg.wait_for_timeout(200)
-    assert pg.locator("#deck-stage .an-morph").count() == 0
-    last = differ(last, shot())
     # a few at an edge are the browser's own smoothing. (The last object is
     # the picture every slide here has.)
-    assert not {k: n for k, *n in zip([*AT_REST, "the picture"], first, last,
-                                      strict=True) if max(n) > 200}
+    assert not {k: n for k, n in zip([*AT_REST, "the picture"], _ends(
+        pg, len(boxes)), strict=True) if max(n) > 200}
 
 
 @pytest.mark.parametrize("off", ["the computer's", "the show's"])

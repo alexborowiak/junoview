@@ -697,8 +697,9 @@
     }
 
     /* ---- everything, in the second drawing's order ----
-       What is going lies under what is coming. Lines first: they say where
-       a point with no partner starts and ends. */
+       What is going stays on what it lay on, and is under what comes there.
+       Lines first: they say where a point with no partner starts and
+       ends. */
     var L={l:1,a:1,b:1};
     function pointIn(m){
       var id=m.s+'\u0002'+cb[m.c],from=starts[id],late=drawn[id];
@@ -755,12 +756,22 @@
     }
     var joined=lines(function(m,a){if(a) line(a,m);}),
       came=lines(function(m,a){if(!a) lineIn(m);});
+    /* what goes, by the last mark of the plot before it that stays (an
+       axis's words and the key are not in the plot) */
+    var on=new Map(),low=null;
     A.marks.forEach(function(m){
-      if(mate.get(m)) return;
+      var b=mate.get(m);
+      if(b){
+        if(m.m==='n'||m.t!=='text'&&m.m!=='k'&&m.m!=='kp') low=b;
+        return;
+      }
+      if(!on.get(low)) on.set(low,[]);
+      items=on.get(low);
       if(L[m.m]) lineOut(m);
       else if(m.m==='v'||m.m==='h') value(m,null);
       else gone(m,m.c==null?m.m&&ax[m.m]?tick(m,1):null:named(m,B));
     });
+    items=on.get(null)||[];
     B.marks.forEach(function(m){
       var a=mate.get(m);
       if(L[m.m]) items.push((a?joined:came).shift());
@@ -770,6 +781,7 @@
       else if(m.t==='text'&&!turned(m.m)) words(a,m);
       else if(a.t===m.t&&!turned(m.m)) move(m.t,a.a,m.a,a.cl||m.cl);
       else{gone(a);fresh(m);}
+      (on.get(m)||[]).forEach(function(q){items.push(q);});
     });
     return items;
   }

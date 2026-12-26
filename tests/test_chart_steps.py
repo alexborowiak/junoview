@@ -276,6 +276,42 @@ def test_a_bar_goes_with_its_category_not_with_its_place():
     assert len(flat) == 2
 
 
+def test_what_goes_stays_on_what_it_lay_on():
+    """Bars that go are over the lines behind them until they are gone, and
+    under what comes."""
+    two = _bars([2, 4])
+    two["marks"] += [{**m, "s": "South", "a": {**m["a"], "fill": "#00ff00"}}
+                     for m in two["marks"][3:]]
+    got = _tween(two, _bars([3, 5]))
+    assert [i["t"] for i in got] == ["line"] * 3 + ["rect"] * 4
+    assert [i["a"][0]["fill"] for i in got[3:]] == ["#ff0000"] * 2 + [
+        "#00ff00"] * 2
+    # with the lines gone instead, they are what is left at the bottom
+    bare = _bars([3, 5])
+    bare["marks"] = bare["marks"][3:]
+    assert [i["t"] for i in _tween(two, bare)] == ["line"] * 3 + ["rect"] * 4
+
+
+def test_areas_go_under_the_bars_that_come():
+    """the second lay on the first, and not on the first one's key"""
+    def key(s):
+        return {"t": "circle", "m": "k", "s": s, "a": {"cx": "5", "r": "4"}}
+
+    def area(s):
+        return {"t": "polygon", "m": "a", "s": s, "cl": 1, "on": [0, 1],
+                "a": {"points": "20,80 60,60 60,100 20,100", "fill": "red"}}
+    a, b = _bars([]), _bars([])
+    a.update(cats=["c0", "c1"])
+    b.update(cats=["c0", "c1"])
+    for s in ("North", "South"):
+        a["marks"] += [area(s), key(s)]
+        b["marks"] += [*_bars([2, 4])["marks"][3:], key(s)]
+    for m in b["marks"][-3:-1]:
+        m["s"] = "South"
+    assert [i["t"] for i in _tween(a, b)] == ["line"] * 3 + [
+        "polygon"] * 2 + ["rect", "rect", "circle"] * 2
+
+
 def test_names_with_nothing_in_common_are_two_names_for_one_thing():
     a, b = _bars([2, 4], ["2010", "2011"]), _bars([5, 7], ["2020", "2021"])
     rects = _of(_tween(a, b), "rect")
@@ -356,9 +392,9 @@ def test_a_gap_may_move():
     got = _runs(_line(a), _line(b))
     stays = [f for f, t, seen in got if seen == (1, 1)]
     assert stays == [[(0, 1)], [(2, 3)], [(4, 5)]]
-    assert [(f, s) for f, t, s in got if s != (1, 1)] == [
-        ([(2, 3), (3, 4), (4, 5)], (1, 0)),
-        ([(0, 1), (1, 2), (2, 3)], (0, 1))]
+    assert sorted((s, f) for f, t, s in got if s != (1, 1)) == [
+        ((0, 1), [(0, 1), (1, 2), (2, 3)]),
+        ((1, 0), [(2, 3), (3, 4), (4, 5)])]
 
 
 def test_every_piece_of_a_new_line_comes_from_its_own_bars():

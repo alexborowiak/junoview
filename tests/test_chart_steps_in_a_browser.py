@@ -61,6 +61,45 @@ def _seen(pg, area="#deck-stage"):
     return pg.evaluate(SEEN, area)
 
 
+def _ends(pg, n):
+    """Of each object on the slide shown, how many dots are another colour in
+    the first moment of its change than at rest before it, and in the last
+    than at rest after it. `n` of them change, each on a click of its own and
+    for four seconds."""
+    def shot():
+        return base64.b64encode(pg.screenshot()).decode()
+
+    def differ(a, b):
+        return pg.evaluate("""async ([a,b])=>{
+          const got=await Promise.all([a,b].map(async s=>{
+            const i=new Image();i.src='data:image/png;base64,'+s;
+            await i.decode();
+            const c=Object.assign(document.createElement('canvas'),
+              {width:i.width,height:i.height}).getContext('2d');
+            c.drawImage(i,0,0);return c;}));
+          return [...document.querySelectorAll(
+            '#deck-stage .an-item[data-idx]')].map(e=>{
+            const r=e.getBoundingClientRect(),q=[Math.floor(r.x-6),
+              Math.floor(r.y-6),Math.ceil(r.width+12),Math.ceil(r.height+12)];
+            const [u,v]=got.map(c=>c.getImageData(...q).data);let n=0;
+            for(let i=0;i<u.length;i+=4) if(Math.abs(u[i]-v[i])
+              +Math.abs(u[i+1]-v[i+1])+Math.abs(u[i+2]-v[i+2])>40) n++;
+            return n;});}""", [a, b])
+
+    def at(ms, changing):
+        pg.evaluate("ms=>{window.late=ms}", ms)
+        pg.wait_for_timeout(200)
+        assert pg.locator("#deck-stage [data-morph]").count() == changing
+        return shot()
+    rest = shot()
+    pg.evaluate("""()=>{const t=performance.now();window.late=0;
+      performance.now=()=>t+window.late;}""")
+    for _ in range(n):
+        _next(pg, wait=60)
+    first, last, after = at(0, n), at(3999.99, n), at(4100, 0)
+    return list(zip(differ(rest, first), differ(last, after), strict=True))
+
+
 def _press(pg, key, pane="chartpane"):
     pg.click(f"#{pane} [data-ck='{key}']")
     pg.wait_for_timeout(300)
@@ -603,6 +642,34 @@ def test_the_show_plays_each_step(open_deck):
     _next(pg, wait=300)
     _next(pg, wait=600)
     assert pg.evaluate("!document.querySelector('#deck-stage .an-chart')")
+
+
+ONE = [{"name": "North", "ys": NORTH, "color": "#1f77b4"}]
+BOTH = [*ONE, {"name": "South", "ys": SOUTH, "color": "#ff7f0e"}]
+WAYS = {
+    "a series goes": ({"series": BOTH}, {"series": [
+        ONE[0], {**BOTH[1], "hide": 1}]}),
+    "bars to a line": ({"series": BOTH}, {"ct": "line"}),
+    "bars to a pie": ({"series": ONE}, {"ct": "pie"}),
+    "stacked to side by side": ({"series": BOTH, "stack": 1},
+                                {"stack": None}),
+    "a line to an area": ({"series": BOTH, "ct": "line"}, {"ct": "area"}),
+    "one more category": ({"series": ONE}, {
+        "cats": [*QUARTERS, "Q5"], "series": [{**ONE[0], "ys": [*NORTH, 30]}]}),
+    "onto its side": ({"series": BOTH, "labels": 1}, {"ct": "hbar"}),
+    "another title and legend": ({"series": BOTH}, {
+        "title": "Later", "legend": "right"}),
+}
+
+
+def test_it_begins_and_ends_as_the_charts_themselves(open_deck):
+    """Nothing in it jumps when the change starts, or when it is over."""
+    pg = open_deck(_deck(*(_chart(
+        2 + i % 4 * 24.5, y=8 + i // 4 * 44, w=22, h=38, **a,
+        states=[{**b, "dur": 4}]) for i, (a, b) in enumerate(WAYS.values()))))
+    _present(pg)
+    assert not {k: n for k, n in zip([*WAYS, "the picture"], _ends(
+        pg, len(WAYS)), strict=True) if max(n) > 40}
 
 
 def test_the_next_click_does_not_wait_for_the_change(open_deck):
