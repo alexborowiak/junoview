@@ -510,10 +510,11 @@ def test_the_symbols_both_have_go_to_their_new_places(deck):
     pg = deck(_eq("2x+4=10", {"text": "$$ 2x=6 $$", "dur": 6}))
     # [symbol, middle, how much of it is seen] of those that match
     at = r"""q=>[...document.querySelectorAll('#deck-stage '+q)].map(c=>{
-      const r=c.getBoundingClientRect(),p=c.closest('.an-morph>*');
+      const r=c.getBoundingClientRect();let seen=1;
+      for(let p=c;!p.matches('.an-item');p=p.parentElement)
+        seen*=getComputedStyle(p).opacity;
       return [String.fromCharCode(parseInt(
-        c.className.match(/mjx-c([0-9A-F]+)/)[1],16)),r.x+r.width/2,
-        p?+getComputedStyle(p).opacity:1];})"""
+        c.className.match(/mjx-c([0-9A-F]+)/)[1],16)),r.x+r.width/2,seen];})"""
     still = ".an-tx mjx-c"
     _present(pg)
     was = {s: x for s, x, _ in pg.evaluate(at, still)}
@@ -616,16 +617,23 @@ AT_REST = {
     "struck out": {"text": "Struck out", "strike": 1, "size": 6},
     "on a curve": {"text": "Curved words", "arc": 40, "size": 5},
     "a quiet line": {"html": '<p data-st="subtitle">Quiet</p>', "size": 6},
-    "a star and its shadow": {"shape": "star5", "grad": SUNSET,
+    "a star and its shadow": {"shape": "star5", "grad": SUNSET, "bgop": .5,
                               "shadow": SHADE},
     "a picture and its shadow": {
         "shape": "heart", "shadow": SHADE,
         "fp": {"k": "pic", "src": SQUARE, "w": 1, "h": 1, "c": "#000000"}},
     "an empty box and its shadow": {"shape": "rect", "fill": 0,
                                     "shadow": SHADE},
+    "an empty box, turned": {"shape": "rect", "fill": 0, "rot": 15,
+                             "shadow": SHADE},
+    "nothing but a shadow": {"shape": "rect", "fill": 0, "color": "none",
+                             "shadow": SHADE},
+    "words and their shadow": {"text": "Words", "size": 6, "shadow": SHADE},
     "a thick line": {"shape": "rect", "sw": 14},
     "one that is turned": {"shape": "arrow", "rot": 30},
     "an equation": {"maths": 1, "text": "$$ \\frac{a}{b}=2 $$", "size": 6},
+    "an equation and its shadow": {"maths": 1, "text": "$$ a+b=c $$",
+                                   "size": 6, "shadow": SHADE},
 }
 
 
@@ -634,12 +642,12 @@ def test_nothing_goes_missing_when_it_begins_or_when_it_is_over(deck):
     is left out while it changes would go, and come back, all at once"""
     boxes = []
     for i, k in enumerate(AT_REST.values()):
-        x, y = 3 + i % 4 * 24, 5 + i // 4 * 31
-        at = {"x": x, "y": y, "color": "#1f3b57",
-              "states": [{"x": x + .02, "dur": 4}]}
-        boxes.append({**_sh(), "w": 17, "h": 20, **k, **at} if "shape" in k
+        x, y = 3 + i % 4 * 24, 4 + i // 4 * 24
+        k = {"color": "#1f3b57", **k, "x": x, "y": y,
+             "states": [{"x": x + .02, "dur": 4}]}
+        boxes.append({**_sh(), "w": 17, "h": 17, **k} if "shape" in k
                      else {"k": "text", "w": 21, "size": 3.4, "text": "a",
-                           **k, **at})
+                           **k})
     pg = deck(*boxes)
     _present(pg)
 

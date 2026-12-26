@@ -323,6 +323,9 @@
       ['x','y','l','t','w','h'].forEach(function(q){o[q]=mix(a[q],b[q],k);});
       return o;
     }
+    /* how solid a picture is that is `k` of what is seen, under a colour
+       that is the rest of it: the two are never both half gone */
+    function share(k,c){return k>0?k/(1-(c?c[3]:0)*(1-k)):0;}
     function parts(a,b){
       var left={a:a.slice(),b:b.slice()},out=[];
       function pick(of){
@@ -341,8 +344,8 @@
             f:hue(u.x?null:u.f,v.x?null:v.f,k),l:hue(u.l,v.l,k),
             sw:mix(u.l?u.sw:0,v.l?v.sw:0,k),dash:p<0.5?u.dash:v.dash,
             j:p<0.5?u.j:v.j,op:1,
-            /* one laid over the other, not both half gone */
-            xa:u.x?(v.x?(p<1?1:0):1-k):0,xb:v.x?k:0};
+            xa:u.x?share(1-k,v.x?null:v.f):0,
+            xb:v.x?share(k,u.x?null:u.f):0};
         }});
       }
       function one(u,s){
@@ -574,18 +577,21 @@
       if(sv){e.w=b.w;e.h=b.h;}   /* (a picture keeps its size) */
       var X={box:{x:mid[0],y:mid[1],l:e.x,t:e.y,w:e.w,h:e.h,r:turn},op:op,
         from:[mid[0]-at[0],mid[1]-at[1]],off:[on[0]-b.x,on[1]-b.y],
-        parts:[],leaves:[],nodes:[],paints:[],rest:null,shade:null,out:false};
+        parts:[],leaves:[],nodes:[],paints:[],rest:null,
+        /* its outline's shadow, and its words' own */
+        shade:null,word:tx?shade(tx.style.filter,1):null};
       outline(E,X,sv);
       /* a list's marks, a table, a picture, words on a curve: as one */
       var one=E.querySelector('.an-arcsvg,.an-shape-svg text')
         ||(tx&&tx.querySelector('li,table,img,pre,svg,video'));
       if(!one){
-        [tx,kid('.an-eqno')].forEach(function(n){
-          if(n) symbols(n,X,own,box);});
+        [tx,kid('.an-eqno')].forEach(function(n,i){
+          if(n) symbols(n,X,own,box);
+          if(!i) X.words=X.leaves.length;});
         one=X.leaves.length>MANY;
       }
       if(one){
-        X.leaves=[];X.nodes=[];
+        X.leaves=[];X.nodes=[];X.word=null;
         X.rest=rest(E,b,X);
       }
       return X;
@@ -605,16 +611,16 @@
       n.style.minHeight='0';
       return n;
     }
+    /* a shadow, as a filter has it: its blur is half a box shadow's */
+    function shade(v,g){
+      var m=/(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/.exec(v||''),
+        c=/rgba?\([^)]*\)/.exec(v||'');
+      return m&&c?{x:+m[1],y:+m[2],b:+m[3]*g,c:hue(c[0])}:null;
+    }
     function outline(E,X,sv){
       var w=X.box.w,h=X.box.h,cx=X.box.l+w/2,cy=X.box.t+h/2,cs=css(E);
       var mx=E.classList.contains('an-flh')?-1:1,
         my=E.classList.contains('an-flv')?-1:1;
-      /* a filter's blur is half a box shadow's for the same shadow */
-      function shade(v,g){
-        var m=/(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/.exec(v||''),
-          c=/rgba?\([^)]*\)/.exec(v||'');
-        return m&&c?{x:+m[1],y:+m[2],b:+m[3]*g,c:hue(c[0])}:null;
-      }
       if(sv){
         if(sv.querySelector('text')) return;
         var vb=(sv.getAttribute('viewBox')||'0 0 100 100').split(/[ ,]+/)
@@ -644,18 +650,19 @@
       }
       var bw=cs.borderTopStyle==='none'?0:px(cs.borderTopWidth);
       var line=bw?hue(cs.borderTopColor):null,fill=hue(cs.backgroundColor);
+      var sw=line?bw:0;          /* (a clear one shows what is behind it) */
       var pic=cs.backgroundImage&&cs.backgroundImage!=='none';
       var dot=cs.borderTopStyle==='dotted'&&bw>3;
       X.shade=shade(E.style.boxShadow,0.5);
-      X.out=!!X.shade&&!pic&&!(fill&&fill[3]===1);
-      if(!line&&!fill&&!pic) return;
+      if(X.shade) X.shade.out=1;       /* it falls only outside the box */
+      if(!line&&!fill&&!pic&&!X.shade) return;
       var rad=String(cs.borderTopLeftRadius).split(' ').map(function(v,i){
         return /%/.test(v)?px(v)/100*(i?h:w):px(v);});
       if(rad.length<2) rad[1]=rad[0];
       X.paints.push(pic?cssPaint(cs,bw):null);
-      X.parts.push({r:[{o:0,p:boxRing(w-bw,h-bw,rad[0]-bw/2,rad[1]-bw/2)
+      X.parts.push({r:[{o:0,p:boxRing(w-sw,h-sw,rad[0]-sw/2,rad[1]-sw/2)
           .map(function(q){return [q[0]+cx,q[1]+cy];})}],
-        f:fill,l:line,sw:line?bw:0,x:pic?1:0,
+        f:fill,l:line,sw:sw,x:pic?1:0,
         /* a line thicker than its corners are round */
         j:[rad[0]>bw/4&&rad[0]<=bw/2?'round':'miter',8,dot?'round':'butt'],
         /* (as the browser spaces them) */
@@ -848,11 +855,28 @@
       host.appendChild(n);
       return n;
     }
+    function says(n,at){
+      Object.keys(at).forEach(function(k){n.setAttribute(k,at[k]);});
+      return n;
+    }
+    function bit(host,name,at){  /* a piece of a drawing */
+      return host.appendChild(says(doc.createElementNS(NS,name),at||{}));}
     function drawn(host){        /* an outline: {sv, p} */
-      var o={sv:doc.createElementNS(NS,'svg'),p:doc.createElementNS(NS,'path')};
-      o.sv.setAttribute('width','1');o.sv.setAttribute('height','1');
-      o.sv.style.cssText='position:absolute;left:0;top:0;overflow:visible';
-      o.sv.appendChild(o.p);host.appendChild(o.sv);
+      var sv=bit(host,'svg',{width:1,height:1});
+      sv.style.cssText='position:absolute;left:0;top:0;overflow:visible';
+      return {sv:sv,p:bit(sv,'path')};
+    }
+    /* a box's shadow: the outline again, blurred, with the box cut out of
+       it */
+    function cast(host){
+      var o=drawn(host),id='an-morph-'+(W._anMorphs=(W._anMorphs|0)+1),
+        m=bit(o.sv,'mask',{id:id,maskUnits:'userSpaceOnUse'}),
+        f=bit(o.sv,'filter',{id:id+'-b',filterUnits:'userSpaceOnUse',
+          'color-interpolation-filters':'sRGB'});
+      o.all=[m,f,bit(m,'rect',{fill:'#fff'})];
+      o.cut=bit(m,'path',{stroke:'#000'});
+      o.blur=bit(f,'feGaussianBlur');o.id=id;
+      bit(o.sv,'g',{mask:'url(#'+id+')'}).appendChild(o.p);
       return o;
     }
     function ready(i){
@@ -863,32 +887,36 @@
       var many=M.parts.some(function(q){
         return (q.a<0?0:A.parts[q.a].r.length)>1
           ||(q.b<0?0:B.parts[q.b].r.length)>1;});
-      /* A shadow is cast by all of the object at once. A box that can be
-         seen through has one of its own, as it falls only outside. */
-      L.shade=[A.shade,B.shade];
-      L.out=[A,B].map(function(X){
-        if(!X.out) return null;
-        var n=pane(T),o=drawn(n);
-        o.n=n;return o;});
+      /* a shadow is cast by all of the outlines at once, and by all of the
+         words */
+      L.shade=[A.shade,B.shade];L.word=[A.word,B.word];
+      L.out=L.shade.map(function(q){return q&&q.out?cast(T):null;});
       L.g=pane(T);
       L.parts=M.parts.map(function(q){
         var n=pane(L.g),pa=q.a<0?null:A.paints[q.a],
           pb=q.b<0?null:B.paints[q.b];
         var xa=pa&&pane(n,pa),xb=pb&&pane(n,pb),o=drawn(n);
+        if(xa&&xb){                /* (and two pictures add up) */
+          n.style.isolation='isolate';
+          xb.style.mixBlendMode='plus-lighter';}
         o.n=n;o.at=q.at;o.xa=xa;o.xb=xb;
-        o.p.setAttribute('fill-rule',many?'evenodd':'nonzero');
         return o;
       });
+      L.parts.concat(L.out).forEach(function(o){
+        [o&&o.p,o&&o.cut].forEach(function(n){
+          if(n) n.setAttribute('fill-rule',many?'evenodd':'nonzero');});});
       [A,B].forEach(function(X,s){
         if(!X.rest) return;
         T.appendChild(X.rest);L.rest.push([X.rest,s]);});
+      L.w=pane(T);
       L.leaves=M.leaves.map(function(q){
         var X=q.s?B:A;
-        return {n:X.nodes[q.i],at:q.at,was:{},b:X.leaves[q.i].c==='b'};
+        return {n:X.nodes[q.i],at:q.at,was:{},b:X.leaves[q.i].c==='b',
+          w:q.i<X.words};
       });
       /* what is behind the words first */
       [true,false].forEach(function(b){L.leaves.forEach(function(q){
-        if(q.b===b) T.appendChild(q.n);});});
+        if(q.b===b) (q.w?L.w:T).appendChild(q.n);});});
       live=L;
     }
     function d(list,ox,oy){
@@ -896,6 +924,10 @@
         return 'M'+r.p.map(function(q){
           return (q[0]+ox).toFixed(2)+' '+(q[1]+oy).toFixed(2);}).join('L')
           +(r.o?'':'Z');}).join('');
+    }
+    function joins(p,j){
+      ['join','miterlimit','cap'].forEach(function(n,i){
+        if(j[i]) p.setAttribute(i===1?'stroke-'+n:'stroke-line'+n,j[i]);});
     }
     function set(it,k,v){
       if(it.was[k]===v) return;
@@ -920,33 +952,56 @@
         +(home.t+x*Math.sin(f)+y*Math.cos(f)).toFixed(6)+'px) rotate('
         +(b.r-home.r).toFixed(3)+'deg)';
     }
-    function shades(k){
-      var same=JSON.stringify(live.shade[0])===JSON.stringify(live.shade[1]);
-      return live.shade.map(function(q,s){
+    /* the shadows of the two: one goes as the other comes, and one they both
+       have stays */
+    function shades(two,k){
+      var same=JSON.stringify(two[0])===JSON.stringify(two[1]);
+      return two.map(function(q,s){
         var f=same?s:s?k:1-k;
-        return q&&q.c&&f>0?'drop-shadow('+q.x+'px '+q.y+'px '+q.b+'px '
-          +rgba([q.c[0],q.c[1],q.c[2],q.c[3]*f])+')':'';
+        return q&&q.c&&f>0?{x:q.x,y:q.y,b:q.b,
+          c:[q.c[0],q.c[1],q.c[2],q.c[3]*f]}:null;
       });
     }
+    function drop(list){
+      return list.map(function(q){return q?'drop-shadow('+q.x+'px '+q.y+'px '
+        +q.b+'px '+rgba(q.c)+')':'';}).join(' ').trim()||'none';}
+    /* `u`, the shadow of the outlines `all`, whose widest line is `wide` */
+    function throws(o,u,all,wide){
+      o.sv.style.display=u?'':'none';
+      if(!u) return;
+      var way=d(all,0,0),c=rgba([u.c[0],u.c[1],u.c[2],1]),r=[1e9,1e9,-1e9,-1e9],
+        /* (as far as it is seen: a sharp corner is 4 lines long at most) */
+        by=Math.abs(u.x)+Math.abs(u.y)+u.b*3+wide.sw*4+2;
+      all.forEach(function(g){g.p.forEach(function(q){
+        r=[Math.min(r[0],q[0]),Math.min(r[1],q[1]),
+          Math.max(r[2],q[0]),Math.max(r[3],q[1])];});});
+      o.all.forEach(function(n){says(n,{x:r[0]-by,y:r[1]-by,
+        width:r[2]-r[0]+by*2,height:r[3]-r[1]+by*2});});
+      [o.cut,o.p].forEach(function(n){
+        joins(says(n,{d:way,'stroke-width':wide.sw}),wide.j);});
+      says(o.p,{transform:'translate('+u.x+' '+u.y+')',fill:c,stroke:c,
+        opacity:u.c[3],filter:u.b?'url(#'+o.id+'-b)':'none'});
+      o.blur.setAttribute('stdDeviation',u.b);
+    }
     function paint(p){
-      var k=live.M.ease(p),b=live.M.box(k),sh=shades(k),all='',wide=0;
+      var k=live.M.ease(p),b=live.M.box(k),sh=shades(live.shade,k),all=[],
+        wide={sw:0,j:[]};
       stand(b);
       el.style.opacity=+live.M.op(k).toFixed(3);
-      live.g.style.filter=sh.filter(function(f,s){
-        return f&&!live.out[s];}).join(' ')||'none';
+      live.g.style.filter=drop(sh.map(function(q,s){
+        return live.out[s]?null:q;}));
+      live.w.style.filter=drop(shades(live.word,k));
       live.parts.forEach(function(q){
-        var o=q.at(k,p),way=d(o.r,0,0);
-        all+=way;
-        /* (only a line that covers all that casts its shadow) */
-        if(o.l&&o.l[3]===1&&o.op===1&&!o.dash) wide=Math.max(wide,o.sw);
-        q.p.setAttribute('d',way);
+        var o=q.at(k,p);
+        all=all.concat(o.r);
+        if(o.l&&o.sw>wide.sw) wide=o;
+        q.p.setAttribute('d',d(o.r,0,0));
         q.p.setAttribute('fill',o.f?rgba(o.f):'none');
         q.p.setAttribute('stroke',o.l&&o.sw>0?rgba(o.l):'none');
         q.p.setAttribute('stroke-width',+o.sw.toFixed(3));
         if(o.dash) q.p.setAttribute('stroke-dasharray',o.dash);
         else q.p.removeAttribute('stroke-dasharray');
-        ['join','miterlimit','cap'].forEach(function(n,i){
-          q.p.setAttribute(i===1?'stroke-'+n:'stroke-line'+n,o.j[i]);});
+        joins(q.p,o.j);
         q.n.style.opacity=o.op;
         [[q.xa,o.xa],[q.xb,o.xb]].forEach(function(x){
           if(!x[0]) return;
@@ -957,14 +1012,7 @@
           n.clipPath='path(evenodd,"'+d(o.r,-b.l,-b.t)+'")';
         });
       });
-      live.out.forEach(function(q,s){
-        if(!q) return;
-        q.sv.style.filter=sh[s]||'none';
-        q.p.setAttribute('d',sh[s]?all:'');
-        q.p.setAttribute('stroke','#000');
-        q.p.setAttribute('stroke-width',wide);
-        q.n.style.clipPath='path(evenodd,"M-1e4 -1e4H1e4V1e4H-1e4Z'+all+'")';
-      });
+      live.out.forEach(function(q,s){if(q) throws(q,sh[s],all,wide);});
       live.rest.forEach(function(q){
         q[0].style.opacity=q[1]?Math.max(0,p*2-1):Math.max(0,1-p*2);});
       live.leaves.forEach(function(q){

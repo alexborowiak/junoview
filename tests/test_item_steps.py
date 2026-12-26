@@ -454,6 +454,20 @@ def test_colours_and_lines_go_from_one_to_the_other():
                    [[0, 0, 255, 1], [0, 0, 0, 0], 0]]
 
 
+def test_a_picture_and_a_colour_are_never_both_half_gone():
+    """What is behind the shape would show through it on the way. Together
+    they are as solid as what each is, in proportion."""
+    got = run(LINE + OUT + """
+      var P=face(SQ,{x:1,f:null}),C=face(SQ),H=face(SQ,{f:[255,0,0,.5]});
+      console.log(JSON.stringify([[P,C],[C,P],[P,P],[P,H],[H,P]].map(
+        function(q){
+          var at=itemTween(pic([],[q[0]]),pic([],[q[1]]),0).parts[0].at;
+          return [0,.5,1].map(function(k){
+            var o=at(k,k),c=o.f?o.f[3]:0;
+            return +(c+(o.xa+o.xb)*(1-c)).toFixed(6);});})));""")
+    assert got == [[1, 1, 1]] * 3 + [[1, .75, .5], [.5, .75, 1]]
+
+
 def test_its_corners_are_those_of_the_shape_it_rests_as():
     got = run(LINE + OUT + """
       var a=face(SQ,{j:['miter',8,'butt']}),b=face(SQ,{j:['round',4,'round']});
