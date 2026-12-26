@@ -134,6 +134,38 @@ def test_the_other_language_and_the_typing_that_is_kept(open_deck):
     assert "Select something" in pg.inner_text("#cdmpane-body")
 
 
+def test_it_is_dragged_while_it_plays_and_while_the_code_runs(open_deck):
+    """Taking hold of it ends the playing, and an answer waits until it is
+    let go."""
+    pg = open_deck(_deck(_sh()))
+    at = """()=>{const r=document.querySelector(
+      '#deck-stage .an-item[data-idx="0"]').getBoundingClientRect();
+      return [r.x+r.width/2,r.y+r.height/2];}"""
+    _anim(pg)
+    _open(pg)
+    x0, rest = _a(pg)["x"], pg.evaluate(at)
+    _example(pg, "Bounce")
+    _type(pg, CODE)
+    pg.wait_for_timeout(500)
+    pg.fill("#cdmpane .scr-ta", "const t0 = Date.now();\n"
+            "while (Date.now() - t0 < 700) {}\n" + CODE)
+    pg.press("#cdmpane .scr-ta", "Shift+Enter")
+    pg.wait_for_timeout(200)
+    x, y = pg.evaluate(at)
+    assert abs(x - rest[0]) > 20                     # on its way
+    pg.mouse.move(x, y)
+    pg.mouse.down()
+    pg.mouse.move(x + 60, y, steps=4)
+    pg.wait_for_timeout(1300)
+    # it goes on following the hand
+    pg.mouse.move(x + 150, y, steps=4)
+    _near(pg.evaluate(at), (rest[0] + 150, rest[1]), 8)
+    pg.mouse.up()
+    _done(pg)
+    a = _a(pg)
+    assert a["x"] > x0 + 5 and a["paths"][0]["pts"][-1] == [40, 0]
+
+
 def test_several_objects_each_move_their_own_way(open_deck):
     pg = open_deck(_deck(_sh(x=5), _sh(x=35), _sh(x=65)))
     _anim(pg)

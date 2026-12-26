@@ -244,10 +244,11 @@ type, other numbers, another title, other colours or other axis limits.
 
 Select a chart and press **Animation > Chart steps** (or **Chart options**, or
 right-click it). **Add a step**, and everything under the row of steps changes
-that step alone. Press a number to look at a step, or **Play** to see them all.
-A step can wait for a click, come by itself, or run straight on from the one
-before it. A step keeps only what is different in it, so a number put right in
-the first chart is right in all of them.
+that step alone. Press a number to look at a step, or **Play** to see them all;
+taking hold of something on the slide stops it. A step can wait for a click,
+come by itself, or run straight on from the one before it. A step keeps only
+what is different in it, so a number put right in the first chart is right in
+all of them.
 
 The show, the presenter's window, the Story, the scrolling page and an exported
 web page all play the change. A PDF has the last chart, or every one of them

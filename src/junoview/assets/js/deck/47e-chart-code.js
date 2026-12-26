@@ -526,7 +526,7 @@
       say('Running\u2026');},cbNs(),say,lang==='python'?cbDataPrep:null);
     J.id=run.id;
     cdmRender(true);
-    run.done.then(function(r){
+    run.done.then(chsThen(function(r){
       var got=cdmSaid(r.out,CHC_MARK,src.split('\n').length),out=null;
       J.busy=false;J.t=got.said;J.ok=false;
       /* the object may have been changed, or taken away, while it ran */
@@ -554,7 +554,7 @@
         }
       } else if(now) markDirty();      /* its code is kept all the same */
       chcPaintOut();
-    });
+    }));
   }
   function chcTake(w,src,lang){
     var a=chcFind(w); if(!a) return;

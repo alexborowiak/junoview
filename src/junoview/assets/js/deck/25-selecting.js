@@ -5164,6 +5164,16 @@
     return !!r&&ev.clientX>=r.left&&ev.clientX<=r.right
       &&ev.clientY>=r.top&&ev.clientY<=r.bottom;
   }
+  /* A press on the page ends the typing in a pane, and what was typed can
+     draw the slide again. The press is then for the page there is now: true
+     when it has been given to it. */
+  function pressAgain(layer,ev){
+    if(layer.isConnected) return false;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    var t=document.elementFromPoint(ev.clientX,ev.clientY);
+    if(t&&stage.contains(t)) t.dispatchEvent(new MouseEvent(ev.type,ev));
+    return true;
+  }
   function wireEditor(layer,s){
     /* the canvas around the page is useful starting room for a marquee.
        The layer handles presses on the page; this one handles only its
@@ -5224,6 +5234,7 @@
         if(!layer.contains(fa)
            ||(faItem&&!(t&&t.closest&&t.closest('.an-item')===faItem)))
           fa.blur();
+        if(pressAgain(layer,ev)) return;
       }
       /* While a match is armed the canvas is a picker, not an editor: the
          next thing pressed is the object meant. This is handled at the top
@@ -5454,6 +5465,7 @@
       ev.preventDefault();ev.stopPropagation();
       var fa=document.activeElement;
       if(fa&&fa!==document.body&&fa.blur&&!item.contains(fa)) fa.blur();
+      if(pressAgain(layer,ev)) return;
       var raw=item.getAttribute('data-idx');
       var idx=(raw==='t'||raw==='s')?raw:+raw;
       var corner=g.dataset.corner,rotz=g.classList.contains('an-rotz');

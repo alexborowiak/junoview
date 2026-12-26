@@ -371,7 +371,7 @@
       say('Running\u2026');},'',say);
     J.id=run.id;
     cdmRender(true);
-    run.done.then(function(r){
+    run.done.then(chsThen(function(r){
       var got=cdmRead(r.out,job.on.length,job.count,
         src.split('\n').length);
       J.busy=false;J.ok=!!(r.ok&&got.rows);
@@ -392,7 +392,7 @@
       var t=mopSel();
       if(J.ok&&t&&now.some(function(o){return o.a===t.a;})
          &&mode==='edit') mopPreview(true);
-    });
+    }));
   }
   /* the other language: an example is written in both, and anything else
      stays as it was typed */

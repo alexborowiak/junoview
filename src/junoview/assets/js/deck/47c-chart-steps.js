@@ -443,17 +443,24 @@
       /* what the button does may draw them */
       p.addEventListener('click',function(){chsHeld=null;},true);
     });
+    /* taking hold of something on the slide ends the playing */
+    stage.addEventListener('mousedown',function(e){
+      if(!e.button) chsHeld=chsHeld||[];
+      mopPreviewStop();chsEnd();
+    },true);
     window.addEventListener('mouseup',chsLetGo,true);
     window.addEventListener('dragend',chsLetGo,true);
     window.addEventListener('blur',chsLetGo);
   }
 
-  /* ---- A button that is held down ----
+  /* ---- While the button is held down ----
      The press may be what ends some typing, and that draws the slide and
      these panes again; so does each step while they play. A button has to be
      there still when it is let go, so what would draw a pane waits until the
      click is over. In the same way it waits while the keyboard goes from a
-     line that was typed in to whatever it goes to (stpField). */
+     line that was typed in to whatever it goes to (stpField). And what is
+     being dragged on the slide has to stay there: what some code answers
+     waits too (chsThen). */
   var chsHeld=null;              /* what waits, while something is held */
   function chsWaits(fn){
     if(chsHeld&&chsHeld.indexOf(fn)<0) chsHeld.push(fn);
@@ -464,6 +471,10 @@
     if(list) setTimeout(function(){
       if(chsHeld===list) chsHeld=null;
       list.forEach(function(fn){fn();});},0);
+  }
+  function chsThen(fn){          /* fn(v), once nothing is held */
+    return function(v){
+      (function go(){if(!chsWaits(go)) fn(v);})();};
   }
 
   /* ---- The strip in the pane ----
@@ -506,6 +517,11 @@
   function chsHalt(){
     if(!chsPlayT) return;
     clearTimeout(chsPlayT);chsPlayT=0;
+  }
+  /* the playing is over, and the button says so: at an edit (markDirty), or
+     when something on the slide is taken hold of */
+  function chsEnd(){
+    if(chsPlayT){chsHalt();chsRedraw();}
   }
   /* every step in turn, as the show has them but with no click to wait
      for */

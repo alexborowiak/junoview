@@ -4188,6 +4188,10 @@
      stage element only, so it never fights a fresh text/arrow placement. */
   if(stage) stage.addEventListener('mousedown',function(ev){
     if(mode!=='edit'||tool!=='select'||ev.target!==stage) return;
+    /* what is being typed in a pane is set first: the pane goes when
+       nothing is selected */
+    var fa=document.activeElement;
+    if(fa&&fa!==document.body&&fa.blur) fa.blur();
     var l=stage.querySelector('.annot-layer');
     if(l) selectAnnot(l,null);
   });

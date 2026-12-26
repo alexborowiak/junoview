@@ -181,16 +181,21 @@ def _says(pg):
     return pg.inner_text("#stppane-body")
 
 
-def _drag(pg, i, dx, dy):
-    x, y = pg.evaluate("""i=>{const r=document.querySelector(
-      '#deck-stage .an-item[data-idx="'+i+'"]').getBoundingClientRect();
-      return [r.x+r.width/2,r.y+r.height/2]}""", i)
+def _drag(pg, i, dx, dy, wait=0):
+    """how far that is, in percent of the slide; `wait` is a stop on the way,
+    in milliseconds"""
+    x, y, w, h = pg.evaluate("""i=>{const e=document.querySelector(
+      '#deck-stage .an-item[data-idx="'+i+'"]'),r=e.getBoundingClientRect(),
+      p=e.closest('.annot-layer').getBoundingClientRect();
+      return [r.x+r.width/2,r.y+r.height/2,p.width,p.height]}""", i)
     pg.mouse.move(x, y)
     pg.mouse.down()
     pg.mouse.move(x + dx / 2, y + dy / 2, steps=4)
+    pg.wait_for_timeout(wait)
     pg.mouse.move(x + dx, y + dy, steps=4)
     pg.mouse.up()
     pg.wait_for_timeout(300)
+    return 100 * dx / w, 100 * dy / h
 
 
 # --------------------------------------------------------------------------
@@ -320,6 +325,49 @@ def test_the_pane_hears_of_a_drag(deck):
     _drag(pg, 0, 200, 0)
     assert "Step 2 of 2 is on the slide" in _says(pg)
     assert "Every step here" in _says(pg)
+
+
+@pytest.mark.parametrize("wait", [20, 400])
+def test_an_equation_is_dragged_right_after_typing(deck, wait):
+    """The press is what ends the typing, and that draws the slide again:
+    the drag is of the equation there is then."""
+    pg = deck(_eq("2x+4=10", "2x=6"))
+    _pane(pg)
+    pg.click("#stppane [data-ck='stl-1']")
+    pg.keyboard.press("End")
+    pg.keyboard.type("+0")
+    pg.wait_for_timeout(wait)
+    _, down = _drag(pg, 0, 0, 150)
+    a = _a(pg)
+    assert a["y"] == 8 and a["states"][0].pop("y") == pytest.approx(
+        8 + down, abs=2)
+    assert a["states"] == [{"text": "$$ 2x=6+0 $$"}]
+
+
+def test_a_change_to_it_ends_the_playing(deck):
+    """and it is the step on the slide that moves"""
+    pg = deck(_box(states=[{"fillc": "#f3a712"}, {"fillc": "#d0506b"}]))
+    _pane(pg)
+    _press(pg, "chs-play")
+    pg.wait_for_timeout(800)
+    assert _seen(pg) == ["box", _seen(pg)[1], True]
+    across, _ = _drag(pg, 0, 200, 0, wait=2000)
+    st = _a(pg)["states"]
+    assert st[0]["x"] == pytest.approx(10 + across, abs=1.5)
+    # the one after it goes along, as with any change to a step
+    assert st[1] == {"fillc": "#d0506b"} and _a(pg)["x"] == 10
+    assert _seen(pg) == ["box", "#f3a712", False]
+    play = "#stppane [data-ck='chs-play']"
+    assert pg.inner_text(play) == "Play"
+    # any other change to it does the same
+    _press(pg, "chs-play")
+    pg.wait_for_timeout(800)
+    assert pg.inner_text(play) == "Stop"
+    pg.evaluate("document.activeElement.blur()")
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_timeout(100)
+    assert pg.inner_text(play) == "Play"
+    assert _a(pg)["states"][0]["x"] > st[0]["x"]
 
 
 @pytest.mark.parametrize("wait", [20, 400])
@@ -620,6 +668,8 @@ def test_a_saved_page_plays_them(deck, tmp_path):
     p2 = pg.context.new_page()
     errs = []
     p2.on("pageerror", lambda e: errs.append(str(e)))
+    # (a window that is full screen cannot be given another size)
+    p2.add_init_script("Element.prototype.requestFullscreen=undefined")
     p2.goto(f.as_uri())
     p2.wait_for_timeout(700)
     page, show = "#print-root>.print-page", "#jv-show"
@@ -633,7 +683,14 @@ def test_a_saved_page_plays_them(deck, tmp_path):
     p2.keyboard.press("ArrowRight")
     p2.wait_for_timeout(300)
     assert _seen(p2, 0, show) == ["2x=6", "#d0506b", True]
-    p2.wait_for_timeout(1200)
+    # the slide is fitted to a window of another size, and it goes on
+    wide = "document.querySelector('#jv-show .print-page')" \
+           ".getBoundingClientRect().width"
+    was = p2.evaluate(wide)
+    p2.set_viewport_size({"width": 700, "height": 900})
+    p2.wait_for_timeout(120)
+    assert _seen(p2, 0, show)[2] and p2.evaluate(wide) < was
+    p2.wait_for_timeout(1100)
     assert _seen(p2, 0, show) == ["2x=6", "#d0506b", False]
     p2.keyboard.press("ArrowRight")
     p2.wait_for_timeout(200)
@@ -810,6 +867,22 @@ def test_a_shape_is_written_as_code(deck):
     pg.click("#cdmpane button:has-text('Remove code')")
     pg.wait_for_timeout(300)
     assert "gen" not in _a(pg) and _a(pg)["states"] == st
+
+
+def test_an_answer_waits_until_it_is_let_go(deck):
+    pg = deck(_box())
+    _code(pg)
+    _example(pg, "Other shapes")
+    pg.click("#cdmpane [data-ck='chs-0']")
+    pg.fill("#cdmpane .scr-ta", "async function steps(shape) {\n"
+            "  await new Promise(go => setTimeout(go, 700));\n"
+            "  return [shape, {type: 'circle'}];\n}")
+    pg.press("#cdmpane .scr-ta", "Shift+Enter")
+    across, _ = _drag(pg, 0, 200, 0, wait=1500)
+    assert "Done." in _done(pg)
+    a = _a(pg)
+    assert a["states"] == [{"shape": "ellipse"}]
+    assert a["x"] == pytest.approx(10 + across, abs=1.5)
 
 
 def test_every_example_runs(deck):
