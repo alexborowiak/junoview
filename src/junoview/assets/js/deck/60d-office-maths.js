@@ -789,9 +789,9 @@
     return Promise.resolve(one(0));
   }
   /* one box of words on its way into a .pptx: its paragraphs with their
-     formulas, its number, its picture (`key`: omKey). `raw` and `html` its
-     words with their LaTeX. False when nothing in it is maths that can be
-     told. */
+     formulas, its number, its picture (`key`: omBoxKey). `raw` and `html`
+     its words with their LaTeX. False when nothing in it is maths that can
+     be told. */
   function omPptxBox(ti,a,s,raw,html,note,items,key){
     var at=(note.orig&&note.orig[key])||null;
     if(a.arc||a.bib) return false;

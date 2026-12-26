@@ -35,7 +35,8 @@ from test_motion_paths_in_a_browser import (
 )
 
 # As MathJax's CHTML is: a box for each symbol, whose sign is in a rule that
-# is written the first time it is drawn, and a line for a fraction
+# is written the first time it is drawn, and a line for a fraction. What has
+# a brace too few is left as it was typed
 MATHJAX = r"""
 (function(){
   var have={},base=['mjx-math,mjx-mi,mjx-mn,mjx-mo,mjx-c{display:inline-block}',
@@ -76,7 +77,8 @@ MATHJAX = r"""
         +'script')||!/\$[^$]+\$/.test(n.nodeValue)) return;
       var f=document.createDocumentFragment();
       n.nodeValue.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/).forEach(function(t,i){
-        if(!(i%2)){if(t) f.appendChild(document.createTextNode(t));return;}
+        if(!(i%2)||t.split('{').length!==t.split('}').length){
+          if(t) f.appendChild(document.createTextNode(t));return;}
         var c=f.appendChild(document.createElement('mjx-container'));
         if(/^\$\$/.test(t)) c.setAttribute('display','true');
         draw(add(c,'math'),t.replace(/^\$+|\$+$/g,''));
@@ -226,8 +228,17 @@ def test_an_equation_is_written_a_line_at_a_time(deck):
     _undo(pg)
     assert _a(pg)["states"] == [{"text": "$$ 2x=6 $$"}, {}]
     assert pg.input_value(line % 2) == "2x=6"
-    # an empty line goes with Backspace
+    # one that is not LaTeX yet says so, until it is
     pg.click(line % 2)
+    pg.fill(line % 2, "x=\\frac{6}{2")
+    pg.wait_for_function("q=>document.querySelector(q).getAttribute("
+                         "'aria-invalid')==='true'", arg=line % 2)
+    assert "check its braces" in pg.get_attribute(line % 2, "title")
+    pg.keyboard.type("}")
+    pg.wait_for_function("q=>document.querySelector(q).getAttribute("
+                         "'aria-invalid')==='false'", arg=line % 2)
+    assert not pg.get_attribute(line % 2, "title")
+    # an empty line goes with Backspace
     pg.fill(line % 2, "")
     pg.keyboard.press("Backspace")
     pg.wait_for_timeout(300)
@@ -241,7 +252,8 @@ def test_a_derivation_is_pasted_a_line_to_a_step(deck):
     pg.click("#stppane [data-ck='stl-0']")
     pg.keyboard.press("Control+a")
     pg.evaluate(r"""()=>{const d=new DataTransfer();
-      d.setData('text/plain','2x + 4 = 10 \\\\\n$$2x = 6$$\n\nx = 3\n');
+      d.setData('text/plain','2x + 4 &= 10 \\\\\n$$2x = 6$$\n\n'
+        +'x &= 3 \\\\[4pt]\n');
       document.activeElement.dispatchEvent(new ClipboardEvent('paste',
         {clipboardData:d,bubbles:true,cancelable:true}));}""")
     pg.wait_for_timeout(400)
@@ -415,8 +427,13 @@ def test_the_show_plays_each_step(deck):
     _next(pg, wait=250)
     _next(pg, wait=1700)
     assert _seen(pg) == ["x=3", "#d0506b", False]
-    # two of the shape's in one click, and then it rests on the last
+    # two of the shape's in one click, and then it rests on the last, whose
+    # corners it had on the way
     assert _seen(pg, 1) == ["outline", "#f3a712", True]
+    assert pg.evaluate("""()=>{const e=document.querySelector(
+      '#deck-stage .an-item[data-idx="1"]');return ['.an-morph path',
+        ':scope>.an-shape-svg path'].map(q=>e.querySelector(q)
+          .getAttribute('stroke-linejoin'))}""") == ["miter", "miter"]
     pg.wait_for_timeout(900)
     assert _seen(pg, 1) == ["outline", "#f3a712", False]
     assert pg.evaluate("!document.querySelector('#deck-stage [data-morph]')")

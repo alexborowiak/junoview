@@ -109,6 +109,18 @@
     t.setAttribute('aria-label','Step '+chsNo(a,k)+', as LaTeX');
     t._fit=function(){
       t.style.height='auto';t.style.height=t.scrollHeight+2+'px';};
+    /* MathJax says nothing of what it cannot read: that has a red box, or
+       is left as it was typed */
+    function judge(){
+      var el=chsCur(a)===k?chsEl(a):null,now=said;
+      if(el) Promise.resolve(typeset(el)).then(function(){
+        if(said!==now||!window.MathJax||!MathJax.typesetPromise) return;
+        var bad=!!now.trim()&&(!el.querySelector('mjx-container')
+          ||!!el.querySelector('mjx-merror'));
+        t.setAttribute('aria-invalid',String(bad));
+        t.title=bad?'Not LaTeX yet: check its braces and backslashes':'';
+      });
+    }
     /* what is typed, in its step, whichever step is on the slide */
     t._put=function(done){
       clearTimeout(timer);
@@ -117,9 +129,7 @@
         stpAs(a,k,function(){
           a.text=eqWrap(said.trim(),was.display);delete a.html;});
         if(chsIdx(a)>=0) renderSlide();
-        var el=chsEl(a);
-        t.setAttribute('aria-invalid',
-          String(!!(el&&el.querySelector('mjx-merror'))));
+        judge();
         if(!done) markDirty(true);
       }
       if(done&&said!==opened){opened=said;markDirty();}
@@ -132,10 +142,13 @@
       if(chsCur(a)!==k) chsGoTo(a,k);});
     t.addEventListener('blur',function(){t._put(true);});
     t.addEventListener('paste',function(e){
-      /* a derivation, a line of it to a step */
+      /* a derivation, a line of it to a step, with nothing of how the lines
+         were lined up */
       var x=e.clipboardData?e.clipboardData.getData('text/plain'):'',
         l=/\\begin\b/.test(x)?[]:x.split(/\r?\n/).map(function(q){
-          return eqUnwrap(q).tex.replace(/\s*\\\\$/,'');}).filter(Boolean);
+          return eqUnwrap(eqUnwrap(q).tex.replace(/\s*\\\\(\[[^\]]*\])?$/,'')
+            .replace(/\\?&/g,function(m){return m==='&'?'':m;})).tex;
+        }).filter(Boolean);
       if(l.length<2) return;
       e.preventDefault();
       t.setRangeText(l[0],t.selectionStart,t.selectionEnd,'end');

@@ -29,10 +29,11 @@
      the box by its middle and its turn, and everything in it measured from
      that middle, before the turn. `parts` is the outline, as the pieces it
      is painted in: {r: [{p: [[x, y], ...], o: is it open}], f: the fill's
-     [r, g, b, a], l: the line's, sw, dash, x: is the fill a gradient, a
-     pattern or a picture}. A leaf is one symbol: {t: what it is, c: its
-     kind (a letter, n digit, r relation such as "=", o another sign, w
-     word, l rule), x, y, w, h, col, op}.
+     [r, g, b, a], l: the line's, sw, dash, j: [its corners, how sharp they
+     may be, its ends], x: is the fill a gradient, a pattern or a picture}. A
+     leaf is one symbol: {t: what it is, c: its kind (a letter, n digit, r
+     relation such as "=", o another sign, w word, l rule), x, y, w, h, col,
+     op}.
 
      `flow` is chartTween's: this change goes on from one before (1), one
      goes on from it (2), or both (3). */
@@ -55,7 +56,7 @@
 
     /* ---- which symbol becomes which ---- */
     function pairs(a,b){
-      var ua=[],ub=[],out=[],n={a:{},b:{}},go=true;
+      var ua=[],ub=[],out=[],n={a:{},b:{}};
       /* what a run of them is worth: "the" is a sign, as "+" is, and "="
          is what the two sides of a line are read from */
       function worth(q){
@@ -83,23 +84,39 @@
       }
       function crosses(r){
         return out.some(function(p){return (p[0]<r.i)!==(p[1]<r.j);});}
+      function every(r,fn){
+        for(var q=0;q<r.n;q++) if(!fn(r.i+q,r.j+q,q)) return false;
+        return true;}
+      function free(r){
+        return every(r,function(i,j){return !ua[i]&&!ub[j];});}
+      function only(i){
+        var t='$'+a[i].t;return n.a[t]===1&&n.b[t]===1;}
       /* a sign or a digit by itself says little about where it came from:
          it stays where it is among the rest, or is the only one there is */
       function fits(r){
-        var t='$'+a[r.i].t;
-        return r.w>=(r.n>1?4:3)||!crosses(r)
-          ||(r.n===1&&n.a[t]===1&&n.b[t]===1);
+        return r.w>=(r.n>1?4:3)||!crosses(r)||(r.n===1&&only(r.i));}
+      /* The heaviest run is taken, and then the heaviest of what is left.
+         What is left of a run weighs less than all of it did, so the runs
+         are counted again only when that could be the next one. */
+      function take(){
+        var some=false,least=0,past=[];
+        runs().some(function(r){
+          if(r.w<=least) return true;
+          if(!free(r)){least=r.w-1;return false;}
+          if(!fits(r)){
+            /* it may leave one that does */
+            if(r.n>1&&!every(r,function(i){return !only(i);})) past.push(r);
+            return false;
+          }
+          every(r,function(i,j,q){
+            ua[i]=ub[j]=1;
+            return out.push([i,j,out.length-q]);});
+          some=true;
+          return !past.every(free);
+        });
+        return some;
       }
-      while(go){
-        var r=null;
-        go=runs().some(function(q){
-          if(fits(q)) r=q;
-          return !!r;});
-        for(var q=0;r&&q<r.n;q++){
-          ua[r.i+q]=ub[r.j+q]=1;
-          out.push([r.i+q,r.j+q,out.length-q]);
-        }
-      }
+      while(take());
       return out;
     }
     function leaves(a,b){
@@ -296,7 +313,8 @@
         out.push({a:a.indexOf(u),b:b.indexOf(v),at:function(k,p){
           return {r:g.map(function(r){return {o:r.o,p:r.at(k)};}),
             f:hue(u.x?null:u.f,v.x?null:v.f,k),l:hue(u.l,v.l,k),
-            sw:mix(u.l?u.sw:0,v.l?v.sw:0,k),dash:p<0.5?u.dash:v.dash,op:1,
+            sw:mix(u.l?u.sw:0,v.l?v.sw:0,k),dash:p<0.5?u.dash:v.dash,
+            j:p<0.5?u.j:v.j,op:1,
             /* one laid over the other, not both half gone */
             xa:u.x?(v.x?(p<1?1:0):1-k):0,xb:v.x?k:0};
         }});
@@ -308,7 +326,7 @@
             f=s?ramp(p,0.55,1):1-ramp(p,0,0.45);
           return {r:u.r.map(function(r){return {o:r.o,p:r.p.map(function(q){
               return [q[0]*sx,q[1]*sy];})};}),
-            f:u.x?null:u.f,l:u.l,sw:u.sw,dash:u.dash,op:f,
+            f:u.x?null:u.f,l:u.l,sw:u.sw,dash:u.dash,j:u.j,op:f,
             xa:!s&&u.x?1:0,xb:s&&u.x?1:0};
         }});
       }
@@ -557,6 +575,8 @@
           var fancy=/^url/.test(f);
           X.paints.push(fancy?svgPaint(sv,vb,f,fo,mx,my):null);
           X.parts.push({r:r,f:c,l:l,sw:l?px(a('stroke-width')):0,
+            j:[a('stroke-linejoin')||'miter',a('stroke-miterlimit')||4,
+              a('stroke-linecap')||'butt'],
             dash:a('stroke-dasharray'),x:fancy?1:0});
         });
         return;
@@ -571,7 +591,7 @@
       if(rad.length<2) rad[1]=rad[0];
       X.paints.push(pic?cssPaint(cs):null);
       X.parts.push({r:[{o:0,p:boxRing(w-bw,h-bw,rad[0]-bw/2,rad[1]-bw/2)}],
-        f:fill,l:line,sw:line?bw:0,x:pic?1:0,
+        f:fill,l:line,sw:line?bw:0,x:pic?1:0,j:['miter',8,'butt'],
         dash:cs.borderTopStyle==='dashed'?bw*2.5+' '+bw*2
           :cs.borderTopStyle==='dotted'?bw+' '+bw:''});
     }
@@ -724,8 +744,6 @@
         o.sv=doc.createElementNS(NS,'svg');o.p=doc.createElementNS(NS,'path');
         o.sv.setAttribute('width','1');o.sv.setAttribute('height','1');
         o.sv.style.cssText='position:absolute;left:0;top:0;overflow:visible';
-        o.p.setAttribute('stroke-linejoin','round');
-        o.p.setAttribute('stroke-linecap','round');
         o.p.setAttribute('fill-rule',many?'evenodd':'nonzero');
         o.sv.appendChild(o.p);T.appendChild(o.sv);
         return o;
@@ -789,6 +807,8 @@
         q.p.setAttribute('stroke-width',+o.sw.toFixed(3));
         if(o.dash) q.p.setAttribute('stroke-dasharray',o.dash);
         else q.p.removeAttribute('stroke-dasharray');
+        ['join','miterlimit','cap'].forEach(function(n,i){
+          q.p.setAttribute(i===1?'stroke-'+n:'stroke-line'+n,o.j[i]);});
         q.sv.style.opacity=o.op;
         q.sv.style.filter=sh;
         [[q.xa,o.xa],[q.xb,o.xb]].forEach(function(x){

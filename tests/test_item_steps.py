@@ -403,6 +403,15 @@ def test_colours_and_lines_go_from_one_to_the_other():
                    [[0, 0, 255, 1], [0, 0, 0, 0], 0]]
 
 
+def test_its_corners_are_those_of_the_shape_it_rests_as():
+    got = run(LINE + OUT + """
+      var a=face(SQ,{j:['miter',8,'butt']}),b=face(SQ,{j:['round',4,'round']});
+      var P=itemTween(pic([],[a]),pic([],[b]),0).parts[0];
+      console.log(JSON.stringify([0,.4,.6,1].map(function(k){
+        return P.at(k,k).j[0];})));""")
+    assert got == ["miter", "miter", "round", "round"]
+
+
 def test_a_shape_turns_the_short_way_round():
     got = run(LINE + """
       function box(r){return {box:{x:0,y:0,w:10,h:10,r:r},op:1};}
