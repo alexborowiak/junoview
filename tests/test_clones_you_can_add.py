@@ -125,7 +125,10 @@ def test_following_is_live(out):
     assert "    if(!quiet&&typeof cmpFollowSel==='function') cmpFollowSel();" in out
     assert "  function cmpFollowSel(){" in out
     assert "    if(cmpFollowing||mode!=='edit') return;" in out
-    assert "      try{cmpPush(a.cmp,cur,a.cinst,true);}" in out
+    # what is pushed is the object as the file has it, not the step the
+    # stage shows
+    assert ("      try{stpBareFor(function(){"
+            "cmpPush(a.cmp,cur,a.cinst,true);});}") in out
     assert "      finally{cmpFollowing=false;}" in out
     # a quiet sync writes no history and refills the layer that exists
     assert ("    if(quiet){if(n) cmpRepaint(onCur);}\n"
@@ -135,7 +138,7 @@ def test_following_is_live(out):
 
 def test_a_placed_clone_has_the_original_s_content(out):
     assert "  function cmpSeed(src,it){" in out
-    assert "    var a=src?deep(src):{};" in out
+    assert "    var a=src?deep(src.stp?stpBare(src):src):{};" in out
     assert ("  var CMP_NOT_COPIED=['cmp','ci','cinst','cap','capOf',"
             "'grp','oid','anim',") in out
     assert "    var src=from||cmpInstances(id)[0]||null,srcBy={};" in out

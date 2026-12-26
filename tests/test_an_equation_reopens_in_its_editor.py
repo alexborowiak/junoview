@@ -22,7 +22,7 @@ def test_a_double_click_opens_the_editor(out):
             "      }") in fn
     # the dialog reopens on the box's own LaTeX; a new equation starts
     # empty, and is inline when it goes into the words you are typing
-    assert ("      var u=a?unwrap(a.text):{tex:'',"
+    assert ("      var u=a?eqUnwrap(a.text):{tex:'',"
             "display:!inlineAt};") in out
     assert ("      $('#eq-ok').textContent=(editIdx!=null||(inlineAt&&inlineAt.rep))"
             "\n        ?'Update it'") in out

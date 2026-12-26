@@ -516,7 +516,7 @@ def test_powerpoint_asks_the_question_itself(out):
     through attachAnnots like everything else.
     """
     i = out.index("function pptxItems(s,note,look,layer){")
-    assert "if(a.priv) return;" in out[i:i + 1800]
+    assert "if(a.priv) return;" in out[i:i + 2000]
 
 
 def test_a_private_item_looks_private_in_both_places_it_is_drawn(out):

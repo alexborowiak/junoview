@@ -1059,6 +1059,9 @@
     function R(v,k){return Math.round(v*k*1000)/1000;}
     (s.annots||[]).forEach(function(a){
       if(!a) return;
+      if(stpHas(a)&&chsOf(a).length) stpEvery(a,one); else one(a);
+    });
+    function one(a){
       if(typeof a.sw==='number') a.sw=Math.max(0.5,R(a.sw,ky));
       if(a.k==='arrow'){
         a.x1=X(a.x1);a.x2=X(a.x2);a.y1=Y(a.y1);a.y2=Y(a.y2);
@@ -1072,7 +1075,7 @@
       if(a.fh) a.fh=R(a.fh,ky);
       if(typeof a.size==='number') a.size=Math.round(a.size*ky*100)/100;
       anchorSet(a,X(tl.x),Y(tl.y),a.w,a.h);
-    });
+    }
   }
   /* a size picked: every slide it reaches, and an offer to keep what is
      on them in shape when their proportion changed */

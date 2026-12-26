@@ -5529,8 +5529,10 @@
      A chart that turns into another on its click (47c) has with it the
      drawings it goes through and how long each change takes (data-jv-c);
      MORPH and TWEEN are the app's chartMorph and chartTween, there when a
-     chart needs them. */
-  function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN){
+     chart needs them. So has an equation or a shape (data-jv-m); ITEM and
+     ITWEEN are itemMorph and itemTween (47g). */
+  function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN,ITEM,
+      ITWEEN){
     var d=W.document;
     NARR=NARR||{};
     [].forEach.call(d.querySelectorAll('[data-jv-img]'),function(im){
@@ -5696,6 +5698,13 @@
             was=e.querySelector('template').content.children;
           MORPH(e,[].slice.call(was).concat(e.querySelector('.an-chartsvg')),
             ms,0,TWEEN);
+          wait=Math.max(wait,ms.reduce(function(a,b){return a+b;},0));
+        });
+      if(step===1&&ITEM) [].forEach.call(box.querySelectorAll('[data-jv-m]'),
+        function(e){
+          var ms=JSON.parse(e.getAttribute('data-jv-m')),
+            was=e.querySelector('template').content.children;
+          try{ITEM(e,[].slice.call(was),ms,0,ITWEEN);}catch(x){return;}
           wait=Math.max(wait,ms.reduce(function(a,b){return a+b;},0));
         });
       going.forEach(function(g){
@@ -5976,6 +5985,7 @@
     var root=onPaper(function(){
       return buildPrintRoot({frames:1});});
     afterTypeset(root,function(){
+      stpMarkLate(root);
       pageCssText(document.head).then(inlineFontUrls).then(function(fo){
       /* and each slide's recording, for Play with narration */
       return htmlNarrTable().then(function(narr){
@@ -6036,7 +6046,10 @@
         +','+(pres.auto&&pres.auto.on?1:0)+','+String(transDraw)+','
         +JSON.stringify(xfk?xfk+' '+transDefMs(xfk):'')+','
         +String(mopMove)+(root.querySelector('[data-jv-c]')
-          ?','+String(chartMorph)+','+String(chartTween):'')
+          ?','+String(chartMorph)+','+String(chartTween)
+          :root.querySelector('[data-jv-m]')?',null,null':'')
+        +(root.querySelector('[data-jv-m]')
+          ?','+String(itemMorph)+','+String(itemTween):'')
         +');</scr'+'ipt>'+boardJs+fitJs
         /* The deck rides inside. Without it a standalone page is pictures
            of slides and cannot be opened for editing again. It is the same
@@ -6568,7 +6581,10 @@
         items.push(it);
       });
     }
-    (s.annots||[]).forEach(function(a){
+    /* (an equation or a shape is as many objects as it has steps, 47f: `st`
+       says which, and `at` where the object is on its slide) */
+    stpPptx(s,note).forEach(function(q){
+      var a=q[0],st=q[1],at=st?st.i:(s.annots||[]).indexOf(a);
       if(!a) return;
       /* PowerPoint does not go through renderAnnots, so it asks the same
          question here rather than inheriting the answer. A private note
@@ -6619,8 +6635,9 @@
             fitHost=layer||(fsi>=0&&typeof buildSlideNode==='function'
               ?buildSlideNode(fsi):null)||false;
           }
-          var fel=fitHost?fitHost.querySelector('div.an-item[data-idx="'
-            +(s.annots||[]).indexOf(a)+'"]'):null;
+          var fel=!fitHost?null:st?stpDraw(stpOf(a),s,st.k,
+              fitHost.querySelector('.annot-layer')||fitHost)
+            :fitHost.querySelector('div.an-item[data-idx="'+at+'"]');
           var fk=fel?parseFloat(fel.style.getPropertyValue('--an-fit')):NaN;
           if(fk>0&&fk<1) ti.fontScale=fk;
         }
@@ -6639,7 +6656,8 @@
         var rawT=ti.text,rawH=a.bib?'':a.md?notesHtml(figSubst(_pg.t,a,note.figs))
           :(_pg.h?figSubst(_pg.h,a,note.figs,true):'');
         if(!a.bib&&hasMaths(a)
-           &&omPptxBox(ti,a,s,rawT,rawH,note,items)){
+           &&omPptxBox(ti,a,s,rawT,rawH,note,items,
+             omBoxKey((pres.slides||[]).indexOf(s),at,st?st.k:null))){
           if(ti.paras){
             ti.text=mathsPlain(rawT,!!a.maths).text;
             items.splice(pushedAt,0,ti);
@@ -6933,6 +6951,7 @@
            own, below */
         if(hohOf(a)) items[pq].hoh=hohOf(a);
         /* the name it has in Objects */
+        if(st) stpPptxItem(items[pq],st);
         if(a.name&&!items[pq].name) items[pq].name=a.name;
         if(gstep!=null&&items[pq].cwOut==null){
           items[pq].exitStep=gstep;
@@ -7484,6 +7503,8 @@
       +(note.bands===1?'':'s')+' (line only)');
     if(note.steps) lost.push(note.steps+' chart step'
       +(note.steps===1?'':'s')+' (one chart replaces another, all at once)');
+    if(note.turns) lost.push(note.turns+' equation or shape step'
+      +(note.turns===1?'':'s')+' (one replaces another, all at once)');
     /* builds travel; what is still approximate is the entrance on the two
        effects PowerPoint spells differently */
     var soft=0;
@@ -9401,6 +9422,17 @@
             });
             return;
           }
+          /* one that turns into others (47f): the words of each step */
+          if(a.k!=='chart'&&chsOf(a).length){
+            stpTexts(a).forEach(function(q){
+              out.push({si:si,idx:i,box:true,a:a,step:q[0],
+                label:itemLabel(s,i)+(q[0]?', step '+chsNo(a,q[0]):''),
+                get:function(){return String(stpAt(a,q[0]).text||'');},
+                rep:function(st,ln,v){stpAs(a,q[0],function(){
+                  paraReplaceRange(a,0,st,ln,v);});}});
+            });
+            return;
+          }
           if(a.k!=='text'||a.flow&&isLogbook()) return;
           /* a linked note's words are the note's: found, never replaced
              here */
@@ -9520,6 +9552,8 @@
       var h=hits[at]; if(!h) return;
       if(h.f.flow){lbRevealText(h.start,h.len,h.f.key);render();return;}
       if(cur!==h.f.si){cur=h.f.si;refresh();}
+      if(h.f.step!=null&&chsOk()&&chsCur(h.f.a)!==h.f.step){
+        ensureOids(pres.slides[cur]);chsGoTo(h.f.a,h.f.step);}
       var l=stage.querySelector('.annot-layer');
       if(l) selectAnnot(l,h.f.idx);
       paintHit(h);

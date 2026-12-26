@@ -138,8 +138,8 @@ def test_what_a_click_plays():
     a["states"][0]["first"] = 1
     assert say("[chsClicks(a),chsLead(a),chsAfterClick(a,0)]",
                a=a) == [2, 0, 1]
-    # what is asked of a chart with none, and of what is no chart
-    assert say("[chsClicks(a),chsGroups(a),chsOf({k:'rect',states:[{}]})]",
+    # what is asked of a chart with none, and of what can have none
+    assert say("[chsClicks(a),chsGroups(a),chsOf({k:'image',states:[{}]})]",
                a=chart()) == [0, [], []]
 
 

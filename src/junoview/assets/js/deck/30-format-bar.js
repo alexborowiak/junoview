@@ -5087,7 +5087,7 @@
      clipFrom later would be wrong after the source slide was moved,
      deleted or its group renamed while the clipboard was still live. */
   function independentCopies(srcs,s,sourceMeta){
-    var copies=srcs.map(function(a){return deep(a);});
+    var copies=srcs.map(function(a){return deep(a.stp?stpBare(a):a);});
     var gnext=nextGrp(s),gmap={},capMap={},instMap={},lidMap={},fidMap={};
     copies.forEach(function(cp){
       /* a copied flip book is a book of its own: words tied to a page of
@@ -5220,10 +5220,13 @@
         if(Array.isArray(cp.mid)) cp.mid=cp.mid.map(function(m){
           return [m[0]+dx,m[1]+dy];});
       } else {
+        var x0=cp.x||0,y0=cp.y||0;
         cp.x=cloneShift(cp.x,dx);cp.y=cloneShift(cp.y,dy);
+        if(cp.states) stpShift(cp,cp.x-x0,cp.y-y0);
       }
       s.annots.push(cp);made.push(s.annots.length-1);
     });
+    live.forEach(function(i,n){chsLike(s,first+n,chsCur(s.annots[i]));});
     /* an attached arrow endpoint holds an index. Clone the arrow and its
        target together and the copy should point at the copy; clone the
        arrow alone and the original target is still on this slide, so its
@@ -5358,6 +5361,7 @@
      baked) is kept. Within one deck nothing changes: the definitions are
      the same. */
   var clipDeck=null,clipOwn=[],clipTok=null,
+    clipStep=[],              /* which of its steps each was at (47c) */
     clipNeed=null;            /* the sources and values they name */
   /* and what a style holds besides (STYLE_MORE), so a box's own shadow or
      underline survives a theme or a paste as its colour does */
@@ -5700,8 +5704,9 @@
     clipIdx=idxs.slice();
     cellClip=null;             /* the newest copy wins */
     objStamp=++clipSeq;        /* the newest copy decides Ctrl+Shift+V */
+    clipStep=idxs.map(function(i){return chsCur(s.annots[i]);});
     clipBuf=idxs.map(function(i){
-      var a=deep(s.annots[i]);
+      var a=deep(stpBare(s.annots[i]));
       if(a.grp!=null&&(s.annots||[]).some(function(x,j){
         return x&&x.grp===a.grp&&idxs.indexOf(j)<0;})) delete a.grp;
       return a;
@@ -6003,7 +6008,10 @@
         if(t1) cp.c1=t1; else delete cp.c1;
         if(t2) cp.c2=t2; else delete cp.c2;
       }
-      else {cp.x=(cp.x||0)+dx;cp.y=(cp.y||0)+dy;}
+      else {
+        cp.x=(cp.x||0)+dx;cp.y=(cp.y||0)+dy;
+        if(cp.states) stpShift(cp,dx,dy);
+      }
       /* a picture tied to a file of a project stays tied in any file of
          that project; pasted anywhere else it is a picture of its own (the
          file it named is not there) */
@@ -6013,6 +6021,7 @@
     });
     copies.forEach(function(cp){
       if(cp.k==='arrow') lineOffLine(s,s.annots.indexOf(cp),dx,dy);});
+    copies.forEach(function(cp,n){chsLike(s,first+n,clipStep[n]);});
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){

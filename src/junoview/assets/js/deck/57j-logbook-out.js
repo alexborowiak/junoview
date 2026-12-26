@@ -1033,6 +1033,7 @@
        Word puts an anchored picture on its paragraph's page) */
     var jobs=[],capUnder={},capLbl={};
     pres.slides.forEach(function(s,j){
+      s=stpArrives(s);                   /* it has no clicks: 47f */
       (s.annots||[]).forEach(function(o){
         if(!o||o.flow||o.hide||(o.priv&&!privShown())) return;
         var tb=o.k==='text'&&!isShapeText(o)&&!o.maths?dxTextBox(o,s):null;

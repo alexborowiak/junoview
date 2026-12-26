@@ -54,6 +54,7 @@
     if(a.align==null) a.align='center';
     if(a.va==null) a.va='m';
     if(a.fit==null) a.fit='shrink';
+    if(a.states) stpKind(a,true);
     return true;
   }
   /* ...and back, when nothing was left in it: what only words have goes */
@@ -72,6 +73,7 @@
     if(c) a.color=c;
     a.sw=sw;
     if(ls) a.style=ls;
+    if(a.states) stpKind(a,false);
     return true;
   }
   function shpNoWords(a){
@@ -529,6 +531,7 @@
     if(id==='rangle') return 'Angle ›';
     if(id==='exclaim') return 'Exclamation mark';
     if(id==='question') return 'Question mark';
+    if(id==='free') return 'Freeform';
     n=shpName(id);
     var ic=!n&&typeof lineIcon==='function'&&lineIcon(id);
     if(ic) return ic[1];

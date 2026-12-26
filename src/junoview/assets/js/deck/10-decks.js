@@ -635,6 +635,7 @@
               if(f&&f.ref) f.ref=ns(f.ref);});
           if(a.fp||a.fps) fpTidy(a);
           if(a.k==='text'&&a.maths) eqTidy(a);
+          if(a.states||a.stp) stpNorm(a);   /* its steps (47f) */
           /* a merged shape's rings (35b): kept only on a merged shape, and
              one whose rings are no use is drawn as a rectangle */
           if(a.shape==='free'&&typeof shbRingsNorm==='function'){
@@ -3444,7 +3445,8 @@
          from another slide or after a click away */
       else if(!came.length){
         var oldJ={},chg=[];
-        old.forEach(function(a){if(a&&a.oid) oldJ[a.oid]=JSON.stringify(a);});
+        old.forEach(function(a){
+          if(a&&a.oid) oldJ[a.oid]=JSON.stringify(stpBare(a));});
         sNow.annots.forEach(function(a,i){
           if(a&&a.oid&&oldJ[a.oid]&&oldJ[a.oid]!==JSON.stringify(a))
             chg.push(i);});

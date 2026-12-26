@@ -57,8 +57,10 @@
       +'boxplot doughnut donut waterfall bridge',
     'anim-code':'code animation programmed script javascript js python '
       +'orbit pendulum spring spiral custom movement',
-    'anim-steps':'chart steps morph transform magic move one chart into '
-      +'another build up race animate chart',
+    'anim-steps':'steps morph transform magic move turn into another '
+      +'chart steps one chart into another build up race animate chart '
+      +'equation steps derivation line by line algebra maths animate '
+      +'equation shape steps one shape into another animate shape',
     'fmt-chart':'chart type change kind legend position axis limits minimum '
       +'maximum least most log axis bins hole',
     'dc-diagram':'smartart diagram process cycle list hierarchy org chart '

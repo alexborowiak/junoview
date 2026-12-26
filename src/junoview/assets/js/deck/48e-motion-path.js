@@ -330,7 +330,7 @@
           cascTail=len/1000;
       });
     });
-    chsBegin(s,ctx,rc,go,now,plan);        /* a chart's own movement, 47c */
+    chsBegin(s,ctx,rc,go,now,plan);   /* what turns into another, 47c */
     ctx.rc=rc;
   }
   /* one element at its place at this click, and moving if it is. Asked of a
@@ -420,26 +420,29 @@
     return [x,y];
   }
   /* the box an arrow is tied to, where it is now (tiedRect): the stored one
-     is the object's own place; a measured one has moved already */
+     is the object's own place; a measured one has moved already. One that
+     is turning into another (47g) says itself where it is. */
   function mopRect(layer,s,i,r){
     var a=(s.annots||[])[i];
-    if(!r||!a||!a.paths||!layer) return r;
-    var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
-    if(!el||!el._mop||annotMeasured(a,el)) return r;
-    var q=mopNow(el);
+    if(!r||!a||!layer||!(a.paths||a.states)) return r;
+    var el=layer.querySelector('.an-item[data-idx="'+i+'"]'),
+      m=el&&el._morph;
+    if(!el||(!m&&(!el._mop||annotMeasured(a,el)))) return r;
+    var q=mopNow(el)||[0,0],W=layer.offsetWidth/100,H=layer.offsetHeight/100;
+    if(m) r={l:m.x/W,r:(m.x+m.w)/W,t:m.y/H,b:(m.y+m.h)/H};
     return {l:r.l+q[0],r:r.r+q[0],t:r.t+q[1],b:r.b+q[1]};
   }
   /* An arrow tied to a moving object follows it, a frame at a time, for as
-     long as it moves */
+     long as it moves, or is turning into another */
   function mopFollow(layer,s){
     if(layer._mopRaf) return;
     var moving={},tied=false;
     function live(el){
-      return !!el._mop&&el._mop.a.some(function(r){
+      return !!el._morph||!!el._mop&&el._mop.a.some(function(r){
         return r.an.playState==='running';});
     }
     $$('.an-item[data-idx]',layer).forEach(function(el){
-      if(el._mop&&live(el)) moving[el.getAttribute('data-idx')]=el;});
+      if(live(el)) moving[el.getAttribute('data-idx')]=el;});
     (s.annots||[]).forEach(function(a){
       if(a&&a.k==='arrow'&&[a.c1,a.c2].some(function(c){
         return c&&moving[c.i];})) tied=true;});

@@ -1983,7 +1983,7 @@
     flushTextEdits();
     var name=pres.col.name,model=colModel(name);
     if(!model){cpsGoneAsk(name);return;}
-    var d=cpsDiff(pres,model);
+    var d=stpBareFor(function(){return cpsDiff(pres,model);});
     function names(list){
       var t=list.slice(0,3).map(function(x){return '“'+x+'”';})
         .join(', ');
@@ -2015,7 +2015,7 @@
           if(!pres||pres.name!==deckName||!pres.col||pres.col.name!==name
              ||deckEl.hidden) return;
           var m2=colModel(name); if(!m2) return;
-          var d2=cpsDiff(pres,m2);
+          var d2=stpBareFor(function(){return cpsDiff(pres,m2);});
           if(d2.unshown.length) cpsUpdate(m2,d2,{old:true});
         }]],9000);
       return;
@@ -2066,8 +2066,9 @@
   function cpsUpdate(model,d,v){
     /* the slide on screen stays on screen when slides come in before it */
     var onSid=(pres.slides[cur]||{}).sid;
-    var did=cpsApply(pres,model,d,v,function(list){
-      return cpsSlidesFor(list,false,null,model);});
+    var did=stpBareFor(function(){
+      return cpsApply(pres,model,d,v,function(list){
+        return cpsSlidesFor(list,false,null,model);});});
     var onAt=onSid?pres.slides.findIndex(function(s){
       return s&&s.sid===onSid;}):-1;
     if(onAt>=0) cur=onAt;

@@ -34,7 +34,8 @@ def test_what_hangs_on_the_drawing_is_carried_again_after_it(out):
     assert "lnkAlignSoon(starts);" in out
     assert "histSnap=histState();" in out
     # and never under the caret: a repaint shuts the box being typed in
-    assert "lnkPushFrom(sc,starts,activeTextEditable()?lnkStored():null)" in out
+    assert ("lnkPushFrom(sc,starts,\n"
+            "        activeTextEditable()?lnkStored():null);") in out
 
 
 def test_all_links_needs_no_selection_and_has_doors_that_do_not(out):

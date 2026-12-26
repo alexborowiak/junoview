@@ -87,8 +87,8 @@
       var base=plan.base[p.i]; if(base==null) return;
       if(k-1>=base&&k-1<base+stopsFor(s,p.a)){
         var wk=p.a.k==='code'?cwOf(p.a)[k-1-base+(p.a.walk.f?1:0)]:null;
-        /* a chart's step says what it does (47c) */
-        var ck=p.a.k==='chart'?k-base-chsLead(p.a):0;
+        /* one that turns into another changes (47c) */
+        var ck=chsClicks(p.a)||p.a.k==='chart'?k-base-chsLead(p.a):0;
         if(ck>0) turn.push(annotLabel(p.a));
         else arr.push(wk?cwSay(wk).toLowerCase()+' of '+annotLabel(p.a)
           :'next of '+annotLabel(p.a));

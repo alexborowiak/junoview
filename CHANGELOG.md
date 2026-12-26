@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Equations and shapes that turn into others
+
+- Animation > Equation steps: on each click an equation turns into its next
+  line. The symbols both have go from their old place to their new one, and
+  the others fade. The lines are written one under another in a pane, Enter
+  for the next, or pasted in as a whole derivation.
+- Animation > Shape steps: on each click a shape turns into another shape, or
+  takes another place, size, turn, colour or words. A step is changed on the
+  slide, as any shape is, and keeps only what is different in it.
+- Write them as code: a JavaScript or Python function returns the LaTeX an
+  equation goes through (or, in Python, SymPy's own equations), or what a
+  shape is like at each step, with an outline worked out from a formula if
+  you like. Ten examples, among them solve, multiply out, count up, snowflake
+  and flower.
+- They play where a chart's steps do, and arrows tied to a shape follow it. A
+  .pptx has an object for each step, one replacing the other.
+- The presenter's window has every symbol of an equation. One that was first
+  drawn after the window opened was missing there.
+
 ### Charts that turn into other charts
 
 - Animation > Chart steps: on each click a chart turns into its next step,

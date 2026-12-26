@@ -400,16 +400,15 @@
           why:'Same as slide '+slideNo(seen[key])+'.'});
       } else seen[key]=si;
     });
-    /* --- 8. a chart whose steps are not what its code says now ---
-       Its table was read again, or its code was changed, and the code was
-       not run after: the show has the old numbers. */
+    /* --- 8. steps that are not what their code says now ---
+       A chart's table was read again, or the code was changed, and the code
+       was not run after: the show has the old ones. */
     (pres.slides||[]).forEach(function(sl,si){
       (sl.annots||[]).forEach(function(a,i){
         if(!a||a.hide||a.priv||!a.gen||!chcStale(a)) return;
         out.push({sev:'warn',si:si,i:i,
-          head:'The steps of this chart are out of date',
-          why:'Its numbers or its code have changed since they were made. '
-            +'Run its code again.'});
+          head:'The steps of this '+chcKind(a).one+' are out of date',
+          why:chcStaleSays(a)});
       });
     });
     return out;
@@ -7041,7 +7040,7 @@
       md.className='mini-mast';md.removeAttribute('style');
       d.appendChild(md);
     }
-    var annots=s.annots||[];
+    var annots=stpArrives(s).annots||[];
     if(s.layout!=='title'&&!annots.length){
       var e=document.createElement('span');
       e.className='mini-pane empty';
@@ -7361,6 +7360,7 @@
     /* a version carries the name you were given or chose; only posters
        get one, so a deck slide is still named by what is on it */
     if(s.label) return s.label;
+    s=stpArrives(s);
     /* a title's references as they read, as the box's below */
     if(s.layout==='title') return s.title?figSubst(String(s.title),null):'title slide';
     var cells=slideCells(s);

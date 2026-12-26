@@ -339,7 +339,8 @@
       one(fpPageOf(s),s);
       (s.annots||[]).forEach(function(a){
         if(!a) return;
-        one(fpOf(a),s);
+        (a.states&&a.k!=='chart'?chsAll(a):[a]).forEach(function(v){
+          one(fpOf(v),s);});
         if(a.k==='table'&&a.fps) Object.keys(a.fps).forEach(function(k){one(a.fps[k],s);});
       });
     });

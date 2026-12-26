@@ -129,6 +129,7 @@ DECK_PARTS = (
     "47-charts",
     "47b-chart-types",
     "47c-chart-steps", "47d-chart-morph", "47e-chart-code",
+    "47f-item-steps", "47g-item-morph", "47h-steps-pane", "47i-item-code",
     "48-animation",
     "48b-motion",
     "48c-anim-rule",

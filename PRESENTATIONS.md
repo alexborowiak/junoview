@@ -304,6 +304,104 @@ code. The chart's own numbers are never changed by it, so it can always be run
 again, and the pane says when the numbers or the code have changed since the
 last run. **Remove code** leaves the steps to be changed by hand.
 
+### Equations and shapes that turn into others
+
+An equation can turn into its next line on a click. Each symbol that both lines
+have goes from its old place to its new one, and the others fade out or in, so
+the room can see what was moved and what was cancelled. A shape can turn into
+another shape, go somewhere else, or change its size, its turn, its colours or
+its words, and its outline flows from one to the other.
+
+Select one and press **Animation > Equation steps** or **Shape steps** (or
+right-click it). The pane it opens has the steps:
+
+- An equation's steps are lines of LaTeX, one under another. Press Enter to
+  write the next: it begins as a copy of the line before, picked whole, so type
+  another or press an arrow key and change it. A derivation pasted in becomes a
+  step for each of its lines. **Equation editor** opens the line on the slide in
+  the usual editor.
+- **Add a step** gives a shape a step that is the same as the one before it.
+  Then change the shape on the slide, with whatever you would change it with:
+  drag it, turn it, recolour it, or press **Another shape**. A step keeps only
+  what is different in it, so what you change in the first is changed in the
+  steps that do not say otherwise.
+- **Every step here** puts all of them where the one on the slide is.
+
+They play wherever a chart's steps do. A PDF has the last step, or every one of
+them with *A page for each click*, and a saved video has the last. PowerPoint
+cannot turn one into another: it gets an object for each, one replacing the
+other on the click, and the export says so. A starboard and a logbook have
+no clicks, so there each is the one it arrives as.
+
+### Equation and shape steps written as code
+
+**Write them as code** makes them with a function, as it does a chart's. An
+equation's is given its LaTeX and returns LaTeX. Examples to start from: Line by
+line, Solve, Multiply out, Count up and In colour.
+
+```python
+def steps(eq):
+    def halves(n):
+        terms = [r"\frac{1}{%d}" % 2**k for k in range(1, n + 1)]
+        return " + ".join(["1", *terms]) + f" = {2 - 0.5**n:g}"
+
+    # how it arrives, and then one for each click
+    return [
+        halves(1),
+        halves(2),
+        [halves(n) for n in (3, 4, 5)],
+        r"\sum_{k=0}^{\infty} \frac{1}{2^k} = 2",
+    ]
+```
+
+The `r` keeps Python's hands off the backslashes; in JavaScript it is
+``String.raw`...` ``. In Python an equation can also be anything a notebook shows
+as LaTeX, such as one made with SymPy, returned as it is.
+
+A shape's is given the shape and returns what is different in each. Examples:
+Other shapes, With words, More sides, Snowflake and Flower.
+
+```python
+from math import cos, pi, sin
+
+def steps(shape):
+    def star(n, deep):
+        # n points, as fractions of the shape's box
+        turn = [pi * i / n for i in range(2 * n)]
+        far = [0.5 - deep * (i % 2) for i in range(2 * n)]
+        return [[0.5 + r * sin(a), 0.5 - r * cos(a)]
+                for r, a in zip(far, turn)]
+
+    return [
+        shape,
+        dict(type="circle", fill="warm"),
+        [dict(points=star(n, 0.2), turn=6 * n) for n in range(5, 13)],
+        dict(type="right arrow", x=shape["x"] + 30, turn=0, text="Next"),
+    ]
+```
+
+| Key | For | What it is |
+| --- | --- | --- |
+| `tex` | equation | its LaTeX; LaTeX by itself is `{tex: ...}` |
+| `type` | shape | the name of a shape in the gallery, such as `"circle"`, `"star"` or `"right arrow"` |
+| `points` | shape | an outline of its own: three or more `[x, y]`, from `[0, 0]` at the top left of its box to `[1, 1]`, or a list of such outlines, one inside another for a hole |
+| `fill`, `line` | shape | colours, or `None` or `null` for none |
+| `weight` | shape | its line's, in points |
+| `text` | shape | the words in it |
+| `size`, `color` | equation, shape | the size in points and the colour of the equation, or of the shape's words |
+| `x`, `y`, `w` | equation, shape | percent of the slide |
+| `h` | shape | percent of the slide |
+| `turn` | equation, shape | degrees, clockwise |
+| `opacity` | equation, shape | 0 to 1 |
+| `seconds` | equation, shape | how long the change takes |
+| `after` | equation, shape | seconds it waits, to come with no click |
+
+A colour is one CSS knows, or one of the presentation's own: `"accent"`,
+`"warm"`, `"lift"`, `"calm"` or `"quiet"`. Everything else is as it is for a
+chart's code: it runs when you press Run and not when you present, a list inside
+the list plays through on one click, and `eq` or `shape` in the list is the one
+it was before any of this, whole.
+
 Slide transitions and object builds are used in Present mode. Compatible
 build timing and transitions are also written to `.pptx`; effects without a
 direct PowerPoint equivalent are simplified and reported during export.

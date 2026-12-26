@@ -3836,6 +3836,7 @@
     return t.length>n?t.slice(0,n-1).trim()+'\u2026':t;
   }
   function annotLabel(a){
+    if(a.states) a=stpSeen(a);   /* as it arrives: 47f */
     /* a name the user gave wins for every kind, text boxes and figure
        frames included */
     if(a.name&&(a.k!=='text'&&a.k!=='cell'||!AUTO_NAME.test(a.name)))
@@ -3897,7 +3898,7 @@
   var PANE_IDS=['selpane','animpane','notespane','linkpane','preflight',
     'imgpane','mediapane','chartpane','tablepane','citepane',
     'stdpane','tidypane','flippane','provpane','objhist',
-    'cwpane','cdmpane',
+    'cwpane','cdmpane','stppane',
     'proofpane','valpane',
     'reviewpane','a11ypane','compane','scrpane','jnpane'];
   var PANE_BTN={selpane:'#objects-btn',animpane:'#vw-anim',
@@ -3907,15 +3908,17 @@
     scrpane:'#cb-scripts',
     cwpane:'#cb-walk',
     cdmpane:'#anim-code',
-    chartpane:'#anim-steps',
+    chartpane:'#anim-steps',stppane:'#anim-steps',
     proofpane:'#lb-proof',
     valpane:'#lb-vals',
     jnpane:'#et-notes'};
   function paneSyncBtns(){
+    var on=[];                   /* a button may open one of two */
     Object.keys(PANE_BTN).forEach(function(p){
       var el=$('#'+p);
       $$(PANE_BTN[p]).forEach(function(b){
-        b.setAttribute('aria-pressed',(!!el&&!el.hidden).toString());});
+        if(el&&!el.hidden) on.push(b);
+        b.setAttribute('aria-pressed',String(on.indexOf(b)>=0));});
     });
     $$('.pane-tab',deckEl).forEach(function(b){
       var el=$('#'+b.dataset.pane);

@@ -10,68 +10,36 @@ test_chart_steps_in_a_browser.py.
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import re
 from pathlib import Path
 
 import pytest
 
-from helpers_chart_steps import QUARTERS, chart, node, run, say
+from helpers_chart_steps import (
+    QUARTERS,
+    chart,
+    code_out,
+    code_take,
+    run,
+    same,
+    say,
+)
 from junoview import assets
 
 NAMES = ["turn", "grow", "one", "race", "wave", "sample"]
 
 
 def _out(lang, src, a=None):
-    """what the runner would hand back: whether it ran, and the output with
-    an error's words"""
-    prog = say("chcProgram(lang,src,chcGive(a))", lang=lang, src=src,
-               a=a or chart())
-    if lang == "javascript":
-        r = node(prog)
-        return r.returncode == 0, r.stdout + r.stderr
-    buf, ok = io.StringIO(), True
-    with contextlib.redirect_stdout(buf):
-        try:
-            exec(compile(prog, "<code box>", "exec"), {})
-        except Exception as e:  # noqa: BLE001
-            print(f"{type(e).__name__}: {e}")
-            ok = False
-    return ok, buf.getvalue()
+    return code_out(lang, src, a or chart())
 
 
 def _take(lang, src, a=None):
-    """the chart, once its code has run; or the words of what went wrong"""
-    a = a or chart()
-    ok, out = _out(lang, src, a)
-    return say("""(function(){
-      var got=cdmSaid(out,CHC_MARK,999);
-      if(!ok) return {bad:got.said};
-      try{chcPut(a,chcRead(got.ans,a));}catch(e){return {bad:e.message};}
-      return {a:a,all:chsAll(a),clicks:chsGroups(a),said:got.said};
-    })()""", ok=ok, out=out, a=a)
+    return code_take(lang, src, a or chart())
 
 
 def _js(body, a=None):
     return _take("javascript", f"function steps(chart) {{ {body} }}", a)
-
-
-def _same(a, b, at=""):
-    """the same but for the last digits of a number"""
-    if isinstance(a, dict):
-        assert a.keys() == b.keys(), at
-        for k in a:
-            _same(a[k], b[k], f"{at}.{k}")
-    elif isinstance(a, list):
-        assert len(a) == len(b), at
-        for i, (x, y) in enumerate(zip(a, b, strict=True)):
-            _same(x, y, f"{at}[{i}]")
-    elif isinstance(a, (int, float)):
-        assert a == pytest.approx(b, abs=1e-6), at
-    else:
-        assert a == b, at
 
 
 def test_every_example_makes_the_same_steps_in_both_languages():
@@ -86,7 +54,7 @@ def test_every_example_makes_the_same_steps_in_both_languages():
             for v in (a, b):
                 for c in v["all"]:
                     c.pop("states", None)
-            _same(a["all"], b["all"], name)
+            same(a["all"], b["all"], name)
         # what it was given is as it was, for the next time it is run
         assert a["a"]["cats"] == QUARTERS, name
         assert a["a"]["series"] == chart()["series"], name

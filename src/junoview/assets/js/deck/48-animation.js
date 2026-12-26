@@ -1735,10 +1735,6 @@
               if(k<chsLead(a))
                 row(base+k+1,[[nm,p.i]],'series',{sub:true,cur:cur2});
             });
-            /* and then its steps (47c) */
-            for(var cs=1;cs<=chsClicks(a);cs++)
-              row(base+chsLead(a)+cs,[[chsSay(a,chsAfterClick(a,cs)),p.i]],
-                'step',{sub:true,cur:cur2});
           } else if(a.k==='code'){
             /* a walkthrough's steps; the first may have no click */
             cwOf(a).forEach(function(st,k){
@@ -1751,6 +1747,10 @@
             for(var t=1;t<pg.length;t++)
               row(base+t,[['Page '+(t+1),p.i]],'page',{sub:true,cur:cur2});
           }
+          /* and then what it turns into (47c) */
+          for(var cs=1;cs<=chsClicks(a);cs++)
+            row(base+chsLead(a)+cs,[[chsSay(a,chsAfterClick(a,cs)),p.i]],
+              'step',{sub:true,cur:cur2});
         });
       }
       /* One row per thing that happens, in the order the space bar takes
@@ -1926,13 +1926,14 @@
          book still steps, and a caption tied to a figure still waits for
          it, because neither is an `a.anim`. The flip book's own frames are
          not deleted, since a flip book is content, not a reveal, and nor
-         are the charts a chart turns into. */
+         are the steps of a chart, an equation or a shape. */
       /* "Remove all" removes entrances, exits and movements. The flip
          book's pages stay, and the message names what actually remains. */
-      var n=0,nx=0,nm=0,nf=0,np=0,cs=0;
+      var n=0,nx=0,nm=0,nf=0,np=0,cs=0,what='';
       (s.annots||[]).forEach(function(a){
         if(!a) return;
-        if(chsClicks(a)) cs++;
+        if(chsClicks(a)){
+          what=!cs++||what===chsNoun(a)?chsNoun(a):'object';}
         if(a.anim){delete a.anim;n++;}
         if(animOut(a)!=null){delete a.out;nx++;}
         if(a.motion){delete a.motion;delete a.mo;nm++;}
@@ -1946,7 +1947,7 @@
         toast(left
           ?('Nothing here is animated. The slide still takes '
             +left+' more click'+(left===1?'':'s')
-            +(cs?' for the steps of its chart'+(cs===1?'':'s')
+            +(cs?' for the steps of its '+what+(cs===1?'':'s')
               :' for its flip book'))
           :'Nothing on this slide is animated');
         return;
@@ -1960,7 +1961,7 @@
       if(np) parts.push(np+(np===1?' motion path':' motion paths'));
       toast('Cleared '+parts.join(', ')
         +(left?(' — '+left+' click'+(left===1?'':'s')
-                +(cs?' left, for the steps of its chart'+(cs===1?'':'s')
+                +(cs?' left, for the steps of its '+what+(cs===1?'':'s')
                   :' left, stepping the flip book'))
               :' — everything is on the slide from the start'));
     });

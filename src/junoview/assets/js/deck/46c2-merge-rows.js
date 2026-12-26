@@ -105,7 +105,7 @@
     fit:'AutoFit',colours:'code colours',place:'moved',size:'resized',
     turn:'turned or flipped',out:'how the object leaves',
     'in':'how the object arrives',motion:'movement',focus:'focus',
-    path:'motion paths',
+    path:'motion paths',step:'what it turns into',
     lnk:'links to other objects',click:'click action',clone:'clone set',
     cap:'caption',note:'linked note',name:'name',alt:'alt text',
     dec:'decorative',lock:'lock',hide:'hidden',priv:'private',lbl:'label',

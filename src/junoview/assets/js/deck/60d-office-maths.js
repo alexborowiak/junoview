@@ -669,8 +669,8 @@
     return {paras:out,n:n};
   }
   /* ---- Before a file is written ---- */
-  /* the text boxes with maths in them, by slide: [{s, si, i, a}], and every
-     formula of them and of the titles */
+  /* the text boxes with maths in them, by slide: [{s, si, i, k, a}], and
+     every formula of them and of the titles */
   function omWanted(){
     var boxes=[],forms={};
     function take(t,sure){
@@ -688,6 +688,14 @@
       if(s.layout==='title') ['t','s'].forEach(function(w){
         take(pptxTitleWords(s,w),false);});
       (s.annots||[]).forEach(function(a,i){
+        /* one that turns into others (47f) is each of them, as pptxItems
+           has it: `k` which */
+        if(a&&a.k!=='chart'&&chsOf(a).length)
+          for(var n=0;n<=chsClicks(a);n++)
+            box(stpAt(a,chsAfterClick(a,n)),i,chsAfterClick(a,n));
+        else box(a,i,null);
+      });
+      function box(a,i,k){
         if(!a||a.hide||a.priv||a.k!=='text'||a.ph||a.bib||!hasMaths(a)) return;
         var any=false;
         textPages(a).forEach(function(pg){
@@ -697,8 +705,8 @@
           if(omFind(t,!!a.maths).length) any=true;
           take(t,!!a.maths);
         });
-        if(any) boxes.push({s:s,si:si,i:i,a:a});
-      });
+        if(any) boxes.push({s:s,si:si,i:i,k:k,a:a});
+      }
     });
     return {boxes:boxes,forms:Object.keys(forms).map(function(k){return forms[k];})};
   }
@@ -718,26 +726,37 @@
           return pics?spWithin(omPictures(w.boxes,out),20000,null):null;});
     }).catch(function(){}));
   }
+  function omBoxKey(si,i,k){return 'jvom:'+si+':'+i+(k==null?'':':'+k);}
   /* where a box is and how tall, as the slide draws it, in percent of the
-     slide ('jvom:slide:object'), each of its paragraphs', how large its
-     maths is beside its words, and a picture of it */
+     slide (omBoxKey: 'jvom:slide:object', and its step), each of its
+     paragraphs', how large its maths is beside its words, and a picture of
+     it */
   function omPictures(list,out){
-    var by={},order=[],css=null;
+    var by={},order=[];
     list.forEach(function(b){
-      if(!by[b.si]){by[b.si]=[];order.push(b.si);}
-      by[b.si].push(b);
+      var g=b.si+(b.k==null?'':':');   /* steps are drawn on their own */
+      if(!by[g]){by[g]=[];order.push(g);}
+      by[g].push(b);
     });
     function one(k){
       if(k>=order.length) return null;
-      var si=order[k],s=pres.slides[si],root=null;
+      var mine=by[order[k]],si=mine[0].si,s=pres.slides[si],root=null,
+        steps=mine[0].k!=null;
+      if(steps) s=stpSheet(s,mine.map(function(b){return b.a;}));
+      /* its styles once it is set: MathJax has a rule for a symbol only once
+         it has drawn one, and a later step's may be on no slide yet */
       return spBuild([{s:s,i:si,f:null}]).then(function(B){
         root=B.root;
+        return spCssText().then(function(css){return each(B,css);});
+      }).then(function(){spDrop(root);return one(k+1);},
+        function(){spDrop(root);return one(k+1);});
+      function each(B,css){
         var pg=B.pages[0],L=pg&&pg.querySelector('.annot-layer');
         if(!L) return null;
         var lw=L.offsetWidth||1,lh=L.offsetHeight||1;
-        return by[si].reduce(function(p,b){
+        return mine.reduce(function(p,b,j){
           return p.then(function(){
-            var el=L.querySelector('.an-item[data-idx="'+b.i+'"]');
+            var el=L.querySelector('.an-item[data-idx="'+(steps?j:b.i)+'"]');
             if(!el) return null;
             var tf=el.style.transform;
             el.style.transform='none';
@@ -757,7 +776,7 @@
                 (mr?Math.max(0,qr.height-mr.height)
                   :r1>0?qr.height*(1-1.2/r1):0)/lr.height*100]);
             });
-            out['jvom:'+si+':'+b.i]=o;
+            out[omBoxKey(si,b.i,b.k)]=o;
             return spDraw(pg,css,{only:el,k:3,clear:true,
               crop:{x:r.left-pr.left,y:r.top-pr.top,w:Math.max(1,r.width),
                 h:Math.max(1,r.height)}}).then(function(d){
@@ -765,17 +784,16 @@
             },function(){}).then(function(){el.style.transform=tf;});
           });
         },Promise.resolve());
-      }).then(function(){spDrop(root);return one(k+1);},
-        function(){spDrop(root);return one(k+1);});
+      }
     }
-    return spCssText().then(function(t){css=t;return one(0);});
+    return Promise.resolve(one(0));
   }
   /* one box of words on its way into a .pptx: its paragraphs with their
-     formulas, its number, its picture. `raw` and `html` its words with their
-     LaTeX. False when nothing in it is maths that can be told. */
-  function omPptxBox(ti,a,s,raw,html,note,items){
-    var si=(pres.slides||[]).indexOf(s),i=(s.annots||[]).indexOf(a),
-      at=(note.orig&&note.orig['jvom:'+si+':'+i])||null;
+     formulas, its number, its picture (`key`: omKey). `raw` and `html` its
+     words with their LaTeX. False when nothing in it is maths that can be
+     told. */
+  function omPptxBox(ti,a,s,raw,html,note,items,key){
+    var at=(note.orig&&note.orig[key])||null;
     if(a.arc||a.bib) return false;
     var paras=a.md?pptxParasFromHtml(html,false)
       :pptxParas(parasFrom(a,raw,html),a.pspace);

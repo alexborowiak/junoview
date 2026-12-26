@@ -90,8 +90,8 @@ def _keys(pg):
 
 def test_a_step_is_made_and_changed_and_undone(open_deck):
     pg = open_deck(_deck(_chart(), _sh(x=70, y=60)))
-    # there for a chart, and not for anything else
-    _click(pg, 1)
+    # there for a chart, and not for what has no steps
+    _click(pg, 2)
     _tab(pg, "animation")
     assert pg.evaluate("document.getElementById('anim-steps').hidden")
     _tile(pg)
@@ -116,8 +116,8 @@ def test_a_step_is_made_and_changed_and_undone(open_deck):
     # the first is the chart as it was; a small picture has that one
     _press(pg, "chs-0")
     assert _seen(pg)[:2] == ["Sales", "bars"]
-    small = "document.querySelector('.deck-film .an-chartsvg polyline')"
-    assert pg.evaluate(f"!{small}")
+    small = "document.querySelectorAll('#film-list .an-chartsvg %s').length"
+    assert pg.evaluate(small % "rect") and not pg.evaluate(small % "polyline")
     # going on to the next plays it
     pg.click("#chartpane [data-ck='chs-1']")
     pg.wait_for_timeout(200)
@@ -467,11 +467,8 @@ def test_the_chart_it_arrives_as_is_what_is_seen_of_it(open_deck):
     pg.evaluate("document.querySelector('#cdmpane [data-ck=chs-play]')"
                 ".click()")                        # what it made is playing
     pg.wait_for_timeout(500)
-    film = ("[...document.querySelectorAll('.deck-film .an-chartsvg text,"
-            "#deck-film .an-chartsvg text,.film .an-chartsvg text')]"
-            ".map(t=>t.textContent)")
-    small = pg.evaluate("[...document.querySelectorAll('.is-chart svg text')]"
-                        ".map(t=>t.textContent)") or pg.evaluate(film)
+    small = pg.evaluate("[...document.querySelectorAll('#film-list "
+                        ".an-chartsvg text')].map(t=>t.textContent)")
     assert "sin(kx), k = 1.0" in small, small
     assert "Chart \u2014 line, 1 series" in pg.inner_text("#cdmpane")
     # one chart is nothing to click for, and is still the one that is shown

@@ -224,6 +224,7 @@
        unless they changed, and never redraws under the caret) */
     if(typeof scrRender==='function') scrRender();
     if(typeof chartPaneSync==='function') chartPaneSync();
+    if(typeof stpPaneSync==='function') stpPaneSync();
     if(typeof cwPaneSync==='function') cwPaneSync();
     if(typeof tablePaneSync==='function') tablePaneSync();
     var hp=$('#objhist');
@@ -3905,6 +3906,7 @@
           row('Edit the equation','',function(){
             if(window.SemDeckEquation) window.SemDeckEquation(selIdxs()[0]);},
             'Open the equation editor (or double-click)','maths');
+          chsRow(eq0,row);
         }
         if(eq0&&refIsEq(eq0)){
           if(!isMaths(eq0)) menuHead(m,'equation');
@@ -4239,6 +4241,8 @@
                 +'stays on the slide'));
           },dGone?'Keep it on the slide to the end'
             :'It leaves on its own click, after everything so far','exit');
+          /* (a chart's and an equation's are with their other rows) */
+          if(stpCan(dA)&&!isMaths(dA)) chsRow(dA,row);
         }
       }
       /* Pinned to which corner. Offered for one object at a time: an
@@ -4292,13 +4296,7 @@
             'Axes, labels, trend lines and series colours',
             'plots');
           /* what it turns into, a click at a time */
-          if(chsOk()) row(chsOf(ca).length?'Its steps ('
-              +chsNo(ca,chsOf(ca).length)+')'
-              :'Turn into another chart on a click','',function(){
-              window.SemDeckChart.pane(true);
-              if(!chsOf(ca).length) chsAdd(ca);},
-            'Another type, other numbers or colours: the chart changes into '
-            +'them on a click','redo');
+          chsRow(ca,row);
           /* asked of what is drawn, so the row says what it does for a
              chart that has no legend by itself */
           var caN=chartShownSeries(cv).length,caL=chartLegendOn(cv,caN);
@@ -4370,7 +4368,8 @@
         row((cDef&&cDef.name)?('Push this look to \u201c'
           +cDef.name+'\u201d'):'Push this look to its clones','',
           function(){
-            var k=cmpPush(cInst.cmp,cur,cInst.cinst);
+            var k=stpBareFor(function(){
+              return cmpPush(cInst.cmp,cur,cInst.cinst);});
             toast(k?(k+' other clone'+(k===1?'':'s')+' updated')
               :'Saved. There are no other clones yet.');},
           cN<2?'There are no other clones yet'

@@ -1941,6 +1941,49 @@
         x.tie.at=now;
     });
   }
+  /* The parts of the Chart pane that the Steps pane has too (47h): a
+     heading, a row, a button, a box for a number. `write(fn)` changes what
+     the pane is about. */
+  function cpKit(body,write){
+    function lab(t){
+      var l=document.createElement('div');l.className='np-lab';
+      l.textContent=t;body.appendChild(l);return l;
+    }
+    function row(){
+      var r=document.createElement('div');r.className='np-row cp-row';
+      body.appendChild(r);return r;
+    }
+    /* `key` names the button among its neighbours, so a press redraws the
+       pane and keeps the keyboard where it was */
+    function btn(host,label,on,fn,title,key){
+      var b=document.createElement('button');
+      b.className='dbtn cp-btn'+(on?' on':'');b.textContent=label;
+      if(key) b.dataset.ck=key;
+      if(title) b.title=title;
+      b.setAttribute('aria-pressed',(!!on).toString());
+      b.addEventListener('click',function(e){e.stopPropagation();fn();});
+      host.appendChild(b);return b;
+    }
+    /* a number, or nothing for automatic */
+    function num(host,val,ph,label,fn,fits){
+      var i=document.createElement('input');
+      i.className='np-goal cp-num';i.type='text';i.inputMode='decimal';
+      i.value=val==null?'':String(val);i.placeholder=ph;
+      i.setAttribute('aria-label',label);i.title=label;
+      i.addEventListener('keydown',function(e){
+        e.stopPropagation();if(e.key==='Enter') i.blur();});
+      i.addEventListener('change',function(){
+        var v=i.value.trim();
+        if(v!==''&&chartNum(v)==null){
+          toast('Type a number, or leave the box empty for automatic');
+          i.value=val==null?'':String(val);return;
+        }
+        write(function(a2){fn(a2,chartNum(v),i);},null,fits);
+      });
+      host.appendChild(i);return i;
+    }
+    return {lab:lab,row:row,btn:btn,num:num};
+  }
   /* While you are using it, the pane does not rebuild itself. Every write
      renders the slide, renderSlide syncs the inspector panes, and this
      function empties its own body, which would delete the well under the
@@ -1968,16 +2011,10 @@
     var a=own&&chsView(own);
     var down=body.scrollTop;
     body.innerHTML='';
-    function lab(t){
-      var l=document.createElement('div');l.className='np-lab';
-      l.textContent=t;body.appendChild(l);return l;
-    }
     /* no chart selected: the pane goes, rather than standing open empty */
     if(!a){paneHide('chartpane');return;}
-    function row(){
-      var r=document.createElement('div');r.className='np-row cp-row';
-      body.appendChild(r);return r;
-    }
+    var kit=cpKit(body,chartPaneWrite),lab=kit.lab,row=kit.row,btn=kit.btn,
+      numIn=kit.num;
     function text(host,val,ph,fn){
       var i=document.createElement('input');
       i.className='np-goal cp-text';i.type='text';
@@ -1999,36 +2036,7 @@
       l.appendChild(c);l.appendChild(document.createTextNode(' '+label));
       body.appendChild(l);return c;
     }
-    /* `key` names the button among its neighbours, so a press redraws the
-       pane and keeps the keyboard where it was */
-    function btn(host,label,on,fn,title,key){
-      var b=document.createElement('button');
-      b.className='dbtn cp-btn'+(on?' on':'');b.textContent=label;
-      if(key) b.dataset.ck=key;
-      if(title) b.title=title;
-      b.setAttribute('aria-pressed',(!!on).toString());
-      b.addEventListener('click',function(e){e.stopPropagation();fn();});
-      host.appendChild(b);return b;
-    }
     function ser(a2,si){return (a2.series||[])[si];}
-    /* a number, or nothing for automatic */
-    function numIn(host,val,ph,label,fn,fits){
-      var i=document.createElement('input');
-      i.className='np-goal cp-num';i.type='text';i.inputMode='decimal';
-      i.value=val==null?'':String(val);i.placeholder=ph;
-      i.setAttribute('aria-label',label);i.title=label;
-      i.addEventListener('keydown',function(e){
-        e.stopPropagation();if(e.key==='Enter') i.blur();});
-      i.addEventListener('change',function(){
-        var v=i.value.trim();
-        if(v!==''&&chartNum(v)==null){
-          toast('Type a number, or leave the box empty for automatic');
-          i.value=val==null?'':String(val);return;
-        }
-        chartPaneWrite(function(a2){fn(a2,chartNum(v),i);},null,fits);
-      });
-      host.appendChild(i);return i;
-    }
     /* an axis's least and most, and Automatic, which is neither */
     function limitsRow(words,lk,hk,log,key,fits){
       var head=lab(words),r=row(),auto=null;
@@ -2076,7 +2084,7 @@
     if(more) lab((more+1)+' charts selected. '+(chsOk()?'Steps, title':'Title')
       +', numbers and series are for the last chart selected; the rest is for '
       +'all '+(more+1)+' charts.').className='np-lab cp-hint';
-    chsStrip(own,{lab:lab,row:row,btn:btn,num:numIn});
+    chsStrip(own,kit);
     lab('Title');
     text(row(),a.title,'none',function(a2,v){
       if(v) a2.title=v; else delete a2.title;});
