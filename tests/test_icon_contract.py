@@ -12,7 +12,7 @@ comment in branding.py):
   through a per-file ``bic('key')`` accessor, or pass a declared icon key
   to a shared picker/menu row.
 
-Two things can rot silently and this file makes them fail loudly:
+Three things can rot silently and this file makes them fail loudly:
 
 1. A dead key: artwork drawn but never referenced. Every key must be
    consumed by one of the three routes.
@@ -20,6 +20,9 @@ Two things can rot silently and this file makes them fail loudly:
    so every button emoji was replaced with the icon family.
    Chrome-generating sources must stay free of the banned codepoints,
    raw or entity-encoded.
+3. A path that stops short: a browser reads path data up to the first
+   command without all its numbers, draws that much and logs an error.
+   Every command must have the numbers it takes.
 
 A further convention: any template control whose visible content is only
 an icon or glyph must carry an aria-label (title alone is a tooltip, not
@@ -31,8 +34,9 @@ from __future__ import annotations
 import re
 from html.parser import HTMLParser
 from pathlib import Path
+from xml.etree import ElementTree
 
-from junoview.branding import _ICON_PATHS
+from junoview.branding import _ICON_PATHS, icon_svg
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "junoview"
 ASSETS = SRC / "assets"
@@ -199,6 +203,57 @@ def test_no_swept_emoji_left_in_chrome_sources():
         "swept emoji/glyph codepoints crept back into chrome sources "
         "(use an _ICON_PATHS icon, or plain words in prose/titles): "
         + "; ".join(offenders))
+
+
+# How many numbers each path command takes at a time. It goes round again
+# while more follow, so what a command is given must come to whole sets.
+_PATH_TAKES = {"m": 2, "l": 2, "h": 1, "v": 1, "c": 6, "s": 4, "q": 4,
+               "t": 2, "a": 7, "z": 0}
+# A sign or a second point starts the next number: "3.8.3 5-2" is four.
+# An arc's fourth and fifth are flags, one digit each: "0 011-1" is five.
+_NUMBER = re.compile(r"\s*[-+]?(?:\d*\.\d+|\d+)\s*,?")
+_FLAG = re.compile(r"\s*[01]\s*,?")
+
+
+def _path_faults(d: str) -> list[str]:
+    """What would stop a browser part-way through path data ``d``."""
+    faults: list[str] = []
+    if not re.match(r"\s*[Mm]", d):
+        faults.append(f"{d!r} does not start with M")
+    for cmd, args in re.findall(r"([A-Za-z])([^A-Za-z]*)", d):
+        takes = _PATH_TAKES.get(cmd.lower())
+        n = at = 0
+        while takes and (m := (_FLAG if cmd in "Aa" and n % 7 in (3, 4)
+                               else _NUMBER).match(args, at)):
+            n, at = n + 1, m.end()
+        if takes is None:
+            faults.append(f"{cmd!r} is not a path command")
+        elif args[at:].strip():
+            faults.append(f"{cmd + args!r} cannot be read from {args[at:]!r}")
+        elif takes and (not n or n % takes):
+            faults.append(f"{cmd + args!r} has {n} numbers, and {cmd} takes "
+                          f"{takes} at a time")
+    return faults
+
+
+def test_every_icon_path_is_drawn_whole():
+    faults = [f"{key}: {fault}" for key in _ICON_PATHS
+              for path in ElementTree.fromstring(icon_svg(key)).iter("path")
+              for fault in _path_faults(path.get("d", ""))]
+    assert not faults, (
+        "icon path data a browser stops reading part-way (it leaves out the "
+        "rest and logs an error on every page): " + "; ".join(faults))
+
+
+def test_the_path_check_counts_as_a_browser_does():
+    for whole in ("M4 8c1 2 3 4 5 6s3.8.3 5-2l-1.9-2Z",
+                  "m1,2 3,4h5 6",         # sets that share one command
+                  "M8 3a5 5 0 011-1z"):   # flags that run into a number
+        assert _path_faults(whole) == [], whole
+    for short in ("M4 8c1 2 3 4 5 6 3.8.3 5-2l-1.9-2Z",   # four over
+                  "M4 8lZ", "M4 8Z1 2", "M4 8a5 5 0 0 1 12",
+                  "M4 8h2.", "M4 8b2", "4 8h2", ""):
+        assert _path_faults(short), short
 
 
 # Template controls whose text is EMPTY in the markup because JS writes

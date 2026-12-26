@@ -182,6 +182,32 @@ def test_a_page_is_driven_as_playwright_drives_one(site):
     ctx.close()
 
 
+def test_a_phone_is_a_small_screen_and_a_finger(site):
+    """is_mobile and has_touch taken and not acted on would pass a test
+    about phones on a small desktop window"""
+    b, url = site
+    ctx = b.new_context(viewport={"width": 390, "height": 664},
+                        device_scale_factor=3, is_mobile=True, has_touch=True)
+    pg = ctx.new_page()
+    pg.goto(url)
+    # a page that names no viewport is laid out 980 wide, as a phone does
+    assert pg.evaluate("[screen.width,innerWidth,devicePixelRatio]") == [
+        390, 980, 3]
+    assert pg.evaluate("""['(hover: hover)','(pointer: coarse)'].map(
+        q=>matchMedia(q).matches)""") == [False, True]
+    pg.evaluate("addEventListener('click',e=>{window.by=e.pointerType})")
+    pg.tap("#b")
+    pg.wait_for_function("window.by==='touch'", timeout=3000)
+    assert pg.get_attribute("#b", "data-n") == "1"
+    ctx.close()
+    ctx = b.new_context()
+    pg = ctx.new_page()
+    pg.goto(url)
+    with pytest.raises(shim.Error, match="has_touch"):
+        pg.tap("#b")
+    ctx.close()
+
+
 def test_a_browser_left_open_goes_with_its_playwright(site):
     """a suite that fails inside `with sync_playwright()` before its own
     close: Playwright's driver takes the browser with it, and so must

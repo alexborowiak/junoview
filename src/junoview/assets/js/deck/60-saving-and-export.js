@@ -5660,17 +5660,28 @@
         if(frames[j].getAttribute('data-jv-s')!==sl){show(j,true);return;}
       round();
     }
+    var fitW=0,fitH=0;
     function fit(){
       if(!stage) return;
+      /* the overlay's own size: the window's counts the scrollbar of
+         the page underneath */
+      fitW=ov.clientWidth;fitH=ov.clientHeight;
       [].forEach.call(stage.querySelectorAll('.print-page'),function(f){
         var w=f.offsetWidth||1280,h=f.offsetHeight||720;
-        /* the overlay's own size: the window's counts the scrollbar of
-           the page underneath */
-        var k=Math.min((ov.clientWidth||W.innerWidth)/w,
-          (ov.clientHeight||W.innerHeight)/h);
+        var k=Math.min((fitW||W.innerWidth)/w,(fitH||W.innerHeight)/h);
         f.style.transform='translate(-50%,-50%) scale('+k+')';
       });
     }
+    /* The overlay is watched as well as the window. A phone makes it as
+       wide as the page behind, and htmlPageFit narrows that page after
+       #present has put up the first slide, or after the phone is turned:
+       no resize event says so. The watch also reports as it begins, so
+       only a new size ends what is moving. */
+    function refit(){
+      if(!ov||(ov.clientWidth===fitW&&ov.clientHeight===fitH)) return;
+      over();fit();
+    }
+    var ro=W.ResizeObserver?new W.ResizeObserver(refit):null;
     var going=[],wait=0;
     function long(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
     function glide(box,from,to){
@@ -5846,6 +5857,7 @@
       ov.appendChild(stage);ov.appendChild(num);
       d.body.appendChild(ov);
       d.documentElement.style.overflow='hidden';   /* no page scrolling under it */
+      if(ro) ro.observe(ov);
       ov.addEventListener('click',function(e){
         /* a link within the file goes there in the show */
         var l=e.target.closest&&e.target.closest('a[href^="#jv"]');
@@ -5879,17 +5891,22 @@
       if(wake){try{wake.release();}catch(e){} wake=null;}
       full(false);
       var sl=frames[at].getAttribute('data-jv-s');
+      if(ro) ro.disconnect();
       ov.remove();ov=null;stage=null;
       d.documentElement.style.overflow='';
       var pg=d.querySelector('#print-root>.print-page[data-jv-s="'+sl+'"]');
       if(pg&&pg.scrollIntoView) pg.scrollIntoView();
     }
-    /* the slide in view, when the show starts */
+    /* the slide in view, when the show starts: the last to begin in the
+       first third of the window, but none past a slide still half in view,
+       as a tall window shows several */
     function here(){
-      var pages=d.querySelectorAll('#print-root>.print-page'),sl=null;
+      var pages=d.querySelectorAll('#print-root>.print-page'),sl=null,mid=-1;
       [].forEach.call(pages,function(p){
-        if(p.getBoundingClientRect().top<=W.innerHeight/3)
-          sl=p.getAttribute('data-jv-s');});
+        var r=p.getBoundingClientRect();
+        if(mid>=0||r.top>W.innerHeight/3) return;
+        mid=r.top+r.height/2;
+        sl=p.getAttribute('data-jv-s');});
       if(sl==null) return 0;
       for(var j=0;j!==frames.length;j++)
         if(frames[j].getAttribute('data-jv-s')===sl) return j;
@@ -5921,7 +5938,7 @@
       else return;
       e.preventDefault();e.stopImmediatePropagation();
     },true);
-    W.addEventListener('resize',function(){over();fit();});
+    W.addEventListener('resize',refit);
     /* the browser's own Escape ends full screen first: the show stays,
        as a presentation program's does, and Escape again ends it */
     if(/^#present$/.test(W.location.hash)) start(0);

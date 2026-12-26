@@ -154,10 +154,11 @@ _ICON_PATHS = {
     "dropper": '<path d="M10.1 2.8a1.8 1.8 0 0 1 3 3l-1.7 1.7-3-3z"/>'
     '<path d="M7.5 4.6l3.9 3.9"/>'
     '<path d="M9.1 6.2 3.9 11.4l-.5 1.3 1 1 1.3-.5 5.2-5.2"/>',
-    # the classic format painter: bristles above a short handle
+    # the classic format painter: a short handle, and pointed bristles that
+    # start and end on its corners, so the handle's own edge closes them
     "brush": '<path d="m9.8 2.2 4 4-5.6 5.6-4-4Z"/>'
              '<path d="M4.2 7.8c-2.4.5-2.7 2.1-2.2 3.5.6 1.7-.7 2.5-.7 2.5'
-             ' 3.8.3 5-2l-1.9-2Z"/>',
+             's3.8.3 6.9-2"/>',
     # a palette: the colour-scheme picker
     "palette": '<circle cx="8" cy="8" r="5.8"/>'
               '<circle cx="6" cy="6" r="1" fill="currentColor"/>'
