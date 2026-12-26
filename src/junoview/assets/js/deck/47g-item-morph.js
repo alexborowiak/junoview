@@ -24,7 +24,7 @@
 
      A drawing is
 
-       {box: {x, y, l, t, w, h, r}, op, shade, parts, leaves}
+       {box: {x, y, l, t, w, h, r}, op, parts, leaves}
 
      the box by its middle and its turn, and everything in it, its own left
      and top too, measured from that middle, before the turn. `parts` is the
@@ -587,6 +587,7 @@
       if(!one){
         [tx,kid('.an-eqno')].forEach(function(n,i){
           if(n) symbols(n,X,own,box);
+          /* (the words' shadow is not an equation number's) */
           if(!i) X.words=X.leaves.length;});
         one=X.leaves.length>MANY;
       }
@@ -650,7 +651,7 @@
       }
       var bw=cs.borderTopStyle==='none'?0:px(cs.borderTopWidth);
       var line=bw?hue(cs.borderTopColor):null,fill=hue(cs.backgroundColor);
-      var sw=line?bw:0;          /* (a clear one shows what is behind it) */
+      var sw=line?bw:0;          /* (under a clear line is the fill) */
       var pic=cs.backgroundImage&&cs.backgroundImage!=='none';
       var dot=cs.borderTopStyle==='dotted'&&bw>3;
       X.shade=shade(E.style.boxShadow,0.5);
@@ -887,8 +888,7 @@
       var many=M.parts.some(function(q){
         return (q.a<0?0:A.parts[q.a].r.length)>1
           ||(q.b<0?0:B.parts[q.b].r.length)>1;});
-      /* a shadow is cast by all of the outlines at once, and by all of the
-         words */
+      /* All of the outlines cast one shadow, and so do all of the words. */
       L.shade=[A.shade,B.shade];L.word=[A.word,B.word];
       L.out=L.shade.map(function(q){return q&&q.out?cast(T):null;});
       L.g=pane(T);
