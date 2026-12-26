@@ -9,11 +9,12 @@ wherever Playwright is installed it wins and this file is never imported as
 
 It drives Edge or Chrome (``$JUNOVIEW_CHROMIUM`` names another) over the
 DevTools protocol with websocket-client, and covers what those suites call
-and little more: launch, contexts (viewport, init scripts, routes,
-permissions, downloads), pages (evaluate, click, fill, select_option, the
-keyboard and mouse, waits, goto/reload, expect_page, expect_download,
-expect_file_chooser, pageerror/request/dialog listeners), locators with
-has_text, element handles, and CDP sessions.
+and little more: launch, contexts (viewport, a phone's is_mobile and
+has_touch, init scripts, routes, permissions, downloads), pages (evaluate,
+click, tap, fill, select_option, the keyboard and mouse, waits,
+goto/reload, expect_page, expect_download, expect_file_chooser,
+pageerror/request/dialog listeners), locators with has_text, element
+handles, and CDP sessions.
 
 Where Playwright has a default the suites lean on, this keeps it: launch
 flags (hover and a fine pointer in headless, no background throttling, no
@@ -404,10 +405,12 @@ class BrowserContext:
     def __init__(self, browser, viewport=None, java_script_enabled=True,
                  accept_downloads=True, color_scheme="light",
                  reduced_motion="no-preference", forced_colors="none",
-                 device_scale_factor=None, **_):
+                 device_scale_factor=None, is_mobile=False, has_touch=False,
+                 **_):
         self.browser = browser
         self.viewport = dict(viewport or {"width": 1280, "height": 720})
         self.scale = device_scale_factor or 1
+        self.mobile, self.touch = is_mobile, has_touch
         self.js = java_script_enabled
         self.media = {"prefers-color-scheme": color_scheme,
                       "prefers-reduced-motion": reduced_motion,
@@ -850,6 +853,20 @@ class Mouse:
         self._send("mouseWheel", deltaX=delta_x, deltaY=delta_y)
 
 
+class Touchscreen:
+    def __init__(self, page):
+        self._page = page
+
+    def tap(self, x, y):
+        if not self._page.context.touch:
+            raise Error("tap: the context was not made with has_touch")
+        for kind, points in (("touchStart", [{"x": x, "y": y}]),
+                             ("touchEnd", [])):
+            self._page.conn.send("Input.dispatchTouchEvent", {
+                "type": kind, "touchPoints": points,
+                "modifiers": self._page.keyboard.mods})
+
+
 # ---------------------------------------------------- handles, locators
 
 # What a locator's steps pick out, and Playwright's idea of visible: a box
@@ -966,6 +983,9 @@ class ElementHandle(JSHandle):
 
     def dblclick(self, **kw):
         self.click(click_count=2, **kw)
+
+    def tap(self, position=None, force=False, timeout=None, **_):
+        self._page.touchscreen.tap(*self._aim(position, force, timeout))
 
     def hover(self, position=None, force=False, timeout=None, **_):
         x, y = self._aim(position, force, timeout)
@@ -1211,8 +1231,8 @@ class Locator:
                                                        **kw)
 
 
-_TIMED = {"click", "dblclick", "hover", "fill", "select_option", "check",
-          "uncheck"}
+_TIMED = {"click", "dblclick", "tap", "hover", "fill", "select_option",
+          "check", "uncheck"}
 
 
 # ----------------------------------------------------------------- page
@@ -1241,6 +1261,7 @@ class Page:
         self.conn = _Conn(self._ws_url)
         self.keyboard = Keyboard(self)
         self.mouse = Mouse(self)
+        self.touchscreen = Touchscreen(self)
         self.timeout = ctx.timeout
         self.routes: list = []
         self._listeners: dict = {}
@@ -1264,6 +1285,8 @@ class Page:
         for src in ctx.scripts:
             send("Page.addScriptToEvaluateOnNewDocument", {"source": src})
         self.set_viewport_size(ctx.viewport)
+        if ctx.touch:
+            send("Emulation.setTouchEmulationEnabled", {"enabled": True})
         send("Emulation.setFocusEmulationEnabled", {"enabled": True})
         self._media()
         if not ctx.js:
@@ -1372,7 +1395,8 @@ class Page:
         w, h = viewport_size["width"], viewport_size["height"]
         self.conn.send("Emulation.setDeviceMetricsOverride", {
             "width": w, "height": h, "screenWidth": w, "screenHeight": h,
-            "deviceScaleFactor": self.context.scale, "mobile": False})
+            "deviceScaleFactor": self.context.scale,
+            "mobile": self.context.mobile})
 
     def set_default_timeout(self, ms):
         self.timeout = ms
@@ -1599,6 +1623,9 @@ class Page:
 
     def dblclick(self, selector, timeout=None, **kw):
         self._loose(selector)._do("dblclick", timeout, **kw)
+
+    def tap(self, selector, timeout=None, **kw):
+        self._loose(selector)._do("tap", timeout, **kw)
 
     def hover(self, selector, timeout=None, **kw):
         self._loose(selector)._do("hover", timeout, **kw)

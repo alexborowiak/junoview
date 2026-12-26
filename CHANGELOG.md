@@ -79,6 +79,8 @@
   Handouts with a page for each click keep the slide's number and notes.
 - Links work in the standalone web page, and downloads are named after
   their file.
+- Presenting the web page on a phone starts on the slide at the top of the
+  screen, and a slide still fits once the phone is turned.
 
 ### The show, small windows and keys
 

@@ -8,7 +8,10 @@ object that leaves on the second, and a second slide with a picture and
 no clicks, is exported, the file opened on its own, and presented. What
 has not arrived is held back, a click brings it, what leaves goes, the
 counter shows the slide and the click, the frame fits the screen, and
-Escape ends it. The picture is written once and still shows.
+Escape ends it. The picture is written once and still shows. On a phone the
+slide fits the screen from the first on, turned or not, and what is moving
+as the show starts goes on. Present starts on the slide in view, also where
+the window shows several.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
 """
@@ -60,12 +63,56 @@ DECK = [
         {"k": "text", "x": 8, "y": 80, "w": 60, "text": "Picture slide"}]},
 ]
 
+#: a movement on the first slide's click, and a slide that arrives by Push
+MOVES = [
+    {"layout": "blank", "sid": "m0", "annots": [
+        {"k": "image", "x": 10, "y": 40, "w": 12, "h": 21, "src": SQUARE,
+         "paths": [{"at": 0, "k": "line", "pts": [[0, 0], [60, 0]],
+                    "dur": 2, "ease": "linear"}]}]},
+    {"layout": "blank", "sid": "m1", "trans": "push", "tdur": 2, "annots": [
+        {"k": "text", "x": 8, "y": 8, "w": 60, "text": "Pushed in"}]},
+]
+#: a phone's window, and a finger
+PHONE = {"viewport": {"width": 390, "height": 664}, "device_scale_factor": 3,
+         "is_mobile": True, "has_touch": True}
+
 SEEN = """(()=>{const o={};
   document.querySelectorAll('#jv-show .an-item').forEach(e=>{
     const t=e.textContent.trim();if(!t) return;
     o[t]=getComputedStyle(e).opacity!=='0'&&e.getClientRects().length>0;});
   return {seen:o,num:document.querySelector('#jv-show .jv-num').textContent};
 })()"""
+# the next key %d times as the show comes up, before it is first drawn
+AT_ONCE = """new MutationObserver((_,o)=>{
+  if(!document.getElementById('jv-show')) return;
+  o.disconnect();
+  for(let n=%d;n--;) document.dispatchEvent(new KeyboardEvent('keydown',
+    {key:'ArrowRight',bubbles:true}));
+}).observe(document,{childList:true,subtree:true});"""
+# the picture's left edge, percent of its slide
+LEFT = """(()=>{const [i,p]=['.an-image','.print-page'].map(s=>document
+  .querySelector('#jv-show '+s).getBoundingClientRect());
+  return (i.x-p.x)/p.width*100;})()"""
+BOXES = "document.querySelectorAll('#jv-show .jv-box').length"
+
+
+def _fits(page) -> None:
+    """The slide on the screen is whole, and as big as the window lets it
+    be."""
+    box = page.evaluate("""(()=>{const r=document.querySelector('#jv-show .print-page')
+      .getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,
+      innerWidth,innerHeight];})()""")
+    assert box[0] >= -1 and box[1] >= -1, box
+    assert box[2] <= box[4] + 1 and box[3] <= box[5] + 1, box
+    assert max(box[2] - box[0], box[3] - box[1]) > 0.95 * min(box[4], box[5])
+
+
+def _export(pg, to: Path) -> str:
+    """The presentation as an HTML page: its address."""
+    with pg.expect_download() as dl:
+        pg.evaluate("document.getElementById('mi-html').click()")
+    dl.value.save_as(str(to))
+    return to.as_uri()
 
 
 def test_the_exported_page_presents_click_by_click(open_deck):
@@ -129,12 +176,7 @@ def test_the_exported_page_presents_click_by_click(open_deck):
     p2.keyboard.press("ArrowRight")
     p2.wait_for_timeout(300)
     assert p2.evaluate(kept) == 1
-    box = p2.evaluate("""(()=>{const r=document.querySelector('#jv-show .print-page')
-      .getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,
-      innerWidth,innerHeight];})()""")
-    assert box[0] >= -1 and box[1] >= -1
-    assert box[2] <= box[4] + 1 and box[3] <= box[5] + 1
-    assert max(box[2] - box[0], box[3] - box[1]) > 0.95 * min(box[4], box[5])
+    _fits(p2)
     assert p2.evaluate("""[...document.querySelectorAll('#jv-show img')]
       .every(i=>i.complete&&i.naturalWidth>0)""")
     p2.keyboard.press("ArrowLeft")
@@ -189,3 +231,116 @@ def test_a_linked_object_and_linked_words_are_links_in_the_page(open_deck):
     assert p2.evaluate("document.querySelector('.jv-num').textContent") \
         == "3 / 3"
     p2.close()
+
+
+def test_on_a_phone_the_slide_fits_the_screen(browser, open_deck, tmp_path):
+    """From the first slide on, whichever way the show starts, and when the
+    phone is turned. The show is as wide as the page behind it until that
+    page is fitted to the screen, and no resize event says when."""
+    url = _export(open_deck(DECK), tmp_path / "talk.html")
+    ctx = browser.new_context(**PHONE)
+    errs: list = []
+
+    def phone(address):
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.goto(address)
+        page.wait_for_timeout(900)
+        return page
+
+    ph = phone(url)
+    ph.tap("#jv-present")
+    ph.wait_for_selector("#jv-show")
+    ph.wait_for_timeout(700)
+    assert ph.evaluate("innerWidth") == 390
+    assert "click 0 of 2" in ph.evaluate(SEEN)["num"]
+    _fits(ph)
+    ph.tap("#jv-show")
+    ph.wait_for_timeout(300)
+    assert "click 1 of 2" in ph.evaluate(SEEN)["num"]
+    _fits(ph)
+    # an address that starts the show itself, before the page is fitted
+    ph = phone(url + "#present")
+    assert ph.evaluate("innerWidth") == 390
+    _fits(ph)
+    for w, h in (664, 390), (390, 664):          # turned, and turned back
+        ph.set_viewport_size({"width": w, "height": h})
+        ph.wait_for_timeout(500)
+        assert ph.evaluate("innerWidth") == w
+        _fits(ph)
+    ctx.close()
+    assert errs == [], errs
+
+
+def test_what_moves_as_the_show_starts_goes_on(browser, open_deck, tmp_path):
+    """The show watches its own size, and the watch reports as it begins
+    whether or not the size is a new one."""
+    url = _export(open_deck(MOVES), tmp_path / "moves.html") + "#present"
+
+    def start(n, **kw):
+        ctx = browser.new_context(**kw)
+        ctx.add_init_script(AT_ONCE % n)
+        page = ctx.new_page()
+        page.goto(url)
+        page.wait_for_timeout(500)
+        return page
+
+    # a transition, with no change of size
+    p2 = start(2, viewport={"width": 1400, "height": 800})
+    assert p2.evaluate(BOXES) == 2
+    p2.wait_for_function(BOXES + "===1", timeout=6000)
+    _fits(p2)
+    p2.context.close()
+    # a movement, over a phone's change of width
+    ph = start(1, **PHONE)
+    _fits(ph)
+    assert 11 < ph.evaluate(LEFT) < 69
+    ph.wait_for_timeout(2400)
+    assert abs(ph.evaluate(LEFT) - 70) < 0.6
+    ph.context.close()
+    # the slides of a transition are held in place for one size: at another
+    # it is over, as when a window is resized
+    ph = start(2, **PHONE)
+    assert ph.evaluate(BOXES) == 1
+    _fits(ph)
+    ph.context.close()
+
+
+def test_present_starts_on_the_slide_in_view(browser, open_deck, tmp_path):
+    """An upright phone shows three or four slides at once: the show starts
+    on the first of them, not on the last to begin near the top."""
+    url = _export(open_deck([{"layout": "blank", "sid": f"v{i}", "annots": [
+        {"k": "image", "x": 10, "y": 40, "w": 12, "h": 21, "src": SQUARE}]}
+        for i in range(8)]), tmp_path / "long.html")
+
+    def starts(page, slide, top):
+        """The show's counter, started with that slide so far down the
+        window. The show is ended before it goes full screen."""
+        return page.evaluate("""([n,top])=>{
+          const p=document.querySelectorAll('#print-root>.print-page')[n-1];
+          scrollBy({top:p.getBoundingClientRect().top-top,
+            behavior:'instant'});
+          document.getElementById('jv-present').click();
+          const s=document.querySelector('#jv-show .jv-num').textContent;
+          document.dispatchEvent(new KeyboardEvent('keydown',
+            {key:'Escape',bubbles:true}));
+          return s;}""", [slide, top])
+
+    # pages about 220 high
+    ph = browser.new_context(
+        **dict(PHONE, viewport={"width": 412, "height": 839})).new_page()
+    ph.goto(url)
+    ph.wait_for_timeout(600)
+    assert starts(ph, 1, 839) == "1 / 8"            # the top of the page
+    assert starts(ph, 3, 0) == "3 / 8"
+    assert starts(ph, 3, -60) == "3 / 8"            # most of it still in view
+    assert starts(ph, 3, -160) == "4 / 8"
+    ph.context.close()
+    # pages 720 high: the next one, from a third of the window up
+    p2 = browser.new_context(viewport={"width": 1400, "height": 800}).new_page()
+    p2.goto(url)
+    p2.wait_for_timeout(600)
+    assert starts(p2, 1, 800) == "1 / 8"
+    assert starts(p2, 2, 300) == "1 / 8"
+    assert starts(p2, 2, 200) == "2 / 8"
+    p2.context.close()
