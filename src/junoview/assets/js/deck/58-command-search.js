@@ -54,6 +54,10 @@
       +'plot insert chart turn table into chart scatter horizontal bar '
       +'stacked area histogram distribution box plot box and whisker '
       +'boxplot doughnut donut waterfall bridge',
+    'anim-code':'code animation programmed script javascript js python '
+      +'orbit pendulum spring spiral custom movement',
+    'anim-steps':'chart steps morph transform magic move one chart into '
+      +'another build up race animate chart',
     'fmt-chart':'chart type change kind legend position axis limits minimum '
       +'maximum least most log axis bins hole',
     'dc-diagram':'smartart diagram process cycle list hierarchy org chart '
@@ -337,6 +341,9 @@
     ['Refresh from its table','refresh chart table update linked chart',
       'Select a chart made from a table first'],
     ['Edit numbers','chart data numbers edit','Select a chart first'],
+    ['Turn into another chart on a click','chart steps morph transform '
+      +'magic move build up race one chart into another','Select a chart first',
+      /^(turn into another chart|its steps)/],
     ['Chart type','change chart type kind bar line area pie doughnut '
       +'histogram box plot waterfall','Select a chart first'],
     ['Disappear on a click','exit disappear hide go away leave',

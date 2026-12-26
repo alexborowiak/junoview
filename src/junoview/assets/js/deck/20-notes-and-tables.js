@@ -6380,7 +6380,7 @@
       exitStep,plan.stop[exitStep],focusStep,plan.stop[focusStep],
       animGoing(s,a),animGone(s,a),animFocusing(s,a),
       a.k==='flip'?flipAtNow(s,a):null,
-      a.k==='chart'?chartSeriesShown(s,a):null,
+      a.k==='chart'?[chartSeriesShown(s,a),chsNow(s,a)]:null,
       a.k==='text'?textAt(s,a):null,
       cursor==null?null:stepShows(s,a)]);
   }

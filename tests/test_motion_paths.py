@@ -345,7 +345,8 @@ def test_the_file_format_says_what_it_is():
 def test_the_exported_page_carries_the_mover_itself():
     body = JS.split("  function exportDeckHtml(){")[1].split(
         "\n  function ")[0]
-    assert "+String(mopMove)+');</scr'+'ipt>'" in body
+    # and after it, for a page with one, what plays a chart's steps (47d)
+    assert "+String(mopMove)+(root.querySelector('[data-jv-c]')" in body
     # on its own feet, and with nothing that ends a script
     fn = lift_fn(JS, "mopMove")
     assert "</" not in fn

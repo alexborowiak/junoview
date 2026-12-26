@@ -2198,8 +2198,9 @@
         src=String(picSrc(a,s)||'');
         ar=(+a.h||0)/(+a.w||1)*cpsPageAr(deck);
       } else if(a.k==='chart'){
-        var svg=chartSvg(a,s),vb=String(svg.getAttribute('viewBox')||'')
-          .split(/\s+/),W=+vb[2]||400,H=+vb[3]||300,NS=svg.namespaceURI;
+        var svg=chartSvg(chsStart(a),s);
+        var vb=String(svg.getAttribute('viewBox')||'').split(/\s+/),
+          W=+vb[2]||400,H=+vb[3]||300,NS=svg.namespaceURI;
         svg.setAttribute('xmlns',NS);
         /* drawn 960 wide where nothing else sizes it, as a slide would be */
         svg.setAttribute('width',960);

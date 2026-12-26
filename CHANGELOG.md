@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Charts that turn into other charts
+
+- Animation > Chart steps: on each click a chart turns into its next step,
+  with another type, other numbers, colours, title or axes. Bars become the
+  points of a line or the slices of a pie, categories slide to their new
+  places and numbers count.
+- A step waits for a click, comes by itself, or runs straight on from the one
+  before. It keeps only what is different in it, so a number corrected in the
+  first chart is right in every step.
+- Write them as code: a JavaScript or Python function returns the charts a
+  chart goes through, worked out from its numbers or from a formula. Six
+  examples: change type, build up, one at a time, race, turn a dial, samples.
+  The charts are kept, so presenting runs no code.
+- The show, the presenter's window, the Story, the scrolling page and an
+  exported web page play the change. A PDF can have a page for each click. A
+  .pptx has a real chart for each step, one replacing the other.
+
 ### Movement written as code
 
 - Animation > Code animation: say how an object moves in JavaScript or

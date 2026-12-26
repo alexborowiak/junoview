@@ -127,6 +127,7 @@ DECK_PARTS = (
     "46e-history-words",
     "47-charts",
     "47b-chart-types",
+    "47c-chart-steps", "47d-chart-morph", "47e-chart-code",
     "48-animation",
     "48b-motion",
     "48c-anim-rule",

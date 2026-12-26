@@ -101,7 +101,7 @@ def test_one_gallery_for_every_door():
     # Objects > Chart, the Chart pane and the right-click row
     assert "chartGalleryPop(at||$('#dc-chart'),''" in out
     assert "chartGallery(chartKindKey(a),function(k){" in out
-    assert "chartGalleryPop(ev,chartKindKey(ca),function(k){" in out
+    assert "chartGalleryPop(ev,chartKindKey(cv),function(k){" in out
     assert "row('Chart type','',function(){" in out
     assert "window.SemDeckChart.insert(ev," in out
     # the four-row list of types is gone with the table it read
@@ -437,7 +437,8 @@ def test_a_thumbnail_draws_the_chart():
     """A slide of one chart was an empty page in the strip, the sorter and
     a project's pictures, and was called "empty slide"."""
     out = assets.deck_js()
-    assert "miniBox(d,a,'is-chart').appendChild(chartSvg(a,s));" in out
+    assert ("miniBox(d,a,'is-chart').appendChild(chartSvg(chsStart(a),s));"
+            in out)
     assert "if(ch) return String(ch.title||'').trim()||chartKindName(ch);" \
         in out
 

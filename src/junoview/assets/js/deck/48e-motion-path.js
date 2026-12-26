@@ -330,6 +330,7 @@
           cascTail=len/1000;
       });
     });
+    chsBegin(s,ctx,rc,go,now,plan);        /* a chart's own movement, 47c */
     ctx.rc=rc;
   }
   /* one element at its place at this click, and moving if it is. Asked of a
@@ -470,6 +471,7 @@
           try{mopMove(el,m,W,H,at);}catch(e){}});
       });
     });
+    chsCopy(root,s);
   }
   /* a frame of an exported page (printFrames): what moves on the click it
      is for, on the thing that moves */
@@ -486,6 +488,7 @@
         +'[data-idx="'+i+'"]');
       if(el) el.setAttribute('data-jv-p',JSON.stringify(ms));
     });
+    chsMark(page,s,k,plan);
   }
   function mopAny(s){
     return ((s&&s.annots)||[]).some(function(a){
@@ -512,7 +515,7 @@
         try{mopMove(el,r.m,lay.offsetWidth,lay.offsetHeight,now-r.t0);}
         catch(e){}});
     });
-    return mx/1000;
+    return Math.max(mx/1000,chsFrame(root));
   }
   /* ---- PowerPoint's p:animMotion ---------------------------------------- */
   /* PURE. A path as PowerPoint writes one: shares of the slide, from the

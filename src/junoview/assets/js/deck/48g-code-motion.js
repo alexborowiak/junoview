@@ -101,27 +101,33 @@
       ?CDM_PY+JSON.stringify(JSON.stringify(j))+'))'
       :CDM_JS+JSON.stringify(j)+');');
   }
-  /* What a run printed, as {rows, said}: the answers for `n` objects, held
-     to being numbers, and whatever the code printed itself. rows is null
-     when they are not there. An error's lines past the `lines` of the code
-     are this file's and nobody's to read, so they are left out. */
-  function cdmRead(out,n,count,lines){
-    var said=[],rows=null,ours=false;
+  /* What a run printed, as {ans, said}: the answer, which follows `mark` on
+     a line of its own, and whatever the code printed itself. An error's
+     lines past the `lines` of the code are this file's and nobody's to
+     read, so they are left out. */
+  function cdmSaid(out,mark,lines){
+    var said=[],ans=null,ours=false;
     String(out||'').split('\n').forEach(function(l){
       var at=/^\s+File "<code box>", line (\d+)/.exec(l);
       if(at&&+at[1]>lines) return;
       if(at) ours=true;
       l=l.replace(/ \(line (\d+)\)$/,function(m,k){return +k>lines?'':m;});
-      if(l.indexOf(CDM_MARK)!==0){said.push(l);return;}
-      try{rows=JSON.parse(l.slice(CDM_MARK.length));}catch(e){rows=null;}
+      if(l.indexOf(mark)!==0){said.push(l);return;}
+      try{ans=JSON.parse(l.slice(mark.length));}catch(e){ans=null;}
     });
+    if(!ours) said=said.filter(function(l){return !/^Traceback \(/.test(l);});
+    return {ans:ans,said:said.join('\n').replace(/\n+$/,'')};
+  }
+  /* ...and as {rows, said}: the answers for `n` objects, held to being
+     numbers. rows is null when they are not there. */
+  function cdmRead(out,n,count,lines){
+    var got=cdmSaid(out,CDM_MARK,lines),rows=got.ans;
     var ok=Array.isArray(rows)&&rows.length===n&&rows.every(function(r){
       return Array.isArray(r)&&r.length===count&&r.every(function(v){
         return Array.isArray(v)&&v.length===CDM_KEYS.length
           &&v.every(function(x){
             return typeof x==='number'&&isFinite(x);});});});
-    if(!ours) said=said.filter(function(l){return !/^Traceback \(/.test(l);});
-    return {rows:ok?rows:null,said:said.join('\n').replace(/\n+$/,'')};
+    return {rows:ok?rows:null,said:got.said};
   }
   /* One object's answers as a path keeps them, {pts, tr}. What never
      changed from how the object is anyway is not kept. */
@@ -415,10 +421,12 @@
     var ta=$('#cdmpane .scr-ta');
     if(ta&&ta.__jvFlush) ta.__jvFlush();
   }
+  /* `another`: a movement was asked for, and true, a new one */
   function cdmOpen(another){
     var p=cdmPane(),t=mopSel(); if(!p||!t) return;
     var had=cdmSel(t);
     paneShow('cdmpane');
+    if(another!=null) chcOn[t.a.oid]=false;
     if(had&&another){cdmTake(cdmEg('bounce'),true);return;}
     if(had) cdmFor(t).on.forEach(function(q){mopAt[q[0]]=q[1];});
     cdmRender(true);
@@ -433,8 +441,10 @@
   function cdmSync(t,can){
     var b=$('#anim-code');
     if(b){
-      b.disabled=!can;
-      b.title=can?'Say how this moves in JavaScript or Python'
+      b.disabled=!can&&!chcSel(t);
+      b.title=chcSel(t)?'Say how this moves, or what it turns into, in '
+        +'JavaScript or Python'
+        :can?'Say how this moves in JavaScript or Python'
         :(t?'This cannot be moved by code'
           :'Select something on the slide first');
     }
@@ -444,36 +454,39 @@
     var pane=cdmPane(),body=$('#cdmpane-body');
     if(!pane||!body) return;
     if(pane.hidden){cdmSig='';return;}
-    var t=mopSel(),can=!!t&&mopMovable(t.a),had=can?cdmSel(t):null;
-    var sig=!can?(t?'fixed':'none'):JSON.stringify([t.idxs.map(function(i){
-      return t.s.annots[i].oid;}),had&&[had.j,had.p.lang,had.p.src]]);
+    /* a chart's steps (47e), or how what is selected moves */
+    var t=mopSel(),steps=chcHere(t),can=!!t&&mopMovable(t.a);
+    var had=can&&!steps?cdmSel(t):null;
+    var code=steps?t.a.gen:had&&had.p;
+    var mine=t&&(steps?chcKeyOf(t.a):had?t.a.oid+':'+had.j:'');
+    var sig=!t?'none':JSON.stringify([t.idxs.map(function(i){
+      return t.s.annots[i].oid;}),mine,can,code&&[code.lang,code.src]]);
     var ta=body.querySelector('.scr-ta');
     if(!force&&(sig===cdmSig||(ta&&ta===document.activeElement
-       &&had&&ta.__cdmFor===t.a.oid+':'+had.j))) return;
+       &&mine&&ta.__cdmFor===mine))) return;
     cdmSig=sig;
     body.innerHTML='';
     function note(text){
       var p=document.createElement('p');p.className='scr-note';
       p.textContent=text;body.appendChild(p);
     }
-    if(!can){
-      note(t?'This stays where it is: it is locked, or it is attached to '
-        +'something else.':'Select something on the slide to say how it '
-        +'moves.');
+    if(!t){
+      note('Select something on the slide to say how it moves.');
       return;
     }
-    if(had) cdmLang=had.p.lang==='python'?'python':'javascript';
+    if(code) cdmLang=code.lang==='python'?'python':'javascript';
     var who=document.createElement('div');who.className='cdm-h';
     who.textContent=itemLabel(t.s,t.i)
       +(t.idxs.length>1?' and '+(t.idxs.length-1)+' more':'');
     body.appendChild(who);
-    var lg=document.createElement('div');lg.className='cdm-lang';
-    lg.setAttribute('role','group');lg.setAttribute('aria-label','Language');
-    [['javascript','JavaScript'],['python','Python']].forEach(function(l){
-      cfgChip(lg,'',l[1],cdmLang===l[0],l[0]==='python'
-        ?'Python is downloaded the first time it runs (about 7 MB)':'',
-        function(){cdmLangSet(l[0]);});});
-    body.appendChild(lg);
+    chcTabs(body,t);
+    if(steps){chcRender(body,t);return;}
+    if(!can){
+      note('This stays where it is: it is locked, or it is attached to '
+        +'something else.');
+      return;
+    }
+    cdmLangs(body,cdmLangSet);
     var h=document.createElement('div');h.className='cdm-h';
     h.textContent='Start from an example';body.appendChild(h);
     var eg=document.createElement('div');eg.className='cdm-eg';
@@ -505,8 +518,8 @@
         on.forEach(function(o){o.p.src=v;});
         return on.length>0;
       },
-      key:function(e,box){cdmKey(e,box,w);}});
-    ed.querySelector('.scr-ta').__cdmFor=t.a.oid+':'+had.j;
+      key:function(e,box){cdmKey(e,box,function(){cdmRun(w);});}});
+    ed.querySelector('.scr-ta').__cdmFor=mine;
     body.appendChild(ed);
     var out=document.createElement('div');out.className='scr-out';
     out.setAttribute('role','status');
@@ -528,7 +541,17 @@
     var J=cdmJob;
     return !!(J&&J.busy&&String(J.w.on)===String(w.on));
   }
-  function cdmKey(e,ta,w){
+  /* the language, as two chips */
+  function cdmLangs(body,set){
+    var lg=document.createElement('div');lg.className='cdm-lang';
+    lg.setAttribute('role','group');lg.setAttribute('aria-label','Language');
+    [['javascript','JavaScript'],['python','Python']].forEach(function(l){
+      cfgChip(lg,'',l[1],cdmLang===l[0],l[0]==='python'
+        ?'Python is downloaded the first time it runs (about 7 MB)':'',
+        function(){set(l[0]);});});
+    body.appendChild(lg);
+  }
+  function cdmKey(e,ta,go){
     e.stopPropagation();
     var mod=e.ctrlKey||e.metaKey;
     if(e.key==='Escape'){e.preventDefault();ta.blur();return;}
@@ -538,26 +561,28 @@
       return;
     }
     if(e.key==='Enter'&&(e.shiftKey||mod)&&!e.altKey){
-      e.preventDefault();cdmFlush();cdmRun(w);return;}
+      e.preventDefault();cdmFlush();go();return;}
     scrTypeKey(e,ta,cdmLang);
   }
   /* what the last run said, when it was this object's */
   function cdmPaintOut(){
+    var t=mopSel();
+    if(!cdmSel(t)||chcHere(t)) return;
+    cdmShow(cdmJob&&String(cdmJob.w.on)===String(cdmFor(t).on)?cdmJob:null);
+  }
+  /* a run {busy, ok, t} in the pane, or null for none */
+  function cdmShow(J){
     var body=$('#cdmpane-body'),out=body&&body.querySelector('.scr-out');
     if(!out) return;
-    var t=mopSel(),had=cdmSel(t),run=body.querySelector('.scr-run');
-    if(!had) return;
-    var w=cdmFor(t),J=cdmJob;
-    var mine=!!J&&String(J.w.on)===String(w.on);
-    var busy=mine&&J.busy;
+    var run=body.querySelector('.scr-run'),busy=!!J&&J.busy;
     if(run){
       run.innerHTML=bic(busy?'stop':'play')+' '+(busy?'Stop':'Run');
       run.classList.toggle('busy',busy);
     }
-    out.hidden=!mine;
-    out.className='scr-out'+(busy?' busy':(mine&&!J.ok?' bad':''));
+    out.hidden=!J;
+    out.className='scr-out'+(busy?' busy':(J&&!J.ok?' bad':''));
     out.innerHTML='';
-    if(!mine) return;
+    if(!J) return;
     var pre=document.createElement('pre');pre.className='scr-out-tx';
     pre.textContent=J.t;
     out.appendChild(pre);
@@ -567,7 +592,7 @@
     if(b) b.addEventListener('click',function(e){
       e.stopPropagation();
       var p=cdmPane();
-      if(p&&!p.hidden) cdmClose(); else cdmOpen(false);
+      if(p&&!p.hidden) cdmClose(); else cdmOpen();
     });
     if(c) c.addEventListener('click',cdmClose);
   }

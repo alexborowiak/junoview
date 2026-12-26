@@ -49,7 +49,7 @@
      book turns -- the caption under a thumbnail */
   function storyWhat(s,k){
     var sp0=storyPlan(s),steps=sp0.steps,plan=sp0.plan;
-    var arr=[],leave=[],move=[];
+    var arr=[],leave=[],move=[],turn=[];
     function stopOf(st){var sp=plan.stop[st];return sp==null?st:sp;}
     (s.annots||[]).forEach(function(a){
       if(!a) return;
@@ -87,7 +87,10 @@
       var base=plan.base[p.i]; if(base==null) return;
       if(k-1>=base&&k-1<base+stopsFor(s,p.a)){
         var wk=p.a.k==='code'?cwOf(p.a)[k-1-base+(p.a.walk.f?1:0)]:null;
-        arr.push(wk?cwSay(wk).toLowerCase()+' of '+annotLabel(p.a)
+        /* a chart's step says what it does (47c) */
+        var ck=p.a.k==='chart'?k-base-chsLead(p.a):0;
+        if(ck>0) turn.push(annotLabel(p.a));
+        else arr.push(wk?cwSay(wk).toLowerCase()+' of '+annotLabel(p.a)
           :'next of '+annotLabel(p.a));
       }
     });
@@ -97,7 +100,9 @@
       if(list.length>2) head+=' +'+(list.length-2);
       return head+' '+verb;
     }
-    var out=[say(arr,list1(arr)),say(move,'move'+(move.length===1?'s':'')),
+    var out=[say(arr,list1(arr)),
+      say(turn,'change'+(turn.length===1?'s':'')),
+      say(move,'move'+(move.length===1?'s':'')),
       say(leave,'leave'+(leave.length===1?'s':''))]
       .filter(Boolean).join(', ');
     return out||'nothing changes';

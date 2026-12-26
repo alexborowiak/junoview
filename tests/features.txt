@@ -2724,3 +2724,5 @@ id cdmpane
 id cdmpane-body
 id cdmpane-close
 id fc-sel-dup
+id anim-steps
+id anim-steps-group

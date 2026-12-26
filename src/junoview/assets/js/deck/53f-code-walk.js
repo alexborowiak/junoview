@@ -594,6 +594,7 @@
       if(it.cwIn!=null){
         it.animStep=it.animStop=it.cwIn;it.animType='appear';
         delete it.after;delete it.animBy;delete it.casc;
+        if(it.cwAfter) it.after=it.cwAfter;      /* a chart's step, 47c */
       }
       if(it.cwOut!=null) it.exitStep=it.cwOut;
       /* and a path's */

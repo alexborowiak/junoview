@@ -1205,7 +1205,23 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                           "90 per cent; `rev` an hbar's, the first "
                           "category at the bottom; `mean` a box's, a "
                           "cross at each mean; `wfc` {up, down, tot} a "
-                          "waterfall's own colours."),
+                          "waterfall's own colours. "
+                          "`states` is what the chart turns into, in order, "
+                          "one on each click once it has arrived. A step "
+                          "holds only the keys that differ from the chart "
+                          "before it: null for one it does without, and a "
+                          "series with no `ys` has the numbers of the series "
+                          "of its name there. `dur` is the seconds its "
+                          "change takes (1, 0.03 to 30), `after` the seconds "
+                          "it waits when it comes by itself (as "
+                          "`anim.after`), `on` 1 that it runs straight on in "
+                          "the click of the one before, and `first` 1, on "
+                          "the first step, that the chart arrives as it: the "
+                          "chart itself is then only the numbers the steps "
+                          "are made from. `gen` {lang, src, of} is the code "
+                          "that made them, JavaScript or Python, run only "
+                          "when somebody presses Run; `of` marks the code "
+                          "and the numbers of the last run."),
     "flip": (("x", "y"), "A flip book: several figures stepped through "
                          "in place. `frames` is its pages, each {src, "
                          "okey} (a picture), {ref, part} (a notebook "
@@ -1300,12 +1316,57 @@ def _check_annot(a: Any, path: str, out: list[Problem]) -> None:
     _check_effects(a, path, out)
     if kind == "chart":
         _check_chart(a, path, out)
+        _check_chart_steps(a, path, out)
 
 
 #: the types 47b-chart-types.js draws, and where a legend can stand
 CHART_TYPES = ("bar", "hbar", "line", "area", "scatter", "pie", "doughnut",
                "hist", "box", "waterfall")
 CHART_LEGENDS = ("top", "right", "bottom", "left", "inside")
+#: what a step of a chart may say (47c-chart-steps.js): the chart's own keys,
+#: and how it comes
+CHART_STEP_KEYS = frozenset((
+    "ct", "cats", "series", "title", "xlab", "ylab", "y2lab", "ylog", "xlog",
+    "ymin", "ymax", "y2min", "y2max", "xmin", "xmax", "stack", "labels",
+    "leg", "legpos", "bins", "binw", "hole", "rev", "mean", "wfc",
+    "dur", "after", "on", "first"))
+
+
+def _check_chart_steps(a: dict, path: str, out: list[Problem]) -> None:
+    """What a chart turns into, and the code that made it."""
+    steps = a.get("states")
+    if steps is not None and not isinstance(steps, list):
+        out.append(Problem(f"{path}.states", "error",
+                           f"should be a list, got {type(steps).__name__}"))
+    for i, st in enumerate(steps if isinstance(steps, list) else ()):
+        at = f"{path}.states[{i}]"
+        if not isinstance(st, dict):
+            out.append(Problem(at, "error", "should be an object, got "
+                               f"{type(st).__name__}"))
+            continue
+        for k in st:
+            if k not in CHART_STEP_KEYS:
+                out.append(Problem(f"{at}.{k}", "warn",
+                                   "not something a chart's step says"))
+        _check_chart(st, at, out)
+        for k in ("dur", "after"):
+            if st.get(k) is not None and not _num(st[k]):
+                out.append(Problem(f"{at}.{k}", "error",
+                                   "should be a number"))
+        if i and st.get("first"):
+            out.append(Problem(f"{at}.first", "warn",
+                               "only the first step can be the chart that "
+                               "arrives"))
+    gen = a.get("gen")
+    if gen is None:
+        return
+    if not isinstance(gen, dict) or not isinstance(gen.get("src"), str):
+        out.append(Problem(f"{path}.gen", "error",
+                           "a chart's code is an object with its `src`"))
+    elif gen.get("lang") not in ("javascript", "python"):
+        out.append(Problem(f"{path}.gen.lang", "warn",
+                           f"{_said(gen.get('lang'))} is not a language "
+                           "this version runs"))
 
 
 def _check_chart(a: dict, path: str, out: list[Problem]) -> None:

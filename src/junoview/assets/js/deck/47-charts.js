@@ -305,6 +305,23 @@
     svg.setAttribute('viewBox','0 0 '+W+' '+H);
     svg.setAttribute('class','an-chartsvg');
     svg.setAttribute('preserveAspectRatio','none');
+    /* What each mark is, for the chart it turns into (47d): its kind, which
+       of the categories it is at, and what else says where it goes -- an
+       axis's value, the end a bar stands on, a slice's angles. Only a chart
+       with steps has them (`key`); any other's markup is as short as ever. */
+    var key=chsOf(a).length>0;
+    function tag(el,m,c,more){
+      if(!key) return el;
+      el.setAttribute('data-m',m);
+      if(c!=null) el.setAttribute('data-c',c);
+      Object.keys(more||{}).forEach(function(k){
+        if(more[k]!=null) el.setAttribute('data-'+k,more[k]);});
+      return el;
+    }
+    if(key){
+      svg.setAttribute('data-cats',JSON.stringify(d.cats));
+      svg.setAttribute('data-log',(d.ylog?'y':'')+(d.xlog?'x':''));
+    }
     /* ---- Which marks belong to which series ----
        Each series' marks go into their own `<g data-series="NAME">`, and
        everything that is not a series (title, gridlines, axis labels,
@@ -388,7 +405,7 @@
     var L=46+((across?d.xlab:d.ylab)?16:0);
     var R=W-12-(hasY2?(d.y2lab?56:40):0);
     if(a.title) gSkel.appendChild(
-      svgText(W/2,19,String(a.title),15,ink,'middle'));
+      tag(svgText(W/2,19,String(a.title),15,ink,'middle'),'t'));
     /* what the added chart types put in the frame (47b) */
     var more=shown.length?chartExtra(a,d,shown,pal):null;
     if(!shown.length||(more&&more.none)){
@@ -397,7 +414,7 @@
       return svg;
     }
     /* the legend first: where it stands is room the plot does not have */
-    var legF={W:W,H:H,L:L,R:R,T:T,B:B,x0:chartPieLike(kd)?12:L,
+    var legF={W:W,H:H,L:L,R:R,T:T,B:B,x0:chartPieLike(kd)?12:L,tag:tag,
       titled:!!a.title,dim:dim,grid:grid,
       paper:/^#[0-9a-f]{6}$/i.test(lk.page||'')?lk.page
         :(lk.light?'#ffffff':'#0b141d')};
@@ -421,13 +438,13 @@
     var lim=false;
     function lims(a1,a2){if(a1!=null||a2!=null) lim=true;}
     if(kd==='doughnut'){
-      chartDrawDoughnut({a:a,d:d,svg:svg,shown:shown,pal:pal,
+      chartDrawDoughnut({a:a,d:d,svg:svg,shown:shown,pal:pal,tag:tag,
         L:L,R:R,T:T,B:B,cx:midX});
       legendIn();
       return svg;
     }
     if(across){
-      chartDrawHbar({a:a,d:d,svg:svg,gSkel:gSkel,seriesG:seriesG,
+      chartDrawHbar({a:a,d:d,svg:svg,gSkel:gSkel,seriesG:seriesG,tag:tag,
         shown:shown,W:W,L:L,R:R,T:T,B:B,ink:ink,dim:dim,grid:grid,axis:axis});
       legendIn();
       return svg;
@@ -448,12 +465,14 @@
           +' A'+r+' '+r+' 0 '+((a1-a0)>Math.PI?1:0)+' 1 '
           +x1+' '+y1+' Z');
         p.setAttribute('fill',pal[i%pal.length]);
-        svg.appendChild(p);
+        svg.appendChild(tag(p,'v',i,{s:shown[0].name,
+          arc:[cx,cy,0,r,a0,a1].join(' ')}));
         /* a slice's share, when labels are on */
         if(d.labels&&v>0){
           var am=(a0+a1)/2,lr=r*0.62;
-          svg.appendChild(svgText(cx+lr*Math.cos(am),cy+lr*Math.sin(am)+4,
-            Math.round(v/tot*100)+'%',10,'#fff','middle'));
+          svg.appendChild(tag(svgText(cx+lr*Math.cos(am),
+            cy+lr*Math.sin(am)+4,Math.round(v/tot*100)+'%',10,'#fff',
+            'middle'),'n',i,{s:shown[0].name}));
         }
         a0=a1;
       });
@@ -586,26 +605,27 @@
       gl.setAttribute('x1',L);gl.setAttribute('x2',R);
       gl.setAttribute('y1',Y(g));gl.setAttribute('y2',Y(g));
       gl.setAttribute('stroke',g===0?axis:grid);
+      tag(gl,'g',null,{v:g});
       gSkel.appendChild(gl);
-      gSkel.appendChild(svgText(L-5,Y(g)+3,chartFmt(g,scY.step),9,dim,
-        'end'));
+      gSkel.appendChild(tag(svgText(L-5,Y(g)+3,chartFmt(g,scY.step),9,dim,
+        'end'),'y',null,{v:g}));
     });
     if(scY2) chartTicks(scY2).forEach(function(g){
       var f=chartPos(scY2,g),yy=B-f*(B-T);
-      gSkel.appendChild(svgText(R+5,yy+3,chartFmt(g,scY2.step),9,dim,
-        'start'));
+      gSkel.appendChild(tag(svgText(R+5,yy+3,chartFmt(g,scY2.step),9,dim,
+        'start'),'y2',null,{v:g}));
     });
     /* axis titles */
     if(d.ylab){
       var yl=svgText(0,0,d.ylab,10,dim,'middle');
       yl.setAttribute('transform','translate(11,'+((T+B)/2)+') rotate(-90)');
-      gSkel.appendChild(yl);
+      gSkel.appendChild(tag(yl,'ly'));
     }
     if(d.y2lab&&hasY2){
       var yl2=svgText(0,0,d.y2lab,10,dim,'middle');
       yl2.setAttribute('transform','translate('+(W-8)+','+((T+B)/2)
         +') rotate(90)');
-      gSkel.appendChild(yl2);
+      gSkel.appendChild(tag(yl2,'l2'));
     }
     var xs=xsPre;
     var xlo=xs?Math.min.apply(null,xs):0;
@@ -620,8 +640,8 @@
       scX=chartLimit(scX,xs,d.xmin,d.xmax,false);
       lims(d.xmin,d.xmax);
     }
-    if(d.xlab) gSkel.appendChild(svgText((L+R)/2,
-      B+27+(words&&words.two?10:0),d.xlab,10,dim,'middle'));
+    if(d.xlab) gSkel.appendChild(tag(svgText((L+R)/2,
+      B+27+(words&&words.two?10:0),d.xlab,10,dim,'middle'),'lx'));
     function X(i){
       if(scX){
         var fx=chartPos(scX,xs[i]);
@@ -636,40 +656,45 @@
     /* category labels (numeric x draws its own ticks) */
     if(scX){
       chartTicks(scX).forEach(function(v){
-        gSkel.appendChild(svgText(L+chartPos(scX,v)*(R-L),B+13,
-          chartFmt(v,scX.step),9,dim,'middle'));});
+        gSkel.appendChild(tag(svgText(L+chartPos(scX,v)*(R-L),B+13,
+          chartFmt(v,scX.step),9,dim,'middle'),'x',null,{v:v}));});
     } else if(words){
       if(isArea) words.lines.forEach(function(ls,i){
         /* the first and the last stand on the axis's ends, inside it */
         if(ls) ls.forEach(function(t,j){
-          gSkel.appendChild(svgText(X(i),B+13+j*10,t,9,dim,
-            n<2?'middle':i===0?'start':i===n-1?'end':'middle'));});
+          gSkel.appendChild(tag(svgText(X(i),B+13+j*10,t,9,dim,
+            n<2?'middle':i===0?'start':i===n-1?'end':'middle'),
+            'c'+j,i));});
       });
-      else chartCatDraw(gSkel,words,function(i){
-        return L+(i+0.5)/words.lines.length*(R-L);},B+13,dim);
+      else {
+        /* a box plot's words are its groups', which are its series */
+        if(key&&more) svg.setAttribute('data-cats',JSON.stringify(more.cats));
+        chartCatDraw(gSkel,words,function(i){
+          return L+(i+0.5)/words.lines.length*(R-L);},B+13,dim,tag);
+      }
     } else if(more){
       /* a histogram's axis is its own (47b) */
     } else if(xs){
       var xstep=chartStep(xhi-xlo);
       for(var xv=Math.ceil(xlo/xstep)*xstep;xv<=xhi+xstep/2;xv+=xstep){
         var px=L+(xv-xlo)/(xhi-xlo)*(R-L);
-        gSkel.appendChild(svgText(px,B+13,chartFmt(xv,xstep),9,dim,
-          'middle'));
+        gSkel.appendChild(tag(svgText(px,B+13,chartFmt(xv,xstep),9,dim,
+          'middle'),'x',null,{v:+xv.toPrecision(12)}));
       }
     } else {
       d.cats.forEach(function(c,i){
-        gSkel.appendChild(svgText(X(i),B+13,
-          c.length>9?c.slice(0,8)+'…':c,9,dim,'middle'));
+        gSkel.appendChild(tag(svgText(X(i),B+13,
+          c.length>9?c.slice(0,8)+'…':c,9,dim,'middle'),'c0',i));
       });
     }
     /* ---- the marks --------------------------------------------------- */
     function band(se){
       if(!se.band||stacked) return;
-      var pts=[],back=[];
+      var pts=[],back=[],on=[];
       se.ys.forEach(function(v,i){
         var yh=Y(se.band.hi[i],se),ylo=Y(se.band.lo[i],se);
         if(!isFinite(yh)||!isFinite(ylo)) return;
-        pts.push(X(i)+','+yh);back.unshift(X(i)+','+ylo);
+        pts.push(X(i)+','+yh);back.unshift(X(i)+','+ylo);on.push(i);
       });
       if(pts.length<2) return;
       var pg2=svgEl('polygon');
@@ -677,7 +702,7 @@
       pg2.setAttribute('fill',se.color);
       pg2.setAttribute('fill-opacity','0.18');
       pg2.setAttribute('stroke','none');
-      plotG(se.name).appendChild(pg2);
+      plotG(se.name).appendChild(tag(pg2,'b',null,{on:on.join(' ')}));
     }
     function errBars(se,xAt){
       if(!se.err) return;
@@ -692,7 +717,7 @@
           +'M'+(x-4)+' '+y2+'h8');
         ln.setAttribute('stroke',ink);ln.setAttribute('stroke-width',1);
         ln.setAttribute('fill','none');ln.setAttribute('opacity','0.8');
-        g.appendChild(ln);
+        g.appendChild(tag(ln,'e',i));
       });
     }
     function trend(se,xAt){
@@ -720,83 +745,86 @@
       ln.setAttribute('x2',xAt(i1));ln.setAttribute('y2',yb);
       ln.setAttribute('stroke',se.color);ln.setAttribute('stroke-width',1.5);
       ln.setAttribute('stroke-dasharray','5 3');
-      plotG(se.name,1).appendChild(ln);
+      plotG(se.name,1).appendChild(tag(ln,'r'));
     }
     /* `where`: true above the mark, 'mid' on it, false below. The stacked
        branch adds its own +4, so a label can land on the series below for
        a segment shorter than about 30px. */
-    function label(se,x,y,v,where){
+    function label(se,x,y,v,where,i){
       if(!d.labels||!isFinite(y)) return;
       var yy=where===true?y-4:where==='mid'?y+3:y+11;
       seriesG(se.name).appendChild(
-        svgText(x,yy,chartFmt(v),9,ink,'middle'));
+        tag(svgText(x,yy,chartFmt(v),9,ink,'middle'),'n',i));
     }
     function lineOf(se,xAt){
       var gl2=seriesG(se.name);
       var pl=svgEl('polyline');
-      var pts=[];
+      var pts=[],on=[];
       se.ys.forEach(function(v,i){
-        var y=Y(v,se); if(isFinite(y)) pts.push(xAt(i)+','+y);});
+        var y=Y(v,se);
+        if(isFinite(y)){pts.push(xAt(i)+','+y);on.push(i);}});
       pl.setAttribute('points',pts.join(' '));
       pl.setAttribute('fill','none');
       pl.setAttribute('stroke',se.color);
       pl.setAttribute('stroke-width',2);
-      (lim?plotG(se.name):gl2).appendChild(pl);
+      (lim?plotG(se.name):gl2).appendChild(tag(pl,'l',null,
+        {on:on.join(' ')}));
       se.ys.forEach(function(v,i){
         var y=Y(v,se); if(!isFinite(y)||!inY(y)) return;
         var c=svgEl('circle');
         c.setAttribute('cx',xAt(i));c.setAttribute('cy',y);
         c.setAttribute('r',2.6);c.setAttribute('fill',se.color);
-        gl2.appendChild(c);
-        label(se,xAt(i),y,v,true);
+        gl2.appendChild(tag(c,'v',i));
+        label(se,xAt(i),y,v,true,i);
       });
     }
     /* an area, filled down to zero or, stacked, down to the series under
        it */
     function areaOf(se,si){
-      var up=[],down=[],gA=seriesG(se.name);
+      var up=[],down=[],on=[],gA=seriesG(se.name);
       se.ys.forEach(function(v,i){
         var y0=stacked?Y(segs[si][i].y0):Y(0,se);
         var y1=stacked?Y(segs[si][i].y1):Y(v,se);
         if(!isFinite(y0)) y0=B;
         if(!isFinite(y1)) return;
-        up.push(X(i)+','+y1);down.unshift(X(i)+','+y0);
+        up.push(X(i)+','+y1);down.unshift(X(i)+','+y0);on.push(i);
       });
       if(!up.length) return;
+      var at=on.join(' ');
       if(up.length<2){        /* one category is a point, not an area */
-        var dot=svgEl('circle'),at=up[0].split(',');
-        dot.setAttribute('cx',at[0]);dot.setAttribute('cy',at[1]);
+        var dot=svgEl('circle'),xy=up[0].split(',');
+        dot.setAttribute('cx',xy[0]);dot.setAttribute('cy',xy[1]);
         dot.setAttribute('r',3);dot.setAttribute('fill',se.color);
-        gA.appendChild(dot);
+        gA.appendChild(tag(dot,'v',on[0]));
       }
       var pgA=svgEl('polygon');
       pgA.setAttribute('points',up.concat(down).join(' '));
       pgA.setAttribute('fill',se.color);
       pgA.setAttribute('fill-opacity',stacked?'0.85':'0.4');
-      plotG(se.name).appendChild(pgA);
+      plotG(se.name).appendChild(tag(pgA,'a',null,{on:at}));
       var plA=svgEl('polyline');
       plA.setAttribute('points',up.join(' '));
       plA.setAttribute('fill','none');
       plA.setAttribute('stroke',se.color);
       plA.setAttribute('stroke-width',stacked?1:2);
-      plotG(se.name).appendChild(plA);
+      plotG(se.name).appendChild(tag(plA,'l',null,{on:at}));
       if(d.labels) se.ys.forEach(function(v,i){
         var y0=stacked?Y(segs[si][i].y0):NaN;
         var y1=stacked?Y(segs[si][i].y1):Y(v,se);
         if(!isFinite(y1)||!inY(y1)) return;
         /* on its own band, where the band holds it */
         if(stacked&&Math.abs(y1-y0)<11) return;
-        gA.appendChild(svgText(X(i)+(n<2?0:i===0?4:i===n-1?-4:0),
+        gA.appendChild(tag(svgText(X(i)+(n<2?0:i===0?4:i===n-1?-4:0),
           stacked?(y0+y1)/2+3:v<0?y1+11:y1-4,
           stacked&&d.stack==='pct'?String(Math.round(segs[si][i].v))
             :chartFmt(v),9,stacked?chartOnInk(se.color):ink,
-          n<2?'middle':i===0?'start':i===n-1?'end':'middle'));
+          n<2?'middle':i===0?'start':i===n-1?'end':'middle'),'n',i));
       });
     }
     if(more){
       more.draw({L:L,R:R,T:T,B:B,ink:ink,dim:dim,Y:Y,cl:cl,
         inY:function(v){return inY(Y(v));},gSkel:gSkel,
-        seriesG:seriesG,plotG:plotG});
+        seriesG:seriesG,plotG:plotG,tag:tag});
       legendIn();
       return svg;
     }
@@ -818,8 +846,8 @@
           var c=svgEl('circle');
           c.setAttribute('cx',X(i));c.setAttribute('cy',y);
           c.setAttribute('r',3.4);c.setAttribute('fill',se.color);
-          gs.appendChild(c);
-          label(se,X(i),y,v,true);
+          gs.appendChild(tag(c,'v',i));
+          label(se,X(i),y,v,true,i);
         });
         errBars(se,X);trend(se,X);
       });
@@ -841,9 +869,9 @@
             b.setAttribute('width',Math.max(1,bw0-1));
             b.setAttribute('height',Math.max(0.5,Math.abs(y1-y0)));
             b.setAttribute('fill',se.color);
-            gb.appendChild(b);
+            gb.appendChild(tag(b,'v',i,{z:y0}));
             if(sg.v) label(se,xMid(i),(y0+y1)/2,
-              d.stack==='pct'?Math.round(sg.v):se.ys[i],'mid');
+              d.stack==='pct'?Math.round(sg.v):se.ys[i],'mid',i);
             /* around the segment's top, in the stack's own units */
             if(stackErrOK&&se.err&&se.err[i]!=null&&se.err[i]>0){
               var ea=cl(Y(sg.y1-se.err[i])),eb2=cl(Y(sg.y1+se.err[i]));
@@ -855,7 +883,7 @@
                 el2.setAttribute('stroke-width',1);
                 el2.setAttribute('fill','none');
                 el2.setAttribute('opacity','0.8');
-                gb.appendChild(el2);
+                gb.appendChild(tag(el2,'e',i));
               }
             }
           });
@@ -872,7 +900,7 @@
               b.setAttribute('width',Math.max(1,bw2-1));
               b.setAttribute('height',Math.max(0.5,Math.abs(y-z)));
               b.setAttribute('fill',se.color);
-              gb.appendChild(b);
+              gb.appendChild(tag(b,'v',i,{z:z}));
             });
           });
       } else {
@@ -896,8 +924,8 @@
             b.setAttribute('width',Math.max(1,bw-1));
             b.setAttribute('height',Math.max(0.5,Math.abs(y-z)));
             b.setAttribute('fill',se.color);
-            gb.appendChild(b);
-            label(se,xAt(i),Math.min(y,z),v,true);
+            gb.appendChild(tag(b,'v',i,{z:z}));
+            label(se,xAt(i),Math.min(y,z),v,true,i);
           });
           errBars(se,xAt);trend(se,xAt);
         });
@@ -922,7 +950,8 @@
     d2.style.width=(a.w||30)+'%';d2.style.height=(a.h||24)+'%';
     applyCommon(d2,a);
     d2.setAttribute('data-idx',i);
-    var svg=chartSvg(a,s);
+    /* itself, or what it has become (47c) */
+    var step=chsNow(s,a,layer),svg=chartSvg(chsAt(a,step),s);
     /* The series reveal. The axes are computed from all the data before a
        single mark is drawn, so they are fixed from the first frame: the
        plot does not rescale and jump as you step through it, and the
@@ -930,7 +959,7 @@
        display: a hidden <g> still occupies its place in the layout, so
        nothing reflows as series arrive. */
     var shown=chartSeriesShown(s,a);
-    var names=chartSeriesNames(a);
+    var names=step?[]:chartSeriesNames(a);
     if(shown<names.length){
       names.forEach(function(nm,si){
         if(si<shown) return;
@@ -945,6 +974,7 @@
        without typing W and H */
     if(mode==='edit'){d2.appendChild(mkResize());d2.appendChild(mkRotate());}
     if(place) place(d2); else layer.appendChild(d2);
+    if(step) chsPlay(layer._mopc,s,a,i,d2,step);
   }
 
   /* ---- born from a table --------------------------------------------- */
@@ -1161,8 +1191,9 @@
   function chartDataDlg(idx,fresh){
     chartDlgClose();
     var s=pres.slides[cur];
-    var a=s&&(s.annots||[])[idx];
-    if(!a||a.k!=='chart') return;
+    var own=s&&(s.annots||[])[idx];
+    if(!own||own.k!=='chart') return;
+    var a=chsView(own);              /* its step on the slide (47c) */
     var snap={cats:deep(a.cats||[]),series:deep(a.series||[]),ref:a.ref,
       bins:a.bins,binw:a.binw};
     var rows=chartRowsOf(a),asText=false,previewT=0;
@@ -1189,7 +1220,8 @@
     if(chartGridNote(ct)) note.textContent=chartGridNote(ct);
     p.appendChild(note);
     if(ct==='hist'){
-      var bins=chartBinsRow(a,renderSlide),bl=document.createElement('span');
+      var bins=chartBinsRow(a,function(){chsWrite(a);renderSlide();}),
+        bl=document.createElement('span');
       bl.className='cd-binlab';bl.textContent='Bins';
       bins.insertBefore(bl,bins.firstChild);
       bins.setAttribute('data-own-enter','1');   /* as the grid's is */
@@ -1211,11 +1243,11 @@
     /* the page the chart is on now: a logbook's text can carry it on to
        the next page while its numbers are being typed */
     function holder(){
-      if((s.annots||[]).indexOf(a)>=0&&(pres.slides[cur]===s||isLogbook()))
+      if((s.annots||[]).indexOf(own)>=0&&(pres.slides[cur]===s||isLogbook()))
         return s;
       if(!isLogbook()) return null;
       return pres.slides.filter(function(x){
-        return (x.annots||[]).indexOf(a)>=0;})[0]||null;
+        return (x.annots||[]).indexOf(own)>=0;})[0]||null;
     }
     function preview(){
       clearTimeout(previewT);
@@ -1228,6 +1260,7 @@
           return r.join('')!=='';}),ct);
         if(!data) return;
         a.cats=data.cats;a.series=keepLooks(data.series);
+        chsWrite(a);
         renderSlide();
       },180);
     }
@@ -1437,6 +1470,7 @@
       if(snap.ref) a.ref=snap.ref;
       ['bins','binw'].forEach(function(k){
         if(snap[k]==null) delete a[k]; else a[k]=snap[k];});
+      chsWrite(a);
       renderSlide();
     }
     var rowb=document.createElement('div');rowb.className='chart-btns';
@@ -1460,12 +1494,14 @@
       var nowNm={};data.series.forEach(function(se){nowNm[se.name]=1;});
       var orph=0;
       s=holder()||s;
-      (s.annots||[]).forEach(function(x){
+      if(a===own) (s.annots||[]).forEach(function(x){
         if(!x||!x.tie||x.tie.to!=='series'||x.tie.id!==a.oid) return;
         if(old[x.tie.at]!==undefined&&!nowNm[x.tie.at]) orph++;});
       a.cats=data.cats;a.series=data.series;
       /* hand-edited numbers are yours now, not the table's */
       delete a.ref;
+      chsWrite(a);
+      chsGrow(own,chsStepOf(a),Object.keys(old));
       p._putBack=null;   /* applied: nothing to put back */
       markDirty();refresh();chartDlgClose();
       toast('Chart updated'+(orph?(' \u2014 '+orph+' animation'
@@ -1482,7 +1518,7 @@
         var now=histState();
         if(undoStack.length&&(now===histSnap
            ||histNoIds(now)===histNoIds(histSnap))) undo();
-        else{h.annots.splice(h.annots.indexOf(a),1);
+        else{h.annots.splice(h.annots.indexOf(own),1);
           selAnnot=null;selSet=[];
           markDirty();refresh();}
       }
@@ -1708,9 +1744,14 @@
   }
   function chartResyncOne(a){
     var next=chartSourceVersion(a);if(!next) return 0;
+    var had=(a.series||[]).map(function(se){return se&&se.name;});
     a.cats=next.cats;a.series=next.series;
+    chsGrow(a,0,had);
     return 1;
   }
+  function chartReadSays(a){
+    return 'Numbers refreshed from the table'+(chcStale(a)
+      ?'. Run its code again to make its steps from them':'');}
   function chartResyncAll(only){          /* a slide, or the deck */
     var nn=0;
     (pres.slides||[]).forEach(function(sl,si){
@@ -1744,7 +1785,9 @@
      waits for the pane to lose the keyboard. */
   function chartPaneWrite(fn,key){
     var a=chartPaneItem(); if(!a) return;
+    a=chsView(a);
     fn(a);
+    chsWrite(a);
     markDirty();renderSlide();
     if(key==null){chartPaneSync();return;}
     chartPaneSync(true);
@@ -1754,6 +1797,8 @@
   /* ties and series builds address a series by NAME; a rename moves them */
   function chartRenameTies(a,was,now){
     if(!a||!a.oid||was===now) return;
+    chsRename(chsOwn(a),chsStepOf(a),was,now);
+    if(chsStepOf(a)) return;        /* a build is of the chart as it arrives */
     var s=pres.slides[cur]; if(!s) return;
     (s.annots||[]).forEach(function(x){
       if(x&&x.tie&&x.tie.to==='series'&&x.tie.id===a.oid&&x.tie.at===was)
@@ -1776,9 +1821,11 @@
   function chartPaneSync(now){
     var p=$('#chartpane'); if(!p||p.hidden) return;
     var body=$('#chartpane-body'); if(!body) return;
-    var a=chartPaneItem();
-    if(now!==true&&a&&a===chartPaneAt&&chartPaneBusy()) return;
-    chartPaneAt=a;
+    var own=chartPaneItem();
+    if(now!==true&&own&&own===chartPaneAt&&chartPaneBusy()) return;
+    chartPaneAt=own;
+    /* the step of it that is on the slide (47c) */
+    var a=own&&chsView(own);
     var down=body.scrollTop;
     body.innerHTML='';
     function lab(t){
@@ -1881,6 +1928,7 @@
     var isBar=ct==='bar',isPie=chartPieLike(ct),isH=ct==='hbar';
     var shownN=d.series.filter(function(se){return !se.hide;}).length;
     var canLog=/^(bar|hbar|line|scatter|area)$/.test(ct);
+    chsStrip(own,{lab:lab,row:row,btn:btn,num:numIn});
     lab('Title');
     text(row(),a.title,'none',function(a2,v){
       if(v) a2.title=v; else delete a2.title;});
@@ -1896,17 +1944,17 @@
       ct==='box'?'A column of values for each group'
         :ct==='hist'?'A column of values'
         :'One row per category; helper columns for \u00b1 / lo / hi');
-    if(a.ref) btn(br,'Refresh from table',false,function(){
+    if(a.ref&&a===own) btn(br,'Refresh from table',false,function(){
       var n=chartResyncOne(a);
       if(n){markDirty();refresh();chartPaneSync();
-        toast('Numbers refreshed from the table');}
+        toast(chartReadSays(a));}
       else toast('The table has not changed');},
       'Re-read the numbers from the table this chart came from');
     /* ---- what this type alone can be asked ---- */
     if(ct==='hist'){
       lab('Bins');
       body.appendChild(chartBinsRow(a,function(){
-        markDirty();renderSlide();}));
+        chsWrite(a);markDirty();renderSlide();}));
     }
     if(ct==='box') check('Mean, as a cross',a.mean,function(a2,on){
       if(on) a2.mean=1; else delete a2.mean;});
@@ -1986,6 +2034,7 @@
       /* a colour picked here is the author's, even one equal to the
          built-in palette's at this place (seriesOwn) */
       var drawSeries=function(){
+        chsWrite(a);
         var l2=stage.querySelector('.annot-layer'),s2=pres.slides[cur];
         if(l2&&s2) renderAnnots(l2,s2);
       };
@@ -2104,7 +2153,7 @@
   function chartRefreshNow(a){
     if(!a||!a.ref){toast('This chart is not linked to a table');return 0;}
     var n=chartResyncOne(a);
-    if(n){markDirty();refresh();toast('Numbers refreshed from the table');}
+    if(n){markDirty();refresh();toast(chartReadSays(a));}
     else toast('The table has not changed');
     return n;
   }

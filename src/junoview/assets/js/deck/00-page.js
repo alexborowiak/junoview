@@ -2875,19 +2875,19 @@
     if(!a) return '';
     var bits=[];
     if(a.k==='chart'){
-      var d=null;
-      try{d=chartParse(a);}catch(e){d=null;}
+      var d=null,ch=chsStart(a);
+      try{d=chartParse(ch);}catch(e){d=null;}
       if(d){
         /* use the gallery's names: a histogram, a box plot and a
            waterfall are not "a histogram chart" */
-        var kind=a.ct?chartKindName(a).toLowerCase():'';
-        var whole=/^(hist|box)$/.test(a.ct||'');
+        var kind=ch.ct?chartKindName(ch).toLowerCase():'';
+        var whole=/^(hist|box)$/.test(ch.ct||'');
         var series=(d.series||[]).filter(function(se){return se&&se.name;});
         var cats=(d.cats||[]).map(String);
         var t=String(a.name||'').trim();
         var s1=(/^a/.test(kind)?'An ':'A ')+(kind?kind+(whole?'':' '):'')
           +(whole?'':'chart')+(t?' of '+t:'');
-        if((a.ct==='pie'||a.ct==='doughnut')&&cats.length)
+        if((ch.ct==='pie'||ch.ct==='doughnut')&&cats.length)
           s1+=' in '+cats.length+' slices: '+cats.slice(0,6).join(', ')
             +(cats.length>6?' and more':'');
         else {
@@ -2904,7 +2904,7 @@
             if(isFinite(v)&&(!top||v>top.v)) top={v:v,se:se.name,c:cats[j]};
           });
         });
-        if(top&&series.length&&!/^(pie|doughnut|waterfall)$/.test(a.ct||'')
+        if(top&&series.length&&!/^(pie|doughnut|waterfall)$/.test(ch.ct||'')
           &&!whole)
           bits.push('Highest: '+top.v+(top.c!=null?' ('+(series.length>1
             ?top.se+', ':'')+top.c+')':'')+'.');

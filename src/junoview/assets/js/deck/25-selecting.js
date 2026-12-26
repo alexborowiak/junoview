@@ -4132,13 +4132,15 @@
         if(!ca) return;
         if(ca.k==='chart'){
           menuHead(m,'chart');
+          /* the step of it that is on the slide (47c) */
+          var cv=chsView(ca);
           /* sixteen types are a gallery, not a list of rows */
           row('Chart type','',function(){
-            chartGalleryPop(ev,chartKindKey(ca),function(k){
-              chartSetKind(ca,k);markDirty();renderSlide();
+            chartGalleryPop(ev,chartKindKey(cv),function(k){
+              chartSetKind(cv,k);chsWrite(cv);markDirty();renderSlide();
               chartPaneSync(true);});},
             'Every type of chart, as a picture. This one is '
-            +chartKindName(ca).toLowerCase()+'.','plots');
+            +chartKindName(cv).toLowerCase()+'.','plots');
           row('Edit numbers','',function(){
             window.SemDeckChart.dataDlg(ci[0]);},
             'The chart’s numbers. Editing them unlinks it from its table.','pen');
@@ -4147,12 +4149,21 @@
             window.SemDeckChart.pane(true);},
             'Axes, labels, trend lines and series colours',
             'plots');
+          /* what it turns into, a click at a time */
+          if(chsOk()) row(chsOf(ca).length?'Its steps ('
+              +chsNo(ca,chsOf(ca).length)+')'
+              :'Turn into another chart on a click','',function(){
+              window.SemDeckChart.pane(true);
+              if(!chsOf(ca).length) chsAdd(ca);},
+            'Another type, other numbers or colours: the chart changes into '
+            +'them on a click','redo');
           /* asked of what is drawn, so the row says what it does for a
              chart that has no legend by itself */
-          var caN=chartShownSeries(ca).length,caL=chartLegendOn(ca,caN);
+          var caN=chartShownSeries(cv).length,caL=chartLegendOn(cv,caN);
           row(caL?'Hide the legend':'Show the legend','',
             function(){
-              chartLegendSet(ca,caN,caL?'':'bottom');
+              chartLegendSet(cv,caN,caL?'':'bottom');
+              chsWrite(cv);
               markDirty();renderSlide();chartPaneSync(true);},null,'eye');
           /* One click for the slow reveal. Assigning a build number to
              each series by hand is tedious, so the default order is the

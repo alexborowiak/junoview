@@ -400,6 +400,18 @@
           why:'Same as slide '+slideNo(seen[key])+'.'});
       } else seen[key]=si;
     });
+    /* --- 8. a chart whose steps are not what its code says now ---
+       Its table was read again, or its code was changed, and the code was
+       not run after: the show has the old numbers. */
+    (pres.slides||[]).forEach(function(sl,si){
+      (sl.annots||[]).forEach(function(a,i){
+        if(!a||a.hide||a.priv||!a.gen||!chcStale(a)) return;
+        out.push({sev:'warn',si:si,i:i,
+          head:'The steps of this chart are out of date',
+          why:'Its numbers or its code have changed since they were made. '
+            +'Run its code again.'});
+      });
+    });
     return out;
   }
   /* The whole review as one export. The .md carries both the lints and the
@@ -7046,7 +7058,7 @@
         /* A chart is drawn with the slide's own drawing, sized by its
            viewBox. Without a branch here a slide of one is an empty page in
            the strip, the sorter and a project's pictures. */
-        miniBox(d,a,'is-chart').appendChild(chartSvg(a,s));
+        miniBox(d,a,'is-chart').appendChild(chartSvg(chsStart(a),s));
         return;
       }
       if(a.k==='table'){
@@ -7291,7 +7303,8 @@
       return 'table';
     }
     /* and a slide of a chart by the chart's title, or its type */
-    var ch=(s.annots||[]).filter(function(a){return a.k==='chart';})[0];
+    var ch=chsStart((s.annots||[]).filter(function(a){
+      return a.k==='chart';})[0]);
     if(ch) return String(ch.title||'').trim()||chartKindName(ch);
     /* and a slide of code by its language */
     var cx=(s.annots||[]).filter(function(a){return a.k==='code';})[0];

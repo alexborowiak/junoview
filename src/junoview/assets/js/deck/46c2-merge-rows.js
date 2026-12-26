@@ -191,7 +191,11 @@
     if(a.k==='table') return (a.rows||[]).map(function(r){
       return (Array.isArray(r)?r:[]).join('\t');}).join('\n');
     if(a.k==='chart') return (a.series||[]).map(function(s){
-      return (s&&s.name||'series')+': '+((s&&s.ys)||[]).join(', ');}).join('\n');
+      return (s&&s.name||'series')+': '+((s&&s.ys)||[]).join(', ');})
+      .concat(chsGroups(a).map(function(g){
+        var k=g[g.length-1]+1;
+        return 'Step '+chsNo(a,k)+': '+chsSay(a,k);}),
+        a.gen?String(a.gen.src||''):[]).join('\n');
     return '';
   }
   /* a text box's words, a passage to a row */

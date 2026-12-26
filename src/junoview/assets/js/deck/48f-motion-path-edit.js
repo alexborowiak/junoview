@@ -775,6 +775,7 @@
       :(t?'This line is attached to an object and moves with it'
         :'Select something on the slide first');
     cdmSync(t,can&&!armed);
+    chsSync(t);
     var on=!!(t&&t.p)&&!armed,o=on?mopOpt(t.p):null;
     b.setAttribute('aria-pressed',on?'true':'false');
     var say=$('#anim-mop-say');

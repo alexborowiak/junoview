@@ -3835,9 +3835,12 @@
       return 'Table '+((a.rows||[]).length)+'\u00d7'
         +(((a.rows||[])[0]||[]).length);
     if(a.k==='arrow') return a.nohead?'Line':'Arrow';
-    if(a.k==='chart')
+    if(a.k==='chart'){            /* what is seen of it: 47c, 47e */
+      a=chsStart(a);
       return 'Chart \u2014 '+chartKindName(a).toLowerCase()+', '
-        +((a.series||[]).length)+' series';
+        +(a.series||[]).filter(function(se){return se&&!se.hide;}).length
+        +' series';
+    }
     if(a.k==='draw') return 'Drawing';
     if(a.k==='rect') return 'Shape — '+shpNameOf(a.shape||'rect').toLowerCase();
     return a.k;
@@ -3861,6 +3864,7 @@
     scrpane:'#cb-scripts',
     cwpane:'#cb-walk',
     cdmpane:'#anim-code',
+    chartpane:'#anim-steps',
     proofpane:'#lb-proof',
     valpane:'#lb-vals',
     jnpane:'#et-notes'};

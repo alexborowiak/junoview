@@ -280,9 +280,10 @@ Things that are load-bearing and easy to break by accident:
     out what `_inert` takes out, and seals a frame off from the page.
   - A text box's, a note's or a logbook's words: `sanitizeRich`
     (deck/15-annotations.js); an HTML box and a code box run in a sandboxed
-    frame with no origin of the app's (53d, 53c). A code animation runs
-    where a code box does, on Run only, and is kept and played as numbers
-    (48g).
+    frame with no origin of the app's (53d, 53c). A code animation (48g)
+    and a chart's steps written as code (47e) run where a code box does, on
+    Run only; what they answer is held to being numbers, names and known
+    settings, and that is what is kept and played.
   - TeX: MathJax with `ui/safe` (html/mathjax.html), which sets no
     `javascript:` link and no class, id or style of the page's own.
 - **The local server is not a web server.** It binds to localhost and guards

@@ -1732,8 +1732,13 @@
             /* the series a click reveals, which a hidden one is not and a
                type with none has none of */
             chartSeriesNames(a).forEach(function(nm,k){
-              row(base+k+1,[[nm,p.i]],'series',{sub:true,cur:cur2});
+              if(k<chsLead(a))
+                row(base+k+1,[[nm,p.i]],'series',{sub:true,cur:cur2});
             });
+            /* and then its steps (47c) */
+            for(var cs=1;cs<=chsClicks(a);cs++)
+              row(base+chsLead(a)+cs,[[chsSay(a,chsAfterClick(a,cs)),p.i]],
+                'step',{sub:true,cur:cur2});
           } else if(a.k==='code'){
             /* a walkthrough's steps; the first may have no click */
             cwOf(a).forEach(function(st,k){
@@ -1920,12 +1925,14 @@
          uses. Deleting `a.anim` does not make everything static: a flip
          book still steps, and a caption tied to a figure still waits for
          it, because neither is an `a.anim`. The flip book's own frames are
-         not deleted, since a flip book is content, not a reveal. */
+         not deleted, since a flip book is content, not a reveal, and nor
+         are the charts a chart turns into. */
       /* "Remove all" removes entrances, exits and movements. The flip
          book's pages stay, and the message names what actually remains. */
-      var n=0,nx=0,nm=0,nf=0,np=0;
+      var n=0,nx=0,nm=0,nf=0,np=0,cs=0;
       (s.annots||[]).forEach(function(a){
         if(!a) return;
+        if(chsClicks(a)) cs++;
         if(a.anim){delete a.anim;n++;}
         if(animOut(a)!=null){delete a.out;nx++;}
         if(a.motion){delete a.motion;delete a.mo;nm++;}
@@ -1939,7 +1946,8 @@
         toast(left
           ?('Nothing here is animated. The slide still takes '
             +left+' more click'+(left===1?'':'s')
-            +' for its flip book')
+            +(cs?' for the steps of its chart'+(cs===1?'':'s')
+              :' for its flip book'))
           :'Nothing on this slide is animated');
         return;
       }
@@ -1952,7 +1960,8 @@
       if(np) parts.push(np+(np===1?' motion path':' motion paths'));
       toast('Cleared '+parts.join(', ')
         +(left?(' — '+left+' click'+(left===1?'':'s')
-                +' left, stepping the flip book')
+                +(cs?' left, for the steps of its chart'+(cs===1?'':'s')
+                  :' left, stepping the flip book'))
               :' — everything is on the slide from the start'));
     });
     /* the effect buttons act on the selection, so they show the selected
@@ -1964,7 +1973,7 @@
        are judged again once. */
     var ANIM_COMES_GOES=['#anim-start-group','#anim-sequence-group',
       '#anim-textmode-group','#anim-casc-group','#anim-outwrap',
-      '#anim-mop-durcell','#anim-mop-waitcell'],
+      '#anim-mop-durcell','#anim-mop-waitcell','#anim-steps'],
       animJudging=false;
     function animShownSig(){
       return ANIM_COMES_GOES.map(function(id){

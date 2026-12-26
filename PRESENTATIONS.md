@@ -235,6 +235,75 @@ reads its place. It is on a click and has a duration, a start and a repeat, as
 a motion path does. In a `.pptx` it is a motion path, without its turns, sizes
 and fades.
 
+### Charts that turn into other charts
+
+A chart can have **steps**: on each click it turns into its next one. The bars
+become the points of a line, a category slides to its new place, a number
+counts up, and an axis stretches to its new range. A step can have another
+type, other numbers, another title, other colours or other axis limits.
+
+Select a chart and press **Animation > Chart steps** (or **Chart options**, or
+right-click it). **Add a step**, and everything under the row of steps changes
+that step alone. Press a number to look at a step, or **Play** to see them all.
+A step can wait for a click, come by itself, or run straight on from the one
+before it. A step keeps only what is different in it, so a number put right in
+the first chart is right in all of them.
+
+The show, the presenter's window, the Story, the scrolling page and an exported
+web page all play the change. A PDF has the last chart, or every one of them
+with *A page for each click*, and a saved video has the last. PowerPoint cannot
+turn one chart into another: it gets each as a chart of its own, one replacing
+the other on the click, and the export says so.
+
+### Chart steps written as code
+
+**Write them as code**, in the same row, makes the steps with a function you
+write in JavaScript or Python. Pick an example to start from (Change type,
+Build up, One at a time, Race, Turn a dial, Samples), or write your own:
+
+```python
+def steps(chart):
+    # how it arrives, and then what it is after each click
+    return [
+        chart,
+        dict(type="line"),
+        [dict(ylim=[0, top]) for top in (40, 60, 80)],
+    ]
+```
+
+In JavaScript it is `function steps(chart) { return [chart, { type: 'line' }]; }`.
+The list it returns is the charts the chart goes through: how it arrives, and
+then one for each click. A list inside the list plays through on one click, so a
+curve can build up or a value can sweep. A chart says only what is different
+from the one before it, with any of:
+
+| Key | What it is |
+| --- | --- |
+| `type` | `bar`, `hbar`, `line`, `area`, `scatter`, `pie`, `doughnut`, `hist`, `box` or `waterfall` |
+| `x`, `y` | the categories, and the numbers: a list, or one for each series by its name. A series that `y` leaves out is hidden |
+| `title`, `xlabel`, `ylabel` | words |
+| `xlim`, `ylim` | the lowest and the highest, such as `[0, 10]` |
+| `xlog`, `ylog`, `labels` | true or false |
+| `stack` | true, or `"percent"` |
+| `legend` | `"top"`, `"right"`, `"bottom"`, `"left"`, `"inside"` or false |
+| `colors` | a colour, or one for each series by its name |
+| `hide` | the names of the series not to draw |
+| `bins` | how many, on a histogram |
+| `seconds` | how long the change takes |
+| `after` | seconds it waits, to come with no click |
+
+`chart` is the chart as it was before any of this, with the same keys, so
+`chart.y` has its numbers to work from. What the presentation's code boxes have
+made is there by name, and Python can read the data folder. The code is not
+given the variables of a notebook, because Junoview does not run notebooks: a
+chart made from a notebook's table has that table's numbers.
+
+Run works the charts out once, in the same sealed-off place code boxes run, and
+keeps them with the chart. Presenting plays what was kept and runs nobody's
+code. The chart's own numbers are never changed by it, so it can always be run
+again, and the pane says when the numbers or the code have changed since the
+last run. **Remove code** leaves the steps to be changed by hand.
+
 Slide transitions and object builds are used in Present mode. Compatible
 build timing and transitions are also written to `.pptx`; effects without a
 direct PowerPoint equivalent are simplified and reported during export.

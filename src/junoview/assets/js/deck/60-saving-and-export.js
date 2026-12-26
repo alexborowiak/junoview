@@ -5124,8 +5124,12 @@
   /* Motion paths. A frame has each object where it ends. What moves to get
      there on its click says how (data-jv-p), and MOVE, the app's mopMove,
      plays it. One still going when the next click comes goes on in the
-     next frame. A step back, or a slide arrived at, plays none. */
-  function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE){
+     next frame. A step back, or a slide arrived at, plays none.
+     A chart that turns into another on its click (47c) has with it the
+     drawings it goes through and how long each change takes (data-jv-c);
+     MORPH and TWEEN are the app's chartMorph and chartTween, there when a
+     chart needs them. */
+  function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN){
     var d=W.document;
     NARR=NARR||{};
     [].forEach.call(d.querySelectorAll('[data-jv-img]'),function(im){
@@ -5284,6 +5288,14 @@
             going.push({i:e.getAttribute('data-idx'),m:m,t0:now});
             if(isFinite(long(m))) wait=Math.max(wait,long(m));
           });
+        });
+      if(step===1&&MORPH) [].forEach.call(box.querySelectorAll('[data-jv-c]'),
+        function(e){
+          var ms=JSON.parse(e.getAttribute('data-jv-c')),
+            was=e.querySelector('template').content.children;
+          MORPH(e,[].slice.call(was).concat(e.querySelector('.an-chartsvg')),
+            ms,0,TWEEN);
+          wait=Math.max(wait,ms.reduce(function(a,b){return a+b;},0));
         });
       going.forEach(function(g){
         if(now-g.t0>=long(g.m)) return;
@@ -5581,7 +5593,9 @@
         +JSON.stringify(pics).replace(/</g,'\\u003c')+','+JSON.stringify(narr)
         +','+(pres.auto&&pres.auto.on?1:0)+','+String(transDraw)+','
         +JSON.stringify(xfk?xfk+' '+transDefMs(xfk):'')+','
-        +String(mopMove)+');</scr'+'ipt>'+boardJs
+        +String(mopMove)+(root.querySelector('[data-jv-c]')
+          ?','+String(chartMorph)+','+String(chartTween):'')
+        +');</scr'+'ipt>'+boardJs
         /* The deck rides inside. Without it a standalone page is pictures
            of slides and cannot be opened for editing again. It is the same
            data block a .junoview.html carries, so Open a file takes it too,
@@ -6359,10 +6373,11 @@
             return a.align||m.align||'';}),
           font:fontPpt(a.font||look.font)});
       } else if(a.k==='chart'){
-        /* the numbers travel (chartSpecItem, 47b) */
-        var cit=chartSpecItem(a,look,note);
-        ['x','y','w','h'].forEach(function(k){cit[k]=box[k];});
-        items.push(cit);
+        /* the numbers travel (chartSpecItem, 47b), and those of each chart
+           it turns into (47c) */
+        chsPptx(a,s,look,note).forEach(function(cit){
+          ['x','y','w','h'].forEach(function(k){cit[k]=box[k];});
+          items.push(cit);});
       } else if(a.k==='flip'){
         /* The frame this exported page is for. pptxItems is handed the
            slide plus, for an exploded page, which frame it represents, so
@@ -6937,6 +6952,8 @@
       +' with a blur, a sharpen or a see-through colour (drawn into the picture)');
     if(note.bands) lost.push(note.bands+' confidence band'
       +(note.bands===1?'':'s')+' (line only)');
+    if(note.steps) lost.push(note.steps+' chart step'
+      +(note.steps===1?'':'s')+' (one chart replaces another, all at once)');
     /* builds travel; what is still approximate is the entrance on the two
        effects PowerPoint spells differently */
     var soft=0;
