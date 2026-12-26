@@ -3512,6 +3512,20 @@
     host.remove();
     return el;
   }
+  /* MathJax writes the rule of a symbol when it first draws one, which can
+     be after the window took the page's CSS: its own copy is kept up */
+  function presMathsCss(doc){
+    var st=document.getElementById('MJX-CHTML-styles');
+    var n=st&&st.sheet?st.sheet.cssRules.length:0;
+    if(!n||doc._jvMjx===n) return;
+    doc._jvMjx=n;
+    var to=doc.getElementById('jvp-mjx');
+    if(!to){
+      to=doc.createElement('style');to.id='jvp-mjx';
+      doc.head.appendChild(to);
+    }
+    to.textContent=styleText(st);
+  }
   function presenterPush(){
     if(!presWin||presWin.closed){presWin=null;return;}
     var doc=presWin.document;
@@ -3561,6 +3575,7 @@
       var node=(!over&&pr[1]>=0&&pr[1]<n)
         ?buildSlideNode(pr[1],true,pr[2]):null;
       if(node){
+        presMathsCss(doc);
         var im=doc.importNode(node,true);
         box.appendChild(im);
         /* the node is built 540 tall so its percentage geometry has
@@ -4832,7 +4847,9 @@
     if(sl.layout==='title'){on.push(sl.title||'');on.push(sl.sub||'');}
     (sl.annots||[]).forEach(function(a){
       if(!a||a.hide) return;
-      if(a.k==='text'&&a.text) on.push(a.text);
+      /* and those of what it turns into (47f) */
+      if(a.k==='text'||a.k==='rect') stpTexts(a).forEach(function(t){
+        if(t[1]) on.push(t[1]);});
       if(a.k==='table'&&Array.isArray(a.rows))
         a.rows.forEach(function(r){
           (r||[]).forEach(function(c){

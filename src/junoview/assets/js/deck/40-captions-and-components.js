@@ -241,8 +241,14 @@
     var r=layer?annotBoxPct(layer,s2,i):null;
     var w=r?(r.r-r.l):(a.w||0),h=r?(r.b-r.t):(a.h||0);
     var absX=r?r.l:(a.x||0),absY=r?r.t:(a.y||0);
-    if(!an||!ANCHORS[an]) delete a.anch; else a.anch=an;
-    anchorSet(a,absX,absY,w,h);
+    function to(o){if(!an||!ANCHORS[an]) delete o.anch; else o.anch=an;}
+    var goes=stpHas(a)&&chsOf(a).length;
+    /* one that is elsewhere after a click (47f) stays there too */
+    if(goes) stpEvery(a,function(v){
+      var t=v.h||v.fh||h,p=anchorPos(v,v.w,t);
+      to(v);anchorSet(v,p.x,p.y,v.w,t);});
+    to(a);
+    if(!goes) anchorSet(a,absX,absY,w,h);
     markDirty();
     if(layer){renderAnnots(layer,s2);paintSel(layer);}
     toast(an&&ANCHORS[an]?('Pinned to '+ANCHORS[an][0].toLowerCase())
@@ -959,7 +965,7 @@
     'paths',                                              /* animation paths */
     'fb','fbf','fbm','tie','c1','c2','anch','hide','lid','lnk','lbl'];
   function cmpSeed(src,it){
-    var a=src?deep(src):{};
+    var a=src?deep(src.stp?stpBare(src):src):{};
     refStripEq(a,function(){return true;});   /* numbered, unlabelled */
     CMP_NOT_COPIED.forEach(function(p){delete a[p];});
     /* a linked set's members may be different kinds; a clone is the kind
@@ -1131,7 +1137,8 @@
     delete def.link;
     if(!cmpHasPlace(def)){delete def.x;delete def.y;}
     var gained=def.links.some(function(k){return !was[k];});
-    var n=gained?cmpPush(id,si,inst,true):0;
+    var n=gained?stpBareFor(function(){
+      return cmpPush(id,si,inst,true);}):0;
     markDirty();
     if(typeof showFmt==='function') showFmt();
     return n;
@@ -1214,7 +1221,8 @@
       if(seen[key]||!cmpStore()[a.cmp]) return;
       seen[key]=1;
       cmpFollowing=true;
-      try{cmpPush(a.cmp,cur,a.cinst,true);}
+      /* what the clones take is the object, not the step it is at */
+      try{stpBareFor(function(){cmpPush(a.cmp,cur,a.cinst,true);});}
       finally{cmpFollowing=false;}
     });
   }
@@ -3863,24 +3871,24 @@
       .replace(/\\([A-Za-z]+)/g,function(m,w){return EQ_UNI[w]||w;})
       .replace(/\\;/g,' ').replace(/\\/g,'')+'</span>';
   }
+  /* an inline one's dollars touch it, as the one rule asks (texFind):
+     "$ x = 2 $" is words */
+  function eqWrap(tex,display){
+    return display?('$$ '+tex+' $$'):('$'+tex+'$');
+  }
+  /* pull the LaTeX back out of a stored text item */
+  function eqUnwrap(t){
+    var m=/^\s*\$\$([\s\S]*)\$\$\s*$/.exec(t||'');
+    if(m) return {tex:m[1].trim(),display:true};
+    m=/^\s*\$([\s\S]*)\$\s*$/.exec(t||'');
+    if(m) return {tex:m[1].trim(),display:false};
+    return {tex:(t||'').trim(),display:true};
+  }
   (function(){
     var dlg=$('#eq-dlg'); if(!dlg) return;
     var src=$('#eq-src'),prev=$('#eq-prev'),warn=$('#eq-warn'),
         pal=$('#eq-pal'),disp=$('#eq-display');
     var editIdx=null,prevT=null;
-    /* an inline one's dollars touch it, as the one rule asks (texFind):
-       "$ x = 2 $" is words */
-    function wrap(tex,display){
-      return display?('$$ '+tex+' $$'):('$'+tex+'$');
-    }
-    /* pull the LaTeX back out of a stored text item */
-    function unwrap(t){
-      var m=/^\s*\$\$([\s\S]*)\$\$\s*$/.exec(t||'');
-      if(m) return {tex:m[1].trim(),display:true};
-      m=/^\s*\$([\s\S]*)\$\s*$/.exec(t||'');
-      if(m) return {tex:m[1].trim(),display:false};
-      return {tex:(t||'').trim(),display:true};
-    }
     /* The editor adds the dollars itself, so dollars typed by the user are
        absorbed: the LaTeX inside is kept, and $$ ticks display style.
        Otherwise a typed "$$ ... $$" would be stored as '$$ $$x^2$$ $$' and
@@ -3888,7 +3896,7 @@
     function absorb(){
       var v=src.value;
       if(!/^\s*\$/.test(v)||!/\$\s*$/.test(v)) return;
-      var u=unwrap(v);
+      var u=eqUnwrap(v);
       if(u.tex===v.trim()) return;
       src.value=u.tex;disp.checked=u.display;
     }
@@ -3897,7 +3905,7 @@
       prevT=setTimeout(function(){
         absorb();
         var tex=src.value.trim();
-        prev.textContent=tex?wrap(tex,disp.checked):'';
+        prev.textContent=tex?eqWrap(tex,disp.checked):'';
         /* MathJax is loaded on first need now (app.js jvMath): a page
            whose notebooks hold no maths fetches it here, the first time
            the editor opens, and the preview waits for it */
@@ -4032,7 +4040,7 @@
       inlineAt=(editIdx==null&&at)?at:null;
       var s2=pres.slides[cur];
       var a=(editIdx!=null)?(s2.annots||[])[editIdx]:null;
-      var u=a?unwrap(a.text):{tex:'',display:!inlineAt};
+      var u=a?eqUnwrap(a.text):{tex:'',display:!inlineAt};
       /* with the caret in an equation in the words, that equation opens,
          and Update puts it back in its place */
       if(inlineAt&&inlineAt.o&&typeof keptBox==='function'){
@@ -4086,7 +4094,7 @@
         toast('A label is letters, numbers and : . _ / + - with no spaces, like eq:energy',6000);
         lbl2.focus();return;
       }
-      var txt=wrap(tex,disp.checked);
+      var txt=eqWrap(tex,disp.checked);
       /* into the words, at the caret */
       if(inlineAt){
         var at=inlineAt;inlineAt=null;close();

@@ -667,7 +667,8 @@
      back spliced with someone else's. `d`: the live deck, when it is
      not the one on screen. */
   function liveScreen(op,pre,mine,d){
-    d=d||pres;
+    stpBareFor(function(){livePutOn(op,pre,mine,d||pres);});}
+  function livePutOn(op,pre,mine,d){
     if(!liveIsField(op)){liveApply(d,op);return;}
     var h=liveHost(d,op);
     if(!h) return;
@@ -1186,7 +1187,7 @@
     if(L.busy){L.again=true;return;}
     if(L.rev<L.waitRev){livePushTimer=setTimeout(livePush,60);return;}
     liveNameObjects(P);
-    var ops=liveOps(L.base,P);
+    var ops=stpBareFor(function(){return liveOps(L.base,P);});
     if(ops===null) return livePushWhole(tries);
     /* never undo a change held back from the slide being typed on */
     if(L.held.length) ops=ops.filter(function(op){
@@ -2688,7 +2689,7 @@
           var got=JSON.parse(t),on=!!(pres&&pres.name===L.name);
           got.forEach(function(op){
             liveApply(L.base,op);
-            if(on) liveApply(pres,op);
+            if(on) stpBareFor(function(){liveApply(pres,op);});
           });
           if(on) liveRedraw(true,true);
           liveFollowApply();

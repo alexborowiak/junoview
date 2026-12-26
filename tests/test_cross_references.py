@@ -517,6 +517,7 @@ def test_a_label_minted_in_a_closed_file_is_read_again():
     refIndex and refLabelClosed over stand-ins for what they read.)"""
     got = _run_fns(("refIndex", "refForget", "refLabelClosed"), r"""
 var deckGen=0,refBusy=false,pres={name:'Intro',slides:[]};
+function stpBareFor(fn){return fn();}
 var refOpenMemo=null,refMemMemo={},refIdxMemo=null;
 var MEM={here:'Intro',names:['Intro','Methods'],ro:{},short:{},bn:'P',
   roHere:false};
@@ -556,6 +557,7 @@ console.log('@'+JSON.stringify([hit,!!before.byName['fig:ice'],
 
 FOLDER_MOVE_STAND_INS = r"""
 var deckGen=0,refBusy=false,pres={name:'Intro',slides:[]},cur=0;
+function stpBareFor(fn){return fn();}
 var refOpenMemo=null,refMemMemo={},refIdxMemo=null,folderMoved=[];
 var MEM={here:'Intro',names:['Intro','Methods','Results'],ro:{},short:{},
   bn:'P',roHere:false};

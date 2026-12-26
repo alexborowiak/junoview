@@ -69,7 +69,10 @@ def test_powerpoint_gets_the_numbers_not_a_picture():
     the slide's ink (chart text on a dark slide must not leave black).
     The writer's bytes are proven in test_pptx_bytes.py."""
     out = _out()
-    assert "var cit=chartSpecItem(a,look,note);" in out
+    # one item, or one for each chart it turns into (47c-chart-steps.js)
+    assert "chsPptx(a,s,look,note).forEach(function(cit){" in out
+    assert ("return [chartSpecItem(chsAt(a,chsAfterClick(a,n)),look,note)];"
+            in out)
     assert "return {t:'chart'," in out
     assert "ink:look.chartInk,grid:look.axis," in out
     pptx = assets.pptx_js()

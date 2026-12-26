@@ -105,7 +105,7 @@
     fit:'AutoFit',colours:'code colours',place:'moved',size:'resized',
     turn:'turned or flipped',out:'how the object leaves',
     'in':'how the object arrives',motion:'movement',focus:'focus',
-    path:'motion paths',
+    path:'motion paths',step:'what it turns into',
     lnk:'links to other objects',click:'click action',clone:'clone set',
     cap:'caption',note:'linked note',name:'name',alt:'alt text',
     dec:'decorative',lock:'lock',hide:'hidden',priv:'private',lbl:'label',
@@ -191,7 +191,11 @@
     if(a.k==='table') return (a.rows||[]).map(function(r){
       return (Array.isArray(r)?r:[]).join('\t');}).join('\n');
     if(a.k==='chart') return (a.series||[]).map(function(s){
-      return (s&&s.name||'series')+': '+((s&&s.ys)||[]).join(', ');}).join('\n');
+      return (s&&s.name||'series')+': '+((s&&s.ys)||[]).join(', ');})
+      .concat(chsGroups(a).map(function(g){
+        var k=g[g.length-1]+1;
+        return 'Step '+chsNo(a,k)+': '+chsSay(a,k);}),
+        a.gen?String(a.gen.src||''):[]).join('\n');
     return '';
   }
   /* a text box's words, a passage to a row */

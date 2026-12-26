@@ -31,9 +31,10 @@
   var TEXT_BY=[['','All at once'],['para','Bullet by bullet'],
     ['sent','Sentence by sentence']];
   /* what this box is split into, or '' -- one reader, so a stray value
-     from a hand-edited deck can never reach the splitter */
+     from a hand-edited deck can never reach the splitter. Words that turn
+     into others on their clicks (47f) arrive together. */
   function textBy(a){
-    if(!a||a.k!=='text'||!a.anim) return '';
+    if(!a||a.k!=='text'||!a.anim||(a.states&&chsOf(a).length)) return '';
     var by=a.anim.by;
     return (by==='para'||by==='sent')?by:'';
   }

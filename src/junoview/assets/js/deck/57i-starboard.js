@@ -930,6 +930,7 @@
       } else {
         if(isFinite(a.x)) a.x+=dx;
         if(isFinite(a.y)) a.y+=dy;
+        if(a.states) stpShift(a,dx,dy);
       }
     });
     setTimeout(function(){if(isStarboard()&&mode==='edit') renderSlide();},0);
