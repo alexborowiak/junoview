@@ -951,6 +951,9 @@ def test_text_runs_down_both_sides_of_a_picture(page):
     stored text; Backspace beside the jump takes the letter before it;
     Largest side only puts the text on one side again."""
     pg, ctx, errors = page
+    # autosave off: a save closes the undo step of the words being typed, so
+    # one that fell due in the middle of the typing below would split it
+    pg.evaluate("document.getElementById('sv-am-off').click()")
     _new_logbook(pg)
     for k in range(7):
         pg.keyboard.type(f"Para {k} alpha bravo charlie delta echo foxtrot. " * 7)
@@ -994,16 +997,23 @@ def test_text_runs_down_both_sides_of_a_picture(page):
     assert pg.evaluate(
         "document.querySelector('.lb-live .lb-tx').textContent") == before
     assert pg.evaluate(_WORDS_UNDER)[0] == 0
-    # Backspace just past a jump takes the letter before it
-    was = pg.evaluate("""() => {const g=document.querySelector('.lb-live lb-gap');
-      const r=document.createRange();r.setStartAfter(g);r.collapse(true);
+    # Backspace just past a jump takes the letter before it, and only that.
+    # The whole text is compared, not the piece in front of the jump: the
+    # letter is the space between two words, and the jump moves on past the
+    # word they make when that fits in front of the picture
+    was, at = pg.evaluate("""() => {const tx=document.querySelector('.lb-live .lb-tx');
+      const g=tx.querySelector('lb-gap'),r=document.createRange();
+      r.setStart(tx,0);r.setEndBefore(g);const at=r.toString().length;
+      r.setStartAfter(g);r.collapse(true);
       const s=getSelection();s.removeAllRanges();s.addRange(r);
-      return g.previousSibling.nodeValue;}""")
+      return [tx.textContent,at];}""")
     pg.keyboard.press("Backspace")
     time.sleep(0.5)
-    now = pg.evaluate("document.querySelector('.lb-live lb-gap')"
-                      ".previousSibling.nodeValue")
-    assert now == was[:-1], (was[-8:], now[-8:])
+    now = pg.evaluate("document.querySelector('.lb-live .lb-tx').textContent")
+    assert now == was[:at - 1] + was[at:], (was[at - 8:at + 8], now[at - 8:at + 8])
+    # ...and the text still jumps the picture, with words on both sides of it
+    under, left, right = pg.evaluate(_WORDS_UNDER)
+    assert under == 0 and left > 20 and right > 20, (under, left, right)
     pg.keyboard.press("Escape")
     time.sleep(0.6)
     stored = _deck(pg, "JSON.stringify(p.flow)")
