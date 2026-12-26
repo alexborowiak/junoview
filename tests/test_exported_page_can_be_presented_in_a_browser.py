@@ -123,6 +123,12 @@ def test_the_exported_page_presents_click_by_click(open_deck):
     assert s3["seen"] == {"Picture slide": True}
     assert s3["num"] == "2 / 2"
     assert s4["num"] == "2 / 2"             # the end stays at the end
+    # ...and the slide there is not drawn (and played) again
+    kept = "document.querySelector('#jv-show .print-page').kept"
+    p2.evaluate(kept + "=1")
+    p2.keyboard.press("ArrowRight")
+    p2.wait_for_timeout(300)
+    assert p2.evaluate(kept) == 1
     box = p2.evaluate("""(()=>{const r=document.querySelector('#jv-show .print-page')
       .getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,
       innerWidth,innerHeight];})()""")

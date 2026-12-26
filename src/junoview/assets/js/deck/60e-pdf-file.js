@@ -129,7 +129,7 @@
     if(!spStart()) return Promise.resolve(null);
     var unit=isStarboard()?'board':spWord();
     if(!ents.length){
-      toast('Those '+unit+'s are hidden, or versions of another '+unit,6000);
+      spNone();
       return Promise.resolve(null);
     }
     spBusy=true;

@@ -106,11 +106,11 @@
           /* The original moves with the picture. Only a.src was replaced, so
              a.okey would go on naming the bytes of the file as first
              inserted, and every export that swaps originals in would put
-             the old picture on the page. */
+             the old picture on the page. The old bytes stay in the store:
+             Undo brings back the picture they belong to. */
           var was=e.a.okey;
           if(r.full&&r.full!==src) keepOriginal(e.a,r.full);
           else if(was) delete e.a.okey;
-          if(was&&was!==e.a.okey){try{idbDel(was);}catch(err){}}
         }).catch(function(){
           lost.push({si:e.si,name:e.a.fname||'a picture'});
         });
@@ -880,7 +880,7 @@
     if(ar&&lr&&lr.height){h=w*(lr.width/lr.height)*ar;}
     h=Math.max(8,Math.min(86,h));
     s.annots=s.annots||[];
-    var at=roomSpot(w,h);
+    var at=(typeof sbDropTake==='function'&&sbDropTake(w,h))||roomSpot(w,h);
     var img={k:'image',x:at.x,y:at.y,w:at.w,h:at.h,src:src};
     /* the link, when the browser gave us a real handle to keep */
     if(link&&link.key){img.fkey=link.key;img.fname=link.name||'';}
@@ -1527,7 +1527,7 @@
      room for `kind`. A brand kit's logo is not put in one. */
   function panelWaiting(kind){
     var s=pres.slides[cur],an=(s&&s.annots)||[];
-    function ok(a){return !!a&&a.k==='cell'&&!a.ref&&!a.hidden;}
+    function ok(a){return !!a&&a.k==='cell'&&!a.ref&&!a.hide;}
     var on=typeof selAnnot==='number'?an[selAnnot]:null;
     if(ok(on)) return on;
     return an.filter(function(a){
@@ -2910,11 +2910,11 @@
     var hc=(wc/100*pw*(hmm/wmm))/ph*100;
     if(hc>60){hc=60;wc=(hc/100*ph*(wmm/hmm))/pw*100;}
     var gap=2,x,y,side;
-    if(ax+aw+gap+wc<=100){x=ax+aw+gap;side='right';}
+    if(isStarboard()||ax+aw+gap+wc<=100){x=ax+aw+gap;side='right';}
     else if(ax-gap-wc>=0){x=ax-gap-wc;side='left';}
     else {x=Math.max(0,Math.min(100-wc,ax));side='below';}
     y=(side==='below')?Math.min(100-hc,ay+ah+gap)
-      :Math.max(0,Math.min(100-hc,ay+ah/2-hc/2));
+      :pageKeep(ay+ah/2-hc/2,0,100-hc);
     var rx=ax+aw*win.x/100,ry=ay+ah*win.y/100,rw=aw*win.w/100,rh=ah*win.h/100;
     var col='#39a9c0';
     var outline={k:'rect',x:rx,y:ry,w:rw,h:rh,color:col};
@@ -3526,6 +3526,8 @@
        only after the last is it the next slide. Outside the show both are
        drawn whole. */
     var inShow=(mode==='view');
+    /* past the last slide the room has the end screen, and so has this */
+    var over=inShow&&showEndIs();
     var stops=inShow?slideStops(sl):0;
     var rvNow=inShow?revealCount:null;
     var nextClick=inShow&&revealCount<stops;
@@ -3539,14 +3541,14 @@
        the main thread the audience's screen runs on. */
     var nb=doc.getElementById('jvp-now'),xb=doc.getElementById('jvp-next');
     var pairKey=[cur,next,n,filmGen,deckGen,deckViewGen,rvNow,nextClick,
-      inkSig,
+      inkSig,over,
       nb?nb.clientWidth+'x'+nb.clientHeight:'',
       xb?xb.clientWidth+'x'+xb.clientHeight:''].join('|');
     var samePair=(doc._jvPair===pairKey&&doc._jvPres===pres);
     doc._jvPair=pairKey;doc._jvPres=pres;
     /* the two slide previews */
     var nlab=doc.getElementById('jvp-nextlab');
-    if(nlab) nlab.textContent=nextClick
+    if(nlab) nlab.textContent=over?'next leaves the show':nextClick
       ?('next click \u2014 '+(revealCount+1)+' of '+stops):'next slide';
     if(!samePair) [['jvp-now',cur,rvNow],
       ['jvp-next',nextClick?cur:next,nextClick?revealCount+1:(inShow?0:null)]]
@@ -3556,7 +3558,8 @@
       box.innerHTML='';
       /* The presenter view is the private one: the same slide is drawn
          twice, and only this copy carries the speaker's notes. */
-      var node=(pr[1]>=0&&pr[1]<n)?buildSlideNode(pr[1],true,pr[2]):null;
+      var node=(!over&&pr[1]>=0&&pr[1]<n)
+        ?buildSlideNode(pr[1],true,pr[2]):null;
       if(node){
         var im=doc.importNode(node,true);
         box.appendChild(im);
@@ -3583,15 +3586,21 @@
           im.appendChild(sv);
         }
       }
-      else box.innerHTML='<div class="jvp-end">End of the show</div>';
+      else if(!over||pr[0]==='jvp-now')
+        box.innerHTML='<div class="jvp-end">End of the show</div>';
     });
     var nt=doc.getElementById('jvp-notes');
     /* Markdown, through the same notesHtml the editor previews. It
        escapes first and whitelists URL schemes, which makes it safe to
        show a deck that came from someone else. */
-    if(nt) nt.innerHTML=(sl.notes||'').trim()
-      ?notesHtml(sl.notes)
-      :'<p class="jvp-nonotes">No notes</p>';
+    if(nt){
+      nt.innerHTML=(sl.notes||'').trim()
+        ?notesHtml(sl.notes)
+        :'<p class="jvp-nonotes">No notes</p>';
+      /* another slide's notes start at their top */
+      var ntAt=(pres.name||'')+'|'+cur;
+      if(doc._jvNotesAt!==ntAt){doc._jvNotesAt=ntAt;nt.scrollTop=0;}
+    }
     var ct=doc.getElementById('jvp-count');
     if(ct) ct.textContent=(shownAt>=0?shownAt+1:0)+' / '+shown.length
       +(stops?', click '+revealCount+' of '+stops:'');
@@ -3848,6 +3857,11 @@
       +'<button class="jvp-b" id="jvp-gridx">Close</button></div>'
       +'<div class="jvp-cells" id="jvp-cells"></div></div>'
       +'</body></html>';
+  }
+  /* the window ends with the show, and with the page that drives it */
+  function presenterClose(){
+    if(presWin&&!presWin.closed) try{presWin.close();}catch(e){}
+    presWin=null;
   }
   function openPresenter(){
     if(presWin&&!presWin.closed){presWin.focus();presenterPush();return;}
@@ -4121,7 +4135,12 @@
       else if(e.key==='ArrowLeft'||e.key==='PageUp'||(pk&&e.key==='ArrowUp')){
         e.preventDefault();send({jv:'cmd',do:'prev'});}
     });
-    w.addEventListener('beforeunload',function(){presWin=null;});
+    w.addEventListener('beforeunload',function(){
+      /* what it was pointing with goes from the room's screen too */
+      if(ptool) setPtool(ptool);
+      presWin=null;
+    });
+    window.addEventListener('pagehide',presenterClose);
     /* The window may be dragged to another screen and made full size
        after the slides were scaled for its opening size. presenterPush
        redraws the pair when its boxes change size; waiting until the
@@ -4541,14 +4560,18 @@
      would be the same write. A section needs no such distinction, since
      nothing sits above it, so setSectionTrans still deletes. */
   function setTrans(i,kind){
-    var sl=(pres.slides||[])[i]; if(!sl) return;
-    if(kind==null) delete sl.trans; else sl.trans=String(kind);
+    var ix=filmMeant(i),n=ix.length;
+    if(!(pres.slides||[])[i]) return;
+    ix.forEach(function(k){
+      var sl=pres.slides[k];
+      if(kind==null) delete sl.trans; else sl.trans=String(kind);});
     markDirty();
     if(typeof transRibbonSync==='function') transRibbonSync();
     toast(kind==null
-      ?('This slide uses its section’s animation: '
-        +transLabel(transFor(i)).toLowerCase())
-      :('Slide animation: '+transLabel(kind).toLowerCase()));
+      ?((n>1?n+' slides use their':'This slide uses its')
+        +' section’s transition: '+transLabel(transFor(i)).toLowerCase())
+      :('Slide transition'+(n>1?', '+n+' slides':'')+': '
+        +transLabel(kind).toLowerCase()));
     if(i===cur) transPreview();
   }
   /* ---- The ribbon's controls for the above ----
@@ -5165,6 +5188,34 @@
       try{return JSON.parse(t);}catch(e){return null;}
     }).catch(function(){return null;});
   }
+  /* A copy of presentation `name` that is about to be lost from where it
+     was (its file, changed elsewhere, is written again; a newer file takes
+     its place), kept among its versions: on a branch of its own, `br`, or
+     where the presentation is in its history, unless the last version is
+     that very copy. Not through the queue (histRun): a save waits for
+     this, and the queue may be waiting for that save. */
+  function histKeepCopy(name,deck,br){
+    var K=vsKey(name),d=normPres(deep(deck));
+    d.name=name;
+    var txt=JSON.stringify(d);
+    return vsTake(K).then(function(){return vsPack(txt,true);})
+      .then(function(pk){
+        return vsIndex(K).then(function(rec){
+          var at=rec.ptr&&rec.ptr.h,last=rec.ix[rec.ix.length-1];
+          var e={id:'v'+(Date.now().toString(36))
+            +Math.random().toString(36).slice(2,5),at:Date.now(),
+            why:'saved',n:d.slides.length,len:txt.length};
+          if(rec.ix.some(function(x){return x.id===at;})){
+            e.p=at;
+            if(br||rec.ptr.br) e.br=br||rec.ptr.br;
+          }
+          return (br||!last?Promise.resolve(false):vsIs(K,last.id,pk,txt))
+            .then(function(same){
+              return same?null:vsAdd(K,[{e:e,pk:pk}],{sort:true});});
+        });
+      }).then(function(){
+        if(pres&&pres.name===name) hfLoad(name);});
+  }
   /* A deleted presentation's history goes with it. Kept under its name,
      it would become the history of the next presentation given that name
      (New picks the first free "presentation-N"), whose History would list
@@ -5580,8 +5631,10 @@
     });
     return out;
   }
-  /* put what a file carries into this browser's history of `name` */
-  function hfAdopt(name,h){
+  /* put what a file carries into this browser's history of `name`.
+     `stay`: the presentation here is not the file's, so it stays where it
+     is in its history */
+  function hfAdopt(name,h,stay){
     if(!name||!h||typeof h!=='object'||!Array.isArray(h.versions))
       return Promise.resolve(0);
     return histRun(function(){
@@ -5635,6 +5688,7 @@
           return vsAdd(K,items,{sort:true,ptr:function(ptr,byId){
             /* where the deck is: the file's place when it is the newer
                (the deck that opens is the file's), else as it was */
+            if(stay&&ptr) return ptr;
             var mine=ptr&&byId[ptr.h],theirs=byId[h.head];
             return (theirs&&(!mine||theirs.at>mine.at))
               ?{h:theirs.id,br:typeof h.br==='string'?h.br:(theirs.br||'')}

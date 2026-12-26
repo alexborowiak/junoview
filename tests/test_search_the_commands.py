@@ -104,3 +104,86 @@ def test_a_control_of_another_kind_of_file_is_no_command():
     idx = js.split("  function cmdIndex(){")[1].split("\n  }\n")[0]
     assert idx.index("var g=cmdGroupOf(b);") < idx.index(
         "if(cmdOtherKind(b,g)) return;") < idx.index("if(!cmdLive(b)){")
+
+
+def _run(names, body):
+    """the search's own functions, over small stand-ins"""
+    import json
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    import pytest
+
+    from helpers_js import js_engine, lift_fn
+
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    js = assets.load("js/deck/58-command-search.js")
+    code = "\n".join(lift_fn(js, n) for n in names) + "\n" + body
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "run.js"
+        p.write_text(code, encoding="utf-8")
+        r = subprocess.run(cmd + [str(p)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=60)
+        assert r.returncode == 0, r.stderr[:2000]
+        return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_a_button_with_a_sign_on_it_goes_by_its_name():
+    """Bold's button says B and Superscript's x2: a sign that short is no
+    name to search for, so the name is what a screen reader is told, or the
+    start of the button's tip"""
+    got = _run(["cmdLabel"], """
+      function $$(){return [];}
+      function b(t,title,aria){return {title:title||'',
+        getAttribute:function(){return aria||null;},
+        cloneNode:function(){return {textContent:t};}};}
+      console.log(JSON.stringify([
+        b('B','Bold'),b('A+','Bigger text'),
+        b('x2','Superscript: raise the highlighted characters (Ctrl+Shift+=)'),
+        b('','Rotate right (Ctrl+R)'),b('','Undo (Ctrl+Z)','Undo'),
+        b('Flip \u25be','Flip or turn it'),b('90'),b('Table\u2026','x')
+      ].map(cmdLabel)));""")
+    assert got == ["Bold", "Bigger text", "Superscript", "Rotate right",
+                   "Undo", "Flip", "90", "Table"]
+
+
+def test_what_people_type_finds_the_command():
+    """"add a table" is Insert's Table, words side by side rank above the
+    same words apart, and Undo with nothing to undo stays first, greyed, so
+    that Enter never runs the next one found"""
+    got = _run(["cmdNear", "cmdFuzzy", "cmdMatch"], """
+      function c(lab,where,words,need){return {label:lab,lab:lab.toLowerCase(),
+        where:where,need:need||'',
+        hay:(lab+' '+where+' '+(words||'')).toLowerCase()};}
+      var idx=[c('Table','Text','insert table'),c('Chart','Insert'),
+        c('Match slide','Design','copy the layout to a slide'),
+        c('Duplicate','Home','duplicate slide copy slide'),
+        c('Clear all output','Code','undo puts it back'),
+        c('Undo','Bottom bar','','Nothing to undo'),
+        c('The page','View')];
+      console.log(JSON.stringify(['add a table','insert the chart',
+        'make a chart','copy slide','undo','the'].map(function(q){
+          return cmdMatch(q,idx).map(function(h){return h.label;});})));""")
+    assert got[0] == ["Table"]
+    assert got[1][0] == got[2][0] == "Chart"
+    assert got[3][:2] == ["Duplicate", "Match slide"]
+    assert got[4][0] == "Undo"
+    # a small word alone is still looked for
+    assert "The page" in got[5]
+
+
+def test_every_search_word_belongs_to_a_control_that_exists():
+    """words listed for a button that does not exist find nothing"""
+    import re
+
+    js = assets.load("js/deck/58-command-search.js")
+    ids = re.findall(r"^\s*'([\w-]+)':|',\s*'([\w-]+)':",
+                     js.split("var CMD_ALIASES={")[1].split("\n  };")[0], re.M)
+    there = (assets.deck_html() + assets.load("html/page.html")
+             + assets.deck_js().split("var CMD_ALIASES={")[0])
+    gone = [a or b for a, b in ids if (a or b) not in there]
+    assert not gone

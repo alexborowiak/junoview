@@ -33,8 +33,11 @@ def test_slide_shortcuts_defer_to_an_object_selection(out):
     assert ("        else if(slideCut(cur)){\n"
             "          e.preventDefault();}") in out
     # Delete takes the slide only when a thumbnail was chosen last (a guide
-    # box pressed last goes before anything: 00 gbDeletePicked)
+    # box pressed last goes before anything: 00 gbDeletePicked; a block of
+    # cells picked in a table loses its words, not the table: 21
+    # tblBlockClear)
     assert ("        if(typeof gbDeletePicked==='function'&&gbDeletePicked()){}\n"
+            "        else if(tblBlockClear()){}\n"
             "        else if(selIdxs().length) deleteSel();\n"
             "        else if((selAnnot==='t'||selAnnot==='s')&&dS){") in out
     assert ("        else if(slidePicked){\n"

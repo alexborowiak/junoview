@@ -99,8 +99,8 @@
     s.annots=s.annots||[];
     var pg=pageOf(s),ratio=pg.mm[0]/pg.mm[1];
     var n=list.length,cols=Math.min(3,n),w=n===1?42:n===2?42:29,gap=3;
-    var x0=n===1?(at?Math.max(1,Math.min(99-w,at.x-w/2)):29)
-      :(100-(w*cols+gap*(cols-1)))/2,y0=at&&n===1?Math.max(2,Math.min(80,at.y)):14;
+    var x0=n===1?(at?pageKeep(at.x-w/2,1,99-w):29)
+      :(100-(w*cols+gap*(cols-1)))/2,y0=at&&n===1?pageKeep(at.y,2,80):14;
     /* about as tall as it will be: the words at their width, the pictures */
     function tall(note){
       var t=0;
@@ -224,8 +224,7 @@
     });
     if(!got){
       var hh=tallOf(w0*.4);
-      got=[Math.max(0,Math.min(100-w0*.4,box.x+3)),
-        Math.max(0,Math.min(100-hh,box.y+3)),w0*.4,hh];
+      got=[pageKeep(box.x+3,0,100-w0*.4),pageKeep(box.y+3,0,100-hh),w0*.4,hh];
     }
     im.x=got[0];im.y=got[1];im.w=got[2];im.h=got[3];
   }

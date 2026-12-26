@@ -66,8 +66,8 @@ def test_every_colour_you_pick_is_a_colour_you_used(out):
     assert "  function pushRecentColor(str){" in out
     assert "    quickSwatchSync(true);" in out
     assert "  function applyTextColor(c){\n    pushRecentColor(c);" in out
-    assert ("  function applyFillColor(c){pushRecentColor(c);"
-            "fmtApply(fillMut(c));}") in out
+    assert ("  function applyFillColor(c){\n    pushRecentColor(c);"
+            "fmtApply(boxesOnly(fillMut(c)));}") in out
     assert "    pushRecentColor(str);" in out
     # cpPushRecent/cpRecent were a second copy of the same store
     assert "function cpPushRecent" not in out

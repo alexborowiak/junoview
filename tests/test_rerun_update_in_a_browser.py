@@ -349,7 +349,7 @@ def test_the_rerun_chosen_again_goes_into_the_same_tab(session, files):
         "Reloaded sea_ice.ipynb: 1 figure changed")
     _update(page, deck)
     got = _review(page)
-    assert got["labels"] == ["Slide 1, sea_ice, cell:extent"]
+    assert got["labels"] == ["Slide 1, sea_ice, Plot 1"]
     # pressed again, nothing is left -- and it does not claim the file
     # was read: this browser kept no handle to read it with
     time.sleep(1)
@@ -537,7 +537,7 @@ def test_a_new_tab_of_the_same_notebook_is_compared_and_followed(
     _update(page, deck)
     got = _review(page)
     # the review and the sentence after it name the tab compared with
-    assert got["labels"] == ["Slide 1, sea_ice-2, cell:extent"]
+    assert got["labels"] == ["Slide 1, sea_ice-2, Plot 1"]
     assert ("The new version is from the tab sea_ice-2, the newest of the "
             "2 tabs of sea_ice.ipynb.") in got["sub"]
     _said(page, "Compared with the tab sea_ice-2, the newest of the 2 tabs "
@@ -602,7 +602,7 @@ def test_a_rerun_beside_a_link_stays_the_newest_after_the_link_wakes(
     assert not page.evaluate("SemApp.shells.sea_ice.chgAt||0")
     _update(page, deck)
     got = _review(page)
-    assert got["labels"] == ["Slide 1, sea_ice-2, cell:extent"]
+    assert got["labels"] == ["Slide 1, sea_ice-2, Plot 1"]
     assert ("The new version is from the tab sea_ice-2, which holds "
             "sea_ice.ipynb from this computer, not the tab that reads a "
             "link.") in got["sub"]
@@ -752,7 +752,7 @@ def test_slides_made_in_a_second_tab_open_tomorrow(session, files):
     assert page.evaluate(REFS) == ["stale sea_ice-2::cell:extent"]
     _update(page, deck)
     got = _review(page, old=BLUE, new=RED)
-    assert got["labels"] == ["Slide 1, sea_ice, cell:extent"]
+    assert got["labels"] == ["Slide 1, sea_ice, Plot 1"]
     assert "sea_ice-2" not in got["sub"]
     assert errors == []
 
@@ -781,7 +781,7 @@ def test_update_reads_the_tab_whose_file_was_saved_since(session):
     page.evaluate("(t)=>window.__jvWrite('sea_ice.ipynb',t)", V2)
     _update(page, deck)
     got = _review(page)
-    assert got["labels"] == ["Slide 1, sea_ice, cell:extent"]
+    assert got["labels"] == ["Slide 1, sea_ice, Plot 1"]
     _tab_shows(page, "sea_ice", BLUE)
     _tab_shows(page, "sea_ice-2", RED)
     said = _said(page, "Compared with the tab sea_ice")
@@ -838,7 +838,7 @@ def test_a_figure_refreshed_alone_uses_the_tab_update_uses(session, files):
     page.wait_for_selector("#imgpane .img-row", timeout=15000)
     page.locator("#imgpane .img-act", has_text="Refresh").first.click()
     got = _review(page)
-    assert got["labels"] == ["Slide 1, sea_ice-2, cell:extent"]
+    assert got["labels"] == ["Slide 1, sea_ice-2, Plot 1"]
     _said(page, "Compared with the tab sea_ice-2")
     time.sleep(0.5)
     assert page.evaluate(REFS) == []
@@ -947,7 +947,7 @@ def test_a_closed_tab_is_answered_by_its_rerun_download(session, files):
     st = page.evaluate("SemApp.order[0]")
     _update(page, deck)
     got = _review(page)
-    assert got["labels"] == [f"Slide 1, {st}, cell:extent"]
+    assert got["labels"] == [f"Slide 1, {st}, Plot 1"]
     _said(page, f"The tab sea_ice is closed, so the slides were compared "
           f"with the tab {st}")
     time.sleep(0.5)
@@ -1330,8 +1330,8 @@ def test_yesterdays_second_tab_is_not_a_colleagues_notebook(session, files):
     _update(page, deck)
     page.wait_for_selector("dialog.fig-review[open]", timeout=30000)
     got = page.evaluate(REVIEW)
-    assert sorted(got["labels"]) == ["Slide 1, sea_ice, cell:extent",
-                                     "Slide 1, sea_ice, cell:intro"]
+    assert sorted(got["labels"]) == ["Slide 1, sea_ice, Plot 1",
+                                     "Slide 1, sea_ice, Sea ice extent"]
     page.locator("dialog.fig-review[open] button.primary",
                  has_text="Use all 2 new versions").click()
     page.wait_for_function(f"({SLIDE}).indexOf({json.dumps(RED)})>=0",

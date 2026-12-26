@@ -192,10 +192,13 @@ def test_nothing_kept_beside_the_drafts_is_mistaken_for_one(out):
     assert {"last", "deck-meta", "binder-at", "proj-tabs"} <= kept
     for k in kept:
         assert k in named or any(k.startswith(p) for p in prefixes), k
-    # ...and one an older build moved into the store is dropped from it
+    # ...and one an older build moved into the store is dropped from it,
+    # unless it is a file of that name
     db = src.split("  function draftsLoadDb(){")[1].split("\n  }")[0]
-    assert ("if(draftMeta(nm)){idbDel(r.key,'drafts').catch(function(){});"
-            "return;}") in db
+    assert ("        if(!nm){\n"
+            "          idbDel(r.key,'drafts').catch(function(){});\n"
+            "          if(!draftIsFile(r.value)||DRAFTS[raw]!=null) return;"
+            ) in db
 
 
 def test_every_deck_keeps_its_own_handle(out):

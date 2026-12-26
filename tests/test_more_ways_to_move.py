@@ -589,7 +589,7 @@ def test_the_style_system_after_the_first_pass(out):
             "'dgt-swc');") in out
     assert ("      if(hasFill) cell(can.fill?dgColCell(r,'bgc',true):null,"
             "'dgt-swc');") in out
-    assert "      (isFill?fillMut(ci.value):textMut(ci.value))(a);" in out
+    assert "      (isFill?fillMut(ci.value):textMut(ci.value,inkOf(a)))(a);" in out
     assert "      if(sel.value) r.a.font=sel.value; else delete r.a.font;" in out
     assert "    'Colour':'88px','Fill':'74px'};" in out
     # [77] one row per style; the note under it

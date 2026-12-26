@@ -1433,7 +1433,8 @@
        The labels a note's text gives it are its labels like any other, and
        go when the text does: what the text said as it was opened, or last
        kept, and no longer says, comes off (jnTagsSync); a label given with
-       Labels stays until it is taken off there.
+       Labels stays until it is taken off there, and one taken off there
+       stays off though the text still says it.
        In the text being written a tag is coloured as it is typed (the
        page's own highlight: no markup goes into the text), and # opens a
        list of the labels there are, narrowing as you type. Tag on the
@@ -1462,19 +1463,52 @@
     return jnTagsOfText(t);
   }
   /* the labels a note wears as its text changes: what the text said and no
-     longer says comes off, what it says now goes on. The tags now. */
+     longer says comes off, what it says that it did not say goes on. The
+     tags now. */
   function jnTagsSync(note,was){
     /* (the tag the caret is typing is not one yet: "#pro" on the way to
        "#project" made a label "pro" as the words were kept in a pause) */
     var low=function(l){return l.toLowerCase();},typing=jnTagTyping();
     var now=jnTagsIn(note).filter(function(t){return low(t)!==typing;});
-    var nowL=now.map(low),gone=(was||[]).filter(function(t){
-      return nowL.indexOf(low(t))<0;}).map(low);
+    var nowL=now.map(low),wasL=(was||[]).map(low),gone=wasL.filter(function(t){
+      return nowL.indexOf(t)<0;});
     var ls=(note.labels||[]).filter(function(l){return gone.indexOf(low(l))<0;});
     var lsL=ls.map(low);
-    now.forEach(function(t){if(lsL.indexOf(low(t))<0){ls.push(t);lsL.push(low(t));}});
+    now.forEach(function(t){
+      if(lsL.indexOf(low(t))<0&&wasL.indexOf(low(t))<0){
+        ls.push(t);lsL.push(low(t));}});
     if(ls.length) note.labels=ls; else delete note.labels;
     return now;
+  }
+  /* A label renamed: the tags that say it say its new name, in a note's
+     words as kept (its text, its rich words outside their links, its
+     items), when the new name can be a tag. True when one did. */
+  function jnTagsRename(n,from,to){
+    var low=String(from||'').toLowerCase(),any=false;
+    if(!n||!low||jnTagsOfText('#'+to)[0]!==to) return false;
+    function plain(s){
+      return String(s||'').replace(jnTagRe(),function(m,b,t){
+        var tag=t.replace(/[-/]+$/,'');
+        if(tag.toLowerCase()!==low) return m;
+        any=true;
+        return b+'#'+to+t.slice(tag.length);
+      });
+    }
+    function rich(h){
+      var a=0;
+      return String(h||'').split(/(<[^>]*>)/).map(function(p){
+        if(p.charAt(0)!=='<') return a?p:plain(p);
+        if(/^<a[\s>]/i.test(p)) a++; else if(/^<\/a/i.test(p)) a=Math.max(0,a-1);
+        return p;
+      }).join('');
+    }
+    if(n.items) n.items.forEach(function(i){
+      i.t=plain(i.t);if(i.h) i.h=rich(i.h);});
+    else {
+      n.text=plain(n.text);
+      if(n.html) n.html=rich(n.html);
+    }
+    return any;
   }
   /* the tag the caret is at the end of in words being written, in lower
      case, or ''. As a note is closed, or the page goes, its last tag is whole

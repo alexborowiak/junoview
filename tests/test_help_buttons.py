@@ -209,7 +209,7 @@ def test_the_question_dialog_carries_a_help_button():
     assert "help:help," in lift_fn(secs, "furnEdit")
     # the four questions whose long text moved behind it
     deck = assets.deck_js()
-    for fn, part in (("pptxConfirmLosses", "help:'A .pptx has no exit animations"),
+    for fn, part in (("pptxConfirmLosses", "help:'A .pptx has no live web pages"),
                      ("narrAsk", "help:'Kept, the presentation plays itself"),
                      ("inkLeave", "help:'Keep ink adds your drawing")):
         assert part in lift_fn(deck, fn), fn

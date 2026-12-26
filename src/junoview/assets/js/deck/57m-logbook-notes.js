@@ -151,6 +151,7 @@
       r.insertNode(sup);
       var r2=document.createRange();r2.setStartAfter(sup);r2.collapse(true);
       s.removeAllRanges();s.addRange(r2);
+      lbTrackNew(tx,sup);
     });
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();

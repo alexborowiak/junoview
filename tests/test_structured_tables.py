@@ -353,7 +353,7 @@ def test_the_doors(out):
     assert "'imgpane','mediapane','chartpane','tablepane'," in out
     assert "if(typeof tablePaneSync==='function') tablePaneSync();" in out
     # the right-click door, on the table itself
-    assert "        row('Columns','',function(){window.SemDeckTable.pane(true);}," \
+    assert "row('Columns','',function(){window.SemDeckTable.pane(true);}," \
         in out
     # the pane does not rebuild under the pointer
     assert "  function tablePaneBusy(){" in out

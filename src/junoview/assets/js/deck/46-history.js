@@ -219,6 +219,58 @@
     return String(a.text||a.html||'').replace(/<[^>]*>/g,' ')
       .replace(/\s+/g,' ').trim();
   }
+  /* What a slide has beside its boxes, and a file beside its slides, in
+     the editor's words. A change to one is a difference like any other:
+     two versions with other speaker notes are not the same, and going
+     back to the older takes the notes with it. */
+  var CH_SLIDE={notes:'speaker notes',bg:'page colour',bgp:'page colour',
+    border:'page border',mast:'slide master',trans:'transition',
+    tdur:'transition',adv:'timing',advb:'timing',advc:'timing',
+    goal:'time goal',narr:'narration',sec:'section',opt:'optional',
+    label:'version name',lbl:'label',comments:'comments',
+    rord:'reading order',cuts:'custom shows',title:'title',sub:'subtitle',
+    tprops:'title',sprops:'subtitle'};
+  var CH_FILE={styles:'text styles',types:'text styles',
+    tstyles:'text styles',scale:'text styles',tokens:'theme',kit:'brand kit',
+    masters:'slide masters',layouts:'layouts',head:'header and footer',
+    foot:'header and footer',wmark:'watermark',sections:'sections',
+    notes:'notes for the talk',pad:'scratchpad',talkMins:'length of the talk',
+    auto:'timing',bib:'references',cite:'citation style',scripts:'scripts',
+    lbfn:'footnotes',lbfont:'typefaces',lbhn:'heading numbers',
+    lbpn:'page numbers',sbl:'look of the board'};
+  /* a value as text, keys in one order, without the bookkeeping in it */
+  function chSig(v){
+    if(v==null||v==='') return '';
+    if(Array.isArray(v)) return '['+v.map(chSig).join()+']';
+    if(typeof v!=='object') return JSON.stringify(v);
+    return '{'+Object.keys(v).sort().filter(function(k){
+      return !/^(_.*|oid|fold|sig|at)$/.test(k);}).map(function(k){
+        return k+':'+chSig(v[k]);}).join()+'}';
+  }
+  function chOther(a,b,words){
+    var out=[];
+    Object.keys(words).forEach(function(k){
+      if(out.indexOf(words[k])<0&&chSig(a[k])!==chSig(b[k]))
+        out.push(words[k]);});
+    return out;
+  }
+  /* whether the boxes both slides have are drawn in the same order */
+  function chSameOrder(a,b){
+    function ids(x,y){
+      var has={};
+      ((y&&y.annots)||[]).forEach(function(o){if(o&&o.oid) has[o.oid]=1;});
+      return ((x&&x.annots)||[]).map(function(o){return o&&o.oid;})
+        .filter(function(id){return id&&has[id];}).join();
+    }
+    return ids(a,b)===ids(b,a);
+  }
+  /* a box without its place and size, which have their own words */
+  function chRest(a){
+    var o={};
+    Object.keys(a).forEach(function(k){
+      if(!/^[xywh]$/.test(k)) o[k]=a[k];});
+    return chSig(o);
+  }
   function annotChanges(a,b){
     var out=[];
     CH_FIELDS.forEach(function(p){
@@ -233,6 +285,8 @@
     if(Math.abs((a.w||0)-(b.w||0))>0.4||Math.abs((a.h||0)-(b.h||0))>0.4)
       out.push({field:'resized'});
     if(chText(a)!==chText(b)) out.push({field:'words'});
+    /* a border, a link, a crop, an animation */
+    if(!out.length&&chRest(a)!==chRest(b)) out.push({field:''});
     return out;
   }
   /* Pair the boxes of two versions of one slide: object ids first,
@@ -332,7 +386,16 @@
             out.push({no:no,name:nm,role:chRole(p.a),verb:'removed'});
           }
         });
+      if(!r.a||!r.b) return;
+      if(!r.a.hide!==!r.b.hide)
+        out.push({no:no,name:nm,role:'slide',
+          verb:r.b.hide?'hidden':'shown'});
+      chOther(r.a,r.b,CH_SLIDE).concat(
+        chSameOrder(r.a,r.b)?[]:['layer order']).forEach(function(w){
+        out.push({no:no,name:nm,role:w,verb:'changed'});});
     });
+    chOther(then,now,CH_FILE).forEach(function(w){
+      out.push({no:0,name:'',role:w,verb:'changed'});});
     return out;
   }
   /* one change, as a sentence. The slide it happened on is the caller's
@@ -340,7 +403,8 @@
   function chSentence(c){
     if(c.verb==='added') return c.role+' added';
     if(c.verb==='removed') return c.role+' removed';
-    if(c.verb==='moved') return c.role+' moved';
+    if(/^(moved|hidden|shown)$/.test(c.verb)) return c.role+' '+c.verb;
+    if(!c.field) return c.role+' changed';
     if(c.field==='moved'||c.field==='resized')
       return c.role+' '+c.field;
     if(c.field==='words') return c.role+' reworded';
@@ -360,7 +424,8 @@
     return Object.keys(kinds).slice(0,4).map(function(k){
       var n=kinds[k];
       if(k==='words') return n+' reworded';
-      if(/^(added|removed|moved|resized|changed)$/.test(k)) return n+' '+k;
+      if(/^(added|removed|moved|resized|changed|hidden|shown)$/.test(k))
+        return n+' '+k;
       return n+' '+k+(n===1?' change':' changes');}).join(', ')
       +(Object.keys(kinds).length>4?', and more':'');
   }
@@ -550,7 +615,8 @@
       row.className='dh-ch';
       var h=document.createElement('span');
       h.className='dh-chslide';
-      h.textContent=+no?(lb?'Page ':'Slide ')+no+(nm?(', '+nm):'')
+      h.textContent=isStarboard()?'The board'
+        :+no?(lb?'Page ':'Slide ')+no+(nm?(', '+nm):'')
         :nm||(lb?'The logbook':'Every slide');
       row.appendChild(h);
       var w=document.createElement('span');
@@ -578,7 +644,8 @@
       var w=document.createElement('span');
       w.className='dh-chslide';
       var ns=by[k].filter(Boolean).sort(function(x,y){return x-y;});
-      w.textContent=ns.length?(lb?'page':'slide')+(ns.length===1?' ':'s ')
+      w.textContent=ns.length&&!isStarboard()
+        ?(lb?'page':'slide')+(ns.length===1?' ':'s ')
         +ns.join(', '):'';
       row.appendChild(w);
       body.appendChild(row);
@@ -654,7 +721,8 @@
     if(!any){
       var e2=document.createElement('div');
       e2.className='selpane-empty';
-      e2.textContent='No slide is different. Tick "every slide" to see '
+      e2.textContent=isStarboard()?'The board looks the same.'
+        :'No slide is different. Tick "every slide" to see '
         +'them all anyway.';
       body.appendChild(e2);
     }
@@ -724,7 +792,8 @@
       restoreAll.addEventListener('click',function(){
         var nNow=(pres.slides||[]).length,nThen=(then.slides||[]).length;
         askYes({title:'Go back to this version?',
-          what:(lbk?'The logbook goes back to how it was at '+histLabel(ent)
+          what:(lbk||isStarboard()?'The '+(lbk?'logbook':'board')
+            +' goes back to how it was at '+histLabel(ent)
             :(nNow===1?'This slide is':'These '+nNow+' slides are')
               +' replaced with '+(nThen===1?'the one':'the '+nThen)
               +' from '+histLabel(ent))+'. This can be undone.',
@@ -803,12 +872,17 @@
             b.title='Every page that is different, and what is different '
               +'about it';
           }
+          /* a board is one */
+          if(isStarboard()&&p[0]==='slide'){
+            b.textContent='What changed';
+            b.title='What is different on the board';
+          }
           b.setAttribute('aria-pressed',lit.toString());
           b.addEventListener('click',function(){
             histWords=false;histView=p[0];histCompare(ov,ent);});
           tabs.appendChild(b);
         });
-      if(histView==='pic'&&!wordsOn){
+      if(histView==='pic'&&!wordsOn&&!isStarboard()){
         var lab=document.createElement('label');
         lab.className='dh-every';
         var cb=document.createElement('input');
@@ -944,8 +1018,11 @@
       pres.slides.splice(at,0,copy);
     }
     cur=at;selAnnot=null;selSet=[];
+    /* what comes back to a board is where it was, not a new thing on it */
+    if(isStarboard()) sbKnowAll();
     markDirty();refresh();
-    toast(r.bi>=0?'Slide '+slideNo(at)+' put back to the older version'
+    toast(isStarboard()?'The board is back to the older version'
+      :r.bi>=0?'Slide '+slideNo(at)+' put back to the older version'
       :'Slide '+slideNo(at)+' is back');
   }
   function histRestoreDeck(then,fromId,branch){

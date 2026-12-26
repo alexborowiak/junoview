@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine
+from helpers_js import js_engine, lift_fn
 from junoview import assets
 
 PART = "js/deck/53c-code-run.js"
@@ -362,6 +362,32 @@ def test_plots_ride_in_the_media_store_and_every_save():
 
 
 # -- Run the code on a click, and Edit in Present ----------------------
+
+def test_a_tool_in_hand_draws_from_the_output():
+    """a press on what the code printed selects its words and never moves
+    the box; with a tool in hand it is the tool's, or an arrow could not
+    start on the output"""
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    code = lift_fn(assets.deck_js(), "cbOutKeep") + """
+      var on={},p={addEventListener:function(k,f){on[k]=f;}},tool='select';
+      cbOutKeep(p);
+      function press(k){var held=false;
+        on[k]({stopPropagation:function(){held=true;}});return held;}
+      var out=[press('mousedown'),press('click')];
+      tool='arrow';out.push(press('mousedown'),press('click'));
+      console.log(JSON.stringify(out));"""
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "run.js"
+        f.write_text(code, encoding="utf-8")
+        r = subprocess.run(cmd + [str(f)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=60)
+    assert r.returncode == 0, r.stderr[:2000]
+    assert json.loads(r.stdout.strip().splitlines()[-1]) == [
+        True, True, False, False]
+
 
 def test_run_the_code_is_a_focus_only_a_code_box_may_have():
     deck = assets.deck_js()

@@ -343,14 +343,15 @@
       return o;
     }
     /* a field of ours: its code kept where Word does not show it, what it
-       reads as its result (an empty result: a label) */
+       reads as its result (an empty result: a label). A deleted one has
+       Word's names for deleted code and words. */
     function field(code,res,f){
-      var rp=rpr(f);
+      var rp=rpr(f),it=f.del?'w:delInstrText':'w:instrText',tt=f.del?'w:delText':'w:t';
       out+='<w:r>'+rp+'<w:fldChar w:fldCharType="begin"/></w:r><w:r>'+rp
-        +'<w:instrText xml:space="preserve"> ADDIN JUNOVIEW.'+code
-        +' </w:instrText></w:r>';
+        +'<'+it+' xml:space="preserve"> ADDIN JUNOVIEW.'+code
+        +' </'+it+'></w:r>';
       if(res!=null) out+='<w:r>'+rp+'<w:fldChar w:fldCharType="separate"/></w:r>'
-        +'<w:r>'+rp+'<w:t xml:space="preserve">'+dxEsc(res)+'</w:t></w:r>';
+        +'<w:r>'+rp+'<'+tt+' xml:space="preserve">'+dxEsc(res)+'</'+tt+'></w:r>';
       out+='<w:r>'+rp+'<w:fldChar w:fldCharType="end"/></w:r>';
     }
     function txt(v,f){
@@ -387,7 +388,7 @@
       /* a reference reads in Word as it reads here, its token kept in a
          field (ADDIN JUNOVIEW.REF), so a .docx opened again here has the
          reference back, not its number; a \label never shows */
-      if(!f.del&&v.indexOf('\\')>=0&&typeof refSubst==='function'){
+      if(v.indexOf('\\')>=0&&typeof refSubst==='function'){
         if(v.indexOf('\\label')>=0) v=v.replace(new RegExp(LABEL_RE.source,'g'),'');
         var rre=new RegExp(REF_RE.source,'g'),at0=0,mr,any=false;
         while((mr=rre.exec(v))){
@@ -401,16 +402,11 @@
       /* a citation reads in Word as it reads here, its key kept in a
          field Word does not show (ADDIN JUNOVIEW.CITE), so a .docx opened
          again here has the citation back, not its number */
-      if(cx.cmap&&!f.del&&(v.indexOf('[@')>=0||v.indexOf('\\cite')>=0)){
+      if(cx.cmap&&(v.indexOf('[@')>=0||v.indexOf('\\cite')>=0)){
         var re=new RegExp(CITE_RE.source,'g'),at=0,m;
         while((m=re.exec(v))){
           if(m.index>at) txt(v.slice(at,m.index),f);
-          var rp=rpr(f);
-          out+='<w:r>'+rp+'<w:fldChar w:fldCharType="begin"/></w:r><w:r>'+rp
-            +'<w:instrText xml:space="preserve"> ADDIN JUNOVIEW.CITE '+dxEsc(m[0])
-            +' </w:instrText></w:r><w:r>'+rp+'<w:fldChar w:fldCharType="separate"/></w:r>'
-            +'<w:r>'+rp+'<w:t xml:space="preserve">'+dxEsc(citeSubst(m[0],cx.cmap))
-            +'</w:t></w:r><w:r>'+rp+'<w:fldChar w:fldCharType="end"/></w:r>';
+          field('CITE '+dxEsc(m[0]),citeSubst(m[0],cx.cmap),f);
           at=m.index+m[0].length;
         }
         if(at<v.length) txt(v.slice(at),f);
@@ -448,7 +444,7 @@
           if(!cx.en) cx.en=(typeof lbEnNumbers==='function')?lbEnNumbers():{};
           var en=cx.en[c.getAttribute('data-en')];
           if(en) field('EN '+dxEsc(c.getAttribute('data-en')),lbEnRoman(en),
-            {va:'superscript'});
+            {va:'superscript',del:f.del});
           continue;
         }
         /* a comment's words, the comment in comments.xml */

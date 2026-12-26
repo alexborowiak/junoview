@@ -743,6 +743,43 @@
         }
       });
     }
+    /* Maths set on another page: a kept copy on a slide or in a
+       collection holds MathJax's markup, and its letters, its stretched
+       brackets and its fractions are drawn by rules MathJax writes only for
+       what it has set itself. With the copy's notebook closed nothing has,
+       and the formula is an empty space. So what a copy uses is put on
+       MathJax's own lists, and the next pass writes the rules. True when
+       there was anything new. (MathJax 3.2.2's CHTML; the version is
+       pinned.) */
+    var glyphs={};
+    function keptGlyphs(el){
+      var O=window.MathJax&&MathJax.startup&&MathJax.startup.output,
+        F=O&&O.font,any=false;
+      if(!F||!F.charUsage||!F.delimUsage||!O.wrapperUsage||!el
+         ||!el.querySelectorAll) return false;
+      function add(list,x){if(!list.has(x)){list.add(x);any=true;}}
+      $$('mjx-container *',el).forEach(function(n){
+        var t=n.localName,c=n.getAttribute('class')||'',k=t+' '+c;
+        if(t.indexOf('mjx-')||glyphs[k]) return;
+        glyphs[k]=1;
+        /* (a run of letters is of the kind "text") */
+        var tg=/^mjx-(c|utext)$/.test(t)?'mjx-text':t;
+        O.factory.getKinds().forEach(function(kind){
+          if('mjx-'+String(kind).toLowerCase()===tg) add(O.wrapperUsage,kind);});
+        var m=/(?:^| )mjx-c([0-9A-F]+)(?: |$)/.exec(c);
+        if(!m) return;
+        var u=parseInt(m[1],16),f=(/(?:^| )TEX-(\S+)/.exec(c)||['',''])[1];
+        if(t==='mjx-c') Object.keys(F.variant).some(function(v){
+          var d=F.variant[v].chars[u];
+          if(!d||((d[3]||{}).f||'')!==f) return false;
+          add(F.charUsage,[v,u]);
+          return true;
+        });
+        else Object.keys(F.delimiters).forEach(function(q){
+          if((F.delimiters[q].c||+q)===u) add(F.delimUsage,+q);});
+      });
+      return any;
+    }
     function now(els){
       /* ready && !running */
       els=els.filter(function(el,i){
@@ -758,6 +795,7 @@
         return true;
       });
       if(!els.length) return true;
+      els.forEach(keptGlyphs);
       try{MathJax.typeset(els);}
       catch(e){
         if(e&&e.retry&&e.retry.then){
@@ -795,8 +833,11 @@
         if(pendingIn(el).length) return true;
         if(hint(el.textContent)) return true;
         /* ...and needs MathJax's stylesheet even with nothing to do */
-        if(!ready&&el.querySelector&&el.querySelector('mjx-container'))
-          ensure().then(function(){if(!running) now([el]);}).catch(noop);
+        if(!el.querySelector||!el.querySelector('mjx-container')) return false;
+        if(!ready)
+          ensure().then(function(){
+            keptGlyphs(el);if(!running) now([el]);}).catch(noop);
+        else if(keptGlyphs(el)&&!running) now([el]);
         return false;
       });
       if(!els.length) return Promise.resolve();
@@ -9449,7 +9490,14 @@
      a folded cell or one a filter has hidden. A hit unfolds what it is in
      and marks the words, so "where does it say that" is answered by
      looking rather than by turning filters off. */
-  var FIND_SKIP={SCRIPT:1,STYLE:1,SVG:1,CANVAS:1,TEXTAREA:1,INPUT:1};
+  /* what no match is marked in: a mark inside a drawing takes its letters
+     out of the picture, an equation's words are for a screen reader, and a
+     button's are Junoview's own (Show code on every cell) */
+  var FIND_SKIP={SCRIPT:1,STYLE:1,svg:1,CANVAS:1,TEXTAREA:1,INPUT:1,
+    BUTTON:1,'MJX-CONTAINER':1};
+  /* what runs on along a line, so a match can too */
+  var FIND_INLINE=new RegExp('^(SPAN|A|B|STRONG|I|EM|CODE|KBD|SAMP|VAR|SUB'
+    +'|SUP|U|S|DEL|INS|SMALL|ABBR|Q|MARK|FONT)$');
   var findHits=[],findAt=-1,findTerm='',findOpened=[];
   var findRoot=null;   /* what findRun last searched (findFollow) */
   var findStem='';     /* ...and the notebook it is (findAgain) */
@@ -9476,6 +9524,8 @@
   var findOpenedNotes=[];
   /* ...and the panels inside an output it opened (findUnfoldOut) */
   var findOpenedOut=[];
+  /* ...and the code it opened, as Show code does (findGo) */
+  var findOpenedCode=[];
   /* A panel an output folds itself. An xarray output keeps each
      variable's data and attributes, and its long sections, folded behind a
      checkbox placed before the panel (its stylesheet shows the panel only
@@ -9534,6 +9584,8 @@
     findOpenedOut.forEach(function(r){
       if(r.details) r.el.open=false; else r.el.checked=false;});
     findOpenedOut=[];
+    findOpenedCode.forEach(function(w){setCodeOpen(w,false);});
+    findOpenedCode=[];
   }
   /* Only the document's own marks. The Variables filter paints its matched
      letters with the same mark.jv-hit look, so clearing must not unwrap
@@ -9543,7 +9595,8 @@
   function findClear(){
     findTok++;     /* a run still waiting on the maths is now stale */
     var marked=findHits.length||findOpened.length||findOpenedParts.length;
-    var marks=findHits.slice();
+    var marks=[];
+    findHits.forEach(function(m){marks.push.apply(marks,findPieces(m));});
     function unwrap(m){
       var p2=m.parentNode; if(!p2) return;
       p2.replaceChild(document.createTextNode(m.textContent),m);
@@ -9558,14 +9611,25 @@
     /* maths the marks held back can be typeset again */
     if(marks.length) jvMath.kick();
   }
-  /* wrap every occurrence in the text nodes under `root` */
+  /* every mark of a match, the one that stands for it first */
+  function findPieces(m){return [m].concat(m.jvRest||[]);}
+  /* Wrap every occurrence in the text under `root`. A line of code is many
+     text nodes, one for each coloured piece, and so is a sentence with a
+     bold word in it: a match that runs over several of them has a mark in
+     each. The first stands for the match, and keeps the others (jvRest). */
   function findMark(root,term){
-    var low=term.toLowerCase(),out=[];
-    /* The walk has no filter: the term is looked for first, and only a
-       text node that has it climbs its ancestors for a skipped tag or a
-       mark. A walker filter would climb for every text node (some 10k on
-       a big notebook), each a call back into script. Same nodes either
-       way. */
+    /* one letter for each letter, or every place after it would move */
+    function low(t){
+      var l=t.toLowerCase();
+      if(l.length!==t.length) l=t.split('').map(function(c){
+        var d=c.toLowerCase();return d.length===1?d:c;}).join('');
+      return l.replace(/\s/g,' ');
+    }
+    /* The walk has no filter: the term is looked for first, in the whole
+       text, and only the text nodes that have it climb their ancestors for
+       a skipped tag or a mark. A walker filter would climb for every text
+       node (some 10k on a big notebook), each a call back into script.
+       Same nodes either way. */
     function skipped(n){
       var p2=n.parentNode;
       while(p2&&p2!==root){
@@ -9582,38 +9646,91 @@
       }
       return false;
     }
-    var walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-    var nodes=[],n2;
-    while((n2=walk.nextNode())){
-      var v=n2.nodeValue;
-      if(!v||v.toLowerCase().indexOf(low)<0) continue;
-      if(!skipped(n2)) nodes.push(n2);
+    function blockOf(n){
+      var p=n.parentNode;
+      while(p&&p!==root&&FIND_INLINE.test(p.nodeName)) p=p.parentNode;
+      return p;
     }
-    nodes.forEach(function(node){
-      var txt=node.nodeValue,at=txt.toLowerCase().indexOf(low),from=0;
-      var frag=document.createDocumentFragment();
-      while(at>=0){
-        if(at>from)
-          frag.appendChild(document.createTextNode(txt.slice(from,at)));
+    var walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    var nodes=[],starts=[],vals=[],len=0,n2;
+    while((n2=walk.nextNode())){
+      var v=n2.nodeValue; if(!v) continue;
+      nodes.push(n2);starts.push(len);vals.push(v);len+=v.length;
+    }
+    var raw=vals.join(''),txt=low(raw),want=low(term);
+    /* nodes k to j hold the match from `at` to `end`: in one block of the
+       page, and in code on one line */
+    function whole(k,j,at,end){
+      var br=/\n/.test(raw.slice(at,end));
+      if(j>k||br){
+        var b=blockOf(nodes[k]);
+        for(var i=k+1;i<=j;i++) if(blockOf(nodes[i])!==b) return false;
+        if(br&&b&&b.closest&&b.closest('pre')) return false;
+      }
+      for(var q=k;q<=j;q++) if(skipped(nodes[q])) return false;
+      return true;
+    }
+    var out=[],cut={},n=0,k=0,at=txt.indexOf(want);
+    while(at>=0){
+      var end=at+want.length;
+      while(k+1<nodes.length&&starts[k+1]<=at) k++;
+      var j=k;
+      while(j+1<nodes.length&&starts[j+1]<end) j++;
+      if(!whole(k,j,at,end)){at=txt.indexOf(want,at+1);continue;}
+      for(var i=k;i<=j;i++) (cut[i]=cut[i]||[]).push([
+        Math.max(0,at-starts[i]),
+        Math.min(vals[i].length,end-starts[i]),n]);
+      n++;at=txt.indexOf(want,end);
+    }
+    Object.keys(cut).forEach(function(i){
+      var t=vals[i],from=0,frag=document.createDocumentFragment();
+      cut[i].forEach(function(c){
+        if(c[0]>from)
+          frag.appendChild(document.createTextNode(t.slice(from,c[0])));
         var mk=document.createElement('mark');
         mk.className='jv-hit jv-doc';
-        mk.textContent=txt.slice(at,at+term.length);
-        frag.appendChild(mk);out.push(mk);
-        from=at+term.length;
-        at=txt.toLowerCase().indexOf(low,from);
-      }
-      if(from<txt.length)
-        frag.appendChild(document.createTextNode(txt.slice(from)));
-      node.parentNode.replaceChild(frag,node);
+        mk.textContent=t.slice(c[0],c[1]);
+        frag.appendChild(mk);from=c[1];
+        var first=out[c[2]];
+        if(!first) out[c[2]]=mk;
+        else{
+          (first.jvRest=first.jvRest||[]).push(mk);
+          first.classList.add('jv-run');mk.classList.add('jv-run');
+        }
+      });
+      if(from<t.length)
+        frag.appendChild(document.createTextNode(t.slice(from)));
+      nodes[i].parentNode.replaceChild(frag,nodes[i]);
     });
     return out;
+  }
+  /* a match on another page turns to it, as its row in the outline does */
+  function findTurn(m){
+    var sec=m.closest&&m.closest('.section.pg-out'),
+      sh=sec&&sec.closest('.nbshell');
+    if(!sh) return;
+    var runs=pageRuns(sh),i=pageRunOf(runs,sec.dataset.sec);
+    if(i>=0) setPage(sh.dataset.nb,runs[i].sid,false);
+  }
+  /* A match in a section that is folded, hidden or emptied by the filters:
+     the section is shown while Find is open, and of a folded one only the
+     card the match is in (or its heading). */
+  function findUnfoldSec(m,card){
+    var sec=m.closest&&m.closest('.section');
+    if(!sec) return;
+    [sec,card||m.closest('.sectionhead'),
+      card?null:m.closest('.sectionhead-txt')].forEach(function(n){
+      if(!n||getComputedStyle(n).display!=='none') return;
+      findOpenedParts.push(n);n.classList.add('jv-hitopen');
+    });
   }
   function findGo(d){
     if(!findHits.length) return;
     $$('.jv-doc.on').forEach(function(m){m.classList.remove('on');});
     findAt=(findAt+d+findHits.length)%findHits.length;
     var m=findHits[findAt];
-    m.classList.add('on');
+    findPieces(m).forEach(function(p){p.classList.add('on');});
+    findTurn(m);
     /* a hit inside something the filters folded is a hit you cannot
        read: open the card it is in, and say so by marking the card */
     var card=m.closest&&m.closest('.card');
@@ -9645,8 +9762,13 @@
           findOpenedNotes.push(bd);mdSetOpen(bd,true);
         }
       }
+      var cw=m.closest('.codewrap');
+      if(cw&&!cw.hasAttribute('data-open')){
+        findOpenedCode.push(cw);setCodeOpen(cw,true);
+      }
+      findUnfoldSec(m,card);
       if(m.getClientRects&&!m.getClientRects().length) findUnfoldOut(m);
-    }
+    } else findUnfoldSec(m);
     findShow(m);
     var nEl=$('#docfind-n');
     if(nEl) nEl.textContent=(findAt+1)+' / '+findHits.length;
@@ -16676,7 +16798,7 @@
     saveLayout(APP.active);
     /* a custom view is this snapshot plus its styling, so every filter
        or hide you change while editing one belongs to it */
-    if(APP.syncStylingView) APP.syncStylingView();
+    if(APP.syncStylingView) APP.syncStylingView(stems);
   }
   function scheduleSaveLayout(){
     if(APP.active) saveFor[APP.active]=1;
@@ -17063,14 +17185,27 @@
     measureChrome();
   };
   APP.stylingView=function(){return styView;};
-  APP.syncStylingView=function(){
-    if(!styView||!styOnChange||!APP.active) return;
-    var snap=layoutSnapshot(APP.active);
+  /* the view's own notebook alone: `stems` are the notebooks whose look
+     changed, and a filter changed in another one is not the view's */
+  APP.syncStylingView=function(stems){
+    if(!styView||!styOnChange) return;
+    var stem=styView.nb||APP.active;
+    if(!stem||(stems&&stems.indexOf(stem)<0)) return;
+    var snap=layoutSnapshot(stem);
     if(!snap) return;
     styView.view=snap;
-    styView.nb=APP.active;
+    styView.nb=stem;
     styOnChange();
   };
+  /* Another notebook brought forward puts the view's bar away; the view's
+     tab opens it again. Asked a moment later, because a tab opened behind
+     this one comes forward and goes straight back (activateBehind). */
+  document.addEventListener('sem:activate',function(){
+    if(styView) setTimeout(function(){
+      var nb=styView&&styView.nb;
+      if(nb&&APP.active&&APP.active!==nb&&APP.viewAside) APP.viewAside();
+    },0);
+  });
   (function(){
     var md=$('#sb-md'),hd=$('#sb-hd'),dc=$('#sb-doc');
     if(md) md.addEventListener('click',function(){
@@ -20438,6 +20573,14 @@
     return pins.concat(repoRecent().filter(free).slice(0,3),
       rec.filter(free).slice(0,n));
   }
+  /* what opens a notebook that is not open now, by its tab's name, from the
+     recent and pinned ones; null for one this browser does not know */
+  APP.nbAgain=function(stem){
+    var want=nbKey(String(stem||'')+'.ipynb');
+    var p=recentWithPins(40).filter(function(x){
+      return nbKey(localKeyName(x)||x)===want;})[0];
+    return p?function(){openPath(p);}:null;
+  };
   /* A pin's words name no place: on Home a pin goes to its own column, in
      the dialog to the top of Recent. A function, not a var, because
      refreshChrome can draw rows before this line has run. */

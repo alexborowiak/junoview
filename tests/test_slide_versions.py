@@ -212,6 +212,7 @@ function normSections(){normAlts();}
 function toast(t){said.push(t);}
 function isLogbook(){return false;}
 function pageOf(){return {};}
+function partGuardMove(){return false;}
 """
 
 

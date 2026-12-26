@@ -980,8 +980,8 @@
     if(cmpHasPlace(def)&&def.x!=null){ox=def.x;oy=def.y||0;}   /* a place-linked set uses its remembered spot */
     else {
       ox=(at?at.x:50)-W/2;oy=(at?at.y:50)-H/2;
-      ox=Math.max(0,Math.min(100-W,ox));
-      oy=Math.max(0,Math.min(100-H,oy));
+      ox=pageKeep(ox,0,100-W);
+      oy=pageKeep(oy,0,100-H);
     }
     var src=from||cmpInstances(id)[0]||null,srcBy={};
     if(src){
@@ -3510,6 +3510,8 @@
     if(typeof selAnnot!=='number') return;
     var s3=pres.slides[cur],fa=s3&&(s3.annots||[])[selAnnot];
     if(!fa) return;
+    var figs=capFigs();
+    if(figs.length>1){captionSeveral(figs);return;}
     /* the same two states the button is showing */
     var ci=fa.cap?capOfFig(s3,fa):-1;
     /* The second state removes the caption. Untie caption would leave the

@@ -373,6 +373,6 @@ def test_every_self_contained_write_fetches_the_copies_first():
 
 def test_the_indexeddb_copy_waits_for_the_read_back():
     js = _deck_js()
-    soon = js.split("  function embSaveSoon(){", 1)[1].split("\n  }", 1)[0]
+    soon = js.split("  function embSaveSoon(", 1)[1].split("\n  }", 1)[0]
     assert "embIdbDone.then" in soon
     assert "embIdbSettle(true)" in js

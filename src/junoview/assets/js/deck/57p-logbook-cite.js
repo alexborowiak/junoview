@@ -100,18 +100,19 @@
     if(!tx) return false;
     var s=window.getSelection();
     if(!s.rangeCount) return false;
-    var atom=null;
+    var atom=null,sp=null;
     edOp(tx,function(){
       var rr=s.getRangeAt(0);rr.collapse(false);
       atom=lbCiteAtom('[@'+key+']');
       /* a space before it, when it follows a word */
       var prev=rr.startContainer.nodeType===3?rr.startContainer.nodeValue
         .slice(0,rr.startOffset):'';
-      if(prev&&!/\s$/.test(prev)) rr.insertNode(document.createTextNode(' '));
+      if(prev&&!/\s$/.test(prev)) rr.insertNode(sp=document.createTextNode(' '));
       rr.collapse(false);
       rr.insertNode(atom);
       var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
       s.removeAllRanges();s.addRange(r2);
+      lbTrackNew(tx,atom,sp);
     });
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();

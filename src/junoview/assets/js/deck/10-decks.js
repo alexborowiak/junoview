@@ -427,9 +427,10 @@
     }
     return {n:n,unlinked:unlinked};
   }
-  function embSaveSoon(){
+  function embSaveSoon(now){
     clearTimeout(embSaveT);
-    embSaveT=setTimeout(function(){
+    function write(){
+      embSaveT=null;
       /* the whole store replaces the stored one, so it waits until the
          stored one has been read back into it (embRehydrate) -- and,
          through that, until the project's copies are in too */
@@ -443,8 +444,13 @@
         });
         idbPut('emb:'+SCOPE,plain).catch(function(){});
       });
-    },1000);
+    }
+    if(now) write(); else embSaveT=setTimeout(write,1000);
   }
+  /* a page that is going does not wait for that second (lastChance): a
+     figure placed or updated a moment before would come back old, or
+     missing */
+  function embFlush(){if(embSaveT) embSaveSoon(true);}
   function resolveRef(ref){
     if(!ref) return null;
     if(ITEMS[ref]) return ITEMS[ref];
@@ -1141,13 +1147,24 @@
      the tree's open rows, a window's seed note) and the reference style.
      The boot's sweep below takes every other PFX key for a draft an older
      build left in localStorage and moves it into IndexedDB, so a key
-     missing here is deleted at every load. */
+     missing here is deleted at every load. A file may have one of these
+     names too, and is kept under a key of its own (draftKey). */
   var DRAFT_META={'last':1,'recent-presentations':1,
     'pinned-presentations':1,'deck-meta':1,
     'binder-at':1,'proj-tabs':1,'pjt-gen-open':1,'proj-albums-open':1,
     'pfp-images':1,'ref-as':1};
   function draftMeta(nm){
-    return !!DRAFT_META[nm]||nm.indexOf('win-seed:')===0;
+    return DRAFT_META.hasOwnProperty(nm)||nm.indexOf('win-seed:')===0;
+  }
+  /* the key a file's draft is kept under, in either store: its name, and
+     for a file called "last" one no file has, since a name never starts
+     with a space */
+  function draftKey(name){return PFX+(draftMeta(name)?' ':'')+name;}
+  /* ...and the name of the file a stored key is for ('': not a file's) */
+  function draftKeyName(k){
+    var nm=k.slice(PFX.length);
+    if(nm.charAt(0)===' '&&draftMeta(nm.slice(1))) return nm.slice(1);
+    return draftMeta(nm)?'':nm;
   }
   function draftGet(name){
     var v=DRAFTS[name]; return (v==null)?null:v;
@@ -1162,11 +1179,12 @@
        &&typeof deckHomeKeep==='function') deckHomeKeep(name);
     draftsUnsure[name]=json;   /* until IndexedDB says it has it */
     delete draftsInLs[name];
-    idbPut(PFX+name,json,'drafts').then(function(){
+    idbPut(draftKey(name),json,'drafts').then(function(){
       if(draftsUnsure[name]===json){
         delete draftsUnsure[name];
         /* the last chance's copy of it is not needed now */
-        if(draftsInLs[name]===json){delete draftsInLs[name];lsDel(PFX+name);}
+        if(draftsInLs[name]===json){
+          delete draftsInLs[name];lsDel(draftKey(name));}
       }
       if(draftsDbFull){draftsDbFull=false;if(typeof status==='function') status();}
     }).catch(function(){
@@ -1178,7 +1196,7 @@
             +'File \u203a Download a copy.',9000);
       }
     });
-    lsDel(PFX+name);   /* the legacy copy: one source, and its quota back */
+    lsDel(draftKey(name));   /* the legacy copy: one source, its quota back */
     /* and the other windows of this browser have it at once */
     if(typeof winPost==='function') winPost({t:'draft',name:name,json:json});
     return true;
@@ -1187,8 +1205,8 @@
     if(!name) return;
     delete DRAFTS[name];
     delete draftsUnsure[name];delete draftsInLs[name];
-    lsDel(PFX+name);
-    idbDel(PFX+name,'drafts').catch(function(){});
+    lsDel(draftKey(name));
+    idbDel(draftKey(name),'drafts').catch(function(){});
     if(typeof winPost==='function') winPost({t:'del',name:name});
   }
   function draftsFull(){return draftsDbFull;}
@@ -1211,7 +1229,7 @@
       if(draftsInLs[nm]===json) return;   /* hidden twice: there already */
       /* not lsSet: a copy refused here is not "the browser is full"
          for the readout -- IndexedDB may yet have it */
-      try{localStorage.setItem(PFX+nm,json);draftsInLs[nm]=json;}
+      try{localStorage.setItem(draftKey(nm),json);draftsInLs[nm]=json;}
       catch(e){}
     });
   }
@@ -1222,34 +1240,61 @@
       for(var i=0;i<localStorage.length;i++){
         var k=localStorage.key(i);
         if(!k||k.indexOf(PFX)!==0) continue;
-        var nm=k.slice(PFX.length);
-        if(!nm||draftMeta(nm)) continue;
+        var nm=draftKeyName(k);
+        if(!nm) continue;
         var raw=lsGet(k);
         if(raw!=null&&DRAFTS[nm]==null) DRAFTS[nm]=raw;
       }
     }catch(e){}
     Object.keys(DRAFTS).forEach(function(nm){
-      if(lsGet(PFX+nm)!=null) draftSet(nm,DRAFTS[nm],true);
+      if(lsGet(draftKey(nm))!=null) draftSet(nm,DRAFTS[nm],true);
     });
   }
   /* ...and the real store, asynchronously. A draft already in memory
      (legacy, or written since boot) wins over the stored one. Resolves
      with the names that were only in IndexedDB. */
+  function draftIsFile(v){
+    try{var o=JSON.parse(v);return !!o&&Array.isArray(o.slides);}
+    catch(e){return false;}
+  }
   function draftsLoadDb(){
     return idbAll('drafts').then(function(rows){
       var fresh=[];
       (rows||[]).forEach(function(r){
         if(!r||typeof r.key!=='string'||r.key.indexOf(PFX)!==0) return;
-        var nm=r.key.slice(PFX.length);
-        if(!nm) return;
-        /* one an older sweep moved in by mistake goes */
-        if(draftMeta(nm)){idbDel(r.key,'drafts').catch(function(){});return;}
+        var nm=draftKeyName(r.key),raw=r.key.slice(PFX.length);
+        if(!raw) return;
+        /* one an older sweep moved in by mistake goes; a file of that
+           name, kept under it as any other, moves to its own key */
+        if(!nm){
+          idbDel(r.key,'drafts').catch(function(){});
+          if(!draftIsFile(r.value)||DRAFTS[raw]!=null) return;
+          nm=raw;
+          idbPut(draftKey(nm),r.value,'drafts').catch(function(){});
+        }
         if(DRAFTS[nm]!=null) return;
         if(typeof r.value==='string'){DRAFTS[nm]=r.value;fresh.push(nm);}
       });
-      draftsLoaded=true;
+      draftsAnswered();
       return fresh;
-    }).catch(function(){draftsLoaded=true;return [];});
+    }).catch(function(){draftsAnswered();return [];});
+  }
+  /* ---- What has to wait for the store ----
+     Until the store has answered, a file kept in it looks like one that
+     is not here, and whatever is read in then (the file on disk the last
+     visit saved to) is written over it, older words over newer ones.
+     draftsReady resolves once the boot has the drafts and has opened the
+     file it opens on. */
+  var draftsWait=[];
+  function draftsAnswered(){
+    draftsLoaded=true;
+    setTimeout(function(){
+      draftsWait.splice(0).forEach(function(f){f();});},0);
+  }
+  function draftsReady(){
+    return new Promise(function(res){
+      if(draftsLoaded) res(); else draftsWait.push(res);
+    });
   }
   /* the router asks this before it gives up on a #/pres route: a
      browser-kept deck is invisible to deckOpen until the store answers */
@@ -1338,6 +1383,9 @@
         t.oncomplete=function(){res();};
         t.onerror=function(){rej(t.error);};
         t.onabort=function(){rej(t.error);};
+        /* nothing more is coming: a write begun as the page goes ends
+           without waiting for a reply the page will not be there for */
+        try{if(t.commit) t.commit();}catch(e){}
       });
     });
   }
@@ -1461,8 +1509,7 @@
     /* the map, not a walk of localStorage; a guide's practice file is on
        no list (67-interactive-guides.js) */
     return Object.keys(DRAFTS).filter(function(nm){
-      return nm&&!draftMeta(nm)
-        &&!(typeof gdScratchIs==='function'&&gdScratchIs(nm));}).sort();
+      return nm&&!(typeof gdScratchIs==='function'&&gdScratchIs(nm));}).sort();
   }
   /* A browser session is not the saved library. The drawer used while
      presenting answers "what do I have open right now?": the presentation
@@ -1556,7 +1603,10 @@
     var raw=draftGet(name),d=null,hit=false;
     if(raw){try{d=JSON.parse(raw);}catch(e){d=null;}}
     var saved=savedRawByName(name);
-    if(d&&fn(d)){draftSet(name,JSON.stringify(d),true);hit=true;}
+    if(d&&fn(d)){
+      draftSet(name,JSON.stringify(d),true);hit=true;
+      if(typeof fileStale==='function') fileStale(name);
+    }
     if(saved&&fn(saved)) hit=true;
     if(!d&&saved&&hit&&!(APP.mode==='app'&&projectPres.indexOf(saved)>=0)){
       /* under the name it is listed by (a notebook's deck whose name
@@ -1790,7 +1840,7 @@
      notebook may not be open next time to say so: it is given one too.
      Returns whether a home was written. */
   function deckHomeKeep(name){
-    if(!name||DRAFT_META[name]) return false;
+    if(!name) return false;
     var m=deckMeta(name);
     if(m.home||m.file) return false;
     if(typeof fileHandles!=='undefined'&&fileHandles&&fileHandles[name])
@@ -1970,9 +2020,9 @@
     /* the same tab, in the same place and group */
     if(typeof APP!=='undefined'&&APP.tabsRekey)
       APP.tabsRekey('pres:'+oldName,'pres:'+newName);
-    /* a notes page keeps its filter and place under its new name */
-    if(typeof jnPageKept!=='undefined'&&jnPageKept[oldName]){
-      jnPageKept[newName]=jnPageKept[oldName];delete jnPageKept[oldName];}
+    /* a notes page keeps its filter, its place and what is open on it under
+       its new name */
+    if(typeof jnPageRenamed==='function') jnPageRenamed(oldName,newName);
     if(typeof undoKept!=='undefined') undoKept.forEach(function(k){
       if(k.name===oldName) k.name=newName;});
     var names=rawOpenNames().map(function(n){return n===oldName?newName:n;});
@@ -2396,13 +2446,18 @@
        &&source==='draft'){
       el.textContent=fileWaits==='pick'
         ?'unsaved \u2014 click Save to choose the file'
+        :fileWaits==='fail'?'unsaved \u2014 click Save to try again'
         :'unsaved \u2014 click Save to keep writing '+(fileName||fileInto());
       el.className='deck-status unsaved';
+      markSaveClickable(el);   /* it sets a tooltip of its own */
       el.title=fileWaits==='pick'
         ?'Press Save to choose a file. After that it saves by itself.'
+        :fileWaits==='fail'
+        ?(fileName||'The file')+' could not be written'
+          +(fileWhy?': '+fileWhy.replace(/\.$/,''):'')
+          +'. Your changes are kept in this browser.'
         :'Press Save once to carry on saving '
           +(fileName?('to '+fileName):fileInto())+'.';
-      markSaveClickable(el);
       return;
     }
     /* the project file refused the last write */
@@ -3309,6 +3364,7 @@
       if(d.ntbl) pres.ntbl=d.ntbl; else delete pres.ntbl;
       /* a step kept from before a rename may hold old names in links */
       if(typeof jnNamesSoon==='function') jnNamesSoon();
+      if(typeof jnMovesSync==='function') jnMovesSync();
     }
     if(d.flow) pres.flow=d.flow;
     else if(pres.flow) pres.flow={k:'text',text:''};
@@ -3442,16 +3498,19 @@
     /* ...and the References pane, a source removed or added back */
     if(typeof citePaneSync==='function') citePaneSync();
   }
-  /* File control on screen: Undo is its own (a move, a rename or a delete
-     there, 57v folderUndos), never the file behind it, which may be
-     another project's */
+  /* File control, or a page of the project's own (an album, a picture), on
+     screen: Undo is theirs (a move, a rename or a delete there, 57v
+     folderUndos), never the file behind it, which may be another
+     project's */
   function histOnFiles(){
     return typeof folderUndos!=='undefined'&&!deckEl.hidden
-      &&!!document.getElementById('deck-folder');
+      &&!!(document.getElementById('deck-folder')
+        ||document.getElementById('deck-pfile'));
   }
   function undo(){
     if(histOnFiles()){if(folderUndos.length) fdpUndo();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
+    if(typeof jnSettle==='function') jnSettle();
     /* a deck's first step can be its creation from a collection */
     if(!undoStack.length){
       if(typeof cpsUnmake==='function') cpsUnmake();
@@ -3469,6 +3528,7 @@
   function redo(){
     if(histOnFiles()){if(folderRedos.length) fdpRedo();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
+    if(typeof jnSettle==='function') jnSettle();
     if(!redoStack.length) return;
     toastAway();
     undoStack.push(histSnap);histSnap=redoStack.pop();
@@ -3484,9 +3544,12 @@
       if(r) r.disabled=!folderRedos.length;
       return;
     }
-    if(u) u.disabled=!undoStack.length
+    /* (a note being written has steps of its own: 59b) */
+    var nt=typeof jnEdNow==='function'?jnEdNow():null,
+      can=nt&&nt.__jnCan||function(){return false;};
+    if(u) u.disabled=!undoStack.length&&!can(true)
       &&!(typeof cpsCanUnmake==='function'&&cpsCanUnmake());
-    if(r) r.disabled=!redoStack.length;
+    if(r) r.disabled=!redoStack.length&&!can(false);
   }
 
   /* ---------- DOM cloning from the cards already on the page ---------- */

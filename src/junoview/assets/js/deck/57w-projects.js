@@ -659,6 +659,8 @@
       if(!Array.isArray(o[bn])) return;
       o[bn]=o[bn].map(function(k){
         if(k==='d:'+old){hit=true;return 'd:'+nm;}
+        var np=k.indexOf('n:')===0?jnTabParse(k):null;
+        if(np&&np.page===old){hit=true;return jnTabKey(nm,np.id);}
         return k;
       });
     });
@@ -1366,6 +1368,8 @@
   /* a move is a step of File control's undo: the project's record as it
      was (57v folderUndos) */
   function projMoveTo(bn,key,dir){
+    /* (into a photo album: a step of its own, 57y2 albAdd) */
+    if(String(dir||'').indexOf('a:')===0) return projMoveDo(bn,key,dir);
     var was=folderSnap(bn),ok=projMoveDo(bn,key,dir);
     if(ok&&was){var sn={};sn[bn]=was;
       folderUndoKeep({label:'Move',snaps:sn});}
@@ -1912,14 +1916,12 @@
       'It leaves this project for another one');
   }
   /* what Undo puts back after a move: both projects and the file as they
-     were, and the copy made gone */
-  function projSendUndo(label,snaps,after){
-    folderUndoKeep({label:label,run:function(){
-      folderUndos.push({label:label,snaps:snaps});
-      folderUndo();
-      after();
-      projAfterDup();
-    }});
+     were, and the copy made gone. `names`: the files the step names, kept
+     up with renames; `before` reads what was done to the copy since into
+     the step. */
+  function projSendUndo(label,snaps,names,before,after){
+    folderUndoKeep({label:label,snaps:snaps,names:names,before:before,
+      then:function(u){after(u);projAfterDup();}});
   }
   function projSendDeck(bn,deck,to,move){
     var b=projRec(bn);
@@ -1943,8 +1945,14 @@
         binderRemove(bn,deck,true);
         deletePresByName(deck,sn);
       });
-      projSendUndo('Move of “'+sn+'” to “'+to+'”',snaps,function(){
-        deletePresByName(nm,nm);});
+      projSendUndo('Move of “'+sn+'” to “'+to+'”',snaps,[nm,deck],
+        function(u){
+          var c=folderSnap(u.names[0]),w=u.snaps[u.names[1]];
+          if(!c||!w) return;
+          c=JSON.parse(c);w=JSON.parse(w);
+          c.name=u.names[1];if(w.origin) c.origin=w.origin;
+          u.snaps[c.name]=JSON.stringify(c);
+        },function(u){deletePresByName(u.names[0],u.names[0]);});
       toastUndo('Moved “'+sn+'” to the project “'+to+'”'+as,'Undo',fdpUndo);
     } else toast('Copied “'+sn+'” to the project “'+to+'”'+as,5000);
     projAfterDup();
@@ -1972,7 +1980,14 @@
         if(move){
           projDeleteFile(bn,id,true);
           projSendUndo('Move of “'+projBase(f.path)+'” to “'+to+'”',snaps,
-            function(){
+            [bn,to],function(u){
+              var g=projFile(u.names[1],nid),r=u.snaps[u.names[0]];
+              if(!g||typeof g.text!=='string'||!r) return;
+              r=JSON.parse(r);
+              r.files.forEach(function(x){
+                if(x.id===id){x.text=g.text;x.size=g.size;}});
+              u.snaps[u.names[0]]=JSON.stringify(r);
+            },function(){
               if(d) projBlobPut(id,d);
               delete projBlobs[nid];
               idbDel(projBlobKey(nid)).catch(function(){});
@@ -2135,8 +2150,7 @@
       var cx=ok?(x-lr.left)/lr.width*100:50,cy=ok?(y-lr.top)/lr.height*100:50;
       function r2(v){return Math.round(v*100)/100;}
       var img={k:'image',w:w,h:r2(h),src:data,pf:id,
-        x:r2(Math.max(0,Math.min(100-w,cx-w/2))),
-        y:r2(Math.max(0,Math.min(100-h,cy-h/2)))};
+        x:r2(pageKeep(cx-w/2,0,100-w)),y:r2(pageKeep(cy-h/2,0,100-h))};
       if(typeof refPfLabelTake==='function') refPfLabelTake(img);
       s.annots.push(img);
       markDirty();
@@ -2427,12 +2441,20 @@
   function projPageKeyCap(e){
     var ov=$('#deck-pfile');
     if(!ov||ov.hidden){document.removeEventListener('keydown',projPageKeyCap,true);return;}
-    if(ov.contains(e.target)) return;
-    var t=e.target;
+    var t=e.target,k=String(e.key).toLowerCase();
+    /* Undo is the project's own here (10 histOnFiles) */
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='z'||k==='y')
+       &&!(t&&t.closest&&t.closest('input,textarea,select,[role="dialog"],'
+         +'[contenteditable="true"]'))){
+      e.preventDefault();e.stopPropagation();
+      if(k==='y'||e.shiftKey) redo(); else undo();
+      return;
+    }
+    if(ov.contains(t)) return;
     if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"],'
       +'#filespane,#top-tabstrip,#deck-sheets,.presrail,#ask-dlg,.sh-menu,.deck-overview,'
       +'#rbn-tabs,#deck-top-bar')) return;
-    if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='s') return;
+    if((e.ctrlKey||e.metaKey)&&k==='s') return;
     e.stopPropagation();
   }
   function pfEl(tag,cls,words){

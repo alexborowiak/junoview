@@ -1147,6 +1147,9 @@
   function nextGrp(s){
     var mx=0;(s.annots||[]).forEach(function(x){
       if(typeof x.grp==='number'&&x.grp>mx) mx=x.grp;});
+    /* a number that still has a name and a colour kept for it is not given
+       to another group */
+    Object.keys(s.grpmeta||{}).forEach(function(k){if(+k>mx) mx=+k;});
     return mx+1;
   }
   /* build animations: items carrying a.anim reveal one step at a time during
@@ -1713,7 +1716,7 @@
   var SERIES_TIPS={
     from:'It arrives with that series and stays.',
     only:'It shows only while that series is the newest.',
-    until:'It shows from the start and goes when that series arrives.'};
+    until:'It shows from the start and goes when the next series arrives.'};
   /* an annot on this slide by its durable name. Slide-scoped on purpose:
      ensureOids de-duplicates within a slide only, so a chart dragged to
      another slide stops resolving here -- which is the fail-open case
@@ -2420,6 +2423,8 @@
     });
     /* and under a clone or a linked object, what it is linked to */
     if(typeof cmpChipPaint==='function') cmpChipPaint(layer);
+    /* a table's column edges, to be dragged */
+    tblGrips(layer);
     /* several selected items wear one frame, with handles for all of them */
     selFramePaint(layer);
     if(typeof miniSoon==='function') miniSoon();

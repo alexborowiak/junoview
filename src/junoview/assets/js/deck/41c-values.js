@@ -260,6 +260,7 @@
       rr.insertNode(atom);
       var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
       s2.removeAllRanges();s2.addRange(r2);
+      lbTrackNew(el,atom);
     },function(){
       var r=document.createRange();r.setStart(node,off-len);r.setEnd(node,off);
       sel.removeAllRanges();sel.addRange(r);
@@ -355,11 +356,16 @@
     if(!s||!s.rangeCount) return false;
     edOp(tx,function(){
       var rr=s.getRangeAt(0);
-      if(over) rr.deleteContents(); else rr.collapse(false);
+      if(over){
+        if(lbTrackOn()){
+          rr=rr.cloneRange();lbTrackDelRange(tx,rr);rr.collapse(false);}
+        else rr.deleteContents();
+      } else rr.collapse(false);
       var atom=lbValAtom(tok);
       rr.insertNode(atom);
       var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
       s.removeAllRanges();s.addRange(r2);
+      lbTrackNew(tx,atom);
     });
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();

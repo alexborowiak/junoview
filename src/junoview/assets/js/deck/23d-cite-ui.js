@@ -406,7 +406,8 @@
         var where=citeUiKeep(place,[[key,ent]]);
         if(andCite) citeInsertAt(key,at);
         else {
-          renderSlide();citePaneSync();
+          if(isLogbook()) lbRerender(); else renderSlide();
+          citePaneSync();
           toast('Added [@'+key+'] to '+where+' — Insert citation puts it in',5000);
         }
       });
@@ -580,7 +581,7 @@
       });
     }
     door('#ref-add',function(){citeAddSource(citeAt);},true);
-    door('#ref-import',citeImportAsk);
+    door('#ref-import',citeImportAsk,true);
     door('#lb-cite',function(b){citePickOpen(b);},true);
     window.SemDeckSource={open:srcFormOpen,doiBib:citeDoiBib,pick:citePickOpen};
   }

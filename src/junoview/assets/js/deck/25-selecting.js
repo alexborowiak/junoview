@@ -150,6 +150,35 @@
     +'#fmt-align-btn #fmt-para #fmt-size #fmt-op '
     +'#fmt-opval #fmt-imgrefresh #fmt-imglink').split(' ');
 
+  /* Whether a control of the table is about this object. It answers for what
+     a control changes as well as for when it shows: Dashed, pressed for a
+     shape with a heading and a picture also selected, is the shape's. */
+  function fmtFits(id,a){
+    var ks=(FMT_KINDS[id]||'*').split(' ');
+    return ks[0]==='*'||ks.indexOf(a.k)>=0
+      ||(ks.indexOf('shaped')>=0&&isShapeText(a));
+  }
+  /* The same for the words' controls. They show for a text box, a title and
+     a subtitle (which have no `k`); of the rest, a table has a size, an
+     alignment and a line spacing of its own, and a code box a size. */
+  var WORD_KEYS={table:{size:1,align:1,lh:1},code:{size:1}};
+  function wordsTake(a,key){
+    var k=a&&(a.k||'text');
+    return k==='text'||!!(WORD_KEYS[k]&&WORD_KEYS[k][key]);
+  }
+  /* What `at` reads off every selected thing that takes `key`, when they all
+     agree; '' when they differ. A button of the words (Bold, Left, List)
+     shows, and its press inverts, what all of them have, so a mix is not
+     lit and a press makes it uniform. */
+  function selWord(key,at){
+    var s=pres.slides[cur],vs=(selSet.length>1?selIdxs():[selAnnot])
+      .map(function(i){return annotByIdx(s,i);})
+      .filter(function(a){return a&&wordsTake(a,key);}).map(at);
+    return vs.length&&vs.every(function(v){return v===vs[0];})?vs[0]:'';
+  }
+  function selHave(key){
+    return !!selWord(key,function(a){return !!a[key];});
+  }
   /* every contextual control, in one list: the two tables that govern
      them */
   function fmtAllIds(){
@@ -222,6 +251,7 @@
   function showFmt(){
     if(typeof miniSoon==='function') miniSoon();
     if(typeof sbSeeSel==='function') sbSeeSel();
+    if(typeof sevSync==='function') sevSync();
     var bar=$('#et-fmt'); if(!bar) return;
     var et=$('#edit-tools');
     var s=pres.slides[cur];
@@ -432,7 +462,8 @@
       if(sw.closest('#fmt-fillcol-menu')){
         sw.hidden=!(colourable||showBg||kind==='code');return;}
       sw.hidden=!colourable;
-      var cur_=(kind==='cell')?(a.txcol||''):(a.color||defaultColor(kind,a));
+      var cur_=(kind==='cell')?(a.txcol||'')
+        :(tblBlockInk(a)||a.color||defaultColor(kind,a));
       sw.setAttribute('aria-pressed',(cur_===sw.dataset.c).toString());
     });
     var noBorder=$('#fmt-noborder');
@@ -464,12 +495,14 @@
     }
     var liveText=activeTextEditable();
     var liveRun=liveText&&selectionAtEditable(liveText);
-    show('#fmt-bold',isText,liveRun?document.queryCommandState('bold'):!!a.b);
-    show('#fmt-ital',isText,liveRun?document.queryCommandState('italic'):!!a.i);
+    show('#fmt-bold',isText,
+      liveRun?document.queryCommandState('bold'):selHave('b'));
+    show('#fmt-ital',isText,
+      liveRun?document.queryCommandState('italic'):selHave('i'));
     show('#fmt-under',isText,
-      liveRun?document.queryCommandState('underline'):!!a.u);
+      liveRun?document.queryCommandState('underline'):selHave('u'));
     show('#fmt-strike',isText,
-      liveRun?document.queryCommandState('strikeThrough'):!!a.strike);
+      liveRun?document.queryCommandState('strikeThrough'):selHave('strike'));
     /* characters, so words only: a text box's own */
     show('#fmt-sup',isText,
       !!liveRun&&document.queryCommandState('superscript'));
@@ -516,7 +549,7 @@
     /* in real points on this page (sizePt): a fixed multiplier is right for
        a 7.5-inch slide alone, and A0 body text would read 14 pt */
     if(szIn&&(isText||isTbl)&&document.activeElement!==szIn){
-      var dp=isText?drawnPts():null;
+      var dp=selPts();
       if(dp) ptFieldShow(szIn,dp);
       else szIn.value=ptShow(sizePt(a.size||(isTbl?2.2:2.6)));
     }
@@ -537,7 +570,7 @@
        appear once there is a list to move a bullet inside. */
     /* the kind every paragraph with words shares (boxListKind): a list is
        the paragraphs' now, not a flag on the box */
-    var lst=isText?boxListKind(a):'';
+    var lst=isText?selWord('list',boxListKind):'';
     /* pressed when any kind of that family is on, and the gallery marks
        which one */
     /* the split wrappers are controls too, so they need a rule of
@@ -555,7 +588,8 @@
     /* their cell too, or its border stands on the row by itself */
     show('#tx-list-levels',isText&&isNum);
     /* the three alignments, in the row and showing which is on */
-    var alg=isText?(a.align||'left'):'';
+    var alg=isText?selWord('align',function(x){
+      return x.align||'left';}):'';
     show('#fmt-al-left',isText&&isNum,alg==='left');
     show('#fmt-al-center',isText&&isNum,alg==='center');
     show('#fmt-al-right',isText&&isNum,alg==='right');
@@ -588,10 +622,7 @@
     if(kind==='code'&&isNum) cbTabSync(a);
     /* the kind-driven controls, all from one table */
     Object.keys(FMT_KINDS).forEach(function(id){
-      var spec=FMT_KINDS[id];
-      var kinds=spec.split(' ');
-      show(id,isNum&&(spec==='*'||kinds.indexOf(kind)>=0
-        ||(isShapeText(a)&&kinds.indexOf('shaped')>=0)));
+      show(id,isNum&&fmtFits(id,a));
     });
     shpAdjShow(a,show,isNum);
     /* what this weight will actually print. It goes in the tooltip, never
@@ -621,7 +652,7 @@
     /* a selection that already is one group is offered Ungroup alone, not
        Group and Ungroup side by side */
     show('#fmt-group',nSel>=2&&!selIsOneGroup());
-    show('#fmt-ungroup',isNum&&a.grp!=null);
+    show('#fmt-ungroup',isNum&&selGroups().length>0);
     /* Bring to front and Send to back are buttons, since being menu-only
        made them read as missing. The one-step pair stays in the menu: it is
        the rarer of the two and the row has to stay within its width. */
@@ -865,14 +896,17 @@
         +'marks it decorative';
     }
     if(figSel){
-      var cb=$('#fmt-caption'),hasCap=capHasOne(a);
+      var cb=$('#fmt-caption'),capF=capFigs(),
+        hasCap=capF.every(function(i){return capHasOne(s.annots[i]);});
       if(cb){
         /* Remove caption, not Untie caption: untying would leave the words
            behind as a loose box to hunt down */
         cb.innerHTML=hasCap?(bic('exit')+' Remove caption')
           :(bic('caption')+' Caption');
-        cb.title=hasCap
-          ?'Delete the caption (Ctrl+Z undoes)'
+        cb.title=capF.length>1?(hasCap
+            ?'Delete the captions (Ctrl+Z undoes)'
+            :'Add a numbered caption to each figure')
+          :hasCap?'Delete the caption (Ctrl+Z undoes)'
           :'Add a numbered caption that follows the figure';
       }
     }
@@ -1407,6 +1441,10 @@
       showFmt();
     } else selectAnnot(l,selAnnot);
   }
+  /* ...to the selected objects the control `id` is about */
+  function fmtApplyTo(id,fn,quiet){
+    fmtApply(function(a){if(fmtFits(id,a)) fn(a);},quiet);
+  }
   function pctPoint(layer,ev){
     /* a board has no edge to pin the pointer to */
     if(typeof isStarboard==='function'&&isStarboard())
@@ -1426,6 +1464,12 @@
     var r=layer.getBoundingClientRect();
     return {x:(ev.clientX-r.left)/(r.width||1)*100,
             y:(ev.clientY-r.top)/(r.height||1)*100};
+  }
+  /* v kept between lo and hi, which puts a new thing on the page. A board
+     has no edges to keep one inside: it goes where it was put. */
+  function pageKeep(v,lo,hi){
+    return typeof isStarboard==='function'&&isStarboard()?v
+      :Math.max(lo,Math.min(hi,v));
   }
   /* ---- Locks -----------------------------------------------------------
      Two locks, because there are two different things people mean by the
@@ -1767,6 +1811,11 @@
   }
   function startMove(layer,s,idx,ev0){
     ev0.preventDefault();
+    /* a logbook's running text stays in its column: a drag over it is a
+       highlight */
+    function stays(m){return !!m.flow&&isLogbook();}
+    var on=annotByIdx(s,idx);
+    if(on&&stays(on)){lbDragShut(ev0);return;}
     /* Alt-drag clones. The copies are made in place and they are what
        travels, so the originals stay where they were and the rest of this
        function needs to know nothing about it. Alt also turns snapping
@@ -1798,7 +1847,7 @@
     var movers=selSet.filter(function(i){return typeof i==='number';});
     if(typeof idx==='number'&&movers.indexOf(idx)<0) movers=[idx];
     movers=movers.filter(function(i){
-      var m=(s.annots||[])[i];return m&&!pinned(m);});
+      var m=(s.annots||[])[i];return m&&!pinned(m)&&!stays(m);});
     var origs={};
     movers.forEach(function(i){
       origs[i]=deep((s.annots||[])[i]);});
@@ -1837,13 +1886,21 @@
        arrows are redrawn, because an attached endpoint is derived from
        where its target sits. The one real renderAnnots runs on
        mouseup. */
+    function drawnAt(i){
+      var el=layer.querySelector('div.an-item[data-idx="'+i+'"]');
+      return el&&{el:el,l:parseFloat(el.style.left)||0,
+                  t:parseFloat(el.style.top)||0};
+    }
+    function slideTo(me,dx,dy){
+      if(!me) return;
+      me.el.style.left=(me.l+dx)+'%';me.el.style.top=(me.t+dy)+'%';
+    }
     var movedEls={};
     movers.forEach(function(i){
       var m=(s.annots||[])[i];
       if(!m||m.k==='arrow') return;   /* arrows redraw as strokes below */
-      var el=layer.querySelector('div.an-item[data-idx="'+i+'"]');
-      if(el) movedEls[i]={el:el,l:parseFloat(el.style.left)||0,
-                          t:parseFloat(el.style.top)||0};
+      movedEls[i]=drawnAt(i);
+      if(capOrig[i]) capOrig[i].me=drawnAt(s.annots.indexOf(capOrig[i].a));
     });
     var singleEl=null;
     if(single){
@@ -1939,6 +1996,8 @@
         if(!m||!o) return;
         if(m.k==='arrow'){
           m.x1=o.x1+dx;m.y1=o.y1+dy;m.x2=o.x2+dx;m.y2=o.y2+dy;
+          if(Array.isArray(o.mid)) m.mid=o.mid.map(function(q){
+            return [q[0]+dx,q[1]+dy];});
         } else if(m.anch){
           var op=anchorPos(o,o.w,o.h);
           anchorSet(m,op.x+dx,op.y+dy,o.w,o.h);
@@ -1953,10 +2012,9 @@
             var cp=anchorPos(cc.o,cc.o.w,cc.o.h);
             anchorSet(cc.a,cp.x+dx,cp.y+dy,cc.o.w,cc.o.h);
           } else {cc.a.x=cc.o.x+dx;cc.a.y=cc.o.y+dy;}
+          slideTo(cc.me,dx,dy);
         }
-        var me=movedEls[i];
-        if(me){me.el.style.left=(me.l+dx)+'%';
-               me.el.style.top=(me.t+dy)+'%';}
+        slideTo(movedEls[i],dx,dy);
       });
       /* live: the selection is not changing mid-move (redrawArrows) */
       if(anyArrow) redrawArrows(layer,s,true);
@@ -2004,12 +2062,13 @@
     document.addEventListener('mousemove',mm);
     document.addEventListener('mouseup',mu);
   }
-  /* Ctrl+drag copies, as in PowerPoint (and as Alt+drag does here). A
-     Ctrl press on an object is a click that adds or takes it away until
-     the pointer travels 4px; then the selection, this object with it, is
-     copied and the copy dragged, by startMove's Alt clone. A locked object
-     is only ever the click. */
-  function ctrlDragArm(layer,s,idx,ev){
+  /* Ctrl+drag copies, as in PowerPoint (and as Alt+drag does here), and
+     Shift+drag moves straight. A press with either key held is a click
+     that adds the object or takes it away until the pointer travels 4px;
+     then the selection, this object with it, is dragged: with Ctrl the
+     copy startMove's Alt clone makes, with Shift the things themselves. A
+     locked object is only ever the click. */
+  function keyDragArm(layer,s,idx,ev){
     var a=(s.annots||[])[idx];
     if(!a||lockedAll(a)||ev.button!==0) return false;
     ev.preventDefault();
@@ -2022,8 +2081,8 @@
       if(Math.abs(e.clientX-x0)<4&&Math.abs(e.clientY-y0)<4) return;
       off();
       if(selSet.indexOf(idx)<0) selectAnnot(layer,idx,true);
-      startMove(layer,s,idx,{altKey:true,clientX:x0,clientY:y0,
-        preventDefault:function(){}});
+      startMove(layer,s,idx,{altKey:ev.ctrlKey||ev.metaKey,
+        clientX:x0,clientY:y0,preventDefault:function(){}});
     }
     function up(){off();selectAnnot(layer,idx,true);}
     document.addEventListener('mousemove',mv,true);
@@ -2037,13 +2096,7 @@
     /* A tied caption keeps the figure's width. It is the one dimension a
        caption shares with its figure, and the only one, because a
        caption's height is its words. */
-    var capA=null,capO=null,figO=null,capR0=null,figR0=null;
-    if(a.cap){
-      var ci0=capOfFig(s,a);
-      if(ci0>=0){capA=s.annots[ci0];capO=deep(capA);figO=deep(a);
-        /* and where it sits beside it, drawn: under it or over it */
-        figR0=annotRectPct(layer,s,idx);capR0=annotRectPct(layer,s,ci0);}
-    }
+    var cap0=capHold(layer,s,idx);
     corner=corner||'se';
     var east=corner.indexOf('e')>=0,west=corner.indexOf('w')>=0;
     var south=corner.indexOf('s')>=0,north=corner.indexOf('n')>=0;
@@ -2245,24 +2298,12 @@
       /* the caption takes the figure's new width at the end of the
          gesture, not on every mousemove: one commit, and no reflow of its
          words sixty times a second */
-      if(movedAny) capFollowResize(capA,capO,figO,a);
       if(movedAny&&picFree&&wentFree) a.stretch=1;
       /* the one rebuild per gesture; a moveless mousedown keeps the old
          no-render path */
       if(movedAny){
         renderAnnots(layer,s);
-        /* ...and keeps the gap it had under (or over) the figure, which a
-           new height moves */
-        if(capA&&capR0&&figR0&&!pinned(capA)){
-          var fr1=annotRectPct(layer,s,idx);
-          var dy=!fr1?0:capR0.t>=figR0.b-1?fr1.b-figR0.b
-            :capR0.b<=figR0.t+1?fr1.t-figR0.t:0;
-          if(Math.abs(dy)>0.01){
-            var cq=anchorPos(capA,capA.w,capA.h);
-            anchorSet(capA,cq.x,cq.y+dy,capA.w,capA.h);
-            renderAnnots(layer,s);
-          }
-        }
+        capsFollow(layer,s,[cap0]);
         selectAnnot(layer,idx);
       }
       markDirty();
@@ -2411,6 +2452,37 @@
     fr.appendChild(g);
     layer.appendChild(fr);
   }
+  /* A figure's tied caption, as both stand before the figure is resized;
+     null when it has none, or when the caption is one of `also`, which the
+     gesture moves itself. */
+  function capHold(layer,s,i,also){
+    var f=(s.annots||[])[i],ci=(f&&f.cap)?capOfFig(s,f):-1;
+    if(ci<0||(also&&also.indexOf(ci)>=0)) return null;
+    return {i:i,a:s.annots[ci],o:deep(s.annots[ci]),fig:deep(f),
+      figR:annotRectPct(layer,s,i),capR:annotRectPct(layer,s,ci)};
+  }
+  /* ...and after, the slide drawn again: each held caption takes its
+     figure's new width, and keeps the gap it had under (or over) the
+     figure, which a new height moves */
+  function capsFollow(layer,s,holds){
+    holds=holds.filter(Boolean);
+    if(!holds.length) return;
+    var moved=false;
+    holds.forEach(function(h){
+      capFollowResize(h.a,h.o,h.fig,s.annots[h.i]);});
+    renderAnnots(layer,s);
+    holds.forEach(function(h){
+      if(!h.capR||!h.figR||pinned(h.a)) return;
+      var r=annotRectPct(layer,s,h.i);
+      var dy=!r?0:h.capR.t>=h.figR.b-1?r.b-h.figR.b
+        :h.capR.b<=h.figR.t+1?r.t-h.figR.t:0;
+      if(Math.abs(dy)<=0.01) return;
+      var q=anchorPos(h.a,h.a.w,h.a.h);
+      anchorSet(h.a,q.x,q.y+dy,h.a.w,h.a.h);
+      moved=true;
+    });
+    if(moved) renderAnnots(layer,s);
+  }
   /* what a gesture on the frame moves: the unpinned, with each one's
      place as it started (every move is computed from it, never added up) */
   function selFrameStart(layer,s){
@@ -2434,6 +2506,9 @@
     var fx=/w/.test(corner)?U.r:U.l,hx=/w/.test(corner)?U.l:U.r;
     var fy=/n/.test(corner)?U.b:U.t,hy=/n/.test(corner)?U.t:U.b;
     var moved=false;
+    /* a figure's tied caption that is not selected itself follows the
+       figure, as when the figure is resized alone */
+    var caps=st.idxs.map(function(i){return capHold(layer,s,i,st.idxs);});
     function sc(v,f,k){return f+(v-f)*k;}
     function mm(ev){
       var p=pctPointFree(layer,ev);
@@ -2459,8 +2534,8 @@
         if(o.h!=null) m.h=o.h*ky;
         if(o.fh) m.fh=o.fh*ky;
         /* the words follow a scale, never a stretch */
-        if(even&&typeof o.size==='number')
-          m.size=Math.round(o.size*kx*100)/100;
+        var sz=o.k==='code'?cbSize(o):o.size;
+        if(even&&typeof sz==='number') m.size=Math.round(sz*kx*100)/100;
         anchorSet(m,sc(tl.x,fx,kx),sc(tl.y,fy,ky),m.w,m.h);
       });
       renderAnnots(layer,s);paintSel(layer);
@@ -2468,6 +2543,7 @@
     function mu(){
       document.removeEventListener('mousemove',mm);
       document.removeEventListener('mouseup',mu);
+      if(moved) capsFollow(layer,s,caps);
       selFrameEnd(layer,s,moved);
     }
     document.addEventListener('mousemove',mm);
@@ -2559,7 +2635,7 @@
     /* a title or a subtitle has the slide's width, as it is centred */
     var wide=st==='title'||st==='subtitle';
     var bs=(s.annots||[]).map(function(a,i){
-      return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hidden)?null
+      return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hide)?null
         :annotRectPct(layer,s,i);
     }).filter(function(r){return r&&!(r.r-r.l>70&&r.b-r.t>70);});
     var l=wide?10:(txt?x:x-9),r=wide?90:(txt?x+20:x+9);
@@ -2581,7 +2657,7 @@
     /* a logbook's page and a board have places of their own */
     if(!layer||!s||(pres&&pres.kind)) return mid;
     var bs=(s.annots||[]).map(function(a,i){
-      return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hidden)?null
+      return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hide)?null
         :annotRectPct(layer,s,i);
     }).filter(function(r){return r&&!(r.r-r.l>70&&r.b-r.t>70);});
     var best=null,far=1e9,cx=50,cy=50,w0=w,h0=h;
@@ -2612,7 +2688,7 @@
     var at={x:x,y:y};
     if(!layer||!s||(pres&&pres.kind)) return at;
     var bs=(s.annots||[]).map(function(a,i){
-      return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hidden||a.ph)?null
+      return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hide||a.ph)?null
         :annotRectPct(layer,s,i);}).filter(Boolean);
     function taken(p){
       return bs.some(function(b){
@@ -2818,11 +2894,11 @@
       if(tiny&&a.k==='draw'){
         s.annots.splice(idx,1);      /* a stray click is not a drawing */
       } else if(tiny&&a.k==='table'){
-        a.x=Math.min(p0.x,54);a.y=Math.min(p0.y,72);a.w=44;a.h=24;
+        a.x=pageKeep(p0.x,0,54);a.y=pageKeep(p0.y,0,72);a.w=44;a.h=24;
       } else if(tiny&&a.k==='code'){
         /* a click: the usual width, starting where you clicked, kept on
            the page */
-        a.w=codeW;a.x=Math.max(2,Math.min(p0.x,98-a.w));a.y=p0.y;
+        a.w=codeW;a.x=pageKeep(p0.x,2,98-a.w);a.y=p0.y;
         delete a.h;
       } else if(a.k==='code'){
         a.w=Math.max(a.w,12);delete a.h;   /* the drag gave its width */
@@ -2830,12 +2906,12 @@
         /* a click: the usual size, from where you clicked, kept on the
            page */
         a.w=HB_W;a.h=HB_H+5;
-        a.x=Math.max(2,Math.min(p0.x,98-a.w));
-        a.y=Math.max(2,Math.min(p0.y,98-a.h));
+        a.x=pageKeep(p0.x,2,98-a.w);
+        a.y=pageKeep(p0.y,2,98-a.h);
       } else if(a.k==='html'){
         a.w=Math.max(a.w,10);a.h=Math.max(a.h,6);   /* the drag's size */
       } else if(tiny&&a.k==='cell'){
-        a.x=Math.min(p0.x,64);a.y=Math.min(p0.y,64);a.w=34;a.h=30;
+        a.x=pageKeep(p0.x,0,64);a.y=pageKeep(p0.y,0,64);a.w=34;a.h=30;
       } else if(tiny&&a.k==='text'){
         delete a.w;delete a.h;          /* auto-size to its own words */
         if(p0.w) a.w=p0.w;
@@ -2844,8 +2920,8 @@
            drops one, square, a seventh of the slide tall, centred where
            you clicked */
         a.h=14;a.w=lr.width?a.h*lr.height/lr.width:a.h;
-        a.x=Math.max(0,Math.min(100-a.w,p0.x-a.w/2));
-        a.y=Math.max(0,Math.min(100-a.h,p0.y-a.h/2));
+        a.x=pageKeep(p0.x-a.w/2,0,100-a.w);
+        a.y=pageKeep(p0.y-a.h/2,0,100-a.h);
       } else if(tiny) s.annots.splice(idx,1);
       /* Freehand stays on for the next stroke until Esc, so writing a
          word by hand does not need a trip to the ribbon for each
@@ -3226,6 +3302,7 @@
         tg.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,
           cancelable:true,view:window,clientX:x0,clientY:y0,button:2}));
         end();
+        touchHeld();
       },600);
       function mv(ev){
         if(ev.pointerId!==touchId) return;
@@ -3261,6 +3338,20 @@
       document.addEventListener('pointerup',up,true);
       document.addEventListener('pointercancel',up,true);
     });
+  }
+  /* the finger lifting after a hold sends a click of its own, which would
+     shut the menu the hold opened */
+  function touchHeld(){
+    function eat(ev){ev.preventDefault();ev.stopImmediatePropagation();off();}
+    function off(){window.removeEventListener('click',eat,true);}
+    function up(){
+      document.removeEventListener('pointerup',up,true);
+      document.removeEventListener('pointercancel',up,true);
+      setTimeout(off,300);
+    }
+    window.addEventListener('click',eat,true);
+    document.addEventListener('pointerup',up,true);
+    document.addEventListener('pointercancel',up,true);
   }
   /* presenting: a quick sideways swipe is the next or the last step */
   function touchSwipe(e){
@@ -3699,8 +3790,10 @@
     var old=$('#canvas-menu'); if(old&&!dry) old.remove();
     var m=document.createElement('div');
     m.className='sh-menu canvas-menu';m.id='canvas-menu';
-    /* the click, in page percentages, frozen at open time */
-    var at=pctPoint(layer,ev);
+    /* the click, in page percentages, frozen at open time; the middle of the
+       page for a menu opened from the Layers pane */
+    var at=ev.target&&ev.target.closest&&ev.target.closest('.sp-row')
+      ?{x:50,y:50}:pctPoint(layer,ev);
     function row(label,keys,fn,title,icon,host){
       var b=document.createElement('button');
       b.className='dbtn vw-opt';
@@ -3719,76 +3812,23 @@
     }
     var n=selIdxs().length;
     if(n){
-      menuHead(m,n===1?'this object':n+' objects');
-      row('Duplicate','Ctrl+D',duplicateSel,
-        'A separate copy beside this one (or Alt+drag)','copy');
-      /* Offered only when something in the selection has a source to
-         drop. On three text boxes it would be a second Duplicate with a
-         longer name. Like the figure and caption rows below, it appears
-         exactly when it applies. hasContext and stripContext are one list,
-         in the clones section of 30-format-bar.js. */
-      if(selIdxs().some(function(i){
-        return hasContext((pres.slides[cur].annots||[])[i]);}))
-        row('Duplicate without the notebook link','Ctrl+Shift+D',function(){
-          duplicateSel(1);},
-          'This copy will not update from the notebook','unlink');
-      row('Cut','Ctrl+X',function(){
-        cutSel();},'','cut');
-      row('Copy','Ctrl+C',function(){
-        var c=copySel();
-        if(c) toast(c+' item'+(c===1?'':'s')+' copied');},'','copy');
-      /* the look on its own, as PowerPoint's Ctrl+Shift+C / V */
-      row('Copy look','Ctrl+Shift+C',function(){
-        if(copyLook()) toast('Look copied. Select a target and press Ctrl+Shift+V');},
-        'Copy typeface, size, colours, fill and line','palette');
-      /* Ctrl+Shift+V pastes whichever was copied last, a look or an
-         object, so only that row shows the chord */
-      if(lookBuf)
-        row('Paste look',lookStamp>objStamp?'Ctrl+Shift+V':'',function(){
-          var nl=pasteLook();
-          if(nl) toast('Look pasted onto '+nl+' object'+(nl===1?'':'s')
-            +' \u2014 Ctrl+Z undoes it');},
-          'The look you copied, on everything selected','palette');
-      row('Delete','Del',deleteSel,null,'exit');
+      /* several things: what they are, and what they share, come first
+         (26-several-selected.js). Several cells picked in a table are
+         such things, and the table's own rows follow theirs. */
+      var cells=n===1&&!dry?tblBlock():null;
+      if(cells) sevCells(m,row,cells);
+      else if(n===1) menuHead(m,'this object').setAttribute('data-sel','');
+      else sevTop(m,{row:row,group:groupRows,order:orderRows},dry);
+      if(!cells) objectRows();
       /* a table's rows and columns, as Object > Table has them (its
          buttons are pressed, so the picked cell says where) */
       var tbA=n===1?annotByIdx(pres.slides[cur],selIdxs()[0]):null;
-      if(tbA&&tbA.k==='table'){
-        menuHead(m,'table');
-        [['#fmt-tbl-rowplus','Add row','plus'],
-         ['#fmt-tbl-colplus','Add column','plus'],
-         ['#fmt-tbl-rowminus','Remove row','minus'],
-         ['#fmt-tbl-colminus','Remove column','minus'],
-         ['#fmt-tbl-merge','Merge cells','table']].forEach(function(t){
-          var tb=$(t[0]);
-          if(tb&&!tb.disabled) row(t[1],'',function(){tb.click();},
-            tb.title||'',t[2]);
-        });
-        /* what each column holds, and everything that follows */
-        row('Columns','',function(){window.SemDeckTable.pane(true);},
-          'Column type, alignment, decimals, units, footer and colours',
-          'table');
-      }
+      if(tbA&&tbA.k==='table') tableRowsOf(tbA);
       /* stacking is a common context action: both absolute moves and the
          one-step pair are on the menu */
       /* a linked note's own rows */
       if(typeof jnObjRows==='function') jnObjRows(m,row);
-      menuHead(m,'arrange');
-      var grps=selIdxs().map(function(i){
-        return ((pres.slides[cur].annots||[])[i]||{}).grp;});
-      if(n>1&&(grps[0]==null||grps.some(function(g){return g!==grps[0];})))
-        row('Group','Ctrl+G',groupSel,'Keep these together in Layers','group');
-      if(grps.some(function(g){return g!=null;}))
-        row('Ungroup','',ungroupSel,'Make them separate objects again',
-          'unlink');
-      row('Bring to front','',function(){zReorder(true,false);},
-        'Put the selection in front of everything else on this slide','front');
-      row('Bring forward','Ctrl+]',function(){zReorder(true,true);},
-        'Move the selection forward by one place','forward');
-      row('Send backward','Ctrl+[',function(){zReorder(false,true);},
-        'Move the selection backward by one place','backward');
-      row('Send to back','',function(){zReorder(false,false);},
-        'Put the selection behind everything else on this slide','back');
+      if(n===1){menuHead(m,'arrange');groupRows();orderRows();}
       /* drawings joined into one, or one taken apart into its strokes */
       var drw=selIdxs().filter(function(i){
         var x=(pres.slides[cur].annots||[])[i];return x&&x.k==='draw';});
@@ -4424,7 +4464,7 @@
             'tree');
         }
       }
-      row('History of this object','',showObjHist,
+      if(n===1) row('History of this object','',showObjHist,
         'Its past states, with a button to restore each','history');
       /* Match objects. Same three verbs as matchMenuAt, armed directly:
          armMatch validates the selection itself and says what it
@@ -4612,14 +4652,107 @@
         h.remove();
       });
     }
-    /* on the bare page, guides and comments stay in sight too; on text
-       boxes alone the rarer sections fold as well (CM_TX_FOLD) */
+    /* on the bare page, guides and comments stay in sight too; on several
+       things, and on text boxes, the rarer sections fold (CM_TX_FOLD) */
     var txOnly=n&&selIdxs().every(function(i){
       var ta=(pres.slides[cur].annots||[])[i];return ta&&ta.k==='text';});
     cmPasteUp(m);
-    cmFold(m,n?null:{'guides':1,'review':1},txOnly?CM_TX_FOLD:null);
+    cmFold(m,n?null:{'guides':1,'review':1},
+      (txOnly||n>1)?CM_TX_FOLD:null);
     if(dry){m.removeAttribute('id');return m;}
     floatAt(m,ev);
+    if(m._sync) sevSync();
+    function objectRows(){
+      row('Duplicate','Ctrl+D',duplicateSel,
+        'A separate copy beside this one (or Alt+drag)','copy');
+      /* Offered only when something in the selection has a source to
+         drop. On three text boxes it would be a second Duplicate with a
+         longer name. Like the figure and caption rows below, it appears
+         exactly when it applies. hasContext and stripContext are one list,
+         in the clones section of 30-format-bar.js. */
+      if(selIdxs().some(function(i){
+        return hasContext((pres.slides[cur].annots||[])[i]);}))
+        row('Duplicate without the notebook link','Ctrl+Shift+D',function(){
+          duplicateSel(1);},
+          'This copy will not update from the notebook','unlink');
+      row('Cut','Ctrl+X',function(){
+        cutSel();},'','cut');
+      row('Copy','Ctrl+C',function(){
+        var c=copySel();
+        if(c) toast(c+' item'+(c===1?'':'s')+' copied');},'','copy');
+      lookRows();
+      row('Delete','Del',deleteSel,null,'exit');
+    }
+    /* the look on its own, as PowerPoint's Ctrl+Shift+C / V */
+    function lookRows(){
+      row('Copy look','Ctrl+Shift+C',function(){
+        if(copyLook()) toast('Look copied. Select a target and press Ctrl+Shift+V');},
+        'Copy typeface, size, colours, fill and line','palette');
+      /* Ctrl+Shift+V pastes whichever was copied last, a look or an
+         object, so only that row shows the chord */
+      if(lookBuf)
+        row('Paste look',lookStamp>objStamp?'Ctrl+Shift+V':'',function(){
+          var nl=pasteLook();
+          if(nl) toast('Look pasted onto '+nl+' object'+(nl===1?'':'s')
+            +' \u2014 Ctrl+Z undoes it');},
+          'The look you copied, on everything selected','palette');
+    }
+    function tableRowsOf(a){
+      var p=tblPick(a);
+      menuHead(m,'table');
+      /* (Remove takes every row or column the picked cells are in) */
+      function many(k,lo,hi){
+        var c=p?p[hi]-p[lo]+1:1;
+        return 'Remove '+(c>1?c+' '+k+'s':k);}
+      [['#fmt-tbl-rowplus','Add row','plus'],
+       ['#fmt-tbl-colplus','Add column','plus'],
+       ['#fmt-tbl-rowminus',many('row','r0','r1'),'minus'],
+       ['#fmt-tbl-colminus',many('column','c0','c1'),'minus']]
+        .forEach(function(t){
+          var tb=$(t[0]);
+          if(tb&&!tb.disabled) row(t[1],'',function(){tb.click();},
+            tb.title||'',t[2]);
+        });
+      if(p&&!cells){
+        row('Fill this cell','',function(){
+          tblFillMenu(menuSpot(ev.clientX,ev.clientY));},
+          'A colour, a picture or a pattern behind its words','palette');
+        if(tableMergeAt(a,p.r0,p.c0)) row('Unmerge the cell','',function(){
+          tblApply(function(t){tableUnmerge(t,p.r0,p.c0);});},
+          'Back into the cells it was made of','table');
+      }
+      /* what each column holds, and everything that follows */
+      row('Columns','',function(){window.SemDeckTable.pane(true);},
+        'Column type, alignment, decimals, units, footer and colours',
+        'table');
+      if(cells){
+        row('Duplicate the table','',duplicateSel,
+          'A separate copy beside this one (Ctrl+D)','copy');
+        lookRows();
+        row('Delete the table','',deleteSel,null,'exit');
+      }
+    }
+    function groupRows(){
+      var grps=selIdxs().map(function(i){
+        return ((pres.slides[cur].annots||[])[i]||{}).grp;});
+      if(n>1&&(grps[0]==null||grps.some(function(g){return g!==grps[0];})))
+        row('Group','Ctrl+G',groupSel,'Keep these together in Layers','group');
+      if(grps.some(function(g){return g!=null;}))
+        row('Ungroup','',ungroupSel,'Make them separate objects again',
+          'unlink');
+    }
+    /* `host`: the row of the menu for several things they share */
+    function orderRows(host){
+      row('Bring to front','',function(){zReorder(true,false);},
+        'Put the selection in front of everything else on this slide','front',
+        host);
+      row('Bring forward',host?'':'Ctrl+]',function(){zReorder(true,true);},
+        'Move the selection forward by one place (Ctrl+])','forward',host);
+      row('Send backward',host?'':'Ctrl+[',function(){zReorder(false,true);},
+        'Move the selection backward by one place (Ctrl+[)','backward',host);
+      row('Send to back','',function(){zReorder(false,false);},
+        'Put the selection behind everything else on this slide','back',host);
+    }
     function pasteRows(){
       menuHead(m,'paste');
       if(cellClip){
@@ -4828,8 +4961,7 @@
     if(!s||!layer) return;
     var keep=pendingStyle;
     pendingStyle=id;
-    var a=textBorn({x:Math.max(1,Math.min(80,at.x||10)),
-      y:Math.max(1,Math.min(90,at.y||10))});
+    var a=textBorn({x:pageKeep(at.x||10,1,80),y:pageKeep(at.y||10,1,90)});
     pendingStyle=keep;
     delete a.w;delete a.h;            /* auto-size to its own words */
     s.annots=s.annots||[];
@@ -4862,10 +4994,8 @@
     var heads=$$('.hd-lab',m),ph=null;
     heads.forEach(function(h){
       if((h.textContent||'').trim().toLowerCase()==='paste') ph=h;});
-    if(!ph||heads[0]===ph) return;
-    var first=(heads[0].textContent||'').trim().toLowerCase();
-    if(!/^this object$|objects$/.test(first)) return;
-    /* The rows join the first section ("this object"), after Copy and
+    if(!ph||heads[0]===ph||!heads[0].hasAttribute('data-sel')) return;
+    /* The rows join the first section, the selection's own, after Copy and
        Delete, and the Paste heading goes. */
     var block=[],n=ph.nextSibling;
     while(n&&!(n.classList&&n.classList.contains('hd-lab'))){
@@ -4902,9 +5032,10 @@
     'shows with':1,'default style':1};
   function cmFold(m,keep,fold){
     m.setAttribute('role','menu');
-    $$('button',m).forEach(function(b){
-      b.setAttribute('role','menuitem');});
-    if(m.querySelectorAll('button').length<=12){cmFill(m);return;}
+    /* (the controls in a named run are buttons, not rows of the menu) */
+    var rows=$$('button',m).filter(function(b){return !b.closest('.cm-set');});
+    rows.forEach(function(b){b.setAttribute('role','menuitem');});
+    if(rows.length<=12){cmFill(m);return;}
     var more=document.createElement('div');
     more.className='cm-more';more.hidden=true;
     var folding=false,kids=[].slice.call(m.children);
@@ -4915,7 +5046,7 @@
            objects they stay in sight. */
         folding=(fold&&fold[t])||(!CM_KEEP[t]&&!(keep&&keep[t])
           &&t!=='default style'
-          &&!/objects?$/.test(t)
+          &&!k.hasAttribute('data-sel')
           &&!/^slide \d+$/.test(t)&&!/^version \d+ of slide \d+$/.test(t)
           &&!/^\d+ slides$/.test(t)
           &&t!=='this page');
@@ -5016,6 +5147,13 @@
     }
     return null;
   }
+  /* is this point inside the frame round several selected things? */
+  function inSelFrame(layer,ev){
+    var f=layer.querySelector('.an-selframe'),
+      r=f&&f.getBoundingClientRect();
+    return !!r&&ev.clientX>=r.left&&ev.clientX<=r.right
+      &&ev.clientY>=r.top&&ev.clientY<=r.bottom;
+  }
   function wireEditor(layer,s){
     /* the canvas around the page is useful starting room for a marquee.
        The layer handles presses on the page; this one handles only its
@@ -5039,6 +5177,7 @@
          &&ev.target.classList.contains('an-mid')){ev.preventDefault();return;}
       if(mode!=='edit'||tool!=='select') return;
       ev.preventDefault();
+      tblPickAt(ev);
       openCanvasMenu(layer,s,ev);
     });
     layer.addEventListener('mousedown',function(ev){
@@ -5127,9 +5266,10 @@
           }
           /* a right-click on the bare page lets go of the selection, as a
              left click does, so the menu is the page's own (Paste, Add,
-             Shapes) and not the last object's */
-          else if(!/(^|\s)an-/.test(String(t.className||''))
-                  ||t===layer)
+             Shapes) and not the last object's. Inside the frame round
+             several selected things it is still on those. */
+          else if((!/(^|\s)an-/.test(String(t.className||''))
+                  ||t===layer)&&!inSelFrame(layer,ev))
             selectAnnot(layer,null);
           return;
         }
@@ -5198,8 +5338,12 @@
         }
         var ai=arrowAt(layer,s,ev);
         if(ai>=0){
-          /* honour shift/multi-select the same way the item branch does */
-          if(ev.shiftKey){selectAnnot(layer,ai,true);return;}
+          /* Shift and Ctrl/Cmd mean what they do on any other object
+             (below) */
+          if(ev.shiftKey||ev.ctrlKey||ev.metaKey){
+            if(!keyDragArm(layer,s,ai,ev)) selectAnnot(layer,ai,true);
+            return;
+          }
           if(selSet.indexOf(ai)<0) selectAnnot(layer,ai,false);
           else {selAnnot=ai;paintSel(layer);showFmt();}
           startMove(layer,s,ai,ev);
@@ -5208,8 +5352,8 @@
         if(item){
           var raw=item.getAttribute('data-idx');
           var idx=(raw==='t'||raw==='s')?raw:+raw;
-          /* Shift or Ctrl/Cmd adds and removes; Shift never starts a drag,
-             and Ctrl only the drag that copies (ctrlDragArm). */
+          /* a click with Shift or Ctrl/Cmd adds and removes; a drag moves
+             straight or copies (keyDragArm) */
           if((ev.shiftKey||ev.ctrlKey||ev.metaKey)&&typeof idx==='number'){
             /* Shift+click on a cell of the table that is already the
                selection stretches its cell pick (the cell's own click does
@@ -5219,7 +5363,7 @@
                &&t.closest&&t.closest('.an-table [data-r]')){
               ev.preventDefault();return;
             }
-            if(!ev.shiftKey&&ctrlDragArm(layer,s,idx,ev)) return;
+            if(keyDragArm(layer,s,idx,ev)) return;
             selectAnnot(layer,idx,true);return;
           }
           /* a second, separate click on what is already selected (and only
@@ -5913,25 +6057,28 @@
     else if(untied) toast(untied+' caption'+(untied===1?'':'s')
       +' detached. The text is still there');
   }
+  /* the selected objects a caption can go under */
+  function capFigs(){
+    var an=pres.slides[cur].annots||[];
+    return selIdxs().filter(function(i){return an[i]&&capTarget(an[i]);});
+  }
   /* does this figure already have a caption on this slide */
   function capHasOne(a){
     var s=pres.slides[cur];
     return !!(a&&a.cap&&s&&capOfFig(s,a)>=0);
   }
-  /* Makes the caption box, puts it under the figure at the figure's width,
-     ties it, numbers it and leaves the caret in it. */
-  function addCaption(i){
-    var s2=pres.slides[cur];
-    var f=s2&&(s2.annots||[])[i];
-    if(!f||!capTarget(f)) return 0;
+  /* a new caption box for figure `i` of the slide: under it, at its width,
+     numbered */
+  function captionBox(s2,i){
+    var f=s2.annots[i];
     if(!f.cap) f.cap=figId();   /* a chart or table's first caption */
     var l=stage.querySelector('.annot-layer');
     var r=l?annotRectPct(l,s2,i):null;
     var x=r?r.l:(f.x||10);
     var y=(r?r.b:((f.y||10)+(f.h||20)))+1;
     var w=r?(r.r-r.l):(f.w||40);
-    s2.annots=s2.annots||[];
-    var nc={k:'text',x:Math.max(0,x),y:Math.min(96,y),
+    var bd=isStarboard();          /* (no edge to keep it inside) */
+    var nc={k:'text',x:bd?x:Math.max(0,x),y:bd?y:Math.min(96,y),
       w:Math.max(6,w),size:1.8,bg:0,style:'caption',
       text:capWord(f)+' {fig}. '};
     /* It wears the caption style, not a look of its own, so Save as
@@ -5939,7 +6086,41 @@
        The style has no ground of its own unless one was saved. */
     applyStyleTo(nc,'caption');
     if(nc.bg==null) nc.bg=0;
-    s2.annots.push(nc);
+    return nc;
+  }
+  /* Several figures at once: a caption for each that has none or, when they
+     all have one, every one taken away. One undo step, and what was
+     selected stays so. */
+  function captionSeveral(figs){
+    var s=pres.slides[cur],an=s.annots;
+    var held=selIdxs().map(function(i){return an[i];});
+    var bare=figs.filter(function(i){return !capHasOne(an[i]);});
+    histSettle();
+    bare.forEach(function(i){
+      var c=captionBox(s,i);c.capOf=an[i].cap;an.push(c);});
+    if(!bare.length){
+      var before=an.slice(),ends=tiedEnds(s);
+      figs.map(function(i){return an[capOfFig(s,an[i])];})
+        .forEach(function(c){an.splice(an.indexOf(c),1);});
+      retieAfter(s,before,ends);
+    }
+    markDirty();
+    var l=stage.querySelector('.annot-layer');
+    if(l){
+      renderAnnots(l,s);
+      selectMany(l,held.map(function(a){return an.indexOf(a);})
+        .filter(function(i){return i>=0;}));
+    }
+    toast(bare.length?bare.length+' caption'+(bare.length===1?'':'s')+' added'
+      :figs.length+' captions removed. Ctrl+Z puts them back');
+  }
+  /* Makes the caption box, puts it under the figure, ties it and leaves the
+     caret in it. */
+  function addCaption(i){
+    var s2=pres.slides[cur];
+    var f=s2&&(s2.annots||[])[i];
+    if(!f||!capTarget(f)) return 0;
+    s2.annots.push(captionBox(s2,i));
     var ci=s2.annots.length-1;
     tieCaption(i,ci);
     var l2=stage.querySelector('.annot-layer');
@@ -5970,15 +6151,23 @@
     toast(idxs.length+' objects grouped in Layers. Each still moves on its '
       +'own; click the group in Layers to move them together',5000);
   }
+  /* the groups with a selected object in them, by number */
+  function selGroups(){
+    var s=pres.slides[cur],out=[];
+    selIdxs().forEach(function(i){
+      var a=(s&&s.annots||[])[i];
+      if(a&&a.grp!=null&&out.indexOf(a.grp)<0) out.push(a.grp);});
+    return out;
+  }
+  /* every group a selected object is in; what was selected stays so */
   function ungroupSel(){
-    var s=pres.slides[cur];
-    if(!s||typeof selAnnot!=='number'||!s.annots) return;
-    var a=s.annots[selAnnot]; if(!a||a.grp==null) return;
-    var g=a.grp;
-    var ng=0;
-    s.annots.forEach(function(x){if(x.grp===g){delete x.grp;ng++;}});
+    var s=pres.slides[cur],gs=selGroups(),ng=0;
+    if(!gs.length) return;
+    s.annots.forEach(function(x){
+      if(x&&gs.indexOf(x.grp)>=0){delete x.grp;ng++;}});
+    if(s.grpmeta) gs.forEach(function(g){delete s.grpmeta[g];});
     markDirty();
     var l=stage.querySelector('.annot-layer');
-    if(l){renderAnnots(l,s);selectAnnot(l,selAnnot);}
+    if(l){renderAnnots(l,s);selectMany(l,selIdxs());}
     toast('Ungrouped '+ng+' objects');
   }

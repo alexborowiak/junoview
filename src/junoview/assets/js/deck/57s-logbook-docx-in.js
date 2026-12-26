@@ -468,7 +468,7 @@
           }
           return;
         }
-        if(ln==='instrText'){if(st.fld) st.fld.code+=c.textContent;return;}
+        if(ln==='instrText'||ln==='delInstrText'){if(st.fld) st.fld.code+=c.textContent;return;}
         if(st.flds.some(function(f){return !f.res||f.skip;})) return;
         if(ln==='t'||ln==='delText') h+=esc(c.textContent);
         else if(ln==='tab'||ln==='ptab') h+='\t';

@@ -1848,18 +1848,32 @@
     var a=(s&&typeof selAnnot==='number')?(s.annots||[])[selAnnot]:null;
     return (a&&a.k==='chart')?a:null;
   }
+  function chartCanLog(a){
+    return /^(bar|hbar|line|scatter|area)$/.test(chartKind(a));}
+  /* how many of its series are drawn */
+  function chartShownN(a){
+    return chartParse(a).series.filter(function(se){return !se.hide;}).length;}
   function showChartPane(on){
     var p=$('#chartpane'); if(!p) return;
     if(on){paneShow('chartpane');chartPaneSync();}
     else paneHide('chartpane');
   }
+  /* the other charts selected with the one the pane shows */
+  function chartPaneOthers(){
+    var an=pres.slides[cur].annots||[],a=chartPaneItem();
+    return selIdxs().map(function(i){return an[i];}).filter(function(x){
+      return x&&x!==a&&x.k==='chart';});
+  }
   /* `key` is the control pressed. A press (a tile, a button, a tick) has
      nothing half-typed to keep, so the pane is drawn again at once and
      the keyboard goes back to that control. A typed field passes none and
-     waits for the pane to lose the keyboard. */
-  function chartPaneWrite(fn,key){
+     waits for the pane to lose the keyboard. `fits` says which of the other
+     selected charts the change is also for: what is asked of a whole chart
+     goes to every one that can wear it, words and series to the one shown. */
+  function chartPaneWrite(fn,key,fits){
     var a=chartPaneItem(); if(!a) return;
     fn(a);
+    if(fits) chartPaneOthers().filter(fits).forEach(fn);
     markDirty();renderSlide();
     if(key==null){chartPaneSync();return;}
     chartPaneSync(true);
@@ -1921,13 +1935,13 @@
         chartPaneWrite(function(a2){fn(a2,i.value.trim());});});
       host.appendChild(i);return i;
     }
-    function check(label,on,fn){
+    function check(label,on,fn,fits){
       var l=document.createElement('label');
       l.className='np-lab md-check cp-check';
       var c=document.createElement('input');c.type='checkbox';c.checked=!!on;
       c.dataset.ck='c-'+label.replace(/\W+/g,'-');
       c.addEventListener('change',function(){
-        chartPaneWrite(function(a2){fn(a2,c.checked);},c.dataset.ck);});
+        chartPaneWrite(function(a2){fn(a2,c.checked);},c.dataset.ck,fits);});
       l.appendChild(c);l.appendChild(document.createTextNode(' '+label));
       body.appendChild(l);return c;
     }
@@ -1944,7 +1958,7 @@
     }
     function ser(a2,si){return (a2.series||[])[si];}
     /* a number, or nothing for automatic */
-    function numIn(host,val,ph,label,fn){
+    function numIn(host,val,ph,label,fn,fits){
       var i=document.createElement('input');
       i.className='np-goal cp-num';i.type='text';i.inputMode='decimal';
       i.value=val==null?'':String(val);i.placeholder=ph;
@@ -1957,22 +1971,24 @@
           toast('Type a number, or leave the box empty for automatic');
           i.value=val==null?'':String(val);return;
         }
-        chartPaneWrite(function(a2){fn(a2,chartNum(v),i);});
+        chartPaneWrite(function(a2){fn(a2,chartNum(v),i);},null,fits);
       });
       host.appendChild(i);return i;
     }
     /* an axis's least and most, and Automatic, which is neither */
-    function limitsRow(words,lk,hk,log,key){
+    function limitsRow(words,lk,hk,log,key,fits){
       var head=lab(words),r=row(),auto=null;
       head.className+=' cp-limhead';
       function put(k,v,i){
         return function(a2){
           var lo=k===lk?v:chartNum(a2[lk]),hi=k===hk?v:chartNum(a2[hk]);
           if(lo!=null&&hi!=null&&!(hi>lo)){
+            if(a2!==a) return;
             toast('The minimum must be smaller than the maximum');
             i.value=a2[k]==null?'':a2[k];return;
           }
-          if(log&&v!=null&&!(v>0)){
+          if((a2===a?log:a2[lk==='xmin'?'xlog':'ylog'])&&v!=null&&!(v>0)){
+            if(a2!==a) return;
             toast('A logarithmic axis has no zero or below');
             i.value=a2[k]==null?'':a2[k];return;
           }
@@ -1989,23 +2005,29 @@
         var l=document.createElement('label');l.className='cp-lim';
         l.appendChild(document.createTextNode(o[1]));
         numIn(l,a[o[0]],'automatic',o[1]+', '+words.toLowerCase(),
-          function(a2,v,i){put(o[0],v,i)(a2);});
+          function(a2,v,i){put(o[0],v,i)(a2);},fits);
         r.appendChild(l);
       });
       auto=btn(head,'Automatic',a[lk]==null&&a[hk]==null,function(){
-        chartPaneWrite(function(a2){delete a2[lk];delete a2[hk];},key);},
+        chartPaneWrite(function(a2){delete a2[lk];delete a2[hk];},key,fits);},
         'Both ends from the numbers',key);
     }
     var ct=chartKind(a),d=chartParse(a);
     var isBar=ct==='bar',isPie=chartPieLike(ct),isH=ct==='hbar';
-    var shownN=d.series.filter(function(se){return !se.hide;}).length;
-    var canLog=/^(bar|hbar|line|scatter|area)$/.test(ct);
+    var shownN=chartShownN(a);
+    var canLog=chartCanLog(a);
+    function kindIs(k){return function(x){return chartKind(x)===k;};}
+    function every(){return true;}
+    var more=chartPaneOthers().length;
+    if(more) lab((more+1)+' charts selected. Title, numbers and series are '
+      +'for the last chart selected; the rest is for all '+(more+1)+' charts.')
+      .className='np-lab cp-hint';
     lab('Title');
     text(row(),a.title,'none',function(a2,v){
       if(v) a2.title=v; else delete a2.title;});
     lab('Chart type');
     var gal=chartGallery(chartKindKey(a),function(k){
-      chartPaneWrite(function(a2){chartSetKind(a2,k);},'k-'+k[0]);});
+      chartPaneWrite(function(a2){chartSetKind(a2,k);},'k-'+k[0],every);});
     [].forEach.call(gal.children,function(t){
       t.dataset.ck='k-'+t.dataset.kind;});
     body.appendChild(gal);
@@ -2028,37 +2050,38 @@
         markDirty();renderSlide();}));
     }
     if(ct==='box') check('Mean, as a cross',a.mean,function(a2,on){
-      if(on) a2.mean=1; else delete a2.mean;});
+      if(on) a2.mean=1; else delete a2.mean;},kindIs('box'));
     if(isH) check('First category at the bottom',a.rev,function(a2,on){
-      if(on) a2.rev=1; else delete a2.rev;});
+      if(on) a2.rev=1; else delete a2.rev;},kindIs('hbar'));
     if(ct==='doughnut'){
       lab('Hole, per cent of the whole');
       numIn(row(),a.hole,'60','How much of the doughnut is hole',
         function(a2,v){
           if(v==null) delete a2.hole;
-          else a2.hole=Math.max(10,Math.min(90,Math.round(v)));});
+          else a2.hole=Math.max(10,Math.min(90,Math.round(v)));},
+        kindIs('doughnut'));
     }
     if(ct==='waterfall') chartWfWells(body,lab,row,btn,a);
     if(canLog){
       check('Logarithmic value axis',a.ylog,function(a2,on){
-        if(on) a2.ylog=1; else delete a2.ylog;});
+        if(on) a2.ylog=1; else delete a2.ylog;},chartCanLog);
       if(a.ylog&&a.stack&&ct!=='line'&&ct!=='scatter')
         lab('A stacked chart cannot use a log '
           +'axis.').className='np-lab cp-hint';
       if(ct==='scatter'&&d.numeric)
         check('Logarithmic horizontal axis',a.xlog,function(a2,on){
-          if(on) a2.xlog=1; else delete a2.xlog;});
+          if(on) a2.xlog=1; else delete a2.xlog;},kindIs('scatter'));
     }
     check(isPie?'Slice labels (per cent)':ct==='hist'?'Counts over the bins'
         :ct==='box'?'Medians beside the boxes':'Data labels',a.labels,
-      function(a2,on){if(on) a2.labels=1; else delete a2.labels;});
+      function(a2,on){if(on) a2.labels=1; else delete a2.labels;},every);
     lab('Legend');
     var lr=row(),legNow=chartLegendNow(a,shownN);
     lr.classList.add('ch-three');
     CHART_LEGPOS.forEach(function(o){
       btn(lr,o[1],legNow===o[0],function(){
-        chartPaneWrite(function(a2){chartLegendSet(a2,shownN,o[0]);},
-          'leg-'+o[1]);},
+        chartPaneWrite(function(a2){
+          chartLegendSet(a2,chartShownN(a2),o[0]);},'leg-'+o[1],every);},
         o[0]==='inside'?'In the top right corner of the plot'
           :o[0]?'':'No legend','leg-'+o[1]);
     });
@@ -2066,10 +2089,13 @@
       var hasR=chartY2Ok(ct)&&(a.series||[]).some(function(se){
         return se&&se.axis==='y2';});
       limitsRow(isH?'Value axis, left to right':'Value axis','ymin','ymax',
-        d.ylog,'lim-y');
-      if(hasR) limitsRow('Right axis','y2min','y2max',false,'lim-y2');
+        d.ylog,'lim-y',function(x){return !chartPieLike(chartKind(x));});
+      if(hasR) limitsRow('Right axis','y2min','y2max',false,'lim-y2',
+        function(x){return chartY2Ok(chartKind(x))
+          &&(x.series||[]).some(function(se){return se&&se.axis==='y2';});});
       if(ct==='scatter'&&d.numeric)
-        limitsRow('Horizontal axis','xmin','xmax',d.xlog,'lim-x');
+        limitsRow('Horizontal axis','xmin','xmax',d.xlog,'lim-x',
+          kindIs('scatter'));
       lab('Axis titles');
       var ar=row();
       text(ar,a.xlab,isH?'category axis':'x axis',function(a2,v){

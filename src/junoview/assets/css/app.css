@@ -2250,10 +2250,15 @@ mark.jv-hit{background:color-mix(in srgb,#cf9a4e 42%,transparent);
   color:inherit;border-radius:2px;padding:0 1px;}
 mark.jv-hit.on{background:#cf9a4e;color:#16202b;
   box-shadow:0 0 0 2px color-mix(in srgb,#cf9a4e 40%,transparent);}
+/* a match in several pieces reads as one strip */
+mark.jv-hit.jv-run{padding:0;border-radius:0;}
+mark.jv-hit.jv-run.on{box-shadow:0 2px 0 color-mix(in srgb,#cf9a4e
+  40%,transparent),0 -2px 0 color-mix(in srgb,#cf9a4e 40%,transparent);}
 /* the card a hit is in, and the parts it had to open to show it */
 .card.jv-hitcard{outline:2px solid color-mix(in srgb,#cf9a4e
   55%,transparent);outline-offset:2px;}
 .jv-hitopen{display:revert!important;}
+.sectionhead.jv-hitopen{display:flex!important;}
 
 /* ---- Section scope list ----
    A list of boxes to tick, with bulk controls above it. */

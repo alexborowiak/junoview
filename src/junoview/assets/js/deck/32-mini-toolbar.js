@@ -700,6 +700,17 @@
       if(!t||!t.closest||!t.closest('.annot-layer')) return;
       if(!activeTextEditable()) miniHide();
     },true);
+    /* Shift or Ctrl held, the next press adds an object to the selection:
+       the bar lets that press through to whatever lies under it */
+    function aside(e){
+      var on=!!(e.shiftKey||e.ctrlKey||e.metaKey)&&!activeTextEditable()
+        &&!(miniEl&&miniEl.contains(document.activeElement));
+      [miniEl,miniBub].forEach(function(b){
+        if(b) b.classList.toggle('mini-aside',on);});
+    }
+    document.addEventListener('keydown',aside,true);
+    document.addEventListener('keyup',aside,true);
+    window.addEventListener('blur',aside);
     /* a press on a logbook's page holds the bar back until it is let go */
     document.addEventListener('mousedown',function(e){
       if(e.button!==0||!stage||!stage.contains(e.target)||!isLogbook()) return;

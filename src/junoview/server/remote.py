@@ -191,9 +191,11 @@ def make_handler(state: RemoteState) -> type:
 
 
 class _RemoteServer(http.server.ThreadingHTTPServer):
-    """No reverse-DNS lookup at bind (see app.py's _Server)."""
+    """No reverse-DNS lookup at bind, and room for more connections to
+    wait (see app.py's _Server)."""
 
     daemon_threads = True
+    request_queue_size = 128
 
     def server_bind(self) -> None:
         socketserver.TCPServer.server_bind(self)

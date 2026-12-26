@@ -890,6 +890,8 @@
   }
   function sbAdopt(){
     if(!isStarboard()||mode!=='edit') return;
+    /* another version of the board put in its place: nothing on it is new */
+    if(sbArrived!==pres){sbKnowAll();return;}
     var s=pres.slides[0],k=sbKnownSet();
     if(!s) return;
     ensureOids(s);
@@ -931,6 +933,26 @@
       }
     });
     setTimeout(function(){if(isStarboard()&&mode==='edit') renderSlide();},0);
+  }
+  /* Where pictures were dropped on the board. Each goes there as it has
+     been read, a step from the one before it; {w,h} its size in percent. */
+  var sbDrops=null;
+  function sbDropNote(e){
+    var l=isStarboard()&&typeof e.clientX==='number'
+      ?stage.querySelector('.annot-layer'):null;
+    if(!l){sbDrops=null;return;}
+    var p=pctPointFree(l,e),d=sbDrops;
+    if(!(d&&d.pres===pres&&d.x===p.x&&d.y===p.y&&Date.now()-d.t<1500))
+      sbDrops={pres:pres,x:p.x,y:p.y,n:0,left:0};
+    sbDrops.t=Date.now();sbDrops.left++;
+  }
+  function sbDropTake(w,h){
+    var d=sbDrops;
+    if(!d||d.pres!==pres||!isStarboard()||Date.now()-d.t>20000) return null;
+    var at={x:d.x-w/2+3*d.n,y:d.y-h/2+5*d.n,w:w,h:h};
+    d.n++;
+    if(!--d.left) sbDrops=null;
+    return at;
   }
   /* where the last press was: on the board, or on a door */
   var sbPressOn=null;

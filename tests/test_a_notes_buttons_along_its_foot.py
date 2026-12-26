@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -118,6 +119,22 @@ def test_the_foot_and_where_the_ribbon_stands():
     assert ".deck.kind-notes .mini-tb{display:none!important;}" not in css
     # the deck's Link is not a note's words'
     assert "if(lk) lk.hidden=miniOwn;" in lift_fn(deck, "miniSync")
+
+
+def test_a_cell_comes_with_the_buttons_in_it():
+    """showFmt hides a cell of the ribbon as well as its buttons, so what
+    brings Outdent back while a note is written brings its cell too."""
+    deck = assets.deck_js()
+    ids = re.findall(r"'#([\w-]+)'", lift_var(deck, "JN_TX_CTL"))
+    assert "fmt-outdent" in ids and len(ids) > 30
+    html = assets.deck_html()
+    cells = re.findall(r'<span class="rbn-cell[^"]*" id="([\w-]+)"', html)
+    assert "tx-list-levels" in cells
+    for cell in cells:
+        inside = html.split(f'id="{cell}"')[1].split("</span>")[0]
+        mine = set(re.findall(r'id="([\w-]+)"', inside)) & set(ids)
+        if mine and f"show('#{cell}'" in deck:
+            assert cell in ids, (cell, sorted(mine))
 
 
 FOOT = """() => [...document.querySelectorAll('.jn-modal .jn-ed-acts .jn-btn')]

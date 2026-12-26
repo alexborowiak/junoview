@@ -26,7 +26,8 @@ from junoview.notebook.pptx_read import read_pptx
 
 MODEL = ("tableRows", "tableCols", "tableNormalise", "tableMerges",
          "tableCover", "tableMergeAt", "tableMergeWrite", "tableFillAt",
-         "tableFillSet", "tblCellLists", "tblInsert", "tblDelete", "tableMerge",
+         "tableFillSet", "tableCellSet", "tblCells", "tblCellLists",
+         "tblLookCopy", "tblInsert", "tblLineLook", "tblDelete", "tableMerge",
          "tableUnmerge", "tableSplit", "tableGrow")
 
 
@@ -55,12 +56,36 @@ def test_a_line_added_or_removed_keeps_widths_and_each_cells_words():
       console.log(JSON.stringify(o));""")
     wide, back, tall, again = got
     assert wide["cols"] == pytest.approx([80 / 3, 100 / 3, 40])
-    assert wide["inks"] == [["", "", "#111111"], ["#222222", "", ""]]
-    assert wide["bolds"] == [[1, None, None], [None, None, 0]]
+    assert wide["inks"] == [["", "", "#111111"], ["#222222", "#222222", ""]]
+    assert wide["bolds"] == [[1, 1, None], [None, None, 0]]
     assert back["cols"] == pytest.approx([40, 60])
-    assert tall["inks"] == [["", "#111111"], ["", ""], ["#222222", ""]]
+    assert tall["inks"] == [["", "#111111"], ["", "#111111"],
+                            ["#222222", ""]]
     assert again["inks"] == back["inks"] == [["", "#111111"], ["#222222", ""]]
     assert again["bolds"] == [[1, None], [None, 0]]
+
+
+def test_a_line_added_looks_like_the_one_beside_it():
+    got = _run("""var o=[];
+      function t(h){return {k:'table',thead:h,rows:[['a','b'],['c','d']],
+        fills:[['#aa0000','#aa0000'],['','#00aa00']],bolds:[[1,1],[]]};}
+      var a=t(0);tableGrow(a,'row',1);o.push(a.fills);   // at the end
+      a=t(1);tableGrow(a,'row',1,0);o.push(a.fills,a.bolds); // the header
+      a=t(1);tableGrow(a,'col',1);o.push(a.fills);
+      a=t(0);tableMerge(a,1,0,1,1);tableFillSet(a,1,0,'#00aa00');
+      tableGrow(a,'row',1,1);o.push(a.fills[2]);
+      a={k:'table',rows:[['a','b']]};tableGrow(a,'row',1);
+      o.push('fills' in a||'inks' in a||'bolds' in a);
+      console.log(JSON.stringify(o));""")
+    red, green = "#aa0000", "#00aa00"
+    assert got[0] == [[red, red], ["", green], ["", green]]
+    # a header's look is its own: the new row is like the row under it
+    assert got[1] == [[red, red], ["", green], ["", green]]
+    assert got[2] == [[1, 1], [None, None], [None, None]]
+    assert got[3] == [[red, red, red], ["", green, green]]
+    # under a merged part, every cell is like that part
+    assert got[4] == [green, green]
+    assert got[5] is False
 
 
 def test_a_block_of_cells_is_told_from_words_that_hold_tabs():
@@ -151,6 +176,34 @@ console.log(JSON.stringify({mid:mid,merge:a.merge||null,
     # the words of the region's corner moved down with it
     assert got["rows"][2][1] == "e f h i"
     assert got["fills"][2][0] == "#ff0000"
+
+
+def test_a_merged_part_keeps_its_look_when_its_first_line_goes():
+    got = _run(GRID + """
+function look(t,r,c){return [tableFillAt(t,r,c),(t.inks[r]||[])[c]||'',
+  (t.bolds[r]||[])[c]];}
+function part(){
+  var t={k:'table',rows:[['a','b','c'],['d','e','f'],['g','h','i']],
+    inks:[[],['','@paper']],bolds:[[],[null,1]]};
+  tableMerge(t,1,1,2,2);tableFillSet(t,1,1,'@accent');return t;}
+var row=part();tblDelete(row,'row',1);
+var col=part();tblDelete(col,'col',1);
+console.log(JSON.stringify([look(row,1,1),row.rows[1][1],
+  look(col,1,1),col.rows[1][1]]));""")
+    assert got == [["@accent", "@paper", 1], "e f h i",
+                   ["@accent", "@paper", 1], "e f h i"]
+
+
+def test_both_halves_of_a_split_cell_look_as_it_did():
+    got = _run(GRID + """
+tableFillSet(a,1,1,'@accent');a.bolds=[[],[null,1]];
+var b=JSON.parse(JSON.stringify(a));
+tableSplit(a,1,1,'col');tableSplit(b,1,1,'row');
+console.log(JSON.stringify([a.fills[1],a.bolds[1].slice(1,3),
+  b.fills.map(function(r){return r[1];}),
+  [b.bolds[1][1],b.bolds[2][1]]]));""")
+    assert got == [["", "@accent", "@accent", ""], [1, 1],
+                   ["", "@accent", "@accent", ""], [1, 1]]
 
 
 def test_add_row_goes_under_a_given_line_and_at_the_end_without_one():

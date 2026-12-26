@@ -255,7 +255,7 @@ def test_the_raw_view_fills_its_placeholders_with_copies_that_own_their_ids():
 
 FIND_NOTE = CL + r"""
 var findHits=[],findAt=-1,findOpened=[],findOpenedParts=[],
-    findOpenedNotes=[],findOpenedOut=[];
+    findOpenedNotes=[],findOpenedOut=[],findOpenedCode=[];
 function $(s){return null;}
 function $$(s,r){return [];}
 /* where the match lands is findShow's (2026-10-11): the glide, here */
@@ -281,7 +281,8 @@ function look(n){return {open:n.bd.classList.contains('mdopen'),
 
 
 def test_find_opens_a_clamped_note_and_closes_it_again():
-    got = _run(FIND_NOTE + _app("findGo", "findRestore", "mdSetOpen")
+    got = _run(FIND_NOTE + _app("findGo", "findPieces", "findTurn",
+                                "findUnfoldSec", "findRestore", "mdSetOpen")
                + r"""
 var out={};
 /* a long note not measured yet: decided, then opened */

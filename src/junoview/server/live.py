@@ -2364,6 +2364,9 @@ def make_handler(store: LiveStore, app_dir: Path | None,
 
 class _LiveServer(http.server.ThreadingHTTPServer):
     daemon_threads = True
+    #: a room of people opens the link in the same moment, each with six
+    #: connections; past this many waiting, Windows refuses the next
+    request_queue_size = 128
 
 
 class LiveRunning:

@@ -1255,8 +1255,13 @@
   function lbFileNow(){
     var o={};
     LB_FILE_KEYS.forEach(function(k){if(pres[k]!=null) o[k]=pres[k];});
-    if((pres.slides||[]).some(function(s){return s.page;}))
-      o.pages=pres.slides.map(function(s){return s.page||'';});
+    /* (a section's paper, not a page's: how many pages there are is the
+       words' doing) */
+    if((pres.slides||[]).some(function(s){return s.page;})){
+      o.pages={};
+      pres.slides.forEach(function(s){
+        if(o.pages[lbKey(s)]==null) o.pages[lbKey(s)]=s.page||'';});
+    }
     return JSON.stringify(o);
   }
   function lbFileMark(){
@@ -1279,8 +1284,8 @@
     lbPaperPts(pres.page,o.page);
     LB_FILE_KEYS.forEach(function(k){
       if(o[k]!=null) pres[k]=o[k]; else delete pres[k];});
-    pres.slides.forEach(function(x,i){
-      var p=o.pages&&o.pages[i];
+    pres.slides.forEach(function(x){
+      var p=o.pages&&o.pages[lbKey(x)];
       if(p) x.page=p; else delete x.page;
     });
     lbEnsure();
@@ -1469,11 +1474,22 @@
       lbCmtClick(e);                /* highlighted words open their card */
       if(tool!=='select'||tx.isContentEditable) return;
       if(e.target.closest&&e.target.closest('.an-resize,.an-rot,.an-adj')) return;
+      /* Opened, the words are drawn again, and an equation above the line
+         pressed has another height until it is set: the caret is found from
+         where that line's paragraph is then. */
+      function at(x,y){
+        var r=document.caretRangeFromPoint?document.caretRangeFromPoint(x,y):null;
+        return r&&tx.contains(r.startContainer)?r:null;
+      }
+      var r0=at(e.clientX,e.clientY),
+        p0=r0&&paraAt(tx,r0.startContainer,r0.startOffset),
+        k=p0?paraEls(tx).indexOf(p0):-1,b0=p0&&p0.getBoundingClientRect();
       tx._beginEdit();
       try{
-        var r=document.caretRangeFromPoint
-          ?document.caretRangeFromPoint(e.clientX,e.clientY):null;
-        if(r&&tx.contains(r.startContainer)){
+        var p1=paraEls(tx)[k],b1=p1&&p1.getBoundingClientRect(),
+          r=b1&&at(e.clientX+b1.left-b0.left,e.clientY+b1.top-b0.top)
+            ||at(e.clientX,e.clientY);
+        if(r){
           var s=window.getSelection();s.removeAllRanges();s.addRange(r);}
       }catch(err){}
     });
@@ -1878,7 +1894,7 @@
     /* the split and the break are one step of Ctrl+Z */
     edOp(tx,function(){
       if(!whole){
-        if(!s.isCollapsed) s.getRangeAt(0).deleteContents();
+        lbSelOut(tx);
         document.execCommand('insertParagraph');
       }
       var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
@@ -1898,6 +1914,17 @@
        browser does not bring the caret into view for it) */
     [60,260].forEach(function(ms){
       setTimeout(function(){lbCaretReveal(true);},ms);});
+  }
+  /* the words highlighted, which a break goes in place of: deleted, or
+     marked so with changes tracked, the caret after them */
+  function lbSelOut(tx){
+    var s=window.getSelection();
+    if(s.isCollapsed) return;
+    if(!lbTrackOn()){paraDelSel(tx);return;}
+    var r=s.getRangeAt(0).cloneRange();
+    lbTrackDelRange(tx,r);lbTrackMerge(tx);
+    r.collapse(false);
+    s.removeAllRanges();s.addRange(r);
   }
   /* A paragraph's style: Normal, Title, Subtitle, Heading 1-3, Quote. A
      heading has no bullet. */
@@ -3351,8 +3378,28 @@
     if(!tx||!tx.isContentEditable||!tx.contains(e.target)) return;
     lbDrag={ev:e,x:e.clientX,y:e.clientY,raf:0};
   }
+  /* A press on words not being typed in (a picture was selected, or Escape
+     let go of them) that nothing else on the page took: startMove hands it
+     here. Once it is a drag the words are opened where the press was and
+     highlighted from there, as from a margin. A press that stays put is a
+     click (lbWire). */
+  function lbDragShut(e){
+    var tx=lbTx();
+    if(!tx||tx.__lbDead||!tx.contains(e.target)||e.shiftKey||e.ctrlKey
+       ||e.metaKey||e.altKey) return;
+    lbDrag={ev:e,x:e.clientX,y:e.clientY,raf:0,shut:true};
+  }
   function lbDragMove(e){
     if(!lbDrag) return;
+    if(lbDrag.shut){
+      var d=lbDrag;
+      if(!(e.buttons&1)){lbDragEnd();return;}
+      if(Math.abs(e.clientX-d.x)+Math.abs(e.clientY-d.y)<5) return;
+      lbDragEnd();
+      if(lbCaretAtPoint(d.x,d.y,false)){
+        lbMg={tx:lbTx(),at:Date.now()};lbMarginMove(e);}
+      return;
+    }
     /* (a press another handler took is no highlighting) */
     if(!(e.buttons&1)||lbDrag.ev.defaultPrevented){lbDragEnd();return;}
     lbDrag.x=e.clientX;lbDrag.y=e.clientY;
@@ -3425,7 +3472,8 @@
     if(!s.rangeCount||!tx.contains(s.getRangeAt(0).startContainer)){
       toast('Click in the text where it should go first');return false;}
     if(tx.__jvFlush) tx.__jvFlush();
-    edOp(tx,function(){
+    if(lbTrackOn()) lbTrackInsert(tx,txt);
+    else edOp(tx,function(){
       var r=s.getRangeAt(0);
       r.deleteContents();
       var n=document.createTextNode(txt);

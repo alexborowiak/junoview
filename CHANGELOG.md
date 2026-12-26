@@ -2,6 +2,102 @@
 
 ## Unreleased
 
+### Several things selected, one right-click menu
+
+- A right-click on several selected objects offers what they share: Group,
+  text size, bold and the rest, text colour, box colour, border, line
+  colour, thickness and style, Line up, Equal gaps, Same size, Merge and
+  Order. The menu stays open while its controls are used.
+- Several slides, in the strip or the slide sorter: cut, copy, paste,
+  duplicate, delete, hide, slide transition, optional, a section of their
+  own, custom shows, and a picture of each.
+- Several cells of a table: colours, bold, cut, copy, clear and merge.
+  Delete empties the picked cells and keeps the table.
+- The Layers list has the same menu.
+- A change to several objects goes to each one it fits. Text colour never
+  recolours a shape's border, and a typed width or height reaches every
+  object selected. Captions go with their pictures when these are lined
+  up, sized or flipped.
+- A table row or column added beside a coloured one has its colours.
+
+### Saving, Undo and files changed elsewhere
+
+- A file changed by another program, window or computer is never written
+  over unseen: that version is kept in History first, or opened when
+  nothing was changed here. A save that fails is tried again.
+- Redo is kept after undoing a section break, a comment or a logo. Undo
+  brings back a deleted project file, and skips a step that changed
+  nothing.
+- Undo on File control takes back only its own step: files, albums and
+  slides added since stay. Ctrl+Z works on a photo album's page too, and
+  adding pictures to an album or renaming it can be undone.
+- Files whose names differ only in signs or capitals no longer write over
+  each other, and a project is not saved over another project's folder.
+- Closing the page keeps, or asks about, words still being typed in a
+  collection and a narration not yet kept.
+- History names more of what changed: speaker notes, the page colour,
+  slide transitions and the order of objects.
+
+### Notebooks
+
+- Find reads a whole line of code ("plt.subplots"), opens folded code and
+  sections to show a match, and leaves out Junoview's own buttons.
+- Notebooks show Markdown, colours in printed output, progress bars and
+  errors as Jupyter does. Long notebooks open faster.
+- A saved view stays with its notebook. Formulas on a slide or in a
+  collection stay drawn once their notebook is closed.
+
+### Logbooks, notes and references
+
+- A size, font or colour picked with only a caret is for the word there,
+  or for what is typed next.
+- Dragging over the words highlights them right after a picture was
+  clicked. Lines joined to a heading are in one size.
+- Copied words bring their sources, values and footnotes to the file they
+  are pasted in. Lists from Word paste as lists.
+- Adding a source or changing the citation style leaves the caret in the
+  words, and Undo with it.
+- Deleting or typing across a table keeps its cells. Track changes also
+  marks tables, citations, notes, symbols and joined paragraphs, and a
+  deletion over several lines leaves no empty lines once accepted.
+- Words keep their point size on other paper. A Word file gets real
+  heading numbers.
+- F5, Save and Find work from every pane and from the ribbon's boxes.
+- A note's label, reminder or date changed while the note is open is kept.
+  A label renamed is renamed in the words, the lists and the saved views.
+- What is pasted or added on a starboard lands in the part on screen, and
+  going back to an earlier version leaves everything in its place.
+
+### PowerPoint, printing and web pages
+
+- A PowerPoint file opens with its groups and their names, freeform and
+  merged shapes, curves, the corners of its connectors, and pictures
+  cropped to a shape. Saving one keeps the names of objects, lines with
+  corners, smooth pen strokes and linked pictures.
+- A .pptx with speaker notes opens in PowerPoint without a repair.
+- A notebook prints on its own paper, and Ctrl+P prints the notebook.
+  Handouts with a page for each click keep the slide's number and notes.
+- Links work in the standalone web page, and downloads are named after
+  their file.
+
+### The show, small windows and keys
+
+- A jump in a show starts the slide from its beginning. The presenter
+  window closes with the show, and says when the next press leaves it.
+  Objects marked private stay off the show's map of slides.
+- Pop-ups, menus and the slide sorter stay inside small windows and
+  phones. Rows of the ribbon and the side toolbar end level, and Justify
+  fits. Holding a finger on something opens its right-click menu.
+- Words and icons have more contrast in the light theme.
+- The keyboard stays with the pop-up in front. A letter typed with a text
+  tool in hand starts the text box.
+- Search lists each command once, says which button holds it, and finds
+  "add a table", "dark mode", "undo" and "zoom out".
+- Slide animation is called Slide transition in every menu, as on the
+  ribbon.
+- If part of the page does not load, a bar says so and offers Reload. Many
+  people can open a live share link in the same moment.
+
 ### Each kind of file shows only its own
 
 - Notes have no side bar. New, Filter, Sort, Group and the views are all

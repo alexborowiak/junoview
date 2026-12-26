@@ -165,6 +165,79 @@ def test_save_as_view_makes_the_view_and_nothing_throws(served):
     assert not errors, errors
 
 
+TABS = r"""
+()=>[...document.querySelectorAll('.tab')].filter(e=>
+  e.getClientRects().length&&e.getBoundingClientRect().top<40)
+  .map(e=>e.innerText.trim())
+"""
+BAR = "()=>document.getElementById('stylebar').getClientRects().length>0"
+
+
+def _tab(pg, name):
+    c = pg.evaluate("""n=>{const e=[...document.querySelectorAll('.tab')]
+      .find(e=>e.getClientRects().length&&e.innerText.trim()===n);
+      const r=e.getBoundingClientRect();
+      return [r.left+30,r.top+r.height/2]}""", name)
+    pg.mouse.click(*c)
+    pg.wait_for_timeout(700)
+
+
+def test_an_open_view_keeps_to_its_own_notebook(served):
+    """another tab puts the view away with its tab kept, a filter pressed
+    there leaves the view as it was, and its tab opens it again: from that
+    notebook, from Home, and with its own notebook closed"""
+    files = []
+    for name in ("first", "second"):
+        f = served["root"] / f"{name}.ipynb"
+        f.write_text(json.dumps({"cells": [
+            _md(0, f"# The {name}"), _md(1, "Words."),
+            {"cell_type": "code", "id": "c0", "metadata": {},
+             "source": "a=1\nprint(a)", "outputs": [
+                 {"output_type": "stream", "name": "stdout",
+                  "text": "1\n"}]}]}), encoding="utf-8")
+        files.append(f)
+    ctx = _ctx(served)
+    errors: list[str] = []
+    pg = _open(ctx, served["serve"](files), errors)
+    _tab(pg, "first")
+    pg.click("#tv-markdown")
+    pg.click("#ab-newview")
+    pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
+                         timeout=15000)
+    pg.keyboard.type("Short")
+    pg.keyboard.press("Enter")
+    pg.wait_for_function(BAR, timeout=15000)
+    pg.wait_for_timeout(2000)
+    made = pg.evaluate("SemApp.deckRecord('Short')")
+    assert json.loads(made)["nb"] == "first"
+    _tab(pg, "second")
+    assert not pg.evaluate(BAR)
+    assert "Short" in pg.evaluate(TABS)
+    pg.click("#tv-code")
+    pg.wait_for_timeout(2000)
+    assert pg.evaluate("SemApp.deckRecord('Short')") == made
+    _tab(pg, "Short")
+    assert pg.evaluate(BAR) and pg.evaluate("SemApp.active") == "first"
+    pg.click("#ot-home")
+    pg.wait_for_timeout(500)
+    _tab(pg, "Short")
+    assert pg.evaluate(BAR)
+    assert not pg.evaluate("document.body.classList.contains('welcoming')")
+    # its notebook closed: the message names it and opens it, view and all
+    pg.evaluate("SemApp.closeNotebook('first')")
+    pg.wait_for_timeout(500)
+    assert not pg.evaluate(BAR)
+    _tab(pg, "Short")
+    say = "()=>document.getElementById('deck-toast').innerText"
+    assert "a view of the notebook first, which is not open" \
+        in pg.evaluate(say)
+    pg.click("#deck-toast .toast-act")
+    pg.wait_for_function(BAR, timeout=20000)
+    assert pg.evaluate("SemApp.active") == "first"
+    ctx.close()
+    assert not errors, errors
+
+
 # ------------------------------------------- 2. the reader's own toast
 
 
@@ -216,6 +289,67 @@ def _find(pg, term):
     pg.keyboard.type(term)
     pg.wait_for_function("/\\//.test((document.getElementById('docfind-n')"
                          "||{}).textContent||'')", timeout=10000)
+
+
+# what is on screen: sections, cards, and what Find has opened
+ON = r"""
+()=>{const s=document.querySelector('.nbshell:not([hidden])');
+ const n=q=>[...s.querySelectorAll(q)].filter(
+   e=>e.getClientRects().length).length;
+ return [n('.section'),n('.card'),n('.jv-hitopen'),n('.jv-hitcard')]}
+"""
+
+
+def _find(pg, words):
+    pg.keyboard.press("Control+f")
+    pg.wait_for_timeout(200)
+    pg.keyboard.press("Control+a")
+    pg.keyboard.type(words)
+    pg.wait_for_timeout(1200)
+    return pg.evaluate(LANDED)
+
+
+@pytest.mark.parametrize("how", ["folded", "under", "hidden", "page"])
+def test_find_shows_a_match_whose_section_is_not_shown(served, how):
+    """in a folded section, under one, in a hidden one and on another
+    page; closing Find puts the section back"""
+    url, _ = _nb(served, "report", [
+        _md(0, "# Report"), _md(1, "First words."),
+        _md(2, "## Methods"), _md(3, "How it was measured."),
+        _md(4, "A quokka was seen."),
+        _md(5, "## Results"), _md(6, "What came out.")])
+    ctx = _ctx(served)
+    errors: list[str] = []
+    pg = _open(ctx, url, errors)
+    if how == "page":
+        pg.click("#ab-tab-view")
+        pg.click("#sec-pages")
+        pg.click("#sec-nextpage")
+    elif how == "hidden":
+        pg.hover(".section:nth-of-type(2) .sectionhead")
+        pg.click(".section:nth-of-type(2) .sec-hideall")
+    else:
+        n = 1 if how == "under" else 2
+        pg.click(f".section:nth-of-type({n}) .sec-chev")
+    pg.wait_for_timeout(400)
+    before = pg.evaluate(ON)
+    words = "()=>document.querySelector('mark.jv-doc.on')?.innerText"
+    where = _find(pg, "quokka")
+    assert pg.evaluate(words) == "quokka"
+    assert where and where["ok"], (before, where)
+    # the heading too, where the section itself is out of sight
+    if how != "folded":
+        where = _find(pg, "Methods")
+        assert pg.evaluate(words) == "Methods"
+        assert where and where["ok"], where
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(400)
+    after = pg.evaluate(ON)
+    assert after[2:] == [0, 0]
+    if how != "page":            # a page turned stays turned
+        assert after == before
+    ctx.close()
+    assert not errors, errors
 
 
 @pytest.mark.parametrize("w,h", SIZES)

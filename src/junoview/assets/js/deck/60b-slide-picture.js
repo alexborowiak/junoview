@@ -41,6 +41,11 @@
     return c;
   }
   function spWord(){return isLogbook()?'page':'slide';}
+  /* an export of slides the show leaves out has nothing in it */
+  function spNone(){
+    var w=spWord();
+    toast('Those '+w+'s are hidden, or versions of another '+w,6000);
+  }
   /* the slide on screen, a flip book on the page it shows */
   function spHere(i){
     var s=(pres.slides||[])[i];
@@ -698,7 +703,7 @@
   function spSave(ents,o){
     if(!spStart()) return Promise.resolve(null);
     if(!ents.length){
-      toast('Those slides are hidden, or versions of another slide',6000);
+      spNone();
       return Promise.resolve(null);
     }
     spBusy=true;

@@ -596,7 +596,7 @@
       put(back?was:now);
       markDirty(true);histTyped();
     });
-    renderSlide();
+    if(lb) lbRerender(); else renderSlide();
     toast('References in '+citeStyleOf(citeCfg().style).name);
   }
   /* how a style reads, on a made-up article */
@@ -676,7 +676,9 @@
       citePaneSync();
       markDirty(true);histTyped();
     });
-    renderSlide();citePaneSync();
+    /* (a logbook's caret, and its words' own undo, stay where they are) */
+    if(lb) lbRerender(); else renderSlide();
+    citePaneSync();
     return out;
   }
   /* Writes a reference to where the file keeps it. A carried copy (a global

@@ -83,8 +83,10 @@ def test_what_cannot_convert_is_reported_not_silently_dropped(out):
     assert ("    if(note.skipped) lost.push(note.skipped+' figure'\n"
             "      +(note.skipped===1?'':'s')+' that cannot be drawn in "
             "PowerPoint (left out)');") in out
-    assert ("    if(note.skipped) tail.push(note.skipped+' figure'\n"
-            "      +(note.skipped===1?'':'s')+' left out');") in out
+    # ...with the ones the writer could not write
+    assert ("    var left=note.skipped+out.skipped;\n"
+            "    if(left) tail.push(left+' figure'+(left===1?'':'s')"
+            "+' left out');") in out
     assert "    if(tail.length) msg+=' ('+tail.join(', ')+')';" in out
     assert "skipped:note.skipped+out.skipped" in out
     assert ("    if(note.cropped) lost.push(note.cropped+' crop outline'\n"
@@ -247,7 +249,7 @@ def test_a_deck_equation_is_flattened_rather_than_shipped_as_latex(out):
     # ...and the export counts them before it runs, and its "?" says why
     assert ("    if(note.maths) lost.push(note.maths+' equation'\n"
             "      +(note.maths===1?'':'s')+' (as plain text)');") in out
-    assert "help:'A .pptx has no exit animations" in out
+    assert "help:'A .pptx has no live web pages" in out
 
 
 def test_prose_dollars_are_not_mistaken_for_maths_by_the_export(out):
@@ -325,7 +327,7 @@ def test_the_losses_are_named_before_the_file_is_written(out):
             "        return pptxConfirmLosses(orig).then(function(go){\n"
             "          if(go) return onPaper(function(){"
             "return pptxBuildAndSave(orig);});") in out
-    assert "var note={skipped:0,cropped:0,maths:0,tied:0,exits:0," \
+    assert "var note={skipped:0,cropped:0,maths:0,exits:0," \
         "orig:orig||{}};" in losses
 
 

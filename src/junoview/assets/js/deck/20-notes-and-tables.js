@@ -1836,6 +1836,9 @@
         cl=tb&&!(up&&up.nextElementSibling===e&&up.getAttribute('data-tbl')===tb)
           ?'an-p tbl-first':'an-p';
       if(e.className!==cl) e.className=cl;
+      /* an equation's number, which its drawn formula shows (refEqPut) */
+      var no=e.getAttribute('data-eqno');
+      if(no) css+='--eqno:'+JSON.stringify(no)+';';
       if((e.getAttribute('style')||'')!==css){
         if(css) e.setAttribute('style',css); else e.removeAttribute('style');}
       var dk=m.k||'';
@@ -2088,6 +2091,59 @@
     }
     while(n&&n.parentNode!==el) n=n.parentNode;
     return (n&&n.nodeType===1&&n.tagName==='P')?n:null;
+  }
+  /* Two lines joined by the browser (a key at a line's edge, words
+     highlighted across one deleted, cut or written over): on the words it
+     moves it writes the look their own line gave them, so a heading's stay
+     large in a plain line, and a line joined to a heading is larger still.
+     Called with what is to go, `r`, before that; what it returns, called
+     after, takes off every look neither line's words had. And where whole
+     lines are deleted (`del`), the line they ran up to stays what it was:
+     the browser would give a heading the style of the line above it. */
+  function paraJoinLook(el,r,del){
+    if(!r||r.collapsed) return null;
+    var a=paraAt(el,r.startContainer,r.startOffset),
+      b=paraAt(el,r.endContainer,r.endOffset),had={},stays=null;
+    if(!a||!b||a===b) return null;
+    var before=a.previousElementSibling,after=b.nextElementSibling;
+    if(del&&paraAtStart(a,r.startContainer,r.startOffset)
+       &&!/ data-(tbl|obj|nt)=/.test(b.cloneNode(false).outerHTML)){
+      stays=paraAttrs(b);
+      /* (a page broken before the lines is still broken there) */
+      if(a.getAttribute('data-pb')==='1') stays.pb=1;
+    }
+    function each(p,fn){
+      $$('[style]',p).forEach(function(n){
+        if(n.nodeName==='LB-GAP'||n.closest('[contenteditable="false"]')) return;
+        [].slice.call(n.style).forEach(function(k){
+          fn(n,k,k+':'+n.style.getPropertyValue(k));});
+      });
+    }
+    [a,b].forEach(function(p){each(p,function(n,k,v){had[v]=1;});});
+    return function(){
+      var p=before?before.nextElementSibling:el.firstElementChild;
+      if(stays&&p&&p.nextElementSibling===after&&!paraEmpty(p)
+         &&!p.hasAttribute('data-tbl')) paraAttrsSet(p,stays);
+      for(;p&&p!==after;p=p.nextElementSibling)
+        each(p,function(n,k,v){
+          if(had[v]) return;
+          n.style.removeProperty(k);
+          if(n.getAttribute('style')) return;
+          n.removeAttribute('style');
+          if(n.nodeName!=='SPAN'||n.attributes.length||!n.parentNode) return;
+          while(n.firstChild) n.parentNode.insertBefore(n.firstChild,n);
+          n.parentNode.removeChild(n);
+        });
+    };
+  }
+  /* the words highlighted, deleted by the browser (`del`: that is all, with
+     nothing to go in their place) */
+  function paraDelSel(el,del){
+    var s=window.getSelection(),
+      look=s&&s.rangeCount?paraJoinLook(el,s.getRangeAt(0),del):null,
+      did=document.execCommand('delete',false,null);
+    if(look) look();
+    return did;
   }
   /* A triple click's line, held to its own paragraph. The browser's runs
      on to the start of the next one, so what is typed over it, or Delete,
@@ -2649,8 +2705,7 @@
         tfxRuns(el);
       if(ps.after) ps.after(el);
       edSelPut({sc:last,so:at1,ec:last,eo:at1});
-    },s.isCollapsed?null:function(){
-      document.execCommand('delete',false,null);});
+    },s.isCollapsed?null:function(){paraDelSel(el);});
     paraDecorate(el);
     if(el.__jvFlush) el.__jvFlush();
   }
@@ -3646,11 +3701,31 @@
     }
     return true;
   }
-  /* the marker row, for the Text colour door and the mini toolbar */
+  /* a stored paragraph's words with one marker behind them all, or with
+     every marker off */
+  function hlWords(h,bg){
+    var t=document.createElement('template');t.innerHTML=h||'';
+    $$('[data-hl]',t.content).forEach(function(n){
+      n.removeAttribute('data-hl');n.style.backgroundColor='';});
+    if(bg&&t.content.textContent){
+      var m=document.createElement('span');
+      m.setAttribute('data-hl','1');m.style.backgroundColor=bg;
+      m.appendChild(t.content);t.content.appendChild(m);
+    }
+    return sanitizeRich(t.innerHTML).html;
+  }
   /* a box selected with nothing highlighted: every word in it, the same
-     rule B, I and U follow */
+     rule B, I and U follow; with several selected, every text box's */
   function highlightBox(col){
     if(activeTextEditable()||typeof selAnnot!=='number') return false;
+    function can(a){return !!a&&a.k==='text'&&!a.md&&!a.maths;}
+    var an=pres.slides[cur].annots||[];
+    if(selSet.filter(function(i){return can(an[i]);}).length>1){
+      var bg=col?(tokVal(col)||col):'';
+      fmtApply(function(a){
+        if(can(a)) parasEdit(a,function(p){p.h=hlWords(p.h,bg);});});
+      return true;
+    }
     var l=stage.querySelector('.annot-layer');
     var nt=l&&l.querySelector('.an-item[data-idx="'+selAnnot+'"] .an-tx');
     if(!nt||!nt._beginEdit) return false;
@@ -3660,6 +3735,7 @@
     nt.blur();
     return ok;
   }
+  /* the marker row, for the Text colour door and the mini toolbar */
   function hlRow(host,compact){
     var row=document.createElement('div');
     row.className='hl-row'+(compact?' hl-compact':'');
@@ -3777,18 +3853,20 @@
      note are documents, not boxes: with no words highlighted they show
      the size at the caret, as Word does. Words given a size of their own
      and shrink to fit both count. {lo, hi}, or null. */
-  function drawnPts(){
-    var el=activeTextEditable(),a=null,box=el,r=null;
+  function drawnPts(idx){
+    /* `idx`: a selected box to measure, where it is not the primary */
+    var el=idx==null?activeTextEditable():null,a=null,box=el,r=null;
+    if(idx==null) idx=selAnnot;
     if(el){
       var hi0=el.closest?el.closest('.an-item[data-idx]'):null;
       a=txOwnA(el)||(hi0&&/^\d+$/.test(hi0.getAttribute('data-idx'))
         ?(pres.slides[cur].annots||[])[+hi0.getAttribute('data-idx')]
         :txBoxOf(el));
       if(wordsHeld()) r=window.getSelection().getRangeAt(0);
-    } else if(typeof selAnnot==='number'){
-      a=annotByIdx(pres.slides[cur],selAnnot);
+    } else if(typeof idx==='number'){
+      a=annotByIdx(pres.slides[cur],idx);
       var layer=stage.querySelector('.annot-layer');
-      var it=layer&&layer.querySelector('.an-item[data-idx="'+selAnnot+'"]');
+      var it=layer&&layer.querySelector('.an-item[data-idx="'+idx+'"]');
       box=it&&(it.querySelector('.an-tx')||it);
     }
     if(!a||!box) return null;
@@ -3821,6 +3899,21 @@
     }
     if(!hi){lo=hi=ptShow(base);}
     return {lo:lo,hi:hi};
+  }
+  /* ...and over everything selected that has a text size. A table and a
+     code box are read from the size they keep. */
+  function selPts(){
+    var ix=selIdxs(),lo=Infinity,hi=0;
+    if(activeTextEditable()||!ix.length) return drawnPts();
+    ix.forEach(function(i){
+      var a=annotByIdx(pres.slides[cur],i);
+      if(!a||!wordsTake(a,'size')) return;
+      var p=ptShow(sizePt(a.k==='code'?cbSize(a):a.size||2.2));
+      var d=a.k==='text'?drawnPts(i):{lo:p,hi:p};
+      if(!d) return;
+      lo=Math.min(lo,d.lo);hi=Math.max(hi,d.hi);
+    });
+    return hi?{lo:lo,hi:hi}:null;
   }
   /* A size box showing drawnPts: one size as its number, several as the
      smallest with a plus, which a number box can only hold as its
@@ -4499,6 +4592,8 @@
       /* ...and nor can IndexedDB: what it has not confirmed goes where
          the next page reads it before it opens anything (10-decks.js) */
       try{draftsLastChance();}catch(e){}
+      /* the figures' kept copies wait a second for more of them */
+      try{embFlush();}catch(e){}
       try{if(typeof lbZoomKeep==='function') lbZoomKeep();}catch(err){}
       if(e&&e.type==='pagehide'){
         try{rehStop();}catch(err){}
@@ -4745,7 +4840,8 @@
        mode alone. */
     el.spellcheck=true;
     el.addEventListener('focus',function(){
-      if(tool!=='select') el.blur();
+      /* a tool in hand is for the slide: a quick note over it is typed in */
+      if(tool!=='select'&&stage.contains(el)) el.blur();
     });
     el.addEventListener('focus',function(){
       /* beginEdit already preserves an empty list's first paragraph;
@@ -4759,8 +4855,12 @@
        and Enter inside one would split the wrapper in two. They come off
        here and go back on in the blur below, which has to do it itself
        because committing a box writes into the element in place and never
-       re-renders the layer. */
-    el.addEventListener('focus',function(){unsplitParts(el);});
+       re-renders the layer.
+       Words still open -- a logbook's column moved by a redraw -- have
+       none, and joining their text pieces again would be a step of their
+       undo that undoes nothing and ends the redo. */
+    el.addEventListener('focus',function(){
+      if(!el.__jvJ||el.querySelector('[data-part]')) unsplitParts(el);});
     /* What has been typed is not in the deck until this runs, so it must
        not depend on `blur` alone. Ctrl+S while typing, a notebook refresh,
        a slide change (renderAnnots' `layer.innerHTML=''` removes the focused
@@ -5049,10 +5149,17 @@
         return;
       }
       edBefore(el,t);
+      joinLook=/^(delete|insert)/.test(t)&&e.getTargetRanges
+        ?paraJoinLook(el,e.getTargetRanges()[0],t.charAt(0)==='d'):null;
+      if(joinLook) setTimeout(function(){joinLook=null;},0);
     });
+    /* (a line joined, its words' look put right once they are there: the
+       input follows in this same task, or never) */
+    var joinLook=null;
     el.addEventListener('input',function(e){
       /* a command of ours writes its own step and draws it itself */
       if(!el.isContentEditable||!paraOn||el.__jvOp) return;
+      if(joinLook){joinLook();joinLook=null;}
       var t=(e&&e.inputType)||'';
       if(t==='insertText'||t==='insertCompositionText'){
         /* never move the words an input method is still composing */
@@ -5360,7 +5467,7 @@
             lbTrackDelete(el,'deleteByCut');return true;}
           if(el.classList.contains('lb-tx')&&lbTblMixDel(el)) return true;
           edOp(el,function(){
-            done=document.execCommand('delete',false,null);
+            done=paraDelSel(el,true);
             paraNormalize(el);});
           paraDecorate(el);
           if(el.__jvSoon) el.__jvSoon();
@@ -6145,27 +6252,73 @@
     if(editing){
       host.appendChild(mkResize({c:'Drag to resize'}));
       host.appendChild(mkRotate());
-      /* a grip per column boundary, so widths are dragged rather than
-         typed into a dialog */
-      if(selAnnot===i&&!lockedAll(a)){
-        var acc=0;
-        cols.forEach(function(w,ci){
-          if(ci===cols.length-1) return;
-          acc+=w;
-          var g=document.createElement('span');
-          g.className='an-tblgrip';
-          g.style.left=acc+'%';
-          g.title='Drag to resize this column';
-          (function(at,pct){
-            g.addEventListener('mousedown',function(ev){
-              startColDrag(layer,s,a,i,at,ev);
-            });
-          })(ci,acc);
-          host.appendChild(g);
-        });
-      }
+      /* a still press on a column's grip, or one that selecting the table
+         has just put a grip over, is a press on the cell below it */
+      var at0=null;
+      var cellBelow=function(e){
+        if(e.target!==host&&!e.target.classList.contains('an-tblgrip'))
+          return null;
+        if(!at0||Math.abs(e.clientX-at0[0])>2||Math.abs(e.clientY-at0[1])>2)
+          return null;
+        var td=document.elementsFromPoint(e.clientX,e.clientY)
+          .filter(function(x){return host.contains(x)
+            &&x.hasAttribute('data-r');})[0];
+        return td&&!td.isContentEditable?td:null;
+      };
+      host.addEventListener('mousedown',function(e){
+        at0=[e.clientX,e.clientY];},true);
+      host.addEventListener('click',function(e){
+        var td=e.detail>1?null:cellBelow(e);
+        if(td) tblPickCell(i,+td.dataset.r,+td.dataset.c,!!e.shiftKey);
+      });
+      host.addEventListener('dblclick',function(e){
+        var td=cellBelow(e); if(!td) return;
+        e.stopPropagation();
+        startTableEdit(layer,s,a,i,td,+td.dataset.r,+td.dataset.c);
+      });
     }
     if(place) place(host); else layer.appendChild(host);
+  }
+  /* A selected table's column grips, one on each boundary, so widths
+     are dragged rather than typed into a dialog. Drawn with the selection
+     (paintSel). A grip is only where the edge is drawn: a merged cell that
+     runs over the edge keeps the presses on its middle. */
+  function tblGrips(layer){
+    $$('.an-tblgrip',layer).forEach(function(g){g.remove();});
+    var s=pres.slides[cur],i=selAnnot,a=s&&(s.annots||[])[i];
+    if(!a||a.k!=='table'||selSet.length!==1||lockedAll(a)) return;
+    var host=layer.querySelector('.an-table[data-idx="'+i+'"]');
+    if(!host) return;
+    var cols=tableCols(a),acc=0;
+    var ms=tableMerges(a).sort(function(p,q){return p.r-q.r;});
+    function grip(at,left,top,end){
+      var g=document.createElement('span');
+      g.className='an-tblgrip';
+      g.style.left=left+'%';
+      if(end!=null){
+        if(end-top<4) return;
+        g.style.top=top+'px';g.style.height=(end-top)+'px';
+        g.style.bottom='auto';
+      }
+      g.title='Drag to resize this column';
+      g.addEventListener('mousedown',function(ev){
+        startColDrag(layer,s,a,i,at,ev);});
+      host.appendChild(g);
+    }
+    cols.forEach(function(w,at){
+      if(at===cols.length-1) return;
+      acc+=w;
+      var from=0,cut=false;
+      ms.forEach(function(m){
+        if(m.c>at||m.c+m.cs-1<=at) return;
+        var td=host.querySelector('[data-r="'+m.r+'"][data-c="'+m.c+'"]');
+        if(!td) return;
+        cut=true;
+        grip(at,acc,from,td.offsetTop);
+        from=td.offsetTop+td.offsetHeight;
+      });
+      if(cut) grip(at,acc,from,host.offsetHeight); else grip(at,acc);
+    });
   }
   /* is the caret on the first (up) or last line of the cell's words? An
      empty cell, or a caret the browser gives no box, counts as one line */
@@ -6322,8 +6475,10 @@
     var cols=tableCols(a).slice();
     var lr=layer.getBoundingClientRect();
     var tw=(a.w||40)/100*lr.width;
-    var x0=ev0.clientX,a0=cols[at],b0=cols[at+1];
+    var x0=ev0.clientX,a0=cols[at],b0=cols[at+1],went=false;
     function mm(ev){
+      if(!went&&Math.abs(ev.clientX-x0)<3) return;
+      went=true;
       var d=(ev.clientX-x0)/(tw||1)*100;
       d=Math.max(-(a0-6),Math.min(b0-6,d));
       cols[at]=a0+d;cols[at+1]=b0-d;
@@ -6333,7 +6488,7 @@
     function mu(){
       document.removeEventListener('mousemove',mm);
       document.removeEventListener('mouseup',mu);
-      markDirty();
+      if(went) markDirty();
     }
     document.addEventListener('mousemove',mm);
     document.addEventListener('mouseup',mu);
@@ -6348,7 +6503,10 @@
     tableNormalise(a);
     var rows=a.rows,n=(rows[0]||[]).length;
     var len=what==='row'?rows.length:n;
-    if(by>0) tblInsert(a,what,at==null?len:at+1);
+    if(by>0){
+      var to=at==null?len:at+1;
+      tblInsert(a,what,to);tblLineLook(a,what,to);
+    }
     else tblDelete(a,what,at==null?len-1:at);
     tableNormalise(a);
   }

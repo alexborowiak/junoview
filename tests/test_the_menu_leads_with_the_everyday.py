@@ -32,7 +32,7 @@ def test_one_row_and_a_picker_for_many_figures(out):
 
 def test_paste_sits_with_cut_and_copy(out):
     fn = out.split("  function cmPasteUp(m){")[1].split("\n  }\n")[0]
-    assert "if(!/^this object$|objects$/.test(first)) return;" in fn
+    assert "!heads[0].hasAttribute('data-sel')) return;" in fn
     # in that first section, with no heading of its own
     assert ("    ph.remove();\n"
             "    block.forEach(function(k){m.insertBefore(k,to);});") in fn

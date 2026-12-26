@@ -892,7 +892,7 @@ window.JunoPptx = (function () {
        slide's relationship was made for it, and a self-closed cNvPr would
        leave that relationship pointing from nothing */
     return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' + id
-      + '" name="' + esc('Table ' + id) + '"'
+      + '" name="' + esc(item.name || ('Table ' + id)) + '"'
       + (item._link ? '>' + item._link + '</p:cNvPr>' : '/>')
       + '<p:cNvGraphicFramePr/>'
       + '<p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="'
@@ -1222,15 +1222,28 @@ window.JunoPptx = (function () {
      integral and independent of the page size. */
   var FREE_N = 100000;
   /* the custGeom for a list of 0..1 points: one open polyline (shared
-     with drawShape so an angle bracket can use it too) */
-  function freeformGeom(pts) {
+     with drawShape so an angle bracket can use it too), or, `smooth`, the
+     curve the slide draws through a pen stroke's points (drawSegC) */
+  function freeformGeom(pts, smooth) {
     var path = '<a:path w="' + FREE_N + '" h="' + FREE_N + '">';
-    pts.forEach(function (q, i) {
-      var x = Math.round(Math.max(0, Math.min(1, q[0])) * FREE_N);
-      var y = Math.round(Math.max(0, Math.min(1, q[1])) * FREE_N);
-      var pt = '<a:pt x="' + x + '" y="' + y + '"/>';
-      path += i === 0 ? '<a:moveTo>' + pt + '</a:moveTo>'
-        : '<a:lnTo>' + pt + '</a:lnTo>';
+    var P = pts.map(function (q) {
+      return [Math.max(0, Math.min(1, q[0])), Math.max(0, Math.min(1, q[1]))];
+    });
+    function pt(x, y) {
+      return '<a:pt x="' + Math.round(x * FREE_N) + '" y="'
+        + Math.round(y * FREE_N) + '"/>';
+    }
+    P.forEach(function (q, i) {
+      var to = pt(q[0], q[1]);
+      if (!i) path += '<a:moveTo>' + to + '</a:moveTo>';
+      else if (!smooth || P.length < 3) path += '<a:lnTo>' + to + '</a:lnTo>';
+      else {
+        var o = P[i - 1], b = P[i - 2] || o, n = P[i + 1] || q;
+        path += '<a:cubicBezTo>'
+          + pt(o[0] + (q[0] - b[0]) / 6, o[1] + (q[1] - b[1]) / 6)
+          + pt(q[0] - (n[0] - o[0]) / 6, q[1] - (n[1] - o[1]) / 6)
+          + to + '</a:cubicBezTo>';
+      }
     });
     path += '</a:path>';
     return '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/>'
@@ -1260,10 +1273,11 @@ window.JunoPptx = (function () {
   }
   /* a drawing joined from several strokes: one path per stroke, in the
      same box */
-  function freeformGeomAll(list) {
+  function freeformGeomAll(list, smooth) {
     var paths = list.filter(function (pts) { return pts && pts.length >= 2; })
       .map(function (pts) {
-        return freeformGeom(pts).split('<a:pathLst>')[1].split('</a:pathLst>')[0];
+        return freeformGeom(pts, smooth).split('<a:pathLst>')[1]
+          .split('</a:pathLst>')[0];
       });
     return '<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/>'
       + '<a:rect l="0" t="0" r="r" b="b"/><a:pathLst>' + paths.join('')
@@ -1278,7 +1292,7 @@ window.JunoPptx = (function () {
         + '" cap="rnd">' + solidFill(item.color, item.op, '8AA0B0')
         + dashXml(item.dash) + '<a:round/></a:ln>';
       return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id))
-        + '<p:spPr>' + xfrm(item, page) + freeformGeomAll(many)
+        + '<p:spPr>' + xfrm(item, page) + freeformGeomAll(many, item.smooth)
         + '<a:noFill/>' + ln2 + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>'
         + '<a:p/></p:txBody></p:sp>';
     }
@@ -1289,7 +1303,7 @@ window.JunoPptx = (function () {
       + dashXml(item.dash) + '<a:round/></a:ln>';
     return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id))
       + '<p:spPr>' + xfrm(item, page)
-      + freeformGeom(pts) + '<a:noFill/>'
+      + freeformGeom(pts, item.smooth) + '<a:noFill/>'
       + stroke + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p/>'
       + '</p:txBody></p:sp>';
   }
@@ -1302,11 +1316,21 @@ window.JunoPptx = (function () {
     var y1 = (item.y1 || 0) / 100 * page.hEmu + oy;
     var x2 = (item.x2 || 0) / 100 * page.wEmu + ox;
     var y2 = (item.y2 || 0) / 100 * page.hEmu + oy;
-    var flipH = x2 < x1, flipV = y2 < y1;
-    var off = '<a:off x="' + Math.round(Math.min(x1, x2)) + '" y="'
-      + Math.round(Math.min(y1, y2)) + '"/><a:ext cx="'
-      + Math.max(1, Math.round(Math.abs(x2 - x1))) + '" cy="'
-      + Math.max(1, Math.round(Math.abs(y2 - y1))) + '"/>';
+    var flipH = x2 < x1, flipV = y2 < y1, turn = '';
+    var cw = Math.abs(x2 - x1), ch = Math.abs(y2 - y1);
+    /* PowerPoint's elbow goes out sideways first. One that goes up or down
+       first is the same elbow on its side, turned a quarter about its
+       middle, as PowerPoint writes an organisation chart's */
+    if (item.bend === 'v') {
+      turn = ' rot="' + (flipV ? 16200000 : 5400000) + '"';
+      flipV = flipV ? flipH : !flipH;
+      flipH = false;
+      cw = Math.abs(y2 - y1); ch = Math.abs(x2 - x1);
+    }
+    var off = '<a:off x="' + Math.round((x1 + x2 - cw) / 2) + '" y="'
+      + Math.round((y1 + y2 - ch) / 2) + '"/><a:ext cx="'
+      + Math.max(1, Math.round(cw)) + '" cy="'
+      + Math.max(1, Math.round(ch)) + '"/>';
     var ln = '<a:ln w="' + lineWidthEmu(item, page, 0.41667) + '">'
       + solidFill(item.color, item.op, 'FF6B57')
       + dashXml(item.dash)
@@ -1318,8 +1342,26 @@ window.JunoPptx = (function () {
        straight line */
     var geom = item.bend ? 'bentConnector3'
       : (item.curve ? 'curvedConnector3' : 'line');
-    return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + id + '" name="Line '
-      + id + '"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm'
+    var nm = item.name || ('Line ' + id);
+    /* corners of its own win over every route, as on the slide: a freeform
+       through them, with the line's ends */
+    if ((item.mid || []).length) {
+      var P = [[item.x1, item.y1]].concat(item.mid, [[item.x2, item.y2]]);
+      var X = P.map(function (q) { return +q[0] || 0; });
+      var Y = P.map(function (q) { return +q[1] || 0; });
+      var bx = Math.min.apply(null, X), by = Math.min.apply(null, Y);
+      var bw = Math.max(0.01, Math.max.apply(null, X) - bx);
+      var bh = Math.max(0.01, Math.max.apply(null, Y) - by);
+      return '<p:sp>' + nvSp(id, nm, '', item._link) + '<p:spPr>'
+        + xfrm({ x: bx, y: by, w: bw, h: bh }, page)
+        + freeformGeom(X.map(function (x, i) {
+          return [(x - bx) / bw, (Y[i] - by) / bh]; }), !item.sharp)
+        + '<a:noFill/>' + ln + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>'
+        + '<a:p/></p:txBody></p:sp>';
+    }
+    return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="' + id + '" name="' + esc(nm)
+      + '"' + (item._link ? '>' + item._link + '</p:cNvPr>' : '/>')
+      + '<p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm' + turn
       + (flipH ? ' flipH="1"' : '') + (flipV ? ' flipV="1"' : '') + '>'
       + off + '</a:xfrm><a:prstGeom prst="' + geom
       + '"><a:avLst/></a:prstGeom>'
@@ -1345,7 +1387,8 @@ window.JunoPptx = (function () {
   function chartFrame(item, id, rid, page) {
     var geo = xfrm(item, page);
     return '<p:graphicFrame><p:nvGraphicFramePr>'
-      + '<p:cNvPr id="' + id + '" name="Chart ' + id + '"' + descrAttr(item)
+      + '<p:cNvPr id="' + id + '" name="' + esc(item.name || ('Chart ' + id))
+      + '"' + descrAttr(item)
       + (item._link ? '>' + item._link + '</p:cNvPr>' : '/>')
       + '<p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
       + geo.replace('<a:xfrm', '<p:xfrm').replace('</a:xfrm>', '</p:xfrm>')
@@ -1933,7 +1976,8 @@ window.JunoPptx = (function () {
     var geo = xfrm(item, page);
     return '<mc:AlternateContent xmlns:mc="' + MC_NS + '"><mc:Choice '
       + 'xmlns:cx1="' + CX_REQ + '" Requires="cx1"><p:graphicFrame>'
-      + '<p:nvGraphicFramePr><p:cNvPr id="' + id + '" name="Chart ' + id + '"'
+      + '<p:nvGraphicFramePr><p:cNvPr id="' + id + '" name="'
+      + esc(item.name || ('Chart ' + id)) + '"'
       + descrAttr(item) + (item._link ? '>' + item._link + '</p:cNvPr>' : '/>')
       + '<p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
       + geo.replace('<a:xfrm', '<p:xfrm').replace('</a:xfrm>', '</p:xfrm>')

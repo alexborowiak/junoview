@@ -544,6 +544,8 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     # such tab, and its name is all the strip has
     "deckLook": ("absent", "no presentation's tab is drawn to look at"),
     "deckLookHere": ("absent", "no presentation's tab is drawn to look at"),
+    # a saved view being changed, when another notebook comes forward
+    "viewAside": ("absent", "a view's tab is drawn only by the editor"),
     # the title and cells the slides' figures of a key came from, for a key
     # whose tab holds another notebook; no editor, no slides
     "nbSlidesPrint": ("absent", "no slides name a notebook's key"),

@@ -1586,6 +1586,7 @@
       rr.insertNode(atom);
       var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
       s2.removeAllRanges();s2.addRange(r2);
+      lbTrackNew(el,atom);
     },function(){
       var r=document.createRange();r.setStart(node,off-len);r.setEnd(node,off);
       sel.removeAllRanges();sel.addRange(r);
@@ -1941,6 +1942,7 @@
           rr.insertNode(atom);
           var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
           s2.removeAllRanges();s2.addRange(r2);
+          lbTrackNew(el,atom);
         } else {
           try{document.execCommand('insertText',false,tok);}catch(e){}
         }
@@ -2351,15 +2353,17 @@
     var s=window.getSelection();
     if(!s.rangeCount) return false;
     edOp(tx,function(){
-      var rr=s.getRangeAt(0);rr.collapse(false);
+      var rr=s.getRangeAt(0),sp=null;rr.collapse(false);
       var atom=lbRefAtom(tok);
       var prev=rr.startContainer.nodeType===3?rr.startContainer.nodeValue
         .slice(0,rr.startOffset):'';
-      if(prev&&!/[\s~\xa0(]$/.test(prev)) rr.insertNode(document.createTextNode(' '));
+      if(prev&&!/[\s~\xa0(]$/.test(prev))
+        rr.insertNode(sp=document.createTextNode(' '));
       rr.collapse(false);
       rr.insertNode(atom);
       var r2=document.createRange();r2.setStartAfter(atom);r2.collapse(true);
       s.removeAllRanges();s.addRange(r2);
+      lbTrackNew(tx,atom,sp);
     });
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();

@@ -22,7 +22,8 @@
         numbers. */
   var CMD_ALIASES={
     'fmt-txcol-btn':'eye dropper eyedropper pipette colour picker color '
-      +'hex rgb text colour text color font colour font color',
+      +'hex rgb text colour text color font colour font color highlighter '
+      +'highlight marker',
     'fmt-fillcol-btn':'eye dropper eyedropper pipette colour picker color '
       +'hex rgb fill colour shading shape fill background colour '
       +'highlight box',
@@ -86,6 +87,11 @@
       +'paragraph tab sub point sub bullet',
     'fmt-outdent':'decrease list level decrease indent promote outdent '
       +'paragraph shift tab',
+    'fmt-bigger':'font size text size make text bigger larger grow '
+      +'increase',
+    'fmt-smaller':'font size text size make text smaller shrink decrease '
+      +'reduce',
+    'fmt-al-center':'center text centre text middle',
     'fmt-bullets':'bullets bullet points dot points unordered list',
     'fmt-numbers':'numbering numbered list ordered list auto number',
     'fmt-cmp-link':'link objects match size match style linked objects',
@@ -151,7 +157,11 @@
       +'bottom auto hide auto-hide navigator',
     'rbn-layouts':'ribbon layouts arrangement customise customize ribbon '
       +'toolbar layout',
-    'zoom-val':'zoom fit to window fit page zoom level',
+    'zoom-val':'zoom in zoom out fit to window fit page zoom level bigger '
+      +'smaller closer',
+    /* (its words carry the browser's own spelling marks) */
+    'dsg-alltext':'spell check spelling typos words proofread',
+    'fmt-align-btn':'align distribute space evenly line up',
     'hm-newslide':'insert new slide add slide',
     'hm-dupslide':'duplicate slide copy slide',
     'hm-delslide':'delete slide remove slide',
@@ -218,8 +228,8 @@
     /* The File rows have no verbs ("Open a presentation..." is
        "Presentation..." under the heading "open"), so the words people
        still type find them. */
-    'mi-open':'open presentation library recent',
-    'mi-load':'open junoview file',
+    'mi-open':'open presentation library recent junoview file powerpoint '
+      +'pptx import',
     'mi-review':'export for review markdown md',
     'mi-tex':'export latex tex overleaf journal template article ',
     'mi-html':'export standalone html web page',
@@ -270,13 +280,16 @@
     'sv-size':'file size how big megabytes mb kb weight large smaller '
       +'shrink pictures written once',
     'mi-live':'live share collaborate together server link passcode',
-    'deck-howto':'how to use help docs documentation',
+    'deck-howto':'how to use help docs documentation keyboard shortcuts '
+      +'keys hotkeys',
+    'deck-scheme':'dark mode light mode dark theme light theme change theme '
+      +'colour scheme color scheme appearance night',
+    'rbn-guides':'tour tutorial learn lesson getting started',
     'pr-talk':'talk settings before presenting',
     'pr-tap':'click to enlarge figures zoom',
     'pl-tap':'click to enlarge figures zoom',
     'pl-trace':'show code trail',
     'hm-lay-give':'copy layout to slides give layout',
-    'mi-import-pptx':'open powerpoint import pptx',
     /* what Overleaf and LaTeX call it, and what Word calls it */
     'mi-parts':'parts include input subfile master document linked '
       +'presentations chapters combine talks join decks',
@@ -452,9 +465,11 @@
     var c=b.cloneNode(true);
     $$('kbd,.rbn-foldval,.fx-val',c).forEach(function(n){n.remove();});
     var t=c.textContent.replace(/[▾▴]/g,' ').replace(/\s+/g,' ').trim();
-    if(!t) t=b.getAttribute('aria-label')||'';
-    if(!t&&b.title) t=b.title.split(/ — |\. /)[0];
-    return t.replace(/…$/,'').trim();
+    /* a sign on it (B, x2, A+) or only an icon: its name for a screen
+       reader, or the start of its tip */
+    if(t.length<3) t=b.getAttribute('aria-label')
+      ||(b.title||'').split(/ — |[.:] | \(/)[0]||t;
+    return t.replace(/\s+/g,' ').replace(/…$/,'').trim();
   }
   /* a control the selection has put away is not a command right now; a
      group hidden because its tab is not showing, or a door that is
@@ -583,13 +598,20 @@
       $$('#play-menu .dc-mi').forEach(function(b){
         var h=cmdHeadOf(b);
         add(b,'Present ▾'+(h?' \u203a '+h:''),null,null);});
-    ['#dc-save','#dc-play','#dc-undo','#dc-redo','#rbn-search-adv']
+    ['#dc-save','#dc-play','#rbn-search-adv','#rbn-guides']
       .forEach(function(id){
         if(id==='#dc-play'&&cmdOnNotes()) return;   /* notes have no show */
         add($(id),'Top bar',null,null);});
-
-    /* the zoom, in the tab row */
-    if(!up) add($('#zoom-val'),'Tab row',null,null);
+    ['#dc-undo','#dc-redo'].forEach(function(id){
+      var b=$(id); if(!b) return;
+      add(b,'Bottom bar',null,null);
+      /* greyed where there is nothing to take back, so that Enter never
+         runs the next command found ("undo" finds Clear all output too) */
+      if(b.disabled) needs.push({el:b,label:cmdLabel(b),where:'Bottom bar',
+        need:'Nothing to '+cmdLabel(b).toLowerCase(),plain:1,
+        lab:cmdLabel(b).toLowerCase(),hay:cmdLabel(b).toLowerCase()});
+    });
+    if(!up) add($('#zoom-val'),'Bottom bar',null,null);
     /* the open files' layout controls, on the list */
     ['#ot-files-side','#pr-files-top'].forEach(function(id){
       add($(id),'Open files',null,null);});
@@ -683,8 +705,17 @@
   function cmdMatch(q,idx){
     var words=q.toLowerCase().split(/\s+/).filter(Boolean);
     if(!words.length) return [];
+    /* "add a table" is Insert's Table: the small words name nothing, and
+       what is added or made is inserted, or new */
+    var said=words.filter(function(w){
+      return !/^(a|an|the|to|my|of|how|i)$/.test(w);});
+    if(said.length) words=said;
+    var phrase=words.join(' ');
+    function says(c,w){
+      return c.hay.indexOf(w)>=0||(/^(add|make|create)$/.test(w)
+        &&/\b(insert|new)\b/.test(c.hay));}
     var hits=idx.filter(function(c){
-      return words.every(function(w){return c.hay.indexOf(w)>=0;});});
+      return words.every(function(w){return says(c,w);});});
     /* a typo, when the words as typed find little */
     if(hits.length<4){
       idx.forEach(function(c){
@@ -701,6 +732,8 @@
       words.forEach(function(w){
         if(c.lab.indexOf(w)>=0) s+=10;
         if(c.where.toLowerCase().indexOf(w)>=0) s+=2;});
+      /* its own words, side by side as typed: "copy slide" */
+      if(words.length>1&&c.hay.indexOf(phrase)>=0) s+=15;
       if(c.fuzzy) s-=50;   /* below every word as typed */
       return s;
     }
@@ -723,7 +756,7 @@
     cmdRecentNote(c);
     /* greyed: what to select, and where the command then is */
     if(c.need){
-      toast(c.need+(c.ctx?' — then right-click it: '+c.label
+      toast(c.plain?c.need:c.need+(c.ctx?' — then right-click it: '+c.label
         :' — '+c.label+' is '
           +(c.where.indexOf('Animation panel')?'on ':'in the ')+c.where));
       return;

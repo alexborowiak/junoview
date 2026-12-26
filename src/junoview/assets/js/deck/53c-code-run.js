@@ -1709,10 +1709,7 @@
       p.appendChild(cbChev(a,'foldOut'));
     if(editing){
       p.setAttribute('role','status');
-      /* its words can be selected and copied: a press on it is never a
-         move of the box */
-      ['mousedown','pointerdown','click','dblclick'].forEach(function(k){
-        p.addEventListener(k,function(e){e.stopPropagation();});});
+      cbOutKeep(p);
     }
     return onOut?cbOutRun(p,a):p;
   }
@@ -1732,9 +1729,16 @@
   function cbOutBare(editing){
     var p=document.createElement('div');
     p.className='an-code-out an-code-out-none';
-    if(editing) ['mousedown','pointerdown','click','dblclick'].forEach(
-      function(k){p.addEventListener(k,function(e){e.stopPropagation();});});
+    if(editing) cbOutKeep(p);
     return p;
+  }
+  /* the output's words can be selected and copied: a press on it is never
+     a move of the box. With a tool in hand it is the tool's, so that an
+     arrow can start on what the code printed. */
+  function cbOutKeep(p){
+    ['mousedown','pointerdown','click','dblclick'].forEach(function(k){
+      p.addEventListener(k,function(e){
+        if(tool==='select') e.stopPropagation();});});
   }
   function cbOutRun(p,a){
     p.classList.add('an-code-out-hasrun');

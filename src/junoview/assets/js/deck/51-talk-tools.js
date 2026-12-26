@@ -254,7 +254,8 @@
     return -1;
   }
   function talkNumKey(k){
-    if(/^[0-9]$/.test(k)){
+    /* (no slide's number begins with 0, which is the text's own size) */
+    if(/^[0-9]$/.test(k)&&(talkNum||k!=='0')){
       talkNum=(talkNum+k).slice(-4);
       clearTimeout(talkNumT);
       talkNumT=setTimeout(function(){talkNum='';},2500);

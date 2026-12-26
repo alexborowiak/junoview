@@ -590,7 +590,8 @@
      build's own step counts builds alone, and would come between two of
      the walkthrough's */
   function cwPptxSteps(items){
-    if(!items.some(function(it){return it.cwIn!=null||it.cwOut!=null;})) return;
+    if(!items.some(function(it){
+      return it.cwIn!=null||it.cwOut!=null||it.tied;})) return;
     items.forEach(function(it){
       if(it.animStep!=null&&it.animStop!=null) it.animStep=it.animStop;
       if(it.cwIn!=null){
@@ -598,6 +599,7 @@
         delete it.after;delete it.animBy;delete it.casc;
       }
       if(it.cwOut!=null) it.exitStep=it.cwOut;
+      else if(it.exitStop!=null) it.exitStep=it.exitStop;
       /* and a path's */
       (it.mops||[]).forEach(function(m){if(m.stop!=null) m.step=m.stop;});
     });

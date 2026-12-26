@@ -104,6 +104,7 @@
       if(sp){
         if(!tx.isContentEditable&&tx._beginEdit) tx._beginEdit();
         var pa=sp.closest('p'),k=paraEls(tx).indexOf(pa);
+        eqOpenAll(tx);eqSoon();
         done={key:tx._lbKey,a:k,ao:pa?lbOffIn(pa,sp,0):0,
           bo:pa?lbOffIn(pa,sp,sp.childNodes.length):0};
         edOp(tx,function(){
@@ -184,23 +185,46 @@
   function lbMine(el){
     return !!el&&(el.getAttribute('data-a')||'')===lbMe();
   }
-  /* the text of `r` marked deleted: words of your own insertion simply go,
-     words already deleted stay as they are */
+  /* what is in `r` marked deleted: words of your own insertion simply go,
+     words already deleted stay as they are. What the caret steps over (a
+     note's mark, a citation) is marked whole. Over several paragraphs each
+     one after the first is joined to the one before it, and a table wholly
+     inside loses its rows. */
   function lbTrackDelRange(tx,r){
+    var a=paraAt(tx,r.startContainer,r.startOffset),
+      b=paraAt(tx,r.endContainer,r.endOffset),over=[],rows=[],join=[];
+    if(a&&b&&a!==b) for(var p=a;p;p=p===b?null:p.nextElementSibling) over.push(p);
+    over.forEach(function(p){
+      if(!p.hasAttribute('data-tbl')||rows.indexOf(p)>=0) return;
+      var all=lbTblRows(p);
+      if(all.indexOf(a)<0&&all.indexOf(b)<0) rows=rows.concat(all);
+    });
+    over.slice(1).forEach(function(p){
+      var pv=p.previousElementSibling;
+      while(pv&&rows.indexOf(pv)>=0) pv=pv.previousElementSibling;
+      if(![p,pv].some(function(q){
+        return !q||q.hasAttribute('data-tbl')||q.hasAttribute('data-obj')
+          ||q.hasAttribute('data-nt');})) join.push(p);
+    });
     var walk=document.createTreeWalker(tx,NodeFilter.SHOW_TEXT),nodes=[],n;
-    while((n=walk.nextNode())) if(r.intersectsNode(n)) nodes.push(n);
+    while((n=walk.nextNode())) if(r.intersectsNode(n)
+      &&!rows.some(function(q){return q.contains(n);})) nodes.push(n);
     nodes.forEach(function(t){
       var s=(t===r.startContainer)?r.startOffset:0;
       var e=(t===r.endContainer)?r.endOffset:t.nodeValue.length;
-      if(e<=s) return;
-      /* an atom is not split */
-      var par=t.parentNode;
-      if(par.closest&&par.closest('[contenteditable="false"]')) return;
-      if(par.closest&&par.closest('del')) return;
-      var mid=t;
-      if(s>0) mid=t.splitText(s);
-      if(e-s<mid.nodeValue.length) mid.splitText(e-s);
-      var ins=mid.parentNode.closest&&mid.parentNode.closest('ins');
+      var par=t.parentNode,mid=t;
+      if(e<=s||!par||!par.closest||par.closest('del')) return;
+      for(var up=par.closest('[contenteditable="false"]');up&&tx.contains(up);
+          up=up.parentNode.closest('[contenteditable="false"]')) mid=up;
+      if(mid!==t){
+        /* (a note's own number is not its words) */
+        if(mid.parentNode.closest('p[data-st="en"]')&&mid.hasAttribute('data-en'))
+          return;
+      } else {
+        if(s>0) mid=t.splitText(s);
+        if(e-s<mid.nodeValue.length) mid.splitText(e-s);
+      }
+      var ins=mid.parentNode.closest('ins');
       if(ins&&lbMine(ins)&&tx.contains(ins)){
         mid.parentNode.removeChild(mid);
         if(!ins.textContent) ins.parentNode.removeChild(ins);
@@ -210,6 +234,48 @@
       mid.parentNode.insertBefore(d,mid);
       d.appendChild(mid);
     });
+    lbTblGroups(rows).forEach(function(g){lbTrkDelRows(g,0,g.length-1);});
+    /* a paragraph you put in yourself is joined at once: the end of the
+       range is kept by a node of its own while its words move */
+    var own=join.filter(function(p){
+      if(lbTrkMine(p.getAttribute('data-rc'),'i')) return true;
+      p.setAttribute('data-rc',lbTrkStamp('d'));
+      return false;
+    });
+    if(!own.length) return;
+    var stop=document.createTextNode(''),z=r.cloneRange();
+    z.collapse(false);z.insertNode(stop);
+    own.forEach(lbJoinPara);
+    r.setEndBefore(stop);
+    stop.parentNode.removeChild(stop);
+  }
+  /* rows, table by table */
+  function lbTblGroups(rows){
+    var out=[],at='';
+    rows.forEach(function(p){
+      var id=p.getAttribute('data-tbl');
+      if(id!==at||!out.length) out.push([]);
+      at=id;out[out.length-1].push(p);
+    });
+    return out;
+  }
+  /* what a command has just put in (a note's mark, a citation, a reference,
+     and the space before it) is an insertion too with changes tracked */
+  function lbTrackNew(tx,n,sp){
+    if(!lbTrackOn()||!n||!n.parentNode||!tx.contains(n)) return;
+    var up=n.parentNode.closest('ins,del');
+    if(up&&tx.contains(up)){
+      if(up.tagName==='INS'&&lbMine(up)) return;
+      up.parentNode.insertBefore(n,up.nextSibling);sp=null;
+    }
+    var w=lbMark('ins');
+    n.parentNode.insertBefore(w,n);
+    if(sp&&sp.parentNode===w.parentNode) w.appendChild(sp);
+    w.appendChild(n);
+    var s=window.getSelection(),r=document.createRange();
+    r.setStartAfter(w);r.collapse(true);
+    s.removeAllRanges();s.addRange(r);
+    lbTrackMerge(tx);
   }
   /* a typed or pasted run, as an insertion -- into your own insertion at
      the caret when there is one */
@@ -219,8 +285,9 @@
     var did=edOp(tx,function(){
       var r=s.getRangeAt(0);
       if(!r.collapsed){
-        var end=r.cloneRange();end.collapse(false);
+        r=r.cloneRange();
         lbTrackDelRange(tx,r);
+        var end=r.cloneRange();end.collapse(false);
         s.removeAllRanges();s.addRange(end);
         r=s.getRangeAt(0);
       }
@@ -325,14 +392,19 @@
     lbTracked(tx);
   }
   /* a paragraph joined to the one before it: its words go on the end of
-     that one, which keeps its own style */
+     that one, which keeps its own style unless it has no words of its own */
   function lbJoinPara(p){
     var prev=p&&p.previousElementSibling;
     if(!prev||prev.tagName!=='P'||prev.hasAttribute('data-tbl')){
       if(p) p.removeAttribute('data-rc');
       return;
     }
-    var last=prev.lastChild;
+    var last=prev.lastChild,at=paraEmpty(prev)&&!prev.hasAttribute('data-obj')
+      &&!prev.querySelector('img,[contenteditable="false"]')?paraAttrs(p):null;
+    if(at){
+      at.rc=prev.getAttribute('data-rc')||'';
+      if(prev.getAttribute('data-pb')==='1') at.pb=1;
+    }
     /* an empty paragraph's <br> is not words */
     if(last&&last.nodeType===1&&last.tagName==='BR') prev.removeChild(last);
     while(p.firstChild){
@@ -341,6 +413,7 @@
       prev.appendChild(c);
     }
     if(!prev.firstChild) prev.appendChild(document.createElement('br'));
+    if(at) paraAttrsSet(prev,at);
     p.parentNode.removeChild(p);
   }
   /* changes side by side by the same person are one change: a word
@@ -351,10 +424,16 @@
       /* one cut in two by a comment's light can be left with nothing in it */
       if(!ch.firstChild){ch.parentNode.removeChild(ch);return;}
       var nx=ch.nextSibling;
-      while(nx&&nx.nodeType===1&&nx.tagName===ch.tagName
-            &&(nx.getAttribute('data-a')||'')===(ch.getAttribute('data-a')||'')){
+      for(;;){
+        var gone=nx;
+        /* (a piece of text left with no letters is nothing between them) */
+        if(nx&&nx.nodeType===3&&!nx.nodeValue){
+          nx=nx.nextSibling;gone.parentNode.removeChild(gone);continue;}
+        if(!nx||nx.nodeType!==1||nx.tagName!==ch.tagName
+           ||(nx.getAttribute('data-a')||'')!==(ch.getAttribute('data-a')||''))
+          break;
         while(nx.firstChild) ch.appendChild(nx.firstChild);
-        var gone=nx;nx=nx.nextSibling;
+        nx=nx.nextSibling;
         gone.parentNode.removeChild(gone);
       }
       ch.normalize();
@@ -378,6 +457,14 @@
       } else if(/^delete/.test(t)&&t!=='deleteByCut'){
         e.preventDefault();
         lbTrackDelete(tx,t);
+      } else if((t==='insertParagraph'||t==='insertLineBreak')
+                &&!window.getSelection().isCollapsed){
+        /* Enter over words highlighted: they stay, struck through */
+        e.preventDefault();
+        edOneStep(tx,function(){
+          lbTrackDelete(tx,'deleteContentForward');
+          document.execCommand(t,false,null);
+        });
       }
     });
     /* a new paragraph is marked as put in (rejected, it joins the one
@@ -639,6 +726,8 @@
   function lbAccept(all,accept){
     var tx=lbEnsureEditor();
     if(!tx) return;
+    /* (no equation is an atom while its line's words are moved) */
+    if(all){eqOpenAll(tx);eqSoon();}
     var list=all?lbChanges(tx):lbChangesAt(tx);
     if(!list.length){
       if(all){

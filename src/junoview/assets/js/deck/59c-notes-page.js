@@ -42,11 +42,52 @@
   /* each notes page's board as it was left, by the page's name: its place,
      filters and table are there when its tab is come back to */
   var jnPageKept={};
+  /* The page renamed (10 renameOpenPresentation): its board, a note being
+     written on it, its notes' tabs and where a quick note goes follow the
+     name. A note still kept under the old one would lose its next words. */
+  function jnPageRenamed(old,nm){
+    if(!old||!nm||old===nm) return;
+    if(jnPageKept[old]){jnPageKept[nm]=jnPageKept[old];delete jnPageKept[old];}
+    if(jnPageFor===old) jnPageFor=nm;
+    jnMoves.forEach(function(m){
+      if(m.from===old) m.from=nm;
+      if(m.to===old) m.to=nm;});
+    $$('.jn-ed').forEach(function(r){if(r.__jnPage) r.__jnPage(old,nm);});
+    if(jnPgNow) jnPgNow.renamed(old,nm);
+    var tabs=jnTabsAll();
+    if(tabs[old]){tabs[nm]=tabs[old];delete tabs[old];
+      lsSet(JN_TABS_KEY,JSON.stringify(tabs),true);}
+    if(jnQuickLast()===old) jnQuickLastSet(nm);
+    var q=null;
+    try{q=JSON.parse(jnPref('quick-to','null'));}catch(e){}
+    if(q&&q.page===old){q.page=nm;jnQuickToSet(q);}
+  }
+  /* the note being written: over the page, or on it (as a page, or being
+     taken); null with none */
+  function jnEdNow(){
+    return $('.jn-modal .jn-ed')
+      ||(isNotesPage()?$('.jn-ed',jnHostEl()||document.body):null);
+  }
+  /* Undo and Redo, on the bar, while a note is being written: the note's own
+     steps first (59b). False when it has none. */
+  function jnUndoHere(back){
+    var r=jnEdNow();
+    return !!(r&&r.__jnUndo&&r.__jnUndo(back));
+  }
+  /* What an open note has kept since it was opened is a step of the file's
+     undo before one is taken (10 undo), or its words would go with the step
+     before them and Redo could not bring them back. */
+  function jnSettle(){
+    $$('.jn-ed').forEach(function(r){if(r.__jnSettle) r.__jnSettle();});
+  }
   function jnPageSync(){
     if(!isNotesPage()) return;
     var h=jnHostEl();
     if(!h) return;
     if(!pres.cards) pres.cards=[];
+    /* the note open as a page is no more (its making undone) */
+    if(jnPgNow&&jnPgNow.page===pres.name&&!jnFind(jnPgNow.id,pres.name))
+      jnPgNow.close();
     if(!jnPageB||jnPageFor!==pres.name||!h.firstChild){
       jnPurge();
       jnPageFor=pres.name;
@@ -105,9 +146,15 @@
     if(ask&&!ask.hidden) return;
     var t=e.target,h=$('#deck-notes');
     if(!t||!t.closest) return;
+    /* a letter with the keys on the ribbon, or nowhere, while a note is being
+       written is the note's (59b wordsBack) */
+    if(t===document.body||t.closest('.edit-tools button,.rbn-tabs button')){
+      var wr=$('.jn-modal')?$('.jn-modal .jn-ed'):$('.jn-ed',h);
+      if(wr&&wr.__jnWords&&wr.__jnWords(e)){e.stopPropagation();return;}
+    }
     if($('.jn-modal')){
       /* a note is open: its own keys, and nothing under it */
-      if(t.closest('.jn-modal')) return;
+      if(t.closest('.jn-modal')||t.id==='fmt-size') return;
       if(e.key==='Escape'&&jnOpenNow){
         e.preventDefault();e.stopPropagation();jnOpenNow.close();}
       else if(t===document.body||t===deckEl||t===stage) e.stopPropagation();

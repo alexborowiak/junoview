@@ -451,20 +451,38 @@
     var f=a&&a.fills;
     return (Array.isArray(f)&&Array.isArray(f[r])&&f[r][c])||'';
   }
-  function tableFillSet(a,r,c,v){
-    var rows=tableRows(a),nr=rows.length,nc=(rows[0]||[]).length;
-    var f=Array.isArray(a.fills)?a.fills:[];
-    var out=[],i,j;
-    for(i=0;i<nr;i++){
-      var row=[];
-      for(j=0;j<nc;j++)
-        row.push((Array.isArray(f[i])&&f[i][j])?String(f[i][j]):'');
-      out.push(row);
+  function tableFillSet(a,r,c,v){tableCellSet(a,'fills',r,c,v);}
+  /* one cell's own fill, colour of its words or weight ('fills', 'inks',
+     'bolds'); a cell outside the table only puts the list in shape */
+  function tableCellSet(a,k,r,c,v){
+    var none=k==='bolds'?null:'',was=Array.isArray(a[k])?a[k]:[],any=false;
+    var out=tableRows(a).map(function(row,i){return row.map(function(x,j){
+      var o=(i===r&&j===c)?v:Array.isArray(was[i])?was[i][j]:null;
+      if(o==null||o==='') return none;
+      any=true;
+      return k==='bolds'?(o?1:0):String(o);});});
+    if(any) a[k]=out; else delete a[k];
+  }
+  /* the cells of a block that are drawn: not those a merged one covers */
+  function tblCells(a,p){
+    var out=[],r,c,m;
+    for(r=p.r0;r<=p.r1;r++) for(c=p.c0;c<=p.c1;c++){
+      m=tableMergeAt(a,r,c);
+      if(!m||(m.r===r&&m.c===c)) out.push([r,c]);
     }
-    if(r>=0&&r<nr&&c>=0&&c<nc) out[r][c]=v||'';
-    if(out.some(function(row){return row.some(function(x){return x;});}))
-      a.fills=out;
-    else delete a.fills;
+    return out;
+  }
+  /* these cells bold or not. One that is so already by the table's look (a
+     header, a first column) keeps no weight of its own. */
+  function tblBoldSet(a,cells,on){
+    cells.forEach(function(q){tableCellSet(a,'bolds',q[0],q[1],null);});
+    var L=tableResolvedLook(a);
+    cells.forEach(function(q){
+      if(L[q[0]][q[1]].b!==on) tableCellSet(a,'bolds',q[0],q[1],on?1:0);});
+  }
+  function tblBoldAll(a,cells){
+    var L=tableResolvedLook(a);
+    return cells.every(function(q){return L[q[0]][q[1]].b;});
   }
   /* the per-cell lists beside a.rows, kept row for row with it */
   function tblCellLists(a,fn){
@@ -518,6 +536,31 @@
     tableNormalise(a);
     if(Array.isArray(a.fills)) tableFillSet(a,-1,-1,'');
   }
+  /* one cell's fill, words' colour and weight given to another */
+  function tblLookCopy(a,r0,c0,r,c){
+    tblCellLists(a,function(f,none){
+      var v=Array.isArray(f[r0])?f[r0][c0]:none;
+      while(f.length<=r) f.push([]);
+      if(!Array.isArray(f[r])) f[r]=[];
+      while(f[r].length<=c) f[r].push(none);
+      f[r][c]=v==null?none:v;
+    });
+  }
+  /* the line put in at `to` looks like the one it was put after, as a new
+     row does in PowerPoint: each cell's own fill, colour of words and
+     weight. After the header row it looks like the first row under it. */
+  function tblLineLook(a,what,to){
+    var row=what==='row',n=(row?a.rows[0]:a.rows).length,from=to-1,k,m;
+    if(row&&a.thead&&from===0) from=to+1;
+    if(from<0||from>=(row?a.rows:a.rows[0]).length) return;
+    for(k=0;k<n;k++){
+      m=row?tableMergeAt(a,from,k):tableMergeAt(a,k,from);
+      if(row) tblLookCopy(a,m?m.r:from,m?m.c:k,to,k);
+      else tblLookCopy(a,m?m.r:k,m?m.c:from,k,to);
+    }
+    ['fills','inks','bolds'].forEach(function(p){
+      if(Array.isArray(a[p])) tableCellSet(a,p,-1,-1,null);});
+  }
   /* remove row or column `at`; a region loses that line, and one left a
      single cell is no region at all */
   function tblDelete(a,what,at){
@@ -527,11 +570,12 @@
     var ms=tableMerges(a),out=[];
     if(what==='row'){
       at=Math.max(0,Math.min(nr-1,at));
-      /* the words of a region's top-left cell go down a row rather than
-         out with the row they started on */
+      /* the words and the look of a region's top-left cell go down a row
+         rather than out with the row they started on */
       ms.forEach(function(m){
-        if(m.r===at&&m.rs>1&&!String(rows[at+1][m.c]||'').trim())
-          rows[at+1][m.c]=rows[at][m.c];
+        if(m.r!==at||m.rs<2||String(rows[at+1][m.c]||'').trim()) return;
+        rows[at+1][m.c]=rows[at][m.c];
+        tblLookCopy(a,at,m.c,at+1,m.c);
       });
       rows.splice(at,1);
       tblCellLists(a,function(f){if(f.length>at) f.splice(at,1);});
@@ -546,8 +590,9 @@
     } else {
       at=Math.max(0,Math.min(nc-1,at));
       ms.forEach(function(m){
-        if(m.c===at&&m.cs>1&&!String(rows[m.r][at+1]||'').trim())
-          rows[m.r][at+1]=rows[m.r][at];
+        if(m.c!==at||m.cs<2||String(rows[m.r][at+1]||'').trim()) return;
+        rows[m.r][at+1]=rows[m.r][at];
+        tblLookCopy(a,m.r,at,m.r,at+1);
       });
       if(Array.isArray(a.cols)&&a.cols.length===nc){
         var gone=a.cols.splice(at,1)[0];
@@ -614,6 +659,7 @@
       var ws=tableCols(a).slice(),w=ws[c]/2;
       tblInsert(a,'col',c+1);
       ws.splice(c,1,w,w);a.cols=ws;
+      tblLookCopy(a,r,c,r,c+1);   /* both halves look as the cell did */
       var ms=tableMerges(a);
       /* a region ending on the split column runs across the new one
          too, or its rows grew a stray empty cell beside it (the split
@@ -626,6 +672,7 @@
       tableMergeWrite(a,ms);
     } else {
       tblInsert(a,'row',r+1);
+      tblLookCopy(a,r,c,r+1,c);
       var ms2=tableMerges(a);
       ms2.forEach(function(m){if(m.r+m.rs-1===r) m.rs++;});
       for(var j=0;j<a.rows[0].length;j++){
@@ -811,6 +858,79 @@
     if(!tblSel) return;
     tblSel=null;tblPaint();
   }
+  /* A block of cells picked in the one selected table, {a,p}; null for a
+     single cell, which only says where the caret goes. Delete, copy and
+     cut are then about the cells and not the table. */
+  function tblBlock(){
+    var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot];
+    var p=selSet.length===1?tblPick(a):null;
+    return p&&!p.one?{a:a,p:p}:null;
+  }
+  /* their words taken out, the table kept */
+  function tblBlockClear(){
+    var b=tblBlock(); if(!b||lockedAll(b.a)) return false;
+    tblApply(function(t){
+      for(var r=b.p.r0;r<=b.p.r1;r++) for(var c=b.p.c0;c<=b.p.c1;c++)
+        t.rows[r][c]='';});
+    return true;
+  }
+  /* The cells on the clipboard as a spreadsheet's are, so that a paste into
+     a table fills from the cell picked there and one into a spreadsheet is
+     cells. Returns how many. */
+  function tblBlockCopy(){
+    var b=tblBlock(); if(!b) return 0;
+    histSettle();
+    var rows=b.a.rows.slice(b.p.r0,b.p.r1+1).map(function(r){
+      return r.slice(b.p.c0,b.p.c1+1).map(function(v){
+        return String(v==null?'':v);});});
+    var txt=rows.map(function(r){return r.map(function(v){
+      return /[\t\n"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+    }).join('\t');}).join('\n');
+    var html='<table>'+rows.map(function(r){return '<tr>'+r.map(function(v){
+      return '<td>'+esc(v)+'</td>';}).join('')+'</tr>';}).join('')+'</table>';
+    /* the newest copy wins over an object or a slide copied before it */
+    clipBuf=[];clipGrpMeta={};cellClip=null;slideClip=null;
+    clipSig='';clipMarked=false;
+    var cb=navigator.clipboard;
+    function textOnly(){
+      if(cb&&cb.writeText) cb.writeText(txt).catch(function(){});}
+    try{
+      cb.write([new ClipboardItem({
+        'text/plain':new Blob([txt],{type:'text/plain'}),
+        'text/html':new Blob([html],{type:'text/html'})})]).catch(textOnly);
+    }catch(e){textOnly();}
+    return b.p.n;
+  }
+  /* B on them: bold, or not when they all are */
+  function tblBlockBold(){
+    var b=tblBlock(); if(!b||lockedAll(b.a)) return false;
+    var cs=tblCells(b.a,b.p),on=!tblBoldAll(b.a,cs);
+    tblApply(function(t){tblBoldSet(t,cs,on);});
+    return true;
+  }
+  /* the colour of the words, for the ribbon and its menus: the picked
+     cells' while several are picked, else the whole table's */
+  function tblBlockInk(a){
+    var b=tblBlock();
+    return b&&b.a===a?tableInkAt(a,b.p.r0,b.p.c0):'';
+  }
+  /* A right-click on a cell of the selected table picks that cell, unless
+     it is one of those picked, so that Add row and the rest of the menu are
+     about the cell under the pointer. */
+  function tblPickAt(ev){
+    var td=ev.target&&ev.target.closest
+        &&ev.target.closest('.an-table [data-r]'),
+      it=td&&td.closest('.an-item');
+    if(!it||selSet.length!==1||+it.dataset.idx!==selAnnot) return;
+    var p=tblPick((pres.slides[cur].annots||[])[selAnnot]),
+      r=+td.dataset.r,c=+td.dataset.c;
+    if(!p||r<p.r0||r>p.r1||c<p.c0||c>p.c1) tblPickCell(selAnnot,r,c);
+  }
+  function tblBlockCut(){
+    var n=tblBlock()&&!lockedAll(tblBlock().a)?tblBlockCopy():0;
+    if(n) tblBlockClear();
+    return n;
+  }
   /* the picked cells wear .tc-sel; drawn on the live table without a
      re-render, and again by drawTable on every render after */
   function tblPaint(){
@@ -875,8 +995,12 @@
   /* a new table of these rows */
   function tableOfRows(rows,at){
     var nc=Math.max.apply(null,rows.map(function(r){return r.length;}));
-    return {k:'table',x:at.x,y:at.y,w:Math.min(95-at.x,Math.max(30,nc*12)),
-      h:Math.min(95-at.y,rows.length*6),size:bornSize('small',2.2),thead:1,grid:1,sw:1,
+    /* (on the page from where it starts; a board has no end to stop at) */
+    var bd=isStarboard();
+    return {k:'table',x:at.x,y:at.y,
+      w:Math.min(bd?95:95-at.x,Math.max(30,nc*12)),
+      h:Math.min(bd?95:95-at.y,rows.length*6),
+      size:bornSize('small',2.2),thead:1,grid:1,sw:1,
       rows:rows};
   }
   /* a paste of cells: into the selected table, else onto the slide.

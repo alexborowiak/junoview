@@ -363,7 +363,7 @@ def test_the_bars_add_and_the_folders_tabs():
     assert "folderUndoPush(" in lift_fn(deck, "folderMoveSlides")
     # a group file never renames the presentation on screen after itself
     oh = lift_fn(deck, "openDeckHandles")
-    assert "if(got&&!fold) landed(n,f,h);" in oh
+    assert "if(got&&!fold) landed(n,f,h,txt);" in oh
     # Home's rows: rename and delete, through the editor's questions
     fb = lift_fn(deck, "folderBoot")
     assert "window.SemApp.deckFolderRename=" in fb

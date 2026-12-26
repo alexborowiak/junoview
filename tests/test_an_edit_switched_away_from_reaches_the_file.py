@@ -27,12 +27,13 @@ from helpers_js import js_engine, lift_fn, lift_var
 
 FNS = ("deckLeaving", "deckArriving", "fileOwe", "fileOwedSoon",
        "fileOwedWrite", "fileDropFresh", "owedElsewhere", "unsavedWhere",
-       "deckUnsavedWhere",
+       "deckUnsavedWhere", "textSum", "fileNoted", "fileTheirs",
+       "fileElsewhere",
        "stillSaved", "projectSaved", "cpsColStored", "cpsColItemsSig",
        "cpsColPaid", "cpsColSoon", "cpsColIdle", "cpsColCopiesSoon",
        "cpsLeaving", "cpsColOwedName", "cpsColWrite", "cpsColsInto",
        "cpsColsSaved", "cpsDeckSig")
-VARS = ("fileOwed", "fileHolds", "cpsColOwed", "cpsColCopies")
+VARS = ("fileOwed", "fileHolds", "fileOurs", "cpsColOwed", "cpsColCopies")
 
 PRELUDE = """
 var APP={mode:'app'},calls=[],T=[],I=[],cancelled=0,draftWrites=0,

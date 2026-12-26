@@ -1046,6 +1046,14 @@
     var cols=[{id:'title',name:'Title',k:'title'}].concat(t.props.filter(onCol))
       .concat(st.show.text?[{id:'text',name:'Text',k:'words'}]:[])
       .concat([{id:'at',name:'Edited',k:'at'}]);
+    /* a filter is of a column on screen and, on a choice, of one it still
+       has: one that is not would hide the rows with no box to clear it in */
+    Object.keys(st.f).forEach(function(id){
+      var w=st.f[id];
+      if(!cols.some(function(c){
+        return c.id===id&&(c.k!=='choice'||!w||w==='-'||(c.opts||[]).some(
+          function(o){return o.toLowerCase()===w;}));})) delete st.f[id];
+    });
     var hr=jnEl('tr'),fr=jnEl('tr','jn-tbl-f');
     var nth=jnEl('th','jn-tbl-nh');nth.scope='col';
     nth.setAttribute('aria-label','Row');
@@ -1534,6 +1542,13 @@
       var dlg=inp.closest('.jn-types'),ae=document.activeElement,q='input,select,button',
         at=dlg&&ae&&dlg.contains(ae)&&!(ae.dataset&&ae.dataset.k)?$$(q,dlg).indexOf(ae):-1;
       var ops=jnChoiceRenameOps(jnNotesOf(page),t.id,p.id,opts,now);
+      /* and the notes lists that ask for it */
+      jnNotesOf(page).forEach(function(n){
+        var c={html:n.html};
+        if(jnNqRewrite(c,function(q){
+          if(q.t===t.id&&q.p===p.id&&String(q.v||'').toLowerCase()===was.toLowerCase()){
+            q.v=v;return true;}})) ops.push({k:'set',ids:[n.id],f:c});
+      });
       /* a Board column of the choice keeps its limit, order and fold */
       var bk='f:'+t.id+':'+p.id,
         cfg=(typeof jnKbCfg==='function'?jnKbCfg(page,bk):{})[was];

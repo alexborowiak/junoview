@@ -165,9 +165,38 @@
   /* the two colour mutations, shared by the preset swatches, the recent
      chips, the custom picker and the hover preview — one implementation
      of "what does this colour mean for this kind of item" each */
-  function textMut(c){return function(a){
-    if(a.k==='cell') a.txcol=c;
-    else a.color=c;};}
+  /* The part of an object the Colour button colours: the words of a text
+     box, a table and a note, the line of a shape, an arrow and a drawing,
+     nothing of a picture. With several selected the button is named for the
+     primary's, and each of the others takes the colour on that same part:
+     Text colour never recolours a shape's border. `part` says which when it
+     is not the primary that does. */
+  function inkOf(a){
+    if(!a) return '';
+    if(!a.k) return 'words';   /* a title, a subtitle */
+    if(a.k==='rect'||a.k==='arrow'||a.k==='draw') return 'line';
+    return dgCan(a).ink?'words':'';
+  }
+  function textMut(c,part){
+    part=part||inkOf(annotByIdx(pres.slides[cur],selAnnot))||'words';
+    var cells=tblBlock();
+    return function(a){
+      if(part==='line'&&isShapeText(a)) a.bdc=c;
+      else if(inkOf(a)!==part) return;
+      /* several cells picked in a table: their words */
+      else if(cells&&cells.a===a) tblCells(a,cells.p).forEach(function(q){
+        tableCellSet(a,'inks',q[0],q[1],c);});
+      else if(a.k==='cell') a.txcol=c;
+      else a.color=c;};}
+  /* an icon is a shape drawn as lines: it has no fill and no border */
+  function isIconShape(a){
+    return isShp(a)&&typeof lineIcon==='function'&&!!lineIcon(a.shape);
+  }
+  /* what has a box to fill */
+  function takesFill(a){
+    return !!a&&(a.k==='code'
+      ||(a.k!=='table'&&!isIconShape(a)&&!!dgCan(a).fill));
+  }
   function fillMut(c){return function(a){
     if(a.k==='cell'){a.bgcol=c;}
     else if(a.k==='draw'){
@@ -210,10 +239,10 @@
     if(a.k==='text'||a.k==='code'){   /* a code box's, the same */
       a.bdc=c;
       if(c==='none') delete a.bw;
-    } else if(a.k==='rect'||a.k==='arrow'||a.k==='draw'){
+    } else if(a.k==='rect'){
       a.color=c;
       if(c==='none') delete a.sw;
-    }
+    } else if((a.k==='arrow'||a.k==='draw')&&c!=='none') a.color=c;
   };}
   /* ---- Recent colours ----
      Every colour picked is recorded, by every path (a preset swatch, a
@@ -265,10 +294,17 @@
     if(colorSelection(c)) return;
     fmtApply(textMut(c));
   }
-  function applyFillColor(c){pushRecentColor(c);fmtApply(fillMut(c));}
+  /* a fill and a border go on the boxes among what is selected; one thing
+     on its own takes whatever its button offers */
+  function boxesOnly(f){
+    var several=selIdxs().length>1;
+    return function(a){if(!several||takesFill(a)) f(a);};
+  }
+  function applyFillColor(c){
+    pushRecentColor(c);fmtApply(boxesOnly(fillMut(c)));}
   function applyBorderColor(c){
     if(c!=='none') pushRecentColor(c);
-    fmtApply(borderMut(c));
+    fmtApply(boxesOnly(borderMut(c)));
   }
   function applyHighlightColor(c){
     cpRunBack();
@@ -335,8 +371,9 @@
       if(!isFinite(v)) return;
       rg.value=String(v);
       if(document.activeElement!==nb) nb.value=String(v);
-      fmtApply(function(x){if(v>=100) delete x[field]; else x[field]=v/100;},
-        !commit);
+      fmtApply(function(x){
+        if(kinds.indexOf(x.k)<0) return;
+        if(v>=100) delete x[field]; else x[field]=v/100;},!commit);
     }
     rg.addEventListener('input',function(){put(rg.value,false);});
     rg.addEventListener('change',function(){fmtApply(function(){});});
@@ -651,15 +688,23 @@
   }
   /* ---- Live preview ----
      Hovering a swatch shows the colour on the page and leaving puts it
-     back. The selected item is snapshotted, mutated for the render only
-     and restored. markDirty is never called, so autosave and undo never
-     see a hover. ---- */
+     back. Every selected object is kept as it was, changed for the render
+     only and restored. markDirty is never called, so autosave and undo
+     never see a hover. ---- */
+  /* the objects being previewed on, each with its own copy: null, or
+     [object, copy] pairs. The restore goes back into those objects, never
+     into whatever is selected by then: a press on another object moves the
+     selection on pointerdown, before the click that closes a colour menu
+     puts the preview back. */
   var pvSnap=null;
-  /* The object pvSnap was taken from. The restore goes back into that
-     object, never into whatever is selected by then: a press on another
-     object moves the selection on pointerdown, before the click that
-     closes a colour menu puts the preview back. */
-  var pvObj=null;
+  /* a copy that shares its strings: a picture's are megabytes */
+  function pvCopy(v){
+    if(!v||typeof v!=='object') return v;
+    if(Array.isArray(v)) return v.map(pvCopy);
+    var o={};
+    Object.keys(v).forEach(function(k){o[k]=pvCopy(v[k]);});
+    return o;
+  }
   function pvAnnot(){
     var s=pres.slides[cur];
     return (s&&typeof selAnnot==='number')?(s.annots||[])[selAnnot]:null;
@@ -677,15 +722,20 @@
     paintSel(l);
     showFmt();
   }
-  function pvShow(mut){
-    var a=pvAnnot();
+  /* `fits`: the objects it is about, where that is not all of them */
+  function pvShow(mut,fits){
     /* a highlighted run inside a text box is recoloured through the
        selection, which a hover must not disturb */
-    if(!a||activeTextEditable()) return;
-    /* a snapshot is of one object: another one's is put back first */
-    if(pvSnap!=null&&pvObj!==a) pvEnd(true);
-    if(pvSnap==null){pvSnap=JSON.stringify(a);pvObj=a;}
-    mut(a);
+    if(!pvAnnot()||activeTextEditable()) return;
+    var an=pres.slides[cur].annots;
+    var on=selIdxs().map(function(i){return an[i];})
+      .filter(function(a){return a&&(!fits||fits(a));});
+    if(!on.length) return;
+    /* other objects than the ones kept: those are put back first */
+    if(pvSnap!=null&&(pvSnap.length!==on.length
+       ||pvSnap.some(function(p,i){return p[0]!==on[i];}))) pvEnd(true);
+    if(pvSnap==null) pvSnap=on.map(function(a){return [a,pvCopy(a)];});
+    on.forEach(function(a){mut(a);});
     pvRender();
   }
   /* silent=true when a real apply follows immediately: it re-renders
@@ -693,13 +743,11 @@
   function pvEnd(silent){
     pvLiveOff();
     if(pvSnap==null) return;
-    var a=pvObj;
-    if(a){
-      var back=JSON.parse(pvSnap);
-      Object.keys(a).forEach(function(k){delete a[k];});
-      Object.keys(back).forEach(function(k){a[k]=back[k];});
-    }
-    pvSnap=null;pvObj=null;
+    pvSnap.forEach(function(p){
+      Object.keys(p[0]).forEach(function(k){delete p[0][k];});
+      Object.keys(p[1]).forEach(function(k){p[0][k]=p[1][k];});
+    });
+    pvSnap=null;
     if(!silent) pvRender();
   }
   /* ---- The preview in a box being typed in ----
@@ -764,7 +812,7 @@
       return;
     }
     pvShow(target==='text'?textMut(c)
-      :target==='border'?borderMut(c):fillMut(c));
+      :boxesOnly(target==='border'?borderMut(c):fillMut(c)));
   }
   /* the marker under the pointer, on the words a click would mark: the
      highlighted ones, or every word of a box that is only selected */
@@ -1026,8 +1074,8 @@
   function fmtStepSize(a,dir){
     if(a.k==='cell') a.ts=Math.max(0.5,Math.min(3,
       Math.round((a.ts||1)*(dir>0?1.15:1/1.15)*100)/100));
-    else a.size=sizeClamp(ptSize(ptStep(
-      sizePt(a.size||(a.k==='table'?2.2:2.6)),dir)));
+    else if(wordsTake(a,'size')) a.size=sizeClamp(ptSize(ptStep(
+      sizePt(a.k==='code'?cbSize(a):a.size||(a.k==='table'?2.2:2.6)),dir)));
   }
   /* With words highlighted in the box being typed in, A- and A+ (and
      Ctrl+Shift+< / >) size those words, as the mini bar's do; otherwise
@@ -1097,6 +1145,17 @@
     return pt/PT_MM*SW_REF_H/(pg.mm[1]||191);
   }
   function swPt(a,pg){return swMm(a,pg)*PT_MM;}
+  /* as a thickness box shows it: the quarter point it is within a hair of
+     (3 px on a 720 page is 2.256 pt), else to two places */
+  function swShow(pt){
+    var q=Math.round(pt*4)/4;
+    return Math.abs(q-pt)<0.02&&q>0?q:Math.round(pt*100)/100;
+  }
+  /* the next half point up or down */
+  function swStep(pt,dir){
+    var n=dir>0?Math.floor(pt*2+1e-6)/2+0.5:Math.ceil(pt*2-1e-6)/2-0.5;
+    return Math.max(0.25,Math.min(72,n));
+  }
   /* ---- Text size in points ----
      a.size is a percent of the page's height, so type grows with the
      page; a point is a point. A fixed factor (size x 5.4, a 7.5-inch
@@ -1274,13 +1333,15 @@
     var st=wireMenuToggle('fmt-stylewrap','fmt-style','fmt-style-menu');
     if(st) LINE_STYLES.forEach(function(s){
       drawnOpt(st.menu,st.btn,s.label,styleIcon(s.id),'ls:'+s.id,
-        function(){fmtApply(function(a){shpLineSet(a,'style',s.id);});});
+        function(){fmtApplyTo('#fmt-stylewrap',function(a){
+          shpLineSet(a,'style',s.id);});});
     });
     var sw=wireMenuToggle('fmt-swwrap','fmt-sw','fmt-sw-menu');
     if(sw) SW_PT.forEach(function(pt){
       var o=drawnOpt(sw.menu,sw.btn,ptLabel(pt)+' — the printed thickness '
         +'on this page',weightIcon(pt),'sw:'+pt,
-        function(){fmtApply(function(a){shpLineSet(a,'sw',ptToSw(pt));});});
+        function(){fmtApplyTo('#fmt-swwrap',function(a){
+          shpLineSet(a,'sw',ptToSw(pt));});});
       var v=document.createElement('span');
       v.className='sw-val';v.textContent=ptLabel(pt);
       o.appendChild(v);
@@ -1291,17 +1352,19 @@
     var tl=wireMenuToggle('fmt-tailwrap','fmt-tail','fmt-tail-menu');
     if(tl) HEADS.forEach(function(h){
       drawnOpt(tl.menu,tl.btn,h.label,headIcon(h.id,true),'s:'+h.id,
-        function(){fmtApply(function(a){a.tail=h.id;});});
+        function(){fmtApplyTo('#fmt-tailwrap',function(a){a.tail=h.id;});});
     });
     var hd=wireMenuToggle('fmt-headwrap','fmt-head','fmt-head-menu');
     if(hd) HEADS.forEach(function(h){
       drawnOpt(hd.menu,hd.btn,h.label,headIcon(h.id,false),'e:'+h.id,
-        function(){fmtApply(function(a){a.head=h.id;delete a.nohead;});});
+        function(){fmtApplyTo('#fmt-headwrap',function(a){
+          a.head=h.id;delete a.nohead;});});
     });
     var hz=wireMenuToggle('fmt-hszwrap','fmt-hsz','fmt-hsz-menu');
     if(hz) HEAD_SIZES.forEach(function(z){
       drawnOpt(hz.menu,hz.btn,z.label,headSizeIcon(z.id),'z:'+z.id,
-        function(){fmtApply(function(a){a.hsz=z.id;delete a.hmul;});});
+        function(){fmtApplyTo('#fmt-hszwrap',function(a){
+          a.hsz=z.id;delete a.hmul;});});
     });
     /* Change shape: the same shapes the Insert menu offers, drawn by the
        same shapeIcon. About a hundred and fifty of them, in groups with a
@@ -1316,7 +1379,7 @@
     var bd=wireMenuToggle('fmt-bendwrap','fmt-bend','fmt-bend-menu');
     if(bd) ROUTES.forEach(function(r){
       drawnOpt(bd.menu,bd.btn,r.label,routeIcon(r.d),'bd:'+r.id,
-        function(){fmtApply(function(a){
+        function(){fmtApplyTo('#fmt-bendwrap',function(a){
           if(r.id==='straight'){delete a.bend;delete a.curve;}
           else if(r.id==='curve'){delete a.bend;a.curve=14;}
           else if(r.id==='curve-'){delete a.bend;a.curve=-14;}
@@ -1336,7 +1399,8 @@
       if(typeof selAnnot==='number') lineBendToggle(selAnnot);});
     var menu=$('#fmt-sw-menu'); if(!menu||$('#fmt-sw-pt')) return;
     var row=document.createElement('div');row.className='sw-own';
-    function set(pt){fmtApply(function(a){shpLineSet(a,'sw',ptToSw(pt));});}
+    function set(pt){fmtApplyTo('#fmt-swwrap',function(a){
+      shpLineSet(a,'sw',ptToSw(pt));});}
     var inp=optNum(row,'Custom weight','pt','',0.25,72,'any','',set,
       'fmt-sw-pt');
     [['\u2212',-1,'Half a point thinner'],['+',1,'Half a point thicker']]
@@ -1347,9 +1411,7 @@
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();
-        var v=parseFloat(inp.value)||1;
-        var n=p[1]>0?Math.floor(v*2+1e-6)/2+0.5:Math.ceil(v*2-1e-6)/2-0.5;
-        n=Math.max(0.25,Math.min(72,n));
+        var n=swStep(parseFloat(inp.value)||1,p[1]);
         inp.value=String(n);set(n);
       });
       row.appendChild(b);
@@ -1381,7 +1443,7 @@
     /* the typed weight says the exact one, never under the caret */
     var cw=$('#fmt-sw-pt');
     if(cw&&document.activeElement!==cw){
-      var cv=String(Math.round(pt*100)/100);
+      var cv=String(swShow(pt));
       if(cw.value!==cv) cw.value=cv;
     }
     /* menu by menu: ids inside a selector list lose the browser's id fast
@@ -1564,16 +1626,18 @@
       var r1=rowIn(bb,'Fill style');
       r1.appendChild(chip(fillSwatch('none',null,base),'No fill',
         !a.fill&&!a.grad,function(){
-          fmtApply(function(x){x.fill=0;delete x.fillc;delete x.grad;delete x.fp;});},
+          fmtApplyTo('#fmt-fillwrap',function(x){
+            x.fill=0;delete x.fillc;delete x.grad;delete x.fp;});},
         false,'none'));
       r1.appendChild(chip(fillSwatch('tint',null,base),
         'Tint of the outline colour',
         !!a.fill&&!a.grad&&!a.fillc&&!a.fp,function(){
-          fmtApply(function(x){x.fill=1;delete x.fillc;delete x.grad;delete x.fp;});},
+          fmtApplyTo('#fmt-fillwrap',function(x){
+            x.fill=1;delete x.fillc;delete x.grad;delete x.fp;});},
         false,'tint'));
       r1.appendChild(chip(fillSwatch('solid',null,base),'Solid '+base,
         !!a.fill&&!a.grad&&!!a.fillc&&!a.fp,function(){
-          fmtApply(function(x){
+          fmtApplyTo('#fmt-fillwrap',function(x){
             x.fill=1;x.fillc=x.fillc||shpLineCol(x);delete x.grad;delete x.fp;});},
         false,'solid'));
       /* open shapes, glyphs and line icons draw no gradient, so
@@ -1605,7 +1669,8 @@
         var g={type:'linear',ang:d[0],stops:cst};
         var ch=chip(fillSwatch('grad',g,base),d[1],lin&&nAng===d[0],function(){
           fmtApply(function(x){
-            if(x.grad&&gradDrawn(x)){
+            if(!gradDrawn(x)) return;
+            if(x.grad){
               var gx=deep(x.grad);gx.type='linear';gx.ang=d[0];gradSet(x,gx);
             } else gradSet(x,{type:'linear',ang:d[0],stops:startFrom(x)});});},
           true,'dir-'+d[0]);
@@ -1616,7 +1681,8 @@
       var rch=chip(fillSwatch('grad',gr,base),'From the centre',
         !!(g0&&g0.type==='radial'),function(){
           fmtApply(function(x){
-            if(x.grad&&gradDrawn(x)){
+            if(!gradDrawn(x)) return;
+            if(x.grad){
               var gx=deep(x.grad);gx.type='radial';gradSet(x,gx);
             } else gradSet(x,{type:'radial',stops:startFrom(x)});});},
         true,'radial');
@@ -1689,10 +1755,10 @@
         r4.appendChild(chip(fillSwatch('grad',g2,base),pr[0],false,
           function(){
             fmtApply(function(x){
+              if(!gradDrawn(x)) return;
               var cs=pr[1]||[(x.fillc||shpLineCol(x)),
                 gradPartner(x.fillc||shpLineCol(x))];
-              var gx=(x.grad&&gradDrawn(x))?deep(x.grad)
-                :{type:'linear',ang:270};
+              var gx=x.grad?deep(x.grad):{type:'linear',ang:270};
               gx.stops=stopsFrom(cs);
               gradSet(x,gx);});},
           true,'pre-'+pr[0]));
@@ -1956,7 +2022,7 @@
       /* in a logbook's running text, the paragraphs the caret is in, as a
          word processor aligns */
       if(typeof lbAlign==='function'&&lbAlign(al)) return;
-      fmtApply(function(a){a.align=al;});
+      fmtApply(function(a){if(wordsTake(a,'align')) a.align=al;});
       return;
     }
     /* where the words sit. Middle or bottom needs a height to sit in, so
@@ -1984,7 +2050,7 @@
     }
     if(v.indexOf('i:')===0){
       var out=v.slice(2)==='-';
-      fmtApply(function(a){boxIndent(a,out);});
+      fmtApply(function(a){if(a.k==='text') boxIndent(a,out);});
       return;
     }
     /* AutoFit, PowerPoint's three answers to words that outgrow their
@@ -2047,6 +2113,7 @@
     }
     var n=+v.slice(2),unColumned=false;
     fmtApply(function(a){
+      if(a.k!=='text') return;
       if(!n){delete a.arc;return;}
       /* a list has several baselines and no single curve to follow, so
          curving one turns the list off rather than quietly doing nothing.
@@ -2330,7 +2397,7 @@
     function curColor(target){
       var s2=pres.slides[cur],a=annotByIdx(s2,selAnnot);
       if(!a||target==='highlight') return '';
-      return (target==='text'?a.color:(a.fillc||a.bgc))||'';
+      return (target==='text'?tblBlockInk(a)||a.color:(a.fillc||a.bgc))||'';
     }
     /* a swatch says what it colours, as the button over it does: the words,
        the line of an arrow, the border of a shape */
@@ -2507,7 +2574,9 @@
     function ptOf(em){return Math.round((+em||0)*ptEm*10)/10;}
     function emOf(pt){return ptEm?Math.round(pt/ptEm*1000)/1000:0;}
     function setEm(k,v){
-      fmtApply(function(x){if(v) x[k]=v; else delete x[k];});}
+      fmtApply(function(x){
+        if(!wordsTake(x,k)) return;
+        if(v) x[k]=v; else delete x[k];});}
     menuHead(menu,'line spacing');
     var row=document.createElement('div');row.className='opt-row';
     LH_STEPS.forEach(function(st){
@@ -2519,6 +2588,8 @@
     optNum(mr,'Multiple','',a&&a.lh?a.lh:'',0.5,3,0.05,
       'Line spacing as a multiple: 1 is single',function(v){setEm('lh',v);},'fmt-lh-mult');
     menu.appendChild(mr);
+    /* (a table's cells are a line each: it has a line spacing alone) */
+    if(!isTx) return;
     menuHead(menu,'paragraph spacing');
     var prow=document.createElement('div');prow.className='opt-row';
     PS_STEPS.forEach(function(st){
@@ -2528,16 +2599,14 @@
         function(){setEm('pspace',st[0]);});
     });
     menu.appendChild(prow);
-    if(isTx){
-      var br=document.createElement('div');br.className='opt-row opt-nums';
-      optNum(br,'Before','pt',a.pspace?ptOf(a.pspace):0,0,400,1,
-        'The space above each paragraph after the first, in points',
-        function(v){setEm('pspace',emOf(v));},'fmt-ps-bef');
-      optNum(br,'After','pt',a.paft?ptOf(a.paft):0,0,400,1,
-        'The space below each paragraph, in points',
-        function(v){setEm('paft',emOf(v));},'fmt-ps-aft');
-      menu.appendChild(br);
-    }
+    var br=document.createElement('div');br.className='opt-row opt-nums';
+    optNum(br,'Before','pt',a.pspace?ptOf(a.pspace):0,0,400,1,
+      'The space above each paragraph after the first, in points',
+      function(v){setEm('pspace',emOf(v));},'fmt-ps-bef');
+    optNum(br,'After','pt',a.paft?ptOf(a.paft):0,0,400,1,
+      'The space below each paragraph, in points',
+      function(v){setEm('paft',emOf(v));},'fmt-ps-aft');
+    menu.appendChild(br);
   }
   /* a typed number in a window's section, committed on Enter or when it
      is left; the keys stay in the field */
@@ -2845,12 +2914,8 @@
       overlayDrop(m);
       if(!a||!p) return;
       tblApply(function(t){
-        if(t!==a) return;
-        for(var r=p.r0;r<=p.r1;r++) for(var c=p.c0;c<=p.c1;c++){
-          var cov=tableMergeAt(t,r,c);
-          if(cov&&(cov.r!==r||cov.c!==c)) continue;
-          tableFillSet(t,r,c,v);
-        }
+        if(t===a) tblCells(t,p).forEach(function(q){
+          tableFillSet(t,q[0],q[1],v);});
       });
       if(v&&v.charAt(0)!=='@') pushRecentColor(v);
     }
@@ -2886,19 +2951,12 @@
   }
   function tblFpBlock(m,a,p){
     var old=m.querySelector('.fp-block');if(old) old.remove();
-    function cells(t){
-      var o=[];
-      for(var r=p.r0;r<=p.r1;r++) for(var c=p.c0;c<=p.c1;c++){
-        var cov=tableMergeAt(t,r,c);
-        if(!cov||(cov.r===r&&cov.c===c)) o.push([r,c]);
-      }
-      return o;
-    }
     fpBlock(m,{id:'fmt-tfp',ink:'@accent',ground:'@surface',
-      get:function(){var q=cells(a)[0];
+      get:function(){var q=tblCells(a,p)[0];
         return q?fpCell(a,tableFillAt(a,q[0],q[1])):null;},
       put:function(fp,commit){
-        fmtApply(function(t){if(t===a) fpTableSet(t,fp,cells(t));},!commit);},
+        fmtApply(function(t){
+          if(t===a) fpTableSet(t,fp,tblCells(t,p));},!commit);},
       again:function(){tblFpBlock(m,a,p);}});
   }
   var tblFillB=$('#fmt-tbl-fill');
@@ -4227,7 +4285,7 @@
     if(target==='border') return (a.k==='text'||a.k==='code')?(a.bdc||null)
       :(a.color||null);
     if(target==='highlight') return null;
-    return a.k==='cell'?(a.txcol||null):(a.color||null);
+    return a.k==='cell'?(a.txcol||null):(tblBlockInk(a)||a.color||null);
   }
   /* ---- The picker is a section of the menu ----
      Mounted into whichever colour menu is opening and taken back out when
@@ -4289,12 +4347,13 @@
     /* the mini toolbar's menu was lent to the deck */
     if(host&&host._cpHome){host._cpHome.appendChild(host);host._cpHome=null;}
   }
-  /* ---- The text colour menu, from the mini toolbar ----
-     The same menu as the ribbon's. It lives in the ribbon, which may be on
-     another tab or folded, so it is lent to the deck while it is open from
-     here. */
+  /* ---- The colour menus, from outside the ribbon ----
+     The same menus as the ribbon's, for the mini toolbar and the right-click
+     menu. They live in the ribbon, which may be on another tab or folded, so
+     one is lent to the deck while it is open from here. */
   function cpDoorFromBar(door,mode){
-    var d=cpDoors.text; if(!d) return null;
+    var d=(mode==='fill'||mode==='border')?cpDoors.fill:cpDoors.text;
+    if(!d) return null;
     if(!d.menu.hidden){overlayHide(d.menu);return null;}
     d.menu._cpHome=d.menu.parentNode;
     deckEl.appendChild(d.menu);
@@ -4603,8 +4662,7 @@
       /* the highlighted words, back in an open box, like the preset
          swatches do; else colour the whole box */
       if(cpRunBack()) try{did=colorSelection(str);}catch(e){did=false;}
-      if(!did) fmtApply(function(a){
-        if(a.k==='cell') a.txcol=str; else a.color=str;});
+      if(!did) fmtApply(textMut(str));
     } else if(cpTarget==='highlight'){
       cpRunBack();
       if(!(highlightSelection(str)||highlightBox(str))){
@@ -4612,14 +4670,14 @@
       }
     } else if(cpNext&&(cpTarget==='fill'||cpTarget==='border'))
       cpNext.put(cpTarget,str);
-    else if(cpTarget==='border') fmtApply(borderMut(str));
+    else if(cpTarget==='border') fmtApply(boxesOnly(borderMut(str)));
     /* Apply and the eye dropper colour a gradient's selected stop, as the
        swatches do, and do not turn it into a solid */
-    else fmtApply(function(a){
+    else fmtApply(boxesOnly(function(a){
       if(a.k==='cell') a.bgcol=str;
       else if(isShp(a)){ if(a.grad) fillMut(str)(a); else {a.fill=1;a.fillc=str;delete a.grad;delete a.fp;} }
       else if(a.k==='code'){delete a.bg;a.bgc=str;}
-      else {a.bg=1;a.bgc=str;delete a.fp;}});
+      else {a.bg=1;a.bgc=str;delete a.fp;}}));
     pushRecentColor(str);
     /* mounted in a menu, Apply closes the menu -- hiding the section
        inside an open menu would leave a door standing over a hole.
@@ -4742,12 +4800,13 @@
         typed=(typed||'').trim();
         if(!typed){renderControls();return;}
         pushRecentFont(typed);
-        fmtApply(function(a){a.font=typed;});
+        fmtApply(function(a){if(wordsTake(a,'font')) a.font=typed;});
         });
         return;
       }
       pushRecentFont(v);
       fmtApply(function(a){
+        if(!wordsTake(a,'font')) return;
         if(v==='sans') delete a.font; else a.font=v;
       });
     });
@@ -4772,7 +4831,6 @@
         if(typeof showFmt==='function') showFmt();
         return;
       }
-      /* the primary's state, inverted, is what every item gets */
       var s0=pres.slides[cur],a0=annotByIdx(s0,selAnnot);
       /* A logbook's running text is not a box. With no words highlighted,
          B, I and U would make every word of the selected box bold, and in
@@ -4794,15 +4852,15 @@
         return;
       }
       var key={bold:'b',italic:'i',underline:'u',strikeThrough:'strike'}[cmd];
-      var on=!(a0&&key&&a0[key]);
+      var on=!(key&&selHave(key));
       fmtApply(function(a){fn(a,on);});
     });
   }
-  /* the target state is decided once from the primary (the item the
-     button reads), so a mixed selection is made uniform rather than every
-     item flipping on its own */
+  /* the target state is decided once (what the button shows, inverted), so
+     a mixed selection is made uniform rather than every item flipping on
+     its own */
   function setFromPrimary(key){
-    return function(a,on){a[key]=on?1:0;};
+    return function(a,on){if(wordsTake(a,key)) a[key]=on?1:0;};
   }
   onRun('#fmt-bold','bold',setFromPrimary('b'));
   onRun('#fmt-ital','italic',setFromPrimary('i'));
@@ -4958,13 +5016,22 @@
       fmtApply(function(){});   /* one undo entry */
     });
   }
-  var szInEl=$('#fmt-size'),szKeep=null;
+  var szInEl=$('#fmt-size'),szKeep=null,szWas='';
   /* the highlight is let go as the box takes the focus: kept here and put
      back for the words to take the size, as the pop-up's box does */
   if(szInEl) szInEl.addEventListener('mousedown',function(){
     var k=fontRunKeep(true);if(k) szKeep=k;});
   if(szInEl) szInEl.addEventListener('blur',function(){
     setTimeout(function(){szKeep=null;},0);});
+  /* Escape: the size it said, and the keys back to the words */
+  if(szInEl) szInEl.addEventListener('focus',function(){szWas=this.value;});
+  if(szInEl) szInEl.addEventListener('keydown',function(e){
+    if(e.key!=='Escape') return;
+    e.preventDefault();e.stopPropagation();
+    var k=szKeep;szKeep=null;
+    this.value=szWas;
+    if(!(k&&fontRunPut(k))) this.blur();
+  });
   if(szInEl) szInEl.addEventListener('change',function(){
     var pt=+this.value;
     if(!(pt>0)) return;
@@ -4978,7 +5045,8 @@
       return;
     }
     /* 0.2 pt to 240 pt, or 44% of the page's height (sizeClamp) */
-    fmtApply(function(a){a.size=sizeClamp(ptSize(pt));});
+    fmtApply(function(a){
+      if(wordsTake(a,'size')) a.size=sizeClamp(ptSize(pt));});
   });
   onFmt('#fmt-rotl',function(a){
     a.rot=(((a.rot||0)-15)%360+360)%360;
@@ -5159,7 +5227,8 @@
     /* an attached arrow endpoint holds an index. Clone the arrow and its
        target together and the copy should point at the copy; clone the
        arrow alone and the original target is still on this slide, so its
-       index is still good and the tie is left alone. */
+       index is still good and the tie is left alone, unless the copy would
+       then lie on its original (lineOffLine). */
     var remap={};
     live.forEach(function(src,n){remap[src]=first+n;});
     made.forEach(function(j){
@@ -5167,8 +5236,30 @@
       if(!cp||cp.k!=='arrow') return;
       if(cp.c1&&remap[cp.c1.i]!=null) cp.c1=tieAt(cp.c1,remap[cp.c1.i]);
       if(cp.c2&&remap[cp.c2.i]!=null) cp.c2=tieAt(cp.c2,remap[cp.c2.i]);
+      lineOffLine(s,j,dx,dy);
     });
     return made;
+  }
+  /* A copied line tied at both ends to what another line is tied to is
+     drawn exactly over that line. It lets go of both ends instead and lies
+     beside it. */
+  function lineOffLine(s,j,dx,dy){
+    var cp=s.annots[j],l=stage.querySelector('.annot-layer');
+    function same(p,q){
+      return !!p&&!!q&&p.i===q.i&&(p.end||0)===(q.end||0);}
+    if(!l||!cp.c1||!cp.c2||!s.annots.some(function(a,i){
+      return i!==j&&a&&a.k==='arrow'&&same(a.c1,cp.c1)&&same(a.c2,cp.c2);}))
+      return;
+    var e=arrowEnds(l,s,cp,j),by=0;
+    function put(){
+      cp.x1=e.x1+dx+by;cp.y1=e.y1+dy+by;cp.x2=e.x2+dx+by;cp.y2=e.y2+dy+by;
+      /* 3% further on for each copy already there */
+      return dx&&by<60&&s.annots.some(function(a){
+        return a!==cp&&a&&a.k==='arrow'&&['x1','y1','x2','y2']
+          .every(function(k){return Math.abs(a[k]-cp[k])<0.1;});});
+    }
+    delete cp.c1;delete cp.c2;
+    while(put()) by+=3;
   }
   function duplicateSel(bare){
     var s=pres.slides[cur]; if(!s||!s.annots) return;
@@ -5304,7 +5395,7 @@
     if(!r.width||!r.height) return null;
     var x=(lastCanvasXY.x-r.left)/r.width*100;
     var y=(lastCanvasXY.y-r.top)/r.height*100;
-    if(x<0||x>100||y<0||y>100) return null;
+    if(!isStarboard()&&(x<0||x>100||y<0||y>100)) return null;
     return {x:x,y:y};
   }
   /* the clipboard set's own bounding box, from its STORED geometry --
@@ -5476,6 +5567,8 @@
       try{document.execCommand(which);}catch(e){}
       return;
     }
+    var nb=which==='copy'?tblBlockCopy():which==='cut'?tblBlockCut():0;
+    if(nb){toast(nb+' cells '+(which==='cut'?'cut':'copied'));return;}
     if(which==='copy'){
       var nc=copySel();
       if(nc) toast(nc+' item'+(nc===1?'':'s')+' copied');
@@ -5757,18 +5850,31 @@
       });
     return n;
   }
-  /* does what was copied, moved d% across and down, lie exactly on a thing
-     of its kind on this slide? */
-  function pasteCovers(s,d){
-    function at(x,y){return Math.abs((+x||0)-(+y||0)-d)<0.01;}
+  /* does what was copied, moved d% across (and d2% down, or the same), lie
+     exactly on a thing of its kind on this slide? */
+  function pasteCovers(s,d,d2){
+    if(d2==null) d2=d;
+    function at(x,y,by){return Math.abs((+x||0)-(+y||0)-by)<0.01;}
     return clipBuf.some(function(c){
       return c&&s.annots.some(function(x){
         if(!x||x.k!==c.k) return false;
         return c.k==='arrow'
-          ?at(x.x1,c.x1)&&at(x.y1,c.y1)&&at(x.x2,c.x2)&&at(x.y2,c.y2)
-          :at(x.x,c.x)&&at(x.y,c.y);
+          ?at(x.x1,c.x1,d)&&at(x.y1,c.y1,d2)&&at(x.x2,c.x2,d)
+            &&at(x.y2,c.y2,d2)
+          :at(x.x,c.x,d)&&at(x.y,c.y,d2);
       });
     });
+  }
+  /* What was copied comes from a part of a board that is out of sight, or
+     from outside the page of a file that has one: the way from there to the
+     middle of what is on screen (of the page), or null where the place it
+     was copied from can be seen. */
+  function pasteInView(b){
+    var sb=isStarboard();
+    if(!b||!(sb||clipDeck!==pres.name)) return null;
+    var v=sb?sbViewRect():{x:0,y:0,w:100,h:100};
+    if(b.r>=v.x&&b.l<=v.x+v.w&&b.b>=v.y&&b.t<=v.y+v.h) return null;
+    return {x:v.x+v.w/2-(b.l+b.r)/2,y:v.y+v.h/2-(b.t+b.b)/2};
   }
   /* Where a paste lands. Three answers, because three different questions
      get asked of the same buffer:
@@ -5776,7 +5882,9 @@
        'auto'   Ctrl+V. The same place, nudged 3% at a time until it is
                 clear of its original and of the copies pasted before it
                 (pasteCovers); after a cut, or on another slide, nothing
-                is in the way and it lands in the same place.
+                is in the way and it lands in the same place. Where that
+                place is out of sight on a board, or off the page, it lands
+                in the middle of what shows (pasteInView).
        'place'  Ctrl+Shift+V. The source's coordinates exactly, same slide
                 included, so a caption or logo ends up in the identical
                 spot on every slide. It never cascades.
@@ -5828,11 +5936,13 @@
       if(box){
         dx=pt.x-(box.l+box.r)/2;dy=pt.y-(box.t+box.b)/2;
         /* keep the set on the page: a paste you cannot see is a paste
-           you will not find */
-        if(box.l+dx<0) dx=-box.l;
-        else if(box.r+dx>100) dx=100-box.r;
-        if(box.t+dy<0) dy=-box.t;
-        else if(box.b+dy>100) dy=100-box.b;
+           you will not find (a board has no edges to keep it inside) */
+        if(!isStarboard()){
+          if(box.l+dx<0) dx=-box.l;
+          else if(box.r+dx>100) dx=100-box.r;
+          if(box.t+dy<0) dy=-box.t;
+          else if(box.b+dy>100) dy=100-box.b;
+        }
       }
     } else if(how!=='place'){
       /* clear of what is there: 3% on from the original, and from each
@@ -5840,6 +5950,11 @@
          the slide it was cut from) it keeps its place. */
       while(dx<90&&pasteCovers(s,dx)) dx+=3;
       dy=dx;
+      var inV=pasteInView(clipBox(clipBuf));
+      if(inV){
+        dx=inV.x;dy=inV.y;
+        for(var nd=0;nd<90&&pasteCovers(s,dx,dy);nd+=3){dx+=3;dy+=3;}
+      }
     }
     /* an attached arrow endpoint (`c1`/`c2` = {i:index}) points into the
        annots of the slide it was copied from. Re-point it at the pasted
@@ -5896,6 +6011,8 @@
          &&!projPicTieHere(cp.pf)) delete cp.pf;
       s.annots.push(cp);
     });
+    copies.forEach(function(cp){
+      if(cp.k==='arrow') lineOffLine(s,s.annots.indexOf(cp),dx,dy);});
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){
@@ -5956,16 +6073,15 @@
       +Math.random().toString(36).slice(2,8);
   }
   /* keep the full-resolution bytes out of `pres`, and remember where.
-     Best-effort by design: with no IndexedDB the picture still works,
-     it just has no original to fall back on — which is exactly what
-     happened to every image before this existed. */
+     Best-effort by design: with no IndexedDB the picture still works, it
+     just has no original to fall back on (originalOf). The key goes on the
+     picture at once, before the change is an undo step: put on when the
+     store answers, it would be in no step, and Undo or Redo would leave
+     the picture without its original. */
   function keepOriginal(a,dataUrl){
     if(!a||!dataUrl) return;
-    var k=okeyNew();
-    idbPut(k,dataUrl).then(function(){
-      a.okey=k;
-      markDirty(true);
-    }).catch(function(){});
+    a.okey=okeyNew();
+    idbPut(a.okey,dataUrl).catch(function(){});
   }
   /* the original if there is one, else what is on the page. Async
      because IndexedDB is; every caller is an export, which is already
@@ -6034,6 +6150,8 @@
     if(it&&stage.contains(it)) aimAtFrame((s.annots||[])[+it.dataset.idx]);
     /* in a logbook it goes in line where it was dropped (57o) */
     if(e&&typeof lbObjDropNote==='function') lbObjDropNote(e);
+    /* and on a board where it was dropped (57i) */
+    if(e&&typeof sbDropNote==='function') sbDropNote(e);
     return pasteImageFile(file);
   };
   /* A file of numbers or words dropped on a slide lands on it where it
@@ -6050,10 +6168,10 @@
     var s=pres.slides[cur]; if(!s) return false;
     var l=stage.querySelector('.annot-layer'),r=l&&l.getBoundingClientRect(),
       at={x:10,y:15};
-    if(r&&r.width&&e&&e.clientX>=r.left&&e.clientX<=r.right
-       &&e.clientY>=r.top&&e.clientY<=r.bottom)
-      at={x:Math.max(1,Math.min(70,(e.clientX-r.left)/r.width*100)),
-        y:Math.max(1,Math.min(80,(e.clientY-r.top)/r.height*100))};
+    if(r&&r.width&&e&&(isStarboard()||e.clientX>=r.left&&e.clientX<=r.right
+       &&e.clientY>=r.top&&e.clientY<=r.bottom))
+      at={x:pageKeep((e.clientX-r.left)/r.width*100,1,70),
+        y:pageKeep((e.clientY-r.top)/r.height*100,1,80)};
     var ext=((/\.([a-z]+)$/i.exec(file.name)||['',''])[1]).toLowerCase();
     var rd=new FileReader();
     rd.onload=function(){
@@ -6076,7 +6194,7 @@
         a=tableOfRows(rows,at);
       } else {
         a=textBorn({x:at.x,y:at.y});
-        a.w=Math.min(60,95-at.x);
+        a.w=isStarboard()?60:Math.min(60,95-at.x);
         a.text=t;
         if(ext==='md'||ext==='markdown') a.md=1;
       }
@@ -6200,7 +6318,8 @@
           toast('Pasted into the frame');
           return;
         }
-        var na={k:'image',x:50-w/2,y:50-h/2,w:w,h:h,src:payload};
+        var at=sbDropTake(w,h)||{x:50-w/2,y:50-h/2};
+        var na={k:'image',x:at.x,y:at.y,w:w,h:h,src:payload};
         /* the name the file had, where the browser gives one (a picture
            copied in a file manager, or dropped); a screenshot has none. A
            browser never gives a page the file's folder. */
@@ -6574,8 +6693,8 @@
       a.at=a.frames.length-1;
     } else {
       var w=46,h=40,pt=(how==='here'&&(at||pointerPct()))||{x:50,y:50};
-      var x=Math.max(0,Math.min(100-w,pt.x-w/2));
-      var y=Math.max(0,Math.min(100-h,pt.y-h/2));
+      var x=pageKeep(pt.x-w/2,0,100-w);
+      var y=pageKeep(pt.y-h/2,0,100-h);
       if(how!=='here') s.annots.forEach(function(b){
         if(b&&b.k==='cell'&&b.ref===ref&&Math.abs(b.x-x)<0.5
            &&Math.abs(b.y-y)<0.5){x=Math.min(100-w,x+3);y=Math.min(100-h,y+3);}

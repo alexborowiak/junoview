@@ -26,6 +26,7 @@ import binascii
 import colorsys
 import io
 import json
+import math
 import posixpath
 import re
 import xml.etree.ElementTree as ET
@@ -249,7 +250,7 @@ _LOST_TEXT = {
     "hiddenobj": "{n} hidden object{s} (left out)",
     "merged": "{n} merged table cell{s} (split)",
     "asymerr": "{n} chart series with uneven error bars (upper kept)",
-    "curve": "{n} freehand curve{s} (straight segments)",
+    "picshape": "{n} picture{s} cropped to a shape ({kinds}: as a rectangle)",
     "picfill": "{n} picture-filled shape{s} (outline only)",
     "vertical": "{n} vertical text box{es} (horizontal)",
     "manycols": "{n} text box{es} in 4+ columns (three)",
@@ -650,11 +651,20 @@ _PPT_HPT = 6858000 / EMU_PER_PT
 _SHADOW_SNAP = 1 / 190.5
 
 
+#: a picture's outline -> the editor's crop shape (CROP_SHAPES)
+_CROP_SHAPE = {"ellipse": "ellipse", "roundRect": "round",
+               "triangle": "triangle", "diamond": "diamond",
+               "pentagon": "pentagon", "hexagon": "hexagon",
+               "star5": "star", "rightArrow": "arrow"}
+
+
 def _shadow_crops(item: dict) -> bool:
     """Whether the import crops this picture, as pptAnnot decides it:
     a side cut in (a negative srcRect places the picture out past its
     frame, which is no crop), and something left to see."""
     c = item.get("crop") or {}
+    if c.get("shape"):
+        return True
     lft, top, rgt, bot = (max(0.0, float(c.get(k) or 0))
                           for k in ("l", "t", "r", "b"))
     return (lft + rgt < 100 and top + bot < 100
@@ -721,6 +731,138 @@ def _shadow_of(ctx: _Ctx, sh: ET.Element, item: dict) -> str | dict:
     if not black:
         out["c"] = col
     return out
+
+
+def _placer(g: dict, xf: _Xf, ctx: _Ctx) -> Any:
+    """A shape's own point (0..1 across and down its box, before its flips
+    and its turn) -> where it is on the page, in percent."""
+    cx, cy = g["x"] + g["w"] / 2, g["y"] + g["h"] / 2
+    rad = math.radians(g["rot"])
+    cos, sin = math.cos(rad), math.sin(rad)
+
+    def at(u: float, v: float) -> list[float]:
+        dx, dy = (u - 0.5) * g["w"], (v - 0.5) * g["h"]
+        if g["flipH"]:
+            dx = -dx
+        if g["flipV"]:
+            dy = -dy
+        x, y = xf.pt(cx + dx * cos - dy * sin, cy + dx * sin + dy * cos)
+        return [ctx.px(x), ctx.py(y)]
+    return at
+
+
+def _route(prst: str, adj: dict[str, int]) -> list[tuple[float, float]]:
+    """The points a connector passes on its way across its own box: an
+    elbow's corners, or a curved one's points."""
+    a, b, c = (adj.get(k, 50000) / 100000 for k in ("adj1", "adj2", "adj3"))
+    bent: dict[str, list[tuple[float, float]]] = {
+        "2": [(1, 0)], "3": [(a, 0), (a, 1)],
+        "4": [(a, 0), (a, b), (1, b)],
+        "5": [(a, 0), (a, b), (c, b), (c, 1)]}
+    curved: dict[str, list[tuple[float, float]]] = {
+        "2": [(0.6875, 0.3125)],
+        "3": [(0.6875 * a, 0.15625), (a, 0.5),
+              (0.6875 * a + 0.3125, 0.84375)],
+        "4": [(a, b / 2), ((1 + 3 * a) / 4, b)],
+        "5": [(a, b / 2), ((a + c) / 2, b), (c, (1 + b) / 2)]}
+    if prst.startswith("bentConnector"):
+        return bent.get(prst[-1], [])
+    if prst.startswith("curvedConnector"):
+        return curved.get(prst[-1], [])
+    return []
+
+
+def _bezier(p: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """A curve's points after its first, close enough together to look
+    like the curve."""
+    far = max(abs(p[i][k] - 2 * p[i + 1][k] + p[i + 2][k])
+              for i in range(len(p) - 2) for k in (0, 1))
+    n = max(1, min(16, math.ceil(math.sqrt(far / 0.003))))
+    out = []
+    for i in range(1, n + 1):
+        t, q = i / n, p
+        while len(q) > 1:
+            q = [(q[j][0] + (q[j + 1][0] - q[j][0]) * t,
+                  q[j][1] + (q[j + 1][1] - q[j][1]) * t)
+                 for j in range(len(q) - 1)]
+        out.append(q[0])
+    return out
+
+
+def _arc(at: tuple[float, float], seg: ET.Element, w: float,
+         h: float) -> list[tuple[float, float]]:
+    """The same for an arcTo, from the point it starts at."""
+    rx, ry = _int(seg.get("wR")) / w, _int(seg.get("hR")) / h
+    st, sw = (math.radians(_int(seg.get(k)) / 60000)
+              for k in ("stAng", "swAng"))
+
+    def on(a: float) -> tuple[float, float]:
+        k = math.atan2(rx * w * math.sin(a), ry * h * math.cos(a))
+        return rx * math.cos(k), ry * math.sin(k)
+    ox, oy = on(st)
+    n = max(2, min(36, math.ceil(abs(math.degrees(sw)) / 10)))
+    return [(at[0] - ox + x, at[1] - oy + y)
+            for x, y in (on(st + sw * i / n) for i in range(1, n + 1))]
+
+
+def _outline(cust: ET.Element, g: dict) -> list[dict]:
+    """A freeform's strokes, in shares of its box. ``pts`` is the line with
+    its curves cut into short straight pieces and ``ends`` where its pieces
+    meet. ``smooth`` is a line the editor draws through its ``ends`` by
+    itself (a pen stroke), which needs no pieces."""
+    out: list[dict] = []
+    for path in cust.findall("./a:pathLst/a:path", NS):
+        w = _int(path.get("w")) or g["w"] or 1
+        h = _int(path.get("h")) or g["h"] or 1
+        cur: dict | None = None
+        pos = (0.0, 0.0)
+        for seg in path:
+            t = _local(seg.tag)
+            to = [(_int(q.get("x")) / w, _int(q.get("y")) / h)
+                  for q in seg.findall("a:pt", NS)]
+            if t == "moveTo" and to:
+                cur, pos = None, to[-1]
+                continue
+            if t == "close":
+                if cur:
+                    cur["closed"], pos = True, cur["pts"][0]
+                cur = None
+                continue
+            if cur is None:
+                cur = {"pts": [pos], "ends": [pos], "ctrl": [],
+                       "closed": False, "filled": path.get("fill") != "none"}
+                out.append(cur)
+            if t == "arcTo":
+                more = _arc(pos, seg, w, h)
+            elif t in ("cubicBezTo", "quadBezTo") and len(to) > 1:
+                more = _bezier([pos] + to)
+            else:
+                more = to[-1:]
+            if not more:
+                continue
+            cur["ctrl"].append(to[:2] if t == "cubicBezTo" else None)
+            cur["pts"] += more
+            cur["ends"].append(more[-1])
+            pos = more[-1]
+    for s in out:
+        s["smooth"] = _is_smooth(s["ends"], s.pop("ctrl"))
+        for k in ("pts", "ends"):
+            s[k] = [[round(x, 4), round(y, 4)] for x, y in s[k]]
+    return out
+
+
+def _is_smooth(p: list, ctrl: list) -> bool:
+    """Whether every piece is the curve the editor draws between two of a
+    pen stroke's points (drawSegC in 10-decks.js)."""
+    if len(p) < 3 or not all(ctrl):
+        return False
+    for i, (c, d) in enumerate(ctrl):
+        a, z = p[max(0, i - 1)], p[min(len(p) - 1, i + 2)]
+        for k in (0, 1):
+            if (abs(c[k] - p[i][k] - (p[i + 1][k] - a[k]) / 6) > 0.002 or
+                    abs(d[k] - p[i + 1][k] + (z[k] - p[i][k]) / 6) > 0.002):
+                return False
+    return True
 
 
 def _pair(el: ET.Element | None, a: str, b: str) -> tuple[int, int]:
@@ -1561,6 +1703,8 @@ class _SlideReader:
         self.lost = lost
         self.items: list[dict] = []
         self.spids: dict[int, list[int]] = {}      # cNvPr id -> item idxs
+        self.groups: dict[int, str] = {}           # a group's number -> name
+        self.in_group = False
         # the seconds its clicks take when they have times, and the wait
         # between them
         self.timed: float = 0
@@ -1594,6 +1738,8 @@ class _SlideReader:
         out: dict[str, Any] = {"bg": bg, "items": self.items,
                                "trans": trans, "notes": self._notes(),
                                "name": name}
+        if self.groups:
+            out["groups"] = self.groups
         if tdur:
             out["tdur"] = tdur
         out.update(self._advance(root))
@@ -1659,7 +1805,14 @@ class _SlideReader:
                 if g and g["chext"] != (0, 0):
                     child = xf.child((g["x"], g["y"]), (g["w"], g["h"]),
                                      g["choff"], g["chext"])
+                at, outer = len(self.items), not self.in_group
+                self.in_group = True
                 self._walk(el, child)
+                if g:
+                    self._turn(at, xf, g)
+                if outer:
+                    self.in_group = False
+                    self._grouped(el, at)
             elif t == "sp":
                 self._sp(el, xf)
             elif t == "pic":
@@ -1668,6 +1821,61 @@ class _SlideReader:
                 self._cxn(el, xf)
             elif t == "graphicFrame":
                 self._frame(el, xf)
+
+    def _turn(self, at: int, xf: _Xf, g: dict) -> None:
+        """What a group holds, mirrored and turned as the group is: each
+        about the group's middle, and by as much itself."""
+        rot, fh, fv = g["rot"], g["flipH"], g["flipV"]
+        if not (rot or fh or fv):
+            return
+        ctx = self.ctx
+        cx, cy = xf.pt(g["x"] + g["w"] / 2, g["y"] + g["h"] / 2)
+        cos, sin = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+
+        def move(x: float, y: float) -> list[float]:
+            dx, dy = x / 100 * ctx.w - cx, y / 100 * ctx.h - cy
+            dx, dy = -dx if fh else dx, -dy if fv else dy
+            return [ctx.px(cx + dx * cos - dy * sin),
+                    ctx.py(cy + dx * sin + dy * cos)]
+        for it in self.items[at:]:
+            if it["t"] == "line":
+                x1, y1, x2, y2 = (it[k] for k in ("x1", "y1", "x2", "y2"))
+                if it.get("bend") and rot % 90:
+                    mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+                    it["mid"] = ([[x1, my], [x2, my]] if it["bend"] == "v"
+                                 else [[mx, y1], [mx, y2]])
+                    it["sharp"] = 1
+                    del it["bend"]
+                elif it.get("bend") and rot % 180:
+                    it["bend"] = "h" if it["bend"] == "v" else "v"
+                it["x1"], it["y1"] = move(x1, y1)
+                it["x2"], it["y2"] = move(x2, y2)
+                if it.get("mid"):
+                    it["mid"] = [move(*q) for q in it["mid"]]
+                continue
+            x, y = move(it["x"] + it["w"] / 2, it["y"] + it["h"] / 2)
+            it["x"] = round(x - it["w"] / 2, 3)
+            it["y"] = round(y - it["h"] / 2, 3)
+            own = it.pop("rot", 0)
+            own = round(((-own if fh != fv else own) + rot) % 360, 2)
+            if own:
+                it["rot"] = own
+            for k, on in (("flipH", fh), ("flipV", fv)):
+                if on and not it.pop(k, 0):
+                    it[k] = 1
+
+    def _grouped(self, el: ET.Element, at: int) -> None:
+        """A group's objects, marked as one (the editor has no groups in
+        groups: the outermost is the group)."""
+        if self.decor or len(self.items) - at < 2:
+            return
+        n = len(self.groups) + 1
+        cnv = el.find("./p:nvGrpSpPr/p:cNvPr", NS)
+        name = (cnv.get("name") or "") if cnv is not None else ""
+        # PowerPoint numbers a group nobody named
+        self.groups[n] = "" if re.fullmatch(r"Group \d+", name) else name
+        for it in self.items[at:]:
+            it["grp"] = n
 
     def _push(self, el: ET.Element, item: dict) -> None:
         cnv = el.find("./*/p:cNvPr", NS)
@@ -1749,15 +1957,27 @@ class _SlideReader:
         cnvsp = el.find("./p:nvSpPr/p:cNvSpPr", NS)
         txbox = cnvsp is not None and cnvsp.get("txBox") == "1"
         text = self.text.read(el, kind, chain)
+        rings: list = []
         if cust is not None:
-            self._freeform(el, box, cust, line, fill, xf)
-            if text:
-                self._text_item(el, box, text, kind, ph, "", "ctr", True)
-            return
+            own = _xfrm(el.find("./p:spPr/a:xfrm", NS)) or {
+                "x": 0, "y": 0, "w": 1, "h": 1, "rot": 0, "flipH": False,
+                "flipV": False}
+            strokes = _outline(cust, own)
+            if fill or grad:
+                rings = [s["pts"] for s in strokes
+                         if s["filled"] and len(s["pts"]) > 2]
+            # no inside to fill: a drawing. A filled one is a shape with an
+            # outline of its own, on the way every other shape takes
+            if not rings:
+                self._freeform(el, box, strokes, line, own, xf)
+                if text:
+                    self._text_item(el, box, text, kind, ph, "", "ctr", True)
+                return
         if prst in _LINE_GEOMS:
             self._line_item(el, box, xf, line, prst)
             return
-        shape, near = _shape_id(prst) if prst else ("rect", "")
+        shape, near = _shape_id(prst) if prst else (
+            "free" if rings else "rect", "")
         if near:
             self.lost.add("shape", f"{prst} as {near}")
         adj = _adjusts(geom) if not near else {}
@@ -1771,7 +1991,8 @@ class _SlideReader:
                 paint and not txbox)):
             self._text_item(el, box, text, kind, ph, "", "ctr", True, {
                 "shape": shape, "adj": adj, "fill": fill, "grad": grad,
-                "line": line, "bgop": round(falpha, 3), "fp": paint})
+                "line": line, "bgop": round(falpha, 3), "fp": paint,
+                "rings": rings})
             return
         if visible:
             item: dict[str, Any] = dict(box)
@@ -1787,12 +2008,16 @@ class _SlideReader:
                          "dash": (line or {}).get("dash", "solid")})
             if adj:
                 item["adj"] = adj
+            if rings:
+                item["rings"] = rings
             if paint:
                 item["fp"] = paint
             if not line:
                 item["noline"] = 1
             if falpha < 1:
-                item["bgop" if paint else "op"] = round(falpha, 3)
+                # with a solid outline only the inside is see-through
+                inside = paint or (line and line["alpha"] > falpha)
+                item["bgop" if inside else "op"] = round(falpha, 3)
             self._push(el, item)
             if text:
                 self._text_item(el, box, text, kind, ph, "", "ctr", True)
@@ -1840,6 +2065,10 @@ class _SlideReader:
             "bgc": bgc, "paras": paras,
             "anchor": text["anchor"] or anchor_default,
             "ph": ph[0] if ph else "", "kind": kind})
+        # ...and how see-through they are, when all are the same
+        ops = {r.get("op", 1.0) for r in runs}
+        if len(ops) == 1 and min(ops) < 1:
+            item["txop"] = min(ops)
         # the effects every run has are the box's
         fxs = [r.get("fx", {}) for r in runs]
         if fxs:
@@ -1872,7 +2101,7 @@ class _SlideReader:
         # the shape the text is in
         if shape:
             item["shape"] = shape["shape"]
-            for k in ("adj", "fill", "grad", "line", "fp"):
+            for k in ("adj", "fill", "grad", "line", "fp", "rings"):
                 if shape.get(k):
                     item[k] = shape[k]
             if shape.get("bgop", 1) < 1:
@@ -1921,27 +2150,38 @@ class _SlideReader:
         g = _xfrm(el.find("./p:spPr/a:xfrm", NS))
         if g is None:
             return
-        x1, y1 = xf.pt(g["x"], g["y"])
-        x2, y2 = xf.pt(g["x"] + g["w"], g["y"] + g["h"])
-        if g["flipH"]:
-            x1, x2 = x2, x1
-        if g["flipV"]:
-            y1, y2 = y2, y1
+        at = _placer(g, xf, self.ctx)
         ln = line or {"color": "#000000", "swPct": self.ctx.sw(EMU_PER_PT),
                       "dash": "solid", "start": "none", "end": "none",
                       "hsz": "md", "alpha": 1.0}
+        adj = _adjusts(el.find("./p:spPr/a:prstGeom", NS))
+        elbow = prst.startswith("bentConnector")
+        if (prst == "bentConnector3" and not g["rot"] % 90
+                and adj.get("adj1", 50000) == 50000):
+            # the editor's own elbow: out sideways first, or (lying on its
+            # side in the file) up or down first
+            item = self._line(ln, at(0, 0), at(1, 1), [])
+            item["bend"] = "v" if g["rot"] % 180 else "h"
+        else:
+            item = self._line(ln, at(0, 0), at(1, 1),
+                              [at(*q) for q in _route(prst, adj)], elbow)
+        self._push(el, item)
+
+    def _line(self, ln: dict, a: list[float], b: list[float],
+              mid: list, sharp: bool = False) -> dict:
+        """A line from a to b in the page's percent, by way of its
+        corners."""
         item: dict[str, Any] = {
-            "t": "line", "x1": self.ctx.px(x1), "y1": self.ctx.py(y1),
-            "x2": self.ctx.px(x2), "y2": self.ctx.py(y2),
+            "t": "line", "x1": a[0], "y1": a[1], "x2": b[0], "y2": b[1],
             "color": ln["color"], "swPct": ln["swPct"], "dash": ln["dash"],
             "head": ln["end"], "tail": ln["start"], "hsz": ln["hsz"]}
-        if prst.startswith("curvedConnector"):
-            item["curve"] = 1
-        elif prst.startswith("bentConnector"):
-            item["bend"] = 1
+        if mid:
+            item["mid"] = mid
+            if sharp:
+                item["sharp"] = 1
         if ln.get("alpha", 1.0) < 1:
             item["op"] = round(ln["alpha"], 3)
-        self._push(el, item)
+        return item
 
     def _cxn(self, el: ET.Element, xf: _Xf) -> None:
         box, _ = self._geo(el, xf, None)
@@ -1953,41 +2193,34 @@ class _SlideReader:
         line = _line_of(self.ctx, sppr, el.find("p:style", NS))
         self._line_item(el, box, xf, line, prst)
 
-    def _freeform(self, el: ET.Element, box: dict, cust: ET.Element,
-                  line: dict | None, fill: str, xf: _Xf) -> None:
-        path = cust.find("./a:pathLst/a:path", NS)
-        if path is None:
+    def _freeform(self, el: ET.Element, box: dict, strokes: list[dict],
+                  line: dict | None, g: dict, xf: _Xf) -> None:
+        """A freeform with nothing in it: a drawing, or a line with corners
+        when it is one stroke with a head on it."""
+        strokes = [s for s in strokes if len(s["pts"]) > 1]
+        if not strokes or not line:
             return
-        g = _xfrm(el.find("./p:spPr/a:xfrm", NS)) or {"w": 1, "h": 1}
-        pw = _int(path.get("w")) or g["w"] or 1
-        ph = _int(path.get("h")) or g["h"] or 1
-        pts: list[list[float]] = []
-        curved = False
-        for seg in path:
-            t = _local(seg.tag)
-            if t == "close":
-                if pts:
-                    pts.append(list(pts[0]))
-                continue
-            if t in ("cubicBezTo", "quadBezTo", "arcTo"):
-                curved = True
-            pt_els = seg.findall("a:pt", NS)
-            if pt_els:
-                last = pt_els[-1]
-                pts.append([round(_int(last.get("x")) / pw, 4),
-                            round(_int(last.get("y")) / ph, 4)])
-        if curved:
-            self.lost.add("curve")
-        if len(pts) < 2:
+        one = strokes[0]
+        smooth = all(s["smooth"] for s in strokes)
+        if (len(strokes) == 1 and not one["closed"] and len(one["ends"]) < 40
+                and (line["start"] != "none" or line["end"] != "none")):
+            at = _placer(g, xf, self.ctx)
+            way = [at(*q) for q in one["ends"]]
+            self._push(el, self._line(line, way[0], way[-1], way[1:-1],
+                                      one["pts"] == one["ends"]))
             return
+        ways = [(s["ends"] if smooth else s["pts"])
+                + ([s["pts"][0]] if s["closed"] else []) for s in strokes]
         item: dict[str, Any] = dict(box)
-        ln = line or {"color": fill or "#000000",
-                      "swPct": self.ctx.sw(EMU_PER_PT), "dash": "solid"}
-        item.update({"t": "draw", "pts": pts, "color": ln["color"],
-                     "swPct": ln["swPct"], "dash": ln["dash"]})
+        item.update({"t": "draw", "pts": ways[0], "color": line["color"],
+                     "swPct": line["swPct"], "dash": line["dash"]})
+        if len(ways) > 1:
+            item["more"] = ways[1:]
+        if line["alpha"] < 1:
+            item["op"] = round(line["alpha"], 3)
         # straight lines between the points, as PowerPoint drew them (a
         # pen stroke is drawn as a curve through its points)
-        if not curved:
+        if not smooth:
             item["sharp"] = 1
         self._push(el, item)
 
@@ -2037,6 +2270,15 @@ class _SlideReader:
                  for k in ("l", "t", "r", "b")}
             if any(c.values()):
                 item["crop"] = c
+        # Crop to Shape
+        geom = el.find("./p:spPr/a:prstGeom", NS)
+        prst = (geom.get("prst") or "rect") if geom is not None else "rect"
+        if prst != "rect" and item["t"] == "image":
+            shape = _CROP_SHAPE.get(prst)
+            if shape:
+                item.setdefault("crop", {})["shape"] = shape
+            else:
+                self.lost.add("picshape", prst)
         am = blip.find("a:alphaModFix", NS)
         if am is not None:
             item["op"] = round(_int(am.get("amt"), 100000) / 100000, 3)

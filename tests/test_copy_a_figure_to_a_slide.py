@@ -208,7 +208,9 @@ def test_a_paste_places_fills_or_adds_a_page():
     if eng is None:
         pytest.skip("no JS engine")
     cmd, env = eng
-    src = lift_fn(assets.deck_js(), "pasteCellClip") + "\n" + PLACE
+    js = assets.deck_js()
+    src = "\n".join([lift_fn(js, "pageKeep"),
+                     lift_fn(js, "pasteCellClip"), PLACE])
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
         p.write_text(src, encoding="utf-8")

@@ -583,6 +583,7 @@ function folderDeck(n){return n===pres.name?pres:(SAVED[n]||null);}
 function isBinderPres(){return false;}
 function presKind(){return '';}
 function folderSidsOf(d){return d.slides.map(function(s){return s.sid||'';});}
+function folderSids(n){return folderSidsOf(folderDeck(n));}
 function folderUndoPush(){}
 function deep(v){return JSON.parse(JSON.stringify(v));}
 function folderCarry(){}
@@ -609,7 +610,7 @@ def test_a_move_between_closed_files_is_read_again():
     run the web build, where closedDeckEdit writes a draft string."""
     got = _run_fns(
         ("refIndex", "refForget", "refStripLabels", "refStripEq", "refIsEq",
-         "folderMoveSlides"),
+         "folderMint", "folderMoveSlides"),
         FOLDER_MOVE_STAND_INS + r"""
 var I0=refIndex(),r=[at(I0,'fig:ridges')];
 folderMoveSlides('Methods',['m2'],'Results',null,false);

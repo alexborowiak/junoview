@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 import re
+import socket
+import socketserver
 import subprocess
 import tempfile
 import threading
@@ -21,7 +23,7 @@ import pytest
 
 from helpers_js import ASSETS, js_engine, lift_fn, lift_var
 from junoview import assets
-from junoview.server import live
+from junoview.server import app, live, remote
 
 DECK = json.dumps({"name": "talk", "slides": [{"sid": "a"}, {"sid": "b"}]})
 
@@ -323,6 +325,26 @@ def test_bad_requests_get_answers_not_dropped_connections(srv):
     c.endheaders()
     assert c.getresponse().status == 400
     c.close()
+
+
+@pytest.mark.parametrize("cls", [app._Server, live._LiveServer,
+                                 remote._RemoteServer])
+def test_a_room_of_people_may_open_the_link_at_once(cls, monkeypatch):
+    """Connections that arrive before the server has taken the ones ahead
+    of them wait their turn. Python lets five wait and Windows refuses the
+    sixth: a page whose script was refused has buttons that do nothing."""
+    monkeypatch.setattr(socketserver.TCPServer, "request_queue_size", 5)
+    srv = cls(("127.0.0.1", 0), None)      # listening, and taking none yet
+    waiting = []
+    try:
+        for _ in range(60):
+            waiting.append(socket.create_connection(
+                srv.server_address[:2], timeout=5))
+        assert len(waiting) == 60
+    finally:
+        for c in waiting:
+            c.close()
+        srv.server_close()
 
 
 def test_one_link_cannot_take_every_thread(srv, monkeypatch):

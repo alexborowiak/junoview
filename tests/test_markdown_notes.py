@@ -356,7 +356,7 @@ def test_the_presenter_view_reads_the_notes_as_markdown(out):
     Same notesHtml as the editor previews, so the two cannot disagree
     about what a note says.
     """
-    assert "if(nt) nt.innerHTML=(sl.notes||'').trim()" in out
+    assert "      nt.innerHTML=(sl.notes||'').trim()\n" in out
     assert "?notesHtml(sl.notes)" in out
     assert "'.jvp-notes ul,.jvp-notes ol{" in out
 

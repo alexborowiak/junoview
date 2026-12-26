@@ -542,7 +542,7 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
   cursor:pointer;font:11px var(--sans);color:var(--chrome-ink-2);
   border-left:1px solid var(--chrome-line);}
 /* (on File control Search looks in all the project's files, 58 cmdOnFiles) */
-.deck.fdp-open .rbn-search-adv{display:none;}
+.deck:is(.fdp-open,.pfp-open) .rbn-search-adv{display:none;}
 .rbn-search-adv:hover{background:#ffffff12;color:var(--chrome-ink);}
 .rbn-search-adv:focus-visible{outline:2px solid var(--cyan);}
 .rbn-search-adv .bic{width:11px;height:11px;opacity:.8;}
@@ -3680,8 +3680,8 @@ input.fmt-opval:focus{outline:none;border-color:var(--accent);
 .sw[aria-pressed="true"]{border-color:#fff;
   box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 67%,transparent);}
 .fmt-lab{font:600 11px var(--sans);color:var(--chrome-ink-2);}
-.sw.trans{background:var(--chrome-2,#16273a);position:relative;overflow:hidden;}
-.sw.trans::after{content:"";position:absolute;left:-2px;right:-2px;
+.sw.trans,.qk-sw.trans{background:var(--chrome-2,#16273a);position:relative;overflow:hidden;}
+.sw.trans::after,.qk-sw.trans::after{content:"";position:absolute;left:-2px;right:-2px;
   top:50%;height:2px;background:#ff6b57;
   transform:rotate(-45deg);}
 /* recent colours, newest first, filled from the custom picker's history
@@ -7810,6 +7810,7 @@ body.light .film-menu .vw-opt.on{color:var(--ink);}
   max-height:calc(100vh - 16px);
   overflow-y:auto;overflow-x:hidden;}
 .canvas-menu .hd-lab{grid-column:1/-1;margin-top:6px;}
+.canvas-menu>.hd-lab:first-child{margin-top:0;padding-top:2px;}
 /* [hidden] must actually hide: a bare display rule on the class would
    beat the attribute's UA default, which is exactly how the fold shipped
    open in its first screenshot */
@@ -7817,13 +7818,46 @@ body.light .film-menu .vw-opt.on{color:var(--ink);}
   grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 5px;}
 .cm-more[hidden]{display:none;}
 .cm-more>.hd-lab{grid-column:1/-1;}
-.cm-moret{grid-column:1/-1;width:100%;text-align:left;margin-top:6px;
-  border-top:1px solid #ffffff1a;border-radius:0;padding-top:8px;}
+.cm-moret,.cm-alone{grid-column:1/-1;width:100%;text-align:left;
+  margin-top:6px;}
 .canvas-menu .vw-opt{width:100%;min-width:0;text-align:left;padding:4px 7px;
   font-size:11.5px;line-height:1.25;white-space:normal;gap:6px;}
 .canvas-menu .vw-opt kbd{font-size:9.5px;padding:0 3px;flex:none;}
 .canvas-menu .vw-opt .bic{flex:none;}
+/* a letter where a row's icon goes, as on the ribbon's B */
+.canvas-menu .cm-ic{flex:none;width:14px;text-align:center;}
 .canvas-menu .vw-opt[disabled]{opacity:.45;pointer-events:none;}
+/* What several selected things share (26-several-selected.js). A row holds
+   one named run of controls or two side by side; the names are a column of
+   one width and the controls fill the rest, so every row ends level. */
+.cm-set{grid-column:1/-1;display:flex;gap:14px;}
+.cm-set.cm-last{margin-bottom:6px;}
+.cm-run{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:3px;}
+.cm-name{flex:none;width:70px;box-sizing:border-box;padding-left:3px;
+  font:11px var(--sans);color:var(--chrome-ink-2);white-space:nowrap;}
+.canvas-menu .cm-run>.dbtn{flex:1 1 auto;width:auto;min-width:0;height:24px;
+  box-sizing:border-box;padding:0 6px;display:inline-flex;align-items:center;
+  justify-content:center;gap:5px;font-size:11.5px;line-height:1.2;
+  white-space:nowrap;text-align:center;}
+.canvas-menu .cm-run>.dbtn .bic{flex:none;width:14px;height:14px;}
+.canvas-menu .cm-run>.cm-door{flex:0 0 auto;}
+.cm-b.cm-b{font-weight:400;}
+.canvas-menu .cm-b.cm-i{font-style:italic;}
+.canvas-menu .cm-b.cm-u{text-decoration:underline;}
+.cm-sw{flex:1 1 auto;display:flex;align-items:center;
+  justify-content:space-between;padding:0 5px 0 2px;}
+.cm-sw .qk-sw{margin:0;}
+.cm-num{flex:1 1 40px;min-width:0;width:40px;height:24px;
+  box-sizing:border-box;font:12px var(--sans);text-align:right;padding:0 4px;
+  border-radius:5px;border:1px solid var(--chrome-line);
+  background:var(--chrome-1);color:var(--chrome-ink);
+  -moz-appearance:textfield;}
+.cm-num:focus{outline:none;border-color:var(--accent);}
+.cm-num::-webkit-outer-spin-button,
+.cm-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.cm-unit{flex:none;font:11px var(--sans);color:var(--chrome-ink-2);
+  padding-right:2px;}
+.cm-spot{position:fixed;width:0;height:0;pointer-events:none;}
 /* A button that has been put away. display:none, not [hidden]: showFmt
    owns the attribute and turns controls on and off by kind, so a
    customiser writing the same one would fight it on every click. This
@@ -7847,9 +7881,12 @@ body.light .film-menu .vw-opt.on{color:var(--ink);}
 body.light .canvas-menu .vw-opt.on{color:var(--ink);}
 /* The slide strip's menu wears the object menu's boxes, in sections, so
    the two context menus read alike. A choice it shows as one row (the
-   slide animation, the section to move to) opens a narrower one. */
+   slide transition, the section to move to) opens a narrower one. */
 .film-menu.canvas-menu{display:grid;width:540px;max-width:94vw;
   max-height:calc(100vh - 16px);}
+/* over the slide sorter, which covers the window (floatMenu writes an
+   order of its own on the menu) */
+.deck-overview~.film-menu{z-index:450!important;}
 .film-menu.film-sub{width:380px;
   grid-template-columns:repeat(2,minmax(0,1fr));}
 
@@ -9912,7 +9949,10 @@ body.light .img-ov .img-row{border-color:var(--line);}
 .fig-review-frame{--frh:max(290px,min(70vh,calc(100vh - 290px)));
   height:var(--frh);box-sizing:border-box;overflow:auto;
   display:flex;align-items:safe center;justify-content:safe center;padding:10px;
-  background:#fff;color:#18232d;border:1px solid #ffffff26;border-radius:7px;}
+  background:#fff;color:#18232d;border:1px solid #ffffff26;border-radius:7px;
+  /* white in every theme, so its words take the light page's ink */
+  --paper:#fbfcfd;--paper-2:#eef2f6;--paper-3:#e2e8ee;--line:#d8e0e8;
+  --ink:#16202b;--ink-2:#465767;--ink-3:#596b7d;--chrome-ink-3:#596b7d;}
 .fig-review-frame>.cardbody{width:100%;}
 .fig-review-frame img,.fig-review-frame svg{max-width:100%;
   max-height:calc(var(--frh) - 22px);}
@@ -11255,6 +11295,8 @@ body.light .ct-total .ct-c-n,body.light .ct-total .ct-c-sz{color:var(--ink);}
 .fdp-h{margin:16px 0 8px;font-size:12px;font-weight:600;color:var(--chrome-ink-3,#6f8293);}
 .fdp-none{margin:4px 0;font-size:13px;line-height:1.45;
   color:var(--chrome-ink-2,#93a8ba);}
+/* what was just done, as wide as the list under it */
+#fdp-say{margin:0 0 12px;}
 .fdp-miss{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   margin:8px 0;padding:8px 12px;border-radius:8px;font-size:13px;
   border:1px solid color-mix(in srgb,var(--warning,#e0b050) 50%,transparent);
@@ -13633,6 +13675,8 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
   box-shadow:0 4px 14px #0003;background:var(--chrome-1,#0f1b26);
   border:1px solid var(--chrome-line);color:var(--chrome-ink);}
 .mini-bubble[hidden]{display:none;}
+/* stepping aside for a Shift+click on what lies under it */
+.mini-aside{pointer-events:none;opacity:.25;}
 .mini-bubble .bic{width:14px;height:14px;}
 /* Every row runs the bar's full width: its controls grow to fill it, and
    the names share one column so the stacked colour runs line up. */

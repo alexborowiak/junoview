@@ -1661,14 +1661,16 @@ def test_a_position_lock_does_not_excuse_an_item_from_a_resize(out):
     """
     assert "function selRects(sizeOnly){" in out
     assert "if(sizeOnly?lockedAll(a):pinned(a)) return false;" in out
-    # Two callers ask for the size-only reading: the verb, and the gate
-    # that offers it. Everything else keeps the pinned filter. The gate
-    # must use it too, or the verb cannot be reached from the ribbon when
-    # the selection is locked.
-    assert "var items=selRects(true); if(items.length<2) return;" in out
+    # The size-only reading is for the verb and for the two gates that offer
+    # it (the ribbon's and the right-click menu's), and for a flip, which
+    # mirrors a position-locked item where it stands. Everything else keeps
+    # the pinned filter. The gates must use it too, or the verb cannot be
+    # reached when the selection is locked.
+    assert "    var items=selRects(true);\n" in out
     assert "show('#fmt-samewrap',selRectCount(true)>=2);" in out
-    assert out.count("selRects(true)") == 1
-    assert out.count("selRectCount(true)") == 1
+    assert "var items=selRects(),held=selRects(true).filter(" in out
+    assert out.count("selRects(true)") == 2
+    assert out.count("selRectCount(true)") == 2
     # the movement verbs must not have drifted onto it
     assert "selRects()" in out
 

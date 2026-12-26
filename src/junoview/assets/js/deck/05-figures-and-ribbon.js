@@ -4313,6 +4313,15 @@
         if(l) selectAnnot(l,i,ev.ctrlKey||ev.metaKey);
         renderSelPane();
       });
+      /* the object's own menu, or that of all the rows selected when this
+         is one of them */
+      r.addEventListener('contextmenu',function(ev){
+        var l=stage.querySelector('.annot-layer');
+        if(!l||!liveAnnot(i)||ev.target.tagName==='INPUT') return;
+        ev.preventDefault();
+        if(selSet.indexOf(i)<0){selectAnnot(l,i);renderSelPane();}
+        openCanvasMenu(l,pres.slides[cur],ev);
+      });
       if(i===selAnnot) requestAnimationFrame(function(){
         if(r.isConnected) r.scrollIntoView({block:'nearest'});});
       return r;
@@ -4377,8 +4386,7 @@
       'Click objects in the order they should appear, then Finish',
       ann.length>=1&&typeof seqArmStart==='function',
       function(){seqArmStart();});
-    var inGrp=typeof selAnnot==='number'&&ann[selAnnot]
-      &&ann[selAnnot].grp!=null;
+    var inGrp=selGroups().length>0;
     /* Folders and groups are both organization only. Groups add a colour
        and whole-group eye/lock controls; folders remain the lighter label. */
     function newFolder(){

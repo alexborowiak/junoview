@@ -108,6 +108,7 @@
       r.insertNode(sup);
       var r2=document.createRange();r2.setStartAfter(sup);r2.collapse(true);
       s.removeAllRanges();s.addRange(r2);
+      lbTrackNew(tx,sup);
     });
     edRun(tx,id);
     /* written back before another section is opened; in this one, with the
