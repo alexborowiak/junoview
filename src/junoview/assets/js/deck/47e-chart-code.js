@@ -73,7 +73,7 @@
     '})('].join('\n');
   var CHC_PY=[
     'def _jv_steps(J):',
-    '    import json, math',
+    '    import json, math, sys',
     '    g = globals()',
     '    f = g.pop("steps", None)',
     '    g.pop("_jv_steps", None)',
@@ -103,7 +103,8 @@
     '            return plain(float(v))',
     '        except (TypeError, ValueError):',
     '            return str(v)',
-    '    print(J["mark"] + json.dumps(plain(f(Chart(J["chart"])))))',
+    '    ans = json.dumps(plain(f(Chart(J["chart"]))))',
+    '    getattr(sys.stdout, "whole", print)(chr(10) + J["mark"] + ans)',
     '_jv_steps(__import__("json").loads('].join('\n');
   function chcProgram(lang,src,chart){
     var j={mark:CHC_MARK,chart:chart};
@@ -192,7 +193,8 @@
         if(chcNum(l[i])!=null) v[k+e]=l[i];});});
     if(has('bins')) put('bins',Math.max(0,Math.round(chcNum(st.bins)||0)));
     /* the numbers */
-    var raw=chartRaw(v.ct||'bar'),blank=raw||v.ct==='waterfall';
+    var raw=chartRaw(v.ct||'bar'),
+      blank=raw||/^(line|scatter|waterfall)$/.test(v.ct);
     var nm=chcNames(v.series),hid=has('hide')?names(st.hide):null;
     if(has('x')){
       if(!Array.isArray(st.x)) throw new Error('x is a list, one for each '
@@ -474,10 +476,14 @@
       /* the chart may have been changed, or taken away, while it ran */
       var now=chcFind(w);
       if(out&&now&&now.gen&&now.gen.src===src){
+        /* numbers being typed for a step are of one about to go; for the
+           chart itself they are let be, and nothing plays over them */
+        var typed=chsTyped(now);
+        if(typed>0) chartDlgClose();
         if(typeof histSettle==='function') histSettle();
         chcPut(now,out);
         now.gen.of=mark;
-        delete chsOn[now.oid];
+        if(typed===0) chsOn[now.oid]=0; else delete chsOn[now.oid];
         if(!J.t) J.t=chsClicks(now)?'Done. The charts are kept with it, so '
           +'presenting it runs no code.'
           :'One chart, so there is nothing to click for. Return a list.';
@@ -485,10 +491,11 @@
         if(typeof animRibbonSync==='function') animRibbonSync();
         if(typeof animPaneSync==='function') animPaneSync();
         if(mode==='edit'&&pres.slides[cur]===cdmSlide(w)){
-          if(chsClicks(now)&&chartPaneItem()===now) chsPlayAll(now);
+          if(typed!==0&&chsClicks(now)&&chartPaneItem()===now)
+            chsPlayAll(now);
           else{renderSlide();chsRedraw();}
         }
-      } else markDirty();              /* its code is kept all the same */
+      } else if(now) markDirty();      /* its code is kept all the same */
       chcPaintOut();
     });
   }
@@ -604,8 +611,10 @@
       +'<code>xlim</code>, <code>ylim</code>, <code>xlog</code>, '
       +'<code>ylog</code>, <code>stack</code> (or <code>"percent"</code>), '
       +'<code>labels</code>, <code>legend</code>, <code>colors</code>, '
-      +'<code>hide</code> and <code>bins</code>. <code>seconds</code> is how '
-      +'long the change takes, and <code>after</code> starts it by itself. '
+      +'<code>hide</code> and <code>bins</code>. No number (<code>null'
+      +'</code>, <code>None</code>) is a gap in a line. <code>seconds</code> '
+      +'is how long the change takes, and <code>after</code> starts it by '
+      +'itself. '
       +'What the code boxes have made is there by name, and Python can read '
       +'the data folder.','cdm-ref');
   }

@@ -28,12 +28,13 @@ FNS = ("partCopies", "partLockAnnot", "lockMode", "partMasters",
        "mastStore", "nextMastId", "cmpStore", "cmpInstances", "cmpPush",
        "cmpSyncAll", "cmpLinks", "cmpHasPlace", "cmpCarry", "cmpCarries",
        "cmpGroupOf", "cmpFineGroupOf", "cmpPlaceOne", "cmpShift", "cmpSeed",
-       "cmpLookOf", "cmpCopyField", "mastPlace", "mastSynth")
+       "cmpLookOf", "cmpCopyField", "mastContent", "mastPlace",
+       "mastSynth")
 VARS = ("MATCH_PROPS", "CMP_SKIP", "CMP_FIELDS", "CMP_FINE_FIELDS",
-        "CMP_OWN", "CMP_LOOK", "CMP_EDGES", "PART_KEYS_OFF")
+        "CMP_OWN", "CMP_LOOK", "CMP_EDGES", "CMP_NOT_COPIED", "PART_KEYS_OFF")
 STUBS = """
 var cur=-1,stage=null,pres,SAVED=null,LINK={deck:'Methods',edit:1};
-function nextAnimOrder(){return 1;}
+function nextAnimOrder(){return 1;}function refStripEq(){}
 function retieAfter(){}function cmpRepaint(){}
 function markDirty(){}function refresh(){}function lnkApply(){}
 function deep(o){return JSON.parse(JSON.stringify(o));}

@@ -1165,7 +1165,7 @@
   function cbBlankOut(a,editing){
     if(editing||String(a.text||'').trim()) return false;
     if(mode==='view'&&!printAll&&pres&&pres.cbLive) return false;
-    return !(typeof cbOuts!=='undefined'&&cbOuts.get(a));
+    return !(typeof cbOuts!=='undefined'&&cbRunOf(a));
   }
   function codeBoxEl(layer,s,a,i,editing){
     var T=cbTheme(a.cth),L=cbLangOr(a.lang);
@@ -1290,7 +1290,7 @@
        double-click open the editor */
     ['mousedown','pointerdown','click','dblclick'].forEach(function(t){
       bar.addEventListener(t,function(e){e.stopPropagation();});});
-    bar.addEventListener('keydown',function(e){e.stopPropagation();});
+    bar.addEventListener('keydown',keysHeld);
     return bar;
   }
   /* ---- The Code tab ----
@@ -1302,6 +1302,10 @@
      step. showFmt calls cbDeckSync and cbTabSync for the values. */
   function cbCodeOnly(fn){return function(x){if(x&&x.k==='code') fn(x);};}
   function cbTabSync(a){
+    /* Run, or Stop for the box this one is */
+    var rb=$('#cb-run'),o=cbRunOf(a),busy=!!o&&o.state!=='done';
+    if(rb&&cbRunnable(a)&&rb.classList.contains('busy')!==busy)
+      cbRunLook(rb,a);
     var rc=$('#cb-runclick');
     if(rc) rc.setAttribute('aria-pressed',String(!!cbRunClick(a)));
     /* Ordinary Text > Code text never exposes this switch. For a runnable
@@ -1788,6 +1792,10 @@
       last=v;a.text=v;
       delete a.folds;   /* not the lines that were folded */
       markDirty(quiet);
+      /* the Walkthrough pane shows these lines. Not at once: a press on one
+         of its buttons may be what ended the typing, and drawing the pane
+         again would take the button from under it. */
+      setTimeout(cwPaneSync,250);
     }
     paint();
     ta.__jvFlush=function(){clearTimeout(typeT);commit(true);};
@@ -1948,6 +1956,8 @@
     /* in the style Code > Style set for the next one */
     var nx=cbNext();
     CB_STYLE_KEYS.forEach(function(k){if(nx[k]!=null) a[k]=nx[k];});
+    if(a.size==null&&bornSize('small',CB_SIZE)!==CB_SIZE)
+      a.size=bornSize('small',CB_SIZE);
     a.w=cbWidth(src,cbSize(a));
     a.x=Math.max(4,Math.round(50-a.w/2));
     return a;

@@ -309,9 +309,10 @@
      (which takes the focus and closes the box), and put back. A box of the
      slide is found again by its place there; words of an editor's own (a
      note's, 20 txOwnA) are that editor's, which stays on the page. */
-  function fontRunKeep(){
+  function fontRunKeep(caret){
     var el=activeTextEditable(),sel=window.getSelection();
-    if(!el||!sel||!sel.rangeCount||sel.isCollapsed) return null;
+    if(!el||!sel||!sel.rangeCount||sel.isCollapsed
+       &&!(caret&&edIsPage(el))) return null;
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
     var k=null;
@@ -403,8 +404,8 @@
         var b=document.createElement('button');
         b.type='button';b.className='qk-sw mini-swb';
         b.style.background=tokVal(ref);
-        b.title=colorLabel(ref)+(t==='text'?', on the words'
-          :t==='highlight'?', behind the words':', the box behind them');
+        b.title=(t==='text'?'Text colour: '
+          :t==='highlight'?'Highlight: ':'Box colour: ')+colorLabel(ref);
         b.setAttribute('aria-label',b.title);
         b.addEventListener('click',function(e){
           e.stopPropagation();pvEnd(false);
@@ -446,7 +447,7 @@
       b.addEventListener('click',function(e){
         e.stopPropagation();
         if(!wordStyleSelection(b.dataset.cs))
-          toast('Highlight some words in a text box first',4000);
+          toast('Highlight some words first',4000);
         miniCsSync();
       });
     });
@@ -542,7 +543,9 @@
     /* and while the colour menu is open: its Hex box takes the focus,
        which closes the box the bar sits over */
     if(miniEl&&!miniEl.hidden&&cpEl&&!cpEl.hidden) return 'keep';
-    if(miniHeld) return null;
+    /* an object is about to be pointed at (Match, Paint style): the bar
+       would lie over the ones beside this */
+    if(miniHeld||matchArm) return null;
     var el=activeTextEditable(); if(!el) return miniBoxAlone();
     var sel=window.getSelection();
     if(!sel||!sel.rangeCount) return null;
@@ -597,6 +600,10 @@
        the selection was made towards (the end, for Select all). */
     var mv=miniView(),view=mv.box;
     miniOwn=mv.own;
+    /* nothing of it in view (a board moved, a slide zoomed in): no bar
+       at the window's edge for it */
+    if(rr.right<=view.left||rr.left>=view.right||rr.bottom<=view.top
+       ||rr.top>=view.bottom){miniHide();return;}
     if(rr.top<view.top||rr.bottom>view.bottom){
       var vis=[].slice.call(r.getClientRects()).filter(function(x){
         return x.width&&x.bottom>view.top&&x.top<view.bottom;});
@@ -606,9 +613,6 @@
           &&sel.focusOffset===r.endOffset);
         rr=fwd?vis[vis.length-1]:vis[0];
       }
-      /* in a logbook, words scrolled out of sight take it with them: it
-         would stand at the view's edge over another page */
-      else if(isLogbook()){miniHide();return;}
     }
     var bar=$('#edit-tools');
     var floor=bar?bar.getBoundingClientRect().bottom+4:0;
@@ -627,8 +631,15 @@
       if(ln.bottom<rr.top||ln.top>rr.bottom) ln=rr;
       var bw=bb.offsetWidth,bh=bb.offsetHeight;
       var bt=ln.top-bh-6;
-      if(bt<floor) bt=ln.bottom+6;
+      /* words over several lines: above their last line is on the words
+         themselves, so it goes under that line */
+      if(bt<floor||(ln.top>rr.top+4&&lines.length>1)) bt=ln.bottom+6;
       var bl=(atEnd?ln.right:ln.left)-bw/2;
+      /* clear of the handle that turns the box, on a narrow one */
+      var turn=stage.querySelector('.annot-layer .an-item.sel>.an-rotate');
+      var tr=turn&&turn.getBoundingClientRect();
+      if(tr&&tr.width&&bl<tr.right+4&&bl+bw>tr.left-4
+         &&bt<tr.bottom+2&&bt+bh>tr.top-2) bl=tr.right+6;
       var edge0=mv.own?8:view.left+4;
       bl=Math.max(Math.max(8,edge0),Math.min(bl,window.innerWidth-bw-8));
       bt=Math.max(Math.max(8,floor),Math.min(bt,window.innerHeight-bh-8));
@@ -689,6 +700,17 @@
       if(!t||!t.closest||!t.closest('.annot-layer')) return;
       if(!activeTextEditable()) miniHide();
     },true);
+    /* Shift or Ctrl held, the next press adds an object to the selection:
+       the bar lets that press through to whatever lies under it */
+    function aside(e){
+      var on=!!(e.shiftKey||e.ctrlKey||e.metaKey)&&!activeTextEditable()
+        &&!(miniEl&&miniEl.contains(document.activeElement));
+      [miniEl,miniBub].forEach(function(b){
+        if(b) b.classList.toggle('mini-aside',on);});
+    }
+    document.addEventListener('keydown',aside,true);
+    document.addEventListener('keyup',aside,true);
+    window.addEventListener('blur',aside);
     /* a press on a logbook's page holds the bar back until it is let go */
     document.addEventListener('mousedown',function(e){
       if(e.button!==0||!stage||!stage.contains(e.target)||!isLogbook()) return;

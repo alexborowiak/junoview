@@ -29,7 +29,7 @@ def test_the_keys_and_the_rows(out):
     keys = out.split("  document.addEventListener('keydown',function(e){\n"
                      "    if(picking>=0){")[1]
     assert keys.index("if(copyLook()) toast(") \
-        < keys.index("var nc=copySel();")          # before plain Ctrl+C
+        < keys.index("nc=nt?0:copySel();")         # before plain Ctrl+C
     assert keys.index("if(pasteLookWanted()){") \
         < keys.index("if(!clipBuf.length){")       # before paste in place
     assert "row('Copy look','Ctrl+Shift+C',function(){" in out

@@ -513,8 +513,8 @@ def test_it_can_be_found_by_name():
     js = assets.deck_js()
     assert "'ot-group'" not in js
     assert "'ot-plus':'open new tab recent notebook presentation" in js
-    assert ("['#ot-plus','#pr-plus'].forEach(function(id){\n"
-            "      add($(id),'Open files',null,null);});") in js
+    # one row for Open, whichever of the two buttons is up
+    assert "add(op&&cmdLive(op)?op:$('#pr-plus'),'Open files',null,null);" in js
 
 
 def test_along_the_top_a_group_is_drawn_the_way_chrome_draws_one():

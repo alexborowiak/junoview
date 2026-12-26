@@ -28,9 +28,11 @@ def test_it_searches_the_documents_own_text():
     # the term is looked for first; only a node holding it climbs its
     # ancestors, so there is no filter callback per text node
     assert "    var walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);" in app
-    # never inside a script, a style or an input
-    assert ("  var FIND_SKIP={SCRIPT:1,STYLE:1,SVG:1,CANVAS:1,TEXTAREA:1,"
-            "INPUT:1};") in app
+    # never inside a script, a style, an input or a button of Junoview's own
+    skip = app.split("  var FIND_SKIP={")[1].split("};")[0]
+    for tag in ("SCRIPT", "STYLE", "svg", "CANVAS", "TEXTAREA", "INPUT",
+                "BUTTON"):
+        assert f"{tag}:1" in skip, tag
     # ...and never inside a mark it has already made
     assert ("        if(p2.classList&&p2.classList.contains('jv-hit'))"
             " return true;") in app

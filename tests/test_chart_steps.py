@@ -214,16 +214,25 @@ def _bars(ys, cats=None, s="North", w=20, **k):
 
 
 def _line(ys, cats=None, s="North"):
+    """a drawing of a line; None is a blank, and breaks it"""
     cats = cats or [f"c{i}" for i in range(len(ys))]
-    pts = [(20 + i * 40, 100 - y * 10) for i, y in enumerate(ys)]
+    pts = {i: (20 + i * 40, 100 - y * 10) for i, y in enumerate(ys)
+           if y is not None}
+    runs = [[]]
+    for i in range(len(ys)):
+        if i in pts:
+            runs[-1].append(i)
+        else:
+            runs.append([])
     b = _bars([], cats)
-    b["marks"] += [{"t": "polyline", "m": "l", "s": s, "cl": 1,
-                    "on": list(range(len(ys))),
-                    "a": {"points": " ".join(f"{x},{y}" for x, y in pts),
-                          "stroke": "#0000ff", "fill": "none"}}]
+    b["marks"] += [{"t": "polyline", "m": "l", "s": s, "cl": 1, "on": on,
+                    "a": {"points": " ".join("{},{}".format(*pts[i])
+                                             for i in on),
+                          "stroke": "#0000ff", "fill": "none"}}
+                   for on in runs if on]
     b["marks"] += [{"t": "circle", "m": "v", "s": s, "c": i, "cl": 1,
                     "a": {"cx": str(x), "cy": str(y), "r": "3",
-                          "fill": "#0000ff"}} for i, (x, y) in enumerate(pts)]
+                          "fill": "#0000ff"}} for i, (x, y) in pts.items()]
     return b
 
 
@@ -309,6 +318,61 @@ def test_a_longer_line_grows_out_of_where_it_stopped():
     assert pts(line[2]) == [(20, 80), (60, 60), (100, 10), (140, 90)]
 
 
+def _runs(a, b, tag="polyline"):
+    """each piece of the line as (from, to, how much of it shows at the
+    start and at the end), its points by their categories and values"""
+    def pts(at):
+        return [((x - 20) / 40, (100 - y) / 10) for x, y in (
+            map(float, p.split(",")) for p in at["points"].split())]
+    return [(pts(i["a"][0]), pts(i["a"][2]),
+             (float(i["a"][0].get("opacity", 1)),
+              float(i["a"][2].get("opacity", 1))))
+            for i in _of(_tween(a, b), tag)]
+
+
+def test_a_gap_in_a_line_stays_a_gap():
+    got = _runs(_line([2, 4, None, 6, 8]), _line([3, 5, None, 7, 9]))
+    assert got == [([(0, 2), (1, 4)], [(0, 3), (1, 5)], (1, 1)),
+                   ([(3, 6), (4, 8)], [(3, 7), (4, 9)], (1, 1))]
+
+
+def test_a_line_parts_where_a_gap_comes_and_joins_where_one_goes():
+    whole, parted = [2, 4, 5, 6, 8], [3, 5, None, 7, 9]
+    for back in (False, True):
+        a, b = (parted, whole) if back else (whole, parted)
+        got = _runs(_line(a), _line(b))
+        ends = [(f, t) for f, t, seen in got if seen == (1, 1)]
+        # what is on either side of it moves as it would have
+        assert ends == [([(i, a[i]) for i in on], [(i, b[i]) for i in on])
+                        for on in ((0, 1), (3, 4))]
+        # and the piece across it is only on the drawing that has no gap
+        over = [(f, seen) for f, _t, seen in got if seen != (1, 1)]
+        assert over == [([(1, 4), (2, 5), (3, 6)],
+                         (0, 1) if back else (1, 0))]
+
+
+def test_a_gap_may_move():
+    a, b = [1, None, 3, 4, 5], [1, 2, 3, None, 5]
+    got = _runs(_line(a), _line(b))
+    stays = [f for f, t, seen in got if seen == (1, 1)]
+    assert stays == [[(0, 1)], [(2, 3)], [(4, 5)]]
+    assert [(f, s) for f, t, s in got if s != (1, 1)] == [
+        ([(2, 3), (3, 4), (4, 5)], (1, 0)),
+        ([(0, 1), (1, 2), (2, 3)], (0, 1))]
+
+
+def test_every_piece_of_a_new_line_comes_from_its_own_bars():
+    got = _runs(_bars([2, 4, 5, 6, 8]), _line([2, 4, None, 6, 8]))
+    assert [(f, t) for f, t, _seen in got] == [
+        ([(0, 2), (1, 4)], [(0, 2), (1, 4)]),
+        ([(3, 6), (4, 8)], [(3, 6), (4, 8)])]
+    # and going back, each goes to its own
+    got = _runs(_line([2, 4, None, 6, 8]), _bars([1, 3, 5, 5, 7]))
+    assert [(f, t) for f, t, _seen in got] == [
+        ([(0, 2), (1, 4)], [(0, 1), (1, 3)]),
+        ([(3, 6), (4, 8)], [(3, 5), (4, 7)])]
+
+
 def test_a_number_counts_and_other_words_change_over():
     def t(x):
         return {"cats": [], "log": "", "clip": None, "marks": [
@@ -322,6 +386,10 @@ def test_a_number_counts_and_other_words_change_over():
     assert r[0][2] == "Sales in 2015" and r[0][4] == "Sales in 2020"
     assert words("1,000", "3,000")[0][2] == "2,000"
     assert words("10%", "20%")[0][2] == "15%"
+    # a power of ten is one number, not two, written as its size asks
+    assert words("4e9", "2e10") == [["4e9", "5e9", "1.2e10", "1.9e10", "2e10"]]
+    assert words("-2e7", "2e7")[0][2] == "0"
+    assert words("0.002", "2e-6")[0][2:] == ["0.001", "0.000127", "2e-6"]
     # one is gone before the other is there
     two = _tween(t("Apples"), t("Pears"), (0, 0.25, 0.48, 0.75, 1))
     a, b = ([float(at["opacity"]) for at in i["a"]] for i in two)

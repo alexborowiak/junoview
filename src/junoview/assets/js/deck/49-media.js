@@ -274,10 +274,24 @@
     if(info.poster) a.poster=info.poster;
     if(name) a.name=String(name).replace(/\.[A-Za-z0-9]+$/,'');
     s.annots=s.annots||[];
-    s.annots.push(a);
+    /* in an empty panel, as a picture is; else clear of what is there */
+    var p=isLogbook()?null:panelWaiting('picture'),
+      i=p?s.annots.indexOf(p):-1;
+    if(i>=0&&(kind==='audio'||!info.w)) i=-1;
+    if(i>=0){
+      var k=Math.min(p.w/w,p.h/h),pp=anchorPos(p,p.w,p.h);
+      a.w=w*k;a.h=h*k;
+      a.x=pp.x+(p.w-a.w)/2;a.y=pp.y+(p.h-a.h)/2;
+      ['slot','anim','out','focus','paths','lid','oid','zk']
+        .forEach(function(n){if(p[n]!=null) a[n]=p[n];});
+      s.annots[i]=a;
+    } else {
+      var at=freeSpot(a.x,a.y,w,h);a.x=at.x;a.y=at.y;
+      s.annots.push(a);i=s.annots.length-1;
+    }
     markDirty();
     setTool('select');
-    if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
+    if(l){renderAnnots(l,s);selectAnnot(l,i);}
   }
   /* a file from the Insert button, a drop, or the pptx importer */
   function placeMediaFile(file){

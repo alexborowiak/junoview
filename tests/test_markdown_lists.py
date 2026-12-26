@@ -71,7 +71,7 @@ def test_a_numbered_list_under_raw_html_is_a_list_too():
     """The rule bullets already had: <b>Title</b> straight above the
     list leaves the list a list."""
     assert md_to_html("<b>Steps</b>\n1. one\n2. two") \
-        == "<b>Steps</b><ol><li>one</li><li>two</li></ol>"
+        == "<p><b>Steps</b></p><ol><li>one</li><li>two</li></ol>"
 
 
 def test_a_numbered_line_ends_a_table_only_from_1():

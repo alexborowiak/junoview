@@ -530,6 +530,8 @@
     if(id==='exclaim') return 'Exclamation mark';
     if(id==='question') return 'Question mark';
     n=shpName(id);
+    var ic=!n&&typeof lineIcon==='function'&&lineIcon(id);
+    if(ic) return ic[1];
     if(!n) SHAPE_LIST.forEach(function(p){if(p[0]===id) n=p[1];});
     return n||'Shape';
   }

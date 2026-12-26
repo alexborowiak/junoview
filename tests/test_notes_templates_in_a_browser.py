@@ -276,8 +276,13 @@ def test_templates_daily_and_typed_and_a_quick_note(browser, site, tmp_path):
     time.sleep(.6)
     assert pg.evaluate("SemApp.deckState().name") == "talk"
     assert any("Ring the workshop" in n.get("text", "") for n in _notes(pg))
+    # a line about to be drawn on the slide does not shut the note over it
+    ribbon_click(pg, "#dc-line")
+    assert pg.evaluate("document.querySelector('#dc-line')"
+                       ".getAttribute('aria-pressed')") == "true"
     click(pg, "#ot-note")
     time.sleep(.5)
+    assert not errors, errors[0][:300]
     pg.keyboard.type("Book the room")
     # a press outside keeps it
     pg.mouse.click(30, 700)

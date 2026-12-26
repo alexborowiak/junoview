@@ -170,8 +170,8 @@ def test_build_web_emits_the_offline_installable_app():
         assert f'<meta name="junoview-build" content="{version}">' in idx
         assert f"window.__jvBuild='{version}';" in runtime
         assert "addEventListener('controllerchange'" in runtime
-        assert "if(!hadWorker) return;" in runtime
-        assert "window.__jvUpdateBar=function(){" in runtime
+        assert "if(!hadWorker){hadWorker=true;return;}" in runtime
+        assert "window.__jvUpdateBar=function(says){" in runtime
         assert "bar.id='jv-newbuild';" in runtime
         # ...and app boot shows an update that arrived before the body
         from junoview import assets

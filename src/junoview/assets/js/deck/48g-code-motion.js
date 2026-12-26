@@ -59,7 +59,7 @@
     '})('].join('\n');
   var CDM_PY=[
     'def _jv_motion(J):',
-    '    import json, math, types',
+    '    import json, math, sys, types',
     '    f = globals().get("frame")',
     '    if not callable(f):',
     '        raise NameError("Write a function called frame: def frame(t, o): return dict(x=20 * t)")',
@@ -90,7 +90,7 @@
     '                         else num(v["scale"], "scale", t) if "scale" in v and k.startswith("scale")',
     '                         else no[k] for k in K])',
     '        out.append(rows)',
-    '    print(J["mark"] + json.dumps(out))',
+    '    getattr(sys.stdout, "whole", print)(chr(10) + J["mark"] + json.dumps(out))',
     '_jv_motion(__import__("json").loads('].join('\n');
   function cdmProgram(lang,src,job){
     var j={keys:CDM_KEYS,mark:CDM_MARK,count:job.count,dur:job.dur,
@@ -552,14 +552,15 @@
     body.appendChild(lg);
   }
   function cdmKey(e,ta,go){
-    e.stopPropagation();
     var mod=e.ctrlKey||e.metaKey;
-    if(e.key==='Escape'){e.preventDefault();ta.blur();return;}
+    if(e.key==='Escape'){
+      e.preventDefault();e.stopPropagation();ta.blur();return;}
     if(mod&&!e.altKey&&(e.key==='s'||e.key==='S')){
-      e.preventDefault();cdmFlush();
+      e.preventDefault();e.stopPropagation();cdmFlush();
       var sb=$('#dc-save'); if(sb) sb.click();
       return;
     }
+    keysHeld(e);
     if(e.key==='Enter'&&(e.shiftKey||mod)&&!e.altKey){
       e.preventDefault();cdmFlush();go();return;}
     scrTypeKey(e,ta,cdmLang);

@@ -179,12 +179,15 @@
     /* edited here, with a change still to write: this window's stands */
     if(winHold===pres.name&&draftT) return;
     var nm=pres.name,c=cur,d=loadDraft(nm);
-    if(!d&&roTicked(nm)&&savedByName(nm)) d=normPres(deep(savedByName(nm)));
+    /* no draft: in the app, the project has it as it was last saved
+       (winSavedIn) */
+    var kept=!d&&(APP.mode==='app'||roTicked(nm))?savedByName(nm):null;
+    if(kept) d=normPres(deep(kept));
     if(!d) return;
     winBusy=true;winReloadAt=Date.now();
     try{
       cancelDraftWrite();
-      pres=d;source='draft';
+      pres=d;source=kept&&APP.mode==='app'?'saved':'draft';
       selAnnot=null;selSet=[];
       histReset();
       if(typeof mediaWarm==='function') mediaWarm(pres);
@@ -215,6 +218,21 @@
     }
     /* references to another file read their numbers again */
     if(typeof refOtherChanged==='function') refOtherChanged(name);
+    winRedrawSoon();
+  }
+  /* saved to the project file in another window: the project's copy here
+     is that one, and the draft it was made from is done with */
+  function winSavedIn(m){
+    projSeen[m.name]=Math.max(projSeen[m.name]||0,+m.rev||0);
+    var d=null;
+    if(m.json){try{d=normPres(JSON.parse(m.json));}catch(e){}}
+    if(!d||d.name!==m.name) return;
+    var at=-1;
+    projectPres.forEach(function(p,i){if(p&&p.name===m.name) at=i;});
+    if(at<0) projectPres.push(d); else projectPres[at]=d;
+    delete DRAFTS[m.name];
+    if(pres&&pres.name===m.name&&winHold!==m.name&&!draftT) winReloadSoon();
+    if(typeof refOtherChanged==='function') refOtherChanged(m.name);
     winRedrawSoon();
   }
   function winDelIn(name){
@@ -324,6 +342,7 @@
       if(m.deck&&m.deck===winHold) winGive();
     } else if(m.t==='draft') winDraftIn(m.name,m.json);
     else if(m.t==='del') winDelIn(m.name);
+    else if(m.t==='saved') winSavedIn(m);
     else if(m.t==='blob'){
       if(typeof projBlobs!=='undefined') delete projBlobs[m.id];
       winPageSig='';winRedrawSoon();
@@ -386,11 +405,9 @@
         if(t==='dblclick'||t==='contextmenu') e.preventDefault();
       });
     });
-    sh.addEventListener('click',function(){
-      var b=$('#win-bar-take');
-      if(b) try{b.focus();}catch(e){}
-      winRefuse();
-    });
+    /* Edit here is not given the focus: the space or Enter of words typed
+       at the page would press it, and take the file from the other window */
+    sh.addEventListener('click',function(){winRefuse();});
     slideEl.appendChild(sh);
     return true;
   }

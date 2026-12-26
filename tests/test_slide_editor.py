@@ -850,13 +850,11 @@ def test_stacking_order_acts_on_the_whole_selection(out):
     every one of these is an array move. Each acts on the whole selection,
     so bringing a group to the front brings every member.
 
-    idxs[0] is the lowest selected index, so every item below it is in
-    `rest`, which makes idxs[0] exactly the insertion point that leaves the
-    block where it is. One step is one either side of that.
+    One step moves each past its own neighbour (zOrder, run in
+    test_turned_boxes_and_lines.py).
     """
     assert "function zReorder(front,step){" in out
-    assert "var at0=idxs[0];" in out
-    assert "?(front?Math.min(rest.length,at0+1):Math.max(0,at0-1))" in out
+    assert "s.annots=zOrder(before,idxs,front,step);" in out
     # the selection is a set of indices, so it has to be rebuilt after
     assert "selSet=moved;selAnnot=moved[moved.length-1];" in out
 
@@ -1219,7 +1217,7 @@ def test_locking_comes_in_two_strengths(out):
     assert "function lockedAll(a){return lockMode(a)==='all';}" in out
     assert "function pinned(a){return !!lockMode(a);}" in out
     # movement: both locks pin
-    assert "var m=(s.annots||[])[i];return m&&!pinned(m);" in out
+    assert "return m&&!pinned(m)&&!stays(m);" in out
     assert "var a=s.annots[i]; if(!a||pinned(a)) return;   /* no nudge */" \
         in out
     assert "if(!a||a.k!=='arrow'||pinned(a)) return;" in out
@@ -1382,7 +1380,7 @@ def test_find_and_replace_has_a_formatting_half(out):
     assert "var fmtPanel=$('#find-fmt'),mode='text',fmtBuiltFor=null;" in out
     assert "?((s2.annots||[])[selAnnot]||null):null;" in out
     assert "fmtBuiltFor=ref;" in out
-    assert "if(pop.hidden||mode!=='fmt') return;" in out
+    assert "if(mode!=='fmt') return;" in out
     assert "if(fmtRef()===fmtBuiltFor) return;" in out
     # Tidy's duplicate fixer bypasses both selection entry points and
     # explicitly converges. Blank editors do not remove an object on blur,
@@ -2308,7 +2306,10 @@ def test_the_caption_takes_the_figures_width_and_only_that(out):
     assert "function capFollowResize(capA,capO,figO,fig){" in out
     assert "var cw=capO.w?capO.w*(w1/w0):capO.w;" in out
     assert "if(capO.w) capA.w=cw;" in out
-    assert "if(movedAny) capFollowResize(capA,capO,figO,a);" in out
+    # resized alone or with others selected, by the same two calls
+    assert "var cap0=capHold(layer,s,idx);" in out
+    assert "return capHold(layer,s,i,st.idxs);" in out
+    assert "capFollowResize(h.a,h.o,h.fig,s.annots[h.i]);" in out
 
 
 def test_a_figure_number_is_never_stored(out):
@@ -2510,7 +2511,8 @@ def test_a_refreshed_picture_refreshes_its_original_too(out):
     assert "if(r.full&&r.full!==src) keepOriginal(e.a,r.full);" in out
     # a picture that no longer needs an original loses the stale key
     assert "else if(was) delete e.a.okey;" in out
-    assert "if(was&&was!==e.a.okey){try{idbDel(was);}catch(err){}}" in out
+    # Undo brings the picture before back, with the key of its original
+    assert "idbDel(was)" not in out
 
 
 def test_the_powerpoint_export_embeds_the_original(out):

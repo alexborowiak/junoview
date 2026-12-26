@@ -69,8 +69,10 @@ def test_an_unlit_tab_is_as_wide_as_a_lit_one():
     rest = _block(media, ".tab-b{\n    --tab-chip:")
     # out of the flow and faint at rest on a chip of the row's own colour;
     # the name ends before it, by the room the X has on the lit tab
-    assert (".top-tabstrip .tab:not(.current) .tab-t{margin-right:24px;}"
-            in media)
+    # (a tab still current behind Home is not lit)
+    assert "margin-right:24px;" in _block(
+        media, ".top-tabstrip .tab:not(.current) .tab-t,\n"
+        "  body.welcoming .top-tabstrip .tab.current .tab-t,")
     assert "position:absolute;" in rest
     assert "--tab-chip:var(--tab-row,var(--chrome-0,#0b141d));" in rest
     assert "background:var(--tab-chip);" in rest
@@ -99,9 +101,8 @@ def test_tabs_at_side_is_a_button_not_a_tab():
 def test_the_search_gives_up_width_before_the_tabs():
     css = assets.deck_css()
     rule = _block(css, ".deck-qat .rbn-search{")
-    # ...down to where "Search" is whole beside Advanced: a 150px floor
-    # cut it to "Sear"
-    assert "flex:0 4 260px;min-width:168px;" in rule
+    # ...down to where "Search" is whole beside Find & replace
+    assert "flex:0 100000 260px;min-width:192px;" in rule
     # the readout beside it shrinks at the same rate, so neither one
     # holds width while the strip scrolls a tab away
     assert ".deck-qat .deck-status{flex:0 4 34ch;" in css

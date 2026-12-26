@@ -20,7 +20,7 @@ def test_it_is_one_fragment_with_two_doors(out):
 
 
 def test_the_pages_are_the_export_pages_scaled_to_the_window(out):
-    assert "    var root=buildPrintRoot({frames:true});" in out
+    assert "    var root=buildPrintRoot({frames:true,nolinks:1});" in out
     # the id goes, so a later print builds its own root without deleting this
     assert "    root.removeAttribute('id');" in out
     assert "    root.classList.add('scroll-root');" in out

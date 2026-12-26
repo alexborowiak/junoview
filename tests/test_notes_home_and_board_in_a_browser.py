@@ -1356,3 +1356,62 @@ def test_show_lists_only_the_places_in_use(browser, site, tmp_path):
                        ".map(c=>c.dataset.id)") == ["a1"]
     assert not errors, errors
     ctx.close()
+
+
+def test_cut_and_paste_on_the_ribbon_are_the_words_being_written(
+        browser, site, tmp_path):
+    """in the note, in an item of its list, and with no words highlighted:
+    never the slide a notes page keeps under it, which Undo stuck on"""
+    ctx, pg, errors = _page(browser, site, tmp_path)
+    ctx.grant_permissions(["clipboard-read", "clipboard-write"],
+                          site.rstrip("/"))
+    old = set(_notes(pg))
+    _files(pg, False)
+    pg.keyboard.press("l")
+    time.sleep(.5)
+    pg.keyboard.type("milk eggs")
+    pg.keyboard.press("Control+Shift+ArrowLeft")
+    _press(pg, "#hm-cut")
+    item = "document.querySelector('#deck-notes .jn-ed .jn-it-t').textContent"
+    assert pg.evaluate(item).strip() == "milk"
+    _press(pg, "#hm-paste")
+    pg.wait_for_function(f"{item}==='milk eggs'", timeout=5000)
+    # nothing highlighted: said, and nothing taken
+    pg.keyboard.press("End")
+    _press(pg, "#hm-cut")
+    assert "Highlight words" in pg.inner_text("#deck-toast")
+    assert pg.evaluate(item) == "milk eggs"
+    pg.keyboard.press("Escape")
+    time.sleep(.5)
+    assert len(set(_notes(pg)) - old) == 1
+    pg.keyboard.press("Control+z")
+    time.sleep(.5)
+    assert set(_notes(pg)) == old
+    pg.keyboard.press("Control+y")
+    time.sleep(.5)
+    assert len(set(_notes(pg)) - old) == 1
+    assert not errors, errors
+
+
+def test_size_and_clear_with_only_a_caret_in_a_note(browser, site, tmp_path):
+    """A+ takes the word at the caret and typing goes on after it; between
+    words the size is for what is typed next; Clear takes its line back."""
+    _ctx, pg, errors = _page(browser, site, tmp_path)
+    _files(pg, False)
+    pg.keyboard.press("c")
+    pg.wait_for_function("""() => document.activeElement.matches(
+      '#deck-notes .jn-ed .an-tx')""", timeout=15000)
+    pg.keyboard.type("ice one")
+    _press(pg, "#fmt-bigger")
+    pg.keyboard.type(" two")
+    pg.keyboard.press("Enter")
+    _press(pg, "#fmt-bigger")
+    pg.keyboard.type("three")
+    big = """() => [...document.querySelectorAll('#deck-notes .jn-ed .an-tx p')]
+      .map(p => [p.textContent, [...p.querySelectorAll('span')]
+        .filter(s => s.style.fontSize).map(s => s.textContent).join('')])"""
+    assert pg.evaluate(big) == [["ice one two", "one two"],
+                                ["three", "three"]]
+    _press(pg, "#fmt-clear")
+    assert pg.evaluate(big) == [["ice one two", "one two"], ["three", ""]]
+    assert not errors, errors

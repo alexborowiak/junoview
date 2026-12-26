@@ -39,9 +39,14 @@ _FAKE_MATHJAX = r"""
       if(!p||p.closest('pre,code,script,style,textarea,mjx-container'))
         return;
       if(!/\$[^$]+\$/.test(n.nodeValue)) return;
-      var c=document.createElement('mjx-container');
-      c.textContent=n.nodeValue.replace(/\$/g,'');
-      n.parentNode.replaceChild(c,n);
+      var f=document.createDocumentFragment();
+      n.nodeValue.split(/(\$[^$]+\$)/).forEach(function(t,i){
+        if(i%2){
+          var c=document.createElement('mjx-container');
+          c.textContent=t.slice(1,-1);f.appendChild(c);
+        } else if(t) f.appendChild(document.createTextNode(t));
+      });
+      n.parentNode.replaceChild(f,n);
     });
   }
   window.MathJax={

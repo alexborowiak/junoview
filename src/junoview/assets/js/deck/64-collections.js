@@ -369,7 +369,7 @@
   /* ---- saying so, on the document side -------------------------------- */
   function colToast(msg,acts){
     var t=$('#doc-toast'); if(!t){toast(msg);return;}
-    t.textContent=msg+' ';
+    t.textContent=msg+' ';delete t.dataset.col;
     (acts||[]).forEach(function(a){
       var b=document.createElement('button');
       b.type='button';b.className='toast-act';b.textContent=a[0];
@@ -384,6 +384,7 @@
     if(!n){colToast('Already in “'+name+'”');return;}
     colToast((what||(n+' cell'+(n===1?'':'s')))+' added to “'
       +name+'”.',[['Open',function(){openCollection(name);}]]);
+    var t=$('#doc-toast'); if(t) t.dataset.col=name;
   }
   /* ---- The Collect menu ----
      One small menu for every entry point: a cell's Collect, the Filters
@@ -488,8 +489,10 @@
     if(top+mh>window.innerHeight-8)
       top=Math.max(8,r.top-4-mh);
     m.style.top=Math.round(top)+'px';
-    m.style.left=Math.round(Math.max(6,Math.min(r.left,
-      window.innerWidth-mw-6)))+'px';
+    /* the page's own right edge: its scrollbar's room is not painted on */
+    m.style.left=Math.round(Math.max(6,Math.min(r.left,Math.min(
+      window.innerWidth,document.body.getBoundingClientRect().right)
+      -mw-6)))+'px';
     var first=m.querySelector('.col-menu-row');
     if(first) try{first.focus({preventScroll:true});}
       catch(e){first.focus();}
@@ -525,7 +528,12 @@
   }
   function colCollectShowing(btn){
     var s=colShowingCards();
-    if(!s){colToast('Open a notebook first');return;}
+    if(!s){
+      colToast('Collect showing adds the cells a notebook is showing.',
+        [['Open a notebook',function(){
+          var A=window.SemApp||{}; if(A.openPop) A.openPop(null,'nb');}]]);
+      return;
+    }
     if(!s.cards.length){colToast('Nothing is showing to collect');return;}
     var k=s.cards.length;
     colMenu(btn,{head:'Add '+k+' cell'+(k===1?'':'s')+' to',
@@ -550,6 +558,11 @@
     if(!deckEl.hidden) closeDeck();
     notePresentationOpen(name);
     colShow();
+    /* "3 cells added. Open", said of this one: it is open now, and the
+       toast would lie over its boxes */
+    var t=$('#doc-toast');
+    if(t&&!t.hidden&&t.dataset.col===name&&t.querySelector('.toast-act'))
+      t.hidden=true;
   }
   function colShell(name){
     var A=window.SemApp||{};
@@ -764,6 +777,32 @@
     nt.addEventListener('dblclick',function(){colEditNote(c,it,model);});
     return c;
   }
+  /* Words being typed into an item are in its model as they are typed, so
+     drawing the collection again keeps them, and are saved when the typing
+     pauses, the box is left or the page goes (colWordsKeep, colBoot). Not
+     through liveEds: the editor is in view mode behind a collection's tab,
+     and flushes nothing there. The function returned puts the item back as
+     it was before the typing, and says whether the words had been saved by
+     then. */
+  var colWordsKeep=null;
+  function colWordsLive(ta,it,model){
+    var was=it.md,said=ta.value,stored=false,t=null;
+    function keep(){
+      clearTimeout(t);
+      if(ta.value===said) return;
+      said=ta.value;stored=true;colSaveQuiet(model);
+    }
+    ta.addEventListener('input',function(){
+      it.md=ta.value;clearTimeout(t);t=setTimeout(keep,600);});
+    ta.addEventListener('blur',keep);
+    colWordsKeep=keep;
+    return function(){
+      clearTimeout(t);said=ta.value;
+      if(colWordsKeep===keep) colWordsKeep=null;
+      if(was==null) delete it.md; else it.md=was;
+      return stored;
+    };
+  }
   function colEditNote(card,it,model){
     if(card.querySelector('.col-edit')) return;
     var body=card.querySelector('.cardbody');
@@ -773,7 +812,7 @@
     ta.value=it.md||'';ta.rows=Math.max(4,Math.min(18,
       String(it.md||'').split('\n').length+2));
     ta.setAttribute('aria-label','Your note, in Markdown');
-    ta.placeholder='Write in Markdown: **bold**, *italic*, - lists, '
+    ta.title='Write in Markdown: **bold**, *italic*, - lists, '
       +'# headings, `code`';
     var row=document.createElement('div');row.className='col-edit-row';
     var save=document.createElement('button');save.type='button';
@@ -786,8 +825,9 @@
     box.appendChild(ta);box.appendChild(row);
     if(nt) nt.hidden=true;
     body.appendChild(box);
-    var was=it.md||'',bx=null;
+    var was=it.md||'',bx=null,back=colWordsLive(ta,it,model);
     function done(keep){
+      var stored=back();
       if(bx) bx.classList.remove('col-editing');
       if(keep){it.md=ta.value;colCommit(model);return;}
       /* a new note left empty is not left behind */
@@ -797,6 +837,7 @@
         if(w.parent&&!w.parent.under.length) delete w.parent.under;
         colCommit(model);return;
       }
+      if(stored) colSaveQuiet(model,true);
       colRefresh(model.name);
     }
     save.addEventListener('click',function(e){e.stopPropagation();done(true);});
@@ -827,7 +868,15 @@
        where they were pushed); the focus scrolls the editor into view. */
     bx=sh&&sh._cv&&card.closest('.col-box');
     if(bx){colFront(sh._cv,bx);bx.classList.add('col-editing');}
+    if(bx) colEditSee(sh._cv,model,it.id);
     ta.focus();
+  }
+  /* words are written at a size you can read: zoomed out (Fit all puts a
+     long collection at 35%), the canvas goes to 100% at the box */
+  function colEditSee(cv,model,id){
+    if(cv.z>=0.75) return;
+    colZoomAt(cv,1);
+    colBringIntoView(model.name,id,{instant:true,quiet:true});
   }
   /* where an item sits: its list and its place in it */
   function colWhere(model,id){
@@ -3425,6 +3474,9 @@
     var cs=$('#ab-collect');
     if(cs) cs.addEventListener('click',function(e){
       e.stopPropagation();colCollectShowing(cs);});
+    /* before the editor's own last write (20-notes-and-tables.js) */
+    window.addEventListener('pagehide',function(){
+      if(colWordsKeep) colWordsKeep();},true);
     /* a run of arrow-key moves ends, and is kept as its own step, before
        the next pointer press or other key can change the collection
        (colNudgeSoon) */
@@ -3468,6 +3520,8 @@
          ||t.isContentEditable) return;
       if(colMenuEl||document.querySelector('.col-pick')) return;
       e.preventDefault();
+      /* what a toast still offers to undo may be undone by this */
+      docToastAway();
       colNudgeFlushAll();
       /* a box held by the pointer is let go where it was first: the
          undo is of what was done before it */

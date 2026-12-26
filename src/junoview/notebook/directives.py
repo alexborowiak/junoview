@@ -29,7 +29,8 @@ def is_directive_line(line: str) -> bool:
     return bool(_DIRECTIVE_RE.match(line) or _SHORT_RE.match(line))
 
 
-HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*$")
+#: The closing #s of `## Title ##` stand apart: the one in `## C#` is its own.
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")
 
 
 # a raw HTML heading that opens a markdown cell, e.g.
@@ -43,12 +44,27 @@ _HTML_HEADING_RE = re.compile(
 _TAG_RE = re.compile(r"<[^>]+>")
 
 
+#: `<a id="methods"></a>`: a place a link goes to, with nothing to see
+_ANCHOR_RE = re.compile(
+    r"<a\s+(?:id|name)\s*=\s*[\"']?([^\"'\s>]+)[\"']?\s*(?:/>|>\s*</a\s*>)",
+    re.IGNORECASE)
+
+
+def anchors_in(text: str) -> tuple[list[str], str]:
+    """The names of the bare anchors in ``text``, and it without them."""
+    return _ANCHOR_RE.findall(text), _ANCHOR_RE.sub("", text)
+
+
 def _lead_heading(source: str) -> tuple[int, str, str] | None:
     """Detect a heading at the very start of a markdown cell — a Markdown ATX
     heading (`## Title`) or a raw HTML heading (`<h2 ...>Title</h2>`). Returns
     (level, plain_title, rest_after_heading), or None when the cell does not
     open with a heading."""
     stripped = source.strip()
+    lead = _ANCHOR_RE.match(stripped)
+    while lead:                          # an anchor above its heading
+        stripped = stripped[lead.end():].strip()
+        lead = _ANCHOR_RE.match(stripped)
     if not stripped:
         return None
     first = stripped.splitlines()[0]

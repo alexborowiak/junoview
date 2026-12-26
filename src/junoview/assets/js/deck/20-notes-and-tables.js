@@ -26,7 +26,7 @@
       var ttl=document.createElement('input');
       ttl.className='np-ntitle';ttl.type='text';
       ttl.value=n.title||'';ttl.placeholder='untitled note';
-      ttl.addEventListener('keydown',function(e){e.stopPropagation();});
+      ttl.addEventListener('keydown',keysHeld);
       ttl.addEventListener('input',function(){
         n.title=ttl.value;markDirty();});
       head.appendChild(ttl);
@@ -58,7 +58,7 @@
       var body=document.createElement('textarea');
       body.className='np-nbody';body.value=n.body||'';
       body.placeholder='…';
-      body.addEventListener('keydown',function(e){e.stopPropagation();});
+      body.addEventListener('keydown',keysHeld);
       body.addEventListener('input',function(){
         n.body=body.value;markDirty();});
       row.appendChild(body);
@@ -70,7 +70,7 @@
       var ft=document.createElement('input');
       ft.className='np-ftitle';ft.type='text';
       ft.value=f.title||'';ft.placeholder='folder name';
-      ft.addEventListener('keydown',function(e){e.stopPropagation();});
+      ft.addEventListener('keydown',keysHeld);
       ft.addEventListener('input',function(){
         f.title=ft.value;markDirty();});
       fh.appendChild(ft);
@@ -111,6 +111,7 @@
       host.innerHTML='<div class="selpane-empty">No rehearsals yet.</div>';
       return;
     }
+    /* (`cls` must not be one of the page's own, as .slide is) */
     function line(cls,label,secs,extra){
       var r=document.createElement('div');
       r.className='np-rehrow'+(cls?(' '+cls):'');
@@ -164,7 +165,7 @@
           var sl=pres.slides[i];
           var a=sl&&sl.sid&&st.by[sl.sid];
           var g=slideGoal(sl);
-          var row=line('slide',(i+1)+'. '+(filmText(sl)||'—'),
+          var row=line('of-slide',(i+1)+'. '+(filmText(sl)||'—'),
             a?a.mean:0,
             !a?'not timed'
               :g?((a.mean>g*60?'over ':'under ')+'target '+fmtMins(g))
@@ -247,11 +248,17 @@
       }
     }
   }
+  /* the pane opened by hand is ready to type in: without the caret, words
+     typed next are the slide's shortcuts */
+  function notesCaret(){
+    var t=$('#np-notes');
+    if(t&&t.offsetWidth) try{t.focus({preventScroll:true});}catch(e){}
+  }
   (function(){
     var btn=$('#notes-btn'),pane=$('#notespane');
     if(!btn||!pane) return;
     function set(open){
-      if(open){paneShow('notespane');renderNotesPane();}
+      if(open){paneShow('notespane');renderNotesPane();notesCaret();}
       else paneHide('notespane');
     }
     btn.addEventListener('click',function(e){
@@ -262,7 +269,10 @@
     if(cl) cl.addEventListener('click',function(){set(false);});
     var ta=$('#np-notes');
     if(ta){
-      ta.addEventListener('keydown',function(e){e.stopPropagation();});
+      ta.addEventListener('keydown',keysHeld);
+      /* Escape gives the keys back to the slide */
+      ta.addEventListener('keydown',function(e){
+        if(e.key==='Escape'&&!e.isComposing) ta.blur();});
       /* The words at once, the bookkeeping at most every 300 ms. A whole
          markDirty per keystroke (the readout, the Objects and numbers
          panes, the thumbnail, the draft and autosave timers) competes with
@@ -308,7 +318,7 @@
     }
     var gs=$('#np-goalsec');
     if(gs){
-      gs.addEventListener('keydown',function(e){e.stopPropagation();});
+      gs.addEventListener('keydown',keysHeld);
       gs.addEventListener('input',goalWrite);
       gs.addEventListener('blur',function(){
         if(typeof histPush==='function') histPush();
@@ -316,7 +326,7 @@
     }
     var gi=$('#np-goal');
     if(gi){
-      gi.addEventListener('keydown',function(e){e.stopPropagation();});
+      gi.addEventListener('keydown',keysHeld);
       /* Quiet, and one undo entry on blur, the rule #np-notes above
          follows. Typing "10.5" here would push four whole-deck snapshots
          and the history keeps twenty, so setting times on a few slides
@@ -335,7 +345,7 @@
     });
     var ti=$('#np-total');
     if(ti){
-      ti.addEventListener('keydown',function(e){e.stopPropagation();});
+      ti.addEventListener('keydown',keysHeld);
       /* ...and the whole-talk total beside it, which has the same
          handler and the same defect. Neither branch caught this one. */
       ti.addEventListener('blur',function(){
@@ -368,7 +378,7 @@
     });
     var dn=$('#np-decknotes');
     if(dn){
-      dn.addEventListener('keydown',function(e){e.stopPropagation();});
+      dn.addEventListener('keydown',keysHeld);
       dn.addEventListener('input',function(){
         if(dn.value.trim()) pres.notes=dn.value; else delete pres.notes;
         markDirty();
@@ -1821,7 +1831,14 @@
     var mk=parasMarks(ps),cnt={v:0};
     els.forEach(function(e,i){
       var m=mk[i],css=paraCss(ps[i],m,cnt);
-      if(e.className!=='an-p') e.className='an-p';
+      /* (the space above a logbook's table is its first row's) */
+      var tb=e.getAttribute('data-tbl'),up=tb&&els[i-1],
+        cl=tb&&!(up&&up.nextElementSibling===e&&up.getAttribute('data-tbl')===tb)
+          ?'an-p tbl-first':'an-p';
+      if(e.className!==cl) e.className=cl;
+      /* an equation's number, which its drawn formula shows (refEqPut) */
+      var no=e.getAttribute('data-eqno');
+      if(no) css+='--eqno:'+JSON.stringify(no)+';';
       if((e.getAttribute('style')||'')!==css){
         if(css) e.setAttribute('style',css); else e.removeAttribute('style');}
       var dk=m.k||'';
@@ -2075,6 +2092,59 @@
     while(n&&n.parentNode!==el) n=n.parentNode;
     return (n&&n.nodeType===1&&n.tagName==='P')?n:null;
   }
+  /* Two lines joined by the browser (a key at a line's edge, words
+     highlighted across one deleted, cut or written over): on the words it
+     moves it writes the look their own line gave them, so a heading's stay
+     large in a plain line, and a line joined to a heading is larger still.
+     Called with what is to go, `r`, before that; what it returns, called
+     after, takes off every look neither line's words had. And where whole
+     lines are deleted (`del`), the line they ran up to stays what it was:
+     the browser would give a heading the style of the line above it. */
+  function paraJoinLook(el,r,del){
+    if(!r||r.collapsed) return null;
+    var a=paraAt(el,r.startContainer,r.startOffset),
+      b=paraAt(el,r.endContainer,r.endOffset),had={},stays=null;
+    if(!a||!b||a===b) return null;
+    var before=a.previousElementSibling,after=b.nextElementSibling;
+    if(del&&paraAtStart(a,r.startContainer,r.startOffset)
+       &&!/ data-(tbl|obj|nt)=/.test(b.cloneNode(false).outerHTML)){
+      stays=paraAttrs(b);
+      /* (a page broken before the lines is still broken there) */
+      if(a.getAttribute('data-pb')==='1') stays.pb=1;
+    }
+    function each(p,fn){
+      $$('[style]',p).forEach(function(n){
+        if(n.nodeName==='LB-GAP'||n.closest('[contenteditable="false"]')) return;
+        [].slice.call(n.style).forEach(function(k){
+          fn(n,k,k+':'+n.style.getPropertyValue(k));});
+      });
+    }
+    [a,b].forEach(function(p){each(p,function(n,k,v){had[v]=1;});});
+    return function(){
+      var p=before?before.nextElementSibling:el.firstElementChild;
+      if(stays&&p&&p.nextElementSibling===after&&!paraEmpty(p)
+         &&!p.hasAttribute('data-tbl')) paraAttrsSet(p,stays);
+      for(;p&&p!==after;p=p.nextElementSibling)
+        each(p,function(n,k,v){
+          if(had[v]) return;
+          n.style.removeProperty(k);
+          if(n.getAttribute('style')) return;
+          n.removeAttribute('style');
+          if(n.nodeName!=='SPAN'||n.attributes.length||!n.parentNode) return;
+          while(n.firstChild) n.parentNode.insertBefore(n.firstChild,n);
+          n.parentNode.removeChild(n);
+        });
+    };
+  }
+  /* the words highlighted, deleted by the browser (`del`: that is all, with
+     nothing to go in their place) */
+  function paraDelSel(el,del){
+    var s=window.getSelection(),
+      look=s&&s.rangeCount?paraJoinLook(el,s.getRangeAt(0),del):null,
+      did=document.execCommand('delete',false,null);
+    if(look) look();
+    return did;
+  }
   /* A triple click's line, held to its own paragraph. The browser's runs
      on to the start of the next one, so what is typed over it, or Delete,
      would take that paragraph's break and join the two. */
@@ -2219,6 +2289,27 @@
       var s=window.getSelection();s.removeAllRanges();s.addRange(r);
     }catch(e){}
   }
+  /* A step can leave the caret between two paragraphs (the one it was in
+     went), where what is typed next would be in none. It goes in the one
+     after, or the end of the last; in a table's row, its first cell. */
+  function edSelIn(el){
+    var s=window.getSelection();
+    if(!s||!s.rangeCount||!s.isCollapsed) return;
+    var ps=el.children,n=ps.length,i=s.anchorOffset,r=document.createRange(),
+      at=s.anchorNode;
+    /* (between two cells of a row: the cell a deleted column's gave way to) */
+    if(at.parentNode===el&&at.hasAttribute&&at.hasAttribute('data-tbl')
+       &&at.children.length){
+      r.selectNodeContents(at.children[Math.min(i,at.children.length-1)]);
+      r.collapse(true);s.removeAllRanges();s.addRange(r);
+      return;
+    }
+    if(at!==el) return;
+    if(!n||ps[0].nodeName!=='P') return;
+    var p=ps[Math.min(i,n-1)],td=p.querySelector(':scope>span[data-td]');
+    r.selectNodeContents(td||p);r.collapse(i<n);
+    s.removeAllRanges();s.addRange(r);
+  }
   /* ...and by letters counted from the start of the words. A command that
      changes only the look (bold or a colour from the ribbon) leaves them
      as they were, while the nodes it made, which held the selection, are
@@ -2326,16 +2417,134 @@
     var box=t.content.querySelector('[data-jv-copy="1"]');
     return box?sanitizeRich(box.innerHTML).html:'';
   }
+  /* ---- What copied words point at ----
+     A mark in the words names something kept elsewhere in their file: a
+     citation its source, {{a value}} what it says, a footnote and an
+     endnote their words. The copy carries those too, in the clipboard's own
+     markup, and a paste puts in the ones its file does not have. */
+  function copyNeeds(ps){
+    var h=ps.map(function(p){return p.h;}).join('\n'),n=marksNeed(h)||{};
+    function put(k,id,v){if(v){n[k]=n[k]||{};n[k][id]=v;}}
+    function marks(at,fn){
+      var re=new RegExp('<sup[^>]*\\b'+at+'="([\\w-]+)"','g'),m;
+      while((m=re.exec(h))) fn(m[1]);
+    }
+    if(isLogbook()){
+      marks('data-fn',function(id){put('fn',id,lbFnText(id));});
+      marks('data-en',function(id){put('en',id,lbEnWords(id));});
+    }
+    return Object.keys(n).length?n:null;
+  }
+  /* the sources and values `t` names, null for none: words, or objects
+     and slides copied (their pictures' data left out) */
+  function marksNeed(t){
+    var n={},lib=bibLib();
+    function put(k,id,v){if(v){n[k]=n[k]||{};n[k][id]=v;}}
+    if(typeof t!=='string') t=JSON.stringify(t,function(k,v){
+      return k==='src'||k==='emb'?undefined:v;})||'';
+    citeKeysIn(t).forEach(function(k){put('bib',k,lib[k]);});
+    t.replace(new RegExp(VAL_RE.source,'g'),function(all,nm){
+      put('vals',nm,(valGet(nm)||{}).v);return all;});
+    return Object.keys(n).length?n:null;
+  }
+  /* ...read back off the clipboard, every part checked */
+  function needsRead(html){
+    if(!/data-jv-need=/.test(String(html||''))) return null;
+    var t=document.createElement('template'),o,out={};
+    t.innerHTML=String(html);
+    var box=t.content.querySelector('[data-jv-copy="1"]');
+    try{o=JSON.parse(box.getAttribute('data-jv-need'));}catch(e){return null;}
+    if(!o||typeof o!=='object') return null;
+    function each(k,ok,read){
+      var m=o[k];
+      if(m&&typeof m==='object') Object.keys(m).slice(0,2000).forEach(
+        function(id){
+          var v=ok.test(id)?read(m[id]):null;
+          if(v){out[k]=out[k]||{};out[k][id]=v;}
+        });
+    }
+    function words(v){return typeof v==='string'?v:'';}
+    each('bib',/^[^\s;,\]{}]{1,120}$/,function(v){
+      var e={};
+      if(!v||typeof v!=='object') return null;
+      Object.keys(v).forEach(function(f){
+        if(/^[A-Za-z_-]{1,40}$/.test(f)&&typeof v[f]==='string') e[f]=v[f];});
+      return Object.keys(e).length?e:null;
+    });
+    each('vals',new RegExp('^'+VAL_NAME+'$'),valSay);
+    each('fn',/^[\w-]{1,40}$/,words);
+    each('en',/^[\w-]{1,40}$/,words);
+    return out;
+  }
+  /* the sources and values `n` has and this file has not, put in it. What
+     comes back puts them in and takes them out again, for the undo step */
+  function needsPut(n){
+    var lib=bibLib(),bib={},vals=[],of=pres;
+    Object.keys((n&&n.bib)||{}).forEach(function(k){
+      if(!lib[k]) bib[k]=n.bib[k];});
+    Object.keys((n&&n.vals)||{}).forEach(function(k){
+      if(!valGet(k)&&valList().length+vals.length<VAL_MOST)
+        vals.push({n:k,v:n.vals[k]});});
+    if(!Object.keys(bib).length&&!vals.length) return null;
+    function put(on){
+      if(pres!==of) return;
+      Object.keys(bib).forEach(function(k){
+        if(on) bibOf()[k]=deep(bib[k]); else delete bibOf()[k];});
+      var left=valList().filter(function(x){
+        return !vals.some(function(v){return v.n===x.n;});});
+      if(on) left=left.concat(deep(vals));
+      if(left.length) pres.vals=left; else delete pres.vals;
+      if(typeof citePaneSync==='function') citePaneSync();
+    }
+    put(true);
+    return put;
+  }
+  /* the words of the notes whose marks are in `ps`, in a logbook. A
+     footnote copied within its file is a note of its own */
+  function needsNotes(n,ps){
+    Object.keys((n&&n.fn)||{}).forEach(function(id,i){
+      var to=id;
+      if(lbFnMarked(id)){
+        to='n'+Date.now().toString(36)+'p'+i;
+        ps.forEach(function(p){
+          p.h=p.h.split('data-fn="'+id+'"').join('data-fn="'+to+'"');});
+      }
+      lbFnStore()[to]={t:n.fn[id]};
+    });
+    var en=Object.keys((n&&n.en)||{}).filter(function(id){
+      return !lbEnFind(id,true)&&!ps.some(function(p){
+        return p.st==='en'&&p.h.indexOf('data-en="'+id+'"')>=0;});});
+    if(en.length) ps.after=function(tx){
+      lbEnTake(tx,en.map(function(id){return [id,n.en[id]];}));};
+  }
   function pasteClean(html){
     var ours=pasteOurs(html);
     if(ours) return ours;
     var t=document.createElement('template');t.innerHTML=String(html||'');
     $$('style,script,meta,title,head,link,xml',t.content).forEach(function(n){
       n.remove();});
+    pasteWordLists(t.content);
     pasteStyles(t.content);
     $$('[style],[color]',t.content).forEach(function(n){
       n.removeAttribute('style');n.removeAttribute('color');});
     return sanitizeRich(t.innerHTML).html;
+  }
+  /* Word copies a list as ordinary paragraphs, each with its level in an
+     mso-list style and its marker as words in a span of its own. */
+  function pasteWordLists(root){
+    $$('p[style*="mso-list"]',root).forEach(function(p){
+      var m=/mso-list\s*:\s*l\d+\s+level(\d+)/i.exec(p.getAttribute('style'));
+      var mk=p.querySelector('[style*="mso-list"]');
+      if(!m||!mk||!/ignore/i.test(mk.getAttribute('style'))) return;
+      var w=(mk.textContent||'').replace(/[\s\u00a0]+/g,'');
+      mk.parentNode.removeChild(mk);
+      var n=/^\(?(?:(\d+)|([ivx]+)|([IVX]+)|([a-z])|([A-Z]))([.)])$/.exec(w);
+      p.setAttribute('data-list',!n
+        ?(w==='o'?'circle':w==='\u00a7'?'square':'bullet')
+        :n[1]?(n[6]===')'?'paren':'number')
+        :n[2]?'roman':n[3]?'roman-upper':n[4]?'alpha':'alpha-upper');
+      if(+m[1]>1) p.setAttribute('data-lvl',String(+m[1]-1));
+    });
   }
   /* A web page's or Word's paragraph styles, made ours before the styling
      is stripped: its headings, a Word title, subtitle or quote, a
@@ -2494,9 +2703,9 @@
       /* pasted words that carry effects of their own keep them */
       if(ps.some(function(q){return String(q.h).indexOf('data-tfx')>=0;}))
         tfxRuns(el);
+      if(ps.after) ps.after(el);
       edSelPut({sc:last,so:at1,ec:last,eo:at1});
-    },s.isCollapsed?null:function(){
-      document.execCommand('delete',false,null);});
+    },s.isCollapsed?null:function(){paraDelSel(el);});
     paraDecorate(el);
     if(el.__jvFlush) el.__jvFlush();
   }
@@ -2789,6 +2998,12 @@
     edPush(j,{kind:'op',recs:[],put:put,before:j.sel,after:j.sel});
     j.re.length=0;
   }
+  /* The step just made changed something of the file's too: `put(back)`
+     goes with it, so one Ctrl+Z takes both back. */
+  function edAlso(el,put){
+    var j=el&&el.__jvJ,b=j&&j.st[j.st.length-1];
+    if(b) b.also=put;
+  }
   function edPut(r,fwd){
     if(r.type==='attributes'){
       if(!fwd) r.now=r.t.getAttribute(r.name);
@@ -2830,6 +3045,7 @@
        again first, and drawn again after (Equations drawn while typing) */
     eqOpenAll(el);
     if(top.put){to.push(top);top.put(back);eqSoon();return;}
+    var was=el.innerHTML,idle=false;
     j.mute++;
     try{
       var i;
@@ -2848,6 +3064,9 @@
     /* a table's drawn look, which came back with its old cells */
     if(typeof lbTblDress==='function'&&el.classList.contains('lb-tx'))
       lbTblDress(el,true);
+    if(top.also) top.also(back);
+    else idle=el.innerHTML===was;
+    edSelIn(el);
     edFlush(el);
     j.mute--;
     to.push(top);
@@ -2858,6 +3077,9 @@
        was out of the words: a note's embed, 59b jnTxWire) */
     if(txOwnA(el)) try{el.dispatchEvent(new CustomEvent('jvhistory'));}catch(e){}
     eqSoon();
+    /* a step that comes to nothing (a Delete with nothing after it) is no
+       step: the press goes on to the one before */
+    if(idle&&el.isConnected) edHistory(el,back);
   }
   /* One change to some of the editor's paragraphs: fn(p, i, element) on
      each one's attributes. `loud` is a ribbon command -- a step of the
@@ -2927,16 +3149,19 @@
        &&ae.contentEditable!=='plaintext-only') return ae;
     return null;
   }
-  /* With only a caret in a logbook's words, a command for words (A+, a
-     font, Case, Shift+F3, a link) takes the word the caret is in, as
-     Word's do, never the whole logbook: the word is highlighted here.
-     'word' when one is highlighted now, 'none' when the caret is between
-     words, '' where this does not apply (no caret in a logbook's words). */
+  /* an editor whose words are a document, not a box: a logbook's, a note's */
+  function edIsPage(el){
+    return !!el&&(el.classList.contains('lb-tx')||!!txOwnA(el));
+  }
+  /* With only a caret in such words, a command for words (A+, a font,
+     Case, Shift+F3, a link) takes the word the caret is in, as Word's do,
+     never the whole of them: the word is highlighted here. 'word' when one
+     is highlighted now, 'none' when the caret is between words, '' where
+     this does not apply. */
   var CW_LETTER=/[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF'\u2019_-]/;
   function lbCaretWord(){
-    if(typeof isLogbook!=='function'||!isLogbook()) return '';
     var el=activeTextEditable();
-    if(!el||!el.classList.contains('lb-tx')) return '';
+    if(!edIsPage(el)) return '';
     var sel=window.getSelection();
     if(!sel||!sel.rangeCount||!sel.isCollapsed) return '';
     var r=sel.getRangeAt(0),n=r.startContainer,o=r.startOffset;
@@ -2951,9 +3176,53 @@
     while(a>0&&CW_LETTER.test(t.charAt(a-1))) a--;
     while(b<t.length&&CW_LETTER.test(t.charAt(b))) b++;
     if(a===b) return 'none';
-    var nr=document.createRange();nr.setStart(n,a);nr.setEnd(n,b);
+    var nr=document.createRange(),was=edSelTxt(el);
+    nr.setStart(n,a);nr.setEnd(n,b);
     sel.removeAllRanges();sel.addRange(nr);
+    lbWordAt=was&&{el:el,at:was.a,w:edSelTxt(el)};
     return 'word';
+  }
+  /* The word a caret's command highlighted stays lit, so the command can
+     be pressed again; the next key typed goes in where the caret was, not
+     over the word. */
+  var lbWordAt=null;
+  function lbWordBack(el,e){
+    if(/^(Control|Shift|Alt|Meta)$/.test(e.key)) return;
+    var k=lbWordAt,cmd=e.ctrlKey||e.metaKey;
+    if(cmd&&!/^[vV]$/.test(e.key)) return;
+    lbWordAt=null;
+    if(!(cmd||e.key.length===1
+      ||/^(Enter|Tab|Backspace|Delete|Process)$/.test(e.key))){
+      lbNext=null;return;}
+    var now=k&&k.el===el&&edSelTxt(el);
+    if(now&&now.a===k.w.a&&now.b===k.w.b)
+      edSelTxtPut(el,{a:k.at,b:k.at});
+  }
+  /* A size, a face or a colour set with the caret between words is for the
+     words typed there next: {el, at, size, font, color, hl}. */
+  var lbNext=null;
+  function lbNextAt(el){
+    var n=lbNext,s=n&&n.el===el&&edSelTxt(el);
+    return s&&s.a===s.b&&s.a===n.at?n:null;
+  }
+  function lbNextSet(key,v){
+    var el=activeTextEditable(),s=el&&edSelTxt(el); if(!s) return;
+    var n=lbNextAt(el)||{el:el,at:s.a};
+    n[key]=v;lbNext=n;
+    if(typeof showFmt==='function') showFmt();
+  }
+  /* `txt`: what was just typed */
+  function lbNextTyped(el,txt){
+    var n=lbNext,s=n&&n.el===el&&edSelTxt(el);
+    lbNext=null;
+    if(!s||!txt||s.a!==s.b||s.a!==n.at+txt.length) return;
+    edSelTxtPut(el,{a:n.at,b:s.a});
+    if(!selectionInside(el)) return;
+    if(n.size) sizeSelection(n.size);
+    if(n.font) fontSelection(n.font);
+    if(n.color) colorSelection(n.color);
+    if(n.hl!=null) highlightSelection(n.hl);
+    edSelTxtPut(el,{a:s.a,b:s.a});
   }
   function selectionInside(el){
     var sel=window.getSelection();
@@ -3403,6 +3672,8 @@
     ['#ffb3d1','Pink'],['#ffd08a','Orange']];
   function highlightSelection(col){
     if(lbTblEach(function(){highlightSelection(col);})) return true;
+    /* (a caret in a document's words: its word, or what is typed next) */
+    if(lbCaretWord()==='none'){lbNextSet('hl',col);return true;}
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     histSettle();
@@ -3430,11 +3701,31 @@
     }
     return true;
   }
-  /* the marker row, for the Text colour door and the mini toolbar */
+  /* a stored paragraph's words with one marker behind them all, or with
+     every marker off */
+  function hlWords(h,bg){
+    var t=document.createElement('template');t.innerHTML=h||'';
+    $$('[data-hl]',t.content).forEach(function(n){
+      n.removeAttribute('data-hl');n.style.backgroundColor='';});
+    if(bg&&t.content.textContent){
+      var m=document.createElement('span');
+      m.setAttribute('data-hl','1');m.style.backgroundColor=bg;
+      m.appendChild(t.content);t.content.appendChild(m);
+    }
+    return sanitizeRich(t.innerHTML).html;
+  }
   /* a box selected with nothing highlighted: every word in it, the same
-     rule B, I and U follow */
+     rule B, I and U follow; with several selected, every text box's */
   function highlightBox(col){
     if(activeTextEditable()||typeof selAnnot!=='number') return false;
+    function can(a){return !!a&&a.k==='text'&&!a.md&&!a.maths;}
+    var an=pres.slides[cur].annots||[];
+    if(selSet.filter(function(i){return can(an[i]);}).length>1){
+      var bg=col?(tokVal(col)||col):'';
+      fmtApply(function(a){
+        if(can(a)) parasEdit(a,function(p){p.h=hlWords(p.h,bg);});});
+      return true;
+    }
     var l=stage.querySelector('.annot-layer');
     var nt=l&&l.querySelector('.an-item[data-idx="'+selAnnot+'"] .an-tx');
     if(!nt||!nt._beginEdit) return false;
@@ -3444,6 +3735,7 @@
     nt.blur();
     return ok;
   }
+  /* the marker row, for the Text colour door and the mini toolbar */
   function hlRow(host,compact){
     var row=document.createElement('div');
     row.className='hl-row'+(compact?' hl-compact':'');
@@ -3490,6 +3782,8 @@
   }
   function colorSelection(col){
     if(lbTblEach(function(){colorSelection(col);})) return true;
+    /* (a caret in a document's words: its word, or what is typed next) */
+    if(lbCaretWord()==='none'){lbNextSet('color',col);return true;}
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     histSettle();   /* as richSelectionEdit */
@@ -3529,6 +3823,7 @@
     var el=activeTextEditable(); if(!el) return 0;
     var s=pres.slides[cur],a=txBoxOf(el); if(!a) return 0;
     var sel=window.getSelection(); if(!sel||!sel.rangeCount) return 0;
+    var nx=lbNextAt(el); if(nx&&nx.size) return nx.size;
     var n=sel.getRangeAt(0).startContainer;
     if(n.nodeType===3) n=n.parentNode;
     /* a selection that starts at the very end of one run starts in the
@@ -3558,18 +3853,20 @@
      note are documents, not boxes: with no words highlighted they show
      the size at the caret, as Word does. Words given a size of their own
      and shrink to fit both count. {lo, hi}, or null. */
-  function drawnPts(){
-    var el=activeTextEditable(),a=null,box=el,r=null;
+  function drawnPts(idx){
+    /* `idx`: a selected box to measure, where it is not the primary */
+    var el=idx==null?activeTextEditable():null,a=null,box=el,r=null;
+    if(idx==null) idx=selAnnot;
     if(el){
       var hi0=el.closest?el.closest('.an-item[data-idx]'):null;
       a=txOwnA(el)||(hi0&&/^\d+$/.test(hi0.getAttribute('data-idx'))
         ?(pres.slides[cur].annots||[])[+hi0.getAttribute('data-idx')]
         :txBoxOf(el));
       if(wordsHeld()) r=window.getSelection().getRangeAt(0);
-    } else if(typeof selAnnot==='number'){
-      a=annotByIdx(pres.slides[cur],selAnnot);
+    } else if(typeof idx==='number'){
+      a=annotByIdx(pres.slides[cur],idx);
       var layer=stage.querySelector('.annot-layer');
-      var it=layer&&layer.querySelector('.an-item[data-idx="'+selAnnot+'"]');
+      var it=layer&&layer.querySelector('.an-item[data-idx="'+idx+'"]');
       box=it&&(it.querySelector('.an-tx')||it);
     }
     if(!a||!box) return null;
@@ -3578,7 +3875,8 @@
     if(el&&!r&&(txOwnA(el)||(isLogbook()&&el.closest&&el.closest('.lb-tx')))){
       var cs=window.getSelection(),cn=cs&&cs.rangeCount?cs.anchorNode:null;
       if(cn&&el.contains(cn)){
-        var ce=cn.nodeType===3?cn.parentNode:cn;
+        var ce=cn.nodeType===3?cn.parentNode:cn,nx=lbNextAt(el);
+        if(nx&&nx.size) return {lo:ptShow(nx.size),hi:ptShow(nx.size)};
         var at=ptShow(base*(parseFloat(getComputedStyle(ce).fontSize)||bx)/bx);
         return {lo:at,hi:at};
       }
@@ -3601,6 +3899,21 @@
     }
     if(!hi){lo=hi=ptShow(base);}
     return {lo:lo,hi:hi};
+  }
+  /* ...and over everything selected that has a text size. A table and a
+     code box are read from the size they keep. */
+  function selPts(){
+    var ix=selIdxs(),lo=Infinity,hi=0;
+    if(activeTextEditable()||!ix.length) return drawnPts();
+    ix.forEach(function(i){
+      var a=annotByIdx(pres.slides[cur],i);
+      if(!a||!wordsTake(a,'size')) return;
+      var p=ptShow(sizePt(a.k==='code'?cbSize(a):a.size||2.2));
+      var d=a.k==='text'?drawnPts(i):{lo:p,hi:p};
+      if(!d) return;
+      lo=Math.min(lo,d.lo);hi=Math.max(hi,d.hi);
+    });
+    return hi?{lo:lo,hi:hi}:null;
   }
   /* A size box showing drawnPts: one size as its number, several as the
      smallest with a plus, which a number box can only hold as its
@@ -3644,6 +3957,11 @@
     var s=window.getSelection();
     s.removeAllRanges();s.addRange(r);
   }
+  function txNodesIn(el){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),l=[],n;
+    while((n=w.nextNode())) l.push(n);
+    return l;
+  }
   /* `step` (A+ / A-: 1 or -1) steps each run from its own size, so a
      heading highlighted with its text stays the larger; without it every
      highlighted word takes `pt` */
@@ -3656,7 +3974,22 @@
     pt=sizePt(sizeClamp(ptSize(pt)));
     histSettle();   /* as richSelectionEdit */
     var bx=parseFloat(getComputedStyle(el).fontSize)||16;
-    var want=bx*pt/boxPt,runs=[];
+    var want=bx*pt/boxPt,had=[],lit=[],moved=false;
+    /* what the words at a place were drawn at before the browser's mark,
+       which takes the place of the size they had */
+    function hadAt(node){
+      var at=0,px=0;
+      txNodesIn(el).some(function(n){
+        if(n===node) return true;
+        at+=n.nodeValue.length;return false;});
+      had.some(function(h){px=h[1];return at<h[0];});
+      return px||bx;
+    }
+    function stepped(own,par){
+      var ptOwn=own/bx*boxPt;
+      var ptTo=sizePt(sizeClamp(ptSize(ptStep(ptOwn,step))));
+      return ptOwn>0?Math.round(ptTo/ptOwn*own/par*10000)/10000:1;
+    }
     /* the browser's mark and the run made of it are one step of the box's
        undo: apart, Ctrl+Z stopped at the mark, drawn at the largest size */
     edOp(el,function(){
@@ -3665,21 +3998,34 @@
           ||/xxx-large/.test((sp.style&&sp.style.fontSize)||'');
         if(!big) return;
         var was=sp;
+        lit=lit.concat(txNodesIn(sp));
         sp=txRunSpan(sp,'fontSize');
-        runs.push([was,sp]);
+        if(sp!==was) moved=true;
         sp.style.fontSize='';
         var par=parseFloat(getComputedStyle(sp.parentNode).fontSize)||bx;
         var em=Math.round(want/par*10000)/10000;
         if(step){
-          /* its own size, as the words around it draw it, one step on */
-          var own=parseFloat(getComputedStyle(sp).fontSize)||par;
-          var ptOwn=own/bx*boxPt;
-          var ptTo=sizePt(sizeClamp(ptSize(ptStep(ptOwn,step))));
-          em=ptOwn>0?Math.round(ptTo/ptOwn*own/par*10000)/10000:1;
+          /* its own size, one step on; words of several sizes that the
+             mark made one run each keep their own */
+          var own=txNodesIn(sp).filter(function(n){return n.nodeValue;})
+            .map(function(n){return [n,hadAt(n)];});
+          if(own.some(function(o){return Math.abs(o[1]-own[0][1])>0.01;})){
+            own.forEach(function(o){
+              var e2=stepped(o[1],par),one;
+              if(Math.abs(e2-1)<0.001) return;
+              moved=true;
+              one=document.createElement('span');
+              one.style.fontSize=e2+'em';
+              o[0].parentNode.insertBefore(one,o[0]);one.appendChild(o[0]);
+            });
+            return;
+          }
+          em=stepped(own.length?own[0][1]:par,par);
         }
         if(Math.abs(em-1)<0.001){
           /* back to the size around it: no run needed */
           if(!sp.getAttribute('style')){
+            moved=true;
             while(sp.firstChild) sp.parentNode.insertBefore(sp.firstChild,sp);
             sp.parentNode.removeChild(sp);
           }
@@ -3688,10 +4034,19 @@
         sp.style.fontSize=em+'em';
       });
     },function(){
+      var end=0;
+      if(step) had=txNodesIn(el).map(function(n){
+        end+=n.nodeValue.length;
+        return [end,parseFloat(getComputedStyle(n.parentNode).fontSize)||bx];});
       try{document.execCommand('styleWithCSS',false,true);}catch(e){}
       try{document.execCommand('fontSize',false,'7');}catch(e){}
     });
-    txRunsKeep(runs);
+    /* highlighted still, whatever became of the runs: a press after this
+       one is for the same words */
+    if(moved&&lit.length){
+      var z=lit[lit.length-1];
+      edSelPut({sc:lit[0],so:0,ec:z,eo:z.nodeValue.length});
+    }
     txCommitTo(el,a);
     return true;
   }
@@ -3745,6 +4100,7 @@
     var a=txBoxOf(el);
     var face=(a&&a.font)||'sans';
     if(!el||!sel||!sel.rangeCount) return face;
+    var nx=lbNextAt(el); if(nx&&nx.font) return nx.font;
     var n=sel.getRangeAt(0).startContainer;
     for(;n&&n!==el;n=n.parentNode)
       if(n.nodeType===1&&n.getAttribute('data-font'))
@@ -3767,6 +4123,7 @@
   function wordStyleSelection(id){
     if(!TSTYLE_WORD[id]) return false;
     if(lbTblEach(function(){wordStyleSelection(id);})) return true;
+    lbCaretWord();
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     var sel=window.getSelection();
@@ -4151,10 +4508,6 @@
     slideEl.appendChild(layer);
     renderAnnots(layer,s);
     if(mode==='edit') wireEditor(layer,s);
-    /* draw any Plotly figures cloned into cell frames (json specs only —
-       cloned scripts would clash on duplicate ids) */
-    if(window.SemActivate) window.SemActivate(layer,true);
-    plotGl(layer);
   }
   /* Commit every live on-canvas edit into the model, right now. Anything
      that is about to persist, re-render or tear down the page calls this
@@ -4230,6 +4583,8 @@
   (function(){
     function lastChance(e){
       try{flushTextEdits();}catch(e){}
+      /* a picture's notes, typed a moment ago */
+      try{pnFlush();}catch(e){}
       /* a talk's address waits for its clicks to pause; not for this */
       try{if(typeof routeFlush==='function') routeFlush();}catch(e){}
       /* the draft write is debounced now — a closing tab cannot wait */
@@ -4237,6 +4592,8 @@
       /* ...and nor can IndexedDB: what it has not confirmed goes where
          the next page reads it before it opens anything (10-decks.js) */
       try{draftsLastChance();}catch(e){}
+      /* the figures' kept copies wait a second for more of them */
+      try{embFlush();}catch(e){}
       try{if(typeof lbZoomKeep==='function') lbZoomKeep();}catch(err){}
       if(e&&e.type==='pagehide'){
         try{rehStop();}catch(err){}
@@ -4361,6 +4718,7 @@
          is the marker and caret target. Clearing the root here removed
          that item immediately after dash-to-bullet rebuilt the editor,
          and the apparently-created box then vanished. */
+      if(!el.isContentEditable) openStored=storedNow();
       openEmpty();
       /* opened again after it was left, it commits again (leaving takes its
          hooks off). Otherwise a page break, note or bookmark inserted by a
@@ -4482,7 +4840,8 @@
        mode alone. */
     el.spellcheck=true;
     el.addEventListener('focus',function(){
-      if(tool!=='select') el.blur();
+      /* a tool in hand is for the slide: a quick note over it is typed in */
+      if(tool!=='select'&&stage.contains(el)) el.blur();
     });
     el.addEventListener('focus',function(){
       /* beginEdit already preserves an empty list's first paragraph;
@@ -4496,8 +4855,12 @@
        and Enter inside one would split the wrapper in two. They come off
        here and go back on in the blur below, which has to do it itself
        because committing a box writes into the element in place and never
-       re-renders the layer. */
-    el.addEventListener('focus',function(){unsplitParts(el);});
+       re-renders the layer.
+       Words still open -- a logbook's column moved by a redraw -- have
+       none, and joining their text pieces again would be a step of their
+       undo that undoes nothing and ends the redo. */
+    el.addEventListener('focus',function(){
+      if(!el.__jvJ||el.querySelector('[data-part]')) unsplitParts(el);});
     /* What has been typed is not in the deck until this runs, so it must
        not depend on `blur` alone. Ctrl+S while typing, a notebook refresh,
        a slide change (renderAnnots' `layer.innerHTML=''` removes the focused
@@ -4513,6 +4876,15 @@
        consolidation timer. Words that changed since the last commit still
        commit; the blur below always commits. */
     var lastCommit=null;
+    /* What the box held as it was opened. A click in and out that changed
+       nothing leaves the file saved; anything else is the visit's one undo
+       step, made as it is left. Compared with the opening, not with the last
+       commit: a pause in the typing has stored the words already. */
+    var openStored=null;
+    function storedNow(){
+      try{return JSON.stringify([getVal(),getHtml?getHtml():null,
+        getParas?getParas():null]);}catch(e){return null;}
+    }
     /* The editor's words, read once: the sanitised markup, its paragraphs
        and their plain lines. A commit that read the box three or four times
        (plain text, sanitiser, paragraphs, paragraphs again to store them)
@@ -4600,13 +4972,6 @@
       delete el.__jvSoon;
       /* an auto-list sets the paragraph's marker in place and does not
          replace this node, so there is no stale blur to skip */
-      /* what was stored before this commit: a click in and out that
-         changed nothing leaves the file saved */
-      function storedNow(){
-        try{return JSON.stringify([getVal(),getHtml?getHtml():null,
-          getParas?getParas():null]);}catch(e){return null;}
-      }
-      var wasStored=storedNow();
       var w=readNow();
       setVal(w.v,w.r,w.ps);
       /* A typed \label is lifted onto what it names (a caption's figure, an
@@ -4693,7 +5058,7 @@
       /* (a note's words are the note's: its own hook kept them) */
       if(txOwnA(el)) return;
       fitTexts(layer,s2,true);
-      if(lifted||shpGone||wasStored===null||storedNow()!==wasStored)
+      if(lifted||shpGone||openStored===null||storedNow()!==openStored)
         markDirty();
     });
     /* Auto-bullets on any paragraph. "- ", "* " or "• " typed at the start
@@ -4784,10 +5149,17 @@
         return;
       }
       edBefore(el,t);
+      joinLook=/^(delete|insert)/.test(t)&&e.getTargetRanges
+        ?paraJoinLook(el,e.getTargetRanges()[0],t.charAt(0)==='d'):null;
+      if(joinLook) setTimeout(function(){joinLook=null;},0);
     });
+    /* (a line joined, its words' look put right once they are there: the
+       input follows in this same task, or never) */
+    var joinLook=null;
     el.addEventListener('input',function(e){
       /* a command of ours writes its own step and draws it itself */
       if(!el.isContentEditable||!paraOn||el.__jvOp) return;
+      if(joinLook){joinLook();joinLook=null;}
       var t=(e&&e.inputType)||'';
       if(t==='insertText'||t==='insertCompositionText'){
         /* never move the words an input method is still composing */
@@ -4808,6 +5180,7 @@
           edOp(el,function(){autoCorrect(el,e,a5);});
         }
         autoList(e);
+        if(lbNext) lbNextTyped(el,e.data);
         return;
       }
       paraNormalize(el);
@@ -4838,8 +5211,10 @@
          a list is left.
        * Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z) are the box's own undo and
          redo (edHistory, see The editor's own undo). */
+    el.addEventListener('mousedown',function(){lbWordAt=lbNext=null;});
     el.addEventListener('keydown',function(e){
       if(!el.isContentEditable) return;
+      if(lbWordAt||lbNext) lbWordBack(el,e);
       /* Escape ends the edit, as it does in a table cell */
       /* (a note's own Escape closes the note: 59b) */
       if(e.key==='Escape'&&!txOwnA(el)){
@@ -5022,7 +5397,7 @@
         :((window.getSelection&&window.getSelection().toString())||''))
         .replace(/\r/g,'').trim();
       lastTextCopy=(a7&&a7.k==='text'&&sl)?{txt:sl,a:deep(a7),
-        ps:copiedParas}:null;
+        ps:copiedParas,need:copiedParas&&copyNeeds(copiedParas)}:null;
       copiedParas=null;
       if(sl) wordsCopied();             /* the newest copy wins */
     }
@@ -5076,16 +5451,23 @@
         e.clipboardData.setData('text/plain',txt);
         /* marked as ours, so a paste anywhere this page is not (another
            window, the page opened again) keeps the look */
-        e.clipboardData.setData('text/html',
-          '<div data-jv-copy="1">'+host.innerHTML+'</div>');
+        var need=copyNeeds(ps);
+        e.clipboardData.setData('text/html','<div data-jv-copy="1"'
+          +(need?' data-jv-need="'+esc(JSON.stringify(need))
+            .replace(/"/g,'&quot;')+'"':'')+'>'
+          +host.innerHTML+'</div>');
       }catch(err){return null;}
       copiedParas=ps;
       e.preventDefault();
       if(cut){
         var del=function(){
           var done=false;
+          /* (with changes tracked the words cut stay, struck through) */
+          if(el.classList.contains('lb-tx')&&lbTrackOn()){
+            lbTrackDelete(el,'deleteByCut');return true;}
+          if(el.classList.contains('lb-tx')&&lbTblMixDel(el)) return true;
           edOp(el,function(){
-            done=document.execCommand('delete',false,null);
+            done=paraDelSel(el,true);
             paraNormalize(el);});
           paraDecorate(el);
           if(el.__jvSoon) el.__jvSoon();
@@ -5130,15 +5512,34 @@
          them, not the white they were drawn in, so they keep them */
       var mine=!plainOnly&&lastTextCopy&&lastTextCopy.ps
         &&lastTextCopy.txt===txt.trim();
+      var need=mine?lastTextCopy.need:needsRead(html),
+        inLb=paraOn&&el.classList.contains('lb-tx'),
+        brought=needsPut(need),mps=mine?deep(lastTextCopy.ps):null;
+      if(need&&mps&&inLb) needsNotes(need,mps);
+      function step(){
+        if(brought) edAlso(el,function(back){brought(!back);});
+        /* the marks drawn as what they read, in the paste's own step */
+        if(need&&inLb&&el._redress) lbDrawJoin(el,function(){
+          /* a node of its own keeps the caret after a mark redrawn */
+          var sl=window.getSelection(),at=document.createTextNode('');
+          if(!sl.rangeCount||!el.contains(sl.anchorNode)){
+            el._redress();return;}
+          sl.getRangeAt(0).insertNode(at);
+          el._redress();
+          var r=document.createRange();
+          r.setStartBefore(at);at.remove();
+          sl.removeAllRanges();sl.addRange(r);
+        });
+      }
       /* cells, and a table, pasted into a logbook's text */
-      if(paraOn&&el.classList.contains('lb-tx')){
+      if(inLb){
         var tbIn=lbTblPaste(el,mine?'<div data-jv-copy="1">'
-          +parasHtml(lastTextCopy.ps)+'</div>':html,txt,plainOnly,e);
-        if(tbIn===true) return true;
+          +parasHtml(mps)+'</div>':html,txt,plainOnly,e);
+        if(tbIn===true){step();return true;}
         if(tbIn&&!mine) html=tbIn;
       }
       var own=false;
-      if(mine){ps=paraTrim(deep(lastTextCopy.ps));own=true;}
+      if(mine){ps=paraTrim(mps);own=true;}
       else if(html&&/<(p|div|li|br|h[1-6]|tr|pre|blockquote)\b/i.test(html)){
         ps=paraTrim(parasParse(pasteClean(html),null));own=true;}
       if((!ps||ps.length<2)&&(txt.trim().indexOf('\n')>=0
@@ -5175,8 +5576,11 @@
         pj=pdfJoin(ps.map(function(q){return paraPlain(q.h);}).join('\n'));
       if(pj){ps=pj.paras.map(function(l){return paraNew({},esc(l));});own=false;}
       ps.own=own;
+      if(mps) ps.after=mps.after;
+      else if(need&&inLb&&!plainOnly) needsNotes(need,ps);
       e.preventDefault();e.stopPropagation();
       paraPaste(el,ps);
+      step();
       if(pj) pdfJoinTell(el,pj,raw);
       return true;
     }
@@ -5790,7 +6194,8 @@
         else if(own) td.style.background=tokVal(own);
         else if(fill) td.style.background=fill;
         else if(lk.bg) td.style.background=lk.bg;
-        var oink=own?tableInkOver(a,ofp?fpFlat(ofp):own):'';
+        var oink=own?tableInkOver(a,ofp?fpFlat(ofp):own)
+          :fill?tableInkOver(a,tableRuleFlat(a,fill)):'';
         /* a cell's own words and weight (a.inks, a.bolds), as a .pptx table
            style gives them, such as white on the header */
         var cink=tableInkAt(a,ri,ci);
@@ -5847,27 +6252,73 @@
     if(editing){
       host.appendChild(mkResize({c:'Drag to resize'}));
       host.appendChild(mkRotate());
-      /* a grip per column boundary, so widths are dragged rather than
-         typed into a dialog */
-      if(selAnnot===i&&!lockedAll(a)){
-        var acc=0;
-        cols.forEach(function(w,ci){
-          if(ci===cols.length-1) return;
-          acc+=w;
-          var g=document.createElement('span');
-          g.className='an-tblgrip';
-          g.style.left=acc+'%';
-          g.title='Drag to resize this column';
-          (function(at,pct){
-            g.addEventListener('mousedown',function(ev){
-              startColDrag(layer,s,a,i,at,ev);
-            });
-          })(ci,acc);
-          host.appendChild(g);
-        });
-      }
+      /* a still press on a column's grip, or one that selecting the table
+         has just put a grip over, is a press on the cell below it */
+      var at0=null;
+      var cellBelow=function(e){
+        if(e.target!==host&&!e.target.classList.contains('an-tblgrip'))
+          return null;
+        if(!at0||Math.abs(e.clientX-at0[0])>2||Math.abs(e.clientY-at0[1])>2)
+          return null;
+        var td=document.elementsFromPoint(e.clientX,e.clientY)
+          .filter(function(x){return host.contains(x)
+            &&x.hasAttribute('data-r');})[0];
+        return td&&!td.isContentEditable?td:null;
+      };
+      host.addEventListener('mousedown',function(e){
+        at0=[e.clientX,e.clientY];},true);
+      host.addEventListener('click',function(e){
+        var td=e.detail>1?null:cellBelow(e);
+        if(td) tblPickCell(i,+td.dataset.r,+td.dataset.c,!!e.shiftKey);
+      });
+      host.addEventListener('dblclick',function(e){
+        var td=cellBelow(e); if(!td) return;
+        e.stopPropagation();
+        startTableEdit(layer,s,a,i,td,+td.dataset.r,+td.dataset.c);
+      });
     }
     if(place) place(host); else layer.appendChild(host);
+  }
+  /* A selected table's column grips, one on each boundary, so widths
+     are dragged rather than typed into a dialog. Drawn with the selection
+     (paintSel). A grip is only where the edge is drawn: a merged cell that
+     runs over the edge keeps the presses on its middle. */
+  function tblGrips(layer){
+    $$('.an-tblgrip',layer).forEach(function(g){g.remove();});
+    var s=pres.slides[cur],i=selAnnot,a=s&&(s.annots||[])[i];
+    if(!a||a.k!=='table'||selSet.length!==1||lockedAll(a)) return;
+    var host=layer.querySelector('.an-table[data-idx="'+i+'"]');
+    if(!host) return;
+    var cols=tableCols(a),acc=0;
+    var ms=tableMerges(a).sort(function(p,q){return p.r-q.r;});
+    function grip(at,left,top,end){
+      var g=document.createElement('span');
+      g.className='an-tblgrip';
+      g.style.left=left+'%';
+      if(end!=null){
+        if(end-top<4) return;
+        g.style.top=top+'px';g.style.height=(end-top)+'px';
+        g.style.bottom='auto';
+      }
+      g.title='Drag to resize this column';
+      g.addEventListener('mousedown',function(ev){
+        startColDrag(layer,s,a,i,at,ev);});
+      host.appendChild(g);
+    }
+    cols.forEach(function(w,at){
+      if(at===cols.length-1) return;
+      acc+=w;
+      var from=0,cut=false;
+      ms.forEach(function(m){
+        if(m.c>at||m.c+m.cs-1<=at) return;
+        var td=host.querySelector('[data-r="'+m.r+'"][data-c="'+m.c+'"]');
+        if(!td) return;
+        cut=true;
+        grip(at,acc,from,td.offsetTop);
+        from=td.offsetTop+td.offsetHeight;
+      });
+      if(cut) grip(at,acc,from,host.offsetHeight); else grip(at,acc);
+    });
   }
   /* is the caret on the first (up) or last line of the cell's words? An
      empty cell, or a caret the browser gives no box, counts as one line */
@@ -6024,8 +6475,10 @@
     var cols=tableCols(a).slice();
     var lr=layer.getBoundingClientRect();
     var tw=(a.w||40)/100*lr.width;
-    var x0=ev0.clientX,a0=cols[at],b0=cols[at+1];
+    var x0=ev0.clientX,a0=cols[at],b0=cols[at+1],went=false;
     function mm(ev){
+      if(!went&&Math.abs(ev.clientX-x0)<3) return;
+      went=true;
       var d=(ev.clientX-x0)/(tw||1)*100;
       d=Math.max(-(a0-6),Math.min(b0-6,d));
       cols[at]=a0+d;cols[at+1]=b0-d;
@@ -6035,7 +6488,7 @@
     function mu(){
       document.removeEventListener('mousemove',mm);
       document.removeEventListener('mouseup',mu);
-      markDirty();
+      if(went) markDirty();
     }
     document.addEventListener('mousemove',mm);
     document.addEventListener('mouseup',mu);
@@ -6050,10 +6503,11 @@
     tableNormalise(a);
     var rows=a.rows,n=(rows[0]||[]).length;
     var len=what==='row'?rows.length:n;
-    if(by>0) tblInsert(a,what,at==null?len:at+1);
+    if(by>0){
+      var to=at==null?len:at+1;
+      tblInsert(a,what,to);tblLineLook(a,what,to);
+    }
     else tblDelete(a,what,at==null?len-1:at);
-    if(what!=='row')
-      delete a.cols;   /* equal widths again rather than a stale set */
     tableNormalise(a);
   }
   /* the fit pass itself. Called from renderAnnots and from the text
@@ -7930,17 +8384,21 @@
        Anything sitting outside the page. The stage would clip these and
        they would be unreachable, so they are marked here and the stage is
        told so it can grow scrollbars. The print check flags them too, but
-       flagging a thing you cannot get to is only half an answer. */
+       flagging a thing you cannot get to is only half an answer.
+       Every box is measured before any is marked: a mark between two
+       measures makes the browser lay the page out again for each. */
     if(editing){
-      var spill=false;
+      var spill=false,strays={};
       (s.annots||[]).forEach(function(a,i){
         if(!a||a.hide) return;
         var r=annotSeenPct(layer,s,i);
         if(!r) return;
-        var out=(r.l<-1||r.t<-1||r.r>101||r.b>101);
-        if(out) spill=true;
-        $$('.an-item[data-idx="'+i+'"]',layer).forEach(function(el){
-          el.classList.toggle('an-offpage',out);});
+        strays[i]=(r.l<-1||r.t<-1||r.r>101||r.b>101);
+        if(strays[i]) spill=true;
+      });
+      $$('.an-item[data-idx]',layer).forEach(function(el){
+        var out=strays[el.getAttribute('data-idx')];
+        if(out!==undefined) el.classList.toggle('an-offpage',out);
       });
       stage.classList.toggle('spill',spill);
     }
@@ -7967,8 +8425,12 @@
         if(an.animationName===m.name) an.currentTime=m.time;
       });
     });
-    if(prior&&window.SemActivate) changed.forEach(function(el){
-      if(el.parentNode===layer) window.SemActivate(el,true);
+    /* draw any Plotly figures cloned into cell frames (json specs only —
+       cloned scripts would clash on duplicate ids) */
+    (prior?changed:[layer]).forEach(function(el){
+      if(prior&&el.parentNode!==layer) return;
+      if(window.SemActivate) window.SemActivate(el,true);
+      plotGl(el);
     });
   }
   function selectAnnot(layer,idx,additive){

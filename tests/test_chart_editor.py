@@ -32,10 +32,11 @@ var CHART_PALETTE=['#4fb3d9','#f0a848','#8fd18a','#e07a9a','#b39ddb','#f2d16b'];
 function chartPalette(){return CHART_PALETTE;}
 function tokVal(v){return v;}
 """
-_FNS = ("chartStep", "chartScale", "chartTicks", "chartPos", "chartLinFit",
+_FNS = ("chartStep", "chartScale", "chartTicks", "chartTidy", "chartPos",
+        "chartLinFit", "chartTrendEnds", "chartPasteAt", "chartRaw", "clipRows",
         "chartStackTops", "chartFmt", "seriesOwn", "seriesColor",
         "chartParse",
-        "chartShownSeries", "chartFromRows", "chartCsvLine",
+        "chartShownSeries", "chartCellNum", "chartFromRows", "chartCsvLine",
         "chartCsvRows", "chartCsvOf", "chartRowsOf")
 
 
@@ -142,6 +143,35 @@ def test_helper_columns_become_error_bars_and_bands():
     # when it is drawn, so a later theme still reaches it (chartParse deals it,
     # in order, below)
     assert all("color" not in s for s in got["series"])
+
+
+def test_numbers_are_read_as_a_spreadsheet_copies_them():
+    got = _run("""
+      console.log(JSON.stringify({n:['1,234','\xa340','12%','(5)','\u22123.5',
+        '1e3','7 kg','1 234','abc','1,2','',null,'(5'].map(chartCellNum)}));
+    """)
+    assert got["n"] == [1234, 40, 12, -5, -3.5, 1000, 7, 1234,
+                        None, None, None, None, None]
+
+
+def test_a_row_of_years_names_the_series_and_a_blank_is_a_gap_in_a_line():
+    got = _run("""
+      function d(rows,ct){return chartFromRows(rows,ct);}
+      var line=d([['','2020','2021'],['A','1',''],['B','3','4']],'line');
+      console.log(JSON.stringify({line:line,
+        table:d([['Region','2020','2021'],['N','5','6']]),
+        none:d([['A','3','2'],['B','5','']]),
+        drawn:chartParse({k:'chart',ct:'line',cats:line.cats,
+          series:line.series}).series[1].ys,
+        fit:chartLinFit([0,1,2,3],[1,null,3,4])}));
+    """)
+    assert [s["name"] for s in got["line"]["series"]] == ["2020", "2021"]
+    assert got["line"]["series"][1]["ys"] == got["drawn"] == [None, 4]
+    assert [s["name"] for s in got["table"]["series"]] == ["2020", "2021"]
+    # no names at all, and in a bar a blank is 0
+    assert got["none"]["cats"] == ["A", "B"]
+    assert got["none"]["series"][1]["ys"] == [2, 0]
+    assert got["fit"]["m"] == pytest.approx(1)
 
 
 def test_the_csv_round_trips_the_helpers():
@@ -280,8 +310,46 @@ def test_the_numbers_under_the_ticks_tell_them_apart():
     # a coarse step needs no decimals: ticks five apart read as integers
     assert got["coarse"] == ["1234", "12", "0.5"]
     # with no spacing to go on -- a data label, a log decade -- three
-    # significant figures
-    assert got["free"] == ["0.002", "0.000123", "0", "1230", ""]
+    # significant figures, and never fewer than the whole number has
+    assert got["free"] == ["0.002", "0.000123", "0", "1235", ""]
+
+
+def test_very_small_and_very_large_axes_have_numbers_on_them():
+    got = _run("""
+      function ax(v){var sc=chartScale(v,{zero:true});
+        return chartTicks(sc).map(function(t){return chartFmt(t,sc.step);});}
+      console.log(JSON.stringify({r:[ax([2e-9,7.5e-9]),ax([3.4e9,9.9e9]),
+        chartFmt(98765430),chartFmt(3.4e9),chartFmt(1.5e-6)]}));
+    """)["r"]
+    assert got[0] == ["0", "2e-9", "4e-9", "6e-9", "8e-9"]
+    assert got[1] == ["0", "5e9", "1e10"]
+    assert got[2:] == ["98765430", "3.4e9", "1.5e-6"]
+
+
+def test_a_trend_line_runs_from_the_least_x_to_the_greatest():
+    got = _run("""
+      console.log(JSON.stringify({r:[chartTrendEnds([9,1,5]),
+        chartTrendEnds([1,2,3])]}));
+    """)["r"]
+    assert got == [[1, 0], [0, 2]]
+
+
+def test_a_table_from_a_spreadsheet_lands_on_its_own_heads():
+    """Pasted into the cell the grid opens on, names go to the names' row
+    and words to the categories' column; numbers go where they are put."""
+    got = _run("""
+      function at(t,r,c,ct){return chartPasteAt(clipRows(t,true),r,c,ct);}
+      var t='Region\\tSales\\tCost\\nNorth\\t10\\t5\\nSouth\\t20\\t8';
+      console.log(JSON.stringify({r:[at(t,1,1,'bar'),at(t,1,0,'bar'),
+        at(t,0,1,'bar'),at(t,2,1,'bar'),
+        at('North\\t10\\nSouth\\t20',1,1,'bar'),
+        at('10\\t5\\n20\\t8',1,1,'bar'),
+        at('Year\\tSales\\n2020\\t5\\n2021\\t6',1,1,'line'),
+        at('x\\ty\\n1\\t5\\n2\\t6',1,1,'scatter'),
+        at('Height\\n150\\n160',1,1,'hist')]}));
+    """)["r"]
+    assert got == [[0, 0], [0, 0], [0, 0], [2, 0], [1, 0], [1, 1], [0, 0],
+                   [0, 0], [0, 1]]
 
 
 def test_a_hidden_series_is_not_a_build_stop():

@@ -555,8 +555,22 @@
     } else if(op.k==='relabel'){
       var from=jnLabelOf(op.from),to=jnLabelOf(op.to);
       if(!from) return false;
+      /* the notes lists and saved views of the label follow its name; one
+         deleted, a view is of every label */
+      if(to&&typeof jnNqRewrite==='function') d.cards.forEach(function(n){
+        jnNqRewrite(n,function(q){if(q.l===from){q.l=to;return true;}});});
+      (d.nviews||[]).forEach(function(v){
+        var f=v.f||{};
+        ['label','tag'].forEach(function(k){
+          if(f[k]===from){if(to) f[k]=to; else delete f[k];}});
+        if(f.view==='label'&&!f.label) delete f.view;
+        if(v.f&&!Object.keys(f).length) delete v.f;
+      });
       d.cards.forEach(function(n){
         if(!n.labels||n.labels.indexOf(from)<0) return;
+        /* (its #tags in the words follow the name; deleted, the notes keep
+           their words) */
+        if(to&&typeof jnTagsRename==='function') jnTagsRename(n,from,to);
         n.labels=n.labels.map(function(l){return l===from?to:l;})
           .filter(function(l,x,a){return l&&a.indexOf(l)===x;});
         if(!n.labels.length) delete n.labels;

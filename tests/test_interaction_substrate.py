@@ -101,15 +101,14 @@ def test_every_show_site_uses_the_owner_and_the_hand_lists_are_gone():
 def test_the_context_menu_folds_and_speaks_menu():
     out = _out()
     assert "function cmFold(m,keep,fold){" in out
-    assert ("cmFold(m,n?null:{'guides':1,'review':1},"
-            "txOnly?CM_TX_FOLD:null);\n"
+    assert ("cmFold(m,n?null:{'guides':1,'review':1},\n"
+            "      (txOnly||n>1)?CM_TX_FOLD:null);\n"
             "    if(dry){m.removeAttribute('id');return m;}\n"
             "    floatAt(m,ev);") in out
     assert "m.setAttribute('role','menu');" in out
     assert "b.setAttribute('role','menuitem');});" in out
     # small menus never fold; their rows still fill the width
-    assert ("if(m.querySelectorAll('button').length<=12)"
-            "{cmFill(m);return;}") in out
+    assert "if(rows.length<=12){cmFill(m);return;}" in out
     css = assets.deck_css()
     # the [hidden] fix the first screenshot caught
     assert ".cm-more[hidden]{display:none;}" in css

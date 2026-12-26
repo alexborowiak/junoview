@@ -38,14 +38,14 @@ def test_powerpoint_gets_presets_where_it_has_them_and_a_freeform_where_not():
     assert "lbrace: 'leftBrace', rbrace: 'rightBrace'," in js
     assert "lbracket: 'leftBracket', rbracket: 'rightBracket' };" in js
     assert "var SHAPE_OPEN_PTS = { langle: [[1, 0], [0, 0.5], [1, 1]]," in js
-    assert "function freeformGeom(pts) {" in js
+    assert "function freeformGeom(pts, smooth) {" in js
     # an icon's own geometry comes first, on the line before
     assert "      : open ? freeformGeom(open)" in js
     assert ("    var fill = (open || SHAPE_OPEN_PRESET[item.shape]\n"
             "      || (item.icon && !item.fill && !item.grad))\n"
             "      ? '<a:noFill/>' : shapeFillXml(item);") in js
     # the drawn stroke uses the same freeform builder
-    assert "      + freeformGeom(pts) + '<a:noFill/>'" in js
+    assert "      + freeformGeom(pts, item.smooth) + '<a:noFill/>'" in js
 
 
 def test_the_format_names_them():

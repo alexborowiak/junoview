@@ -32,7 +32,9 @@ def _fit(annots, items):
     if eng is None:
         pytest.skip("no JS engine")
     cmd, env = eng
-    src = (shapes_js() + lift_fn(assets.deck_js(), "layoutFitCounts")
+    deck = assets.deck_js()
+    src = (shapes_js() + lift_fn(deck, "capsRiding")
+           + lift_fn(deck, "layoutFitCounts")
            + "\nconsole.log(JSON.stringify(layoutFitCounts("
            + json.dumps(annots) + "," + json.dumps(items) + ")));\n")
     with tempfile.TemporaryDirectory() as d:

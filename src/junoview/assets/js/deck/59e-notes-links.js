@@ -974,16 +974,18 @@
   /* the words a button or Ctrl+K began a link in: Esc takes its [[ out
      again (one typed by hand is the writer's own) */
   var jnLinkAsked=null;
+  var jnAskedMark='[[';            /* what the button typed: ![[ for Embed */
   function jnLinkUnstart(body){
-    var s=getSelection(),r=s.rangeCount?s.getRangeAt(0):null,
+    var len=jnAskedMark.length,s=getSelection(),r=s.rangeCount?s.getRangeAt(0):null,
       n=r&&r.startContainer;
     jnLinkAsked=null;
     if(!n||n.nodeType!==3||!body.contains(n)) return;
-    var at=r.startOffset,i=n.nodeValue.lastIndexOf('[[',at);
+    var at=r.startOffset,i=n.nodeValue.lastIndexOf(jnAskedMark,at);
     if(i<0) return;
-    s.setBaseAndExtent(n,i,n,i+2);
+    s.setBaseAndExtent(n,i,n,i+len);
     document.execCommand('delete');
-    if(n.isConnected&&at-2<=n.nodeValue.length&&at>=2) s.collapse(n,at-2);
+    if(n.isConnected&&at-len<=n.nodeValue.length&&at>=len)
+      s.collapse(n,at-len);
   }
   /* a link begun at the caret: [[ and, if words were highlighted, them */
   function jnLinkStart(body){
@@ -998,7 +1000,7 @@
     }
     var words=String(getSelection()||'').replace(/\s+/g,' ').trim().slice(0,120);
     document.execCommand('insertText',false,'[['+words);
-    jnLinkAsked=body;
+    jnLinkAsked=body;jnAskedMark='[[';
   }
   /* the words of the note being written on the page: an open note's, or
      the one being taken on the board */
@@ -1107,15 +1109,31 @@
     out=out.replace(/\s+/g,' ').trim();
     return (from>0?'… ':'')+out+(to<all.length?' …':'');
   }
-  /* the notes that link to note `id`: [{page, note, lines}] */
+  /* the fields of note `n` that hold note `id`: [field ids]. Pure. */
+  function jnFieldsTo(n,id){
+    var pr=(n&&n.props)||{};
+    return Object.keys(pr).filter(function(k){
+      return Array.isArray(pr[k])?pr[k].indexOf(id)>=0:pr[k]===id;});
+  }
+  /* the notes that link to note `id`, in their words or in a field of
+     theirs: [{page, note, lines}], a field's line its name. A sub-task's
+     Parent is left out: the note lists its sub-tasks itself. */
   function jnBacklinks(id,page){
     var key='data-jn="'+id+'"',out=[];
     jnLinkable(page).forEach(function(g){
       var n=g.note;
-      if(n.id===id||jnLinkHtmlOf(n).indexOf(key)<0) return;
-      var lines=jnRefLines(n).filter(function(h){
-        return h.indexOf(key)>=0;}).map(function(h){
-        return jnRefLine(h,id);});
+      if(n.id===id) return;
+      var t=n.type?jnTypeOf(g.page,n.type):null,up=jnParentField(t);
+      var lines=jnFieldsTo(n,id).filter(function(k){
+        return !up||k!==up.id;}).map(function(k){
+        return (t?t.props:[]).concat(n.fields||[]).filter(function(p){
+          return p.id===k&&p.k==='link';})[0];}).filter(Boolean)
+        .map(function(p){return esc(p.name);});
+      if(jnLinkHtmlOf(n).indexOf(key)>=0)
+        lines=lines.concat(jnRefLines(n).filter(function(h){
+          return h.indexOf(key)>=0;}).map(function(h){
+          return jnRefLine(h,id);}));
+      if(!lines.length) return;
       out.push({page:g.page,note:n,lines:lines.slice(0,3)});
     });
     return out;
@@ -1371,7 +1389,8 @@
         ul.appendChild(li);
       }
       function noteRow(ul,b,act){
-        row(ul,bic(b.note.items?'checklist':'notes'),jnName(b.note),
+        var t=b.note.type?jnTypeOf(b.page,b.note.type):null;
+        row(ul,bic(t&&t.ic||(b.note.items?'checklist':'notes')),jnName(b.note),
           b.page!==page?jnPageName(b.page):'',b.lines,
           'Open “'+jnName(b.note)+'”',function(){
             jnFollowNote(b.note.id,{page:page,id:n.id});},act);
@@ -1414,7 +1433,8 @@
        The labels a note's text gives it are its labels like any other, and
        go when the text does: what the text said as it was opened, or last
        kept, and no longer says, comes off (jnTagsSync); a label given with
-       Labels stays until it is taken off there.
+       Labels stays until it is taken off there, and one taken off there
+       stays off though the text still says it.
        In the text being written a tag is coloured as it is typed (the
        page's own highlight: no markup goes into the text), and # opens a
        list of the labels there are, narrowing as you type. Tag on the
@@ -1443,24 +1463,60 @@
     return jnTagsOfText(t);
   }
   /* the labels a note wears as its text changes: what the text said and no
-     longer says comes off, what it says now goes on. The tags now. */
+     longer says comes off, what it says that it did not say goes on. The
+     tags now. */
   function jnTagsSync(note,was){
     /* (the tag the caret is typing is not one yet: "#pro" on the way to
        "#project" made a label "pro" as the words were kept in a pause) */
     var low=function(l){return l.toLowerCase();},typing=jnTagTyping();
     var now=jnTagsIn(note).filter(function(t){return low(t)!==typing;});
-    var nowL=now.map(low),gone=(was||[]).filter(function(t){
-      return nowL.indexOf(low(t))<0;}).map(low);
+    var nowL=now.map(low),wasL=(was||[]).map(low),gone=wasL.filter(function(t){
+      return nowL.indexOf(t)<0;});
     var ls=(note.labels||[]).filter(function(l){return gone.indexOf(low(l))<0;});
     var lsL=ls.map(low);
-    now.forEach(function(t){if(lsL.indexOf(low(t))<0){ls.push(t);lsL.push(low(t));}});
+    now.forEach(function(t){
+      if(lsL.indexOf(low(t))<0&&wasL.indexOf(low(t))<0){
+        ls.push(t);lsL.push(low(t));}});
     if(ls.length) note.labels=ls; else delete note.labels;
     return now;
   }
+  /* A label renamed: the tags that say it say its new name, in a note's
+     words as kept (its text, its rich words outside their links, its
+     items), when the new name can be a tag. True when one did. */
+  function jnTagsRename(n,from,to){
+    var low=String(from||'').toLowerCase(),any=false;
+    if(!n||!low||jnTagsOfText('#'+to)[0]!==to) return false;
+    function plain(s){
+      return String(s||'').replace(jnTagRe(),function(m,b,t){
+        var tag=t.replace(/[-/]+$/,'');
+        if(tag.toLowerCase()!==low) return m;
+        any=true;
+        return b+'#'+to+t.slice(tag.length);
+      });
+    }
+    function rich(h){
+      var a=0;
+      return String(h||'').split(/(<[^>]*>)/).map(function(p){
+        if(p.charAt(0)!=='<') return a?p:plain(p);
+        if(/^<a[\s>]/i.test(p)) a++; else if(/^<\/a/i.test(p)) a=Math.max(0,a-1);
+        return p;
+      }).join('');
+    }
+    if(n.items) n.items.forEach(function(i){
+      i.t=plain(i.t);if(i.h) i.h=rich(i.h);});
+    else {
+      n.text=plain(n.text);
+      if(n.html) n.html=rich(n.html);
+    }
+    return any;
+  }
   /* the tag the caret is at the end of in words being written, in lower
-     case, or '' */
+     case, or ''. As a note is closed, or the page goes, its last tag is whole
+     (jnLeaving). Not at the words' blur: the label drawn then would move
+     the button being pressed from under the pointer. */
+  var jnLeaving=false;
   function jnTagTyping(){
-    if(typeof getSelection!=='function') return '';
+    if(jnLeaving||typeof getSelection!=='function') return '';
     var s=getSelection();
     if(!s||!s.rangeCount||!s.isCollapsed) return '';
     var r=s.getRangeAt(0),n=r.startContainer;

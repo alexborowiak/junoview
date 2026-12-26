@@ -685,9 +685,14 @@ def test_create_slides_offers_a_rule_before_any_deck_is_opened(talk, w, h,
     assert not pg.evaluate("document.body.classList.contains("
                            "'slide-editing')")
     click(pg, "#doc-autoslides")
+    top = ("document.getElementById('auto-animations')"
+           ".getBoundingClientRect().top")
+    was = pg.evaluate(top)
     pg.locator("#auto-animations").check()
     pg.wait_for_function("!document.getElementById('auto-anim-how-wrap')"
                          ".hidden", timeout=20000)
+    # the row that arrives with the editor moves nothing above it
+    assert abs(pg.evaluate(top) - was) <= 1
     assert pg.evaluate("[...document.getElementById('auto-anim-how')"
                        ".options].map(o=>[o.value,o.textContent])") \
         == [["", "One per click, in notebook order"],

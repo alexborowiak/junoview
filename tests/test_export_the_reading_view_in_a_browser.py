@@ -61,6 +61,23 @@ def test_the_page_is_what_shows(served):  # noqa: F811
     txt = pg.evaluate("""async()=>{const f=await window.SemReaderExport('print');
       return f.contentDocument.body.innerText;}""")
     assert "Keep this opening note." in txt and "Hide this note" not in txt
+    # Ctrl+P is the same print, not the window with its ribbon. No dialog
+    # here: the frame's own print is put out of the way
+    pg.evaluate("""()=>{document.querySelector('#jv-vxprint').remove();
+      new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{
+        if(n.id==='jv-vxprint') n.addEventListener('load',()=>{
+          n.contentWindow.print=()=>{};},true);})))
+        .observe(document.body,{childList:true});}""")
+    pg.keyboard.press("Control+p")
+    pg.wait_for_function(
+        "()=>{const f=document.querySelector('#jv-vxprint');"
+        "return f&&f.contentDocument.body.innerText.includes('closing');}")
+    txt = pg.evaluate("document.querySelector('#jv-vxprint')"
+                      ".contentDocument.body.innerText")
+    assert "Keep this opening note." in txt and "Export view" not in txt
+    # on paper the words are dark, whatever the scheme
+    assert pg.evaluate("document.querySelector('#jv-vxprint')"
+                       ".contentDocument.body.classList.contains('light')")
     # the download: a file named for the notebook
     with pg.expect_download() as dl:
         pg.click("#ab-export")

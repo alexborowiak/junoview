@@ -120,3 +120,27 @@ def test_date_symbol_stamp_and_checklist(page):
     pg.keyboard.type("Write it up")
     time.sleep(0.3)
     assert pg.evaluate(PARAS)[-1][0] == "☐ Write it up"
+    # with the caret inside a line, it stays between the same letters
+    for _ in range(2):
+        pg.keyboard.press("ArrowLeft")
+    pg.evaluate("document.getElementById('lb-check').click()")
+    time.sleep(0.4)
+    pg.keyboard.type("X")
+    assert pg.evaluate(PARAS)[-1][0] == "Write it Xup"
+    # a highlighted word stays highlighted
+    pg.keyboard.press("Shift+ArrowRight")
+    pg.keyboard.press("Shift+ArrowRight")
+    pg.evaluate("document.getElementById('lb-check').click()")
+    time.sleep(0.4)
+    assert pg.evaluate("getSelection().toString()") == "up"
+    # a tick leaves the caret past the box
+    pg.keyboard.press("ArrowRight")
+    pg.mouse.click(*pg.evaluate("""() => {
+      const p=[...document.querySelectorAll('.lb-body.lb-live .lb-tx p')].pop();
+      const t=document.createTreeWalker(p,4).nextNode();
+      const r=document.createRange();r.setStart(t,0);r.setEnd(t,1);
+      const b=r.getBoundingClientRect();
+      return [b.left+b.width/2,b.top+b.height/2];}"""))
+    time.sleep(0.4)
+    pg.keyboard.type("Z")
+    assert pg.evaluate(PARAS)[-1][0] == "☑ ZWrite it Xup"

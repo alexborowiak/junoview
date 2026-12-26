@@ -231,7 +231,8 @@ def test_the_size_box_speaks_this_pages_points_both_ways():
     # to a tenth, because A- and A+ reach 2.5 and 1.8
     assert "szIn.value=ptShow(sizePt(a.size||(isTbl?2.2:2.6)));" in sel
     fmt = assets.load("js/deck/30-format-bar.js")
-    assert "fmtApply(function(a){a.size=sizeClamp(ptSize(pt));});" in fmt
+    # (only what has words of its own to size takes it)
+    assert "if(wordsTake(a,'size')) a.size=sizeClamp(ptSize(pt));" in fmt
     # a floor in points on any page, not 1.2% of its height (29 pt on A1); the
     # smallest step, not 6 pt
     assert "function sizeMin(pg){return ptSize(0.2,pg);}" in fmt
@@ -250,9 +251,12 @@ def test_opacity_and_a_weight_of_your_own_are_typed():
     # - and + are buttons, half a point a step; the browser's own stepper
     # started from the box's minimum, 0.1, so 4 went to 4.1, then 4.35
     assert "optNum(row,'Custom weight','pt','',0.25,72,'any','',set," in boot
-    assert ("function set(pt){fmtApply(function(a)"
-            "{shpLineSet(a,'sw',ptToSw(pt));});}") in boot
-    assert "Math.floor(v*2+1e-6)/2+0.5" in boot
+    # (what has a line whose weight can be set, and nothing else)
+    assert ("function set(pt){fmtApplyTo('#fmt-swwrap',function(a){\n"
+            "      shpLineSet(a,'sw',ptToSw(pt));});}") in boot
+    assert "var n=swStep(parseFloat(inp.value)||1,p[1]);" in boot
+    assert "Math.floor(pt*2+1e-6)/2+0.5" in lift_fn(
+        assets.deck_js(), "swStep")
     assert "weightBoot();" in assets.load("js/deck/99-boot.js")
 
 

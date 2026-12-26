@@ -155,6 +155,12 @@ def test_an_error_names_only_the_lines_that_were_typed():
     assert _read("Error: no (line 2)", lines=3)["said"] == "Error: no (line 2)"
 
 
+def test_what_was_printed_and_not_ended_is_not_in_the_way():
+    got = _read(_out("python", "def frame(t, o):\n    if t == 0:\n"
+                     "        print('start', end='')\n    return dict(x=t)"))
+    assert got["said"] == "startstart" and len(got["rows"]) == 2
+
+
 def test_only_numbers_come_back():
     ok = [[[0, 0, 0, 1, 1, 1]] * 31] * 2
     mark = _say("CDM_MARK")

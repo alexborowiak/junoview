@@ -13,11 +13,13 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 from pathlib import Path
 
 import pytest
 
 from helpers_chart_steps import QUARTERS, chart, node, run, say
+from junoview import assets
 
 NAMES = ["turn", "grow", "one", "race", "wave", "sample"]
 
@@ -183,6 +185,43 @@ def test_a_series_keeps_what_was_chosen_for_it():
     assert "err" not in one      # they were for the other numbers
     # two of one name are told apart
     assert two["ys"] == [4, 3, 2, 1]
+
+
+def test_no_number_is_a_gap_where_a_blank_is_one():
+    # NaN, None and null alike, in a line and in a scatter
+    for lang, src in (
+            ("python", "def steps(chart):\n    return [chart] + [dict(type=t, "
+             "y=dict(North=[1, None, float('nan'), 4])) "
+             "for t in ('line', 'scatter')]"),
+            ("javascript", "function steps(chart) { return [chart].concat("
+             "['line', 'scatter'].map(type => ({type, "
+             "y: {North: [1, null, NaN, 4]}}))); }")):
+        r = _take(lang, src)
+        assert [c["series"][0]["ys"] for c in r["all"][1:]] == [
+            [1, None, None, 4]] * 2, r
+    # a bar has no gap to show: there it is a slip, and said
+    assert "no number at Q2" in _js(
+        "return [chart, {type: 'area', y: {North: [1, null, 3, 4]}}];")["bad"]
+
+
+def test_an_answer_comes_back_whole_whatever_was_printed():
+    """what the runner keeps of a Python run's output stops at a million
+    characters; the charts it was asked for do not"""
+    body = assets.load("js/deck/53c-code-run.js").split(
+        "var CB_PY_RUNNER=[")[1].split("].join")[0]
+    runner: dict = {}
+    exec("\n".join(re.findall(r"'([^']*)'", body)), runner)
+    prog = say("chcProgram('python',src,chcGive(a))", a=chart(), src="\n".join((
+        "def steps(chart):",
+        "    print('x' * 1200000, end='')",
+        "    ys = [i / 7 for i in range(60000)]",
+        "    return [chart, dict(type='hist', y=dict(North=ys))]")))
+    ok, out = json.loads(runner["_jv_run"](prog))[:2]
+    assert ok and len(out) > 2_000_000
+    assert say("""(function(){
+      var g=cdmSaid(out,CHC_MARK,99);
+      return [g.said.length,g.ans.length,g.ans[1].y.North.length];
+    })()""", out=out) == [1_000_000, 2, 60_000]
 
 
 @pytest.mark.parametrize("body,words", [

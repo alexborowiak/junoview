@@ -29,7 +29,7 @@ def test_the_numbers_are_a_grid_of_cells():
 def test_a_spreadsheet_block_spreads_across_the_cells():
     d = _dlg()
     assert "inp.addEventListener('paste',function(e){" in d
-    assert ".split('\\n')" in d and "line.split('\\t')" in d
+    assert "clipRows(t,true)" in d and "chartPasteAt(b,ri,ci,ct)" in d
 
 
 def test_enter_moves_down_and_the_dialog_keys_let_it():
@@ -42,7 +42,10 @@ def test_enter_moves_down_and_the_dialog_keys_let_it():
 
 def test_the_slide_is_the_preview_and_cancel_puts_it_back():
     d = _dlg()
-    assert "a.cats=data.cats;a.series=keepLooks(data.series);" in d
+    # the numbers are drawn, not stored, until Apply
+    # (`k`: of the chart's step on the slide)
+    assert ("""chartTrial={a:own,k:kth,cats:data.cats,
+          series:keepLooks(data.series)};""" in d)
     assert "p._putBack=putBack;" in d
     js = assets.load("js/deck/47-charts.js")
     close = js.split("function chartDlgClose(){")[1].split("\n  }\n")[0]

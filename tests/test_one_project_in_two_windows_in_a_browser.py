@@ -255,6 +255,13 @@ def test_the_same_file_is_changed_in_one_window_at_a_time(two):
     assert _s(b)["n"] == 3 and _stored_n(b, INTRO) == 3
     # the slide itself is covered
     assert b.evaluate("!!document.querySelector('#deck-stage .win-shield')")
+    # words typed at it press nothing: B stays read only, A keeps the file
+    b.bring_to_front()
+    b.click("#deck-stage .win-shield")
+    b.keyboard.type("Some words")
+    b.keyboard.press("Enter")
+    time.sleep(0.8)
+    assert _s(b)["win"]["watch"] == INTRO and _s(a)["win"]["hold"] == INTRO
     # A's change shows in B as it is made
     _add_slide(a)
     _wait(b, "SemApp.deckPres().slides.length===4")

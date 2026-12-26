@@ -140,11 +140,14 @@ def test_a_preview_goes_back_into_the_object_it_came_from():
     script = (
         "var pvSnap=null,pvObj=null,sel=0,renders=0;\n"
         "var S={annots:[{k:'rect',x:10,shadow:'soft'},{k:'rect',x:50}]};\n"
+        "var pres={slides:[S]},cur=0;\n"
         "function pvAnnot(){return sel==null?null:S.annots[sel];}\n"
+        "function selIdxs(){return sel==null?[]:[sel];}\n"
         "function pvRender(){renders++;}\n"
         "function pvLiveOff(){}\n"
         "function activeTextEditable(){return null;}\n"
-        + lift_fn(src, "pvShow") + "\n" + lift_fn(src, "pvEnd") + "\n"
+        + "\n".join(lift_fn(src, n) for n in ("pvCopy", "pvShow", "pvEnd"))
+        + "\n"
         "function green(a){a.shadow={c:'#00ff00'};}\n"
         "var out={};\n"
         # a press on the other object: the selection moved first
@@ -175,7 +178,10 @@ def test_a_preview_goes_back_into_the_object_it_came_from():
 
 def test_ctrl_z_from_a_slider_is_the_deck_s():
     keys = assets.load("js/deck/55-sections-and-strip.js")
-    assert "e.target.matches('.fx-range,.fmt-range,.grad-stop')" in keys
+    # a tick, a colour well and a list hold no words to undo either
+    assert ("e.target.matches('.fx-range,.fmt-range,.grad-stop,select,'\n"
+            "         +'[type=checkbox],[type=radio],[type=color],"
+            "[type=range]')") in keys
     assert "e.preventDefault();fxSettle();" in keys
 
 

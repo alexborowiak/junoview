@@ -329,8 +329,9 @@
     }
     if(!f.cap) f.cap=figId();
     var rc=l?annotRectPct(l,s2,i):null;
-    var nc={k:'text',x:Math.max(0,rc?rc.l:(f.x||10)),
-      y:Math.min(96,(rc?rc.b:((f.y||10)+(f.h||20)))+1),
+    var cx=rc?rc.l:(f.x||10),cy=(rc?rc.b:((f.y||10)+(f.h||20)))+1;
+    var bd=isStarboard();
+    var nc={k:'text',x:bd?cx:Math.max(0,cx),y:bd?cy:Math.min(96,cy),
       w:Math.max(6,rc?(rc.r-rc.l):(f.w||40)),size:1.8,bg:0,style:'caption',
       text:capWord(f)+' {fig}. '+words};
     applyStyleTo(nc,'caption');
@@ -518,10 +519,13 @@
     var add=(ids||[]).filter(function(x,i,all){
       var f=projFile(bn,x);
       return f&&projKindOf(f)==='image'&&a.pics.indexOf(x)<0&&all.indexOf(x)===i;});
-    if(add.length) albEdit(bn,id,function(al){
-      add.forEach(function(x){if(al.pics.indexOf(x)<0){al.pics.push(x);n++;}});
-      return n>0;
-    });
+    if(add.length){
+      folderUndoPush('Add to the photo album “'+a.name+'”',[bn]);
+      albEdit(bn,id,function(al){
+        add.forEach(function(x){if(al.pics.indexOf(x)<0){al.pics.push(x);n++;}});
+        return n>0;
+      });
+    }
     if(!quiet){
       var one=add.length===1?projFile(bn,add[0]):null;
       toast(n?((one?'“'+projBase(one.path)+'” is':n+' pictures are')
@@ -539,25 +543,12 @@
   }
   function albTake(bn,id,fid){
     var a=albGet(bn,id),f=projFile(bn,fid);
-    if(!a) return;
-    var at=-1;
+    if(!a||a.pics.indexOf(fid)<0) return;
+    folderUndoPush('Take out of the photo album “'+a.name+'”',[bn]);
     albEdit(bn,id,function(al){
-      var i=al.pics.indexOf(fid);
-      if(i<0) return false;
-      at=i;al.pics.splice(i,1);
-    });
-    /* put back where it was in the album, from the message or by Undo */
-    function back(){
-      albEdit(bn,id,function(al){
-        if(al.pics.indexOf(fid)>=0) return false;
-        al.pics.splice(Math.min(at,al.pics.length),0,fid);
-      });
-      albPicDraw();
-    }
-    if(at>=0) folderUndoKeep({label:'Take out of the album',run:back});
-    toastActs((f?'“'+projBase(f.path)+'”':'The picture')+' is out of the album “'
-      +a.name+'”; it is still in the project',
-      at>=0?[['Undo',back]]:[],5000);
+      al.pics=al.pics.filter(function(x){return x!==fid;});});
+    toastUndo((f?'“'+projBase(f.path)+'”':'The picture')+' is out of the album “'
+      +a.name+'”; it is still in the project','Undo',fdpUndo,5000);
     albPicDraw();
   }
   function albRename(bn,id,then){
@@ -570,6 +561,7 @@
       if(albList(bn).some(function(x){return x.id!==id
         &&x.name.toLowerCase()===nm.toLowerCase();})){
         toast('There is a photo album called “'+nm+'” already');return;}
+      folderUndoPush('Rename of the photo album “'+a.name+'”',[bn]);
       albEdit(bn,id,function(al){al.name=nm;});
       renderPresTabs();
       if(projPageKey==='a:'+id) projPageDraw();
@@ -590,15 +582,23 @@
     var a=albGet(bn,id);
     if(!a) return;
     function go(){
+      folderUndoPush('Delete of the photo album “'+a.name+'”',[bn]);
+      /* its tab and page go first, as a deleted file's do (57w
+         projDeleteFile): projTabs leaves out an album that is gone */
+      if(projTabs(bn).indexOf('a:'+id)>=0){
+        var fc=!!$('#deck-folder');
+        if(fc&&projPageKey==='a:'+id) projPageClose(true);
+        projTabClose(bn,'a:'+id,fc);
+      }
       projEdit(bn,function(r){
         r.albums=(r.albums||[]).filter(function(x){return x.id!==id;});
         if(!r.albums.length) delete r.albums;
       });
-      if(projTabs(bn).indexOf('a:'+id)>=0) projTabClose(bn,'a:'+id);
       if(pjtSel==='a:'+id) pjtSel='';
       pjtRender();
-      toast('Deleted the photo album “'+a.name+'”. Its pictures are still in '
-        +'the project',5000);
+      toastUndo('Deleted the photo album “'+a.name+'”. '
+        +(a.pics.length?'Its pictures are still in the project':''),
+        'Undo',fdpUndo);
     }
     if(!a.pics.length){go();return;}
     askYes({title:'Delete the photo album “'+a.name+'”?',what:'Its '

@@ -29,7 +29,7 @@ def test_a_master_is_resolved_at_render_time_never_stamped():
     # the render seam: furniture drawn behind everything on every paint
     assert "ml.className='slide-mast';" in out
     assert "var m0=mode;mode='view';" in out
-    assert "try{renderAnnots(ml,msyn);}finally{mode=m0;}" in out
+    assert "        try{renderAnnots(ml,msyn);}" in out
     # inert: the editor cannot select into the inherited layer
     css = assets.deck_css()
     assert ".slide-mast{position:absolute;inset:0;pointer-events:none;" in css

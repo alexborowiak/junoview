@@ -1682,6 +1682,7 @@
      owed or under way. */
   var projRecheckAt=0;
   function projDiskRecheck(){
+    if(typeof fileLook==='function') fileLook();   /* the file on screen */
     var bn=projOn();
     if(!bn||typeof folderDiskName!=='function'||!folderDiskName(bn)) return;
     if(Date.now()-projRecheckAt<4000) return;
@@ -1690,7 +1691,9 @@
     folderDirOf(bn).then(function(h){
       if(!h) return;
       return permReadOK(h).then(function(ok){
-        if(ok&&!folderOwed[bn]&&!folderWriting[bn]) return folderRecheckFiles(bn,h);
+        if(ok&&!folderOwed[bn]&&!folderWriting[bn])
+          return folderTakeIn(bn,h).then(function(){
+            return folderRecheckFiles(bn,h);});
       });
     }).catch(function(){});
   }

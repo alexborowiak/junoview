@@ -1596,7 +1596,8 @@
     var m=vgAscent(cs,size);
     var sh=cs.textShadow&&cs.textShadow!=='none'?cs.textShadow:'';
     /* right-to-left words come back a letter at a time: a line of them is
-       one piece, drawn from its right end */
+       one piece, drawn from the end its paragraph starts at (an Arabic
+       word in an English line leaves the line running left to right) */
     if(rtl) ps=vgRtlLines(ps);
     if(!math&&!rtl&&ps.length>1) out+=vgInitial(X,n,el,cs,ps,size,m,col);
     ps.forEach(function(p){
@@ -1631,8 +1632,8 @@
           ?' font-variant="'+cs.fontVariantCaps+'"':'');
       var ls=vgPx(cs.letterSpacing)*z;
       if(ls) at+=' letter-spacing="'+vgN(ls)+'"';
-      if(rtl) at=at.replace(' x="'+vgN(p.x)+'"',' x="'+vgN(p.r)+'" direction="rtl"');
-      else if(!ls&&!math&&!tail&&!p.hy&&Array.from(t).length>1)
+      if(rtl&&cs.direction==='rtl') at=at.replace(' x="'+vgN(p.x)+'"',' x="'+vgN(p.r)+'" direction="rtl"');
+      else if(!rtl&&!ls&&!math&&!tail&&!p.hy&&Array.from(t).length>1)
         at+=' textLength="'+vgN(w)+'"';
       if(deco) at+=' text-decoration="'+deco.line+'"'
         +(deco.col?' style="text-decoration-color:'+deco.col+'"':'');

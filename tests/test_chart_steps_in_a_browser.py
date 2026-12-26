@@ -205,6 +205,115 @@ def test_the_right_click_menu_and_the_numbers_are_the_steps_own(open_deck):
     assert "ys" not in a["states"][0]["series"][1]
 
 
+def _grid(pg):
+    """the numbers pop-up of the first chart"""
+    pg.evaluate("window.SemDeckChart.dataDlg(0)")
+    pg.wait_for_timeout(300)
+
+
+def _put(pg, was, now):
+    """the cell that says `was`, typed over"""
+    cell = pg.locator("#chart-data input").filter(visible=True)
+    at = [i for i in range(cell.count()) if cell.nth(i).input_value() == was]
+    cell.nth(at[0]).fill(now)
+    pg.wait_for_timeout(350)
+
+
+def _apply(pg):
+    pg.click("#chart-data button:has-text('Apply')")
+    pg.wait_for_timeout(300)
+
+
+def _line_of(pg):
+    return pg.evaluate("document.querySelector('#deck-stage .an-chartsvg"
+                       ":not([data-morph]) polyline').getAttribute('points')")
+
+
+def _undo_now(pg):
+    """by its button: Ctrl+Z in a cell is the cell's own"""
+    pg.evaluate("document.getElementById('dc-undo').click()")
+    pg.wait_for_timeout(400)
+
+
+def test_numbers_typed_for_a_step_are_kept_once_applied(open_deck):
+    st = [{"ct": "line"}, {"ct": "bar", "title": "End"}]
+    pg = open_deck(_deck(_chart(states=st)))
+    _tile(pg)
+    _press(pg, "chs-1")
+    pg.wait_for_timeout(1200)
+    drawn = _line_of(pg)
+    _grid(pg)
+    _put(pg, "25", "40")
+    # on the slide, and not in the presentation: a save would not have them
+    assert _line_of(pg) != drawn and _a(pg)["states"] == st
+    pg.click("#chart-data-cancel")
+    pg.wait_for_timeout(300)
+    assert _line_of(pg) == drawn and _a(pg)["states"] == st
+    # a series renamed there is the same one in the steps after it
+    _grid(pg)
+    _put(pg, "25", "40")
+    _put(pg, "South", "Coast")
+    _apply(pg)
+    a = _a(pg)
+    assert [x["name"] for x in a["series"]] == ["North", "South"]
+    assert a["series"][0]["ys"] == NORTH
+    assert [x["ys"] for x in a["states"][0]["series"]] == [
+        [12, 18, 40, 21], SOUTH]
+    assert a["states"][1] == st[1]
+    _press(pg, "chs-2")
+    pg.wait_for_timeout(1200)
+    said = pg.evaluate("document.querySelector('#deck-stage .an-chart')"
+                       ".textContent")
+    assert "End" in said and "Coast" in said and "South" not in said
+
+
+def test_an_undo_while_the_numbers_are_open(open_deck):
+    pg = open_deck(_deck(_chart(states=[{"ct": "line"}])))
+    _tile(pg)
+    _press(pg, "chs-1")
+    pg.wait_for_timeout(1200)
+    box = "#chartpane input.cp-text >> nth=0"
+    pg.fill(box, "Later")
+    pg.press(box, "Enter")
+    pg.wait_for_timeout(300)
+    # every object is made anew by it: the numbers go to the chart it is now
+    _grid(pg)
+    _put(pg, "25", "40")
+    _undo_now(pg)
+    _apply(pg)
+    st = _a(pg)["states"]
+    assert "title" not in st[0] and st[0]["ct"] == "line"
+    assert st[0]["series"][0]["ys"] == [12, 18, 40, 21]
+    assert _a(pg)["series"][0]["ys"] == NORTH
+    # the step they are of undone, they have nowhere to go
+    _press(pg, "chs-add")
+    assert len(_a(pg)["states"]) == 2
+    _grid(pg)
+    _put(pg, "40", "3")
+    _undo_now(pg)
+    if pg.locator("#chart-data").count():
+        _apply(pg)
+    assert _a(pg)["states"] == st and _a(pg)["series"][0]["ys"] == NORTH
+
+
+def test_a_change_to_two_charts_is_to_the_step_each_shows(open_deck):
+    pg = open_deck(_deck(_chart(states=[{"ct": "line"}]),
+                         _chart(x=54, w=40, states=[{"ct": "area"}])))
+    _tile(pg)
+    _press(pg, "chs-1")
+    pg.wait_for_timeout(1200)
+    _click(pg, 1)
+    _click(pg, 0, shift=True)
+    assert "2 charts selected. Steps, title" in pg.inner_text("#chartpane")
+    pg.click("#chartpane label:has-text('Data labels')")
+    pg.wait_for_timeout(300)
+    one, two = _a(pg, 0), _a(pg, 1)
+    assert one["states"] == [{"ct": "line", "labels": 1}]
+    assert "labels" not in one
+    # the other stands on its first, and that is what changed
+    assert two["labels"] == 1 and two["states"] == [{"ct": "area"}]
+
+
 def test_a_board_has_no_clicks_and_no_steps(open_deck):
     pg = open_deck(_deck(_chart(states=STEPS)))
     pg.evaluate("SemApp.deckPres().kind='starboard'")
@@ -398,6 +507,66 @@ def test_one_chart_has_two_kinds_of_code(open_deck):
     assert _a(pg)["gen"]["lang"] == "python" and _a(pg)["states"] == a["states"]
 
 
+SLOW = ("async function steps(chart) {\n"
+        "  await new Promise(go => setTimeout(go, 1500));\n"
+        "  return [chart, { title: 'Later' }, { title: 'Last' }];\n}")
+
+
+def test_a_run_that_ends_while_numbers_are_typed(open_deck):
+    pg = open_deck(_deck(_chart()))
+    _open(pg)
+    pg.click("#cdmpane .cdm-eg button:has-text('Change type')")
+    _done(pg)
+    pg.fill("#cdmpane .scr-ta", SLOW)
+    pg.press("#cdmpane .scr-ta", "Shift+Enter")
+    # the chart's own are let be, and go in when they are applied
+    _grid(pg)
+    _put(pg, "25", "40")
+    _done(pg)
+    made = [{"title": "Later"}, {"title": "Last"}]
+    assert _a(pg)["states"] == made and _a(pg)["series"][0]["ys"] == NORTH
+    pg.wait_for_timeout(900)              # nothing plays over them
+    _apply(pg)
+    a = _a(pg)
+    assert a["series"][0]["ys"] == [12, 18, 40, 21] and a["states"] == made
+    # those of a step are of one the code makes again
+    pg.click("#cdmpane [data-ck='chs-1']")
+    pg.wait_for_timeout(1200)
+    pg.press("#cdmpane .scr-ta", "Shift+Enter")
+    _grid(pg)
+    _put(pg, "40", "7")
+    _done(pg)
+    assert not pg.locator("#chart-data").count()
+    assert _a(pg)["states"] == made
+
+
+def test_the_numbers_of_another_chart_hold_nothing_back(open_deck):
+    pg = open_deck(_deck(_chart(), _chart(x=54, w=40)))
+    _open(pg)
+    pg.click("#cdmpane .cdm-eg button:has-text('Change type')")
+    _done(pg)
+    pg.fill("#cdmpane .scr-ta", SLOW)
+    pg.press("#cdmpane .scr-ta", "Shift+Enter")
+    pg.evaluate("window.SemDeckChart.dataDlg(1)")
+    _done(pg)
+    pg.wait_for_function("document.querySelector('#deck-stage .an-chart')"
+                         ".textContent.includes('Last')")
+    assert pg.locator("#chart-data").count() == 1
+
+
+def test_f5_from_the_code_starts_the_show(open_deck):
+    pg = open_deck(_deck(_chart()))
+    _open(pg)
+    pg.click("#cdmpane .cdm-eg button:has-text('Change type')")
+    _done(pg)
+    pg.focus("#cdmpane .scr-ta")
+    pg.keyboard.press("F5")
+    pg.wait_for_function("!document.querySelector('.deck.editing')")
+    pg.wait_for_timeout(600)
+    _next(pg, wait=1300)
+    assert _seen(pg) == ["Sales", "line", False]
+
+
 # --------------------------------------------------------------------------
 # everywhere it plays
 
@@ -443,6 +612,21 @@ def test_the_next_click_does_not_wait_for_the_change(open_deck):
     assert _seen(pg) == ["Sales", "pie", False]
     assert pg.evaluate("document.querySelectorAll('#deck-stage .an-chartsvg')"
                        ".length") == 1
+
+
+def test_a_jump_to_the_start_has_the_chart_it_arrives_as(open_deck):
+    pg = open_deck(_deck(_chart(states=[{"ct": "line"}, {"ct": "pie"}])))
+    _present(pg)
+    _next(pg, wait=1300)
+    # half way through the second, back to the start at once
+    _next(pg, wait=300)
+    assert _seen(pg) == ["Sales", "pie", True]
+    pg.keyboard.press("Home")
+    pg.wait_for_timeout(120)
+    assert _seen(pg) == ["Sales", "bars", False]
+    # and from there it goes through them again
+    _next(pg, wait=300)
+    assert _seen(pg) == ["Sales", "line", True]
 
 
 def test_a_step_that_comes_by_itself(open_deck):

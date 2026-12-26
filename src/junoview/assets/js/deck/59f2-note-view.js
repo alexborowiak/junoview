@@ -720,8 +720,12 @@
     /* the notes page's name reads as where the note is ("In Notes"), and
        Back to notes as a boxed button: two grey words side by side would
        read as one */
-    var where=jnEl('span','jn-pgv-where','In '+jnPageName(page));
-    where.title='This note is on the notes page “'+jnPageName(page)+'”';
+    var where=jnEl('span','jn-pgv-where');
+    function whereSay(){
+      where.textContent='In '+jnPageName(page);
+      where.title='This note is on the notes page “'+jnPageName(page)+'”';
+    }
+    whereSay();
     top.appendChild(where);
     /* the Outline, folded into a menu button on a narrow page */
     var olDoor=jnBtn(bic('outline'),'Outline ▾','The note’s headings: click '
@@ -739,6 +743,12 @@
       if(done) return;
       done=true;
       if(V.ed) V.ed.close();
+    };
+    /* the notes page renamed (59c jnPageRenamed) */
+    V.renamed=function(old,nm){
+      trail.forEach(function(t){if(t.page===old) t.page=nm;});
+      if(page!==old) return;
+      page=V.page=nm;whereSay();
     };
     function gone(){
       done=true;
@@ -990,6 +1000,7 @@
     }
     var words=String(getSelection()||'').replace(/\s+/g,' ').trim().slice(0,120);
     document.execCommand('insertText',false,'![['+words);
+    jnLinkAsked=body;jnAskedMark='![[';
   }
   /* the ribbon's Notes list (59j): in the note being written (as a page,
      or over the notes), or a new one, as Embed beside it does */

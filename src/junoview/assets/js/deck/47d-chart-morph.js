@@ -109,14 +109,59 @@
       return f[0]===e[0]?null
         :e[1]+(at-e[0])*(f[1]-e[1])/(f[0]-e[0]);
     }
+    /* A blank breaks a line, and each part is a mark of its own. A break
+       that only one of the drawings has is made in the other's line too, so
+       that the parts on both sides of it keep their partners; the piece
+       across it goes, or comes. */
+    function ofA(c){return ca[c];}
+    function ofB(c){return C['$'+cb[c]];}      /* in A's words, as ever */
+    function parts(X,s){
+      return X.marks.filter(function(m){
+        return m.m==='l'&&m.on&&m.s===s;});}
+    function cut(X,mine,theirs,name,other){
+      var at={},put=new Map();
+      theirs.forEach(function(m,i){
+        m.on.forEach(function(c){at['$'+other(c)]=i;});});
+      mine.forEach(function(m){
+        var p=m.a.points.split(' '),out=[],from=0,last=-1,was;
+        function piece(i,j,kind){
+          out.push(Object.assign({},m,{m:kind,on:m.on.slice(i,j+1),
+            a:Object.assign({},m.a,{points:p.slice(i,j+1).join(' ')})}));}
+        m.on.forEach(function(c,i){
+          var now=name(c)==null?null:at['$'+name(c)];
+          if(now==null) return;
+          if(last>=0&&now!==was){
+            piece(from,last,'l');piece(last,i,'');from=i;}
+          last=i;was=now;});
+        piece(from,m.on.length-1,'l');
+        if(out.length>1) put.set(m,out);});
+      if(!put.size) return X;
+      var all=[];
+      X.marks.forEach(function(m){all.push.apply(all,put.get(m)||[m]);});
+      return Object.assign({},X,{marks:all});
+    }
+    seriesOf(B).forEach(function(n){
+      var a=parts(A,S['$'+n]),b=parts(B,n);
+      if(!a.length||!b.length||a.length+b.length<3) return;
+      A=cut(A,a,b,ofA,ofB);B=cut(B,b,a,ofB,ofA);});
     var byKey={},mate=new Map();
     A.marks.forEach(function(m){
       if(!m.m) return;
       var k=keyA(m);
       (byKey[k]||(byKey[k]=[])).push(m);});
-    B.marks.forEach(function(m){
-      var k=m.m?keyB(m):null,a=k!=null&&byKey[k]?byKey[k].shift():null;
-      if(a){mate.set(m,a);mate.set(a,m);}});
+    function shares(a,b){             /* have they a point in common? */
+      return (b.on||[]).some(function(c){
+        return (a.on||[]).indexOf(ca.indexOf(ofB(c)))>=0;});}
+    /* the parts of a line by the points they have, and what is left over in
+       order, as everything else is */
+    [1,0].forEach(function(first){
+      B.marks.forEach(function(m){
+        var list=m.m&&!mate.get(m)&&byKey[keyB(m)]||[],a=list[0];
+        if(first&&m.m==='l'&&list.length) a=list.filter(function(q){
+          return shares(q,m);})[0];
+        if(!a) return;
+        list.splice(list.indexOf(a),1);
+        mate.set(m,a);mate.set(a,m);});});
 
     /* ---- values in between ---- */
     function rgb(c){
@@ -199,7 +244,7 @@
     /* ---- words ----
        Two that differ only in their numbers count from one to the other
        ("12" to "30", "Sales in 2010" to "Sales in 2020"). */
-    var WHOLE=/^-?\d+(?:\.\d+)?%?$/,
+    var WHOLE=/^-?\d+(?:\.\d+)?%?$/,TENS=/^-?\d(?:\.\d+)?e-?\d+$/,
       FIG=/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
     function figure(a,b){
       var x=parseFloat(a.replace(/,/g,'')),y=parseFloat(b.replace(/,/g,''));
@@ -214,7 +259,13 @@
         return s;};
     }
     function count(a,b){
-      var pc=/%$/;
+      var pc=/%$/,ten=TENS.test(a)+TENS.test(b);
+      /* "4e9" counts as the number it is, not a figure at a time */
+      if(ten&&isFinite(a)&&isFinite(b)) return function(k){
+        if(k<=0||k>=1) return k<=0?a:b;
+        var v=Number(mix(+a,+b,k).toPrecision(3)),n=Math.abs(v);
+        return n&&(ten>1||n>=1e8||n<1e-5)
+          ?v.toExponential().replace('e+','e'):String(v);};
       if(WHOLE.test(a)&&WHOLE.test(b)&&pc.test(a)===pc.test(b)){
         var f=figure(a.replace(pc,''),b.replace(pc,''));
         return function(k){return f(k)+(pc.test(b)?'%':'');};
@@ -555,10 +606,12 @@
       };
     }
     /* a line where the other drawing has only the marks of its values: along
-       their tops, and an area down to where they stand */
-    function tops(X,s,names){
+       their tops, and an area down to where they stand. A line in parts has
+       each along those of its own points (`mine`: their names on X). */
+    function tops(X,s,names,mine){
       var on=X.marks.filter(function(m){
-        return m.m==='v'&&m.s===s&&m.c!=null;})
+        return m.m==='v'&&m.s===s&&m.c!=null
+          &&(!mine||mine.indexOf(names[m.c])>=0);})
         .sort(function(p,q){return p.c-q.c;});
       if(on.length<2) return null;
       var top=[],low=[];
@@ -604,7 +657,9 @@
         return o;});
     }
     function lineIn(m){
-      var s=S['$'+m.s],from=s==null?null:tops(A,s,ca),mine=run(B,m,cb);
+      var s=S['$'+m.s],mine=run(B,m,cb),from=s==null?null:tops(A,s,ca,
+        m.m==='l'&&parts(B,m.s).length>1&&mine.c.map(function(n){
+          return C['$'+n];}));
       var half=m.t==='polygon';
       if(from){
         var pts=pointsAt(follow(from,mine),half);
@@ -628,7 +683,9 @@
     function lineOut(m){
       var s=null;
       Object.keys(S).forEach(function(n){if(S[n]===m.s) s=n.slice(1);});
-      var to=s==null?null:tops(B,s,cb),mine=run(A,m,ca);
+      var mine=run(A,m,ca),to=s==null?null:tops(B,s,cb,
+        m.m==='l'&&parts(A,m.s).length>1&&mine.c.map(function(n){
+          return back['$'+n];}));
       if(!to){gone(m);return;}
       /* read backwards, so its names are matched as a new line's are */
       var keep=C;C=back;

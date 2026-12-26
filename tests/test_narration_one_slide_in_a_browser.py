@@ -42,16 +42,16 @@ def test_record_this_slide_and_keep_it(open_deck):
     assert "No narration" in pg.evaluate(
         "document.getElementById('np-narr').textContent")
     narr_button(pg, "Record this slide")
-    pg.wait_for_timeout(3600)
-    assert "Recording" in pg.evaluate(
-        "document.getElementById('np-narr').textContent")
+    # it says Recording only once the recorder has begun
+    pg.wait_for_function("document.getElementById('np-narr').textContent"
+                         ".indexOf('Recording')>=0", timeout=15000)
+    pg.wait_for_timeout(3000)
     narr_button(pg, "Stop and keep")
     pg.wait_for_function("document.getElementById('np-narr').textContent"
                          ".indexOf('Narration')>=0", timeout=8000)
     s = pg.evaluate(SLIDES)
-    # as long as its voice: the 3.6 s, less the time the recorder took to
-    # begin (up to a second for the first one a page makes)
-    assert s[0].get("narr") and 2 <= s[0]["narr"]["dur"] <= 3.9
+    # as long as its voice: the 3 s, and what a slow machine adds
+    assert s[0].get("narr") and 2.8 <= s[0]["narr"]["dur"] <= 4.5
     assert "narr" not in s[1]
     # and again: the take is replaced, not added
     narr_button(pg, "Record again")
@@ -68,7 +68,9 @@ def test_the_narration_travels_into_the_pptx(open_deck):
     pg.evaluate("document.getElementById('hm-notes').click()")
     pg.wait_for_selector("#np-narr button")
     narr_button(pg, "Record this slide")
-    pg.wait_for_timeout(2400)
+    pg.wait_for_function("document.getElementById('np-narr').textContent"
+                         ".indexOf('Recording')>=0", timeout=15000)
+    pg.wait_for_timeout(2000)
     narr_button(pg, "Stop and keep")
     pg.wait_for_function("document.getElementById('np-narr').textContent"
                          ".indexOf('Narration')>=0", timeout=8000)

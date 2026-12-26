@@ -304,7 +304,8 @@
         b.setAttribute('aria-pressed',String(b.dataset.tpl===now));});
       /* a name nobody has typed says what it is */
       if(inp&&inp.value===auto){
-        auto=inProject?(t?t.label:'Logbook'):kindFreeName(t?(t.stem||t.label):'logbook');
+        auto=inProject?(t?t.label:'Logbook'):kindFreeName(
+          t?(t.stem||t.label):'logbook',choice?'':pres.name);
         inp.value=auto;
       }
       if(inp){inp.focus();inp.select();}

@@ -45,6 +45,7 @@
   var narrSelf=0;            /* a step the show took by itself */
   var narrTaken=null;        /* the slide the presenter took back */
   var narrRec=null;          /* the recording run, while there is one */
+  var narrAsked=null;        /* a run ended, its question not answered yet */
   var narrMute=false;        /* the Talk panel's switch; survives runs */
   var narrAudio=null;        /* the show's player: one, never in the stage */
   var narrPrev=null;         /* the Notes pane's player and what it holds */
@@ -54,6 +55,8 @@
     return (s&&s.narr&&typeof s.narr.vkey==='string'&&s.narr.vkey)
       ?s.narr:null;
   }
+  /* is there a recording that leaving the page would lose? */
+  function narrHolding(){return !!(narrRec||narrOne||narrAsked);}
   function narrCan(){
     return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia
       &&window.MediaRecorder);
@@ -115,6 +118,9 @@
      far, all on the old clock. */
   function narrClockFrom(mr,t){
     mr.onstart=function(){
+      /* (said on screen: words spoken before this are not in the take) */
+      t.live=true;
+      if(t===narrOne) narrPaneSync(true); else narrBarSync();
       var late=performance.now()-t.t0;
       if(!(late>0)) return;
       t.t0+=late;
@@ -326,6 +332,7 @@
   function narrShowStop(){
     narrStopPlay();
     var R=narrHalt(); if(!R) return;
+    narrAsked=R;
     Promise.all(R.pending).then(function(){narrAsk(R);});
   }
   /* ---- Keep or discard ---- */
@@ -333,6 +340,7 @@
     var takes=[];
     R.takes.forEach(function(v,s){takes.push([s,v]);});
     if(!takes.length){
+      narrAsked=null;
       toast('Nothing was kept: record at least '+NARR_MIN
         +' seconds on a slide');
       return;
@@ -351,6 +359,7 @@
         +'undoes it.',
       ok:'Keep narration',alt:'Discard'},
       function(v){
+        narrAsked=null;
         if(v==='alt'){toast('Narration discarded');return;}
         /* Keep, and Escape too: nothing recorded is lost to a key */
         narrKeep(R,takes);
@@ -433,7 +442,9 @@
     var t=R.cur,sec=0;
     if(t) sec=((t.pauseAt||performance.now())-t.t0-t.off)/1000;
     var lab=b.querySelector('.rec-t');
-    if(lab) lab.textContent=(R.paused?'Paused':'Recording')+', slide '
+    if(lab) lab.textContent=t&&!t.live&&!R.paused
+      ?'Starting the microphone\u2026'
+      :(R.paused?'Paused':'Recording')+', slide '
       +R.slideNo+', '+mediaClock(sec);
     b.classList.toggle('paused',!!R.paused);
     var pz=b.querySelector('.rec-pause');
@@ -521,7 +532,8 @@
     box.appendChild(lab);
     /* recording this slide now: how long, and Stop */
     if(narrOne&&narrOne.s===s){
-      lab.innerHTML=bic('mic')+' Recording, '
+      lab.innerHTML=!narrOne.live?bic('mic')+' Starting the microphone\u2026'
+        :bic('mic')+' Recording, '
         +mediaClock((performance.now()-narrOne.t0)/1000);
       var st=document.createElement('button');
       st.type='button';st.className='dbtn primary np-narr-stop';

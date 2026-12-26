@@ -280,7 +280,7 @@ from the one before it, with any of:
 | Key | What it is |
 | --- | --- |
 | `type` | `bar`, `hbar`, `line`, `area`, `scatter`, `pie`, `doughnut`, `hist`, `box` or `waterfall` |
-| `x`, `y` | the categories, and the numbers: a list, or one for each series by its name. A series that `y` leaves out is hidden |
+| `x`, `y` | the categories, and the numbers: a list, or one for each series by its name. A series that `y` leaves out is hidden, and `None` or `null` is a gap in a line |
 | `title`, `xlabel`, `ylabel` | words |
 | `xlim`, `ylim` | the lowest and the highest, such as `[0, 10]` |
 | `xlog`, `ylog`, `labels` | true or false |

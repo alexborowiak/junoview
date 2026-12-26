@@ -73,22 +73,18 @@
     if(!tx) return;
     /* a new one goes where the caret is, as Contents does (57j) */
     var ps=paraEls(tx),spot=isNew?lbListSpot(tx,ps):null;
-    var lines=lbAbbrLines(lbAbbrTyped(tx)),f=-1,l=-1;
+    var lines=lbAbbrLines(lbAbbrTyped(tx)),
+      old=lbListOld(ps,LB_ABBR_ST,/^abb$/);
     if(isNew&&!lines.length){
       toast('There are no abbreviations to list. Spell one out where it is '
         +'first used, as in “sea surface temperature (SST)”',7000);
       return;
     }
-    ps.forEach(function(p,k){
-      if(LB_ABBR_ST.test(p.getAttribute('data-st')||'')){if(f<0) f=k;l=k;}});
     var tpl=document.createElement('template');
     tpl.innerHTML=lbAbbrHtml(lines);
     edOp(tx,function(){
-      if(f>=0){
-        var anchor=ps[l].nextSibling;
-        for(var k=f;k<=l;k++) ps[k].remove();
-        tx.insertBefore(tpl.content,anchor);
-      } else lbListPut(tx,tpl.content,ps[spot.at],spot.before);
+      if(old.length) lbListSwap(tx,tpl.content,old);
+      else lbListPut(tx,tpl.content,ps[spot.at],spot.before);
     });
     paraDecorate(tx);
     if(isNew) lbListAfter(tx,LB_ABBR_ST);

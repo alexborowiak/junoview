@@ -292,7 +292,8 @@ def _lift_jvmath() -> str:
 _HARNESS = r"""
 'use strict';
 function El(tag,attrs,kids){
-  this.tagName=tag.toUpperCase();this.attrs=Object.assign({},attrs||{});
+  this.tagName=tag.toUpperCase();this.localName=tag;
+  this.attrs=Object.assign({},attrs||{});
   this.children=[];this.parentNode=null;this.isConnected=true;
   this.classList={contains:(c)=>
     (' '+(this.attrs['class']||'')+' ').indexOf(' '+c+' ')>=0};
@@ -311,6 +312,8 @@ El.prototype.matches=function(sel){
   if(sel==='[data-math=""]') return this.getAttribute('data-math')==='';
   if(sel==='mark.jv-doc') return this.tagName==='MARK';
   if(sel==='mjx-container') return this.tagName==='MJX-CONTAINER';
+  if(sel==='mjx-container *') return !!(this.parentNode
+    &&this.parentNode.closest('mjx-container'));
   if(sel.charAt(0)==='.') return this.classList.contains(sel.slice(1));
   return false;};
 El.prototype.querySelectorAll=function(sel){
@@ -668,6 +671,38 @@ def test_a_kept_copy_sets_the_page_maths_once_not_on_every_slide():
     assert later == 1                  # no second walk of the page
     assert "typeset:c2" in log         # new maths: the next one walks again
     assert raw == ""
+
+
+def test_a_kept_copy_brings_its_own_glyphs():
+    """MathJax writes the rule that draws a letter, a stretched bracket or a
+    fraction for what it has set on this page. A kept copy was set on
+    another, and with its notebook closed nothing here has set the same: what
+    the copy uses goes on MathJax's own lists, and one pass writes the rules.
+    The next slide with the same maths asks for nothing."""
+    out = _run_js(r"""
+      fakeMathJax();
+      function Usage(){var u={};return {
+        has:(x)=>JSON.stringify(x) in u,add:(x)=>{u[JSON.stringify(x)]=1;},
+        list:()=>Object.keys(u).map((k)=>JSON.parse(k))};}
+      var O=window.MathJax.startup.output={wrapperUsage:Usage(),
+        factory:{getKinds:()=>['math','mi','mo','mfrac','text']},
+        font:{charUsage:Usage(),delimUsage:Usage(),
+          variant:{normal:{chars:{0x7A:[1,1,1],0x1D467:[1,1,1]}},
+            italic:{chars:{0x1D467:[1,1,1,{f:'I'}]}}},
+          delimiters:{0x28:{},0x2016:{c:0x2225}}}};
+      await jvMath.ensure();
+      function kept(){return new El('div',{id:'k'},[new El('mjx-container',{},[
+        new El('mjx-mi',{'class':'mjx-i'},
+          [new El('mjx-c',{'class':'mjx-c1D467 TEX-I'})]),
+        new El('mjx-stretchy-v',{'class':'mjx-c2225'})])]);}
+      await jvMath.typeset(kept());
+      var first=log.slice();
+      await jvMath.typeset(kept());
+      return [first,log.length,O.font.charUsage.list(),
+        O.font.delimUsage.list(),O.wrapperUsage.list().sort()];
+    """)
+    assert out == [["typeset:k"], 1, [["italic", 0x1D467]], [0x2016],
+                   ["mi", "text"]]
 
 
 # ---- the app server: the flag is kept with each rendered shell ------------

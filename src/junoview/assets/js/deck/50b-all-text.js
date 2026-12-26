@@ -122,7 +122,7 @@
     if(n) n.textContent=rows.length+' text box'+(rows.length===1?'':'es')
       +(atxType?' of '+all.length:'');
     if(!rows.length){
-      host.appendChild(pfEl('p','atx-none','No slide has a text box yet.'));
+      host.appendChild(pfEl('p','atx-none','No text boxes yet.'));
       return;
     }
     var t=document.createElement('table');t.className='atx-t';t.id='atx-t';

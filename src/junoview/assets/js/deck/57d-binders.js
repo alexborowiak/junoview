@@ -156,8 +156,17 @@
       if(al.length) d.albums=al; else delete d.albums;
       return true;
     });
-    if(hit&&APP.mode==='app'&&typeof scheduleAutosave==='function')
+    if(hit&&APP.mode==='app'&&typeof scheduleAutosave==='function'){
       scheduleAutosave();
+      /* that saves the file on screen, which may be kept as a file of its
+         own; the project's record is owed to junoview_project.json, and
+         kept here until that has it */
+      var rec=savedDeck(projectPres,name);
+      if(rec){
+        if(!draftGet(name)) draftSet(name,JSON.stringify(rec),true);
+        cpsColKept(name);
+      }
+    }
     if(hit){
       renderPresentationHub();shtWas='';
       /* The strip shows the binder too. Without this, a change to the
@@ -376,6 +385,8 @@
     var b=binderRec(nm);
     if(!b) return;
     binderAlone='';
+    projGoing=nm;
+    setTimeout(function(){projGoing='';},0);
     /* another project's page (its File control, a picture) does not stay
        up over this one */
     if(typeof projPageBn!=='undefined'&&projPageBn&&projPageBn!==nm)
@@ -616,12 +627,14 @@
     list.setAttribute('aria-label','Your presentations');
     col.appendChild(list);
     var none=document.createElement('p');none.className='bp-none';
-    none.textContent='No file matches';none.hidden=true;
-    col.appendChild(none);
+    none.textContent=rows.length?'No file matches'
+      :'There are no other files in this browser';
+    none.hidden=!!rows.length;find.hidden=!rows.length;
+    col.insertBefore(none,list);
     body.appendChild(col);
     var pv=document.createElement('div');pv.className='bp-pv';pv.id='bp-pv';
     var hint=document.createElement('div');hint.className='pv-note';
-    hint.textContent='Point at a file to see what is in it.';
+    hint.textContent=rows.length?'Point at a file to see what is in it.':'';
     pv.appendChild(hint);
     body.appendChild(pv);
     dlg.appendChild(body);
@@ -644,11 +657,11 @@
     var mv=partBtn('folder','Move into project','Each moves into “'+nm
       +'” and is no longer kept outside it',
       function(){binderPickAdd('move');});
-    mv.id='bp-move';mv.hidden=linking;foot.appendChild(mv);
+    mv.id='bp-move';mv.hidden=linking||!rows.length;foot.appendChild(mv);
     var cp=partBtn('copy','Copy into project','A copy of each goes into “'+nm
       +'”; the original is left as it is (Enter)',
       function(){binderPickAdd(true);},'primary');
-    cp.id='bp-copy';cp.hidden=linking;foot.appendChild(cp);
+    cp.id='bp-copy';cp.hidden=linking||!rows.length;foot.appendChild(cp);
     /* Link: each stays where it is and the project shows it; finding a
        missing linked file puts the ticked one in its place */
     var ln=partBtn('link',relink?'Use in place of “'+relink+'”':'Link',
@@ -676,7 +689,8 @@
     document.body.appendChild(ov);
     document.addEventListener('keydown',binderPickDocKey,true);
     binderPickSync();
-    try{find.focus();}catch(err){}
+    if(!rows.length) cnt.textContent='';
+    try{(rows.length?find:dlg.querySelector('button')).focus();}catch(err){}
   }
   /* while it is open it is the page's: a key from outside it (the focus
      left on the page by a click on its margin) closes it on Escape and
@@ -724,7 +738,7 @@
           ic.innerHTML=presentationIcon(r);b.appendChild(ic);
           var tx=document.createElement('span');tx.className='bp-tx';
           var nm2=document.createElement('span');nm2.className='bp-nm';
-          nm2.textContent=r.name;tx.appendChild(nm2);
+          nm2.textContent=nm2.title=r.name;tx.appendChild(nm2);
           var sub=document.createElement('span');sub.className='bp-sub';
           sub.textContent=deckRowWords(r);tx.appendChild(sub);
           b.appendChild(tx);
@@ -962,7 +976,8 @@
         if(r.at===deck) r.at=(next[0]&&next[0].deck)||'';
       });
       if(pres&&pres.name===deck){
-        if(next.length) binderShow(next[0].deck);
+        /* (from Home the editor stays away) */
+        if(next.length&&!deckEl.hidden) binderShow(next[0].deck);
         else binderCtx=null;
       }
       renderPresTabs();
@@ -1060,7 +1075,7 @@
       ?projFilesCarry(b):Promise.resolve(null);
     /* each member's versions ride along, loaded first with the
        presentation the versions' pictures are judged against */
-    var fname=b.name+'.junoview.html';
+    var fname=spSafe(b.name)+'.junoview.html';
     Promise.all(decks.map(function(d){return hfLoad(d.name,d);}))
       .catch(function(){}).then(function(){return carry;})
       .then(function(fs){
@@ -1125,6 +1140,7 @@
     if(moved) lsSet(BINDER_AT_KEY,JSON.stringify(at),true);
     /* a project's open tabs and folded folders follow the name */
     if(typeof projRenamed==='function') projRenamed(old,nm);
+    if(typeof cbRenamed==='function') cbRenamed(old,nm);
     /* a binder renamed renames the copies kept in it, which are named for
        it ("Term 1 - Week 3") */
     var b=binderRec(nm),pre=old+' - ';

@@ -72,6 +72,7 @@ def test_create_names_a_fresh_file_in_place_and_keeps_it():
 
 PRELUDE = """
 function askNewFileName(){}
+function posterScale(){return {};}
 var APP={mode:'app'},calls=[],T=[],I=[],meta={},toasts=[],asked=0,snaps=[];
 var projectPres=[],nbPres=[],projectRev=1,embLoaded=true;
 var deckGen=1,embDirtyAt={},filmGen=0,autosaveOn=true,editsThisVisit=false;
@@ -120,6 +121,10 @@ function status(){}
 function renderPresRow(){}
 function renderPresTabs(){}
 function docToastOnce(){}
+function projLanded(){}
+var projLater={};
+function savedDeck(l,n){return l.filter(function(p){return p.name===n;})[0];}
+function projFailed(){}
 function toast(m){toasts.push(m);}
 function adoptUnknownPresentations(){}
 function deckEdited(){return !!(pres&&editedDecks[pres.name]);}
@@ -343,3 +348,11 @@ def test_an_edit_while_the_write_was_out_is_its_own_to_save(got):
     assert draft is True
     assert got["mid_next"] == [["talk", "presentation"], "saved",
                                ["talk", "presentation"]]
+
+
+def test_the_page_drawn_on_the_stand_in_is_no_edit():
+    """With no file left (the last one deleted, an address naming one that
+    is gone) a stand-in is shown. Drawing its blank page must not be an
+    edit, or Home would list a file nobody made."""
+    draw = lift_fn(assets.deck_js(), "renderSlide")
+    assert "if(deckFresh()) histReset(); else markDirty();" in draw

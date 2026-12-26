@@ -37,10 +37,12 @@ function chartPalette(){return CHART_PALETTE;}
 function tokVal(v){return v;}
 function deep(o){return JSON.parse(JSON.stringify(o));}
 """
-_FNS = ("chartStep", "chartScale", "chartTicks", "chartPos", "chartFmt",
+_FNS = ("chartStep", "chartScale", "chartTicks", "chartTidy", "chartPos",
+        "chartFmt",
         "chartStackTops", "seriesOwn", "seriesColor", "chartParse",
         "chartShownSeries", "chartSeriesCount", "chartSeriesNames",
-        "chartFromRows", "chartCsvLine", "chartCsvRows", "chartCsvOf",
+        "chartCellNum", "chartFromRows", "chartCsvLine", "chartCsvRows",
+        "chartCsvOf",
         "chartRowsOf",
         "chartKind", "chartPieLike", "chartRaw", "chartKindKey",
         "chartKindName", "chartKindPic", "chartSetKind", "chartSample",
@@ -573,10 +575,11 @@ def test_text_is_the_slides_size_and_ink_and_bars_keep_their_colour(written):
     black on a dark slide, a bar below zero was white, and an axis with no
     tick marks said had a cross at each."""
     xml = _chart(written[1], "hbar")
-    # 60% of a 191 mm page is 324.9 pt: labels 9/300ths, titles 10
-    assert '<a:defRPr sz="1000">' in xml
+    # 60% of a 191 mm page is 324.9 pt, drawn 244 units tall: labels are 9
+    # of them, titles 10
+    assert '<a:defRPr sz="1200">' in xml
     title = xml.split("<a:t>Region</a:t>")[0].rsplit("<a:rPr", 1)[1]
-    assert 'sz="1100"' in title and "FFFFFF" in title
+    assert 'sz="1300"' in title and "FFFFFF" in title
     assert xml.count('<c:invertIfNegative val="0"/>') == 2
     assert xml.count('<c:majorTickMark val="none"/>') == 2
     assert '<c:tickLblPos val="low"/>' in xml

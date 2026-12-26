@@ -19,13 +19,14 @@ def test_the_store_is_a_map_written_through_to_indexeddb(out):
     assert "  function draftGet(name){" in out
     fn = out.split("  function draftSet(name,json,quiet){")[1].split("\n  }")[0]
     assert "    DRAFTS[name]=json;" in fn
-    assert "    idbPut(PFX+name,json,'drafts').then(function(){" in fn
+    assert "    idbPut(draftKey(name),json,'drafts').then(function(){" in fn
     # the legacy copy goes, and with it the quota it held
-    assert ("    lsDel(PFX+name);   /* the legacy copy: one source, "
-            "and its quota back */") in fn
+    assert ("    lsDel(draftKey(name));   /* the legacy copy: one source, "
+            "its quota back */") in fn
     assert "    return true;" in fn
     fn = out.split("  function draftDel(name){")[1].split("\n  }")[0]
-    assert "    delete DRAFTS[name];" in fn and "    idbDel(PFX+name,'drafts')" in fn
+    assert "    delete DRAFTS[name];" in fn
+    assert "    idbDel(draftKey(name),'drafts')" in fn
     assert ("  function draftNames(){\n"
             "    /* the map, not a walk of localStorage; a guide's practice "
             "file is on\n       no list (67-interactive-guides.js) */") in out
@@ -50,7 +51,8 @@ def test_boot_reads_legacy_then_the_store(out):
     assert ("      if(fresh.indexOf(want)>=0&&pres&&pres.name===bootName\n"
             "         &&(bootName!==want||!bootStored)){") in fn
     load = out.split("  function draftsLoadLocal(){")[1].split("\n  }")[0]
-    assert "      if(lsGet(PFX+nm)!=null) draftSet(nm,DRAFTS[nm],true);" in load
+    assert ("      if(lsGet(draftKey(nm))!=null) "
+            "draftSet(nm,DRAFTS[nm],true);") in load
 
 
 def test_every_draft_door_goes_through_the_store(out):

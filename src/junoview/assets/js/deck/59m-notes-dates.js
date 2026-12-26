@@ -75,6 +75,10 @@
     if(to&&d2!==undefined) put(to.id,d2);
     return {k:'set',ids:[n.id],f:{props:Object.keys(pr).length?pr:null}};
   }
+  /* the day note n ends on, its `to` field's; '' with none */
+  function jnDtEnd(n,to){
+    return to?String((n.props||{})[to.id]||''):'';
+  }
   /* what a new note on day d starts with */
   function jnDtSeed(src,d){
     if(src.key==='due') return {due:d};
@@ -331,7 +335,7 @@
     items.forEach(function(x){
       var a=jnDtOf(x.note,src);
       if(!a) return;
-      var b=to?String((x.note.props||{})[to.id]||''):'';
+      var b=jnDtEnd(x.note,to);
       if(!jnDayMs(b)||jnDtDays(a,b)<0) b=a;
       rows.push({x:x,a:a,b:b});
     });
@@ -459,7 +463,7 @@
         if(jnDtDays(a,b)<0) return;
         jnDo(g.page,[jnDtSetOp(g.note,src,undefined,to,b)]);
       } else jnDo(g.page,[jnDtSetOp(g.note,src,jnDayShift(a,n),to,
-        to?jnDayShift(b,n):undefined)]);
+        jnDtEnd(g.note,to)?jnDayShift(b,n):undefined)]);
       var id=bar.dataset.id;
       setTimeout(function(){
         var x=B.host.querySelector('.jn-dt-bar[data-id="'+id+'"]');
@@ -467,14 +471,19 @@
       },60);
     });
   }
-  /* a bar moved or stretched, or a note from the tray put on the timeline */
+  /* a bar moved or stretched, or a note from the tray put on the timeline.
+     A note with no end is moved without getting one; one put there with an
+     end already keeps it */
   function jnDtLineDrag(B,wrap,track,src,to,ppd,lo){
     wrap.addEventListener('pointerdown',function(e){
       if(e.button!==0) return;
-      var bar=e.target.closest('.jn-dt-bar.can'),chip=e.target.closest('.jn-dt-chip.can');
+      /* (the line of today is over the bars: the bar under it) */
+      var t=e.target.classList.contains('jn-dt-now')
+        &&document.elementsFromPoint(e.clientX,e.clientY)[1]||e.target;
+      var bar=t.closest('.jn-dt-bar.can'),chip=t.closest('.jn-dt-chip.can');
       if(!bar&&!chip) return;
       var el=bar||chip,x0=e.clientX,y0=e.clientY,on=false,ghost=null,
-        how=bar?(e.target.classList.contains('l')?'l':e.target.classList.contains('r')
+        how=bar?(t.classList.contains('l')?'l':t.classList.contains('r')
           ?'r':'move'):'put';
       var left0=bar?parseFloat(bar.style.left):0,w0=bar?parseFloat(bar.style.width):0,
         da=0,db=0,at=null;
@@ -529,11 +538,13 @@
         var g=jnFind(el.dataset.id,el.dataset.page);
         if(!g||!ev||ev.type!=='pointerup'){jnBoardsDraw();return;}
         if(how==='put'){
-          if(at) jnDo(g.page,[jnDtSetOp(g.note,src,at,to,to?at:undefined)]);
+          if(at) jnDo(g.page,[jnDtSetOp(g.note,src,at,to,
+            to&&!jnDtEnd(g.note,to)?at:undefined)]);
           return;
         }
         if(!da&&!db){jnBoardsDraw();return;}
-        var a=jnDayShift(bar.dataset.a,da),b=jnDayShift(bar.dataset.b,db);
+        var a=jnDayShift(bar.dataset.a,da),
+          b=how==='move'&&!jnDtEnd(g.note,to)?undefined:jnDayShift(bar.dataset.b,db);
         jnDo(g.page,[jnDtSetOp(g.note,src,a,to,to?b:undefined)]);
       }
       document.addEventListener('pointermove',move,true);

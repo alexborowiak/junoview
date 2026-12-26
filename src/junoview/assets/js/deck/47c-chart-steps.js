@@ -239,12 +239,13 @@
     var k=chsOn[a.oid];
     return Math.min(k==null?chsFirst(a):k,chsOf(a).length);
   }
-  /* The chart those change: itself, or at a later step one that is what it
-     has become, put back as that step by chsWrite. The same object each
-     time it is asked for, so that a control that kept it is not writing
-     over what another has changed since. */
-  function chsView(a){
-    var k=chsCur(a);
+  /* The chart those change: itself, or at a later step (`k`; without it, the
+     one on the slide) one that is what it has become, put back as that step
+     by chsWrite. The same object each time it is asked for, so that a
+     control that kept it is not writing over what another has changed
+     since. */
+  function chsView(a,k){
+    if(k==null) k=chsCur(a);
     if(!k) return a;
     var mine=chsViews.get(a);
     if(!mine) chsViews.set(a,mine={});
@@ -391,10 +392,14 @@
     return stage&&stage.querySelector('.annot-layer .an-chart[data-idx="'
       +chsIdx(a)+'"]');
   }
+  /* the step of this chart whose numbers are being typed, or -1: their
+     pop-up goes when the chart moves on, and another chart's stays */
+  function chsTyped(a){
+    var p=$('#chart-data');return p?p._stepOf(a):-1;}
   /* put step k on the slide. Where the story is on a click, it moves to
      the click that shows it, or lets go of the slide if none does. */
   function chsGoTo(a,k){
-    chartDlgClose();
+    if(chsTyped(a)>=0) chartDlgClose();
     chsOn[a.oid]=k;
     if(typeof storyAt==='number'){
       var s=pres.slides[cur],at=null,b=stepBase(s,a);
@@ -445,7 +450,7 @@
   }
   /* a change to the steps themselves, and to where the slide stands */
   function chsEdit(a,k,fn){
-    chsHalt();chartDlgClose();
+    chsHalt();if(chsTyped(a)>=0) chartDlgClose();
     fn();
     chsOn[a.oid]=k;
     markDirty();renderSlide();renderFilm();

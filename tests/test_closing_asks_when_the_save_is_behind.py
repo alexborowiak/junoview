@@ -29,7 +29,8 @@ def test_only_work_done_here_can_be_unsaved(out):
 
 def test_the_tab_and_the_rail_both_ask(out):
     assert "  window.addEventListener('beforeunload',function(e){" in out
-    assert "    if(!unsavedWhere()) return;\n    e.preventDefault();" in out
+    assert ("    if(!unsavedWhere()&&!narrHolding()) return;\n"
+            "    e.preventDefault();") in out
     fn = out.split("  function closeGuard(nm){")[1].split("\n  }")[0]
     # closing a deck asks about that deck; another deck owed is written
     # whether it closes or not

@@ -64,5 +64,5 @@ def test_the_source_cell_leads_with_the_file_name(out):
     assert "pth.innerHTML='<span>From</span><span><b></b><i></i></span>';" \
         in out
     assert "pth.querySelector('b').textContent=fbase;" in out
-    assert "pth.title='From '+from;" in out
+    assert "pth.title='From '+from+(none?': '+none:'');" in out
     assert ".fmt-path i{display:block;max-width:170px;" in out

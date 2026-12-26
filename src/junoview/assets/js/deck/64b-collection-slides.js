@@ -2632,11 +2632,16 @@
         /* another window wrote first: their list, with these in it */
         if(!(e&&e.status===409&&e.data
              &&Array.isArray(e.data.presentations))) throw e;
-        projectRev=e.data.rev;
+        var own=body.filter(function(p){return sent[p.name]!=null;});
+        var also=own.map(function(p){
+          return projClash(e.data,p.name,projectRev,p);}).filter(Boolean);
         var merged=e.data.presentations.filter(function(p){
-          return !p||sent[p.name]==null;}).concat(body.filter(function(p){
-          return sent[p.name]!=null;}));
-        adoptUnknownPresentations(merged);
+          return !p||sent[p.name]==null;});
+        also.forEach(function(p){projKeep(merged,p);});
+        merged=merged.concat(own);
+        /* what this window writes from now on (saveProject says why) */
+        projMeet(e.data,merged,projectRev,sent);
+        projectRev=e.data.rev;
         return APP.api('/api/save',{presentations:merged,rev:projectRev})
           .then(function(j2){
             if(j2&&typeof j2.rev==='number') projectRev=j2.rev;

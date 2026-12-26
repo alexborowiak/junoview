@@ -198,6 +198,8 @@ function dropPick(){calls.push('drop');}
 function openDeck(m,resume){calls.push('open:'+m+':'+(resume===true));}
 function noteOpenSlide(n,i){calls.push('at:'+n+':'+i);}
 function openSlideOf(n){return 0;}
+function setTimeout(){}          /* the look at its file, a moment later */
+function fileLook(){}
 """
 
 

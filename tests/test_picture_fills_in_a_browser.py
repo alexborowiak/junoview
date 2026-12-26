@@ -399,6 +399,22 @@ def test_blending(pg):
                            ".classList.contains('has-blend')")
 
 
+def test_a_picture_shows_its_blend_while_it_is_selected(pg):
+    """Its picture is mixed inside its box, so its handles keep their own
+    colours, and the box must not be a group with nothing under it."""
+    _select(pg, IMAGE)
+    _tab(pg, "style")
+    pg.click("#fmt-blend")
+    pg.wait_for_timeout(300)
+    pg.evaluate("[...document.querySelectorAll('.blend-mi')]"
+                ".find(b=>b.textContent==='Difference').click()")
+    pg.wait_for_timeout(500)
+    assert pg.evaluate("!!document.querySelector('.an-image.sel')")
+    # red against the white page
+    want = tuple(255 - v for v in RED)
+    assert _near(_screen(pg, [_at(pg, IMAGE, 0.25, 0.7)])[0], want)
+
+
 def test_blending_on_a_starboard_takes_in_the_board(pg):
     """The board's own colour is behind a frame that is moved and zoomed, so
     nothing of the board was under the object."""

@@ -28,11 +28,13 @@ def test_words_are_escaped_and_maths_and_code_are_left_alone():
     from helpers_js import run_fn
     got = run_fn(assets.deck_js(), "lbMdEsc", [
         ["2 * 3 = 6"], ["$a*b$ and a*b"], ["`x*y` <b> and a < b"],
-        ["$$\nx*y\n$$ then *"], ["plain words"]])
+        ["$$\nx*y\n$$ then *"], ["plain words"],
+        ["__init__ and a_b and _x_"]])
     if got is None:
         pytest.skip("no JS engine")
     assert got == ["2 \\* 3 = 6", "$a*b$ and a\\*b", "`x*y` \\<b> and a < b",
-                   "$$\nx*y\n$$ then \\*", "plain words"]
+                   "$$\nx*y\n$$ then \\*", "plain words",
+                   "\\_\\_init__ and a_b and \\_x_"]
 
 
 def test_the_part_and_where_it_is_asked_for():

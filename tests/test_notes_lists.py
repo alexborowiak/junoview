@@ -27,7 +27,7 @@ needs_js = pytest.mark.skipif(js_engine() is None, reason="no JS engine")
 
 PURE = ("jnIdOk", "jnLabelOf", "jnNqParse", "jnNqStr", "jnNqStrRaw", "jnNqDay",
         "jnNqProp", "jnNqPick", "jnLive", "jnMatch", "jnWords", "jnName",
-        "jnPad", "jnDueStr")
+        "jnPad", "jnDueStr", "jnNqRewrite")
 
 
 def _run(body: str):
@@ -64,6 +64,34 @@ def test_a_query_is_read_and_written_checked():
     again = _run("console.log(JSON.stringify(jnNqParse(" + json.dumps(out[0][1])
                  + ")));")
     assert again == out[0][0]
+
+
+@needs_js
+def test_a_renamed_label_is_followed_by_lists_and_saved_views():
+    """A list in a note's words and a saved view ask for a label by its name:
+    both follow it when it is renamed. Deleted, the list keeps its words and
+    the view is of every label."""
+    html = ('<p>x</p><div class="jn-nq" data-nq="t=book&amp;l=Sea"></div>'
+            '<div class="jn-nq" data-nq="l=Ice"></div>')
+    d = {"cards": [{"id": "a", "labels": ["Sea"], "html": html}],
+         "labels": ["Sea", "Ice"],
+         "nviews": [{"n": "One", "f": {"view": "label", "label": "Sea"}},
+                    {"n": "Two", "f": {"tag": "Sea", "q": "x"}}]}
+    js = assets.deck_js()
+    out = _run(lift_fn(js, "jnOp") + lift_fn(js, "jnNumber")
+               + "\nvar d=" + json.dumps(d)
+               + ";jnOp(d,{k:'relabel',from:'Sea',to:'Ocean'});"
+               "var one=JSON.parse(JSON.stringify(d));"
+               "jnOp(d,{k:'relabel',from:'Ocean',to:''});"
+               "console.log(JSON.stringify([one,d]));")
+    one, gone = out
+    assert one["cards"][0]["html"] == html.replace("l=Sea", "l=Ocean")
+    assert one["cards"][0]["labels"] == ["Ocean"]
+    assert one["labels"] == ["Ocean", "Ice"]
+    assert [v["f"] for v in one["nviews"]] == [
+        {"view": "label", "label": "Ocean"}, {"tag": "Ocean", "q": "x"}]
+    assert gone["labels"] == ["Ice"] and "labels" not in gone["cards"][0]
+    assert gone["nviews"] == [{"n": "One"}, {"n": "Two", "f": {"q": "x"}}]
 
 
 BOOK = {"id": "book", "name": "Book", "props": [

@@ -1174,6 +1174,8 @@
         own=(el.tagName==='BUTTON'||!el.matches('.sh-drop,.dc-menuwrap,'
           +'.tx-split'))?el:(el.querySelector('button')||el),
         tile=own.matches('.fx-tile')&&own.querySelector('span');
+    /* several controls in one frame go by the frame's own name */
+    if(!gal&&el.matches('.tm-sec[aria-label]')) return el.getAttribute('aria-label');
     var gh=gal&&gal.querySelector('.hd-lab,.lay-sec');
     var t=gal?((gh&&gh.textContent)
         ||gal.getAttribute('aria-label').split(':')[0])
@@ -1204,7 +1206,9 @@
     m.appendChild(lay);
     var note=document.createElement('div');
     note.className='ff-none';
-    note.textContent='The '+activeTab()+' tab. Untick to put a button '
+    var tabB=$('.rbn-tab[data-tab="'+activeTab()+'"]');
+    note.textContent='The '+(tabB?tabB.textContent.trim():activeTab())
+      +' tab. Untick to put a button '
       +'away; the arrows move it within its group.';
     m.appendChild(note);
     ribbonGroupsHere().forEach(function(g){
@@ -1337,6 +1341,12 @@
   }
   function tabHasContent(t){
     var bar=$('#edit-tools'); if(!bar) return false;
+    /* on a project's page Present holds the project's shows and nothing
+       else (deck.css puts the slides' own groups away) */
+    if(t==='present'&&deckEl.classList.contains('fdp-open')){
+      var fp=$('#pr-folder');
+      return !!fp&&!fp.hidden;
+    }
     var gs=$$('.rbn-grp[data-tab="'+t+'"]',bar);
     for(var i=0;i<gs.length;i++) if(!gs[i].hidden) return true;
     return false;
@@ -2110,6 +2120,10 @@
     }
     ribbonFitFinish(fin,ctx);
     if(!side) ribbonGrow(ctx,fin);
+    /* a window too narrow for the tightest row: the row slides, so its
+       last buttons can be reached. Every group is folded by then, and the
+       fold menus are fixed to the window, so the scroll box cuts none. */
+    bar.classList.toggle('rbn-slides',!side&&finOver);
     bar._fitKey=key;
     ribbonFitLast={bar:bar,rungs:ribbonFitRungsOn(),view:viewFolded,
       F:fin.F.slice(),over:finOver};
@@ -2122,6 +2136,19 @@
       fam:ctx.fam,fin:fin,idx:ctx.idx,sig:fsig,r:ctx.r[fsig],
       over:finOver,check:ctx.guessed>0});
     return true;
+  }
+  /* a row that slides (.rbn-slides) follows the wheel, and starts from
+     its beginning on every tab */
+  function ribbonSlideBoot(){
+    var bar=$('#edit-tools'); if(!bar) return;
+    bar.addEventListener('wheel',function(e){
+      if(!bar.classList.contains('rbn-slides')||e.ctrlKey
+         ||Math.abs(e.deltaX)>Math.abs(e.deltaY)
+         ||(e.target.closest&&e.target.closest('.sh-menu'))) return;
+      e.preventDefault();
+      bar.scrollLeft+=e.deltaMode===1?e.deltaY*30:e.deltaY;
+    },{passive:false});
+    document.addEventListener('sem:ribbon-tab',function(){bar.scrollLeft=0;});
   }
   function ribbonFitDecideR(r,W){
     if(r>=W+2.5) return true;
@@ -2764,7 +2791,10 @@
     if(h){h.style.removeProperty('min-width');
       h.style.removeProperty('box-sizing');}
     var a=$('#dc-save'),p=$('#dc-playmore'),f=$('#rbn-fold');
-    if(off||!a||!p||!h||!f||deckEl.classList.contains('rbn-side')) return;
+    /* shared live, the pill comes after the guides: the row's own flex */
+    var pill=$('#live-pill');
+    if(off||(pill&&!pill.hidden)||!a||!p||!h||!f
+       ||deckEl.classList.contains('rbn-side')) return;
     var H=h.getBoundingClientRect(),F=f.getBoundingClientRect(),
       G=g.getBoundingClientRect();
     if(!H.width||!F.width||!G.width) return;
@@ -3234,7 +3264,7 @@
          is not taken as the word. A tile's own readout is dropped too, or
          a folded Leaves early would read "Send it away never". */
       var src=on.cloneNode(true);
-      $$('kbd,.rbn-foldval,.page-ico',src).forEach(function(k){k.remove();});
+      $$('kbd,.rbn-foldval,.page-ico,.jn-pn',src).forEach(function(k){k.remove();});
       var t=src.textContent.replace(/[\u25be\u25bc]/g,'').replace(/\s+/g,' ')
         .trim();
       if(t) parts.push(t);
@@ -3268,7 +3298,8 @@
          waits for an entrance; anything else does not apply to what was
          picked */
       var picked=(typeof selAnnot!=='undefined'&&selAnnot!==null);
-      var why=!picked?'no selection'
+      var own=g.getAttribute('data-dead');   /* its own words for it */
+      var why=own?own:!picked?'no selection'
         :(g.classList.contains('rbn-start')
           ||g.classList.contains('rbn-timing'))?'no entrance'
         :'not for this';
@@ -3293,7 +3324,8 @@
       if(btn.disabled!==dead) btn.disabled=dead;
       var live=btn.getAttribute('data-title')||'';
       var want=dead?(live.split(' \u2014 ')[0]+' \u2014 '
-        +(!picked?'select something on the slide first'
+        +(g.hasAttribute('data-dead')?why
+          :!picked?'select something on the slide first'
           :why==='no entrance'?'give it an entrance effect first'
           :'not available for what is selected')):live;
       if(live&&btn.title!==want) btn.title=want;
@@ -3628,6 +3660,7 @@
     });
     window.addEventListener('resize',function(){
       ribbonW=null;   /* the fit's trusted head (ribbonFitHead) */
+      if(!deckEl.hidden&&typeof lbDockZoom==='function') lbDockZoom();
       if(!deckEl.hidden){fitFilmMax();scheduleRibbonFit();scheduleQatFit();}});
     /* the ribbon's height CHANGES now (the contextual format groups
        leave the layout when hidden), and so does the page picker — any
@@ -3797,6 +3830,11 @@
      Placeholder 2") arrives with a .pptx import; it says less than the
      box's own words, so it does not win over them */
   var AUTO_NAME=/^(text ?box|title|subtitle|(content|text|footer|date|slide number|picture|chart|table|vertical text|body) placeholder|placeholder|rectangle|google shape|shape)( \d+)?$/i;
+  /* the first n letters of some words, saying so where there are more */
+  function labelCut(t,n){
+    t=String(t==null?'':t).trim();
+    return t.length>n?t.slice(0,n-1).trim()+'\u2026':t;
+  }
   function annotLabel(a){
     /* a name the user gave wins for every kind, text boxes and figure
        frames included */
@@ -3806,15 +3844,18 @@
       var it=a.ref?resolveRef(a.ref):null;
       return it?it.title:'Empty frame';
     }
+    if(a.k==='text'&&a.maths)
+      return 'Equation — '
+        +(labelCut(String(a.text||'').replace(/\$/g,''),26)||'(empty)');
     if(a.k==='text')
       return (isShapeText(a)?'Shape':'Text')+' — '
-        +(String(a.text||'').trim().slice(0,26)||'(empty)');
+        +(labelCut(a.text,26)||'(empty)');
     /* a name the user gave wins over the guessed kind, since a dozen rows
        saying "Shape - box" cannot be navigated */
     if(a.name) return a.name;
     /* its description or file name, which tell two pictures apart */
     if(a.k==='image'){
-      var inm=String(a.alt||a.fname||'').trim().slice(0,26);
+      var inm=labelCut(a.alt||a.fname,26);
       return inm?'Image \u2014 '+inm:'Image';
     }
     if(a.k==='video') return mediaLabel(a);
@@ -3823,10 +3864,10 @@
     /* the language and first line, which tell two code boxes apart */
     if(a.k==='code')
       return cbLangName(a.lang)+' code \u2014 '
-        +(String(a.text||'').trim().split('\n')[0].slice(0,24)||'(empty)');
+        +(labelCut(String(a.text||'').trim().split('\n')[0],24)||'(empty)');
     /* the words it shows, which tell two HTML boxes apart */
     if(a.k==='html')
-      return 'HTML box — '+(hbWords(a.html).slice(0,24)||'(empty)');
+      return 'HTML box — '+(labelCut(hbWords(a.html),24)||'(empty)');
     if(a.k==='flip'){
       var nf=flipFrames(a).length;
       return 'Flip book \u2014 '+(nf?(nf+' figure'+(nf===1?'':'s')):'empty');
@@ -3842,6 +3883,8 @@
         +' series';
     }
     if(a.k==='draw') return 'Drawing';
+    if(a.k==='rect'&&typeof lineIcon==='function'&&lineIcon(a.shape))
+      return 'Icon — '+shpNameOf(a.shape).toLowerCase();
     if(a.k==='rect') return 'Shape — '+shpNameOf(a.shape||'rect').toLowerCase();
     return a.k;
   }
@@ -3880,7 +3923,18 @@
     /* the Versions strip button repaints itself from the pane state */
     if(typeof syncStripBtn==='function') syncStripBtn();
   }
+  /* A pane or a field that keeps its keys from the slide's shortcuts lets
+     these through: F5, Save and Find are the file's, and left alone the
+     browser would answer them, with a reload or its own windows. */
+  function keysHeld(e){
+    if(e.key==='F5'||((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
+       &&/^[sfh]$/i.test(e.key))) return;
+    e.stopPropagation();
+  }
   function paneShow(id){
+    /* a folded group's pop-up that opened the pane would lie over it */
+    $$('.rbn-foldmenu',deckEl).forEach(function(m){
+      if(!m.hidden) overlayHide(m);});
     paneTabVisible(id,true);
     var target=$('#'+id),left=target&&target.classList.contains('dock-left');
     PANE_IDS.forEach(function(p){
@@ -4005,8 +4059,11 @@
     deckEl.classList.toggle('pane-open',!!docked&&mode==='edit');
     deckEl.classList.toggle('pane-left-open',!!left&&mode==='edit');
     var lw=left?Math.round(left.offsetWidth||232)+'px':'';
-    if(stage.style.getPropertyValue('--pane-left-w')!==lw)
+    var ss=$('#story-strip');
+    if(stage.style.getPropertyValue('--pane-left-w')!==lw){
       stage.style.setProperty('--pane-left-w',lw);
+      if(ss) ss.style.setProperty('--pane-left-w',lw);
+    }
     var lt=$('#pane-tabs-left');
     if(lt) lt.style.setProperty('--pane-left-w',lw);
     /* the page is fitted to the stage's width, so the stage changing size
@@ -4033,18 +4090,19 @@
       deckEl.classList.contains('pane-left-open'),
       stage.style.getPropertyValue('--pane-left-w'),paneWNow,mode].join('|');
   }
-  /* The pane's width, written on what reads it. deck.css sizes three
+  /* The pane's width, written on what reads it. deck.css sizes four
      things by --pane-w: the stage's right padding, a pane's own default
-     width, and the edge tabs beside an open pane. A custom property on
+     width, the edge tabs beside an open pane, and the end of the story
+     strip that the pane lies over. A custom property on
      the deck is inherited by every element in the editor, so each step of
      dragging a pane's edge would restyle all of them. It is written on
-     those two kinds of element instead. deck.css's .deck{--pane-w:272px}
+     those elements instead. deck.css's .deck{--pane-w:272px}
      is the value before the first write. */
   var paneWNow='';
   function paneWSet(v){
     if(v===paneWNow) return;
     paneWNow=v;
-    $$('.deck-stage,.selpane,.pane-tabs',deckEl).forEach(function(el){
+    $$('.deck-stage,.selpane,.pane-tabs,.story-strip',deckEl).forEach(function(el){
       el.style.setProperty('--pane-w',v);});
   }
   /* Five panes are opened from eight places between them, and one of them
@@ -4136,6 +4194,8 @@
       list.innerHTML='<div class="selpane-empty">Nothing here yet.</div>';
       return;
     }
+    /* a board and a logbook have no clicks, so no order and no steps */
+    var clicks=!isStarboard()&&!isLogbook();
     /* handlers resolve the current slide's annot at event time (never a
        closure) — the pane can't mutate or repaint a stale slide */
     function liveAnnot(i){
@@ -4249,6 +4309,29 @@
          on after an arrow. A dot means "on the slide from the start",
          which is most things. Clicking it opens the one popover that sets
          both ends. */
+      if(clicks) r.appendChild(stepBtn(a,i));
+      r.addEventListener('click',function(ev){
+        if(!liveAnnot(i)){renderSelPane();return;}
+        var l=stage.querySelector('.annot-layer');
+        /* ctrl-click builds a multi-selection right in the pane, which
+           is what makes Group up in the toolbar reachable from here */
+        if(l) selectAnnot(l,i,ev.ctrlKey||ev.metaKey);
+        renderSelPane();
+      });
+      /* the object's own menu, or that of all the rows selected when this
+         is one of them */
+      r.addEventListener('contextmenu',function(ev){
+        var l=stage.querySelector('.annot-layer');
+        if(!l||!liveAnnot(i)||ev.target.tagName==='INPUT') return;
+        ev.preventDefault();
+        if(selSet.indexOf(i)<0){selectAnnot(l,i);renderSelPane();}
+        openCanvasMenu(l,pres.slides[cur],ev);
+      });
+      if(i===selAnnot) requestAnimationFrame(function(){
+        if(r.isConnected) r.scrollIntoView({block:'nearest'});});
+      return r;
+    }
+    function stepBtn(a,i){
       var inf=spStepInfo(s,a);
       var bg=document.createElement('button');
       bg.className='sp-step'+(inf.n!=null?' on':'')
@@ -4270,18 +4353,7 @@
         renderSelPane();
         openStepMenu(i,e.currentTarget);
       });
-      r.appendChild(bg);
-      r.addEventListener('click',function(ev){
-        if(!liveAnnot(i)){renderSelPane();return;}
-        var l=stage.querySelector('.annot-layer');
-        /* ctrl-click builds a multi-selection right in the pane, which
-           is what makes Group up in the toolbar reachable from here */
-        if(l) selectAnnot(l,i,ev.ctrlKey||ev.metaKey);
-        renderSelPane();
-      });
-      if(i===selAnnot) requestAnimationFrame(function(){
-        if(r.isConnected) r.scrollIntoView({block:'nearest'});});
-      return r;
+      return bg;
     }
     /* pane header actions: group/ungroup/duplicate act on the pane's
        selection, so organising happens where you are looking */
@@ -4306,7 +4378,7 @@
        Once every row carries a build number, the same list read in
        playback order does the animation pane's job in place, so it is a
        toggle and not a fourth panel to keep in step. */
-    tool(bic(spByBuild?'objects':'play')
+    if(clicks) tool(bic(spByBuild?'objects':'play')
       +(spByBuild?' By layer':' By click'),
       spByBuild
         ? 'Show what is in front of what'
@@ -4315,12 +4387,11 @@
       function(){spByBuild=!spByBuild;renderSelPane();});
     /* the click-everything mode, reachable from the list of the things
        you would be clicking */
-    tool(bic('appear')+' Quick animate',
+    if(clicks) tool(bic('appear')+' Quick animate',
       'Click objects in the order they should appear, then Finish',
       ann.length>=1&&typeof seqArmStart==='function',
       function(){seqArmStart();});
-    var inGrp=typeof selAnnot==='number'&&ann[selAnnot]
-      &&ann[selAnnot].grp!=null;
+    var inGrp=selGroups().length>0;
     /* Folders and groups are both organization only. Groups add a colour
        and whole-group eye/lock controls; folders remain the lighter label. */
     function newFolder(){
@@ -4411,7 +4482,7 @@
        "what is this filed under", and this view answers "when does it
        happen". Everything with no build of its own is listed once at the
        top, under the click it is already there for. */
-    if(spByBuild){
+    if(spByBuild&&clicks){
       var rows=spByStop(s);
       rows.forEach(function(grp){
         var h=document.createElement('div');
@@ -5046,8 +5117,8 @@
         if(!p.hidden){paneHide(id);return;}
         paneShow(id);
         if(id==='selpane') renderSelPane();
-        else if(id==='notespane'&&typeof renderNotesPane==='function')
-          renderNotesPane();
+        else if(id==='notespane'&&typeof renderNotesPane==='function'){
+          renderNotesPane();notesCaret();}
         else if(id==='linkpane'&&typeof renderLinkPane==='function')
           renderLinkPane();
         else if(id==='citepane'&&typeof rpDraw==='function') rpDraw();

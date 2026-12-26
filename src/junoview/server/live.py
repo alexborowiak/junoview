@@ -2365,6 +2365,9 @@ def make_handler(store: LiveStore, app_dir: Path | None,
 
 class _LiveServer(http.server.ThreadingHTTPServer):
     daemon_threads = True
+    #: a room of people opens the link in the same moment, each with six
+    #: connections; past this many waiting, Windows refuses the next
+    request_queue_size = 128
 
 
 class LiveRunning:
@@ -2379,6 +2382,11 @@ class LiveRunning:
     def stop(self) -> None:
         self.srv.shutdown()
         self.srv.server_close()
+        # each open stream has a thread of its own that outlives the
+        # listening socket: left open, a page would stay on this store and
+        # never come to the server started next
+        for room in list(self.store.listeners):
+            self.store.end_streams(room)
         if self.app_dir:
             shutil.rmtree(self.app_dir, ignore_errors=True)
 
@@ -2447,17 +2455,21 @@ def local_data() -> Path:
     return Path(base) / "junoview-live"
 
 
-def local_live(network: bool) -> dict:
+def local_live(network: bool, keep: bool = False) -> dict:
     """The local app's live server: started on first use, in this process,
     on 8800 or a free port; restarted on all interfaces when asked to let
     people on this network in (same data folder, so the same host key and
     rooms). Never the app server itself, which stays on 127.0.0.1, and never
-    opened to the network unless asked."""
+    opened to the network unless asked. ``keep``: one already open to the
+    network stays so (sharing one more presentation, for this computer
+    alone, must not cut off the people on another)."""
     host = "0.0.0.0" if network else "127.0.0.1"
     with _LOCAL_LOCK:
         run = _LOCAL.get("run")
-        if run and run.host != host:
-            run.stop()
+        if run and run.host != host and not (keep and not network):
+            # off the record too, or a start that fails would leave a
+            # stopped server listed as running
+            _LOCAL.pop("run").stop()
             run = None
         if run is None:
             run = start_live_server(host=host, port=8800, data=local_data(),

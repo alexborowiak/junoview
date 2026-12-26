@@ -7,7 +7,7 @@
 - The pin and the x of a Home row are the colour of the line under the
   row's name, not a third as strong.
 - "A newer Junoview is available" stands under the links across the top,
-  not on them.
+  not on them. A script of the page that did not arrive is said there too.
 
 The outline is rendered here; the rest is driven in a real browser
 (JUNOVIEW_BROWSER_TESTS=1).
@@ -83,7 +83,7 @@ def test_the_pin_the_x_the_repr_and_the_bar():
                 "--xr-border-color:var(--line);"):
         assert var in xr
     rt = assets.load("js/web-runtime.js")
-    bar = rt.split("window.__jvUpdateBar=function(){")[1].split(
+    bar = rt.split("window.__jvUpdateBar=function(says){")[1].split(
         "window.addEventListener('beforeinstallprompt'")[0]
     assert "['.welcome-links','#apptop','#deck .rbn-tabs','#deck #edit-tools']" \
         in bar
@@ -100,6 +100,32 @@ def _site_page(browser, site, light=False, w=1300):
     pg.wait_for_function("window.SemApp && SemApp.deckLoad", timeout=60000)
     time.sleep(1)
     return ctx, pg, errors
+
+
+@in_a_browser
+def test_a_part_that_did_not_arrive_is_said_with_a_reload(browser, site):
+    ctx = browser.new_context(viewport={"width": 1300, "height": 820})
+    ctx.add_init_script(INIT)
+    pg = ctx.new_page()
+    lost = [True]
+    pg.route("**/deck.*.js", lambda r: r.abort() if lost[0] else r.continue_())
+    # the visit counter is no part of the page
+    pg.route("**/beacon.min.js*", lambda r: r.abort())
+    pg.goto(site)
+    pg.wait_for_selector("#jv-newbuild", timeout=30000)
+    assert pg.evaluate("document.getElementById('jv-newbuild').innerText") \
+        .split() == ["Part", "of", "Junoview", "did", "not", "load.",
+                     "Reload", "Later"]
+    assert pg.evaluate("typeof SemApp.deckState") == "undefined"
+    lost[0] = False
+    pg.evaluate("[...document.querySelectorAll('#jv-newbuild button')][0]"
+                ".click()")
+    time.sleep(1)
+    pg.wait_for_function("window.SemApp&&typeof SemApp.deckState==='function'",
+                         timeout=60000)
+    time.sleep(1)
+    assert pg.evaluate("document.getElementById('jv-newbuild')") is None
+    ctx.close()
 
 
 # the bar, and whatever of the top of the window it lies on

@@ -118,7 +118,7 @@
     /* numbers that start again are numbers: turned on with them */
     if(patch.renum&&!pres.showNums){
       pres.showNums=1;
-      toast('Page numbers on, from 1 in each presentation',5000);
+      toast('Page numbers on, from 1 in each section',5000);
     }
     markDirty();refresh();pzSync();
     if(typeof syncFurnBtns==='function') syncFurnBtns();

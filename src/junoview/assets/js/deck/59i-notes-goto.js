@@ -145,7 +145,7 @@
         list.appendChild(mk);rows.push({el:mk,make:v});
       }
       if(!rows.length) list.appendChild(jnEl('p','jn-none-s',
-        'No notes in this project yet'));
+        'No notes yet'));
       at=0;pick(0);
     }
     function pick(i){

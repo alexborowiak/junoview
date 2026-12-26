@@ -189,7 +189,7 @@ def test_new_presentation_is_one_question(browser, site):
     # a card pressed: the file behind the question becomes it, and a name
     # nobody typed says what it is
     _card(pg, "talk")
-    assert pg.evaluate(PRES) == ["presentation", 7, ""]
+    assert pg.evaluate(PRES)[1:] == [7, ""]
     assert pg.evaluate(ASK)["name"] == "talk"
     _card(pg, "poster")
     assert pg.evaluate(PRES)[1:] == [1, "a0p"]

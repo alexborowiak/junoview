@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 import re
+import socket
+import socketserver
 import subprocess
 import tempfile
 import threading
@@ -21,7 +23,7 @@ import pytest
 
 from helpers_js import ASSETS, js_engine, lift_fn, lift_var
 from junoview import assets
-from junoview.server import live
+from junoview.server import app, live, remote
 
 DECK = json.dumps({"name": "talk", "slides": [{"sid": "a"}, {"sid": "b"}]})
 
@@ -323,6 +325,26 @@ def test_bad_requests_get_answers_not_dropped_connections(srv):
     c.endheaders()
     assert c.getresponse().status == 400
     c.close()
+
+
+@pytest.mark.parametrize("cls", [app._Server, live._LiveServer,
+                                 remote._RemoteServer])
+def test_a_room_of_people_may_open_the_link_at_once(cls, monkeypatch):
+    """Connections that arrive before the server has taken the ones ahead
+    of them wait their turn. Python lets five wait and Windows refuses the
+    sixth: a page whose script was refused has buttons that do nothing."""
+    monkeypatch.setattr(socketserver.TCPServer, "request_queue_size", 5)
+    srv = cls(("127.0.0.1", 0), None)      # listening, and taking none yet
+    waiting = []
+    try:
+        for _ in range(60):
+            waiting.append(socket.create_connection(
+                srv.server_address[:2], timeout=5))
+        assert len(waiting) == 60
+    finally:
+        for c in waiting:
+            c.close()
+        srv.server_close()
 
 
 def test_one_link_cannot_take_every_thread(srv, monkeypatch):
@@ -1312,3 +1334,50 @@ def test_the_live_share_words():
     for label in ("Connect an online server…", "How they get in…",
                   "New link…", "live…'"):
         assert label not in LIVE_JS, label
+
+
+def test_sharing_for_this_computer_leaves_the_network_open(monkeypatch):
+    """One more presentation shared "only you" keeps the server people on
+    the network are using; the Servers page's own switch still closes it,
+    and a start that fails leaves no server listed as running."""
+    made = []
+
+    class Run:
+        def __init__(self, host):
+            self.host, self.stopped = host, False
+            made.append(self)
+
+        def stop(self):
+            self.stopped = True
+
+    def start(host, **_kw):
+        if host == "127.0.0.1" and len(made) > 1:
+            raise OSError("no")
+        return Run(host)
+
+    monkeypatch.setattr(live, "start_live_server", start)
+    monkeypatch.setattr(live, "local_status", lambda: {})
+    monkeypatch.setattr(live, "_LOCAL", {})
+    live.local_live(True)
+    live.local_live(False, keep=True)
+    assert len(made) == 1 and not made[0].stopped
+    made.append(made[0])
+    with pytest.raises(OSError):
+        live.local_live(False)
+    assert made[0].stopped and live._LOCAL == {}
+
+
+def test_stopping_the_server_ends_the_open_streams(tmp_path):
+    run = live.start_live_server(host="127.0.0.1", port=0, data=tmp_path,
+                                 serve_app=False, quiet=True)
+    base = f"http://127.0.0.1:{run.srv.server_address[1]}{live.API}"
+    _code, room, _h = call(base + "/rooms", "POST", {
+        "name": "t", "deck": json.dumps({"slides": []})},
+        key=run.store.host_key)
+    with urllib.request.urlopen(
+            f"{base}/rooms/{room['room']}/events?t={room['token']}",
+            timeout=10) as stream:
+        assert stream.readline().startswith(b"retry")
+        run.stop()
+        while stream.readline():    # to its end, or this times out
+            pass

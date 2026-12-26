@@ -647,11 +647,18 @@ def test_a_note_the_page_measured_is_the_same_card():
         # only the body's own tag: the words inside are the card
         ('<div class="cardbody"><p data-mdclamp="0">x</p></div>',
          '<div class="cardbody"><p>x</p></div>'),
+        # one more cell above numbers this one's output anew
+        ('<div class="cardbody"><div class="figzoom"><button>a</button></div>'
+         '<div class="figframe" data-jvout="c3o0"><img src="x"></div></div>',
+         '<div class="cardbody"><div class="figzoom"><button>b</button></div>'
+         '<div class="figframe" data-jvout="c4o0"><img src="x"></div></div>'),
+        ('<div data-jvout="c3o0"><img src="x"></div>',
+         '<div data-jvout="c4o0"><img src="y"></div>'),
     ]
     got = _run(assets.deck_js(), ["sameCardHtml", "mjxNeutral"],
                "[" + ",".join(f"sameCardHtml({json.dumps(a)},"
                               f"{json.dumps(b)})" for a, b in pairs) + "]")
-    assert got == [True, True, False, False]
+    assert got == [True, True, False, False, True, False]
 
 
 # ---- what Update says ---------------------------------------------------

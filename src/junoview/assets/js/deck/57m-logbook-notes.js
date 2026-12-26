@@ -29,6 +29,13 @@
     var f=(pres.lbfn||{})[id];
     return f&&typeof f.t==='string'?f.t:'';
   }
+  /* is this footnote's mark in the words, in any section? */
+  function lbFnMarked(id){
+    var tx=lbTx(),at='data-fn="'+id+'"';
+    return lbSecList().some(function(r){
+      return (tx&&tx._lbKey===r.id?tx.innerHTML
+        :String(lbFlowOf(r.id).html||'')).indexOf(at)>=0;});
+  }
   /* the marks in the sections before `key`, so its count starts after them */
   function lbFnOffset(key){
     var n=0;
@@ -144,6 +151,7 @@
       r.insertNode(sup);
       var r2=document.createRange();r2.setStartAfter(sup);r2.collapse(true);
       s.removeAllRanges();s.addRange(r2);
+      lbTrackNew(tx,sup);
     });
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
@@ -185,8 +193,25 @@
     p.appendChild(document.createTextNode(' '));
     p.appendChild(ed);
     p.classList.add('editing');
-    lbFnOpen={id:id,ed:ed};
+    /* What is typed is stored as it goes, so a save, an autosave or a
+       closed tab has it; closing the note makes it one undo step. */
+    var of=pres,typeT=null;
+    function keep(){
+      clearTimeout(typeT);
+      var t=lbFnWords(ed);
+      if(pres!==of||t===lbFnText(id)) return;
+      lbFnStore()[id]={t:t};
+      markDirty(true);
+    }
+    ed.__jvFlush=keep;
+    liveEdOn(ed);
+    ed.addEventListener('input',function(){
+      clearTimeout(typeT);typeT=setTimeout(keep,900);});
+    lbFnOpen={id:id,ed:ed,was:was};
     ed.addEventListener('keydown',function(e){
+      /* (Save is the file's, not the note's) */
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')){
+        keep();return;}
       e.stopPropagation();
       if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
         e.preventDefault();lbFnClose();}
@@ -224,12 +249,16 @@
     if(typeof svIgnoreUntil==='number') svIgnoreUntil=performance.now()+250;
     stage.scrollTop+=dy;
   }
+  function lbFnWords(ed){
+    return String(ed.textContent||'').replace(/\s+/g,' ').trim();
+  }
   function lbFnClose(){
     var o=lbFnOpen;
     if(!o) return;
     lbFnOpen=null;
-    var t=String(o.ed.textContent||'').replace(/\s+/g,' ').trim();
-    if(t!==lbFnText(o.id)){
+    liveEdOff(o.ed);
+    var t=lbFnWords(o.ed);
+    if(t!==lbFnText(o.id)||t!==o.was){
       lbFnStore()[o.id]={t:t};
       markDirty();
     }

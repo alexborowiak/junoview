@@ -54,6 +54,7 @@ function scheduleAutosave(){autosaves++;}
 function autoEditCount(){edits++;}
 function status(){}
 function renderSelPane(){}
+var window={};
 function refreshThumb(){}
 function $(){return null;}
 /* the model comes back; the drawing is the page's */

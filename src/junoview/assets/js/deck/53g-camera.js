@@ -107,19 +107,29 @@
   }
   /* Insert > Camera: a box in the corner, as wide as a third of the page
      and 4:3 on the page, mirrored as people expect to see themselves */
+  /* the first corner no other camera is in, from the bottom right */
+  function camCorner(annots,w,h){
+    var L=4,T=4,R=96-w,B=96-h;
+    var free=[[R,B],[L,B],[R,T],[L,T]].filter(function(c){
+      return !(annots||[]).some(function(a){
+        return a.k==='camera'&&a.x<c[0]+w&&a.x+(a.w||32)>c[0]
+          &&a.y<c[1]+h&&a.y+(a.h||40)>c[1];});});
+    var at=free[0]||[(100-w)/2,(100-h)/2];
+    return {x:Math.round(at[0]*100)/100,y:Math.round(at[1]*100)/100};
+  }
   function camPlace(){
     var s=pres.slides[cur]; if(!s) return;
     s.annots=s.annots||[];
     var pg=pageOf(s),w=32;
     var h=Math.round(w*0.75*pg.mm[0]/(pg.mm[1]||1)*100)/100;
     if(h>60){h=60;w=Math.round(h/0.75*pg.mm[1]/(pg.mm[0]||1)*100)/100;}
-    s.annots.push({k:'camera',x:Math.round((96-w)*100)/100,
-      y:Math.round((96-h)*100)/100,w:w,h:h,flipH:1});
+    var at=camCorner(s.annots,w,h);
+    s.annots.push({k:'camera',x:at.x,y:at.y,w:w,h:h,flipH:1});
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
     if(typeof renderFilm==='function') renderFilm();
-    toast('Camera placed: it shows this computer\u2019s camera, live');
+    toast('Camera placed');
   }
   function camBoot(){
     var et=$('#et-camera');

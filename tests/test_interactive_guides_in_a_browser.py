@@ -55,7 +55,7 @@ ALL = [("tour-pres", "pres"), ("styles", "pres"), ("code", "pres"),
        ("versions", "pres"), ("history", "pres"), ("scroll", "pres"),
        ("tour-log", "log"), ("proof", "log"), ("track", "log"),
        ("contents", "log"), ("focus", "log"), ("tour-star", "star"),
-       ("start", "star")]
+       ("start", "star"), ("notes", "notes"), ("project", "folder")]
 
 
 class _Quiet(http.server.SimpleHTTPRequestHandler):
@@ -128,7 +128,8 @@ def _wait_drawn(page, guide: str) -> None:
 def _start(page, guide: str, kind: str = "pres") -> None:
     """Home's Interactive guides on the kind's side, then the guide's row."""
     _side(page, kind)
-    page.evaluate("()=>document.getElementById('welcome-guides').click()")
+    page.evaluate("b=>document.getElementById(b).click()",
+                  "welcome-guides" + ("-proj" if kind == "folder" else ""))
     assert page.evaluate("()=>!!document.getElementById('gd-list')")
     page.evaluate("g=>document.querySelector('#gd-list "
                   "[data-guide=\"'+g+'\"]').click()", guide)
@@ -176,6 +177,9 @@ def _follow(page, until: str = "", most: int = 16) -> list[str]:
             if say.startswith("Type a few"):
                 page.mouse.click(c[0], c[1])
                 page.keyboard.type(" New words.")
+            elif say.startswith(("Give it a title", "Write something")):
+                page.mouse.click(c[0], c[1])
+                page.keyboard.type("Words")
             page.evaluate("()=>document.getElementById('gd-go').click()")
         elif say.startswith("Hold Shift"):
             page.keyboard.down("Shift")
@@ -206,6 +210,11 @@ def _follow(page, until: str = "", most: int = 16) -> list[str]:
                 if not now or now["ended"] or now["say"] != say:
                     break
                 c = page.evaluate(RING) or c
+        elif say == "Name it, then click Add field":
+            page.keyboard.type("Status")
+            page.mouse.click(c[0], c[1])
+        elif say.startswith("Double-click"):
+            page.mouse.dblclick(c[0], c[1])
         elif "Ctrl+B" in say:
             page.mouse.click(c[0], c[1])
             page.wait_for_timeout(300)

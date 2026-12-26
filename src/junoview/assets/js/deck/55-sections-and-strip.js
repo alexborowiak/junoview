@@ -276,6 +276,12 @@
       if(k===cur||filmPick.indexOf(s)>=0) out.push(k);});
     return out.length>1?out:[];
   }
+  /* What a menu or a ribbon button is about: the slide sorter's picks while
+     it is open, which are its own, else the strip's. */
+  function filmMeant(i){
+    var p=($('#deck-overview')&&ovwPicks)?ovwPicks():filmPickIdx();
+    return p.length>1&&p.indexOf(i)>=0?p:[i];
+  }
   function filmPickClear(){
     if(!filmPick.length) return;
     filmPick=[];filmPickPaint();
@@ -333,6 +339,7 @@
     if(typeof isLogbook==='function'&&isLogbook()) return delSlide(ix[0]);
     if(ix.length>=sl.length){
       toast('A presentation keeps at least one slide',5000);return false;}
+    if(ix.some(function(j){return partGuardMove(j);})) return false;
     histSettle();
     for(var k=ix.length-1;k>=0;k--) sl.splice(ix[k],1);
     cur=Math.max(0,Math.min(ix[0],sl.length-1));
@@ -359,15 +366,22 @@
     normSections();markDirty();refresh();
     toast(copies.length+' slides copied, after slide '+slideNo(last),5000);
   }
-  function hideSlides(ix){
-    var sl=pres.slides||[];
-    var hide=!ix.every(function(k){return sl[k]&&sl[k].hide;});
-    ix.forEach(function(k){
-      if(!sl[k]) return;
-      if(hide) sl[k].hide=1; else delete sl[k].hide;});
+  /* a switch of a slide, for several: on for all of them, or off when every
+     one has it already */
+  function markSlides(ix,key){
+    var ss=ix.map(function(k){return pres.slides[k];}).filter(Boolean);
+    var on=!ss.every(function(s){return s[key];});
+    ss.forEach(function(s){if(on) s[key]=1; else delete s[key];});
     markDirty();refresh();
-    toast(ix.length+' slides '+(hide?'hidden: the show goes straight past '
-      +'them':'shown again'),5000);
+    return on;
+  }
+  function hideSlides(ix){
+    toast(ix.length+' slides '+(markSlides(ix,'hide')
+      ?'hidden: the show goes straight past them':'shown again'),5000);
+  }
+  function optSlides(ix){
+    toast(ix.length+' slides '+(markSlides(ix,'opt')
+      ?'optional: Running late skips them':'no longer optional'),5000);
   }
   /* the pick moved as one block, in its order, to before `to` (an index
      of the list as it stands), into section `sec` */
@@ -412,11 +426,41 @@
        end of that section's run — re-tagging without moving is the bug
        normSections would then immediately have to undo */
     to=r?(r.at+r.n):pres.slides.length;
+    var many=filmMeant(i);
+    if(many.length>1){moveSlidesTo(many,to,id);return;}
     var moved=pres.slides.splice(i,1)[0]; if(!moved) return;
     if(to>i) to--;
     if(id) moved.sec=id; else delete moved.sec;
     pres.slides.splice(to,0,moved);
     cur=to;normSections();markDirty();refresh();
+  }
+  /* several slides made a section of their own, in their order, after the
+     one the first of them is in */
+  function sectionFromSlides(ix){
+    var sl=pres.slides,at=ix[0],pid='';
+    ix.forEach(function(k){pid=pid||partOfSlide(sl[k]);});
+    if(pid){toast(partSays(pid),7000);return;}
+    if(ix.some(function(k){return partGuardMove(k,'');})) return;
+    var r=sectionRuns().filter(function(q){
+      return at>=q.at&&at<q.at+q.n;})[0];
+    if(r.id&&filmWithAlts(ix).length===r.n&&ix.every(function(k){
+        return k>=r.at&&k<r.at+r.n;})){
+      toast('Those slides are the section \u201c'+r.name+'\u201d already',5000);
+      return;
+    }
+    askText({title:'New section from these',value:'New section',
+      ok:'Make the section',
+      what:ix.length+' slides become a section of their own'
+        +(r.id?', after \u201c'+r.name+'\u201d':'')+'. Ctrl+Z puts them back.'},
+    function(v){
+      v=(v==null)?'':String(v).trim();
+      if(!v) return;
+      var id=secId();
+      secMap()[id]={name:v};
+      moveSlidesTo(ix,r.at+r.n,id);
+      toast('\u201c'+v+'\u201d is a section of '+ix.length+' slides. Ctrl+Z puts '
+        +'them back',5000);
+    });
   }
   /* A whole-section drop is a different move: lift the run out and put it
      back at a divider boundary. `cur` is found again by identity
@@ -603,6 +647,7 @@
        slide change that only moves the mark */
     if(typeof shtRender==='function') shtRender();
     if(filmNav&&filmMoveMark(list)){filmPickPaint();return;}
+    if(ovwDrawSoon) ovwDrawSoon();
     filmStamp=null;   /* a build that throws part-way is no base to move on */
     /* The strip stays where it was scrolled. Emptying the list zeroes its
        scrollTop, and every repaint empties it (a thumbnail click, a new
@@ -736,7 +781,7 @@
       if(s.hide) rowTips.push('Hidden: the show goes straight past it');
       else if(skipped) rowTips.push(filmCut&&!inCut(s,filmCut)
         ?'Not shown in the “'+((cutMap()[filmCut]||{}).name||filmCut)
-          +'” version'
+          +'” custom show'
         :'Skipped by Running late');
       row.title=rowTips.join('\n');
       row.addEventListener('contextmenu',function(ev){
@@ -853,7 +898,7 @@
          same fact twice) */
       if(skipped&&!isAlt&&!s.hide) mark('cut','not shown',filmCut&&!inCut(s,filmCut)
         ?'Not shown in the “'+((cutMap()[filmCut]||{}).name||filmCut)
-          +'” version'
+          +'” custom show'
         :'Skipped by Running late');
       /* how many open comments the slide has, with the speech bubble the
          pane and the markers wear */
@@ -1617,9 +1662,9 @@
           'Into several: every so many slides, or every so many MB','cut');
       /* a section default for transitions: one row, its choices in a
          menu of their own */
-      menuHead(m,'slide animation');
-      row('Slide animation',function(e){transSecMenu(run,e||ev);},
-        'Slide animation for every slide in this section without its '
+      menuHead(m,'slide transition');
+      row('Slide transition',function(e){transSecMenu(run,e||ev);},
+        'Slide transition for every slide in this section without its '
           +'own','fade',
         (function(k){return transBase(k)?transLabel(k):'';})(
           ((pres.sections||{})[run.id]||{}).trans));
@@ -1643,28 +1688,8 @@
     var ar0=altRun(i),isAlt0=!!(ar0&&i>ar0.at);
     var oSl=pres.slides[i];
     /* several slides picked, this one among them: the menu is theirs */
-    var pk0=filmPickIdx();
-    if(pk0.length&&pk0.indexOf(i)>=0){
-      menuHead(m,pk0.length+' slides');
-      row('Duplicate',function(){dupSlides(pk0);},
-        'A copy of every picked slide, after the last one','copy');
-      row('Delete',function(){delSlides(pk0);},
-        'Every picked slide. Ctrl+Z brings them back','exit','Del');
-      var allHid=pk0.every(function(k){return pres.slides[k].hide;});
-      var hb0=row('Hide slides',function(){hideSlides(pk0);},
-        allHid?'Play them in the show again'
-          :'Keep them but never play them: the show goes straight past',
-        'hideslide');
-      if(allHid) hb0.classList.add('on');
-      if(typeof folderMakeFrom==='function')
-        row('Make a new presentation from these',function(){
-          folderMakeFrom(pk0,'','');},
-          'Move these slides to a new presentation','export');
-      row('Clear selection',filmPickClear,
-        'No slide stays selected',null,'Esc');
-      cmFold(m);floatAt(m,ev);
-      return;
-    }
+    var pk0=filmMeant(i);
+    if(pk0.length>1){filmManyMenu(m,row,pk0,i,ev);return;}
     menuHead(m,isAlt0?'version '+(i-ar0.at+1)+' of slide '+slideNo(ar0.at)
       :'slide '+slideNo(i));
     /* The verbs people reach for first, in a slide sorter's order, with
@@ -1673,10 +1698,10 @@
       slideCut(i);
     },null,'cut','Ctrl+X');
     row('Copy',function(){
-      if(slideCopy(i)) toast('Slide copied');
+      if(slideCopy(i)) slideClipSaid('copied');
     },null,'copy','Ctrl+C');
     var pasteSlideRow=row('Paste after',function(){
-      if(slidePaste(i)) toast('Slide pasted');
+      if(slidePaste(i)) slideClipSaid('pasted');
     },slideClip?'After this one':'Copy or cut a slide first',
     'paste','Ctrl+V');
     pasteSlideRow.disabled=!slideClip;
@@ -1693,7 +1718,7 @@
     /* how it arrives: one row, its choices in a menu of their own, and
        what it is now beside its name (nothing said for none) */
     var tk=transFor(i);
-    row('Slide animation',function(e){transSlideMenu(i,e||ev);},
+    row('Slide transition',function(e){transSlideMenu(i,e||ev);},
       'How this slide comes on: fade, push, wipe and the rest','fade',
       transBase(tk)?transLabel(tk):'');
     /* Split here. A section is a presentation, so this splits the
@@ -1782,8 +1807,9 @@
     /* copies of other kinds, and slides from elsewhere */
     menuHead(m,'copies');
     spMenuRows(row,i);
+    /* (what needs the editor, or the strip, closes the sorter over them) */
     row('Reuse slides from your presentations',function(){
-      cur=i;rsOpen();},
+      overviewClose();cur=i;rsOpen();},
       'Pick slides from your other presentations and put them after this one',
       'copy');
     row('Clone slide',function(){cloneSlide(i);},
@@ -1799,6 +1825,7 @@
        that takes, or gives, the layout. */
     if((pres.slides||[]).length>1){
       var goTo=function(){
+        overviewClose();
         if(cur!==i){cur=i;activePane=-1;selAnnot=null;selSet=[];refresh();}
       };
       menuHead(m,'layout');
@@ -1828,6 +1855,64 @@
        shows (the only way to take a slide out of one) stay; copies and
        layout fold behind More */
     cmFold(m,{'versions':1,'sections':1,'in these custom shows':1});
+    floatAt(m,ev);
+  }
+  /* The slide menu when several are picked: what one slide's does that
+     several can do together, said of all of them. `pk` is their places, in
+     order; `i` the one pressed. A switch is on when every one has it. */
+  function filmManyMenu(m,row,pk,i,ev){
+    var ss=pk.map(function(k){return pres.slides[k];}),over=$('#deck-overview');
+    function lit(b,has){if(ss.every(has)) b.classList.add('on');return b;}
+    menuHead(m,pk.length+' slides');
+    row('Cut',function(){slideCut(i);},null,'cut','Ctrl+X');
+    row('Copy',function(){if(slideCopy(i)) slideClipSaid('copied');},
+      null,'copy','Ctrl+C');
+    row('Paste after',function(){
+      if(slidePaste(pk[pk.length-1])) slideClipSaid('pasted');
+    },slideClip?'After the last of these':'Copy or cut a slide first',
+    'paste','Ctrl+V').disabled=!slideClip;
+    row('Duplicate',function(){dupSlides(pk);},
+      'A copy of every picked slide, after the last one','copy','Ctrl+D');
+    row('Delete',function(){delSlides(pk);},
+      'Every picked slide. Ctrl+Z brings them back','exit','Del');
+    lit(row('Hide slides',function(){hideSlides(pk);},
+      'Skip these slides in the show','hideslide'),
+      function(s){return s.hide;});
+    lit(row('Optional',function(){optSlides(pk);},
+      'Running late skips optional slides','flag'),
+      function(s){return s.opt;});
+    row('Slide transition',function(e){transSlideMenu(i,e||ev);},
+      'How these slides come on: fade, push, wipe and the rest','fade');
+    row('Save as pictures',function(){
+      if(over) overviewClose();
+      spOpen(i,pk);},'A PNG or SVG file of each','image');
+    menuHead(m,'sections');
+    row('New section from these',function(){sectionFromSlides(pk);},
+      'These slides, in their order, in a section of their own','cut');
+    if(typeof folderMakeFrom==='function')
+      row('Make a new presentation from these',function(){
+        if(over) overviewClose();
+        folderMakeFrom(pk,'','');},
+        'Move these slides to a new presentation','export');
+    if(sectionRuns().some(function(r){return r.id;}))
+      row('Move to a section',function(e){filmSecMenu(i,e||ev);},
+        'Put these slides at the end of another section','folder');
+    var cuts=cutList();
+    if(cuts.length) menuHead(m,'in these custom shows');
+    cuts.forEach(function(c){
+      var all=ss.every(function(s){return inCut(s,c.id);});
+      row((all?'\u2713 ':'')+c.name,function(){toggleSlideCut(i,c.id);},
+        all?'Take these slides out of this custom show'
+          :'Put these slides in this custom show');
+    });
+    if(!over){
+      var cb=row('Clear selection',filmPickClear,
+        'No slide stays selected','minus','Esc');
+      cb.classList.add('cm-alone');cb.style.gridColumn='1/-1';
+    }
+    cmFill(m);
+    m.setAttribute('role','menu');
+    $$('button',m).forEach(function(b){b.setAttribute('role','menuitem');});
     floatAt(m,ev);
   }
   /* A small menu of its own for a choice the slide menu shows as one row:
@@ -1887,7 +1972,7 @@
     else {
       sm.row('Rename',function(){renameSection(r.id);});
       var t=((pres.sections||{})[r.id]||{}).trans;
-      sm.row('Slide animation'+(transBase(t)?': '+transLabel(t):''),
+      sm.row('Slide transition'+(transBase(t)?': '+transLabel(t):''),
         function(e){transSecMenu(r,e);},
         'How its slides come on, unless a slide says otherwise');
       var a=secAdvNow(r);
@@ -1915,9 +2000,11 @@
     }
     markDirty();
     if(typeof advRibbonSync==='function') advRibbonSync();
-    toast(n?'The '+r.n+' slides of “'+r.name+'” move on by '
-      +'themselves after '+n+' s':'The slides of “'+r.name
-      +'” wait for your click',5000);
+    var one=r.n===1;
+    toast((one?'The slide':n?'The '+r.n+' slides':'The slides')
+      +' of “'+r.name+'” '+(n
+        ?(one?'moves on by itself':'move on by themselves')+' after '+n+' s'
+        :(one?'waits':'wait')+' for your click'),5000);
   }
   function secAdvMenu(r,ev){
     var sm=filmSubMenu(ev,'each slide of “'+r.name+'” moves on');
@@ -1938,19 +2025,25 @@
   }
   /* the slide's animation: its own, else its section's */
   function transSlideMenu(i,ev){
-    var sm=filmSubMenu(ev,'slide animation, slide '+slideNo(i));
+    var ix=filmMeant(i),many=ix.length>1;
+    var sm=filmSubMenu(ev,'slide transition, '
+      +(many?ix.length+' slides':'slide '+slideNo(i)));
     var oSl=pres.slides[i];
+    /* ticked, of several, when they all have the same */
+    var same=ix.every(function(k){return pres.slides[k]
+      &&pres.slides[k].trans===oSl.trans&&transFor(k)===transFor(i);});
     var nowT=(oSl&&typeof oSl.trans==='string')?oSl.trans:null;
     var secM=(oSl&&oSl.sec)?((pres.sections||{})[oSl.sec]||null):null;
+    if(ix.some(function(k){return pres.slides[k].sec!==oSl.sec;})) secM=null;
     TRANS.forEach(function(t){
       var b=sm.row(t[1],function(){
         setTrans(i,transPick(transFor(i),t[0]));},t[2]);
       /* ticked on the slide's own answer. Outside a section there is
          nothing to inherit, so the effective one is its own. */
       var mine=(nowT===null)?(secM?null:transFor(i)):nowT;
-      if(mine!==null&&transBase(mine)===t[0]) b.classList.add('on');
+      if(same&&mine!==null&&transBase(mine)===t[0]) b.classList.add('on');
     });
-    transDirRow(sm.row,ev,transFor(i),function(k){setTrans(i,k);});
+    if(same) transDirRow(sm.row,ev,transFor(i),function(k){setTrans(i,k);});
     /* The way back. Without a row for "stop overriding", the falsy value
        did double duty for it and for an explicit Cut, which made Cut
        inside a section unreachable. Offered only inside a section, the
@@ -1960,15 +2053,16 @@
       var ub=sm.row('Use the section\u2019s ('
         +transLabel(sd).toLowerCase()+')',
         function(){setTrans(i,null);},
-        'This slide moves as the others in \u201c'
+        (many?'These slides move':'This slide moves')
+        +' as the others in \u201c'
         +(secM.name||'this section')+'\u201d do');
-      if(nowT===null) ub.classList.add('on');
+      if(same&&nowT===null) ub.classList.add('on');
     }
     sm.open();
   }
   /* ...and a section's, which its slides take unless they say otherwise */
   function transSecMenu(run,ev){
-    var sm=filmSubMenu(ev,'slide animation, '+run.name);
+    var sm=filmSubMenu(ev,'slide transition, '+run.name);
     var m2=(pres.sections||{})[run.id]||{};
     TRANS.forEach(function(t){
       var b=sm.row(t[1],function(){
@@ -1980,13 +2074,14 @@
   }
   /* the sections a slide can go to */
   function filmSecMenu(i,ev){
-    var sm=filmSubMenu(ev,'move slide '+slideNo(i)+' to');
-    var s0=pres.slides[i];
+    var ix=filmMeant(i),ss=ix.map(function(k){return pres.slides[k]||{};});
+    var sm=filmSubMenu(ev,'move '+(ix.length>1?ix.length+' slides'
+      :'slide '+slideNo(i))+' to');
     sectionRuns().forEach(function(r){
-      if(!r.id||(s0&&s0.sec===r.id)) return;
+      if(!r.id||ss.every(function(s){return s.sec===r.id;})) return;
       sm.row(r.name,function(){moveSlideToSection(i,r.id);});
     });
-    if(s0&&s0.sec)
+    if(ss.some(function(s){return s.sec;}))
       sm.row('No section',function(){moveSlideToSection(i,'');},
         'Out of every section, at the end');
     sm.open();
@@ -2012,6 +2107,7 @@
     m.style.top=Math.max(8,Math.min(top,vh-8-m.offsetHeight))+'px';
   }
   function floatAt(m,ev){
+    var from=document.activeElement;
     document.body.appendChild(m);
     floatMenu({getBoundingClientRect:function(){
       return {left:ev.clientX,right:ev.clientX,
@@ -2026,11 +2122,20 @@
       shut();
     }
     function esc(e){
-      if(e.key!=='Escape') return;
-      e.preventDefault();e.stopPropagation();shut();
+      /* a row's press has closed it: the key is the page's */
+      if(!m.isConnected){shut();return;}
+      if(e.key!=='Escape'){menuArrowKey(e,m,null);return;}
+      e.preventDefault();e.stopPropagation();
+      var had=m.contains(document.activeElement);
+      shut();
+      /* the keyboard goes back to what opened it (a logbook's words take
+         it by themselves, 57o) */
+      if(had&&!lbCaretBack()&&from&&from.isConnected&&!from.isContentEditable
+         &&from.getClientRects().length) from.focus();
     }
     function shut(){
       m.remove();
+      pvEnd(false);   /* a colour under the pointer as it closed */
       document.removeEventListener('click',off);
       document.removeEventListener('keydown',esc,true);
       pressOffDel(shut);
@@ -2177,7 +2282,9 @@
     if(b) b.addEventListener('click',function(){
       var add=$('#film-add'); if(add) add.click();});
     b=$('#hm-dupslide');
-    if(b) b.addEventListener('click',function(){dupSlide(cur);});
+    /* every thumbnail picked, as the keys and the bar under them do */
+    if(b) b.addEventListener('click',function(){
+      var pk=filmPickIdx(); if(pk.length) dupSlides(pk); else dupSlide(cur);});
     wireMenuToggle('hm-dupslidewrap','hm-dupslide-caret',
       'hm-dupslide-menu');
     b=$('#hm-dupslide-copy');
@@ -2198,7 +2305,8 @@
     b=$('#hm-main');
     if(b) b.addEventListener('click',function(){starVersion(cur);});
     b=$('#hm-delslide');
-    if(b) b.addEventListener('click',function(){delSlide(cur);});
+    if(b) b.addEventListener('click',function(){
+      var pk=filmPickIdx(); if(pk.length) delSlides(pk); else delSlide(cur);});
     b=$('#hm-match');
     if(b) b.addEventListener('click',function(e){
       e.stopPropagation();openMatchMenu(this);});
@@ -2231,6 +2339,8 @@
   function delSlide(i){
     var confirmed=!!arguments[1];
     if(!pres.slides[i]) return false;
+    /* a slide linked from another presentation, read only, stays */
+    if(!confirmed&&partGuardMove(i)) return false;
     /* A logbook's page is made by its words. Deleting one from its
        thumbnail would take only the pictures on it, since the words belong
        to the running text and the page would be made again at once, bare.
@@ -2280,6 +2390,8 @@
      there is no slide there to cut, copy or put another after. Said, and
      true, when that is what was asked for. */
   function slideNone(verb){
+    /* nor is the slide a notes page keeps under it anyone's to touch */
+    if(typeof isNotesPage==='function'&&isNotesPage()) return true;
     var board=isStarboard();
     if(!board&&!isLogbook()) return false;
     toast(verb==='paste'
@@ -2329,14 +2441,33 @@
     pres.slides.splice(at,0,cp);
     return at;
   }
-  function slideCopy(i){
-    var s=pres.slides[i]; if(!s||slideNone('copy')) return false;
-    slideClip=deep(s);
+  /* the slides a clipboard key or button is for: every thumbnail picked
+     when slide `i` is one of them (a master with its versions), else `i` */
+  function slidesMeant(i){
+    var p=filmMeant(i);
+    return p.length>1?filmWithAlts(p):p;
+  }
+  function slideCameFrom(s){
     var sm=s.mast&&pres.masters&&pres.masters[s.mast];
-    slideClipFrom={deck:pres.name,master:sm?deep(sm):null,
+    return {deck:pres.name,master:sm?deep(sm):null,need:marksNeed(s),
       tok:deep((pres.tokens&&pres.tokens.c)||{}),
       comp:(sm&&sm.cmp&&pres.components&&pres.components[sm.cmp])
         ?deep(pres.components[sm.cmp]):null};
+  }
+  /* what was done to the slides on the clipboard, in words */
+  function slideClipSaid(verb){
+    var n=(slideClipFrom&&slideClipFrom.all||[]).length;
+    toast(n>1?n+' slides '+verb:'Slide '+verb);
+  }
+  function slideCopy(i){
+    var s=pres.slides[i]; if(!s||slideNone('copy')) return false;
+    var many=slidesMeant(i).map(function(k){return pres.slides[k];});
+    if(many.length<2) many=[s];
+    s=many[0];
+    slideClip=deep(s);
+    slideClipFrom=slideCameFrom(s);
+    if(many.length>1) slideClipFrom.all=many.map(function(q){
+      return {s:deep(q),from:slideCameFrom(q)};});
     cellClip=null;
     /* The last internal copy wins. The marker lets the real paste event
        distinguish this from unrelated text or pictures on the system
@@ -2344,25 +2475,56 @@
     clipBuf=[];clipGrpMeta={};
     /* the slide's own words go on the system clipboard (see sysClipWrite),
        not a marker */
-    var words=(s.annots||[]).map(annotWords).filter(Boolean).join('\n\n');
+    var words=many.map(function(q){return (q.annots||[]).map(annotWords)
+      .filter(Boolean).join('\n\n');}).filter(Boolean).join('\n\n');
     sysClipWrite([],words||('Junoview slide '+slideNo(i)));
     return true;
   }
   function slideCut(i){
     if(!pres.slides[i]||slideNone('cut')) return false;
+    var many=slidesMeant(i);
+    if(many.length>1&&many.length>=pres.slides.length){
+      toast('A presentation keeps at least one slide',5000);return true;}
+    if(many.some(function(k){return partGuardMove(k);})) return true;
     posterWipeGuard('Cut','this poster page',pageOf().poster,function(){
       histSettle();
       if(!slideCopy(i)) return;
-      delSlide(i,true);toast('Slide cut');
+      if(many.length>1) delSlides(many); else delSlide(i,true);
+      slideClipSaid('cut');
     });
     return true;
   }
   function slidePaste(i){
     if(!slideClip) return false;
+    if(slideClipFrom&&slideClipFrom.all) return slidesPaste(i);
     var src=slideClip;
     if(slideClipFrom&&slideClipFrom.deck!==pres.name)
       src=slideForThisDeck(slideClip,slideClipFrom);
     return putSlideCopy(src,i);
+  }
+  /* Several copied together go in together, in their order, as one undo
+     step, and are left picked. A slide's versions are its versions here
+     too, in a group of their own. */
+  function slidesPaste(i){
+    if(slideNone('paste')) return false;
+    var gids={},puts=[];
+    slideClipFrom.all.forEach(function(c){
+      var src=c.from.deck!==pres.name?slideForThisDeck(c.s,c.from):c.s;
+      var at=slideCopyAt(src,i); if(at<0) return;
+      i=at;puts.push({s:pres.slides[at],was:c.s});
+    });
+    if(!puts.length) return false;
+    puts.forEach(function(p){
+      if(!p.was.alt) return;
+      if(!gids[p.was.alt]) gids[p.was.alt]=altId();
+      p.s.alt=gids[p.was.alt];
+      if(p.was.label) p.s.label=p.was.label;
+    });
+    cur=pres.slides.indexOf(puts[0].s);activePane=-1;selAnnot=null;selSet=[];
+    filmPickPres=pres;
+    filmPick=puts.slice(1).map(function(p){return p.s;});
+    normSections();markDirty();refresh();
+    return true;
   }
   /* A slide moving between decks. Its clone ties belong to its old deck
      and are left behind (an object pasted across decks is the same). Its
@@ -2371,6 +2533,7 @@
      id of this deck's own. */
   function slideForThisDeck(s,from){
     var cp=deep(s);
+    needsPut(from.need);
     if(from.tok&&typeof kitCarryColours==='function')
       kitCarryColours(from.tok,pres,[cp]);
     (cp.annots||[]).forEach(function(a){
@@ -2453,6 +2616,8 @@
     var host=$('#rs-list'); if(!host) return;
     host.innerHTML='';
     var list=rsDecks(),q=rsNow.q;
+    /* with no other presentation there is nothing to search or insert */
+    host.closest('.rs-box').classList.toggle('is-none',!list.length);
     if(q) list=list.filter(function(x){
       return (rsNow.hits[x.name]||[]).length
         ||x.label.toLowerCase().indexOf(q.toLowerCase())>=0;});
@@ -2606,7 +2771,11 @@
     return o;
   }
   function rsSlideFor(s,src,keepLook){
-    var cp;
+    var cp,keep=pres,need;
+    /* the sources and values it names, as its own file has them */
+    pres=src;
+    try{need=marksNeed(s);} finally {pres=keep;}
+    needsPut(need);
     if(keepLook){
       var sm=s.mast&&src.masters&&src.masters[s.mast];
       cp=slideForThisDeck(s,{deck:src.name,master:sm?deep(sm):null,
@@ -2911,7 +3080,7 @@
        ends", so it begins and ends where the mode does */
     if(startingTalk){
       /* the room is not shown a message of the editor's */
-      toastAway();
+      toastAway();docToastAway();
       rehStart();
       /* and the presenter's own clock, which is a different number from
          the rehearsal's */
@@ -3158,10 +3327,7 @@
     if(startingTalk||endingTalk) presenterSync();
     /* the presenter window ends with the show, as PowerPoint's does, its
        clock included */
-    if(endingTalk&&presWin&&!presWin.closed){
-      try{presWin.close();}catch(e){}
-      presWin=null;
-    }
+    if(endingTalk) presenterClose();
     /* the show's first slide records (a recording run) or speaks; the end
        of the show puts the microphone and the voice down */
     if(startingTalk&&typeof narrShowStart==='function') narrShowStart();
@@ -3328,9 +3494,9 @@
   }
   function deckFocusTake(){
     var held=document.activeElement;
-    /* in the editor already -- unless it is a stage the view has hidden */
-    if(deckEl.contains(held)&&(held!==stage||stage.getClientRects().length))
-      return;
+    /* in the editor already -- unless it is on something no longer drawn: a
+       stage the view has hidden, or the row of a menu that has just shut */
+    if(deckEl.contains(held)&&held.getClientRects().length) return;
     /* The editor itself: the slide stage. Every one of the deck's keys is
        the document's (PageDown, Ctrl+Z, F5, the show's Space and arrows)
        and the stage is no field they skip, so they all work from it. A
@@ -3528,7 +3694,7 @@
        not in the hidden deck (otherwise the ink bar would stay over the
        notebook and the question wait for the next deck) */
     var wasTalk=(mode==='view');
-    if(wasTalk){rehStop();presTimerStop();talkToolsReset();}
+    if(wasTalk){rehStop();presTimerStop();talkToolsReset();presenterClose();}
     /* the saves the talk held back (60-saving autoSaveNow), at idle */
     if(wasTalk) releaseSaves();
     try{
@@ -3669,6 +3835,7 @@
   };
   window.SemApp.deckOpen=function(name,slide){
     if(!name) return false;
+    if(typeof fdpBackSoon==='function') fdpBackSoon(name);
     /* a file of the project whose File control stands with nothing open
        (Forward, or its address): it opens as its tab, over the page */
     var pb=typeof projPageKey!=='undefined'&&projPageKey==='empty'
@@ -3773,6 +3940,7 @@
        not work mid-talk. */
     function syncCuts(){
       $$('.pl-cut',menu).forEach(function(n){n.remove();});
+      if(isStarboard()) return;      /* one page: no slides to choose from */
       var list=cutList();
       var selected=activeCut();
       /* under the ways to play, not over them */
@@ -3843,6 +4011,19 @@
       add(nb);
     }
     wrap.addEventListener('click',syncCuts);
+    /* a custom show's own verbs, at the pointer, on its tile */
+    function cutMenu(c,ev){
+      var m=document.createElement('div');m.className='sh-menu sht-menu';
+      menuHead(m,'\u201c'+c.name+'\u201d');
+      shtMenuRow(m,'Rename',function(){renameCut(c.id);});
+      shtMenuRow(m,'Delete custom show',function(){delCut(c.id);});
+      overlayMount(null,m);
+      m.style.position='fixed';m.style.zIndex='240';
+      m.style.left=Math.max(8,Math.min(ev.clientX,
+        innerWidth-m.offsetWidth-8))+'px';
+      m.style.top=Math.max(8,Math.min(ev.clientY+4,
+        innerHeight-m.offsetHeight-8))+'px';
+    }
     /* The strip on the Present tab, from the same list. One published sync
        redraws both, so a rename from the menu, a New version... from the
        tab, or a cut chosen anywhere lands on both. */
@@ -3865,12 +4046,15 @@
         b.addEventListener('click',function(e){
           e.stopPropagation();setCut(id);cutsSync();});
         strip.appendChild(b);
+        return b;
       }
       tile('','Every slide','The whole presentation');
       list.forEach(function(c){
         /* and how long it is */
-        tile(c.id,c.name,c.name+': '+cutLength(c.id)+'. Rename or delete it from '
-          +'the Present menu');
+        tile(c.id,c.name,c.name+': '+cutLength(c.id)
+          +'. Right-click to rename or delete it')
+          .addEventListener('contextmenu',function(e){
+            e.preventDefault();e.stopPropagation();cutMenu(c,e);});
       });
       /* the folded group's button says the show now chosen */
       var vg=$('#edit-tools .rbn-grp.rbn-version');
@@ -3974,16 +4158,20 @@
   var playBtn=$('#dc-play');
   if(playBtn) playBtn.addEventListener('click',function(){
     setUIMode('view');});
-  /* A press leaves the keyboard where it was. In a logbook the caret stays
-     in the words, whose own undo answers; anywhere else the button lets go
-     of the focus, or the next space typed would press it again. */
+  /* A press leaves the keyboard where it was. In a logbook, and in a note
+     being written, the caret stays in the words, whose own undo answers;
+     anywhere else the button lets go of the focus, or the next space typed
+     would press it again. */
   function histBtnWire(b,back){
     if(!b) return;
     b.addEventListener('mousedown',function(e){
-      if(lbEditor()) e.preventDefault();});
+      var r=typeof jnEdNow==='function'&&jnEdNow();
+      if(lbEditor()||(r&&r.contains(document.activeElement))) e.preventDefault();});
     b.addEventListener('click',function(e){
       var ed=histOnFiles()?null:lbEditor();
-      if(ed) edHistory(ed,back); else if(back) undo(); else redo();
+      if(ed) edHistory(ed,back);
+      else if(!histOnFiles()&&typeof jnUndoHere==='function'&&jnUndoHere(back)){}
+      else if(back) undo(); else redo();
       if(e.detail) b.blur();
     });
   }
@@ -4630,6 +4818,7 @@
         b.dataset.style=r[0];
         /* the plain tile keeps the door older code and tests know */
         if(!r[0]) b.setAttribute('data-tool','text');
+        if(!r[0]) b.dataset.find='textbox insert text add text type words';
         /* The name is the specimen: the word wears the type, so the tile
            is one line and the strip wraps into two short rows instead of
            one tall one. An "Aa" beside the word would say the same thing
@@ -4639,7 +4828,10 @@
         if(r[2]){
           t.style.fontWeight=r[2].b?'700':'400';
           if(r[2].i) t.style.fontStyle='italic';
-          if(r[2].color) t.style.color=tokVal(r[2].color);
+          /* the type's colour is for the page, which may be white while the
+             ribbon is dark: half the ribbon's own ink keeps it readable */
+          if(r[2].color) t.style.color='color-mix(in srgb,'
+            +tokVal(r[2].color)+' 50%,var(--chrome-ink))';
           if(r[2].font) t.style.fontFamily=fontCss(r[2].font);
           /* the ladder, compressed: a title still reads bigger than a
              heading, without a 40px tile */
@@ -4922,6 +5114,7 @@
        selected the key stays the rail's Find (app.js asks SemDeckLinkable
        before it takes it) */
     if(!e.shiftKey&&(e.key==='k'||e.key==='K')&&any) return linkNow();
+    if(!e.shiftKey&&(e.key==='b'||e.key==='B')&&tblBlockBold()) return true;
     if(!pptTextish()) return false;
     if(!e.shiftKey&&(e.key==='b'||e.key==='B')) return pptClick('#fmt-bold');
     if(!e.shiftKey&&(e.key==='i'||e.key==='I')) return pptClick('#fmt-ital');
@@ -4956,12 +5149,14 @@
        also close or undo underneath it */
     if(document.body.classList.contains('doc-presenting')) return;
     var tag=(e.target.tagName||'').toLowerCase();
-    /* a slider or a gradient stop holds no words of its own to
-       undo, so Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z there are the deck's -- once
-       the slider's own preview is a step (fxSettle). Every other field,
-       and every other key, is the field's own, as below. */
-    if(tag==='input'&&e.target.matches
-       &&e.target.matches('.fx-range,.fmt-range,.grad-stop')
+    /* a slider, a gradient stop, a tick, a colour well or a list holds no
+       words of its own to undo, so Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z there
+       are the deck's -- once the slider's own preview is a step (fxSettle).
+       Every other field, and every other key, is the field's own, as
+       below. */
+    if((tag==='input'||tag==='select')&&e.target.matches
+       &&e.target.matches('.fx-range,.fmt-range,.grad-stop,select,'
+         +'[type=checkbox],[type=radio],[type=color],[type=range]')
        &&(e.ctrlKey||e.metaKey)&&!e.altKey&&mode!=='view'&&/^[zy]$/i.test(e.key)){
       e.preventDefault();fxSettle();
       if(e.key==='y'||e.key==='Y'||e.shiftKey) redo(); else undo();
@@ -4984,6 +5179,22 @@
     /* F6 and Shift+F6: the ribbon, the thumbnails, the slide (deckF6) */
     if(e.key==='F6'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&mode==='edit'
        &&deckF6(e.shiftKey)){e.preventDefault();return;}
+    /* F5 and Ctrl+S in a box of the ribbon or the notes: what is typed is
+       taken (leaving a box commits it), and the show starts or the file is
+       saved. The browser would reload the page, or save it as a web page. */
+    if((tag==='input'||tag==='select'||tag==='textarea')&&mode==='edit'
+       &&!escDlgUp()&&((e.key==='F5'&&!isLogbook())
+         ||((e.ctrlKey||e.metaKey)&&!e.altKey&&/^s$/i.test(e.key)))){
+      if(e.key==='F5') e.target.blur();
+      else e.target.dispatchEvent(new Event('change',{bubbles:true}));
+      tag='';
+    }
+    /* Find and Replace likewise, from a box */
+    if((tag==='input'||tag==='select'||tag==='textarea')&&mode==='edit'
+       &&!escDlgUp()&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
+       &&/^[fh]$/i.test(e.key)&&window.SemDeckFind){
+      e.preventDefault();window.SemDeckFind();return;
+    }
     if(tag==='input'||tag==='select'||tag==='textarea') return;
     /* a thumbnail reached from the keyboard: Enter or Space picks it */
     if((e.key==='Enter'||e.key===' ')&&!e.ctrlKey&&!e.metaKey&&!e.altKey
@@ -5026,6 +5237,12 @@
     if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&mode==='edit'
        &&window.SemApp&&window.SemApp.showHelp){
       e.preventDefault();window.SemApp.showHelp();return;
+    }
+    /* Enter keeps the crop, as Escape does (on a button it is the
+       button's own) */
+    if(e.key==='Enter'&&mode==='edit'&&cropMode
+       &&!/^(button|input|select|textarea|a)$/.test(tag)){
+      e.preventDefault();setCropMode(false);return;
     }
     if(e.key==='Escape'){
       var vf=$('#vfull');
@@ -5157,6 +5374,7 @@
            as PowerPoint clears a selected placeholder */
         var dS=pres.slides[cur];
         if(typeof gbDeletePicked==='function'&&gbDeletePicked()){}
+        else if(tblBlockClear()){}
         else if(selIdxs().length) deleteSel();
         else if((selAnnot==='t'||selAnnot==='s')&&dS){
           if(selAnnot==='t') dS.title=''; else dS.sub='';
@@ -5168,7 +5386,8 @@
         }
         /* a logbook has no slide to delete; what Backspace was meant for is
            the words */
-        else if(isLogbook()||isStarboard()) toast('Nothing is selected');
+        else if(isLogbook()||isStarboard()||isNotesPage())
+          toast('Nothing is selected');
         else toast('Nothing is selected. To delete a slide, click its thumbnail '
           +'first',5000);
       }
@@ -5234,14 +5453,16 @@
         else toast('Select the object whose look you want first');
       }
       else if((e.ctrlKey||e.metaKey)&&(e.key==='c'||e.key==='C')){
-        var nc=copySel();
-        if(nc){e.preventDefault();
+        var nt=tblBlockCopy(),nc=nt?0:copySel();
+        if(nt){e.preventDefault();toast(nt+' cells copied');}
+        else if(nc){e.preventDefault();
           toast(nc+' item'+(nc===1?'':'s')+' copied');}
         else if(slideCopy(cur)){
-          e.preventDefault();toast('Slide copied');}
+          e.preventDefault();slideClipSaid('copied');}
       }
       else if((e.ctrlKey||e.metaKey)&&(e.key==='x'||e.key==='X')){
-        var nx=cutSel();
+        var nb=tblBlockCut(),nx=nb||cutSel();
+        if(nb) toast(nb+' cells cut');
         if(nx){e.preventDefault();}
         else if(slideCut(cur)){
           e.preventDefault();}
@@ -5297,7 +5518,7 @@
           pendingPaste=null;
           if(cellClip&&pasteCellClip(cellClip)) return;
           if(clipBuf.length) pasteBuf();
-          else if(slidePaste(cur)) toast('Slide pasted');
+          else if(slidePaste(cur)) slideClipSaid('pasted');
         },150);
       }
       else if((e.ctrlKey||e.metaKey)&&(e.key==='g'||e.key==='G')){
@@ -5338,6 +5559,12 @@
           if(fromFilm) filmFocusCur();
         }
       }
+      /* in a logbook Ctrl+Home and Ctrl+End are the start and end of its
+         words */
+      else if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&isLogbook()
+              &&(e.key==='Home'||e.key==='End')){
+        e.preventDefault();lbGoEnd(e.key==='End');
+      }
       /* ...and Home and End go to the first slide and the last, as in
          PowerPoint */
       else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey
@@ -5369,9 +5596,22 @@
       /* Z spotlights whatever the pointer is over. Alt+click does the same
          with the mouse alone; this is the version you can use from a
          lectern with a clicker in one hand. */
-      /* With a tool in hand a letter is a word begun too soon, so it
-         switches none of the view's marks. B still puts the guide box
-         down. */
+      /* With a text tool in hand a typed character begins the box: it is
+         put down in the middle of the slide and the key is its first
+         letter. Space is left alone, being the press of a focused button. */
+      else if(tool==='text'&&!e.ctrlKey&&!e.metaKey&&!e.altKey
+              &&e.key.length===1&&e.key!==' '){
+        toolPutDown();
+      }
+      /* ...and so does one typed over the menu a double-click opens, with
+         only its things to add in sight: the box goes where that was */
+      else if($('#canvas-menu.quick-menu>.cm-more[hidden]')
+              &&!e.ctrlKey&&!e.metaKey&&!e.altKey
+              &&e.key.length===1&&e.key!==' '){
+        var tb=$('#canvas-menu [data-types]'); if(tb) tb.click();
+      }
+      /* With any other tool in hand a letter switches none of the view's
+         marks. B still puts the guide box down. */
       else if(tool!=='select'&&tool!=='guide'&&!e.ctrlKey&&!e.metaKey
               &&/^[a-z]$/i.test(e.key)){}
       /* R rulers, G grid: plain keys, so Ctrl+G still groups. H and B join
@@ -5430,7 +5670,7 @@
          fire. */
       if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='z'||e.key==='Z')){
         e.preventDefault();
-        if(spotEl) closeSpot(); else if(spotHover) spotlight(spotHover);
+        if(spotEl) closeSpot(); else spotlight(spotUnder());
         return;
       }
       /* Find a slide, mid-talk. "/" is the type-to-search key everywhere
@@ -5486,7 +5726,7 @@
       if(pj){e.preventDefault();partJump(pj);}
       else if(shownHE&&shownHE.length){
         e.preventDefault();
-        go(e.key==='Home'?shownHE[0]:shownHE[shownHE.length-1]);
+        goFresh(e.key==='Home'?shownHE[0]:shownHE[shownHE.length-1]);
       }
       else if(pk&&e.key==='ArrowDown'){e.preventDefault();advance();}
       else if(pk&&e.key==='ArrowUp'){e.preventDefault();backStep();}
@@ -5516,6 +5756,9 @@
       var pl=$(e.shiftKey?'#dc-play':'#pl-start');
       if(pl){e.preventDefault();pl.click();}
     }
+    /* ...and in the show it must not reload the page the room is looking
+       at */
+    else if(e.key==='F5'&&!e.ctrlKey&&!e.metaKey) e.preventDefault();
   });
   /* the arrow comes up: the nudge's one undo entry lands now rather than
      300 ms later (a no-op when no nudge is pending) */

@@ -83,8 +83,10 @@ def test_what_cannot_convert_is_reported_not_silently_dropped(out):
     assert ("    if(note.skipped) lost.push(note.skipped+' figure'\n"
             "      +(note.skipped===1?'':'s')+' that cannot be drawn in "
             "PowerPoint (left out)');") in out
-    assert ("    if(note.skipped) tail.push(note.skipped+' figure'\n"
-            "      +(note.skipped===1?'':'s')+' left out');") in out
+    # ...with the ones the writer could not write
+    assert ("    var left=note.skipped+out.skipped;\n"
+            "    if(left) tail.push(left+' figure'+(left===1?'':'s')"
+            "+' left out');") in out
     assert "    if(tail.length) msg+=' ('+tail.join(', ')+')';" in out
     assert "skipped:note.skipped+out.skipped" in out
     assert ("    if(note.cropped) lost.push(note.cropped+' crop outline'\n"
@@ -98,9 +100,9 @@ def test_a_crop_and_a_transition_are_handed_to_the_writer(out):
     carries its crop simply exports as an uncropped picture.
     """
     # a path crop has no preset to become, so it is not sent. A window onto
-    # the picture is sent as the same source-rect
+    # the picture is sent beside it: its box is already the part kept
     assert "crop:(a.crop&&!a.crop.path)?a.crop" in out
-    assert "            :(a.win&&a.win.w>0&&a.win.h>0" in out
+    assert "          win:(a.win&&a.win.w>0&&a.win.h>0)" in out
     assert "cropShape:(a.crop&&!a.crop.path)?a.crop.shape:''" in out
     # transFor is the same answer present mode uses, and ent.i is the
     # SOURCE slide, which matters because a flip book explodes one slide
@@ -206,9 +208,9 @@ def test_anchored_boxes_export_at_their_page_position(out):
     # every push resolves the box once, at this boundary. An icon is
     # narrowed to the square it is drawn in, still resolved from the same
     # box. A chart is made by chartSpecItem (a logbook's Word file asks it
-    # too) and given its box here, and a Plotly figure's picture takes the
+    # too) and given its box here, and a picture and a Plotly figure take the
     # part of the frame its shape has (figBox). A camera goes as its words.
-    assert items.count("x:box.x,y:box.y,w:box.w,h:box.h") == 10
+    assert items.count("x:box.x,y:box.y,w:box.w,h:box.h") == 9
     assert "['x','y','w','h'].forEach(function(k){cit[k]=box[k];});" in items
     assert "var ibox=box;" in items
     assert "x:ibox.x,y:ibox.y,w:ibox.w,h:ibox.h" in items
@@ -247,7 +249,7 @@ def test_a_deck_equation_is_flattened_rather_than_shipped_as_latex(out):
     # ...and the export counts them before it runs, and its "?" says why
     assert ("    if(note.maths) lost.push(note.maths+' equation'\n"
             "      +(note.maths===1?'':'s')+' (as plain text)');") in out
-    assert "help:'A .pptx has no exit animations" in out
+    assert "help:'A .pptx has no live web pages" in out
 
 
 def test_prose_dollars_are_not_mistaken_for_maths_by_the_export(out):
@@ -325,7 +327,7 @@ def test_the_losses_are_named_before_the_file_is_written(out):
             "        return pptxConfirmLosses(orig).then(function(go){\n"
             "          if(go) return onPaper(function(){"
             "return pptxBuildAndSave(orig);});") in out
-    assert "var note={skipped:0,cropped:0,maths:0,tied:0,exits:0," \
+    assert "var note={skipped:0,cropped:0,maths:0,exits:0," \
         "orig:orig||{}};" in losses
 
 

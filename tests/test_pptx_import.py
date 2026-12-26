@@ -633,7 +633,9 @@ _FNS = ("pptFontId", "pptPagePreset", "pptEsc", "pptRunHtml",
         "chartQuantile", "chartKind", "chartPieLike", "chartLegendAuto",
         "chartLegendSet",
         # a picture or a pattern as a fill, a picture's filters
-        "fpNorm", "pfxTidy")
+        "fpNorm", "pfxTidy",
+        # a shape with an outline of its own, a group's name
+        "pptRings", "shbRingsNorm", "grpMeta")
 _VARS = ("LIST_KINDS", "PARA_LVL_MAX", "PARA_RINGS", "PARA_LC", "PPT_LH",
          "PARA_PF",
          "PAGE_OWN", "PAGE_OWN_MIN", "PAGE_OWN_MAX", "CHART_GALLERY",

@@ -685,15 +685,46 @@
      the middle) and a second piece: m.cmp2 at m.pos2 is drawn as well, so
      a logo in a corner and a footer band along the bottom are one
      master. */
+  /* What a piece shows: a clone set's definition holds no words and no
+     picture, so a master draws those of the set's first clone. Each item
+     keeps a copy of them (`own`) for when the clones have been deleted
+     from the slides: the usual end of a logo made for a master. */
+  function mastContent(cid,def){
+    var g=cmpInstances(cid)[0],by=[];
+    if(g) g.idxs.forEach(function(i){
+      var a=pres.slides[g.si].annots[i];by[a.ci]=a;});
+    return (def.items||[]).map(function(it,n){
+      var from=by[n]||it.own;
+      if(!from) return {k:it.k};
+      /* a picture's bytes are shared, not copied for every slide drawn */
+      var a=cmpSeed(Object.assign({},from,{src:''}),it);
+      if(from.src) a.src=from.src; else delete a.src;
+      return a;});
+  }
+  /* kept with each step (histPush), and before a clone is unlinked */
+  function mastKeep(){
+    var ms=(pres&&pres.masters)||{};
+    Object.keys(ms).forEach(function(k){
+      [ms[k].cmp,ms[k].cmp2].forEach(function(cid){
+        var def=cid&&cmpStore()[cid];
+        if(!def||!cmpInstances(cid).length) return;
+        var got=mastContent(cid,def);
+        (def.items||[]).forEach(function(it,n){
+          if(JSON.stringify(it.own)!==JSON.stringify(got[n])) it.own=got[n];
+        });
+      });
+    });
+  }
   function mastPlace(s2,cid,pos){
     var def=cid&&cmpStore()[cid]; if(!def) return;
+    var own=mastContent(cid,def);
     var W=def.w||20,H=def.h||20;pos=pos||'c';
     var ox=(pos==='tl'||pos==='bl')?3
       :(pos==='tr'||pos==='br')?(97-W):(50-W/2);
     var oy=(pos==='tl'||pos==='tr'||pos==='tc')?3
       :(pos==='bl'||pos==='br'||pos==='bc')?(97-H):(50-H/2);
-    (def.items||[]).forEach(function(it){
-      var a={k:it.k};
+    (def.items||[]).forEach(function(it,n){
+      var a=own[n];
       Object.keys(it.props||{}).forEach(function(p){
         a[p]=(typeof it.props[p]==='object'&&it.props[p])
           ?deep(it.props[p]):it.props[p];});
@@ -798,12 +829,12 @@
           function(){delete m.cmp;mastRepaint();render();});
         cl.forEach(function(c){
           opt(run,c.name,m.cmp===c.id,c.n+(c.n===1?' thing':' things'),
-            function(){m.cmp=c.id;mastRepaint();render();});
+            function(){m.cmp=c.id;mastKeep();mastRepaint();render();});
         });
         body.appendChild(run);
         if(!cl.length){
           var none=document.createElement('div');none.className='rd-state';
-          none.textContent='No clone sets yet';
+          none.textContent='Clone an object to use it here';
           body.appendChild(none);
         }
         /* top and bottom, centred, too */
@@ -831,7 +862,7 @@
               function(){delete m.cmp2;delete m.pos2;mastRepaint();render();});
             cl.forEach(function(c){
               opt(run3,c.name,m.cmp2===c.id,c.n+(c.n===1?' thing':' things'),
-                function(){m.cmp2=c.id;if(!m.pos2) m.pos2='bc';
+                function(){m.cmp2=c.id;if(!m.pos2) m.pos2='bc';mastKeep();
                   mastRepaint();render();});
             });
             body.appendChild(run3);
@@ -851,7 +882,8 @@
             s3.mast=id;mastRepaint();render();
             toast('\u201c'+(m.name||'Master')+'\u201d on this slide');
           }));
-        body.appendChild(act('Use on this section',
+        if((pres.slides[cur]||{}).sec)
+          body.appendChild(act('Use on this section',
           'Every slide in this slide\u2019s section',
           function(){
             var s3=pres.slides[cur]; if(!s3) return;
@@ -894,7 +926,7 @@
         e.stopPropagation();
         askText({title:'New slide master',label:'Call this master',
           placeholder:'like \u201cSection divider\u201d or \u201cBranded\u201d',
-          value:'',ok:'Make it'},function(nm){
+          value:'',ok:'Make it',blank:true},function(nm){
         if(nm===null) return;
         var id=nextMastId();
         mastStore()[id]={name:nm.trim()||('Master '+id.slice(1))};
@@ -948,8 +980,8 @@
     if(cmpHasPlace(def)&&def.x!=null){ox=def.x;oy=def.y||0;}   /* a place-linked set uses its remembered spot */
     else {
       ox=(at?at.x:50)-W/2;oy=(at?at.y:50)-H/2;
-      ox=Math.max(0,Math.min(100-W,ox));
-      oy=Math.max(0,Math.min(100-H,oy));
+      ox=pageKeep(ox,0,100-W);
+      oy=pageKeep(oy,0,100-H);
     }
     var src=from||cmpInstances(id)[0]||null,srcBy={};
     if(src){
@@ -2085,6 +2117,7 @@
      objects are at either end of goes too. One undo step. */
   function cmpUnlinkSel(){
     var s=pres.slides[cur]; if(!s) return;
+    mastKeep();
     var n=lnkUnlinkSel(),objs=0;
     cmpSelIdxs().forEach(function(i){
       var a=s.annots[i];
@@ -2455,6 +2488,7 @@
   function cmpDetach(si,inst){
     var sl=(pres.slides||[])[si]; if(!sl) return 0;
     var n=0;
+    mastKeep();
     (sl.annots||[]).forEach(function(a){
       if(!a||a.cinst!==inst) return;
       delete a.cmp;delete a.ci;delete a.cinst;n++;});
@@ -2510,7 +2544,7 @@
         var nm=document.createElement('input');
         nm.className='ar-name';nm.type='text';nm.value=a.label||'';
         nm.title='What to call this arrangement';
-        nm.addEventListener('keydown',function(e){e.stopPropagation();});
+        nm.addEventListener('keydown',keysHeld);
         nm.addEventListener('blur',function(){
           var v=nm.value.trim(); if(!v||v===a.label) return;
           var l=arrList();
@@ -2706,7 +2740,10 @@
         ln.style.fontWeight=d.b?'700':'400';
         if(d.i) ln.style.fontStyle='italic';
         if(d.font) ln.style.fontFamily=fontCss(d.font);
-        if(d.color) ln.style.color=tokVal(d.color);
+        /* a slide's colour, readable on the card where the style has no
+           ground of its own */
+        if(d.color) ln.style.color=d.bg&&d.bg!=='none'?tokVal(d.color)
+          :'color-mix(in srgb,'+tokVal(d.color)+' 50%,var(--chrome-ink))';
         if(d.lh) ln.style.lineHeight=d.lh;
         specimenGround(ln,d);       /* a colour set is chosen by looking */
         spec.appendChild(ln);
@@ -2811,7 +2848,7 @@
           /* a sentence of its own when the page kept its colour */
           +(kept?'.':'')
           +(kept?(' The slide background stayed as it was'
-            +(themeReadsOnPage()?'.':' — these colours suit another background, so some text is hard to read. Tick “Change the slide background too” and pick the theme again.')):''),
+            +(themeReadsOnPage()?'.':' — these colours suit another background, so some text is hard to read. Tick “Change the background too” and pick the theme again.')):''),
           kept?9000:6000);
       });
       return c;
@@ -3473,6 +3510,8 @@
     if(typeof selAnnot!=='number') return;
     var s3=pres.slides[cur],fa=s3&&(s3.annots||[])[selAnnot];
     if(!fa) return;
+    var figs=capFigs();
+    if(figs.length>1){captionSeveral(figs);return;}
     /* the same two states the button is showing */
     var ci=fa.cap?capOfFig(s3,fa):-1;
     /* The second state removes the caption. Untie caption would leave the
@@ -3950,6 +3989,9 @@
         keys(function(t){return '\\('+t+'\\)';});
       }).then(function(){
         return mathsRun(function(){return MathJax.typesetPromise([pal]);});
+      }).then(function(){
+        /* the key is the Tab stop, not the maths in it as well */
+        $$('mjx-container',pal).forEach(function(m){m.tabIndex=-1;});
       }).catch(function(){keys(eqUni);});
     }
     /* Where the user is typing. Pressed with a caret in a text box, the
@@ -4053,9 +4095,13 @@
           if(!at.rep) r0.collapse(false);
           var ed=activeTextEditable(),
             p0=ed&&paraAt(ed,r0.startContainer,r0.startOffset),
-            first=p0&&paraAtStart(p0,r0.startContainer,r0.startOffset);
+            first=p0&&paraAtStart(p0,r0.startContainer,r0.startOffset),
+            /* a display equation with a line to itself: a space after it
+               would be drawn as an empty line under it */
+            lone=disp.checked&&p0&&!String(p0.textContent||'')
+              .replace(/[\s\u200b]/g,'');
           try{document.execCommand('insertText',false,
-            at.rep?txt:(first?'':' ')+txt+' ');}catch(e){}
+            at.rep?txt:(first?'':' ')+txt+(lone?'':' '));}catch(e){}
           if(ed&&num) edOp(ed,function(){
             paraTouched(ed,true).filter(eqIsPara).slice(-1).forEach(function(p){
               p.setAttribute('data-eqn','1');
@@ -4079,8 +4125,10 @@
         delete s2.annots[editIdx].html;
         idx=editIdx;
       } else {
-        s2.annots.push({k:'text',x:28,y:40,w:44,text:txt,
-          size:disp.checked?3.6:2.6,bg:0,align:'center',maths:1});
+        /* clear of the last one put in */
+        var spot=freeSpot(28,40,44,disp.checked?14:10);
+        s2.annots.push({k:'text',x:spot.x,y:spot.y,w:44,text:txt,
+          size:bornSize('body',disp.checked?3.6:2.6),bg:0,align:'center',maths:1});
         idx=s2.annots.length-1;
       }
       /* Number this equation: ticked, it is given a label (eq:N, N the next
@@ -4208,8 +4256,9 @@
         delete s2.annots[editIdx].list;
         idx=editIdx;
       } else {
-        s2.annots.push({k:'text',x:14,y:18,w:52,text:md,
-          size:2.4,bg:0,align:'left',md:1});
+        var spot=freeSpot(14,18,52,wordsTall(md,52));
+        s2.annots.push({k:'text',x:spot.x,y:spot.y,w:52,text:md,
+          size:bornSize('small',2.4),bg:0,align:'left',md:1});
         idx=s2.annots.length-1;
       }
       markDirty();setTool('select');

@@ -35,7 +35,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn
+from helpers_js import js_engine, lift_fn, lift_var
 from junoview import assets
 
 
@@ -381,8 +381,9 @@ var K=PFX+'talk',out=[];
 
 def test_a_draft_indexeddb_has_not_confirmed_is_kept_at_the_last_chance():
     deck = assets.deck_js()
-    body = "\n".join(lift_fn(deck, n) for n in
-                     ("draftSet", "draftDel", "draftsLastChance"))
+    body = lift_var(deck, "DRAFT_META") + "\n".join(
+        lift_fn(deck, n) for n in ("draftMeta", "draftKey", "draftSet",
+                                   "draftDel", "draftsLastChance"))
     out = _run(body + LAST_CHANCE)
     assert out == [True, "v1", True, True, True, "v3", "o1", True, True]
 
@@ -399,6 +400,41 @@ def test_the_last_chance_keeps_the_drafts_after_flushing_them():
     # nothing extra per keystroke: the edit path only notes the string
     assert "draftsLastChance" not in lift_fn(deck, "markDirty")
     assert "draftsLastChance" not in lift_fn(deck, "writeDraftNow")
+
+
+FIGURE_COPIES = r"""
+var SCOPE='x',embSaveT=null,embIdbDone=Promise.resolve(),puts=[],timer=null;
+var EMBED={'n::a':{title:'Sales',kind:'figure',html:'<img>',_node:{}}};
+function idbPut(k,v){puts.push([k,v]);return Promise.resolve();}
+function setTimeout(f){timer=f;return 1;}
+function clearTimeout(){timer=null;}
+(async function(){
+  var out=[];
+  embFlush();await 0;await 0;
+  out.push(puts.length);             /* nothing waiting: nothing written */
+  embSaveSoon();
+  out.push(puts.length);             /* a figure placed waits a second */
+  embFlush();await 0;await 0;
+  out.push(puts.length,puts[0]);     /* the page is going: written now */
+  out.push(timer===null);
+  embFlush();await 0;await 0;
+  out.push(puts.length);             /* and once */
+  console.log(JSON.stringify(out));
+})();
+"""
+
+
+def test_a_figure_placed_just_before_the_page_goes_is_kept():
+    """a figure's kept copy is written a second after it is placed; a page
+    closed or refreshed inside that second writes it on the way out, or the
+    slide comes back with the figure missing"""
+    deck = assets.deck_js()
+    out = _run(lift_fn(deck, "embSaveSoon") + lift_fn(deck, "embFlush")
+               + FIGURE_COPIES)
+    copy = {"title": "Sales", "kind": "figure", "html": "<img>", "code": ""}
+    assert out == [0, 0, 1, ["emb:x", {"n::a": copy}], True, 1]
+    lc = lift_fn(deck, "lastChance")
+    assert lc.index("draftsLastChance();") < lc.index("embFlush();")
 
 
 def test_a_collection_open_when_its_draft_arrives_is_drawn_from_it():

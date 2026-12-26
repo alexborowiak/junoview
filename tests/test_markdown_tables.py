@@ -65,7 +65,7 @@ def test_a_line_with_pipes_that_is_no_table_is_left_alone():
     # not a delimiter row: something other than dashes and colons
     assert "<table" not in md_to_html("| a | b |\n|---|-x-|")
     # `a` over `---` is a setext heading in GFM, never a one-cell table
-    assert md_to_html("a\n---") == "<p>a<br>---</p>"
+    assert md_to_html("a\n---") == "<h3>a</h3>"
     assert "<table" not in md_to_html("ratio = 1 | 2\n\n---")
 
 

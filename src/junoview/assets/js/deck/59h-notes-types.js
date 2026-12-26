@@ -616,7 +616,7 @@
       m.appendChild(r);return r;
     }
     var nm=jnEl('input','jn-lab-q jn-fa-name');nm.type='text';
-    nm.placeholder='A name: Status, Due, Priority';nm.spellcheck=false;
+    nm.placeholder='Status, for example';nm.spellcheck=false;
     row('Name',nm);
     var ks=jnEl('select','rbn-sel jn-fa-kind');
     jnPropKinds().forEach(function(k){
@@ -870,13 +870,16 @@
     if(pg&&id==='note') return JN_PLAIN;
     if(id||B.o.kind!=='page') return id?jnTypeOf(page,id):null;
     /* a page's table with no type filtered by: the type chosen on it, else
-       the first type a note shown has, else any note's, else plain notes */
+       the type most of the notes shown have, else any note's, else plain
+       notes */
     var u={};
     if(B.ttype==='note'&&jnTableKinds(page).indexOf(JN_PLAIN)>=0) return JN_PLAIN;
     if(B.ttype&&jnTypeOf(page,B.ttype)) return jnTypeOf(page,B.ttype);
-    jnPick(jnNotesOf(page),B.st).forEach(function(n){u[n.type||'']=1;});
+    jnPick(jnNotesOf(page),B.st).forEach(function(n){
+      u[n.type||'']=(u[n.type||'']||0)+1;});
     var l=jnTypesUsed(page);
-    return l.filter(function(t){return u[t.id];})[0]||l[0]||JN_PLAIN;
+    return l.reduce(function(a,t){
+      return (u[t.id]||0)>((a&&u[a.id])||0)?t:a;},null)||l[0]||JN_PLAIN;
   }
   /* the page's types some note of it has, and `cur` */
   function jnTypesUsed(page,cur){
@@ -1043,6 +1046,14 @@
     var cols=[{id:'title',name:'Title',k:'title'}].concat(t.props.filter(onCol))
       .concat(st.show.text?[{id:'text',name:'Text',k:'words'}]:[])
       .concat([{id:'at',name:'Edited',k:'at'}]);
+    /* a filter is of a column on screen and, on a choice, of one it still
+       has: one that is not would hide the rows with no box to clear it in */
+    Object.keys(st.f).forEach(function(id){
+      var w=st.f[id];
+      if(!cols.some(function(c){
+        return c.id===id&&(c.k!=='choice'||!w||w==='-'||(c.opts||[]).some(
+          function(o){return o.toLowerCase()===w;}));})) delete st.f[id];
+    });
     var hr=jnEl('tr'),fr=jnEl('tr','jn-tbl-f');
     var nth=jnEl('th','jn-tbl-nh');nth.scope='col';
     nth.setAttribute('aria-label','Row');
@@ -1531,6 +1542,13 @@
       var dlg=inp.closest('.jn-types'),ae=document.activeElement,q='input,select,button',
         at=dlg&&ae&&dlg.contains(ae)&&!(ae.dataset&&ae.dataset.k)?$$(q,dlg).indexOf(ae):-1;
       var ops=jnChoiceRenameOps(jnNotesOf(page),t.id,p.id,opts,now);
+      /* and the notes lists that ask for it */
+      jnNotesOf(page).forEach(function(n){
+        var c={html:n.html};
+        if(jnNqRewrite(c,function(q){
+          if(q.t===t.id&&q.p===p.id&&String(q.v||'').toLowerCase()===was.toLowerCase()){
+            q.v=v;return true;}})) ops.push({k:'set',ids:[n.id],f:c});
+      });
       /* a Board column of the choice keeps its limit, order and fold */
       var bk='f:'+t.id+':'+p.id,
         cfg=(typeof jnKbCfg==='function'?jnKbCfg(page,bk):{})[was];

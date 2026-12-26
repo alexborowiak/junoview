@@ -137,8 +137,8 @@ def test_word_has_them_both_ways():
                 "x+='<w:p><w:pPr>'+kn0+np+pp0+ind+"):
         assert bit in dx, bit
     out = assets.load("js/deck/57j-logbook-out.js")
-    assert ("num:function(L){var id=nextNum++;"
-            "starts.push({id:id,lvl:L,n:1});return id;}") in out
+    # a numbered list in a cell starts a list of its own, in its own numerals
+    assert "starts.push({id:id,lvl:L,n:1,kind:kind});return id;" in out
 
 
 def test_the_format_says_so():

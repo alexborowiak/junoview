@@ -32,7 +32,8 @@ stored rich outputs (a figure, an xarray repr) rather than describing them
 abstractly -- with what would run taken out of those that are shown and not
 meant to run (below); `notebook/sources.py` takes `table_cells` from
 `render/markdown.py`, so a standalone `.md` file's tables and a note's split
-into the same cells; `server/vcs.py` uses the parser's card identities and the public
+into the same cells, and `notebook/outputs.py` takes `md_to_html` for an
+output that is Markdown; `server/vcs.py` uses the parser's card identities and the public
 `render/sanitize.py` allowlist for safe, selected Git-history previews;
 `render/` reaches back for `_as_text` and `_HEADING_RE`; and
 `render/page.py` and `render/items.py` take `deck_pack.script_safe` -- the

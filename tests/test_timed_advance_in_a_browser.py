@@ -141,12 +141,12 @@ def test_a_timed_slide_takes_its_clicks_and_moves_on(open_deck):
     pg.keyboard.press("ArrowRight")
     pg.wait_for_timeout(400)
     assert _seen(pg)[-1] == "Three"
-    # back a slide: built, and its time starts again
+    # Home starts the first slide over: its clicks to come, and its times
     pg.keyboard.press("Home")
     pg.wait_for_timeout(300)
-    assert _seen(pg)[-1] == "First One Second"
-    pg.wait_for_timeout(1800)
-    assert _seen(pg)[-1] == "Two"
+    assert _seen(pg)[-1] == "One"
+    pg.wait_for_timeout(3400)
+    assert _seen(pg)[-4:] == ["One", "First One", "First One Second", "Two"]
     # back a click on a timed slide: its time starts again
     pg.keyboard.press("ArrowLeft")
     pg.keyboard.press("ArrowLeft")

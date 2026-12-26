@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -120,6 +121,22 @@ def test_the_foot_and_where_the_ribbon_stands():
     assert "if(lk) lk.hidden=miniOwn;" in lift_fn(deck, "miniSync")
 
 
+def test_a_cell_comes_with_the_buttons_in_it():
+    """showFmt hides a cell of the ribbon as well as its buttons, so what
+    brings Outdent back while a note is written brings its cell too."""
+    deck = assets.deck_js()
+    ids = re.findall(r"'#([\w-]+)'", lift_var(deck, "JN_TX_CTL"))
+    assert "fmt-outdent" in ids and len(ids) > 30
+    html = assets.deck_html()
+    cells = re.findall(r'<span class="rbn-cell[^"]*" id="([\w-]+)"', html)
+    assert "tx-list-levels" in cells
+    for cell in cells:
+        inside = html.split(f'id="{cell}"')[1].split("</span>")[0]
+        mine = set(re.findall(r'id="([\w-]+)"', inside)) & set(ids)
+        if mine and f"show('#{cell}'" in deck:
+            assert cell in ids, (cell, sorted(mine))
+
+
 FOOT = """() => [...document.querySelectorAll('.jn-modal .jn-ed-acts .jn-btn')]
   .filter(b=>b.offsetParent).map(b=>b.textContent.trim())"""
 TOPS = """() => {const o={};document.querySelectorAll('.jn-modal .jn-ed-acts .jn-btn')
@@ -169,7 +186,7 @@ def test_this_notes_buttons_are_along_its_foot(browser, site, tmp_path):
         "Add " + DOWN, "This note " + LEFT, "Pin", "Colour " + DOWN,
         "Labels " + DOWN,
         "Reminder " + DOWN, "Type " + DOWN, "Collapse",
-        "Other names", "Archive", "Copy, move or delete " + DOWN,
+        "Other names", "Archive", "Copy or delete " + DOWN,
         "Open as page", "Close"]
     # the buttons are a column down the note's right, beside its words, in
     # that order from the top, Close at the foot
@@ -196,7 +213,8 @@ def test_this_notes_buttons_are_along_its_foot(browser, site, tmp_path):
     pressed = pg.evaluate("[...document.querySelectorAll('.jn-modal .jn-o"
                           "[aria-pressed]')].map(b=>b.textContent.trim()+':'"
                           "+b.getAttribute('aria-pressed'))")
-    assert pressed == ["Pin:true", "Date " + DOWN + ":false", "Collapse:true"]
+    assert pressed == ["Pin:true", "Reminder " + DOWN + ":false",
+                       "Collapse:true"]
     n = _notes(pg)["k1"]
     assert n.get("pin") == 1 and n.get("fold") == 1, n
     # Other names: the line under the title, with the keys in it
@@ -214,13 +232,14 @@ def test_this_notes_buttons_are_along_its_foot(browser, site, tmp_path):
     assert whole, "Add's rows are cut off"
     pg.keyboard.press("Escape")
     time.sleep(.3)
-    # This note puts its buttons away: one row, and the next note opened
+    # This note puts its buttons away: a shorter column, and the next note opened
     # has them away too
     click(pg, ".jn-modal .jn-ed-opts")
     shut = ["Add " + DOWN, "This note " + RIGHT, "Archive",
-            "Copy, move or delete " + DOWN, "Open as page", "Close"]
+            "Copy or delete " + DOWN, "Open as page", "Close"]
     assert pg.evaluate(FOOT) == shut
-    assert len(set(pg.evaluate(TOPS).values())) == 1
+    tops = pg.evaluate(TOPS)
+    assert [tops[k] for k in shut] == sorted(set(tops.values())), tops
     assert pg.evaluate("document.querySelector('.jn-modal .jn-ed-opts')"
                        ".getAttribute('aria-expanded')") == "false"
     pg.keyboard.press("Escape")
