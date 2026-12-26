@@ -32,7 +32,7 @@
       });
   }
   function kitProj(){
-    var bn=projOn(),b=bn?projRec(bn):null;
+    var bn=projMine(),b=bn?projRec(bn):null;
     return (b&&!b.group)?bn:'';
   }
   function kitIsFile(f){return /\.junoview-kit$/i.test((f&&f.path)||'');}

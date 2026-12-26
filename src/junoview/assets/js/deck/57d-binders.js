@@ -206,11 +206,13 @@
   /* every door that opens a presentation by name asks this first
      (choosePresentation, the router's deckOpen): a binder opens its
      member; any other deck, opened on its own, leaves the binder */
-  /* ---- A binder's file opens in its binder ----
-     A file kept in a binder is never shown on its own by accident. Every
-     route that opens it by name, and the editor opening on it after a
-     reload, opens its binder on it. Only the file's own "Open … by
-     itself" row opens it alone. */
+  /* ---- A project's file, opened by itself ----
+     A file opened by name (Home, Open, Search, a link) opens alone, with
+     none of its project's tabs or panes, and the button beside Save names
+     the project and opens it (projNameSync). It opens in the project when
+     the project is the one on screen, and when an address or a reload
+     comes back to it there: a file shown in its project has no tab of its
+     own (binderShow), one open by itself has. */
   var binderAlone='';
   /* the binder whose own file `nm` is, or '' (not a twin, not one gone) */
   function binderOwnOf(nm){
@@ -320,13 +322,30 @@
     if(said) toast(said,9000);
     return said;
   }
+  /* does `nm`, a file of project `home`, open in the project? `back`: an
+     address or a reload names it, not a press */
+  function binderTakes(home,nm,back){
+    if(binderOn()===home&&!document.body.classList.contains('welcoming'))
+      return true;
+    /* one the project keeps under another name now opens as the project */
+    if(((presFacts(home)||{}).own||[]).indexOf(nm)<0) return true;
+    var open=back?rawOpenNames():[];
+    return open.indexOf(home)>=0&&open.indexOf(nm)<0;
+  }
   function binderAdopt(){
     if(binderCtx||!pres||!pres.name||pres.name===binderAlone) return;
     var home=binderHomeOf(pres.name);
-    if(home) binderOpenFor(home,pres.name);
+    if(home&&binderTakes(home,pres.name,true)) binderOpenFor(home,pres.name);
   }
-  /* the binder opened on a file of it: the file's own tab, left from
-     when it was opened by itself, goes -- the binder's tab stands for it */
+  /* a file's own tab, left from when it was open by itself, goes: the
+     project shows it now */
+  function binderTabDrop(nm){
+    if(rawOpenNames().indexOf(nm)<0) return;
+    if(typeof APP!=='undefined'&&APP.tabsForget) APP.tabsForget('pres:'+nm);
+    ssSet(OPEN_PRES_KEY,JSON.stringify(rawOpenNames().filter(
+      function(n){return n!==nm;})));
+  }
+  /* the binder opened on a file of it */
   function binderOpenFor(home,nm){
     /* a file of the project opened from outside (Home, Open, a link) is a
        file open, so File control standing for "nothing open" gives way */
@@ -335,18 +354,15 @@
       if($('#deck-folder')&&typeof folderPageClose==='function')
         folderPageClose();
     }
-    if(rawOpenNames().indexOf(nm)>=0){
-      if(typeof APP!=='undefined'&&APP.tabsForget) APP.tabsForget('pres:'+nm);
-      ssSet(OPEN_PRES_KEY,JSON.stringify(rawOpenNames().filter(
-        function(n){return n!==nm;})));
-    }
+    binderTabDrop(nm);
     binderOpen(home,nm);
   }
-  function binderOpenIf(nm){
+  function binderOpenIf(nm,back){
     var f=presFacts(nm);
-    if((!f||f.kind!=='binder')&&nm!==binderAlone){
+    if(!f||f.kind!=='binder'){
       var home=binderHomeOf(nm);
-      if(home){binderOpenFor(home,nm);return true;}
+      if(home&&binderTakes(home,nm,back)){binderOpenFor(home,nm);return true;}
+      binderAlone=nm;
     }
     if(!f||f.kind!=='binder'){
       /* a document with a group opens as its group */
@@ -465,6 +481,7 @@
       binderOpen(deck);folderPageSoon(deck);return;}
     var A=window.SemApp||{};
     var viewing=(mode==='view'&&!deckEl.hidden);
+    if(((presFacts(nm)||{}).own||[]).indexOf(deck)>=0) binderTabDrop(deck);
     var same=(deck===pres.name);
     if(!same){
       if(A.exitStyling) A.exitStyling();
@@ -990,54 +1007,48 @@
         +'presentations as “'+deck+'”.',
       ok:'Take out of project',cancel:'Keep in project'},function(y){if(y===true) out();});
   }
-  /* A binder's preview, for the library's card and the Files list's
-     flyout: its presentations, each by its first slide, name and count.
-     A binder has no slides of its own. */
-  var BINDER_PV_MAX=8;
-  function binderPreviewInto(host,rec,opts){
-    var b=binderNorm(rec),ms=b.members,W=Math.min((opts&&opts.w)||164,164);
-    var note=document.createElement('div');note.className='pv-note';
-    note.textContent=ms.length?('A project of '+ms.length+' file'
-      +(ms.length===1?'':'s')):'No files in this project yet';
-    host.appendChild(note);
-    if(!ms.length) return 0;
-    var list=document.createElement('div');list.className='pv-list pv-project';
-    host.appendChild(list);
-    var keep={p:pres,paint:paintSlide,h:miniHNow};
-    try{
-      ms.slice(0,BINDER_PV_MAX).forEach(function(m){
-        var d=pvDeck(m.deck),sl=(d&&Array.isArray(d.slides))?d.slides:[];
-        var fig=document.createElement('figure');fig.className='pv-slide pv-mem';
-        var mini=null,H=Math.round(W*9/16);
-        if(sl.length){
-          pres=d;
-          var pg=pageOf(sl[0]);
-          H=Math.max(24,Math.round(W*pg.mm[1]/pg.mm[0]));miniHNow=H;
-          try{mini=miniDiagram(sl[0]);}catch(err){mini=null;}
-        }
-        if(!mini){mini=document.createElement('span');
-          mini.className='mini-diagram free';}
-        mini.style.width=W+'px';mini.style.height=H+'px';
-        fig.appendChild(mini);
-        var cap=document.createElement('figcaption');
-        var nb=document.createElement('b');nb.textContent=binderShort(b.name,m);
-        cap.appendChild(nb);
-        /* counted as its kind counts: pages, boards, notes or slides */
-        var kk=d?(presKind(d)||''):'';
-        var cn=d&&typeof fdpCountOf==='function'?fdpCountOf(d,kk):sl.length;
-        cap.appendChild(document.createTextNode(' '+(d?cn+' '
-          +(typeof fdpUnit==='function'?fdpUnit(kk,cn)
-            :'slide'+(cn===1?'':'s')):'not here any more')));
-        fig.appendChild(cap);
-        list.appendChild(fig);
-      });
-    } finally {pres=keep.p;paintSlide=keep.paint;miniHNow=keep.h;}
-    if(ms.length>BINDER_PV_MAX){
-      var more=document.createElement('div');more.className='pv-note';
-      more.textContent='…and '+(ms.length-BINDER_PV_MAX)+' more';
-      host.appendChild(more);
+  /* A project's preview, for Home's card, the library's and the look over
+     its tab: its files as File control lists them, in their folders, each
+     with its kind's icon, its name and what it holds. */
+  var BINDER_PV_MAX=150;
+  function binderPreviewInto(host,rec){
+    var b=binderNorm(rec),rows=projTreeModel(b,{here:binderMemberHere,
+      kindOf:function(d){var f=presFacts(d);return f?presKind(f):'';}});
+    if(!rows.length){
+      host.appendChild(fdpEl('div','pv-note','No files in this project yet'));
+      return 0;
     }
-    return ms.length;
+    var list=fdpEl('div','pv-files');
+    list.setAttribute('role','list');
+    rows.slice(0,BINDER_PV_MAX).forEach(function(it){
+      var r=fdpEl('div','pv-file'+(it.missing?' missing':''));
+      r.setAttribute('role','listitem');
+      r.dataset.kind=pjtKind(it);
+      r.style.paddingLeft=(6+it.depth*18)+'px';
+      var ic=fdpEl('span','rp-ic');ic.innerHTML=pjtIcon(it);
+      r.appendChild(ic);
+      r.appendChild(fdpEl('span','pv-file-n',it.name));
+      r.appendChild(fdpEl('span','pv-file-c',binderPvSays(it)));
+      list.appendChild(r);
+    });
+    host.appendChild(list);
+    if(rows.length>BINDER_PV_MAX) host.appendChild(fdpEl('div','pv-note',
+      '…and '+(rows.length-BINDER_PV_MAX)+' more'));
+    return rows.length;
+  }
+  /* what a row of it holds: a folder's files, a presentation's slides, a
+     notes page's notes, an album's pictures, or the kind of file it is */
+  function binderPvSays(it){
+    if(it.k==='dir') return it.n?it.n+' file'+(it.n===1?'':'s'):'';
+    if(it.k==='album') return it.n+' picture'+(it.n===1?'':'s');
+    if(it.k==='file') return it.kind==='image'?'Image'
+      :it.kind==='bib'?'References':kitIsFile(it)?'Brand kit'
+      :tplIsFile(it)?'Template':fdpFileKind(it.name);
+    if(it.missing) return 'not in this browser';
+    if(folderIsOne(it.deck)) return 'Project';
+    if(it.kind==='starboard') return 'Starboard';
+    var f=presFacts(it.deck)||{},n=it.kind==='notes'?f.notes:f.slides;
+    return (n||0)+' '+fdpUnit(it.kind,n||0);
   }
   /* ---- one file with all of it --------------------------------------- */
   function binderDownload(nm){
@@ -1157,11 +1168,19 @@
      the binder, not its member. A talk showing live copies is the group
      and is renamed itself; its own slides keep the name they had
      (partOwnKeep, in renamePresentation). */
-  function nameOnScreen(){return binderOn()||(pres&&pres.name)||'';}
+  /* a project's file open by itself is named, and renamed, as the project
+     names it */
+  function nameOnScreen(){
+    var nm=(pres&&pres.name)||'',
+      al=(typeof projAlone==='function')?projAlone():'';
+    return binderOn()||(al?binderShort(al,{deck:nm}):nm);
+  }
   function renameOnScreen(v){
     v=String(v||'').trim();
     var bn=binderOn();
     if(bn) return renamePresByName(bn,v);
+    var al=(typeof projAlone==='function')?projAlone():'';
+    if(al&&v) v=binderFreeName(al+' - '+v);
     return renamePresentation(v);
   }
   /* deleting a binder takes the copies kept in it, or leaves them as

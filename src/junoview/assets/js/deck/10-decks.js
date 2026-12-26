@@ -1739,9 +1739,11 @@
   function deckRowWords(p){
     if(!p) return '';
     var bits=[];
-    /* a binder has no slides of its own, so it must not read "0 slides" */
+    /* a binder has no slides of its own, so it must not read "0 slides".
+       `files`: its pictures and other files, where the caller counted
+       them */
     if(p.binder){
-      var nb=(p.members||[]).length;
+      var nb=(p.members||[]).length+(p.files||0);
       if(p.members) bits.push(nb+' file'+(nb===1?'':'s'));
     }
     /* nor a collection, which holds items, nor a custom view, which is its
@@ -2322,6 +2324,7 @@
       if(typeof fitQat==='function') requestAnimationFrame(fitQat);
     }
     b.title=nm?('“'+nm+'” — click to rename'):'Click to name this';
+    if(typeof projNameSync==='function') projNameSync();
   }
   function startQatRename(){
     var b=$('#qat-name'),inp=$('#qat-nameedit');

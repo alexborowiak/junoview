@@ -998,7 +998,7 @@ OFF_THE_PAGE = """()=>{const ov=document.getElementById('deck-pfile');
 
 def test_the_trees_rows_and_all_images_fit_at_the_owners_widths(page):
     """No row of the tree's header wraps. All images, with a picture tied to a
-    file, keeps every button on the page at 1320 and 1280: Notebook figure
+    file, keeps every button on the page at 1320 and 1280: Add notebook figure
     must not wrap onto a line of its own, and a picture's Refresh from
     source must not push every row's buttons past the edge."""
     pg = page
@@ -1008,7 +1008,7 @@ def test_the_trees_rows_and_all_images_fit_at_the_owners_widths(page):
     for w in (1320, 1280, 1200, 1100):
         pg.set_viewport_size({"width": w, "height": 800})
         time.sleep(0.5)
-        # (Add existing and Notebook figure are File control's now: the
+        # (Add existing and Add notebook figure are File control's now: the
         # tree's header keeps them off, so only the wrap is checked here)
         rows = pg.evaluate(TREE_ROWS)
         for row in rows:
@@ -1025,7 +1025,7 @@ def test_the_trees_rows_and_all_images_fit_at_the_owners_widths(page):
 
 
 def test_file_controls_ribbon_with_notebook_figure_never_wraps(page):
-    """The File control tab has Notebook figure (words and an icon), and at
+    """The File control tab has Add notebook figure (words and an icon), and at
     laptop widths its row still never wraps."""
     pg = page
     pg.evaluate("document.getElementById('pjt-settings').click()")
@@ -1042,7 +1042,7 @@ def test_file_controls_ribbon_with_notebook_figure_never_wraps(page):
           const g=b&&b.closest('.rbn-grp');
           return !!b&&!!g&&g.getClientRects().length>0
             &&(b.getClientRects().length===0
-               ||(/Notebook figure/.test(b.textContent)
+               ||(/Add notebook figure/.test(b.textContent)
                   &&!!b.querySelector('svg,i')));}""")
         r = pg.evaluate("t=>window.__rbnProbe(t)", f"File control {w}")
         bad += r["bad"]
@@ -1050,7 +1050,7 @@ def test_file_controls_ribbon_with_notebook_figure_never_wraps(page):
     # the notebook figure door on the tree, beside Add existing, with the
     # same words as File control's
     assert pg.evaluate("""()=>{const b=document.getElementById('pjt-nb');
-      return !!b&&b.closest('.pjt-hadd')&&/Notebook figure/.test(b.textContent)}""")
+      return !!b&&b.closest('.pjt-hadd')&&/Add notebook figure/.test(b.textContent)}""")
 
 
 SHOWN = "(s)=>{const o=document.querySelector(s);return !!o&&!o.hidden;}"
@@ -1241,7 +1241,8 @@ def test_a_refresh_reaches_the_window_holding_the_file(site):
         a = _boot(ctx, url, errors)
         _open_library(a, lib)
         b = _boot2(ctx, url, errors)
-        b.evaluate("n=>SemApp.deckOpen(n)", "Climate - Methods")
+        b.evaluate("n=>SemApp.deckFolderOpen('Climate',n)",
+                   "Climate - Methods")
         b.wait_for_function("SemApp.projOn()==='Climate'", timeout=10000)
         time.sleep(1.0)
         assert b.evaluate("SemApp.winState().hold") == "Climate - Methods"
@@ -1297,7 +1298,8 @@ def test_a_refresh_reaches_a_window_with_a_project_page_open(site):
         a = _boot(ctx, url, errors)
         _open_library(a, lib)
         b = _boot2(ctx, url, errors)
-        b.evaluate("n=>SemApp.deckOpen(n)", "Climate - Methods")
+        b.evaluate("n=>SemApp.deckFolderOpen('Climate',n)",
+                   "Climate - Methods")
         b.wait_for_function("SemApp.projOn()==='Climate'", timeout=10000)
         time.sleep(1.0)
         assert b.evaluate("SemApp.winState().hold") == "Climate - Methods"
@@ -1332,6 +1334,53 @@ def test_a_refresh_reaches_a_window_with_a_project_page_open(site):
           return s.includes(id3)&&s.includes({json.dumps(_data(WIDE))})
             &&!s.includes({json.dumps(_data(SQUARE))});}}""", arg=fid3,
                             timeout=10000)
+    finally:
+        browser.close()
+        pw.stop()
+    assert not errors, errors
+
+
+def test_a_refresh_reaches_a_file_open_by_itself(site):
+    """A window with one file of the project open by itself holds that file
+    as a window with the project does: a picture refreshed in the project
+    changes there too, and its next save keeps it."""
+    sync = pytest.importorskip("playwright.sync_api")
+    pw = sync.sync_playwright().start()
+    browser = launch(pw)
+    if browser is None:
+        pw.stop()
+        pytest.skip("Chromium unavailable")
+    url, lib = site
+    ctx = browser.new_context(viewport={"width": 1320, "height": 800})
+    ctx.add_init_script(INIT)
+    errors: list[str] = []
+    try:
+        a = _boot(ctx, url, errors)
+        _open_library(a, lib)
+        # the picture is on Methods, and the project then shows Intro
+        _show(a, "d:Climate - Methods")
+        a.evaluate("([p,x])=>__jvPut(p,x)", ["src/two.png", B64["square"]])
+        fid = a.evaluate("__jvUp('src/two.png','images')")
+        _put_on_slide(a, fid)
+        _show(a, "d:Climate - Intro")
+        a.wait_for_function(f"""async ()=>{{const d=await ({STORED})(
+          'Climate - Methods');return JSON.stringify(d).includes(
+          {json.dumps(_data(SQUARE))});}}""", timeout=10000)
+        b = _boot2(ctx, url, errors)
+        b.evaluate("n=>SemApp.deckOpen(n)", "Climate - Methods")
+        b.wait_for_function("(SemApp.deckState()||{}).name==="
+                            "'Climate - Methods'", timeout=10000)
+        time.sleep(1.0)
+        assert b.evaluate("SemApp.projOn()") == ""
+        assert b.evaluate("SemApp.winState().hold") == "Climate - Methods"
+        a.evaluate("([p,x])=>__jvPut(p,x)", ["src/two.png", B64["wide"]])
+        a.evaluate("id=>SemApp.projSrcRefresh(id)", fid)
+        b.wait_for_function("([id,d])=>(SemApp.deckPres().slides||[]).some(s=>"
+                            "(s.annots||[]).some(x=>x.pf===id&&x.src===d))",
+                            arg=[fid, _data(WIDE)], timeout=8000)
+        b.wait_for_function(f"""async ()=>{{const d=await ({STORED})(
+          'Climate - Methods');return JSON.stringify(d).includes(
+          {json.dumps(_data(WIDE))});}}""", timeout=10000)
     finally:
         browser.close()
         pw.stop()

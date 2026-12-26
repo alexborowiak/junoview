@@ -382,12 +382,17 @@ def test_home_lists_the_folder_and_badges_its_files(page):
       '#welcome-folders .recent-nm')].map(e=>e.textContent)""")
     assert "Climate" in names
     click(pg, "#welcome-side-pres")
-    # a file kept in the binder opens in the binder, from any entry point,
-    # so it is never among the recent ones by itself; the binder is
+    # a file kept in the binder opens by itself from Home, and the button
+    # with the binder's name opens the binder
     pg.evaluate("SemApp.deckChoose('Climate - Methods')")
     time.sleep(0.8)
     assert pg.evaluate("SemApp.deckState().name") == "Climate - Methods"
+    assert pg.evaluate("SemApp.projOn()") == ""
+    click(pg, "#qat-proj", text="Climate")
+    time.sleep(0.8)
+    assert pg.evaluate("SemApp.deckState().name") == "Climate - Methods"
     assert _door(pg) == ["File control", "Open project “Climate”"]
+    # it is never among the recent ones under its full name
     pg.evaluate("SemApp.goHome(true)")
     time.sleep(0.6)
     recent = pg.evaluate("""()=>[...document.querySelectorAll(

@@ -3857,7 +3857,7 @@
     if(pres.name!==name||(source==='auto'&&!draftsLoaded)){
       if(!(savedByName(name)||loadDraft(name))) return false;
       /* a binder's address opens its member, on the address's slide */
-      if(typeof binderOpenIf==='function'&&binderOpenIf(name)){
+      if(typeof binderOpenIf==='function'&&binderOpenIf(name,true)){
         if(typeof slide==='number'&&slide>0&&pres.name===name) go(slide);
         return true;
       }

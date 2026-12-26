@@ -6,7 +6,7 @@
      go into any folder of the project, a new one included: by Upload (the
      browser's own picker, which hands over the file itself, not only its
      bytes), by a drop on the tree, on File control's rows or on a
-     picture's page, or from a notebook's figures (Notebook figure). Each
+     picture's page, or from a notebook's figures (Add notebook figure). Each
      file keeps where it was taken from on its record (`from`, 57w
      projFromNorm): a file of this computer, its handle kept in this
      browser under projSrcKey, or a notebook's figure. Refresh from source
@@ -744,7 +744,7 @@
   /* the project's files with a source used in the deck on screen (slide
      `only`, or every slide when it is -1): the third half of Update */
   function projSrcUsedIds(only){
-    var bn=projOn();
+    var bn=projMine();
     if(!bn||!pres) return [];
     var ids=[];
     projEachImage(pres,function(a,si){
@@ -760,7 +760,7 @@
      compared). A picture whose file only needed the browser's permission
      again must not be counted as lost. */
   function projSrcUpdate(ids){
-    var bn=projOn();
+    var bn=projMine();
     if(!bn||!ids.length) return Promise.resolve({ok:0,lost:[],ask:[],closed:[]});
     var out={ok:0,lost:[],ask:[],closed:[]};
     return ids.reduce(function(p,id){

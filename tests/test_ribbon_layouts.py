@@ -569,10 +569,10 @@ def test_every_markup_tab_sits_inside_the_tablist():
     # (data-kinds="logbook": on the strip only for a logbook). File control
     # is a binder's own (its groups there only while its page is up). Table
     # is a logbook's, shown while the caret is in one. Organise is a notes
-    # page's.
+    # page's. Settings is File control's, there while its page is up.
     n = len(re.findall(r'class="rbn-tab(?: rbn-ctx)?"', inside))
-    assert n == 16, n
-    assert len(re.findall(r'class="rbn-tab(?: rbn-ctx)?"', html)) == 16, \
+    assert n == 17, n
+    assert len(re.findall(r'class="rbn-tab(?: rbn-ctx)?"', html)) == 17, \
         "a tab escaped the tablist"
     ctx = re.findall(r'class="rbn-tab rbn-ctx" id="rbn-tab-(\w+)"',
                      inside)

@@ -456,7 +456,7 @@
     /* File control's own groups are the project's, whatever file is open,
        so they stay on a notes page */
     if(k==='notes'&&n.matches
-       &&!n.closest('.rbn-fcnew,.rbn-fcfiles,.rbn-fcfolder')
+       &&!n.closest('.rbn-fcnew,.rbn-fcfiles,.rbn-fcfolder,.rbn-fcset')
        &&!/^(fc-|pz-join$)/.test(n.id||'')){
       if(n.matches('.rbn-grp'))
         return !n.classList.contains('rbn-lay')&&!n.matches(JN_TEXT_GRPS)

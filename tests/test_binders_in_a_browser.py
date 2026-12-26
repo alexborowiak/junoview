@@ -343,7 +343,7 @@ def test_copies_kept_in_it_live_under_it(page):
     page.keyboard.press("Escape")
     time.sleep(0.4)
     # the Files pane: under the binder; pointed at, the binder's preview
-    # lists its presentations ("No slides yet" before). Outside a project
+    # lists its files. Outside a project
     # that list of every presentation is the pane's, over a presentation of
     # no project
     _choose(page, "Scratch")
@@ -362,10 +362,10 @@ def test_copies_kept_in_it_live_under_it(page):
     page.mouse.move(c[0], c[1], steps=4)
     time.sleep(1.0)
     pv = page.evaluate("""() => {const p=document.getElementById('pj-pv');
-      return [(p.querySelector('.pv-note')||{}).textContent,
-        [...p.querySelectorAll('.pv-mem figcaption b')].map(b=>
+      return [p.querySelector('.pv-sub').textContent.split(',')[0],
+        [...p.querySelectorAll('.pv-file .pv-file-n')].map(b=>
           b.textContent)];}""")
-    assert pv == ["A project of 3 files",
+    assert pv == ["3 files",
                   ["Week 1 lecture", "Week 2 lecture", "Week 3 lecture"]]
 
 

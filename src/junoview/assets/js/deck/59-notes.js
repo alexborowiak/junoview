@@ -620,10 +620,10 @@
     savedNameList().concat(draftNames()).forEach(add);
     return out;
   }
-  /* the project on screen: its file's, or the one File control stands for
+  /* the project of the file on screen, or the one File control stands for
      with none of its files open */
   function jnProjHere(){
-    return (typeof binderOn==='function'&&binderOn())
+    return (typeof projMine==='function'&&projMine())
       ||(typeof fdpName==='function'&&$('#deck-folder')?fdpName():'')||'';
   }
   /* the notes pages of one project, in its own order */

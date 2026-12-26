@@ -1,29 +1,80 @@
-/* 57v2-file-preview.js: File control's preview of the picked file.
+/* 57v2-file-preview.js: File control's preview of a file.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
   /* ---- Preview ----
-     Under File control's files, held at the foot of the page: what the
-     picked file holds, without opening it. A presentation's slides, a
-     logbook's pages, a starboard, the notes of a notes page, a picture, an
-     album's pictures, a references file's sources, a brand kit, a
-     template's slides, and the words of any other file. With several files
-     ticked, each of them, so slides can be dragged from one into another.
-     Nothing picked, or a file with nothing in it, and there is no preview.
-       #fdp-pv   the preview, drawn anew by fdpPvDraw (folderPageDraw, and a
-                 row or tile picked: fdpPicked)
-       State     fdpPref('preview') 'off' hides it (the Preview button over
-                 the files); fdpPref('pvh') its height, dragged by its top
-                 edge */
-  function fdpPvOff(){return fdpPref('preview')==='off';}
+     What a file of the project holds, without opening it: a presentation's
+     slides, a logbook's pages, a starboard, the notes of a notes page, a
+     picture, an album's pictures, a references file's sources, a brand kit,
+     a template's slides, and the words of any other file. A file with
+     nothing in it has no preview.
+     Pointing at a file brings it up in the card Home's lists use
+     (APP.pvCard). Pinned below, it is held at the foot of the page instead
+     and shows the file picked or, with several ticked, each of them, so
+     slides can be dragged from one into another.
+       #fdp-pv   the pinned preview, drawn anew by fdpPvDraw (folderPageDraw,
+                 and a row or tile picked: fdpPicked)
+       State     fdpPref('pvpin') '1' while it is pinned: by the card's Pin
+                 below, or Pin preview below over the files; fdpPref('pvh')
+                 its height, dragged by its top edge */
+  function fdpPvPinned(){return fdpPref('pvpin')==='1';}
+  function fdpPvPin(on){
+    fdpPrefSet('pvpin',on?'1':'');
+    fdpPeekHide();
+    var b=$('#fdp-pv-btn');
+    if(b) b.setAttribute('aria-pressed',String(!!on));
+    fdpPvDraw();
+  }
+  /* the card over the file pointed at, while the preview is not pinned */
+  function fdpPeekHide(){if(APP.pvCard) APP.pvCard.hide();}
+  function fdpPeekWatch(ov){
+    var at=null;
+    function off(){if(at&&APP.pvCard) APP.pvCard.hideSoon();at=null;}
+    ov.addEventListener('pointerover',function(e){
+      var row=e.target.closest&&e.target.closest(
+        ':is(.ct-row,.pjt-row,.fdp-icon)[data-key]');
+      if(row===at) return;
+      off();
+      /* (not under a finger, nor a drag going over the rows) */
+      if(!row||e.pointerType==='touch'||e.buttons||fdpPvPinned()
+         ||!APP.pvCard) return;
+      at=row;
+      var nm=fdpName(),key=row.dataset.key;
+      APP.pvCard.over(row,'fdp:'+key,function(c){return fdpPeekFill(c,nm,key);});
+    });
+    ov.addEventListener('pointerleave',off);
+  }
+  function fdpPeekFill(c,nm,key){
+    var deck=key.indexOf('d:')===0?key.slice(2):'',x=deck&&fdpPvDeck(nm,deck),
+      o={w:172,
+        pin:function(){fdpPicked(key);fdpPvPin(true);},
+        open:function(){
+          fdpPeekHide();
+          if(deck) folderPageClose();
+          projTabShow(nm,key);}};
+    if(x){
+      o.deck=x.d;o.title=x.name;o.sub=x.say;
+      renderDeckPreview(c,deck,o);
+      return true;
+    }
+    var p=null;
+    try{p=!deck&&fdpPvPart(nm,key);}catch(e){}
+    if(!p) return false;
+    c.innerHTML='';
+    c.appendChild(pvHead(p.name,p.say,o));
+    var box=fdpEl('div','pv-part');box.appendChild(p.el);
+    c.appendChild(box);
+    return true;
+  }
   /* the files looked at: the ticked ones when several are, else the one
      picked */
   function fdpPvKeys(){
     var t=fdpTicked();
     return t.length>1?t:pjtSel?[pjtSel]:[];
   }
-  /* a row or tile picked, by a press or the keys: lit, and previewed. The
-     preview takes room from the list, so it waits until a second press
-     could no longer be the other half of a double-click on that row. */
+  /* a row or tile picked, by a press or the keys: lit, and shown in the
+     preview while it is pinned. That takes room from the list, so it waits
+     until a second press could no longer be the other half of a
+     double-click on that row. */
   var fdpPvT=0;
   function fdpPicked(key){
     pjtSel=key;
@@ -76,7 +127,19 @@
     }catch(e){}
     return t.trim()?t.slice(0,8000)+(t.length>8000?'\n\u2026':''):'';
   }
-  /* what is shown for `key`: {name, say, el, open}, or null for nothing */
+  /* presentation `id` of the project, to preview: {m, d, k, name, say}, or
+     null for one with nothing in it, not here, or a project itself */
+  function fdpPvDeck(nm,id){
+    var b=projRec(nm)||binderRec(nm),
+      m=b&&b.members.filter(function(x){return x.deck===id;})[0],
+      d=m&&folderDeck(id);
+    if(!d||isBinderPres(d)) return null;
+    var k=presKind(d)||'',n=fdpCountOf(d,k);
+    if(!n||(k!=='notes'&&fdpPvBlank(d))) return null;
+    return {m:m,d:d,k:k,name:binderShort(nm,m),say:fdpKindName(k)
+      +(k==='starboard'?'':', '+n+' '+fdpUnit(k,n))};
+  }
+  /* what is shown for `key`: {name, say, el}, or null for nothing */
   function fdpPvPart(nm,key){
     var b=projRec(nm)||binderRec(nm),id=key.slice(2);
     if(!b) return null;
@@ -88,17 +151,13 @@
             :{src:r.src,name:r.fname};}))}:null;
     }
     if(key.indexOf('d:')===0){
-      var m=b.members.filter(function(x){return x.deck===id;})[0],
-        d=m&&folderDeck(id);
-      if(!d||isBinderPres(d)) return null;
-      var k=presKind(d)||'',n=fdpCountOf(d,k),el;
-      if(!n||(k!=='notes'&&fdpPvBlank(d))) return null;
-      if(k==='notes'){
-        el=fdpEl('div','fdp-pv-notes');el.appendChild(jnMini(d,60));
-      } else el=fdpTiles(nm,m,d);
-      el.dataset.kind=k||'deck';
-      return {name:binderShort(nm,m),say:fdpKindName(k)
-        +(k==='starboard'?'':', '+n+' '+fdpUnit(k,n)),el:el};
+      var x=fdpPvDeck(nm,id),el;
+      if(!x) return null;
+      if(x.k==='notes'){
+        el=fdpEl('div','fdp-pv-notes');el.appendChild(jnMini(x.d,60));
+      } else el=fdpTiles(nm,x.m,x.d);
+      el.dataset.kind=x.k||'deck';
+      return {name:x.name,say:x.say,el:el};
     }
     if(key.indexOf('a:')===0){
       var a=albGet(nm,id);
@@ -153,11 +212,15 @@
         projTabShow(nm,key);}));
     return h;
   }
+  function fdpPvUnpin(){
+    return fdpBtn('pin','Unpin','Take the preview off the page. It comes up '
+      +'as you point at a file',function(){fdpPvPin(false);},'fdp-pv-unpin');
+  }
   function fdpPvDraw(){
     clearTimeout(fdpPvT);fdpPvT=0;
     var ov=$('#deck-folder'),nm=fdpName(),was=$('#fdp-pv');
     if(!ov||!nm) return;
-    var keys=fdpPvOff()?[]:fdpPvKeys(),parts=[];
+    var keys=fdpPvPinned()?fdpPvKeys():[],parts=[];
     keys.forEach(function(k){
       var p=null;
       try{p=fdpPvPart(nm,k);}catch(e){}
@@ -177,7 +240,14 @@
     pv.appendChild(g);
     var box=fdpEl('div','fdp-pv-in');
     if(+fdpPref('pvh')) box.style.maxHeight=fdpPref('pvh')+'px';
-    if(parts.length===1) pv.appendChild(fdpPvHead(nm,parts[0][0],parts[0][1]));
+    var hd=parts.length===1?fdpPvHead(nm,parts[0][0],parts[0][1])
+      :fdpEl('div','fdp-pv-h');
+    if(parts.length>1){
+      hd.appendChild(fdpEl('b','',parts.length+' files ticked'));
+      hd.appendChild(fdpEl('span','deck-spring'));
+    }
+    hd.appendChild(fdpPvUnpin());
+    pv.appendChild(hd);
     parts.forEach(function(x){
       if(parts.length>1) box.appendChild(fdpPvHead(nm,x[0],x[1]));
       x[1].el.classList.add('fdp-pv-el');

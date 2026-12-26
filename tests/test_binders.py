@@ -132,7 +132,8 @@ def test_opening_one_opens_its_presentation_under_its_tab():
     assert choose.index("binderOpenIf(nm)") < choose.index("loadPresentation")
     route = deck[deck.index("window.SemApp.deckOpen=function"):]
     route = route[:route.index("openDeck('edit');")]
-    assert "binderOpenIf(name)" in route
+    # (an address opens a file the way its tabs were left)
+    assert "binderOpenIf(name,true)" in route
     # the presentation on screen is under the binder's tab, not one of its
     # own; the binder's tab is lit for it
     names = lift_fn(deck, "presentationTabNames")
@@ -427,8 +428,8 @@ def test_deleting_asks_about_its_copies_and_the_rest_follow_it():
     # the copies kept in a binder are not loose in the library
     hub = lift_fn(deck, "renderPresentationHub")
     assert "binderOwnNames()" in hub and "!kept[p.name]" in hub
-    # a binder's preview lists its presentations
-    assert "return binderPreviewInto(host,d,opts);" in lift_fn(
+    # a binder's preview lists its files
+    assert "return binderPreviewInto(host,d);" in lift_fn(
         deck, "renderDeckPreview")
     # Home: a binder's own mark and word
     app = assets.load("js/app.js")

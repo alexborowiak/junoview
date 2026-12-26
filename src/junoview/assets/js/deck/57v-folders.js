@@ -983,7 +983,7 @@
   /* a copy kept read only in the folder: the slide covered as a linked
      part's is (partShield), a click offering to allow edits */
   function folderRoOf(name){
-    var bn=binderOn();
+    var bn=(typeof projMine==='function')?projMine():binderOn();
     var b=bn&&binderRec(bn);
     return !!(b&&b.members.some(function(m){return m.deck===name&&m.ro;}));
   }
@@ -1002,7 +1002,7 @@
   }
   function folderRoShield(slideEl){
     if(!pres||!folderRoOf(pres.name)) return false;
-    var nm=binderOn(),me=pres.name;
+    var nm=projMine(),me=pres.name;
     var shown=(typeof binderShort==='function'&&binderShort(nm,{deck:me}))||me;
     var sh=document.createElement('div');
     sh.className='lk-shield';
@@ -1024,7 +1024,7 @@
      allow edits */
   function folderRoMenu(x,y){
     if(!pres||!folderRoOf(pres.name)) return;
-    var nm=binderOn(),me=pres.name;
+    var nm=projMine(),me=pres.name;
     var shown=(typeof binderShort==='function'&&binderShort(nm,{deck:me}))||me;
     var m=document.createElement('div');m.className='sh-menu sht-menu lk-menu';
     var p=document.createElement('div');p.className='lk-say';
@@ -2504,7 +2504,6 @@
      pointer events, because the browser's drag and drop does not work
      with a mouse in a list here. */
   var fdpPick=null,fdpDrag=null,fdpSay='',fdpSayUndo=false;
-  var fdpSettingsOpen=false;
   function fdpRedo(){fdpUndo(true);}
   function fdpUndo(redo){
     redo=redo===true;
@@ -2542,7 +2541,7 @@
       deckEl.classList.remove('fdp-open');
       projUpSync();
       if(fdpTabWas&&typeof activeTab==='function'
-         &&['present','folder'].indexOf(activeTab())>=0)
+         &&(activeTab()==='present'||fdpTab(activeTab())))
         setTab(fdpTabWas,true);
       fdpTabWas='';
       folderDoorsSync();
@@ -2762,6 +2761,7 @@
     col.id='fdp-col';
     ov.appendChild(col);
     deckEl.appendChild(ov);
+    fdpPeekWatch(ov);
     folderPageFit();
     /* the ribbon's editing tabs rest while it is up; File control (the
        folder's own buttons), Present (all the files, the custom shows)
@@ -2773,7 +2773,7 @@
        previous tab when it goes */
     fdpTabWas='';
     if(typeof activeTab==='function'&&typeof setTab==='function'
-       &&activeTab()!=='folder'){
+       &&!fdpTab(activeTab())){
       fdpTabWas=activeTab();setTab('folder',true);}
     /* the ribbon just changed tab, and with it its height */
     folderPageFit();
@@ -3047,14 +3047,15 @@
       +' List shows them in rows; Show details adds each file’s size, '
       +'where it is kept, Read only and Options. Large icons '
       +'shows a picture of each.'
-      +'\n\nClick a file to preview it; double-click to open it. Tick several '
-      +'to preview, open or delete them together. Drag a file or folder onto a folder to move it. Add files, on '
-      +'the ribbon, and Ctrl+V put files in the selected folder.'
+      +'\n\nPoint at a file to preview it; double-click to open it. Tick '
+      +'several to open or delete them together. Drag a file or folder onto '
+      +'a folder to move it. Add files, on the ribbon, and Ctrl+V put files '
+      +'in the selected folder.'
       +'\n\nOutside this project: the file is kept among your files. Copy '
       +'linked files keeps a copy in the project.'
-      +'\n\nIn the preview, click slides to pick them and drag them onto '
-      +'another file to move them there; hold Ctrl as you let go to copy '
-      +'them.','File control'));
+      +'\n\nPin below, on the preview, keeps it under the files, for the '
+      +'files picked. There, drag slides onto another file to move them; '
+      +'hold Ctrl as you let go to copy them.','File control'));
     /* no back-to-file button: Esc, the file's tab and the File control
        button do that */
     col.appendChild(head);
@@ -3098,7 +3099,6 @@
     if(!none) col.appendChild(fdpViewBar(view,det));
     function foot(){
       fdpPvDraw();
-      if(!none) col.appendChild(fdpSettings());
       if(ovw) ovw.scrollTop=keepScroll;
     }
     if(none){
@@ -3151,6 +3151,7 @@
         return;
       }
       var row=pjtRow(item);row.tabIndex=0;
+      if(item.k!=='dir') row.removeAttribute('title');
       row.dataset.key=item.key;
       row.dataset.depth=item.depth||0;row.dataset.nm=item.name||'';
       row.style.paddingLeft=(FDP_TICK+item.depth*FDP_STEP)+'px';
@@ -3587,92 +3588,60 @@
     if(cls) r.classList.add(cls);
     return r;
   }
-  /* ---- Settings under the files ----
-     Where the files' tabs show, the headings in the thumbnails, and which
-     collapse: a box per setting, with a sentence under every choice. They
-     are this browser's (the editor's own), so a change shows at once in
-     every binder. */
-  function fdpSettings(){
-    var c=pzCfg(),sh=shtCfg(),fc=partFoldCfg();
-    var sec=fdpEl('details','fdp-set');
-    sec.open=fdpSettingsOpen;
-    sec.addEventListener('toggle',function(){fdpSettingsOpen=sec.open;});
-    sec.appendChild(fdpEl('summary','fdp-settings-title','Settings'));
-    sec.appendChild(fdpEl('p','fdp-none',
-      'These settings apply to every project in this browser.'));
-    var grid=fdpEl('div','fdp-set-grid');
-    function box(head){
-      var f=fdpEl('fieldset','fdp-set-g');
-      f.appendChild(fdpEl('legend','',head));
-      grid.appendChild(f);
-      return f;
+  /* ---- File control's Settings tab ----
+     How every project in this browser shows its open files and its
+     sections. Each button is lit while its setting is on; the three
+     collapse rules are one choice. */
+  function fcSetOn(){
+    var c=pzCfg(),f=partFoldCfg();
+    return {top:projTopTabsOn(),bottom:c.bottom,autohide:shtCfg().auto,
+      look:!APP.tabLookOn||APP.tabLookOn(),
+      thumbs:c.thumbs,lines:c.lines,apart:c.apart,
+      always:f.rule==='always',big:f.rule==='big',never:f.rule==='never'};
+  }
+  function fcSetPress(k){
+    var on=!fcSetOn()[k],p={};
+    p[k]=on;
+    if(k==='top') projTopTabsSet(on);
+    else if(k==='look') APP.tabLookSet(on);
+    else if(k==='autohide'){shtCfgSet({auto:on});pzSync();}
+    else if(k==='always'||k==='big'||k==='never') partFoldCfgSet({rule:k});
+    else pzCfgSet(p);
+    fcSetSync();
+  }
+  function fcSetSync(){
+    if(!$('#deck-folder')) return;
+    var on=fcSetOn(),f=partFoldCfg(),again=null;
+    function shown(e,yes){
+      if(e&&e.hidden===yes){e.hidden=!yes;again=e;}
     }
-    function opt(f,type,name,on,label,why,fn,cls,off){
-      var l=fdpEl('label','fdp-opt'+(cls?' '+cls:'')+(off?' off':''));
-      var i=document.createElement('input');i.type=type;
-      if(name) i.name=name;
-      i.checked=!!on;i.disabled=!!off;
-      i.addEventListener('change',function(){fn(i.checked);folderPageDraw();});
-      l.appendChild(i);
-      l.appendChild(fdpEl('b','',label));
-      if(why) l.appendChild(fdpEl('span','fdp-why',why));
-      f.appendChild(l);
-      return l;
-    }
-    var t=box('Open project files');
-    opt(t,'checkbox','',projTopTabsOn(),'Show open files at the top',
-      'Beside the project’s name at the top; its arrow there does the same.',
-      function(v){projTopTabsSet(v);});
-    opt(t,'checkbox','',c.bottom,'Show bottom tabs',
-      'Show open files below the slide or page.',
-      function(v){pzCfgSet({bottom:v});});
-    opt(t,'checkbox','',sh.auto,'Auto-hide bottom tabs',
-      'Show bottom tabs when the pointer reaches the bottom of the editor.',
-      function(v){shtCfgSet({auto:v});pzSync();},'sub',!c.bottom);
-    if(APP.tabLookOn) opt(t,'checkbox','',APP.tabLookOn(),
-      'Show a tab\u2019s page on hover',
-      'Point at a tab, at the bottom or the top, to see its page. '
-        +'Move off the tab to come back.',
-      function(v){APP.tabLookSet(v);});
-    var h=box('Presentation sections');
-    opt(h,'checkbox','',c.thumbs,'Show sections in thumbnails',
-      'Show section names in the current presentation’s thumbnail list.',
-      function(v){pzCfgSet({thumbs:v});});
-    opt(h,'checkbox','',c.lines,'Section divider lines',
-      'Show a divider where each section starts.',
-      function(v){pzCfgSet({lines:v});});
-    opt(h,'checkbox','',c.apart,'One section at a time',
-      'Show only the current section in thumbnails and Scroll view.',
-      function(v){pzCfgSet({apart:v});});
-    var k=box('Automatically collapse sections');
-    opt(k,'radio','fdp-fold',fc.rule==='always','Collapse other sections',
-      'In the current presentation, collapse sections you are not viewing.',
-      function(v){if(v) partFoldCfgSet({rule:'always'});});
-    var big=opt(k,'radio','fdp-fold',fc.rule==='big','Collapse large sections','',
-      function(v){if(v) partFoldCfgSet({rule:'big'});});
-    var lim=fdpEl('span','fdp-why fdp-lims');
-    function num(key,step,min,words){
-      var i=document.createElement('input');i.type='number';
-      i.className='pz-num';i.min=String(min);i.step=String(step);
-      i.value=String(fc[key]);i.disabled=fc.rule!=='big';
-      i.setAttribute('aria-label',words);
-      i.addEventListener('click',function(e){e.preventDefault();});
-      i.addEventListener('change',function(){
-        var v=key==='slides'?parseInt(i.value,10):parseFloat(i.value);
-        if(!(v>0)){i.value=String(partFoldCfg()[key]);return;}
-        var o={};o[key]=v;partFoldCfgSet(o);
+    Object.keys(on).forEach(function(k){
+      var b=document.getElementById('fc-set-'+k);
+      if(b) b.setAttribute('aria-pressed',String(!!on[k]));
+    });
+    /* there only while they do something */
+    shown($('#fc-set-autohide'),on.bottom);
+    shown($('#fc-set-lims'),on.big);
+    ['slides','mb'].forEach(function(k){
+      var i=document.getElementById('fc-set-'+k);
+      if(i&&document.activeElement!==i) i.value=String(f[k]);
+    });
+    if(again){rbnRegroupFor(again);fitEditRibbon();}
+  }
+  function fcSetBoot(){
+    Object.keys(fcSetOn()).forEach(function(k){
+      var b=document.getElementById('fc-set-'+k);
+      if(b) b.addEventListener('click',function(){fcSetPress(k);});
+    });
+    ['slides','mb'].forEach(function(k){
+      var i=document.getElementById('fc-set-'+k);
+      if(i) i.addEventListener('change',function(){
+        var v=k==='slides'?parseInt(i.value,10):parseFloat(i.value),p={};
+        p[k]=v;
+        if(v>0) partFoldCfgSet(p);
+        i.value=String(partFoldCfg()[k]);
       });
-      return i;
-    }
-    lim.appendChild(document.createTextNode('Over '));
-    lim.appendChild(num('slides',1,1,'Collapse when over this many slides'));
-    lim.appendChild(document.createTextNode(' slides or '));
-    lim.appendChild(num('mb',0.5,0.1,'Or over this many megabytes'));
-    lim.appendChild(document.createTextNode(' MB.'));
-    big.appendChild(lim);
-    opt(k,'radio','fdp-fold',fc.rule==='never','Do not auto-collapse','Sections stay as you leave them.',function(v){if(v) partFoldCfgSet({rule:'never'});});
-    sec.appendChild(grid);
-    return sec;
+    });
   }
   /* a new, empty logbook, notes page or starboard for project `nm` */
   function folderKindDeck(nm,kind,name){
@@ -3755,14 +3724,11 @@
       db.setAttribute('aria-pressed',String(det));
       bar.appendChild(db);
     }
-    var pb=fdpBtn('eye','Preview','Show what is in the file picked, under '
-      +'the files',function(){
-        var off=!fdpPvOff();
-        fdpPrefSet('preview',off?'off':'');
-        pb.setAttribute('aria-pressed',String(!off));
-        fdpPvDraw();});
+    var pb=fdpBtn('pin','Pin preview below','Keep a preview under the files, '
+      +'showing the file picked. Unpinned, it comes up as you point at a '
+      +'file',function(){fdpPvPin(!fdpPvPinned());});
     pb.classList.add('fdp-detbtn');pb.id='fdp-pv-btn';
-    pb.setAttribute('aria-pressed',String(!fdpPvOff()));
+    pb.setAttribute('aria-pressed',String(fdpPvPinned()));
     bar.appendChild(pb);
     bar.appendChild(fdpEl('span','deck-spring'));
     var seg=fdpEl('div','fdp-viewseg');
@@ -3905,12 +3871,9 @@
     var se=fdpEl('span','fdp-icon-sub',sub);
     if(it.open) se.appendChild(fdpEl('span','fdp-open-label',' Open'));
     t.appendChild(se);
-    /* (no tooltip where the preview comes up on hover: the two at once
-       covered each other) */
+    /* (no tooltip otherwise: the preview comes up on hover, and the two at
+       once cover each other) */
     if(it.missing) t.title='“'+it.name+'” is not in this browser';
-    else if(it.k!=='deck'&&it.kind!=='image')
-      t.title='Double-click to open “'+it.name+'”; drag onto a folder to '
-        +'move it';
     function openIt(){
       if(it.missing) return;
       try{window.getSelection().removeAllRanges();}catch(x){}
@@ -3924,73 +3887,13 @@
       else if(e.key==='F2'){e.preventDefault();projRename(nm,it.key);}
     });
     t.addEventListener('contextmenu',function(e){
-      e.preventDefault();fdpPeekHide();pjtSel=it.key;
+      e.preventDefault();pjtSel=it.key;
       fdpLightRow(t.closest('.fdp-icons'),t);pjtMenu(t,e);});
     t.addEventListener('pointerdown',function(e){
-      fdpPeekHide();
       if(e.button===0) fdpDragStart(e,{key:it.key},it.name);});
-    /* the bigger preview, a moment after the pointer stops on it */
-    t.addEventListener('pointerenter',function(e){
-      if(e.pointerType!=='touch') fdpPeekSoon(t,it);});
-    t.addEventListener('pointerleave',fdpPeekHide);
     return t;
   }
-  /* The preview on hover: the first slide or page large, the next ones in
-     a row under it, the name and the count; a picture is shown larger. It
-     sits beside the tile, inside the window, and goes when the pointer
-     leaves, on a press, a scroll or a redraw. */
-  var fdpPeekT=0,fdpPeekEl=null;
-  function fdpPeekHide(){
-    clearTimeout(fdpPeekT);fdpPeekT=0;
-    if(fdpPeekEl){fdpPeekEl.remove();fdpPeekEl=null;}
-  }
-  function fdpPeekSoon(tile,it){
-    fdpPeekHide();
-    fdpPeekT=setTimeout(function(){fdpPeekT=0;fdpPeekShow(tile,it);},350);
-  }
-  function fdpPeekShow(tile,it){
-    /* one preview at a time: the page's own is up */
-    if(!tile.isConnected||!$('#deck-folder')||$('#fdp-pv')) return;
-    var p=fdpEl('div','fdp-peek');
-    p.setAttribute('aria-hidden','true');
-    if(it.k==='deck'){
-      var d=folderDeck(it.deck),k=presKind(d)||'',n=fdpCountOf(d,k);
-      if(!n) return;
-      var big=fdpEl('div','fdp-peek-big');
-      big.appendChild(k==='notes'?jnMini(d,12):fdpMini(d,0,200));
-      p.appendChild(big);
-      if(n>1&&k!=='notes'){
-        var strip=fdpEl('div','fdp-peek-strip');
-        for(var i=1;i<Math.min(n,6);i++){
-          var c=fdpEl('span','fdp-peek-s');
-          c.appendChild(fdpMini(d,i,35));strip.appendChild(c);
-        }
-        if(n>6) strip.appendChild(fdpEl('span','fdp-peek-more','+'+(n-6)));
-        p.appendChild(strip);
-      }
-      p.appendChild(fdpEl('div','fdp-peek-cap',it.name+', '+fdpKindName(k)
-        +', '+n+' '+fdpUnit(k,n)));
-    } else if(it.kind==='image'){
-      p.classList.add('is-img');
-      var im=document.createElement('img');im.alt='';
-      projBlobGet(it.id).then(function(src){if(src) im.src=src;});
-      p.appendChild(im);
-      p.appendChild(fdpEl('div','fdp-peek-cap',it.name));
-    } else return;
-    deckEl.appendChild(p);
-    var r=tile.getBoundingClientRect(),pw=p.offsetWidth,ph=p.offsetHeight,
-      x=r.right+12;
-    if(x+pw>innerWidth-8) x=r.left-12-pw;
-    if(x<8) x=Math.max(8,Math.min(innerWidth-8-pw,r.left+r.width/2-pw/2));
-    var y=Math.max(8,Math.min(innerHeight-8-ph,r.top+r.height/2-ph/2));
-    p.style.left=Math.round(x)+'px';p.style.top=Math.round(y)+'px';
-    fdpPeekEl=p;
-    var ov=$('#deck-folder');
-    if(ov) ov.addEventListener('scroll',fdpPeekHide,{once:true});
-    if(p.animate) p.animate([{opacity:0,transform:'translateY(4px) scale(.97)'},
-      {opacity:1,transform:'none'}],{duration:150,easing:'ease-out'});
-  }
-  /* A row whose name is a button: a press picks the row (and previews it),
+  /* A row whose name is a button: a press picks the row,
      a double-click opens it, and Enter on the name opens it too. */
   function fdpRowOpens(row,go,key,open){
     row.addEventListener('click',function(e){
@@ -4078,8 +3981,8 @@
       go.innerHTML=bic(k==='logbook'?'logbook':k==='starboard'?'starboard'
         :k==='notes'?'notes':'present')+' ';
       go.appendChild(fdpEl('span','ct-nm',binderShort(nm,m)));
-      go.title=d?'Double-click to open'
-        :'“'+m.deck+'” is not in this browser';
+      /* (nothing more where the preview comes up: two cards at once) */
+      if(!d) go.title='“'+m.deck+'” is not in this browser';
       go.disabled=!d;
       fdpRowDrag(row,'d:'+m.deck,binderShort(nm,m));
       /* binderShow alone leaves the "No file is open" page over the editor
@@ -5303,7 +5206,8 @@
     /* the File control tab and its buttons exist only while the File
        control page is up */
     var page=on&&!!document.getElementById('deck-folder');
-    ['pr-folder','fc-new','fc-files','fc-folder','mi-fsave']
+    ['pr-folder','fc-new','fc-files','fc-folder','fc-set-open','fc-set-secs',
+     'fc-set-fold','mi-fsave']
       .forEach(function(id){
       var e=document.getElementById(id);
       var mine=id.indexOf('fc-')===0;
@@ -5316,12 +5220,14 @@
       if(e&&e.hidden!==off){e.hidden=off;changed=true;}
       /* the controls too: a group is shown whenever a control in it is
          (syncRibbonGroups), so a hidden group alone came back */
-      if(e&&e.classList.contains('rbn-grp')) $$('button',e).forEach(function(b){
+      if(e&&e.classList.contains('rbn-grp')) $$('button,input',e)
+        .forEach(function(b){
         var o=!(mine?page:on)||(id==='pr-folder'&&off);
         if(b.hidden!==o){b.hidden=o;regrp=true;}
       });
     });
     if(regrp&&typeof syncRibbonGroups==='function') syncRibbonGroups();
+    if(page) fcSetSync();
     deckEl.classList.toggle('proj-noshow',page&&!folderShows(bn));
     /* Join into one, with two files it can join */
     var jn=document.getElementById('pz-join');
@@ -5358,7 +5264,7 @@
     var ft=document.getElementById('rbn-tab-folder');
     if(ft&&typeof syncTabStrip==='function'){
       if(!page&&typeof activeTab==='function'
-         &&activeTab()==='folder'
+         &&fdpTab(activeTab())
          &&typeof setTab==='function') setTab('home',true);
       if(page&&activeTab()==='present'&&!tabHasContent('present'))
         setTab('folder',true);
@@ -5367,6 +5273,7 @@
     if(changed&&typeof fitEditRibbon==='function') fitEditRibbon();
   }
   function folderBoot(){
+    fcSetBoot();
     var fa=document.getElementById('pr-fall');
     if(fa) fa.addEventListener('click',function(){
       var nm=binderOn();if(nm) folderPresent(nm,'');});

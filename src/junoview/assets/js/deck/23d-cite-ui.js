@@ -28,7 +28,7 @@
      slide's place: there is no "this file" to keep a source in or cite */
   function citeUiOnPage(){return !!(deckEl&&deckEl.classList.contains('pfp-open'));}
   function citeUiPlaces(){
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     var out=[];
     if(bn) out.push({id:'project',label:'This project’s references file',
       hint:'Every file of “'+bn+'” can cite it'});
@@ -47,7 +47,7 @@
   function citeUiKeep(place,pairs){
     if(place==='global'){rlPutAll(pairs);return 'the Global references';}
     if(place==='project'){
-      var bn=projOn();
+      var bn=projMine();
       if(bn){
         /* on a references file's page, into that file */
         var fid=(typeof projPageKey==='string'&&projPageKey.indexOf('f:')===0)
@@ -552,7 +552,7 @@
       +': it keeps itself up to date as you cite',5000);
   }
   function citeImportAsk(){
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     citeFilePick(function(text,name){
       var got=bibParse(text),ks=Object.keys(got.entries);
       if(!ks.length){toast('No BibTeX entries in '+(name||'that file'));return;}

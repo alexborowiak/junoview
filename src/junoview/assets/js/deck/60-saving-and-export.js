@@ -2432,7 +2432,8 @@
     }
     if(bn) b.title='Save the project “'+bn+'” — choose its folder and autosave settings';
     if(nmIn&&document.activeElement!==nmIn){
-      var stem=bn||(pres&&pres.name)||'';
+      /* a project's file open by itself goes by its own name in it */
+      var stem=nameOnScreen();
       if(nmIn.value!==stem) nmIn.value=stem;
       nmIn.disabled=!pres;
     }
@@ -2445,11 +2446,14 @@
     }
     var ol=$('#sv-openloc');
     if(ol) ol.hidden=!loc.open||!window.showOpenFilePicker;
+    /* a project's file open by itself saves in the project's place, which
+       is changed in the project; a copy can go anywhere */
+    var al=typeof projAlone==='function'?projAlone():'';
     var sa=$('#sv-alone');
     if(sa){
-      sa.hidden=!ofFile||!canPickFile;
-      if(ofFile){
-        var sn=binderShort(bn,{deck:pres.name,own:1});
+      sa.hidden=!(ofFile||al)||!canPickFile;
+      if(ofFile||al){
+        var sn=binderShort(bn||al,{deck:pres.name,own:1});
         var saw='Save \u201c'+sn+'\u201d outside the project\u2026';
         if(sa.textContent!==saw) sa.textContent=saw;
         sa.title='Save a separate copy of “'+sn+'”';
@@ -2468,7 +2472,7 @@
     /* this file's own place, shown apart from the default */
     var here=$('#tg-here');
     if(here){
-      here.hidden=bn?!canPickDir:!canPickFile;
+      here.hidden=bn?!canPickDir:!!al||!canPickFile;
       var hw=bn&&!folderDiskName(bn)?'Choose':'Change';
       if(here.textContent!==hw) here.textContent=hw;
       here.title=bn?'Choose the folder the project saves into'
@@ -2478,12 +2482,12 @@
     /* the default folder is where NEW presentations outside a project
        go: in a project it is not this save's, and is not shown */
     var od=$('#sv-opendef');
-    if(od) od.hidden=!!bn||!deckDir||!window.showOpenFilePicker;
+    if(od) od.hidden=!!(bn||al)||!deckDir||!window.showOpenFilePicker;
     var dh=$('#tg-dhead'),ds=$('#sv-default'),dbs=$('#sv-dbtns');
-    if(dh) dh.hidden=!!bn||!canPickDir;
-    if(dbs) dbs.hidden=!!bn;
+    if(dh) dh.hidden=!!(bn||al)||!canPickDir;
+    if(dbs) dbs.hidden=!!(bn||al);
     if(ds){
-      ds.hidden=!!bn||!canPickDir;
+      ds.hidden=!!(bn||al)||!canPickDir;
       var dt=defaultSaveTarget();
       var dsay=deckDirName||'None';
       if(ds.textContent!==dsay) ds.textContent=dsay;
@@ -2573,8 +2577,7 @@
   /* `name`: another file of the project than the one on screen (File
      control's Save a copy elsewhere) */
   function svSaveAlone(name){
-    var bn=(typeof binderOn==='function')?binderOn():'';
-    if(!bn&&typeof projOn==='function') bn=projOn();
+    var bn=(typeof projMine==='function')?projMine():'';
     var nm=name||(pres&&pres.name);
     if(!nm||!canPickFile) return;
     var here=!!(pres&&pres.name===nm);
@@ -3588,16 +3591,15 @@
               renderTargetBtn();
             });
         }
-        else if(pres&&v&&v!==pres.name&&!renamePresentation(v))
-          nmIn.value=pres.name;
+        else if(pres&&v&&v!==nameOnScreen()&&!renameOnScreen(v))
+          nmIn.value=nameOnScreen();
         renderTargetBtn();
       };
       nmIn.addEventListener('keydown',function(e){
         e.stopPropagation();
         if(e.key==='Enter'){e.preventDefault();nmIn.blur();}
         else if(e.key==='Escape'){e.preventDefault();
-          var bnE=(typeof binderOn==='function')?binderOn():'';
-          nmIn.value=bnE||(pres?pres.name:'');nmIn.blur();}
+          nmIn.value=nameOnScreen();nmIn.blur();}
       });
       nmIn.addEventListener('change',nmDone);
     }
@@ -3793,7 +3795,7 @@
      is the project the presentation is in. */
   function fszHome(){
     var nm=(pres&&pres.name)||'presentation';
-    var bn=(typeof binderOn==='function')?binderOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     if(bn){
       /* a project is a file for each of its files in its folder on this
          computer, or is kept in this browser */
@@ -9063,7 +9065,8 @@
     /* a talk of parts heads its own slides, and names their sheet tab,
        with its name */
     if(!deckEl.hidden) renderFilm();
-    if(!quiet) toast('Renamed to “'+nm+'”');
+    if(!quiet) toast('Renamed to “'+(typeof deckShownName==='function'
+      ?deckShownName(nm):nm)+'”');
     return true;
   }
   /* ---- Renaming a deck that is not on screen ----

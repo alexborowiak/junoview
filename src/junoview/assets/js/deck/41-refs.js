@@ -859,7 +859,8 @@
   var refMemCache=null;
   function refMembers(){
     var here=(pres&&pres.name)||'';
-    var bn=(typeof binderCtx!=='undefined'&&binderCtx&&binderCtx.name)||'';
+    var bn=(typeof binderCtx!=='undefined'&&binderCtx&&binderCtx.name)
+      ||(typeof projMine==='function'&&projMine())||'';
     var src=bn?(draftGet(bn)||savedRawByName(bn)):null;
     var c=refMemCache;
     if(c&&c.key===bn&&c.src===src&&c.here===here) return c;
@@ -1013,7 +1014,7 @@
      the file and onto what was placed, unless something placed already
      holds it */
   function refPfLabelTake(a){
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     if(!bn||!a||!a.pf) return;
     var f=projFile(bn,a.pf);
     if(!f||!f.lbl) return;
@@ -1640,7 +1641,9 @@
     if(!t){toast('Nothing in this project is labelled '+name);return;}
     if(t.file!==I.here){
       if(I.bn&&typeof projTabShow==='function'){
-        projTabShow(I.bn,'d:'+t.file);
+        /* from a file open by itself, the other opens by itself too */
+        if(projAlone()) choosePresentation(t.file);
+        else projTabShow(I.bn,'d:'+t.file);
         setTimeout(function(){refGoHere(name);},450);
       }
       return;

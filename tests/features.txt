@@ -120,7 +120,7 @@ door minus: Out
 door minus: Remove
 door minus: Take out of the project
 door minus: Zoom out
-door nb: Notebook figure here
+door nb: Add notebook figure here
 door nb: Open the notebook
 door newdeck: Make slides
 door newdeck: Presentation
@@ -2718,3 +2718,25 @@ door open: Open the project’s folder
 door paste: Paste as a note
 door width: Size
 id mi-projname
+door pin: Pin below
+id dgm-seen
+id fc-sel-dup
+id fc-set-always
+id fc-set-apart
+id fc-set-autohide
+id fc-set-big
+id fc-set-bottom
+id fc-set-fold
+id fc-set-lims
+id fc-set-lines
+id fc-set-look
+id fc-set-mb
+id fc-set-never
+id fc-set-open
+id fc-set-secs
+id fc-set-slides
+id fc-set-thumbs
+id fc-set-top
+id jvp-anims
+id qat-proj
+id rbn-tab-fcset

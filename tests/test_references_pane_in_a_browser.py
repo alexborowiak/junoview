@@ -203,9 +203,31 @@ def test_all_references_is_a_pane_down_the_side(open_deck):
     shot(pg, "r7-references-page")
 
 
-def test_new_bib_file_is_named_and_shown_in_the_pane(project):
+def test_a_file_open_by_itself_puts_a_new_bib_in_its_project(project):
     pg = project
     pg.evaluate("SemApp.deckChoose('Trip - notes')")
+    pg.wait_for_function("(SemApp.deckState()||{}).name==='Trip - notes'")
+    pg.wait_for_timeout(800)
+    assert pg.evaluate("SemApp.projOn()") == ""
+    refs_tab(pg)
+    assert not pg.evaluate("document.getElementById('ref-file').hidden")
+    pg.evaluate("document.getElementById('ref-file').click()")
+    pg.wait_for_function("!document.getElementById('ask-dlg').hidden")
+    pg.fill("#ask-in", "sea ice")
+    pg.click("#ask-ok")
+    pg.wait_for_selector("#citepane:not([hidden])")
+    # the pane shows it, and the file is still open by itself
+    assert "sea ice.bib" in pg.inner_text("#refp-bibbar")
+    assert pg.evaluate("SemApp.projOn()") == ""
+    pg.click("#qat-proj")
+    pg.wait_for_function("SemApp.projOn()==='Trip'", timeout=20000)
+    assert pg.evaluate("SemApp.projFiles().map(f=>f.path)") \
+        == ["sea ice.bib"]
+
+
+def test_new_bib_file_is_named_and_shown_in_the_pane(project):
+    pg = project
+    pg.evaluate("SemApp.deckFolderOpen('Trip','Trip - notes')")
     pg.wait_for_function("SemApp.projOn&&SemApp.projOn()==='Trip'",
                          timeout=20000)
     pg.wait_for_timeout(800)
