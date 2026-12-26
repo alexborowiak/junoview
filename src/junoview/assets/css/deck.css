@@ -7731,8 +7731,23 @@ body.light .bp-row:hover{border-color:#0000003a;}
 body.light .bp-row[aria-selected="true"]{border-color:var(--accent);
   background:color-mix(in srgb,var(--accent) 12%,var(--chrome-1));}
 body.light .bp-foot,body.light .bnd-pick .ovw-head{border-color:var(--chrome-line);}
-/* a binder's own preview: its presentations, one picture each */
-.pv-binder .pv-mem figcaption b{font:600 11px var(--sans);}
+/* a project's own preview: its files, as File control lists them */
+.pv-files{max-height:min(46vh,420px);overflow-y:auto;scrollbar-width:thin;
+  margin:8px -6px 0;padding:0;}
+.pv-file{display:flex;align-items:center;gap:8px;min-height:28px;
+  padding-right:8px;font:12.5px var(--sans);color:var(--chrome-ink);}
+.pv-file.missing{opacity:.55;}
+.pv-file .rp-ic{flex:none;display:inline-flex;}
+.pv-file .rp-ic .bic{width:15px;height:15px;}
+.pv-file-n{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;font-weight:600;}
+.pv-file-c{flex:none;font-size:11.5px;color:var(--chrome-ink-2);}
+/* a picture, references or words in the card */
+.pv-card .pv-part{margin-top:10px;max-height:min(46vh,420px);overflow:auto;
+  scrollbar-width:thin;}
+.pv-card .fdp-pv-pics img{max-height:96px;}
+.pv-card .fdp-pv-pics img:only-child{height:auto;max-height:320px;
+  margin:0 auto;}
 /* a heading of a file in a folder keeps its colour */
 .sht-tab.member:not(.run) .sht-ic{color:var(--accent);}
 .sht-tab.missing{opacity:.5;text-decoration:line-through;}
@@ -11349,7 +11364,7 @@ body.light .fdp-pick{background:#fff;}
 /* Keep focused previews clear of the sticky title and selection actions. */
 .deck-parts.deck-folder{z-index:126;
   scroll-padding:100px 0 var(--fdp-pv-h,70px);}
-.deck.fdp-open #edit-tools .rbn-grp:not([data-tab="present"]):not([data-tab="folder"]){
+.deck.fdp-open #edit-tools .rbn-grp:not([data-tab="present"]):not([data-tab="folder"]):not([data-tab="fcset"]){
   opacity:.38;pointer-events:none;filter:grayscale(1);}
 /* On a binder's page, Present shows the binder's groups: All files and the
    custom shows, not a single presentation's own. */
@@ -11442,29 +11457,6 @@ body.light .fdp-pick{background:#fff;}
 body.light .rs-row:hover{background:#0000000a;}
 body.light .rs-nm,body.light .rs-title{color:var(--ink);}
 body.light .rs-find{background:#fff;color:var(--ink);}
-/* Settings under the files: one box each, with a sentence under every
-   choice */
-.fdp-set{margin-top:30px;padding-top:6px;}
-.fdp-set-grid{display:grid;grid-template-columns:repeat(auto-fit,
-  minmax(290px,1fr));gap:14px;}
-.fdp-set-g{margin:0;min-width:0;padding:10px 16px 12px;border-radius:10px;
-  border:1px solid var(--chrome-line,#ffffff1f);
-  background:var(--chrome-1,#0f1b26);}
-.fdp-set-g legend{padding:0 6px;font-size:12px;font-weight:600;
-  color:var(--chrome-ink-3,#6f8293);}
-.fdp-opt{display:grid;grid-template-columns:18px minmax(0,1fr);
-  column-gap:10px;row-gap:3px;align-items:start;padding:8px 0;
-  cursor:pointer;}
-.fdp-opt+.fdp-opt{border-top:1px solid var(--chrome-line,#ffffff14);}
-.fdp-opt input{margin:2px 0 0;accent-color:var(--accent);}
-.fdp-opt b{font-size:13px;font-weight:600;color:var(--chrome-ink,#d7e3ec);}
-.fdp-why{grid-column:2;font-size:12px;line-height:1.45;
-  color:var(--chrome-ink-2,#93a8ba);}
-.fdp-opt.sub{padding-left:28px;}
-.fdp-opt.off{opacity:.5;cursor:default;}
-.fdp-lims .pz-num{width:56px;margin:0 2px;}
-body.light .fdp-opt b{color:var(--ink);}
-body.light .fdp-why{color:var(--ink-2,#555);}
 /* a file's menu names the file as it reads, its first letter as typed */
 .hd-lab.fdp-mh::first-letter{text-transform:none;}
 /* The table columns: handle, arrow, file, kind, slides, size, link,
@@ -11526,7 +11518,6 @@ body.light .fdp-why{color:var(--ink-2,#555);}
 .fdp-more .bic{width:13px;height:13px;}
 .fdp-unit{display:block;margin-top:2px;font-size:11px;
   color:var(--chrome-ink-3);}
-.fdp-set>.fdp-none{margin-bottom:16px;}
 @container (max-width:720px){
   .fdp-files .ct-hd,.fdp-cols{grid-template-columns:18px 74px minmax(0,1fr)
     48px 64px;}
@@ -11691,6 +11682,14 @@ body.light .film-contents{color:var(--ink);}
 .rbn-tabs .deck-zoombar .zb-hist{align-self:center;display:inline-flex;
   align-items:stretch;flex:none;height:24px;}
 .rbn-tabs .qat-savegrp{margin:0 6px 0 4px;}
+.rbn-tabs .qat-proj{align-self:center;flex:0 1 auto;height:24px;min-height:0;
+  min-width:52px;max-width:230px;margin:0 4px;padding:0 9px;gap:5px;
+  box-sizing:border-box;display:inline-flex;align-items:center;line-height:1;
+  font-size:12px;white-space:nowrap;}
+.rbn-tabs .qat-proj[hidden]{display:none;}
+.rbn-tabs .qat-proj .bic{flex:none;}
+.qat-proj-n{min-width:0;overflow:hidden;text-overflow:ellipsis;
+  line-height:1.4;}
 .rbn-tabs .qat-savegrp .dbtn,.rbn-tabs .qat-playgrp .dbtn,
 .rbn-tabs .deck-zoombar .dbtn.rbn-sm,.rbn-tabs .deck-zoombar .dbtn.rbn-ico,
 .rbn-tabs .rbn-fold{height:24px;min-height:0;margin:0;box-sizing:border-box;
@@ -11709,6 +11708,8 @@ body.light .film-contents{color:var(--ink);}
 .rbn-tabs.rt-c1 .qat-savegrp .dbtn:first-child{padding:0 6px;}
 .rbn-tabs .qat-short{display:none;}
 .rbn-tabs.rt-c1 .qat-long{display:none;}
+.rbn-tabs.rt-c1 .qat-proj{max-width:150px;padding:0 6px;}
+.rbn-tabs.rt-c2 .qat-proj{max-width:96px;}
 .rbn-tabs.rt-c1 .qat-short{display:inline;}
 
 /* ---- Scripts ----
@@ -13495,7 +13496,7 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
   .fdp-files .ct-c-where{display:flex;}
   .fdp-cols{display:none;}}
 
-.deck.fdp-open #edit-tools .rbn-grp[data-tab="folder"]{
+.deck.fdp-open #edit-tools .rbn-grp:is([data-tab="folder"],[data-tab="fcset"]){
   border-right-color:var(--chrome-line);}
 .fc-new-icon{display:inline-flex;align-items:center;gap:2px;}
 .fx-tile .fc-new-icon .bic:first-child{width:14px;height:14px;}
@@ -13508,7 +13509,7 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
 .edit-tools .rbn-grp:is(#fc-new,#fc-files,#fc-folder,#fc-sel) .fx-tile{
   white-space:nowrap;}
 
-/* File control: one quiet status column and a compact, optional settings area. */
+/* File control: one quiet status column. */
 .fdp-files .ct-hd,.fdp-files>.fdp-tree-file,.fdp-cols{
   grid-template-columns:minmax(140px,1fr)
   70px 78px 82px 75px 55px 190px 100px;}
@@ -13533,9 +13534,9 @@ body.tabs-lg .deck .deck-sheets .sht-contents{min-height:46px;font-size:15px;}
 .fdp-open-close:hover{color:var(--chrome-ink);background:var(--surface-hover);}
 .fdp-open-close:focus-visible{outline:2px solid var(--accent);}
 .fdp-images .ct-go{cursor:pointer;}
-.fdp-settings-title{cursor:pointer;font-size:13px;font-weight:600;
-  color:var(--chrome-ink);padding:8px 0;}
-.fdp-set{margin-top:20px;border-top:1px solid var(--chrome-line);}
+.fc-set-lims{display:inline-flex;align-items:center;gap:5px;font-size:12px;
+  white-space:nowrap;color:var(--chrome-ink-2);padding:0 6px;}
+.fc-set-lims[hidden]{display:none;}
 @container (max-width:900px){
   .fdp-files .ct-hd,.fdp-files>.fdp-tree-file,.fdp-cols{
     grid-template-columns:minmax(120px,1fr)
@@ -13792,9 +13793,8 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
 .fsz-act{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:4px 0 8px;}
 
 /* ---- File control: list or large icons, and show details ----
-   Size, storage and editing details are shown on request. Large icons show
-   a preview on hover. See 57v-folders.js fdpViewBar, fdpIcons and
-   fdpPeekShow. */
+   Size, storage and editing details are shown on request. See
+   57v-folders.js fdpViewBar and fdpIcons. */
 .fdp-viewbar{display:flex;align-items:center;gap:8px;margin:0 0 4px;}
 /* held under the head as the files scroll, as the head itself is: the
    views are for the files, so they stay beside them. One layer under the
@@ -13895,25 +13895,6 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
 .fdp-icon-nm>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .fdp-icon-nm .bic{flex:none;width:15px;height:15px;}
 .fdp-icon-sub{font-size:11.5px;color:var(--chrome-ink-2);}
-/* the preview on hover */
-.fdp-peek{position:fixed;z-index:400;width:380px;box-sizing:border-box;
-  padding:10px;border-radius:12px;pointer-events:none;
-  background:var(--chrome-1);border:1px solid var(--chrome-line);
-  box-shadow:0 18px 50px -12px rgba(0,0,0,.55);}
-.fdp-peek-big{display:flex;justify-content:center;height:200px;
-  overflow:hidden;border-radius:8px;background:var(--chrome-2);}
-.fdp-peek-big .mini-diagram,.fdp-peek-s .mini-diagram{width:100%;
-  height:100%;}
-.fdp-peek-big .mini-diagram[style*="aspect-ratio"],
-.fdp-peek-s .mini-diagram[style*="aspect-ratio"]{width:auto;height:100%;}
-.fdp-peek-strip{display:flex;align-items:center;gap:6px;margin-top:8px;}
-.fdp-peek-s{flex:none;display:flex;justify-content:center;width:62px;
-  height:35px;overflow:hidden;border-radius:4px;background:var(--chrome-2);}
-.fdp-peek-more{font-size:11px;color:var(--chrome-ink-2);}
-.fdp-peek-cap{margin-top:8px;font:600 12.5px var(--sans);
-  color:var(--chrome-ink);}
-.fdp-peek.is-img img{display:block;max-width:100%;max-height:280px;
-  margin:0 auto;border-radius:6px;}
 @media (prefers-reduced-motion:reduce){.fdp-icon{transition:none;}}
 /* ---- Add source (#src-dlg) and Insert citation (#cite-pick) ---- */
 .src-dlg [hidden]{display:none!important;}
@@ -14047,7 +14028,7 @@ body.light .src-place:hover{background:var(--surface-hover);}
    control's, which belong to the project. */
 /* A logbook's Clipboard, Font and Paragraph groups are also shown, for a
    note's text (57g JN_TEXT_GRPS). */
-.deck.kind-notes #edit-tools .rbn-grp:not([data-kinds~="notes"]):not(.rbn-lay):not([data-tab="folder"]):not(.rbn-clip):not(.rbn-fontgrp):not(.rbn-colourgrp):not(.rbn-paragrp):not(.rbn-typing),
+.deck.kind-notes #edit-tools .rbn-grp:not([data-kinds~="notes"]):not(.rbn-lay):not([data-tab="folder"]):not([data-tab="fcset"]):not(.rbn-clip):not(.rbn-fontgrp):not(.rbn-colourgrp):not(.rbn-paragrp):not(.rbn-typing),
 .deck.kind-notes #edit-tools .rbn-lay>.rbn-row>:not([data-kinds~="notes"]):not([id^="fc-"]):not(#pz-join){
   display:none!important;}
 /* With no note open, Home shows the notes' groups (Notes and Filter); with
@@ -15603,8 +15584,8 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
   grid-template-columns:repeat(auto-fill,minmax(120px,1fr));}
 .pv-card .jn-mini-c,.presentation-hub .jn-mini-c{font-size:10px;}
 .pv-card .jn-mini-c b,.presentation-hub .jn-mini-c b{font-size:11px;}
-/* File control's preview: what the picked file holds, held at the foot of
-   the page (57v2) */
+/* File control's pinned preview: what the picked file holds, held at the
+   foot of the page (57v2) */
 #fdp-pv{position:sticky;bottom:0;z-index:3;margin-top:20px;
   padding:0 14px 12px;border:1px solid var(--chrome-line);
   border-radius:10px 10px 0 0;background:var(--chrome-1);}
@@ -15641,10 +15622,6 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 .fdp-pv-tpl{display:flex;flex-wrap:wrap;gap:10px;}
 #fdp-pv .fdp-pick{position:static;margin-top:10px;}
 .fdp-empty{margin:26px 0;}
-.fdp-peek-big .jn-mini{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));
-  min-width:340px;}
-.fdp-peek-big .jn-mini-c{font-size:9.5px;}
-.fdp-peek-big .jn-mini-c b{font-size:10.5px;}
 /* a linked note in a logbook, in the editor only: its edge as it is
    pointed at, and nothing in the document (57h lbDress) */
 .deck.editing .lb-tx>p[data-nt]{cursor:pointer;}
@@ -15864,7 +15841,7 @@ body.light .gd-arrow{filter:url(#gd-pencil) drop-shadow(0 0 1px #fff)
 .tk-h::first-letter,.story-lab::first-letter,.dh-brlab::first-letter,
 .dg-family-name::first-letter,.dg-lookslab::first-letter,
 .anim-galh::first-letter,.mast-name::first-letter,.ct-cols::first-letter,
-.fdp-h::first-letter,.fdp-set-g legend::first-letter,
+.fdp-h::first-letter,
 .sht-add-h::first-letter,.pz-xk::first-letter{
   text-transform:uppercase;}
 
@@ -15931,7 +15908,7 @@ body.light .gd-arrow{filter:url(#gd-pencil) drop-shadow(0 0 1px #fff)
    darker on a light one. */
 :root{--k-deck:#ef8a5a;--k-logbook:#5aa6e8;--k-notes:#e0b33a;
   --k-starboard:#a98cf2;--k-bib:#4fbf86;--k-image:#3cb9b9;}
-:is(#deck-folder .fdp-files,.pjt-list,#pjt-list) [data-kind] :is(.ct-go,.rp-ic) .bic,
+:is(#deck-folder .fdp-files,.pjt-list,#pjt-list,.pv-files) [data-kind] :is(.ct-go,.rp-ic) .bic,
 #deck-folder .fdp-icon[data-kind] :is(.fdp-icon-nm,.fdp-icon-th)>.bic{
   color:color-mix(in srgb,var(--k-c,var(--chrome-ink-2)) 78%,var(--chrome-ink));}
 [data-kind="deck"]{--k-c:var(--k-deck);}
@@ -15940,7 +15917,7 @@ body.light .gd-arrow{filter:url(#gd-pencil) drop-shadow(0 0 1px #fff)
 [data-kind="starboard"]{--k-c:var(--k-starboard);}
 [data-kind="bib"]{--k-c:var(--k-bib);}
 [data-kind="image"]{--k-c:var(--k-image);}
-:is(#deck-folder .fdp-files,.pjt-list,#pjt-list) [data-kind="dir"] .rp-ic .bic{
+:is(#deck-folder .fdp-files,.pjt-list,#pjt-list,.pv-files) [data-kind="dir"] .rp-ic .bic{
   color:var(--chrome-ink-2);}
 /* All images: View and Picture size at the head's right end */
 .pfp-head>.pfp-imgview{margin:0;flex-wrap:nowrap;align-self:center;}

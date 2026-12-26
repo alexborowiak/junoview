@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Projects: one file by itself, previews and settings
+
+- A project's file opened from Home, or from anywhere outside its project,
+  opens by itself. A button with the project's name, beside Save, opens the
+  project around it. Its pictures, references and brand kit work as they do
+  in the project.
+- File control shows a file's preview when you point at it, as Home does.
+  **Pin below** on the preview keeps it under the files; **Unpin** takes it
+  away.
+- File control's settings are a **Settings** tab in its ribbon.
+- **Notebook figure** in a project is now **Add notebook figure**.
+- A project's preview on Home lists its files in their folders, as File
+  control does.
+
 ### Several things selected, one right-click menu
 
 - A right-click on several selected objects offers what they share: Group,

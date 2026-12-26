@@ -119,7 +119,8 @@
     var g=rlEntries(),old=(pres.bibg&&typeof pres.bibg==='object')?pres.bibg:null;
     if(!rlMemo.n&&!old) return;
     var own=(pres.bib&&typeof pres.bib==='object')?pres.bib:{};
-    var proj=(typeof projOn==='function'&&projOn())?projBibEntries().all:{};
+    var proj=(typeof projMine==='function'&&projMine())
+      ?projBibEntries().all:{};
     var out={},n=0;
     citeUsed().forEach(function(k){
       if(own[k]||proj[k]) return;
@@ -134,7 +135,7 @@
      'global', 'carried' or '' */
   function bibSrcKind(key){
     if(pres&&pres.bib&&pres.bib[key]) return 'own';
-    if(typeof projOn==='function'&&projOn()&&projBibEntries().all[key])
+    if(typeof projMine==='function'&&projMine()&&projBibEntries().all[key])
       return 'project';
     if(rlEntries()[key]) return 'global';
     if(pres&&pres.bibg&&pres.bibg[key]) return 'carried';

@@ -315,6 +315,7 @@ var REC={files:[
   {id:'up',path:'refs.bib',type:'text/x-bibtex',
    text:'@misc{b,title={B}}\\n\\n@misc{c,title={C}}\\n',
    from:{k:'file',name:'refs.bib'}}]};
+function projMine(){return 'P';}
 function projOn(){return 'P';}
 function projRec(bn){return bn==='P'?REC:null;}
 function projTextSet(bn,id,text){

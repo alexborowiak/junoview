@@ -666,6 +666,11 @@
       title="Rulers, grids, guides, full screen and the side panes">View</button>
     <button class="rbn-tab" id="rbn-tab-present" role="tab" data-tab="present"
       title="Play the talk, presenter view, notes and timing, talk settings">Present</button>
+    <!-- File control's settings, in the strip only while it is up -->
+    <button class="rbn-tab" id="rbn-tab-fcset" role="tab" data-tab="fcset"
+      aria-selected="false"
+      title="Settings for every project: open files, sections, collapsing"
+      >Settings</button>
     <!-- The code tab is always present: Run all, Clear all output and the
          presentation's code switches need nothing selected. Selected code
          adds its own controls. -->
@@ -705,6 +710,9 @@
          shows how often it saves itself (renderAutosaveItem); its readout
          is its tooltip and a dot (saveMirror); the chevron holds every
          saving choice. -->
+    <!-- the project a file open by itself is in (projNameSync) -->
+    <button class="dbtn qat-proj" id="qat-proj" hidden>
+      <i data-ic="folder"></i> <span class="qat-proj-n"></span></button>
     <span class="dc-savegrp qat-savegrp">
       <button class="dbtn" id="dc-save">Save</button>
       <span class="dc-menuwrap">
@@ -2631,8 +2639,8 @@
                 title="Pictures, .bib or text files into the selected folder"
                 ><i data-ic="upload"></i> Add files</button>
               <button class="fx-tile view-tile rbn-tall" id="fc-from-nb"
-                title="A figure from an open notebook, kept as a project file"
-                ><i data-ic="nb"></i> Notebook figure</button>
+                title="Add a figure from an open notebook to this project"
+                ><span class="fc-new-icon"><i data-ic="plus"></i><i data-ic="nb"></i></span> Add notebook figure</button>
               <button class="fx-tile view-tile rbn-tall" id="fc-copyall"
                 title="Copy all linked files into this project. The originals stay where they are."
                 ><i data-ic="copy"></i> Copy linked files</button>
@@ -2679,6 +2687,78 @@
                 ><i data-ic="trash"></i> Delete selection</button>
             </span>
             <span class="rbn-lab" id="fc-sel-lab">Selected</span>
+          </span>
+          <!-- File control's Settings tab. Each applies to every project in
+               this browser (57v fcSetSync lights them, fcSetBoot wires
+               them) -->
+          <span class="rbn-grp rbn-fcset" data-tab="fcset"
+            data-fold-ic="footer" id="fc-set-open" hidden>
+            <span class="rbn-row">
+              <button class="dbtn rbn-sm view-sm" id="fc-set-top"
+                aria-pressed="true"
+                title="Show a project's open files beside its name at the
+ top. The arrow there does the same"
+                ><i data-ic="docktop"></i> Open files at the top</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-bottom"
+                aria-pressed="true"
+                title="Show the open files below the slide or page"
+                ><i data-ic="footer"></i> Bottom tabs</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-look"
+                aria-pressed="true"
+                title="Point at a tab, at the bottom or the top, to see its
+ page. Move off the tab to come back"
+                ><i data-ic="eye"></i> Show a tab&rsquo;s page on hover</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-autohide"
+                aria-pressed="false"
+                title="Show the bottom tabs only when the pointer reaches the
+ bottom of the editor"
+                ><i data-ic="autohide"></i> Auto-hide bottom tabs</button>
+            </span>
+            <span class="rbn-lab">Open project files</span>
+          </span>
+          <span class="rbn-grp rbn-fcset" data-tab="fcset"
+            data-fold-ic="cut" id="fc-set-secs" hidden>
+            <span class="rbn-row">
+              <button class="dbtn rbn-sm view-sm" id="fc-set-thumbs"
+                aria-pressed="true"
+                title="Show section names in the thumbnail list"
+                ><i data-ic="thumbrail"></i> Sections in thumbnails</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-lines"
+                aria-pressed="true"
+                title="Show a divider where each section starts"
+                ><i data-ic="hline"></i> Divider lines</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-apart"
+                aria-pressed="false"
+                title="Show only the current section in the thumbnails and
+ Scroll view"
+                ><i data-ic="focus"></i> One section at a time</button>
+            </span>
+            <span class="rbn-lab">Presentation sections</span>
+          </span>
+          <!-- one of the three rules is on -->
+          <span class="rbn-grp rbn-fcset" data-tab="fcset"
+            data-fold-ic="collapse" id="fc-set-fold" hidden>
+            <span class="rbn-row">
+              <button class="dbtn rbn-sm view-sm" id="fc-set-always"
+                aria-pressed="false"
+                title="Collapse the sections you are not viewing"
+                ><i data-ic="collapse"></i> Collapse other sections</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-never"
+                aria-pressed="false"
+                title="Sections stay as you leave them"
+                ><i data-ic="expand"></i> Do not collapse</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-big"
+                aria-pressed="false"
+                title="Collapse only the sections over a size"
+                ><i data-ic="weight"></i> Collapse large sections</button>
+              <span class="fc-set-lims rbn-cell" id="fc-set-lims" hidden
+                >Over <input class="pz-num" id="fc-set-slides" type="number"
+                  min="1" step="1"
+                  aria-label="Collapse when over this many slides"> slides or
+                <input class="pz-num" id="fc-set-mb" type="number" min="0.1"
+                  step="0.5" aria-label="Or over this many megabytes"> MB</span>
+            </span>
+            <span class="rbn-lab">Collapse sections</span>
           </span>
           <!-- Home, by what you do. New slide: the plain button, then every
                layout, built in and saved, as a tile that makes a slide laid

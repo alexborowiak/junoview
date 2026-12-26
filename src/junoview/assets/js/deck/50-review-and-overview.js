@@ -1972,13 +1972,16 @@
     var kindWord=isBinder?'project':isCol?'collection':isView?'custom view'
       :pKind?pKind:isPoster?'poster':'presentation';
     var selected=isCur&&(editing||vwOpen);
+    /* a project's file goes by its name there, in its project or by
+       itself */
+    var said=pb?binderShort(pb,{deck:nm}):deckShownName(nm);
     /* On the editor's title row the tab is the name, so it is also where
        the rename is; the centred name steps aside while the tabs are
        there. */
     var title=selected
-      ?('\u201c'+nm+'\u201d is open'+(top&&!isView?' — double-click to rename'
+      ?('\u201c'+said+'\u201d is open'+(top&&!isView?' — double-click to rename'
         :''))
-      :('Open '+kindWord+' "'+nm+'"'
+      :('Open '+kindWord+' "'+said+'"'
         +(isCol?' — cells from your notebooks, with your notes'
           :isView?' — restyles the notebook itself':''));
     var action=top?document.createElement('button'):t;
@@ -1999,7 +2002,7 @@
       :isPoster?'newposter':'newdeck');
     action.appendChild(ic);
     var lbl=document.createElement('span');lbl.className=top?'tab-t':'pr-t';
-    lbl.textContent=(pb?binderShort(pb,{deck:nm}):nm)||'(unnamed)';
+    lbl.textContent=said||'(unnamed)';
     action.appendChild(lbl);
     /* The × closes only this open tab; deletion remains in File where its
        confirmation can guard saved work. */
@@ -2352,8 +2355,34 @@
     return out;
   }
   function pvMatches(name,q){return pvMatchWords(pvWords(name),q);}
+  /* a preview's heading: whose it is, what that is, and its buttons.
+     opts.open: Open; opts.pin: Pin below (File control's card) */
+  function pvHead(name,said,opts){
+    var head=document.createElement('div');head.className='pv-head';
+    var nm=document.createElement('div');nm.className='pv-name';
+    nm.textContent=name;nm.title=name;
+    var sub=document.createElement('div');sub.className='pv-sub';
+    sub.textContent=said;
+    var tx=document.createElement('div');tx.className='pv-txt';
+    tx.appendChild(nm);tx.appendChild(sub);head.appendChild(tx);
+    function btn(cls,icon,label,title,fn){
+      var b=document.createElement('button');
+      b.type='button';b.className='dbtn '+cls;
+      b.innerHTML=icon+' '+label;
+      b.title=title;
+      b.addEventListener('click',function(e){e.stopPropagation();fn();});
+      head.appendChild(b);
+    }
+    if(opts.pin) btn('pv-pin',bic('pin'),'Pin below',
+      'Keep the preview under the files, showing the file picked',opts.pin);
+    var verb=opts.verb||'Open';
+    if(opts.open) btn('primary pv-open',bic('open'),verb,
+      verb+' \u201c'+name+'\u201d',opts.open);
+    return head;
+  }
   /* paint `name`'s slides into host. opts.w: thumbnail width; opts.q:
-     a query whose slides are lit; opts.open: a button that opens it */
+     a query whose slides are lit; opts.open: a button that opens it;
+     opts.pin: one that pins the preview; opts.title: the name shown */
   function renderDeckPreview(host,name,opts){
     opts=opts||{};
     host.innerHTML='';
@@ -2365,25 +2394,12 @@
     if(opts.deck!==undefined) d=opts.deck;   /* a file's, not the library's */
     /* a file with no slides to draw (a .pptx) says what it is */
     if(!d&&!opts.about){note('Nothing to show for \u201c'+name+'\u201d.');return 0;}
-    var head=document.createElement('div');head.className='pv-head';
-    var nm=document.createElement('div');nm.className='pv-name';
-    nm.textContent=name;
-    var sub=document.createElement('div');sub.className='pv-sub';
-    sub.textContent=(opts.sub!=null)?opts.sub
-      :deckRowWords(presentationSummary(name));
-    var tx=document.createElement('div');tx.className='pv-txt';
-    tx.appendChild(nm);tx.appendChild(sub);head.appendChild(tx);
-    if(opts.open){
-      var ob=document.createElement('button');
-      ob.type='button';ob.className='dbtn primary pv-open';
-      var verb=opts.verb||'Open';
-      ob.innerHTML=bic('open')+' '+verb;
-      ob.title=verb+' \u201c'+name+'\u201d';
-      ob.addEventListener('click',function(e){
-        e.stopPropagation();opts.open(name);});
-      head.appendChild(ob);
-    }
-    host.appendChild(head);
+    var sm=opts.sub==null?presentationSummary(name):null;
+    if(sm&&sm.binder) sm.files=((binderRec(name)||{}).files||[]).length;
+    host.appendChild(pvHead(opts.title||deckShownName(name),
+      sm?deckRowWords(sm):opts.sub||'',
+      {pin:opts.pin,verb:opts.verb,
+        open:opts.open&&function(){opts.open(name);}}));
     if(!d){note(opts.about);return 0;}
     if(isViewPres(d)){
       note('A custom view restyles its notebook \u2014 it has no slides.');
@@ -2396,7 +2412,7 @@
     }
     /* a binder has no slides of its own: it previews its presentations */
     if(d.kind==='binder'&&typeof binderPreviewInto==='function')
-      return binderPreviewInto(host,d,opts);
+      return binderPreviewInto(host,d);
     if(isColPres(d)){
       var ni=(d.items||[]).length;
       note(ni?('A collection of '+ni+' item'+(ni===1?'':'s')

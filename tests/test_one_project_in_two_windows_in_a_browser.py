@@ -119,7 +119,7 @@ def two(site):
     # the project opens on File control with nothing open
     open_from_file_control(a)
     b = _boot(ctx, url, errors)
-    b.evaluate("n=>SemApp.deckOpen(n)", METHODS)
+    b.evaluate("n=>SemApp.deckFolderOpen('Climate',n)", METHODS)
     b.wait_for_function("SemApp.projOn()==='Climate'", timeout=10000)
     time.sleep(1.0)
     yield ctx, a, b, url

@@ -98,7 +98,11 @@ def test_a_project_file_come_back_to_keeps_its_steps(page, way):  # noqa: F811
     else:
         pg.evaluate("SemApp.goHome(true)")
         time.sleep(0.6)
+        # (it comes back by itself; the project opens around it)
         pg.evaluate("SemApp.deckChoose('Climate - Intro')")
+        time.sleep(0.8)
+        assert _undo_on(pg)
+        click(pg, "#qat-proj")
     time.sleep(0.8)
     assert pg.evaluate("SemApp.deckState().name") == "Climate - Intro"
     _key(pg, "Control+z")
