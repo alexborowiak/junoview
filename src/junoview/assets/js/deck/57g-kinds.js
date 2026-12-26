@@ -70,7 +70,7 @@
          (Running late skips those), a scrolling page of slides, a handout
          or some of its slides */
       '.rbn-spacing','#pr-here','#pl-here','#pr-hide','#hm-optional',
-      '#pr-scroll','.rbn-handouts','#mi-pptx-some','#deck-late',
+      '#pr-scroll','#pl-scroll','.rbn-handouts','#mi-pptx-some','#deck-late',
       /* nor a phone's Next and Back */
       '#deck-phone']};
   /* A logbook's ribbon follows Word's: Home is Clipboard, Font, Paragraph
@@ -280,6 +280,8 @@
       +'found with Search notes, on Home'}]],
     /* a board is one plane: its speaker notes are the board's */
     starboard:[['.rbn-deckwide>.rbn-lab',{w:'Whole starboard'}],
+      ['#imgpane-all',{w:'Full screen',tip:'Every picture and figure, full '
+        +'screen'}],
       ['.np-tab[data-np="slide"]',{w:'Board',
       tip:'What you want to say on this board'}],
       ['.np-tab[data-np="time"]',{tip:'How long the board and the talk '
@@ -372,6 +374,9 @@
       e.stopPropagation();
       var t=$('#tx-strip [data-tool="text"]');
       if(t) t.click();
+      /* what is typed now is the box's, as on a slide, not the page's */
+      var tx=tool==='text'&&lbEditor();
+      if(tx){lbCaretNote();tx.blur();}
     });
     var eq=$('#lb-equation');
     if(eq) eq.addEventListener('click',function(e){
@@ -540,8 +545,10 @@
     }
   }
   /* ---- the New doors -------------------------------------------------- */
-  function kindFreeName(stem){
+  /* `own`: the name of the file being named, which it may keep */
+  function kindFreeName(stem,own){
     var n2=1,name=stem,has={};
+    if(own&&own===stem) return own;
     /* ("Notes" and "notes" would read as one name) */
     draftNames().concat(rawOpenNames()).forEach(function(x){
       has[String(x).toLowerCase()]=1;});

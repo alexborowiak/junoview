@@ -4,9 +4,10 @@
   /* ---- Stacking order ----
      There is no z property: order in s.annots is the order on the page, so
      every one of these is an array move. They act on the whole selection,
-     so bringing a group to the front brings every member. `step` moves one
-     place instead of all the way, which is what you want when three
-     things overlap; both pairs exist, as in Word and PowerPoint. */
+     so bringing a group to the front brings every member. `step` moves each
+     past its own neighbour instead of all the way, which is what you want
+     when three things overlap; both pairs exist, as in Word and
+     PowerPoint. */
   function zReorder(front,step){
     var s=pres.slides[cur];
     if(!s||!s.annots) return;
@@ -25,25 +26,36 @@
         :'Already behind everything on this page');
       return;
     }
-    var moving=idxs.map(function(i){return s.annots[i];});
-    var rest=s.annots.filter(function(a,i){return idxs.indexOf(i)<0;});
-    /* idxs[0] is the lowest selected index, so every item below it is in
-       `rest` — which makes idxs[0] exactly the insertion point that would
-       leave the block where it is. One step is one either side of that. */
-    var at0=idxs[0];
-    var at=step
-      ?(front?Math.min(rest.length,at0+1):Math.max(0,at0-1))
-      :(front?rest.length:0);
     var before=s.annots;
-    s.annots=rest.slice(0,at).concat(moving,rest.slice(at));
+    var moving=idxs.map(function(i){return before[i];});
+    s.annots=zOrder(before,idxs,front,step);
     retieAfter(s,before);   /* ties are indices too */
     /* the selection is a set of indices, so it has to be rebuilt */
-    var moved=[];
-    for(var k=0;k<moving.length;k++) moved.push(at+k);
+    var moved=moving.map(function(a){return s.annots.indexOf(a);});
     selSet=moved;selAnnot=moved[moved.length-1];
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);paintSel(l);showFmt();renderSelPane();}
+  }
+  /* The list with the objects at `idxs` in front of (or behind) all the
+     rest, in their own order; or, one step at a time, each past the
+     unselected neighbour in front of it (or behind it). Two selected
+     objects that are apart stay apart: taken as one block, the further one
+     would go the wrong way. */
+  function zOrder(list,idxs,front,step){
+    var on=list.map(function(a,i){return idxs.indexOf(i)>=0;});
+    if(!step){
+      var mv=list.filter(function(a,i){return on[i];}),
+          rest=list.filter(function(a,i){return !on[i];});
+      return front?rest.concat(mv):mv.concat(rest);
+    }
+    var out=list.slice(),d=front?1:-1,n=out.length;
+    for(var k=front?n-2:1;k>=0&&k<n;k-=d){
+      if(!on[k]||on[k+d]) continue;
+      var a=out[k];out[k]=out[k+d];out[k+d]=a;
+      on[k]=false;on[k+d]=true;
+    }
+    return out;
   }
   function zMove(front){zReorder(front,false);}
   var fwdBtn=$('#fmt-forward');
@@ -92,7 +104,7 @@
   function selRects(sizeOnly){
     var s=pres.slides[cur]; if(!s) return [];
     var l=stage.querySelector('.annot-layer'); if(!l) return [];
-    return selRectIdxs(sizeOnly).map(function(i){
+    var out=selRectIdxs(sizeOnly).map(function(i){
         var a=(s.annots||[])[i];
         var b=annotBoxPct(l,s,i);
         if(!b) return null;
@@ -100,6 +112,14 @@
         return {i:i,a:a,r:r,w:r.r-r.l,h:r.b-r.t,
           b:{l:b.l,t:b.t,w:b.r-b.l,h:b.b-b.t}};
       }).filter(Boolean);
+    /* a figure's tied caption goes where the figure goes (placeAt), unless
+       it is one of these itself */
+    out.forEach(function(x){
+      var ci=x.a.cap?capOfFig(s,x.a):-1;
+      if(ci>=0&&!out.some(function(y){return y.i===ci;}))
+        x.cap=s.annots[ci];
+    });
+    return out;
   }
   /* How many selRects would answer, without measuring any of them. The
      Arrange menu and the Same-size cell only ask whether there are two,
@@ -134,12 +154,29 @@
       if(got[k]===all[k]) out[k]=got[k];});
     return out;
   }
+  /* Which unit each of these belongs to, by name; '' is a unit of its own.
+     A figure and its tied caption are one as well, or lining up the tops
+     of two captioned pictures would lay each caption over its picture --
+     unless the two are all there is to line up. */
+  function arrangeUnits(idxs){
+    var an=pres.slides[cur].annots||[],full=arrangeFullGroups(idxs);
+    var key=idxs.map(function(i){
+      var g='g'+an[i].grp; return full[g]?g:'';});
+    if(idxs.length>2) idxs.forEach(function(i,n){
+      if(!an[i].capOf||key[n]) return;
+      idxs.forEach(function(j,m){
+        if(an[j].cap!==an[i].capOf) return;
+        key[n]=key[m]=key[m]||('c'+an[j].cap);
+      });
+    });
+    return key;
+  }
   function arrangeRects(){
-    var items=selRects(),full=arrangeFullGroups(items.map(function(x){
-      return x.i;})),units=[],by={};
-    items.forEach(function(x){
-      var k=x.a.grp==null?'':'g'+x.a.grp;
-      if(!full[k]){units.push(x);return;}
+    var items=selRects(),units=[],by={};
+    var key=arrangeUnits(items.map(function(x){return x.i;}));
+    items.forEach(function(x,n){
+      var k=key[n];
+      if(!k){units.push(x);return;}
       var u=by[k];
       if(!u){u={members:[],r:{l:1e9,r:-1e9,t:1e9,b:-1e9}};
         by[k]=u;units.push(u);}
@@ -152,9 +189,12 @@
     return units;
   }
   function arrangeRectCount(){
-    var idxs=selRectIdxs(),n=idxs.length,full=arrangeFullGroups(idxs);
-    Object.keys(full).forEach(function(k){n-=full[k]-1;});
-    return n;
+    var seen={};
+    return arrangeUnits(selRectIdxs()).filter(function(k){
+      if(!k) return true;
+      if(seen[k]) return false;
+      return (seen[k]=true);
+    }).length;
   }
   /* l2/t2 are where the outline's top left goes. The move is that far, and
      it is the object's own corner that is written: writing the outline's
@@ -166,6 +206,7 @@
       placeAt(m,m.r.l+dx,m.r.t+dy);});return;}
     /* a line is moved by its points */
     if(x.a.k==='arrow'){shiftAnnot(x.a,dx,dy);return;}
+    if(x.cap&&!pinned(x.cap)) shiftAnnot(x.cap,dx,dy);
     var b=x.b||{l:x.r.l,t:x.r.t,w:x.w,h:x.h};
     anchorSet(x.a,b.l+dx,b.t+dy,b.w,b.h);
     /* figure frames: pin the model to the visual box so the aspect fit
@@ -228,7 +269,14 @@
     rerenderSel();
   }
   function sameSize(mode){
-    var items=selRects(true); if(items.length<2) return;
+    var s=pres.slides[cur],layer=stage.querySelector('.annot-layer');
+    var items=selRects(true);
+    /* a caption goes with its picture, unless those two are all there is */
+    var own=dropTiedCaptions(s,items.map(function(x){return x.i;}));
+    if(own.length>1) items=items.filter(function(x){
+      return own.indexOf(x.i)>=0;});
+    if(items.length<2) return;
+    var caps=items.map(function(x){return capHold(layer,s,x.i,own);});
     /* the sizes matched are the objects' own (the W and H the fields
        show), not the outline round a turned one */
     items.forEach(function(x){x.w=x.b.w;x.h=x.b.h;x.r={l:x.b.l,t:x.b.t,
@@ -257,8 +305,14 @@
       if(x===ref) return;
       if(x.a.k==='cell'){x.a.x=x.r.l;x.a.y=x.r.t;}
       if(mode!=='h') x.a.w=ref.w;
-      if(x.a.k!=='text'&&mode!=='w') x.a.h=ref.h;
+      if(mode==='w') return;
+      /* a text box is as tall as its words until it is given a height to
+         keep, as its top and bottom handles give it one; code is always as
+         tall as its lines */
+      if(x.a.k==='text') x.a.fh=Math.round(ref.h*100)/100;
+      else if(!autoTall(x.a)) x.a.h=ref.h;
     });
+    capsFollow(layer,s,caps);
     toast(mode==='w'?'Matched widths to the widest'
       :mode==='h'?'Matched heights to the tallest'
       :mode==='both'?'Matched sizes to the biggest'
@@ -275,7 +329,7 @@
      preserved. */
   function centreOnPage(how){
     var items=selRects();
-    if(!items.length){toast('Select something first');return;}
+    if(!items.length){noneToMove();return;}
     var bb=selBBox(items);
     /* a board has no page: the middle of what the window shows */
     var sb=typeof isStarboard==='function'&&isStarboard()
@@ -325,14 +379,16 @@
       ||isShapeText(a));   /* the shape is, its words are not */
   }
   function flipSel(axis){
-    var items=selRects();
-    if(!items.length){toast('Select something first');return;}
+    /* what is locked in position is mirrored where it stands */
+    var items=selRects(),held=selRects(true).filter(function(x){
+      return pinned(x.a);});
+    if(!items.length&&!held.length){noneToMove();return;}
     /* nothing here mirrors: say so, rather than claim a flip that changed
        nothing */
-    if(!items.some(function(x){return canFlip(x.a);})){
+    if(!items.concat(held).some(function(x){return canFlip(x.a);})){
       toast('Text boxes, tables and charts cannot be flipped');return;}
     var bb=selBBox(items),horiz=(axis==='h');
-    items.forEach(function(x){
+    items.concat(held).forEach(function(x){
       var a=x.a;
       /* a line's points are its geometry: mirrored about the middle of
          the selection, which puts it in its mirrored place too */
@@ -340,7 +396,8 @@
         flipLine(a,horiz,horiz?(bb.l+bb.r)/2:(bb.t+bb.b)/2);
         return;
       }
-      if(horiz) placeAt(x,bb.l+bb.r-x.r.l-x.w,x.r.t);
+      if(held.indexOf(x)>=0){/* stays */}
+      else if(horiz) placeAt(x,bb.l+bb.r-x.r.l-x.w,x.r.t);
       else placeAt(x,x.r.l,bb.t+bb.b-x.r.t-x.h);
       if(a.k==='draw'&&Array.isArray(a.pts)){
         var flipPts=function(l){return l.map(function(q){
@@ -496,6 +553,14 @@
     toast('Select at least two items');
     return true;
   }
+  /* ...and one that found nothing it may move */
+  function noneToMove(){
+    var ix=selIdxs(),an=pres.slides[cur].annots||[];
+    toast(!ix.length?'Select something first'
+      :ix.some(function(i){return lockedAll(an[i]);})
+      ?'Fully locked. Unlock from the right-click menu or Layers pane'
+      :'Locked in place. Turn off Lock position on the Object tab first');
+  }
   /* The Arrange menu contains both one-object actions and multi-selection
      actions. Hide the latter until they can do something, so a single
      selected box does not open a wall of disabled-sounding choices. */
@@ -612,7 +677,7 @@
     /* a logbook's pictures in line align by their lines (57o) */
     if(typeof lbObjAlignSel==='function'&&lbObjAlignSel(edge)) return;
     var items=arrangeRects();
-    if(!items.length){toast('Select something first');return;}
+    if(!items.length){noneToMove();return;}
     var bb=alignFrame(items);
     items.forEach(function(x){
       if(edge==='left') placeAt(x,bb.l,x.r.t);
@@ -1269,6 +1334,55 @@
   function isMajorKind(a){
     return a&&(a.k==='cell'||a.k==='image'||a.k==='flip'||a.k==='table');
   }
+  /* PURE: many things in columns, as a poster reads: down one, then the
+     next. `items` in reading order: {i, h: its height at the column's
+     width, fig: it can be made smaller, tie: it stays with the next one
+     (a heading)}. Gives {i, c: its column, y, h}. Figures shrink, never
+     below a third, when all of it is taller than the page has room for. */
+  function columnFlow(items,cols,room,gap){
+    var got=[],k=1,g=gap;
+    /* figures smaller first, then the gaps closer, until it all fits */
+    while(true){
+      got=columnTry(items,cols,k,g);
+      if(columnFoot(got)<=room+0.01) break;
+      if(k>0.34) k=Math.max(0.34,k*0.93);
+      else if(g>gap*0.35) g*=0.85;
+      else break;
+    }
+    return got;
+  }
+  function columnFoot(got){
+    return got.reduce(function(n,q){return Math.max(n,q.y+q.h);},0);
+  }
+  function columnTry(items,cols,k,gap){
+    var runs=[],hold=[];
+    items.forEach(function(q){
+      /* (a heading stands close over what it heads) */
+      hold.push({i:q.i,h:q.fig?q.h*k:q.h,g:q.tie?gap*0.4:gap});
+      if(!q.tie){runs.push(hold);hold=[];}
+    });
+    if(hold.length) runs.push(hold);
+    function tall(run){
+      return run.reduce(function(n,q){return n+q.h+q.g;},0);}
+    function fill(limit){
+      var out=[],c=0,y=0,over=false;
+      runs.forEach(function(run){
+        if(y>0&&y+tall(run)-gap>limit+0.01){
+          if(c<cols-1){c++;y=0;} else over=true;
+        }
+        run.forEach(function(q){out.push({i:q.i,c:c,y:y,h:q.h});y+=q.h+q.g;});
+      });
+      return {out:out,over:over};
+    }
+    /* the shortest columns that hold it all, so they end nearly level */
+    var all=runs.reduce(function(n,run){return n+tall(run);},0);
+    var got=null;
+    for(var lim=all/cols;lim<=all+1;lim+=Math.max(0.5,all/200)){
+      got=fill(lim);
+      if(!got.over) break;
+    }
+    return got?got.out:[];
+  }
   function arrangeSlide(sl,layer,opt){
     if(!sl) return 0;
     opt=opt||arrangeOpts('normal');
@@ -1340,6 +1454,12 @@
     texts.forEach(function(i){
       if(roles[i]!=null&&roles[i]>maxRank) maxRank=roles[i];});
     var head=-1,caps={},bodies=[];
+    /* a caption tied to its figure says so itself */
+    texts=texts.filter(function(i){
+      var id=annots[i].capOf,j=id?majors.filter(function(m1){
+        return annots[m1].cap===id;})[0]:null;
+      if(j==null||caps[j]!=null) return true;
+      caps[j]=i;return false;});
     texts.forEach(function(i){
       var rk=roles[i];
       if(rk===0&&head<0&&maxRank>0){head=i;return;}
@@ -1379,7 +1499,59 @@
         y+=h+gap;
       });
     }
-    if(!nm){
+    var pgA=pageOf(sl);
+    if((pgA.poster&&nb+nm>3)||(nm&&nb>4)){
+      /* more than a column beside the figures or a row under them holds */
+      var rest=majors.concat(bodies);
+      function wide(i){return rects[i].r-rects[i].l>(R-L)*0.6;}
+      function byTop(p,q){return rects[p].t-rects[q].t;}
+      /* a heading: by its style, or by being bigger than the smallest */
+      function heads(i){
+        var a=annots[i];
+        if(a.k!=='text') return false;
+        return roles[i]==null?/^(h\d|title|subtitle)$/.test(a.style||'')
+          :roles[i]<maxRank;
+      }
+      /* the lines across the top (authors, a summary) stay across it */
+      rest.sort(byTop);
+      var top=[];
+      while(rest.length&&bodies.indexOf(rest[0])>=0&&wide(rest[0]))
+        top.push(rest.shift());
+      top.forEach(function(i){
+        setBox(i,L,T,R-L,null);T+=rects[i].b-rects[i].t+gap;});
+      /* and one across the foot (the references) stays at the foot */
+      var low=0,foot=[];
+      while(rest.length>1&&bodies.indexOf(rest[rest.length-1])>=0
+          &&wide(rest[rest.length-1])){
+        var ft=rest.pop();
+        B-=rects[ft].b-rects[ft].t;foot.push([ft,B]);B-=gap;
+      }
+      var nc=Math.min(rest.length||1,pgA.mm&&pgA.mm[1]>pgA.mm[0]&&rest.length<9?2:3);
+      var colw=(R-L-gap*(nc-1))/nc;
+      function colOf(i){
+        return wide(i)?0:Math.max(0,Math.min(nc-1,Math.floor(
+          ((rects[i].l+rects[i].r)/2-L)/((R-L)/nc))));
+      }
+      rest.sort(function(p,q){return colOf(p)-colOf(q)||byTop(p,q);});
+      columnFlow(rest.map(function(i,n){
+        var r=rects[i],w=Math.max(1,r.r-r.l),h=r.b-r.t,nx=rest[n+1];
+        var fig=majors.indexOf(i)>=0;
+        return {i:i,fig:fig,
+          /* a figure keeps its shape; words take fewer lines when wider */
+          h:fig?h*colw/w+(caps[i]!=null?capH+gap*0.5:0):Math.max(3,h*w/colw),
+          tie:!fig&&nx!=null&&heads(i)&&!heads(nx)};
+      }),nc,B-T,gap).forEach(function(q){
+        low=Math.max(low,T+q.y+q.h);
+        var x=L+q.c*(colw+gap),y=T+q.y,cp=caps[q.i];
+        if(majors.indexOf(q.i)<0){setBox(q.i,x,y,colw,null);return;}
+        var mh=q.h-(cp!=null?capH+gap*0.5:0);
+        setBox(q.i,x,y,colw,mh);
+        if(cp!=null) setBox(cp,x,y+mh+gap*0.5,colw,null);
+      });
+      /* (below them, should they run longer than the page) */
+      var down=Math.max(0,low-B);
+      foot.forEach(function(f){setBox(f[0],L,f[1]+down,R-L,null);});
+    } else if(!nm){
       /* text only: one column, stacked */
       stackTexts(bodies,L,null,T);
     } else {
@@ -1418,6 +1590,17 @@
         if(caps[i]!=null) setBox(caps[i],x,y+mh+gap*0.5,cw,null);
       });
     }
+    /* a picture keeps its own shape inside its place, and its caption
+       stands under the picture */
+    majors.forEach(function(i){
+      var a=annots[i],b=put[i];
+      if(a.k!=='image'||!b||b.h==null) return;
+      var f={k:'image',x:0,y:0,w:rects[i].r-rects[i].l,h:rects[i].b-rects[i].t};
+      if(+a.w&&+a.h){f.w=a.w;f.h=a.h;}
+      slotFit(f,{k:'cell',x:b.x,y:b.y,w:b.w,h:b.h},sl);
+      setBox(i,f.x,f.y,f.w,f.h);
+      if(caps[i]!=null) setBox(caps[i],f.x,f.y+f.h+gap*0.5,Math.max(12,f.w),null);
+    });
     /* ---- write it ---- */
     var moved=0;
     Object.keys(put).forEach(function(k){
@@ -1561,8 +1744,12 @@
   function ideaPreviewTidy(id,sl){
     var c=deep(sl);
     var scratch=Object.assign({},pres,{slides:[c]});
+    /* measured on the slide as it is drawn, as a click measures it: words
+       have no height of their own to go by */
+    var live=sl===pres.slides[cur]&&stage
+      ?stage.querySelector('.annot-layer'):null;
     withDeck(scratch,function(){
-      arrangeSlide(c,null,arrangeOpts(id));});
+      arrangeSlide(c,live,arrangeOpts(id));});
     return c;
   }
   function ideaPreviewArr(arr,sl){
@@ -1590,8 +1777,10 @@
     /* anything else on the slide (a shape, a line, a code box) has no
        slot, stays where it was and lands across the new ones */
     var other=0;
+    /* a caption that goes with its figure needs no slot */
+    var ride=capsRiding(annots,items).map(function(r){return r.c;});
     (annots||[]).forEach(function(a){
-      if(!a||a.hide) return;
+      if(!a||a.hide||ride.indexOf(a)>=0) return;
       if(a.k==='text'&&!a.ph&&!a.role&&!isShapeText(a)
          &&String(a.text||a.html||'').trim()) have.t++;
       else if(a.k==='cell'&&a.ref) have.c++;
@@ -2173,7 +2362,7 @@
         :matchLast().multi),
       what:opts.what||null,keys:opts.what?null:matchLast().keys};
     deckEl.classList.add('matching');
-    syncMatchBar();matchBtnSync();
+    syncMatchBar();matchBtnSync();miniSoon();
     if(!idxs.length)
       toast('Click the object to match from, then the one to change',6000);
     else if(dir==='to')
@@ -2191,7 +2380,7 @@
     var n=matchArm.n;
     matchArm=null;
     deckEl.classList.remove('matching');
-    syncMatchBar();matchBtnSync();
+    syncMatchBar();matchBtnSync();miniSoon();
     var mo=$('#objmatch-dock-menu');if(mo) overlayDrop(mo);
     /* the button was kept on screen while it waited */
     if(typeof showFmt==='function') showFmt();
@@ -3404,8 +3593,9 @@
         item.className='fig-review-item';
         var lab=document.createElement('div');lab.className='fig-review-label';
         var pr=splitRef(r.p.ref||''),tb=pr[0]?nbTabOf(pr[0]):'';
+        var it=pr[1]?resolveRef(r.p.ref):null;
         lab.textContent='Slide '+slideNo(r.p.si)+', '
-          +(tb?tb+', ':'')+(pr[1]||'chart');
+          +(tb?tb+', ':'')+((it&&it.title)||pr[1]||'chart');
         var now=stale[tb]?'As Junoview last read '+stale[tb]:'Source now';
         item.appendChild(lab);
         var pair=document.createElement('div');pair.className='fig-review-pair';
@@ -3441,6 +3631,8 @@
       });
       dlg.showModal();
       if(typeof typeset==='function') typeset(dlg);
+      /* a kept copy may hold a Plotly figure's numbers and no drawing */
+      if(window.SemActivate) window.SemActivate(body,true);
       /* Enter must not accept a destructive update by accident. */
       keep.focus();
     });
@@ -3883,7 +4075,8 @@
 
      It describes the primary selection, the same subject the ribbon and
      the two inspector panes use. Group expansion belongs to bulk
-     actions, not to a readout. */
+     actions, not to a readout. What is typed reaches everything selected,
+     as the angle does (sizePaneWrite). */
   function sizeSubject(){
     var s=pres.slides[cur];
     var a=(s&&typeof selAnnot==='number')?(s.annots||[])[selAnnot]:null;
@@ -4023,48 +4216,64 @@
         geoSet(lenEl,'value',ln?String(Math.round(lineLength(ln)*10)/10):'');
     }
   }
-  /* One write, whichever field you typed in. */
+  /* One object given the width or the height that was typed. A held shape
+     keeps its shape, so a picture is never letterboxed by a number; a text
+     box's height is what the handles drag (a.fh); a line has neither, and
+     code is as tall as its lines. */
+  function sizeOne(a,k,val){
+    if(a.k==='arrow'||lockedAll(a)) return;
+    if(k==='h'&&autoTall(a)&&a.k!=='text') return;
+    var r=sizeRect(a),w=r.r-r.l,h=r.b-r.t,hSet=(k==='h');
+    if(w>0&&h>0&&sizeArLocked(a)){
+      if(hSet) w=w*(val/h); else {h=h*(val/w);hSet=true;}
+    }
+    if(k==='w') w=val; else h=val;
+    a.w=w;
+    if(!autoTall(a)) a.h=h;
+    else if(a.k==='text'&&hSet) a.fh=Math.round(h*100)/100;
+    anchorSet(a,r.l,r.t,w,h);
+  }
+  /* One write, whichever field you typed in. With several selected, each
+     is given the number, as each is given an angle; a complete group is
+     moved as one (arrangeRects), by the member the field describes. A
+     tied caption goes with its figure either way. */
   function sizePaneWrite(k,mm){
     var a=sizeSubject(); if(!a||lockedAll(a)) return;
     var s=pres.slides[cur];
     var layer=stage.querySelector('.annot-layer');
-    var r=sizeRect(a);
-    var w=r.r-r.l,h=r.b-r.t,x=r.l,y=r.t,hSet=false;
-    var horiz=(k==='w'||k==='x');
-    var val=mmPct(mm,horiz);
+    var horiz=(k==='w'||k==='x'),val=mmPct(mm,horiz);
     if(!isFinite(val)) return;
+    var caps=[];
     if(k==='x'||k==='y'){
       if(pinned(a)) return;
-      if(k==='x') x=val; else y=val;
-    } else if(k==='w'){
-      if(!(val>0)) return;
-      /* a locked shape keeps its shape here too -- typing a width that
-         letterboxes the picture is the bug this task is about */
-      if(w>0&&h>0&&sizeArLocked(a)){h=h*(val/w);hSet=true;}
-      w=val;
+      arrangeRects().forEach(function(u){
+        var m=(u.members||[]).filter(function(x){return x.a===a;})[0]||u;
+        /* an object's own corner, not that of the outline round it turned */
+        var by=val-(horiz?(m.b||m.r).l:(m.b||m.r).t);
+        placeAt(u,u.r.l+(horiz?by:0),u.r.t+(horiz?0:by));
+      });
     } else {
-      /* a text box's height is typed as the handles drag it (a.fh) */
       if(!(val>0)) return;
-      if(w>0&&h>0&&sizeArLocked(a)) w=w*(val/h);
-      h=val;hSet=true;
+      var each=dropTiedCaptions(s,selIdxs());
+      caps=each.map(function(i){return capHold(layer,s,i);});
+      each.forEach(function(i){
+        if(s.annots[i]) sizeOne(s.annots[i],k,val);});
     }
-    /* a text box's width is written only when it was typed: measured, it
-       is a whole number of pixels, and moving the box crept it wider */
-    if(a.k!=='text'||k==='w'||hSet) a.w=w;
-    if(!autoTall(a)) a.h=h;
-    else if(a.k==='text'&&hSet) a.fh=Math.round(h*100)/100;
-    anchorSet(a,x,y,w,h);
     /* quiet while typing, with one undo entry when the field is left */
     markDirty(true);
     geoWrote=true;
-    if(layer){renderAnnots(layer,s);paintSel(layer);}
+    if(layer){
+      capsFollow(layer,s,caps);
+      renderAnnots(layer,s);paintSel(layer);
+    }
     sizePaneSync();
   }
   function toggleAspectLock(v){
     var s=pres.slides[cur];
     var idxs=selIdxs().filter(function(i){return typeof i==='number';});
     if(!idxs.length){toast('Select an object first');return;}
-    var a0=(s.annots||[])[idxs[0]];
+    /* the opposite of what the button shows, which is the primary's */
+    var a0=(s.annots||[])[typeof selAnnot==='number'?selAnnot:idxs[0]];
     var on=(v===undefined)?!arHeld(a0):!!v;
     var layer=stage.querySelector('.annot-layer');
     var lr=layer?layer.getBoundingClientRect():null;
@@ -4137,7 +4346,7 @@
         if(e.key!=='ArrowUp'&&e.key!=='ArrowDown') return;
         e.preventDefault();
         rot.value=String(rotStep(parseFloat(rot.value)||0,
-          e.key==='ArrowUp'?1:-1,e.shiftKey));
+          e.key==='ArrowUp'?1:-1,e.shiftKey,e.altKey));
         rot.dispatchEvent(new Event('input',{bubbles:true}));
       });
       rot.addEventListener('input',function(){

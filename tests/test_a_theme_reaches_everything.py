@@ -778,7 +778,7 @@ def test_a_chart_series_picked_in_the_pane_is_the_author_s():
     js = _code(_deck())
     assert "se.color=ci.value;se.own=1;" in js
     assert "if(s2){s2.color=ci.value;s2.own=1;}" in js
-    assert "if(own[se.name]){se.color=own[se.name];se.own=1;}" in js
+    assert "{se.color=o.color;se.own=1;}" in js
     assert "if(o.own){se.color=o.own;se.own=1;}" in js
     from junoview.notebook import deck_schema
     assert "`own`" in deck_schema.ANNOT_KINDS["chart"][1]

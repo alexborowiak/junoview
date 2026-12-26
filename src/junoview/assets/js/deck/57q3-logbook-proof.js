@@ -579,7 +579,7 @@
     new MutationObserver(function(){
       if(pane.hidden) lbProofClear(); else lbProofSoon(0);
     }).observe(pane,{attributes:true,attributeFilter:['hidden']});
-    pane.addEventListener('keydown',function(e){e.stopPropagation();});
+    pane.addEventListener('keydown',keysHeld);
     /* an undo or a redo changes the words with no typing: read again once
        it has been made */
     document.addEventListener('keydown',function(e){

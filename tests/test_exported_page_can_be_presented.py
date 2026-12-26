@@ -8,7 +8,7 @@ seams.
 
 from __future__ import annotations
 
-from helpers_js import lift_fn
+from helpers_js import lift_fn, run_fn
 from junoview import assets
 
 
@@ -49,3 +49,24 @@ def test_the_player_has_the_shows_keys_and_ends_cleanly():
     css = assets.deck_js()
     assert "'@media print{#jv-present,#jv-show{display:none!important;}}'" \
         in css
+
+
+def test_a_page_wider_than_the_window_is_zoomed_down_to_it():
+    js = "function go(win, steps){\n" + lift_fn(
+        assets.deck_js(), "htmlPageFit") + """
+      var on, r={style:{}, querySelectorAll:function(){
+        return [{offsetWidth:1280},{offsetWidth:900}];}};
+      var W={devicePixelRatio:1, document:{
+        getElementById:function(){return r;},
+        documentElement:{clientWidth:win}},
+        addEventListener:function(k,f){on=f;}};
+      htmlPageFit(W);
+      var out=[r.style.zoom];
+      steps.forEach(function(s){
+        W.document.documentElement.clientWidth=s[0];
+        W.devicePixelRatio=s[1]; on(); out.push(r.style.zoom);});
+      return out;
+    }"""
+    # fits, follows the window, and a browser zoom is left alone
+    got = run_fn(js, "go", [[1600, []], [664, [[1304, 1], [652, 2]]]])
+    assert got is None or got == [[""], ["0.5000", "", ""]]

@@ -91,7 +91,7 @@
   }
   settled(function(){idleDue=true;if(!holds) start();});
   window.__jvBuild='__JV_VERSION__';
-  window.__jvUpdateBar=function(){
+  window.__jvUpdateBar=function(says){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
     bar.setAttribute('role','status');
@@ -102,7 +102,8 @@
       +'border:1px solid var(--accent,#39a9c0);box-shadow:0 10px 30px var(--shadow,#0006);'
       +'font:13px var(--sans,system-ui,sans-serif);';
     var BTN='font:inherit;font-weight:600;padding:4px 11px;border-radius:7px;cursor:pointer;';
-    var text=document.createElement('span');text.textContent='A newer Junoview is available.';
+    var text=document.createElement('span');
+    text.textContent=says||'A newer Junoview is available.';
     var reload=document.createElement('button');reload.textContent='Reload';
     reload.style.cssText=BTN+'background:var(--accent,#39a9c0);'
       +'color:var(--on-accent,#06222b);border:1px solid var(--accent,#39a9c0);';
@@ -137,13 +138,23 @@
     window.addEventListener('resize',place);
     document.addEventListener('click',soon,true);
   };
+  /* A script of the page's own that did not arrive (a connection that
+     dropped) leaves buttons that answer nothing. MathJax and the like come
+     from elsewhere, and the page does without them. */
+  window.addEventListener('error',function(e){
+    var t=e.target;
+    if(t&&t.tagName==='SCRIPT'&&String(t.src).indexOf(location.origin+'/')===0)
+      window.__jvUpdateBar('Part of Junoview did not load.');
+  },true);
   window.addEventListener('beforeinstallprompt',function(e){
     e.preventDefault();window.__jvInstall=e;
   });
   if('serviceWorker' in navigator){
     var hadWorker=!!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange',function(){
-      if(!hadWorker) return;
+      /* a first visit's worker taking the page is no new build; the one
+         after it is, in a tab left open since */
+      if(!hadWorker){hadWorker=true;return;}
       window.__jvNewBuild=true;window.__jvUpdateBar();
     });
     /* The offline copy, in two halves. The service worker is registered

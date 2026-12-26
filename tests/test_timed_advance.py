@@ -127,6 +127,34 @@ def test_one_timer_is_still_the_only_one():
     assert "cur<prev&&!advFresh" in go
 
 
+def test_a_jump_arrives_at_the_slides_start_and_a_step_back_at_its_end():
+    """A number and Enter, Home, the map and a link go to a slide as it
+    begins; only stepping back shows it fully built."""
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    src = (
+        "var mode='view',cur=5,revealCount=3,advFresh=false,drawn=0;\n"
+        "function showEndSet(){} function presenterSync(){}\n"
+        "function autoArm(){} function renderSlide(){drawn++;}\n"
+        "function go(n){revealCount=(n<cur&&!advFresh)?4:0;cur=n;}\n"
+        + lift_fn(DECK, "goFresh")
+        + "\nvar out=[];goFresh(1);out.push([cur,revealCount,advFresh]);\n"
+        "revealCount=2;goFresh(1);out.push([cur,revealCount,drawn]);\n"
+        "goFresh(1);out.push([cur,revealCount,drawn]);\n"
+        "go(0);out.push([cur,revealCount]);\n"
+        "console.log(JSON.stringify(out));\n")
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "t.js"
+        p.write_text(src, encoding="utf-8", newline="\n")
+        r = subprocess.run(cmd + [str(p)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=60)
+    assert r.returncode == 0, r.stderr[:2000]
+    assert json.loads(r.stdout) == [
+        [1, 0, False], [1, 0, 1], [1, 0, 1], [0, 4]]
+
+
 def test_the_doors():
     for i in ("adv-s", "adv-b", "adv-click", "adv-scope", "pr-loop",
               "pr-loop-caret", "pr-loop-menu", "pl-auto", "talk-auto",

@@ -65,6 +65,9 @@ def repo(tmp_path):
     (root / "scratch").mkdir()
     (root / "scratch" / "tmp.ipynb").write_text(NB, encoding="utf-8")
     (root / "gone.ipynb").unlink()
+    cp = root / "analysis" / ".ipynb_checkpoints"
+    cp.mkdir()
+    (cp / "climate-checkpoint.ipynb").write_text(NB, encoding="utf-8")
     vcs._REPOS.clear()
     return root
 
@@ -89,6 +92,8 @@ def test_a_local_repository_is_listed_whole_new_files_included(repo):
     assert "README.md" in got and "analysis/model.py" in got
     # ignored and deleted files are not offered
     assert "scratch/tmp.ipynb" not in got and "gone.ipynb" not in got
+    # nor Jupyter's own copies of the notebooks
+    assert not [p for p in got if "checkpoint" in p]
 
 
 def test_only_what_can_be_opened_carries_a_fingerprint(repo):

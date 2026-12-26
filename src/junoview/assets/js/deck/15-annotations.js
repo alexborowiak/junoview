@@ -12,8 +12,15 @@
   var spotEl=null,spotHover=null;
   document.addEventListener('mousemove',function(e){
     if(mode!=='view'||deckEl.hidden) return;
-    spotHover=spotTarget(e);
+    spotHover={clientX:e.clientX,clientY:e.clientY};
   });
+  /* Z: what is under the pointer as the key goes down, so a slide that
+     came in under a still pointer counts too */
+  function spotUnder(){
+    if(!spotHover) return null;
+    return spotTarget({clientX:spotHover.clientX,clientY:spotHover.clientY,
+      target:document.elementFromPoint(spotHover.clientX,spotHover.clientY)});
+  }
   function closeSpot(){
     if(!spotEl) return;
     var el=spotEl;spotEl=null;
@@ -166,7 +173,15 @@
   function spotTarget(ev){
     var t=ev.target;
     if(!t||!t.closest) return null;
-    return t.closest('.an-item,.card,.figframe');
+    var hit=t.closest('.an-item,.card,.figframe');
+    if(hit||!t.closest('.slide')) return hit;
+    /* in the show a press goes through a slide's objects, to advance: the
+       one on top at that place is found by where it is */
+    return $$('.an-item[data-idx]',t.closest('.slide')).filter(function(el){
+      var r=el.getBoundingClientRect();
+      return !el.classList.contains('an-prebuild')
+        &&ev.clientX>=r.left&&ev.clientX<=r.right
+        &&ev.clientY>=r.top&&ev.clientY<=r.bottom;}).pop()||null;
   }
   function traceStep(st,k,g,multi,isHidden,spec,doRebuild){
     var box=document.createElement('div');
@@ -750,13 +765,16 @@
        renderAnnots in view mode; the layer is inert (pointer-events none,
        no .annot-layer class), so the editor cannot select into it. */
     var mm=mastOf(pres.slides[idx]);
-    if(mm&&mm.cmp){
+    if(mm&&(mm.cmp||mm.cmp2)){
       var msyn=mastSynth(mm);
       if(msyn){
         var ml=document.createElement('div');
         ml.className='slide-mast';
+        /* what is selected is on the slide, not in here */
+        var sa0=selAnnot,ss0=selSet;selAnnot=null;selSet=[];
         var m0=mode;mode='view';
-        try{renderAnnots(ml,msyn);}finally{mode=m0;}
+        try{renderAnnots(ml,msyn);}
+        finally{mode=m0;selAnnot=sa0;selSet=ss0;}
         slideEl.insertBefore(ml,slideEl.firstChild);
       }
     }
@@ -885,7 +903,9 @@
       pres.slides.push(emptySlide());
       cur=pres.slides.length-1;
       s=pres.slides[cur];
-      markDirty();
+      /* on the stand-in shown when there is no file, this is no edit: it
+         would keep a file nobody made */
+      if(deckFresh()) histReset(); else markDirty();
       renderFilm();
     }
     if(!s){
@@ -1127,6 +1147,9 @@
   function nextGrp(s){
     var mx=0;(s.annots||[]).forEach(function(x){
       if(typeof x.grp==='number'&&x.grp>mx) mx=x.grp;});
+    /* a number that still has a name and a colour kept for it is not given
+       to another group */
+    Object.keys(s.grpmeta||{}).forEach(function(k){if(+k>mx) mx=+k;});
     return mx+1;
   }
   /* build animations: items carrying a.anim reveal one step at a time during
@@ -1693,7 +1716,7 @@
   var SERIES_TIPS={
     from:'It arrives with that series and stays.',
     only:'It shows only while that series is the newest.',
-    until:'It shows from the start and goes when that series arrives.'};
+    until:'It shows from the start and goes when the next series arrives.'};
   /* an annot on this slide by its durable name. Slide-scoped on purpose:
      ensureOids de-duplicates within a slide only, so a chart dragged to
      another slide stops resolving here -- which is the fail-open case
@@ -2358,16 +2381,17 @@
        Objects pane's, so text and cell titles truncate shorter and the
        wording is terser (and, unlike there, a name wins for cells too).
        The why-a-name-wins comment lives on annotLabel. */
-    if(a.k==='text') return (a.text||'').trim().slice(0,16)||'Text';
+    if(a.k==='text'&&a.maths) return 'Equation';
+    if(a.k==='text') return labelCut(a.text,18)||'Text';
     if(a.name) return a.name;
     if(a.k==='rect') return a.shape?shpNameOf(a.shape):'Shape';
     if(a.k==='cell'){var it=a.ref&&resolveRef(a.ref);
-      return it&&it.title?it.title.slice(0,18):'Empty frame';}
+      return it&&it.title?labelCut(it.title,18):'Empty frame';}
     /* a code box by its first line, so two code boxes do not both read
        "item" in the Animation pane */
     if(a.k==='code')
-      return 'Code \u2014 '+((a.text||'').trim().split('\n')[0]
-        .slice(0,22)||'(empty)');
+      return 'Code \u2014 '+(labelCut((a.text||'').trim().split('\n')[0],22)
+        ||'(empty)');
     return annotLabel(a)||'Object';
   }
   function paintSel(layer){
@@ -2399,6 +2423,8 @@
     });
     /* and under a clone or a linked object, what it is linked to */
     if(typeof cmpChipPaint==='function') cmpChipPaint(layer);
+    /* a table's column edges, to be dragged */
+    tblGrips(layer);
     /* several selected items wear one frame, with handles for all of them */
     selFramePaint(layer);
     if(typeof miniSoon==='function') miniSoon();
@@ -2440,11 +2466,22 @@
      is maths, not a heading), applyLayout and the slide templates (a
      template already says what its boxes are), and paste (a pasted box
      keeps what it was copied as). */
+  /* What a table, an equation or a code box is typed at: `n` on a slide,
+     and on a poster the same share of the poster's own body or small type,
+     or a table's words would stand taller than the headings. */
+  function bornSize(style,n){
+    var sc=pres&&pres.scale&&pres.scale[style];
+    if(!(sc>0)||!pageOf().poster) return n;
+    return Math.round(n*sc/({body:3.9,small:2}[style])*100)/100;
+  }
   function textBorn(p0){
     var a={k:'text',x:p0.x,y:p0.y,w:0,h:0,text:'',size:3.9,bg:0};
     /* Plain text belongs to Body too: changing its default must affect
        the next box, not only boxes created through the type picker. */
     applyStyleTo(a,pendingStyle&&styleDef(pendingStyle)?pendingStyle:'body');
+    /* a style that says nothing of a fill leaves the box without one, as
+       a layout's boxes are */
+    if(a.bg==null) a.bg=0;
     /* in a logbook, the page's own words: their size, and no box behind */
     if(typeof isLogbook==='function'&&isLogbook()){
       var fl=null;
@@ -2553,7 +2590,7 @@
   var CROP_CLIP={
     round:'inset(0 round 14%)',
     ellipse:'ellipse(50% 50% at 50% 50%)',
-    circle:'circle(50% at 50% 50%)'};
+    circle:'circle(closest-side)'};
   Object.keys(CROP_POLY).forEach(function(k){
     CROP_CLIP[k]=polyClip(CROP_POLY[k],0,0,0,0);});
   function polyClip(pts,t,r,b,l){
@@ -2581,6 +2618,9 @@
     if(sh==='ellipse')
       return 'ellipse('+(w/2).toFixed(2)+'% '+(h/2).toFixed(2)+'% at '
         +(l+w/2).toFixed(2)+'% '+(t+h/2).toFixed(2)+'%)';
+    /* (a percent in circle() is of the box's diagonal, and would cut the
+       circle off at the shorter sides) */
+    if(sh==='circle'&&!(t||r||b||l)) return CROP_CLIP.circle;
     if(sh==='circle')
       return 'circle('+(Math.min(w,h)/2).toFixed(2)+'% at '
         +(l+w/2).toFixed(2)+'% '+(t+h/2).toFixed(2)+'%)';
@@ -4595,6 +4635,12 @@
          a look. */
       var sc=pres&&pres.scale&&pres.scale[k];
       if(sc>0) out.size=sc;
+      /* a caption is not larger than a logbook's own words */
+      else if(k==='caption'&&typeof isLogbook==='function'&&isLogbook()){
+        var fb=lbBodyOf(pres.slides[0]);
+        out.size=Math.min(lbPt(1.2),
+          Math.round((fb&&fb.size||LB_SIZE)*0.916*1000)/1000);
+      }
       if(over) Object.keys(over).forEach(function(p){out[p]=over[p];});
     });
     /* the family's own bookkeeping, never the parent's: a variation is
@@ -4891,12 +4937,12 @@
       if(wsid){
         var wi=linkSlideIdx(wsid);
         if(wi<0) toast('That link points at a slide that is no longer here');
-        else go(wi);
+        else goFresh(wi);
         return true;
       }
       if(wnum&&/^\d+$/.test(wnum)){
         var wat=slideAtNumber(+wnum);
-        if(wat>=0) go(wat);
+        if(wat>=0) goFresh(wat);
         else toast('There is no slide '+wnum+' in this presentation');
         return true;
       }
@@ -4922,7 +4968,7 @@
       toast('That link points at a slide that is no longer here');
       return true;      /* handled: it must not fall through and advance */
     }
-    go(i);
+    goFresh(i);
     return true;
   }
   function mdHref(u){
@@ -5158,8 +5204,7 @@
       var node=buildSlideNode(notesEdIdx,true);
       if(node){
         box.appendChild(node);
-        var k=Math.min((box.clientWidth||420)/960,
-          (box.clientHeight||240)/540);
+        var k=slideNodeK(node,box.clientWidth||420,box.clientHeight||240);
         node.style.transform='scale('+(k||0.4).toFixed(4)+')';
         node.style.flex='none';
       }

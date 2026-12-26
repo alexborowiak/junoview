@@ -195,6 +195,14 @@
       if(!files) return;
       files.after(pv);
     }
+    /* until a height is dragged, it takes what a short list leaves free */
+    if(!+fdpPref('pvh')){
+      var fl=$('#fdp-col>.fdp-files');
+      var free=ov.clientHeight-190-(fl?fl.getBoundingClientRect().bottom
+        -ov.getBoundingClientRect().top+ov.scrollTop:0);
+      if(free>180)
+        box.style.maxHeight=Math.round(Math.min(free,ov.clientHeight*.6))+'px';
+    }
     if(top) box.scrollTop=top;
     fdpPvRoom(ov,pv);
     /* a message already up does not stand on the buttons just drawn */

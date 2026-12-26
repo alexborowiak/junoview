@@ -27,7 +27,7 @@ PURE = ("jnColors", "jnColor", "jnIdOk", "jnLabelOf", "jnPad", "jnDueStr",
         "jnDayMs", "jnDayShift", "jnPropDefsNorm", "jnTypeNorm", "jnTypesNorm",
         "jnTypeIcons", "jnPropKinds", "jnTypesStart", "jnTypesFrom",
         "jnDtSources", "jnDtSource", "jnDtOf", "jnDtCan", "jnDtSetOp",
-        "jnDtSeed", "jnDtTos", "jnDtAny", "jnDtDays", "jnViewKinds",
+        "jnDtSeed", "jnDtEnd", "jnDtTos", "jnDtAny", "jnDtDays", "jnViewKinds",
         "jnViewsNorm", "jnTblLayNorm", "jnTblNorm")
 
 
@@ -125,6 +125,15 @@ def test_a_saved_view_keeps_dates_as_python_does():
             {"id": "x", "name": "Same day", "view": "dates", "dt": {"to": "-"}}]
     assert out == want
     assert note_views({"nviews": VIEWS}) == want
+
+
+@needs_js
+def test_a_note_with_no_end_has_none():
+    """What moving a bar writes as the end: nothing, where there was none."""
+    out = _run("var to={id:'due'};console.log(JSON.stringify(["
+               "jnDtEnd({props:{due:'2026-12-05'}},to),jnDtEnd({props:{}},to),"
+               "jnDtEnd({},to),jnDtEnd({props:{due:'2026-12-05'}},null)]));")
+    assert out == ["2026-12-05", "", "", ""]
 
 
 def test_dates_is_wired():

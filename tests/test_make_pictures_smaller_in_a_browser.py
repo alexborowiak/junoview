@@ -77,7 +77,7 @@ def test_webp_at_quality_one_is_exact_here(app):
 def test_make_pictures_smaller_from_file_size(app):
     pg = _page(app)
     was = _pics(pg)
-    pg.click("#dc-target")
+    pg.click("#dc-file")
     pg.wait_for_timeout(250)
     pg.click("#sv-size")
     pg.wait_for_selector("#fsz-dlg:not([hidden])")

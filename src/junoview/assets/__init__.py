@@ -103,6 +103,7 @@ DECK_PARTS = (
     "23d-cite-ui",
     "23e-ref-pane",
     "25-selecting",
+    "26-several-selected",
     "30-format-bar",
     "32-mini-toolbar",
     "35-arranging",

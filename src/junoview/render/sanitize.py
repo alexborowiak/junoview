@@ -65,7 +65,8 @@ def _url_ok(val: str) -> bool:
     if not m:
         return True                       # relative / fragment / query
     scheme = m.group(1).lower()
-    if scheme in ("http", "https", "mailto", "tel"):
+    # attachment: a picture the notebook holds itself (items.with_attachments)
+    if scheme in ("http", "https", "mailto", "tel", "attachment"):
         return True
     return v.lower().startswith("data:image/")
 
@@ -95,6 +96,11 @@ class _HtmlSanitizer(html.parser.HTMLParser):
         kept = []
         for k, v in attrs:
             k = k.lower()
+            if k in ("id", "name") and v and not re.search(r"\s", v):
+                # where a link in the notebook goes; not an id of the
+                # page's, which it could take from a control
+                kept.append(f' data-jvid="{html.escape(v, quote=True)}"')
+                continue
             if k not in _ALLOWED_ATTRS or k.startswith("on"):
                 continue
             v = v or ""

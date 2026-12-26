@@ -22,7 +22,8 @@
         numbers. */
   var CMD_ALIASES={
     'fmt-txcol-btn':'eye dropper eyedropper pipette colour picker color '
-      +'hex rgb text colour text color font colour font color',
+      +'hex rgb text colour text color font colour font color highlighter '
+      +'highlight marker',
     'fmt-fillcol-btn':'eye dropper eyedropper pipette colour picker color '
       +'hex rgb fill colour shading shape fill background colour '
       +'highlight box',
@@ -86,6 +87,11 @@
       +'paragraph tab sub point sub bullet',
     'fmt-outdent':'decrease list level decrease indent promote outdent '
       +'paragraph shift tab',
+    'fmt-bigger':'font size text size make text bigger larger grow '
+      +'increase',
+    'fmt-smaller':'font size text size make text smaller shrink decrease '
+      +'reduce',
+    'fmt-al-center':'center text centre text middle',
     'fmt-bullets':'bullets bullet points dot points unordered list',
     'fmt-numbers':'numbering numbered list ordered list auto number',
     'fmt-cmp-link':'link objects match size match style linked objects',
@@ -151,7 +157,11 @@
       +'bottom auto hide auto-hide navigator',
     'rbn-layouts':'ribbon layouts arrangement customise customize ribbon '
       +'toolbar layout',
-    'zoom-val':'zoom fit to window fit page zoom level',
+    'zoom-val':'zoom in zoom out fit to window fit page zoom level bigger '
+      +'smaller closer',
+    /* (its words carry the browser's own spelling marks) */
+    'dsg-alltext':'spell check spelling typos words proofread',
+    'fmt-align-btn':'align distribute space evenly line up',
     'hm-newslide':'insert new slide add slide',
     'hm-dupslide':'duplicate slide copy slide',
     'hm-delslide':'delete slide remove slide',
@@ -218,8 +228,8 @@
     /* The File rows have no verbs ("Open a presentation..." is
        "Presentation..." under the heading "open"), so the words people
        still type find them. */
-    'mi-open':'open presentation library recent',
-    'mi-load':'open junoview file',
+    'mi-open':'open presentation library recent junoview file powerpoint '
+      +'pptx import',
     'mi-review':'export for review markdown md',
     'mi-tex':'export latex tex overleaf journal template article ',
     'mi-html':'export standalone html web page',
@@ -270,13 +280,16 @@
     'sv-size':'file size how big megabytes mb kb weight large smaller '
       +'shrink pictures written once',
     'mi-live':'live share collaborate together server link passcode',
-    'deck-howto':'how to use help docs documentation',
+    'deck-howto':'how to use help docs documentation keyboard shortcuts '
+      +'keys hotkeys',
+    'deck-scheme':'dark mode light mode dark theme light theme change theme '
+      +'colour scheme color scheme appearance night',
+    'rbn-guides':'tour tutorial learn lesson getting started',
     'pr-talk':'talk settings before presenting',
     'pr-tap':'click to enlarge figures zoom',
     'pl-tap':'click to enlarge figures zoom',
     'pl-trace':'show code trail',
     'hm-lay-give':'copy layout to slides give layout',
-    'mi-import-pptx':'open powerpoint import pptx',
     /* what Overleaf and LaTeX call it, and what Word calls it */
     'mi-parts':'parts include input subfile master document linked '
       +'presentations chapters combine talks join decks',
@@ -363,6 +376,8 @@
   var CMD_NEED_BY_ID={'fmt-captie':'Select a picture and a text box first',
     'fmt-capnum':'Select a caption first','fmt-capuntie':'Select a caption first',
     'fmt-capref':'Select a text box first','fmt-pin':'Select one object first'};
+  var CMD_NEED_GRPS='.rbn-anim,.rbn-exit,.rbn-mop,.rbn-focus,.rbn-motion,'
+    +'.rbn-timing';
   /* the kind a hidden ribbon control is for, from showFmt's own table */
   function cmdNeedOf(b){
     if(typeof FMT_KINDS==='undefined') return '';
@@ -371,10 +386,16 @@
         if(h.hidden) return CMD_NEED_BY_ID[b.id];
       return '';
     }
+    /* an animation is greyed with nothing selected, and so is Paint style:
+       looked for by name, each is found, with what to do first */
+    if(b.disabled&&!selIdxs().length
+       &&((kindHere()==='deck'&&b.closest(CMD_NEED_GRPS))
+        ||(cmdOnSlide()&&b.id==='hm-copylook'))) return 'Select an object first';
     var gov=fmtGovernedSet();
     for(var a=b;a&&a!==document.body&&a.id!=='edit-tools';a=a.parentNode){
       if(!(a.id&&gov['#'+a.id])) continue;
-      if(!a.hidden) return '';
+      /* (shown itself, it can still be in a row that is put away) */
+      if(!a.hidden) continue;
       var ks=(FMT_KINDS['#'+a.id]||'').split(' ').filter(Boolean);
       var s0=pres.slides[cur],sel=selIdxs();
       if(!sel.length) return ks.length?cmdNeedSay(ks):'Select an object first';
@@ -444,9 +465,11 @@
     var c=b.cloneNode(true);
     $$('kbd,.rbn-foldval,.fx-val',c).forEach(function(n){n.remove();});
     var t=c.textContent.replace(/[▾▴]/g,' ').replace(/\s+/g,' ').trim();
-    if(!t) t=b.getAttribute('aria-label')||'';
-    if(!t&&b.title) t=b.title.split(/ — |\. /)[0];
-    return t.replace(/…$/,'').trim();
+    /* a sign on it (B, x2, A+) or only an icon: its name for a screen
+       reader, or the start of its tip */
+    if(t.length<3) t=b.getAttribute('aria-label')
+      ||(b.title||'').split(/ — |[.:] | \(/)[0]||t;
+    return t.replace(/\s+/g,' ').replace(/…$/,'').trim();
   }
   /* a control the selection has put away is not a command right now; a
      group hidden because its tab is not showing, or a door that is
@@ -490,6 +513,14 @@
     }
     return '';
   }
+  /* a row of a ribbon menu is found under the button that opens it:
+     "Automatic" is Layout › Hyphenation, which its group's name (Page)
+     does not say */
+  function cmdDoorOf(b){
+    var m=b.closest('.dc-menu'),d=m&&m.parentNode&&m.parentNode.querySelector
+      ?m.parentNode.querySelector('button[aria-haspopup]'):null;
+    return d&&!m.contains(d)&&!d.classList.contains('tx-caret')?cmdLabel(d):'';
+  }
   /* A control this kind of file has none of: a logbook's paragraph styles
      in a presentation, a slide's layouts in a logbook. The ribbon puts its
      group away (57g kindHides), and it is no command here either, live or
@@ -510,11 +541,12 @@
       seen.push(b);
       /* one command with two doors on the ribbon (a logbook's
          Cross-reference on Insert and on References) is listed once:
-         the same words and the same icon */
+         the same words with the same icon or the same tip */
       var icn=b.querySelector&&b.querySelector('[data-ic]');
       var ic=icn?icn.getAttribute('data-ic'):'';
-      if(tab&&ic&&out.some(function(o){
-        return o.tab&&o.ic===ic&&o.lab===lab.toLowerCase();})) return;
+      if(tab&&out.some(function(o){
+        return o.tab&&o.lab===lab.toLowerCase()&&((ic&&o.ic===ic)
+          ||(b.title&&o.el.title===b.title));})) return;
       /* a gallery tile's data-find is the words people use for it:
          "lightbulb" finds the Idea icon */
       var hay=(lab+' '+(b.title||'')+' '+where+' '
@@ -537,14 +569,18 @@
       if(!(b.id||c.contains('fx-tile')||c.contains('dc-mi'))) return;
       var g=cmdGroupOf(b);
       if(cmdOtherKind(b,g)) return;
+      /* (the Animation panel's own, which only slides have) */
+      var pan=!!g&&g.getAttribute('data-tab')==='panel';
+      if(pan&&kindHere()!=='deck') return;
       var tab=g&&g.getAttribute('data-tab');
       if(up&&tab!=='folder'&&!(g&&g.id==='pr-folder')) return;
       var tb=tab&&$('#rbn-tab-'+tab);
-      var where=(tb?tb.textContent.replace(/\s+/g,' ').trim():'Ribbon')
-        +(g?' › '+rbnGroupName(g):'');
+      var where=(tb?tb.textContent.replace(/\s+/g,' ').trim()
+        :pan?'Animation panel':'Ribbon')
+        +(g?' › '+(cmdDoorOf(b)||rbnGroupName(g)):'');
       if(!cmdLive(b)){
         /* put away by the selection: greyed, saying what to select */
-        var nd=cmdNeedOf(b),nl=nd&&cmdLabel(b);
+        var nd=!cmdOnNotes()&&cmdNeedOf(b),nl=nd&&cmdLabel(b);
         if(nl&&nl.length>1&&seen.indexOf(b)<0){
           seen.push(b);needs.push({el:b,label:nl,where:where,tab:tab,g:g,
             need:nd,lab:nl.toLowerCase(),
@@ -558,20 +594,30 @@
     $$('#dc-menu .dc-mi').forEach(function(b){
       var h=cmdHeadOf(b);
       add(b,'File'+(h?' \u203a '+h:''),null,null);});
-    if(!up&&!kindHides($('#dc-play'))) $$('#play-menu .dc-mi').forEach(function(b){
-      var h=cmdHeadOf(b);
-      add(b,'Present ▾'+(h?' \u203a '+h:''),null,null);});
-    ['#dc-save','#dc-play','#dc-undo','#dc-redo','#rbn-search-adv']
-      .forEach(function(id){add($(id),'Top bar',null,null);});
-
-    /* the zoom, in the tab row */
-    if(!up) add($('#zoom-val'),'Tab row',null,null);
+    if(!up&&!cmdOnNotes()&&!kindHides($('#dc-play')))
+      $$('#play-menu .dc-mi').forEach(function(b){
+        var h=cmdHeadOf(b);
+        add(b,'Present ▾'+(h?' \u203a '+h:''),null,null);});
+    ['#dc-save','#dc-play','#rbn-search-adv','#rbn-guides']
+      .forEach(function(id){
+        if(id==='#dc-play'&&cmdOnNotes()) return;   /* notes have no show */
+        add($(id),'Top bar',null,null);});
+    ['#dc-undo','#dc-redo'].forEach(function(id){
+      var b=$(id); if(!b) return;
+      add(b,'Bottom bar',null,null);
+      /* greyed where there is nothing to take back, so that Enter never
+         runs the next command found ("undo" finds Clear all output too) */
+      if(b.disabled) needs.push({el:b,label:cmdLabel(b),where:'Bottom bar',
+        need:'Nothing to '+cmdLabel(b).toLowerCase(),plain:1,
+        lab:cmdLabel(b).toLowerCase(),hay:cmdLabel(b).toLowerCase()});
+    });
+    if(!up) add($('#zoom-val'),'Bottom bar',null,null);
     /* the open files' layout controls, on the list */
     ['#ot-files-side','#pr-files-top'].forEach(function(id){
       add($(id),'Open files',null,null);});
-    /* Open, on the same list */
-    ['#ot-plus','#pr-plus'].forEach(function(id){
-      add($(id),'Open files',null,null);});
+    /* Open, on the same list: one of the two that wear it */
+    var op=$('#ot-plus');
+    add(op&&cmdLive(op)?op:$('#pr-plus'),'Open files',null,null);
     /* the right-click menu's rows, then what wants a selection; a greyed
        control only where no live one has its name */
     cmdCtxIndex(out);
@@ -659,8 +705,17 @@
   function cmdMatch(q,idx){
     var words=q.toLowerCase().split(/\s+/).filter(Boolean);
     if(!words.length) return [];
+    /* "add a table" is Insert's Table: the small words name nothing, and
+       what is added or made is inserted, or new */
+    var said=words.filter(function(w){
+      return !/^(a|an|the|to|my|of|how|i)$/.test(w);});
+    if(said.length) words=said;
+    var phrase=words.join(' ');
+    function says(c,w){
+      return c.hay.indexOf(w)>=0||(/^(add|make|create)$/.test(w)
+        &&/\b(insert|new)\b/.test(c.hay));}
     var hits=idx.filter(function(c){
-      return words.every(function(w){return c.hay.indexOf(w)>=0;});});
+      return words.every(function(w){return says(c,w);});});
     /* a typo, when the words as typed find little */
     if(hits.length<4){
       idx.forEach(function(c){
@@ -677,15 +732,22 @@
       words.forEach(function(w){
         if(c.lab.indexOf(w)>=0) s+=10;
         if(c.where.toLowerCase().indexOf(w)>=0) s+=2;});
+      /* its own words, side by side as typed: "copy slide" */
+      if(words.length>1&&c.hay.indexOf(phrase)>=0) s+=15;
       if(c.fuzzy) s-=50;   /* below every word as typed */
       return s;
     }
+    /* the one with that very name first, greyed or not: no live command
+       has the name of a greyed one */
+    var q1=q.toLowerCase().trim();
     hits.sort(function(a,b){
-      return (a.need?1:0)-(b.need?1:0)||score(b)-score(a);});
+      return (b.lab===q1?1:0)-(a.lab===q1?1:0)
+        ||(a.need?1:0)-(b.need?1:0)||score(b)-score(a);});
     var live=hits.filter(function(c){return !c.need;}).slice(0,12);
     var dim=hits.filter(function(c){return c.need;})
       .slice(0,Math.max(2,Math.min(4,12-live.length)));
-    return live.concat(dim);
+    return dim.length&&dim[0].lab===q1
+      ?[dim[0]].concat(live,dim.slice(1)):live.concat(dim);
   }
   /* the tab it is on, a folded door opened, the control pressed and
      outlined for a moment */
@@ -694,8 +756,9 @@
     cmdRecentNote(c);
     /* greyed: what to select, and where the command then is */
     if(c.need){
-      toast(c.need+(c.ctx?' — then right-click it: '+c.label
-        :' — '+c.label+' is on '+c.where));
+      toast(c.plain?c.need:c.need+(c.ctx?' — then right-click it: '+c.label
+        :' — '+c.label+' is '
+          +(c.where.indexOf('Animation panel')?'on ':'in the ')+c.where));
       return;
     }
     if(c.ctx){
@@ -773,7 +836,10 @@
       list.appendChild(r);
     });
     /* and the words in the slides, and in the project's other files */
-    if(q){list.appendChild(cmdFindRow(q));cmdProjRows(list,q);}
+    if(q){
+      if(!cmdOnFiles()) list.appendChild(cmdFindRow(q));
+      cmdProjRows(list,q);
+    }
     var rr=inp.getBoundingClientRect();
     list.style.top=Math.round(rr.bottom+4)+'px';
     list.style.left=Math.round(Math.max(8,
@@ -796,7 +862,19 @@
   function cmdOnNotes(){
     return typeof isNotesPage==='function'&&isNotesPage();
   }
+  /* On File control the words are the project's: the rows below find them
+     in its files. Find & replace is of the file behind the page, out of
+     sight, so it is not offered there. */
+  function cmdOnFiles(){
+    return typeof histOnFiles==='function'&&histOnFiles();
+  }
   function cmdFindWords(q){
+    if(cmdOnFiles()){
+      var fi=$('#rbn-search-in');
+      if(fi){fi.focus();fi.value=q||'';
+        fi.dispatchEvent(new Event('input',{bubbles:true}));}
+      return;
+    }
     if(cmdOnNotes()&&typeof jnPageFind==='function'&&jnPageFind(q)) return;
     if(window.SemDeckFind) window.SemDeckFind(q);
   }
@@ -831,8 +909,10 @@
         .forEach(function(k){var f=d.flows[k];
           if(f) parts.push(f.html||f.text||'');});
       (d.cards||[]).forEach(function(c){
-        parts.push((c.title||'')+' '+(c.html||c.text||''));});
-      list.push({key:'d:'+m.deck,deck:1,name:binderShort(bn,m),
+        if(c.bin) return;
+        parts.push((c.title||'')+' '+(c.html||c.text||'')
+          +(c.items||[]).map(function(i){return ' \n '+(i.t||'');}).join(''));});
+      list.push({key:'d:'+m.deck,deck:1,kind:presKind(d),name:binderShort(bn,m),
         text:cmdPlainOf(parts.join(' \n '))});
     });
     (b.files||[]).forEach(function(f){
@@ -859,7 +939,8 @@
     hits.slice(0,8).forEach(function(h){
       var r=document.createElement('button');
       r.type='button';r.className='rbn-search-row rbn-search-file';
-      r.innerHTML=bic(h.f.deck?'present':'text')||bic('find');
+      r.innerHTML=(h.f.kind&&kindIconOf(h.f.kind))
+        ||bic(h.f.deck?'present':'text')||bic('find');
       var t=document.createElement('span');t.className='rbn-search-t';
       var nm=document.createElement('b');nm.textContent=h.f.name;
       t.appendChild(nm);

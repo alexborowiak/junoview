@@ -25,8 +25,8 @@
          that shows them (a Done column's).
        Which columns: jnPref('board'): 'color', 'type' or
          'f:<type>:<field>'. With none chosen, or one that is gone: the
-         first choice field of the type the board shows, else of the first
-         type a shown note is of, else the colours. A field's columns hold
+         first choice field of the type the board shows, else of the type
+         most of the shown notes are of, else the colours. A field's columns hold
          that type's notes only. */
   /* A page's columns, checked: forty boards, sixty columns each, and of a
      column only what it may keep. Pure; null when nothing is. */
@@ -123,8 +123,9 @@
     var ch=jnKbChoices(page);
     if(shownType) ch=ch.filter(function(c){return c.type.id===shownType;});
     var hit=ch.filter(function(c){return c.key===key;})[0]
-      ||ch.filter(function(c){return shownType||items.some(function(x){
-        return x.note.type===c.type.id;});})[0]
+      ||(shownType?ch[0]:ch.reduce(function(a,c){
+        var n=items.filter(function(x){return x.note.type===c.type.id;}).length;
+        return n>a.n?{n:n,c:c}:a;},{n:0,c:null}).c)
       /* (design pass 5: a page with no notes yet starts as a task board) */
       ||(!items.length?ch.filter(function(c){return c.key==='f:task:status';})[0]:null);
     return hit?{key:hit.key,type:hit.type,prop:hit.prop}:{key:'color'};

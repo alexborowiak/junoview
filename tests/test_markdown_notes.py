@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 
 from helpers import _note_notebook
+from junoview.notebook import parse_notebook
 from junoview.render.markdown import md_to_html
 from junoview.render.sanitize import _sanitize_html
 from junoview.server.notebook_edit import insert_note_cell
@@ -171,6 +172,14 @@ def test_insert_note_cell_lands_after_the_cards_cells():
     assert _i4 == 3
     _r5, _i5, _ = insert_note_cell(_note_notebook(), "nope", "x")
     assert _i5 == 3
+    # cells without ids (older notebooks): found by its place
+    nb = {"nbformat": 4, "nbformat_minor": 4, "metadata": {}, "cells": [
+        {"cell_type": "markdown", "metadata": {}, "source": f"note {n}"}
+        for n in range(3)]}
+    first = next(i for s in parse_notebook(nb).sections for i in s.items)
+    _r6, _i6, _ = insert_note_cell(
+        nb, first.anchor or first.item_id, "x")
+    assert _i6 == 1
 
 
 def test_notes_are_a_deliberately_small_markdown(out):
@@ -347,7 +356,7 @@ def test_the_presenter_view_reads_the_notes_as_markdown(out):
     Same notesHtml as the editor previews, so the two cannot disagree
     about what a note says.
     """
-    assert "if(nt) nt.innerHTML=(sl.notes||'').trim()" in out
+    assert "      nt.innerHTML=(sl.notes||'').trim()\n" in out
     assert "?notesHtml(sl.notes)" in out
     assert "'.jvp-notes ul,.jvp-notes ol{" in out
 

@@ -83,15 +83,18 @@
         x=hit+1;
       });
       for(;x<del.length;x++) rows.push({k:'-',t:del[x].t});
-      if(p[0]<A.length) rows.push({k:'=',t:A[p[0]].t,at:B[p[1]].i});
+      if(p[0]<A.length) rows.push({k:'=',t:A[p[0]].t,at:B[p[1]].i,
+        look:A[p[0]].f===B[p[1]].f?0:1});
       i=p[0]+1;j=p[1]+1;
     });
     return rows;
   }
-  /* how many words the rows put in and took out: {ins, del} */
+  /* how many words the rows put in and took out, and how many paragraphs
+     have the same words with another look: {ins, del, look} */
   function hwCount(rows){
-    var c={ins:0,del:0};
+    var c={ins:0,del:0,look:0};
     rows.forEach(function(r){
+      if(r.look) c.look++;
       if(r.k==='+') c.ins+=hwWordsIn(r.t);
       else if(r.k==='-') c.del+=hwWordsIn(r.t);
       else if(r.k==='~') r.runs.forEach(function(x){
@@ -107,6 +110,8 @@
     if(c.ins) bits.push(c.ins+(c.ins===1?' word':' words')+' put in');
     if(c.del) bits.push(c.del+(bits.length?'':(c.del===1?' word':' words'))
       +' taken out');
+    if(c.look) bits.push('the look of '+c.look
+      +(c.look===1?' paragraph':' paragraphs')+' changed');
     return bits.join(', ');
   }
   /* a version's running text, a section at a time: [{key, paras: [{t,
@@ -118,7 +123,9 @@
       var out=[];
       ps.forEach(function(p,i){
         var t=paraPlain(p.h).split(LB_WC_ZW).join('').replace(/\s+/g,' ').trim();
-        if(t) out.push({t:t,i:i});
+        if(t) out.push({t:t,i:i,f:JSON.stringify(p,function(k,v){
+          return k==='lbl'?undefined
+            :typeof v==='string'?v.split(LB_WC_ZW).join(''):v;})});
       });
       return {key:s.key,paras:out};
     });
@@ -127,11 +134,11 @@
      ins, del}, the sections in the newer one's order and then the ones it
      no longer has */
   function hwDiff(older,newer){
-    var A=hwSections(older),B=hwSections(newer),seen={},D={secs:[],ins:0,del:0};
+    var A=hwSections(older),B=hwSections(newer),seen={},D={secs:[],ins:0,del:0,look:0};
     function add(key,rows,gone){
       var c=hwCount(rows);
-      D.ins+=c.ins;D.del+=c.del;
-      D.secs.push({key:key,gone:gone,rows:rows,ins:c.ins,del:c.del});
+      D.ins+=c.ins;D.del+=c.del;D.look+=c.look;
+      D.secs.push({key:key,gone:gone,rows:rows,ins:c.ins,del:c.del,look:c.look});
     }
     B.forEach(function(s){
       var was=null;
@@ -151,7 +158,7 @@
   function hwDraw(host,D,go){
     var many=D.secs.length>1;
     D.secs.forEach(function(S){
-      if(!S.ins&&!S.del) return;
+      if(!S.ins&&!S.del&&!S.look) return;
       if(many){
         var h=document.createElement('div');h.className='hw-sec';
         h.textContent=(S.key?(typeof secName==='function'?secName(S.key):S.key)
@@ -167,9 +174,14 @@
         same=0;
       }
       S.rows.forEach(function(r){
-        if(r.k==='='){same++;return;}
+        if(r.k==='='&&!r.look){same++;return;}
         gap();
         var p=document.createElement('p');p.className='hw-p';
+        if(r.look){
+          var lk=document.createElement('span');lk.className='hw-same';
+          lk.textContent='New look: ';
+          p.appendChild(lk);
+        }
         (r.k==='~'?r.runs:[[r.k,r.t]]).forEach(function(x){
           var e=document.createElement(x[0]==='+'?'ins':x[0]==='-'?'del':'span');
           e.textContent=x[1];

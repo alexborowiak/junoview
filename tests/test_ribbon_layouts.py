@@ -451,9 +451,11 @@ def test_escape_empties_the_filter_before_it_closes_the_gallery(out):
     assert "rbnGalleryClose();" in body
     # the input keeps only the job it can actually do: not letting the
     # deck's own shortcuts fire while you type
-    j = out.index("gfind.addEventListener('keydown'")
-    assert "e.stopPropagation();" in out[j:j + 80]
-    assert "Escape" not in out[j:j + 80]
+    assert "gfind.addEventListener('keydown',keysHeld);" in out
+    j = out.index("function keysHeld(e){")
+    held = out[j:out.index("\n  }", j)]
+    assert "e.stopPropagation();" in held
+    assert "Escape" not in held
 
 
 # ---------------------------------------------------------------------------

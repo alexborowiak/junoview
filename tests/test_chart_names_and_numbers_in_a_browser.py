@@ -81,10 +81,13 @@ def test_the_names_are_whole_where_there_is_room(open_deck, ct):
     assert "South east" in words
     assert "Yorkshire and" in got and "the Humber" in got, got
     assert pg.evaluate(CLASH) == []
-    # no room: as they were, cut at nine
+    # no room for every name: every second or third, cut short, none over
+    # its neighbour
     pg.evaluate("SemApp.deckGo(1)")
     pg.wait_for_timeout(500)
-    assert pg.evaluate(WORDS)[:2] == ["Category…", "Category…"]
+    got = pg.evaluate(WORDS)
+    assert 3 < len(got) < 12 and all(w.startswith("Category") for w in got)
+    assert pg.evaluate(CLASH) == []
     # short ones are as they were
     pg.evaluate("SemApp.deckGo(2)")
     pg.wait_for_timeout(500)

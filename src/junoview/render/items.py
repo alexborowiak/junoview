@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import html
 import json
+import re
+import urllib.parse
 
 # card chrome calls the icon helper directly (rather than emitting
 # <i data-ic> tokens) so these fragments are finished markup on every
@@ -16,13 +18,13 @@ import json
 # Pyodide bridge and the widget — with branding.py still the single
 # source of the artwork (see the icon-set comment there)
 from ..branding import icon_svg as _ic
-from ..notebook.deck_pack import script_safe
+from ..notebook.deck_pack import escape_surrogates, script_safe
 from ..notebook.model import Document, Item, Section
 from ..notebook.outputs import as_text, render_outputs
 from ..notebook.repo_trace import card_imports
 from .graph import build_graph_svg
 from .highlight import highlight_python
-from .markdown import _MD_HTMLBLOCK_RE, _md_with_headings, md_to_html
+from .markdown import _MD_HTMLBLOCK_RE, md_to_html
 from .maths import math_attr
 
 _BADGE = {
@@ -198,7 +200,9 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
     body = out_html
     htmlsrc = ""
     if item.is_note:
-        body = f'<div class="note">{md_to_html(item.caption)}</div>'
+        body = ('<div class="note">'
+                f'{with_attachments(md_to_html(item.caption), item.attachments)}'
+                '</div>')
         # a note with no real heading gets no title row
         if item.title.strip().lower() == "note":
             kclass += " note-untitled"
@@ -463,7 +467,7 @@ def render_varpanel(doc: Document) -> str:
     return (
         f'<div class="varpanel"{attr} hidden>'
         '<div class="var-controls">'
-        '<input class="var-filter" type="search" placeholder="filter" '
+        '<input class="var-filter" type="search" placeholder="Filter" '
         'aria-label="Filter variables by name">'
         '<div class="var-order" role="group" aria-label="Arrange variables">'
         '<button class="varord-btn active" data-vorder="order" '
@@ -483,8 +487,10 @@ def render_sections(doc: Document) -> str:
         cards = "".join(render_item(it, sid, s.title) for it in s.items)
         eyebrow = f'section {s.number}' if s.number else 'section'
         title = html.escape(s.title)
+        names = (f' data-jvid="{html.escape(" ".join(s.names))}"'
+                 if s.names else "")
         sections_html.append(
-            f'<section class="section sec-l{s.level}" id="sec-{sid}" '
+            f'<section class="section sec-l{s.level}" id="sec-{sid}" {names}'
             f'data-sec="{sid}" data-level="{s.level}">'
             f'<div class="sectionhead sectionhead-l{s.level}"'
             f'{math_attr(title)}>'
@@ -537,7 +543,8 @@ def deck_payload(doc: Document) -> str:
     # titled with one) puts the parser where the block's own end tag is not
     # one. script_safe is the one escape a saved file's data has (as in
     # page.py).
-    return script_safe(json.dumps(payload, ensure_ascii=False))
+    return script_safe(escape_surrogates(
+        json.dumps(payload, ensure_ascii=False)))
 
 
 def payload_item(s: Section, it: Item) -> dict:
@@ -652,7 +659,10 @@ def render_raw(nb: dict, outputs_by_idx: dict[int, list] | None = None,
         ctype = cell.get("cell_type")
         source = as_text(cell.get("source", ""))
         if ctype == "markdown":
-            parts.append(render_raw_md(source))
+            parts.append(render_raw_md(source, cell.get("attachments")))
+        elif ctype == "raw" and source.strip():
+            parts.append('<div class="rawcell"><span class="rawtag">raw</span>'
+                         f'<pre class="code">{html.escape(source)}</pre></div>')
         elif ctype == "code":
             n = cell.get("execution_count")
             # nbformat types this int|null, but this reader is lenient about
@@ -682,10 +692,31 @@ def render_raw(nb: dict, outputs_by_idx: dict[int, list] | None = None,
     return "".join(parts) or '<p class="rawempty">Empty notebook.</p>'
 
 
-def render_raw_md(source: str) -> str:
+_ATTACHED_RE = re.compile(r'src="attachment:([^"]+)"')
+
+
+def with_attachments(markup: str, attached: dict | None) -> str:
+    """The pictures pasted into a Markdown cell, put where its markup names
+    them: ``attachment:name`` becomes the picture the notebook holds."""
+    if not attached:
+        return markup
+
+    def put(m: re.Match) -> str:
+        name = html.unescape(m.group(1))
+        held = attached.get(name) or attached.get(urllib.parse.unquote(name))
+        for mime, data in (held or {}).items():
+            if re.fullmatch(r"image/[a-z0-9.+-]+", mime):
+                b64 = re.sub(r"[^A-Za-z0-9+/=]", "", as_text(data))
+                return f'src="data:{mime};base64,{b64}"'
+        return m.group(0)
+
+    return _ATTACHED_RE.sub(put, markup)
+
+
+def render_raw_md(source: str, attached: dict | None = None) -> str:
     """One markdown cell of the raw view (render_raw; a note added in
     place)."""
-    md = _md_with_headings(source)
+    md = with_attachments(md_to_html(source), attached)
     return (f'<div class="rawcell md"{math_attr(md)}>'
             '<span class="rawtag">markdown</span>'
             f'<div class="rawmd">{md}</div></div>')

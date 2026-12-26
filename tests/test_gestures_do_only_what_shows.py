@@ -673,6 +673,7 @@ var document={createElement:function(t){built++;
 var FONTS=[{id:'serif',label:'Serif'},{id:'mono',label:'Mono'}];
 var dgFaceTpl=null;
 function dgWrite(){}
+function keysHeld(){}
 """
     body = """
 var rows=[{a:{}},{a:{font:'serif'}},{a:{font:'Comic'}}];

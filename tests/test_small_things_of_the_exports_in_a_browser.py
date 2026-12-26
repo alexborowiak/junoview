@@ -78,9 +78,13 @@ def pg(browser, tmp_path):
         "localStorage.setItem('jv-mini-pin','1');"
         "window.print=()=>{window.__printed=document.querySelectorAll("
         "'#print-root .main-svg').length;};}catch(e){}")
-    ctx.route("https://cdn.plot.ly/**", lambda r: r.fulfill(
+    # not to be had until a test says so: a thumbnail asks for it at once
+    held = {"yes": True}
+    ctx.route("https://cdn.plot.ly/**", lambda r: r.abort()
+              if held["yes"] else r.fulfill(
         status=200, content_type="text/javascript", body=PLOTLY))
     page = ctx.new_page()
+    page.plotly_can_come = lambda: held.update(yes=False)
     errs: list = []
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(f"http://127.0.0.1:{srv.server_address[1]}/?t={st.token}")
@@ -101,6 +105,7 @@ def pg(browser, tmp_path):
 
 def test_the_standalone_page_has_the_figure_and_its_rules(pg):
     assert pg.evaluate("typeof window.Plotly") == "undefined"
+    pg.plotly_can_come()
     with pg.expect_download() as dl:
         pg.evaluate("document.getElementById('mi-html').click()")
     page = Path(dl.value.path()).read_text(encoding="utf-8")
@@ -110,6 +115,7 @@ def test_the_standalone_page_has_the_figure_and_its_rules(pg):
 
 def test_the_printed_page_has_the_figure(pg):
     assert pg.evaluate("typeof window.Plotly") == "undefined"
+    pg.plotly_can_come()
     pg.evaluate("window.__printed=null;window.SemDeckPrint()")
     pg.wait_for_function("window.__printed!=null", timeout=15000)
     assert pg.evaluate("window.__printed") == 1
@@ -146,6 +152,7 @@ def test_a_four_by_three_page_is_960_by_720(pg):
 
 
 def test_a_figure_not_on_screen_is_as_wide_as_a_column(pg):
+    pg.plotly_can_come()
     pg.evaluate("""s=>{const h=document.createElement('div');h.id='hid';
       h.style.cssText='display:none;width:640px';
       h.innerHTML='<div class="plotly-embed" data-plotly="'

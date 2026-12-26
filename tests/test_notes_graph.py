@@ -54,6 +54,20 @@ def test_a_dot_for_each_note_and_a_line_for_each_link():
 
 
 @needs_js
+def test_a_link_in_a_field_is_a_line_too():
+    list_ = _notes(4, {})
+    list_[0]["note"]["props"] = {"who": ["k1", "k2"], "size": 3, "done": True}
+    list_[3]["note"]["props"] = {"parent": "k0"}
+    out = _run(lift_fn(assets.deck_js(), "jnFieldsTo")
+               + "\nvar L=" + json.dumps(list_) + ";"
+               "console.log(JSON.stringify({edges:jnGraphOf(L).edges,"
+               "to:[jnFieldsTo(L[0].note,'k2'),jnFieldsTo(L[3].note,'k0'),"
+               "jnFieldsTo(L[1].note,'k0'),jnFieldsTo(null,'k0')]}));")
+    assert sorted(sorted(e) for e in out["edges"]) == [[0, 1], [0, 2], [0, 3]]
+    assert out["to"] == [["who"], ["parent"], [], []]
+
+
+@needs_js
 def test_the_places_rest_before_anything_is_drawn():
     links = {i: [0] for i in range(1, 9)}
     links.update({9: [10], 10: [11]})

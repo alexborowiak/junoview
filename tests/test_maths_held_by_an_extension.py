@@ -47,7 +47,7 @@ function ensure(){return Promise.resolve();}
 function isPending(e){return waiting.indexOf(e)>=0;}
 function eqs(){return 1;}
 function mark(els){waiting=waiting.filter(function(e){return els.indexOf(e)<0;});}
-function pump(){} function idleLater(){}
+function pump(){} function idleLater(){} function keptGlyphs(){}
 function resume(){out.push('set');}
 """
 FNS = "\n".join(lift_fn(MATHS, f) for f in ("within", "idle", "now", "all",

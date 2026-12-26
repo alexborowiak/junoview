@@ -121,6 +121,8 @@ def test_letters_flow_and_reduced_motion_keeps_the_timing(open_deck):
 
 def test_the_ribbon_sets_it_and_the_gap(open_deck):
     pg = open_deck(DECK)
+    # the formatting bar kept open would lie over the box above
+    pg.evaluate("localStorage.removeItem('jv-mini-pin')")
     pg.evaluate("document.querySelector('.rbn-tab[data-tab=\"animation\"]')"
                 "&&document.querySelector('.rbn-tab[data-tab=\"animation\"]')"
                 ".click()")

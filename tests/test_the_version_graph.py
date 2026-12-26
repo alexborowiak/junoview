@@ -103,11 +103,13 @@ def test_pairing_survives_one_side_having_no_object_ids(out):
 
 
 def test_three_readings_of_one_list(out):
-    assert "  function chBySlide(body,list){" in out
-    assert "  function chByType(body,list){" in out
+    assert "  function chBySlide(body,list,lb){" in out
+    assert "  function chByType(body,list,lb){" in out
     assert "  function chSlideRows(body,d,then,now){" in out
-    assert "      h.textContent='Slide '+no+(nm?(', '+nm):'');" in out
-    assert "      w.textContent='slide'+(ns.length===1?' ':'s ')+ns.join(', ');" in out
+    # a logbook has pages; what is no one slide's is the whole file's
+    assert "+no?(lb?'Page ':'Slide ')+no+(nm?(', '+nm):'')" in out
+    assert ":nm||(lb?'The logbook':'Every slide');" in out
+    assert "(lb?'page':'slide')+(ns.length===1?' ':'s ')" in out
     # the pictures show only what differs, until you ask for everything
     assert "      if(!histAllSlides&&r.st==='same') return;" in out
     assert "        histAllSlides=cb.checked;histCompare(ov,ent);});" in out

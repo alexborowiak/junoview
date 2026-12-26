@@ -108,6 +108,7 @@
       r.insertNode(sup);
       var r2=document.createRange();r2.setStartAfter(sup);r2.collapse(true);
       s.removeAllRanges();s.addRange(r2);
+      lbTrackNew(tx,sup);
     });
     edRun(tx,id);
     /* written back before another section is opened; in this one, with the
@@ -166,6 +167,8 @@
     markDirty();
     lbSettleSoon(0);
     lbFollowCaret();
+    /* the note is typed clear of the view's foot, where the message is */
+    lbCaretReveal(true);
     toast('Endnote '+lbEnRoman(n||1)+': type the note. Double-click its number to go back',5000);
   }
   /* a mark's note, or a note's mark: [section key, paragraph index] */
@@ -190,6 +193,35 @@
       return !!hit;
     });
     return hit;
+  }
+  /* a note's words, less its mark ('' for none), and notes put after those
+     here: a copy of words with an endnote brings its note (copyNeeds, 20) */
+  function lbEnWords(id){
+    var hit=lbEnFind(id,true),tx=lbTx(),fl;
+    if(!hit) return '';
+    fl=lbFlowOf(hit[0]);
+    var h=tx&&tx._lbKey===hit[0]?paraEls(tx)[hit[1]].innerHTML
+      :parasFrom(fl,fl.text,fl.html||'')[hit[1]].h;
+    return sanitizeRich(h).html
+      .replace(/^\s*<sup[^>]*data-en=[^>]*>[^<]*<\/sup>(?:&nbsp;|\s)*/,'');
+  }
+  function lbEnTake(tx,notes){
+    var key=lbEnLastKey(),live=tx._lbKey===key,fl=lbFlowOf(key),
+      ps=live?paraEls(tx):parasFrom(fl,fl.text,fl.html||''),at=-1;
+    ps.forEach(function(p,i){
+      if(/^enh?$/.test((live?p.getAttribute('data-st'):p.st)||'')) at=i;});
+    var add=notes.map(function(x){
+      return paraNew({st:'en'},'<sup data-en="'+esc(x[0])+'">'+LB_EN_ZW
+        +'</sup>&nbsp;'+sanitizeRich(x[1]).html);});
+    if(at<0){add.unshift(paraNew({st:'enh'},'Notes'));at=ps.length-1;}
+    if(!live){
+      ps.splice.apply(ps,[at+1,0].concat(add));
+      parasStore(fl,0,ps);
+      return;
+    }
+    var t=document.createElement('template');
+    t.innerHTML=parasHtml(add);
+    tx.insertBefore(t.content,ps[at]?ps[at].nextSibling:null);
   }
   function lbEnGo(id,note){
     var hit=lbEnFind(id,note);

@@ -769,6 +769,7 @@ RIBBON = {
     # code that runs is an object of its own
     ("Insert", "Runnable code"): "et-runcode", ("Design", "Match slide"): "hm-match",
     ("Present", "Presenter view"): "pr-presenter",
+    ("Present", "Narrate"): "pr-narrate",
     ("View", "Split by size"): "pz-split",   # Sections are on View
     # the Code tab: a menu named by the caption beside it
     ("Code", "Language"): "cb-langwrap",
@@ -999,8 +1000,9 @@ def test_and_much_more_is_a_plain_list_of_real_features():
     assert 'id="lp-h-more">And much more</h2>' in more
     items = re.findall(r"<li><b>([^<]+)</b>", more)
     assert items == ["Clones", "Sections", "Equations", "Citations",
-                     "Presenter view", "Posters", ".pptx", "Export",
-                     "File size", "Works offline", "Installs as an app"]
+                     "Presenter view", "Narration", "Posters", ".pptx",
+                     "Export", "File size", "Works offline",
+                     "Installs as an app"]
     assert "hp" not in re.findall(r'class="([a-z-]+)"', more)
     assert "Running late" in more and "A0" in more
     # the clone sets' own words (deck.html Make clones): same look, same

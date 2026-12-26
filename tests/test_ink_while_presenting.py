@@ -121,7 +121,8 @@ def test_taking_the_layer_down_drops_a_half_drawn_stroke():
 
 def test_leaving_the_show_by_any_door_puts_the_pen_down_and_asks():
     close = lift_fn(assets.deck_js(), "closeDeck")
-    assert "if(wasTalk){rehStop();presTimerStop();talkToolsReset();}" in close
+    assert ("if(wasTalk){rehStop();presTimerStop();talkToolsReset();"
+            "presenterClose();}") in close
     # asked once the deck is hidden, so the question is on the page
     assert close.index("deckEl.hidden=true;") < close.index(
         "if(wasTalk) inkLeave();")

@@ -122,6 +122,13 @@
     f.k='text';
     return f;
   }
+  /* the same, only to read: a column leaving the page asks for its words
+     after an undo has taken its section away, and an empty section made by
+     asking would be an edit, which ends the redo */
+  function lbFlowSeen(key){
+    return key&&!(pres.flows&&pres.flows[key])?{k:'text',text:''}
+      :lbFlowOf(key);
+  }
   /* is this box a section's running text? */
   function lbFlowIs(a){
     return a===pres.flow||Object.keys(pres.flows||{}).some(function(k){
@@ -591,8 +598,9 @@
     /* Extra float bands let text grow, but must not extend the scroller
        beyond the pages that exist. Their layout remains measurable. */
     wrap.style.height=Math.max(c.bh,(multi?c.rows:c.n)*c.pitch-c.by).toFixed(2)+'px';
-    /* a letter in the margin is outside the column */
-    var marg=!!wrap.querySelector('p[data-dc^="m"]')||!!lbLnOn();
+    /* a letter in the margin is outside the column, and so is half of the
+       line down each side of a table */
+    var marg=!!wrap.querySelector('p[data-dc^="m"],p[data-tbl]')||!!lbLnOn();
     wrap.style.overflow=marg?'visible clip':'clip';
     if(d2.classList.contains('lb-dcm')!==marg) d2.classList.toggle('lb-dcm',marg);
     wrap.style.transform='scale('+c.k.toFixed(5)+') translateY('
@@ -745,7 +753,7 @@
          section named as a second one arrives (lbSecShape) is the same
          words under a new id */
       if(!reuse) editableText(layer,tx,
-        function(){return textPage(lbFlowOf(tx._lbKey),0).t;},
+        function(){return textPage(lbFlowSeen(tx._lbKey),0).t;},
         function(v,r,ps){
           /* a column whose words were taken over by a change of sections
              (57k) writes nothing back as it goes */
@@ -753,8 +761,8 @@
           if(r) parasStore(lbFlowOf(tx._lbKey),0,ps||parasParse(r.html,null));
           else textPageSet(lbFlowOf(tx._lbKey),0,v,'');
         },i,true,
-        function(){return textPage(lbFlowOf(tx._lbKey),0).h;},
-        function(){return parasOf(lbFlowOf(tx._lbKey),0);});
+        function(){return textPage(lbFlowSeen(tx._lbKey),0).h;},
+        function(){return parasOf(lbFlowSeen(tx._lbKey),0);});
       lbWire(d2,tx,i);
     }
     place(d2);
@@ -911,6 +919,7 @@
       lbSettleSoon(0);
     }
     var changed=lbPageCount(r.n,c.key);
+    if(lbLookChanged()&&lbRelayoutAll()) changed=true;
     /* the pictures in line are drawn where their lines now are */
     var moved=!changed&&lbObjPlace(d2);
     if(changed||moved) lbRerender(fromTyping);
@@ -920,6 +929,16 @@
     }
     /* the pages' thumbnails, from the column as it now lies (50) */
     if(typeof miniLbSoon==='function') miniLbSoon();
+  }
+  /* The size, spacing and face of the running text are the whole
+     logbook's: set while writing in one section, they are another number
+     of pages for the others too. */
+  var lbLookWas=null;
+  function lbLookChanged(){
+    var a=lbBodyOf(pres.slides[cur]),was=lbLookWas,
+      l=JSON.stringify(LB_STYLE.map(function(k){return a?a[k]:0;}));
+    lbLookWas={of:pres,l:l};
+    return !!was&&was.of===pres&&was.l!==l;
   }
   /* the bands, the pages and each paragraph's page, for any column (the
      live one, or one laid out off the page): c.forced is filled in place */
@@ -1236,8 +1255,13 @@
   function lbFileNow(){
     var o={};
     LB_FILE_KEYS.forEach(function(k){if(pres[k]!=null) o[k]=pres[k];});
-    if((pres.slides||[]).some(function(s){return s.page;}))
-      o.pages=pres.slides.map(function(s){return s.page||'';});
+    /* (a section's paper, not a page's: how many pages there are is the
+       words' doing) */
+    if((pres.slides||[]).some(function(s){return s.page;})){
+      o.pages={};
+      pres.slides.forEach(function(s){
+        if(o.pages[lbKey(s)]==null) o.pages[lbKey(s)]=s.page||'';});
+    }
     return JSON.stringify(o);
   }
   function lbFileMark(){
@@ -1257,10 +1281,11 @@
   function lbFilePut(s){
     var o=JSON.parse(s);
     flushTextEdits();
+    lbPaperPts(pres.page,o.page);
     LB_FILE_KEYS.forEach(function(k){
       if(o[k]!=null) pres[k]=o[k]; else delete pres[k];});
-    pres.slides.forEach(function(x,i){
-      var p=o.pages&&o.pages[i];
+    pres.slides.forEach(function(x){
+      var p=o.pages&&o.pages[lbKey(x)];
       if(p) x.page=p; else delete x.page;
     });
     lbEnsure();
@@ -1271,14 +1296,59 @@
     lbMarginsSync();lbOrientSync();
     if(typeof syncFurnBtns==='function') syncFurnBtns();
   }
-  /* on into the file's own steps, with the caret kept */
+  /* the words of the column on screen, a paragraph a string */
+  function lbWordsHad(){
+    var t=lbTx();
+    return t?{k:t._lbKey,w:paraEls(t).map(function(p){return p.textContent;})}:null;
+  }
+  /* the place just after what differs between two of those: null when no
+     word does, or they are not the same section's */
+  function lbChangedAt(was,now){
+    if(!was||!now||was.k!==now.k) return null;
+    var a=was.w,b=now.w,i=0,x=a.length-1,y=b.length-1;
+    while(i<=x&&i<=y&&a[i]===b[i]) i++;
+    if(i>x&&i>y) return null;
+    while(x>=i&&y>=i&&a[x]===b[y]){x--;y--;}
+    if(y<i) return i?{a:i-1,ao:b[i-1].length,b:i-1,bo:b[i-1].length}
+      :{a:0,ao:0,b:0,bo:0};
+    var q=b[y],p=x>=i?a[x]:'',pre=0,n=0,top=Math.min(q.length,p.length);
+    if(y===i&&x>=i) while(pre<q.length&&q[pre]===a[i][pre]) pre++;
+    top=Math.min(top,q.length-pre);
+    if(x===i) top=Math.min(top,p.length-(y===i?pre:0));
+    while(n<top&&q[q.length-1-n]===p[p.length-1-n]) n++;
+    return {a:y,ao:q.length-n,b:y,bo:q.length-n};
+  }
+  /* A section break taken back: the words of the section the caret was in
+     are the end of the section before it again. The caret's own place
+     there, or null when the two are not that. */
+  function lbJoinedAt(was,now,c){
+    if(!was||!now||was.k===now.k||!was.w.length) return null;
+    var k=now.w.length-was.w.length,h=now.w[k];
+    if(k<0||h.slice(-was.w[0].length||h.length)!==was.w[0]) return null;
+    if(was.w.slice(1).join('\n')!==now.w.slice(k+1).join('\n')) return null;
+    var d=h.length-was.w[0].length,o={};
+    Object.keys(c).forEach(function(q){o[q]=c[q];});
+    if(!c.a) o.ao+=d;
+    if(!c.b) o.bo+=d;
+    o.a+=k;o.b+=k;
+    return o;
+  }
+  /* on into the file's own steps. The caret goes to the words the step
+     changed, and stays where it is when it changed none. */
   function lbHistOn(back){
     if(!isLogbook()||!(back?undoStack:redoStack).length) return;
     /* (a page with no words has no place to name) */
     var c=lbCaretGet()||{a:0,ao:1e6,b:0,bo:1e6};
     flushTextEdits();lbSettleNow();histTyped();
+    var had=lbWordsHad();
     if(back) undo(); else redo();
-    lbCaretPut(c);
+    /* (typed in again first: a column at rest draws its equations as
+       maths, which has other letters) */
+    var tx=lbTx();
+    if(tx&&!tx.isContentEditable&&tx._beginEdit) tx._beginEdit();
+    var has=lbWordsHad(),at=lbChangedAt(had,has)||lbJoinedAt(had,has,c);
+    lbCaretPut(at||c);
+    if(at) lbCaretReveal();
   }
   /* draw the page again with the caret where it was and the column where
      it was */
@@ -1404,11 +1474,22 @@
       lbCmtClick(e);                /* highlighted words open their card */
       if(tool!=='select'||tx.isContentEditable) return;
       if(e.target.closest&&e.target.closest('.an-resize,.an-rot,.an-adj')) return;
+      /* Opened, the words are drawn again, and an equation above the line
+         pressed has another height until it is set: the caret is found from
+         where that line's paragraph is then. */
+      function at(x,y){
+        var r=document.caretRangeFromPoint?document.caretRangeFromPoint(x,y):null;
+        return r&&tx.contains(r.startContainer)?r:null;
+      }
+      var r0=at(e.clientX,e.clientY),
+        p0=r0&&paraAt(tx,r0.startContainer,r0.startOffset),
+        k=p0?paraEls(tx).indexOf(p0):-1,b0=p0&&p0.getBoundingClientRect();
       tx._beginEdit();
       try{
-        var r=document.caretRangeFromPoint
-          ?document.caretRangeFromPoint(e.clientX,e.clientY):null;
-        if(r&&tx.contains(r.startContainer)){
+        var p1=paraEls(tx)[k],b1=p1&&p1.getBoundingClientRect(),
+          r=b1&&at(e.clientX+b1.left-b0.left,e.clientY+b1.top-b0.top)
+            ||at(e.clientX,e.clientY);
+        if(r){
           var s=window.getSelection();s.removeAllRanges();s.addRange(r);}
       }catch(err){}
     });
@@ -1450,11 +1531,21 @@
     lbTrackWire(tx);                /* tracked changes */
     if(tx._lbWired) return;
     tx._lbWired=true;
+    var endT=0,endGo=null;
     tx.addEventListener('keydown',function(e){
       /* End stops in front of a reference that ends the line (the browser
-         keeps out of an atom): it goes on past it */
-      if(e.key==='End'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)
-        setTimeout(function(){lbEndPastAtom(tx,e.shiftKey);},0);
+         keeps out of an atom): it goes on past it, before the next key */
+      if(endGo) endGo();
+      if(e.key==='End'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+        var sE=window.getSelection(),pE=sE&&sE.focusNode
+          &&tx.contains(sE.focusNode)
+          ?paraAt(tx,sE.focusNode,sE.focusOffset):null;
+        endGo=function(){
+          clearTimeout(endT);endGo=null;
+          lbEndPastAtom(tx,e.shiftKey,pE);
+        };
+        endT=setTimeout(endGo,0);
+      }
       /* Enter in a quote or a checklist (lbEnterBlock) */
       if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey
          &&!e.defaultPrevented&&lbEnterBlock(tx,e)) return;
@@ -1512,14 +1603,16 @@
          remove the line, the picture would wrap Square where it stood, and
          the words would run up beside it. An empty line beside it is
          deleted; a line of words stays as it is. */
-      if((e.key==='Backspace'||e.key==='Delete')&&!e.ctrlKey&&!e.metaKey){
+      /* Nor is a table's row: the line beside it would run into a cell. */
+      if(e.key==='Backspace'||e.key==='Delete'){
         var so=window.getSelection();
         if(so&&so.rangeCount&&so.isCollapsed){
           var ro=so.getRangeAt(0),po=paraAt(tx,ro.startContainer,ro.startOffset);
           var back=e.key==='Backspace';
           var nb=po&&(back?po.previousElementSibling:po.nextElementSibling);
           var atEdge=false;
-          if(po&&nb&&nb.hasAttribute&&nb.hasAttribute('data-obj')){
+          if(po&&nb&&nb.hasAttribute&&!po.hasAttribute('data-tbl')
+             &&(nb.hasAttribute('data-obj')||nb.hasAttribute('data-tbl'))){
             if(back) atEdge=paraAtStart(po,ro.startContainer,ro.startOffset);
             else {
               var rest=document.createRange();
@@ -1532,7 +1625,8 @@
             e.preventDefault();e.stopPropagation();
             var other=back?po.nextElementSibling:po.previousElementSibling;
             if(paraEmpty(po)&&other&&other.tagName==='P'
-               &&!other.hasAttribute('data-obj')){
+               &&!other.hasAttribute('data-obj')
+               &&!other.hasAttribute('data-tbl')){
               edOp(tx,function(){po.parentNode.removeChild(po);});
               var ix=paraEls(tx).indexOf(other);
               if(ix>=0){
@@ -1547,6 +1641,8 @@
             }
             return;
           }
+          if(lbEmptyLineOut(tx,po,nb,back,ro)){
+            e.preventDefault();e.stopPropagation();return;}
         }
       }
       /* Backspace at the start of a paragraph that begins a page: the
@@ -1686,12 +1782,20 @@
     return false;
   }
   /* the caret (or, with Shift, the end of the highlight) right in front of
-     an atom the caret steps over -- a reference, a citation -- goes past it */
-  function lbEndPastAtom(tx,ext){
+     an atom the caret steps over -- a reference, a citation -- goes past it.
+     `from` is the paragraph End was pressed in: a note's mark at its end can
+     send the browser on to the next one, and the caret comes back */
+  function lbEndPastAtom(tx,ext,from){
     var sel=window.getSelection();
     if(!sel||!sel.rangeCount) return;
     var n=sel.focusNode,o=sel.focusOffset,nx=null;
     if(!n||!tx.contains(n)) return;
+    if(from&&from.parentNode===tx&&!from.contains(n)){
+      var end=from.childNodes.length;
+      if(end&&from.lastChild.nodeName==='BR') end--;
+      if(ext) sel.extend(from,end); else sel.collapse(from,end);
+      return;
+    }
     if(n.nodeType===3){
       if(o<n.length) return;
       var up=n;nx=n.nextSibling;
@@ -1779,13 +1883,18 @@
     if(!tx) return;
     var s=window.getSelection();
     if(!s||!s.rangeCount) return;
-    /* on an empty line the line itself starts the page; elsewhere the
+    /* on an empty line the line itself starts the page, and so does the
+       paragraph when the caret is at its start (a split there would leave
+       an empty heading, with a number, on the page before); elsewhere the
        paragraph is split at the caret, as Enter splits it */
     var r0=s.getRangeAt(0),p0=s.isCollapsed?paraAt(tx,r0.startContainer,r0.startOffset):null;
+    var whole=!!p0&&(paraEmpty(p0)||(!!p0.previousElementSibling
+      &&!p0.hasAttribute('data-pb')&&!p0.hasAttribute('data-tbl')
+      &&paraAtStart(p0,r0.startContainer,r0.startOffset)));
     /* the split and the break are one step of Ctrl+Z */
     edOp(tx,function(){
-      if(!(p0&&paraEmpty(p0))){
-        if(!s.isCollapsed) s.getRangeAt(0).deleteContents();
+      if(!whole){
+        lbSelOut(tx);
         document.execCommand('insertParagraph');
       }
       var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
@@ -1805,6 +1914,17 @@
        browser does not bring the caret into view for it) */
     [60,260].forEach(function(ms){
       setTimeout(function(){lbCaretReveal(true);},ms);});
+  }
+  /* the words highlighted, which a break goes in place of: deleted, or
+     marked so with changes tracked, the caret after them */
+  function lbSelOut(tx){
+    var s=window.getSelection();
+    if(s.isCollapsed) return;
+    if(!lbTrackOn()){paraDelSel(tx);return;}
+    var r=s.getRangeAt(0).cloneRange();
+    lbTrackDelRange(tx,r);lbTrackMerge(tx);
+    r.collapse(false);
+    s.removeAllRanges();s.addRange(r);
   }
   /* A paragraph's style: Normal, Title, Subtitle, Heading 1-3, Quote. A
      heading has no bullet. */
@@ -1940,7 +2060,8 @@
       b.addEventListener('click',function(e){
         e.stopPropagation();
         lbSpacingSync();
-        if(m.hidden){overlayShow(b,m);b.setAttribute('aria-expanded','true');}
+        if(m.hidden){overlayShow(b,m);b.setAttribute('aria-expanded','true');
+          floatMenu(b,m);}
         else{overlayHide(m);b.setAttribute('aria-expanded','false');}
       });
     }
@@ -2022,11 +2143,35 @@
     return land?pageOwnId(e[4],e[3]):pageOwnId(e[3],e[4]);
   }
   function lbPaper(base,land){lbPaperSet(lbPaperId(base,land));}
+  /* `n`, a share of an A4 page's height, as the share of this logbook's
+     own page that is the same size in points */
+  function lbPt(n){
+    return Math.round(n*297/pageById(pres&&pres.page).mm[1]*1000)/1000;
+  }
+  /* the whole logbook goes onto other paper: a text size is a share of the
+     page's height, so each is stated again to stay the size it is in
+     points, as in Word */
+  function lbPaperPts(from,to){
+    var k=pageById(from).mm[1]/pageById(to).mm[1];
+    if(!isFinite(k)||Math.abs(k-1)<0.001) return;
+    function put(o,def){
+      if(!o||typeof o!=='object'||(o.size==null&&def==null)) return;
+      o.size=Math.round((+o.size||def)*k*1000)/1000;
+    }
+    pres.slides.forEach(function(s){(s.annots||[]).forEach(function(a){
+      if(a) put(a,a.flow?LB_SIZE:null);});});
+    ['head','foot'].forEach(function(w){
+      var v=pres[w];
+      if(!v||typeof v!=='object') return;
+      put(v,1.15);put(v.first);put(v.even);
+    });
+  }
   /* the paper of the section the caret is in, or of every page */
   function lbPaperSet(id){
     lbFileBefore();
     if(typeof lbSpScope==='function'&&lbSpScope()==='sec') lbSpSetPg(lbLiveKey(),id);
     else {
+      lbPaperPts(pres.page,id);
       pres.page=id;
       pres.slides.forEach(function(s){delete s.page;});
       if(typeof lbSpPut==='function')
@@ -2090,6 +2235,8 @@
           $$('.dc-mi[data-font]',m).forEach(function(r){
             r.setAttribute('aria-checked',String(r.dataset.font===now));});
           overlayShow(b,m);b.setAttribute('aria-expanded','true');
+          /* the list of fonts is taller than a small window */
+          floatMenu(b,m);
         } else {overlayHide(m);b.setAttribute('aria-expanded','false');}
       });
     });
@@ -2403,22 +2550,28 @@
     if(!lbEnterSection(key)) return false;
     var tx=lbTx();
     if(!tx) return false;
+    /* a column at rest is not read back into the file, so the move would
+       be drawn and never kept */
+    if(!tx.isContentEditable&&tx._beginEdit) tx._beginEdit();
     var ps=paraEls(tx);
     if(!ps[i]) return false;
     var e=lbPartEnd(ps,i);
     if(to>=i&&to<=e) return false;
     var name=valSubst(paraPlain(ps[i].innerHTML)).replace(/\u200b/g,'').trim();
+    var at=to>i?to-(e-i):to;
+    /* the caret on the heading before and after, for undo and redo */
+    lbCaretTo(i,0);
     edOp(tx,function(){
       var frag=document.createDocumentFragment();
       ps.slice(i,e).forEach(function(p){frag.appendChild(p);});
       var before=ps[to]||null;
       if(before) tx.insertBefore(frag,before);
       else tx.appendChild(frag);
+      lbCaretTo(at,0);
     });
     paraDecorate(tx);
     if(tx.__jvSoon) tx.__jvSoon();
     if(typeof tx.__jvFlush==='function') tx.__jvFlush();
-    var at=to>i?to-(e-i):to;
     lbNavSig='';
     setTimeout(function(){lbNavSync();lbGoPara(at,key);},0);
     toast('Moved “'+(name||'the heading')+'” and what is under it');
@@ -2513,6 +2666,37 @@
     go(run.at);
     return !!lbTx();
   }
+  /* the caret to the very start or end of the logbook, in view */
+  function lbGoEnd(end){
+    var L=lbSecList(),key=L.length?L[end?L.length-1:0].id:'';
+    if(!lbEnterSection(key)) return;
+    var tx=lbTx(),n=tx?paraEls(tx).length:0;
+    if(!n) return;
+    lbGoPara(end?n-1:0,key);
+    if(end) lbCaretTo(n-1,(paraEls(tx)[n-1].textContent||'').length);
+    lbCaretReveal(true);
+  }
+  /* Delete on an empty line, or Backspace after one, takes out the line
+     and leaves the paragraph of words as it is. The browser joins the two
+     under the first one's style, which would make the text after an
+     emptied heading a heading, with its label. */
+  function lbEmptyLineOut(tx,po,nb,back,r){
+    function plain(q){
+      return q&&q.tagName==='P'&&!['data-obj','data-tbl','data-pb']
+        .some(function(k){return q.hasAttribute(k);});
+    }
+    var gone=back?nb:po,stay=back?po:nb;
+    if(!plain(gone)||!plain(stay)||lbTrackOn()||!paraEmpty(gone)
+       ||paraEmpty(stay)) return false;
+    /* (a list's own Backspace takes it off the list first) */
+    if(back&&(stay.hasAttribute('data-list')
+       ||!paraAtStart(stay,r.startContainer,r.startOffset))) return false;
+    edOp(tx,function(){gone.parentNode.removeChild(gone);});
+    lbCaretTo(paraEls(tx).indexOf(stay),0);
+    if(tx.__jvSoon) tx.__jvSoon();
+    lbSettleSoon(0);
+    return true;
+  }
   /* to paragraph i (of section `key`): its page, the caret at its start,
      it in view */
   function lbGoPara(i,key){
@@ -2529,6 +2713,26 @@
   }
   /* Find lands on words in the running text: `start` and `len` in the
      plain text, where paragraphs are joined by "\n" */
+  /* a place `o` letters into the plain words of paragraph `i`, which leave
+     tracked deletions out, as a place in what is drawn, which has them. An
+     `end` is the near side of a deletion there, a start the far one. */
+  function lbDrawnAt(tx,i,o,end){
+    var p=paraEls(tx)[i];
+    if(!p||!p.querySelector('del')) return o;
+    var w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT),n,raw=0,seen=0,hit=o;
+    while((n=w.nextNode())){
+      var L=n.nodeValue.length;
+      if(!n.parentNode.closest('del')){
+        if(seen+L>=o){
+          hit=raw+o-seen;
+          if(end||seen+L>o) return hit;
+        }
+        seen+=L;
+      }
+      raw+=L;
+    }
+    return hit;
+  }
   function lbRevealText(start,len,key){
     if(!lbEnterSection(key)) return;
     var tx=lbTx();
@@ -2543,7 +2747,8 @@
     }
     if(!a) return;
     b=b||a;
-    lbCaretPut({a:a.p,ao:a.o,b:b.p,bo:b.o});
+    lbCaretPut({a:a.p,ao:lbDrawnAt(tx,a.p,a.o,!len),
+      b:b.p,bo:lbDrawnAt(tx,b.p,b.o,true)});
     var s=window.getSelection();
     if(s&&s.rangeCount){
       var rr=s.getRangeAt(0).getBoundingClientRect(),sr=stage.getBoundingClientRect();
@@ -2653,31 +2858,78 @@
     lbAutoZoom=null;
     return true;
   }
+  /* The zoom across a change of page size that is not made with the Layout
+     buttons (Undo, an older version): the page keeps its size on paper,
+     or, at the zoom it opened with, is fitted as it is on opening. Asked
+     before the change, put after it; null where there is no logbook. */
+  function lbZoomHeld(){
+    if(!isLogbook()) return null;
+    var f=lbFitW(),nat=pageOf().mm[0];
+    if(!f||!deckZoom||deckZoom===lbAutoZoom) return {s:0};
+    return {s:deckZoom*f/nat};
+  }
+  function lbZoomPut(z){
+    deckZoom=0;
+    if(!z||!isLogbook()) return;
+    var f=lbFitW();
+    if(z.s&&f) deckZoom=Math.min(6,Math.max(0.1,z.s*pageOf().mm[0]/f));
+    else lbOpenZoom();
+  }
   function lbOpenZoom(){
     var pg=pageOf(),cs=getComputedStyle(stage);
     var rw=stage.clientWidth-(parseFloat(cs.paddingLeft)||0)
       -(parseFloat(cs.paddingRight)||0)-16;
     var rh=stage.clientHeight-(parseFloat(cs.paddingTop)||0)
       -(parseFloat(cs.paddingBottom)||0)-16;
-    if(rw<200||rh<200) return;
+    if(rw<200||rh<200){lbZoomOwed();return;}
     var fit=Math.min(rw,rh*pg.aw/pg.ah);
     var want=Math.min(rw-40,pg.mm[0]/25.4*96);
     if(want>fit) deckZoom=Math.min(6,want/fit);
     lbAutoZoom=deckZoom;
+  }
+  /* Arriving from a notes page the stage is not laid out yet, so there is
+     nothing to measure: the zoom is set once it is. */
+  var lbOwedT=null;
+  function lbZoomOwed(){
+    if(lbOwedT) return;
+    var p0=pres;
+    lbOwedT=setTimeout(function(){
+      if(pres===p0&&isLogbook()&&!deckZoom&&!deckEl.hidden
+         &&stage.clientHeight>=200){
+        if(!lbZoomBack()) lbOpenZoom();
+        applyZoom();
+      }
+      lbOwedT=null;
+    },0);
   }
   /* A pane docked beside a logbook (Notes, References) takes its width
      from the stage, but the page keeps the zoom it opened with, so a line
      of its words would run on under the pane. While the zoom is still
      that one, a pane docking or going re-fits the page to the room there
      is, as opening the logbook does; a zoom chosen by hand is kept. 05
-     syncPaneDock calls this before it fits the page. */
+     syncPaneDock calls this before it fits the page, and so does a window
+     made wider or narrower. */
   var lbAutoZoom=null;
   function lbDockZoom(){
     if(typeof isLogbook!=='function'||!isLogbook()||mode!=='edit') return;
-    if(lbAutoZoom!==null&&deckZoom!==lbAutoZoom) return;
+    if(deckZoom!==lbAutoZoom&&(deckZoom||lbAutoZoom!==null)) return;
     deckZoom=0;
     lbOpenZoom();
     lbAutoZoom=deckZoom;
+  }
+  /* After a reload the zoom can be set before the ribbon and the tabs
+     under the page have their height: the fit is measured too tall and
+     the page comes out smaller than it was left. Measured again once they
+     are in place. */
+  function lbZoomCheck(){
+    var p0=pres,f0=lbFitW(),w0=stage.clientWidth;
+    setTimeout(function(){
+      if(pres!==p0||!isLogbook()||mode!=='edit'||deckEl.hidden) return;
+      var f=lbFitW();
+      if(!f||!f0||(Math.abs(f-f0)<1&&Math.abs(stage.clientWidth-w0)<1)) return;
+      if(!lbZoomBack()){deckZoom=0;lbOpenZoom();}
+      applyZoom();
+    },0);
   }
   var lbNavT=null;
   function lbNavSoon(){
@@ -2686,6 +2938,7 @@
   }
   function lbKindIn(on){
     if(on&&!lbZoomBack()&&(lbArrived!==pres||!deckZoom)) lbOpenZoom();
+    if(on&&lbArrived!==pres) lbZoomCheck();
     if(on) lbArrive();
     lbNavSync();
     lbWrapSync();
@@ -3020,6 +3273,36 @@
     e.preventDefault();e.stopPropagation();
     lbMg={tx:tx,at:Date.now()};
   }
+  /* A press on a citation, a reference, a value or a note's number, none of
+     which can be typed in: the browser would put the caret at the start of
+     the text. It goes beside the thing pressed, on the side of the press,
+     and a drag from there highlights as one from a margin does. */
+  var LB_ATOMS='.lb-cite,.lb-ref,.lb-val,sup[data-fn],sup[data-en]';
+  function lbAtomDown(e){
+    if(e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented) return;
+    if(!isLogbook()||mode!=='edit'||tool!=='select'||deckEl.hidden) return;
+    if((typeof matchArm!=='undefined'&&matchArm)
+       ||(typeof lnkPickOn==='function'&&lnkPickOn())) return;
+    var tx=lbTx(),a=e.target&&e.target.closest&&e.target.closest(LB_ATOMS);
+    if(!a||!tx||tx.__lbDead||!tx.contains(a)||a.closest('p[data-nt]')) return;
+    var b=a.getBoundingClientRect(),after=e.clientX>b.left+b.width/2;
+    /* (opened for typing, the words are drawn again: the same one of them) */
+    var n=$$(LB_ATOMS,tx).indexOf(a);
+    if(!tx.isContentEditable&&tx._beginEdit) tx._beginEdit();
+    else if(document.activeElement!==tx){
+      try{tx.focus({preventScroll:true});}catch(e2){}
+    }
+    if(!a.isConnected) a=$$(LB_ATOMS,tx)[n];
+    if(!a||!tx.isContentEditable) return;
+    e.preventDefault();
+    var p=a.parentNode,o=[].indexOf.call(p.childNodes,a)+(after?1:0),
+      s=window.getSelection();
+    try{
+      if(e.shiftKey&&s.rangeCount&&tx.contains(s.anchorNode)) s.extend(p,o);
+      else s.collapse(p,o);
+    }catch(e3){}
+    lbMg={tx:tx,at:Date.now(),atom:1};
+  }
   function lbMarginMove(e){
     if(!lbMg) return;
     if(!(e.buttons&1)){lbMarginUp();return;}
@@ -3040,7 +3323,7 @@
   }
   /* the mouse events a press makes after it: the page hears none of them */
   function lbMarginEat(e){
-    if(!lbMg) return;
+    if(!lbMg||lbMg.atom) return;
     if(e.type==='click'&&Date.now()-lbMg.at>400){lbMg=null;return;}
     e.stopPropagation();
   }
@@ -3048,6 +3331,7 @@
     if(!stage) return;
     stage.addEventListener('pointerdown',lbMarginPointer,true);
     stage.addEventListener('mousedown',lbMarginDown,true);
+    stage.addEventListener('mousedown',lbAtomDown,true);
     document.addEventListener('pointermove',lbMarginMove,true);
     document.addEventListener('pointerup',lbMarginUp,true);
     document.addEventListener('pointercancel',lbMarginUp,true);
@@ -3094,8 +3378,28 @@
     if(!tx||!tx.isContentEditable||!tx.contains(e.target)) return;
     lbDrag={ev:e,x:e.clientX,y:e.clientY,raf:0};
   }
+  /* A press on words not being typed in (a picture was selected, or Escape
+     let go of them) that nothing else on the page took: startMove hands it
+     here. Once it is a drag the words are opened where the press was and
+     highlighted from there, as from a margin. A press that stays put is a
+     click (lbWire). */
+  function lbDragShut(e){
+    var tx=lbTx();
+    if(!tx||tx.__lbDead||!tx.contains(e.target)||e.shiftKey||e.ctrlKey
+       ||e.metaKey||e.altKey) return;
+    lbDrag={ev:e,x:e.clientX,y:e.clientY,raf:0,shut:true};
+  }
   function lbDragMove(e){
     if(!lbDrag) return;
+    if(lbDrag.shut){
+      var d=lbDrag;
+      if(!(e.buttons&1)){lbDragEnd();return;}
+      if(Math.abs(e.clientX-d.x)+Math.abs(e.clientY-d.y)<5) return;
+      lbDragEnd();
+      if(lbCaretAtPoint(d.x,d.y,false)){
+        lbMg={tx:lbTx(),at:Date.now()};lbMarginMove(e);}
+      return;
+    }
     /* (a press another handler took is no highlighting) */
     if(!(e.buttons&1)||lbDrag.ev.defaultPrevented){lbDragEnd();return;}
     lbDrag.x=e.clientX;lbDrag.y=e.clientY;
@@ -3168,7 +3472,8 @@
     if(!s.rangeCount||!tx.contains(s.getRangeAt(0).startContainer)){
       toast('Click in the text where it should go first');return false;}
     if(tx.__jvFlush) tx.__jvFlush();
-    edOp(tx,function(){
+    if(lbTrackOn()) lbTrackInsert(tx,txt);
+    else edOp(tx,function(){
       var r=s.getRangeAt(0);
       r.deleteContents();
       var n=document.createTextNode(txt);
@@ -3311,14 +3616,16 @@
     var atStart=!!(cp0&&(paraEmpty(cp0)
       ||paraAtStart(cp0,cr0.startContainer,cr0.startOffset)));
     var after=null;
+    /* (only the box's own characters are put in or taken out: a node given
+       new words whole loses the caret or the highlight in it) */
     edOp(tx,function(){
       ps.forEach(function(p){
         var n=lead(p);
         if(all){
-          if(n) n.nodeValue=n.nodeValue.replace(/^[\u2610\u2611]\s?/,'');
+          if(n) n.deleteData(0,/^[\u2610\u2611]\s?/.exec(n.nodeValue)[0].length);
         } else if(!(n&&/^[\u2610\u2611]/.test(n.nodeValue))){
           if(n){
-            n.nodeValue=LB_CHK_OPEN+' '+n.nodeValue;
+            n.insertData(0,LB_CHK_OPEN+' ');
             if(p===cp0&&atStart) after=[n,2];
           } else{
             var br=p.querySelector('br');
@@ -3372,8 +3679,12 @@
     if(tx.__jvFlush) tx.__jvFlush();
     edOp(tx,function(){
       var c=n.nodeValue.charAt(at);
-      n.nodeValue=n.nodeValue.slice(0,at)+(c===LB_CHK_OPEN?LB_CHK_DONE
-        :LB_CHK_OPEN)+n.nodeValue.slice(at+1);
+      n.replaceData(at,1,c===LB_CHK_OPEN?LB_CHK_DONE:LB_CHK_OPEN);
+      /* the press put the caret beside the box: past it, the words typed
+         next follow the box and are not in front of it */
+      var s=window.getSelection();
+      if(s.isCollapsed&&s.anchorNode===n&&s.anchorOffset>=at
+         &&s.anchorOffset<at+2) s.collapse(n,Math.min(n.length,at+2));
     });
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
@@ -3448,7 +3759,8 @@
       smb.addEventListener('click',function(e){
         e.stopPropagation();
         var open=smm.hidden;
-        if(open){overlayShow(smb,smm);smb.setAttribute('aria-expanded','true');}
+        if(open){overlayShow(smb,smm);smb.setAttribute('aria-expanded','true');
+          floatMenu(smb,smm);}
         else{overlayHide(smm);smb.setAttribute('aria-expanded','false');}
       });
     }
@@ -3476,7 +3788,8 @@
         /* a tick beside the paper the pages have */
         if(open) $$('.dc-mi[data-paper]',zm).forEach(function(x){
           x.setAttribute('aria-checked',String(x.dataset.paper===lbPaperOf()));});
-        if(open){overlayShow(zb,zm);zb.setAttribute('aria-expanded','true');}
+        if(open){overlayShow(zb,zm);zb.setAttribute('aria-expanded','true');
+          floatMenu(zb,zm);}
         else{overlayHide(zm);zb.setAttribute('aria-expanded','false');}
       });
     }
@@ -3506,7 +3819,8 @@
             x.setAttribute('aria-checked',String(!!w&&w.t===m0.t&&w.r===m0.r
               &&w.b===m0.b&&w.l===m0.l));});
         }
-        if(open){overlayShow(mb,mm);mb.setAttribute('aria-expanded','true');}
+        if(open){overlayShow(mb,mm);mb.setAttribute('aria-expanded','true');
+          floatMenu(mb,mm);}
         else{overlayHide(mm);mb.setAttribute('aria-expanded','false');}
       });
     }

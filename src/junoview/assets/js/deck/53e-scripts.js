@@ -180,7 +180,8 @@
     var s=pres.slides[cur]; if(!s||!sc) return;
     if(typeof histSettle==='function') histSettle();
     s.annots=s.annots||[];
-    var a={k:'text',x:38,y:82,w:24,text:'Run '+sc.name,size:2.4,b:1,
+    var at=freeSpot(38,82,24,8);
+    var a={k:'text',x:at.x,y:at.y,w:24,text:'Run '+sc.name,size:2.4,b:1,
       align:'center',bgc:'@accent',color:'@page',bdc:'none',
       name:'Button: run '+sc.name,link:{to:'script',id:sc.id}};
     s.annots.push(a);

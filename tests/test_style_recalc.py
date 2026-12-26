@@ -543,7 +543,8 @@ console.log(JSON.stringify(out));
     for m in re.finditer(r"([^{}]*)\{[^}]*var\(--pane-w", css):
         for sel in m.group(1).split(","):
             last = re.split(r"[ >+~]", sel.strip())[-1]
-            assert re.search(r"\.(deck-stage|selpane|pane-tabs)\b", last), sel
+            assert re.search(r"\.(deck-stage|selpane|pane-tabs|story-strip)\b",
+                             last), sel
 
 
 def _readers(var: str) -> list[str]:

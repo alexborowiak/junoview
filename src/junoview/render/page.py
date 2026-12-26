@@ -18,7 +18,7 @@ import string
 from .. import assets
 from ..branding import FAVICON, KOFI_URL, LOGO_SVG, icons
 from ..build_info import build_badge
-from ..notebook.deck_pack import script_safe
+from ..notebook.deck_pack import escape_surrogates, script_safe
 from ..notebook.model import Document
 from .items import (
     deck_payload,
@@ -166,12 +166,16 @@ def app_data_json(mode: str, cfg: dict) -> str:
     # every other page is byte-for-byte what it was
     if cfg.get("lazyEmb"):
         app_data["project"]["lazyEmb"] = 1
+    # said once as the page opens (server/state.py)
+    if cfg.get("notes"):
+        app_data["project"]["notes"] = cfg["notes"]
     # what build_web knows about the directory the page sits in (whether
     # the demo clips are there, which notebooks it holds already
     # rendered); only that page has the key
     if cfg.get("web"):
         app_data["web"] = cfg["web"]
-    return script_safe(json.dumps(app_data, ensure_ascii=False))
+    return script_safe(escape_surrogates(
+        json.dumps(app_data, ensure_ascii=False)))
 
 
 #: A piece of a page: text, or text the caller has already encoded.

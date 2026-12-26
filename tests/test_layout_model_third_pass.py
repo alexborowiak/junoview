@@ -51,7 +51,8 @@ def test_a_placeholder_is_never_carried_by_change_layout(out):
     # words in it, which stays where it is
     assert ("    var texts=old.filter(function(a){"
             "return a.k==='text'&&!a.ph&&!a.role\n"
-            "      &&!isShapeText(a);});") in out
+            "      &&!isShapeText(a)&&!rides.some(function(r)"
+            "{return r.c===a;});});") in out
     assert ("    for(;ci<cells.length;ci++) if(cells[ci].ref) "
             "next.push(cells[ci]);") in out
 

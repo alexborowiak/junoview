@@ -73,9 +73,11 @@
         if(v==null||v==='') return null;
         var n=Number(v);return isFinite(n)?n:null;});
     }
-    /* raw values and a waterfall's steps keep their blanks; in every
-       other type a blank is 0 */
+    /* raw values and a waterfall's steps keep their blanks; in a bar, an
+       area or a pie a blank is 0 */
     var kd=(a&&a.ct)||'bar',blanks=/^(hist|box|waterfall)$/.test(kd);
+    /* ...but in a line or a scatter a blank is a gap, not a point at 0 */
+    var gaps=blanks||kd==='line'||kd==='scatter';
     function lim(v){
       if(v==null||v===''||typeof v==='boolean') return null;
       var n=Number(v);return isFinite(n)?n:null;
@@ -85,7 +87,7 @@
       .map(function(se,si){
         if(!seriesOwn(se,si)&&!pal) pal=chartPalette();
         var o={name:String((se&&se.name)||('Series '+(si+1))),
-          ys:blanks?numsOrNull(se&&se.ys):nums(se&&se.ys),
+          ys:gaps?numsOrNull(se&&se.ys):nums(se&&se.ys),
           color:seriesColor(se,si,pal)};
         /* what a series may also carry: a second axis, a trend line, a
            line drawn over a bar chart, error bars, a confidence band, and
@@ -181,12 +183,17 @@
     if(sc.lim){
       for(var t=Math.ceil(sc.lo/sc.step-1e-9)*sc.step;
         t<=sc.hi+sc.step*1e-9;t+=sc.step)
-        out.push(Math.round(t*1e6)/1e6);
+        out.push(chartTidy(t,sc.step));
       return out;
     }
     for(var g=sc.lo;g<=sc.hi+sc.step/2;g+=sc.step)
-      out.push(Math.round(g*1e6)/1e6);
+      out.push(chartTidy(g,sc.step));
     return out;
+  }
+  /* a tick without the dust adding steps leaves, however small the step:
+     0.30000000000000004 is 0.3, and 2e-9 stays 2e-9 */
+  function chartTidy(v,step){
+    return Math.abs(v)<step*1e-6?0:Number(v.toPrecision(12));
   }
   /* where a value sits along its axis, 0..1; NaN when it cannot be
      placed (a non-positive value on a log axis) */
@@ -202,6 +209,7 @@
   function chartLinFit(xs,ys){
     var n=0,sx=0,sy=0,sxx=0,sxy=0;
     for(var i=0;i<xs.length&&i<ys.length;i++){
+      if(ys[i]==null) continue;
       var x=+xs[i],y=+ys[i];
       if(!isFinite(x)||!isFinite(y)) continue;
       n++;sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;
@@ -211,6 +219,13 @@
     if(!den) return null;
     var m=(n*sxy-sx*sy)/den;
     return {m:m,b:(sy-m*sx)/n,n:n};
+  }
+  /* which rows a trend line runs between: the least x and the greatest,
+     whatever order the rows are in */
+  function chartTrendEnds(xs){
+    var a=0,b=0;
+    xs.forEach(function(x,i){if(x<xs[a]) a=i;if(x>xs[b]) b=i;});
+    return [a,b];
   }
   /* stacked bars: each series' segment per category, positives piling
      up and negatives piling down; `pct` scales every stack to 100 */
@@ -235,10 +250,16 @@
      places that tell one tick from the next, so an axis of 0, 0.005,
      0.01, 0.015 reads as itself rather than 0, 0, 0.01, 0.01. With no
      spacing to go on (a data label, a log decade) it keeps three
-     significant figures, which suits a label on a mark. */
+     significant figures, and every figure before the point: 1234 is 1234,
+     not 1230. A number too long for the axis's margin is a power of ten
+     (4e9, 1.5e-6). */
   function chartFmt(v,step){
     if(v==null||!isFinite(v)) return '';
     var s=Math.abs(+step||0);
+    function tens(n){return n.toExponential().replace('e+','e');}
+    if(s>0&&v&&(s<1e-6||s>=1e7))
+      return tens(Number(v.toPrecision(Math.max(1,Math.min(12,
+        1+Math.ceil(Math.log(Math.max(Math.abs(v),s)/s)/Math.LN10))))));
     if(s>0){
       var dp=Math.max(0,Math.min(6,
         Math.ceil(-Math.log(s)/Math.LN10)));
@@ -246,7 +267,9 @@
       return String(Math.round(v*p)/p);
     }
     if(v===0) return '0';
-    return String(Number(v.toPrecision(3)));
+    var three=Number(v.toPrecision(3)),big=Math.abs(v);
+    if(big<1e-5||(big>=1e8&&three===v)) return tens(three);
+    return String(big>=100?Math.round(v):three);
   }
   function svgEl(tag){
     return document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -384,7 +407,7 @@
       &&shown.some(function(se){return se.axis==='y2';});
     /* a bar chart on its side still names its categories with xlab and
        its values with ylab; they change edges with the bars */
-    var T=(a.title?30:12),B=H-30-((across?d.ylab:d.xlab)?14:0);
+    var T=(a.title?(d.labels?35:30):12),B=H-30-((across?d.ylab:d.xlab)?14:0);
     var L=46+((across?d.xlab:d.ylab)?16:0);
     var R=W-12-(hasY2?(d.y2lab?56:40):0);
     if(a.title) gSkel.appendChild(
@@ -492,11 +515,11 @@
          nearer their neighbours */
       words=chartCatWords(wcats,(R-L)/Math.max(1,isArea
         ?(wcats.length-1)*1.5:wcats.length));
-    } else if(!xsPre&&!more&&n&&(R-L)/n>=49
-      &&d.cats.some(function(c){return c.length>9;})){
+    } else if(!xsPre&&!more&&n&&d.cats.some(function(c){
+      return (R-L)/n>=49?c.length>9:Math.min(9,c.length)*5+4>(R-L)/n;})){
       /* also the category words of a bar, a line and a scatter, cut to
-         the room each has (at nine letters where there is room for no
-         more) */
+         the room each has, and every second or third name where there is
+         room for no more */
       words=chartCatWords(d.cats,(R-L)/n);
     }
     if(words&&words.two) B-=10;
@@ -505,7 +528,7 @@
       list.forEach(function(se){
         se.ys.forEach(function(v,i){
           vals.push(v);
-          if(se.err&&se.err[i]!=null){vals.push(v-se.err[i]);vals.push(v+se.err[i]);}
+          if(v!=null&&se.err&&se.err[i]!=null){vals.push(v-se.err[i]);vals.push(v+se.err[i]);}
           if(se.band){vals.push(se.band.lo[i]);vals.push(se.band.hi[i]);}
         });
         /* the fitted ends too: a regression line runs past the points it
@@ -515,8 +538,8 @@
           var xv=se.ys.map(function(_,i){return xsPre?xsPre[i]:i;});
           var ft=chartLinFit(xv,se.ys);
           if(ft){
-            vals.push(ft.m*xv[0]+ft.b);
-            vals.push(ft.m*xv[xv.length-1]+ft.b);
+            chartTrendEnds(xv).forEach(function(k){
+              vals.push(ft.m*xv[k]+ft.b);});
           }
         }
       });
@@ -598,12 +621,13 @@
     /* axis titles */
     if(d.ylab){
       var yl=svgText(0,0,d.ylab,10,dim,'middle');
-      yl.setAttribute('transform','translate(11,'+((T+B)/2)+') rotate(-90)');
+      yl.setAttribute('transform','translate('+(L-51)+','+((T+B)/2)
+        +') rotate(-90)');
       gSkel.appendChild(yl);
     }
     if(d.y2lab&&hasY2){
       var yl2=svgText(0,0,d.y2lab,10,dim,'middle');
-      yl2.setAttribute('transform','translate('+(W-8)+','+((T+B)/2)
+      yl2.setAttribute('transform','translate('+(R+56)+','+((T+B)/2)
         +') rotate(90)');
       gSkel.appendChild(yl2);
     }
@@ -650,7 +674,10 @@
     } else if(more){
       /* a histogram's axis is its own (47b) */
     } else if(xs){
+      /* the axis ends at its points, not at round numbers, so a coarse
+         step could leave one number on it, or none */
       var xstep=chartStep(xhi-xlo);
+      if((xhi-xlo)/xstep<4) xstep=chartStep((xhi-xlo)/2);
       for(var xv=Math.ceil(xlo/xstep)*xstep;xv<=xhi+xstep/2;xv+=xstep){
         var px=L+(xv-xlo)/(xhi-xlo)*(R-L);
         gSkel.appendChild(svgText(px,B+13,chartFmt(xv,xstep),9,dim,
@@ -684,7 +711,7 @@
       var g=plotG(se.name,1);
       se.ys.forEach(function(v,i){
         var e=se.err[i];
-        if(e==null||!(e>0)) return;
+        if(v==null||e==null||!(e>0)) return;
         var y1=Y(v-e,se),y2=Y(v+e,se),x=xAt(i);
         if(!isFinite(y1)||!isFinite(y2)||!inX(x)) return;
         var ln=svgEl('path');
@@ -700,7 +727,7 @@
       var xv=se.ys.map(function(_,i){return xs?xs[i]:i;});
       var fit=chartLinFit(xv,se.ys);
       if(!fit) return;
-      var i0=0,i1=se.ys.length-1;
+      var ends=chartTrendEnds(xv),i0=ends[0],i1=ends[1];
       var ya=Y(fit.m*xv[i0]+fit.b,se),yb=Y(fit.m*xv[i1]+fit.b,se);
       if(!isFinite(ya)||!isFinite(yb)) return;
       if(!scX&&(!isFinite(xAt(i0))||!isFinite(xAt(i1)))) return;
@@ -733,15 +760,21 @@
     }
     function lineOf(se,xAt){
       var gl2=seriesG(se.name);
-      var pl=svgEl('polyline');
-      var pts=[];
+      /* one run of points to a line: a blank breaks it */
+      var runs=[[]];
       se.ys.forEach(function(v,i){
-        var y=Y(v,se); if(isFinite(y)) pts.push(xAt(i)+','+y);});
-      pl.setAttribute('points',pts.join(' '));
-      pl.setAttribute('fill','none');
-      pl.setAttribute('stroke',se.color);
-      pl.setAttribute('stroke-width',2);
-      (lim?plotG(se.name):gl2).appendChild(pl);
+        if(v==null){runs.push([]);return;}
+        var y=Y(v,se);
+        if(isFinite(y)) runs[runs.length-1].push(xAt(i)+','+y);});
+      runs.forEach(function(pts,ri){
+        if(!pts.length&&ri) return;
+        var pl=svgEl('polyline');
+        pl.setAttribute('points',pts.join(' '));
+        pl.setAttribute('fill','none');
+        pl.setAttribute('stroke',se.color);
+        pl.setAttribute('stroke-width',2);
+        (lim?plotG(se.name):gl2).appendChild(pl);
+      });
       se.ys.forEach(function(v,i){
         var y=Y(v,se); if(!isFinite(y)||!inY(y)) return;
         var c=svgEl('circle');
@@ -914,6 +947,16 @@
     legendIn();
     return svg;
   }
+  /* The numbers being typed in the pop-up, drawn in place of a chart's own
+     while it is open. They are in the presentation only once applied: an
+     undo step or a save made meanwhile holds the chart's own numbers. */
+  var chartTrial=null;      /* {a, cats, series} */
+  function chartSeen(a){
+    if(!chartTrial||chartTrial.a!==a) return a;
+    var o={};Object.keys(a).forEach(function(k){o[k]=a[k];});
+    o.cats=chartTrial.cats;o.series=chartTrial.series;
+    return o;
+  }
   function drawChart(layer,s,a,i,place){
     var d2=document.createElement('div');
     d2.className='an-item an-chart'+(selAnnot===i?' sel':'');
@@ -922,6 +965,7 @@
     d2.style.width=(a.w||30)+'%';d2.style.height=(a.h||24)+'%';
     applyCommon(d2,a);
     d2.setAttribute('data-idx',i);
+    a=chartSeen(a);
     var svg=chartSvg(a,s);
     /* The series reveal. The axes are computed from all the data before a
        single mark is drawn, so they are fixed from the first frame: the
@@ -948,9 +992,22 @@
   }
 
   /* ---- born from a table --------------------------------------------- */
+  /* a cell as a number, or null: as a spreadsheet copies one (1,234, £40,
+     12%, (5) for -5), with a unit after it or not */
+  function chartCellNum(v){
+    var s=String(v==null?'':v).trim();
+    if(!s) return null;
+    if(isFinite(Number(s))) return Number(s);
+    var m=/^(\()?\s*([-+\u2212]?)\s*[$\u00a3\u20ac\u00a5]?\s*(\d{1,3}(?:[, \u00a0\u2009\u202f]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)\s*(?:%|[a-zA-Z\u00b0\u00b5\/\u00b2\u00b3]{0,6})\s*(\))?$/
+      .exec(s);
+    if(!m||!m[1]!==!m[4]) return null;
+    var n=Number(m[3].replace(/[^\d.]/g,''));
+    return (m[1]||m[2]==='-'||m[2]==='\u2212')?-n:n;
+  }
   /* rows of strings -> {cats, series}: first row is the header (series
      names), first column the categories. A header the table does not
-     have (every cell numeric) is invented as Series 1..n. */
+     have (every cell numeric, and not a row of years or one with its
+     corner blank) is invented as Series 1..n. */
   function chartFromRows(rows,ct){
     rows=(rows||[]).filter(function(r){
       return Array.isArray(r)&&r.length;});
@@ -959,15 +1016,18 @@
        first column has a name and numbers), one is counted out for
        them */
     var raw=/^(hist|box)$/.test(ct||''),steps=ct==='waterfall';
-    function isNum(v){return v!==''&&v!=null&&isFinite(Number(v));}
+    /* where a blank is no value rather than 0 */
+    var gaps=raw||steps||ct==='line'||ct==='scatter';
+    function isNum(v){return chartCellNum(v)!=null;}
     if(raw&&rows.length>1&&(rows[0].length===1||(String(rows[0][0]||'')!==''
       &&rows.slice(1).every(function(r){
         return r[0]===''||r[0]==null||isNum(r[0]);}))))
       rows=rows.map(function(r,i){return [i?String(i):''].concat(r);});
     if(rows.length<2||rows[0].length<2) return null;
     var head=rows[0].map(function(v){return String(v==null?'':v);});
-    var headIsData=head.slice(1).every(function(v){
-      return v!==''&&isFinite(Number(v));});
+    var headIsData=head[0].trim()!==''&&head.slice(1).every(isNum)
+      &&!head.slice(1).every(function(v){
+        return /^\s*(1[5-9]|2[01])\d\d\s*$/.test(v);});
     var body=headIsData?rows:rows.slice(1);
     var names=headIsData
       ?head.slice(1).map(function(_,i){return 'Series '+(i+1);})
@@ -979,11 +1039,8 @@
     body.forEach(function(r,ri){
       cats.push(String(r[0]==null?'':r[0])||(raw?String(ri+1):''));
       series.forEach(function(se,si){
-        var v=Number(r[si+1]);
-        /* a blank is a blank where values are counted or a total is worked
-           out */
-        if((raw||steps)&&!isNum(r[si+1])) se.ys.push(null);
-        else se.ys.push(isFinite(v)?v:0);
+        var v=chartCellNum(r[si+1]);
+        se.ys.push(v==null&&!gaps?0:v);
       });
     });
     /* a waterfall's column "Total" marks the rows that are totals (the
@@ -1038,6 +1095,25 @@
     if(!series.length) return null;
     return {cats:cats,series:series};
   }
+  /* Where a block from a spreadsheet goes in the grid of numbers, pasted at
+     r, c: a first line of names goes to the names' row, and a first column
+     of words (or of years, or a scatter's x) to the categories' column,
+     when it was pasted one off them, as it is into the cell the grid opens
+     on. */
+  function chartPasteAt(b,r,c,ct){
+    function num(v){return chartCellNum(v)!=null;}
+    function word(v){return /\S/.test(v)&&!num(v);}
+    var wide=b[0].length>1,body=b.slice(1);
+    var years=body.length>0&&body.every(function(l){
+      return /^\s*(1[5-9]|2[01])\d\d\s*$/.test(l[0]);});
+    var heads=body.length>0&&b[0].slice(wide?1:0).every(word)
+      &&body.some(function(l){return l.slice(wide?1:0).some(num);});
+    var cats=wide&&(b[heads?1:0]||[]).slice(1).some(num)
+      &&(heads?body:b).some(function(l){return word(l[0]);});
+    if(wide&&heads&&(years||ct==='scatter')) cats=true;
+    if(chartRaw(ct)) cats=false;
+    return [r===1&&heads?0:r,c===1&&cats?0:c];
+  }
   function chartRowsOfCard(ref){
     /* the live card's table, read off the open shell the same way the
        provenance pane compares bodies */
@@ -1079,10 +1155,19 @@
       if(lbC){a.w=60;if(o.x==null) a.x=20;}
       a.h=Math.min(60,Math.round(a.w*rC/1.65*10)/10);
     }
+    if(!lbC&&!o.into&&o.x==null&&o.y==null){
+      var rm=roomSpot(a.w,a.h);a.x=rm.x;a.y=rm.y;
+      a.w=rm.w;a.h=rm.h;}
     if(o.stack) a.stack=o.stack==='pct'?'pct':1;
     if(o.ref) a.ref=o.ref;
     if(o.title) a.title=o.title;
-    s.annots.push(a);
+    /* in an empty panel's place, it keeps the panel's slot and motion */
+    var at=o.into?s.annots.indexOf(o.into):-1;
+    if(at>=0){
+      ['x','y','w','h','slot','anim','out','focus','paths','lid','oid','zk']
+        .forEach(function(k){if(o.into[k]!=null) a[k]=o.into[k];});
+      s.annots[at]=a;
+    } else s.annots.push(a);
     markDirty();refresh();
     return a;
   }
@@ -1163,8 +1248,8 @@
     var s=pres.slides[cur];
     var a=s&&(s.annots||[])[idx];
     if(!a||a.k!=='chart') return;
-    var snap={cats:deep(a.cats||[]),series:deep(a.series||[]),ref:a.ref,
-      bins:a.bins,binw:a.binw};
+    var snap={series:deep(a.series||[]),bins:a.bins,binw:a.binw};
+    var snap0=histSnap;
     var rows=chartRowsOf(a),asText=false,previewT=0;
     /* what the grid is for, per type */
     var ct=chartKind(a),raw=chartRaw(ct),steps=ct==='waterfall';
@@ -1209,40 +1294,51 @@
       if(!rows.length) rows.push(['','Series 1']);
     }
     /* the page the chart is on now: a logbook's text can carry it on to
-       the next page while its numbers are being typed */
+       the next page while its numbers are being typed, and an undo makes
+       every object anew, the same chart by its `oid` */
     function holder(){
-      if((s.annots||[]).indexOf(a)>=0&&(pres.slides[cur]===s||isLogbook()))
-        return s;
-      if(!isLogbook()) return null;
-      return pres.slides.filter(function(x){
-        return (x.annots||[]).indexOf(a)>=0;})[0]||null;
+      var all=(pres&&pres.slides)||[];
+      if((s.annots||[]).indexOf(a)>=0&&all.indexOf(s)>=0) return s;
+      var at=null,b=null;
+      [all[cur]].concat(all).some(function(x){
+        b=((x&&x.annots)||[]).filter(function(y){
+          return y===a||(y&&y.k==='chart'&&a.oid&&y.oid===a.oid);})[0];
+        if(b) at=x;
+        return !!b;});
+      if(b) a=b;
+      return at;
     }
     function preview(){
       clearTimeout(previewT);
       previewT=setTimeout(function(){
         /* the slide moved on under the dialog: nothing to preview on */
         var h=holder();
-        if(!h){chartDlgClose();return;}
+        if(!h||(h!==pres.slides[cur]&&!isLogbook())){
+          chartDlgClose();return;}
         s=h;
         var data=chartFromRows(rows.filter(function(r){
           return r.join('')!=='';}),ct);
         if(!data) return;
-        a.cats=data.cats;a.series=keepLooks(data.series);
+        chartTrial={a:a,cats:data.cats,series:keepLooks(data.series)};
         renderSlide();
       },180);
     }
-    /* each series keeps its colour and its switches where its name
-       survives the edit */
+    /* the series one was, by name; with as many series as before, one with
+       a new name in the place of one whose name has gone was renamed */
+    function wasSeries(series,se,si){
+      var was=snap.series||[],by=was.filter(function(o){
+        return o&&o.name===se.name;})[0];
+      if(by) return by;
+      var o=was.length===series.length?was[si]:null;
+      return o&&!series.some(function(x){return x.name===o.name;})?o:null;
+    }
+    /* each series keeps its colour and its switches */
     function keepLooks(series){
-      var old={},own={};(snap.series||[]).forEach(function(se,si){
-        if(!se||!se.name) return;
-        old[se.name]=se;
+      series.forEach(function(se,si){
+        var o=wasSeries(series,se,si); if(!o) return;
         /* only a colour the author chose; the built-in palette's at its
            own place is the palette's (seriesOwn) */
-        if(seriesOwn(se,si)) own[se.name]=se.color;});
-      series.forEach(function(se){
-        var o=old[se.name]; if(!o) return;
-        if(own[se.name]){se.color=own[se.name];se.own=1;}
+        if(seriesOwn(o,snap.series.indexOf(o))){se.color=o.color;se.own=1;}
         ['axis','trend','ct','hide'].forEach(function(k){
           if(o[k]) se[k]=o[k];});
       });
@@ -1259,6 +1355,15 @@
         ta.addEventListener('input',function(){
           rows=chartCsvRows(ta.value);
           preview();
+        });
+        /* a spreadsheet's block is tabs: here its cells take commas */
+        ta.addEventListener('paste',function(e){
+          var b=clipRows((e.clipboardData||window.clipboardData)
+            .getData('text'),false);
+          if(!b) return;
+          e.preventDefault();
+          document.execCommand('insertText',false,
+            b.map(chartCsvLine).join('\n'));
         });
         host.appendChild(ta);
         ta.focus();
@@ -1307,7 +1412,7 @@
              with its reason on hover */
           function cdBad(){
             var bad=ri>0&&ci>0&&/\S/.test(inp.value)
-              &&!isFinite(Number(inp.value.trim()));
+              &&chartCellNum(inp.value)==null;
             if(bad){inp.setAttribute('aria-invalid','true');
               inp.title='Not a number, so the chart leaves it out';}
             else if(inp.hasAttribute('aria-invalid')){
@@ -1343,17 +1448,23 @@
           inp.addEventListener('paste',function(e){
             var t=(e.clipboardData||window.clipboardData).getData('text');
             if(!t||!/[\t\n]/.test(t)) return;
+            var b=clipRows(t,true)||t.replace(/\r/g,'').replace(/\n$/,'')
+              .split('\n').map(function(l){return l.split('\t');});
             e.preventDefault();
-            t.replace(/\r/g,'').replace(/\n$/,'').split('\n')
-              .forEach(function(line,dr){
-                line.split('\t').forEach(function(val,dc){
-                  var R=ri+dr,C=ci+dc;
-                  while(rows.length<=R) rows.push([]);
-                  while(rows[R].length<=C) rows[R].push('');
-                  rows[R][C]=val.trim();
-                });
+            var at=chartPasteAt(b,ri,ci,ct);
+            /* the whole table, and none of the rows that were here */
+            if(at[0]===0&&at[1]===0) rows=[];
+            b.forEach(function(line,dr){
+              line.forEach(function(val,dc){
+                var R=at[0]+dr,C=at[1]+dc;
+                while(rows.length<=R) rows.push([]);
+                while(rows[R].length<=C) rows[R].push('');
+                rows[R][C]=val.trim();
               });
-            build(ri,ci);preview();
+            });
+            if(at[0]===0&&at[1]===0) rows[0][0]='';
+            build(Math.max(raw?1:0,at[0]),Math.max(at[0]?0:1,at[1]));
+            preview();
           });
           td.appendChild(inp);
           /* a column's x at its head; a row's x at its end */
@@ -1433,8 +1544,7 @@
     textB.addEventListener('click',function(e){e.stopPropagation();mode(true);});
     function putBack(){
       clearTimeout(previewT);
-      a.cats=snap.cats;a.series=snap.series;
-      if(snap.ref) a.ref=snap.ref;
+      chartTrial=null;holder();
       ['bins','binw'].forEach(function(k){
         if(snap[k]==null) delete a[k]; else a[k]=snap[k];});
       renderSlide();
@@ -1449,8 +1559,14 @@
         return r.join('')!=='';}),ct);
       if(!data){toast('Could not read that — a row of series names plus '
         +'at least one row of numbers');return;}
+      var on=holder();
+      if(!on){chartDlgClose();return;}
+      s=on;
       keepLooks(data.series);
-      /* A tie points at a series by name, and a hand edit can rename or
+      data.series.forEach(function(se,si){
+        var o=wasSeries(data.series,se,si);
+        if(o&&o.name!==se.name) chartRenameTies(a,o.name,se.name,s);});
+      /* A tie points at a series by name, and a hand edit can
          drop one. The tie then fails open (the item shows all the time
          rather than vanishing), but reverting silently to "always shown"
          is a change worth reporting, and this is the one moment both the
@@ -1459,7 +1575,6 @@
         if(se&&se.name) old[se.name]=se;});
       var nowNm={};data.series.forEach(function(se){nowNm[se.name]=1;});
       var orph=0;
-      s=holder()||s;
       (s.annots||[]).forEach(function(x){
         if(!x||!x.tie||x.tie.to!=='series'||x.tie.id!==a.oid) return;
         if(old[x.tie.at]!==undefined&&!nowNm[x.tie.at]) orph++;});
@@ -1467,6 +1582,7 @@
       /* hand-edited numbers are yours now, not the table's */
       delete a.ref;
       p._putBack=null;   /* applied: nothing to put back */
+      chartTrial=null;
       markDirty();refresh();chartDlgClose();
       toast('Chart updated'+(orph?(' \u2014 '+orph+' animation'
         +(orph===1?' now always shows':'s now always show')):''));
@@ -1479,9 +1595,7 @@
          again: the step that added it is undone when nothing came after */
       var h=fresh&&holder();
       if(h){
-        var now=histState();
-        if(undoStack.length&&(now===histSnap
-           ||histNoIds(now)===histNoIds(histSnap))) undo();
+        if(undoStack.length&&histSnap===snap0) undo();
         else{h.annots.splice(h.annots.indexOf(a),1);
           selAnnot=null;selSet=[];
           markDirty();refresh();}
@@ -1493,6 +1607,7 @@
     rowb.appendChild(no);rowb.appendChild(ok);
     p.appendChild(rowb);
     p._putBack=putBack;
+    p._gone=function(){return !holder();};
     document.body.appendChild(p);
     mode(false);
     chartDlgMovable(p);
@@ -1733,18 +1848,32 @@
     var a=(s&&typeof selAnnot==='number')?(s.annots||[])[selAnnot]:null;
     return (a&&a.k==='chart')?a:null;
   }
+  function chartCanLog(a){
+    return /^(bar|hbar|line|scatter|area)$/.test(chartKind(a));}
+  /* how many of its series are drawn */
+  function chartShownN(a){
+    return chartParse(a).series.filter(function(se){return !se.hide;}).length;}
   function showChartPane(on){
     var p=$('#chartpane'); if(!p) return;
     if(on){paneShow('chartpane');chartPaneSync();}
     else paneHide('chartpane');
   }
+  /* the other charts selected with the one the pane shows */
+  function chartPaneOthers(){
+    var an=pres.slides[cur].annots||[],a=chartPaneItem();
+    return selIdxs().map(function(i){return an[i];}).filter(function(x){
+      return x&&x!==a&&x.k==='chart';});
+  }
   /* `key` is the control pressed. A press (a tile, a button, a tick) has
      nothing half-typed to keep, so the pane is drawn again at once and
      the keyboard goes back to that control. A typed field passes none and
-     waits for the pane to lose the keyboard. */
-  function chartPaneWrite(fn,key){
+     waits for the pane to lose the keyboard. `fits` says which of the other
+     selected charts the change is also for: what is asked of a whole chart
+     goes to every one that can wear it, words and series to the one shown. */
+  function chartPaneWrite(fn,key,fits){
     var a=chartPaneItem(); if(!a) return;
     fn(a);
+    if(fits) chartPaneOthers().filter(fits).forEach(fn);
     markDirty();renderSlide();
     if(key==null){chartPaneSync();return;}
     chartPaneSync(true);
@@ -1752,9 +1881,9 @@
     if(el) el.focus();
   }
   /* ties and series builds address a series by NAME; a rename moves them */
-  function chartRenameTies(a,was,now){
+  function chartRenameTies(a,was,now,on){
     if(!a||!a.oid||was===now) return;
-    var s=pres.slides[cur]; if(!s) return;
+    var s=on||pres.slides[cur]; if(!s) return;
     (s.annots||[]).forEach(function(x){
       if(x&&x.tie&&x.tie.to==='series'&&x.tie.id===a.oid&&x.tie.at===was)
         x.tie.at=now;
@@ -1774,6 +1903,10 @@
       &&document.activeElement!==document.body);
   }
   function chartPaneSync(now){
+    /* the numbers of a chart that is no longer there */
+    var nd=$('#chart-data');
+    if(nd&&nd._gone&&nd._gone()){
+      nd._putBack=null;chartTrial=null;chartDlgClose();}
     var p=$('#chartpane'); if(!p||p.hidden) return;
     var body=$('#chartpane-body'); if(!body) return;
     var a=chartPaneItem();
@@ -1802,13 +1935,13 @@
         chartPaneWrite(function(a2){fn(a2,i.value.trim());});});
       host.appendChild(i);return i;
     }
-    function check(label,on,fn){
+    function check(label,on,fn,fits){
       var l=document.createElement('label');
       l.className='np-lab md-check cp-check';
       var c=document.createElement('input');c.type='checkbox';c.checked=!!on;
       c.dataset.ck='c-'+label.replace(/\W+/g,'-');
       c.addEventListener('change',function(){
-        chartPaneWrite(function(a2){fn(a2,c.checked);},c.dataset.ck);});
+        chartPaneWrite(function(a2){fn(a2,c.checked);},c.dataset.ck,fits);});
       l.appendChild(c);l.appendChild(document.createTextNode(' '+label));
       body.appendChild(l);return c;
     }
@@ -1825,7 +1958,7 @@
     }
     function ser(a2,si){return (a2.series||[])[si];}
     /* a number, or nothing for automatic */
-    function numIn(host,val,ph,label,fn){
+    function numIn(host,val,ph,label,fn,fits){
       var i=document.createElement('input');
       i.className='np-goal cp-num';i.type='text';i.inputMode='decimal';
       i.value=val==null?'':String(val);i.placeholder=ph;
@@ -1838,22 +1971,24 @@
           toast('Type a number, or leave the box empty for automatic');
           i.value=val==null?'':String(val);return;
         }
-        chartPaneWrite(function(a2){fn(a2,chartNum(v),i);});
+        chartPaneWrite(function(a2){fn(a2,chartNum(v),i);},null,fits);
       });
       host.appendChild(i);return i;
     }
     /* an axis's least and most, and Automatic, which is neither */
-    function limitsRow(words,lk,hk,log,key){
+    function limitsRow(words,lk,hk,log,key,fits){
       var head=lab(words),r=row(),auto=null;
       head.className+=' cp-limhead';
       function put(k,v,i){
         return function(a2){
           var lo=k===lk?v:chartNum(a2[lk]),hi=k===hk?v:chartNum(a2[hk]);
           if(lo!=null&&hi!=null&&!(hi>lo)){
+            if(a2!==a) return;
             toast('The minimum must be smaller than the maximum');
             i.value=a2[k]==null?'':a2[k];return;
           }
-          if(log&&v!=null&&!(v>0)){
+          if((a2===a?log:a2[lk==='xmin'?'xlog':'ylog'])&&v!=null&&!(v>0)){
+            if(a2!==a) return;
             toast('A logarithmic axis has no zero or below');
             i.value=a2[k]==null?'':a2[k];return;
           }
@@ -1870,27 +2005,33 @@
         var l=document.createElement('label');l.className='cp-lim';
         l.appendChild(document.createTextNode(o[1]));
         numIn(l,a[o[0]],'automatic',o[1]+', '+words.toLowerCase(),
-          function(a2,v,i){put(o[0],v,i)(a2);});
+          function(a2,v,i){put(o[0],v,i)(a2);},fits);
         r.appendChild(l);
       });
       auto=btn(head,'Automatic',a[lk]==null&&a[hk]==null,function(){
-        chartPaneWrite(function(a2){delete a2[lk];delete a2[hk];},key);},
+        chartPaneWrite(function(a2){delete a2[lk];delete a2[hk];},key,fits);},
         'Both ends from the numbers',key);
     }
     var ct=chartKind(a),d=chartParse(a);
     var isBar=ct==='bar',isPie=chartPieLike(ct),isH=ct==='hbar';
-    var shownN=d.series.filter(function(se){return !se.hide;}).length;
-    var canLog=/^(bar|hbar|line|scatter|area)$/.test(ct);
+    var shownN=chartShownN(a);
+    var canLog=chartCanLog(a);
+    function kindIs(k){return function(x){return chartKind(x)===k;};}
+    function every(){return true;}
+    var more=chartPaneOthers().length;
+    if(more) lab((more+1)+' charts selected. Title, numbers and series are '
+      +'for the last chart selected; the rest is for all '+(more+1)+' charts.')
+      .className='np-lab cp-hint';
     lab('Title');
     text(row(),a.title,'none',function(a2,v){
       if(v) a2.title=v; else delete a2.title;});
     lab('Chart type');
     var gal=chartGallery(chartKindKey(a),function(k){
-      chartPaneWrite(function(a2){chartSetKind(a2,k);},'k-'+k[0]);});
+      chartPaneWrite(function(a2){chartSetKind(a2,k);},'k-'+k[0],every);});
     [].forEach.call(gal.children,function(t){
       t.dataset.ck='k-'+t.dataset.kind;});
     body.appendChild(gal);
-    var br=row();
+    var br=row();br.classList.add('cp-fill');
     btn(br,'Edit numbers',false,function(){
       if(typeof selAnnot==='number') chartDataDlg(selAnnot);},
       ct==='box'?'A column of values for each group'
@@ -1909,36 +2050,38 @@
         markDirty();renderSlide();}));
     }
     if(ct==='box') check('Mean, as a cross',a.mean,function(a2,on){
-      if(on) a2.mean=1; else delete a2.mean;});
+      if(on) a2.mean=1; else delete a2.mean;},kindIs('box'));
     if(isH) check('First category at the bottom',a.rev,function(a2,on){
-      if(on) a2.rev=1; else delete a2.rev;});
+      if(on) a2.rev=1; else delete a2.rev;},kindIs('hbar'));
     if(ct==='doughnut'){
       lab('Hole, per cent of the whole');
       numIn(row(),a.hole,'60','How much of the doughnut is hole',
         function(a2,v){
           if(v==null) delete a2.hole;
-          else a2.hole=Math.max(10,Math.min(90,Math.round(v)));});
+          else a2.hole=Math.max(10,Math.min(90,Math.round(v)));},
+        kindIs('doughnut'));
     }
     if(ct==='waterfall') chartWfWells(body,lab,row,btn,a);
     if(canLog){
       check('Logarithmic value axis',a.ylog,function(a2,on){
-        if(on) a2.ylog=1; else delete a2.ylog;});
+        if(on) a2.ylog=1; else delete a2.ylog;},chartCanLog);
       if(a.ylog&&a.stack&&ct!=='line'&&ct!=='scatter')
         lab('A stacked chart cannot use a log '
           +'axis.').className='np-lab cp-hint';
       if(ct==='scatter'&&d.numeric)
         check('Logarithmic horizontal axis',a.xlog,function(a2,on){
-          if(on) a2.xlog=1; else delete a2.xlog;});
+          if(on) a2.xlog=1; else delete a2.xlog;},kindIs('scatter'));
     }
     check(isPie?'Slice labels (per cent)':ct==='hist'?'Counts over the bins'
         :ct==='box'?'Medians beside the boxes':'Data labels',a.labels,
-      function(a2,on){if(on) a2.labels=1; else delete a2.labels;});
+      function(a2,on){if(on) a2.labels=1; else delete a2.labels;},every);
     lab('Legend');
     var lr=row(),legNow=chartLegendNow(a,shownN);
+    lr.classList.add('ch-three');
     CHART_LEGPOS.forEach(function(o){
       btn(lr,o[1],legNow===o[0],function(){
-        chartPaneWrite(function(a2){chartLegendSet(a2,shownN,o[0]);},
-          'leg-'+o[1]);},
+        chartPaneWrite(function(a2){
+          chartLegendSet(a2,chartShownN(a2),o[0]);},'leg-'+o[1],every);},
         o[0]==='inside'?'In the top right corner of the plot'
           :o[0]?'':'No legend','leg-'+o[1]);
     });
@@ -1946,10 +2089,13 @@
       var hasR=chartY2Ok(ct)&&(a.series||[]).some(function(se){
         return se&&se.axis==='y2';});
       limitsRow(isH?'Value axis, left to right':'Value axis','ymin','ymax',
-        d.ylog,'lim-y');
-      if(hasR) limitsRow('Right axis','y2min','y2max',false,'lim-y2');
+        d.ylog,'lim-y',function(x){return !chartPieLike(chartKind(x));});
+      if(hasR) limitsRow('Right axis','y2min','y2max',false,'lim-y2',
+        function(x){return chartY2Ok(chartKind(x))
+          &&(x.series||[]).some(function(se){return se&&se.axis==='y2';});});
       if(ct==='scatter'&&d.numeric)
-        limitsRow('Horizontal axis','xmin','xmax',d.xlog,'lim-x');
+        limitsRow('Horizontal axis','xmin','xmax',d.xlog,'lim-x',
+          kindIs('scatter'));
       lab('Axis titles');
       var ar=row();
       text(ar,a.xlab,isH?'category axis':'x axis',function(a2,v){
@@ -2080,12 +2226,14 @@
       ?placeChart(data,{x:Math.min(64,(ca.x||10)+6),
         y:Math.min(60,(ca.y||10)+6),ref:ca.k==='cell'?ca.ref:null,
         ct:k[1],stack:k[2]})
-      :placeChart(chartSample(k[1]),{x:o.x,y:o.y,ct:k[1],stack:k[2]});
+      :placeChart(chartSample(k[1]),{x:o.x,y:o.y,ct:k[1],stack:k[2],
+        into:opts?null:panelWaiting('chart')});
     if(!na) return null;
     var idx=s.annots.indexOf(na);
     var l=stage.querySelector('.annot-layer');
     if(l&&idx>=0) selectAnnot(l,idx);
-    if(data) toast('Chart added, linked to the table');
+    if(data) toast(na.ref?'Chart added, linked to the table'
+      :'Chart added from the table');
     else chartDataDlg(idx,true);
     return na;
   }

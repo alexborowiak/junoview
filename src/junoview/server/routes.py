@@ -22,13 +22,12 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
-from .._write import write_text
-from ..notebook.deck_pack import UNPACKED_CAP, is_packed
+from .._write import replace_text
+from ..notebook.deck_pack import UNPACKED_CAP, escape_surrogates, is_packed
 from ..notebook.deck_pack import dumps as deck_dumps
 from ..notebook.loader import (
     fetch_url_bytes,
     is_url,
-    load_doc,
     normalize_nb_url,
     stem_for,
     url_stem,
@@ -375,6 +374,25 @@ def _trace_read(q: Path, rel: str) -> str:
     return got
 
 
+def _why_not(e: OSError) -> str:
+    """The system's word for a file it would not open or write. Windows
+    says "Permission denied" of a file open elsewhere as of a locked one."""
+    if isinstance(e, PermissionError):
+        return "it is read-only, or open in another program"
+    return e.strerror or str(e)
+
+
+def _in_words(e: Exception) -> str:
+    """What the page says of a request that failed. A ValueError raised in
+    this package is written to be read; a file that would not open names
+    itself; anything else keeps its type, which is all that explains it."""
+    if type(e) is ValueError:
+        return str(e)
+    if isinstance(e, OSError) and e.filename and e.strerror:
+        return f"{Path(str(e.filename)).name}: {_why_not(e)}"
+    return f"{type(e).__name__}: {e}"
+
+
 def _make_handler(state: _AppState):
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):       # keep the terminal quiet
@@ -391,7 +409,8 @@ def _make_handler(state: _AppState):
 
         def _json(self, obj: Any, code: int = 200) -> None:
             self._send(code,
-                       json.dumps(obj, ensure_ascii=False).encode("utf-8"),
+                       escape_surrogates(json.dumps(
+                           obj, ensure_ascii=False)).encode("utf-8"),
                        "application/json; charset=utf-8")
 
         def _html(self, text: str, code: int = 200) -> None:
@@ -502,7 +521,8 @@ def _make_handler(state: _AppState):
                     # 127.0.0.1; only the live one opens to the network, and
                     # only when asked.
                     from .live import local_live
-                    self._json(local_live(bool(body.get("network"))))
+                    self._json(local_live(bool(body.get("network")),
+                                          bool(body.get("keep"))))
                 elif url.path in ("/api/livestatus", "/api/livestop"):
                     # the Servers page's state, and its Stop
                     from .live import local_status, local_stop
@@ -540,9 +560,14 @@ def _make_handler(state: _AppState):
                         # written since this one last read. Hand back what
                         # is actually stored so the client can merge.
                         self._json({"error": "stale", "rev": stale.revision,
-                                    "presentations": stale.presentations},
+                                    "presentations": stale.presentations,
+                                    "changed": stale.changed},
                                    409)
                         return
+                    except OSError as e:
+                        raise ValueError(
+                            f"{state.project_path.name} cannot be written: "
+                            f"{_why_not(e)}") from e
                     self._json({"ok": True, "rev": new_rev})
                 elif url.path == "/api/close":
                     state.note_close(str(body.get("path") or ""))
@@ -579,7 +604,7 @@ def _make_handler(state: _AppState):
             except FileNotFoundError as e:
                 self._json({"error": str(e)}, 404)
             except Exception as e:          # noqa: BLE001 -- surfaced in UI
-                self._json({"error": f"{type(e).__name__}: {e}"}, 400)
+                self._json({"error": _in_words(e)}, 400)
 
         def _remote(self, path: str, body: dict) -> dict:
             """The phone remote's three verbs: start listening for a
@@ -774,14 +799,15 @@ def _make_handler(state: _AppState):
             old = parse_notebook(nb, render_raw=False)
             nb, idx, cell_id = insert_note_cell(
                 nb, str(body.get("after") or ""), src, doc=old)
-            text = json.dumps(nb, ensure_ascii=False, indent=1) + "\n"
-            write_text(f, text)
+            text = escape_surrogates(
+                json.dumps(nb, ensure_ascii=False, indent=1)) + "\n"
+            replace_text(f, text)
             git = _git_info(f)
             if body.get("commit") and git.get("repo"):
                 first = src.splitlines()[0][:60]
                 git["commit"] = _git_commit_file(
                     f, str(body.get("message") or "") or f"Note: {first}")
-            # the version of what was written (write_text: UTF-8, LF)
+            # the version of what was written (replace_text: UTF-8, LF)
             new = local_source(f, stem, str(f), data=text.encode("utf-8"))
             out = {"stem": stem, "path": str(f),
                    "cell": cell_id, "index": idx, "git": git}
@@ -1000,7 +1026,9 @@ def _make_handler(state: _AppState):
             vf = (vd / vid).resolve()
             if vf.parent != vd or not vf.exists():
                 raise FileNotFoundError("version not found")
-            doc = load_doc(vf)
+            # named and read as the file itself: its pictures are beside
+            # it, not beside the kept copy
+            doc = doc_from_bytes(f.name, vf.read_bytes(), base=f.parent)
             doc.source_name = stem_for(f, state.stems_taken(skip=f))
             return {"stem": doc.source_name, "path": str(f),
                     "version": vid,

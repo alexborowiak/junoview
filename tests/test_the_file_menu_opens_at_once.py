@@ -87,6 +87,7 @@ var document={addEventListener:on(L.doc),removeEventListener:off(L.doc),
   activeElement:null};
 var window={addEventListener:on(L.win),removeEventListener:off(L.win),
   innerWidth:1366,innerHeight:657};
+function viewW(){return window.innerWidth;}
 var obs=[];
 function MutationObserver(f){this.f=f;obs.push(this);}
 MutationObserver.prototype.observe=function(){};

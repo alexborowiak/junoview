@@ -341,7 +341,8 @@
   function tplBlank(kind){
     var d={name:'',slides:[emptySlide()]};
     if(kind==='poster'){
-      d.slides[0].annots=[];d.page='a0p';d.tokens={c:{page:'#ffffff'}};}
+      d.slides[0].annots=[];d.page='a0p';d.scale=posterScale();
+      d.tokens={c:{page:'#ffffff'}};}
     else if(kind==='starboard') d=sbDress({name:'',kind:'starboard',
       slides:[emptySlide()]});
     return d;
@@ -362,7 +363,7 @@
   function tplCount(t,d,kind){
     /* a board is one endless page: nothing to count */
     if(kind==='starboard'||(t&&t.kind==='starboard')) return '';
-    var n=d.slides.length,pg=t&&(t.page||t.kind==='poster');
+    var n=d.slides.length,pg=kind==='poster'||(t&&(t.page||t.kind==='poster'));
     return n+(pg?' page':' slide')+(n===1?'':'s');
   }
   function tplMakes(t,kind){return t?tplBuild(t):tplBlank(kind);}
@@ -471,7 +472,7 @@
         else if(inp&&inp.value===auto&&!kitProj()){
           auto=kindFreeName(t?(t.stem||t.label)
             :kind==='poster'?'poster':kind==='starboard'?'starboard'
-            :'presentation');
+            :'presentation',pick?'':pres.name);
           inp.value=auto;}
         again();
       });

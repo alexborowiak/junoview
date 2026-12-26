@@ -201,5 +201,5 @@ def test_the_doors():
     for part in ("46c-slide-merge", "46c2-merge-rows", "46c3-merge-make",
                  "46d-merge-screen", "46d2-merge-list"):
         assert part in assets.DECK_PARTS
-    # a slide is drawn in its own page's shape only when it is asked for
-    assert "var wh=arguments[3]||[960,540];" in js
+    # a slide is drawn in its file's page shape, or in one asked for
+    assert "var wh=arguments[3]||[Math.round(540*pg.aw/pg.ah)||960,540];" in js

@@ -120,12 +120,12 @@ console.log(JSON.stringify({{
     assert out["choices"] == ["f:idea:stage", "f:project:status",
                               "f:task:status", "f:task:priority"]
     assert out["task"] == ["f:task:status", "task", "status"]
-    # none chosen: the first choice field of a type a note is of; the type
+    # none chosen: the first choice field of the type most notes are of; the type
     # shown, its own; a field that is gone, the same; a field of another
     # type than the one shown, the shown type's
-    assert out["none"] == "f:project:status"
+    assert out["none"] == "f:task:status"
     assert out["shown"] == out["other"] == "f:project:status"
-    assert out["gone"] == "f:project:status"
+    assert out["gone"] == "f:task:status"
     # a page with no notes yet: a task board (design pass 5)
     assert out["empty"] == "f:task:status"
     # a field's columns: the notes with none first (when there are any), then

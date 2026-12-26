@@ -138,3 +138,34 @@ def test_the_numbers_go_to_word_and_back(page, tmp_path):
     pg.wait_for_function("SemApp.deckPres().name==='roundtrip'", timeout=20000)
     time.sleep(1.5)
     assert [n for _, n in _nums(pg)] == want, _nums(pg)
+
+
+def test_every_kind_of_marker_goes_to_word_and_back(page):
+    """A dash, a tick or A. B. C. is itself in Word, not a dot or 1. 2. 3."""
+    pg, _, _ = page
+    kinds = ["bullet", "circle", "square", "dash", "arrow", "check", "number",
+             "paren", "alpha", "alpha-upper", "roman", "roman-upper"]
+    _new_logbook(pg)
+    pg.evaluate("""ks => {
+      const h='<div data-jv-copy="1">'+ks.map(k=>'<p data-list="'+k+'">'+k
+        +'</p><p data-list="'+k+'" data-lvl="1">sub</p>').join('')+'</div>';
+      const t=document.querySelector('.lb-live .lb-tx');t.focus();
+      const d=new DataTransfer();d.setData('text/html',h);
+      d.setData('text/plain','x');
+      t.dispatchEvent(new ClipboardEvent('paste',
+        {clipboardData:d,bubbles:true,cancelable:true}));}""", kinds)
+    time.sleep(1)
+    drawn = """() => [...document.querySelectorAll('.lb-live .lb-tx p')]
+      .map(p=>[p.dataset.list,p.dataset.k,p.textContent].join())"""
+    want = pg.evaluate(drawn)
+    assert len(want) == 24 and want[6].startswith("dash,"), want
+    with pg.expect_download() as dl:
+        pg.evaluate("document.getElementById('mi-docx').click()")
+    data = open(dl.value.path(), "rb").read()
+    pg.evaluate("""async (b64) => {
+      const u=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+      SemApp.deckImportDocx(new File([u],'markers.docx'));}""",
+                base64.b64encode(data).decode())
+    pg.wait_for_function("SemApp.deckPres().name==='markers'", timeout=20000)
+    time.sleep(1.5)
+    assert pg.evaluate(drawn) == want

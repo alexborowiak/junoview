@@ -283,7 +283,7 @@ def test_a_master_is_chosen_from_swatches_and_pressed_runs(out):
     or cycling by clicking a row."""
     assert "        bgChips(chips,m.bg||'',function(v){" in out
     assert "        opt(run,'None',!m.cmp,'Nothing behind the slides'," in out
-    assert "          none.textContent='No clone sets yet';" in out
+    assert "          none.textContent='Clone an object to use it here';" in out
     assert "          lab3.textContent='where it sits';" in out
     assert "Click to cycle through the deck" not in out
 
@@ -589,7 +589,7 @@ def test_the_style_system_after_the_first_pass(out):
             "'dgt-swc');") in out
     assert ("      if(hasFill) cell(can.fill?dgColCell(r,'bgc',true):null,"
             "'dgt-swc');") in out
-    assert "      (isFill?fillMut(ci.value):textMut(ci.value))(a);" in out
+    assert "      (isFill?fillMut(ci.value):textMut(ci.value,inkOf(a)))(a);" in out
     assert "      if(sel.value) r.a.font=sel.value; else delete r.a.font;" in out
     assert "    'Colour':'88px','Fill':'74px'};" in out
     # [77] one row per style; the note under it
@@ -776,8 +776,8 @@ def test_the_ribbon_fit_after_the_third_pass(out):
     # each still fits the 76px
     assert "      if(dead) res.fin=why;" in out      # rbnReadoutCalc
     assert "    if(val.hidden!==!c.fin) val.hidden=!c.fin;" in out
-    assert "    var why=!picked?'no selection'" in out
-    assert "        +(!picked?'select something on the slide first'" in out
+    assert "      var why=own?own:!picked?'no selection'" in out
+    assert "          :!picked?'select something on the slide first'" in out
     assert "    btn.setAttribute('data-title',btn.title);" in out
     # [11] a group's name is its caption's own words, less any readout
     assert "  function rbnGroupName(g){" in out

@@ -40,7 +40,7 @@ def test_view_style_cascade_is_inherited_custom_properties(out):
     assert "var MD_PROPS=[" in out and "var HD_PROPS=[" in out
     assert "APP.enterStyling=function(view,onChange)" in out
     assert "APP.exitStyling=function()" in out
-    assert "APP.syncStylingView=function()" in out
+    assert "APP.syncStylingView=function(stems)" in out
     assert "function applyViewStyle" in out and "function stamp(el,obj" in out
     assert ".note{font-family:var(--md-font,var(--serif));" in out
     assert "color:var(--md-col,var(--ink-2))" in out

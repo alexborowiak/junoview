@@ -91,7 +91,7 @@
        goes before it; elsewhere the paragraph is split, as Enter splits */
     if(p0&&!paraEmpty(p0)&&!paraAtStart(p0,r0.startContainer,r0.startOffset)){
       edOp(tx,function(){
-        if(!s.isCollapsed) s.getRangeAt(0).deleteContents();
+        lbSelOut(tx);
         document.execCommand('insertParagraph');
       });
     }

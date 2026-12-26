@@ -36,7 +36,7 @@ def test_everyday_slide_actions_come_first(out):
     assert slide_part.index("row('Delete'") \
         < slide_part.index("var hb=row('Hide slide'") \
         < slide_part.index("var ob=row('Optional'") \
-        < slide_part.index("row('Slide animation'") \
+        < slide_part.index("row('Slide transition'") \
         < slide_part.index("menuHead(m,'versions');")
     assert ("cmFold(m,{'versions':1,'sections':1,"
             "'in these custom shows':1});") in slide_part

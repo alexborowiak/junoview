@@ -59,6 +59,13 @@ def _esc(words: str) -> str:
     return _run("lbTexEsc(" + json.dumps(words) + ")")
 
 
+def test_words_that_need_their_own_fonts_are_found():
+    for words in ("\u6d77\u6c34", "\u3042\u306a\u305f", "\ud574\uc218"):
+        assert _run("lbTexCjk(" + json.dumps("Ice " + words) + ")")
+    for words in ("Ice caf\u00e9 \u2014 \u201c5\u201d", "\u0394T \u2264 3", ""):
+        assert not _run("lbTexCjk(" + json.dumps(words) + ")")
+
+
 def test_latexs_own_characters_are_escaped_and_money_is_money():
     assert _esc("50% of R&D costs $5 and $10 (see #3) in a_b {x} ~ ^") == (
         "50" + BS + "% of R" + BS + "&D costs " + BS + "$5 and " + BS
@@ -106,6 +113,15 @@ def test_a_greek_letter_or_a_sign_typed_as_itself_is_given_to_latex_as_maths():
         + BS + "Delta$T $" + BS + "leq$ 3 " + BS + "textmu{}m, and "
         # an accented letter, a dash and curly quotes are LaTeX's already
         + chr(233) + chr(8211) + chr(8220) + "so" + chr(8221))
+
+
+def test_ticks_arrows_and_powers_typed_as_themselves_compile():
+    got = _esc(chr(0x2611) + " a " + chr(0x2191) + " b " + chr(0x222B)
+               + " 10" + chr(0x207B) + chr(0xB3))
+    # (a raised three is in the font already)
+    assert all(ord(c) < 128 or ord(c) == 0xB3 for c in got), got
+    for name in ("uparrow", "int"):
+        assert BS + name in got, got
 
 
 def test_the_part_and_its_door():

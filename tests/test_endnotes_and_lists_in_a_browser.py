@@ -104,7 +104,8 @@ def test_endnotes_number_themselves_and_gather_at_the_end(page):
     z = zipfile.ZipFile(io.BytesIO(base64.b64decode(
         pg.evaluate("window.__saved.b64"))))
     doc = z.read("word/document.xml").decode()
-    assert '<w:vertAlign w:val="superscript"/></w:rPr><w:t>ii</w:t>' in doc
+    assert ('<w:vertAlign w:val="superscript"/></w:rPr>'
+            '<w:t xml:space="preserve">ii</w:t>') in doc
     assert '<w:pStyle w:val="EndnoteText"/>' in doc
     assert "Thickness from the buoys." in doc
     assert 'w:styleId="EndnoteText"' in z.read("word/styles.xml").decode()

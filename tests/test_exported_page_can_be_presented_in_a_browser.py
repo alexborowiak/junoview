@@ -9,8 +9,8 @@ no clicks, is exported, the file opened on its own, and presented. What
 has not arrived is held back, a click brings it, what leaves goes, the
 counter shows the slide and the click, the frame fits the screen, and
 Escape ends it. The picture is written once and still shows. On a phone the
-first slide fits the screen from the start, and what is moving by then
-goes on.
+slide fits the screen from the first on, turned or not, and what is moving
+as the show starts goes on.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
 """
@@ -81,10 +81,13 @@ SEEN = """(()=>{const o={};
     o[t]=getComputedStyle(e).opacity!=='0'&&e.getClientRects().length>0;});
   return {seen:o,num:document.querySelector('#jv-show .jv-num').textContent};
 })()"""
-# Present and the next key `n` times, all before the show is first drawn
-AT_ONCE = """n=>{document.getElementById('jv-present').click();
-  while(n--) document.dispatchEvent(new KeyboardEvent('keydown',
-    {key:'ArrowRight',bubbles:true}));}"""
+# the next key %d times as the show comes up, before it is first drawn
+AT_ONCE = """new MutationObserver((_,o)=>{
+  if(!document.getElementById('jv-show')) return;
+  o.disconnect();
+  for(let n=%d;n--;) document.dispatchEvent(new KeyboardEvent('keydown',
+    {key:'ArrowRight',bubbles:true}));
+}).observe(document,{childList:true,subtree:true});"""
 # the picture's left edge, percent of its slide
 LEFT = """(()=>{const [i,p]=['.an-image','.print-page'].map(s=>document
   .querySelector('#jv-show '+s).getBoundingClientRect());
@@ -166,6 +169,12 @@ def test_the_exported_page_presents_click_by_click(open_deck):
     assert s3["seen"] == {"Picture slide": True}
     assert s3["num"] == "2 / 2"
     assert s4["num"] == "2 / 2"             # the end stays at the end
+    # ...and the slide there is not drawn (and played) again
+    kept = "document.querySelector('#jv-show .print-page').kept"
+    p2.evaluate(kept + "=1")
+    p2.keyboard.press("ArrowRight")
+    p2.wait_for_timeout(300)
+    assert p2.evaluate(kept) == 1
     _fits(p2)
     assert p2.evaluate("""[...document.querySelectorAll('#jv-show img')]
       .every(i=>i.complete&&i.naturalWidth>0)""")
@@ -186,19 +195,59 @@ def test_the_exported_page_presents_click_by_click(open_deck):
     assert errs == [], errs
 
 
-def test_on_a_phone_the_first_slide_fits_the_screen(
-        browser, open_deck, tmp_path):
-    """A phone lays the page out as wide as its printed slides. The show
-    narrows it to the screen, a moment after its first slide is up and with
-    no resize event."""
+def test_a_linked_object_and_linked_words_are_links_in_the_page(open_deck):
+    pg = open_deck([
+        {"layout": "blank", "sid": "s0", "annots": [
+            {"k": "rect", "x": 10, "y": 10, "w": 20, "h": 20,
+             "link": {"to": "slide", "sid": "s2"}},
+            {"k": "rect", "x": 40, "y": 10, "w": 20, "h": 20,
+             "link": {"to": "url", "href": "https://example.org/x"}},
+            {"k": "rect", "x": 70, "y": 10, "w": 20, "h": 20,
+             "link": {"to": "slide", "sid": "gone"}},
+            {"k": "text", "x": 10, "y": 50, "w": 50, "text": "Go on",
+             "html": '<a data-sid="s1">Go on</a>'},
+            {"k": "image", "x": 75, "y": 50, "w": 15, "h": 27,
+             "src": SQUARE}]},
+        {"layout": "blank", "sid": "s1", "annots": []},
+        {"layout": "blank", "sid": "s2", "annots": []}])
+    with pg.expect_download() as dl:
+        pg.evaluate("document.getElementById('mi-html').click()")
+    dst = Path(os.environ.get("TMP", ".")) / "jv-linked-export.html"
+    dst.write_bytes(Path(dl.value.path()).read_bytes())
+    p2 = pg.context.new_page()
+    p2.goto(dst.as_uri())
+    p2.wait_for_timeout(1200)
+    got = p2.evaluate("""[...document.querySelectorAll('#print-root a')]
+      .map(a=>[a.getAttribute('href'),a.target,
+        getComputedStyle(a).pointerEvents])""")
+    assert sorted(got) == [["#jvp-s1", "", "auto"], ["#jvp-s2", "", "auto"],
+                           ["https://example.org/x", "_blank", "auto"]]
+    p2.click("#jv-present")
+    p2.wait_for_selector("#jv-show")
+    p2.wait_for_timeout(600)
+    p2.click('#jv-show a[href="#jvp-s2"]')
+    p2.wait_for_timeout(600)
+    assert p2.evaluate("document.querySelector('.jv-num').textContent") \
+        == "3 / 3"
+    p2.close()
+
+
+def test_on_a_phone_the_slide_fits_the_screen(browser, open_deck, tmp_path):
+    """From the first slide on, whichever way the show starts, and when the
+    phone is turned. The show is as wide as the page behind it until that
+    page is fitted to the screen, and no resize event says when."""
     url = _export(open_deck(DECK), tmp_path / "talk.html")
     ctx = browser.new_context(**PHONE)
-    ph = ctx.new_page()
     errs: list = []
-    ph.on("pageerror", lambda e: errs.append(str(e)))
-    ph.goto(url)
-    ph.wait_for_timeout(900)
-    assert ph.evaluate("innerWidth") > 1000      # or there is nothing to fix
+
+    def phone(address):
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.goto(address)
+        page.wait_for_timeout(900)
+        return page
+
+    ph = phone(url)
     ph.tap("#jv-present")
     ph.wait_for_selector("#jv-show")
     ph.wait_for_timeout(700)
@@ -209,6 +258,15 @@ def test_on_a_phone_the_first_slide_fits_the_screen(
     ph.wait_for_timeout(300)
     assert "click 1 of 2" in ph.evaluate(SEEN)["num"]
     _fits(ph)
+    # an address that starts the show itself, before the page is fitted
+    ph = phone(url + "#present")
+    assert ph.evaluate("innerWidth") == 390
+    _fits(ph)
+    for w, h in (664, 390), (390, 664):          # turned, and turned back
+        ph.set_viewport_size({"width": w, "height": h})
+        ph.wait_for_timeout(500)
+        assert ph.evaluate("innerWidth") == w
+        _fits(ph)
     ctx.close()
     assert errs == [], errs
 
@@ -216,18 +274,18 @@ def test_on_a_phone_the_first_slide_fits_the_screen(
 def test_what_moves_as_the_show_starts_goes_on(browser, open_deck, tmp_path):
     """The show watches its own size, and the watch reports as it begins
     whether or not the size is a new one."""
-    url = _export(open_deck(MOVES), tmp_path / "moves.html")
+    url = _export(open_deck(MOVES), tmp_path / "moves.html") + "#present"
 
     def start(n, **kw):
-        page = browser.new_context(**kw).new_page()
+        ctx = browser.new_context(**kw)
+        ctx.add_init_script(AT_ONCE % n)
+        page = ctx.new_page()
         page.goto(url)
-        page.wait_for_timeout(900)
-        page.evaluate(AT_ONCE, n)
         page.wait_for_timeout(500)
         return page
 
     # a transition, with no change of size
-    p2 = start(2, viewport={"width": 1100, "height": 700})
+    p2 = start(2, viewport={"width": 1400, "height": 800})
     assert p2.evaluate(BOXES) == 2
     p2.wait_for_function(BOXES + "===1", timeout=6000)
     _fits(p2)

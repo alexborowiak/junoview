@@ -814,6 +814,47 @@ def _find(pg, term):
                          "||{}).textContent||'')", timeout=10000)
 
 
+PIECES = r"""
+()=>{const on=[...document.querySelectorAll('mark.jv-doc.on')],a=on[0];
+ const r=a&&a.getBoundingClientRect(),w=a&&a.closest('.codewrap');
+ return {words:on.map(m=>m.textContent).join(''),
+  open:!!(w&&w.hasAttribute('data-open')),
+  seen:!!(r&&document.elementFromPoint(r.left+2,r.top+r.height/2)===a),
+  n:document.getElementById('docfind-n').textContent};}
+"""
+
+
+def test_find_reads_across_coloured_code_and_opens_it(two):
+    """a line of code is a text node for each coloured piece: a match runs
+    over them, in code opened to show it and shut again after"""
+    ctx, pg, errors = _page(two)
+    feed = "document.querySelector('.nbshell:not([hidden]) .content')"
+    was = pg.evaluate(f"{feed}.textContent")
+    shut = pg.evaluate(f"{feed}.querySelectorAll('.codewrap[data-open]')"
+                       ".length")
+    _find(pg, "plt.subplots")
+    pg.wait_for_timeout(1200)
+    n = was.count("plt.subplots")
+    assert n > 1
+    for k in (1, 2):
+        assert pg.evaluate(PIECES) == {
+            "words": "plt.subplots", "open": True, "seen": True,
+            "n": f"{k} / {n}"}
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(1200)
+    # Show code, on every cell, is not the notebook's words
+    pg.fill("#docfind-in", "code")
+    pg.wait_for_timeout(800)
+    assert pg.evaluate("document.querySelectorAll('button mark').length") == 0
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(400)
+    assert pg.evaluate(f"{feed}.textContent") == was
+    assert pg.evaluate(f"{feed}.querySelectorAll('.codewrap[data-open]')"
+                       ".length") == shut
+    ctx.close()
+    assert not errors, errors
+
+
 def test_the_ribbons_expand_all_opens_every_tree_node(two):
     """it threw "fillNode is not defined" and left one node open, empty"""
     ctx, pg, errors = _page(two)
@@ -1103,5 +1144,23 @@ def test_a_figure_in_a_section_left_closed_is_drawn_at_its_width(plots):
                       ".width)])")
     assert len(got) == 2
     assert all(w == box and w > 0 for w, box in got), got
+    ctx.close()
+    assert not errors, errors
+
+
+def test_a_name_cut_short_in_the_outline_is_whole_when_pointed_at(two):
+    ctx, page, errors = _page(two)
+    at = page.evaluate(
+        "()=>{const e=[...document.querySelectorAll('.navitem-t')].find("
+        "e=>e.getClientRects().length&&e.scrollWidth>e.clientWidth);"
+        "e.scrollIntoView({block:'center'});"
+        "const r=e.getBoundingClientRect();"
+        "return [r.x+20,r.y+r.height/2,e.textContent.trim()]}")
+    page.mouse.move(5, 5)
+    page.mouse.move(at[0], at[1])
+    page.wait_for_timeout(900)
+    assert at[2] == page.evaluate(
+        "()=>{const t=document.querySelector('.apptip');"
+        "return t.style.display==='block'?t.textContent:''}")
     ctx.close()
     assert not errors, errors

@@ -21,11 +21,12 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .._write import device_safe, write_text
+from .._write import device_safe, replace_text
 from .deck_pack import (
     BLOCK_RE,
     UNPACKED_CAP,
     TooLarge,
+    escape_surrogates,
     is_packed,
     unpack,
 )
@@ -1806,4 +1807,5 @@ def embed_deck(nb_path: Path, deck_path: Path) -> None:
     sem = nb.setdefault("metadata", {}).setdefault("semantic", {})
     sem["presentations"] = pres
     sem.pop("deck", None)
-    write_text(nb_path, json.dumps(nb, indent=1, ensure_ascii=False) + "\n")
+    replace_text(nb_path, escape_surrogates(
+        json.dumps(nb, indent=1, ensure_ascii=False)) + "\n")

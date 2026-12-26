@@ -111,7 +111,7 @@ def test_every_a_plus_and_a_minus_takes_the_same_steps():
     fmt = assets.load("js/deck/30-format-bar.js")
     mini = assets.load("js/deck/32-mini-toolbar.js")
     code = assets.load("js/deck/53b-code-box.js")
-    assert "ptSize(ptStep(\n      sizePt(a.size" in fmt
+    assert "a.size=sizeClamp(ptSize(ptStep(\n      sizePt(" in fmt
     # (each highlighted run steps from its own size: p[1])
     assert "sizeSelection(ptStep(now,p[1]),p[1])" in mini
     assert "ptSize(ptStep(sizePt(cbSize(x)),dir))" in code
@@ -200,3 +200,34 @@ def test_the_ribbon_and_the_mini_bar_step_in_a_browser(open_deck):
     pg.click("#mini-tb .mini-szb:first-of-type")
     pg.wait_for_timeout(300)
     assert float(pg.input_value(bar)) == 20
+    # pressed again and again, each press is a step from where they are
+
+    def presses(which, n):
+        out = []
+        for _ in range(n):
+            pg.click(f"#mini-tb .mini-szb:{which}-of-type")
+            pg.wait_for_timeout(200)
+            out.append(float(pg.input_value(bar)))
+        return out
+    assert presses("last", 4) == [21, 22, 23, 24]
+    assert presses("first", 5) == [23, 22, 21, 20, 19]
+    # words of two sizes keep their difference, from the ribbon
+    pg.keyboard.press("Control+Home")
+    for _ in range(5):
+        pg.keyboard.press("Shift+ArrowRight")
+    pg.wait_for_timeout(300)
+    for _ in range(3):
+        pg.click("#fmt-bigger")
+        pg.wait_for_timeout(150)
+    pg.keyboard.press("Control+a")
+    pg.wait_for_timeout(300)
+    for _ in range(2):
+        pg.click("#fmt-bigger")
+        pg.wait_for_timeout(150)
+    sizes = pg.evaluate("""()=>{const t=document.querySelector(
+      '#deck-stage .an-text .an-tx'),b=parseFloat(getComputedStyle(t).fontSize),
+      w=document.createTreeWalker(t,4),o=[];let n;
+      while((n=w.nextNode())) if(n.nodeValue.trim()) o.push([n.nodeValue,
+        Math.round(parseFloat(getComputedStyle(n.parentNode).fontSize)
+          /b*20)]);return o;}""")
+    assert sizes == [["Plain", 24], [" words here", 21]]

@@ -1216,7 +1216,9 @@ def test_arrange_while_a_box_is_held_lets_it_go(app):
     pg.wait_for_timeout(800)
     assert not pg.evaluate("SemApp.shells[SemApp.active]._cv.g")
     assert _true_overlaps(pg) == 0
-    # ---- a box held mid-resize, sideways only
+    # ---- a box held mid-resize, sideways only (Arrange fitted the view)
+    _at_100(pg)
+    pg.wait_for_timeout(400)
     y = ids[6]
     w0 = pg.evaluate("id=>SemApp.shells[SemApp.active]._cv.model.items"
                      ".find(i=>i.id===id).box", y)
@@ -1240,6 +1242,8 @@ def test_arrange_while_a_box_is_held_lets_it_go(app):
     # ...and the toast said what became of the box held
     assert "the box you were moving went back first" in toast
     # ---- and the zoom while a box is held: let go, and said
+    _at_100(pg)
+    pg.wait_for_timeout(400)
     p = _in_view(pg, ids[2])
     pg.wait_for_timeout(250)
     pg.mouse.move(*p)
@@ -2025,8 +2029,9 @@ def test_a_width_alone_names_nothing_new(app):
 def test_text_size_on_a_canvas_measures_in_short_tasks(app):
     """verify5: Text size bigger on a canvas cost about 230 ms more of
     long tasks per click at 4x than before -- six boxes measured a task.
-    The click's own task aside, the measuring runs in tasks short of a
-    long one: one box a task, a big one a card a task."""
+    The measuring runs a few boxes a task in view and one a task off
+    screen, whatever the machine makes of each: the boxes are counted,
+    not the milliseconds."""
     ctx, pg, errs = _page(app)
     _collection(pg)
     _click(pg, "^Canvas$")
@@ -2040,20 +2045,19 @@ def test_text_size_on_a_canvas_measures_in_short_tasks(app):
         pg.evaluate("(()=>{const f=document.querySelector('#ab-size "
                     ".ab-foldbtn');if(f) f.click();})()")
         pg.wait_for_timeout(250)
-    cdp = ctx.new_cdp_session(pg)
-    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
-    pg.evaluate("window.__lt=[];new PerformanceObserver(l=>{for(const e of "
-                "l.getEntries()) window.__lt.push([e.startTime,e.duration])})"
-                ".observe({type:'longtask'})")
-    t0 = pg.evaluate("performance.now()")
+    # the boxes each task began to measure
+    pg.evaluate("s=>{window.__ms=[];new MutationObserver(l=>{const n=new Set("
+                "l.map(m=>m.target).filter(t=>t.classList.contains("
+                "'col-measuring')&&!t.__seen));n.forEach(t=>{t.__seen=1});"
+                "if(n.size) window.__ms.push(n.size)}).observe("
+                "document.querySelector(s+' .col-view'),{subtree:true,"
+                "attributes:true,attributeFilter:['class']})}", _COL)
     pg.click("#md-bigger")
     pg.wait_for_timeout(2500)
     _settled(pg)
-    cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
-    lt = [d for s, d in pg.evaluate("window.__lt") if s >= t0 - 5]
-    # the click (restyling what is on screen at the new size) is the one
-    # long task; what follows it is short
-    assert sum(lt[1:]) < 120, lt
+    ms = pg.evaluate("window.__ms")
+    assert sum(ms) > 10 and max(ms) <= 4, ms        # COL_VIEWN
+    assert ms[-5:] == [1] * 5, ms                   # off screen, one a task
     assert _bad(pg) == []
     assert errs == [], errs
     ctx.close()
@@ -2318,14 +2322,17 @@ def test_a_drop_just_after_a_growth_stays_and_names_nothing(app, w, h, delay):
     _filter_to(pg, "tv-code", "collapsed", gap=150)
     _settled(pg)
     t0 = _true(pg)
-    col0 = sorted((v["y"], k) for k, v in t0.items() if v["x"] == 24)
-    col1 = sorted((v["y"], k) for k, v in t0.items() if v["x"] == 512)
-    x_ = col0[-1][1]
-    g = next(k for _, k in col0[:-1] if _cvq(
+    # the first column with a folded box above its last one, and a box of
+    # another column to drop at its foot
+    xs = sorted({v["x"] for v in t0.values()})
+    cols = {cx: sorted((v["y"], k) for k, v in t0.items() if v["x"] == cx)
+            for cx in xs}
+    tx, g = next((cx, k) for cx in xs for _, k in cols[cx][:-1] if _cvq(
         pg, "const b=cv.boxes[a].querySelector('.codetoggle');return !!(b&&"
         "b.getAttribute('aria-expanded')!=='true')", k))
-    d = col1[1][1]
-    tx, ty = 24, (t0[x_]["y"] + t0[x_]["h"] + 40 + 7) // 8 * 8
+    x_ = cols[tx][-1][1]
+    d = next(cols[cx][1][1] for cx in xs if cx != tx and len(cols[cx]) > 1)
+    ty = (t0[x_]["y"] + t0[x_]["h"] + 40 + 7) // 8 * 8
     _click(pg, "^Fit all$")
     pg.wait_for_timeout(800)
     x, y, bx, by_, z = _cvq(

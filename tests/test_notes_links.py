@@ -166,7 +166,7 @@ def test_what_links_to_a_note_is_under_it():
     at = html.index('class="rbn-grp rbn-jnpanes"')
     grp = html[at:html.index('<span class="rbn-lab">', at)]
     assert 'id="jn-backlinks"' in grp and 'aria-pressed="true"' in grp
-    assert '<i data-ic="backlink"></i> Backlinks</button>' in grp
+    assert '<i data-ic="backlink"></i><span>Backlinks</span></button>' in grp
     assert "['#jn-backlinks',jnRefsToggle]" in lift_fn(deck, "jnLinksBoot")
     from junoview import branding
     assert "backlink" in branding._ICON_PATHS

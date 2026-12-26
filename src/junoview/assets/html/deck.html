@@ -290,7 +290,7 @@
  divider">&#167; Add section</button>
             <button class="dbtn addcaret" id="film-sec-caret" type="button"
               aria-haspopup="true" aria-label="Section settings"
-              title="Section settings: its slide animation and timing"
+              title="Section settings: its slide transition and timing"
               >&#9662;</button>
           </span>
         </div>
@@ -1616,7 +1616,7 @@
                   role="group" aria-label="How this slide arrives">
                 <button class="fx-tile" id="trans-cut"
                   aria-pressed="false"
-                  title="No slide animation"><i data-ic="none"></i><span>Cut</span></button>
+                  title="No slide transition"><i data-ic="none"></i><span>Cut</span></button>
                 <button class="fx-tile" id="trans-fade"
                   aria-pressed="false"
                   title="The old slide fades into the new slide"
@@ -1661,7 +1661,8 @@
                   >Move</span></button>
                 </span>
               </span>
-              <span class="tm-sec" id="trans-opts">
+              <span class="tm-sec" id="trans-opts" role="group"
+                aria-label="Direction and duration">
               <!-- where the new slide comes from, or which way a split
                    opens, for the kinds that have a choice; its icon is the
                    direction it has -->
@@ -2236,7 +2237,7 @@
                   hidden>
                   <!-- the per-style rows, built on open -->
                   <div id="dsg-style-list"></div>
-                  <div class="hd-lab">the whole presentation&rsquo;s type</div>
+                  <div class="hd-lab">all text</div>
                   <div class="opt-row">
                     <button class="dbtn rbn-sm" id="dsg-scale-down"
                       title="Make every text style one step smaller"
@@ -2413,8 +2414,7 @@
                   <option value="2">Smooth: more</option>
                 </select>
                 <button class="dbtn rbn-sm" id="pen-join" type="button"
-                  title="Join the strokes since Freehand began into one
- drawing"><i data-ic="group"></i> Join strokes</button>
+                  title="Join the strokes just drawn into one drawing"><i data-ic="group"></i> Join strokes</button>
               </span>
               <button class="dbtn rbn-sm dbtn-warn" id="et-cancel" hidden
                 title="Stop drawing and go back to selecting (Esc)"
@@ -2646,8 +2646,8 @@
                 title="Create or choose a folder for this project"
                 ><i data-ic="folder"></i> Save into folder</button>
               <button class="fx-tile view-tile rbn-tall" id="pz-join"
-                title="One presentation from every file in this project, a
- section each"
+                title="One presentation, or one logbook, from the ticked files
+ (or all of them), a section each"
                 ><i data-ic="together"></i> Join into one</button>
             </span>
             <span class="rbn-lab">Project</span>
@@ -3454,7 +3454,7 @@
           <!-- Arrange: the notes' order, their groups, and only their
                headings. The Sort tile wears the order on now. -->
           <span class="rbn-grp rbn-jnorder" data-tab="home"
-            data-kinds="notes" data-fold-ic="sortaz">
+            data-kinds="notes" data-fold-ic="sortaz" data-dead="not in this view">
             <span class="rbn-row">
               <button class="fx-tile big-tile rbn-tall has-val" id="jn-sort"
                 type="button" aria-haspopup="true" aria-expanded="false"
@@ -3671,14 +3671,14 @@
           <span class="rbn-grp rbn-jnpanes" data-tab="view"
             data-kinds="notes" data-fold-ic="calendar">
             <span class="rbn-row">
-              <button class="dbtn rbn-sm" id="jn-cal" type="button"
+              <button class="fx-tile big-tile rbn-tall" id="jn-cal" type="button"
                 aria-pressed="false"
                 title="Show or hide the calendar of daily notes and notes due"
-                ><i data-ic="calendar"></i> Calendar</button>
-              <button class="dbtn rbn-sm" id="jn-backlinks" type="button"
+                ><i data-ic="calendar"></i><span>Calendar</span></button>
+              <button class="fx-tile big-tile rbn-tall" id="jn-backlinks" type="button"
                 aria-pressed="true" title="Show or hide the notes that link to
  this one"
-                ><i data-ic="backlink"></i> Backlinks</button>
+                ><i data-ic="backlink"></i><span>Backlinks</span></button>
             </span>
             <span class="rbn-lab">Beside the notes</span>
           </span>
@@ -5293,7 +5293,7 @@
         <div class="selpane-h"><span>Images</span>
           <button type="button" class="jv-q" aria-expanded="false"
           aria-label="Help: Images"
-          data-q="The pictures and figures on this slide, where each came from, and whether it is locked. Click a row to select it; the pin locks or unlocks it. Every slide lists the whole presentation.">?</button>
+          data-q="The pictures and figures on this slide, where each came from, and whether it is locked. Click a row to select it; the pin locks or unlocks it.">?</button>
           <button class="dbtn rbn-sm" id="imgpane-all" aria-expanded="false"
             title="Every picture and figure, full screen, by slide"
             ><i data-ic="objects"></i> Every slide</button>
@@ -6796,9 +6796,9 @@
     <!-- whether a theme brings its page too. The box is with the themes
          and not the footer, because it is about colour. -->
     <label class="find-ck ss-bgck" id="ss-bgwrap"
-      title="Ticked: a theme brings its slide background too"
+      title="Ticked: a theme brings its background too"
       ><input type="checkbox" id="ss-bg" checked>
-      Change the slide background too</label>
+      Change the background too</label>
     <div class="ss-grid" id="ss-cgrid"></div>
     </div>
     <div class="aa-foot">
@@ -6997,7 +6997,7 @@
           spellcheck="true"></textarea>
       </label>
       <div class="dgm-col">
-        <span class="dgm-lab">On the slide</span>
+        <span class="dgm-lab" id="dgm-seen">On the slide</span>
         <div class="dgm-preview" id="dgm-preview"></div>
         <span class="dgm-count" id="dgm-count"></span>
       </div>

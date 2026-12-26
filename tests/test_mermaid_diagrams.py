@@ -25,7 +25,7 @@ from helpers_js import build_pptx, js_engine, lift_fn, lift_var
 from junoview import assets
 from junoview.notebook.deck_schema import validate_deck
 from junoview.notebook.presentations import as_presentations
-from junoview.render.markdown import _md_with_headings, md_to_html
+from junoview.render.markdown import md_to_html
 
 APP = assets.load("js/app.js")
 DECK = assets.deck_js()
@@ -229,8 +229,8 @@ def test_a_fenced_block_of_markdown_is_its_lines():
     # a language's name goes into a class as it is, or not at all
     assert 'class="language-' not in md_to_html('```{"><script>}\nx\n```')
     # a # in a block is a comment, not a heading
-    assert "<h" not in _md_with_headings("```python\n# a comment\n```")
-    assert "<h3>B</h3>" in _md_with_headings("```\n# a\n```\n## B")
+    assert "<h" not in md_to_html("```python\n# a comment\n```")
+    assert "<h3>B</h3>" in md_to_html("```\n# a\n```\n## B")
 
 
 def test_the_file_keeps_the_text_and_the_schema_knows_it():

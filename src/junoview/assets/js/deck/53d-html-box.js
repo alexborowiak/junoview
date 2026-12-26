@@ -715,7 +715,7 @@
       });});
     ['click','dblclick'].forEach(function(t){
       bar.addEventListener(t,function(e){e.stopPropagation();});});
-    bar.addEventListener('keydown',function(e){e.stopPropagation();});
+    bar.addEventListener('keydown',keysHeld);
     return bar;
   }
   function hbEditLabel(btn,editing){
@@ -759,9 +759,21 @@
     if(said) toast(said+(n>1?' — '+n+' HTML boxes':''));
   }
   /* The tab is as wide as its controls whatever the box's size, so near
-     the slide's right edge it would run off the slide. There it lines up
-     with the box's right edge instead (a code box's tab too). paintSel
-     calls this for a selected box. */
+     the slide's right edge it would run off the slide, and on a slide
+     zoomed past the window it would run under an open pane. There it
+     lines up with the box's right edge instead (a code box's tab too).
+     paintSel calls this for a selected box. */
+  function hbTabRoom(layer){
+    var L=layer.getBoundingClientRect(),S=stage.getBoundingClientRect(),
+      o={l:Math.max(L.left,S.left),r:Math.min(L.right,S.right)};
+    PANE_IDS.forEach(function(id){
+      var p=$('#'+id);
+      if(!p||p.hidden||p.classList.contains('dock-left')) return;
+      var b=p.getBoundingClientRect();
+      if(b.width&&b.left>o.l) o.r=Math.min(o.r,b.left);
+    });
+    return o;
+  }
   function hbTabFit(el,layer){
     if(!el||!layer||!el.firstElementChild) return;
     var t=null;
@@ -769,10 +781,10 @@
       if(c.classList.contains('an-code-tab')){t=c;break;}
     if(!t) return;
     el.classList.remove('an-tab-end');
-    var r=t.getBoundingClientRect(),L=layer.getBoundingClientRect();
-    if(!r.width||r.right<=L.right+1) return;
+    var r=t.getBoundingClientRect(),L=hbTabRoom(layer);
+    if(!r.width||r.right<=L.r+1) return;
     el.classList.add('an-tab-end');
-    if(t.getBoundingClientRect().left<L.left-1)
+    if(t.getBoundingClientRect().left<L.l-1)
       el.classList.remove('an-tab-end');
   }
   /* ---- Typing its HTML ----

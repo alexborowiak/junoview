@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from junoview import assets
+from junoview.notebook.parser import parse_notebook
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src" / "junoview"
@@ -196,6 +197,10 @@ def test_the_viewer_owns_one_complete_create_slides_dialog(out):
             "\n        return true;") in app
     # tables and code cells only when the dialog's ticks ask
     assert "if(autoExtra.table&&it.kind==='dataset') return true;" in app
+    # a notebook with no title gives the slides its file's name; the word
+    # for one is the parser's
+    assert "data.title!=='Untitled analysis'&&data.title)||stem" in app
+    assert parse_notebook({"cells": []}).title == "Untitled analysis"
     # ...scopes on the section id and on the marks store...
     assert "if(scope==='section') return it.section===sid;" in app
     assert "var st=markOf(stem,it.card);" in app

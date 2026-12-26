@@ -223,6 +223,9 @@ def _git_repo_files(f: Path, openable: Callable[[str], bool]) -> dict:
         # an unmerged file is listed once per stage
         if not rel or rel in seen or rel in deleted:
             continue
+        # Jupyter's own copies of the notebooks, never one to open
+        if ".ipynb_checkpoints" in rel.split("/"):
+            continue
         seen.add(rel)
         if len(files) >= REPO_FILES_CAP:
             truncated = True

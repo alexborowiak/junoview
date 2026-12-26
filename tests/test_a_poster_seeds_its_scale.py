@@ -19,15 +19,19 @@ from junoview.notebook.deck_schema import DECK_KEYS
 
 def test_the_template_seeds_the_scale(out):
     assert "    if(layout.poster&&layout.scale&&(!pres.scale\n" in out
+    # a new poster's words are a poster's size before a layout is chosen
+    assert "page:'a0p',scale:posterScale()," in out
+    # and a title already typed takes the layout's size
+    assert "worn.forEach(function(a){a.size=styleDef(a.style).size;});" in out
     assert "      pres.scale=deep(layout.scale);" in out
 
 
 def test_the_scale_sits_between_the_built_in_and_the_override(out):
     fn = out.split("  function styleDef(id){")[1].split("\n  }")[0]
     assert ("      var sc=pres&&pres.scale&&pres.scale[k];\n"
-            "      if(sc>0) out.size=sc;\n"
-            "      if(over) Object.keys(over).forEach(function(p){"
-            "out[p]=over[p];});") in fn
+            "      if(sc>0) out.size=sc;\n") in fn
+    assert ("      if(over) Object.keys(over).forEach(function(p){"
+            "out[p]=over[p];});") in fn.split("out.size=sc;")[1]
 
 
 def test_a_style_set_keeps_the_page_scale(out):

@@ -185,7 +185,7 @@ def test_the_ribbon_has_the_kinds_and_a_direction(open_deck):
     assert pg.evaluate("document.getElementById('trans-dir').title"
                        ) == "Direction: from the top left"
     assert pg.evaluate("document.getElementById('deck-toast').textContent"
-                       ) == "Slide animation: cover from the top left"
+                       ) == "Slide transition: cover from the top left"
     # the same kind again keeps its direction; another kind has its own
     pg.click("#trans-cover")
     pg.wait_for_timeout(150)
@@ -256,11 +256,11 @@ def test_a_slide_and_a_section_choose_a_direction_in_their_menus(open_deck):
                          "return [r.x+r.width/2,r.y+r.height/2]})()")
         pg.mouse.click(*xy, button="right")
         pg.wait_for_timeout(300)
-        # Slide animation is one row of the menu, its choices a menu of
+        # Slide transition is one row of the menu, its choices a menu of
         # their own, the direction among them
         pg.evaluate("[...document.querySelectorAll('#film-menu .vw-opt')]"
                     ".find(b=>b.textContent.trim()"
-                    ".startsWith('Slide animation')).click()")
+                    ".startsWith('Slide transition')).click()")
         pg.wait_for_timeout(300)
 
     menu("document.querySelectorAll('.film-row')[1]")

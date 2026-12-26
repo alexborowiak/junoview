@@ -163,11 +163,8 @@ def test_a_message_stands_over_the_bar_under_the_slide(browser, site):
     got = pg.evaluate(CLEAR, "deck-toast")
     assert got and got["says"] == "Kept in this browser, not in a file", got
     assert got["gap"] >= 4, got
-    # + Add, in the middle of the bar, is not under it
-    assert pg.evaluate("""() => {const b=document.getElementById('sht-add'),
-      r=b.getBoundingClientRect();
-      return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)
-        .closest('#sht-add')===b;}""")
+    # + Add puts a file in a project, so a file of none has no such button
+    assert pg.evaluate("document.getElementById('sht-add').hidden")
     # the page's own message (the notebook side's), in the editor
     pg.evaluate("""() => {const t=document.getElementById('deck-toast');
       t.hidden=true;}""")

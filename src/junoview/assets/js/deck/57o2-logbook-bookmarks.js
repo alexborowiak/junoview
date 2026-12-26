@@ -265,6 +265,8 @@
     var to=lbToOk(a.getAttribute('data-to'));
     if(!to) return followLink(a);
     if(to.charAt(0)==='b') return lbBmGo(to.slice(2));
+    if(!refIndex().byName[to.slice(2)]){
+      toast('The place this link went to is no longer here',4000);return false;}
     refGo(to.slice(2));
     return true;
   }
@@ -292,14 +294,21 @@
   function lbLinkAsk(words,inA,done){
     var heads=lbLinkHeads().filter(function(h){return h.target;}),bms=lbBmList(),
       to=inA?lbToOk(inA.getAttribute('data-to')):'',was={where:'url',url:'',h:'',b:''};
-    if(inA&&inA.getAttribute('data-sid')) was.url=
-      String(lbPageNoOf(Math.max(0,linkSlideIdx(inA.getAttribute('data-sid')))).text);
+    var sid=inA&&inA.getAttribute('data-sid'),at=sid?linkSlideIdx(sid):0,
+      gone=at<0;
+    if(sid) was.url=gone?'':String(lbPageNoOf(at).text);
     else if(inA) was.url=inA.getAttribute('href')||'';
-    if(to.charAt(0)==='b'){was.where='b';was.b=to.slice(2);}
+    /* a link to a place since removed is asked for again: the lists would
+       show their first row as if it went there */
+    if(to.charAt(0)==='b'){
+      if(bms.some(function(b){return b.name===to.slice(2);})){
+        was.where='b';was.b=to.slice(2);
+      } else gone=true;
+    }
     else if(to){
-      was.where='h';
-      heads.some(function(h,i){
-        if(h.lbls.indexOf(to.slice(2))>=0){was.h=String(i);return true;}return false;});
+      gone=!heads.some(function(h,i){
+        if(h.lbls.indexOf(to.slice(2))<0) return false;
+        was.where='h';was.h=String(i);return true;});
     }
     var opts=[['url','A web address or a page']];
     if(heads.length) opts.push(['h','A heading of this logbook']);
@@ -307,7 +316,7 @@
     if(inA) opts.push(['none','Nowhere: remove the link']);
     askText({title:'Link these words',
       what:'“'+words.slice(0,60)+(words.length>60?'…':'')+'”. Ctrl+click follows '
-        +'the link.',
+        +'the link.'+(gone?' The place it went to is no longer here.':''),
       rows:[{k:'where',label:'Goes to',type:'select',options:opts,value:was.where},
         {k:'url',label:'Address or page',value:was.url,focus:true,
           placeholder:'https://… or 7',

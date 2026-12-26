@@ -60,8 +60,9 @@ def test_find_is_the_search_box_and_ctrl_f(out):
     assert "overlayShow($('#rbn-search-in')||null,pop);" in out
     assert "window.SemDeckFind=open;" in out
     assert "'hm-find'" not in out
-    assert ("['#dc-save','#dc-play','#dc-undo','#dc-redo',"
-            "'#rbn-search-adv']") in out
+    assert ("['#dc-save','#dc-play','#rbn-search-adv','#rbn-guides']"
+            in out)
+    assert "    ['#dc-undo','#dc-redo'].forEach(function(id){" in out
 
 
 def test_the_window_group_on_view(out):

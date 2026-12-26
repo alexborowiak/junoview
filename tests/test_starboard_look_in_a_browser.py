@@ -72,6 +72,7 @@ def _click(pg, sel, text=None):
       .filter(e=>e.offsetParent!==null);
       if(text) els=els.filter(e=>e.textContent.indexOf(text)>=0);
       const e=els[0]; if(!e) return null;
+      e.scrollIntoView({block:'nearest'});   /* a menu longer than the window */
       const r=e.getBoundingClientRect();
       return [r.left+r.width/2,r.top+r.height/2];}""", [sel, text])
     assert c, (sel, text)

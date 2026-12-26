@@ -812,7 +812,9 @@
     });
     if(keys.every(function(k,i){return k.i===i;})){
       toast('The rows are in that order already',4000);return;}
-    var land=lbTblPick();land=land&&land.G.at[K.r0][K.c0].el;
+    /* the caret stays where it was in its cell; several cells
+       highlighted leave it in the first */
+    var land=K.one?null:G.at[K.r0][K.c0].el;
     lbTblDo(K,function(){
       var end=body[body.length-1].nextSibling,host=body[0].parentNode;
       /* a page break before a row is the place's, not the row's */
@@ -1164,6 +1166,58 @@
     }
     old.slice(i).forEach(function(n){n.remove();});
   }
+  /* A selection from the words into a table, or out of one: the browser
+     would run the rows and the words together. The words it covers go, and
+     a table wholly in it; the rows it only reaches into stay, their
+     covered cells empty. The caret stays where it starts. Returns whether
+     it was such a selection. */
+  function lbTblMixDel(tx){
+    var s=window.getSelection();
+    if(!tx||!s||!s.rangeCount||s.isCollapsed) return false;
+    var r=s.getRangeAt(0).cloneRange(),
+      pa=paraAt(tx,r.startContainer,r.startOffset),
+      pb=paraAt(tx,r.endContainer,r.endOffset);
+    if(!pa||!pb) return false;
+    var ta=pa.getAttribute('data-tbl'),tb=pb.getAttribute('data-tbl');
+    if((!ta&&!tb)||ta===tb) return false;
+    var ca=ta&&lbTblCellAt(tx,r.startContainer,r.startOffset);
+    if(ta&&!ca) return false;
+    var sv=[r.startContainer,r.startOffset],ps=paraEls(tx),
+      i=ps.indexOf(pa),j=ps.indexOf(pb);
+    function part(el){
+      var q=document.createRange();q.selectNodeContents(el);
+      if(r.compareBoundaryPoints(Range.START_TO_START,q)>0)
+        q.setStart(r.startContainer,r.startOffset);
+      if(r.compareBoundaryPoints(Range.END_TO_END,q)<0)
+        q.setEnd(r.endContainer,r.endOffset);
+      return q;
+    }
+    edOp(tx,function(){
+      /* measured first: a deletion moves the range's ends */
+      var cut=[],gone=[];
+      ps.slice(i,j+1).forEach(function(p){
+        var t=p.getAttribute('data-tbl');
+        if(t&&(t===ta||t===tb)) lbTblCells(p).forEach(function(c){
+          if(r.intersectsNode(c)) cut.push([c,part(c)]);});
+        else if(p===pa||p===pb) cut.push([p,part(p)]);
+        else gone.push(p);
+      });
+      cut.forEach(function(x){
+        if(x[1].collapsed) return;
+        x[1].deleteContents();
+        if(!x[0].textContent&&!x[0].querySelector('br,[contenteditable="false"]')){
+          x[0].textContent='';x[0].appendChild(document.createElement('br'));}
+      });
+      gone.forEach(function(p){p.remove();});
+      var c=document.createRange();
+      if(tx.contains(sv[0])) c.setStart(sv[0],
+        Math.min(sv[1],sv[0].nodeType===3?sv[0].nodeValue.length:sv[0].childNodes.length));
+      else c.setStart(ca||pa,0);
+      c.collapse(true);s.removeAllRanges();s.addRange(c);
+    });
+    lbTblDone(tx);
+    return true;
+  }
   /* typed, cut or pasted over with several cells highlighted: their words
      go first and the cells stay (the browser would run the rows together) */
   function lbTblBefore(e){
@@ -1173,7 +1227,19 @@
     var t=e.inputType||'';
     if(!/^(insert|delete|format)/.test(t)||/^insertCompositionText$/.test(t)) return;
     var K=lbTblPick();
-    if(!K||K.one) return;
+    if(!K){
+      /* (only for highlighted words: a step begun here would end the run of
+         typing, and each letter would be an undo of its own) */
+      if(/^format/.test(t)||lbTrackOn()||window.getSelection().isCollapsed) return;
+      if(edOneStep(tx,function(){
+        if(!lbTblMixDel(tx)) return false;
+        if(t==='insertText'&&e.data)
+          document.execCommand('insertText',false,e.data);
+        return true;
+      })){e.preventDefault();e.stopImmediatePropagation();}
+      return;
+    }
+    if(K.one) return;
     /* Ctrl+B and its like, on the cells and no others */
     var fm={formatBold:'bold',formatItalic:'italic',formatUnderline:'underline'}[t];
     if(/^format/.test(t)){
@@ -1191,6 +1257,7 @@
     if(!isLogbook()) return;
     var tx=lbEditor(),K=tx&&tx.contains(e.target)?lbTblPick():null;
     if(K&&!K.one) lbTblClear(K);
+    else if(!K&&tx&&tx.contains(e.target)&&!lbTrackOn()) lbTblMixDel(tx);
   }
   function lbTblLookBoot(){
     [['#lb-tbl-style',lbTblLookMenu],['#lb-tbl-shade',lbTblShadeMenu],

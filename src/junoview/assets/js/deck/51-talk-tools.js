@@ -254,7 +254,8 @@
     return -1;
   }
   function talkNumKey(k){
-    if(/^[0-9]$/.test(k)){
+    /* (no slide's number begins with 0, which is the text's own size) */
+    if(/^[0-9]$/.test(k)&&(talkNum||k!=='0')){
       talkNum=(talkNum+k).slice(-4);
       clearTimeout(talkNumT);
       talkNumT=setTimeout(function(){talkNum='';},2500);
@@ -263,7 +264,7 @@
     if(k==='Enter'&&talkNum){
       var want=+talkNum,at=slideAtNumber(want);
       talkNum='';clearTimeout(talkNumT);
-      if(at>=0) go(at); else toast('There is no slide '+want);
+      if(at>=0) goFresh(at); else toast('There is no slide '+want);
       return true;
     }
     talkNum='';
@@ -670,13 +671,16 @@
     }
     if(!sl){if(wiped) inkLeaveWiped(wiped,lectures);return;}
     askYes({title:'Keep your ink?',
-      what:n+' stroke'+(n===1?'':'s')+' on '+sl
-        +' slide'+(sl===1?'':'s')
+      /* (a board has no slides to count) */
+      what:n+' stroke'+(n===1?'':'s')
+        +(isStarboard(deck)&&files<2?'':' on '+sl+' slide'+(sl===1?'':'s'))
         +(files>1?' of '+files+' presentations':'')
         +(wiped?', and '+wiped+' page'+(wiped===1?'':'s')+' of ink you cleared'
           :''),
-      help:'Keep ink adds your drawing to the slides (Ctrl+Z undoes). Keep '
-        +'for a PDF leaves the slides alone; print it from Present › Lecture '
+      help:'Keep ink adds your drawing to '+(isStarboard(deck)&&files<2
+        ?'the board (Ctrl+Z undoes). Keep for a PDF leaves the board'
+        :'the slides (Ctrl+Z undoes). Keep for a PDF leaves the slides')
+        +' alone; print it from Present › Lecture '
         +'ink.',
       alt:'Keep for a PDF',
       ok:'Keep ink',cancel:'Discard'},function(yes){

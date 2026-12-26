@@ -26,6 +26,7 @@ def _labels(objs: list[dict]) -> list[str]:
     cmd, env = eng
     src = assets.deck_js()
     script = (shapes_js() + lift_var(src, "AUTO_NAME") + "\n"
+              + lift_fn(src, "labelCut") + "\n"
               + lift_fn(src, "annotLabel")
               + "\nfunction resolveRef(){return {title:'Figure: SST map'};}"
               + "\nconsole.log(JSON.stringify(" + json.dumps(objs)

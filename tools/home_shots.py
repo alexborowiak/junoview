@@ -40,6 +40,7 @@ import threading
 import time
 import urllib.request
 import zipfile
+from datetime import date
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -347,10 +348,16 @@ INIT = ("try{['plotline-tour','plotline-tour-editor',"
         "try{delete Navigator.prototype.serviceWorker;}catch(e){}")
 
 
+class _Server(ThreadingHTTPServer):
+    #: Windows refuses a connection past the five Python lets wait, and a
+    #: page that loses one of its scripts that way has no editor
+    request_queue_size = 128
+
+
 def serve(root: Path) -> tuple[ThreadingHTTPServer, str]:
     handler = partial(SimpleHTTPRequestHandler, directory=str(root))
     handler.log_message = lambda *a: None  # type: ignore[method-assign]
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    srv = _Server(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_address[1]}/"
 
@@ -1023,7 +1030,7 @@ def notes_page() -> dict:
                 card(5, "Lowest years", "2012: 3.57. 2020: 3.92. "
                      "2019: 4.36.", color="purple", labels=["Talk"]),
                 card(6, "Read", "Stroeve et al. 2012; Notz and Stroeve "
-                     "2016.", due="2026-12-21"),
+                     "2016.", due=date.today().isoformat()),
             ]}
 
 

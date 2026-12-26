@@ -23,6 +23,19 @@
       ['board','kanban','Board'],
       ['dates','calendar','Dates'],['table','table','Table'],['graph','graph','Graph']];
   }
+  /* the icon of Home's View group, and of the button it folds into: the
+     view on now */
+  function jnViewIcon(){
+    var on=$('#jn-views [data-view][aria-pressed="true"]'),
+      g=on&&on.closest('.rbn-jnview');
+    if(!g) return;
+    var k=(jnViewKinds().filter(function(x){
+      return x[0]===on.dataset.view;})[0]||[])[1];
+    if(!k||g.getAttribute('data-fold-ic')===k) return;
+    g.setAttribute('data-fold-ic',k);
+    var ic=$('.rbn-foldbtn>.bic',g);
+    if(ic) ic.outerHTML=bic(k);
+  }
   /* Saved views, checked: forty, each only what a view may keep. Pure. */
   function jnViewsNorm(list){
     var seen={},kinds=jnViewKinds().map(function(k){return k[0];});

@@ -299,7 +299,7 @@ def test_a_run_of_typing_is_one_line_of_the_log(srv):
 
 def test_the_editor_sends_changes_and_takes_them_in_order():
     push = lift_fn(LIVE_JS, "livePush")
-    assert "'PATCH'" in push and "liveOps(L.base,pres)" in push
+    assert "'PATCH'" in push and "liveOps(L.base,P)" in push
     assert "livePushWhole(tries)" in push         # older servers, no ids
     assert "L.rev<L.waitRev" in push              # one in flight
     assert "liveHeldBlocks(L,op)" in push         # never undo a held one
@@ -317,3 +317,48 @@ def test_the_editor_sends_changes_and_takes_them_in_order():
     # the server allows the method from junoview.com
     src = (ASSETS.parent / "server" / "live.py").read_text(encoding="utf-8")
     assert "GET, POST, PUT, PATCH, OPTIONS" in src
+
+
+def test_a_change_held_back_never_leaves_mine_unsent_or_lands_elsewhere():
+    """Someone changes the box I am typing in: theirs waits. When I leave
+    the box, or the file, both are in the deck and mine is sent."""
+    out = _js("\n".join([
+        "function deep(o){return JSON.parse(JSON.stringify(o));}",
+        "var LIVE_OPS_WORDS={text:1,html:1,notes:1},cur=0,typing=true;",
+        "var sent=0,store={'unsent:a':1},drafts={},tick=null;",
+        "function liveTyping(){return typing;}",
+        "function liveRedraw(){} function liveEdited(){sent++;}",
+        "function livePush(){sent++;} function scheduleDraftWrite(){}",
+        "function liveStore(k){return store[k];}",
+        "function draftSet(n,j){drafts[n]=JSON.parse(j);}",
+        "function setInterval(f){tick=f;return 1;}",
+        "function clearInterval(){} function clearTimeout(){}",
+        "function liveDraftSoon(L){liveDraftNow(L);}",
+        *(lift_fn(LIVE_JS, f) for f in (
+            "liveSplice", "liveIdx", "liveSetF", "liveCmt", "liveReorder",
+            "liveApply", "liveHost", "liveIsField", "liveOpKey", "liveTake",
+            "liveScreen", "liveHeldFlush", "liveLeaving", "liveDraftNow")),
+        """
+var pres,LIVE;
+function deck(t,th){return {name:'a',theme:th,
+  slides:[{sid:'s',annots:[{oid:'o',text:t}]}]};}
+function text(d){return d.slides[0].annots[0].text;}
+function start(){
+  typing=true;sent=0;drafts={};tick=null;
+  pres=deck('BB one','x');
+  LIVE={name:'a',me:'m',base:deck('one','x'),held:[],heldT:0};
+  liveTake(LIVE,{from:'you',ops:[{o:'a',s:'s',i:'o',f:'text',v:'one AA'},
+    {o:'d',f:'theme',v:'y'}]});
+}
+var r=[];
+start();r.push(text(pres));typing=false;tick();
+r.push([text(pres),pres.theme,sent]);
+start();liveLeaving();
+var other={name:'b',theme:'mine',slides:[]};pres=other;typing=false;tick();
+r.push([text(LIVE.away),LIVE.away.theme,sent,other.theme]);
+liveTake(LIVE,{from:'you',ops:[{o:'d',f:'theme',v:'z'}]});
+r.push([other.theme,drafts.a.theme,text(drafts.a)]);
+console.log(JSON.stringify(r));
+"""]))
+    assert out == ["BB one", ["BB one AA", "y", 1],
+                   ["BB one AA", "y", 1, "mine"], ["mine", "z", "BB one AA"]]

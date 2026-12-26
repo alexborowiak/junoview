@@ -58,8 +58,10 @@ def _record(pg):
     pg.evaluate(TONE_MIC)
     pg.evaluate("SemApp.deckGo(0)")
     pg.evaluate("document.getElementById('pr-narrate').click()")
-    pg.wait_for_function("document.body.classList.contains('jv-recording')",
-                         timeout=8000)
+    # the bar says Recording once the recorder has begun
+    pg.wait_for_function("(document.querySelector('.jv-recbar .rec-t')||{})"
+                         ".textContent?.indexOf('Recording')===0",
+                         timeout=15000)
     pg.wait_for_timeout(1800)
     pg.keyboard.press("ArrowRight")          # First click, at ~1.8 s
     pg.wait_for_timeout(1000)
@@ -82,9 +84,8 @@ def test_record_the_clicks_and_watch_it_present_itself(open_deck):
     s = pg.evaluate(SLIDES)
     c0 = s[0]["narr"]["clk"]
     assert [k for _, k in c0] == [1, 2]
-    # on the voice's clock: 1.8 s after the take was asked for, less the
-    # time its recorder took to begin (up to a second for a page's first)
-    assert 0.6 <= c0[0][0] <= 2.6 and 0.6 <= c0[1][0] - c0[0][0] <= 1.6
+    # on the voice's clock: 1.8 s after its recorder began
+    assert 1.4 <= c0[0][0] <= 2.6 and 0.6 <= c0[1][0] - c0[0][0] <= 1.6
     assert 2.2 <= s[0]["narr"]["dur"] <= 4.8
     assert s[1]["narr"]["clk"] == []         # moves on by itself, no clicks
     # the Notes pane and the strip say so

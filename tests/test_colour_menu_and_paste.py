@@ -34,7 +34,8 @@ def test_the_eye_dropper_is_words_and_an_icon(out):
 def test_the_highlighted_words_are_kept_as_offsets_not_a_live_range(out):
     """A live range points into a box that closed when the focus left it."""
     assert "cpSavedRange" not in out
-    assert "o:runOffsets(te,window.getSelection().getRangeAt(0))" in out
+    assert "cpKeep=fontRunKeep(true);" in out
+    assert "o:runOffsets(el,r)}" in out
     assert "if(cpRunBack()) try{did=colorSelection(str);}" in out
     # every door onto the words puts them back first
     applied = out[out.index("  function applyTextColor(c){"):]

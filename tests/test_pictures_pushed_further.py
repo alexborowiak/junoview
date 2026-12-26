@@ -19,7 +19,7 @@ def test_a_window_onto_the_picture_is_drawn_and_exported(out):
     assert (".an-image.an-win .an-imgel{position:absolute;object-fit:fill;"
             "max-width:none;}") in out
     # PowerPoint gets it as a source-rect crop
-    assert "              ?{t:a.win.y||0,l:a.win.x||0," in out
+    assert "            ?{x:a.win.x||0,y:a.win.y||0,w:a.win.w,h:a.win.h}" in out
     # written down, and a deck carrying it validates clean
     assert "win" in ANNOT_COMMON and "sync" in ANNOT_COMMON
     deck = {"name": "t", "slides": [{"annots": [

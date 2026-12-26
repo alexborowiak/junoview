@@ -131,3 +131,20 @@ def test_paste_with_links_and_a_put_away_ribbon_control(open_deck):
     rows = search(pg, "column types")
     hit = [r for r in rows if r["t"] == "Column types"]
     assert hit and not hit[0]["need"], rows
+
+
+def test_an_animation_is_found_with_nothing_selected(open_deck):
+    pg = open_deck(DECK)
+    for name in ("Swing", "Typewriter", "Paint style"):
+        rows = search(pg, name)
+        assert rows[0] == {"t": name, "need": True,
+                           "w": "Select an object first"}, rows
+        pg.keyboard.press("Escape")
+    # selected, it is the command, and says where it is
+    pick(pg, "image")
+    rows = search(pg, "Swing")
+    assert not rows[0]["need"]
+    assert rows[0]["w"] == "Animation panel › Motion", rows
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(500)
+    assert pg.evaluate(ANNOTS)[0].get("motion") == "swing"
