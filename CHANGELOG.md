@@ -140,6 +140,9 @@
 - Words and icons have more contrast in the light theme.
 - The keyboard stays with the pop-up in front. A letter typed with a text
   tool in hand starts the text box.
+- An object dragged right after typing in a side pane stays under the
+  pointer, and what was typed in the Chart pane is kept when the next press
+  is beside the slide.
 - Search lists each command once, says which button holds it, and finds
   "add a table", "dark mode", "undo" and "zoom out".
 - Slide animation is called Slide transition in every menu, as on the
