@@ -555,6 +555,36 @@ the line for another point and a point to take it out. Duration, Start, Easing,
 Repeat and <b>Back and forth</b> are beside the tile; the Animation panel has
 them too, with a wait and the other way round. A .pptx has PowerPoint's own
 motion paths.</li>
+<li><b>Code animation.</b> <i>Animation &rsaquo; Code animation</i>: say how an
+object moves in JavaScript or Python. Start from an example (Bounce, Orbit,
+Pendulum, Spring, Wave and more) and change it: one function,
+<code>frame(t, o)</code>, returns where the object is, how it is turned, how
+big and how solid, as <code>t</code> goes from 0 to 1. <b>Run</b>, or
+<kbd>Shift</kbd>+<kbd>Enter</kbd>, works the movement out and plays it. It is
+kept with the object, so it is copied with it, and presenting runs no code.
+With several objects selected, each knows which of them it is. Duration, Start
+and Repeat are the motion path's own.</li>
+<li><b>Chart steps.</b> Select a chart and press <i>Animation &rsaquo; Chart
+steps</i>: on each click the chart turns into its next step, with another
+type, other numbers, colours, title or axes. <b>Add a step</b>, then change it
+with everything under it in the pane. A step waits for a click, comes by
+itself, or runs straight on from the one before. <b>Write them as code</b>
+makes them with a JavaScript or Python function, <code>steps(chart)</code>,
+that returns the charts it goes through; a list inside the list plays on one
+click. Start from an example (Change type, Build up, Race, Turn a dial and
+more). The charts are kept, so presenting runs no code. A .pptx has a chart
+for each step.</li>
+<li><b>Equation steps and shape steps.</b> With an equation selected, the same
+button on <i>Animation</i> reads <b>Equation steps</b>: on each click the
+equation turns into its next line, the symbols both have going from their old
+place to their new one. Write the lines as LaTeX in the pane, <kbd>Enter</kbd>
+for the next, or paste a derivation. With a shape selected it reads <b>Shape
+steps</b>, and the shape turns into another, or gets another place, size, turn,
+colour or words: <b>Add a step</b>, then change the shape on the slide. <b>Write them as code</b> makes either with a JavaScript or
+Python function (<code>steps(eq)</code> returns LaTeX, <code>steps(shape)</code>
+what is different in each shape, down to an outline of its own), starting from
+an example such as Solve, Multiply out, Snowflake or Flower. A .pptx has an
+object for each step.</li>
 <li><b>One rule for many slides:</b> <i>Animation &rsaquo; Animate
 slides</i> says once how each kind of thing arrives (titles, text
 -- whole or a bullet at a time -- figures, pictures, tables, code, shapes):

@@ -110,7 +110,8 @@
     '    return figs',
     /* what is printed, up to a million characters: a loop that prints
        without end meets the time limit, not the end of the memory (which
-       takes every shared variable with it) */
+       takes every shared variable with it). `whole` is for an answer the
+       editor itself asked for (48g, 47e): half of one is of no use */
     'class _JvOut(io.StringIO):',
     '    left = 1000000',
     '    def write(self, s):',
@@ -118,6 +119,8 @@
     '            super().write(s[:self.left])',
     '            self.left -= len(s)',
     '        return len(s)',
+    '    def whole(self, s):',
+    '        super().write(s + chr(10))',
     'class _JvNoInput(Exception):',
     '    pass',
     'def _jv_input(prompt=""):',

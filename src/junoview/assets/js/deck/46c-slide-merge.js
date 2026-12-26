@@ -219,6 +219,8 @@
     if(MG_OWN[p]) return null;
     if(MG_PLACE[p]) return ['place',MG_PLACE[p]];
     if(MG_ANIM[p]) return ['anim',MG_ANIM[p]];
+    /* (a chart's go with its numbers, which they are made from) */
+    if(k!=='chart'&&(p==='states'||p==='gen')) return ['anim','step'];
     if(MG_LINK[p]) return ['links',MG_LINK[p]];
     if(MG_SET[p]) return ['set',p];
     if(MG_LOOKS[p]) return ['look',MG_LOOKS[p]];

@@ -224,6 +224,7 @@
        unless they changed, and never redraws under the caret) */
     if(typeof scrRender==='function') scrRender();
     if(typeof chartPaneSync==='function') chartPaneSync();
+    if(typeof stpPaneSync==='function') stpPaneSync();
     if(typeof cwPaneSync==='function') cwPaneSync();
     if(typeof tablePaneSync==='function') tablePaneSync();
     var hp=$('#objhist');
@@ -3905,6 +3906,7 @@
           row('Edit the equation','',function(){
             if(window.SemDeckEquation) window.SemDeckEquation(selIdxs()[0]);},
             'Open the equation editor (or double-click)','maths');
+          chsRow(eq0,row);
         }
         if(eq0&&refIsEq(eq0)){
           if(!isMaths(eq0)) menuHead(m,'equation');
@@ -4239,6 +4241,8 @@
                 +'stays on the slide'));
           },dGone?'Keep it on the slide to the end'
             :'It leaves on its own click, after everything so far','exit');
+          /* (a chart's and an equation's are with their other rows) */
+          if(stpCan(dA)&&!isMaths(dA)) chsRow(dA,row);
         }
       }
       /* Pinned to which corner. Offered for one object at a time: an
@@ -4274,13 +4278,15 @@
         if(!ca) return;
         if(ca.k==='chart'){
           menuHead(m,'chart');
+          /* the step of it that is on the slide (47c) */
+          var cv=chsView(ca);
           /* sixteen types are a gallery, not a list of rows */
           row('Chart type','',function(){
-            chartGalleryPop(ev,chartKindKey(ca),function(k){
-              chartSetKind(ca,k);markDirty();renderSlide();
+            chartGalleryPop(ev,chartKindKey(cv),function(k){
+              chartSetKind(cv,k);chsWrite(cv);markDirty();renderSlide();
               chartPaneSync(true);});},
             'Every type of chart, as a picture. This one is '
-            +chartKindName(ca).toLowerCase()+'.','plots');
+            +chartKindName(cv).toLowerCase()+'.','plots');
           row('Edit numbers','',function(){
             window.SemDeckChart.dataDlg(ci[0]);},
             'The chart’s numbers. Editing them unlinks it from its table.','pen');
@@ -4289,12 +4295,15 @@
             window.SemDeckChart.pane(true);},
             'Axes, labels, trend lines and series colours',
             'plots');
+          /* what it turns into, a click at a time */
+          chsRow(ca,row);
           /* asked of what is drawn, so the row says what it does for a
              chart that has no legend by itself */
-          var caN=chartShownSeries(ca).length,caL=chartLegendOn(ca,caN);
+          var caN=chartShownSeries(cv).length,caL=chartLegendOn(cv,caN);
           row(caL?'Hide the legend':'Show the legend','',
             function(){
-              chartLegendSet(ca,caN,caL?'':'bottom');
+              chartLegendSet(cv,caN,caL?'':'bottom');
+              chsWrite(cv);
               markDirty();renderSlide();chartPaneSync(true);},null,'eye');
           /* One click for the slow reveal. Assigning a build number to
              each series by hand is tedious, so the default order is the
@@ -4359,7 +4368,8 @@
         row((cDef&&cDef.name)?('Push this look to \u201c'
           +cDef.name+'\u201d'):'Push this look to its clones','',
           function(){
-            var k=cmpPush(cInst.cmp,cur,cInst.cinst);
+            var k=stpBareFor(function(){
+              return cmpPush(cInst.cmp,cur,cInst.cinst);});
             toast(k?(k+' other clone'+(k===1?'':'s')+' updated')
               :'Saved. There are no other clones yet.');},
           cN<2?'There are no other clones yet'
@@ -5154,6 +5164,16 @@
     return !!r&&ev.clientX>=r.left&&ev.clientX<=r.right
       &&ev.clientY>=r.top&&ev.clientY<=r.bottom;
   }
+  /* A press on the page ends the typing in a pane, and what was typed can
+     draw the slide again. The press is then for the page there is now: true
+     when it has been given to it. */
+  function pressAgain(layer,ev){
+    if(layer.isConnected) return false;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    var t=document.elementFromPoint(ev.clientX,ev.clientY);
+    if(t&&stage.contains(t)) t.dispatchEvent(new MouseEvent(ev.type,ev));
+    return true;
+  }
   function wireEditor(layer,s){
     /* the canvas around the page is useful starting room for a marquee.
        The layer handles presses on the page; this one handles only its
@@ -5214,6 +5234,7 @@
         if(!layer.contains(fa)
            ||(faItem&&!(t&&t.closest&&t.closest('.an-item')===faItem)))
           fa.blur();
+        if(pressAgain(layer,ev)) return;
       }
       /* While a match is armed the canvas is a picker, not an editor: the
          next thing pressed is the object meant. This is handled at the top
@@ -5444,6 +5465,7 @@
       ev.preventDefault();ev.stopPropagation();
       var fa=document.activeElement;
       if(fa&&fa!==document.body&&fa.blur&&!item.contains(fa)) fa.blur();
+      if(pressAgain(layer,ev)) return;
       var raw=item.getAttribute('data-idx');
       var idx=(raw==='t'||raw==='s')?raw:+raw;
       var corner=g.dataset.corner,rotz=g.classList.contains('an-rotz');

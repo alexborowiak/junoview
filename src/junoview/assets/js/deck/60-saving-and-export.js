@@ -5525,8 +5525,16 @@
   /* Motion paths. A frame has each object where it ends. What moves to get
      there on its click says how (data-jv-p), and MOVE, the app's mopMove,
      plays it. One still going when the next click comes goes on in the
-     next frame. A step back, or a slide arrived at, plays none. */
-  function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE){
+     next frame. A step back, or a slide arrived at, plays none.
+     A chart that turns into another on its click (47c) has with it the
+     drawings it goes through and how long each change takes (data-jv-c);
+     MORPH and TWEEN are the app's chartMorph and chartTween, there when a
+     chart needs them. So has an equation or a shape (data-jv-m); ITEM and
+     ITWEEN are itemMorph and itemTween (47g). One still going when the next
+     click comes goes on as a movement does, unless what it is of has
+     another change on that click. */
+  function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN,ITEM,
+      ITWEEN){
     var d=W.document;
     NARR=NARR||{};
     [].forEach.call(d.querySelectorAll('[data-jv-img]'),function(im){
@@ -5676,7 +5684,7 @@
       over();fit();
     }
     var ro=W.ResizeObserver?new W.ResizeObserver(refit):null;
-    var going=[],wait=0;
+    var going=[],turning=[],wait=0;
     function long(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
     function glide(box,from,to){
       var lay=box.querySelector('.annot-layer'),now=W.performance.now();
@@ -5685,7 +5693,7 @@
       var step=same?(+to.getAttribute('data-jv-k')||0)
         -(+from.getAttribute('data-jv-k')||0):0;
       wait=0;
-      if(!same||0>step) going=[];
+      if(!same||0>step){going=[];turning=[];}
       try{
         if(W.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       }catch(e){}
@@ -5697,6 +5705,24 @@
             if(isFinite(long(m))) wait=Math.max(wait,long(m));
           });
         });
+      if(step===1) ['data-jv-c','data-jv-m'].forEach(function(k){
+        [].forEach.call(box.querySelectorAll('['+k+']'),function(e){
+          var i=e.getAttribute('data-idx'),ms=JSON.parse(e.getAttribute(k)),
+            n=ms.reduce(function(a,b){return a+b;},0);
+          turning=turning.filter(function(g){return g.i!==i;});
+          turning.push({i:i,ms:ms,n:n,t0:now,chart:k==='data-jv-c',
+            was:[].slice.call(e.querySelector('template').content.children)});
+          wait=Math.max(wait,n);
+        });});
+      turning.forEach(function(g){
+        var t=now-g.t0,e=box.querySelector('.an-item[data-idx="'+g.i+'"]');
+        if(!e||t>=g.n) return;
+        try{
+          if(g.chart) MORPH(e,g.was.concat(e.querySelector('.an-chartsvg')),
+            g.ms,t,TWEEN);
+          else ITEM(e,g.was,g.ms,t,ITWEEN);
+        }catch(x){}              /* it is there as it will be */
+      });
       going.forEach(function(g){
         if(now-g.t0>=long(g.m)) return;
         [].forEach.call(box.querySelectorAll('[data-idx="'+g.i+'"]'),
@@ -5834,7 +5860,9 @@
       stage=d.createElement('div');stage.className='jv-stage';
       num=d.createElement('div');num.className='jv-num';
       ov.appendChild(stage);ov.appendChild(num);
-      d.body.appendChild(ov);
+      /* First in the page: url(#id) finds the first element of that id, and
+         a gradient or a clip in a frame that is hidden paints nothing. */
+      d.body.insertBefore(ov,d.body.firstChild);
       d.documentElement.style.overflow='hidden';   /* no page scrolling under it */
       if(ro) ro.observe(ov);
       ov.addEventListener('click',function(e){
@@ -5981,6 +6009,7 @@
     var root=onPaper(function(){
       return buildPrintRoot({frames:1});});
     afterTypeset(root,function(){
+      stpMarkLate(root);
       pageCssText(document.head).then(inlineFontUrls).then(function(fo){
       /* and each slide's recording, for Play with narration */
       return htmlNarrTable().then(function(narr){
@@ -6040,7 +6069,12 @@
         +JSON.stringify(pics).replace(/</g,'\\u003c')+','+JSON.stringify(narr)
         +','+(pres.auto&&pres.auto.on?1:0)+','+String(transDraw)+','
         +JSON.stringify(xfk?xfk+' '+transDefMs(xfk):'')+','
-        +String(mopMove)+');</scr'+'ipt>'+boardJs+fitJs
+        +String(mopMove)+(root.querySelector('[data-jv-c]')
+          ?','+String(chartMorph)+','+String(chartTween)
+          :root.querySelector('[data-jv-m]')?',null,null':'')
+        +(root.querySelector('[data-jv-m]')
+          ?','+String(itemMorph)+','+String(itemTween):'')
+        +');</scr'+'ipt>'+boardJs+fitJs
         /* The deck rides inside. Without it a standalone page is pictures
            of slides and cannot be opened for editing again. It is the same
            data block a .junoview.html carries, so Open a file takes it too,
@@ -6571,7 +6605,10 @@
         items.push(it);
       });
     }
-    (s.annots||[]).forEach(function(a){
+    /* (an equation or a shape is as many objects as it has steps, 47f: `st`
+       says which, and `at` where the object is on its slide) */
+    stpPptx(s,note).forEach(function(q){
+      var a=q[0],st=q[1],at=st?st.i:(s.annots||[]).indexOf(a);
       if(!a) return;
       /* PowerPoint does not go through renderAnnots, so it asks the same
          question here rather than inheriting the answer. A private note
@@ -6622,8 +6659,9 @@
             fitHost=layer||(fsi>=0&&typeof buildSlideNode==='function'
               ?buildSlideNode(fsi):null)||false;
           }
-          var fel=fitHost?fitHost.querySelector('div.an-item[data-idx="'
-            +(s.annots||[]).indexOf(a)+'"]'):null;
+          var fel=!fitHost?null:st?stpDraw(stpOf(a),s,st.k,
+              fitHost.querySelector('.annot-layer')||fitHost)
+            :fitHost.querySelector('div.an-item[data-idx="'+at+'"]');
           var fk=fel?parseFloat(fel.style.getPropertyValue('--an-fit')):NaN;
           if(fk>0&&fk<1) ti.fontScale=fk;
         }
@@ -6642,7 +6680,8 @@
         var rawT=ti.text,rawH=a.bib?'':a.md?notesHtml(figSubst(_pg.t,a,note.figs))
           :(_pg.h?figSubst(_pg.h,a,note.figs,true):'');
         if(!a.bib&&hasMaths(a)
-           &&omPptxBox(ti,a,s,rawT,rawH,note,items)){
+           &&omPptxBox(ti,a,s,rawT,rawH,note,items,
+             omBoxKey((pres.slides||[]).indexOf(s),at,st?st.k:null))){
           if(ti.paras){
             ti.text=mathsPlain(rawT,!!a.maths).text;
             items.splice(pushedAt,0,ti);
@@ -6828,10 +6867,11 @@
             return a.align||m.align||'';}),
           font:fontPpt(a.font||look.font)});
       } else if(a.k==='chart'){
-        /* the numbers travel (chartSpecItem, 47b) */
-        var cit=chartSpecItem(a,look,note);
-        ['x','y','w','h'].forEach(function(k){cit[k]=box[k];});
-        items.push(cit);
+        /* the numbers travel (chartSpecItem, 47b), and those of each chart
+           it turns into (47c) */
+        chsPptx(a,s,look,note).forEach(function(cit){
+          ['x','y','w','h'].forEach(function(k){cit[k]=box[k];});
+          items.push(cit);});
       } else if(a.k==='flip'){
         /* The frame this exported page is for. pptxItems is handed the
            slide plus, for an exploded page, which frame it represents, so
@@ -6935,6 +6975,7 @@
            own, below */
         if(hohOf(a)) items[pq].hoh=hohOf(a);
         /* the name it has in Objects */
+        if(st) stpPptxItem(items[pq],st);
         if(a.name&&!items[pq].name) items[pq].name=a.name;
         if(gstep!=null&&items[pq].cwOut==null){
           items[pq].exitStep=gstep;
@@ -7484,6 +7525,10 @@
       +' with a blur, a sharpen or a see-through colour (drawn into the picture)');
     if(note.bands) lost.push(note.bands+' confidence band'
       +(note.bands===1?'':'s')+' (line only)');
+    if(note.steps) lost.push(note.steps+' chart step'
+      +(note.steps===1?'':'s')+' (one chart replaces another, all at once)');
+    if(note.turns) lost.push(note.turns+' equation or shape step'
+      +(note.turns===1?'':'s')+' (one replaces another, all at once)');
     /* builds travel; what is still approximate is the entrance on the two
        effects PowerPoint spells differently */
     var soft=0;
@@ -7497,12 +7542,14 @@
     /* Every other thing that moves, named. The writer has two entrances,
        appear and fade, and nothing else, so looping motions, focus
        effects, Highlight-only builds and Typewriter are counted. */
-    var moreFx={slide:0,turn:0,type:0},loops=0,focus=0,hl1=0,hl2=0;
+    var moreFx={slide:0,turn:0,type:0},loops=0,focus=0,hl1=0,hl2=0,coded=0;
     (pres.slides||[]).forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
         if(!a||a.hide) return;
         if(a.anim&&a.anim.type in moreFx) moreFx[a.anim.type]++;
         if(a.motion) loops++;
+        if(typeof animPaths==='function') animPaths(a).forEach(function(o){
+          if(o.p.k==='code') coded++;});
         if(typeof animFocus==='function'&&animFocus(a)) focus++;
         if(a.anim&&a.k==='text'&&a.anim.hl===1) hl1++;
         else if(a.anim&&a.k==='text'&&a.anim.hl===2) hl2++;
@@ -7515,6 +7562,9 @@
     });
     if(loops) lost.push(loops+' looping motion'+(loops===1?'':'s')
       +' (left out: the object stays still)');
+    if(coded) lost.push(coded+' code animation'+(coded===1?'':'s')
+      +' (as a motion path at an even pace, without its turns, sizes and '
+      +'fades)');
     if(focus) lost.push(focus+' focus effect'+(focus===1?'':'s')
       +' (left out)');
     if(hl1) lost.push(hl1+' Highlight animation'+(hl1===1?'':'s')
@@ -9396,6 +9446,17 @@
             });
             return;
           }
+          /* one that turns into others (47f): the words of each step */
+          if(a.k!=='chart'&&chsOf(a).length){
+            stpTexts(a).forEach(function(q){
+              out.push({si:si,idx:i,box:true,a:a,step:q[0],
+                label:itemLabel(s,i)+(q[0]?', step '+chsNo(a,q[0]):''),
+                get:function(){return String(stpAt(a,q[0]).text||'');},
+                rep:function(st,ln,v){stpAs(a,q[0],function(){
+                  paraReplaceRange(a,0,st,ln,v);});}});
+            });
+            return;
+          }
           if(a.k!=='text'||a.flow&&isLogbook()) return;
           /* a linked note's words are the note's: found, never replaced
              here */
@@ -9515,6 +9576,8 @@
       var h=hits[at]; if(!h) return;
       if(h.f.flow){lbRevealText(h.start,h.len,h.f.key);render();return;}
       if(cur!==h.f.si){cur=h.f.si;refresh();}
+      if(h.f.step!=null&&chsOk()&&chsCur(h.f.a)!==h.f.step){
+        ensureOids(pres.slides[cur]);chsGoTo(h.f.a,h.f.step);}
       var l=stage.querySelector('.annot-layer');
       if(l) selectAnnot(l,h.f.idx);
       paintHit(h);

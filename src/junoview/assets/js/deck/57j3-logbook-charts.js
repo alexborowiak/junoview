@@ -19,7 +19,7 @@
      draws nothing */
   function dxChartItem(o,s){
     if(!window.JunoPptx||!JunoPptx._chart) return null;
-    var it=chartSpecItem(o,slideLook(s),{});
+    var it=chartSpecItem(chsStart(o),slideLook(s),{});
     return it.series.some(function(se){return se&&!se.hide;})?it:null;
   }
   /* its parts into `book` ({c, x, keep}), and its drawing: `draw` puts the

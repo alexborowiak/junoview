@@ -6834,7 +6834,8 @@
       exitStep,plan.stop[exitStep],focusStep,plan.stop[focusStep],
       animGoing(s,a),animGone(s,a),animFocusing(s,a),
       a.k==='flip'?flipAtNow(s,a):null,
-      a.k==='chart'?chartSeriesShown(s,a):null,
+      a.k==='chart'?[chartSeriesShown(s,a),chsNow(s,a)]
+        :a.states?chsNow(s,a):null,
       a.k==='text'?textAt(s,a):null,
       cursor==null?null:stepShows(s,a)]);
   }
@@ -6934,7 +6935,7 @@
     var was=layer._hPass;layer._hPass={h:0};
     layer._zoomStamp=null;   /* a render that throws leaves none */
     try{paintAnnots(layer,s,incremental);}
-    finally{layer._hPass=was;}
+    finally{layer._hPass=was;if(layer._undress) stpUndress(layer);}
     /* what applyZoom asks before re-rendering */
     if(typeof zoomStampMark==='function') zoomStampMark(layer,s);
   }
@@ -6953,6 +6954,7 @@
        arrival of embedded cards) would silently discard whatever was being
        typed */
     flushTextEdits();
+    if(typeof stpDress==='function') stpDress(layer,s);
     var prior=incremental&&layer._paintSlide===s&&layer._paintMode===mode
       ?layer._paintItems:null;
     var kept=new Set(),nextItems={},changed=[],motionTimes=[];
@@ -8416,6 +8418,7 @@
     if(typeof scrPinMount==='function') scrPinMount(layer,s);
     if(typeof cmtMount==='function') cmtMount(layer,s);
     layer._paintSlide=s;layer._paintMode=mode;layer._paintItems=nextItems;
+    if(typeof stpPlay==='function') stpPlay(layer,s,kept);
     if(layer._mopc&&typeof mopFollow==='function') mopFollow(layer,s);
     /* Replacing the object whose contents changed must not reset its
        independent looping motion. Unchanged objects never leave the DOM. */

@@ -71,6 +71,9 @@ RUNTIME_IDS = {
     "mg-list", "mg-say", "mg-undo", "mg-go",
     # the Web page menu, made the first time it opens (53-web-page)
     "web-menu",
+    # MathJax's own style sheet, which it makes as it first draws, and the
+    # presenter window's copy of its rules (45 presMathsCss)
+    "MJX-CHTML-styles", "jvp-mjx",
     # the page's own eye dropper, made when it opens (30-format-bar
     # cpSlideDrop)
     "cp-slidedrop",

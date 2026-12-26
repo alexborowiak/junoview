@@ -2,6 +2,53 @@
 
 ## Unreleased
 
+### Equations and shapes that turn into others
+
+- Animation > Equation steps: on each click an equation turns into its next
+  line. The symbols both have go from their old place to their new one, and
+  the others fade. The lines are written one under another in a pane, Enter
+  for the next, or pasted in as a whole derivation.
+- Animation > Shape steps: on each click a shape turns into another shape, or
+  takes another place, size, turn, colour or words. A step is changed on the
+  slide, as any shape is, and keeps only what is different in it.
+- Write them as code: a JavaScript or Python function returns the LaTeX an
+  equation goes through (or, in Python, SymPy's own equations), or what a
+  shape is like at each step, with an outline worked out from a formula if
+  you like. Ten examples, among them solve, multiply out, count up, snowflake
+  and flower.
+- They play where a chart's steps do, and arrows tied to a shape follow it. A
+  .pptx has an object for each step, one replacing the other.
+- The presenter's window has every symbol of an equation. One that was first
+  drawn after the window opened was missing there.
+
+### Charts that turn into other charts
+
+- Animation > Chart steps: on each click a chart turns into its next step,
+  with another type, other numbers, colours, title or axes. Bars become the
+  points of a line or the slices of a pie, categories slide to their new
+  places and numbers count.
+- A step waits for a click, comes by itself, or runs straight on from the one
+  before. It keeps only what is different in it, so a number corrected in the
+  first chart is right in every step.
+- Write them as code: a JavaScript or Python function returns the charts a
+  chart goes through, worked out from its numbers or from a formula. Six
+  examples: change type, build up, one at a time, race, turn a dial, samples.
+  The charts are kept, so presenting runs no code.
+- The show, the presenter's window, the Story, the scrolling page and an
+  exported web page play the change. A PDF can have a page for each click. A
+  .pptx has a real chart for each step, one replacing the other.
+
+### Movement written as code
+
+- Animation > Code animation: say how an object moves in JavaScript or
+  Python, starting from one of nine examples (bounce, orbit, pendulum, spring,
+  wave, spiral, throw, random walk, heartbeat). A function returns its place,
+  turn, size and opacity from moment to moment; several objects can each move
+  their own way from one function.
+- The movement is kept with the object and copied with it. Presenting and an
+  exported web page play what was kept and run no code. A .pptx gets it as a
+  motion path, and says what it leaves out.
+
 ### Several things selected, one right-click menu
 
 - A right-click on several selected objects offers what they share: Group,
@@ -93,6 +140,11 @@
 - Words and icons have more contrast in the light theme.
 - The keyboard stays with the pop-up in front. A letter typed with a text
   tool in hand starts the text box.
+- An object dragged right after typing in a side pane stays under the
+  pointer, and what was typed in the Chart pane is kept when the next press
+  is beside the slide.
+- In a presentation saved as a web page, a star or another drawn shape keeps
+  its gradient on a slide that has clicks.
 - Search lists each command once, says which button holds it, and finds
   "add a table", "dark mode", "undo" and "zoom out".
 - Slide animation is called Slide transition in every menu, as on the

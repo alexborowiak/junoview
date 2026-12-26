@@ -907,8 +907,9 @@
       +':'+tx.childElementCount+':'+refMarks(tx)):'');
     if(!refOpenMemo||refOpenMemo.k!==k||refOpenMemo.of!==pres){
       refBusy=true;
-      try{refOpenMemo={k:k,of:pres,w:refWalk(pres,{file:here,live:true,tx:tx,
-        ro:mem.roHere})};}
+      /* (an equation's label and number are its own at every step, 47f) */
+      try{refOpenMemo={k:k,of:pres,w:stpBareFor(function(){
+        return refWalk(pres,{file:here,live:true,tx:tx,ro:mem.roHere});})};}
       finally{refBusy=false;}
     }
     var walks=[refOpenMemo.w],unread=[];
@@ -1027,7 +1028,7 @@
   /* the number an equation box on the slide wears, "(2)", or '' */
   function refEqNo(a){
     if(!a||!(a.lbl||a.eqn)||refBusy||!pres||!refEqWhole(a)) return '';
-    var I=refIndex(),t=I.open.objs?I.open.objs.get(a):null;
+    var I=refIndex(),t=I.open.objs?I.open.objs.get(stpOf(a)):null;
     return (t&&t.kind==='equation'&&!t.lines&&t.n)?refEqDrawn(t):'';
   }
   /* and the numbers of its paragraphs, by paragraph, for one page of a box

@@ -628,7 +628,10 @@ def test_animations_can_be_locked_on_an_edit_link(srv):
     # every other way an object, a slide or the presentation is animated
     for k, v in (("mo", {"sp": 2}), ("out", 1), ("after", 0.5),
                  ("focus", {"fx": "pulse", "at": 1}),
-                 ("tie", {"to": "series", "id": "c", "at": "A"})):
+                 ("tie", {"to": "series", "id": "c", "at": "A"}),
+                 ("paths", [{"at": 1, "k": "line"}]),
+                 ("states", [{"ct": "line"}]),
+                 ("gen", {"lang": "python", "src": "def steps(chart): ..."})):
         st, r, _ = _save(url, room, e, _deck(_sl("s1", _ob("a", x=5, **{k: v}))))
         assert (st, r["error"]) == (
             403, "animations are locked for you here (slide 1)"), k

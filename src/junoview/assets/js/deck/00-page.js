@@ -1059,6 +1059,9 @@
     function R(v,k){return Math.round(v*k*1000)/1000;}
     (s.annots||[]).forEach(function(a){
       if(!a) return;
+      if(stpHas(a)&&chsOf(a).length) stpEvery(a,one); else one(a);
+    });
+    function one(a){
       if(typeof a.sw==='number') a.sw=Math.max(0.5,R(a.sw,ky));
       if(a.k==='arrow'){
         a.x1=X(a.x1);a.x2=X(a.x2);a.y1=Y(a.y1);a.y2=Y(a.y2);
@@ -1072,7 +1075,7 @@
       if(a.fh) a.fh=R(a.fh,ky);
       if(typeof a.size==='number') a.size=Math.round(a.size*ky*100)/100;
       anchorSet(a,X(tl.x),Y(tl.y),a.w,a.h);
-    });
+    }
   }
   /* a size picked: every slide it reaches, and an offer to keep what is
      on them in shape when their proportion changed */
@@ -2973,19 +2976,19 @@
     if(!a) return '';
     var bits=[];
     if(a.k==='chart'){
-      var d=null;
-      try{d=chartParse(a);}catch(e){d=null;}
+      var d=null,ch=chsStart(a);
+      try{d=chartParse(ch);}catch(e){d=null;}
       if(d){
         /* use the gallery's names: a histogram, a box plot and a
            waterfall are not "a histogram chart" */
-        var kind=a.ct?chartKindName(a).toLowerCase():'';
-        var whole=/^(hist|box)$/.test(a.ct||'');
+        var kind=ch.ct?chartKindName(ch).toLowerCase():'';
+        var whole=/^(hist|box)$/.test(ch.ct||'');
         var series=(d.series||[]).filter(function(se){return se&&se.name;});
         var cats=(d.cats||[]).map(String);
         var t=String(a.name||'').trim();
         var s1=(/^a/.test(kind)?'An ':'A ')+(kind?kind+(whole?'':' '):'')
           +(whole?'':'chart')+(t?' of '+t:'');
-        if((a.ct==='pie'||a.ct==='doughnut')&&cats.length)
+        if((ch.ct==='pie'||ch.ct==='doughnut')&&cats.length)
           s1+=' in '+cats.length+' slices: '+cats.slice(0,6).join(', ')
             +(cats.length>6?' and more':'');
         else {
@@ -3002,7 +3005,7 @@
             if(y!=null&&isFinite(v)&&(!top||v>top.v)) top={v:v,se:se.name,c:cats[j]};
           });
         });
-        if(top&&series.length&&!/^(pie|doughnut|waterfall)$/.test(a.ct||'')
+        if(top&&series.length&&!/^(pie|doughnut|waterfall)$/.test(ch.ct||'')
           &&!whole)
           bits.push('Highest: '+top.v+(top.c!=null?' ('+(series.length>1
             ?top.se+', ':'')+top.c+')':'')+'.');

@@ -400,6 +400,17 @@
           why:'Same as slide '+slideNo(seen[key])+'.'});
       } else seen[key]=si;
     });
+    /* --- 8. steps that are not what their code says now ---
+       A chart's table was read again, or the code was changed, and the code
+       was not run after: the show has the old ones. */
+    (pres.slides||[]).forEach(function(sl,si){
+      (sl.annots||[]).forEach(function(a,i){
+        if(!a||a.hide||a.priv||!a.gen||!chcStale(a)) return;
+        out.push({sev:'warn',si:si,i:i,
+          head:'The steps of this '+chcKind(a).one+' are out of date',
+          why:chcStaleSays(a)});
+      });
+    });
     return out;
   }
   /* The whole review as one export. The .md carries both the lints and the
@@ -7029,7 +7040,7 @@
       md.className='mini-mast';md.removeAttribute('style');
       d.appendChild(md);
     }
-    var annots=s.annots||[];
+    var annots=stpArrives(s).annots||[];
     if(s.layout!=='title'&&!annots.length){
       var e=document.createElement('span');
       e.className='mini-pane empty';
@@ -7144,7 +7155,7 @@
         /* A chart is drawn with the slide's own drawing, sized by its
            viewBox. Without a branch here a slide of one is an empty page in
            the strip, the sorter and a project's pictures. */
-        miniBox(d,a,'is-chart').appendChild(chartSvg(a,s));
+        miniBox(d,a,'is-chart').appendChild(chartSvg(chsStart(a),s));
         return;
       }
       if(a.k==='table'){
@@ -7349,6 +7360,7 @@
     /* a version carries the name you were given or chose; only posters
        get one, so a deck slide is still named by what is on it */
     if(s.label) return s.label;
+    s=stpArrives(s);
     /* a title's references as they read, as the box's below */
     if(s.layout==='title') return s.title?figSubst(String(s.title),null):'title slide';
     var cells=slideCells(s);
@@ -7391,7 +7403,8 @@
       return 'table';
     }
     /* and a slide of a chart by the chart's title, or its type */
-    var ch=(s.annots||[]).filter(function(a){return a.k==='chart';})[0];
+    var ch=chsStart((s.annots||[]).filter(function(a){
+      return a.k==='chart';})[0]);
     if(ch) return String(ch.title||'').trim()||chartKindName(ch);
     /* and a slide of code by its language */
     var cx=(s.annots||[]).filter(function(a){return a.k==='code';})[0];

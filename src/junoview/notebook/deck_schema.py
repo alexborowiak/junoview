@@ -598,6 +598,23 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                             "before it, in tenths, running itself "
                             "instead of waiting for a click. Absent "
                             "means wait for the click."),
+    "states": (list, "What a chart, an equation or a shape turns into, "
+                     "in order, one on each click once it has arrived. A "
+                     "step holds only the keys that differ from the one "
+                     "before it, null for one it does without: a chart's "
+                     "its numbers and its look, an equation's or a shape's "
+                     "its words, its look and its place, size and turn. "
+                     "`dur` is the seconds its change takes (1, 0.03 to "
+                     "30), `after` the seconds it waits when it comes by "
+                     "itself (as `anim.after`), `on` 1 that it runs "
+                     "straight on in the click of the one before, and "
+                     "`first` 1, on the first step, that the object arrives "
+                     "as it: the object itself is then only what the steps "
+                     "are made from."),
+    "gen": (dict, "The code that made its `states`: {lang, src, of}, "
+                  "JavaScript or Python, run only when somebody presses "
+                  "Run; `of` marks the code and what it started from at the "
+                  "last run."),
     "oid": (str, "This object's durable name, used to follow it through "
                  "its own history and to match it across slides for a "
                  "\"move\" transition."),
@@ -662,7 +679,14 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                     "`circle` (start, side, opposite), of an ellipse; "
                     "`loop` (start, top of the loop, its side, end); `bez`, "
                     "cubics (start, then two controls and an end, again and "
-                    "again). The rest is absent when it is the default: "
+                    "again); `code`, movement worked out by the code in "
+                    "`src` (`lang` `javascript` or `python`), its points "
+                    "evenly spaced in time and `tr` how it turns, grows and "
+                    "fades at the same moments: `{turn, sx, sy, op}`, each "
+                    "absent or a number a point -- degrees, times as wide, "
+                    "times as tall, and times as solid. The points and `tr` "
+                    "are what is played; `src` runs only when somebody "
+                    "presses Run. The rest is absent when it is the default: "
                     "`dur` seconds along it (2, 0.1 to 60), `ease` (absent: "
                     "slow at both ends) `linear`, `ease-in`, `ease-out` or "
                     "`cubic-bezier(.34,1.56,.64,1)` (springy), `back` 1 to "
@@ -1202,7 +1226,10 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                           "90 per cent; `rev` an hbar's, the first "
                           "category at the bottom; `mean` a box's, a "
                           "cross at each mean; `wfc` {up, down, tot} a "
-                          "waterfall's own colours."),
+                          "waterfall's own colours. "
+                          "In a step of its `states` a series with no `ys` "
+                          "has the numbers of the series of its name in the "
+                          "chart before."),
     "flip": (("x", "y"), "A flip book: several figures stepped through "
                          "in place. `frames` is its pages, each {src, "
                          "okey} (a picture), {ref, part} (a notebook "
@@ -1297,12 +1324,93 @@ def _check_annot(a: Any, path: str, out: list[Problem]) -> None:
     _check_effects(a, path, out)
     if kind == "chart":
         _check_chart(a, path, out)
+    if kind in ("chart", "rect", "text"):
+        _check_steps(a, path, out)
 
 
+#: how a step of `states` comes, whatever it is a step of
+STEP_COMES = frozenset(("dur", "after", "on", "first"))
+#: what a step of an equation or a shape may say (47f-item-steps.js)
+ITEM_STEP_KEYS = STEP_COMES | frozenset((
+    "k", "shape", "adj", "rings", "x", "y", "w", "h", "rot", "flipH",
+    "flipV", "op", "fill", "fillc", "grad", "fp", "color", "sw", "style",
+    "shadow", "blend", "text", "html", "md", "maths", "size", "font", "b",
+    "i", "u", "strike", "align", "list", "lh", "pspace", "paft", "ind",
+    "arc", "bg", "bgc", "bgop", "bdc", "bw", "bds", "fh", "fit", "va", "ins",
+    "ncol", "cgap", "nowrap", "tab", "mar", "tmar", "mind", "lcol", "lsz",
+    "lstart", "txop", "chs", "tol", "tsh", "tgl"))
 #: the types 47b-chart-types.js draws, and where a legend can stand
 CHART_TYPES = ("bar", "hbar", "line", "area", "scatter", "pie", "doughnut",
                "hist", "box", "waterfall")
 CHART_LEGENDS = ("top", "right", "bottom", "left", "inside")
+#: what a step of a chart may say (47c-chart-steps.js)
+CHART_STEP_KEYS = STEP_COMES | frozenset((
+    "ct", "cats", "series", "title", "xlab", "ylab", "y2lab", "ylog", "xlog",
+    "ymin", "ymax", "y2min", "y2max", "xmin", "xmax", "stack", "labels",
+    "leg", "legpos", "bins", "binw", "hole", "rev", "mean", "wfc"))
+
+
+def _check_steps(a: dict, path: str, out: list[Problem]) -> None:
+    """What a chart, an equation or a shape turns into, and the code that
+    made it."""
+    chart = _kind_of(a) == "chart"
+    keys = CHART_STEP_KEYS if chart else ITEM_STEP_KEYS
+    steps = a.get("states")
+    if steps is not None and not isinstance(steps, list):
+        out.append(Problem(f"{path}.states", "error",
+                           f"should be a list, got {type(steps).__name__}"))
+    for i, st in enumerate(steps if isinstance(steps, list) else ()):
+        at = f"{path}.states[{i}]"
+        if not isinstance(st, dict):
+            out.append(Problem(at, "error", "should be an object, got "
+                               f"{type(st).__name__}"))
+            continue
+        for k in st:
+            if k not in keys:
+                out.append(Problem(f"{at}.{k}", "warn",
+                                   "not something a step of it says"))
+        if chart:
+            _check_chart(st, at, out)
+        else:
+            _check_item_step(st, at, out)
+        for k in ("dur", "after"):
+            if st.get(k) is not None and not _num(st[k]):
+                out.append(Problem(f"{at}.{k}", "error",
+                                   "should be a number"))
+        if i and st.get("first"):
+            out.append(Problem(f"{at}.first", "warn",
+                               "only the first step can be the one it "
+                               "arrives as"))
+    gen = a.get("gen")
+    if gen is None:
+        return
+    if not isinstance(gen, dict) or not isinstance(gen.get("src"), str):
+        out.append(Problem(f"{path}.gen", "error",
+                           "the code of its steps is an object with its "
+                           "`src`"))
+    elif gen.get("lang") not in ("javascript", "python"):
+        out.append(Problem(f"{path}.gen.lang", "warn",
+                           f"{_said(gen.get('lang'))} is not a language "
+                           "this version runs"))
+
+
+def _check_item_step(st: dict, path: str, out: list[Problem]) -> None:
+    """A step of an equation or a shape: its place and size, where it has
+    its own (null for one it does without), and its look."""
+    if st.get("k") not in (None, "rect", "text"):
+        out.append(Problem(f"{path}.k", "error",
+                           f"{_said(st['k'])} is not something a shape or "
+                           "an equation turns into"))
+    for k in ("x", "y", "w", "h", "fh", "rot", "size"):
+        v = st.get(k)
+        if v is not None and not _num(v):
+            out.append(Problem(f"{path}.{k}", "error",
+                               "should be a number"))
+        elif _num(v) and k in "xywh" and abs(v) > 1000:
+            out.append(Problem(f"{path}.{k}", "warn",
+                               f"{_said(v)} looks like pixels; geometry "
+                               "is a percentage of the page"))
+    _check_effects(st, path, out)
 
 
 def _check_chart(a: dict, path: str, out: list[Problem]) -> None:
