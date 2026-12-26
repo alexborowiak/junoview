@@ -70,8 +70,9 @@ def test_the_page_is_what_shows(served):  # noqa: F811
         .observe(document.body,{childList:true});}""")
     pg.keyboard.press("Control+p")
     pg.wait_for_function(
-        "()=>{const f=document.querySelector('#jv-vxprint');"
-        "return f&&f.contentDocument.body.innerText.includes('closing');}")
+        "()=>{const f=document.querySelector('#jv-vxprint'),"
+        "b=f&&f.contentDocument.body;"      # none while its head is read
+        "return b&&b.innerText.includes('closing');}")
     txt = pg.evaluate("document.querySelector('#jv-vxprint')"
                       ".contentDocument.body.innerText")
     assert "Keep this opening note." in txt and "Export view" not in txt
