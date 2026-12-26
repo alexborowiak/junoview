@@ -5253,17 +5253,28 @@
         if(frames[j].getAttribute('data-jv-s')!==sl){show(j,true);return;}
       round();
     }
+    var fitW=0,fitH=0;
     function fit(){
       if(!stage) return;
+      /* the overlay's own size: the window's counts the scrollbar of
+         the page underneath */
+      fitW=ov.clientWidth;fitH=ov.clientHeight;
       [].forEach.call(stage.querySelectorAll('.print-page'),function(f){
         var w=f.offsetWidth||1280,h=f.offsetHeight||720;
-        /* the overlay's own size: the window's counts the scrollbar of
-           the page underneath */
-        var k=Math.min((ov.clientWidth||W.innerWidth)/w,
-          (ov.clientHeight||W.innerHeight)/h);
+        var k=Math.min((fitW||W.innerWidth)/w,(fitH||W.innerHeight)/h);
         f.style.transform='translate(-50%,-50%) scale('+k+')';
       });
     }
+    /* The overlay is watched as well as the window: a phone lays the page
+       out as wide as its slides, and narrows it to the screen a frame or
+       two after start() hides the overflow, with no resize event. The
+       watch also reports as it begins, so only a new size ends what is
+       moving. */
+    function refit(){
+      if(!ov||(ov.clientWidth===fitW&&ov.clientHeight===fitH)) return;
+      over();fit();
+    }
+    var ro=W.ResizeObserver?new W.ResizeObserver(refit):null;
     var going=[],wait=0;
     function long(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
     function glide(box,from,to){
@@ -5420,6 +5431,7 @@
       ov.appendChild(stage);ov.appendChild(num);
       d.body.appendChild(ov);
       d.documentElement.style.overflow='hidden';   /* no page scrolling under it */
+      if(ro) ro.observe(ov);
       ov.addEventListener('click',function(e){
         if(e.target.closest&&e.target.closest('a,button,input,textarea,'
           +'select,video,iframe')) return;
@@ -5444,6 +5456,7 @@
       if(wake){try{wake.release();}catch(e){} wake=null;}
       full(false);
       var sl=frames[at].getAttribute('data-jv-s');
+      if(ro) ro.disconnect();
       ov.remove();ov=null;stage=null;
       d.documentElement.style.overflow='';
       var pg=d.querySelector('#print-root>.print-page[data-jv-s="'+sl+'"]');
@@ -5486,7 +5499,7 @@
       else return;
       e.preventDefault();e.stopImmediatePropagation();
     },true);
-    W.addEventListener('resize',function(){over();fit();});
+    W.addEventListener('resize',refit);
     /* the browser's own Escape ends full screen first: the show stays,
        as a presentation program's does, and Escape again ends it */
     if(/^#present$/.test(W.location.hash)) start(0);

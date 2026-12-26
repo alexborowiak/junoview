@@ -273,7 +273,8 @@
   it.
 - PDF and print keep every arrow's own head and colour, on every page.
 - The web page export steps through every slide with the arrow keys,
-  and it and a saved file's own page wear Junoview's colours.
+  and it and a saved file's own page wear Junoview's colours. Presented
+  on a phone, it shows the first slide whole.
 - File › Rename opens over the file's tab, so nothing in the title row
   moves.
 - Save as template shows its last row of slides whole.

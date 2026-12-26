@@ -8,7 +8,9 @@ object that leaves on the second, and a second slide with a picture and
 no clicks, is exported, the file opened on its own, and presented. What
 has not arrived is held back, a click brings it, what leaves goes, the
 counter shows the slide and the click, the frame fits the screen, and
-Escape ends it. The picture is written once and still shows.
+Escape ends it. The picture is written once and still shows. On a phone the
+first slide fits the screen from the start, and what is moving by then
+goes on.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
 """
@@ -60,12 +62,53 @@ DECK = [
         {"k": "text", "x": 8, "y": 80, "w": 60, "text": "Picture slide"}]},
 ]
 
+#: a movement on the first slide's click, and a slide that arrives by Push
+MOVES = [
+    {"layout": "blank", "sid": "m0", "annots": [
+        {"k": "image", "x": 10, "y": 40, "w": 12, "h": 21, "src": SQUARE,
+         "paths": [{"at": 0, "k": "line", "pts": [[0, 0], [60, 0]],
+                    "dur": 2, "ease": "linear"}]}]},
+    {"layout": "blank", "sid": "m1", "trans": "push", "tdur": 2, "annots": [
+        {"k": "text", "x": 8, "y": 8, "w": 60, "text": "Pushed in"}]},
+]
+#: a phone's window, and a finger
+PHONE = {"viewport": {"width": 390, "height": 664}, "device_scale_factor": 3,
+         "is_mobile": True, "has_touch": True}
+
 SEEN = """(()=>{const o={};
   document.querySelectorAll('#jv-show .an-item').forEach(e=>{
     const t=e.textContent.trim();if(!t) return;
     o[t]=getComputedStyle(e).opacity!=='0'&&e.getClientRects().length>0;});
   return {seen:o,num:document.querySelector('#jv-show .jv-num').textContent};
 })()"""
+# Present and the next key `n` times, all before the show is first drawn
+AT_ONCE = """n=>{document.getElementById('jv-present').click();
+  while(n--) document.dispatchEvent(new KeyboardEvent('keydown',
+    {key:'ArrowRight',bubbles:true}));}"""
+# the picture's left edge, percent of its slide
+LEFT = """(()=>{const [i,p]=['.an-image','.print-page'].map(s=>document
+  .querySelector('#jv-show '+s).getBoundingClientRect());
+  return (i.x-p.x)/p.width*100;})()"""
+BOXES = "document.querySelectorAll('#jv-show .jv-box').length"
+
+
+def _fits(page) -> None:
+    """The slide on the screen is whole, and as big as the window lets it
+    be."""
+    box = page.evaluate("""(()=>{const r=document.querySelector('#jv-show .print-page')
+      .getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,
+      innerWidth,innerHeight];})()""")
+    assert box[0] >= -1 and box[1] >= -1, box
+    assert box[2] <= box[4] + 1 and box[3] <= box[5] + 1, box
+    assert max(box[2] - box[0], box[3] - box[1]) > 0.95 * min(box[4], box[5])
+
+
+def _export(pg, to: Path) -> str:
+    """The presentation as an HTML page: its address."""
+    with pg.expect_download() as dl:
+        pg.evaluate("document.getElementById('mi-html').click()")
+    dl.value.save_as(str(to))
+    return to.as_uri()
 
 
 def test_the_exported_page_presents_click_by_click(open_deck):
@@ -123,12 +166,7 @@ def test_the_exported_page_presents_click_by_click(open_deck):
     assert s3["seen"] == {"Picture slide": True}
     assert s3["num"] == "2 / 2"
     assert s4["num"] == "2 / 2"             # the end stays at the end
-    box = p2.evaluate("""(()=>{const r=document.querySelector('#jv-show .print-page')
-      .getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,
-      innerWidth,innerHeight];})()""")
-    assert box[0] >= -1 and box[1] >= -1
-    assert box[2] <= box[4] + 1 and box[3] <= box[5] + 1
-    assert max(box[2] - box[0], box[3] - box[1]) > 0.95 * min(box[4], box[5])
+    _fits(p2)
     assert p2.evaluate("""[...document.querySelectorAll('#jv-show img')]
       .every(i=>i.complete&&i.naturalWidth>0)""")
     p2.keyboard.press("ArrowLeft")
@@ -146,3 +184,64 @@ def test_the_exported_page_presents_click_by_click(open_deck):
     assert not p2.evaluate("!!document.getElementById('jv-show')")
     assert p2.evaluate("document.documentElement.style.overflow") == ""
     assert errs == [], errs
+
+
+def test_on_a_phone_the_first_slide_fits_the_screen(
+        browser, open_deck, tmp_path):
+    """A phone lays the page out as wide as its printed slides. The show
+    narrows it to the screen, a moment after its first slide is up and with
+    no resize event."""
+    url = _export(open_deck(DECK), tmp_path / "talk.html")
+    ctx = browser.new_context(**PHONE)
+    ph = ctx.new_page()
+    errs: list = []
+    ph.on("pageerror", lambda e: errs.append(str(e)))
+    ph.goto(url)
+    ph.wait_for_timeout(900)
+    assert ph.evaluate("innerWidth") > 1000      # or there is nothing to fix
+    ph.tap("#jv-present")
+    ph.wait_for_selector("#jv-show")
+    ph.wait_for_timeout(700)
+    assert ph.evaluate("innerWidth") == 390
+    assert "click 0 of 2" in ph.evaluate(SEEN)["num"]
+    _fits(ph)
+    ph.tap("#jv-show")
+    ph.wait_for_timeout(300)
+    assert "click 1 of 2" in ph.evaluate(SEEN)["num"]
+    _fits(ph)
+    ctx.close()
+    assert errs == [], errs
+
+
+def test_what_moves_as_the_show_starts_goes_on(browser, open_deck, tmp_path):
+    """The show watches its own size, and the watch reports as it begins
+    whether or not the size is a new one."""
+    url = _export(open_deck(MOVES), tmp_path / "moves.html")
+
+    def start(n, **kw):
+        page = browser.new_context(**kw).new_page()
+        page.goto(url)
+        page.wait_for_timeout(900)
+        page.evaluate(AT_ONCE, n)
+        page.wait_for_timeout(500)
+        return page
+
+    # a transition, with no change of size
+    p2 = start(2, viewport={"width": 1100, "height": 700})
+    assert p2.evaluate(BOXES) == 2
+    p2.wait_for_function(BOXES + "===1", timeout=6000)
+    _fits(p2)
+    p2.context.close()
+    # a movement, over a phone's change of width
+    ph = start(1, **PHONE)
+    _fits(ph)
+    assert 11 < ph.evaluate(LEFT) < 69
+    ph.wait_for_timeout(2400)
+    assert abs(ph.evaluate(LEFT) - 70) < 0.6
+    ph.context.close()
+    # the slides of a transition are held in place for one size: at another
+    # it is over, as when a window is resized
+    ph = start(2, **PHONE)
+    assert ph.evaluate(BOXES) == 1
+    _fits(ph)
+    ph.context.close()
