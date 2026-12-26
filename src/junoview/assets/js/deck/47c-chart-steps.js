@@ -703,19 +703,19 @@
       if(k>f+1) ui.btn(how,'Straight on',w==='on',function(){come('on');},
         'In the same click as the step before, without stopping','chs-o');
       var tm=ui.row();
-      function secs(words,key,val,def,least){
+      function secs(words,key,val,most){
         var l=document.createElement('label');l.className='cp-lim';
         l.appendChild(document.createTextNode(words));
-        ui.num(l,val,String(def),words+', in seconds',function(_,v){
-          if(v==null||v===def&&key==='dur') delete st[key];
-          else st[key]=Math.max(least,Math.min(60,v));
-          if(key==='after'&&!(st.after>0)) st.after=def;
+        ui.num(l,val,'1',words+', in seconds',function(_,v){
+          if(v==null||v===1&&key==='dur') delete st[key];
+          else st[key]=Math.max(0.1,Math.min(most,v));
+          if(key==='after'&&!(st.after>0)) st.after=1;
         });
         l.appendChild(document.createTextNode('s'));
         tm.appendChild(l);
       }
-      if(w==='by') secs('Waits','after',animAfterSec(st.after),1,0.1);
-      secs('Takes','dur',st.dur,1,0.1);
+      if(w==='by') secs('Waits','after',animAfterSec(st.after),60);
+      secs('Takes','dur',st.dur,30);
     }
     if(k<f){
       ui.lab((a.k==='chart'?'The numbers its steps are made from.'

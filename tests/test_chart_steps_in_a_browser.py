@@ -137,6 +137,14 @@ def test_how_a_step_comes_and_in_what_order(open_deck):
     _press(pg, "chs-2")
     _press(pg, "chs-b")
     assert _a(pg)["states"][1]["after"] == 1
+    # a box has the longest there is, which is what is played
+    for what, key, most in (("Waits", "after", 60), ("Takes", "dur", 30)):
+        box = f"#chartpane [aria-label='{what}, in seconds']"
+        for v, want in (("99", most), ("2.5", 2.5), ("", {"after": 1}.get(key))):
+            pg.fill(box, v)
+            pg.press(box, "Enter")
+            pg.wait_for_timeout(150)
+            assert _a(pg)["states"][1].get(key) == want
     _press(pg, "chs-o")
     assert _a(pg)["states"][1] == {"ct": "pie", "title": "As a pie", "on": 1}
     # its place changed, it is still itself
