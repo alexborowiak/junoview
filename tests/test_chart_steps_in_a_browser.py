@@ -310,6 +310,44 @@ def test_code_of_your_own_and_a_slip_in_it(open_deck):
     assert "gen" not in a and a["states"] == was
 
 
+def test_numbers_changed_while_the_code_runs_are_told(open_deck):
+    """the steps are of the numbers it was given, and say so"""
+    pg = open_deck(_deck(_chart()))
+    _open(pg)
+    pg.click("#cdmpane .cdm-eg button:has-text('Change type')")
+    _done(pg)
+    says = "document.getElementById('chartpane').textContent"
+    pg.evaluate("window.SemDeckChart.pane(true)")
+    pg.wait_for_timeout(200)
+    assert "Made by its code" in pg.evaluate(says)
+    pg.click("#chartpane [data-ck='chs-code']")
+    pg.wait_for_timeout(300)
+    pg.fill("#cdmpane .scr-ta", "async function steps(chart) {\n"
+            "  await new Promise(go => setTimeout(go, 900));\n"
+            "  return [chart, { title: 'Later' }];\n}")
+    pg.press("#cdmpane .scr-ta", "Shift+Enter")
+    pg.wait_for_timeout(250)
+    pg.evaluate("SemApp.deckPres().slides[0].annots[0].series[0].ys[0]=77")
+    _done(pg)
+    a = _a(pg)
+    assert a["series"][0]["ys"][0] == 77
+    assert a["states"][0]["first"] == 1
+    assert a["states"][0]["series"][0]["ys"][0] == NORTH[0]
+    assert a["states"][1:] == [{"title": "Later"}]
+    pg.evaluate("window.SemDeckChart.pane(true)")
+    pg.wait_for_timeout(200)
+    assert "have changed since" in pg.evaluate(says)
+    # code that makes no steps has none to speak for
+    pg.click("#chartpane [data-ck='chs-code']")
+    pg.wait_for_timeout(300)
+    _type(pg, "function steps(chart) {\n  return [chart];\n}")
+    assert "gen" in _a(pg) and "states" not in _a(pg)
+    pg.evaluate("window.SemDeckChart.pane(true)")
+    pg.wait_for_timeout(200)
+    assert "Made by its code" not in pg.evaluate(says)
+    assert "have changed since" not in pg.evaluate(says)
+
+
 def test_the_chart_it_arrives_as_is_what_is_seen_of_it(open_deck):
     """by a small picture of the slide, a board, and a show with no clicks:
     not the numbers the code was given"""

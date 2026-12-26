@@ -302,7 +302,8 @@
     for(var i=0;i<t.length;i++) h=((h*33)^t.charCodeAt(i))>>>0;
     return h.toString(36);
   }
-  function chcStale(a){return !!(a.gen&&a.gen.of&&a.gen.of!==chcMark(a));}
+  function chcStale(a){
+    return !!(a.gen&&a.gen.of&&chsOf(a).length&&a.gen.of!==chcMark(a));}
 
   /* ---- Examples to start from ----
      [id, name, what it does, JavaScript, Python]. They draw whatever chart
@@ -408,21 +409,24 @@
       '    return [wave(1), turn(1, 3), turn(3, 1)]']],
     ['sample','Samples','A histogram that fills up with random numbers',
      ['function steps(chart) {',
-      '  // the mean of six dice, thrown 2,000 times',
-      '  const die = () => 1 + Math.floor(6 * Math.random());',
-      '  const all = Array.from({ length: 2000 }, () =>',
-      '    (die() + die() + die() + die() + die() + die()) / 6);',
+      '  // the mean of six random numbers, 2,000 times',
+      '  const mean = () => {',
+      '    let sum = 0;',
+      '    for (let i = 0; i < 6; i++) sum += Math.random();',
+      '    return sum / 6;',
+      '  };',
+      '  const all = Array.from({ length: 2000 }, mean);',
       '  return [10, 100, 500, 2000].map(n => ({',
       '    type: \'hist\', y: { Mean: all.slice(0, n) }, bins: 15,',
-      '    title: n + \' throws of six dice\', legend: false',
+      '    title: n + \' samples\', legend: false',
       '  }));','}'],
-     ['from random import randint','',
+     ['from random import random','',
       'def steps(chart):',
-      '    # the mean of six dice, thrown 2,000 times',
-      '    every = [sum(randint(1, 6) for _ in range(6)) / 6',
+      '    # the mean of six random numbers, 2,000 times',
+      '    every = [sum(random() for _ in range(6)) / 6',
       '             for _ in range(2000)]',
       '    return [dict(type="hist", y=dict(Mean=every[:n]), bins=15,',
-      '                 title=f"{n} throws of six dice", legend=False)',
+      '                 title=f"{n} samples", legend=False)',
       '            for n in (10, 100, 500, 2000)]']]];
   function chcSrc(g,lang){return g[lang==='python'?4:3].join('\n')+'\n';}
   function chcIs(src,lang){
@@ -452,7 +456,7 @@
   function chcRun(w){
     var a=chcFind(w); if(!a||!a.gen) return;
     var lang=a.gen.lang==='python'?'python':'javascript';
-    var src=String(a.gen.src||'');
+    var src=String(a.gen.src||''),mark=chcMark(a);
     chcStop();chsHalt();
     var J=chcJob={w:w,lang:lang,busy:true,
       t:lang==='python'?'Starting Python\u2026':'Running\u2026'};
@@ -472,7 +476,7 @@
       if(out&&now&&now.gen&&now.gen.src===src){
         if(typeof histSettle==='function') histSettle();
         chcPut(now,out);
-        now.gen.of=chcMark(now);
+        now.gen.of=mark;
         delete chsOn[now.oid];
         if(!J.t) J.t=chsClicks(now)?'Done. The charts are kept with it, so '
           +'presenting it runs no code.'

@@ -269,18 +269,20 @@ def test_the_code_is_given_the_chart_as_it_is():
 
 
 def test_it_is_said_when_the_steps_are_of_other_numbers():
-    a = chart(gen={"lang": "javascript", "src": "x"})
+    code = {"lang": "javascript", "src": "x"}
+    a = chart(gen=code, states=[{"ct": "line"}])
     r = run(f"""var a={json.dumps(a)},out=[];
       a.gen.of=chcMark(a);out.push(chcStale(a));
       a.title='Other';out.push(chcStale(a));
       a.series[0].ys[0]=99;out.push(chcStale(a));
       a.gen.of=chcMark(a);out.push(chcStale(a));
       a.gen.src='y';out.push(chcStale(a));
+      delete a.states;out.push(chcStale(a));
       console.log(JSON.stringify(out));""")
-    assert r == [False, False, True, False, True]
+    assert r == [False, False, True, False, True, False]
     # and when its numbers are read again from its table
     says = say("[chartReadSays(a),chartReadSays(b)]", a=chart(),
-               b=chart(gen={"lang": "javascript", "src": "x", "of": "old"}))
+               b=chart(gen=dict(code, of="old"), states=[{"ct": "line"}]))
     assert "code" not in says[0] and "Run its code again" in says[1]
 
 

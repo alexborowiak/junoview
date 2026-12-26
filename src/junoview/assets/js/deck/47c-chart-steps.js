@@ -520,8 +520,8 @@
     ui.btn(r,a.gen?'Its code':'Write them as code',false,chcOpen,
       a.gen?'The code these steps were made by'
         :'Say what it turns into in JavaScript or Python','chs-code');
-    if(a.gen) ui.lab(chcStale(a)?'Its code or its numbers have changed since '
-      +'these steps were made. Run the code again to make them anew.'
+    if(a.gen&&n) ui.lab(chcStale(a)?'Its code or its numbers have changed '
+      +'since these steps were made. Run the code again to make them anew.'
       :'Made by its code. What is changed here by hand lasts until the code '
       +'is run again.').className='np-lab cp-hint';
     if(!n){
