@@ -635,6 +635,7 @@
               if(f&&f.ref) f.ref=ns(f.ref);});
           if(a.fp||a.fps) fpTidy(a);
           if(a.k==='text'&&a.maths) eqTidy(a);
+          if(a.states||a.stp) stpNorm(a);   /* its steps (47f) */
           /* a merged shape's rings (35b): kept only on a merged shape, and
              one whose rings are no use is drawn as a rectangle */
           if(a.shape==='free'&&typeof shbRingsNorm==='function'){
@@ -2637,6 +2638,11 @@
     /* and the numbers, which are the same fact about the same slide. Same
        no-op-when-closed contract. */
     if(typeof sizePaneSync==='function') sizePaneSync();
+    /* ...and the steps of an equation or a shape: a drag ends with no slide
+       drawn, and is a change to the step that is on it. An edit ends their
+       playing. */
+    if(!quiet&&typeof chsEnd==='function') chsEnd();
+    if(!quiet&&typeof stpPaneSync==='function') stpPaneSync();
     /* Object history is derived on demand from undo plus the live model.
        When its pane is open, a committed edit must redraw that final
        "now" row; quiet slider/typing previews would otherwise parse 24
@@ -3444,7 +3450,8 @@
          from another slide or after a click away */
       else if(!came.length){
         var oldJ={},chg=[];
-        old.forEach(function(a){if(a&&a.oid) oldJ[a.oid]=JSON.stringify(a);});
+        old.forEach(function(a){
+          if(a&&a.oid) oldJ[a.oid]=JSON.stringify(stpBare(a));});
         sNow.annots.forEach(function(a,i){
           if(a&&a.oid&&oldJ[a.oid]&&oldJ[a.oid]!==JSON.stringify(a))
             chg.push(i);});

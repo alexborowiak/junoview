@@ -233,7 +233,8 @@ def test_the_sync_takes_each_switch_from_the_clone_that_changed(out):
             "          if(L.size) cmpPlaceOne(a,it,ox,oy,W,H);\n"
             "          else if(L.place) cmpShift(a,ox-ownX,oy-ownY);") in sync
     # a switch turned on takes the clone you are standing on as its model
-    assert "    var n=gained?cmpPush(id,si,inst,true):0;" in out
+    assert ("    var n=gained?stpBareFor(function(){\n"
+            "      return cmpPush(id,si,inst,true);}):0;") in out
     # a set made now says its switches
     assert "      links:cmpPresetKeys(link)};" in out
 

@@ -3203,6 +3203,7 @@
       if(spn){spn.hidden=true;spn.classList.remove('scr-full');}
       var scb=$('#cb-scripts');
       if(scb) scb.setAttribute('aria-pressed','false');
+      if(typeof cdmClose==='function') cdmClose();
       animPaneClose();
       rbnGalleryClose();
       /* MutationObserver catches every ordinary pane toggle, but it is
@@ -4187,6 +4188,10 @@
      stage element only, so it never fights a fresh text/arrow placement. */
   if(stage) stage.addEventListener('mousedown',function(ev){
     if(mode!=='edit'||tool!=='select'||ev.target!==stage) return;
+    /* what is being typed in a pane is set first: the pane goes when
+       nothing is selected */
+    var fa=document.activeElement;
+    if(fa&&fa!==document.body&&fa.blur) fa.blur();
     var l=stage.querySelector('.annot-layer');
     if(l) selectAnnot(l,null);
   });
@@ -4211,7 +4216,7 @@
       setTool(tool===b.dataset.tool?'select':b.dataset.tool);});
   });
   /* ---- "+ Shapes" dropdown: choose a shape, then draw it ---- */
-  function shapeIcon(shp){
+  function shapeIcon(shp,rings){         /* `rings`: a freeform's own */
     var svg=document.createElementNS(SVGNS,'svg');
     svg.setAttribute('class','sh-ico');svg.setAttribute('viewBox','0 0 100 100');
     var li=(typeof lineIcon==='function')?lineIcon(shp):null;
@@ -4262,7 +4267,8 @@
         svg.setAttribute('viewBox','-8 -8 112 104');
     } else {
       var p=document.createElementNS(SVGNS,'path');
-      p.setAttribute('d',SHAPE_PATHS[shp]||'');
+      p.setAttribute('d',SHAPE_PATHS[shp]||shbRingsD(rings));
+      p.setAttribute('fill-rule','evenodd');
       if(SHAPE_OPEN[shp]){
         /* drawn as the stroke it is */
         p.setAttribute('fill','none');p.setAttribute('stroke','#c9d6e2');

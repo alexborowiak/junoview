@@ -43,8 +43,9 @@ def test_enter_moves_down_and_the_dialog_keys_let_it():
 def test_the_slide_is_the_preview_and_cancel_puts_it_back():
     d = _dlg()
     # the numbers are drawn, not stored, until Apply
-    assert ("chartTrial={a:a,cats:data.cats,series:keepLooks(data.series)};"
-            in d)
+    # (`k`: of the chart's step on the slide)
+    assert ("""chartTrial={a:own,k:kth,cats:data.cats,
+          series:keepLooks(data.series)};""" in d)
     assert "p._putBack=putBack;" in d
     js = assets.load("js/deck/47-charts.js")
     close = js.split("function chartDlgClose(){")[1].split("\n  }\n")[0]

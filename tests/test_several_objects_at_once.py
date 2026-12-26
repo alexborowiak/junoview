@@ -168,6 +168,8 @@ say(o);""")
 def test_a_whole_chart_option_reaches_every_selected_chart():
     got = _run(("chartPaneItem", "chartPaneOthers", "chartPaneWrite"), """
 function $(){return null;} function chartPaneSync(){}
+/* a chart with no steps is what the pane writes on itself */
+function chsView(a){return a;} function chsWrite(){}
 var s=slide([{k:'chart',ct:'bar'},{k:'chart',ct:'pie'},{k:'image'},
   {k:'chart',ct:'bar'}],[0,1,2,3]);
 chartPaneWrite(function(a){a.labels=1;},'l',function(){return true;});

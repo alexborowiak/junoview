@@ -377,7 +377,9 @@ def test_a_slides_words_are_everything_written_on_it(out):
     the parts are de-duplicated or the snippet reads "the word · the
     word", which is what the browser check showed before this went in.
     """
-    assert "if(a.k==='text'&&a.text) on.push(a.text);" in out
+    # (the words at every step of one that turns into others, stpTexts)
+    assert ("if(a.k==='text'||a.k==='rect') stpTexts(a).forEach("
+            "function(t){\n        if(t[1]) on.push(t[1]);});") in out
     assert "if(a.k==='table'&&Array.isArray(a.rows))" in out
     assert "if(a.cap&&typeof a.cap==='string') on.push(a.cap);" in out
     assert "var seen={},uniq=[];" in out

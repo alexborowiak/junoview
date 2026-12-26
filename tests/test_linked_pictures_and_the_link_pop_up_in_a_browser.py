@@ -54,7 +54,7 @@ TWO = [{"layout": "blank", "sid": "s0", "annots": [
 def open_deck(browser, tmp_path):  # noqa: F811
     made: list = []
 
-    def go(slides, seen=None):
+    def go(slides, seen=None, cdn=None):
         decks = as_presentations([{"name": "talk", "slides": slides}])
         (tmp_path / _PROJECT_FILE).write_text(json.dumps(
             {"presentations": decks, "open": [], "recent": []}),
@@ -70,7 +70,7 @@ def open_deck(browser, tmp_path):  # noqa: F811
             f"localStorage.setItem('jv-clone-last',{json.dumps(seen or '')!r})"
             ";}catch(e){}")
         ctx.route("https://cdn.jsdelivr.net/**",
-                  lambda rt: rt.fulfill(status=404, body=""))
+                  cdn or (lambda rt: rt.fulfill(status=404, body="")))
         page = ctx.new_page()
         errs: list = []
         page.on("pageerror", lambda e: errs.append(str(e)))

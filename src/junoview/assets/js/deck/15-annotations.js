@@ -1275,6 +1275,9 @@
   function extraStops(a){
     if(!a) return 0;
     if(a.k==='flip') return Math.max(0,flipFrames(a).length-1);
+    /* what it turns into: a chart, after its series (47c), an equation or
+       a shape (47f) */
+    if(a.states&&chsOf(a).length) return chsLead(a)+chsClicks(a);
     /* A cut text box is not counted here. `slideBuildSteps` already
        expands it (`sub[o]` gives the build as many steps as the box has
        pieces), so counting it again would make a three-bullet box worth
@@ -1485,9 +1488,11 @@
      It is a property of the stop, and every item on that stop carries the
      same value, because two things arriving together cannot arrive at two
      different times.
-     Only a build can carry one. A flip book's frames and a chart's series
-     are positions in a walk, not objects with an `anim`, so they always
-     wait: those are the stops a presenter talks over. */
+     A build can carry one, and so can a chart's, an equation's or a
+     shape's step (47c). A flip book's
+     frames and a chart's series are positions in a walk, not objects with
+     an `anim`, so they always wait: those are the stops a presenter talks
+     over. */
   /* Waits are in tenths of a second, so a cascade (three pictures 0.3 s
      apart) is possible. Every reader goes through this one normaliser: 0
      (absent) means wait for the click, anything else is 0.1 to 60 in
@@ -1507,7 +1512,8 @@
     if(!s||stop==null) return 0;
     var plan=flipPlan(s),steps=slideBuildSteps(s),b=-1;
     for(var i=0;i<plan.stop.length;i++) if(plan.stop[i]===stop) b=i;
-    if(b<0) return 0;
+    /* steps (47c) are not builds, and may come by themselves too */
+    if(b<0) return typeof chsAfter==='function'?chsAfter(s,stop,plan):0;
     /* the builds whose order begins on step b. Indexing animSeq by the step
        is the same number only while no box on the slide spends more than
        one click */

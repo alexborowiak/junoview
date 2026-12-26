@@ -543,7 +543,8 @@
     try{
       /* a repaint shuts the box being typed in, so what hangs on how tall
          its words are waits for the box to close */
-      var r=lnkPushFrom(sc,starts,activeTextEditable()?lnkStored():null);
+      var r=stpBareFor(function(){return lnkPushFrom(sc,starts,
+        activeTextEditable()?lnkStored():null);});
       if(r.n) cmpRepaint(r.onCur);
     }finally{lnkFollowing=false;}
     lnkAlignSoon(starts);

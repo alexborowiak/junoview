@@ -329,6 +329,7 @@ def test_a_change_held_back_never_leaves_mine_unsent_or_lands_elsewhere():
         "function liveTyping(){return typing;}",
         "function liveRedraw(){} function liveEdited(){sent++;}",
         "function livePush(){sent++;} function scheduleDraftWrite(){}",
+        "function stpBareFor(fn){return fn();}",
         "function liveStore(k){return store[k];}",
         "function draftSet(n,j){drafts[n]=JSON.parse(j);}",
         "function setInterval(f){tick=f;return 1;}",
@@ -337,7 +338,8 @@ def test_a_change_held_back_never_leaves_mine_unsent_or_lands_elsewhere():
         *(lift_fn(LIVE_JS, f) for f in (
             "liveSplice", "liveIdx", "liveSetF", "liveCmt", "liveReorder",
             "liveApply", "liveHost", "liveIsField", "liveOpKey", "liveTake",
-            "liveScreen", "liveHeldFlush", "liveLeaving", "liveDraftNow")),
+            "livePutOn", "liveScreen", "liveHeldFlush", "liveLeaving",
+            "liveDraftNow")),
         """
 var pres,LIVE;
 function deck(t,th){return {name:'a',theme:th,
