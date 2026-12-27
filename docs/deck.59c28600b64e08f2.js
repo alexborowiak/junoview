@@ -1059,6 +1059,9 @@
     function R(v,k){return Math.round(v*k*1000)/1000;}
     (s.annots||[]).forEach(function(a){
       if(!a) return;
+      if(stpHas(a)&&chsOf(a).length) stpEvery(a,one); else one(a);
+    });
+    function one(a){
       if(typeof a.sw==='number') a.sw=Math.max(0.5,R(a.sw,ky));
       if(a.k==='arrow'){
         a.x1=X(a.x1);a.x2=X(a.x2);a.y1=Y(a.y1);a.y2=Y(a.y2);
@@ -1072,7 +1075,7 @@
       if(a.fh) a.fh=R(a.fh,ky);
       if(typeof a.size==='number') a.size=Math.round(a.size*ky*100)/100;
       anchorSet(a,X(tl.x),Y(tl.y),a.w,a.h);
-    });
+    }
   }
   /* a size picked: every slide it reaches, and an offer to keep what is
      on them in shape when their proportion changed */
@@ -2973,19 +2976,19 @@
     if(!a) return '';
     var bits=[];
     if(a.k==='chart'){
-      var d=null;
-      try{d=chartParse(a);}catch(e){d=null;}
+      var d=null,ch=chsStart(a);
+      try{d=chartParse(ch);}catch(e){d=null;}
       if(d){
         /* use the gallery's names: a histogram, a box plot and a
            waterfall are not "a histogram chart" */
-        var kind=a.ct?chartKindName(a).toLowerCase():'';
-        var whole=/^(hist|box)$/.test(a.ct||'');
+        var kind=ch.ct?chartKindName(ch).toLowerCase():'';
+        var whole=/^(hist|box)$/.test(ch.ct||'');
         var series=(d.series||[]).filter(function(se){return se&&se.name;});
         var cats=(d.cats||[]).map(String);
         var t=String(a.name||'').trim();
         var s1=(/^a/.test(kind)?'An ':'A ')+(kind?kind+(whole?'':' '):'')
           +(whole?'':'chart')+(t?' of '+t:'');
-        if((a.ct==='pie'||a.ct==='doughnut')&&cats.length)
+        if((ch.ct==='pie'||ch.ct==='doughnut')&&cats.length)
           s1+=' in '+cats.length+' slices: '+cats.slice(0,6).join(', ')
             +(cats.length>6?' and more':'');
         else {
@@ -3002,7 +3005,7 @@
             if(y!=null&&isFinite(v)&&(!top||v>top.v)) top={v:v,se:se.name,c:cats[j]};
           });
         });
-        if(top&&series.length&&!/^(pie|doughnut|waterfall)$/.test(a.ct||'')
+        if(top&&series.length&&!/^(pie|doughnut|waterfall)$/.test(ch.ct||'')
           &&!whole)
           bits.push('Highest: '+top.v+(top.c!=null?' ('+(series.length>1
             ?top.se+', ':'')+top.c+')':'')+'.');
@@ -5123,6 +5126,8 @@
   TABS.splice(TABS.indexOf('object'),0,'lbtable');
   /* a notes page has Organise, before Design */
   TABS.splice(TABS.indexOf('design'),0,'jnorg');
+  /* File control has Settings, after Present */
+  TABS.splice(TABS.indexOf('code'),0,'fcset');
   /* SCOPE is declared further down the file, so the remembered tab is read
      on first use rather than here — `var` hoisting would otherwise key it
      under the string "undefined" */
@@ -5158,6 +5163,8 @@
     for(var i=0;i<gs.length;i++) if(!gs[i].hidden) return true;
     return false;
   }
+  /* the tabs that are File control's own */
+  function fdpTab(t){return t==='folder'||t==='fcset';}
   function syncTabStrip(){
     var strip=$('#rbn-tabs'); if(!strip) return;
     /* a binder's page has a binder's tabs, and only those */
@@ -5168,7 +5175,7 @@
       if(fdp){
         /* Present with nothing on it, over a logbook or a notes page,
            would be a tab that opens an empty ribbon */
-        b.classList.toggle('rbn-tab-off',b.dataset.tab!=='folder'
+        b.classList.toggle('rbn-tab-off',!fdpTab(b.dataset.tab)
           &&(b.dataset.tab!=='present'||(!on&&!tabHasContent('present'))));
         return;
       }
@@ -5528,9 +5535,14 @@
      nothing in the bar. It is left out of the key so that a fit made while
      the editor is parked (Make slides fits it while its dialog
      is up) is the one found when the editor is shown. .parked, above, only
-     moves the editor off the page and skips its drawing. */
+     moves the editor off the page and skips its drawing.
+     deck-menu-open is there while a menu is open (overlaySync) and only
+     hides the Files pane's tab. In the key it would make the first fit
+     under an open menu a new one, and a new fit unfolds the groups to
+     measure them, which closes the menu in use. */
   function ribbonBodyVolatile(c){
-    return c==='creating-docs'||c==='slide-editing'||c==='deck-open';
+    return c==='creating-docs'||c==='slide-editing'||c==='deck-open'
+      ||c==='deck-menu-open';
   }
   function ribbonClsLess(v,drop){
     var t=String(v||'').split(/\s+/),o=[];
@@ -6358,10 +6370,14 @@
   /* a fold button's pop-up with a menu of its own open over it is being
      worked in (the Shadow menu, which stays open for its sliders, in a
      folded Appearance group). The pop-up closes with that menu's own
-     close (Escape, a press off it), not with the next fit. */
+     close (Escape, a press off it), not with the next fit. A menu that
+     hangs outside the pop-up (the colour menu, lent to the deck) is its
+     own by the button that opened it, while that button shows: once the
+     group has left the row, the next fit closes both. */
   function ribbonPopInUse(m){
     return typeof overlayStack!=='undefined'&&overlayStack.some(function(o){
-      return o.menu!==m&&m.contains(o.menu);});
+      return o.menu!==m&&(m.contains(o.menu)||(o.btn&&m.contains(o.btn)
+        &&o.btn.getClientRects().length>0));});
   }
   function ribbonFitFinish(fin,ctx){
     ribbonFitClosePops(ctx.bar);
@@ -7643,6 +7659,7 @@
     return t.length>n?t.slice(0,n-1).trim()+'\u2026':t;
   }
   function annotLabel(a){
+    if(a.states) a=stpSeen(a);   /* as it arrives: 47f */
     /* a name the user gave wins for every kind, text boxes and figure
        frames included */
     if(a.name&&(a.k!=='text'&&a.k!=='cell'||!AUTO_NAME.test(a.name)))
@@ -7683,9 +7700,12 @@
       return 'Table '+((a.rows||[]).length)+'\u00d7'
         +(((a.rows||[])[0]||[]).length);
     if(a.k==='arrow') return a.nohead?'Line':'Arrow';
-    if(a.k==='chart')
+    if(a.k==='chart'){            /* what is seen of it: 47c, 47e */
+      a=chsStart(a);
       return 'Chart \u2014 '+chartKindName(a).toLowerCase()+', '
-        +((a.series||[]).length)+' series';
+        +(a.series||[]).filter(function(se){return se&&!se.hide;}).length
+        +' series';
+    }
     if(a.k==='draw') return 'Drawing';
     if(a.k==='rect'&&typeof lineIcon==='function'&&lineIcon(a.shape))
       return 'Icon — '+shpNameOf(a.shape).toLowerCase();
@@ -7701,7 +7721,7 @@
   var PANE_IDS=['selpane','animpane','notespane','linkpane','preflight',
     'imgpane','mediapane','chartpane','tablepane','citepane',
     'stdpane','tidypane','flippane','provpane','objhist',
-    'cwpane',
+    'cwpane','cdmpane','stppane',
     'proofpane','valpane',
     'reviewpane','a11ypane','compane','scrpane','jnpane'];
   var PANE_BTN={selpane:'#objects-btn',animpane:'#vw-anim',
@@ -7710,14 +7730,18 @@
     compane:'#comments-btn,#lb-cmpane',
     scrpane:'#cb-scripts',
     cwpane:'#cb-walk',
+    cdmpane:'#anim-code',
+    chartpane:'#anim-steps',stppane:'#anim-steps',
     proofpane:'#lb-proof',
     valpane:'#lb-vals',
     jnpane:'#et-notes'};
   function paneSyncBtns(){
+    var on=[];                   /* a button may open one of two */
     Object.keys(PANE_BTN).forEach(function(p){
       var el=$('#'+p);
       $$(PANE_BTN[p]).forEach(function(b){
-        b.setAttribute('aria-pressed',(!!el&&!el.hidden).toString());});
+        if(el&&!el.hidden) on.push(b);
+        b.setAttribute('aria-pressed',String(on.indexOf(b)>=0));});
     });
     $$('.pane-tab',deckEl).forEach(function(b){
       var el=$('#'+b.dataset.pane);
@@ -9160,6 +9184,7 @@
             {id:'folder',label:'File control'},
             {id:'animation',label:'Animation'},
             {id:'view',label:'View'},{id:'present',label:'Present'},
+            {id:'fcset',label:'Settings'},   /* File control's */
             {id:'code',label:'Code'},   /* always present */
             {id:'lbtable',label:'Table'},   /* a logbook's */
             {id:'object',label:'Object'},{id:'style',label:'Style'}],
@@ -9509,7 +9534,7 @@
   function rbnTabFits(id){
     if(/^lb(layout|review|table)$/.test(id))
       return typeof isLogbook==='function'&&!!isLogbook();
-    if(id==='folder') return tabHasContent('folder');
+    if(fdpTab(id)) return tabHasContent(id);
     return true;
   }
   /* One card. Split out of the fill loop when the gallery grew family
@@ -10727,6 +10752,7 @@
               if(f&&f.ref) f.ref=ns(f.ref);});
           if(a.fp||a.fps) fpTidy(a);
           if(a.k==='text'&&a.maths) eqTidy(a);
+          if(a.states||a.stp) stpNorm(a);   /* its steps (47f) */
           /* a merged shape's rings (35b): kept only on a merged shape, and
              one whose rings are no use is drawn as a rectangle */
           if(a.shape==='free'&&typeof shbRingsNorm==='function'){
@@ -11831,9 +11857,11 @@
   function deckRowWords(p){
     if(!p) return '';
     var bits=[];
-    /* a binder has no slides of its own, so it must not read "0 slides" */
+    /* a binder has no slides of its own, so it must not read "0 slides".
+       `files`: its pictures and other files, where the caller counted
+       them */
     if(p.binder){
-      var nb=(p.members||[]).length;
+      var nb=(p.members||[]).length+(p.files||0);
       if(p.members) bits.push(nb+' file'+(nb===1?'':'s'));
     }
     /* nor a collection, which holds items, nor a custom view, which is its
@@ -12414,6 +12442,7 @@
       if(typeof fitQat==='function') requestAnimationFrame(fitQat);
     }
     b.title=nm?('“'+nm+'” — click to rename'):'Click to name this';
+    if(typeof projNameSync==='function') projNameSync();
   }
   function startQatRename(){
     var b=$('#qat-name'),inp=$('#qat-nameedit');
@@ -12729,6 +12758,11 @@
     /* and the numbers, which are the same fact about the same slide. Same
        no-op-when-closed contract. */
     if(typeof sizePaneSync==='function') sizePaneSync();
+    /* ...and the steps of an equation or a shape: a drag ends with no slide
+       drawn, and is a change to the step that is on it. An edit ends their
+       playing. */
+    if(!quiet&&typeof chsEnd==='function') chsEnd();
+    if(!quiet&&typeof stpPaneSync==='function') stpPaneSync();
     /* Object history is derived on demand from undo plus the live model.
        When its pane is open, a committed edit must redraw that final
        "now" row; quiet slider/typing previews would otherwise parse 24
@@ -13536,7 +13570,8 @@
          from another slide or after a click away */
       else if(!came.length){
         var oldJ={},chg=[];
-        old.forEach(function(a){if(a&&a.oid) oldJ[a.oid]=JSON.stringify(a);});
+        old.forEach(function(a){
+          if(a&&a.oid) oldJ[a.oid]=JSON.stringify(stpBare(a));});
         sNow.annots.forEach(function(a,i){
           if(a&&a.oid&&oldJ[a.oid]&&oldJ[a.oid]!==JSON.stringify(a))
             chg.push(i);});
@@ -17218,6 +17253,7 @@
     if(a.align==null) a.align='center';
     if(a.va==null) a.va='m';
     if(a.fit==null) a.fit='shrink';
+    if(a.states) stpKind(a,true);
     return true;
   }
   /* ...and back, when nothing was left in it: what only words have goes */
@@ -17236,6 +17272,7 @@
     if(c) a.color=c;
     a.sw=sw;
     if(ls) a.style=ls;
+    if(a.states) stpKind(a,false);
     return true;
   }
   function shpNoWords(a){
@@ -17693,6 +17730,7 @@
     if(id==='rangle') return 'Angle ›';
     if(id==='exclaim') return 'Exclamation mark';
     if(id==='question') return 'Question mark';
+    if(id==='free') return 'Freeform';
     n=shpName(id);
     var ic=!n&&typeof lineIcon==='function'&&lineIcon(id);
     if(ic) return ic[1];
@@ -19228,6 +19266,9 @@
   function extraStops(a){
     if(!a) return 0;
     if(a.k==='flip') return Math.max(0,flipFrames(a).length-1);
+    /* what it turns into: a chart, after its series (47c), an equation or
+       a shape (47f) */
+    if(a.states&&chsOf(a).length) return chsLead(a)+chsClicks(a);
     /* A cut text box is not counted here. `slideBuildSteps` already
        expands it (`sub[o]` gives the build as many steps as the box has
        pieces), so counting it again would make a three-bullet box worth
@@ -19438,9 +19479,11 @@
      It is a property of the stop, and every item on that stop carries the
      same value, because two things arriving together cannot arrive at two
      different times.
-     Only a build can carry one. A flip book's frames and a chart's series
-     are positions in a walk, not objects with an `anim`, so they always
-     wait: those are the stops a presenter talks over. */
+     A build can carry one, and so can a chart's, an equation's or a
+     shape's step (47c). A flip book's
+     frames and a chart's series are positions in a walk, not objects with
+     an `anim`, so they always wait: those are the stops a presenter talks
+     over. */
   /* Waits are in tenths of a second, so a cascade (three pictures 0.3 s
      apart) is possible. Every reader goes through this one normaliser: 0
      (absent) means wait for the click, anything else is 0.1 to 60 in
@@ -19460,7 +19503,8 @@
     if(!s||stop==null) return 0;
     var plan=flipPlan(s),steps=slideBuildSteps(s),b=-1;
     for(var i=0;i<plan.stop.length;i++) if(plan.stop[i]===stop) b=i;
-    if(b<0) return 0;
+    /* steps (47c) are not builds, and may come by themselves too */
+    if(b<0) return typeof chsAfter==='function'?chsAfter(s,stop,plan):0;
     /* the builds whose order begins on step b. Indexing animSeq by the step
        is the same number only while no box on the slide spends more than
        one click */
@@ -23419,9 +23463,10 @@
   var TEXT_BY=[['','All at once'],['para','Bullet by bullet'],
     ['sent','Sentence by sentence']];
   /* what this box is split into, or '' -- one reader, so a stray value
-     from a hand-edited deck can never reach the splitter */
+     from a hand-edited deck can never reach the splitter. Words that turn
+     into others on their clicks (47f) arrive together. */
   function textBy(a){
-    if(!a||a.k!=='text'||!a.anim) return '';
+    if(!a||a.k!=='text'||!a.anim||(a.states&&chsOf(a).length)) return '';
     var by=a.anim.by;
     return (by==='para'||by==='sent')?by:'';
   }
@@ -30682,7 +30727,8 @@
       exitStep,plan.stop[exitStep],focusStep,plan.stop[focusStep],
       animGoing(s,a),animGone(s,a),animFocusing(s,a),
       a.k==='flip'?flipAtNow(s,a):null,
-      a.k==='chart'?chartSeriesShown(s,a):null,
+      a.k==='chart'?[chartSeriesShown(s,a),chsNow(s,a)]
+        :a.states?chsNow(s,a):null,
       a.k==='text'?textAt(s,a):null,
       cursor==null?null:stepShows(s,a)]);
   }
@@ -30782,7 +30828,7 @@
     var was=layer._hPass;layer._hPass={h:0};
     layer._zoomStamp=null;   /* a render that throws leaves none */
     try{paintAnnots(layer,s,incremental);}
-    finally{layer._hPass=was;}
+    finally{layer._hPass=was;if(layer._undress) stpUndress(layer);}
     /* what applyZoom asks before re-rendering */
     if(typeof zoomStampMark==='function') zoomStampMark(layer,s);
   }
@@ -30801,6 +30847,7 @@
        arrival of embedded cards) would silently discard whatever was being
        typed */
     flushTextEdits();
+    if(typeof stpDress==='function') stpDress(layer,s);
     var prior=incremental&&layer._paintSlide===s&&layer._paintMode===mode
       ?layer._paintItems:null;
     var kept=new Set(),nextItems={},changed=[],motionTimes=[];
@@ -32264,6 +32311,7 @@
     if(typeof scrPinMount==='function') scrPinMount(layer,s);
     if(typeof cmtMount==='function') cmtMount(layer,s);
     layer._paintSlide=s;layer._paintMode=mode;layer._paintItems=nextItems;
+    if(typeof stpPlay==='function') stpPlay(layer,s,kept);
     if(layer._mopc&&typeof mopFollow==='function') mopFollow(layer,s);
     /* Replacing the object whose contents changed must not reset its
        independent looping motion. Unchanged objects never leave the DOM. */
@@ -35891,7 +35939,8 @@
     var g=rlEntries(),old=(pres.bibg&&typeof pres.bibg==='object')?pres.bibg:null;
     if(!rlMemo.n&&!old) return;
     var own=(pres.bib&&typeof pres.bib==='object')?pres.bib:{};
-    var proj=(typeof projOn==='function'&&projOn())?projBibEntries().all:{};
+    var proj=(typeof projMine==='function'&&projMine())
+      ?projBibEntries().all:{};
     var out={},n=0;
     citeUsed().forEach(function(k){
       if(own[k]||proj[k]) return;
@@ -35906,7 +35955,7 @@
      'global', 'carried' or '' */
   function bibSrcKind(key){
     if(pres&&pres.bib&&pres.bib[key]) return 'own';
-    if(typeof projOn==='function'&&projOn()&&projBibEntries().all[key])
+    if(typeof projMine==='function'&&projMine()&&projBibEntries().all[key])
       return 'project';
     if(rlEntries()[key]) return 'global';
     if(pres&&pres.bibg&&pres.bibg[key]) return 'carried';
@@ -37145,7 +37194,7 @@
      slide's place: there is no "this file" to keep a source in or cite */
   function citeUiOnPage(){return !!(deckEl&&deckEl.classList.contains('pfp-open'));}
   function citeUiPlaces(){
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     var out=[];
     if(bn) out.push({id:'project',label:'This project’s references file',
       hint:'Every file of “'+bn+'” can cite it'});
@@ -37164,7 +37213,7 @@
   function citeUiKeep(place,pairs){
     if(place==='global'){rlPutAll(pairs);return 'the Global references';}
     if(place==='project'){
-      var bn=projOn();
+      var bn=projMine();
       if(bn){
         /* on a references file's page, into that file */
         var fid=(typeof projPageKey==='string'&&projPageKey.indexOf('f:')===0)
@@ -37669,7 +37718,7 @@
       +': it keeps itself up to date as you cite',5000);
   }
   function citeImportAsk(){
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     citeFilePick(function(text,name){
       var got=bibParse(text),ks=Object.keys(got.entries);
       if(!ks.length){toast('No BibTeX entries in '+(name||'that file'));return;}
@@ -37881,7 +37930,7 @@
       return !r.miss&&(view==='all'||(view==='used'?r.n:!r.n));}).map(function(r){return r.k;});
     var nm=(pres&&pres.name)||'references';
     if(rpIn.indexOf('p:')===0){
-      var f=projFile(projOn(),rpIn.slice(2));
+      var f=projFile(projMine(),rpIn.slice(2));
       if(f) nm=projBase(f.path).replace(/\.bib$/i,'');
     } else if(rpIn==='global') nm='Global references';
     if(view==='used') nm+=' - cited';
@@ -37899,7 +37948,7 @@
     if(!p||p.hidden||!body) return;
     rpSkel(body);
     if(rpPres!==pres){rpPres=pres;rpOpenKey='';rpMore=0;}
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     var bibs=bn?projBibFiles():[];
     /* Kept in: everywhere, this file, each .bib of the project, Global */
     var kw=rpKind();
@@ -38128,7 +38177,7 @@
     syncPaneDock();
   }
   function rpOpenTab(){
-    var bn=projOn(),fid=rpIn.indexOf('p:')===0?rpIn.slice(2):'';
+    var bn=projMine(),fid=rpIn.indexOf('p:')===0?rpIn.slice(2):'';
     if(bn&&fid&&projFile(bn,fid)){projTabShow(bn,'f:'+fid);return;}
     if(APP&&typeof APP.refsShow==='function')
       APP.refsShow({view:rpIn==='global'?'global':'all'});
@@ -38136,7 +38185,7 @@
   /* New .bib file: named, made in the project, and shown in the pane --
      its own tab only when asked for */
   function citeNewBib(){
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     if(!bn){
       toast('A .bib file needs a project, and this '+rpKind()+' is not in one',7000);
       return;
@@ -38166,7 +38215,7 @@
   /* the doors that change with the file: New .bib file is there in a
      project, where one can be kept; the pane follows the file on screen */
   function rpDoorsSync(){
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     var nb=$('#ref-file');
     if(nb){
       if(nb.hidden!==!bn){nb.hidden=!bn;rbnRegroupFor(nb);}
@@ -38459,6 +38508,7 @@
        unless they changed, and never redraws under the caret) */
     if(typeof scrRender==='function') scrRender();
     if(typeof chartPaneSync==='function') chartPaneSync();
+    if(typeof stpPaneSync==='function') stpPaneSync();
     if(typeof cwPaneSync==='function') cwPaneSync();
     if(typeof tablePaneSync==='function') tablePaneSync();
     var hp=$('#objhist');
@@ -42140,6 +42190,7 @@
           row('Edit the equation','',function(){
             if(window.SemDeckEquation) window.SemDeckEquation(selIdxs()[0]);},
             'Open the equation editor (or double-click)','maths');
+          chsRow(eq0,row);
         }
         if(eq0&&refIsEq(eq0)){
           if(!isMaths(eq0)) menuHead(m,'equation');
@@ -42474,6 +42525,8 @@
                 +'stays on the slide'));
           },dGone?'Keep it on the slide to the end'
             :'It leaves on its own click, after everything so far','exit');
+          /* (a chart's and an equation's are with their other rows) */
+          if(stpCan(dA)&&!isMaths(dA)) chsRow(dA,row);
         }
       }
       /* Pinned to which corner. Offered for one object at a time: an
@@ -42509,13 +42562,15 @@
         if(!ca) return;
         if(ca.k==='chart'){
           menuHead(m,'chart');
+          /* the step of it that is on the slide (47c) */
+          var cv=chsView(ca);
           /* sixteen types are a gallery, not a list of rows */
           row('Chart type','',function(){
-            chartGalleryPop(ev,chartKindKey(ca),function(k){
-              chartSetKind(ca,k);markDirty();renderSlide();
+            chartGalleryPop(ev,chartKindKey(cv),function(k){
+              chartSetKind(cv,k);chsWrite(cv);markDirty();renderSlide();
               chartPaneSync(true);});},
             'Every type of chart, as a picture. This one is '
-            +chartKindName(ca).toLowerCase()+'.','plots');
+            +chartKindName(cv).toLowerCase()+'.','plots');
           row('Edit numbers','',function(){
             window.SemDeckChart.dataDlg(ci[0]);},
             'The chart’s numbers. Editing them unlinks it from its table.','pen');
@@ -42524,12 +42579,15 @@
             window.SemDeckChart.pane(true);},
             'Axes, labels, trend lines and series colours',
             'plots');
+          /* what it turns into, a click at a time */
+          chsRow(ca,row);
           /* asked of what is drawn, so the row says what it does for a
              chart that has no legend by itself */
-          var caN=chartShownSeries(ca).length,caL=chartLegendOn(ca,caN);
+          var caN=chartShownSeries(cv).length,caL=chartLegendOn(cv,caN);
           row(caL?'Hide the legend':'Show the legend','',
             function(){
-              chartLegendSet(ca,caN,caL?'':'bottom');
+              chartLegendSet(cv,caN,caL?'':'bottom');
+              chsWrite(cv);
               markDirty();renderSlide();chartPaneSync(true);},null,'eye');
           /* One click for the slow reveal. Assigning a build number to
              each series by hand is tedious, so the default order is the
@@ -42594,7 +42652,8 @@
         row((cDef&&cDef.name)?('Push this look to \u201c'
           +cDef.name+'\u201d'):'Push this look to its clones','',
           function(){
-            var k=cmpPush(cInst.cmp,cur,cInst.cinst);
+            var k=stpBareFor(function(){
+              return cmpPush(cInst.cmp,cur,cInst.cinst);});
             toast(k?(k+' other clone'+(k===1?'':'s')+' updated')
               :'Saved. There are no other clones yet.');},
           cN<2?'There are no other clones yet'
@@ -43389,6 +43448,16 @@
     return !!r&&ev.clientX>=r.left&&ev.clientX<=r.right
       &&ev.clientY>=r.top&&ev.clientY<=r.bottom;
   }
+  /* A press on the page ends the typing in a pane, and what was typed can
+     draw the slide again. The press is then for the page there is now: true
+     when it has been given to it. */
+  function pressAgain(layer,ev){
+    if(layer.isConnected) return false;
+    ev.preventDefault();ev.stopImmediatePropagation();
+    var t=document.elementFromPoint(ev.clientX,ev.clientY);
+    if(t&&stage.contains(t)) t.dispatchEvent(new MouseEvent(ev.type,ev));
+    return true;
+  }
   function wireEditor(layer,s){
     /* the canvas around the page is useful starting room for a marquee.
        The layer handles presses on the page; this one handles only its
@@ -43449,6 +43518,7 @@
         if(!layer.contains(fa)
            ||(faItem&&!(t&&t.closest&&t.closest('.an-item')===faItem)))
           fa.blur();
+        if(pressAgain(layer,ev)) return;
       }
       /* While a match is armed the canvas is a picker, not an editor: the
          next thing pressed is the object meant. This is handled at the top
@@ -43679,6 +43749,7 @@
       ev.preventDefault();ev.stopPropagation();
       var fa=document.activeElement;
       if(fa&&fa!==document.body&&fa.blur&&!item.contains(fa)) fa.blur();
+      if(pressAgain(layer,ev)) return;
       var raw=item.getAttribute('data-idx');
       var idx=(raw==='t'||raw==='s')?raw:+raw;
       var corner=g.dataset.corner,rotz=g.classList.contains('an-rotz');
@@ -49835,7 +49906,7 @@
      clipFrom later would be wrong after the source slide was moved,
      deleted or its group renamed while the clipboard was still live. */
   function independentCopies(srcs,s,sourceMeta){
-    var copies=srcs.map(function(a){return deep(a);});
+    var copies=srcs.map(function(a){return deep(a.stp?stpBare(a):a);});
     var gnext=nextGrp(s),gmap={},capMap={},instMap={},lidMap={},fidMap={};
     copies.forEach(function(cp){
       /* a copied flip book is a book of its own: words tied to a page of
@@ -49968,10 +50039,13 @@
         if(Array.isArray(cp.mid)) cp.mid=cp.mid.map(function(m){
           return [m[0]+dx,m[1]+dy];});
       } else {
+        var x0=cp.x||0,y0=cp.y||0;
         cp.x=cloneShift(cp.x,dx);cp.y=cloneShift(cp.y,dy);
+        if(cp.states) stpShift(cp,cp.x-x0,cp.y-y0);
       }
       s.annots.push(cp);made.push(s.annots.length-1);
     });
+    live.forEach(function(i,n){chsLike(s,first+n,chsCur(s.annots[i]));});
     /* an attached arrow endpoint holds an index. Clone the arrow and its
        target together and the copy should point at the copy; clone the
        arrow alone and the original target is still on this slide, so its
@@ -50106,6 +50180,7 @@
      baked) is kept. Within one deck nothing changes: the definitions are
      the same. */
   var clipDeck=null,clipOwn=[],clipTok=null,
+    clipStep=[],              /* which of its steps each was at (47c) */
     clipNeed=null;            /* the sources and values they name */
   /* and what a style holds besides (STYLE_MORE), so a box's own shadow or
      underline survives a theme or a paste as its colour does */
@@ -50448,8 +50523,9 @@
     clipIdx=idxs.slice();
     cellClip=null;             /* the newest copy wins */
     objStamp=++clipSeq;        /* the newest copy decides Ctrl+Shift+V */
+    clipStep=idxs.map(function(i){return chsCur(s.annots[i]);});
     clipBuf=idxs.map(function(i){
-      var a=deep(s.annots[i]);
+      var a=deep(stpBare(s.annots[i]));
       if(a.grp!=null&&(s.annots||[]).some(function(x,j){
         return x&&x.grp===a.grp&&idxs.indexOf(j)<0;})) delete a.grp;
       return a;
@@ -50751,7 +50827,10 @@
         if(t1) cp.c1=t1; else delete cp.c1;
         if(t2) cp.c2=t2; else delete cp.c2;
       }
-      else {cp.x=(cp.x||0)+dx;cp.y=(cp.y||0)+dy;}
+      else {
+        cp.x=(cp.x||0)+dx;cp.y=(cp.y||0)+dy;
+        if(cp.states) stpShift(cp,dx,dy);
+      }
       /* a picture tied to a file of a project stays tied in any file of
          that project; pasted anywhere else it is a picture of its own (the
          file it named is not there) */
@@ -50761,6 +50840,7 @@
     });
     copies.forEach(function(cp){
       if(cp.k==='arrow') lineOffLine(s,s.annots.indexOf(cp),dx,dy);});
+    copies.forEach(function(cp,n){chsLike(s,first+n,clipStep[n]);});
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){
@@ -58869,8 +58949,14 @@
     var r=layer?annotBoxPct(layer,s2,i):null;
     var w=r?(r.r-r.l):(a.w||0),h=r?(r.b-r.t):(a.h||0);
     var absX=r?r.l:(a.x||0),absY=r?r.t:(a.y||0);
-    if(!an||!ANCHORS[an]) delete a.anch; else a.anch=an;
-    anchorSet(a,absX,absY,w,h);
+    function to(o){if(!an||!ANCHORS[an]) delete o.anch; else o.anch=an;}
+    var goes=stpHas(a)&&chsOf(a).length;
+    /* one that is elsewhere after a click (47f) stays there too */
+    if(goes) stpEvery(a,function(v){
+      var t=v.h||v.fh||h,p=anchorPos(v,v.w,t);
+      to(v);anchorSet(v,p.x,p.y,v.w,t);});
+    to(a);
+    if(!goes) anchorSet(a,absX,absY,w,h);
     markDirty();
     if(layer){renderAnnots(layer,s2);paintSel(layer);}
     toast(an&&ANCHORS[an]?('Pinned to '+ANCHORS[an][0].toLowerCase())
@@ -59587,7 +59673,7 @@
     'paths',                                              /* animation paths */
     'fb','fbf','fbm','tie','c1','c2','anch','hide','lid','lnk','lbl'];
   function cmpSeed(src,it){
-    var a=src?deep(src):{};
+    var a=src?deep(src.stp?stpBare(src):src):{};
     refStripEq(a,function(){return true;});   /* numbered, unlabelled */
     CMP_NOT_COPIED.forEach(function(p){delete a[p];});
     /* a linked set's members may be different kinds; a clone is the kind
@@ -59759,7 +59845,8 @@
     delete def.link;
     if(!cmpHasPlace(def)){delete def.x;delete def.y;}
     var gained=def.links.some(function(k){return !was[k];});
-    var n=gained?cmpPush(id,si,inst,true):0;
+    var n=gained?stpBareFor(function(){
+      return cmpPush(id,si,inst,true);}):0;
     markDirty();
     if(typeof showFmt==='function') showFmt();
     return n;
@@ -59842,7 +59929,8 @@
       if(seen[key]||!cmpStore()[a.cmp]) return;
       seen[key]=1;
       cmpFollowing=true;
-      try{cmpPush(a.cmp,cur,a.cinst,true);}
+      /* what the clones take is the object, not the step it is at */
+      try{stpBareFor(function(){cmpPush(a.cmp,cur,a.cinst,true);});}
       finally{cmpFollowing=false;}
     });
   }
@@ -62491,24 +62579,24 @@
       .replace(/\\([A-Za-z]+)/g,function(m,w){return EQ_UNI[w]||w;})
       .replace(/\\;/g,' ').replace(/\\/g,'')+'</span>';
   }
+  /* an inline one's dollars touch it, as the one rule asks (texFind):
+     "$ x = 2 $" is words */
+  function eqWrap(tex,display){
+    return display?('$$ '+tex+' $$'):('$'+tex+'$');
+  }
+  /* pull the LaTeX back out of a stored text item */
+  function eqUnwrap(t){
+    var m=/^\s*\$\$([\s\S]*)\$\$\s*$/.exec(t||'');
+    if(m) return {tex:m[1].trim(),display:true};
+    m=/^\s*\$([\s\S]*)\$\s*$/.exec(t||'');
+    if(m) return {tex:m[1].trim(),display:false};
+    return {tex:(t||'').trim(),display:true};
+  }
   (function(){
     var dlg=$('#eq-dlg'); if(!dlg) return;
     var src=$('#eq-src'),prev=$('#eq-prev'),warn=$('#eq-warn'),
         pal=$('#eq-pal'),disp=$('#eq-display');
     var editIdx=null,prevT=null;
-    /* an inline one's dollars touch it, as the one rule asks (texFind):
-       "$ x = 2 $" is words */
-    function wrap(tex,display){
-      return display?('$$ '+tex+' $$'):('$'+tex+'$');
-    }
-    /* pull the LaTeX back out of a stored text item */
-    function unwrap(t){
-      var m=/^\s*\$\$([\s\S]*)\$\$\s*$/.exec(t||'');
-      if(m) return {tex:m[1].trim(),display:true};
-      m=/^\s*\$([\s\S]*)\$\s*$/.exec(t||'');
-      if(m) return {tex:m[1].trim(),display:false};
-      return {tex:(t||'').trim(),display:true};
-    }
     /* The editor adds the dollars itself, so dollars typed by the user are
        absorbed: the LaTeX inside is kept, and $$ ticks display style.
        Otherwise a typed "$$ ... $$" would be stored as '$$ $$x^2$$ $$' and
@@ -62516,7 +62604,7 @@
     function absorb(){
       var v=src.value;
       if(!/^\s*\$/.test(v)||!/\$\s*$/.test(v)) return;
-      var u=unwrap(v);
+      var u=eqUnwrap(v);
       if(u.tex===v.trim()) return;
       src.value=u.tex;disp.checked=u.display;
     }
@@ -62525,7 +62613,7 @@
       prevT=setTimeout(function(){
         absorb();
         var tex=src.value.trim();
-        prev.textContent=tex?wrap(tex,disp.checked):'';
+        prev.textContent=tex?eqWrap(tex,disp.checked):'';
         /* MathJax is loaded on first need now (app.js jvMath): a page
            whose notebooks hold no maths fetches it here, the first time
            the editor opens, and the preview waits for it */
@@ -62660,7 +62748,7 @@
       inlineAt=(editIdx==null&&at)?at:null;
       var s2=pres.slides[cur];
       var a=(editIdx!=null)?(s2.annots||[])[editIdx]:null;
-      var u=a?unwrap(a.text):{tex:'',display:!inlineAt};
+      var u=a?eqUnwrap(a.text):{tex:'',display:!inlineAt};
       /* with the caret in an equation in the words, that equation opens,
          and Update puts it back in its place */
       if(inlineAt&&inlineAt.o&&typeof keptBox==='function'){
@@ -62714,7 +62802,7 @@
         toast('A label is letters, numbers and : . _ / + - with no spaces, like eq:energy',6000);
         lbl2.focus();return;
       }
-      var txt=wrap(tex,disp.checked);
+      var txt=eqWrap(tex,disp.checked);
       /* into the words, at the caret */
       if(inlineAt){
         var at=inlineAt;inlineAt=null;close();
@@ -64186,7 +64274,8 @@
   var refMemCache=null;
   function refMembers(){
     var here=(pres&&pres.name)||'';
-    var bn=(typeof binderCtx!=='undefined'&&binderCtx&&binderCtx.name)||'';
+    var bn=(typeof binderCtx!=='undefined'&&binderCtx&&binderCtx.name)
+      ||(typeof projMine==='function'&&projMine())||'';
     var src=bn?(draftGet(bn)||savedRawByName(bn)):null;
     var c=refMemCache;
     if(c&&c.key===bn&&c.src===src&&c.here===here) return c;
@@ -64234,8 +64323,9 @@
       +':'+tx.childElementCount+':'+refMarks(tx)):'');
     if(!refOpenMemo||refOpenMemo.k!==k||refOpenMemo.of!==pres){
       refBusy=true;
-      try{refOpenMemo={k:k,of:pres,w:refWalk(pres,{file:here,live:true,tx:tx,
-        ro:mem.roHere})};}
+      /* (an equation's label and number are its own at every step, 47f) */
+      try{refOpenMemo={k:k,of:pres,w:stpBareFor(function(){
+        return refWalk(pres,{file:here,live:true,tx:tx,ro:mem.roHere});})};}
       finally{refBusy=false;}
     }
     var walks=[refOpenMemo.w],unread=[];
@@ -64340,7 +64430,7 @@
      the file and onto what was placed, unless something placed already
      holds it */
   function refPfLabelTake(a){
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     if(!bn||!a||!a.pf) return;
     var f=projFile(bn,a.pf);
     if(!f||!f.lbl) return;
@@ -64354,7 +64444,7 @@
   /* the number an equation box on the slide wears, "(2)", or '' */
   function refEqNo(a){
     if(!a||!(a.lbl||a.eqn)||refBusy||!pres||!refEqWhole(a)) return '';
-    var I=refIndex(),t=I.open.objs?I.open.objs.get(a):null;
+    var I=refIndex(),t=I.open.objs?I.open.objs.get(stpOf(a)):null;
     return (t&&t.kind==='equation'&&!t.lines&&t.n)?refEqDrawn(t):'';
   }
   /* and the numbers of its paragraphs, by paragraph, for one page of a box
@@ -64967,7 +65057,9 @@
     if(!t){toast('Nothing in this project is labelled '+name);return;}
     if(t.file!==I.here){
       if(I.bn&&typeof projTabShow==='function'){
-        projTabShow(I.bn,'d:'+t.file);
+        /* from a file open by itself, the other opens by itself too */
+        if(projAlone()) choosePresentation(t.file);
+        else projTabShow(I.bn,'d:'+t.file);
         setTimeout(function(){refGoHere(name);},450);
       }
       return;
@@ -67324,7 +67416,8 @@
     try{
       /* a repaint shuts the box being typed in, so what hangs on how tall
          its words are waits for the box to close */
-      var r=lnkPushFrom(sc,starts,activeTextEditable()?lnkStored():null);
+      var r=stpBareFor(function(){return lnkPushFrom(sc,starts,
+        activeTextEditable()?lnkStored():null);});
       if(r.n) cmpRepaint(r.onCur);
     }finally{lnkFollowing=false;}
     lnkAlignSoon(starts);
@@ -69088,7 +69181,7 @@
       });
   }
   function kitProj(){
-    var bn=projOn(),b=bn?projRec(bn):null;
+    var bn=projMine(),b=bn?projRec(bn):null;
     return (b&&!b.group)?bn:'';
   }
   function kitIsFile(f){return /\.junoview-kit$/i.test((f&&f.path)||'');}
@@ -73561,6 +73654,20 @@
     host.remove();
     return el;
   }
+  /* MathJax writes the rule of a symbol when it first draws one, which can
+     be after the window took the page's CSS: its own copy is kept up */
+  function presMathsCss(doc){
+    var st=document.getElementById('MJX-CHTML-styles');
+    var n=st&&st.sheet?st.sheet.cssRules.length:0;
+    if(!n||doc._jvMjx===n) return;
+    doc._jvMjx=n;
+    var to=doc.getElementById('jvp-mjx');
+    if(!to){
+      to=doc.createElement('style');to.id='jvp-mjx';
+      doc.head.appendChild(to);
+    }
+    to.textContent=styleText(st);
+  }
   function presenterPush(){
     if(!presWin||presWin.closed){presWin=null;return;}
     var doc=presWin.document;
@@ -73610,6 +73717,7 @@
       var node=(!over&&pr[1]>=0&&pr[1]<n)
         ?buildSlideNode(pr[1],true,pr[2]):null;
       if(node){
+        presMathsCss(doc);
         var im=doc.importNode(node,true);
         box.appendChild(im);
         /* the node is built 540 tall so its percentage geometry has
@@ -74881,7 +74989,9 @@
     if(sl.layout==='title'){on.push(sl.title||'');on.push(sl.sub||'');}
     (sl.annots||[]).forEach(function(a){
       if(!a||a.hide) return;
-      if(a.k==='text'&&a.text) on.push(a.text);
+      /* and those of what it turns into (47f) */
+      if(a.k==='text'||a.k==='rect') stpTexts(a).forEach(function(t){
+        if(t[1]) on.push(t[1]);});
       if(a.k==='table'&&Array.isArray(a.rows))
         a.rows.forEach(function(r){
           (r||[]).forEach(function(c){
@@ -77116,7 +77226,8 @@
       one(fpPageOf(s),s);
       (s.annots||[]).forEach(function(a){
         if(!a) return;
-        one(fpOf(a),s);
+        (a.states&&a.k!=='chart'?chsAll(a):[a]).forEach(function(v){
+          one(fpOf(v),s);});
         if(a.k==='table'&&a.fps) Object.keys(a.fps).forEach(function(k){one(a.fps[k],s);});
       });
     });
@@ -80497,6 +80608,8 @@
     if(MG_OWN[p]) return null;
     if(MG_PLACE[p]) return ['place',MG_PLACE[p]];
     if(MG_ANIM[p]) return ['anim',MG_ANIM[p]];
+    /* (a chart's go with its numbers, which they are made from) */
+    if(k!=='chart'&&(p==='states'||p==='gen')) return ['anim','step'];
     if(MG_LINK[p]) return ['links',MG_LINK[p]];
     if(MG_SET[p]) return ['set',p];
     if(MG_LOOKS[p]) return ['look',MG_LOOKS[p]];
@@ -80681,7 +80794,7 @@
     fit:'AutoFit',colours:'code colours',place:'moved',size:'resized',
     turn:'turned or flipped',out:'how the object leaves',
     'in':'how the object arrives',motion:'movement',focus:'focus',
-    path:'motion paths',
+    path:'motion paths',step:'what it turns into',
     lnk:'links to other objects',click:'click action',clone:'clone set',
     cap:'caption',note:'linked note',name:'name',alt:'alt text',
     dec:'decorative',lock:'lock',hide:'hidden',priv:'private',lbl:'label',
@@ -80767,7 +80880,11 @@
     if(a.k==='table') return (a.rows||[]).map(function(r){
       return (Array.isArray(r)?r:[]).join('\t');}).join('\n');
     if(a.k==='chart') return (a.series||[]).map(function(s){
-      return (s&&s.name||'series')+': '+((s&&s.ys)||[]).join(', ');}).join('\n');
+      return (s&&s.name||'series')+': '+((s&&s.ys)||[]).join(', ');})
+      .concat(chsGroups(a).map(function(g){
+        var k=g[g.length-1]+1;
+        return 'Step '+chsNo(a,k)+': '+chsSay(a,k);}),
+        a.gen?String(a.gen.src||''):[]).join('\n');
     return '';
   }
   /* a text box's words, a passage to a row */
@@ -83138,6 +83255,23 @@
     svg.setAttribute('viewBox','0 0 '+W+' '+H);
     svg.setAttribute('class','an-chartsvg');
     svg.setAttribute('preserveAspectRatio','none');
+    /* What each mark is, for the chart it turns into (47d): its kind, which
+       of the categories it is at, and what else says where it goes -- an
+       axis's value, the end a bar stands on, a slice's angles. Only a chart
+       with steps has them (`key`); any other's markup is as short as ever. */
+    var key=chsOf(a).length>0;
+    function tag(el,m,c,more){
+      if(!key) return el;
+      el.setAttribute('data-m',m);
+      if(c!=null) el.setAttribute('data-c',c);
+      Object.keys(more||{}).forEach(function(k){
+        if(more[k]!=null) el.setAttribute('data-'+k,more[k]);});
+      return el;
+    }
+    if(key){
+      svg.setAttribute('data-cats',JSON.stringify(d.cats));
+      svg.setAttribute('data-log',(d.ylog?'y':'')+(d.xlog?'x':''));
+    }
     /* ---- Which marks belong to which series ----
        Each series' marks go into their own `<g data-series="NAME">`, and
        everything that is not a series (title, gridlines, axis labels,
@@ -83221,7 +83355,7 @@
     var L=46+((across?d.xlab:d.ylab)?16:0);
     var R=W-12-(hasY2?(d.y2lab?56:40):0);
     if(a.title) gSkel.appendChild(
-      svgText(W/2,19,String(a.title),15,ink,'middle'));
+      tag(svgText(W/2,19,String(a.title),15,ink,'middle'),'t'));
     /* what the added chart types put in the frame (47b) */
     var more=shown.length?chartExtra(a,d,shown,pal):null;
     if(!shown.length||(more&&more.none)){
@@ -83230,7 +83364,7 @@
       return svg;
     }
     /* the legend first: where it stands is room the plot does not have */
-    var legF={W:W,H:H,L:L,R:R,T:T,B:B,x0:chartPieLike(kd)?12:L,
+    var legF={W:W,H:H,L:L,R:R,T:T,B:B,x0:chartPieLike(kd)?12:L,tag:tag,
       titled:!!a.title,dim:dim,grid:grid,
       paper:/^#[0-9a-f]{6}$/i.test(lk.page||'')?lk.page
         :(lk.light?'#ffffff':'#0b141d')};
@@ -83254,13 +83388,13 @@
     var lim=false;
     function lims(a1,a2){if(a1!=null||a2!=null) lim=true;}
     if(kd==='doughnut'){
-      chartDrawDoughnut({a:a,d:d,svg:svg,shown:shown,pal:pal,
+      chartDrawDoughnut({a:a,d:d,svg:svg,shown:shown,pal:pal,tag:tag,
         L:L,R:R,T:T,B:B,cx:midX});
       legendIn();
       return svg;
     }
     if(across){
-      chartDrawHbar({a:a,d:d,svg:svg,gSkel:gSkel,seriesG:seriesG,
+      chartDrawHbar({a:a,d:d,svg:svg,gSkel:gSkel,seriesG:seriesG,tag:tag,
         shown:shown,W:W,L:L,R:R,T:T,B:B,ink:ink,dim:dim,grid:grid,axis:axis});
       legendIn();
       return svg;
@@ -83281,12 +83415,14 @@
           +' A'+r+' '+r+' 0 '+((a1-a0)>Math.PI?1:0)+' 1 '
           +x1+' '+y1+' Z');
         p.setAttribute('fill',pal[i%pal.length]);
-        svg.appendChild(p);
+        svg.appendChild(tag(p,'v',i,{s:shown[0].name,
+          arc:[cx,cy,0,r,a0,a1].join(' ')}));
         /* a slice's share, when labels are on */
         if(d.labels&&v>0){
           var am=(a0+a1)/2,lr=r*0.62;
-          svg.appendChild(svgText(cx+lr*Math.cos(am),cy+lr*Math.sin(am)+4,
-            Math.round(v/tot*100)+'%',10,'#fff','middle'));
+          svg.appendChild(tag(svgText(cx+lr*Math.cos(am),
+            cy+lr*Math.sin(am)+4,Math.round(v/tot*100)+'%',10,'#fff',
+            'middle'),'n',i,{s:shown[0].name}));
         }
         a0=a1;
       });
@@ -83419,27 +83555,28 @@
       gl.setAttribute('x1',L);gl.setAttribute('x2',R);
       gl.setAttribute('y1',Y(g));gl.setAttribute('y2',Y(g));
       gl.setAttribute('stroke',g===0?axis:grid);
+      tag(gl,'g',null,{v:g});
       gSkel.appendChild(gl);
-      gSkel.appendChild(svgText(L-5,Y(g)+3,chartFmt(g,scY.step),9,dim,
-        'end'));
+      gSkel.appendChild(tag(svgText(L-5,Y(g)+3,chartFmt(g,scY.step),9,dim,
+        'end'),'y',null,{v:g}));
     });
     if(scY2) chartTicks(scY2).forEach(function(g){
       var f=chartPos(scY2,g),yy=B-f*(B-T);
-      gSkel.appendChild(svgText(R+5,yy+3,chartFmt(g,scY2.step),9,dim,
-        'start'));
+      gSkel.appendChild(tag(svgText(R+5,yy+3,chartFmt(g,scY2.step),9,dim,
+        'start'),'y2',null,{v:g}));
     });
     /* axis titles */
     if(d.ylab){
       var yl=svgText(0,0,d.ylab,10,dim,'middle');
       yl.setAttribute('transform','translate('+(L-51)+','+((T+B)/2)
         +') rotate(-90)');
-      gSkel.appendChild(yl);
+      gSkel.appendChild(tag(yl,'ly'));
     }
     if(d.y2lab&&hasY2){
       var yl2=svgText(0,0,d.y2lab,10,dim,'middle');
       yl2.setAttribute('transform','translate('+(R+56)+','+((T+B)/2)
         +') rotate(90)');
-      gSkel.appendChild(yl2);
+      gSkel.appendChild(tag(yl2,'l2'));
     }
     var xs=xsPre;
     var xlo=xs?Math.min.apply(null,xs):0;
@@ -83454,8 +83591,8 @@
       scX=chartLimit(scX,xs,d.xmin,d.xmax,false);
       lims(d.xmin,d.xmax);
     }
-    if(d.xlab) gSkel.appendChild(svgText((L+R)/2,
-      B+27+(words&&words.two?10:0),d.xlab,10,dim,'middle'));
+    if(d.xlab) gSkel.appendChild(tag(svgText((L+R)/2,
+      B+27+(words&&words.two?10:0),d.xlab,10,dim,'middle'),'lx'));
     function X(i){
       if(scX){
         var fx=chartPos(scX,xs[i]);
@@ -83470,17 +83607,22 @@
     /* category labels (numeric x draws its own ticks) */
     if(scX){
       chartTicks(scX).forEach(function(v){
-        gSkel.appendChild(svgText(L+chartPos(scX,v)*(R-L),B+13,
-          chartFmt(v,scX.step),9,dim,'middle'));});
+        gSkel.appendChild(tag(svgText(L+chartPos(scX,v)*(R-L),B+13,
+          chartFmt(v,scX.step),9,dim,'middle'),'x',null,{v:v}));});
     } else if(words){
       if(isArea) words.lines.forEach(function(ls,i){
         /* the first and the last stand on the axis's ends, inside it */
         if(ls) ls.forEach(function(t,j){
-          gSkel.appendChild(svgText(X(i),B+13+j*10,t,9,dim,
-            n<2?'middle':i===0?'start':i===n-1?'end':'middle'));});
+          gSkel.appendChild(tag(svgText(X(i),B+13+j*10,t,9,dim,
+            n<2?'middle':i===0?'start':i===n-1?'end':'middle'),
+            'c'+j,i));});
       });
-      else chartCatDraw(gSkel,words,function(i){
-        return L+(i+0.5)/words.lines.length*(R-L);},B+13,dim);
+      else {
+        /* a box plot's words are its groups', which are its series */
+        if(key&&more) svg.setAttribute('data-cats',JSON.stringify(more.cats));
+        chartCatDraw(gSkel,words,function(i){
+          return L+(i+0.5)/words.lines.length*(R-L);},B+13,dim,tag);
+      }
     } else if(more){
       /* a histogram's axis is its own (47b) */
     } else if(xs){
@@ -83490,23 +83632,23 @@
       if((xhi-xlo)/xstep<4) xstep=chartStep((xhi-xlo)/2);
       for(var xv=Math.ceil(xlo/xstep)*xstep;xv<=xhi+xstep/2;xv+=xstep){
         var px=L+(xv-xlo)/(xhi-xlo)*(R-L);
-        gSkel.appendChild(svgText(px,B+13,chartFmt(xv,xstep),9,dim,
-          'middle'));
+        gSkel.appendChild(tag(svgText(px,B+13,chartFmt(xv,xstep),9,dim,
+          'middle'),'x',null,{v:+xv.toPrecision(12)}));
       }
     } else {
       d.cats.forEach(function(c,i){
-        gSkel.appendChild(svgText(X(i),B+13,
-          c.length>9?c.slice(0,8)+'…':c,9,dim,'middle'));
+        gSkel.appendChild(tag(svgText(X(i),B+13,
+          c.length>9?c.slice(0,8)+'…':c,9,dim,'middle'),'c0',i));
       });
     }
     /* ---- the marks --------------------------------------------------- */
     function band(se){
       if(!se.band||stacked) return;
-      var pts=[],back=[];
+      var pts=[],back=[],on=[];
       se.ys.forEach(function(v,i){
         var yh=Y(se.band.hi[i],se),ylo=Y(se.band.lo[i],se);
         if(!isFinite(yh)||!isFinite(ylo)) return;
-        pts.push(X(i)+','+yh);back.unshift(X(i)+','+ylo);
+        pts.push(X(i)+','+yh);back.unshift(X(i)+','+ylo);on.push(i);
       });
       if(pts.length<2) return;
       var pg2=svgEl('polygon');
@@ -83514,7 +83656,7 @@
       pg2.setAttribute('fill',se.color);
       pg2.setAttribute('fill-opacity','0.18');
       pg2.setAttribute('stroke','none');
-      plotG(se.name).appendChild(pg2);
+      plotG(se.name).appendChild(tag(pg2,'b',null,{on:on.join(' ')}));
     }
     function errBars(se,xAt){
       if(!se.err) return;
@@ -83529,7 +83671,7 @@
           +'M'+(x-4)+' '+y2+'h8');
         ln.setAttribute('stroke',ink);ln.setAttribute('stroke-width',1);
         ln.setAttribute('fill','none');ln.setAttribute('opacity','0.8');
-        g.appendChild(ln);
+        g.appendChild(tag(ln,'e',i));
       });
     }
     function trend(se,xAt){
@@ -83557,16 +83699,16 @@
       ln.setAttribute('x2',xAt(i1));ln.setAttribute('y2',yb);
       ln.setAttribute('stroke',se.color);ln.setAttribute('stroke-width',1.5);
       ln.setAttribute('stroke-dasharray','5 3');
-      plotG(se.name,1).appendChild(ln);
+      plotG(se.name,1).appendChild(tag(ln,'r'));
     }
     /* `where`: true above the mark, 'mid' on it, false below. The stacked
        branch adds its own +4, so a label can land on the series below for
        a segment shorter than about 30px. */
-    function label(se,x,y,v,where){
+    function label(se,x,y,v,where,i){
       if(!d.labels||!isFinite(y)) return;
       var yy=where===true?y-4:where==='mid'?y+3:y+11;
       seriesG(se.name).appendChild(
-        svgText(x,yy,chartFmt(v),9,ink,'middle'));
+        tag(svgText(x,yy,chartFmt(v),9,ink,'middle'),'n',i));
     }
     function lineOf(se,xAt){
       var gl2=seriesG(se.name);
@@ -83575,71 +83717,75 @@
       se.ys.forEach(function(v,i){
         if(v==null){runs.push([]);return;}
         var y=Y(v,se);
-        if(isFinite(y)) runs[runs.length-1].push(xAt(i)+','+y);});
+        if(isFinite(y)) runs[runs.length-1].push([xAt(i)+','+y,i]);});
+      function part(pts,j){
+        return pts.map(function(q){return q[j];}).join(' ');}
       runs.forEach(function(pts,ri){
         if(!pts.length&&ri) return;
         var pl=svgEl('polyline');
-        pl.setAttribute('points',pts.join(' '));
+        pl.setAttribute('points',part(pts,0));
         pl.setAttribute('fill','none');
         pl.setAttribute('stroke',se.color);
         pl.setAttribute('stroke-width',2);
-        (lim?plotG(se.name):gl2).appendChild(pl);
+        (lim?plotG(se.name):gl2).appendChild(pts.length
+          ?tag(pl,'l',null,{on:part(pts,1)}):pl);
       });
       se.ys.forEach(function(v,i){
         var y=Y(v,se); if(!isFinite(y)||!inY(y)) return;
         var c=svgEl('circle');
         c.setAttribute('cx',xAt(i));c.setAttribute('cy',y);
         c.setAttribute('r',2.6);c.setAttribute('fill',se.color);
-        gl2.appendChild(c);
-        label(se,xAt(i),y,v,true);
+        gl2.appendChild(tag(c,'v',i));
+        label(se,xAt(i),y,v,true,i);
       });
     }
     /* an area, filled down to zero or, stacked, down to the series under
        it */
     function areaOf(se,si){
-      var up=[],down=[],gA=seriesG(se.name);
+      var up=[],down=[],on=[],gA=seriesG(se.name);
       se.ys.forEach(function(v,i){
         var y0=stacked?Y(segs[si][i].y0):Y(0,se);
         var y1=stacked?Y(segs[si][i].y1):Y(v,se);
         if(!isFinite(y0)) y0=B;
         if(!isFinite(y1)) return;
-        up.push(X(i)+','+y1);down.unshift(X(i)+','+y0);
+        up.push(X(i)+','+y1);down.unshift(X(i)+','+y0);on.push(i);
       });
       if(!up.length) return;
+      var at=on.join(' ');
       if(up.length<2){        /* one category is a point, not an area */
-        var dot=svgEl('circle'),at=up[0].split(',');
-        dot.setAttribute('cx',at[0]);dot.setAttribute('cy',at[1]);
+        var dot=svgEl('circle'),xy=up[0].split(',');
+        dot.setAttribute('cx',xy[0]);dot.setAttribute('cy',xy[1]);
         dot.setAttribute('r',3);dot.setAttribute('fill',se.color);
-        gA.appendChild(dot);
+        gA.appendChild(tag(dot,'v',on[0]));
       }
       var pgA=svgEl('polygon');
       pgA.setAttribute('points',up.concat(down).join(' '));
       pgA.setAttribute('fill',se.color);
       pgA.setAttribute('fill-opacity',stacked?'0.85':'0.4');
-      plotG(se.name).appendChild(pgA);
+      plotG(se.name).appendChild(tag(pgA,'a',null,{on:at}));
       var plA=svgEl('polyline');
       plA.setAttribute('points',up.join(' '));
       plA.setAttribute('fill','none');
       plA.setAttribute('stroke',se.color);
       plA.setAttribute('stroke-width',stacked?1:2);
-      plotG(se.name).appendChild(plA);
+      plotG(se.name).appendChild(tag(plA,'l',null,{on:at}));
       if(d.labels) se.ys.forEach(function(v,i){
         var y0=stacked?Y(segs[si][i].y0):NaN;
         var y1=stacked?Y(segs[si][i].y1):Y(v,se);
         if(!isFinite(y1)||!inY(y1)) return;
         /* on its own band, where the band holds it */
         if(stacked&&Math.abs(y1-y0)<11) return;
-        gA.appendChild(svgText(X(i)+(n<2?0:i===0?4:i===n-1?-4:0),
+        gA.appendChild(tag(svgText(X(i)+(n<2?0:i===0?4:i===n-1?-4:0),
           stacked?(y0+y1)/2+3:v<0?y1+11:y1-4,
           stacked&&d.stack==='pct'?String(Math.round(segs[si][i].v))
             :chartFmt(v),9,stacked?chartOnInk(se.color):ink,
-          n<2?'middle':i===0?'start':i===n-1?'end':'middle'));
+          n<2?'middle':i===0?'start':i===n-1?'end':'middle'),'n',i));
       });
     }
     if(more){
       more.draw({L:L,R:R,T:T,B:B,ink:ink,dim:dim,Y:Y,cl:cl,
         inY:function(v){return inY(Y(v));},gSkel:gSkel,
-        seriesG:seriesG,plotG:plotG});
+        seriesG:seriesG,plotG:plotG,tag:tag});
       legendIn();
       return svg;
     }
@@ -83661,8 +83807,8 @@
           var c=svgEl('circle');
           c.setAttribute('cx',X(i));c.setAttribute('cy',y);
           c.setAttribute('r',3.4);c.setAttribute('fill',se.color);
-          gs.appendChild(c);
-          label(se,X(i),y,v,true);
+          gs.appendChild(tag(c,'v',i));
+          label(se,X(i),y,v,true,i);
         });
         errBars(se,X);trend(se,X);
       });
@@ -83684,9 +83830,9 @@
             b.setAttribute('width',Math.max(1,bw0-1));
             b.setAttribute('height',Math.max(0.5,Math.abs(y1-y0)));
             b.setAttribute('fill',se.color);
-            gb.appendChild(b);
+            gb.appendChild(tag(b,'v',i,{z:y0}));
             if(sg.v) label(se,xMid(i),(y0+y1)/2,
-              d.stack==='pct'?Math.round(sg.v):se.ys[i],'mid');
+              d.stack==='pct'?Math.round(sg.v):se.ys[i],'mid',i);
             /* around the segment's top, in the stack's own units */
             if(stackErrOK&&se.err&&se.err[i]!=null&&se.err[i]>0){
               var ea=cl(Y(sg.y1-se.err[i])),eb2=cl(Y(sg.y1+se.err[i]));
@@ -83698,7 +83844,7 @@
                 el2.setAttribute('stroke-width',1);
                 el2.setAttribute('fill','none');
                 el2.setAttribute('opacity','0.8');
-                gb.appendChild(el2);
+                gb.appendChild(tag(el2,'e',i));
               }
             }
           });
@@ -83715,7 +83861,7 @@
               b.setAttribute('width',Math.max(1,bw2-1));
               b.setAttribute('height',Math.max(0.5,Math.abs(y-z)));
               b.setAttribute('fill',se.color);
-              gb.appendChild(b);
+              gb.appendChild(tag(b,'v',i,{z:z}));
             });
           });
       } else {
@@ -83739,8 +83885,8 @@
             b.setAttribute('width',Math.max(1,bw-1));
             b.setAttribute('height',Math.max(0.5,Math.abs(y-z)));
             b.setAttribute('fill',se.color);
-            gb.appendChild(b);
-            label(se,xAt(i),Math.min(y,z),v,true);
+            gb.appendChild(tag(b,'v',i,{z:z}));
+            label(se,xAt(i),Math.min(y,z),v,true,i);
           });
           errBars(se,xAt);trend(se,xAt);
         });
@@ -83760,12 +83906,11 @@
   /* The numbers being typed in the pop-up, drawn in place of a chart's own
      while it is open. They are in the presentation only once applied: an
      undo step or a save made meanwhile holds the chart's own numbers. */
-  var chartTrial=null;      /* {a, cats, series} */
-  function chartSeen(a){
-    if(!chartTrial||chartTrial.a!==a) return a;
-    var o={};Object.keys(a).forEach(function(k){o[k]=a[k];});
-    o.cats=chartTrial.cats;o.series=chartTrial.series;
-    return o;
+  var chartTrial=null;      /* {a, k: which of its steps, cats, series} */
+  function chartSeen(a,k){
+    var v=chsAt(a,k),t=chartTrial;
+    return !t||t.a!==a||t.k!==k?v
+      :Object.assign({},v,{cats:t.cats,series:t.series});
   }
   function drawChart(layer,s,a,i,place){
     var d2=document.createElement('div');
@@ -83775,8 +83920,8 @@
     d2.style.width=(a.w||30)+'%';d2.style.height=(a.h||24)+'%';
     applyCommon(d2,a);
     d2.setAttribute('data-idx',i);
-    a=chartSeen(a);
-    var svg=chartSvg(a,s);
+    /* itself, or what it has become (47c) */
+    var step=chsNow(s,a,layer),v=chartSeen(a,step),svg=chartSvg(v,s);
     /* The series reveal. The axes are computed from all the data before a
        single mark is drawn, so they are fixed from the first frame: the
        plot does not rescale and jump as you step through it, and the
@@ -83784,7 +83929,7 @@
        display: a hidden <g> still occupies its place in the layout, so
        nothing reflows as series arrive. */
     var shown=chartSeriesShown(s,a);
-    var names=chartSeriesNames(a);
+    var names=step?[]:chartSeriesNames(v);
     if(shown<names.length){
       names.forEach(function(nm,si){
         if(si<shown) return;
@@ -83799,6 +83944,7 @@
        without typing W and H */
     if(mode==='edit'){d2.appendChild(mkResize());d2.appendChild(mkRotate());}
     if(place) place(d2); else layer.appendChild(d2);
+    if(step) chsPlay(layer._mopc,s,a,i,d2,step);
   }
 
   /* ---- born from a table --------------------------------------------- */
@@ -84056,8 +84202,10 @@
   function chartDataDlg(idx,fresh){
     chartDlgClose();
     var s=pres.slides[cur];
-    var a=s&&(s.annots||[])[idx];
-    if(!a||a.k!=='chart') return;
+    var own=s&&(s.annots||[])[idx];
+    if(!own||own.k!=='chart') return;
+    /* the numbers are of its step on the slide (47c) */
+    var kth=chsCur(own),a=chsView(own,kth);
     var snap={series:deep(a.series||[]),bins:a.bins,binw:a.binw};
     var snap0=histSnap;
     var rows=chartRowsOf(a),asText=false,previewT=0;
@@ -84084,7 +84232,8 @@
     if(chartGridNote(ct)) note.textContent=chartGridNote(ct);
     p.appendChild(note);
     if(ct==='hist'){
-      var bins=chartBinsRow(a,renderSlide),bl=document.createElement('span');
+      var bins=chartBinsRow(a,function(){chsWrite(a);renderSlide();}),
+        bl=document.createElement('span');
       bl.className='cd-binlab';bl.textContent='Bins';
       bins.insertBefore(bl,bins.firstChild);
       bins.setAttribute('data-own-enter','1');   /* as the grid's is */
@@ -84108,14 +84257,15 @@
        every object anew, the same chart by its `oid` */
     function holder(){
       var all=(pres&&pres.slides)||[];
-      if((s.annots||[]).indexOf(a)>=0&&all.indexOf(s)>=0) return s;
+      if((s.annots||[]).indexOf(own)>=0&&all.indexOf(s)>=0) return s;
       var at=null,b=null;
       [all[cur]].concat(all).some(function(x){
         b=((x&&x.annots)||[]).filter(function(y){
-          return y===a||(y&&y.k==='chart'&&a.oid&&y.oid===a.oid);})[0];
+          return y===own||(y&&y.k==='chart'&&own.oid&&y.oid===own.oid
+            &&chsOf(y).length>=kth);})[0];
         if(b) at=x;
         return !!b;});
-      if(b) a=b;
+      if(b){own=b;a=chsView(own,kth);}
       return at;
     }
     function preview(){
@@ -84129,7 +84279,8 @@
         var data=chartFromRows(rows.filter(function(r){
           return r.join('')!=='';}),ct);
         if(!data) return;
-        chartTrial={a:a,cats:data.cats,series:keepLooks(data.series)};
+        chartTrial={a:own,k:kth,cats:data.cats,
+          series:keepLooks(data.series)};
         renderSlide();
       },180);
     }
@@ -84357,6 +84508,7 @@
       chartTrial=null;holder();
       ['bins','binw'].forEach(function(k){
         if(snap[k]==null) delete a[k]; else a[k]=snap[k];});
+      chsWrite(a);
       renderSlide();
     }
     var rowb=document.createElement('div');rowb.className='chart-btns';
@@ -84373,8 +84525,10 @@
       if(!on){chartDlgClose();return;}
       s=on;
       keepLooks(data.series);
+      var had=[];                /* the ones it had, by their names now */
       data.series.forEach(function(se,si){
         var o=wasSeries(data.series,se,si);
+        if(o) had.push(se.name);
         if(o&&o.name!==se.name) chartRenameTies(a,o.name,se.name,s);});
       /* A tie points at a series by name, and a hand edit can
          drop one. The tie then fails open (the item shows all the time
@@ -84385,12 +84539,14 @@
         if(se&&se.name) old[se.name]=se;});
       var nowNm={};data.series.forEach(function(se){nowNm[se.name]=1;});
       var orph=0;
-      (s.annots||[]).forEach(function(x){
+      if(!kth) (s.annots||[]).forEach(function(x){
         if(!x||!x.tie||x.tie.to!=='series'||x.tie.id!==a.oid) return;
         if(old[x.tie.at]!==undefined&&!nowNm[x.tie.at]) orph++;});
       a.cats=data.cats;a.series=data.series;
       /* hand-edited numbers are yours now, not the table's */
       delete a.ref;
+      chsWrite(a);
+      chsGrow(own,kth,had);
       p._putBack=null;   /* applied: nothing to put back */
       chartTrial=null;
       markDirty();refresh();chartDlgClose();
@@ -84406,7 +84562,7 @@
       var h=fresh&&holder();
       if(h){
         if(undoStack.length&&histSnap===snap0) undo();
-        else{h.annots.splice(h.annots.indexOf(a),1);
+        else{h.annots.splice(h.annots.indexOf(own),1);
           selAnnot=null;selSet=[];
           markDirty();refresh();}
       }
@@ -84418,6 +84574,9 @@
     p.appendChild(rowb);
     p._putBack=putBack;
     p._gone=function(){return !holder();};
+    /* the step of chart x they are for: 0 for the chart itself, and -1
+       when they are another chart's */
+    p._stepOf=function(x){return holder()&&own===x?kth:-1;};
     document.body.appendChild(p);
     mode(false);
     chartDlgMovable(p);
@@ -84633,9 +84792,14 @@
   }
   function chartResyncOne(a){
     var next=chartSourceVersion(a);if(!next) return 0;
+    var had=(a.series||[]).map(function(se){return se&&se.name;});
     a.cats=next.cats;a.series=next.series;
+    chsGrow(a,0,had);
     return 1;
   }
+  function chartReadSays(a){
+    return 'Numbers refreshed from the table'+(chcStale(a)
+      ?'. Run its code again to make its steps from them':'');}
   function chartResyncAll(only){          /* a slide, or the deck */
     var nn=0;
     (pres.slides||[]).forEach(function(sl,si){
@@ -84672,7 +84836,7 @@
   function chartPaneOthers(){
     var an=pres.slides[cur].annots||[],a=chartPaneItem();
     return selIdxs().map(function(i){return an[i];}).filter(function(x){
-      return x&&x!==a&&x.k==='chart';});
+      return x&&x!==a&&x.k==='chart';}).map(function(x){return chsView(x);});
   }
   /* `key` is the control pressed. A press (a tile, a button, a tick) has
      nothing half-typed to keep, so the pane is drawn again at once and
@@ -84682,8 +84846,11 @@
      goes to every one that can wear it, words and series to the one shown. */
   function chartPaneWrite(fn,key,fits){
     var a=chartPaneItem(); if(!a) return;
+    a=chsView(a);
     fn(a);
-    if(fits) chartPaneOthers().filter(fits).forEach(fn);
+    chsWrite(a);
+    if(fits) chartPaneOthers().filter(fits).forEach(function(x){
+      fn(x);chsWrite(x);});
     markDirty();renderSlide();
     if(key==null){chartPaneSync();return;}
     chartPaneSync(true);
@@ -84693,11 +84860,56 @@
   /* ties and series builds address a series by NAME; a rename moves them */
   function chartRenameTies(a,was,now,on){
     if(!a||!a.oid||was===now) return;
+    chsRename(chsOwn(a),chsStepOf(a),was,now);
+    if(chsStepOf(a)) return;        /* a build is of the chart as it arrives */
     var s=on||pres.slides[cur]; if(!s) return;
     (s.annots||[]).forEach(function(x){
       if(x&&x.tie&&x.tie.to==='series'&&x.tie.id===a.oid&&x.tie.at===was)
         x.tie.at=now;
     });
+  }
+  /* The parts of the Chart pane that the Steps pane has too (47h): a
+     heading, a row, a button, a box for a number. `write(fn)` changes what
+     the pane is about. */
+  function cpKit(body,write){
+    function lab(t){
+      var l=document.createElement('div');l.className='np-lab';
+      l.textContent=t;body.appendChild(l);return l;
+    }
+    function row(){
+      var r=document.createElement('div');r.className='np-row cp-row';
+      body.appendChild(r);return r;
+    }
+    /* `key` names the button among its neighbours, so a press redraws the
+       pane and keeps the keyboard where it was */
+    function btn(host,label,on,fn,title,key){
+      var b=document.createElement('button');
+      b.className='dbtn cp-btn'+(on?' on':'');b.textContent=label;
+      if(key) b.dataset.ck=key;
+      if(title) b.title=title;
+      b.setAttribute('aria-pressed',(!!on).toString());
+      b.addEventListener('click',function(e){e.stopPropagation();fn();});
+      host.appendChild(b);return b;
+    }
+    /* a number, or nothing for automatic */
+    function num(host,val,ph,label,fn,fits){
+      var i=document.createElement('input');
+      i.className='np-goal cp-num';i.type='text';i.inputMode='decimal';
+      i.value=val==null?'':String(val);i.placeholder=ph;
+      i.setAttribute('aria-label',label);i.title=label;
+      i.addEventListener('keydown',function(e){
+        e.stopPropagation();if(e.key==='Enter') i.blur();});
+      i.addEventListener('change',function(){
+        var v=i.value.trim();
+        if(v!==''&&chartNum(v)==null){
+          toast('Type a number, or leave the box empty for automatic');
+          i.value=val==null?'':String(val);return;
+        }
+        write(function(a2){fn(a2,chartNum(v),i);},null,fits);
+      });
+      host.appendChild(i);return i;
+    }
+    return {lab:lab,row:row,btn:btn,num:num};
   }
   /* While you are using it, the pane does not rebuild itself. Every write
      renders the slide, renderSlide syncs the inspector panes, and this
@@ -84719,21 +84931,17 @@
       nd._putBack=null;chartTrial=null;chartDlgClose();}
     var p=$('#chartpane'); if(!p||p.hidden) return;
     var body=$('#chartpane-body'); if(!body) return;
-    var a=chartPaneItem();
-    if(now!==true&&a&&a===chartPaneAt&&chartPaneBusy()) return;
-    chartPaneAt=a;
+    var own=chartPaneItem();
+    if(now!==true&&own&&own===chartPaneAt&&chartPaneBusy()) return;
+    chartPaneAt=own;
+    /* the step of it that is on the slide (47c) */
+    var a=own&&chsView(own);
     var down=body.scrollTop;
     body.innerHTML='';
-    function lab(t){
-      var l=document.createElement('div');l.className='np-lab';
-      l.textContent=t;body.appendChild(l);return l;
-    }
     /* no chart selected: the pane goes, rather than standing open empty */
     if(!a){paneHide('chartpane');return;}
-    function row(){
-      var r=document.createElement('div');r.className='np-row cp-row';
-      body.appendChild(r);return r;
-    }
+    var kit=cpKit(body,chartPaneWrite),lab=kit.lab,row=kit.row,btn=kit.btn,
+      numIn=kit.num;
     function text(host,val,ph,fn){
       var i=document.createElement('input');
       i.className='np-goal cp-text';i.type='text';
@@ -84755,36 +84963,7 @@
       l.appendChild(c);l.appendChild(document.createTextNode(' '+label));
       body.appendChild(l);return c;
     }
-    /* `key` names the button among its neighbours, so a press redraws the
-       pane and keeps the keyboard where it was */
-    function btn(host,label,on,fn,title,key){
-      var b=document.createElement('button');
-      b.className='dbtn cp-btn'+(on?' on':'');b.textContent=label;
-      if(key) b.dataset.ck=key;
-      if(title) b.title=title;
-      b.setAttribute('aria-pressed',(!!on).toString());
-      b.addEventListener('click',function(e){e.stopPropagation();fn();});
-      host.appendChild(b);return b;
-    }
     function ser(a2,si){return (a2.series||[])[si];}
-    /* a number, or nothing for automatic */
-    function numIn(host,val,ph,label,fn,fits){
-      var i=document.createElement('input');
-      i.className='np-goal cp-num';i.type='text';i.inputMode='decimal';
-      i.value=val==null?'':String(val);i.placeholder=ph;
-      i.setAttribute('aria-label',label);i.title=label;
-      i.addEventListener('keydown',function(e){
-        e.stopPropagation();if(e.key==='Enter') i.blur();});
-      i.addEventListener('change',function(){
-        var v=i.value.trim();
-        if(v!==''&&chartNum(v)==null){
-          toast('Type a number, or leave the box empty for automatic');
-          i.value=val==null?'':String(val);return;
-        }
-        chartPaneWrite(function(a2){fn(a2,chartNum(v),i);},null,fits);
-      });
-      host.appendChild(i);return i;
-    }
     /* an axis's least and most, and Automatic, which is neither */
     function limitsRow(words,lk,hk,log,key,fits){
       var head=lab(words),r=row(),auto=null;
@@ -84829,9 +85008,10 @@
     function kindIs(k){return function(x){return chartKind(x)===k;};}
     function every(){return true;}
     var more=chartPaneOthers().length;
-    if(more) lab((more+1)+' charts selected. Title, numbers and series are '
-      +'for the last chart selected; the rest is for all '+(more+1)+' charts.')
-      .className='np-lab cp-hint';
+    if(more) lab((more+1)+' charts selected. '+(chsOk()?'Steps, title':'Title')
+      +', numbers and series are for the last chart selected; the rest is for '
+      +'all '+(more+1)+' charts.').className='np-lab cp-hint';
+    chsStrip(own,kit);
     lab('Title');
     text(row(),a.title,'none',function(a2,v){
       if(v) a2.title=v; else delete a2.title;});
@@ -84847,17 +85027,17 @@
       ct==='box'?'A column of values for each group'
         :ct==='hist'?'A column of values'
         :'One row per category; helper columns for \u00b1 / lo / hi');
-    if(a.ref) btn(br,'Refresh from table',false,function(){
+    if(a.ref&&a===own) btn(br,'Refresh from table',false,function(){
       var n=chartResyncOne(a);
       if(n){markDirty();refresh();chartPaneSync();
-        toast('Numbers refreshed from the table');}
+        toast(chartReadSays(a));}
       else toast('The table has not changed');},
       'Re-read the numbers from the table this chart came from');
     /* ---- what this type alone can be asked ---- */
     if(ct==='hist'){
       lab('Bins');
       body.appendChild(chartBinsRow(a,function(){
-        markDirty();renderSlide();}));
+        chsWrite(a);markDirty();renderSlide();}));
     }
     if(ct==='box') check('Mean, as a cross',a.mean,function(a2,on){
       if(on) a2.mean=1; else delete a2.mean;},kindIs('box'));
@@ -84942,6 +85122,7 @@
       /* a colour picked here is the author's, even one equal to the
          built-in palette's at this place (seriesOwn) */
       var drawSeries=function(){
+        chsWrite(a);
         var l2=stage.querySelector('.annot-layer'),s2=pres.slides[cur];
         if(l2&&s2) renderAnnots(l2,s2);
       };
@@ -85062,7 +85243,7 @@
   function chartRefreshNow(a){
     if(!a||!a.ref){toast('This chart is not linked to a table');return 0;}
     var n=chartResyncOne(a);
-    if(n){markDirty();refresh();toast('Numbers refreshed from the table');}
+    if(n){markDirty();refresh();toast(chartReadSays(a));}
     else toast('The table has not changed');
     return n;
   }
@@ -85362,7 +85543,7 @@
       (ct==='pie'?shown.slice(0,1):shown).forEach(function(se){
         n=Math.max(n,se.ys.length);});
       return d.cats.slice(0,n).map(function(c,i){
-        return {text:c,color:pal[i%pal.length],min:30};});
+        return {text:c,color:pal[i%pal.length],min:30,at:i};});
     }
     if(ct==='waterfall'){
       var col=chartWfColors(a,pal);
@@ -85427,15 +85608,17 @@
       r.setAttribute('rx',3);
       r.setAttribute('fill',f.paper);r.setAttribute('fill-opacity','0.82');
       r.setAttribute('stroke',f.grid);
-      host(null).appendChild(r);
+      host(null).appendChild(f.tag(r,'kp'));
     }
     plan.items.forEach(function(p){
       var g=host(p.it.se),sw=svgEl('rect');
       sw.setAttribute('x',p.x);sw.setAttribute('y',p.y);
       sw.setAttribute('width',10);sw.setAttribute('height',10);
       sw.setAttribute('fill',p.it.color);
-      g.appendChild(sw);
-      g.appendChild(svgText(p.x+14,p.y+9,p.text,10,f.dim));
+      /* a slice's entry goes by its category, a waterfall's by its words */
+      var c=p.it.at,of=p.it.se||c!=null?null:{s:p.it.text};
+      g.appendChild(f.tag(sw,'k',c,of));
+      g.appendChild(f.tag(svgText(p.x+14,p.y+9,p.text,10,f.dim),'kt',c,of));
     });
   }
   /* ---- Axis limits ------------------------------------------------------
@@ -85593,10 +85776,11 @@
     });
     return {lines:lines,two:two,every:every};
   }
-  function chartCatDraw(g,words,at,y,dim){
+  function chartCatDraw(g,words,at,y,dim,tag){
     words.lines.forEach(function(ls,i){
       if(ls) ls.forEach(function(t,j){
-        g.appendChild(svgText(at(i),y+j*10,t,9,dim,'middle'));});
+        g.appendChild(tag(svgText(at(i),y+j*10,t,9,dim,'middle'),
+          'c'+j,i));});
     });
   }
   /* black or white, whichever reads on a slice of this colour */
@@ -85643,15 +85827,17 @@
           var x=f.L+i*gw+(gw-bw)/2,ya=f.Y(s.a),yb=f.Y(s.b);
           /* from this bar's end to the next one's start */
           if(i<st.length-1&&f.inY(s.b))
-            g.appendChild(chartPath('M'+(x+bw)+' '+yb+'H'+(x+gw),f.dim,0.8));
+            g.appendChild(f.tag(chartPath('M'+(x+bw)+' '+yb+'H'+(x+gw),
+              f.dim,0.8),'j',i));
           if(f.cl(ya)===f.cl(yb)&&ya!==yb) return;
-          g.appendChild(chartRect(x,f.cl(ya),x+bw,f.cl(yb),col[s.kind]));
+          g.appendChild(f.tag(chartRect(x,f.cl(ya),x+bw,f.cl(yb),
+            col[s.kind]),'v',i,{z:f.cl(ya)}));
           if(!d.labels) return;
           var under=s.kind==='down'||(s.kind==='tot'&&s.b<0);
           var ly=under?f.cl(Math.max(ya,yb))+11:f.cl(Math.min(ya,yb))-4;
           if(ly>f.B-2) ly=f.cl(Math.min(ya,yb))-4;
-          g.appendChild(svgText(x+bw/2,ly,
-            String(Math.round(s.v*100)/100),9,f.ink,'middle'));
+          g.appendChild(f.tag(svgText(x+bw/2,ly,
+            String(Math.round(s.v*100)/100),9,f.ink,'middle'),'n',i));
         });
       }};
   }
@@ -85673,10 +85859,11 @@
             var ya=f.cl(f.Y(0)),yb=f.cl(f.Y(c));
             if(ya===yb) return;
             var gap=Math.min(1,w*0.1);
-            g.appendChild(chartRect(l+si*w+gap/2,ya,l+(si+1)*w-gap/2,yb,
-              se.color));
-            if(d.labels) g.appendChild(svgText(l+(si+0.5)*w,yb-4,String(c),
-              9,f.ink,'middle'));
+            /* a bin goes by its number: it is at no category */
+            g.appendChild(f.tag(chartRect(l+si*w+gap/2,ya,
+              l+(si+1)*w-gap/2,yb,se.color),'h',null,{v:i,z:ya}));
+            if(d.labels) g.appendChild(f.tag(svgText(l+(si+0.5)*w,yb-4,
+              String(c),9,f.ink,'middle'),'n',null,{v:i}));
           });
         });
         /* the values along the bottom, at the axis's own steps; the bins
@@ -85685,8 +85872,8 @@
         if((x1-x0)/step<5) step=chartStep((x1-x0)/2);
         var v=Math.ceil(x0/step-1e-9)*step;
         for(;v<=x1+step*1e-6;v+=step)
-          f.gSkel.appendChild(svgText(X(v),f.B+13,chartFmt(v,step),9,f.dim,
-            'middle'));
+          f.gSkel.appendChild(f.tag(svgText(X(v),f.B+13,chartFmt(v,step),9,
+            f.dim,'middle'),'x',null,{v:+v.toPrecision(12)}));
       }};
   }
   function chartExtraBox(a,d,shown){
@@ -85701,16 +85888,17 @@
           var b=st[i]; if(!b) return;
           var g=f.seriesG(se.name),p=f.plotG(se.name);
           var x=f.L+(i+0.5)*gw,y1=f.Y(b.q1),y3=f.Y(b.q3),cap=bw*0.28;
-          p.appendChild(chartPath('M'+x+' '+y3+'V'+f.Y(b.hi)+'M'+(x-cap)+' '
-            +f.Y(b.hi)+'h'+(cap*2)+'M'+x+' '+y1+'V'+f.Y(b.lo)+'M'+(x-cap)
-            +' '+f.Y(b.lo)+'h'+(cap*2),se.color,1.4));
+          p.appendChild(f.tag(chartPath('M'+x+' '+y3+'V'+f.Y(b.hi)
+            +'M'+(x-cap)+' '+f.Y(b.hi)+'h'+(cap*2)+'M'+x+' '+y1
+            +'V'+f.Y(b.lo)+'M'+(x-cap)+' '+f.Y(b.lo)+'h'+(cap*2),
+            se.color,1.4),'w'));
           var r=chartRect(x-bw/2,y3,x+bw/2,y1,se.color);
           r.setAttribute('fill-opacity','0.38');
           r.setAttribute('stroke',se.color);
           r.setAttribute('stroke-width',1.4);
-          p.appendChild(r);
-          p.appendChild(chartPath('M'+(x-bw/2)+' '+f.Y(b.med)+'h'+bw,
-            f.ink,2));
+          p.appendChild(f.tag(r,'q'));
+          p.appendChild(f.tag(chartPath('M'+(x-bw/2)+' '+f.Y(b.med)+'h'+bw,
+            f.ink,2),'m'));
           b.out.forEach(function(v){
             if(!f.inY(v)) return;
             var c=svgEl('circle');
@@ -85718,17 +85906,17 @@
             c.setAttribute('r',2.6);c.setAttribute('fill','none');
             c.setAttribute('stroke',se.color);
             c.setAttribute('stroke-width',1.3);
-            g.appendChild(c);
+            g.appendChild(f.tag(c,'o'));
           });
           if(a.mean&&f.inY(b.mean)){
             var my=f.Y(b.mean);
-            g.appendChild(chartPath('M'+(x-4)+' '+(my-4)+'l8 8m0 -8l-8 8',
-              f.ink,1.2));
+            g.appendChild(f.tag(chartPath('M'+(x-4)+' '+(my-4)
+              +'l8 8m0 -8l-8 8',f.ink,1.2),'u'));
           }
           /* the median, beside the box it is in */
           if(d.labels&&f.inY(b.med))
-            g.appendChild(svgText(x+bw/2+4,f.Y(b.med)+3,chartFmt(b.med),9,
-              f.ink,'start'));
+            g.appendChild(f.tag(svgText(x+bw/2+4,f.Y(b.med)+3,
+              chartFmt(b.med),9,f.ink,'start'),'n'));
         });
       }};
   }
@@ -85773,28 +85961,29 @@
       ln.setAttribute('x1',V(t));ln.setAttribute('x2',V(t));
       ln.setAttribute('y1',T);ln.setAttribute('y2',B);
       ln.setAttribute('stroke',t===0?f.axis:f.grid);
-      g.appendChild(ln);
-      if(i%every===0) g.appendChild(svgText(V(t),B+13,words[i],9,f.dim,
-        'middle'));
+      g.appendChild(f.tag(ln,'g',null,{v:t}));
+      if(i%every===0) g.appendChild(f.tag(svgText(V(t),B+13,words[i],9,
+        f.dim,'middle'),'y',null,{v:t}));
     });
-    if(d.ylab) g.appendChild(svgText((L+R)/2,B+27,d.ylab,10,f.dim,'middle'));
+    if(d.ylab) g.appendChild(f.tag(svgText((L+R)/2,B+27,d.ylab,10,f.dim,
+      'middle'),'ly'));
     if(d.xlab){
       var t2=svgText(0,0,d.xlab,10,f.dim,'middle');
       t2.setAttribute('transform','translate('+(f.L-46-5)+','+((T+B)/2)
         +') rotate(-90)');
-      g.appendChild(t2);
+      g.appendChild(f.tag(t2,'lx'));
     }
     var gh=(B-T)/n,skip=Math.max(1,Math.ceil(11/gh));
     function top(i){return T+(d.rev?n-1-i:i)*gh;}
     d.cats.forEach(function(c,i){
       if(i%skip) return;
       var most=Math.max(3,Math.floor(catW/5));
-      g.appendChild(svgText(L-6,top(i)+gh/2+3,
-        c.length>most?c.slice(0,most-1)+'…':c,9,f.dim,'end'));
+      g.appendChild(f.tag(svgText(L-6,top(i)+gh/2+3,
+        c.length>most?c.slice(0,most-1)+'…':c,9,f.dim,'end'),'c0',i));
     });
     var zero=isFinite(V(0))?cl(V(0)):L;
-    function label(host,x,y,t,anchor,ink){
-      host.appendChild(svgText(x,y,t,9,ink||f.ink,anchor));}
+    function label(host,x,y,t,anchor,ink,i){
+      host.appendChild(f.tag(svgText(x,y,t,9,ink||f.ink,anchor),'n',i));}
     /* over every bar, or the next segment of a stack hides half of it */
     var overs={};
     function over(name){
@@ -85804,13 +85993,13 @@
       }
       return overs[name];
     }
-    function err(name,v,e,y){
+    function err(name,v,e,y,i){
       var x1=cl(V(v-e)),x2=cl(V(v+e));
       if(!isFinite(x1)||!isFinite(x2)) return;
       var p=chartPath('M'+x1+' '+y+'H'+x2+'M'+x1+' '+(y-3)+'v6M'+x2+' '
         +(y-3)+'v6',f.ink,1);
       p.setAttribute('opacity','0.8');
-      over(name).appendChild(p);
+      over(name).appendChild(f.tag(p,'e',i));
     }
     var ns=stacked?1:(shown.length||1),bh=gh*0.72/ns;
     shown.forEach(function(se,si){
@@ -85825,25 +86014,26 @@
         if(!isFinite(x1)) return;            /* a log axis cannot place it */
         x1=cl(x1);
         if(x0!==x1||v1===v0)
-          host.appendChild(chartRect(x0,y,x1,y+Math.max(1,bh-1),se.color));
+          host.appendChild(f.tag(chartRect(x0,y,x1,y+Math.max(1,bh-1),
+            se.color),'v',i,{z:x0,side:1}));
         var e=se.err&&se.err[i]>0&&!pct?se.err[i]:0;
         if(d.labels&&(!stacked||segs[si][i].v)&&(x0!==x1||!v)){
           var t=pct?String(Math.round(segs[si][i].v)):chartFmt(v);
           /* on its segment, where the segment holds it */
           if(stacked){
             if(Math.abs(x1-x0)>t.length*5+3) label(host,(x0+x1)/2,mid+3,t,
-              'middle',chartOnInk(se.color));
+              'middle',chartOnInk(se.color),i);
           } else {
             /* past the error bar, when there is one */
             var xe=e?cl(V(v<0?v-e:v+e)):x1;
             if(!isFinite(xe)) xe=x1;
             /* ...or on the bar, where past it is off the chart */
             if(v>=0&&xe+4+t.length*5>f.W&&x1-x0>t.length*5+8)
-              label(host,x1-4,mid+3,t,'end',chartOnInk(se.color));
-            else label(host,v<0?xe-4:xe+4,mid+3,t,v<0?'end':'start');
+              label(host,x1-4,mid+3,t,'end',chartOnInk(se.color),i);
+            else label(host,v<0?xe-4:xe+4,mid+3,t,v<0?'end':'start','',i);
           }
         }
-        if(e) err(se.name,v1,e,mid);
+        if(e) err(se.name,v1,e,mid,i);
       });
     });
     Object.keys(overs).forEach(function(k){f.svg.appendChild(overs[k]);});
@@ -85873,12 +86063,13 @@
           +at(r0,a0)+' Z');
         var col=f.pal[i%f.pal.length];
         p.setAttribute('fill',col);
-        f.svg.appendChild(p);
+        f.svg.appendChild(f.tag(p,'v',i,{s:se.name,
+          arc:[cx,cy,r0,r1,a0,a1].join(' ')}));
         if(d.labels&&(a1-a0)*(r0+r1)/2>24&&r1-r0>11){
           var am=(a0+a1)/2,lr=(r0+r1)/2;
-          f.svg.appendChild(svgText(cx+lr*Math.cos(am),
+          f.svg.appendChild(f.tag(svgText(cx+lr*Math.cos(am),
             cy+lr*Math.sin(am)+4,Math.round(v/tot*100)+'%',10,
-            chartOnInk(col),'middle'));
+            chartOnInk(col),'middle'),'n',i,{s:se.name}));
         }
         a0=a1;
       });
@@ -85952,6 +86143,7 @@
       ci.className='cp-col';ci.title=k[1]+', its colour';
       ci.value=/^#[0-9a-f]{6}$/i.test(now[k[0]])?now[k[0]]:'#4fb3d9';
       var draw=function(){
+        chsWrite(a);
         var l2=stage.querySelector('.annot-layer'),s2=pres.slides[cur];
         if(l2&&s2) renderAnnots(l2,s2);
       };
@@ -86087,6 +86279,4565 @@
       +'for a total bar; left blank, it adds up the steps above.';
     return '';
   }
+/* 47c-chart-steps.js: a chart that turns into other charts, a click at a
+   time, and what an equation's and a shape's steps have in common with a
+   chart's.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- A chart's steps ----
+     `a.states` is what a chart turns into on its clicks, in order, once it
+     has arrived (and once its series have, when they come one at a time).
+     An entry holds only what is different from the chart before it:
+
+       {ct:'line'}                   the same numbers as a line
+       {title:'By region', cats:[...], series:[...]}
+       {series:[{name:'2023'}, {name:'2024', color:'#e07a9a', own:1}]}
+
+     so a number corrected in the first chart, or read again from its table,
+     is right in all of them. A key that is null is one this step does
+     without. A series with no `ys` has the numbers, error bars and band of
+     the series of its name in the chart before.
+
+     Four keys more say how a step comes: `dur`, the seconds the change
+     takes (1); `after`, that it comes by itself, that many seconds after
+     the one before (animAfterSec); `on`, that it runs straight on from the
+     one before, in the same click; and `first`, on the first of them, that
+     the chart arrives as it. A run of `on` is an animation: a curve that
+     builds up, a year that counts. With `first` the chart itself is never
+     shown: it is the numbers the steps were made from (47e-chart-code.js),
+     for its table to refresh and its code to run on again.
+
+     Whatever draws a chart is given an ordinary one (chsAt). How one turns
+     into the next is 47d-chart-morph.js; steps written as code,
+     47e-chart-code.js.
+
+     An equation and a shape have steps in the same words, of other keys
+     (47f-item-steps.js). What asks how many there are, which is on the
+     screen or what one says asks it here, for all of them. */
+  var CHS_KEYS=('ct cats series title xlab ylab y2lab ylog xlog ymin ymax '
+    +'y2min y2max xmin xmax stack labels leg legpos bins binw hole rev mean '
+    +'wfc').split(' ');
+  var CHS_NUMS=['ys','err','band','tot'];
+  function chsOf(a){
+    return a&&Array.isArray(a.states)&&(a.k==='chart'||stpHas(a))
+      ?a.states:[];}
+  /* what a step of it may change */
+  function chsKeys(a){return a.k==='chart'?CHS_KEYS:STP_KEYS;}
+  /* PURE. Are two values the same, whatever order their keys are in */
+  function chsSame(x,y){
+    if(x==null||y==null) return x==null&&y==null;
+    if(typeof x!=='object'||typeof y!=='object') return x===y;
+    var a=Object.keys(x),b=Object.keys(y);
+    return Array.isArray(x)===Array.isArray(y)
+      &&a.concat(b).every(function(k){return chsSame(x[k],y[k]);});
+  }
+  /* PURE. A chart's series by name, but not a name two of them have */
+  function chsByName(list){
+    var out={},had={};
+    (list||[]).forEach(function(se){
+      var n=se&&se.name?'$'+se.name:'';
+      if(!n) return;
+      if(had[n]) delete out[n]; else{had[n]=1;out[n]=se;}
+    });
+    return out;
+  }
+  /* PURE. A step's series, those with no numbers given the ones they had.
+     One whose series has gone goes with it. */
+  function chsSeries(was,list){
+    var by=chsByName(was);
+    return list.map(function(se){
+      if(!se||se.ys) return se;
+      var w=by['$'+se.name];
+      if(!w) return null;
+      var o=Object.assign({},se);
+      CHS_NUMS.forEach(function(k){if(w[k]!=null) o[k]=w[k];});
+      return o;
+    }).filter(Boolean);
+  }
+  /* PURE. The chart after `k` of its steps; 0 is the chart itself */
+  function chsAt(a,k){
+    if(a&&a.k!=='chart') return stpAt(a,k);
+    var st=chsOf(a);
+    k=Math.min(k|0,st.length);
+    if(!(k>0)) return a;
+    var v=Object.assign({},a);
+    st.slice(0,k).forEach(function(d){
+      if(d&&typeof d==='object') CHS_KEYS.forEach(function(q){
+        if(!(q in d)) return;
+        if(d[q]==null) delete v[q];
+        else if(q!=='series') v[q]=d[q];
+        else if(Array.isArray(d[q])) v[q]=chsSeries(v.series,d[q]);
+      });
+    });
+    return v;
+  }
+  /* PURE. What a step has to say to turn one chart into another */
+  function chsDiff(was,now){
+    var out={},chart=was.k==='chart',by=chart&&chsByName(was.series),
+      mine=chart&&chsByName(now.series);
+    chsKeys(was).forEach(function(k){
+      if(chsSame(was[k],now[k])) return;
+      if(now[k]==null){out[k]=null;return;}
+      out[k]=deep(now[k]);
+      if(chart&&k==='series') out[k].forEach(function(se){
+        var w=by['$'+se.name];
+        if(w&&mine['$'+se.name]&&CHS_NUMS.every(function(q){
+          return chsSame(w[q],se[q]);}))
+          CHS_NUMS.forEach(function(q){delete se[q];});
+      });
+    });
+    return out;
+  }
+  /* PURE. A step made to say `v`, coming as it did. The entry stays the
+     same object: the pane's boxes for how it comes hold on to it. */
+  function chsStore(a,k,v){
+    var st=a.states[k-1],d=chsDiff(chsAt(a,k-1),v);
+    if(!st||typeof st!=='object') st=a.states[k-1]={};
+    CHS_KEYS.forEach(function(q){delete st[q];});
+    Object.assign(st,d);
+  }
+  function chsAll(a){
+    var out=[chsAt(a,0)];
+    chsOf(a).forEach(function(_,i){out.push(chsAt(a,i+1));});
+    return out;
+  }
+  /* does the chart arrive as its first step? */
+  function chsFirst(a){return chsOf(a).length&&(a.states[0]||{}).first?1:0;}
+  /* the chart it arrives as, which is what a small picture of its slide has,
+     and all there is of it where there are no clicks */
+  function chsStart(a){return chsAt(a,chsFirst(a));}
+  /* PURE. A chart made of these charts, in order; `how` is what says how
+     each comes (the first just arrives), and `first` that it arrives as the
+     second. A chart that has other numbers now is not its table's any
+     more. */
+  function chsPut(a,views,how,first){
+    var keys=chsKeys(stpOff(a)),chart=a.k==='chart';
+    function nums(c){
+      return [c.cats,(c.series||[]).map(function(se){
+        return [se.name,CHS_NUMS.map(function(k){return se[k];})];})];}
+    if(chart&&a.ref&&!chsSame(nums(a),nums(views[0]))) delete a.ref;
+    var all=views.map(function(v){
+      var o={k:a.k};
+      keys.forEach(function(k){if(v[k]!=null) o[k]=deep(v[k]);});
+      return o;});
+    keys.forEach(function(k){
+      if(all[0][k]==null) delete a[k]; else a[k]=all[0][k];});
+    a.states=all.slice(1).map(function(v,i){
+      var o={},h=(how||[])[i+1]||{};
+      Object.keys(h).forEach(function(q){
+        if(keys.indexOf(q)<0&&q!=='first') o[q]=h[q];});
+      if(i<(first?2:1)) delete o.on;
+      if(first&&!i) o.first=1;
+      return Object.assign(o,chsDiff(all[i],v));});
+    if(!a.states.length) delete a.states;
+  }
+  /* A series given another name in one chart has it in every chart after,
+     or their steps would lose its numbers */
+  function chsRename(a,k,was,now){
+    chsOf(a).slice(k).forEach(function(st){
+      if(st&&Array.isArray(st.series)) st.series.forEach(function(se){
+        if(se&&se.name===was) se.name=now;});});
+  }
+  /* ...and one that is new in it is in the charts after it too, as far as
+     they have its numbers and not their own. `had`: the names it had. */
+  function chsGrow(a,k,had){
+    var add=(chsAt(a,k).series||[]).filter(function(se){
+      return se&&se.name&&had.indexOf(se.name)<0;});
+    if(add.length) chsOf(a).slice(k).every(function(st){
+      if(!st||!Array.isArray(st.series)) return true;
+      if(st.series.every(function(se){return se&&se.ys;})) return false;
+      add.forEach(function(se){
+        if(!st.series.some(function(x){return x&&x.name===se.name;}))
+          st.series.push({name:se.name});});
+      return true;
+    });
+  }
+  /* PURE. The steps each click plays, by their place in `states` */
+  function chsGroups(a){
+    var out=[],from=chsFirst(a);
+    chsOf(a).forEach(function(st,i){
+      if(i<from) return;
+      if(out.length&&st&&st.on) out[out.length-1].push(i);
+      else out.push([i]);});
+    return out;
+  }
+  function chsSecs(st){return mopNum(st&&st.dur,1,0.03,30);}
+  function chsLong(a,g){                /* a click's, in seconds */
+    return g.reduce(function(n,i){return n+chsSecs(chsOf(a)[i]);},0);}
+  /* A board and a logbook have no clicks. A chart carried there from a
+     slide is the chart it arrives as. */
+  function chsOk(){
+    return !(typeof presKind==='function'&&presKind(pres));}
+  function chsClicks(a){
+    return chsOf(a).length&&chsOk()?chsGroups(a).length:0;}
+  /* the clicks its series take first, one each */
+  function chsLead(a){
+    return a.k==='chart'&&a.anim&&a.anim.by==='series'&&!chsFirst(a)
+      ?chartSeriesCount(a):0;}
+  /* how many of its clicks have been, after `rc` of the slide's */
+  function chsTaken(s,a,rc){
+    var base=stepBase(s,a);
+    return base==null?0:Math.max(0,Math.min(chsClicks(a),
+      rc-base-chsLead(a)));
+  }
+  function chsAfterClick(a,n){          /* the chart n clicks leave it at */
+    var g=chsGroups(a)[n-1];
+    return g?g[g.length-1]+1:chsFirst(a);
+  }
+  /* Which chart is on the screen, for chsAt. A page that shows the slide
+     whole has the last; a small picture of the slide in the editor, the one
+     it arrives as. */
+  function chsNow(s,a,layer){
+    if(printAll) return chsAfterClick(a,chsClicks(a));
+    if(mode==='view') return chsAfterClick(a,chsTaken(s,a,revealCount));
+    return !layer||(stage&&stage.contains(layer))?chsCur(a):chsFirst(a);
+  }
+  /* the wait of a step that comes by itself, at `stop` (autoAfter) */
+  function chsAfter(s,stop,plan){
+    var out=0;
+    (s.annots||[]).forEach(function(a,i){
+      if(!a||a.hide||plan.base[i]==null||!chsClicks(a)) return;
+      var g=chsGroups(a)[stop-plan.base[i]-chsLead(a)];
+      if(g) out=Math.max(out,animAfterSec((chsOf(a)[g[0]]||{}).after));
+    });
+    return out;
+  }
+  /* what a step does, in a few words: for its number, and for the lists of
+     what happens on a click */
+  function chsSay(a,k){
+    if(k===chsFirst(a)) return 'As it arrives';
+    if(a.k!=='chart') return k?stpSay(a,k)
+      :'What its steps are made from. The show does not have it';
+    if(!k) return 'The numbers its steps are made from. The show does not '
+      +'have it';
+    var x=chsAt(a,k-1),y=chsAt(a,k),d=chsDiff(x,y);
+    if(chartKindKey(x)!==chartKindKey(y))
+      return 'Turns into: '+chartKindName(y).toLowerCase();
+    if(d.title) return '\u201c'+String(d.title).replace(/\s+/g,' ')
+      .slice(0,40)+'\u201d';
+    if((d.series||[]).some(function(se){return se.ys;})||d.cats)
+      return 'New numbers';
+    return Object.keys(d).length?'A new look':'No change yet';
+  }
+
+  /* ---- The step on the slide ----
+     The editor shows one of a chart's steps, and everything that changes a
+     chart there changes that one: the Chart pane, its numbers, the
+     right-click menu. Which one is kept by the chart's own name while the
+     deck is open, and is never saved. With the story on a click, it is the
+     chart that click shows. (An equation or a shape is that step while it
+     is on the slide, and everything changes it itself: stpWear.) */
+  var chsOn={},chsViews=new WeakMap(),chsFrom=new WeakMap();
+  function chsCur(a){
+    if(!chsOf(a).length||!chsOk()) return chsFirst(a);
+    if(typeof storyAt==='number')
+      return chsAfterClick(a,chsTaken(pres.slides[cur],a,storyAt));
+    var k=chsOn[a.oid];
+    return Math.min(k==null?chsFirst(a):k,chsOf(a).length);
+  }
+  /* the step a copy shows: what it was copied from was at step k */
+  function chsLike(s,i,k){
+    var a=s.annots[i];
+    if(!k||!chsOf(a).length) return;
+    ensureOids(s);
+    chsOn[a.oid]=k;
+  }
+  /* The chart those change: itself, or at a later step (`k`; without it, the
+     one on the slide) one that is what it has become, put back as that step
+     by chsWrite. The same object each time it is asked for, so that a
+     control that kept it is not writing over what another has changed
+     since. */
+  function chsView(a,k){
+    if(k==null) k=chsCur(a);
+    if(!k) return a;
+    var mine=chsViews.get(a);
+    if(!mine) chsViews.set(a,mine={});
+    var now=chsAt(a,k),v=mine[k]||(mine[k]={});
+    chsFrom.set(v,{a:a,k:k});
+    var kept=CHS_KEYS.every(function(q){return chsSame(v[q],now[q]);});
+    Object.keys(v).forEach(function(q){if(!(q in now)) delete v[q];});
+    Object.keys(now).forEach(function(q){
+      if(CHS_KEYS.indexOf(q)<0) v[q]=now[q];
+      else if(!kept) v[q]=deep(now[q]);});
+    return v;
+  }
+  function chsWrite(v){
+    var f=chsFrom.get(v);
+    if(f&&chsOf(f.a).length>=f.k) chsStore(f.a,f.k,v);
+  }
+  /* the chart a view is of, and which of its steps */
+  function chsOwn(v){return (chsFrom.get(v)||{a:v}).a;}
+  function chsStepOf(v){return (chsFrom.get(v)||{k:0}).k;}
+
+  /* ---- Playing them ---- */
+  /* The change that steps `g` make, played over the last of them, which
+     `el` holds, or is, already. `at`: how far into it, milliseconds. */
+  function chsRun(el,s,a,g,at){
+    if(!el||at>=chsLong(a,g)*1000) return null;
+    var ms=g.map(function(i){return chsSecs(chsOf(a)[i])*1000;}),
+      ks=chsFroms(g);
+    if(a.k!=='chart') return stpRun(el,s,a,ks,ms,at);
+    var last=el.querySelector('.an-chartsvg:not([data-morph])');
+    if(!last) return null;
+    /* made when they are needed: a run can be a hundred of them */
+    var svgs=ks.map(function(k){
+      return function(){return chartSvg(chsAt(a,k),s);};});
+    try{return chartMorph(el,svgs.concat(last),ms,at,chartTween);}
+    catch(e){return null;}
+  }
+  /* what each of the steps `g` starts from, for chsAt */
+  function chsFroms(g){
+    return [g[0]].concat(g.slice(0,-1).map(function(i){return i+1;}));}
+  function chsId(a,i,n){return 'cs:'+mopId(a,i,n);}
+  /* Before a slide is drawn (mopBegin, which this is part of): the change
+     this click starts, and those a step back has taken away. With the
+     animations off a chart still changes, at once: its steps are what is
+     being shown, as a flip book's pages are. */
+  function chsBegin(s,ctx,rc,go,now,plan){
+    (s.annots||[]).forEach(function(a,i){
+      if(!a||a.hide||plan.base[i]==null||!chsClicks(a)) return;
+      chsGroups(a).forEach(function(g,n){
+        var sp=plan.base[i]+chsLead(a)+n,id=chsId(a,i,n);
+        if(sp>=rc){delete ctx.on[id];return;}
+        if(!go||talkNoBuilds||sp!==rc-1||sp<ctx.rc) return;
+        ctx.on[id]=now;
+        cascTail=Math.max(cascTail,chsLong(a,g));
+      });
+    });
+  }
+  /* one just drawn at its k-th step: the change into it, if that is going
+     on */
+  function chsPlay(ctx,s,a,i,el,k){
+    if(ctx) chsGroups(a).forEach(function(g,n){
+      var t0=ctx.on[chsId(a,i,n)];
+      if(t0!=null&&g[g.length-1]===k-1)
+        chsRun(el,s,a,g,performance.now()-t0);});
+  }
+  /* the presenter's picture of the slide (mopCopy) */
+  function chsCopy(root,s){
+    (s.annots||[]).forEach(function(a,i){
+      if(chsClicks(a)) chsPlay(mopLive,s,a,i,root.querySelector(
+        '.an-item[data-idx="'+i+'"]'),chsNow(s,a));});
+  }
+  /* A frame of an exported page (mopMark): the drawings a chart goes
+     through on the click the frame is for, kept with it, and how long each
+     change takes */
+  function chsMark(page,s,k,plan){
+    (s.annots||[]).forEach(function(a,i){
+      if(!a||a.hide||plan.base[i]==null||!chsClicks(a)) return;
+      var g=chsGroups(a)[k-1-plan.base[i]-chsLead(a)];
+      var el=g&&page.querySelector('.an-item[data-idx="'+i+'"]');
+      if(!el) return;
+      var ms=g.map(function(j){
+        return Math.round(chsSecs(chsOf(a)[j])*1000);});
+      if(a.k!=='chart'){stpMark(el,s,a,chsFroms(g),ms);return;}
+      var t=document.createElement('template');
+      chsFroms(g).forEach(function(j){
+        t.content.appendChild(chartSvg(chsAt(a,j),s));});
+      el.appendChild(t);
+      el.setAttribute('data-jv-c',JSON.stringify(ms));
+    });
+  }
+  /* ...and one shown on the scrolling page (mopFrame), in seconds */
+  function chsFrame(root){
+    var most=0;
+    $$('[data-jv-c],[data-jv-m]',root).forEach(function(el){
+      try{
+        var c=el.getAttribute('data-jv-c'),
+          ms=JSON.parse(c||el.getAttribute('data-jv-m')),
+          was=[].slice.call(el.querySelector('template').content.children);
+        if(c) chartMorph(el,was.concat(el.querySelector('.an-chartsvg')),ms,
+          0,chartTween);
+        else itemMorph(el,was,ms,0,itemTween);
+        most=Math.max(most,ms.reduce(function(a,b){return a+b;},0)/1000);
+      }catch(e){}
+    });
+    return most;
+  }
+  /* PowerPoint has nothing that turns one chart into another. It gets each
+     as a chart of its own, the one before leaving on the click that brings
+     the next; a run's last is the one it gets. */
+  function chsPptx(a,s,look,note){
+    var plan=flipPlan(s),i=(s.annots||[]).indexOf(a),n=chsClicks(a);
+    var base=plan.base[i];
+    /* a page of a flip book has no clicks */
+    if(!n||note.frame!=null||base==null)
+      return [chartSpecItem(chsAt(a,chsAfterClick(a,n)),look,note)];
+    note.steps=(note.steps|0)+n;
+    base+=chsLead(a);
+    var out=[];
+    for(var k=0;k<=n;k++){
+      var it=chartSpecItem(chsAt(a,chsAfterClick(a,k)),look,note);
+      if(k){
+        it.cwIn=base+k-1;
+        it.cwAfter=animAfterSec((chsOf(a)[chsGroups(a)[k-1][0]]||{}).after);
+      }
+      if(k<n) it.cwOut=base+k;
+      out.push(it);
+    }
+    return out;
+  }
+
+  /* ---- The tile on the Animation tab ----
+     There while something that can have steps is selected; pressed again,
+     the pane goes. A chart's steps are in the Chart pane, an equation's
+     and a shape's in the Steps pane (47h). */
+  function chsNoun(a){           /* what it is called in the panes */
+    return a.k==='chart'?'chart':isMaths(a)?'equation':isShp(a)?'shape'
+      :'text';}
+  var CHS_TILE={
+    chart:['Chart steps','plots','another: another type, other numbers or '
+      +'colours'],
+    equation:['Equation steps','maths','its next line, the symbols both '
+      +'have going from their old place to their new one'],
+    shape:['Shape steps','shapes','another shape, or goes somewhere else, '
+      +'or takes another size or colour'],
+    text:['Text steps','text','other words, or goes somewhere else']};
+  /* the one object they would be of */
+  function chsSel(t){
+    return t&&t.idxs.length===1&&chsOk()&&(t.a.k==='chart'||stpCan(t.a))
+      ?t.a:null;}
+  function chsPane(a,on){
+    if(a&&a.k!=='chart') stpPaneShow(on); else showChartPane(on);}
+  function chsSync(t){
+    var b=$('#anim-steps'),a=chsSel(t); if(!b) return;
+    b.hidden=!a;
+    if(!a||b.dataset.of===chsNoun(a)) return;
+    b.dataset.of=chsNoun(a);
+    var w=CHS_TILE[chsNoun(a)];
+    b.innerHTML=bic(w[1])+'<span>'+w[0]+'</span>';
+    b.title='On a click, this '+chsNoun(a)+' turns into '+w[2];
+  }
+  function chsBoot(){
+    var b=$('#anim-steps'),c=$('#stppane-close');
+    if(b) b.addEventListener('click',function(e){
+      e.stopPropagation();
+      var a=chsSel(mopSel()),
+        p=$(a&&a.k!=='chart'?'#stppane':'#chartpane');
+      chsPane(a,!!(p&&p.hidden));
+    });
+    if(c) c.addEventListener('click',function(){stpPaneShow(false);});
+    ['chartpane','cdmpane','stppane'].forEach(function(id){
+      var p=$('#'+id);
+      p.addEventListener('mousedown',function(e){
+        if(!e.button&&e.target.closest('button')) chsHeld=chsHeld||[];},true);
+      /* what the button does may draw them */
+      p.addEventListener('click',function(){chsHeld=null;},true);
+    });
+    /* taking hold of something on the slide ends the playing */
+    stage.addEventListener('mousedown',function(e){
+      if(!e.button) chsHeld=chsHeld||[];
+      mopPreviewStop();chsEnd();
+    },true);
+    window.addEventListener('mouseup',chsLetGo,true);
+    window.addEventListener('dragend',chsLetGo,true);
+    window.addEventListener('blur',chsLetGo);
+  }
+
+  /* ---- While the button is held down ----
+     The press may be what ends some typing, and that draws the slide and
+     these panes again; so does each step while they play. A button has to be
+     there still when it is let go, so what would draw a pane waits until the
+     click is over. In the same way it waits while the keyboard goes from a
+     line that was typed in to whatever it goes to (stpField). And what is
+     being dragged on the slide has to stay there: what some code answers
+     waits too (chsThen). */
+  var chsHeld=null;              /* what waits, while something is held */
+  function chsWaits(fn){
+    if(chsHeld&&chsHeld.indexOf(fn)<0) chsHeld.push(fn);
+    return !!chsHeld;
+  }
+  function chsLetGo(){
+    var list=chsHeld;
+    if(list) setTimeout(function(){
+      if(chsHeld===list) chsHeld=null;
+      list.forEach(function(fn){fn();});},0);
+  }
+  function chsThen(fn){          /* fn(v), once nothing is held */
+    return function(v){
+      (function go(){if(!chsWaits(go)) fn(v);})();};
+  }
+
+  /* ---- The strip in the pane ----
+     The steps as numbers, over everything else: what is under them is the
+     step that is lit. Going on to the next one plays the change. */
+  var chsPlayT=0;
+  function chsIdx(a){
+    return ((pres.slides[cur]||{}).annots||[]).indexOf(a);}
+  /* is it the one that is selected? */
+  function chsPicked(a){
+    return typeof selAnnot==='number'&&chsIdx(a)===selAnnot;}
+  function chsEl(a){
+    return stage&&stage.querySelector('.annot-layer .an-item[data-idx="'
+      +chsIdx(a)+'"]');
+  }
+  /* the step of this chart whose numbers are being typed, or -1: their
+     pop-up goes when the chart moves on, and another chart's stays */
+  function chsTyped(a){
+    var p=$('#chart-data');return p?p._stepOf(a):-1;}
+  /* put step k on the slide. Where the story is on a click, it moves to
+     the click that shows it, or lets go of the slide if none does. */
+  function chsGoTo(a,k){
+    if(chsTyped(a)>=0) chartDlgClose();
+    chsOn[a.oid]=k;
+    if(typeof storyAt==='number'){
+      var s=pres.slides[cur],at=null,b=stepBase(s,a);
+      for(var n=0;n<=chsClicks(a)&&b!=null;n++)
+        if(chsAfterClick(a,n)===k) at=b+chsLead(a)+n;
+      setStoryAt(at);
+    } else renderSlide();
+  }
+  /* steps g[0] to its last, played on the slide; how long, in seconds */
+  function chsShow(a,g){
+    chsGoTo(a,g[g.length-1]+1);
+    var el=chsEl(a),s=pres.slides[cur];
+    chsRun(el,s,a,g,0);
+    if(el&&a.stp) mopFollow(el.parentNode,s);   /* what is tied to it */
+    return chsLong(a,g);
+  }
+  function chsHalt(){
+    if(!chsPlayT) return;
+    clearTimeout(chsPlayT);chsPlayT=0;
+  }
+  /* the playing is over, and the button says so: at an edit (markDirty), or
+     when something on the slide is taken hold of */
+  function chsEnd(){
+    if(chsPlayT){chsHalt();chsRedraw();}
+  }
+  /* every step in turn, as the show has them but with no click to wait
+     for */
+  function chsPlayAll(a){
+    var s=pres.slides[cur],n=0;
+    chsHalt();
+    function mine(){
+      return mode==='edit'&&pres.slides[cur]===s&&chsPicked(a)
+        &&n<chsClicks(a);}
+    function next(){
+      chsPlayT=0;
+      if(!mine()){chsRedraw();return;}
+      var secs=chsShow(a,chsGroups(a)[n++]);
+      chsPlayT=setTimeout(next,(secs+0.6)*1000);
+      chsRedraw();
+    }
+    chsGoTo(a,chsFirst(a));
+    chsPlayT=setTimeout(next,600);
+    chsRedraw();
+  }
+  /* the pane again, and the keyboard where it was; and the numbers in the
+     code pane */
+  function chsRedraw(){
+    if(chsWaits(chsRedraw)) return;
+    ['chartpane','cdmpane','stppane'].forEach(function(id){
+      var p=$('#'+id),at=p&&p.contains(document.activeElement)
+        ?document.activeElement.getAttribute('data-ck'):null;
+      if(id==='cdmpane') chcChips();
+      else if(id==='stppane') stpPaneSync(true);
+      else chartPaneSync(true);
+      var el=at&&p.querySelector('[data-ck="'+at+'"]');
+      if(el) el.focus();
+    });
+  }
+  /* a change to the steps themselves, and to where the slide stands */
+  function chsEdit(a,k,fn){
+    chsHalt();if(chsTyped(a)>=0) chartDlgClose();
+    stpOff(a);
+    fn();
+    chsOn[a.oid]=k;
+    markDirty();renderSlide();renderFilm();
+    if(typeof animRibbonSync==='function') animRibbonSync();
+    if(typeof animPaneSync==='function') animPaneSync();
+    chsRedraw();
+  }
+  function chsAdd(a){
+    var k=chsCur(a);
+    chsEdit(a,k+1,function(){
+      if(!Array.isArray(a.states)) a.states=[];
+      a.states.splice(k,0,{});});
+    if(isMaths(a)) stpCaret(k+1,true);   /* its line, to be written */
+  }
+  /* its row in the right-click menu, made by row(words, key, press, tip,
+     icon) */
+  function chsRow(a,row){
+    if(!chsOk()) return;
+    var n=chsOf(a).length;
+    row(n?'Its steps ('+chsNo(a,n)+')'
+      :'Turn into another '+chsNoun(a)+' on a click','',function(){
+        chsPane(a,true);
+        if(!n) chsAdd(a);},
+      'On a click, this '+chsNoun(a)+' turns into '+CHS_TILE[chsNoun(a)][2],
+      'redo');
+  }
+  /* step k out, or in its neighbour's place */
+  function chsTakeOut(a,k){
+    var f=chsFirst(a);
+    chsEdit(a,Math.max(f&&chsOf(a).length>1?1:0,k-1),function(){
+      var v=chsAll(a),how=[null].concat(chsOf(a));
+      v.splice(k,1);how.splice(k,1);
+      chsPut(a,v,how,f);});
+  }
+  function chsSwap(a,k,to){
+    var f=chsFirst(a);
+    chsEdit(a,to,function(){
+      var v=chsAll(a),how=[null].concat(chsOf(a));
+      v.splice(to,0,v.splice(k,1)[0]);
+      how.splice(to,0,how.splice(k,1)[0]);
+      chsPut(a,v,how,f);});
+  }
+  /* what step i is called: counted from the one the chart arrives as */
+  function chsNo(a,i){
+    return i<chsFirst(a)?a.k==='chart'?'Numbers':'Start'
+      :String(i+1-chsFirst(a));}
+  /* The steps as buttons in `r`, made by btn(row, words, on, press, tip,
+     key), and Play. A long run in one click shows its two ends and what is
+     beside the step on the slide. `all`: the only one there is too. */
+  function chsChips(a,r,btn,from,all){
+    var n=chsOf(a).length,k=chsCur(a),f=chsFirst(a),has={},gap=false;
+    if(!n&&!all) return;
+    has[0]=has[f]=1;
+    chsGroups(a).forEach(function(g){
+      g.forEach(function(j,at){
+        if(g.length<7||!at||at===g.length-1||Math.abs(j+1-k)<2)
+          has[j+1]=1;});});
+    for(var i=from|0;i<=n;i++) (function(i){
+      if(!has[i]){
+        if(!gap) r.appendChild(document.createTextNode('\u2026'));
+        gap=true;
+        return;
+      }
+      gap=false;
+      var tip=(i<f?'':'Step '+chsNo(a,i)+': ')+chsSay(a,i);
+      var b=btn(r,chsNo(a,i),i===k,function(){
+        chsHalt();
+        if(i===k+1&&k>=f&&motionOK()) chsShow(a,[i-1]); else chsGoTo(a,i);
+        chsRedraw();
+      },tip,'chs-'+i);
+      if(i>=f) b.setAttribute('aria-label',tip);
+    })(i);
+    var on=!!chsPlayT;
+    if(chsClicks(a)) btn(r,on?'Stop':'Play',on,function(){
+      if(on){chsHalt();chsRedraw();} else chsPlayAll(a);},
+      on?'Stop here':'Play the steps one after another','chs-play');
+  }
+  function chsStrip(a,ui){
+    if(!chsOk()) return;
+    ui.lab('Steps');
+    var r=ui.row();
+    r.className+=' chs-row';
+    chsChips(a,r,ui.btn);
+    chsActs(a,ui,r);
+    chsHow(a,cpKit(chsHowBox(r.parentNode),chartPaneWrite));
+  }
+  /* where the lit one is asked about, in either pane */
+  function chsHowBox(host){
+    var box=document.createElement('div');
+    box.className='chs-how';
+    host.appendChild(box);
+    return box;
+  }
+  /* ...what can be done with all of them */
+  function chsActs(a,ui,r){
+    if(chsCur(a)>=chsFirst(a)) ui.btn(r,'Add a step',false,
+      function(){chsAdd(a);},chsOf(a).length?'Another step, after this one'
+        :'What this '+chsNoun(a)+' turns into on the next click','chs-add');
+    if(a.gen||chsNoun(a)!=='text') ui.btn(r,a.gen?'Its code'
+      :'Write them as code',false,chcOpen,
+      a.gen?'The code these steps were made by'
+        :'Say what it turns into in JavaScript or Python','chs-code');
+  }
+  /* what a kind is told: with no steps yet; at one that is no different
+     from the one before it; and at any other */
+  var CHS_TELL={
+    chart:['Another chart type, other numbers or colours: on a click, this '
+      +'chart turns into it.',
+      'Give it another type, other numbers or colours below.'],
+    equation:['Press Enter in its line to write the next one: on a click, '
+      +'this equation turns into it.','Change its line above.'],
+    shape:['Another shape, place, size or colour: on a click, this shape '
+      +'turns into it.','Change it on the slide: its shape, its place, its '
+      +'size or its colours.'],
+    text:['Other words, or another place: on a click, this text turns into '
+      +'it.','Change it on the slide.']};
+  /* ...and what is asked of the one that is lit */
+  function chsHow(a,ui){
+    var n=chsOf(a).length,k=chsCur(a),f=chsFirst(a),tell=CHS_TELL[chsNoun(a)];
+    if(a.gen&&n) ui.lab(chcStale(a)?chcStaleSays(a)
+      :'Made by its code. What is changed here by hand lasts until the code '
+      +'is run again.').className='np-lab cp-hint';
+    if(!n){
+      ui.lab(tell[0]).className='np-lab cp-hint';
+      return;
+    }
+    if(k>f){
+      var st=chsOf(a)[k-1]||{},w=st.on?'on':animAfterSec(st.after)?'by':'';
+      ui.lab('Step '+chsNo(a,k)+' comes');
+      var how=ui.row();
+      function come(v){
+        chsEdit(a,k,function(){
+          delete st.on;delete st.after;
+          if(v==='on') st.on=1;
+          if(v==='by') st.after=1;
+        });
+      }
+      ui.btn(how,'On a click',!w,function(){come('');},'','chs-c');
+      ui.btn(how,'By itself',w==='by',function(){come('by');},
+        'With no click, some seconds after the step before','chs-b');
+      if(k>f+1) ui.btn(how,'Straight on',w==='on',function(){come('on');},
+        'In the same click as the step before, without stopping','chs-o');
+      var tm=ui.row();
+      function secs(words,key,val,most){
+        var l=document.createElement('label');l.className='cp-lim';
+        l.appendChild(document.createTextNode(words));
+        ui.num(l,val,'1',words+', in seconds',function(_,v){
+          if(v==null||v===1&&key==='dur') delete st[key];
+          else st[key]=Math.max(0.1,Math.min(most,v));
+          if(key==='after'&&!(st.after>0)) st.after=1;
+        });
+        l.appendChild(document.createTextNode('s'));
+        tm.appendChild(l);
+      }
+      if(w==='by') secs('Waits','after',animAfterSec(st.after),60);
+      secs('Takes','dur',st.dur,30);
+    }
+    if(k<f){
+      ui.lab((a.k==='chart'?'The numbers its steps are made from.'
+        :'What its code starts from.')+' The show starts at step 1.')
+        .className='np-lab cp-hint';
+      return;
+    }
+    var mv=ui.row();
+    if(k>f) ui.btn(mv,'Earlier',false,function(){chsSwap(a,k,k-1);},
+      'Change places with the step before','chs-up');
+    if(k<n) ui.btn(mv,'Later',false,function(){chsSwap(a,k,k+1);},
+      'Change places with the step after','chs-dn');
+    ui.btn(mv,'Delete step '+chsNo(a,k),false,function(){chsTakeOut(a,k);},
+      '','chs-del');
+    ui.lab(k>f&&!Object.keys(chsDiff(chsAt(a,k-1),chsAt(a,k))).length
+      ?'Step '+chsNo(a,k)+' is still the same as step '+chsNo(a,k-1)
+        +'. '+tell[1]
+      :a.k==='chart'?'Everything below is step '+chsNo(a,k)+' of '
+        +chsNo(a,n)+'.'
+      :'Step '+chsNo(a,k)+' of '+chsNo(a,n)+' is on the slide. What you '
+        +'change there is this step'+(k<n?' and those after it.':'.'))
+      .className='np-lab cp-hint';
+  }
+/* 47d-chart-morph.js: one drawing of a chart turning into another.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- One chart into another ----
+     Two drawings go in, as chartSvg made them, and what comes out plays the
+     way from the first to the second. Each mark of the second is paired
+     with the mark of the first that stands for the same thing: the same
+     category of the same series, the same value on an axis, the title. So
+     a bar becomes the point, the slice or the bar on its side that has its
+     number. What only one of them has comes or goes.
+
+     The marks say what they are in the markup (chartSvg's `tag`: data-m,
+     data-c, data-v...), so nothing here knows how a chart is drawn, and two
+     drawings are all an exported page has to carry.
+
+     Both functions are carried into that page as text (htmlPlayer), so each
+     uses nothing from this closure, and has no "<" followed by "/".
+
+     chartTween is the arithmetic, on plain lists: a test calls it
+     (tests/test_chart_steps.py). chartMorph reads the lists out of the
+     drawings and draws them again a frame at a time.
+
+     A drawing is {cats, log, clip, marks}, a mark {t: its tag, m, s, c, v,
+     z, side, arc, on, cl, a: its attributes, x: its words}. What comes back
+     is a list of {t, cl, a, at}: `a` never changes, `at(p)` is what does, p
+     going evenly from 0 to 1; its key '#' is the words.
+
+     `flow`: this is one of several in a row. 1, it goes on from one before;
+     2, one goes on from it; 3, both. It is then already moving where it
+     begins, or still moving where it ends. */
+  function chartTween(A,B,flow){
+    function mix(a,b,k){return a+(b-a)*k;}
+    function r2(v){return Math.round(v*100)/100;}
+    function ramp(p,a,b){return Math.max(0,Math.min(1,(p-a)/(b-a)));}
+    function ease(p){
+      if(!flow) return p<0.5?4*p*p*p:1-Math.pow(2-2*p,3)/2;
+      var q=p*p,c=q*p;
+      return 3*q-2*c+(flow&1?c-2*q+p:0)+(flow&2?c-q:0);
+    }
+    function n0(v){v=parseFloat(v);return isFinite(v)?v:0;}
+    var NUM=/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi;
+
+    /* ---- what stands for what ----
+       By name. Two lists with no name in common are two names for one
+       thing ("2010" and "2020"), and pair in order. */
+    function once(list){          /* the second "Q1" is not the first */
+      var had={};
+      return (list||[]).map(function(n){
+        n=String(n);
+        had['$'+n]=(had['$'+n]||0)+1;
+        return had['$'+n]>1?n+'\u0001'+had['$'+n]:n;});
+    }
+    function pair(a,b){
+      var at={},any=false,out={};
+      a.forEach(function(n){at['$'+n]=1;});
+      b.forEach(function(n){if(at['$'+n]){out['$'+n]=n;any=true;}});
+      if(!any) b.forEach(function(n,i){if(i<a.length) out['$'+n]=a[i];});
+      return out;
+    }
+    function seriesOf(X){
+      var out=[];
+      X.marks.forEach(function(m){
+        if(m.s&&out.indexOf(m.s)<0) out.push(m.s);});
+      return out;
+    }
+    var ca=once(A.cats),cb=once(B.cats);
+    var S=pair(seriesOf(A),seriesOf(B)),C=pair(ca,cb);
+    /* a mark's name, in the first drawing's words */
+    function key(m,s,c){
+      return [m.m,s==null?'':s,c==null?'':c,m.v==null?'':m.v].join('\u0002');
+    }
+    function keyA(m){return key(m,m.s,m.c==null?null:ca[m.c]);}
+    function keyB(m){
+      var s=m.s?S['$'+m.s]:'',c=m.c==null?null:C['$'+cb[m.c]];
+      if(s==null||(m.c!=null&&c==null)) return null;
+      return key(m,s,c);
+    }
+    /* A category's place along the axis (0, 1, 2) on the other drawing. One
+       that is not there has the place it would have, between those that
+       are or past the last of them. */
+    function placesOn(from,to,name){
+      var at={},had=[],out;
+      to.forEach(function(n,i){at['$'+n]=i;});
+      out=from.map(function(n,i){
+        var j=at['$'+name(n)];
+        if(j==null) return null;
+        had.push([i,j]);
+        return j;});
+      if(!had.length) return out;
+      var e=had[0],f=had[had.length-1];
+      var step=f===e?1:(f[1]-e[1])/(f[0]-e[0]),h=0;
+      return out.map(function(j,i){
+        if(j!=null) return j;
+        while(h<had.length&&had[h][0]<i) h++;
+        var p=had[h-1],q=had[h];
+        return p&&q?mix(p[1],q[1],(i-p[0])/(q[0]-p[0]))
+          :(p||q)[1]+(i-(p||q)[0])*step;});
+    }
+    var back={};
+    Object.keys(C).forEach(function(n){back['$'+C[n]]=n.slice(1);});
+    var onA=placesOn(cb,ca,function(n){return C['$'+n];}),
+      onB=placesOn(ca,cb,function(n){return back['$'+n];});
+    /* `list`: [place, position] of some things evenly spaced; the position
+       at another place */
+    function spaced(list,at){
+      if(list.length<2||at==null) return null;
+      list.sort(function(p,q){return p[0]-q[0];});
+      var e=list[0],f=list[list.length-1];
+      return f[0]===e[0]?null
+        :e[1]+(at-e[0])*(f[1]-e[1])/(f[0]-e[0]);
+    }
+    /* A blank breaks a line, and each part is a mark of its own. A break
+       that only one of the drawings has is made in the other's line too, so
+       that the parts on both sides of it keep their partners; the piece
+       across it goes, or comes. */
+    function ofA(c){return ca[c];}
+    function ofB(c){return C['$'+cb[c]];}      /* in A's words, as ever */
+    function parts(X,s){
+      return X.marks.filter(function(m){
+        return m.m==='l'&&m.on&&m.s===s;});}
+    function cut(X,mine,theirs,name,other){
+      var at={},put=new Map();
+      theirs.forEach(function(m,i){
+        m.on.forEach(function(c){at['$'+other(c)]=i;});});
+      mine.forEach(function(m){
+        var p=m.a.points.split(' '),out=[],from=0,last=-1,was;
+        function piece(i,j,kind){
+          out.push(Object.assign({},m,{m:kind,on:m.on.slice(i,j+1),
+            a:Object.assign({},m.a,{points:p.slice(i,j+1).join(' ')})}));}
+        m.on.forEach(function(c,i){
+          var now=name(c)==null?null:at['$'+name(c)];
+          if(now==null) return;
+          if(last>=0&&now!==was){
+            piece(from,last,'l');piece(last,i,'');from=i;}
+          last=i;was=now;});
+        piece(from,m.on.length-1,'l');
+        if(out.length>1) put.set(m,out);});
+      if(!put.size) return X;
+      var all=[];
+      X.marks.forEach(function(m){all.push.apply(all,put.get(m)||[m]);});
+      return Object.assign({},X,{marks:all});
+    }
+    seriesOf(B).forEach(function(n){
+      var a=parts(A,S['$'+n]),b=parts(B,n);
+      if(!a.length||!b.length||a.length+b.length<3) return;
+      A=cut(A,a,b,ofA,ofB);B=cut(B,b,a,ofB,ofA);});
+    var byKey={},mate=new Map();
+    A.marks.forEach(function(m){
+      if(!m.m) return;
+      var k=keyA(m);
+      (byKey[k]||(byKey[k]=[])).push(m);});
+    function shares(a,b){             /* have they a point in common? */
+      return (b.on||[]).some(function(c){
+        return (a.on||[]).indexOf(ca.indexOf(ofB(c)))>=0;});}
+    /* the parts of a line by the points they have, and what is left over in
+       order, as everything else is */
+    [1,0].forEach(function(first){
+      B.marks.forEach(function(m){
+        var list=m.m&&!mate.get(m)&&byKey[keyB(m)]||[],a=list[0];
+        if(first&&m.m==='l'&&list.length) a=list.filter(function(q){
+          return shares(q,m);})[0];
+        if(!a) return;
+        list.splice(list.indexOf(a),1);
+        mate.set(m,a);mate.set(a,m);});});
+
+    /* ---- values in between ---- */
+    function rgb(c){
+      var m=/^#([0-9a-f]{3,8})$/i.exec(c||'');
+      if(m){
+        var h=m[1];
+        if(h.length<5) h=h.replace(/./g,'$&$&');
+        return [0,2,4].map(function(i){return parseInt(h.substr(i,2),16);})
+          .concat(h.length>7?parseInt(h.substr(6,2),16)/255:1);
+      }
+      m=/^rgba?\(([^)]+)\)$/i.exec(c||'');
+      if(!m) return null;
+      var p=m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+      return p.length<3?null:[p[0],p[1],p[2],p[3]==null?1:p[3]];
+    }
+    function colour(a,b){
+      var p=rgb(a),q=rgb(b);
+      if(a===b||!p||!q) return function(k){return k<0.5?a:b;};
+      return function(k){
+        var v=[0,1,2].map(function(i){return Math.round(mix(p[i],q[i],k));});
+        var o=mix(p[3],q[3],k);
+        return o<1?'rgba('+v.join(',')+','+r2(o)+')':'rgb('+v.join(',')+')';
+      };
+    }
+    /* two strings that differ only in their numbers; null when they do not
+       match */
+    function inWords(a,b){
+      var x=a.match(NUM)||[],y=b.match(NUM)||[];
+      if(x.length!==y.length||a.replace(NUM,'#')!==b.replace(NUM,'#'))
+        return null;
+      var bits=b.split(NUM);
+      return function(k){
+        return bits.map(function(w,i){
+          return w+(i<y.length?r2(mix(+x[i],+y[i],k)):'');}).join('');};
+    }
+    var SIZE={x:1,y:1,width:1,height:1,cx:1,cy:1,r:1,rx:1,x1:1,x2:1,y1:1,
+      y2:1,'font-size':1,'stroke-width':1};
+    var FULL={opacity:1,'fill-opacity':1};
+    /* every attribute of one mark on its way to another of the same tag */
+    function between(a,b){
+      var out=[],still={};
+      Object.keys(Object.assign({},a,b)).forEach(function(n){
+        var x=a[n],y=b[n];
+        if(x===y){still[n]=y;return;}
+        if(FULL[n]||(SIZE[n]&&x!=null&&y!=null)){
+          x=x==null?1:n0(x);y=y==null?1:n0(y);
+          out.push([n,function(k){return r2(mix(x,y,k));}]);
+          return;
+        }
+        if((n==='fill'||n==='stroke')&&x!=null&&y!=null){
+          out.push([n,colour(x,y)]);return;}
+        var w=x!=null&&y!=null?inWords(x,y):null;
+        if(w) out.push([n,w]);
+        else out.push([n,function(k){return k<0.5?x:y;}]);
+      });
+      return {still:still,at:function(k){
+        var o={};
+        out.forEach(function(f){o[f[0]]=f[1](k);});
+        return o;}};
+    }
+    var items=[];
+    function put(m,cl,still,at){
+      var a={};
+      Object.keys(still).forEach(function(n){
+        if(still[n]!=null) a[n]=still[n];});
+      items.push({t:m,cl:cl,a:a,at:at});
+    }
+    /* as it is, coming or going: `when` is [from, to] */
+    function appear(m,when,more){
+      var full=m.a.opacity==null?1:n0(m.a.opacity);
+      put(m.t,m.cl,m.a,function(p){
+        var o=more?more(ease(p)):{};
+        o.opacity=r2(full*ramp(p,when[0],when[1]));
+        if(m.x!=null) o['#']=m.x;
+        return o;});
+    }
+    function fresh(m,more){appear(m,[0.5,1],more);}
+    function gone(m,more){appear(m,[0.45,0],more);}
+
+    /* ---- words ----
+       Two that differ only in their numbers count from one to the other
+       ("12" to "30", "Sales in 2010" to "Sales in 2020"). */
+    var WHOLE=/^-?\d+(?:\.\d+)?%?$/,TENS=/^-?\d(?:\.\d+)?e-?\d+$/,
+      FIG=/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g;
+    function figure(a,b){
+      var x=parseFloat(a.replace(/,/g,'')),y=parseFloat(b.replace(/,/g,''));
+      function dp(s){return (/\.(\d+)/.exec(s)||['',''])[1].length;}
+      var d=Math.max(dp(a),dp(b)),most=/,/.test(a+b);
+      return function(k){
+        if(k>=1||k<=0) return k<=0?a:b;
+        var s=mix(x,y,k).toFixed(d);
+        if(most) s=s.replace(/^(\d+)/,function(w){
+          return w.replace(/\B(?=(\d{3})+$)/g,',');});
+        while(b.charAt(0)==='0'&&s.length<b.length) s='0'+s;
+        return s;};
+    }
+    function count(a,b){
+      var pc=/%$/,ten=TENS.test(a)+TENS.test(b);
+      /* "4e9" counts as the number it is, not a figure at a time */
+      if(ten&&isFinite(a)&&isFinite(b)) return function(k){
+        if(k<=0||k>=1) return k<=0?a:b;
+        var v=Number(mix(+a,+b,k).toPrecision(3)),n=Math.abs(v);
+        return n&&(ten>1||n>=1e8||n<1e-5)
+          ?v.toExponential().replace('e+','e'):String(v);};
+      if(WHOLE.test(a)&&WHOLE.test(b)&&pc.test(a)===pc.test(b)){
+        var f=figure(a.replace(pc,''),b.replace(pc,''));
+        return function(k){return f(k)+(pc.test(b)?'%':'');};
+      }
+      var x=a.match(FIG)||[],y=b.match(FIG)||[],bits=b.split(FIG);
+      if(!y.length||a.split(FIG).join('\u0001')!==bits.join('\u0001'))
+        return null;
+      var fs=y.map(function(w,i){return figure(x[i],w);});
+      return function(k){
+        return bits.map(function(w,i){return w+(fs[i]?fs[i](k):'');})
+          .join('');};
+    }
+    function words(a,b){
+      var said=a.x===b.x?function(){return b.x;}:count(a.x,b.x);
+      var held=(a.a['text-anchor']||'')===(b.a['text-anchor']||'')
+        &&!!a.a.transform===!!b.a.transform;
+      /* in a run there is no time to fade */
+      if(flow&&held&&!said) said=function(k){return k<0.5?a.x:b.x;};
+      if(!said||!held){
+        /* the first is gone before the second is there: two words in one
+           place cannot be read */
+        gone(a);fresh(b);return;
+      }
+      var w=between(a.a,b.a);
+      put('text',b.cl,w.still,function(p){
+        var k=ease(p),o=w.at(k);
+        o['#']=said(k);
+        return o;});
+    }
+
+    /* ---- the axes ----
+       A value of an axis has a place on both drawings, whether or not it is
+       written there: the others say where. So a new tick slides in from
+       where it would have been, and an old one out to where it would be. */
+    function axis(X,kind){
+      var on=X.marks.filter(function(m){
+        return m.m===kind&&m.v!=null&&isFinite(+m.v);});
+      if(on.length<2) return null;
+      var g=kind==='g',p=on[0].a,q=on[on.length-1].a;
+      var side=g?p.x1===p.x2:Math.abs(n0(p.x)-n0(q.x))
+        >Math.abs(n0(p.y)-n0(q.y));
+      var n=g?(side?'x1':'y1'):(side?'x':'y');
+      var log=(X.log||'').indexOf(kind==='x'?'x':'y')>=0;
+      function V(v){return log?Math.log(v>0?v:1e-12):+v;}
+      var v0=V(on[0].v),v1=V(on[on.length-1].v),a0=n0(p[n]),a1=n0(q[n]);
+      var lo=Math.min(a0,a1)-14,hi=Math.max(a0,a1)+14;
+      function on2(v){
+        return v1===v0?a0:Math.max(lo,Math.min(hi,
+          a0+(v-v0)/(v1-v0)*(a1-a0)));}
+      return {side:side,log:log,on:on2,at:function(v){return on2(V(v));},
+        of:function(p){return a1===a0?v0:v0+(p-a0)/(a1-a0)*(v1-v0);}};
+    }
+    var ax={};
+    ['g','y','y2','x'].forEach(function(k){
+      ax[k]=[axis(A,k),axis(B,k)];});
+    function tick(m,X){               /* X: the other drawing's axis */
+      var g=m.m==='g',f=ax[m.m],own=f[X?0:1],to=f[X];
+      if(!to||(own&&own.side!==to.side)) return null;
+      var ns=g?(to.side?['x1','x2']:['y1','y2']):[to.side?'x':'y'];
+      var there=to.at(m.v);
+      return function(k){
+        var o={};
+        ns.forEach(function(n){
+          o[n]=r2(X?mix(n0(m.a[n]),there,k):mix(there,n0(m.a[n]),k));});
+        return o;};
+    }
+    function turned(kind){
+      var f=ax[kind];
+      return !!(f&&f[0]&&f[1]&&f[0].side!==f[1].side);
+    }
+
+    /* ---- the mark of a value ----
+       A bar, a point or a slice, and any of them into any other. */
+    function arcD(q){
+      var cx=q[0],cy=q[1],r0=q[2],r=q[3],a0=q[4],a1=q[5];
+      a1=Math.min(a1,a0+0.99999*2*Math.PI);
+      function on(rr,t){
+        return r2(cx+rr*Math.cos(t))+' '+r2(cy+rr*Math.sin(t));}
+      var big=(a1-a0)>Math.PI?1:0;
+      return r0<0.05?'M'+r2(cx)+' '+r2(cy)+' L'+on(r,a0)+' A'+r2(r)+' '
+          +r2(r)+' 0 '+big+' 1 '+on(r,a1)+' Z'
+        :'M'+on(r,a0)+' A'+r2(r)+' '+r2(r)+' 0 '+big+' 1 '+on(r,a1)+' L'
+          +on(r0,a1)+' A'+r2(r0)+' '+r2(r0)+' 0 '+big+' 0 '+on(r0,a0)+' Z';
+    }
+    /* its outline, clockwise, its corners among the points */
+    function ring(m){
+      var a=m.a,out=[],i,n;
+      if(m.arc){
+        var q=m.arc;
+        n=Math.max(2,Math.ceil((q[5]-q[4])/0.16));
+        for(i=0;i<=n;i++){
+          var t=mix(q[4],q[5],i/n);
+          out.push([q[0]+q[3]*Math.cos(t),q[1]+q[3]*Math.sin(t)]);
+        }
+        if(q[2]<0.05) out.push([q[0],q[1]]);
+        else for(i=n;i>=0;i--){
+          t=mix(q[4],q[5],i/n);
+          out.push([q[0]+q[2]*Math.cos(t),q[1]+q[2]*Math.sin(t)]);
+        }
+        return out;
+      }
+      if(m.t==='circle'){
+        for(i=0;i<20;i++){
+          t=i/20*2*Math.PI;
+          out.push([n0(a.cx)+n0(a.r)*Math.cos(t),
+            n0(a.cy)+n0(a.r)*Math.sin(t)]);
+        }
+        return out;
+      }
+      var x=n0(a.x),y=n0(a.y),w=n0(a.width),h=n0(a.height);
+      return [[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+    }
+    /* the shorter outline is given points along its longest sides until it
+       has as many, and is turned to where the two lie closest */
+    function even(a,n){
+      a=a.slice();
+      while(a.length<n){
+        var big=-1,at=0;
+        for(var i=0;i<a.length;i++){
+          var q=a[(i+1)%a.length],d=Math.hypot(q[0]-a[i][0],q[1]-a[i][1]);
+          if(d>big){big=d;at=i;}
+        }
+        var e=a[(at+1)%a.length];
+        a.splice(at+1,0,[(a[at][0]+e[0])/2,(a[at][1]+e[1])/2]);
+      }
+      return a;
+    }
+    function outline(a,b){
+      var n=Math.max(a.length,b.length),best=Infinity,by=0;
+      a=even(a,n);b=even(b,n);
+      for(var o=0;o<n;o++){
+        var sum=0;
+        for(var i=0;i<n;i++){
+          var q=a[(i+o)%n];
+          sum-=q[0]*b[i][0]+q[1]*b[i][1];
+        }
+        if(sum<best){best=sum;by=o;}
+      }
+      return function(k){
+        return b.map(function(q,i){
+          var p=a[(i+by)%n];
+          return r2(mix(p[0],q[0],k))+','+r2(mix(p[1],q[1],k));}).join(' ');};
+    }
+    /* A bar the other drawing, X, does not have, as it would be there with
+       no length. It stands at the value it stands on; beside the bars of its
+       category where there are any (on them, in a pile), and else where the
+       category would come, so new ones arrive in step with the old. */
+    function flat(m,X){
+      var o=Object.assign({},m.a),D=X===A?B:A,j=X===A?1:0,side=!!m.side;
+      var pos=side?'y':'x',wide=side?'height':'width';
+      function there(f,p){          /* a value's position, on X's axis */
+        var own=f&&f[j],to=f&&f[1-j];
+        return own&&to&&own.side===to.side&&own.log===to.log
+          ?to.on(own.of(p)):p;}
+      if(m.z!=null){
+        o[side?'x':'y']=there(ax.g,m.z);o[side?'width':'height']=0;}
+      if(m.m==='h'){                /* a histogram's bin has values */
+        var x0=there(ax.x,n0(m.a.x)),x1=there(ax.x,n0(m.a.x)+n0(m.a.width));
+        o.x=x0;o.width=Math.max(0,x1-x0);
+        return o;
+      }
+      function bar(q){return q&&q.m==='v'&&q.t==='rect'&&!q.side===!side;}
+      var near=null,past=false,row=[],alone=null,w;
+      D.marks.forEach(function(q){
+        if(q===m){past=true;return;}
+        w=mate.get(q);
+        if(!bar(q)||!bar(w)) return;
+        if(q.c===m.c&&(!near||!past)) near=[q.a,w.a];
+        if(q.s!==m.s) return;
+        row.push([w.c,n0(w.a[pos])]);
+        o[wide]=w.a[wide];
+        alone=n0(w.a[pos])+(n0(m.a[pos])-n0(q.a[pos]))
+          *n0(w.a[wide])/(n0(q.a[wide])||1);
+      });
+      var at=spaced(row,(X===A?onA:onB)[m.c]);
+      if(at==null) at=alone;
+      if(at!=null) o[pos]=at;
+      else if(near){
+        var here=n0(m.a[pos]),by=n0(near[0][pos]);
+        w=near[1];
+        o[pos]=n0(w[pos])+(here>by+0.6?n0(w[wide]):0);
+        o[wide]=Math.abs(here-by)>0.6?0:w[wide];
+      } else o[wide]=m.a[wide];
+      return o;
+    }
+    /* the name of a category that only one of them writes, moving with it */
+    function named(m,X){
+      if(!/^c\d/.test(m.m)||turned('g')) return null;
+      var on=X.marks.filter(function(q){return q.m===m.m;});
+      if(on.length<2) return null;
+      var n=Math.abs(n0(on[0].a.x)-n0(on[1].a.x))<0.01?'y':'x';
+      var there=spaced(on.map(function(q){return [q.c,n0(q.a[n])];}),
+        (X===A?onA:onB)[m.c]),here=n0(m.a[n]);
+      if(there==null) return null;
+      return function(k){
+        var o={};
+        o[n]=r2(X===A?mix(there,here,k):mix(here,there,k));
+        return o;};
+    }
+    /* A bar onto its side. What is long draws in before what will be long
+       draws out: half way over they are blocks, none in another's way. */
+    function turn(a,b,cl){
+      var w=between(a.a,b.a),out=a.side?['x','width']:['y','height'];
+      put('rect',cl,w.still,function(p){
+        var o=w.at(ease(ramp(p,0.35,1))),first=w.at(ease(ramp(p,0,0.65)));
+        out.forEach(function(n){if(n in first) o[n]=first[n];});
+        return o;});
+    }
+    /* A bar into a slice: it swings to where the slice points while it
+       opens out. Both as what lies along the way they point and across it,
+       from where they stand. */
+    function limb(m){
+      var a=m.a,q=m.arc,n=16,far=[],low=[],x,y,w,h,dir,i;
+      if(q){
+        var half=(q[5]-q[4])/2;
+        for(i=0;i<=n;i++){
+          var d=half*(2*i/n-1);
+          far.push([q[3]*Math.cos(d),q[3]*Math.sin(d)]);
+          low.unshift([q[2]*Math.cos(d),q[2]*Math.sin(d)]);
+        }
+        return {x:q[0],y:q[1],dir:(q[4]+q[5])/2,p:far.concat(low)};
+      }
+      x=n0(a.x);y=n0(a.y);w=n0(a.width);h=n0(a.height);
+      var back=m.side?Math.abs(x+w-m.z)<Math.abs(x-m.z)
+        :Math.abs(y-m.z)<Math.abs(y+h-m.z);
+      dir=m.side?(back?Math.PI:0):(back?0.5:-0.5)*Math.PI;
+      var long=m.side?w:h,wide=m.side?h:w;
+      for(i=0;i<=n;i++){
+        far.push([long,wide*(i/n-0.5)]);low.unshift([0,wide*(i/n-0.5)]);}
+      return {x:m.side?(back?x+w:x):x+w/2,y:m.side?y+h/2:(back?y:y+h),
+        dir:dir,p:far.concat(low)};
+    }
+    function swing(a,b,cl){
+      var f=limb(a),t=limb(b),w=between({fill:a.a.fill},{fill:b.a.fill});
+      var by=(t.dir-f.dir)%(2*Math.PI);
+      if(by>Math.PI) by-=2*Math.PI;
+      if(by<-Math.PI) by+=2*Math.PI;
+      put('polygon',cl,w.still,function(p){
+        var k=ease(p),o=w.at(k),d=f.dir+by*k,c=Math.cos(d),s=Math.sin(d);
+        /* smaller half way, out of one another's way */
+        var x=mix(f.x,t.x,k),y=mix(f.y,t.y,k),z=1-2.2*k*(1-k);
+        o.points=f.p.map(function(q,i){
+          var l=z*mix(q[0],t.p[i][0],k),e=z*mix(q[1],t.p[i][1],k);
+          return r2(x+l*c-e*s)+','+r2(y+l*s+e*c);}).join(' ');
+        return o;});
+    }
+    function move(t,a,b,cl){
+      var w=between(a,b);
+      put(t,cl,w.still,function(p){return w.at(ease(p));});
+    }
+    /* where a slice is on a pie that does not have it: nothing wide, at the
+       end of the last slice before it that the pie does have */
+    function slit(m,X){
+      var at=-Math.PI/2,past=false,pie=null;
+      X.marks.forEach(function(q){
+        if(!q.arc||q.m!=='v'||q.s!==m.s) return;
+        if(q===m) past=true;
+        var w=mate.get(q);
+        if(!w||!w.arc) return;
+        pie=pie||w.arc;
+        if(!past) at=w.arc[5];
+      });
+      return pie?[pie[0],pie[1],pie[2],pie[3],at,at]:null;
+    }
+    function wedge(a,b,m,cl){
+      var w=between({fill:a.fill},{fill:b.fill});
+      put('path',cl,w.still,function(p){
+        var k=ease(p),o=w.at(k);
+        o.d=arcD(a.arc.map(function(v,i){return mix(v,b.arc[i],k);}));
+        return o;});
+    }
+
+    /* ---- lines, areas and bands ----
+       A point of one is the point of the other at its category. One that
+       only the second has starts on the line the first drew, between its
+       neighbours (or at its end, so a line with more to say grows out of
+       where it stopped), and one that only the first has ends on the
+       second's. */
+    function run(X,m,names){
+      var p=(m.a.points.match(NUM)||[]).map(Number),q=[],i;
+      for(i=0;i+1<p.length;i+=2) q.push([p[i],p[i+1]]);
+      var half=m.t==='polygon',n=half?q.length>>1:q.length;
+      return {top:q.slice(0,n),low:half?q.slice(n).reverse():null,
+        c:(m.on||[]).map(function(j){return names[j];})};
+    }
+    function follow(a,b){
+      var at={},all=[],used=0,last=-1,ok=true,hit=0,n,i,j;
+      a.c.forEach(function(c,q){at['$'+c]=q;});
+      var to=b.c.map(function(c){
+        var w=C['$'+c],q=w==null?null:at['$'+w];
+        if(q==null) return -1;
+        hit++;
+        if(q<=last) ok=false;
+        last=q;
+        return q;});
+      if(!hit||!ok){
+        /* nothing in common, or in another order: along the way */
+        n=Math.max(a.top.length,b.top.length);
+        for(i=0;i<n;i++) all.push([i/Math.max(1,n-1)*(a.top.length-1),
+          i/Math.max(1,n-1)*(b.top.length-1)]);
+      } else {
+        to.forEach(function(q,m2){
+          if(q>=0) while(used<q) all.push([used++,null]);
+          all.push([q<0?null:q,m2]);
+          if(q>=0) used=q+1;
+        });
+        while(used<a.top.length) all.push([used++,null]);
+        [0,1].forEach(function(e){
+          for(i=0;i<all.length;i++){
+            if(all[i][e]!=null) continue;
+            var p=i-1;
+            j=i;
+            while(j<all.length&&all[j][e]==null) j++;
+            for(var h=i;h<j;h++) all[h][e]=p<0?all[j][e]
+              :j>=all.length?all[p][e]
+              :mix(all[p][e],all[j][e],(h-p)/(j-p));
+            i=j;
+          }
+        });
+      }
+      function spot(l,f){
+        var lo=Math.max(0,Math.min(l.length-1,Math.floor(f))),
+          hi=Math.min(l.length-1,lo+1);
+        return [mix(l[lo][0],l[hi][0],f-lo),mix(l[lo][1],l[hi][1],f-lo)];
+      }
+      return all.map(function(q){
+        return {a:spot(a.top,q[0]),b:spot(b.top,q[1]),
+          la:spot(a.low||a.top,q[0]),lb:spot(b.low||b.top,q[1]),
+          ia:q[0],ib:q[1]};});
+    }
+    function pointsAt(list,half){
+      function s(p,q,k){return r2(mix(p[0],q[0],k))+','+r2(mix(p[1],q[1],k));}
+      return function(k){
+        var o=list.map(function(q){return s(q.a,q.b,k);});
+        if(half) o=o.concat(list.map(function(q){
+          return s(q.la,q.lb,k);}).reverse());
+        return o.join(' ');
+      };
+    }
+    /* a line where the other drawing has only the marks of its values: along
+       their tops, and an area down to where they stand. A line in parts has
+       each along those of its own points (`mine`: their names on X). */
+    function tops(X,s,names,mine){
+      var on=X.marks.filter(function(m){
+        return m.m==='v'&&m.s===s&&m.c!=null
+          &&(!mine||mine.indexOf(names[m.c])>=0);})
+        .sort(function(p,q){return p.c-q.c;});
+      if(on.length<2) return null;
+      var top=[],low=[];
+      on.forEach(function(m){
+        var a=m.a;
+        if(m.arc){
+          var t=(m.arc[4]+m.arc[5])/2,r=(m.arc[2]+m.arc[3])/2;
+          top.push([m.arc[0]+r*Math.cos(t),m.arc[1]+r*Math.sin(t)]);
+          low.push(top[top.length-1]);
+        } else if(m.t==='circle'){
+          top.push([n0(a.cx),n0(a.cy)]);low.push(top[top.length-1]);
+        } else {
+          var x=n0(a.x),y=n0(a.y),w=n0(a.width),h=n0(a.height),z=n0(m.z);
+          if(m.side){
+            top.push([Math.abs(x-z)<0.6?x+w:x,y+h/2]);low.push([z,y+h/2]);
+          } else {
+            top.push([x+w/2,Math.abs(y-z)<0.6?y+h:y]);low.push([x+w/2,z]);
+          }
+        }
+      });
+      return {top:top,low:low,c:on.map(function(m){return names[m.c];})};
+    }
+    function lineLen(q){
+      var n=0;
+      for(var i=1;i<q.length;i++) n+=Math.hypot(q[i][0]-q[i-1][0],
+        q[i][1]-q[i-1][1]);
+      return n;
+    }
+    /* where a point that only one drawing has is on the other one's line,
+       by kind of mark, series and category */
+    var starts={},ends={},drawn={};
+    function line(a,b){
+      var ra=run(A,a,ca),rb=run(B,b,cb),l=follow(ra,rb);
+      var half=b.t==='polygon',w=between(a.a,b.a),pts=pointsAt(l,half);
+      delete w.still.points;
+      if(a.m==='l') l.forEach(function(q){
+        var i=Math.round(q.ia),j=Math.round(q.ib);
+        if(Math.abs(q.ib-j)<1e-6) starts[b.s+'\u0002'+rb.c[j]]=q.a;
+        if(Math.abs(q.ia-i)<1e-6) ends[a.s+'\u0002'+ra.c[i]]=q.b;});
+      put(b.t,a.cl||b.cl,w.still,function(p){
+        var k=ease(p),o=w.at(k);
+        o.points=pts(k);
+        return o;});
+    }
+    function lineIn(m){
+      var s=S['$'+m.s],mine=run(B,m,cb),from=s==null?null:tops(A,s,ca,
+        m.m==='l'&&parts(B,m.s).length>1&&mine.c.map(function(n){
+          return C['$'+n];}));
+      var half=m.t==='polygon';
+      if(from){
+        var pts=pointsAt(follow(from,mine),half);
+        appear(m,[0.15,0.8],function(k){return {points:pts(k)};});
+      } else if(half){
+        var up=pointsAt(mine.top.map(function(q,i){
+          return {a:mine.low[i],b:q,la:mine.low[i],lb:mine.low[i]};}),true);
+        appear(m,[0,0.6],function(k){return {points:up(k)};});
+      } else {
+        /* a line of its own draws itself, and its points as it passes */
+        var len=Math.ceil(lineLen(mine.top))+1,sofar=0;
+        mine.top.forEach(function(q,i){
+          if(i) sofar+=lineLen([mine.top[i-1],q]);
+          drawn[m.s+'\u0002'+mine.c[i]]=sofar/len;});
+        put(m.t,m.cl,m.a,function(p){
+          return p>=1?{'stroke-dasharray':null,'stroke-dashoffset':null}
+            :{'stroke-dasharray':len+' '+len,
+              'stroke-dashoffset':r2(len*(1-ease(p)))};});
+      }
+    }
+    function lineOut(m){
+      var s=null;
+      Object.keys(S).forEach(function(n){if(S[n]===m.s) s=n.slice(1);});
+      var mine=run(A,m,ca),to=s==null?null:tops(B,s,cb,
+        m.m==='l'&&parts(A,m.s).length>1&&mine.c.map(function(n){
+          return back['$'+n];}));
+      if(!to){gone(m);return;}
+      /* read backwards, so its names are matched as a new line's are */
+      var keep=C;C=back;
+      var l=follow(to,mine).map(function(q){
+        return {a:q.b,b:q.a,la:q.lb,lb:q.la};});
+      C=keep;
+      var pts=pointsAt(l,m.t==='polygon');
+      appear(m,[0.7,0.1],function(k){return {points:pts(k)};});
+    }
+
+    /* ---- everything, in the second drawing's order ----
+       What is going stays on what it lay on, and is under what comes there.
+       Lines first: they say where a point with no partner starts and
+       ends. */
+    var L={l:1,a:1,b:1};
+    function pointIn(m){
+      var id=m.s+'\u0002'+cb[m.c],from=starts[id],late=drawn[id];
+      var r=n0(m.a.r),x=n0(m.a.cx),y=n0(m.a.cy);
+      put('circle',m.cl,m.a,function(p){
+        var k=ease(p);
+        if(late!=null) return {r:r2(r*ramp(k,late*0.94,late*0.94+0.06))};
+        return {r:r2(r*ramp(p,0.1,0.8)),
+          cx:from?r2(mix(from[0],x,k)):x,cy:from?r2(mix(from[1],y,k)):y};});
+    }
+    function pointOut(m){
+      var to=ends[m.s+'\u0002'+ca[m.c]],r=n0(m.a.r);
+      var x=n0(m.a.cx),y=n0(m.a.cy);
+      put('circle',m.cl,m.a,function(p){
+        var k=ease(p);
+        return {r:r2(r*ramp(p,0.9,0.2)),
+          cx:to?r2(mix(x,to[0],k)):x,cy:to?r2(mix(y,to[1],k)):y};});
+    }
+    function value(a,b){
+      var cl=(a||b).cl||(b||a).cl;
+      if(a&&b){
+        if(a.arc&&b.arc)
+          wedge({fill:a.a.fill,arc:a.arc},{fill:b.a.fill,arc:b.arc},b,cl);
+        else if(a.t==='rect'&&b.t==='rect'&&!a.side!==!b.side) turn(a,b,cl);
+        else if(a.t===b.t&&!a.arc) move(b.t,a.a,b.a,cl);
+        else if((a.arc||b.arc)&&a.t!=='circle'&&b.t!=='circle')
+          swing(a,b,cl);
+        else {
+          var w=between({fill:a.a.fill},{fill:b.a.fill}),
+            o=outline(ring(a),ring(b));
+          put('polygon',cl,w.still,function(p){
+            var k=ease(p),v=w.at(k);
+            v.points=o(k);
+            return v;});
+        }
+        return;
+      }
+      var m=a||b,q=null;
+      if(m.arc){
+        q=slit(m,a?A:B);
+        if(!q){if(a) gone(m); else fresh(m);return;}
+        var me={fill:m.a.fill,arc:m.arc},no={fill:m.a.fill,arc:q};
+        if(a) wedge(me,no,m,cl); else wedge(no,me,m,cl);
+      } else if(m.t==='circle'){
+        if(a) pointOut(m); else pointIn(m);
+      } else if(a) move(m.t,m.a,flat(m,B),cl);
+      else move(m.t,flat(m,A),m.a,cl);
+    }
+    function lines(fn){
+      var was=items;items=[];
+      B.marks.forEach(function(m){if(L[m.m]) fn(m,mate.get(m));});
+      var out=items;items=was;
+      return out;
+    }
+    var joined=lines(function(m,a){if(a) line(a,m);}),
+      came=lines(function(m,a){if(!a) lineIn(m);});
+    /* what goes, by the last mark of the plot before it that stays (an
+       axis's words and the key are not in the plot) */
+    var on=new Map(),low=null;
+    A.marks.forEach(function(m){
+      var b=mate.get(m);
+      if(b){
+        if(m.m==='n'||m.t!=='text'&&m.m!=='k'&&m.m!=='kp') low=b;
+        return;
+      }
+      if(!on.get(low)) on.set(low,[]);
+      items=on.get(low);
+      if(L[m.m]) lineOut(m);
+      else if(m.m==='v'||m.m==='h') value(m,null);
+      else gone(m,m.c==null?m.m&&ax[m.m]?tick(m,1):null:named(m,B));
+    });
+    items=on.get(null)||[];
+    B.marks.forEach(function(m){
+      var a=mate.get(m);
+      if(L[m.m]) items.push((a?joined:came).shift());
+      else if(m.m==='v'||m.m==='h') value(a,m);
+      else if(!a) fresh(m,m.c==null?m.m&&ax[m.m]?tick(m,0):null
+        :named(m,A));
+      else if(m.t==='text'&&!turned(m.m)) words(a,m);
+      else if(a.t===m.t&&!turned(m.m)) move(m.t,a.a,m.a,a.cl||m.cl);
+      else{gone(a);fresh(m);}
+      (on.get(m)||[]).forEach(function(q){items.push(q);});
+    });
+    return items;
+  }
+  /* ---- ...and drawn ----
+     `svgs` are the drawings it goes through (each may be a function that
+     makes it), the last of them in `el` and hidden while this plays over
+     it; `ms` how long each way takes, and `at` how far in it already is, so
+     that a slide drawn again half way goes on from there. At the end the
+     last drawing is shown as it was made, so a chart at rest is exactly
+     what chartSvg drew. */
+  function chartMorph(el,svgs,ms,at,TWEEN){
+    var doc=el.ownerDocument,W=doc.defaultView||window;
+    var NS='http://www.w3.org/2000/svg',last=svgs[svgs.length-1];
+    var pen=doc.createElement('canvas').getContext('2d');
+    function hue(c){                /* a colour by name, as its numbers */
+      if(!pen||!c||c==='none'||/^(#|rgb)/.test(c)) return c;
+      pen.fillStyle='#000';pen.fillStyle=c;
+      return pen.fillStyle;
+    }
+    function box(e){
+      return ['x','y','width','height'].map(function(k){
+        return +e.getAttribute(k)||0;});
+    }
+    function read(svg){
+      var X={cats:[],log:svg.getAttribute('data-log')||'',marks:[],clip:null};
+      try{X.cats=JSON.parse(svg.getAttribute('data-cats'))||[];}catch(e){}
+      function nums(v){return v?v.split(' ').map(Number):[];}
+      (function walk(host,s,cl){
+        [].forEach.call(host.childNodes,function(n){
+          var t=n.nodeName.toLowerCase(),m={t:t,cl:cl,s:s,a:{}};
+          if(!n.getAttribute) return;
+          if(t==='g'){walk(n,n.getAttribute('data-series')||s,cl);return;}
+          if(t==='svg'){X.clip=box(n);walk(n,s,1);return;}
+          [].forEach.call(n.attributes,function(q){
+            var k=q.name,v=q.value;
+            if(k.indexOf('data-')){
+              m.a[k]=(k==='fill'||k==='stroke')?hue(v):v;return;}
+            k=k.slice(5);
+            m[k]=(k==='arc'||k==='on')?nums(v)
+              :(k==='c'||k==='z'||k==='side')?+v:v;
+          });
+          if(t==='text') m.x=n.textContent;
+          X.marks.push(m);
+        });
+      })(svg,'',0);
+      return X;
+    }
+    var view=(last.getAttribute('viewBox')||'0 0 300 160').split(' ')
+      .map(Number);
+    var T=doc.createElementNS(NS,'svg'),live=null,seg=-1,over=false;
+    ['viewBox','class','preserveAspectRatio'].forEach(function(k){
+      T.setAttribute(k,last.getAttribute(k)||'');});
+    T.setAttribute('data-morph','1');
+    function drawing(i){
+      return typeof svgs[i]==='function'?svgs[i]():svgs[i];}
+    /* too many marks to move one by one: the first fades into the second */
+    function fade(a,b){
+      T.textContent='';
+      live={on:[a,b].map(function(svg,j){
+        var g=doc.createElementNS(NS,'g');
+        [].forEach.call(svg.childNodes,function(n){
+          g.appendChild(doc.importNode(n,true));});
+        T.appendChild(g);
+        return {n:g,was:{},at:function(p){return {opacity:j?p:1-p};}};
+      }),cuts:[],from:view,to:view};
+    }
+    function ready(i){
+      var a=drawing(i),b=drawing(i+1),A=read(a),B=read(b),cut=null;
+      if(A.marks.length+B.marks.length>5000){fade(a,b);return;}
+      T.textContent='';
+      live={on:[],cuts:[],from:A.clip||view,to:B.clip||view};
+      TWEEN(A,B,(i?1:0)+(i+2<svgs.length?2:0)).forEach(function(it){
+        var n=doc.createElementNS(NS,it.t);
+        Object.keys(it.a).forEach(function(k){n.setAttribute(k,it.a[k]);});
+        /* what was cut at the plot's edges is cut on the way too */
+        if(it.cl){
+          if(!cut){
+            cut=doc.createElementNS(NS,'svg');
+            cut.setAttribute('overflow','hidden');
+            T.appendChild(cut);live.cuts.push(cut);
+          }
+          cut.appendChild(n);
+        } else{cut=null;T.appendChild(n);}
+        live.on.push({n:n,at:it.at,was:{}});
+      });
+    }
+    function paint(p){
+      live.on.forEach(function(it){
+        var o=it.at(p);
+        Object.keys(o).forEach(function(k){
+          if(it.was[k]===o[k]) return;
+          it.was[k]=o[k];
+          if(k==='#') it.n.textContent=o[k];
+          else if(o[k]==null) it.n.removeAttribute(k);
+          else it.n.setAttribute(k,o[k]);
+        });
+      });
+      var c=live.from.map(function(v,i){return v+(live.to[i]-v)*p;});
+      live.cuts.forEach(function(e){
+        ['x','y','width','height'].forEach(function(k,i){
+          e.setAttribute(k,c[i]);});
+        e.setAttribute('viewBox',c.join(' '));
+      });
+    }
+    function end(){
+      if(over) return;
+      over=true;
+      last.style.display='';
+      if(T.parentNode) T.parentNode.removeChild(T);
+    }
+    var t0=W.performance.now()-(at||0);
+    function frame(){
+      if(over) return false;
+      var t=W.performance.now()-t0,i=0;
+      while(i<ms.length&&t>=ms[i]){t-=ms[i];i++;}
+      if(i>=ms.length){end();return false;}
+      if(i!==seg){seg=i;ready(i);}
+      paint(Math.max(0,t)/ms[i]);
+      return true;
+    }
+    function go(){
+      /* taken off the slide with what it was drawn on */
+      if(!T.isConnected){end();return;}
+      if(frame()) W.requestAnimationFrame(go);
+    }
+    try{
+      if(!frame()) return {end:end};
+    }catch(e){end();throw e;}
+    last.style.display='none';
+    el.insertBefore(T,last);
+    W.requestAnimationFrame(go);
+    /* a window nobody is looking at draws no frames, and has to come to the
+       end all the same */
+    W.setTimeout(end,ms.reduce(function(a,b){return a+b;},0)-(at||0)+200);
+    return {end:end};
+  }
+/* 47e-chart-code.js: steps written as JavaScript or Python, and what a
+   chart's say.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- Steps from code ----
+     The chart carries the code its steps came from (a.gen = {lang, src,
+     of}). The code is one function,
+
+       steps(chart)
+
+     given the chart and answering with the charts it goes through: how it
+     arrives, and then one for each click. A list among them plays through
+     in one click, or as the slide opens when it is the first. A chart says
+     only what is not as it was in the one before.
+
+     Like the code that moves an object (48g), it runs once, on Run, where a
+     code box's does, and what it said is kept: `states`, as if each step
+     had been made by hand (47c). So the show, an exported page and
+     PowerPoint have the charts and run nothing. The chart's own numbers
+     stay its own, whatever the code draws from them, so running it again is
+     always from those.
+
+     It is run beside the presentation's code boxes: what they have made is
+     there by name, and Python reads the data folder.
+
+     An equation's and a shape's steps are made in the same way. What is
+     different about a kind is in one place, for a chart CHC_CHART and for
+     the others in 47i-item-code.js:
+
+       one, a, all    what it is called: chart, a chart, charts
+       give(a)        what steps() is given
+       next(was, st, base, given)   the next one in full: `st` is what the
+                      code said of it, `was` the one before
+       size(v)        how much of a file it is
+       eg, hint, ref  its examples, what an empty box shows (JavaScript,
+                      Python), and what is said under it
+       tex            1 for one whose steps may be bare words */
+  function chcKind(a){
+    return a.k==='chart'?CHC_CHART:isMaths(a)?ICD_EQ:ICD_SHP;}
+
+  /* ---- What it is given, and run with (pure: tests/test_chart_code.py) */
+  var CHC_MARK='@@junoview-chart:',CHC_MOST=600,CHC_NUMS=200000;
+  var CHC_TYPES={column:'bar',barh:'hbar',donut:'doughnut',
+    histogram:'hist',boxplot:'box',points:'scatter'};
+  var CHC_KEYS=('type x y title xlabel ylabel xlim ylim xlog ylog stack '
+    +'labels legend colors hide bins seconds after').split(' ');
+  /* a series' names, a second one of the same name told from the first */
+  function chcNames(list){
+    var had={};
+    return (list||[]).map(function(se,i){
+      var n=String((se&&se.name)||('Series '+(i+1)));
+      had['$'+n]=(had['$'+n]||0)+1;
+      return had['$'+n]>1?n+' ('+had['$'+n]+')':n;});
+  }
+  /* The chart as its code has it. Every key is there, so that a step which
+     is `chart` again is the chart as it began. */
+  function chcGive(a){
+    var d=chartParse(a),nm=chcNames(a.series),y={},own={},hid=[];
+    (a.series||[]).forEach(function(se,i){
+      own[nm[i]]=seriesOwn(se,i)?se.color:null;
+      if(se&&se.hide) hid.push(nm[i]);
+      else y[nm[i]]=chartParse({ct:a.ct,series:[se||{}]}).series
+        .map(function(q){return q.ys;})[0]||[];});
+    return {type:chartKind(a),
+      x:d.cats.every(function(c){return String(+c)===c;})
+        ?d.cats.map(Number):d.cats,
+      y:y,title:String(a.title||''),xlabel:d.xlab,ylabel:d.ylab,
+      xlim:[d.xmin,d.xmax],ylim:[d.ymin,d.ymax],xlog:d.xlog,ylog:!!a.ylog,
+      stack:a.stack==='pct'?'percent':!!a.stack,labels:d.labels,
+      legend:chartLegendNow(a,Object.keys(y).length)||false,
+      colors:own,hide:hid,bins:d.bins};
+  }
+  /* What is run after the code. It asks steps() and prints the answer as
+     JSON on a line of its own. The name is taken away again: these boxes
+     share theirs, and one that forgot to write steps() would find the last
+     one's. */
+  var CHC_JS=[
+    ';(function(J){',
+    'var f=typeof steps==="function"?steps:null;',
+    'try{self.steps=undefined;}catch(e){}',
+    'if(!f) throw new Error(J.ask);',
+    'function plain(k,v){',
+    '  if(typeof v==="bigint") return J.tex?String(v):Number(v);',
+    '  if(v instanceof Map) return Object.fromEntries(v);',
+    '  if(v instanceof Set||ArrayBuffer.isView(v)) return Array.from(v);',
+    '  return v;}',
+    'return Promise.resolve(f(J.it)).then(function(v){',
+    '  console.log(J.mark+JSON.stringify(v===undefined?null:v,plain));});',
+    '})('].join('\n');
+  var CHC_PY=[
+    'def _jv_steps(J):',
+    '    import json, math, sys',
+    '    g = globals()',
+    '    f = g.pop("steps", None)',
+    '    g.pop("_jv_steps", None)',
+    '    if not callable(f):',
+    '        raise NameError(J["ask"])',
+    '    class Given(dict):',
+    '        def __getattr__(self, k):',
+    '            if k in self:',
+    '                return self[k]',
+    '            raise AttributeError("%s has no %r" % (J["a"], k))',
+    '    def plain(v):',
+    /* (SymPy's, and whatever else a notebook shows as LaTeX) */
+    '        if J["tex"] and hasattr(v, "_repr_latex_"):',
+    '            return v._repr_latex_() or str(v)',
+    '        if v is None or isinstance(v, (bool, int, str)):',
+    '            return v',
+    '        if isinstance(v, float):',
+    '            return v if math.isfinite(v) else None',
+    '        if isinstance(v, dict) or hasattr(v, "columns"):',
+    '            return {str(k): plain(w) for k, w in v.items()}',
+    '        if hasattr(v, "isoformat"):',
+    '            return v.isoformat()',
+    '        if getattr(getattr(v, "dtype", None), "kind", "") == "M":',
+    '            return [str(w) for w in v]',
+    '        if hasattr(v, "tolist"):',
+    '            return plain(v.tolist())',
+    '        if hasattr(v, "__iter__"):',
+    '            return [plain(w) for w in v]',
+    '        try:',
+    '            return plain(float(v))',
+    '        except (TypeError, ValueError):',
+    '            return str(v)',
+    '    it = J["it"]',
+    '    ans = json.dumps(plain(f(Given(it) if isinstance(it, dict) else it)))',
+    '    getattr(sys.stdout, "whole", print)(chr(10) + J["mark"] + ans)',
+    '_jv_steps(__import__("json").loads('].join('\n');
+  function chcProgram(lang,src,given,K){
+    K=K||CHC_CHART;
+    var py=lang==='python',j={mark:CHC_MARK,it:given,a:K.a,tex:K.tex|0,
+      ask:'Write a function called steps: '+K.hint[py?1:0]};
+    return String(src)+'\n\n'+(py
+      ?CHC_PY+JSON.stringify(JSON.stringify(j))+'))'
+      :CHC_JS+JSON.stringify(j)+');');
+  }
+
+  /* ---- What it answered ----
+     {views, how}, as chsPut takes them: every chart in full, and how each
+     comes. Whatever the code printed is only ever read as words, numbers
+     and yes or no. An answer that will not do is an Error that says which
+     chart and why: a slip must not draw a chart that looks right. `base`
+     is the object by itself, `given` what the code had of it. */
+  function chcRead(ans,base,given){
+    var K=chcKind(base);
+    if(ans!=null&&!Array.isArray(ans)&&(typeof ans==='object'||K.tex))
+      ans=[ans];
+    if(!Array.isArray(ans)) throw new Error('steps() returned '
+      +(ans==null?'nothing':JSON.stringify(ans))+'. Return a list of '
+      +K.all);
+    var flat=[],views=[],how=[],nums=0,was=base;
+    ans.forEach(function(e){
+      var run=Array.isArray(e)?e:[e];
+      run.forEach(function(st,i){
+        flat.push({st:st,at:i,n:run.length,open:!flat.length||(i>0
+          &&flat[flat.length-1].open)});});});
+    if(!flat.length) throw new Error('steps() returned no '+K.all);
+    if(flat.length>CHC_MOST) throw new Error('steps() returned '+flat.length
+      +' '+K.all+'. '+chcCap(K.a)+' keeps at most '+CHC_MOST);
+    flat.forEach(function(f,i){
+      var v;
+      try{v=K.next(was,f.st,base,given);}
+      catch(e){throw new Error(chcCap(K.one)+' '+(i+1)+': '+e.message);}
+      nums+=K.size(v);
+      if(nums>CHC_NUMS) throw new Error('That is more than '
+        +CHC_NUMS.toLocaleString('en-US')+(K.tex?' letters':' numbers')
+        +' for the file to carry. Return fewer '+K.all+(K.tex?''
+          :', or '+K.all+' with fewer points'));
+      var h={},sec=chcNum((f.st||{}).seconds),aft=chcNum((f.st||{}).after);
+      /* a run with no times of its own takes about four seconds */
+      if(sec==null) sec=Math.max(0.03,Math.min(1,4/(f.n-(f.open?1:0)||1)));
+      if(sec!=null&&sec!==1) h.dur=+Math.max(0.03,Math.min(30,sec)).toFixed(3);
+      if(f.at&&!(f.open&&f.at===1)) h.on=1;
+      else if(f.at) h.after=0.1;       /* the first run starts by itself */
+      else if(aft>0) h.after=aft;
+      views.push(v);how.push(h);was=v;
+    });
+    return {views:views,how:how};
+  }
+  function chcNum(v){
+    return typeof v==='number'&&isFinite(v)?v:null;}
+  function chcCap(t){return t.charAt(0).toUpperCase()+t.slice(1);}
+  /* one chart, out of the one before it and what is said of it */
+  function chcChart(was,st){
+    if(!st||typeof st!=='object'||Array.isArray(st))
+      throw new Error('this is '+JSON.stringify(st)+', not a chart such as '
+        +'{type: "line"}');
+    var v={};
+    CHS_KEYS.forEach(function(k){if(was[k]!=null) v[k]=was[k];});
+    v.series=(v.series||[]).map(function(se){return Object.assign({},se);});
+    Object.keys(st).forEach(function(k){
+      if(CHC_KEYS.indexOf(k)<0) throw new Error('"'+k+'" is not something a '
+        +'chart has. It can have '+CHC_KEYS.join(', '));});
+    function has(k){return st[k]!==undefined;}
+    function put(k,val){if(val) v[k]=val; else delete v[k];}
+    function word(x){return x==null?'':String(x).slice(0,500);}
+    function names(l){return (Array.isArray(l)?l:l==null||l===false?[]:[l])
+      .map(String);}
+    if(has('type')){
+      var ty=word(st.type).toLowerCase();
+      ty=CHC_TYPES[ty]||ty;
+      if(!CHART_GALLERY.some(function(g){return g[1]===ty;}))
+        throw new Error('there is no chart type "'+st.type+'". There are '
+          +CHART_GALLERY.map(function(g){return g[1];}).filter(
+            function(g,i,l){return l.indexOf(g)===i;}).join(', '));
+      v.ct=ty;
+    }
+    if(has('stack')) put('stack',!st.stack?0
+      :/^(pct|percent|100%)$/.test(st.stack)?'pct':1);
+    [['title','title'],['xlabel','xlab'],['ylabel','ylab']].forEach(
+      function(k){if(has(k[0])) put(k[1],word(st[k[0]]));});
+    ['xlog','ylog','labels'].forEach(function(k){
+      if(has(k)) put(k,st[k]?1:0);});
+    ['x','y'].forEach(function(k){
+      if(!has(k+'lim')) return;
+      var l=st[k+'lim']||[null,null];
+      if(!Array.isArray(l)||l.length!==2) throw new Error(k+'lim is the '
+        +'lowest and the highest, such as [0, 10]');
+      ['min','max'].forEach(function(e,i){
+        delete v[k+e];
+        if(chcNum(l[i])!=null) v[k+e]=l[i];});});
+    if(has('bins')) put('bins',Math.max(0,Math.round(chcNum(st.bins)||0)));
+    /* the numbers */
+    var raw=chartRaw(v.ct||'bar'),
+      blank=raw||/^(line|scatter|waterfall)$/.test(v.ct);
+    var nm=chcNames(v.series),hid=has('hide')?names(st.hide):null;
+    if(has('x')){
+      if(!Array.isArray(st.x)) throw new Error('x is a list, one for each '
+        +'number of y');
+      v.cats=st.x.map(function(c){
+        return typeof c==='number'?String(+c.toPrecision(12))
+          :word(c).replace(/[T ]00:00:00(\.0+)?Z?$/,'');});
+    }
+    if(has('y')){
+      var y=st.y;
+      if(Array.isArray(y)){            /* one list is the one series' */
+        var at=v.series.map(function(se){return !se.hide;}).indexOf(true);
+        y={};y[at<0?'Value':nm[at]]=st.y;
+      }
+      if(!y||typeof y!=='object') throw new Error('y is a list of numbers, '
+        +'or one for each series by its name');
+      v.series.forEach(function(se,i){if(!(nm[i] in y)) se.hide=1;});
+      Object.keys(y).forEach(function(n){
+        var ys=y[n],i=nm.indexOf(n),se=v.series[i];
+        if(!Array.isArray(ys)) throw new Error('"'+n+'" is not a list of '
+          +'numbers');
+        ys=ys.map(function(q,j){
+          if(typeof q==='boolean') q=+q;
+          if(chcNum(q)!=null) return +q.toPrecision(8);
+          if(q==null&&blank) return null;
+          throw new Error('"'+n+'" has '+(q==null?'no number'
+            :JSON.stringify(q))+(v.cats&&v.cats[j]!=null&&!raw
+              ?' at '+v.cats[j]:' at place '+(j+1)));});
+        if(!se){v.series.push({name:n,ys:ys});nm.push(n);return;}
+        delete se.hide;
+        if(chsSame(ys,(se.ys||[]).map(function(q){
+          return typeof q==='number'?+q.toPrecision(8):q;}))) return;
+        delete se.err;delete se.band;
+        if((se.tot||[]).length!==ys.length) delete se.tot;
+        se.ys=ys;
+      });
+    }
+    if(hid){
+      hid.forEach(function(n){if(nm.indexOf(n)<0) throw new Error(
+        'it has no series "'+n+'" to hide');});
+      v.series.forEach(function(se,i){
+        if(hid.indexOf(nm[i])>=0) se.hide=1;
+        else if(!has('y')) delete se.hide;});
+    }
+    var on=v.series.filter(function(se){return !se.hide;});
+    if(!on.length) throw new Error('it has no numbers to draw');
+    if(raw){                           /* its rows are only numbered */
+      v.cats=[];
+      on.forEach(function(se){while(v.cats.length<se.ys.length)
+        v.cats.push(String(v.cats.length+1));});
+    } else on.forEach(function(se){
+      var n=(v.cats||[]).length;
+      if(se.ys.length!==n) throw new Error('"'+nm[v.series.indexOf(se)]
+        +'" has '+se.ys.length+' number'+(se.ys.length===1?'':'s')
+        +' and x has '+n);});
+    /* what is hidden must not name categories the rest does not have */
+    v.series.forEach(function(se){
+      if(se.hide&&(se.ys||[]).length>v.cats.length) se.ys=[];});
+    if(has('colors')){
+      var c=st.colors||{};
+      if(typeof c==='string') c=[c];
+      if(Array.isArray(c)) c=c.reduce(function(o,q,i){
+        if(on[i]) o[nm[v.series.indexOf(on[i])]]=q;
+        return o;},{});
+      Object.keys(c).forEach(function(n){
+        var se=v.series[nm.indexOf(n)];
+        if(!se) throw new Error('it has no series "'+n+'" to colour');
+        delete se.color;delete se.own;
+        if(c[n]){se.color=chcHue(String(c[n]));se.own=1;}
+      });
+    }
+    if(has('legend')){
+      var lg=st.legend===true?'bottom':st.legend||'';
+      if(!/^(none|top|right|bottom|left|inside)?$/.test(lg))
+        throw new Error('legend is top, right, bottom, left, inside or '
+          +'false');
+      chartLegendSet(v,on.length,lg==='none'?'':lg);
+    }
+    return v;
+  }
+  /* a colour as a deck keeps one: a deck colour by name, #rrggbb, or any
+     other the browser knows */
+  function chcHue(c){
+    if(/^(accent|warm|lift|calm|quiet)$/.test(c)) return '@'+c;
+    if(/^#[0-9a-f]{3}$/i.test(c)) c=c.replace(/[^#]/g,'$&$&');
+    if(/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase();
+    if(typeof document!=='undefined'){
+      var x=document.createElement('canvas').getContext('2d');
+      x.fillStyle='#000000';x.fillStyle=c;
+      var one=x.fillStyle;
+      x.fillStyle='#ffffff';x.fillStyle=c;
+      if(x.fillStyle===one&&/^#/.test(one)) return one;
+    }
+    throw new Error('"'+c+'" is not a colour');
+  }
+  /* the answer, on its chart. The first chart is the chart itself when it
+     is no different, and otherwise a step it arrives as. */
+  function chcPut(a,got){
+    stpOff(a);
+    var v=got.views,how=got.how,same=!Object.keys(chsDiff(a,v[0])).length;
+    if(same) chsPut(a,[a].concat(v.slice(1)),how);
+    else chsPut(a,[a].concat(v),[null].concat(how),1);
+  }
+  /* What its code and its numbers were at the last run, in a few letters.
+     Of an equation or a shape, what its steps change counts (`keys`, kept in
+     front): steps that say nothing of a place go along with one that is
+     moved, and are still right. `was`: the object as it was then. */
+  function chcMark(a,was,keys){
+    var chart=a.k==='chart',of=was||stpBare(a),g=chart?chcGive(of):null;
+    keys=chart?[]:keys||STP_KEYS.filter(function(q){
+      return chsOf(a).some(function(st){return st&&q in st;});});
+    var t=JSON.stringify([a.gen&&a.gen.lang,a.gen&&a.gen.src].concat(
+      chart?[g.x,g.y]:keys.map(function(q){return of[q];}))),h=5381;
+    for(var i=0;i<t.length;i++) h=((h*33)^t.charCodeAt(i))>>>0;
+    return keys.concat(h.toString(36)).join(' ');
+  }
+  function chcStale(a){
+    var of=a.gen&&a.gen.of;
+    return !!(of&&chsOf(a).length
+      &&of!==chcMark(a,null,String(of).split(' ').slice(0,-1)));}
+  /* ...which is said of it */
+  function chcStaleSays(a){
+    return 'Its code or '+(a.k==='chart'?'its numbers have'
+      :'the '+chcKind(a).one+' it starts from has')
+      +' changed since these steps were made. Run the code again to make '
+      +'them anew.';}
+
+  /* ---- Examples to start from ----
+     [id, name, what it does, JavaScript, Python]. They draw whatever chart
+     they are given. */
+  var CHC_EG=[
+    ['turn','Change type','The same numbers as another chart on each click',
+     ['// The charts it goes through: how it arrives, then one a click.',
+      '// What a chart leaves out is as it was in the one before.',
+      'function steps(chart) {',
+      '  return [',
+      '    chart,',
+      '    { type: \'line\' },',
+      '    { type: \'hbar\', title: \'The same numbers, on their side\' }',
+      '  ];','}'],
+     ['# The charts it goes through: how it arrives, then one a click.',
+      '# What a chart leaves out is as it was in the one before.',
+      'def steps(chart):',
+      '    return [',
+      '        chart,',
+      '        dict(type="line"),',
+      '        dict(type="hbar", title="The same numbers, on their side"),',
+      '    ]']],
+    ['grow','Build up','One point after another, on one click',
+     ['function steps(chart) {',
+      '  // the chart with only its first n points',
+      '  const first = n => {',
+      '    const y = {};',
+      '    for (const name in chart.y) y[name] = chart.y[name].slice(0, n);',
+      '    return { x: chart.x.slice(0, n), y: y };',
+      '  };',
+      '  const rest = [];',
+      '  for (let n = 2; n <= chart.x.length; n++) rest.push(first(n));',
+      '  // a list inside the list plays through on one click',
+      '  return [first(1), rest];','}'],
+     ['def steps(chart):',
+      '    # the chart with only its first n points',
+      '    def first(n):',
+      '        return dict(x=chart.x[:n],',
+      '                    y={name: ys[:n] for name, ys in chart.y.items()})','',
+      '    size = len(chart.x)',
+      '    # a list inside the list plays through on one click',
+      '    return [first(1), [first(n) for n in range(2, size + 1)]]']],
+    ['one','One at a time','Each series alone, and then all of them again',
+     ['function steps(chart) {',
+      '  // a series that y leaves out is hidden, and keeps its colour',
+      '  const alone = Object.keys(chart.y).map(name => ({',
+      '    title: name, y: { [name]: chart.y[name] }',
+      '  }));',
+      '  return [chart, ...alone, chart];','}'],
+     ['def steps(chart):',
+      '    # a series that y leaves out is hidden, and keeps its colour',
+      '    alone = [dict(title=name, y={name: ys})',
+      '             for name, ys in chart.y.items()]',
+      '    return [chart, *alone, chart]']],
+    ['race','Race','Running totals, the largest first, changing places',
+     ['function steps(chart) {',
+      '  // the totals so far, after the i-th category',
+      '  const at = i => {',
+      '    const sums = Object.keys(chart.y).map(name => [name,',
+      '      chart.y[name].slice(0, i + 1).reduce((a, b) => a + b, 0)]);',
+      '    sums.sort((a, b) => b[1] - a[1]);',
+      '    return {',
+      '      type: \'hbar\', labels: true, title: String(chart.x[i]),',
+      '      x: sums.map(s => s[0]), y: { Total: sums.map(s => s[1]) }',
+      '    };','  };',
+      '  const all = chart.x.map((_, i) => at(i));',
+      '  return [all[0], all.slice(1)];','}'],
+     ['def steps(chart):',
+      '    # the totals so far, after the i-th category',
+      '    def at(i):',
+      '        sums = {name: sum(ys[:i + 1]) for name, ys in chart.y.items()}',
+      '        order = sorted(sums, key=sums.get, reverse=True)',
+      '        return dict(type="hbar", labels=True, title=str(chart.x[i]),',
+      '                    x=order,',
+      '                    y=dict(Total=[sums[n] for n in order]))','',
+      '    every = [at(i) for i in range(len(chart.x))]',
+      '    return [every[0], every[1:]]']],
+    ['wave','Turn a dial','A curve from a formula, as a number in it changes',
+     ['// Nothing here comes from the chart: the curve is made of a formula',
+      'function steps(chart) {',
+      '  const x = Array.from({ length: 81 }, (_, i) => i / 10);',
+      '  const wave = k => ({',
+      '    type: \'line\', x: x, y: { wave: x.map(v => Math.sin(k * v)) },',
+      '    title: \'sin(kx), k = \' + k.toFixed(1), ylim: [-1, 1],',
+      '    legend: false',
+      '  });',
+      '  // from one k to another in ten small steps, on one click',
+      '  const turn = (a, b) => Array.from({ length: 10 },',
+      '    (_, i) => wave(a + (b - a) * (i + 1) / 10));',
+      '  return [wave(1), turn(1, 3), turn(3, 1)];','}'],
+     ['from math import sin','',
+      '# Nothing here comes from the chart: the curve is made of a formula',
+      'def steps(chart):',
+      '    x = [i / 10 for i in range(81)]','',
+      '    def wave(k):',
+      '        return dict(type="line", x=x,',
+      '                    y=dict(wave=[sin(k * v) for v in x]),',
+      '                    title=f"sin(kx), k = {k:.1f}", ylim=[-1, 1],',
+      '                    legend=False)','',
+      '    # from one k to another in ten small steps, on one click',
+      '    def turn(a, b):',
+      '        return [wave(a + (b - a) * i / 10) for i in range(1, 11)]','',
+      '    return [wave(1), turn(1, 3), turn(3, 1)]']],
+    ['sample','Samples','A histogram that fills up with random numbers',
+     ['function steps(chart) {',
+      '  // the mean of six random numbers, 2,000 times',
+      '  const mean = () => {',
+      '    let sum = 0;',
+      '    for (let i = 0; i < 6; i++) sum += Math.random();',
+      '    return sum / 6;',
+      '  };',
+      '  const all = Array.from({ length: 2000 }, mean);',
+      '  return [10, 100, 500, 2000].map(n => ({',
+      '    type: \'hist\', y: { Mean: all.slice(0, n) }, bins: 15,',
+      '    title: n + \' samples\', legend: false',
+      '  }));','}'],
+     ['from random import random','',
+      'def steps(chart):',
+      '    # the mean of six random numbers, 2,000 times',
+      '    every = [sum(random() for _ in range(6)) / 6',
+      '             for _ in range(2000)]',
+      '    return [dict(type="hist", y=dict(Mean=every[:n]), bins=15,',
+      '                 title=f"{n} samples", legend=False)',
+      '            for n in (10, 100, 500, 2000)]']]];
+  function chcSrc(g,lang){return g[lang==='python'?4:3].join('\n')+'\n';}
+  function chcIs(src,lang,K){
+    return K.eg.filter(function(g){
+      return chcSrc(g,lang).trim()===String(src||'').trim();})[0]||null;
+  }
+  var CHC_CHART={one:'chart',a:'a chart',all:'charts',
+    give:chcGive,next:chcChart,eg:CHC_EG,
+    size:function(v){return v.series.reduce(function(n,se){
+      return n+(se.ys||[]).length;},0);},
+    hint:['function steps(chart) { return [chart, { type: \'line\' }]; }',
+      'def steps(chart): return [chart, dict(type="line")]'],
+    ref:'A chart has any of <code>type</code>, '
+      +'<code>x</code>, <code>y</code> (a list, or one for each series by '
+      +'name), <code>title</code>, <code>xlabel</code>, <code>ylabel</code>, '
+      +'<code>xlim</code>, <code>ylim</code>, <code>xlog</code>, '
+      +'<code>ylog</code>, <code>stack</code> (or <code>"percent"</code>), '
+      +'<code>labels</code>, <code>legend</code>, <code>colors</code>, '
+      +'<code>hide</code> and <code>bins</code>. No number (<code>null'
+      +'</code>, <code>None</code>) is a gap in a line.'};
+
+  /* ---- Run ----
+     The run outlives the selection, so it names its object {s, sid, oid} and
+     looks it up again when it has something to write (cdmSlide). chcJob is
+     the last one, as cdmJob is. */
+  var chcJob=null;
+  function chcFor(s,a){
+    ensureOids(s);
+    return {s:s,sid:s.sid,oid:a.oid};}
+  function chcFind(w){
+    var s=cdmSlide(w);
+    return s&&(s.annots||[]).filter(function(a){
+      return a&&(a.k==='chart'||stpHas(a))&&a.oid===w.oid;})[0]||null;
+  }
+  function chcStop(){
+    var J=chcJob,R=J&&J.busy&&cbRunners[J.lang];
+    if(R&&R.jobs[J.id]) cbRunnerStop(R,J.id,'Stopped.');
+  }
+  function chcBusy(w){
+    return !!(chcJob&&chcJob.busy&&chcJob.w.oid===w.oid);}
+  function chcRun(w){
+    var a=chcFind(w); if(!a||!a.gen) return;
+    var lang=a.gen.lang==='python'?'python':'javascript';
+    var src=String(a.gen.src||''),K=chcKind(a),was=deep(stpBare(a)),
+      given=K.give(was);
+    chcStop();chsHalt();
+    var J=chcJob={w:w,lang:lang,busy:true,
+      t:lang==='python'?'Starting Python\u2026':'Running\u2026'};
+    function say(text){if(chcJob===J){J.t=text;chcPaintOut();}}
+    scrInitFor(lang);
+    var run=cbRunCode(lang,chcProgram(lang,src,given,K),function(){
+      say('Running\u2026');},cbNs(),say,lang==='python'?cbDataPrep:null);
+    J.id=run.id;
+    cdmRender(true);
+    run.done.then(chsThen(function(r){
+      var got=cdmSaid(r.out,CHC_MARK,src.split('\n').length),out=null;
+      J.busy=false;J.t=got.said;J.ok=false;
+      /* the object may have been changed, or taken away, while it ran */
+      var now=chcFind(w);
+      if(r.ok) try{out=chcRead(got.ans,stpBare(now||a),given);J.ok=true;}
+      catch(e){J.t+=(J.t?'\n':'')+e.message;}
+      if(out&&now&&now.gen&&now.gen.src===src){
+        /* numbers being typed for a step are of one about to go; for the
+           chart itself they are let be, and nothing plays over them */
+        var typed=chsTyped(now);
+        if(typed>0) chartDlgClose();
+        if(typeof histSettle==='function') histSettle();
+        chcPut(now,out);
+        now.gen.of=chcMark(now,was);
+        if(typed===0) chsOn[now.oid]=0; else delete chsOn[now.oid];
+        if(!J.t) J.t=chsClicks(now)?'Done. The '+K.all+' are kept with it, '
+          +'so presenting it runs no code.'
+          :'One '+K.one+', so there is nothing to click for. Return a list.';
+        markDirty();renderFilm();
+        if(typeof animRibbonSync==='function') animRibbonSync();
+        if(typeof animPaneSync==='function') animPaneSync();
+        if(mode==='edit'&&pres.slides[cur]===cdmSlide(w)){
+          if(typed!==0&&chsClicks(now)&&chsPicked(now)) chsPlayAll(now);
+          else{renderSlide();chsRedraw();}
+        }
+      } else if(now) markDirty();      /* its code is kept all the same */
+      chcPaintOut();
+    }));
+  }
+  function chcTake(w,src,lang){
+    var a=chcFind(w); if(!a) return;
+    if(typeof histSettle==='function') histSettle();
+    a.gen={lang:lang,src:src};
+    chcRun(w);
+  }
+
+  /* ---- In the code pane ----
+     The pane is the one that says how an object moves (48g). For one that
+     can have steps it has two halves, and this is the second. */
+  var chcOn={};                 /* which half, by the object's own name */
+  /* the one object it can be about */
+  function chcSel(t){
+    var a=chsSel(t);
+    return a&&chsNoun(a)!=='text'?a:null;}
+  /* is the pane on its steps? */
+  function chcHere(t){
+    var a=chcSel(t);
+    return !!a&&(a.oid in chcOn?chcOn[a.oid]:!!a.gen&&!cdmOf(a));
+  }
+  function chcOpen(){
+    var t=mopSel(),a=chcSel(t); if(!a) return;
+    ensureOids(t.s);
+    chcOn[a.oid]=true;
+    paneShow('cdmpane');
+    cdmRender(true);
+  }
+  function chcTabs(body,t){
+    if(!chcSel(t)) return;
+    var r=document.createElement('div'),here=chcHere(t);
+    r.className='cdm-lang';r.setAttribute('role','group');
+    r.setAttribute('aria-label','What the code says');
+    [['How it moves',false],['What it turns into',true]].forEach(
+      function(q){cfgChip(r,'',q[0],here===q[1],'',function(){
+        cdmFlush();
+        ensureOids(t.s);
+        chcOn[t.a.oid]=q[1];
+        cdmRender(true);});});
+    body.appendChild(r);
+  }
+  function chcRender(body,t){
+    var a=t.a,w=chcFor(t.s,a),had=a.gen,lang=cdmLang,K=chcKind(a);
+    function note(text,cls){
+      var p=document.createElement('p');p.className=cls||'scr-note';
+      p.innerHTML=text;body.appendChild(p);
+    }
+    cdmLangs(body,function(l){
+      cdmFlush();
+      cdmLang=l;
+      if(had&&had.lang!==l){
+        var g=chcIs(had.src,had.lang,K);
+        if(typeof histSettle==='function') histSettle();
+        had.lang=l;
+        if(g) had.src=chcSrc(g,l);
+        markDirty();
+      }
+      cdmRender(true);});
+    var h=document.createElement('div');h.className='cdm-h';
+    h.textContent='Start from an example';body.appendChild(h);
+    var eg=document.createElement('div');eg.className='cdm-eg';
+    var is=had?chcIs(had.src,lang,K):null;
+    K.eg.forEach(function(g){
+      cfgChip(eg,'',g[1],g===is,g[2],function(){
+        chcTake(w,chcSrc(g,lang),lang);});});
+    body.appendChild(eg);
+    if(!had){
+      note('Pick one and it plays on the slide, with its code here to '
+        +'change.'+(chsOf(a).length?' It takes the place of the steps this '
+          +K.one+' has now.':''));
+      return;
+    }
+    var acts=document.createElement('div');acts.className='scr-acts';
+    var run=scrBtn('play','Run','Run the code and play what the '+K.one
+      +' turns into (Shift+Enter while typing in it)',function(){
+      if(chcBusy(w)) chcStop(); else{cdmFlush();chcRun(w);}});
+    run.classList.add('scr-run');
+    acts.appendChild(run);
+    acts.appendChild(scrBtn('exit','Remove code','Take the code off. The '
+      +K.one+' keeps its steps, to change by hand',function(){
+      chcStop();
+      delete a.gen;
+      markDirty();chsRedraw();cdmRender(true);}));
+    body.appendChild(acts);
+    var st=document.createElement('div');st.className='cdm-lang chs-row';
+    st.setAttribute('role','group');st.setAttribute('aria-label','Steps');
+    body.appendChild(st);
+    chcChips();
+    var ed=scrTextarea({value:had.src,lang:lang,
+      label:'What it turns into, '+(lang==='python'?'Python':'JavaScript')
+        +' code',
+      hint:K.hint[lang==='python'?1:0],
+      keep:function(v){
+        var now=chcFind(w);
+        if(now&&now.gen) now.gen.src=v;
+        return !!(now&&now.gen);
+      },
+      key:function(e,box){cdmKey(e,box,function(){chcRun(w);});}});
+    ed.querySelector('.scr-ta').__cdmFor=chcKeyOf(a);
+    body.appendChild(ed);
+    var out=document.createElement('div');out.className='scr-out';
+    out.setAttribute('role','status');
+    body.appendChild(out);
+    chcPaintOut();
+    note('<code>'+/steps\(\w+\)/.exec(K.hint[0])[0]+'</code> returns the '
+      +K.all+' it goes through: how it arrives, then one for each click. A '
+      +'list inside the list plays through on one click. '+K.ref
+      +' <code>seconds</code> is how long the change takes, and <code>after'
+      +'</code> starts it by itself. What the code boxes have made is there '
+      +'by name, and Python can read the data folder.','cdm-ref');
+  }
+  /* the steps it has made, to look at each: the ones its own pane has; and
+     over them what it is called, by the step it arrives as */
+  function chcChips(){
+    var r=$('#cdmpane-body .chs-row'),t=mopSel(),a=chcSel(t);
+    if(!r) return;
+    r.textContent='';
+    if(!a) return;
+    $('#cdmpane-body .cdm-h').textContent=itemLabel(t.s,t.i);
+    chsChips(a,r,function(row,words,on,fn,tip,key){
+      var b=cfgChip(row,'',words,on,tip,fn);
+      b.setAttribute('data-ck',key);
+      return b;},chsFirst(a));
+  }
+  function chcKeyOf(a){return a.oid+':steps';}
+  function chcPaintOut(){
+    var t=mopSel(),a=chcSel(t);
+    if(!a||!chcHere(t)) return;
+    cdmShow(chcJob&&chcJob.w.oid===a.oid?chcJob:null);
+  }
+/* 47f-item-steps.js: an equation that turns into other equations, and a
+   shape into other shapes, a click at a time.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- The steps of an equation or a shape ----
+     They are kept as a chart's are (47c): `a.states` is what the object
+     turns into on its clicks, in order, an entry holds only what is
+     different from the step before it, and the same four keys say how it
+     comes.
+
+       {text:'$$ a = c - b $$'}                    the next line
+       {shape:'ellipse', x:60, fill:'#e07a9a'}     another shape, elsewhere
+
+     A step may change what the object looks like, what it says, and its
+     place, size and turn: STP_KEYS. Its name, when it arrives and leaves,
+     what it is tied to and the paths it moves along belong to the object.
+
+     How one is drawn turning into the next is 47g-item-morph.js. */
+  var STP_KEYS=('k shape adj rings x y w h rot flipH flipV op fill fillc '
+    +'grad fp color sw style shadow blend text html md maths size font b i u '
+    +'strike align list lh pspace paft ind arc bg bgc bgop bdc bw bds fh fit '
+    +'va ins ncol cgap nowrap tab mar tmar mind lcol lsz lstart txop chs tol '
+    +'tsh tgl').split(' ');
+  var STP_IS={};
+  STP_KEYS.forEach(function(k){STP_IS[k]=1;});
+  /* Can it have steps? Words that run on from page to page, a list of
+     references and a box with pages of its own cannot. */
+  function stpHas(a){
+    return !!a&&(a.k==='rect'||a.k==='text')&&!a.flow&&!a.bib
+      &&!(Array.isArray(a.pg)&&a.pg.length);
+  }
+  /* ...and is it one that is offered them? */
+  function stpCan(a){
+    return stpHas(a)&&(chsOf(a).length>0||isShp(a)||isMaths(a));}
+  function stpCopy(v){return v&&typeof v==='object'?deep(v):v;}
+  /* `v` made what the first `n` of these steps make of it. What it was made
+     from is not touched. */
+  function stpInto(v,states,n){
+    (states||[]).slice(0,n).forEach(function(d){
+      if(d&&typeof d==='object') Object.keys(d).forEach(function(q){
+        if(!STP_IS[q]) return;
+        if(q==='k'){if(d.k==='rect'||d.k==='text') v.k=d.k;}
+        else if(d[q]==null) delete v[q];
+        else v[q]=stpCopy(d[q]);
+      });
+    });
+    return v;
+  }
+
+  /* ---- Worn ----
+     Every tool of the editor changes the object it is given: a drag, the
+     Format pane, the equation editor. So on the slide an object is the step
+     that is lit. It has that step's values as its own, and
+
+       a.stp = {k: which step, was: what the object has by itself}
+
+     and whatever a tool changes then is changed in that step. A file never
+     has `stp`. An object in a slide or a deck is written as it is by itself
+     (stpJson), its keys in the order they had, and a step that was looked at
+     and not changed as it was: what undo and a save compare is then the same
+     text for the same object. */
+  function stpBare(a){           /* PURE. The object as a file has it */
+    var w=a&&a.stp;
+    if(!w) return a;
+    var out={},was=w.was||{},st=null,k=w.k|0;
+    Object.keys(was).forEach(function(q){
+      if(STP_IS[q]) out[q]=was[q];
+      else if(q in a) out[q]=a[q];});
+    Object.keys(a).forEach(function(q){
+      if(q!=='stp'&&!(q in was)&&!(STP_IS[q]&&w.was)) out[q]=a[q];});
+    if(w.was&&Array.isArray(out.states)) st=out.states[k-1];
+    if(!st||typeof st!=='object') return out;
+    var from=stpInto(Object.assign({},out),out.states,k-1),
+      made=stpInto(Object.assign({},from),[st],1);
+    if(!STP_KEYS.every(function(q){return chsSame(made[q],a[q]);})){
+      out.states=out.states.slice();
+      out.states[k-1]=Object.assign(stpHow(st),chsDiff(from,a));
+    }
+    return out;
+  }
+  function stpHow(st){           /* what an entry says of how it comes */
+    var o={};
+    Object.keys(st).forEach(function(q){if(!STP_IS[q]) o[q]=st[q];});
+    return o;
+  }
+  /* The object by itself again, in place. A step's entry stays the same
+     object: the pane's boxes for how it comes hold on to it. */
+  function stpOff(a){
+    if(!a||!a.stp) return a;
+    var b=stpBare(a),st=a.states,k=(a.stp.k|0)-1;
+    if(b.states!==st){
+      var e=st[k],now=b.states[k];
+      Object.keys(e).forEach(function(q){delete e[q];});
+      Object.assign(e,now);
+      b.states=st;
+    }
+    Object.keys(a).forEach(function(q){delete a[q];});
+    delete a.toJSON;
+    return Object.assign(a,b);
+  }
+  /* The object as its k-th step. One that is that step already is left as
+     it is, with what has been changed since. */
+  function stpWear(a,k){
+    k=Math.min(k|0,chsOf(a).length);
+    if(a.stp&&a.stp.k===k&&a.stp.was&&a.toJSON===stpJson) return;
+    stpOff(a);
+    if(!(k>0)) return;
+    var was={};
+    Object.keys(a).forEach(function(q){
+      was[q]=STP_IS[q]?a[q]:0;
+      if(STP_IS[q]) a[q]=stpCopy(a[q]);});
+    stpInto(a,a.states,k);
+    a.stp={k:k,was:was};
+    Object.defineProperty(a,'toJSON',{value:stpJson,configurable:true,
+      writable:true,enumerable:false});
+  }
+  /* A copy of the object alone, deep(a), is of what is on the slide, for a
+     drag to go back to; in a slide or a deck it is the object by itself */
+  function stpJson(key){
+    return key===''||!this.stp?Object.assign({},this):stpBare(this);}
+  /* The object after `k` of its steps, with no steps of its own; 0 is what
+     it is by itself */
+  function stpAt(a,k){
+    var v=Object.assign({},stpBare(a)),st=v.states;
+    delete v.states;delete v.gen;delete v.stp;
+    stpWhose.set(v,stpOf(a));
+    return stpInto(v,Array.isArray(st)?st:[],Math.max(0,k|0));
+  }
+  /* ...and the one in the deck it is a step of: what is known of an object
+     by which it is, such as an equation's number, is known of that */
+  var stpWhose=new WeakMap();
+  function stpOf(a){return stpWhose.get(a)||a;}
+  /* `fn` with the object as its k-th step, whichever is on the slide */
+  function stpAs(a,k,fn){
+    var on=a.stp?a.stp.k:0;
+    stpWear(a,k);
+    try{return fn(a);}finally{stpWear(a,on);}
+  }
+  /* `fn` done to it at every step, for what is done to all there is on a
+     slide: a page of another shape, another corner to be measured from */
+  function stpEvery(a,fn){
+    var how=[null].concat(chsOf(stpOff(a))),all=chsAll(a);
+    all.forEach(fn);
+    chsPut(a,all,how,chsFirst(a));
+  }
+  /* PURE. Its words, and those of each step that has its own: [[step,
+     words]] */
+  function stpTexts(a){
+    var b=stpBare(a),out=[[0,String(b.text||'')]];
+    chsOf(b).forEach(function(st,i){
+      if(st&&st.text!=null) out.push([i+1,String(st.text)]);});
+    return out;
+  }
+  /* the object a small picture of its slide has: the one it arrives as */
+  function stpSeen(a){
+    return a&&a.k!=='chart'&&chsOf(a).length?stpAt(a,chsFirst(a)):a;}
+  /* ...and the slide, for a picture of it or its name */
+  function stpArrives(s){
+    var an=(s&&s.annots)||[];
+    return an.some(function(a){return stpSeen(a)!==a;})
+      ?Object.assign({},s,{annots:an.map(stpSeen)}):s;
+  }
+
+  /* Before a slide is drawn (paintAnnots): everything on it that has steps
+     becomes the one this drawing shows. On the stage it stays that, for the
+     tools; for any other picture of the slide it is put back afterwards. */
+  var stpLive=[];                /* [object, the layer it is drawn in] */
+  function stpDress(layer,s){
+    if(layer._alone) return;     /* stpDraw */
+    var here=!printAll&&!!stage&&stage.contains(layer),
+      list=(s&&s.annots)||[],back=[];
+    if(here) stpLive=stpLive.filter(function(q){
+      if(q[1]!==layer&&stage.contains(q[1])) return true;
+      if(q[1]!==layer||list.indexOf(q[0])<0) stpOff(q[0]);
+      return false;
+    });
+    list.forEach(function(a){
+      if(!a||a.k==='chart'||!(a.stp||a.states)) return;
+      var had=a.stp?a.stp.k:0,k=chsOf(a).length?chsNow(s,a,layer):0;
+      stpWear(a,k);
+      if(!here) back.push([a,had]);
+      else if(a.stp) stpLive.push([a,layer]);
+    });
+    layer._undress=back;
+  }
+  function stpUndress(layer){
+    var l=layer._undress||[];
+    layer._undress=null;
+    l.forEach(function(q){stpWear(q[0],q[1]);});
+  }
+  /* `fn`, with everything on the stage as the file has it: for what copies
+     values from one object to another by their names */
+  function stpBareFor(fn){
+    var on=stpLive.map(function(q){return [q[0],q[0].stp?q[0].stp.k:0];});
+    on.forEach(function(q){stpOff(q[0]);});
+    try{return fn();}
+    finally{on.forEach(function(q){stpWear(q[0],q[1]);});}
+  }
+
+  /* ---- Kept right ---- */
+  /* What a file has, made fit to be drawn (normPres) */
+  function stpNorm(a){
+    if(a.stp) stpOff(a);
+    if(a.k==='chart'||!Array.isArray(a.states)) return;
+    a.states.forEach(function(st){
+      if(!st||typeof st!=='object') return;
+      if(st.rings!=null){
+        var r=shbRingsNorm(st.rings);
+        if(r) st.rings=r; else delete st.rings;
+      }
+      if(st.fp) fpTidy(st);
+    });
+  }
+  /* A copy of the object put somewhere else goes there at every step */
+  function stpShift(a,dx,dy){
+    if(a.k==='chart') return;
+    chsOf(a).forEach(function(st){
+      if(!st) return;
+      if(typeof st.x==='number') st.x+=dx;
+      if(typeof st.y==='number') st.y+=dy;
+    });
+  }
+  /* A shape that is given words, or loses them, is another kind of object,
+     which has its height and its line under other names (shpWords, shpBare):
+     so have the steps after this one, as far as the next that is another
+     kind. `words`: is it given them. */
+  var STP_NAMES=[['h','fh'],['color','bdc'],['sw','bw'],['style','bds']];
+  function stpKind(a,words){
+    chsOf(a).slice(a.stp?a.stp.k:0).every(function(st){
+      if(!st||st.k) return !st;
+      STP_NAMES.forEach(function(p){
+        var from=p[words?0:1],to=p[words?1:0];
+        if(!(from in st)) return;
+        st[to]=st[from];delete st[from];
+      });
+      return true;
+    });
+  }
+
+  /* ---- In words ----
+     What a step does, for the lists of what happens on a click (chsSay) */
+  function stpSay(a,k){
+    var x=stpAt(a,k-1),y=stpAt(a,k),d=chsDiff(x,y),n=Object.keys(d);
+    function has(l){return n.some(function(q){return l.indexOf(q)>=0;});}
+    if(isShp(x)&&isShp(y)&&(x.shape||'rect')!==(y.shape||'rect'))
+      return 'Turns into: '+shpNameOf(y.shape||'rect').toLowerCase();
+    if(d.text!=null){
+      var t=String(d.text).replace(/\s+/g,' ').trim();
+      if(isMaths(y)) t=t.replace(/^\$+\s*|\s*\$+$/g,'');
+      if(t) return '\u201c'+(t.length>40?t.slice(0,39)+'\u2026':t)
+        +'\u201d';
+    }
+    if(!n.length) return 'No change yet';
+    if(has(['shape','adj','rings'])) return 'Another shape';
+    if(has(['x','y'])) return 'Moves';
+    if(has(['w','h','fh','size'])) return 'Another size';
+    return has(['rot'])&&n.length===1?'Turns':'A new look';
+  }
+
+  /* ---- In a .pptx ----
+     PowerPoint has nothing that turns one object into another. It gets each
+     step as an object of its own, the one before leaving on the click that
+     brings the next; a run's last is the one it gets (as chsPptx has it for
+     a chart). The slide's objects: [object, null], and [the object at a
+     step, what is said of it] for one that has any. */
+  function stpPptx(s,note){
+    var plan=flipPlan(s),out=[];
+    (s.annots||[]).forEach(function(a,i){
+      if(!a||a.k==='chart'||!chsOf(a).length){out.push([a,null]);return;}
+      var n=chsClicks(a),base=note.frame==null?plan.base[i]:null;
+      /* a page of a flip book has no clicks, and nor has a board */
+      function put(k,o){
+        var v=stpAt(a,k);
+        delete v.blend;o.i=i;o.k=k;out.push([v,o]);}
+      /* a picture of what is under it cannot be of each: not blended */
+      if(blendOf(a)) note.blend=(note.blend|0)+1;
+      if(!n||base==null){put(chsAfterClick(a,n),{});return;}
+      note.turns=(note.turns|0)+n;
+      var is=a.name||chsNoun(a).replace(/^./,function(c){
+        return c.toUpperCase();});
+      for(var k=0;k<=n;k++) put(chsAfterClick(a,k),{own:a.name,
+        name:is+', step '+(k+1)+' of '+(n+1),
+        cwIn:k?base+k-1:null,cwOut:k<n?base+k:null,
+        cwAfter:k?animAfterSec((chsOf(a)[chsGroups(a)[k-1][0]]||{}).after):0});
+    });
+    return out;
+  }
+  function stpPptxItem(it,st){   /* one of its items */
+    if(!it.name||it.name===st.own||it.name==='Equation')
+      it.name=st.name||it.name;
+    ['cwIn','cwOut','cwAfter'].forEach(function(q){
+      if(st[q]!=null) it[q]=st[q];});
+  }
+  /* A slide like `s` with these alone on it, each simply there: to draw an
+     object at one of its steps by itself */
+  function stpSheet(s,list){
+    return Object.assign({},s,{layout:'blank',annots:list.map(function(a){
+      var v=Object.assign({},a);
+      STP_STILL.forEach(function(q){delete v[q];});
+      stpWhose.set(v,stpOf(a));
+      return v;})});
+  }
+
+  /* ---- Drawn ----
+     The object at one of its steps, drawn by itself for the change to be
+     read off: beside its layer, in a layer of its own, by the renderer that
+     draws the slide. Null when it has an equation that is not typeset. */
+  var STP_STILL=('anim out paths focus motion mo fanim fb fbf fbm tie hide '
+    +'priv lock grp sync anch').split(' ');
+  function stpDraw(a,s,k,layer){
+    var sl=stpSheet(s,[stpAt(a,k)]),el=null,L=document.createElement('div');
+    var was=[mode,selAnnot,selSet,storyPaint];
+    L.className='annot-layer';L._alone=true;
+    L.style.visibility='hidden';L.style.pointerEvents='none';
+    layer.parentNode.insertBefore(L,layer.nextSibling);
+    try{
+      mode='view';selAnnot=null;selSet=[];storyPaint=true;
+      renderAnnots(L,sl);
+      el=L.querySelector('.an-item[data-idx="0"]');
+      if(el&&hasMaths(sl.annots[0])&&!el.querySelector('mjx-container')) el=null;
+    } finally {
+      mode=was[0];selAnnot=was[1];selSet=was[2];storyPaint=was[3];
+      L.remove();
+    }
+    if(el) el.removeAttribute('data-idx');
+    return el;
+  }
+  /* The change that ends as `el`, from the steps `ks` before it */
+  function stpRun(el,s,a,ks,ms,at){
+    try{
+      return itemMorph(el,ks.map(function(k){return function(){
+        return stpDrawFor(el,a,s,k);};}),ms,at,itemTween);
+    }catch(e){return null;}
+  }
+  /* `el` may be in the presenter's window, which is another page: its steps
+     are drawn in this one, on a slide of the same size out of sight */
+  function stpDrawFor(el,a,s,k){
+    var by=el.parentNode;
+    if(el.ownerDocument===document) return stpDraw(a,s,k,by);
+    var host=document.createElement('div'),
+      page=host.appendChild(document.createElement('div')),
+      layer=page.appendChild(document.createElement('div'));
+    host.className='jvp-slidehost';
+    host.style.cssText='position:fixed;left:-99999px;top:0';
+    page.className='slide slide-blank';
+    page.style.cssText='position:relative;width:'+by.offsetWidth+'px;height:'
+      +by.offsetHeight+'px';
+    layer.className='annot-layer';
+    document.body.appendChild(host);
+    try{slideContext(page,s);return stpDraw(a,s,k,layer);}
+    finally{host.remove();}
+  }
+  /* A frame of an exported page (chsMark): the drawings the object goes
+     through on its click, kept with it. One with an equation that is not
+     typeset yet gets them once it is (stpMarkLate). */
+  function stpMark(el,s,a,ks,ms){
+    var was=ks.map(function(k){return stpDraw(a,s,k,el.parentNode);});
+    el._stpWait=was.every(Boolean)?null:[s,a,ks,ms];
+    if(el._stpWait) return;
+    var t=document.createElement('template');
+    was.forEach(function(w){t.content.appendChild(w);});
+    el.appendChild(t);
+    el.setAttribute('data-jv-m',JSON.stringify(ms));
+  }
+  function stpMarkLate(root){
+    $$('.an-item',root).forEach(function(el){
+      if(el._stpWait) stpMark.apply(null,[el].concat(el._stpWait));});
+  }
+  /* Once a slide is drawn (the end of paintAnnots, when its words have their
+     size): the changes that are going on. What was kept from the last
+     drawing is still playing its own. */
+  function stpPlay(layer,s,kept){
+    if(layer._mopc) (s.annots||[]).forEach(function(a,i){
+      if(!a||a.k==='chart'||!a.stp||!chsClicks(a)) return;
+      var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
+      if(el&&!kept.has(el)) chsPlay(layer._mopc,s,a,i,el,a.stp.k);});
+  }
+/* 47g-item-morph.js: one drawing of an equation, or of a shape, turning into
+   another.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- One equation or shape into another ----
+     The object as it is drawn at one step goes in, and as it is drawn at
+     the next, and what comes out plays the way between them. An object is
+     its outline, if it has one, and its symbols: the letters, digits, signs
+     and rules of an equation, the words in a shape. The outline is bent
+     from the one into the other. A symbol that both have travels from its
+     old place to its new one; what only one has comes or goes with the
+     symbols it stood beside.
+
+     Which symbol is which is what they look like, not where they are (as
+     Manim's TransformMatchingTex has it), the longest run of them first, so
+     a term that crosses the equals sign is seen to cross it.
+
+     Both functions are carried into an exported page as text (htmlPlayer),
+     so each uses nothing from this closure, and has no "<" followed by "/".
+
+     itemTween is the arithmetic, on plain lists: a test calls it
+     (tests/test_item_steps.py). itemMorph reads the lists off the drawings
+     and draws them again a frame at a time.
+
+     A drawing is
+
+       {box: {x, y, l, t, w, h, r}, op, parts, leaves}
+
+     the box by its middle and its turn, and everything in it, its own left
+     and top too, measured from that middle, before the turn. `parts` is the
+     outline, as the pieces it is painted in: {r: [{p: [[x, y], ...], o: is
+     it open}], f: the fill's [r, g, b, a], l: the line's, sw, dash, j: [its
+     corners, how sharp they may be, its ends], x: is the fill a gradient, a
+     pattern or a picture, e: how far past the outline the fill is seen: a
+     box has it under all of its line, which may be clear or in dashes}. A
+     leaf is one symbol: {t: what it is, c: its kind (a letter, n digit, r
+     relation such as "=", o another sign, w word, l rule, b what is behind
+     words, m a list's bullet or number), x, y, w, h, col, op}.
+
+     `flow` is chartTween's: this change goes on from one before (1), one
+     goes on from it (2), or both (3). */
+  function itemTween(A,B,flow){
+    function mix(a,b,k){return a+(b-a)*k;}
+    function ramp(p,a,b){return Math.max(0,Math.min(1,(p-a)/(b-a)));}
+    function ease(p){
+      if(!flow) return p<0.5?4*p*p*p:1-Math.pow(2-2*p,3)/2;
+      var q=p*p,c=q*p;
+      return 3*q-2*c+(flow&1?c-2*q+p:0)+(flow&2?c-q:0);
+    }
+    /* between two colours; one that is not there is the other, clear */
+    function hue(a,b,k){
+      if(!a&&!b) return null;
+      a=a||[b[0],b[1],b[2],0];b=b||[a[0],a[1],a[2],0];
+      var al=mix(a[3],b[3],k);
+      return [0,1,2].map(function(i){
+        return al>0?mix(a[i]*a[3],b[i]*b[3],k)/al:b[i];}).concat(al);
+    }
+
+    /* ---- which symbol becomes which ----
+       As [which of a, which of b, the first pair of the run it is in]. */
+    function pairs(a,b){
+      var ia=[],ib=[],ma=[],mb=[];
+      a.forEach(function(q,i){(q.c==='m'?ma:ia).push(i);});
+      b.forEach(function(q,i){(q.c==='m'?mb:ib).push(i);});
+      var got=alike(ia.map(function(i){return a[i];}),
+        ib.map(function(i){return b[i];})).map(function(p){
+        return [ia[p[0]],ib[p[1]],p[2]];});
+      /* A bullet goes with the word after it. A number stays, whatever is
+         behind it now, and so does a bullet with new words. */
+      var by={},ua={},ub={};
+      got.forEach(function(p){by[p[0]]=p[1];});
+      [1,0].forEach(function(words){ma.forEach(function(i){
+        var j=mb.filter(function(j){
+          return !ub[j]&&a[i].t===b[j].t&&(!words||by[i+1]===j+1);})[0];
+        if(ua[i]||j==null) return;
+        ua[i]=ub[j]=1;got.push([i,j,got.length]);
+      });});
+      return got;
+    }
+    function alike(a,b){
+      var ua=[],ub=[],out=[],n={a:{},b:{}};
+      /* what a run of them is worth: "the" is a sign, as "+" is, and "="
+         is what the two sides of a line are read from */
+      function worth(q){
+        return q.c==='w'?(q.t.length>5?3:1):{a:3,r:3,n:2}[q.c]||1;}
+      a.forEach(function(q){n.a['$'+q.t]=(n.a['$'+q.t]||0)+1;});
+      b.forEach(function(q){n.b['$'+q.t]=(n.b['$'+q.t]||0)+1;});
+      function same(i,j){
+        return i<a.length&&j<b.length&&!ua[i]&&!ub[j]&&a[i].t===b[j].t;}
+      /* every run of symbols that both have and nothing has yet claimed */
+      function runs(){
+        var all=[],was=[],i,j;
+        for(i=0;i<a.length;i++){
+          var row=[];
+          for(j=0;j<b.length;j++){
+            row[j]=same(i,j)?((j&&was[j-1])||0)+1:0;
+            if(!row[j]||same(i+1,j+1)) continue;
+            var r={i:i-row[j]+1,j:j-row[j]+1,n:row[j],w:0};
+            for(var q=0;q<r.n;q++) r.w+=worth(a[r.i+q]);
+            r.far=Math.abs(r.i/a.length-r.j/b.length);
+            all.push(r);
+          }
+          was=row;
+        }
+        return all.sort(function(x,y){return y.w-x.w||x.far-y.far;});
+      }
+      function crosses(r){
+        return out.some(function(p){return (p[0]<r.i)!==(p[1]<r.j);});}
+      function every(r,fn){
+        for(var q=0;q<r.n;q++) if(!fn(r.i+q,r.j+q,q)) return false;
+        return true;}
+      function free(r){
+        return every(r,function(i,j){return !ua[i]&&!ub[j];});}
+      function only(i){
+        var t='$'+a[i].t;return n.a[t]===1&&n.b[t]===1;}
+      /* a sign or a digit by itself says little about where it came from:
+         it stays where it is among the rest, or is the only one there is */
+      function fits(r){
+        return r.w>=(r.n>1?4:3)||!crosses(r)||(r.n===1&&only(r.i));}
+      /* The heaviest run is taken, and then the heaviest of what is left.
+         What is left of a run weighs less than all of it did, so the runs
+         are counted again only when that could be the next one. */
+      function take(){
+        var some=false,least=0,past=[];
+        runs().some(function(r){
+          if(r.w<=least) return true;
+          if(!free(r)){least=r.w-1;return false;}
+          if(!fits(r)){
+            /* it may leave one that does */
+            if(r.n>1&&!every(r,function(i){return !only(i);})) past.push(r);
+            return false;
+          }
+          every(r,function(i,j,q){
+            ua[i]=ub[j]=1;
+            return out.push([i,j,out.length-q]);});
+          some=true;
+          return !past.every(free);
+        });
+        return some;
+      }
+      while(take());
+      return out;
+    }
+    function leaves(a,b){
+      var got=pairs(a,b),out=[],ofA={},ofB={},way={};
+      function dx(p){return b[p[1]].x-a[p[0]].x;}
+      function dy(p){return b[p[1]].y+b[p[1]].h/2-a[p[0]].y-a[p[0]].h/2;}
+      got.forEach(function(p){ofA[p[0]]=p;ofB[p[1]]=p;});
+      /* A run that changes sides with something goes round it: over it, or
+         under what goes over it. The one that ends higher goes over. */
+      function firsts(){
+        return got.filter(function(p,i){
+          return p[2]===i&&a[p[0]].c!=='m';});}
+      firsts().sort(function(p,q){
+        return Math.abs(dy(q))-Math.abs(dy(p))||Math.abs(dx(q))-Math.abs(dx(p));
+      }).forEach(function(p){
+        var met=firsts().filter(function(q){
+          return (p[0]<q[0])!==(p[1]<q[1]);}),up=dy(p)>b[p[1]].h/4?-1:1;
+        if(!met.some(function(q){return Math.abs(dx(q))<=Math.abs(dx(p));}))
+          return;
+        way[p[2]]=met.some(function(q){return way[q[2]]===up;})?-up:up;
+      });
+      got.forEach(function(p){
+        var u=a[p[0]],v=b[p[1]],rule=v.c==='l'||v.c==='b';
+        var up=way[p[2]]&&Math.abs(dy(p))<1.5*v.h
+          ?0.6*way[p[2]]*Math.max(u.h,v.h):0;
+        out.push({s:1,i:p[1],at:function(k){
+          var o={x:mix(u.x,v.x,k),
+            y:mix(u.y,v.y,k)-up*Math.sin(Math.PI*k),
+            sx:1,sy:1,op:mix(u.op,v.op,k),col:hue(u.col,v.col,k)};
+          if(rule){o.w=mix(u.w,v.w,k);o.h=mix(u.h,v.h,k);}
+          else {
+            if(u.w>0&&v.w>0) o.sx=mix(u.w/v.w,1,k);
+            if(u.h>0&&v.h>0) o.sy=mix(u.h/v.h,1,k);
+            /* one that is all height, or all width, keeps its shape */
+            if(!(u.w>0&&v.w>0)) o.sx=o.sy;
+          }
+          return o;
+        }});
+      });
+      /* what comes or goes keeps to the nearest symbol that stays; a word,
+         to the nearest on its line */
+      function beside(i,list,of){
+        var q=list[i],line=/[wmb]/.test(q.c);
+        function near(j){
+          return of[j]&&!(line&&Math.abs(list[j].y-q.y)>q.h/2)?of[j]:null;}
+        for(var d=1;d<list.length;d++){
+          var p=near(i-d)||near(i+d);
+          if(p) return [dx(p),dy(p)];
+        }
+        return [0,0];
+      }
+      function lone(list,of,s){
+        list.forEach(function(q,i){
+          if(of[i]) return;
+          var by=beside(i,list,of),rule=q.c==='l';
+          out.push({s:s,i:i,at:function(k,p){
+            var t=s?k-1:k,f=s?ramp(p,0.5,1):1-ramp(p,0,0.45);
+            var o={x:q.x+by[0]*t,y:q.y+by[1]*t,sx:1,sy:1,op:q.op*f,
+              col:q.col};
+            if(rule){           /* a rule is drawn from its middle out */
+              o.w=q.w*f;o.h=q.h;o.x+=(q.w-o.w)/2;o.op=f>0?q.op:0;}
+            return o;
+          }});
+        });
+      }
+      lone(a,ofA,0);lone(b,ofB,1);
+      return out;
+    }
+
+    /* ---- one outline into another ----
+       Two of as many points go point by point: a shape made longer, a
+       rectangle whose corners are rounded until it is an ellipse. Any other
+       two are walked round at an even pace, as they are in a square, from
+       the points that lie nearest each other, and every corner of either is
+       a point of what is drawn, so that each end is exactly the outline it
+       is. */
+    function area(p){
+      return p.reduce(function(n,a,i){
+        var b=p[(i+1)%p.length];return n+a[0]*b[1]-b[0]*a[1];},0)/2;}
+    function walk(p,shut,by){    /* [[x, y, how far along: 0 to 1], ...] */
+      var len=0,q=shut?p.concat([p[0]]):p,m=by||p;
+      if(shut) m=m.concat([m[0]]);
+      var out=q.map(function(a,i){
+        if(i) len+=Math.sqrt(Math.pow(m[i][0]-m[i-1][0],2)
+          +Math.pow(m[i][1]-m[i-1][1],2));
+        return [a[0],a[1],len];});
+      return out.map(function(a,i){
+        return [a[0],a[1],len?a[2]/len:i/(out.length-1||1)];});
+    }
+    function along(w,t,shut){
+      if(shut) t-=Math.floor(t);
+      var lo=0,hi=w.length-1;
+      while(hi-lo>1){var m=(lo+hi)>>1;if(w[m][2]<=t) lo=m;else hi=m;}
+      var a=w[lo],b=w[hi]||a,d=b[2]-a[2],k=d>0?ramp(t,a[2],b[2]):0;
+      return [mix(a[0],b[0],k),mix(a[1],b[1],k)];
+    }
+    /* there and back again: a line as an outline with nothing in it */
+    function round(p){
+      return p.concat(p.slice(1,-1).reverse());}
+    function flat(p){            /* in a box of its own, 1 by 1 */
+      var x=p.map(function(q){return q[0];}),y=p.map(function(q){return q[1];});
+      var l=Math.min.apply(null,x),t=Math.min.apply(null,y),
+        w=Math.max.apply(null,x)-l||1,h=Math.max.apply(null,y)-t||1;
+      return p.map(function(q){return [(q[0]-l)/w,(q[1]-t)/h];});
+    }
+    function ring(a,b){
+      var shut=!(a.o&&b.o),pa=a.p,pb=b.p,best=null,tries=[],i;
+      if(shut){
+        if(a.o) pa=round(pa);
+        if(b.o) pb=round(pb);
+        var turn=area(pa)*area(pb);
+        if(turn<0||a.o||b.o) tries.push([pb.slice().reverse()]);
+        if(turn>=0||a.o||b.o) tries.push([pb]);
+      } else tries=[[pb],[pb.slice().reverse()]];
+      if(pa.length===pb.length&&!a.o===!b.o){
+        var u=flat(pa),n=u.length;
+        tries.forEach(function(q){
+          var v=flat(q[0]);
+          for(i=0;i<(shut?n:1);i++){
+            var gap=0;
+            for(var j=0;j<n;j++) gap+=Math.pow(u[j][0]-v[(j+i)%n][0],2)
+              +Math.pow(u[j][1]-v[(j+i)%n][1],2);
+            if(!best||gap<best.gap-1e-9) best={gap:gap,p:q[0],u:i};
+          }
+        });
+        return {o:!shut,at:function(k){return pa.map(function(q,i){
+          var w=best.p[(i+best.u)%n];
+          return [mix(q[0],w[0],k),mix(q[1],w[1],k)];});}};
+      }
+      var fa=walk(flat(pa),shut),N=36;
+      tries.forEach(function(q){
+        var fb=walk(flat(q[0]),shut),from=[0];
+        if(shut){
+          fb.forEach(function(v){from.push(v[2]);});
+          for(i=1;i<N;i++) from.push(i/N);
+        }
+        from.forEach(function(u){
+          var far=0;
+          for(var j=0;j<N;j++){
+            var t=j/(shut?N:N-1),x=along(fa,t,shut),y=along(fb,t+u,shut);
+            far+=Math.pow(x[0]-y[0],2)+Math.pow(x[1]-y[1],2);
+          }
+          if(!best||far<best.far-1e-9) best={far:far,p:q[0],u:u};
+        });
+      });
+      var wa=walk(pa,shut,flat(pa)),wb=walk(best.p,shut,flat(best.p)),ts=[];
+      wa.forEach(function(v){ts.push(v[2]);});
+      wb.forEach(function(v){
+        var t=v[2]-best.u;ts.push(shut?t-Math.floor(t):t);});
+      ts.sort(function(x,y){return x-y;});
+      ts=ts.filter(function(t,i){return !i||t-ts[i-1]>1e-7;});
+      if(shut&&ts[ts.length-1]>1-1e-7) ts.pop();
+      var ends=ts.map(function(t){
+        return [along(wa,t,shut),along(wb,t+best.u,shut)];});
+      return {o:!shut,at:function(k){return ends.map(function(e){
+        return [mix(e[0][0],e[1][0],k),mix(e[0][1],e[1][1],k)];});}};
+    }
+    /* a ring only one of them has opens from its own middle, or closes to
+       it */
+    function alone(r,s){
+      var x=0,y=0,n=r.p.length;
+      r.p.forEach(function(q){x+=q[0]/n;y+=q[1]/n;});
+      return {o:r.o,at:function(k){
+        var g=s?k:1-k;
+        return r.p.map(function(q){
+          return [x+(q[0]-x)*g,y+(q[1]-y)*g];});}};
+    }
+    function size(r){var w=walk(r.p,!r.o),n=0;
+      w.forEach(function(q,i){if(i) n+=Math.sqrt(Math.pow(q[0]-w[i-1][0],2)
+        +Math.pow(q[1]-w[i-1][1],2));});
+      return n;}
+    function rings(a,b){
+      function big(l){return l.slice().sort(function(x,y){
+        return size(y)-size(x);});}
+      var p=big(a),q=big(b),out=[];
+      for(var i=0;i<Math.max(p.length,q.length);i++)
+        out.push(p[i]&&q[i]?ring(p[i],q[i]):p[i]?alone(p[i],0)
+          :alone(q[i],1));
+      return out;
+    }
+    function boxAt(k){
+      var a=A.box,b=B.box,d=((b.r-a.r)%360+540)%360-180,o={r:a.r+d*k};
+      ['x','y','l','t','w','h'].forEach(function(q){o[q]=mix(a[q],b[q],k);});
+      return o;
+    }
+    /* how solid a picture is that is `k` of what is seen, under a colour
+       that is the rest of it: the two are never both half gone */
+    function share(k,c){return k>0?k/(1-(c?c[3]:0)*(1-k)):0;}
+    function parts(a,b){
+      var left={a:a.slice(),b:b.slice()},out=[];
+      function pick(of){
+        var i=0;
+        while(left.a.filter(of).length&&left.b.filter(of).length&&i++<999){
+          var u=left.a.filter(of)[0],v=left.b.filter(of)[0];
+          left.a.splice(left.a.indexOf(u),1);
+          left.b.splice(left.b.indexOf(v),1);
+          both(u,v);
+        }
+      }
+      function both(u,v){
+        var g=rings(u.r,v.r);
+        out.push({a:a.indexOf(u),b:b.indexOf(v),at:function(k,p){
+          return {r:g.map(function(r){return {o:r.o,p:r.at(k)};}),
+            f:hue(u.x?null:u.f,v.x?null:v.f,k),l:hue(u.l,v.l,k),
+            sw:mix(u.l?u.sw:0,v.l?v.sw:0,k),e:mix(u.e||0,v.e||0,k),
+            dash:p<0.5?u.dash:v.dash,
+            j:p<0.5?u.j:v.j,op:1,
+            xa:u.x?share(1-k,v.x?null:v.f):0,
+            xb:v.x?share(k,u.x?null:u.f):0};
+        }});
+      }
+      function one(u,s){
+        var own=(s?B:A).box;
+        out.push({a:s?-1:a.indexOf(u),b:s?b.indexOf(u):-1,at:function(k,p){
+          var c=boxAt(k),sx=c.w/(own.w||1),sy=c.h/(own.h||1),
+            f=s?ramp(p,0.55,1):1-ramp(p,0,0.45);
+          return {r:u.r.map(function(r){return {o:r.o,p:r.p.map(function(q){
+              return [q[0]*sx,q[1]*sy];})};}),
+            f:u.x?null:u.f,l:u.l,sw:u.sw,e:u.e||0,dash:u.dash,j:u.j,op:f,
+            xa:!s&&u.x?1:0,xb:s&&u.x?1:0};
+        }});
+      }
+      pick(function(q){return !!(q.f||q.x);});    /* a face with a face */
+      pick(function(q){return !(q.f||q.x);});     /* a line with a line */
+      pick(function(){return true;});
+      left.a.forEach(function(u){one(u,0);});
+      left.b.forEach(function(u){one(u,1);});
+      /* in the order they are painted */
+      return out.sort(function(x,y){
+        return (x.b<0?x.a:x.b)-(y.b<0?y.a:y.b);});
+    }
+    return {ease:ease,box:boxAt,
+      op:function(k){return mix(A.op,B.op,k);},
+      parts:parts(A.parts||[],B.parts||[]),
+      leaves:leaves(A.leaves||[],B.leaves||[]),
+      pairs:pairs};
+  }
+
+  /* The drawing. `el` is the object as it comes to rest, on the slide
+     already; `olds` is what it was before, one for each change, each a
+     drawing of the object by itself or a function that gives one. `ms`: how
+     long each change takes. `at`: how far into them, milliseconds.
+
+     It is played in an overlay inside `el`, so that whatever moves, turns
+     or fades the object goes on doing it. The object is only hidden: when
+     the overlay is taken away it is there as it was. */
+  function itemMorph(el,olds,ms,at,TWEEN){
+    var doc=el.ownerDocument,W=doc.defaultView||window,layer=el.parentNode;
+    var NS='http://www.w3.org/2000/svg',MANY=420;
+    var pen=doc.createElement('canvas').getContext('2d');
+    function css(n){return W.getComputedStyle(n);}
+    function px(v){v=parseFloat(v);return isFinite(v)?v:0;}
+    function hue(c){             /* a colour as [r, g, b, a], or null */
+      c=String(c||'');
+      if(!c||c==='none'||c==='transparent'||/^url/.test(c)) return null;
+      var n=c.match(/-?[\d.]+(?:e-?\d+)?%?/g)||[],v=null;
+      if(/^rgb/.test(c)&&n.length>2) v=n.map(parseFloat);
+      else if(/^color\(srgb /.test(c)&&n.length>2)
+        v=n.map(function(q,i){return i<3?parseFloat(q)*255:parseFloat(q);});
+      else if(pen){
+        pen.clearRect(0,0,1,1);pen.fillStyle='#000';pen.fillStyle=c;
+        pen.fillRect(0,0,1,1);
+        var d=pen.getImageData(0,0,1,1).data;
+        v=[d[0],d[1],d[2],d[3]/255];
+      }
+      if(!v) return null;
+      if(v[3]==null) v[3]=1;
+      return v[3]>0?v.slice(0,4):null;
+    }
+    function rgba(c){
+      return 'rgba('+Math.round(c[0])+','+Math.round(c[1])+','
+        +Math.round(c[2])+','+(+c[3].toFixed(3))+')';}
+
+    /* ---- an outline, out of a path ---- */
+    function arc(x0,y0,rx,ry,tilt,big,way,x,y,put){
+      var f=tilt*Math.PI/180,c=Math.cos(f),s=Math.sin(f);
+      rx=Math.abs(rx);ry=Math.abs(ry);
+      if(!rx||!ry){put(x,y);return;}
+      var ux=(c*(x0-x)+s*(y0-y))/2,uy=(c*(y0-y)-s*(x0-x))/2;
+      var l=ux*ux/(rx*rx)+uy*uy/(ry*ry);
+      if(l>1){rx*=Math.sqrt(l);ry*=Math.sqrt(l);}
+      var q=Math.sqrt(Math.max(0,(rx*rx*ry*ry-rx*rx*uy*uy-ry*ry*ux*ux)
+        /(rx*rx*uy*uy+ry*ry*ux*ux||1)))*(big===way?-1:1);
+      var kx=q*rx*uy/ry,ky=-q*ry*ux/rx;
+      var a=Math.atan2((uy-ky)/ry,(ux-kx)/rx),
+        b=Math.atan2((-uy-ky)/ry,(-ux-kx)/rx),d=b-a;
+      if(way&&d<0) d+=2*Math.PI;
+      if(!way&&d>0) d-=2*Math.PI;
+      var n=Math.max(4,Math.ceil(Math.abs(d)*16));
+      for(var i=1;i<=n;i++){
+        var t=a+d*i/n,px2=kx+rx*Math.cos(t),py2=ky+ry*Math.sin(t);
+        put(c*px2-s*py2+(x0+x)/2,s*px2+c*py2+(y0+y)/2);
+      }
+    }
+    function rings(d){
+      var tok=String(d||'').match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g)
+        ||[],out=[],r=null,x=0,y=0,cmd='',i=0,last=null;
+      function put(a,b){
+        if(!r){r={p:[[x,y]],o:1};out.push(r);}
+        var z=r.p[r.p.length-1];
+        if(Math.abs(z[0]-a)+Math.abs(z[1]-b)>1e-6) r.p.push([a,b]);
+        x=a;y=b;
+      }
+      function bend(p){          /* a cubic, or a quadratic, from here */
+        var q=[[x,y]].concat(p),n=q.length-1,x0=q[n][0],y0=q[n][1];
+        for(var j=1;j<=36;j++){
+          var t=j/36,v=q;
+          for(var m=n;m>0;m--) v=v.slice(0,-1).map(function(a,h){
+            return [a[0]+(v[h+1][0]-a[0])*t,a[1]+(v[h+1][1]-a[1])*t];});
+          put(j===36?x0:v[0][0],j===36?y0:v[0][1]);
+        }
+      }
+      while(i<tok.length){
+        if(/[a-zA-Z]/.test(tok[i])) cmd=tok[i++];
+        else if(!cmd){i++;continue;}
+        var C=cmd.toUpperCase(),rel=cmd!==C;
+        if(C==='Z'){
+          if(r){
+            r.o=0;x=r.p[0][0];y=r.p[0][1];
+            var z=r.p[r.p.length-1];
+            if(r.p.length>1&&Math.abs(z[0]-x)+Math.abs(z[1]-y)<1e-6)
+              r.p.pop();
+          }
+          r=null;cmd='';last=null;continue;
+        }
+        var need={M:2,L:2,H:1,V:1,C:6,S:4,Q:4,T:2,A:7}[C];
+        if(!need||i+need>tok.length) break;
+        var v=tok.slice(i,i+need).map(Number),bx=rel?x:0,by=rel?y:0;
+        i+=need;
+        if(v.some(function(q){return !isFinite(q);})) break;
+        if(C==='A'){
+          arc(x,y,v[0],v[1],v[2],!!v[3],!!v[4],v[5]+bx,v[6]+by,put);
+          last=null;continue;
+        }
+        if(C==='H'){put(v[0]+bx,y);last=null;continue;}
+        if(C==='V'){put(x,v[0]+by);last=null;continue;}
+        var p=[];
+        for(var j=0;j<v.length;j+=2) p.push([v[j]+bx,v[j+1]+by]);
+        if(C==='M'){r=null;x=p[0][0];y=p[0][1];cmd=rel?'l':'L';last=null;}
+        else if(C==='L'){put(p[0][0],p[0][1]);last=null;}
+        else {
+          if(C==='S'||C==='T') p.unshift(last&&last[2]===(C==='S'?'C':'Q')
+            ?[2*x-last[0],2*y-last[1]]:[x,y]);
+          last=p[p.length-2].concat(C==='S'||C==='C'?'C':'Q');
+          bend(p);
+        }
+      }
+      return out.filter(function(q){return q.p.length>1;});
+    }
+    /* the outline of a CSS box, along the middle of its border: of as many
+       points whether its corners are square, round, or all there is */
+    function boxRing(w,h,rx,ry){
+      var x=w/2,y=h/2,p=[];
+      rx=Math.max(0,Math.min(rx,x));ry=Math.max(0,Math.min(ry,y));
+      [[x-rx,-y+ry,-90],[x-rx,y-ry,0],[-x+rx,y-ry,90],[-x+rx,-y+ry,180]]
+        .forEach(function(c){
+          for(var i=0;i<=20;i++){
+            var t=(c[2]+4.5*i)*Math.PI/180;
+            p.push([c[0]+rx*Math.cos(t),c[1]+ry*Math.sin(t)]);
+          }});
+      return p;
+    }
+
+    /* ---- a drawing, read ---- */
+    var FONT=['fontFamily','fontSize','fontStyle','fontWeight','fontVariant',
+      'fontStretch','fontFeatureSettings','letterSpacing','textTransform',
+      'textShadow','webkitTextStroke'];
+    function pin(n){             /* a symbol, taken out of its line */
+      n.removeAttribute('id');
+      n.style.position='absolute';n.style.left='0';n.style.top='0';
+      n.style.margin='0';n.style.transformOrigin='0 0';
+      n.style.whiteSpace='pre';
+      return n;
+    }
+    function inks(n,cs){
+      FONT.forEach(function(k){n.style[k]=cs[k];});
+      return n;
+    }
+    /* `E` as it stands in the layer at its own place, with nothing moving
+       or turning it */
+    function read(E){
+      var turn=/rotate\((-?[\d.]+)deg\)/.exec(E.style.transform||'');
+      var op=E.style.opacity===''?1:px(E.style.opacity);
+      E.classList.remove('an-morphing');
+      [].forEach.call(E.querySelectorAll('template,[data-morph]'),
+        function(n){n.remove();});
+      [['visibility','hidden'],['animation','none'],['transition','none'],
+        ['transform','none'],['rotate','none'],['scale','none'],
+        ['translate','none'],['margin','0'],['opacity','1']]
+        .forEach(function(q){E.style.setProperty(q[0],q[1],'important');});
+      layer.appendChild(E);
+      var out;
+      try{out=take(E,turn?+turn[1]:0,op);}
+      finally{E.remove();}
+      return out;
+    }
+    /* Wherever a box is laid out, the page draws it from one whole pixel to
+       another, a line of words from a whole one down, and what is in a thing
+       it turns or moves from a whole one. So the overlay begins on a whole
+       pixel, near the middle of the object, and what is in it is put where
+       it is drawn: what stays as it was does not stir when the change
+       begins, or when it is over. */
+    var dpr=W.devicePixelRatio||1;
+    function whole(v,o,z){return (Math.round((o+v*z)*dpr)/dpr-o)/z;}
+    /* a place is so many 64ths of a pixel, and a hair off that where the
+       page is drawn larger or smaller */
+    function fine(v){return Math.round(v*dpr*64)/dpr/64;}
+    function take(E,turn,op){
+      var lr=layer.getBoundingClientRect(),K=lr.width/(layer.offsetWidth||1);
+      if(!(K>0)) throw new Error('not on a page');
+      /* the layer, in what is drawn as one with it: the page, or the
+         nearest thing with a transform */
+      var up=layer,z=K,o=[lr.left,lr.top];
+      while(up&&css(up).transform==='none') up=up.parentElement;
+      var ur=up&&up.getBoundingClientRect(),uk=ur&&ur.width/up.offsetWidth;
+      if(uk>0){z=K/uk;
+        o=[fine((lr.left-ur.left)/uk),fine((lr.top-ur.top)/uk)];}
+      function rect(r){return {x:fine((r.left-lr.left)/K),
+        y:fine((r.top-lr.top)/K),w:fine(r.width/K),h:fine(r.height/K)};}
+      var b=rect(E.getBoundingClientRect());
+      var on=[whole(b.x,o[0],z),whole(b.y,o[1],z)];
+      var at=turn?on:[b.x,b.y];
+      var mid=turn?[at[0]+b.w/2,at[1]+b.h/2]
+        :[whole(b.x+b.w/2,o[0],z),whole(b.y+b.h/2,o[1],z)];
+      /* a place in it, from there; and a box */
+      function own(r){
+        r=rect(r);r.x+=at[0]-b.x-mid[0];r.y+=at[1]-b.y-mid[1];
+        return r;}
+      function dot(v,i){
+        var c=turn?mid[i]-at[i]:mid[i];
+        return whole(v+c,turn?0:o[i],z)-c;}
+      function box(r,by){       /* `by`: so much more on each side */
+        r=own(r);by=by||[0,0,0,0];
+        var x=dot(r.x-by[3],0),y=dot(r.y-by[0],1);
+        return {x:x,y:y,w:dot(r.x+r.w+by[1],0)-x,
+          h:dot(r.y+r.h+by[2],1)-y};}
+      /* a line of words that begins `by` under the top of `r`, and `to`
+         under it in the copy */
+      function line(r,by,to){
+        r=own(r);r.y=dot(r.y+by,1)-to;
+        return r;}
+      function kid(sel){
+        return [].filter.call(E.children,function(c){
+          return c.matches(sel);})[0]||null;}
+      var sv=kid('.an-shape-svg'),tx=kid('.an-tx');
+      var e=box(E.getBoundingClientRect());
+      if(sv){e.w=b.w;e.h=b.h;}   /* (a picture keeps its size) */
+      var X={box:{x:mid[0],y:mid[1],l:e.x,t:e.y,w:e.w,h:e.h,r:turn},op:op,
+        from:[mid[0]-at[0],mid[1]-at[1]],off:[on[0]-b.x,on[1]-b.y],
+        parts:[],leaves:[],nodes:[],paints:[],rest:null,
+        /* its outline's shadow, and its words' own */
+        shade:null,word:tx?shade(tx.style.filter,1):null};
+      outline(E,X,sv);
+      /* a list's marks, a table, a picture, words on a curve: as one */
+      var one=E.querySelector('.an-arcsvg,.an-shape-svg text')
+        ||(tx&&tx.querySelector('li,table,img,pre,svg,video'));
+      if(!one){
+        [tx,kid('.an-eqno')].forEach(function(n,i){
+          if(!n) return;
+          /* (a number stands on a whole pixel before it is moved up) */
+          var up=/^matrix\(1, 0, 0, 1, \S+, (\S+)\)$/.exec(css(n).transform);
+          up=up?+up[1]:0;
+          symbols(n,X,own,function(r,by,to){
+            return line(r,by-up,to-up);},box);
+          /* (the words' shadow is not an equation number's) */
+          if(!i) X.words=X.leaves.length;});
+        one=X.leaves.length>MANY;
+      }
+      if(one){
+        X.leaves=[];X.nodes=[];X.word=null;
+        X.rest=rest(E,b,X);
+      }
+      return X;
+    }
+    function rest(E,b,X){
+      var n=E.cloneNode(true);
+      n.removeAttribute('data-idx');n.classList.add('an-morph-rest');
+      ['visibility','opacity','transform','rotate','scale','translate']
+        .forEach(function(k){n.style.removeProperty(k);});
+      var sv=n.querySelector('.an-shape-svg');
+      if(sv&&!sv.querySelector('text')) sv.remove();
+      if(X.parts.length){        /* its box is one of the outlines */
+        n.style.background='none';n.style.borderColor='transparent';
+        n.style.boxShadow='none';}
+      n.style.left=-X.from[0]+'px';n.style.top=-X.from[1]+'px';
+      n.style.width=b.w+'px';n.style.height=b.h+'px';
+      n.style.minHeight='0';
+      return n;
+    }
+    /* a shadow, as a filter has it: its blur is half a box shadow's */
+    function shade(v,g){
+      var m=/(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/.exec(v||''),
+        c=/rgba?\([^)]*\)/.exec(v||'');
+      return m&&c?{x:+m[1],y:+m[2],b:+m[3]*g,c:hue(c[0])}:null;
+    }
+    function outline(E,X,sv){
+      var w=X.box.w,h=X.box.h,cx=X.box.l+w/2,cy=X.box.t+h/2,cs=css(E);
+      var mx=E.classList.contains('an-flh')?-1:1,
+        my=E.classList.contains('an-flv')?-1:1;
+      if(sv){
+        if(sv.querySelector('text')) return;
+        var vb=(sv.getAttribute('viewBox')||'0 0 100 100').split(/[ ,]+/)
+          .map(Number),sx=w/vb[2],sy=h/vb[3],ox=0,oy=0;
+        if(sv.getAttribute('preserveAspectRatio')!=='none'){
+          sx=sy=Math.min(sx,sy);ox=(w-sx*vb[2])/2;oy=(h-sy*vb[3])/2;}
+        X.shade=shade(sv.style.filter,1);
+        [].forEach.call(sv.querySelectorAll('path'),function(p){
+          if(p.closest('defs')) return;
+          var a=function(k){return p.getAttribute(k)||'';};
+          var f=a('fill'),l=hue(a('stroke')),fo=a('fill-opacity');
+          var r=rings(a('d'));
+          r.forEach(function(q){q.p=q.p.map(function(t){
+            return [((t[0]-vb[0])*sx+ox-w/2)*mx+cx,
+              ((t[1]-vb[1])*sy+oy-h/2)*my+cy];});});
+          if(!r.length) return;
+          var c=hue(f);
+          if(c&&fo!=='') c[3]*=+fo;
+          var fancy=/^url/.test(f);
+          X.paints.push(fancy?svgPaint(sv,vb,f,fo,mx,my):null);
+          X.parts.push({r:r,f:c,l:l,sw:l?px(a('stroke-width')):0,
+            j:[a('stroke-linejoin')||'miter',a('stroke-miterlimit')||4,
+              a('stroke-linecap')||'butt'],
+            dash:a('stroke-dasharray'),x:fancy?1:0});
+        });
+        return;
+      }
+      var bw=cs.borderTopStyle==='none'?0:px(cs.borderTopWidth);
+      var line=bw?hue(cs.borderTopColor):null,fill=hue(cs.backgroundColor);
+      var sw=line?bw:0;          /* (under a clear line is the fill) */
+      var pic=cs.backgroundImage&&cs.backgroundImage!=='none';
+      var dot=cs.borderTopStyle==='dotted'&&bw>3,
+        gaps=/dashed|dotted/.test(cs.borderTopStyle);
+      X.shade=shade(E.style.boxShadow,0.5);
+      if(X.shade) X.shade.out=1;       /* it falls only outside the box */
+      if(!line&&!fill&&!pic&&!X.shade) return;
+      var rad=String(cs.borderTopLeftRadius).split(' ').map(function(v,i){
+        return /%/.test(v)?px(v)/100*(i?h:w):px(v);});
+      if(rad.length<2) rad[1]=rad[0];
+      X.paints.push(pic?cssPaint(cs,bw):null);
+      X.parts.push({r:[{o:0,p:boxRing(w-sw,h-sw,rad[0]-sw/2,rad[1]-sw/2)
+          .map(function(q){return [q[0]+cx,q[1]+cy];})}],
+        f:fill,l:line,sw:sw,e:line&&(gaps||line[3]<1)?sw/2:0,x:pic?1:0,
+        /* a line thicker than its corners are round */
+        j:[rad[0]>bw/4&&rad[0]<=bw/2?'round':'miter',8,dot?'round':'butt'],
+        /* (as the browser spaces them) */
+        dash:cs.borderTopStyle==='dashed'?(bw<3?bw*3+' '+bw*2:bw*2+' '+bw)
+          :dot?'0 '+bw*2:cs.borderTopStyle==='dotted'?bw+' '+bw:''});
+    }
+    /* a fill that is not one colour, as a box of its own to cut the outline
+       out of */
+    function svgPaint(sv,vb,f,fo,mx,my){
+      var n=sv.cloneNode(true),r=doc.createElementNS(NS,'rect');
+      [].slice.call(n.childNodes).forEach(function(c){
+        if(c.nodeName!=='defs') c.remove();});
+      ['x','y','width','height'].forEach(function(k,i){
+        r.setAttribute(k,vb[i]);});
+      /* by a name of its own: the object's is hidden while this plays, and a
+         pattern or a picture is hidden with what it is in */
+      [].forEach.call(n.querySelectorAll('[id]'),function(q){q.id+='-m';});
+      r.setAttribute('fill',f.replace(/(["']?\))$/,'-m$1'));
+      if(fo!=='') r.setAttribute('fill-opacity',fo);
+      n.appendChild(r);
+      n.style.filter='none';
+      n.style.transform='scale('+mx+','+my+')';
+      return n;
+    }
+    function cssPaint(cs,bw){
+      var n=doc.createElement('div');
+      ['backgroundColor','backgroundImage','backgroundSize','backgroundRepeat',
+        'backgroundPosition','backgroundOrigin'].forEach(function(k){
+        n.style[k]=cs[k];});
+      n.style.position='absolute';n.style.inset='0';
+      n.style.border=bw+'px solid transparent';
+      return n;
+    }
+    /* what is drawn in `host`, a symbol at a time, in reading order: `op`
+       is how solid each is there */
+    function symbols(host,X,own,line,box){
+      /* what a line of words may begin with, and where that ends: an
+         equation among them, or a word with the room it is given */
+      var count=0,tops=[].map.call(host.querySelectorAll('mjx-math'),
+        function(n){
+          var r=own(n.getBoundingClientRect());return [r.y,r.y+r.h];});
+      (function each(n){
+        if(n.nodeType!==3){
+          if(!/^(mjx-|script|style)/.test(n.localName||''))
+            [].forEach.call(n.childNodes,each);
+          return;
+        }
+        var g=doc.createRange(),lead=px(css(n.parentElement).lineHeight);
+        g.selectNodeContents(n);
+        [].forEach.call(g.getClientRects(),function(c){
+          var r=own(c);
+          if(r.w>0) tops.push([
+            r.y-(lead?Math.floor((lead-r.h)/2):0),r.y+r.h]);});
+      })(host);
+      function put(t,c,r,n,col,op){
+        if(X.leaves.length>MANY) return;
+        X.leaves.push({t:t,c:c,x:r.x,y:r.y,w:r.w,h:r.h,col:col,op:op});
+        X.nodes.push(n);
+      }
+      function words(n,op){
+        var re=/\S+/g,m,p=n.parentElement,cs=null,under=[];
+        while((m=re.exec(n.nodeValue))){
+          var g=doc.createRange(),end=m.index+m[0].length,gap='';
+          g.setStart(n,m.index);g.setEnd(n,end);
+          var at=g.getBoundingClientRect(),r=own(at);
+          if(!(r.w>0)) continue;
+          if(!cs){
+            cs=css(p);
+            /* a line under or through it may be the whole object's */
+            for(var q=p;q&&q!==layer;q=q.parentElement)
+              css(q).textDecorationLine.split(' ').forEach(function(d){
+                if(d!=='none'&&under.indexOf(d)<0) under.push(d);});
+          }
+          if(under.length&&end<n.nodeValue.length){  /* ...and goes on */
+            g.setStart(n,end);g.setEnd(n,end+1);
+            var s=own(g.getBoundingClientRect());
+            if(s.w>0&&Math.abs(s.y-r.y)<1) gap=' ';
+          }
+          /* its line begins with the highest thing in it */
+          var by=tops.reduce(function(y,c){
+            return c[1]>r.y+r.h/2?Math.min(y,c[0]-r.y):y;},1e9);
+          r=line(at,by,by);
+          var e=pin(inks(doc.createElement('span'),cs));
+          e.textContent=m[0]+gap;
+          e.style.lineHeight=r.h+'px';
+          if(under.length) e.style.textDecoration=under.join(' ');
+          put('w:'+m[0],'w',r,e,hue(cs.color),op);
+        }
+      }
+      /* a bullet, or a number: its paragraph again, with its words not
+         shown. It stands where the words begin. */
+      function mark(n,cs,op){
+        var v=/list-item (-?\d+)/.exec(cs.counterSet||''),
+          col=hue(W.getComputedStyle(n,'::marker').color);
+        count=v?+v[1]:count+1;
+        if(cs.listStyleType==='none'||!col) return;
+        /* a bullet is a box, a number is text */
+        var r=n.getBoundingClientRect(),back=cs.direction==='rtl',
+          size=px(cs.fontSize),lh=px(cs.lineHeight)/size,
+          e=pin(inks(n.cloneNode(false),cs)),s=doc.createElement('span');
+        r=/^(disc|circle|square)$/.test(cs.listStyleType)?box(r):line(r,0,0);
+        [].forEach.call(n.childNodes,function(c){
+          s.appendChild(c.cloneNode(true));});
+        s.style.visibility='hidden';
+        e.appendChild(s);
+        ['whiteSpace','textAlign','textIndent','direction',
+          'listStyleType','listStylePosition'].forEach(function(k){
+          e.style[k]=cs[k];});
+        /* (in proportion: a mark of another size has a line of its own) */
+        e.style.lineHeight=lh>0?lh:'normal';
+        e.style.boxSizing='border-box';e.style.width=r.w+'px';
+        e.style.background='none';
+        e.style.setProperty('counter-set','list-item '+count);
+        e.style.setProperty('--an-lc','currentColor');
+        if(back){r.x+=r.w;e.style.left=-r.w+'px';
+          e.style.transformOrigin='100% 0';}
+        r.w=0;r.h=size;
+        put('m:'+cs.listStyleType+(/^(disc|circle|square|["'])/
+          .test(cs.listStyleType)?'':count),'m',r,e,col,op);
+      }
+      function glyph(n,op){
+        var c=n.getAttribute('class')||'',m=/mjx-c([0-9A-F]+)/.exec(c);
+        var u=m?parseInt(m[1],16):0,cs=css(n);
+        /* the same sign made taller is the same sign */
+        var face=c.replace(/mjx-c[0-9A-F]+/,'').split(/\s+/)
+          .filter(function(q){return q&&!/^TEX-(S\d|LO|SO|MAIN)$/.test(q);})
+          .sort().join(' ');
+        var kind=u>47&&u<58||u>=0x1D7CE&&u<=0x1D7FF?'n'
+          :u>64&&u<91||u>96&&u<123||u>=0x1D400||u>=0x370&&u<=0x3FF
+            ||u===0x210E||u===0x2202||u===0x221E?'a'
+          :u>59&&u<63||u>=0x2190&&u<=0x21FF||u>=0x2208&&u<=0x220D
+            ||u===0x221D||u>=0x223C&&u<=0x228B||u>=0x27F5&&u<=0x27FC?'r':'o';
+        var e=pin(inks(n.cloneNode(true),cs));
+        e.style.lineHeight=cs.lineHeight;
+        /* (its letter is in its ::before, under a padding) */
+        var pad=px(W.getComputedStyle(n,'::before').paddingTop);
+        put('g:'+(m?m[1]:c)+' '+face,kind,line(n.getBoundingClientRect(),pad,
+          Math.round(pad*dpr)/dpr),e,hue(cs.color),op);
+      }
+      /* a tall bracket, a wide brace: as one. `e`, a copy of `n`, stands in
+         a box that comes to rest on a whole pixel, as far from its corner
+         (`_in`) as it is on the page, so that all there is in it is drawn as
+         it is there. */
+      function block(n,t,op,e){
+        var cs=css(n),b=n.getBoundingClientRect(),r=own(b),q=box(b),
+          s=pin(doc.createElement('span'));
+        e=pin(inks(e||n.cloneNode(true),cs));
+        e.style.lineHeight=cs.lineHeight;e.style.boxSizing='border-box';
+        e.style.width=r.w+'px';e.style.height=r.h+'px';
+        e.style.left=r.x-q.x+'px';e.style.top=r.y-q.y+'px';
+        s.appendChild(e);s._in=[r.x-q.x,r.y-q.y];
+        put(t,'o',r,s,hue(cs.color),op);
+      }
+      /* what is drawn round or through something: a strike, an arrow, a
+         ring. The box it is in, without what is in that. */
+      function round(n,op){
+        var e=n.cloneNode(true),names=[];
+        [].slice.call(e.children).forEach(function(c){
+          if(c.localName==='mjx-box') c.remove();
+          else names.push(c.localName);});
+        if(names.length) block(n,'e:'+names.join(' '),op,e);
+      }
+      /* a thing's own box: a fraction's bar, a root's, a frame; and what is
+         behind words, a box for each line of them */
+      function rule(n,cs,op){
+        var sides=[],col=null,bg=hue(cs.backgroundColor),
+          /* (cells that share their lines have them on their edges) */
+          by=['Top','Right','Bottom','Left'].map(function(s){
+            var w=px(cs['border'+s+'Width']),st=cs['border'+s+'Style'];
+            if(!w||st==='none'||st==='hidden') return 0;
+            col=col||hue(cs['border'+s+'Color']);
+            sides.push(['border'+s,w+'px '+st+' currentColor']);
+            return cs.display==='table-cell'&&cs.borderCollapse==='collapse'
+              ?w/2:0;
+          });
+        if(!col&&!bg) return;
+        /* (its first line next to its first word) */
+        [].slice.call(n.getClientRects()).reverse().forEach(function(c){
+          var r=box(c,by),e=pin(doc.createElement('span'));
+          if(!(r.w>0)) return;
+          e.style.boxSizing='border-box';e.style.display='block';
+          e.style.width=r.w+'px';e.style.height=r.h+'px';
+          e.style.borderRadius=cs.borderRadius;
+          if(col) sides.forEach(function(q){e.style[q[0]]=q[1];});
+          if(bg) e.style.background=col?rgba(bg):'currentColor';
+          put('l:'+n.localName,bg?'b':'l',r,e,col||bg,op);
+        });
+      }
+      function walk(n,op){
+        if(n.nodeType===3){words(n,op);return;}
+        if(n.nodeType!==1) return;
+        var t=n.localName;
+        if(t==='mjx-assistive-mml'||t==='mjx-mphantom'||t==='script'
+           ||t==='style') return;
+        if(t==='mjx-c'){glyph(n,op);return;}
+        if(t.indexOf('mjx-stretchy')===0){   /* (put together of pieces) */
+          var g=/mjx-c([0-9A-F]+)/.exec(n.getAttribute('class')||'');
+          block(n,'g:'+(g?g[1]:t)+' ',op);return;}
+        if(t.indexOf('mjx-')===0
+           &&(n.querySelector(':scope>svg')||t==='mjx-utext')){
+          block(n,'b:'+t+n.textContent,op);return;}
+        var cs=css(n);
+        op*=+cs.opacity;
+        if(cs.display==='list-item') mark(n,cs,op);
+        rule(n,cs,op);
+        if(t==='mjx-menclose'){
+          walk(n.querySelector('mjx-box'),op);round(n,op);return;}
+        [].forEach.call(n.childNodes,function(c){walk(c,op);});
+      }
+      walk(host,1);
+    }
+
+    /* ---- played ---- */
+    var T=doc.createElement('div'),was=el.style.opacity,seg=-1,over=false;
+    var live=null,read1=[],home=null;
+    T.className='an-morph';T.setAttribute('data-morph','1');
+    T.setAttribute('aria-hidden','true');
+    function self(){
+      var e=el.cloneNode(true);
+      e.style.opacity=was;
+      return read(e);
+    }
+    function drawing(i){
+      if(read1[i]) return read1[i];
+      if(i===olds.length) return (read1[i]=self());
+      var o=typeof olds[i]==='function'?olds[i]():olds[i];
+      if(!o) throw new Error('not drawn');
+      return (read1[i]=read(doc.importNode(o,true)));
+    }
+    function pane(host,node){
+      var n=doc.createElement('div');
+      n.style.cssText='position:absolute;left:0;top:0';
+      if(node) n.appendChild(node);
+      host.appendChild(n);
+      return n;
+    }
+    function says(n,at){
+      Object.keys(at).forEach(function(k){n.setAttribute(k,at[k]);});
+      return n;
+    }
+    function bit(host,name,at){  /* a piece of a drawing */
+      return host.appendChild(says(doc.createElementNS(NS,name),at||{}));}
+    function drawn(host){        /* an outline: {sv, p} */
+      var sv=bit(host,'svg',{width:1,height:1});
+      sv.style.cssText='position:absolute;left:0;top:0;overflow:visible';
+      return {sv:sv,p:bit(sv,'path')};
+    }
+    /* a box's shadow: the outline again, blurred, with the box cut out of
+       it */
+    function cast(host){
+      var o=drawn(host),id='an-morph-'+(W._anMorphs=(W._anMorphs|0)+1),
+        m=bit(o.sv,'mask',{id:id,maskUnits:'userSpaceOnUse'}),
+        f=bit(o.sv,'filter',{id:id+'-b',filterUnits:'userSpaceOnUse',
+          'color-interpolation-filters':'sRGB'});
+      o.all=[m,f,bit(m,'rect',{fill:'#fff'})];
+      o.cut=bit(m,'path',{stroke:'#000'});
+      o.blur=bit(f,'feGaussianBlur');o.id=id;
+      bit(o.sv,'g',{mask:'url(#'+id+')'}).appendChild(o.p);
+      return o;
+    }
+    function ready(i){
+      var A=drawing(i),B=drawing(i+1);
+      read1[i]=null;
+      T.textContent='';
+      var M=TWEEN(A,B,(i?1:0)+(i+2<=olds.length?2:0)),L={M:M,rest:[]};
+      var many=M.parts.some(function(q){
+        return (q.a<0?0:A.parts[q.a].r.length)>1
+          ||(q.b<0?0:B.parts[q.b].r.length)>1;});
+      /* All of the outlines cast one shadow, and so do all of the words. */
+      L.shade=[A.shade,B.shade];L.word=[A.word,B.word];
+      L.out=L.shade.map(function(q){return q&&q.out?cast(T):null;});
+      L.g=pane(T);
+      L.parts=M.parts.map(function(q){
+        var n=pane(L.g),pa=q.a<0?null:A.paints[q.a],
+          pb=q.b<0?null:B.paints[q.b];
+        var xa=pa&&pane(n,pa),xb=pb&&pane(n,pb),o=drawn(n);
+        o.f=o.sv.insertBefore(o.p.cloneNode(),o.p);   /* the fill, below */
+        o.p.setAttribute('fill','none');
+        if(xa&&xb){                /* (and two pictures add up) */
+          n.style.isolation='isolate';
+          xb.style.mixBlendMode='plus-lighter';}
+        o.n=n;o.at=q.at;o.xa=xa;o.xb=xb;
+        return o;
+      });
+      L.parts.concat(L.out).forEach(function(o){
+        [o&&o.p,o&&o.f,o&&o.cut].forEach(function(n){
+          if(n) n.setAttribute('fill-rule',many?'evenodd':'nonzero');});});
+      [A,B].forEach(function(X,s){
+        if(!X.rest) return;
+        T.appendChild(X.rest);L.rest.push([X.rest,s]);});
+      L.w=pane(T);
+      L.leaves=M.leaves.map(function(q){
+        var X=q.s?B:A;
+        return {n:X.nodes[q.i],at:q.at,was:{},b:X.leaves[q.i].c==='b',
+          w:q.i<X.words};
+      });
+      /* what is behind the words first */
+      [true,false].forEach(function(b){L.leaves.forEach(function(q){
+        if(q.b===b) (q.w?L.w:T).appendChild(q.n);});});
+      live=L;
+    }
+    function d(list,ox,oy){
+      return list.map(function(r){
+        return 'M'+r.p.map(function(q){
+          return (q[0]+ox).toFixed(2)+' '+(q[1]+oy).toFixed(2);}).join('L')
+          +(r.o?'':'Z');}).join('');
+    }
+    /* the outlines `list` with the first, which goes round the others, `by`
+       further out, its corners as a line's are that joins them so (none
+       sharper than a box's) */
+    function grown(list,by,join){
+      if(!(by>0)) return list;
+      var out=[],p=list[0].p.filter(function(q,i,l){
+          var o=l[i?i-1:l.length-1];
+          return Math.abs(q[0]-o[0])+Math.abs(q[1]-o[1])>1e-6;}),n=p.length;
+      function next(i){return p[(i+1)%n];}
+      if(p.reduce(function(s,q,i){
+        return s+q[0]*next(i)[1]-next(i)[0]*q[1];},0)<0) by=-by;
+      /* the way out of each side, as an angle */
+      var way=p.map(function(q,i){
+        return Math.atan2(q[0]-next(i)[0],next(i)[1]-q[1]);});
+      p.forEach(function(q,i){
+        var a=way[i?i-1:n-1],t=way[i]-a;
+        t-=Math.round(t/Math.PI/2)*Math.PI*2;
+        var m=join==='round'?Math.ceil(Math.abs(t)/.2):0,
+          f=m?by:by/Math.max(.7,Math.cos(t/2));
+        for(var j=0;j<=m;j++){
+          var g=a+(m?t*j/m:t/2);
+          out.push([q[0]+Math.cos(g)*f,q[1]+Math.sin(g)*f]);
+        }
+      });
+      return [{o:0,p:out}].concat(list.slice(1));
+    }
+    function joins(p,j){
+      ['join','miterlimit','cap'].forEach(function(n,i){
+        if(j[i]) p.setAttribute(i===1?'stroke-'+n:'stroke-line'+n,j[i]);});
+    }
+    function set(it,k,v){
+      if(it.was[k]===v) return;
+      it.was[k]=v;it.n.style[k]=v;
+    }
+    /* the middle of `el` is where it rests; the overlay is put from there,
+       in the turned page `el` is */
+    function stand(b){
+      if(!home){
+        var e=read1[olds.length]||(read1[olds.length]=self()),cs=css(el);
+        /* one that nothing turns or moves may begin between two pixels */
+        var off=['transform','translate','rotate','scale'].every(function(q){
+          return !cs[q]||cs[q]==='none';})?e.off:[0,0];
+        T.style.left=off[0]+'px';T.style.top=off[1]+'px';
+        home={x:e.box.x,y:e.box.y,r:e.box.r,
+          l:e.from[0]-px(cs.borderLeftWidth)-off[0],
+          t:e.from[1]-px(cs.borderTopWidth)-off[1]};
+      }
+      var f=-home.r*Math.PI/180,x=b.x-home.x,y=b.y-home.y;
+      T.style.transform='translate('
+        +(home.l+x*Math.cos(f)-y*Math.sin(f)).toFixed(6)+'px,'
+        +(home.t+x*Math.sin(f)+y*Math.cos(f)).toFixed(6)+'px) rotate('
+        +(b.r-home.r).toFixed(3)+'deg)';
+    }
+    /* the shadows of the two: one goes as the other comes, and one they both
+       have stays */
+    function shades(two,k){
+      var same=JSON.stringify(two[0])===JSON.stringify(two[1]);
+      return two.map(function(q,s){
+        var f=same?s:s?k:1-k;
+        return q&&q.c&&f>0?{x:q.x,y:q.y,b:q.b,
+          c:[q.c[0],q.c[1],q.c[2],q.c[3]*f]}:null;
+      });
+    }
+    function drop(list){
+      return list.map(function(q){return q?'drop-shadow('+q.x+'px '+q.y+'px '
+        +q.b+'px '+rgba(q.c)+')':'';}).join(' ').trim()||'none';}
+    /* `u`, the shadow of the outlines `all`, whose widest line is `wide` */
+    function throws(o,u,all,wide){
+      o.sv.style.display=u?'':'none';
+      if(!u) return;
+      var way=d(all,0,0),c=rgba([u.c[0],u.c[1],u.c[2],1]),r=[1e9,1e9,-1e9,-1e9],
+        /* (as far as it is seen: a sharp corner is 4 lines long at most) */
+        by=Math.abs(u.x)+Math.abs(u.y)+u.b*3+wide.sw*4+2;
+      all.forEach(function(g){g.p.forEach(function(q){
+        r=[Math.min(r[0],q[0]),Math.min(r[1],q[1]),
+          Math.max(r[2],q[0]),Math.max(r[3],q[1])];});});
+      o.all.forEach(function(n){says(n,{x:r[0]-by,y:r[1]-by,
+        width:r[2]-r[0]+by*2,height:r[3]-r[1]+by*2});});
+      [o.cut,o.p].forEach(function(n){
+        joins(says(n,{d:way,'stroke-width':wide.sw}),wide.j);});
+      says(o.p,{transform:'translate('+u.x+' '+u.y+')',fill:c,stroke:c,
+        opacity:u.c[3],filter:u.b?'url(#'+o.id+'-b)':'none'});
+      o.blur.setAttribute('stdDeviation',u.b);
+    }
+    function paint(p){
+      var k=live.M.ease(p),b=live.M.box(k),sh=shades(live.shade,k),all=[],
+        wide={sw:0,j:[]};
+      stand(b);
+      el.style.opacity=+live.M.op(k).toFixed(3);
+      live.g.style.filter=drop(sh.map(function(q,s){
+        return live.out[s]?null:q;}));
+      live.w.style.filter=drop(shades(live.word,k));
+      live.parts.forEach(function(q){
+        var o=q.at(k,p),face=grown(o.r,o.e,o.j[0]);
+        all=all.concat(o.r);
+        if(o.l&&o.sw>wide.sw) wide=o;
+        q.f.setAttribute('d',d(face,0,0));
+        q.f.setAttribute('fill',o.f?rgba(o.f):'none');
+        q.p.setAttribute('d',d(o.r,0,0));
+        q.p.setAttribute('stroke',o.l&&o.sw>0?rgba(o.l):'none');
+        q.p.setAttribute('stroke-width',+o.sw.toFixed(3));
+        if(o.dash) q.p.setAttribute('stroke-dasharray',o.dash);
+        else q.p.removeAttribute('stroke-dasharray');
+        joins(q.p,o.j);
+        q.n.style.opacity=o.op;
+        [[q.xa,o.xa],[q.xb,o.xb]].forEach(function(x){
+          if(!x[0]) return;
+          var n=x[0].style;
+          n.left=b.l+'px';n.top=b.t+'px';
+          n.width=b.w+'px';n.height=b.h+'px';
+          n.opacity=x[1];
+          n.clipPath='path(evenodd,"'+d(face,-b.l,-b.t)+'")';
+        });
+      });
+      live.out.forEach(function(q,s){if(q) throws(q,sh[s],all,wide);});
+      live.rest.forEach(function(q){
+        q[0].style.opacity=q[1]?Math.max(0,p*2-1):Math.max(0,1-p*2);});
+      live.leaves.forEach(function(q){
+        var o=q.at(k,p),f=q.n._in||[0,0];
+        /* (a place is a 64th of a pixel, or some of them) */
+        set(q,'transform','translate('+(o.x-f[0]*o.sx).toFixed(6)+'px,'
+          +(o.y-f[1]*o.sy).toFixed(6)+'px) scale('+o.sx.toFixed(4)+','
+          +o.sy.toFixed(4)+')');
+        set(q,'opacity',String(+o.op.toFixed(3)));
+        if(o.col) set(q,'color',rgba(o.col));
+        if(o.w!=null){set(q,'width',o.w.toFixed(2)+'px');
+          set(q,'height',o.h.toFixed(2)+'px');}
+      });
+      /* where it is, for an arrow tied to it (mopRect) */
+      el._morph={x:b.x+b.l,y:b.y+b.t,w:b.w,h:b.h};
+    }
+    function end(){
+      if(over) return;
+      over=true;
+      el.classList.remove('an-morphing');
+      el.style.opacity=was;
+      el._morph=null;
+      if(T.parentNode) T.parentNode.removeChild(T);
+    }
+    var t0=W.performance.now()-(at||0);
+    function frame(){
+      if(over) return false;
+      var t=W.performance.now()-t0,i=0;
+      while(i<ms.length&&t>=ms[i]){t-=ms[i];i++;}
+      if(i>=ms.length){end();return false;}
+      if(i!==seg){seg=i;ready(i);}
+      paint(Math.max(0,t)/ms[i]);
+      return true;
+    }
+    function go(){
+      if(!T.isConnected){end();return;}
+      if(frame()) W.requestAnimationFrame(go);
+    }
+    try{
+      if(!frame()) return {end:end};
+    }catch(e){end();throw e;}
+    el.classList.add('an-morphing');
+    el.appendChild(T);
+    W.requestAnimationFrame(go);
+    /* a window nobody is looking at draws no frames, and has to come to the
+       end all the same */
+    W.setTimeout(end,ms.reduce(function(a,b){return a+b;},0)-(at||0)+200);
+    return {end:end};
+  }
+/* 47h-steps-pane.js: the pane where an equation's and a shape's steps are
+   made.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- The Steps pane ----
+     An equation's steps are its lines, one under another, each a box of
+     LaTeX. The line being typed is the one on the slide, and Enter writes
+     the next. A shape's are numbers, and what one is like is changed on the
+     slide, with whatever changes a shape.
+
+     The buttons they have in common with a chart's, and how a step comes,
+     are chsChips, chsActs and chsHow (47c); a chart's steps are in the
+     Chart pane. */
+  var stpPaneAt=null;            /* the object the pane is about */
+  function stpPaneItem(){
+    var s=pres.slides[cur],a=s&&typeof selAnnot==='number'
+      ?(s.annots||[])[selAnnot]:null;
+    return a&&chsOk()&&selIdxs().length===1&&stpCan(a)?a:null;
+  }
+  function stpPaneShow(on){
+    if(on){paneShow('stppane');stpPaneSync(true);} else paneHide('stppane');}
+  function stpPaneSync(now){
+    var p=$('#stppane'),body=$('#stppane-body');
+    if(!p||p.hidden||!body||chsWaits(stpPaneSync)) return;
+    var a=stpPaneItem(),at=document.activeElement;
+    if(!p.contains(at)) at=null;
+    /* never under the caret (chartPaneSync): a line that is being typed
+       stays, and what is under the lines is about the step that is lit */
+    if(now!==true&&a&&a===stpPaneAt&&at&&at.classList.contains('np-goal')){
+      if(!at.closest('.chs-how')){stpPaneLit(a);stpPaneRest(a);}
+      return;
+    }
+    $$('.stp-tex',body).forEach(function(t){t._put(true);});
+    stpPaneAt=a;
+    if(!a){paneHide('stppane');return;}
+    var down=body.scrollTop,eq=isMaths(a),ui=cpKit(body,null);
+    body.innerHTML='';
+    var list=ui.row();
+    list.className+=eq?' stp-lines':' chs-row';
+    var acts=eq?ui.row():list;
+    chsChips(a,list,function(host,words,on,fn,tip,key){
+      var k=/^chs-(\d+)$/.exec(key);
+      if(!k||!eq&&!isShp(a)) return ui.btn(acts,words,on,fn,tip,key);
+      if(!eq){
+        var v=stpAt(a,+k[1]),b=ui.btn(list,words,on,fn,tip,key);
+        b.classList.add('stp-shp');
+        if(isShp(v)) b.appendChild(shapeIcon(v.shape||'rect',v.rings));
+        return b;
+      }
+      var line=document.createElement('div');line.className='stp-line';
+      list.appendChild(line);
+      b=ui.btn(line,words,on,fn,tip,key);
+      line.appendChild(stpField(a,+k[1]));
+      return b;
+    },0,eq);
+    chsActs(a,ui,acts);
+    chsHowBox(body);
+    stpPaneRest(a);
+    $$('.stp-tex',body).forEach(function(t){t._fit();});
+    body.scrollTop=down;
+    var same=at&&at.localName==='button'&&at.dataset.ck
+      &&body.querySelector('[data-ck="'+at.dataset.ck+'"]');
+    if(same) same.focus();
+  }
+  /* the number of the step on the slide */
+  function stpPaneLit(a){
+    var on='chs-'+chsCur(a);
+    $$('#stppane-body [data-ck^="chs-"]').forEach(function(b){
+      if(!/\d$/.test(b.dataset.ck)) return;
+      b.classList.toggle('on',b.dataset.ck===on);
+      b.setAttribute('aria-pressed',String(b.dataset.ck===on));});
+  }
+  /* what is asked of the step that is lit */
+  function stpPaneRest(a){
+    var box=$('#stppane-body .chs-how'); if(!box) return;
+    var ui=cpKit(box,function(fn){fn(a);markDirty();renderSlide();});
+    box.innerHTML='';
+    chsHow(a,ui);
+    var r=ui.row();
+    if(isMaths(a)) ui.btn(r,'Equation editor',false,function(){
+      window.SemDeckEquation(chsIdx(a));},
+      'Its symbols, fractions and brackets, for this step','stp-eq');
+    if(isShp(a)){
+      var b=ui.btn(r,'Another shape',false,function(){
+        var m=document.createElement('div');
+        m.className='sh-menu shape-menu';m.id='stp-shapes';
+        shpGalleryFill(m,b);
+        overlayMount(b,m);
+      },'Every shape there is, for this step','stp-shape');
+      b.setAttribute('aria-haspopup','menu');
+    }
+    if(stpPlaces(a)) ui.btn(r,'Every step here',false,function(){
+      stpGather(a);},'Give every step the place and size of the one on the '
+        +'slide','stp-here');
+  }
+
+  /* ---- A line of an equation ----
+     The LaTeX of step k. What is typed is on the slide a moment later, and
+     the visit is one undo step, as typing in a text box is. */
+  function stpField(a,k){
+    var t=document.createElement('textarea'),was=eqUnwrap(stpAt(a,k).text);
+    var said=was.tex,opened=said,timer=0;
+    t.className='np-goal stp-tex';t.rows=1;t.spellcheck=false;
+    ['autocomplete','autocorrect','autocapitalize'].forEach(function(q){
+      t.setAttribute(q,'off');});
+    t.value=said;t.dataset.ck='stl-'+k;
+    t.placeholder='LaTeX, such as x^2 = 4';
+    t.setAttribute('aria-label','Step '+chsNo(a,k)+', as LaTeX');
+    t._fit=function(){
+      t.style.height='auto';t.style.height=t.scrollHeight+2+'px';};
+    /* MathJax says nothing of what it cannot read: that has a red box, or
+       is left as it was typed */
+    function judge(){
+      var el=chsCur(a)===k?chsEl(a):null,now=said;
+      if(el) Promise.resolve(typeset(el)).then(function(){
+        if(said!==now||!window.MathJax||!MathJax.typesetPromise) return;
+        var bad=!!now.trim()&&(!el.querySelector('mjx-container')
+          ||!!el.querySelector('mjx-merror'));
+        t.setAttribute('aria-invalid',String(bad));
+        t.title=bad?'Not LaTeX yet: check its braces and backslashes':'';
+      });
+    }
+    /* what is typed, in its step, whichever step is on the slide */
+    t._put=function(done){
+      clearTimeout(timer);
+      if(t.value!==said){
+        said=t.value;
+        stpAs(a,k,function(){
+          a.text=eqWrap(said.trim(),was.display);delete a.html;});
+        if(chsIdx(a)>=0) renderSlide();
+        judge();
+        if(!done) markDirty(true);
+      }
+      if(done&&said!==opened){opened=said;markDirty();}
+    };
+    t.addEventListener('input',function(){
+      t._fit();clearTimeout(timer);
+      timer=setTimeout(t._put,180);});
+    t.addEventListener('focus',function(){
+      chsHalt();
+      if(chsCur(a)!==k) chsGoTo(a,k);});
+    /* the pane is drawn again once the caret is where it was going */
+    t.addEventListener('blur',function(){
+      var held=chsHeld;
+      if(t.value===said&&said===opened) return;
+      chsHeld=held||[];
+      try{t._put(true);}finally{if(!held) chsLetGo();}
+    });
+    t.addEventListener('paste',function(e){
+      /* a derivation, a line of it to a step, with nothing of how the lines
+         were lined up */
+      var x=e.clipboardData?e.clipboardData.getData('text/plain'):'',
+        l=/\\begin\b/.test(x)?[]:x.split(/\r?\n/).map(function(q){
+          return eqUnwrap(eqUnwrap(q).tex.replace(/\s*\\\\(\[[^\]]*\])?$/,'')
+            .replace(/\\?&/g,function(m){return m==='&'?'':m;})).tex;
+        }).filter(Boolean);
+      if(l.length<2) return;
+      e.preventDefault();
+      t.setRangeText(l[0],t.selectionStart,t.selectionEnd,'end');
+      stpWrite(a,k,l.slice(1).map(function(q){
+        return {text:eqWrap(q,was.display)};}),t);
+    });
+    t.addEventListener('keydown',function(e){
+      keysHeld(e);
+      if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing) return;
+      if(e.key==='Escape'){e.preventDefault();t.blur();return;}
+      if(e.key==='Enter'&&!e.shiftKey){
+        e.preventDefault();
+        if(t.value.trim()) stpWrite(a,k,[{}],t);
+        return;
+      }
+      var at=t.selectionStart,one=at===t.selectionEnd;
+      if(e.key==='Backspace'&&!t.value&&k>chsFirst(a)){
+        e.preventDefault();t._put(true);t.blur();
+        chsTakeOut(a,k);stpCaret(k-1);
+      } else if(e.key==='ArrowUp'&&one&&t.value.lastIndexOf('\n',at-1)<0
+        &&stpCaret(k-1)
+        ||e.key==='ArrowDown'&&one&&t.value.indexOf('\n',at)<0
+        &&stpCaret(k+1)) e.preventDefault();
+    });
+    return t;
+  }
+  /* the caret at the end of line k, if there is one; a line just made is
+     the one before it, picked whole: typing writes another, and an arrow
+     key keeps it to be changed */
+  function stpCaret(k,made){
+    var t=$('#stppane-body [data-ck="stl-'+k+'"]'); if(!t) return false;
+    t.focus();
+    t.setSelectionRange(made?0:t.value.length,t.value.length);
+    return true;
+  }
+  /* steps written in after the k-th, from its line, and the caret in the
+     last of them */
+  function stpWrite(a,k,list,t){
+    t._put(true);t.blur();
+    chsEdit(a,k+list.length,function(){
+      if(!Array.isArray(a.states)) a.states=[];
+      a.states.splice.apply(a.states,[k,0].concat(list));});
+    stpCaret(k+list.length,!list[0].text);
+  }
+
+  /* ---- Where the steps are ----
+     Each may have a place and a size of its own */
+  function stpBoxKeys(a){
+    return ['x','y','w','rot'].concat(chsOf(stpBare(a)).some(function(st){
+      return st&&st.k;})?[]:['h','fh']);}
+  function stpPlaces(a){
+    var q=stpBoxKeys(a);
+    return chsOf(stpBare(a)).some(function(st){
+      return st&&q.some(function(k){return k in st;});});
+  }
+  function stpGather(a){
+    var k=chsCur(a),v=stpAt(a,k);
+    chsEdit(a,k,function(){
+      stpBoxKeys(a).forEach(function(q){
+        if(v[q]==null) delete a[q]; else a[q]=v[q];
+        chsOf(a).forEach(function(st){if(st) delete st[q];});});});
+  }
+/* 47i-item-code.js: what the code of an equation's and a shape's steps says.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- An equation and a shape, for steps() ----
+     Their code is run, read and kept as a chart's is (47e). What is here is
+     what it is given, and what it may answer.
+
+       steps(eq)     is given the equation's LaTeX, in a string. A step is
+                     LaTeX, or {tex, size, color, x, y, w, turn, opacity};
+                     from Python, whatever a notebook shows as LaTeX will
+                     do, such as an equation of SymPy's
+       steps(shape)  is given {type, x, y, w, h, turn, fill, line, weight,
+                     opacity, text, size, color, points, aspect}. A step is
+                     any of those
+
+     Places and sizes are percent of the slide, as in the code that moves an
+     object (48g), and a line's weight and a text size are points, as in the
+     ribbon. A value that comes back as it was given is the object's own,
+     with what the code was not told of it: a gradient, a bold word. */
+  var ICD_KEYS={
+    equation:'tex size color x y w turn opacity seconds after'.split(' '),
+    shape:('type points x y w h turn fill line weight opacity text size '
+      +'color aspect seconds after').split(' ')};
+  function icdKeys(a){
+    if(!isMaths(a)) return ICD_KEYS.shape;
+    return !isShp(a)?ICD_KEYS.equation:ICD_KEYS.equation.concat(
+      ['type','points','h','fill','line','weight','aspect']);
+  }
+  /* what the code may be told of the object */
+  function icdTell(a){
+    var t=a.k==='text',fp=fpOf(a),pg=pageOf(),line=t?a.bdc:a.color,
+      rings=a.shape==='free'&&a.rings;
+    function hue(c){return c?String(c).replace(/^@/,''):null;}
+    return {type:a.shape||'rect',x:+a.x||0,y:+a.y||0,w:+a.w||0,
+      h:+(t?a.fh:a.h)||0,turn:+a.rot||0,opacity:a.op==null?1:+a.op,
+      fill:a.grad?'gradient':!a.fill?null
+        :fp?(fp.k==='pat'?'pattern':'picture'):hue(a.fillc)||'tint',
+      line:line==='none'?null:hue(line||defaultLine(a)),
+      weight:swShow(swPt(a,pg)),
+      text:t?String(a.text||''):'',
+      size:t&&a.size?Math.round(sizePt(a.size,pg)*10)/10:null,
+      color:t?hue(a.color):null,
+      points:rings?(rings.length===1?rings[0]:rings):null,
+      aspect:+(pg.mm[0]/pg.mm[1]).toFixed(4),
+      tex:isMaths(a)?eqUnwrap(a.text).tex:undefined};
+  }
+  /* the object's own keys behind one of those: `t`, one with words in it
+     (stpKind) */
+  function icdRaw(k,t){
+    return {type:['shape','adj','rings'],x:['x'],y:['y'],w:['w'],
+      h:[t?'fh':'h'],turn:['rot'],opacity:['op'],
+      fill:['fill','fillc','grad','fp'],line:[t?'bdc':'color'],
+      weight:[t?'bw':'sw'],size:t?['size']:[],color:t?['color']:[]}[k];
+  }
+
+  /* ---- What it answered (pure: tests/test_item_code.py) ----
+     One step in full, out of the one before it and what is said of it.
+     `_box` and `_pts` are not a file's: the box as the code has it, and its
+     outline in that, where the object's own box is larger (icdRings). */
+  function icdNext(was,st,base,given){
+    var eq=isMaths(base),all=icdTell(base),keys=icdKeys(base),v={};
+    if(eq&&/^(string|number)$/.test(typeof st)) st={tex:st};
+    if(!st||typeof st!=='object'||Array.isArray(st))
+      throw new Error('this is '+JSON.stringify(st)+', not '+(eq
+        ?'LaTeX such as "x = 3"':'a shape such as {type: "circle"}'));
+    Object.keys(st).forEach(function(k){
+      if(keys.indexOf(k)<0) throw new Error('"'+k+'" is not something '
+        +chcKind(base).a+' has. It can have '+keys.filter(function(q){
+          return q!=='aspect';}).join(', '));});
+    if(typeof given==='string') all.tex=given; else if(given) all=given;
+    STP_KEYS.forEach(function(k){if(was[k]!=null) v[k]=was[k];});
+    if(was._box){
+      Object.assign(v,was._box);
+      v._pts=was._pts;
+    }
+    function has(k){return st[k]!==undefined;}
+    function own(k){return chsSame(st[k],all[k]);}
+    function none(x){return x==null||x===false||x==='none';}
+    function num(k,most){
+      var n=chcNum(st[k]);
+      if(n==null) throw new Error(k+' is not a number: '
+        +JSON.stringify(st[k]));
+      if(Math.abs(n)>most) throw new Error(k+' is '+n
+        +'. Places and sizes are percent of the slide');
+      return +n.toFixed(2);
+    }
+    /* as the object has it, by itself */
+    function back(k){
+      var b={},t=v.k==='text';
+      STP_KEYS.forEach(function(q){if(base[q]!=null) b[q]=base[q];});
+      if(b.k!==v.k) (t?shpWords:shpBare)(b);
+      icdRaw(k,t).forEach(function(q){
+        if(b[q]==null) delete v[q]; else v[q]=b[q];});
+    }
+    /* ...or as `put` makes it */
+    function take(k,put){
+      if(has(k)) if(own(k)) back(k); else put(st[k],v.k==='text');}
+    if(eq){
+      if(has('tex')){
+        v.text=own('tex')?base.text
+          :eqWrap(icdTex(st.tex),eqUnwrap(was.text).display);
+        delete v.html;
+      }
+    } else if(has('text')) icdWords(v,st.text,own('text')?base:null);
+    take('type',function(t){
+      if(t==='free'&&st.points) return;
+      var id=icdType(t);
+      if(v.k==='text'&&(SHAPE_GLYPH[id]||lineIcon(id)))
+        throw new Error('a "'+t+'" has no room for words');
+      if(id==='rect'&&v.k==='rect') delete v.shape; else v.shape=id;
+      delete v.adj;delete v.rings;delete v._pts;
+    });
+    ['x','y','w','h'].forEach(function(k){
+      take(k,function(_,t){
+        var n=num(k,1000);
+        v[k==='h'&&t?'fh':k]=/[wh]/.test(k)?Math.max(0.1,n):n;});});
+    take('turn',function(){v.rot=num('turn',1e6);});
+    take('opacity',function(){
+      v.op=Math.max(0,Math.min(1,num('opacity',1e6)));});
+    take('fill',function(c){
+      delete v.fillc;delete v.grad;delete v.fp;
+      v.fill=none(c)?0:1;
+      if(v.fill&&c!=='tint') v.fillc=chcHue(String(c));
+    });
+    take('line',function(c,t){
+      v[t?'bdc':'color']=none(c)?'none':chcHue(String(c));});
+    take('weight',function(_,t){
+      v[t?'bw':'sw']=+ptToSw(Math.max(0.1,Math.min(72,num('weight',1e6))))
+        .toFixed(2);});
+    ['size','color'].forEach(function(k){
+      take(k,function(x,t){
+        if(!t) throw new Error(k+' is of its words, and this shape has none'
+          +(k==='color'?'. It has a fill and a line':''));
+        if(k==='size') v.size=+sizeClamp(ptSize(num(k,1e6))).toFixed(3);
+        else if(none(x)) delete v.color;
+        else v.color=chcHue(String(x));
+      });});
+    if(has('points')&&st.points){
+      if(!own('points')) v._pts=st.points;
+      else if(!has('type')||own('type')){back('type');delete v._pts;}
+    }
+    if(v._pts){
+      var h=v.k==='text'?'fh':'h';
+      v._box={x:v.x,y:v.y,w:v.w};v._box[h]=v[h];
+      v.shape='free';delete v.adj;
+      v.rings=icdRings(v,h,v._pts,all.aspect||1);
+    }
+    return v;
+  }
+  /* A shape is given words, or loses them. `as`: the object, when they are
+     its own */
+  function icdWords(v,words,as){
+    words=words==null?'':String(words);
+    if(!words.trim()){shpBare(v);return;}
+    if(v.k!=='text'&&!shpWords(v))
+      throw new Error('this shape has no room for words');
+    if(as||v.text!==words) delete v.html;
+    if(as&&as.html!=null) v.html=as.html;
+    v.text=words;
+  }
+  /* LaTeX as an equation keeps it, without the dollars and the style that a
+     notebook puts round it. A command whose backslash was read as part of a
+     letter ("\frac" in quotes is a form feed and "rac") is one to tell of:
+     what is left of it would only look odd. LaTeX may be written over several
+     lines, and one of them may well begin with a u, an e or, after a tab, an
+     o, so those are told by what comes before them. */
+  function icdTex(t){
+    t=String(t==null?'':t);
+    var x=eqUnwrap(t).tex.replace(/^\\displaystyle(?![a-zA-Z])\s*/,'').trim();
+    var m=/([\x07\b\v\f])([a-z]*)/.exec(t)
+      ||/(\t)(heta|imes|ext\w*|an|au|ilde|op)\b/.exec(t)
+      ||/(\r)(ight\w*|ho|angle|m)\b/.exec(t)||/(\n)(eq|abla|ot)\b/.exec(t)
+      ||/[^\s\\] (\n)(e|u)\b/.exec(t)||/[^\n\t](\t)(o)\b/.exec(t);
+    if(m){
+      var w='abtnvfr'.charAt('\x07\b\t\n\v\f\r'.indexOf(m[1]))+m[2];
+      throw new Error('"\\'+w+'" lost its backslash. In quotes write "\\\\'+w
+        +'", or put String.raw (JavaScript) or r (Python) before them');
+    }
+    if(!x) throw new Error('it has no LaTeX');
+    return x;
+  }
+  /* the shape a name is of: as the gallery has it, as a file has it, or an
+     everyday word for it */
+  var ICD_TYPES={circle:'ellipse',oval:'ellipse',square:'rect',
+    rounded:'roundRect',ring:'donut',cylinder:'can',speech:'wedgeRectCallout'};
+  function icdType(t){
+    function bare(x){return String(x).toLowerCase().replace(/[^a-z0-9]/g,'');}
+    function has(o){return Object.prototype.hasOwnProperty.call(o,q)&&o[q];}
+    if(lineIcon(t)) return String(t);
+    var q=t==null?'':bare(t),ids=shpIds();
+    var hit=q&&(has(ICD_TYPES)||has(SHP_OLD)||ids.filter(function(id){
+      return bare(id)===q;})[0]||ids.filter(function(id){
+      return bare(shpNameOf(id))===q;})[0]);
+    if(!hit) throw new Error('there is no shape called '+JSON.stringify(t)
+      +'. The names are the ones in the shape gallery, such as "circle", '
+      +'"star" or "right arrow"');
+    return hit;
+  }
+  /* An outline's points as a shape has them: fractions of its box, which is
+     made larger to hold any that are outside it. A box turns about its
+     middle, so where the new one is depends on the turn. `asp`: the
+     slide's width over its height. */
+  function icdRings(v,h,pts,asp){
+    var many=Array.isArray(pts)&&Array.isArray(pts[0])
+      &&Array.isArray(pts[0][0]),lo=[0,0],hi=[1,1];
+    var rs=(many?pts:[pts]).map(function(r){
+      if(!Array.isArray(r)||r.length<3) throw new Error('points is a list '
+        +'of three or more [x, y], or several of those');
+      return r.map(function(p,i){
+        if(!Array.isArray(p)||chcNum(p[0])==null||chcNum(p[1])==null)
+          throw new Error('points has '+JSON.stringify(p)+' at place '+(i+1)
+            +', not [x, y]');
+        [0,1].forEach(function(e){
+          lo[e]=Math.min(lo[e],p[e]);hi[e]=Math.max(hi[e],p[e]);});
+        return p;});});
+    var W=hi[0]-lo[0],H=hi[1]-lo[1];
+    if(W>1||H>1){
+      var c=(+v.rot||0)*Math.PI/180,x=(lo[0]+W/2-0.5)*v.w*asp,
+        y=(lo[1]+H/2-0.5)*v[h];
+      if(v.flipH) x=-x;
+      if(v.flipV) y=-y;
+      x=[v.x+v.w/2+(x*Math.cos(c)-y*Math.sin(c))/asp,
+        v.y+v[h]/2+x*Math.sin(c)+y*Math.cos(c)];
+      v.w=+(v.w*W).toFixed(3);v[h]=+(v[h]*H).toFixed(3);
+      v.x=+(x[0]-v.w/2).toFixed(3);v.y=+(x[1]-v[h]/2).toFixed(3);
+    }
+    return rs.map(function(r){return r.map(function(p){
+      return [+((p[0]-lo[0])/W).toFixed(4),+((p[1]-lo[1])/H).toFixed(4)];
+    });});
+  }
+
+  /* ---- Examples to start from ----
+     [id, name, what it does, JavaScript, Python], as CHC_EG */
+  var ICD_EG_EQ=[
+    ['lines','Line by line','One line after another, a click at a time',
+     ['// The equations it goes through: how it arrives, then one a click.',
+      '// eq is the equation it is now, as LaTeX.',
+      'function steps(eq) {',
+      '  return [',
+      '    \'2x + 4 = 10\',',
+      '    \'2x = 10 - 4\',',
+      '    \'2x = 6\',',
+      '    \'x = 3\'',
+      '  ];','}'],
+     ['# The equations it goes through: how it arrives, then one a click.',
+      '# eq is the equation it is now, as LaTeX.',
+      'def steps(eq):',
+      '    return [',
+      '        "2x + 4 = 10",',
+      '        "2x = 10 - 4",',
+      '        "2x = 6",',
+      '        "x = 3",',
+      '    ]']],
+    ['solve','Solve','A quadratic, solved by completing the square',
+     ['function steps(eq) {',
+      '  // String.raw keeps the backslashes of LaTeX as they are',
+      '  const tex = String.raw;',
+      '  return [',
+      '    tex`ax^2 + bx + c = 0`,',
+      '    tex`x^2 + \\frac{b}{a}x = -\\frac{c}{a}`,',
+      '    tex`\\left(x + \\frac{b}{2a}\\right)^2 = \\frac{b^2 - 4ac}{4a^2}`,',
+      '    tex`x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}`',
+      '  ];','}'],
+     ['def steps(eq):',
+      '    # the r keeps the backslashes of LaTeX as they are',
+      '    return [',
+      '        r"ax^2 + bx + c = 0",',
+      '        r"x^2 + \\frac{b}{a}x = -\\frac{c}{a}",',
+      '        r"\\left(x + \\frac{b}{2a}\\right)^2 = \\frac{b^2 - 4ac}{4a^2}",',
+      '        r"x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",',
+      '    ]']],
+    ['expand','Multiply out','(a + b) to a higher and higher power',
+     ['function steps(eq) {',
+      '  const power = (a, n) => n === 0 ? \'\' : n === 1 ? a : `${a}^{${n}}`;',
+      '  const line = n => {',
+      '    const terms = [];',
+      '    for (let k = 0, times = 1; k <= n; k++) {',
+      '      terms.push((times > 1 ? times : \'\')',
+      '        + power(\'a\', n - k) + power(\'b\', k));',
+      '      times = times * (n - k) / (k + 1);',
+      '    }',
+      '    return `(a + b)^{${n}} = ${terms.join(\' + \')}`;',
+      '  };',
+      '  return [1, 2, 3, 4, 5].map(line);','}'],
+     ['from math import comb','',
+      'def steps(eq):',
+      '    def power(a, n):',
+      '        return "" if n == 0 else a if n == 1 else f"{a}^{{{n}}}"','',
+      '    def line(n):',
+      '        terms = [(str(comb(n, k)) if 0 < k < n else "")',
+      '                 + power("a", n - k) + power("b", k)',
+      '                 for k in range(n + 1)]',
+      '        return f"(a + b)^{{{n}}} = " + " + ".join(terms)','',
+      '    return [line(n) for n in (1, 2, 3, 4, 5)]']],
+    ['count','Count up','A limit, as its n grows on one click',
+     ['function steps(eq) {',
+      '  const tex = String.raw;',
+      '  const at = n => tex`\\left(1 + \\frac{1}{${n}}\\right)^{${n}} = `',
+      '    + ((1 + 1 / n) ** n).toFixed(4);',
+      '  // a list inside the list plays through on one click',
+      '  return [at(1), [2, 5, 10, 100, 1000, 100000].map(at)];','}'],
+     ['def steps(eq):',
+      '    def at(n):',
+      '        return (rf"\\left(1 + \\frac{{1}}{{{n}}}\\right)^{{{n}}} = "',
+      '                f"{(1 + 1 / n) ** n:.4f}")','',
+      '    # a list inside the list plays through on one click',
+      '    return [at(1), [at(n) for n in (2, 5, 10, 100, 1000, 100000)]]']],
+    ['colour','In colour','Each letter of this equation, one after another',
+     ['function steps(eq) {',
+      '  // its letters, but not the ones in the name of a command',
+      '  const part = /\\\\(?:begin|end|text|mathrm)\\{.*?\\}|\\\\[a-z]+|[a-z]/gi;',
+      '  const letters = new Set((eq.match(part) || [])',
+      '    .filter(w => w.length === 1));',
+      '  const lit = one => eq.replace(part,',
+      '    w => w === one ? `\\\\textcolor{#d0506b}{${w}}` : w);',
+      '  return [eq, ...[...letters].map(lit), eq];','}'],
+     ['import re','',
+      'def steps(eq):',
+      '    # its letters, but not the ones in the name of a command',
+      '    part = re.compile(r"\\\\(?:begin|end|text|mathrm)\\{.*?\\}"',
+      '                      r"|\\\\[a-zA-Z]+|[a-zA-Z]")',
+      '    letters = dict.fromkeys(',
+      '        w for w in part.findall(eq) if len(w) == 1)','',
+      '    def lit(one):',
+      '        red = rf"\\textcolor{{#d0506b}}{{{one}}}"',
+      '        return part.sub(',
+      '            lambda m: red if m[0] == one else m[0], eq)','',
+      '    return [eq, *map(lit, letters), eq]']]];
+  var ICD_EG_SHP=[
+    ['types','Other shapes','Another shape on each click',
+     ['// The shapes it goes through: how it arrives, then one a click.',
+      '// What a shape leaves out is as it was in the one before.',
+      'function steps(shape) {',
+      '  return [',
+      '    shape,',
+      '    { type: \'circle\' },',
+      '    { type: \'star\', turn: 36 },',
+      '    { type: \'heart\', turn: 0 }',
+      '  ];','}'],
+     ['# The shapes it goes through: how it arrives, then one a click.',
+      '# What a shape leaves out is as it was in the one before.',
+      'def steps(shape):',
+      '    return [',
+      '        shape,',
+      '        dict(type="circle"),',
+      '        dict(type="star", turn=36),',
+      '        dict(type="heart", turn=0),',
+      '    ]']],
+    ['words','With words','Other words in another shape',
+     ['function steps(shape) {',
+      '  return [',
+      '    { type: \'rounded rectangle\', text: \'An idea\' },',
+      '    { type: \'diamond\', text: \'Any good?\' },',
+      '    { type: \'circle\', text: \'Yes\', fill: \'calm\' }',
+      '  ];','}'],
+     ['def steps(shape):',
+      '    return [',
+      '        dict(type="rounded rectangle", text="An idea"),',
+      '        dict(type="diamond", text="Any good?"),',
+      '        dict(type="circle", text="Yes", fill="calm"),',
+      '    ]']],
+    ['sides','More sides','From a triangle to a circle, on one click',
+     ['function steps(shape) {',
+      '  // points go from [0, 0], the top left of its box, to [1, 1]',
+      '  const sides = n => ({',
+      '    points: Array.from({ length: n }, (_, i) => {',
+      '      const a = 2 * Math.PI * i / n;',
+      '      return [0.5 + Math.sin(a) / 2, 0.5 - Math.cos(a) / 2];',
+      '    })',
+      '  });',
+      '  // a list inside the list plays through on one click',
+      '  return [sides(3), [4, 5, 6, 8, 12, 60].map(sides)];','}'],
+     ['from math import cos, pi, sin','',
+      'def steps(shape):',
+      '    # points go from [0, 0], the top left of its box, to [1, 1]',
+      '    def sides(n):',
+      '        turn = [2 * pi * i / n for i in range(n)]',
+      '        return dict(points=[[0.5 + sin(a) / 2, 0.5 - cos(a) / 2]',
+      '                            for a in turn])','',
+      '    # a list inside the list plays through on one click',
+      '    return [sides(3), [sides(n) for n in (4, 5, 6, 8, 12, 60)]]']],
+    ['flake','Snowflake','Every side grows a point, again and again',
+     ['function steps(shape) {',
+      '  // a point on the middle third of every side',
+      '  const grow = flake => flake.flatMap(([x, y], i) => {',
+      '    const [u, v] = flake[(i + 1) % flake.length];',
+      '    const dx = (u - x) / 3, dy = (v - y) / 3;',
+      '    return [[x, y], [x + dx, y + dy],',
+      '      [x + 1.5 * dx + 0.866 * dy, y + 1.5 * dy - 0.866 * dx],',
+      '      [x + 2 * dx, y + 2 * dy]];',
+      '  });',
+      '  const all = [[[0.5, 0], [0.933, 0.75], [0.067, 0.75]]];',
+      '  while (all.length < 5) all.push(grow(all[all.length - 1]));',
+      '  return all.map(flake => ({ points: flake }));','}'],
+     ['def steps(shape):',
+      '    # a point on the middle third of every side',
+      '    def grow(flake):',
+      '        out = []',
+      '        for (x, y), (u, v) in zip(flake, flake[1:] + flake[:1]):',
+      '            dx, dy = (u - x) / 3, (v - y) / 3',
+      '            out += [[x, y], [x + dx, y + dy],',
+      '                    [x + 1.5 * dx + 0.866 * dy,',
+      '                     y + 1.5 * dy - 0.866 * dx],',
+      '                    [x + 2 * dx, y + 2 * dy]]',
+      '        return out','',
+      '    every = [[[0.5, 0], [0.933, 0.75], [0.067, 0.75]]]',
+      '    while len(every) < 5:',
+      '        every.append(grow(every[-1]))',
+      '    return [dict(points=flake) for flake in every]']],
+    ['flower','Flower','A curve from a formula, as the numbers in it change',
+     ['function steps(shape) {',
+      '  // a circle with so many petals, each so deep',
+      '  const flower = (petals, deep) => ({',
+      '    points: Array.from({ length: 240 }, (_, i) => {',
+      '      const a = 2 * Math.PI * i / 240;',
+      '      const r = (1 + deep * Math.cos(petals * a)) / (1 + deep) / 2;',
+      '      return [0.5 + r * Math.sin(a), 0.5 - r * Math.cos(a)];',
+      '    })',
+      '  });',
+      '  return [flower(5, 0), flower(5, 0.4), flower(8, 0.4),',
+      '    flower(3, 0.7)];','}'],
+     ['from math import cos, pi, sin','',
+      'def steps(shape):',
+      '    # a circle with so many petals, each so deep',
+      '    def flower(petals, deep):',
+      '        points = []',
+      '        for i in range(240):',
+      '            a = 2 * pi * i / 240',
+      '            r = (1 + deep * cos(petals * a)) / (1 + deep) / 2',
+      '            points.append([0.5 + r * sin(a), 0.5 - r * cos(a)])',
+      '        return dict(points=points)','',
+      '    return [flower(5, 0), flower(5, 0.4), flower(8, 0.4),',
+      '            flower(3, 0.7)]']]];
+
+  /* ---- The two kinds (chcKind) ---- */
+  var ICD_EQ={one:'equation',a:'an equation',all:'equations',tex:1,
+    give:function(a){return icdTell(a).tex;},next:icdNext,eg:ICD_EG_EQ,
+    size:function(v){return String(v.text||'').length;},
+    hint:['function steps(eq) { return [eq, \'x = 3\']; }',
+      'def steps(eq): return [eq, "x = 3"]'],
+    ref:'<code>eq</code> is this equation as LaTeX. Each one is LaTeX too, '
+      +'or has any of <code>tex</code>, <code>size</code> (points), '
+      +'<code>color</code>, <code>x</code>, <code>y</code>, <code>w</code> '
+      +'(percent of the slide), <code>turn</code> (degrees) and '
+      +'<code>opacity</code>. In Python an equation made with SymPy will do '
+      +'as it is.'};
+  var ICD_SHP={one:'shape',a:'a shape',all:'shapes',
+    give:icdTell,next:icdNext,eg:ICD_EG_SHP,
+    size:function(v){return (v.rings||[]).reduce(function(n,r){
+      return n+2*r.length;},8);},
+    hint:['function steps(shape) { return [shape, { type: \'circle\' }]; }',
+      'def steps(shape): return [shape, dict(type="circle")]'],
+    ref:'A shape has any of <code>type</code> (its name in the gallery), '
+      +'<code>x</code>, <code>y</code>, <code>w</code>, <code>h</code> '
+      +'(percent of the slide), <code>turn</code> (degrees), '
+      +'<code>fill</code>, <code>line</code>, <code>weight</code> (points), '
+      +'<code>opacity</code>, <code>text</code> with its <code>size</code> '
+      +'and <code>color</code>, and <code>points</code>, an outline of its '
+      +'own as a list of <code>[x, y]</code>, from <code>[0, 0]</code> at '
+      +'the top left of its box to <code>[1, 1]</code>. '
+      +'<code>shape.aspect</code> is the slide\u2019s width over its '
+      +'height.'};
   /* ---- Animation: the effect, the build order, and the pane ----
      Part of the deck editor's single IIFE (see 00-page.js); it does not
      parse on its own. Its body is animBoot(), called from the boot
@@ -87821,7 +92572,8 @@
             /* the series a click reveals, which a hidden one is not and a
                type with none has none of */
             chartSeriesNames(a).forEach(function(nm,k){
-              row(base+k+1,[[nm,p.i]],'series',{sub:true,cur:cur2});
+              if(k<chsLead(a))
+                row(base+k+1,[[nm,p.i]],'series',{sub:true,cur:cur2});
             });
           } else if(a.k==='code'){
             /* a walkthrough's steps; the first may have no click */
@@ -87835,6 +92587,10 @@
             for(var t=1;t<pg.length;t++)
               row(base+t,[['Page '+(t+1),p.i]],'page',{sub:true,cur:cur2});
           }
+          /* and then what it turns into (47c) */
+          for(var cs=1;cs<=chsClicks(a);cs++)
+            row(base+chsLead(a)+cs,[[chsSay(a,chsAfterClick(a,cs)),p.i]],
+              'step',{sub:true,cur:cur2});
         });
       }
       /* One row per thing that happens, in the order the space bar takes
@@ -88009,12 +92765,15 @@
          uses. Deleting `a.anim` does not make everything static: a flip
          book still steps, and a caption tied to a figure still waits for
          it, because neither is an `a.anim`. The flip book's own frames are
-         not deleted, since a flip book is content, not a reveal. */
+         not deleted, since a flip book is content, not a reveal, and nor
+         are the steps of a chart, an equation or a shape. */
       /* "Remove all" removes entrances, exits and movements. The flip
          book's pages stay, and the message names what actually remains. */
-      var n=0,nx=0,nm=0,nf=0,np=0;
+      var n=0,nx=0,nm=0,nf=0,np=0,cs=0,what='';
       (s.annots||[]).forEach(function(a){
         if(!a) return;
+        if(chsClicks(a)){
+          what=!cs++||what===chsNoun(a)?chsNoun(a):'object';}
         if(a.anim){delete a.anim;n++;}
         if(animOut(a)!=null){delete a.out;nx++;}
         if(a.motion){delete a.motion;delete a.mo;nm++;}
@@ -88028,7 +92787,8 @@
         toast(left
           ?('Nothing here is animated. The slide still takes '
             +left+' more click'+(left===1?'':'s')
-            +' for its flip book')
+            +(cs?' for the steps of its '+what+(cs===1?'':'s')
+              :' for its flip book'))
           :'Nothing on this slide is animated');
         return;
       }
@@ -88041,7 +92801,8 @@
       if(np) parts.push(np+(np===1?' motion path':' motion paths'));
       toast('Cleared '+parts.join(', ')
         +(left?(' — '+left+' click'+(left===1?'':'s')
-                +' left, stepping the flip book')
+                +(cs?' left, for the steps of its '+what+(cs===1?'':'s')
+                  :' left, stepping the flip book'))
               :' — everything is on the slide from the start'));
     });
     /* the effect buttons act on the selection, so they show the selected
@@ -88053,7 +92814,7 @@
        are judged again once. */
     var ANIM_COMES_GOES=['#anim-start-group','#anim-sequence-group',
       '#anim-textmode-group','#anim-casc-group','#anim-outwrap',
-      '#anim-mop-durcell','#anim-mop-waitcell'],
+      '#anim-mop-durcell','#anim-mop-waitcell','#anim-steps'],
       animJudging=false;
     function animShownSig(){
       return ANIM_COMES_GOES.map(function(id){
@@ -90467,6 +95228,11 @@
      until the slide ends), `dl` is seconds after its click, and `after`
      is a stop that runs by itself (animAfterSec).
 
+     A path of kind `code` was worked out by code its object carries
+     (48g-code-motion.js). `pts` are where it is at moments evenly spaced
+     in time, not along its length, and `tr` how it turns, grows and fades
+     at the same moments.
+
      Position is layout, and how it got there is animation. Once its click
      has been taken the renderer places the object at the path's end (a
      margin on the box; left and top stay the model's) and the movement
@@ -90480,7 +95246,8 @@
     ['circle','Circle','All the way round, back to where it started'],
     ['loop','Loop','Along a line with a loop in the middle'],
     ['free','Draw a path','Draw where it goes: drag for a curve, or click '
-      +'each corner']];
+      +'each corner'],
+    ['code','Code','Say how it moves in JavaScript or Python']];
   function mopKindName(k){
     var w='';
     MOP_KINDS.forEach(function(m){if(m[0]===k) w=m[1];});
@@ -90501,7 +95268,42 @@
     if(p.k==='line'||p.k==='poly'||p.k==='curve') return true;
     if(p.k==='arc'||p.k==='circle') return n===3;
     if(p.k==='loop') return n===4;
+    if(p.k==='code') return mopTrOk(p.tr,n);
     return p.k==='bez'&&n>=4&&(n-1)%3===0;
+  }
+  /* PURE. A code path's `tr`: {turn, sx, sy, op}, each absent or a number
+     for every point -- degrees, how many times as wide and as tall, and
+     how solid */
+  var MOP_TR={turn:0,sx:1,sy:1,op:1};
+  function mopTrOk(tr,n){
+    if(tr==null) return true;
+    if(typeof tr!=='object'||Array.isArray(tr)) return false;
+    return Object.keys(tr).every(function(c){
+      return Object.prototype.hasOwnProperty.call(MOP_TR,c)&&Array.isArray(tr[c])&&tr[c].length===n
+        &&tr[c].every(function(v){
+          return typeof v==='number'&&isFinite(v);});});
+  }
+  /* PURE. How it is turned, sized and faded at its i-th point */
+  function mopTrAt(p,i){
+    var o={};
+    Object.keys(MOP_TR).forEach(function(c){
+      o[c]=(p.k==='code'&&p.tr&&p.tr[c])?p.tr[c][i]:MOP_TR[c];});
+    return o;
+  }
+  /* PURE. ...and where the path ends, or began when it comes back */
+  function mopTrRest(p){return mopTrAt(p,p.back?0:p.pts.length-1);}
+  /* PURE. One change after another: turns add, sizes and fades multiply */
+  function mopTrThen(a,b){
+    return {turn:a.turn+b.turn,sx:a.sx*b.sx,sy:a.sy*b.sy,op:a.op*b.op};
+  }
+  /* what the paths before the j-th leave an object at, its own opacity
+     among it */
+  function mopTrBase(a,j){
+    var o={turn:0,sx:1,sy:1,op:(a&&a.op!=null&&a.op<1)?+a.op:1},past=false;
+    animPaths(a).forEach(function(q){
+      if(q.j===j) past=true;
+      if(!past) o=mopTrThen(o,mopTrRest(q.p));});
+    return o;
   }
   /* the paths an object has, [{j: its place in a.paths, p}], in the order
      they happen. One before its object arrives moves nothing (animFocus's
@@ -90592,6 +95394,8 @@
      how far as a share of its length on a page `asp` times as wide as it
      is tall. A corner is one of them, so it stays a corner. */
   function mopWalk(p,asp){
+    if(p.k==='code') return p.pts.map(function(q,i){
+      return [q[0],q[1],i/(p.pts.length-1)];});
     var at=p.pts[0],out=[[at[0],at[1],0]],len=0;
     function go(x,y){
       len+=Math.hypot((x-at[0])*asp,y-at[1]);
@@ -90629,9 +95433,22 @@
   /* ---- how it plays ----------------------------------------------------- */
   /* what an element is moved by, from where it comes to rest: the points,
      and the timing the platform's own animations are given. Plain numbers,
-     since an exported page carries it (data-jv-p). */
-  function mopSpec(p,asp,from){
-    var o=mopOpt(p),r=from||mopRest(p);
+     since an exported page carries it (data-jv-p). A path that turns, sizes
+     or fades its object has those too: `t` turns from where it comes to
+     rest, `s` sizes and `o` opacities as they are, over what the object has
+     already (`base`, mopTrBase). */
+  function mopSpec(p,asp,from,base){
+    var o=mopOpt(p),r=from||mopRest(p),m=mopSpecAt(p,asp,o,r),tr=p.tr;
+    if(p.k!=='code'||!tr) return m;
+    var b=base||{turn:0,sx:1,sy:1,op:1},t0=from?0:mopTrRest(p).turn;
+    var all=p.pts.map(function(q,i){return mopTrAt(p,i);});
+    if(tr.turn) m.t=all.map(function(v){return +(v.turn-t0).toFixed(2);});
+    if(tr.sx||tr.sy) m.s=all.map(function(v){
+      return [+(v.sx*b.sx).toFixed(4),+(v.sy*b.sy).toFixed(4)];});
+    if(tr.op) m.o=all.map(function(v){return +(v.op*b.op).toFixed(3);});
+    return m;
+  }
+  function mopSpecAt(p,asp,o,r){
     return {k:mopWalk(p,asp).map(function(q){
         return [+(q[0]-r[0]).toFixed(3),+(q[1]-r[1]).toFixed(3),
           +q[2].toFixed(5)];}),
@@ -90643,11 +95460,21 @@
   function mopLen(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
   /* The movement. On its own feet: the exported page's player runs this
      very function, as text. `at`: milliseconds into it. Added to what moves
-     the element already (an entrance, a Wobble). */
+     the element already (an entrance, a Wobble), but a size or an opacity
+     stands in for the element's own: opacities do not add up. */
   function mopMove(el,m,W,H,at){
-    var x=el.animate(m.k.map(function(q){
-      return {offset:q[2],translate:(q[0]*W/100).toFixed(2)+'px '
-        +(q[1]*H/100).toFixed(2)+'px'};}),
+    var fs=m.k.map(function(q,i){
+      var f={offset:q[2],translate:(q[0]*W/100).toFixed(2)+'px '
+        +(q[1]*H/100).toFixed(2)+'px'};
+      if(m.t) f.rotate=m.t[i]+'deg';
+      return f;});
+    if(m.s||m.o) m.k.forEach(function(q,i){
+      var f={offset:q[2],composite:'replace'};
+      if(m.s) f.scale=m.s[i][0]+' '+m.s[i][1];
+      if(m.o) f.opacity=m.o[i];
+      fs.push(f);});
+    fs.sort(function(a,b){return a.offset-b.offset;});
+    var x=el.animate(fs,
       {duration:m.d,delay:m.w,easing:m.e,direction:m.b?'alternate':'normal',
         iterations:m.n?m.n*(m.b?2:1):Infinity,fill:'backwards',
         composite:'add'});
@@ -90712,6 +95539,7 @@
           cascTail=len/1000;
       });
     });
+    chsBegin(s,ctx,rc,go,now,plan);   /* what turns into another, 47c */
     ctx.rc=rc;
   }
   /* one element at its place at this click, and moving if it is. Asked of a
@@ -90722,17 +95550,28 @@
     var a=(s.annots||[])[i],c=mopClicks();
     if(!el||!a||(!a.paths&&!el._mop)) return;
     var x=0,y=0,asp=mopAsp(s),ctx=layer._mopc,want={};
+    var tr={turn:0,sx:1,sy:1,op:1};
     if(c!=null) animPaths(a).forEach(function(o){
       var sp=mopStop(steps,plan,o.p);
       if(sp==null||sp>=c) return;
       var r=mopRest(o.p);
       x+=r[0];y+=r[1];
+      tr=mopTrThen(tr,mopTrRest(o.p));
       var id=mopId(a,i,o.j),t0=ctx?ctx.on[id]:null;
       if(t0==null) return;
-      var m=mopSpec(o.p,asp),at=performance.now()-t0;
+      var m=mopSpec(o.p,asp,null,mopTrBase(a,o.j)),at=performance.now()-t0;
       if(at<mopLen(m)) want[id+JSON.stringify(m)]={m:m,at:at};
     });
     var was=el._mop?el._mop.a:[];
+    mopTrSet(el,a,tr);
+    /* a line turns and grows about its own middle. Not transform-box: its
+       translate counts in shares of the page (mopSet). */
+    if(el.namespaceURI===AN_NS&&animPaths(a).some(function(o){
+      return o.p.k==='code';})) try{
+      var bb=el.getBBox();
+      el.style.transformOrigin=(bb.x+bb.width/2)+'px '
+        +(bb.y+bb.height/2)+'px';
+    }catch(e){}
     el._mop={x:x,y:y,a:was.filter(function(r){
       if(want[r.id]){delete want[r.id];return true;}
       try{r.an.cancel();}catch(e){}
@@ -90756,6 +95595,18 @@
     el.style.marginLeft=x?(+x.toFixed(4))+'%':'';
     el.style.marginTop=y?(+(y/asp).toFixed(4))+'%':'';
   }
+  /* how a code path leaves an object turned, sized and faded. An element
+     none has touched is left alone. */
+  function mopTrSet(el,a,tr){
+    var on=tr.turn!==0||tr.sx!==1||tr.sy!==1||tr.op!==1;
+    if(!on&&!el._mopTr) return;
+    el._mopTr=on;
+    var own=(a.op!=null&&a.op<1)?+a.op:1;
+    el.style.rotate=tr.turn?(+tr.turn.toFixed(2))+'deg':'';
+    el.style.scale=(tr.sx!==1||tr.sy!==1)
+      ?(+tr.sx.toFixed(4))+' '+(+tr.sy.toFixed(4)):'';
+    el.style.opacity=(own*tr.op)<1?String(+(own*tr.op).toFixed(3)):'';
+  }
   function mopPlaceArrows(layer,s,idxs,steps,plan){
     idxs.forEach(function(i){
       var a=(s.annots||[])[i];
@@ -90778,26 +95629,29 @@
     return [x,y];
   }
   /* the box an arrow is tied to, where it is now (tiedRect): the stored one
-     is the object's own place; a measured one has moved already */
+     is the object's own place; a measured one has moved already. One that
+     is turning into another (47g) says itself where it is. */
   function mopRect(layer,s,i,r){
     var a=(s.annots||[])[i];
-    if(!r||!a||!a.paths||!layer) return r;
-    var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
-    if(!el||!el._mop||annotMeasured(a,el)) return r;
-    var q=mopNow(el);
+    if(!r||!a||!layer||!(a.paths||a.states)) return r;
+    var el=layer.querySelector('.an-item[data-idx="'+i+'"]'),
+      m=el&&el._morph;
+    if(!el||(!m&&(!el._mop||annotMeasured(a,el)))) return r;
+    var q=mopNow(el)||[0,0],W=layer.offsetWidth/100,H=layer.offsetHeight/100;
+    if(m) r={l:m.x/W,r:(m.x+m.w)/W,t:m.y/H,b:(m.y+m.h)/H};
     return {l:r.l+q[0],r:r.r+q[0],t:r.t+q[1],b:r.b+q[1]};
   }
   /* An arrow tied to a moving object follows it, a frame at a time, for as
-     long as it moves */
+     long as it moves, or is turning into another */
   function mopFollow(layer,s){
     if(layer._mopRaf) return;
     var moving={},tied=false;
     function live(el){
-      return !!el._mop&&el._mop.a.some(function(r){
+      return !!el._morph||!!el._mop&&el._mop.a.some(function(r){
         return r.an.playState==='running';});
     }
     $$('.an-item[data-idx]',layer).forEach(function(el){
-      if(el._mop&&live(el)) moving[el.getAttribute('data-idx')]=el;});
+      if(live(el)) moving[el.getAttribute('data-idx')]=el;});
     (s.annots||[]).forEach(function(a){
       if(a&&a.k==='arrow'&&[a.c1,a.c2].some(function(c){
         return c&&moving[c.i];})) tied=true;});
@@ -90822,13 +95676,14 @@
       animPaths(a).forEach(function(o){
         var t0=mopLive.on[mopId(a,i,o.j)];
         if(t0==null) return;
-        var m=mopSpec(o.p,asp),at=performance.now()-t0;
+        var m=mopSpec(o.p,asp,null,mopTrBase(a,o.j)),at=performance.now()-t0;
         if(at>=mopLen(m)) return;
         [].forEach.call(root.querySelectorAll('.an-item[data-idx="'+i+'"],'
           +'.an-arrow-line[data-idx="'+i+'"]'),function(el){
           try{mopMove(el,m,W,H,at);}catch(e){}});
       });
     });
+    chsCopy(root,s);
   }
   /* a frame of an exported page (printFrames): what moves on the click it
      is for, on the thing that moves */
@@ -90838,13 +95693,14 @@
       if(!a||!a.paths||a.hide) return;
       var ms=animPaths(a).filter(function(o){
         return mopStop(steps,plan,o.p)===k-1;})
-        .map(function(o){return mopSpec(o.p,asp);});
+        .map(function(o){return mopSpec(o.p,asp,null,mopTrBase(a,o.j));});
       if(!ms.length) return;
       /* one of it carries it: an arrow has its stroke and its grab path */
       var el=page.querySelector((a.k==='arrow'?'.an-arrow-line':'.an-item')
         +'[data-idx="'+i+'"]');
       if(el) el.setAttribute('data-jv-p',JSON.stringify(ms));
     });
+    chsMark(page,s,k,plan);
   }
   function mopAny(s){
     return ((s&&s.annots)||[]).some(function(a){
@@ -90871,7 +95727,7 @@
         try{mopMove(el,r.m,lay.offsetWidth,lay.offsetHeight,now-r.t0);}
         catch(e){}});
     });
-    return mx/1000;
+    return Math.max(mx/1000,chsFrame(root));
   }
   /* ---- PowerPoint's p:animMotion ---------------------------------------- */
   /* PURE. A path as PowerPoint writes one: shares of the slide, from the
@@ -90967,7 +95823,10 @@
      slide's, bsteps) and its place from the object's own */
   function mopPptxList(a,bsteps,bstop){
     var base=[0,0];
-    return animPaths(a).map(function(o){
+    return animPaths(a).filter(function(o){
+      /* one that only turns or fades goes nowhere there */
+      return o.p.k!=='code'||o.p.pts.some(function(q){return q[0]||q[1];});
+    }).map(function(o){
       var st=bsteps[o.p.at],v=mopOpt(o.p);
       var out={step:st,stop:(st!=null&&bstop&&bstop[st]!=null)?bstop[st]:st,
         k:o.p.k,d:mopPptx(o.p,base),dur:v.dur,ease:v.ease,back:v.back?1:0,rep:v.rep,
@@ -91082,6 +95941,7 @@
   function mopAdd(k,pts){
     var t=mopSel(); if(!t) return;
     if(k==='free'){mopDrawStart();return;}
+    if(k==='code'){cdmOpen(true);return;}
     var idxs=t.idxs.filter(function(i){return mopMovable(t.s.annots[i]);});
     if(!idxs.length){
       toast(t.a.k==='arrow'&&(t.a.c1||t.a.c2)
@@ -91238,6 +96098,8 @@
     var asp=mopAsp(t.s),W=layer.clientWidth,H=layer.clientHeight,longest=0;
     t.idxs.slice(0,8).forEach(function(i){
       var a=t.s.annots[i],list=animPaths(a);
+      if(!list.length) return;
+      var first=list[0].j;
       if(one) list=list.filter(function(o){return o.j===t.j;});
       if(!list.length) return;
       var at=0,els=$$('.an-item[data-idx="'+i+'"],'
@@ -91246,7 +96108,8 @@
       if(!one&&a.anim&&list[0].p.at>(a.anim.order||0))
         at=(+a.anim.dur>0?Math.min(10,+a.anim.dur):0.5)*1000;
       list.forEach(function(o){
-        var m=mopSpec(o.p,asp,[0,0]);
+        /* one alone is played from how the object is edited */
+        var m=mopSpec(o.p,asp,[0,0],mopTrBase(a,one?first:o.j));
         if(!m.n) m.n=2;
         m.w+=at;
         els.forEach(function(el){
@@ -91280,6 +96143,8 @@
   }
   /* which of a path's points are dragged, and what each one is */
   function mopPointsOf(p){
+    /* where code takes it is changed in the code */
+    if(p.k==='code') return [];
     var n=p.pts.length;
     return p.pts.map(function(q,i){
       var what='mid',say='Drag to bend the path. Double-click to take this '
@@ -91697,6 +96562,7 @@
     ['5','5 times'],['10','10 times'],['0','Until the slide ends']];
   /* a kind, drawn: its own path, small */
   function mopIcon(k){
+    if(k==='code') return bic('code');
     var p=k==='free'?{k:'curve',pts:[[0,0],[6,-9],[12,2],[18,-7],[26,-1]]}
       :{k:k,pts:mopBirth(k,50,50,1)};
     if(k==='poly'||k==='bez') p={k:'poly',pts:[[0,0],[8,-9],[16,0],[26,-8]]};
@@ -91767,6 +96633,8 @@
     b.title=can?'Move this along a path on a click'
       :(t?'This line is attached to an object and moves with it'
         :'Select something on the slide first');
+    cdmSync(t,can&&!armed);
+    chsSync(t);
     var on=!!(t&&t.p)&&!armed,o=on?mopOpt(t.p):null;
     b.setAttribute('aria-pressed',on?'true':'false');
     var say=$('#anim-mop-say');
@@ -91913,9 +96781,610 @@
     }
     act('Play it here','Goes along this path on the slide',function(){
       mopPreview(true);});
-    act('Reverse','The same path, from its end to its start',mopOther);
+    if(t.p.k==='code') act('Edit the code','Open the code this movement came '
+      +'from',function(){cdmOpen(false);});
+    else act('Reverse','The same path, from its end to its start',mopOther);
     act('Remove path','The object stays on the slide',function(){
       mopRemove(null);});
+  }
+/* 48g-code-motion.js: how an object moves, written as JavaScript or Python.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- Code animation ----
+     A motion path of kind `code` (48e): the object carries the code that
+     moves it, and what the code said. The code is one function,
+
+       frame(t, o)
+
+     asked where the object is at moments from the start (t is 0) to the
+     end (1). It answers with any of x, y, turn, scale, scaleX, scaleY and
+     opacity.
+
+     The code runs once, on Run, and never in a show. It runs where a code
+     box's does (53c: a worker in a sandboxed frame with no origin of the
+     app's), and what comes back is read as numbers and kept on the object
+     (`pts` and `tr`). Everything that plays a path plays those: the show, a
+     saved page, the presenter's copy. So a presentation someone sends moves
+     without running anything of theirs, one written in Python presents with
+     no Python, and a movement made of random numbers is the same each time.
+
+     p = {at, k:'code', lang, src, pts, tr, dur, ease, back, rep, dl,
+     after}: `lang` is `javascript` or `python`, `src` the code. */
+
+  /* ---- The code, run and read (pure: tests/test_code_motion.py) -------- */
+  var CDM_KEYS=['x','y','turn','scaleX','scaleY','opacity'];
+  var CDM_MARK='@@junoview-motion:';
+  /* how many moments: 30 a second, within what a file should carry */
+  function cdmCount(dur){
+    return Math.max(31,Math.min(481,Math.round(mopNum(dur,2,0.1,60)*30)+1));
+  }
+  /* What is run after the code: it asks frame() for every moment of every
+     object and prints the answers as JSON on a line of its own. Both are
+     text, since they run in another realm. A name it cannot use is said
+     rather than ignored, or a typing slip would look like an animation that
+     does nothing. */
+  var CDM_JS=[
+    ';(function(J){',
+    'if(typeof frame!=="function")',
+    '  throw new Error("Write a function called frame: function frame(t, o) { return { x: 20 * t }; }");',
+    'var K=J.keys,NO={x:0,y:0,turn:0,scaleX:1,scaleY:1,opacity:1};',
+    'function num(v,k,t){var n=typeof v==="boolean"?NaN:Number(v);',
+    '  if(v===null||!isFinite(n)) throw new Error(k+" is not a number at t = "+Number(t.toFixed(3))+": "+String(v));',
+    '  return Number(n.toFixed(4));}',
+    'var all=J.on.map(function(b){var rows=[];',
+    '  for(var i=0;i<J.count;i++){',
+    '    var t=i/(J.count-1),o=Object.assign({},b,{dur:J.dur,time:t*J.dur,aspect:J.aspect});',
+    '    var v=frame(t,o);',
+    '    if(Array.isArray(v)) v={x:v[0],y:v[1]};',
+    '    if(!v||typeof v!=="object") throw new Error("frame returned "+String(v)+" at t = "+Number(t.toFixed(3))+". Return something like { x: 20, y: 0 }");',
+    '    Object.keys(v).forEach(function(k){if(K.indexOf(k)<0&&k!=="scale")',
+    '      throw new Error("frame returned \\""+k+"\\". It can return x, y, turn, scale, scaleX, scaleY and opacity");});',
+    '    rows.push(K.map(function(k){',
+    '      if(v[k]!==undefined) return num(v[k],k,t);',
+    '      if(v.scale!==undefined&&k.indexOf("scale")===0) return num(v.scale,"scale",t);',
+    '      return NO[k];}));',
+    '  }return rows;});',
+    'console.log(J.mark+JSON.stringify(all));',
+    '})('].join('\n');
+  var CDM_PY=[
+    'def _jv_motion(J):',
+    '    import json, math, sys, types',
+    '    f = globals().get("frame")',
+    '    if not callable(f):',
+    '        raise NameError("Write a function called frame: def frame(t, o): return dict(x=20 * t)")',
+    '    K = J["keys"]',
+    '    no = dict(x=0, y=0, turn=0, scaleX=1, scaleY=1, opacity=1)',
+    '    def num(v, k, t):',
+    '        try:',
+    '            n = float("nan") if v is None or isinstance(v, (bool, str)) else float(v)',
+    '        except (TypeError, ValueError):',
+    '            n = float("nan")',
+    '        if not math.isfinite(n):',
+    '            raise ValueError("%s is not a number at t = %g: %r" % (k, round(t, 3), v))',
+    '        return round(n, 4)',
+    '    out = []',
+    '    for b in J["on"]:',
+    '        rows = []',
+    '        for i in range(J["count"]):',
+    '            t = i / (J["count"] - 1)',
+    '            v = f(t, types.SimpleNamespace(dur=J["dur"], time=t * J["dur"], aspect=J["aspect"], **b))',
+    '            if isinstance(v, (tuple, list)) and len(v) == 2:',
+    '                v = dict(x=v[0], y=v[1])',
+    '            if not isinstance(v, dict):',
+    '                raise TypeError("frame returned %r at t = %g. Return something like dict(x=20, y=0)" % (v, round(t, 3)))',
+    '            for k in v:',
+    '                if k not in K and k != "scale":',
+    '                    raise ValueError("frame returned %r. It can return x, y, turn, scale, scaleX, scaleY and opacity" % (k,))',
+    '            rows.append([num(v[k], k, t) if k in v',
+    '                         else num(v["scale"], "scale", t) if "scale" in v and k.startswith("scale")',
+    '                         else no[k] for k in K])',
+    '        out.append(rows)',
+    '    getattr(sys.stdout, "whole", print)(chr(10) + J["mark"] + json.dumps(out))',
+    '_jv_motion(__import__("json").loads('].join('\n');
+  function cdmProgram(lang,src,job){
+    var j={keys:CDM_KEYS,mark:CDM_MARK,count:job.count,dur:job.dur,
+      aspect:job.aspect,on:job.on};
+    /* JSON in a string is a Python string too: no escape of one means
+       something else in the other */
+    return String(src)+'\n\n'+(lang==='python'
+      ?CDM_PY+JSON.stringify(JSON.stringify(j))+'))'
+      :CDM_JS+JSON.stringify(j)+');');
+  }
+  /* What a run printed, as {ans, said}: the answer, which follows `mark` on
+     a line of its own, and whatever the code printed itself. An error's
+     lines past the `lines` of the code are this file's and nobody's to
+     read, so they are left out. */
+  function cdmSaid(out,mark,lines){
+    var said=[],ans=null,ours=false;
+    String(out||'').split('\n').forEach(function(l){
+      var at=/^\s+File "<code box>", line (\d+)/.exec(l);
+      if(at&&+at[1]>lines) return;
+      if(at) ours=true;
+      l=l.replace(/ \(line (\d+)\)$/,function(m,k){return +k>lines?'':m;});
+      if(l.indexOf(mark)!==0){said.push(l);return;}
+      try{ans=JSON.parse(l.slice(mark.length));}catch(e){ans=null;}
+    });
+    if(!ours) said=said.filter(function(l){return !/^Traceback \(/.test(l);});
+    return {ans:ans,said:said.join('\n').replace(/\n+$/,'')};
+  }
+  /* ...and as {rows, said}: the answers for `n` objects, held to being
+     numbers. rows is null when they are not there. */
+  function cdmRead(out,n,count,lines){
+    var got=cdmSaid(out,CDM_MARK,lines),rows=got.ans;
+    var ok=Array.isArray(rows)&&rows.length===n&&rows.every(function(r){
+      return Array.isArray(r)&&r.length===count&&r.every(function(v){
+        return Array.isArray(v)&&v.length===CDM_KEYS.length
+          &&v.every(function(x){
+            return typeof x==='number'&&isFinite(x);});});});
+    return {rows:ok?rows:null,said:got.said};
+  }
+  /* One object's answers as a path keeps them, {pts, tr}. What never
+     changed from how the object is anyway is not kept. */
+  function cdmTrack(rows){
+    function lim(v,lo,hi,d){return +Math.max(lo,Math.min(hi,v)).toFixed(d);}
+    var pts=rows.map(function(r){
+      return [lim(r[0],-1000,1000,2),lim(r[1],-1000,1000,2)];});
+    var tr={};
+    [['turn',2,-36000,36000,1],['sx',3,-50,50,3],['sy',4,-50,50,3],
+     ['op',5,0,1,3]].forEach(function(c){
+      var col=rows.map(function(r){return lim(r[c[1]],c[2],c[3],c[4]);});
+      if(col.some(function(v){return v!==MOP_TR[c[0]];})) tr[c[0]]=col;
+    });
+    return Object.keys(tr).length?{pts:pts,tr:tr}:{pts:pts};
+  }
+
+  /* ---- Examples to start from ----
+     [id, name, seconds, times (0: until the slide ends), what it does,
+     JavaScript, Python] */
+  var CDM_EG=[
+    ['bounce','Bounce',2.5,1,'Bounces across, lower each time',
+     ['// t goes from 0 to 1. x and y are percent of the slide',
+      'function frame(t, o) {',
+      '  const hop = Math.abs(Math.sin(4 * Math.PI * t));',
+      '  return {',
+      '    x: 40 * t,',
+      '    y: -30 * hop * (1 - t),',
+      '    scaleY: 0.85 + 0.15 * Math.min(1, 4 * hop + t)',
+      '  };','}'],
+     ['from math import pi, sin','',
+      '# t goes from 0 to 1. x and y are percent of the slide',
+      'def frame(t, o):',
+      '    hop = abs(sin(4 * pi * t))',
+      '    return dict(x=40 * t,',
+      '                y=-30 * hop * (1 - t),',
+      '                scaleY=0.85 + 0.15 * min(1, 4 * hop + t))']],
+    ['orbit','Orbit',5,0,'Round and round, always the same way up',
+     ['function frame(t, o) {',
+      '  const a = 2 * Math.PI * t, r = 16;',
+      '  // o.aspect keeps the circle round on a wide slide',
+      '  return { x: r * Math.sin(a) / o.aspect, y: r * (1 - Math.cos(a)) };',
+      '}'],
+     ['from math import cos, pi, sin','',
+      'def frame(t, o):',
+      '    a, r = 2 * pi * t, 16',
+      '    # o.aspect keeps the circle round on a wide slide',
+      '    return dict(x=r * sin(a) / o.aspect, y=r * (1 - cos(a)))']],
+    ['pendulum','Pendulum',6,1,'Swings from a point above it, and settles',
+     ['function frame(t, o) {',
+      '  const length = 40;',
+      '  const angle = 0.7 * Math.sin(8 * Math.PI * t) * Math.exp(-3 * t);',
+      '  return {',
+      '    x: length * Math.sin(angle) / o.aspect,',
+      '    y: length * (Math.cos(angle) - 1),',
+      '    turn: -angle * 180 / Math.PI','  };','}'],
+     ['from math import cos, degrees, exp, pi, sin','',
+      'def frame(t, o):',
+      '    length = 40',
+      '    angle = 0.7 * sin(8 * pi * t) * exp(-3 * t)',
+      '    return dict(x=length * sin(angle) / o.aspect,',
+      '                y=length * (cos(angle) - 1),',
+      '                turn=-degrees(angle))']],
+    ['spring','Spring',1.6,1,'Springs up to its size from nothing',
+     ['function frame(t, o) {',
+      '  const s = 1 - Math.exp(-6 * t) * Math.cos(16 * t);',
+      '  // exactly its own size at the end',
+      '  return { scale: t < 1 ? s : 1, opacity: Math.min(1, 6 * t) };',
+      '}'],
+     ['from math import cos, exp','',
+      'def frame(t, o):',
+      '    s = 1 - exp(-6 * t) * cos(16 * t)',
+      '    # exactly its own size at the end',
+      '    return dict(scale=s if t < 1 else 1, opacity=min(1, 6 * t))']],
+    ['wave','Wave',3,0,'Select several objects: each follows the one before',
+     ['function frame(t, o) {',
+      '  // o.i is which of the selected objects this is, o.n how many',
+      '  const a = 2 * Math.PI * (t - o.i / o.n);',
+      '  return { y: -6 * Math.sin(a), turn: 5 * Math.cos(a) };',
+      '}'],
+     ['from math import cos, pi, sin','',
+      'def frame(t, o):',
+      '    # o.i is which of the selected objects this is, o.n how many',
+      '    a = 2 * pi * (t - o.i / o.n)',
+      '    return dict(y=-6 * sin(a), turn=5 * cos(a))']],
+    ['spiral','Spiral in',2.5,1,'Spins in to its place',
+     ['function frame(t, o) {',
+      '  const r = 45 * (1 - t), a = 5 * Math.PI * (1 - t);',
+      '  return {',
+      '    x: r * Math.cos(a) / o.aspect,',
+      '    y: r * Math.sin(a),',
+      '    turn: 360 * (t - 1),',
+      '    scale: 0.2 + 0.8 * t,',
+      '    opacity: Math.min(1, 3 * t)','  };','}'],
+     ['from math import cos, pi, sin','',
+      'def frame(t, o):',
+      '    r, a = 45 * (1 - t), 5 * pi * (1 - t)',
+      '    return dict(x=r * cos(a) / o.aspect,',
+      '                y=r * sin(a),',
+      '                turn=360 * (t - 1),',
+      '                scale=0.2 + 0.8 * t,',
+      '                opacity=min(1, 3 * t))']],
+    ['throw','Throw',2,1,'Thrown up and away, turning as it falls',
+     ['function frame(t, o) {',
+      '  const across = 45, up = 120, gravity = 260;',
+      '  return {',
+      '    x: across * t,',
+      '    y: -up * t + gravity * t * t / 2,',
+      '    turn: 540 * t,',
+      '    opacity: Math.min(1, 5 * (1 - t))','  };','}'],
+     ['def frame(t, o):',
+      '    across, up, gravity = 45, 120, 260',
+      '    return dict(x=across * t,',
+      '                y=-up * t + gravity * t * t / 2,',
+      '                turn=540 * t,',
+      '                opacity=min(1, 5 * (1 - t)))']],
+    ['walk','Random walk',6,1,'A new walk each time it is run',
+     ['let x = 0, y = 0;','',
+      '// frame is asked in order, from t = 0, for each object',
+      'function frame(t, o) {',
+      '  if (t === 0) { x = 0; y = 0; }',
+      '  x += 1.5 * (Math.random() - 0.5);',
+      '  y += 1.5 * (Math.random() - 0.5) * o.aspect;',
+      '  return { x: x, y: y };','}'],
+     ['from random import gauss','',
+      'x = y = 0','',
+      '# frame is asked in order, from t = 0, for each object',
+      'def frame(t, o):',
+      '    global x, y',
+      '    if t == 0:',
+      '        x = y = 0',
+      '    x += gauss(0, 0.45)',
+      '    y += gauss(0, 0.45) * o.aspect',
+      '    return dict(x=x, y=y)']],
+    ['heart','Heartbeat',1.2,0,'Two quick beats, then a rest',
+     ['function beat(t, at) {',
+      '  return Math.exp(-(((t - at) / 0.06) ** 2));','}','',
+      'function frame(t, o) {',
+      '  return { scale: 1 + 0.18 * beat(t, 0.2) + 0.1 * beat(t, 0.45) };',
+      '}'],
+     ['from math import exp','',
+      'def beat(t, at):',
+      '    return exp(-(((t - at) / 0.06) ** 2))','',
+      'def frame(t, o):',
+      '    return dict(scale=1 + 0.18 * beat(t, 0.2) + 0.1 * beat(t, 0.45))']]];
+  function cdmEg(id){
+    return CDM_EG.filter(function(g){return g[0]===id;})[0]||null;
+  }
+  function cdmEgSrc(g,lang){return g[lang==='python'?6:5].join('\n')+'\n';}
+  /* the example this code still is, letter for letter */
+  function cdmIs(src,lang){
+    return CDM_EG.filter(function(g){
+      return cdmEgSrc(g,lang).trim()===String(src||'').trim();})[0]||null;
+  }
+
+  /* ---- Giving it to an object ----
+     An edit and a run both outlive the selection they began on (Python is
+     downloaded the first time), so each names what it is for, {s, sid,
+     on: [[object's id, its path's place], ...]}, and looks it up again when
+     it has something to write. */
+  var cdmLang='javascript';
+  /* an object's code path, {j, p}: the one looked at, or its first */
+  function cdmOf(a){
+    var mine=animPaths(a).filter(function(o){return o.p.k==='code';});
+    return mine.filter(function(o){return o.j===mopAt[a.oid];})[0]
+      ||mine[0]||null;
+  }
+  function cdmSel(t){return t?cdmOf(t.a):null;}
+  function cdmFor(t){
+    ensureOids(t.s);
+    var on=[];
+    t.idxs.forEach(function(i){
+      var a=t.s.annots[i],o=a&&cdmOf(a);
+      if(o) on.push([a.oid,o.j]);});
+    return {s:t.s,sid:t.s.sid,on:on};
+  }
+  function cdmSlide(w){
+    var hit=null;
+    ((pres&&pres.slides)||[]).forEach(function(s){
+      if(!hit&&(s===w.s||(w.sid&&s.sid===w.sid))) hit=s;});
+    return hit;
+  }
+  /* [{a, i, p}], in the order the objects were selected in */
+  function cdmFind(w){
+    var s=w&&cdmSlide(w),out=[];
+    if(s) w.on.forEach(function(q,n){
+      (s.annots||[]).forEach(function(a,i){
+        var p=a&&a.oid===q[0]&&Array.isArray(a.paths)?a.paths[q[1]]:null;
+        if(p&&p.k==='code') out.push({a:a,i:i,p:p,n:n});});});
+    return out;
+  }
+  /* an example, on the selection: in the code path it has, or in a new one
+     on a click of its own. One undo step, made when its run is over. */
+  function cdmTake(g,fresh){
+    var t=mopSel(); if(!t) return;
+    if(typeof histSettle==='function') histSettle();
+    var src=cdmEgSrc(g,cdmLang),at=nextAnimOrder(t.s);
+    ensureOids(t.s);
+    var w={s:t.s,sid:t.s.sid,on:[]};
+    t.idxs.forEach(function(i){
+      var a=t.s.annots[i]; if(!mopMovable(a)) return;
+      var had=fresh?null:cdmOf(a),p=had&&had.p,j=had?had.j:0;
+      if(!p){
+        p={at:at,k:'code',pts:[[0,0],[0,0]],ease:'linear'};
+        if(!Array.isArray(a.paths)) a.paths=[];
+        j=a.paths.push(p)-1;
+      }
+      p.lang=cdmLang;p.src=src;
+      mopPut(p,'dur',g[2]);mopPut(p,'rep',g[3]);
+      mopAt[a.oid]=j;w.on.push([a.oid,j]);
+    });
+    if(!w.on.length) return;
+    cdmSig='';
+    cdmRun(w);
+  }
+  /* ---- Run ----
+     cdmJob is the run in the pane: {w, id, lang, busy, ok, t}. */
+  var cdmJob=null;
+  function cdmStop(){
+    var J=cdmJob,R=J&&J.busy&&cbRunners[J.lang];
+    if(R&&R.jobs[J.id]) cbRunnerStop(R,J.id,'Stopped.');
+  }
+  function cdmRun(w){
+    var on=cdmFind(w); if(!on.length) return;
+    var s=cdmSlide(w),lang=on[0].p.lang==='python'?'python':'javascript';
+    var src=String(on[0].p.src||''),dur=mopOpt(on[0].p).dur;
+    var layer=stage&&stage.querySelector('.annot-layer');
+    var was=on.map(function(o){return o.n;});   /* whose answers are which */
+    function r2(v){return +(+v||0).toFixed(2);}
+    var job={count:cdmCount(dur),dur:dur,aspect:+mopAsp(s).toFixed(4),
+      on:on.map(function(o,n){
+        var r=(layer&&annotRectPct(layer,s,o.i))
+          ||{l:o.a.x||0,t:o.a.y||0,r:o.a.x||0,b:o.a.y||0};
+        return {i:n,n:on.length,x:r2(r.l),y:r2(r.t),w:r2(r.r-r.l),
+          h:r2(r.b-r.t)};})};
+    cdmStop();
+    var J=cdmJob={w:w,lang:lang,busy:true,
+      t:lang==='python'?'Starting Python\u2026':'Running\u2026'};
+    function say(text){if(cdmJob===J){J.t=text;cdmPaintOut();}}
+    /* a fresh namespace: a frame() left by another run is not this one's */
+    var run=cbRunCode(lang,cdmProgram(lang,src,job),function(){
+      say('Running\u2026');},'',say);
+    J.id=run.id;
+    cdmRender(true);
+    run.done.then(chsThen(function(r){
+      var got=cdmRead(r.out,job.on.length,job.count,
+        src.split('\n').length);
+      J.busy=false;J.ok=!!(r.ok&&got.rows);
+      J.t=got.said;
+      if(J.ok&&!J.t) J.t='Done. The movement is kept with the object, so '
+        +'presenting it runs no code.';
+      if(!J.ok&&!J.t) J.t='The code said nothing about where to go.';
+      /* the objects may have changed while it ran: only one that still has
+         this code takes its answers */
+      var now=cdmFind(w).filter(function(o){return o.p.src===src;});
+      if(J.ok) now.forEach(function(o){
+        var tk=cdmTrack(got.rows[was.indexOf(o.n)]);
+        o.p.pts=tk.pts;
+        if(tk.tr) o.p.tr=tk.tr; else delete o.p.tr;
+      });
+      if(now.length) mopCommit();
+      cdmPaintOut();
+      var t=mopSel();
+      if(J.ok&&t&&now.some(function(o){return o.a===t.a;})
+         &&mode==='edit') mopPreview(true);
+    }));
+  }
+  /* the other language: an example is written in both, and anything else
+     stays as it was typed */
+  function cdmLangSet(lang){
+    cdmFlush();
+    cdmLang=lang;
+    var t=mopSel(),had=cdmSel(t);
+    if(!had||had.p.lang===lang){cdmRender(true);return;}
+    var g=cdmIs(had.p.src,had.p.lang);
+    if(typeof histSettle==='function') histSettle();
+    cdmFind(cdmFor(t)).forEach(function(o){
+      o.p.lang=lang;
+      if(g) o.p.src=cdmEgSrc(g,lang);});
+    markDirty();
+    cdmRender(true);
+  }
+
+  /* ---- The pane ----
+     The examples, then the code of the selected object, its Run and what
+     the run said. Built again only when it is about something else, never
+     under the caret. */
+  var cdmSig='';
+  function cdmPane(){return $('#cdmpane');}
+  /* what has been typed and not yet kept */
+  function cdmFlush(){
+    var ta=$('#cdmpane .scr-ta');
+    if(ta&&ta.__jvFlush) ta.__jvFlush();
+  }
+  /* `another`: a movement was asked for, and true, a new one */
+  function cdmOpen(another){
+    var p=cdmPane(),t=mopSel(); if(!p||!t) return;
+    var had=cdmSel(t);
+    paneShow('cdmpane');
+    if(another!=null) chcOn[t.a.oid]=false;
+    if(had&&another){cdmTake(cdmEg('bounce'),true);return;}
+    if(had) cdmFor(t).on.forEach(function(q){mopAt[q[0]]=q[1];});
+    cdmRender(true);
+    mopPaint();
+  }
+  function cdmClose(){
+    var p=cdmPane(); if(!p||p.hidden) return;
+    cdmFlush();
+    paneHide('cdmpane');
+  }
+  /* the ribbon's button and the pane, after every change of selection */
+  function cdmSync(t,can){
+    var b=$('#anim-code');
+    if(b){
+      b.disabled=!can&&!chcSel(t);
+      b.title=chcSel(t)?'Say how this moves, or what it turns into, in '
+        +'JavaScript or Python'
+        :can?'Say how this moves in JavaScript or Python'
+        :(t?'This cannot be moved by code'
+          :'Select something on the slide first');
+    }
+    cdmRender(false);
+  }
+  function cdmRender(force){
+    var pane=cdmPane(),body=$('#cdmpane-body');
+    if(!pane||!body) return;
+    if(pane.hidden){cdmSig='';return;}
+    /* a chart's steps (47e), or how what is selected moves */
+    var t=mopSel(),steps=chcHere(t),can=!!t&&mopMovable(t.a);
+    var had=can&&!steps?cdmSel(t):null;
+    var code=steps?t.a.gen:had&&had.p;
+    var mine=t&&(steps?chcKeyOf(t.a):had?t.a.oid+':'+had.j:'');
+    var sig=!t?'none':JSON.stringify([t.idxs.map(function(i){
+      return t.s.annots[i].oid;}),mine,can,code&&[code.lang,code.src]]);
+    var ta=body.querySelector('.scr-ta');
+    if(!force&&(sig===cdmSig||(ta&&ta===document.activeElement
+       &&mine&&ta.__cdmFor===mine))) return;
+    cdmSig=sig;
+    body.innerHTML='';
+    function note(text){
+      var p=document.createElement('p');p.className='scr-note';
+      p.textContent=text;body.appendChild(p);
+    }
+    if(!t){
+      note('Select something on the slide to say how it moves.');
+      return;
+    }
+    if(code) cdmLang=code.lang==='python'?'python':'javascript';
+    var who=document.createElement('div');who.className='cdm-h';
+    who.textContent=itemLabel(t.s,t.i)
+      +(t.idxs.length>1?' and '+(t.idxs.length-1)+' more':'');
+    body.appendChild(who);
+    chcTabs(body,t);
+    if(steps){chcRender(body,t);return;}
+    if(!can){
+      note('This stays where it is: it is locked, or it is attached to '
+        +'something else.');
+      return;
+    }
+    cdmLangs(body,cdmLangSet);
+    var h=document.createElement('div');h.className='cdm-h';
+    h.textContent='Start from an example';body.appendChild(h);
+    var eg=document.createElement('div');eg.className='cdm-eg';
+    var is=had?cdmIs(had.p.src,cdmLang):null;
+    CDM_EG.forEach(function(g){
+      cfgChip(eg,'',g[1],g===is,g[4],function(){cdmTake(g,false);});});
+    body.appendChild(eg);
+    if(!had){
+      note('Pick one and it plays on the slide, with its code here to change.');
+      return;
+    }
+    var w=cdmFor(t);
+    var acts=document.createElement('div');acts.className='scr-acts';
+    var run=scrBtn('play','Run','Run the code and play the movement '
+      +'(Shift+Enter while typing in it)',function(){
+      if(cdmBusy(w)) cdmStop(); else{cdmFlush();cdmRun(w);}});
+    run.classList.add('scr-run');
+    acts.appendChild(run);
+    acts.appendChild(scrBtn('exit','Remove','Take this movement off. The '
+      +'object stays on the slide',function(){mopRemove(had.j);}));
+    body.appendChild(acts);
+    var ed=scrTextarea({value:had.p.src,lang:cdmLang,
+      label:'How it moves, '+(cdmLang==='python'?'Python':'JavaScript')
+        +' code',
+      hint:cdmLang==='python'?'def frame(t, o): return dict(x=20 * t)'
+        :'function frame(t, o) { return { x: 20 * t }; }',
+      keep:function(v){
+        var on=cdmFind(w);
+        on.forEach(function(o){o.p.src=v;});
+        return on.length>0;
+      },
+      key:function(e,box){cdmKey(e,box,function(){cdmRun(w);});}});
+    ed.querySelector('.scr-ta').__cdmFor=mine;
+    body.appendChild(ed);
+    var out=document.createElement('div');out.className='scr-out';
+    out.setAttribute('role','status');
+    body.appendChild(out);
+    cdmPaintOut();
+    var ref=document.createElement('p');ref.className='cdm-ref';
+    ref.innerHTML='<code>frame(t, o)</code> says where the object is as '
+      +'<code>t</code> goes from 0 to 1. Return any of <code>x</code> and '
+      +'<code>y</code> (percent of the slide, from its own place), '
+      +'<code>turn</code> (degrees), <code>scale</code>, '
+      +'<code>scaleX</code>, <code>scaleY</code> and <code>opacity</code>. '
+      +'<code>o</code> has its box (<code>x y w h</code>), its place among '
+      +'the selected objects (<code>i</code> of <code>n</code>), '
+      +'<code>time</code> and <code>dur</code> in seconds, and '
+      +'<code>aspect</code>, the slide\u2019s width over its height.';
+    body.appendChild(ref);
+  }
+  function cdmBusy(w){
+    var J=cdmJob;
+    return !!(J&&J.busy&&String(J.w.on)===String(w.on));
+  }
+  /* the language, as two chips */
+  function cdmLangs(body,set){
+    var lg=document.createElement('div');lg.className='cdm-lang';
+    lg.setAttribute('role','group');lg.setAttribute('aria-label','Language');
+    [['javascript','JavaScript'],['python','Python']].forEach(function(l){
+      cfgChip(lg,'',l[1],cdmLang===l[0],l[0]==='python'
+        ?'Python is downloaded the first time it runs (about 7 MB)':'',
+        function(){set(l[0]);});});
+    body.appendChild(lg);
+  }
+  function cdmKey(e,ta,go){
+    var mod=e.ctrlKey||e.metaKey;
+    if(e.key==='Escape'){
+      e.preventDefault();e.stopPropagation();ta.blur();return;}
+    if(mod&&!e.altKey&&(e.key==='s'||e.key==='S')){
+      e.preventDefault();e.stopPropagation();cdmFlush();
+      var sb=$('#dc-save'); if(sb) sb.click();
+      return;
+    }
+    keysHeld(e);
+    if(e.key==='Enter'&&(e.shiftKey||mod)&&!e.altKey){
+      e.preventDefault();cdmFlush();go();return;}
+    scrTypeKey(e,ta,cdmLang);
+  }
+  /* what the last run said, when it was this object's */
+  function cdmPaintOut(){
+    var t=mopSel();
+    if(!cdmSel(t)||chcHere(t)) return;
+    cdmShow(cdmJob&&String(cdmJob.w.on)===String(cdmFor(t).on)?cdmJob:null);
+  }
+  /* a run {busy, ok, t} in the pane, or null for none */
+  function cdmShow(J){
+    var body=$('#cdmpane-body'),out=body&&body.querySelector('.scr-out');
+    if(!out) return;
+    var run=body.querySelector('.scr-run'),busy=!!J&&J.busy;
+    if(run){
+      run.innerHTML=bic(busy?'stop':'play')+' '+(busy?'Stop':'Run');
+      run.classList.toggle('busy',busy);
+    }
+    out.hidden=!J;
+    out.className='scr-out'+(busy?' busy':(J&&!J.ok?' bad':''));
+    out.innerHTML='';
+    if(!J) return;
+    var pre=document.createElement('pre');pre.className='scr-out-tx';
+    pre.textContent=J.t;
+    out.appendChild(pre);
+  }
+  function cdmBoot(){
+    var b=$('#anim-code'),c=$('#cdmpane-close');
+    if(b) b.addEventListener('click',function(e){
+      e.stopPropagation();
+      var p=cdmPane();
+      if(p&&!p.hidden) cdmClose(); else cdmOpen();
+    });
+    if(c) c.addEventListener('click',cdmClose);
   }
   /* ================================================================
      49-media.js: native video and audio
@@ -93017,6 +98486,17 @@
           head:'This slide is a copy of an earlier one',
           why:'Same as slide '+slideNo(seen[key])+'.'});
       } else seen[key]=si;
+    });
+    /* --- 8. steps that are not what their code says now ---
+       A chart's table was read again, or the code was changed, and the code
+       was not run after: the show has the old ones. */
+    (pres.slides||[]).forEach(function(sl,si){
+      (sl.annots||[]).forEach(function(a,i){
+        if(!a||a.hide||a.priv||!a.gen||!chcStale(a)) return;
+        out.push({sev:'warn',si:si,i:i,
+          head:'The steps of this '+chcKind(a).one+' are out of date',
+          why:chcStaleSays(a)});
+      });
     });
     return out;
   }
@@ -94590,13 +100070,16 @@
     var kindWord=isBinder?'project':isCol?'collection':isView?'custom view'
       :pKind?pKind:isPoster?'poster':'presentation';
     var selected=isCur&&(editing||vwOpen);
+    /* a project's file goes by its name there, in its project or by
+       itself */
+    var said=pb?binderShort(pb,{deck:nm}):deckShownName(nm);
     /* On the editor's title row the tab is the name, so it is also where
        the rename is; the centred name steps aside while the tabs are
        there. */
     var title=selected
-      ?('\u201c'+nm+'\u201d is open'+(top&&!isView?' — double-click to rename'
+      ?('\u201c'+said+'\u201d is open'+(top&&!isView?' — double-click to rename'
         :''))
-      :('Open '+kindWord+' "'+nm+'"'
+      :('Open '+kindWord+' "'+said+'"'
         +(isCol?' — cells from your notebooks, with your notes'
           :isView?' — restyles the notebook itself':''));
     var action=top?document.createElement('button'):t;
@@ -94617,7 +100100,7 @@
       :isPoster?'newposter':'newdeck');
     action.appendChild(ic);
     var lbl=document.createElement('span');lbl.className=top?'tab-t':'pr-t';
-    lbl.textContent=(pb?binderShort(pb,{deck:nm}):nm)||'(unnamed)';
+    lbl.textContent=said||'(unnamed)';
     action.appendChild(lbl);
     /* The × closes only this open tab; deletion remains in File where its
        confirmation can guard saved work. */
@@ -94970,8 +100453,34 @@
     return out;
   }
   function pvMatches(name,q){return pvMatchWords(pvWords(name),q);}
+  /* a preview's heading: whose it is, what that is, and its buttons.
+     opts.open: Open; opts.pin: Pin below (File control's card) */
+  function pvHead(name,said,opts){
+    var head=document.createElement('div');head.className='pv-head';
+    var nm=document.createElement('div');nm.className='pv-name';
+    nm.textContent=name;nm.title=name;
+    var sub=document.createElement('div');sub.className='pv-sub';
+    sub.textContent=said;
+    var tx=document.createElement('div');tx.className='pv-txt';
+    tx.appendChild(nm);tx.appendChild(sub);head.appendChild(tx);
+    function btn(cls,icon,label,title,fn){
+      var b=document.createElement('button');
+      b.type='button';b.className='dbtn '+cls;
+      b.innerHTML=icon+' '+label;
+      b.title=title;
+      b.addEventListener('click',function(e){e.stopPropagation();fn();});
+      head.appendChild(b);
+    }
+    if(opts.pin) btn('pv-pin',bic('pin'),'Pin below',
+      'Keep the preview under the files, showing the file picked',opts.pin);
+    var verb=opts.verb||'Open';
+    if(opts.open) btn('primary pv-open',bic('open'),verb,
+      verb+' \u201c'+name+'\u201d',opts.open);
+    return head;
+  }
   /* paint `name`'s slides into host. opts.w: thumbnail width; opts.q:
-     a query whose slides are lit; opts.open: a button that opens it */
+     a query whose slides are lit; opts.open: a button that opens it;
+     opts.pin: one that pins the preview; opts.title: the name shown */
   function renderDeckPreview(host,name,opts){
     opts=opts||{};
     host.innerHTML='';
@@ -94983,25 +100492,12 @@
     if(opts.deck!==undefined) d=opts.deck;   /* a file's, not the library's */
     /* a file with no slides to draw (a .pptx) says what it is */
     if(!d&&!opts.about){note('Nothing to show for \u201c'+name+'\u201d.');return 0;}
-    var head=document.createElement('div');head.className='pv-head';
-    var nm=document.createElement('div');nm.className='pv-name';
-    nm.textContent=name;
-    var sub=document.createElement('div');sub.className='pv-sub';
-    sub.textContent=(opts.sub!=null)?opts.sub
-      :deckRowWords(presentationSummary(name));
-    var tx=document.createElement('div');tx.className='pv-txt';
-    tx.appendChild(nm);tx.appendChild(sub);head.appendChild(tx);
-    if(opts.open){
-      var ob=document.createElement('button');
-      ob.type='button';ob.className='dbtn primary pv-open';
-      var verb=opts.verb||'Open';
-      ob.innerHTML=bic('open')+' '+verb;
-      ob.title=verb+' \u201c'+name+'\u201d';
-      ob.addEventListener('click',function(e){
-        e.stopPropagation();opts.open(name);});
-      head.appendChild(ob);
-    }
-    host.appendChild(head);
+    var sm=opts.sub==null?presentationSummary(name):null;
+    if(sm&&sm.binder) sm.files=((binderRec(name)||{}).files||[]).length;
+    host.appendChild(pvHead(opts.title||deckShownName(name),
+      sm?deckRowWords(sm):opts.sub||'',
+      {pin:opts.pin,verb:opts.verb,
+        open:opts.open&&function(){opts.open(name);}}));
     if(!d){note(opts.about);return 0;}
     if(isViewPres(d)){
       note('A custom view restyles its notebook \u2014 it has no slides.');
@@ -95014,7 +100510,7 @@
     }
     /* a binder has no slides of its own: it previews its presentations */
     if(d.kind==='binder'&&typeof binderPreviewInto==='function')
-      return binderPreviewInto(host,d,opts);
+      return binderPreviewInto(host,d);
     if(isColPres(d)){
       var ni=(d.items||[]).length;
       note(ni?('A collection of '+ni+' item'+(ni===1?'':'s')
@@ -99647,7 +105143,7 @@
       md.className='mini-mast';md.removeAttribute('style');
       d.appendChild(md);
     }
-    var annots=s.annots||[];
+    var annots=stpArrives(s).annots||[];
     if(s.layout!=='title'&&!annots.length){
       var e=document.createElement('span');
       e.className='mini-pane empty';
@@ -99762,7 +105258,7 @@
         /* A chart is drawn with the slide's own drawing, sized by its
            viewBox. Without a branch here a slide of one is an empty page in
            the strip, the sorter and a project's pictures. */
-        miniBox(d,a,'is-chart').appendChild(chartSvg(a,s));
+        miniBox(d,a,'is-chart').appendChild(chartSvg(chsStart(a),s));
         return;
       }
       if(a.k==='table'){
@@ -99967,6 +105463,7 @@
     /* a version carries the name you were given or chose; only posters
        get one, so a deck slide is still named by what is on it */
     if(s.label) return s.label;
+    s=stpArrives(s);
     /* a title's references as they read, as the box's below */
     if(s.layout==='title') return s.title?figSubst(String(s.title),null):'title slide';
     var cells=slideCells(s);
@@ -100009,7 +105506,8 @@
       return 'table';
     }
     /* and a slide of a chart by the chart's title, or its type */
-    var ch=(s.annots||[]).filter(function(a){return a.k==='chart';})[0];
+    var ch=chsStart((s.annots||[]).filter(function(a){
+      return a.k==='chart';})[0]);
     if(ch) return String(ch.title||'').trim()||chartKindName(ch);
     /* and a slide of code by its language */
     var cx=(s.annots||[]).filter(function(a){return a.k==='code';})[0];
@@ -105177,7 +110675,8 @@
     '    return figs',
     /* what is printed, up to a million characters: a loop that prints
        without end meets the time limit, not the end of the memory (which
-       takes every shared variable with it) */
+       takes every shared variable with it). `whole` is for an answer the
+       editor itself asked for (48g, 47e): half of one is of no use */
     'class _JvOut(io.StringIO):',
     '    left = 1000000',
     '    def write(self, s):',
@@ -105185,6 +110684,8 @@
     '            super().write(s[:self.left])',
     '            self.left -= len(s)',
     '        return len(s)',
+    '    def whole(self, s):',
+    '        super().write(s + chr(10))',
     'class _JvNoInput(Exception):',
     '    pass',
     'def _jv_input(prompt=""):',
@@ -108855,7 +114356,28 @@
     acts.appendChild(scrBtn('exit','Delete','Delete '+sc.name
       +' from this presentation',function(){scrDelete(sc.id);}));
     box.appendChild(acts);
-    /* the code box's editor: a textarea over the coloured copy */
+    var lang=scrLang(sc.name)||'python',id=sc.id;
+    box.appendChild(scrTextarea({value:sc.text,lang:lang,
+      label:sc.name+', '+scrLangName(sc)+' code',
+      hint:'Type or paste '+scrLangName(sc)+' code: functions and '
+        +'variables the code boxes will use',
+      keep:function(v){
+        var x=scrById(id); if(!x) return false;
+        x.text=v;
+        return true;
+      },
+      key:function(e,ta){scrKey(e,ta,id,lang);}}));
+    var out=document.createElement('div');out.className='scr-out';
+    out.setAttribute('role','status');
+    box.appendChild(out);
+    scrPaintOut(box);
+    return box;
+  }
+  /* The code box's editor, a textarea over the coloured copy, for code a
+     pane keeps: o = {value, lang, label, hint, keep(text), key(event,
+     textarea)}. keep stores the text and says whether there was anywhere
+     to; it is asked as the typing pauses, and a visit is one undo step. */
+  function scrTextarea(o){
     var ed=document.createElement('div');ed.className='scr-ed';
     var T=cbTheme('');
     ed.style.background=T.bg;ed.style.color=T.fg;
@@ -108866,28 +114388,26 @@
     ta.spellcheck=false;
     ['autocomplete','autocorrect','autocapitalize'].forEach(function(k){
       ta.setAttribute(k,'off');});
-    ta.setAttribute('aria-label',sc.name+', '+scrLangName(sc)+' code');
-    ta.placeholder='Type or paste '+scrLangName(sc)+' code: functions and '
-      +'variables the code boxes will use';
+    ta.setAttribute('aria-label',o.label);
+    ta.placeholder=o.hint;
     ta.style.caretColor=T.fg;
-    ta.value=String(sc.text||'');
-    var lang=scrLang(sc.name)||'python';
+    ta.value=String(o.value||'');
     function paint(){
-      code.innerHTML=ta.value?cbHtml(ta.value,lang,'')
+      code.innerHTML=ta.value?cbHtml(ta.value,o.lang,'')
         +(/\n$/.test(ta.value)?' ':''):' ';
     }
     paint();
-    var last=ta.value,opened=ta.value,timer=null,id=sc.id;
+    var last=ta.value,opened=ta.value,timer=null;
     function commit(quiet){
       var v=ta.value.replace(/\r/g,'');
       if(v===last) return;
-      var x=scrById(id); if(!x) return;
       if(v.length>SCR_MAX){
         toast('A script keeps at most '+SCR_MAX.toLocaleString()
           +' characters: the rest was not kept');
         v=v.slice(0,SCR_MAX);
       }
-      last=v;x.text=v;
+      if(!o.keep(v)) return;
+      last=v;
       markDirty(quiet);
     }
     cbHistory(ta);
@@ -108897,19 +114417,14 @@
       clearTimeout(timer);
       timer=setTimeout(function(){commit(true);},900);
     });
-    ta.addEventListener('keydown',function(e){scrKey(e,ta,id,lang);});
+    ta.addEventListener('keydown',function(e){o.key(e,ta);});
     ta.addEventListener('blur',function(){
       clearTimeout(timer);commit(true);
       /* the visit is one undo step, as typing in a code box is */
       if(ta.value!==opened){opened=ta.value;markDirty();}
     });
     ed.appendChild(pre);ed.appendChild(ta);
-    box.appendChild(ed);
-    var out=document.createElement('div');out.className='scr-out';
-    out.setAttribute('role','status');
-    box.appendChild(out);
-    scrPaintOut(box);
-    return box;
+    return ed;
   }
   function scrFocusEd(){
     var ta=$('#scrpane .scr-ta');
@@ -108932,6 +114447,11 @@
     }
     if(e.key==='Enter'&&(e.shiftKey||mod)&&!e.altKey){
       e.preventDefault();scrRun(scrById(id));return;}
+    scrTypeKey(e,ta,lang);
+  }
+  /* undo, indent, brackets and comments, as in a code box */
+  function scrTypeKey(e,ta,lang){
+    var mod=e.ctrlKey||e.metaKey;
     if(mod&&!e.altKey&&ta.__jvHist&&/^[zy]$/i.test(e.key)){
       e.preventDefault();
       if(e.key==='y'||e.key==='Y'||e.shiftKey) ta.__jvHist.redo();
@@ -109690,6 +115210,7 @@
       if(it.cwIn!=null){
         it.animStep=it.animStop=it.cwIn;it.animType='appear';
         delete it.after;delete it.animBy;delete it.casc;
+        if(it.cwAfter) it.after=it.cwAfter;      /* a chart's step, 47c */
       }
       if(it.cwOut!=null) it.exitStep=it.cwOut;
       else if(it.exitStop!=null) it.exitStep=it.exitStop;
@@ -114599,6 +120120,7 @@
       if(spn){spn.hidden=true;spn.classList.remove('scr-full');}
       var scb=$('#cb-scripts');
       if(scb) scb.setAttribute('aria-pressed','false');
+      if(typeof cdmClose==='function') cdmClose();
       animPaneClose();
       rbnGalleryClose();
       /* MutationObserver catches every ordinary pane toggle, but it is
@@ -115253,7 +120775,7 @@
     if(pres.name!==name||(source==='auto'&&!draftsLoaded)){
       if(!(savedByName(name)||loadDraft(name))) return false;
       /* a binder's address opens its member, on the address's slide */
-      if(typeof binderOpenIf==='function'&&binderOpenIf(name)){
+      if(typeof binderOpenIf==='function'&&binderOpenIf(name,true)){
         if(typeof slide==='number'&&slide>0&&pres.name===name) go(slide);
         return true;
       }
@@ -115583,6 +121105,10 @@
      stage element only, so it never fights a fresh text/arrow placement. */
   if(stage) stage.addEventListener('mousedown',function(ev){
     if(mode!=='edit'||tool!=='select'||ev.target!==stage) return;
+    /* what is being typed in a pane is set first: the pane goes when
+       nothing is selected */
+    var fa=document.activeElement;
+    if(fa&&fa!==document.body&&fa.blur) fa.blur();
     var l=stage.querySelector('.annot-layer');
     if(l) selectAnnot(l,null);
   });
@@ -115607,7 +121133,7 @@
       setTool(tool===b.dataset.tool?'select':b.dataset.tool);});
   });
   /* ---- "+ Shapes" dropdown: choose a shape, then draw it ---- */
-  function shapeIcon(shp){
+  function shapeIcon(shp,rings){         /* `rings`: a freeform's own */
     var svg=document.createElementNS(SVGNS,'svg');
     svg.setAttribute('class','sh-ico');svg.setAttribute('viewBox','0 0 100 100');
     var li=(typeof lineIcon==='function')?lineIcon(shp):null;
@@ -115658,7 +121184,8 @@
         svg.setAttribute('viewBox','-8 -8 112 104');
     } else {
       var p=document.createElementNS(SVGNS,'path');
-      p.setAttribute('d',SHAPE_PATHS[shp]||'');
+      p.setAttribute('d',SHAPE_PATHS[shp]||shbRingsD(rings));
+      p.setAttribute('fill-rule','evenodd');
       if(SHAPE_OPEN[shp]){
         /* drawn as the stroke it is */
         p.setAttribute('fill','none');p.setAttribute('stroke','#c9d6e2');
@@ -117740,7 +123267,7 @@
      book turns -- the caption under a thumbnail */
   function storyWhat(s,k){
     var sp0=storyPlan(s),steps=sp0.steps,plan=sp0.plan;
-    var arr=[],leave=[],move=[];
+    var arr=[],leave=[],move=[],turn=[];
     function stopOf(st){var sp=plan.stop[st];return sp==null?st:sp;}
     (s.annots||[]).forEach(function(a){
       if(!a) return;
@@ -117778,7 +123305,10 @@
       var base=plan.base[p.i]; if(base==null) return;
       if(k-1>=base&&k-1<base+stopsFor(s,p.a)){
         var wk=p.a.k==='code'?cwOf(p.a)[k-1-base+(p.a.walk.f?1:0)]:null;
-        arr.push(wk?cwSay(wk).toLowerCase()+' of '+annotLabel(p.a)
+        /* one that turns into another changes (47c) */
+        var ck=chsClicks(p.a)||p.a.k==='chart'?k-base-chsLead(p.a):0;
+        if(ck>0) turn.push(annotLabel(p.a));
+        else arr.push(wk?cwSay(wk).toLowerCase()+' of '+annotLabel(p.a)
           :'next of '+annotLabel(p.a));
       }
     });
@@ -117788,7 +123318,9 @@
       if(list.length>2) head+=' +'+(list.length-2);
       return head+' '+verb;
     }
-    var out=[say(arr,list1(arr)),say(move,'move'+(move.length===1?'s':'')),
+    var out=[say(arr,list1(arr)),
+      say(turn,'change'+(turn.length===1?'s':'')),
+      say(move,'move'+(move.length===1?'s':'')),
       say(leave,'leave'+(leave.length===1?'s':''))]
       .filter(Boolean).join(', ');
     return out||'nothing changes';
@@ -122154,11 +127686,13 @@
   /* every door that opens a presentation by name asks this first
      (choosePresentation, the router's deckOpen): a binder opens its
      member; any other deck, opened on its own, leaves the binder */
-  /* ---- A binder's file opens in its binder ----
-     A file kept in a binder is never shown on its own by accident. Every
-     route that opens it by name, and the editor opening on it after a
-     reload, opens its binder on it. Only the file's own "Open … by
-     itself" row opens it alone. */
+  /* ---- A project's file, opened by itself ----
+     A file opened by name (Home, Open, Search, a link) opens alone, with
+     none of its project's tabs or panes, and the button beside Save names
+     the project and opens it (projNameSync). It opens in the project when
+     the project is the one on screen, and when an address or a reload
+     comes back to it there: a file shown in its project has no tab of its
+     own (binderShow), one open by itself has. */
   var binderAlone='';
   /* the binder whose own file `nm` is, or '' (not a twin, not one gone) */
   function binderOwnOf(nm){
@@ -122268,13 +127802,30 @@
     if(said) toast(said,9000);
     return said;
   }
+  /* does `nm`, a file of project `home`, open in the project? `back`: an
+     address or a reload names it, not a press */
+  function binderTakes(home,nm,back){
+    if(binderOn()===home&&!document.body.classList.contains('welcoming'))
+      return true;
+    /* one the project keeps under another name now opens as the project */
+    if(((presFacts(home)||{}).own||[]).indexOf(nm)<0) return true;
+    var open=back?rawOpenNames():[];
+    return open.indexOf(home)>=0&&open.indexOf(nm)<0;
+  }
   function binderAdopt(){
     if(binderCtx||!pres||!pres.name||pres.name===binderAlone) return;
     var home=binderHomeOf(pres.name);
-    if(home) binderOpenFor(home,pres.name);
+    if(home&&binderTakes(home,pres.name,true)) binderOpenFor(home,pres.name);
   }
-  /* the binder opened on a file of it: the file's own tab, left from
-     when it was opened by itself, goes -- the binder's tab stands for it */
+  /* a file's own tab, left from when it was open by itself, goes: the
+     project shows it now */
+  function binderTabDrop(nm){
+    if(rawOpenNames().indexOf(nm)<0) return;
+    if(typeof APP!=='undefined'&&APP.tabsForget) APP.tabsForget('pres:'+nm);
+    ssSet(OPEN_PRES_KEY,JSON.stringify(rawOpenNames().filter(
+      function(n){return n!==nm;})));
+  }
+  /* the binder opened on a file of it */
   function binderOpenFor(home,nm){
     /* a file of the project opened from outside (Home, Open, a link) is a
        file open, so File control standing for "nothing open" gives way */
@@ -122283,18 +127834,15 @@
       if($('#deck-folder')&&typeof folderPageClose==='function')
         folderPageClose();
     }
-    if(rawOpenNames().indexOf(nm)>=0){
-      if(typeof APP!=='undefined'&&APP.tabsForget) APP.tabsForget('pres:'+nm);
-      ssSet(OPEN_PRES_KEY,JSON.stringify(rawOpenNames().filter(
-        function(n){return n!==nm;})));
-    }
+    binderTabDrop(nm);
     binderOpen(home,nm);
   }
-  function binderOpenIf(nm){
+  function binderOpenIf(nm,back){
     var f=presFacts(nm);
-    if((!f||f.kind!=='binder')&&nm!==binderAlone){
+    if(!f||f.kind!=='binder'){
       var home=binderHomeOf(nm);
-      if(home){binderOpenFor(home,nm);return true;}
+      if(home&&binderTakes(home,nm,back)){binderOpenFor(home,nm);return true;}
+      binderAlone=nm;
     }
     if(!f||f.kind!=='binder'){
       /* a document with a group opens as its group */
@@ -122413,6 +127961,7 @@
       binderOpen(deck);folderPageSoon(deck);return;}
     var A=window.SemApp||{};
     var viewing=(mode==='view'&&!deckEl.hidden);
+    if(((presFacts(nm)||{}).own||[]).indexOf(deck)>=0) binderTabDrop(deck);
     var same=(deck===pres.name);
     if(!same){
       if(A.exitStyling) A.exitStyling();
@@ -122938,54 +128487,48 @@
         +'presentations as “'+deck+'”.',
       ok:'Take out of project',cancel:'Keep in project'},function(y){if(y===true) out();});
   }
-  /* A binder's preview, for the library's card and the Files list's
-     flyout: its presentations, each by its first slide, name and count.
-     A binder has no slides of its own. */
-  var BINDER_PV_MAX=8;
-  function binderPreviewInto(host,rec,opts){
-    var b=binderNorm(rec),ms=b.members,W=Math.min((opts&&opts.w)||164,164);
-    var note=document.createElement('div');note.className='pv-note';
-    note.textContent=ms.length?('A project of '+ms.length+' file'
-      +(ms.length===1?'':'s')):'No files in this project yet';
-    host.appendChild(note);
-    if(!ms.length) return 0;
-    var list=document.createElement('div');list.className='pv-list pv-project';
-    host.appendChild(list);
-    var keep={p:pres,paint:paintSlide,h:miniHNow};
-    try{
-      ms.slice(0,BINDER_PV_MAX).forEach(function(m){
-        var d=pvDeck(m.deck),sl=(d&&Array.isArray(d.slides))?d.slides:[];
-        var fig=document.createElement('figure');fig.className='pv-slide pv-mem';
-        var mini=null,H=Math.round(W*9/16);
-        if(sl.length){
-          pres=d;
-          var pg=pageOf(sl[0]);
-          H=Math.max(24,Math.round(W*pg.mm[1]/pg.mm[0]));miniHNow=H;
-          try{mini=miniDiagram(sl[0]);}catch(err){mini=null;}
-        }
-        if(!mini){mini=document.createElement('span');
-          mini.className='mini-diagram free';}
-        mini.style.width=W+'px';mini.style.height=H+'px';
-        fig.appendChild(mini);
-        var cap=document.createElement('figcaption');
-        var nb=document.createElement('b');nb.textContent=binderShort(b.name,m);
-        cap.appendChild(nb);
-        /* counted as its kind counts: pages, boards, notes or slides */
-        var kk=d?(presKind(d)||''):'';
-        var cn=d&&typeof fdpCountOf==='function'?fdpCountOf(d,kk):sl.length;
-        cap.appendChild(document.createTextNode(' '+(d?cn+' '
-          +(typeof fdpUnit==='function'?fdpUnit(kk,cn)
-            :'slide'+(cn===1?'':'s')):'not here any more')));
-        fig.appendChild(cap);
-        list.appendChild(fig);
-      });
-    } finally {pres=keep.p;paintSlide=keep.paint;miniHNow=keep.h;}
-    if(ms.length>BINDER_PV_MAX){
-      var more=document.createElement('div');more.className='pv-note';
-      more.textContent='…and '+(ms.length-BINDER_PV_MAX)+' more';
-      host.appendChild(more);
+  /* A project's preview, for Home's card, the library's and the look over
+     its tab: its files as File control lists them, in their folders, each
+     with its kind's icon, its name and what it holds. */
+  var BINDER_PV_MAX=150;
+  function binderPreviewInto(host,rec){
+    var b=binderNorm(rec),rows=projTreeModel(b,{here:binderMemberHere,
+      kindOf:function(d){var f=presFacts(d);return f?presKind(f):'';}});
+    if(!rows.length){
+      host.appendChild(fdpEl('div','pv-note','No files in this project yet'));
+      return 0;
     }
-    return ms.length;
+    var list=fdpEl('div','pv-files');
+    list.setAttribute('role','list');
+    rows.slice(0,BINDER_PV_MAX).forEach(function(it){
+      var r=fdpEl('div','pv-file'+(it.missing?' missing':''));
+      r.setAttribute('role','listitem');
+      r.dataset.kind=pjtKind(it);
+      r.style.paddingLeft=(6+it.depth*18)+'px';
+      var ic=fdpEl('span','rp-ic');ic.innerHTML=pjtIcon(it);
+      r.appendChild(ic);
+      r.appendChild(fdpEl('span','pv-file-n',it.name));
+      r.appendChild(fdpEl('span','pv-file-c',binderPvSays(it)));
+      list.appendChild(r);
+    });
+    host.appendChild(list);
+    if(rows.length>BINDER_PV_MAX) host.appendChild(fdpEl('div','pv-note',
+      '…and '+(rows.length-BINDER_PV_MAX)+' more'));
+    return rows.length;
+  }
+  /* what a row of it holds: a folder's files, a presentation's slides, a
+     notes page's notes, an album's pictures, or the kind of file it is */
+  function binderPvSays(it){
+    if(it.k==='dir') return it.n?it.n+' file'+(it.n===1?'':'s'):'';
+    if(it.k==='album') return it.n+' picture'+(it.n===1?'':'s');
+    if(it.k==='file') return it.kind==='image'?'Image'
+      :it.kind==='bib'?'References':kitIsFile(it)?'Brand kit'
+      :tplIsFile(it)?'Template':fdpFileKind(it.name);
+    if(it.missing) return 'not in this browser';
+    if(folderIsOne(it.deck)) return 'Project';
+    if(it.kind==='starboard') return 'Starboard';
+    var f=presFacts(it.deck)||{},n=it.kind==='notes'?f.notes:f.slides;
+    return (n||0)+' '+fdpUnit(it.kind,n||0);
   }
   /* ---- one file with all of it --------------------------------------- */
   function binderDownload(nm){
@@ -123105,11 +128648,19 @@
      the binder, not its member. A talk showing live copies is the group
      and is renamed itself; its own slides keep the name they had
      (partOwnKeep, in renamePresentation). */
-  function nameOnScreen(){return binderOn()||(pres&&pres.name)||'';}
+  /* a project's file open by itself is named, and renamed, as the project
+     names it */
+  function nameOnScreen(){
+    var nm=(pres&&pres.name)||'',
+      al=(typeof projAlone==='function')?projAlone():'';
+    return binderOn()||(al?binderShort(al,{deck:nm}):nm);
+  }
   function renameOnScreen(v){
     v=String(v||'').trim();
     var bn=binderOn();
     if(bn) return renamePresByName(bn,v);
+    var al=(typeof projAlone==='function')?projAlone():'';
+    if(al&&v) v=binderFreeName(al+' - '+v);
     return renamePresentation(v);
   }
   /* deleting a binder takes the copies kept in it, or leaves them as
@@ -124148,7 +129699,7 @@
      syncRibbonGroups asks it as it asks `hidden`, so a group with nothing
      left is taken off the row and an empty tab off the strip. */
   var KIND_OFF={
-    logbook:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-flipfx','.rbn-build','.rbn-story',
+    logbook:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-cdm','.rbn-chs','.rbn-flipfx','.rbn-build','.rbn-story',
       '.rbn-adv',
       '#pl-auto',
       '.rbn-rule','.rbn-order','#anim-timing-group','.rbn-trans','.rbn-transpv',
@@ -124160,7 +129711,7 @@
       '#vw-scroll-dir','#vw-scroll-rail','#hm-notes',
       /* Layout's Page has its own Size, beside Margins */
       '.rbn-pagesize'],
-    starboard:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-flipfx','.rbn-build',
+    starboard:['.rbn-anim','.rbn-exit','.rbn-mop','.rbn-cdm','.rbn-chs','.rbn-flipfx','.rbn-build',
       '.rbn-story','.rbn-adv',
       '#pr-loopwrap','#pl-auto',
       '.rbn-rule','.rbn-order','#anim-timing-group','.rbn-trans','.rbn-transpv',
@@ -124566,7 +130117,7 @@
     /* File control's own groups are the project's, whatever file is open,
        so they stay on a notes page */
     if(k==='notes'&&n.matches
-       &&!n.closest('.rbn-fcnew,.rbn-fcfiles,.rbn-fcfolder')
+       &&!n.closest('.rbn-fcnew,.rbn-fcfiles,.rbn-fcfolder,.rbn-fcset')
        &&!/^(fc-|pz-join$)/.test(n.id||'')){
       if(n.matches('.rbn-grp'))
         return !n.classList.contains('rbn-lay')&&!n.matches(JN_TEXT_GRPS)
@@ -132444,6 +137995,7 @@
       } else {
         if(isFinite(a.x)) a.x+=dx;
         if(isFinite(a.y)) a.y+=dy;
+        if(a.states) stpShift(a,dx,dy);
       }
     });
     setTimeout(function(){if(isStarboard()&&mode==='edit') renderSlide();},0);
@@ -133892,6 +139444,7 @@
        Word puts an anchored picture on its paragraph's page) */
     var jobs=[],capUnder={},capLbl={};
     pres.slides.forEach(function(s,j){
+      s=stpArrives(s);                   /* it has no clicks: 47f */
       (s.annots||[]).forEach(function(o){
         if(!o||o.flow||o.hide||(o.priv&&!privShown())) return;
         var tb=o.k==='text'&&!isShapeText(o)&&!o.maths?dxTextBox(o,s):null;
@@ -134567,7 +140120,7 @@
      draws nothing */
   function dxChartItem(o,s){
     if(!window.JunoPptx||!JunoPptx._chart) return null;
-    var it=chartSpecItem(o,slideLook(s),{});
+    var it=chartSpecItem(chsStart(o),slideLook(s),{});
     return it.series.some(function(se){return se&&!se.hide;})?it:null;
   }
   /* its parts into `book` ({c, x, keep}), and its drawing: `draw` puts the
@@ -149239,7 +154792,7 @@
   /* a copy kept read only in the folder: the slide covered as a linked
      part's is (partShield), a click offering to allow edits */
   function folderRoOf(name){
-    var bn=binderOn();
+    var bn=(typeof projMine==='function')?projMine():binderOn();
     var b=bn&&binderRec(bn);
     return !!(b&&b.members.some(function(m){return m.deck===name&&m.ro;}));
   }
@@ -149258,7 +154811,7 @@
   }
   function folderRoShield(slideEl){
     if(!pres||!folderRoOf(pres.name)) return false;
-    var nm=binderOn(),me=pres.name;
+    var nm=projMine(),me=pres.name;
     var shown=(typeof binderShort==='function'&&binderShort(nm,{deck:me}))||me;
     var sh=document.createElement('div');
     sh.className='lk-shield';
@@ -149280,7 +154833,7 @@
      allow edits */
   function folderRoMenu(x,y){
     if(!pres||!folderRoOf(pres.name)) return;
-    var nm=binderOn(),me=pres.name;
+    var nm=projMine(),me=pres.name;
     var shown=(typeof binderShort==='function'&&binderShort(nm,{deck:me}))||me;
     var m=document.createElement('div');m.className='sh-menu sht-menu lk-menu';
     var p=document.createElement('div');p.className='lk-say';
@@ -150760,7 +156313,6 @@
      pointer events, because the browser's drag and drop does not work
      with a mouse in a list here. */
   var fdpPick=null,fdpDrag=null,fdpSay='',fdpSayUndo=false;
-  var fdpSettingsOpen=false;
   function fdpRedo(){fdpUndo(true);}
   function fdpUndo(redo){
     redo=redo===true;
@@ -150798,7 +156350,7 @@
       deckEl.classList.remove('fdp-open');
       projUpSync();
       if(fdpTabWas&&typeof activeTab==='function'
-         &&['present','folder'].indexOf(activeTab())>=0)
+         &&(activeTab()==='present'||fdpTab(activeTab())))
         setTab(fdpTabWas,true);
       fdpTabWas='';
       folderDoorsSync();
@@ -151018,6 +156570,7 @@
     col.id='fdp-col';
     ov.appendChild(col);
     deckEl.appendChild(ov);
+    fdpPeekWatch(ov);
     folderPageFit();
     /* the ribbon's editing tabs rest while it is up; File control (the
        folder's own buttons), Present (all the files, the custom shows)
@@ -151029,7 +156582,7 @@
        previous tab when it goes */
     fdpTabWas='';
     if(typeof activeTab==='function'&&typeof setTab==='function'
-       &&activeTab()!=='folder'){
+       &&!fdpTab(activeTab())){
       fdpTabWas=activeTab();setTab('folder',true);}
     /* the ribbon just changed tab, and with it its height */
     folderPageFit();
@@ -151303,14 +156856,15 @@
       +' List shows them in rows; Show details adds each file’s size, '
       +'where it is kept, Read only and Options. Large icons '
       +'shows a picture of each.'
-      +'\n\nClick a file to preview it; double-click to open it. Tick several '
-      +'to preview, open or delete them together. Drag a file or folder onto a folder to move it. Add files, on '
-      +'the ribbon, and Ctrl+V put files in the selected folder.'
+      +'\n\nPoint at a file to preview it; double-click to open it. Tick '
+      +'several to open or delete them together. Drag a file or folder onto '
+      +'a folder to move it. Add files, on the ribbon, and Ctrl+V put files '
+      +'in the selected folder.'
       +'\n\nOutside this project: the file is kept among your files. Copy '
       +'linked files keeps a copy in the project.'
-      +'\n\nIn the preview, click slides to pick them and drag them onto '
-      +'another file to move them there; hold Ctrl as you let go to copy '
-      +'them.','File control'));
+      +'\n\nPin below, on the preview, keeps it under the files, for the '
+      +'files picked. There, drag slides onto another file to move them; '
+      +'hold Ctrl as you let go to copy them.','File control'));
     /* no back-to-file button: Esc, the file's tab and the File control
        button do that */
     col.appendChild(head);
@@ -151354,7 +156908,6 @@
     if(!none) col.appendChild(fdpViewBar(view,det));
     function foot(){
       fdpPvDraw();
-      if(!none) col.appendChild(fdpSettings());
       if(ovw) ovw.scrollTop=keepScroll;
     }
     if(none){
@@ -151407,6 +156960,7 @@
         return;
       }
       var row=pjtRow(item);row.tabIndex=0;
+      if(item.k!=='dir') row.removeAttribute('title');
       row.dataset.key=item.key;
       row.dataset.depth=item.depth||0;row.dataset.nm=item.name||'';
       row.style.paddingLeft=(FDP_TICK+item.depth*FDP_STEP)+'px';
@@ -151843,92 +157397,60 @@
     if(cls) r.classList.add(cls);
     return r;
   }
-  /* ---- Settings under the files ----
-     Where the files' tabs show, the headings in the thumbnails, and which
-     collapse: a box per setting, with a sentence under every choice. They
-     are this browser's (the editor's own), so a change shows at once in
-     every binder. */
-  function fdpSettings(){
-    var c=pzCfg(),sh=shtCfg(),fc=partFoldCfg();
-    var sec=fdpEl('details','fdp-set');
-    sec.open=fdpSettingsOpen;
-    sec.addEventListener('toggle',function(){fdpSettingsOpen=sec.open;});
-    sec.appendChild(fdpEl('summary','fdp-settings-title','Settings'));
-    sec.appendChild(fdpEl('p','fdp-none',
-      'These settings apply to every project in this browser.'));
-    var grid=fdpEl('div','fdp-set-grid');
-    function box(head){
-      var f=fdpEl('fieldset','fdp-set-g');
-      f.appendChild(fdpEl('legend','',head));
-      grid.appendChild(f);
-      return f;
+  /* ---- File control's Settings tab ----
+     How every project in this browser shows its open files and its
+     sections. Each button is lit while its setting is on; the three
+     collapse rules are one choice. */
+  function fcSetOn(){
+    var c=pzCfg(),f=partFoldCfg();
+    return {top:projTopTabsOn(),bottom:c.bottom,autohide:shtCfg().auto,
+      look:!APP.tabLookOn||APP.tabLookOn(),
+      thumbs:c.thumbs,lines:c.lines,apart:c.apart,
+      always:f.rule==='always',big:f.rule==='big',never:f.rule==='never'};
+  }
+  function fcSetPress(k){
+    var on=!fcSetOn()[k],p={};
+    p[k]=on;
+    if(k==='top') projTopTabsSet(on);
+    else if(k==='look') APP.tabLookSet(on);
+    else if(k==='autohide'){shtCfgSet({auto:on});pzSync();}
+    else if(k==='always'||k==='big'||k==='never') partFoldCfgSet({rule:k});
+    else pzCfgSet(p);
+    fcSetSync();
+  }
+  function fcSetSync(){
+    if(!$('#deck-folder')) return;
+    var on=fcSetOn(),f=partFoldCfg(),again=null;
+    function shown(e,yes){
+      if(e&&e.hidden===yes){e.hidden=!yes;again=e;}
     }
-    function opt(f,type,name,on,label,why,fn,cls,off){
-      var l=fdpEl('label','fdp-opt'+(cls?' '+cls:'')+(off?' off':''));
-      var i=document.createElement('input');i.type=type;
-      if(name) i.name=name;
-      i.checked=!!on;i.disabled=!!off;
-      i.addEventListener('change',function(){fn(i.checked);folderPageDraw();});
-      l.appendChild(i);
-      l.appendChild(fdpEl('b','',label));
-      if(why) l.appendChild(fdpEl('span','fdp-why',why));
-      f.appendChild(l);
-      return l;
-    }
-    var t=box('Open project files');
-    opt(t,'checkbox','',projTopTabsOn(),'Show open files at the top',
-      'Beside the project’s name at the top; its arrow there does the same.',
-      function(v){projTopTabsSet(v);});
-    opt(t,'checkbox','',c.bottom,'Show bottom tabs',
-      'Show open files below the slide or page.',
-      function(v){pzCfgSet({bottom:v});});
-    opt(t,'checkbox','',sh.auto,'Auto-hide bottom tabs',
-      'Show bottom tabs when the pointer reaches the bottom of the editor.',
-      function(v){shtCfgSet({auto:v});pzSync();},'sub',!c.bottom);
-    if(APP.tabLookOn) opt(t,'checkbox','',APP.tabLookOn(),
-      'Show a tab\u2019s page on hover',
-      'Point at a tab, at the bottom or the top, to see its page. '
-        +'Move off the tab to come back.',
-      function(v){APP.tabLookSet(v);});
-    var h=box('Presentation sections');
-    opt(h,'checkbox','',c.thumbs,'Show sections in thumbnails',
-      'Show section names in the current presentation’s thumbnail list.',
-      function(v){pzCfgSet({thumbs:v});});
-    opt(h,'checkbox','',c.lines,'Section divider lines',
-      'Show a divider where each section starts.',
-      function(v){pzCfgSet({lines:v});});
-    opt(h,'checkbox','',c.apart,'One section at a time',
-      'Show only the current section in thumbnails and Scroll view.',
-      function(v){pzCfgSet({apart:v});});
-    var k=box('Automatically collapse sections');
-    opt(k,'radio','fdp-fold',fc.rule==='always','Collapse other sections',
-      'In the current presentation, collapse sections you are not viewing.',
-      function(v){if(v) partFoldCfgSet({rule:'always'});});
-    var big=opt(k,'radio','fdp-fold',fc.rule==='big','Collapse large sections','',
-      function(v){if(v) partFoldCfgSet({rule:'big'});});
-    var lim=fdpEl('span','fdp-why fdp-lims');
-    function num(key,step,min,words){
-      var i=document.createElement('input');i.type='number';
-      i.className='pz-num';i.min=String(min);i.step=String(step);
-      i.value=String(fc[key]);i.disabled=fc.rule!=='big';
-      i.setAttribute('aria-label',words);
-      i.addEventListener('click',function(e){e.preventDefault();});
-      i.addEventListener('change',function(){
-        var v=key==='slides'?parseInt(i.value,10):parseFloat(i.value);
-        if(!(v>0)){i.value=String(partFoldCfg()[key]);return;}
-        var o={};o[key]=v;partFoldCfgSet(o);
+    Object.keys(on).forEach(function(k){
+      var b=document.getElementById('fc-set-'+k);
+      if(b) b.setAttribute('aria-pressed',String(!!on[k]));
+    });
+    /* there only while they do something */
+    shown($('#fc-set-autohide'),on.bottom);
+    shown($('#fc-set-lims'),on.big);
+    ['slides','mb'].forEach(function(k){
+      var i=document.getElementById('fc-set-'+k);
+      if(i&&document.activeElement!==i) i.value=String(f[k]);
+    });
+    if(again){rbnRegroupFor(again);fitEditRibbon();}
+  }
+  function fcSetBoot(){
+    Object.keys(fcSetOn()).forEach(function(k){
+      var b=document.getElementById('fc-set-'+k);
+      if(b) b.addEventListener('click',function(){fcSetPress(k);});
+    });
+    ['slides','mb'].forEach(function(k){
+      var i=document.getElementById('fc-set-'+k);
+      if(i) i.addEventListener('change',function(){
+        var v=k==='slides'?parseInt(i.value,10):parseFloat(i.value),p={};
+        p[k]=v;
+        if(v>0) partFoldCfgSet(p);
+        i.value=String(partFoldCfg()[k]);
       });
-      return i;
-    }
-    lim.appendChild(document.createTextNode('Over '));
-    lim.appendChild(num('slides',1,1,'Collapse when over this many slides'));
-    lim.appendChild(document.createTextNode(' slides or '));
-    lim.appendChild(num('mb',0.5,0.1,'Or over this many megabytes'));
-    lim.appendChild(document.createTextNode(' MB.'));
-    big.appendChild(lim);
-    opt(k,'radio','fdp-fold',fc.rule==='never','Do not auto-collapse','Sections stay as you leave them.',function(v){if(v) partFoldCfgSet({rule:'never'});});
-    sec.appendChild(grid);
-    return sec;
+    });
   }
   /* a new, empty logbook, notes page or starboard for project `nm` */
   function folderKindDeck(nm,kind,name){
@@ -152011,14 +157533,11 @@
       db.setAttribute('aria-pressed',String(det));
       bar.appendChild(db);
     }
-    var pb=fdpBtn('eye','Preview','Show what is in the file picked, under '
-      +'the files',function(){
-        var off=!fdpPvOff();
-        fdpPrefSet('preview',off?'off':'');
-        pb.setAttribute('aria-pressed',String(!off));
-        fdpPvDraw();});
+    var pb=fdpBtn('pin','Pin preview below','Keep a preview under the files, '
+      +'showing the file picked. Unpinned, it comes up as you point at a '
+      +'file',function(){fdpPvPin(!fdpPvPinned());});
     pb.classList.add('fdp-detbtn');pb.id='fdp-pv-btn';
-    pb.setAttribute('aria-pressed',String(!fdpPvOff()));
+    pb.setAttribute('aria-pressed',String(fdpPvPinned()));
     bar.appendChild(pb);
     bar.appendChild(fdpEl('span','deck-spring'));
     var seg=fdpEl('div','fdp-viewseg');
@@ -152161,12 +157680,9 @@
     var se=fdpEl('span','fdp-icon-sub',sub);
     if(it.open) se.appendChild(fdpEl('span','fdp-open-label',' Open'));
     t.appendChild(se);
-    /* (no tooltip where the preview comes up on hover: the two at once
-       covered each other) */
+    /* (no tooltip otherwise: the preview comes up on hover, and the two at
+       once cover each other) */
     if(it.missing) t.title='“'+it.name+'” is not in this browser';
-    else if(it.k!=='deck'&&it.kind!=='image')
-      t.title='Double-click to open “'+it.name+'”; drag onto a folder to '
-        +'move it';
     function openIt(){
       if(it.missing) return;
       try{window.getSelection().removeAllRanges();}catch(x){}
@@ -152180,73 +157696,13 @@
       else if(e.key==='F2'){e.preventDefault();projRename(nm,it.key);}
     });
     t.addEventListener('contextmenu',function(e){
-      e.preventDefault();fdpPeekHide();pjtSel=it.key;
+      e.preventDefault();pjtSel=it.key;
       fdpLightRow(t.closest('.fdp-icons'),t);pjtMenu(t,e);});
     t.addEventListener('pointerdown',function(e){
-      fdpPeekHide();
       if(e.button===0) fdpDragStart(e,{key:it.key},it.name);});
-    /* the bigger preview, a moment after the pointer stops on it */
-    t.addEventListener('pointerenter',function(e){
-      if(e.pointerType!=='touch') fdpPeekSoon(t,it);});
-    t.addEventListener('pointerleave',fdpPeekHide);
     return t;
   }
-  /* The preview on hover: the first slide or page large, the next ones in
-     a row under it, the name and the count; a picture is shown larger. It
-     sits beside the tile, inside the window, and goes when the pointer
-     leaves, on a press, a scroll or a redraw. */
-  var fdpPeekT=0,fdpPeekEl=null;
-  function fdpPeekHide(){
-    clearTimeout(fdpPeekT);fdpPeekT=0;
-    if(fdpPeekEl){fdpPeekEl.remove();fdpPeekEl=null;}
-  }
-  function fdpPeekSoon(tile,it){
-    fdpPeekHide();
-    fdpPeekT=setTimeout(function(){fdpPeekT=0;fdpPeekShow(tile,it);},350);
-  }
-  function fdpPeekShow(tile,it){
-    /* one preview at a time: the page's own is up */
-    if(!tile.isConnected||!$('#deck-folder')||$('#fdp-pv')) return;
-    var p=fdpEl('div','fdp-peek');
-    p.setAttribute('aria-hidden','true');
-    if(it.k==='deck'){
-      var d=folderDeck(it.deck),k=presKind(d)||'',n=fdpCountOf(d,k);
-      if(!n) return;
-      var big=fdpEl('div','fdp-peek-big');
-      big.appendChild(k==='notes'?jnMini(d,12):fdpMini(d,0,200));
-      p.appendChild(big);
-      if(n>1&&k!=='notes'){
-        var strip=fdpEl('div','fdp-peek-strip');
-        for(var i=1;i<Math.min(n,6);i++){
-          var c=fdpEl('span','fdp-peek-s');
-          c.appendChild(fdpMini(d,i,35));strip.appendChild(c);
-        }
-        if(n>6) strip.appendChild(fdpEl('span','fdp-peek-more','+'+(n-6)));
-        p.appendChild(strip);
-      }
-      p.appendChild(fdpEl('div','fdp-peek-cap',it.name+', '+fdpKindName(k)
-        +', '+n+' '+fdpUnit(k,n)));
-    } else if(it.kind==='image'){
-      p.classList.add('is-img');
-      var im=document.createElement('img');im.alt='';
-      projBlobGet(it.id).then(function(src){if(src) im.src=src;});
-      p.appendChild(im);
-      p.appendChild(fdpEl('div','fdp-peek-cap',it.name));
-    } else return;
-    deckEl.appendChild(p);
-    var r=tile.getBoundingClientRect(),pw=p.offsetWidth,ph=p.offsetHeight,
-      x=r.right+12;
-    if(x+pw>innerWidth-8) x=r.left-12-pw;
-    if(x<8) x=Math.max(8,Math.min(innerWidth-8-pw,r.left+r.width/2-pw/2));
-    var y=Math.max(8,Math.min(innerHeight-8-ph,r.top+r.height/2-ph/2));
-    p.style.left=Math.round(x)+'px';p.style.top=Math.round(y)+'px';
-    fdpPeekEl=p;
-    var ov=$('#deck-folder');
-    if(ov) ov.addEventListener('scroll',fdpPeekHide,{once:true});
-    if(p.animate) p.animate([{opacity:0,transform:'translateY(4px) scale(.97)'},
-      {opacity:1,transform:'none'}],{duration:150,easing:'ease-out'});
-  }
-  /* A row whose name is a button: a press picks the row (and previews it),
+  /* A row whose name is a button: a press picks the row,
      a double-click opens it, and Enter on the name opens it too. */
   function fdpRowOpens(row,go,key,open){
     row.addEventListener('click',function(e){
@@ -152334,8 +157790,8 @@
       go.innerHTML=bic(k==='logbook'?'logbook':k==='starboard'?'starboard'
         :k==='notes'?'notes':'present')+' ';
       go.appendChild(fdpEl('span','ct-nm',binderShort(nm,m)));
-      go.title=d?'Double-click to open'
-        :'“'+m.deck+'” is not in this browser';
+      /* (nothing more where the preview comes up: two cards at once) */
+      if(!d) go.title='“'+m.deck+'” is not in this browser';
       go.disabled=!d;
       fdpRowDrag(row,'d:'+m.deck,binderShort(nm,m));
       /* binderShow alone leaves the "No file is open" page over the editor
@@ -153559,7 +159015,8 @@
     /* the File control tab and its buttons exist only while the File
        control page is up */
     var page=on&&!!document.getElementById('deck-folder');
-    ['pr-folder','fc-new','fc-files','fc-folder','mi-fsave']
+    ['pr-folder','fc-new','fc-files','fc-folder','fc-set-open','fc-set-secs',
+     'fc-set-fold','mi-fsave']
       .forEach(function(id){
       var e=document.getElementById(id);
       var mine=id.indexOf('fc-')===0;
@@ -153572,12 +159029,14 @@
       if(e&&e.hidden!==off){e.hidden=off;changed=true;}
       /* the controls too: a group is shown whenever a control in it is
          (syncRibbonGroups), so a hidden group alone came back */
-      if(e&&e.classList.contains('rbn-grp')) $$('button',e).forEach(function(b){
+      if(e&&e.classList.contains('rbn-grp')) $$('button,input',e)
+        .forEach(function(b){
         var o=!(mine?page:on)||(id==='pr-folder'&&off);
         if(b.hidden!==o){b.hidden=o;regrp=true;}
       });
     });
     if(regrp&&typeof syncRibbonGroups==='function') syncRibbonGroups();
+    if(page) fcSetSync();
     deckEl.classList.toggle('proj-noshow',page&&!folderShows(bn));
     /* Join into one, with two files it can join */
     var jn=document.getElementById('pz-join');
@@ -153614,7 +159073,7 @@
     var ft=document.getElementById('rbn-tab-folder');
     if(ft&&typeof syncTabStrip==='function'){
       if(!page&&typeof activeTab==='function'
-         &&activeTab()==='folder'
+         &&fdpTab(activeTab())
          &&typeof setTab==='function') setTab('home',true);
       if(page&&activeTab()==='present'&&!tabHasContent('present'))
         setTab('folder',true);
@@ -153623,6 +159082,7 @@
     if(changed&&typeof fitEditRibbon==='function') fitEditRibbon();
   }
   function folderBoot(){
+    fcSetBoot();
     var fa=document.getElementById('pr-fall');
     if(fa) fa.addEventListener('click',function(){
       var nm=binderOn();if(nm) folderPresent(nm,'');});
@@ -153792,32 +159252,83 @@
     });
     return out;
   }
-/* 57v2-file-preview.js: File control's preview of the picked file.
+/* 57v2-file-preview.js: File control's preview of a file.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
   /* ---- Preview ----
-     Under File control's files, held at the foot of the page: what the
-     picked file holds, without opening it. A presentation's slides, a
-     logbook's pages, a starboard, the notes of a notes page, a picture, an
-     album's pictures, a references file's sources, a brand kit, a
-     template's slides, and the words of any other file. With several files
-     ticked, each of them, so slides can be dragged from one into another.
-     Nothing picked, or a file with nothing in it, and there is no preview.
-       #fdp-pv   the preview, drawn anew by fdpPvDraw (folderPageDraw, and a
-                 row or tile picked: fdpPicked)
-       State     fdpPref('preview') 'off' hides it (the Preview button over
-                 the files); fdpPref('pvh') its height, dragged by its top
-                 edge */
-  function fdpPvOff(){return fdpPref('preview')==='off';}
+     What a file of the project holds, without opening it: a presentation's
+     slides, a logbook's pages, a starboard, the notes of a notes page, a
+     picture, an album's pictures, a references file's sources, a brand kit,
+     a template's slides, and the words of any other file. A file with
+     nothing in it has no preview.
+     Pointing at a file brings it up in the card Home's lists use
+     (APP.pvCard). Pinned below, it is held at the foot of the page instead
+     and shows the file picked or, with several ticked, each of them, so
+     slides can be dragged from one into another.
+       #fdp-pv   the pinned preview, drawn anew by fdpPvDraw (folderPageDraw,
+                 and a row or tile picked: fdpPicked)
+       State     fdpPref('pvpin') '1' while it is pinned: by the card's Pin
+                 below, or Pin preview below over the files; fdpPref('pvh')
+                 its height, dragged by its top edge */
+  function fdpPvPinned(){return fdpPref('pvpin')==='1';}
+  function fdpPvPin(on){
+    fdpPrefSet('pvpin',on?'1':'');
+    fdpPeekHide();
+    var b=$('#fdp-pv-btn');
+    if(b) b.setAttribute('aria-pressed',String(!!on));
+    fdpPvDraw();
+  }
+  /* the card over the file pointed at, while the preview is not pinned */
+  function fdpPeekHide(){if(APP.pvCard) APP.pvCard.hide();}
+  function fdpPeekWatch(ov){
+    var at=null;
+    function off(){if(at&&APP.pvCard) APP.pvCard.hideSoon();at=null;}
+    ov.addEventListener('pointerover',function(e){
+      var row=e.target.closest&&e.target.closest(
+        ':is(.ct-row,.pjt-row,.fdp-icon)[data-key]');
+      if(row===at) return;
+      off();
+      /* (not under a finger, nor a drag going over the rows) */
+      if(!row||e.pointerType==='touch'||e.buttons||fdpPvPinned()
+         ||!APP.pvCard) return;
+      at=row;
+      var nm=fdpName(),key=row.dataset.key;
+      APP.pvCard.over(row,'fdp:'+key,function(c){return fdpPeekFill(c,nm,key);});
+    });
+    ov.addEventListener('pointerleave',off);
+  }
+  function fdpPeekFill(c,nm,key){
+    var deck=key.indexOf('d:')===0?key.slice(2):'',x=deck&&fdpPvDeck(nm,deck),
+      o={w:172,
+        pin:function(){fdpPicked(key);fdpPvPin(true);},
+        open:function(){
+          fdpPeekHide();
+          if(deck) folderPageClose();
+          projTabShow(nm,key);}};
+    if(x){
+      o.deck=x.d;o.title=x.name;o.sub=x.say;
+      renderDeckPreview(c,deck,o);
+      return true;
+    }
+    var p=null;
+    try{p=!deck&&fdpPvPart(nm,key);}catch(e){}
+    if(!p) return false;
+    c.innerHTML='';
+    c.appendChild(pvHead(p.name,p.say,o));
+    var box=fdpEl('div','pv-part');box.appendChild(p.el);
+    c.appendChild(box);
+    return true;
+  }
   /* the files looked at: the ticked ones when several are, else the one
      picked */
   function fdpPvKeys(){
     var t=fdpTicked();
     return t.length>1?t:pjtSel?[pjtSel]:[];
   }
-  /* a row or tile picked, by a press or the keys: lit, and previewed. The
-     preview takes room from the list, so it waits until a second press
-     could no longer be the other half of a double-click on that row. */
+  /* a row or tile picked, by a press or the keys: lit, and shown in the
+     preview while it is pinned. That takes room from the list, so it waits
+     until a second press could no longer be the other half of a
+     double-click on that row. */
   var fdpPvT=0;
   function fdpPicked(key){
     pjtSel=key;
@@ -153870,7 +159381,19 @@
     }catch(e){}
     return t.trim()?t.slice(0,8000)+(t.length>8000?'\n\u2026':''):'';
   }
-  /* what is shown for `key`: {name, say, el, open}, or null for nothing */
+  /* presentation `id` of the project, to preview: {m, d, k, name, say}, or
+     null for one with nothing in it, not here, or a project itself */
+  function fdpPvDeck(nm,id){
+    var b=projRec(nm)||binderRec(nm),
+      m=b&&b.members.filter(function(x){return x.deck===id;})[0],
+      d=m&&folderDeck(id);
+    if(!d||isBinderPres(d)) return null;
+    var k=presKind(d)||'',n=fdpCountOf(d,k);
+    if(!n||(k!=='notes'&&fdpPvBlank(d))) return null;
+    return {m:m,d:d,k:k,name:binderShort(nm,m),say:fdpKindName(k)
+      +(k==='starboard'?'':', '+n+' '+fdpUnit(k,n))};
+  }
+  /* what is shown for `key`: {name, say, el}, or null for nothing */
   function fdpPvPart(nm,key){
     var b=projRec(nm)||binderRec(nm),id=key.slice(2);
     if(!b) return null;
@@ -153882,17 +159405,13 @@
             :{src:r.src,name:r.fname};}))}:null;
     }
     if(key.indexOf('d:')===0){
-      var m=b.members.filter(function(x){return x.deck===id;})[0],
-        d=m&&folderDeck(id);
-      if(!d||isBinderPres(d)) return null;
-      var k=presKind(d)||'',n=fdpCountOf(d,k),el;
-      if(!n||(k!=='notes'&&fdpPvBlank(d))) return null;
-      if(k==='notes'){
-        el=fdpEl('div','fdp-pv-notes');el.appendChild(jnMini(d,60));
-      } else el=fdpTiles(nm,m,d);
-      el.dataset.kind=k||'deck';
-      return {name:binderShort(nm,m),say:fdpKindName(k)
-        +(k==='starboard'?'':', '+n+' '+fdpUnit(k,n)),el:el};
+      var x=fdpPvDeck(nm,id),el;
+      if(!x) return null;
+      if(x.k==='notes'){
+        el=fdpEl('div','fdp-pv-notes');el.appendChild(jnMini(x.d,60));
+      } else el=fdpTiles(nm,x.m,x.d);
+      el.dataset.kind=x.k||'deck';
+      return {name:x.name,say:x.say,el:el};
     }
     if(key.indexOf('a:')===0){
       var a=albGet(nm,id);
@@ -153947,11 +159466,15 @@
         projTabShow(nm,key);}));
     return h;
   }
+  function fdpPvUnpin(){
+    return fdpBtn('pin','Unpin','Take the preview off the page. It comes up '
+      +'as you point at a file',function(){fdpPvPin(false);},'fdp-pv-unpin');
+  }
   function fdpPvDraw(){
     clearTimeout(fdpPvT);fdpPvT=0;
     var ov=$('#deck-folder'),nm=fdpName(),was=$('#fdp-pv');
     if(!ov||!nm) return;
-    var keys=fdpPvOff()?[]:fdpPvKeys(),parts=[];
+    var keys=fdpPvPinned()?fdpPvKeys():[],parts=[];
     keys.forEach(function(k){
       var p=null;
       try{p=fdpPvPart(nm,k);}catch(e){}
@@ -153971,7 +159494,14 @@
     pv.appendChild(g);
     var box=fdpEl('div','fdp-pv-in');
     if(+fdpPref('pvh')) box.style.maxHeight=fdpPref('pvh')+'px';
-    if(parts.length===1) pv.appendChild(fdpPvHead(nm,parts[0][0],parts[0][1]));
+    var hd=parts.length===1?fdpPvHead(nm,parts[0][0],parts[0][1])
+      :fdpEl('div','fdp-pv-h');
+    if(parts.length>1){
+      hd.appendChild(fdpEl('b','',parts.length+' files ticked'));
+      hd.appendChild(fdpEl('span','deck-spring'));
+    }
+    hd.appendChild(fdpPvUnpin());
+    pv.appendChild(hd);
     parts.forEach(function(x){
       if(parts.length>1) box.appendChild(fdpPvHead(nm,x[0],x[1]));
       x[1].el.classList.add('fdp-pv-el');
@@ -154305,6 +159835,50 @@
   /* ---- The project on screen, and its record --------------------------- */
   function projOn(){
     return (typeof binderOn==='function')?binderOn():'';
+  }
+  /* The project the file on screen is kept in, open in the project or by
+     itself: its pictures, references and brand kits reach the file either
+     way. Tabs, panes and pages are projOn's. A project found is looked up
+     again only once the file is out of it; none found is kept a second,
+     since a page of citations asks once for each. */
+  var projMineMemo={nm:'',bn:'',at:0};
+  function projMine(){
+    var bn=projOn(),nm=(pres&&pres.name)||'',m=projMineMemo;
+    if(bn||!nm) return bn;
+    if(m.nm===nm&&(m.bn?((presFacts(m.bn)||{}).own||[]).indexOf(nm)>=0
+      :Date.now()-m.at<1000)) return m.bn;
+    projMineMemo={nm:nm,bn:binderOwnOf(nm),at:Date.now()};
+    return projMineMemo.bn;
+  }
+  /* ...and that project only while the file is open by itself */
+  function projAlone(){return projOn()?'':projMine();}
+  /* ---- The project's name, beside Save ----
+     A project's file open by itself has none of the project's tabs or
+     panes: this button says which project it is in, and opens the project
+     with the file still on screen. Hidden in the project, where the tabs
+     say it, and on a file of no project. */
+  function projNameSync(){
+    var b=$('#qat-proj'); if(!b) return;
+    var nm=(pres&&pres.name)||'',ps=projOn()||!nm?[]:folderOf(nm),
+      own=ps.length?projMine():'';
+    if(own) ps=[own].concat(ps.filter(function(p){return p!==own;}));
+    var key=ps.join('\n');
+    if(b.dataset.projects===key) return;
+    b.dataset.projects=key;
+    b.hidden=!ps.length;
+    if(ps.length){
+      b.querySelector('.qat-proj-n').textContent=ps[0]
+        +(ps.length>1?' +'+(ps.length-1):'');
+      b.title='In the project “'+ps.join('”, “')+'”. Open “'+ps[0]
+        +'” with this file on screen';
+      b.setAttribute('aria-label',b.title);
+    }
+    /* the row has one more thing to fit, or one fewer */
+    if(typeof fitTabStrip==='function') requestAnimationFrame(fitTabStrip);
+  }
+  function projNameOpen(){
+    var b=$('#qat-proj'),bn=((b&&b.dataset.projects)||'').split('\n')[0];
+    if(bn&&pres) folderOpenNamed(bn,pres.name);
   }
   function projRec(bn){return bn?binderRec(bn):null;}
   function projFile(bn,id){
@@ -155752,7 +161326,7 @@
         pjtMenuRow(m,bic('folder'),'Add a folder here',function(){
           projUploadDirAsk(bn,path);},
           'Add a folder from this computer inside “'+projBase(path)+'”').id='pjt-up-dir';
-        pjtMenuRow(m,bic('nb'),'Notebook figure here',function(){
+        pjtMenuRow(m,bic('nb'),'Add notebook figure here',function(){
           projNbPick(bn,path);},
           'A figure from an open notebook, linked to it').id='pjt-nb-here';
       }
@@ -156847,7 +162421,7 @@
   /* the project of the file on screen, '' outside one (a group of
      documents keeps no files) */
   function projPicProject(){
-    var bn=projOn(),b=bn&&projRec(bn);
+    var bn=projMine(),b=bn&&projRec(bn);
     return (b&&!b.group)?bn:'';
   }
   /* is `id` a file of the project of the file on screen? */
@@ -157951,7 +163525,7 @@
      both have because it is more specific. */
   var projBibMemo=null,projBibTarget='';
   function projBibFiles(){
-    var bn=projOn(),b=projRec(bn);
+    var bn=projMine(),b=projRec(bn);
     return b?(b.files||[]).filter(function(f){return projKindOf(f)==='bib';}):[];
   }
   function projBibEntries(){
@@ -158017,7 +163591,7 @@
      True when written. A file kept in step with your computer is untied
      by the change, as typing on its page unties it. */
   function projBibPut(key,ent){
-    var bn=projOn(),f=projBibInto();
+    var bn=projMine(),f=projBibInto();
     if(!bn||!f) return false;
     var cur=projBibEntries().src[key];
     if(cur) f=cur;
@@ -158030,7 +163604,7 @@
     return true;
   }
   function projBibDrop(key){
-    var bn=projOn(),f=projBibEntries().src[key];
+    var bn=projMine(),f=projBibEntries().src[key];
     if(!bn||!f) return false;
     var text=f.text||'',sp=projBibSpans(text).filter(function(s){
       return s.key===key;})[0];
@@ -158069,7 +163643,7 @@
     var own=bibOf();
     var gN=(typeof rlCount==='function')?rlCount():0;
     var carried=(pres&&pres.bibg&&typeof pres.bibg==='object')?pres.bibg:null;
-    var p=projOn()?projBibEntries().all:null;
+    var p=projMine()?projBibEntries().all:null;
     if(!(p&&Object.keys(p).length)&&!gN&&!carried) return own;
     return Object.assign({},carried||{},gN?rlEntries():{},p||{},own);
   }
@@ -158077,7 +163651,7 @@
      'carried' for a copy of a global reference this computer lacks */
   function bibSrcName(key){
     if(pres&&pres.bib&&pres.bib[key]) return '';
-    if(projOn()){
+    if(projMine()){
       var f=projBibEntries().src[key];
       if(f) return projBase(f.path);
     }
@@ -158148,6 +163722,8 @@
       /* (files dropped from the desktop: the window's drop, 57y
          projDropTake, into the folder under the pointer) */
     }
+    var qp=$('#qat-proj');
+    if(qp) qp.addEventListener('click',projNameOpen);
     /* All images and All references, under the tree: as their rows in
        File control open them */
     var ai=$('#pjt-all-images');
@@ -158641,11 +164217,9 @@
   /* a file's name as the tree and its tab say it ("Intro", not
      "Climate - Intro") */
   function winName(d){
-    if(typeof binderCtx!=='undefined'&&binderCtx){
-      var b=projRec(binderCtx.name),m=b&&b.members.filter(function(x){
-        return x.deck===d;})[0];
-      if(m) return binderShort(binderCtx.name,m);
-    }
+    var bn=(binderCtx&&binderCtx.name)||projMine(),b=projRec(bn),
+      m=b&&b.members.filter(function(x){return x.deck===d;})[0];
+    if(m) return binderShort(bn,m);
     return d;
   }
   function winBar(){
@@ -158672,7 +164246,7 @@
         e.stopPropagation();
         var dd=winShown();
         if(roTicked(dd)&&typeof folderRoSet==='function'){
-          folderRoSet(binderOn(),dd,false);winBar();}
+          folderRoSet(projMine(),dd,false);winBar();}
         else winTake();
       });
       bar.appendChild(b);
@@ -158751,6 +164325,9 @@
        ||Date.now()-(+s.t||0)>60000) return;
     var tabs={};tabs[s.bn]=s.deck&&s.key!=='d:'+s.deck?['d:'+s.deck,s.key]:[s.key];
     ssSet(PFX+'proj-tabs',JSON.stringify(tabs));
+    /* the project is what is open here, so its file opens in it
+       (binderTakes) */
+    noteSessionOpen(s.bn);
     if(s.deck){
       ssSet(PFX+'last',s.deck);
       var at={};at[s.bn]=s.deck;ssSet(PFX+'binder-at',JSON.stringify(at));
@@ -158808,7 +164385,7 @@
      go into any folder of the project, a new one included: by Upload (the
      browser's own picker, which hands over the file itself, not only its
      bytes), by a drop on the tree, on File control's rows or on a
-     picture's page, or from a notebook's figures (Notebook figure). Each
+     picture's page, or from a notebook's figures (Add notebook figure). Each
      file keeps where it was taken from on its record (`from`, 57w
      projFromNorm): a file of this computer, its handle kept in this
      browser under projSrcKey, or a notebook's figure. Refresh from source
@@ -159546,7 +165123,7 @@
   /* the project's files with a source used in the deck on screen (slide
      `only`, or every slide when it is -1): the third half of Update */
   function projSrcUsedIds(only){
-    var bn=projOn();
+    var bn=projMine();
     if(!bn||!pres) return [];
     var ids=[];
     projEachImage(pres,function(a,si){
@@ -159562,7 +165139,7 @@
      compared). A picture whose file only needed the browser's permission
      again must not be counted as lost. */
   function projSrcUpdate(ids){
-    var bn=projOn();
+    var bn=projMine();
     if(!bn||!ids.length) return Promise.resolve({ok:0,lost:[],ask:[],closed:[]});
     var out={ok:0,lost:[],ask:[],closed:[]};
     return ids.reduce(function(p,id){
@@ -161708,7 +167285,7 @@
     host.classList.add('tab-look-project');
     var h=lkEl('lk-project',host),t=lkEl('lk-project-t',h);
     t.textContent=d.name;
-    binderPreviewInto(h,d,{w:164});
+    binderPreviewInto(h,d);
     return {scroll:host};
   }
   function lkLook(s,host){
@@ -161839,6 +167416,12 @@
       +'plot insert chart turn table into chart scatter horizontal bar '
       +'stacked area histogram distribution box plot box and whisker '
       +'boxplot doughnut donut waterfall bridge',
+    'anim-code':'code animation programmed script javascript js python '
+      +'orbit pendulum spring spiral custom movement',
+    'anim-steps':'steps morph transform magic move turn into another '
+      +'chart steps one chart into another build up race animate chart '
+      +'equation steps derivation line by line algebra maths animate '
+      +'equation shape steps one shape into another animate shape',
     'fmt-chart':'chart type change kind legend position axis limits minimum '
       +'maximum least most log axis bins hole',
     'dc-diagram':'smartart diagram process cycle list hierarchy org chart '
@@ -162134,6 +167717,9 @@
     ['Refresh from its table','refresh chart table update linked chart',
       'Select a chart made from a table first'],
     ['Edit numbers','chart data numbers edit','Select a chart first'],
+    ['Turn into another chart on a click','chart steps morph transform '
+      +'magic move build up race one chart into another','Select a chart first',
+      /^(turn into another chart|its steps)/],
     ['Chart type','change chart type kind bar line area pie doughnut '
       +'histogram box plot waterfall','Select a chart first'],
     ['Disappear on a click','exit disappear hide go away leave',
@@ -162357,7 +167943,7 @@
       var pan=!!g&&g.getAttribute('data-tab')==='panel';
       if(pan&&kindHere()!=='deck') return;
       var tab=g&&g.getAttribute('data-tab');
-      if(up&&tab!=='folder'&&!(g&&g.id==='pr-folder')) return;
+      if(up&&!fdpTab(tab)&&!(g&&g.id==='pr-folder')) return;
       var tb=tab&&$('#rbn-tab-'+tab);
       var where=(tb?tb.textContent.replace(/\s+/g,' ').trim()
         :pan?'Animation panel':'Ribbon')
@@ -163474,10 +169060,10 @@
     savedNameList().concat(draftNames()).forEach(add);
     return out;
   }
-  /* the project on screen: its file's, or the one File control stands for
+  /* the project of the file on screen, or the one File control stands for
      with none of its files open */
   function jnProjHere(){
-    return (typeof binderOn==='function'&&binderOn())
+    return (typeof projMine==='function'&&projMine())
       ||(typeof fdpName==='function'&&$('#deck-folder')?fdpName():'')||'';
   }
   /* the notes pages of one project, in its own order */
@@ -169237,7 +174823,10 @@
     if(typeof projectKeepNew==='function') projectKeepNew(d);
     if(bn&&projRec(bn)){
       binderEdit(bn,function(b){b.members.push({deck:name,own:1});});
-      projTabShow(bn,'d:'+name);
+      /* from a notes page open by itself, the new file is in the project
+         and opens by itself */
+      if(projAlone()) choosePresentation(name);
+      else projTabShow(bn,'d:'+name);
     } else choosePresentation(name);
     toast('Made “'+(bn?binderShort(bn,{deck:name,own:1}):name)+'” from '
       +(list.length===1?'the note':list.length+' notes')
@@ -170684,7 +176273,7 @@
     if(jnOpenNow) jnOpenNow.close();
     var bn=typeof binderHomeOf==='function'?binderHomeOf(u.name):'';
     if(u.si!=null&&typeof noteOpenSlide==='function') noteOpenSlide(u.name,u.si);
-    if(bn&&typeof binderOpen==='function') binderOpen(bn,u.name,u.si);
+    if(bn&&binderOn()===bn) binderOpen(bn,u.name,u.si);
     else choosePresentation(u.name);
     setTimeout(function(){
       if(!pres||pres.name!==u.name||deckEl.hidden) return;
@@ -180347,7 +185936,8 @@
     }
     if(bn) b.title='Save the project “'+bn+'” — choose its folder and autosave settings';
     if(nmIn&&document.activeElement!==nmIn){
-      var stem=bn||(pres&&pres.name)||'';
+      /* a project's file open by itself goes by its own name in it */
+      var stem=nameOnScreen();
       if(nmIn.value!==stem) nmIn.value=stem;
       nmIn.disabled=!pres;
     }
@@ -180360,11 +185950,14 @@
     }
     var ol=$('#sv-openloc');
     if(ol) ol.hidden=!loc.open||!window.showOpenFilePicker;
+    /* a project's file open by itself saves in the project's place, which
+       is changed in the project; a copy can go anywhere */
+    var al=typeof projAlone==='function'?projAlone():'';
     var sa=$('#sv-alone');
     if(sa){
-      sa.hidden=!ofFile||!canPickFile;
-      if(ofFile){
-        var sn=binderShort(bn,{deck:pres.name,own:1});
+      sa.hidden=!(ofFile||al)||!canPickFile;
+      if(ofFile||al){
+        var sn=binderShort(bn||al,{deck:pres.name,own:1});
         var saw='Save \u201c'+sn+'\u201d outside the project\u2026';
         if(sa.textContent!==saw) sa.textContent=saw;
         sa.title='Save a separate copy of “'+sn+'”';
@@ -180383,7 +185976,7 @@
     /* this file's own place, shown apart from the default */
     var here=$('#tg-here');
     if(here){
-      here.hidden=bn?!canPickDir:!canPickFile;
+      here.hidden=bn?!canPickDir:!!al||!canPickFile;
       var hw=bn&&!folderDiskName(bn)?'Choose':'Change';
       if(here.textContent!==hw) here.textContent=hw;
       here.title=bn?'Choose the folder the project saves into'
@@ -180393,12 +185986,12 @@
     /* the default folder is where NEW presentations outside a project
        go: in a project it is not this save's, and is not shown */
     var od=$('#sv-opendef');
-    if(od) od.hidden=!!bn||!deckDir||!window.showOpenFilePicker;
+    if(od) od.hidden=!!(bn||al)||!deckDir||!window.showOpenFilePicker;
     var dh=$('#tg-dhead'),ds=$('#sv-default'),dbs=$('#sv-dbtns');
-    if(dh) dh.hidden=!!bn||!canPickDir;
-    if(dbs) dbs.hidden=!!bn;
+    if(dh) dh.hidden=!!(bn||al)||!canPickDir;
+    if(dbs) dbs.hidden=!!(bn||al);
     if(ds){
-      ds.hidden=!!bn||!canPickDir;
+      ds.hidden=!!(bn||al)||!canPickDir;
       var dt=defaultSaveTarget();
       var dsay=deckDirName||'None';
       if(ds.textContent!==dsay) ds.textContent=dsay;
@@ -180488,8 +186081,7 @@
   /* `name`: another file of the project than the one on screen (File
      control's Save a copy elsewhere) */
   function svSaveAlone(name){
-    var bn=(typeof binderOn==='function')?binderOn():'';
-    if(!bn&&typeof projOn==='function') bn=projOn();
+    var bn=(typeof projMine==='function')?projMine():'';
     var nm=name||(pres&&pres.name);
     if(!nm||!canPickFile) return;
     var here=!!(pres&&pres.name===nm);
@@ -181503,16 +187095,15 @@
               renderTargetBtn();
             });
         }
-        else if(pres&&v&&v!==pres.name&&!renamePresentation(v))
-          nmIn.value=pres.name;
+        else if(pres&&v&&v!==nameOnScreen()&&!renameOnScreen(v))
+          nmIn.value=nameOnScreen();
         renderTargetBtn();
       };
       nmIn.addEventListener('keydown',function(e){
         e.stopPropagation();
         if(e.key==='Enter'){e.preventDefault();nmIn.blur();}
         else if(e.key==='Escape'){e.preventDefault();
-          var bnE=(typeof binderOn==='function')?binderOn():'';
-          nmIn.value=bnE||(pres?pres.name:'');nmIn.blur();}
+          nmIn.value=nameOnScreen();nmIn.blur();}
       });
       nmIn.addEventListener('change',nmDone);
     }
@@ -181708,7 +187299,7 @@
      is the project the presentation is in. */
   function fszHome(){
     var nm=(pres&&pres.name)||'presentation';
-    var bn=(typeof binderOn==='function')?binderOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     if(bn){
       /* a project is a file for each of its files in its folder on this
          computer, or is kept in this browser */
@@ -183403,7 +188994,9 @@
      the slide in view; then the show's keys: Right, Down, Space, Page
      Down, Enter or a click for the next click; Left, Up, Page Up or
      Backspace for the one before; Home and End; F for full screen;
-     Escape to stop. The counter says the slide, and the click of it. */
+     Escape to stop. By touch, a tap is the next click, a sideways swipe
+     the next or the one before, and Back and End show come up after a
+     touch. The counter says the slide, and the click of it. */
   /* Play with narration. A deck with recorded narration is exported with
      each slide's recording (NARR: slide -> {src, dur, clk, n0}), and its
      page has a second button beside Present. The show then runs by
@@ -183440,8 +189033,16 @@
   /* Motion paths. A frame has each object where it ends. What moves to get
      there on its click says how (data-jv-p), and MOVE, the app's mopMove,
      plays it. One still going when the next click comes goes on in the
-     next frame. A step back, or a slide arrived at, plays none. */
-  function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE){
+     next frame. A step back, or a slide arrived at, plays none.
+     A chart that turns into another on its click (47c) has with it the
+     drawings it goes through and how long each change takes (data-jv-c);
+     MORPH and TWEEN are the app's chartMorph and chartTween, there when a
+     chart needs them. So has an equation or a shape (data-jv-m); ITEM and
+     ITWEEN are itemMorph and itemTween (47g). One still going when the next
+     click comes goes on as a movement does, unless what it is of has
+     another change on that click. */
+  function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN,ITEM,
+      ITWEEN){
     var d=W.document;
     NARR=NARR||{};
     [].forEach.call(d.querySelectorAll('[data-jv-img]'),function(im){
@@ -183569,18 +189170,29 @@
         if(frames[j].getAttribute('data-jv-s')!==sl){show(j,true);return;}
       round();
     }
+    var fitW=0,fitH=0;
     function fit(){
       if(!stage) return;
+      /* the overlay's own size: the window's counts the scrollbar of
+         the page underneath */
+      fitW=ov.clientWidth;fitH=ov.clientHeight;
       [].forEach.call(stage.querySelectorAll('.print-page'),function(f){
         var w=f.offsetWidth||1280,h=f.offsetHeight||720;
-        /* the overlay's own size: the window's counts the scrollbar of
-           the page underneath */
-        var k=Math.min((ov.clientWidth||W.innerWidth)/w,
-          (ov.clientHeight||W.innerHeight)/h);
+        var k=Math.min((fitW||W.innerWidth)/w,(fitH||W.innerHeight)/h);
         f.style.transform='translate(-50%,-50%) scale('+k+')';
       });
     }
-    var going=[],wait=0;
+    /* The overlay is watched as well as the window. A phone makes it as
+       wide as the page behind, and htmlPageFit narrows that page after
+       #present has put up the first slide, or after the phone is turned:
+       no resize event says so. The watch also reports as it begins, so
+       only a new size ends what is moving. */
+    function refit(){
+      if(!ov||(ov.clientWidth===fitW&&ov.clientHeight===fitH)) return;
+      over();fit();
+    }
+    var ro=W.ResizeObserver?new W.ResizeObserver(refit):null;
+    var going=[],turning=[],wait=0;
     function long(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
     function glide(box,from,to){
       var lay=box.querySelector('.annot-layer'),now=W.performance.now();
@@ -183589,7 +189201,7 @@
       var step=same?(+to.getAttribute('data-jv-k')||0)
         -(+from.getAttribute('data-jv-k')||0):0;
       wait=0;
-      if(!same||0>step) going=[];
+      if(!same||0>step){going=[];turning=[];}
       try{
         if(W.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       }catch(e){}
@@ -183601,6 +189213,24 @@
             if(isFinite(long(m))) wait=Math.max(wait,long(m));
           });
         });
+      if(step===1) ['data-jv-c','data-jv-m'].forEach(function(k){
+        [].forEach.call(box.querySelectorAll('['+k+']'),function(e){
+          var i=e.getAttribute('data-idx'),ms=JSON.parse(e.getAttribute(k)),
+            n=ms.reduce(function(a,b){return a+b;},0);
+          turning=turning.filter(function(g){return g.i!==i;});
+          turning.push({i:i,ms:ms,n:n,t0:now,chart:k==='data-jv-c',
+            was:[].slice.call(e.querySelector('template').content.children)});
+          wait=Math.max(wait,n);
+        });});
+      turning.forEach(function(g){
+        var t=now-g.t0,e=box.querySelector('.an-item[data-idx="'+g.i+'"]');
+        if(!e||t>=g.n) return;
+        try{
+          if(g.chart) MORPH(e,g.was.concat(e.querySelector('.an-chartsvg')),
+            g.ms,t,TWEEN);
+          else ITEM(e,g.was,g.ms,t,ITWEEN);
+        }catch(x){}              /* it is there as it will be */
+      });
       going.forEach(function(g){
         if(now-g.t0>=long(g.m)) return;
         [].forEach.call(box.querySelectorAll('[data-idx="'+g.i+'"]'),
@@ -183695,6 +189325,7 @@
         if(sl!==heard) speak(sl);
         else if(!self&&run) run.follow=false;
       }
+      tools();
       timeSet();
     }
     /* A code walkthrough's light moves and its code scrolls from one frame
@@ -183728,8 +189359,93 @@
         else if(!on&&d.fullscreenElement) d.exitFullscreen();
       }catch(e){}
     }
+    function step(n){
+      if(n>0&&LOOP&&at===frames.length-1) round(); else show(at+n);
+    }
+    /* By touch (or with a pen). The buttons come up once the finger has
+       been off the screen for a moment, and go by themselves: so none
+       comes up under a second quick tap, and none before the tap's own
+       click, which iOS drops when something new to press has appeared. A
+       mouse or a key never brings them up. */
+    var finger=false,press=null,gone=0,bar=null,barT=0,back=null,onward=null;
+    function tool(word,path,go){
+      var b=d.createElement('button');
+      b.type='button';b.tabIndex=-1;
+      b.innerHTML='<svg viewBox="0 0 16 16" width="14" height="14" '
+        +'aria-hidden="true" fill="none" stroke="currentColor" '
+        +'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        +'<path d="'+path+'"/>';
+      b.appendChild(d.createTextNode(word));
+      b.addEventListener('click',go);
+      bar.appendChild(b);
+      return b;
+    }
+    /* A woken HTML box takes every touch on it. Is there no room beside it
+       to touch the show? */
+    function filled(){
+      var b=stage.querySelector('.an-awake'),r=b&&b.getBoundingClientRect();
+      return !!r&&40>r.left&&40>r.top&&40>fitW-r.right&&40>fitH-r.bottom;
+    }
+    /* Back from the second step on; Next only where a tap is not that */
+    function tools(){
+      back.hidden=!at;
+      onward.hidden=(!LOOP&&at===frames.length-1)
+        ||!(frames[at].getAttribute('data-jv-nc')||filled());
+    }
+    function barUp(){
+      W.clearTimeout(barT);
+      barT=W.setTimeout(function(){
+        tools();bar.className='jv-bar on';
+        barT=W.setTimeout(barDown,4000);
+      },400);
+    }
+    function barDown(){
+      if(filled()) barT=W.setTimeout(barDown,1000);
+      else bar.className='jv-bar';
+    }
+    /* what a stroke across the screen is: 1 on, -1 back, 0 neither */
+    function stroke(dx,dy,ms){
+      if(ms>700||60>Math.abs(dx)||1.5*Math.abs(dy)>Math.abs(dx)) return 0;
+      return dx>0?-1:1;
+    }
+    /* While the page is pinched bigger, one finger looks about it. Else its
+       strokes are the show's, not the browser's (touch-action). */
+    var vv=W.visualViewport;
+    function big(){return !!vv&&vv.scale>1.01;}
+    function room(){if(ov) ov.style.touchAction=big()?'auto':'';}
+    if(vv) vv.addEventListener('resize',room);
+    /* A second finger makes it no stroke. Nor is a press on a live HTML box
+       one: it is the box's, and does not get here (hbKeyGuard). */
+    function pressed(e){
+      press=null;
+      if(!finger) return;
+      W.clearTimeout(barT);
+      if(e.isPrimary&&!big()) press=[e.clientX,e.clientY,Date.now()];
+    }
+    /* Chrome lets a stroke it may not scroll by coast on unseen, and the
+       next tap only stops that, unless the stroke is taken here. A tap that
+       trembles stays a tap. */
+    function moved(e){
+      var t=e.touches[0];
+      if(press&&e.cancelable
+        &&Math.abs(t.clientX-press[0])+Math.abs(t.clientY-press[1])>6)
+        e.preventDefault();
+    }
+    function lifted(e){
+      var p=press;press=null;
+      if(!finger) return;
+      barUp();
+      if(!p||e.type!=='pointerup') return;
+      var n=stroke(e.clientX-p[0],e.clientY-p[1],Date.now()-p[2]);
+      if(n) step(n);
+    }
+    d.addEventListener('pointerdown',function(e){
+      finger=e.pointerType!=='mouse';},true);
+    d.addEventListener('fullscreenchange',function(){
+      if(ov&&finger&&!d.fullscreenElement) barUp();});
     function start(i,narrated){
-      if(ov) return;
+      /* End show is where Present is: not the second of two quick taps */
+      if(ov||(finger&&500>Date.now()-gone)) return;
       auto=!!narrated;heard=null;run=null;
       if(auto) tick=W.setInterval(follow,100);
       ov=d.createElement('div');ov.id='jv-show';
@@ -183737,9 +189453,19 @@
       ov.setAttribute('aria-label','Presentation');
       stage=d.createElement('div');stage.className='jv-stage';
       num=d.createElement('div');num.className='jv-num';
-      ov.appendChild(stage);ov.appendChild(num);
-      d.body.appendChild(ov);
+      bar=d.createElement('div');bar.className='jv-bar';
+      back=tool('Back','M10 3 5 8l5 5',function(){step(-1);});
+      onward=tool('Next','M6 3l5 5-5 5',function(){step(1);});
+      tool('End show','M4 4l8 8M12 4l-8 8',stop);
+      ov.appendChild(stage);ov.appendChild(num);ov.appendChild(bar);
+      /* First in the page: url(#id) finds the first element of that id, and
+         a gradient or a clip in a frame that is hidden paints nothing. */
+      d.body.insertBefore(ov,d.body.firstChild);
       d.documentElement.style.overflow='hidden';   /* no page scrolling under it */
+      /* pinched bigger, a finger that goes past the page's edge would have
+         the browser go back a page, or load this one again */
+      d.documentElement.style.overscrollBehavior='none';
+      if(ro) ro.observe(ov);
       ov.addEventListener('click',function(e){
         /* a link within the file goes there in the show */
         var l=e.target.closest&&e.target.closest('a[href^="#jv"]');
@@ -183753,9 +189479,14 @@
         if(e.target.closest&&e.target.closest('a,button,input,textarea,'
           +'select,video,iframe')) return;
         if(frames[at].getAttribute('data-jv-nc')) return;
-        if(LOOP&&at===frames.length-1) round();
-        else show(at+1);
+        step(1);
       });
+      ov.addEventListener('pointerdown',pressed);
+      ov.addEventListener('touchmove',moved,{passive:false});
+      ov.addEventListener('pointerup',lifted);
+      ov.addEventListener('pointercancel',lifted);
+      room();
+      if(finger) barUp();
       full(true);
       hands=false;still=false;pt=null;
       if(LOOP) try{W.navigator.wakeLock.request('screen').then(function(w){
@@ -183770,20 +189501,27 @@
       if(voice){try{voice.pause();}catch(e){}}
       over();
       timeOff();W.clearTimeout(handsT);
+      W.clearTimeout(barT);gone=Date.now();
       if(wake){try{wake.release();}catch(e){} wake=null;}
       full(false);
       var sl=frames[at].getAttribute('data-jv-s');
+      if(ro) ro.disconnect();
       ov.remove();ov=null;stage=null;
       d.documentElement.style.overflow='';
+      d.documentElement.style.overscrollBehavior='';
       var pg=d.querySelector('#print-root>.print-page[data-jv-s="'+sl+'"]');
       if(pg&&pg.scrollIntoView) pg.scrollIntoView();
     }
-    /* the slide in view, when the show starts */
+    /* the slide in view, when the show starts: the last to begin in the
+       first third of the window, but none past a slide still half in view,
+       as a tall window shows several */
     function here(){
-      var pages=d.querySelectorAll('#print-root>.print-page'),sl=null;
+      var pages=d.querySelectorAll('#print-root>.print-page'),sl=null,mid=-1;
       [].forEach.call(pages,function(p){
-        if(p.getBoundingClientRect().top<=W.innerHeight/3)
-          sl=p.getAttribute('data-jv-s');});
+        var r=p.getBoundingClientRect();
+        if(mid>=0||r.top>W.innerHeight/3) return;
+        mid=r.top+r.height/2;
+        sl=p.getAttribute('data-jv-s');});
       if(sl==null) return 0;
       for(var j=0;j!==frames.length;j++)
         if(frames[j].getAttribute('data-jv-s')===sl) return j;
@@ -183791,6 +189529,7 @@
     }
     btn.addEventListener('click',function(){start(here());});
     d.addEventListener('keydown',function(e){
+      finger=false;
       if(e.altKey||e.ctrlKey||e.metaKey) return;
       var k=e.key;
       if(!ov){
@@ -183799,10 +189538,8 @@
       }
       var next={ArrowRight:1,ArrowDown:1,' ':1,PageDown:1,Enter:1,n:1,N:1};
       var prev={ArrowLeft:1,ArrowUp:1,PageUp:1,Backspace:1,p:1,P:1};
-      if(next[k]){
-        if(LOOP&&at===frames.length-1) round(); else show(at+1);
-      }
-      else if(prev[k]) show(at-1);
+      if(next[k]) step(1);
+      else if(prev[k]) step(-1);
       else if(k==='s'||k==='S'){
         still=!still;
         if(still) timeHold();
@@ -183815,7 +189552,7 @@
       else return;
       e.preventDefault();e.stopImmediatePropagation();
     },true);
-    W.addEventListener('resize',function(){over();fit();});
+    W.addEventListener('resize',refit);
     /* the browser's own Escape ends full screen first: the show stays,
        as a presentation program's does, and Escape again ends it */
     if(/^#present$/.test(W.location.hash)) start(0);
@@ -183841,7 +189578,7 @@
     +'#jv-narrate:hover{background:#34424e;}'
     +'@media print{#jv-narrate{display:none!important;}}'
     +'#jv-show{position:fixed;inset:0;z-index:30;background:#000;'
-    +'overflow:hidden;cursor:default;}'
+    +'overflow:hidden;cursor:default;touch-action:pinch-zoom;}'
     +'#jv-show .jv-box{position:absolute;left:0;top:0;width:100%;'
     +'height:100%;overflow:hidden;}'
     +'#jv-show .jv-sheet{position:absolute;inset:0;}'
@@ -183853,6 +189590,19 @@
     +'#jv-show .jv-num{position:absolute;right:14px;bottom:10px;'
     +'font:12px system-ui,sans-serif;color:#ffffff88;'
     +'text-shadow:0 1px 3px #000;pointer-events:none;}'
+    /* Back and End show, in Present's corner. Out of sight they are still
+       a screen reader's to press. */
+    +'#jv-show .jv-bar{position:absolute;top:14px;right:16px;display:flex;'
+    +'gap:8px;opacity:0;pointer-events:none;transition:opacity .2s;}'
+    +'#jv-show .jv-bar.on{opacity:1;pointer-events:auto;}'
+    +'#jv-show .jv-bar button{display:inline-flex;align-items:center;gap:7px;'
+    +'min-height:44px;padding:8px 14px;font:600 14px system-ui,sans-serif;'
+    +'color:#dbe7ef;background:#2b3640;border:1px solid #4a5a68;'
+    +'border-radius:8px;cursor:pointer;box-shadow:0 4px 18px #0008;}'
+    +'#jv-show .jv-bar button[hidden]{display:none;}'
+    /* a phone on its side has more room beside the slide than over it */
+    +'@media (max-height:480px){#jv-show .jv-bar{'
+    +'flex-direction:column-reverse;}}'
     +'@media print{#jv-present,#jv-show{display:none!important;}}';
   /* Runs in the exported file, like htmlPlayer: the pages no wider than
      the window. The browser's own zoom changes the window's width too, and
@@ -183879,6 +189629,7 @@
     var root=onPaper(function(){
       return buildPrintRoot({frames:1});});
     afterTypeset(root,function(){
+      stpMarkLate(root);
       pageCssText(document.head).then(inlineFontUrls).then(function(fo){
       /* and each slide's recording, for Play with narration */
       return htmlNarrTable().then(function(narr){
@@ -183938,7 +189689,12 @@
         +JSON.stringify(pics).replace(/</g,'\\u003c')+','+JSON.stringify(narr)
         +','+(pres.auto&&pres.auto.on?1:0)+','+String(transDraw)+','
         +JSON.stringify(xfk?xfk+' '+transDefMs(xfk):'')+','
-        +String(mopMove)+');</scr'+'ipt>'+boardJs+fitJs
+        +String(mopMove)+(root.querySelector('[data-jv-c]')
+          ?','+String(chartMorph)+','+String(chartTween)
+          :root.querySelector('[data-jv-m]')?',null,null':'')
+        +(root.querySelector('[data-jv-m]')
+          ?','+String(itemMorph)+','+String(itemTween):'')
+        +');</scr'+'ipt>'+boardJs+fitJs
         /* The deck rides inside. Without it a standalone page is pictures
            of slides and cannot be opened for editing again. It is the same
            data block a .junoview.html carries, so Open a file takes it too,
@@ -184469,7 +190225,10 @@
         items.push(it);
       });
     }
-    (s.annots||[]).forEach(function(a){
+    /* (an equation or a shape is as many objects as it has steps, 47f: `st`
+       says which, and `at` where the object is on its slide) */
+    stpPptx(s,note).forEach(function(q){
+      var a=q[0],st=q[1],at=st?st.i:(s.annots||[]).indexOf(a);
       if(!a) return;
       /* PowerPoint does not go through renderAnnots, so it asks the same
          question here rather than inheriting the answer. A private note
@@ -184520,8 +190279,9 @@
             fitHost=layer||(fsi>=0&&typeof buildSlideNode==='function'
               ?buildSlideNode(fsi):null)||false;
           }
-          var fel=fitHost?fitHost.querySelector('div.an-item[data-idx="'
-            +(s.annots||[]).indexOf(a)+'"]'):null;
+          var fel=!fitHost?null:st?stpDraw(stpOf(a),s,st.k,
+              fitHost.querySelector('.annot-layer')||fitHost)
+            :fitHost.querySelector('div.an-item[data-idx="'+at+'"]');
           var fk=fel?parseFloat(fel.style.getPropertyValue('--an-fit')):NaN;
           if(fk>0&&fk<1) ti.fontScale=fk;
         }
@@ -184540,7 +190300,8 @@
         var rawT=ti.text,rawH=a.bib?'':a.md?notesHtml(figSubst(_pg.t,a,note.figs))
           :(_pg.h?figSubst(_pg.h,a,note.figs,true):'');
         if(!a.bib&&hasMaths(a)
-           &&omPptxBox(ti,a,s,rawT,rawH,note,items)){
+           &&omPptxBox(ti,a,s,rawT,rawH,note,items,
+             omBoxKey((pres.slides||[]).indexOf(s),at,st?st.k:null))){
           if(ti.paras){
             ti.text=mathsPlain(rawT,!!a.maths).text;
             items.splice(pushedAt,0,ti);
@@ -184726,10 +190487,11 @@
             return a.align||m.align||'';}),
           font:fontPpt(a.font||look.font)});
       } else if(a.k==='chart'){
-        /* the numbers travel (chartSpecItem, 47b) */
-        var cit=chartSpecItem(a,look,note);
-        ['x','y','w','h'].forEach(function(k){cit[k]=box[k];});
-        items.push(cit);
+        /* the numbers travel (chartSpecItem, 47b), and those of each chart
+           it turns into (47c) */
+        chsPptx(a,s,look,note).forEach(function(cit){
+          ['x','y','w','h'].forEach(function(k){cit[k]=box[k];});
+          items.push(cit);});
       } else if(a.k==='flip'){
         /* The frame this exported page is for. pptxItems is handed the
            slide plus, for an exploded page, which frame it represents, so
@@ -184833,6 +190595,7 @@
            own, below */
         if(hohOf(a)) items[pq].hoh=hohOf(a);
         /* the name it has in Objects */
+        if(st) stpPptxItem(items[pq],st);
         if(a.name&&!items[pq].name) items[pq].name=a.name;
         if(gstep!=null&&items[pq].cwOut==null){
           items[pq].exitStep=gstep;
@@ -185382,6 +191145,10 @@
       +' with a blur, a sharpen or a see-through colour (drawn into the picture)');
     if(note.bands) lost.push(note.bands+' confidence band'
       +(note.bands===1?'':'s')+' (line only)');
+    if(note.steps) lost.push(note.steps+' chart step'
+      +(note.steps===1?'':'s')+' (one chart replaces another, all at once)');
+    if(note.turns) lost.push(note.turns+' equation or shape step'
+      +(note.turns===1?'':'s')+' (one replaces another, all at once)');
     /* builds travel; what is still approximate is the entrance on the two
        effects PowerPoint spells differently */
     var soft=0;
@@ -185395,12 +191162,14 @@
     /* Every other thing that moves, named. The writer has two entrances,
        appear and fade, and nothing else, so looping motions, focus
        effects, Highlight-only builds and Typewriter are counted. */
-    var moreFx={slide:0,turn:0,type:0},loops=0,focus=0,hl1=0,hl2=0;
+    var moreFx={slide:0,turn:0,type:0},loops=0,focus=0,hl1=0,hl2=0,coded=0;
     (pres.slides||[]).forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
         if(!a||a.hide) return;
         if(a.anim&&a.anim.type in moreFx) moreFx[a.anim.type]++;
         if(a.motion) loops++;
+        if(typeof animPaths==='function') animPaths(a).forEach(function(o){
+          if(o.p.k==='code') coded++;});
         if(typeof animFocus==='function'&&animFocus(a)) focus++;
         if(a.anim&&a.k==='text'&&a.anim.hl===1) hl1++;
         else if(a.anim&&a.k==='text'&&a.anim.hl===2) hl2++;
@@ -185413,6 +191182,9 @@
     });
     if(loops) lost.push(loops+' looping motion'+(loops===1?'':'s')
       +' (left out: the object stays still)');
+    if(coded) lost.push(coded+' code animation'+(coded===1?'':'s')
+      +' (as a motion path at an even pace, without its turns, sizes and '
+      +'fades)');
     if(focus) lost.push(focus+' focus effect'+(focus===1?'':'s')
       +' (left out)');
     if(hl1) lost.push(hl1+' Highlight animation'+(hl1===1?'':'s')
@@ -186961,7 +192733,8 @@
     /* a talk of parts heads its own slides, and names their sheet tab,
        with its name */
     if(!deckEl.hidden) renderFilm();
-    if(!quiet) toast('Renamed to “'+nm+'”');
+    if(!quiet) toast('Renamed to “'+(typeof deckShownName==='function'
+      ?deckShownName(nm):nm)+'”');
     return true;
   }
   /* ---- Renaming a deck that is not on screen ----
@@ -187294,6 +193067,17 @@
             });
             return;
           }
+          /* one that turns into others (47f): the words of each step */
+          if(a.k!=='chart'&&chsOf(a).length){
+            stpTexts(a).forEach(function(q){
+              out.push({si:si,idx:i,box:true,a:a,step:q[0],
+                label:itemLabel(s,i)+(q[0]?', step '+chsNo(a,q[0]):''),
+                get:function(){return String(stpAt(a,q[0]).text||'');},
+                rep:function(st,ln,v){stpAs(a,q[0],function(){
+                  paraReplaceRange(a,0,st,ln,v);});}});
+            });
+            return;
+          }
           if(a.k!=='text'||a.flow&&isLogbook()) return;
           /* a linked note's words are the note's: found, never replaced
              here */
@@ -187413,6 +193197,8 @@
       var h=hits[at]; if(!h) return;
       if(h.f.flow){lbRevealText(h.start,h.len,h.f.key);render();return;}
       if(cur!==h.f.si){cur=h.f.si;refresh();}
+      if(h.f.step!=null&&chsOk()&&chsCur(h.f.a)!==h.f.step){
+        ensureOids(pres.slides[cur]);chsGoTo(h.f.a,h.f.step);}
       var l=stage.querySelector('.annot-layer');
       if(l) selectAnnot(l,h.f.idx);
       paintHit(h);
@@ -191622,8 +197408,8 @@
     return {paras:out,n:n};
   }
   /* ---- Before a file is written ---- */
-  /* the text boxes with maths in them, by slide: [{s, si, i, a}], and every
-     formula of them and of the titles */
+  /* the text boxes with maths in them, by slide: [{s, si, i, k, a}], and
+     every formula of them and of the titles */
   function omWanted(){
     var boxes=[],forms={};
     function take(t,sure){
@@ -191641,6 +197427,14 @@
       if(s.layout==='title') ['t','s'].forEach(function(w){
         take(pptxTitleWords(s,w),false);});
       (s.annots||[]).forEach(function(a,i){
+        /* one that turns into others (47f) is each of them, as pptxItems
+           has it: `k` which */
+        if(a&&a.k!=='chart'&&chsOf(a).length)
+          for(var n=0;n<=chsClicks(a);n++)
+            box(stpAt(a,chsAfterClick(a,n)),i,chsAfterClick(a,n));
+        else box(a,i,null);
+      });
+      function box(a,i,k){
         if(!a||a.hide||a.priv||a.k!=='text'||a.ph||a.bib||!hasMaths(a)) return;
         var any=false;
         textPages(a).forEach(function(pg){
@@ -191650,8 +197444,8 @@
           if(omFind(t,!!a.maths).length) any=true;
           take(t,!!a.maths);
         });
-        if(any) boxes.push({s:s,si:si,i:i,a:a});
-      });
+        if(any) boxes.push({s:s,si:si,i:i,k:k,a:a});
+      }
     });
     return {boxes:boxes,forms:Object.keys(forms).map(function(k){return forms[k];})};
   }
@@ -191671,26 +197465,37 @@
           return pics?spWithin(omPictures(w.boxes,out),20000,null):null;});
     }).catch(function(){}));
   }
+  function omBoxKey(si,i,k){return 'jvom:'+si+':'+i+(k==null?'':':'+k);}
   /* where a box is and how tall, as the slide draws it, in percent of the
-     slide ('jvom:slide:object'), each of its paragraphs', how large its
-     maths is beside its words, and a picture of it */
+     slide (omBoxKey: 'jvom:slide:object', and its step), each of its
+     paragraphs', how large its maths is beside its words, and a picture of
+     it */
   function omPictures(list,out){
-    var by={},order=[],css=null;
+    var by={},order=[];
     list.forEach(function(b){
-      if(!by[b.si]){by[b.si]=[];order.push(b.si);}
-      by[b.si].push(b);
+      var g=b.si+(b.k==null?'':':');   /* steps are drawn on their own */
+      if(!by[g]){by[g]=[];order.push(g);}
+      by[g].push(b);
     });
     function one(k){
       if(k>=order.length) return null;
-      var si=order[k],s=pres.slides[si],root=null;
+      var mine=by[order[k]],si=mine[0].si,s=pres.slides[si],root=null,
+        steps=mine[0].k!=null;
+      if(steps) s=stpSheet(s,mine.map(function(b){return b.a;}));
+      /* its styles once it is set: MathJax has a rule for a symbol only once
+         it has drawn one, and a later step's may be on no slide yet */
       return spBuild([{s:s,i:si,f:null}]).then(function(B){
         root=B.root;
+        return spCssText().then(function(css){return each(B,css);});
+      }).then(function(){spDrop(root);return one(k+1);},
+        function(){spDrop(root);return one(k+1);});
+      function each(B,css){
         var pg=B.pages[0],L=pg&&pg.querySelector('.annot-layer');
         if(!L) return null;
         var lw=L.offsetWidth||1,lh=L.offsetHeight||1;
-        return by[si].reduce(function(p,b){
+        return mine.reduce(function(p,b,j){
           return p.then(function(){
-            var el=L.querySelector('.an-item[data-idx="'+b.i+'"]');
+            var el=L.querySelector('.an-item[data-idx="'+(steps?j:b.i)+'"]');
             if(!el) return null;
             var tf=el.style.transform;
             el.style.transform='none';
@@ -191710,7 +197515,7 @@
                 (mr?Math.max(0,qr.height-mr.height)
                   :r1>0?qr.height*(1-1.2/r1):0)/lr.height*100]);
             });
-            out['jvom:'+si+':'+b.i]=o;
+            out[omBoxKey(si,b.i,b.k)]=o;
             return spDraw(pg,css,{only:el,k:3,clear:true,
               crop:{x:r.left-pr.left,y:r.top-pr.top,w:Math.max(1,r.width),
                 h:Math.max(1,r.height)}}).then(function(d){
@@ -191718,17 +197523,16 @@
             },function(){}).then(function(){el.style.transform=tf;});
           });
         },Promise.resolve());
-      }).then(function(){spDrop(root);return one(k+1);},
-        function(){spDrop(root);return one(k+1);});
+      }
     }
-    return spCssText().then(function(t){css=t;return one(0);});
+    return Promise.resolve(one(0));
   }
   /* one box of words on its way into a .pptx: its paragraphs with their
-     formulas, its number, its picture. `raw` and `html` its words with their
-     LaTeX. False when nothing in it is maths that can be told. */
-  function omPptxBox(ti,a,s,raw,html,note,items){
-    var si=(pres.slides||[]).indexOf(s),i=(s.annots||[]).indexOf(a),
-      at=(note.orig&&note.orig['jvom:'+si+':'+i])||null;
+     formulas, its number, its picture (`key`: omBoxKey). `raw` and `html`
+     its words with their LaTeX. False when nothing in it is maths that can
+     be told. */
+  function omPptxBox(ti,a,s,raw,html,note,items,key){
+    var at=(note.orig&&note.orig[key])||null;
     if(a.arc||a.bib) return false;
     var paras=a.md?pptxParasFromHtml(html,false)
       :pptxParas(parasFrom(a,raw,html),a.pspace);
@@ -199964,7 +205768,7 @@
     flushTextEdits();
     var name=pres.col.name,model=colModel(name);
     if(!model){cpsGoneAsk(name);return;}
-    var d=cpsDiff(pres,model);
+    var d=stpBareFor(function(){return cpsDiff(pres,model);});
     function names(list){
       var t=list.slice(0,3).map(function(x){return '“'+x+'”';})
         .join(', ');
@@ -199996,7 +205800,7 @@
           if(!pres||pres.name!==deckName||!pres.col||pres.col.name!==name
              ||deckEl.hidden) return;
           var m2=colModel(name); if(!m2) return;
-          var d2=cpsDiff(pres,m2);
+          var d2=stpBareFor(function(){return cpsDiff(pres,m2);});
           if(d2.unshown.length) cpsUpdate(m2,d2,{old:true});
         }]],9000);
       return;
@@ -200047,8 +205851,9 @@
   function cpsUpdate(model,d,v){
     /* the slide on screen stays on screen when slides come in before it */
     var onSid=(pres.slides[cur]||{}).sid;
-    var did=cpsApply(pres,model,d,v,function(list){
-      return cpsSlidesFor(list,false,null,model);});
+    var did=stpBareFor(function(){
+      return cpsApply(pres,model,d,v,function(list){
+        return cpsSlidesFor(list,false,null,model);});});
     var onAt=onSid?pres.slides.findIndex(function(s){
       return s&&s.sid===onSid;}):-1;
     if(onAt>=0) cur=onAt;
@@ -200179,8 +205984,9 @@
         src=String(picSrc(a,s)||'');
         ar=(+a.h||0)/(+a.w||1)*cpsPageAr(deck);
       } else if(a.k==='chart'){
-        var svg=chartSvg(a,s),vb=String(svg.getAttribute('viewBox')||'')
-          .split(/\s+/),W=+vb[2]||400,H=+vb[3]||300,NS=svg.namespaceURI;
+        var svg=chartSvg(chsStart(a),s);
+        var vb=String(svg.getAttribute('viewBox')||'').split(/\s+/),
+          W=+vb[2]||400,H=+vb[3]||300,NS=svg.namespaceURI;
         svg.setAttribute('xmlns',NS);
         /* drawn 960 wide where nothing else sizes it, as a slide would be */
         svg.setAttribute('width',960);
@@ -204088,7 +209894,8 @@
      back spliced with someone else's. `d`: the live deck, when it is
      not the one on screen. */
   function liveScreen(op,pre,mine,d){
-    d=d||pres;
+    stpBareFor(function(){livePutOn(op,pre,mine,d||pres);});}
+  function livePutOn(op,pre,mine,d){
     if(!liveIsField(op)){liveApply(d,op);return;}
     var h=liveHost(d,op);
     if(!h) return;
@@ -204607,7 +210414,7 @@
     if(L.busy){L.again=true;return;}
     if(L.rev<L.waitRev){livePushTimer=setTimeout(livePush,60);return;}
     liveNameObjects(P);
-    var ops=liveOps(L.base,P);
+    var ops=stpBareFor(function(){return liveOps(L.base,P);});
     if(ops===null) return livePushWhole(tries);
     /* never undo a change held back from the slide being typed on */
     if(L.held.length) ops=ops.filter(function(op){
@@ -206109,7 +211916,7 @@
           var got=JSON.parse(t),on=!!(pres&&pres.name===L.name);
           got.forEach(function(op){
             liveApply(L.base,op);
-            if(on) liveApply(pres,op);
+            if(on) stpBareFor(function(){liveApply(pres,op);});
           });
           if(on) liveRedraw(true,true);
           liveFollowApply();
@@ -208267,6 +214074,8 @@
     animBoot();
     animCfgBoot();              /* the Animation panel */
     mopBoot();                  /* motion paths */
+    cdmBoot();                  /* movement written as code */
+    chsBoot();                  /* a chart's steps */
     animRuleBoot();             /* one rule for many slides */
     seqBoot();       /* the sequencing mode's bar */
     galBoot();       /* the effect gallery's button */
