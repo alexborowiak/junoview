@@ -1394,6 +1394,8 @@ body.light .tab.tab-sub.current{background:color-mix(in srgb,var(--accent) 15%,t
   animation:slidein .28s ease;}
 @keyframes slidein{from{opacity:0;transform:translateY(8px);}
   to{opacity:1;transform:none;}}
+/* drawn again where it is: an edit, a step played (renderSlide) */
+.slide.slide-stays{animation:none;}
 .slide-titlecard{align-items:center;justify-content:center;text-align:center;
   gap:12px;}
 .slide-eyebrow{font:600 12px var(--sans);color:var(--cyan);margin:0;}

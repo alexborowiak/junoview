@@ -859,7 +859,10 @@
        slide, and a repaint is not a request to go anywhere: the view moves
        only when you scroll, zoom or change slide. */
     var sameSlide=stage._shows===pres&&stage._showsAt===cur;
-    stage._shows=pres;stage._showsAt=cur;
+    /* ...and it is not arriving either: only a slide that was not there
+       comes in */
+    var stays=sameSlide&&stage._showsIn===mode;
+    stage._shows=pres;stage._showsAt=cur;stage._showsIn=mode;
     if(typeof storyOpen==='function'&&storyOpen()
        &&(storySource!==s||storyDeck!==pres)){
       storyAt=null;storySlide=cur;storySoon();
@@ -923,6 +926,7 @@
       stage.appendChild(bs);
     }
     var slideEl=stage.firstElementChild;
+    if(slideEl&&stays) slideEl.classList.add('slide-stays');
     if(s&&slideEl){
       /* size the page before annots render, so % geometry, fonts and
          figure fits all read the final canvas dimensions */

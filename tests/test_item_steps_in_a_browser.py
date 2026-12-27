@@ -602,6 +602,31 @@ def test_the_show_plays_each_step(deck):
     assert _a(pg)["text"] == "$$ 2x+4=10 $$" and _a(pg, 1)["x"] == 10
 
 
+# every frame for `ms`, how solid the slide and what is beside the object are
+SOLID = """ms=>new Promise(ok=>{const t0=performance.now(),low=[];
+  (function f(){
+    const st=document.getElementById('deck-stage');
+    [st.querySelector('.slide'),st.querySelector('.an-item[data-idx="1"]')]
+      .forEach(e=>{if(e&&getComputedStyle(e).opacity!=='1')
+        low.push(getComputedStyle(e).opacity);});
+    if(performance.now()-t0<ms) requestAnimationFrame(f); else ok(low);
+  })();})"""
+
+
+def test_nothing_else_moves_while_a_step_is_played(deck):
+    """A slide comes in when it is gone to. Drawn again where it is, for an
+    edit or for the next step, it stays as it was: it does not fade."""
+    pg = deck(_box(states=[{"x": 60}, {"x": 20}]), _box(x=70, y=10))
+    pg.wait_for_timeout(500)
+    _pane(pg)
+    pg.click("#stppane [data-ck='chs-play']")
+    assert pg.evaluate(SOLID, 1200) == []
+    _present(pg)
+    pg.wait_for_timeout(500)
+    _next(pg, wait=0)
+    assert pg.evaluate(SOLID, 700) == []
+
+
 def test_a_picture_it_is_filled_with_comes_in_with_the_change(deck):
     """and not all at once when it is over: a drawn shape's picture is as
     hidden as the shape is while its change plays"""
